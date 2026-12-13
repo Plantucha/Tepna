@@ -112,6 +112,33 @@ def test_an_audit_newer_than_the_verdict_is_due_again(tmp_path):
     assert qc_child.compose_due(str(tmp_path)) is True
 
 
+def _gone_at_stat(monkeypatch, name):
+    """The file exists at the listing and is gone at the stat: a mover took it between the two."""
+    real = os.path.getmtime
+
+    def stat(p):
+        if os.path.basename(p) == name:
+            raise FileNotFoundError(2, "moved away", p)
+        return real(p)
+
+    monkeypatch.setattr(qc_child.os.path, "getmtime", stat)
+
+
+def test_an_audit_gone_at_the_stat_means_nothing_is_due_and_nothing_raises(tmp_path, monkeypatch):
+    """Shrike report 849 F1: an exists-then-stat pair raised out of the child and lost the batch."""
+    _audit(tmp_path, mtime=1060)
+    _verdict(tmp_path, mtime=1000)
+    _gone_at_stat(monkeypatch, qc_child.loss_audit.VERDICT_NAME)
+    assert qc_child.compose_due(str(tmp_path)) is False
+
+
+def test_a_verdict_gone_at_the_stat_reads_as_no_verdict_and_is_due(tmp_path, monkeypatch):
+    _audit(tmp_path, mtime=1000)
+    _verdict(tmp_path, mtime=1060)
+    _gone_at_stat(monkeypatch, qc_child.solid_night.VERDICT_NAME)
+    assert qc_child.compose_due(str(tmp_path)) is True
+
+
 # ── audit_and_compose ───────────────────────────────────────────────────────────────────────────────
 #: One real device list, so every call-site assertion below reads a value and not an empty list — an
 #: empty one is equal to almost anything a wrong call site could hand the audit.

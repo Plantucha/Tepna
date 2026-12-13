@@ -45,7 +45,12 @@ result as a quiet box, so a permission fault on the captures tree armed the rest
     python seal_guard.py <captures_dir> <within_min>
 
 Exit 0 = settled, a restart costs no recording · 4 = a recording is in progress · 2 = usage ·
-3 = the tree cannot be read, so the answer is unknown.
+3 = the tree cannot be read, or holds no night folder, so the answer is unknown.
+
+A QUIET ANSWER NAMES WHAT IT READ (Shrike report 852). A root with no night folder exits 3: a guard over zero
+nights examined nothing, and a wrong path reads exactly like that. A night folder or a file that
+refuses its stat exits 3 too; `os.path.isfile` and `os.path.isdir` answer False on an error, so the
+guard stats each one itself. The pass prints the count of night folders and recording files it read.
 
 THE RECORDING ANSWER IS 4, NOT 1, because Python exits 1 on an uncaught exception. The shell reads
 the code, so a traceback that landed on 1 would print this module's most specific message about a
@@ -55,6 +60,7 @@ night it never examined. Every non-zero code refuses, and only 4 claims to have 
 from __future__ import annotations
 
 import os
+import stat
 import sys
 import time
 
@@ -70,6 +76,10 @@ class TreeUnreadable(Exception):
     """A directory under the captures tree refused to list, so no verdict is possible."""
 
 
+class NoNightRead(TreeUnreadable):
+    """The captures root lists, but holds no night folder: the guard read nothing it could judge."""
+
+
 def is_recording_name(fname: str) -> bool:
     """True when this filename is a device's samples rather than the box writing about the night.
 
@@ -80,21 +90,40 @@ def is_recording_name(fname: str) -> bool:
     return not nightqc.is_sidecar(parsed[0])
 
 
-def newest_recording(captures_dir: str, within_sec: float, _now=time.time) -> tuple[str, float] | None:
+def newest_recording(
+    captures_dir: str, within_sec: float, _now=time.time, seen: dict | None = None
+) -> tuple[str, float] | None:
     """The first recording file written inside `within_sec`, with its age, or None if none is.
 
     Reads the files of each NIGHT folder, which is the reach `nightqc.newest_data_mtime` has. See the
     module docstring for why a pulled tree is outside that. Raises `TreeUnreadable` when the captures
-    root, or a night folder, or a file refuses to answer."""
+    root, or a night folder, or a file refuses to answer, and `NoNightRead` when the root holds no
+    night folder. `seen`, when given, receives the counts read: `nights` and `files`."""
     now = _now()
     root = os.path.abspath(captures_dir)
     try:
-        os.listdir(root)
+        listed = os.listdir(root)
     except OSError as e:
         # The root is read for its READABILITY alone. `diskguard.list_nights` answers [] on an OSError,
         # and [] here would read as a quiet box and arm the restart.
         raise TreeUnreadable(f"{root}: {e}") from e
-    for night in diskguard.list_nights(root):
+    nights = diskguard.list_nights(root)
+    for name in sorted(set(listed) - set(nights)):
+        # `list_nights` drops a date-shaped entry its `isdir` cannot stat. A night that refuses its
+        # stat is an unknown, never a night that is not there.
+        if diskguard._NIGHT_RE.match(name):
+            try:
+                os.stat(os.path.join(root, name))
+            except OSError as e:
+                raise TreeUnreadable(f"{os.path.join(root, name)}: {e}") from e
+    if not nights:
+        raise NoNightRead(f"{root} holds no night folder (YYYY-MM-DD)")
+    counts = {"nights": 0, "files": 0}
+    if seen is not None:
+        seen.update(counts)
+        counts = seen
+    for night in nights:
+        counts["nights"] += 1
         d = os.path.join(root, night)
         try:
             names = os.listdir(d)
@@ -105,11 +134,13 @@ def newest_recording(captures_dir: str, within_sec: float, _now=time.time) -> tu
                 continue
             p = os.path.join(d, f)
             try:
-                if not os.path.isfile(p):
-                    continue  # a DIRECTORY spelled like a stream dates no night, as in `newest_data_mtime`
-                age = now - os.path.getmtime(p)
+                st = os.stat(p)  # `isfile` answers False on an error, and that False read as no file
             except OSError as e:
                 raise TreeUnreadable(f"{p}: {e}") from e
+            if not stat.S_ISREG(st.st_mode):
+                continue  # a DIRECTORY spelled like a stream dates no night, as in `newest_data_mtime`
+            counts["files"] += 1
+            age = now - st.st_mtime
             if age < within_sec:
                 return p, age
     return None
@@ -124,8 +155,16 @@ def main(argv: list[str]) -> int:
     except ValueError:
         print(f"  ✗ the window must be a number of minutes, not {argv[1]!r}")
         return 2
+    if not within_min > 0:  # a negative or NaN window makes every age compare False: a pass over all
+        print(f"  ✗ the window must be more than 0 minutes, not {argv[1]!r}")
+        return 2
+    seen: dict = {}
     try:
-        hit = newest_recording(argv[0], within_min * 60.0)
+        hit = newest_recording(argv[0], within_min * 60.0, seen=seen)
+    except NoNightRead as e:
+        print(f"  ✗ NO NIGHT FOLDER WAS READ — {e}")
+        print("    A guard over zero nights examined nothing, so it refuses. Check the captures path.")
+        return 3
     except TreeUnreadable as e:
         print(f"  ✗ THE CAPTURES TREE CANNOT BE READ — {e}")
         print("    An unreadable tree is not a quiet one, so this guard refuses.")
@@ -134,7 +173,10 @@ def main(argv: list[str]) -> int:
         path, age = hit
         print(f"  ✗ RECORDING IN PROGRESS — {path} changed {age / 60.0:.1f} min ago.")
         return 4
-    print(f"  ✓ no DEVICE-CAPTURE file changed in the last {within_min:g} min")
+    print(
+        f"  ✓ no DEVICE-CAPTURE file changed in the last {within_min:g} min"
+        f" — read {seen['nights']} night folder(s) and {seen['files']} recording file(s)"
+    )
     print("    The box's own LINK, CLOCK and stall sidecars never count here.")
     return 0
 

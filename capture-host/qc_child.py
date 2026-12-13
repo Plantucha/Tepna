@@ -122,12 +122,19 @@ def compose_due(night_dir: str) -> bool:
     ONE definition, two callers, and they are not interchangeable in time. The parent asks BEFORE the
     poll's child, to decide whether there is any work at all; `audit_and_compose` asks AFTER each audit,
     because the audit is what moves the mtime this reads. A second copy of the rule would be two rules
-    the day one of them is edited."""
-    vpath = os.path.join(night_dir, loss_audit.VERDICT_NAME)
-    spath = os.path.join(night_dir, solid_night.VERDICT_NAME)
-    if not os.path.exists(vpath):
+    the day one of them is edited.
+
+    EACH STAT ANSWERS ONCE AND NEVER RAISES (Shrike report 849 F1). An exists-then-stat pair races a
+    mover (the archive, the sealer, the pruner): a file gone between the two raised out of the child
+    and lost every row the batch had already computed. One stat per file, its failure read as absent."""
+    try:
+        audited = os.path.getmtime(os.path.join(night_dir, loss_audit.VERDICT_NAME))
+    except OSError:
         return False  # no audit on disk: nothing to compose over
-    return not (os.path.exists(spath) and os.path.getmtime(spath) >= os.path.getmtime(vpath))
+    try:
+        return os.path.getmtime(os.path.join(night_dir, solid_night.VERDICT_NAME)) < audited
+    except OSError:
+        return True  # no verdict yet beside the audit
 
 
 def audit_and_compose(
