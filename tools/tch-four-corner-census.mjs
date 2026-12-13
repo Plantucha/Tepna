@@ -189,6 +189,10 @@ export function pickRoleFiles(entries, parse = clockParse()) {
   const candidates = {};
   const missing = [];
   const disagree = [];
+  /* A ROLE PICKED WITHOUT A NEARNESS IS NAMED (Shrike 709 S2 sibling, report 710 S2). `nearestTo`
+     returns null when the anchor instant is absent or no candidate stamp parses, and the role then
+     takes the largest file. That pick is a size rule, never a nearness, so the basis says so. */
+  const largestFallback = [];
   /* THE FIRMWARE RR IS PAIRED WITH THE ECG, NOT WITH THE NIGHT. `sensor-trio-night.js:294` states
      the reason: the RR must come from the SAME recording as the ECG it is paired against, so it is
      chosen nearest the ECG's start. This census builds its firmware reference out of that pair, so
@@ -205,9 +209,12 @@ export function pickRoleFiles(entries, parse = clockParse()) {
       continue;
     }
     if (near && near.name !== big.name) disagree.push(r.key);
+    if (!near) largestFallback.push(r.key);
     picked[r.key] = (near || big).name;
   }
-  return { picked, missing, candidates, anchorStamp, anchorMs, largestNotPicked: disagree, closeCalls, nearnessBasis: 'name-stamp' };
+  const nPicked = Object.keys(picked).length;
+  const nearnessBasis = !largestFallback.length ? 'name-stamp' : largestFallback.length === nPicked ? 'largest-file' : 'mixed';
+  return { picked, missing, candidates, anchorStamp, anchorMs, largestNotPicked: disagree, closeCalls, nearnessBasis, largestFallback };
 }
 
 /** A night is ELIGIBLE when every required role is present. PURE — the population's definition. */
@@ -272,6 +279,12 @@ export function censusVerdict(a) {
   const dropped = (a.dropped || []).filter((n) => !unread.some((e) => e.night === n));
   const excluded = [...unread, ...dropped.map((night) => ({ night, reason: POP_MOVE_REASON }))];
   const eligible = a.eligible == null ? rows.length + excluded.length : a.eligible;
+  /* A SELECTION IS NOT THE TREE (Shrike 710 S3). `--night` and `--limit` narrow the nights the run
+     examines. `eligible` stays the selected count, so checked + excluded = eligible still closes over
+     what the run read. `selection.eligibleInTree` carries the tree's own count. A narrowed run that
+     would PASS reads SHORTFALL and names the nights it never examined. */
+  const sel = a.selection || null;
+  const narrowed = !!(sel && Number.isFinite(sel.eligibleInTree) && sel.eligibleInTree > eligible);
   const broken = rows.filter((r) => unnamedRefusals(r).length > 0);
   const solved = rows.filter((r) => r.four && r.four.ok);
   const underFloor = rows.filter((r) => r.four && !r.four.ok && /under the \d+-s floor/.test(String(r.four.reason || '')));
@@ -291,6 +304,9 @@ export function censusVerdict(a) {
   } else if (solved.length === 0) {
     status = 'UNDERPOWERED';
     reason = `no checked night solved a four-corner hat; every refusal is named`;
+  } else if (narrowed) {
+    status = 'SHORTFALL';
+    reason = `the selection passed (${[sel.night ? '--night ' + sel.night : null, sel.limit != null ? '--limit ' + sel.limit : null].filter(Boolean).join(', ')}), but it examined ${eligible} of the ${sel.eligibleInTree} night(s) in the tree that hold all four corner roles; the other ${sel.eligibleInTree - eligible} were never read`;
   } else {
     status = 'PASS';
     reason = null;
@@ -306,6 +322,7 @@ export function censusVerdict(a) {
           nightsSolved: solved.length,
           nightsRefused: rows.length - solved.length,
           nightsWalked: a.walked == null ? null : a.walked,
+          selection: sel ? { night: sel.night || null, limit: sel.limit == null ? null : sel.limit, eligibleInTree: sel.eligibleInTree, selected: eligible } : null,
           refusalsByReason: countReasons(rows),
           cornerReasons: countCornerReasons(rows),
           /* the corner-ordering question, with its span caveat recorded beside it (§3b) */
@@ -326,7 +343,7 @@ export function censusVerdict(a) {
     gate: GATE,
     status,
     scope: 'internal',
-    population: { checked: rows.length, eligible, excluded: excluded.length },
+    population: { name: narrowed ? 'selection' : 'all', checked: rows.length, eligible, excluded: excluded.length },
     criterion: { ...CRITERION },
     result,
     evidence: [TOOL, 'sensor-trio-worker.js', 'analysis-stats.js'],
@@ -596,6 +613,7 @@ export function nightRow(night, pick, res) {
     /* where the page's row-stamp preference could have chosen the other session (§ pickRoleFiles) */
     closeCalls: pick.closeCalls || [],
     nearnessBasis: pick.nearnessBasis || null,
+    largestFallback: pick.largestFallback || [],
     skip: res && res.skip ? res.skip : false,
     skipReason: res && res.skip ? res.reason || null : null,
     threeWaySeconds: res && res.n != null ? res.n : null,
@@ -636,6 +654,9 @@ export function reportLines(rows, excluded, verdict) {
     L.push(`${r.night}`);
     if (r.largestNotPicked && r.largestNotPicked.length) {
       L.push(`  the night holds more than one session for ${r.largestNotPicked.join(', ')}; the page's nearest-the-ring rule picked, and the largest file is a different session`);
+    }
+    if (r.largestFallback && r.largestFallback.length) {
+      L.push(`  no start stamp placed ${r.largestFallback.join(', ')} near the anchor, so the largest file was taken by size (basis ${r.nearnessBasis})`);
     }
     if (r.closeCalls && r.closeCalls.length) {
       L.push(`  CLOSE CALL on ${r.closeCalls.join(', ')} — two sessions sit within ${CLOSE_CALL_MS / 1000} s, and this census ranks them by NAME stamp while the page prefers the first data row`);
@@ -784,6 +805,10 @@ function selftest() {
     { name: 'Muse_S-Athena_DDD_20261121194137_RAWRUNS.txt', size: 1 }
   ];
   const p = pickRoleFiles(night);
+  // Report 710 S2 · no stamp parses, so every role is taken by size, and the basis says so
+  const pNone = pickRoleFiles(night, () => null);
+  ok('710 S2 · a pick with no parsed stamp names the largest-file basis', pNone.nearnessBasis === 'largest-file' && pNone.largestFallback.includes('h10ecg'), pNone.nearnessBasis);
+  ok('710 S2 · a stamped night keeps the name-stamp basis with no fallback', p.nearnessBasis === 'name-stamp' && p.largestFallback.length === 0, JSON.stringify(p.largestFallback));
   ok('a complete night is eligible', nightEligible(p), JSON.stringify(p.missing));
   ok(
     'every required role is picked',
@@ -856,6 +881,16 @@ function selftest() {
   ok('the pre-stated criterion travels in the object', vp.criterion.name === 'nights_with_an_unnamed_refusal' && vp.criterion.threshold === 0);
   ok('the criterion hash travels in the result', vp.result.criterionSha256 === CRITERION_SHA256);
   ok('a PASS carries no reason', vp.reason === null);
+  // Shrike 710 S3 · a selection is not the tree
+  const vSel = censusVerdict({ rows: [rowOK], excluded: [], eligible: 1, walked: 20, commit: 'abc', selection: { night: null, limit: 1, eligibleInTree: 12 } });
+  ok(
+    '710 S3 · a --limit run that passes over 1 of 12 four-corner nights reads SHORTFALL and names the 11 unread',
+    vSel.status === 'SHORTFALL' && /1 of the 12/.test(vSel.reason) && /other 11/.test(vSel.reason) && vSel.population.name === 'selection',
+    vSel.status + ' ' + vSel.reason
+  );
+  ok('710 S3 · the tree count rides the result', vSel.result.selection.eligibleInTree === 12 && vSel.result.selection.selected === 1 && vSel.result.selection.limit === 1);
+  const vAll = censusVerdict({ rows: [rowOK], excluded: [], eligible: 1, walked: 20, commit: 'abc', selection: { night: '2026-11-21', limit: null, eligibleInTree: 1 } });
+  ok('710 S3 · a selection that covers the whole tree still passes', vAll.status === 'PASS' && vAll.population.name === 'all', vAll.status);
   ok('the negative-variance corner is counted by name', vp.result.cornerReasons['forehead · negative-variance'] === 1, JSON.stringify(vp.result.cornerReasons));
 
   const vf = censusVerdict({ rows: [{ night: '2026-11-21', four: unnamed }], excluded: [], eligible: 1 });
@@ -1131,10 +1166,11 @@ function selftest() {
   ok('a walked tree holding no four-corner night looked, found none, and exits 0', censusExit({ status: 'NOT_RUN' }) === 0);
   ok('an UNDERPOWERED thin corpus is the expected state and exits 0', censusExit({ status: 'UNDERPOWERED' }) === 0);
   ok('a PASS exits 0', censusExit({ status: 'PASS' }) === 0);
+  ok('a SHORTFALL selection exits 0, because the selection it examined passed', censusExit({ status: 'SHORTFALL' }) === 0);
   /* CONTROL over a NAMED SET: the five statuses this census can publish, each mapped to a number. */
   ok(
-    'CONTROL · all five statuses this census publishes return a number, so no leg passed on undefined',
-    ['FAIL', 'UNKNOWN', 'NOT_RUN', 'UNDERPOWERED', 'PASS'].every((st) => typeof censusExit({ status: st }) === 'number')
+    'CONTROL · all six statuses this census publishes return a number, so no leg passed on undefined',
+    ['FAIL', 'UNKNOWN', 'NOT_RUN', 'UNDERPOWERED', 'SHORTFALL', 'PASS'].every((st) => typeof censusExit({ status: st }) === 'number')
   );
   if (fail === 0) console.log(`\n✓ all ${pass} selftests passed`);
   else console.log(`\n✗ selftest — ${pass} passed, ${fail} failed`);
@@ -1191,9 +1227,13 @@ async function main() {
   const walked = tree.length;
   const picks = tree.map((n) => ({ night: n.night, pick: pickRoleFiles(n.entries) }));
   let eligibleNights = picks.filter((x) => nightEligible(x.pick));
+  const eligibleInTree = eligibleNights.length;
   if (only) eligibleNights = eligibleNights.filter((x) => x.night === only);
   if (limit != null) eligibleNights = eligibleNights.slice(0, limit);
-  console.error(`walked ${walked} night(s) under ${captures}${host ? ' on ' + host : ''} · ${eligibleNights.length} hold all four corner roles`);
+  console.error(
+    `walked ${walked} night(s) under ${captures}${host ? ' on ' + host : ''} · ${eligibleInTree} hold all four corner roles` +
+      (eligibleNights.length < eligibleInTree ? ` · the selection examines ${eligibleNights.length} of them` : '')
+  );
 
   const rows = [];
   const excluded = [];
@@ -1234,7 +1274,8 @@ async function main() {
     if (dropped.length) console.error(`population: ${dropped.length} night(s) left out of every figure: ${dropped.join(', ')}`);
   }
   console.error(`POPULATION ${popStability.status} · ${walked} night(s) walked under ${captures} · ${scored.length} scored`);
-  const verdict = censusVerdict({ rows: scored, excluded, eligible: eligibleNights.length, walked, commit, popStability, dropped });
+  const selection = only || limit != null ? { night: only || null, limit: limit == null ? null : limit, eligibleInTree } : null;
+  const verdict = censusVerdict({ rows: scored, excluded, eligible: eligibleNights.length, walked, commit, popStability, dropped, selection });
   console.error('\n' + reportLines(scored, excluded, verdict).join('\n') + '\n');
   if (argv.includes('--json')) console.log(JSON.stringify({ verdict, rows: scored, populationStability: popStability, droppedForPopulationMove: dropped }, null, 1));
   else console.log(JSON.stringify(verdict));

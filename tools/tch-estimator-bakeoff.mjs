@@ -128,7 +128,9 @@ function nnls(Vab, Vac, Vbc) {
       best = clamped;
     }
   }
-  return sigmaFromS2(best || { ECGDex: 0, PpgDex: 0, OxyDex: 0 });
+  /* No active set solved, so the estimate is absent, never three zeros in the column of a measured
+     zero (Shrike 708 §5). */
+  return sigmaFromS2(best || { ECGDex: null, PpgDex: null, OxyDex: null });
 }
 // least-squares over the free variables F (others fixed 0) for the pairwise-sum system
 function solveFree(F, eqs) {
@@ -224,7 +226,7 @@ function synthNight(spec) {
     series[lab] = [];
     for (let i = 0; i < N; i++) series[lab].push(L[i] + s[lab] * (Math.sqrt(g) * Zg[i] + Math.sqrt(q) * Zq[i] + Math.sqrt(indep) * Z[lab][i]));
   }
-  return { label: spec.label, series, truth: { ...s }, regime: spec.regime, plantedRho: spec.plantedRho };
+  return { label: spec.label, series, truth: { ...s }, regime: spec.regime, holdOut: !!spec.holdOut, plantedRho: spec.plantedRho };
 }
 function corpus() {
   const PV = { ECGDex: { g: 0.4, q: 0 }, PpgDex: { g: 0.4, q: 0 }, OxyDex: { g: 0.4, q: 0 } }; // ρ≈0.40 all pairs
@@ -234,7 +236,11 @@ function corpus() {
     { label: 'PV-2', seed: 202, regime: 'positive', load: PV, plantedRho: 0.4, sigma: { ECGDex: 1.0, PpgDex: 3.2, OxyDex: 1.6 } },
     { label: 'QO-1', seed: 404, regime: 'quiet-order', load: QO, plantedRho: 0.6, sigma: { ECGDex: 1.0, PpgDex: 2.9, OxyDex: 0.5 } },
     { label: 'QO-2', seed: 505, regime: 'quiet-order', load: QO, plantedRho: 0.6, sigma: { ECGDex: 1.1, PpgDex: 3.4, OxyDex: 0.5 } },
-    { label: 'QO-3', seed: 606, regime: 'quiet-order', load: QO, plantedRho: 0.6, sigma: { ECGDex: 0.9, PpgDex: 2.6, OxyDex: 0.45 } }
+    { label: 'QO-3', seed: 606, regime: 'quiet-order', load: QO, plantedRho: 0.6, sigma: { ECGDex: 0.9, PpgDex: 2.6, OxyDex: 0.45 } },
+    /* HELD OUT (Shrike 708 S1). The rule selects on QO-1 to QO-3 and never reads these two nights.
+       A candidate that wins in-sample must also beat BASE here before the run names it. */
+    { label: 'QO-4', seed: 707, regime: 'quiet-order', holdOut: true, load: QO, plantedRho: 0.6, sigma: { ECGDex: 1.05, PpgDex: 3.1, OxyDex: 0.55 } },
+    { label: 'QO-5', seed: 808, regime: 'quiet-order', holdOut: true, load: QO, plantedRho: 0.6, sigma: { ECGDex: 0.95, PpgDex: 2.8, OxyDex: 0.48 } }
   ].map(synthNight);
 }
 
@@ -259,6 +265,7 @@ function runNight(night) {
   return {
     label: night.label,
     regime: night.regime,
+    holdOut: night.holdOut,
     truth: night.truth,
     plantedRho: night.plantedRho,
     _A: aA,
@@ -273,6 +280,27 @@ function runNight(night) {
   };
 }
 
+/* ── the decision, as pure functions ─────────────────────────────────────── */
+/* A mean over values that may be absent. One absent value makes the mean absent: an estimator that
+   failed on a corner has no score, and a zero never stands in for it (Shrike 708 §5). */
+export const meanOrNull = (xs) => (xs.length && xs.every(Number.isFinite) ? xs.reduce((a, b) => a + b, 0) / xs.length : null);
+
+/* THE LOWEST MAE WINS, NEVER THE FIRST IN THE LIST (Shrike 708 S2). `stats[e]` holds `sel` and `held`
+   (the MAE on the selection and the held-out nights) and `culpritSel` and `culpritHeld`. A candidate
+   qualifies when its selection MAE sits more than `margin` under BASE and its culprit is right. The
+   qualifier with the lowest MAE is chosen, and an exact tie names no winner. The choice then must hold
+   on the held-out nights (Shrike 708 S1). */
+export function pickWinner(stats, cands, margin = 0.1) {
+  const base = stats.BASE;
+  const qual = cands.filter((e) => Number.isFinite(stats[e].sel) && Number.isFinite(base.sel) && stats[e].sel < base.sel - margin && stats[e].culpritSel).sort((a, b) => stats[a].sel - stats[b].sel);
+  if (!qual.length) return { winner: null, qualifiers: [], tie: null, inSample: null, heldOut: null };
+  const tie = qual.filter((e) => Math.abs(stats[e].sel - stats[qual[0]].sel) < 1e-12);
+  if (tie.length > 1) return { winner: null, qualifiers: qual, tie, inSample: null, heldOut: null };
+  const pick = qual[0];
+  const heldOut = Number.isFinite(stats[pick].held) && Number.isFinite(base.held) && stats[pick].held < base.held && stats[pick].culpritHeld;
+  return { winner: heldOut ? pick : null, qualifiers: qual, tie: null, inSample: pick, heldOut };
+}
+
 /* ── report + verdict ────────────────────────────────────────────────────── */
 const f2 = (x) => (x == null ? ' —  ' : x.toFixed(2));
 function main() {
@@ -283,6 +311,7 @@ function main() {
     console.log(JSON.stringify(verdictSample('tools/tch-estimator-bakeoff.mjs'), null, 1));
     process.exit(0);
   }
+  if (process.argv.includes('--selftest')) process.exit(selftest());
   console.log('IntegratorTCH estimator bake-off — kernel v' + TCH.VERSION + '  (INTEGRATOR-TCH-ML-ESTIMATOR §2)\n');
   const rows = corpus().map(runNight);
   const ESTS = ['BASE', 'GCOV', 'NNLS', 'ORACLE'];
@@ -299,38 +328,52 @@ function main() {
   }
 
   // ── verdict metrics ──
-  const qo = rows.filter((r) => r.regime === 'quiet-order');
-  const mae = (xs) => xs.reduce((a, b) => a + b, 0) / xs.length;
+  const qo = rows.filter((r) => r.regime === 'quiet-order' && !r.holdOut);
+  const held = rows.filter((r) => r.holdOut);
+  const sel = rows.filter((r) => !r.holdOut);
+  const mae = meanOrNull;
+  const f3 = (x) => (x == null ? 'n/a' : x.toFixed(3));
   // FAIR metric: mean recovery error over BOTH non-culprit (quiet) corners — captures the
   // "relocate which corner goes pathological" effect an OxyDex-only metric would hide.
   const quietCorners = (r) => LABELS.filter((k) => k !== 'PpgDex'); // ECGDex + OxyDex (planted culprit is always PpgDex)
-  const quietErr = (e) => qo.map((r) => mae(quietCorners(r).map((k) => Math.abs((r.est[e].sigma[k] ?? 0) - r.truth[k]))));
-  const culpritOK = (e) => rows.every((r) => r.est[e].culprit === 'PpgDex');
+  const errOn = (set) => (e) => set.map((r) => mae(quietCorners(r).map((k) => (r.est[e].sigma[k] == null ? null : Math.abs(r.est[e].sigma[k] - r.truth[k])))));
+  const quietErr = errOn(qo);
+  const heldErr = errOn(held);
+  const culpritOn = (set) => (e) => set.every((r) => r.est[e].culprit === 'PpgDex');
+  const culpritOK = culpritOn(sel);
   // GCOV should equal RAW classic (Groslambert = classic in covariance form) — the honest identity check.
   const gcovVsRawClassic = rows
     .map((r) => {
       const p = { AB: TCH.pairDiffVar(r._A, r._B).v, AC: TCH.pairDiffVar(r._A, r._C).v, BC: TCH.pairDiffVar(r._B, r._C).v };
       const cl = TCH.classic(p.AB, p.AC, p.BC);
       const raw = { ECGDex: Math.sqrt(Math.max(cl.a, 0)), PpgDex: Math.sqrt(Math.max(cl.b, 0)), OxyDex: Math.sqrt(Math.max(cl.c, 0)) };
-      return LABELS.map((k) => Math.abs((r.est.GCOV.sigma[k] ?? 0) - raw[k]));
+      return LABELS.map((k) => (r.est.GCOV.sigma[k] == null ? null : Math.abs(r.est.GCOV.sigma[k] - raw[k])));
     })
     .flat();
+  const gcovAbsent = gcovVsRawClassic.filter((x) => x == null).length;
 
   console.log('── quiet-corner σ recovery — mean |recovered − planted| over BOTH non-culprit corners (lower=better) ──');
-  for (const e of ESTS) console.log(`    ${e.padEnd(7)} MAE = ${mae(quietErr(e)).toFixed(3)} bpm   culprit-correct-all-nights=${culpritOK(e)}`);
-  console.log(`\n── identity check · GCOV vs RAW classic (clamped): max |Δσ| = ${Math.max(...gcovVsRawClassic).toFixed(4)} bpm  (≈0 ⇒ Groslambert = classic in covariance form; no free lunch at N=3)`);
+  console.log(`    selection nights ${qo.map((r) => r.label).join(', ')} · held out ${held.map((r) => r.label).join(', ')} (the rule never reads them)`);
+  for (const e of ESTS) console.log(`    ${e.padEnd(7)} MAE = ${f3(mae(quietErr(e)))} bpm   held-out MAE = ${f3(mae(heldErr(e)))} bpm   culprit-correct-all-nights=${culpritOK(e)}`);
+  console.log(
+    `\n── identity check · GCOV vs RAW classic (clamped): max |Δσ| = ${gcovAbsent ? `n/a (${gcovAbsent} absent σ)` : Math.max(...gcovVsRawClassic).toFixed(4)} bpm  (≈0 ⇒ Groslambert = classic in covariance form; no free lunch at N=3)`
+  );
 
   // ── decision ── a candidate must beat BASE by >0.10 bpm on the fair metric without breaking culprit
   const baseMAE = mae(quietErr('BASE'));
-  const winner = ['GCOV', 'NNLS'].find((e) => mae(quietErr(e)) < baseMAE - 0.1 && culpritOK(e));
+  const stats = Object.fromEntries(ESTS.map((e) => [e, { sel: mae(quietErr(e)), held: mae(heldErr(e)), culpritSel: culpritOK(e), culpritHeld: culpritOn(held)(e) }]));
+  const pick = pickWinner(stats, ['GCOV', 'NNLS']);
+  const winner = pick.winner;
   console.log('\n════════════════════════════════════════════════════════════════');
   if (winner) {
-    console.log(`VERDICT: ${winner} beats the min-ρ clamp on quiet-corner recovery (MAE ${mae(quietErr(winner)).toFixed(3)} < BASE ${baseMAE.toFixed(3)}). → ship additively per §3.`);
-  } else {
-    console.log(`VERDICT: no HR-only candidate beats the shipped min-ρ clamp at N=3.`);
     console.log(
-      `  BASE(min-ρ) quiet-MAE=${baseMAE.toFixed(3)} · GCOV=${mae(quietErr('GCOV')).toFixed(3)} · NNLS=${mae(quietErr('NNLS')).toFixed(3)} · ORACLE(external ρ)=${mae(quietErr('ORACLE')).toFixed(3)}`
+      `VERDICT: ${winner} beats the min-ρ clamp on quiet-corner recovery (MAE ${f3(stats[winner].sel)} < BASE ${f3(baseMAE)}; held out ${f3(stats[winner].held)} < BASE ${f3(stats.BASE.held)}). → ship additively per §3.`
     );
+  } else {
+    if (pick.tie) console.log(`VERDICT: ${pick.tie.join(' and ')} tie on the selection nights, so the rule names no winner.`);
+    else if (pick.inSample) console.log(`VERDICT: ${pick.inSample} wins on the selection nights but not on the held-out nights, so the rule names no winner.`);
+    else console.log(`VERDICT: no HR-only candidate beats the shipped min-ρ clamp at N=3.`);
+    console.log(`  BASE(min-ρ) quiet-MAE=${f3(baseMAE)} · GCOV=${f3(mae(quietErr('GCOV')))} · NNLS=${f3(mae(quietErr('NNLS')))} · ORACLE(external ρ)=${f3(mae(quietErr('ORACLE')))}`);
     console.log('  GCOV = classic in covariance form (identity above); on negative-variance nights it and NNLS merely');
     console.log('  RELOCATE which quiet corner is driven to ~0 — they do NOT resolve the quiet-order ambiguity. Only');
     console.log('  ORACLE (external ρ) recovers both quiet corners → the N=3 single-channel regime is under-determined');
@@ -344,15 +387,46 @@ function main() {
       tool: 'tools/tch-estimator-bakeoff.mjs',
       stat: {
         label: 'quiet-corner σ recovery MAE (bpm) per estimator, planted truth',
-        maeBpm: { BASE: +baseMAE.toFixed(4), GCOV: +mae(quietErr('GCOV')).toFixed(4), NNLS: +mae(quietErr('NNLS')).toFixed(4), ORACLE: +mae(quietErr('ORACLE')).toFixed(4) },
-        inCodeRuleWinner: winner || null
+        maeBpm: Object.fromEntries(ESTS.map((e) => [e, stats[e].sel == null ? null : +stats[e].sel.toFixed(4)])),
+        heldOutMaeBpm: Object.fromEntries(ESTS.map((e) => [e, stats[e].held == null ? null : +stats[e].held.toFixed(4)])),
+        selectionNights: qo.map((r) => r.label),
+        heldOutNights: held.map((r) => r.label),
+        inCodeRuleWinner: winner || null,
+        inCodeRuleInSample: pick.inSample,
+        inCodeRuleTie: pick.tie
       },
-      population: { checked: qo.length, eligible: rows.length },
+      population: { checked: qo.length + held.length, eligible: rows.length },
       evidence: ['<synthetic planted-truth corpus built in this tool: corpus()>'],
       note: 'the in-code rule (a candidate must beat BASE by > 0.10 bpm on the quiet-corner MAE without breaking the culprit) is reported as `result.inCodeRuleWinner`; it was not pre-stated in a brief'
     })
   );
 }
+/* ── --selftest: the decision rule, over planted MAEs. No corpus. ───────── */
+function selftest() {
+  let pass = 0;
+  let fail = 0;
+  const ok = (c, name) => {
+    console.log(`  ${c ? '✓' : '✗'} ${name}`);
+    c ? pass++ : fail++;
+  };
+  const st = (sel, held, cs = true, ch = true) => ({ sel, held, culpritSel: cs, culpritHeld: ch });
+  const both = { BASE: st(0.5, 0.5), GCOV: st(0.3, 0.3), NNLS: st(0.2, 0.25) };
+  ok(pickWinner(both, ['GCOV', 'NNLS']).winner === 'NNLS', '708 S2 · two qualifiers: the lower MAE wins, not the first in the list');
+  ok(pickWinner(both, ['NNLS', 'GCOV']).winner === 'NNLS', '708 S2 · the list order does not change the winner');
+  const tie = pickWinner({ BASE: st(0.5, 0.5), GCOV: st(0.2, 0.2), NNLS: st(0.2, 0.2) }, ['GCOV', 'NNLS']);
+  ok(tie.winner === null && tie.tie.join() === 'GCOV,NNLS', '708 S2 · an exact tie names no winner');
+  const over = pickWinner({ BASE: st(0.5, 0.5), GCOV: st(0.2, 0.6), NNLS: st(0.9, 0.9) }, ['GCOV', 'NNLS']);
+  ok(over.winner === null && over.inSample === 'GCOV' && over.heldOut === false, '708 S1 · an in-sample win that fails on the held-out nights names no winner');
+  ok(pickWinner({ BASE: st(0.5, 0.5), GCOV: st(0.2, 0.2, false), NNLS: st(0.9, 0.9) }, ['GCOV', 'NNLS']).winner === null, 'a wrong culprit disqualifies');
+  ok(
+    pickWinner({ BASE: st(0.5, 0.5), GCOV: st(null, 0.2), NNLS: st(0.45, 0.4) }, ['GCOV', 'NNLS']).winner === null,
+    '708 §5 · an absent score never qualifies, and 0.05 under BASE is inside the margin'
+  );
+  ok(meanOrNull([0.1, null]) === null && meanOrNull([]) === null && Math.abs(meanOrNull([0.1, 0.3]) - 0.2) < 1e-12, '708 §5 · a mean over an absent value is absent, never a zero');
+  console.log(fail ? `\n✗ ${pass} passed, ${fail} failed` : `\n✓ all ${pass} selftests passed`);
+  return fail ? 1 : 0;
+}
+
 /* ⚠️ ENTRY GUARD — without it this file runs its CLI the moment anything imports it, and prints an analysis to stdout.
    Swept 2026-08-19 alongside `device-stability.mjs` and `beat-leg-closure.mjs`: a bare top-level
    `main()` is indistinguishable from a module until something imports it, and `tests/run-tests.mjs`
