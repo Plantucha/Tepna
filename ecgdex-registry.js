@@ -390,6 +390,14 @@
       evidence: 'emerging',
       cite: 'Symbolic dynamics — share of 3-beat NN words with two changes in opposite directions, 6-level quantisation (Porta 2001, IEEE Trans Biomed Eng, doi:10.1109/10.959324)'
     },
+    ulf: {
+      label: 'ULF Power',
+      unit: 'ms²',
+      goodDirection: 'neutral',
+      depth: 'research',
+      evidence: 'emerging',
+      cite: 'ULF power — the band at or below 0.003 Hz, from a record of at least 24 h (Shaffer 2017, Front Public Health, doi:10.3389/fpubh.2017.00258), over 60 s bin means'
+    },
     lfPeakHz: {
       label: 'LF peak',
       unit: 'Hz',
@@ -700,6 +708,7 @@
     symdyn2lv: 'symDyn2LV',
     'symdyn 2uv': 'symDyn2UV',
     symdyn2uv: 'symDyn2UV',
+    'ulf power': 'ulf',
     'lf peak': 'lfPeakHz',
     'hf peak': 'hfPeakHz',
     'vhf power': 'vhf',
