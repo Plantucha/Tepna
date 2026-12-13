@@ -161478,7 +161478,6 @@
         // a long record takes the window median. The LF and HF frequencies and the VHF amplitude drift
         // across the night, so each window reads its own value and the median differs from any one.
         var rrL = [],
-          tL = 0,
           phL = 0,
           phH = 0,
           phV = 0;
@@ -161486,7 +161485,6 @@
           var fr = j / 7400,
             vL = 800 + 30 * Math.sin(phL) + 20 * Math.sin(phH) + (6 + 14 * fr) * Math.sin(phV) + 3 * Math.sin(j * 1.7);
           rrL.push(vL);
-          tL += vL / 1000;
           phL += 2 * Math.PI * (0.06 + 0.07 * fr) * (vL / 1000);
           phH += 2 * Math.PI * (0.18 + 0.15 * fr) * (vL / 1000);
           phV += 2 * Math.PI * 0.45 * (vL / 1000);
