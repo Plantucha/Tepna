@@ -24,6 +24,7 @@ from aiohttp.test_utils import TestClient, TestServer  # noqa: E402
 import alerts  # noqa: E402
 import battery_history  # noqa: E402
 import capture  # noqa: E402
+import webmon  # noqa: E402
 from tests.test_capture_runners import _dev  # noqa: E402
 from tests.test_webmon_alerts_contract import _app, _Spy  # noqa: E402
 from tests.test_webmon_api import _serve  # noqa: E402
@@ -616,7 +617,11 @@ def test_api_battery_serves_caches_and_never_500s_on_a_reader_fault(tmp_path, mo
         return a, b
 
     a, b = _serve(app, go)
+    # Shrike report 861 S1: each answer names its age and window; the payload itself is the same.
+    fresh, hit = a.pop("cache"), b.pop("cache")
     assert a == b and a["devices"]["H10-01"]["last"] == 40
+    assert fresh == {"age_s": 0.0, "ttl_s": webmon._BH_CACHE_TTL_S}, fresh
+    assert 0.0 < hit["age_s"] < hit["ttl_s"] == webmon._BH_CACHE_TTL_S, hit
     assert calls["n"] == 1, "the second call is a cache hit"
 
     def boom(captures):

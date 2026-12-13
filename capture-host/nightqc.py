@@ -4779,6 +4779,13 @@ def qc_verdict(summary: dict, devices: list[dict], *, night_dir: str = "") -> di
             "night_gap_min": summary.get("night_gap_min"),
             "sessions_judged": summary.get("sessions_judged"),
             "span_sec": summary.get("span_sec"),
+            # THE TIMELINE THAT SPAN LIVES IN (Shrike report 857 S1). Across a DST seam the writer
+            # offset refuses one value, `frame` reads "floating", and the span above is a floating
+            # civil difference. The summary carried that; the decision object dropped it, so a reader
+            # of the verdict alone could not tell. The scope and the session basis travel with it.
+            "writer_offset": summary.get("writer_offset"),
+            "session_basis": summary.get("session_basis"),
+            "scope_suspect": summary.get("scope_suspect"),
         }
         span = summary.get("span_sec")
         # ── A DEVICE THAT NEVER STARTED IS NOT A DEVICE THAT RECORDED BADLY (2026-09-25) ───────────

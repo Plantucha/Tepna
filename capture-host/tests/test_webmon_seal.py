@@ -95,3 +95,38 @@ def test_the_storage_view_draws_the_seal_block_and_wires_both_actions():
     ):
         assert frag in html, frag
     assert "not asked" in html  # consent null renders as its own state
+
+
+def test_the_card_page_needs_the_token_when_one_is_set(tmp_path):
+    """Shrike report 861 S2. The middleware gated POST only, so with a token set the one page that
+    renders a credential — the card key — still answered any LAN peer. It now needs the token, as
+    rotating the card does. Other GET reads stay open, and with no token set nothing changes."""
+    import telemetry
+    import webmon
+
+    kd = str(tmp_path / "keys")
+    sealbox.load_or_create_signing_key(kd)
+    store, _ = sealbox.load_or_create_card_store(kd)
+    code = __import__("sealfmt").card_code_encode(sealbox.current_card_key(store)[1])
+
+    def app(token):
+        cfg = {"root": str(tmp_path), "clock": {"sudo": False}, "devices": [], "seal": {"enabled": True}}
+        if token:
+            cfg["web"] = {"token": token}
+        st = {"host_clock": {"source": "ntp"}, "devices": {}, "seal": {"armed": True, "box_id": "box9"}}
+        return webmon.make_app(telemetry.TelemetryBus(), cfg, str(tmp_path / "c.yaml"), "AA:AA:AA:AA:AA:AA", st, None)
+
+    def get(a, path, headers=None):
+        async def go(c):
+            r = await c.get(path, headers=headers or {})
+            return r.status, await r.text()
+
+        return _serve(a, go)
+
+    status, text = get(app("s3cret"), "/api/seal/card")
+    assert status == 401 and code not in text, status
+    status, text = get(app("s3cret"), "/api/seal/card", {"X-Tepna-Token": "s3cret"})
+    assert status == 200 and code in text, status
+    assert get(app("s3cret"), "/api/state")[0] == 200, "a reading stays open without the token"
+    status, text = get(app(None), "/api/seal/card")
+    assert status == 200 and code in text, "with no token set the page stays open, as before"

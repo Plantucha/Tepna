@@ -29,6 +29,7 @@ from writers import (
     OxyLifeLogWriter,
     RingClockLogWriter,
     resumable_set,
+    _last_row_clocks,
     HostClockLogWriter,
     PmdArrivalLogWriter,
     append_clock_sync_event,
@@ -1156,6 +1157,22 @@ class O2PpgGrid:
     def fs(self) -> float:
         """The rate currently being written — measured once the session is long enough to measure."""
         return 1.0 / self.step_s
+
+    def resume(self, last_ns: int, last_phone_ms: float) -> None:
+        """Continue the timeline of a file that THIS grid did not write (Shrike report 853 S1).
+
+        A daemon restart inside the resume window adopts the newest set and appends to its files, but
+        the new process builds a new grid, and a new grid starts `ns` at 0: a second timeline in one
+        column, on an instant the ring never reported. The file's own last row holds the timeline to
+        continue — its `sensor timestamp [ns]` and the host stamp it was written at (`phone_ms`, the
+        floating wall-clock ms `_last_row_clocks` reads). The anchor goes where the NEXT sample would
+        have sat, so the first frame after the restart measures the real time that passed and inserts
+        it as an honest gap, exactly as a reconnect inside one process does."""
+        at = _dt.datetime(1970, 1, 1) + _dt.timedelta(milliseconds=last_phone_ms)
+        self.idx = 0
+        self.ns = last_ns + int(round(self.step_s * 1e9))
+        self.t0 = at + _dt.timedelta(seconds=self.step_s)
+        self.est_t0, self.est_idx0 = self.t0, self.idx
 
     def frame(self, arr: _dt.datetime, nps: int) -> list[int]:
         """Absorb one frame of `nps` samples that arrived at `arr`; return their sensor_ns, in order.
@@ -7718,6 +7735,15 @@ async def run_oxyii(dev: dict, root: str):
         if not resumed_set:
             ppg_grid_cell[0] = O2PpgGrid()
             ppg_led_cell[0] = O2PpgFrameLedger()
+        elif ppg_grid_cell[0].t0 is None:
+            # A RESUME THIS PROCESS DID NOT START (Shrike report 853 S1): a daemon restart onto
+            # tonight's own files. The grid above is the one this process built, so it would restart
+            # `ns` at 0 inside the file it appends to. The file's last row is the timeline to carry.
+            # An absent or header-only file has no rows to collide with, so the fresh grid stays.
+            _tail = _last_row_clocks(ppg_path)
+            if _tail is not None:
+                ppg_grid_cell[0].resume(*_tail)
+                log.info("%s: the PPG grid continues the resumed file at sensor ns %d", name, _tail[0])
         ppg_grid = ppg_grid_cell
         # The COUNTED half of the same question (O2RING-FRAME-SAMPLE-LOCK). Per FILE-SET for the
         # same reason the grid is: its arithmetic is a span between two of the ring's own
