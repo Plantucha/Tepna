@@ -48,10 +48,12 @@ const {
   crsIdx,
   absIdx,
   dfaAlpha1,
+  dfaAlpha2,
   sampEn,
   fragmentation,
   prsaCapacity,
   triangularIndex,
+  tinn,
   triIdxNormApplies,
   lombScargle,
   mergeMultipart,
@@ -1080,11 +1082,15 @@ altitude factor then sat at 1 without saying whether a height was entered at all
      surface explains. The A3 banner above already names that reason. */
   const _dfa1Basis = _repRefused ? { reason: _drop.reason } : {};
   const dfa1 = _repRefused ? null : dfaAlpha1(repSeg, _dfa1Basis); // on representative window (caps cost)
+  /* MET-8b — α2 reads the same window under the same refusal, and its basis names its own cause. */
+  const _dfa2Basis = _repRefused ? { reason: _drop.reason } : {};
+  const dfa2 = _repRefused ? null : dfaAlpha2(repSeg, _dfa2Basis);
   const sampen = _repRefused ? null : sampEn(repSeg, 2, 0.2 * std(repSeg)); // r scaled to the analyzed window
   const frag = (!_pdRefuses && fragmentation(a)) || { pip: null, ials: null, pss: null, pas: null };
   const dc = _pdRefuses ? null : prsaCapacity(a, +1),
     ac = _pdRefuses ? null : prsaCapacity(a, -1),
     triIdx = _pdRefuses ? null : triangularIndex(a);
+  const tinnMs = _pdRefuses ? null : tinn(a);
   // Span of the beats triIdx was actually computed over — the norm's precondition is about how many
   // intervals went in, so this measures the analysed series, not the file's wall-clock length.
   const triIdxSpanMin = a.length ? a.reduce((s, v) => s + v, 0) / 60000 : null;
@@ -1259,10 +1265,14 @@ altitude factor then sat at 1 without saying whether a height was entered at all
     dfa1,
     dfa1Basis: _dfa1Basis,
     dfa1Reason: _dfa1Basis.reason,
+    dfa2,
+    dfa2Basis: _dfa2Basis,
+    dfa2Reason: _dfa2Basis.reason,
     sampen,
     dc,
     ac,
     triIdx,
+    tinn: tinnMs,
     /* A3 and A9 — each refusal names itself, and the two are independent: a record can hold a seam
        and a constant stretch at once, so the banner reads both lines. `repSurvives` tells the banner
        which rows stayed, rather than leaving the reader to infer it from an em-dash. */

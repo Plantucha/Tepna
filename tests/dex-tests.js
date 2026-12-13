@@ -99756,7 +99756,7 @@
           { analyzablePct: 70, rmssd: 35, sdnn: NaN }
         ],
         PulseDex: [
-          { t0Ms: D0, coverage: 90, dispRm: 40, dispSd: 50, lnrmssd: 3.69, dispHr: 59, stress: 31, hrv: 62, dfa1: 0.95, si: 88 },
+          { t0Ms: D0, coverage: 90, dispRm: 40, dispSd: 50, lnrmssd: 3.69, dispHr: 59, stress: 31, hrv: 62, dfa1: 0.95, dfa2: 0.81, si: 88 },
           { t0Ms: D0 + 86400000, coverage: 80, dispRm: 43, dispHr: 58 },
           { coverage: 70, dispRm: 37, dispSd: NaN }
         ]
@@ -99773,9 +99773,9 @@
           part: { rmssd: 36, sdnn: null, lnRMSSD: null, hr: 61, pi: null, ai: null, motionRejected: null }
         },
         PulseDex: {
-          ids: 'rmssd sdnn lnRMSSD hr stress hrvScore dfaAlpha1 si',
-          full: { rmssd: 40, sdnn: 50, lnRMSSD: 3.69, hr: 59, stress: 31, hrvScore: 62, dfaAlpha1: 0.95, si: 88 },
-          part: { rmssd: 43, sdnn: null, lnRMSSD: null, hr: 58, stress: null, hrvScore: null, dfaAlpha1: null, si: null }
+          ids: 'rmssd sdnn lnRMSSD hr stress hrvScore dfaAlpha1 dfaAlpha2 si',
+          full: { rmssd: 40, sdnn: 50, lnRMSSD: 3.69, hr: 59, stress: 31, hrvScore: 62, dfaAlpha1: 0.95, dfaAlpha2: 0.81, si: 88 },
+          part: { rmssd: 43, sdnn: null, lnRMSSD: null, hr: 58, stress: null, hrvScore: null, dfaAlpha1: null, dfaAlpha2: null, si: null }
         }
       };
       Object.keys(FILES).forEach(function (n) {
@@ -129586,7 +129586,7 @@
         T.approx('OxyDex meanSpo2 trend.mannKendall.p ≈ 0.001 (varS = n(n−1)(2n+5)/18)', oxB.metrics.meanSpo2.trend.mannKendall.p, 0.001, 5e-4);
       } else T.ok('OXYCross.crossNightBlock present (oxydex-cross.js co-loaded)', false, 'co-load oxydex-cross.js + map env.OXYCross');
 
-      /* ── PulseDex (envelope; ids rmssd·sdnn·lnRMSSD·hr·stress·hrvScore·dfaAlpha1·si) ── */
+      /* ── PulseDex (envelope; ids rmssd·sdnn·lnRMSSD·hr·stress·hrvScore·dfaAlpha1·dfaAlpha2·si) ── */
       var PU = env.PulseCross;
       if (PU && typeof PU.crossNightBlock === 'function') {
         var puL = rng.map(function (i) {
@@ -129594,7 +129594,7 @@
         });
         var puB = PU.crossNightBlock(puL);
         T.ok('PulseDex block conforms to ganglior.crossnight v1.0', ok(puB).ok, JSON.stringify(ok(puB).errors));
-        T.eq('PulseDex block carries its METRICS ids', ids(puB), ['dfaAlpha1', 'hr', 'hrvScore', 'lnRMSSD', 'rmssd', 'sdnn', 'si', 'stress']);
+        T.eq('PulseDex block carries its METRICS ids', ids(puB), ['dfaAlpha1', 'dfaAlpha2', 'hr', 'hrvScore', 'lnRMSSD', 'rmssd', 'sdnn', 'si', 'stress']);
         T.eq('PulseDex rmssd rising + good:up → improving', puB.metrics.rmssd.trend.label, 'improving');
         T.eq('PulseDex stress falling + good:down → improving', puB.metrics.stress.trend.label, 'improving');
         T.ok('PulseDex crossnight metrics all self-describe evidence (FOLLOWUPS-V §2)', everyEv(puB));
@@ -160590,6 +160590,125 @@
         );
       } else {
         T.ok('PulseDex._bare.pdComputeResult exposed', false, 'PulseDex not co-loaded in this runner');
+      }
+    });
+
+    /* MET-8b — DFA α2 and TINN, on ECGDex and PulseDex. Every figure here is synthetic.
+       DFA α2 is the long-term exponent over box sizes 16 to 64 beats. It reads the series and the
+       stretch mask α1 reads, and α1 keeps its old value to the byte. TINN is the base width of the
+       triangle fitted to the interval histogram in 1/128 s bins. Each half of the fit is searched on
+       its own, and an empty base is null, never 0. */
+    group('ECGDex + PulseDex MET-8b — DFA α2 and TINN, each null with a named reason', 'ecgdex-dsp · pulsedex-dsp · met-8 · absence', function (T) {
+      var E = env.ECGDSP || env.EcgDsp;
+      var P = (env.PulseDex && env.PulseDex._bare) || null;
+      var absent = function () {
+        return 'absent';
+      };
+      var fn = function (o, k) {
+        return o && typeof o[k] === 'function' ? o[k] : absent;
+      };
+      ['dfaAlpha2', 'tinn'].forEach(function (k) {
+        T.ok('ECGDSP exposes ' + k, !!(E && typeof E[k] === 'function'), E ? typeof E[k] : 'no ECGDSP');
+        T.ok('PulseDex._bare exposes ' + k, !!(P && typeof P[k] === 'function'), P ? typeof P[k] : 'no PulseDex');
+      });
+
+      var binW = 1000 / 128;
+      var hist = function (counts, k0) {
+        var out = [];
+        counts.forEach(function (c, j) {
+          for (var i = 0; i < c; i++) out.push((k0 + j) * binW);
+        });
+        return out;
+      };
+      [
+        ['ECGDex', fn(E, 'tinn')],
+        ['PulseDex', fn(P, 'tinn')]
+      ].forEach(function (row) {
+        var f = row[1];
+        T.eq(row[0] + ' TINN · an exact triangle 1,2,3,4,3,2,1 spans N = 99 to M = 107', f(hist([1, 2, 3, 4, 3, 2, 1], 100)), 62.5);
+        T.eq(row[0] + ' TINN · the hand example 1,3,5,3,1 spans N = 99 to M = 105', f(hist([1, 3, 5, 3, 1], 100)), 46.9);
+        T.eq(row[0] + ' TINN · a long tail moves the right base point one bin out', f(hist([1, 2, 3, 4, 3, 2, 1, 1, 1], 100)), 70.3);
+        T.eq(row[0] + ' TINN · one occupied bin is the two-bin floor', f(hist([7], 100)), 15.6);
+        T.eq(row[0] + ' TINN · two equal peaks put the apex on the first one', f(hist([4, 4, 1, 1, 1], 100)), 39.1);
+        T.eq(row[0] + ' TINN · two base points with equal error take the first one', f(hist([1, 4], 100)), 23.4);
+        T.eq(row[0] + ' TINN · an empty base has no histogram, so the value is null', f([]), null);
+      });
+
+      var noise = [];
+      var seed = 20261212;
+      for (var i = 0; i < 600; i++) {
+        seed = (seed * 1103515245 + 12345) % 2147483648;
+        noise.push(900 + Math.round((seed / 2147483648) * 120 - 60));
+      }
+      var walk = [];
+      var acc = 0;
+      seed = 11;
+      for (var j = 0; j < 600; j++) {
+        seed = (seed * 1103515245 + 12345) % 2147483648;
+        acc += (seed / 2147483648) * 8 - 4;
+        walk.push(900 + acc);
+      }
+      var e2 = fn(E, 'dfaAlpha2'),
+        p2 = fn(P, 'dfaAlpha2');
+      T.eq('ECGDex DFA α1 · the old value holds to the byte on white noise', fn(E, 'dfaAlpha1')(noise), 0.595);
+      T.eq('PulseDex DFA α1 · the old value holds to the byte on white noise', fn(P, 'dfaAlpha1')(noise), 0.595);
+      T.ok('ECGDex DFA α2 · white noise reads near 0.5', typeof e2(noise) === 'number' && e2(noise) > 0.25 && e2(noise) < 0.75, String(e2(noise)));
+      T.ok('PulseDex DFA α2 · white noise reads near 0.5', typeof p2(noise) === 'number' && p2(noise) > 0.25 && p2(noise) < 0.75, String(p2(noise)));
+      T.ok('ECGDex DFA α2 · a random walk reads near 1.5', typeof e2(walk) === 'number' && e2(walk) > 1.25 && e2(walk) < 1.75, String(e2(walk)));
+      T.ok('PulseDex DFA α2 · a random walk reads near 1.5', typeof p2(walk) === 'number' && p2(walk) > 1.25 && p2(walk) < 1.75, String(p2(walk)));
+      T.eq('ECGDex DFA α2 · 63 intervals hold no full box at the largest scale', e2(noise.slice(0, 63)), null);
+      T.eq('ECGDex DFA α2 · 70 intervals hold four boxes at two scales only, so null', e2(noise.slice(0, 70)), null);
+      var cut = noise.slice(0, 200).map(function (_, k) {
+        return k % 10 === 0 ? 1 : 0;
+      });
+      T.eq('ECGDex DFA α2 · stretches of 10 intervals hold no box at 16 or more', e2(noise.slice(0, 200), cut), null);
+      T.ok(
+        'ECGDex DFA α1 · the same stretches still give the short-term exponent',
+        typeof fn(E, 'dfaAlpha1')(noise.slice(0, 200), cut) === 'number',
+        String(fn(E, 'dfaAlpha1')(noise.slice(0, 200), cut))
+      );
+      var b63 = {},
+        b70 = {};
+      T.eq('PulseDex DFA α2 · 63 beats is null', p2(noise.slice(0, 63), b63), null);
+      T.eq('PulseDex DFA α2 · the basis names the short series', b63.reason, 'short-series');
+      T.eq('PulseDex DFA α2 · 70 beats hold four boxes at two scales only, so null', p2(noise.slice(0, 70), b70), null);
+      T.eq('PulseDex DFA α2 · the basis names too few scales', b70.reason, 'too-few-scales');
+
+      if (E && typeof E.analyze === 'function' && typeof E.genSynthetic === 'function') {
+        var r = E.analyze(E.genSynthetic({ durSec: 300, seed: 20261212 }));
+        T.ok('ECGDex analyze · TINN is measured in ms', typeof r.tinn === 'number' && r.tinn > 0, String(r.tinn));
+        T.ok('ECGDex analyze · DFA α2 is a number or null with a reason', typeof r.dfa2 === 'number' ? r.dfa2Reason === null : typeof r.dfa2Reason === 'string', r.dfa2 + ' · ' + r.dfa2Reason);
+        var sx = E.buildSummaryExport(r, {});
+        T.eq('ECGDex summary export · time carries TINN', sx && sx.hrv && sx.hrv.time && sx.hrv.time.tinn, r.tinn);
+        T.eq('ECGDex summary export · nonlinear carries DFA α2', sx && sx.hrv && sx.hrv.nonlinear && sx.hrv.nonlinear.dfaAlpha2, r.dfa2);
+        var rs = E.analyze(E.genSynthetic({ durSec: 40, seed: 7 }));
+        T.eq('ECGDex analyze · a 40 s record has no DFA α2', rs.dfa2, null);
+        T.ok('ECGDex analyze · the absent DFA α2 names its cause', typeof rs.dfa2Reason === 'string' && rs.dfa2Reason.length > 0, String(rs.dfa2Reason));
+        var ss = E.buildSummaryExport(rs, {});
+        T.eq('ECGDex summary export · the absent DFA α2 carries its reason', ss && ss.hrv && ss.hrv.nonlinear && ss.hrv.nonlinear.dfaAlpha2Reason, rs.dfa2Reason);
+      } else {
+        T.ok('ECGDSP.analyze and genSynthetic exposed', false, 'not exported in this lane');
+      }
+
+      /* The PulseDex app road computes DFA and the triangular index; the pure road does not. So the
+         app and render legs read the source, as the other app-road groups do. */
+      var src = env.sources || {};
+      var app = src['pulsedex-app.js'] || '',
+        rnd = src['pulsedex-render.js'] || '';
+      if (!app.trim() || !rnd.trim()) {
+        T.skip('the PulseDex app and render sources', 'sources not provided in this runner');
+      } else {
+        T.ok('PulseDex app · DFA α2 takes the refusal DFA α1 takes', /const dfa2 = _repRefused \? null : dfaAlpha2\(repSeg, _dfa2Basis\)/.test(app), 'no guarded dfaAlpha2 call');
+        T.ok('PulseDex app · a refused window lends DFA α2 the record reason', /const _dfa2Basis = _repRefused \? \{ reason: _drop\.reason \} : \{\}/.test(app), 'no borrowed reason');
+        T.ok('PulseDex app · the result carries the DFA α2 reason', /dfa2Reason: _dfa2Basis\.reason/.test(app), 'no dfa2Reason key');
+        T.ok('PulseDex app · TINN takes the record refusal', /const tinnMs = _pdRefuses \? null : tinn\(a\)/.test(app), 'no guarded tinn call');
+        T.ok('PulseDex render · a DFA α2 row and a TINN row', rnd.indexOf("'DFA α2'") >= 0 && rnd.indexOf("['TINN',") >= 0, 'rows absent');
+        T.ok('PulseDex render · the absent DFA α2 prints its reason', /r\.dfa2Reason \|\| 'no basis recorded'/.test(rnd), 'no reason in the note');
+        T.ok(
+          'PulseDex render · the CSV carries DFA a2 and TINN, empty when null',
+          /'DFA a2': r\.dfa2 == null \? '' : r\.dfa2/.test(rnd) && /TINN: r\.tinn == null \? '' : r\.tinn/.test(rnd),
+          'CSV keys absent'
+        );
       }
     });
 
