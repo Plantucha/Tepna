@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="1deb3752ad4f" data-compute-hash="723eec9694d2">
+<html lang="en" data-manifest-hash="3ebacd31227d" data-compute-hash="453cfc7d26f8">
 <head>
 <!--
   MotionDex.src.html — Tepna
@@ -12,7 +12,7 @@
 <!-- CSP: browser-enforces the no-network invariant. connect-src 'none' blocks every outbound request;
      script-src is STRICT ('self' + per-inline-script sha256, NO 'unsafe-inline'). MotionDex ships zero
      inline scripts (all init lives in motiondex-app.js), so the hash list is empty by construction. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-BNBBs8Hkuht4kBW0ParCI0w6FC5s/HKipQlJ6fB6kto=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-IfgzgzYE37Ok4j/Xo/l4hnO85lDgqZAs7yyYgQ/XuDY=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-VhzrKVU4wQjNhmTpIKmM8T0jLvJLKn6+aXio/Tnl9/A=' 'sha256-bF59MHc04EEhbiOGno8QQEoNWMc9k8NUe0+qB7RvuPs=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-eXotCo/mx8zeJj3Vtf19Fx0PDu7pZNvsRoPlwIOSwrE=' 'sha256-lj6RlamF+C+WLBPWt5mCKwigf+cxRkY7UgGTircbNQo=' 'sha256-vF+vpMQoNRQWcdgXhwbznCHKF3UqXw+Oqe5Ptn3xYb4=' 'sha256-vS8du0DQ6DK0Vgs2GgMWvIiH0vibrNi9BDI/c5jag1M=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ=' 'sha256-ysGc2bbueRVOq7XduxfOdvoQ/Wa+gwCixOamR3owFd4=' 'sha256-z9OjHF6Ppt7iIsMfxZSWc3WdPQ1vU4HezDbd1ODkkSM='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-A11RLp5JiJ9VFNjUsDoY01Y3XMFAgeFm/1B/ZiDy5zM=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-BNBBs8Hkuht4kBW0ParCI0w6FC5s/HKipQlJ6fB6kto=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-IGWoT4ZZuQPVoozqqOP3Se8C6Gm5CShco2Wyfyw5nt4=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-VhzrKVU4wQjNhmTpIKmM8T0jLvJLKn6+aXio/Tnl9/A=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-eXotCo/mx8zeJj3Vtf19Fx0PDu7pZNvsRoPlwIOSwrE=' 'sha256-lj6RlamF+C+WLBPWt5mCKwigf+cxRkY7UgGTircbNQo=' 'sha256-vF+vpMQoNRQWcdgXhwbznCHKF3UqXw+Oqe5Ptn3xYb4=' 'sha256-vS8du0DQ6DK0Vgs2GgMWvIiH0vibrNi9BDI/c5jag1M=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ=' 'sha256-ysGc2bbueRVOq7XduxfOdvoQ/Wa+gwCixOamR3owFd4=' 'sha256-z9OjHF6Ppt7iIsMfxZSWc3WdPQ1vU4HezDbd1ODkkSM='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>MotionDex — Motion / IMU Analyzer · v3.10.0</title>
@@ -5995,6 +5995,15 @@ body.light .eb-div{background:rgba(0,0,0,.10)}
       evidence: 'experimental',
       cite: 'Euclidean norm minus one, truncated at 0, averaged over covered samples (van Hees 2013) — no autocalibration step, so a device gain or offset error enters it one for one'
     },
+    p95EnmoG: {
+      label: '95th percentile ENMO',
+      emittedAt: 'motion.p95EnmoG',
+      unit: 'g',
+      goodDirection: 'neutral',
+      depth: 'advanced',
+      evidence: 'experimental',
+      cite: '95th percentile of per-sample ENMO over covered samples, linear between order statistics (van Hees 2013 for ENMO) — no autocalibration step, as Mean ENMO'
+    },
     madG: {
       label: 'Mean amplitude deviation',
       emittedAt: 'motion.madG',
@@ -6073,6 +6082,44 @@ body.light .eb-div{background:rgba(0,0,0,.10)}
       depth: 'research',
       evidence: 'experimental',
       cite: '(M10 − L5) / (M10 + L5) over the 24 h ENMO profile (Van Someren 1999)'
+    },
+    /* MET-7c · the single-component 24 h cosinor over the valid hourly ENMO values (Cornelissen 2014),
+       `cosinor` (motiondex-dsp.js). Each needs 24 valid hours. */
+    cosinorMesorG: {
+      label: 'Cosinor MESOR',
+      emittedAt: 'motion.cosinorMesorG',
+      unit: 'g',
+      goodDirection: 'neutral',
+      depth: 'research',
+      evidence: 'experimental',
+      cite: 'Rhythm-adjusted mean of the least-squares 24 h cosine fit to hourly ENMO (Cornelissen 2014)'
+    },
+    cosinorAmplitudeG: {
+      label: 'Cosinor amplitude',
+      emittedAt: 'motion.cosinorAmplitudeG',
+      unit: 'g',
+      goodDirection: 'up',
+      depth: 'research',
+      evidence: 'experimental',
+      cite: 'Half the peak-to-trough extent of the least-squares 24 h cosine fit to hourly ENMO (Cornelissen 2014)'
+    },
+    cosinorAcrophaseMin: {
+      label: 'Cosinor acrophase',
+      emittedAt: 'motion.cosinorAcrophaseMin',
+      unit: 'min',
+      goodDirection: 'neutral',
+      depth: 'research',
+      evidence: 'experimental',
+      cite: 'Clock minute after midnight of the peak of the least-squares 24 h cosine fit to hourly ENMO (Cornelissen 2014)'
+    },
+    cosinorRhythmFrac: {
+      label: 'Cosinor percentage rhythm',
+      emittedAt: 'motion.cosinorRhythmFrac',
+      unit: '%',
+      goodDirection: 'up',
+      depth: 'research',
+      evidence: 'experimental',
+      cite: 'Share of the hourly ENMO variance that the 24 h cosine fit explains (Cornelissen 2014)'
     },
     /* A5 (Tern batch 62) — the quality card prints both of these as NUMBERS, and both sat in
        `_META_DENY` from when the section read as provenance prose. `Sample rate` took this same road
@@ -6222,6 +6269,8 @@ body.light .eb-div{background:rgba(0,0,0,.10)}
     'movement index': 'movementIndex',
     enmo: 'meanEnmoG',
     'mean enmo': 'meanEnmoG',
+    'p95 enmo': 'p95EnmoG',
+    'enmo p95': 'p95EnmoG',
     mad: 'madG',
     'mean amplitude deviation': 'madG',
     'mean acceleration': 'meanAccG',
@@ -6236,6 +6285,10 @@ body.light .eb-div{background:rgba(0,0,0,.10)}
     m10: 'm10EnmoG',
     ra: 'relativeAmplitude',
     'relative amplitude': 'relativeAmplitude',
+    mesor: 'cosinorMesorG',
+    acrophase: 'cosinorAcrophaseMin',
+    'cosinor amplitude': 'cosinorAmplitudeG',
+    'percentage rhythm': 'cosinorRhythmFrac',
     'immobile time': 'immobileFrac',
     immobility: 'immobileFrac',
     'signal quality': 'sqiConf',
@@ -10551,6 +10604,26 @@ body.light .eb-div{background:rgba(0,0,0,.10)}
       madTot += wAbs[wj] / wN[wj];
       madWins++;
     }
+    /* p95 ENMO · the 95th percentile of per-sample ENMO, max(0, |a| − 1), over the samples of the
+       covered epochs, the population `meanEnmoG` averages. A 5 s window lies inside one 30 s epoch, so
+       `wEp` names each row's epoch. The percentile interpolates linearly between order statistics at
+       rank (n − 1)·0.95, the numpy default, so a comparator that reads the same samples reads the
+       same value. A night with no covered sample is null under `accelStatsReason`. */
+    var p95Enmo = null;
+    if (covSamples) {
+      var enmoCov = new Float64Array(covSamples),
+        nCov = 0;
+      for (i = 0; i < accRows.length; i++) {
+        if (wOf[i] < 0 || !okEp[wEp[wOf[i]]] || nCov >= covSamples) continue;
+        enmoCov[nCov++] = mags[i] > 1 ? mags[i] - 1 : 0;
+      }
+      var sorted = enmoCov.subarray(0, nCov).sort();
+      if (nCov) {
+        var rk = (nCov - 1) * 0.95,
+          lo = Math.floor(rk);
+        p95Enmo = lo + 1 < nCov ? sorted[lo] + (rk - lo) * (sorted[lo + 1] - sorted[lo]) : sorted[lo];
+      }
+    }
     return {
       hasData: true,
       epochSec: epoch,
@@ -10600,6 +10673,7 @@ body.light .eb-div{background:rgba(0,0,0,.10)}
       meanAccG: covSamples ? magTot / covSamples : null,
       madG: madWins ? madTot / madWins : null,
       madWindows: madWins,
+      p95EnmoG: p95Enmo,
       accelStatsReason: covSamples ? null : 'no-covered-epoch',
       /* MET-7a · the share of judged 30 min blocks that the van Hees criterion calls non-wear. The
          counts beside it name the population and which arm fired. */
@@ -10620,7 +10694,13 @@ body.light .eb-div{background:rgba(0,0,0,.10)}
       m10StartMin: circ.m10StartMin,
       relativeAmplitude: circ.ra,
       l5M10Reason: circ.l5M10Reason,
-      circadianValidHours: circ.validHours
+      circadianValidHours: circ.validHours,
+      /* MET-7c · the single-component 24 h cosinor over the same valid hours. */
+      cosinorMesorG: circ.mesor,
+      cosinorAmplitudeG: circ.amplitude,
+      cosinorAcrophaseMin: circ.acrophaseMin,
+      cosinorRhythmFrac: circ.rhythmFrac,
+      cosinorReason: circ.cosinorReason
     };
   }
 
@@ -10639,13 +10719,41 @@ body.light .eb-div{background:rgba(0,0,0,.10)}
      An hour is valid when CIRC_MIN_HOUR_SHARE of its 120 epochs are covered. A profile window counts
      when the same share of its bins holds a value. Clock bins come from the floating wall clock `tMs`
      (§🔒), so the set refuses without `t0Ms`. A clock seam moves epochs between hours, so it refuses
-     the set, as it refuses `immobileFrac`. */
+     the set, as it refuses `immobileFrac`.
+
+     MET-7c · THE 24 h COSINOR (Cornelissen 2014, Theor Biol Med Model 11:16,
+     doi:10.1186/1742-4682-11-16), fitted by least squares to the same valid hourly values, each placed
+     at the midpoint of its clock hour. The linear form Y = M + β·cos(2πt/24) + γ·sin(2πt/24) gives
+     the MESOR M, the amplitude A = √(β² + γ²) and the acrophase φ = atan2(−γ, β), with β = A·cos φ
+     and γ = −A·sin φ as the paper defines them. This node reports φ as the clock minute of the fitted
+     peak, (−φ·24/2π mod 24)·60, and the percentage rhythm as a fraction: the share of the hourly
+     variance that the fitted wave explains. The fit needs 24 valid hours. A record with no hourly
+     variance refuses (`no-variance`); a set of hours that cannot separate the cosine from the sine
+     refuses (`singular-fit`). A fit with a zero amplitude reports M and A and refuses the acrophase
+     (`no-24h-component`), because a flat wave has no peak. */
   function circadianNonparametric(okEp, seen, enmoSum, t0Ms, nE, epochSec, seam) {
-    var out = { is: null, iv: null, isIvReason: null, l5: null, m10: null, l5StartMin: null, m10StartMin: null, ra: null, l5M10Reason: null, validHours: null };
+    var out = {
+      is: null,
+      iv: null,
+      isIvReason: null,
+      l5: null,
+      m10: null,
+      l5StartMin: null,
+      m10StartMin: null,
+      ra: null,
+      l5M10Reason: null,
+      validHours: null,
+      mesor: null,
+      amplitude: null,
+      acrophaseMin: null,
+      rhythmFrac: null,
+      cosinorReason: null
+    };
     var why = seam ? 'clock-seam' : t0Ms == null ? 'no-wall-clock' : null;
     if (why) {
       out.isIvReason = why;
       out.l5M10Reason = why;
+      out.cosinorReason = why;
       return out;
     }
     var CIRC_MIN_HOUR_SHARE = 2 / 3,
@@ -10684,6 +10792,7 @@ body.light .eb-div{background:rgba(0,0,0,.10)}
       }
     }
     out.validHours = nValid;
+    cosinor(xs, h0, nValid, out);
     if (nValid < 24) out.isIvReason = 'span-below-24h';
     else {
       grand /= nValid;
@@ -10756,6 +10865,69 @@ body.light .eb-div{background:rgba(0,0,0,.10)}
     out.ra = m10.v + l5.v > 0 ? (m10.v - l5.v) / (m10.v + l5.v) : null;
     out.l5M10Reason = out.ra == null ? 'no-activity' : null;
     return out;
+  }
+
+  /* MET-7c · the least-squares 24 h cosinor over the valid hourly values; the formulas and each
+     refusal are in the comment above `circadianNonparametric`. It writes into `out`. */
+  function cosinor(xs, h0, nValid, out) {
+    if (nValid < 24) {
+      out.cosinorReason = 'span-below-24h';
+      return;
+    }
+    var W = (2 * Math.PI) / 24,
+      n = 0,
+      sx = 0,
+      sz = 0,
+      sy = 0,
+      sxx = 0,
+      szz = 0,
+      sxz = 0,
+      sxy = 0,
+      szy = 0,
+      syy = 0;
+    for (var h = 0; h < xs.length; h++) {
+      if (xs[h] == null) continue;
+      var tod = ((((h0 + h) % 24) + 24) % 24) + 0.5,
+        x = Math.cos(W * tod),
+        z = Math.sin(W * tod),
+        y = xs[h];
+      n++;
+      sx += x;
+      sz += z;
+      sy += y;
+      sxx += x * x;
+      szz += z * z;
+      sxz += x * z;
+      sxy += x * y;
+      szy += z * y;
+      syy += y * y;
+    }
+    var Sxx = sxx - (sx * sx) / n,
+      Szz = szz - (sz * sz) / n,
+      Sxz = sxz - (sx * sz) / n,
+      Sxy = sxy - (sx * sy) / n,
+      Szy = szy - (sz * sy) / n,
+      Syy = syy - (sy * sy) / n;
+    var det = Sxx * Szz - Sxz * Sxz;
+    if (!(Syy > 0)) {
+      out.cosinorReason = 'no-variance';
+      return;
+    }
+    if (!(det > 1e-9 * n * n)) {
+      out.cosinorReason = 'singular-fit';
+      return;
+    }
+    var beta = (Szz * Sxy - Sxz * Szy) / det,
+      gamma = (Sxx * Szy - Sxz * Sxy) / det;
+    out.mesor = (sy - beta * sx - gamma * sz) / n;
+    out.amplitude = Math.sqrt(beta * beta + gamma * gamma);
+    out.rhythmFrac = Math.min(1, Math.max(0, (beta * Sxy + gamma * Szy) / Syy));
+    if (!(out.amplitude > 0)) {
+      out.cosinorReason = 'no-24h-component';
+      return;
+    }
+    var peakH = -Math.atan2(-gamma, beta) / W;
+    out.acrophaseMin = (((peakH % 24) + 24) % 24) * 60;
   }
 
   /* ════════════════════════════════════════════════════════════════════════
@@ -12144,6 +12316,7 @@ body.light .eb-div{background:rgba(0,0,0,.10)}
            `coveredFrac` counts. `accelStatsReason` is unconditional, and null on a measured night. */
         meanEnmoG: summary.activity && summary.activity.hasData ? summary.activity.meanEnmoG : null,
         madG: summary.activity && summary.activity.hasData ? summary.activity.madG : null,
+        p95EnmoG: summary.activity && summary.activity.hasData ? summary.activity.p95EnmoG : null,
         meanAccG: summary.activity && summary.activity.hasData ? summary.activity.meanAccG : null,
         accelStatsReason: summary.activity ? (summary.activity.hasData ? summary.activity.accelStatsReason : summary.activity.reason || 'no-acc-rows') : 'no-acc-rows',
         /* MET-7a · the van Hees non-wear share over judged 30 min blocks, the population beside it,
@@ -12160,6 +12333,12 @@ body.light .eb-div{background:rgba(0,0,0,.10)}
         m10EnmoG: summary.activity && summary.activity.hasData ? summary.activity.m10EnmoG : null,
         relativeAmplitude: summary.activity && summary.activity.hasData ? summary.activity.relativeAmplitude : null,
         l5M10Reason: summary.activity ? (summary.activity.hasData ? summary.activity.l5M10Reason : summary.activity.reason || 'no-acc-rows') : 'no-acc-rows',
+        /* MET-7c · the 24 h cosinor; `cosinorReason` is unconditional, and null on a fitted record. */
+        cosinorMesorG: summary.activity && summary.activity.hasData ? summary.activity.cosinorMesorG : null,
+        cosinorAmplitudeG: summary.activity && summary.activity.hasData ? summary.activity.cosinorAmplitudeG : null,
+        cosinorAcrophaseMin: summary.activity && summary.activity.hasData ? summary.activity.cosinorAcrophaseMin : null,
+        cosinorRhythmFrac: summary.activity && summary.activity.hasData ? summary.activity.cosinorRhythmFrac : null,
+        cosinorReason: summary.activity ? (summary.activity.hasData ? summary.activity.cosinorReason : summary.activity.reason || 'no-acc-rows') : 'no-acc-rows',
         // per-epoch movement track — a MotionDex standalone read (movement timeline) AND the input the
         // Integrator gates HRV with (§2.4). `moving` is TRI-STATE: null = accelerometer not recording,
         // which must never be read as "still" (that is how a gap fabricates a quiet night).
@@ -12338,6 +12517,7 @@ body.light .eb-div{background:rgba(0,0,0,.10)}
         movementIndex: motionKeep(m.movementIndex),
         meanEnmoG: motionKeep(m.meanEnmoG),
         madG: motionKeep(m.madG),
+        p95EnmoG: motionKeep(m.p95EnmoG),
         meanAccG: motionKeep(m.meanAccG),
         accelStatsReason: motionKeep(m.accelStatsReason),
         nonwearFrac: motionKeep(m.nonwearFrac),
@@ -12350,6 +12530,11 @@ body.light .eb-div{background:rgba(0,0,0,.10)}
         m10EnmoG: motionKeep(m.m10EnmoG),
         relativeAmplitude: motionKeep(m.relativeAmplitude),
         l5M10Reason: motionKeep(m.l5M10Reason),
+        cosinorMesorG: motionKeep(m.cosinorMesorG),
+        cosinorAmplitudeG: motionKeep(m.cosinorAmplitudeG),
+        cosinorAcrophaseMin: motionKeep(m.cosinorAcrophaseMin),
+        cosinorRhythmFrac: motionKeep(m.cosinorRhythmFrac),
+        cosinorReason: motionKeep(m.cosinorReason),
         // the stored series under the key names the engine wrote, one entry per stored entry
         epochs: Array.isArray(m.activitySeries)
           ? m.activitySeries.map(function (e) {

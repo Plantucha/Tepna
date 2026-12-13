@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="45d82b9e3fd7" data-compute-hash="fb4c90918b82"><head>
+<html lang="en" data-manifest-hash="c10a623f0581" data-compute-hash="4b7d8016bad1"><head>
 <!--
   OverDex.html — Tepna
   Copyright 2026 Michal Planicka
@@ -20,7 +20,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-+ZlBLLIjx7RVmm9oKaUShGwdjCebsXWR8LCpWKFpKZs=' 'sha256-/VJg0iL4BTIOQo1MBGNaCyjASkthShp7aMZCanB9k3A=' 'sha256-2+7LrAgqBlxaGe/MvP2QQzanC2V04tCSLzul6bPqE5I=' 'sha256-3NW+eLW4psJlC9Wyk27mgUNxiCtbVWZbNw3hq2jFh5Y=' 'sha256-45IZNhthqEYuwfu8VKrZM827nLilOhkLXpKeCdhUp2c=' 'sha256-4dUGyMiZVkRtg6/AHU8KBtVB8zvHWy8K10WfwqiHGbY=' 'sha256-6OIlyyHr69Qe/mC21IlDgseIgGXAK1PQuf0ZROFGNZg=' 'sha256-7eOLTKNARcrK1ojdj7BPu3j1pK2izwr2edFoF+tS7Pk=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-8Z3ATe9a+7f0pvB12sdr3Gd4mjs7+rbhr7PbAPsTKZo=' 'sha256-9K5vI7+Za4ahUm7Vu5NdTzF4F+fOSR/sYSbiRB3tvfc=' 'sha256-AD3FPEnNbPrelMQNPFm3CuL/hTQRCaoke4RbMAlDc6o=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-AbXHbXnJTzFyixsnvNRrIzEAPKTNkAXdqvubOq+U1Vg=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-FmQG5rH/4/Ng1cQg1DRo/+6Xk1rX2bKZ4DfwcE1kPek=' 'sha256-G73E908mGzZSzGnycAfYtgzAkAHMoWN+0fdZLpQ+vSE=' 'sha256-IfgzgzYE37Ok4j/Xo/l4hnO85lDgqZAs7yyYgQ/XuDY=' 'sha256-IkoMy5gaSZB78svoNIZIL2ktLgpZKVC/niY+oBHTILk=' 'sha256-K5FreR/1Ce5iCQc2Ugq9iH01YvwD80DyX1hOrlzIoCc=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Lw3hx8XH4ERubGcyW3RrHWvRoHSXf8qmD1zmFroSFh4=' 'sha256-NHGXfs1PJPrwErl+0NgAukWM50xt6EQ7WGJk2uSZn0s=' 'sha256-P66nuB7KBYKnoLirmD4zZvUpidZ2lWKVBpttHbApmoE=' 'sha256-RajX/DUn/APvfmRGwEXixaVj9DQa/nqd95lZkLSZi4Q=' 'sha256-Ty5sbmjrYDif1HD/obwEp7p6XtZVUcgPeg5bshSHXHk=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-UcAiQCGjQZaoEEl6bRhmxl0CmXi3roDjeq+Z8nofK/A=' 'sha256-VPLmbXRWx0tuTXmvLND4BCLRWPvBtel33EATR8PrCLk=' 'sha256-Vw+keQVH2mftoqR/Qq5Qp0jN4YTpRnHVT46QCICi3/o=' 'sha256-Wg0PPi0M+AmgqUyDJLqz23a1mVSoO29zexivWCppRSA=' 'sha256-XYx/BU84rglS/xEz6LNaWctrDjpSHK4L4jXyWNHeY+c=' 'sha256-biiHe0emfmUwcQd5Pyue/Fau47ELBDIFcEj5LYEobr8=' 'sha256-cCUdkpYGtPrd3a7HjJtXdyn4PXpkMyDrpdUaUyUIg6o=' 'sha256-dLwBcPNfvfIC3wQYORnsmdZ4z8oA9YdXWceLMtqw6Sk=' 'sha256-e8170odGJFoMGeKcTjWRUs5iHkAOyFMpt6z2GWfyQ/w=' 'sha256-eXotCo/mx8zeJj3Vtf19Fx0PDu7pZNvsRoPlwIOSwrE=' 'sha256-gGmw/YW+HD8eEQUHYih2033PVtdsvw6Gft1MVcgINwM=' 'sha256-hXojRWhrR5VCe7U9e/JAHX4fDSXjwbbv/CICNRMSNKU=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-kNfsrD7pPGGYnK78rgGMyIPE9KcgfIY1AabNhN2/BTk=' 'sha256-lj6RlamF+C+WLBPWt5mCKwigf+cxRkY7UgGTircbNQo=' 'sha256-myKAorMEjU3reKGiR37Bw1XXL9TORRX2ro+hM/VAZVY=' 'sha256-oXE1mMweKqxud9x1EhispRYth47x2sGgD8ROL2A11R8=' 'sha256-pAHB5y5Ayw/9ZxhcPou24Zc4PD02oxioHjIo8s7BiJE=' 'sha256-pFBLV9fSZzJbHKaOqc74U2h1hqaWsZx9OO9K+3ZjVFU=' 'sha256-q5GJLlDxZx1ls779jIdfHXfaehbeTpAda+57VLFGp1w=' 'sha256-siuGyTbzmwoBV3OA0SQ5qDCENPq6Bk+LHHvG4MxauiA=' 'sha256-v4zRXPRV/V210oNrnlUU1+q9+nyv8EYQ9YYHXaWyjos=' 'sha256-vF+vpMQoNRQWcdgXhwbznCHKF3UqXw+Oqe5Ptn3xYb4=' 'sha256-vS8du0DQ6DK0Vgs2GgMWvIiH0vibrNi9BDI/c5jag1M=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ=' 'sha256-xAEpbwn8xdwr5fnkm+D3Uiz0nIk2JSCYYQuAv20J3kM=' 'sha256-z9OjHF6Ppt7iIsMfxZSWc3WdPQ1vU4HezDbd1ODkkSM='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-+ZlBLLIjx7RVmm9oKaUShGwdjCebsXWR8LCpWKFpKZs=' 'sha256-/VJg0iL4BTIOQo1MBGNaCyjASkthShp7aMZCanB9k3A=' 'sha256-2+7LrAgqBlxaGe/MvP2QQzanC2V04tCSLzul6bPqE5I=' 'sha256-3NW+eLW4psJlC9Wyk27mgUNxiCtbVWZbNw3hq2jFh5Y=' 'sha256-45IZNhthqEYuwfu8VKrZM827nLilOhkLXpKeCdhUp2c=' 'sha256-4dUGyMiZVkRtg6/AHU8KBtVB8zvHWy8K10WfwqiHGbY=' 'sha256-6OIlyyHr69Qe/mC21IlDgseIgGXAK1PQuf0ZROFGNZg=' 'sha256-7eOLTKNARcrK1ojdj7BPu3j1pK2izwr2edFoF+tS7Pk=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-8Z3ATe9a+7f0pvB12sdr3Gd4mjs7+rbhr7PbAPsTKZo=' 'sha256-9K5vI7+Za4ahUm7Vu5NdTzF4F+fOSR/sYSbiRB3tvfc=' 'sha256-A11RLp5JiJ9VFNjUsDoY01Y3XMFAgeFm/1B/ZiDy5zM=' 'sha256-AD3FPEnNbPrelMQNPFm3CuL/hTQRCaoke4RbMAlDc6o=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-AbXHbXnJTzFyixsnvNRrIzEAPKTNkAXdqvubOq+U1Vg=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-FmQG5rH/4/Ng1cQg1DRo/+6Xk1rX2bKZ4DfwcE1kPek=' 'sha256-G73E908mGzZSzGnycAfYtgzAkAHMoWN+0fdZLpQ+vSE=' 'sha256-IkoMy5gaSZB78svoNIZIL2ktLgpZKVC/niY+oBHTILk=' 'sha256-K5FreR/1Ce5iCQc2Ugq9iH01YvwD80DyX1hOrlzIoCc=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Lw3hx8XH4ERubGcyW3RrHWvRoHSXf8qmD1zmFroSFh4=' 'sha256-NHGXfs1PJPrwErl+0NgAukWM50xt6EQ7WGJk2uSZn0s=' 'sha256-RajX/DUn/APvfmRGwEXixaVj9DQa/nqd95lZkLSZi4Q=' 'sha256-Ty5sbmjrYDif1HD/obwEp7p6XtZVUcgPeg5bshSHXHk=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-UcAiQCGjQZaoEEl6bRhmxl0CmXi3roDjeq+Z8nofK/A=' 'sha256-VPLmbXRWx0tuTXmvLND4BCLRWPvBtel33EATR8PrCLk=' 'sha256-Vw+keQVH2mftoqR/Qq5Qp0jN4YTpRnHVT46QCICi3/o=' 'sha256-XYx/BU84rglS/xEz6LNaWctrDjpSHK4L4jXyWNHeY+c=' 'sha256-biiHe0emfmUwcQd5Pyue/Fau47ELBDIFcEj5LYEobr8=' 'sha256-cCUdkpYGtPrd3a7HjJtXdyn4PXpkMyDrpdUaUyUIg6o=' 'sha256-cHCUcFN2Ra5e6ZwDAmTvi8Azi+h6fx/7Tk3RUlSZzW0=' 'sha256-ctCROwUUL+znSJR4iXgFhxbqHPDZAp+2bFIMAUAkvPQ=' 'sha256-dLwBcPNfvfIC3wQYORnsmdZ4z8oA9YdXWceLMtqw6Sk=' 'sha256-e8170odGJFoMGeKcTjWRUs5iHkAOyFMpt6z2GWfyQ/w=' 'sha256-eXotCo/mx8zeJj3Vtf19Fx0PDu7pZNvsRoPlwIOSwrE=' 'sha256-hXojRWhrR5VCe7U9e/JAHX4fDSXjwbbv/CICNRMSNKU=' 'sha256-iuzXS4uaVJtpx3WHrRMFR17eAdnLSfvriZl+ozuUcNw=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-kNfsrD7pPGGYnK78rgGMyIPE9KcgfIY1AabNhN2/BTk=' 'sha256-lj6RlamF+C+WLBPWt5mCKwigf+cxRkY7UgGTircbNQo=' 'sha256-myKAorMEjU3reKGiR37Bw1XXL9TORRX2ro+hM/VAZVY=' 'sha256-oXE1mMweKqxud9x1EhispRYth47x2sGgD8ROL2A11R8=' 'sha256-pAHB5y5Ayw/9ZxhcPou24Zc4PD02oxioHjIo8s7BiJE=' 'sha256-pFBLV9fSZzJbHKaOqc74U2h1hqaWsZx9OO9K+3ZjVFU=' 'sha256-q5GJLlDxZx1ls779jIdfHXfaehbeTpAda+57VLFGp1w=' 'sha256-siuGyTbzmwoBV3OA0SQ5qDCENPq6Bk+LHHvG4MxauiA=' 'sha256-v4zRXPRV/V210oNrnlUU1+q9+nyv8EYQ9YYHXaWyjos=' 'sha256-vF+vpMQoNRQWcdgXhwbznCHKF3UqXw+Oqe5Ptn3xYb4=' 'sha256-vS8du0DQ6DK0Vgs2GgMWvIiH0vibrNi9BDI/c5jag1M=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ=' 'sha256-xAEpbwn8xdwr5fnkm+D3Uiz0nIk2JSCYYQuAv20J3kM=' 'sha256-z9OjHF6Ppt7iIsMfxZSWc3WdPQ1vU4HezDbd1ODkkSM='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>OverDex — one-drop folder → fused result</title>
 <style data-inline-src="inline:style:0">
@@ -36156,11 +36156,12 @@ __exports.HRVDex = window.HRVDex;
      n = 16 needs 64 beats, and the three-point minimum below needs 24. */
   const DFA_MIN_BOXES = 4;
 
-  /** @param {number[]} a @param {{beats?:number,scales?:number,minBoxes?:number,reason?:string|null}} [basis]
+  /** @param {number[]} a @param {{beats?:number,scales?:number,minBoxes?:number,reason?:string|null}|undefined} basis
+      @param {number} nLo @param {number} nHi @param {number} nMin — the box-width range and the beat floor.
       `basis` is an OPTIONAL out-object (new param last, so every existing caller is unchanged). It
       carries what the fit was drawn from, and a reason when the answer is null — an absent alpha
       names its cause rather than reading as a flat scaling exponent. */
-  function dfaAlpha1(a, basis) {
+  function _dfaScaling(a, basis, nLo, nHi, nMin) {
     const N = a.length;
     const _b = basis || null;
     if (_b) {
@@ -36169,7 +36170,7 @@ __exports.HRVDex = window.HRVDex;
       _b.minBoxes = DFA_MIN_BOXES;
       _b.reason = null;
     }
-    if (N < 16) {
+    if (N < nMin) {
       if (_b) _b.reason = 'short-series';
       return null;
     }
@@ -36182,7 +36183,7 @@ __exports.HRVDex = window.HRVDex;
     } // integrated profile
     const logn = [],
       logF = [];
-    for (let n = 4; n <= 16; n++) {
+    for (let n = nLo; n <= nHi; n++) {
       const nB = Math.floor(N / n);
       if (nB < DFA_MIN_BOXES) continue;
       let sumSq = 0,
@@ -36211,6 +36212,18 @@ __exports.HRVDex = window.HRVDex;
       return null;
     }
     return +linfit(logn, logF).slope.toFixed(3);
+  }
+  /* DFA α1, box widths 4 to 16 beats, with the old 16-beat floor. The old body, unchanged. */
+  /** @param {number[]} a @param {{beats?:number,scales?:number,minBoxes?:number,reason?:string|null}} [basis] */
+  function dfaAlpha1(a, basis) {
+    return _dfaScaling(a, basis, 4, 16, 16);
+  }
+  /* MET-8b — DFA α2, the long-term exponent over box widths 16 to 64 beats (Peng et al. 1995, Chaos,
+     doi:10.1063/1.166141). The four-box rule above holds at every scale, so n = 16 needs 64 beats and
+     the three-point minimum needs 72. Fewer than 64 beats give the reason 'short-series'. */
+  /** @param {number[]} a @param {{beats?:number,scales?:number,minBoxes?:number,reason?:string|null}} [basis] */
+  function dfaAlpha2(a, basis) {
+    return _dfaScaling(a, basis, 16, 64, 64);
   }
 
   // Sample Entropy (m=2, r=0.2*SDNN) — canonical, excludes self-matches.
@@ -36333,6 +36346,66 @@ __exports.HRVDex = window.HRVDex;
       if (f[k] > maxC) maxC = f[k];
     });
     return +(a.length / maxC).toFixed(2);
+  }
+
+  /* MET-8b — TINN, the base width of the triangle fitted by least squares to the RR interval histogram
+     (Task Force of the ESC and NASPE 1996, Circulation, doi:10.1161/01.CIR.93.5.1043). The bins are the 1/128 s bins
+     `triangularIndex` uses, and it reads the same intervals. The apex sits on the first fullest bin.
+     The fit has two halves that do not share a term: the left base point N only moves the error over
+     the bins below the apex, and the right base point M only moves the error above it. So each half
+     is searched on its own, and the first best point wins a tie. TINN = (M − N) · bin width, in ms.
+     An empty base has no histogram, so the value is null. One occupied bin gives N and M one bin each
+     side of the apex: the two-bin floor of this resolution, 15.6 ms. */
+  function tinn(a) {
+    if (!a.length) return null;
+    const binW = 1000 / 128;
+    const f = new Map();
+    let kMin = Infinity,
+      kMax = -Infinity;
+    for (const v of a) {
+      const k = Math.round(v / binW);
+      f.set(k, (f.get(k) || 0) + 1); // absence-ok: an empty bin counts zero intervals
+      if (k < kMin) kMin = k;
+      if (k > kMax) kMax = k;
+    }
+    let X = kMin,
+      Y = 0;
+    for (let k = kMin; k <= kMax; k++) {
+      const c = f.get(k) || 0; // absence-ok: an empty bin counts zero intervals
+      if (c > Y) {
+        X = k;
+        Y = c;
+      }
+    }
+    let bestN = X - 1,
+      errN = Infinity;
+    for (let N = kMin - 1; N < X; N++) {
+      let e = 0;
+      for (let k = kMin; k < X; k++) {
+        const q = k <= N ? 0 : (Y * (k - N)) / (X - N);
+        const d = (f.get(k) || 0) - q; // absence-ok: an empty bin counts zero intervals
+        e += d * d;
+      }
+      if (e < errN) {
+        errN = e;
+        bestN = N;
+      }
+    }
+    let bestM = X + 1,
+      errM = Infinity;
+    for (let M = X + 1; M <= kMax + 1; M++) {
+      let e = 0;
+      for (let k = X + 1; k <= kMax; k++) {
+        const q = k >= M ? 0 : (Y * (M - k)) / (M - X);
+        const d = (f.get(k) || 0) - q; // absence-ok: an empty bin counts zero intervals
+        e += d * d;
+      }
+      if (e < errM) {
+        errM = e;
+        bestM = M;
+      }
+    }
+    return +((bestM - bestN) * binW).toFixed(1);
   }
 
   // Task Force 1996 states geometric methods need "a reasonable number of RR intervals" — at least
@@ -39238,10 +39311,12 @@ __exports.HRVDex = window.HRVDex;
     absIdx,
     linfit,
     dfaAlpha1,
+    dfaAlpha2,
     sampEn,
     fragmentation,
     prsaCapacity,
     triangularIndex,
+    tinn,
     triIdxNormApplies,
     triIdxGrade,
     TRI_MIN_SPAN_MIN,
@@ -51697,6 +51772,23 @@ __exports.GlucoDex = window.GlucoDex;
 
     P(80, 'Epochs…');
     const epochs = buildEpochs(nn, corr.tt, motion, perfWindow, cleanMask, agreeI, adj, spansOmit);
+    /* MET-10a · THE NIGHT'S PERFUSION-INDEX DISTRIBUTION. The 5th, 50th and 95th percentiles of the
+       per-epoch perfusion index, over the epochs whose own span gave a finite index (`perfWindow`
+       returns null over a span with no finite sample, and that epoch leaves the population). The
+       percentile interpolates linearly between order statistics at rank (n − 1)·q, the numpy default,
+       so a comparator that reads the same epoch series reads the same value. `piEpochs` is the
+       population. No floor: a short night keeps its percentiles and its small `piEpochs` beside them
+       (reduced coverage annotates). A night with no epoch, or none with a finite index, is null under
+       `piPercentileReason`. */
+    const _piEp = [];
+    for (let k = 0; k < epochs.length; k++) if (Number.isFinite(epochs[k].pi)) _piEp.push(epochs[k].pi);
+    _piEp.sort((x, y) => x - y);
+    const _piQ = (q) => {
+      const rk = (_piEp.length - 1) * q,
+        lo = Math.floor(rk);
+      return lo + 1 < _piEp.length ? _piEp[lo] + (rk - lo) * (_piEp[lo + 1] - _piEp[lo]) : _piEp[lo];
+    };
+    const piPercentileReason = !epochs.length ? 'no-epochs' : !_piEp.length ? 'no-finite-pi' : null;
 
     // quality
     /* §∅ — A MEAN OVER AN EMPTY BEAT POPULATION IS UNMEASURED, NEVER 0. `sqi` carries one entry per
@@ -52608,6 +52700,12 @@ __exports.GlucoDex = window.GlucoDex;
       morph,
       morphReason,
       perfusionIndex: perfWindow(),
+      // MET-10a · the per-epoch perfusion-index percentiles, their population and the null's cause
+      piP5Pct: piPercentileReason ? null : _piQ(0.05),
+      piP50Pct: piPercentileReason ? null : _piQ(0.5),
+      piP95Pct: piPercentileReason ? null : _piQ(0.95),
+      piEpochs: _piEp.length,
+      piPercentileReason,
       events,
       // clock fmt helpers exposed for render/export
       _fmt: { fmtClock, fmtClockSec, fmtDate, fmtDateTime }
@@ -54452,6 +54550,14 @@ __exports.GlucoDex = window.GlucoDex;
         timingSource: r.timingSource || null,
         axisDrawn: r.axisDrawn == null ? null : r.axisDrawn,
         axisQuantizedShare: nz(r.axisQuantizedShare),
+        /* MET-10a · the 5th, 50th and 95th percentiles of the per-epoch perfusion index, rounded to
+           0.01 % as the epoch series is, the epoch population beside them, and
+           `piPercentileReason` unconditional, null on a measured night. */
+        piP5Pct: r.piP5Pct != null ? +r.piP5Pct.toFixed(2) : null,
+        piP50Pct: r.piP50Pct != null ? +r.piP50Pct.toFixed(2) : null,
+        piP95Pct: r.piP95Pct != null ? +r.piP95Pct.toFixed(2) : null,
+        piEpochs: r.piEpochs != null ? r.piEpochs : null,
+        piPercentileReason: r.piPercentileReason != null ? r.piPercentileReason : null,
         // Which RATE reference governed an O2Ring finger recording ('device-crystal' = the 125.000 ADC
         // clock with the `156` beat markers deflated; 'host-disciplined' = the host-referenced row axis).
         // O2RING-ADAPTIVE-TIMEBASE. Additive + CONDITIONAL: a Verity (r.timebase == null) omits the key,
@@ -57176,9 +57282,8 @@ __exports.PpgDex = window.PpgDex;
 
      An absent or all-zero mask is ONE stretch, so a contiguous record is byte-identical — the mask
      parameter is last and optional for that reason (the shared assertions are the contract). */
-  function dfaAlpha1(a, splice) {
+  function _dfaScaling(a, splice, nLo, nHi, minBoxes) {
     const N = a.length;
-    if (N < 16) return null;
     /* The stretch boundaries, as [start, end) index pairs. A flag at 0 cuts before the first element,
        which is the same stretch, so the scan starts at 1. */
     const runs = [];
@@ -57205,14 +57310,16 @@ __exports.PpgDex = window.PpgDex;
     }
     const logn = [],
       logF = [];
-    for (let n = 4; n <= 16; n++) {
+    for (let n = nLo; n <= nHi; n++) {
       let sumSq = 0,
-        cnt = 0;
+        cnt = 0,
+        boxes = 0;
       const xs = [];
       for (let i = 0; i < n; i++) xs.push(i);
       for (const y of prof) {
         const nB = Math.floor(y.length / n);
         if (nB < 1) continue; // a stretch shorter than the scale holds no box at it
+        boxes += nB;
         for (let b = 0; b < nB; b++) {
           const seg = y.slice(b * n, (b + 1) * n);
           const { slope, intercept } = linfit(xs, seg);
@@ -57223,7 +57330,9 @@ __exports.PpgDex = window.PpgDex;
           }
         }
       }
-      if (cnt === 0) continue; // ∅ no stretch reached this scale, so the scale was never measured
+      /* ∅ no stretch reached this scale, so the scale was never measured. With `minBoxes` 1 this is
+         the old `cnt === 0` test: each box adds n > 0 residues. */
+      if (boxes < minBoxes) continue;
       const F = Math.sqrt(sumSq / cnt);
       // ∅ a residue below the floor is no fluctuation, so the scale gives no point (RR_VAR_MIN_MS2)
       if (F * F >= RR_VAR_MIN_MS2) {
@@ -57233,6 +57342,20 @@ __exports.PpgDex = window.PpgDex;
     }
     if (logn.length < 3) return null;
     return +linfit(logn, logF).slope.toFixed(3);
+  }
+  /* DFA α1, the short-term exponent over box sizes 4 to 16 beats. The old body, unchanged. */
+  function dfaAlpha1(a, splice) {
+    if (a.length < 16) return null;
+    return _dfaScaling(a, splice, 4, 16, 1);
+  }
+  /* MET-8b — DFA α2, the long-term exponent over box sizes 16 to 64 beats (Peng et al. 1995, Chaos,
+     doi:10.1063/1.166141). It reads the same series and the same stretch mask as α1. A scale gives a
+     point only when the stretches hold at least `DFA_A2_MIN_BOXES` boxes at it, so a 64-beat box is
+     never one sample of one box. Fewer than 64 intervals hold no full box at the largest scale. */
+  const DFA_A2_MIN_BOXES = 4;
+  function dfaAlpha2(a, splice) {
+    if (a.length < 64) return null;
+    return _dfaScaling(a, splice, 16, 64, DFA_A2_MIN_BOXES);
   }
 
   /* §∅ EC-7 — A TEMPLATE VECTOR THAT STRADDLES A SPLICE IS NOT A TEMPLATE. Sample entropy counts
@@ -57287,6 +57410,66 @@ __exports.PpgDex = window.PpgDex;
       if (f[k] > maxC) maxC = f[k];
     });
     return +(a.length / maxC).toFixed(2);
+  }
+
+  /* MET-8b — TINN, the base width of the triangle fitted by least squares to the NN interval histogram
+     (Task Force of the ESC and NASPE 1996, Circulation, doi:10.1161/01.CIR.93.5.1043). The bins are the 1/128 s bins
+     `triangularIndex` uses, and it reads the same intervals. The apex sits on the first fullest bin.
+     The fit has two halves that do not share a term: the left base point N only moves the error over
+     the bins below the apex, and the right base point M only moves the error above it. So each half
+     is searched on its own, and the first best point wins a tie. TINN = (M − N) · bin width, in ms.
+     An empty base has no histogram, so the value is null. One occupied bin gives N and M one bin each
+     side of the apex: the two-bin floor of this resolution, 15.6 ms. */
+  function tinn(a) {
+    if (!a.length) return null;
+    const binW = 1000 / 128;
+    const f = new Map();
+    let kMin = Infinity,
+      kMax = -Infinity;
+    for (const v of a) {
+      const k = Math.round(v / binW);
+      f.set(k, (f.get(k) || 0) + 1); // absence-ok: an empty bin counts zero intervals
+      if (k < kMin) kMin = k;
+      if (k > kMax) kMax = k;
+    }
+    let X = kMin,
+      Y = 0;
+    for (let k = kMin; k <= kMax; k++) {
+      const c = f.get(k) || 0; // absence-ok: an empty bin counts zero intervals
+      if (c > Y) {
+        X = k;
+        Y = c;
+      }
+    }
+    let bestN = X - 1,
+      errN = Infinity;
+    for (let N = kMin - 1; N < X; N++) {
+      let e = 0;
+      for (let k = kMin; k < X; k++) {
+        const q = k <= N ? 0 : (Y * (k - N)) / (X - N);
+        const d = (f.get(k) || 0) - q; // absence-ok: an empty bin counts zero intervals
+        e += d * d;
+      }
+      if (e < errN) {
+        errN = e;
+        bestN = N;
+      }
+    }
+    let bestM = X + 1,
+      errM = Infinity;
+    for (let M = X + 1; M <= kMax + 1; M++) {
+      let e = 0;
+      for (let k = X + 1; k <= kMax; k++) {
+        const q = k >= M ? 0 : (Y * (M - k)) / (M - X);
+        const d = (f.get(k) || 0) - q; // absence-ok: an empty bin counts zero intervals
+        e += d * d;
+      }
+      if (e < errM) {
+        errM = e;
+        bestM = M;
+      }
+    }
+    return +((bestM - bestN) * binW).toFixed(1);
   }
 
   /* §∅ — `spansGap[i]` marks element i as NOT an RR interval (the per-INTERVAL mask, not the
@@ -59759,6 +59942,7 @@ __exports.PpgDex = window.PpgDex;
        DISTRIBUTION figure, so it comes off `repBase`, which holds the same values with the omission
        never allowed to empty the record. */
     const dfa1 = dfaAlpha1(repSeg, repSplice);
+    const dfa2 = dfaAlpha2(repSeg, repSplice);
     const sampen = sampEn(repSeg, 2, 0.2 * /** @type {number} */ (std(repBase)), repSplice);
     /* §∅ EC-7 — THE MASK ADDS A WAY TO BE UNMEASURABLE, SO IT ADDS A REASON TO SAY SO. Splitting at
        each cut can leave every stretch shorter than the statistic needs, and the two functions above
@@ -59782,6 +59966,16 @@ __exports.PpgDex = window.PpgDex;
           : _repLongest < 6
             ? 'the longest unbroken stretch between dropouts is ' + _repLongest + ' interval(s) — fewer than the three box scales a scaling exponent is fitted over'
             : 'no box scale produced a fluctuation above the variance floor, so the exponent has no two points to join';
+    /* MET-8b — the α2 refusal names its cause the way the α1 one does. Its smallest three scales are
+       n = 16, 17 and 18, so no stretch of 18 intervals means no box at three scales. */
+    const dfa2Reason =
+      dfa2 != null
+        ? null
+        : repSeg.length < 64
+          ? 'fewer than 64 intervals in the analysed window — no full box at the largest scale of the long-term exponent'
+          : _repLongest < 18
+            ? 'the longest unbroken stretch between dropouts is ' + _repLongest + ' interval(s) — fewer than the three box scales the long-term exponent is fitted over'
+            : 'fewer than three box scales from 16 to 64 beats held ' + DFA_A2_MIN_BOXES + ' boxes above the variance floor';
     /* m = 2, so a whole template vector is 3 CONSECUTIVE intervals. */
     const sampenReason =
       sampen != null
@@ -59794,6 +59988,7 @@ __exports.PpgDex = window.PpgDex;
     // ∅ The HRV triangular index is a HISTOGRAM over RR intervals, so a 74 s absence is not one of
     // its bins — the same argument `meanRR`/`sdnn` make from `_base` 300 lines above.
     const triIdx = triangularIndex(_base);
+    const tinnMs = tinn(_base);
     const dc = prsaCapacity(nn, 1, nnSpansGap),
       ac = prsaCapacity(nn, -1, nnSpansGap);
     const frag = fragmentation(nn, nnSpansGap) || { pip: null, ials: null, pss: null };
@@ -60263,14 +60458,17 @@ __exports.PpgDex = window.PpgDex;
       lfnu: _zs(nuOf(spec.lf, spec.hf)),
       // non-linear
       dfa1: _zs(dfa1),
+      dfa2: _zs(dfa2),
       sampen: _zs(sampen),
       /* §∅ a null carries a NAMED reason, never a borrowed one — and `repLongestRun` is the figure
          both reasons are decided from, published so a reader can check the decision. A zero-span
          record refuses both above, so it names that refusal and never the dropout reason. */
       dfa1Reason: zeroSpan ? ZERO_SPAN_NONLINEAR_REASON : dfa1Reason,
+      dfa2Reason: zeroSpan ? ZERO_SPAN_NONLINEAR_REASON : dfa2Reason,
       sampenReason: zeroSpan ? ZERO_SPAN_NONLINEAR_REASON : sampenReason,
       repLongestRun: repSeg.length ? _repLongest : null,
       triIdx: _iv(triIdx),
+      tinn: _iv(tinnMs),
       dc: _zs(dc),
       ac: _zs(ac),
       pip: _zs(frag.pip),
@@ -62054,6 +62252,7 @@ __exports.PpgDex = window.PpgDex;
           sdnnIndex: r.sdnnIdx,
           lnRMSSD: r.lnrmssd,
           triangularIndex: r.triIdx,
+          tinn: r.tinn ?? null,
           wholeRecordHR: r.hr,
           wholeRecordSDNN: r.sdnn,
           wholeRecordRMSSD: r.rmssd,
@@ -62094,8 +62293,10 @@ __exports.PpgDex = window.PpgDex;
         },
         nonlinear: {
           dfaAlpha1: r.dfa1,
+          dfaAlpha2: r.dfa2 ?? null,
           sampleEntropy: r.sampen,
           ...(r.dfa1 == null && r.dfa1Reason ? { dfaAlpha1Reason: r.dfa1Reason } : {}),
+          ...(r.dfa2 == null && r.dfa2Reason ? { dfaAlpha2Reason: r.dfa2Reason } : {}),
           ...(r.sampen == null && r.sampenReason ? { sampleEntropyReason: r.sampenReason } : {}),
           decelCapacity: r.dc,
           accelCapacity: r.ac,
@@ -62575,6 +62776,7 @@ __exports.PpgDex = window.PpgDex;
        raw-ECG run, which cannot pin a hand-derived histogram. Reaching them directly is what makes a
        known-answer possible. Additive export; nothing else consumes these. */
     triangularIndex,
+    tinn,
     fragmentation,
     /* Same reason as the two above (`ecgdex-hrv-geometry`): measured PSEUDO-TESTED, and the only
        route to it was a full raw-ECG `analyze` run, which cannot pin a hand-derived thirds split.
@@ -62659,6 +62861,7 @@ __exports.PpgDex = window.PpgDex;
     detectCVHR,
     cardiorespCoupling,
     dfaAlpha1,
+    dfaAlpha2,
     sampEn,
     parseTimestamp
   };
@@ -68683,6 +68886,26 @@ __exports.ECGDex = window.ECGDex;
       madTot += wAbs[wj] / wN[wj];
       madWins++;
     }
+    /* p95 ENMO · the 95th percentile of per-sample ENMO, max(0, |a| − 1), over the samples of the
+       covered epochs, the population `meanEnmoG` averages. A 5 s window lies inside one 30 s epoch, so
+       `wEp` names each row's epoch. The percentile interpolates linearly between order statistics at
+       rank (n − 1)·0.95, the numpy default, so a comparator that reads the same samples reads the
+       same value. A night with no covered sample is null under `accelStatsReason`. */
+    var p95Enmo = null;
+    if (covSamples) {
+      var enmoCov = new Float64Array(covSamples),
+        nCov = 0;
+      for (i = 0; i < accRows.length; i++) {
+        if (wOf[i] < 0 || !okEp[wEp[wOf[i]]] || nCov >= covSamples) continue;
+        enmoCov[nCov++] = mags[i] > 1 ? mags[i] - 1 : 0;
+      }
+      var sorted = enmoCov.subarray(0, nCov).sort();
+      if (nCov) {
+        var rk = (nCov - 1) * 0.95,
+          lo = Math.floor(rk);
+        p95Enmo = lo + 1 < nCov ? sorted[lo] + (rk - lo) * (sorted[lo + 1] - sorted[lo]) : sorted[lo];
+      }
+    }
     return {
       hasData: true,
       epochSec: epoch,
@@ -68732,6 +68955,7 @@ __exports.ECGDex = window.ECGDex;
       meanAccG: covSamples ? magTot / covSamples : null,
       madG: madWins ? madTot / madWins : null,
       madWindows: madWins,
+      p95EnmoG: p95Enmo,
       accelStatsReason: covSamples ? null : 'no-covered-epoch',
       /* MET-7a · the share of judged 30 min blocks that the van Hees criterion calls non-wear. The
          counts beside it name the population and which arm fired. */
@@ -68752,7 +68976,13 @@ __exports.ECGDex = window.ECGDex;
       m10StartMin: circ.m10StartMin,
       relativeAmplitude: circ.ra,
       l5M10Reason: circ.l5M10Reason,
-      circadianValidHours: circ.validHours
+      circadianValidHours: circ.validHours,
+      /* MET-7c · the single-component 24 h cosinor over the same valid hours. */
+      cosinorMesorG: circ.mesor,
+      cosinorAmplitudeG: circ.amplitude,
+      cosinorAcrophaseMin: circ.acrophaseMin,
+      cosinorRhythmFrac: circ.rhythmFrac,
+      cosinorReason: circ.cosinorReason
     };
   }
 
@@ -68771,13 +69001,41 @@ __exports.ECGDex = window.ECGDex;
      An hour is valid when CIRC_MIN_HOUR_SHARE of its 120 epochs are covered. A profile window counts
      when the same share of its bins holds a value. Clock bins come from the floating wall clock `tMs`
      (§🔒), so the set refuses without `t0Ms`. A clock seam moves epochs between hours, so it refuses
-     the set, as it refuses `immobileFrac`. */
+     the set, as it refuses `immobileFrac`.
+
+     MET-7c · THE 24 h COSINOR (Cornelissen 2014, Theor Biol Med Model 11:16,
+     doi:10.1186/1742-4682-11-16), fitted by least squares to the same valid hourly values, each placed
+     at the midpoint of its clock hour. The linear form Y = M + β·cos(2πt/24) + γ·sin(2πt/24) gives
+     the MESOR M, the amplitude A = √(β² + γ²) and the acrophase φ = atan2(−γ, β), with β = A·cos φ
+     and γ = −A·sin φ as the paper defines them. This node reports φ as the clock minute of the fitted
+     peak, (−φ·24/2π mod 24)·60, and the percentage rhythm as a fraction: the share of the hourly
+     variance that the fitted wave explains. The fit needs 24 valid hours. A record with no hourly
+     variance refuses (`no-variance`); a set of hours that cannot separate the cosine from the sine
+     refuses (`singular-fit`). A fit with a zero amplitude reports M and A and refuses the acrophase
+     (`no-24h-component`), because a flat wave has no peak. */
   function circadianNonparametric(okEp, seen, enmoSum, t0Ms, nE, epochSec, seam) {
-    var out = { is: null, iv: null, isIvReason: null, l5: null, m10: null, l5StartMin: null, m10StartMin: null, ra: null, l5M10Reason: null, validHours: null };
+    var out = {
+      is: null,
+      iv: null,
+      isIvReason: null,
+      l5: null,
+      m10: null,
+      l5StartMin: null,
+      m10StartMin: null,
+      ra: null,
+      l5M10Reason: null,
+      validHours: null,
+      mesor: null,
+      amplitude: null,
+      acrophaseMin: null,
+      rhythmFrac: null,
+      cosinorReason: null
+    };
     var why = seam ? 'clock-seam' : t0Ms == null ? 'no-wall-clock' : null;
     if (why) {
       out.isIvReason = why;
       out.l5M10Reason = why;
+      out.cosinorReason = why;
       return out;
     }
     var CIRC_MIN_HOUR_SHARE = 2 / 3,
@@ -68816,6 +69074,7 @@ __exports.ECGDex = window.ECGDex;
       }
     }
     out.validHours = nValid;
+    cosinor(xs, h0, nValid, out);
     if (nValid < 24) out.isIvReason = 'span-below-24h';
     else {
       grand /= nValid;
@@ -68888,6 +69147,69 @@ __exports.ECGDex = window.ECGDex;
     out.ra = m10.v + l5.v > 0 ? (m10.v - l5.v) / (m10.v + l5.v) : null;
     out.l5M10Reason = out.ra == null ? 'no-activity' : null;
     return out;
+  }
+
+  /* MET-7c · the least-squares 24 h cosinor over the valid hourly values; the formulas and each
+     refusal are in the comment above `circadianNonparametric`. It writes into `out`. */
+  function cosinor(xs, h0, nValid, out) {
+    if (nValid < 24) {
+      out.cosinorReason = 'span-below-24h';
+      return;
+    }
+    var W = (2 * Math.PI) / 24,
+      n = 0,
+      sx = 0,
+      sz = 0,
+      sy = 0,
+      sxx = 0,
+      szz = 0,
+      sxz = 0,
+      sxy = 0,
+      szy = 0,
+      syy = 0;
+    for (var h = 0; h < xs.length; h++) {
+      if (xs[h] == null) continue;
+      var tod = ((((h0 + h) % 24) + 24) % 24) + 0.5,
+        x = Math.cos(W * tod),
+        z = Math.sin(W * tod),
+        y = xs[h];
+      n++;
+      sx += x;
+      sz += z;
+      sy += y;
+      sxx += x * x;
+      szz += z * z;
+      sxz += x * z;
+      sxy += x * y;
+      szy += z * y;
+      syy += y * y;
+    }
+    var Sxx = sxx - (sx * sx) / n,
+      Szz = szz - (sz * sz) / n,
+      Sxz = sxz - (sx * sz) / n,
+      Sxy = sxy - (sx * sy) / n,
+      Szy = szy - (sz * sy) / n,
+      Syy = syy - (sy * sy) / n;
+    var det = Sxx * Szz - Sxz * Sxz;
+    if (!(Syy > 0)) {
+      out.cosinorReason = 'no-variance';
+      return;
+    }
+    if (!(det > 1e-9 * n * n)) {
+      out.cosinorReason = 'singular-fit';
+      return;
+    }
+    var beta = (Szz * Sxy - Sxz * Szy) / det,
+      gamma = (Sxx * Szy - Sxz * Sxy) / det;
+    out.mesor = (sy - beta * sx - gamma * sz) / n;
+    out.amplitude = Math.sqrt(beta * beta + gamma * gamma);
+    out.rhythmFrac = Math.min(1, Math.max(0, (beta * Sxy + gamma * Szy) / Syy));
+    if (!(out.amplitude > 0)) {
+      out.cosinorReason = 'no-24h-component';
+      return;
+    }
+    var peakH = -Math.atan2(-gamma, beta) / W;
+    out.acrophaseMin = (((peakH % 24) + 24) % 24) * 60;
   }
 
   /* ════════════════════════════════════════════════════════════════════════
@@ -70276,6 +70598,7 @@ __exports.ECGDex = window.ECGDex;
            `coveredFrac` counts. `accelStatsReason` is unconditional, and null on a measured night. */
         meanEnmoG: summary.activity && summary.activity.hasData ? summary.activity.meanEnmoG : null,
         madG: summary.activity && summary.activity.hasData ? summary.activity.madG : null,
+        p95EnmoG: summary.activity && summary.activity.hasData ? summary.activity.p95EnmoG : null,
         meanAccG: summary.activity && summary.activity.hasData ? summary.activity.meanAccG : null,
         accelStatsReason: summary.activity ? (summary.activity.hasData ? summary.activity.accelStatsReason : summary.activity.reason || 'no-acc-rows') : 'no-acc-rows',
         /* MET-7a · the van Hees non-wear share over judged 30 min blocks, the population beside it,
@@ -70292,6 +70615,12 @@ __exports.ECGDex = window.ECGDex;
         m10EnmoG: summary.activity && summary.activity.hasData ? summary.activity.m10EnmoG : null,
         relativeAmplitude: summary.activity && summary.activity.hasData ? summary.activity.relativeAmplitude : null,
         l5M10Reason: summary.activity ? (summary.activity.hasData ? summary.activity.l5M10Reason : summary.activity.reason || 'no-acc-rows') : 'no-acc-rows',
+        /* MET-7c · the 24 h cosinor; `cosinorReason` is unconditional, and null on a fitted record. */
+        cosinorMesorG: summary.activity && summary.activity.hasData ? summary.activity.cosinorMesorG : null,
+        cosinorAmplitudeG: summary.activity && summary.activity.hasData ? summary.activity.cosinorAmplitudeG : null,
+        cosinorAcrophaseMin: summary.activity && summary.activity.hasData ? summary.activity.cosinorAcrophaseMin : null,
+        cosinorRhythmFrac: summary.activity && summary.activity.hasData ? summary.activity.cosinorRhythmFrac : null,
+        cosinorReason: summary.activity ? (summary.activity.hasData ? summary.activity.cosinorReason : summary.activity.reason || 'no-acc-rows') : 'no-acc-rows',
         // per-epoch movement track — a MotionDex standalone read (movement timeline) AND the input the
         // Integrator gates HRV with (§2.4). `moving` is TRI-STATE: null = accelerometer not recording,
         // which must never be read as "still" (that is how a gap fabricates a quiet night).
@@ -70470,6 +70799,7 @@ __exports.ECGDex = window.ECGDex;
         movementIndex: motionKeep(m.movementIndex),
         meanEnmoG: motionKeep(m.meanEnmoG),
         madG: motionKeep(m.madG),
+        p95EnmoG: motionKeep(m.p95EnmoG),
         meanAccG: motionKeep(m.meanAccG),
         accelStatsReason: motionKeep(m.accelStatsReason),
         nonwearFrac: motionKeep(m.nonwearFrac),
@@ -70482,6 +70812,11 @@ __exports.ECGDex = window.ECGDex;
         m10EnmoG: motionKeep(m.m10EnmoG),
         relativeAmplitude: motionKeep(m.relativeAmplitude),
         l5M10Reason: motionKeep(m.l5M10Reason),
+        cosinorMesorG: motionKeep(m.cosinorMesorG),
+        cosinorAmplitudeG: motionKeep(m.cosinorAmplitudeG),
+        cosinorAcrophaseMin: motionKeep(m.cosinorAcrophaseMin),
+        cosinorRhythmFrac: motionKeep(m.cosinorRhythmFrac),
+        cosinorReason: motionKeep(m.cosinorReason),
         // the stored series under the key names the engine wrote, one entry per stored entry
         epochs: Array.isArray(m.activitySeries)
           ? m.activitySeries.map(function (e) {
