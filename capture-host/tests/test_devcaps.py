@@ -183,3 +183,88 @@ def test_even_a_failed_CLEANUP_does_not_reach_the_capture_path(monkeypatch, tmp_
     monkeypatch.setattr(devcaps.os, "unlink", bad_unlink)
     devcaps.record("AA:BB", "hr_contact_bit", True, source="hr-flags-bit2")  # must not raise
     assert devcaps.get("AA:BB", "hr_contact_bit") is True, "the in-memory answer still stands"
+
+
+def _count_replaces(monkeypatch):
+    calls = []
+    real = devcaps.os.replace
+
+    def counting(src, dst):
+        calls.append(dst)
+        real(src, dst)
+
+    monkeypatch.setattr(devcaps.os, "replace", counting)
+    return calls
+
+
+def test_PLANT_an_unchanged_observation_writes_nothing(monkeypatch, tmp_path):
+    """The HR path records the contact bit on every notification. On the 2026-12-12 night the rewrite
+    of an unchanged record was the event-loop frame in 19 of 47 stall rows at or above 250 ms."""
+    p = str(tmp_path / "d.json")
+    devcaps.configure(p)
+    writes = _count_replaces(monkeypatch)
+    devcaps.record("AA:BB", "hr_contact_bit", True, source="hr-flags-bit2")
+    devcaps.record("aa:bb", "hr_contact_bit", True, source="hr-flags-bit2")
+    devcaps.record("AA:BB", "hr_contact_bit", 1, source="hr-flags-bit2")
+    assert writes == [p]
+
+
+def test_PLANT_a_changed_value_or_source_still_writes(monkeypatch, tmp_path):
+    p = str(tmp_path / "d.json")
+    devcaps.configure(p)
+    writes = _count_replaces(monkeypatch)
+    devcaps.record("AA:BB", "hr_contact_bit", True, source="hr-flags-bit2")
+    devcaps.record("AA:BB", "hr_contact_bit", False, source="hr-flags-bit2")
+    devcaps.record("AA:BB", "hr_contact_bit", False, source="probe")
+    devcaps.record("AA:BB", "acc_axes", False, source="probe")
+    devcaps.record("CC:DD", "acc_axes", False, source="probe")
+    assert len(writes) == 5
+    assert json.load(open(p))["CC:DD"]["acc_axes"] == {"value": False, "source": "probe"}
+
+
+def test_PLANT_a_record_loaded_at_boot_is_not_rewritten_when_it_repeats(monkeypatch, tmp_path):
+    p = str(tmp_path / "d.json")
+    devcaps.configure(p)
+    devcaps.record("AA:BB", "hr_contact_bit", True, source="hr-flags-bit2")
+    devcaps.reset()
+    devcaps.configure(p)
+    writes = _count_replaces(monkeypatch)
+    devcaps.record("AA:BB", "hr_contact_bit", True, source="hr-flags-bit2")
+    assert writes == []
+
+
+def test_PLANT_after_a_failed_write_an_unchanged_observation_writes_again(monkeypatch, tmp_path):
+    """A failed write leaves the file behind memory. Skipping the repeat would leave the observation
+    unpersisted for the rest of the night, so the next record must retry."""
+    p = str(tmp_path / "d.json")
+    devcaps.configure(p)
+    real_dump = devcaps.json.dump
+
+    def boom(*_a, **_k):
+        raise OSError("no space left on device")
+
+    monkeypatch.setattr(devcaps.json, "dump", boom)
+    devcaps.record("AA:BB", "hr_contact_bit", True, source="hr-flags-bit2")
+    assert not os.path.exists(p)
+    monkeypatch.setattr(devcaps.json, "dump", real_dump)
+    writes = _count_replaces(monkeypatch)
+    devcaps.record("AA:BB", "hr_contact_bit", True, source="hr-flags-bit2")
+    devcaps.record("AA:BB", "hr_contact_bit", True, source="hr-flags-bit2")
+    assert writes == [p], "one retry restores the file; the repeat after it writes nothing"
+    assert json.load(open(p))["AA:BB"]["hr_contact_bit"]["value"] is True
+
+
+@pytest.mark.parametrize("restart", [lambda p: devcaps.configure(p), lambda _p: devcaps.reset()])
+def test_PLANT_a_restart_clears_a_stale_write_failure(monkeypatch, tmp_path, restart):
+    """A write failure belongs to the file it failed on, so neither a new file nor a reset inherits it."""
+    monkeypatch.setattr(devcaps, "_PERSISTED", False)
+    restart(str(tmp_path / "e.json"))
+    assert devcaps._PERSISTED is True
+
+
+def test_a_fresh_module_starts_with_nothing_owed_to_the_file():
+    """Before `configure` there is no file to lag behind, so a fresh import owes no write."""
+    import importlib
+
+    importlib.reload(devcaps)
+    assert devcaps._PERSISTED is True
