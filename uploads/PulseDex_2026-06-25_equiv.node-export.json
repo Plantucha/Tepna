@@ -133,7 +133,10 @@
       "windows": 1,
       "basis": "whole-record",
       "spanSec": 439,
-      "reason": null
+      "reason": null,
+      "lfPeakHz": 0.0434,
+      "hfPeakHz": 0.1724,
+      "vhf": 56
     },
     "poincare": {
       "sd1": 18.75,

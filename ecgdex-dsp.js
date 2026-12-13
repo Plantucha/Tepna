@@ -1968,6 +1968,7 @@
        above what the series can represent. That is true of the Task-Force definition itself and
        predates this fix, so the VALUE is deliberately left alone; the condition is merely made
        visible. Common on bradycardic and deep-sleep records — exactly where HF is most read. */
+    const _hfPk = peakP > 0 ? peakF : null; // MET-8e — a band with no power holds no peak, so the rounder never sees one
     return {
       tp: _v + _l + _h,
       vlf: _v,
@@ -1980,7 +1981,7 @@
       bandsAbsentReason: null,
       lfPeakHz: lfPeakP > 0 ? +lfPeakF.toFixed(4) : null,
       lfPeakReason: lfPeakP > 0 ? null : LF_PEAK_NONE,
-      hfPeakHz: peakP > 0 ? +peakF.toFixed(4) : null,
+      hfPeakHz: _hfPk != null ? +_hfPk.toFixed(4) : null,
       hfPeakReason: peakP > 0 ? null : HF_PEAK_NONE,
       vhf: fNyq >= VHF_HI_HZ ? _ecBandMs2(vhf * sc) : null,
       vhfReason: fNyq >= VHF_HI_HZ ? null : _vhfNyqReason(fNyq),
