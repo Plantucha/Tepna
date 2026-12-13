@@ -675,6 +675,16 @@
       "symDynReason": null,
       "symDynWindow": "whole-record",
       "symDynWindowTMin": null,
+      "mseCI": 1.958,
+      "mseCurve": [
+        0.291,
+        0.567,
+        0.315,
+        0.132,
+        0.653
+      ],
+      "mseN": 1800,
+      "mseReason": null,
       "lnrmssd": 3.768,
       "lfhf": 0.001
     },
@@ -806,6 +816,16 @@
       "symDynReason": null,
       "symDynWindow": "whole-record",
       "symDynWindowTMin": null,
+      "mseCI": 4.643,
+      "mseCurve": [
+        0.878,
+        0.953,
+        0.936,
+        0.951,
+        0.925
+      ],
+      "mseN": 1603,
+      "mseReason": null,
       "lnrmssd": 3.005,
       "lfhf": 2.127
     }

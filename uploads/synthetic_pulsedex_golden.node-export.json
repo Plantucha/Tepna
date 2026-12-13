@@ -146,6 +146,17 @@
       "words": 1798,
       "window": "whole-record",
       "windowTMin": null
+    },
+    "mse": {
+      "mseCI": 1.958,
+      "curve": [
+        0.291,
+        0.567,
+        0.315,
+        0.132,
+        0.653
+      ],
+      "n": 1800
     }
   },
   "summary": {
