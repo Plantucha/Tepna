@@ -242,6 +242,37 @@ export function statLine(a, mid, qnt) {
   return `median ${mid(a).toFixed(2)}  IQR ${qnt(a, 0.25).toFixed(2)}\u2013${qnt(a, 0.75).toFixed(2)}  (n ${a.length})`;
 }
 
+/* 🔴 A PER-FILE JITTER NAMES ITS EPOCHS (Shrike report 885 S3). `scoreCensus` counted the epochs
+   behind each median and the per-file line dropped the count, so one epoch of forty printed like
+   forty of forty. One cell per file: the scored epochs over the epochs in the window, as a range when
+   the four variants differ. */
+function epochCell(s) {
+  const v = Object.values(s);
+  const scored = v.map((x) => x.epochsScored);
+  const lo = Math.min(...scored),
+    hi = Math.max(...scored);
+  return `ep ${lo === hi ? lo : `${lo}-${hi}`}/${v[0].epochs}`;
+}
+
+/* 🔴 THE REFUSAL TALLY REACHES THE PAGE (Shrike report 885 F1). The tally counted every cause and no
+   human line printed it, so thirty removals came out as thirty names and no cause. `null` over an
+   empty tally: no line is the honest print of no removal. */
+function causeLine(skips) {
+  const e = Object.entries(skips).sort((a, b) => b[1] - a[1]);
+  if (!e.length) return null;
+  return `  removed by cause: ${e.map(([why, n]) => `${n} \u00d7 ${why}`).join(' · ')}`;
+}
+
+/* 🔴 THE LABEL NAMES THE MEMBERS THE FILES HELD (Shrike report 885 F2). The dead-channel guard reads
+   flat channels only, so a record with two distinct channels fused two and printed under
+   "mean-of-3". The label states the member counts the scored files carried. */
+function meanLabel(members) {
+  const ks = [...new Set(members)].sort((a, b) => a - b);
+  if (!ks.length) return 'mean fusion (no file scored)';
+  if (ks.length === 1) return `mean-of-${ks[0]} fusion`;
+  return `mean fusion (${ks.map((k) => `${members.filter((m) => m === k).length} of ${k}`).join(', ')})`;
+}
+
 /* The headline difference and ratio are what E-3 is decided on, so each names its own n, and the
    ratio refuses rather than divide by a consensus median of zero or by nothing at all. */
 /* ── E-3'S OWN DECISION AS A tepna.verdict/1 (Shrike 612 F1) ─────────────────────────────────────
@@ -443,6 +474,14 @@ function selftest() {
   ok(tie.status === 'PASS' && Verdict.validate(tie).ok, 'an equal median is PASS: fusion did not beat the shipped consensus');
   ok(tie.result.pca1DeltaMs === -1, 'and PCA-1 rides in the result without deciding');
   ok(exitFor('PASS') === 0 && exitFor('FAIL') === 1 && exitFor('NOT_RUN') === 2, 'the exit status follows the E-3 status');
+  const cell = { cons: { epochsScored: 38, epochs: 40 }, sing: { epochsScored: 38, epochs: 40 }, mean: { epochsScored: 1, epochs: 40 }, pca: { epochsScored: 38, epochs: 40 } };
+  ok(epochCell(cell) === 'ep 1-38/40', `a file names the epochs behind its jitter, as a range when the variants differ (${epochCell(cell)})`);
+  ok(epochCell({ cons: { epochsScored: 40, epochs: 40 } }) === 'ep 40/40', 'one count when every variant scored the same epochs');
+  const cl = causeLine({ 'a parse failed': 2, 'no ECG overlaps': 5 });
+  ok(cl === '  removed by cause: 5 \u00d7 no ECG overlaps · 2 \u00d7 a parse failed', `the refusal tally prints, largest cause first (${cl})`);
+  ok(causeLine({}) === null, 'no removal prints no cause line');
+  ok(meanLabel([3, 3]) === 'mean-of-3 fusion', 'three members on every file keeps the mean-of-3 label');
+  ok(meanLabel([3, 2, 3]) === 'mean fusion (1 of 2, 2 of 3)', `a two-channel file changes the label (${meanLabel([3, 2, 3])})`);
   console.log(fail ? `\nselftest: ${fail} FAILURE(S)` : '\nselftest: all green');
   return fail;
 }
@@ -605,6 +644,8 @@ const plausiblyOverlaps = (p, t0) => {
   return t == null || Math.abs(t - t0) < OVERLAP_MAX_GAP_MS;
 };
 const _ecgMemo = new Map();
+/* ∅ Shrike report 885 S2: an ECG file with no duration has no span, never a zero-length one. */
+const ecgNoDuration = new Set();
 function ecgCache(p) {
   if (_ecgMemo.has(p)) return _ecgMemo.get(p);
   let v = null;
@@ -613,7 +654,8 @@ function ecgCache(p) {
     const eRuns = runsOf(p, 'ECG');
     const er = eRuns ? E.parseECG(eTxt, { runsText: eRuns }) : E.parseECG(eTxt);
     const eres = E.analyze(er);
-    if (er.t0Ms != null && eres.peaks) {
+    if (er.t0Ms != null && eres.peaks && !Number.isFinite(er.durSec)) ecgNoDuration.add(p);
+    else if (er.t0Ms != null && eres.peaks) {
       const bp = E.bandpass(er.int16, er.fs);
       /* The R-peak times come from the one shared function, and the axis stays `linear`, which is
      byte-identical to the private index form this tool held. The module reserves each
@@ -622,7 +664,7 @@ function ecgCache(p) {
      that word, with the axis now requestable through the one copy. */
       v = {
         lo: er.t0Ms,
-        hi: er.t0Ms + (er.durSec || 0) * 1000,
+        hi: er.t0Ms + er.durSec * 1000,
         /* AXIS, DECLARED 2026-11-25 for row 2026-09-26-pat-ecg-index-axis-is-not-the-h10-sample-clock.
            This fusion run pins the axis at the call site and offers no `--ecg-axis` front door.
            The axis is `linear`, pinned here, so a flip of the program default leaves every number
@@ -780,7 +822,13 @@ for (const f of ppgs) {
     continue;
   }
 
-  const fw = [rec0.t0Ms, rec0.t0Ms + (rec0.durSec || 0) * 1000];
+  /* ∅ Shrike report 885 S2: `durSec || 0` drew a zero-length window, so the file left as if no ECG
+     overlapped it. An absent duration now leaves under its own cause. */
+  if (!Number.isFinite(rec0.durSec)) {
+    skip('the record carries no duration, so its ECG window cannot be drawn');
+    continue;
+  }
+  const fw = [rec0.t0Ms, rec0.t0Ms + rec0.durSec * 1000];
   let best = null;
   for (const e of ecgs) {
     if (!plausiblyOverlaps(e.p, fw[0])) continue;
@@ -802,11 +850,11 @@ for (const f of ppgs) {
     continue;
   }
 
-  const row = { rec: relative(DIR, f.p), name: f.p.split('/').pop().slice(0, 38), pol: polarityCorrected, polarity, s, w: pca.weights };
+  const row = { rec: relative(DIR, f.p), name: f.p.split('/').pop().slice(0, 38), pol: polarityCorrected, polarity, s, w: pca.weights, members: mean3.members };
   rows.push(row);
   const n2 = (v) => (v == null ? '  n/a' : v.toFixed(2));
   console.log(
-    `${row.name.padEnd(40)} ${String(polarityCorrected).padStart(2)}  ${polarity.shape.padEnd(9)}  ${n2(s.cons.jit).padStart(7)}  ${n2(s.sing.jit).padStart(8)}  ${n2(s.mean.jit).padStart(8)}  ${n2(s.pca.jit).padStart(7)}  ${n2(s.cons.ppv * 100).padStart(8)}  ${n2(s.mean.ppv * 100).padStart(8)}  ${n2(s.pca.ppv * 100).padStart(7)}  [${pca.weights.map((w) => w.toFixed(3)).join(' ')}]`
+    `${row.name.padEnd(40)} ${String(polarityCorrected).padStart(2)}  ${polarity.shape.padEnd(9)}  ${n2(s.cons.jit).padStart(7)}  ${n2(s.sing.jit).padStart(8)}  ${n2(s.mean.jit).padStart(8)}  ${n2(s.pca.jit).padStart(7)}  ${n2(s.cons.ppv * 100).padStart(8)}  ${n2(s.mean.ppv * 100).padStart(8)}  ${n2(s.pca.ppv * 100).padStart(7)}  [${pca.weights.map((w) => w.toFixed(3)).join(' ')}]  ${epochCell(s)}`
   );
 }
 
@@ -832,6 +880,9 @@ function printPopulation() {
   if (rl) console.log(rl);
   console.log(`  the read scored ${rows.length} of the ${snap.n} offered under ${DIR}${snap.ok ? '' : ` · ${snap.reason}`}`);
   const missed = notCovered(snap, rows, { key: 'rec' });
+  const causes = causeLine(skips);
+  if (causes) console.log(causes);
+  if (ecgNoDuration.size) console.log(`  ${ecgNoDuration.size} H10 ECG file(s) carried no duration, so none of them could overlap a recording`);
   if (missed.length) console.log(`  it removed ${missed.length}, by name: ${missed.slice(0, 8).join(' · ')}${missed.length > 8 ? ` · … (+${missed.length - 8})` : ''}`);
   /* THE DIFFERENCE ANSWERS TO THE ARITHMETIC (#4506). The unit here is a RECORDING, not a night,
      and the printed count is what a reader takes away, so it is handed over. A second path keyed to
@@ -858,11 +909,12 @@ if (!rows.length) {
 }
 const col = (k, m) => rows.map((r) => (m === 'ppv' ? r.s[k].ppv * 100 : m === 'rec' ? (r.s[k].rec == null ? null : r.s[k].rec * 100) : r.s[k].jit)).filter((v) => v != null);
 const fmt = (a) => statLine(a, median, quantile);
+const MEAN_LABEL = meanLabel(rows.map((r) => r.members));
 console.log(`\n${rows.length} ${PPG_UNIT} scored\n`);
 for (const [k, label] of [
   ['cons', 'consensus (SHIPPED)'],
   ['sing', 'best single channel'],
-  ['mean', 'mean-of-3 fusion   '],
+  ['mean', MEAN_LABEL.padEnd(19)],
   ['pca', 'PCA-1 fusion       ']
 ]) {
   console.log(`  ${label}   jitter ${fmt(col(k, 'jit'))} ms`);
@@ -871,7 +923,7 @@ console.log('');
 for (const [k, label] of [
   ['cons', 'consensus (SHIPPED)'],
   ['sing', 'best single channel'],
-  ['mean', 'mean-of-3 fusion   '],
+  ['mean', MEAN_LABEL.padEnd(19)],
   ['pca', 'PCA-1 fusion       ']
 ]) {
   console.log(`  ${label}   PPV ${fmt(col(k, 'ppv'))} %   recall ${fmt(col(k, 'rec'))} %`);
