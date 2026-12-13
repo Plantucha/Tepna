@@ -47,6 +47,10 @@
  * sample (`isReusedRun`), because its critical path would read as the reuse job's few seconds. The
  * red-main view in `tools/board.mjs` reads the conclusion, and a reused run concludes success.
  *
+ * WRITE-ROOT READING (briefs/WRITE-ROOT-ADOPTION-2026-11-03-BRIEF.md §3): `ROOT` is only the cwd of
+ * the one `git rev-parse` call. Every write lands OUTSIDE the work tree: the two files the runner names
+ * in GITHUB_OUTPUT and GITHUB_STEP_SUMMARY. So no checkout can lose a tracked artifact.
+ *
  * USAGE
  *   node tools/ci-tree-reuse.mjs --workflow tests.yml   # in a workflow job; needs GH_TOKEN, actions: read
  *   node tools/ci-tree-reuse.mjs --selftest             # known-answer; makes no network call
