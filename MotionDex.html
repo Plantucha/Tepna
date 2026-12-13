@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="24f469959833" data-compute-hash="b66e9756c188">
+<html lang="en" data-manifest-hash="1deb3752ad4f" data-compute-hash="723eec9694d2">
 <head>
 <!--
   MotionDex.src.html — Tepna
@@ -12,7 +12,7 @@
 <!-- CSP: browser-enforces the no-network invariant. connect-src 'none' blocks every outbound request;
      script-src is STRICT ('self' + per-inline-script sha256, NO 'unsafe-inline'). MotionDex ships zero
      inline scripts (all init lives in motiondex-app.js), so the hash list is empty by construction. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-1Ix7ae98wayCQQabz5w/OhcBA2ljc7WD6lWvWNlmklY=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-BNBBs8Hkuht4kBW0ParCI0w6FC5s/HKipQlJ6fB6kto=' 'sha256-D3erVC71C2xETyUdRRKs9A46FJ129uPF+/v78tRwphk=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-VhzrKVU4wQjNhmTpIKmM8T0jLvJLKn6+aXio/Tnl9/A=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-eXotCo/mx8zeJj3Vtf19Fx0PDu7pZNvsRoPlwIOSwrE=' 'sha256-lj6RlamF+C+WLBPWt5mCKwigf+cxRkY7UgGTircbNQo=' 'sha256-vF+vpMQoNRQWcdgXhwbznCHKF3UqXw+Oqe5Ptn3xYb4=' 'sha256-vS8du0DQ6DK0Vgs2GgMWvIiH0vibrNi9BDI/c5jag1M=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ=' 'sha256-ysGc2bbueRVOq7XduxfOdvoQ/Wa+gwCixOamR3owFd4=' 'sha256-z9OjHF6Ppt7iIsMfxZSWc3WdPQ1vU4HezDbd1ODkkSM='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-BNBBs8Hkuht4kBW0ParCI0w6FC5s/HKipQlJ6fB6kto=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-IfgzgzYE37Ok4j/Xo/l4hnO85lDgqZAs7yyYgQ/XuDY=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-VhzrKVU4wQjNhmTpIKmM8T0jLvJLKn6+aXio/Tnl9/A=' 'sha256-bF59MHc04EEhbiOGno8QQEoNWMc9k8NUe0+qB7RvuPs=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-eXotCo/mx8zeJj3Vtf19Fx0PDu7pZNvsRoPlwIOSwrE=' 'sha256-lj6RlamF+C+WLBPWt5mCKwigf+cxRkY7UgGTircbNQo=' 'sha256-vF+vpMQoNRQWcdgXhwbznCHKF3UqXw+Oqe5Ptn3xYb4=' 'sha256-vS8du0DQ6DK0Vgs2GgMWvIiH0vibrNi9BDI/c5jag1M=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ=' 'sha256-ysGc2bbueRVOq7XduxfOdvoQ/Wa+gwCixOamR3owFd4=' 'sha256-z9OjHF6Ppt7iIsMfxZSWc3WdPQ1vU4HezDbd1ODkkSM='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>MotionDex — Motion / IMU Analyzer · v3.10.0</title>
@@ -5946,6 +5946,99 @@ body.light .eb-div{background:rgba(0,0,0,.10)}
     },
     movementIndex: { label: 'Movement index', unit: '', goodDirection: 'down', depth: 'basic', evidence: 'measured', cite: 'Mean per-epoch activity count — direct (lower = more restful)' },
     immobileFrac: { label: 'Immobile time', unit: '%', goodDirection: 'up', depth: 'basic', evidence: 'measured', cite: 'Fraction of 30 s epochs below the movement threshold — direct' },
+    /* MET-3 · the three raw-magnitude statistics other actigraphy tools publish, over the covered epochs
+       of `movementIndex`. MAD and the mean magnitude are frame-invariant direct statistics, so they are
+       `measured` by the tier rule above. ENMO subtracts a fixed 1 g from an uncalibrated device, so a
+       gain or offset error enters it one for one; it stays `experimental` until this node runs an
+       autocalibration step. Sources and DOIs: the MET-3 comment in `actigraphy` (motiondex-dsp.js). */
+    meanEnmoG: {
+      label: 'Mean ENMO',
+      emittedAt: 'motion.meanEnmoG',
+      unit: 'g',
+      goodDirection: 'neutral',
+      depth: 'advanced',
+      evidence: 'experimental',
+      cite: 'Euclidean norm minus one, truncated at 0, averaged over covered samples (van Hees 2013) — no autocalibration step, so a device gain or offset error enters it one for one'
+    },
+    madG: {
+      label: 'Mean amplitude deviation',
+      emittedAt: 'motion.madG',
+      unit: 'g',
+      goodDirection: 'neutral',
+      depth: 'advanced',
+      evidence: 'measured',
+      cite: 'Mean absolute deviation of the vector magnitude from its own 5 s window mean, averaged over the windows of covered epochs (Vähä-Ypyä 2015) — a constant offset cancels'
+    },
+    meanAccG: {
+      label: 'Mean acceleration',
+      emittedAt: 'motion.meanAccG',
+      unit: 'g',
+      goodDirection: 'neutral',
+      depth: 'research',
+      evidence: 'measured',
+      cite: 'Mean vector magnitude of the acceleration over covered samples — direct; near 1 g on a still device'
+    },
+    /* MET-7a · the van Hees 2011 block criterion, derived on a wrist. Nobody validated it on a chest,
+       and a still sleeper can satisfy its range arm, so the share is `experimental`. Source and DOI:
+       the MET-7a comment in `actigraphy` (motiondex-dsp.js). */
+    nonwearFrac: {
+      label: 'Non-wear time',
+      emittedAt: 'motion.nonwearFrac',
+      unit: '%',
+      goodDirection: 'down',
+      depth: 'advanced',
+      evidence: 'experimental',
+      cite: 'Share of complete 30 min blocks with a per-axis SD under 3 mg, or a value range under 50 mg, on at least two of three axes (van Hees 2011) — a wrist criterion, unvalidated on the chest'
+    },
+    /* MET-7b · the nonparametric rest-activity set (Van Someren 1999; formulas as Blume 2016 states
+       them). Each reads covered-epoch ENMO from a chest sensor without autocalibration, and nobody
+       validated the set on a chest, so each is `experimental`. Sources: the MET-7b comment above
+       `circadianNonparametric` (motiondex-dsp.js). */
+    interdailyStability: {
+      label: 'Interdaily stability',
+      emittedAt: 'motion.interdailyStability',
+      unit: '',
+      goodDirection: 'up',
+      depth: 'research',
+      evidence: 'experimental',
+      cite: 'Variance of the mean 24 h hourly profile over the variance of all valid hourly ENMO values (Van Someren 1999) — needs 2 valid hours at every hour of day'
+    },
+    intradailyVariability: {
+      label: 'Intradaily variability',
+      emittedAt: 'motion.intradailyVariability',
+      unit: '',
+      goodDirection: 'down',
+      depth: 'research',
+      evidence: 'experimental',
+      cite: 'Mean squared hour-to-hour ENMO difference over the hourly variance, across consecutive valid hours only (Van Someren 1999)'
+    },
+    l5EnmoG: {
+      label: 'L5 activity',
+      emittedAt: 'motion.l5EnmoG',
+      unit: 'g',
+      goodDirection: 'neutral',
+      depth: 'research',
+      evidence: 'experimental',
+      cite: 'Lowest 5 h circular window mean of the 24 h ENMO profile, stepped by one 30 s epoch (Van Someren 1999) — needs 24 h of span'
+    },
+    m10EnmoG: {
+      label: 'M10 activity',
+      emittedAt: 'motion.m10EnmoG',
+      unit: 'g',
+      goodDirection: 'neutral',
+      depth: 'research',
+      evidence: 'experimental',
+      cite: 'Highest 10 h circular window mean of the 24 h ENMO profile, stepped by one 30 s epoch (Van Someren 1999) — needs 24 h of span'
+    },
+    relativeAmplitude: {
+      label: 'Relative amplitude',
+      emittedAt: 'motion.relativeAmplitude',
+      unit: '',
+      goodDirection: 'up',
+      depth: 'research',
+      evidence: 'experimental',
+      cite: '(M10 − L5) / (M10 + L5) over the 24 h ENMO profile (Van Someren 1999)'
+    },
     /* A5 (Tern batch 62) — the quality card prints both of these as NUMBERS, and both sat in
        `_META_DENY` from when the section read as provenance prose. `Sample rate` took this same road
        out of that list (O-5, tests/dex-tests.js:51167): a row that prints a measurement carries a
@@ -6092,6 +6185,22 @@ body.light .eb-div{background:rgba(0,0,0,.10)}
   var MOTION_LABEL_ALIAS = {
     'activity counts': 'activityCounts',
     'movement index': 'movementIndex',
+    enmo: 'meanEnmoG',
+    'mean enmo': 'meanEnmoG',
+    mad: 'madG',
+    'mean amplitude deviation': 'madG',
+    'mean acceleration': 'meanAccG',
+    nonwear: 'nonwearFrac',
+    'non-wear': 'nonwearFrac',
+    'non-wear time': 'nonwearFrac',
+    is: 'interdailyStability',
+    'interdaily stability': 'interdailyStability',
+    iv: 'intradailyVariability',
+    'intradaily variability': 'intradailyVariability',
+    l5: 'l5EnmoG',
+    m10: 'm10EnmoG',
+    ra: 'relativeAmplitude',
+    'relative amplitude': 'relativeAmplitude',
     'immobile time': 'immobileFrac',
     immobility: 'immobileFrac',
     'signal quality': 'sqiConf',
@@ -10195,11 +10304,69 @@ body.light .eb-div{background:rgba(0,0,0,.10)}
     var aLo = new Float64Array(nE).fill(Infinity),
       aHi = new Float64Array(nE).fill(-Infinity);
     var MOVE_G = 0.02; // ~20 mg dynamic threshold
+    /* MET-3 · THE THREE RAW-MAGNITUDE STATISTICS other actigraphy tools publish, over the SAME covered
+       epochs as `movementIndex`, so each one shares its denominator and its refusals.
+         ENMO  = max(0, |a| − 1 g), per sample (van Hees et al. 2013, PLoS ONE 8:e61691,
+                 doi:10.1371/journal.pone.0061691). It subtracts a fixed 1 g, so a
+                 gain or offset error of the device enters it one for one; this node runs no
+                 autocalibration step, which is why the registry grades it `experimental`.
+         MAD   = mean |r − r̄| over a 5 s window of the vector magnitude r (Vähä-Ypyä et al. 2015, Clin Physiol
+                 Funct Imaging 35:64-70, doi:10.1111/cpf.12127),
+                 then the mean over the windows. It reads deviation from the window's own mean, so a
+                 constant offset cancels.
+         mean acceleration = the mean of |a| itself.
+       `wOf[i]` keeps each row's window so the second pass can read the window mean; -1 marks a row the
+       first pass skipped. `wEp[w]` keeps the window's epoch, so a window inherits its epoch's verdict. */
+    var MAD_WIN_SEC = 5;
+    var nW = Math.max(1, Math.ceil(durSec / MAD_WIN_SEC));
+    var wSum = new Float64Array(nW),
+      wN = new Uint32Array(nW),
+      wAbs = new Float64Array(nW),
+      wEp = new Int32Array(nW).fill(-1),
+      wOf = new Int32Array(accRows.length).fill(-1);
+    var enmoSum = new Float64Array(nE),
+      magSum = new Float64Array(nE);
+    /* MET-7a · NON-WEAR BY THE VAN HEES BLOCK CRITERION (van Hees et al. 2011, PLoS ONE 6:e22922,
+       doi:10.1371/journal.pone.0022922). The paper reads each axis over consecutive 30 min blocks and
+       calls a block non-wear when the standard deviation is under 3.0 mg on at least two of the three
+       axes, or when the value range is under 50 mg on at least two of the three axes. The paper
+       derived the criterion on a wrist. Nobody validated it on a chest, and a still sleeper on the
+       chest can satisfy the range arm, so the registry grades the share `experimental`.
+       `bk*` hold the per-axis n, sum, sum of squares, minimum and maximum in g, axis-major (3 per block). */
+    var NW_BLOCK_SEC = 1800,
+      NW_SD_G = 0.003,
+      NW_RANGE_G = 0.05,
+      NW_EP_PER_BLOCK = NW_BLOCK_SEC / epoch;
+    var nB = Math.floor(durSec / NW_BLOCK_SEC);
+    var bkN = new Float64Array(Math.max(1, nB)),
+      bkSum = new Float64Array(3 * Math.max(1, nB)),
+      bkSq = new Float64Array(3 * Math.max(1, nB)),
+      bkLo = new Float64Array(3 * Math.max(1, nB)).fill(Infinity),
+      bkHi = new Float64Array(3 * Math.max(1, nB)).fill(-Infinity);
     for (i = 0; i < accRows.length; i++) {
       var s = relSecOf(accRows[i], t0Ms, baseMs);
       if (s == null || s < 0) continue;
       var idx = Math.min(nE - 1, Math.floor(s / epoch));
       seen[idx]++;
+      var wi = Math.min(nW - 1, Math.floor(s / MAD_WIN_SEC));
+      wOf[i] = wi;
+      wEp[wi] = idx;
+      wSum[wi] += mags[i];
+      wN[wi]++;
+      magSum[idx] += mags[i];
+      if (mags[i] > 1) enmoSum[idx] += mags[i] - 1;
+      var bi = Math.floor(s / NW_BLOCK_SEC);
+      if (bi < nB) {
+        bkN[bi]++;
+        for (var ax = 0; ax < 3; ax++) {
+          var gv = toG(ax === 0 ? accRows[i].x : ax === 1 ? accRows[i].y : accRows[i].z, unit);
+          var bk = 3 * bi + ax;
+          bkSum[bk] += gv;
+          bkSq[bk] += gv * gv;
+          if (gv < bkLo[bk]) bkLo[bk] = gv;
+          if (gv > bkHi[bk]) bkHi[bk] = gv;
+        }
+      }
       if (idx === curIdx && accRows[i].x === px && accRows[i].y === py && accRows[i].z === pz) curRun++;
       else curRun = 1;
       curIdx = idx;
@@ -10212,6 +10379,7 @@ body.light .eb-div{background:rgba(0,0,0,.10)}
       var dyn = Math.abs(mags[i] - base[i]);
       if (dyn > MOVE_G) counts[idx] += dyn;
     }
+    for (i = 0; i < accRows.length; i++) if (wOf[i] >= 0) wAbs[wOf[i]] += Math.abs(mags[i] - wSum[wOf[i]] / wN[wOf[i]]);
     /* the parser hangs the seam list on the row array itself (`out._clockResyncs`, :289), so the
        signal is already in scope here — no signature change, and no new parameter for a caller to
        forget to pass. */
@@ -10265,6 +10433,11 @@ body.light .eb-div{background:rgba(0,0,0,.10)}
       nLowCovEpochs = 0,
       nConstEpochs = 0,
       total = 0;
+    var okEp = new Uint8Array(nE),
+      recEp = new Uint8Array(nE),
+      covSamples = 0,
+      enmoTot = 0,
+      magTot = 0;
     for (var e = 0; e < nE; e++) {
       var tEp = t0Ms != null ? t0Ms + e * epoch * 1000 : null;
       if (!seen[e]) {
@@ -10289,6 +10462,7 @@ body.light .eb-div{background:rgba(0,0,0,.10)}
         epochs.push({ tStartMs: tEp, count: null, moving: null, reason: 'blanking-run' });
         continue;
       }
+      recEp[e] = 1; // MET-7a · recorded and not blanked: a non-wear block may stand on it
       if (constRefOk && runLen[e] / seen[e] >= CONST_RUN_SHARE) {
         // WORN-LOOKING noise is absent here: the device reported one value, so stillness is unmeasured.
         nConstEpochs++;
@@ -10296,10 +10470,51 @@ body.light .eb-div{background:rgba(0,0,0,.10)}
         continue;
       }
       covered++;
+      okEp[e] = 1;
+      covSamples += seen[e];
+      enmoTot += enmoSum[e];
+      magTot += magSum[e];
       var moving = counts[e] > 1.0; // counts are Σ dynamic-g in the 30 s epoch
       if (!moving) immobile++;
       total += counts[e];
       epochs.push({ tStartMs: tEp, count: counts[e], moving: moving });
+    }
+    /* MET-3 · a window counts only inside a covered epoch, and only with 2 rows or more: a deviation
+       from the mean of one row is 0 by construction, not a measured stillness. */
+    /* MET-7a · a block is judged only when every one of its 60 epochs is recorded and not blanked.
+       A constant-magnitude epoch STAYS in, because a device lying still off the body is the thing
+       this criterion looks for. A clock seam places rows in the wrong block, so a seam refuses the
+       share, as it refuses `immobileFrac`. */
+    var nwBlocks = 0,
+      nwJudged = 0,
+      nwBySd = 0,
+      nwByRange = 0;
+    for (var b = 0; b < nB; b++) {
+      var full = bkN[b] >= 2;
+      for (var be = b * NW_EP_PER_BLOCK; full && be < (b + 1) * NW_EP_PER_BLOCK; be++) if (!recEp[be]) full = false;
+      if (!full) continue;
+      nwJudged++;
+      var sdAx = 0,
+        rgAx = 0;
+      for (var bx = 0; bx < 3; bx++) {
+        var k = 3 * b + bx,
+          mu = bkSum[k] / bkN[b];
+        var sd = Math.sqrt(Math.max(0, (bkSq[k] - bkN[b] * mu * mu) / (bkN[b] - 1)));
+        if (sd < NW_SD_G) sdAx++;
+        if (bkHi[k] - bkLo[k] < NW_RANGE_G) rgAx++;
+      }
+      if (sdAx >= 2) nwBySd++;
+      if (rgAx >= 2) nwByRange++;
+      if (sdAx >= 2 || rgAx >= 2) nwBlocks++;
+    }
+    var nwReason = _seam ? 'clock-seam' : nB === 0 ? 'span-below-block' : nwJudged === 0 ? 'no-complete-block' : null;
+    var circ = circadianNonparametric(okEp, seen, enmoSum, t0Ms, nE, epoch, _seam);
+    var madTot = 0,
+      madWins = 0;
+    for (var wj = 0; wj < nW; wj++) {
+      if (wN[wj] < 2 || wEp[wj] < 0 || !okEp[wEp[wj]]) continue;
+      madTot += wAbs[wj] / wN[wj];
+      madWins++;
     }
     return {
       hasData: true,
@@ -10343,8 +10558,169 @@ body.light .eb-div{background:rgba(0,0,0,.10)}
          The COUNT is published rather than folded away: a denominator that shrank silently is the
          shape §∅ objects to, and a reader can see how much of the night the box called absent. */
       ...(nBlankEpochs ? { blankedEpochs: nBlankEpochs } : {}),
-      movementIndex: covered ? total / covered : null
+      movementIndex: covered ? total / covered : null,
+      /* MET-3 · magnitudes like `movementIndex`, so a seam leaves them published (see above). Each
+         is null with the reason `no-covered-epoch` when no epoch passed the floors. */
+      meanEnmoG: covSamples ? enmoTot / covSamples : null,
+      meanAccG: covSamples ? magTot / covSamples : null,
+      madG: madWins ? madTot / madWins : null,
+      madWindows: madWins,
+      accelStatsReason: covSamples ? null : 'no-covered-epoch',
+      /* MET-7a · the share of judged 30 min blocks that the van Hees criterion calls non-wear. The
+         counts beside it name the population and which arm fired. */
+      nonwearFrac: nwReason ? null : nwBlocks / nwJudged,
+      nonwearBlocks: nwReason ? null : nwBlocks,
+      nonwearBlocksJudged: _seam ? null : nwJudged,
+      nonwearBlocksBySd: nwReason ? null : nwBySd,
+      nonwearBlocksByRange: nwReason ? null : nwByRange,
+      nonwearReason: nwReason,
+      /* MET-7b · the nonparametric rest-activity set over covered-epoch ENMO; see
+         `circadianNonparametric` for the formulas and each refusal. */
+      interdailyStability: circ.is,
+      intradailyVariability: circ.iv,
+      isIvReason: circ.isIvReason,
+      l5EnmoG: circ.l5,
+      m10EnmoG: circ.m10,
+      l5StartMin: circ.l5StartMin,
+      m10StartMin: circ.m10StartMin,
+      relativeAmplitude: circ.ra,
+      l5M10Reason: circ.l5M10Reason,
+      circadianValidHours: circ.validHours
     };
+  }
+
+  /* MET-7b · THE NONPARAMETRIC REST-ACTIVITY SET (Van Someren et al. 1999, Chronobiol Int 16:505-518,
+     doi:10.3109/07420529908998724), with the formulas as Blume et al. 2016 state them for nparACT
+     (MethodsX 3:430-435, doi:10.1016/j.mex.2016.05.006). The activity value is the mean ENMO of each
+     covered 30 s epoch, so an epoch that `actigraphy` refused never enters.
+       IS = n·Σ_h (x̄_h − x̄)² / (p·Σ_i (x_i − x̄)²) over hourly values x_i, p = 24 values per day, x̄_h
+            the mean of hour-of-day h. With one value per hour of day IS reads 1 by construction, so IS
+            refuses (`fewer-than-two-days`) unless every hour of day holds 2 valid hours or more.
+       IV = n·Σ (x_i − x_{i−1})² / ((n − 1)·Σ (x_i − x̄)²). A missing hour breaks a difference, so the
+            numerator runs over the m pairs of consecutive valid hours and m takes the place of n − 1.
+       L5, M10 = the lowest 5 h and highest 10 h circular window means of the 24 h profile, averaged
+            across days. nparACT steps the window by 1 min; this node steps it by one 30 s epoch.
+       RA = (M10 − L5) / (M10 + L5).
+     An hour is valid when CIRC_MIN_HOUR_SHARE of its 120 epochs are covered. A profile window counts
+     when the same share of its bins holds a value. Clock bins come from the floating wall clock `tMs`
+     (§🔒), so the set refuses without `t0Ms`. A clock seam moves epochs between hours, so it refuses
+     the set, as it refuses `immobileFrac`. */
+  function circadianNonparametric(okEp, seen, enmoSum, t0Ms, nE, epochSec, seam) {
+    var out = { is: null, iv: null, isIvReason: null, l5: null, m10: null, l5StartMin: null, m10StartMin: null, ra: null, l5M10Reason: null, validHours: null };
+    var why = seam ? 'clock-seam' : t0Ms == null ? 'no-wall-clock' : null;
+    if (why) {
+      out.isIvReason = why;
+      out.l5M10Reason = why;
+      return out;
+    }
+    var CIRC_MIN_HOUR_SHARE = 2 / 3,
+      HOUR_MS = 3600000,
+      DAY_MS = 86400000,
+      epMs = epochSec * 1000;
+    var epPerHour = HOUR_MS / epMs,
+      nBins = DAY_MS / epMs;
+    var h0 = Math.floor(t0Ms / HOUR_MS),
+      nH = Math.floor((t0Ms + (nE - 1) * epMs) / HOUR_MS) - h0 + 1;
+    var hSum = new Float64Array(nH),
+      hN = new Uint32Array(nH),
+      bSum = new Float64Array(nBins),
+      bN = new Uint32Array(nBins);
+    var spanMs = nE * epMs;
+    for (var e = 0; e < nE; e++) {
+      if (!okEp[e] || !seen[e]) continue;
+      var tE = t0Ms + e * epMs,
+        v = enmoSum[e] / seen[e];
+      var hi = Math.floor(tE / HOUR_MS) - h0;
+      hSum[hi] += v;
+      hN[hi]++;
+      var bi = Math.floor((((tE % DAY_MS) + DAY_MS) % DAY_MS) / epMs);
+      bSum[bi] += v;
+      bN[bi]++;
+    }
+    // ── IS and IV over the valid hours ──
+    var xs = new Array(nH),
+      nValid = 0,
+      grand = 0;
+    for (var h = 0; h < nH; h++) {
+      xs[h] = hN[h] >= CIRC_MIN_HOUR_SHARE * epPerHour ? hSum[h] / hN[h] : null;
+      if (xs[h] != null) {
+        nValid++;
+        grand += xs[h];
+      }
+    }
+    out.validHours = nValid;
+    if (nValid < 24) out.isIvReason = 'span-below-24h';
+    else {
+      grand /= nValid;
+      var ss = 0,
+        hodSum = new Float64Array(24),
+        hodN = new Uint32Array(24),
+        dss = 0,
+        m = 0;
+      for (h = 0; h < nH; h++) {
+        if (xs[h] == null) continue;
+        ss += (xs[h] - grand) * (xs[h] - grand);
+        var hod = (((h0 + h) % 24) + 24) % 24;
+        hodSum[hod] += xs[h];
+        hodN[hod]++;
+        if (h > 0 && xs[h - 1] != null) {
+          dss += (xs[h] - xs[h - 1]) * (xs[h] - xs[h - 1]);
+          m++;
+        }
+      }
+      if (!(ss > 0)) out.isIvReason = 'no-variance';
+      else {
+        out.iv = m > 0 ? (nValid * dss) / (m * ss) : null;
+        var twoDays = true,
+          bss = 0;
+        for (var d = 0; d < 24; d++) {
+          if (hodN[d] < 2) twoDays = false;
+          else bss += (hodSum[d] / hodN[d] - grand) * (hodSum[d] / hodN[d] - grand);
+        }
+        if (twoDays) out.is = (nValid * bss) / (24 * ss);
+        out.isIvReason = twoDays ? (m > 0 ? null : 'no-consecutive-hours') : 'fewer-than-two-days';
+      }
+    }
+    // ── L5, M10 and RA over the 24 h profile ──
+    if (spanMs < DAY_MS) {
+      out.l5M10Reason = 'span-below-24h';
+      return out;
+    }
+    function best(winBins, wantMax) {
+      var bestV = null,
+        bestB = null;
+      for (var b0 = 0; b0 < nBins; b0++) {
+        var sum = 0,
+          cnt = 0;
+        for (var k = 0; k < winBins; k++) {
+          var b = (b0 + k) % nBins;
+          if (bN[b]) {
+            sum += bSum[b] / bN[b];
+            cnt++;
+          }
+        }
+        if (cnt < CIRC_MIN_HOUR_SHARE * winBins) continue;
+        var mean = sum / cnt;
+        if (bestV == null || (wantMax ? mean > bestV : mean < bestV)) {
+          bestV = mean;
+          bestB = b0;
+        }
+      }
+      return bestV == null ? null : { v: bestV, startMin: (bestB * epMs) / 60000 };
+    }
+    var l5 = best(5 * epPerHour, false),
+      m10 = best(10 * epPerHour, true);
+    if (!l5 || !m10) {
+      out.l5M10Reason = 'no-covered-window';
+      return out;
+    }
+    out.l5 = l5.v;
+    out.m10 = m10.v;
+    out.l5StartMin = l5.startMin;
+    out.m10StartMin = m10.startMin;
+    out.ra = m10.v + l5.v > 0 ? (m10.v - l5.v) / (m10.v + l5.v) : null;
+    out.l5M10Reason = out.ra == null ? 'no-activity' : null;
+    return out;
   }
 
   /* ════════════════════════════════════════════════════════════════════════
@@ -11729,6 +12105,26 @@ body.light .eb-div{background:rgba(0,0,0,.10)}
            the seam's words for it. */
         immobileFracReason: summary.activity ? summary.activity.immobileFracReason || null : null,
         movementIndex: summary.activity ? summary.activity.movementIndex : null,
+        /* MET-3 · ENMO, MAD and the mean vector magnitude, in g, over the covered epochs that
+           `coveredFrac` counts. `accelStatsReason` is unconditional, and null on a measured night. */
+        meanEnmoG: summary.activity && summary.activity.hasData ? summary.activity.meanEnmoG : null,
+        madG: summary.activity && summary.activity.hasData ? summary.activity.madG : null,
+        meanAccG: summary.activity && summary.activity.hasData ? summary.activity.meanAccG : null,
+        accelStatsReason: summary.activity ? (summary.activity.hasData ? summary.activity.accelStatsReason : summary.activity.reason || 'no-acc-rows') : 'no-acc-rows',
+        /* MET-7a · the van Hees non-wear share over judged 30 min blocks, the population beside it,
+           and `nonwearReason` unconditional, null on a judged night. */
+        nonwearFrac: summary.activity && summary.activity.hasData ? summary.activity.nonwearFrac : null,
+        nonwearBlocksJudged: summary.activity && summary.activity.hasData ? summary.activity.nonwearBlocksJudged : null,
+        nonwearReason: summary.activity ? (summary.activity.hasData ? summary.activity.nonwearReason : summary.activity.reason || 'no-acc-rows') : 'no-acc-rows',
+        /* MET-7b · the nonparametric rest-activity set. Each reason key is unconditional, and null on
+           a record that measured its pair. */
+        interdailyStability: summary.activity && summary.activity.hasData ? summary.activity.interdailyStability : null,
+        intradailyVariability: summary.activity && summary.activity.hasData ? summary.activity.intradailyVariability : null,
+        isIvReason: summary.activity ? (summary.activity.hasData ? summary.activity.isIvReason : summary.activity.reason || 'no-acc-rows') : 'no-acc-rows',
+        l5EnmoG: summary.activity && summary.activity.hasData ? summary.activity.l5EnmoG : null,
+        m10EnmoG: summary.activity && summary.activity.hasData ? summary.activity.m10EnmoG : null,
+        relativeAmplitude: summary.activity && summary.activity.hasData ? summary.activity.relativeAmplitude : null,
+        l5M10Reason: summary.activity ? (summary.activity.hasData ? summary.activity.l5M10Reason : summary.activity.reason || 'no-acc-rows') : 'no-acc-rows',
         // per-epoch movement track — a MotionDex standalone read (movement timeline) AND the input the
         // Integrator gates HRV with (§2.4). `moving` is TRI-STATE: null = accelerometer not recording,
         // which must never be read as "still" (that is how a gap fabricates a quiet night).
@@ -11905,6 +12301,20 @@ body.light .eb-div{background:rgba(0,0,0,.10)}
         immobileFrac: motionKeep(m.immobileFrac),
         immobileFracReason: motionKeep(m.immobileFracReason),
         movementIndex: motionKeep(m.movementIndex),
+        meanEnmoG: motionKeep(m.meanEnmoG),
+        madG: motionKeep(m.madG),
+        meanAccG: motionKeep(m.meanAccG),
+        accelStatsReason: motionKeep(m.accelStatsReason),
+        nonwearFrac: motionKeep(m.nonwearFrac),
+        nonwearBlocksJudged: motionKeep(m.nonwearBlocksJudged),
+        nonwearReason: motionKeep(m.nonwearReason),
+        interdailyStability: motionKeep(m.interdailyStability),
+        intradailyVariability: motionKeep(m.intradailyVariability),
+        isIvReason: motionKeep(m.isIvReason),
+        l5EnmoG: motionKeep(m.l5EnmoG),
+        m10EnmoG: motionKeep(m.m10EnmoG),
+        relativeAmplitude: motionKeep(m.relativeAmplitude),
+        l5M10Reason: motionKeep(m.l5M10Reason),
         // the stored series under the key names the engine wrote, one entry per stored entry
         epochs: Array.isArray(m.activitySeries)
           ? m.activitySeries.map(function (e) {

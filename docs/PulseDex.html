@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="8e3001dc9568" data-compute-hash="d23142cb71cf"><head>
+<html lang="en" data-manifest-hash="56d43b4b6f85" data-compute-hash="ac88160e375d"><head>
 <!--
   PulseDex.src.html — Tepna
   Copyright 2026 Michal Planicka
@@ -9,7 +9,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-1uEIptYozYcFJB3f1qmZFGxPR1wXgT6Xj1PGcFNWCMk=' 'sha256-6b8XnE/nDFEv+9TcqpDsQ+sIlaL6u6069GuwIHlvd3g=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-BQG9zpGNwzCwE3lFPI6oRoINq4bw2bjIJQqWqCEMzvE=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Lw3hx8XH4ERubGcyW3RrHWvRoHSXf8qmD1zmFroSFh4=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-UV6gmFxrNBdoVaSBT4MS9bZ+k6lelRcR24bEoucY824=' 'sha256-Ymmx9POu5Vqs9rJRdt078yzmb3ZuYoZHfZD9Jx02kFk=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-eXotCo/mx8zeJj3Vtf19Fx0PDu7pZNvsRoPlwIOSwrE=' 'sha256-lj6RlamF+C+WLBPWt5mCKwigf+cxRkY7UgGTircbNQo=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-sH2zcem3XO98hxUUreAPps78dztWHR1+8dPrGCperK0=' 'sha256-thXrtVoQ7UVthtRPk2QdEfCqmjAjEC3KeqrY0rfUqBs=' 'sha256-vF+vpMQoNRQWcdgXhwbznCHKF3UqXw+Oqe5Ptn3xYb4=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ=' 'sha256-ysGc2bbueRVOq7XduxfOdvoQ/Wa+gwCixOamR3owFd4=' 'sha256-z9OjHF6Ppt7iIsMfxZSWc3WdPQ1vU4HezDbd1ODkkSM=' 'sha256-zTPajwXO+kP3E9zGEY7Mxw7KhRcBP1AUniyWOJnIXkA='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-1uEIptYozYcFJB3f1qmZFGxPR1wXgT6Xj1PGcFNWCMk=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-HcJPOV/aV7MDM7rJDG3omm5MhRrSCjAticWhIrs77is=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Lw3hx8XH4ERubGcyW3RrHWvRoHSXf8qmD1zmFroSFh4=' 'sha256-P66nuB7KBYKnoLirmD4zZvUpidZ2lWKVBpttHbApmoE=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-UV6gmFxrNBdoVaSBT4MS9bZ+k6lelRcR24bEoucY824=' 'sha256-Ymmx9POu5Vqs9rJRdt078yzmb3ZuYoZHfZD9Jx02kFk=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-eXotCo/mx8zeJj3Vtf19Fx0PDu7pZNvsRoPlwIOSwrE=' 'sha256-lj6RlamF+C+WLBPWt5mCKwigf+cxRkY7UgGTircbNQo=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-sH2zcem3XO98hxUUreAPps78dztWHR1+8dPrGCperK0=' 'sha256-thXrtVoQ7UVthtRPk2QdEfCqmjAjEC3KeqrY0rfUqBs=' 'sha256-vF+vpMQoNRQWcdgXhwbznCHKF3UqXw+Oqe5Ptn3xYb4=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ=' 'sha256-ysGc2bbueRVOq7XduxfOdvoQ/Wa+gwCixOamR3owFd4=' 'sha256-z9OjHF6Ppt7iIsMfxZSWc3WdPQ1vU4HezDbd1ODkkSM=' 'sha256-zTPajwXO+kP3E9zGEY7Mxw7KhRcBP1AUniyWOJnIXkA='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>PulseDex — Raw RR Analyzer · v3.10.0</title>
@@ -6255,7 +6255,7 @@ body.light .ctx-note{border-top-color:rgba(0,0,0,.06)}
    Evidence (brief §3):
      measured     : raw RR statistics + coverage/quality — Pulse HR, Mean/Median/Min/Max RR,
                     Q1/Q3, NN50, Mode, AMo50, MxDMn, CV, N, coverage, artifacts
-     validated    : established HRV — SDNN, rMSSD, pNN50, SDANN, SDNN index, ln rMSSD,
+     validated    : established HRV — SDNN, rMSSD, pNN50, pNN20, SDSD, SDANN, SDNN index, ln rMSSD,
                     Tri Index, all spectral power + LF/HF + nu, SD1/SD2/area, Baevsky SI
      emerging     : nonlinear / fragmentation / surrogates — DFA α1, SampEn, decel/accel cap,
                     PIP/IALS/PSS/PAS, RSA proxy, resp rate, vagal eff, SDNN-Z
@@ -6291,6 +6291,8 @@ body.light .ctx-note{border-top-color:rgba(0,0,0,.06)}
     rmssd: { label: 'rMSSD', unit: 'ms', goodDirection: 'up', depth: 'advanced', evidence: 'validated', cite: 'RMSSD — short-term parasympathetic HRV (Task Force 1996)' },
     lnRMSSD: { label: 'ln rMSSD', unit: '', goodDirection: 'up', depth: 'advanced', evidence: 'validated', cite: 'Log-RMSSD — readiness HRV scale' },
     pnn50: { label: 'pNN50', unit: '%', goodDirection: 'up', depth: 'advanced', evidence: 'validated', cite: 'pNN50 — % successive RR > 50 ms (Task Force 1996)' },
+    pnn20: { label: 'pNN20', unit: '%', goodDirection: 'up', depth: 'advanced', evidence: 'validated', cite: 'pNN20 — % successive RR > 20 ms (Mietus 2002, Heart, doi:10.1136/heart.88.4.378)' },
+    sdsd: { label: 'SDSD', unit: 'ms', goodDirection: 'up', depth: 'research', evidence: 'validated', cite: 'SDSD — SD of successive RR differences, the spread SD1 is built from (Task Force 1996)' },
     sdann: { label: 'SDANN', unit: 'ms', goodDirection: 'up', depth: 'research', evidence: 'validated', cite: 'SDANN — SD of 5-min mean RR (Task Force 1996)' },
     sdnnIdx: { label: 'SDNN index', unit: 'ms', goodDirection: 'up', depth: 'research', evidence: 'validated', cite: 'SDNN index — mean of 5-min SDNNs (Task Force 1996)' },
     triIdx: { label: 'Tri Index', unit: '', goodDirection: 'up', depth: 'research', evidence: 'validated', cite: 'HRV triangular index — geometric measure (Task Force 1996)' },
@@ -6309,7 +6311,14 @@ body.light .ctx-note{border-top-color:rgba(0,0,0,.06)}
     hfnu: { label: 'HF n.u.', unit: '%', goodDirection: 'up', depth: 'research', evidence: 'validated', cite: 'Normalised HF power — parasympathetic (Task Force 1996)' },
     lfnu: { label: 'LF nu', unit: 'nu', goodDirection: 'up', depth: 'research', evidence: 'validated', cite: 'Normalised LF power (Task Force 1996)' },
     sd1: { label: 'SD1', unit: 'ms', goodDirection: 'up', depth: 'research', evidence: 'validated', cite: 'Poincaré SD1 — short-axis (≈ RMSSD/√2)' },
-    sd2: { label: 'SD2', unit: 'ms', goodDirection: 'up', depth: 'research', evidence: 'validated', cite: 'Poincaré SD2 — long-axis dispersion' },
+    sd2: {
+      label: 'SD2',
+      unit: 'ms',
+      goodDirection: 'up',
+      depth: 'research',
+      evidence: 'validated',
+      cite: 'Poincaré SD2 = √(2·SDNN² − SD1²) — long-axis dispersion; base: the whole cleaned record, artifact beats replaced in place (export field sd2Base)'
+    },
     sd1sd2: { label: 'SD1/SD2', unit: '', goodDirection: 'up', depth: 'research', evidence: 'validated', cite: 'Poincaré SD1/SD2 ratio — short/long balance' },
     ellArea: { label: 'Ellipse Area', unit: 'ms²', goodDirection: 'up', depth: 'research', evidence: 'validated', cite: 'π·SD1·SD2 — Poincaré complexity proxy' },
     si: { label: 'Baevsky SI', unit: '', goodDirection: 'down', depth: 'advanced', evidence: 'validated', cite: 'Baevsky stress index — established autonomic-load index' },
@@ -6502,6 +6511,8 @@ body.light .ctx-note{border-top-color:rgba(0,0,0,.06)}
     lnrmssd: 'lnRMSSD',
     pnn50: 'pnn50',
     'pnn50 (med)': 'pnn50',
+    pnn20: 'pnn20',
+    sdsd: 'sdsd',
     sdann: 'sdann',
     'sdnn index': 'sdnnIdx',
     'tri index': 'triIdx',
@@ -8553,6 +8564,19 @@ body.light .ctx-note{border-top-color:rgba(0,0,0,.06)}
       if (brk && brk[i]) continue;
       p++;
       if (Math.abs(a[i] - a[i - 1]) > 50) n++;
+    }
+    return p ? (n / p) * 100 : null;
+  };
+  /* MET-8a — pNN20 (Mietus et al. 2002, Heart, doi:10.1136/heart.88.4.378): the `pnn50` pair
+     population with a 20 ms threshold. A pair across a removed member leaves the numerator AND the
+     denominator; no measured pair is null, never 0. */
+  const pnn20 = (a, brk) => {
+    let n = 0,
+      p = 0;
+    for (let i = 1; i < a.length; i++) {
+      if (brk && brk[i]) continue;
+      p++;
+      if (Math.abs(a[i] - a[i - 1]) > 20) n++;
     }
     return p ? (n / p) * 100 : null;
   };
@@ -11136,7 +11160,8 @@ body.light .ctx-note{border-top-color:rgba(0,0,0,.06)}
     const meanRR = mean(a),
       sdnn = _pdRefuses ? null : std(a),
       rm = _pdRefuses ? null : rmssd(a, _brk),
-      pn = _pdRefuses ? null : pnn50(a, _brk);
+      pn = _pdRefuses ? null : pnn50(a, _brk),
+      pn20 = _pdRefuses ? null : pnn20(a, _brk);
     const hr = +(60000 / meanRR).toFixed(1);
 
     let win = null,
@@ -11388,6 +11413,7 @@ body.light .ctx-note{border-top-color:rgba(0,0,0,.06)}
       sdnn: sdnn == null ? null : +sdnn.toFixed(2),
       rmssd: rm == null ? null : +rm.toFixed(2),
       pnn50: pn == null ? null : +pn.toFixed(1),
+      pnn20: pn20 == null ? null : +pn20.toFixed(1),
       /* PZ-1 (220 F1, F3) — the pairs `rmssd` and `pnn50` read, and the pairs they skipped because
          each straddles a removed member. `pairsStraddling` is null when an upstream step dropped
          members it did not place (§∅). `nRemoved` sums the removals measured before the cleaner. */
@@ -11454,6 +11480,12 @@ body.light .ctx-note{border-top-color:rgba(0,0,0,.06)}
       psnsBal: ans.psnsBal,
       sd1: sd1v,
       sd2: sd2v,
+      /* MET-8a — SDSD is the spread SD1 and SD2 are built from, so it refuses on the same refusal.
+         `sd2Base` names the series SD2's SDNN reads: the WHOLE cleaned record, where `artifactClean`
+         wrote a replacement value over each flagged beat and kept the length. A tool that removes
+         those beats in place of replacing them reads a different SD2 on the same record. */
+      sdsd: _pdRefuses || sdsdv == null ? null : +sdsdv.toFixed(2),
+      sd2Base: sd2v == null ? null : 'whole-record-artifacts-replaced',
       lnrmssd: lnrm,
       lfhf: lfhfv
     };
@@ -11748,6 +11780,7 @@ body.light .ctx-note{border-top-color:rgba(0,0,0,.06)}
           rmssd: r.rmssd,
           sdnn: r.sdnn,
           pnn50: r.pnn50,
+          pnn20: r.pnn20 ?? null,
           hr: r.hr,
           meanRR: r.meanRR,
           lnRMSSD: r.lnrmssd,
@@ -11762,12 +11795,12 @@ body.light .ctx-note{border-top-color:rgba(0,0,0,.06)}
           epochs: Array.isArray(r.windows) ? r.windows.length : null,
           units: 'ms',
           windowNote:
-            'rmssd/sdnn/pnn50/hr/meanRR are WHOLE-RECORD. lnRMSSD is the representative 5-min epoch median on overnight recordings (short recs: whole-record) — the value HRV interpretation uses, so it is deliberately NOT ln(rmssd) above. DEEP-AUDIT-II §3.5. (ECGDex mirrors the opposite convention — its rmssd/sdnn/pnn50 are the epoch medians and it exports wholeRecordRMSSD alongside.)'
+            'rmssd/sdnn/pnn50/pnn20/hr/meanRR are WHOLE-RECORD. lnRMSSD is the representative 5-min epoch median on overnight recordings (short recs: whole-record) — the value HRV interpretation uses, so it is deliberately NOT ln(rmssd) above. DEEP-AUDIT-II §3.5. (ECGDex mirrors the opposite convention — its rmssd/sdnn/pnn50 are the epoch medians and it exports wholeRecordRMSSD alongside.)'
         },
         /* 198 S2 — the block carries the SAME reason the time-domain family carries, so an absent
            band is explained where it sits. `null` on a published record means the spectrum ran. */
         frequency: { lf: r.lf, hf: r.hf, vlf: r.vlf, lfhf: r.lfhf, windows: r.specWindows ?? null, basis: r.specBasis ?? null, spanSec: r.specSpanSec ?? null, reason: r.hrvReason ?? null },
-        poincare: { sd1: r.sd1, sd2: r.sd2 }
+        poincare: { sd1: r.sd1, sd2: r.sd2, sdsd: r.sdsd ?? null, sd2Base: r.sd2Base ?? null }
       },
       /* ATTACHED ONLY WHEN NON-EMPTY, so a record with no analysable window carries no field,
          rather than an empty array a consumer would read as "measured, and flat". */
@@ -11934,6 +11967,7 @@ body.light .ctx-note{border-top-color:rgba(0,0,0,.06)}
     std,
     rmssd,
     pnn50,
+    pnn20,
     nn50c,
     sdsd,
     _pdPairs,

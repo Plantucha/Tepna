@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="3ba8e9dd5b48" data-compute-hash="c6e54369e1e4">
+<html lang="en" data-manifest-hash="87fc0182d32a" data-compute-hash="9ca94ed03560">
 <head>
 <!--
   ECGDex.src.html — Tepna
@@ -10,7 +10,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-1aHATEFR734fVdnpBOiaMwv05z90HuQA7xMPddtHJUw=' 'sha256-1uEIptYozYcFJB3f1qmZFGxPR1wXgT6Xj1PGcFNWCMk=' 'sha256-45IZNhthqEYuwfu8VKrZM827nLilOhkLXpKeCdhUp2c=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-CDpo2kgaTm4bzPpy6lQ/r6NqSLiVWqjW1WdBAfhj2ck=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-Fe/j3nMFAkEYrAX9M/3lqgO0wZukgpLxHZZwXVDfw+w=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Qf/BSiHZRHySHJp9qQMLyzbiWkFuE0RCBBBhU5n6XYE=' 'sha256-UU+RDFofD8ZjFbA6CgGk7V9YArZw1lrhJIGMJLDRfAU=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-eXotCo/mx8zeJj3Vtf19Fx0PDu7pZNvsRoPlwIOSwrE=' 'sha256-gGk/yBv1IGg7+01r1Oa5uu8Tvqr6rkgUIW4jjjV4M90=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-lj6RlamF+C+WLBPWt5mCKwigf+cxRkY7UgGTircbNQo=' 'sha256-oK8FPrP8twqsjyECv+YPFOP70G8aCZoCRHumgYmU+Cs=' 'sha256-oa26DznUF57g470+p6/HC6ljm5mpsygfFc7AH1FAdcQ=' 'sha256-ow2QP6Wgcn5JUDmRqatRkfDVX1x7ZkHkB2zF0YZi9Vc=' 'sha256-pw9btR7TEf4XXAk0l0ghLDq13r/njpwI2wzrBPYK6Yw=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-tnXG/7VyelbvwCqXp0zMt40w9/QMX7DHzNiWZe7ytNc=' 'sha256-ugBBgeFng7X5XQa75sbW48K2voVEX0+ZPxoBi762MDU=' 'sha256-vF+vpMQoNRQWcdgXhwbznCHKF3UqXw+Oqe5Ptn3xYb4=' 'sha256-vZnBUZPXNs6PmCrWOd1xb0vG0nhKGvFIGdIrfzAG2iY=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ=' 'sha256-ysGc2bbueRVOq7XduxfOdvoQ/Wa+gwCixOamR3owFd4=' 'sha256-z9OjHF6Ppt7iIsMfxZSWc3WdPQ1vU4HezDbd1ODkkSM='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-1aHATEFR734fVdnpBOiaMwv05z90HuQA7xMPddtHJUw=' 'sha256-1uEIptYozYcFJB3f1qmZFGxPR1wXgT6Xj1PGcFNWCMk=' 'sha256-45IZNhthqEYuwfu8VKrZM827nLilOhkLXpKeCdhUp2c=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-CDpo2kgaTm4bzPpy6lQ/r6NqSLiVWqjW1WdBAfhj2ck=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-Fe/j3nMFAkEYrAX9M/3lqgO0wZukgpLxHZZwXVDfw+w=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Qf/BSiHZRHySHJp9qQMLyzbiWkFuE0RCBBBhU5n6XYE=' 'sha256-UU+RDFofD8ZjFbA6CgGk7V9YArZw1lrhJIGMJLDRfAU=' 'sha256-Wg0PPi0M+AmgqUyDJLqz23a1mVSoO29zexivWCppRSA=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-eXotCo/mx8zeJj3Vtf19Fx0PDu7pZNvsRoPlwIOSwrE=' 'sha256-gGk/yBv1IGg7+01r1Oa5uu8Tvqr6rkgUIW4jjjV4M90=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-lj6RlamF+C+WLBPWt5mCKwigf+cxRkY7UgGTircbNQo=' 'sha256-m53VZNqg7a8icU+pHgVxMF+BXUlg3mnTVoBQxNqf/ZU=' 'sha256-oK8FPrP8twqsjyECv+YPFOP70G8aCZoCRHumgYmU+Cs=' 'sha256-oa26DznUF57g470+p6/HC6ljm5mpsygfFc7AH1FAdcQ=' 'sha256-pw9btR7TEf4XXAk0l0ghLDq13r/njpwI2wzrBPYK6Yw=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-ugBBgeFng7X5XQa75sbW48K2voVEX0+ZPxoBi762MDU=' 'sha256-vF+vpMQoNRQWcdgXhwbznCHKF3UqXw+Oqe5Ptn3xYb4=' 'sha256-vZnBUZPXNs6PmCrWOd1xb0vG0nhKGvFIGdIrfzAG2iY=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ=' 'sha256-ysGc2bbueRVOq7XduxfOdvoQ/Wa+gwCixOamR3owFd4=' 'sha256-z9OjHF6Ppt7iIsMfxZSWc3WdPQ1vU4HezDbd1ODkkSM='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>ECGDex — Raw ECG Analyzer · v3.10.0</title>
@@ -7968,7 +7968,8 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
    Evidence taxonomy (brief §3, ECGDex assignments):
      measured     : raw sensor / direct beat statistics — Mean HR, step count, coverage,
                     % analyzable, beat-correction %, signal-quality index, ectopy count
-     validated    : established DERIVED HRV/repolarisation — rMSSD, SDNN, ln rMSSD, QTc, SD1, SD2
+     validated    : established DERIVED HRV/repolarisation — rMSSD, SDNN, ln rMSSD, QTc, SD1, SD2,
+                    pNN20, SDSD
      emerging     : published, device-dependent — DFA α1, CVHR index, decel. capacity,
                     EDR resp rate, SD1/SD2, CR coupling, LF/HF
      experimental : ECGDex composites — AF screen, HRV stability, RSA efficiency
@@ -7984,7 +7985,14 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
     lnRMSSD: { label: 'ln rMSSD', unit: '', goodDirection: 'up', depth: 'advanced', evidence: 'validated', cite: 'Log-RMSSD — readiness-friendly parasympathetic HRV scale' },
     qtc: { label: 'QTc', unit: 'ms', goodDirection: 'down', depth: 'advanced', evidence: 'validated', cite: 'Rate-corrected QT (Bazett) — ventricular repolarisation marker' },
     sd1: { label: 'SD1', unit: 'ms', goodDirection: 'up', depth: 'research', evidence: 'validated', cite: 'Poincaré SD1 — short-term HRV (≈ RMSSD/√2)' },
-    sd2: { label: 'SD2', unit: 'ms', goodDirection: 'up', depth: 'research', evidence: 'validated', cite: 'Poincaré SD2 — long-term HRV dispersion' },
+    sd2: {
+      label: 'SD2',
+      unit: 'ms',
+      goodDirection: 'up',
+      depth: 'research',
+      evidence: 'validated',
+      cite: 'Poincaré SD2 = √(2·SDNN² − SD1²) — long-term HRV dispersion; base: NN with gap-spanning intervals removed, not interpolated (export field sd2Base)'
+    },
 
     /* ── MEASURED — direct sensor reading / raw statistic of the signal ─────── */
     hr: { label: 'Mean HR', unit: 'bpm', goodDirection: 'down', depth: 'basic', evidence: 'measured', cite: 'Mean heart rate — direct from detected R-peaks' },
@@ -8279,6 +8287,8 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
 
     /* ── VALIDATED — established time/frequency/geometric HRV & repolarisation  */
     pnn50: { label: 'pNN50', unit: '%', goodDirection: 'up', depth: 'advanced', evidence: 'validated', cite: 'pNN50 — % successive NN > 50 ms (Task Force 1996)' },
+    pnn20: { label: 'pNN20', unit: '%', goodDirection: 'up', depth: 'advanced', evidence: 'validated', cite: 'pNN20 — % successive NN > 20 ms (Mietus 2002, Heart, doi:10.1136/heart.88.4.378)' },
+    sdsd: { label: 'SDSD', unit: 'ms', goodDirection: 'up', depth: 'research', evidence: 'validated', cite: 'SDSD — SD of successive NN differences, the spread SD1 is built from (Task Force 1996)' },
     qtcFrid: { label: 'QTc (Fridericia)', unit: 'ms', goodDirection: 'down', depth: 'advanced', evidence: 'validated', cite: 'Fridericia rate-corrected QT — less rate-biased than Bazett' },
     hf: {
       label: 'HF power',
@@ -8531,6 +8541,8 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
     bigeminy: 'bigeminyCycles',
     'cvhr events': 'cvhrEvents',
     pnn50: 'pnn50',
+    pnn20: 'pnn20',
+    sdsd: 'sdsd',
     'qtc (fridericia)': 'qtcFrid',
     'hf power': 'hf',
     'lf power': 'lf',
@@ -14120,6 +14132,19 @@ __exports.ECG_NET_FORMAT = ECG_NET_FORMAT; __exports.ECG_NET_EPOCH_S = ECG_NET_E
        `_rmOrNull`, because `+null.toFixed(1)` throws and `+null` is 0. */
     return d ? (n / d) * 100 : null;
   };
+  /* MET-8a — pNN20, the share of successive NN differences over 20 ms (Mietus et al. 2002, Heart,
+     doi:10.1136/heart.88.4.378). The same pair population as `pnn50` above: `skip` removes a pair
+     from the numerator AND the denominator, and `d === 0` (no pair measured) is null, never 0. */
+  const pnn20 = (a, skip) => {
+    let n = 0,
+      d = 0;
+    for (let i = 1; i < a.length; i++) {
+      if (skip && skip[i]) continue;
+      d++;
+      if (Math.abs(a[i] - a[i - 1]) > 20) n++;
+    }
+    return d ? (n / d) * 100 : null;
+  };
   /* `skip` as in `rmssd` and `pnn50` — NN50 is the COUNT its sibling percentage is built from, so a
      pair that left the pNN50 population must leave this one too. A gap-spanning interval differs from
      its neighbour by the whole dropout, so every cut pair scored here, and the count read high while
@@ -16238,6 +16263,7 @@ __exports.ECG_NET_FORMAT = ECG_NET_FORMAT; __exports.ECG_NET_EPOCH_S = ECG_NET_E
           // vlf/tp carried too (DEEP-AUDIT §10): the exported spectrum is the 5-min epoch median, and it
           // must report ALL FOUR bands on that one scale — see the spec block in analyze().
           pnn: _rmOrNull(pnn50(seg, segSkip), 1),
+          pnn20: _rmOrNull(pnn20(seg, segSkip), 1),
           lf: ls.lf,
           hf: ls.hf,
           vlf: ls.vlf,
@@ -18022,7 +18048,8 @@ __exports.ECG_NET_FORMAT = ECG_NET_FORMAT; __exports.ECG_NET_EPOCH_S = ECG_NET_E
     const meanRR = mean(_base),
       sdnn = /** @type {number} */ (std(_base)), // _base holds >= 2 values: N >= 12 above, and the gap-free set only replaces nn when it has >= 2
       rm = rmssd(nn, _gapPair),
-      pn = pnn50(nn, _gapPair);
+      pn = pnn50(nn, _gapPair),
+      pn20 = pnn20(nn, _gapPair);
     const hr = +(60000 / meanRR).toFixed(1);
     // Duration = ACTIVE (beat-covered) time, not raw span. Stray beats detected in
     // noise hours after the strap comes off must NOT inflate duration or the tier.
@@ -18236,6 +18263,7 @@ __exports.ECG_NET_FORMAT = ECG_NET_FORMAT; __exports.ECG_NET_EPOCH_S = ECG_NET_E
       dispSd = +sdnn.toFixed(1),
       dispHr = hr,
       dispPn = _rmOrNull(pn, 1),
+      dispPn20 = _rmOrNull(pn20, 1),
       sdann = null,
       sdnnIdx = null;
     /* ∅ S1 (Tern batch 156) — THE LABEL IS PART OF THE NUMBER. The branch below publishes per-epoch
@@ -18260,6 +18288,8 @@ __exports.ECG_NET_FORMAT = ECG_NET_FORMAT; __exports.ECG_NET_EPOCH_S = ECG_NET_E
          only way the night's median stays a median of what was measured. */
       const _epPn = epochs.map((e) => e.pnn).filter((v) => v != null);
       dispPn = _epPn.length ? +median(_epPn).toFixed(1) : null;
+      const _epPn20 = epochs.map((e) => e.pnn20).filter((v) => v != null);
+      dispPn20 = _epPn20.length ? +median(_epPn20).toFixed(1) : null;
       sdann = +(/** @type {number} */ (std(epochs.map((e) => e.meanRR))).toFixed(1)); // epochs.length >= 3
       sdnnIdx = +mean(epochs.map((e) => e.sdnn)).toFixed(1);
     }
@@ -18436,7 +18466,16 @@ __exports.ECG_NET_FORMAT = ECG_NET_FORMAT; __exports.ECG_NET_EPOCH_S = ECG_NET_E
     /* `.toFixed` on a refusal would throw, and `+null` would silently become 0 — the fabrication
        re-entering one line after the guard that removed it. Carry the null through. */
     const sd1v = pg.sd1 == null ? null : +pg.sd1.toFixed(2),
-      sd2v = pg.sd2 == null ? null : +pg.sd2.toFixed(2);
+      sd2v = pg.sd2 == null ? null : +pg.sd2.toFixed(2),
+      /* MET-8a — SDSD from the SD1 above (SD1 = SDSD/√2), so it reads the same pairs and refuses with
+         it. The `poincareGeo` return shape stays as the suite pins it. */
+      sdsdv = pg.sd1 == null ? null : +(pg.sd1 * Math.SQRT2).toFixed(2);
+    /* MET-8a — THE SERIES SD2 IS DRAWN OVER TRAVELS WITH IT. SD2 = √(2·SDNN² − SD1²) reads the SDNN
+       of `base`, and here that base holds the NN intervals with every gap-spanning interval REMOVED,
+       never interpolated. A tool that interpolates across the same spans keeps their variance, so its
+       SD2 reads higher on the same record. The window is the representative 5-min epoch on a long
+       record and the whole record otherwise. */
+    const sd2Base = _pcRep ? 'representative-5min-gaps-removed' : 'whole-record-gaps-removed';
 
     prog(92, 'CVHR / apnea detection…');
     // Denominator = the same ACTIVE seconds `durSec` is built from (F3): dead time is not observed time.
@@ -18793,6 +18832,7 @@ __exports.ECG_NET_FORMAT = ECG_NET_FORMAT; __exports.ECG_NET_EPOCH_S = ECG_NET_E
          reads — was not. This brings the direct consumer up to the standard the export path kept. */
       rmssd: _zs(_rmOrNull(rm, 1)),
       pnn50: _zs(_rmOrNull(pn, 1)),
+      pnn20: _zs(_rmOrNull(pn20, 1)),
       nn50: _zs(nn50c(nn, _gapPair)),
       cv: _iv(+((sdnn / meanRR) * 100).toFixed(2)),
       /* ∅ EVERY ORDER STATISTIC HERE READS THE CUT TRAIN. `maxRR` over the raw `nn` published the
@@ -18814,11 +18854,14 @@ __exports.ECG_NET_FORMAT = ECG_NET_FORMAT; __exports.ECG_NET_EPOCH_S = ECG_NET_E
       dispSd: _dw(dispSd),
       dispHr: _dw(dispHr),
       dispPn: _zs(dispPn),
+      dispPn20: _zs(dispPn20),
       sdann,
       sdnnIdx,
       // poincaré
       sd1: _zs(sd1v),
       sd2: _zs(sd2v),
+      sdsd: _zs(sdsdv),
+      sd2Base: _zs(sd2v) == null ? null : sd2Base,
       /* `sd1v / (sd2v || 1)` is the same fabrication as `hfnu` below: with sd2v null the `|| 1`
          substitutes a denominator that was never measured, and `null / 1` is 0 in JS — so a
          refusal would have surfaced as a ratio of exactly 0.000. Both derived metrics refuse
@@ -20650,6 +20693,7 @@ __exports.ECG_NET_FORMAT = ECG_NET_FORMAT; __exports.ECG_NET_EPOCH_S = ECG_NET_E
           sdnn: r.dispSd,
           rmssd: r.dispRm,
           pnn50: r.dispPn,
+          pnn20: r.dispPn20 ?? null,
           nn50: r.nn50,
           cv: r.cv,
           minRR: r.minRR,
@@ -20677,6 +20721,8 @@ __exports.ECG_NET_FORMAT = ECG_NET_FORMAT; __exports.ECG_NET_EPOCH_S = ECG_NET_E
         poincare: {
           sd1: r.sd1,
           sd2: r.sd2,
+          sdsd: r.sdsd ?? null,
+          sd2Base: r.sd2Base ?? null,
           sd1sd2: r.sd1sd2,
           ellipseArea: r.ellArea,
           representativeWindow: r.poincareRep,
@@ -21243,6 +21289,7 @@ __exports.ECG_NET_FORMAT = ECG_NET_FORMAT; __exports.ECG_NET_EPOCH_S = ECG_NET_E
        empty successive-pair population or an epoch series whose rMSSD is null. Export-only — no call
        site changes. */
     pnn50,
+    pnn20,
     /* Additive, same rule: `nn50c` now takes the pair mask its percentage twin takes, and refuses an
        empty pair population. Both behaviours were reachable only through a full `analyze` run, which
        cannot hand the counter a crafted mask. Export-only — no call site changes, compute-inert. */
@@ -24968,6 +25015,7 @@ __exports.ECG_NET_FORMAT = ECG_NET_FORMAT; __exports.ECG_NET_EPOCH_S = ECG_NET_E
           sdnn: nz(r.dispSd),
           rmssd: nz(r.dispRm),
           pnn50: nz(r.dispPn),
+          pnn20: nz(r.dispPn20),
           sdnnIndex: nz(r.sdnnIdx),
           wholeRecordHR: nz(r.hr),
           wholeRecordSDNN: nz(r.sdnn),
