@@ -56,6 +56,14 @@
     sdann: { label: 'SDANN', unit: 'ms', goodDirection: 'up', depth: 'research', evidence: 'validated', cite: 'SDANN — SD of 5-min mean RR (Task Force 1996)' },
     sdnnIdx: { label: 'SDNN index', unit: 'ms', goodDirection: 'up', depth: 'research', evidence: 'validated', cite: 'SDNN index — mean of 5-min SDNNs (Task Force 1996)' },
     triIdx: { label: 'Tri Index', unit: '', goodDirection: 'up', depth: 'research', evidence: 'validated', cite: 'HRV triangular index — geometric measure (Task Force 1996)' },
+    tinn: {
+      label: 'TINN',
+      unit: 'ms',
+      goodDirection: 'up',
+      depth: 'research',
+      evidence: 'validated',
+      cite: 'TINN — base width of the triangle fitted to the RR histogram, 1/128 s bins (Task Force 1996)'
+    },
     tp: { label: 'Total Power', unit: 'ms²', goodDirection: 'up', depth: 'research', evidence: 'validated', cite: 'Lomb–Scargle total spectral power (∫PSD = variance)' },
     hf: {
       label: 'HF Power',
@@ -85,6 +93,14 @@
 
     /* ── EMERGING — nonlinear / fragmentation / surrogates ─────────────────── */
     dfaAlpha1: { label: 'DFA α1', unit: '', goodDirection: 'up', depth: 'research', evidence: 'emerging', cite: 'DFA short-term scaling exponent — device/length-dependent' },
+    dfaAlpha2: {
+      label: 'DFA α2',
+      unit: '',
+      goodDirection: 'up',
+      depth: 'research',
+      evidence: 'emerging',
+      cite: 'DFA long-term scaling exponent over box sizes 16–64 beats (Peng 1995, Chaos, doi:10.1063/1.166141) — device/length-dependent'
+    },
     sampen: { label: 'SampEn', unit: '', goodDirection: 'up', depth: 'research', evidence: 'emerging', cite: 'Sample entropy — nonlinear complexity' },
     decelCap: { label: 'Decel Cap', unit: 'ms', goodDirection: 'up', depth: 'research', evidence: 'emerging', cite: 'PRSA deceleration capacity (Bauer 2006) — vagal/mortality marker' },
     accelCap: { label: 'Accel Cap', unit: 'ms', goodDirection: 'down', depth: 'research', evidence: 'emerging', cite: 'PRSA acceleration capacity — sympathetic' },
@@ -276,6 +292,7 @@
     sdann: 'sdann',
     'sdnn index': 'sdnnIdx',
     'tri index': 'triIdx',
+    tinn: 'tinn',
     'total power': 'tp',
     'total pwr': 'tp',
     'hf power': 'hf',
@@ -297,6 +314,8 @@
     'baevsky si': 'si',
     'dfa α1': 'dfaAlpha1',
     'dfa a1': 'dfaAlpha1',
+    'dfa α2': 'dfaAlpha2',
+    'dfa a2': 'dfaAlpha2',
     sampen: 'sampen',
     'decel cap': 'decelCap',
     'accel cap': 'accelCap',

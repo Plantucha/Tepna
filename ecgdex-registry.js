@@ -168,6 +168,14 @@
 
     /* ── EMERGING — published, less standardized / device-dependent ─────────── */
     dfaAlpha1: { label: 'DFA α1', unit: '', goodDirection: 'up', depth: 'research', evidence: 'emerging', cite: 'Detrended-fluctuation short-term scaling exponent — device-dependent' },
+    dfaAlpha2: {
+      label: 'DFA α2',
+      unit: '',
+      goodDirection: 'up',
+      depth: 'research',
+      evidence: 'emerging',
+      cite: 'DFA long-term scaling exponent over box sizes 16–64 beats (Peng 1995, Chaos, doi:10.1063/1.166141) — length-dependent'
+    },
     cvhrIndex: { label: 'CVHR index', unit: '/h', goodDirection: 'down', depth: 'advanced', evidence: 'emerging', cite: 'Cyclical-variation-of-HR index (Hayano) — oximetry/ECG apnea surrogate' },
     decelCapacity: {
       label: 'Decel. capacity',
@@ -365,6 +373,14 @@
     sdann: { label: 'SDANN', unit: 'ms', goodDirection: 'up', depth: 'research', evidence: 'validated', cite: 'SD of 5-min mean-RR over the night (Task Force 1996)' },
     sdnnIdx: { label: 'SDNN index', unit: 'ms', goodDirection: 'up', depth: 'research', evidence: 'validated', cite: 'Mean of 5-min SDNNs (Task Force 1996)' },
     triIdx: { label: 'Tri index', unit: '', goodDirection: 'up', depth: 'research', evidence: 'validated', cite: 'HRV triangular index — geometric (Task Force 1996)' },
+    tinn: {
+      label: 'TINN',
+      unit: 'ms',
+      goodDirection: 'up',
+      depth: 'research',
+      evidence: 'validated',
+      cite: 'TINN — base width of the triangle fitted to the NN histogram, 1/128 s bins (Task Force 1996)'
+    },
 
     /* ── EMERGING — published nonlinear / coupling, device-dependent ───────── */
     sampen: {
@@ -540,6 +556,10 @@
     'dfa a1': 'dfaAlpha1',
     'dfa alpha1': 'dfaAlpha1',
     dfaα1: 'dfaAlpha1',
+    'dfa α2': 'dfaAlpha2',
+    'dfa a2': 'dfaAlpha2',
+    'dfa alpha2': 'dfaAlpha2',
+    dfaα2: 'dfaAlpha2',
     qtc: 'qtc',
     'qtc (bazett)': 'qtc',
     'qtc bazett': 'qtc',
@@ -602,6 +622,7 @@
     sdann: 'sdann',
     'sdnn index': 'sdnnIdx',
     'tri index': 'triIdx',
+    tinn: 'tinn',
     sampen: 'sampen',
     'accel cap': 'accelCapacity',
     pip: 'pip',

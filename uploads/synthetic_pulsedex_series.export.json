@@ -409,6 +409,62 @@
         "undatedKept": 0,
         "orderBasis": "date"
       },
+      "dfaAlpha2": {
+        "label": "DFA α2",
+        "unit": "",
+        "goodDirection": "up",
+        "evidence": "emerging",
+        "cite": null,
+        "n": 0,
+        "central": {
+          "mean": null,
+          "sd": null,
+          "median": null,
+          "iqr": null,
+          "min": null,
+          "max": null,
+          "cv": null
+        },
+        "trend": {
+          "slopePerIndex": null,
+          "slopePerDay": null,
+          "slopePerRecording": null,
+          "slopeBasis": null,
+          "r2": null,
+          "r2date": null,
+          "mannKendall": {
+            "tau": null,
+            "p": null
+          },
+          "label": "insufficient",
+          "dirDisagree": false
+        },
+        "change": null,
+        "baseline": {
+          "window": null,
+          "mean": null,
+          "sd": null,
+          "zLatest": null,
+          "zItem": null,
+          "zT0Ms": null,
+          "zSaturated": false,
+          "flag": null
+        },
+        "droppedItems": {
+          "n": 2,
+          "undated": 0,
+          "tMs": [
+            1781383490944,
+            1781478720400
+          ],
+          "dates": [
+            "2026-06-13",
+            "2026-06-14"
+          ]
+        },
+        "undatedKept": 0,
+        "orderBasis": "date"
+      },
       "si": {
         "label": "Baevsky SI",
         "unit": "",

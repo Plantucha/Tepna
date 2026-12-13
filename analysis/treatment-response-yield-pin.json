@@ -32,7 +32,7 @@
       "kernel-constants.js": "0050ad3f9dc7",
       "clock.js": "14cfe2fde372",
       "clock-seam.js": "2f0de1c7c5c7",
-      "pulsedex-dsp.js": "11e4f4ede09d"
+      "pulsedex-dsp.js": "bbba1d9777bc"
     }
   },
   "yield": {
@@ -795,11 +795,18 @@
       "old": "b93f0bd89f78",
       "new": "11e4f4ede09d",
       "reason": "MET-8a: pdComputeResult adds pnn20, sdsd and sd2Base as new result keys and new export fields. No detector output that the cohort reads changes. THE COUNTS DID NOT CHANGE: analysis-rerun.mjs --only treatment-response-analysis.html --paper-scale reports 233 tx / 239 flat of 900 / 900 candidates from 18291 seeds, target FILLED, which is the yield this pin already held."
+    },
+    {
+      "date": "2026-12-13",
+      "file": "pulsedex-dsp.js",
+      "old": "11e4f4ede09d",
+      "new": "bbba1d9777bc",
+      "reason": "MET-8b: pulsedex-dsp.js adds dfaAlpha2 and tinn on _bare, and DFA α1 moves into a shared scaling helper with its value unchanged. pdComputeResult does not call either new helper. THE COUNTS DID NOT CHANGE: analysis-rerun.mjs --only treatment-response-analysis.html --paper-scale reports 233 tx / 239 flat of 900 / 900 candidates, target FILLED, which is the yield this pin already held."
     }
   ],
-  "measuredAt": "2026-12-12T23:05:41.293Z",
+  "measuredAt": "2026-12-13T01:04:03.465Z",
   "producedBy": {
     "tool": "tools/treatment-response-yield-pin.mjs",
-    "commit": "2179c6788"
+    "commit": "2e4e6b39f"
   }
 }

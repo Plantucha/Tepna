@@ -421,6 +421,8 @@
     { id: 'stress', label: 'Stress', unit: '', goodDirection: 'down', evidence: 'experimental', get: (s) => s.stress },
     { id: 'hrvScore', label: 'HRV Score', unit: '', goodDirection: 'up', evidence: 'experimental', get: (s) => s.hrv },
     { id: 'dfaAlpha1', label: 'DFA α1', unit: '', goodDirection: 'up', evidence: 'emerging', get: (s) => s.dfa1 },
+    // MET-8b — the long-term exponent trends beside α1. A stored row from before it carries no `dfa2`.
+    { id: 'dfaAlpha2', label: 'DFA α2', unit: '', goodDirection: 'up', evidence: 'emerging', get: (s) => (s.dfa2 == null ? null : s.dfa2) },
     { id: 'si', label: 'Baevsky SI', unit: '', goodDirection: 'down', evidence: 'validated', get: (s) => s.si }
   ];
   // id-keyed projection of METRICS — the shape `registry-defs-parity` reads (it iterates Object.keys and

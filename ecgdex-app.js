@@ -2036,7 +2036,7 @@ self.onmessage = async (e) => {
 
   /* The table rows whose value `analyze` nulls under `hrvAbsentReason` (the whole-record statistics). */
   const HRV_ROWS = new Set(
-    'Mean HR|Mean RR|Median RR|SDNN|rMSSD|pNN50|NN50|CV|Min RR|Max RR|SD1|SD2|SD1/SD2|Ellipse area|Total power|HF power|LF power|VLF power|LF/HF|HF nu|LF nu|ln(rMSSD)|Tri index|DFA α1|SampEn|Decel cap|Accel cap|PIP'.split(
+    'Mean HR|Mean RR|Median RR|SDNN|rMSSD|pNN50|NN50|CV|Min RR|Max RR|SD1|SD2|SD1/SD2|Ellipse area|Total power|HF power|LF power|VLF power|LF/HF|HF nu|LF nu|ln(rMSSD)|Tri index|TINN|DFA α1|DFA α2|SampEn|Decel cap|Accel cap|PIP'.split(
       '|'
     )
   );
@@ -2215,6 +2215,7 @@ self.onmessage = async (e) => {
       ['Resp rate', r.respRate != null ? r.respRate : 'no estimate', 'br/min', '12–20', r.respRate >= 10 && r.respRate <= 22 ? 'ok' : 'neutral', r.respRateReason || 'EDR — HF spectral peak'],
       ['ln(rMSSD)', r.lnrmssd, '—', '≥3.5', r.lnrmssd >= 3.5 ? 'ok' : r.lnrmssd >= 3.1 ? 'warn' : 'bad', 'Log-RMSSD readiness'],
       ['Tri index', r.triIdx, '—', '≥15', r.triIdx >= 15 ? 'ok' : r.triIdx >= 9 ? 'warn' : 'bad', 'HRV triangular index'],
+      ['TINN', r.tinn == null ? '—' : r.tinn, 'ms', '—', 'neutral', 'Base width of the triangle fitted to the NN histogram'],
       [
         'DFA α1',
         r.dfa1 == null ? '—' : r.dfa1,
@@ -2226,6 +2227,7 @@ self.onmessage = async (e) => {
            rather than as a metric the node silently skipped. */
         r.dfa1 == null ? r.dfa1Reason || 'Short-term fractal scaling' : 'Short-term fractal scaling'
       ],
+      ['DFA α2', r.dfa2 == null ? '—' : r.dfa2, '—', '—', 'neutral', r.dfa2 == null ? r.dfa2Reason || 'Long-term fractal scaling' : 'Long-term fractal scaling (box 16–64)'],
       [
         'SampEn',
         r.sampen == null ? '—' : r.sampen,
