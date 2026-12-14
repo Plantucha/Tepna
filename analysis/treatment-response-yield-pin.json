@@ -24,7 +24,7 @@
       "dex-escape.js": "f0d38619047a",
       "oxydex-util.js": "9b2280a2b304",
       "oxydex-profile.js": "f5eb30997e7c",
-      "oxydex-dsp.js": "41614c3b7fd5"
+      "oxydex-dsp.js": "83cfa0cef736"
     },
     "pulse": {
       "synth-gen.js": "fe16031df86b",
@@ -856,13 +856,13 @@
       "date": "2026-12-14",
       "file": "oxydex-dsp.js",
       "old": "01935992f1de",
-      "new": "41614c3b7fd5",
+      "new": "83cfa0cef736",
       "reason": "API-sweep batch B1 stops four OxyDex metrics reading an absent second as a measured value. The paper-scale re-run held 233 tx / 239 flat."
     }
   ],
-  "measuredAt": "2026-12-14T09:22:56.658Z",
+  "measuredAt": "2026-12-14T09:53:17.792Z",
   "producedBy": {
     "tool": "tools/treatment-response-yield-pin.mjs",
-    "commit": "96221667a"
+    "commit": "b2c36436b"
   }
 }
