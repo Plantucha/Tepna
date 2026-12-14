@@ -8076,3 +8076,24 @@ def test_the_verdict_names_the_timeline_its_span_lives_in(tmp_path, _tz):
     r = nightqc.qc_verdict(s, _devices(), night_dir=night)["result"]
     assert (r["session_basis"], r["scope_suspect"]) == ({"plant": 1}, "plant"), r
     assert seen["floating"]["writer_offset"]["offset_sec"] is None
+
+
+def test_a_floating_minute_reads_the_same_in_every_reader_zone_and_each_frame_comes_down(monkeypatch):
+    """`_hhmm` decomposes a floating second in UTC. `_hhmm_in_frame` lowers an absolute value by the
+    writer's offset and reads a floating one as it is. `_instant_to_floating` inverts the resolver: the
+    offset first, else the named zone, else the process zone."""
+    import calendar
+    import time
+    from zoneinfo import ZoneInfo
+
+    monkeypatch.setenv("TZ", "XXX5")
+    time.tzset()
+    floating = calendar.timegm((2026, 1, 5, 23, 10, 0))
+    assert nightqc._hhmm(floating) == "23:10"
+    assert nightqc._hhmm_in_frame(floating, None) == "23:10"
+    assert nightqc._hhmm_in_frame(floating + 18000, 18000.0) == "23:10"
+    instant = floating + 18000
+    assert nightqc._instant_to_floating(instant, 18000.0, None) == floating
+    assert nightqc._instant_to_floating(instant, None, None) == floating, "the process zone, 5 h west"
+    tokyo = nightqc._instant_to_floating(instant, None, ZoneInfo("Asia/Tokyo"))
+    assert tokyo == calendar.timegm((2026, 1, 6, 13, 10, 0))
