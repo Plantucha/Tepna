@@ -400,3 +400,25 @@ def test_subscribe_event_accepts_exactly_thirty_ids_but_rejects_thirty_one():
     assert json.loads(L.subscribe_event(["D"] * 30))["params"]["dataIds"] == ["D"] * 30
     with pytest.raises(ValueError, match="at most 30 dataIds"):
         L.subscribe_event(["D"] * 31)
+
+
+@pytest.mark.parametrize("server_pk", [0, L.SRP_N, 2 * L.SRP_N])
+def test_a_server_key_that_is_zero_modulo_N_refuses_the_exchange(server_pk):
+    """API sweep, 2026-12-13, capture-host/as11_link.py:181. RFC 5054 §2.6: B % N == 0 aborts."""
+    with pytest.raises(ValueError, match="zero modulo N"):
+        L.SrpClient(private_value=0x1234).prove(format(server_pk, "x"), "00", "4867")
+
+
+def test_a_server_key_of_one_is_not_the_degenerate_case():
+    """The control: 1 % N is 1, so the exchange goes on and returns its three values."""
+    m1, m2, K = L.SrpClient(private_value=0x1234).prove("01", "00", "4867")
+    assert len(m1) == 64 and len(m2) == 64 and len(K) == 32
+
+
+def test_a_zero_scrambling_parameter_refuses_the_exchange(monkeypatch):
+    """RFC 5054 §2.6: u == 0 aborts. A hash that is all zero bytes makes u zero; one that ends in 1 does not."""
+    monkeypatch.setattr(L, "_h", lambda *parts: bytes(32))
+    with pytest.raises(ValueError, match="u is zero"):
+        L.SrpClient(private_value=0x1234).prove("02", "00", "4867")
+    monkeypatch.setattr(L, "_h", lambda *parts: bytes(31) + b"\x01")
+    assert len(L.SrpClient(private_value=0x1234).prove("02", "00", "4867")) == 3
