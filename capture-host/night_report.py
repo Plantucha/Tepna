@@ -231,7 +231,7 @@ def build(night: str, summary: dict | None, verdict_text: str | None, backcheck_
     """Everything the report says, as data. `line` is what the operator reads; `detail` is the file.
     `backcheck_obj` is the night's BACKCHECK-VERDICT.json when it exists: the object is read first and
     the class_b re-parse is only the fallback for nights written before the verdicts existed."""
-    hours = _hours_from_spo2((summary or {}).get("devices") if isinstance(summary, dict) else None)
+    hours = _hours_from_spo2(summary.get("devices") if isinstance(summary, dict) else None)
     from_obj = back_check_from_verdict(backcheck_obj)
     check, spans, held = from_obj if from_obj is not None else back_check(summary)
     sniff, coverage = sniffer_verdict(verdict_text)
@@ -242,9 +242,17 @@ def build(night: str, summary: dict | None, verdict_text: str | None, backcheck_
     # §2.4's discipline: this goes in the FILE, not in `line` — the one-line digest stays what it is.
     # A count with no harm term beside it is exactly what sent a reader after fragmentation that was
     # not there, so the pair is rendered as one field or not at all.
-    _d = (summary or {}).get("daemon") if isinstance(summary, dict) else None
-    _starts = (_d or {}).get("starts")
-    restarts = UNKNOWN if _starts is None else "%d (%s inside a capture)" % (_starts, (_d or {}).get("inside_capture"))
+    # Each half is rendered on its own: an absent harm term is `unknown`, never the word None, and a start
+    # count that is not an int (bool excluded) is `unknown` rather than a TypeError out of `build`.
+    _d = summary.get("daemon") if isinstance(summary, dict) else None
+    _d = _d if isinstance(_d, dict) else {}
+    _starts, _ins = _d.get("starts"), _d.get("inside_capture")
+    _ins_s = _ins if isinstance(_ins, int) and not isinstance(_ins, bool) else UNKNOWN
+    restarts = (
+        "%d (%s inside a capture)" % (_starts, _ins_s)
+        if isinstance(_starts, int) and not isinstance(_starts, bool)
+        else UNKNOWN
+    )
     return {
         "night": night,
         "restarts": restarts,
