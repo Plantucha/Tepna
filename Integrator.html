@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="347b27520bbc" data-compute-hash="78c746243b6b"><head>
+<html lang="en" data-manifest-hash="0811faca9360" data-compute-hash="7fa6f62bcae8"><head>
 <!--
   Integrator.src.html — Tepna
   Copyright 2026 Michal Planicka
@@ -9,7 +9,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'self' (NOT 'none') — this bundle fetches committed LOCAL sample files; 'self' still blocks every REMOTE origin. object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-4sn4Sqq6q0OCwTNDDeHkwCXHqiOcvaV/8WwxOI4V5Kw=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-RajX/DUn/APvfmRGwEXixaVj9DQa/nqd95lZkLSZi4Q=' 'sha256-VDoxmtO55ZkYQh2RBkB0ausYcqUwtAdnRRNHqjZ/SR0=' 'sha256-eXotCo/mx8zeJj3Vtf19Fx0PDu7pZNvsRoPlwIOSwrE=' 'sha256-fGkqo1InzXusfon2RDMp9a98flNCFaw3TSbxCC/xJUA=' 'sha256-kNfsrD7pPGGYnK78rgGMyIPE9KcgfIY1AabNhN2/BTk=' 'sha256-ktSH18HYZa3oS/S2BE7jKxmcGkiYMmBNmHwTR9ntN1w=' 'sha256-lj6RlamF+C+WLBPWt5mCKwigf+cxRkY7UgGTircbNQo=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-tCmOx5BuiIc/mlre75NnTYPjjzm8hjTOHxs9iunPPCQ=' 'sha256-vF+vpMQoNRQWcdgXhwbznCHKF3UqXw+Oqe5Ptn3xYb4=' 'sha256-ysGc2bbueRVOq7XduxfOdvoQ/Wa+gwCixOamR3owFd4=' 'sha256-z9OjHF6Ppt7iIsMfxZSWc3WdPQ1vU4HezDbd1ODkkSM='; connect-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-4sn4Sqq6q0OCwTNDDeHkwCXHqiOcvaV/8WwxOI4V5Kw=' 'sha256-5Lxyej9YadlI4ujubX4B30cDBuZ761JJ+8DHc3fxWkU=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-VDoxmtO55ZkYQh2RBkB0ausYcqUwtAdnRRNHqjZ/SR0=' 'sha256-eXotCo/mx8zeJj3Vtf19Fx0PDu7pZNvsRoPlwIOSwrE=' 'sha256-fGkqo1InzXusfon2RDMp9a98flNCFaw3TSbxCC/xJUA=' 'sha256-kNfsrD7pPGGYnK78rgGMyIPE9KcgfIY1AabNhN2/BTk=' 'sha256-ktSH18HYZa3oS/S2BE7jKxmcGkiYMmBNmHwTR9ntN1w=' 'sha256-lj6RlamF+C+WLBPWt5mCKwigf+cxRkY7UgGTircbNQo=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-tCmOx5BuiIc/mlre75NnTYPjjzm8hjTOHxs9iunPPCQ=' 'sha256-vF+vpMQoNRQWcdgXhwbznCHKF3UqXw+Oqe5Ptn3xYb4=' 'sha256-ysGc2bbueRVOq7XduxfOdvoQ/Wa+gwCixOamR3owFd4=' 'sha256-z9OjHF6Ppt7iIsMfxZSWc3WdPQ1vU4HezDbd1ODkkSM='; connect-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>Integrator · Fusion Layer · v3.10.0</title>
@@ -15171,7 +15171,9 @@ function hrAgreement(sources, opts) {
     var all = [];
     for (var i = 0; i < s.epochs.length; i++) {
       var e = s.epochs[i];
-      if (e && isFinite(e.tMs) && isFinite(e.hr)) all.push({ t: e.tMs, hr: e.hr, beats: isFinite(e.beats) ? e.beats : null });
+      // Number.isFinite, never the global: isFinite(null) is TRUE, so an unmeasured epoch (hr:null, or tMs:null
+      // on a date-unknown record) voted as 0 bpm or at instant 0 (§∅).
+      if (e && Number.isFinite(e.tMs) && Number.isFinite(e.hr)) all.push({ t: e.tMs, hr: e.hr, beats: Number.isFinite(e.beats) ? e.beats : null });
     }
     // Median beat count of THIS source — the yardstick has to be per-node, since the three sensors
     // have different pulse counts per epoch and a shared constant would mis-scale two of them.
