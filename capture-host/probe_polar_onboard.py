@@ -79,15 +79,16 @@ def summarize_fs(entries) -> dict:
     for path, size, is_dir in entries:
         if is_dir:
             continue
+        # A session is seen by its path; only the byte totals need a size.
+        head = path.rsplit("/", 1)[0]
+        if path.startswith("/U/") and head.count("/") >= 5:  # /U/0/<date>/<kind>/<time>
+            sessions.add(head)
         if size is None or int(size) < 0:
             unsized += 1
             continue
         size = int(size)
         if path.startswith("/U/"):
             rec_bytes += size
-            head = path.rsplit("/", 1)[0]
-            if head.count("/") >= 5:  # /U/0/<date>/<kind>/<time>
-                sessions.add(head)
         else:
             sys_bytes += size
     return {
@@ -110,10 +111,12 @@ def clock_offset_sec(device, host):
 
 def verdict(fw_ok, fs: dict) -> dict:
     """The blockers, as data rather than prose, so the brief can be filled in from a JSON dump."""
-    stale = fs.get("n_sessions", 0) > 0
+    stale = fs["n_sessions"] > 0  # summarize_fs always writes it; a dict without it is no flash reading
+    # Zero sessions over a walk that could not size every entry is incomplete coverage: unknown, not clear.
+    unsized = 0 if stale else fs.get("unsized_entries") or 0
     return {
         "offline_recording_supported": fw_ok,
-        "flash_is_clear": not stale,
+        "flash_is_clear": None if unsized else not stale,
         "blockers": ([] if fw_ok is not False else ["firmware below the 2.1.0 offline-recording floor"])
         + (
             [
@@ -123,7 +126,8 @@ def verdict(fw_ok, fs: dict) -> dict:
             if stale
             else []
         )
-        + ([] if fw_ok is not None else ["firmware could not be read — capability UNKNOWN, not absent"]),
+        + ([] if fw_ok is not None else ["firmware could not be read — capability UNKNOWN, not absent"])
+        + ([f"the flash walk could not size {unsized} entries — flash state UNKNOWN, not clear"] if unsized else []),
     }
 
 
