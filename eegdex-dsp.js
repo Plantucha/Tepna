@@ -1197,7 +1197,15 @@
       tMsBasis: tMsBasis,
       tMsBasisReason: tMsBasisReason,
       hypnogram: hypnogram,
-      stageCounts: counts,
+      /* ∅ · A COUNT THAT NOBODY TOOK IS AN ABSENCE (reviewer item 921). The tally starts at four
+         zeros. On a night with no scored epoch it never moves, and four zeros read as a measured
+         night with no wake and no sleep. The counts are then null, and the reason is the one the
+         architecture keys carry. */
+      stageCounts: scored ? counts : null,
+      stageCountsReason: scored ? null : 'no-scored-epoch',
+      /* THE CENSUS OF THE FEATURE BLOCK, beside the series its rows fed (reviewer item 921). It is
+         null when no model read the rows: a given series, no model, or a refused import. */
+      stageFeatureCoverage: (fs2 && !fs2.err && fs2.featureCoverage) || null,
       architecture: arch,
       /* ∅ · one entry per architecture key that is null, each naming its own reason. */
       architectureAbsence: archPair.absence,
@@ -1587,8 +1595,10 @@
       ep,
       i,
       j;
+    var anyStage = false;
     for (ep = 0; ep < hypnogram.length; ep++) {
       var st = hypnogram[ep] ? hypnogram[ep].stage : null;
+      if (st) anyStage = true;
       if (!st || !SPINDLE.stages[st]) continue;
       out.population.stagedEpochs++;
       var from = ep * spe,
@@ -1692,7 +1702,10 @@
          case only. A single cause is named when it accounts for EVERY staged epoch; a mixture
          names neither of them, and `population` carries the split in both cases. */
       var pop = out.population;
-      if (!pop.stagedEpochs) out.reason = 'no-staged-nrem-epoch';
+      /* A NIGHT WITH NO STAGED EPOCH AT ALL IS ITS OWN FACT (reviewer item 921). A model that refuses
+         the whole import leaves each stage null. `no-staged-nrem-epoch` then sent a reader to a
+         staging that never ran. */
+      if (!pop.stagedEpochs) out.reason = anyStage ? 'no-staged-nrem-epoch' : 'no-staged-epoch';
       else if (pop.noBaselineEpochs === pop.stagedEpochs) out.reason = 'no-baseline-in-any-staged-epoch';
       else if (pop.shortEpochs === pop.stagedEpochs) out.reason = 'every-staged-epoch-too-short';
       else out.reason = 'no-eligible-staged-epoch';
@@ -3089,6 +3102,7 @@
         absentReasons: summary.absentReasons || {},
         scoredEpochs: summary.quality && summary.quality.scoredEpochs != null ? summary.quality.scoredEpochs : null,
         stageCounts: summary.stageCounts || null,
+        stageCountsReason: summary.stageCountsReason || null,
         tstHours: arch.TST == null ? null : arch.TST,
         sleepEfficiencyPct: arch.SE == null ? null : arch.SE,
         /* THE NREM SHARES ARE TWO, and they carry the fit's own names. `n1Pct`, `n2Pct` and
@@ -3202,6 +3216,7 @@
       hypnogram: Array.isArray(sl.hypnogram) ? sl.hypnogram : [],
       absentReasons: sl.absentReasons || {},
       stageCounts: eegKeep(sl.stageCounts),
+      stageCountsReason: eegKeep(sl.stageCountsReason),
       stageSource: eegKeep(sl.stageSource),
       architecture: {
         TST: eegKeep(sl.tstHours),
@@ -3417,6 +3432,9 @@
       scored: out.scored,
       refused: out.refused,
       nEpochs: pre.nEp,
+      /* The census of the feature block travels with the answer (reviewer item 921). The evaluator
+         takes the rows alone, so the answer is the one road the count has to a reader. */
+      featureCoverage: pre.coverage || null,
       modelSha16: (model.source && model.source.sha256_16) || null
     };
   }
