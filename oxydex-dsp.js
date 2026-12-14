@@ -4755,7 +4755,8 @@
     for (var i = 0; i + WIN <= n; i += WIN) {
       var _rsaWin = spo2.slice(i, i + WIN);
       if (_countPresent(_rsaWin) < 2) continue;
-      rsaWins.push(_sdPresent(_rsaWin));
+      var _rsaSd = _sdPresent(_rsaWin);
+      if (_rsaSd != null) rsaWins.push(_rsaSd);
     }
     var rsaProxy = rsaWins.length
       ? +(
