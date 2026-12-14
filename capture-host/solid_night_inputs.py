@@ -14,7 +14,9 @@ THE WORN INTERVAL (§3.3, amended A1 and A6):
   · END   — the loss audit's `wear.worn_end`, only when its reason is `doff` (device-positive removal
             evidence). `link-loss` and `quiet-end-unclassified` are §3.3's "doff or loss —
             indistinguishable" ⇒ every interval-bound term is UNKNOWN. A model the audit has no wear rule
-            for says so, and so does this.
+            for says so, and so does this. ONE EXCEPTION, §3.3's own second clause (A8): a
+            `quiet-end-unclassified` end within 30 min of the last body-sibling to end, when that sibling
+            DOFFED and a sibling stream delivered rows past this end (`sibling_basis`).
   · START — the primary stream's first row (A6). Nothing yet measures a wear-evidence START, and this
             choice is ONE-DIRECTIONAL: a longer interval can only ADD gaps and LOWER completeness, so it
             can manufacture a false FAIL but never a false PASS.
@@ -226,6 +228,25 @@ NO_JOURNAL = "unattributed (no journal)"
 # frames reach the box across the gap with no SpO2 value, so the box recorded all that the device sent.
 # The night of 2026-11-17 FAILed on two such gaps, 114 s, in the first three minutes of wear.
 DEVICE_NO_READING = "device:no reading"
+# 🔴 A GAP THE AUDIT'S OWN WEAR ENDS EXPLAIN IS A LINK DROP, NOT AN UNATTRIBUTED ONE (A8; Kestrel decided it
+# under CLAUDE.md §7 on 2026-12-13, and the owner can overrule it). `loss_audit` labels a file end
+# `link-loss` when the device's signal shows no removal and the same stream relinked within
+# `WEAR_RELINK_S`. Its gap attributor reads journal lines only, inside a 3 s forward window, so the hole
+# from that end to the relinked file's first row stayed `unattributed` although the same audit had named
+# it. MEASURED on night 2026-12-12: the Verity's first file ended `link-loss` at 05:38:24, the relinked file
+# began 05:39:26, and the 62 s between them plus a 3 s hole at the relinked file's first row FAILED the
+# unattributed bar (6 gaps, 80 s). The window runs from the end's last row to the relinked file's first row
+# plus `loss_audit.ATTRIB_WINDOW_S`, the audit's own backward window for a cause event — the reconnect IS
+# that event here. The seconds move to the LINK bar (1 % of the worn interval), so a long relink still fails.
+RELINK = "link:relink after a link-loss end"
+# §3.3's SECOND CLAUSE for the worn END, which the first implementation dropped (A8, same decision): a
+# device ending within 30 min of the last body-sibling to end, when the radio stayed healthy past that
+# point. MEASURED on night 2026-12-10: the ring doffed at 04:57:00, the H10 at 04:57:10, and the Verity's
+# stream stopped at 04:57:11 with no relink and a dark-room final epoch (ambient ratio 1.0, ACC sd 122 mG,
+# under the audit's 150 mG doff line), so its end read `quiet-end-unclassified` and the whole Verity went
+# UNKNOWN over 326 gap-free minutes. The H10 kept delivering to 04:59:04, which is the radio-health evidence.
+SIBLING_END_S = 1800.0  # §3.3: "within 30 min (judgement) of the last body-sibling to end"
+SIBLING_REASONS = ("quiet-end-unclassified",)
 UNATTRIBUTED_MAX_S = 60.0  # §3.4: total < 60 s …
 UNATTRIBUTED_MAX_N = 5  # … and count < 5
 LINK_MAX_FRACTION = 0.01  # §3.4: link drops < 1 % of the worn interval
@@ -627,8 +648,39 @@ def rows_between(path: str, start: _dt.datetime, end: _dt.datetime) -> int:
     return n
 
 
-def worn_interval(audit_dev: dict | None, primaries: list[str], spans: dict[str, tuple]) -> tuple:
-    """`(start, end, None)` or `(None, None, reason)` — §3.3 as amended by A1 and A6 (module docstring)."""
+def sibling_basis(audit_dev: dict | None, siblings: list) -> str | None:
+    """§3.3's second clause: why a device's non-doff end may stand as its worn end, or None.
+
+    The end must be one the audit could not classify (`SIBLING_REASONS`). The body-sibling that ended LAST
+    must have DOFFED, within `SIBLING_END_S` of this end in either direction. And a sibling stream must
+    have delivered a row AFTER this end, which is the box-side evidence that the radio and the daemon were
+    still up. Without that row, every device stopping together is also what a box crash looks like (§3.3).
+    `siblings` are the other expected devices' loss-audit entries for the same night."""
+    wear = (audit_dev or {}).get("wear")
+    end = wear.get("worn_end") if isinstance(wear, dict) else None
+    if not isinstance(end, dict) or end.get("reason") not in SIBLING_REASONS or not end.get("at"):
+        return None
+    at = _dt.datetime.fromisoformat(end["at"])
+    wears = [sib["wear"] for sib in siblings if isinstance(sib.get("wear"), dict) and sib["wear"].get("available")]
+    ends = [w["worn_end"] for w in wears if isinstance(w.get("worn_end"), dict) and w["worn_end"].get("at")]
+    rows = [_dt.datetime.fromisoformat(e["end_at"]) for w in wears for e in w.get("ends") or [] if e.get("end_at")]
+    if not ends:
+        return None
+    last = max(ends, key=lambda e: _dt.datetime.fromisoformat(e["at"]))
+    last_at = _dt.datetime.fromisoformat(last["at"])
+    if last.get("reason") != "doff" or abs((at - last_at).total_seconds()) > SIBLING_END_S:
+        return None
+    later = [t for t in rows if t > at]
+    if not later:
+        return None
+    return (
+        f"worn end `{end['reason']}` at {at:%H:%M:%S} stands (§3.3, A8): the last body-sibling doffed at "
+        f"{last_at:%H:%M:%S}, and a sibling stream delivered rows to {max(later):%H:%M:%S}, past this end"
+    )
+
+
+def worn_interval(audit_dev: dict | None, primaries: list[str], spans: dict[str, tuple], siblings=()) -> tuple:
+    """`(start, end, None)` or `(None, None, reason)` — §3.3 as amended by A1, A6 and A8 (module docstring)."""
     if not primaries:
         return None, None, "no primary file this night"
     starts = [spans[p][0] for p in primaries if spans[p][0] is not None]
@@ -644,7 +696,7 @@ def worn_interval(audit_dev: dict | None, primaries: list[str], spans: dict[str,
     end = wear.get("worn_end")
     if not isinstance(end, dict) or not end.get("at"):
         return None, None, "no file end could be judged, so the worn interval has no end"
-    if end.get("reason") != "doff":
+    if end.get("reason") != "doff" and sibling_basis(audit_dev, list(siblings)) is None:
         return None, None, f"worn end is `{end.get('reason')}` — doff or loss, indistinguishable (§3.3)"
     return min(starts), _dt.datetime.fromisoformat(end["at"]), None
 
@@ -715,6 +767,28 @@ def seam_gap(prev_audit_dev: dict | None, next_audit_dev: dict | None) -> tuple:
     if judged[0] == "delay":
         return [], None  # a delay is not a loss (#3157): the counter advanced by less than a period
     return [{"at": judged[1].isoformat(), "s": judged[2], "seam": True}], None
+
+
+def relink_windows(audit_dev: dict) -> list[tuple]:
+    """`[(from, to)]` per usable `link-loss` wear end: its last row to the relinked file's first row plus
+    `loss_audit.ATTRIB_WINDOW_S` (see `RELINK`). An end with no later audited file gives no window, because
+    nothing then says where the relink landed."""
+    wear = audit_dev.get("wear")
+    ends = wear.get("ends") if isinstance(wear, dict) else None
+    firsts = sorted(
+        _dt.datetime.fromisoformat(f["first"])
+        for f in audit_dev.get("files") or []
+        if isinstance(f, dict) and f.get("first")
+    )
+    out = []
+    for e in ends or []:
+        if not isinstance(e, dict) or not e.get("usable") or e.get("reason") != "link-loss" or not e.get("end_at"):
+            continue
+        at = _dt.datetime.fromisoformat(e["end_at"])
+        nxt = [f for f in firsts if f > at]
+        if nxt:
+            out.append((at, nxt[0] + _dt.timedelta(seconds=_la.ATTRIB_WINDOW_S)))
+    return out
 
 
 def continuity(audit: dict, audit_dev: dict, start, end, spans: dict[str, tuple]) -> dict:
@@ -795,15 +869,21 @@ def continuity(audit: dict, audit_dev: dict, start, end, spans: dict[str, tuple]
         return _decision(
             "UNKNOWN", f"{_nocover} {start:%H:%M}-{end:%H:%M} (spanning {covered_from:%H:%M}-{covered_to:%H:%M})"
         )
+    relinks = relink_windows(audit_dev)
     inside = []
     for g in gaps:
         at = _dt.datetime.fromisoformat(g["at"])
+        cause = str(g["cause"])
+        # ONLY AN UNNAMED GAP IS RE-READ: a cause the journal named keeps it, so a daemon regression inside a
+        # relink window still FAILs as one (see `RELINK`).
+        if cause == UNATTRIBUTED and any(a <= at <= b for a, b in relinks):
+            cause = RELINK
         # HALF-OPEN AT THE WORN END. A gap's `at` is the last row before it, so the seconds it lost run
         # AFTER `at`. A gap that starts AT the worn end lost nothing inside the worn interval. MEASURED on
         # the capture box 2026-11-07: night 2026-11-06's Verity ended at its doff, 06:03:02, the last row
         # of its file. The 86 s to the relink file started on that row, and the band read it as a FAIL.
         if start <= at < end:
-            inside.append((str(g["cause"]), float(g["s"])))
+            inside.append((cause, float(g["s"])))
     worn_s = (end - start).total_seconds()
     regress = sorted({c for c, _ in inside if c in DAEMON_REGRESSION})
     if regress:
@@ -865,6 +945,12 @@ def continuity(audit: dict, audit_dev: dict, start, end, spans: dict[str, tuple]
         notes.append(
             f"explained discontinuity: {len(paused)} declared pause(s), {sum(paused):.0f} s "
             f"({DECLARED_PAUSE}) inside the worn interval — counted toward the LOSS bar, not a band failure",
+        )
+    relinked = [s for c, s in inside if c == RELINK]
+    if relinked:
+        notes.append(
+            f"explained discontinuity: {len(relinked)} gap(s), {sum(relinked):.0f} s, across a link-loss relink "
+            f"({RELINK}) inside the worn interval — counted toward the link bar, not the unattributed bar",
         )
     if notes:
         return _decision("PASS", "; ".join(notes))
@@ -2703,7 +2789,10 @@ def score_devices(night_dir: str, devices: list) -> dict:
             out[name] = {"bands": {"presence": ctx["refusal"]}}
             continue
         primaries, spans, audit_dev = ctx["primaries"], ctx["spans"], ctx["audit_dev"]
-        start, end, why = worn_interval(audit_dev, primaries, spans)
+        # THE OTHER EXPECTED DEVICES' AUDIT ENTRIES, for §3.3's sibling clause (A8, `sibling_basis`).
+        sibs = [c["audit_dev"] for c in ctxs if c is not ctx and isinstance(c["audit_dev"], dict)]
+        start, end, why = worn_interval(audit_dev, primaries, spans, sibs)
+        basis = sibling_basis(audit_dev, sibs) if why is None else None
         # 🔴 TRUNCATE TO THE BAND. `completeness` takes its denominator from `rate x (end - start)`, so
         # the worn interval IS the denominator — and an interval that runs past the band's edge makes it
         # too wide again, which is the 46.25 % defect one layer in. Membership (above) decided WHICH
@@ -2776,5 +2865,7 @@ def score_devices(night_dir: str, devices: list) -> dict:
             "restart_gaps": restart_gaps(audit_dev, scored_start, end),
             # ABSENT WHEN NO BAND WROTE ONE, unlike the three keys above — see `_decision`.
             **({"coverage": cover} if cover else {}),
+            # ABSENT UNLESS §3.3's SIBLING CLAUSE SET THE END: an end the audit judged `doff` needs no basis.
+            **({"worn_end": basis} if basis else {}),
         }
     return out
