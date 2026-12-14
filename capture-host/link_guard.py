@@ -31,6 +31,8 @@ import sys
 
 UNIT = "tepna-capture.service"
 STOP_CMD = "sudo -n /usr/local/lib/tepna/tepna-restart.sh stop 30"
+_HOLDING = frozenset({"active", "activating", "reloading"})  # `systemctl is-active` states that hold
+_STOPPED = frozenset({"inactive", "failed"})  # the only measured "no"
 
 
 def daemon_holds_link(unit: str = UNIT) -> bool | None:
@@ -53,7 +55,15 @@ def daemon_holds_link(unit: str = UNIT) -> bool | None:
         return False  # no systemd on this host -> nothing here can hold the link. A measurement.
     except Exception:  # noqa: BLE001 — timed out, denied, or otherwise never answered
         return None
-    return r.stdout.strip() == "active"
+    # Classify the ANSWER, never "anything but active". A systemctl that ran and could not reach the
+    # bus prints its error on stderr and NOTHING on stdout — an unanswered question, not a free link.
+    # A unit on its way up (the deadman restart) is about to take the link, so it holds it.
+    state = r.stdout.strip()
+    if state in _HOLDING:
+        return True
+    if state in _STOPPED:
+        return False
+    return None  # empty, `unknown`, or a state this module does not know
 
 
 def require_free_link(unit: str = UNIT, exit_code: int = 3) -> None:
