@@ -57,6 +57,40 @@ try {
 }
 ok(threw, 'X with the wrong kin is refused');
 
+// ── reviewer item 685: weights that do not fill their shapes, and a posterior that is not a number ──
+{
+  const refusal = (f) => {
+    try {
+      f();
+      return '';
+    } catch (e) {
+      return e.message;
+    }
+  };
+  const one = (layer) => ({ format: 'tepna-seqnet/1', arch: {}, meta: {}, layers: { 'stem.weight': layer } });
+  ok(/holds 3 values, and its shape asks for 4/.test(refusal(() => loadWeights(one({ shape: [2, 2, 1], data: [1, 2, 3] })))), 'loadWeights refuses a layer whose data does not fill its shape');
+  ok(/not a finite number at 1/.test(refusal(() => loadWeights(one({ shape: [2], data: [1, null] })))), 'loadWeights refuses a null value, which a float32 cast turns into 0');
+  ok(/not a finite number at 0/.test(refusal(() => loadWeights(one({ shape: [1], data: [1e39] })))), 'loadWeights refuses a value that a float32 cast turns into Infinity');
+  ok(/not a whole positive number/.test(refusal(() => loadWeights(one({ shape: [2, 0.5], data: [1] })))), 'loadWeights refuses a shape with a size that is not a whole positive number');
+  ok(/has no shape list/.test(refusal(() => loadWeights(one({ data: [1] })))), 'loadWeights refuses a layer with no shape');
+  ok(
+    /holds no layers/.test(refusal(() => loadWeights({ format: 'tepna-seqnet/1', arch: {}, layers: {} }))) &&
+      /not a tepna-seqnet\/1 file/.test(refusal(() => loadWeights(null))) &&
+      /not a tepna-seqnet\/1 file/.test(refusal(() => loadWeights({ layers: { a: { shape: [1], data: [1] } } }))),
+    'loadWeights refuses a file with no layers, an absent file and a file of another format'
+  );
+  ok(loadWeights(one({ shape: [2, 1], data: [1, -2.5] })).w['stem.weight'].data.join() === '1,-2.5', 'loadWeights still loads a layer that fills its shape');
+  const bad = flat(g.x);
+  bad[model.meta.kin * 2 + 1] = NaN;
+  ok(/input of epoch 2 /.test(refusal(() => seqnetForward(model, bad, g.T))), 'seqnetForward refuses an input value that is not a finite number, and names the epoch');
+  const big = { arch: model.arch, meta: model.meta, w: { ...model.w, 'out.bias': { shape: model.w['out.bias'].shape, data: model.w['out.bias'].data.map(() => Infinity) } } };
+  ok(/posterior of epoch 0 /.test(refusal(() => seqnetForward(big, flat(g.x), g.T))), 'seqnetForward refuses a posterior that is not a finite number');
+  const lt = Float64Array.from([Math.log(0.5), Math.log(0.5), Math.log(0.5), Math.log(0.5)]);
+  const lp = Float64Array.from([Math.log(0.5), Math.log(0.5)]);
+  ok(/epoch 1 .*not a probability/.test(refusal(() => viterbi(Float32Array.from([0.9, 0.1, NaN, 0.6]), 2, 2, lt, lp))), 'viterbi refuses a NaN posterior, which gave class 0 for every epoch');
+  ok(/epoch 0 .*not a probability/.test(refusal(() => viterbi(Float32Array.from([-0.1, 1.1, 0.4, 0.6]), 2, 2, lt, lp))), 'viterbi refuses a negative posterior');
+}
+
 // ── erf: exact values, both tails, symmetry ────────────────────────────────────────────────────
 ok(Math.abs(erf(0.5) - 0.5204998778130465) < 1e-12, `erf(0.5) = ${erf(0.5)}`);
 ok(Math.abs(erf(-2) + 0.9953222650189527) < 1e-12, `erf(-2) = ${erf(-2)}`);
