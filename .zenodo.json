@@ -30,6 +30,24 @@
       "relation": "isDescribedBy",
       "identifier": "https://tepna.net",
       "scheme": "url"
+    },
+    {
+      "relation": "isRequiredBy",
+      "identifier": "10.5281/zenodo.24862629",
+      "scheme": "doi",
+      "resource_type": "software"
+    },
+    {
+      "relation": "isReferencedBy",
+      "identifier": "10.5281/zenodo.24862579",
+      "scheme": "doi",
+      "resource_type": "publication-preprint"
+    },
+    {
+      "relation": "isReferencedBy",
+      "identifier": "10.5281/zenodo.24862625",
+      "scheme": "doi",
+      "resource_type": "publication-preprint"
     }
   ]
 }
