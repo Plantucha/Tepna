@@ -448,7 +448,7 @@ async def read_state() -> dict:
     rc2, s = await _run("timedatectl", "show-timesync", "--all")
     a = _kv(t) if rc1 == 0 else {}
     b = _kv(s) if rc2 == 0 else {}
-    msg = parse_ntp_message(b.get("NTPMessage", ""))
+    msg = parse_ntp_message(b.get("NTPMessage") or "")
     # WHICH DAEMON IS ACTUALLY DISCIPLINING THIS BOX. Ubuntu Server defaults to chrony, on which
     # `show-timesync` returns nothing useful — so try chrony whenever timesyncd gave us no NTPMessage.
     # `-n` keeps it off DNS: this must never block on name resolution, and an IP is the honest record.
@@ -494,11 +494,12 @@ async def read_state() -> dict:
         # Clock-frequency precision (ppm error bound). chrony-only — timesyncd's NTPMessage has no analogue,
         # so it is None on that path rather than a fabricated 0. Recorded per capture (CLOCK sidecar) as the
         # "what clock precision governed this night" fact; the Stage-3 timebase decision reads it.
-        "chrony_skew_ppm": (ch.get("skew_ppm") if time_source == "chrony" else None),
+        # `ch` stays empty off the chrony path (it is filled only when chrony answered), so these read None there.
+        "chrony_skew_ppm": ch.get("skew_ppm"),
         "jitter_us": (ch.get("jitter_us") if time_source == "chrony" else _num(msg.get("Jitter"))),
         # When the clock was last actually stepped/slewed from a source (chrony's Ref time). timesyncd
         # reports no equivalent instant, so it is None on that path rather than a borrowed timestamp.
-        "last_sync_utc": (ch.get("last_sync_utc") if time_source == "chrony" else None),
+        "last_sync_utc": ch.get("last_sync_utc"),
         # chrony has no "we received it and refused it" counter; absent means absent, not false-clean.
         "ignored": msg.get("Ignored") == "yes",
         "packet_count": int(_packets_num) if _packets_num is not None else None,
