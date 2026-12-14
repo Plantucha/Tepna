@@ -6603,7 +6603,7 @@ def test_ENDS_IN_BAND_decides_only_fileless_readable_rows():
     assert si._ends_in_band(dict(past, file=None), None) is True
     assert si._ends_in_band(dict(past, file=None), band) is False, "CONTROL: the rule still bites"
     # the band is half-open, [18:00, 10:00): a gap ending EXACTLY at 10:00 leads into the next band
-    edge = dt.datetime.fromtimestamp(band[1] - 60).isoformat()
+    edge = si._band_civil(band[1] - 60).isoformat()  # the civil stamp, not the reader's rendering
     assert si._ends_in_band({"at": edge, "s": 60.0, "file": None}, band) is False
     assert si._ends_in_band({"at": edge, "s": 59.0, "file": None}, band) is True
 
@@ -7560,3 +7560,24 @@ def test_a_device_whose_worn_interval_is_REFUSED_carries_no_sibling_basis(tmp_pa
     out = _bands(tmp_path, devices=(H10, {"name": sib_name, "model": "H10"}))
     assert out[H10["name"]]["bands"]["continuity"]["status"] == "UNKNOWN"
     assert "worn_end" not in out[H10["name"]]
+
+
+def test_ENDS_IN_BAND_reads_a_boundary_row_in_the_FLOATING_frame_of_its_band(monkeypatch):
+    """A file-less boundary row's `at` is the capture's naive CIVIL stamp and `band[1]` is a FLOATING
+    edge (`band_of` → `nightqc.night_band`). `.timestamp()` on the naive stamp resolves it through the
+    READER's zone, so the row was kept or dropped by where the reader sat: on a New York reader a gap
+    ending one second inside the band read four hours past it. Residue
+    `2026-12-13-solid-night-boundary-gap-frame`; CLAUDE.md §🔒 asks for an identical clock under a changed
+    `TZ`, so this pins four zones rather than trusting the one it runs in."""
+    import time as _time
+
+    band = si.band_of("2026-10-09")
+    edge = si._band_civil(band[1] - 60).isoformat()  # 2026-10-10 09:59:00 as the capture wrote it
+    assert edge == "2026-10-10T09:59:00", edge
+    for zone in ("UTC", "America/New_York", "Asia/Tokyo", "Australia/Sydney"):
+        monkeypatch.setenv("TZ", zone)
+        _time.tzset()
+        inside = si._ends_in_band({"at": edge, "s": 59.0, "file": None}, band)
+        assert inside is True, f"a gap ending 1 s inside the band was dropped when read through {zone}"
+        past = si._ends_in_band({"at": edge, "s": 60.0, "file": None}, band)
+        assert past is False, f"a gap ending AT the band's end was kept when read through {zone}"

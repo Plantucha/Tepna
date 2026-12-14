@@ -2519,7 +2519,10 @@ def _ends_in_band(row, band) -> bool:
     if not isinstance(row, dict) or row.get("file") or band is None:
         return True
     try:
-        t = _dt.datetime.fromisoformat(str(row["at"])).timestamp() + float(row["s"])
+        # FLOATING, matching `band[1]` (`band_of` → `nightqc.night_band`): the civil `at` is read as if UTC,
+        # the inverse of `_band_civil`. A bare `.timestamp()` resolved it through the READER'S ZONE.
+        at = _dt.datetime.fromisoformat(str(row["at"])).replace(tzinfo=_dt.timezone.utc)
+        t = at.timestamp() + float(row["s"])
     except (KeyError, TypeError, ValueError):
         return True
     return t < band[1]
