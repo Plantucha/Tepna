@@ -168666,7 +168666,8 @@
             hr,
             (function () {
               var g2 = [];
-              for (var q = 0; q < 120; q++) g2.push({ tsMs: t0 + q * 1000, hr: 61 });
+              // The device HR varies: a constant side has no correlation to compute (API sweep F047).
+              for (var q = 0; q < 120; q++) g2.push({ tsMs: t0 + q * 1000, hr: 60 + Math.sin(q / 50) * 5 });
               return g2;
             })(),
             t0
@@ -171981,6 +171982,86 @@
       T.eq('F035 · …while a written 0 stays a measured 0', r1.hostOffsetMs, 0);
       T.eq('F035 · …and the row with no device step is not decidable', r1.decidable, false);
       T.eq('F035 · CONTROL · a written device step reads as written', [r2.deviceStepMs, r2.residualMs, r2.decidable], [240000, 0, true]);
+    });
+
+    group('ECGDex ∅ — a sort, a fill, a placement, a correlation and a median read only what exists (API sweep B7)', 'ecgdex-dsp · absence · api-sweep', function (T) {
+      var D = env.ECGDSP;
+      if (
+        !(
+          D &&
+          typeof D.gangliorEvents === 'function' &&
+          typeof D.validateRR === 'function' &&
+          typeof D.validateHR === 'function' &&
+          typeof D.stampEpochPositions === 'function' &&
+          typeof D.accAnalyze === 'function'
+        )
+      ) {
+        T.skip('ECGDSP B7 surface available', 'ecgdex-dsp not wired in this lane');
+        return;
+      }
+      /* F041 — a stampless file: every event carries t:null and tMs:null. Emission order puts the
+         movement onset (120 s) after both stage events (0 s, 600 s), so only a sort on the relative
+         second puts it between them. */
+      var evs = D.gangliorEvents(
+        { events: [] },
+        [
+          { tMin: 0, stage: 'Light' },
+          { tMin: 10, stage: 'Deep' }
+        ],
+        null,
+        null,
+        null,
+        null,
+        [120]
+      );
+      var secs = evs.map(function (e) {
+        return e._sec;
+      });
+      T.eq('F041 · a stampless file orders its events by the relative second', JSON.stringify(secs), JSON.stringify([0, 120, 600]));
+
+      /* F042 — the neighbour fills a slot only when it is itself an interval in 300-2000 ms. */
+      var self = [];
+      for (var si = 0; si < 40; si++) self.push(800 + (si % 3) * 10);
+      var v = D.validateRR(self, [{ rr: 3000 }, { rr: 2600 }]);
+      T.ok('F042 · the device series keeps its measured values, not a copied 2600', !v || v.devMean !== 2600, JSON.stringify(v && v.devMean));
+
+      /* F043 — the ACC starts 120 s after the ECG, and the box blanked a span on the ECG axis.
+         The blank at 3.5-4 min falls in the epoch at 0 min. A window shifted by the
+         placement puts it in the epoch at 5 min. */
+      var FS = 4,
+        T0 = Date.UTC(2026, 5, 10, 22, 0, 0),
+        ACC0 = T0 + 120000,
+        acc = [];
+      for (var ai = 0; ai < FS * 60 * 18; ai++) {
+        var j = Math.sin(ai * 0.7) * 0.02;
+        acc.push({ x: 1 + j, y: j * 0.5, z: j * 0.25, tsMs: ACC0 + (ai / FS) * 1000 });
+      }
+      acc._blankSpans = [{ t0Ms: T0 + 210000, t1Ms: T0 + 240000 }];
+      var pos = D.stampEpochPositions([{ tMin: 0 }, { tMin: 5 }], acc, FS, T0, 20 * 60);
+      T.eq('F043 · the blank marks the epoch it falls in on the ECG axis', pos[0] && pos[0].reason, 'blanking-run');
+      T.ok('F043 · …and not the epoch after it', pos[1] && pos[1].reason !== 'blanking-run', JSON.stringify(pos[1]));
+
+      /* F047 — a constant device HR has zero variance, so no correlation is computable. */
+      var M = 200,
+        hr = [],
+        dev = [];
+      for (var hi = 0; hi < M; hi++) {
+        hr.push(60 + 5 * Math.sin(hi / 15));
+        dev.push({ tsMs: T0 + hi * 1000, hr: 62 });
+      }
+      var vh = D.validateHR(hr, dev, T0);
+      T.ok('F047 · ANTI-VACUITY · validateHR answers on this input', !!vh && vh.n >= 10, JSON.stringify(vh && vh.n));
+      T.eq('F047 · zero variance on one side reads r as null', vh && vh.r, null);
+      T.ok('F047 · …and names why', !!(vh && vh.rReason), JSON.stringify(vh && vh.rReason));
+
+      /* F048 — 40 s of motion straddle the 5 min boundary: 10 s fall in one epoch, 30 s in the next.
+         Neither holds more than 30 s, so no activity median exists. */
+      var thin = [];
+      for (var ti = 0; ti < FS * 40; ti++) thin.push({ x: 1, y: 0.01 * (ti % 5), z: 0, tsMs: T0 + 290000 + (ti / FS) * 1000 });
+      var an = D.accAnalyze(thin, FS, T0, 10 * 60, [{ tMin: 0 }, { tMin: 5 }]);
+      T.ok('F048 · ANTI-VACUITY · accAnalyze answers on a thin stream', !!an);
+      T.eq('F048 · no epoch over the 30 s gate reads the activity median as null', an && an.activityMedian, null);
+      T.ok('F048 · …and names why', !!(an && an.activityMedianReason), JSON.stringify(an && an.activityMedianReason));
     });
 
     /* Selection already happened at declaration time (see group() above) — a group that
