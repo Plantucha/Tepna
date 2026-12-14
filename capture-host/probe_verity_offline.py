@@ -161,6 +161,8 @@ async def run(address: str, adapter: str | None, meas: int, force: bool, seconds
                 "press its button, then re-run."
                 if bonded
                 else "not bonded — pair it first (bonding.ensure_bonded / bluetoothctl)"
+                if bonded is False
+                else "bond state UNKNOWN (bluetoothctl unavailable) — powered off and unpaired cannot be told apart"
             ),
         }
     # ⚠️ ALREADY ENTERED ABOVE. An `async with client_cm` here calls `__aenter__` a SECOND time and

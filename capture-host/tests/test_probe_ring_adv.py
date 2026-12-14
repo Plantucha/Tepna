@@ -203,6 +203,18 @@ def _clock(step=1.0):
     return mono
 
 
+def _capped_sleep(cap=20):
+    """A fake sleep that refuses to spin: a loop that outlives its duration fails the test in a few
+    ticks, never hangs it until the mutation runner's timeout (an UNDECIDED mutant is unmeasured)."""
+    calls = []
+
+    async def sleep(s):
+        calls.append(s)
+        assert len(calls) <= cap, "run_probe kept sleeping past its duration"
+
+    return sleep
+
+
 def test_run_probe_writes_ring_and_candidates_counts_strangers_and_stops_at_duration():
     log, sink, shown = [], _Sink(), []
     feed = [
@@ -218,6 +230,7 @@ def test_run_probe_writes_ring_and_candidates_counts_strangers_and_stops_at_dura
 
     async def sleep(s):  # the only thing that advances the fake clock
         sleeps.append(s)
+        assert len(sleeps) <= 20, "run_probe kept sleeping past its duration"
         t["v"] += s
 
     res = asyncio.run(
@@ -280,6 +293,7 @@ def test_run_probe_without_progress_callback_stays_silent():
             label_reader=lambda: "l",
             scan_mode="active",
             mono=_clock(1.0),
+            sleep=_capped_sleep(),
         )
     )
     assert res["written"] == 1 and sink.closed
@@ -381,3 +395,24 @@ def test_load_rows_and_print_summary_round_trip(tmp_path, capsys):
     assert text == json.dumps(probe.summarize(rows), indent=1) + "\n"
     out = json.loads(text)
     assert out["groups"][0]["n"] == 2 and out["groups"][0]["interval_s"]["median"] == 1.0
+
+
+def test_run_probe_keep_all_still_counts_the_other_addresses_it_writes():
+    """API sweep, 2026-12-13 — probe_ring_adv.py `run_probe`. With keep_all every stranger is written, so
+    none is dropped; the distinct-other-address count must still see them, never a fabricated zero."""
+    sink = _Sink()
+    feed = [(RING, _adv()), ("AA:AA:AA:AA:AA:AA", _adv()), ("AA:AA:AA:AA:AA:AA", _adv()), ("BB:BB:BB:BB:BB:BB", _adv())]
+    res = asyncio.run(
+        probe.run_probe(
+            scanner_factory=lambda cb: _Scanner(cb, feed, []),
+            expected_addr=RING,
+            sink=sink,
+            duration_s=0.5,
+            label_reader=lambda: "l",
+            scan_mode="active",
+            keep_all=True,
+            mono=_clock(1.0),
+            sleep=_capped_sleep(),
+        )
+    )
+    assert res == {"written": 4, "dropped": 0, "other_addresses": 2, "expected_seen": 1}

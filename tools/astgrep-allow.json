@@ -289,12 +289,6 @@
         "why": "tally"
       },
       {
-        "file": "capture-host/probe_polar_onboard.py",
-        "match": "fs.get(\"n_sessions\", 0)",
-        "ordinal": 0,
-        "why": "presence-test"
-      },
-      {
         "file": "capture-host/solid_night_inputs.py",
         "match": "tally.get(d, 0)",
         "ordinal": 0,
