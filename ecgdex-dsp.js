@@ -3476,8 +3476,14 @@
   const STAGE_CLASS = { wake: 'Wake', rem: 'REM', light: 'Light', deep: 'Deep' };
   const STAGE_Y = { Wake: 3, REM: 2, Light: 1, Deep: 0 };
   const ECG_STAGE_GRID_S = 300;
-  const ECG_STAGE_GRID_RULE =
-    'Each 5 min epoch takes the class that most of its 30 s network epochs hold. A tie goes to the class that comes first in the epoch. An epoch with fewer than half of its network epochs scored holds no stage.';
+  /* THE RULE NAMES THE WIDTH THE ANSWER CARRIES (reviewer item 920, F2). The series reads
+     `ans.epochSec`, so the sentence the export prints reads it too. `ECG_STAGE_GRID_RULE` is the
+     sentence for the width of the built-in network. */
+  const stageGridRule = (epochSec) =>
+    'Each 5 min epoch takes the class that most of its ' +
+    epochSec +
+    ' s network epochs hold. A tie goes to the class that comes first in the epoch. An epoch with fewer than half of its network epochs scored holds no stage.';
+  const ECG_STAGE_GRID_RULE = stageGridRule(30);
   const ECG_STAGE_NREM_NOTE = 'Light and Deep hold no value. The deep amount of the stage network is not validated, so the node publishes light and deep sleep as one count, NREM.';
 
   /** Ask the realm's stage network for the night. `{ answer, reason }`; never throws. */
@@ -3498,14 +3504,39 @@
      amount of the network is not validated (owner ruling 2026-11-29), so no deep minute count and no
      deep share leaves this node. The keys `Light` and `Deep` stay and hold null, so a reader that
      knows the four old buckets meets an absence and not a missing key (board #14625). A refused
-     epoch is unstaged time, never a stage. */
-  function netStageMinutes(ans) {
+     epoch is unstaged time, never a stage.
+
+     A WINDOW THE NODE REFUSED HOLDS NO STAGE MINUTE (reviewer item 920, S3). The epoch engine refuses
+     a 5 min window that holds a clock seam or a blanking run, and the beats the network reads carry
+     neither mask. The network therefore scores the 30 s epochs of that window, and the count added
+     them to the sleep of a night whose `epochsRefused` lists the same window. `refusedWindows` is
+     that list. Each network epoch inside a listed window is unstaged time, as the 5 min series
+     already holds no stage there. `refusedWindowMin` is the part of the unstaged time that the
+     network had scored. */
+  function netStageMinutes(ans, refusedWindows) {
     const m = ans.epochSec / 60;
     const stageMin = { Wake: 0, REM: 0, NREM: 0, Light: null, Deep: null };
+    const per = Math.round(ECG_STAGE_GRID_S / ans.epochSec);
+    const cut = new Map();
+    if (Array.isArray(refusedWindows)) {
+      for (const w of refusedWindows) {
+        if (!w || !Number.isFinite(w.tMin)) continue;
+        const i0 = Math.max(0, Math.round((w.tMin * 60) / ans.epochSec));
+        for (let i = i0; i < i0 + per; i++) if (!cut.has(i)) cut.set(i, w.reason || 'unstated');
+      }
+    }
     let unstagedMin = 0;
+    let refusedWindowMin = 0;
     let staged = 0;
     let firstWhy = null;
-    for (const e of ans.epochs) {
+    for (let i = 0; i < ans.epochs.length; i++) {
+      const e = ans.epochs[i];
+      if (cut.has(i)) {
+        unstagedMin += m;
+        if (e.stage != null) refusedWindowMin += m;
+        if (firstWhy == null) firstWhy = 'the node refused the 5 min window: ' + cut.get(i);
+        continue;
+      }
       if (e.stage === 'wake') stageMin.Wake += m;
       else if (e.stage === 'rem') stageMin.REM += m;
       else if (e.stage === 'light' || e.stage === 'deep') stageMin.NREM += m;
@@ -3520,9 +3551,15 @@
        of the night. Three counts of 0 would then read as a measured night with no wake and no
        sleep. So the minutes are absent, and the reason names the first refusal. */
     if (!staged) {
-      return { stageMin: null, unstagedMin, totSleep: null, reason: 'the stage network scored no epoch of this night' + (firstWhy ? ' (' + firstWhy + ')' : '') };
+      return {
+        stageMin: null,
+        unstagedMin,
+        refusedWindowMin,
+        totSleep: null,
+        reason: 'the stage network scored no epoch of this night' + (firstWhy ? ' (' + firstWhy + ')' : '')
+      };
     }
-    return { stageMin, unstagedMin, totSleep: stageMin.REM + stageMin.NREM, reason: null };
+    return { stageMin, unstagedMin, refusedWindowMin, totSleep: stageMin.REM + stageMin.NREM, reason: null };
   }
 
   /* THE 5 min SERIES, MADE FROM THE 30 s ANSWER (`ECG_STAGE_GRID_RULE`). The stage events, the motion
@@ -4979,7 +5016,7 @@
     const events = gangliorEvents(cvhr, ambulatory ? [] : stages, rec.t0Ms != null ? rec.t0Ms : null, sqi, times, epochPos, _accEx ? _accEx.movementOnsets : null);
 
     // sleep stage summary — from the 30 s answer, and absent when the night holds no answer
-    const _sm = _net.answer ? netStageMinutes(_net.answer) : null;
+    const _sm = _net.answer ? netStageMinutes(_net.answer, epochsRefused) : null;
     const stageMin = _sm ? _sm.stageMin : null;
     const unstagedMin = _sm ? _sm.unstagedMin : null;
     const totSleep = _sm ? _sm.totSleep : null;
@@ -7435,8 +7472,12 @@
                 totalSleepMin: r.totSleep ?? null,
                 stageMinutes: sm,
                 stageMinutesNote: sm ? ECG_STAGE_NREM_NOTE : null,
+                /* The span that holds no stage, beside the minutes that do (reviewer item 920, F1).
+                   The rich export already prints it. Without it a reader takes the staged minutes
+                   for the whole night. */
+                unstagedMin: r.unstagedMin ?? null,
                 stagesReason: r.stagesReason || null,
-                engine: net ? { id: net.id || null, release: net.release || null, epochSec: net.epochSec, gridSec: ECG_STAGE_GRID_S, gridRule: ECG_STAGE_GRID_RULE } : null,
+                engine: net ? { id: net.id || null, release: net.release || null, epochSec: net.epochSec, gridSec: ECG_STAGE_GRID_S, gridRule: stageGridRule(net.epochSec) } : null,
                 method: 'Stages from the built-in stage network over the beat series — a single-signal ESTIMATE, not a validated PSG hypnogram.',
                 confidence: 'low',
                 confidenceNote:
@@ -7669,6 +7710,7 @@
     netStageMinutes,
     stagesOnEpochGrid,
     ECG_STAGE_GRID_RULE,
+    stageGridRule,
     /* The effort series and the refusal policy of the stage network. `ECG_STAGE_POLICY` is exported because the test
        holds it against @kestrel's ruled numbers in `tests/vectors/ecgdex-stage-model.json`, and a
        policy no test can read is a policy nobody checked. */
