@@ -851,9 +851,10 @@ async function cmdEval(a) {
         }
       });
       const done = perNight.filter(Boolean);
-      hb.set({ done: results.length * folds + f + 1, total: sizes.length * folds, answer: `extra=${kx} folds ${f + 1}/${folds} kappa so far ${Core.kappa(Core.sumMatrices(done)).toFixed(3)}` });
+      hb.set({ done: results.length * folds + f + 1, total: sizes.length * folds, answer: `extra=${kx} folds ${f + 1}/${folds} kappa so far ${kText(Core.kappa(Core.sumMatrices(done)))}` });
     }
-    const { kappa: K, n: kEpochs } = Core.kappaN(Core.sumMatrices(perNight)),
+    const { kappa: K0, n: kEpochs, reason: kWhy } = Core.kappaRead(Core.sumMatrices(perNight)),
+      K = kWhy ? NaN : K0,
       ci = Core.bootstrapKappa(perNight);
     const shift = Core.kappa(
       Core.sumMatrices(
@@ -867,10 +868,8 @@ async function cmdEval(a) {
     );
     const M4 = Core.sumMatrices(perNight),
       recall = M4.map((row, c) => row[c] / row.reduce((s, v) => s + v, 0));
-    results.push({ extra: kx, kappa: K, epochs: kEpochs, ci, shiftKappa: shift, plantFires: shift < 0.5 * K, recall });
-    console.log(
-      `extra ${a.extra || '-'} ${kx}: kappa ${K.toFixed(3)} [${ci[0].toFixed(3)}, ${ci[1].toFixed(3)}]  recall W/L/D/R ${recall.map((v) => Math.round(v * 100) + '%').join('/')}  half-night-shift ${shift.toFixed(3)} (${shift < 0.5 * K ? 'fires' : 'DOES NOT FIRE'})  epochs ${kEpochs}`
-    );
+    results.push({ extra: kx, kappa: K, kappaReason: kWhy, epochs: kEpochs, ci, shiftKappa: shift, plantFires: shift < 0.5 * K, recall });
+    console.log(kappaLine(`extra ${a.extra || '-'} ${kx}:`, { k: K, why: kWhy, ci, M: M4, shift, shiftLabel: 'half-night-shift', tail: `epochs ${kEpochs}` }));
   }
   hb.stop();
   return emitVerdict(a, results, cv.length, extra.length, false, cv.skipped || []);
@@ -944,15 +943,13 @@ async function cmdFormula(a) {
           )
         );
       }
-      const { kappa: k, n: kEpochs } = Core.kappaN(Core.sumMatrices(per)),
+      const { kappa: k0, n: kEpochs, reason: kWhy } = Core.kappaRead(Core.sumMatrices(per)),
+        k = kWhy ? NaN : k0,
         ci = Core.bootstrapKappa(per),
         ks = Core.kappa(Core.sumMatrices(shifted));
-      const M = Core.sumMatrices(per),
-        rec = M.map((row, q) => row[q] / row.reduce((s, v) => s + v, 0));
-      console.log(
-        `${c.padEnd(10)} ${label.padEnd(18)} kappa ${k.toFixed(3)} [${ci[0].toFixed(3)}, ${ci[1].toFixed(3)}]  recall W/L/D/R ${rec.map((v) => Math.round(v * 100) + '%').join('/')}  half-night-shift ${ks.toFixed(3)} (${ks < 0.5 * k ? 'fires' : 'DOES NOT FIRE'})  nights=${test.length} epochs=${kEpochs}`
-      );
-      results[`${c}:${label}`] = { kappa: k, ci, plantFires: ks < 0.5 * k, n: test.length, epochs: kEpochs };
+      const M = Core.sumMatrices(per);
+      console.log(kappaLine(`${c.padEnd(10)} ${label.padEnd(18)}`, { k, why: kWhy, ci, M, shift: ks, shiftLabel: 'half-night-shift', tail: `nights=${test.length} epochs=${kEpochs}` }));
+      results[`${c}:${label}`] = { kappa: k, kappaReason: kWhy, ci, plantFires: ks < 0.5 * k, n: test.length, epochs: kEpochs };
     }
   }
   hb.stop();
@@ -965,7 +962,7 @@ async function cmdFormula(a) {
   const v = main
     ? emitVerdict(
         { ...a, blocks: 'spo2-formula', cv: 'challenge(test)', extra: a.train },
-        [{ extra: train.length, kappa: main.kappa, epochs: main.epochs, ci: main.ci, shiftKappa: 0, plantFires: main.plantFires, recall: [] }],
+        [{ extra: train.length, kappa: main.kappa, kappaReason: main.kappaReason, epochs: main.epochs, ci: main.ci, shiftKappa: 0, plantFires: main.plantFires, recall: [] }],
         main.n,
         train.length
       )
@@ -1054,16 +1051,13 @@ function megalabSummary(a, dir) {
   const report = (label, nights) => {
     if (!nights.length) return null;
     const per = nights.map((n) => toM(n.conf)),
-      kn = Core.kappaN(Core.sumMatrices(per)),
-      k = kn.kappa,
+      kn = Core.kappaRead(Core.sumMatrices(per)),
+      k = kn.reason ? NaN : kn.kappa,
       ci = Core.bootstrapKappa(per),
       ks = Core.kappa(Core.sumMatrices(nights.map((n) => toM(n.shift))));
-    const Mx = Core.sumMatrices(per),
-      rec = Mx.map((row, q) => row[q] / row.reduce((s, v) => s + v, 0));
-    console.log(
-      `${label.padEnd(34)} kappa ${k.toFixed(3)} [${ci[0].toFixed(3)}, ${ci[1].toFixed(3)}]  recall W/L/D/R ${rec.map((v) => Math.round(v * 100) + '%').join('/')}  shift ${ks.toFixed(3)} (${ks < 0.5 * k ? 'fires' : 'DOES NOT FIRE'})  nights=${nights.length} epochs=${kn.n}`
-    );
-    return { k, ci, fires: ks < 0.5 * k, n: nights.length, epochs: kn.n };
+    const Mx = Core.sumMatrices(per);
+    console.log(kappaLine(label.padEnd(34), { k, why: kn.reason, ci, M: Mx, shift: ks, shiftLabel: 'shift', tail: `nights=${nights.length} epochs=${kn.n}` }));
+    return { k, why: kn.reason, ci, fires: ks < 0.5 * k, n: nights.length, epochs: kn.n };
   };
   const cv = jobs.filter((j) => j.job.startsWith('fold-')).flatMap((j) => j.out);
   console.log(`megalab pooled CV (${jobs.filter((j) => j.job.startsWith('fold-')).length}/5 folds present)`);
@@ -1080,7 +1074,7 @@ function megalabSummary(a, dir) {
   return main
     ? emitVerdict(
         { ...a, blocks: 'spo2h-megalab', cv: 'megalab(challenge nights)', extra: 'all cohorts' },
-        [{ extra: 0, kappa: main.k, epochs: main.epochs, ci: main.ci, shiftKappa: 0, plantFires: main.fires, recall: [] }],
+        [{ extra: 0, kappa: main.k, kappaReason: main.why, epochs: main.epochs, ci: main.ci, shiftKappa: 0, plantFires: main.fires, recall: [] }],
         main.n,
         cv.length
       )
@@ -1450,7 +1444,7 @@ function benchSummary(dir, tag = 'spo2h') {
       .sort((p, q) => p - q);
     return v.length ? v[v.length >> 1] : NaN;
   };
-  console.log('model'.padEnd(17) + 'folds ' + cohorts.map((c) => c.slice(0, 9).padStart(10)).join('') + '       all  med/night   (pooled kappa per cohort; P1 = half-night shift)');
+  console.log('model'.padEnd(17) + 'folds ' + cohorts.map((c) => c.slice(0, 9).padStart(10)).join('') + '       all  med/night   (pooled kappa per cohort; P1 = half-night shift; n/m = not measured)');
   let best = null;
   for (const m of [...BENCH_MODELS, ...new Set(jobs.map((j) => j.model).filter((v) => v.includes('[drop')))]) {
     const js = jobs.filter((j) => j.model === m);
@@ -1462,16 +1456,10 @@ function benchSummary(dir, tag = 'spo2h') {
     console.log(
       (BENCH_DIAGNOSTIC.has(m) ? m + '*' : m).padEnd(17) +
         String(js.length).padEnd(6) +
-        cohorts
-          .map((c) =>
-            kOf(nights.filter((n) => n.cohort === c))
-              .toFixed(3)
-              .padStart(10)
-          )
-          .join('') +
-        kall.toFixed(3).padStart(10) +
-        med(nights).toFixed(3).padStart(11) +
-        `   P1 ${fires ? 'fires' : 'DOES NOT FIRE'} (${ks.toFixed(3)})`
+        cohorts.map((c) => kCell(kOf(nights.filter((n) => n.cohort === c))).padStart(10)).join('') +
+        kCell(kall).padStart(10) +
+        kCell(med(nights)).padStart(11) +
+        `   P1 ${fires ? 'fires' : 'DOES NOT FIRE'} (${kCell(ks)})`
     );
     if (js.length === 5 && fires && !BENCH_DIAGNOSTIC.has(m) && (!best || kall > best.k))
       best = { m, k: kall, n: nights.length, pop: benchPopulation(nights), ci: Core.bootstrapKappa(nights.map((n) => toM(n.conf))) };
@@ -1505,19 +1493,48 @@ function benchSummary(dir, tag = 'spo2h') {
   });
   return publish(V, v);
 }
+/* ── a kappa that nobody measured prints its cause and no figure (reviewer item 692) ───────────────
+   A run over nights with no scored epoch printed "kappa NaN [NaN, NaN] recall NaN%/..." beside a
+   population. `kText` and `kCell` write the absence in words, `recallText` gives a class with no
+   reference epoch a dash, and `kappaLine` is the one agreement line of eval, formula and megalab. */
+function kText(k) {
+  return Number.isFinite(k) ? k.toFixed(3) : 'not measured';
+}
+function kCell(k) {
+  return Number.isFinite(k) ? k.toFixed(3) : 'n/m';
+}
+function recallText(M) {
+  return M.map((row, c) => {
+    let s = 0;
+    for (const v of row) s += v;
+    return s > 0 ? Math.round((row[c] / s) * 100) + '%' : '-';
+  }).join('/');
+}
+function kappaLine(head, r) {
+  if (r.why || !Number.isFinite(r.k)) return `${head} kappa not measured (${r.why || 'the kappa is not a finite number'})  ${r.tail}`;
+  const fires = Number.isFinite(r.shift) && r.shift < 0.5 * r.k;
+  return `${head} kappa ${r.k.toFixed(3)} [${kText(r.ci[0])}, ${kText(r.ci[1])}]  recall W/L/D/R ${recallText(r.M)}  ${r.shiftLabel} ${kText(r.shift)} (${fires ? 'fires' : 'DOES NOT FIRE'})  ${r.tail}`;
+}
+
 /* ── verdict (tepna.verdict/1). Criterion PRE-STATED in the brief: kappa >= 0.390 (the proprietary oximeter-only comparator,
    published offline decode, Challenge-2018 holdout — a CROSS-STUDY comparison), P1 plant must fire. ── */
 export const CRITERION = { name: 'grouped-CV Cohen kappa vs the proprietary comparator published offline 0.390', threshold: 0.39, unit: 'kappa', direction: 'gte' };
 
 function emitVerdict(a, results, nCv, nExtra, sample = false, skippedCaches = []) {
   const V = require_(join(ROOT, 'verdict.js'));
-  const best = results.reduce((b, r) => (r.kappa > b.kappa ? r : b), results[0]);
-  const status = !best.plantFires ? 'UNKNOWN' : best.kappa >= CRITERION.threshold ? 'PASS' : 'FAIL';
-  const reason = !best.plantFires
-    ? 'the half-night-shift plant did not fire: the instrument is not shown to react'
-    : status === 'PASS'
-      ? null
-      : `kappa ${best.kappa.toFixed(3)} below ${CRITERION.threshold}`;
+  /* A row with no kappa never wins and never hides a measured row: `x > NaN` is false for every x,
+     so a first row of NaN used to stay "best" over any later figure (reviewer item 692). */
+  const measured = results.filter((r) => Number.isFinite(r.kappa));
+  const best = measured.length ? measured.reduce((b, r) => (r.kappa > b.kappa ? r : b), measured[0]) : results[0];
+  const unmeasured = measured.length ? null : `no kappa was measured: ${best.kappaReason || 'the kappa is not a finite number'}`;
+  const status = unmeasured || !best.plantFires ? 'UNKNOWN' : best.kappa >= CRITERION.threshold ? 'PASS' : 'FAIL';
+  const reason = unmeasured
+    ? unmeasured
+    : !best.plantFires
+      ? 'the half-night-shift plant did not fire: the instrument is not shown to react'
+      : status === 'PASS'
+        ? null
+        : `kappa ${best.kappa.toFixed(3)} below ${CRITERION.threshold}`;
   let commit = null;
   try {
     if (!sample) commit = require_('node:child_process').execFileSync('git', ['-C', ROOT, 'rev-parse', '--short', 'HEAD']).toString().trim();
@@ -1532,8 +1549,9 @@ function emitVerdict(a, results, nCv, nExtra, sample = false, skippedCaches = []
     // Reduced coverage ANNOTATES (§∅): a cache the feature pass skipped is eligible and unexamined, so it is excluded by name, never dropped from the set.
     population: { checked: nCv, eligible: nCv + skippedCaches.length, excluded: skippedCaches.length },
     result: {
-      value: +best.kappa.toFixed(4),
-      ci95: best.ci.map((x) => +x.toFixed(4)),
+      value: unmeasured ? null : +best.kappa.toFixed(4),
+      valueReason: unmeasured,
+      ci95: best.ci.map((x) => (Number.isFinite(x) ? +x.toFixed(4) : null)),
       n: nCv,
       /* `n` counts the NIGHTS (Shrike 407 A3). The agreement rests on EPOCHS, so the count the
          matrix holds travels beside it, and a run that published none reads null with a reason. */
@@ -1542,7 +1560,7 @@ function emitVerdict(a, results, nCv, nExtra, sample = false, skippedCaches = []
       skippedCaches: { n: skippedCaches.length, reason: skippedCaches.length ? 'the feature pass marked these caches skipped, so no matrix exists to score' : null },
       label: `${a.cv} grouped ${a.folds || 5}-fold CV`,
       extraTraining: `${a.extra || 'none'}:${best.extra}/${nExtra}`,
-      curve: results.map((r) => ({ extra: r.extra, kappa: +r.kappa.toFixed(4) }))
+      curve: results.map((r) => ({ extra: r.extra, kappa: Number.isFinite(r.kappa) ? +r.kappa.toFixed(4) : null }))
     },
     evidence: ['tools/stage-lab.mjs', 'briefs/STAGE-LAB-2026-09-27-BRIEF.md'],
     producedBy: { tool: 'tools/stage-lab.mjs', commit, commitReason: commit ? undefined : sample ? '--verdict-sample: synthetic result, no code identity claimed' : 'git unavailable' }
@@ -1672,6 +1690,28 @@ async function selftest() {
     ok(noN.result.epochs === null && /NIGHTS alone/.test(noN.result.epochsReason), 'a run that published no epoch count reads null with a reason');
     const zero = emitVerdict({ blocks: 'spo2', cv: 'c', folds: 5 }, row({ epochs: 0 }), 5, 0, true);
     ok(zero.result.epochs === 0 && zero.result.epochsReason === null, 'CONTROL · a MEASURED zero reads 0, so the null arm reports absence alone');
+  }
+  /* Reviewer item 692: a run over nights with no scored epoch printed "kappa NaN [NaN, NaN]" as a
+     result. The line now states the cause, and the verdict names it as the reason. */
+  {
+    const z4 = Array.from({ length: 4 }, () => new Float64Array(4));
+    const rz = Core.kappaRead(z4);
+    ok(rz.kappa === null && rz.n === 0 && rz.reason === 'no scored epoch', 'a kappa over no scored epoch reads null with the cause');
+    const lineZ = kappaLine('extra - 0:', { k: NaN, why: rz.reason, ci: [NaN, NaN], M: z4, shift: NaN, shiftLabel: 'half-night-shift', tail: 'epochs 0' });
+    ok(lineZ === 'extra - 0: kappa not measured (no scored epoch)  epochs 0', `the eval line of an unscored run holds no figure (${lineZ})`);
+    const good = [Float64Array.from([20, 5]), Float64Array.from([10, 15])];
+    const lineG = kappaLine('x:', { k: Core.kappaRead(good).kappa, why: null, ci: [0.3, 0.5], M: good, shift: 0.1, shiftLabel: 'shift', tail: 'epochs 50' });
+    ok(lineG === 'x: kappa 0.400 [0.300, 0.500]  recall W/L/D/R 80%/60%  shift 0.100 (fires)  epochs 50', `CONTROL · a measured line keeps its figures (${lineG})`);
+    ok(recallText([Float64Array.from([3, 1]), Float64Array.from([0, 0])]) === '75%/-', 'a class with no reference epoch has no recall figure');
+    ok(kText(NaN) === 'not measured' && kCell(NaN) === 'n/m' && kText(0.5) === '0.500' && kCell(0.5) === '0.500', 'an absent kappa prints as words in a line and as n/m in a table cell');
+    const rowZ = { kappa: NaN, kappaReason: rz.reason, ci: [NaN, NaN], plantFires: false, extra: 0, epochs: 0 };
+    const vz = emitVerdict({ blocks: 'spo2', cv: 'c', folds: 5 }, [rowZ], 2, 0, true);
+    ok(
+      vz.status === 'UNKNOWN' && /no kappa was measured: no scored epoch/.test(vz.reason) && vz.result.value === null && vz.result.ci95.every((x) => x === null),
+      `a run with no kappa is UNKNOWN for that cause, with a null value (${vz.reason})`
+    );
+    const vm = emitVerdict({ blocks: 'spo2', cv: 'c', folds: 5 }, [rowZ, { kappa: 0.41, ci: [0.4, 0.42], plantFires: true, extra: 5, epochs: 100 }], 5, 0, true);
+    ok(vm.status === 'PASS' && vm.result.value === 0.41 && vm.result.curve[0].kappa === null, 'a first row with no kappa does not hide a measured row');
   }
   {
     /* ── THE LABEL PREDICATE (one rule, five kernels) ──────────────────────────────────────────
