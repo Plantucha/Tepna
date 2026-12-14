@@ -1109,3 +1109,28 @@ def test_an_UNREADABLE_subtree_does_not_end_the_walk_either(tmp_path):
     )
     assert got[0]["files"] is None and "EACCES" in got[0]["unreadable"]
     assert got[1] == {"name": "zzz_exposed", "files": 1, "bytes": 4}
+
+
+def test_a_mirrored_file_ends_no_pass_and_the_files_after_it_still_copy(tmp_path):
+    """`a.txt` is already mirrored at its size, so the pass skips it and goes on: `b.txt` copies, and the
+    night is marked because the pass saw every file."""
+    cap = str(tmp_path / "captures")
+    dest = str(tmp_path / "backup")
+    _night(cap, "2026-07-17", {"a.txt": "hello", "b.txt": "world"})
+    os.makedirs(os.path.join(dest, "2026-07-17"))
+    with open(os.path.join(dest, "2026-07-17", "a.txt"), "w") as f:
+        f.write("hello")
+    assert nightarchive.archive_night(cap, "2026-07-17", dest) == 1
+    assert os.path.exists(os.path.join(dest, "2026-07-17", "b.txt"))
+    assert os.path.exists(os.path.join(cap, "2026-07-17", nightarchive._MARKER))
+
+
+def test_a_custom_marker_is_excluded_from_the_copy_and_from_the_clean_pass_check(tmp_path):
+    """The marker the caller names, not the default one, is the file every enumeration leaves out. A
+    stale custom marker is not copied, and the clean pass re-marks the night (truncates the marker)."""
+    cap = str(tmp_path / "captures")
+    dest = str(tmp_path / "backup")
+    _night(cap, "2026-07-17", {"a.txt": "rows", "custom.done": "old"})
+    assert nightarchive.archive_night(cap, "2026-07-17", dest, marker="custom.done") == 1
+    assert not os.path.exists(os.path.join(dest, "2026-07-17", "custom.done"))
+    assert os.path.getsize(os.path.join(cap, "2026-07-17", "custom.done")) == 0, "the clean pass re-marks"

@@ -382,3 +382,16 @@ def test_the_records_AROUND_a_foreign_line_survive_it(tmp_path, capsys):
     recs = bv.read_records(str(p))
     assert [r["adapter"] for r in recs] == ["hci0", "hci1"], recs
     assert "(str)" in capsys.readouterr().err
+
+
+def test_the_blind_digest_reads_whole_with_two_radios_in_each_diagnosis():
+    """Each diagnosis line names its radios with ", " and the digest joins its lines with a bare newline.
+    One radio per diagnosis cannot see the separator, so two radios sit in each."""
+    stats = {
+        a: _blind(n) for a, n in (("hci0", 2), ("hci1", 3), ("hci2", 0), ("hci3", 0), ("hci4", None), ("hci5", None))
+    }
+    lines = bv.format_visibility(stats, "TARGET").split("\n")
+    assert lines[0] == "visibility of TARGET"
+    assert "  hci0, hci1 enumerate(s) other devices but never this one. That is a bluez" in lines
+    assert "  hci2, hci3 found no device at all, so this is no per-device wedge." in lines
+    assert "  hci4, hci5 reported no device count, so this digest cannot tell a" in lines
