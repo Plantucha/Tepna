@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="f67224c6d2bb" data-compute-hash="a411e424a86e"><head>
+<html lang="en" data-manifest-hash="7f16b274c2d5" data-compute-hash="25b3d2f035a5"><head>
 <!--
   Integrator.src.html — Tepna
   Copyright 2026 Michal Planicka
@@ -9,7 +9,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'self' (NOT 'none') — this bundle fetches committed LOCAL sample files; 'self' still blocks every REMOTE origin. object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-4sn4Sqq6q0OCwTNDDeHkwCXHqiOcvaV/8WwxOI4V5Kw=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-VDoxmtO55ZkYQh2RBkB0ausYcqUwtAdnRRNHqjZ/SR0=' 'sha256-eXotCo/mx8zeJj3Vtf19Fx0PDu7pZNvsRoPlwIOSwrE=' 'sha256-fGkqo1InzXusfon2RDMp9a98flNCFaw3TSbxCC/xJUA=' 'sha256-kNfsrD7pPGGYnK78rgGMyIPE9KcgfIY1AabNhN2/BTk=' 'sha256-ktSH18HYZa3oS/S2BE7jKxmcGkiYMmBNmHwTR9ntN1w=' 'sha256-lFm4N7ujg07TaoPwqhI1J8obonWEUzJf9ncRuB0et3M=' 'sha256-lj6RlamF+C+WLBPWt5mCKwigf+cxRkY7UgGTircbNQo=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-tCmOx5BuiIc/mlre75NnTYPjjzm8hjTOHxs9iunPPCQ=' 'sha256-vF+vpMQoNRQWcdgXhwbznCHKF3UqXw+Oqe5Ptn3xYb4=' 'sha256-ysGc2bbueRVOq7XduxfOdvoQ/Wa+gwCixOamR3owFd4=' 'sha256-z9OjHF6Ppt7iIsMfxZSWc3WdPQ1vU4HezDbd1ODkkSM='; connect-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-4sn4Sqq6q0OCwTNDDeHkwCXHqiOcvaV/8WwxOI4V5Kw=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-UlR9457XGvsXAZpYC/L5S5i/smKkywrIX7fIJ6ZNygk=' 'sha256-VDoxmtO55ZkYQh2RBkB0ausYcqUwtAdnRRNHqjZ/SR0=' 'sha256-eXotCo/mx8zeJj3Vtf19Fx0PDu7pZNvsRoPlwIOSwrE=' 'sha256-fGkqo1InzXusfon2RDMp9a98flNCFaw3TSbxCC/xJUA=' 'sha256-kNfsrD7pPGGYnK78rgGMyIPE9KcgfIY1AabNhN2/BTk=' 'sha256-ktSH18HYZa3oS/S2BE7jKxmcGkiYMmBNmHwTR9ntN1w=' 'sha256-lj6RlamF+C+WLBPWt5mCKwigf+cxRkY7UgGTircbNQo=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-tCmOx5BuiIc/mlre75NnTYPjjzm8hjTOHxs9iunPPCQ=' 'sha256-vF+vpMQoNRQWcdgXhwbznCHKF3UqXw+Oqe5Ptn3xYb4=' 'sha256-ysGc2bbueRVOq7XduxfOdvoQ/Wa+gwCixOamR3owFd4=' 'sha256-z9OjHF6Ppt7iIsMfxZSWc3WdPQ1vU4HezDbd1ODkkSM='; connect-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>Integrator · Fusion Layer · v3.11.0</title>
@@ -15344,7 +15344,7 @@ function hrAgreement(sources, opts) {
       var out = {};
       for (var i = 0; i < src.length; i++) {
         var st = src[i].stability || readDetectorStability(src[i].export || src[i]);
-        if (st && isFinite(st.slope)) out[src[i].node] = st;
+        if (st && Number.isFinite(st.slope)) out[src[i].node] = st;
       }
       return out;
     })(),
@@ -15396,7 +15396,7 @@ function readDetectorStability(nodeExport) {
   var v = nodeExport && nodeExport.validation;
   var s = v && v.stability;
   if (!s || typeof s !== 'object') return null;
-  if (!isFinite(s.slope)) return null; // the slope IS the verdict; without it there is nothing to say
+  if (!Number.isFinite(s.slope)) return null; // the slope IS the verdict; without it there is nothing to say (Number.isFinite: the global reads null as 0)
   var num = function (x) {
     return isFinite(x) ? x : null;
   };
@@ -15477,7 +15477,7 @@ function arrivalPairOffsets(devices, opts) {
        and the Verity's −34 — and passes BOTH. It has no oscillator. Only the delta-concentration test
        separates it, and it does so with no overlap (real ≤ 56.00 %, drawn ≥ 79.04 % over 381 files). */
     var dv = axisDrawnRead(d);
-    return d && d.ok === true && d.independent === true && dv.drawn === false && d.plausibleCrystal !== false && isFinite(d.offsetMs);
+    return d && d.ok === true && d.independent === true && dv.drawn === false && d.plausibleCrystal !== false && Number.isFinite(d.offsetMs); // Number.isFinite: the global reads an unmeasured null offset as 0
   });
   var refused = (devices || [])
     .filter(function (d) {
@@ -16727,7 +16727,7 @@ function runFusion(recs, opts) {
 
   // ── R3: TRUE overlap geometry, not a sum of pairwise overlaps. ────────────
   //   overlapUnionMin      = minutes covered by ANY CROSS-NODE pair (merged union — no double count)
-  //   intersectionMin      = minutes where every dated NODE has coverage (0 below 2 dated nodes)
+  //   intersectionMin      = minutes where every dated NODE has coverage (null below 2 dated nodes, or when a dated record has no end)
   //   intersectionSegments = how many separate stretches those minutes are (1 = one continuous stretch)
   //   pairwiseSumMin       = the OLD (mislabeled) number, kept only for transparency
   //   nodesExcluded        = dated nodes that overlap no OTHER node (e.g. GlucoDex 66 days off)
@@ -16772,8 +16772,11 @@ function runFusion(recs, opts) {
   }
   var intersectionMs = 0;
   if (interIvs) for (var ii = 0; ii < interIvs.length; ii++) intersectionMs += interIvs[ii][1] - interIvs[ii][0];
-  var intersectionMin = intersectionMs / 60000;
-  var intersectionSegments = interIvs ? interIvs.length : 0;
+  /* ∅ The intersection is computed only over two or more dated nodes that each declare their end. A dated
+     record with no declared end, or fewer than two dated nodes, leaves it never computed: null, never a
+     measured 0 minutes. `nodesEndUnknown` below names the end-unknown record. */
+  var intersectionMin = interIvs ? intersectionMs / 60000 : null;
+  var intersectionSegments = interIvs ? interIvs.length : null;
   /* ── ∅ M1 · "NO OVERLAP" IS A MEASUREMENT, AND AN UNKNOWN END IS NOT ONE (Tern #11745) ───────────
      `nodesExcluded` means "measured against every other node and shares no minute". A record whose end
      the input never declared was measured against nothing, so naming it here published an absence as a
@@ -17009,7 +17012,7 @@ function runFusion(recs, opts) {
       // overlapMin now = TRUE merged-union minutes (was: sum of pairwise — see R3)
       overlapMin: +(overlapUnionMs / 60000).toFixed(1),
       overlapUnionMin: +(overlapUnionMs / 60000).toFixed(1),
-      intersectionMin: +intersectionMin.toFixed(1),
+      intersectionMin: intersectionMin == null ? null : +intersectionMin.toFixed(1),
       intersectionSegments: intersectionSegments,
       pairwiseSumMin: +pairwiseSumMin.toFixed(1),
       samePairsExcluded: samePairsExcluded,

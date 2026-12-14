@@ -8932,7 +8932,7 @@ function hrAgreement(sources, opts) {
       var out = {};
       for (var i = 0; i < src.length; i++) {
         var st = src[i].stability || readDetectorStability(src[i].export || src[i]);
-        if (st && isFinite(st.slope)) out[src[i].node] = st;
+        if (st && Number.isFinite(st.slope)) out[src[i].node] = st;
       }
       return out;
     })(),
@@ -8984,7 +8984,7 @@ function readDetectorStability(nodeExport) {
   var v = nodeExport && nodeExport.validation;
   var s = v && v.stability;
   if (!s || typeof s !== 'object') return null;
-  if (!isFinite(s.slope)) return null; // the slope IS the verdict; without it there is nothing to say
+  if (!Number.isFinite(s.slope)) return null; // the slope IS the verdict; without it there is nothing to say (Number.isFinite: the global reads null as 0)
   var num = function (x) {
     return isFinite(x) ? x : null;
   };
@@ -9065,7 +9065,7 @@ function arrivalPairOffsets(devices, opts) {
        and the Verity's −34 — and passes BOTH. It has no oscillator. Only the delta-concentration test
        separates it, and it does so with no overlap (real ≤ 56.00 %, drawn ≥ 79.04 % over 381 files). */
     var dv = axisDrawnRead(d);
-    return d && d.ok === true && d.independent === true && dv.drawn === false && d.plausibleCrystal !== false && isFinite(d.offsetMs);
+    return d && d.ok === true && d.independent === true && dv.drawn === false && d.plausibleCrystal !== false && Number.isFinite(d.offsetMs); // Number.isFinite: the global reads an unmeasured null offset as 0
   });
   var refused = (devices || [])
     .filter(function (d) {
@@ -10315,7 +10315,7 @@ function runFusion(recs, opts) {
 
   // ── R3: TRUE overlap geometry, not a sum of pairwise overlaps. ────────────
   //   overlapUnionMin      = minutes covered by ANY CROSS-NODE pair (merged union — no double count)
-  //   intersectionMin      = minutes where every dated NODE has coverage (0 below 2 dated nodes)
+  //   intersectionMin      = minutes where every dated NODE has coverage (null below 2 dated nodes, or when a dated record has no end)
   //   intersectionSegments = how many separate stretches those minutes are (1 = one continuous stretch)
   //   pairwiseSumMin       = the OLD (mislabeled) number, kept only for transparency
   //   nodesExcluded        = dated nodes that overlap no OTHER node (e.g. GlucoDex 66 days off)
@@ -10360,8 +10360,11 @@ function runFusion(recs, opts) {
   }
   var intersectionMs = 0;
   if (interIvs) for (var ii = 0; ii < interIvs.length; ii++) intersectionMs += interIvs[ii][1] - interIvs[ii][0];
-  var intersectionMin = intersectionMs / 60000;
-  var intersectionSegments = interIvs ? interIvs.length : 0;
+  /* ∅ The intersection is computed only over two or more dated nodes that each declare their end. A dated
+     record with no declared end, or fewer than two dated nodes, leaves it never computed: null, never a
+     measured 0 minutes. `nodesEndUnknown` below names the end-unknown record. */
+  var intersectionMin = interIvs ? intersectionMs / 60000 : null;
+  var intersectionSegments = interIvs ? interIvs.length : null;
   /* ── ∅ M1 · "NO OVERLAP" IS A MEASUREMENT, AND AN UNKNOWN END IS NOT ONE (Tern #11745) ───────────
      `nodesExcluded` means "measured against every other node and shares no minute". A record whose end
      the input never declared was measured against nothing, so naming it here published an absence as a
@@ -10597,7 +10600,7 @@ function runFusion(recs, opts) {
       // overlapMin now = TRUE merged-union minutes (was: sum of pairwise — see R3)
       overlapMin: +(overlapUnionMs / 60000).toFixed(1),
       overlapUnionMin: +(overlapUnionMs / 60000).toFixed(1),
-      intersectionMin: +intersectionMin.toFixed(1),
+      intersectionMin: intersectionMin == null ? null : +intersectionMin.toFixed(1),
       intersectionSegments: intersectionSegments,
       pairwiseSumMin: +pairwiseSumMin.toFixed(1),
       samePairsExcluded: samePairsExcluded,
