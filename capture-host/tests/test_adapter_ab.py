@@ -204,3 +204,28 @@ def test_the_column_header_names_each_column_in_its_own_case():
     header = adapter_ab.render(adapter_ab.compare(a, b)).splitlines()[3]
     for cell in ("device", "rssi med A/B", "Δmed", "p10 A/B", "Δp10", "<-85dBm A/B", "recon/h A/B"):
         assert cell in header, f"the header lost the column {cell!r}: {header!r}"
+
+
+def _profile_with_timeline(tmp_path, monkeypatch, devices, tl_devices):
+    monkeypatch.setattr(timeline, "build", lambda night_dir, devs: {"devices": tl_devices})
+    base = dt.datetime(2026, 7, 26, 22, 0)
+    rows = [_row(base + dt.timedelta(seconds=30 * i), 1, -60) for i in range(3)]
+    return adapter_ab.night_profile(_link(tmp_path, "2026-07-26", rows, stamp="adapter=X hci=hci0"), devices)
+
+
+def test_a_nameless_device_keeps_the_coverage_the_timeline_measured(tmp_path, monkeypatch):
+    """The row of a nameless device sits under its address. The coverage lookup must still find the
+    timeline's entry for that device, not answer `{}` as if it held no stream."""
+    dev = [{"name": None, "device_id": "02849638", "address": "AA", "streams": []}]
+    tl = [{"name": None, "address": "AA", "streams": {"ecg": {"coverage_pct": 97.5}}}]
+    p = _profile_with_timeline(tmp_path, monkeypatch, dev, tl)
+    assert p["devices"]["AA"]["coverage_pct"] == {"ecg": 97.5}
+
+
+def test_coverage_is_null_when_the_timeline_holds_no_entry_and_empty_when_it_found_no_stream(tmp_path, monkeypatch):
+    """`{}` says "examined, no stream"; None says "not examined". The two must stay apart."""
+    p = _profile_with_timeline(tmp_path, monkeypatch, DEV, [])
+    assert p["devices"]["H10"]["coverage_pct"] is None
+    (tmp_path / "b").mkdir()
+    p = _profile_with_timeline(tmp_path / "b", monkeypatch, DEV, [{"name": "H10", "address": "AA", "streams": {}}])
+    assert p["devices"]["H10"]["coverage_pct"] == {}

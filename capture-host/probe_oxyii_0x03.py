@@ -304,6 +304,18 @@ def verdict_object(s: dict) -> dict:
             else "the ring returned no 0x03 records — an empty reply and a wrong request "
             "argument are indistinguishable, so nothing was decided",
         )
+    if s["replies_with_records"] < 2:  # one reply makes no pair, so no rate can exist
+        return VD.make(
+            gate=VERDICT_GATE,
+            status="UNDERPOWERED",
+            population=pop,
+            criterion=VERDICT_CRITERION,
+            result=result,
+            evidence=ev,
+            tool=tool,
+            reason=f"{s['replies_with_records']} reply with records, minimum 2: one reply makes no "
+            "interval, so this run measured no rate — run the probe longer",
+        )
     if r is None:
         return VD.make(
             gate=VERDICT_GATE,
@@ -350,6 +362,11 @@ def verdict(s: dict) -> list[str]:
         return [
             "VERDICT: the ring returned NO 0x03 records — worn? correct argument? See --arg.",
             "  An empty reply and a wrong request argument are indistinguishable here.",
+        ]
+    if s["replies_with_records"] < 2:  # one reply makes no pair, so no rate can exist
+        return [
+            "VERDICT: only one reply carried records — one reply makes no interval, so no rate.",
+            "  Run the probe longer (--seconds) and re-run; polling faster does not help here.",
         ]
     if r is None:
         return [

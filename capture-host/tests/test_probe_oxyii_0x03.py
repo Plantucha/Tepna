@@ -1189,3 +1189,30 @@ def test_run_sees_a_ring_whose_header_word_advances(monkeypatch):
     assert words == sorted(words) and words[-1] > 0, words
     assert res["summary"]["header_reading"] == "position"
     assert res["summary"]["header_nondecreasing"] is True
+
+
+def test_one_record_bearing_reply_is_reported_as_no_interval_not_as_saturation():
+    """One reply with records makes no pair, so no rate exists. That is a short run, not a reply at
+    the cap, and polling faster does not cure it."""
+    s = probe.summarise([{"t": 0.0, "count": 25, "markers": 0, "isolated": 0}])
+    assert s["replies_with_records"] == 1 and s.get("rate_unsaturated_hz") is None
+    v = probe.verdict_object(s)
+    assert v["status"] == "UNDERPOWERED"
+    assert v["reason"] == (
+        "1 reply with records, minimum 2: one reply makes no interval, so this run measured no rate "
+        "— run the probe longer"
+    )
+    assert probe.verdict(s) == [
+        "VERDICT: only one reply carried records — one reply makes no interval, so no rate.",
+        "  Run the probe longer (--seconds) and re-run; polling faster does not help here.",
+    ]
+
+
+def test_two_record_bearing_replies_both_at_the_cap_still_read_as_saturation():
+    """The boundary: two replies make a pair, so an absent rate means the pair touched the cap."""
+    s = probe.summarise(
+        [{"t": 0.0, "count": 250, "markers": 0, "isolated": 0}, {"t": 1.0, "count": 250, "markers": 0, "isolated": 0}]
+    )
+    assert s["replies_with_records"] == 2
+    assert probe.verdict_object(s)["reason"].startswith("0 unsaturated reply pairs, minimum 1: 2 of 2 replies")
+    assert probe.verdict(s)[0] == "VERDICT: no unsaturated interval — every usable pair had a reply at the cap."

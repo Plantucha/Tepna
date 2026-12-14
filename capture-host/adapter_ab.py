@@ -53,7 +53,11 @@ def night_profile(night_dir: str, devices: list[dict]) -> dict:
     tl = timeline.build(night_dir, devices)
     cover = {}
     for d in tl.get("devices") or []:
-        cover[d.get("name")] = {s: v.get("coverage_pct") for s, v in (d.get("streams") or {}).items()}
+        # Keyed by (address, name) as the timeline wrote them: the row below falls back to the address
+        # for a nameless device, so a name-keyed map would miss it and publish `{}` for "not looked at".
+        cover[(d.get("address"), d.get("name"))] = {
+            s: v.get("coverage_pct") for s, v in (d.get("streams") or {}).items()
+        }
 
     # `devices` is built in its own dict rather than through `out["devices"]`: `out` is genuinely
     # heterogeneous (str · list|None · dict), so its value type is `object`, and indexing an `object`
@@ -84,7 +88,9 @@ def night_profile(night_dir: str, devices: list[dict]) -> dict:
             "frac_below_85": round(sum(1 for r in rssi if r <= -85) / len(rssi), 3) if rssi else None,
             "connected_frac": round(sum(1 for c in conn if c) / len(conn), 3) if conn else None,
             "reconnects_per_h": round(edges / span_h, 2) if span_h > 0 else None,
-            "coverage_pct": cover.get(name) or {},
+            # None when the timeline holds no entry for this device; `{}` only when it examined the
+            # device and found no stream.
+            "coverage_pct": cover.get((d.get("address"), d.get("name"))),
         }
     return out
 
