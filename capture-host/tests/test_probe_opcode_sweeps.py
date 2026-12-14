@@ -309,7 +309,7 @@ async def _wrap(v):
 def test_pmd_status_of_a_missing_reply_is_no_response():
     assert pms.status_of(None)[1] == "no_response"
     assert pms.status_of(_ack(0x0D))[1] == "in_charger"
-    assert pms.status_of(b"\x00")[1] == "ok", "a bare reply falls back to its last byte"
+    assert pms.status_of(b"\x00")[1] == "malformed_reply", "a bare reply carries no status byte"
 
 
 def test_pmd_control_send_times_out_to_none(monkeypatch):
@@ -1267,3 +1267,53 @@ def test_pmd_the_READ_ops_are_exempt_from_the_state_change_abort(monkeypatch, op
     _patch_pmd_rec(monkeypatch, _Shifting())
     res = _run(pms.run("AA:BB", None, op, op, False, False))
     assert "aborted_at" not in res, res.get("aborted_at")
+
+
+def test_a_control_null_with_no_frame_after_the_control_is_refused():
+    """API sweep, 2026-12-13 — probe_oxyii_opcodes.py `learn_baseline`, the post-control sample.
+
+    The control command exists because a passive null cannot see a byte that commanding perturbs. If
+    no live frame answers after the control, the control null was never observed: keeping every
+    passively-stable byte rebuilds the passive-only null that produced the false findings. It must
+    refuse exactly as an empty passive sample does, so the sweep never runs behind it."""
+    # Two passive frames, the control (no reply), then silence: `after` is empty.
+    assert _run(oxs.learn_baseline(_Seq([b"\x10\x20", b"\x10\x20"]), n=2, gap=0)) == (None, [])
+    # Positive control: one frame after the control is enough to keep the null.
+    assert _run(oxs.learn_baseline(_Seq([b"\x10\x20", b"\x10\x20", None, b"\x10\x20"]), n=2, gap=0)) == (
+        b"\x10\x20",
+        [0, 1],
+    )
+
+
+def test_a_ring_that_goes_silent_after_the_control_is_not_swept(monkeypatch):
+    """API sweep, 2026-12-13 — probe_oxyii_opcodes.py `run` behind `learn_baseline`: no sweep opcode
+    is sent when the control null went unobserved."""
+
+    class _DarkAfterControl(_RingClient):
+        def __init__(self):
+            super().__init__()
+            self.dark = False
+
+        async def write_gatt_char(self, _c, data, response=False):
+            op = data[1]
+            if op == oxs.CONTROL_OP:
+                self.dark = True
+            if self.dark:
+                self.writes.append(op)
+                return
+            await super().write_gatt_char(_c, data, response)
+
+    c = _DarkAfterControl()
+    _patch_ring(monkeypatch, c)
+    res = _run(oxs.run("AA:BB", None, 0x20, 0x22, dry=False))
+    assert "detector_blind" in res and res["live_before"] is None
+    assert res["opcodes"] == {}
+    assert not set(c.writes) & {0x20, 0x21, 0x22}, "no opcode may be swept behind an unobserved null"
+
+
+def test_pmd_a_reply_that_is_not_an_ack_carries_no_status_and_none_is_borrowed():
+    """API sweep, 2026-12-13 — probe_pmd_opcodes.py `status_of`. An ACK is [0xF0, op, meas, status, …]; a frame
+    of any other shape holds no status. Its last byte read as one published 0x04 as "exists", 0x01 as "does
+    not exist" and 0x00 as a bare execution, for firmware that said nothing about the opcode."""
+    for frame in (b"\x04", b"\x01", b"\x00", bytes([0xF0, 0x05, 0x04]), bytes([0x10, 0x20, 0x30, 0x00])):
+        assert pms.status_of(frame) == (pmd.NO_ACK, "malformed_reply"), frame.hex()

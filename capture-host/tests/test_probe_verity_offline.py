@@ -740,3 +740,23 @@ def test_PLANT_an_unanswered_settings_query_is_published_beside_the_fixed_start(
     assert out["start_source"] == pmd.start_for_reply(pmd.ACC, b"\xf0\x01\x02\x00\x00")[1], (
         "an answered query is published as answered, never as no reply"
     )
+
+
+def test_an_unanswered_bond_query_gives_no_pairing_instruction(monkeypatch):
+    """API sweep, 2026-12-13 — probe_verity_offline.py `run`, the connect-failure diagnosis. `_is_bonded` is
+    None when bluetoothctl cannot be asked; that unknown must not read as "not bonded — pair it first"
+    beside the `bonded: null` it publishes."""
+
+    class _Refuses:
+        async def __aenter__(self):
+            raise probe.BleakError("Device with address AA:BB was not found.")
+
+        async def __aexit__(self, *a):
+            return False
+
+    _install(monkeypatch, _Refuses(), found=False)
+    monkeypatch.setattr(probe, "_is_bonded", _bonded_says(None))
+    out = _run(probe.run("AA:BB", None, pmd.ACC, force=False, seconds=1))
+    assert out["bonded"] is None
+    assert "UNKNOWN" in out["diagnosis"]
+    assert "pair it first" not in out["diagnosis"] and "POWERED OFF" not in out["diagnosis"]

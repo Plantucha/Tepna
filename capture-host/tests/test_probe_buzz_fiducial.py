@@ -467,7 +467,7 @@ def test_each_captured_row_carries_its_own_back_timed_utc_stamp_in_time_order(tm
     epochs = [_stamp_epoch(s) for s in stamps]
     assert epochs == sorted(epochs), "the capture is written in host-clock order"
     assert all(995.0 <= e <= 1010.0 for e in epochs), (f"{min(epochs)}..{max(epochs)}", stamps[0])
-    assert all(ln.split(";")[1] == "0" for ln in lines[1:]), "no device stamp is fabricated for a 0x05 buffer"
+    assert all(ln.split(";")[1] == "" for ln in lines[1:]), "no device stamp is fabricated for a 0x05 buffer"
 
 
 # ── the 0x03 pleth leg: back-timing at the measured ADC rate ───────────────────────────────────────
@@ -813,3 +813,26 @@ def test_the_rtc_push_settles_before_the_first_poll(tmp_path, monkeypatch):
     _install(monkeypatch, ring)
     _run(probe.main("MAC", 1.0, 2.0, str(tmp_path / "b.txt"), sync=True))
     assert ring.sleeps == [0.3, 0.3, 0.3, 0.2, 0.2, 0.2, 0.2]
+
+
+def test_the_ppg2w_file_writes_the_absent_device_clock_blank_never_0(tmp_path):
+    """API sweep, 2026-12-13 — probe_buzz_fiducial.py `write_ppg2w_file`, the sensor-timestamp field.
+
+    The ring's raw 0x05 buffer carries no device clock; these rows are back-timed from host arrival.
+    A literal 0 in `sensor timestamp [ns]` is an in-range value for a ns counter, so a reader cannot
+    tell it from a device clock that read zero. The daemon's own PPG2W writer leaves the field BLANK
+    for this stream, and the probe's file, written in that column format, must do the same."""
+    path = str(tmp_path / "b.txt")
+    probe.write_ppg2w_file(path, back_time([(1, 2, 3)], 100.0))
+    lines = open(path).read().splitlines()
+    assert lines[0] == "Phone timestamp;sensor timestamp [ns];channel 0;channel 1;motion"
+    assert lines[1] == "1970-01-01T00:01:40.000;;1;2;3"
+    assert lines[1].split(";")[1] == "", "an unmeasured device clock is absent, never 0"
+
+
+def test_the_ppg2w_file_writes_the_host_milliseconds_truncated_to_three_digits(tmp_path):
+    path = str(tmp_path / "ms.txt")
+    probe.write_ppg2w_file(path, [(100.5, 1, 2, 3), (100.9995, 4, 5, 6)])
+    lines = open(path).read().splitlines()
+    assert lines[1] == "1970-01-01T00:01:40.500;;1;2;3"
+    assert lines[2] == "1970-01-01T00:01:40.999;;4;5;6"  # truncated, never rounded up to a fourth digit

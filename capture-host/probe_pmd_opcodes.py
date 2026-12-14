@@ -97,7 +97,10 @@ def status_of(reply) -> tuple[int, str]:
     """A control-point ACK is [0xF0, op, meas|0xff, status, …]."""
     if reply is None:
         return pmd.NO_ACK, "no_response"
-    code = reply[3] if len(reply) > 3 and reply[0] == 0xF0 else (reply[-1] if reply else pmd.NO_ACK)
+    if len(reply) <= 3 or reply[0] != 0xF0:
+        # A frame of any other shape carries no status byte; its last byte is not one (CLAUDE.md §∅).
+        return pmd.NO_ACK, "malformed_reply"
+    code = reply[3]
     return code, pmd.CTRL_STATUS.get(code, f"unknown_{code:#04x}")
 
 

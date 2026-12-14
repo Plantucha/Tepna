@@ -172,6 +172,10 @@ async def learn_baseline(r, n: int = BASELINE_N, gap: float | None = None):
     # byte proves nothing.
     await r.send(CONTROL_OP)
     after = await _sample(r, n, gap)
+    if not after:
+        # No frame after the control: the control null was never observed, so keeping the passive
+        # `stable` list would rebuild the passive-only null above. Refuse, as for an empty `before`.
+        return None, []
     for f in after:
         stable = [i for i in stable if i < len(f) and f[i] == before[-1][i]]
     frames = before + after
