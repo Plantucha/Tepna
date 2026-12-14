@@ -24,7 +24,7 @@
       "dex-escape.js": "f0d38619047a",
       "oxydex-util.js": "9b2280a2b304",
       "oxydex-profile.js": "f5eb30997e7c",
-      "oxydex-dsp.js": "83cfa0cef736"
+      "oxydex-dsp.js": "9317cfb10568"
     },
     "pulse": {
       "synth-gen.js": "fe16031df86b",
@@ -858,11 +858,18 @@
       "old": "01935992f1de",
       "new": "83cfa0cef736",
       "reason": "API-sweep batch B1 stops four OxyDex metrics reading an absent second as a measured value. The paper-scale re-run held 233 tx / 239 flat."
+    },
+    {
+      "date": "2026-12-14",
+      "file": "oxydex-dsp.js",
+      "old": "83cfa0cef736",
+      "new": "9317cfb10568",
+      "reason": "API-sweep batch B2 makes computeHypoxicDose refuse when no SpO2 second carries a measurement. The paper-scale re-run held 233 tx / 239 flat."
     }
   ],
-  "measuredAt": "2026-12-14T09:53:17.792Z",
+  "measuredAt": "2026-12-14T11:58:28.890Z",
   "producedBy": {
     "tool": "tools/treatment-response-yield-pin.mjs",
-    "commit": "b2c36436b"
+    "commit": "082dd05e1"
   }
 }
