@@ -530,9 +530,8 @@ def test_the_journal_window_is_the_night_minus_6h_to_plus_30h_and_a_trailing_sla
     _stream(str(odd / "Polar_H10_0284_20260920220000_ECG.txt"), ())
     seen.clear()
     loss_audit.audit_night(str(odd), DEV, journal=lambda keys, since, until: seen.append((since, until)) or [])
-    ((since, until),) = seen
-    assert (since.hour, since.minute, since.second, since.microsecond) == (18, 0, 0, 0)
-    assert until - since == dt.timedelta(hours=36)
+    # an undated night has NO window — the journal is never asked (Clock Contract §2.6: never now)
+    assert seen == []
 
 
 def test_the_journal_is_asked_for_the_name_alone_or_the_name_and_the_address(tmp_path):
@@ -3182,16 +3181,11 @@ def test_a_FOLDER_THAT_IS_NOT_A_DATE_anchors_the_window_at_MIDNIGHT(tmp_path, mo
         seen["since"], seen["until"] = since, until
         return []
 
-    loss_audit.audit_night(str(nodate), [], journal=lambda *a, **k: [], clock_events=_spy)
-    assert seen, "clock_events must be called with the window"
-    since, until = seen["since"], seen["until"]
-    # the anchor is midnight, so −6 h lands at 18:00 the previous day and +30 h at 06:00 the next
-    assert (since.minute, since.second, since.microsecond) == (0, 0, 0), (
-        f"the day anchor must sit on midnight, not on the minute the audit ran: since={since}"
-    )
-    assert (until.minute, until.second, until.microsecond) == (0, 0, 0), f"until={until}"
-    assert since == dt.datetime(2026, 10, 10, 18, 0, 0), since
-    assert until == dt.datetime(2026, 10, 12, 6, 0, 0), until
+    a = loss_audit.audit_night(str(nodate), [], journal=lambda *a, **k: [], clock_events=_spy)
+    # API-sweep finding loss-audit-now-anchor (board #15499): the now() fallback is GONE (Clock Contract §2.6). Under a
+    # frozen awkward wall clock the window is not built at all, so nothing can depend on when it ran.
+    assert seen == {}, f"an undated folder must not be given a window from the wall clock: {seen}"
+    assert a["clock_events"] is None and a["journal"] == loss_audit.NO_ANCHOR
 
 
 # ───────── THE JOURNAL'S SHAPE (residue 2026-09-23-a-journal-that-is-almost-entirely-one-line-is-reported-by-nothing)
@@ -5786,3 +5780,40 @@ def test_the_unreadable_and_unmeasured_reasons_join_their_names_with_a_comma_and
     }
     o = loss_audit.night_verdict(span, night_dir="/n", commit="abc1234")
     assert "S1, S2" in o["reason"]
+
+
+def test_a_night_name_that_is_not_a_date_reads_NO_journal_and_says_so_never_anchoring_to_now(tmp_path):
+    """API-sweep finding loss-audit-now-anchor (board #15499). A folder name that is not a date used to anchor the
+    journal window to TODAY's midnight, so clock events, job spans, journal shape, probe declarations,
+    stall attribution and every gap's cause came from a window the data never named. With no anchor no
+    reader is called, every journal-derived field is null / "unavailable", and the reason is named."""
+    odd = tmp_path / "captures" / "not-a-date"
+    odd.mkdir(parents=True)
+    _stream(str(odd / "Polar_H10_0284_20260920220000_ECG.txt"), ((200, 320),))
+    # the sampler's own file needs no window, so its half still answers for an undated night
+    (odd / loss_audit.STALLS_FILE).write_text('{"lag_ms": 612.0}\n', encoding="utf-8")
+    calls = []
+
+    def rec(tag, value):
+        return lambda *a: calls.append(tag) or value
+
+    a = loss_audit.audit_night(
+        str(odd),
+        DEV,
+        journal=rec("journal", []),
+        clock_events=rec("clock_events", []),
+        job_spans=rec("job_spans", []),
+        journal_shape_of=rec("journal_shape", {"lines": 0}),
+        probe_armed=rec("probe_armed", []),
+        stall_attr=rec("stall_attr", {"callback_watch": {}, "stall_sampler": {}}),
+    )
+    assert calls == []
+    assert a["journal"].startswith("unavailable") and "not a date" in a["journal"]
+    assert a["clock_events"] is None and a["clock_events_source"] == "unavailable"
+    assert a["job_spans"] is None and a["journal_shape"] is None
+    assert a["probe_armed"] is None and a["probe_armed_source"] == "unavailable"
+    assert a["stall_attribution"]["callback_watch"]["armed"] is None
+    sampler = a["stall_attribution"]["stall_sampler"]
+    assert (sampler["present"], sampler["rows"], sampler["armed"]) == (True, 1, True), sampler
+    gaps = a["devices"]["Polar H10 0284"]["gaps"]
+    assert gaps and {g["cause"] for g in gaps} == {"unattributed (no journal)"}

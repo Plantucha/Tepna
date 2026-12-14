@@ -2481,6 +2481,11 @@ def _device_keys(devices: list[dict]) -> list[str]:
     return out
 
 
+# The named reason a night whose folder name is not a date carries in `journal`. Starts with
+# "unavailable" so every reader that keys on that prefix (solid_night_inputs) treats it as unread.
+NO_ANCHOR = "unavailable — night name is not a date, so there is no journal window (never anchored to now)"
+
+
 def audit_night(
     night_dir: str,
     devices: list[dict],
@@ -2495,12 +2500,27 @@ def audit_night(
     """The LOSS-AUDIT.json body: per device, the primary stream's gaps by cause, span, and whether the
     device's own evidence says it was worn that night."""
     night = os.path.basename(night_dir.rstrip("/"))
+    day: _dt.datetime | None
     try:
         day = _dt.datetime.strptime(night, "%Y-%m-%d")
     except ValueError:
-        day = _dt.datetime.now().replace(hour=0, minute=0, second=0, microsecond=0)
-    since, until = day - _dt.timedelta(hours=6), day + _dt.timedelta(hours=30)
-    out: dict = {"night": night, "devices": {}, "journal": "read"}
+        day = None
+    since = until = None
+    if day is None:
+        # ∅ NO ANCHOR, NO WINDOW (Clock Contract §2.6/§4). The window used to fall back to TODAY's
+        # midnight, so every journal-derived field below described a span the night never had. With no
+        # date the journal is not read at all: each reader's own "unavailable" shape is written instead.
+        def _unread(*_a):
+            return None
+
+        journal = clock_events = job_spans = journal_shape_of = probe_armed = _unread
+
+        def stall_attr(_since, _until, nd):
+            return stall_attribution(None, nd)
+
+    else:
+        since, until = day - _dt.timedelta(hours=6), day + _dt.timedelta(hours=30)
+    out: dict = {"night": night, "devices": {}, "journal": "read" if day else NO_ANCHOR}
     # SOLID-NIGHT §A5's record set, read ONCE for the night and written beside it. `journal: "read"` above
     # is a status; this is the evidence. `None` (journalctl unavailable) is kept DISTINCT from `[]` (read,
     # and no clock event happened) — the tripwire may fire only over the second, and collapsing them is
@@ -2647,7 +2667,7 @@ def audit_night(
         gaps = [(r["at"], r["s"]) for r in recs]
         address = str(d.get("address") or "")
         ev = journal((name, address) if address else name, since, until)
-        if ev is None:
+        if ev is None and day is not None:
             out["journal"] = "unavailable — every gap is unattributed"
         detail = attribute_gaps_detail(gaps, ev, js)
         # THE RING'S OWN FRAMES OUTRANK `unattributed`, and nothing else. A gap with a journal line keeps
