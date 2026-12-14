@@ -2051,6 +2051,32 @@ def test_therapy_end_sink_stops_on_flow_FROZEN_outside_eps():
     assert ev.is_set(), "flow frozen at one value for the hold must end the stream"
 
 
+def test_therapy_end_sink_times_the_hold_at_the_observed_rate_not_the_requested_one():
+    """open() gets the REQUESTED 25 Hz. A batch reporting 20 ms runs at 50 Hz, so 2 s is 100 samples;
+    one reporting 80 ms runs at 12.5 Hz, so 2 s is 25 samples."""
+    fast = CS.TherapyEndSink(asyncio.Event(), flow_eps=0.5, hold_s=2.0)
+    fast.open(CS.BRP_CHANNELS, 25.0)
+    fast.on_batch({"channels": {"PatientFlow": [0.0] * 99}, "interval_ms": 20})
+    assert fast.fired is False, "99 samples at 50 Hz is 1.98 s, under the hold"
+    fast.on_batch({"channels": {"PatientFlow": [0.0]}, "interval_ms": 20})
+    assert fast.fired is True
+    slow = CS.TherapyEndSink(asyncio.Event(), flow_eps=0.5, hold_s=2.0)
+    slow.open(CS.BRP_CHANNELS, 25.0)
+    slow.on_batch({"channels": {"PatientFlow": [0.0] * 25}, "interval_ms": 80})
+    assert slow.fired is True, "25 samples at 12.5 Hz is the full 2 s hold"
+
+
+@pytest.mark.parametrize("iv", [None, 0, -40, True, float("inf"), float("nan"), "40"])
+def test_therapy_end_sink_keeps_its_rate_when_a_batch_reports_no_usable_interval(iv):
+    # A zero or infinite interval would set a zero rate, and a zero rate fires on the first quiet sample.
+    s = CS.TherapyEndSink(asyncio.Event(), flow_eps=0.5, hold_s=2.0)
+    s.open(CS.BRP_CHANNELS, 25.0)
+    s.on_batch({"channels": {"PatientFlow": [0.0] * 49}, "interval_ms": iv})
+    assert s.fired is False
+    s.on_batch({"channels": {"PatientFlow": [0.0]}, "interval_ms": iv})
+    assert s.fired is True
+
+
 def test_therapy_end_sink_frozen_run_SHORTER_than_the_hold_does_not_stop():
     ev = asyncio.Event()
     s = CS.TherapyEndSink(ev, flow_eps=0.10, hold_s=120.0)
