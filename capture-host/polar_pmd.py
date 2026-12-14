@@ -569,8 +569,8 @@ def build_start(meas: int, settings: dict[int, list[int]], prefer: int | None = 
 @dataclass
 class Sample:
     phone: _dt.datetime  # host arrival time for THIS sample (local civil), back-timed within the frame
-    sensor_ns: int  # Polar ns (since 2000-01-01) for this sample
-    t_ms: float  # PSL "timestamp [ms]" = sensor_ns / 1e6
+    sensor_ns: int | None  # Polar ns (since 2000-01-01) for this sample; None = no device time
+    t_ms: float | None  # PSL "timestamp [ms]" = sensor_ns / 1e6; None with sensor_ns
     values: tuple  # ecg:(uv,) | acc/gyro/mag:(x,y,z) | ppg:(c0,c1,c2,ambient) | ppi:(hr,pp_ms,err_ms,flags)
 
 
@@ -860,6 +860,8 @@ def decode_frame(
 
     if scale is None:
         scale = axis_scale(meas)
+    # §∅: a zero stamp on a NO_SAMPLE_TIME_BY_DESIGN stream is the vendor's "missing", not 2000-01-01.
+    no_time = meas in NO_SAMPLE_TIME_BY_DESIGN and last_ns == 0
     for i, vals in enumerate(raw):
         back = 0 if ppi else (n - 1 - i)
         # Subtract an INTEGER offset — never pull last_ns through float arithmetic. Polar ns-since-2000
@@ -875,8 +877,8 @@ def decode_frame(
         out.append(
             Sample(
                 phone=arrival - _dt.timedelta(seconds=back * step_ns / 1e9),
-                sensor_ns=sns,
-                t_ms=sns / 1e6,
+                sensor_ns=None if no_time else sns,
+                t_ms=None if no_time else sns / 1e6,
                 values=vals,
             )
         )

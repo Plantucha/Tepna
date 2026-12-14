@@ -1407,3 +1407,23 @@ def test_a_cap_of_exactly_one_frame_survives_both_layers():
 
 def test_the_environment_cap_tolerates_the_padding_a_unit_file_leaves():
     assert pmd.probe_knobs({}, {"PMD_FRAME_PROBE_N": " 9 "})[1] == 9
+
+
+def test_a_PPI_frame_with_a_zero_stamp_carries_no_sample_time():
+    """API sweep, 2026-12-13 — polar_pmd.py `decode_frame`, the per-sample stamp (`sns`).
+
+    PPI is in NO_SAMPLE_TIME_BY_DESIGN: the vendor says its sample time "is either zero or it is
+    missing", and the SDK reads the stamp only when it is non-zero. A zero stamp written through is an
+    in-range instant (2000-01-01), so every beat reads as dated. It must come back absent (None)."""
+    payload = bytes([60, 0xE8, 0x03, 5, 0, 0x02])  # hr 60, pp 1000 ms, err 5 ms, flags 0x02
+    arr = _dt.datetime(2026, 7, 16, 3, 0, 0)
+    meas, s = pmd.decode_frame(_pmd_header(pmd.PPI, 0, 0x00) + payload, arr)
+    assert meas == pmd.PPI and len(s) == 1
+    assert s[0].sensor_ns is None and s[0].t_ms is None, "an absent device time is None, never 0"
+    assert s[0].values == (60, 1000, 5, 0x02) and s[0].phone == arr, "the beat itself is kept"
+    # Positive control: a NON-zero PPI stamp is the frame's own stamp and still passes through, and a
+    # zero stamp on a stream that is not in the set is left to its own readers (capture's `_ns_col`).
+    _m, s2 = pmd.decode_frame(_pmd_header(pmd.PPI, 7_000_000_000, 0x00) + payload, arr)
+    assert (s2[0].sensor_ns, s2[0].t_ms) == (7_000_000_000, 7_000.0)
+    _m, s3 = pmd.decode_frame(_pmd_header(pmd.ECG, 0, 0x00) + bytes(3), arr, fs=130)
+    assert (s3[0].sensor_ns, s3[0].t_ms) == (0, 0.0)
