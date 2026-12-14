@@ -51,6 +51,42 @@ for (let t = 0; t < g.T; t++) {
 }
 pass++;
 
+// ── a half-precision export: the vectors come from the weights the file holds (reviewer item 836) ──
+/* tools/seqnet-export.py rounds the model itself, before the export and before the vector pass. The pair
+   below is a seeded random net (ch 8, kin 4, T 16) from that tool. Before the fix the vectors of a
+   half-precision export came from the unrounded model: the same run on a ch 64 net missed this band
+   (worst tap 1.4e-3). */
+const isHalf = (v) => {
+  if (v === 0) return true;
+  const e = Math.floor(Math.log2(Math.abs(v)));
+  return e <= 15 && Number.isInteger(v / 2 ** (Math.max(e, -14) - 10));
+};
+const allHalf = (file) => Object.values(file.layers).every((l) => l.data.every(isHalf));
+const w16Bytes = readFileSync(join(HERE, 'fixtures/seqnet/random-ch8-fp16-weights.json'));
+const w16 = JSON.parse(w16Bytes.toString('utf8'));
+const model16 = loadWeights(w16);
+const g16 = JSON.parse(readFileSync(join(HERE, 'fixtures/seqnet/random-ch8-fp16-golden.json'), 'utf8'));
+const r16 = seqnetForward(model16, flat(g16.x), g16.T, { taps: true });
+for (const [name, got, want] of [
+  ['stem', r16.taps.stem, flat(g16.stem)],
+  ['block0', r16.taps.block0, flat(g16.block0)],
+  ['blocks', r16.taps.blocks, flat(g16.blocks)],
+  ['gru', r16.hidden, flat(g16.gru)],
+  ['logits', r16.logits, flat(g16.logits)],
+  ['proba', r16.proba, flat(g16.proba)]
+]) {
+  const d = maxAbs(got, want);
+  ok(got.length === want.length && d < 1e-4, `half precision ${name}: max |Δ| ${d} over ${got.length} values (band 1e-4)`);
+}
+ok(model16.arch.ch === 8 && model16.meta.fp16 === true && allHalf(w16), 'the half-precision fixture holds float16 values only');
+ok(!allHalf(JSON.parse(readFileSync(join(HERE, 'fixtures/seqnet/random-ch16-weights.json'), 'utf8'))), 'control: the full-precision fixture holds a value that is not a float16 value');
+ok(g16.export.weightsSha256 === createHash('sha256').update(w16Bytes).digest('hex'), 'the vector set names its weights file by hash');
+ok(g16.export.fp16 === true && g16.export.seed === 5 && g16.export.random === true, 'the vector set names its seed and its precision');
+ok(
+  /^[0-9a-f]{64}$/.test(w16.meta.export.trainerSha256) && w16.meta.export.trainerSha256 === g16.export.trainerSha256 && typeof w16.meta.export.torch === 'string',
+  'both files name the trainer module by hash, and the weights file names the torch version'
+);
+
 // ── a wrong input width is a refusal, never a silent reshape ───────────────────────────────────
 let threw = false;
 try {
