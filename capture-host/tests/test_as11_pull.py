@@ -595,24 +595,19 @@ def test_stream_raises_on_a_partially_rejected_id_rather_than_streaming_a_subset
         )
 
 
-def test_an_ACK_THAT_REPORTS_NO_dataIds_LIST_is_not_a_rejection():
-    """The real AirSense 11 always echoes `dataIds` (hardware-confirmed 2026-08-23, the shape above), so
-    this is the defensive half: an ack carrying a streamId and no list at all means nothing was refused,
-    and the stream proceeds. Pins the `[]` default — a mutant reading `None` there turns the absent key
-    into `TypeError: 'NoneType' object is not iterable` and kills the generator on a stream the device
-    accepted."""
-    dev = FakeAS11(
-        [
-            _enc({"id": _START_ID, "result": {"streamId": 1}}),
-            _stream_data({"PatientFlow": [0.25]}),
-        ]
-    )
-    batches = _run(
-        _collect(
-            P.stream(dev.write, dev.recv_frame, _seal, _unseal, ["PatientFlow"], start_id=_START_ID, max_batches=1)
+@pytest.mark.parametrize("result", [{"streamId": 1}, {"streamId": 1, "dataIds": None}, {"streamId": 1, "dataIds": {}}])
+def test_an_ACK_THAT_REPORTS_NO_dataIds_LIST_is_a_refusal(result):
+    """API sweep, 2026-12-13 — as11_pull.py, `stream`'s StartStream check. The real AirSense 11 always
+    echoes `dataIds` (hardware-confirmed 2026-08-23, the shape above). An ack with no list confirms
+    nothing, so it cannot read as "every requested id valid": it used to default to `[]`, find nothing
+    rejected and stream on. It raises, and no batch is yielded."""
+    dev = FakeAS11([_enc({"id": _START_ID, "result": result}), _stream_data({"PatientFlow": [0.25]})])
+    with pytest.raises(P.As11Error, match="no dataIds list"):
+        _run(
+            _collect(
+                P.stream(dev.write, dev.recv_frame, _seal, _unseal, ["PatientFlow"], start_id=_START_ID, max_batches=1)
+            )
         )
-    )
-    assert batches[0]["channels"] == {"PatientFlow": [0.25]}
 
 
 def test_stream_skips_a_non_streamdata_notification():

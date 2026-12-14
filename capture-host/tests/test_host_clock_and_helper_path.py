@@ -216,6 +216,19 @@ def test_read_state_never_raises_on_a_hostile_blob(monkeypatch):
     assert st["stratum"] is None and st["packet_count"] is None and st["jitter_us"] is None
 
 
+def test_a_systemd_Stratum_nobody_could_read_is_holdover_never_the_trusted_unreported_arm(monkeypatch):
+    """The systemd half of `stratum_unparsed`, beside the chrony half. A Stratum line timesyncd printed
+    and this reader could not read is not a stratum that was never reported, so it is not trusted."""
+    _fake_run(
+        monkeypatch,
+        show="NTP=yes\nNTPSynchronized=yes\n",
+        timesync="NTPMessage={ Leap=0, Stratum=notanumber }\n",
+    )
+    st = _run(hc.read_state())
+    assert st["time_source"] != "chrony" and st["stratum"] is None, st
+    assert st["stratum_unparsed"] is True and st["trust"] == "holdover" and st["absolute_ok"] is False, st
+
+
 def test_run_returns_127_rather_than_raising_for_a_missing_binary():
     rc, out = _run(hc._run("definitely-not-a-real-binary-xyz"))
     assert rc == 127 and out == ""
@@ -772,3 +785,48 @@ def test_the_btmon_helper_is_registered_in_the_one_place_that_gates_grants():
     import helper_path as hp
 
     assert "tepna-btmon.sh" in hp.SUDO_HELPERS
+
+
+# API sweep, 2026-12-13 — host_clock.parse_chrony_tracking / read_state / classify. chrony's Stratum 0 (no
+# usable source) and a Stratum line nobody could read both reached classify() as a bare None stratum on the
+# chrony path, which is the trusted "synchronised; stratum not yet reported" arm — the benefit of the doubt
+# reserved for a number that was never reported. Only the leap-status line stood between them and trust.
+
+
+def _chrony_box(tracking):
+    async def fake(*args, timeout=4.0):
+        if "show-timesync" in args:
+            return 0, ""
+        if args[0] == "chronyc":
+            return 0, tracking
+        return 0, "NTP=yes\nNTPSynchronized=yes\n"
+
+    return fake
+
+
+def test_chrony_stratum_zero_with_a_normal_leap_status_is_holdover_not_trusted(monkeypatch):
+    monkeypatch.setattr(
+        hc, "_run", _chrony_box("Reference ID    : 00000000 ()\nStratum         : 0\nLeap status     : Normal\n")
+    )
+    st = _run(hc.read_state())
+    assert st["time_source"] == "chrony" and st["synchronized"] is True, st
+    assert st["stratum"] is None and st["host_stratum"] == 0, "absent server stratum, verbatim host stratum"
+    assert st["trust"] == "holdover" and st["absolute_ok"] is False, st
+    assert "no usable source" in st["reason"], st["reason"]
+
+
+def test_chrony_stratum_line_that_cannot_be_read_is_holdover_not_trusted(monkeypatch):
+    ch = hc.parse_chrony_tracking("Stratum         : n/a\nLeap status     : Normal\n")
+    assert "stratum" not in ch and ch["stratum_unparsed"] is True, ch
+    monkeypatch.setattr(hc, "_run", _chrony_box("Stratum         : n/a\nLeap status     : Normal\n"))
+    st = _run(hc.read_state())
+    assert st["time_source"] == "chrony" and st["stratum_unparsed"] is True, st
+    assert st["trust"] == "holdover" and st["absolute_ok"] is False, st
+    assert "parse" in st["reason"], st["reason"]
+
+
+def test_a_chrony_box_that_reports_no_stratum_line_still_gets_the_benefit_of_the_doubt(monkeypatch):
+    monkeypatch.setattr(hc, "_run", _chrony_box("Leap status     : Normal\n"))
+    st = _run(hc.read_state())
+    assert st["time_source"] == "chrony" and st["stratum_unparsed"] is False, st
+    assert st["trust"] == "disciplined" and "not yet reported" in st["reason"], st

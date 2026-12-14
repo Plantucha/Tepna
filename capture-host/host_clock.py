@@ -126,6 +126,10 @@ def parse_chrony_tracking(blob: str) -> dict:
         # chrony reports Stratum 0 with a null Reference ID when it has no usable source at all.
         res["stratum"] = None if n <= 0 else max(1, n - 1)
         res["host_stratum"] = n  # kept verbatim: the normalisation above must stay auditable
+    elif out.get("Stratum"):  # values arrive stripped (the loop above), so a blank line is ""
+        # A Stratum line chrony printed and this reader could not read: distinct from an absent one, so
+        # classify() grades it holdover instead of the trusted "not yet reported" arm.
+        res["stratum_unparsed"] = True
     m = _CHRONY_REFID_RE.match(out.get("Reference ID", ""))
     if m:
         refid, name = m.group(1), (m.group(2) or "").strip()
@@ -227,6 +231,15 @@ def classify(state: dict) -> dict:
             "trust": "holdover",
             "absolute_ok": False,
             "reason": "NTP reported a stratum we could not parse — absolute time unverified",
+        }
+    # chrony's Stratum 0 means NO usable source. Its server stratum is None (there is no server), so the
+    # verbatim host stratum is the evidence, and a None stratum here must not take the benefit of the doubt.
+    hs = state.get("host_stratum")
+    if hs is not None and hs <= 0:
+        return {
+            "trust": "holdover",
+            "absolute_ok": False,
+            "reason": f"chrony reports host stratum {hs} — no usable source, absolute time unverified",
         }
     st = state.get("stratum")
     if st is None:
@@ -468,7 +481,9 @@ async def read_state() -> dict:
         ),
         # True == systemd gave us a Stratum we could not read. Distinct from a missing one; classify()
         # treats it as holdover rather than inheriting the trusted "not yet reported" branch.
-        "stratum_unparsed": bool((_raw_stratum or "").strip()) and _stratum_num is None,
+        "stratum_unparsed": bool(ch.get("stratum_unparsed"))
+        if time_source == "chrony"
+        else bool(_raw_stratum) and _stratum_num is None,  # parse_ntp_message strips each value
         # `Reference=PPS` means the upstream is a pulse-per-second reference clock — i.e. that server is
         # itself GPS/atomic-disciplined. Worth recording: it is the difference between "some NTP box"
         # and a real stratum-1. chrony reports the same idea as its decoded Reference ID.
