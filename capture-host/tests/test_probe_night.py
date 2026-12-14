@@ -245,7 +245,7 @@ def test_the_audit_writes_the_record_beside_the_night_and_names_its_source(tmp_p
     """The verdict side keeps no journal and journald rotates, so the night must stay answerable from
     its own files — the same reason `clock_events` is written there."""
     out = _la.audit_night(
-        str(tmp_path),
+        str(tmp_path / "2026-10-13"),  # a DATED night: an undated one has no journal window at all
         [],
         journal=lambda *a, **k: [],
         clock_events=lambda *a, **k: [],
@@ -279,15 +279,17 @@ def test_write_night_forwards_the_reader_so_the_record_reaches_the_file(tmp_path
         seen["window"] = (since, until)
         return []
 
+    night = tmp_path / "2026-10-13"  # a DATED night: an undated one has no journal window at all
+    night.mkdir()
     _la.write_night(
-        str(tmp_path),
+        str(night),
         [],
         journal=lambda *a, **k: [],
         clock_events=lambda *a, **k: [],
         journal_shape_of=lambda *a, **k: None,
         probe_armed=probe_armed,
     )
-    with open(os.path.join(str(tmp_path), _la.AUDIT_NAME), encoding="utf-8") as fh:
+    with open(os.path.join(str(night), _la.AUDIT_NAME), encoding="utf-8") as fh:
         assert json.load(fh)["probe_armed"] == []
     assert "window" in seen, "the audit asked for the window rather than being handed one"
 
