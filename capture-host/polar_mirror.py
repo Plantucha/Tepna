@@ -78,6 +78,12 @@ def ensure_trusted(address: str) -> str:
 
 async def walk(fs, path, out, depth=0, max_depth=6):
     if depth > max_depth:
+        # Not entered is not enumerated: record it beside a failed or cut listing, so `unlisted` and
+        # the INCOMPLETE warning count this subtree as missing instead of reading as a complete mirror.
+        out["errors"][path] = (
+            f"list: depth limit {max_depth} reached — not enumerated; anything below this path is "
+            "MISSING from this mirror"
+        )
         return
     try:
         entries, truncated = await asyncio.wait_for(fs.list_dir_ex(path), LIST_TIMEOUT)
