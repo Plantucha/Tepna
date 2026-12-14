@@ -340,3 +340,22 @@ def test_the_flags_hold_their_exact_values(monkeypatch, tmp_path):
     assert devcaps._PERSISTED is False
     devcaps.reset()
     assert devcaps._PATH is None
+
+
+def test_PLANT_an_unmeasured_value_handed_to_the_writer_stays_unmeasured(tmp_path):
+    """API sweep, 2026-12-13 — `devcaps.record`. A caller that hands the writer `None` (nobody measured)
+    must not get a persisted `False` (measured: does not support). After that collapse `get` answers
+    False for a unit nobody looked at, and the unit is never probed. Nothing that is not a real bool is
+    coerced into one: it is refused, and an earlier measurement still stands."""
+    p = str(tmp_path / "d.json")
+    devcaps.configure(p)
+    devcaps.record("AA:BB", "contact_bit", None, source="probe")
+    assert devcaps.get("AA:BB", "contact_bit") is None
+    assert devcaps.source("AA:BB", "contact_bit") is None
+    assert not os.path.exists(p), "an unmeasured value must not reach the record file"
+    devcaps.record("AA:BB", "contact_bit", "no", source="probe")
+    assert devcaps.get("AA:BB", "contact_bit") is None, "a truthy non-bool is not a measured True"
+    devcaps.record("AA:BB", "contact_bit", False, source="probe")
+    devcaps.record("AA:BB", "contact_bit", None, source="probe")
+    assert devcaps.get("AA:BB", "contact_bit") is False, "a later None does not erase a measurement"
+    assert json.load(open(p))["AA:BB"]["contact_bit"] == {"value": False, "source": "probe"}

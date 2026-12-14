@@ -8,6 +8,7 @@ it. Owner ruling 2026-10-25: a push at 20 %, a push plus an email at 10 %, and a
 Device names here are synthetic."""
 
 import asyncio
+import calendar
 import datetime as dt
 import json
 import logging
@@ -644,8 +645,25 @@ def test_api_battery_serves_caches_and_never_500s_on_a_reader_fault(tmp_path, mo
 def test_hour_ms_accepts_every_last_valid_field_and_refuses_one_past_it():
     f = battery_history._hour_ms
     assert f("2026-12-31T23:59:59.000") == 1798758000000, "December 31st, 23:59 is a real stamp"
-    for bad in ("2026-13-01T00:00", "2026-01-32T00:00", "2026-01-01T24:00", "2026-01-01T00:60"):
+    for bad in ("2026-13-01T00:00", "2026-01-32T00:00", "2026-01-01T24:01", "2026-01-01T25:00", "2026-01-01T00:60"):
         assert f(bad) is None, bad
+
+
+def test_hour_ms_checks_the_real_calendar_day_and_takes_iso_end_of_day():
+    """API sweep, 2026-12-13 — battery_history.py, `_hour_ms`. The day was checked against 1–31 only,
+    so `2026-02-30` rolled onto 2 March through `calendar.timegm` and landed in a fabricated hour
+    bucket. The bare `h <= 23` guard also refused ISO `24:00`, the one legal overflow (Clock Contract
+    §2.7), which is 00:00 of the next day."""
+    f = battery_history._hour_ms
+    for bad in ("2026-02-29T03:10", "2026-02-30T03:10", "2026-04-31T00:00", "2100-02-29T00:00"):
+        assert f(bad) is None, bad
+    assert f("2028-02-29T03:10") == calendar.timegm((2028, 2, 29, 3, 0, 0)) * 1000, "a leap day is real"
+    assert f("2026-01-31T24:00") == calendar.timegm((2026, 2, 1, 0, 0, 0)) * 1000
+    assert f("2026-12-31T24:00") == calendar.timegm((2027, 1, 1, 0, 0, 0)) * 1000
+    assert f("2026-12-31T24:00:00.000") == calendar.timegm((2027, 1, 1, 0, 0, 0)) * 1000, "zero seconds"
+    for past_end in ("2026-01-31T24:00:30", "2026-01-31T24:00:00.5", "2026-01-31T24:00:01.000"):
+        assert f(past_end) is None, f"{past_end} lies past the end of the day, a 25th hour"
+    assert f("2026-01-31T23:00:30.5") == calendar.timegm((2026, 1, 31, 23, 0, 0)) * 1000, "seconds stay legal"
 
 
 def test_pct_keeps_both_ends_of_the_scale_and_nothing_beyond():

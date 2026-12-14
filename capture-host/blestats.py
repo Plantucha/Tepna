@@ -146,7 +146,8 @@ def snapshot() -> dict:
         keys = set(_ATTEMPTS) | set(_SUCCESSES) | {(op, dev) for op, dev, _cls in _FAILURES}
         ops = {}
         for op, dev in sorted(keys):
-            counted = (op, dev) in _ATTEMPTS or (op, dev) in _SUCCESSES
+            # The denominator store alone: `ok()` without `attempt()` wrote no attempts to read as 0.
+            counted = (op, dev) in _ATTEMPTS
             ops[f"{op}/{dev}"] = {
                 "attempts": attempts(op, dev) if counted else None,
                 "successes": successes(op, dev) if counted else None,

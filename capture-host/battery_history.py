@@ -17,7 +17,7 @@ import re
 
 DAYS = 7
 _NIGHT = re.compile(r"^\d{4}-\d{2}-\d{2}$")
-_STAMP = re.compile(r"^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})")
+_STAMP = re.compile(r"^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2})(?:\.(\d+))?)?")
 _DAY_MS = 86_400_000
 
 
@@ -26,8 +26,14 @@ def _hour_ms(stamp: str) -> int | None:
     m = _STAMP.match(stamp)
     if not m:
         return None
-    y, mo, d, h, mi = (int(g) for g in m.groups())
-    if not (1 <= mo <= 12 and 1 <= d <= 31 and h <= 23 and mi <= 59):
+    y, mo, d, h, mi = (int(g) for g in m.groups()[:5])
+    # A REAL calendar day, because `timegm` rolls an impossible one (02-30 → 03-02) onto a wrong hour.
+    # The one legal overflow is ISO 24:00:00 exactly, which `timegm` turns into 00:00 of the next day
+    # (§2.7). Seconds or a fraction past it make the stamp a 25th hour, so 24:00:30 is refused.
+    if not (1 <= mo <= 12 and 1 <= d <= calendar.monthrange(y, mo)[1] and mi <= 59):
+        return None
+    end_of_day = h == 24 and mi == 0 and (m.group(6) or "00") == "00" and not (m.group(7) or "").strip("0")
+    if not (h <= 23 or end_of_day):
         return None
     return calendar.timegm((y, mo, d, h, 0, 0)) * 1000
 
