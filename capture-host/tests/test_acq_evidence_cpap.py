@@ -1511,3 +1511,22 @@ def test_the_REAL_live_record_cannot_reach_COMPLETE_while_a_loss_category_is_unw
     ev2 = cpap.assemble_live(_facts(), counters=c.summary(), stopped_cleanly=True)
     assert ev2.completeness == ae.COMPLETE and ev2.provenance["unmeasured_loss"] == []
     assert ev2.transport_gaps == 0, "every half counted, and none happened — which is what 0 may say"
+
+
+def test_an_ABSENT_stalls_count_is_named_even_when_the_coverage_list_is_empty():
+    """API sweep, 2026-12-13 — acq_evidence_cpap.py, the `unmeasured_loss` block. `stalls` joins the
+    loss sum because GapCounters keeps it out of `total_lost`, so an absent `stalls` must be named the
+    way an absent `sink_errors` is. With the coverage list empty, nothing else names it, and a clean
+    stop over 0/0 used to stamp COMPLETE without anything measuring stalls."""
+    for c in (_counters(stalls=None), {k: v for k, v in _counters().items() if k != "stalls"}):
+        ev = cpap.assemble_live(_facts(), counters=c, stopped_cleanly=True)
+        assert ev.completeness == ae.UNKNOWN, "an unmeasured stall count is absence, not a measured zero"
+        assert ev.provenance["unmeasured_loss"] == ["stalls"], ev.provenance["unmeasured_loss"]
+
+
+def test_an_ABSENT_stalls_count_already_named_by_the_coverage_list_is_named_once():
+    """The bound for the check above: when `lost_coverage_missing` already names `stalls`, the list
+    carries it once, not twice."""
+    c = _counters(stalls=None, lost_coverage_missing=["overflow", "stalls"])
+    ev = cpap.assemble_live(_facts(), counters=c, stopped_cleanly=True)
+    assert ev.provenance["unmeasured_loss"] == ["overflow", "stalls"]

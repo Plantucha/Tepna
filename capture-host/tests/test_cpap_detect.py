@@ -281,10 +281,32 @@ def test_a_Leak_read_carrying_no_usable_number_is_UNSERVED_never_VALID():
 
 def test_a_non_dict_result_is_UNSERVED_and_does_not_raise():
     """A partial read degrades to a partial observation — the rule `extract_fields` already keeps."""
-    assert D.extract_leak(None) == (None, D.LEAK_UNSERVED)
     assert D.extract_leak("Leak") == (None, D.LEAK_UNSERVED)
 
 
 def test_the_three_leak_states_are_distinct_words():
     """They land in one column, so two of them sharing a spelling would merge two readings."""
     assert len({D.LEAK_VALID, D.LEAK_REFUSED, D.LEAK_UNSERVED}) == 3
+
+
+# --- a day past the month's real length (API sweep, 2026-12-13 · cpap_detect.parse_use_marker) ---
+
+
+def test_a_day_past_the_real_length_of_its_month_is_None_never_rolled_into_the_next_month():
+    """`calendar.timegm` rolls 2026-02-31 onto March 3. The Clock Contract asks for a real calendar day."""
+    assert D.parse_use_marker("2026-02-31T00:00:00") is None
+    assert D.parse_use_marker("2026-02-29T00:00:00Z") is None  # 2026 is not a leap year
+    assert D.parse_use_marker("2026-04-31T00:00:00Z") is None
+    assert D.parse_use_marker("2028-02-29T00:00:00Z") is not None  # 2028 is
+    assert D.parse_use_marker("2026-01-31T00:00:00Z") is not None
+
+
+# --- a failed read is no reading (API sweep, 2026-12-13 · cpap_detect.extract_leak) ----------
+
+
+def test_a_Leak_read_that_never_returned_is_the_BLANK_state_never_UNSERVED():
+    """`None` is this module's failed-read convention (`build_observation` reads it as unreachable).
+    §∅: an unmeasured validity is the blank state None, never `unserved`, which says the read
+    returned carrying no number."""
+    assert D.extract_leak(None) == (None, None)
+    assert D.extract_leak({}) == (None, D.LEAK_UNSERVED), "a returned dict without Leak stays UNSERVED"
