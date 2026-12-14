@@ -46,6 +46,7 @@ CONTRACT
 from __future__ import annotations
 
 import json
+import math
 import os
 import time
 
@@ -71,6 +72,12 @@ THERAPY_STATUS = "UsageEvents-TherapyStatusEvents"
 # merely brackets it.
 WITNESS_START_FALLBACK = ("TherapyStart", "MaskOn")
 WITNESS_STOP_FALLBACK = ("TherapyStop", "MaskOff")
+
+
+def _finite_number(value) -> bool:
+    """A real, finite number. A JSON decoder yields NaN and Infinity by default, and neither is a value
+    the device measured, so the row carries None (absence) and the sidecar keeps the raw text."""
+    return isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value)
 
 
 def parse_event_notification(params, host_epoch: float) -> list[dict]:
@@ -100,7 +107,7 @@ def parse_event_notification(params, host_epoch: float) -> list[dict]:
                 "host_epoch": host_epoch,
                 "data_id": data_id,
                 "event": name if isinstance(name, str) else None,
-                "value": value if isinstance(value, (int, float)) and not isinstance(value, bool) else None,
+                "value": value if _finite_number(value) else None,
                 "report_time": rt if isinstance(rt, str) else None,
             }
         )
@@ -151,7 +158,9 @@ class EventRecorder:
         self.notifications += 1
         self.rows.extend(rows)
         for r in rows:
-            if r["data_id"] == ZLE and r["value"] is not None:
+            if r["data_id"] == ZLE and r["value"] is not None and r["value"] == int(r["value"]):
+                # _ZLE is a whole-number level. A fractional value is no level the device can hold, and
+                # int() would truncate 0.5 to 0 and record a falling edge the device never reported.
                 self._note_zle(int(r["value"]), now, r["report_time"])
             elif r["data_id"] == THERAPY_STATUS and r["event"] is not None:
                 self._note_status(r["event"], now)
