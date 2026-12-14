@@ -8109,6 +8109,9 @@
         if (v < base - 1) auc += base - v;
       }
     }
+    /* ∅ no measured SpO2 second ⇒ no dose and no rate: the rate fell back to 0 and read
+       'Low (<60/hr)', which computeKarvonenZones scored as a measured load. Refuse like the n < 60 arm. */
+    if (nMeasured === 0) return null;
     var durationHr = nMeasured / 3600;
     return {
       hd94: +hd94.toFixed(0),

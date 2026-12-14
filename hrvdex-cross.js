@@ -492,7 +492,7 @@
         nodeVersion: '1.0',
         unit: 'recording',
         items: list,
-        t0Of: (r) => (r && isFinite(r._tMs) ? r._tMs : null),
+        t0Of: (r) => (r && typeof r._tMs === 'number' && isFinite(r._tMs) ? r._tMs : null),
         /* HQ-1 (Tern batch 203, 252 F2) — A ROW THAT STATES NO BEAT COUNT HAS NO MEASURED WEIGHT. The
            rule answered 1 for every row, so a row with no count weighed as one full reading. A row
            that states `_beats` keeps 1. A row that states none answers null, and the envelope marks

@@ -8605,6 +8605,8 @@
            reach the same place approximately (#2461). The counter ALREADY spans a dropout — measured
            7042-17875 nominal steps per hole — so adding `_ecgDeadMsBefore` on top of it would count
            the night twice. That is why the fold lives in the fallback branch and nowhere else. */
+        /* ∅ No parsed stamp, no wall clock: `null + devMs` would read as a 1970 instant. */
+        if (t0Ms == null) return null;
         var devMs = devMsAt(i);
         if (devMs == null) devMs = i * _ecgMsPerSample + _ecgDeadMsBefore(i);
         return t0Ms + devMs + (_ecgCorrAt ? _ecgCorrAt(devMs) : 0);
