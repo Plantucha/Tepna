@@ -104,6 +104,12 @@ def read() -> dict:
         out.update(parse(ctypes.string_at(buf, size.value).decode(errors="replace")))
         if out["arenas"] is None:
             out["reason"] = "pymalloc stats: no arena block in the text"
+        else:
+            # Every absent figure carries a reason: a null beside `reason: None` is indistinguishable
+            # from a figure the allocator did not print.
+            absent = [k for k in ("held", "live") if out[k] is None]
+            if absent:
+                out["reason"] = "pymalloc stats: no " + " or ".join(absent) + " figure in the text"
         return out
     except Exception as e:  # noqa: BLE001 — an instrument never takes the status loop down
         out["reason"] = f"pymalloc stats call failed: {type(e).__name__}"

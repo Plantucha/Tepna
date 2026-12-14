@@ -261,3 +261,21 @@ def test_an_unmeasured_allocator_prints_null_and_its_reason():
 
 def test_a_caller_that_passes_none_gets_no_segment():
     assert "pymalloc" not in capture.mem_log_line(SNAP)
+
+
+@pytest.mark.parametrize(
+    ("drop", "reason"),
+    [
+        ("# bytes in allocated blocks", "pymalloc stats: no live figure in the text"),
+        ("Total ", "pymalloc stats: no held figure in the text"),
+        (("# bytes in allocated blocks", "Total "), "pymalloc stats: no held or live figure in the text"),
+    ],
+)
+def test_an_absent_figure_beside_an_arena_block_carries_a_reason(monkeypatch, drop, reason):
+    """API sweep, 2026-12-13, capture-host/pymalloc_stats.py:105. A null figure beside `reason: None`
+    reads the same as a figure the allocator did not print."""
+    drops = (drop,) if isinstance(drop, str) else drop
+    text = "".join(ln for ln in TEXT.splitlines(True) if not ln.startswith(drops))
+    _fake(monkeypatch, _Lib(text=text))
+    out = pymalloc_stats.read()
+    assert out["arenas"] == 6 and out["reason"] == reason, out
