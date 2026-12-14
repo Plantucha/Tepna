@@ -19,6 +19,8 @@ import {
   harmonizeSpo2Covered,
   kappa,
   kappaN,
+  kappaRead,
+  bootstrapKappa,
   matrixTotal,
   meanN,
   nightFeatures,
@@ -233,6 +235,18 @@ ok(MOTION_BIT_G === 0.02, `MOTION_BIT_G is 0.02 g (got ${MOTION_BIT_G})`);
   const big = M.map((r) => Float64Array.from(r, (v) => v * 10));
   ok(Math.abs(kappa(big) - kappa(M)) < 1e-12, 'a tenfold matrix holds the identical kappa');
   ok(kappaN(big).n === 200 && kappaN(M).n === 20, `only the count separates them (${kappaN(big).n} vs ${kappaN(M).n})`);
+  /* Reviewer item 692: a kappa over nothing is an absence with a cause, never a figure. */
+  const rz = kappaRead(zero);
+  ok(rz.kappa === null && rz.n === 0 && rz.reason === 'no scored epoch', 'kappaRead over a zero total reads null and names the cause');
+  const one = [Float64Array.from([0, 0]), Float64Array.from([0, 5])];
+  const r1 = kappaRead(one);
+  ok(r1.kappa === null && r1.n === 5 && /one class only/.test(r1.reason), 'kappaRead over one class reads null with the count and the cause');
+  const rg = kappaRead(M);
+  ok(rg.kappa === kappa(M) && rg.n === 20 && rg.reason === null, 'CONTROL · kappaRead over a scored matrix agrees with kappa and gives no reason');
+  const bz = bootstrapKappa([zero, zero], 50);
+  ok(Number.isNaN(bz[0]) && Number.isNaN(bz[1]), 'a bootstrap over nights with no scored epoch has no interval');
+  const bm = bootstrapKappa([M, zero, zero, zero], 200);
+  ok(Number.isFinite(bm[0]) && Number.isFinite(bm[1]) && Math.abs(bm[0] - kappa(M)) < 1e-12, 'an unscored night does not move the interval of the scored night');
 }
 
 // ── the sample counts ride beside the columns, never inside them ────────────────────────────────────
