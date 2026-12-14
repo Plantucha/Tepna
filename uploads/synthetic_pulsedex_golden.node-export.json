@@ -67,7 +67,7 @@
     "mode": "spot",
     "modeLabel": "⏱ Spot reading",
     "longRecording": false,
-    "windows": 0,
+    "windows": null,
     "beats": 1800,
     "hrvReason": null,
     "coveragePct": 100,

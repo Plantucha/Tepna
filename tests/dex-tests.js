@@ -96310,7 +96310,8 @@
       /* A record with no analysable window carries NO field, rather than an empty array a consumer
            would read as "measured, and flat". */
       var short = pdBuildNodeExport(pdComputeResult(parseRRInput(rrText(60))));
-      T.eq('a record with no analysable window carries no `timeseries` key at all', JSON.stringify([short.recording.windows, short.timeseries === undefined]), '[0,true]');
+      /* API sweep F040 — no window pass ran, so the count is absent too (null), never 0. */
+      T.eq('a record with no analysable window carries no `timeseries` key at all, and no window count', JSON.stringify([short.recording.windows, short.timeseries === undefined]), '[null,true]');
       // ── 🔴 THE DEFECT'S OWN LEG: the fusion layer, with the control that reproduces the row ───
       if (typeof env.adaptEnvelopeNode === 'function') {
         /* The adapter answers with a LIST of recs (or a `{recs}` carrier), never one rec — the same
@@ -171913,6 +171914,73 @@
       var g = CX.compareChannel({ t0Ms: 1000000, fs: 25, values: Wl }, { t0Ms: 1000000, fs: 25, values: W });
       T.ok('CONTROL · a varying pair still determines its fine lag', g.ok === true && typeof g.appliedLagSec === 'number' && Math.abs(g.appliedLagSec - 3 / 25) < 1e-9, 'lag=' + g.appliedLagSec);
       T.ok('CONTROL · a determined lag adds no reason key', g.ok === true && !('appliedLagReason' in g), 'keys=' + Object.keys(g).join(','));
+    });
+
+    /* ∅ API sweep B6, Shrike item 1101 (F035–F040) — six PulseDex values that an empty population
+       or a blank cell turned into a measured number. Each leg names the smallest input Shrike gave,
+       and each has a control where the population is present. */
+    group('PulseDex ∅ — an empty population or a blank cell is unknown, not 0 (API sweep B6)', 'pulsedex-dsp · absence · known-answer', function (T) {
+      var P = (env.PulseDex && env.PulseDex._bare) || null;
+      if (!P || typeof P.pdComputeResult !== 'function') {
+        T.skip('the PulseDex DSP executes in this lane', 'env.PulseDex absent');
+        return;
+      }
+      // F037 — NN50 over no read pair.
+      T.eq('F037 · two intervals with the one pair straddling a removal count no NN50', P.nn50c([800, 900], P._pdBreakMask(2, [1])), null);
+      T.eq('F037 · …and one interval has no pair at all', P.nn50c([800], null), null);
+      T.eq('F037 · CONTROL · a read pair over 50 ms counts 1', P.nn50c([800, 900], null), 1);
+      T.eq('F037 · CONTROL · a read pair under 50 ms is a measured 0', P.nn50c([800, 820], null), 0);
+      // F038 — the corrected census reads the READ pairs only.
+      T.eq('F038 · a straddled pair over a written value is not a corrected read pair', P._pdPairs([800, 820, 1000], P._pdBreakMask(3, [1]), Uint8Array.from([0, 1, 0])), {
+        pairs: 1,
+        straddling: 1,
+        corrected: 1
+      });
+      var _c3 = P._pdPairs([800, 820, 1000], P._pdBreakMask(3, [1, 2]), Uint8Array.from([0, 1, 0]));
+      T.ok('F038 · the census never exceeds the read pairs', _c3.corrected <= _c3.pairs, JSON.stringify(_c3));
+      // F039 — a series with no band power has no band fraction.
+      var flat = [];
+      for (var i = 0; i < 120; i++) flat.push(1000);
+      T.eq('F039 · 120 identical intervals carry no power, so no PB index', P.periodicBreathingIndex(flat), null);
+      var wave = [];
+      for (var j = 0; j < 240; j++) wave.push(1000 + 60 * Math.sin((2 * Math.PI * j) / 30));
+      var pbw = P.periodicBreathingIndex(wave);
+      T.ok('F039 · CONTROL · a varying series still reads a fraction in [0, 1]', pbw && typeof pbw.frac === 'number' && pbw.frac >= 0 && pbw.frac <= 1, JSON.stringify(pbw));
+      // F036 — SD1/SD2 refuse on their own input.
+      var v = [];
+      for (var k = 0; k < 12; k++) v.push(1000 + (k % 5) * 20 - 40);
+      var one = P.pdComputeResult({ intervals: v, removedBefore: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10] });
+      T.ok(
+        'F036 · ANTI-VACUITY · one read pair keeps rMSSD, so no record-level refusal fired',
+        one && one.rmssd != null && one.hrvReason == null,
+        'rmssd=' + (one && one.rmssd) + ' reason=' + (one && one.hrvReason)
+      );
+      T.eq('F036 · …and SDSD has fewer than two differences', one.sdsd == null, true);
+      T.eq('F036 · so SD1 is absent, never 0', one.sd1, null);
+      T.eq('F036 · …and SD2 is absent, never sdnn·√2', one.sd2, null);
+      var some = P.pdComputeResult({ intervals: v, removedBefore: [2, 4, 6, 8, 10] });
+      T.ok(
+        'F036 · CONTROL · with read differences the pair is measured',
+        some && typeof some.sd1 === 'number' && some.sd1 > 0 && typeof some.sd2 === 'number',
+        JSON.stringify(some && [some.sd1, some.sd2])
+      );
+      // F040 — no window pass, no window count.
+      var r0 = P.pdComputeResult({ intervals: v });
+      T.eq('F040 · ANTI-VACUITY · a 12-interval record runs no window pass', r0.windows, null);
+      var ex = P.pdBuildNodeExport(r0, { provenance: null, kernel: null });
+      T.eq('F040 · the export reads no window count, never 0', ex.recording.windows, null);
+      T.eq('F040 · …in step with hrv.time.epochs', ex.hrv && ex.hrv.time ? ex.hrv.time.epochs : 'no hrv.time', null);
+      // F035 — a blank sidecar cell is absent.
+      var hdr = 'phone_ts;idx;device_step_ms;phone_delta_ms;residual_ms;host_offset_ms;at_rel_ms\n';
+      var sc = P.parsePdSeams(hdr + '2026-06-12 22:00:00;3;;7.7;;0;\n2026-06-12 22:05:00;4;240000.0;7.7;0;0;12\n');
+      var r1 = sc.rows[0],
+        r2 = sc.rows[1];
+      T.ok('F035 · ANTI-VACUITY · both rows parse', sc.rows.length === 2, 'rows=' + sc.rows.length);
+      T.eq('F035 · a blank device cell is no device step, never 0 ms', r1.deviceStepMs, null);
+      T.eq('F035 · …and blank residual and offset cells stay absent', [r1.residualMs, r1.atRelMs], [null, null]);
+      T.eq('F035 · …while a written 0 stays a measured 0', r1.hostOffsetMs, 0);
+      T.eq('F035 · …and the row with no device step is not decidable', r1.decidable, false);
+      T.eq('F035 · CONTROL · a written device step reads as written', [r2.deviceStepMs, r2.residualMs, r2.decidable], [240000, 0, true]);
     });
 
     /* Selection already happened at declaration time (see group() above) — a group that

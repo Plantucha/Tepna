@@ -32,7 +32,7 @@
       "kernel-constants.js": "0050ad3f9dc7",
       "clock.js": "14cfe2fde372",
       "clock-seam.js": "2f0de1c7c5c7",
-      "pulsedex-dsp.js": "792f328b0720"
+      "pulsedex-dsp.js": "cfd2dc0f6679"
     }
   },
   "yield": {
@@ -865,11 +865,18 @@
       "old": "83cfa0cef736",
       "new": "9317cfb10568",
       "reason": "API-sweep batch B2 makes computeHypoxicDose refuse when no SpO2 second carries a measurement. The paper-scale re-run held 233 tx / 239 flat."
+    },
+    {
+      "date": "2026-12-14",
+      "file": "pulsedex-dsp.js",
+      "old": "792f328b0720",
+      "new": "cfd2dc0f6679",
+      "reason": "API sweep B6 (F035-F040): empty populations and blank seam cells read null, never 0. The paper-scale rerun holds 233 tx / 239 flat, so the counts did not move."
     }
   ],
-  "measuredAt": "2026-12-14T11:58:28.890Z",
+  "measuredAt": "2026-12-14T20:58:13.523Z",
   "producedBy": {
     "tool": "tools/treatment-response-yield-pin.mjs",
-    "commit": "082dd05e1"
+    "commit": "1907ed265"
   }
 }
