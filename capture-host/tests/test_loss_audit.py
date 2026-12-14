@@ -5817,3 +5817,59 @@ def test_a_night_name_that_is_not_a_date_reads_NO_journal_and_says_so_never_anch
     assert (sampler["present"], sampler["rows"], sampler["armed"]) == (True, 1, True), sampler
     gaps = a["devices"]["Polar H10 0284"]["gaps"]
     assert gaps and {g["cause"] for g in gaps} == {"unattributed (no journal)"}
+
+
+# ───────── #7802's diff-scoped run mutated audit_night WHOLE and found these sites unobserved. Each test
+# names the survivors it kills.
+
+
+def test_PLANT_an_undated_folder_keeps_its_whole_name_as_the_night(tmp_path):
+    # kills: rstrip("/") → rstrip("XX/XX"), which also strips a trailing X from the folder name
+    odd = tmp_path / "captures" / "spare-X"
+    odd.mkdir(parents=True)
+    a = loss_audit.audit_night(str(odd) + "/", [], journal=lambda *a: [])
+    assert a["night"] == "spare-X", a["night"]
+
+
+def test_PLANT_a_model_with_no_primary_stream_names_why_under_reason(tmp_path):
+    # kills: the "reason" key → "XXreasonXX" / "REASON"
+    a = loss_audit.audit_night(_night(tmp_path), [{"name": "Muse", "model": "Athena"}], journal=lambda *a: [])
+    assert a["devices"]["Muse"] == {"primary": None, "reason": "no primary stream known for model 'Athena'"}
+
+
+def test_PLANT_an_unreadable_fragment_is_listed_under_files_by_its_name(tmp_path, monkeypatch):
+    # kills: the "file" key of an unreadable fragment → "XXfileXX" / "FILE"
+    d = _night(tmp_path, holes=())
+    bad = "Polar_H10_0284_20260920230000_ECG.txt"
+    _stream(os.path.join(d, bad), ())
+    real = loss_audit.stream_scan
+
+    def scan(path, *a, **k):
+        if os.path.basename(path) == bad:
+            raise OSError(5, "Input/output error")
+        return real(path, *a, **k)
+
+    monkeypatch.setattr(loss_audit, "stream_scan", scan)
+    dev = loss_audit.audit_night(d, DEV, journal=lambda *a: [])["devices"]["Polar H10 0284"]
+    listed = [e for e in dev["files"] if "reason" in e]
+    assert listed == [{"file": bad, "reason": "unreadable: OSError(5, 'Input/output error')"}], dev["files"]
+
+
+def test_PLANT_a_ring_stream_with_its_own_counter_asks_no_signal_witness(tmp_path):
+    """The witness answers only for a ring stream whose own axis cannot. A ring file that carries the
+    device counter, with a learned period and a last counter value, judges its gaps itself.
+    kills: sc["last_dev"] → sc["XXlast_devXX"] / sc["LAST_DEV"], unread until a scan has a period."""
+    d = tmp_path / "captures" / "2026-09-22"
+    d.mkdir(parents=True)
+    start = dt.datetime(2026, 9, 22, 22, 39, 24)
+    with open(d / "Wellue_O2Ring-S_S8AW2100_20260922223924_SPO2.csv", "w", encoding="utf-8") as fh:
+        fh.write("Phone timestamp;sensor timestamp [ns];SpO2\n")
+        for sec in range(300):
+            if 100 <= sec < 112:
+                continue
+            stamp = (start + dt.timedelta(seconds=sec)).isoformat(timespec="milliseconds")
+            fh.write(f"{stamp};{(sec + 1) * 1_000_000_000};97\n")
+    _oxyframe(d, start, 300, stall_at=100, stall_s=12, freeze=False)
+    dev = loss_audit.audit_night(str(d), RING_DEV, journal=lambda *a: [])["devices"]["Ring"]
+    assert dev["files"][0]["period_ns"] == 1_000_000_000 and dev["files"][0]["last_dev"] == 300_000_000_000
+    assert len(dev["gaps"]) == 1 and "witness" not in dev["gaps"][0], dev["gaps"]

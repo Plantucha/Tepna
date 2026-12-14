@@ -2505,27 +2505,31 @@ def audit_night(
         day = _dt.datetime.strptime(night, "%Y-%m-%d")
     except ValueError:
         day = None
-    since = until = None
+    # The journal window as the readers' leading arguments: (since, until), or EMPTY for an undated night.
+    window: tuple[_dt.datetime, ...]
     if day is None:
         # ∅ NO ANCHOR, NO WINDOW (Clock Contract §2.6/§4). The window used to fall back to TODAY's
         # midnight, so every journal-derived field below described a span the night never had. With no
         # date the journal is not read at all: each reader's own "unavailable" shape is written instead.
+        # No placeholder bounds either: a `None` pair that nothing reads is a value no test can observe.
+        window = ()
+
         def _unread(*_a):
             return None
 
         journal = clock_events = job_spans = journal_shape_of = probe_armed = _unread
 
-        def stall_attr(_since, _until, nd):
+        def stall_attr(nd):
             return stall_attribution(None, nd)
 
     else:
-        since, until = day - _dt.timedelta(hours=6), day + _dt.timedelta(hours=30)
+        window = (day - _dt.timedelta(hours=6), day + _dt.timedelta(hours=30))
     out: dict = {"night": night, "devices": {}, "journal": "read" if day else NO_ANCHOR}
     # SOLID-NIGHT §A5's record set, read ONCE for the night and written beside it. `journal: "read"` above
     # is a status; this is the evidence. `None` (journalctl unavailable) is kept DISTINCT from `[]` (read,
     # and no clock event happened) — the tripwire may fire only over the second, and collapsing them is
     # how a detector convicts a night the daemon logged.
-    ce = clock_events(since, until)
+    ce = clock_events(*window)
     out["clock_events"] = (
         None
         if ce is None
@@ -2554,7 +2558,7 @@ def audit_night(
     }
     # The box's OWN jobs as spans, read once for the night — see `read_job_spans`. Written beside the
     # night for the reason `clock_events` is: the verdict side has no journal and journald rotates.
-    js = job_spans(since, until)
+    js = job_spans(*window)
     out["job_spans"] = (
         None
         if js is None
@@ -2564,19 +2568,19 @@ def audit_night(
         ]
     )
     # The journal's SHAPE over the same window. `None` when it could not be read — see `journal_shape`.
-    out["journal_shape"] = journal_shape_of(since, until)
+    out["journal_shape"] = journal_shape_of(*window)
     # WHAT THE STALL BIN COVERS, beside the causes it assigns. Constant and pre-stated, so it is written
     # on every path — a reader of this file learns the sample without holding the source open.
     out["stall_sample"] = stall_sample()
     # WHO HELD IT, beside what the bin covers. Written on every path for the reason `stall_sample` is:
     # the verdict side has no journal, journald rotates, and `STALLS.jsonl` lives beside the night. An
     # instrument that was never armed says so by name here rather than reading as a clean night.
-    out["stall_attribution"] = stall_attr(since, until, night_dir)
+    out["stall_attribution"] = stall_attr(*window, night_dir)
     # THE PROBE DECLARATION'S JOURNAL HALF (SOLID-NIGHT-COWEAR-AND-PROBE §2), written beside the night
     # for the reason `clock_events` above is: the verdict side has no journal and journald rotates.
     # `None` (unread) stays distinct from `[]` (read, no probe armed) — only the second may let a night
     # be judged.
-    pa = probe_armed(since, until)
+    pa = probe_armed(*window)
     out["probe_armed"] = None if pa is None else [{"at": t.isoformat(timespec="seconds"), "line": ln} for t, ln in pa]
     out["probe_armed_source"] = "journalctl -u tepna-capture" if pa is not None else "unavailable"
     # The ring's SAMPLE-based completeness, beside the night's time-based gap ledger and never folded
@@ -2666,7 +2670,7 @@ def audit_night(
                 r["witness_advance_s"] = None if advance is None else round(advance, 1)
         gaps = [(r["at"], r["s"]) for r in recs]
         address = str(d.get("address") or "")
-        ev = journal((name, address) if address else name, since, until)
+        ev = journal((name, address) if address else name, *window)
         if ev is None and day is not None:
             out["journal"] = "unavailable — every gap is unattributed"
         detail = attribute_gaps_detail(gaps, ev, js)
