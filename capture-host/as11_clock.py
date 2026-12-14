@@ -56,7 +56,7 @@ MIN_RATE_ANCHORS = 3
 
 # Explicit ISO-8601 head. Trailing fractional seconds / zone are tolerated in the match and ignored: the
 # machine carries no real zone, so the components are taken verbatim as floating wall-clock (Clock §1).
-_ISO_RE = re.compile(r"^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2}):(\d{2})")
+_ISO_RE = re.compile(r"^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2}):(\d{2})(?:\.(\d+))?")
 
 
 def parse_device_epoch_s(raw) -> float | None:
@@ -73,11 +73,16 @@ def parse_device_epoch_s(raw) -> float | None:
     m = _ISO_RE.match(raw)
     if m is None:
         return None
-    year, month, day, hour, minute, second = (int(x) for x in m.groups())
+    year, month, day, hour, minute, second = (int(x) for x in m.groups()[:6])
     try:
         _dt.date(year, month, day)
     except ValueError:
         return None
+    if hour == 24 and minute == 0 and second == 0 and not int(m.group(7) or 0):
+        # THE ONE LEGAL OVERFLOW (Clock Contract §2.7): ISO-8601 end of day, `24:00:00`, is the next
+        # day's 00:00:00. A bare hour ceiling read it as no clock at all. `clock.js` `_ckMk` applies the
+        # same rule, and only with zero minutes, seconds and fraction.
+        return float(calendar.timegm((year, month, day, 0, 0, 0)) + 86400)
     if not (0 <= hour <= 23 and 0 <= minute <= 59 and 0 <= second <= 59):
         return None
     # `calendar.timegm` reads `tuple[:6]` and nothing else, so a tm_wday, tm_yday or tm_isdst member

@@ -369,7 +369,8 @@ def test_an_EMPTY_file_reports_a_MEASURED_zero_for_the_cap_and_for_what_it_dropp
 
 
 def test_a_row_carrying_NO_dropped_count_reads_zero_rather_than_one(tmp_path):
-    """The sampler writes `dropped_before` only once it has capped, so its absence is a zero it measured."""
+    """One row carries a measured 0, so the night's drop count is 0. The row without the key adds nothing
+    to the maximum: every sampler build writes the key on every row, so that row says nothing at all."""
     night = str(tmp_path / "2026-09-25")
     _jsonl(night, _row(dropped_before=None), _row(dropped_before=0))
     assert loss_audit.stall_rows(night)["dropped_past_cap"] == 0
@@ -549,3 +550,38 @@ def test_one_night_of_MIXED_rows_splits_into_three_named_populations(tmp_path):
     assert got["rows_with_a_late_stack"] == 1 and got["rows_with_an_ungraded_stack"] == 1, got
     assert got["threads"] == {"MainThread:nightqc.summarize:41": 2}, "the healthy one and the ungraded"
     assert got["late_stack_threads"] == {"MainThread:nightqc.summarize:41": 1}, got
+
+
+# ── a field no row measured is None: API sweep, 2026-12-13, loss_audit.stall_rows ──────────────────
+
+
+def _without(key, **kw):
+    r = _row(**kw)
+    r.pop(key)
+    return r
+
+
+def test_rows_that_carry_NO_readable_lag_publish_no_worst_lag_never_a_calm_zero(tmp_path):
+    night = str(tmp_path / "2026-09-25")
+    _jsonl(night, _without("lag_ms"), _row(lag_ms="slow"), _row(lag_ms=None))
+    got = loss_audit.stall_rows(night)
+    assert got["rows"] == 3 and got["worst_lag_ms"] is None, got
+
+
+def test_the_worst_lag_reads_only_the_rows_that_carry_one(tmp_path):
+    night = str(tmp_path / "2026-09-25")
+    _jsonl(night, _without("lag_ms"), _row(lag_ms=40.04), _row(lag_ms=12.0))
+    assert loss_audit.stall_rows(night)["worst_lag_ms"] == 40.0
+
+
+def test_rows_that_ALL_lack_a_drop_count_publish_no_drop_count(tmp_path):
+    night = str(tmp_path / "2026-09-25")
+    _jsonl(night, _without("dropped_before"), _row(dropped_before=None), _row(dropped_before="3"))
+    got = loss_audit.stall_rows(night)
+    assert got["rows"] == 3 and got["dropped_past_cap"] is None, got
+
+
+def test_the_drop_count_is_the_LARGEST_count_a_row_carries(tmp_path):
+    night = str(tmp_path / "2026-09-25")
+    _jsonl(night, _without("dropped_before"), _row(dropped_before=5), _row(dropped_before=2))
+    assert loss_audit.stall_rows(night)["dropped_past_cap"] == 5

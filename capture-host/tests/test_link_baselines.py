@@ -9,6 +9,8 @@ nights, so on every box every verdict was honestly UNKNOWN. Exercised against th
 
 import json
 
+import pytest
+
 import capture
 import link_distress as D
 
@@ -277,3 +279,92 @@ def test_a_row_SHORTER_than_the_widest_column_index_is_skipped():
     # link_epoch is index 7, so a row of exactly 7 fields must be rejected, and 8 accepted
     seven = "2026-08-20T23:00:00;ring;1;-50;90;0;0"
     assert D.night_rates(hdr_only + "\n" + seven)[1] == {}
+
+
+# ── a BLANK link_epoch is absence: API sweep, 2026-12-13, link_distress.night_rates ────────────────
+# The writer blanks an unknown `link_epoch` ("blank, never a fabricated 0"). `int(cell or 0)` read the
+# blank as epoch 0, one more distinct epoch, so a night whose link never dropped showed a reconnect.
+
+
+def _minutes(n, epoch_of, dev="ring"):
+    import datetime as dt
+
+    t0 = dt.datetime(2026, 8, 20, 23, 0, 0)
+    return [
+        ((t0 + dt.timedelta(minutes=i)).isoformat(timespec="milliseconds"), dev, True, epoch_of(i)) for i in range(n)
+    ]
+
+
+def test_a_BLANK_link_epoch_is_never_read_as_epoch_zero():
+    rows = _minutes(120, lambda i: "" if i in (40, 41, 42) else 3)
+    _ad, rates = D.night_rates(_link_csv("AA:BB:CC:DD:EE:FF", rows))
+    assert rates == {"ring": 0.0}, f"a blank link_epoch was counted as a reconnect: {rates}"
+
+
+@pytest.mark.parametrize("blank", ["", " "])
+def test_a_BLANK_epoch_row_still_spans_the_night_and_the_rows_are_sorted_by_stamp(blank):
+    # One reconnect (epoch 3 -> 4). The last ten rows carry no epoch, but their stamps and connected flags
+    # are measured, so the span is the full 119 min, not the 109 min the epoch-bearing rows cover.
+    rows = _minutes(120, lambda i: 3 if i < 60 else (4 if i < 110 else blank))
+    _ad, rates = D.night_rates(_link_csv("AA:BB:CC:DD:EE:FF", list(reversed(rows))))
+    assert rates == {"ring": pytest.approx(60 / 119)}, rates
+
+
+def test_a_device_whose_connected_rows_carry_NO_epoch_gets_no_rate_and_the_next_device_still_does():
+    rows = _minutes(120, lambda i: "", dev="blank") + _minutes(120, lambda i: 7, dev="ring")
+    _ad, rates = D.night_rates(_link_csv("AA:BB:CC:DD:EE:FF", rows))
+    assert rates == {"ring": 0.0}, f"an unmeasured reconnect count must be absent, never -1/h: {rates}"
+
+
+# ── the boundaries of night_rates, each held by a row a mutant would misread ───────────────────────
+
+
+def _csv(cols, rows):
+    """A LINK.csv with the columns in `cols` order; each row is a dict keyed by column name."""
+    out = ["# adapter=AA:BB:CC:DD:EE:FF hci=hci1", ";".join(cols)]
+    out += [";".join(str(r[c]) for c in cols) for r in rows]
+    return "\n".join(out)
+
+
+def _row(i, dev="ring", connected="1", epoch=3, step_min=1):
+    import datetime as dt
+
+    t = dt.datetime(2026, 8, 20, 23, 0, 0) + dt.timedelta(minutes=i * step_min)
+    return {"Phone timestamp": t.isoformat(), "device": dev, "connected": connected, "link_epoch": epoch}
+
+
+@pytest.mark.parametrize("last", ["Phone timestamp", "device", "connected"])
+def test_a_row_too_short_for_ANY_named_column_is_skipped_whichever_column_comes_last(last):
+    cols = [c for c in ("Phone timestamp", "device", "connected", "link_epoch") if c != last] + [last]
+    # The short row carries VALID values in its first three columns, so it parses up to the absent one.
+    short = ";".join(str(_row(200)[c]) for c in cols[:3])
+    text = _csv(cols, [_row(i) for i in range(120)]) + "\n" + short
+    assert D.night_rates(text)[1] == {"ring": 0.0}, f"a 3-field row reached the {last!r} column"
+
+
+def test_a_connected_flag_is_read_case_blind():
+    rows = [_row(i, connected="True") for i in range(120)]
+    cols = ["Phone timestamp", "device", "connected", "link_epoch"]
+    assert D.night_rates(_csv(cols, rows))[1] == {"ring": 0.0}
+
+
+def test_two_rows_at_ONE_stamp_with_and_without_an_epoch_sort_without_comparing_the_epochs():
+    rows = [_row(i) for i in range(120)] + [_row(50, epoch="")]
+    cols = ["Phone timestamp", "device", "connected", "link_epoch"]
+    assert D.night_rates(_csv(cols, rows))[1] == {"ring": 0.0}
+
+
+def test_EXACTLY_the_minimum_samples_and_EXACTLY_the_minimum_span_still_earn_a_rate():
+    cols = ["Phone timestamp", "device", "connected", "link_epoch"]
+    twenty = [_row(i, step_min=4) for i in range(D.MIN_SAMPLES)]  # 20 rows across 76 min
+    assert D.night_rates(_csv(cols, twenty))[1] == {"ring": 0.0}
+    one_hour = [_row(i) for i in range(61)]  # minute 0 to minute 60: a span of exactly 1.0 h
+    assert D.night_rates(_csv(cols, one_hour))[1] == {"ring": 0.0}
+
+
+@pytest.mark.parametrize("first", ["few", "short"])
+def test_a_device_omitted_for_too_few_rows_or_too_short_a_span_does_not_end_the_scan(first):
+    cols = ["Phone timestamp", "device", "connected", "link_epoch"]
+    n = 5 if first == "few" else 30  # 5 rows, or 30 rows across 29 min
+    rows = [_row(i, dev=first) for i in range(n)] + [_row(i) for i in range(120)]
+    assert D.night_rates(_csv(cols, rows))[1] == {"ring": 0.0}
