@@ -129,10 +129,15 @@ def decode_sighting(
     }
 
 
+def is_candidate(row: dict[str, Any]) -> bool:
+    """The configured ring, or a payload carrying a hypothesised ring id. Anything else is a stranger."""
+    return row["expected"] or bool(row["hypothesis"])
+
+
 def keep_row(row: dict[str, Any], *, keep_all: bool) -> bool:
-    """Privacy filter: the configured ring, or a payload carrying a hypothesised ring id. Everything
-    else is counted, never written."""
-    return keep_all or row["expected"] or bool(row["hypothesis"])
+    """Privacy filter: a candidate, or every row under `keep_all`. Everything else is counted, never
+    written."""
+    return keep_all or is_candidate(row)
 
 
 def label_reader_for(initial: str, path: str | None) -> Callable[[], str]:
@@ -207,7 +212,7 @@ async def run_probe(
         )
         if row["expected"]:
             counters["expected_seen"] += 1
-        if not keep_row(row, keep_all=False):  # a stranger is counted whether or not keep_all writes it
+        if not is_candidate(row):  # a stranger is counted whether or not keep_all writes it
             others.add(row["address"])
         if keep_row(row, keep_all=keep_all):
             sink.write(row)

@@ -828,3 +828,11 @@ def test_the_ppg2w_file_writes_the_absent_device_clock_blank_never_0(tmp_path):
     assert lines[0] == "Phone timestamp;sensor timestamp [ns];channel 0;channel 1;motion"
     assert lines[1] == "1970-01-01T00:01:40.000;;1;2;3"
     assert lines[1].split(";")[1] == "", "an unmeasured device clock is absent, never 0"
+
+
+def test_the_ppg2w_file_writes_the_host_milliseconds_truncated_to_three_digits(tmp_path):
+    path = str(tmp_path / "ms.txt")
+    probe.write_ppg2w_file(path, [(100.5, 1, 2, 3), (100.9995, 4, 5, 6)])
+    lines = open(path).read().splitlines()
+    assert lines[1] == "1970-01-01T00:01:40.500;;1;2;3"
+    assert lines[2] == "1970-01-01T00:01:40.999;;4;5;6"  # truncated, never rounded up to a fourth digit

@@ -87,6 +87,15 @@ def test_status_of_reads_byte_3_of_an_ack_and_no_status_from_anything_else():
     assert pms.status_of(bytes([0x10, 0x20, 0x30])) == (pmd.NO_ACK, "malformed_reply")  # no 0xF0 lead
 
 
+def test_status_of_reads_the_status_of_a_four_byte_ack_the_shortest_that_carries_one():
+    assert pms.status_of(bytes([0xF0, 0x05, 0xFF, 0x03])) == (0x03, "not_supported")
+    assert pms.status_of(bytes([0xF0, 0x05, 0xFF])) == (pmd.NO_ACK, "malformed_reply")
+
+
+def test_status_of_names_an_unlisted_code_by_its_hex_value():
+    assert pms.status_of(bytes([0xF0, 0x05, 0xFF, 0x7E])) == (0x7E, "unknown_0x7e")
+
+
 # ── the range parsers and the argparse surface ─────────────────────────────────────────────────────
 
 

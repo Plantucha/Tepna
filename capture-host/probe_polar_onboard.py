@@ -111,7 +111,7 @@ def clock_offset_sec(device, host):
 
 def verdict(fw_ok, fs: dict) -> dict:
     """The blockers, as data rather than prose, so the brief can be filled in from a JSON dump."""
-    stale = fs.get("n_sessions", 0) > 0
+    stale = fs["n_sessions"] > 0  # summarize_fs always writes it; a dict without it is no flash reading
     # Zero sessions over a walk that could not size every entry is incomplete coverage: unknown, not clear.
     unsized = 0 if stale else fs.get("unsized_entries") or 0
     return {

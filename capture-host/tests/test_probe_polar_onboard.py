@@ -130,13 +130,13 @@ def test_an_existing_session_is_a_blocker_because_the_h10_holds_only_one():
 def test_old_firmware_and_a_stale_session_are_reported_as_two_separate_blockers():
     v = probe.verdict(False, probe.summarize_fs(_FS))
     assert len(v["blockers"]) == 2
-    assert any("2.1.0" in b for b in v["blockers"])
+    assert v["blockers"][0] == "firmware below the 2.1.0 offline-recording floor"
 
 
 def test_unknown_firmware_is_its_own_blocker_and_says_UNKNOWN_not_absent():
     v = probe.verdict(None, probe.summarize_fs([]))
     assert v["offline_recording_supported"] is None
-    assert len(v["blockers"]) == 1 and "UNKNOWN, not absent" in v["blockers"][0]
+    assert v["blockers"] == ["firmware could not be read — capability UNKNOWN, not absent"]
 
 
 # ── the flow, over injected fakes (no radio) ─────────────────────────────────────────────────────────
