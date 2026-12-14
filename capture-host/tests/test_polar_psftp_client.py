@@ -2532,3 +2532,47 @@ def test_a_named_session_pull_over_a_whole_subtree_stays_quiet(monkeypatch, tmp_
     _argv(monkeypatch, "--address", "AA:BB", "pull", "--session", "/U/0/20260719/E/034500/", "--out", str(tmp_path))
     ps.main()
     assert "INCOMPLETE" not in capsys.readouterr().out
+
+
+# ── a -1 row OUTSIDE a session path is still an unlistable directory ───────────────────────────────
+# API-sweep finding polar-psftp-unlistable-dir-complete (board #15499). The -1 marker was recorded
+# only when its path held a session segment, so a root, date or E/R listing that RAISED matched no session, was skipped, and
+# the enumeration read complete. A root that raised then returned [] marked complete — the same
+# answer an empty device gives, which is the case the docstring says is fixed.
+
+
+def test_PLANT_a_ROOT_listing_that_RAISED_is_not_an_empty_device(monkeypatch, caplog):
+    _install(monkeypatch, _fs_with_one_session())
+    _plant_list_dir(monkeypatch, raises="/U/0/")
+    with caplog.at_level("WARNING", logger="polar_psftp"):
+        sessions, enum = _run(ps.list_recordings_ex("AA:BB"))
+
+    assert sessions == [], "nothing was listed, so nothing is reported"
+    assert enum["unreadable_dirs"] == ["/U/0/"], "the root that would not list is named"
+    assert enum["unlisted"] == 1
+    assert enum["complete"] is False, "a root that raised must not read as an empty device"
+    warn = " ".join(r.getMessage() for r in caplog.records if r.levelname == "WARNING")
+    assert "1 would not list at all" in warn
+
+
+def test_PLANT_a_DATE_or_E_folder_that_RAISED_refuses_the_complete_verdict(monkeypatch):
+    for broken in ("/U/0/20260719/", "/U/0/20260719/E/"):
+        with monkeypatch.context() as mp:  # one plant per pass, never stacked on the last one
+            _install(mp, _fs_with_one_session())
+            _plant_list_dir(mp, raises=broken)
+            sessions, enum = _run(ps.list_recordings_ex("AA:BB"))
+        assert sessions == [], f"{broken}: the session under it was never seen"
+        assert enum["unreadable_dirs"] == [broken], f"{broken} must be named"
+        assert enum["complete"] is False, f"{broken}: an unlistable folder is not a complete walk"
+
+
+def test_PLANT_an_EMPTY_FILE_outside_a_session_is_a_real_file_not_an_unlistable_dir(monkeypatch):
+    # The -1 marker is the ONLY size that means "this listing raised". A zero-byte file at the root is
+    # a file the device listed, so the walk stays complete.
+    c = _fs_with_one_session()
+    c.dirs["/U/0/"] = [("20260719/", 0), ("EMPTY.TXT", 0)]
+    _install(monkeypatch, c)
+    sessions, enum = _run(ps.list_recordings_ex("AA:BB"))
+    assert [s["path"] for s in sessions] == ["/U/0/20260719/E/034500/"]
+    assert enum["unreadable_dirs"] == [], "a zero-byte file is not a directory that raised"
+    assert enum["complete"] is True
