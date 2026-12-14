@@ -101,6 +101,7 @@ LEGAL_TRANSITIONS: frozenset = frozenset(
         (_S.LIVE_INTERRUPTED, _S.ERROR),
         (_S.SYNC_PENDING, _S.ERROR),
         (_S.SYNCING, _S.ERROR),
+        (_S.VERIFIED, _S.ERROR),  # verified is not terminal: work goes on from it, so it can fail
         (_S.ERROR, _S.DISCONNECTED),  # settled/abandoned
         (_S.ERROR, _S.RECOVERING),  # a recoverable error retries
     }

@@ -69,6 +69,23 @@ def test_live_capture_path_is_legal():
     assert lc.state is AcqState.LIVE_CAPTURING
 
 
+def test_every_operational_state_has_an_edge_to_error():
+    """The table's own comment: error is reachable from every operational state. The three exempt
+    states are the rest state, the clean stop on its way there, and error itself."""
+    rest = {AcqState.DISCONNECTED, AcqState.SHUTTING_DOWN, AcqState.ERROR}
+    absent = {s for s in AcqState if s not in rest and (s, AcqState.ERROR) not in cpap_acq.LEGAL_TRANSITIONS}
+    assert absent == set()
+
+
+def test_a_permanent_failure_while_verified_records_its_class_in_error():
+    """A failure raised after a verified sync must reach ERROR with its class, which the recovery
+    driver reads, rather than raise an illegal-edge error and lose the class."""
+    lc = _lc(state=AcqState.VERIFIED)
+    t = lc.fail(FailureClass.STORAGE_FAILURE, "spool write refused")
+    assert lc.state is AcqState.ERROR
+    assert (t.prev, t.new, t.failure) == (AcqState.VERIFIED, AcqState.ERROR, FailureClass.STORAGE_FAILURE)
+
+
 # ── invalid transitions are refused, not silently taken ───────────────────────────────────────────
 
 
