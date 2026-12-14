@@ -85,3 +85,10 @@ def test_the_two_grammars_agree_on_one_instant():
     """The reason the second grammar lives here: one encoder, so the two series share an axis."""
     line = "2026-11-03T12:00:00+02:00 synthbox tepna-capture[7]: INFO mem: VmRSS 1 kB"
     assert journal_line.stamp_of(line)["tMs"] == journal_line.stamp_iso("2026-11-03T12:00:00+02:00")["tMs"]
+
+
+def test_a_journal_prefix_that_is_not_a_calendar_day_reads_absent_and_never_raises():
+    """§2 rule 7 holds for the journal grammar too: the line is absent, the same as `stamp_iso` reads it."""
+    assert journal_line.stamp_of("2026-02-30T00:00:00Z" + SUFFIX) is None
+    assert journal_line.stamp_of("2026-01-02T24:30:00Z" + SUFFIX) is None
+    assert journal_line.stamp_of(PREFIX + "Z" + SUFFIX) is not None, "a real day still reads"
