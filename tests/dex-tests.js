@@ -171123,6 +171123,174 @@
       T.eq('59 measured samples are below the 60-sample floor: the CDI refuses (null), never 0', rs && rs.cdi, null);
     });
 
+    /* API sweep, 2026-12-13 — oxydex-dsp.js computeHRV, the RSA proxy window loop. The clean filter
+       reads heart rate only, so the SpO2 series can carry an absent second; the window SD must read
+       the measured seconds, never sum an absent one as 0 %. */
+    group('OxyDex RSA proxy · an absent SpO2 second is no excursion', 'oxydex-dsp · hrv · rsa-proxy · absence', function (T) {
+      var B = env.OxyDex && env.OxyDex._bare;
+      if (!B || typeof B.computeHRV !== 'function') {
+        T.skip('OxyDex._bare.computeHRV exposed', 'not on the bare surface');
+        return;
+      }
+      var T0 = Date.UTC(2026, 0, 1, 23, 0, 0);
+      var mk = function (n, f) {
+        var out = [];
+        for (var i = 0; i < n; i++) {
+          var r = { t: new Date(T0 + i * 1000), tMs: T0 + i * 1000, spo2: 95, hr: i % 2 ? 62 : 60, motion: 0 };
+          if (f) f(r, i);
+          out.push(r);
+        }
+        return out;
+      };
+      var flat = B.computeHRV(mk(120));
+      T.eq('CONTROL · a flat 95 % night ⇒ rsaProxy 0', flat && flat.rsaProxy, 0);
+      var holed = B.computeHRV(
+        mk(120, function (r, i) {
+          if (i % 30 === 7) r.spo2 = null;
+        })
+      );
+      T.eq('one blank SpO2 second per 30-s window at a flat 95 % ⇒ rsaProxy 0, not about 17', holed && holed.rsaProxy, 0);
+      var blank = B.computeHRV(
+        mk(120, function (r) {
+          r.spo2 = null;
+        })
+      );
+      T.ok('ANTI-VACUITY · the HR side still measures with every SpO2 cell blank', !!blank && blank.n === 120);
+      T.eq('no SpO2 second measured in any window ⇒ rsaProxy null, not 0', blank && blank.rsaProxy, null);
+      var swing = B.computeHRV(
+        mk(120, function (r, i) {
+          r.spo2 = i % 2 ? 96 : 94;
+        })
+      );
+      T.eq('CONTROL · a measured ±1 swing in every window ⇒ 1', swing && swing.rsaProxy, 1);
+    });
+
+    /* API sweep, 2026-12-13 — oxydex-dsp.js computeMotionSleep. A row whose motion was never read is
+       neither still nor moving: sleepEff and the WASO window test divide by the READ rows, the
+       denominator computeStats.motionPct already uses. */
+    group('OxyDex sleep efficiency · an unread motion row is not a wake row', 'oxydex-dsp · motion-sleep · sleep-eff · absence', function (T) {
+      var B = env.OxyDex && env.OxyDex._bare;
+      if (!B || typeof B.computeMotionSleep !== 'function') {
+        T.skip('OxyDex._bare.computeMotionSleep exposed', 'not on the bare surface');
+        return;
+      }
+      var T0 = Date.UTC(2026, 0, 1, 23, 0, 0);
+      var mk = function (n, f) {
+        var out = [];
+        for (var i = 0; i < n; i++) {
+          var r = { t: new Date(T0 + i * 1000), tMs: T0 + i * 1000, spo2: 96, hr: 60, motion: 0 };
+          if (f) f(r, i);
+          out.push(r);
+        }
+        return out;
+      };
+      var still = B.computeMotionSleep(mk(3600));
+      T.eq('CONTROL · an hour of read, still rows ⇒ sleepEff 100', still && still.sleepEff, 100);
+      var scattered = B.computeMotionSleep(
+        mk(3600, function (r, i) {
+          if (i % 6 === 5) r.motion = null;
+        })
+      );
+      T.eq('600 of 3600 motion cells unread, every read cell still ⇒ sleepEff 100, not 83.3', scattered && scattered.sleepEff, 100);
+      var half = B.computeMotionSleep(
+        mk(3600, function (r, i) {
+          r.motion = i % 4 === 0 ? null : i % 4 === 1 ? 1 : 0;
+        })
+      );
+      T.eq('a quarter unread, a third of the read rows moving ⇒ 66.7', half && half.sleepEff, 66.7);
+      var none = B.computeMotionSleep(
+        mk(3600, function (r) {
+          r.motion = null;
+        })
+      );
+      T.eq('no motion read on any row ⇒ sleepEff null, not 0', none && none.sleepEff, null);
+      var dark = B.computeMotionSleep(
+        mk(2100, function (r, i) {
+          if (i >= 1800) r.motion = null;
+        })
+      );
+      T.eq('the one post-onset window has no read sample ⇒ wasoPct null, not 0 % awake', dark && dark.wasoPct, null);
+      var sparse = B.computeMotionSleep(
+        mk(2100, function (r, i) {
+          if (i >= 1800 && i < 2090) r.motion = null;
+          if (i === 2095) r.motion = 1;
+        })
+      );
+      T.eq('1 of the 10 read samples moving in a window is 10 % of the read rows ⇒ a WASO window', sparse && sparse.wasoWindows, 1);
+      var full = B.computeMotionSleep(
+        mk(2100, function (r, i) {
+          if (i === 2095) r.motion = 1;
+        })
+      );
+      T.eq('CONTROL · the same window fully read with 1 moving sample stays under 5 %', full && full.wasoWindows, 0);
+    });
+
+    /* API sweep, 2026-12-13 — oxydex-dsp.js computeHRAdvanced, the per-window 95 % crossing count.
+       `null >= 95` is false, so an absent second used to read as "below" and a two-second hole added
+       two crossings. A crossing needs a measured sample; `above` stays on the last measured side. */
+    group('OxyDex HR in PB windows · an SpO2 hole is not two crossings', 'oxydex-dsp · hr-advanced · pb-contrast · absence', function (T) {
+      var B = env.OxyDex && env.OxyDex._bare;
+      if (!B || typeof B.computeHRAdvanced !== 'function') {
+        T.skip('OxyDex._bare.computeHRAdvanced exposed', 'not on the bare surface');
+        return;
+      }
+      var T0 = Date.UTC(2026, 0, 1, 23, 0, 0);
+      // six 50-s blocks alternating 96 / 93 ⇒ five real crossings of 95 in one 300-s window
+      var mk = function (f) {
+        var out = [];
+        for (var i = 0; i < 300; i++) {
+          var r = { t: new Date(T0 + i * 1000), tMs: T0 + i * 1000, spo2: Math.floor(i / 50) % 2 ? 93 : 96, hr: i % 2 ? 62 : 60, motion: 0 };
+          if (f) f(r, i);
+          out.push(r);
+        }
+        return out;
+      };
+      var clean = B.computeHRAdvanced(mk(), null);
+      T.eq('CONTROL · five real crossings ⇒ a non-PB window, mean HR 61', clean && [clean.meanHRpb, clean.meanHRnonPb], [null, 61]);
+      var holed = B.computeHRAdvanced(
+        mk(function (r, i) {
+          if (i === 20 || i === 21) r.spo2 = null;
+        }),
+        null
+      );
+      T.eq('a two-second hole in a 96 % block adds no crossing ⇒ still non-PB', holed && [holed.meanHRpb, holed.meanHRnonPb], [null, 61]);
+      var opens = B.computeHRAdvanced(
+        mk(function (r, i) {
+          if (i < 2) r.spo2 = null;
+        }),
+        null
+      );
+      T.eq('a window that opens on a hole seeds from its first measured second ⇒ still non-PB', opens && [opens.meanHRpb, opens.meanHRnonPb], [null, 61]);
+      var six = B.computeHRAdvanced(
+        mk(function (r, i) {
+          if (i >= 270 && i < 285) r.spo2 = 96;
+        }),
+        null
+      );
+      T.eq('CONTROL · seven measured crossings still flag the window ⇒ PB, mean HR 61', six && [six.meanHRpb, six.meanHRnonPb], [61, null]);
+    });
+
+    /* API sweep, 2026-12-13 — oxydex-dsp.js computeComposite, the Sleep Fragmentation Index. With the
+       motion family suppressed (motSleep null) the WASO term was never measured; it must not be read
+       as a measured 0 and the spikes-only rate published under the composite's name. */
+    group('OxyDex SFI · an unmeasured WASO term is no zero', 'oxydex-dsp · composite · sfi · absence', function (T) {
+      var B = env.OxyDex && env.OxyDex._bare;
+      if (!B || typeof B.computeComposite !== 'function') {
+        T.skip('OxyDex._bare.computeComposite exposed', 'not on the bare surface');
+        return;
+      }
+      var rows = [];
+      for (var i = 0; i < 600; i++) rows.push({ spo2: 97, hr: 60, tMs: i * 1000, motion: 0 });
+      var spikes = [{}, {}];
+      var ok = B.computeComposite(rows, spikes, null, null, { wasoWindows: 1 }, 1);
+      T.eq('CONTROL · WASO 1 + 2 spikes over 1 h ⇒ sfi 3', ok && ok.sfi, 3);
+      T.eq('CONTROL · …and a measured sfi carries no reason', ok && ok.sfiReason, undefined);
+      var noMotion = B.computeComposite(rows, spikes, null, null, null, 1);
+      T.eq('motion family suppressed ⇒ sfi null, not the spikes-only 2', noMotion && noMotion.sfi, null);
+      T.eq('…and the reason names the missing term', noMotion && noMotion.sfiReason, 'motion-unusable');
+      T.eq('CONTROL · the other composites still publish', noMotion && noMotion.nsiComponents, 1);
+    });
+
     /* Selection already happened at declaration time (see group() above) — a group that
        was not selected never RAN, so here we only drop its placeholder from the report.
        `totalGroups` stays the full declaration count, so "N of 134" is still honest. */
