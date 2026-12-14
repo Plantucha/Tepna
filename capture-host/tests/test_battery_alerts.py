@@ -263,11 +263,21 @@ def test_a_key_without_a_window_does_not_dedupe():
     assert len(seen) == 2 and n.suppressed == 0
 
 
-def test_the_default_clock_reads_zero():
+def test_a_dedupe_window_without_a_clock_is_refused_not_read_as_zero():
+    """API sweep, 2026-12-13 — alerts.py, `Notifier.send`'s dedupe check. An omitted `now` used to
+    default to 0.0, so a keyed send with a window stamped t=0, and every later repeat computed
+    `0.0 - 0.0 < dedupe_sec` and was suppressed forever, not for one window. An absent clock is
+    refused; nothing is sent and nothing is stamped."""
     n, seen = _notifier([])
-    assert asyncio.run(n.send("T", "M", key="k", dedupe_sec=60)) is True  # stamped at now=0
+    for _ in range(2):
+        with pytest.raises(ValueError, match="now"):
+            asyncio.run(n.send("T", "M", key="k", dedupe_sec=60))
+    assert seen == [] and n.suppressed == 0 and "k" not in n._last
+    # With the clock given, the same key dedupes for one window and no longer.
+    assert asyncio.run(n.send("T", "M", key="k", dedupe_sec=60, now=0.0)) is True
+    assert asyncio.run(n.send("T", "M", key="k", dedupe_sec=60, now=30.0)) is False
     assert asyncio.run(n.send("T", "M", key="k", dedupe_sec=60, now=60.5)) is True, "60.5 s after 0 is past 60 s"
-    assert len(seen) == 2
+    assert len(seen) == 2 and n.suppressed == 1
 
 
 def test_a_zero_window_never_suppresses_even_when_the_clock_steps_back():

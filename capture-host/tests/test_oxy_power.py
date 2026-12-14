@@ -318,7 +318,7 @@ def test_success_resets_strikes_marks_synced_and_releases_the_radio():
 def test_attempt_finished_without_a_start_still_records_a_closed_attempt():
     pw, _ = _pw()
     a = pw.attempt_finished(5.0, ok=False, failure=F.PROTOCOL_FAILURE)
-    assert a.trigger == "?" and a.duration_s == 0.0 and pw.cache.retry_count == 1
+    assert a.trigger == "?" and a.duration_s is None and pw.cache.retry_count == 1
 
 
 def test_externally_declared_cooldown_is_idempotent_on_its_deadline():
@@ -526,3 +526,102 @@ def test_default_clock_is_real_monotonic_and_wall_matches_the_link_axis():
     pw = P.RingPower(ADDR)
     t = pw.to(S.PASSIVE_SCAN, "w")
     assert t.host_monotonic > 0 and isinstance(t.host_wall, str) and "T" in t.host_wall
+
+
+def test_a_finish_with_NO_OPEN_ATTEMPT_has_an_unknown_duration_and_stays_out_of_the_average():
+    """API sweep, 2026-12-13 — `oxy_power.attempt_finished`. With no attempt open, the start used to be
+    invented as `now`, so the attempt reported a measured 0.0 s and a success added that zero to
+    `harvest_seconds` while `harvests_ok` rose — the average was divided over an attempt nobody timed."""
+    pw, _ = _pw()
+    pw.attempt_started("charger", 200.0)
+    pw.attempt_finished(230.0, ok=True)
+    a = pw.attempt_finished(500.0, ok=True)  # nothing is open
+    assert a.started is None and a.duration_s is None, a
+    assert pw.snapshot()["last_attempt"]["duration_s"] is None
+    c = pw.counters.as_dict()
+    assert c["harvests_ok"] == 2 and c["harvests_untimed"] == 1, c
+    assert c["harvest_seconds"] == 30.0 and c["harvest_avg_s"] == 30.0, c
+    only, _ = _pw()
+    only.attempt_finished(5.0, ok=True)
+    c = only.counters.as_dict()
+    assert c["harvests_ok"] == 1 and c["harvest_avg_s"] is None, "no timed success: the average is unknown"
+
+
+def _log(pw):
+    return [(t.prev, t.new, t.reason, t.failure) for t in pw.drain()]
+
+
+def test_each_finish_writes_its_edges_with_their_reasons_and_failure_class():
+    """API sweep, 2026-12-13 — `oxy_power.attempt_finished`. The journal reads each edge, so the reason
+    text and the failure class on every edge are data; a strike with no class names `unknown`."""
+    pw, _ = _pw()
+    _detected(pw)
+    pw.attempt_started("charger", 200.0)
+    pw.drain()
+    pw.attempt_finished(230.0, ok=True)
+    assert _log(pw) == [
+        (S.CONNECTING, S.HARVESTING, "link taken", None),
+        (S.HARVESTING, S.DISCONNECTING, "harvest finished", None),
+        (S.DISCONNECTING, S.RADIO_IDLE, "harvest committed — radio released", None),
+    ]
+    assert pw._open_attempt is None
+    backoff = P.backoff_for(None, 1)
+    pw.attempt_started("charger", 300.0)
+    pw.drain()
+    pw.attempt_finished(301.0, ok=False)
+    assert _log(pw) == [
+        (S.CONNECTING, S.HARVESTING, "link taken", None),
+        (S.HARVESTING, S.DISCONNECTING, "harvest failed", None),
+        (S.DISCONNECTING, S.ERROR_BACKOFF, f"strike 1: unknown — back off {backoff:.0f}s", None),
+    ]
+    for n, failure in ((2, F.TIMEOUT), (3, None)):
+        pw.cache.backoff_until = None
+        pw.attempt_started("charger", 300.0 + 100 * n)
+        pw.drain()
+        pw.attempt_finished(301.0 + 100 * n, ok=False, failure=failure)
+        edges = _log(pw)
+        tail = edges[-1]
+        if n == 2:
+            want = f"strike 2: {F.TIMEOUT.label} — back off {P.backoff_for(F.TIMEOUT, 2):.0f}s"
+            assert edges[1:] == [
+                (S.HARVESTING, S.DISCONNECTING, "harvest failed", F.TIMEOUT),
+                (S.DISCONNECTING, S.ERROR_BACKOFF, want, F.TIMEOUT),
+            ]
+        else:
+            assert tail == (S.DISCONNECTING, S.COOLDOWN, f"{P.MAX_ATTEMPTS} strikes (unknown)", None)
+
+
+def test_a_third_strike_with_a_class_names_that_class_on_the_cooldown_edge():
+    pw, _ = _pw()
+    _detected(pw)
+    for n in range(P.MAX_ATTEMPTS):
+        pw.cache.backoff_until = None
+        _fail(pw, 10.0 + 100 * n, failure=F.TIMEOUT)
+    tail = _log(pw)[-1]
+    assert tail == (S.DISCONNECTING, S.COOLDOWN, f"{P.MAX_ATTEMPTS} strikes ({F.TIMEOUT.label})", F.TIMEOUT)
+
+
+def test_a_finish_outside_CONNECTING_takes_no_link_edge():
+    pw, _ = _pw()
+    _detected(pw)
+    pw.attempt_started("charger", 200.0)
+    pw.to(S.HARVESTING, "link up")
+    pw.drain()
+    pw.attempt_finished(230.0, ok=True)
+    assert [t[:3] for t in _log(pw)] == [
+        (S.HARVESTING, S.DISCONNECTING, "harvest finished"),
+        (S.DISCONNECTING, S.RADIO_IDLE, "harvest committed — radio released"),
+    ]
+    assert pw.counters.illegal_skipped == 0
+
+
+def test_the_counters_ADD_over_every_success_and_the_average_divides_the_timed_seconds():
+    pw, _ = _pw()
+    for start, end, files, size in ((200.0, 230.0, 2, 4096), (300.0, 350.0, 3, 1000)):
+        pw.attempt_started("charger", start)
+        pw.attempt_finished(end, ok=True, files=files, bytes=size)
+    pw.attempt_finished(400.0, ok=True)
+    pw.attempt_finished(500.0, ok=True)
+    c = pw.counters.as_dict()
+    assert (c["harvests_ok"], c["harvests_untimed"], c["files"], c["bytes"]) == (4, 2, 5, 5096), c
+    assert c["harvest_seconds"] == 80.0 and c["harvest_avg_s"] == 40.0, c

@@ -485,7 +485,7 @@ class Notifier:
         *,
         key: str | None = None,
         dedupe_sec: float = 0.0,
-        now: float = 0.0,
+        now: float | None = None,
         email: bool = False,
         tier: str = TIER_PAGE,
         cap_counted: bool = False,
@@ -536,6 +536,10 @@ class Notifier:
             _log.warning("alert %r held by the daily page cap; no board destination configured", title)
             return True
         if key is not None and dedupe_sec > 0:
+            # ∅ An absent clock is refused, never read as t=0: a 0.0 stamp made every later repeat
+            # compute `0.0 - 0.0 < dedupe_sec` and stay suppressed for good, not for one window.
+            if now is None:
+                raise ValueError("send(): a dedupe window needs `now`; an absent clock is not t=0")
             last = self._last.get(key)
             if last is not None and (now - last) < dedupe_sec:
                 self.suppressed += 1  # counted: a suppressed alert is not a delivered one
