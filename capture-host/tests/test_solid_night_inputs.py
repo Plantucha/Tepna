@@ -7566,9 +7566,9 @@ def test_ENDS_IN_BAND_reads_a_boundary_row_in_the_FLOATING_frame_of_its_band(mon
     """A file-less boundary row's `at` is the capture's naive CIVIL stamp and `band[1]` is a FLOATING
     edge (`band_of` → `nightqc.night_band`). `.timestamp()` on the naive stamp resolves it through the
     READER's zone, so the row was kept or dropped by where the reader sat: on a New York reader a gap
-    ending one second inside the band read four hours past it. Residue
-    `2026-12-13-solid-night-boundary-gap-frame`; CLAUDE.md §🔒 asks for an identical clock under a changed
-    `TZ`, so this pins four zones rather than trusting the one it runs in."""
+    ending one second inside the band read four hours past it (API sweep, 2026-12-13). CLAUDE.md §🔒 asks
+    for an identical clock under a changed `TZ`, so this pins four zones rather than trusting the one it
+    runs in."""
     import time as _time
 
     band = si.band_of("2026-10-09")
