@@ -154,6 +154,13 @@ async def run_set(address: str, field: str, value: int) -> int:
         if before is None:
             print("  GET_CONFIG (before): NO REPLY — refusing to write blind")
             return 1
+        # A REPLY TOO SHORT TO DECODE IS NO BEFORE-IMAGE. `ask` sets no minimum length, and the only
+        # length test sat in `judge_write`, after the write. A short reply therefore reached the device
+        # with the config frame, and the run learned of it only once the config may already have moved.
+        prev = oxyii.parse_config(before)
+        if prev is None:
+            print(f"  GET_CONFIG (before): {len(before)} bytes, too short to decode — refusing to write blind")
+            return 1
         await c.write_gatt_char(oxyii.OXYII_WRITE, frame, response=False)
         # SURFACED, not acted on. The read-back below remains the verdict — it observes the device
         # state rather than the device's opinion of our request — but the ack is now READ and REPORTED
@@ -167,15 +174,13 @@ async def run_set(address: str, field: str, value: int) -> int:
             print("  GET_CONFIG (after): NO REPLY — write state UNKNOWN; re-run --get before trusting it")
             return 1
         ok, detail = judge_write(field, value, before, after)
-        prev = oxyii.parse_config(before)
         rb = oxyii.SET_CONFIG_FIELDS[field]["readback"]
-        if ok:
-            print(f"  ✓ {field} = {value}  ({detail})")
-            if rb is not None and prev is not None:
-                print(f"  restore with: --set {field} {prev.get(rb)}")
-            return 0
-        print(f"  ✗ {field} = {value} NOT verified: {detail}")
-        return 1
+        print(f"  ✓ {field} = {value}  ({detail})" if ok else f"  ✗ {field} = {value} NOT verified: {detail}")
+        # The undo prints on BOTH arms. An unverified write may still have landed, and that run needs
+        # the before-value most.
+        if rb is not None:
+            print(f"  restore with: --set {field} {prev.get(rb)}")
+        return 0 if ok else 1
 
 
 if __name__ == "__main__":

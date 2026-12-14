@@ -344,3 +344,44 @@ def test_ask_ack_ignores_a_corrupt_frame_and_keeps_waiting():
     ch.q.put_nowait(b"\xa5\x01\xfe\x00\x00\x00\x00\x00")  # bad CRC
     ch.q.put_nowait(oxyii.encode(oxyii.OP_SET_CONFIG, b"", flag=1))
     assert _run(ch.ask_ack(oxyii.OP_SET_CONFIG, timeout=0.2)) is oxyii.AckResult.OK
+
+
+class _ShortBeforeRing(_Ring):
+    """The first GET_CONFIG reply is cut to `n` bytes; every later reply is whole."""
+
+    def __init__(self, n):
+        super().__init__()
+        self.n, self.asks, self.writes = n, 0, 0
+
+    async def write_gatt_char(self, _c, frame, response=False):
+        op = frame[1]
+        if op == oxyii.OP_SET_CONFIG:
+            self.writes += 1
+        if op == oxyii.OP_GET_CONFIG and self.notify is not None:
+            self.asks += 1
+            body = bytes(self.cfg)[: self.n] if self.asks == 1 else bytes(self.cfg)
+            await self.notify(0, oxyii.encode(op, body, frame[4]))
+            return
+        await super().write_gatt_char(_c, frame, response)
+
+
+def test_a_before_read_too_short_to_decode_refuses_before_any_write(monkeypatch, capsys):
+    """A 19-byte reply decodes to nothing, so no before-image exists. The config frame must never go out."""
+    ring = _ShortBeforeRing(19)
+    _install(monkeypatch, ring)
+    assert _run(rc.run_set("MAC", "brightness", 1)) == 1
+    assert ring.writes == 0 and ring.cfg[7] == 0
+    out = capsys.readouterr().out
+    assert "  GET_CONFIG (before): 19 bytes, too short to decode — refusing to write blind" in out
+
+
+def test_an_unverified_write_still_prints_the_undo_it_holds(monkeypatch, capsys):
+    """A 25-byte before-image decodes, so the before-value is in hand. The judge then refuses on the
+    length mismatch, but the write may have landed, so the restore command must still print."""
+    ring = _ShortBeforeRing(25)
+    _install(monkeypatch, ring)
+    assert _run(rc.run_set("MAC", "brightness", 1)) == 1
+    out = capsys.readouterr().out
+    assert ring.writes == 1
+    assert "  ✗ brightness = 1 NOT verified: read-back is 40 bytes" in out
+    assert "  restore with: --set brightness 0" in out
