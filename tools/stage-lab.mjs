@@ -37,6 +37,13 @@
  *  §2.11 NOT IMPLEMENTED: ecg-hrv / motion / eeg feature blocks; any cohort not listed above; neural sequence
  *        models (bench's sequence arm is auto-context stacking); GPU (not measured to pay — §2.6).
  * ∅: a sample outside physiology (SpO2 < 50 or > 100) is null, never clamped; an unscored epoch is -1.
+ *
+ * THREE RULES OF THE COMMAND LINE (reviewer item 693):
+ *  - the subcommand comes FIRST, and each subcommand accepts only the flags that its code reads;
+ *    an unknown flag or a second bare word is refused with exit 2, before any read or write.
+ *  - `features` counts a selected record as cached only when its cache file exists after the run.
+ *  - `features` exits 2 when it selected no record (an empty root, `--limit 0`) and 1 when no selected
+ *    record reached the cache. A run that cached a part of its selection exits 0 and names the rest.
  */
 import { spawn } from 'node:child_process';
 import { closeSync, existsSync, fstatSync, mkdirSync, mkdtempSync, openSync, readFileSync, readSync, readdirSync, renameSync, rmSync, writeFileSync, appendFileSync } from 'node:fs';
@@ -46,7 +53,7 @@ import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import * as Core from './stage-lab-core.mjs';
 import { makeRealm } from './nsrr-stage-validate.mjs';
-import { isCliEntry } from './argv-guard.mjs';
+import { checkArgv, isCliEntry, refuseUnknownArgvOrExit } from './argv-guard.mjs';
 import { coverageIdentity, notCovered, populationVerdict, snapshotEntries } from './corpus-scope-core.mjs';
 import { exitFor } from './verdict-exit.mjs';
 import { makeRealm as makeEcgRealm } from './ecg-physionet-differential.mjs'; // v16: the suite's own Pan–Tompkins for ECG-derived pulse
@@ -631,6 +638,38 @@ function heartbeat(cache, label) {
   };
 }
 
+/* ── features: what the run covered, and the code it exits with (reviewer item 693) ─────────────────
+   A SELECTED RECORD IS NOT A CACHED RECORD. A record whose build threw writes `<id>.err` and no cache
+   file. The coverage identity got the selection as its scored set, so it counted that record as
+   scored, and the printed count agreed with it by construction. `isCached` now answers for each
+   selected record, a record with no cache file travels as `ok: false`, and the identity counts it as
+   a failed read. PURE: the caller supplies the file test. */
+export function featuresCoverage(offer, selected, isCached) {
+  const rows = selected.map((id) => ({ record: id, ok: !!isCached(id) }));
+  const cached = rows.filter((r) => r.ok).map((r) => r.record);
+  const notCached = rows.filter((r) => !r.ok).map((r) => r.record);
+  const notSelected = notCovered(
+    offer,
+    selected.map((id) => ({ record: id })),
+    { key: 'record' }
+  );
+  const identity = coverageIdentity(offer, rows, notCovered(offer, rows, { key: 'record' }), { key: 'record', printedScored: cached.length });
+  return { cached, notCached, notSelected, identity };
+}
+
+/* A RUN THAT READ NOTHING IS NOT A CLEAN RUN. `features` publishes no judgement of its own, so its
+   outcome was undefined and the entry gave 0 over an empty root. The order below is the order of what
+   a caller can act on: nothing selected (2, the run could not look), nothing cached (1, the run looked
+   and every record failed), a population that could not be read at the end (2). A run that cached a
+   part of its selection keeps 0: a cohort can hold a record that no reader opens, and the line above
+   names each one. PURE. */
+export function featuresExit({ populationStatus, selected, cached }) {
+  if (selected === 0) return { code: 2, why: 'the run selected no record (an empty root, or --limit 0)' };
+  if (cached === 0) return { code: 1, why: `none of the ${selected} selected record(s) reached the cache` };
+  if (populationStatus === 'NOT_RUN') return { code: 2, why: 'the population could not be read at the end of the run' };
+  return { code: 0, why: null };
+}
+
 /* ── features: shard across children (killable as a group) ───────────────────────────────────── */
 async function cmdFeatures(a) {
   const cohort = a.cohort,
@@ -711,8 +750,9 @@ async function cmdFeatures(a) {
   clearInterval(poll);
   hb.set({ done: count(), total: ids.length, answer: 'done' });
   hb.stop();
-  const errs = readdirSync(join(cache, cohort)).filter((f) => f.endsWith('.err')).length;
-  console.log(`features ${cohort}: ${count() - errs} cached, ${errs} errors (see *.err in the cache)`);
+  const cov = featuresCoverage(popBefore, ids, (id) => existsSync(cachePaths(cache, cohort, id, tag).meta));
+  const errs = cov.notCached.filter((id) => existsSync(join(cache, cohort, `${id}.err`))).length;
+  console.log(`features ${cohort}: ${cov.cached.length} of ${ids.length} selected record(s) cached, ${cov.notCached.length} not cached (${errs} of them wrote an .err file in the cache)`);
   /* The population closes over the same lister it opened with: a dataset can gain a record while a
      multi-hour feature build runs, and the status labels that MOVEMENT, never the coverage. */
   const population = populationVerdict(popBefore, snapshotEntries(dir, { list: () => COHORTS[cohort].list(dir), unit: 'records' }), {
@@ -721,25 +761,23 @@ async function cmdFeatures(a) {
   });
   /* `--limit` is a SELECTION over the offered records, so the records it left unread are NAMED. A
      count names nothing a reader can chase, which is the `notANight` lesson one unit over. */
-  const unread = notCovered(
-    popBefore,
-    ids.map((id) => ({ record: id })),
-    { key: 'record' }
-  );
+  const unread = cov.notSelected;
   console.log(
-    `  population: ${popBefore.n} record(s) offered under ${dir} · ${ids.length} selected · ${count() - errs} cached · movement ${population.status}${population.reason ? ' — ' + population.reason : ''}`
+    `  population: ${popBefore.n} record(s) offered under ${dir} · ${ids.length} selected · ${cov.cached.length} cached · ${cov.notCached.length} selected and not cached · movement ${population.status}${population.reason ? ' — ' + population.reason : ''}`
   );
   console.log(`  offered but not selected: ${unread.length ? unread.join(', ') : 'none'}`);
-  /* THE DIFFERENCE ANSWERS TO THE ARITHMETIC (#4506). `--limit` is a selection, so the selected
-     count is the scored one and the cached count beside it is a different figure. A record selected
-     twice would push the printed selection past the distinct count. */
-  coverageIdentity(
-    popBefore,
-    ids.map((id) => ({ record: id })),
-    unread,
-    { key: 'record', printedScored: ids.length }
-  );
+  /* THE RECORDS THAT DID NOT REACH THE CACHE ARE NAMED (reviewer item 693). The first twelve go on the
+     line and each of the others has its `.err` file, or no file at all when its worker died. The
+     arithmetic behind the counts is `featuresCoverage`: offered - cached = not selected + not cached. */
+  const shown = cov.notCached.slice(0, 12).join(', ');
+  console.log(`  selected but not cached: ${cov.notCached.length ? shown + (cov.notCached.length > 12 ? ` and ${cov.notCached.length - 12} more` : '') : 'none'}`);
   console.log('POPULATION ' + JSON.stringify(population));
+  const exit = featuresExit({ populationStatus: population.status, selected: ids.length, cached: cov.cached.length });
+  if (exit.code) {
+    console.error(`features ${cohort}: exit ${exit.code}: ${exit.why}`);
+    process.exitCode = exit.code;
+  }
+  return { features: { offered: popBefore.n, selected: ids.length, cached: cov.cached.length, notCached: cov.notCached.length, exit: exit.code } };
 }
 
 /* ── eval: grouped CV on one cohort, optional extra training cohort, learning curve ──────────── */
@@ -1703,8 +1741,81 @@ async function selftest() {
     ok(all.checked === 2 && all.excluded === 0 && all.eligible === 2, 'CONTROL: two scored nights give excluded 0, which this run MEASURED');
     ok(benchPopulation([]).checked === 0 && benchPopulation([]).eligible === 0, 'an empty job set is a population of nothing, which the no-verdict branch reports');
   }
+  {
+    /* REVIEWER ITEM 693. S1: a selected record with no cache file is a failed read, never a scored one.
+       S3: a run that selected or cached nothing has a code. S2: a flag that the subcommand does not read
+       is refused. */
+    const offer = snapshotEntries('selftest-root', { list: () => ['a', 'b', 'c'], unit: 'records' });
+    const cov = featuresCoverage(offer, ['a', 'b'], (id) => id === 'a');
+    ok(cov.cached.join() === 'a' && cov.notCached.join() === 'b' && cov.notSelected.join() === 'c', '693 S1: a selected record with no cache file is named as not cached');
+    ok(cov.identity.scored === 1 && cov.identity.failed === 1 && cov.identity.unscored === 2 && cov.identity.offered === 3, '693 S1: the identity counts 1 scored and 1 failed read of 3 offered');
+    const old = coverageIdentity(offer, [{ record: 'a' }, { record: 'b' }], ['c'], { key: 'record', printedScored: 2 });
+    ok(old.scored === 2 && old.failed === 0, 'CONTROL · the call that this replaced counted the failed record as scored');
+    const none = featuresCoverage(offer, [], () => true);
+    ok(none.cached.length === 0 && none.notSelected.length === 3 && none.identity.scored === 0, '693 S1: an empty selection leaves each offered record unselected');
+    ok(featuresExit({ populationStatus: 'NOT_RUN', selected: 0, cached: 0 }).code === 2, '693 S3: a run that selected no record exits 2');
+    ok(featuresExit({ populationStatus: 'PASS', selected: 2, cached: 0 }).code === 1, '693 S3: a run where no selected record reached the cache exits 1');
+    ok(featuresExit({ populationStatus: 'NOT_RUN', selected: 2, cached: 2 }).code === 2, '693 S3: a population that could not be read at the end exits 2');
+    ok(
+      featuresExit({ populationStatus: 'PASS', selected: 2, cached: 1 }).code === 0 && featuresExit({ populationStatus: 'SHORTFALL', selected: 2, cached: 2 }).code === 0,
+      'CONTROL · a run that cached a record exits 0'
+    );
+    const refusal = (argv) => {
+      const v = checkArgv(argv, argvSpecOf(argv));
+      return v.ok ? strayPositional(argv) || '' : v.reason;
+    };
+    ok(/unknown flag --limt .*--limit/.test(refusal(['features', '--cohort', 'c', '--limt', '1'])), '693 S2: a misspelt flag is refused, and the refusal names the nearest flag');
+    ok(/unknown flag --folds/.test(refusal(['features', '--cohort', 'c', '--folds', '3'])), '693 S2: a flag of another subcommand is refused');
+    ok(
+      refusal(['features', '--cohort', 'c', '--dir', 'd', '--cache', 'x', '--blocks', 'spo2', '--harmonize', '--tag', 't', '--limit', '1', '--shard', '0', '--shards', '2']) === '',
+      'CONTROL · the argv that a features worker receives is accepted'
+    );
+    ok(refusal(['--selftest']) === '' && refusal(['--verdict-sample']) === '' && refusal([]) === '', 'CONTROL · the two flag modes and an empty argv are accepted');
+    ok(/unexpected argument "evla"/.test(refusal(['evla', '--cache', 'x'])), '693 S2: a word that is not a subcommand is refused');
+    ok(
+      /"stray"/.test(refusal(['eval', '--cache', 'x', 'stray'])) && /"1"/.test(refusal(['features', '--harmonize', '1'])),
+      '693 S2: a second bare word is refused, and so is a value after a flag that takes none'
+    );
+    ok(/--limit needs a value/.test(refusal(['features', '--limit'])), '693 S2: a valued flag with no value is refused');
+    ok(
+      Object.keys(ARGV_SPECS).every((s) => refusal([s, ...ARGV_SPECS[s].valued.flatMap((f) => [f, 'v']), ...ARGV_SPECS[s].boolean]) === ''),
+      'CONTROL · each subcommand accepts each flag of its own list'
+    );
+  }
   if (process.exitCode) console.error('\u2717 ' + n + ' assertion(s) ran, at least one failed');
   else console.log('\u2713 all ' + n + ' selftests passed');
+}
+
+/* ── the command line: one flag list per subcommand (reviewer item 693, S2) ────────────────────────
+   `args` below stores each `--name` it meets, so a misspelt flag read as a flag that the run does not
+   use: `--limt 1` built the whole cohort. EACH LIST IS WHAT THE CODE OF THAT SUBCOMMAND READS, not
+   what the header documents. `--folds` is in three lists because the verdict label reads it. A change
+   that reads a new flag owes its name here, and a features worker receives `--shard` and `--shards`. */
+export const ARGV_SPECS = {
+  features: { valued: ['--cohort', '--dir', '--cache', '--blocks', '--tag', '--limit', '--workers', '--shard', '--shards'], boolean: ['--harmonize'] },
+  eval: { valued: ['--cache', '--cv', '--extra', '--extra-n', '--blocks', '--folds', '--iters', '--lr', '--leaves', '--min-leaf', '--row-stride', '--smooth'], boolean: [] },
+  formula: { valued: ['--cache', '--train', '--test', '--stride', '--iters', '--tree-iters', '--out', '--folds'], boolean: [] },
+  megalab: { valued: ['--cache', '--cohorts', '--fold', '--loco', '--stride', '--iters', '--folds'], boolean: ['--force', '--summarize'] },
+  bench: { valued: ['--cache', '--cohorts', '--features', '--drop', '--model', '--fold'], boolean: ['--force', '--summarize', '--group-subjects'] }
+};
+const ARGV_MODES = '--selftest | --verdict-sample | ' + Object.keys(ARGV_SPECS).join(' … | ') + ' …';
+
+/** The spec of the subcommand that `argv` starts with, or the spec of the two flag modes. PURE. */
+export function argvSpecOf(argv) {
+  const sub = argv.length && Object.hasOwn(ARGV_SPECS, argv[0]) ? argv[0] : null;
+  return sub ? { ...ARGV_SPECS[sub], positional: true } : { valued: [], boolean: ['--selftest', '--verdict-sample'] };
+}
+
+/** The refusal for a second bare word after the subcommand, or null. `checkArgv` accepts each bare
+ *  word of a positional tool, and `args` below reads one after a flag as that flag's value. PURE. */
+export function strayPositional(argv) {
+  const spec = argvSpecOf(argv);
+  if (!spec.positional) return null;
+  for (let i = 1; i < argv.length; i++) {
+    if (spec.valued.includes(argv[i])) i++;
+    else if (!argv[i].startsWith('-')) return `unexpected argument ${JSON.stringify(argv[i])} after the subcommand ${argv[0]}`;
+  }
+  return null;
 }
 
 function args(argv) {
@@ -1720,7 +1831,15 @@ function args(argv) {
 
 const IS_CLI = isCliEntry(import.meta.url);
 if (IS_CLI) {
-  const a = args(process.argv.slice(2));
+  const argv = process.argv.slice(2);
+  refuseUnknownArgvOrExit(argv, argvSpecOf(argv), { tool: 'stage-lab', modes: ARGV_MODES });
+  const stray = strayPositional(argv);
+  if (stray) {
+    console.error(`✗ stage-lab: ${stray}`);
+    console.error('  nothing was read and nothing was written.');
+    process.exit(2);
+  }
+  const a = args(argv);
   /* --verdict-sample: the SHAPE of the verdict on a synthetic result, for tools/verdict-adoption.mjs (never a real rate) */
   const run = a['verdict-sample']
     ? async () => emitVerdict({ blocks: 'spo2', cv: 'sample', folds: 5 }, [{ kappa: 0.41, ci: [0.4, 0.42], plantFires: true, extra: 0 }], 5, 0, true)
@@ -1754,6 +1873,9 @@ if (IS_CLI) {
          `process.exitCode`, so an assignment here would turn a failing selftest into a clean run —
          the very shape this fix exists to remove. A verdict's code is written only when it is
          non-zero, and no subcommand that publishes one also sets a code of its own. */
+      /* `features` IS THE ONE SUBCOMMAND THAT SETS ITS OWN CODE (reviewer item 693). It publishes no
+         verdict, so `outcomeExit` reads its outcome as 0, and the code it set for a run that read or
+         cached nothing stays by the rule above. */
       const code = outcomeExit(out);
       if (code) process.exitCode = code;
     })
