@@ -2138,20 +2138,20 @@
     }
 
     // CDI: Cyclic Desaturation Index — SpO2 oscillations crossing mean±2SD per hour
-    var globalMean =
-      spo2.reduce(function (a, b) {
-        return a + b;
-      }, 0) / n;
-    var globalSD = Math.sqrt(
-      spo2.reduce(function (a, b) {
-        return a + (b - globalMean) * (b - globalMean);
-      }, 0) / n
-    );
+    /* §∅ API-sweep triage row oxydex-cdi-mean-over-nulls — the mean and SD reduced over the raw column,
+       so each absent second added 0 to the sum and a full `(0 - mean)^2` to the spread, which moved
+       both thresholds. They are over the MEASURED samples now, through the house helpers, under the
+       same support floor as the windows above; below it the CDI refuses (null), never a 0. The
+       threshold fallbacks below are never read: the crossing loop does not run when `_cdiOK` is false. */
+    var _cdiM = _avgPresent(spo2);
+    var _cdiOK = !!_cdiM && _cdiM.n >= ROLL_MIN_MEASURED;
+    var globalMean = _cdiM && _cdiOK ? _cdiM.mean : 0;
+    var globalSD = _cdiOK ? /** @type {number} */ (_sdPresent(spo2)) : 0;
     var hiThresh = globalMean + 2 * globalSD,
       loThresh = globalMean - 2 * globalSD;
     var cdiCross = 0,
       cdiState = 0;
-    for (var i = 0; i < n; i++) {
+    for (var i = 0; _cdiOK && i < n; i++) {
       /* §∅ · an absent sample is not an excursion. `loThresh` is globalMean − 2·SD, always POSITIVE
          for SpO₂, so `null < loThresh` is ALWAYS TRUE: every null forced the state to −1 and each
          entry bumped `cdiCross`, the CDI's own count — a dropout manufactured cyclical
@@ -2163,7 +2163,7 @@
         cdiState = newState;
       }
     }
-    var cdi = durationHr > 0 ? +(cdiCross / durationHr / 2).toFixed(2) : 0; // /2 = full cycles
+    var cdi = !_cdiOK ? null : durationHr > 0 ? +(cdiCross / durationHr / 2).toFixed(2) : 0; // /2 = full cycles
 
     // Post-dip HR response: mean HR change 60s after each nadir
     var postDipDeltas = [];
@@ -3494,7 +3494,8 @@
         n.rolling.worst10minSpo2 >= 95 ? 0 : n.rolling.worst10minSpo2 >= 93 ? 2 : n.rolling.worst10minSpo2 >= 90 ? 5 : n.rolling.worst10minSpo2 >= 87 ? 7 : 10,
         n.rolling.worst10minSpo2 + '%'
       );
-    if (n.rolling) push('cdi', 'CDI/hr', n.rolling.cdi, n.rolling.cdi < 3 ? 0 : n.rolling.cdi < 8 ? 2 : n.rolling.cdi < 15 ? 5 : n.rolling.cdi < 25 ? 7 : 10, n.rolling.cdi + '/hr');
+    if (n.rolling && n.rolling.cdi != null)
+      push('cdi', 'CDI/hr', n.rolling.cdi, n.rolling.cdi < 3 ? 0 : n.rolling.cdi < 8 ? 2 : n.rolling.cdi < 15 ? 5 : n.rolling.cdi < 25 ? 7 : 10, n.rolling.cdi + '/hr');
     if (n.oxyCrash)
       push(
         'oxyCrash',
@@ -3695,7 +3696,7 @@
         return n.rolling && n.rolling.worst10minSpo2 != null ? 'worst 10-min SpO₂ ' + n.rolling.worst10minSpo2 + '%' : 'worst 10-min SpO₂ unavailable';
       },
       cdi: function () {
-        return n.rolling ? 'CDI ' + n.rolling.cdi + '/hr' : 'CDI unavailable';
+        return n.rolling && n.rolling.cdi != null ? 'CDI ' + n.rolling.cdi + '/hr' : 'CDI unavailable';
       },
       nsi: function () {
         return n.comp && n.comp.nsi != null ? 'NSI ' + n.comp.nsi : 'NSI unavailable';
