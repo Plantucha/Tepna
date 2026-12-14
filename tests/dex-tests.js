@@ -160026,6 +160026,31 @@
       T.eq('1 · a night with one scored epoch or more gives no such reason', m.reason, null);
       var allDeep = D.netStageMinutes(ans(times('deep', 10))).stageMin;
       T.ok('1 · a span of deep epochs alone still publishes no deep count', allDeep.Deep === null && allDeep.Light === null && allDeep.NREM === 5, JSON.stringify(allDeep));
+      /* A WINDOW THE NODE REFUSED HOLDS NO STAGE MINUTE (reviewer item 920). The epoch engine refuses
+         the 5 min window that holds a clock seam. The network reads beats that carry no seam mask, so
+         it scores the 30 s epochs of that window. The count added them to the sleep of the night. */
+      var two = ans(times('light', 20));
+      var seam = [{ tMin: 5, n: 300, reason: 'clock-seam' }];
+      var cut = D.netStageMinutes(two, seam);
+      T.eq('1 · the network epochs of a refused 5 min window are unstaged time, not sleep', JSON.stringify([cut.stageMin.NREM, cut.unstagedMin, cut.refusedWindowMin, cut.totSleep]), '[5,5,5,5]');
+      var whole = D.netStageMinutes(two, []);
+      T.eq(
+        '1 · CONTROL · with no refused window the same answer counts each epoch',
+        JSON.stringify([whole.stageMin.NREM, whole.unstagedMin, whole.refusedWindowMin, D.netStageMinutes(two).stageMin.NREM]),
+        '[10,0,0,10]'
+      );
+      var allCut = D.netStageMinutes(two, [{ tMin: 0, n: 300, reason: 'blanking-run' }, seam[0]]);
+      T.ok(
+        '1 · a night with each window refused publishes no minutes and names the refusal of the window',
+        allCut.stageMin === null && allCut.totSleep === null && allCut.unstagedMin === 10 && /refused the 5 min window: blanking-run/.test(String(allCut.reason)),
+        JSON.stringify(allCut)
+      );
+      var mixed = D.netStageMinutes(ans([].concat(times('rem', 10), times(NO, 10))), seam);
+      T.eq(
+        '1 · an epoch the network refused inside a refused window is unstaged once, and is no network-scored time',
+        JSON.stringify([mixed.stageMin.REM, mixed.unstagedMin, mixed.refusedWindowMin]),
+        '[5,5,0]'
+      );
 
       // ── 2 · THE 5 min SERIES ──
       var night = ans([].concat(times('light', 6), times('deep', 4), times('rem', 5), times('wake', 5), times('wake', 4), times(NO, 6), times('deep', 5), times(NO, 5)));
@@ -160057,6 +160082,37 @@
       T.eq('2 · CONTROL · the tie follows the order in the epoch: wake first gives Wake', D.stagesOnEpochGrid(ans([].concat(times('wake', 5), times('rem', 5))), [{ tMin: 0 }])[0].stage, 'Wake');
       T.eq('2 · the series is on the grid it was given, epoch for epoch', g.length, grid.length);
       T.ok('2 · the rule the export states names the tie and the half', /tie/i.test(D.ECG_STAGE_GRID_RULE) && /fewer than half/.test(D.ECG_STAGE_GRID_RULE), D.ECG_STAGE_GRID_RULE);
+      /* THE RULE NAMES THE WIDTH OF THE ANSWER, AND THE NODE EXPORT PRINTS THE UNSTAGED SPAN (item 920). */
+      T.ok(
+        '2 · the rule names the width it is given, and the built-in width gives the stated sentence',
+        typeof D.stageGridRule === 'function' && /its 60 s network epochs/.test(D.stageGridRule(60)) && D.stageGridRule(30) === D.ECG_STAGE_GRID_RULE,
+        typeof D.stageGridRule
+      );
+      /* The summary export reads a whole result, so the legs take a real short result and plant the
+         stage fields on it. */
+      var rShort = null;
+      try {
+        rShort = typeof D.computeResult === 'function' && typeof D.genSynthetic === 'function' ? D.computeResult(D.genSynthetic({ durSec: 180 })) : null;
+      } catch (_e) {
+        rShort = null;
+      }
+      if (!rShort || rShort.err || typeof D.buildSummaryExport !== 'function') {
+        T.skip('2 · the summary export prints the unstaged span and the rule of the width', 'this runner builds no short result for the summary export');
+      } else {
+        var sleepOf = function (over) {
+          return D.buildSummaryExport(Object.assign({}, rShort, { ambulatory: false, longRec: true }, over), {}).sleep;
+        };
+        var nxNet = { id: 'planted', release: null, epochSec: 60, epochs: [] };
+        var nxSleep = sleepOf({ stageMin: cut.stageMin, totSleep: cut.totSleep, unstagedMin: cut.unstagedMin, stagesReason: null, stageNet: nxNet });
+        T.eq('2 · the summary export prints the unstaged span beside the staged minutes', nxSleep && nxSleep.unstagedMin, 5);
+        T.ok(
+          '2 · …and the rule it prints names the width of the answer it holds',
+          !!(nxSleep && nxSleep.engine && /its 60 s network epochs/.test(nxSleep.engine.gridRule)),
+          nxSleep && nxSleep.engine && nxSleep.engine.gridRule
+        );
+        var nxNone = sleepOf({ stageMin: null, totSleep: null, unstagedMin: null, stagesReason: 'planted refusal', stageNet: null });
+        T.ok('2 · a night with no stage answer prints the span as null, never as 0', !!nxNone && nxNone.unstagedMin === null && 'unstagedMin' in nxNone, JSON.stringify(nxNone && nxNone.unstagedMin));
+      }
 
       // ── 3 · THE NAMED ABSENCE. The engine reads the stager of ITS realm, so the stub goes there. ──
       var G = null;
