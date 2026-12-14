@@ -8789,7 +8789,9 @@ function hrAgreement(sources, opts) {
     var all = [];
     for (var i = 0; i < s.epochs.length; i++) {
       var e = s.epochs[i];
-      if (e && isFinite(e.tMs) && isFinite(e.hr)) all.push({ t: e.tMs, hr: e.hr, beats: isFinite(e.beats) ? e.beats : null });
+      // Number.isFinite, never the global: isFinite(null) is TRUE, so an unmeasured epoch (hr:null, or tMs:null
+      // on a date-unknown record) voted as 0 bpm or at instant 0 (§∅).
+      if (e && Number.isFinite(e.tMs) && Number.isFinite(e.hr)) all.push({ t: e.tMs, hr: e.hr, beats: Number.isFinite(e.beats) ? e.beats : null });
     }
     // Median beat count of THIS source — the yardstick has to be per-node, since the three sensors
     // have different pulse counts per epoch and a shared constant would mis-scale two of them.
