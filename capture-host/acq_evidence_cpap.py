@@ -222,6 +222,10 @@ def assemble_live(
             unmeasured_loss.extend(str(c) for c in missing_cov)
         else:
             unmeasured_loss.append("lost_coverage_missing")
+        # `stalls` joins the loss sum above for the reason `sink_errors` does, so an absent `stalls` is
+        # named too — once, when `lost_coverage_missing` has not already named it.
+        if counters.get("stalls") is None and "stalls" not in unmeasured_loss:
+            unmeasured_loss.append("stalls")
     if lost or stopped_cleanly is False or duration_check.agrees is False:
         completeness = ae.PARTIAL
     elif stopped_cleanly is True and counters and not unmeasured_loss:

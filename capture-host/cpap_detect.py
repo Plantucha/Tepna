@@ -51,7 +51,7 @@ def parse_use_marker(raw) -> int | None:
     if m is None:
         return None
     year, month, day, hour, minute, second = (int(x) for x in m.groups())
-    if not (1 <= month <= 12 and 1 <= day <= 31):
+    if not (1 <= month <= 12 and 1 <= day <= calendar.monthrange(year, month)[1]):
         return None
     if not (0 <= hour <= 23 and 0 <= minute <= 59 and 0 <= second <= 59):
         return None
@@ -97,7 +97,12 @@ def extract_leak(get_result) -> tuple:
     absent key and an in-band error object in place of the value. Neither can be told from the other
     here, and neither may be read as `LEAK_VALID` — a blank number beside `valid` would say the device
     answered 0 leak when it answered nothing. The refusal arm lives in the caller, because only the
-    caller sees the exception the device's refusal arrives as."""
+    caller sees the exception the device's refusal arrives as.
+
+    `None` is a read that never returned (the convention `build_observation` keeps), so it yields
+    the BLANK state `(None, None)` — no reading at all, never `LEAK_UNSERVED`."""
+    if get_result is None:
+        return None, None
     val = _as_float(get_result.get("Leak")) if isinstance(get_result, dict) else None
     if val is None:
         return None, LEAK_UNSERVED
