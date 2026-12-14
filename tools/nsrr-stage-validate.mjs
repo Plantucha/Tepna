@@ -88,11 +88,12 @@ const DexBuild = createRequire(import.meta.url)('./build-core.js');
    under `--json`) must print one object and nothing else. So the CLI loads the stager only before it
    scores. A module that imports this scorer (a pool worker, the lab) gets it at import, and then
    `makeRealm` gives a complete realm with no further call. */
+export const STAGE_NET_FILE = 'ecg-klimbat-feature-net-v0.4.0-f16.json';
 let _stageNight = null;
 async function loadStageNight() {
   if (!_stageNight) {
     const S = await import('../ecgdex-stager.js');
-    _stageNight = S.makeStageNight(JSON.parse(readFileSync(join(ROOT, 'ecg-klimbat-feature-net-v0.4.0-f16.json'), 'utf8')));
+    _stageNight = S.makeStageNight(JSON.parse(readFileSync(join(ROOT, STAGE_NET_FILE), 'utf8')));
   }
   return _stageNight;
 }
@@ -392,7 +393,10 @@ export function kappaFromMatrix(M) {
   const se = Math.sqrt((po * (1 - po)) / (N * (1 - pe) * (1 - pe)));
   const recall = {};
   for (const c of DET_CLASSES) recall[c] = rs[c] ? +(((M[c] && M[c][c]) || 0) / rs[c]).toFixed(4) : null;
-  return { kappa: +k.toFixed(4), halfWidth: +(1.96 * se).toFixed(4), nEpochs: N, po: +po.toFixed(4), recall };
+  /* `support` is the denominator of each recall: the expert epochs of the class (reviewer item 868 S3). */
+  const support = {};
+  for (const c of DET_CLASSES) support[c] = rs[c];
+  return { kappa: +k.toFixed(4), halfWidth: +(1.96 * se).toFixed(4), nEpochs: N, po: +po.toFixed(4), recall, support };
 }
 
 /* Pool every record's confusion matrix into one, mapping expert labels into the detector's
@@ -443,6 +447,20 @@ export function perRecordKappas(rows) {
   return out;
 }
 
+/* THE RECORDS THE POOLED KAPPA READS THAT HAVE NO KAPPA OF THEIR OWN (reviewer items 811 F1, 868 S2).
+   `poolConfusion` adds every record that carries a confusion table, and `perRecordKappas` keeps only a
+   record whose own matrix gives a kappa. A record that holds one class only is in the first set and
+   not in the second. The pooled kappa keeps its epochs, because they are scored epochs. The record count
+   `n` does not count it, because it has no kappa to give the between-record spread. So the two counts
+   differ, and each surface that states `n` states the difference too. */
+export function recordsWithoutKappa(rows) {
+  return (rows || []).filter((r) => {
+    if (!r || r.err || !r.score || !r.score.confusion) return false;
+    const k = kappaFromMatrix(poolConfusion([r]).M);
+    return !(k && Number.isFinite(k.kappa));
+  });
+}
+
 export function liveStat(rows) {
   const { M, unmapped } = poolConfusion(rows);
   const k = kappaFromMatrix(M);
@@ -451,6 +469,8 @@ export function liveStat(rows) {
      a spread estimated from four numbers is not a precision, and publishing one would re-introduce
      exactly the false confidence this block exists to remove. */
   const ks = perRecordKappas(rows);
+  const noKappa = recordsWithoutKappa(rows).length;
+  const nPooled = ks.length + noKappa;
   let clusterHW = null;
   if (ks.length >= 5) {
     const mu = ks.reduce((a, b) => a + b, 0) / ks.length;
@@ -458,7 +478,7 @@ export function liveStat(rows) {
     clusterHW = +((1.96 * sd) / Math.sqrt(ks.length)).toFixed(4);
   }
   const det = [
-    'per-stage recall: ' + DET_CLASSES.map((c) => c + ' ' + (k.recall[c] != null ? (100 * k.recall[c]).toFixed(1) + '%' : '—')).join('  '),
+    'per-stage recall: ' + DET_CLASSES.map((c) => c + ' ' + (k.recall[c] != null ? (100 * k.recall[c]).toFixed(1) + '%' : '—') + ' of ' + k.support[c]).join('  '),
     'epochs ' + k.nEpochs + '  ·  raw agreement ' + (100 * k.po).toFixed(1) + '%' + (Object.keys(unmapped).length ? '  ·  UNMAPPED expert labels: ' + Object.keys(unmapped).join(',') : '')
   ];
   det.push(
@@ -468,8 +488,9 @@ export function liveStat(rows) {
       k.halfWidth.toFixed(4) +
       ' assumes independent epochs — it does not hold]'
   );
+  det.push('records: ' + nPooled + ' in the pooled kappa  ·  ' + ks.length + ' with a kappa of their own' + (noKappa ? '  ·  ' + noKappa + ' gave no kappa of their own' : ''));
   /* `n` is the RECORD count, not the epoch count: it is what the stopping rule's floor must count. */
-  return { label: "Cohen's kappa (stager vs expert)", value: k.kappa, halfWidth: clusterHW, n: ks.length, detail: det };
+  return { label: "Cohen's kappa (stager vs expert)", value: k.kappa, halfWidth: clusterHW, n: ks.length, nPooled, noKappa, detail: det };
 }
 
 /* ── the declared criterion (E1, pre-stated 2026-09-04) ──────────────────────────────────────────*/
@@ -479,8 +500,17 @@ export const CRITERION = Object.freeze({ name: 'cohen_kappa_4class_pooled', thre
 export function verdict(stat, rows) {
   const n = stat && Number.isFinite(stat.n) ? stat.n : 0;
   if (!n || stat.value == null) return { status: 'NOT_RUN', reason: 'no record produced a kappa' };
+  const noK = stat.noKappa > 0 ? stat.noKappa : 0;
   if (n < BANDS.minRecords)
-    return { status: 'UNDERPOWERED', reason: n + ' record(s) < the pre-stated minimum of ' + BANDS.minRecords + ' (the misalignment check needs 10 to run, and an unchecked kappa is not decided on)' };
+    return {
+      status: 'UNDERPOWERED',
+      reason:
+        n +
+        ' record(s) < the pre-stated minimum of ' +
+        BANDS.minRecords +
+        ' (the misalignment check needs 10 to run, and an unchecked kappa is not decided on)' +
+        (noK ? '; ' + noK + ' more scored record(s) gave no kappa of their own and do not count' : '')
+    };
   const mis = populationMisalignment(rows);
   if (mis.verdict === 'suspect-shift')
     return {
@@ -496,7 +526,7 @@ export function verdict(stat, rows) {
     };
   const k = stat.value;
   const recall = /per-stage recall: ([^\n]*)/.exec((stat.detail || []).join('\n'));
-  const tail = (recall ? '; per-stage recall ' + recall[1] : '') + ' (n=' + n + ' records)';
+  const tail = (recall ? '; per-stage recall ' + recall[1] : '') + ' (n=' + n + ' records' + (noK ? '; the pooled kappa also reads ' + noK + ' record(s) with no kappa of their own' : '') + ')';
   if (k >= BANDS.transfer) return { status: 'PASS', reason: null };
   if (k >= BANDS.partial)
     return { status: 'FAIL', reason: 'kappa ' + k + ' in the pre-stated PARTIAL band ' + BANDS.partial + '–' + BANDS.transfer + ' (transfer requires ≥ ' + BANDS.transfer + ')' + tail };
@@ -638,7 +668,9 @@ export function scoreRecord(ctx, edfBuffer, xmlText) {
     hours: +(conv.rec.durSec / 3600).toFixed(2),
     detEpochMin: epochMin,
     nExpertEpochs: ann.epochs.filter(Boolean).length,
-    expertRemFrac: ann.remFrac,
+    /* The REM share of the WHOLE annotation. `score.expertRemFrac` is the share over the graded pairs, and
+       the two can differ, so they do not share a name (reviewer item 868 F2). */
+    annotationRemFrac: ann.remFrac,
     alignment: alignmentScan(pairs, 3),
     score: scoreREM(pairs, 'REM')
   };
@@ -654,6 +686,25 @@ const POP_EV = [POP_TOOL, 'tools/corpus-scope-core.mjs'];
 /* A NAMED lister: `snapshotEntries` publishes `rule: list.name`, and an inline arrow publishes
    `rule: null`. This function IS the walk below — one record per EDF, keyed by its own stem, which
    is what the annotation pairing and every row downstream key on. */
+/* THE PAIRING OF A RECORD WITH ITS ANNOTATION (reviewer item 868 S1). Pure: file names in, pairs out.
+   A record takes the one annotation whose stem matches after the `-nsrr` strip. Two annotations that
+   match one record are a refusal: the first of a directory listing is an accident of that listing,
+   and its labels would change each rate of the row with no trace. A paired row names the annotation
+   file, so the output states which file gave the labels. */
+export function pairRecords(files) {
+  const key = (g) =>
+    basename(g)
+      .replace(/\.xml$/i, '')
+      .replace(/-nsrr$/, '');
+  return files
+    .filter((f) => /\.edf$/i.test(f))
+    .map((f) => {
+      const stem = basename(f).replace(/\.edf$/i, '');
+      const xmls = files.filter((g) => /\.xml$/i.test(g) && key(g) === stem.replace(/-nsrr$/, ''));
+      if (xmls.length > 1) return { id: stem, ambiguous: xmls.length };
+      return xmls.length ? { id: stem, edf: f, xml: xmls[0] } : { id: stem, missing: true };
+    });
+}
 function listEdfRecords(root) {
   return readdirSync(root)
     .filter((f) => /\.edf$/i.test(f))
@@ -709,7 +760,7 @@ if (IS_CLI) {
     }
     console.log('\nSELF-TEST — the PATH, not the detector\n');
     console.log(`  EDF read            ✓  channel "${out.ecgLabel}" @ ${out.fs} Hz, ${out.hours} h`);
-    console.log(`  expert labels       ✓  ${out.nExpertEpochs} × 30 s epochs, REM fraction ${(out.expertRemFrac * 100).toFixed(0)}%`);
+    console.log(`  expert labels       ✓  ${out.nExpertEpochs} × 30 s epochs, REM fraction ${(out.annotationRemFrac * 100).toFixed(0)}%`);
     console.log(`  shipped stager      ✓  ${out.detEpochMin}-min epochs`);
     console.log(`  join → graded pairs ✓  ${out.score.n}`);
 
@@ -794,6 +845,71 @@ if (IS_CLI) {
       const none = obj([], 3);
       A('verdict: no record → NOT_RUN, result null', none.status === 'NOT_RUN' && none.result === null && val(none) === true, String(val(none)));
     }
+    /* reviewer items 811 and 868: the two record counts, the class support, the pairing, the network name */
+    {
+      const oneClass = (id) => ({ id, score: { confusion: { Wake: { Wake: 200 } } }, alignment: { bestLag: 0 } });
+      const mixed = [...sampleRows(12, { agree: 0.5 }), oneClass('syn-one'), oneClass('syn-two')];
+      const st = liveStat(mixed);
+      A(
+        'liveStat: n counts the records with a kappa of their own, nPooled the records of the pooled kappa (811 F1)',
+        st.n === 12 && st.nPooled === 14 && st.noKappa === 2,
+        JSON.stringify({ n: st.n, p: st.nPooled, k: st.noKappa })
+      );
+      const text = st.detail.join('\n');
+      A('liveStat: the detail names both record counts', /records: 14 in the pooled kappa  ·  12 with a kappa of their own  ·  2 gave no kappa of their own/.test(text), text);
+      A(
+        'recordsWithoutKappa: the records with no kappa of their own come back by id (868 S2)',
+        recordsWithoutKappa(mixed)
+          .map((r) => r.id)
+          .join(',') === 'syn-one,syn-two'
+      );
+      const clean = liveStat(sampleRows(12));
+      A(
+        'control: 12 records of four classes leave no record without a kappa',
+        clean.n === 12 && clean.nPooled === 12 && clean.noKappa === 0 && !/gave no kappa/.test(clean.detail.join('\n')),
+        clean.detail.join(' | ')
+      );
+      A('liveStat: each recall carries the epoch count of its class (868 S3)', /Wake 90\.0% of 1440 {2}Light 90\.0% of 1440/.test(clean.detail[0]), clean.detail[0]);
+      const v = verdict(st, mixed);
+      A(
+        'verdict: a FAIL reason names the class epoch counts and the records beyond n',
+        v.status === 'FAIL' && /n=12 records; the pooled kappa also reads 2 record\(s\) with no kappa of their own\)/.test(v.reason) && /Wake [\d.]+% of 1840/.test(v.reason),
+        v.reason
+      );
+      const fewK = [...sampleRows(6), oneClass('syn-one')];
+      const vf = verdict(liveStat(fewK), fewK);
+      A(
+        'verdict: UNDERPOWERED names the scored record that does not count',
+        vf.status === 'UNDERPOWERED' && /6 record/.test(vf.reason) && /1 more scored record\(s\) gave no kappa of their own/.test(vf.reason),
+        vf.reason
+      );
+      const pr = pairRecords(['a.edf', 'a-nsrr.xml', 'b.edf', 'c.edf', 'c.xml', 'c-nsrr.xml', 'notes.txt']);
+      A(
+        'pairRecords: one annotation pairs, and the pair names the file that gives the labels',
+        pr.length === 3 && pr[0].id === 'a' && pr[0].xml === 'a-nsrr.xml' && pr[0].edf === 'a.edf',
+        JSON.stringify(pr[0])
+      );
+      A('pairRecords: a record with no annotation is absent, never a guess', pr[1].id === 'b' && pr[1].missing === true, JSON.stringify(pr[1]));
+      A(
+        'pairRecords: two annotations for one record are refused, never the first of the listing (868 S1)',
+        pr[2].id === 'c' && pr[2].ambiguous === 2 && pr[2].xml === undefined,
+        JSON.stringify(pr[2])
+      );
+      const V = createRequire(import.meta.url)(join(ROOT, 'verdict.js'));
+      const pool = await import('./nsrr-score-pool.mjs');
+      const ev = pool.poolVerdict(
+        { CRITERION, verdict, liveStat },
+        clean,
+        sampleRows(12),
+        { total: 12 },
+        { scorerSpec: './nsrr-stage-validate.mjs', commit: 'ec4e2d93', at: '2026-09-22T00:00:00Z', evidence: ['a-folder', STAGE_NET_FILE] }
+      );
+      A(
+        'verdict: the evidence names the stage network file, and the object is valid (868 F1)',
+        V.validate(ev).ok && ev.evidence.includes(STAGE_NET_FILE) && existsSync(join(ROOT, STAGE_NET_FILE)),
+        JSON.stringify(ev.evidence)
+      );
+    }
     if (bad) {
       console.error(`\nSELFTEST FAILED: ${bad} join assertion(s)\n`);
       process.exit(1);
@@ -850,28 +966,19 @@ if (IS_CLI) {
   /* Records are offered, so this run scores: the realm gets the stage network now. */
   ctx.ECGDexStager = { stageNight: await loadStageNight() };
 
-  // pair an .edf with the .xml sharing its stem
-  const files = readdirSync(base);
-  const recs = files
-    .filter((f) => /\.edf$/i.test(f))
-    .map((f) => {
-      const stem = basename(f).replace(/\.edf$/i, '');
-      const xml = files.find(
-        (g) =>
-          /\.xml$/i.test(g) &&
-          basename(g)
-            .replace(/\.xml$/i, '')
-            .replace(/-nsrr$/, '') === stem.replace(/-nsrr$/, '')
-      );
-      return xml ? { id: stem, edf: join(base, f), xml: join(base, xml) } : { id: stem, missing: true };
-    });
+  // pair an .edf with the ONE .xml sharing its stem
+  const recs = pairRecords(readdirSync(base));
   const rows = [];
   for (const r of recs) {
+    if (r.ambiguous) {
+      rows.push({ id: r.id, err: r.ambiguous + ' annotation files match this record, and the run reads none of them' });
+      continue;
+    }
     if (r.missing) {
       rows.push({ id: r.id, err: 'no matching annotation XML' });
       continue;
     }
-    rows.push({ id: r.id, ...scoreRecord(ctx, toArrayBuffer(readFileSync(r.edf)), readFileSync(r.xml, 'utf8')) });
+    rows.push({ id: r.id, annotation: r.xml, ...scoreRecord(ctx, toArrayBuffer(readFileSync(join(base, r.edf))), readFileSync(join(base, r.xml), 'utf8')) });
   }
   const ok = rows.filter((r) => !r.err);
   /* The offer against the score. `notCovered` reads `row[key]`, and a scored row carries its own
@@ -885,12 +992,15 @@ if (IS_CLI) {
   });
   const unscored = notCovered(snapBefore, ok, { key: 'id' });
   if (unscored.length !== snapBefore.n - ok.length) throw new Error(`population arithmetic: ${snapBefore.n} offered − ${ok.length} scored ≠ ${unscored.length} unscored`);
+  const noKappa = recordsWithoutKappa(ok).map((r) => r.id);
   const printPopulation = () => {
     console.log(`\npopulation: ${snapBefore.n} record(s) offered under ${base} · ${ok.length} scored · movement ${population.status}` + (population.reason ? ` — ${population.reason}` : ''));
     const rule = ruleLine(population);
     if (rule) console.log(rule);
     if (unscored.length)
       console.log(`  ${unscored.length} offered record(s) produced no score, by name: ${unscored.slice(0, 8).join(' · ')}${unscored.length > 8 ? ` · … (+${unscored.length - 8})` : ''}`);
+    if (noKappa.length)
+      console.log(`  ${noKappa.length} scored record(s) gave no kappa of their own, by name: ${noKappa.slice(0, 8).join(' · ')}${noKappa.length > 8 ? ` · … (+${noKappa.length - 8})` : ''}`);
     console.log('POPULATION ' + JSON.stringify(population));
   };
   /* the same decision the pool would emit for this scorer, over these rows — one object per run */
@@ -901,10 +1011,10 @@ if (IS_CLI) {
   } catch {
     /* not a checkout → commit null with commitReason (the pool says so) */
   }
-  const verdictObj = pool.poolVerdict({ CRITERION, verdict, liveStat }, liveStat(ok), ok, { total: rows.length }, { scorerSpec: './nsrr-stage-validate.mjs', commit, evidence: [DIR] });
+  const verdictObj = pool.poolVerdict({ CRITERION, verdict, liveStat }, liveStat(ok), ok, { total: rows.length }, { scorerSpec: './nsrr-stage-validate.mjs', commit, evidence: [DIR, STAGE_NET_FILE] });
   /* A `--json` run stays ONE parseable object, so the population rides inside it rather than on a
      line beside it. */
-  if (JSON_OUT) console.log(JSON.stringify({ ...verdictObj, population, unscored, detail: { rows } }, null, 2));
+  if (JSON_OUT) console.log(JSON.stringify({ ...verdictObj, population, unscored, noKappa, detail: { rows } }, null, 2));
   else {
     console.log('\nSHIPPED STAGER vs EXPERT PSG LABELS — REM\n');
     console.log('record                     epochs  recall  precis    F1   expert%  detected%');
