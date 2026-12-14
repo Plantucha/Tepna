@@ -253,6 +253,9 @@ jobs:
       - name: test:seqnet-port
         if: ${{ !cancelled() }}
         run: npm run -s test:seqnet-port
+      - name: test:make-eeg-stage-net
+        if: ${{ !cancelled() }}
+        run: npm run -s test:make-eeg-stage-net
       - name: test:stage-lab-core
         if: ${{ !cancelled() }}
         run: npm run -s test:stage-lab-core

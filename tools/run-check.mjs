@@ -151,6 +151,7 @@ export const STEPS = [
   'test:read-lines-bounded',
   'test:release-readme-stamp',
   'test:seqnet-port',
+  'test:make-eeg-stage-net',
   'test:stage-lab-core',
   'test:oxydex-stager',
   'test:ecgdex-stager',
