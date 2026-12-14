@@ -56,8 +56,21 @@ def test_parse_accepts_a_real_leap_day():
     assert C.parse_device_epoch_s("2026-02-28T23:59:59") is not None
 
 
+def test_parse_reads_ISO_END_OF_DAY_as_the_next_midnight():
+    """Clock Contract §2.7: `24:00:00` is the one legal overflow, never a refused stamp (API sweep,
+    2026-12-13, as11_clock.parse_device_epoch_s). The date still goes through the calendar first."""
+    nxt = C.parse_device_epoch_s
+    assert nxt("2026-08-24T24:00:00Z") == nxt("2026-08-25T00:00:00")
+    assert nxt("2026-12-31 24:00:00") == nxt("2027-01-01T00:00:00"), "the roll crosses the year"
+    assert nxt("2026-08-24T24:00:00.000") == nxt("2026-08-25T00:00:00"), "a zero fraction is still 24:00:00"
+    assert nxt("2026-02-30T24:00:00") is None, "end of a day the month does not have"
+
+
 def test_parse_rejects_bad_time():
-    assert C.parse_device_epoch_s("2026-08-24T24:00:00Z") is None
+    for raw in ("2026-08-24T24:00:01", "2026-08-24T24:01:00", "2026-08-24T25:00:00"):
+        assert C.parse_device_epoch_s(raw) is None, f"{raw}: only 24:00:00 overflows"
+    for raw in ("2026-08-24T24:00:00.5", "2026-08-24T24:00:00.05"):
+        assert C.parse_device_epoch_s(raw) is None, f"{raw}: past the end of the day"
     assert C.parse_device_epoch_s("2026-08-24T00:60:00Z") is None
     assert C.parse_device_epoch_s("2026-08-24T00:00:60Z") is None
 
