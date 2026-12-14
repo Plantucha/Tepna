@@ -396,3 +396,20 @@ def test_a_refused_entry_is_published_as_off_rather_than_assumed_on(tmp_path, mo
     T._run(capture.run_polar(T._pdev(sdk_mode=True), str(tmp_path)))
     assert capture.STATUS["devices"]["H10"]["sdk_mode"] is False
     assert capture.STATUS["devices"]["H10"]["pmd_options"]["ecg"] == [130], "the narrow menu, honestly"
+
+
+@pytest.mark.parametrize(
+    "reply",
+    [
+        bytes([0xF0, 0x06, 0x09, 0x00]),  # ends on the status byte — carries no flag
+        bytes([0xF0, 0x06, 0x09, 0x00, 0x00]),  # ends on the moreFlag — carries no flag
+        bytes([0xF0, 0x06, 0x09, 0x00, 0x01]),  # a non-zero last byte that is still not the flag
+    ],
+)
+def test_sdk_mode_status_short_of_the_flag_byte_is_None_not_an_answer(reply):
+    """API sweep, 2026-12-13 — polar_pmd.py `parse_sdk_mode_status`, the length guard.
+
+    The documented reply is six bytes, `f0 06 09 00 00 <flag>`. A four- or five-byte reply has no flag
+    byte, so reading its last byte reads the status or the moreFlag and reports a mode the device never
+    stated. An unrecognised shape is `None`, never `False` and never `True`."""
+    assert pmd.parse_sdk_mode_status(reply) is None
