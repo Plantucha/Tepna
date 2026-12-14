@@ -3893,7 +3893,8 @@
          an invented `stage_unknown` impulse would add a vocabulary no consumer knows. */
       if (s.stage == null) continue;
       if (s.stage !== prev) {
-        events.push({ t: clock(s.tMin * 60), tMs: tmsAt(s.tMin * 60), impulse: 'stage_' + s.stage.toLowerCase(), node: 'ECGDex', conf: 0.7, sqi: null, meta: {} });
+        /* `_sec` gives a stampless file an order to sort on (API sweep F041); the export strips it. */
+        events.push({ t: clock(s.tMin * 60), tMs: tmsAt(s.tMin * 60), impulse: 'stage_' + s.stage.toLowerCase(), node: 'ECGDex', _sec: s.tMin * 60, conf: 0.7, sqi: null, meta: {} });
         prev = s.stage;
       }
     }
@@ -3914,7 +3915,18 @@
           meta: { streams: ['acc'], site: 'chest' }
         });
     }
-    events.sort((a, b) => (a.tMs != null && b.tMs != null ? a.tMs - b.tMs : /** @type {any} */ (a.t) < /** @type {any} */ (b.t) ? -1 : 1));
+    /* API sweep F041 — a stampless file carries `t: null, tMs: null` on every event, and the old
+       comparator answered 1 for every such pair, so it placed nothing. Each event now carries its
+       relative second, and the sort reads it when no stamp exists. Equal keys answer 0, so the
+       sort keeps emission order between them. */
+    const _fin = (v) => typeof v === 'number' && isFinite(v);
+    events.sort((a, b) => {
+      if (_fin(a.tMs) && _fin(b.tMs)) return a.tMs - b.tMs;
+      if (_fin(a._sec) && _fin(b._sec)) return a._sec - b._sec;
+      const at = /** @type {any} */ (a.t),
+        bt = /** @type {any} */ (b.t);
+      return at === bt ? 0 : at == null ? 1 : bt == null ? -1 : at < bt ? -1 : 1;
+    });
     return events;
   }
 
@@ -5466,7 +5478,10 @@
            says "do not trust this" without inventing a heart rate. Same order of fallbacks as the
            twin — local median, then the neighbour either side — and `nc` still counts the beat, so
            `devEctopyCorrected` reports it. */
-        const repl = med || out[i - 1] || vals[i + 1];
+        /* API sweep F042 — as in the twin, a neighbour fills the slot only when it is itself an
+           interval in 300-2000 ms. Else the slot keeps its measured value, and `nc` counts it. */
+        const _inRange = (v) => typeof v === 'number' && v >= 300 && v <= 2000;
+        const repl = med || (_inRange(out[i - 1]) ? out[i - 1] : _inRange(vals[i + 1]) ? vals[i + 1] : 0);
         if (repl) out[i] = repl;
         nc++;
       }
@@ -5797,7 +5812,9 @@
       mae += ae;
       if (ae > maxe) maxe = ae;
     }
-    const r = dx > 0 && dy > 0 ? num / Math.sqrt(dx * dy) : 0;
+    /* ∅ API sweep F047 — zero variance on either side leaves the correlation undefined: null with
+       a reason, as `accExtras` publishes it, never 0. */
+    const r = dx > 0 && dy > 0 ? num / Math.sqrt(dx * dy) : null;
     // Pearson r is MEANINGLESS when HR was near-constant (tiny variance → noise-dominated) or the
     // window is too short — flag it so a flat overnight stretch never reads as "weak beat
     // detection" (the RR-paired validateRR card is the authoritative agreement check). spreadE/D
@@ -5823,7 +5840,8 @@
       dMean: +Math.abs(me - md).toFixed(1),
       mae: +(mae / xs.length).toFixed(1),
       maxErr: +maxe.toFixed(0),
-      r: +r.toFixed(3),
+      r: r == null ? null : +r.toFixed(3),
+      ...(r == null ? { rReason: 'zero variance on one side, so no correlation is computable' } : {}),
       rMeaningful,
       spreadE: +sdE.toFixed(1),
       spreadD: +sdD.toFixed(1),
@@ -6084,9 +6102,12 @@
   // lookup for event-meta propagation. No ACC → every epoch.position = 'unknown'.
   /* Does a 5-minute epoch's window touch a recorded ACC blanking span? Both in absolute floating ms.
      Half-open on both sides, so a span ending exactly at the epoch boundary convicts nothing. */
-  function _epochTouchesBlank(e, off, ecgT0Ms, spans) {
+  /* API sweep F043 — the epoch starts at `ecgT0Ms + tMin·60 s` on the absolute axis. The ACC
+     placement offset indexes the ACC SAMPLES only, so subtracting it here shifted the test window by
+     the whole placement. */
+  function _epochTouchesBlank(e, ecgT0Ms, spans) {
     if (ecgT0Ms == null || !spans.length) return false;
-    const a0 = ecgT0Ms + (e.tMin * 60 - off) * 1000,
+    const a0 = ecgT0Ms + e.tMin * 60 * 1000,
       a1 = a0 + 300000;
     for (let i = 0; i < spans.length; i++) {
       if (a0 < spans[i].t1Ms && spans[i].t0Ms < a1) return true;
@@ -6156,7 +6177,7 @@
          'unknown' is the vocabulary this function already uses for "no trustworthy vector", so the
          refusal reuses it rather than minting a second spelling; the REASON is what distinguishes
          an absence the box recorded from one we merely lacked samples for. */
-      const _blanked = _blankMs.length > 0 && _epochTouchesBlank(e, off, ecgT0Ms, _blankMs);
+      const _blanked = _blankMs.length > 0 && _epochTouchesBlank(e, ecgT0Ms, _blankMs);
       const _thin = !_blanked && ex.length <= fs * 30;
       const pos = _blanked || _thin ? 'unknown' : _normPosition(_posture(median(ex), median(ey), median(ez)).label);
       /* Three states share the 'unknown' spelling and only the reason separates them: a run the box
@@ -6295,8 +6316,9 @@
       }
     }
     const acts = actSeries.map((a) => a.act),
-      actMed = acts.length ? median(acts) : 0;
-    const highMotion = actSeries.filter((a) => a.act > actMed * 2.2).map((a) => a.tMin);
+      /* ∅ API sweep F048 — no epoch held 30 s of samples, so no median: null, never the still 0. */
+      actMed = acts.length ? median(acts) : null;
+    const highMotion = actMed == null ? [] : actSeries.filter((a) => a.act > actMed * 2.2).map((a) => a.tMin);
     // time-in-posture + transition count
     const postureTally = {};
     let transitions = 0,
@@ -6328,7 +6350,8 @@
       motionSeries: _placed ? motionSeries : null,
       motionMedian: +mvMed.toFixed(1),
       activitySeries: _placed ? actSeries : null,
-      activityMedian: _placed ? +actMed.toFixed(1) : null,
+      activityMedian: _placed && actMed != null ? +actMed.toFixed(1) : null,
+      ...(_placed && actMed == null ? { activityMedianReason: 'no epoch held 30 s of motion samples' } : {}),
       highMotionEpochs: _placed ? highMotion : null,
       nSamples: deviceACC.length,
       durMin: +(deviceACC.length / fs / 60).toFixed(1)
