@@ -30,6 +30,102 @@ changesets.)
 
 ---
 
+## [3.11.0] — 2026-12-14
+
+### Added
+- ### The GlucoDex bus document carries CONGA, the J-index, GRADE, MAG and the meal response (`RESIDUE.md`)
+- ### GlucoDex publishes the Glycemia Risk Index, whole-record glucose episodes and the area beyond 70 and 180 mg/dL (`RESIDUE.md`)
+- ### ECGDex and PulseDex publish pNN20 and SDSD, and name the series that SD2 reads (`RESIDUE.md`)
+- ### ECGDex and PulseDex publish DFA α2 and TINN (`RESIDUE.md`)
+- MotionDex publishes the nonparametric rest-activity set (MET-7b). The activity block reads IS, IV, L5, M10 and RA (relative amplitude) from the mean ENMO of each covered 30 s epoch. The node-export carries the five values under `motion`, with `isIvReason` and `l5M10Reason` beside them.
+- MotionDex publishes the 24 h cosinor fit (MET-7c). The activity block fits one 24 h cosine by least squares to the valid hourly ENMO values. It reads the MESOR, the amplitude, the acrophase and the percentage rhythm. The node-export carries the four values under `motion`, with `cosinorReason` beside them.
+- MotionDex publishes three raw-magnitude statistics that other actigraphy tools report (MET-3). The node-export carries `motion.meanEnmoG`, `motion.madG` and `motion.meanAccG`, in g, over the same covered epochs as `movementIndex`. The registry grades MAD and the mean magnitude `measured`, because each is a frame-invariant direct statistic. It grades ENMO `experimental`, because ENMO subtracts a fixed 1 g and this node runs no autocalibration step.
+- MotionDex publishes a non-wear share by the van Hees 2011 block criterion (MET-7a). The criterion reads each axis over complete 30 min blocks. One arm flags a block when the per-axis SD is under 3.0 mg on two of three axes. The other arm flags it when the value range is under 50 mg on two of three axes. The node-export carries `motion.nonwearFrac` and `motion.nonwearBlocksJudged`. The activity block also counts the blocks that each arm flagged.
+- `node tools/record-rerun-compare.mjs --run <report.json>` compares a report of (`PREPRINTS-IMPROVEMENTS-2026-12-05-BRIEF.md`)
+- PpgDex registers its respiration rate (MET-2). The node exported `hrv.frequency.respRate` with no registry id, so no consumer could badge it. The new `respRate` id carries the grade `experimental`, because no run has held the estimator against a flow or belt reference on a PPG site.
+- Order the card read after the spool commit, under a 30-minute bound, behind a knob that ships off. (`CPAP-AS11-BLE-WIRE-NOW-2026-09-07-BRIEF.md`)
+- ECGDex and PulseDex publish ULF power, the band at or below 0.003 Hz (MET-8f). The figure needs a record of at least 24 h. A shorter record gives a null and names its span. The nodes average the intervals in 60 s bins and run a Lomb–Scargle periodogram over the bin means. A dropout lowers the bin count and keeps the value. A refused PulseDex record carries the record reason, such as `clock-seam`. (`RESIDUE.md`)
+- EEGDex publishes the count of awakenings and the stage transition counts (MET-9a). The architecture carries `awakenings` beside `wasoMin`. The analysis and the node-export carry `stageTransitions`, which holds `counts`, `pairs` and `reason`.
+- EEGDex publishes the band shares of each sleep stage (MET-9b). The analysis carries `stageBands`, and the node-export sleep block carries it as `stageBandPowers`. The self-ingest view reads it back as `stageBands`.
+- ### OxyDex registers its SpO₂ percentiles, names why they are absent, and publishes pulse-rate SDSD (`RESIDUE.md`)
+- ### ECGDex and PulseDex publish the Guzik and Porta asymmetry indices (`RESIDUE.md`)
+- ### ECGDex and PulseDex publish the four symbolic dynamics families (`RESIDUE.md`)
+- ### ECGDex and PulseDex publish the multiscale entropy complexity index (`RESIDUE.md`)
+- ### ECGDex and PulseDex publish the LF and HF peak frequencies and the VHF band (`RESIDUE.md`)
+- MotionDex publishes the 95th percentile of per-sample ENMO as `p95EnmoG`. The value reads the samples of the covered epochs, the same population that `meanEnmoG` averages. The node-export carries it under `motion`, beside the MET-3 statistics.
+- PpgDex publishes the 5th, 50th and 95th percentiles of the per-epoch perfusion index (MET-10a). The rich node-export carries `piP5Pct`, `piP50Pct` and `piP95Pct` under `quality`, with `piEpochs` and `piPercentileReason` beside them.
+
+### Changed
+- Read the PMD frame probe's path and cap from the box config, with the environment pair as the fallback.
+- The README states how Tepna uses AI: to build and audit the code, never to read a recording. It names
+- Remove the one-night PMD frame probe from the capture unit, because its census is complete.
+
+### Fixed
+- Figure 1 of the qrs-yield preprint and of the rmssd-equivalence preprint now draws the committed re-measurement of 2026-11-27. The re-run tool stacks the three canvases of each page into the published figure. (`PREPRINTS-IMPROVEMENTS-2026-12-05-BRIEF.md`)
+- Make seven analysis tools count unread input instead of reading it as a measured value.
+- ### A commented workflow line no longer covers a local gate step (`RESIDUE.md`)
+- ### `check-stranded` keeps a failed read apart from an absent path (`RESIDUE.md`)
+- Read the PAT error budget on both sides of its identity, over a measured fiducial bound. (`PAT-FORENSICS-FIDUCIAL-JITTER-2026-08-28-BRIEF.md`)
+- Three node tools now print an absent count as absent, check their planted signal and state the floor they enforce.
+- Make six NSRR study tools count failed and unread input, and refuse a run that decided nothing.
+- Publish the CPAP therapy end from one detector, so the spool trigger and the harvest share one edge.
+- `papers/ppg-quality-gate-pooling.html` has a new title: "Evaluate a signal-quality gate within recordings, not on pooled epochs: a method note for wearable HRV". (`PREPRINTS-IMPROVEMENTS-2026-12-05-BRIEF.md`)
+- The cpap-flow-reference preprint now states one drift value with a 95 % interval: 0.636 s/day, 0.597 to 0.679, over 21 nights of one subject. (`PREPRINTS-IMPROVEMENTS-2026-12-05-BRIEF.md`)
+- A tool now prints the papers audit table. `node tools/papers-audit.mjs` prints one row for each paper (`PREPRINTS-IMPROVEMENTS-2026-12-05-BRIEF.md`)
+- `known-clock-recovery` has a committed command for its substrate. `node tools/known-clock-substrate.mjs` (`PREPRINTS-IMPROVEMENTS-2026-12-05-BRIEF.md`)
+- Publish the contact filter's own population in PpgDex, and fit the timing census to the sessions the slope saw.
+- Make two PPG tools print every refusal cause, name thin pairs, and state the population in the JSON file.
+- Nine PPG and pulse tools now refuse or name an absent input, never a made-up value.
+- Four triage and HR tools now name an unread input instead of reading it as clean, cleared or zero.
+- Make nine respiration, ring and screening tools refuse or name an absent input instead of reading it as zero.
+- Night QC now reads the ring clock log of a night that crossed into the next date folder. Before, QC listed the RTCLOG sidecars of the judged folder alone, and reported a single read for a full night.
+- Record the nightly air audit's absent sniffer as a NOT_RUN verdict beside the captures.
+- Report the weakest completion claim across a many-type CPAP spool pull, and name each adapter value the monitor publishes.
+- Seven analysis tools now report what they could not measure.
+- `tools/xss-sink-gate.mjs`: an ALLOW entry now exempts only the statement a human read. Before this change, `allowedBy` exempted any statement that contained the entry's text, so a value appended to an exempt `innerHTML` line merged green. After the match, the statement may now hold only the argument list of the call that the entry names, and a `;`. Fourteen entries now hold their full reviewed statement, and one entry that covered two statements is now two entries. The full-tree scan still reports 28 exempt sinks. Six new selftest legs pin the boundary (Shrike item 1031, S2).
+- Retention reads the captures volume and names a failed delete. The seal guard refuses when it reads no night.
+- Keep one ring PPG timeline across a restart, name the QC frame, show cache age, and gate the card page.
+- checkout-advance no longer reads a failed ref lookup as an absent path (Shrike 510). Before, such a path became `not-in-ref`, which blocks nothing and counts as examined, so a PASS could stand over a path that nothing compared. Now the lookup uses `git ls-tree`, and a lookup that fails gives `unreadable`, which blocks. A file where the ref holds a directory is also `unreadable`. A staged rename now counts once, and its source path is no second entry. A differing path with no line count adds no 0 to the total, and the verdict counts such paths beside the total. (`RESIDUE.md`)
+- A bounded child that exits 0 and prints nothing no longer passes for an answer (Shrike 511). The `boundedChild` record now carries `wrote`, the length of what the child printed. The board-share tool reads a silent doc-search as an unreadable query, never as zero hits. The qwen-agent and dsp-review-qwen tools report it as a tool error or as absent context. A child that another signal reaps, such as the OOM killer's SIGKILL, no longer reads as a timeout. A Buffer capture now survives as `partial`. (`RESIDUE.md`)
+- The ci-timing report now marks a censored critical path (Shrike 512). A run that holds a cancelled job shows a critical path of at least its real length, because the cancelled job stopped early. Before, the p50, p90 and max carried no mark, and the cadence sentence read them as real durations. (`RESIDUE.md`)
+- A push to main no longer reuses a tests run that deferred its six shards (Shrike 513). A draft pull request skips the shards, and its `test` gate still reads green. The reuse check now reads the jobs of each tests twin. It reuses a run only when every shard ran the suite step to success. The shard total comes from the job name, so five shard legs out of six do not count. (`RESIDUE.md`)
+- Stamp the day of the release into `CITATION.cff` at each release cut, and remove the version DOI of v2.7.0 from that file.
+- The probe canary counts a differing output over 100 KB as a detection. The drafting limit stays.
+- Skip the device-capability file write when an observation repeats the record already on disk.
+- The shared ECGDex leg in the realm manifest now carries sq-table.js (Shrike 555). Before, ECG_REALM and OXY_ECG_REALM loaded ecgdex-dsp.js without it. The export builder then threw by name, and measurement-walk.mjs died at its ECGDex recompute with exit 2. A new realm-manifest leg reds any realm that loads an SQTable-reading DSP without sq-table.js. (`RESIDUE.md`)
+- ECGDex cardiorespiratory coupling now reads each R amplitude at the sample of the beat it describes. Before, analyze passed the filtered beat series beside the unfiltered peak index. After the first dropped beat, each EDR amplitude came from another beat. A new kept-beat index travels beside the filtered series, and a new leg pins the published coupling to it. The committed ECGDex fixtures move only their code stamps. (`RESIDUE.md`)
+- The guide anchor audit now refuses a guide that it could not read, and it reads every quoting style (Shrike 548). Before, an empty or non-HTML guide printed "0 defect(s)" and exited 0. A single-quoted or unquoted link to a deleted section was not seen at all. (`RESIDUE.md`)
+- The Integrator HR agreement check now reads an epoch with a null heart rate or a null time as absent. Before, it used the global isFinite, and isFinite(null) is true. An unmeasured epoch then voted as 0 bpm or at instant 0, and the false disagreement blamed a node. Two new legs pin both cases, and the committed Integrator fixtures keep their content. (`RESIDUE.md`)
+- The PR lander no longer merges past a skipped or cancelled required check (Shrike 552). It also no longer reports a queued merge as landed. Before, such a check existed by name, so it passed both absence tests and the lander merged. A `gh pr merge` that exited 0 printed "merged" even when GitHub had only queued the merge. (`RESIDUE.md`)
+- Make six NSRR study tools and the fetch script name each skipped record, and exit 1 on a short fetch.
+- Report an abstaining lead check as UNKNOWN in the verdict and as exit 2 in the compute feeder.
+- The sealer keeps the card store through a failed rotation, and the seal audit names an unheld archive copy.
+- SOLID-NIGHT no longer keeps or drops a boundary gap by the reader's time zone. `_ends_in_band` reads the civil stamp in the floating frame of its band.
+- The solid-night judge now applies the sibling clause of SOLID-NIGHT §3.3. The loss audit could not classify some Verity ends. Such an end now stands as the worn end in one case. The last co-worn device to end doffed within 30 min, and another stream kept delivering rows. Before this change, such a night read UNKNOWN over a full, gap-free recording. (`SOLID-NIGHT-2026-09-23-BRIEF.md`)
+- Thirteen three-cornered-hat tools name the nights they leave out, and they refuse a figure they cannot measure (Shrike 705 to 719).
+- Four O2Ring and PAT audit tools now refuse what they cannot measure. The dat time fit needs 300 overlapping samples to converge, and it reads the SpO2 columns by name. The finger batch names each skipped file with its reason, and a run that scores no pair exits 2.
+- Read an AS11 device clock of 24:00:00 as the next midnight, as the Clock Contract requires.
+- Keep four absent CPAP values absent: an impossible day, a failed Leak read, samples and stalls.
+- Refuse a stage-net hand-off whose fixture or tensor shapes disagree with the model, and write both artefacts or neither.
+- Refuse a release member whose tensors are not the tensors of the network, by name and by shape.
+- Stop the link-distress baseline from reading a blank link epoch as epoch 0 and counting a reconnect that never happened.
+- Make the link guard refuse when systemctl prints no state, and treat a starting capture unit as holding the link.
+- Stop the loss audit from anchoring its journal window to today when a night folder name is not a date.
+- OxyDex now computes the CDI thresholds over the measured SpO2 samples only. Before, the global mean and SD reduced over the raw column, so each absent second added 0 to the sum and a full spread term. Both thresholds moved, and the CDI moved with them. Below 60 measured samples the CDI now refuses with null, and every surface that reads it shows it as unavailable. On the two committed real nights the CDI moves from 0.07 to 0.34 and from 0.08 to 0.33 per hour. (`RESIDUE.md`)
+- Read a short SDK-mode reply as no answer, and count a Polar mirror folder past the depth limit as unlisted.
+- The fold file of `tools/seqnet-predict-bs1.py` states its fold, its night ids and its population counts, and its name carries the fold of the checkpoint.
+- Mark a Polar recording list incomplete when the root, a date folder or an E/R folder would not list.
+- Make the parity check of the staging-network port refuse a bad label and a Python kappa over other nights.
+- The half-precision export of `tools/seqnet-export.py` writes its parity vectors from the rounded model, so the vectors and the weights file hold the same net.
+- Make the staging-network module refuse unchecked weights and a posterior that is not a number.
+- Make the stage lab refuse an unknown flag and count only the records that reached the cache.
+- Print a kappa over no scored epoch as not measured with its cause, and give that cause as the verdict reason.
+- State both record counts and each class epoch count in the stage validation, and refuse two annotations for one record.
+- Make the loss audit report no worst lag and no drop count when no stall row measured them.
+- Seven capture-host probe tools no longer turn an absent reply, size or device clock into a value. Each one now reports the absence or refuses.
+
+---
+
 ## [3.10.0] — 2026-12-12
 
 ### Added
@@ -5715,7 +5811,8 @@ and establishes the release-governance layer over it.
 - **The shared test suite** (`Dex-Test-Suite.html` + `tests/dex-tests.js`) and the build/provenance
   manifests.
 
-[Unreleased]: https://github.com/Plantucha/Tepna/compare/v3.10.0...HEAD
+[Unreleased]: https://github.com/Plantucha/Tepna/compare/v3.11.0...HEAD
+[3.11.0]: https://github.com/Plantucha/Tepna/compare/v3.10.0...v3.11.0
 [3.10.0]: https://github.com/Plantucha/Tepna/compare/v3.9.0...v3.10.0
 [3.9.0]: https://github.com/Plantucha/Tepna/compare/v3.8.0...v3.9.0
 [3.8.0]: https://github.com/Plantucha/Tepna/compare/v3.7.0...v3.8.0
