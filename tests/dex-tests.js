@@ -171047,6 +171047,44 @@
       }
     );
 
+    /* API-sweep triage row ecgdex-crc-refidx-frame — THE EDR AMPLITUDE OF KEPT BEAT k CAME FROM RAW BEAT k.
+       `analyze` handed `cardiorespCoupling` the confidence-filtered `nn`/`tt` beside the UNFILTERED
+       `refIdx`, and the function reads `refIdx[k]` as the sample of kept beat k. After the first beat the
+       sustained-artifact gate drops, every R amplitude belongs to a different beat. `refIdx.length < n`
+       cannot catch it, because the unfiltered array is never shorter. The seeded OSA synthetic carries a
+       noise burst the gate drops (artifactSec > 0, the precondition asserted first). The kept frame is
+       rebuilt from the published series alone: `tt[k]` is `times[i]` of the raw beat it kept
+       (`buildNN`), so a greedy walk recovers i and therefore `refIdx[i]`. The published crc must equal
+       the coupling recomputed on that kept-frame index, and the anti-vacuity line proves the two frames
+       give different answers on this night, so the equality is not vacuous. */
+    group('ECGDex CRC — the EDR amplitudes ride the kept-beat frame, never the raw-peak frame', 'ecgdex-dsp · frame · crc-refidx-frame', function (T) {
+      var E = env.ECGDSP;
+      if (!E || typeof E.analyze !== 'function' || typeof E.genSynthetic !== 'function' || typeof E.cardiorespCoupling !== 'function') {
+        T.skip('ECGDSP.analyze + genSynthetic + cardiorespCoupling reachable', 'ecgdex-dsp not wired in this lane');
+        return;
+      }
+      var rec = E.genSynthetic({ durSec: 3 * 3600, scenario: 'osa' });
+      var r = E.analyze(rec, function () {});
+      T.ok('PRECONDITION · the gate dropped beats on this night (artifactSec > 0)', r.artifactSec > 0, 'artifactSec=' + r.artifactSec);
+      var kept = [],
+        i = 0;
+      for (var k = 0; k < r.tt.length; k++) {
+        while (i < r.times.length && r.times[i] !== r.tt[k]) i++;
+        if (i >= r.times.length) break;
+        kept.push(r.refIdx[i]);
+        i++;
+      }
+      T.eq('every kept beat maps back to one raw beat', kept.length, r.tt.length);
+      T.ok('…and the kept frame is shorter than the raw frame', kept.length < r.refIdx.length, kept.length + ' vs ' + r.refIdx.length);
+      var pick = function (c) {
+        return c ? [c.rsaAmplitudeBpm, c.rsaEfficiencyRatio, c.crcPLV, c.couplingStrength, c.respFromEDR] : null;
+      };
+      var want = E.cardiorespCoupling(r.nn, r.tt, r.int16, kept, rec.fs, null, r.epochs);
+      var raw = E.cardiorespCoupling(r.nn, r.tt, r.int16, r.refIdx, rec.fs, null, r.epochs);
+      T.ok('ANTI-VACUITY · the raw-frame and kept-frame couplings differ on this night', JSON.stringify(pick(want)) !== JSON.stringify(pick(raw)), JSON.stringify(pick(want)));
+      T.eq('the published crc is the coupling over the KEPT-frame sample indices', pick(r.crc), pick(want));
+    });
+
     /* Selection already happened at declaration time (see group() above) — a group that
        was not selected never RAN, so here we only drop its placeholder from the report.
        `totalGroups` stays the full declaration count, so "N of 134" is still honest. */
