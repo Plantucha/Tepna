@@ -113,8 +113,8 @@ def test_a_custom_unit_reaches_systemctl_rather_than_the_default(monkeypatch):
     assert seen["argv"][-1] == "other.service", "the caller's unit must be the one asked about"
 
 
-def test_only_the_exact_word_active_counts_as_holding_the_link(monkeypatch):
-    """systemctl answers `activating`, `inactive`, `failed` and more. Anything but `active` means the
+def test_a_substring_test_never_reads_inactive_as_holding_the_link(monkeypatch):
+    """systemctl answers `activating`, `inactive`, `failed` and more. Only `inactive`/`failed` mean the
     daemon does not hold the link, and a substring test would read `inactive` as active."""
 
     class P:
@@ -124,9 +124,9 @@ def test_only_the_exact_word_active_counts_as_holding_the_link(monkeypatch):
     for answer, expected in (
         ("active\n", True),
         ("inactive\n", False),
-        ("activating\n", False),
+        ("activating\n", True),
         ("failed\n", False),
-        ("", False),
+        ("", None),
     ):
         monkeypatch.setattr(link_guard.subprocess, "run", lambda a, _s=answer, **k: P(_s))
         assert link_guard.daemon_holds_link() is expected, f"{answer!r} must read as {expected}"
@@ -216,3 +216,39 @@ def test_the_unit_require_free_link_was_ASKED_about_is_the_one_it_CHECKS(monkeyp
     monkeypatch.setattr(link_guard, "daemon_holds_link", holds)
     link_guard.require_free_link("other.service")
     assert seen["unit"] == "other.service", f"the caller's unit must reach the predicate; got {seen}"
+
+
+# ── systemctl RAN but did not answer: API-sweep finding link-guard-empty-stdout-free (board #15499) ──
+# A systemctl that cannot reach the bus prints its error on stderr, nothing on stdout, and exits
+# nonzero. `stdout.strip() == "active"` read that unanswered question as "the link is free", the
+# conflation the docstring says it removed. Only an explicit `inactive`/`failed` is a measured no;
+# a unit on its way up (`activating`, `reloading` — the deadman restart) is about to take the link.
+
+
+class _Done:
+    def __init__(self, out, err="", rc=0):
+        self.stdout, self.stderr, self.returncode = out, err, rc
+
+
+def test_a_systemctl_that_ran_but_could_not_answer_is_UNKNOWN(monkeypatch):
+    for err in (
+        "Failed to connect to bus: No such file or directory\n",
+        "System has not been booted with systemd as init system (PID 1). Can't operate.\n",
+    ):
+        monkeypatch.setattr(link_guard.subprocess, "run", lambda *a, _e=err, **k: _Done("", _e, 1))
+        assert link_guard.daemon_holds_link() is None, f"empty stdout + {err!r} is not a free link"
+
+
+def test_only_an_explicit_stopped_state_reads_as_a_free_link(monkeypatch):
+    for answer, expected in (
+        ("active\n", True),
+        ("activating\n", True),
+        ("reloading\n", True),
+        ("inactive\n", False),
+        ("failed\n", False),
+        ("unknown\n", None),
+        ("", None),
+        ("something-new\n", None),
+    ):
+        monkeypatch.setattr(link_guard.subprocess, "run", lambda *a, _s=answer, **k: _Done(_s))
+        assert link_guard.daemon_holds_link() is expected, f"{answer!r} must read as {expected}"
