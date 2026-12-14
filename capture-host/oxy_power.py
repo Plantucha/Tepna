@@ -594,7 +594,9 @@ class RingPower:
         """Close the open attempt. Success → synced_this_idle, strikes reset, RADIO_IDLE. Failure →
         strike, failure-typed ERROR_BACKOFF, and on the third strike a COOLDOWN (§10/§11/§12)."""
         c = self.cache
-        prev = self._open_attempt or Attempt(started=None, ended=None, trigger="?", ok=None, failure=None)
+        prev = self._open_attempt
+        if prev is None:
+            prev = Attempt(started=None, ended=None, trigger="?", ok=None, failure=None)
         a = Attempt(
             started=prev.started, ended=now, trigger=prev.trigger, ok=ok, failure=failure, files=files, bytes=bytes
         )
