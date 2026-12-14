@@ -202,3 +202,16 @@ def test_THE_REAL_SCAN_STILL_COLLAPSES_ONE_NETWORK_ON_TWO_BANDS():
 def test_AN_SSID_THAT_IS_LITERALLY_THE_WORD_NONE_IS_STILL_A_NAME():
     scan = "bssid\tfrequency\tsignal level\tflags\tssid\naa:bb:cc:dd:ee:01\t2412\t-40\t[ESS]\tnone\n"
     assert [n["ssid"] for n in W.parse_scan_results(scan)] == ["none"]
+
+
+def test_a_passphrase_outside_printable_ascii_is_refused_whatever_its_length():
+    """API sweep, 2026-12-13, capture-host/wifi_join.py:146. Forty two-byte characters passed the
+    character bounds and derived a key from 80 bytes, which no conforming access point holds."""
+    for p in ("é" * 40, "password\t1", "password\x7f", "passwörd"):
+        assert W.validate_passphrase("Net", p) == (False, "a Wi-Fi password uses printable ASCII characters only"), p
+
+
+def test_the_printable_ascii_edges_are_inside():
+    assert W.validate_passphrase("Net", " ~" * 4) == (True, None)
+    assert W.validate_passphrase("Net", "~" * 63) == (True, None)
+    assert W.validate_passphrase("Net", "é" * 4)[0] is False
