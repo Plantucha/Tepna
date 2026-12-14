@@ -114,7 +114,9 @@ def decoded_spool_days(spool_root: str) -> list[str] | None:
     device served, and one block covers ~16 nights, so keying rows named 4 nights for 37 rounds. The
     nights live inside the round's bytes, which `cpap_spool_decode` reads (vigil 2026-10-31: 92 days,
     0 unknown bytes). A round whose file is absent makes the list partial, and a partial list would
-    turn every night it lost into a finding — so it returns None, which reads as not consulted."""
+    turn every night it lost into a finding — so it returns None, which reads as not consulted. A
+    record that carries a session but whose day does not resolve is the same loss, so it returns None
+    too; only a record with no session is skipped."""
     import cpap_spool
     import cpap_spool_decode
 
@@ -126,9 +128,12 @@ def decoded_spool_days(spool_root: str) -> list[str] | None:
             return None
         with open(path, "rb") as fh:
             for rec in cpap_spool_decode.decode_round(fh.read())["records"]:
+                if not rec.get("sessions"):
+                    continue
                 day = cpap_spool_decode.local_day(rec)
-                if day is not None and rec.get("sessions"):
-                    days.append(day)
+                if day is None:
+                    return None
+                days.append(day)
     return days
 
 
