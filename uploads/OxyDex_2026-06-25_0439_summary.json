@@ -224,8 +224,8 @@
         {
           "key": "cdi",
           "label": "CDI/hr",
-          "value": 0.08,
-          "displayVal": "0.08/hr",
+          "value": 0.33,
+          "displayVal": "0.33/hr",
           "score": 0,
           "sev": "g",
           "cat": "spo2"
@@ -408,8 +408,8 @@
         },
         "sourceChannel": "O2Ring:spo2",
         "code": {
-          "manifestHash": "81989550fcfc",
-          "computeHash": "123bf7a1c69a"
+          "manifestHash": "11f3e122a124",
+          "computeHash": "50aaf9fb92a5"
         },
         "evidence": {
           "envelopeRef": null,
@@ -437,8 +437,8 @@
         },
         "sourceChannel": "O2Ring:spo2",
         "code": {
-          "manifestHash": "81989550fcfc",
-          "computeHash": "123bf7a1c69a"
+          "manifestHash": "11f3e122a124",
+          "computeHash": "50aaf9fb92a5"
         },
         "evidence": {
           "envelopeRef": null,
@@ -466,8 +466,8 @@
         },
         "sourceChannel": "O2Ring:spo2",
         "code": {
-          "manifestHash": "81989550fcfc",
-          "computeHash": "123bf7a1c69a"
+          "manifestHash": "11f3e122a124",
+          "computeHash": "50aaf9fb92a5"
         },
         "evidence": {
           "envelopeRef": null,
@@ -495,8 +495,8 @@
         },
         "sourceChannel": "O2Ring:spo2",
         "code": {
-          "manifestHash": "81989550fcfc",
-          "computeHash": "123bf7a1c69a"
+          "manifestHash": "11f3e122a124",
+          "computeHash": "50aaf9fb92a5"
         },
         "evidence": {
           "envelopeRef": null,
@@ -1505,7 +1505,7 @@
         "worst10minSpo2": 94.55,
         "worst30minT95": 21.6,
         "spo2StableWindows": 67,
-        "cdi": 0.08,
+        "cdi": 0.33,
         "postDipHrResponse": -0.9,
         "hrDecelRuns": 0,
         "spo2HrDecouplingPct": 53.4,

@@ -171085,6 +171085,44 @@
       T.eq('the published crc is the coupling over the KEPT-frame sample indices', pick(r.crc), pick(want));
     });
 
+    /* §∅ API-sweep triage row oxydex-cdi-mean-over-nulls — THE CDI THRESHOLDS READ A DROPOUT AS A
+       SATURATION OF 0. `computeRollingMetrics` reduced the global mean and SD of the CDI over the raw
+       spo2 column, so each absent second added 0 to the sum, counted in `/ n`, and added a full
+       `(0 - mean)^2` to the spread. A 600-second hole moved `loThresh` far below every real dip and the
+       CDI read 0 on a night that cycles 18 times an hour. The twin fills the same hole with the
+       baseline, which crosses nothing, so the two CDIs must agree; the anti-vacuity line proves the
+       twin measures cycles at all. A night with fewer measured samples than the file's 60-sample floor
+       refuses the CDI (null), never a 0 over nothing measured. */
+    group('§∅ · OxyDex CDI — the mean±2SD thresholds are over the measured samples only', 'oxydex-dsp · absence · cdi-mean-over-nulls', function (T) {
+      var B = (env.OxyDex && env.OxyDex._bare) || null;
+      if (!B || typeof B.computeRollingMetrics !== 'function') {
+        T.skip('OxyDex._bare.computeRollingMetrics reachable', 'not wired in this lane');
+        return;
+      }
+      // 200-s cycle: 10 s at 100, 90 s at 95, 10 s at 90, 90 s at 95 — one excursion each side.
+      var cyc = function (i) {
+        var p = i % 200;
+        return p < 10 ? 100 : p >= 100 && p < 110 ? 90 : 95;
+      };
+      var mk = function (holeVal) {
+        var r = [];
+        for (var i = 0; i < 4200; i++) {
+          // the hole sits in a flat 95 stretch between two whole cycles' worth of samples
+          var inHole = i >= 1800 && i < 2400;
+          r.push({ spo2: inHole ? holeVal : cyc(i), hr: 70 });
+        }
+        return r;
+      };
+      var filled = B.computeRollingMetrics(mk(95));
+      var holed = B.computeRollingMetrics(mk(null));
+      T.ok('ANTI-VACUITY · the gap-free twin measures cyclic desaturation', !!(filled && typeof filled.cdi === 'number' && filled.cdi > 0), filled && filled.cdi);
+      T.eq('a 600-s dropout does not move the CDI (thresholds over measured samples only)', holed && holed.cdi, filled && filled.cdi);
+      var sparse = [];
+      for (var j = 0; j < 1800; j++) sparse.push({ spo2: j < 59 ? cyc(j) : null, hr: 70 });
+      var rs = B.computeRollingMetrics(sparse);
+      T.eq('59 measured samples are below the 60-sample floor: the CDI refuses (null), never 0', rs && rs.cdi, null);
+    });
+
     /* Selection already happened at declaration time (see group() above) — a group that
        was not selected never RAN, so here we only drop its placeholder from the report.
        `totalGroups` stays the full declaration count, so "N of 134" is still honest. */

@@ -24,7 +24,7 @@
       "dex-escape.js": "f0d38619047a",
       "oxydex-util.js": "9b2280a2b304",
       "oxydex-profile.js": "f5eb30997e7c",
-      "oxydex-dsp.js": "9fa08e0ab914"
+      "oxydex-dsp.js": "01935992f1de"
     },
     "pulse": {
       "synth-gen.js": "fe16031df86b",
@@ -844,11 +844,18 @@
       "old": "26b5291863fa",
       "new": "9fa08e0ab914",
       "reason": "MET-6 adds spo2PctReason and the pulse-rate sdsd. The paper-scale re-run held 233 tx / 239 flat."
+    },
+    {
+      "date": "2026-12-14",
+      "file": "oxydex-dsp.js",
+      "old": "9fa08e0ab914",
+      "new": "01935992f1de",
+      "reason": "The API-sweep CDI fix computes the CDI thresholds over measured samples only. The paper-scale re-run held 233 tx / 239 flat."
     }
   ],
-  "measuredAt": "2026-12-13T17:59:41.870Z",
+  "measuredAt": "2026-12-14T06:18:24.005Z",
   "producedBy": {
     "tool": "tools/treatment-response-yield-pin.mjs",
-    "commit": "d9e7a63cc"
+    "commit": "7c1654f9f"
   }
 }
