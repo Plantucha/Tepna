@@ -126,6 +126,10 @@ def parse_chrony_tracking(blob: str) -> dict:
         # chrony reports Stratum 0 with a null Reference ID when it has no usable source at all.
         res["stratum"] = None if n <= 0 else max(1, n - 1)
         res["host_stratum"] = n  # kept verbatim: the normalisation above must stay auditable
+    elif out.get("Stratum"):  # values arrive stripped (the loop above), so a blank line is ""
+        # A Stratum line chrony printed and this reader could not read: distinct from an absent one, so
+        # classify() grades it holdover instead of the trusted "not yet reported" arm.
+        res["stratum_unparsed"] = True
     m = _CHRONY_REFID_RE.match(out.get("Reference ID", ""))
     if m:
         refid, name = m.group(1), (m.group(2) or "").strip()
@@ -227,6 +231,15 @@ def classify(state: dict) -> dict:
             "trust": "holdover",
             "absolute_ok": False,
             "reason": "NTP reported a stratum we could not parse — absolute time unverified",
+        }
+    # chrony's Stratum 0 means NO usable source. Its server stratum is None (there is no server), so the
+    # verbatim host stratum is the evidence, and a None stratum here must not take the benefit of the doubt.
+    hs = state.get("host_stratum")
+    if hs is not None and hs <= 0:
+        return {
+            "trust": "holdover",
+            "absolute_ok": False,
+            "reason": f"chrony reports host stratum {hs} — no usable source, absolute time unverified",
         }
     st = state.get("stratum")
     if st is None:
@@ -435,7 +448,7 @@ async def read_state() -> dict:
     rc2, s = await _run("timedatectl", "show-timesync", "--all")
     a = _kv(t) if rc1 == 0 else {}
     b = _kv(s) if rc2 == 0 else {}
-    msg = parse_ntp_message(b.get("NTPMessage", ""))
+    msg = parse_ntp_message(b.get("NTPMessage") or "")
     # WHICH DAEMON IS ACTUALLY DISCIPLINING THIS BOX. Ubuntu Server defaults to chrony, on which
     # `show-timesync` returns nothing useful — so try chrony whenever timesyncd gave us no NTPMessage.
     # `-n` keeps it off DNS: this must never block on name resolution, and an IP is the honest record.
@@ -468,7 +481,9 @@ async def read_state() -> dict:
         ),
         # True == systemd gave us a Stratum we could not read. Distinct from a missing one; classify()
         # treats it as holdover rather than inheriting the trusted "not yet reported" branch.
-        "stratum_unparsed": bool((_raw_stratum or "").strip()) and _stratum_num is None,
+        "stratum_unparsed": bool(ch.get("stratum_unparsed"))
+        if time_source == "chrony"
+        else bool(_raw_stratum) and _stratum_num is None,  # parse_ntp_message strips each value
         # `Reference=PPS` means the upstream is a pulse-per-second reference clock — i.e. that server is
         # itself GPS/atomic-disciplined. Worth recording: it is the difference between "some NTP box"
         # and a real stratum-1. chrony reports the same idea as its decoded Reference ID.
@@ -479,11 +494,12 @@ async def read_state() -> dict:
         # Clock-frequency precision (ppm error bound). chrony-only — timesyncd's NTPMessage has no analogue,
         # so it is None on that path rather than a fabricated 0. Recorded per capture (CLOCK sidecar) as the
         # "what clock precision governed this night" fact; the Stage-3 timebase decision reads it.
-        "chrony_skew_ppm": (ch.get("skew_ppm") if time_source == "chrony" else None),
+        # `ch` stays empty off the chrony path (it is filled only when chrony answered), so these read None there.
+        "chrony_skew_ppm": ch.get("skew_ppm"),
         "jitter_us": (ch.get("jitter_us") if time_source == "chrony" else _num(msg.get("Jitter"))),
         # When the clock was last actually stepped/slewed from a source (chrony's Ref time). timesyncd
         # reports no equivalent instant, so it is None on that path rather than a borrowed timestamp.
-        "last_sync_utc": (ch.get("last_sync_utc") if time_source == "chrony" else None),
+        "last_sync_utc": ch.get("last_sync_utc"),
         # chrony has no "we received it and refused it" counter; absent means absent, not false-clean.
         "ignored": msg.get("Ignored") == "yes",
         "packet_count": int(_packets_num) if _packets_num is not None else None,

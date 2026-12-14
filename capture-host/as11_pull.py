@@ -286,7 +286,13 @@ async def stream(
     stream_id = ack.get("streamId")
     if stream_id is None:
         raise As11Error("StartStream returned no streamId")
-    rejected = [d.get("dataId") for d in ack.get("dataIds", []) if not d.get("valid")]
+    # ∅ An absent list confirms nothing, so it is never "nothing rejected". The real AirSense 11 always
+    # echoes the list (hardware-confirmed 2026-08-23). An id the ack leaves out is NOT refused here: no
+    # recorded live ack shows the device echoes the spelling we requested (short `_XXX` tags exist).
+    acks = ack.get("dataIds")
+    if not isinstance(acks, list):
+        raise As11Error("StartStream returned no dataIds list")
+    rejected = [d.get("dataId") for d in acks if not d.get("valid")]
     if rejected:
         raise As11Error(f"StartStream: device rejected dataId(s): {rejected}")
     count = 0

@@ -216,6 +216,19 @@ def test_read_state_never_raises_on_a_hostile_blob(monkeypatch):
     assert st["stratum"] is None and st["packet_count"] is None and st["jitter_us"] is None
 
 
+def test_a_systemd_Stratum_nobody_could_read_is_holdover_never_the_trusted_unreported_arm(monkeypatch):
+    """The systemd half of `stratum_unparsed`, beside the chrony half. A Stratum line timesyncd printed
+    and this reader could not read is not a stratum that was never reported, so it is not trusted."""
+    _fake_run(
+        monkeypatch,
+        show="NTP=yes\nNTPSynchronized=yes\n",
+        timesync="NTPMessage={ Leap=0, Stratum=notanumber }\n",
+    )
+    st = _run(hc.read_state())
+    assert st["time_source"] != "chrony" and st["stratum"] is None, st
+    assert st["stratum_unparsed"] is True and st["trust"] == "holdover" and st["absolute_ok"] is False, st
+
+
 def test_run_returns_127_rather_than_raising_for_a_missing_binary():
     rc, out = _run(hc._run("definitely-not-a-real-binary-xyz"))
     assert rc == 127 and out == ""
@@ -772,3 +785,117 @@ def test_the_btmon_helper_is_registered_in_the_one_place_that_gates_grants():
     import helper_path as hp
 
     assert "tepna-btmon.sh" in hp.SUDO_HELPERS
+
+
+# API sweep, 2026-12-13 — host_clock.parse_chrony_tracking / read_state / classify. chrony's Stratum 0 (no
+# usable source) and a Stratum line nobody could read both reached classify() as a bare None stratum on the
+# chrony path, which is the trusted "synchronised; stratum not yet reported" arm — the benefit of the doubt
+# reserved for a number that was never reported. Only the leap-status line stood between them and trust.
+
+
+def _chrony_box(tracking):
+    async def fake(*args, timeout=4.0):
+        if "show-timesync" in args:
+            return 0, ""
+        if args[0] == "chronyc":
+            return 0, tracking
+        return 0, "NTP=yes\nNTPSynchronized=yes\n"
+
+    return fake
+
+
+def test_chrony_stratum_zero_with_a_normal_leap_status_is_holdover_not_trusted(monkeypatch):
+    monkeypatch.setattr(
+        hc, "_run", _chrony_box("Reference ID    : 00000000 ()\nStratum         : 0\nLeap status     : Normal\n")
+    )
+    st = _run(hc.read_state())
+    assert st["time_source"] == "chrony" and st["synchronized"] is True, st
+    assert st["stratum"] is None and st["host_stratum"] == 0, "absent server stratum, verbatim host stratum"
+    assert st["trust"] == "holdover" and st["absolute_ok"] is False, st
+    assert "no usable source" in st["reason"], st["reason"]
+
+
+def test_chrony_stratum_line_that_cannot_be_read_is_holdover_not_trusted(monkeypatch):
+    ch = hc.parse_chrony_tracking("Stratum         : n/a\nLeap status     : Normal\n")
+    assert "stratum" not in ch and ch["stratum_unparsed"] is True, ch
+    monkeypatch.setattr(hc, "_run", _chrony_box("Stratum         : n/a\nLeap status     : Normal\n"))
+    st = _run(hc.read_state())
+    assert st["time_source"] == "chrony" and st["stratum_unparsed"] is True, st
+    assert st["trust"] == "holdover" and st["absolute_ok"] is False, st
+    assert "parse" in st["reason"], st["reason"]
+
+
+def test_a_chrony_box_that_reports_no_stratum_line_still_gets_the_benefit_of_the_doubt(monkeypatch):
+    monkeypatch.setattr(hc, "_run", _chrony_box("Leap status     : Normal\n"))
+    st = _run(hc.read_state())
+    assert st["time_source"] == "chrony" and st["stratum_unparsed"] is False, st
+    assert st["trust"] == "disciplined" and "not yet reported" in st["reason"], st
+
+
+# ── exact values the trust reason, the chrony reader and read_state carry ────────────────────────────
+def test_classify_trusts_a_host_at_tracking_stratum_one_and_names_its_fallbacks():
+    """Host stratum 1 holds its own reference clock: only <= 0 means no usable source. The reason names the
+    server and the reference when present, and the plain fallbacks when absent."""
+    own_clock = hc.classify({**_disc(1), "host_stratum": 1})
+    assert own_clock["trust"] == "disciplined", own_clock
+    assert hc.classify(_disc(2))["reason"] == "synchronised to stratum 2 via NTP (ref ?)"
+    named = hc.classify({**_disc(2), "server": "ntp.example", "reference": "PPS"})
+    assert named["reason"] == "synchronised to stratum 2 via ntp.example (ref PPS)"
+
+
+def test_chrony_tracking_reads_each_field_at_its_exact_value():
+    """Tracking stratum 3 is source stratum 2. A refclock name with a digit and no dot is no server address.
+    The RMS offset in seconds becomes microseconds."""
+    ch = hc.parse_chrony_tracking("Stratum : 3\nReference ID : 50505330 (PPS0)\nRMS offset : 1.0 seconds\n")
+    assert (ch["stratum"], ch["host_stratum"]) == (2, 3)
+    assert (ch["reference"], ch["server"]) == ("PPS0", None)
+    assert ch["jitter_us"] == 1000000.0
+    bare = hc.parse_chrony_tracking("Reference ID : 50505300\n")
+    assert bare["reference"] == "50505300", "with no decoded name the hex ID is the reference"
+    assert "server" not in bare
+
+
+_CHRONY_PPS = "Stratum : 2\nReference ID : 50505300 (PPS)\nRMS offset : 0.000002345 seconds\n"
+
+
+def _recording_run(answers, calls):
+    async def fake(*args, timeout=4.0):
+        calls.append(args)
+        return answers.get(args, (127, ""))
+
+    return fake
+
+
+def test_read_state_asks_each_daemon_exactly_and_keeps_the_chrony_values(monkeypatch):
+    calls: list = []
+    answers = {
+        ("timedatectl", "show"): (0, "NTP=yes\nNTPSynchronized=yes\n"),
+        ("timedatectl", "show-timesync", "--all"): (0, ""),
+        ("chronyc", "-n", "tracking"): (0, _CHRONY_PPS),
+    }
+    monkeypatch.setattr(hc, "_run", _recording_run(answers, calls))
+    st = _run(hc.read_state())
+    assert calls == list(answers), "each daemon is asked with its exact arguments, in this order"
+    assert (st["time_source"], st["reference"], st["jitter_us"]) == ("chrony", "PPS", 2.3)
+
+
+def test_read_state_ignores_the_text_of_a_failed_command(monkeypatch):
+    """A non-zero exit means the text is not an answer, even when it parses."""
+    answers = {
+        ("timedatectl", "show"): (1, "NTP=yes\nNTPSynchronized=yes\n"),
+        ("timedatectl", "show-timesync", "--all"): (1, "NTPMessage={ Leap=0, Stratum=2, Ignored=yes }\n"),
+    }
+    monkeypatch.setattr(hc, "_run", _recording_run(answers, []))
+    st = _run(hc.read_state())
+    assert (st["available"], st["ntp_enabled"]) == (False, False)
+    assert (st["time_source"], st["stratum"], st["ignored"]) == (None, None, False)
+
+
+def test_read_state_carries_a_refused_timesyncd_packet(monkeypatch):
+    answers = {
+        ("timedatectl", "show"): (0, "NTP=yes\nNTPSynchronized=yes\n"),
+        ("timedatectl", "show-timesync", "--all"): (0, "NTPMessage={ Leap=0, Stratum=2, Ignored=yes }\n"),
+    }
+    monkeypatch.setattr(hc, "_run", _recording_run(answers, []))
+    st = _run(hc.read_state())
+    assert (st["time_source"], st["stratum"], st["ignored"]) == ("timesyncd", 2, True)
