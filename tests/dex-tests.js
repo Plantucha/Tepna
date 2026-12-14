@@ -168666,7 +168666,8 @@
             hr,
             (function () {
               var g2 = [];
-              for (var q = 0; q < 120; q++) g2.push({ tsMs: t0 + q * 1000, hr: 61 });
+              // The device HR varies: a constant side has no correlation to compute (API sweep F047).
+              for (var q = 0; q < 120; q++) g2.push({ tsMs: t0 + q * 1000, hr: 60 + Math.sin(q / 50) * 5 });
               return g2;
             })(),
             t0
