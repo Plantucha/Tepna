@@ -1470,10 +1470,14 @@
         'This is EEGDex’s own export, shown as stored and not recomputed on load. ' +
           (made ? 'The build that made it: ' + made + '. ' : 'The export names no build stamp. ') +
           (review && review.generated ? 'Written ' + review.generated + '. ' : '') +
-          (review && review.scrubbed ? 'Device identifiers were scrubbed before it was written. ' : '') +
-          n +
-          ' stage-change events are stored. The export carries no raw samples, so the figures over them are greyed below.'
+          (review && review.scrubbed ? 'Device identifiers were scrubbed before it was written. ' : '')
       ) +
+      /* SLX-5 (reviewer item 945, S2) · THE COUNT CARRIES ITS DISC. The whole sentence was one escaped
+         string, so no disc could sit on its one figure. The count is of stored stage changes, so it
+         takes the grade of the hypnogram that made them. */
+      evBadge('Hypnogram') +
+      ' ' +
+      esc(n + ' stage-change events are stored. The export carries no raw samples, so the figures over them are greyed below.') +
       '</span>'
     );
   }

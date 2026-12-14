@@ -167,6 +167,20 @@ import { EEGUI } from './eegdex-render.js';
     renderSqTable(RESULT);
   }
 
+  /* SLX-5 (reviewer item 945, S1) · THE MODEL FILE'S ANSWER RIDES THE NIGHT'S LINE. A model file and
+     a recording in one drop are two reads that finish in no fixed order, and each wrote the whole
+     status line: the later write erased the earlier one. So a refused model file beside a night left
+     no sentence, or the model's sentence erased the night's channel line. `NIGHT_NOTE` holds the
+     night's own line and `MODEL_NOTE` the model file's answer of the same drop; `nightStatus` is the
+     one writer of the night's line and it prints both, whichever read ends first. A new drop empties
+     both, and so does Clear all. */
+  var MODEL_NOTE = '',
+    NIGHT_NOTE = '';
+  function nightStatus(msg) {
+    NIGHT_NOTE = msg;
+    setStatus(msg + (MODEL_NOTE ? ' · model file: ' + MODEL_NOTE : ''));
+  }
+
   function ingestFiles(fileList) {
     var files = Array.prototype.slice.call(fileList || []);
     if (!files.length) return;
@@ -181,6 +195,21 @@ import { EEGUI } from './eegdex-render.js';
       return !/\.json$/i.test(f.name);
     });
     var withRecording = files.length > 0;
+    MODEL_NOTE = '';
+    NIGHT_NOTE = '';
+    /* ONE MODEL FILE PER DROP. A second `.json` is named, as a second recording is. */
+    var moreModels =
+      models.length > 1
+        ? ' · ' +
+          (models.length - 1) +
+          ' other .json file(s) ignored: ' +
+          models
+            .slice(1)
+            .map(function (f) {
+              return f.name;
+            })
+            .join(', ')
+        : '';
     if (models.length) {
       takeModel(models[0]).then(function (r) {
         /* SELF-INGEST: an own export REPLACES the night on screen with the stored one. The held
@@ -190,7 +219,13 @@ import { EEGUI } from './eegdex-render.js';
           /* A RECORDING IN THE SAME DROP WINS. The two reads finish in no fixed order, so a review
              painted here could land over the live night or under it; the recording is the richer
              answer, and the status line of that night is left alone. */
-          if (withRecording) return;
+          if (withRecording) {
+            /* …and the export that lost is NAMED on that line: a file the page read and did not
+               show is a refusal, and the reader dropped it to see it. */
+            MODEL_NOTE = models[0].name + ' — an EEGDex export, not shown: the recording of the same drop is the night on screen' + moreModels;
+            if (NIGHT_NOTE) nightStatus(NIGHT_NOTE);
+            return;
+          }
           FRAME = null;
           RESULT = null;
           setExportReady(false);
@@ -200,7 +235,15 @@ import { EEGUI } from './eegdex-render.js';
         /* `rescore` paints the summary, and a refused summary writes the status line, so the model's own
            reason goes AFTER it or the reader never sees why the file was not taken (Tern batch 65, A5). */
         rescore();
-        setStatus(r.why);
+        if (!withRecording) {
+          setStatus(r.why + moreModels);
+          return;
+        }
+        /* With a recording in the drop the answer joins the night's line. A night line that is
+           already written is written again with it; one still to come takes it in `showFrame`. */
+        MODEL_NOTE = r.why + moreModels;
+        if (NIGHT_NOTE) nightStatus(NIGHT_NOTE);
+        else setStatus(MODEL_NOTE);
       });
       if (!files.length) return;
     }
@@ -243,7 +286,7 @@ import { EEGUI } from './eegdex-render.js';
         RESULT = null;
         setExportReady(false);
         EEGUI.renderSummary(null);
-        setStatus('Could not read ' + file.name + '.' + ignored);
+        nightStatus('Could not read ' + file.name + '.' + ignored);
         return;
       }
       /* `readEDF` REFUSES AN UNKNOWN RECORD GEOMETRY BY THROWING — samples-per-record is the stride
@@ -289,7 +332,7 @@ import { EEGUI } from './eegdex-render.js';
       RESULT = null;
       setExportReady(false);
       EEGUI.renderSummary(null);
-      setStatus(
+      nightStatus(
         label +
           ' — no EEG analyzed: ' +
           ((frame && frame.reason) || fallbackReason) +
@@ -304,7 +347,7 @@ import { EEGUI } from './eegdex-render.js';
     renderSqTable(RESULT);
     if (RESULT && RESULT.err) {
       setExportReady(false);
-      setStatus(label + ' — ' + RESULT.err + (RESULT.reason ? ' (' + RESULT.reason + ')' : '') + (ignored || ''));
+      nightStatus(label + ' — ' + RESULT.err + (RESULT.reason ? ' (' + RESULT.reason + ')' : '') + (ignored || ''));
       return;
     }
     /* The pick rule on success too, not only on a refusal: a second EEG derivation in the same file
@@ -312,7 +355,7 @@ import { EEGUI } from './eegdex-render.js';
     var others = (frame.channelCandidates || []).filter(function (l) {
       return l !== frame.channel;
     });
-    setStatus(
+    nightStatus(
       label +
         ' · channel ' +
         (frame.channel || 'label absent') +
@@ -508,6 +551,8 @@ import { EEGUI } from './eegdex-render.js';
         if ($('egInput')) $('egInput').value = '';
         /* The READER's model is dropped by a clear, and the page's own model is not: it is part of
            the page rather than part of the night. */
+        MODEL_NOTE = '';
+        NIGHT_NOTE = '';
         setStatus('Cleared.');
       });
     if (location.hash === '#demo') setTimeout(runDemo, 200);
