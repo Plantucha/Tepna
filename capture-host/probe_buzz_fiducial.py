@@ -173,7 +173,8 @@ def write_ppg2w_file(path, samples):
         fh.write("Phone timestamp;sensor timestamp [ns];channel 0;channel 1;motion\n")
         for host_s, a, b, mo in samples:
             stamp = _timemod.strftime("%Y-%m-%dT%H:%M:%S", _timemod.gmtime(host_s)) + f".{int((host_s % 1) * 1000):03d}"
-            fh.write(f"{stamp};0;{a};{b};{mo}\n")
+            # Blank, never 0: the ring stamps nothing on 0x05, as in the daemon's own PPG2W writer (§∅).
+            fh.write(f"{stamp};;{a};{b};{mo}\n")
 
 
 def write_pleth_file(path, rows):

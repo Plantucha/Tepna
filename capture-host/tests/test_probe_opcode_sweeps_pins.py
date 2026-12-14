@@ -82,9 +82,9 @@ def test_status_of_an_empty_reply_is_no_ack_and_never_an_index_error():
     assert pms.status_of(None) == (pmd.NO_ACK, "no_response")
 
 
-def test_status_of_reads_byte_3_of_an_ack_and_the_last_byte_of_anything_else():
+def test_status_of_reads_byte_3_of_an_ack_and_no_status_from_anything_else():
     assert pms.status_of(bytes([0xF0, 0x05, 0xFF, 0x01, 0x00]))[0] == 0x01
-    assert pms.status_of(bytes([0x10, 0x20, 0x30]))[0] == 0x30  # no 0xF0 lead: the last byte
+    assert pms.status_of(bytes([0x10, 0x20, 0x30])) == (pmd.NO_ACK, "malformed_reply")  # no 0xF0 lead
 
 
 # ── the range parsers and the argparse surface ─────────────────────────────────────────────────────

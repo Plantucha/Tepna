@@ -359,3 +359,22 @@ def test_F2_the_default_wiring_builds_the_psftp_and_bleak_clients_for_the_adapte
     _run(probe.probe("CC:DD"))
     assert built["ps"] == ("CC:DD", None)
     assert built["bleak"] == [("AA:BB", {"bluez": {"adapter": "hci1"}}), ("CC:DD", {"bluez": {}})]
+
+
+def test_a_session_whose_files_have_no_size_is_still_a_session():
+    """API sweep, 2026-12-13 — probe_polar_onboard.py `summarize_fs`. Session membership is read from the
+    path; only the byte totals need a size. An unsized file in a recording directory is a session seen,
+    never "no session present"."""
+    got = probe.summarize_fs([("/U/0/2026-01-01/E/22-00/x.dat", None, False)])
+    assert got["n_sessions"] == 1 and got["sessions"] == ["/U/0/2026-01-01/E/22-00"]
+    assert got["unsized_entries"] == 1 and got["recording_bytes"] == 0
+
+
+def test_a_walk_that_could_not_size_every_entry_does_not_certify_a_clear_flash():
+    """API sweep, 2026-12-13 — probe_polar_onboard.py `verdict`. Zero sessions over a walk with unsized
+    entries is incomplete coverage, not a clear flash: the claim is unknown and a blocker names why."""
+    v = probe.verdict(True, {"n_sessions": 0, "unsized_entries": 1})
+    assert v["flash_is_clear"] is None
+    assert len(v["blockers"]) == 1 and "could not size 1" in v["blockers"][0]
+    seen = probe.verdict(True, {"n_sessions": 1, "unsized_entries": 1})
+    assert seen["flash_is_clear"] is False and len(seen["blockers"]) == 1  # a seen session still blocks

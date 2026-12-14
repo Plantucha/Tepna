@@ -207,6 +207,8 @@ async def run_probe(
         )
         if row["expected"]:
             counters["expected_seen"] += 1
+        if not keep_row(row, keep_all=False):  # a stranger is counted whether or not keep_all writes it
+            others.add(row["address"])
         if keep_row(row, keep_all=keep_all):
             sink.write(row)
             counters["written"] += 1
@@ -217,7 +219,6 @@ async def run_probe(
                 )
         else:
             counters["dropped"] += 1
-            others.add(row["address"])
 
     scanner = scanner_factory(on_adv)
     await scanner.start()
