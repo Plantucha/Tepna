@@ -182,11 +182,14 @@ def test_a_failures_only_op_carries_null_counts_through_the_journal_deltas():
     assert blestats.deltas(third, second)["ops"]["link/AA:BB"]["attempts"] == 1
 
 
-def test_a_success_without_an_attempt_still_publishes_counts():
-    """`ok()` alone writes `_SUCCESSES`, which is a counted op: its attempts read as the zero it is."""
+def test_a_success_without_an_attempt_publishes_no_counts():
+    """API sweep, 2026-12-13 — blestats.py, `snapshot`'s counting gate. `ok()` alone writes only
+    `_SUCCESSES`; nothing wrote the denominator, so the row used to read `attempts: 0` from a store it
+    never wrote, beside `rate: None`. An op counts once `attempt()` has run for it; until then both
+    counts are `None`, the same statement `rate` makes."""
     blestats.ok("connect", "AB:CD")
     row = blestats.snapshot()["ops"]["connect/AB:CD"]
-    assert row["attempts"] == 0 and row["successes"] == 1
+    assert row == {"attempts": None, "successes": None, "rate": None, "failures": {}}, row
 
 
 def test_publishing_failures_does_not_disturb_an_op_that_has_a_real_denominator():

@@ -187,11 +187,13 @@ def recovery_outcome(fired_ms, observations, window_s: float = RECOVERY_WINDOW_S
     except (TypeError, ValueError):
         return UNKNOWN, "unusable fire timestamp"
     inside = []
+    polled = []  # every readable poll stamp; one at or past the window's end proves the window elapsed
     for row in observations or ():
         try:
             ms, ok = float(row[0]), bool(row[1])
         except (TypeError, ValueError, IndexError):
             continue  # a torn row is not evidence either way
+        polled.append(ms)
         if t0 <= ms <= t0 + win:
             inside.append((ms, ok))
     if any(ok for _ms, ok in inside):
@@ -202,6 +204,9 @@ def recovery_outcome(fired_ms, observations, window_s: float = RECOVERY_WINDOW_S
         return PENDING, f"{(t0 + win - now) / 1000.0:.0f}s of the recovery window still to run"
     if not inside:
         return UNKNOWN, "the window elapsed with no poll at all — nobody looked, so nothing is known"
+    if now is None and not any(ms >= t0 + win for ms in polled):
+        # No clock and no poll at the window's end: an unknown 'now' is not a finished window.
+        return UNKNOWN, "no clock and no poll at the window's end — cannot tell whether the window elapsed"
     return NOT_RETURNED, (
         f"{len(inside)} poll(s) across {window_s:.0f}s after the restart and the device answered none of them"
     )

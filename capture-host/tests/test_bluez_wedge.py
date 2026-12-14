@@ -124,7 +124,9 @@ def test_A_DEVICE_THAT_ANSWERS_AFTER_THE_RESTART_WAS_A_WEDGE():
 
 
 def test_A_DEVICE_THAT_NEVER_ANSWERS_IS_WHAT_LICENSES_A_ZERO():
-    out, _ = W.recovery_outcome(T0, [(T0 + 60_000, False), (T0 + 300_000, False)])
+    out, _ = W.recovery_outcome(
+        T0, [(T0 + 60_000, False), (T0 + 300_000, False)], now_ms=T0 + W.RECOVERY_WINDOW_S * 1000
+    )
     assert out == W.NOT_RETURNED
 
 
@@ -271,3 +273,32 @@ def test_the_reason_lines_CONVERT_the_age_correctly():
     verdict, why = W.wedge_verdict(99, radio_healthy=True, last_seen_age_s=3600.0)
     assert verdict == W.WEDGED, (verdict, why)
     assert "seen 60 min ago" in why, why
+
+
+# ── an unknown clock is not a finished window (API sweep, 2026-12-13 · bluez_wedge.recovery_outcome) ──
+def test_A_REFUSED_POLL_WITH_NO_CLOCK_IS_NOT_A_NEGATIVE_UNTIL_THE_WINDOW_IS_SHOWN_TO_HAVE_ELAPSED():
+    """NOT_RETURNED licenses a therapy 0, and the window must elapse before that answer. With no
+    `now_ms` and no poll at or past the window's end, nothing shows that it has, so the answer is not
+    NOT_RETURNED. One refused poll 5 s after the fire is the smallest case."""
+    out, why = W.recovery_outcome(T0, [(T0 + 5_000, False)])
+    assert out != W.NOT_RETURNED, why
+    assert out == W.UNKNOWN and "cannot tell whether the window elapsed" in why
+    # A poll at the window's end proves it elapsed; one past the end does too, and neither is evidence.
+    end = T0 + W.RECOVERY_WINDOW_S * 1000
+    assert W.recovery_outcome(T0, [(T0 + 5_000, False), (end, False)])[0] == W.NOT_RETURNED
+    assert W.recovery_outcome(T0, [(T0 + 5_000, False), (end + 60_000, True)])[0] == W.NOT_RETURNED
+    # A clock at the window's end proves it too.
+    assert W.recovery_outcome(T0, [(T0 + 5_000, False)], now_ms=end)[0] == W.NOT_RETURNED
+
+
+def test_BOTH_WINDOW_EDGES_COUNT_AND_EACH_REASON_STATES_ITS_SECONDS():
+    """A poll at the fire instant or at the window's last instant is inside the window. Each reason
+    rounds milliseconds to whole seconds: 1500 ms reads 2 s."""
+    end = T0 + W.RECOVERY_WINDOW_S * 1000
+    assert W.recovery_outcome(T0, [(T0, True)])[0] == W.RETURNED
+    assert W.recovery_outcome(T0, [(end, True)])[0] == W.RETURNED
+    assert W.recovery_outcome(T0, [(T0 + 1_500, True)]) == (
+        W.RETURNED,
+        "device answered 2s after the restart — it was a wedge",
+    )
+    assert W.recovery_outcome(T0, [], now_ms=end - 1_500) == (W.PENDING, "2s of the recovery window still to run")

@@ -112,11 +112,16 @@ def record(addr, cap: str, value: bool, *, source: str) -> None:
     An observation that repeats what the record already holds writes nothing. The HR path records the
     contact bit on every notification, and the rewrite ran on the event loop: on the 2026-12-12 night
     it was the MainThread frame in 19 of the 47 stall-sampler rows at or above 250 ms (worst 1891 ms).
-    A failed write leaves the file behind memory, so the next record rewrites even an unchanged value."""
+    A failed write leaves the file behind memory, so the next record rewrites even an unchanged value.
+
+    Only a real bool is an observation. `None` (nobody measured) or any other value writes nothing and
+    is never coerced: `bool(None)` would persist a measured False, and the unit would never be probed."""
+    if not isinstance(value, bool):
+        return
     try:
         with _LOCK:
             caps = _CAPS.setdefault(_norm(addr), {})
-            rec = {"value": bool(value), "source": str(source)}
+            rec = {"value": value, "source": str(source)}
             if _PERSISTED and caps.get(str(cap)) == rec:
                 return
             caps[str(cap)] = rec
