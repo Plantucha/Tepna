@@ -370,8 +370,8 @@ def parse_sdk_mode_status(value: bytes) -> bool | None:
     that "off" makes a caller re-send the enter command every cycle to a device already in SDK mode, and
     publishes `sdk_mode: false` in status while the negotiated rates say otherwise. The reply does not
     fit the usual envelope (`POLAR-PMD-COMMAND-SURFACE` §3.2): a real one is `f0 06 09 00 00 <flag>`,
-    and the flag is the LAST byte."""
-    if len(value) < 4 or value[0] != 0xF0 or value[1] != _OP_SDK_STATUS:
+    and the flag is the LAST byte. A reply shorter than those six bytes carries no flag, so it is `None`."""
+    if len(value) < 6 or value[0] != 0xF0 or value[1] != _OP_SDK_STATUS:
         return None
     if value[3] != 0x00:  # a non-zero status is an error, not an answer
         return None

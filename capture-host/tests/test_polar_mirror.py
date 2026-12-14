@@ -214,7 +214,10 @@ def test_a_directory_LISTING_that_never_answers_is_bounded(monkeypatch, tmp_path
     class _HangingList(_FakeFs):
         async def list_dir_ex(self, path):
             if path == "/SYS/":
-                await asyncio.sleep(3600)
+                # Long enough that the 0.05 s bound always cancels it first; short enough that a walk
+                # with NO bound fails this test in a second instead of hanging it (a hang is never a verdict).
+                await asyncio.sleep(1.0)
+                raise AssertionError("the listing was never bounded")
             return await super().list_dir_ex(path)
 
     fs = _HangingList(TREE, BLOBS)
@@ -366,3 +369,30 @@ def test_the_summary_counts_the_files_seen_and_names_the_manifest_it_wrote(monke
     assert out["files_seen"] == 3, "the count `walk` recorded, not a key that is absent"
     assert out["manifest"] == os.path.join(str(tmp_path), "MANIFEST.json")
     assert '\n  "dirs"' in printed, "two-space indent — a person reads this object"
+
+
+def test_a_directory_cut_off_by_the_depth_limit_is_reported_as_unlisted(monkeypatch, tmp_path, capsys):
+    """API sweep, 2026-12-13 — polar_mirror.py `walk`, the `if depth > max_depth: return` arm.
+
+    A directory the walk refuses to enter for depth is as unenumerated as one whose listing failed or
+    came back cut, so it must land in `errors` the same way. Otherwise `unlisted` reads 0, the
+    INCOMPLETE line never prints, and a mirror missing a whole subtree reads as complete."""
+    fs = _FakeFs(
+        {"/": [("A/", 0)], "/A/": [("A/", 0)], "/A/A/": [("A/", 0)], "/A/A/A/": [("X.BPB", 3)]},
+        {"/A/A/A/X.BPB": b"abc"},
+    )
+    out = {"dirs": {}, "files": {}, "errors": {}}
+    _run(pm.walk(fs, "/", out, max_depth=2))
+    assert sorted(out["dirs"]) == ["/", "/A/", "/A/A/"]
+    assert list(out["errors"]) == ["/A/A/A/"], "the directory past the limit is named as unlisted"
+    assert "depth limit 2" in out["errors"]["/A/A/A/"]
+    # End to end through the summary: the default limit (6) cuts a seven-deep chain at /A/x7.
+    monkeypatch.setattr(pm, "require_free_link", lambda: None)
+    deep = {"/" + "A/" * n: [("A/", 0)] for n in range(0, 8)}
+    _patch(monkeypatch, _FakeFs(deep, {}))
+    assert pm.main(["--address", "AA:BB", "--out", str(tmp_path)]) == 0
+    printed = capsys.readouterr().out
+    assert "\nINCOMPLETE" in printed, "a mirror cut at the depth limit must not read as complete"
+    summary = json.loads(printed[: printed.index("\nINCOMPLETE")])
+    assert summary["unlisted"] == 1
+    assert list(summary["unlisted_dirs"]) == ["/" + "A/" * 7]
