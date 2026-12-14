@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="f902c04875f8" data-compute-hash="8fda5bb206c6">
+<html lang="en" data-manifest-hash="afba91c1a01b" data-compute-hash="e069551574dd">
 <head>
 <!--
   ECGDex.src.html — Tepna
@@ -10,7 +10,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-1aHATEFR734fVdnpBOiaMwv05z90HuQA7xMPddtHJUw=' 'sha256-1uEIptYozYcFJB3f1qmZFGxPR1wXgT6Xj1PGcFNWCMk=' 'sha256-45IZNhthqEYuwfu8VKrZM827nLilOhkLXpKeCdhUp2c=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-ClEwMMQx/RjQgjB8iSk47NTn1nX+nJ6I/D/z/wJwLjo=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-Fe/j3nMFAkEYrAX9M/3lqgO0wZukgpLxHZZwXVDfw+w=' 'sha256-JjlbxUxb3kB8+H56xQo8S3DehJnfor4Hoa2WlK+eli0=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Qf/BSiHZRHySHJp9qQMLyzbiWkFuE0RCBBBhU5n6XYE=' 'sha256-TbHreCtYTUh4q5doUMIPLfD7D9tAFf7X9PCfKmzXHdQ=' 'sha256-UU+RDFofD8ZjFbA6CgGk7V9YArZw1lrhJIGMJLDRfAU=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-eXotCo/mx8zeJj3Vtf19Fx0PDu7pZNvsRoPlwIOSwrE=' 'sha256-gGk/yBv1IGg7+01r1Oa5uu8Tvqr6rkgUIW4jjjV4M90=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-lj6RlamF+C+WLBPWt5mCKwigf+cxRkY7UgGTircbNQo=' 'sha256-oK8FPrP8twqsjyECv+YPFOP70G8aCZoCRHumgYmU+Cs=' 'sha256-oa26DznUF57g470+p6/HC6ljm5mpsygfFc7AH1FAdcQ=' 'sha256-pw9btR7TEf4XXAk0l0ghLDq13r/njpwI2wzrBPYK6Yw=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-skamLVQDgXyBbuhrrhxOwyP+P2j2av7+RNdu65Z3y2I=' 'sha256-vF+vpMQoNRQWcdgXhwbznCHKF3UqXw+Oqe5Ptn3xYb4=' 'sha256-vZnBUZPXNs6PmCrWOd1xb0vG0nhKGvFIGdIrfzAG2iY=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ=' 'sha256-ysGc2bbueRVOq7XduxfOdvoQ/Wa+gwCixOamR3owFd4=' 'sha256-z9OjHF6Ppt7iIsMfxZSWc3WdPQ1vU4HezDbd1ODkkSM='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-1aHATEFR734fVdnpBOiaMwv05z90HuQA7xMPddtHJUw=' 'sha256-1uEIptYozYcFJB3f1qmZFGxPR1wXgT6Xj1PGcFNWCMk=' 'sha256-45IZNhthqEYuwfu8VKrZM827nLilOhkLXpKeCdhUp2c=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-Fe/j3nMFAkEYrAX9M/3lqgO0wZukgpLxHZZwXVDfw+w=' 'sha256-JjlbxUxb3kB8+H56xQo8S3DehJnfor4Hoa2WlK+eli0=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Qf/BSiHZRHySHJp9qQMLyzbiWkFuE0RCBBBhU5n6XYE=' 'sha256-TbHreCtYTUh4q5doUMIPLfD7D9tAFf7X9PCfKmzXHdQ=' 'sha256-UU+RDFofD8ZjFbA6CgGk7V9YArZw1lrhJIGMJLDRfAU=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-eXotCo/mx8zeJj3Vtf19Fx0PDu7pZNvsRoPlwIOSwrE=' 'sha256-gGk/yBv1IGg7+01r1Oa5uu8Tvqr6rkgUIW4jjjV4M90=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-lj6RlamF+C+WLBPWt5mCKwigf+cxRkY7UgGTircbNQo=' 'sha256-oK8FPrP8twqsjyECv+YPFOP70G8aCZoCRHumgYmU+Cs=' 'sha256-oa26DznUF57g470+p6/HC6ljm5mpsygfFc7AH1FAdcQ=' 'sha256-pw9btR7TEf4XXAk0l0ghLDq13r/njpwI2wzrBPYK6Yw=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-skamLVQDgXyBbuhrrhxOwyP+P2j2av7+RNdu65Z3y2I=' 'sha256-vF+vpMQoNRQWcdgXhwbznCHKF3UqXw+Oqe5Ptn3xYb4=' 'sha256-vZnBUZPXNs6PmCrWOd1xb0vG0nhKGvFIGdIrfzAG2iY=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ=' 'sha256-ysGc2bbueRVOq7XduxfOdvoQ/Wa+gwCixOamR3owFd4=' 'sha256-z9OjHF6Ppt7iIsMfxZSWc3WdPQ1vU4HezDbd1ODkkSM=' 'sha256-zP2D77Yvew3FphYPF0SvzgHheaQ+rW8Ug/MVn/ijk7Q='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>ECGDex — Raw ECG Analyzer · v3.11.0</title>
@@ -17697,8 +17697,14 @@ __exports.ECG_NET_FORMAT = ECG_NET_FORMAT; __exports.ECG_NET_EPOCH_S = ECG_NET_E
   const STAGE_CLASS = { wake: 'Wake', rem: 'REM', light: 'Light', deep: 'Deep' };
   const STAGE_Y = { Wake: 3, REM: 2, Light: 1, Deep: 0 };
   const ECG_STAGE_GRID_S = 300;
-  const ECG_STAGE_GRID_RULE =
-    'Each 5 min epoch takes the class that most of its 30 s network epochs hold. A tie goes to the class that comes first in the epoch. An epoch with fewer than half of its network epochs scored holds no stage.';
+  /* THE RULE NAMES THE WIDTH THE ANSWER CARRIES (reviewer item 920, F2). The series reads
+     `ans.epochSec`, so the sentence the export prints reads it too. `ECG_STAGE_GRID_RULE` is the
+     sentence for the width of the built-in network. */
+  const stageGridRule = (epochSec) =>
+    'Each 5 min epoch takes the class that most of its ' +
+    epochSec +
+    ' s network epochs hold. A tie goes to the class that comes first in the epoch. An epoch with fewer than half of its network epochs scored holds no stage.';
+  const ECG_STAGE_GRID_RULE = stageGridRule(30);
   const ECG_STAGE_NREM_NOTE = 'Light and Deep hold no value. The deep amount of the stage network is not validated, so the node publishes light and deep sleep as one count, NREM.';
 
   /** Ask the realm's stage network for the night. `{ answer, reason }`; never throws. */
@@ -17719,14 +17725,39 @@ __exports.ECG_NET_FORMAT = ECG_NET_FORMAT; __exports.ECG_NET_EPOCH_S = ECG_NET_E
      amount of the network is not validated (owner ruling 2026-11-29), so no deep minute count and no
      deep share leaves this node. The keys `Light` and `Deep` stay and hold null, so a reader that
      knows the four old buckets meets an absence and not a missing key (board #14625). A refused
-     epoch is unstaged time, never a stage. */
-  function netStageMinutes(ans) {
+     epoch is unstaged time, never a stage.
+
+     A WINDOW THE NODE REFUSED HOLDS NO STAGE MINUTE (reviewer item 920, S3). The epoch engine refuses
+     a 5 min window that holds a clock seam or a blanking run, and the beats the network reads carry
+     neither mask. The network therefore scores the 30 s epochs of that window, and the count added
+     them to the sleep of a night whose `epochsRefused` lists the same window. `refusedWindows` is
+     that list. Each network epoch inside a listed window is unstaged time, as the 5 min series
+     already holds no stage there. `refusedWindowMin` is the part of the unstaged time that the
+     network had scored. */
+  function netStageMinutes(ans, refusedWindows) {
     const m = ans.epochSec / 60;
     const stageMin = { Wake: 0, REM: 0, NREM: 0, Light: null, Deep: null };
+    const per = Math.round(ECG_STAGE_GRID_S / ans.epochSec);
+    const cut = new Map();
+    if (Array.isArray(refusedWindows)) {
+      for (const w of refusedWindows) {
+        if (!w || !Number.isFinite(w.tMin)) continue;
+        const i0 = Math.max(0, Math.round((w.tMin * 60) / ans.epochSec));
+        for (let i = i0; i < i0 + per; i++) if (!cut.has(i)) cut.set(i, w.reason || 'unstated');
+      }
+    }
     let unstagedMin = 0;
+    let refusedWindowMin = 0;
     let staged = 0;
     let firstWhy = null;
-    for (const e of ans.epochs) {
+    for (let i = 0; i < ans.epochs.length; i++) {
+      const e = ans.epochs[i];
+      if (cut.has(i)) {
+        unstagedMin += m;
+        if (e.stage != null) refusedWindowMin += m;
+        if (firstWhy == null) firstWhy = 'the node refused the 5 min window: ' + cut.get(i);
+        continue;
+      }
       if (e.stage === 'wake') stageMin.Wake += m;
       else if (e.stage === 'rem') stageMin.REM += m;
       else if (e.stage === 'light' || e.stage === 'deep') stageMin.NREM += m;
@@ -17741,9 +17772,15 @@ __exports.ECG_NET_FORMAT = ECG_NET_FORMAT; __exports.ECG_NET_EPOCH_S = ECG_NET_E
        of the night. Three counts of 0 would then read as a measured night with no wake and no
        sleep. So the minutes are absent, and the reason names the first refusal. */
     if (!staged) {
-      return { stageMin: null, unstagedMin, totSleep: null, reason: 'the stage network scored no epoch of this night' + (firstWhy ? ' (' + firstWhy + ')' : '') };
+      return {
+        stageMin: null,
+        unstagedMin,
+        refusedWindowMin,
+        totSleep: null,
+        reason: 'the stage network scored no epoch of this night' + (firstWhy ? ' (' + firstWhy + ')' : '')
+      };
     }
-    return { stageMin, unstagedMin, totSleep: stageMin.REM + stageMin.NREM, reason: null };
+    return { stageMin, unstagedMin, refusedWindowMin, totSleep: stageMin.REM + stageMin.NREM, reason: null };
   }
 
   /* THE 5 min SERIES, MADE FROM THE 30 s ANSWER (`ECG_STAGE_GRID_RULE`). The stage events, the motion
@@ -19200,7 +19237,7 @@ __exports.ECG_NET_FORMAT = ECG_NET_FORMAT; __exports.ECG_NET_EPOCH_S = ECG_NET_E
     const events = gangliorEvents(cvhr, ambulatory ? [] : stages, rec.t0Ms != null ? rec.t0Ms : null, sqi, times, epochPos, _accEx ? _accEx.movementOnsets : null);
 
     // sleep stage summary — from the 30 s answer, and absent when the night holds no answer
-    const _sm = _net.answer ? netStageMinutes(_net.answer) : null;
+    const _sm = _net.answer ? netStageMinutes(_net.answer, epochsRefused) : null;
     const stageMin = _sm ? _sm.stageMin : null;
     const unstagedMin = _sm ? _sm.unstagedMin : null;
     const totSleep = _sm ? _sm.totSleep : null;
@@ -21656,8 +21693,12 @@ __exports.ECG_NET_FORMAT = ECG_NET_FORMAT; __exports.ECG_NET_EPOCH_S = ECG_NET_E
                 totalSleepMin: r.totSleep ?? null,
                 stageMinutes: sm,
                 stageMinutesNote: sm ? ECG_STAGE_NREM_NOTE : null,
+                /* The span that holds no stage, beside the minutes that do (reviewer item 920, F1).
+                   The rich export already prints it. Without it a reader takes the staged minutes
+                   for the whole night. */
+                unstagedMin: r.unstagedMin ?? null,
                 stagesReason: r.stagesReason || null,
-                engine: net ? { id: net.id || null, release: net.release || null, epochSec: net.epochSec, gridSec: ECG_STAGE_GRID_S, gridRule: ECG_STAGE_GRID_RULE } : null,
+                engine: net ? { id: net.id || null, release: net.release || null, epochSec: net.epochSec, gridSec: ECG_STAGE_GRID_S, gridRule: stageGridRule(net.epochSec) } : null,
                 method: 'Stages from the built-in stage network over the beat series — a single-signal ESTIMATE, not a validated PSG hypnogram.',
                 confidence: 'low',
                 confidenceNote:
@@ -21890,6 +21931,7 @@ __exports.ECG_NET_FORMAT = ECG_NET_FORMAT; __exports.ECG_NET_EPOCH_S = ECG_NET_E
     netStageMinutes,
     stagesOnEpochGrid,
     ECG_STAGE_GRID_RULE,
+    stageGridRule,
     /* The effort series and the refusal policy of the stage network. `ECG_STAGE_POLICY` is exported because the test
        holds it against @kestrel's ruled numbers in `tests/vectors/ecgdex-stage-model.json`, and a
        policy no test can read is a policy nobody checked. */
