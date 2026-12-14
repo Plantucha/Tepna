@@ -735,6 +735,27 @@ def _decode_delta_ex(payload: bytes, channels: int, ref_bits: int) -> tuple[list
     return out, False  # loop ended because the frame was fully consumed
 
 
+def _whole_delta(meas: int, payload: bytes, channels: int, ref_bits: int) -> list[tuple]:
+    """The decoded samples of a delta frame that decoded WHOLE; a part-decoded frame raises.
+
+    A PART-DECODED DELTA FRAME IS A GAP, NEVER A GUESS (VIGIL-HARDENING-III §1). decode_frame back-times
+    from `last_ns`, the stamp of the frame's LAST sample — which a truncated frame never
+    decoded. Emitting the survivors would stamp them as if they were the frame's tail: measured on a
+    10-sample ACC frame truncated to 5, every survivor lands 96.2 ms late at 52 Hz, and the error
+    scales with how much was lost. Their VALUES are right and their TIMES would be fabricated, which
+    the Clock Contract forbids outright ("a dropped packet is a GAP, never fabricated rows"), and
+    unplaceable is exactly what they are: the frame's true sample count is not recoverable once a
+    block header is corrupt. Raise so on_pmd records it in `last_error` and drops the frame — the
+    established visible channel — rather than letting a silent partial frame skew the timeline."""
+    raw, truncated = _decode_delta_ex(payload, channels, ref_bits)
+    if truncated:
+        raise ValueError(
+            f"PMD meas={meas} delta frame truncated after {len(raw)} sample(s) — dropped "
+            f"(its true length is unknowable, so the survivors cannot be placed in time)"
+        )
+    return raw
+
+
 def decode_frame(
     data: bytes,
     arrival: _dt.datetime,
@@ -760,24 +781,22 @@ def decode_frame(
     last_ns = struct.unpack_from("<Q", data, 1)[0]  # ns since 2000-01-01 of the LAST sample in the frame
     frame_type = data[9]
     payload = data[10:]
-    fs = fs or SAMPLE_HZ.get(meas, 0) or 1
 
     raw: list[tuple] = []
-    truncated = False
     delta = bool(frame_type & 0x80)  # PMD high bit = compressed/delta frame
     base = frame_type & 0x7F
     if meas == ECG and delta:
-        raw, truncated = _decode_delta_ex(payload, channels=1, ref_bits=24)
+        raw = _whole_delta(meas, payload, channels=1, ref_bits=24)
     elif meas == ECG and base == 0:
         for o in range(0, len(payload) - 2, 3):
             raw.append((_i24(payload, o),))
     elif meas == PPG and delta:  # Verity streams delta PPG (3 LEDs + ambient)
-        raw, truncated = _decode_delta_ex(payload, channels=4, ref_bits=24)
+        raw = _whole_delta(meas, payload, channels=4, ref_bits=24)
     elif meas == PPG and base == 0:
         for o in range(0, len(payload) - 11, 12):  # uncompressed: 3 channels + ambient, int24 each
             raw.append((_i24(payload, o), _i24(payload, o + 3), _i24(payload, o + 6), _i24(payload, o + 9)))
     elif meas == ACC and delta:
-        raw, truncated = _decode_delta_ex(payload, channels=3, ref_bits=16)
+        raw = _whole_delta(meas, payload, channels=3, ref_bits=16)
     elif meas == ACC and base == 1:
         for o in range(0, len(payload) - 5, 6):  # int16 x,y,z (mg)
             raw.append(struct.unpack_from("<hhh", payload, o))
@@ -790,7 +809,7 @@ def decode_frame(
     # mis-decode this file has already been bitten by (the ACC/GYRO/MAG byte-alignment bug, fixed
     # 2026-07-18, was the same shape: right-looking output from a wrong reader).
     elif meas in (GYRO, MAG) and delta and base == 0:  # Verity IMU streams delta frames (like PPG/ACC)
-        raw, truncated = _decode_delta_ex(payload, channels=3, ref_bits=16)
+        raw = _whole_delta(meas, payload, channels=3, ref_bits=16)
     elif meas in (GYRO, MAG) and base == 0:
         for o in range(0, len(payload) - 5, 6):  # int16 x,y,z (gyro dps / mag gauss, raw)
             raw.append(struct.unpack_from("<hhh", payload, o))
@@ -809,20 +828,6 @@ def decode_frame(
     else:
         raise ValueError(f"PMD meas={meas} frame_type={frame_type:#04x} not decoded (see SDK).")
 
-    # A PART-DECODED DELTA FRAME IS A GAP, NEVER A GUESS (VIGIL-HARDENING-III §1). Back-timing below
-    # anchors on `last_ns`, the stamp of the frame's LAST sample — which a truncated frame never
-    # decoded. Emitting the survivors would stamp them as if they were the frame's tail: measured on a
-    # 10-sample ACC frame truncated to 5, every survivor lands 96.2 ms late at 52 Hz, and the error
-    # scales with how much was lost. Their VALUES are right and their TIMES would be fabricated, which
-    # the Clock Contract forbids outright ("a dropped packet is a GAP, never fabricated rows"), and
-    # unplaceable is exactly what they are: the frame's true sample count is not recoverable once a
-    # block header is corrupt. Raise so on_pmd records it in `last_error` and drops the frame — the
-    # established visible channel — rather than letting a silent partial frame skew the timeline.
-    if truncated:
-        raise ValueError(
-            f"PMD meas={meas} delta frame truncated after {len(raw)} sample(s) — dropped "
-            f"(its true length is unknowable, so the survivors cannot be placed in time)"
-        )
     n = len(raw)
     out: list[Sample] = []
     ppi = meas == PPI  # PPI entries are per-beat events, not evenly spaced
@@ -843,27 +848,29 @@ def decode_frame(
     # device's OWN clock — the previous frame's
     # last sample and this frame's are exactly `n` intervals apart — and fall back to nominal only when
     # that is unavailable or implausible.
-    step_ns = 1e9 / fs
-    if prev_last_ns is not None and n > 0:
-        est = (last_ns - prev_last_ns) / n
-        if 0.9 * step_ns <= est <= 1.1 * step_ns:  # a dropped frame / restart inflates est — keep nominal
-            step_ns = est
-        elif 0 < est < step_ns:
-            # Frames arrived CLOSER together than nominal (a burst or a BLE retransmit), so the estimate
-            # was rejected as implausible — but stepping back by the larger nominal interval would reach
-            # past the previous frame's last sample and emit a backwards stamp. Clamp instead: a frame may
-            # never start before its predecessor ended. This fabricates nothing — it only refuses to
-            # over-reach. (It cannot rescue a frame whose own last_ns regressed: an out-of-order
-            # notification carries an earlier device stamp, and we report the device faithfully rather
-            # than invent a monotonic one. Observed once in ~80 k real MAG samples, 2026-07-19.)
-            step_ns = est
+    if ppi:
+        step_ns: float | None = None  # per-beat events are never back-timed, so no step exists
+    else:
+        step_ns = 1e9 / (fs or SAMPLE_HZ[meas])
+        if prev_last_ns is not None and raw:
+            est = (last_ns - prev_last_ns) / n
+            # Taken when 0 < est <= 1.1 x nominal. Up to 10 % SLOWER: a dropped frame or a restart inflates
+            # est past that, so nominal stays. Any amount FASTER: frames arrived closer together than
+            # nominal (a burst or a BLE retransmit), and stepping back by the larger nominal interval would
+            # reach past the previous frame's last sample and emit a backwards stamp. Clamp instead: a
+            # frame may never start before its predecessor ended. This fabricates nothing — it only
+            # refuses to over-reach. (It cannot rescue a frame whose own last_ns regressed: an
+            # out-of-order notification carries an earlier device stamp, and we report the device
+            # faithfully rather than invent a monotonic one. Observed once in ~80 k real MAG samples,
+            # 2026-07-19.) est <= 0 is no step at all, so nominal stays.
+            if 0 < est <= 1.1 * step_ns:
+                step_ns = est
 
     if scale is None:
         scale = axis_scale(meas)
     # §∅: a zero stamp on a NO_SAMPLE_TIME_BY_DESIGN stream is the vendor's "missing", not 2000-01-01.
     no_time = meas in NO_SAMPLE_TIME_BY_DESIGN and last_ns == 0
     for i, vals in enumerate(raw):
-        back = 0 if ppi else (n - 1 - i)
         # Subtract an INTEGER offset — never pull last_ns through float arithmetic. Polar ns-since-2000
         # is ~8.4e17, far past float64's 2^53 exact-integer limit, so `last_ns - back*step_ns` in floats
         # silently rounds the frame stamp to the nearest 128 ns (caught by the last-sample identity test).
@@ -871,12 +878,17 @@ def decode_frame(
         # then and stays there until 2054. MEASURED in Polar's own output — 98.7 % of Polar Sensor
         # Logger's per-sample stamps are ≡ 0 mod 128 (its SDK does this arithmetic in float64), and the
         # 1.3 % that are not are exactly 1/73, the frame-last sample the SDK passes through unrounded.
-        sns = last_ns - int(round(back * step_ns))
+        if step_ns is None:
+            sns, phone = last_ns, arrival
+        else:
+            back = n - 1 - i
+            sns = last_ns - int(round(back * step_ns))
+            phone = arrival - _dt.timedelta(seconds=back * step_ns / 1e9)
         if scale != 1.0 and not ppi:  # never scale PPI — its tuple is hr/ms/ms/flags
             vals = tuple(v * scale for v in vals)
         out.append(
             Sample(
-                phone=arrival - _dt.timedelta(seconds=back * step_ns / 1e9),
+                phone=phone,
                 sensor_ns=None if no_time else sns,
                 t_ms=None if no_time else sns / 1e6,
                 values=vals,
