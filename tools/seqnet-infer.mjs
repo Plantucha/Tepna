@@ -17,6 +17,12 @@
  *   with eps 1e-5, exact (erf) GELU, GRU gate order (r, z, n) with n = tanh(W_in x + b_in + r ⊙ (W_hn h + b_hn)),
  *   h' = (1 − z) ⊙ n + z ⊙ h; the backward direction runs the sequence reversed and is concatenated after
  *   the forward half. Dropout is identity (eval mode).
+ *
+ * THREE REFUSALS (reviewer item 685). `loadWeights` refuses a file that is not `tepna-seqnet/1`, a layer
+ * whose data does not fill its shape, and a value that is not a finite number: a JSON `null` loaded as 0
+ * before. `seqnetForward` refuses an input value and a posterior that is not a finite number, and names
+ * the epoch. `viterbi` refuses a posterior that is not a probability: its search starts at class 0, so a
+ * NaN row gave class 0 (wake) for every epoch of the night.
  */
 
 /** Exact erf (W. J. Cody's rational approximation, |err| < 1e-15), so GELU matches torch's erf GELU. */
@@ -72,10 +78,36 @@ function erf(x) {
 const gelu = (x) => 0.5 * x * (1 + erf(x / Math.SQRT2));
 const sigmoid = (x) => 1 / (1 + Math.exp(-x));
 
-/** Parse the exported JSON into typed arrays keyed by state_dict name. */
+/** The value count that a layer's shape asks for. A shape that is not a list of whole positive sizes is a refusal. */
+function shapeCount(shape, where) {
+  if (!Array.isArray(shape)) throw new Error(`${where} has no shape list`);
+  let count = 1;
+  for (const d of shape) {
+    if (!Number.isInteger(d) || d < 1) throw new Error(`${where} has the size ${d} in its shape, which is not a whole positive number`);
+    count *= d;
+  }
+  return count;
+}
+
+/**
+ * Parse the exported `tepna-seqnet/1` JSON into typed arrays keyed by state_dict name. The checks are
+ * those of `loadMembers`: the format, the data length against the shape, and each value. The value is
+ * read BEFORE the float32 cast (a `null` casts to 0) and after it (1e39 casts to Infinity).
+ */
 function loadWeights(json) {
+  if (!json || json.format !== 'tepna-seqnet/1') throw new Error('not a tepna-seqnet/1 file');
+  const layers = json.layers && typeof json.layers === 'object' ? Object.entries(json.layers) : [];
+  if (!layers.length) throw new Error('the weights file holds no layers');
   const w = {};
-  for (const [name, { shape, data }] of Object.entries(json.layers)) w[name] = { shape, data: Float32Array.from(data) };
+  for (const [name, layer] of layers) {
+    const shape = layer && layer.shape;
+    const count = shapeCount(shape, `layer ${name}`);
+    const src = layer.data;
+    if (!Array.isArray(src) || src.length !== count) throw new Error(`layer ${name} holds ${Array.isArray(src) ? src.length : 'no'} values, and its shape asks for ${count}`);
+    const data = Float32Array.from(src);
+    for (let i = 0; i < count; i++) if (typeof src[i] !== 'number' || !Number.isFinite(data[i])) throw new Error(`layer ${name} holds a value that is not a finite number at ${i}`);
+    w[name] = { shape, data };
+  }
   return { arch: json.arch, meta: json.meta, w };
 }
 
@@ -148,7 +180,7 @@ function loadMembers(json) {
   return json.members.map((m, mi) => {
     const w = {};
     for (const [name, { shape, b64 }] of Object.entries(m.layers || {})) {
-      const count = shape.reduce((a, b) => a * b, 1);
+      const count = shapeCount(shape, `member ${mi} layer ${name}`);
       const data = bytesToFloats(b64ToBytes(b64), json.storage, count);
       for (let i = 0; i < count; i++) if (!Number.isFinite(data[i])) throw new Error(`member ${mi} layer ${name} holds a value that is not a finite number`);
       w[name] = { shape, data };
@@ -282,6 +314,7 @@ function seqnetForward(model, X, T, opts = {}) {
     eps = arch.gn_eps;
   const kin = w['stem.weight'].shape[1];
   if (X.length !== T * kin) throw new Error(`seqnetForward: X has ${X.length} values, expected T·kin = ${T}·${kin}`);
+  for (let i = 0; i < X.length; i++) if (!Number.isFinite(X[i])) throw new Error(`seqnetForward: the input of epoch ${Math.floor(i / kin)} holds a value that is not a finite number`);
   let h = conv1x1(X, T, kin, w['stem.weight'].data, w['stem.bias'].data, C);
   const taps = { stem: opts.taps ? Float32Array.from(h) : null };
   arch.dilations.forEach((d, i) => {
@@ -307,6 +340,9 @@ function seqnetForward(model, X, T, opts = {}) {
       proba[t * K + c] = e;
       s += e;
     }
+    /* A logit that is NaN or +Infinity makes `s` NaN. A NaN posterior has no largest class, so each reader's
+       search would keep its start class: the refusal here is the one place that all readers share. */
+    if (!Number.isFinite(s) || !(s > 0)) throw new Error(`seqnetForward: the posterior of epoch ${t} is not a finite number`);
     for (let c = 0; c < K; c++) proba[t * K + c] /= s;
   }
   return { logits, proba, hidden, T, K, taps };
@@ -323,8 +359,18 @@ function foldOf(cohort, nid, groupSubjects) {
   return h % 5;
 }
 
-/** HMM Viterbi exactly as seqnet.py: D = log(P + 1e-9) − logPrior, D[0] += logPrior, then max-product with logT. */
+/**
+ * HMM Viterbi exactly as seqnet.py: D = log(P + 1e-9) − logPrior, D[0] += logPrior, then max-product with logT.
+ *
+ * THE FIRST EPOCH'S TWO PRIOR TERMS ARE THE MODEL, NOT A SLIP (reviewer item 685, F1). The emission is the
+ * scaled likelihood P/prior, and the start distribution is the prior, so their logs cancel at epoch 0 only.
+ * The line keeps both terms so the arithmetic stays that of seqnet.py bit for bit.
+ *
+ * A posterior that is not a probability is a refusal. Each search below starts at class 0 and a NaN is
+ * larger than nothing, so a NaN row returned class 0 for every epoch.
+ */
 function viterbi(P, T, K, logT, logPrior) {
+  for (let i = 0; i < T * K; i++) if (!(P[i] >= 0) || !Number.isFinite(P[i])) throw new Error(`viterbi: the posterior of epoch ${Math.floor(i / K)} holds ${P[i]}, which is not a probability`);
   const D = new Float64Array(T * K),
     B = new Int32Array(T * K);
   for (let c = 0; c < K; c++) D[c] = Math.log(P[c] + 1e-9) - logPrior[c] + logPrior[c];
