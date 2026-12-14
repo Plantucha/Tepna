@@ -49,11 +49,18 @@ def stamp_of(line: str) -> dict | None:
     """One journal line → `{pid, tMs, offsetMin}`, or `None` when the line carries no journal prefix.
 
     The PID is the identity every series here segments on: a restart is a new process, and a value
-    carried across one is a fall or a reset that never happened."""
+    carried across one is a fall or a reset that never happened.
+
+    A prefix whose stamp is not a calendar day (`2026-02-30T00:00:00`) is `None` as well, the same
+    refusal `stamp_iso` gives (Clock Contract §2 rule 7). One such line skips that line; it does not
+    abort the caller's read of the whole series."""
     m = STAMP.match(line)
     if m is None:
         return None
-    t_ms, off = _floating(m.group(1), m.group(2))
+    try:
+        t_ms, off = _floating(m.group(1), m.group(2))
+    except ValueError:
+        return None
     return {"pid": int(m.group(3)), "tMs": t_ms, "offsetMin": off}
 
 

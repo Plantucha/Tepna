@@ -145,6 +145,42 @@ def test_an_adapter_that_never_completed_a_scan_is_not_called_blind():
     assert "1 scan(s) FAILED" in report
 
 
+# ── the wedge diagnosis reads the device count (API sweep, 2026-12-13) ──────────────────────────────
+def _blind(median_devices_seen):
+    """One adapter that completed 3 scans and never saw the target, with the given device-count median."""
+    return {
+        "scans_ok": 3,
+        "scans_failed": 0,
+        "seen": 0,
+        "rate": 0.0,
+        "median_rssi": None,
+        "median_devices_seen": median_devices_seen,
+        "devices_seen_unreported": 3 if median_devices_seen is None else 0,
+    }
+
+
+def test_a_blind_radio_that_found_NOTHING_is_not_called_a_per_device_wedge():
+    report = bv.format_visibility(bv.visibility([_rec("t%d" % i, hci0=_ok({})) for i in range(3)], CPAP), CPAP)
+    assert "BLIND: hci0" in report
+    assert "hci0 found no device at all" in report
+    assert "wedge, not range" not in report and "tepna-btreset.sh" not in report
+
+
+def test_a_blind_radio_with_NO_device_count_claims_no_diagnosis():
+    report = bv.format_visibility({"hci0": _blind(None)}, CPAP)
+    assert "BLIND: hci0" in report
+    assert "hci0 reported no device count" in report
+    assert "tepna-btreset.sh" not in report and "found no device at all" not in report
+
+
+def test_each_blind_radio_takes_the_diagnosis_its_own_count_supports():
+    report = bv.format_visibility({"hci0": _blind(2), "hci1": _blind(0), "hci2": _blind(None)}, CPAP)
+    assert "BLIND: hci0, hci1, hci2 completed scans" in report
+    assert "  hci0 enumerate(s) other devices but never this one." in report
+    assert "  hci1 found no device at all" in report
+    assert "  hci2 reported no device count" in report
+
+
 def test_empty_history_says_so_rather_than_printing_a_clean_table():
     assert "nothing has been collected" in bv.format_visibility({}, CPAP)
 
@@ -346,3 +382,16 @@ def test_the_records_AROUND_a_foreign_line_survive_it(tmp_path, capsys):
     recs = bv.read_records(str(p))
     assert [r["adapter"] for r in recs] == ["hci0", "hci1"], recs
     assert "(str)" in capsys.readouterr().err
+
+
+def test_the_blind_digest_reads_whole_with_two_radios_in_each_diagnosis():
+    """Each diagnosis line names its radios with ", " and the digest joins its lines with a bare newline.
+    One radio per diagnosis cannot see the separator, so two radios sit in each."""
+    stats = {
+        a: _blind(n) for a, n in (("hci0", 2), ("hci1", 3), ("hci2", 0), ("hci3", 0), ("hci4", None), ("hci5", None))
+    }
+    lines = bv.format_visibility(stats, "TARGET").split("\n")
+    assert lines[0] == "visibility of TARGET"
+    assert "  hci0, hci1 enumerate(s) other devices but never this one. That is a bluez" in lines
+    assert "  hci2, hci3 found no device at all, so this is no per-device wedge." in lines
+    assert "  hci4, hci5 reported no device count, so this digest cannot tell a" in lines

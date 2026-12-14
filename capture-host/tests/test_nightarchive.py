@@ -76,6 +76,107 @@ def test_archive_night_recopies_a_changed_file(tmp_path):
     assert nightarchive.archive_night(cap, "2026-07-17", dest) == 1
 
 
+# ── THE MARKER RECORDS THE NIGHT THE PASS READ (API sweep, 2026-12-13) ──────────────────────────────
+# The marker is made after the copy loop, and `_grew_since_marker` compares mtimes with it. A write
+# that lands after a file's own copy and before the marker is older than the marker, so without a
+# re-check the night reads unchanged and the mirror keeps the short copy.
+def _copy_then(change):
+    """A `_copy` that copies, then lets `change(src_path)` write to the SOURCE, as a live sidecar would."""
+
+    def _copy(sp, dp):
+        import shutil
+
+        shutil.copy2(sp, dp)
+        change(sp)
+
+    return _copy
+
+
+def _append(sp):
+    with open(sp, "a") as f:
+        f.write(" more")
+
+
+def test_a_file_appended_after_its_copy_leaves_the_night_unmarked_and_the_next_pass_completes_it(tmp_path):
+    cap, dest = str(tmp_path / "captures"), str(tmp_path / "backup")
+    src = _night(cap, "2026-07-17", {"a.txt": "hello"})
+    assert nightarchive.archive_night(cap, "2026-07-17", dest, _copy=_copy_then(_append)) == 1
+    assert not os.path.exists(os.path.join(src, nightarchive._MARKER)), "the source changed during the pass"
+    assert nightarchive.pending_nights(cap, set()) == ["2026-07-17"], "so the next cycle offers it again"
+    assert nightarchive.archive_night(cap, "2026-07-17", dest) == 1
+    with open(os.path.join(dest, "2026-07-17", "a.txt")) as f:
+        assert f.read() == "hello more", "the second pass carries the appended bytes"
+    assert os.path.exists(os.path.join(src, nightarchive._MARKER))
+    assert nightarchive.pending_nights(cap, set()) == []
+
+
+def test_a_change_of_SIZE_alone_is_a_change(tmp_path):
+    """The append keeps the mtime it had, so only the size can see it."""
+    cap, dest = str(tmp_path / "captures"), str(tmp_path / "backup")
+    src = _night(cap, "2026-07-17", {"a.txt": "hello"})
+
+    def grow_keep_mtime(sp):
+        st = os.stat(sp)
+        _append(sp)
+        os.utime(sp, ns=(st.st_atime_ns, st.st_mtime_ns))
+
+    nightarchive.archive_night(cap, "2026-07-17", dest, _copy=_copy_then(grow_keep_mtime))
+    assert not os.path.exists(os.path.join(src, nightarchive._MARKER))
+
+
+def test_a_change_of_MTIME_alone_is_a_change(tmp_path):
+    """A rewrite of the same length moves only the mtime, so only the mtime can see it."""
+    cap, dest = str(tmp_path / "captures"), str(tmp_path / "backup")
+    src = _night(cap, "2026-07-17", {"a.txt": "hello"})
+
+    def touch_later(sp):
+        st = os.stat(sp)
+        os.utime(sp, ns=(st.st_atime_ns, st.st_mtime_ns + 5_000_000_000))
+
+    nightarchive.archive_night(cap, "2026-07-17", dest, _copy=_copy_then(touch_later))
+    assert not os.path.exists(os.path.join(src, nightarchive._MARKER))
+
+
+def test_a_file_created_during_the_pass_leaves_the_night_unmarked(tmp_path):
+    cap, dest = str(tmp_path / "captures"), str(tmp_path / "backup")
+    src = _night(cap, "2026-07-17", {"a.txt": "hello"})
+
+    def new_sidecar(sp):
+        with open(os.path.join(os.path.dirname(sp), "LINK.txt"), "w") as f:
+            f.write("x")
+
+    nightarchive.archive_night(cap, "2026-07-17", dest, _copy=_copy_then(new_sidecar))
+    assert not os.path.exists(os.path.join(src, nightarchive._MARKER))
+
+
+def test_a_file_that_lists_and_cannot_be_stated_leaves_the_night_unmarked(tmp_path, monkeypatch):
+    """The re-check lists the night a second time. A name that lists and then vanishes reads `None`."""
+    cap, dest = str(tmp_path / "captures"), str(tmp_path / "backup")
+    src = _night(cap, "2026-07-17", {"a.txt": "hello"})
+    real = nightarchive.rel_files
+    calls = []
+
+    def listing(night_dir, marker=nightarchive._MARKER):
+        calls.append(night_dir)
+        return real(night_dir, marker) + (["gone.txt"] if len(calls) > 1 else [])
+
+    monkeypatch.setattr(nightarchive, "rel_files", listing)
+    nightarchive.archive_night(cap, "2026-07-17", dest)
+    assert len(calls) == 2, "the pass lists once and the re-check lists once"
+    assert nightarchive._signatures(src, nightarchive._MARKER) == {
+        "a.txt": (5, os.stat(os.path.join(src, "a.txt")).st_mtime_ns),
+        "gone.txt": None,
+    }
+    assert not os.path.exists(os.path.join(src, nightarchive._MARKER))
+
+
+def test_a_night_that_did_not_change_is_marked(tmp_path):
+    cap, dest = str(tmp_path / "captures"), str(tmp_path / "backup")
+    src = _night(cap, "2026-07-17", {"a.txt": "hello", "b.txt": "world"})
+    nightarchive.archive_night(cap, "2026-07-17", dest, _copy=_copy_then(lambda sp: None))
+    assert os.path.exists(os.path.join(src, nightarchive._MARKER))
+
+
 # ── RETENTION IS GATED ON A SECOND COPY (VIGIL-HARDENING-II §1.1) ──────────────────────────────
 # diskguard.plan_prune deletes by AGE alone, which treats "old" as "safe to lose". It is not. On
 # 2026-07-25 this box had `dest_present:false`: 4 of 10 nights had no marker at all and the other 6
@@ -1008,3 +1109,28 @@ def test_an_UNREADABLE_subtree_does_not_end_the_walk_either(tmp_path):
     )
     assert got[0]["files"] is None and "EACCES" in got[0]["unreadable"]
     assert got[1] == {"name": "zzz_exposed", "files": 1, "bytes": 4}
+
+
+def test_a_mirrored_file_ends_no_pass_and_the_files_after_it_still_copy(tmp_path):
+    """`a.txt` is already mirrored at its size, so the pass skips it and goes on: `b.txt` copies, and the
+    night is marked because the pass saw every file."""
+    cap = str(tmp_path / "captures")
+    dest = str(tmp_path / "backup")
+    _night(cap, "2026-07-17", {"a.txt": "hello", "b.txt": "world"})
+    os.makedirs(os.path.join(dest, "2026-07-17"))
+    with open(os.path.join(dest, "2026-07-17", "a.txt"), "w") as f:
+        f.write("hello")
+    assert nightarchive.archive_night(cap, "2026-07-17", dest) == 1
+    assert os.path.exists(os.path.join(dest, "2026-07-17", "b.txt"))
+    assert os.path.exists(os.path.join(cap, "2026-07-17", nightarchive._MARKER))
+
+
+def test_a_custom_marker_is_excluded_from_the_copy_and_from_the_clean_pass_check(tmp_path):
+    """The marker the caller names, not the default one, is the file every enumeration leaves out. A
+    stale custom marker is not copied, and the clean pass re-marks the night (truncates the marker)."""
+    cap = str(tmp_path / "captures")
+    dest = str(tmp_path / "backup")
+    _night(cap, "2026-07-17", {"a.txt": "rows", "custom.done": "old"})
+    assert nightarchive.archive_night(cap, "2026-07-17", dest, marker="custom.done") == 1
+    assert not os.path.exists(os.path.join(dest, "2026-07-17", "custom.done"))
+    assert os.path.getsize(os.path.join(cap, "2026-07-17", "custom.done")) == 0, "the clean pass re-marks"

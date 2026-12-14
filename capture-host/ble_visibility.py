@@ -189,12 +189,26 @@ def format_visibility(stats: dict, target: str) -> str:
                 ),
             )
         )
-    blind = [a for a, st in sorted(stats.items()) if st["scans_ok"] and st["seen"] == 0]
+    blind = [(a, st) for a, st in sorted(stats.items()) if st["scans_ok"] and st["seen"] == 0]
+    # THE WEDGE DIAGNOSIS NEEDS A THIRD FACT. "Completed scans and never saw the target" is true of a
+    # radio that enumerates others (the bluez per-device wedge) AND of one that found nothing at all,
+    # and the remedy differs. The device-count column holds the fact that tells them apart, so each
+    # blind adapter takes the diagnosis its own count supports, and an unreported count claims none.
+    wedged = [a for a, st in blind if st["median_devices_seen"] is not None and st["median_devices_seen"] > 0]
+    empty = [a for a, st in blind if st["median_devices_seen"] == 0]
+    uncounted = [a for a, st in blind if st["median_devices_seen"] is None]
     if blind:
         lines.append("")
-        lines.append("BLIND: %s completed scans and never saw %s." % (", ".join(blind), target))
-        lines.append("  A radio that enumerates other devices but never this one is a bluez")
+        lines.append("BLIND: %s completed scans and never saw %s." % (", ".join(a for a, _ in blind), target))
+    if wedged:
+        lines.append("  %s enumerate(s) other devices but never this one. That is a bluez" % ", ".join(wedged))
         lines.append("  per-device state wedge, not range. Remedy: tepna-btreset.sh <usb-bus-port>.")
+    if empty:
+        lines.append("  %s found no device at all, so this is no per-device wedge." % ", ".join(empty))
+        lines.append("  Check the radio itself: its power, its antenna and whether it scans at all.")
+    if uncounted:
+        lines.append("  %s reported no device count, so this digest cannot tell a" % ", ".join(uncounted))
+        lines.append("  per-device wedge from a radio that sees nothing.")
     return "\n".join(lines)
 
 

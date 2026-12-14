@@ -442,6 +442,12 @@ def _pull_session_id(meta: dict) -> str | None:
 
     The same token the live path uses, and for the same reason: a reader joins an envelope to a night by
     finding the session id inside the artifact's name, and the box already names a pulled directory
-    `Polar_Offline_<serial>_<14 digits>`. Reusing the token means no second matching rule."""
+    `Polar_Offline_<serial>_<14 digits>`. Reusing the token means no second matching rule.
+
+    The id exists only when `_device_start_ms` reads the same components. A stamp-shaped id over a time
+    this module refused to read (`20261332` `250000`) would hand a reader the rolled date that the
+    parser refuses, so such a path yields no id."""
     date, hhmmss = meta.get("date"), meta.get("time")
-    return f"{date}{hhmmss}" if date and hhmmss else None
+    if _device_start_ms(date, hhmmss) is None:
+        return None
+    return f"{date}{hhmmss}"

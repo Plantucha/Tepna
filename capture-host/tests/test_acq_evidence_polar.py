@@ -658,6 +658,10 @@ def test_the_session_id_is_the_14_digit_stamp_a_reader_already_joins_on():
     # and a path with no stamp yields no id rather than a fragment
     assert polar._pull_session_id({"date": "20260802", "time": None}) is None
     assert polar._pull_session_id({"date": None, "time": "224700"}) is None
+    # and a stamp-shaped path the start-time parser refuses yields no id either (API sweep, 2026-12-13)
+    assert polar._pull_session_id({"date": "20261332", "time": "250000"}) is None
+    assert polar._pull_session_id({"date": "2026080", "time": "224700"}) is None
+    assert polar._pull_session_id({"date": "20260802", "time": "224700"}) == "20260802224700"
 
 
 def test_the_identity_and_the_caller_s_observations_are_CARRIED_not_derived():
