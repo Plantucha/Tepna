@@ -19787,7 +19787,7 @@
       /* §∅ ABSENCE IS NULL. `adaptEnvelopeNode` writes `hr: null` for an unmeasured epoch and `tMs: null`
          when the recording date is unknown, and global `isFinite(null)` is TRUE — so such an epoch used to
          VOTE, as 0 bpm or at instant 0, and the fabricated disagreement named a faulty node.
-         Residue key 2026-12-13-integrator-isfinite-null. */
+         API-sweep triage row integrator-isfinite-null (integrator-dsp.js:7233). */
       var I = env.IntegratorDSP;
       if (!I || typeof I.hrAgreement !== 'function') {
         T.ok('IntegratorDSP.hrAgreement is exported', !!(I && typeof I.hrAgreement === 'function'));
