@@ -1365,7 +1365,7 @@ def test_the_cowear_fields_travel_with_the_device_and_an_absent_one_stays_absent
     # too: a band writes it only when it narrowed the span it judged. The equality is what makes a new
     # key announce itself — see `solid_night_inputs.timebase`'s thin-segment rule.
     assert "coverage" not in v["result"]["devices"]["ring"]
-    assert sn.DEVICE_EXTRAS == ("cowear", "pre_cowear", "restart_gaps", "coverage")
+    assert sn.DEVICE_EXTRAS == ("cowear", "pre_cowear", "restart_gaps", "coverage", "worn_end")
 
 
 def test_a_single_device_night_says_single_device_in_the_verdict():

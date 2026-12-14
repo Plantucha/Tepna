@@ -443,6 +443,22 @@ by construction, which is worse — it reads as a finding.
   from a morning ring reconnect. Wren's acceptance measures from "the first ECG write". They name different
   events. 09-23's loss audit had not landed at 05:50.
 
+**A8 · §3.3's sibling clause, and a gap the audit's own wear end explains** (2026-12-13, Kestrel, decided
+under CLAUDE.md §7 after the owner named nights 2026-12-10 and 2026-12-12 solid; the owner can overrule it).
+The judge never implemented §3.3's second clause, so any end other than `doff` refused the device.
+- **Sibling clause.** A `quiet-end-unclassified` end stands as the worn end when the body-sibling that
+  ended LAST doffed within 30 min of it, and a sibling stream delivered a row after it. The row is the
+  radio-health evidence §3.3 asks for. On 2026-12-10 the ring and the H10 doffed at 04:57 and the Verity
+  stopped one second later with no relink, so the Verity read UNKNOWN over 326 gap-free minutes.
+- **Relink window.** A gap the loss audit left `unattributed` moves to the LINK bar when it starts between
+  a usable `link-loss` wear end and the relinked file's first row plus `ATTRIB_WINDOW_S`. On 2026-12-12 the
+  62 s relink and a 3 s hole at the relinked file's first row failed the count bar (6 gaps, 80 s).
+- **The §3.4 bars do not move.** Both nights PASS under the corrected judge.
+- **One other night moved.** A read-only re-judge of all 105 archived nights changed three verdicts.
+  2026-12-10 went from UNKNOWN to PASS, and 2026-12-12 went from FAIL to PASS. 2026-09-20 went from UNKNOWN
+  to FAIL: the sibling clause gave its H10 a worn interval, and inside it the judge found a `daemon:not-worn`
+  drop. The old judge never examined that interval, so the FAIL is a defect that was there all along.
+
 ## 4 · Assignments (issued 2026-09-23 ~19:30)
 
 | bird | lane | first unit |
