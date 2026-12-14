@@ -747,6 +747,14 @@ async def list_recordings_ex(address: str, adapter: str | None = None) -> tuple[
                     # `pull_recording` names the same rows `unreadable_dirs`; so does this.
                     unreadable_dirs.append(full)
                 break
+        else:
+            # A -1 row OUTSIDE any session path is the same absence one level up: `/U/0/`, a date
+            # folder or an E/R folder whose listing RAISED. It matches no session, so skipping it let a
+            # root that never answered return [] marked complete — an empty device by another name.
+            # `size < 0` alone: only `walk`'s raise row carries -1 (always is_dir False), and a listed
+            # entry's size is an unsigned varint, so an `is_dir` guard here could never decide anything.
+            if size < 0:
+                unreadable_dirs.append(full)
     out = sorted(sessions.values(), key=lambda s: (s.get("date") or "", s.get("time") or ""))
     enumeration = {
         "truncated_dirs": truncated_dirs,
