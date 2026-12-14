@@ -819,3 +819,34 @@ def test_a_box_that_NAMES_NO_stitch_dir_still_stitches_under_its_own_root(tmp_pa
     move a tree. The root here is the poller's own argument, never `/srv/tepna`."""
     args = _offload_args(monkeypatch, tmp_path, {})
     assert args[-1] == os.path.join(str(tmp_path), "stitched")
+
+
+# ---- the settle test reads real time, never the capture axis (API sweep, 2026-12-13 · capture.loss_poller) ----
+
+
+def test_the_settle_test_is_not_moved_by_an_absorbed_shift_on_the_capture_axis(tmp_path, monkeypatch):
+    """`_now()` may sit an hour off civil time after an absorbed fall-back (`civil == _now() +
+    absorbed_shift_sec()`). File mtimes are real instants, so the settle test must not read that frame:
+    data 10 min old under a 30 min window is NOT settled, whatever the capture axis says."""
+    import datetime as dt
+
+    real = dt.datetime.now()
+    monkeypatch.setattr(capture, "_now", lambda: real + dt.timedelta(hours=1))  # stamps an hour AHEAD
+    monkeypatch.setattr(capture, "_civil_shift", -3600.0)  # the fall-back sign, per absorbed_shift_sec
+    d = _night(tmp_path, "2026-09-18", data_age_s=600.0)
+    monkeypatch.setattr(capture, "STATUS", {})
+    calls = []
+    monkeypatch.setattr(capture.loss_audit, "write_night", _audit_writer(calls))
+    cfg = {"loss_audit": {"poll_sec": 1}, "devices": [], "storage": {"settle_sec": 1800}}
+    capture._STOP = asyncio.Event()
+    _stop_after(monkeypatch, 1)
+    _run(capture.loss_poller(cfg, str(tmp_path)))
+    capture._STOP.clear()
+    assert calls == [], "a night whose data is 10 min old was judged settled under a 30 min window"
+    # CONTROL: the same night with data 40 min old IS settled and judged.
+    _aged(d, *(real - dt.timedelta(minutes=40)).timetuple()[:6])
+    capture._STOP = asyncio.Event()
+    _stop_after(monkeypatch, 1)
+    _run(capture.loss_poller(cfg, str(tmp_path)))
+    capture._STOP.clear()
+    assert calls == ["2026-09-18"]

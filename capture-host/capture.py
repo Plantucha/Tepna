@@ -12114,9 +12114,10 @@ async def loss_poller(cfg: dict, root: str, notifier: "alerts.Notifier | None" =
             # below to key on data; this is the ELIGIBILITY gate upstream of it, which it could not reach.
             active = await asyncio.to_thread(diskguard.active_nights, captures, settle)
             every = await asyncio.to_thread(diskguard.list_nights, captures)
-            # `_now()` rather than `time.time()`: this module's one clock, which the suite can shift and
-            # which the civil-time re-anchoring owns. A second time source here would drift from it.
-            _t = _now().timestamp()
+            # `device_clock_now()`, never bare `_now()` or `time.time()`. It reads this module's one clock,
+            # which the suite can shift, corrected to civil time. `_t` meets real file mtimes in the
+            # settle test, and an absorbed shift on the capture axis would move that test by the whole shift.
+            _t = device_clock_now().timestamp()
             # A dict of SETTLED nights to their data mtime, so the value is a `float` by construction and
             # the skip below needs no `None` guard — removing that guard without this left mypy unable to
             # narrow (`float >= None`), and re-adding the guard would have been a branch no input can
