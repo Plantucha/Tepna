@@ -1585,7 +1585,10 @@
       var a = annotations[i],
         type = eveClassToType(a.class);
       if (!type) continue;
-      var timeSec = a.tMs != null ? (a.tMs - sessionT0Ms) / 1000 : a.onsetSec;
+      /* ∅ The tMs arm needs a finite session anchor: `tMs - null` reads the anchor as 0 and gives the
+         absolute epoch in seconds. Without one, a finite onset is the offset, else null. */
+      var anchorOk = typeof sessionT0Ms === 'number' && isFinite(sessionT0Ms);
+      var timeSec = a.tMs != null && anchorOk ? (a.tMs - sessionT0Ms) / 1000 : typeof a.onsetSec === 'number' && isFinite(a.onsetSec) ? a.onsetSec : null;
       /* ∅ The parser answers `null` when the TAL carried no duration field (cpapdex-edf.js parseTAL),
          so `|| 0` here would put the manufactured 0 back and publish a 0-second apnea. Carry the
          absence. A written 0 stays 0. */
@@ -1925,9 +1928,17 @@
     var epap95 = epapMaskOn.length ? +_p(epapMaskOn, 95).toFixed(2) : null; // bilevel EPAP / EPR expiratory P95
 
     // ── ventilation, flow-limitation, snore ──
-    var rrMaskOn = rrCh ? _filterBy(rrCh.data, maskOn) : [];
-    var tvMaskOn = tvCh ? _filterBy(tvCh.data, maskOn) : [];
-    var mvMaskOn = mvCh ? _filterBy(mvCh.data, maskOn) : [];
+    /* ∅ The ventilation lanes keep their FINITE cells only, like the snore and flow-limitation lanes
+       below: an all-NaN lane passed the `.length` guard and `_p`/`_iqr`/`_cov` published NaN. */
+    var _finiteOnly = function (v) {
+      return isFinite(v);
+    };
+    var rrMaskOnAll = rrCh ? _filterBy(rrCh.data, maskOn) : [];
+    var tvMaskOnAll = tvCh ? _filterBy(tvCh.data, maskOn) : [];
+    var mvMaskOnAll = mvCh ? _filterBy(mvCh.data, maskOn) : [];
+    var rrMaskOn = rrMaskOnAll.filter(_finiteOnly);
+    var tvMaskOn = tvMaskOnAll.filter(_finiteOnly);
+    var mvMaskOn = mvMaskOnAll.filter(_finiteOnly);
     /* ∅ A NON-FINITE CELL IS NOT A LOW SNORE OR AN OPEN AIRWAY (Tern batch 191 S2). `_filterBy`
        keeps every mask-on cell, and an uncalibrated PLD lane writes cells that are all NaN. The
        guard below this read `.length` alone, so `_countWhere(v > 0.3)` counted none of them and
@@ -2223,6 +2234,11 @@
     /* ∅ Tern batch 172 F1 — the three pressure fields are null here, so the panel carries the lane
        token beside them rather than leaving `maskOnReason` to explain a pressure it never read. */
     if (!pressureMaskOn.length && pressureLaneUnusable) metrics.pressureRangeReason = 'pressure-lane-no-finite-sample';
+    /* ∅ A ventilation lane of mask-on cells with no finite value names itself. Conditional, so a
+       measured session's export does not move. */
+    if (rrMaskOnAll.length && !rrMaskOn.length) metrics.respRateReason = 'resp-rate-lane-no-finite-sample';
+    if (tvMaskOnAll.length && !tvMaskOn.length) metrics.tidVolReason = 'tidal-volume-lane-no-finite-sample';
+    if (mvMaskOnAll.length && !mvMaskOn.length) metrics.minVentReason = 'minute-vent-lane-no-finite-sample';
 
     var sqi = leakSqi(metrics);
     return {

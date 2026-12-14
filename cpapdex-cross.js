@@ -973,7 +973,9 @@
         best = L;
       }
     }
-    return best;
+    /* ∅ No lag scored (each one too short or zero-variance, as on a flat or dead live channel), so
+       no lag was determined: null, never the initial 0. */
+    return bestScore > -Infinity ? best : null;
   }
 
   // a, b = { t0Ms, fs, values }. `a` is the LIVE side, `b` the SD side.
@@ -1038,8 +1040,9 @@
     var overlapN = Math.floor(((endMs - startMs) / 1000) * fs);
     // Fine lag: correlate the clock-aligned overlap at 1 Hz; apply it on top of the clock alignment.
     var lagSamp = _fineLag(a.values, ai0, b.values, bi0, overlapN, Math.round(maxLagSec * fs));
-    var lag = lagSamp / fs; // seconds, for the offset report
-    var bi = bi0 + lagSamp;
+    /* ∅ An undetermined fine lag pairs on the header clock alone and publishes no lag. */
+    var lag = lagSamp == null ? null : lagSamp / fs; // seconds, for the offset report
+    var bi = bi0 + (lagSamp == null ? 0 : lagSamp);
     var A = [],
       B = [];
     for (var i = 0; i < overlapN; i++) {
@@ -1095,11 +1098,14 @@
        before and no committed fixture moves. */
     var _scale = { a: reg.slope, b: reg.intercept, residSD: residSD };
     if (!_regOk) _scale.residSDAbsentReason = 'the live channel carries no variance over the overlap, so the regression has no slope and no residual';
+    /* Conditional, like the reason key above, so a pair with a determined lag keeps its keys. */
+    var _lagWhy =
+      lag == null ? 'no lag scored over the overlap (too few paired samples or no variance at every lag), so no fine lag was determined and the pairing is on the header clock alone' : null;
     var scaleStable = _ws.length < 2 ? null : Math.max.apply(null, _ws) - Math.min.apply(null, _ws) < (opts.scaleStableTol == null ? 0.05 : opts.scaleStableTol);
-    return {
+    var _cmp = {
       ok: true,
       overlapMin: A.length / fs / 60,
-      alignmentOffsetSec: clockOffsetSec + lag, // total device-clock offset the comparator applied
+      alignmentOffsetSec: lag == null ? clockOffsetSec : clockOffsetSec + lag, // total device-clock offset the comparator applied
       clockOffsetSec: clockOffsetSec, // the header disagreement alone (the finding)
       appliedLagSec: lag,
       scale: _scale,
@@ -1123,6 +1129,8 @@
       scaleOverTime: scaleOverTime,
       scaleStable: scaleStable
     };
+    if (_lagWhy) _cmp.appliedLagReason = _lagWhy;
+    return _cmp;
   }
   /* v1.1 — the channels a live-vs-SD BRP comparison may cover, in panel order. A real BRP.edf carries
      BOTH (`_BRP_SPECS` in cpap_edf.py = Flow.40ms + Press.40ms, verbatim from the AirSense 11 format)
