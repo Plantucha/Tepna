@@ -1098,7 +1098,8 @@ def parse_get_info(payload: bytes) -> dict | None:
         return None
     fw = payload[9:17].decode("ascii", "replace").rstrip("\x00")
     sn_len = payload[37]
-    sn = payload[38 : 38 + sn_len].decode("ascii", "replace") if 0 < sn_len and 38 + sn_len <= len(payload) else ""
+    # ∅ An unread serial is None, like the version fields below: "" would read as a device whose serial is empty.
+    sn = payload[38 : 38 + sn_len].decode("ascii", "replace") if 0 < sn_len and 38 + sn_len <= len(payload) else None
     y = payload[24] | (payload[25] << 8)
     mo, d, h, mi, s = payload[26], payload[27], payload[28], payload[29], payload[30]
     rtc = None

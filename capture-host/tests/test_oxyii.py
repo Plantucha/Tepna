@@ -1069,3 +1069,15 @@ def test_set_time_frame_seq_defaults_to_zero_and_is_forwarded():
     assert oxyii.set_time_frame(when)[4] == 0
     assert oxyii.set_time_frame(when, seq=7)[4] == 7
     assert oxyii.set_time_frame(when, 7)[7:15] == oxyii.set_time_frame(when)[7:15]
+
+
+def test_an_unread_get_info_serial_is_None_not_an_empty_string():
+    """API sweep, 2026-12-13, capture-host/oxyii.py:1101. A zero length byte, or a length that runs past
+    the reply, reads no serial. The version fields beside it publish None for the same absence."""
+    p = bytearray(60)
+    assert oxyii.parse_get_info(bytes(p))["serial"] is None  # length byte 0
+    p[37] = 23  # 38 + 23 = 61 > 60
+    assert oxyii.parse_get_info(bytes(p))["serial"] is None
+    p[37] = 22  # 38 + 22 = 60: the serial ends exactly at the end of the reply
+    p[38:60] = b"S" * 22
+    assert oxyii.parse_get_info(bytes(p))["serial"] == "S" * 22
