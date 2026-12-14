@@ -214,7 +214,10 @@ def test_a_directory_LISTING_that_never_answers_is_bounded(monkeypatch, tmp_path
     class _HangingList(_FakeFs):
         async def list_dir_ex(self, path):
             if path == "/SYS/":
-                await asyncio.sleep(3600)
+                # Long enough that the 0.05 s bound always cancels it first; short enough that a walk
+                # with NO bound fails this test in a second instead of hanging it (a hang is never a verdict).
+                await asyncio.sleep(1.0)
+                raise AssertionError("the listing was never bounded")
             return await super().list_dir_ex(path)
 
     fs = _HangingList(TREE, BLOBS)
