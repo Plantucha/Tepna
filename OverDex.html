@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="7bdc50a1bd65" data-compute-hash="2ec63bd8481d"><head>
+<html lang="en" data-manifest-hash="7031a4b55f68" data-compute-hash="2bb72532a43f"><head>
 <!--
   OverDex.html — Tepna
   Copyright 2026 Michal Planicka
@@ -20,7 +20,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-+ZlBLLIjx7RVmm9oKaUShGwdjCebsXWR8LCpWKFpKZs=' 'sha256-/VJg0iL4BTIOQo1MBGNaCyjASkthShp7aMZCanB9k3A=' 'sha256-0+aEWLWZV+OqUb0vfrsAXdxfUY5PEXVAY7JGH0b88Yk=' 'sha256-2+7LrAgqBlxaGe/MvP2QQzanC2V04tCSLzul6bPqE5I=' 'sha256-31qq8dKGITwX6wbjB4rb7vs/6PfvLlgE6mPm9dNMuYE=' 'sha256-3NW+eLW4psJlC9Wyk27mgUNxiCtbVWZbNw3hq2jFh5Y=' 'sha256-45IZNhthqEYuwfu8VKrZM827nLilOhkLXpKeCdhUp2c=' 'sha256-4dUGyMiZVkRtg6/AHU8KBtVB8zvHWy8K10WfwqiHGbY=' 'sha256-6OIlyyHr69Qe/mC21IlDgseIgGXAK1PQuf0ZROFGNZg=' 'sha256-7eOLTKNARcrK1ojdj7BPu3j1pK2izwr2edFoF+tS7Pk=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-8Z3ATe9a+7f0pvB12sdr3Gd4mjs7+rbhr7PbAPsTKZo=' 'sha256-9K5vI7+Za4ahUm7Vu5NdTzF4F+fOSR/sYSbiRB3tvfc=' 'sha256-A11RLp5JiJ9VFNjUsDoY01Y3XMFAgeFm/1B/ZiDy5zM=' 'sha256-AD3FPEnNbPrelMQNPFm3CuL/hTQRCaoke4RbMAlDc6o=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-FmQG5rH/4/Ng1cQg1DRo/+6Xk1rX2bKZ4DfwcE1kPek=' 'sha256-G73E908mGzZSzGnycAfYtgzAkAHMoWN+0fdZLpQ+vSE=' 'sha256-IkoMy5gaSZB78svoNIZIL2ktLgpZKVC/niY+oBHTILk=' 'sha256-K5FreR/1Ce5iCQc2Ugq9iH01YvwD80DyX1hOrlzIoCc=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Lw3hx8XH4ERubGcyW3RrHWvRoHSXf8qmD1zmFroSFh4=' 'sha256-NHGXfs1PJPrwErl+0NgAukWM50xt6EQ7WGJk2uSZn0s=' 'sha256-Ty5sbmjrYDif1HD/obwEp7p6XtZVUcgPeg5bshSHXHk=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-UcAiQCGjQZaoEEl6bRhmxl0CmXi3roDjeq+Z8nofK/A=' 'sha256-UlR9457XGvsXAZpYC/L5S5i/smKkywrIX7fIJ6ZNygk=' 'sha256-VPLmbXRWx0tuTXmvLND4BCLRWPvBtel33EATR8PrCLk=' 'sha256-Vw+keQVH2mftoqR/Qq5Qp0jN4YTpRnHVT46QCICi3/o=' 'sha256-WIaWAD5NpaLrO8ebCpN46XUZsFvgH+wt2zhEUhKATfQ=' 'sha256-XYx/BU84rglS/xEz6LNaWctrDjpSHK4L4jXyWNHeY+c=' 'sha256-biiHe0emfmUwcQd5Pyue/Fau47ELBDIFcEj5LYEobr8=' 'sha256-ctCROwUUL+znSJR4iXgFhxbqHPDZAp+2bFIMAUAkvPQ=' 'sha256-dLwBcPNfvfIC3wQYORnsmdZ4z8oA9YdXWceLMtqw6Sk=' 'sha256-e8170odGJFoMGeKcTjWRUs5iHkAOyFMpt6z2GWfyQ/w=' 'sha256-eXotCo/mx8zeJj3Vtf19Fx0PDu7pZNvsRoPlwIOSwrE=' 'sha256-hXojRWhrR5VCe7U9e/JAHX4fDSXjwbbv/CICNRMSNKU=' 'sha256-ijoX2cs/LVwdt3FH4of13vp5P0h3v3+l5QkImZVNLD8=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-kNfsrD7pPGGYnK78rgGMyIPE9KcgfIY1AabNhN2/BTk=' 'sha256-lj6RlamF+C+WLBPWt5mCKwigf+cxRkY7UgGTircbNQo=' 'sha256-myKAorMEjU3reKGiR37Bw1XXL9TORRX2ro+hM/VAZVY=' 'sha256-oXE1mMweKqxud9x1EhispRYth47x2sGgD8ROL2A11R8=' 'sha256-pAHB5y5Ayw/9ZxhcPou24Zc4PD02oxioHjIo8s7BiJE=' 'sha256-pFBLV9fSZzJbHKaOqc74U2h1hqaWsZx9OO9K+3ZjVFU=' 'sha256-q5GJLlDxZx1ls779jIdfHXfaehbeTpAda+57VLFGp1w=' 'sha256-rBgfXwZ4QOGS9ZbFDaPLSBZyx0BpqCzKH8Hc9SV97yE=' 'sha256-siuGyTbzmwoBV3OA0SQ5qDCENPq6Bk+LHHvG4MxauiA=' 'sha256-vF+vpMQoNRQWcdgXhwbznCHKF3UqXw+Oqe5Ptn3xYb4=' 'sha256-vS8du0DQ6DK0Vgs2GgMWvIiH0vibrNi9BDI/c5jag1M=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ=' 'sha256-xAEpbwn8xdwr5fnkm+D3Uiz0nIk2JSCYYQuAv20J3kM=' 'sha256-z9OjHF6Ppt7iIsMfxZSWc3WdPQ1vU4HezDbd1ODkkSM='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-+ZlBLLIjx7RVmm9oKaUShGwdjCebsXWR8LCpWKFpKZs=' 'sha256-/VJg0iL4BTIOQo1MBGNaCyjASkthShp7aMZCanB9k3A=' 'sha256-0+aEWLWZV+OqUb0vfrsAXdxfUY5PEXVAY7JGH0b88Yk=' 'sha256-2+7LrAgqBlxaGe/MvP2QQzanC2V04tCSLzul6bPqE5I=' 'sha256-31qq8dKGITwX6wbjB4rb7vs/6PfvLlgE6mPm9dNMuYE=' 'sha256-3NW+eLW4psJlC9Wyk27mgUNxiCtbVWZbNw3hq2jFh5Y=' 'sha256-45IZNhthqEYuwfu8VKrZM827nLilOhkLXpKeCdhUp2c=' 'sha256-4dUGyMiZVkRtg6/AHU8KBtVB8zvHWy8K10WfwqiHGbY=' 'sha256-6OIlyyHr69Qe/mC21IlDgseIgGXAK1PQuf0ZROFGNZg=' 'sha256-7eOLTKNARcrK1ojdj7BPu3j1pK2izwr2edFoF+tS7Pk=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-8Z3ATe9a+7f0pvB12sdr3Gd4mjs7+rbhr7PbAPsTKZo=' 'sha256-9K5vI7+Za4ahUm7Vu5NdTzF4F+fOSR/sYSbiRB3tvfc=' 'sha256-A11RLp5JiJ9VFNjUsDoY01Y3XMFAgeFm/1B/ZiDy5zM=' 'sha256-AD3FPEnNbPrelMQNPFm3CuL/hTQRCaoke4RbMAlDc6o=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-CJbK7iB13TYyR/gHuqViVlBIyKn3ZtGW8cqKdXvX+zo=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-FmQG5rH/4/Ng1cQg1DRo/+6Xk1rX2bKZ4DfwcE1kPek=' 'sha256-G73E908mGzZSzGnycAfYtgzAkAHMoWN+0fdZLpQ+vSE=' 'sha256-IkoMy5gaSZB78svoNIZIL2ktLgpZKVC/niY+oBHTILk=' 'sha256-K5FreR/1Ce5iCQc2Ugq9iH01YvwD80DyX1hOrlzIoCc=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Lw3hx8XH4ERubGcyW3RrHWvRoHSXf8qmD1zmFroSFh4=' 'sha256-NHGXfs1PJPrwErl+0NgAukWM50xt6EQ7WGJk2uSZn0s=' 'sha256-Ty5sbmjrYDif1HD/obwEp7p6XtZVUcgPeg5bshSHXHk=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-UcAiQCGjQZaoEEl6bRhmxl0CmXi3roDjeq+Z8nofK/A=' 'sha256-UlR9457XGvsXAZpYC/L5S5i/smKkywrIX7fIJ6ZNygk=' 'sha256-VPLmbXRWx0tuTXmvLND4BCLRWPvBtel33EATR8PrCLk=' 'sha256-Vw+keQVH2mftoqR/Qq5Qp0jN4YTpRnHVT46QCICi3/o=' 'sha256-WIaWAD5NpaLrO8ebCpN46XUZsFvgH+wt2zhEUhKATfQ=' 'sha256-XYx/BU84rglS/xEz6LNaWctrDjpSHK4L4jXyWNHeY+c=' 'sha256-biiHe0emfmUwcQd5Pyue/Fau47ELBDIFcEj5LYEobr8=' 'sha256-ctCROwUUL+znSJR4iXgFhxbqHPDZAp+2bFIMAUAkvPQ=' 'sha256-e8170odGJFoMGeKcTjWRUs5iHkAOyFMpt6z2GWfyQ/w=' 'sha256-eXotCo/mx8zeJj3Vtf19Fx0PDu7pZNvsRoPlwIOSwrE=' 'sha256-hXojRWhrR5VCe7U9e/JAHX4fDSXjwbbv/CICNRMSNKU=' 'sha256-ijoX2cs/LVwdt3FH4of13vp5P0h3v3+l5QkImZVNLD8=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-kNfsrD7pPGGYnK78rgGMyIPE9KcgfIY1AabNhN2/BTk=' 'sha256-lj6RlamF+C+WLBPWt5mCKwigf+cxRkY7UgGTircbNQo=' 'sha256-myKAorMEjU3reKGiR37Bw1XXL9TORRX2ro+hM/VAZVY=' 'sha256-oXE1mMweKqxud9x1EhispRYth47x2sGgD8ROL2A11R8=' 'sha256-pAHB5y5Ayw/9ZxhcPou24Zc4PD02oxioHjIo8s7BiJE=' 'sha256-pFBLV9fSZzJbHKaOqc74U2h1hqaWsZx9OO9K+3ZjVFU=' 'sha256-q5GJLlDxZx1ls779jIdfHXfaehbeTpAda+57VLFGp1w=' 'sha256-rBgfXwZ4QOGS9ZbFDaPLSBZyx0BpqCzKH8Hc9SV97yE=' 'sha256-siuGyTbzmwoBV3OA0SQ5qDCENPq6Bk+LHHvG4MxauiA=' 'sha256-vF+vpMQoNRQWcdgXhwbznCHKF3UqXw+Oqe5Ptn3xYb4=' 'sha256-vS8du0DQ6DK0Vgs2GgMWvIiH0vibrNi9BDI/c5jag1M=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ=' 'sha256-xAEpbwn8xdwr5fnkm+D3Uiz0nIk2JSCYYQuAv20J3kM=' 'sha256-z9OjHF6Ppt7iIsMfxZSWc3WdPQ1vU4HezDbd1ODkkSM='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>OverDex — one-drop folder → fused result</title>
 <style data-inline-src="inline:style:0">
@@ -74166,7 +74166,10 @@ __exports.MotionDex = window.MotionDex;
       var a = annotations[i],
         type = eveClassToType(a.class);
       if (!type) continue;
-      var timeSec = a.tMs != null ? (a.tMs - sessionT0Ms) / 1000 : a.onsetSec;
+      /* ∅ The tMs arm needs a finite session anchor: `tMs - null` reads the anchor as 0 and gives the
+         absolute epoch in seconds. Without one, a finite onset is the offset, else null. */
+      var anchorOk = typeof sessionT0Ms === 'number' && isFinite(sessionT0Ms);
+      var timeSec = a.tMs != null && anchorOk ? (a.tMs - sessionT0Ms) / 1000 : typeof a.onsetSec === 'number' && isFinite(a.onsetSec) ? a.onsetSec : null;
       /* ∅ The parser answers `null` when the TAL carried no duration field (cpapdex-edf.js parseTAL),
          so `|| 0` here would put the manufactured 0 back and publish a 0-second apnea. Carry the
          absence. A written 0 stays 0. */
@@ -74506,9 +74509,17 @@ __exports.MotionDex = window.MotionDex;
     var epap95 = epapMaskOn.length ? +_p(epapMaskOn, 95).toFixed(2) : null; // bilevel EPAP / EPR expiratory P95
 
     // ── ventilation, flow-limitation, snore ──
-    var rrMaskOn = rrCh ? _filterBy(rrCh.data, maskOn) : [];
-    var tvMaskOn = tvCh ? _filterBy(tvCh.data, maskOn) : [];
-    var mvMaskOn = mvCh ? _filterBy(mvCh.data, maskOn) : [];
+    /* ∅ The ventilation lanes keep their FINITE cells only, like the snore and flow-limitation lanes
+       below: an all-NaN lane passed the `.length` guard and `_p`/`_iqr`/`_cov` published NaN. */
+    var _finiteOnly = function (v) {
+      return isFinite(v);
+    };
+    var rrMaskOnAll = rrCh ? _filterBy(rrCh.data, maskOn) : [];
+    var tvMaskOnAll = tvCh ? _filterBy(tvCh.data, maskOn) : [];
+    var mvMaskOnAll = mvCh ? _filterBy(mvCh.data, maskOn) : [];
+    var rrMaskOn = rrMaskOnAll.filter(_finiteOnly);
+    var tvMaskOn = tvMaskOnAll.filter(_finiteOnly);
+    var mvMaskOn = mvMaskOnAll.filter(_finiteOnly);
     /* ∅ A NON-FINITE CELL IS NOT A LOW SNORE OR AN OPEN AIRWAY (Tern batch 191 S2). `_filterBy`
        keeps every mask-on cell, and an uncalibrated PLD lane writes cells that are all NaN. The
        guard below this read `.length` alone, so `_countWhere(v > 0.3)` counted none of them and
@@ -74804,6 +74815,11 @@ __exports.MotionDex = window.MotionDex;
     /* ∅ Tern batch 172 F1 — the three pressure fields are null here, so the panel carries the lane
        token beside them rather than leaving `maskOnReason` to explain a pressure it never read. */
     if (!pressureMaskOn.length && pressureLaneUnusable) metrics.pressureRangeReason = 'pressure-lane-no-finite-sample';
+    /* ∅ A ventilation lane of mask-on cells with no finite value names itself. Conditional, so a
+       measured session's export does not move. */
+    if (rrMaskOnAll.length && !rrMaskOn.length) metrics.respRateReason = 'resp-rate-lane-no-finite-sample';
+    if (tvMaskOnAll.length && !tvMaskOn.length) metrics.tidVolReason = 'tidal-volume-lane-no-finite-sample';
+    if (mvMaskOnAll.length && !mvMaskOn.length) metrics.minVentReason = 'minute-vent-lane-no-finite-sample';
 
     var sqi = leakSqi(metrics);
     return {

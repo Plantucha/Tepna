@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="2027064fb675" data-compute-hash="69f639c2f1aa">
+<html lang="en" data-manifest-hash="b9e12064a48a" data-compute-hash="0ecd199bec8b">
 <head>
 <!--
   CPAPDex.src.html — Tepna
@@ -10,7 +10,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'self' (NOT 'none') — this bundle fetches committed LOCAL sample files; 'self' still blocks every REMOTE origin. object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-1oFXc4CnyktBZSgHWScsdYmoQh7Ri/3MfIlpmOgZ1RU=' 'sha256-4sn4Sqq6q0OCwTNDDeHkwCXHqiOcvaV/8WwxOI4V5Kw=' 'sha256-6OIlyyHr69Qe/mC21IlDgseIgGXAK1PQuf0ZROFGNZg=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-AvMOJ1Lm+SgHTukyXiiAcEVElHrwctovBcETglIBL8M=' 'sha256-JnDZr/beqxJ46hamKLvT5Ej4fw0+JbUGTpxl0uhIDU0=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-bQyvwBunDWvJtKHANdraWn4gkO8cZklUduZzJ1cZ9DM=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-eXotCo/mx8zeJj3Vtf19Fx0PDu7pZNvsRoPlwIOSwrE=' 'sha256-ledozjYfNevWufND1LEFunvuZ5fW8KB5GnB+4B2In4s=' 'sha256-lj6RlamF+C+WLBPWt5mCKwigf+cxRkY7UgGTircbNQo=' 'sha256-qc5QIHjg/enHD8PQglLZ1nfmhB/FVlL51fGZb0xTFwM=' 'sha256-siuGyTbzmwoBV3OA0SQ5qDCENPq6Bk+LHHvG4MxauiA=' 'sha256-vF+vpMQoNRQWcdgXhwbznCHKF3UqXw+Oqe5Ptn3xYb4=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ=' 'sha256-ysGc2bbueRVOq7XduxfOdvoQ/Wa+gwCixOamR3owFd4=' 'sha256-z9OjHF6Ppt7iIsMfxZSWc3WdPQ1vU4HezDbd1ODkkSM='; connect-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-1oFXc4CnyktBZSgHWScsdYmoQh7Ri/3MfIlpmOgZ1RU=' 'sha256-4sn4Sqq6q0OCwTNDDeHkwCXHqiOcvaV/8WwxOI4V5Kw=' 'sha256-6OIlyyHr69Qe/mC21IlDgseIgGXAK1PQuf0ZROFGNZg=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-8eCftGM6Subbajx6r8CiBqeuQcM5pDtENTFvXay3uiA=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-AvMOJ1Lm+SgHTukyXiiAcEVElHrwctovBcETglIBL8M=' 'sha256-JnDZr/beqxJ46hamKLvT5Ej4fw0+JbUGTpxl0uhIDU0=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-bQyvwBunDWvJtKHANdraWn4gkO8cZklUduZzJ1cZ9DM=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-eXotCo/mx8zeJj3Vtf19Fx0PDu7pZNvsRoPlwIOSwrE=' 'sha256-giOjOoLbibJ1r+AOguDbdDvZllBni4Qq4rGFaIljF0c=' 'sha256-lj6RlamF+C+WLBPWt5mCKwigf+cxRkY7UgGTircbNQo=' 'sha256-siuGyTbzmwoBV3OA0SQ5qDCENPq6Bk+LHHvG4MxauiA=' 'sha256-vF+vpMQoNRQWcdgXhwbznCHKF3UqXw+Oqe5Ptn3xYb4=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ=' 'sha256-ysGc2bbueRVOq7XduxfOdvoQ/Wa+gwCixOamR3owFd4=' 'sha256-z9OjHF6Ppt7iIsMfxZSWc3WdPQ1vU4HezDbd1ODkkSM='; connect-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>CPAPDex — PAP Therapy Analyzer · v3.11.0</title>
@@ -9121,7 +9121,10 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
       var a = annotations[i],
         type = eveClassToType(a.class);
       if (!type) continue;
-      var timeSec = a.tMs != null ? (a.tMs - sessionT0Ms) / 1000 : a.onsetSec;
+      /* ∅ The tMs arm needs a finite session anchor: `tMs - null` reads the anchor as 0 and gives the
+         absolute epoch in seconds. Without one, a finite onset is the offset, else null. */
+      var anchorOk = typeof sessionT0Ms === 'number' && isFinite(sessionT0Ms);
+      var timeSec = a.tMs != null && anchorOk ? (a.tMs - sessionT0Ms) / 1000 : typeof a.onsetSec === 'number' && isFinite(a.onsetSec) ? a.onsetSec : null;
       /* ∅ The parser answers `null` when the TAL carried no duration field (cpapdex-edf.js parseTAL),
          so `|| 0` here would put the manufactured 0 back and publish a 0-second apnea. Carry the
          absence. A written 0 stays 0. */
@@ -9461,9 +9464,17 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
     var epap95 = epapMaskOn.length ? +_p(epapMaskOn, 95).toFixed(2) : null; // bilevel EPAP / EPR expiratory P95
 
     // ── ventilation, flow-limitation, snore ──
-    var rrMaskOn = rrCh ? _filterBy(rrCh.data, maskOn) : [];
-    var tvMaskOn = tvCh ? _filterBy(tvCh.data, maskOn) : [];
-    var mvMaskOn = mvCh ? _filterBy(mvCh.data, maskOn) : [];
+    /* ∅ The ventilation lanes keep their FINITE cells only, like the snore and flow-limitation lanes
+       below: an all-NaN lane passed the `.length` guard and `_p`/`_iqr`/`_cov` published NaN. */
+    var _finiteOnly = function (v) {
+      return isFinite(v);
+    };
+    var rrMaskOnAll = rrCh ? _filterBy(rrCh.data, maskOn) : [];
+    var tvMaskOnAll = tvCh ? _filterBy(tvCh.data, maskOn) : [];
+    var mvMaskOnAll = mvCh ? _filterBy(mvCh.data, maskOn) : [];
+    var rrMaskOn = rrMaskOnAll.filter(_finiteOnly);
+    var tvMaskOn = tvMaskOnAll.filter(_finiteOnly);
+    var mvMaskOn = mvMaskOnAll.filter(_finiteOnly);
     /* ∅ A NON-FINITE CELL IS NOT A LOW SNORE OR AN OPEN AIRWAY (Tern batch 191 S2). `_filterBy`
        keeps every mask-on cell, and an uncalibrated PLD lane writes cells that are all NaN. The
        guard below this read `.length` alone, so `_countWhere(v > 0.3)` counted none of them and
@@ -9759,6 +9770,11 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
     /* ∅ Tern batch 172 F1 — the three pressure fields are null here, so the panel carries the lane
        token beside them rather than leaving `maskOnReason` to explain a pressure it never read. */
     if (!pressureMaskOn.length && pressureLaneUnusable) metrics.pressureRangeReason = 'pressure-lane-no-finite-sample';
+    /* ∅ A ventilation lane of mask-on cells with no finite value names itself. Conditional, so a
+       measured session's export does not move. */
+    if (rrMaskOnAll.length && !rrMaskOn.length) metrics.respRateReason = 'resp-rate-lane-no-finite-sample';
+    if (tvMaskOnAll.length && !tvMaskOn.length) metrics.tidVolReason = 'tidal-volume-lane-no-finite-sample';
+    if (mvMaskOnAll.length && !mvMaskOn.length) metrics.minVentReason = 'minute-vent-lane-no-finite-sample';
 
     var sqi = leakSqi(metrics);
     return {
@@ -12556,7 +12572,9 @@ __exports.CPAPDex = window.CPAPDex;
         best = L;
       }
     }
-    return best;
+    /* ∅ No lag scored (each one too short or zero-variance, as on a flat or dead live channel), so
+       no lag was determined: null, never the initial 0. */
+    return bestScore > -Infinity ? best : null;
   }
 
   // a, b = { t0Ms, fs, values }. `a` is the LIVE side, `b` the SD side.
@@ -12621,8 +12639,9 @@ __exports.CPAPDex = window.CPAPDex;
     var overlapN = Math.floor(((endMs - startMs) / 1000) * fs);
     // Fine lag: correlate the clock-aligned overlap at 1 Hz; apply it on top of the clock alignment.
     var lagSamp = _fineLag(a.values, ai0, b.values, bi0, overlapN, Math.round(maxLagSec * fs));
-    var lag = lagSamp / fs; // seconds, for the offset report
-    var bi = bi0 + lagSamp;
+    /* ∅ An undetermined fine lag pairs on the header clock alone and publishes no lag. */
+    var lag = lagSamp == null ? null : lagSamp / fs; // seconds, for the offset report
+    var bi = bi0 + (lagSamp == null ? 0 : lagSamp);
     var A = [],
       B = [];
     for (var i = 0; i < overlapN; i++) {
@@ -12678,11 +12697,14 @@ __exports.CPAPDex = window.CPAPDex;
        before and no committed fixture moves. */
     var _scale = { a: reg.slope, b: reg.intercept, residSD: residSD };
     if (!_regOk) _scale.residSDAbsentReason = 'the live channel carries no variance over the overlap, so the regression has no slope and no residual';
+    /* Conditional, like the reason key above, so a pair with a determined lag keeps its keys. */
+    var _lagWhy =
+      lag == null ? 'no lag scored over the overlap (too few paired samples or no variance at every lag), so no fine lag was determined and the pairing is on the header clock alone' : null;
     var scaleStable = _ws.length < 2 ? null : Math.max.apply(null, _ws) - Math.min.apply(null, _ws) < (opts.scaleStableTol == null ? 0.05 : opts.scaleStableTol);
-    return {
+    var _cmp = {
       ok: true,
       overlapMin: A.length / fs / 60,
-      alignmentOffsetSec: clockOffsetSec + lag, // total device-clock offset the comparator applied
+      alignmentOffsetSec: lag == null ? clockOffsetSec : clockOffsetSec + lag, // total device-clock offset the comparator applied
       clockOffsetSec: clockOffsetSec, // the header disagreement alone (the finding)
       appliedLagSec: lag,
       scale: _scale,
@@ -12706,6 +12728,8 @@ __exports.CPAPDex = window.CPAPDex;
       scaleOverTime: scaleOverTime,
       scaleStable: scaleStable
     };
+    if (_lagWhy) _cmp.appliedLagReason = _lagWhy;
+    return _cmp;
   }
   /* v1.1 — the channels a live-vs-SD BRP comparison may cover, in panel order. A real BRP.edf carries
      BOTH (`_BRP_SPECS` in cpap_edf.py = Flow.40ms + Press.40ms, verbatim from the AirSense 11 format)
