@@ -2887,3 +2887,26 @@ def test_a_file_whose_ONLY_newline_is_its_FIRST_byte_keeps_that_byte(tmp_path):
     w = rc.SidecarWriter(str(p))
     w.close()
     assert p.read_bytes() == b"\n", "the first line survives and the fragment after it does not"
+
+
+def _failed_disconnect(handle, status):
+    params = bytes([status]) + struct.pack("<H", handle) + b"\x13"
+    return bytes([rc.HCI_EVT_DISCONNECT_COMPLETE, len(params)]) + params
+
+
+def test_a_FAILED_disconnection_keeps_the_live_handle():
+    """API sweep, 2026-12-13, capture-host/radioclock.py:148. A non-zero status means the link is still
+    up. Dropping its handle would discard every later notification on that link until a reconnect."""
+    for status in (0x01, 0x0C):
+        assert rc.parse_hci_event(_failed_disconnect(0x0040, status)) is None
+    m = rc.HandleMap()
+    m.apply(rc.parse_hci_event(_le_conn_complete(0x0040, H10)))
+    m.apply(rc.parse_hci_event(_failed_disconnect(0x0040, 0x0C)))
+    assert m.address(0x40) == H10 and len(m) == 1
+    assert rc.parse_hci_event(_failed_disconnect(0x0040, 0x00)) == {"kind": "disconnect", "handle": 0x40}
+
+
+def test_a_short_disconnection_event_is_None_whatever_its_status():
+    for params in (b"\x00\x40", b"\x0c\x40", b""):
+        ev = bytes([rc.HCI_EVT_DISCONNECT_COMPLETE, len(params)]) + params
+        assert rc.parse_hci_event(ev) is None
