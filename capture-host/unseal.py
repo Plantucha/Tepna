@@ -179,7 +179,7 @@ def unseal(path: str, *, card_key: bytes, pinned_fingerprint: str, known_revisio
     header, header_bytes, sig, payload = _split(blob)
 
     if header.get("boxKeyFingerprint") != pinned_fingerprint or not _is_pinned_key(
-        header.get("boxKey", ""), pinned_fingerprint
+        header.get("boxKey"), pinned_fingerprint
     ):
         raise SealRefused(
             "fingerprint",
