@@ -1086,6 +1086,20 @@ function matrixTotal(M) {
 function kappaN(M) {
   return { kappa: kappa(M), n: matrixTotal(M) };
 }
+/* A KAPPA THAT NOBODY MEASURED IS NOT A FIGURE (reviewer item 692). `kappa` divides by the total and
+   by 1 - pe with no guard. A zero total gives 0/0. A matrix whose reference and prediction hold one
+   same class gives a chance agreement of 1, so 0/0 again. Each caller that printed the number printed
+   "kappa NaN" beside a population as if it were a result. `kappaRead` names the cause: `kappa` is
+   null with a `reason`, or a finite number with a null reason. `kappa` and `kappaN` keep NaN, since a
+   bundle and a pinned test read them. */
+const KAPPA_NO_EPOCH = 'no scored epoch';
+const KAPPA_ONE_CLASS = 'the reference and the prediction hold one class only, so chance agreement is 1';
+function kappaRead(M) {
+  const n = matrixTotal(M);
+  if (!(n > 0)) return { kappa: null, n, reason: KAPPA_NO_EPOCH };
+  const k = kappa(M);
+  return Number.isFinite(k) ? { kappa: k, n, reason: null } : { kappa: null, n, reason: KAPPA_ONE_CLASS };
+}
 function sumMatrices(Ms) {
   const K = Ms[0].length,
     S = Array.from({ length: K }, () => new Float64Array(K));
@@ -1103,7 +1117,10 @@ function bootstrapKappa(perNight, B = 1000, seed = 1) {
   const ks = [];
   for (let b = 0; b < B; b++) {
     const pick = perNight.map(() => perNight[Math.floor(rnd() * perNight.length)]);
-    ks.push(kappa(sumMatrices(pick)));
+    /* A resample that drew no scored epoch has no kappa. A NaN in a numeric sort leaves the order
+       undefined, so it would move both quantiles; the resample is left out (reviewer item 692). */
+    const k = kappa(sumMatrices(pick));
+    if (Number.isFinite(k)) ks.push(k);
   }
   ks.sort((a, b) => a - b);
   return [quantile(ks, 0.025), quantile(ks, 0.975)];
@@ -1302,6 +1319,7 @@ export {
   confusion,
   kappa,
   kappaN,
+  kappaRead,
   matrixTotal,
   meanN,
   sumMatrices,
