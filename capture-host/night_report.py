@@ -242,9 +242,17 @@ def build(night: str, summary: dict | None, verdict_text: str | None, backcheck_
     # §2.4's discipline: this goes in the FILE, not in `line` — the one-line digest stays what it is.
     # A count with no harm term beside it is exactly what sent a reader after fragmentation that was
     # not there, so the pair is rendered as one field or not at all.
+    # Each half is rendered on its own: an absent harm term is `unknown`, never the word None, and a start
+    # count that is not an int (bool excluded) is `unknown` rather than a TypeError out of `build`.
     _d = (summary or {}).get("daemon") if isinstance(summary, dict) else None
-    _starts = (_d or {}).get("starts")
-    restarts = UNKNOWN if _starts is None else "%d (%s inside a capture)" % (_starts, (_d or {}).get("inside_capture"))
+    _d = _d if isinstance(_d, dict) else {}
+    _starts, _ins = _d.get("starts"), _d.get("inside_capture")
+    _ins_s = _ins if isinstance(_ins, int) and not isinstance(_ins, bool) else UNKNOWN
+    restarts = (
+        "%d (%s inside a capture)" % (_starts, _ins_s)
+        if isinstance(_starts, int) and not isinstance(_starts, bool)
+        else UNKNOWN
+    )
     return {
         "night": night,
         "restarts": restarts,

@@ -309,9 +309,10 @@ class RadioOwner:
 
 @dataclass(frozen=True)
 class Attempt:
-    """§10 — one connection attempt, recorded whether it succeeded or not."""
+    """§10 — one connection attempt, recorded whether it succeeded or not. `started` is None for a
+    finish that had no open attempt: its start was never observed, so its duration is unknown."""
 
-    started: float
+    started: float | None
     ended: float | None
     trigger: str
     ok: bool | None
@@ -321,7 +322,7 @@ class Attempt:
 
     @property
     def duration_s(self) -> float | None:
-        return None if self.ended is None else self.ended - self.started
+        return None if self.ended is None or self.started is None else self.ended - self.started
 
 
 # ── §21 counters ─────────────────────────────────────────────────────────────────────────────────
@@ -341,6 +342,7 @@ class Counters:
     harvest_attempts: int = 0
     harvests_ok: int = 0
     harvest_seconds: float = 0.0
+    harvests_untimed: int = 0  # successes with no observed start: counted, never averaged as 0 s
     files: int = 0
     bytes: int = 0
     retries: int = 0
@@ -351,7 +353,8 @@ class Counters:
 
     def as_dict(self) -> dict:
         d = dict(self.__dict__)
-        d["harvest_avg_s"] = (self.harvest_seconds / self.harvests_ok) if self.harvests_ok else None
+        timed = self.harvests_ok - self.harvests_untimed
+        d["harvest_avg_s"] = (self.harvest_seconds / timed) if timed else None
         return d
 
 
@@ -591,7 +594,7 @@ class RingPower:
         """Close the open attempt. Success → synced_this_idle, strikes reset, RADIO_IDLE. Failure →
         strike, failure-typed ERROR_BACKOFF, and on the third strike a COOLDOWN (§10/§11/§12)."""
         c = self.cache
-        prev = self._open_attempt or Attempt(started=now, ended=None, trigger="?", ok=None, failure=None)
+        prev = self._open_attempt or Attempt(started=None, ended=None, trigger="?", ok=None, failure=None)
         a = Attempt(
             started=prev.started, ended=now, trigger=prev.trigger, ok=ok, failure=failure, files=files, bytes=bytes
         )
@@ -605,7 +608,10 @@ class RingPower:
             c.last_success_at, c.retry_count, c.synced_this_idle = now, 0, True
             c.rearm_stage = "idle"
             self.counters.harvests_ok += 1
-            self.counters.harvest_seconds += a.duration_s or 0.0
+            if a.duration_s is None:
+                self.counters.harvests_untimed += 1
+            else:
+                self.counters.harvest_seconds += a.duration_s
             self.counters.files += files
             self.counters.bytes += bytes
             self._try(_S.RADIO_IDLE, "harvest committed — radio released")

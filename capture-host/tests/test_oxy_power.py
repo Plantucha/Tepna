@@ -318,7 +318,7 @@ def test_success_resets_strikes_marks_synced_and_releases_the_radio():
 def test_attempt_finished_without_a_start_still_records_a_closed_attempt():
     pw, _ = _pw()
     a = pw.attempt_finished(5.0, ok=False, failure=F.PROTOCOL_FAILURE)
-    assert a.trigger == "?" and a.duration_s == 0.0 and pw.cache.retry_count == 1
+    assert a.trigger == "?" and a.duration_s is None and pw.cache.retry_count == 1
 
 
 def test_externally_declared_cooldown_is_idempotent_on_its_deadline():
@@ -526,3 +526,22 @@ def test_default_clock_is_real_monotonic_and_wall_matches_the_link_axis():
     pw = P.RingPower(ADDR)
     t = pw.to(S.PASSIVE_SCAN, "w")
     assert t.host_monotonic > 0 and isinstance(t.host_wall, str) and "T" in t.host_wall
+
+
+def test_a_finish_with_NO_OPEN_ATTEMPT_has_an_unknown_duration_and_stays_out_of_the_average():
+    """API sweep, 2026-12-13 — `oxy_power.attempt_finished`. With no attempt open, the start used to be
+    invented as `now`, so the attempt reported a measured 0.0 s and a success added that zero to
+    `harvest_seconds` while `harvests_ok` rose — the average was divided over an attempt nobody timed."""
+    pw, _ = _pw()
+    pw.attempt_started("charger", 200.0)
+    pw.attempt_finished(230.0, ok=True)
+    a = pw.attempt_finished(500.0, ok=True)  # nothing is open
+    assert a.started is None and a.duration_s is None, a
+    assert pw.snapshot()["last_attempt"]["duration_s"] is None
+    c = pw.counters.as_dict()
+    assert c["harvests_ok"] == 2 and c["harvests_untimed"] == 1, c
+    assert c["harvest_seconds"] == 30.0 and c["harvest_avg_s"] == 30.0, c
+    only, _ = _pw()
+    only.attempt_finished(5.0, ok=True)
+    c = only.counters.as_dict()
+    assert c["harvests_ok"] == 1 and c["harvest_avg_s"] is None, "no timed success: the average is unknown"

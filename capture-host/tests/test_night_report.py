@@ -480,3 +480,26 @@ def test_read_night_picks_up_the_verdict_file_beside_the_summary(tmp_path):
     (d / "BACKCHECK-VERDICT.json").write_text("{not json")
     r = nr.read_night(str(tmp_path), "2026-09-19")
     assert r["back_check"] == "fail" and r["spans"] == 25  # unreadable object → the fallback, honestly
+
+
+def test_the_restart_pair_renders_each_half_or_unknown_and_never_raises(tmp_path, capsys):
+    """API sweep, 2026-12-13 — `night_report.build`, the `restarts` field. An absent harm term read as the
+    word None ("3 (None inside a capture)"), and a start count that is not a number raised TypeError out of
+    `build`, so `main` printed nothing and wrote nothing — on exactly the bad night it exists for."""
+    r = nr.build("2026-12-13", {"daemon": {"starts": 3}}, None)
+    assert r["restarts"] == "3 (unknown inside a capture)", r["restarts"]
+    r = nr.build("2026-12-13", {"daemon": {"starts": 3, "inside_capture": 1}}, None)
+    assert r["restarts"] == "3 (1 inside a capture)", r["restarts"]
+    for ins in ("1", True, None):
+        r = nr.build("2026-12-13", {"daemon": {"starts": 2, "inside_capture": ins}}, None)
+        assert r["restarts"] == "2 (unknown inside a capture)", (ins, r["restarts"])
+    for junk in ("3", True, 3.5, [3]):
+        r = nr.build("2026-12-13", {"daemon": {"starts": junk, "inside_capture": 1}}, None)
+        assert r["restarts"] == nr.UNKNOWN, (junk, r["restarts"])
+    assert nr.build("2026-12-13", {"daemon": ["not", "a", "block"]}, None)["restarts"] == nr.UNKNOWN
+    d = tmp_path / "2026-12-13"
+    d.mkdir()
+    (d / "QC-SUMMARY.json").write_text(json.dumps({"daemon": {"starts": "three", "inside_capture": 1}}))
+    assert nr.main([str(tmp_path), "2026-12-13"]) == 0
+    assert capsys.readouterr().out.startswith("2026-12-13: ring unknown h")
+    assert "restarts     unknown" in (d / "NIGHT-REPORT.txt").read_text()
