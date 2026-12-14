@@ -652,3 +652,30 @@ def test_both_stream_sidecars_together_leave_the_span_at_the_samples(tmp_path):
 )
 def test_is_sidecar_names_every_kind_of_file_the_box_writes_about_a_stream(tag, sidecar):
     assert nightqc.is_sidecar(tag) is sidecar, tag
+
+
+def test_the_gap_minutes_are_the_WRITERS_civil_minutes_in_a_zone_west_of_utc(tmp_path, monkeypatch):
+    """The empty session's line names the minutes its stamps were written at. Pinned 5 h west, the night's
+    declared offset is 18 000 s, and the absolute ends must come back down by it: read in UTC they would
+    say 09:00."""
+    import time
+
+    monkeypatch.setenv("TZ", "XXX5")
+    time.tzset()
+    r = _summarize(_an_empty_session_TRAILS_the_night(tmp_path), _DEV_ATTRIBUTED)
+    assert r["empty_joined"] == [_TRAILING_EMPTY_LINE], r["empty_joined"]
+
+
+def test_a_FLOATING_frame_night_names_its_stamped_minutes_in_a_zone_west_of_utc(tmp_path, monkeypatch):
+    """With no writer offset the session values are floating seconds. They decompose in UTC, so the gap
+    names its stamped minutes in any reader zone. Decomposed in the reader's zone it read 21:00->23:00."""
+    import time
+
+    monkeypatch.setenv("TZ", "XXX5")
+    time.tzset()
+    night = _an_empty_session_TRAILS_the_night(tmp_path)
+    floating = {**nightqc.declared_offset(0.0), "offset_sec": None, "reason": "no writer offset recovered"}
+    r = nightqc.summarize(night, _DEV_ATTRIBUTED, None, writer_offset=floating)
+    assert r["gaps"] == ["02:00->04:00 120min gap; 1 later session(s), 0 rows, excluded from coverage [in-night]"], r[
+        "gaps"
+    ]
