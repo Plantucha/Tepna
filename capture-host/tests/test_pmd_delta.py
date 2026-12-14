@@ -180,3 +180,14 @@ def test_the_legacy_helper_still_returns_a_bare_list():
     """_decode_delta is the back-compat wrapper every known-answer test above calls."""
     got = pmd._decode_delta(GYRO_FRAME[10:], channels=3, ref_bits=16)
     assert isinstance(got, list) and got and isinstance(got[0], tuple)
+
+
+@pytest.mark.parametrize(
+    "meas, channels, ref_bits",
+    [(pmd.ECG, 1, 24), (pmd.PPG, 4, 24), (pmd.ACC, 3, 16), (pmd.GYRO, 3, 16), (pmd.MAG, 3, 16)],
+)
+def test_a_truncated_delta_frame_names_its_own_measurement(meas, channels, ref_bits):
+    """The refusal reaches `last_error`, so it names WHICH stream dropped a frame — on every delta branch."""
+    frame = _enc_delta(meas, _LAST, channels, ref_bits, (1,) * channels, [(4, 2, [1] * channels * 2), (99, 3, [])])
+    with pytest.raises(ValueError, match=rf"^PMD meas={meas} delta frame truncated after 3 sample\(s\)"):
+        pmd.decode_frame(frame, _ARR, fs=_FS)

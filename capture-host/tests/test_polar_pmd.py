@@ -1407,3 +1407,80 @@ def test_a_cap_of_exactly_one_frame_survives_both_layers():
 
 def test_the_environment_cap_tolerates_the_padding_a_unit_file_leaves():
     assert pmd.probe_knobs({}, {"PMD_FRAME_PROBE_N": " 9 "})[1] == 9
+
+
+def test_a_PPI_frame_with_a_zero_stamp_carries_no_sample_time():
+    """API sweep, 2026-12-13 — polar_pmd.py `decode_frame`, the per-sample stamp (`sns`).
+
+    PPI is in NO_SAMPLE_TIME_BY_DESIGN: the vendor says its sample time "is either zero or it is
+    missing", and the SDK reads the stamp only when it is non-zero. A zero stamp written through is an
+    in-range instant (2000-01-01), so every beat reads as dated. It must come back absent (None)."""
+    payload = bytes([60, 0xE8, 0x03, 5, 0, 0x02])  # hr 60, pp 1000 ms, err 5 ms, flags 0x02
+    arr = _dt.datetime(2026, 7, 16, 3, 0, 0)
+    meas, s = pmd.decode_frame(_pmd_header(pmd.PPI, 0, 0x00) + payload, arr)
+    assert meas == pmd.PPI and len(s) == 1
+    assert s[0].sensor_ns is None and s[0].t_ms is None, "an absent device time is None, never 0"
+    assert s[0].values == (60, 1000, 5, 0x02) and s[0].phone == arr, "the beat itself is kept"
+    # Positive control: a NON-zero PPI stamp is the frame's own stamp and still passes through, and a
+    # zero stamp on a stream that is not in the set is left to its own readers (capture's `_ns_col`).
+    _m, s2 = pmd.decode_frame(_pmd_header(pmd.PPI, 7_000_000_000, 0x00) + payload, arr)
+    assert (s2[0].sensor_ns, s2[0].t_ms) == (7_000_000_000, 7_000.0)
+    _m, s3 = pmd.decode_frame(_pmd_header(pmd.ECG, 0, 0x00) + bytes(3), arr, fs=130)
+    assert (s3[0].sensor_ns, s3[0].t_ms) == (0, 0.0)
+
+
+# ── decode_frame's back-timing step: each line has an observable effect ─────────────────────────────
+# The step is the device's own interval when 0 < est <= 1.1 x nominal, and nominal otherwise. Each
+# test below pins one edge of that rule, or one input of the nominal rate, by the FIRST sample's stamp.
+_STEP_ARR = _dt.datetime(2026, 7, 18, 3, 0, 0)
+_STEP_LAST = 5_000_000_000
+
+
+def _first_ns(n, fs, prev_last_ns, last_ns=_STEP_LAST):
+    _, s = pmd.decode_frame(_frame(pmd.ECG, last_ns, n, fs), _STEP_ARR, fs=fs, prev_last_ns=prev_last_ns)
+    assert len(s) == n and s[-1].sensor_ns == last_ns
+    return s[0].sensor_ns
+
+
+def test_an_estimate_of_exactly_one_point_one_steps_is_taken():
+    # 100 Hz: nominal 1e7 ns, so 1.1 x nominal is exactly 11 000 000.0 — the inclusive edge.
+    assert _first_ns(2, 100, _STEP_LAST - 22_000_000) == _STEP_LAST - 11_000_000
+
+
+def test_an_estimate_just_past_one_point_one_steps_keeps_nominal():
+    assert _first_ns(2, 100, _STEP_LAST - 22_000_002) == _STEP_LAST - 10_000_000
+
+
+def test_an_estimate_faster_than_nominal_is_taken_to_clamp_the_frame():
+    # 0.5 x nominal: far under the 10 % window, and taken all the same so the frame cannot over-reach.
+    assert _first_ns(2, 100, _STEP_LAST - 10_000_000) == _STEP_LAST - 5_000_000
+
+
+def test_a_zero_estimate_is_no_step_and_keeps_nominal():
+    # The previous frame ended on this frame's own stamp: est == 0, so nominal stands and the stamps
+    # stay strictly increasing instead of collapsing onto one instant.
+    assert _first_ns(3, 100, _STEP_LAST) == _STEP_LAST - 20_000_000
+
+
+def test_an_explicit_rate_wins_over_the_nominal_table_and_none_reads_the_table():
+    assert _first_ns(2, 100, None) == _STEP_LAST - 10_000_000
+    _, s = pmd.decode_frame(_frame(pmd.ECG, _STEP_LAST, 2, None), _STEP_ARR)
+    assert s[0].sensor_ns == _STEP_LAST - round(1e9 / pmd.SAMPLE_HZ[pmd.ECG])
+
+
+def test_the_phone_offset_is_the_step_in_seconds_exactly():
+    # fs = 0.001 Hz is a 1000 s step: a divisor one part in 1e9 off moves the first phone time by 1 us.
+    _, s = pmd.decode_frame(_frame(pmd.ECG, 2_000_000_000_000, 2, 0.001), _STEP_ARR, fs=0.001)
+    assert s[0].phone == _STEP_ARR - _dt.timedelta(seconds=1000)
+    assert s[1].phone == _STEP_ARR
+
+
+def test_an_empty_frame_after_a_previous_frame_decodes_to_nothing():
+    # No sample means no estimate: the n == 0 division never runs.
+    assert pmd.decode_frame(_frame(pmd.ECG, _STEP_LAST, 0, 100), _STEP_ARR, prev_last_ns=1) == (pmd.ECG, [])
+
+
+def test_ppi_beats_keep_the_frame_stamp_and_arrival_even_with_a_previous_frame():
+    payload = bytes([60, 0xE8, 0x03, 5, 0, 0x02]) * 3
+    _, s = pmd.decode_frame(_pmd_header(pmd.PPI, _STEP_LAST, 0x00) + payload, _STEP_ARR, prev_last_ns=_STEP_LAST - 3)
+    assert [(x.sensor_ns, x.phone) for x in s] == [(_STEP_LAST, _STEP_ARR)] * 3
