@@ -143,6 +143,16 @@ def _verify_signature(header: dict, header_bytes: bytes, sig: bytes, payload: by
         )
 
 
+def _is_pinned_key(blob, pinned_fingerprint: str) -> bool:
+    """Whether a base64 key blob decodes to the pinned key. A blob that does not decode is no key at
+    all, so it is never the pinned one: the caller refuses it by name ("fingerprint"), the answer the
+    Node reader gives, instead of a decode error that the verdict can only call the reader's crash."""
+    try:
+        return F.fingerprint(base64.b64decode(blob)) == pinned_fingerprint
+    except (TypeError, ValueError):  # binascii.Error is a ValueError
+        return False
+
+
 def _consent(raw: str | None, where: str) -> str | None:
     """`yes`, `no`, or an absence. A reader that defaulted a missing field to "no" would be answering a
     question nobody asked (§∅ applies to consent). Every OTHER value is a refusal, never a fold to
@@ -168,9 +178,8 @@ def unseal(path: str, *, card_key: bytes, pinned_fingerprint: str, known_revisio
     blob = open(path, "rb").read()
     header, header_bytes, sig, payload = _split(blob)
 
-    if (
-        header.get("boxKeyFingerprint") != pinned_fingerprint
-        or F.fingerprint(base64.b64decode(header.get("boxKey", ""))) != pinned_fingerprint
+    if header.get("boxKeyFingerprint") != pinned_fingerprint or not _is_pinned_key(
+        header.get("boxKey", ""), pinned_fingerprint
     ):
         raise SealRefused(
             "fingerprint",

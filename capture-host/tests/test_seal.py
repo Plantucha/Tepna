@@ -1102,3 +1102,30 @@ def test_a_stream_in_data_that_the_manifest_omits_names_the_file_and_the_manifes
     py = _python(path)
     assert py["kind"] == "manifest:" + V.UNLISTED_STREAM, py
     assert py["detail"] == ("manifest:%s: present in data/ and not listed in manifest-sha256.txt" % V.UNLISTED_STREAM)
+
+
+@pytest.mark.parametrize("blob", ["ab", 5])
+def test_a_boxKey_that_is_not_base64_is_a_fingerprint_refusal_not_a_reader_crash(night, key, tmp_path, blob):
+    """The fingerprint FIELD matches the pin, so the reader decodes the key blob to check it. A blob
+    that does not decode is no key at all, so it is never the pinned one: a refusal by name."""
+    pin = F.fingerprint(b"any pinned key")
+
+    def m(h):
+        return {**h, "boxKey": blob, "boxKeyFingerprint": pin}
+
+    p = str(tmp_path / "b.tepna")
+    seal.seal_night(night, p, **V.seal_kwargs(key), mutate_header=m)
+    assert _python(p, pin=pin)["kind"] == "fingerprint"
+    if isinstance(blob, str):  # the Node reader's answer to a non-string blob is not this unit's to pin
+        assert _node(p, pin=pin)["kind"] == "fingerprint", "the two readers agree"
+
+
+def test_a_header_with_no_boxKey_is_a_fingerprint_refusal(night, key, tmp_path):
+    pin = F.fingerprint(b"any pinned key")
+
+    def m(h):
+        return {k: v for k, v in {**h, "boxKeyFingerprint": pin}.items() if k != "boxKey"}
+
+    p = str(tmp_path / "n.tepna")
+    seal.seal_night(night, p, **V.seal_kwargs(key), mutate_header=m)
+    assert _python(p, pin=pin)["kind"] == "fingerprint"
