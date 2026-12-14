@@ -145,6 +145,42 @@ def test_an_adapter_that_never_completed_a_scan_is_not_called_blind():
     assert "1 scan(s) FAILED" in report
 
 
+# ── the wedge diagnosis reads the device count (API sweep, 2026-12-13) ──────────────────────────────
+def _blind(median_devices_seen):
+    """One adapter that completed 3 scans and never saw the target, with the given device-count median."""
+    return {
+        "scans_ok": 3,
+        "scans_failed": 0,
+        "seen": 0,
+        "rate": 0.0,
+        "median_rssi": None,
+        "median_devices_seen": median_devices_seen,
+        "devices_seen_unreported": 3 if median_devices_seen is None else 0,
+    }
+
+
+def test_a_blind_radio_that_found_NOTHING_is_not_called_a_per_device_wedge():
+    report = bv.format_visibility(bv.visibility([_rec("t%d" % i, hci0=_ok({})) for i in range(3)], CPAP), CPAP)
+    assert "BLIND: hci0" in report
+    assert "hci0 found no device at all" in report
+    assert "wedge, not range" not in report and "tepna-btreset.sh" not in report
+
+
+def test_a_blind_radio_with_NO_device_count_claims_no_diagnosis():
+    report = bv.format_visibility({"hci0": _blind(None)}, CPAP)
+    assert "BLIND: hci0" in report
+    assert "hci0 reported no device count" in report
+    assert "tepna-btreset.sh" not in report and "found no device at all" not in report
+
+
+def test_each_blind_radio_takes_the_diagnosis_its_own_count_supports():
+    report = bv.format_visibility({"hci0": _blind(2), "hci1": _blind(0), "hci2": _blind(None)}, CPAP)
+    assert "BLIND: hci0, hci1, hci2 completed scans" in report
+    assert "  hci0 enumerate(s) other devices but never this one." in report
+    assert "  hci1 found no device at all" in report
+    assert "  hci2 reported no device count" in report
+
+
 def test_empty_history_says_so_rather_than_printing_a_clean_table():
     assert "nothing has been collected" in bv.format_visibility({}, CPAP)
 
