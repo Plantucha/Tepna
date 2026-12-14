@@ -289,3 +289,16 @@ def test_A_REFUSED_POLL_WITH_NO_CLOCK_IS_NOT_A_NEGATIVE_UNTIL_THE_WINDOW_IS_SHOW
     assert W.recovery_outcome(T0, [(T0 + 5_000, False), (end + 60_000, True)])[0] == W.NOT_RETURNED
     # A clock at the window's end proves it too.
     assert W.recovery_outcome(T0, [(T0 + 5_000, False)], now_ms=end)[0] == W.NOT_RETURNED
+
+
+def test_BOTH_WINDOW_EDGES_COUNT_AND_EACH_REASON_STATES_ITS_SECONDS():
+    """A poll at the fire instant or at the window's last instant is inside the window. Each reason
+    rounds milliseconds to whole seconds: 1500 ms reads 2 s."""
+    end = T0 + W.RECOVERY_WINDOW_S * 1000
+    assert W.recovery_outcome(T0, [(T0, True)])[0] == W.RETURNED
+    assert W.recovery_outcome(T0, [(end, True)])[0] == W.RETURNED
+    assert W.recovery_outcome(T0, [(T0 + 1_500, True)]) == (
+        W.RETURNED,
+        "device answered 2s after the restart — it was a wedge",
+    )
+    assert W.recovery_outcome(T0, [], now_ms=end - 1_500) == (W.PENDING, "2s of the recovery window still to run")

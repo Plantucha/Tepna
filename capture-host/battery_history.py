@@ -32,7 +32,7 @@ def _hour_ms(stamp: str) -> int | None:
     # (§2.7). Seconds or a fraction past it make the stamp a 25th hour, so 24:00:30 is refused.
     if not (1 <= mo <= 12 and 1 <= d <= calendar.monthrange(y, mo)[1] and mi <= 59):
         return None
-    end_of_day = h == 24 and mi == 0 and (m.group(6) or "00") == "00" and not (m.group(7) or "").strip("0")
+    end_of_day = h == 24 and mi == 0 and (m.group(6) or "00") == "00" and int(m.group(7) or 0) == 0
     if not (h <= 23 or end_of_day):
         return None
     return calendar.timegm((y, mo, d, h, 0, 0)) * 1000
