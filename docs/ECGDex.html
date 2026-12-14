@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="ceda0fa6c930" data-compute-hash="19fdaeb3cc4d">
+<html lang="en" data-manifest-hash="f902c04875f8" data-compute-hash="8fda5bb206c6">
 <head>
 <!--
   ECGDex.src.html — Tepna
@@ -10,7 +10,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-1aHATEFR734fVdnpBOiaMwv05z90HuQA7xMPddtHJUw=' 'sha256-1uEIptYozYcFJB3f1qmZFGxPR1wXgT6Xj1PGcFNWCMk=' 'sha256-45IZNhthqEYuwfu8VKrZM827nLilOhkLXpKeCdhUp2c=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-ClEwMMQx/RjQgjB8iSk47NTn1nX+nJ6I/D/z/wJwLjo=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-Fe/j3nMFAkEYrAX9M/3lqgO0wZukgpLxHZZwXVDfw+w=' 'sha256-JjlbxUxb3kB8+H56xQo8S3DehJnfor4Hoa2WlK+eli0=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Qf/BSiHZRHySHJp9qQMLyzbiWkFuE0RCBBBhU5n6XYE=' 'sha256-TbHreCtYTUh4q5doUMIPLfD7D9tAFf7X9PCfKmzXHdQ=' 'sha256-UU+RDFofD8ZjFbA6CgGk7V9YArZw1lrhJIGMJLDRfAU=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-eXotCo/mx8zeJj3Vtf19Fx0PDu7pZNvsRoPlwIOSwrE=' 'sha256-gGk/yBv1IGg7+01r1Oa5uu8Tvqr6rkgUIW4jjjV4M90=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-lj6RlamF+C+WLBPWt5mCKwigf+cxRkY7UgGTircbNQo=' 'sha256-oK8FPrP8twqsjyECv+YPFOP70G8aCZoCRHumgYmU+Cs=' 'sha256-oa26DznUF57g470+p6/HC6ljm5mpsygfFc7AH1FAdcQ=' 'sha256-pw9btR7TEf4XXAk0l0ghLDq13r/njpwI2wzrBPYK6Yw=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-ugBBgeFng7X5XQa75sbW48K2voVEX0+ZPxoBi762MDU=' 'sha256-vF+vpMQoNRQWcdgXhwbznCHKF3UqXw+Oqe5Ptn3xYb4=' 'sha256-vZnBUZPXNs6PmCrWOd1xb0vG0nhKGvFIGdIrfzAG2iY=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ=' 'sha256-ysGc2bbueRVOq7XduxfOdvoQ/Wa+gwCixOamR3owFd4=' 'sha256-z9OjHF6Ppt7iIsMfxZSWc3WdPQ1vU4HezDbd1ODkkSM='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-1aHATEFR734fVdnpBOiaMwv05z90HuQA7xMPddtHJUw=' 'sha256-1uEIptYozYcFJB3f1qmZFGxPR1wXgT6Xj1PGcFNWCMk=' 'sha256-45IZNhthqEYuwfu8VKrZM827nLilOhkLXpKeCdhUp2c=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-ClEwMMQx/RjQgjB8iSk47NTn1nX+nJ6I/D/z/wJwLjo=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-Fe/j3nMFAkEYrAX9M/3lqgO0wZukgpLxHZZwXVDfw+w=' 'sha256-JjlbxUxb3kB8+H56xQo8S3DehJnfor4Hoa2WlK+eli0=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Qf/BSiHZRHySHJp9qQMLyzbiWkFuE0RCBBBhU5n6XYE=' 'sha256-TbHreCtYTUh4q5doUMIPLfD7D9tAFf7X9PCfKmzXHdQ=' 'sha256-UU+RDFofD8ZjFbA6CgGk7V9YArZw1lrhJIGMJLDRfAU=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-eXotCo/mx8zeJj3Vtf19Fx0PDu7pZNvsRoPlwIOSwrE=' 'sha256-gGk/yBv1IGg7+01r1Oa5uu8Tvqr6rkgUIW4jjjV4M90=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-lj6RlamF+C+WLBPWt5mCKwigf+cxRkY7UgGTircbNQo=' 'sha256-oK8FPrP8twqsjyECv+YPFOP70G8aCZoCRHumgYmU+Cs=' 'sha256-oa26DznUF57g470+p6/HC6ljm5mpsygfFc7AH1FAdcQ=' 'sha256-pw9btR7TEf4XXAk0l0ghLDq13r/njpwI2wzrBPYK6Yw=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-skamLVQDgXyBbuhrrhxOwyP+P2j2av7+RNdu65Z3y2I=' 'sha256-vF+vpMQoNRQWcdgXhwbznCHKF3UqXw+Oqe5Ptn3xYb4=' 'sha256-vZnBUZPXNs6PmCrWOd1xb0vG0nhKGvFIGdIrfzAG2iY=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ=' 'sha256-ysGc2bbueRVOq7XduxfOdvoQ/Wa+gwCixOamR3owFd4=' 'sha256-z9OjHF6Ppt7iIsMfxZSWc3WdPQ1vU4HezDbd1ODkkSM='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>ECGDex — Raw ECG Analyzer · v3.10.0</title>
@@ -13487,6 +13487,12 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
  *   with eps 1e-5, exact (erf) GELU, GRU gate order (r, z, n) with n = tanh(W_in x + b_in + r ⊙ (W_hn h + b_hn)),
  *   h' = (1 − z) ⊙ n + z ⊙ h; the backward direction runs the sequence reversed and is concatenated after
  *   the forward half. Dropout is identity (eval mode).
+ *
+ * THREE REFUSALS (reviewer item 685). `loadWeights` refuses a file that is not `tepna-seqnet/1`, a layer
+ * whose data does not fill its shape, and a value that is not a finite number: a JSON `null` loaded as 0
+ * before. `seqnetForward` refuses an input value and a posterior that is not a finite number, and names
+ * the epoch. `viterbi` refuses a posterior that is not a probability: its search starts at class 0, so a
+ * NaN row gave class 0 (wake) for every epoch of the night.
  */
 
 /** Exact erf (W. J. Cody's rational approximation, |err| < 1e-15), so GELU matches torch's erf GELU. */
@@ -13542,10 +13548,36 @@ function erf(x) {
 const gelu = (x) => 0.5 * x * (1 + erf(x / Math.SQRT2));
 const sigmoid = (x) => 1 / (1 + Math.exp(-x));
 
-/** Parse the exported JSON into typed arrays keyed by state_dict name. */
+/** The value count that a layer's shape asks for. A shape that is not a list of whole positive sizes is a refusal. */
+function shapeCount(shape, where) {
+  if (!Array.isArray(shape)) throw new Error(`${where} has no shape list`);
+  let count = 1;
+  for (const d of shape) {
+    if (!Number.isInteger(d) || d < 1) throw new Error(`${where} has the size ${d} in its shape, which is not a whole positive number`);
+    count *= d;
+  }
+  return count;
+}
+
+/**
+ * Parse the exported `tepna-seqnet/1` JSON into typed arrays keyed by state_dict name. The checks are
+ * those of `loadMembers`: the format, the data length against the shape, and each value. The value is
+ * read BEFORE the float32 cast (a `null` casts to 0) and after it (1e39 casts to Infinity).
+ */
 function loadWeights(json) {
+  if (!json || json.format !== 'tepna-seqnet/1') throw new Error('not a tepna-seqnet/1 file');
+  const layers = json.layers && typeof json.layers === 'object' ? Object.entries(json.layers) : [];
+  if (!layers.length) throw new Error('the weights file holds no layers');
   const w = {};
-  for (const [name, { shape, data }] of Object.entries(json.layers)) w[name] = { shape, data: Float32Array.from(data) };
+  for (const [name, layer] of layers) {
+    const shape = layer && layer.shape;
+    const count = shapeCount(shape, `layer ${name}`);
+    const src = layer.data;
+    if (!Array.isArray(src) || src.length !== count) throw new Error(`layer ${name} holds ${Array.isArray(src) ? src.length : 'no'} values, and its shape asks for ${count}`);
+    const data = Float32Array.from(src);
+    for (let i = 0; i < count; i++) if (typeof src[i] !== 'number' || !Number.isFinite(data[i])) throw new Error(`layer ${name} holds a value that is not a finite number at ${i}`);
+    w[name] = { shape, data };
+  }
   return { arch: json.arch, meta: json.meta, w };
 }
 
@@ -13618,7 +13650,7 @@ function loadMembers(json) {
   return json.members.map((m, mi) => {
     const w = {};
     for (const [name, { shape, b64 }] of Object.entries(m.layers || {})) {
-      const count = shape.reduce((a, b) => a * b, 1);
+      const count = shapeCount(shape, `member ${mi} layer ${name}`);
       const data = bytesToFloats(b64ToBytes(b64), json.storage, count);
       for (let i = 0; i < count; i++) if (!Number.isFinite(data[i])) throw new Error(`member ${mi} layer ${name} holds a value that is not a finite number`);
       w[name] = { shape, data };
@@ -13752,6 +13784,7 @@ function seqnetForward(model, X, T, opts = {}) {
     eps = arch.gn_eps;
   const kin = w['stem.weight'].shape[1];
   if (X.length !== T * kin) throw new Error(`seqnetForward: X has ${X.length} values, expected T·kin = ${T}·${kin}`);
+  for (let i = 0; i < X.length; i++) if (!Number.isFinite(X[i])) throw new Error(`seqnetForward: the input of epoch ${Math.floor(i / kin)} holds a value that is not a finite number`);
   let h = conv1x1(X, T, kin, w['stem.weight'].data, w['stem.bias'].data, C);
   const taps = { stem: opts.taps ? Float32Array.from(h) : null };
   arch.dilations.forEach((d, i) => {
@@ -13777,6 +13810,9 @@ function seqnetForward(model, X, T, opts = {}) {
       proba[t * K + c] = e;
       s += e;
     }
+    /* A logit that is NaN or +Infinity makes `s` NaN. A NaN posterior has no largest class, so each reader's
+       search would keep its start class: the refusal here is the one place that all readers share. */
+    if (!Number.isFinite(s) || !(s > 0)) throw new Error(`seqnetForward: the posterior of epoch ${t} is not a finite number`);
     for (let c = 0; c < K; c++) proba[t * K + c] /= s;
   }
   return { logits, proba, hidden, T, K, taps };
@@ -13793,8 +13829,18 @@ function foldOf(cohort, nid, groupSubjects) {
   return h % 5;
 }
 
-/** HMM Viterbi exactly as seqnet.py: D = log(P + 1e-9) − logPrior, D[0] += logPrior, then max-product with logT. */
+/**
+ * HMM Viterbi exactly as seqnet.py: D = log(P + 1e-9) − logPrior, D[0] += logPrior, then max-product with logT.
+ *
+ * THE FIRST EPOCH'S TWO PRIOR TERMS ARE THE MODEL, NOT A SLIP (reviewer item 685, F1). The emission is the
+ * scaled likelihood P/prior, and the start distribution is the prior, so their logs cancel at epoch 0 only.
+ * The line keeps both terms so the arithmetic stays that of seqnet.py bit for bit.
+ *
+ * A posterior that is not a probability is a refusal. Each search below starts at class 0 and a NaN is
+ * larger than nothing, so a NaN row returned class 0 for every epoch.
+ */
 function viterbi(P, T, K, logT, logPrior) {
+  for (let i = 0; i < T * K; i++) if (!(P[i] >= 0) || !Number.isFinite(P[i])) throw new Error(`viterbi: the posterior of epoch ${Math.floor(i / K)} holds ${P[i]}, which is not a probability`);
   const D = new Float64Array(T * K),
     B = new Int32Array(T * K);
   for (let c = 0; c < K; c++) D[c] = Math.log(P[c] + 1e-9) - logPrior[c] + logPrior[c];
