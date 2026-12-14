@@ -78,7 +78,7 @@ def parse_device_epoch_s(raw) -> float | None:
         _dt.date(year, month, day)
     except ValueError:
         return None
-    if hour == 24 and minute == 0 and second == 0 and not (m.group(7) or "").strip("0"):
+    if hour == 24 and minute == 0 and second == 0 and not int(m.group(7) or 0):
         # THE ONE LEGAL OVERFLOW (Clock Contract §2.7): ISO-8601 end of day, `24:00:00`, is the next
         # day's 00:00:00. A bare hour ceiling read it as no clock at all. `clock.js` `_ckMk` applies the
         # same rule, and only with zero minutes, seconds and fraction.

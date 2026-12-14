@@ -306,7 +306,7 @@ def night_rates(text):
     hdr = None
     rows = {}
     for line in lines[1:]:
-        parts = line.rstrip("\n").split(";")
+        parts = line.split(";")  # splitlines() already dropped every line ending
         if hdr is None:
             if "Phone timestamp" in parts:
                 hdr = parts
