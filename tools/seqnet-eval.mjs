@@ -12,6 +12,15 @@
  * float16, whose resolution near 1.0 is ~5e-4), and κ_JS − κ_Python on the same nights is within
  * ±0.002 (Viterbi ties can flip single epochs). One night outside the band is a FAIL; a run with no
  * Python probabilities to compare against is NOT_RUN — never a pass by absence.
+ *
+ * THREE THINGS THE RUN REFUSES TO READ AS A MEASUREMENT (reviewer item 684):
+ *  - a label that is not a class 0..K-1 and not a negative absence mark. A typed array turns `null`
+ *    into 0, and 0 is wake, so the cache is refused by name before a night is scored.
+ *  - a Python κ over other nights. The fold file of seqnet.py holds one confusion and the cohort per
+ *    night and no night id, so the two runs are compared by cohort: the night count and the labelled
+ *    epochs of each class. One difference, and no gap is taken; the verdict is then UNKNOWN.
+ *  - a κ that is not a number. A run that scored no labelled epoch is UNKNOWN, never PASS.
+ * `--limit` is a cut of the fold: the nights it left out stay in `population.eligible`.
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -55,10 +64,27 @@ function listNights(snaps, account) {
         account.skipped.push(`${cohort}/${m.id != null ? m.id : f}`);
         continue;
       }
-      nights.push({ cohort, id: m.id, bin: path.join(snap.root, f.slice(0, -5) + '.f32'), k: m.k, n: m.n, y: Int32Array.from(m.labels), names: m.names });
+      nights.push({ cohort, id: m.id, bin: path.join(snap.root, f.slice(0, -5) + '.f32'), k: m.k, n: m.n, y: labelsOf(m.labels, m.n, K, `${cohort}/${m.id != null ? m.id : f}`), names: m.names });
     }
   }
   return nights;
+}
+
+/**
+ * The labels of one cached night as an Int32Array. A label is an integer class 0..K-1, or a negative
+ * integer that marks an epoch with no score. Anything else is a refusal: `Int32Array.from` reads
+ * `null`, `undefined` and a word as 0, and class 0 is wake.
+ */
+export function labelsOf(labels, n, K, where) {
+  if (!Array.isArray(labels)) throw new Error(`${where}: the cache holds no label list`);
+  if (labels.length !== n) throw new Error(`${where}: the cache holds ${labels.length} label(s) for ${n} epoch(s)`);
+  const y = new Int32Array(n);
+  for (let i = 0; i < n; i++) {
+    const v = labels[i];
+    if (!Number.isInteger(v) || v >= K) throw new Error(`${where}: the label ${JSON.stringify(v)} at epoch ${i} is not a class 0..${K - 1} and not a negative absence mark`);
+    y[i] = v;
+  }
+  return y;
 }
 
 /** tensorise(): keep columns, per-row missing fraction, per-block presence over the whole night, nan→0, clip ±8. */
@@ -121,8 +147,13 @@ export const PARITY = { probaTol: 2e-3, kappaTol: 0.002 };
 /**
  * The parity verdict from per-night results: [{ cohort, id, n, maxDelta|null }], κ of the JS port and, when
  * known, of the Python run on the same nights. Pure, so the selftest can plant every outcome.
+ * `kappaPyRefusal` is the sentence that says why the Python κ was not taken (the fold file describes
+ * other nights); `cutByLimit` is the count of fold nights that `--limit` left out.
  */
-export function parityVerdict(nightResults, { kappaJs, kappaPy = null, evidence = [], commit, commitReason, at } = {}) {
+export function parityVerdict(
+  nightResults,
+  { kappaJs, kappaPy = null, kappaPyRefusal = null, scoredEpochs = null, unscoredEpochs = null, cutByLimit = 0, evidence = [], commit, commitReason, at } = {}
+) {
   const criterion = {
     name: `every compared night has max |Δ proba(JS − Python)| ≤ ${PARITY.probaTol} and |κ_JS − κ_Python| ≤ ${PARITY.kappaTol} (pre-stated, brief §24)`,
     threshold: 0,
@@ -132,10 +163,24 @@ export function parityVerdict(nightResults, { kappaJs, kappaPy = null, evidence 
   const base = { gate: 'seqnet-port-parity', criterion, evidence: evidence.slice(), tool: 'tools/seqnet-eval.mjs', commit, commitReason, at };
   const compared = nightResults.filter((r) => r.maxDelta != null);
   const bad = compared.filter((r) => r.maxDelta > PARITY.probaTol);
-  const population = { checked: compared.length, eligible: nightResults.length, excluded: nightResults.length - compared.length };
+  const eligible = nightResults.length + cutByLimit;
+  const population = { checked: compared.length, eligible, excluded: eligible - compared.length };
   const worst = compared.reduce((m, r) => Math.max(m, r.maxDelta), 0);
-  const kappaGap = kappaPy == null ? null : Math.abs(kappaJs - kappaPy);
-  const result = { nights: nightResults.length, compared: compared.length, outsideBand: bad.length, worstDelta: worst, kappaJs, kappaPy, kappaGap };
+  /* A κ over no labelled epoch is 0/0. JSON writes NaN as null without a word, so the object says null on purpose. */
+  const kappaJsNum = Number.isFinite(kappaJs) ? kappaJs : null;
+  const kappaGap = kappaPy == null || kappaJsNum == null ? null : Math.abs(kappaJsNum - kappaPy);
+  const result = {
+    nights: nightResults.length,
+    compared: compared.length,
+    outsideBand: bad.length,
+    worstDelta: worst,
+    kappaJs: kappaJsNum,
+    kappaPy,
+    kappaGap,
+    scoredEpochs,
+    unscoredEpochs,
+    cutByLimit
+  };
   if (!compared.length) {
     return makeVerdict({ ...base, status: 'NOT_RUN', population, result: null, reason: 'no night had a Python probability file to compare against — parity was not measured' });
   }
@@ -155,6 +200,24 @@ export function parityVerdict(nightResults, { kappaJs, kappaPy = null, evidence 
       population,
       result,
       reason: `every night within ${PARITY.probaTol} but κ differs by ${kappaGap.toFixed(4)} > ${PARITY.kappaTol} (κ_JS ${kappaJs.toFixed(4)}, κ_Python ${kappaPy.toFixed(4)})`
+    });
+  }
+  if (kappaPyRefusal) {
+    return makeVerdict({
+      ...base,
+      status: 'UNKNOWN',
+      population,
+      result,
+      reason: `every compared night is within ${PARITY.probaTol}, but the κ half of the criterion was not measured: ${kappaPyRefusal}`
+    });
+  }
+  if (kappaJsNum == null) {
+    return makeVerdict({
+      ...base,
+      status: 'UNKNOWN',
+      population,
+      result,
+      reason: `every compared night is within ${PARITY.probaTol}, but κ of the port is not a number${scoredEpochs == null ? '' : ` (${scoredEpochs} epoch(s) with a label scored)`}`
     });
   }
   return makeVerdict({ ...base, status: 'PASS', population, result, reason: null });
@@ -178,11 +241,51 @@ export function kappaOf(C, K) {
   return (tr / n - pe) / (1 - pe);
 }
 
-/** Pooled κ of the Python run from its fold JSON (seqnet.py writes one confusion per night). */
-function pythonKappa(foldJson, K) {
+const kappaText = (k, digits) => (Number.isFinite(k) ? k.toFixed(digits) : 'not measured');
+
+/**
+ * The Python run from the `out` list of its fold JSON. seqnet.py writes one confusion and the cohort
+ * per night, and no night id. Returns the pooled κ and, per cohort, the night count and the labelled
+ * epochs of each class (the row sums).
+ */
+export function pythonFoldOf(out, K) {
+  if (!Array.isArray(out)) throw new Error('the Python fold file holds no `out` list');
   const C = Array.from({ length: K }, () => new Float64Array(K));
-  for (const e of JSON.parse(fs.readFileSync(foldJson, 'utf8')).out) for (let i = 0; i < K; i++) for (let j = 0; j < K; j++) C[i][j] += e.conf[i][j];
-  return kappaOf(C, K);
+  const nights = [];
+  for (const e of out) {
+    const rows = new Array(K).fill(0);
+    for (let i = 0; i < K; i++)
+      for (let j = 0; j < K; j++) {
+        C[i][j] += e.conf[i][j];
+        rows[i] += e.conf[i][j];
+      }
+    nights.push({ cohort: e.cohort, rows });
+  }
+  return { kappa: kappaOf(C, K), cohorts: cohortSummary(nights, K) };
+}
+
+/** Per cohort: the night count and the labelled epochs of each class, from [{ cohort, rows: [K] }]. */
+export function cohortSummary(nights, K) {
+  const by = {};
+  for (const { cohort, rows } of nights) {
+    if (!by[cohort]) by[cohort] = { nights: 0, rows: new Array(K).fill(0) };
+    by[cohort].nights++;
+    for (let i = 0; i < K; i++) by[cohort].rows[i] += rows[i];
+  }
+  return by;
+}
+
+/** null when two cohort summaries describe one set of nights; else the first difference, in words. */
+export function populationDifference(js, py) {
+  const names = [...new Set([...Object.keys(js), ...Object.keys(py)])].sort();
+  for (const c of names) {
+    const a = js[c] || { nights: 0, rows: [] },
+      b = py[c] || { nights: 0, rows: [] };
+    if (a.nights !== b.nights) return `cohort ${c} has ${a.nights} night(s) in the run of the port and ${b.nights} in the Python fold file`;
+    for (let i = 0; i < a.rows.length; i++)
+      if (a.rows[i] !== b.rows[i]) return `cohort ${c} has ${a.rows[i]} labelled epoch(s) of class ${i} in the run of the port and ${b.rows[i]} in the Python fold file`;
+  }
+  return null;
 }
 
 function run() {
@@ -219,8 +322,11 @@ function run() {
   const M = Array.from({ length: K }, () => new Float64Array(K));
   const perCohort = {};
   const results = [];
+  const labelRows = [];
   let msTotal = 0,
-    epochs = 0;
+    epochs = 0,
+    scoredEpochs = 0,
+    unscoredEpochs = 0;
   for (const t of test) {
     const { X } = tensorise(t, keep, blockCols);
     const t0 = performance.now();
@@ -230,11 +336,15 @@ function run() {
     epochs += t.n;
     if (!perCohort[t.cohort]) perCohort[t.cohort] = Array.from({ length: K }, () => new Float64Array(K));
     const Mc = perCohort[t.cohort];
+    const rows = new Array(K).fill(0);
     for (let i = 0; i < t.n; i++)
       if (t.y[i] >= 0) {
         M[t.y[i]][p[i]]++;
         Mc[t.y[i]][p[i]]++;
-      }
+        rows[t.y[i]]++;
+        scoredEpochs++;
+      } else unscoredEpochs++;
+    labelRows.push({ cohort: t.cohort, rows });
     let maxDelta = null;
     if (args.proba) {
       const f = path.join(args.proba, `${t.cohort}~${t.id}.npy`);
@@ -263,20 +373,40 @@ function run() {
   console.log(
     `JS port · fold ${fold} · ${test.length} test nights · ${epochs} epochs · ${(msTotal / 1000).toFixed(1)} s (${(msTotal / Math.max(test.length, 1)).toFixed(0)} ms/night) · kin ${keep.length + 1 + blockCols.length}`
   );
-  console.log(`pooled kappa ${kappaJs.toFixed(4)} | ${['W', 'light', 'deep', 'REM'].map((n, i) => n + ' ' + perClass[i]).join(' | ')}`);
-  for (const [c, Mc] of Object.entries(perCohort)) console.log(`  ${c.padEnd(12)} kappa ${kappaOf(Mc, K).toFixed(3)}`);
+  console.log(`pooled kappa ${kappaText(kappaJs, 4)} | ${['W', 'light', 'deep', 'REM'].map((n, i) => n + ' ' + perClass[i]).join(' | ')}`);
+  for (const [c, Mc] of Object.entries(perCohort)) console.log(`  ${c.padEnd(12)} kappa ${kappaText(kappaOf(Mc, K), 3)}`);
   const compared = results.filter((r) => r.maxDelta != null);
   if (compared.length) console.log(`proba vs Python (float16-saved): ${compared.length} nights, max |Δ| ${Math.max(...compared.map((r) => r.maxDelta)).toExponential(2)}`);
-  const kappaPy = args['python-fold'] ? pythonKappa(args['python-fold'], K) : null;
-  if (kappaPy != null) console.log(`kappa: JS ${kappaJs.toFixed(4)} vs Python ${kappaPy.toFixed(4)} (gap ${Math.abs(kappaJs - kappaPy).toFixed(4)})`);
-  const v = parityVerdict(results, { kappaJs, kappaPy, evidence: [args.weights, args.proba, args['python-fold']].filter(Boolean) });
+  let kappaPy = null,
+    kappaPyRefusal = null;
+  if (args['python-fold']) {
+    const py = pythonFoldOf(JSON.parse(fs.readFileSync(args['python-fold'], 'utf8')).out, K);
+    const diff = populationDifference(cohortSummary(labelRows, K), py.cohorts);
+    if (diff) {
+      kappaPyRefusal = `the Python fold file does not describe the nights that the port scored (${diff})`;
+      console.log(`kappa: no gap is taken — ${kappaPyRefusal}`);
+    } else {
+      kappaPy = py.kappa;
+      console.log(`kappa: JS ${kappaText(kappaJs, 4)} vs Python ${kappaText(kappaPy, 4)} (gap ${kappaText(Math.abs(kappaJs - kappaPy), 4)})`);
+    }
+  }
+  const v = parityVerdict(results, {
+    kappaJs,
+    kappaPy,
+    kappaPyRefusal,
+    scoredEpochs,
+    unscoredEpochs,
+    cutByLimit,
+    evidence: [args.weights, args.proba, args['python-fold']].filter(Boolean)
+  });
   console.log(`verdict: ${v.status}${v.reason ? ' — ' + v.reason : ''}`);
   /* ── THE POPULATION EVERY FIGURE ABOVE WAS TAKEN OVER ─────────────────────────────────────────── */
   const offered = snaps.reduce((a, s) => a + (s.snap.ok ? s.snap.n : 0), 0);
   console.log(
     `  population: ${offered} cached night(s) offered by ${snaps.filter((s) => s.snap.ok).length} of ${snaps.length} cohort cache(s); ${test.length} scored` +
       `; ${account.skipped.length} marked skipped in the cache${account.skipped.length ? ` (${account.skipped.join(', ')})` : ''}` +
-      `; ${otherFolds} in another fold; ${cutByLimit} cut by --limit`
+      `; ${otherFolds} in another fold; ${cutByLimit} cut by --limit` +
+      `; ${scoredEpochs} epoch(s) with a label scored, ${unscoredEpochs} without a label left out`
   );
   for (const { cohort, snap } of snaps) {
     if (!snap.ok) continue;
@@ -327,6 +457,83 @@ function selftest() {
   const vn = parityVerdict(none, { kappaJs: 0.5, ...AT });
   ok(vn.status === 'NOT_RUN' && vn.population.checked === 0 && vn.population.excluded === 1, 'NOT_RUN: nothing compared is never a pass');
   ok(parityVerdict(good, { kappaJs: 0.5, ...AT }).status === 'PASS', 'PASS without a Python κ: the per-night band alone decides, κ gap is null');
+  /* reviewer item 684 */
+  const refuses = (fn) => {
+    try {
+      fn();
+      return '';
+    } catch (e) {
+      return String(e.message);
+    }
+  };
+  const y = labelsOf([1, -1, 3, 0], 4, 4, 'a/1');
+  ok(y[0] === 1 && y[1] === -1 && y[2] === 3 && y[3] === 0, 'labels: classes and the absence mark are kept as they are');
+  ok(/label null at epoch 1/.test(refuses(() => labelsOf([1, null], 2, 4, 'a/1'))), 'labels: a null is refused by name, never read as wake');
+  ok(/label "x" at epoch 0/.test(refuses(() => labelsOf(['x'], 1, 4, 'a/1'))), 'labels: a word is refused');
+  ok(
+    /label 4 at epoch 0/.test(refuses(() => labelsOf([4], 1, 4, 'a/1'))) && /label 1.5 /.test(refuses(() => labelsOf([1.5], 1, 4, 'a/1'))),
+    'labels: a class outside 0..K-1 and a fraction are refused'
+  );
+  ok(
+    /2 label\(s\) for 3 epoch/.test(refuses(() => labelsOf([0, 1], 3, 4, 'a/1'))) && /no label list/.test(refuses(() => labelsOf(null, 3, 4, 'a/1'))),
+    'labels: a short list and an absent list are refused'
+  );
+  const vNaN = parityVerdict(good, { kappaJs: NaN, scoredEpochs: 0, unscoredEpochs: 20, ...AT });
+  ok(vNaN.status === 'UNKNOWN' && vNaN.result.kappaJs === null && /0 epoch\(s\) with a label scored/.test(vNaN.reason), `UNKNOWN: no labelled epoch is never a PASS: ${vNaN.reason}`);
+  const vRef = parityVerdict(good, { kappaJs: 0.5, kappaPyRefusal: 'the Python fold file does not describe the nights that the port scored (cohort a has 1 night(s) ...)', ...AT });
+  ok(vRef.status === 'UNKNOWN' && vRef.result.kappaGap === null && /cohort a has 1 night/.test(vRef.reason), 'UNKNOWN: a Python kappa over other nights gives no gap and no PASS');
+  ok(parityVerdict(bad, { kappaJs: NaN, kappaPyRefusal: 'x', ...AT }).status === 'FAIL', 'FAIL stays FAIL: a night outside the band decides before the kappa half');
+  const vCut = parityVerdict(good, { kappaJs: 0.5, cutByLimit: 3, ...AT });
+  ok(vCut.population.eligible === 5 && vCut.population.excluded === 3 && vCut.result.cutByLimit === 3, 'a --limit cut stays in the eligible count');
+  const conf = (a, b) => [
+    [a, 0],
+    [0, b]
+  ];
+  const py = pythonFoldOf(
+    [
+      { cohort: 'a', conf: conf(3, 2) },
+      { cohort: 'a', conf: conf(1, 1) },
+      { cohort: 'b', conf: conf(0, 4) }
+    ],
+    2
+  );
+  const js = cohortSummary(
+    [
+      { cohort: 'a', rows: [3, 2] },
+      { cohort: 'a', rows: [1, 1] },
+      { cohort: 'b', rows: [0, 4] }
+    ],
+    2
+  );
+  ok(
+    py.cohorts.a.nights === 2 && py.cohorts.a.rows[0] === 4 && Math.abs(py.kappa - 1) < 1e-12 && populationDifference(js, py.cohorts) === null,
+    'the Python fold: same nights by cohort, night count and class rows'
+  );
+  const jsLimit = cohortSummary(
+    [
+      { cohort: 'a', rows: [3, 2] },
+      { cohort: 'b', rows: [0, 4] }
+    ],
+    2
+  );
+  ok(/cohort a has 1 night\(s\) in the run of the port and 2 in the Python fold file/.test(populationDifference(jsLimit, py.cohorts)), 'the Python fold: a --limit cut is a different set of nights');
+  const jsRows = cohortSummary(
+    [
+      { cohort: 'a', rows: [3, 2] },
+      { cohort: 'a', rows: [1, 2] },
+      { cohort: 'b', rows: [0, 4] }
+    ],
+    2
+  );
+  ok(
+    /cohort a has 4 labelled epoch\(s\) of class 1 in the run of the port and 3 /.test(populationDifference(jsRows, py.cohorts)),
+    'the Python fold: equal night counts with other labels are a different set'
+  );
+  ok(
+    /cohort c has 0 night\(s\) in the run of the port and 1 /.test(populationDifference(cohortSummary([], 2), pythonFoldOf([{ cohort: 'c', conf: conf(1, 1) }], 2).cohorts)),
+    'the Python fold: a cohort of one side only is named'
+  );
+  ok(/no `out` list/.test(refuses(() => pythonFoldOf(undefined, 2))), 'the Python fold: a file with no out list is refused');
   const v = verdictSample();
   ok(v.schema === 'tepna.verdict/1' && v.status === 'PASS' && v.criterion.direction === 'eq' && v.population.eligible === 2, 'the sample is a valid PASS object');
   ok(

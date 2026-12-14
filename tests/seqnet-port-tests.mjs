@@ -8,7 +8,7 @@
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { PARITY, parityVerdict } from '../tools/seqnet-eval.mjs';
+import { PARITY, labelsOf, parityVerdict } from '../tools/seqnet-eval.mjs';
 import { b64ToBytes, bytesToFloats, erf, foldOf, halfToNumber, loadMembers, loadWeights, seqnetForward, viterbi } from '../tools/seqnet-infer.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -159,6 +159,17 @@ ok(foldOf('shhs', 'shhs1-900004', true) === foldOf('shhs2', 'shhs2-900004', true
   ok(v.status === 'PASS' && v.population.checked === 1 && v.population.excluded === 1, 'a night AT the tolerance passes; an uncompared night is excluded, not counted');
   ok(parityVerdict([{ cohort: 'a', id: '1', n: 10, maxDelta: PARITY.probaTol * 1.01 }], { kappaJs: 0.6, ...AT }).status === 'FAIL', 'just over the tolerance fails');
   ok(parityVerdict([{ cohort: 'a', id: '1', n: 10, maxDelta: null }], { kappaJs: 0.6, ...AT }).status === 'NOT_RUN', 'nothing compared is NOT_RUN');
+  const one = [{ cohort: 'a', id: '1', n: 10, maxDelta: 0 }];
+  const vu = parityVerdict(one, { kappaJs: NaN, scoredEpochs: 0, unscoredEpochs: 10, ...AT });
+  ok(vu.status === 'UNKNOWN' && vu.result.kappaJs === null, 'a run that scored no labelled epoch is UNKNOWN, never PASS');
+  ok(parityVerdict(one, { kappaJs: 0.6, kappaPyRefusal: 'other nights', ...AT }).status === 'UNKNOWN', 'a Python kappa over other nights is UNKNOWN, never PASS');
+  let refused = '';
+  try {
+    labelsOf([0, null, 1], 3, 4, 'a/1');
+  } catch (e) {
+    refused = String(e.message);
+  }
+  ok(/label null at epoch 1/.test(refused), 'a null label is refused by name, never read as wake');
 }
 
 if (fails.length) {
