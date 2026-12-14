@@ -639,9 +639,24 @@ def _prev_day_dir(night_dir: str):
 
 
 def _hhmm(epoch: float) -> str:
-    """`HH:MM` local civil, for a human-readable gap description. Clock Contract: the stamps these
-    epochs come from were written as naive LOCAL time, so they are read back the same way."""
-    return datetime.fromtimestamp(epoch).strftime("%H:%M")
+    """`HH:MM` of a FLOATING second, for a human-readable gap description. Clock Contract §5: decomposed
+    in UTC, so every reader of one night names the same minute whatever its own zone. A value in the
+    absolute frame comes down to floating first (`_hhmm_in_frame`, `_instant_to_floating`)."""
+    return datetime.fromtimestamp(epoch, timezone.utc).strftime("%H:%M")
+
+
+def _hhmm_in_frame(t: float, offset_sec: float | None) -> str:
+    """`HH:MM` of a value in the frame `offset_sec` selects: the inverse of `file_interval`'s raise.
+    None is the floating frame (read as it is); a number means an absolute instant, lowered by it."""
+    return _hhmm(t if offset_sec is None else t - offset_sec)
+
+
+def _instant_to_floating(epoch: float, offset_sec: float | None, zone: ZoneInfo | None) -> float:
+    """The writer's floating second for an absolute host instant: the inverse of `LocalStampResolver`.
+    The writer's offset first, else the zone the resolver read (None is the process zone, as there)."""
+    if offset_sec is not None:
+        return epoch - offset_sec
+    return float(calendar.timegm(datetime.fromtimestamp(epoch, zone).timetuple()))
 
 
 def prev_probe_window(earliest: float, midnight, *, no_night_here: bool = False) -> bool:
@@ -2514,7 +2529,9 @@ def connection_lattice(delays: list[float], *, device_axis_is_clock: bool = True
     }
 
 
-def device_epoch_state(pairs, *, quantised: bool, stamp_frozen) -> dict | None:
+def device_epoch_state(
+    pairs, *, quantised: bool, stamp_frozen, offset_sec: float | None = None, zone: ZoneInfo | None = None
+) -> dict | None:
     """WHICH EPOCH THE DEVICE COUNTER READ, per stream — annotated, never a refusal of the night.
 
     §∅ owner ruling 2026-09-17: a discontinuity refuses, reduced coverage annotates. A device on the
@@ -2557,7 +2574,8 @@ def device_epoch_state(pairs, *, quantised: bool, stamp_frozen) -> dict | None:
         "switched_to": None,
     }
     if switched is not None:
-        out["switched_at"] = _hhmm(pairs[switched][0] / 1000.0)
+        # The host instant comes back down to the writer's civil minute by the frame that raised it.
+        out["switched_at"] = _hhmm(_instant_to_floating(pairs[switched][0] / 1000.0, offset_sec, zone))
         out["switched_to"] = classes[switched]
     return out
 
@@ -2766,7 +2784,13 @@ def arrival_quality(night_dir: str) -> list[dict]:
             )
             # WHICH EPOCH, beside the offset it explains. Named on the refusal too, so a consumer
             # reading only `offset.reason` still learns the cause class rather than just the magnitude.
-            epoch_state = device_epoch_state(pairs, quantised=quantised, stamp_frozen=stamp_frozen)
+            epoch_state = device_epoch_state(
+                pairs,
+                quantised=quantised,
+                stamp_frozen=stamp_frozen,
+                offset_sec=_off,
+                zone=folds[(device, meas)].zone,
+            )
             if isinstance(offset, dict) and offset.get("reason") == "implausible-offset" and epoch_state:
                 offset = {**offset, "cause": epoch_state["state"]}
             out.append(
@@ -4051,6 +4075,12 @@ def summarize(night_dir: str, devices: list[dict], wear: dict | None = None, wri
         # in-night, which there means KEEP THE GAP, never grant a green. A join is the opposite power, so
         # it tests the band itself first, and an unusable band keeps the old exclusion and its SHORTFALL.
         b0, b1 = _band_in_frame((cur[0] + cur[1]) / 2.0, _off["offset_sec"])
+
+        # Every gap line below names its minutes in the WRITER's civil time, the frame its stamps were
+        # written in (§🔒 §5), never the reader's zone. The session frame comes down here, once.
+        def _hm(t: float) -> str:
+            return _hhmm_in_frame(t, _off["offset_sec"])
+
         others = [s for s in sessions if s is not cur]
         # ⚠️ `_overlaps_band`, NOT `_gap_class`: a join acts on measured overlap only. `_gap_class`
         # places a POINT session by containment, which is right for keeping a red and wrong for
@@ -4105,7 +4135,7 @@ def summarize(night_dir: str, devices: list[dict], wear: dict | None = None, wri
             _join_gap_spans.append((_a_end, _a_end + _hole))
             _joined_gap_sec += _hole
             _line = (
-                f"{_hhmm(_a_end)}->{_hhmm(_b[0])} {round(_hole / 60)}min gap; "
+                f"{_hm(_a_end)}->{_hm(_b[0])} {round(_hole / 60)}min gap; "
                 f"{known_rows(_b[2])} rows joined into the night's coverage [in-night joined]"
             )
             gaps.append(_line)
@@ -4137,7 +4167,7 @@ def summarize(night_dir: str, devices: list[dict], wear: dict | None = None, wri
             _join_gap_spans.append((_s[0], _s[1]))
             _joined_gap_sec += _s[1] - _s[0]
             _line = (
-                f"{_hhmm(_s[0])}->{_hhmm(_s[1])} {round((_s[1] - _s[0]) / 60)}min empty session; "
+                f"{_hm(_s[0])}->{_hm(_s[1])} {round((_s[1] - _s[0]) / 60)}min empty session; "
                 f"{len(_s[2])} file(s), 0 rows, not charged to the night's coverage [in-night empty]"
             )
             gaps.append(_line)
@@ -4192,7 +4222,7 @@ def summarize(night_dir: str, devices: list[dict], wear: dict | None = None, wri
                 prior_gap = _judged_start - prev[1]
                 cls = _gap_class(before, b0, b1)
                 line = (
-                    f"{_hhmm(prev[1])}->{_hhmm(_judged_start)} {round(prior_gap / 60)}min gap; "
+                    f"{_hm(prev[1])}->{_hm(_judged_start)} {round(prior_gap / 60)}min gap; "
                     f"{len(before)} earlier session(s), "
                     f"{known_rows([f for s in before for f in s[2]])} rows, excluded from coverage"
                     f" [{cls}]"
@@ -4204,7 +4234,7 @@ def summarize(night_dir: str, devices: list[dict], wear: dict | None = None, wri
                 nxt = min(after, key=lambda s: s[0])
                 cls = _gap_class(after, b0, b1)
                 line = (
-                    f"{_hhmm(_cur_end)}->{_hhmm(nxt[0])} {round((nxt[0] - _cur_end) / 60)}min gap; "
+                    f"{_hm(_cur_end)}->{_hm(nxt[0])} {round((nxt[0] - _cur_end) / 60)}min gap; "
                     f"{len(after)} later session(s), "
                     f"{known_rows([f for s in after for f in s[2]])} rows, excluded from coverage"
                     f" [{cls}]"
@@ -4235,7 +4265,7 @@ def summarize(night_dir: str, devices: list[dict], wear: dict | None = None, wri
             for _s in (s for s in excluded if id(s) not in _placed):
                 cls = _gap_class([_s], b0, b1)
                 line = (
-                    f"{_hhmm(_s[0])} point session inside the judged window; "
+                    f"{_hm(_s[0])} point session inside the judged window; "
                     f"{len(_s[2])} file(s), {known_rows(_s[2])} rows, not read by the judgement"
                     f" [{cls}]"
                 )
