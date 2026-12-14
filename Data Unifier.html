@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="39321eda01fc" data-compute-hash="4d6dd63de93e"><head>
+<html lang="en" data-manifest-hash="641106f28d36" data-compute-hash="0fa13fce12a8"><head>
 <!--
   Data Unifier.html — Tepna
   Copyright 2026 Michal Planicka
@@ -14,7 +14,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/VJg0iL4BTIOQo1MBGNaCyjASkthShp7aMZCanB9k3A=' 'sha256-3NW+eLW4psJlC9Wyk27mgUNxiCtbVWZbNw3hq2jFh5Y=' 'sha256-45IZNhthqEYuwfu8VKrZM827nLilOhkLXpKeCdhUp2c=' 'sha256-4dUGyMiZVkRtg6/AHU8KBtVB8zvHWy8K10WfwqiHGbY=' 'sha256-6OIlyyHr69Qe/mC21IlDgseIgGXAK1PQuf0ZROFGNZg=' 'sha256-7eOLTKNARcrK1ojdj7BPu3j1pK2izwr2edFoF+tS7Pk=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-8Z3ATe9a+7f0pvB12sdr3Gd4mjs7+rbhr7PbAPsTKZo=' 'sha256-9K5vI7+Za4ahUm7Vu5NdTzF4F+fOSR/sYSbiRB3tvfc=' 'sha256-A11RLp5JiJ9VFNjUsDoY01Y3XMFAgeFm/1B/ZiDy5zM=' 'sha256-AD3FPEnNbPrelMQNPFm3CuL/hTQRCaoke4RbMAlDc6o=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-AbXHbXnJTzFyixsnvNRrIzEAPKTNkAXdqvubOq+U1Vg=' 'sha256-ClEwMMQx/RjQgjB8iSk47NTn1nX+nJ6I/D/z/wJwLjo=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-FmQG5rH/4/Ng1cQg1DRo/+6Xk1rX2bKZ4DfwcE1kPek=' 'sha256-G73E908mGzZSzGnycAfYtgzAkAHMoWN+0fdZLpQ+vSE=' 'sha256-Gk9PRJu1FgPlwykASvY1SbMj85cp+pa9BWf58pFy4Oc=' 'sha256-IkoMy5gaSZB78svoNIZIL2ktLgpZKVC/niY+oBHTILk=' 'sha256-K5FreR/1Ce5iCQc2Ugq9iH01YvwD80DyX1hOrlzIoCc=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Lw3hx8XH4ERubGcyW3RrHWvRoHSXf8qmD1zmFroSFh4=' 'sha256-NHGXfs1PJPrwErl+0NgAukWM50xt6EQ7WGJk2uSZn0s=' 'sha256-Qj8zxe37kBiRka81pJLhTW2MPn/SWgZtEgpheb6mK5A=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-VPLmbXRWx0tuTXmvLND4BCLRWPvBtel33EATR8PrCLk=' 'sha256-Vw+keQVH2mftoqR/Qq5Qp0jN4YTpRnHVT46QCICi3/o=' 'sha256-WIaWAD5NpaLrO8ebCpN46XUZsFvgH+wt2zhEUhKATfQ=' 'sha256-XYx/BU84rglS/xEz6LNaWctrDjpSHK4L4jXyWNHeY+c=' 'sha256-biiHe0emfmUwcQd5Pyue/Fau47ELBDIFcEj5LYEobr8=' 'sha256-cCUdkpYGtPrd3a7HjJtXdyn4PXpkMyDrpdUaUyUIg6o=' 'sha256-ctCROwUUL+znSJR4iXgFhxbqHPDZAp+2bFIMAUAkvPQ=' 'sha256-dLwBcPNfvfIC3wQYORnsmdZ4z8oA9YdXWceLMtqw6Sk=' 'sha256-e8170odGJFoMGeKcTjWRUs5iHkAOyFMpt6z2GWfyQ/w=' 'sha256-hXojRWhrR5VCe7U9e/JAHX4fDSXjwbbv/CICNRMSNKU=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-myKAorMEjU3reKGiR37Bw1XXL9TORRX2ro+hM/VAZVY=' 'sha256-oXE1mMweKqxud9x1EhispRYth47x2sGgD8ROL2A11R8=' 'sha256-pAHB5y5Ayw/9ZxhcPou24Zc4PD02oxioHjIo8s7BiJE=' 'sha256-pFBLV9fSZzJbHKaOqc74U2h1hqaWsZx9OO9K+3ZjVFU=' 'sha256-q5GJLlDxZx1ls779jIdfHXfaehbeTpAda+57VLFGp1w=' 'sha256-siuGyTbzmwoBV3OA0SQ5qDCENPq6Bk+LHHvG4MxauiA=' 'sha256-vF+vpMQoNRQWcdgXhwbznCHKF3UqXw+Oqe5Ptn3xYb4=' 'sha256-vS8du0DQ6DK0Vgs2GgMWvIiH0vibrNi9BDI/c5jag1M=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ=' 'sha256-xAEpbwn8xdwr5fnkm+D3Uiz0nIk2JSCYYQuAv20J3kM='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/VJg0iL4BTIOQo1MBGNaCyjASkthShp7aMZCanB9k3A=' 'sha256-3NW+eLW4psJlC9Wyk27mgUNxiCtbVWZbNw3hq2jFh5Y=' 'sha256-45IZNhthqEYuwfu8VKrZM827nLilOhkLXpKeCdhUp2c=' 'sha256-4dUGyMiZVkRtg6/AHU8KBtVB8zvHWy8K10WfwqiHGbY=' 'sha256-6OIlyyHr69Qe/mC21IlDgseIgGXAK1PQuf0ZROFGNZg=' 'sha256-7eOLTKNARcrK1ojdj7BPu3j1pK2izwr2edFoF+tS7Pk=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-8Z3ATe9a+7f0pvB12sdr3Gd4mjs7+rbhr7PbAPsTKZo=' 'sha256-9K5vI7+Za4ahUm7Vu5NdTzF4F+fOSR/sYSbiRB3tvfc=' 'sha256-A11RLp5JiJ9VFNjUsDoY01Y3XMFAgeFm/1B/ZiDy5zM=' 'sha256-AD3FPEnNbPrelMQNPFm3CuL/hTQRCaoke4RbMAlDc6o=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-AbXHbXnJTzFyixsnvNRrIzEAPKTNkAXdqvubOq+U1Vg=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-FmQG5rH/4/Ng1cQg1DRo/+6Xk1rX2bKZ4DfwcE1kPek=' 'sha256-G73E908mGzZSzGnycAfYtgzAkAHMoWN+0fdZLpQ+vSE=' 'sha256-Gk9PRJu1FgPlwykASvY1SbMj85cp+pa9BWf58pFy4Oc=' 'sha256-IkoMy5gaSZB78svoNIZIL2ktLgpZKVC/niY+oBHTILk=' 'sha256-K5FreR/1Ce5iCQc2Ugq9iH01YvwD80DyX1hOrlzIoCc=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Lw3hx8XH4ERubGcyW3RrHWvRoHSXf8qmD1zmFroSFh4=' 'sha256-NHGXfs1PJPrwErl+0NgAukWM50xt6EQ7WGJk2uSZn0s=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-VPLmbXRWx0tuTXmvLND4BCLRWPvBtel33EATR8PrCLk=' 'sha256-Vw+keQVH2mftoqR/Qq5Qp0jN4YTpRnHVT46QCICi3/o=' 'sha256-WIaWAD5NpaLrO8ebCpN46XUZsFvgH+wt2zhEUhKATfQ=' 'sha256-XYx/BU84rglS/xEz6LNaWctrDjpSHK4L4jXyWNHeY+c=' 'sha256-biiHe0emfmUwcQd5Pyue/Fau47ELBDIFcEj5LYEobr8=' 'sha256-cCUdkpYGtPrd3a7HjJtXdyn4PXpkMyDrpdUaUyUIg6o=' 'sha256-ctCROwUUL+znSJR4iXgFhxbqHPDZAp+2bFIMAUAkvPQ=' 'sha256-dLwBcPNfvfIC3wQYORnsmdZ4z8oA9YdXWceLMtqw6Sk=' 'sha256-e8170odGJFoMGeKcTjWRUs5iHkAOyFMpt6z2GWfyQ/w=' 'sha256-hXojRWhrR5VCe7U9e/JAHX4fDSXjwbbv/CICNRMSNKU=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-myKAorMEjU3reKGiR37Bw1XXL9TORRX2ro+hM/VAZVY=' 'sha256-oH8cRPANIKMg8Cb4k/bSJsGEtkX68sZra4/teMxcUcA=' 'sha256-oXE1mMweKqxud9x1EhispRYth47x2sGgD8ROL2A11R8=' 'sha256-pAHB5y5Ayw/9ZxhcPou24Zc4PD02oxioHjIo8s7BiJE=' 'sha256-pFBLV9fSZzJbHKaOqc74U2h1hqaWsZx9OO9K+3ZjVFU=' 'sha256-q5GJLlDxZx1ls779jIdfHXfaehbeTpAda+57VLFGp1w=' 'sha256-siuGyTbzmwoBV3OA0SQ5qDCENPq6Bk+LHHvG4MxauiA=' 'sha256-vF+vpMQoNRQWcdgXhwbznCHKF3UqXw+Oqe5Ptn3xYb4=' 'sha256-vS8du0DQ6DK0Vgs2GgMWvIiH0vibrNi9BDI/c5jag1M=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ=' 'sha256-xAEpbwn8xdwr5fnkm+D3Uiz0nIk2JSCYYQuAv20J3kM=' 'sha256-zP2D77Yvew3FphYPF0SvzgHheaQ+rW8Ug/MVn/ijk7Q='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Data Unifier — Tepna universal ingest front-door</title>
 <style data-inline-src="inline:style:0">
@@ -12146,8 +12146,14 @@ function computeCeilingBaselineArr(spo2, WIN, pct) {
     //    reflects respiratory modulation of oxygenation — indirect HF-HRV proxy.
     var WIN = 30;
     var rsaWins = [];
+    /* ∅ the clean filter above reads heart rate only, so `spo2` can hold an absent second, and
+       `stdDev` sums it as 0 % over the full window length. The window SD reads the measured seconds
+       (`_sdPresent`); a window with fewer than two of them has no spread to report and is skipped. */
     for (var i = 0; i + WIN <= n; i += WIN) {
-      rsaWins.push(stdDev(spo2.slice(i, i + WIN)));
+      var _rsaWin = spo2.slice(i, i + WIN);
+      if (_countPresent(_rsaWin) < 2) continue;
+      var _rsaSd = _sdPresent(_rsaWin);
+      if (_rsaSd != null) rsaWins.push(_rsaSd);
     }
     var rsaProxy = rsaWins.length
       ? +(
@@ -13833,24 +13839,35 @@ function computeCeilingBaselineArr(spo2, WIN, pct) {
   // 3. MOTION / SLEEP QUALITY — 3 motion-derived metrics
   function computeMotionSleep(rows) {
     var n = rows.length;
+    /* ∅ a row whose motion was never read is neither still nor moving: the denominator is the READ
+       rows, as in computeStats.motionPct, and none read leaves no share at all. */
+    var _motionRead = function (r) {
+      return r.motion != null && isFinite(r.motion);
+    };
+    var readCount = rows.filter(_motionRead).length;
 
-    // Sleep Efficiency: % of recording with motion = 0
+    // Sleep Efficiency: % of read rows with motion = 0
     var quietCount = rows.filter(function (r) {
       return r.motion === 0;
     }).length;
-    var sleepEff = +((quietCount / n) * 100).toFixed(1);
+    var sleepEff = readCount ? +((quietCount / readCount) * 100).toFixed(1) : null;
 
-    // WASO Proxy: 5-min windows after first 30 min where motion >5%
+    // WASO Proxy: 5-min windows after first 30 min where motion >5% of the window's read rows
+    // ∅ a window with no read row is not assessed, so it is neither a WASO window nor a quiet one
     var wasoWindows = 0,
+      wasoAssessed = 0,
       WIN5 = 300;
     for (var i = 1800; i + WIN5 <= n; i += WIN5) {
       var sl = rows.slice(i, i + WIN5);
+      var rd = sl.filter(_motionRead).length;
+      if (!rd) continue;
+      wasoAssessed++;
       var mc = sl.filter(function (r) {
         return r.motion > 0;
       }).length;
-      if (mc / WIN5 > 0.05) wasoWindows++;
+      if (mc / rd > 0.05) wasoWindows++;
     }
-    var totalPostOnset = Math.floor((n - 1800) / WIN5);
+    var totalPostOnset = wasoAssessed;
     // ∅ under ~35 min no post-onset window exists — a share of nothing is not 0 % awake (cf. autoArousalIdx)
     var wasoPct = totalPostOnset > 0 ? +((wasoWindows / totalPostOnset) * 100).toFixed(0) : null;
 
@@ -14085,14 +14102,16 @@ function computeCeilingBaselineArr(spo2, WIN, pct) {
         });
       if (!hrVals.length) continue;
       // Count crossings of CFG.SPO2_OSC_THRESHOLD in this window (single source: CFG)
+      /* ∅ `null >= 95` is false, so an absent second read as "below" and a hole counted two
+         crossings. Only a measured second takes part; `above` keeps the side last measured, as in
+         computePBmetrics, and is seeded by the window's first measured second. */
       var crossings = 0,
-        above = spo2Vals[0] >= CFG.SPO2_OSC_THRESHOLD;
-      for (var j = 1; j < spo2Vals.length; j++) {
+        above = null;
+      for (var j = 0; j < spo2Vals.length; j++) {
+        if (!_has(spo2Vals[j])) continue;
         var nowAbove = spo2Vals[j] >= CFG.SPO2_OSC_THRESHOLD;
-        if (nowAbove !== above) {
-          crossings++;
-          above = nowAbove;
-        }
+        if (above !== null && nowAbove !== above) crossings++;
+        above = nowAbove;
       }
       var meanHRwin = avg(hrVals);
       if (crossings >= CFG.OSC_FLAG_CROSSINGS) pbWinMeans.push(meanHRwin);
@@ -14128,11 +14147,13 @@ function computeCeilingBaselineArr(spo2, WIN, pct) {
     var couplingScore = nadirEvents > 0 ? +((coupledCount / nadirEvents) * 100).toFixed(0) : null;
 
     // Sleep Fragmentation Index: (WASO + HR spikes + osc episodes) / hr
-    var wasoWin = motSleep ? motSleep.wasoWindows : 0;
+    /* ∅ motSleep is null when the motion column is absent or stuck: the WASO term was never measured,
+       so a spikes-only rate is not this composite. sfi refuses and `sfiReason` names the missing term. */
+    var wasoWin = motSleep ? motSleep.wasoWindows : null;
     // Use only ODI-4 events (not autoArousalIdx which already includes spikes → avoids double-count)
     /* §∅ — a fragmentation RATE with no duration to divide by is undefined, not zero. `sfi` is a
        per-hour rate and 0/hr is the healthiest possible reading. */
-    var sfi = durationHr > 0 ? +((wasoWin + spikes.length) / durationHr).toFixed(1) : null;
+    var sfi = wasoWin != null && durationHr > 0 ? +((wasoWin + spikes.length) / durationHr).toFixed(1) : null;
 
     // Nocturnal Stress Index (0-100): normalized composite
     // Components: dip3Rate (flag >5), hbRate (flag >5), t95pct (flag >15), AAI (flag >5)
@@ -14172,7 +14193,10 @@ function computeCeilingBaselineArr(spo2, WIN, pct) {
     for (var _u9 = 0; _u9 < _terms.length; _u9++) _tsum += _terms[_u9];
     var nsi = _terms.length ? +((_tsum / _terms.length) * 100).toFixed(0) : null;
 
-    return { couplingScore: couplingScore, sfi: sfi, nsi: nsi, nsiComponents: _terms.length };
+    var _comp = { couplingScore: couplingScore, sfi: sfi, nsi: nsi, nsiComponents: _terms.length };
+    // Conditional, so a night with a usable motion column exports byte-identically
+    if (wasoWin == null) _comp.sfiReason = 'motion-unusable';
+    return _comp;
   }
 
   // 8. Linear regression helper (for multi-night trend slope)
@@ -47309,8 +47333,14 @@ __exports.PpgDex = window.PpgDex;
   const STAGE_CLASS = { wake: 'Wake', rem: 'REM', light: 'Light', deep: 'Deep' };
   const STAGE_Y = { Wake: 3, REM: 2, Light: 1, Deep: 0 };
   const ECG_STAGE_GRID_S = 300;
-  const ECG_STAGE_GRID_RULE =
-    'Each 5 min epoch takes the class that most of its 30 s network epochs hold. A tie goes to the class that comes first in the epoch. An epoch with fewer than half of its network epochs scored holds no stage.';
+  /* THE RULE NAMES THE WIDTH THE ANSWER CARRIES (reviewer item 920, F2). The series reads
+     `ans.epochSec`, so the sentence the export prints reads it too. `ECG_STAGE_GRID_RULE` is the
+     sentence for the width of the built-in network. */
+  const stageGridRule = (epochSec) =>
+    'Each 5 min epoch takes the class that most of its ' +
+    epochSec +
+    ' s network epochs hold. A tie goes to the class that comes first in the epoch. An epoch with fewer than half of its network epochs scored holds no stage.';
+  const ECG_STAGE_GRID_RULE = stageGridRule(30);
   const ECG_STAGE_NREM_NOTE = 'Light and Deep hold no value. The deep amount of the stage network is not validated, so the node publishes light and deep sleep as one count, NREM.';
 
   /** Ask the realm's stage network for the night. `{ answer, reason }`; never throws. */
@@ -47331,14 +47361,39 @@ __exports.PpgDex = window.PpgDex;
      amount of the network is not validated (owner ruling 2026-11-29), so no deep minute count and no
      deep share leaves this node. The keys `Light` and `Deep` stay and hold null, so a reader that
      knows the four old buckets meets an absence and not a missing key (board #14625). A refused
-     epoch is unstaged time, never a stage. */
-  function netStageMinutes(ans) {
+     epoch is unstaged time, never a stage.
+
+     A WINDOW THE NODE REFUSED HOLDS NO STAGE MINUTE (reviewer item 920, S3). The epoch engine refuses
+     a 5 min window that holds a clock seam or a blanking run, and the beats the network reads carry
+     neither mask. The network therefore scores the 30 s epochs of that window, and the count added
+     them to the sleep of a night whose `epochsRefused` lists the same window. `refusedWindows` is
+     that list. Each network epoch inside a listed window is unstaged time, as the 5 min series
+     already holds no stage there. `refusedWindowMin` is the part of the unstaged time that the
+     network had scored. */
+  function netStageMinutes(ans, refusedWindows) {
     const m = ans.epochSec / 60;
     const stageMin = { Wake: 0, REM: 0, NREM: 0, Light: null, Deep: null };
+    const per = Math.round(ECG_STAGE_GRID_S / ans.epochSec);
+    const cut = new Map();
+    if (Array.isArray(refusedWindows)) {
+      for (const w of refusedWindows) {
+        if (!w || !Number.isFinite(w.tMin)) continue;
+        const i0 = Math.max(0, Math.round((w.tMin * 60) / ans.epochSec));
+        for (let i = i0; i < i0 + per; i++) if (!cut.has(i)) cut.set(i, w.reason || 'unstated');
+      }
+    }
     let unstagedMin = 0;
+    let refusedWindowMin = 0;
     let staged = 0;
     let firstWhy = null;
-    for (const e of ans.epochs) {
+    for (let i = 0; i < ans.epochs.length; i++) {
+      const e = ans.epochs[i];
+      if (cut.has(i)) {
+        unstagedMin += m;
+        if (e.stage != null) refusedWindowMin += m;
+        if (firstWhy == null) firstWhy = 'the node refused the 5 min window: ' + cut.get(i);
+        continue;
+      }
       if (e.stage === 'wake') stageMin.Wake += m;
       else if (e.stage === 'rem') stageMin.REM += m;
       else if (e.stage === 'light' || e.stage === 'deep') stageMin.NREM += m;
@@ -47353,9 +47408,15 @@ __exports.PpgDex = window.PpgDex;
        of the night. Three counts of 0 would then read as a measured night with no wake and no
        sleep. So the minutes are absent, and the reason names the first refusal. */
     if (!staged) {
-      return { stageMin: null, unstagedMin, totSleep: null, reason: 'the stage network scored no epoch of this night' + (firstWhy ? ' (' + firstWhy + ')' : '') };
+      return {
+        stageMin: null,
+        unstagedMin,
+        refusedWindowMin,
+        totSleep: null,
+        reason: 'the stage network scored no epoch of this night' + (firstWhy ? ' (' + firstWhy + ')' : '')
+      };
     }
-    return { stageMin, unstagedMin, totSleep: stageMin.REM + stageMin.NREM, reason: null };
+    return { stageMin, unstagedMin, refusedWindowMin, totSleep: stageMin.REM + stageMin.NREM, reason: null };
   }
 
   /* THE 5 min SERIES, MADE FROM THE 30 s ANSWER (`ECG_STAGE_GRID_RULE`). The stage events, the motion
@@ -48812,7 +48873,7 @@ __exports.PpgDex = window.PpgDex;
     const events = gangliorEvents(cvhr, ambulatory ? [] : stages, rec.t0Ms != null ? rec.t0Ms : null, sqi, times, epochPos, _accEx ? _accEx.movementOnsets : null);
 
     // sleep stage summary — from the 30 s answer, and absent when the night holds no answer
-    const _sm = _net.answer ? netStageMinutes(_net.answer) : null;
+    const _sm = _net.answer ? netStageMinutes(_net.answer, epochsRefused) : null;
     const stageMin = _sm ? _sm.stageMin : null;
     const unstagedMin = _sm ? _sm.unstagedMin : null;
     const totSleep = _sm ? _sm.totSleep : null;
@@ -51268,8 +51329,12 @@ __exports.PpgDex = window.PpgDex;
                 totalSleepMin: r.totSleep ?? null,
                 stageMinutes: sm,
                 stageMinutesNote: sm ? ECG_STAGE_NREM_NOTE : null,
+                /* The span that holds no stage, beside the minutes that do (reviewer item 920, F1).
+                   The rich export already prints it. Without it a reader takes the staged minutes
+                   for the whole night. */
+                unstagedMin: r.unstagedMin ?? null,
                 stagesReason: r.stagesReason || null,
-                engine: net ? { id: net.id || null, release: net.release || null, epochSec: net.epochSec, gridSec: ECG_STAGE_GRID_S, gridRule: ECG_STAGE_GRID_RULE } : null,
+                engine: net ? { id: net.id || null, release: net.release || null, epochSec: net.epochSec, gridSec: ECG_STAGE_GRID_S, gridRule: stageGridRule(net.epochSec) } : null,
                 method: 'Stages from the built-in stage network over the beat series — a single-signal ESTIMATE, not a validated PSG hypnogram.',
                 confidence: 'low',
                 confidenceNote:
@@ -51502,6 +51567,7 @@ __exports.PpgDex = window.PpgDex;
     netStageMinutes,
     stagesOnEpochGrid,
     ECG_STAGE_GRID_RULE,
+    stageGridRule,
     /* The effort series and the refusal policy of the stage network. `ECG_STAGE_POLICY` is exported because the test
        holds it against @kestrel's ruled numbers in `tests/vectors/ecgdex-stage-model.json`, and a
        policy no test can read is a policy nobody checked. */
