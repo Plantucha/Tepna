@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="bf7dba9289f4" data-compute-hash="85fd58cdb06b">
+<html lang="en" data-manifest-hash="11f3e122a124" data-compute-hash="50aaf9fb92a5">
 <head>
 <!--
   OxyDex.src.html — Tepna
@@ -10,7 +10,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-1i9TITHw/P7QFd/To3j1DpTHPgKyyK9bS+BNcL82DvA=' 'sha256-1uEIptYozYcFJB3f1qmZFGxPR1wXgT6Xj1PGcFNWCMk=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-DB2rUHpYSL6pNpHZrFuoscRLgKmzumxswhKq6xlERwA=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-G1XdIdzVQuWyvJF8MlStlXrPsQKuk0YUS5TOHC6O6CA=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Lw3hx8XH4ERubGcyW3RrHWvRoHSXf8qmD1zmFroSFh4=' 'sha256-TD1+Sgsuv4DYD4FapKAXlkrlvreuY+ZMQF4WrUucNo0=' 'sha256-TqKhBDSOa/Re2esbe/S4NDqDyNmkgiHDOd9pZ7ojb/o=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-ZfWjpuzvmeRXzUSDj9FObzCPTs4Cra4u2cAQqxxpc2I=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-eXotCo/mx8zeJj3Vtf19Fx0PDu7pZNvsRoPlwIOSwrE=' 'sha256-jfE1CrGX63nhiZ7VhJcMBPQa94yNNnheANJbSM8eLUA=' 'sha256-lj6RlamF+C+WLBPWt5mCKwigf+cxRkY7UgGTircbNQo=' 'sha256-m4zB7U8JqXEYi2nJtWHWd2BDXSbIW4dZbQegep1iYMU=' 'sha256-myKAorMEjU3reKGiR37Bw1XXL9TORRX2ro+hM/VAZVY=' 'sha256-oJlpakinbJan0bHEThHurVnusMT56r8e2UIBGQAbSu0=' 'sha256-oQiLC1wa+GtqAuVGvJtz16wTKv8iI2tIQvEUYhkAy08=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-sW3swOonhEwxve/rIFS8r00uglvSvixeR/u5MfJcZek=' 'sha256-ugBBgeFng7X5XQa75sbW48K2voVEX0+ZPxoBi762MDU=' 'sha256-vF+vpMQoNRQWcdgXhwbznCHKF3UqXw+Oqe5Ptn3xYb4=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ=' 'sha256-ysGc2bbueRVOq7XduxfOdvoQ/Wa+gwCixOamR3owFd4=' 'sha256-z9OjHF6Ppt7iIsMfxZSWc3WdPQ1vU4HezDbd1ODkkSM='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-1i9TITHw/P7QFd/To3j1DpTHPgKyyK9bS+BNcL82DvA=' 'sha256-1uEIptYozYcFJB3f1qmZFGxPR1wXgT6Xj1PGcFNWCMk=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-DB2rUHpYSL6pNpHZrFuoscRLgKmzumxswhKq6xlERwA=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-G1XdIdzVQuWyvJF8MlStlXrPsQKuk0YUS5TOHC6O6CA=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Lw3hx8XH4ERubGcyW3RrHWvRoHSXf8qmD1zmFroSFh4=' 'sha256-O5205CFfBRzljLbhWsfNAdJUc45phcl8FzXUdZRBSmE=' 'sha256-Qj8zxe37kBiRka81pJLhTW2MPn/SWgZtEgpheb6mK5A=' 'sha256-TD1+Sgsuv4DYD4FapKAXlkrlvreuY+ZMQF4WrUucNo0=' 'sha256-TqKhBDSOa/Re2esbe/S4NDqDyNmkgiHDOd9pZ7ojb/o=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-ZUjjIHHYGMPK5ohpRXZZBgJpefBK69et3sSbJd7/fuE=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-eXotCo/mx8zeJj3Vtf19Fx0PDu7pZNvsRoPlwIOSwrE=' 'sha256-jfE1CrGX63nhiZ7VhJcMBPQa94yNNnheANJbSM8eLUA=' 'sha256-lj6RlamF+C+WLBPWt5mCKwigf+cxRkY7UgGTircbNQo=' 'sha256-m4zB7U8JqXEYi2nJtWHWd2BDXSbIW4dZbQegep1iYMU=' 'sha256-myKAorMEjU3reKGiR37Bw1XXL9TORRX2ro+hM/VAZVY=' 'sha256-oQiLC1wa+GtqAuVGvJtz16wTKv8iI2tIQvEUYhkAy08=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-skamLVQDgXyBbuhrrhxOwyP+P2j2av7+RNdu65Z3y2I=' 'sha256-vF+vpMQoNRQWcdgXhwbznCHKF3UqXw+Oqe5Ptn3xYb4=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ=' 'sha256-ysGc2bbueRVOq7XduxfOdvoQ/Wa+gwCixOamR3owFd4=' 'sha256-z9OjHF6Ppt7iIsMfxZSWc3WdPQ1vU4HezDbd1ODkkSM='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>OxyDex — Nocturnal Oximetry Analyzer · v3.10.0</title>
@@ -18232,20 +18232,20 @@ if (window.OxyDex && window.OxyDex.setHooks) window.OxyDex.setHooks({ upVO2categ
     }
 
     // CDI: Cyclic Desaturation Index — SpO2 oscillations crossing mean±2SD per hour
-    var globalMean =
-      spo2.reduce(function (a, b) {
-        return a + b;
-      }, 0) / n;
-    var globalSD = Math.sqrt(
-      spo2.reduce(function (a, b) {
-        return a + (b - globalMean) * (b - globalMean);
-      }, 0) / n
-    );
+    /* §∅ API-sweep triage row oxydex-cdi-mean-over-nulls — the mean and SD reduced over the raw column,
+       so each absent second added 0 to the sum and a full `(0 - mean)^2` to the spread, which moved
+       both thresholds. They are over the MEASURED samples now, through the house helpers, under the
+       same support floor as the windows above; below it the CDI refuses (null), never a 0. The
+       threshold fallbacks below are never read: the crossing loop does not run when `_cdiOK` is false. */
+    var _cdiM = _avgPresent(spo2);
+    var _cdiOK = !!_cdiM && _cdiM.n >= ROLL_MIN_MEASURED;
+    var globalMean = _cdiM && _cdiOK ? _cdiM.mean : 0;
+    var globalSD = _cdiOK ? /** @type {number} */ (_sdPresent(spo2)) : 0;
     var hiThresh = globalMean + 2 * globalSD,
       loThresh = globalMean - 2 * globalSD;
     var cdiCross = 0,
       cdiState = 0;
-    for (var i = 0; i < n; i++) {
+    for (var i = 0; _cdiOK && i < n; i++) {
       /* §∅ · an absent sample is not an excursion. `loThresh` is globalMean − 2·SD, always POSITIVE
          for SpO₂, so `null < loThresh` is ALWAYS TRUE: every null forced the state to −1 and each
          entry bumped `cdiCross`, the CDI's own count — a dropout manufactured cyclical
@@ -18257,7 +18257,7 @@ if (window.OxyDex && window.OxyDex.setHooks) window.OxyDex.setHooks({ upVO2categ
         cdiState = newState;
       }
     }
-    var cdi = durationHr > 0 ? +(cdiCross / durationHr / 2).toFixed(2) : 0; // /2 = full cycles
+    var cdi = !_cdiOK ? null : durationHr > 0 ? +(cdiCross / durationHr / 2).toFixed(2) : 0; // /2 = full cycles
 
     // Post-dip HR response: mean HR change 60s after each nadir
     var postDipDeltas = [];
@@ -19588,7 +19588,8 @@ if (window.OxyDex && window.OxyDex.setHooks) window.OxyDex.setHooks({ upVO2categ
         n.rolling.worst10minSpo2 >= 95 ? 0 : n.rolling.worst10minSpo2 >= 93 ? 2 : n.rolling.worst10minSpo2 >= 90 ? 5 : n.rolling.worst10minSpo2 >= 87 ? 7 : 10,
         n.rolling.worst10minSpo2 + '%'
       );
-    if (n.rolling) push('cdi', 'CDI/hr', n.rolling.cdi, n.rolling.cdi < 3 ? 0 : n.rolling.cdi < 8 ? 2 : n.rolling.cdi < 15 ? 5 : n.rolling.cdi < 25 ? 7 : 10, n.rolling.cdi + '/hr');
+    if (n.rolling && n.rolling.cdi != null)
+      push('cdi', 'CDI/hr', n.rolling.cdi, n.rolling.cdi < 3 ? 0 : n.rolling.cdi < 8 ? 2 : n.rolling.cdi < 15 ? 5 : n.rolling.cdi < 25 ? 7 : 10, n.rolling.cdi + '/hr');
     if (n.oxyCrash)
       push(
         'oxyCrash',
@@ -19789,7 +19790,7 @@ if (window.OxyDex && window.OxyDex.setHooks) window.OxyDex.setHooks({ upVO2categ
         return n.rolling && n.rolling.worst10minSpo2 != null ? 'worst 10-min SpO₂ ' + n.rolling.worst10minSpo2 + '%' : 'worst 10-min SpO₂ unavailable';
       },
       cdi: function () {
-        return n.rolling ? 'CDI ' + n.rolling.cdi + '/hr' : 'CDI unavailable';
+        return n.rolling && n.rolling.cdi != null ? 'CDI ' + n.rolling.cdi + '/hr' : 'CDI unavailable';
       },
       nsi: function () {
         return n.comp && n.comp.nsi != null ? 'NSI ' + n.comp.nsi : 'NSI unavailable';
@@ -30800,7 +30801,7 @@ function nightRowInner(n) {
       )
     );
   if (n.ssi) chipsArr.push(nrChip('SSI', n.ssi.ssi, n.ssi.ssi < 0.5 ? 'g' : n.ssi.ssi < 1.5 ? 'w' : 'r'));
-  if (n.rolling) chipsArr.push(nrChip('CDI', n.rolling.cdi + '/h', n.rolling.cdi < 5 ? 'g' : n.rolling.cdi < 15 ? 'w' : 'r'));
+  if (n.rolling && n.rolling.cdi != null) chipsArr.push(nrChip('CDI', n.rolling.cdi + '/h', n.rolling.cdi < 5 ? 'g' : n.rolling.cdi < 15 ? 'w' : 'r'));
   /* §∅ — `null < 1` is TRUE, so a REFUSED hypoxic load painted the reassuring GREEN band and
      printed the literal text `null`: the same chip a MEASURED 0 renders. `computeHypoxicLoad` nulls
      the member and keeps the object, so `if (n.hypLoad)` cannot stand in for the guard. The em-dash
@@ -36351,6 +36352,20 @@ function matrixTotal(M) {
 function kappaN(M) {
   return { kappa: kappa(M), n: matrixTotal(M) };
 }
+/* A KAPPA THAT NOBODY MEASURED IS NOT A FIGURE (reviewer item 692). `kappa` divides by the total and
+   by 1 - pe with no guard. A zero total gives 0/0. A matrix whose reference and prediction hold one
+   same class gives a chance agreement of 1, so 0/0 again. Each caller that printed the number printed
+   "kappa NaN" beside a population as if it were a result. `kappaRead` names the cause: `kappa` is
+   null with a `reason`, or a finite number with a null reason. `kappa` and `kappaN` keep NaN, since a
+   bundle and a pinned test read them. */
+const KAPPA_NO_EPOCH = 'no scored epoch';
+const KAPPA_ONE_CLASS = 'the reference and the prediction hold one class only, so chance agreement is 1';
+function kappaRead(M) {
+  const n = matrixTotal(M);
+  if (!(n > 0)) return { kappa: null, n, reason: KAPPA_NO_EPOCH };
+  const k = kappa(M);
+  return Number.isFinite(k) ? { kappa: k, n, reason: null } : { kappa: null, n, reason: KAPPA_ONE_CLASS };
+}
 function sumMatrices(Ms) {
   const K = Ms[0].length,
     S = Array.from({ length: K }, () => new Float64Array(K));
@@ -36368,7 +36383,10 @@ function bootstrapKappa(perNight, B = 1000, seed = 1) {
   const ks = [];
   for (let b = 0; b < B; b++) {
     const pick = perNight.map(() => perNight[Math.floor(rnd() * perNight.length)]);
-    ks.push(kappa(sumMatrices(pick)));
+    /* A resample that drew no scored epoch has no kappa. A NaN in a numeric sort leaves the order
+       undefined, so it would move both quantiles; the resample is left out (reviewer item 692). */
+    const k = kappa(sumMatrices(pick));
+    if (Number.isFinite(k)) ks.push(k);
   }
   ks.sort((a, b) => a - b);
   return [quantile(ks, 0.025), quantile(ks, 0.975)];
@@ -36550,7 +36568,7 @@ function harmonizeSpo2Covered(d, avgS = 8) {
    phase 1) leaves `export function` in place (a syntax error inside the module wrapper) and rewrites
    `export const X =` into `__exports.X =`, which removes the local binding every later reference needs. Plain declarations + this list keep node, tests and the
    bundle on one file. */
-__exports.isLabel = isLabel; __exports.bandPower = bandPower; __exports.withContext = withContext; __exports.blockLayout = blockLayout; __exports.nightFeatures = nightFeatures; __exports.makeBins = makeBins; __exports.binMatrix = binMatrix; __exports.fitGBDT = fitGBDT; __exports.predictProba = predictProba; __exports.transitions = transitions; __exports.viterbi = viterbi; __exports.hsmmFit = hsmmFit; __exports.hsmmViterbi = hsmmViterbi; __exports.confusion = confusion; __exports.kappa = kappa; __exports.kappaN = kappaN; __exports.matrixTotal = matrixTotal; __exports.meanN = meanN; __exports.sumMatrices = sumMatrices; __exports.bootstrapKappa = bootstrapKappa; __exports.formulaBasis = formulaBasis; __exports.fitSoftmax = fitSoftmax; __exports.softmaxProba = softmaxProba; __exports.harmonizeSpo2 = harmonizeSpo2; __exports.harmonizeSpo2Covered = harmonizeSpo2Covered; __exports.EPOCH_S = EPOCH_S; __exports.STAGES = STAGES; __exports.STAGE_INDEX = STAGE_INDEX; __exports.MOTION_BIT_G = MOTION_BIT_G; __exports.BLOCKS = BLOCKS; __exports.CONTEXT_EPOCHS = CONTEXT_EPOCHS; __exports.FORMULA_TERMS = FORMULA_TERMS; __exports.ECG_SCALES = ECG_SCALES; __exports.resample2Hz = resample2Hz; __exports.peakHz = peakHz; __exports.coherence = coherence; __exports.dfaAlpha1 = dfaAlpha1;
+__exports.isLabel = isLabel; __exports.bandPower = bandPower; __exports.withContext = withContext; __exports.blockLayout = blockLayout; __exports.nightFeatures = nightFeatures; __exports.makeBins = makeBins; __exports.binMatrix = binMatrix; __exports.fitGBDT = fitGBDT; __exports.predictProba = predictProba; __exports.transitions = transitions; __exports.viterbi = viterbi; __exports.hsmmFit = hsmmFit; __exports.hsmmViterbi = hsmmViterbi; __exports.confusion = confusion; __exports.kappa = kappa; __exports.kappaN = kappaN; __exports.kappaRead = kappaRead; __exports.matrixTotal = matrixTotal; __exports.meanN = meanN; __exports.sumMatrices = sumMatrices; __exports.bootstrapKappa = bootstrapKappa; __exports.formulaBasis = formulaBasis; __exports.fitSoftmax = fitSoftmax; __exports.softmaxProba = softmaxProba; __exports.harmonizeSpo2 = harmonizeSpo2; __exports.harmonizeSpo2Covered = harmonizeSpo2Covered; __exports.EPOCH_S = EPOCH_S; __exports.STAGES = STAGES; __exports.STAGE_INDEX = STAGE_INDEX; __exports.MOTION_BIT_G = MOTION_BIT_G; __exports.BLOCKS = BLOCKS; __exports.CONTEXT_EPOCHS = CONTEXT_EPOCHS; __exports.FORMULA_TERMS = FORMULA_TERMS; __exports.ECG_SCALES = ECG_SCALES; __exports.resample2Hz = resample2Hz; __exports.peakHz = peakHz; __exports.coherence = coherence; __exports.dfaAlpha1 = dfaAlpha1;
 
 });})();</script>
 <script data-inline-src="tools/seqnet-infer.mjs">(function(){var __M=(globalThis.__dexEsm=globalThis.__dexEsm||(function(){var reg={},cache={};function require(n){if(Object.prototype.hasOwnProperty.call(cache,n))return cache[n];var f=reg[n];if(!f)throw new Error('ESM bundle: module not found: '+n);var ex={};cache[n]=ex;f(require,ex);return ex;}return{define:function(n,f){reg[n]=f;},require:require};})());__M.define("tools/seqnet-infer.mjs",function(__require,__exports){
@@ -36573,6 +36591,12 @@ __exports.isLabel = isLabel; __exports.bandPower = bandPower; __exports.withCont
  *   with eps 1e-5, exact (erf) GELU, GRU gate order (r, z, n) with n = tanh(W_in x + b_in + r ⊙ (W_hn h + b_hn)),
  *   h' = (1 − z) ⊙ n + z ⊙ h; the backward direction runs the sequence reversed and is concatenated after
  *   the forward half. Dropout is identity (eval mode).
+ *
+ * THREE REFUSALS (reviewer item 685). `loadWeights` refuses a file that is not `tepna-seqnet/1`, a layer
+ * whose data does not fill its shape, and a value that is not a finite number: a JSON `null` loaded as 0
+ * before. `seqnetForward` refuses an input value and a posterior that is not a finite number, and names
+ * the epoch. `viterbi` refuses a posterior that is not a probability: its search starts at class 0, so a
+ * NaN row gave class 0 (wake) for every epoch of the night.
  */
 
 /** Exact erf (W. J. Cody's rational approximation, |err| < 1e-15), so GELU matches torch's erf GELU. */
@@ -36628,10 +36652,36 @@ function erf(x) {
 const gelu = (x) => 0.5 * x * (1 + erf(x / Math.SQRT2));
 const sigmoid = (x) => 1 / (1 + Math.exp(-x));
 
-/** Parse the exported JSON into typed arrays keyed by state_dict name. */
+/** The value count that a layer's shape asks for. A shape that is not a list of whole positive sizes is a refusal. */
+function shapeCount(shape, where) {
+  if (!Array.isArray(shape)) throw new Error(`${where} has no shape list`);
+  let count = 1;
+  for (const d of shape) {
+    if (!Number.isInteger(d) || d < 1) throw new Error(`${where} has the size ${d} in its shape, which is not a whole positive number`);
+    count *= d;
+  }
+  return count;
+}
+
+/**
+ * Parse the exported `tepna-seqnet/1` JSON into typed arrays keyed by state_dict name. The checks are
+ * those of `loadMembers`: the format, the data length against the shape, and each value. The value is
+ * read BEFORE the float32 cast (a `null` casts to 0) and after it (1e39 casts to Infinity).
+ */
 function loadWeights(json) {
+  if (!json || json.format !== 'tepna-seqnet/1') throw new Error('not a tepna-seqnet/1 file');
+  const layers = json.layers && typeof json.layers === 'object' ? Object.entries(json.layers) : [];
+  if (!layers.length) throw new Error('the weights file holds no layers');
   const w = {};
-  for (const [name, { shape, data }] of Object.entries(json.layers)) w[name] = { shape, data: Float32Array.from(data) };
+  for (const [name, layer] of layers) {
+    const shape = layer && layer.shape;
+    const count = shapeCount(shape, `layer ${name}`);
+    const src = layer.data;
+    if (!Array.isArray(src) || src.length !== count) throw new Error(`layer ${name} holds ${Array.isArray(src) ? src.length : 'no'} values, and its shape asks for ${count}`);
+    const data = Float32Array.from(src);
+    for (let i = 0; i < count; i++) if (typeof src[i] !== 'number' || !Number.isFinite(data[i])) throw new Error(`layer ${name} holds a value that is not a finite number at ${i}`);
+    w[name] = { shape, data };
+  }
   return { arch: json.arch, meta: json.meta, w };
 }
 
@@ -36704,7 +36754,7 @@ function loadMembers(json) {
   return json.members.map((m, mi) => {
     const w = {};
     for (const [name, { shape, b64 }] of Object.entries(m.layers || {})) {
-      const count = shape.reduce((a, b) => a * b, 1);
+      const count = shapeCount(shape, `member ${mi} layer ${name}`);
       const data = bytesToFloats(b64ToBytes(b64), json.storage, count);
       for (let i = 0; i < count; i++) if (!Number.isFinite(data[i])) throw new Error(`member ${mi} layer ${name} holds a value that is not a finite number`);
       w[name] = { shape, data };
@@ -36838,6 +36888,7 @@ function seqnetForward(model, X, T, opts = {}) {
     eps = arch.gn_eps;
   const kin = w['stem.weight'].shape[1];
   if (X.length !== T * kin) throw new Error(`seqnetForward: X has ${X.length} values, expected T·kin = ${T}·${kin}`);
+  for (let i = 0; i < X.length; i++) if (!Number.isFinite(X[i])) throw new Error(`seqnetForward: the input of epoch ${Math.floor(i / kin)} holds a value that is not a finite number`);
   let h = conv1x1(X, T, kin, w['stem.weight'].data, w['stem.bias'].data, C);
   const taps = { stem: opts.taps ? Float32Array.from(h) : null };
   arch.dilations.forEach((d, i) => {
@@ -36863,6 +36914,9 @@ function seqnetForward(model, X, T, opts = {}) {
       proba[t * K + c] = e;
       s += e;
     }
+    /* A logit that is NaN or +Infinity makes `s` NaN. A NaN posterior has no largest class, so each reader's
+       search would keep its start class: the refusal here is the one place that all readers share. */
+    if (!Number.isFinite(s) || !(s > 0)) throw new Error(`seqnetForward: the posterior of epoch ${t} is not a finite number`);
     for (let c = 0; c < K; c++) proba[t * K + c] /= s;
   }
   return { logits, proba, hidden, T, K, taps };
@@ -36879,8 +36933,18 @@ function foldOf(cohort, nid, groupSubjects) {
   return h % 5;
 }
 
-/** HMM Viterbi exactly as seqnet.py: D = log(P + 1e-9) − logPrior, D[0] += logPrior, then max-product with logT. */
+/**
+ * HMM Viterbi exactly as seqnet.py: D = log(P + 1e-9) − logPrior, D[0] += logPrior, then max-product with logT.
+ *
+ * THE FIRST EPOCH'S TWO PRIOR TERMS ARE THE MODEL, NOT A SLIP (reviewer item 685, F1). The emission is the
+ * scaled likelihood P/prior, and the start distribution is the prior, so their logs cancel at epoch 0 only.
+ * The line keeps both terms so the arithmetic stays that of seqnet.py bit for bit.
+ *
+ * A posterior that is not a probability is a refusal. Each search below starts at class 0 and a NaN is
+ * larger than nothing, so a NaN row returned class 0 for every epoch.
+ */
 function viterbi(P, T, K, logT, logPrior) {
+  for (let i = 0; i < T * K; i++) if (!(P[i] >= 0) || !Number.isFinite(P[i])) throw new Error(`viterbi: the posterior of epoch ${Math.floor(i / K)} holds ${P[i]}, which is not a probability`);
   const D = new Float64Array(T * K),
     B = new Int32Array(T * K);
   for (let c = 0; c < K; c++) D[c] = Math.log(P[c] + 1e-9) - logPrior[c] + logPrior[c];
