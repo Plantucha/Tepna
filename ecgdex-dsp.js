@@ -4139,6 +4139,10 @@
       /* sample index of each KEPT beat, same frame — the only way to place a clock seam (a SAMPLE
          index, `rec.clockResyncs[].idx`) on the beat axis after the filter has thinned it. */
       nnPeak = [],
+      /* FRACTIONAL refined sample index of each KEPT beat, same frame (API-sweep triage row
+         ecgdex-crc-refidx-frame). `refIdx` indexes the UNFILTERED peaks, and
+         `cardiorespCoupling` reads its k-th entry as the sample of kept beat k, so it gets this twin. */
+      nnRef = [],
       /* R AMPLITUDE of each KEPT beat, same frame: the band-passed trace AT the peak sample. The
          stage formula's `ecg.` block reads it as one of its 31 series, and the unit never matters,
          because every block column is scaled by the night's own median and quartile range
@@ -4168,6 +4172,7 @@
         nnCorr.push(nnRes.corrected[i] ? 1 : 0);
         nnSqi.push(Number.isFinite(sqi[i]) ? sqi[i] : null);
         nnPeak.push(peaks[i]);
+        nnRef.push(refIdx[i]);
         nnAmp.push(bp[peaks[i]]);
         nnConf.push(Number.isFinite(c) ? +c.toFixed(3) : 1);
         // straddled a dropout in the source frame, OR the filter dropped a beat between this one and
@@ -4881,7 +4886,7 @@
 
     // Cardiorespiratory coupling (EDR ⟷ RR) — RSA efficiency · CRC PLV · coupling strength.
     // Zero new sensors: EDR comes from the same ECG. Per-epoch PLV cross-references CVHR.
-    const crc = cardiorespCoupling(nn, tt, int16, refIdx, fs, spec.respRate, epochs);
+    const crc = cardiorespCoupling(nn, tt, int16, nnRef, fs, spec.respRate, epochs);
     if (crc && crc.epochCRC.length && cvhr.events.length) {
       const surgeMin = cvhr.events.map((e) => e.sec / 60);
       const sIn = [],
