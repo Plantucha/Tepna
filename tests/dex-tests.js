@@ -171803,6 +171803,118 @@
       }
     });
 
+    /* ∅ AN EVENT ON A SESSION WITH NO ANCHOR HAS NO SESSION OFFSET. API sweep, 2026-12-13 —
+       cpapdex-dsp.js `eveEvents`. `tMs - null` coerces the anchor to 0, so the session offset read
+       the absolute epoch in seconds (about 56 years into the session). */
+    group('CPAPDex ∅ — an EVE event on an unanchored session has no session offset', 'cpapdex-dsp · eveEvents · absence', function (T) {
+      var C = env.CpapDsp || env.CPAPDex;
+      if (!C || typeof C.eveEvents !== 'function') {
+        T.skip('the CPAPDex DSP executes in this lane', 'env.CpapDsp absent');
+        return;
+      }
+      var T0 = Date.UTC(2026, 5, 12, 22, 0, 0);
+      var ann = [{ class: 'Obstructive Apnea', tMs: T0 + 60000, durSec: 12 }];
+      var noAnchor = C.eveEvents(ann, null);
+      T.eq('ANTI-VACUITY · the event survives the class map', noAnchor.length, 1);
+      T.eq('a null session anchor gives no session offset, never the epoch in seconds', noAnchor[0] && noAnchor[0].timeSec, null);
+      T.eq('…and the absolute stamp stays on the event', noAnchor[0] && noAnchor[0].tMs, T0 + 60000);
+      var undefAnchor = C.eveEvents(ann, undefined);
+      T.eq('an undefined anchor answers the same absence', undefAnchor[0] && undefAnchor[0].timeSec, null);
+      var withOnset = C.eveEvents([{ class: 'Hypopnea', tMs: T0 + 60000, onsetSec: 60, durSec: 10 }], null);
+      T.eq('a finite onset stays the session offset when the anchor is absent', withOnset[0] && withOnset[0].timeSec, 60);
+      // CONTROL · a finite anchor keeps the measured offset.
+      var anchored = C.eveEvents(ann, T0);
+      T.eq('CONTROL · a finite anchor gives the measured offset', anchored[0] && anchored[0].timeSec, 60);
+    });
+
+    /* ∅ A VENTILATION LANE OF ONLY NON-FINITE CELLS MEASURED NOTHING. API sweep, 2026-12-13 —
+       cpapdex-dsp.js `buildSessionFromEdf` ventilation block and the `nightMetrics` pool. The RR, TV
+       and MV mask-on slices kept every cell, so an all-NaN lane passed the `.length` guard and the
+       median, spread and stability read NaN, a number-typed sentinel, at the session and the night. */
+    group('CPAPDex ∅ — a ventilation lane of only non-finite cells publishes null and names the lane', 'cpapdex-dsp · ventilation · §∅ · known-answer', function (T) {
+      var C = env.CpapDsp || env.CPAPDex;
+      if (!C || typeof C.buildSessionFromEdf !== 'function' || typeof C.nightMetrics !== 'function') {
+        T.skip('the CPAPDex DSP executes in this lane', 'env.CpapDsp absent');
+        return;
+      }
+      var T0 = Date.UTC(2026, 5, 12, 22, 0, 0);
+      var sig = function (arr, dim) {
+        return { data: Float32Array.from(arr), fs: 0.5, dim: dim || '', calibrated: true, _scale: 1, physMin: null, physMax: null, _spr: 30 };
+      };
+      var fill = function (v) {
+        return Array.from({ length: 300 }, function (_z, i) {
+          return typeof v === 'function' ? v(i) : v;
+        });
+      };
+      var mk = function (rr, tv, mv) {
+        var signals = { 'Press.2s': sig(fill(10), 'cmH2O'), 'RespRate.2s': sig(rr), 'TidVol.2s': sig(tv), 'MinVent.2s': sig(mv) };
+        return C.buildSessionFromEdf({ PLD: { clock: { t0Ms: T0 }, recordsRead: 10, recDurSec: 60, numRecords: 10, truncated: false, signals: signals } }, { fname: 'V1' });
+      };
+      var s = mk(fill(NaN), fill(NaN), fill(NaN));
+      var m = (s && s.metrics) || {};
+      T.ok('ANTI-VACUITY · the session has mask-on therapy', s && s.usageHours > 0, 'usageHours=' + (s && s.usageHours));
+      T.eq('the respiratory-rate median is null, not NaN', m.respRateMedian, null);
+      T.eq('the respiratory-rate spread is null, not NaN', m.respRateRange, null);
+      T.eq('the tidal-volume median is null, not NaN', m.tidVolMedian, null);
+      T.eq('the minute-ventilation median is null, not NaN', m.minVentMedian, null);
+      T.eq('the minute-ventilation stability is null, not NaN', m.minVentStability, null);
+      T.eq('the respiratory-rate lane is named', m.respRateReason, 'resp-rate-lane-no-finite-sample');
+      T.eq('the tidal-volume lane is named', m.tidVolReason, 'tidal-volume-lane-no-finite-sample');
+      T.eq('the minute-ventilation lane is named', m.minVentReason, 'minute-vent-lane-no-finite-sample');
+      var n = C.nightMetrics([s]) || {};
+      T.eq('the night respiratory-rate median is null, not NaN', n.respRateMedian, null);
+      T.eq('the night respiratory-rate spread is null, not NaN', n.respRateRange, null);
+      T.eq('the night tidal-volume median is null, not NaN', n.tidVolMedian, null);
+      T.eq('the night minute-ventilation median is null, not NaN', n.minVentMedian, null);
+      T.eq('the night minute-ventilation stability is null, not NaN', n.minVentStability, null);
+      // CONTROL · a lane with some finite cells keeps the values of those cells, and adds no reason key.
+      var part = mk(
+        fill(function (i) {
+          return i % 2 ? NaN : 15;
+        }),
+        fill(0.5),
+        fill(7.5)
+      );
+      var pm = (part && part.metrics) || {};
+      T.eq('CONTROL · a partly finite lane reads its finite cells', pm.respRateMedian, 15);
+      T.eq('CONTROL · a finite lane keeps its median', pm.tidVolMedian, 0.5);
+      T.eq('CONTROL · and its stability', pm.minVentStability, 0);
+      T.ok('CONTROL · a measured lane adds no reason key', !('respRateReason' in pm) && !('tidVolReason' in pm) && !('minVentReason' in pm), 'keys=' + Object.keys(pm).join(','));
+    });
+
+    /* ∅ A FINE LAG NO WINDOW SCORED IS ABSENT, NEVER 0 s. API sweep, 2026-12-13 — cpapdex-cross.js
+       `_fineLag` / `compareChannel`. A flat live channel has no variance at any lag, so every lag scores
+       -Infinity and no lag is ever determined. The comparator still pairs on the measured header clock,
+       so the pair compares; the fine lag it never found reads null beside a named reason. */
+    group('CPAPDex ∅ — a fine lag that no window scored is absent, not 0 s', 'cpapdex-cross · compareChannel · fine-lag · absence', function (T) {
+      var CX = env.CPAPCross;
+      if (!CX || typeof CX.compareChannel !== 'function') {
+        T.skip('env.CPAPCross.compareChannel available', 'cpapdex-cross not wired in this lane');
+        return;
+      }
+      var n = 600,
+        A = [],
+        B = [],
+        W = [];
+      for (var i = 0; i < n; i++) {
+        A.push(0.5);
+        B.push(0.4);
+        W.push(Math.sin(i / 9) + 0.3 * Math.sin(i / 3));
+      }
+      var r = CX.compareChannel({ t0Ms: 1000000, fs: 25, values: A }, { t0Ms: 1000000, fs: 25, values: B });
+      T.ok('ANTI-VACUITY · the flat pair still compares on the header clock', r.ok === true, 'ok=' + r.ok + ' reason=' + r.reason);
+      T.eq('no lag scored, so the applied fine lag is absent, not 0 s', r.appliedLagSec, null);
+      T.ok('…and the absence carries a named reason', typeof r.appliedLagReason === 'string' && /no lag/.test(r.appliedLagReason), 'reason=' + r.appliedLagReason);
+      T.eq('the header clock offset stays the measured finding', r.clockOffsetSec, 0);
+      T.eq('the applied alignment is the header clock alone, with no fabricated fine lag added', r.alignmentOffsetSec, r.clockOffsetSec);
+      T.ok('the pairing still covers the clock-aligned overlap', r.ok && r.divergence && r.divergence.pairedSamples === n, 'paired=' + (r.divergence && r.divergence.pairedSamples));
+      // CONTROL · a varying pair with a planted +3-sample lag recovers it and emits no reason key.
+      var Wl = W.slice(3).concat([0, 0, 0]);
+      var g = CX.compareChannel({ t0Ms: 1000000, fs: 25, values: Wl }, { t0Ms: 1000000, fs: 25, values: W });
+      T.ok('CONTROL · a varying pair still determines its fine lag', g.ok === true && typeof g.appliedLagSec === 'number' && Math.abs(g.appliedLagSec - 3 / 25) < 1e-9, 'lag=' + g.appliedLagSec);
+      T.ok('CONTROL · a determined lag adds no reason key', g.ok === true && !('appliedLagReason' in g), 'keys=' + Object.keys(g).join(','));
+    });
+
     /* Selection already happened at declaration time (see group() above) — a group that
        was not selected never RAN, so here we only drop its placeholder from the report.
        `totalGroups` stays the full declaration count, so "N of 134" is still honest. */
