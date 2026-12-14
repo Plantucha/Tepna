@@ -171693,6 +171693,116 @@
       T.eq('CONTROL · one disagreement in two compared epochs is 50 %', split.flaggedPct, 50);
     });
 
+    /* API sweep, 2026-12-13 — integrator-dsp.js `readDetectorStability` and the `hrAgreement` stability
+       map. The global `isFinite` reads null as 0, so a stability block whose slope is explicitly null
+       passed the guard that says the slope IS the verdict, and the node entered the stability map with
+       no slope. */
+    group('Integrator detector stability — an explicitly null slope is no verdict', 'integrator-dsp · cross-node · detector-stability · absence · §∅', function (T) {
+      var I = env.IntegratorDSP;
+      if (!I || typeof I.readDetectorStability !== 'function') {
+        T.skip('IntegratorDSP.readDetectorStability available', 'not loaded');
+        return;
+      }
+      T.eq('a stability block whose slope is null reads null, not a verdict', I.readDetectorStability({ node: 'PpgDex', validation: { stability: { slope: null, noise: 'white' } } }), null);
+      var ctl = I.readDetectorStability({ node: 'PpgDex', validation: { stability: { slope: -1.01, noise: 'white' } } });
+      T.eq('CONTROL · a measured slope still reads', ctl && ctl.slope, -1.01);
+      if (typeof I.hrAgreement !== 'function') {
+        T.skip('IntegratorDSP.hrAgreement available', 'not loaded');
+        return;
+      }
+      var mk = function (node, base) {
+        var eps = [];
+        for (var i = 0; i < 40; i++) eps.push({ tMs: 1e12 + i * 300000, hr: base, beats: 300 });
+        return { node: node, epochs: eps };
+      };
+      var carried = mk('PpgDex', 55);
+      carried.stability = { node: 'PpgDex', slope: null, noise: 'white' };
+      var ag = I.hrAgreement([carried, mk('ECGDex', 55), mk('OxyDex', 55)]);
+      T.ok('the agreement ran', !!ag && ag.ok === true, JSON.stringify(ag && ag.reason));
+      T.eq('a carried stability with a null slope is ABSENT from the stability map', ag.stability.PpgDex, undefined);
+      var inExport = mk('PpgDex', 55);
+      inExport.validation = { stability: { slope: null, noise: 'white' } };
+      T.eq('…and so is one read off the export with a null slope', I.hrAgreement([inExport, mk('ECGDex', 55), mk('OxyDex', 55)]).stability.PpgDex, undefined);
+      var good = mk('PpgDex', 55);
+      good.stability = ctl;
+      T.eq('CONTROL · a measured slope still enters the map', I.hrAgreement([good, mk('ECGDex', 55), mk('OxyDex', 55)]).stability.PpgDex.slope, -1.01);
+    });
+
+    /* API sweep, 2026-12-13 — integrator-dsp.js `arrivalPairOffsets`, the usable-clock filter. The global
+       `isFinite` reads null as 0, so a device that never measured its (host - counter) offset was a
+       usable clock, and its null offset entered `ca - cb` as 0. */
+    group('Integrator pair offsets refuse a clock whose offset was never measured', 'integrator-dsp · arrival-offsets · absence · §∅', function (T) {
+      var I = env.IntegratorDSP;
+      T.ok('arrivalPairOffsets is reachable', !!(I && typeof I.arrivalPairOffsets === 'function'));
+      if (!(I && typeof I.arrivalPairOffsets === 'function')) return;
+      var dev = function (name, off) {
+        return { device: name, ok: true, independent: true, plausibleCrystal: true, deviceDrawn: false, drawnShare: 0.01, ppm: -20, offsetMs: off, spanSec: 3600, offsetMadMs: 12 };
+      };
+      var ctl = I.arrivalPairOffsets([dev('Polar H10', 100), dev('Polar VeritySense', 300)]);
+      T.eq('CONTROL · two measured offsets pair', ctl.ok && ctl.pairs[0].offsetMs, -200);
+      var r = I.arrivalPairOffsets([dev('Polar H10', 100), dev('Polar VeritySense', null)]);
+      T.eq('a device whose offsetMs is null is not a usable clock, so no pair is published', r.ok, false);
+      T.eq('…it is counted out of the usable clocks', r.usable, 1);
+      T.eq('…no pair offset stands on the unmeasured side', r.pairs, undefined);
+      T.eq(
+        '…and the device is named on the refused list',
+        (r.refused || [])
+          .map(function (x) {
+            return x.device;
+          })
+          .join(','),
+        'Polar VeritySense'
+      );
+    });
+
+    /* API sweep, 2026-12-13 — integrator-dsp.js `runFusion`, the all-node intersection. When a dated
+       record never declared its end the intersection is never computed, yet `intersectionMin` and
+       `intersectionSegments` published 0, a measured "no shared minute", beside the end-unknown list. */
+    group('Integrator all-node intersection is unknown, not 0, when it was never computed', 'integrator-dsp · absence · §∅ · end-unknown · one-node', function (T) {
+      var A = env.adaptEnvelopeNode,
+        I = env.IntegratorDSP;
+      if (typeof A !== 'function' || !I || typeof I.runFusion !== 'function') {
+        T.skip('adaptEnvelopeNode + IntegratorDSP.runFusion available', 'not wired in this lane');
+        return;
+      }
+      var D1 = Date.UTC(2026, 4, 1, 22, 0, 0);
+      var ecg = A(
+        {
+          schema: { node: 'ECGDex' },
+          recording: { startEpochMs: D1, durationMin: 480 },
+          quality: { analyzablePct: 95 },
+          hrv: { time: { rmssd: 40, sdnn: 58 } },
+          ganglior_events: [{ t: '22:00:10', tMs: D1 + 10000, impulse: 'x', node: 'ECGDex', conf: 0.8 }]
+        },
+        'ECGDex',
+        'e.json'
+      )[0];
+      var noEnd = A({ schema: { node: 'MotionDex' }, recording: { startEpochMs: D1 }, ganglior_events: [] }, 'MotionDex', 'm.json')[0];
+      var withEnd = A({ schema: { node: 'MotionDex' }, recording: { startEpochMs: D1, durationMin: 480 }, ganglior_events: [] }, 'MotionDex', 'm2.json')[0];
+      var ctl = I.runFusion([withEnd, ecg], {});
+      T.eq('CONTROL · two declared 8 h records share 480 min all-node', ctl.window.intersectionMin, 480);
+      T.eq('CONTROL · …in one stretch', ctl.window.intersectionSegments, 1);
+      var fus = I.runFusion([noEnd, ecg], {});
+      T.eq('the end-unknown record is on its own list', (fus.window.nodesEndUnknown || []).length, 1);
+      T.eq('the all-node minutes are null, never a measured 0', fus.window.intersectionMin, null);
+      T.eq('…and so is the stretch count', fus.window.intersectionSegments, null);
+      /* The same refusal for the other uncomputed case: one dated node has no other node to intersect. */
+      var solo = I.runFusion([ecg], {});
+      T.eq('one dated node: the all-node minutes are null, never a measured 0', solo.window.intersectionMin, null);
+      T.eq('…and so is the stretch count', solo.window.intersectionSegments, null);
+      var later = A({ schema: { node: 'MotionDex' }, recording: { startEpochMs: D1 + 86400000, durationMin: 480 }, ganglior_events: [] }, 'MotionDex', 'm3.json')[0];
+      var apart = I.runFusion([later, ecg], {});
+      T.eq('CONTROL · two declared records a day apart share a measured 0 min', apart.window.intersectionMin, 0);
+      T.eq('CONTROL · …in no stretch', apart.window.intersectionSegments, 0);
+      if (typeof I.buildFusionExport === 'function') {
+        var xp = I.buildFusionExport([noEnd, ecg], fus);
+        T.eq('the export carries the null minutes', xp.window.intersectionMin, null);
+        T.eq('…and the null stretch count', xp.window.intersectionSegments, null);
+      } else {
+        T.skip('IntegratorDSP.buildFusionExport reachable', 'not wired in this lane');
+      }
+    });
+
     /* Selection already happened at declaration time (see group() above) — a group that
        was not selected never RAN, so here we only drop its placeholder from the report.
        `totalGroups` stays the full declaration count, so "N of 134" is still honest. */
