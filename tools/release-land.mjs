@@ -381,7 +381,17 @@ export function mergeVerdict(view, idleMin, graceMin, heldMin = 0) {
  * holds the two reader pages whose relative links (sibling bundles, screenshots, licence CSS) break
  * when a page is downloaded alone. Every byte comes from the MERGE sha, so the files match the tag. */
 export const OFFLINE_DOCS = ['How to Collect Data.html', 'Why This Exists.html'];
-export const OFFLINE_DOC_ASSETS = ['how-to-collect/', 'licensing/dex-license.css'];
+export const OFFLINE_DOC_ASSETS = ['how-to-collect/', 'licensing/dex-license.css', 'dex-badges.css'];
+/* The owner opened the v3.11.0 zip and found dead links (Kestrel, board 15670). Every app links its
+   `<App> Reference.html` guide and `index.html`, and the zip carried neither. It carried no LICENSE or
+   NOTICE either. Each guide is a top-level `docs/` page named for its app, so the layout reads them
+   off the tree: a new guide joins the zip with no edit here. */
+export const OFFLINE_GUIDE_RE = /^docs\/[^/]+ Reference\.html$/;
+export const OFFLINE_ROOT_FILES = ['LICENSE', 'NOTICE'];
+/* A zipped reader page links site pages that the zip does not carry (`Science.html` links twelve
+   papers). An ANCHOR to one of them points at the published page instead, in the site's canonical
+   form. Nothing else rewrites: a stylesheet, script or image the zip lacks stays a dead link. */
+export const OFFLINE_SITE = 'https://tepna.net/';
 
 /** GitHub rewrites a space in an asset name to a dot; name it ourselves so the URL is predictable. */
 export function assetName(path) {
@@ -397,15 +407,163 @@ export function bundleAssets(bundles, orchestrators) {
   if (!out.length) throw new Error('no bundles to attach — the fleet list read empty');
   return out;
 }
-/** Zip layout: bundles at the root, docs pages and their assets beside them (the paths they link). */
+/** Zip layout: bundles at the root, docs pages, guides and their assets beside them (the paths they link), LICENSE and NOTICE. */
 export function offlineLayout(bundles, docsTree) {
   const files = bundles.map((b) => ({ from: b, to: b }));
   for (const d of OFFLINE_DOCS) files.push({ from: 'docs/' + d, to: d });
   for (const f of docsTree || []) {
     const rel = f.replace(/^docs\//, '');
-    if (OFFLINE_DOC_ASSETS.some((a) => (a.endsWith('/') ? rel.startsWith(a) : rel === a))) files.push({ from: f, to: rel });
+    if (OFFLINE_GUIDE_RE.test(f)) files.push({ from: f, to: rel });
+    else if (OFFLINE_DOC_ASSETS.some((a) => (a.endsWith('/') ? rel.startsWith(a) : rel === a))) files.push({ from: f, to: rel });
   }
+  for (const r of OFFLINE_ROOT_FILES) files.push({ from: r, to: r });
   return files;
+}
+
+/* ── the zip's own links ─────────────────────────────────────────────────────────────────────────
+   Only MARKUP links are read. A script or style body is left out, because an inline module carries
+   `data-inline-src="x.js"` and string literals that look like attributes but load nothing. */
+const SKIP_BLOCK_RE = /<script\b[^>]*>[\s\S]*?<\/script\s*>|<style\b[^>]*>[\s\S]*?<\/style\s*>|<!--[\s\S]*?-->/gi;
+/** Apply `fn` to each markup stretch of `html`, and keep each script, style and comment body verbatim. */
+export function mapMarkup(html, fn) {
+  let out = '',
+    at = 0;
+  for (const m of html.matchAll(SKIP_BLOCK_RE)) {
+    const open = m[0].match(/^<(script|style)\b[^>]*>/i);
+    out += fn(html.slice(at, m.index) + (open ? open[0] : ''));
+    out += open ? m[0].slice(open[0].length) : m[0];
+    at = m.index + m[0].length;
+  }
+  return out + fn(html.slice(at));
+}
+const ATTR_RE = /(?<![\w-])(href|src)\s*=\s*(["'])([^"']*)\2/gi;
+/** The zip path a relative reference names from page `pageTo`, or null when it names nothing in a zip (an external URL, a fragment). */
+export function zipTarget(pageTo, ref) {
+  const u = (ref || '').trim();
+  if (!u || /^(?:[a-z][a-z0-9+.-]*:|#|\/)/i.test(u)) return null;
+  let p = u.replace(/[?#].*$/, '');
+  if (!p) return null;
+  try {
+    p = decodeURIComponent(p);
+  } catch {
+    /* a malformed escape stays as written, so it fails to resolve and reads as dead */
+  }
+  const parts = (pageTo.includes('/') ? pageTo.slice(0, pageTo.lastIndexOf('/') + 1) : '') + p;
+  const out = [];
+  for (const seg of parts.split('/')) {
+    if (seg === '..') {
+      if (!out.length) return '../' + p; // it climbs out of the zip, so no zip entry can answer it
+      out.pop();
+    } else if (seg !== '.' && seg !== '') out.push(seg);
+  }
+  return out.join('/');
+}
+/** Every relative `href`/`src` in `pages` ([{ to, text }]) that names no entry in `have`. */
+export function deadLinks(pages, have) {
+  const dead = [];
+  for (const pg of pages) {
+    mapMarkup(pg.text, (chunk) => {
+      for (const m of chunk.matchAll(ATTR_RE)) {
+        const t = zipTarget(pg.to, m[3]);
+        if (t != null && !have.has(t)) dead.push({ page: pg.to, ref: m[3] });
+      }
+      return chunk;
+    });
+  }
+  return dead;
+}
+/** Point each `<a href>` to a page the zip lacks at that page on the site. Other references keep their dead target. */
+export function siteLinks(pageTo, html, have) {
+  return mapMarkup(html, (chunk) =>
+    chunk.replace(/<a\b[^>]*>/gi, (tag) =>
+      tag.replace(/(?<![\w-])href\s*=\s*(["'])([^"']*)\1/i, (attr, q, ref) => {
+        const t = zipTarget(pageTo, ref);
+        if (t == null || have.has(t) || t.startsWith('../') || !/\.html$/.test(t)) return attr;
+        const frag = (ref.match(/#.*$/) || [''])[0];
+        return `href=${q}${OFFLINE_SITE}${encodeURI(t.replace(/\.html$/, ''))}${frag}${q}`;
+      })
+    )
+  );
+}
+const escHtml = (t) => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+const hrefOf = (to) => encodeURI(to);
+/** The zip's start page. It links only entries of `layout`, so it can carry no dead link of its own. */
+export function offlineIndex(version, layout) {
+  const tos = layout.map((f) => f.to);
+  const apps = tos.filter((t) => /\.html$/.test(t) && !t.includes('/') && !/ Reference\.html$/.test(t) && !OFFLINE_DOCS.includes(t));
+  const guides = tos.filter((t) => / Reference\.html$/.test(t));
+  const guideOf = (app) => guides.find((g) => g === app.replace(/\.html$/, '') + ' Reference.html');
+  const li = (to, label) => `<a href="${hrefOf(to)}">${escHtml(label)}</a>`;
+  const rows = apps
+    .map((a) => {
+      const g = guideOf(a);
+      return `      <li>${li(a, a.replace(/\.html$/, ''))}${g ? ` · ${li(g, 'reference guide')}` : ''}</li>`;
+    })
+    .join('\n');
+  const reading = OFFLINE_DOCS.filter((d) => tos.includes(d))
+    .map((d) => `      <li>${li(d, d.replace(/\.html$/, ''))}</li>`)
+    .join('\n');
+  const legal = OFFLINE_ROOT_FILES.filter((r) => tos.includes(r))
+    .map((r) => `      <li>${li(r, r)}</li>`)
+    .join('\n');
+  const css = tos.includes('licensing/dex-license.css') ? '\n<link rel="stylesheet" href="licensing/dex-license.css">' : '';
+  return `<!DOCTYPE html>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<!-- Copyright 2026 Michal Planicka. Tepna offline start page, written by tools/release-land.mjs. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tepna v${escHtml(version)} — offline</title>${css}
+<style>
+  body { font: 15px/1.55 system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; max-width: 760px; margin: 32px auto; padding: 0 18px; }
+  h1 { font-size: 22px; margin: 0 0 4px; }
+  h2 { font-size: 15px; margin: 26px 0 6px; text-transform: uppercase; letter-spacing: .06em; }
+  ul { margin: 0; padding-left: 20px; }
+  li { margin: 3px 0; }
+</style>
+</head>
+<body>
+<h1>Tepna v${escHtml(version)}</h1>
+<p>Open an app below in your browser. Each app runs from this folder, with no network.</p>
+<h2>Apps</h2>
+<ul>
+${rows}
+</ul>
+<h2>Read first</h2>
+<ul>
+${reading}
+</ul>
+<h2>Licence</h2>
+<ul>
+${legal}
+</ul>
+<div class="dxl-notice">
+  <div class="dxl-k">Intended use &amp; safety</div>
+  <p><b>Tepna</b> computes biometric patterns from your wearable and sensor data to support personal self-quantification. It is <b>not a medical device</b>, does not <b>diagnose, treat, cure, screen for, or prevent</b> any disease or condition, and is <b>not a substitute for professional clinical evaluation</b>. Always consult a qualified healthcare provider about your health. For research and personal use only. 100% local — no data leaves your device.</p>
+</div>
+</body>
+</html>
+`;
+}
+/** The zip's files as bytes: the layout read through `read(from)`, each docs page with its site links, and the start page. */
+export function offlineFiles(version, layout, read) {
+  const have = new Set(layout.map((f) => f.to).concat(['index.html']));
+  const out = layout.map((f) => {
+    const bytes = read(f.from);
+    if (f.from.startsWith('docs/') && /\.html$/.test(f.to)) return { to: f.to, bytes: Buffer.from(siteLinks(f.to, bytes.toString('utf8'), have), 'utf8') };
+    return { to: f.to, bytes };
+  });
+  out.push({ to: 'index.html', bytes: Buffer.from(offlineIndex(version, layout), 'utf8') });
+  return out;
+}
+/** The dead links of a file set from `offlineFiles`, over every HTML page in it. */
+export function offlineDeadLinks(files) {
+  const have = new Set(files.map((f) => f.to));
+  return deadLinks(
+    files.filter((f) => /\.html$/.test(f.to)).map((f) => ({ to: f.to, text: f.bytes.toString('utf8') })),
+    have
+  );
 }
 /** Asset names still to upload. A name already on the Release is kept, so a resume never re-uploads. */
 export function missingAssets(wanted, have) {
@@ -501,12 +659,16 @@ function log(st, line) {
 
 /* Reads the fleet list from this checkout's builders (the list `build.mjs` and the provenance gate
    own) and the bytes from `sha`. A bundle absent at `sha` refuses rather than shipping a partial set. */
-function attachAssets(st, tag, sha, version) {
+/** The fleet's bundles: the manifest list, then the orchestrators that tools/build.mjs declares. */
+function fleetBundles() {
   const MG = createRequire(import.meta.url)(join(ROOT, 'manifest-gate.js'));
   const orchSrc = readFileSync(join(ROOT, 'tools/build.mjs'), 'utf8').match(/const\s+ORCHESTRATORS\s*=\s*\[([\s\S]*?)\]/);
   const orch = orchSrc ? (orchSrc[1].match(/['"]([^'"]+\.html)['"]/g) || []).map((q) => q.slice(1, -1)) : null;
   if (!orch || !orch.length) throw new Error('could not read ORCHESTRATORS from tools/build.mjs');
-  const bundles = bundleAssets(MG.MANIFEST_BUNDLES, orch);
+  return bundleAssets(MG.MANIFEST_BUNDLES, orch);
+}
+function attachAssets(st, tag, sha, version) {
+  const bundles = fleetBundles();
   const zipName = offlineZipName(version);
   const wanted = bundles.map(assetName).concat([zipName]);
   const view = JSON.parse(must('gh', ['release', 'view', tag, '--json', 'assets'], { cwd: ROOT }));
@@ -533,11 +695,14 @@ function attachAssets(st, tag, sha, version) {
     if (missing.includes(assetName(b))) upload.push(out);
   }
   if (missing.includes(zipName)) {
-    const tree = must('git', ['ls-tree', '-r', '--name-only', sha, '--', 'docs/how-to-collect', 'docs/licensing'], { cwd: ROOT }).split('\n').filter(Boolean);
-    for (const f of offlineLayout(bundles, tree)) {
+    const tree = must('git', ['ls-tree', '-r', '--name-only', sha, '--', 'docs'], { cwd: ROOT }).split('\n').filter(Boolean);
+    const files = offlineFiles(version, offlineLayout(bundles, tree), blob);
+    const dead = offlineDeadLinks(files);
+    if (dead.length) throw new Error(`the offline zip would ship ${dead.length} dead link(s), first ${dead[0].page} → ${dead[0].ref} — refusing it`);
+    for (const f of files) {
       const out = join(zipDir, f.to);
       mkdirSync(dirname(out), { recursive: true });
-      writeFileSync(out, blob(f.from));
+      writeFileSync(out, f.bytes);
     }
     const zipPath = join(dir, zipName);
     rmSync(zipPath, { force: true });
@@ -1072,6 +1237,56 @@ if (process.argv.includes('--selftest') && isCliEntry(import.meta.url)) {
   );
   ok(lay.some((f) => f.to === 'how-to-collect/img/a.png') && lay.some((f) => f.to === 'licensing/dex-license.css'), 'its screenshots and licence CSS keep their relative paths');
   ok(!lay.some((f) => /other\.css|collectX/.test(f.to)), 'CONTROL · a sibling outside the declared assets stays out');
+  // the zip's own links (Kestrel, board 15670): every relative href/src in a zipped page resolves inside the zip
+  {
+    const have = new Set(['OxyDex.html', 'OxyDex Reference.html', 'how-to-collect/img/a.png']);
+    const dl = (to, text) => deadLinks([{ to, text }], have).map((d) => d.ref);
+    ok(dl('OxyDex.html', '<a href="index.html">home</a>').join() === 'index.html', 'a link to a page the zip lacks is dead');
+    ok(dl('OxyDex.html', '<a href="OxyDex%20Reference.html#x">g</a>').length === 0, 'CONTROL · an escaped link to a zipped page resolves');
+    ok(dl('how-to-collect/p.html', '<img src="img/a.png"><img src="../OxyDex.html">').length === 0, 'a link resolves from the page directory');
+    ok(dl('OxyDex.html', '<img src="../x.png">').join() === '../x.png', 'a link that climbs out of the zip is dead');
+    ok(
+      dl('OxyDex.html', '<a href="https://tepna.net/">s</a><a href="#top">t</a><img src="data:image/png;base64,AA"><a href="mailto:a@b">m</a>').length === 0,
+      'CONTROL · an external, fragment or data link is not a zip link'
+    );
+    ok(dl('OxyDex.html', '<script>var s = \'<a href="gone.html">\';</script><!-- <a href="gone.html"> --><style>a{}</style>').length === 0, 'CONTROL · a script, style or comment body loads nothing');
+    ok(dl('OxyDex.html', '<script src="gone.js"></script>').join() === 'gone.js', 'a script tag src is read, though its body is not');
+    const rw = siteLinks('Why This Exists.html', '<a href="Science.html#m">s</a> <a href="OxyDex.html">o</a> <link href="gone.css"> <img src="Science.html">', have);
+    ok(rw.includes('href="https://tepna.net/Science#m"') && rw.includes('href="OxyDex.html"'), 'a dead page anchor points at the site, and a zipped one stays');
+    ok(rw.includes('href="gone.css"') && rw.includes('src="Science.html"'), 'CONTROL · a dead stylesheet or image is never rewritten, so it stays red');
+    ok(siteLinks('a.html', '<a href="Why This Exists.html">w</a>', new Set()).includes('https://tepna.net/Why%20This%20Exists'), 'the site link takes the canonical escaped form');
+  }
+  {
+    const tracked = must('git', ['ls-files', '--', 'docs'], { cwd: ROOT }).split('\n').filter(Boolean);
+    const apps = fleetBundles();
+    const lay = offlineLayout(apps, tracked);
+    const tos = new Set(lay.map((f) => f.to));
+    const guides = lay.filter((f) => / Reference\.html$/.test(f.to));
+    ok(guides.length === tracked.filter((f) => OFFLINE_GUIDE_RE.test(f)).length && guides.length >= 9, `the zip carries every Reference guide (${guides.length})`);
+    ok(tos.has('LICENSE') && tos.has('NOTICE') && tos.has('Data Unifier.html'), 'the zip carries LICENSE, NOTICE and the spaced orchestrator name');
+    const files = offlineFiles('0.0.0', lay, (p) => readFileSync(join(ROOT, p)));
+    ok(
+      files.some((f) => f.to === 'index.html'),
+      'the zip carries a start page at index.html'
+    );
+    const dead = offlineDeadLinks(files);
+    ok(
+      dead.length === 0,
+      `REAL · every relative link in the ${files.filter((f) => /\.html$/.test(f.to)).length} zipped pages resolves inside the zip${
+        dead.length
+          ? ` — dead: ${dead
+              .slice(0, 5)
+              .map((d) => d.page + ' → ' + d.ref)
+              .join('; ')}`
+          : ''
+      }`
+    );
+    const planted = files.map((f) =>
+      f.to === 'OxyDex Reference.html' ? { to: f.to, bytes: Buffer.from(f.bytes.toString('utf8').replace('</body>', '<img src="planted-missing.png"></body>'), 'utf8') } : f
+    );
+    const pd = offlineDeadLinks(planted);
+    ok(pd.length === 1 && pd[0].ref === 'planted-missing.png', 'PLANT · one dead link planted in a real page reds the leg');
+  }
   ok(missingAssets(['a', 'b', 'c'], ['b']).join() === 'a,c', 'only absent assets upload, so a resume never doubles one');
   ok(missingAssets(['a'], ['a']).length === 0, 'a complete Release uploads nothing');
   // transient classification — the measured message, a sibling class, and three controls
