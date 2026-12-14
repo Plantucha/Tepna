@@ -55,7 +55,7 @@ def parse_use_marker(raw) -> int | None:
         return None
     if not (0 <= hour <= 23 and 0 <= minute <= 59 and 0 <= second <= 59):
         return None
-    return calendar.timegm((year, month, day, hour, minute, second, 0, 0, 0))
+    return calendar.timegm((year, month, day, hour, minute, second))  # timegm reads only these six fields
 
 
 def _as_therapy_state(raw) -> TherapyState | None:
