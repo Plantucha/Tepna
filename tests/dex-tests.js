@@ -171415,6 +171415,154 @@
       T.eq('CONTROL · the other composites still publish', noMotion && noMotion.nsiComponents, 1);
     });
 
+    /* API sweep, 2026-12-13 — oxydex-dsp.js computeHypoxicDose. A night with no measured SpO2 second
+       has no dose to rate: the per-hour rate fell back to 0 and read 'Low (<60/hr)', which
+       computeKarvonenZones then scored as a measured hypoxic load. */
+    group('OxyDex hypoxic dose · no measured SpO2 second is no dose', 'oxydex-dsp · hypoxic-dose · hd94 · absence', function (T) {
+      var B = env.OxyDex && env.OxyDex._bare;
+      if (!B || typeof B.computeHypoxicDose !== 'function') {
+        T.skip('OxyDex._bare.computeHypoxicDose exposed', 'not on the bare surface');
+        return;
+      }
+      var mk = function (n, spo2) {
+        var out = [];
+        for (var i = 0; i < n; i++) out.push({ tMs: i * 1000, spo2: spo2, hr: 60, motion: 0 });
+        return out;
+      };
+      var ok = B.computeHypoxicDose(mk(60, 96));
+      T.eq('CONTROL · 60 measured seconds at 96 % ⇒ hd94PerHr 0, Low, nMeasured 60', ok && [ok.hd94PerHr, ok.hd94Label, ok.nMeasured], [0, 'Low (<60/hr)', 60]);
+      var blank = B.computeHypoxicDose(mk(60, null));
+      T.eq('60 rows, every SpO2 cell blank ⇒ no dose object, not hd94PerHr 0 "Low (<60/hr)"', blank, null);
+      var K = B.computeKarvonenZones;
+      if (typeof K === 'function') {
+        var kz = K(null, { rmssd: 2.3 }, { hrRest: 60 }, { rate: 1 }, blank, null, null, 49, 420);
+        T.eq('…so readiness does not score the hypoxic component from it', kz && kz.scores && kz.scores.spo2, null);
+      }
+    });
+
+    /* ∅ A RECORDING WITH NO ANCHOR HAS NO WALL-CLOCK SAMPLE TIME. API sweep, 2026-12-13 —
+       ecgdex-dsp.js `ecgTimingResolve` → `tMsAt`. `t0Ms` stays null when no header stamp parses, and
+       `null + devMs` read as the device milliseconds alone: a plausible instant on the 1970 origin. */
+    group('ECGDex ∅ — tMsAt on a recording with no parseable stamp answers null', 'ecgdex-dsp · clock · tMsAt · absence', function (T) {
+      var D = env.ECGDSP;
+      if (!(D && typeof D.parseECG === 'function')) {
+        T.skip('ECGDSP.parseECG available', 'ecgdex-dsp not wired in this lane');
+        return;
+      }
+      var HDR = 'Phone timestamp;sensor timestamp [ns];timestamp [ms];ecg [uV]';
+      var build = function (stamp) {
+        var rows = [HDR],
+          ms = 0;
+        for (var i = 0; i < 3000; i++) {
+          rows.push(stamp + ';0;' + Math.round(ms) + ';' + (100 + (i % 40)));
+          ms += 1000 / 130;
+        }
+        return D.parseECG(rows.join('\n'));
+      };
+      var bad = build('not-a-stamp');
+      T.ok('ANTI-VACUITY · the file still parses to samples', bad && bad.int16 && bad.int16.length > 2000, 'n=' + (bad && bad.int16 && bad.int16.length));
+      T.eq('ANTI-VACUITY · no header stamp parsed, so the anchor is absent', bad && bad.t0Ms, null);
+      T.ok('…and the accessor exists', bad && typeof bad.tMsAt === 'function');
+      T.eq('a sample time with no anchor is null, never a 1970 instant', bad.tMsAt(2000), null);
+      T.eq('…at the first sample too', bad.tMsAt(0), null);
+      // CONTROL · an anchored recording keeps a wall-clock sample time.
+      var good = build('2026-06-17T01:06:17.723');
+      T.ok('CONTROL · an anchored recording has a finite anchor', good && typeof good.t0Ms === 'number' && isFinite(good.t0Ms), 't0Ms=' + (good && good.t0Ms));
+      T.ok('CONTROL · and its sample time sits on that anchor', good && Math.abs(good.tMsAt(0) - good.t0Ms) < 1000, 'tMsAt(0)=' + (good && good.tMsAt(0)));
+    });
+
+    /* ∅ A STAMP THAT IS NOT A NUMBER IS NO STAMP. API sweep, 2026-12-13 — hrvdex-cross.js
+       `crossNightBlock` envelope `t0Of`. The global `isFinite` coerces, so `false`, `''` and `'0'`
+       passed and reached the envelope as a start stamp, where the date read makes them epoch zero. The
+       legacy sort key and the dropped-row census of the same file already test the type. */
+    group('HRVDex ∅ — a row whose stamp is not a number is undated on the envelope arm', 'hrvdex-cross · crossNightBlock · absence', function (T) {
+      var X = env.HRVCross;
+      if (!(X && typeof X.crossNightBlock === 'function' && env.CrossNightEnvelope)) {
+        T.skip('the envelope arm of HRVCross.crossNightBlock', 'HRVCross or CrossNightEnvelope is not loaded in this lane');
+        return;
+      }
+      var T1 = Date.UTC(2026, 5, 1, 7, 0, 0);
+      var row = function (t) {
+        return { _tMs: t, _rmssd: 40, _sdnn: 50, _hr: 60, _beats: 300 };
+      };
+      var blk = X.crossNightBlock([row(false), row(''), row('0'), row(true), row(T1)]);
+      T.ok('ANTI-VACUITY · the envelope arm answered', !!(blk && blk.window && Array.isArray(blk.series)), 'keys=' + (blk ? Object.keys(blk).join(',') : 'none'));
+      var ser = (blk && blk.series) || [];
+      T.eq('every row stays in the population', ser.length, 5);
+      T.eq(
+        'only the numeric stamp is a start stamp',
+        ser.map(function (s) {
+          return s.t0Ms;
+        }),
+        [T1, null, null, null, null]
+      );
+      T.eq('…so four rows are undated, not dated 1970-01-01', blk && blk.window && blk.window.undatedCount, 4);
+      T.ok(
+        'no row carries an epoch-zero date',
+        ser.every(function (s) {
+          return s.date !== '1970-01-01';
+        }),
+        JSON.stringify(
+          ser.map(function (s) {
+            return s.date;
+          })
+        )
+      );
+    });
+
+    /* API sweep, 2026-12-13 — hrvdex-dsp.js hrvBuildNodeExport, the dated set. The global
+       `isFinite(null)` is TRUE, so an outside row carrying `_tMs: null` entered `dated`, sorted first
+       (null coerces to 0) and set `startEpochMs` / `firstTMs`, while the event road and the withheld
+       census (`_hrvStamped`, Number.isFinite) excluded the same row. One predicate for both halves. */
+    group('HRVDex export · a row with a null stamp never sets the recording start', 'hrvdex-dsp · absence · clock · ∅ · null-stamp-dated', function (T) {
+      var H = env.HRVDex;
+      if (!H || typeof H.buildNodeExport !== 'function' || typeof H.compute !== 'function') {
+        T.ok('the HRVDex headless surface is reachable', false, 'HRVDex not co-loaded in this runner — this group examined nothing');
+        return;
+      }
+      var T1 = Date.UTC(2025, 11, 6, 7, 0, 0);
+      var ex = H.buildNodeExport(
+        [
+          { _tMs: null, _rmssd: 40 },
+          { _tMs: T1, _rmssd: 42 }
+        ],
+        {}
+      );
+      var rec = (ex && ex.recording) || {};
+      T.eq('startEpochMs is the stamped row, never the null-stamped one', rec.startEpochMs, T1);
+      T.eq('…and so is firstTMs', rec.firstTMs, T1);
+      T.eq('the null-stamped row is not counted as a dated measurement', rec.measurements, 1);
+      var segs = (rec.coverage && rec.coverage.segments) || [];
+      T.ok('no coverage segment carries a null start', segs.length === 1 && segs[0].startMs === T1, JSON.stringify(segs));
+      var ms = (ex && ex.measurements) || [];
+      var stamps = ms.map(function (m) {
+        return m.tMs;
+      });
+      T.ok('no measurement carries a null stamp', ms.length === 1 && ms[0].tMs === T1, JSON.stringify(stamps));
+      var viaCompute = H.compute([
+        { _tMs: null, _rmssd: 40 },
+        { _tMs: T1, _rmssd: 42 }
+      ]);
+      T.eq('the headless compute() path agrees', viaCompute && viaCompute.recording && viaCompute.recording.startEpochMs, T1);
+      /* The input filter in `_hrvRowsFromInput` is the second site: it decides whether the caller's
+         `rowsDropped` rider still describes the rows. A null-stamped row it keeps would let the rider
+         through, though the dated set below drops that row. */
+      var riderIn = [
+        { _tMs: null, _rmssd: 40 },
+        { _tMs: T1, _rmssd: 42 }
+      ];
+      /** @type {any} */ (riderIn).rowsDropped = { total: 0, short: 0, stamp: 0, fields: 0 };
+      var viaRider = H.compute(riderIn);
+      T.eq(
+        'the input filter drops the null-stamped row, so the caller\u2019s count no longer holds: rowsDropped null',
+        viaRider && viaRider.recording ? viaRider.recording.rowsDropped : 'no export',
+        null
+      );
+      var onlyNull = H.buildNodeExport([{ _tMs: null, _rmssd: 40 }], {});
+      T.eq('CONTROL · a lone null-stamped row gives no recording start', onlyNull.recording.startEpochMs, null);
+      T.eq('CONTROL · …and no dated measurement', onlyNull.recording.measurements, 0);
+    });
+
     /* Selection already happened at declaration time (see group() above) — a group that
        was not selected never RAN, so here we only drop its placeholder from the report.
        `totalGroups` stays the full declaration count, so "N of 134" is still honest. */

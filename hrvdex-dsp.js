@@ -1801,7 +1801,7 @@
     // EARLIEST valid sample). Sorting on a fresh filtered array; does not mutate the caller's rows.
     var dated = (rows || [])
       .filter(function (r) {
-        return r && isFinite(r._tMs);
+        return r && _hrvStamped(r); // Number.isFinite: a null stamp is no stamp (EVC-1, `_hrvStamped`)
       })
       .sort(function (a, b) {
         return a._tMs - b._tMs;
@@ -2001,7 +2001,7 @@
          condition the other two use: a filter that removed a row moved the population under the
          count, and a count that no longer describes its population is `null`, never a 0. */
       var _kept = input.filter(function (r) {
-        return r && isFinite(r._tMs);
+        return r && _hrvStamped(r); // Number.isFinite: a null stamp is no stamp, as at the dated set below
       });
       var _inRider = /** @type {any} */ (input).rowsDropped;
       /** @type {any} */ (_kept).rowsDropped = _kept.length === input.length && _inRider ? _inRider : null;
