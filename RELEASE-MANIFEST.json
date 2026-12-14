@@ -2343,6 +2343,32 @@
         "CPAP-AS11-BLE-WIRE-NOW-2026-09-07-BRIEF.md"
       ],
       "notes": ""
+    },
+    {
+      "version": "3.11.0",
+      "date": "2026-12-14",
+      "bump": "minor",
+      "name": "",
+      "manifestHashes": {
+        "ECGDex": "f902c04875f8",
+        "OxyDex": "11f3e122a124",
+        "PulseDex": "b7281b7b32a3",
+        "GlucoDex": "a953a02d9369",
+        "PpgDex": "7c7c427aae96",
+        "HRVDex": "cc2b7848e17f",
+        "CPAPDex": "2027064fb675",
+        "Integrator": "0811faca9360",
+        "MotionDex": "3ebacd31227d",
+        "EEGDex": "b9f969663cbe"
+      },
+      "briefs": [
+        "PREPRINTS-IMPROVEMENTS-2026-12-05-BRIEF.md",
+        "RESIDUE.md",
+        "PAT-FORENSICS-FIDUCIAL-JITTER-2026-08-28-BRIEF.md",
+        "CPAP-AS11-BLE-WIRE-NOW-2026-09-07-BRIEF.md",
+        "SOLID-NIGHT-2026-09-23-BRIEF.md"
+      ],
+      "notes": ""
     }
   ]
 }
