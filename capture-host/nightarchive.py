@@ -378,24 +378,49 @@ def _mirror_matches(src: str, dst: str, marker: str) -> bool:
 def archive_night(captures_dir: str, night: str, dest: str, marker: str = _MARKER, _copy=shutil.copy2) -> int:
     """Mirror one night's files to `dest/<night>/`, then drop the marker. Idempotent: a file already at the
     destination with the same size is skipped, so a re-run after a partial copy only moves what differs.
-    Returns the number of files actually copied. `_copy` is injectable for tests."""
+    Returns the number of files actually copied. `_copy` is injectable for tests.
+
+    The marker goes down only when the night still reads as this pass read it: the same files, each
+    with the size and mtime it had before its copy. `_grew_since_marker` compares each source's mtime
+    with the marker's, and the marker is made after the loop. So a file appended after its own copy
+    and before the marker carries an mtime OLDER than the marker. The night then reads unchanged, and
+    the mirror keeps the short copy until some other write moves a source past the marker. A night
+    that changed during the pass stays unmarked, and the next cycle offers it again."""
     src = os.path.join(captures_dir, night)
     dst = os.path.join(dest, night)
     os.makedirs(dst, exist_ok=True)
     copied = 0
+    seen: dict[str, tuple[int, int]] = {}
     # `rel_files` (not a top-level listdir): a night is flat today, but the confirmer runs off this same
     # enumeration, so anything this loop declines to copy would otherwise be confirmed as mirrored
     # anyway — the F1 data-loss path. Copying at depth keeps the pair honest without a special case.
     for rel in rel_files(src, marker):
         sp = os.path.join(src, rel)
         dp = os.path.join(dst, rel)
-        if os.path.exists(dp) and os.path.getsize(dp) == os.path.getsize(sp):
+        st = os.stat(sp)
+        seen[rel] = (st.st_size, st.st_mtime_ns)
+        if os.path.exists(dp) and os.path.getsize(dp) == st.st_size:
             continue  # already mirrored, unchanged — resume-safe
         os.makedirs(os.path.dirname(dp), exist_ok=True)
         _copy(sp, dp)
         copied += 1
-    open(os.path.join(src, marker), "w").close()  # mark done so this night is not re-scanned
+    if _signatures(src, marker) == seen:
+        open(os.path.join(src, marker), "w").close()  # mark done so this night is not re-scanned
     return copied
+
+
+def _signatures(night_dir: str, marker: str) -> dict[str, tuple[int, int] | None]:
+    """Each file of the night → `(size, mtime_ns)` now. A file that lists and then cannot be stated
+    reads `None`, which matches no signature a pass recorded, so the night stays unmarked."""
+    out: dict[str, tuple[int, int] | None] = {}
+    for rel in rel_files(night_dir, marker):
+        try:
+            st = os.stat(os.path.join(night_dir, rel))
+        except OSError:
+            out[rel] = None
+        else:
+            out[rel] = (st.st_size, st.st_mtime_ns)
+    return out
 
 
 def mirror_subtree(captures_dir: str, name: str, dest: str, _copy=shutil.copy2) -> int:
