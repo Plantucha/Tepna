@@ -1129,3 +1129,13 @@ def test_a_header_with_no_boxKey_is_a_fingerprint_refusal(night, key, tmp_path):
     p = str(tmp_path / "n.tepna")
     seal.seal_night(night, p, **V.seal_kwargs(key), mutate_header=m)
     assert _python(p, pin=pin)["kind"] == "fingerprint"
+
+
+def test_the_null_spelling_is_no_consent_value_and_refuses_at_seal_time(night, key, tmp_path):
+    """API sweep, 2026-12-13, capture-host/seal.py:98. The four-character string passed the guard and
+    reached the clear header as a JSON string. Only "yes", "no" and None (not asked) are values."""
+    with pytest.raises(seal.SealError, match="consent must be"):
+        seal.seal_night(night, str(tmp_path / "null.tepna"), **V.seal_kwargs(key, consent="null"))
+    p = str(tmp_path / "absent.tepna")
+    seal.seal_night(night, p, **V.seal_kwargs(key, consent=None))
+    assert _python(p)["consent"] is None
