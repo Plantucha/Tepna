@@ -5,7 +5,10 @@
    posteriors — so the only honest check is numerical: every intermediate tap of a seeded random
    SeqNet (ch 16, kin 6, T 40, tests/fixtures/seqnet/) must agree with torch to 1e-4, and the pieces that
    have closed forms (erf, the fold hash, Viterbi on a hand-worked case) are pinned on their own. */
-import { readFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { PARITY, labelsOf, parityVerdict } from '../tools/seqnet-eval.mjs';
@@ -204,6 +207,94 @@ ok(foldOf('shhs', 'shhs1-900004', true) === foldOf('shhs2', 'shhs2-900004', true
     refused = String(e.message);
   }
   ok(/label null at epoch 1/.test(refused), 'a null label is refused by name, never read as wake');
+}
+
+// ── reviewer item 790: the release converter refuses a member whose tensor set is not the network's ──
+{
+  const TOOL = join(HERE, '../tools/klimbat-seqnet-convert.mjs');
+  const CH = 8;
+  const KW = 5;
+  const NK = 4;
+  const names = ['a_x', 'a_y', 'b_z'];
+  const kin = names.length + 1 + 2;
+  const shapes = { 'stem.weight': [CH, kin, 1], 'stem.bias': [CH], 'out.weight': [NK, 2 * CH], 'out.bias': [NK] };
+  for (let i = 0; i < 6; i++) {
+    const p = `blocks.${i}.`;
+    Object.assign(shapes, { [p + 'c1.weight']: [CH, CH, KW], [p + 'c1.bias']: [CH], [p + 'c2.weight']: [CH, CH, 1], [p + 'c2.bias']: [CH], [p + 'n.weight']: [CH], [p + 'n.bias']: [CH] });
+  }
+  for (const d of ['', '_reverse']) {
+    Object.assign(shapes, { ['gru.weight_ih_l0' + d]: [3 * CH, CH], ['gru.weight_hh_l0' + d]: [3 * CH, CH], ['gru.bias_ih_l0' + d]: [3 * CH], ['gru.bias_hh_l0' + d]: [3 * CH] });
+  }
+  const size = (s) => s.reduce((a, b) => a * b, 1);
+  const count = (sh) => Object.values(sh).reduce((a, s) => a + size(s), 0);
+  const sha = (b) => createHash('sha256').update(b).digest('hex');
+  /* A synthetic safetensors file: an 8-byte header length, the JSON header, then the float32 values. */
+  const safetensors = (sh) => {
+    const head = {};
+    const parts = [];
+    let off = 0;
+    for (const [name, s] of Object.entries(sh)) {
+      const b = Buffer.alloc(size(s) * 4);
+      for (let i = 0; i < size(s); i++) b.writeFloatLE(((i % 7) - 3) / 8, i * 4);
+      head[name] = { dtype: 'F32', shape: s, data_offsets: [off, off + b.length] };
+      off += b.length;
+      parts.push(b);
+    }
+    const hj = Buffer.from(JSON.stringify(head));
+    const len = Buffer.alloc(8);
+    len.writeBigUInt64LE(BigInt(hj.length));
+    return Buffer.concat([len, hj, ...parts]);
+  };
+  /* One run of the tool over a synthetic release folder. The manifest states the count OF THE FILE IT
+     DESCRIBES, the reviewer's case: a manifest written from a damaged file agrees with that file. */
+  const run = (sh, { format = 'klimbat-manifest-1', extraFile = false } = {}) => {
+    const dir = mkdtempSync(join(tmpdir(), 'klimbat-convert-'));
+    try {
+      mkdirSync(join(dir, 'm/net'), { recursive: true });
+      const cfg = Buffer.from(
+        JSON.stringify({
+          inputs: names,
+          input_blocks: ['a_', 'b_'],
+          input_block_columns: [[0, 1], [2]],
+          presence_flags: true,
+          classes: ['c0', 'c1', 'c2', 'c3'],
+          fit_corpora: ['synthetic'],
+          class_weight: 'none'
+        })
+      );
+      const w = safetensors(sh);
+      writeFileSync(join(dir, 'm/net/config.json'), cfg);
+      writeFileSync(join(dir, 'm/net/s0.safetensors'), w);
+      if (extraFile) writeFileSync(join(dir, 'm/net/extra.safetensors'), w);
+      const manifest = { format, configs: [{ file: 'm/net/config.json', sha256: sha(cfg) }], files: [{ file: 'm/net/s0.safetensors', sha256: sha(w), parameters: count(sh), seed: 0 }] };
+      writeFileSync(join(dir, 'MANIFEST.json'), JSON.stringify(manifest));
+      const out = join(dir, 'out.json');
+      const r = spawnSync(process.execPath, [TOOL, '--weights', dir, '--member', 'm/net', '--id', 't', '--storage', 'f32', '--release', 'v9.9.9', '--out', out], { encoding: 'utf8' });
+      return { rc: r.status, err: String(r.stderr), wrote: existsSync(out), model: existsSync(out) ? JSON.parse(readFileSync(out, 'utf8')) : null };
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  };
+  const without = (name) => Object.fromEntries(Object.entries(shapes).filter(([k]) => k !== name));
+  const refused = (r, re) => r.rc === 1 && !r.wrote && re.test(r.err) && /^✗ /.test(r.err) && !/TypeError|\n\s+at /.test(r.err);
+
+  const good = run(shapes);
+  ok(good.rc === 0 && good.wrote, `control: the intact member converts (rc ${good.rc})`);
+  ok(
+    good.model && Object.keys(good.model.members[0].layers).length === 48 && good.model.source.release === 'v9.9.9',
+    'control: the model holds the 48 tensors of the network and the stated release tag'
+  );
+  const dropped = run(without('blocks.3.c2.weight'));
+  ok(refused(dropped, /no tensor blocks\.3\.c2\.weight/), `a member without blocks.3.c2.weight is refused by name, though the manifest states its count (rc ${dropped.rc})`);
+  ok(refused(run(without('gru.bias_hh_l0_reverse')), /no tensor gru\.bias_hh_l0_reverse/), 'a member without one GRU bias is refused by name');
+  ok(refused(run(without('out.weight')), /no tensor out\.weight/), 'a member without the head is a refusal line, not a thrown TypeError');
+  ok(
+    refused(run({ ...shapes, 'blocks.6.c1.weight': [CH, CH, KW] }), /1 tensor\(s\) that the network does not have, the first is blocks\.6\.c1\.weight/),
+    'a tensor the network does not have is refused'
+  );
+  ok(refused(run({ ...shapes, 'gru.weight_ih_l0': [2 * CH, CH] }), /gru\.weight_ih_l0: shape \[16,8\], and the network has \[24,8\]/), 'a tensor of another shape is refused with both shapes');
+  ok(refused(run(shapes, { format: 'klimbat-manifest/9' }), /states the format "klimbat-manifest\/9"/), 'a manifest of another format is refused');
+  ok(refused(run(shapes, { extraFile: true }), /1 weight file\(s\) that MANIFEST\.json does not list, the first is extra\.safetensors/), 'a weight file the manifest does not list is refused');
 }
 
 if (fails.length) {

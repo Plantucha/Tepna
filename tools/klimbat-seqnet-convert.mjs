@@ -18,6 +18,12 @@
  * It CHECKS BEFORE IT WRITES, and refuses on the first miss:
  *   - the SHA-256 of `config.json` and of every weight file against `MANIFEST.json`;
  *   - every tensor is 32-bit float, and its byte range fits its shape;
+ *   - the tensors of each weight file are EXACTLY the tensors of the network, by name and by shape: an
+ *     absent tensor, a tensor the network does not have and a tensor of another shape are each a refusal.
+ *     The count of `MANIFEST.json` cannot decide that, because a manifest written from a damaged file
+ *     states the damaged count;
+ *   - `MANIFEST.json` states the format this tool reads, and the member folder holds no weight file that
+ *     the manifest does not list;
  *   - the stem width is inputs + 1 (`miss`) + one presence flag per block;
  *   - the block columns of `config.json` are exactly the inputs that start with the block's prefix, so a
  *     consumer that selects by PREFIX reads the same columns the fit flagged by INDEX.
@@ -29,13 +35,35 @@
  * The weights are Klimbat release files (CC BY 4.0). Nothing here fetches: the folder is a local argument.
  */
 import { createHash } from 'node:crypto';
-import { readFileSync, writeFileSync } from 'node:fs';
+import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { isCliEntry, refuseUnknownArgvOrExit } from './argv-guard.mjs';
 
 const DILATIONS = [1, 2, 4, 8, 16, 32]; // klimbat_nets.py `SeqNet`: Block(ch, d) for d in (1, 2, 4, 8, 16, 32)
 const GROUPS = 8; // nn.GroupNorm(8, ch)
 const GN_EPS = 1e-5; // torch's default
+const MANIFEST_FORMAT = 'klimbat-manifest-1'; // the one manifest layout this tool reads
+
+/** The tensors of one `SeqNet` (klimbat_nets.py), name → shape: the stem, six blocks, a two-way GRU, the head. */
+function expectedTensors(kin, ch, k, K) {
+  const e = { 'stem.weight': [ch, kin, 1], 'stem.bias': [ch], 'out.weight': [K, 2 * ch], 'out.bias': [K] };
+  DILATIONS.forEach((_, i) => {
+    const p = `blocks.${i}.`;
+    e[p + 'c1.weight'] = [ch, ch, k];
+    e[p + 'c1.bias'] = [ch];
+    e[p + 'c2.weight'] = [ch, ch, 1];
+    e[p + 'c2.bias'] = [ch];
+    e[p + 'n.weight'] = [ch];
+    e[p + 'n.bias'] = [ch];
+  });
+  for (const dir of ['', '_reverse']) {
+    e['gru.weight_ih_l0' + dir] = [3 * ch, ch];
+    e['gru.weight_hh_l0' + dir] = [3 * ch, ch];
+    e['gru.bias_ih_l0' + dir] = [3 * ch];
+    e['gru.bias_hh_l0' + dir] = [3 * ch];
+  }
+  return e;
+}
 
 function fail(msg) {
   console.error('✗ ' + msg);
@@ -110,10 +138,12 @@ const id = arg('--id');
 const release = arg('--release');
 if (IS_CLI && !/^v\d+\.\d+\.\d+$/.test(release || '')) fail('give --release as the tag of the Klimbat release, for example v0.4.0');
 if (!weightsDir || !member || !outPath || !id || (storage !== 'f16' && storage !== 'f32')) {
-  fail('usage: --weights <folder with MANIFEST.json> --member <line/member> --id <model id> --storage f16|f32 --out <file.json>');
+  fail('usage: --weights <folder with MANIFEST.json> --member <line/member> --id <model id> --storage f16|f32 --release <tag> --out <file.json>');
 }
 
 const manifest = JSON.parse(readFileSync(join(weightsDir, 'MANIFEST.json'), 'utf8'));
+if (manifest.format !== MANIFEST_FORMAT) fail(`MANIFEST.json states the format ${JSON.stringify(manifest.format)}, and this tool reads ${MANIFEST_FORMAT} only`);
+if (!Array.isArray(manifest.files)) fail('MANIFEST.json holds no list of weight files');
 const cfgRow = (manifest.configs || []).find((c) => c.file === member + '/config.json');
 if (!cfgRow) fail(`MANIFEST.json lists no ${member}/config.json`);
 const cfgBytes = readFileSync(join(weightsDir, cfgRow.file));
@@ -121,6 +151,11 @@ if (sha256(cfgBytes) !== cfgRow.sha256) fail(`${cfgRow.file}: the checksum is no
 const cfg = JSON.parse(cfgBytes.toString('utf8'));
 const rows = manifest.files.filter((f) => f.file.startsWith(member + '/')).sort((a, b) => (a.file < b.file ? -1 : 1));
 if (!rows.length) fail(`MANIFEST.json lists no weight file under ${member}/`);
+const listed = new Set(rows.map((row) => row.file));
+const unlisted = readdirSync(join(weightsDir, member))
+  .filter((f) => f.endsWith('.safetensors') && !listed.has(member + '/' + f))
+  .sort();
+if (unlisted.length) fail(`${member}/ holds ${unlisted.length} weight file(s) that MANIFEST.json does not list, the first is ${unlisted[0]}`);
 
 const names = cfg.inputs;
 const prefixes = cfg.input_blocks;
@@ -163,10 +198,26 @@ const members = rows.map((row) => {
   if (count !== row.parameters) fail(`${row.file}: ${count} values, and the manifest states ${row.parameters}`);
   const stem = tensors['stem.weight'];
   if (!stem || stem.shape[1] !== kin) fail(`${row.file}: stem width ${stem && stem.shape[1]}, expected ${names.length} inputs + 1 + ${prefixes.length} flags = ${kin}`);
-  const a = { K: tensors['out.weight'].shape[0], ch: stem.shape[0], k: tensors['blocks.0.c1.weight'].shape[2], dilations: DILATIONS, groupnorm_groups: GROUPS, gn_eps: GN_EPS };
+  const head = tensors['out.weight'];
+  const conv = tensors['blocks.0.c1.weight'];
+  if (!head || !conv) fail(`${row.file}: no tensor ${head ? 'blocks.0.c1.weight' : 'out.weight'}, so the file does not state its architecture`);
+  const a = { K: head.shape[0], ch: stem.shape[0], k: conv.shape[2], dilations: DILATIONS, groupnorm_groups: GROUPS, gn_eps: GN_EPS };
+  /* THE TENSOR SET IS THE NETWORK'S, NAME BY NAME (reviewer item 790). The count above compares the file
+     with the manifest, and a manifest written from a damaged file agrees with it. */
+  const want = expectedTensors(kin, a.ch, a.k, a.K);
+  const wantNames = Object.keys(want);
+  for (const name of wantNames) {
+    const got = tensors[name];
+    if (!got) fail(`${row.file}: no tensor ${name}; the network has ${wantNames.length} tensors and the file holds ${Object.keys(tensors).length}`);
+    if (JSON.stringify(got.shape) !== JSON.stringify(want[name])) fail(`${row.file} ${name}: shape [${got.shape}], and the network has [${want[name]}]`);
+  }
+  const known = new Set(wantNames);
+  const extra = Object.keys(tensors)
+    .filter((name) => !known.has(name))
+    .sort();
+  if (extra.length) fail(`${row.file}: ${extra.length} tensor(s) that the network does not have, the first is ${extra[0]}`);
   if (arch && JSON.stringify(arch) !== JSON.stringify(a)) fail(`${row.file}: another architecture than the first file`);
   arch = a;
-  if (!tensors[`blocks.${DILATIONS.length - 1}.c1.weight`] || tensors[`blocks.${DILATIONS.length}.c1.weight`]) fail(`${row.file}: not ${DILATIONS.length} blocks`);
   stored += count;
   return { file: row.file.slice(member.length + 1), sha256: row.sha256, seed: row.seed ?? null, fold: row.fold ?? null, layers };
 });
