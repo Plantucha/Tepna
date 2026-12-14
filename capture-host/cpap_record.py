@@ -123,7 +123,9 @@ class RawRecordSink:
                 "device_interval_ms": batch.get("interval_ms"),  # OBSERVED; None if the device omitted it (INV5)
                 "host_mono": self._mono(),
                 "host_wall": self._wall(),
-                "samples": batch.get("channels") or {},  # raw decoded samples per device_id, VERBATIM (INV3)
+                # raw decoded samples per device_id, VERBATIM (INV3); None if the batch carried none —
+                # never {}, which would read as "the device emitted no samples"
+                "samples": batch.get("channels"),
             }
         )
 

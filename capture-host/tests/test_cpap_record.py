@@ -190,3 +190,20 @@ def test_new_session_id_defaults_use_the_host_clock_and_random_entropy():
 
     sid = new_session_id()  # no injection → real clock + os.urandom
     assert re.fullmatch(r"\d{8}T\d{6}Z-[0-9a-f]{6}", sid), sid
+
+
+def test_an_absent_channels_field_persists_as_null_not_an_empty_sample_set(tmp_path):
+    """API sweep, 2026-12-13: cpap_record.RawRecordSink.on_batch. A batch with no `channels` field, or
+    with None there, must persist as null. Writing {} makes "the field was absent" read as "the device
+    emitted no samples" in the authoritative copy. A real empty map stays an empty map."""
+    p = tmp_path / "s.jsonl"
+    s = _sink(p)
+    s.open(CHANNELS, 25.0)
+    s.on_batch({"streamId": "x", "startTime": "2026-12-13T22:00:00.000Z"})
+    s.on_batch({"streamId": "x", "startTime": "2026-12-13T22:00:01.000Z", "channels": None})
+    s.on_batch({"streamId": "x", "startTime": "2026-12-13T22:00:02.000Z", "channels": {}})
+    s.close()
+    rows = _lines(p)[1:]
+    assert rows[0]["samples"] is None
+    assert rows[1]["samples"] is None
+    assert rows[2]["samples"] == {}
