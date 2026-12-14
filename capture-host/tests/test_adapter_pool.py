@@ -171,3 +171,14 @@ def test_ADDING_a_radio_while_every_open_one_is_reserved_still_places_the_device
     after, moved = P.apply_added(AX, ALL, DEVS, {}, reserved=[UB, SENA, AX])
     assert set(after) == set(DEVS), after
     assert set(after.values()) <= {UB, SENA, AX} and moved == sorted(DEVS)
+
+
+def test_no_prior_assignment_reads_as_an_empty_one_on_every_path():
+    """A first placement passes no prior map. The removal path MUST act at once, so it may not raise
+    after it has computed the new plan; every device then reads as placed, never as moved from None."""
+    pool = [{"mac": AX, "up": True}]
+    after, moved = P.apply_removed(SENA, pool, ["H10", "Verity"], None)
+    assert after == {"H10": AX, "Verity": AX} and moved == ["H10", "Verity"]
+    after, moved = P.apply_added(AX, pool, ["H10"], None, reserved=[])
+    assert after == {"H10": AX} and moved == ["H10"]
+    assert P.rebalance_reason(None, {"H10": AX}) == f"H10: unassigned -> {AX}"
