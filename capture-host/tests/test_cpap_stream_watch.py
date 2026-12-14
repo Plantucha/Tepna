@@ -541,3 +541,19 @@ def test_headers_that_are_ALL_unreadable_are_None_not_a_measured_zero():
     assert r["stream_min"] is None and r["cover"] is None
     assert r["therapy_min"] == 380.0
     assert "not evidence" in r["detail"]
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [(0, "inf"), ("inf", 0), (-1, 30)],
+    ids=["zero-records-infinite-length", "infinite-records-zero-length", "negative-records"],
+)
+def test_a_header_with_a_zero_or_negative_term_adds_no_minutes(bad):
+    """Each term must be strictly positive. 0 × inf is NaN and -1 × 30 is negative, so a header that
+    passes on either term alone, or on `>= 0`, would poison the night's total."""
+    assert W.stream_minutes([bad, (10, 30)]) == 5.0
+
+
+def test_one_readable_header_among_unreadable_ones_is_a_measurement():
+    assert W.stream_minutes([("x", 30), (10, 30), (None, 1)]) == 5.0
+    assert W.stream_minutes([("x", 30)]) is None

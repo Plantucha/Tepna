@@ -513,3 +513,9 @@ def test_a_record_with_a_session_but_no_resolvable_day_makes_the_spool_unconsult
     root = _spool(tmp_path, [("r0.bin", _day(NOON) + no_offset)])
     assert ad.decoded_spool_days(root) is None
     assert ad.spool_nights(root) == ([], False)
+
+
+def test_a_record_with_no_session_does_not_end_the_round(tmp_path):
+    """A record with no session is skipped; the records after it in the same round still count."""
+    root = _spool(tmp_path, [("r0.bin", _day(NOON, session=False) + _day(NOON + 86400000))])
+    assert ad.decoded_spool_days(root) == ["2026-10-04"]

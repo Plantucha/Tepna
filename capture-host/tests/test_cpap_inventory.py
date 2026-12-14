@@ -331,3 +331,11 @@ def test_an_inventory_that_was_never_supplied_is_not_consulted():
     assert [x["state"] for x in read_empty["records"]] == ["SPOOL-SILENT"]
     stated = ci.reconcile(envelopes=["20260827"], card=["20260827"], spool_consulted=True)
     assert [x["state"] for x in stated["records"]] == ["SPOOL-SILENT"]
+
+
+def test_an_undiagnosable_record_names_each_source_presence_separately():
+    """The spool holds the night and the unread envelopes do not. Each flag reads its own source."""
+    r = ci.reconcile(spool=["20260826"], envelopes=[], card=["20260826"], envelopes_consulted=False)
+    rec = r["records"][0]
+    assert rec["state"] == "NOT-DIAGNOSABLE"
+    assert (rec["in_spool"], rec["in_envelope"], rec["on_card"]) == (True, False, True)

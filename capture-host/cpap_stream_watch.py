@@ -405,16 +405,16 @@ def stream_minutes(headers):
     Returns None when headers were given and NONE of them could be read: EDFs that exist but did not
     parse are no measurement, and 0.0 there would read as "no stream this night"."""
     total = 0.0
-    read = 0
+    any_read = False
     for h in headers or []:
         try:
             n, dur = float(h[0]), float(h[1])
         except (TypeError, ValueError, IndexError):
             continue  # an unreadable EDF header contributes no minutes; #2004's `unreachable`
             # classification is what distinguishes "no data" from "machine was off"
-        read += 1
+        any_read = True
         if n > 0 and dur > 0:
             total += n * dur
-    if headers and not read:
+    if headers and not any_read:
         return None
     return total / 60.0
