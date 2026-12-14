@@ -171563,6 +171563,136 @@
       T.eq('CONTROL · …and no dated measurement', onlyNull.recording.measurements, 0);
     });
 
+    /* API sweep, 2026-12-13 — integrator-dsp.js, the `timeseries.spo2` reader in `adaptEnvelopeNode` and
+       `desatOnsetsFromSeries`. A series that declared no rate was given the nominal 1 Hz, and every
+       onset was then stamped on a grid the export never stated. */
+    group('Integrator SpO₂ series — an undeclared rate is null, and no onset is placed without one', 'integrator-dsp · spo2-series · desat-onset · absence · §∅', function (T) {
+      var A = env.adaptEnvelopeNode,
+        I = env.IntegratorDSP;
+      if (typeof A !== 'function' || !I || typeof I.desatOnsetsFromSeries !== 'function') {
+        T.skip('adaptEnvelopeNode + IntegratorDSP.desatOnsetsFromSeries available', 'not wired in this lane');
+        return;
+      }
+      var t0 = Date.UTC(2026, 5, 12, 22, 0, 0);
+      var vals = [];
+      var i;
+      for (i = 0; i < 60; i++) vals.push(97);
+      vals.push(96, 95, 94, 93, 92);
+      for (i = 0; i < 60; i++) vals.push(97);
+      var mk = function (sp) {
+        return {
+          schema: { name: 'ganglior.node-export', node: 'OxyDex' },
+          recording: { startEpochMs: t0, durationMin: 10 },
+          ganglior_events: [],
+          timeseries: { epochs: [{ tMin: 0, hr: 58 }], spo2: sp }
+        };
+      };
+      var dec = A(mk({ hz: 1, n: vals.length, values: vals }), 'OxyDex', 'f.json')[0];
+      T.eq('CONTROL · a declared 1 Hz is carried', dec.series.spo2.hz, 1);
+      T.eq('CONTROL · …and its onset is placed on that grid', JSON.stringify(I.desatOnsetsFromSeries(dec.series.spo2, {})), JSON.stringify([t0 + 59000]));
+      var noHz = A(mk({ n: vals.length, values: vals }), 'OxyDex', 'f.json')[0];
+      T.eq('a series that declares no rate carries hz null, never the nominal 1 Hz', noHz.series.spo2.hz, null);
+      T.eq('…its samples are still carried', noHz.series.spo2.values.length, vals.length);
+      T.eq('…and no onset is placed on a grid with no rate', I.desatOnsetsFromSeries(noHz.series.spo2, {}).length, 0);
+      T.eq('a declared rate of 0 is no rate either', A(mk({ hz: 0, values: vals }), 'OxyDex', 'f.json')[0].series.spo2.hz, null);
+      T.eq('a non-finite declared rate is no rate either', A(mk({ hz: Number.NaN, values: vals }), 'OxyDex', 'f.json')[0].series.spo2.hz, null);
+      T.eq('a direct caller with no rate gets no onset', I.desatOnsetsFromSeries({ t0Ms: t0, values: vals }, {}).length, 0);
+    });
+
+    /* API sweep, 2026-12-13 — integrator-dsp.js _motionEffortSeries. An undeclared effort cadence
+       (MotionDex writes `effortCadenceSec: null` when it has none) was replaced by an assumed 10 s,
+       so every epoch without its own tMs was stamped at t0Ms + i·10 s — an instant the export never
+       stated (§∅, Clock Contract §2.6). No cadence and no own stamp → tMs null. */
+    group('Integrator MotionDex effort series · an undeclared cadence stamps no epoch', 'integrator-dsp · motiondex · absence · ∅ · effort-cadence', function (T) {
+      var A = env.adaptEnvelopeNode;
+      if (typeof A !== 'function') {
+        T.ok('adaptEnvelopeNode available', false, 'not co-loaded in this runner — this group examined nothing');
+        return;
+      }
+      var T0 = Date.UTC(2026, 5, 10, 22, 0, 0);
+      function effortOf(motion) {
+        var r = A({ schema: { node: 'MotionDex' }, recording: { startEpochMs: T0 }, ganglior_events: [], motion: motion }, 'MotionDex', 'm.json');
+        var rec = Array.isArray(r) ? r[0] : r && r.recs && r.recs[0];
+        return (rec && rec.summary && rec.summary.effortSeries) || null;
+      }
+      var none = effortOf({ effortCadenceSec: null, effortSeries: [{ present: false }, { present: true }] });
+      T.ok('the series is still adapted', Array.isArray(none) && none.length === 2, JSON.stringify(none));
+      T.eq('an unstamped epoch under an undeclared cadence has tMs null, not t0 + 10 s', none && none[1].tMs, null);
+      T.eq('…and the first one is not placed at t0 either', none && none[0].tMs, null);
+      T.eq('…while its tri-state presence survives', none && none[1].present, true);
+      var absent = effortOf({ effortSeries: [{ present: false }, { present: true }] });
+      T.eq('a cadence key that is missing altogether stamps nothing either', absent && absent[1].tMs, null);
+      var own = effortOf({ effortCadenceSec: null, effortSeries: [{ tMs: T0 + 7000, present: true }] });
+      T.eq('CONTROL · an epoch that carries its own tMs keeps it', own && own[0].tMs, T0 + 7000);
+      var cad = effortOf({ effortCadenceSec: 5, effortSeries: [{ present: false }, { present: true }] });
+      T.eq('CONTROL · a declared 5 s cadence places the second epoch at t0 + 5 s', cad && cad[1].tMs, T0 + 5000);
+    });
+
+    /* API sweep, 2026-12-13 — integrator-dsp.js _motionActivitySeries. An undeclared activity cadence
+       (MotionDex writes `activityCadenceSec: null` when it has none) was replaced by an assumed 30 s,
+       so every epoch without its own tMs was stamped at t0Ms + i·30 s, and the motion gate placed
+       those fabricated instants inside its windows (§∅, Clock Contract §2.6). No cadence and no own
+       stamp → tMs null. */
+    group('Integrator MotionDex activity series · an undeclared cadence stamps no epoch', 'integrator-dsp · motiondex · absence · ∅ · activity-cadence', function (T) {
+      var A = env.adaptEnvelopeNode;
+      if (typeof A !== 'function') {
+        T.ok('adaptEnvelopeNode available', false, 'not co-loaded in this runner — this group examined nothing');
+        return;
+      }
+      var T0 = Date.UTC(2026, 5, 10, 22, 0, 0);
+      function activityOf(motion) {
+        var r = A({ schema: { node: 'MotionDex' }, recording: { startEpochMs: T0 }, ganglior_events: [], motion: motion }, 'MotionDex', 'm.json');
+        var rec = Array.isArray(r) ? r[0] : r && r.recs && r.recs[0];
+        return (rec && rec.summary && rec.summary.activitySeries) || null;
+      }
+      var none = activityOf({
+        activityCadenceSec: null,
+        activitySeries: [
+          { count: 0, moving: false },
+          { count: 5, moving: true }
+        ]
+      });
+      T.ok('the series is still adapted', Array.isArray(none) && none.length === 2, JSON.stringify(none));
+      T.eq('an unstamped epoch under an undeclared cadence has tMs null, not t0 + 30 s', none && none[1].tMs, null);
+      T.eq('…and the first one is not placed at t0 either', none && none[0].tMs, null);
+      T.eq('…while its tri-state movement survives', none && none[1].moving, true);
+      var absent = activityOf({ activitySeries: [{ moving: false }, { moving: true }] });
+      T.eq('a cadence key that is missing altogether stamps nothing either', absent && absent[1].tMs, null);
+      var own = activityOf({ activityCadenceSec: null, activitySeries: [{ tMs: T0 + 45000, moving: false }] });
+      T.eq('CONTROL · an epoch that carries its own tMs keeps it', own && own[0].tMs, T0 + 45000);
+      var cad = activityOf({ activityCadenceSec: 60, activitySeries: [{ moving: false }, { moving: true }] });
+      T.eq('CONTROL · a declared 60 s cadence places the second epoch at t0 + 60 s', cad && cad[1].tMs, T0 + 60000);
+    });
+
+    /* API sweep, 2026-12-13 — integrator-dsp.js hrAgreement, the flagged share. `compared` counts only
+       epochs where two or more sources coincide, so when nothing coincides nothing was examined —
+       yet `flaggedPct` was published as a measured 0 %, the reading for full agreement (§∅). An
+       empty population has no share: null. */
+    group('Integrator hrAgreement · no comparable epoch publishes no flagged share', 'integrator-dsp · cross-node · absence · ∅ · flagged-share', function (T) {
+      var I = env.IntegratorDSP;
+      if (!I || typeof I.hrAgreement !== 'function') {
+        T.ok('IntegratorDSP.hrAgreement is exported', !!(I && typeof I.hrAgreement === 'function'));
+        return;
+      }
+      var mk = function (node, hrs, t0) {
+        return {
+          node: node,
+          epochs: hrs.map(function (h, i) {
+            return { tMs: t0 + i * 300000, hr: h };
+          })
+        };
+      };
+      var far = I.hrAgreement([mk('PpgDex', [50, 50], 0), mk('ECGDex', [76, 76], 3600000)]);
+      T.eq('precondition · two recordings that never coincide compare nothing', far.compared, 0);
+      T.eq('…so the flagged share is null, never a measured 0 %', far.flaggedPct, null);
+      T.eq('…and the flagged count beside it stays the measured 0 of 0', far.flagged, 0);
+      var agree = I.hrAgreement([mk('PpgDex', [50, 50], 0), mk('ECGDex', [50, 50], 0)]);
+      T.eq('CONTROL · two agreeing recordings publish a measured 0 %', agree.flaggedPct, 0);
+      T.eq('CONTROL · …over a real population', agree.compared, 2);
+      var split = I.hrAgreement([mk('PpgDex', [50, 50], 0), mk('ECGDex', [50, 76], 0)]);
+      T.eq('CONTROL · one disagreement in two compared epochs is 50 %', split.flaggedPct, 50);
+    });
+
     /* Selection already happened at declaration time (see group() above) — a group that
        was not selected never RAN, so here we only drop its placeholder from the report.
        `totalGroups` stays the full declaration count, so "N of 134" is still honest. */
