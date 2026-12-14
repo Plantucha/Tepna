@@ -460,7 +460,6 @@ def stall_rows(night_dir: str) -> dict:
     stackless = 0
     late = 0
     ungraded = 0
-    worst = 0.0
     # EVERY BAR THIS NIGHT APPLIED. A daemon that restarted across a cadence change writes rows under two
     # periods, so one summary number would name a bar that half the rows never met.
     bars: set[float] = set()
@@ -489,18 +488,23 @@ def stall_rows(night_dir: str) -> dict:
                     into[key] += 1
         if over is not None and over > bar:
             late += 1
-        lag = r.get("lag_ms")
-        if isinstance(lag, (int, float)):
-            worst = max(worst, float(lag))
+    # §∅ PER FIELD. A row with no readable `lag_ms` (a torn or older-shaped record) measured no lag, so
+    # rows that ALL lack one publish no worst lag, never the 0.0 a calm night reads.
+    lags = [float(r["lag_ms"]) for r in rows if isinstance(r.get("lag_ms"), (int, float))]
+    # What the sampler says it dropped past its own row cap. Every sampler build writes `dropped_before`
+    # on every row, so rows that ALL lack it come from no sampler and say nothing: None. An EMPTY file
+    # stays a measured 0, because the sampler drops nothing until it has written its cap of rows.
+    drops = [r["dropped_before"] for r in rows if isinstance(r.get("dropped_before"), int)]
+    dropped = max(drops) if drops else (None if rows else 0)
     return {
         "present": True,
         "rows": len(rows),
         "torn_lines": torn,
-        "worst_lag_ms": round(worst, 1) if rows else None,
+        "worst_lag_ms": round(max(lags), 1) if lags else None,
         "threads": dict(threads),
         "rows_without_stacks": stackless,
         "capped": any(bool(r.get("capped")) for r in rows),
-        "dropped_past_cap": max((int(r.get("dropped_before") or 0) for r in rows), default=0),
+        "dropped_past_cap": dropped,
         "late_stack_threads": dict(late_threads),
         "rows_with_a_late_stack": late,
         "rows_with_an_ungraded_stack": ungraded,
