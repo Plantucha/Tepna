@@ -4640,6 +4640,7 @@
       T.eq('…and the refusal names the baseline and not the staging', rAllFlat.reason, 'no-baseline-in-any-staged-epoch');
       T.eq('…over a staged population of one', rAllFlat.population.stagedEpochs, 1);
       T.eq('CONTROL · a night with no staged NREM epoch keeps the staging reason', M.detectSpindles(flatPrefix(100, 0), 100, hyp(['wake'])).reason, 'no-staged-nrem-epoch');
+      T.eq('a night with no staged epoch at all names that fact (reviewer item 921)', M.detectSpindles(flatPrefix(100, 0), 100, hyp([null])).reason, 'no-staged-epoch');
       /* The four counts partition the staged population, so no staged epoch can vanish again. */
       [rClean, rFlat15, rFlat20, rAllFlat].forEach(function (rP, iP) {
         var pp = rP.population;
@@ -50549,9 +50550,16 @@
          in both directions and refuses an import under 160 epochs. This synthetic holds 60. The
          one-pass formula scored it until 2026-12-10, and the formula left the node. So the fixture
          now holds what the page does with a 30 minute recording: no class, no total, one named
-         reason. The four zeros are the engine's initial keys and not a measured night of no sleep:
-         `scoredEpochs: 0` beside them is what says so. */
-      T.eq('the net counts no class on a 30 minute import', JSON.stringify(res.stageCounts), JSON.stringify({ wake: 0, light: 0, deep: 0, REM: 0 }));
+         reason. The stage counts are absent with that reason (reviewer item 921): four zeros read as
+         a measured night with no wake and no sleep. */
+      T.eq('∅ · the net counts no class on a 30 minute import: the counts are absent and named', JSON.stringify([res.stageCounts, res.stageCountsReason]), JSON.stringify([null, 'no-scored-epoch']));
+      T.eq('∅ · no model read the feature rows of a refused import, so no census travels', res.stageFeatureCoverage, null);
+      T.ok(
+        '∅ · the node export carries the reason of the absent counts',
+        /"stageCounts":null,"stageCountsReason":"no-scored-epoch"/.test(JSON.stringify(D.buildNodeExport(res, {}))),
+        'the pair is not in the node export'
+      );
+      T.eq('∅ · the spindle block names a night with no staged epoch, not a failed NREM staging', res.spindles.reason, 'no-staged-epoch');
       T.eq('no epoch is scored, and the quality block says so', JSON.stringify(res.quality), JSON.stringify({ analyzablePct: 0, nUnscorable: 60, scoredEpochs: 0, tailSec: 0 }));
       T.eq('∅ · every epoch names the refusal of the net as its reason', JSON.stringify(res.absentReasons), JSON.stringify({ 'stage-net-refused': 60 }));
       T.eq(
@@ -50610,6 +50618,16 @@
         return e.stage != null;
       });
       T.ok('CONTROL · a 90 minute night is scored by the same file', scoredEp.length > 150 && staged.stageSource.err === null, scoredEp.length + ' scored, ' + String(staged.stageSource.err));
+      T.ok(
+        'CONTROL · a scored night keeps its four counts, they sum to the scored epochs, and no reason stands beside them',
+        !!staged.stageCounts && staged.stageCountsReason === null && staged.stageCounts.wake + staged.stageCounts.light + staged.stageCounts.deep + staged.stageCounts.REM === scoredEp.length,
+        JSON.stringify([staged.stageCounts, staged.stageCountsReason, scoredEp.length])
+      );
+      T.ok(
+        'the census of the feature block travels beside the series of a scored night',
+        !!staged.stageFeatureCoverage && typeof staged.stageFeatureCoverage === 'object',
+        JSON.stringify(staged.stageFeatureCoverage)
+      );
       T.eq(
         'every scored epoch carries a confidence in 0..1',
         scoredEp.filter(function (e) {
@@ -51301,7 +51319,7 @@
          an import under 160 epochs, so these two epochs carry its named reason and no class. */
       var res = D.compute(D.ingestEDF(buildEegEdfBytes({ records: 60 })), env.stageNet ? { model: env.stageNet } : {});
       T.ok('60 s of real bytes reaches a hypnogram', !res.err, res.err || '');
-      T.eq('two epochs, and no class on an import this short', JSON.stringify([res.nEpochs, res.stageCounts]), JSON.stringify([2, { wake: 0, light: 0, deep: 0, REM: 0 }]));
+      T.eq('two epochs, and no class on an import this short', JSON.stringify([res.nEpochs, res.stageCounts, res.stageCountsReason]), JSON.stringify([2, null, 'no-scored-epoch']));
       T.eq('∅ · both epochs name the refusal of the net', JSON.stringify(res.absentReasons), JSON.stringify({ 'stage-net-refused': 2 }));
       T.eq('the EDF provenance reaches the summary', JSON.stringify([res.channel, res.source, res.unit, res.durSec]), JSON.stringify(['EEG C4-A1', 'edf', 'uV', 60]));
     });
@@ -53589,7 +53607,8 @@
         T.skip('F2 · env.stageNet available', 'eeg-stage-net-p88-2026-11-28.json did not reach this lane');
         return;
       }
-      var night = D.genOvernight({ durSec: 3600, scenario: 'artefactual', seed: 7310011, t0Ms: Date.UTC(2026, 0, 1, 23, 0, 0) }),
+      /* 90 minutes: the net refuses an import under 160 epochs, and a refused night holds no tally (item 921). */
+      var night = D.genOvernight({ durSec: 5400, scenario: 'artefactual', seed: 7310011, t0Ms: Date.UTC(2026, 0, 1, 23, 0, 0) }),
         res = D.compute(night, { model: env.stageNet });
       var hyp = U.hypnoHtml(res);
       var tier = R.hypnogram.evidence;

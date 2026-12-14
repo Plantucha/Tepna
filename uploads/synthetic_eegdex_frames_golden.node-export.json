@@ -57,12 +57,8 @@
       "stage-net-refused": 2
     },
     "scoredEpochs": 0,
-    "stageCounts": {
-      "wake": 0,
-      "light": 0,
-      "deep": 0,
-      "REM": 0
-    },
+    "stageCounts": null,
+    "stageCountsReason": "no-scored-epoch",
     "tstHours": null,
     "sleepEfficiencyPct": null,
     "lightPct": null,
@@ -110,7 +106,7 @@
       "light": null,
       "deep": null
     },
-    "spindleReason": "no-staged-nrem-epoch",
+    "spindleReason": "no-staged-epoch",
     "spindlePopulation": {
       "eligibleEpochs": 0,
       "eligibleMin": 0,

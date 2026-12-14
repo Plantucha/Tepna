@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="b9f969663cbe" data-compute-hash="0a9ed15d7889">
+<html lang="en" data-manifest-hash="8ca31845548f" data-compute-hash="6698a1ed5995">
 <head>
 <!--
   EEGDex.src.html — Tepna
@@ -12,7 +12,7 @@
 <!-- CSP: browser-enforces the no-network invariant. connect-src 'none' blocks every outbound request;
      script-src is STRICT ('self' + per-inline-script sha256, NO 'unsafe-inline'). EEGDex ships zero
      inline scripts (all init lives in eegdex-app.js), so the hash list is empty by construction. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-0GsYtNX2HCsVGgm88Fl8lAeh+KYDGJDH/3nmZTTne0A=' 'sha256-1qNgjyyIb67Ff5+G/lR45L7aG3QJBz7DqWMPiOuIWRw=' 'sha256-45IZNhthqEYuwfu8VKrZM827nLilOhkLXpKeCdhUp2c=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-8ctDZHZjZA/eiZu99V9ItBZd2sglYepGB+Gj7W2k0G8=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-DzJBg2nNwQg09mVCZABzM1Rgm0bGJUVcvPi/M4WwO6k=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-GMOcnpJQes/qG8GoSza2HUvQxiCn+iu8sCW8oVBEbEo=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Mf78yle3e8/2MuiQ5OnAmT1ZuO0mkRLkxjPbkW3CQGM=' 'sha256-U80u+H4Z496CXKsor7wNVVBn/U9b4qm4aEGz4xepqgo=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-dylVbsIdt9zlUDhqhCff5XzXUuY7eunmq8Yr6nB9QyM=' 'sha256-eXotCo/mx8zeJj3Vtf19Fx0PDu7pZNvsRoPlwIOSwrE=' 'sha256-hUfnP0+vc4Irpn2s5CfCqK226kEE3PPvwEOivkEVgqg=' 'sha256-lj6RlamF+C+WLBPWt5mCKwigf+cxRkY7UgGTircbNQo=' 'sha256-siuGyTbzmwoBV3OA0SQ5qDCENPq6Bk+LHHvG4MxauiA=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ=' 'sha256-yqCa6QorioJNTALVWghOuEcz8iheCFHQtG1jYSk1uwQ=' 'sha256-ysGc2bbueRVOq7XduxfOdvoQ/Wa+gwCixOamR3owFd4=' 'sha256-z9OjHF6Ppt7iIsMfxZSWc3WdPQ1vU4HezDbd1ODkkSM='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-0GsYtNX2HCsVGgm88Fl8lAeh+KYDGJDH/3nmZTTne0A=' 'sha256-1qNgjyyIb67Ff5+G/lR45L7aG3QJBz7DqWMPiOuIWRw=' 'sha256-45IZNhthqEYuwfu8VKrZM827nLilOhkLXpKeCdhUp2c=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-DzJBg2nNwQg09mVCZABzM1Rgm0bGJUVcvPi/M4WwO6k=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-GMOcnpJQes/qG8GoSza2HUvQxiCn+iu8sCW8oVBEbEo=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Mf78yle3e8/2MuiQ5OnAmT1ZuO0mkRLkxjPbkW3CQGM=' 'sha256-U80u+H4Z496CXKsor7wNVVBn/U9b4qm4aEGz4xepqgo=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-dylVbsIdt9zlUDhqhCff5XzXUuY7eunmq8Yr6nB9QyM=' 'sha256-eXotCo/mx8zeJj3Vtf19Fx0PDu7pZNvsRoPlwIOSwrE=' 'sha256-hUfnP0+vc4Irpn2s5CfCqK226kEE3PPvwEOivkEVgqg=' 'sha256-lj6RlamF+C+WLBPWt5mCKwigf+cxRkY7UgGTircbNQo=' 'sha256-qbuJ1x+k5EXDk+orczho8hMXdiVK5AO+bdzq2ns8eGA=' 'sha256-siuGyTbzmwoBV3OA0SQ5qDCENPq6Bk+LHHvG4MxauiA=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ=' 'sha256-yqCa6QorioJNTALVWghOuEcz8iheCFHQtG1jYSk1uwQ=' 'sha256-ysGc2bbueRVOq7XduxfOdvoQ/Wa+gwCixOamR3owFd4=' 'sha256-z9OjHF6Ppt7iIsMfxZSWc3WdPQ1vU4HezDbd1ODkkSM='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>EEGDex — Sleep EEG Analyzer · v3.10.0</title>
@@ -12993,7 +12993,15 @@ global.EegRegistry = {
       tMsBasis: tMsBasis,
       tMsBasisReason: tMsBasisReason,
       hypnogram: hypnogram,
-      stageCounts: counts,
+      /* ∅ · A COUNT THAT NOBODY TOOK IS AN ABSENCE (reviewer item 921). The tally starts at four
+         zeros. On a night with no scored epoch it never moves, and four zeros read as a measured
+         night with no wake and no sleep. The counts are then null, and the reason is the one the
+         architecture keys carry. */
+      stageCounts: scored ? counts : null,
+      stageCountsReason: scored ? null : 'no-scored-epoch',
+      /* THE CENSUS OF THE FEATURE BLOCK, beside the series its rows fed (reviewer item 921). It is
+         null when no model read the rows: a given series, no model, or a refused import. */
+      stageFeatureCoverage: (fs2 && !fs2.err && fs2.featureCoverage) || null,
       architecture: arch,
       /* ∅ · one entry per architecture key that is null, each naming its own reason. */
       architectureAbsence: archPair.absence,
@@ -13383,8 +13391,10 @@ global.EegRegistry = {
       ep,
       i,
       j;
+    var anyStage = false;
     for (ep = 0; ep < hypnogram.length; ep++) {
       var st = hypnogram[ep] ? hypnogram[ep].stage : null;
+      if (st) anyStage = true;
       if (!st || !SPINDLE.stages[st]) continue;
       out.population.stagedEpochs++;
       var from = ep * spe,
@@ -13488,7 +13498,10 @@ global.EegRegistry = {
          case only. A single cause is named when it accounts for EVERY staged epoch; a mixture
          names neither of them, and `population` carries the split in both cases. */
       var pop = out.population;
-      if (!pop.stagedEpochs) out.reason = 'no-staged-nrem-epoch';
+      /* A NIGHT WITH NO STAGED EPOCH AT ALL IS ITS OWN FACT (reviewer item 921). A model that refuses
+         the whole import leaves each stage null. `no-staged-nrem-epoch` then sent a reader to a
+         staging that never ran. */
+      if (!pop.stagedEpochs) out.reason = anyStage ? 'no-staged-nrem-epoch' : 'no-staged-epoch';
       else if (pop.noBaselineEpochs === pop.stagedEpochs) out.reason = 'no-baseline-in-any-staged-epoch';
       else if (pop.shortEpochs === pop.stagedEpochs) out.reason = 'every-staged-epoch-too-short';
       else out.reason = 'no-eligible-staged-epoch';
@@ -14885,6 +14898,7 @@ global.EegRegistry = {
         absentReasons: summary.absentReasons || {},
         scoredEpochs: summary.quality && summary.quality.scoredEpochs != null ? summary.quality.scoredEpochs : null,
         stageCounts: summary.stageCounts || null,
+        stageCountsReason: summary.stageCountsReason || null,
         tstHours: arch.TST == null ? null : arch.TST,
         sleepEfficiencyPct: arch.SE == null ? null : arch.SE,
         /* THE NREM SHARES ARE TWO, and they carry the fit's own names. `n1Pct`, `n2Pct` and
@@ -14998,6 +15012,7 @@ global.EegRegistry = {
       hypnogram: Array.isArray(sl.hypnogram) ? sl.hypnogram : [],
       absentReasons: sl.absentReasons || {},
       stageCounts: eegKeep(sl.stageCounts),
+      stageCountsReason: eegKeep(sl.stageCountsReason),
       stageSource: eegKeep(sl.stageSource),
       architecture: {
         TST: eegKeep(sl.tstHours),
@@ -15213,6 +15228,9 @@ global.EegRegistry = {
       scored: out.scored,
       refused: out.refused,
       nEpochs: pre.nEp,
+      /* The census of the feature block travels with the answer (reviewer item 921). The evaluator
+         takes the rows alone, so the answer is the one road the count has to a reader. */
+      featureCoverage: pre.coverage || null,
       modelSha16: (model.source && model.source.sha256_16) || null
     };
   }
