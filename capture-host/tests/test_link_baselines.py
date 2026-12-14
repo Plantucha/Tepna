@@ -9,6 +9,8 @@ nights, so on every box every verdict was honestly UNKNOWN. Exercised against th
 
 import json
 
+import pytest
+
 import capture
 import link_distress as D
 
@@ -277,3 +279,38 @@ def test_a_row_SHORTER_than_the_widest_column_index_is_skipped():
     # link_epoch is index 7, so a row of exactly 7 fields must be rejected, and 8 accepted
     seven = "2026-08-20T23:00:00;ring;1;-50;90;0;0"
     assert D.night_rates(hdr_only + "\n" + seven)[1] == {}
+
+
+# ── a BLANK link_epoch is absence: API sweep, 2026-12-13, link_distress.night_rates ────────────────
+# The writer blanks an unknown `link_epoch` ("blank, never a fabricated 0"). `int(cell or 0)` read the
+# blank as epoch 0, one more distinct epoch, so a night whose link never dropped showed a reconnect.
+
+
+def _minutes(n, epoch_of, dev="ring"):
+    import datetime as dt
+
+    t0 = dt.datetime(2026, 8, 20, 23, 0, 0)
+    return [
+        ((t0 + dt.timedelta(minutes=i)).isoformat(timespec="milliseconds"), dev, True, epoch_of(i)) for i in range(n)
+    ]
+
+
+def test_a_BLANK_link_epoch_is_never_read_as_epoch_zero():
+    rows = _minutes(120, lambda i: "" if i in (40, 41, 42) else 3)
+    _ad, rates = D.night_rates(_link_csv("AA:BB:CC:DD:EE:FF", rows))
+    assert rates == {"ring": 0.0}, f"a blank link_epoch was counted as a reconnect: {rates}"
+
+
+@pytest.mark.parametrize("blank", ["", " "])
+def test_a_BLANK_epoch_row_still_spans_the_night_and_the_rows_are_sorted_by_stamp(blank):
+    # One reconnect (epoch 3 -> 4). The last ten rows carry no epoch, but their stamps and connected flags
+    # are measured, so the span is the full 119 min, not the 109 min the epoch-bearing rows cover.
+    rows = _minutes(120, lambda i: 3 if i < 60 else (4 if i < 110 else blank))
+    _ad, rates = D.night_rates(_link_csv("AA:BB:CC:DD:EE:FF", list(reversed(rows))))
+    assert rates == {"ring": pytest.approx(60 / 119)}, rates
+
+
+def test_a_device_whose_connected_rows_carry_NO_epoch_gets_no_rate_and_the_next_device_still_does():
+    rows = _minutes(120, lambda i: "", dev="blank") + _minutes(120, lambda i: 7, dev="ring")
+    _ad, rates = D.night_rates(_link_csv("AA:BB:CC:DD:EE:FF", rows))
+    assert rates == {"ring": 0.0}, f"an unmeasured reconnect count must be absent, never -1/h: {rates}"

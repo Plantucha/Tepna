@@ -319,20 +319,26 @@ def night_rates(text):
             continue
         try:
             t = _dt.datetime.fromisoformat(parts[it]).timestamp()
-            ep = int(parts[ie] or 0)
+            # A BLANK epoch is ABSENCE (§∅): the writer blanks an unknown `link_epoch` rather than write
+            # a 0. Read as 0 it was one more distinct epoch, a reconnect nobody saw. The row's stamp and
+            # `connected` flag are still measured, so it still spans the night; only its epoch is unknown.
+            ep = int(parts[ie]) if parts[ie].strip() else None
         except (ValueError, TypeError):
             continue  # a row with no usable timestamp or epoch cannot be placed in a night
         rows.setdefault(parts[idev], []).append((t, parts[ic].strip().lower() in ("1", "true"), ep))
     out = {}
     for dev, rs in rows.items():
-        rs.sort()
+        rs.sort(key=lambda r: r[0])  # by stamp alone: a None epoch must never be compared
         on = [r for r in rs if r[1]]
         if len(on) < MIN_SAMPLES:
             continue
         span_h = (on[-1][0] - on[0][0]) / 3600.0
         if span_h < MIN_SESSION_H:
             continue
-        out[dev] = (len({r[2] for r in on}) - 1) / span_h
+        epochs = {r[2] for r in on if r[2] is not None}
+        if not epochs:
+            continue  # no connected row carried an epoch: the reconnect count was never measured
+        out[dev] = (len(epochs) - 1) / span_h
     return adapter, out
 
 
