@@ -17,6 +17,9 @@ import inspect
 import os
 from unittest import mock
 
+import pytest
+
+import writers
 from writers import _FlushHealth, PmdArrivalLogWriter
 from tests._srcscan import module_source
 
@@ -1982,7 +1985,7 @@ def test_the_switch_is_stamped_at_the_HOST_instant_of_that_packet():
     import nightqc
 
     pairs = _epoch_pairs(0.0, n=1) + [(1_790_000_000_000.0, 4.0e10, 0)]
-    st = nightqc.device_epoch_state(pairs, quantised=False, stamp_frozen=False)
+    st = nightqc.device_epoch_state(pairs, quantised=False, stamp_frozen=False, offset_sec=0.0)
     assert st["state"] == "plausible" and st["switched_to"] == "firmware-default", st
     assert st["switched_at"] == nightqc._hhmm(1_790_000_000_000.0 / 1000.0), st
     for wrong in (4.0e10 / 1000.0, 1_790_000_000_000.0 / 1001.0):
@@ -2280,3 +2283,52 @@ def test_probe_the_stability_curve_is_invariant_under_any_POSITIVE_AFFINE_map_of
         got = json.dumps(allan.stability(diffs, tau0, 1.0, sample_times=st), sort_keys=True, default=str)
         assert got == ref, "form %d changed the curve" % i
         assert len(allan.segments_by_gap(st)) == 2
+
+
+def test_the_switch_minute_is_the_WRITERS_civil_minute_in_any_reader_zone(monkeypatch):
+    """The host instant 2026-09-21 14:13:20Z goes back down by the frame that raised it: the writer's
+    offset first (5 h west reads 09:13), else the zone the resolver read (Tokyo reads 23:13). The
+    reader's own zone, pinned 5 h west here, never stands in for the Tokyo writer."""
+    import time
+    from zoneinfo import ZoneInfo
+
+    import nightqc
+
+    monkeypatch.setenv("TZ", "XXX5")
+    time.tzset()
+    pairs = _epoch_pairs(0.0, n=1) + [(1_790_000_000_000.0, 4.0e10, 0)]
+
+    def at(**frame):
+        return nightqc.device_epoch_state(pairs, quantised=False, stamp_frozen=False, **frame)["switched_at"]
+
+    assert at(offset_sec=18000.0) == "09:13"
+    assert at(zone=ZoneInfo("Asia/Tokyo")) == "23:13"
+    assert at() == "09:13", "no offset and no zone: the process zone, as the resolver reads it"
+
+
+@pytest.mark.parametrize(
+    ("offset_east", "tz"),
+    [("32400", ""), ("", "Asia/Tokyo")],
+    ids=["the-writer-offset-alone", "the-night-zone-alone"],
+)
+def test_a_night_stamps_its_switch_at_the_minute_its_writer_wrote(tmp_path, monkeypatch, offset_east, tz):
+    """A Tokyo writer stamped the resync at 22:00. The reader sits 5 h west and names no capture zone, so
+    the night's own STARTS.csv carries the frame: its offset alone, or its zone alone. Either way the
+    switch reads 22:00, never the reader's minute for that instant."""
+    import time
+
+    import nightqc
+
+    monkeypatch.setenv("TZ", "XXX5")
+    monkeypatch.delenv("TEPNA_CAPTURE_TZ", raising=False)
+    time.tzset()
+    row = f"2026-08-11 21:59:00.000;1;abc123;no;hci0;{offset_east};{tz}\n"
+    (tmp_path / writers.STARTS_NAME).write_text(writers._STARTS_HEADER + row, encoding="utf-8")
+    w = PmdArrivalLogWriter(os.path.join(tmp_path, "Tepna_sw_PMDARRIVAL.csv"), fsync=False)
+    for i in range(300):
+        base = _FIRMWARE_DEFAULT_NS if i < 150 else _BASE_NS  # the resync lands at packet 150
+        dev_ns = base + (i % 150) * 77_000_000
+        w.write(_T0 + _dt.timedelta(milliseconds=i * 77.0 + 400.0), "dev", "ECG", dev_ns, dev_ns + 69_000_000, 10)
+    w.close()
+    ep = nightqc.arrival_quality(str(tmp_path))[0]["device_epoch"]
+    assert (ep["switched_to"], ep["switched_at"]) == ("plausible", "22:00"), ep
