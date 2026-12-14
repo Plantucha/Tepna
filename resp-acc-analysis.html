@@ -2461,7 +2461,8 @@ function adaptEnvelopeNode(json, node, filename) {
      the field, or a night with no usable SpO2) simply carries none. */
   var _sp = json.timeseries && json.timeseries.spo2;
   if (_sp && Array.isArray(_sp.values) && _sp.values.length && t0Ms != null) {
-    var _hz = _sp.hz != null && isFinite(_sp.hz) && _sp.hz > 0 ? _sp.hz : 1;
+    // ∅ A rate the export did not declare is null, never the nominal 1 Hz: every stamp derived from this grid rests on it.
+    var _hz = _sp.hz != null && isFinite(_sp.hz) && _sp.hz > 0 ? _sp.hz : null;
     seriesOut.spo2 = {
       hz: _hz,
       t0Ms: t0Ms,
@@ -2642,11 +2643,12 @@ function _motionEffortSeries(json, t0Ms) {
   var mo = (json && json.motion) || {};
   var src = mo.effortSeries;
   if (!Array.isArray(src) || !src.length) return null;
-  var cadMs = (mo.effortCadenceSec != null ? mo.effortCadenceSec : 10) * 1000;
+  // ∅ An undeclared cadence is unknown, never an assumed 10 s: an epoch with no own tMs then has no instant.
+  var cadMs = mo.effortCadenceSec != null ? mo.effortCadenceSec * 1000 : null;
   var out = [];
   for (var i = 0; i < src.length; i++) {
     var e = src[i] || {};
-    var tMs = e.tMs != null ? e.tMs : t0Ms != null ? t0Ms + i * cadMs : null;
+    var tMs = e.tMs != null ? e.tMs : t0Ms != null && cadMs != null ? t0Ms + i * cadMs : null;
     out.push({ tMs: tMs, amp: e.amp != null ? e.amp : null, present: e.present == null ? null : !!e.present });
   }
   return out;
@@ -2715,11 +2717,12 @@ function _motionActivitySeries(json, t0Ms) {
   var mo = (json && json.motion) || {};
   var src = mo.activitySeries;
   if (!Array.isArray(src) || !src.length) return null;
-  var cadMs = (mo.activityCadenceSec != null ? mo.activityCadenceSec : 30) * 1000;
+  // ∅ An undeclared cadence is unknown, never an assumed 30 s: an epoch with no own tMs then has no instant.
+  var cadMs = mo.activityCadenceSec != null ? mo.activityCadenceSec * 1000 : null;
   var out = [];
   for (var i = 0; i < src.length; i++) {
     var e = src[i] || {};
-    var tMs = e.tMs != null ? e.tMs : t0Ms != null ? t0Ms + i * cadMs : null;
+    var tMs = e.tMs != null ? e.tMs : t0Ms != null && cadMs != null ? t0Ms + i * cadMs : null;
     out.push({ tMs: tMs, count: e.count != null ? e.count : null, moving: e.moving == null ? null : !!e.moving });
   }
   return out;
@@ -8085,6 +8088,7 @@ function desatOnsetsFromSeries(spo2, opts) {
   var winSec = opts.windowSec != null ? opts.windowSec : 30;
   var out = [];
   if (!spo2 || !Array.isArray(spo2.values) || spo2.t0Ms == null) return out;
+  if (spo2.hz == null) return out; // ∅ no declared rate ⇒ no instant can be placed on the grid
   var hz = spo2.hz != null && isFinite(spo2.hz) && spo2.hz > 0 ? spo2.hz : 1;
   var v = spo2.values,
     W = Math.max(1, Math.round(winSec * hz));
@@ -8914,7 +8918,7 @@ function hrAgreement(sources, opts) {
     adjudicable: adjudicable,
     droppedFragments: dropped,
     flagged: flagged,
-    flaggedPct: compared ? Math.round((1000 * flagged) / compared) / 10 : 0,
+    flaggedPct: compared ? Math.round((1000 * flagged) / compared) / 10 : null, // ∅ no compared epoch = no share, never a measured 0 %
     fault: fault,
     /* WHAT A FAULT COUNT DOES NOT SAY. `fault` attributes disagreements to a node; it cannot say
        whether that node's detector is intrinsically noisy or was fine and met a real event. Where a
