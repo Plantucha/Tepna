@@ -340,9 +340,13 @@ class CPAPSessionSupervisor:
                 self._state = SessionState.IDLE
                 self._baseline_use = None
                 self._standby_since_ms = None
-                confidence = (
-                    "corroborated" if not _mask_active(obs.mask_pressure, self.mask_therapy_min) else "conflicted"
-                )
+                # No pressure read is no corroboration: the stop rests on FGState alone.
+                if obs.mask_pressure is None:
+                    confidence = "fgstate_only"
+                elif _mask_active(obs.mask_pressure, self.mask_therapy_min):
+                    confidence = "conflicted"
+                else:
+                    confidence = "corroborated"
                 return self._emit(
                     self._decide(
                         obs,

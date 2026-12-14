@@ -129,10 +129,10 @@ def test_sustained_standby_stop_after_debounce():
     p = sup.observe(_obs(host_ms=1000, fg=TherapyState.STANDBY))
     assert p.trigger == "standby_pending"
     assert sup.state == SessionState.ACTIVE
-    d = sup.observe(_obs(host_ms=11000, fg=TherapyState.STANDBY))  # 10 s elapsed
+    d = sup.observe(_obs(host_ms=11000, fg=TherapyState.STANDBY, mask=0.5))  # 10 s elapsed
     assert d.transition == "stop"
     assert d.trigger == "sustained_standby"
-    assert d.confidence == "corroborated"  # mask not pressurised
+    assert d.confidence == "corroborated"  # mask read, and not pressurised
     assert sup.state == SessionState.IDLE
 
 
@@ -299,3 +299,20 @@ def test_the_row_CARRIES_the_use_marker_and_the_baseline_it_was_measured_against
     cells = d.as_row().split(";")
     assert cells[9] == "100", "last_therapy_use — the marker the device served"
     assert cells[11] == "100", "baseline_use — what the next marker is compared against"
+
+
+def test_sustained_standby_stop_with_mask_pressure_UNREAD_is_not_corroborated():
+    """API sweep, 2026-12-13: cpap_supervisor fallback stop. A stop decided on FGState alone, with no
+    pressure read, must not be journalled as corroborated by a sensor that published nothing — that
+    journal is the shadow data the debounce is tuned from. A real low reading still corroborates."""
+    sup = CPAPSessionSupervisor(stop_debounce_s=10.0)
+    sup.observe(_obs(host_ms=0, fg=TherapyState.THERAPY, use=100))
+    sup.observe(_obs(host_ms=1000, fg=TherapyState.STANDBY))
+    d = sup.observe(_obs(host_ms=11000, fg=TherapyState.STANDBY, mask=None))
+    assert d.transition == "stop" and d.trigger == "sustained_standby"
+    assert d.confidence != "corroborated"
+    assert d.confidence == "fgstate_only"
+    low = CPAPSessionSupervisor(stop_debounce_s=10.0)
+    low.observe(_obs(host_ms=0, fg=TherapyState.THERAPY, use=100))
+    low.observe(_obs(host_ms=1000, fg=TherapyState.STANDBY))
+    assert low.observe(_obs(host_ms=11000, fg=TherapyState.STANDBY, mask=0.5)).confidence == "corroborated"

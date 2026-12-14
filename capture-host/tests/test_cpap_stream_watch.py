@@ -525,3 +525,19 @@ def test_the_DIED_EARLY_line_states_the_percentage_it_covered():
     assert r["state"] == W.DIED_EARLY
     assert "(43.0 %)" in r["detail"], r["detail"]
     assert "stopped early" in r["detail"]
+
+
+def test_headers_that_are_ALL_unreadable_are_None_not_a_measured_zero():
+    """API sweep, 2026-12-13: cpap_stream_watch.stream_minutes and assess. EDF files that exist but
+    whose headers did not parse are not "no stream this night". Returning 0.0 for them made `assess`
+    report NEVER_STARTED from a measurement nobody made. One readable header still measures."""
+    assert W.stream_minutes([("x", "y")]) is None
+    assert W.stream_minutes([None, ("x",)]) is None
+    assert W.stream_minutes([]) == 0.0  # edf_dir read and held no EDF: still a measurement
+    assert W.stream_minutes([("x", "y"), (2, 60.0)]) == 2.0
+    r = W.assess(therapy_min=380.0, stream_min=W.stream_minutes([("x", "y")]))
+    assert r["state"] == W.UNKNOWN
+    assert r["state"] != W.NEVER_STARTED
+    assert r["stream_min"] is None and r["cover"] is None
+    assert r["therapy_min"] == 380.0
+    assert "not evidence" in r["detail"]
