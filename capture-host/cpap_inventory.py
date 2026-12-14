@@ -153,9 +153,13 @@ def _keys(values) -> tuple[set[str], list[str]]:
 
 
 def reconcile(
-    *, spool=None, envelopes=None, card=None, spool_consulted=True, envelopes_consulted=True, card_consulted=True
+    *, spool=None, envelopes=None, card=None, spool_consulted=None, envelopes_consulted=None, card_consulted=None
 ) -> dict:
     """Three inventories in, discrepancy records out. PURE.
+
+    A `*_consulted` flag the caller does not state is derived as "the source was supplied" (not
+    None). An inventory that was never passed was never read, so its silence must not count as
+    evidence; a supplied list, even an empty one, is a source that was read.
 
     🔴 ALL THREE EMPTY IS A REFUSAL, NOT A CLEAN BILL. "No discrepancies" and "no data" produce the
     same empty list and mean opposite things: the first says every night is accounted for, the second
@@ -176,7 +180,10 @@ def reconcile(
             "counts": {"spool": 0, "envelopes": 0, "card": 0},
         }
 
-    consulted = (bool(spool_consulted), bool(envelopes_consulted), bool(card_consulted))
+    consulted = tuple(
+        (src is not None) if flag is None else bool(flag)
+        for src, flag in ((spool, spool_consulted), (envelopes, envelopes_consulted), (card, card_consulted))
+    )
     records = []
     for k in sorted(s_keys | e_keys | c_keys):
         sig = (k in s_keys, k in e_keys, k in c_keys)

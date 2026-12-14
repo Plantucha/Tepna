@@ -502,3 +502,20 @@ def test_a_stream_night_is_the_sleep_day_its_edf_names_not_its_folder(tmp_path):
     os.makedirs(plain)
     open(os.path.join(plain, "session.edf"), "w").close()
     assert ad.envelope_nights(env) == (["20261105", "20261106", "20261108"], True)
+
+
+def test_a_record_with_a_session_but_no_resolvable_day_makes_the_spool_unconsulted(tmp_path):
+    """API sweep, 2026-12-13: cpap_inventory_adapter.decoded_spool_days. A record that carries a
+    session but whose local day cannot be derived (no offset field) is a night the device DID list.
+    Dropping it leaves a partial list, and a partial list reads every night it lost as a finding."""
+    sess = _m(6, _m(1, _f(1, NOON + 86400000 + 600 * 60000) + _f(2, 420)))
+    no_offset = _m(2, _f(2, NOON + 86400000) + sess)  # PeriodStart and a session, no field 4
+    root = _spool(tmp_path, [("r0.bin", _day(NOON) + no_offset)])
+    assert ad.decoded_spool_days(root) is None
+    assert ad.spool_nights(root) == ([], False)
+
+
+def test_a_record_with_no_session_does_not_end_the_round(tmp_path):
+    """A record with no session is skipped; the records after it in the same round still count."""
+    root = _spool(tmp_path, [("r0.bin", _day(NOON, session=False) + _day(NOON + 86400000))])
+    assert ad.decoded_spool_days(root) == ["2026-10-04"]

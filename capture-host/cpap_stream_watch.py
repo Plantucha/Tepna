@@ -43,7 +43,7 @@ OK = "ok"
 NEVER_STARTED = "never-started"  # therapy ran, the stream was never opened at all
 AUTOSTART_FAILED = "auto-start-failed"  # automation TRIED and could not — not a missed click
 DIED_EARLY = "died-early"  # the stream opened and covered far less than the session
-UNKNOWN = "unknown"  # no measured therapy duration — REFUSES to judge
+UNKNOWN = "unknown"  # no measured therapy or stream duration — REFUSES to judge
 
 # A session shorter than this is not evidence of a missed capture: a machine switched on to check a
 # setting, or a mask fitted and removed, legitimately produces minutes of Therapy and no stream. The
@@ -125,6 +125,17 @@ def assess(
             "unreachable": unreachable,
             "detail": "no therapy duration measured (detector off, or its journal absent) — "
             "this is not evidence that no therapy ran" + why,
+        }
+    if stream_min is None:
+        # The stream side was not measured (every EDF header unreadable). Reading it as 0 would
+        # report NEVER_STARTED for a night whose EDFs exist — a finding drawn from no measurement.
+        return {
+            "state": UNKNOWN,
+            "therapy_min": therapy_min,
+            "stream_min": None,
+            "cover": None,
+            "detail": "no stream duration measured (the night's EDF headers could not be read) — "
+            "this is not evidence that the live stream never opened",
         }
     try:
         observed = float(therapy_min)
@@ -389,14 +400,17 @@ def stream_minutes(headers):
     Returns 0.0 for an empty list, and that IS a measurement: `edf_dir` was read and held no EDF for
     this night. Distinct from `therapy_minutes`' None, which means the journal could not be read at
     all. (Brief runner's distinction, and it is the right one: absence from a source that WAS read is
-    evidence; absence of a reading is not.)"""
-    total = 0.0
+    evidence; absence of a reading is not.)
+
+    Returns None when headers were given and NONE of them could be read: EDFs that exist but did not
+    parse are no measurement, and 0.0 there would read as "no stream this night"."""
+    readable = []
     for h in headers or []:
         try:
-            n, dur = float(h[0]), float(h[1])
+            readable.append((float(h[0]), float(h[1])))
         except (TypeError, ValueError, IndexError):
             continue  # an unreadable EDF header contributes no minutes; #2004's `unreachable`
             # classification is what distinguishes "no data" from "machine was off"
-        if n > 0 and dur > 0:
-            total += n * dur
-    return total / 60.0
+    if headers and not readable:
+        return None
+    return sum(n * dur for n, dur in readable if n > 0 and dur > 0) / 60.0

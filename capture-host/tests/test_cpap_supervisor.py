@@ -129,10 +129,10 @@ def test_sustained_standby_stop_after_debounce():
     p = sup.observe(_obs(host_ms=1000, fg=TherapyState.STANDBY))
     assert p.trigger == "standby_pending"
     assert sup.state == SessionState.ACTIVE
-    d = sup.observe(_obs(host_ms=11000, fg=TherapyState.STANDBY))  # 10 s elapsed
+    d = sup.observe(_obs(host_ms=11000, fg=TherapyState.STANDBY, mask=0.5))  # 10 s elapsed
     assert d.transition == "stop"
     assert d.trigger == "sustained_standby"
-    assert d.confidence == "corroborated"  # mask not pressurised
+    assert d.confidence == "corroborated"  # mask read, and not pressurised
     assert sup.state == SessionState.IDLE
 
 
@@ -299,3 +299,82 @@ def test_the_row_CARRIES_the_use_marker_and_the_baseline_it_was_measured_against
     cells = d.as_row().split(";")
     assert cells[9] == "100", "last_therapy_use — the marker the device served"
     assert cells[11] == "100", "baseline_use — what the next marker is compared against"
+
+
+def test_sustained_standby_stop_with_mask_pressure_UNREAD_is_not_corroborated():
+    """API sweep, 2026-12-13: cpap_supervisor fallback stop. A stop decided on FGState alone, with no
+    pressure read, must not be journalled as corroborated by a sensor that published nothing — that
+    journal is the shadow data the debounce is tuned from. A real low reading still corroborates."""
+    sup = CPAPSessionSupervisor(stop_debounce_s=10.0)
+    sup.observe(_obs(host_ms=0, fg=TherapyState.THERAPY, use=100))
+    sup.observe(_obs(host_ms=1000, fg=TherapyState.STANDBY))
+    d = sup.observe(_obs(host_ms=11000, fg=TherapyState.STANDBY, mask=None))
+    assert d.transition == "stop" and d.trigger == "sustained_standby"
+    assert d.confidence != "corroborated"
+    assert d.confidence == "fgstate_only"
+    low = CPAPSessionSupervisor(stop_debounce_s=10.0)
+    low.observe(_obs(host_ms=0, fg=TherapyState.THERAPY, use=100))
+    low.observe(_obs(host_ms=1000, fg=TherapyState.STANDBY))
+    assert low.observe(_obs(host_ms=11000, fg=TherapyState.STANDBY, mask=0.5)).confidence == "corroborated"
+
+
+def _fields(d):
+    return (
+        d.prior_state,
+        d.state,
+        d.transition,
+        d.action,
+        d.trigger,
+        d.confidence,
+        d.evidence["baseline_use"],
+        d.evidence["standby_since_ms"],
+    )
+
+
+I, A = SessionState.IDLE, SessionState.ACTIVE
+T0 = 1_000_000  # a large host clock, so a sum of two stamps always clears the debounce
+
+
+def test_every_field_of_every_decision_through_a_device_verdict_stop():
+    sup = CPAPSessionSupervisor()
+    seq = [
+        (_obs(T0, reachable=False), (I, I, None, None, "unreachable_hold", "held", None, None)),
+        (_obs(T0 + 1, fg=None), (I, I, None, None, "idle_steady", "held", None, None)),
+        (
+            _obs(T0 + 2, fg=TherapyState.THERAPY, use=100),
+            (I, A, "start", "start_capture", "fgstate_therapy", "fgstate_only", 100, None),
+        ),
+        (
+            _obs(T0 + 3, fg=TherapyState.THERAPY, use=100, mask=0.5),
+            (A, A, None, None, "active_steady", "fgstate_only", 100, None),
+        ),
+        (_obs(T0 + 3, fg=None, use=100), (A, A, None, None, "state_unreadable_hold", "held", 100, None)),
+        (_obs(T0 + 4, fg=TherapyState.STANDBY, use=100), (A, A, None, None, "standby_pending", "held", 100, T0 + 4)),
+        (
+            _obs(T0 + 5, fg=TherapyState.STANDBY, use=101),
+            (A, I, "stop", "stop_capture", "device_verdict", "confirmed", None, None),
+        ),
+    ]
+    for obs, want in seq:
+        assert _fields(sup.observe(obs)) == want, obs
+
+
+def test_every_field_of_every_decision_through_a_sustained_standby_stop():
+    """The second Standby, 1 ms after the first, is still pending: the debounce reads the GAP between
+    the two stamps, never their sum."""
+    sup = CPAPSessionSupervisor(stop_debounce_s=40.0)
+    seq = [
+        (
+            _obs(T0, fg=TherapyState.THERAPY, use=100),
+            (I, A, "start", "start_capture", "fgstate_therapy", "fgstate_only", 100, None),
+        ),
+        (_obs(T0 + 1, reachable=False), (A, A, None, None, "unreachable_hold", "held", 100, None)),
+        (_obs(T0 + 2, fg=TherapyState.STANDBY, use=100), (A, A, None, None, "standby_pending", "held", 100, T0 + 2)),
+        (_obs(T0 + 3, fg=TherapyState.STANDBY, use=100), (A, A, None, None, "standby_pending", "held", 100, T0 + 2)),
+        (
+            _obs(T0 + 2 + 40_000, fg=TherapyState.STANDBY, use=100),
+            (A, I, "stop", "stop_capture", "sustained_standby", "fgstate_only", None, None),
+        ),
+    ]
+    for obs, want in seq:
+        assert _fields(sup.observe(obs)) == want, obs
