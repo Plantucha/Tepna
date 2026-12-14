@@ -7524,3 +7524,39 @@ def test_the_relink_lands_in_the_first_file_that_starts_after_the_end(tmp_path):
 def test_an_older_audit_with_no_wear_ends_gives_no_relink_window():
     assert si.relink_windows({"wear": None}) == []
     assert si.relink_windows({"wear": {"available": True}}) == []
+
+
+def test_an_UNUSABLE_end_before_a_usable_link_loss_end_does_not_hide_the_later_one():
+    """`relink_windows` skips an end that it cannot use and reads on. The usable `link-loss` end after it
+    still gives its window."""
+    dev = _relink_dev(
+        [],
+        ends=[
+            {"usable": False, "reason": "link-loss", "end_at": "2026-09-20T23:00:30"},
+            {"usable": True, "reason": "link-loss", "end_at": "2026-09-20T23:01:00"},
+        ],
+    )
+    assert si.relink_windows(dev) == [(dt.datetime(2026, 9, 20, 23, 1), dt.datetime(2026, 9, 20, 23, 1, 45))]
+
+
+def test_a_primary_START_stamp_alone_gives_the_interval_a_start_and_an_END_stamp_alone_does_not():
+    """`worn_interval` reads each primary's FIRST row stamp. A file with a first stamp and no last stamp
+    still starts the interval, and a file with only a last stamp does not."""
+    t = dt.datetime(2026, 9, 20, 23, 0)
+    assert si.worn_interval(None, ["p"], {"p": (t, None)})[2] == f"{si.LOSS_AUDIT_NAME} has no entry for this device"
+    assert si.worn_interval(None, ["p"], {"p": (None, t)})[2] == "the primary stream carries no readable row stamp"
+
+
+def test_a_device_whose_worn_interval_is_REFUSED_carries_no_sibling_basis(tmp_path):
+    """The sibling basis names why an end stands as the worn end. When `worn_interval` refuses for another
+    reason (here the device's own wear is unavailable), no end stands, so the device carries no basis."""
+    _good_h10(tmp_path, reason="quiet-end-unclassified")
+    audit = json.loads((tmp_path / "LOSS-AUDIT.json").read_text())
+    sib_name = "Polar H10 SIBLING"
+    me = audit["devices"][H10["name"]]
+    audit["devices"][sib_name] = dict(me, **_sib(at="2026-09-20T23:02:58", rows=("2026-09-20T23:03:30",)))
+    me["wear"] = dict(me["wear"], available=False, reason="test: wear withheld")
+    (tmp_path / "LOSS-AUDIT.json").write_text(json.dumps(audit))
+    out = _bands(tmp_path, devices=(H10, {"name": sib_name, "model": "H10"}))
+    assert out[H10["name"]]["bands"]["continuity"]["status"] == "UNKNOWN"
+    assert "worn_end" not in out[H10["name"]]
