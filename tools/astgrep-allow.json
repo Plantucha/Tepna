@@ -253,12 +253,6 @@
         "why": "rate-table"
       },
       {
-        "file": "capture-host/polar_pmd.py",
-        "match": "SAMPLE_HZ.get(meas, 0)",
-        "ordinal": 1,
-        "why": "rate-table"
-      },
-      {
         "file": "capture-host/polar_psftp.py",
         "match": "tt.get(1, 0)",
         "ordinal": 0,
