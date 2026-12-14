@@ -19783,6 +19783,35 @@
       T.eq('a non-overlapping source contributes no comparisons', far.compared, 0);
     });
 
+    group('Integrator hrAgreement — a null hr or tMs is ABSENT, never 0 bpm at instant 0', 'integrator-dsp · cross-node · absence', function (T) {
+      /* §∅ ABSENCE IS NULL. `adaptEnvelopeNode` writes `hr: null` for an unmeasured epoch and `tMs: null`
+         when the recording date is unknown, and global `isFinite(null)` is TRUE — so such an epoch used to
+         VOTE, as 0 bpm or at instant 0, and the fabricated disagreement named a faulty node.
+         API-sweep triage row integrator-isfinite-null (integrator-dsp.js:7233). */
+      var I = env.IntegratorDSP;
+      if (!I || typeof I.hrAgreement !== 'function') {
+        T.ok('IntegratorDSP.hrAgreement is exported', !!(I && typeof I.hrAgreement === 'function'));
+        return;
+      }
+      // Two 5-minute epochs per source; the FIRST epoch carries the instant and the hr under test.
+      var src = function (node, t0, hr0) {
+        return {
+          node: node,
+          epochs: [
+            { tMs: t0, hr: hr0 },
+            { tMs: 300000, hr: 50 }
+          ]
+        };
+      };
+      var nullHr = I.hrAgreement([src('A', 0, 50), src('B', 0, 50), src('C', 0, null)]);
+      T.eq('an hr:null epoch raises no disagreement', nullHr.flagged, 0);
+      T.eq('...and blames no node', nullHr.fault.C, 0);
+      T.eq('...while both instants are still compared', nullHr.compared, 2);
+      var nullT = I.hrAgreement([src('A', 0, 50), src('B', 0, 50), src('C', null, 90)]);
+      T.eq('a tMs:null epoch is not placed at instant 0', nullT.flagged, 0);
+      T.eq('...and blames no node', nullT.fault.C, 0);
+    });
+
     group('Integrator findings — unknown time is null, never 1970 (2026-10-05 §2a)', 'integrator-dsp · absence', function (T) {
       var src = (env.sources || {})['integrator-dsp.js'] || '';
       /* ── source-mirror ─────────────────────────────────────────────────────────────────────────────
