@@ -4749,8 +4749,14 @@
     //    reflects respiratory modulation of oxygenation — indirect HF-HRV proxy.
     var WIN = 30;
     var rsaWins = [];
+    /* ∅ the clean filter above reads heart rate only, so `spo2` can hold an absent second, and
+       `stdDev` sums it as 0 % over the full window length. The window SD reads the measured seconds
+       (`_sdPresent`); a window with fewer than two of them has no spread to report and is skipped. */
     for (var i = 0; i + WIN <= n; i += WIN) {
-      rsaWins.push(stdDev(spo2.slice(i, i + WIN)));
+      var _rsaWin = spo2.slice(i, i + WIN);
+      if (_countPresent(_rsaWin) < 2) continue;
+      var _rsaSd = _sdPresent(_rsaWin);
+      if (_rsaSd != null) rsaWins.push(_rsaSd);
     }
     var rsaProxy = rsaWins.length
       ? +(
@@ -6436,24 +6442,35 @@
   // 3. MOTION / SLEEP QUALITY — 3 motion-derived metrics
   function computeMotionSleep(rows) {
     var n = rows.length;
+    /* ∅ a row whose motion was never read is neither still nor moving: the denominator is the READ
+       rows, as in computeStats.motionPct, and none read leaves no share at all. */
+    var _motionRead = function (r) {
+      return r.motion != null && isFinite(r.motion);
+    };
+    var readCount = rows.filter(_motionRead).length;
 
-    // Sleep Efficiency: % of recording with motion = 0
+    // Sleep Efficiency: % of read rows with motion = 0
     var quietCount = rows.filter(function (r) {
       return r.motion === 0;
     }).length;
-    var sleepEff = +((quietCount / n) * 100).toFixed(1);
+    var sleepEff = readCount ? +((quietCount / readCount) * 100).toFixed(1) : null;
 
-    // WASO Proxy: 5-min windows after first 30 min where motion >5%
+    // WASO Proxy: 5-min windows after first 30 min where motion >5% of the window's read rows
+    // ∅ a window with no read row is not assessed, so it is neither a WASO window nor a quiet one
     var wasoWindows = 0,
+      wasoAssessed = 0,
       WIN5 = 300;
     for (var i = 1800; i + WIN5 <= n; i += WIN5) {
       var sl = rows.slice(i, i + WIN5);
+      var rd = sl.filter(_motionRead).length;
+      if (!rd) continue;
+      wasoAssessed++;
       var mc = sl.filter(function (r) {
         return r.motion > 0;
       }).length;
-      if (mc / WIN5 > 0.05) wasoWindows++;
+      if (mc / rd > 0.05) wasoWindows++;
     }
-    var totalPostOnset = Math.floor((n - 1800) / WIN5);
+    var totalPostOnset = wasoAssessed;
     // ∅ under ~35 min no post-onset window exists — a share of nothing is not 0 % awake (cf. autoArousalIdx)
     var wasoPct = totalPostOnset > 0 ? +((wasoWindows / totalPostOnset) * 100).toFixed(0) : null;
 
@@ -6688,14 +6705,16 @@
         });
       if (!hrVals.length) continue;
       // Count crossings of CFG.SPO2_OSC_THRESHOLD in this window (single source: CFG)
+      /* ∅ `null >= 95` is false, so an absent second read as "below" and a hole counted two
+         crossings. Only a measured second takes part; `above` keeps the side last measured, as in
+         computePBmetrics, and is seeded by the window's first measured second. */
       var crossings = 0,
-        above = spo2Vals[0] >= CFG.SPO2_OSC_THRESHOLD;
-      for (var j = 1; j < spo2Vals.length; j++) {
+        above = null;
+      for (var j = 0; j < spo2Vals.length; j++) {
+        if (!_has(spo2Vals[j])) continue;
         var nowAbove = spo2Vals[j] >= CFG.SPO2_OSC_THRESHOLD;
-        if (nowAbove !== above) {
-          crossings++;
-          above = nowAbove;
-        }
+        if (above !== null && nowAbove !== above) crossings++;
+        above = nowAbove;
       }
       var meanHRwin = avg(hrVals);
       if (crossings >= CFG.OSC_FLAG_CROSSINGS) pbWinMeans.push(meanHRwin);
@@ -6731,11 +6750,13 @@
     var couplingScore = nadirEvents > 0 ? +((coupledCount / nadirEvents) * 100).toFixed(0) : null;
 
     // Sleep Fragmentation Index: (WASO + HR spikes + osc episodes) / hr
-    var wasoWin = motSleep ? motSleep.wasoWindows : 0;
+    /* ∅ motSleep is null when the motion column is absent or stuck: the WASO term was never measured,
+       so a spikes-only rate is not this composite. sfi refuses and `sfiReason` names the missing term. */
+    var wasoWin = motSleep ? motSleep.wasoWindows : null;
     // Use only ODI-4 events (not autoArousalIdx which already includes spikes → avoids double-count)
     /* §∅ — a fragmentation RATE with no duration to divide by is undefined, not zero. `sfi` is a
        per-hour rate and 0/hr is the healthiest possible reading. */
-    var sfi = durationHr > 0 ? +((wasoWin + spikes.length) / durationHr).toFixed(1) : null;
+    var sfi = wasoWin != null && durationHr > 0 ? +((wasoWin + spikes.length) / durationHr).toFixed(1) : null;
 
     // Nocturnal Stress Index (0-100): normalized composite
     // Components: dip3Rate (flag >5), hbRate (flag >5), t95pct (flag >15), AAI (flag >5)
@@ -6775,7 +6796,10 @@
     for (var _u9 = 0; _u9 < _terms.length; _u9++) _tsum += _terms[_u9];
     var nsi = _terms.length ? +((_tsum / _terms.length) * 100).toFixed(0) : null;
 
-    return { couplingScore: couplingScore, sfi: sfi, nsi: nsi, nsiComponents: _terms.length };
+    var _comp = { couplingScore: couplingScore, sfi: sfi, nsi: nsi, nsiComponents: _terms.length };
+    // Conditional, so a night with a usable motion column exports byte-identically
+    if (wasoWin == null) _comp.sfiReason = 'motion-unusable';
+    return _comp;
   }
 
   // 8. Linear regression helper (for multi-night trend slope)
