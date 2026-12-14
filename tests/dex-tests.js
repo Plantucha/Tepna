@@ -3136,8 +3136,8 @@
         };
       }
       var body =
-        'var RESULT = null, FRAME = null, MODEL = null, BUILTIN_NET = null, BUILTIN_NET_WHY = null;\n' +
-        ['activeModel', 'takeModel', 'rescore', 'ingestFiles', 'showFrame', '_sqObject', '_sqSet', 'renderSqTable', 'setExportReady', 'setStatus'].map(sl).join('\n') +
+        'var RESULT = null, FRAME = null, MODEL = null, BUILTIN_NET = null, BUILTIN_NET_WHY = null, MODEL_NOTE = "", NIGHT_NOTE = "";\n' +
+        ['activeModel', 'takeModel', 'rescore', 'nightStatus', 'ingestFiles', 'showFrame', '_sqObject', '_sqSet', 'renderSqTable', 'setExportReady', 'setStatus'].map(sl).join('\n') +
         '\nreturn {ingest:ingestFiles,show:showFrame,sq:renderSqTable,builtin:function(b){BUILTIN_NET=b;}};';
       function mk(texts, computeFn) {
         var st = { els: {}, computed: [], bufRead: [], statuses: [] };
@@ -52779,8 +52779,8 @@
         };
       }
       var body =
-        'var RESULT = null, FRAME = null, MODEL = null, BUILTIN_NET = null, BUILTIN_NET_WHY = null;\n' +
-        ['activeModel', 'rescore', 'ingestFiles', 'edfNote', 'showFrame', 'setExportReady', 'setStatus'].map(sl).join('\n') +
+        'var RESULT = null, FRAME = null, MODEL = null, BUILTIN_NET = null, BUILTIN_NET_WHY = null, MODEL_NOTE = "", NIGHT_NOTE = "";\n' +
+        ['activeModel', 'rescore', 'nightStatus', 'ingestFiles', 'edfNote', 'showFrame', 'setExportReady', 'setStatus'].map(sl).join('\n') +
         '\nreturn {ingest:ingestFiles};';
       function mk(frame, modelWhy) {
         var st = { els: { egStatus: {}, egExport: {}, exportBar: { classList: { toggle: function () {} } } } };
@@ -52810,7 +52810,16 @@
             return SP(new ArrayBuffer(4));
           },
           function () {
-            return SP({ why: modelWhy });
+            /* `defer` holds the model read back until `fire()`, so a leg can end the recording first. */
+            var r = { why: modelWhy, review: st.review || null };
+            if (!st.defer) return SP(r);
+            return {
+              then: function (fn) {
+                st.fire = function () {
+                  fn(r);
+                };
+              }
+            };
           },
           sandbox.renderSqTable,
           function () {},
@@ -52836,6 +52845,37 @@
       d.refuse = true;
       d.F.ingest([{ name: 'm.json' }]);
       T.eq('A5 · the model reason is the LAST write, after the render that writes the status line', d.status(), 'model refused: bad schema');
+      /* SLX-5 (reviewer item 945, S1) — a model file and a recording in ONE drop. The two reads end in
+         no fixed order and each wrote the whole line, so one sentence was lost either way. Each leg
+         asserts the line the reader sees at the end. */
+      var why = 'm.json — reads schema x, and this page evaluates tepna.stage-net/1 only';
+      var e = mk(good, why);
+      e.F.ingest([{ name: 'm.json' }, { name: 'a.edf' }]);
+      T.ok('SLX-5 · model read first: the night line still names the channel', /^a\.edf · channel F7/.test(e.status()), e.status());
+      T.ok('SLX-5 · model read first: the refusal of the model file is on the final line', e.status().indexOf(' · model file: ' + why) !== -1, e.status());
+      e.F.ingest([{ name: 'a.edf' }]);
+      T.ok('SLX-5 control · a later drop with no model file carries no model sentence', !/model file/.test(e.status()), e.status());
+      var f = mk(good, why);
+      f.defer = true;
+      f.F.ingest([{ name: 'm.json' }, { name: 'a.edf' }]);
+      T.ok('SLX-5 control · before the model read ends the line is the night alone', /^a\.edf · channel F7/.test(f.status()) && !/model file/.test(f.status()), f.status());
+      f.fire();
+      T.ok('SLX-5 · model read last: the night line is kept', /^a\.edf · channel F7/.test(f.status()), f.status());
+      T.ok('SLX-5 · model read last: the refusal joins it', f.status().indexOf(' · model file: ' + why) !== -1, f.status());
+      var h = mk({ ok: false, reason: 'no-eeg' }, why);
+      h.F.ingest([{ name: 'm.json' }, { name: 'a.edf' }]);
+      T.ok('SLX-5 · a refused recording and a refused model file are both named', /no EEG analyzed: no-eeg/.test(h.status()) && h.status().indexOf(' · model file: ' + why) !== -1, h.status());
+      var k = mk(good, why);
+      k.review = { ok: true };
+      k.F.ingest([{ name: 'own.json' }, { name: 'a.edf' }]);
+      T.ok(
+        'SLX-5 · an own export beside a recording is named as not shown',
+        /^a\.edf · channel F7/.test(k.status()) && /model file: own\.json — an EEGDex export, not shown/.test(k.status()),
+        k.status()
+      );
+      var m2 = mk(good, why);
+      m2.F.ingest([{ name: 'm.json' }, { name: 'n.json' }]);
+      T.eq('SLX-5 · a second model file of the drop is named as ignored', m2.status(), why + ' · 1 other .json file(s) ignored: n.json');
     });
 
     /* EG-R3 (Tern batch 65, A3 A6 A7 A8 A9 A10) — six places where the page said less than it knew, or
@@ -71728,6 +71768,15 @@
       T.ok('the banner says the night is not recomputed', /not recomputed on load/.test(ban), ban);
       T.ok('a missing build stamp is named as missing', /names no build stamp/.test(ban), ban);
       T.ok('the banner counts the stored events', /2 stage-change events are stored/.test(ban), ban);
+      /* SLX-5 (reviewer item 945, S2) — the count is a surfaced figure, so its disc stands before it. */
+      var regB = U.reviewBannerHtml.constructor('return this')().EegRegistry;
+      if (regB && typeof regB.badgeForLabel === 'function') {
+        var discB = regB.badgeForLabel('Hypnogram', true);
+        T.ok('SLX-5 · the registry gives the hypnogram a disc', typeof discB === 'string' && discB.length > 0, String(discB));
+        T.ok('SLX-5 · the stored-event count carries that disc', ban.indexOf(discB + ' 2 stage-change events are stored') !== -1, ban);
+      } else {
+        T.skip('SLX-5 · the stored-event count carries its disc', 'EegRegistry is not loaded in this lane');
+      }
       T.ok('a stored string reaches the banner escaped', ban.indexOf('&lt;b&gt;x&lt;/b&gt;') !== -1 && ban.indexOf('<b>x</b>') === -1, ban);
       T.ok('a stored build stamp is printed', /The build that made it: abc123\./.test(U.reviewBannerHtml(ev)), 'the stamp is absent from the banner');
       T.ok('a scrubbed export says so', /scrubbed/.test(U.reviewBannerHtml(ev)), 'the banner is silent on the scrub');
