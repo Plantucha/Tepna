@@ -172220,6 +172220,73 @@
       T.ok('F011 · …and names why', !!cx.divergePctReason, JSON.stringify(cx.divergePctReason));
     });
 
+    group('PPGDex ∅ — refusals, unscored beats and absent clocks stay visible (API sweep B9)', 'ppgdex-dsp · known-answer · API sweep B9', function (T) {
+      var P = env.PPGDSP;
+      if (!P || !P.validatePPI || !P.buildEvents) {
+        T.skip('the PpgDex DSP executes in this lane', 'env.PPGDSP absent');
+        return;
+      }
+      var src = (env.sources && env.sources['ppgdex-dsp.js']) || '';
+      // F013 — a refused PPI file keeps its reason through validatePPI.
+      var refused = P.parseDevicePPI('Phone timestamp;colour;flavour\n2026-08-04T22:51:38.680;a;b\n');
+      T.eq('F013 · the parser refuses a header that names no interval column', refused && refused.reason, 'ppi-header-names-no-interval-column');
+      var self = [];
+      for (var i = 0; i < 40; i++) self.push(900 + (i % 5) * 10);
+      var v = P.validatePPI(self, refused, {});
+      T.eq('F013 · validatePPI carries the refusal reason, not an empty file', v && v.reason, 'ppi-header-names-no-interval-column');
+      T.eq('F013 · …and still reads it as a present file with no data', JSON.stringify([v.hasData, v.filePresent]), '[false,true]');
+      T.ok('F013 · the marker fallback records the refused file on the validation', /validation\.devicePpiReason = _ppiRefused/.test(src));
+      // F014 / F015 — the event builder on a hand-built context.
+      var ctx = function (t0) {
+        return {
+          epochs: [
+            { tMin: 0, rmssd: 50, hr: 60 },
+            { tMin: 5, rmssd: 20, hr: 60 }
+          ],
+          t0Ms: t0,
+          motion: null,
+          det: { peaks: [] },
+          sqi: [0.9, null],
+          peakSec: [299, 301]
+        };
+      };
+      var ev = P.buildEvents(ctx(Date.UTC(2026, 0, 1, 22, 0, 0)));
+      var drop = ev.filter(function (e) {
+        return e.impulse === 'hrv_drop';
+      })[0];
+      T.eq('F014 · an unscored beat is outside the SQI mean (0.9, never 0.45)', drop && drop.sqi, 0.9);
+      T.eq('F015 · a stamped record keeps its wall clock (control)', drop && drop.t, '22:05:00');
+      var evN = P.buildEvents(ctx(null));
+      var dropN = evN.filter(function (e) {
+        return e.impulse === 'hrv_drop';
+      })[0];
+      T.eq('F015 · a stampless record writes t null, never elapsed time as a clock', dropN && dropN.t, null);
+      T.eq('F015 · …and tMs null beside it', dropN && dropN.tMs, null);
+      // F016 — the measurement window names the record's own tier, or null with a reason.
+      var MB = env.PpgDex && env.PpgDex.buildMeasurementBlocks;
+      if (MB) {
+        var base = { t0Ms: Date.UTC(2026, 0, 1, 22), endEpochMs: Date.UTC(2026, 0, 2, 6), hr: 60, rmssd: 40 };
+        var b0 = MB(base);
+        var w0 = b0 && b0.hr && b0.hr.window;
+        T.eq('F016 · no host axis is a null tier, never a borrowed device', w0 && w0.timingSource, null);
+        T.ok('F016 · …and the null carries a reason', !!(w0 && w0.timingSourceReason));
+        var b1 = MB(Object.assign({}, base, { hostAxis: { ok: false, timingSource: 'device+host' } }));
+        T.eq('F016 · the record tier passes through (control)', b1 && b1.hr && b1.hr.window.timingSource, 'device+host');
+      } else T.skip('F016 · PpgDex.buildMeasurementBlocks available', 'not co-loaded');
+      // F017 — an arrived empty sidecar is not "no sidecar".
+      var rec = P.attachPpgSeams({}, { seamsText: '   ' });
+      T.eq('F017 · the empty sidecar names its own token on the record', rec.seamsSidecarErr, 'sidecar-empty');
+      T.ok('F017 · the seam state reads that token before no-seam-sidecar', /\(rec && rec\.seamsSidecarErr\) \|\| 'no-seam-sidecar'/.test(src));
+      // F020 — beats with no envelope census are not "no beats".
+      T.ok('F020 · the low-confidence reason splits on the clean-beat share', /cleanBeatPct == null\s*\?\s*'no beats were detected/.test(src));
+      // F021 — the own-export loader guards its reach for the shared clock.
+      T.eq('F021 · no unguarded sortEventsByClock call in the loader', (src.match(/= Array\.isArray\(json\.ganglior_events\) \? DexClock\./g) || []).length, 0);
+      T.ok(
+        'F021 · the guard falls back to the file order',
+        /typeof DexClock !== 'undefined' && DexClock\.sortEventsByClock \? DexClock\.sortEventsByClock\(list, anchor\) : list\.slice\(\)/.test(src)
+      );
+    });
+
     /* Selection already happened at declaration time (see group() above) — a group that
        was not selected never RAN, so here we only drop its placeholder from the report.
        `totalGroups` stays the full declaration count, so "N of 134" is still honest. */
