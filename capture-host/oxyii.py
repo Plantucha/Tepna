@@ -1098,7 +1098,8 @@ def parse_get_info(payload: bytes) -> dict | None:
         return None
     fw = payload[9:17].decode("ascii", "replace").rstrip("\x00")
     sn_len = payload[37]
-    sn = payload[38 : 38 + sn_len].decode("ascii", "replace") if 0 < sn_len and 38 + sn_len <= len(payload) else ""
+    # ∅ An unread serial is None, like the version fields below: "" would read as a device whose serial is empty.
+    sn = payload[38 : 38 + sn_len].decode("ascii", "replace") if 0 < sn_len and 38 + sn_len <= len(payload) else None
     y = payload[24] | (payload[25] << 8)
     mo, d, h, mi, s = payload[26], payload[27], payload[28], payload[29], payload[30]
     rtc = None
@@ -1121,13 +1122,14 @@ def parse_get_info(payload: bytes) -> dict | None:
     # `pull_session.py` writes it into a session sidecar as `device_firmware`, so silently changing
     # what the key MEANS would rewrite the meaning of records already on disk while every consumer
     # kept reading the same name. New data arrives through NEW fields instead.
-    ver = ".".join(str(payload[i]) for i in (4, 3, 2, 1)) if len(payload) > 4 else None
-    boot = ".".join(str(payload[i]) for i in (8, 7, 6, 5)) if len(payload) > 8 else None
+    # The 48-byte guard above keeps every index below present, so these fields need no length test.
+    ver = ".".join(str(payload[i]) for i in (4, 3, 2, 1))
+    boot = ".".join(str(payload[i]) for i in (8, 7, 6, 5))
     return {
         "firmware": fw,  # DEPRECATED alias of `branch_code` — kept for on-disk compatibility
         "branch_code": fw,  # the same 8 ASCII chars, under the name the vendor uses
         "firmware_version": ver,  # the REAL version, "[4].[3].[2].[1]"
-        "hw_version": payload[0] if payload else None,
+        "hw_version": payload[0],
         "bootloader": boot,
         "serial": sn,
         "rtc": rtc,

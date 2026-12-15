@@ -7,6 +7,7 @@ import time
 import zoneinfo
 
 import oxyii
+import pytest
 
 
 def test_crc8_known_frame():
@@ -1069,3 +1070,58 @@ def test_set_time_frame_seq_defaults_to_zero_and_is_forwarded():
     assert oxyii.set_time_frame(when)[4] == 0
     assert oxyii.set_time_frame(when, seq=7)[4] == 7
     assert oxyii.set_time_frame(when, 7)[7:15] == oxyii.set_time_frame(when)[7:15]
+
+
+def test_an_unread_get_info_serial_is_None_not_an_empty_string():
+    """API sweep, 2026-12-13, capture-host/oxyii.py:1101. A zero length byte, or a length that runs past
+    the reply, reads no serial. The version fields beside it publish None for the same absence."""
+    p = bytearray(60)
+    assert oxyii.parse_get_info(bytes(p))["serial"] is None  # length byte 0
+    p[37] = 23  # 38 + 23 = 61 > 60
+    assert oxyii.parse_get_info(bytes(p))["serial"] is None
+    p[37] = 22  # 38 + 22 = 60: the serial ends exactly at the end of the reply
+    p[38:60] = b"S" * 22
+    assert oxyii.parse_get_info(bytes(p))["serial"] == "S" * 22
+
+
+def test_get_info_reads_EVERY_field_from_its_own_byte():
+    """Each version byte holds a distinct value, so a swapped or repeated index shows. The branch code
+    ends in `X` before its NUL padding, and byte 17 (outside the field) holds a letter."""
+    p = bytearray(60)
+    p[0:9] = bytes([9, 1, 2, 3, 4, 5, 6, 7, 8])
+    p[9:17] = b"2D0X\x00\x00\x00\x00"
+    p[17] = ord("Z")
+    p[24:31] = bytes([0xEA, 0x07, 8, 19, 19, 48, 26])
+    p[37] = 1
+    p[38] = ord("7")
+    assert oxyii.parse_get_info(bytes(p)) == {
+        "firmware": "2D0X",
+        "branch_code": "2D0X",
+        "firmware_version": "4.3.2.1",
+        "hw_version": 9,
+        "bootloader": "8.7.6.5",
+        "serial": "7",
+        "rtc": {"year": 2026, "month": 8, "day": 19, "hour": 19, "minute": 48, "second": 26},
+        "raw_len": 60,
+    }
+
+
+def test_get_info_a_non_ASCII_byte_becomes_a_replacement_character_never_a_crash():
+    p = bytearray(60)
+    p[9:17] = b"2D\xff10002"
+    p[37] = 3
+    p[38:41] = b"A\xffB"
+    got = oxyii.parse_get_info(bytes(p))
+    assert got["branch_code"] == "2D�10002" and got["serial"] == "A�B"
+
+
+@pytest.mark.parametrize(
+    "year, month, day, has_rtc",
+    [(1999, 12, 31, False), (2000, 1, 1, True), (2255, 12, 31, True), (2256, 1, 1, False)],
+)
+def test_get_info_the_rtc_year_window_is_2000_to_2255_INCLUSIVE(year, month, day, has_rtc):
+    p = bytearray(60)
+    p[24:31] = bytes([year & 0xFF, year >> 8, month, day, 0, 0, 0])
+    rtc = oxyii.parse_get_info(bytes(p))["rtc"]
+    assert (rtc is not None) is has_rtc
+    assert rtc is None or (rtc["year"], rtc["month"], rtc["day"]) == (year, month, day)

@@ -617,3 +617,31 @@ def no_host_journal(monkeypatch):
     import journal_nulls
 
     journal_nulls.install(monkeypatch)
+
+
+@_pytest.fixture(autouse=True)
+def _as11_srp_pow_is_modular():
+    """Every `pow` in the AS11 SRP handshake takes its modulus. A call without one raises a 2048-bit
+    exponent in full and never returns, so a mutant that drops the modulus would TIME OUT, never fail.
+    This guard makes such a call fail at once, in whichever test reaches it first. A call that keeps
+    its modulus goes to the builtin unchanged. Saved and restored by hand, like the bonding pin above;
+    guarded like it too: no import here."""
+    mod = sys.modules.get("as11_link")
+    if mod is None:
+        yield
+        return
+    import builtins
+
+    def modular_only(base, exp, modulus=None):
+        assert modulus is not None, "a pow without a modulus in the AS11 SRP handshake"
+        return builtins.pow(base, exp, modulus)
+
+    had, saved = hasattr(mod, "pow"), getattr(mod, "pow", None)
+    mod.pow = modular_only
+    try:
+        yield
+    finally:
+        if had:
+            mod.pow = saved
+        else:
+            del mod.pow

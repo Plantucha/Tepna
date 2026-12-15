@@ -179,10 +179,16 @@ class SrpClient:
     def prove(self, server_pk_hex: str, salt_hex: str, passkey: str):
         """Return (M1_hex, expected_M2_hex, K) from serverPk/salt + the LCD passkey."""
         B = int(server_pk_hex, 16)
+        # RFC 5054 §2.6: the client aborts when B % N is zero, and again when u is zero. Either one
+        # makes the shared secret a value an attacker knows without the passkey.
+        if B % SRP_N == 0:
+            raise ValueError("SRP server key is zero modulo N — the exchange is refused")
         salt = bytes.fromhex(salt_hex)
         k = int.from_bytes(_h(_pad(SRP_N), _pad(SRP_G)), "big")
         x = int.from_bytes(_h(salt, _h(passkey.encode())), "big")
         u = int.from_bytes(_h(_pad(self.A), _pad(B)), "big")
+        if u == 0:
+            raise ValueError("SRP scrambling parameter u is zero — the exchange is refused")
         S = pow((B - k * pow(SRP_G, x, SRP_N)) % SRP_N, self._a + u * x, SRP_N)
         K = _h(_pad(S))
         hn, hg = _h(_pad(SRP_N)), _h(_pad(SRP_G))
