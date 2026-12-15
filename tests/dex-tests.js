@@ -172592,6 +172592,66 @@
       T.eq('F130 · every one of the 1000 resamples counts at the reaching length', JSON.stringify(ci), JSON.stringify([-3.65, 3.74]));
     });
 
+    group(
+      'API sweep B16 — four single-app rows read the parsed rows, an absent hour, an unmeasured clock and the nulled stages',
+      'motiondex-dsp · hrvdex-dsp · dex-export · eegdex-dsp · absence',
+      function (T) {
+        /* F183 · MotionDex publishes the ingest counts of the rows it PARSED. Text input carries no
+         count of its own, so the summary read null for every stream a parser really counted. */
+        var M = env.MOTIONDSP || (env.MotionDex && env.MotionDex._bare);
+        if (M && typeof M.compute === 'function') {
+          var hdr = 'Phone timestamp;sensor timestamp [ns];X [mg];Y [mg];Z [mg]\n',
+            txt = hdr + '2026-06-10T21:15:41.382;1000000000;1;2;3\n2026-06-10T21:15:41.402;1020000000;1;;3\n2026-06-10T21:15:41.422;1040000000;1;2;3\n';
+          var ing = M.compute({ acc: txt }).ingest;
+          T.eq('F183 · a parsed text stream publishes its implausible count', ing.acc && ing.acc.implausible, 1);
+          T.eq('F183 control · a stream nobody gave stays null', ing.gyro, null);
+        } else T.skip('F183 · the MotionDex DSP executes in this lane', 'env.MOTIONDSP absent');
+
+        /* F215 · a point sample with no stamp has no hour, so no circadian factor applies to it. */
+        var H = env.HRVDex;
+        if (H && typeof H.derive === 'function') {
+          T.ok('F215 · a stamp-less point sample carries no circadian-adjusted rMSSD', isNaN(H.derive([{ _rmssd: 40 }])[0].d_rmssd_circ));
+          var amRows = H.parseRows('Date,Time,Measurement HR,Mean RR,SDNN,rMSSD,pNN50\n2026-06-04,07:00:00,58,1030,62,40,28\n');
+          H.derive(amRows);
+          var am = amRows[0].d_rmssd_circ;
+          T.eq('F215 control · a stamped 07:00 sample keeps the morning factor', Math.round(am * 100) / 100, 37.04);
+        } else T.skip('F215 · HRVDex.derive executes in this lane', 'env.HRVDex absent');
+
+        /* F230 · an axis whose independence nobody measured may not claim the top timing tier. */
+        var DEx = env.DexExport || (typeof globalThis !== 'undefined' && globalThis.DexExport) || null;
+        if (DEx && typeof DEx.timingBlock === 'function') {
+          T.eq('F230 · an unmeasured independence reads host, never device+host', DEx.timingBlock({ hostAxis: { ok: true, deviceDrawn: false } }).timingSource, 'host');
+          T.eq('F230 control · a measured second clock keeps device+host', DEx.timingBlock({ hostAxis: { ok: true, deviceDrawn: false, independent: true } }).timingSource, 'device+host');
+          T.eq('F230 control · a measured single clock reads device', DEx.timingBlock({ hostAxis: { ok: true, deviceDrawn: false, independent: false } }).timingSource, 'device');
+        } else T.skip('F230 · DexExport.timingBlock executes in this lane', 'env.DexExport absent');
+
+        /* F232 · the slow-wave trend reads the series AFTER the hypnogram nulls it, as the
+         architecture does. A clock seam refuses the stage and leaves the bands whole. */
+        var D = env.EEGDSP;
+        if (D && typeof D.analyze === 'function') {
+          var FS = 125,
+            NE = 12,
+            sig = new Float64Array(30 * FS * NE),
+            seed = 11;
+          for (var i = 0; i < sig.length; i++) {
+            seed = (seed * 1664525 + 1013904223) >>> 0;
+            sig[i] = 30 * (seed / 4294967296 - 0.5) + (60 - 4 * Math.floor(i / (30 * FS))) * Math.sin((2 * Math.PI * 1.5 * i) / FS);
+          }
+          var given = ['wake', 'light', 'deep', 'deep', 'deep', 'light', 'light', 'REM', 'light', 'deep', 'deep', 'light'];
+          var whole = D.analyze({ eeg: sig, fs: FS, t0Ms: 0, devMs0: 0 }, { stages: given });
+          var seamed = D.analyze({ eeg: sig, fs: FS, t0Ms: 0, devMs0: 0, clockSeams: [{ firstSample: 3 * 30 * FS + 10 }] }, { stages: given });
+          T.eq('ANTI-VACUITY · the seam epoch is refused', seamed.hypnogram[3].stage, null);
+          T.eq('F232 · the slow-wave trend drops the refused epoch', JSON.stringify(seamed.swa) !== JSON.stringify(whole.swa), true);
+          var bnd = [];
+          for (var e = 0; e < NE; e++) bnd.push(D.epochBands(sig, e * 30 * FS, (e + 1) * 30 * FS, FS));
+          var nulled = given.map(function (g, k) {
+            return k === 3 ? null : g;
+          });
+          T.eq('F232 · …and equals the trend over the nulled stage series', JSON.stringify(seamed.swa), JSON.stringify(D.swaTrend(bnd, nulled)));
+        } else T.skip('F232 · EEGDSP.analyze executes in this lane', 'env.EEGDSP absent');
+      }
+    );
+
     /* Selection already happened at declaration time (see group() above) — a group that
        was not selected never RAN, so here we only drop its placeholder from the report.
        `totalGroups` stays the full declaration count, so "N of 134" is still honest. */
