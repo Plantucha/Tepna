@@ -251,6 +251,11 @@ class StallSampler:
         #: Episodes past the cap. Counted rather than ignored, and the capped row carries the count so
         #: far — a sampler that went quiet because of its own limit must never read as a quiet night.
         self.rows_dropped = 0
+        #: The denominators the shutdown line needs (API sweep, 2026-12-14, the stall census): every
+        #: episode OPENED, and every row the sink kept only in the journal because no night was
+        #: capturing. The sink says so by returning False; any other return reads as filed.
+        self.episodes = 0
+        self.rows_unfiled = 0
         #: Sink or sample failures. `run` swallows them so the capture survives, and the caller logs this
         #: at shutdown — a swallowed exception that nothing counts is an instrument that lies by silence.
         self.errors = 0
@@ -298,6 +303,7 @@ class StallSampler:
         self._fault_due = self.fault_every - 1
         if over:
             if self._open is None:
+                self.episodes += 1
                 self._open = {
                     "at": wall if wall is not None else _dt.datetime.now().strftime("%Y-%m-%dT%H:%M:%S"),
                     "sampled_at_lag_ms": round(lag_ms, 1),
@@ -369,7 +375,8 @@ class StallSampler:
         sleep=_time.sleep,
     ) -> None:
         """The watchdog body, for a daemon thread. `heartbeat()` returns the loop's last tick or `None`,
-        `sink(row)` appends one row, `stop()` ends the watch.
+        `sink(row)` appends one row and returns False when it kept the row in the journal only,
+        `stop()` ends the watch.
 
         ⚠️ IT SWALLOWS EVERY EXCEPTION FROM THE SINK AND THE SAMPLE. This runs beside a capture that is
         recording a night; an instrument that can kill the daemon it is diagnosing costs more than the
@@ -381,8 +388,8 @@ class StallSampler:
         while not stop():
             try:
                 row = self.tick(now(), heartbeat())
-                if row is not None:
-                    sink(row)
+                if row is not None and sink(row) is False:
+                    self.rows_unfiled += 1
             except Exception:  # noqa: BLE001 — see the docstring: never take the capture down
                 self.errors += 1
             sleep(interval_s)
@@ -402,7 +409,7 @@ class StallSampler:
             return
         try:
             row = self._row(ep, truncated=True)
-            if row is not None:
-                sink(row)
+            if row is not None and sink(row) is False:
+                self.rows_unfiled += 1
         except Exception:  # noqa: BLE001 — see `run`'s docstring: never take the capture down
             self.errors += 1

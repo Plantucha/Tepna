@@ -90,7 +90,36 @@ def test_ENABLED_it_runs_a_NAMED_thread_beats_the_loop_and_STOPS_with_the_daemon
     # THE CADENCE GOES IN THE JOURNAL. Each row grades its own stack against the period that produced
     # it, so an operator reading one daemon run needs that run's period beside the bar.
     assert "tick 25 ms" in msgs, msgs
-    assert "stopped after 0 row(s), 0 past the cap, 0 write failure(s)" in msgs, msgs
+    assert (
+        "stopped after 0 episode(s) — 0 row(s), 0 of them in the journal only (no night was capturing), "
+        "0 past the cap, 0 write failure(s)"
+    ) in msgs, msgs
+
+
+@pytest.mark.sets_capture_events
+def test_the_SHUTDOWN_LINE_puts_each_count_in_its_own_place(caplog, tmp_path, monkeypatch):
+    """Five distinct counts, so a swapped argument reads wrong. API sweep, 2026-12-14: the line now
+    opens on the episodes seen and names the rows the journal alone holds."""
+    import stallsampler
+
+    class _Counted(stallsampler.StallSampler):
+        def run(self, *a, **k):
+            self.episodes, self.rows_written, self.rows_unfiled = 9, 7, 3
+            self.rows_dropped, self.errors = 2, 1
+
+    monkeypatch.setattr(stallsampler, "StallSampler", _Counted)
+
+    async def body():
+        capture._STOP.set()
+        await capture.stall_sampler_watch({"stall_sampler": {"enabled": True}}, str(tmp_path))
+
+    with caplog.at_level("INFO"):
+        _run(body())
+    msgs = [r.getMessage() for r in caplog.records if "stopped after" in r.getMessage()]
+    assert msgs == [
+        "stall sampler: stopped after 9 episode(s) — 7 row(s), 3 of them in the journal only "
+        "(no night was capturing), 2 past the cap, 1 write failure(s)"
+    ], msgs
 
 
 @pytest.mark.sets_capture_events
@@ -104,7 +133,7 @@ def test_STOP_ALREADY_SET_still_arms_and_joins_rather_than_leaving_a_thread_behi
     with caplog.at_level("INFO"):
         _run(body())
     assert "stall_sampler" not in {th.name for th in threading.enumerate()}
-    assert "stopped after 0 row(s)" in " ".join(r.getMessage() for r in caplog.records)
+    assert "stopped after 0 episode(s) — 0 row(s)" in " ".join(r.getMessage() for r in caplog.records)
 
 
 def _capturing(captures, name, *, age_s=0.0):
@@ -161,6 +190,16 @@ def test_a_stall_with_NO_NIGHT_DIR_still_reaches_the_JOURNAL_and_writes_nothing(
     assert "NO night dir is CAPTURING" in msgs and "16000 ms" in msgs, msgs
     assert "loss_poller" in msgs, "and it still names the thread it sampled"
     assert list(captures.iterdir()) == []
+
+
+def test_the_sink_answers_FALSE_for_a_journal_only_row_and_TRUE_for_a_filed_one(tmp_path):
+    """The sampler counts a journal-only row apart (API sweep, 2026-12-14), so the sink must say which."""
+    captures = tmp_path / "captures"
+    captures.mkdir()
+    sink = capture._stall_sink(str(captures), 600.0)
+    assert sink(_row()) is False
+    _capturing(captures, "2026-10-12", age_s=30.0)
+    assert sink(_row()) is True
 
 
 def test_a_stall_on_an_IDLE_BOX_goes_to_the_JOURNAL_and_NEVER_into_a_FINISHED_night(tmp_path, caplog):
