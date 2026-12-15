@@ -224,6 +224,7 @@ def test_inject_records_offsets_and_drops_with_original_and_injected_stamps_and_
     assert all(r["injected_last_ns"] - r["original_last_ns"] == 1_000 for r in offs)
     assert all(r["meas"] == "ecg" and r["address"] == "AA:BB:CC:DD:EE:01" for r in body)
     assert sum(o is None for o in outs) == len(drops)
+    assert [r["i"] for r in body] == list(range(40)), "each row names the frame index it perturbed"
     # an untouched frame (no offset, not dropped) is delivered as-is and NOT recorded
     quiet = A.Plan(["AA:BB:CC:DD:EE:01"], offset_ns=0, drop_p=0.0)
     t2 = A.TruthWriter(str(tmp_path / "t2.jsonl"), quiet, NOW)
@@ -488,7 +489,7 @@ def test_a_PPG_frame_is_labelled_ppg_and_not_folded_onto_ecg_by_the_mode_mask(tm
 
 
 def test_an_empty_notification_is_recorded_with_no_measurement_rather_than_raising(tmp_path):
-    """A zero-length BLE notification is legal on the wire. `meas = (data[0] & 0x3F) if data else -1`
+    """A zero-length BLE notification is legal on the wire. `meas = (data[0] & 0x3F) if data else None`
     is the guard; without it the seam raises `IndexError` inside the daemon's own callback."""
     plan = A.Plan(["Z"], drop_p=0.99, seed=5)
     truth = A.TruthWriter(str(tmp_path / "t.jsonl"), plan, NOW)
@@ -496,7 +497,7 @@ def test_an_empty_notification_is_recorded_with_no_measurement_rather_than_raisi
     assert A.inject(plan, truth, "Z", b"", idx, NOW) is None
     truth.close()
     row = json.loads((tmp_path / "t.jsonl").read_text().splitlines()[-1])
-    assert row["meas"] == -1 and row["original_last_ns"] is None
+    assert row["meas"] is None and row["original_last_ns"] is None
 
 
 def test_a_frame_of_exactly_ten_bytes_carries_a_stamp_and_IS_offset(tmp_path):

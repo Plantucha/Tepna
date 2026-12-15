@@ -169,7 +169,7 @@ class TruthWriter:
         self,
         *,
         address: str,
-        meas: int,
+        meas: int | None,
         index: int,
         arrival: _dt.datetime,
         original_ns: int | None,
@@ -181,7 +181,7 @@ class TruthWriter:
             {
                 "i": index,
                 "address": address.upper(),
-                "meas": pmd.MEAS_NAME.get(meas, meas),
+                "meas": None if meas is None else pmd.MEAS_NAME.get(meas, meas),
                 "arrival": arrival.isoformat(timespec="microseconds"),
                 "action": action,
                 "original_last_ns": original_ns,
@@ -201,7 +201,7 @@ def inject(
     drop = drop_decision(plan.seed, address, index, plan.drop_p)
     out = perturb_frame(data, offset_ns=plan.offset_ns, drop=drop)
     original = struct.unpack_from("<Q", data, 1)[0] if len(data) >= 10 else None
-    meas = (data[0] & 0x3F) if data else -1
+    meas = (data[0] & 0x3F) if data else None  # an empty frame carries no measurement byte
     if out is None:
         truth.record(
             address=address,

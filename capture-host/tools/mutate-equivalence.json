@@ -6786,6 +6786,16 @@
       "why": "`validation_depth` is bound once, by `validation, validation_depth = ae.UNKNOWN, None`, and never reassigned, so at this call site the name IS the literal the mutant writes. The live path verifies no bytes — it writes them — so there is no depth to report and `None` is the honest answer (§6); the name stays because a caller that supplies a real verdict from a real check is what would fill it, and the asymmetry with `assemble_dat`, where `verify()` does re-read the file, is the point."
     }
   ],
+  "adversarial_capture.py": [
+    {
+      "brief": "API sweep, 2026-12-14, capture-host/adversarial_capture.py",
+      "class": "no-distinguishing-input",
+      "function": "TruthWriter.record",
+      "key": "- \"meas\": None if meas is None else pmd.MEAS_NAME.get(meas, meas), | + \"meas\": None if (meas is None) and False else pmd.MEAS_NAME.get(meas, meas),",
+      "probe": "Planted by hand: tests/test_adversarial_capture.py passes in full, and test_an_empty_notification_is_recorded_with_no_measurement_rather_than_raising still reads meas null.",
+      "why": "The two forms differ only when meas is None. Then the mutant reads `pmd.MEAS_NAME.get(None, None)`, and MEAS_NAME holds only int keys, so it returns None — the value the guard returns. The guard stays because mypy refuses a None key on a dict[int, str]."
+    }
+  ],
   "allan.py": [
     {
       "class": "untestable-by-design",
