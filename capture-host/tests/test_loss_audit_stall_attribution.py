@@ -433,6 +433,37 @@ def test_a_stack_that_landed_past_the_bar_is_tallied_APART_and_never_as_the_hold
     assert got["rows_with_an_ungraded_stack"] == 0, "the row carries both fields, so it IS graded"
 
 
+def test_the_LOOP_THREADS_frame_is_tallied_APART_from_every_other_threads(tmp_path):
+    """API sweep, 2026-12-14, loss_audit.py `stall_rows`. `threads` counts each sampled thread once per
+    row, so an idle executor weighs the same as the frame that held the loop. `loop_frames` counts
+    only the thread the row names as the loop. A late stack joins neither tally. A row that names no
+    loop thread, or names one with no frame, counts in `rows_without_a_loop_stack`."""
+    both = {
+        "1": {"thread": "MainThread", "frames": ["nightqc.summarize:41", "run:9"]},
+        "2": {"thread": "asyncio_0", "frames": ["_worker:88"]},
+    }
+    night = str(tmp_path / "2026-12-07")
+    _jsonl(
+        night,
+        _row(stacks=both, loop_thread="1"),
+        _row(stacks=both, loop_thread="1"),
+        _row(stacks=both),  # an older build wrote no loop thread
+        _row(stacks=both, loop_thread="7"),  # a loop thread with no stack in the row
+        _row(stacks={"1": {"thread": "MainThread", "frames": []}}, loop_thread="1"),
+        _row(stacks=both, loop_thread="1", sampled_at_lag_ms=1536.5),  # late
+        _row(stacks=both, loop_thread=["1"]),  # a hand-edited row: not a key, so no loop stack
+    )
+    got = loss_audit.stall_rows(night)
+    assert got["loop_frames"] == {"nightqc.summarize:41": 2}, got
+    assert got["rows_without_a_loop_stack"] == 4, got
+    assert got["threads"] == {"MainThread:nightqc.summarize:41": 5, "asyncio_0:_worker:88": 5, "MainThread": 1}, got
+
+
+def test_an_ABSENT_file_carries_the_loop_keys_as_null(tmp_path):
+    got = loss_audit.stall_rows(str(tmp_path / "2026-12-07"))
+    assert (got["loop_frames"], got["rows_without_a_loop_stack"]) == (None, None), got
+
+
 def test_a_stack_exactly_ON_the_bar_still_names_the_holder(tmp_path):
     """Two missed ticks is the line, and the line itself belongs to the healthy side: the watch opens an
     episode on the first tick at or over the threshold, so one tick of slack is the normal case."""
