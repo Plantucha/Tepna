@@ -23,34 +23,78 @@ SCOPE (honest): these are HOST-side HCI timestamps — they include host schedul
 exactly the quantity the future controller-side-timestamp firmware (§Task 1) will let us subtract;
 until then this measures the current stack, which is itself the thing `hostAxis` runs against today.
 """
+import datetime
 import re
 import statistics
 import sys
 
-# btmon header lines carry the packet timestamp (seconds.microseconds); adv bodies carry the address.
-_TS = re.compile(r"(\d+\.\d{6})")
+# btmon header lines carry the packet timestamp; adv bodies carry the address. The stamp has three
+# forms. The default is seconds since capture start (`12.345678`). `btmon -t` prints the time of day
+# (`22:41:05.123456`) and `btmon -T` prints the date and the time (`2026-12-15 22:41:05.123456`).
+# 🔴 SHRIKE 769 S1: the old pattern captured `\d+\.\d{6}` alone, so a wall-clock header gave the
+# SECOND OF THE MINUTE. Reports 30 s apart then folded onto two values and the run printed no row.
+# The pattern now takes the whole stamp, and `_stamp_seconds` converts each form to seconds.
+_TS = re.compile(r"(?<![\d:.-])(?:(\d{4})-(\d{2})-(\d{2})\s+)?(?:(\d{1,2}):(\d{2}):)?(\d+\.\d{6})(?!\d)")
 _ADDR = re.compile(r"Address:\s*([0-9A-Fa-f]{2}(?::[0-9A-Fa-f]{2}){5})")
 _RSSI = re.compile(r"RSSI:\s*(-?\d+)")
 _HEADER = re.compile(r"^[<>]|\[hci\d+\]")
 MIN_SAMPLES = 5  # need at least this many arrivals for a jitter estimate to mean anything
 
 
+def _stamp_seconds(m, state):
+    """One `_TS` match -> seconds on one monotonic axis, or None.
+
+    Elapsed form: the value as written. Date form: days since 0001-01-01 plus the time of day, so a
+    capture that crosses midnight stays monotonic. Time-only form: the time of day, plus one day at
+    each midnight wrap (`state` holds the last value and the day count). A stream that changes form
+    part way has no single axis, so a stamp in a second form is refused (None)."""
+    y, mo, dd, hh, mm, sec = m.groups()
+    form = "date" if y else ("clock" if hh else "elapsed")
+    if state.setdefault("form", form) != form:
+        return None
+    s = float(sec)
+    if form == "elapsed":
+        return s
+    h, mi = int(hh), int(mm)
+    if h > 23 or mi > 59 or s >= 60.0:
+        return None
+    tod = h * 3600 + mi * 60 + s
+    if form == "date":
+        try:
+            day = datetime.date(int(y), int(mo), int(dd)).toordinal()
+        except ValueError:
+            return None
+        return day * 86400.0 + tod
+    prev = state.get("prev")
+    if prev is not None and tod + state["days"] * 86400.0 < prev - 43200.0:
+        state["days"] += 1
+    state.setdefault("days", 0)
+    v = tod + state["days"] * 86400.0
+    state["prev"] = v
+    return v
+
+
 def parse(lines):
-    """btmon text -> {addr: {'arrivals': [ts...], 'rssi': [dbm...]}}."""
+    """btmon text -> {addr: {'arrivals': [ts...], 'rssi': [dbm...], 'unstamped': n}}."""
     last_ts = None
     cur_addr = None
     dev = {}
+    state = {"days": 0}
     for line in lines:
         if _HEADER.search(line):
+            # 🔴 SHRIKE 769 F1: a header with no stamp used to leave the PREVIOUS packet's time in
+            # place, so its report arrived at an older instant and the 8 ms merge then deleted it.
+            # Every header sets the time of its own packet, and a header with no stamp sets none.
             m = _TS.search(line)
-            if m:
-                last_ts = float(m.group(1))
+            last_ts = _stamp_seconds(m, state) if m else None
         a = _ADDR.search(line)
         if a:
             cur_addr = a.group(1).upper()
-            d = dev.setdefault(cur_addr, {"arrivals": [], "rssi": []})
+            d = dev.setdefault(cur_addr, {"arrivals": [], "rssi": [], "unstamped": 0})
             if last_ts is not None:
                 d["arrivals"].append(last_ts)
+            else:
+                d["unstamped"] += 1  # a report with no time is counted, never timed
         elif cur_addr is not None:
             r = _RSSI.search(line)
             if r:
@@ -138,15 +182,23 @@ def analyse(dev):
     return rows, floor, med_jitter
 
 
-def render(rows, floor, med_jitter):
+def unstamped_total(dev):
+    """Reports that carried no packet time, over every device. None when `dev` holds no device."""
+    return sum(d.get("unstamped", 0) for d in dev.values()) if dev else None
+
+
+def render(rows, floor, med_jitter, unstamped=None):
     out = ["BLE delivery-jitter probe", ""]
+    if unstamped:
+        out.append("-- %d report(s) carried no packet time and were not timed" % unstamped)
     if not rows:
         out.append("no device advertised >= %d times — scan longer, or nothing is nearby." % MIN_SAMPLES)
         return "\n".join(out)
-    out.append("%-18s %5s %11s %14s %8s %6s" % ("device", "n", "base_iv_ms", "jitter_ms(MAD)", "miss%", "rssi"))
+    # 🔴 SHRIKE 769 F2: the column said MAD, but `_mad` computes the half-IQR (see its docstring).
+    out.append("%-18s %5s %11s %15s %8s %6s" % ("device", "n", "base_iv_ms", "jitter_ms(hIQR)", "miss%", "rssi"))
     for r in rows:
         out.append(
-            "%-18s %5d %11.1f %14.2f %8.1f %6s"
+            "%-18s %5d %11.1f %15.2f %8.1f %6s"
             % (r["addr"], r["n"], r["base_ms"], r["jitter_ms"], r["miss_pct"], "" if r["rssi"] is None else r["rssi"])
         )
     out.append("")
@@ -199,6 +251,38 @@ def _selftest():
     sloppy_row = next(r for r in rows if r["addr"] == sloppy)
     assert abs(sloppy_row["base_ms"] - 200.0) < 25.0, sloppy_row
     assert sloppy_row["jitter_ms"] > floor["jitter_ms"] * 3, (sloppy_row, floor)  # ~20x jitter, clearly separated
+
+    # 769 S1: wall-clock headers. Six reports 30 s apart must give six arrivals 30 s apart, in the
+    # time-only form (`btmon -t`, across midnight) and in the date form (`btmon -T`).
+    def wall(stamps):
+        out = []
+        for st in stamps:
+            out.append("> HCI Event: LE Meta Event (0x3e) plen 42 #1 [hci2] %s" % st)
+            out.append("        Address: AA:BB:CC:DD:EE:03 (Random)")
+        return out
+
+    clock = ["23:59:%02d.000000" % s for s in (0, 30)] + ["00:%02d:%02d.000000" % divmod(s, 60) for s in (0, 30, 60, 90)]
+    arr = parse(wall(clock))["AA:BB:CC:DD:EE:03"]["arrivals"]
+    steps = [round(b - a, 6) for a, b in zip(arr, arr[1:])]
+    assert len(set(arr)) == 6 and steps == [30.0] * 5, (arr, steps)
+    dated = ["2026-12-15 23:59:30.000000", "2026-12-16 00:00:00.000000", "2026-12-16 00:00:30.000000"]
+    arr = parse(wall(dated))["AA:BB:CC:DD:EE:03"]["arrivals"]
+    assert [round(b - a, 6) for a, b in zip(arr, arr[1:])] == [30.0, 30.0], arr
+    assert parse(wall(["12.000000"]))["AA:BB:CC:DD:EE:03"]["arrivals"] == [12.0]
+    # a second stamp form in one stream has no common axis: that report is refused, not timed
+    mixed = parse(wall(["12.000000", "22:41:05.000000"]))["AA:BB:CC:DD:EE:03"]
+    assert mixed["arrivals"] == [12.0] and mixed["unstamped"] == 1, mixed
+
+    # 769 F1: a header with no stamp does not inherit the previous packet's time.
+    gap = wall(["10.000000"]) + ["> HCI Event: LE Meta Event (0x3e) plen 42 #2 [hci2]", "        Address: AA:BB:CC:DD:EE:03 (Random)"]
+    g = parse(gap)
+    assert g["AA:BB:CC:DD:EE:03"]["arrivals"] == [10.0] and g["AA:BB:CC:DD:EE:03"]["unstamped"] == 1, g
+    assert unstamped_total(g) == 1 and unstamped_total({}) is None
+    assert "1 report(s) carried no packet time" in render([], None, None, 1)
+
+    # 769 F2: the column names the statistic the code computes.
+    txt = render(rows, floor, med)
+    assert "jitter_ms(hIQR)" in txt and "(MAD)" not in txt, txt
     print("selftest OK — floor %.2f ms (tight), median %.2f ms; sloppy device correctly separated" % (floor["jitter_ms"], med))
 
 
@@ -209,8 +293,9 @@ def main(argv):
     if "--help" in argv or "-h" in argv:
         print(__doc__)
         return 0
-    rows, floor, med = analyse(parse(sys.stdin))
-    print(render(rows, floor, med))
+    dev = parse(sys.stdin)
+    rows, floor, med = analyse(dev)
+    print(render(rows, floor, med, unstamped_total(dev)))
     return 0
 
 

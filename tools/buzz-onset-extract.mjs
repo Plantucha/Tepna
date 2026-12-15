@@ -80,15 +80,27 @@ export function findOnset(sig, tCmd, { prePad = [1.5, 0.3], post = 2.0, k = 8, s
   const base = sig.filter((s) => s.t >= tCmd - prePad[0] && s.t < tCmd - prePad[1]).map((s) => s.v);
   if (base.length < 10) return { refused: 'baseline window has <10 samples' };
   const med = median(base);
-  const mad = median(base.map((v) => Math.abs(v - med))) || 1e-9;
+  /* 🔴 SHRIKE 778 S2: a zero MAD used to become 1e-9, so the threshold sat ON the median and the
+     first fluctuation read as a burst. A baseline with no spread gives the stream no threshold. */
+  const mad = median(base.map((v) => Math.abs(v - med)));
+  if (!(mad > 0)) return { refused: 'baseline has no spread (MAD 0), so the stream gives no threshold' };
   const thr = med + k * 1.4826 * mad;
+  /* 🔴 SHRIKE 778 S1: the sustain test counted SAMPLES, so three rows across 1.2 s of absent data
+     read as a 40 ms burst. A gap over three of the stream's own sample intervals breaks the run. */
+  const baseT = sig.filter((s) => s.t >= tCmd - prePad[0] && s.t < tCmd - prePad[1]).map((s) => s.t);
+  const step = median(baseT.slice(1).map((t, i) => t - baseT[i]));
+  const maxGap = 3 * step;
   let run = 0;
   let runStart = null;
+  let prevT = null;
   for (const s of sig) {
     if (s.t < tCmd - 0.2 || s.t > tCmd + post) {
       run = 0;
+      prevT = null;
       continue;
     }
+    if (prevT !== null && s.t - prevT > maxGap) run = 0;
+    prevT = s.t;
     if (s.v > thr) {
       if (run === 0) runStart = s.t;
       run++;
@@ -125,7 +137,7 @@ export function resample(sig, t0, t1, fs = 100) {
   for (let t = t0; t <= t1; t += 1 / fs) {
     while (j < sig.length - 1 && sig[j + 1].t < t) j++;
     if (j >= sig.length - 1 || sig[j].t > t) {
-      out.push(0);
+      out.push(null); // 🔴 SHRIKE 778 F1: no sample brackets this point — an absence, never a 0
       continue;
     }
     const a = sig[j],
@@ -144,10 +156,13 @@ export function resample(sig, t0, t1, fs = 100) {
  *  comparisons but not in absolute offsets. State lags as "xcorr lag", never as "clock offset",
  *  unless the two couplings are known to match. PURE. */
 export function xcorrLag(a, b, fs = 100, maxLagS = 2) {
+  /* A null grid point is an absence (see `resample`): it joins neither the mean nor any product. */
   const z = (x) => {
-    const m = x.reduce((p, c) => p + c, 0) / x.length;
-    const sd = Math.sqrt(x.reduce((p, c) => p + (c - m) ** 2, 0) / x.length) || 1;
-    return x.map((v) => (v - m) / sd);
+    const f = x.filter((v) => v !== null);
+    if (!f.length) return x.map(() => null);
+    const m = f.reduce((p, c) => p + c, 0) / f.length;
+    const sd = Math.sqrt(f.reduce((p, c) => p + (c - m) ** 2, 0) / f.length) || 1;
+    return x.map((v) => (v === null ? null : (v - m) / sd));
   };
   const A = z(a),
     B = z(b);
@@ -160,7 +175,7 @@ export function xcorrLag(a, b, fs = 100, maxLagS = 2) {
       n = 0;
     for (let i = 0; i < A.length; i++) {
       const k = i + lag;
-      if (k < 0 || k >= B.length) continue;
+      if (k < 0 || k >= B.length || A[i] === null || B[k] === null) continue;
       s += A[i] * B[k];
       n++;
     }
@@ -372,6 +387,37 @@ function selftest() {
   );
   ok('a burst-free stream yields no confident pair lag', nf.pairs[0].whole.refused != null || nf.pairs[0].whole.peak < 0.3, JSON.stringify(nf.pairs[0].whole));
 
+  // Shrike 778. A 50 Hz baseline with a real spread, then a probe window after the command at t=1000.
+  const spread = [];
+  for (let i = 0; i < 100; i++) spread.push({ t: 998 + i * 0.02, v: 1 + (i % 5) * 0.1 });
+  // S1: three supra-threshold rows across 1.2 s of absent time are not a sustained run.
+  const holed = spread.concat([1000.5, 1001.1, 1001.7].map((t) => ({ t, v: 50 })));
+  const h = findOnset(holed, 1000);
+  ok('778 S1 PLANT three rows across an absent 1.2 s give no onset', h.onset == null && h.refused != null, JSON.stringify(h));
+  const dense = spread.concat([1000.5, 1000.52, 1000.54].map((t) => ({ t, v: 50 })));
+  ok('778 S1 control: the same three rows at the stream rate do give the onset', findOnset(dense, 1000).onset === 1000.5, JSON.stringify(findOnset(dense, 1000)));
+  // S2: a baseline with no spread gives no threshold, so a fluctuation of 1e-6 is not a burst.
+  const still = [];
+  for (let i = 0; i < 100; i++) still.push({ t: 998 + i * 0.02, v: 0 });
+  const st0 = findOnset(still.concat([1000.2, 1000.22, 1000.24].map((t) => ({ t, v: 1e-6 }))), 1000);
+  ok('778 S2 PLANT a zero-MAD baseline refuses', st0.onset == null && /MAD 0/.test(st0.refused || ''), JSON.stringify(st0));
+  // S3: zero onsets is a non-zero exit, and the run says so.
+  ok('778 S3 PLANT zero onsets exit 1', extractedExit(0) === 1 && extractedExit(2) === 0);
+  ok('778 S3 the zero-onset run prints its line', /extracted 0 onsets over 4 command\(s\) in 2 stream\(s\)/.test(extractedLine(0, 4, 2) || '') && extractedLine(3, 4, 2) === null);
+  // F1: a grid point that no sample brackets is an absence, and the correlation skips it.
+  const g = resample(
+    [
+      { t: 0, v: 1 },
+      { t: 0.05, v: 2 }
+    ],
+    0,
+    0.2,
+    100
+  );
+  ok('778 F1 PLANT a dropout resamples to null, not 0', g.length > 10 && g.slice(-5).every((v) => v === null) && g.indexOf(0) === -1, JSON.stringify(g));
+  const lagNull = xcorrLag([0, 0, 1, 3, 1, 0, 0, null, null, null], [0, 0, 1, 3, 1, 0, 0, null, null, null], 100, 0.02);
+  ok('778 F1 the correlation reads no null as a value', lagNull.lagS === 0, JSON.stringify(lagNull));
+
   console.log(fail ? `\n${fail} FAILURE(S)` : `\n${pass} assertions — all green`);
   return fail ? 1 : 0;
 }
@@ -405,6 +451,7 @@ if (isCliEntry(import.meta.url)) {
     process.exit(0);
   }
   const { per, deltas } = analyze(streams, cmds);
+  let extracted = 0;
   for (const p of per) {
     console.log(`\n─ ${p.name}`);
     const lat = [];
@@ -415,7 +462,9 @@ if (isCliEntry(import.meta.url)) {
       } else console.log(`   cmd ${e.cmd.toFixed(3)}  — ${e.refused}`);
     }
     const st = stats(lat);
+    extracted += lat.length;
     if (st) console.log(`   extracted ${st.n}/${cmds.length} · latency median ${st.median >= 0 ? '+' : ''}${st.median.toFixed(3)} s · SD ${(st.sd * 1000).toFixed(0)} ms`);
+    else console.log(`   extracted 0/${cmds.length}`);
   }
   for (const dd of deltas) {
     const st = stats(dd.d.map((x) => x.deltaS));
@@ -424,4 +473,16 @@ if (isCliEntry(import.meta.url)) {
     for (const x of dd.d) console.log(`   event ${x.event}: ${(x.deltaS * 1000).toFixed(1)} ms`);
     console.log(`   n=${st.n} · mean ${(st.mean * 1000).toFixed(1)} ms · SD ${(st.sd * 1000).toFixed(1)} ms · SE ${((st.sd / Math.sqrt(st.n)) * 1000).toFixed(1)} ms`);
   }
+  /* 🔴 SHRIKE 778 S3: a run that found no onset used to exit 0, the same status as a run that found
+     every one. The header records a run that extracted ZERO events everywhere; that run must say so. */
+  const line = extractedLine(extracted, cmds.length, per.length);
+  if (line) console.log(line);
+  process.exit(extractedExit(extracted));
+}
+
+export function extractedExit(extracted) {
+  return extracted > 0 ? 0 : 1;
+}
+export function extractedLine(extracted, nCmds, nStreams) {
+  return extracted > 0 ? null : `\n✗ extracted 0 onsets over ${nCmds} command(s) in ${nStreams} stream(s): no artifact found`;
 }
