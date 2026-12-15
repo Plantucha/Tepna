@@ -2910,3 +2910,11 @@ def test_a_short_disconnection_event_is_None_whatever_its_status():
     for params in (b"\x00\x40", b"\x0c\x40", b""):
         ev = bytes([rc.HCI_EVT_DISCONNECT_COMPLETE, len(params)]) + params
         assert rc.parse_hci_event(ev) is None
+
+
+def test_a_THREE_byte_disconnection_with_status_zero_still_names_its_link():
+    """The guard needs the status and the two handle bytes, no more. The reason byte is never read,
+    so a frame that stops after the handle still names the link that went down."""
+    params = b"\x00" + struct.pack("<H", 0x0040)
+    ev = bytes([rc.HCI_EVT_DISCONNECT_COMPLETE, len(params)]) + params
+    assert rc.parse_hci_event(ev) == {"kind": "disconnect", "handle": 0x40}

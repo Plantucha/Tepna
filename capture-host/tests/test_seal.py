@@ -1139,3 +1139,32 @@ def test_the_null_spelling_is_no_consent_value_and_refuses_at_seal_time(night, k
     p = str(tmp_path / "absent.tepna")
     seal.seal_night(night, p, **V.seal_kwargs(key, consent=None))
     assert _python(p)["consent"] is None
+
+
+_BAG = dict(box_id="BOX", night="2026-06-10", revision=3, bagging_date="2026-06-11", total=1234, n_files=5)
+
+
+def test_the_bag_info_is_EXACTLY_these_lines_in_key_order():
+    """A direct pin of every field the clear bag-info carries, so a renamed key, a dropped value or a
+    lost extra field fails here in milliseconds rather than deep inside a full seal-and-unseal run."""
+    got = seal._bag_info_bytes(**_BAG, consent=None, extra_info={"Tepna-Extra": "x"})
+    assert got == (
+        "BagIt-Profile-Identifier: %s\n"
+        "Bagging-Date: 2026-06-11\n"
+        "Payload-Oxum: 1234.5\n"
+        "Source-Organization: Tepna box BOX\n"
+        "Tepna-Box-Id: BOX\n"
+        "Tepna-Extra: x\n"
+        "Tepna-Night: 2026-06-10\n"
+        "Tepna-Research-Consent: null\n"
+        "Tepna-Seal-Revision: 3\n" % F.FORMAT
+    ).encode("utf-8")
+    for given in ("yes", "no"):
+        got = seal._bag_info_bytes(**_BAG, consent=given, extra_info=None)
+        assert ("Tepna-Research-Consent: %s\n" % given).encode() in got and b"Tepna-Extra" not in got
+
+
+def test_the_consent_refusal_says_what_IS_allowed_and_what_was_sent():
+    with pytest.raises(seal.SealError) as e:
+        seal._bag_info_bytes(**_BAG, consent="null", extra_info=None)
+    assert str(e.value) == "consent must be 'yes', 'no' or None (not asked); got 'null'"
