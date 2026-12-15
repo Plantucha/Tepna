@@ -155,6 +155,7 @@
     "breathCount": 150,
     "breathRate": 15,
     "breathMaskOnSec": 600,
+    "breathRateUnpairedSessions": 0,
     "breathRateReason": null,
     "breathRateReasonSet": null,
     "ieRatio": 1

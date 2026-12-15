@@ -1329,7 +1329,9 @@
   function oximetryLane(sa2, durSec) {
     var spo2Ch = chan(sa2, 'SpO2'),
       pulseCh = chan(sa2, 'Pulse');
-    if (!spo2Ch || !spo2Ch.data || !spo2Ch.data.length) return { available: false, reason: 'no-spo2-channel', coverage: 0 };
+    /* API sweep F053 — no channel examined nothing, so its coverage is null. A channel that exists and
+       holds no valid sample keeps its measured 0 below, and the two states no longer share a number. */
+    if (!spo2Ch || !spo2Ch.data || !spo2Ch.data.length) return { available: false, reason: 'no-spo2-channel', coverage: null };
     /* DEEP-AUDIT-VI F7 — a missing Pulse channel is an ABSENT lane, not an all-zero one. This line
        used to substitute `new Float32Array(spo2.length)` (every sample 0 bpm) for a file that carries
        SpO2 but no Pulse, so selfGateDesat read pulseValid = 0 on EVERY event, stamped every genuine
@@ -2389,6 +2391,8 @@
       breaths = 0,
       haveBreaths = false,
       breathOnSec = 0,
+      breathsRated = 0,
+      breathUnpaired = 0,
       ieW = 0,
       ieWsum = 0;
     var usageUnknown = 0; // F8 — sessions whose usage is null (no pressure lane), not zero
@@ -2522,8 +2526,16 @@
         breaths += p.breathCount;
         haveBreaths = true;
       } else breathTokens[p.breathRateReason || 'unstated'] = 1;
-      // §1.9 — pool the MEASURED denominator alongside the numerator (see the breathRate note below)
-      if (p.breathMaskOnSec != null && isFinite(p.breathMaskOnSec)) breathOnSec += p.breathMaskOnSec;
+      /* §1.9 — pool the MEASURED denominator alongside the numerator (see the breathRate note below).
+         API sweep F052 — the rate pools a session's count and seconds TOGETHER or not at all. A count
+         beside no mask-on seconds divided by other sessions' minutes; it now stays out of the rate
+         and is counted in `breathRateUnpairedSessions`. */
+      var _bc = p.breathCount != null && isFinite(p.breathCount),
+        _bs = p.breathMaskOnSec != null && isFinite(p.breathMaskOnSec);
+      if (_bc && _bs) {
+        breathOnSec += p.breathMaskOnSec;
+        breathsRated += p.breathCount;
+      } else if (_bc) breathUnpaired++;
       // I:E is a ratio, so it pools as a usage-weighted mean, not a sum
       if (p.ieRatio != null && isFinite(p.ieRatio) && p.usageHours != null) {
         ieWsum += p.ieRatio * p.usageHours;
@@ -2737,8 +2749,10 @@
          site did; the sibling ventilation figures beside it (RR/TV/MV/SN/FL) are all mask-on pools,
          so this one number was diluted by mask-off time while its neighbours were not. Fixing only
          the per-session site would have left THIS one wrong — the night-level export reads here. */
-      breathRate: haveBreaths && breathOnSec > 0 ? +(breaths / (breathOnSec / 60)).toFixed(1) : null,
+      breathRate: haveBreaths && breathOnSec > 0 ? +(breathsRated / (breathOnSec / 60)).toFixed(1) : null,
       breathMaskOnSec: haveBreaths ? breathOnSec : null,
+      // API sweep F052 — sessions whose count had no mask-on seconds, so the rate left them out.
+      breathRateUnpairedSessions: haveBreaths ? breathUnpaired : null,
       /* ∅ Tern batch 214 (256 F2) — the session reason reaches the NIGHT too, as the leak and
          flow-limitation lanes carry theirs. A night pooled from sessions that held no flow lane
          published three nulls and named nothing, so a reader could not tell a night nobody flowed

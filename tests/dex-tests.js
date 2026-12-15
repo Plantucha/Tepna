@@ -172406,6 +172406,35 @@
       );
     });
 
+    group('CPAPDex ∅ — a paired breath rate and an absent SpO2 channel (API sweep B12)', 'cpapdex-dsp · known-answer · API sweep B12', function (T) {
+      var C = env.CpapDsp || env.CPAPDex;
+      if (!C || typeof C.nightMetrics !== 'function' || typeof C.oximetryLane !== 'function') {
+        T.skip('the CPAPDex DSP executes in this lane', 'not co-loaded');
+        return;
+      }
+      // F052 — session A counts 300 breaths with no mask-on seconds; session B has seconds and no flow.
+      var pool = function (o) {
+        var b = { pressureMaskOn: [], leakMaskOn: [], usageHours: 1 };
+        for (var k in o) b[k] = o[k];
+        return { _pool: b };
+      };
+      var A = pool({ breathCount: 300, breathMaskOnSec: null }),
+        B = pool({ breathCount: null, breathMaskOnSec: 3600, breathRateReason: 'no flow lane' }),
+        Cs = pool({ breathCount: 900, breathMaskOnSec: 3600 });
+      var nAB = C.nightMetrics([A, B]);
+      T.eq("F052 · one session's count never divides by another's seconds", nAB && nAB.breathRate, null);
+      var nAC = C.nightMetrics([A, Cs]);
+      T.eq('F052 · the rate pools only paired sessions: 900 over 60 min', nAC && nAC.breathRate, 15);
+      T.eq('F052 · …the unpaired session is counted', nAC && nAC.breathRateUnpairedSessions, 1);
+      T.eq('F052 · …and the night count still sums every counted session (control)', nAC && nAC.breathCount, 1200);
+      // F053 — no channel examined nothing; an empty channel was examined.
+      var none = C.oximetryLane({ signals: {} }, 0);
+      T.eq('F053 · no SpO2 channel names its reason (control)', none && none.reason, 'no-spo2-channel');
+      T.eq('F053 · …and its coverage is null, never 0', none && none.coverage, null);
+      var dead = C.oximetryLane({ signals: { 'SpO2.1s': { data: [0, 0, 0, 0], fs: 1 } } }, 4);
+      T.eq('F053 · a channel with no valid sample keeps a measured 0 (control)', dead && dead.coverage, 0);
+    });
+
     /* Selection already happened at declaration time (see group() above) — a group that
        was not selected never RAN, so here we only drop its placeholder from the report.
        `totalGroups` stays the full declaration count, so "N of 134" is still honest. */
