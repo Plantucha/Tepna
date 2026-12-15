@@ -235,14 +235,74 @@ def test_build_pairer_hands_the_session_the_RADIO_it_pairs_on(tmp_path, monkeypa
     assert st["adapter"] == "28:0C:50:0C:18:FD" and st["adapter_usable"] is True
 
 
-def test_build_pairer_reports_the_DEFAULT_radio_when_config_pins_none(tmp_path, monkeypatch):
-    """`hci1` is the documented default and the session must say so rather than reporting nothing —
-    'not pinned' and 'pinned to the default' are different facts to an operator deciding whether the
-    pairing landed where they meant."""
+def test_build_pairer_reports_NO_radio_when_config_pins_none(tmp_path, monkeypatch):
+    """No configured radio reads as None, never as a literal `hci1`. An hciN index re-enumerates, so a
+    name nobody chose could point at any radio. 'Not pinned' is the fact; the status says that one."""
     _isolate_registry(monkeypatch)
     ctl = SimpleNamespace(_busy=lambda: False, _running=lambda: False)
     s = capture._build_cpap_pairer(_cfg(), str(tmp_path / "config.yaml"), ctl, connect=_noop_connect, on_paired=None)
-    assert s.status()["adapter"] == "hci1"
+    assert s.status()["adapter"] is None
+
+
+def test_the_cpap_radio_spec_is_the_configured_value_or_None():
+    assert capture._cpap_radio_spec({}) is None
+    assert capture._cpap_radio_spec({"adapter": ""}) is None, "an empty value is absent, not a radio name"
+    assert capture._cpap_radio_spec({"adapter": None}) is None
+    assert capture._cpap_radio_spec({"adapter": "AA:BB:CC:10:00:01"}) == "AA:BB:CC:10:00:01"
+    assert capture._cpap_radio_spec({"adapter": "hci2"}) == "hci2"
+
+
+def test_an_unconfigured_radio_REFUSES_the_pairing_connect_by_name(tmp_path, monkeypatch):
+    """Pairing never falls back to the BlueZ default. With no radio configured and none chosen it
+    refuses before any resolve or connect, and the reason names the key to set."""
+    import asyncio
+
+    import pytest
+
+    s, seen = _default_pairer(tmp_path, monkeypatch, adapter=None)
+    with pytest.raises(OSError) as e:
+        asyncio.run(s._connect("AA:BB:CC:00:00:01"))
+    assert str(e.value) == (
+        "no CPAP radio is configured — set cpap.ble_stream.adapter, or pick a radio on the pairing screen"
+    )
+    assert "resolved" not in seen and "connect" not in seen
+
+
+def test_a_CHOSEN_radio_still_pairs_when_none_is_configured(tmp_path, monkeypatch):
+    import asyncio
+
+    s, seen = _default_pairer(tmp_path, monkeypatch, adapter="")
+
+    async def go():
+        *_, disconnect = await s._connect("AA:BB:CC:00:00:01", "AA:BB:CC:10:00:02")
+        await disconnect()  # releases the process-wide AS11 link guard for the next test
+
+    asyncio.run(go())
+    assert seen["resolved"] == ["AA:BB:CC:10:00:02"] and seen["connect"][1] == "hci1"
+
+
+def test_an_unconfigured_radio_REFUSES_the_pairing_scan_by_name_and_a_chosen_one_scans(tmp_path, monkeypatch):
+    import asyncio
+
+    import bleak
+    import pytest
+
+    s, seen = _default_pairer(tmp_path, monkeypatch, adapter=None)
+    calls = []
+
+    async def discover(**kw):
+        calls.append(kw)
+        return {}
+
+    monkeypatch.setattr(bleak.BleakScanner, "discover", staticmethod(discover))
+    with pytest.raises(OSError) as e:
+        asyncio.run(s._scan(None))
+    assert str(e.value) == (
+        "no CPAP radio is configured — set cpap.ble_stream.adapter, or pick a radio on the pairing screen"
+    )
+    assert calls == [] and "resolved" not in seen
+    assert asyncio.run(s._scan("AA:BB:CC:10:00:02")) == []
+    assert seen["resolved"] == ["AA:BB:CC:10:00:02"] and calls[0]["bluez"] == {"adapter": "hci1"}
 
 
 def test_a_pinned_radio_with_no_public_address_is_reported_UNUSABLE_through_the_wiring(tmp_path, monkeypatch):

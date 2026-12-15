@@ -15607,16 +15607,31 @@ def _load_as11_creds(path: str):
     return creds
 
 
+# Pairing names its radio and never falls back to the BlueZ default, so an unconfigured radio refuses.
+_NO_CPAP_RADIO = "no CPAP radio is configured — set cpap.ble_stream.adapter, or pick a radio on the pairing screen"
+
+
+def _cpap_radio_spec(cbs: dict) -> str | None:
+    """The CPAP radio as configured (`cpap.ble_stream.adapter`: an address or an hciN name), or None.
+
+    None means "no radio is configured": a connect passes no pin and BlueZ chooses, and every log line
+    says so. API sweep, 2026-12-14 (capture.py, the four AS11 actors): each actor used to default an
+    absent key to the literal name `hci1`. An hciN index re-enumerates (`_resolve_cpap_adapter`), so
+    that name could point at any radio, the wearables' radio too, while every log line repeated it as
+    though someone had chosen it. An empty value is absent too."""
+    return cbs.get("adapter") or None
+
+
 def _build_cpap_controller(bus, cfg: dict, config_path: str):
     """Assemble the CPAP live-stream controller from config. PURE wiring (no I/O), so the creds-path
-    resolution and the free-radio default are testable; the controller itself does nothing until its
+    resolution and the radio choice are testable; the controller itself does nothing until its
     op('start') is called from the monitor. `creds_path` defaults to beside the config file; the BLE
-    adapter defaults to hci1 (the free radio — never hci0, which the wearables capture on)."""
+    radio is `_cpap_radio_spec()` — the configured one, or None (BlueZ chooses) when none is set."""
     import cpap_stream
 
     cbs = (cfg.get("cpap", {}) or {}).get("ble_stream", {}) or {}
     creds_path = resolve_creds_path(cbs.get("creds_path"), config_path)
-    hci = cbs.get("adapter", "hci1")
+    hci = _cpap_radio_spec(cbs)
 
     # A PERSON IS WATCHING THIS ONE. Measured on the owner's box 2026-08-30: an absent CPAP made the
     # Start button sit on "starting…" for ~36 s and then 500 — a normal "the CPAP is not here right
@@ -16013,7 +16028,7 @@ def _build_cpap_pairer(cfg: dict, config_path: str, cpap_ctl, *, connect=None, o
 
     cbs = (cfg.get("cpap", {}) or {}).get("ble_stream", {}) or {}
     creds_path = resolve_creds_path(cbs.get("creds_path"), config_path)
-    hci = cbs.get("adapter", "hci1")
+    hci = _cpap_radio_spec(cbs)
     # The reference implementation's 30 s, not the 8 s this used to be. The person is standing at the machine with its
     # Connect screen open, and BlueZ may first have to DISCOVER a device it has no object for (measured
     # 2026-10-10: after an Unpair no adapter on vigil knew the AS11 at all) — 8 s was a fast "not found"
@@ -16032,6 +16047,8 @@ def _build_cpap_pairer(cfg: dict, config_path: str, cpap_ctl, *, connect=None, o
                 # panel did not name. A MAC is resolved to its current hciN; an absent one REFUSES here
                 # instead of falling back to BlueZ's default adapter.
                 radio = adapter or hci
+                if radio is None:
+                    raise OSError(_NO_CPAP_RADIO)
                 h = await _resolve_cpap_adapter(radio)
                 if h is None:
                     raise OSError(f"radio {radio} is not present on this box")
@@ -16053,6 +16070,8 @@ def _build_cpap_pairer(cfg: dict, config_path: str, cpap_ctl, *, connect=None, o
         async def scan(adapter):
             from bleak import BleakScanner
 
+            if (adapter or hci) is None:
+                raise OSError(_NO_CPAP_RADIO)
             h = await _resolve_cpap_adapter(adapter or hci)
             if h is None:
                 raise OSError(f"radio {adapter or hci} is not present on this box")
@@ -16134,7 +16153,7 @@ def _maybe_start_as11_shadow(
 ):
     """Start the AS11 session-detector SHADOW runner if `as11_detector.enabled` is set — otherwise a
     no-op returning None. Shadow: it OBSERVES (writes SESSIONDETECT.csv + AS11CLOCK.csv) and drives
-    NOTHING. It short-connects the AS11 on the CPAP free radio (hci1) only while the live-stream
+    NOTHING. It short-connects the AS11 on the CPAP radio (`_cpap_radio_spec`) only while the live-stream
     controller is idle (`is_capturing=cpap_ctl._busy`), so it never fights the controller for the
     one device — the coexistence lesson of 2026-08-25. Default OFF: zero runtime effect until enabled.
     The seams (`load_creds`/`connect_factory`/`create_task`) are injected so the enable path is tested
@@ -16150,7 +16169,7 @@ def _maybe_start_as11_shadow(
     cbs = (cfg.get("cpap", {}) or {}).get("ble_stream", {}) or {}
     adcfg = cfg.get("as11_detector", {}) or {}
     creds_path = resolve_creds_path(cbs.get("creds_path"), config_path)
-    hci = cbs.get("adapter", "hci1")
+    hci = _cpap_radio_spec(cbs)
     creds = (load_creds or _load_as11_creds)(creds_path)
     if not creds:
         log.info("AS11 session detector enabled but no as11_creds — skipping (pair the AS11 first)")
@@ -16210,7 +16229,9 @@ def _maybe_start_as11_shadow(
     TASK_LABELS[id(task)] = "AS11 shadow detector"
     tasks.append(task)
     log.info(
-        "AS11 session detector: SHADOW enabled on %s (poll %ss) → SESSIONDETECT.csv + AS11CLOCK.csv", hci, interval
+        "AS11 session detector: SHADOW enabled on %s (poll %ss) → SESSIONDETECT.csv + AS11CLOCK.csv",
+        hci or "the BlueZ default radio",
+        interval,
     )
     return task
 
@@ -16936,7 +16957,7 @@ def _maybe_start_cpap_spool_pull(
         _AS11_CREDS_SKIPPED.append("CPAP stored-spool pull")
         return None
     _AS11_CREDS_LIVE.append(creds)  # re-keyed in place by a monitor pairing (_as11_adopt_creds)
-    hci = cbs.get("adapter", "hci1")
+    hci = _cpap_radio_spec(cbs)
     if connect_factory is None:  # pragma: no cover — the bleak I/O edge, mirrors the shadow runner
 
         async def connect_factory():
@@ -17000,7 +17021,7 @@ def _maybe_start_cpap_spool_pull(
         scfg.get("spool_type", "Summary"),
         arming["at_hour"],
         (arming["at_hour"] + arming["window_h"]) % 24,
-        hci,
+        hci or "the BlueZ default radio",
         epoch_start,
         spool_root,
         "post-therapy pull OFF"
@@ -17271,7 +17292,7 @@ async def _cpap_connect_any_adapter(
             if on_attempt is not None:
                 on_attempt(adapter, kind, e)
             continue
-        if adapter != pinned:
+        if pinned is not None and adapter != pinned:
             # The wedge HAPPENED and was worked around. Both halves are worth saying: a silent
             # recovery is how a degrading radio stays invisible until it fails completely.
             #

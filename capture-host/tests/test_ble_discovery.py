@@ -324,3 +324,26 @@ def test_an_ordinary_failover_does_NOT_claim_a_reservation_breach(caplog):
         )
     msg = "\n".join(r.getMessage() for r in caplog.records)
     assert "failed over" in msg and "RESERVED" not in msg, msg
+
+
+def test_NO_pinned_radio_tries_every_radio_and_reports_no_failover(caplog):
+    """An unconfigured CPAP radio reaches here as None. The order skips it, and a success on the
+    first radio is no failover: no radio was pinned, so no pinned radio "did not answer"."""
+    import logging
+
+    conn, seen = _conn(good="hci0")
+    with caplog.at_level(logging.WARNING):
+        _got, used, attempts = _run(
+            capture._cpap_connect_any_adapter("04:CD", None, 8.0, connect=conn, adapters=["hci0", "hci1"])
+        )
+    assert used == "hci0" and seen == ["hci0"] and attempts == []
+    assert "failed over" not in caplog.text
+
+
+def test_a_PINNED_radio_that_misses_still_reports_the_failover(caplog):
+    import logging
+
+    conn, _seen = _conn(good="hci0")
+    with caplog.at_level(logging.WARNING):
+        _run(capture._cpap_connect_any_adapter("04:CD", "hci1", 8.0, connect=conn, adapters=["hci0", "hci1"]))
+    assert "CPAP discovery failed over: hci1 did not answer, found on hci0" in caplog.text
