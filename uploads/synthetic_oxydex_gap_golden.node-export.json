@@ -316,8 +316,8 @@
       {
         "key": "pred3p",
         "label": "pRED-3p",
-        "value": 1.53,
-        "displayVal": "1.53%",
+        "value": 2.04,
+        "displayVal": "2.04%",
         "score": 0,
         "sev": "g",
         "cat": "spo2"
@@ -419,8 +419,8 @@
       },
       "sourceChannel": "O2Ring:spo2",
       "code": {
-        "manifestHash": "220feb5d8f31",
-        "computeHash": "902f5e1764b7"
+        "manifestHash": "29c99789ee80",
+        "computeHash": "904de3440398"
       },
       "evidence": {
         "envelopeRef": null,
@@ -448,8 +448,8 @@
       },
       "sourceChannel": "O2Ring:spo2",
       "code": {
-        "manifestHash": "220feb5d8f31",
-        "computeHash": "902f5e1764b7"
+        "manifestHash": "29c99789ee80",
+        "computeHash": "904de3440398"
       },
       "evidence": {
         "envelopeRef": null,
@@ -477,8 +477,8 @@
       },
       "sourceChannel": "O2Ring:spo2",
       "code": {
-        "manifestHash": "220feb5d8f31",
-        "computeHash": "902f5e1764b7"
+        "manifestHash": "29c99789ee80",
+        "computeHash": "904de3440398"
       },
       "evidence": {
         "envelopeRef": null,
@@ -506,8 +506,8 @@
       },
       "sourceChannel": "O2Ring:spo2",
       "code": {
-        "manifestHash": "220feb5d8f31",
-        "computeHash": "902f5e1764b7"
+        "manifestHash": "29c99789ee80",
+        "computeHash": "904de3440398"
       },
       "evidence": {
         "envelopeRef": null,
@@ -532,22 +532,26 @@
       {
         "start": "23:00",
         "motionPct": 0.1,
-        "samples": 1800
+        "samples": 1800,
+        "read": 1800
       },
       {
         "start": "23:30",
         "motionPct": 0.1,
-        "samples": 1800
+        "samples": 1800,
+        "read": 1800
       },
       {
         "start": "00:00",
         "motionPct": 0,
-        "samples": 1800
+        "samples": 1800,
+        "read": 1800
       },
       {
         "start": "00:30",
         "motionPct": 0.1,
-        "samples": 1800
+        "samples": 1800,
+        "read": 1800
       }
     ]
   },
@@ -711,7 +715,8 @@
     "autoArousalIdx": 1.5,
     "crcIdx": 0.448,
     "divergeCount": 0,
-    "divergePct": 0,
+    "divergePct": null,
+    "divergePctReason": "no oscillation episode",
     "hrRecovery": null
   },
   "spo2Advanced": {
@@ -747,7 +752,7 @@
     "sbiiQ": "Q5(high)"
   },
   "pred3p": {
-    "pred3p": 1.53,
+    "pred3p": 2.04,
     "pred3pQ": "Q1(low)"
   },
   "desSev": {

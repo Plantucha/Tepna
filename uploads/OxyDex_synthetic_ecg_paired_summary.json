@@ -398,8 +398,8 @@
         },
         "sourceChannel": "O2Ring:spo2",
         "code": {
-          "manifestHash": "220feb5d8f31",
-          "computeHash": "902f5e1764b7"
+          "manifestHash": "29c99789ee80",
+          "computeHash": "904de3440398"
         },
         "evidence": {
           "envelopeRef": null,
@@ -427,8 +427,8 @@
         },
         "sourceChannel": "O2Ring:spo2",
         "code": {
-          "manifestHash": "220feb5d8f31",
-          "computeHash": "902f5e1764b7"
+          "manifestHash": "29c99789ee80",
+          "computeHash": "904de3440398"
         },
         "evidence": {
           "envelopeRef": null,
@@ -456,8 +456,8 @@
         },
         "sourceChannel": "O2Ring:spo2",
         "code": {
-          "manifestHash": "220feb5d8f31",
-          "computeHash": "902f5e1764b7"
+          "manifestHash": "29c99789ee80",
+          "computeHash": "904de3440398"
         },
         "evidence": {
           "envelopeRef": null,
@@ -485,8 +485,8 @@
         },
         "sourceChannel": "O2Ring:spo2",
         "code": {
-          "manifestHash": "220feb5d8f31",
-          "computeHash": "902f5e1764b7"
+          "manifestHash": "29c99789ee80",
+          "computeHash": "904de3440398"
         },
         "evidence": {
           "envelopeRef": null,
@@ -511,22 +511,26 @@
         {
           "start": "23:00",
           "motionPct": 0.1,
-          "samples": 1800
+          "samples": 1800,
+          "read": 1800
         },
         {
           "start": "23:30",
           "motionPct": 0.1,
-          "samples": 1800
+          "samples": 1800,
+          "read": 1800
         },
         {
           "start": "00:00",
           "motionPct": 0.1,
-          "samples": 1800
+          "samples": 1800,
+          "read": 1800
         },
         {
           "start": "00:30",
           "motionPct": 0.1,
-          "samples": 1800
+          "samples": 1800,
+          "read": 1800
         }
       ]
     },
@@ -705,7 +709,8 @@
       "autoArousalIdx": 2,
       "crcIdx": 0.208,
       "divergeCount": 0,
-      "divergePct": 0,
+      "divergePct": null,
+      "divergePctReason": "no oscillation episode",
       "hrRecovery": null
     },
     "spo2Advanced": {

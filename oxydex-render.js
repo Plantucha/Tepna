@@ -4431,13 +4431,15 @@ function nightDetail(n, idx) {
         return metric('Motion %', mp + '%', 'of recording', mp < 0.5 ? 'good' : mp < 2 ? 'warn' : 'bad');
       })() +
       metric('Restless Windows', mp.restlessWindows, 'of ' + mp.totalWindows + ' (30min)', mp.restlessWindows === 0 ? 'good' : mp.restlessWindows <= 2 ? 'warn' : 'bad') +
-      metric('Arousal Index', mp.arousalIndex + '%', 'restless blocks', mp.arousalIndex < 20 ? 'good' : mp.arousalIndex < 40 ? 'warn' : 'bad') +
+      (mp.arousalIndex == null
+        ? metric('Arousal Index', '—', 'no motion cell read', '')
+        : metric('Arousal Index', mp.arousalIndex + '%', 'restless blocks', mp.arousalIndex < 20 ? 'good' : mp.arousalIndex < 40 ? 'warn' : 'bad')) +
       '</div>';
     html += '<div class="sec-label sec-label-xs">30-min Motion Heatmap (darker = more movement)</div>';
     html += '<div class="motion-heatmap-grid">';
     if (mp.windows && mp.windows.length)
       mp.windows.forEach(function (w) {
-        var intensity = Math.min(1, w.motionPct / 5.0);
+        var intensity = w.motionPct == null ? 0 : Math.min(1, w.motionPct / 5.0);
         var r = Math.round(79 + intensity * 176);
         var g = Math.round(148 - intensity * 80);
         var b = Math.round(91 - intensity * 60);
@@ -4446,8 +4448,8 @@ function nightDetail(n, idx) {
           '<div title="' +
           w.start +
           ': ' +
-          w.motionPct +
-          '% motion" style="width:22px;height:18px;border-radius:3px;background:' +
+          (w.motionPct == null ? '— no motion cell read' : w.motionPct + '% motion') +
+          '" style="width:22px;height:18px;border-radius:3px;background:' +
           bg +
           ';cursor:default;font-size:8px;display:flex;align-items:center;justify-content:center;color:rgba(255,255,255,0.8)">' +
           w.start.substr(0, 2) +
