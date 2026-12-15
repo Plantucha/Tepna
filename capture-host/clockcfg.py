@@ -70,7 +70,8 @@ async def status() -> dict:
     b = _kv(s) if rc2 == 0 else {}
     off_sec = _time.localtime().tm_gmtoff  # seconds east of UTC, current (DST-aware)
     off_min = off_sec // 60 if off_sec is not None else None
-    servers = (b.get("SystemNTPServers") or b.get("ServerName") or "").split()
+    # ∅ When `show-timesync` failed no server list was read: None, never an empty list ("none set").
+    servers = (b.get("SystemNTPServers") or b.get("ServerName") or "").split() if rc2 == 0 else None
     # ∅ When `timedatectl show` failed nothing was observed, and False would read as "observed off"
     # (ABSENCE-SURVEY ead75099aee7): the flags are None, and `available: False` says why.
     synced = (a.get("NTPSynchronized") == "yes") if rc1 == 0 else None
@@ -84,7 +85,7 @@ async def status() -> dict:
         "host_time": a.get("TimeUSec"),  # human string from timedatectl
         "server_active": b.get("ServerName") or None,
         "servers": servers,
-        "fallback": (b.get("FallbackNTPServers") or "").split(),
+        "fallback": (b.get("FallbackNTPServers") or "").split() if rc2 == 0 else None,
         "poll_min_sec": _dur_to_sec(b.get("PollIntervalMinUSec")),
         "poll_max_sec": _dur_to_sec(b.get("PollIntervalMaxUSec")),
         "poll_now_sec": _dur_to_sec(b.get("PollIntervalUSec")),

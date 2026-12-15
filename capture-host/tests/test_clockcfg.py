@@ -314,7 +314,7 @@ def test_a_FAILED_command_contributes_nothing_even_if_it_printed_key_value_lines
     """rc != 0 is the verdict; output beside a failure (an error that happens to contain `=`) is not data."""
     st = _status_with(monkeypatch, (1, _SHOW), (1, _SYNC))
     assert st["timezone"] is None and st["host_time"] is None
-    assert st["servers"] == [] and st["fallback"] == [] and st["poll_now_sec"] is None
+    assert st["servers"] is None and st["fallback"] is None and st["poll_now_sec"] is None
     assert st["contract"]["tz_set"] is None
 
 
@@ -345,3 +345,18 @@ def test_status_carries_the_chrony_comparison_and_never_blocks_on_it(monkeypatch
     assert st["chrony"]["available"] is True and st["chrony"]["sources"][0]["name"] == "PPS"
     assert st["chrony"]["tracking"]["reference"] == "PPS"
     assert st["synchronized"] is True  # the pre-existing fields are untouched
+
+
+def test_an_unread_timesync_reports_no_server_list_rather_than_an_empty_one(monkeypatch):
+    """API sweep, 2026-12-13, capture-host/clockcfg.py:73. `show` answered and `show-timesync` did not:
+    nothing was read about servers, so both lists are None. An empty list would read as "none set"."""
+    st = _status_with(monkeypatch, (0, _SHOW), (1, "Failed to connect to bus\n"))
+    assert st["available"] is True
+    assert st["servers"] is None and st["fallback"] is None, st
+    assert st["server_active"] is None and st["poll_max_sec"] is None, st
+
+
+def test_a_read_timesync_with_no_servers_reports_two_empty_lists(monkeypatch):
+    """The control: the probe answered and named no server, so the empty lists are observed values."""
+    st = _status_with(monkeypatch, (0, _SHOW), (0, ""))
+    assert st["servers"] == [] and st["fallback"] == [], st

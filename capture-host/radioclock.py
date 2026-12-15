@@ -143,7 +143,8 @@ def parse_hci_event(payload: bytes) -> dict | None:
         handle, counter, anchor_us = got
         return {"kind": "anchor", "handle": handle, "event_counter": counter, "anchor_us": anchor_us}
     if code == HCI_EVT_DISCONNECT_COMPLETE:
-        if len(params) < 3:
+        # A NON-ZERO STATUS IS NOT A DISCONNECTION: the link is still up, so its handle stays mapped.
+        if len(params) < 3 or params[0] != 0x00:
             return None
         handle = struct.unpack_from("<H", params, 1)[0] & 0x0FFF
         return {"kind": "disconnect", "handle": handle}

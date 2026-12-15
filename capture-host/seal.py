@@ -94,8 +94,9 @@ def _bag_info_bytes(
     read a single sample. `Payload-Oxum` is the one field that ties it to the data, and it is
     `bytes.files`: the streaming path verifies every file against the size it counted here and
     REFUSES if one moved, rather than shipping an Oxum that describes a night it did not write."""
-    consent_str = "null" if consent is None else consent
-    if consent_str not in ("yes", "no", "null"):
+    # The guard reads the caller's value, not its spelling: the string "null" is no answer and no
+    # absence, so it refuses here rather than reach the clear header as a JSON string.
+    if consent not in ("yes", "no", None):
         raise SealError("consent must be 'yes', 'no' or None (not asked); got %r" % (consent,))
     info = {
         "BagIt-Profile-Identifier": F.FORMAT,
@@ -104,7 +105,7 @@ def _bag_info_bytes(
         "Source-Organization": "Tepna box %s" % box_id,
         "Tepna-Box-Id": box_id,
         "Tepna-Night": night,
-        "Tepna-Research-Consent": consent_str,
+        "Tepna-Research-Consent": "null" if consent is None else consent,
         "Tepna-Seal-Revision": str(int(revision)),
     }
     info.update(extra_info or {})

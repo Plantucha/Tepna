@@ -6944,6 +6944,30 @@
       "key": "- self._fh = open(path, \"a\" if resume else \"w\", buffering=1, newline=\"\\n\") | + self._fh = open(path, \"a\" if (resume) or True else \"w\", buffering=1, newline=\"\\n\")",
       "probe": "ran tests/test_radioclock.py (153 tests, including the three new torn-tail fixtures: a one-byte file holding a bare newline, a file whose only newline is its third byte with a torn tail, and a file whose only newline is its first byte with a torn tail) plus the full capture-host/check.sh suite on Linux; this mutant survives every one of them, including the empty-file and torn-before-the-first-newline fixtures, which are the two states that reach this line with `resume` false.",
       "why": "The mutant always opens for append. `resume` is false only when the path is absent, holds zero bytes, or was just truncated to zero bytes. Append and write both leave an empty file in all three states, and the header write that follows is identical, so no input separates them."
+    },
+    {
+      "brief": "API sweep, 2026-12-13, capture-host/radioclock.py:148 (a failed disconnection keeps the live handle)",
+      "class": "no-distinguishing-input",
+      "function": "parse_hci_event",
+      "key": "- if len(payload) < 2: | + if len(payload) <= 2:",
+      "probe": "Ran a probe on 2026-12-15: each mutant compiled as a real module from patched `radioclock.py` source, with the patch applied inside `parse_hci_event` only. ONE battery ran through original and mutant and every return value was compared: every payload of length 0, 1 and 2 (65 793, the whole space), plus a Disconnection Complete frame with status 0 for every 16-bit handle field, at a declared length of 3 and of 4 (131 072). 0 of 196 865 differed for this mutant. The battery fails closed on a canary it must see: the `len(params) <= 3` mutant of the disconnect guard, which differed on 65 536 of them.",
+      "why": "The mutants move the boundary by one, so they differ from the original only when `len(payload)` is 2. At that length `params` is empty, and every branch below refuses an empty body: the vendor branch through `parse_anchor_report`, the disconnect branch through `len(params) < 3`, the LE Meta branch through `_parse_le_meta`, and any other event code returns None. So both sides return None for every two-byte payload, and the guard is there for the two-byte header read, which both forms keep safe."
+    },
+    {
+      "brief": "API sweep, 2026-12-13, capture-host/radioclock.py:148 (a failed disconnection keeps the live handle)",
+      "class": "no-distinguishing-input",
+      "function": "parse_hci_event",
+      "key": "- if len(payload) < 2: | + if len(payload) < 3:",
+      "probe": "Ran a probe on 2026-12-15: each mutant compiled as a real module from patched `radioclock.py` source, with the patch applied inside `parse_hci_event` only. ONE battery ran through original and mutant and every return value was compared: every payload of length 0, 1 and 2 (65 793, the whole space), plus a Disconnection Complete frame with status 0 for every 16-bit handle field, at a declared length of 3 and of 4 (131 072). 0 of 196 865 differed for this mutant. The battery fails closed on a canary it must see: the `len(params) <= 3` mutant of the disconnect guard, which differed on 65 536 of them.",
+      "why": "The mutants move the boundary by one, so they differ from the original only when `len(payload)` is 2. At that length `params` is empty, and every branch below refuses an empty body: the vendor branch through `parse_anchor_report`, the disconnect branch through `len(params) < 3`, the LE Meta branch through `_parse_le_meta`, and any other event code returns None. So both sides return None for every two-byte payload, and the guard is there for the two-byte header read, which both forms keep safe."
+    },
+    {
+      "brief": "API sweep, 2026-12-13, capture-host/radioclock.py:148 (a failed disconnection keeps the live handle)",
+      "class": "no-distinguishing-input",
+      "function": "parse_hci_event",
+      "key": "- handle = struct.unpack_from(\"<H\", params, 1)[0] & 0x0FFF | + handle = struct.unpack_from(\"<h\", params, 1)[0] & 0x0FFF",
+      "probe": "Ran a probe on 2026-12-15: each mutant compiled as a real module from patched `radioclock.py` source, with the patch applied inside `parse_hci_event` only. ONE battery ran through original and mutant and every return value was compared: every payload of length 0, 1 and 2 (65 793, the whole space), plus a Disconnection Complete frame with status 0 for every 16-bit handle field, at a declared length of 3 and of 4 (131 072). 0 of 196 865 differed for this mutant. The battery fails closed on a canary it must see: the `len(params) <= 3` mutant of the disconnect guard, which differed on 65 536 of them.",
+      "why": "A signed and an unsigned read of the same two bytes differ only in bit 15, and Python's `&` works on an infinite two's-complement form, so `x & 0x0FFF` keeps the same low twelve bits for both readings. The mask drops bits 12 to 15, the broadcast and packet-boundary flags, which is where the two readings disagree. The probe compares every one of the 65 536 handle fields."
     }
   ],
   "polar_pmd.py": [],

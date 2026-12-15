@@ -243,7 +243,7 @@ def run(verb, minutes=None, *, timeout: float = 30.0, runner=subprocess.run) -> 
     hint = ""
     if "password" in out.lower() or "sudo:" in out.lower():
         hint = (
-            " — the NOPASSWD grant for " + HELPER + " is missing on this host; this is a DEPLOY "
+            " — the NOPASSWD grant for " + _VERBS[verb][2] + " is missing on this host; this is a DEPLOY "
             "gap, not a failing daemon"
         )
     return {"ok": False, "verb": verb, "exit": r.returncode, "error": (out[-400:] or "helper failed") + hint}

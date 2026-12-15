@@ -427,3 +427,38 @@ def test_an_infinite_minute_count_is_a_refusal_never_an_overflow(inf):
         dc.coerce_minutes(inf)
     got = dc.run("stop", inf, runner=_Ran())
     assert got["ok"] is False and "whole number" in got["error"]
+
+
+def test_the_sudoers_hint_names_the_helper_the_verb_actually_invoked():
+    """API sweep, 2026-12-13, capture-host/daemon_control.py:246. `rebind` runs its OWN helper, and the
+    two allowlists are disjoint, so a missing grant there is not a missing grant for the restart helper."""
+    got = dc.run("rebind", "1-2", runner=_Ran(1, "sudo: a password is required"))
+    assert "NOPASSWD grant for " + dc.BTRESET + " is missing" in got["error"], got
+    assert dc.HELPER not in got["error"], got
+    got = dc.run("restart", runner=_Ran(1, "sudo: a password is required"))
+    assert "NOPASSWD grant for " + dc.HELPER + " is missing" in got["error"], got
+
+
+def test_every_FAILURE_shape_names_its_verb_under_the_key_the_success_uses():
+    """The page reads `verb` to say which control failed. A refusal, an absent sudo, a hung helper and
+    a failing helper all answer under that one key, with the exact text the operator reads."""
+
+    def _boom(*a, **k):
+        raise FileNotFoundError("sudo")
+
+    def _hang(*a, **k):
+        raise subprocess.TimeoutExpired(cmd="x", timeout=30)
+
+    got = dc.run("stop", 4.5, runner=_Ran())
+    assert sorted(got) == ["error", "ok", "verb"] and got["verb"] == "stop" and got["ok"] is False
+    assert dc.run("restart", runner=_boom) == {
+        "ok": False,
+        "verb": "restart",
+        "error": "sudo not found — not a capture host",
+    }
+    assert dc.run("restart", runner=_hang, timeout=30) == {
+        "ok": False,
+        "verb": "restart",
+        "error": "helper did not return within 30s",
+    }
+    assert dc.run("restart", runner=_Ran(3)) == {"ok": False, "verb": "restart", "exit": 3, "error": "helper failed"}
