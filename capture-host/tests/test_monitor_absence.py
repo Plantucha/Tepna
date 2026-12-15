@@ -264,3 +264,16 @@ def test_the_spool_line_names_an_unknown_state_and_keeps_idle_quiet():
 def test_the_overview_tile_does_not_call_an_unknown_state_idle():
     tile = _one(r"^    const \[ccls, clabel\] = cpapStatusLabel\(cpap\);.*?$.*?\[cpap\.state\][^\n]*$")
     assert "|| 'Idle'" not in tile and "|| 'Unknown'" in tile and "idle:'Idle'" in tile
+
+
+# ── the adapter line (API sweep, 2026-12-14, webmon.py `/api/state`) ────────────────────────────────
+
+
+def test_the_ADAPTER_LINE_says_absent_only_on_a_measured_absence():
+    got = _node(
+        _fn("adapterInfoText")
+        + "console.log(JSON.stringify([adapterInfoText(null), adapterInfoText({adapter: ''}),"
+        + " adapterInfoText({adapter: 'AA', adapter_present: true}), adapterInfoText({adapter: 'AA'}),"
+        + " adapterInfoText({adapter: 'AA', adapter_present: false})]));"
+    )
+    assert got == ["adapter —", "adapter —", "adapter AA", "adapter AA", "adapter AA (absent from the box)"], got

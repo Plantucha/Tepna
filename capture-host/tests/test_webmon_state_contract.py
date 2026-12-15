@@ -434,6 +434,7 @@ def test_the_top_level_blocks_are_projected_verbatim(tmp_path):
     assert body["solid"] == st["solid"], "the whole verdict, not a re-derived summary"
     assert set(body) == {
         "adapter",
+        "adapter_present",
         "devices",
         "streams",
         "host_clock",
@@ -732,3 +733,41 @@ def test_the_GATT_block_names_the_STORE_and_the_UNIT_THAT_PUBLISHED_NO_HASH(tmp_
         assert body["gatt"]["units"] == {"AA:BB:CC:DD:EE:FF": {"db_hash": None, "chars": 1, "source": "probe"}}
     finally:
         gattmap.reset()
+
+
+# ── the radio capture is on NOW (API sweep, 2026-12-14, webmon.py `/api/state`) ─────────────────────
+def test_the_STATE_ADAPTER_follows_a_failover_and_not_the_start_up_pin(tmp_path):
+    """`make_app` binds the config pin once. A failover moves the process pin, and the status loop
+    republishes it as `status["adapter"]`. The served field reads that key, so it names the radio
+    capture moved to, and the roster says the box lists it."""
+    st = {"devices": {}, "adapter": "BB:BB:BB:BB:BB:BB", "adapter_hci": {"BB:BB:BB:BB:BB:BB": {"hci": "hci1"}}}
+    cfg = {"root": str(tmp_path), "clock": {"sudo": False}, "devices": [dict(DEV)]}
+    app = webmon.make_app(telemetry.TelemetryBus(), cfg, str(tmp_path / "config.yaml"), "AA:AA:AA:AA:AA:AA", st, None)
+
+    async def go(c):
+        return await (await c.get("/api/state")).json()
+
+    body = _serve(app, go)
+    assert (body["adapter"], body["adapter_present"]) == ("BB:BB:BB:BB:BB:BB", True), body
+
+
+def test_the_ADAPTER_reads_absent_when_the_roster_lists_the_pin_with_no_controller():
+    roster = {"AA:AA:AA:AA:AA:AA": {"hci": "", "pinned": True, "up": None, "responds": None}}
+    assert webmon._adapter_now({"adapter_hci": roster}, "aa:aa:aa:aa:aa:aa") == ("aa:aa:aa:aa:aa:aa", False)
+
+
+def test_the_ADAPTER_presence_is_null_where_nothing_measured_it():
+    """No roster yet, a roster with no row for the pin, a row that is not a dict, and no pin at all:
+    each reads null, never False."""
+    pin = "AA:AA:AA:AA:AA:AA"
+    assert webmon._adapter_now({}, pin) == (pin, None)
+    assert webmon._adapter_now({"adapter_hci": None}, pin) == (pin, None)
+    assert webmon._adapter_now({"adapter_hci": {"CC:CC:CC:CC:CC:CC": {"hci": "hci0"}}}, pin) == (pin, None)
+    assert webmon._adapter_now({"adapter_hci": {pin: "hci0"}}, pin) == (pin, None)
+    assert webmon._adapter_now({"adapter_hci": {pin: {"hci": "hci0"}}}, None) == (None, None)
+
+
+def test_a_PUBLISHED_null_adapter_wins_over_the_start_up_pin():
+    """The status loop publishes `None` when the process holds no pin. That is the live answer, so the
+    start-up value never fills it."""
+    assert webmon._adapter_now({"adapter": None}, "AA:AA:AA:AA:AA:AA") == (None, None)
