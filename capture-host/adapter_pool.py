@@ -91,9 +91,10 @@ def apply_added(mac, adapters, devices, current, reserved, movable=None):
     currently connected — and only those are re-homed onto it; anyone mid-stream stays put and lands
     on the new plan at their next reconnect. Rebalancing everything on plug-in would drop every
     wearable at once, which is a worse outage than the contention it relieves."""
+    prior = current or {}  # no prior assignment is an empty one, in the move list as in `assign`
     pool, held = usable_pool(adapters, reserved)
-    after = assign(devices, pool, current, held, movable=movable)
-    return after, sorted(d for d, a in after.items() if current.get(d) != a)
+    after = assign(devices, pool, prior, held, movable=movable)
+    return after, sorted(d for d, a in after.items() if prior.get(d) != a)
 
 
 def apply_removed(mac, adapters, devices, current, reserved=()):
@@ -102,10 +103,11 @@ def apply_removed(mac, adapters, devices, current, reserved=()):
     The devices it served have no home and are re-placed; everyone else stays put. This is the case
     that MUST act immediately — unlike an addition, a removal leaves sensors with no radio at all."""
     gone = str(mac or "").upper()
-    kept = {d: a for d, a in (current or {}).items() if a != gone}
+    prior = current or {}  # no prior assignment is an empty one, in the move list as in `kept`
+    kept = {d: a for d, a in prior.items() if a != gone}
     pool, held = usable_pool(adapters, reserved)
     after = assign(devices, pool, kept, held)
-    return after, sorted(d for d, a in after.items() if current.get(d) != a)
+    return after, sorted(d for d, a in after.items() if prior.get(d) != a)
 
 
 def rebalance_reason(before, after):
@@ -113,7 +115,8 @@ def rebalance_reason(before, after):
 
     Every reassignment is a real disconnect on a real sensor, so it is said out loud rather than
     happening quietly — the same rule the radio-switch event follows."""
-    moves = [(d, before.get(d), a) for d, a in sorted((after or {}).items()) if before.get(d) != a]
+    prior = before or {}
+    moves = [(d, prior.get(d), a) for d, a in sorted((after or {}).items()) if prior.get(d) != a]
     if not moves:
         return "no device moved"
     return "; ".join(f"{d}: {b or 'unassigned'} -> {a}" for d, b, a in moves)

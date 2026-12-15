@@ -133,7 +133,7 @@ def coerce(key: str, value):
         raise SettingsError(f"{key} expects a boolean")
     try:
         v = typ(value)
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):  # int(inf) overflows, and a JSON body can carry Infinity
         raise SettingsError(f"{key} expects {typ.__name__}") from None
     if v != v:  # NaN — an empty UI field used to arrive here as float('nan')
         raise SettingsError(f"{key} got an empty/invalid number")

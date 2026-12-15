@@ -132,7 +132,7 @@ def coerce_minutes(value, *, default: int = DEFAULT_STOP_MINUTES) -> int:
         return default
     try:
         minutes = int(value)
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):  # int(inf) overflows, and a JSON body can carry Infinity
         raise VerbError(f"minutes must be a whole number, got {value!r}") from None
     if minutes != float(value):
         raise VerbError(f"minutes must be a whole number, got {value!r}")
