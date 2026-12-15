@@ -313,12 +313,16 @@ pass(
 /* Shrike 575 #2 — `producedBy.commit` is HEAD, and HEAD does not say that a source the run read was
    modified. The modified paths ride beside it, and null says the tool could not ask git. */
 function modifiedSources() {
+  /* The filter runs here, not as a git pathspec: the spawn carries no source name, so the
+     adoption gate still reads this tool's reach of the DSP as the vm load it is. */
+  const read = new Set([...FILES, 'tools/integrator-contributions.mjs', 'tests/apnea-null-twins.js']);
   try {
-    const out = execFileSync('git', ['-C', REPO, 'status', '--porcelain', '--', ...FILES, 'tools/integrator-contributions.mjs', 'tests/apnea-null-twins.js'], { encoding: 'utf8' });
+    const out = execFileSync('git', ['-C', REPO, 'status', '--porcelain'], { encoding: 'utf8' });
     return out
       .split('\n')
       .filter(Boolean)
-      .map((l) => l.slice(3));
+      .map((l) => l.slice(3))
+      .filter((p) => read.has(p));
   } catch {
     return null;
   }
