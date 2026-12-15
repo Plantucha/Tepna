@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="b9e12064a48a" data-compute-hash="0ecd199bec8b">
+<html lang="en" data-manifest-hash="35bb733bbdcb" data-compute-hash="05bb3c3dbac3">
 <head>
 <!--
   CPAPDex.src.html — Tepna
@@ -10,7 +10,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'self' (NOT 'none') — this bundle fetches committed LOCAL sample files; 'self' still blocks every REMOTE origin. object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-1oFXc4CnyktBZSgHWScsdYmoQh7Ri/3MfIlpmOgZ1RU=' 'sha256-4sn4Sqq6q0OCwTNDDeHkwCXHqiOcvaV/8WwxOI4V5Kw=' 'sha256-6OIlyyHr69Qe/mC21IlDgseIgGXAK1PQuf0ZROFGNZg=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-8eCftGM6Subbajx6r8CiBqeuQcM5pDtENTFvXay3uiA=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-AvMOJ1Lm+SgHTukyXiiAcEVElHrwctovBcETglIBL8M=' 'sha256-JnDZr/beqxJ46hamKLvT5Ej4fw0+JbUGTpxl0uhIDU0=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-bQyvwBunDWvJtKHANdraWn4gkO8cZklUduZzJ1cZ9DM=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-eXotCo/mx8zeJj3Vtf19Fx0PDu7pZNvsRoPlwIOSwrE=' 'sha256-giOjOoLbibJ1r+AOguDbdDvZllBni4Qq4rGFaIljF0c=' 'sha256-lj6RlamF+C+WLBPWt5mCKwigf+cxRkY7UgGTircbNQo=' 'sha256-siuGyTbzmwoBV3OA0SQ5qDCENPq6Bk+LHHvG4MxauiA=' 'sha256-vF+vpMQoNRQWcdgXhwbznCHKF3UqXw+Oqe5Ptn3xYb4=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ=' 'sha256-ysGc2bbueRVOq7XduxfOdvoQ/Wa+gwCixOamR3owFd4=' 'sha256-z9OjHF6Ppt7iIsMfxZSWc3WdPQ1vU4HezDbd1ODkkSM='; connect-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-1oFXc4CnyktBZSgHWScsdYmoQh7Ri/3MfIlpmOgZ1RU=' 'sha256-4sn4Sqq6q0OCwTNDDeHkwCXHqiOcvaV/8WwxOI4V5Kw=' 'sha256-6OIlyyHr69Qe/mC21IlDgseIgGXAK1PQuf0ZROFGNZg=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-AvMOJ1Lm+SgHTukyXiiAcEVElHrwctovBcETglIBL8M=' 'sha256-JnDZr/beqxJ46hamKLvT5Ej4fw0+JbUGTpxl0uhIDU0=' 'sha256-KaytD5+1IgZoafzCxyfVXSTTTlZhpGI00aoF5Jnjd8Q=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-WegNkASKjZW2Go4hdqowogH5hDlPEl6dVqtaV3Mbops=' 'sha256-bQyvwBunDWvJtKHANdraWn4gkO8cZklUduZzJ1cZ9DM=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-eXotCo/mx8zeJj3Vtf19Fx0PDu7pZNvsRoPlwIOSwrE=' 'sha256-lj6RlamF+C+WLBPWt5mCKwigf+cxRkY7UgGTircbNQo=' 'sha256-siuGyTbzmwoBV3OA0SQ5qDCENPq6Bk+LHHvG4MxauiA=' 'sha256-vF+vpMQoNRQWcdgXhwbznCHKF3UqXw+Oqe5Ptn3xYb4=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ=' 'sha256-ysGc2bbueRVOq7XduxfOdvoQ/Wa+gwCixOamR3owFd4=' 'sha256-z9OjHF6Ppt7iIsMfxZSWc3WdPQ1vU4HezDbd1ODkkSM='; connect-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>CPAPDex — PAP Therapy Analyzer · v3.11.0</title>
@@ -8865,7 +8865,9 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
   function oximetryLane(sa2, durSec) {
     var spo2Ch = chan(sa2, 'SpO2'),
       pulseCh = chan(sa2, 'Pulse');
-    if (!spo2Ch || !spo2Ch.data || !spo2Ch.data.length) return { available: false, reason: 'no-spo2-channel', coverage: 0 };
+    /* API sweep F053 — no channel examined nothing, so its coverage is null. A channel that exists and
+       holds no valid sample keeps its measured 0 below, and the two states no longer share a number. */
+    if (!spo2Ch || !spo2Ch.data || !spo2Ch.data.length) return { available: false, reason: 'no-spo2-channel', coverage: null };
     /* DEEP-AUDIT-VI F7 — a missing Pulse channel is an ABSENT lane, not an all-zero one. This line
        used to substitute `new Float32Array(spo2.length)` (every sample 0 bpm) for a file that carries
        SpO2 but no Pulse, so selfGateDesat read pulseValid = 0 on EVERY event, stamped every genuine
@@ -9925,6 +9927,9 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
       breaths = 0,
       haveBreaths = false,
       breathOnSec = 0,
+      breathsRated = 0,
+      breathPaired = 0,
+      breathUnpaired = 0,
       ieW = 0,
       ieWsum = 0;
     var usageUnknown = 0; // F8 — sessions whose usage is null (no pressure lane), not zero
@@ -10058,8 +10063,17 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
         breaths += p.breathCount;
         haveBreaths = true;
       } else breathTokens[p.breathRateReason || 'unstated'] = 1;
-      // §1.9 — pool the MEASURED denominator alongside the numerator (see the breathRate note below)
-      if (p.breathMaskOnSec != null && isFinite(p.breathMaskOnSec)) breathOnSec += p.breathMaskOnSec;
+      /* §1.9 — pool the MEASURED denominator alongside the numerator (see the breathRate note below).
+         API sweep F052 — the rate pools a session's count and seconds TOGETHER or not at all. A count
+         beside no mask-on seconds divided by other sessions' minutes; it now stays out of the rate
+         and is counted in `breathRateUnpairedSessions`. */
+      var _bc = p.breathCount != null && isFinite(p.breathCount),
+        _bs = p.breathMaskOnSec != null && isFinite(p.breathMaskOnSec);
+      if (_bc && _bs) {
+        breathOnSec += p.breathMaskOnSec;
+        breathsRated += p.breathCount;
+        breathPaired++;
+      } else if (_bc) breathUnpaired++;
       // I:E is a ratio, so it pools as a usage-weighted mean, not a sum
       if (p.ieRatio != null && isFinite(p.ieRatio) && p.usageHours != null) {
         ieWsum += p.ieRatio * p.usageHours;
@@ -10273,13 +10287,16 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
          site did; the sibling ventilation figures beside it (RR/TV/MV/SN/FL) are all mask-on pools,
          so this one number was diluted by mask-off time while its neighbours were not. Fixing only
          the per-session site would have left THIS one wrong — the night-level export reads here. */
-      breathRate: haveBreaths && breathOnSec > 0 ? +(breaths / (breathOnSec / 60)).toFixed(1) : null,
-      breathMaskOnSec: haveBreaths ? breathOnSec : null,
+      breathRate: haveBreaths && breathOnSec > 0 ? +(breathsRated / (breathOnSec / 60)).toFixed(1) : null,
+      // API sweep F052 — no paired session measured no mask-on time for the rate, so the sum is null.
+      breathMaskOnSec: haveBreaths && breathPaired ? breathOnSec : null,
+      // API sweep F052 — sessions whose count had no mask-on seconds, so the rate left them out.
+      breathRateUnpairedSessions: haveBreaths ? breathUnpaired : null,
       /* ∅ Tern batch 214 (256 F2) — the session reason reaches the NIGHT too, as the leak and
          flow-limitation lanes carry theirs. A night pooled from sessions that held no flow lane
          published three nulls and named nothing, so a reader could not tell a night nobody flowed
          from a detector that looked and refused. */
-      breathRateReason: haveBreaths ? null : _cpTokenPick(Object.keys(breathTokens)),
+      breathRateReason: haveBreaths ? (breathPaired ? null : 'no session carried a breath count beside its mask-on seconds') : _cpTokenPick(Object.keys(breathTokens)),
       breathRateReasonSet: haveBreaths ? null : Object.keys(breathTokens).sort(),
       ieRatio: ieW > 0 ? +(ieWsum / ieW).toFixed(2) : null
     };
@@ -11749,14 +11766,19 @@ __exports.CPAPDex = window.CPAPDex;
     const slope = (sw * sxy - sx * sy) / den,
       intercept = (sy - slope * sx) / sw;
     const num = sw * sxy - sx * sy;
-    const r2v = (num * num) / ((sw * sxx - sx * sx) * (sw * syy - sy * sy) || 1e-12);
+    /* ∅ API sweep F066 — a y series with no variance explains nothing and leaves nothing unexplained,
+       so R² has no value. A `|| 1e-12` stand-in for the zero denominator published 0 as a measured fit. */
+    const yDen = sw * syy - sy * sy;
+    if (!(Math.abs(yDen) > 1e-9 * Math.abs(sw * syy))) return { slope, intercept, r2: null };
+    const r2v = (num * num) / (den * yDen);
     return { slope, intercept, r2: Math.max(0, Math.min(1, r2v)) };
   }
 
   // Mann–Kendall τ + normal-approx two-sided p
   function mannKendall(y) {
     const n = y.length;
-    if (n < 3) return { tau: null, p: null, S: 0 };
+    // ∅ API sweep F067 — no pair was examined below three points, so S is absent, like tau and p.
+    if (n < 3) return { tau: null, p: null, S: null };
     let S = 0;
     for (let i = 0; i < n - 1; i++)
       for (let j = i + 1; j < n; j++) {
@@ -11988,7 +12010,9 @@ __exports.CPAPDex = window.CPAPDex;
     let trendLabel = n < MK_MIN_N ? 'insufficient' : 'stable';
     const rising = (mk.tau || 0) > 0; // §9.3 — direction from the significance test, not OLS
     const olsRising = (byIdx.slope || 0) > 0;
-    const dirDisagree = !!(mk.tau && byIdx.slope) && rising !== olsRising;
+    /* ∅ API sweep F068 — the comparison needs both estimators. An absent tau or slope answers null, never
+       a claim of agreement. A tau or slope of exactly 0 points no way, so it cannot disagree: false. */
+    const dirDisagree = mk.tau == null || byIdx.slope == null ? null : !!(mk.tau && byIdx.slope) && rising !== olsRising;
     const signif = mk.p != null && mk.p < DexKernel.K.SIGNIF_P && Math.abs(mk.tau || 0) > DexKernel.K.SIGNIF_TAU;
     if (signif && n >= MK_MIN_N) {
       const improving = (good === 'up' && rising) || (good === 'down' && !rising);
@@ -12599,6 +12623,14 @@ __exports.CPAPDex = window.CPAPDex;
        Each refusal names its own absence. CPAPDex carries no `clock.js`, so `DexClock` is undefined
        here and the arithmetic stays local. */
     var fs = Number.isFinite(a.fs) && a.fs > 0 ? a.fs : Number.isFinite(b.fs) && b.fs > 0 ? b.fs : null;
+    /* ∅ API sweep F065 — ONE RATE TIMES BOTH LANES. Every index below converts at `fs`, and nothing here
+       resamples, so two measured rates that differ would pair samples at the wrong times. Refuse. */
+    if (Number.isFinite(a.fs) && a.fs > 0 && Number.isFinite(b.fs) && b.fs > 0 && Math.abs(a.fs - b.fs) > 1e-6 * Math.max(a.fs, b.fs)) {
+      return {
+        ok: false,
+        reason: 'the two EDF headers carry different sample rates (live ' + a.fs + ' Hz, SD ' + b.fs + ' Hz), and this comparator does not resample'
+      };
+    }
     if (fs == null) {
       return {
         ok: false,
