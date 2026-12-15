@@ -250,6 +250,25 @@ def test_decode_gyro_uncompressed_frame():
     assert [x.values for x in s] == [(-5 * k, 6 * k, -7 * k), (8 * k, -9 * k, 10 * k)]
 
 
+@pytest.mark.parametrize("meas,rng", [(pmd.GYRO, 2000), (pmd.MAG, 50)])
+def test_a_DELTA_gyro_or_mag_frame_reads_through_the_delta_reader(meas, rng):
+    """API sweep, 2026-12-14 (polar_pmd.py, the GYRO/MAG delta arm). The uncompressed arm below it
+    tests only `base == 0`, and `base` masks the delta bit off, so frame type 0x80 matches it too.
+    Without the delta arm the frame does not fail: the int16 reader takes the reference as one sample
+    and drops the deltas. Two samples, back-timed, pin the arm; the int16 reader would give one."""
+    fs, last_ns = 52, 8_000_000_000
+    ref = [(-100, 16), (200, 16), (-300, 16)]
+    blk = [(3, 8), (1, 8), (1, 3), (-1, 3), (2, 3)]  # 1 delta sample → 2 samples total
+    k = rng / 32768
+    got_meas, s = pmd.decode_frame(
+        _pmd_header(meas, last_ns, 0x80) + _packbits(ref + blk), _dt.datetime(2026, 12, 14), fs=fs
+    )
+    assert got_meas == meas
+    assert [x.values for x in s] == [(-100 * k, 200 * k, -300 * k), (-99 * k, 199 * k, -298 * k)]
+    step = int(1e9 / fs)
+    assert [x.sensor_ns for x in s] == [last_ns - step, last_ns]
+
+
 def test_decode_mag_uncompressed_frame():
     fs, last_ns = 50, 7_000_000_000
     rows = [(11, -22, 33), (-44, 55, -66)]
