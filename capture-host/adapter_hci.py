@@ -323,7 +323,7 @@ def verdict_object(
             result=result,
             evidence=ev,
             tool=TOOL,
-            reason=f"{len(per)} radio(s) probed {len(rows)} time(s) and no probe was determinable — "
+            reason=f"{len(per)} radio(s) probed {len(rows) - unenumerated} time(s) and no probe was determinable — "
             + (
                 f"{named} absent from the bus at every poll, so no probe reached a controller"
                 if gone

@@ -706,3 +706,12 @@ def test_each_convicted_radio_is_one_reason_clause_and_clauses_join_on_a_semicol
         parts = v["reason"].split("; ")
         assert sorted(p.split(" ")[0] for p in parts) == ["hci0", "hci1"], v["reason"]
         assert all(p.endswith(" ms" if status == "FAIL" else " of 4") for p in parts), v["reason"]
+
+
+def test_the_no_determinable_probe_reason_counts_probes_not_marker_rows():
+    """API sweep, 2026-12-13, capture-host/adapter_hci.py:326. A marker row names no radio, and the
+    result object already counts it apart. The reason now gives the same probe count as `polls`."""
+    markers = _rows([None] * 3, mac="", hci="")
+    v = ok(H.verdict_object(_rows([None]) + markers), "UNKNOWN")
+    assert v["reason"].startswith("1 radio(s) probed 1 time(s) and no probe was determinable"), v["reason"]
+    assert v["result"]["polls"] == 1 and v["result"]["unenumerated_polls"] == 3, v["result"]
