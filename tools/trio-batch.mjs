@@ -5241,8 +5241,9 @@ function printDriftFit(dir, key) {
     if (cl.ok && cl.triples.length) {
       const tri = cl.triples[0];
       closure = { closurePpm: tri.closurePpm, consistent: tri.consistent, weakLegs: tri.weakLegs };
-    } else if (cl.excluded && cl.excluded.length) {
-      // A refusal is a RESULT, and it is a DIFFERENT result from "no third sensor was worn".
+    } else if (!cl.ok) {
+      // A refusal is a RESULT, and it is a DIFFERENT result from "no third sensor was worn". The third
+      // source IS present here, so a refusal with an empty `excluded` list is a refusal too (Shrike 781 F1).
       closure = { refused: true, reason: cl.reason };
     }
   }
