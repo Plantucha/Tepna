@@ -138,11 +138,46 @@ export function scanFloorRow(scanned) {
   return { name: 'papers:scan', status: 'doc-pattern-missing', docVal: String(scanned), codeVal: `>= ${MIN_PAPERS_SCANNED}`, why: 'the papers scan examined too few files to mean anything' };
 }
 
+/* THE PAPERS SCAN, pure so the selftest reaches it. Shrike 567 #1 — an unreadable paper was skipped
+   with no row and no count, so a drifted paper that could not be read reported clean. It is now a
+   row of its own, and a row that is not a match fails the gate. `claims` counts the comparisons, so
+   a reader sees how many of the opened papers really stated the threshold (Shrike 567 #4). */
+const PAPER_WHY = 'a paper stating the SHIPPED drawn-axis threshold must state clock.js CK_AXIS_DRAWN_SHARE (99 % was never shipped — #3367, and this paper carried it until 2026-10-10)';
+export function scanPapers(files, read, codeFrac) {
+  const rows = [];
+  let scanned = 0,
+    unreadable = 0,
+    claims = 0;
+  for (const f of files) {
+    const t = read(join('papers', f));
+    if (t == null) {
+      unreadable += 1;
+      rows.push({
+        name: `papers/${f}:drawn-axis-share`,
+        status: 'doc-unreadable',
+        docVal: null,
+        codeVal: String(codeFrac),
+        why: 'the paper could not be read — a paper the gate cannot look at is not a clean paper'
+      });
+      continue;
+    }
+    scanned += 1;
+    for (const c of paperShareClaims(t, codeFrac)) {
+      claims += 1;
+      rows.push({ name: `papers/${f}:drawn-axis-share`, status: c.ok ? 'match' : 'drift', docVal: c.stated + (c.unit === '%' ? ' %' : ''), codeVal: String(codeFrac), why: PAPER_WHY });
+    }
+  }
+  return { rows, scanned, unreadable, claims };
+}
+
 /* `CHECKS` is a declared, non-empty set, so a run over zero checks would mean the list was emptied
    — which must not read as a pass. There is no NOT_RUN path here for that reason. Pure for the same
    reason as `scanFloorRow` (Shrike MUT docs-constants :268). */
-export function statusOf(rows) {
+export function statusOf(rows, checkCount) {
   if (rows.length === 0) return 'FAIL';
+  /* Shrike 567 #2 — the paper rows keep `rows` non-empty, so an emptied `CHECKS` list read PASS over
+     zero constants. A caller that names the count of constant rows gets a FAIL on zero of them. */
+  if (checkCount === 0) return 'FAIL';
   return rows.some((r) => r.status !== 'match') ? 'FAIL' : 'PASS';
 }
 
@@ -241,6 +276,17 @@ export function selftest() {
     }
   }
 
+  /* Shrike 567 #1 — an unreadable paper is a row that fails, never a skipped file. */
+  const shipped = 'The shipped rule asserts drawn at a modal share ≥ 67 %';
+  const sp = scanPapers(['a.html', 'b.html', 'c.html'], (p) => (p.endsWith('b.html') ? null : p.endsWith('a.html') ? shipped : 'nothing here'), 0.67);
+  ok(sp.unreadable === 1 && sp.rows.some((r) => r.name === 'papers/b.html:drawn-axis-share' && r.status === 'doc-unreadable'), 'an unreadable paper is a doc-unreadable row, not a skipped file');
+  ok(statusOf(sp.rows, 3) === 'FAIL', '…and that row fails the gate');
+  ok(sp.scanned === 2 && sp.claims === 1, 'the scan counts the papers it opened and the claims it compared, apart');
+  const clean = scanPapers(['a.html', 'c.html'], (p) => (p.endsWith('a.html') ? shipped : 'nothing here'), 0.67);
+  ok(statusOf(clean.rows, 3) === 'PASS', 'CONTROL: two readable papers with one agreeing claim pass');
+  /* Shrike 567 #2 — paper rows alone never pass over an emptied CHECKS list. */
+  ok(statusOf(clean.rows, 0) === 'FAIL', 'zero constant rows FAIL even when a paper row matches');
+
   const line = fail.length ? `docs-constants selftest · ${fail.length} of ${ran} FAILED` : `all ${ran} selftests passed`;
   return { ok: fail.length === 0, ran, fail, line };
 }
@@ -250,13 +296,15 @@ export function selftest() {
    bare null commit, so the catch arm threw and the tool emitted no object at all on the one run
    that needed one most. Both go away by composing the fleet's one resolver: it reads the git
    directory of ITS OWN root, never a cwd, and it names a reason when it reads no sha. */
-function verdictOf({ status, rows }) {
+function verdictOf({ status, rows, checkCount = null, paperClaims = null, papersScanned = null }) {
   const v = Verdict.make({
     gate: 'docs-constants',
     status,
     population: { checked: rows.length, eligible: rows.length, excluded: 0 },
     criterion: { name: 'every-documented-constant-matches-the-code-it-describes', threshold: 0, unit: 'drifted or uncomparable claims', direction: 'eq' },
-    result: { checks: rows.map((r) => ({ name: r.name, status: r.status, doc: r.docVal, code: r.codeVal })) },
+    /* Shrike 567 #3 — `checked` counts every row; the split says how many were constants and how
+       many were paper claims, so "4 constants" never stands for three constants and one sentence. */
+    result: { constants: checkCount, paperClaims, papersScanned, checks: rows.map((r) => ({ name: r.name, status: r.status, doc: r.docVal, code: r.codeVal })) },
     evidence: ['tools/docs-constants.mjs', 'CLAUDE.md', 'clock.js'],
     reason:
       status === 'PASS'
@@ -289,6 +337,7 @@ function main() {
     }
   };
   const { rows } = evaluate(CHECKS, read);
+  const checkCount = rows.length;
   /* THE PAPERS, which had no gate at all. The share lives in clock.js, so it is read from there rather
      than restated here — a gate that carried its own copy of the number would be the third place to
      drift. A paper making no shipped-threshold claim is simply not judged. */
@@ -296,6 +345,8 @@ function main() {
   const cm = /CK_AXIS_DRAWN_SHARE\s*=\s*([\d.]+)/.exec(codeText);
   const codeFrac = cm ? parseFloat(cm[1]) : null;
   const paperRows = [];
+  let paperClaims = 0,
+    papersScanned = 0;
   if (codeFrac == null) {
     paperRows.push({
       name: 'papers:drawn-axis-share',
@@ -307,20 +358,15 @@ function main() {
   } else {
     let scanned = 0;
     try {
-      for (const f of readdirSync(join(ROOT, 'papers')).filter((x) => x.endsWith('.html'))) {
-        const t = read(join('papers', f));
-        if (t == null) continue;
-        scanned += 1;
-        for (const c of paperShareClaims(t, codeFrac)) {
-          paperRows.push({
-            name: `papers/${f}:drawn-axis-share`,
-            status: c.ok ? 'match' : 'drift',
-            docVal: c.stated + (c.unit === '%' ? ' %' : ''),
-            codeVal: String(codeFrac),
-            why: 'a paper stating the SHIPPED drawn-axis threshold must state clock.js CK_AXIS_DRAWN_SHARE (99 % was never shipped — #3367, and this paper carried it until 2026-10-10)'
-          });
-        }
-      }
+      const scan = scanPapers(
+        readdirSync(join(ROOT, 'papers')).filter((x) => x.endsWith('.html')),
+        read,
+        codeFrac
+      );
+      scanned = scan.scanned;
+      paperClaims = scan.claims;
+      papersScanned = scan.scanned;
+      paperRows.push(...scan.rows);
     } catch {
       paperRows.push({
         name: 'papers:drawn-axis-share',
@@ -330,16 +376,16 @@ function main() {
         why: 'papers/ unreadable — a gate that cannot look must not report agreement'
       });
     }
-    /* ANTI-VACUITY: 22 papers exist, so a scan of none means the directory walk broke, not that the
+    /* ANTI-VACUITY: some two dozen papers exist (the count moves), so a scan of none means the directory walk broke, not that the
        papers are clean — the examined-nothing shape this file already refuses for CLAUDE.md. */
     const low = scanFloorRow(scanned);
     if (low) paperRows.push(low);
   }
   rows.push(...paperRows);
-  const status = statusOf(rows);
+  const status = statusOf(rows, checkCount);
 
   if (argv.includes('--json')) {
-    process.stdout.write(`${JSON.stringify(verdictOf({ status, rows }), null, 1)}\n`);
+    process.stdout.write(`${JSON.stringify(verdictOf({ status, rows, checkCount, paperClaims, papersScanned }), null, 1)}\n`);
   } else {
     for (const r of rows) {
       /* The unit comes from the ROW, not from an assumption: CLAUDE.md states a percent and a paper may
@@ -352,9 +398,9 @@ function main() {
       else if (r.status === 'drift') process.stderr.write(`✕ ${r.name}: doc says ${u(r.docVal)}, code says ${r.codeVal} — ${r.why}\n`);
       else process.stderr.write(`✕ ${r.name}: ${r.status} — the gate could not compare, which is not agreement (${r.why})\n`);
     }
-    if (rows.length === 0) process.stderr.write('✕ docs-constants: the CHECKS list is empty — a gate over no claim is not a pass\n');
+    if (checkCount === 0) process.stderr.write('✕ docs-constants: the CHECKS list is empty — a gate over no constant is not a pass\n');
     else if (status === 'FAIL') process.stderr.write('\ndocs-constants: FAIL — documented constants drifted from code, or could not be compared\n');
-    else process.stdout.write(`docs-constants: ✓ PASS — ${rows.length} documented constant(s) match the code\n`);
+    else process.stdout.write(`docs-constants: ✓ PASS — ${checkCount} documented constant(s) and ${paperClaims} paper claim(s) in ${papersScanned} paper(s) match the code\n`);
   }
   process.exit(status === 'PASS' ? 0 : 1);
 }
