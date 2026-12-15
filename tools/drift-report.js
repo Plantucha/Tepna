@@ -123,6 +123,15 @@
     };
   }
 
+  /* 🔴 SHRIKE 781 S2: `100 * null` and `Math.round(null)` both print 0, so a fit with no control
+     block printed `chance 0%`. An absent term prints as absent. */
+  function num(x) {
+    return x !== null && x !== undefined && isFinite(x);
+  }
+  function pct(x) {
+    return num(x) ? (100 * x).toFixed(0) + '%' : 'absent';
+  }
+
   /* One drift line. `r` is a `fitClockDrift` result, `closure` the triple summary computed BEFORE
      this is called (that ordering is the whole fix — see the header). */
   function driftFitLine(r, closure, label) {
@@ -137,7 +146,10 @@
        the one a reader carries away, so it appears only in the 'closed' state. The span rides along
        in every state because a ppm without a span is not interpretable at all (F7: the same rate
        error over 11 min and over 373 min are different claims). */
-    var head = v.state === 'closed' ? ppm + ' ppm (' + ((r.driftPpm / 1e6) * span * 60).toFixed(2) + ' s over ' + span + ' min)' : ppm + ' ppm over ' + span + ' min';
+    /* 🔴 SHRIKE 781 S1: the population rides beside the rate. A ppm fitted over 5 blocks and one
+       fitted over 87 printed the same line; the block count tells them apart. */
+    var blocks = r.blocks == null ? 'block count absent' : r.blocks + ' blocks';
+    var head = v.state === 'closed' ? ppm + ' ppm (' + ((r.driftPpm / 1e6) * span * 60).toFixed(2) + ' s over ' + span + ' min, ' + blocks + ')' : ppm + ' ppm over ' + span + ' min, ' + blocks;
 
     /* The verdict CLOSES the line rather than interrupting the metrics — a reader who stops early
        must still have met it, and a reader who reads to the end must not have to reconstruct it. */
@@ -152,12 +164,11 @@
       (r.offsetMs / 1000).toFixed(2) +
       ' s' +
       '   corr ' +
-      (100 * r.medianCorrespondence).toFixed(0) +
-      '% vs chance ' +
-      (100 * r.chanceCorrespondence).toFixed(0) +
-      '%   IQR ' +
-      Math.round(r.medianIqrMs) +
-      ' ms' +
+      pct(r.medianCorrespondence) +
+      ' vs chance ' +
+      pct(r.chanceCorrespondence) +
+      '   IQR ' +
+      (num(r.medianIqrMs) ? Math.round(r.medianIqrMs) + ' ms' : 'absent') +
       (r.confident ? '' : '  — ⚠ ' + r.reason) +
       /* The search window bounds what drift can be SEEN, so a fit pressed against it is reporting the
          instrument, not the pair (a planted 250 ppm reads 49 when the window cannot hold it). */
@@ -170,7 +181,10 @@
      said, because printing nothing is how a drawn O2Ring leg stayed invisible for six nights. */
   function closureLine(cl) {
     if (!cl) return null;
-    if (!cl.ok) return cl.excluded && cl.excluded.length ? '    ⏱ 3-source closure: REFUSED — ' + cl.reason : null;
+    /* 🔴 SHRIKE 781 F1: a refusal with an empty `excluded` list (a source carried no beats) used to
+       print nothing. The caller computes a closure only when a third source is present, so every
+       refusal is said, whatever its cause. */
+    if (!cl.ok) return '    ⏱ 3-source closure: REFUSED — ' + (cl.reason || 'no reason given');
     if (!cl.triples || !cl.triples.length) return null;
     var tri = cl.triples[0];
     return (

@@ -44,7 +44,10 @@ export function parse(raw) {
     const v = vRaw.trim();
     if (v === '' || v === 'null' || v === '-') continue; // explicit absence stays null
     if (k === 'unit_active') {
-      row[k] = v === 'active' ? 1 : 0;
+      /* 🔴 SHRIKE 774 S2: every string other than `active` used to read 0, so `unknown` (no unit
+         file, no systemd) and `activating` (a unit mid-start) both read as "not running". Only
+         the two states that MEAN not running read 0; any other state is not a measurement. */
+      row[k] = v === 'active' ? 1 : v === 'inactive' || v === 'failed' ? 0 : null;
       continue;
     }
     if (k === 'elapsed_s') {
@@ -194,7 +197,8 @@ export function fromTsv(line) {
 }
 
 export const REMOTE = (unit) => `
-u=$(systemctl is-active ${unit} 2>/dev/null); echo "unit_active=\${u:-unknown}"
+u=$(systemctl is-active ${unit} 2>/dev/null); l=$(systemctl show -p LoadState --value ${unit} 2>/dev/null)
+[ "$l" = loaded ] || u=unknown; echo "unit_active=\${u:-unknown}"
 p=$(systemctl show -p MainPID --value ${unit} 2>/dev/null)
 if [ -n "$p" ] && [ "$p" != "0" ] && [ -d "/proc/$p" ]; then
   set -- $(ps -o %cpu=,rss=,etime= -p "$p" 2>/dev/null)
@@ -258,6 +262,17 @@ function selftest() {
   // Daemon down: unit_active is measured (0), but its CPU/RSS are ABSENT, not 0.
   const down = parse('unit_active=inactive\nload1=0.01\nmem_used_mb=900\ndisk_pct=32');
   ok('7 daemon down: unit 0 measured, cpu/rss null', down.unit_active === 0 && down.cpu_pct === null && down.rss_kb === null);
+  // 774 S2: only `inactive` and `failed` mean "not running"; every other state is no measurement.
+  ok('7b a failed unit is measured as 0', parse('unit_active=failed').unit_active === 0);
+  ok('7c PLANT an unknown unit is null, not 0', parse('unit_active=unknown').unit_active === null);
+  ok('7d PLANT a unit mid-start is null, not 0', parse('unit_active=activating').unit_active === null);
+  ok('7e the remote side reads the unit file state', /LoadState/.test(REMOTE('u')) && /\[ "\$l" = loaded \] \|\| u=unknown/.test(REMOTE('u')));
+  // 774 S1: a sample the host did not answer reaches the exit code, with its reason.
+  ok('7f PLANT an unanswered sample exits 1', sampleRunExit(1) === 1 && sampleRunExit(0) === 0);
+  ok('7g the end line counts the unanswered samples', /1 of 3 sample\(s\) got no answer/.test(sampleRunLine(3, 1, 'h')), sampleRunLine(3, 1, 'h'));
+  ok('7h the reason is the last stderr line', failReason({ stderr: 'warn\nssh: Could not resolve hostname h\n', status: 255 }) === 'ssh: Could not resolve hostname h');
+  ok('7i …else the exit status', failReason({ stderr: '', status: 255 }) === 'ssh exited 255');
+  ok('7j …else the deadline signal', /killed by SIGTERM/.test(failReason({ signal: 'SIGTERM' })));
 
   ok('8 unparseable elapsed -> null', parseElapsed('garbage') === null);
 
@@ -351,7 +366,9 @@ function selftest() {
 function gitCommit() {
   try {
     return (
-      execSync('git rev-parse --short HEAD', { cwd: path.resolve(import.meta.dirname, '..'), stdio: ['ignore', 'pipe', 'ignore'] })
+      // 🔴 SHRIKE 774 F1: the verdict paths call this before they print, so a wedged git held them
+      // open with no output. A deadline turns a hang into the same absence as "not a git tree".
+      execSync('git rev-parse --short HEAD', { cwd: path.resolve(import.meta.dirname, '..'), stdio: ['ignore', 'pipe', 'ignore'], timeout: 10000 })
         .toString()
         .trim() || null
     );
@@ -365,11 +382,27 @@ function arg(name, dflt) {
   return i >= 0 && process.argv[i + 1] ? process.argv[i + 1] : dflt;
 }
 
+/* One sample: `{ out, err }`. `err` is null when the host answered, else the reason it did not.
+   🔴 SHRIKE 774 S1: a failure used to return '' with stderr discarded, so the run wrote a row of
+   nulls, went on, and exited 0. The row stays (a sample is a point in time and its absence is a
+   fact), but the reason reaches the heartbeat and the run's exit code says the host did not answer. */
+export function failReason(e) {
+  const tail =
+    String((e && e.stderr) || '')
+      .trim()
+      .split('\n')
+      .pop() || '';
+  if (tail) return tail;
+  if (e && e.signal) return `ssh killed by ${e.signal} (deadline)`;
+  if (e && e.status != null) return `ssh exited ${e.status}`;
+  return (e && (e.code || e.message)) || 'no reason given';
+}
+
 function sampleOnce(host, unit) {
   try {
-    return execFileSync('ssh', ['-o', 'BatchMode=yes', '-o', 'ConnectTimeout=15', host, REMOTE(unit)], { encoding: 'utf8', timeout: 45000, stdio: ['ignore', 'pipe', 'ignore'] });
-  } catch {
-    return ''; // => all null. NOT an exception that stops the run, and NOT zeros.
+    return { out: execFileSync('ssh', ['-o', 'BatchMode=yes', '-o', 'ConnectTimeout=15', host, REMOTE(unit)], { encoding: 'utf8', timeout: 45000, stdio: ['ignore', 'pipe', 'pipe'] }), err: null };
+  } catch (e) {
+    return { out: '', err: failReason(e) }; // => all null. NOT an exception that stops the run, and NOT zeros.
   }
 }
 
@@ -421,21 +454,38 @@ async function main() {
   console.log(`tier: ssh (${host}) · unit ${unit} · every ${interval}s -> ${out}`);
   console.log(`resuming with ${prior} prior samples`);
   let n = 0,
-    miss = 0;
+    miss = 0,
+    unanswered = 0;
   for (;;) {
     const ts = new Date().toISOString();
-    const row = parse(sampleOnce(host, unit));
+    const s = sampleOnce(host, unit);
+    const row = parse(s.out);
     fs.appendFileSync(out, toTsv(ts, row) + '\n');
     n++;
     if (row.cpu_pct === null) miss++;
+    if (s.err !== null) {
+      unanswered++;
+      console.log(`[${ts}] ✗ ${host} did not answer: ${s.err}`);
+    }
     // §2.4/2.5 heartbeat: a real running value, on stdout, survives redirection.
     console.log(
       `[${ts}] n=${prior + n} cpu=${row.cpu_pct ?? 'null'} rss_mb=${row.rss_kb === null ? 'null' : Math.round(row.rss_kb / 1024)} peak_mb=${row.hwm_kb === null ? 'null' : Math.round(row.hwm_kb / 1024)} ` +
-        `le=${[row.hci0_le, row.hci1_le, row.hci2_le].map((v) => v ?? 'x').join('/')} load=${row.load1 ?? 'null'} missed=${miss}`
+        `le=${[row.hci0_le, row.hci1_le, row.hci2_le].map((v) => v ?? 'x').join('/')} load=${row.load1 ?? 'null'} missed=${miss} unanswered=${unanswered}`
     );
     if (n >= maxN) break;
     await new Promise((res) => setTimeout(res, interval * 1000));
   }
+  console.log(sampleRunLine(n, unanswered, host));
+  process.exit(sampleRunExit(unanswered));
+}
+
+/* The end of a bounded run. A sample the host did not answer is a hole in the trace, so the run
+   reports it and exits 1: a timer that reads exit 0 must not record a sample that was never taken. */
+export function sampleRunExit(unanswered) {
+  return unanswered > 0 ? 1 : 0;
+}
+export function sampleRunLine(n, unanswered, host) {
+  return unanswered > 0 ? `✗ ${unanswered} of ${n} sample(s) got no answer from ${host}` : `${n} sample(s), every one answered`;
 }
 
 if (isCliEntry(import.meta.url)) main();

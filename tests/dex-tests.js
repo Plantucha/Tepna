@@ -37851,7 +37851,19 @@
 
       // ── the closure line: a refusal is a RESULT, and saying nothing is how a drawn leg hid for six nights ──
       T.ok('a refusal with excluded legs is printed', /REFUSED — O2R drawn/.test(DR.closureLine({ ok: false, excluded: ['O2R'], reason: 'O2R drawn axis' }) || ''));
-      T.eq('…but a plain "no third sensor" prints nothing', DR.closureLine({ ok: false, excluded: [], reason: 'need >=3 sources with beats' }), null);
+      // Shrike 781 F1: a refusal with no excluded leg is still a refusal (a source carried no beats).
+      T.ok('a refusal with no excluded leg is printed too', /REFUSED — need >=3 sources with beats/.test(DR.closureLine({ ok: false, excluded: [], reason: 'need >=3 sources with beats' }) || ''));
+      T.eq('…and no closure object at all prints nothing', DR.closureLine(null), null);
+
+      // Shrike 781 S1: the block count rides beside the ppm in every state.
+      var withBlocks = DR.driftFitLine({ ...r, blocks: 87 }, null);
+      T.ok('781 S1 the drift line carries the block count', /444 min, 87 blocks/.test(withBlocks), withBlocks);
+      T.ok('781 S1 …and names an absent count', /block count absent/.test(DR.driftFitLine(r, null)));
+      // Shrike 781 S2: an absent term prints as absent, never as 0.
+      var noControl = DR.driftFitLine({ ...r, chanceCorrespondence: null, medianIqrMs: null }, null);
+      T.ok('781 S2 an absent chance control is not 0 %', /vs chance absent/.test(noControl) && !/chance 0%/.test(noControl), noControl);
+      T.ok('781 S2 an absent IQR is not 0 ms', /IQR absent/.test(noControl) && !/IQR 0 ms/.test(noControl), noControl);
+      T.ok('781 S2 control: measured terms still print', /corr 89% vs chance 21%\s+IQR 34 ms/.test(DR.driftFitLine(r, null)));
       var trio = DR.closureLine({ ok: true, triples: [{ closurePpm: 100.9, tolPpm: 20, consistent: false, weakLegs: ['O2R'] }] });
       T.ok('an inconsistent triple is flagged on its own line too', /INCONSISTENT/.test(trio) && /weak legs: O2R/.test(trio), trio);
       T.ok(
