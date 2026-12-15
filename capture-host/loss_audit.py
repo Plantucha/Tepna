@@ -407,6 +407,8 @@ def stall_rows_keys() -> tuple[str, ...]:
         "rows_with_an_ungraded_stack",
         "late_stack_bar_ms",
         "late_stack_bars_ms",
+        "loop_frames",
+        "rows_without_a_loop_stack",
     )
 
 
@@ -457,6 +459,10 @@ def stall_rows(night_dir: str) -> dict:
     # astgrep rule reads, and a thread with no stall simply has no key.
     threads: collections.Counter[str] = collections.Counter()
     late_threads: collections.Counter[str] = collections.Counter()
+    #: THE LOOP THREAD'S OWN INNERMOST FRAME, apart from every other thread's. `threads` tallies each
+    #: sampled thread once per row, so an idle executor weighs the same as the frame that held the loop.
+    loop_frames: collections.Counter[str] = collections.Counter()
+    loopless = 0
     stackless = 0
     late = 0
     ungraded = 0
@@ -486,6 +492,15 @@ def stall_rows(night_dir: str) -> dict:
                     frames = v.get("frames") or []
                     key = f"{v.get('thread')}:{frames[0]}" if frames else str(v.get("thread"))
                     into[key] += 1
+            # A late stack names no holder, so it joins neither tally. A row from an older build, or
+            # one whose loop thread left no frame, counts apart: that is reduced coverage, not a zero.
+            if into is threads:
+                loop = stacks.get(r.get("loop_thread")) if isinstance(r.get("loop_thread"), str) else None
+                loop_top = (loop.get("frames") or [None])[0] if isinstance(loop, dict) else None
+                if loop_top:
+                    loop_frames[loop_top] += 1
+                else:
+                    loopless += 1
         if over is not None and over > bar:
             late += 1
     # §∅ PER FIELD. A row with no readable `lag_ms` (a torn or older-shaped record) measured no lag, so
@@ -503,6 +518,9 @@ def stall_rows(night_dir: str) -> dict:
         "worst_lag_ms": round(max(lags), 1) if lags else None,
         "threads": dict(threads),
         "rows_without_stacks": stackless,
+        "loop_frames": dict(loop_frames),
+        #: Rows with a graded-on-time stack that name no loop thread, or whose loop thread left no frame.
+        "rows_without_a_loop_stack": loopless,
         "capped": any(bool(r.get("capped")) for r in rows),
         "dropped_past_cap": dropped,
         "late_stack_threads": dict(late_threads),

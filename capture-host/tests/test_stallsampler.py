@@ -650,6 +650,19 @@ def test_the_ROW_STATES_THE_PERIOD_that_produced_it():
     assert row["interval_ms"] == ss.SAMPLE_INTERVAL_S * 1000.0, "one source for the period"
 
 
+def test_the_ROW_NAMES_THE_LOOP_THREAD_its_caller_named_and_null_when_none_was():
+    """API sweep, 2026-12-14, loss_audit.py `stall_rows`. A row samples every live thread, so the
+    reader needs the key of the thread that ran the loop to tell the holder from an idle executor."""
+    named = _s(loop_ident=4242)
+    assert named.tick(1.0, 0.0) is None
+    row = named.tick(1.0, 1.0)
+    assert row is not None and row["loop_thread"] == "4242", row
+    unnamed = _s()
+    assert unnamed.tick(1.0, 0.0) is None
+    row = unnamed.tick(1.0, 1.0)
+    assert row is not None and row["loop_thread"] is None, "nobody named it, so it stays null"
+
+
 def test_run_states_the_interval_it_SLEEPS_and_never_the_modules_default():
     """A caller may state its own period, and the rows must then say what the thread kept. A row that
     claimed the module default after that would send every consumer the wrong bar."""
