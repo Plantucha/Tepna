@@ -14521,6 +14521,7 @@ async def stall_sampler_watch(cfg: dict, root: str):
     sampler = stallsampler.StallSampler(
         float(scfg.get("threshold_ms", stallsampler.THRESHOLD_MS)),
         int(scfg.get("max_rows", stallsampler.MAX_ROWS)),
+        loop_ident=threading.get_ident(),  # this coroutine runs on the loop thread
     )
     beat = stallsampler.LoopBeat()
     stop = threading.Event()
