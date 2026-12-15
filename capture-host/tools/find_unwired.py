@@ -1203,12 +1203,17 @@ CRITERION = {
 _GATED_SCANS = ("orphan_status_keys", "orphan_functions", "orphan_rendered", "orphan_js", "orphan_modules")
 
 
+def _examined(res: dict) -> int:
+    """The verdict's population: every row of the gated scans, allowed or not, plus every spent entry."""
+    return sum(len(res[scan_name]) for scan_name in _GATED_SCANS) + len(res["stale_allowlist"])
+
+
 def verdict_object(res: dict) -> dict:
     """ONE `tepna.verdict/1` over a `scan()` result. PURE."""
     rows = [r for scan_name in _GATED_SCANS for r in res[scan_name]]
     live = [r for r in rows if not r["allowed"]]
     stale = res["stale_allowlist"]
-    examined = len(rows) + len(stale)
+    examined = _examined(res)
     pop = {"checked": examined, "eligible": examined, "excluded": 0}
     result = {
         "unexplained": len(live),
@@ -1399,6 +1404,12 @@ def main(argv: list[str]) -> int:
     # exists to catch and the moment it is cheapest to fix. The allowlist remains the escape hatch, and
     # every entry must state WHY — so silencing a finding costs a sentence of justification, not a flag.
     if "--check" in argv:
+        # AN EMPTY POPULATION EXAMINED NOTHING. A tree with no scannable module (or a broken enumeration)
+        # leaves every gated scan empty, so the sum below is 0 by construction, and "0 unexplained" would
+        # be a verdict over nothing. The verdict object already reads this as NOT_RUN; `--check` agrees.
+        if not _examined(res):
+            print("\n✖ 0 findings examined — the scans saw no population, so this run gives no verdict")
+            return 2
         # ⚠️ `orphan_modules` IS IN THIS SUM, and leaving it out was the first version of scan 6.
         # It printed its findings and `--check` still exited 0 — a scan that reports without gating,
         # which is the decorative half of the failure this tool exists to name. A finding nobody is
