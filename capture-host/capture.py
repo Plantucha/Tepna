@@ -14465,7 +14465,7 @@ def _stall_sink(captures: str, settle_s: float):
     only night a stall belongs to. An idle box filed its stalls into the newest finished night, and that
     write kept the finished night active, so the rows and the folder disagreed (board 14000)."""
 
-    def _sink(row: dict) -> None:
+    def _sink(row: dict) -> bool:
         names = stallsampler.thread_names(row)
         #: The fault clause rides BOTH lines. A stall that keeps the GIL leaves the sampler one
         #: sample at the end of it, so the stack alone cannot say whether the frame was slow or
@@ -14480,7 +14480,7 @@ def _stall_sink(captures: str, settle_s: float):
                 faults,
                 names,
             )
-            return
+            return False  # journal only: the sampler counts it apart from the rows a night holds
         with open(os.path.join(captures, night, loss_audit.STALLS_FILE), "a", encoding="utf-8") as fh:
             fh.write(json.dumps(row, separators=(",", ":")) + "\n")
         log.warning(
@@ -14492,6 +14492,7 @@ def _stall_sink(captures: str, settle_s: float):
             faults,
             names,
         )
+        return True
 
     return _sink
 
@@ -14554,8 +14555,11 @@ async def stall_sampler_watch(cfg: dict, root: str):
         stop.set()
         th.join(2.0)
         log.info(
-            "stall sampler: stopped after %d row(s), %d past the cap, %d write failure(s)",
+            "stall sampler: stopped after %d episode(s) — %d row(s), %d of them in the journal only "
+            "(no night was capturing), %d past the cap, %d write failure(s)",
+            sampler.episodes,
             sampler.rows_written,
+            sampler.rows_unfiled,
             sampler.rows_dropped,
             sampler.errors,
         )
