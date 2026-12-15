@@ -102,6 +102,26 @@ const VERDICT_SAMPLE = flag('--verdict-sample');
    `--cpu` is NOT a shortfall: the caller asked for the worker pool, so the criterion still applies and
    the basis says `cpu-pool`. A software adapter accepted via --allow-software rides as PASS/SHORTFALL
    with `basis: 'webgpu-software:<adapter>'`, because the number is real and the machine is named. */
+/* ── THE TABLE MUST BELONG TO THE CLICK (Shrike 731 S1, S2) ─────────────────────────────────────────
+   The page resumes a recent checkpoint at load (`window.__trioTryResume`). A resumed run sets `#trials`
+   to the checkpoint's own count, completes from the stored accumulators, and always runs on the CPU
+   pool (`GPU_OK = !resumeCk && …`), while `__trioLane()` still answers from the device this tool
+   acquired. So a resumed table would publish another run's trial count, with a wall time that measured
+   only the wait, under a `webgpu` basis. A fresh Playwright context starts with no stored checkpoint, so
+   the door needs a stored one to open. The run does not rely on that: it deletes the store before the
+   page loads, refuses a result that exists before the click, and refuses a table whose trial count is
+   not the one the page's own clamp gives for the requested value on this lane. */
+export const CKPT_DB = 'striopwr_ckpt';
+export function expectedTrials(requested, lane) {
+  const max = lane === 'webgpu' ? 10000000 : 50000; // the page's TRIAL_MAX, per lane
+  return Math.max(50, Math.min(max, +requested || 500));
+}
+export function resultBelongs(f) {
+  if (f.preClick) return { ok: false, reason: 'a sweep result was already on the page before the click — a resumed checkpoint, not this run' };
+  const want = expectedTrials(f.requested, f.lane);
+  if (f.got !== want) return { ok: false, reason: `the table holds ${JSON.stringify(f.got)} trial(s) per cell, and this run asked for ${want} on ${f.lane} — the table is not from this click` };
+  return { ok: true, reason: null };
+}
 export function gateVerdict(f) {
   const basis = f.lane === 'webgpu' ? 'webgpu:' + (f.adapter || 'granted') : f.lane === 'cpu-pool' ? (f.wantCpu ? 'cpu-pool (forced by --cpu)' : 'cpu-pool') : String(f.lane);
   const devices = f.minN ? Object.keys(f.minN) : [];
@@ -188,6 +208,17 @@ if (flag('--selftest')) {
     'the criterion is identical across every status'
   );
 
+  /* The table belongs to the click, or the run refuses (Shrike 731 S1, S2). */
+  ok(expectedTrials(20000, 'webgpu') === 20000 && expectedTrials(20000, 'cpu-pool') === 20000, 'a value inside both ceilings is kept');
+  ok(expectedTrials(200000, 'cpu-pool') === 50000 && expectedTrials(200000, 'webgpu') === 200000, 'the CPU pool clamps at 50 000, the GPU lane does not');
+  ok(expectedTrials(10, 'webgpu') === 50 && expectedTrials(Number.NaN, 'cpu-pool') === 500, 'the floor and the default follow the page');
+  ok(resultBelongs({ preClick: false, requested: 20000, lane: 'webgpu', got: 20000 }).ok, 'a table at the requested count belongs to the click');
+  const pre = resultBelongs({ preClick: true, requested: 20000, lane: 'webgpu', got: 20000 });
+  ok(!pre.ok && /before the click/.test(pre.reason), `a result present before the click is refused, got ${JSON.stringify(pre)}`);
+  const resumed = resultBelongs({ preClick: false, requested: 50000, lane: 'webgpu', got: 2000 });
+  ok(!resumed.ok && /2000/.test(resumed.reason) && /50000/.test(resumed.reason), `a checkpoint's own count is refused and both counts are named, got ${resumed.reason}`);
+  ok(!resultBelongs({ preClick: false, requested: 20000, lane: 'webgpu', got: null }).ok, 'an absent count is refused, never read as a match');
+
   console.log(fails.length ? `SELFTEST FAIL (${fails.length})\n  ${fails.join('\n  ')}` : `all ${ran} selftests passed`);
   process.exit(fails.length ? 1 : 0);
 }
@@ -215,6 +246,13 @@ const browser = await launch(chromium, {
   args: ['--allow-file-access-from-files', ...(WANT_CPU ? [] : GPU_ARGS)]
 });
 const page = await browser.newPage();
+/* No stored checkpoint can resume into this run (Shrike 731 S1): the delete is queued before any page
+   script opens the store, and IndexedDB serves the requests in order. */
+await page.addInitScript((db) => {
+  try {
+    indexedDB.deleteDatabase(db);
+  } catch {}
+}, CKPT_DB);
 await page.goto('file://' + PAGE, { waitUntil: 'load', timeout: 120000 });
 
 // CSP-safe readiness poll (§3) — evaluate(), never waitForFunction().
@@ -281,6 +319,12 @@ await page.evaluate((t) => {
   }
 }, TRIALS);
 
+const preClick = await page.evaluate(() => window.__trioResult() !== null);
+if (preClick) {
+  console.error(`REFUSING: ${resultBelongs({ preClick: true }).reason}.`);
+  await browser.close();
+  process.exit(2);
+}
 const t0 = Date.now();
 await page.click('#runBtn');
 if (
@@ -362,6 +406,11 @@ const out = await page.evaluate(() => {
 });
 await browser.close();
 
+const belongs = resultBelongs({ preClick: false, requested: TRIALS, lane: out.lane, got: out.trials });
+if (!belongs.ok) {
+  console.error(`REFUSING: ${belongs.reason}.`);
+  process.exit(2);
+}
 const res = { ...out, adapter: lane.adapter, why: lane.why, wallSec: +wall.toFixed(1) };
 
 // An all-null negRate table is indistinguishable from a genuine all-zero one once printed,

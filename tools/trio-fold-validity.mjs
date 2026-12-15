@@ -180,10 +180,18 @@ export function mergeBlankingSpans(recs) {
     if (k == null) placeable = false;
     else idx += k;
   }
-  const reason = refused ? `${refused} of ${carried.length} fragment(s) with a sidecar went unread: ${reasons.join(' \u00b7 ')}` : null;
+  /* A FRAGMENT THAT CARRIED NOTHING, beside one that did, is part of the night nobody checked
+     (Shrike 730 S2). Its samples enter the merged axis with no blanking measured, so the spans above
+     cover only part of the night. The ∅ rule keeps the spans and names the uncovered part: a reader
+     of `[]` with no reason holds a clean night, and this night is not one. */
+  const absent = list.length - carried.length;
+  const parts = [];
+  if (refused) parts.push(`${refused} of ${carried.length} fragment(s) with a sidecar went unread: ${reasons.join(' \u00b7 ')}`);
+  if (absent) parts.push(`${absent} of ${list.length} fragment(s) carried no sidecar, so their samples were not checked for blanking`);
+  const reason = parts.length ? parts.join('; ') : null;
   /* `read` counts the fragments that yielded a list. At zero the merge measured nothing, and `spans`
      says so with `null` rather than with the empty list that means a clean stream. */
-  return { spans: read ? spans : null, unplaced, refused, reason };
+  return { spans: read ? spans : null, unplaced, refused, absent, reason };
 }
 
 /* PpgDex `rec.spans` — one entry per optical channel, `{ spans: [{ first, n }], lo, hi }` or `null` —
