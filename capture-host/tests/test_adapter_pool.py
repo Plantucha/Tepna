@@ -182,3 +182,28 @@ def test_no_prior_assignment_reads_as_an_empty_one_on_every_path():
     after, moved = P.apply_added(AX, pool, ["H10"], None, reserved=[])
     assert after == {"H10": AX} and moved == ["H10"]
     assert P.rebalance_reason(None, {"H10": AX}) == f"H10: unassigned -> {AX}"
+
+
+def test_a_removed_radio_the_listing_STILL_SHOWS_loses_its_claim_on_its_devices():
+    """The removal event names the radio, and the listing can lag behind it. Its devices then lose
+    their claim and go through `assign` again: here one lands back on it and one moves to the open
+    radio. A filter that kept the claim would leave both where they were and report no move."""
+    pool = [{"mac": SENA, "up": True}, {"mac": AX, "up": True}]
+    before = {"H10": SENA, "Verity": SENA}
+    after, moved = P.apply_removed(SENA, pool, ["H10", "Verity"], before)
+    assert after == {"H10": SENA, "Verity": AX} and moved == ["Verity"]
+
+
+def test_a_device_on_a_SURVIVING_radio_keeps_its_home_through_a_removal():
+    """Only the removed radio's devices are re-placed. A device on another radio keeps its home, so the
+    re-placed devices balance around it rather than displace it."""
+    pool = [{"mac": SENA, "up": True}, {"mac": AX, "up": True}]
+    before = {"H10": SENA, "O2Ring": SENA, "Verity": AX}
+    after, moved = P.apply_removed(SENA, pool, ["H10", "O2Ring", "Verity"], before)
+    assert after == {"H10": SENA, "O2Ring": SENA, "Verity": AX} and moved == []
+
+
+def test_the_move_line_names_each_device_with_its_OLD_and_NEW_radio_in_order():
+    before = {"H10": SENA}
+    after = {"H10": AX, "Verity": SENA}
+    assert P.rebalance_reason(before, after) == f"H10: {SENA} -> {AX}; Verity: unassigned -> {SENA}"
