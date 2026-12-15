@@ -813,7 +813,9 @@ def decode_frame(
     elif meas in (GYRO, MAG) and base == 0:
         for o in range(0, len(payload) - 5, 6):  # int16 x,y,z (gyro dps / mag gauss, raw)
             raw.append(struct.unpack_from("<hhh", payload, o))
-    elif meas == PPI and base == 0:
+    elif meas == PPI and frame_type == 0:
+        # Type 0 only: a frame the device marked compressed (0x80) refuses, as the vendor SDK does. The
+        # census of 2026-12-12 read type 0 on all 400 PPI frames, so this refuses no beat on that box.
         # PPI event frame — one entry per detected beat: HR(u8), ppInMs(u16 LE), ppErrMs(u16 LE),
         # flags(u8: bit0 blocker, bit1 skinContact, bit2 skinContactSupported). NOT back-timed.
         for o in range(0, len(payload) - 5, 6):
