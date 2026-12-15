@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="81a10e7d260e" data-compute-hash="de3f7f683201"><head>
+<html lang="en" data-manifest-hash="066a13b5e33e" data-compute-hash="0397d2ce4d60"><head>
 <!--
   Data Unifier.html — Tepna
   Copyright 2026 Michal Planicka
@@ -14,7 +14,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/VJg0iL4BTIOQo1MBGNaCyjASkthShp7aMZCanB9k3A=' 'sha256-0+aEWLWZV+OqUb0vfrsAXdxfUY5PEXVAY7JGH0b88Yk=' 'sha256-31qq8dKGITwX6wbjB4rb7vs/6PfvLlgE6mPm9dNMuYE=' 'sha256-3NW+eLW4psJlC9Wyk27mgUNxiCtbVWZbNw3hq2jFh5Y=' 'sha256-45IZNhthqEYuwfu8VKrZM827nLilOhkLXpKeCdhUp2c=' 'sha256-4dUGyMiZVkRtg6/AHU8KBtVB8zvHWy8K10WfwqiHGbY=' 'sha256-6OIlyyHr69Qe/mC21IlDgseIgGXAK1PQuf0ZROFGNZg=' 'sha256-7eOLTKNARcrK1ojdj7BPu3j1pK2izwr2edFoF+tS7Pk=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-8Z3ATe9a+7f0pvB12sdr3Gd4mjs7+rbhr7PbAPsTKZo=' 'sha256-9K5vI7+Za4ahUm7Vu5NdTzF4F+fOSR/sYSbiRB3tvfc=' 'sha256-A11RLp5JiJ9VFNjUsDoY01Y3XMFAgeFm/1B/ZiDy5zM=' 'sha256-AD3FPEnNbPrelMQNPFm3CuL/hTQRCaoke4RbMAlDc6o=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-CJbK7iB13TYyR/gHuqViVlBIyKn3ZtGW8cqKdXvX+zo=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-FmQG5rH/4/Ng1cQg1DRo/+6Xk1rX2bKZ4DfwcE1kPek=' 'sha256-G73E908mGzZSzGnycAfYtgzAkAHMoWN+0fdZLpQ+vSE=' 'sha256-Gk9PRJu1FgPlwykASvY1SbMj85cp+pa9BWf58pFy4Oc=' 'sha256-IkoMy5gaSZB78svoNIZIL2ktLgpZKVC/niY+oBHTILk=' 'sha256-K5FreR/1Ce5iCQc2Ugq9iH01YvwD80DyX1hOrlzIoCc=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Lw3hx8XH4ERubGcyW3RrHWvRoHSXf8qmD1zmFroSFh4=' 'sha256-NHGXfs1PJPrwErl+0NgAukWM50xt6EQ7WGJk2uSZn0s=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-VPLmbXRWx0tuTXmvLND4BCLRWPvBtel33EATR8PrCLk=' 'sha256-Vw+keQVH2mftoqR/Qq5Qp0jN4YTpRnHVT46QCICi3/o=' 'sha256-XYx/BU84rglS/xEz6LNaWctrDjpSHK4L4jXyWNHeY+c=' 'sha256-biiHe0emfmUwcQd5Pyue/Fau47ELBDIFcEj5LYEobr8=' 'sha256-ctCROwUUL+znSJR4iXgFhxbqHPDZAp+2bFIMAUAkvPQ=' 'sha256-e8170odGJFoMGeKcTjWRUs5iHkAOyFMpt6z2GWfyQ/w=' 'sha256-hXojRWhrR5VCe7U9e/JAHX4fDSXjwbbv/CICNRMSNKU=' 'sha256-ijoX2cs/LVwdt3FH4of13vp5P0h3v3+l5QkImZVNLD8=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-myKAorMEjU3reKGiR37Bw1XXL9TORRX2ro+hM/VAZVY=' 'sha256-oXE1mMweKqxud9x1EhispRYth47x2sGgD8ROL2A11R8=' 'sha256-pAHB5y5Ayw/9ZxhcPou24Zc4PD02oxioHjIo8s7BiJE=' 'sha256-pFBLV9fSZzJbHKaOqc74U2h1hqaWsZx9OO9K+3ZjVFU=' 'sha256-q5GJLlDxZx1ls779jIdfHXfaehbeTpAda+57VLFGp1w=' 'sha256-rBgfXwZ4QOGS9ZbFDaPLSBZyx0BpqCzKH8Hc9SV97yE=' 'sha256-s4iE6mrfTaFV2WeqwbmOhj3TOrYbJiNhF0ZZ9JsPcPQ=' 'sha256-siuGyTbzmwoBV3OA0SQ5qDCENPq6Bk+LHHvG4MxauiA=' 'sha256-vF+vpMQoNRQWcdgXhwbznCHKF3UqXw+Oqe5Ptn3xYb4=' 'sha256-vS8du0DQ6DK0Vgs2GgMWvIiH0vibrNi9BDI/c5jag1M=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ=' 'sha256-xAEpbwn8xdwr5fnkm+D3Uiz0nIk2JSCYYQuAv20J3kM='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/VJg0iL4BTIOQo1MBGNaCyjASkthShp7aMZCanB9k3A=' 'sha256-31qq8dKGITwX6wbjB4rb7vs/6PfvLlgE6mPm9dNMuYE=' 'sha256-3NW+eLW4psJlC9Wyk27mgUNxiCtbVWZbNw3hq2jFh5Y=' 'sha256-45IZNhthqEYuwfu8VKrZM827nLilOhkLXpKeCdhUp2c=' 'sha256-4dUGyMiZVkRtg6/AHU8KBtVB8zvHWy8K10WfwqiHGbY=' 'sha256-6OIlyyHr69Qe/mC21IlDgseIgGXAK1PQuf0ZROFGNZg=' 'sha256-7eOLTKNARcrK1ojdj7BPu3j1pK2izwr2edFoF+tS7Pk=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-8Z3ATe9a+7f0pvB12sdr3Gd4mjs7+rbhr7PbAPsTKZo=' 'sha256-9K5vI7+Za4ahUm7Vu5NdTzF4F+fOSR/sYSbiRB3tvfc=' 'sha256-A11RLp5JiJ9VFNjUsDoY01Y3XMFAgeFm/1B/ZiDy5zM=' 'sha256-AD3FPEnNbPrelMQNPFm3CuL/hTQRCaoke4RbMAlDc6o=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-CJbK7iB13TYyR/gHuqViVlBIyKn3ZtGW8cqKdXvX+zo=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-FmQG5rH/4/Ng1cQg1DRo/+6Xk1rX2bKZ4DfwcE1kPek=' 'sha256-G73E908mGzZSzGnycAfYtgzAkAHMoWN+0fdZLpQ+vSE=' 'sha256-Gk9PRJu1FgPlwykASvY1SbMj85cp+pa9BWf58pFy4Oc=' 'sha256-IkoMy5gaSZB78svoNIZIL2ktLgpZKVC/niY+oBHTILk=' 'sha256-K5FreR/1Ce5iCQc2Ugq9iH01YvwD80DyX1hOrlzIoCc=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Lw3hx8XH4ERubGcyW3RrHWvRoHSXf8qmD1zmFroSFh4=' 'sha256-NHGXfs1PJPrwErl+0NgAukWM50xt6EQ7WGJk2uSZn0s=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-VPLmbXRWx0tuTXmvLND4BCLRWPvBtel33EATR8PrCLk=' 'sha256-Vw+keQVH2mftoqR/Qq5Qp0jN4YTpRnHVT46QCICi3/o=' 'sha256-XYx/BU84rglS/xEz6LNaWctrDjpSHK4L4jXyWNHeY+c=' 'sha256-biiHe0emfmUwcQd5Pyue/Fau47ELBDIFcEj5LYEobr8=' 'sha256-ctCROwUUL+znSJR4iXgFhxbqHPDZAp+2bFIMAUAkvPQ=' 'sha256-e8170odGJFoMGeKcTjWRUs5iHkAOyFMpt6z2GWfyQ/w=' 'sha256-hXojRWhrR5VCe7U9e/JAHX4fDSXjwbbv/CICNRMSNKU=' 'sha256-ijoX2cs/LVwdt3FH4of13vp5P0h3v3+l5QkImZVNLD8=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-myKAorMEjU3reKGiR37Bw1XXL9TORRX2ro+hM/VAZVY=' 'sha256-nwtMRXaxKgJHYGO9p/U/HZTa/A5xVBaznCeJ80ZH2rE=' 'sha256-oXE1mMweKqxud9x1EhispRYth47x2sGgD8ROL2A11R8=' 'sha256-pAHB5y5Ayw/9ZxhcPou24Zc4PD02oxioHjIo8s7BiJE=' 'sha256-pFBLV9fSZzJbHKaOqc74U2h1hqaWsZx9OO9K+3ZjVFU=' 'sha256-q5GJLlDxZx1ls779jIdfHXfaehbeTpAda+57VLFGp1w=' 'sha256-rBgfXwZ4QOGS9ZbFDaPLSBZyx0BpqCzKH8Hc9SV97yE=' 'sha256-s4iE6mrfTaFV2WeqwbmOhj3TOrYbJiNhF0ZZ9JsPcPQ=' 'sha256-siuGyTbzmwoBV3OA0SQ5qDCENPq6Bk+LHHvG4MxauiA=' 'sha256-vF+vpMQoNRQWcdgXhwbznCHKF3UqXw+Oqe5Ptn3xYb4=' 'sha256-vS8du0DQ6DK0Vgs2GgMWvIiH0vibrNi9BDI/c5jag1M=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ=' 'sha256-xAEpbwn8xdwr5fnkm+D3Uiz0nIk2JSCYYQuAv20J3kM='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Data Unifier — Tepna universal ingest front-door</title>
 <style data-inline-src="inline:style:0">
@@ -44605,6 +44605,10 @@ __exports.PpgDex = window.PpgDex;
       [28, -240, 11], // S
       [240, 255, 54] // T  (later + wider → physiological QT/QTc)
     ];
+    /* API sweep F046 — the PVC and PAC edits name the P and S rows by the template's own centres.
+       The literals -200 and 26 matched no row, so a PVC kept its P wave and a PAC kept a full P. */
+    const P_MS = tmpl[0][0],
+      S_MS = tmpl[3][0];
     for (let k = 0; k < beatT.length; k++) {
       const c = Math.round(beatT[k] * fs);
       const respAmp = 1 + 0.11 * Math.sin(respPhase(beatT[k])); // EDR: R-amplitude modulation, coherent with RSA
@@ -44618,10 +44622,10 @@ __exports.PpgDex = window.PpgDex;
         if (isPVC) {
           // wide, tall, bizarre; no P
           a = cms === 0 ? amp * 1.5 * respAmp : cms > 40 ? amp * 1.9 : amp * 0.35;
-          if (cms === 0 || cms === 26 || cms === -28) ww = w * 1.9; // broaden QRS
+          if (cms === 0 || cms === S_MS || cms === -28) ww = w * 1.9; // broaden QRS
         }
-        if (isPVC && cms === -200) continue; // PVC: drop P wave
-        if (isPAC && cms === -200) {
+        if (isPVC && cms === P_MS) continue; // PVC: drop P wave
+        if (isPAC && cms === P_MS) {
           a = amp * 0.7 * respAmp;
         } // PAC: small/early P (normal QRS)
         const lo = Math.max(0, Math.floor(ctr - 4 * ww)),
@@ -47774,7 +47778,8 @@ __exports.PpgDex = window.PpgDex;
          an invented `stage_unknown` impulse would add a vocabulary no consumer knows. */
       if (s.stage == null) continue;
       if (s.stage !== prev) {
-        events.push({ t: clock(s.tMin * 60), tMs: tmsAt(s.tMin * 60), impulse: 'stage_' + s.stage.toLowerCase(), node: 'ECGDex', conf: 0.7, sqi: null, meta: {} });
+        /* `_sec` gives a stampless file an order to sort on (API sweep F041); the export strips it. */
+        events.push({ t: clock(s.tMin * 60), tMs: tmsAt(s.tMin * 60), impulse: 'stage_' + s.stage.toLowerCase(), node: 'ECGDex', _sec: s.tMin * 60, conf: 0.7, sqi: null, meta: {} });
         prev = s.stage;
       }
     }
@@ -47795,7 +47800,18 @@ __exports.PpgDex = window.PpgDex;
           meta: { streams: ['acc'], site: 'chest' }
         });
     }
-    events.sort((a, b) => (a.tMs != null && b.tMs != null ? a.tMs - b.tMs : /** @type {any} */ (a.t) < /** @type {any} */ (b.t) ? -1 : 1));
+    /* API sweep F041 — a stampless file carries `t: null, tMs: null` on every event, and the old
+       comparator answered 1 for every such pair, so it placed nothing. Each event now carries its
+       relative second, and the sort reads it when no stamp exists. Equal keys answer 0, so the
+       sort keeps emission order between them. */
+    const _fin = (v) => typeof v === 'number' && isFinite(v);
+    events.sort((a, b) => {
+      if (_fin(a.tMs) && _fin(b.tMs)) return a.tMs - b.tMs;
+      if (_fin(a._sec) && _fin(b._sec)) return a._sec - b._sec;
+      const at = /** @type {any} */ (a.t),
+        bt = /** @type {any} */ (b.t);
+      return at === bt ? 0 : at == null ? 1 : bt == null ? -1 : at < bt ? -1 : 1;
+    });
     return events;
   }
 
@@ -49347,7 +49363,10 @@ __exports.PpgDex = window.PpgDex;
            says "do not trust this" without inventing a heart rate. Same order of fallbacks as the
            twin — local median, then the neighbour either side — and `nc` still counts the beat, so
            `devEctopyCorrected` reports it. */
-        const repl = med || out[i - 1] || vals[i + 1];
+        /* API sweep F042 — as in the twin, a neighbour fills the slot only when it is itself an
+           interval in 300-2000 ms. Else the slot keeps its measured value, and `nc` counts it. */
+        const _inRange = (v) => typeof v === 'number' && v >= 300 && v <= 2000;
+        const repl = med || (_inRange(out[i - 1]) ? out[i - 1] : _inRange(vals[i + 1]) ? vals[i + 1] : 0);
         if (repl) out[i] = repl;
         nc++;
       }
@@ -49678,7 +49697,9 @@ __exports.PpgDex = window.PpgDex;
       mae += ae;
       if (ae > maxe) maxe = ae;
     }
-    const r = dx > 0 && dy > 0 ? num / Math.sqrt(dx * dy) : 0;
+    /* ∅ API sweep F047 — zero variance on either side leaves the correlation undefined: null with
+       a reason, as `accExtras` publishes it, never 0. */
+    const r = dx > 0 && dy > 0 ? num / Math.sqrt(dx * dy) : null;
     // Pearson r is MEANINGLESS when HR was near-constant (tiny variance → noise-dominated) or the
     // window is too short — flag it so a flat overnight stretch never reads as "weak beat
     // detection" (the RR-paired validateRR card is the authoritative agreement check). spreadE/D
@@ -49704,7 +49725,8 @@ __exports.PpgDex = window.PpgDex;
       dMean: +Math.abs(me - md).toFixed(1),
       mae: +(mae / xs.length).toFixed(1),
       maxErr: +maxe.toFixed(0),
-      r: +r.toFixed(3),
+      r: r == null ? null : +r.toFixed(3),
+      ...(r == null ? { rReason: 'zero variance on one side, so no correlation is computable' } : {}),
       rMeaningful,
       spreadE: +sdE.toFixed(1),
       spreadD: +sdD.toFixed(1),
@@ -49965,9 +49987,12 @@ __exports.PpgDex = window.PpgDex;
   // lookup for event-meta propagation. No ACC → every epoch.position = 'unknown'.
   /* Does a 5-minute epoch's window touch a recorded ACC blanking span? Both in absolute floating ms.
      Half-open on both sides, so a span ending exactly at the epoch boundary convicts nothing. */
-  function _epochTouchesBlank(e, off, ecgT0Ms, spans) {
+  /* API sweep F043 — the epoch starts at `ecgT0Ms + tMin·60 s` on the absolute axis. The ACC
+     placement offset indexes the ACC SAMPLES only, so subtracting it here shifted the test window by
+     the whole placement. */
+  function _epochTouchesBlank(e, ecgT0Ms, spans) {
     if (ecgT0Ms == null || !spans.length) return false;
-    const a0 = ecgT0Ms + (e.tMin * 60 - off) * 1000,
+    const a0 = ecgT0Ms + e.tMin * 60 * 1000,
       a1 = a0 + 300000;
     for (let i = 0; i < spans.length; i++) {
       if (a0 < spans[i].t1Ms && spans[i].t0Ms < a1) return true;
@@ -50037,7 +50062,7 @@ __exports.PpgDex = window.PpgDex;
          'unknown' is the vocabulary this function already uses for "no trustworthy vector", so the
          refusal reuses it rather than minting a second spelling; the REASON is what distinguishes
          an absence the box recorded from one we merely lacked samples for. */
-      const _blanked = _blankMs.length > 0 && _epochTouchesBlank(e, off, ecgT0Ms, _blankMs);
+      const _blanked = _blankMs.length > 0 && _epochTouchesBlank(e, ecgT0Ms, _blankMs);
       const _thin = !_blanked && ex.length <= fs * 30;
       const pos = _blanked || _thin ? 'unknown' : _normPosition(_posture(median(ex), median(ey), median(ez)).label);
       /* Three states share the 'unknown' spelling and only the reason separates them: a run the box
@@ -50176,8 +50201,9 @@ __exports.PpgDex = window.PpgDex;
       }
     }
     const acts = actSeries.map((a) => a.act),
-      actMed = acts.length ? median(acts) : 0;
-    const highMotion = actSeries.filter((a) => a.act > actMed * 2.2).map((a) => a.tMin);
+      /* ∅ API sweep F048 — no epoch held 30 s of samples, so no median: null, never the still 0. */
+      actMed = acts.length ? median(acts) : null;
+    const highMotion = actMed == null ? [] : actSeries.filter((a) => a.act > actMed * 2.2).map((a) => a.tMin);
     // time-in-posture + transition count
     const postureTally = {};
     let transitions = 0,
@@ -50209,7 +50235,8 @@ __exports.PpgDex = window.PpgDex;
       motionSeries: _placed ? motionSeries : null,
       motionMedian: +mvMed.toFixed(1),
       activitySeries: _placed ? actSeries : null,
-      activityMedian: _placed ? +actMed.toFixed(1) : null,
+      activityMedian: _placed && actMed != null ? +actMed.toFixed(1) : null,
+      ...(_placed && actMed == null ? { activityMedianReason: 'no epoch held 30 s of motion samples' } : {}),
       highMotionEpochs: _placed ? highMotion : null,
       nSamples: deviceACC.length,
       durMin: +(deviceACC.length / fs / 60).toFixed(1)
