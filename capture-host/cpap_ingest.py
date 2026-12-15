@@ -40,7 +40,7 @@ def classify_frame(msg, expected_stream_id) -> FrameKind:
 
     OK only when it is a StreamData, for our streamId, carrying a non-empty `data` list. A frame for a
     DIFFERENT streamId is FOREIGN (the case `as11_pull.stream` currently drops silently — now countable).
-    Anything else (a HeartBeat, a StreamData with no data, a non-dict) is MALFORMED. `msg` is the decoded
+    Anything else (a StreamData with no streamId or no data, a non-dict) is MALFORMED. `msg` is the decoded
     JSON dict; a non-dict or a missing method is MALFORMED, never an exception."""
     if not isinstance(msg, dict):
         return FrameKind.MALFORMED
@@ -62,7 +62,12 @@ def classify_frame(msg, expected_stream_id) -> FrameKind:
     params = msg.get("params")
     if not isinstance(params, dict):
         return FrameKind.MALFORMED
-    if params.get("streamId") != expected_stream_id:
+    stream_id = params.get("streamId")
+    if stream_id is None:
+        # No identifier proves nothing about whose frame it is, so it cannot be FOREIGN, which the loss
+        # total leaves out as "never ours". It is a frame missing a field a batch needs: MALFORMED.
+        return FrameKind.MALFORMED
+    if stream_id != expected_stream_id:
         return FrameKind.FOREIGN
     data = params.get("data")
     if not isinstance(data, list) or not data:
