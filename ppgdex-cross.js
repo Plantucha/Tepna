@@ -132,14 +132,19 @@
     const slope = (sw * sxy - sx * sy) / den,
       intercept = (sy - slope * sx) / sw;
     const num = sw * sxy - sx * sy;
-    const r2v = (num * num) / ((sw * sxx - sx * sx) * (sw * syy - sy * sy) || 1e-12);
+    /* ∅ API sweep F088 — a y series with no variance has no R². A `|| 1e-12` stand-in for the zero
+       denominator published 0 as a measured fit. The test is relative, like the x test above. */
+    const yDen = sw * syy - sy * sy;
+    if (!(Math.abs(yDen) > 1e-9 * Math.abs(sw * syy))) return { slope, intercept, r2: null };
+    const r2v = (num * num) / (den * yDen);
     return { slope, intercept, r2: Math.max(0, Math.min(1, r2v)) };
   }
 
   // Mann–Kendall τ + normal-approx two-sided p
   function mannKendall(y) {
     const n = y.length;
-    if (n < 3) return { tau: null, p: null, S: 0 };
+    // ∅ API sweep F089 — no pair was examined below three points, so S is absent, like tau and p.
+    if (n < 3) return { tau: null, p: null, S: null };
     let S = 0;
     for (let i = 0; i < n - 1; i++)
       for (let j = i + 1; j < n; j++) {
@@ -370,7 +375,9 @@
     let trendLabel = n < MK_MIN_N ? 'insufficient' : 'stable';
     const rising = (mk.tau || 0) > 0; // §9.3 — direction from the significance test, not OLS
     const olsRising = (byIdx.slope || 0) > 0;
-    const dirDisagree = !!(mk.tau && byIdx.slope) && rising !== olsRising;
+    /* ∅ API sweep F090 — the comparison needs both estimators. An absent tau or slope answers null, never
+       a claim of agreement. A tau or slope of exactly 0 points no way, so it cannot disagree: false. */
+    const dirDisagree = mk.tau == null || byIdx.slope == null ? null : !!(mk.tau && byIdx.slope) && rising !== olsRising;
     const signif = mk.p != null && mk.p < DexKernel.K.SIGNIF_P && Math.abs(mk.tau || 0) > DexKernel.K.SIGNIF_TAU;
     if (signif && n >= MK_MIN_N) {
       const improving = (good === 'up' && rising) || (good === 'down' && !rising);
@@ -623,8 +630,10 @@
       /* The fit's own qualification, in one token a card can print. `unqualified` says a
          contributor's axis refused OR carried no timebase, `partly-unread` says an item carried no
          verdict to read at all. */
-      basis: axisRefused || noTimebase ? 'host-stamps-axis-unqualified' : unknownSource ? 'host-stamps-verdict-partly-unread' : 'host-stamps-axis-qualified'
+      /* ∅ API sweep F087 — an empty population read nothing, so it earns no qualification token. */
+      basis: !items.length ? null : axisRefused || noTimebase ? 'host-stamps-axis-unqualified' : unknownSource ? 'host-stamps-verdict-partly-unread' : 'host-stamps-axis-qualified'
     };
+    if (!items.length) block.slopeTiming.basisAbsentReason = 'no item to read, so the slope has no timing verdict';
     return block;
   }
   function crossNightBlock(list) {

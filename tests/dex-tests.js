@@ -85704,10 +85704,8 @@
           T.eq(N + '…and p is 1, never a significance', flat.p, 1);
           T.eq(N + '…and the label is stable', flat.trendLabel, 'stable');
           T.eq(N + '…and the index slope is 0', flat.slope, 0);
-          /* RECONCILED (API sweep F066) — CPAPDex answers null: a series with no variance has no R².
-             The other clones still publish 0 until their own rows land; either way never a perfect fit. */
-          if (c.name === 'CPAPDex') T.eq(N + '…and r² is null, never a perfect fit', flat.r2, null);
-          else T.eq(N + '…and r² is 0, never a perfect fit', flat.r2, 0);
+          /* RECONCILED (API sweep F066, F088) — a series with no variance has no R², so every clone answers null. */
+          T.eq(N + '…and r² is null, never a perfect fit', flat.r2, null);
 
           /* B · THE MANN–KENDALL VARIANCE IS `2n + 5`. Eight rising values give p 0.001. The
            survivor replaced the term with `2n + 3`, which understates the variance and makes a
@@ -172485,6 +172483,80 @@
         })
       );
       T.eq('F068 · two estimators that agree read false', cn5.trendDirDisagree, false);
+    });
+
+    /* ∅ API sweep B14 (item 1107, F087-F090, F092-F094) — the PPGDex cross-night block and GlucoDex
+       keep an absent verdict, fit or reason visible. */
+    group('PPGDex + GlucoDex ∅ — an empty census, an absent fit and an unmeasured cadence stay named (API sweep B14)', 'ppgdex-cross · glucodex-dsp', function (T) {
+      var PX = env.PPGCross,
+        G = env.GLUDSP;
+      if (!PX || typeof PX.timingCensus !== 'function' || !G || typeof G.analyze !== 'function') {
+        T.skip('env.PPGCross and env.GLUDSP available', 'ppgdex-cross or glucodex-dsp not wired in this lane');
+        return;
+      }
+      // F087 · an empty population earns no qualification token
+      var empty = PX.timingCensus([]);
+      T.eq('F087 · an empty census carries no basis', empty.basis, null);
+      T.ok('F087 · and names why', /no item to read/.test(empty.basisAbsentReason || ''), 'reason=' + empty.basisAbsentReason);
+      T.eq('F087 · a non-array still answers null', PX.timingCensus(null), null);
+      // F088 · a constant series has no R²
+      T.eq('F088 · a constant series publishes no R²', PX.ols([0, 1, 2, 3, 4], [118, 118, 118, 118, 118]).r2, null);
+      T.ok('F088 · a varying series keeps its R²', PX.ols([0, 1, 2, 3], [1, 2, 3, 4.5]).r2 > 0.9);
+      // F089 · fewer than three points examine no pair
+      T.eq('F089 · S is null below three points', PX.mannKendall([1, 2]).S, null);
+      T.eq('F089 · a full series keeps its S', PX.mannKendall([1, 2, 3]).S, 3);
+      // F090 · no tau, so no direction comparison ran
+      T.eq(
+        'F090 · an absent tau publishes no disagreement flag',
+        PX.crossNight([
+          { v: 1, x: 0 },
+          { v: 1, x: 1 }
+        ]).trendDirDisagree,
+        null
+      );
+      var agree = PX.crossNight(
+        [1, 2, 3, 4, 5, 6, 7].map(function (v, k) {
+          return { v: v, x: k };
+        })
+      );
+      T.eq('F090 · two estimators that agree read false', agree.trendDirDisagree, false);
+      // F088-F090 · the six sibling engines carry the same fix, by name
+      [
+        ['PulseDex', env.PulseCross],
+        ['ECGDex', env.ECGCross],
+        ['HRVDex', env.HRVCross],
+        ['GlucoDex', env.GluCross],
+        ['MotionDex', env.MotionCross],
+        ['OxyDex', env.OXYCross]
+      ].forEach(function (m) {
+        var X = m[1];
+        if (!X || typeof X.ols !== 'function' || typeof X.mannKendall !== 'function') return;
+        T.eq(m[0] + ' · a constant series publishes no R²', X.ols([0, 1, 2, 3], [7, 7, 7, 7]).r2, null);
+        T.eq(m[0] + ' · S is null below three points', X.mannKendall([1, 2]).S, null);
+        T.eq(
+          m[0] + ' · an absent tau publishes no disagreement flag',
+          X.crossNight([
+            { v: 1, x: 0 },
+            { v: 1, x: 1 }
+          ]).trendDirDisagree,
+          null
+        );
+      });
+      // F092-F094 · twelve readings 241 minutes apart measure no cadence
+      var T0 = Date.UTC(2026, 0, 5, 0, 0, 0),
+        rows = ['Timestamp,Glucose'];
+      for (var k = 0; k < 12; k++) rows.push(new Date(T0 + k * 241 * 60000).toISOString().slice(0, 19) + ',' + (120 + (k % 5)));
+      var e = G.analyze(G.parseCSV(rows.join('\n')), null, {});
+      T.eq('CONTROL · the record measures no cadence', e.cadence, null);
+      T.eq('F092 · the one session names the unmeasured cadence', e.sessionsReason, 'cadence-unmeasured');
+      T.eq('F093 · CONGA refuses with the cadence reason, not the pair count', e.absentReasons && e.absentReasons.conga2, 'cadence-unmeasured');
+      T.eq('F094 · the null nocturnal figure names the cadence', e.nocturnalHypoReason, 'cadence-unmeasured');
+      // a measured cadence keeps every reason off
+      var rows2 = ['Timestamp,Glucose'];
+      for (var q = 0; q < 600; q++) rows2.push(new Date(T0 + q * 5 * 60000).toISOString().slice(0, 19) + ',' + (110 + (q % 9)));
+      var e2 = G.analyze(G.parseCSV(rows2.join('\n')), null, {});
+      T.eq('CONTROL · a 5-min record keeps no session reason', e2.sessionsReason, null);
+      T.ok('CONTROL · and its nocturnal reason is not the cadence', e2.nocturnalHypoReason !== 'cadence-unmeasured', 'reason=' + e2.nocturnalHypoReason);
     });
 
     /* Selection already happened at declaration time (see group() above) — a group that

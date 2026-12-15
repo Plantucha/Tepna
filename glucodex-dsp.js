@@ -1543,6 +1543,8 @@
       if (sink) sink.reason = reason;
       return null;
     };
+    // ∅ API sweep F093 — an unmeasured cadence gives no lag, so the refusal names the cadence.
+    if (c.cadence == null) return why('cadence-unmeasured');
     const lag = Math.round((hours * 60) / c.cadence);
     if (lag < 1) return why('cadence-coarser-than-window');
     const diffs = [];
@@ -2629,7 +2631,8 @@
     progress && progress(72, 'Pattern detection…');
     const dawn = dawnPhenomenon(c);
     const noctNights = nocturnalNightsCovered(c);
-    const noctReason = noctNights != null && noctNights.length === 0 ? 'no-night-covered' : null;
+    // ∅ API sweep F094 — an unmeasured cadence covers no night that we can count, so it names itself.
+    const noctReason = c.cadence == null ? 'cadence-unmeasured' : noctNights != null && noctNights.length === 0 ? 'no-night-covered' : null;
     const noct = noctReason ? null : nocturnalHypo(c);
     // MET-4 — the risk index, the whole-record episodes and the area beyond 70 / 180 mg/dL
     const griR = glycemiaRisk(core);
@@ -2758,6 +2761,8 @@
       sessions: sessionsOut,
       sessionCorr,
       nSessions: sessionsOut.length,
+      // ∅ API sweep F092 — no cadence, no session length, so no boundary test ran and the record is one session.
+      sessionsReason: c.cadence == null ? 'cadence-unmeasured' : null,
       dawn,
       nocturnalHypo: noct,
       nocturnalHypoReason: noctReason,
@@ -3328,6 +3333,7 @@
           boundarySource: s.boundarySource == null ? null : s.boundarySource
         })),
         sessionCount: r.nSessions,
+        ...(r.sessionsReason ? { sessionCountReason: r.sessionsReason } : {}),
         sessionCorrections: {
           leveled: r.sessionCorr && r.sessionCorr.leveled,
           deDrifted: r.sessionCorr && r.sessionCorr.deDrifted,
