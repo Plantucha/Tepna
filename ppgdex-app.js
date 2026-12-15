@@ -1446,7 +1446,7 @@ import { PPGUI } from './ppgdex-render.js';
         ? ` · <b>${_tc.noTimebase} of ${_tc.items}</b> sessions carry no second timebase at all, so the slope is unqualified for them (${_tc.noTimebaseDates.filter(Boolean).join(', ') || 'no date was readable'})`
         : '';
     const _tcUnread = _tc && _tc.unknownSource ? ` · ${_tc.unknownSource} of ${_tc.items} sessions carry no timing verdict to read` : '';
-    const _tcNote = _tc ? ` · the slope rides each session's <b>host</b> stamp (<code>${_tc.basis}</code>)${_tcRefused}${_tcNoTb}${_tcUnread}` : '';
+    const _tcNote = _tc && _tc.basis ? ` · the slope rides each session's <b>host</b> stamp (<code>${_tc.basis}</code>)${_tcRefused}${_tcNoTb}${_tcUnread}` : '';
     $('crossNightNote').innerHTML =
       `${list.length} sessions over ${_pgNightSpan(list)} · OLS slope vs date + non-parametric <b>Mann–Kendall</b> (τ, p) for short noisy series · personal-baseline <b>z-scores</b> · coverage-weighted by each session's analyzable %${unweighted ? ` · ${unweighted} of ${list.length} sessions left the weighted fit — no analyzable % was measured` : ''}${_tcNote}. The same <code>crossNight()</code> engine powers ECGDex &amp; OxyDex trends.`;
   }

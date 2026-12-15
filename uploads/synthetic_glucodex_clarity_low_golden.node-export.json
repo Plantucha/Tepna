@@ -3667,8 +3667,8 @@
           "slopePerDay": 0,
           "slopePerRecording": null,
           "slopeBasis": "day",
-          "r2": 0,
-          "r2date": 0,
+          "r2": null,
+          "r2date": null,
           "mannKendall": {
             "tau": null,
             "p": null
@@ -3873,8 +3873,8 @@
           "slopePerDay": 0,
           "slopePerRecording": null,
           "slopeBasis": "day",
-          "r2": 0,
-          "r2date": 0,
+          "r2": null,
+          "r2date": null,
           "mannKendall": {
             "tau": null,
             "p": null
