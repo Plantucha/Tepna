@@ -728,7 +728,11 @@ def test_the_covered_function_count_is_MEASURED_from_the_ast_not_quoted():
     # on instead of starting again near 0. tests/test_capture_runners.py judges it at the grid and
     # through two runner calls. +1, the whole delta. `moduleFunctionsAtDeclaration` stays where it is,
     # per the note above.
-    assert n == 375, f"capture.py now defines {n} functions — update the declaration's note deliberately"
+    # 375 → 376 on 2026-12-14 (API sweep, the four AS11 actors): `_cpap_radio_spec` reads the CPAP radio
+    # from config as the configured value or None, never the literal `hci1` each actor used to default
+    # to. tests/test_cpap_pair_wire.py judges it directly and through the pairing refusal. +1, the whole
+    # delta. `moduleFunctionsAtDeclaration` stays where it is, per the note above.
+    assert n == 376, f"capture.py now defines {n} functions — update the declaration's note deliberately"
 
 
 def test_count_functions_counts_nested_and_methods_and_refuses_nothing():

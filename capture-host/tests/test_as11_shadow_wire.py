@@ -350,3 +350,38 @@ def test_a_TRANSIENT_acquire_failure_is_RETRIED_and_the_link_is_not_refused(monk
     _a.run(write(_frame_163()))
     assert state["acquires"] == 2, f"the acquire must be retried exactly once: {state['acquires']}"
     assert len(state["writes"]) == 1, "after a successful re-acquire the link is measured and sends one write"
+
+
+def _shadow_line(tmp_path, caplog, ble_stream):
+    import logging
+
+    async def fake_connect():  # pragma: no cover — the task never runs
+        return None
+
+    def fake_create_task(coro):
+        coro.close()
+        return object()
+
+    ctl = SimpleNamespace(_running=lambda: False, _busy=lambda: False)
+    with caplog.at_level(logging.INFO):
+        capture._maybe_start_as11_shadow(
+            {"as11_detector": {"enabled": True, "poll_interval_sec": 10}, "cpap": {"ble_stream": ble_stream}},
+            str(tmp_path / "cfg.yaml"),
+            str(tmp_path),
+            ctl,
+            [],
+            load_creds=lambda _p: {"masterPairKey": "00ff", "clientId": "c1", "ble_addr": "AA:BB"},
+            connect_factory=fake_connect,
+            create_task=fake_create_task,
+        )
+    return next(r.getMessage() for r in caplog.records if "SHADOW enabled" in r.getMessage())
+
+
+def test_the_shadow_line_names_NO_radio_as_the_BlueZ_default_never_a_literal_hci1(tmp_path, caplog):
+    """API sweep, 2026-12-14: an unconfigured radio used to read as `hci1`, a name nobody chose."""
+    line = _shadow_line(tmp_path, caplog, {})
+    assert "SHADOW enabled on the BlueZ default radio (poll 10.0s)" in line, line
+
+
+def test_the_shadow_line_names_the_CONFIGURED_radio(tmp_path, caplog):
+    assert "SHADOW enabled on hci2 (poll 10.0s)" in _shadow_line(tmp_path, caplog, {"adapter": "hci2"})

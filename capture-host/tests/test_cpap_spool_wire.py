@@ -807,3 +807,36 @@ def test_a_pull_that_committed_no_round_names_no_row(tmp_path, monkeypatch):
     _drive_types(spool_type="Summary", root=str(tmp_path), cycle=lambda: {"rounds_committed": 0, "cursor": "C"})
     assert capture._CPAP_SPOOL_DONE["done_ms"] is not None
     assert capture._CPAP_SPOOL_DONE["row"] is None
+
+
+def _armed_line(tmp_path, caplog, cfg):
+    def _create_task(coro):
+        coro.close()
+        return object()
+
+    async def _connect():  # pragma: no cover — injected so the bleak edge is never built
+        raise AssertionError
+
+    with caplog.at_level("INFO"):
+        capture._maybe_start_cpap_spool_pull(
+            cfg,
+            "cfg.yaml",
+            str(tmp_path),
+            _Ctl(),
+            [],
+            load_creds=lambda _p: CREDS,
+            connect_factory=_connect,
+            create_task=_create_task,
+        )
+    return next(r.getMessage() for r in caplog.records if "ARMED" in r.getMessage())
+
+
+def test_the_armed_line_names_NO_radio_as_the_BlueZ_default_never_a_literal_hci1(tmp_path, caplog):
+    """API sweep, 2026-12-14: an unconfigured radio used to read as `hci1`, a name nobody chose."""
+    line = _armed_line(tmp_path, caplog, ARMED)
+    assert "on the BlueZ default radio, from" in line and "hci1" not in line, line
+
+
+def test_the_armed_line_names_the_CONFIGURED_radio(tmp_path, caplog):
+    cfg = {"cpap": {"spool_pull": {"enabled": True}, "ble_stream": {"adapter": "hci2"}}}
+    assert "on hci2, from" in _armed_line(tmp_path, caplog, cfg)
