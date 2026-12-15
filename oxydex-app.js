@@ -334,7 +334,7 @@ function exportCSV() {
       '',
       'MOVEMENT',
       'Motion %,' + (n.stats && n.stats.motionPct != null ? n.stats.motionPct : ''),
-      'Arousal Index %,' + (n.motion ? n.motion.arousalIndex : ''),
+      'Arousal Index %,' + (n.motion && n.motion.arousalIndex != null ? n.motion.arousalIndex : ''),
       'Restless Windows,' + (n.motion ? n.motion.restlessWindows : '')
     );
     if (n.motSleep) {
@@ -392,7 +392,7 @@ function exportCSV() {
         // as the string "null" and not as a 0 a spreadsheet would happily average.
         '  Cardiorespiratory Coupling (r),' + (n.cross.crcIdx != null ? n.cross.crcIdx : ''),
         '  PB-HR Divergent Episodes,' + n.cross.divergeCount,
-        '  Divergence %,' + n.cross.divergePct
+        '  Divergence %,' + (n.cross.divergePct != null ? n.cross.divergePct : '')
       );
     }
     if (n.spo2Adv) {
@@ -428,7 +428,7 @@ function exportCSV() {
     if (n.sbii) {
       lines.push('', 'SBII (Hui 2024)', '  SBII (%\u00B2\u00B7min/hr),' + n.sbii.sbii, '  SBII Quintile,' + n.sbii.sbiiQ);
     }
-    if (n.pred3p) {
+    if (n.pred3p && n.pred3p.pred3p != null) {
       lines.push('', 'PRED3P (Hui 2024)', '  pRED-3p (%),' + n.pred3p.pred3p, '  pRED-3p Quintile,' + n.pred3p.pred3pQ);
     }
     if (n.desSev) {

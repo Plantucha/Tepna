@@ -408,8 +408,8 @@
         },
         "sourceChannel": "O2Ring:spo2",
         "code": {
-          "manifestHash": "220feb5d8f31",
-          "computeHash": "902f5e1764b7"
+          "manifestHash": "29c99789ee80",
+          "computeHash": "904de3440398"
         },
         "evidence": {
           "envelopeRef": null,
@@ -437,8 +437,8 @@
         },
         "sourceChannel": "O2Ring:spo2",
         "code": {
-          "manifestHash": "220feb5d8f31",
-          "computeHash": "902f5e1764b7"
+          "manifestHash": "29c99789ee80",
+          "computeHash": "904de3440398"
         },
         "evidence": {
           "envelopeRef": null,
@@ -466,8 +466,8 @@
         },
         "sourceChannel": "O2Ring:spo2",
         "code": {
-          "manifestHash": "220feb5d8f31",
-          "computeHash": "902f5e1764b7"
+          "manifestHash": "29c99789ee80",
+          "computeHash": "904de3440398"
         },
         "evidence": {
           "envelopeRef": null,
@@ -495,8 +495,8 @@
         },
         "sourceChannel": "O2Ring:spo2",
         "code": {
-          "manifestHash": "220feb5d8f31",
-          "computeHash": "902f5e1764b7"
+          "manifestHash": "29c99789ee80",
+          "computeHash": "904de3440398"
         },
         "evidence": {
           "envelopeRef": null,
@@ -521,67 +521,80 @@
         {
           "start": "22:27",
           "motionPct": 0.1,
-          "samples": 1800
+          "samples": 1800,
+          "read": 1800
         },
         {
           "start": "22:57",
           "motionPct": 0.2,
-          "samples": 1800
+          "samples": 1800,
+          "read": 1800
         },
         {
           "start": "23:27",
           "motionPct": 0.2,
-          "samples": 1800
+          "samples": 1800,
+          "read": 1800
         },
         {
           "start": "23:57",
           "motionPct": 0.2,
-          "samples": 1800
+          "samples": 1800,
+          "read": 1800
         },
         {
           "start": "00:27",
           "motionPct": 0.1,
-          "samples": 1800
+          "samples": 1800,
+          "read": 1800
         },
         {
           "start": "00:57",
           "motionPct": 0,
-          "samples": 1800
+          "samples": 1800,
+          "read": 1800
         },
         {
           "start": "01:27",
           "motionPct": 0.3,
-          "samples": 1800
+          "samples": 1800,
+          "read": 1800
         },
         {
           "start": "01:57",
           "motionPct": 0,
-          "samples": 1800
+          "samples": 1800,
+          "read": 1800
         },
         {
           "start": "02:27",
           "motionPct": 0.3,
-          "samples": 1800
+          "samples": 1800,
+          "read": 1800
         },
         {
           "start": "02:57",
           "motionPct": 0.2,
-          "samples": 1800
+          "samples": 1800,
+          "read": 1800
         },
         {
           "start": "03:27",
           "motionPct": 0.1,
-          "samples": 1800
+          "samples": 1800,
+          "read": 1800
         },
         {
           "start": "03:57",
           "motionPct": 1.2,
-          "samples": 1800
+          "samples": 1800,
+          "read": 1800
         },
         {
           "start": "04:27",
           "motionPct": 3.4,
-          "samples": 204
+          "samples": 204,
+          "read": 204
         }
       ]
     },
@@ -881,7 +894,8 @@
       "autoArousalIdx": 1.5,
       "crcIdx": -0.044,
       "divergeCount": 0,
-      "divergePct": 0,
+      "divergePct": null,
+      "divergePctReason": "no oscillation episode",
       "hrRecovery": null
     },
     "spo2Advanced": {
