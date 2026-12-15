@@ -73,10 +73,22 @@
       "chestAcc": 3120
     },
     "ingest": {
-      "acc": null,
+      "acc": {
+        "implausible": 0,
+        "unmapped": 0,
+        "unmappedReason": null,
+        "short": 0,
+        "blankX": 0
+      },
       "gyro": null,
       "mag": null,
-      "chestAcc": null
+      "chestAcc": {
+        "implausible": 0,
+        "unmapped": 0,
+        "unmappedReason": null,
+        "short": 0,
+        "blankX": 0
+      }
     },
     "supineFrac": 1,
     "dwellFrac": {
