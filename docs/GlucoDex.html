@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="369ffbb2ffcc" data-compute-hash="dee82ba51ada">
+<html lang="en" data-manifest-hash="8fd06c93505a" data-compute-hash="39c24bfb469a">
 <head>
 <!--
   GlucoDex.src.html — Tepna
@@ -10,7 +10,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-1uEIptYozYcFJB3f1qmZFGxPR1wXgT6Xj1PGcFNWCMk=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-9spMQjSBkC1BFM8+7dVK9WFBX4MxGEagitud/af6csY=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-DBE2IUiBmQq9gTPBQdRP1hrH+tTr1r/RdscsDegaNiI=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-LzfQq0cyGGoEBsj9VnTrBXhe+GvTr8mYDuHu43H4cMk=' 'sha256-aw+9uA0jNIx5gmQQS5CyZTAn7KUWNfSHyFSm2uH4pr8=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-dqoE/z4SSy1clK+mfNgcc34pcYX2FW8/ESGQNFMQDC4=' 'sha256-eXotCo/mx8zeJj3Vtf19Fx0PDu7pZNvsRoPlwIOSwrE=' 'sha256-f6vWRhwAC59J5uZXkM1B4ZSPcknzeRrBPGQn5eX2qSM=' 'sha256-lj6RlamF+C+WLBPWt5mCKwigf+cxRkY7UgGTircbNQo=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-spd+fplR45hsM65ixHmFTAJqJKGng0v69qFDrvym30U=' 'sha256-vF+vpMQoNRQWcdgXhwbznCHKF3UqXw+Oqe5Ptn3xYb4=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ=' 'sha256-ysGc2bbueRVOq7XduxfOdvoQ/Wa+gwCixOamR3owFd4=' 'sha256-z9OjHF6Ppt7iIsMfxZSWc3WdPQ1vU4HezDbd1ODkkSM='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-1uEIptYozYcFJB3f1qmZFGxPR1wXgT6Xj1PGcFNWCMk=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-9spMQjSBkC1BFM8+7dVK9WFBX4MxGEagitud/af6csY=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-B4+TSPtldCcuKazr3rG84DwnG8eLYrgt476Lzo/CWnQ=' 'sha256-DBE2IUiBmQq9gTPBQdRP1hrH+tTr1r/RdscsDegaNiI=' 'sha256-IF5hIovyksgvyA5bkHai7Pnjb2Z+8l41i/qwhB8Z1KQ=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-aw+9uA0jNIx5gmQQS5CyZTAn7KUWNfSHyFSm2uH4pr8=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-dqoE/z4SSy1clK+mfNgcc34pcYX2FW8/ESGQNFMQDC4=' 'sha256-eXotCo/mx8zeJj3Vtf19Fx0PDu7pZNvsRoPlwIOSwrE=' 'sha256-f6vWRhwAC59J5uZXkM1B4ZSPcknzeRrBPGQn5eX2qSM=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-spd+fplR45hsM65ixHmFTAJqJKGng0v69qFDrvym30U=' 'sha256-vF+vpMQoNRQWcdgXhwbznCHKF3UqXw+Oqe5Ptn3xYb4=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ=' 'sha256-ysGc2bbueRVOq7XduxfOdvoQ/Wa+gwCixOamR3owFd4=' 'sha256-z9OjHF6Ppt7iIsMfxZSWc3WdPQ1vU4HezDbd1ODkkSM='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>GlucoDex — Continuous Glucose Analyzer · v3.11.0</title>
@@ -5393,7 +5393,8 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
     } else if (drawn !== false) {
       src = 'host';
     } else {
-      src = ax.independent === false ? 'device' : 'device+host';
+      // API sweep F230 — an UNMEASURED `independent` may not reach the top tier either.
+      src = ax.independent === false ? 'device' : ax.independent === true ? 'device+host' : 'host';
     }
 
     var independent;
@@ -8886,7 +8887,8 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
     let seed = 12345;
     const rnd = () => {
       seed = (Math.imul(seed, 1103515245) + 12345) & 0x7fffffff; // §9.5 — Math.imul: exact mod-2^32 multiply (bare * reached ~2.3e18 > 2^53 → low bits rounded away → entropy collapse at n≥18)
-      return seed / 0x7fffffff;
+      // ∅ API sweep F130 — divide by 2^31, so a state of 0x7fffffff reads just under 1 and never indexes past the end.
+      return seed / 0x80000000;
     };
     for (let b = 0; b < B_iter; b++) {
       const ra = [],
@@ -9214,7 +9216,8 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
         nodeVersion: '1.0',
         unit: 'day',
         items: list,
-        t0Of: (r) => (r && isFinite(r.startMs) ? r.startMs : null),
+        // ∅ API sweep F152 — the same number test as `_sortKey`, so both paths date the same items.
+        t0Of: (r) => (r && typeof r.startMs === 'number' && isFinite(r.startMs) ? r.startMs : null),
         /* GXC-1 F1 · the day's share of the full calendar day, 0..1. `null` when `perDay`
            could not measure the cadence, which the envelope reads as UNMEASURED. */
         weightOf: (r) => {
