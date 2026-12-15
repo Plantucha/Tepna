@@ -2392,6 +2392,7 @@
       haveBreaths = false,
       breathOnSec = 0,
       breathsRated = 0,
+      breathPaired = 0,
       breathUnpaired = 0,
       ieW = 0,
       ieWsum = 0;
@@ -2535,6 +2536,7 @@
       if (_bc && _bs) {
         breathOnSec += p.breathMaskOnSec;
         breathsRated += p.breathCount;
+        breathPaired++;
       } else if (_bc) breathUnpaired++;
       // I:E is a ratio, so it pools as a usage-weighted mean, not a sum
       if (p.ieRatio != null && isFinite(p.ieRatio) && p.usageHours != null) {
@@ -2750,14 +2752,15 @@
          so this one number was diluted by mask-off time while its neighbours were not. Fixing only
          the per-session site would have left THIS one wrong — the night-level export reads here. */
       breathRate: haveBreaths && breathOnSec > 0 ? +(breathsRated / (breathOnSec / 60)).toFixed(1) : null,
-      breathMaskOnSec: haveBreaths ? breathOnSec : null,
+      // API sweep F052 — no paired session measured no mask-on time for the rate, so the sum is null.
+      breathMaskOnSec: haveBreaths && breathPaired ? breathOnSec : null,
       // API sweep F052 — sessions whose count had no mask-on seconds, so the rate left them out.
       breathRateUnpairedSessions: haveBreaths ? breathUnpaired : null,
       /* ∅ Tern batch 214 (256 F2) — the session reason reaches the NIGHT too, as the leak and
          flow-limitation lanes carry theirs. A night pooled from sessions that held no flow lane
          published three nulls and named nothing, so a reader could not tell a night nobody flowed
          from a detector that looked and refused. */
-      breathRateReason: haveBreaths ? null : _cpTokenPick(Object.keys(breathTokens)),
+      breathRateReason: haveBreaths ? (breathPaired ? null : 'no session carried a breath count beside its mask-on seconds') : _cpTokenPick(Object.keys(breathTokens)),
       breathRateReasonSet: haveBreaths ? null : Object.keys(breathTokens).sort(),
       ieRatio: ieW > 0 ? +(ieWsum / ieW).toFixed(2) : null
     };

@@ -93042,8 +93042,13 @@
         })
       ]);
       T.eq('N · breathCount counts only the finite session', N.breathCount, 600);
-      T.eq('N · breathMaskOnSec counts only the finite session', N.breathMaskOnSec, 1800);
-      T.eq('N · breathRate = 600 over the measured 1800 s', N.breathRate, 20);
+      /* RECONCILED (API sweep F052) — the count and the seconds came from DIFFERENT sessions, so the
+         old 600-over-1800-s rate divided one session's breaths by another's time. No session is
+         paired here: the rate and its seconds are null, and the reason says why. */
+      T.eq('N · breathMaskOnSec is null when no session paired a count with its seconds', N.breathMaskOnSec, null);
+      T.eq('N · breathRate is null over unpaired sessions', N.breathRate, null);
+      T.eq('N · …and names the missing pairing', N.breathRateReason, 'no session carried a breath count beside its mask-on seconds');
+      T.eq('N · …and counts the unpaired session', N.breathRateUnpairedSessions, 1);
       T.eq('N · eprDelta is null when no session measured one', N.eprDelta, null);
       T.eq('N · ieRatio is null when no session measured one', N.ieRatio, null);
       T.eq('N · pressureEnvIqr is null when every lane is NaN', N.pressureEnvIqr, null);
@@ -172423,6 +172428,7 @@
         Cs = pool({ breathCount: 900, breathMaskOnSec: 3600 });
       var nAB = C.nightMetrics([A, B]);
       T.eq("F052 · one session's count never divides by another's seconds", nAB && nAB.breathRate, null);
+      T.eq('F052 · …and no paired session leaves the seconds null', nAB && nAB.breathMaskOnSec, null);
       var nAC = C.nightMetrics([A, Cs]);
       T.eq('F052 · the rate pools only paired sessions: 900 over 60 min', nAC && nAC.breathRate, 15);
       T.eq('F052 · …the unpaired session is counted', nAC && nAC.breathRateUnpairedSessions, 1);
