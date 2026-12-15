@@ -82473,6 +82473,9 @@
         _cv: 5.6,
         _spanMin: 6
       };
+      /* API sweep F215 — a stamp-less row has no hour, so its circadian factor is absent. The row
+         carries an 08:00 stamp, so the pin below still reads the morning arm it read before. */
+      row._date = env.realmDate ? env.realmDate(Date.UTC(2026, 5, 10, 8, 0, 0)) : new Date(Date.UTC(2026, 5, 10, 8, 0, 0));
       var rows = [row];
       D.computeDerived(rows);
       var got = rows[0];
@@ -83152,6 +83155,8 @@
           var r = {};
           for (var k in BASE) r[k] = BASE[k];
           r._tMs = Date.UTC(2026, 5, 10, 3, 0, 0) + n * DAY;
+          // API sweep F215 — the circadian arm reads `_date`, so the stamp travels as one.
+          r._date = env.realmDate ? env.realmDate(r._tMs) : new Date(r._tMs);
           if (seed) r[seed] = 0;
           rows.push(r);
         }
@@ -83267,6 +83272,8 @@
           var r = {};
           for (var k in BASE) r[k] = BASE[k];
           r._tMs = Date.UTC(2026, 5, 10, 3, 0, 0) + n * DAY;
+          // API sweep F215 — the circadian arm reads `_date`, so the stamp travels as one.
+          r._date = env.realmDate ? env.realmDate(r._tMs) : new Date(r._tMs);
           if (seed) r[seed] = 0;
           rows.push(r);
         }
@@ -83402,6 +83409,8 @@
           var r = {};
           for (var k in BASE) r[k] = BASE[k];
           r._tMs = Date.UTC(2026, 5, 10, 3, 0, 0) + n * DAY;
+          // API sweep F215 — the circadian arm reads `_date`, so the stamp travels as one.
+          r._date = env.realmDate ? env.realmDate(r._tMs) : new Date(r._tMs);
           if (seed) r[seed] = 0;
           rows.push(r);
         }
