@@ -92,6 +92,30 @@ def test_a_daemon_caused_fraction_of_a_minute_on_a_pass_night_logs_its_own_figur
     capture.STATUS.get("loss", {}).pop("2026-10-18", None)
 
 
+def test_a_stopped_batch_NAMES_the_nights_it_never_reached(caplog):
+    """API sweep, 2026-12-14 (the re-judge queue): the nights behind a raising audit used to leave no
+    log line at all. The parent now names each one, in queue order, beside the night that stopped."""
+    r = {"night": "2026-10-12", "loss": None, "loss_error": "Traceback: boom", "solid_error": None, "solid": None}
+    r["skipped"] = ["2026-10-13", "2026-10-14"]
+    with caplog.at_level("WARNING"):
+        assert capture._publish_loss(r) is False
+    msgs = [x.getMessage() for x in caplog.records if "queued behind" in x.getMessage()]
+    assert msgs == [
+        "loss-audit: 2 night(s) queued behind 2026-10-12 were not audited this poll: 2026-10-13, 2026-10-14"
+    ]
+
+
+@pytest.mark.parametrize("skipped", [[], None, "absent"])
+def test_a_stopped_batch_with_nothing_behind_it_names_no_skipped_night(caplog, skipped):
+    r = {"night": "2026-10-12", "loss": None, "loss_error": "Traceback: boom", "solid_error": None, "solid": None}
+    if skipped != "absent":
+        r["skipped"] = skipped
+    with caplog.at_level("WARNING"):
+        capture._publish_loss(r)
+    assert any("poll failed — 2026-10-12" in x.getMessage() for x in caplog.records)
+    assert not [x for x in caplog.records if "queued behind" in x.getMessage()]
+
+
 def test_loss_poller_survives_a_failing_night(tmp_path, monkeypatch, caplog):
     _night(tmp_path, "2026-09-18")  # data 4 h old ⇒ settled by its own mtime
     monkeypatch.setattr(capture.loss_audit, "write_night", lambda *a, **k: (_ for _ in ()).throw(RuntimeError("boom")))

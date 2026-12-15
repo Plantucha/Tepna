@@ -12262,6 +12262,15 @@ def _publish_loss(r: dict) -> bool:
         # The batch stopped at this night, exactly as the in-process loop did when the audit raised. The
         # child's traceback is TEXT: it is logged whole, so the journal keeps the frames it always had.
         log.warning("loss-audit: poll failed — %s\n%s", night, r["loss_error"])
+        skipped = r.get("skipped")
+        if skipped:
+            # The nights the stopped batch never reached. Named here, or they leave no trace at all.
+            log.warning(
+                "loss-audit: %d night(s) queued behind %s were not audited this poll: %s",
+                len(skipped),
+                night,
+                ", ".join(skipped),
+            )
     if r["solid_error"]:
         log.warning("solid-night: %s — verdict not written\n%s", night, r["solid_error"])
     if not r["solid"]:

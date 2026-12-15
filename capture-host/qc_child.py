@@ -150,7 +150,9 @@ def audit_and_compose(
 
     Two failure shapes, each matching what the parent did when this ran in-process:
       · an audit that raises STOPS the batch (`loss_error`), because the poll did; the nights already
-        done are returned so their STATUS still lands.
+        done are returned so their STATUS still lands. The failing result names the nights queued
+        behind it in `skipped` (API sweep, 2026-12-14, the re-judge queue): before, they left no
+        result and no log line, so a head that raised every poll hid every night behind it.
       · a verdict that cannot be composed is this night's failure alone (`solid_error`), and the audit
         beside it stands.
     A traceback is returned as TEXT: the parent logs it, and an exception pickled across a spawn
@@ -162,7 +164,7 @@ def audit_and_compose(
     the derivation this function has always used, `<root>/stitched` over the night's own path, so a
     caller that passes nothing stitches where it did before."""
     out: list = []
-    for job in jobs:
+    for i, job in enumerate(jobs):
         nd = job["dir"]
         res: dict = {
             "night": job["night"],
@@ -171,12 +173,14 @@ def audit_and_compose(
             "loss_error": None,
             "solid_error": None,
             "stitch": None,
+            "skipped": None,  # None unless this night's audit stopped the batch
         }
         if job["audit"]:
             try:
                 obj = loss_audit.write_night(nd, devices, commit=commit)
             except Exception:  # noqa: BLE001 — one bad night is logged by the parent, not raised here
                 res["loss_error"] = traceback.format_exc()
+                res["skipped"] = [j["night"] for j in jobs[i + 1 :]]
                 out.append(res)
                 break
             res["loss"] = {
