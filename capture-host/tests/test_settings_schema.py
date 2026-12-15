@@ -360,3 +360,10 @@ def test_set_nested_walks_every_parent_and_assigns_the_last_key():
     cfg2 = {"power": "not-a-dict"}
     ss.set_nested(cfg2, "power.x", 3)
     assert cfg2 == {"power": {"x": 3}}, "a non-dict parent is replaced, not indexed into"
+
+
+@pytest.mark.parametrize("inf", [math.inf, -math.inf])
+def test_an_infinite_value_for_an_integer_key_is_a_settings_error_never_an_overflow(inf):
+    """int(inf) raises OverflowError. Every malformed value must reach the caller as SettingsError."""
+    with pytest.raises(SettingsError, match="expects int"):
+        coerce("heap_probe.snapshots", inf)

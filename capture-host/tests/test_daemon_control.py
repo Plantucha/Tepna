@@ -65,6 +65,12 @@ def test_anything_that_is_not_a_whole_number_is_REFUSED(bad):
         dc.coerce_minutes(bad)
 
 
+def test_a_FRACTIONAL_minute_count_names_itself_in_the_refusal():
+    """The operator reads this text on the page, so it must say what was wrong and what was sent."""
+    with pytest.raises(dc.VerbError, match=r"whole number, got 4\.5"):
+        dc.coerce_minutes(4.5)
+
+
 def test_the_range_is_inclusive_at_both_ends_and_REFUSES_beyond_them():
     """Refused, never clamped. A typo of 4800 must not become a silent 480-minute outage — the whole
     point of the bound is that the operator learns they typed something impossible."""
@@ -411,3 +417,13 @@ def test_a_PLAIN_failure_carries_no_sudoers_hint():
     """The positive control: a hint on every failure is a hint that stops meaning anything."""
     got = dc.run("restart", runner=_Ran(1, "Job for tepna-capture.service failed"))
     assert "NOPASSWD" not in got["error"] and got["error"] == "Job for tepna-capture.service failed"
+
+
+@pytest.mark.parametrize("inf", [float("inf"), float("-inf")])
+def test_an_infinite_minute_count_is_a_refusal_never_an_overflow(inf):
+    """A JSON body can carry Infinity, and int(inf) raises OverflowError, which is neither name the
+    coercion caught. run() promises never to raise for an operational failure, so it reports it."""
+    with pytest.raises(dc.VerbError, match="whole number"):
+        dc.coerce_minutes(inf)
+    got = dc.run("stop", inf, runner=_Ran())
+    assert got["ok"] is False and "whole number" in got["error"]
