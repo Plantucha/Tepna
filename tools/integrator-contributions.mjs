@@ -48,12 +48,14 @@ import vm from 'node:vm';
 import { execFileSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
-import { isCliEntry } from './argv-guard.mjs';
+import { isCliEntry, refuseUnknownArgvOrExit } from './argv-guard.mjs';
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const require = createRequire(import.meta.url);
 const SAMPLE = process.argv.includes('--contributions-sample');
 const SELFTEST = process.argv.includes('--selftest');
+/* Shrike 575 #3 — an unknown flag ran the full gate and exited 0, so a mistyped mode read as a pass. */
+if (isCliEntry(import.meta.url)) refuseUnknownArgvOrExit(process.argv.slice(2), { boolean: ['--contributions-sample', '--selftest'] }, { tool: 'integrator-contributions' });
 const say = (...a) => {
   if (!SAMPLE) console.log(...a);
 };
@@ -233,8 +235,14 @@ const fused = {};
 for (const k of Object.keys(T)) fused[k] = R.fuseApneaEvents(recsOf(T[k]), DT, {});
 
 const NULL_TWINS = ['coupled', 'uncoupled', 'gapped', 'contended'];
+/* The twins a check below reads by name. Check 7 holds the corpus to this list. */
+const EXAMINED = [...NULL_TWINS, 'attributed'];
 const failed = [];
+/* Shrike 575 #1 — the check count was a typed 6 in two places, so it could not grow with the checks.
+   Each `pass` call is one check, and the population reads this count. */
+let ran = 0;
 const pass = (name, ok, detail) => {
+  ran += 1;
   say((ok ? '✓ ' : '✗ ') + name + (detail ? ' — ' + detail : ''));
   if (!ok) failed.push(name + (detail ? ': ' + detail : ''));
 };
@@ -291,18 +299,51 @@ const blockCheck = cA ? Verdict.validate(probe(cA)) : { ok: false, errors: ['no 
 const blockOk = !!blockCheck.ok && (blockCheck.checked || []).includes('contributions');
 pass('the block validates under verdict.js, contributions among the fields examined', blockOk, blockOk ? 'valid' : (blockCheck.errors || []).join(' · ') || 'contributions never examined');
 
+/* 7 · every twin in the corpus is examined (Shrike 575 #1). A twin the fixture grows was fused and
+   never asserted, while the verdict still read every check passed over every twin. */
+const unexamined = Object.keys(T).filter((k) => !EXAMINED.includes(k));
+const absentTwins = EXAMINED.filter((k) => !Object.hasOwn(T, k));
+pass(
+  'every twin in the corpus is examined by a check, and every examined twin exists',
+  unexamined.length === 0 && absentTwins.length === 0,
+  (unexamined.length ? 'never examined: ' + unexamined.join(',') : '') + (absentTwins.length ? ' absent from the corpus: ' + absentTwins.join(',') : '') ||
+    Object.keys(T).length + ' twins, each examined'
+);
+
+/* Shrike 575 #2 — `producedBy.commit` is HEAD, and HEAD does not say that a source the run read was
+   modified. The modified paths ride beside it, and null says the tool could not ask git. */
+function modifiedSources() {
+  /* The filter runs here, not as a git pathspec: the spawn carries no source name, so the
+     adoption gate still reads this tool's reach of the DSP as the vm load it is. */
+  const read = new Set([...FILES, 'tools/integrator-contributions.mjs', 'tests/apnea-null-twins.js']);
+  try {
+    const out = execFileSync('git', ['-C', REPO, 'status', '--porcelain'], { encoding: 'utf8' });
+    return out
+      .split('\n')
+      .filter(Boolean)
+      .map((l) => l.slice(3))
+      .filter((p) => read.has(p));
+  } catch {
+    return null;
+  }
+}
+const sourcesModified = modifiedSources();
+if (sourcesModified && sourcesModified.length) say('⚠ the run read modified sources, so the commit does not name the code that ran: ' + sourcesModified.join(', '));
+
 /* ── the verdict ───────────────────────────────────────────────────────────────────────────── */
 const verdict = {
   schema: 'tepna.verdict/1',
   gate: 'integrator-contributions',
   status: failed.length ? 'FAIL' : 'PASS',
   scope: 'internal',
-  population: { checked: 6, eligible: 6, excluded: 0 },
-  criterion: { name: 'attribution_contract_checks', threshold: 6, unit: 'checks', direction: 'gte' },
+  population: { checked: ran, eligible: ran, excluded: 0 },
+  criterion: { name: 'attribution_contract_checks', threshold: ran, unit: 'checks', direction: 'gte' },
   result: {
-    passed: 6 - failed.length,
+    passed: ran - failed.length,
     twins: Object.keys(T).length,
     nullTwins: NULL_TWINS.length,
+    examinedTwins: EXAMINED.length,
+    sourcesModified,
     attributedShareSum: Number.isFinite(shareSum) ? shareSum : null,
     dominant: cA ? cA.dominant : null,
     failures: failed,
