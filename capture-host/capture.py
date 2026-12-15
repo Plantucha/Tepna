@@ -17496,7 +17496,11 @@ async def _gatt_record_table(client, addr) -> str:
         # firmware changed. An unchanged table re-deriving an identical value is idempotent in `devcaps`
         # and writes no log line, so the cost is nil. `""` is a REFUSAL and derives nothing — a capability
         # from a table the map rejected would be a fact with no evidence behind it.
-        devcaps.record(addr, "psftp", PSFTP_MTU_CHAR in table, source="gatt-mtu-char")
+        #
+        # THE SOURCE CARRIES THE TABLE SIZE. The map accepts any table that is not empty, so a partial
+        # discovery records `False` exactly as a unit without the characteristic does. The size lets a
+        # reader tell the two apart (API sweep, 2026-12-14, capture.py `_gatt_record_table`).
+        devcaps.record(addr, "psftp", PSFTP_MTU_CHAR in table, source=f"gatt-mtu-char, table of {len(table)}")
     if outcome in ("", "same"):
         # "" = refused; "same" = byte-identical to what is stored, so nothing was written and there is
         # nothing to say. MEASURED 2026-09-17 on vigil (Wren): this fires on every connect, and an
