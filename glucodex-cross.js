@@ -210,7 +210,8 @@
     let seed = 12345;
     const rnd = () => {
       seed = (Math.imul(seed, 1103515245) + 12345) & 0x7fffffff; // §9.5 — Math.imul: exact mod-2^32 multiply (bare * reached ~2.3e18 > 2^53 → low bits rounded away → entropy collapse at n≥18)
-      return seed / 0x7fffffff;
+      // ∅ API sweep F130 — divide by 2^31, so a state of 0x7fffffff reads just under 1 and never indexes past the end.
+      return seed / 0x80000000;
     };
     for (let b = 0; b < B_iter; b++) {
       const ra = [],
@@ -538,7 +539,8 @@
         nodeVersion: '1.0',
         unit: 'day',
         items: list,
-        t0Of: (r) => (r && isFinite(r.startMs) ? r.startMs : null),
+        // ∅ API sweep F152 — the same number test as `_sortKey`, so both paths date the same items.
+        t0Of: (r) => (r && typeof r.startMs === 'number' && isFinite(r.startMs) ? r.startMs : null),
         /* GXC-1 F1 · the day's share of the full calendar day, 0..1. `null` when `perDay`
            could not measure the cadence, which the envelope reads as UNMEASURED. */
         weightOf: (r) => {

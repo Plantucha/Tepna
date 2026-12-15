@@ -195,7 +195,8 @@
     let seed = 12345;
     const rnd = () => {
       seed = (Math.imul(seed, 1103515245) + 12345) & 0x7fffffff; // §9.5 — Math.imul: exact mod-2^32 multiply (bare * reached ~2.3e18 > 2^53 → low bits rounded away → entropy collapse at n≥18)
-      return seed / 0x7fffffff;
+      // ∅ API sweep F130 — divide by 2^31, so a state of 0x7fffffff reads just under 1 and never indexes past the end.
+      return seed / 0x80000000;
     };
     for (let b = 0; b < B_iter; b++) {
       const ra = [],
@@ -452,7 +453,8 @@
       unit: '/h',
       goodDirection: 'down',
       evidence: 'emerging',
-      get: (s) => (s.longRec && !s.ambulatory ? s.cvhr.index : null),
+      // ∅ API sweep F129 — a result with no `cvhr` block has no index; the reason getter below guards it the same way.
+      get: (s) => (s.longRec && !s.ambulatory && s.cvhr ? s.cvhr.index : null),
       reason: (s) => (!s.longRec ? 'short-record' : s.ambulatory ? 'ambulatory' : (s.cvhr && s.cvhr.reason) || null)
     },
     { id: 'decelCapacity', label: 'Decel. capacity', unit: 'ms', goodDirection: 'up', evidence: 'emerging', get: (s) => s.dc }
