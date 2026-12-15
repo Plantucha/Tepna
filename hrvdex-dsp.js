@@ -1196,9 +1196,11 @@
       // when recording began — so it is passed through UNADJUSTED (factor 1.0) rather than graded
       // as an "evening" reading. Applying the point-sample factor here is what put one 01:06 night
       // 12.7 % away from 27 otherwise-identical evening-start nights. See _hrvIsAllNight.
-      const mHour = r._date instanceof Date ? r._date.getUTCHours() : 8;
-      const circAdj = _hrvIsAllNight(r) ? 1.0 : mHour < 10 ? 1.08 : mHour > 16 ? 0.95 : 1.0;
-      r.d_rmssd_circ = _all(r._rmssd) ? r._rmssd / circAdj : NaN;
+      // API sweep F215 — a point sample with no stamp has no hour. A default of 08:00 graded it as a
+      // morning reading; the factor is then absent, and the adjusted value with it.
+      const mHour = r._date instanceof Date ? r._date.getUTCHours() : null;
+      const circAdj = _hrvIsAllNight(r) ? 1.0 : mHour == null ? null : mHour < 10 ? 1.08 : mHour > 16 ? 0.95 : 1.0;
+      r.d_rmssd_circ = circAdj != null && _all(r._rmssd) ? r._rmssd / circAdj : NaN;
       r.d_all_night = _hrvIsAllNight(r); // consumers (view filter, band gating) read THIS, not the hour
 
       // ── NN50 estimate ──

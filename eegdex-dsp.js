@@ -1217,7 +1217,8 @@
       stageBands: stageBands(bands, staged),
       /* The SWA fall across NREM stretches, measured over the per-epoch bands this function
          already computed, so the night is spectrally analysed exactly once. */
-      swa: swaTrend(bands, stages),
+      /* API sweep F232 — over the nulled series too, so a refused epoch adds no SWA. */
+      swa: swaTrend(bands, staged),
       /* The spindle answer over the epochs THIS function staged, so the density and the hypnogram
          it is a density over can never come from two different stagings. */
       spindles: detectSpindles(sig, fs, hypnogram),

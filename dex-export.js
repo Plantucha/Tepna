@@ -528,7 +528,8 @@
     } else if (drawn !== false) {
       src = 'host';
     } else {
-      src = ax.independent === false ? 'device' : 'device+host';
+      // API sweep F230 — an UNMEASURED `independent` may not reach the top tier either.
+      src = ax.independent === false ? 'device' : ax.independent === true ? 'device+host' : 'host';
     }
 
     var independent;

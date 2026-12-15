@@ -3163,10 +3163,12 @@
          (an array built by a caller) carries no counters, and that is `null`, never a zero: a zero would
          claim "nothing was dropped" about rows nobody counted (Tern batch 51, C3). */
       ingest: {
-        acc: _mdIngestCounts(input.acc),
-        gyro: _mdIngestCounts(input.gyro),
-        mag: _mdIngestCounts(input.mag),
-        chestAcc: _mdIngestCounts(input.chestAcc)
+        /* API sweep F183 — the counts ride on the PARSED rows. The raw input is text or an array
+           that never carries `_implausibleDropped`, so every stream read null here. */
+        acc: _mdIngestCounts(acc),
+        gyro: _mdIngestCounts(gyro),
+        mag: _mdIngestCounts(mag),
+        chestAcc: _mdIngestCounts(chest)
       },
       position: position,
       activity: activity,
