@@ -125,7 +125,7 @@
      }
     },
     "nullModel": {
-     "readAs": "Eleven keys of the chance model. SIX of them sit on the fused route alone, because the no-overlap guard returns a five-key form of this literal — the same two-route split `enumeratedWith` records for the parent keys, one level down. The render file reads `belowChance` and `expectedConfirmed` through the parent.",
+     "readAs": "Twelve keys of the chance model. SIX of them sit on the fused route alone, because the no-overlap guard returns a six-key form of this literal — the same two-route split `enumeratedWith` records for the parent keys, one level down. `reason` sits on the no-overlap route alone (API sweep F030). The render file reads `belowChance` and `expectedConfirmed` through the parent.",
      "surfaces": {
       "expectedConfirmed": "export-only",
       "expectedConfirmedAnalytic": "export-only",
@@ -137,7 +137,8 @@
       "surgeRatePerHr": "export-only",
       "surgeRateObserver": "export-only",
       "surgeAlsoObservedBy": "export-only",
-      "directionalWindowSec": "export-only"
+      "directionalWindowSec": "export-only",
+      "reason": "export-only"
      }
     }
    },

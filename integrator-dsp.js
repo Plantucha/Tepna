@@ -2520,7 +2520,16 @@ function fuseApneaEvents(recs, dtMs, gate) {
       matched: { desat: 0, surge: 0 },
       total: { desat: 0, surge: 0 },
       unmatched: { desat: [], surge: [] },
-      nullModel: { expectedConfirmed: 0, pAtLeastObserved: 1, belowChance: true, surgeRatePerHr: 0, directionalWindowSec: leadMaxSec + trailMaxSec },
+      /* API sweep F030 — no surge was gathered, because surges are read inside the union only. A rate
+         and an expectation over that empty population are absences, not measured zeros. */
+      nullModel: {
+        expectedConfirmed: null,
+        pAtLeastObserved: 1,
+        belowChance: true,
+        surgeRatePerHr: null,
+        directionalWindowSec: leadMaxSec + trailMaxSec,
+        reason: 'no-overlap'
+      },
       coupling: null
     };
   var merged = _u.merged,
@@ -6613,9 +6622,22 @@ function fitClockOffsetSegments(nightOffsets, opts) {
     FIT_RES_SEC: opts.fitResSec != null ? opts.fitResSec : CLK_SEG.FIT_RES_SEC,
     FIT_PPM_MAX: opts.fitPpmMax != null ? opts.fitPpmMax : CLK_SEG.FIT_PPM_MAX
   };
+  /* API sweep F031 — `isFinite(null)` is true, so a night with no date passed this filter, sorted as 0,
+     and could become the first anchor: the first segment then began at 0. A night with no date has no
+     place on the axis, so it leaves the fit and comes back as a refusal with that reason. */
+  var _dated = function (n) {
+    return typeof n.dateMs === 'number' && isFinite(n.dateMs);
+  };
+  var undated = (nightOffsets || [])
+    .filter(function (n) {
+      return n && !_dated(n);
+    })
+    .map(function () {
+      return { dateMs: null, offsetSec: null, source: 'refused', reason: 'no date on this night, so no segment can place it' };
+    });
   var nights = (nightOffsets || [])
     .filter(function (n) {
-      return n && isFinite(n.dateMs);
+      return n && _dated(n);
     })
     .slice()
     .sort(function (x, y) {
@@ -6627,9 +6649,11 @@ function fitClockOffsetSegments(nightOffsets, opts) {
   /** @type {{nights:any[], segments:any[]}} */
   var out = { nights: [], segments: [] };
   if (!anchors.length) {
-    out.nights = nights.map(function (n) {
-      return { dateMs: n.dateMs, offsetSec: null, source: 'refused', reason: 'no confident anchor in the corpus' };
-    });
+    out.nights = nights
+      .map(function (n) {
+        return { dateMs: n.dateMs, offsetSec: null, source: 'refused', reason: 'no confident anchor in the corpus' };
+      })
+      .concat(undated);
     return out;
   }
   // segment the anchors at steps
@@ -6713,6 +6737,7 @@ function fitClockOffsetSegments(nightOffsets, opts) {
     var off = sg.intercept + sg.slope * nn.dateMs;
     return { dateMs: nn.dateMs, offsetSec: Math.round(off * 100) / 100, source: 'interpolated', reason: null };
   });
+  out.nights = out.nights.concat(undated);
   return out;
 }
 

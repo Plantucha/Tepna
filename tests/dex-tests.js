@@ -172345,6 +172345,67 @@
       T.ok('F019 · …and keeps the uniform grid only when relSec is not monotonic', /if \(!_rsMono\) return Math\.round\(t \* rec\.fs\)/.test(src));
     });
 
+    group('Integrator ∅ — an empty union and an undated night stay absent (API sweep B11)', 'integrator-dsp · known-answer · API sweep B11', function (T) {
+      var FA = env.fuseApneaEvents;
+      var f = env.IntegratorDSP && env.IntegratorDSP.fitClockOffsetSegments;
+      if (typeof FA !== 'function' || typeof f !== 'function') {
+        T.skip('fuseApneaEvents + fitClockOffsetSegments in this lane', 'not co-loaded');
+        return;
+      }
+      // F030 — an OxyDex night and a cardiac recording that never share a second.
+      var H = 3600000,
+        t0 = Date.UTC(2026, 5, 7, 22, 0, 0);
+      var rec = function (node, start, evs) {
+        return { node: node, t0Ms: start, endMs: start + 2 * H, dateUnknown: false, offsetMin: null, events: evs, nEvents: evs.length, summary: {}, series: {} };
+      };
+      var oxy = rec('OxyDex', t0, [{ tMs: t0 + 600000, t: 'x', impulse: 'spo2_desaturation', node: 'OxyDex', conf: 0.8, meta: { depth: 5, durSec: 20 } }]);
+      var ecg = rec('ECGDex', t0 + 4 * H, [{ tMs: t0 + 4 * H + 600000, t: 'x', impulse: 'autonomic_surge', node: 'ECGDex', conf: 0.7 }]);
+      var a = FA([oxy, ecg], 0, {});
+      T.eq('F030 · control — the no-overlap path names its reason', a && a.confirmedAHIReason, 'no-overlap');
+      T.eq('F030 · the surge rate over an empty union is null, never 0', a && a.nullModel && a.nullModel.surgeRatePerHr, null);
+      T.eq('F030 · …so is the expected count', a && a.nullModel && a.nullModel.expectedConfirmed, null);
+      T.eq('F030 · …and the null model says why', a && a.nullModel && a.nullModel.reason, 'no-overlap');
+      // F031 — an undated anchor ahead of two real ones, plus a night before both.
+      var DAY = 86400000,
+        d0 = Date.UTC(2026, 6, 10);
+      var out = f([
+        { dateMs: null, offsetSec: -1300, confident: true },
+        { dateMs: d0, offsetSec: -1320, confident: true },
+        { dateMs: d0 + 2 * DAY, offsetSec: -1322, confident: true },
+        { dateMs: d0 - 3 * DAY, offsetSec: null, confident: false }
+      ]);
+      var early = out.nights.filter(function (n) {
+        return n.dateMs === d0 - 3 * DAY;
+      })[0];
+      T.eq('F031 · a night before every real anchor is refused, not interpolated from 0', early && early.source, 'refused');
+      T.ok(
+        'F031 · no segment begins at a null date',
+        out.segments.every(function (s) {
+          return typeof s.lo === 'number';
+        }),
+        JSON.stringify(out.segments)
+      );
+      var und = out.nights.filter(function (n) {
+        return n.dateMs == null;
+      });
+      T.eq(
+        'F031 · the undated night comes back once, as a refusal with its reason',
+        JSON.stringify(
+          und.map(function (n) {
+            return [n.source, /no date/.test(n.reason)];
+          })
+        ),
+        '[["refused",true]]'
+      );
+      T.eq(
+        'F031 · the dated anchors still read measured (control)',
+        out.nights.filter(function (n) {
+          return n.source === 'measured';
+        }).length,
+        2
+      );
+    });
+
     /* Selection already happened at declaration time (see group() above) — a group that
        was not selected never RAN, so here we only drop its placeholder from the report.
        `totalGroups` stays the full declaration count, so "N of 134" is still honest. */
