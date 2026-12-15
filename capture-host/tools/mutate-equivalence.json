@@ -6828,6 +6828,30 @@
       "key": "- return rpc(\"GetDateTime\", None, rpc_id=rpc_id, version=\"1.0\") | + return rpc(\"GetDateTime\", rpc_id=rpc_id, version=\"1.0\")",
       "why": "`rpc`'s own signature is `def rpc(method, params=None, *, rpc_id, version)`, so dropping the explicit `None` passes the identical default and builds a byte-identical envelope. The explicit argument is there to SAY that GetDateTime omits params on purpose (the docstring's `params omitted`), which is documentation, not behaviour.",
       "probe": "tests/test_as11_link.py::test_each_builder_puts_its_documented_defaults_on_the_wire asserts `\"params\" not in msg` for GetDateTime; the mutant passes it, because `params is not None` is false either way."
+    },
+    {
+      "brief": "API sweep, 2026-12-13, capture-host/as11_link.py",
+      "class": "no-distinguishing-input",
+      "function": "SrpClient.prove",
+      "key": "- k = int.from_bytes(_h(_pad(SRP_N), _pad(SRP_G)), \"big\") | + k = int.from_bytes(_h(_pad(SRP_N), _pad(SRP_G)), )",
+      "probe": "tests/test_as11_link.py::test_a_server_key_of_one_is_not_the_degenerate_case pins the M1, M2 and K lengths; the mutant gives byte-identical values, because the default byteorder is \"big\".",
+      "why": "`int.from_bytes` takes `byteorder=\"big\"` as its default since Python 3.11, and CI runs 3.12 to 3.14. The explicit argument and the default build the same integer from every byte string."
+    },
+    {
+      "brief": "API sweep, 2026-12-13, capture-host/as11_link.py",
+      "class": "no-distinguishing-input",
+      "function": "SrpClient.prove",
+      "key": "- x = int.from_bytes(_h(salt, _h(passkey.encode())), \"big\") | + x = int.from_bytes(_h(salt, _h(passkey.encode())), )",
+      "probe": "tests/test_as11_link.py::test_a_server_key_of_one_is_not_the_degenerate_case pins the M1, M2 and K lengths; the mutant gives byte-identical values, because the default byteorder is \"big\".",
+      "why": "`int.from_bytes` takes `byteorder=\"big\"` as its default since Python 3.11, and CI runs 3.12 to 3.14. The explicit argument and the default build the same integer from every byte string."
+    },
+    {
+      "brief": "API sweep, 2026-12-13, capture-host/as11_link.py",
+      "class": "no-distinguishing-input",
+      "function": "SrpClient.prove",
+      "key": "- u = int.from_bytes(_h(_pad(self.A), _pad(B)), \"big\") | + u = int.from_bytes(_h(_pad(self.A), _pad(B)), )",
+      "probe": "tests/test_as11_link.py::test_a_server_key_of_one_is_not_the_degenerate_case pins the M1, M2 and K lengths; the mutant gives byte-identical values, because the default byteorder is \"big\".",
+      "why": "`int.from_bytes` takes `byteorder=\"big\"` as its default since Python 3.11, and CI runs 3.12 to 3.14. The explicit argument and the default build the same integer from every byte string."
     }
   ],
   "nightarchive.py": [
@@ -7004,6 +7028,16 @@
       "key": "- out.pop(\"readable\", None) | + out.pop(\"readable\", )",
       "probe": "Planted the mutant by hand and ran tests/test_seal_anchor.py: 53 passed (2026-12-10). The mutant raises KeyError only where `readable` is absent, and `verify` is the sole producer of this dict.",
       "why": "Every `verify` return carries `readable` — all five of them, held by the test that reads it on a readable and an unreadable proof. So the default never fires and the `pop` cannot raise. The `pop(None, None)` sibling IS killed, by the test that reads the key back out of the state."
+    }
+  ],
+  "wifi_join.py": [
+    {
+      "brief": "API sweep, 2026-12-13, capture-host/wifi_join.py",
+      "class": "no-distinguishing-input",
+      "function": "validate_passphrase",
+      "key": "- p = passphrase if isinstance(passphrase, str) else \"\" | + p = passphrase if isinstance(passphrase, str) else \"XXXX\"",
+      "probe": "tests/test_wifi_join.py::test_a_non_string_password_on_a_secured_network_is_refused_never_a_crash gives the same refusal for both stand-ins.",
+      "why": "The stand-in reaches only the checks below it. `\"\"` and `\"XXXX\"` are both not 64 hex digits, both printable ASCII, and both shorter than MIN_PSK_LEN (8), so each gives the one sentence `a Wi-Fi password is at least 8 characters`."
     }
   ]
 }

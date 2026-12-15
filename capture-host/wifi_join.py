@@ -141,6 +141,9 @@ def validate_passphrase(ssid, passphrase, security=SECURED):
     p = passphrase if isinstance(passphrase, str) else ""
     if _is_hex_psk(p):
         return True, None  # already a raw PSK; accepted as-is
+    # The bounds count characters, and they hold only over printable ASCII (one byte each).
+    if not all(" " <= c <= "~" for c in p):
+        return False, "a Wi-Fi password uses printable ASCII characters only"
     if len(p) < MIN_PSK_LEN:
         return False, f"a Wi-Fi password is at least {MIN_PSK_LEN} characters"
     if len(p) > MAX_PSK_LEN:

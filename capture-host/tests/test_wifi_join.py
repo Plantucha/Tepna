@@ -7,6 +7,7 @@ a `#psk="…"` comment, so the obvious implementation — pipe its output to a f
 cleartext beside the derivation that was supposed to replace it.
 """
 
+import pytest
 import wifi_join as W
 
 # Real `wpa_cli scan_results` shape: bssid / frequency / signal / flags / ssid, tab-separated.
@@ -202,3 +203,40 @@ def test_THE_REAL_SCAN_STILL_COLLAPSES_ONE_NETWORK_ON_TWO_BANDS():
 def test_AN_SSID_THAT_IS_LITERALLY_THE_WORD_NONE_IS_STILL_A_NAME():
     scan = "bssid\tfrequency\tsignal level\tflags\tssid\naa:bb:cc:dd:ee:01\t2412\t-40\t[ESS]\tnone\n"
     assert [n["ssid"] for n in W.parse_scan_results(scan)] == ["none"]
+
+
+def test_a_passphrase_outside_printable_ascii_is_refused_whatever_its_length():
+    """API sweep, 2026-12-13, capture-host/wifi_join.py:146. Forty two-byte characters passed the
+    character bounds and derived a key from 80 bytes, which no conforming access point holds."""
+    for p in ("é" * 40, "password\t1", "password\x7f", "passwörd"):
+        assert W.validate_passphrase("Net", p) == (False, "a Wi-Fi password uses printable ASCII characters only"), p
+
+
+def test_the_printable_ascii_edges_are_inside():
+    assert W.validate_passphrase("Net", " ~" * 4) == (True, None)
+    assert W.validate_passphrase("Net", "~" * 63) == (True, None)
+    assert W.validate_passphrase("Net", "é" * 4)[0] is False
+
+
+def test_each_refusal_is_EXACTLY_its_sentence():
+    assert W.validate_passphrase("", "hunter2hunter2") == (False, "choose a network first")
+    assert W.validate_passphrase("x" * 33, "hunter2hunter2") == (
+        False,
+        "that SSID is longer than 802.11 allows (32 bytes)",
+    )
+    assert W.validate_passphrase("Net", "secret", security=W.OPEN) == (
+        False,
+        "that network is open — leave the password empty",
+    )
+
+
+def test_an_SSID_of_EXACTLY_32_bytes_is_legal():
+    assert W.validate_passphrase("x" * 32, "hunter2hunter2") == (True, None)
+
+
+@pytest.mark.parametrize("passphrase", [None, 12345678])
+def test_a_non_string_password_on_a_secured_network_is_refused_never_a_crash(passphrase):
+    assert W.validate_passphrase("Net", passphrase) == (
+        False,
+        f"a Wi-Fi password is at least {W.MIN_PSK_LEN} characters",
+    )
