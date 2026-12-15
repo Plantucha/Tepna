@@ -214,7 +214,8 @@
     let seed = 12345;
     const rnd = () => {
       seed = (Math.imul(seed, 1103515245) + 12345) & 0x7fffffff; // §9.5 — Math.imul: exact mod-2^32 multiply (bare * reached ~2.3e18 > 2^53 → low bits rounded away → entropy collapse at n≥18)
-      return seed / 0x7fffffff;
+      // ∅ API sweep F130 — divide by 2^31, so a state of 0x7fffffff reads just under 1 and never indexes past the end.
+      return seed / 0x80000000;
     };
     for (let b = 0; b < B_iter; b++) {
       const ra = [],
@@ -450,7 +451,8 @@
   // The item stamp — the envelope's own floating wall-clock t0. null when the session carried no
   // readable stamp, which the engine drops rather than placing at the epoch.
   function _t0(e) {
-    return e && e.recording && isFinite(e.recording.startEpochMs) ? e.recording.startEpochMs : null;
+    // ∅ API sweep F134 — the global `isFinite` coerces '', [] and true into a stamp. A stamp is a number.
+    return e && e.recording && typeof e.recording.startEpochMs === 'number' && isFinite(e.recording.startEpochMs) ? e.recording.startEpochMs : null;
   }
   /* §∅ A SESSION WITH NO STAMP IS NOT AT THE EPOCH. `_t0` answers null for a session whose envelope
      carries no readable `startEpochMs`, and the legacy fallback's comparator mapped that null to 0 for
