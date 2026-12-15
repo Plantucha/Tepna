@@ -1274,7 +1274,7 @@
      places samples on, so no refusal here changes — the provenance travels BESIDE the count. */
   function _ppgSeamState(rec, placed, unplaced) {
     const sc = rec && rec.seamsSidecar;
-    if (!sc) return { deviceAxis: null, seams: null, examined: null, placed: null, unplaced: null, boundMs: null, reason: 'no-seam-sidecar' };
+    if (!sc) return { deviceAxis: null, seams: null, examined: null, placed: null, unplaced: null, boundMs: null, reason: (rec && rec.seamsSidecarErr) || 'no-seam-sidecar' };
     if (sc.placedNone) {
       return {
         seams: null,
@@ -1336,6 +1336,8 @@
       /** @type {any} */ (rec).recordedSeams = null;
       /** @type {any} */ (rec).recordedSeamsReason =
         'seam sidecar present and empty (' + _scPpg.err + ') — the header is stamped on open, so 0 bytes is a capture that stopped before the first flush: validity ABSENT, never zero seams';
+      // API sweep F017 — the seam state reads this, so an arrived empty sidecar is not "no sidecar".
+      /** @type {any} */ (rec).seamsSidecarErr = _scPpg.err;
       return rec;
     }
     const seams = _scPpg;
@@ -7147,6 +7149,9 @@
   }
   function validatePPI(selfNN, devicePPI, opts) {
     if (!devicePPI) return { hasData: false, filePresent: false };
+    /* API sweep F013 — `parseDevicePPI` refuses with `{ rows: [], reason }`, and `.length` on that
+       object is undefined. The refusal reached the caller as an empty file; now its reason does. */
+    if (!Array.isArray(devicePPI) && devicePPI.reason) return { hasData: false, filePresent: true, reason: devicePPI.reason };
     if (!devicePPI.length) return { hasData: false, filePresent: true };
     /* `source` names WHICH firmware produced the comparison series, because PpgDex now has two and
        they are not interchangeable: the Verity `_PPI.txt` is a wrist device's own interval estimate,
@@ -8630,7 +8635,10 @@
         r1(sdnnRobust) +
         ' ms, which a whole night cannot do physiologically; the interval series is alternating (detector artifact, not autonomic tone) → whole-record short-term HRV unusable; use per-5-min epochs[] and prefer a chest-ECG leg'
       : analyzablePct == null
-        ? 'no beats were detected — analyzable and clean-beat shares are unmeasured, not 0 %, so the whole-record short-term HRV has no population to rest on; use per-5-min epochs[] where any exist'
+        ? cleanBeatPct == null
+          ? 'no beats were detected — analyzable and clean-beat shares are unmeasured, not 0 %, so the whole-record short-term HRV has no population to rest on; use per-5-min epochs[] where any exist'
+          : /* API sweep F020 — beats exist; the envelope share is what is missing. */
+            analyzablePctReason + ', so the whole-record short-term HRV has no population to rest on; use per-5-min epochs[] where any exist'
         : /* PG-4 · C7 · NAME THE EMPTY POPULATION BEFORE THE REPAIR ARM. `correctionRate` divides the
              rejected intervals by the intervals the detector handed it, and a record with no pulse
              still hands it some: the detector places feet on noise, every one is rejected, and the
@@ -8724,6 +8732,8 @@
        second place for the two sides to be corrected differently, which is the defect above. */
     let ppiSource = 'device-ppi',
       ppiSeries = rec.devicePPI;
+    // API sweep F013 — a refused file keeps its reason, even when the marker series replaces it.
+    const _ppiRefused = ppiSeries && !Array.isArray(ppiSeries) && ppiSeries.reason ? ppiSeries.reason : null;
     if ((!ppiSeries || !ppiSeries.length) && rec.beatMarkerSec && rec.beatMarkerSec.length > 3) {
       const mk = [];
       for (let i = 1; i < rec.beatMarkerSec.length; i++) {
@@ -8735,6 +8745,7 @@
       ppiSource = 'o2ring-marker';
     }
     const validation = validatePPI(nn, ppiSeries, { source: ppiSource, selfCorrected: corr.nCorr });
+    if (validation && _ppiRefused) validation.devicePpiReason = _ppiRefused;
     /* The stability leg needs BOTH detectors' beat TIMES on ONE axis, which is true only for the
        marker source: those rows sit in the same file, on the same `relSec`, as the feet we detected.
        A `_PPI.txt` carries intervals plus the host's ARRIVAL stamps, so differencing against it would
@@ -9167,13 +9178,15 @@
     const ev = [];
     const { epochs, t0Ms, motion, det, sqi, peakSec } = ctx;
     const node = 'PpgDex';
+    const _relOf = new Map();
     // local PPG signal quality near a time (mean SQI of beats within ±5 s)
     function sqiAt(relSec) {
       if (!sqi || !sqi.length || !peakSec) return null;
       let a = 0,
         c = 0;
       for (let k = 0; k < peakSec.length; k++) {
-        if (peakSec[k] != null && Math.abs(peakSec[k] - relSec) < 5) {
+        // API sweep F014 — an unscored beat is outside the population, as at the record-level mean.
+        if (peakSec[k] != null && Math.abs(peakSec[k] - relSec) < 5 && typeof sqi[k] === 'number' && isFinite(sqi[k])) {
           a += sqi[k];
           c++;
         }
@@ -9184,7 +9197,11 @@
       const tMs = t0Ms != null ? t0Ms + Math.round(relSec * 1000) : null;
       // ∅ `r2(null)` IS 0 (see `r2n` at :133), so a refused `conf` arrived here as a measured
       // 0 confidence and the refusal was erased by its own rounding. `r2n` carries the null out.
-      ev.push({ t: fmtClockSec(tMs != null ? tMs : relSec * 1000), tMs, impulse, node, conf: r2n(conf), sqi: sqiVal !== undefined ? sqiVal : null, meta: meta || undefined });
+      /* API sweep F015 — a stampless record has no wall clock. `t` is null, as ECGDex writes it, and
+         the sort keeps the relative second beside each event so the order still holds. */
+      const e = { t: tMs != null ? fmtClockSec(tMs) : null, tMs, impulse, node, conf: r2n(conf), sqi: sqiVal !== undefined ? sqiVal : null, meta: meta || undefined };
+      _relOf.set(e, relSec);
+      ev.push(e);
     }
     // hrv_drop / autonomic_surge between consecutive epochs
     for (let i = 1; i < epochs.length; i++) {
@@ -9270,7 +9287,13 @@
     // capture corpus that was 393 of 404 events on 2026-07-17. Our own exports carry tMs so
     // the Integrator is unaffected, but §6 says the t-only path must stay tolerable.
     // Stable sort, nulls last (a stampless export keeps its emission order).
-    ev.sort((a, b) => (a.tMs == null ? 1 : b.tMs == null ? -1 : a.tMs - b.tMs));
+    ev.sort((a, b) => {
+      if (a.tMs != null && b.tMs != null) return a.tMs - b.tMs;
+      const ra = _relOf.get(a),
+        rb = _relOf.get(b);
+      if (typeof ra === 'number' && typeof rb === 'number') return ra - rb;
+      return a.tMs == null ? (b.tMs == null ? 0 : 1) : -1;
+    });
     return ev;
   }
 
@@ -9540,6 +9563,9 @@
     parsePpgSeams,
     placeRecordedPpgSeams,
     attachPpgSeams,
+    /* ADDITIVE EXPORT (API sweep F014/F015) — the event builder, so the SQI population and the
+       stampless `t` are assertable on a hand-built context. Not part of any node contract. */
+    buildEvents,
     ppgOffsetSegments,
     parseSensorXYZ,
     parseDevicePPI,
@@ -9702,7 +9728,9 @@
       startTMs: t0,
       endTMs: tEnd,
       clockDomain: 'device',
-      timingSource: ha && ha.timingSource ? ha.timingSource : 'device',
+      /* API sweep F016 — the window names the record's own tier, as the export does elsewhere. No
+         tier is null with a reason, never a borrowed 'device'. */
+      timingSource: (r.hostAxis && r.hostAxis.timingSource) || null,
       spreadMs: ha && ha.spreadMs != null && isFinite(ha.spreadMs) ? ha.spreadMs : null
     };
     if (window.spreadMs == null)
@@ -9711,6 +9739,7 @@
         : typeof DexClock === 'undefined'
           ? 'no DexClock in this realm (clock.js not loaded) — the node-local axis measures no host spread'
           : 'no host axis on this input (single device clock, or hostAxis refused) — nothing to measure spread against';
+    if (window.timingSource == null) window.timingSourceReason = 'no host axis on this input, so no timing tier was decided';
     if (windowNote) window.windowReason = windowNote;
     var quality = {
       n: r.nBeats != null ? r.nBeats : null,
@@ -11857,10 +11886,15 @@
     var _evAnchor = function (el) {
       return el && el.recording ? el.recording.startEpochMs : null;
     };
-    var evAll = Array.isArray(json.ganglior_events) ? DexClock.sortEventsByClock(json.ganglior_events, _evAnchor(json)) : [];
+    /* API sweep F021 — guarded like every other reach for DexClock here. A realm without clock.js
+       keeps the file's own event order rather than throwing. */
+    var _sortEv = function (list, anchor) {
+      return typeof DexClock !== 'undefined' && DexClock.sortEventsByClock ? DexClock.sortEventsByClock(list, anchor) : list.slice();
+    };
+    var evAll = Array.isArray(json.ganglior_events) ? _sortEv(json.ganglior_events, _evAnchor(json)) : [];
     if (!evAll.length)
       carrier.forEach(function (el) {
-        if (Array.isArray(el.ganglior_events)) evAll = evAll.concat(DexClock.sortEventsByClock(el.ganglior_events, _evAnchor(el)));
+        if (Array.isArray(el.ganglior_events)) evAll = evAll.concat(_sortEv(el.ganglior_events, _evAnchor(el)));
       });
     return {
       ok: true,
