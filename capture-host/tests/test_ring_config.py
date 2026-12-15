@@ -385,3 +385,48 @@ def test_an_unverified_write_still_prints_the_undo_it_holds(monkeypatch, capsys)
     assert ring.writes == 1
     assert "  ✗ brightness = 1 NOT verified: read-back is 40 bytes" in out
     assert "  restore with: --set brightness 0" in out
+
+
+# ── the whole radio conversation of one write, call by call ────────────────────────────────────────
+_UNSET = object()
+
+
+class _RecordingRing(_Ring):
+    """Records each GATT write with its EXACT `response` argument, and acks SET_CONFIG as accepted."""
+
+    def __init__(self):
+        super().__init__()
+        self.writes = []
+
+    async def write_gatt_char(self, char, frame, response=_UNSET):
+        self.writes.append((char, bytes(frame), response))
+        await super().write_gatt_char(char, frame)
+        if frame[1] == oxyii.OP_SET_CONFIG:
+            await self.notify(0, oxyii.encode(oxyii.OP_SET_CONFIG, b"", frame[4], flag=1))
+
+
+def test_a_write_runs_EXACTLY_this_conversation_with_the_ring(monkeypatch, capsys):
+    """Address and timeout, the auth frame, both config reads, the write, the ack line and both pauses."""
+    ring = _RecordingRing()
+    opened, slept = [], []
+
+    def client(addr, **kw):
+        opened.append((addr, kw))
+        return ring
+
+    async def sleep(s):
+        slept.append(s)
+
+    monkeypatch.setattr(rc, "BleakClient", client)
+    monkeypatch.setattr(rc.asyncio, "sleep", sleep)
+    assert _run(rc.run_set("AA:BB", "brightness", 1)) == 0
+    assert opened == [("AA:BB", {"timeout": 25.0})]
+    w = oxyii.OXYII_WRITE
+    assert ring.writes == [
+        (w, oxyii.encode(oxyii.OP_AUTH, b"", 0), False),
+        (w, oxyii.config_frame(1), False),
+        (w, oxyii.set_config_frame("brightness", 1), False),
+        (w, oxyii.config_frame(2), False),
+    ]
+    assert slept == [0.5, 0.6], "a pause after auth, and one before the read-back"
+    assert "  SET_CONFIG ack: ok\n" in capsys.readouterr().out
