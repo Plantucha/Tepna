@@ -943,8 +943,9 @@ def stability(phase, tau0, tdev_tau=None, sample_times=None, gap_k=4.0):
         # ── PROVENANCE (§2.3): a curve without its tau0 and n is a ppm without its span, one level up.
         #    Additive keys; series identity (device, meas) stays at the nightqc level where it lives.
         "tau0": tau0,
-        "n": len(phase),
-        "span_s": (len(phase) - 1) * tau0,
+        # Counted over the FINITE samples, the series every estimator consumed: a null is not covered.
+        "n": len(_clean(phase)),
+        "span_s": (len(_clean(phase)) - 1) * tau0,
         "estimator": "overlapping-adev",
         "min_terms": _MIN_TERMS,
         "span_multiple": _MIN_SPAN_MULTIPLE,

@@ -94,9 +94,13 @@ def test_uuid_comparison_is_case_insensitive_both_ways():
     assert gattmap.missing(ADDR, H, ["ABCD"]) == []
 
 
-def test_observed_that_is_not_iterable_reads_as_nothing_seen():
+def test_an_observation_that_cannot_be_read_gives_no_verdict():
+    """API sweep, 2026-12-13, capture-host/gattmap.py:230. An unreadable or absent observation is the
+    "no verdict" case (None). Before, it read as an empty tree and reported the whole table missing."""
     gattmap.record(ADDR, H, TABLE, source="probe")
-    assert gattmap.missing(ADDR, H, 5) == sorted(k.lower() for k in TABLE)
+    assert gattmap.missing(ADDR, H, 5) is None
+    assert gattmap.missing(ADDR, H, None) is None
+    assert gattmap.missing(ADDR, H, ()) == sorted(k.lower() for k in TABLE)  # read, and empty
 
 
 # ── STALENESS ───────────────────────────────────────────────────────────────────────────────────────

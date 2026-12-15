@@ -236,10 +236,13 @@ def missing(addr, db_hash, observed) -> list | None:
     table = expected(addr, db_hash)
     if table is None:
         return None
+    # An observation that is absent or cannot be read gives no verdict: None, never the whole table.
+    if observed is None:
+        return None
     try:
-        seen = {_norm_uuid(u) for u in observed or ()}
+        seen = {_norm_uuid(u) for u in observed}
     except TypeError:
-        seen = set()
+        return None
     return sorted(u for u in table if u not in seen)
 
 

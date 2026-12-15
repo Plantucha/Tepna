@@ -1737,3 +1737,14 @@ def test_an_autocorrelation_of_minus_one_takes_the_sentinel_rather_than_dividing
     assert got["raw_alpha"] == 2000000002.0, "and the slope the sentinel produces travels with it"
     assert got["differences"] == 0, "a positive sentinel would difference instead of stopping"
     assert got["reason"] == "alpha-outside-the-named-power-laws"
+
+
+def test_the_provenance_count_and_span_cover_only_the_finite_samples():
+    """API sweep, 2026-12-13, capture-host/allan.py:946. Every estimator drops a null, a NaN and an
+    infinity, so `n` and `span_s` count the series the curve came from, not the raw list."""
+    rng = random.Random(7)
+    x = [rng.gauss(0, 1) for _ in range(400)]
+    holed = x[:100] + [None, float("nan"), float("inf"), None] + x[100:]
+    r = allan.stability(holed, 0.5)
+    assert r["n"] == 400 and r["span_s"] == 399 * 0.5, (r["n"], r["span_s"])
+    assert allan.stability(x, 0.5)["n"] == 400
