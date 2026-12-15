@@ -219,4 +219,9 @@ async def read_rssi(adapter_mac: str | None, dev_mac: str) -> int | None:
             _MODE = mode
             return val
     _MODE = None  # both failed — re-probe both next time
+    # Drop the cached index too. A controller power cycle re-numbers the radios while the address stays
+    # listed, so `resolve_hci` keeps the stale entry; every later poll would then ask the wrong radio
+    # and read as "no reading" for good. The next poll pays one lookup and finds the right index. The
+    # default absorbs a concurrent poll on the same adapter that already dropped it.
+    _HCI_CACHE.pop((adapter_mac or "").upper(), None)
     return None
