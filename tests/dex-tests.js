@@ -85701,10 +85701,8 @@
           T.eq(N + '…and p is 1, never a significance', flat.p, 1);
           T.eq(N + '…and the label is stable', flat.trendLabel, 'stable');
           T.eq(N + '…and the index slope is 0', flat.slope, 0);
-          /* RECONCILED (API sweep F066) — CPAPDex answers null: a series with no variance has no R².
-             The other clones still publish 0 until their own rows land; either way never a perfect fit. */
-          if (c.name === 'CPAPDex') T.eq(N + '…and r² is null, never a perfect fit', flat.r2, null);
-          else T.eq(N + '…and r² is 0, never a perfect fit', flat.r2, 0);
+          /* RECONCILED (API sweep F066, F088) — a series with no variance has no R², so every clone answers null. */
+          T.eq(N + '…and r² is null, never a perfect fit', flat.r2, null);
 
           /* B · THE MANN–KENDALL VARIANCE IS `2n + 5`. Eight rising values give p 0.001. The
            survivor replaced the term with `2n + 3`, which understates the variance and makes a
@@ -172519,6 +172517,28 @@
         })
       );
       T.eq('F090 · two estimators that agree read false', agree.trendDirDisagree, false);
+      // F088-F090 · the six sibling engines carry the same fix, by name
+      [
+        ['PulseDex', env.PulseCross],
+        ['ECGDex', env.ECGCross],
+        ['HRVDex', env.HRVCross],
+        ['GlucoDex', env.GluCross],
+        ['MotionDex', env.MotionCross],
+        ['OxyDex', env.OXYCross]
+      ].forEach(function (m) {
+        var X = m[1];
+        if (!X || typeof X.ols !== 'function' || typeof X.mannKendall !== 'function') return;
+        T.eq(m[0] + ' · a constant series publishes no R²', X.ols([0, 1, 2, 3], [7, 7, 7, 7]).r2, null);
+        T.eq(m[0] + ' · S is null below three points', X.mannKendall([1, 2]).S, null);
+        T.eq(
+          m[0] + ' · an absent tau publishes no disagreement flag',
+          X.crossNight([
+            { v: 1, x: 0 },
+            { v: 1, x: 1 }
+          ]).trendDirDisagree,
+          null
+        );
+      });
       // F092-F094 · twelve readings 241 minutes apart measure no cadence
       var T0 = Date.UTC(2026, 0, 5, 0, 0, 0),
         rows = ['Timestamp,Glucose'];
