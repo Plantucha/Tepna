@@ -150,14 +150,19 @@
     const slope = (sw * sxy - sx * sy) / den,
       intercept = (sy - slope * sx) / sw;
     const num = sw * sxy - sx * sy;
-    const r2v = (num * num) / ((sw * sxx - sx * sx) * (sw * syy - sy * sy) || 1e-12);
+    /* ∅ API sweep F066 — a y series with no variance explains nothing and leaves nothing unexplained,
+       so R² has no value. A `|| 1e-12` stand-in for the zero denominator published 0 as a measured fit. */
+    const yDen = sw * syy - sy * sy;
+    if (!(Math.abs(yDen) > 1e-9 * Math.abs(sw * syy))) return { slope, intercept, r2: null };
+    const r2v = (num * num) / (den * yDen);
     return { slope, intercept, r2: Math.max(0, Math.min(1, r2v)) };
   }
 
   // Mann–Kendall τ + normal-approx two-sided p
   function mannKendall(y) {
     const n = y.length;
-    if (n < 3) return { tau: null, p: null, S: 0 };
+    // ∅ API sweep F067 — no pair was examined below three points, so S is absent, like tau and p.
+    if (n < 3) return { tau: null, p: null, S: null };
     let S = 0;
     for (let i = 0; i < n - 1; i++)
       for (let j = i + 1; j < n; j++) {
@@ -389,7 +394,9 @@
     let trendLabel = n < MK_MIN_N ? 'insufficient' : 'stable';
     const rising = (mk.tau || 0) > 0; // §9.3 — direction from the significance test, not OLS
     const olsRising = (byIdx.slope || 0) > 0;
-    const dirDisagree = !!(mk.tau && byIdx.slope) && rising !== olsRising;
+    /* ∅ API sweep F068 — the comparison needs both estimators. An absent tau or slope answers null, never
+       a claim of agreement. A tau or slope of exactly 0 points no way, so it cannot disagree: false. */
+    const dirDisagree = mk.tau == null || byIdx.slope == null ? null : !!(mk.tau && byIdx.slope) && rising !== olsRising;
     const signif = mk.p != null && mk.p < DexKernel.K.SIGNIF_P && Math.abs(mk.tau || 0) > DexKernel.K.SIGNIF_TAU;
     if (signif && n >= MK_MIN_N) {
       const improving = (good === 'up' && rising) || (good === 'down' && !rising);
@@ -1000,6 +1007,14 @@
        Each refusal names its own absence. CPAPDex carries no `clock.js`, so `DexClock` is undefined
        here and the arithmetic stays local. */
     var fs = Number.isFinite(a.fs) && a.fs > 0 ? a.fs : Number.isFinite(b.fs) && b.fs > 0 ? b.fs : null;
+    /* ∅ API sweep F065 — ONE RATE TIMES BOTH LANES. Every index below converts at `fs`, and nothing here
+       resamples, so two measured rates that differ would pair samples at the wrong times. Refuse. */
+    if (Number.isFinite(a.fs) && a.fs > 0 && Number.isFinite(b.fs) && b.fs > 0 && Math.abs(a.fs - b.fs) > 1e-6 * Math.max(a.fs, b.fs)) {
+      return {
+        ok: false,
+        reason: 'the two EDF headers carry different sample rates (live ' + a.fs + ' Hz, SD ' + b.fs + ' Hz), and this comparator does not resample'
+      };
+    }
     if (fs == null) {
       return {
         ok: false,
