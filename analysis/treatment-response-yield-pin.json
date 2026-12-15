@@ -24,7 +24,7 @@
       "dex-escape.js": "f0d38619047a",
       "oxydex-util.js": "9b2280a2b304",
       "oxydex-profile.js": "f5eb30997e7c",
-      "oxydex-dsp.js": "9317cfb10568"
+      "oxydex-dsp.js": "e46623f70011"
     },
     "pulse": {
       "synth-gen.js": "fe16031df86b",
@@ -872,11 +872,18 @@
       "old": "792f328b0720",
       "new": "cfd2dc0f6679",
       "reason": "API sweep B6 (F035-F040): empty populations and blank seam cells read null, never 0. The paper-scale rerun holds 233 tx / 239 flat, so the counts did not move."
+    },
+    {
+      "date": "2026-12-15",
+      "file": "oxydex-dsp.js",
+      "old": "9317cfb10568",
+      "new": "e46623f70011",
+      "reason": "API sweep B8: T88/T85, pRED-3p, the motion windows and the divergence share read null over no measured input; yield unchanged at 233 tx / 239 flat."
     }
   ],
-  "measuredAt": "2026-12-14T20:58:13.523Z",
+  "measuredAt": "2026-12-15T02:48:06.564Z",
   "producedBy": {
     "tool": "tools/treatment-response-yield-pin.mjs",
-    "commit": "1907ed265"
+    "commit": "b635ccb4e"
   }
 }
