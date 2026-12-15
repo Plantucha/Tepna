@@ -2221,11 +2221,12 @@
        than a 0 that reads as a measurement. The guard above is why this cannot be `?? 0` (§∅). */
     const startCorrApplied = startCorrectionMs != null;
     let relSec = new Float64Array(n);
+    let relSecFilledRows = 0;
     if (rawAx && rawAx.ok) relSec = rawAx.relSec;
     else if (deltas.length > 20) {
       for (let i = 0; i < n; i++) {
         if (!isFinite(nsArr[i])) {
-          relSec[i] = i / fs;
+          relSec[i] = NaN; // filled below from its device-timed neighbours (API sweep F012)
           continue;
         }
         const devMs = nsArr[i] / 1e6;
@@ -2240,6 +2241,25 @@
            correction over an unknown origin is the defect this block removes, so the honest
            degradation is the uncorrected device axis with `startCorrectionReason` beside it. */
         relSec[i] = startCorrApplied ? (devMs + corrAt(devMs) - startCorrectionMs) / 1000 : devMs / 1000;
+      }
+      /* API sweep F012 — a row with no readable counter took `i / fs`, an index-grid second, while its
+         neighbours sat on accumulated device seconds. After a drop the device axis runs ahead of the
+         grid, so the spliced row stepped backwards. The row keeps its sample, so it needs a place on
+         the axis: interpolate between the nearest counted rows, or step 1/fs from the one counted
+         side. `relSecFilledRows` counts the placed rows, so the estimate stays visible. */
+      let _prev = -1;
+      for (let i = 0; i <= n; i++) {
+        if (i < n && !Number.isFinite(relSec[i])) continue;
+        if (i - _prev > 1) {
+          for (let k = _prev + 1; k < i; k++) {
+            if (_prev >= 0 && i < n) relSec[k] = relSec[_prev] + ((relSec[i] - relSec[_prev]) * (k - _prev)) / (i - _prev);
+            else if (_prev >= 0) relSec[k] = relSec[_prev] + (k - _prev) / fs;
+            else if (i < n) relSec[k] = relSec[i] - (i - k) / fs;
+            else relSec[k] = k / fs;
+            relSecFilledRows++;
+          }
+        }
+        _prev = i;
       }
     } else {
       for (let i = 0; i < n; i++) relSec[i] = i / fs;
@@ -2543,6 +2563,8 @@
          and F3), `counterBadRows` a cell whose arithmetic failed. */
       counterAbsentRows: nsAbsentRows,
       counterBadRows: nsBadRows,
+      // API sweep F012 — rows placed on the device axis from their counted neighbours, not read.
+      relSecFilledRows,
       // WHICH ESTIMATOR PRODUCED `fs`, and the host-span arm's own measurement where it ran.
       fsBasis,
       hostSpan,
@@ -2568,8 +2590,30 @@
         const derived = pinnedSpans(c);
         if (!_runs || !_runs.comparable || _runs.minRun == null) return derived;
         const _fileMinRun = _runs.minRun;
+        /* API sweep F018 — a file span names no rail, and `envelopeAbsent` keeps only `end: 'lo'`
+           spans. The end is read off this channel's own samples over the span: the rail they hold,
+           or the nearer extreme when neither rail qualified. */
         const fileSpans = (_runs.byChannel[_chanKey(ci)] || []).map(function (r) {
-          return { first: r.first, n: r.n };
+          let atLo = 0,
+            atHi = 0,
+            sum = 0,
+            cnt = 0;
+          for (let t = Math.max(0, r.first); t < Math.min(c.length, r.first + r.n); t++) {
+            const v = c[t];
+            if (!Number.isFinite(v)) continue;
+            if (derived.loQualifies && v <= derived.railLo) atLo++;
+            else if (derived.hiQualifies && v >= derived.railHi) atHi++;
+            sum += v;
+            cnt++;
+          }
+          let end = null;
+          if (atLo || atHi) end = atLo >= atHi ? 'lo' : 'hi';
+          else {
+            const dlo = derived.lo,
+              dhi = derived.hi;
+            if (cnt && typeof dlo === 'number' && typeof dhi === 'number' && Number.isFinite(dlo) && Number.isFinite(dhi)) end = sum / cnt - dlo <= dhi - sum / cnt ? 'lo' : 'hi';
+          }
+          return { first: r.first, n: r.n, end, rule: 'sidecar' };
         });
         /* THE FILE WINS WHERE THE FILE COULD SEE. Its rows replace the recompute's for runs at or
            above its own `min_run`; below that threshold it never looked, so the recompute's shorter
@@ -2578,7 +2622,8 @@
         const kept = /** @type {any[]} */ (derived.spans || []).filter(function (sp) {
           return sp.n < _fileMinRun;
         });
-        return { spans: fileSpans.concat(kept), lo: derived.lo, hi: derived.hi };
+        // API sweep F018 — the merged set keeps the recompute's rails and flags beside the spans.
+        return Object.assign({}, derived, { spans: fileSpans.concat(kept) });
       }),
       /* §∅ P5 clause 2 — the cross-check VERDICT, published so a consumer sees which witness said
          what instead of inferring it from a span count. Three states plus `comparable:false`;
@@ -8191,10 +8236,27 @@
         }
       }
     }
+    /* API sweep F019 — epoch bounds are device seconds, and a dropped or spliced row moves the device
+       axis off the i/fs grid. Where `relSec` is a monotonic axis over these samples, the bound maps
+       through it; otherwise the uniform grid stays, as before. */
+    const _rs = rec.relSec && rec.relSec.length === raw.length ? rec.relSec : null;
+    let _rsMono = !!_rs;
+    for (let i = 1; _rsMono && i < _rs.length; i++) if (!(_rs[i] >= _rs[i - 1])) _rsMono = false;
+    const _secToIdx = (t) => {
+      if (!_rsMono) return Math.round(t * rec.fs);
+      let lo = 0,
+        hi = _rs.length;
+      while (lo < hi) {
+        const mid = (lo + hi) >> 1;
+        if (_rs[mid] < t) lo = mid + 1;
+        else hi = mid;
+      }
+      return lo;
+    };
     const perfWindow = (t0Sec, t1Sec) => {
       const nSpan = Math.min(raw.length, bp.length);
-      const s0 = t0Sec == null ? 0 : Math.max(0, Math.round(t0Sec * rec.fs));
-      const s1 = t1Sec == null ? nSpan : Math.min(nSpan, Math.round(t1Sec * rec.fs));
+      const s0 = t0Sec == null ? 0 : Math.max(0, _secToIdx(t0Sec));
+      const s1 = t1Sec == null ? nSpan : Math.min(nSpan, _secToIdx(t1Sec));
       if (s1 - s0 < 2) return null;
       let dcSum = 0,
         dcN = 0;
