@@ -118,7 +118,7 @@ import { createHash } from 'node:crypto';
 import { fitDatToSpo2Csv, readDat, readSpo2Csv, timefitDisagrees } from './o2ring-dat-timefit.mjs';
 import { buildRecord, appendFold, LEDGER_NAME } from './fold-provenance.mjs';
 import { populationVerdict, ruleLine, snapshotNights } from './corpus-scope-core.mjs';
-import { runsSidecarPath } from './trio-fold-validity.mjs';
+import { readRunsSidecar, validityLine } from './trio-fold-validity.mjs';
 import { mergeEcg, mergePpg } from './trio-fold-merge.mjs';
 import { readLinesBounded } from './read-lines-bounded.mjs';
 
@@ -284,15 +284,15 @@ const wantNode = (n) => !ONLY_NODE || ONLY_NODE === n;
 /* The `…RUNS.txt` validity sidecar beside a raw stream, or `undefined` when the box wrote none (every
    phone capture, and every box night before the writer). An unreadable sidecar is NAMED, never read as
    "no runs": a missing witness and a witness that saw nothing are two different facts. */
+/* THE MODULE'S READER, not a hand-rolled one (Shrike 730 F1). `readRunsSidecar` names which of four
+   states each read was in and fills `RUNS_TALLY`, so the fold prints the same validity line as every
+   other fold of this corpus. A state other than `read` still hands the parse `undefined`, which selects
+   the unguarded parse exactly as before. */
+const RUNS_TALLY = {};
 const readRuns = (full, stream) => {
-  const p = runsSidecarPath(full, stream);
-  if (!p || !existsSync(p)) return undefined;
-  try {
-    return readFileSync(p, 'utf8');
-  } catch (e) {
-    console.warn(`  ⚠ ${p} could not be read (${e.code || e.message}) — this fragment folds without its validity sidecar`);
-    return undefined;
-  }
+  const sc = readRunsSidecar(full, stream, { tally: RUNS_TALLY });
+  if (sc.state === 'unreadable') console.warn(`  ⚠ ${sc.reason} — this fragment folds without its validity sidecar`);
+  return sc.state === 'read' ? sc.runsText : undefined;
 };
 // Nocturnal band, floating wall clock. Wraps midnight when start > end, which is the normal case.
 const [BAND_A, BAND_B] = (() => {
@@ -720,6 +720,19 @@ function stopSentence(o) {
   if (split && timed) return `${split}, and it had already stopped at its deadline (${o.deadlineReason})`;
   return killed || split || timed || 'the run stopped before it reached every planned night';
 }
+/* THE EXIT CODE READS THE FOLD VERDICT (Shrike 725 S1). A child exits 0 when its node throws, so a
+   count of child exit codes cannot see a night that lost a leg, and the one-night path set no exit code
+   at all. Both paths then exited 0 beside a SHORTFALL they had just printed. The fold verdict counts
+   the exports on disk: a SHORTFALL or a FAIL there is a night to look at, so the exit is 1, the code a
+   child failure already uses. A code split stays 3 and outranks both. A stopped run (UNDERPOWERED,
+   NOT_RUN) is a resume, so it keeps the exit that the stop chose. A hoisted declaration, because
+   `--selftest` runs before module evaluation reaches a `const`. */
+function foldExitCode(foldStatus, opts) {
+  const o = opts || {};
+  if (o.codeStop) return 3;
+  if (o.failed) return 1;
+  return foldStatus === 'SHORTFALL' || foldStatus === 'FAIL' ? 1 : 0;
+}
 function foldVerdict(landed, opts) {
   const o = opts || {};
   const stopSet = new Set(Array.isArray(o.stopped) ? o.stopped : []);
@@ -761,7 +774,14 @@ function foldVerdict(landed, opts) {
     result:
       status === 'NOT_RUN'
         ? null
-        : { complete, short: short.length, notExamined: excluded || null, digestCoverage: o.digestCoverage || null, nights: looked.map((r) => ({ night: r.night, landed: r.landed })) },
+        : {
+            complete,
+            short: short.length,
+            notExamined: excluded || null,
+            digestCoverage: o.digestCoverage || null,
+            clearedBefore: Number.isInteger(o.clearedBefore) ? o.clearedBefore : null,
+            nights: looked.map((r) => ({ night: r.night, landed: r.landed }))
+          },
     evidence: ['tools/trio-batch.mjs', `${evidenceOut()} (node-exports on disk)`].concat(
       o.digestCoverage && o.digestCoverage.nights != null
         ? [`.trio-stamp codeDigest: ${o.digestCoverage.current} of ${o.digestCoverage.stamped} stamped night(s) carry ${o.digestCoverage.digest}`]
@@ -2337,6 +2357,40 @@ if (flag('--selftest')) {
       rmSync(tmp, { recursive: true, force: true });
     }
   }
+
+  /* Shrike 725 S1: the exit code reads the fold verdict. */
+  eq('exit · a SHORTFALL fold exits 1', foldExitCode('SHORTFALL'), 1);
+  eq('exit · a FAIL fold exits 1', foldExitCode('FAIL'), 1);
+  eq('exit · a PASS fold exits 0', foldExitCode('PASS'), 0);
+  eq('exit · a stopped run keeps exit 0 (a resume re-plans it)', `${foldExitCode('UNDERPOWERED')}|${foldExitCode('NOT_RUN')}`, '0|0');
+  eq('exit · a child failure exits 1 beside a PASS fold', foldExitCode('PASS', { failed: 1 }), 1);
+  eq('exit · a code split exits 3 and outranks a SHORTFALL', foldExitCode('SHORTFALL', { codeStop: { reason: 'x' }, failed: 2 }), 3);
+  eq('exit · the dispatch status before any record is not a failure', foldExitCode(null), 0);
+  eq(
+    'exit · a short night of the dispatch shape exits 1',
+    foldExitCode(
+      foldVerdict([
+        { night: 'a', landed: 3 },
+        { night: 'b', landed: 2 }
+      ]).status,
+      { failed: 0 }
+    ),
+    1
+  );
+  /* Shrike 725 F1: the refold counts what it removed. */
+  {
+    const tmpC = mkdtempSync(join(os.tmpdir(), 'trio-clear-'));
+    try {
+      for (const f of ['.trio-stamp', 'ECGDex_2026-01-01.node-export.json', 'arrival_2026-01-01.json', 'foreign.txt']) writeFileSync(join(tmpC, f), '{}');
+      eq('clear · the fold outputs are counted, a foreign file stays', `${clearNightOutputs(tmpC)}|${readdirSync(tmpC).join(',')}`, '3|foreign.txt');
+      eq('clear · an absent folder removes 0', clearNightOutputs(join(tmpC, 'none')), 0);
+    } finally {
+      rmSync(tmpC, { recursive: true, force: true });
+    }
+  }
+  eq('clear · the line names the count', clearedLine(0), 'cleared       : 0 prior fold output(s) removed before the refold');
+  eq('fold · the cleared count travels in the verdict', foldVerdict([{ night: 'a', landed: 3 }], { clearedBefore: 4 }).result.clearedBefore, 4);
+  eq('fold · an uncounted clear is null, not 0', foldVerdict([{ night: 'a', landed: 3 }]).result.clearedBefore, null);
 
   console.log(fail ? `\n  ${fail} FAILED` : '\n  all green');
   process.exit(fail ? 1 : 0);
@@ -4155,9 +4209,15 @@ if (!CHILD && work.length >= 1 && (work.length > 1 || planConcurrency().jobs > 1
   const recordRun = onceOnly(({ stoppedBy }) => {
     const unreached = stoppedBy || codeStop || deadlineStop ? unreachedNights() : [];
     console.log(foldLedgerLine(writeFoldLedger(trio, { dry: DRY, notAttempted: unreached, stoppedBy })));
-    console.log(
-      foldVerdictBlock(writeFoldVerdict(plannedByKey, gateRun, { stopped: unreached, stopReason: codeStop && codeStop.reason, stoppedBy, deadlineReason: deadlineStop && deadlineStop.reason }))
-    );
+    const fv = writeFoldVerdict(plannedByKey, gateRun, {
+      stopped: unreached,
+      stopReason: codeStop && codeStop.reason,
+      stoppedBy,
+      deadlineReason: deadlineStop && deadlineStop.reason,
+      clearedBefore: clearedPrior
+    });
+    foldStatus = fv.status;
+    console.log(foldVerdictBlock(fv));
   });
   for (const sig of FLUSH_SIGNALS) {
     const onSignal = () => {
@@ -4185,6 +4245,8 @@ if (!CHILD && work.length >= 1 && (work.length > 1 || planConcurrency().jobs > 1
   let slowestNightMs = 0; // this run's own slowest night, which raises the budget the check reserves
   let done = 0,
     failed = 0;
+  let foldStatus = null; // the status recordRun wrote; the exit code reads it (Shrike 725 S1)
+  let clearedPrior = 0; // fold outputs removed before a refold, counted (Shrike 725 F1)
   const oomRetry = []; // nights that died of heap exhaustion, retried ALONE after the pool drains
   const runOne = ({ p, node }, opts = {}) =>
     new Promise((res) => {
@@ -4199,7 +4261,7 @@ if (!CHILD && work.length >= 1 && (work.length > 1 || planConcurrency().jobs > 1
          this instant: a child exits 0 when its node throws, so its exit code cannot say the leg landed. */
       if (node && !nightStart.has(p.key)) {
         nightStart.set(p.key, Date.now());
-        clearNightOutputs(join(OUT, p.key));
+        clearedPrior += clearNightOutputs(join(OUT, p.key));
       }
       const args = [`--max-old-space-size=${cap}`, __filename, '--src', SRC, '--out', OUT, '--night', p.key, '--child', '--min-hours', String(MIN_HOURS), '--min-overlap', String(MIN_OVERLAP)];
       if (node) args.push('--only-node', node);
@@ -4405,6 +4467,7 @@ if (!CHILD && work.length >= 1 && (work.length > 1 || planConcurrency().jobs > 1
   const complete = readdirSync(OUT, { withFileTypes: true }).filter((d) => d.isDirectory() && countTrioExports(join(OUT, d.name)) === TRIO_NODES.length).length;
   publishPopulation(work.length);
   console.log(`nights        : ${work.length} planned · ${complete} complete trio(s) on disk${failed ? ` · ${failed} child failure(s)` : ''}`);
+  console.log(clearedLine(clearedPrior));
   console.log(`wall-clock    : ${secs.toFixed(0)}s  (${(secs / Math.max(1, work.length)).toFixed(0)}s/night at ${plan.jobs}×${splitNodes ? `, nodes split ${TRIO_NODES.length}-way` : ''})`);
   const notReached = unreachedNights();
   if (codeStop) console.log(codeSplitReport(codeStop, { parent: CODE_VERSION, planned: work.length, attempted: attempted.size, notReached }));
@@ -4417,7 +4480,7 @@ if (!CHILD && work.length >= 1 && (work.length > 1 || planConcurrency().jobs > 1
   /* EXIT 3 IS THE SPLIT, and it is distinct from 1 on purpose: a child failure is a night to look at,
      a split is a DEPLOY that landed on a running backfill, and the unit's journal line is the only place
      the operator sees either. It outranks `failed` because every failure after the seam is unattributable. */
-  process.exit(codeStop ? 3 : failed ? 1 : 0);
+  process.exit(foldExitCode(foldStatus, { codeStop, failed }));
 }
 
 /* ── 4 · compute + scrub + write ─────────────────────────────────────────── */
@@ -4451,9 +4514,21 @@ function clearNightOutputs(dir) {
   try {
     names = readdirSync(dir);
   } catch {
-    return;
+    return 0;
   }
-  for (const f of names) if (FOLD_OUTPUT.test(f)) rmSync(join(dir, f), { force: true });
+  /* The count is returned, so the run can say what the refold removed (Shrike 725 F1). A fold that
+     dies after this line leaves the night with fewer exports than it held; the inputs in `--src`
+     restore it, and the count names the loss. */
+  let removed = 0;
+  for (const f of names)
+    if (FOLD_OUTPUT.test(f)) {
+      rmSync(join(dir, f), { force: true });
+      removed++;
+    }
+  return removed;
+}
+function clearedLine(n) {
+  return `cleared       : ${n} prior fold output(s) removed before the refold${n ? ' — a night that then fell short lost them; a re-run from --src restores it' : ''}`;
 }
 function bindExports(dir, files) {
   return Object.fromEntries(files.map((f) => [f, sha256File(join(dir, f))]));
@@ -5224,6 +5299,7 @@ function printClockFit(dir, key) {
 
 mkdirSync(OUT, { recursive: true });
 const summary = [];
+let clearedInProcess = 0; // fold outputs removed before a refold, counted (Shrike 725 F1)
 
 for (const p of work) {
   console.log(`\n▸ ${p.key}`);
@@ -5234,7 +5310,7 @@ for (const p of work) {
      replace them it describes nothing. A night that dies half-way is then unstamped, which every reader
      already treats as not done. A `--only-node` child owns one leg and leaves the stamp to the parent. */
   NIGHT_WROTE = [];
-  if (!ONLY_NODE) clearNightOutputs(dir);
+  if (!ONLY_NODE) clearedInProcess += clearNightOutputs(dir);
 
   /* The two fragment merges are `tools/trio-fold-merge.mjs`: a night folds on PARSED records,
      because the worst per-stream union in this corpus is past V8’s maximum string and because
@@ -5596,5 +5672,14 @@ if (noMotion)
   );
 if (!CHILD) publishPopulation(work.length);
 if (!CHILD) console.log(foldLedgerLine(writeFoldLedger(trio, { dry: DRY })));
-if (!CHILD) console.log(foldVerdictBlock(writeFoldVerdict(LIMIT ? trio.slice(0, LIMIT) : trio, gateRun)));
+/* Printed by every process that folded, a child included: the parent reads no sidecar itself. */
+const runsValidity = validityLine(RUNS_TALLY);
+if (runsValidity) console.log(runsValidity);
+if (!CHILD) {
+  console.log(clearedLine(clearedInProcess));
+  const fv = writeFoldVerdict(LIMIT ? trio.slice(0, LIMIT) : trio, gateRun, { clearedBefore: clearedInProcess });
+  console.log(foldVerdictBlock(fv));
+  /* The module ends without `process.exit`, so the exit code was 0 whatever the fold landed. */
+  process.exitCode = foldExitCode(fv.status);
+}
 console.log(`\nnext: node tools/tch-multinight.mjs --dir ${opt('--out', 'uploads/trio')}`);

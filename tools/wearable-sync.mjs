@@ -122,6 +122,22 @@ const STAMP = /_(\d{8}_?\d{6})_ACC/;
    counts and names (§∅). */
 const CK = ctx.DexClock;
 if (!CK || typeof CK.fileStamp !== 'function') throw new Error('wearable-sync: DexClock.fileStamp did not load into the realm');
+/* "NOTHING NEW" IS A SUCCESS ONLY OVER A WALK THAT FOUND CAPTURES (Shrike 747 S1). An empty `--src`
+   beside one confident ledger row printed its own NOT_RUN population and then exited 0, so the daily
+   timer read a source it never saw as up to date. A run that re-finds no ACC capture has measured
+   nothing, and that is a failure of the source, not a quiet day. */
+function captureEntries(entries) {
+  return entries.filter((e) => stampMs(e.name) !== null);
+}
+function nothingNewExit(f) {
+  if (!f.done) return { code: 1, reason: null }; // the existing "no paired night" path
+  if (!f.captures || !f.nights)
+    return {
+      code: 1,
+      reason: `the walk found ${f.captures} ACC capture file(s) in ${f.nights} night(s), so the ${f.done} night(s) in the ledger were not re-found — this run measured nothing`
+    };
+  return { code: 0, reason: null };
+}
 const stampMs = (f) => {
   const m = STAMP.exec(f);
   if (!m) return null;
@@ -439,6 +455,33 @@ if (SELFTEST) {
     const g = gridMotion([{ path: write('g.txt', gBody) }], gT0, gT0 + 120000, 1);
     eq(g.refusedRows === 1 && Number.isNaN(g[70]) && g[11] > 0, 'a row stamp the clock refuses is counted and never binned');
 
+    /* Shrike 747 F2: a dropped file is counted by its reason, never silent. */
+    const gd = gridMotion(
+      [
+        { path: write('g2.txt', gBody) },
+        { path: join(dir, 'absent.txt') },
+        { path: write('short.txt', HEAD + '2026-07-21T22:00:01.000;1000;1;2;3\n') },
+        { path: write('noxyz.txt', 'Phone timestamp;a;b;c\n' + gBody.split('\n').slice(1).join('\n')) }
+      ],
+      gT0,
+      gT0 + 120000,
+      1
+    );
+    eq(JSON.stringify(gd.droppedFiles) === JSON.stringify({ unreadable: 1, short: 1, noXyz: 1 }), `each dropped file is counted by its reason, got ${JSON.stringify(gd.droppedFiles)}`);
+    eq(/^3 file\(s\) not gridded \(1 unreadable, 1 under ten lines, 1 with no x\/y\/z column\)/.test(droppedLine(gd.droppedFiles)), 'the night row names the dropped files');
+    eq(droppedLine(g.droppedFiles) === null, 'a night that dropped nothing prints no drop line');
+
+    /* Shrike 747 S1: "nothing new" is a success only over a walk that found captures. */
+    eq(nothingNewExit({ captures: 0, nights: 0, done: 1 }).code === 1, 'an empty walk beside a ledger row exits 1, not 0');
+    eq(/not re-found/.test(nothingNewExit({ captures: 0, nights: 0, done: 1 }).reason), 'and it says the ledger nights were not re-found');
+    eq(nothingNewExit({ captures: 4, nights: 0, done: 1 }).code === 1, 'captures that index into no night are still a run that measured nothing');
+    eq(nothingNewExit({ captures: 4, nights: 2, done: 2 }).code === 0, 'a walk that re-found its nights is a quiet day, exit 0');
+    eq(nothingNewExit({ captures: 0, nights: 0, done: 0 }).reason === null, 'no ledger row keeps the existing no-paired-night path');
+
+    /* Shrike 747 F1: the population is the ACC captures, not every walked file. */
+    const walked = [{ name: 'readme.txt' }, { name: 'Polar_H10_TEST_20260721220000_ACC.txt' }];
+    eq(captureEntries(walked).length === 1 && captureEntries(walked)[0].name.endsWith('_ACC.txt'), 'the population counts 1 ACC capture of 2 walked files');
+
     // streams that never overlap are REFUSED, not given a window
     const nH = [{ path: write('nh.txt', span('2026-07-21T22:00:00.000', '2026-07-21T23:00:00.000')), t: nameH }];
     const nV = [{ path: write('nv.txt', span('2026-07-22T05:00:00.000', '2026-07-22T06:00:00.000')), t: nameV }];
@@ -483,7 +526,10 @@ const listCaptureFiles = (root) => {
   readdirSync(String(root));
   unreadableDirs.length = 0;
   srcEntries = walk(String(root), [], unreadableDirs);
-  return srcEntries.map((e) => e.path.slice(String(root).length).replace(/^[/\\]/, ''));
+  /* THE POPULATION IS THE ACC CAPTURES, not every walked file (Shrike 747 F1). A `--src` that holds one
+     `readme.txt` read as a clean population of one file. `stampMs` answers `null` for a name that is not
+     an ACC capture, so a refused stamp (`false`) stays in: it is a capture this run could not read. */
+  return captureEntries(srcEntries).map((e) => e.path.slice(String(root).length).replace(/^[/\\]/, ''));
 };
 const POP = { list: listCaptureFiles, unit: 'files' };
 const popBefore = snapshotEntries(SRC, POP);
@@ -536,24 +582,40 @@ if (bucketed) {
    Each row stamp goes through `CK.parseTimestamp`, as the head and tail probes do (Shrike 449 A1): a
    bare `Date.UTC` on regex slices rolled second 70 or month 13 onto a real instant. A refused row is
    counted on `refusedRows`, never binned. */
+function droppedLine(d) {
+  /* `gridMotion` always writes all three counts. A count that is absent gives no line, never a 0. */
+  if (!d) return null;
+  const n = d.unreadable + d.short + d.noXyz;
+  return n ? `${n} file(s) not gridded (${d.unreadable} unreadable, ${d.short} under ten lines, ${d.noXyz} with no x/y/z column) — the night measures without them` : null;
+}
 function gridMotion(files, t0, t1, fs) {
   const n = Math.floor(((t1 - t0) / 1000) * fs);
   if (n <= 0) return null;
   const sum = new Float64Array(n),
     cnt = new Float64Array(n);
   let refused = 0;
+  /* Every file this reader drops is counted by its reason (Shrike 747 F2). The night still measures
+     over the files that remain, and the row names the absent ones. */
+  const dropped = { unreadable: 0, short: 0, noXyz: 0 };
   for (const { path } of files) {
     let txt;
     try {
       txt = readFileSync(path, 'utf8');
     } catch {
+      dropped.unreadable++;
       continue;
     }
     const lines = txt.split('\n');
-    if (lines.length < 10) continue;
+    if (lines.length < 10) {
+      dropped.short++;
+      continue;
+    }
     const head = lines[0].split(';').map((s) => s.trim().toLowerCase());
     const ix = ['x', 'y', 'z'].map((c) => head.findIndex((h) => h.startsWith(c)));
-    if (ix.some((v) => v < 0)) continue;
+    if (ix.some((v) => v < 0)) {
+      dropped.noXyz++;
+      continue;
+    }
     let px = null,
       py = 0,
       pz = 0;
@@ -587,6 +649,7 @@ function gridMotion(files, t0, t1, fs) {
   const out = new Float64Array(n);
   for (let i = 0; i < n; i++) out[i] = cnt[i] ? Math.log1p(sum[i] / cnt[i]) : NaN;
   out.refusedRows = refused;
+  out.droppedFiles = dropped;
   return out;
 }
 
@@ -612,7 +675,7 @@ const population = populationVerdict(popBefore, snapshotEntries(SRC, POP), {
   evidence: ['tools/wearable-sync.mjs']
 });
 console.log(
-  `population: ${population.population.checked} file(s) walked under ${SRC}` +
+  `population: ${population.population.checked} ACC capture file(s) of ${srcEntries.length} file(s) walked under ${SRC}` +
     (unreadableDirs.length ? `, ${unreadableDirs.length} subdirectory/ies unreadable (${unreadableDirs.slice(0, 3).join('; ')})` : '') +
     `; ${Object.keys(index).length} night(s) carry an ACC stamp and ${keys.length} are measured here.`
 );
@@ -628,9 +691,14 @@ if (!keys.length) {
   /* "Nothing left to do" is SUCCESS, not failure. On a daily timer the second run
      of the day has nothing new, and exiting non-zero there would cry wolf every
      day until the alert is ignored — which is how a real failure gets missed. */
-  if (done.size) {
+  const quiet = nothingNewExit({ captures: population.population.checked, nights: Object.keys(index).length, done: done.size });
+  if (quiet.code === 0) {
     console.log(`nothing new — all ${done.size} night(s) already measured in ${JSON_OUT}`);
     process.exit(0);
+  }
+  if (quiet.reason) {
+    console.error(`wearable-sync: ${quiet.reason}`);
+    process.exit(quiet.code);
   }
   console.error(`wearable-sync: no night under ${SRC} has BOTH an H10 and a Verity ACC file`);
   process.exit(1);
@@ -664,6 +732,13 @@ for (const k of keys) {
     console.log(`${k}  — could not grid one of the streams`);
     continue;
   }
+  for (const [side, G] of [
+    ['H10', A],
+    ['Verity', B]
+  ]) {
+    const line = droppedLine(G.droppedFiles);
+    if (line) console.log(`${k}  — ${side}: ${line}`);
+  }
   if (A.refusedRows || B.refusedRows) console.log(`${k}  — ${A.refusedRows} H10 and ${B.refusedRows} Verity row(s) carry a stamp the clock refuses; they are not binned`);
   const r = DSP.alignEnvelopes(A, B, FS_HZ, { windowSec: WIN, hopSec: HOP, maxLagSec: MAXLAG, nullIters: 20 });
   const span = (Math.min(A.length, B.length) / FS_HZ / 3600).toFixed(2);
@@ -675,6 +750,7 @@ for (const k of keys) {
     anchor: { t0, onRow: w.onRow, onName: w.onName },
     window: { t0, t1, endOn: w.endOn, hours: +((t1 - t0) / 3600000).toFixed(2) },
     refusedRows: { H10: A.refusedRows, VER: B.refusedRows },
+    droppedFiles: { H10: A.droppedFiles, VER: B.droppedFiles },
     ...r
   };
   delete row.windows; // the per-window detail is for --json, not the console

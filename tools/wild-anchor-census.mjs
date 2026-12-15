@@ -359,7 +359,7 @@ export function censusPopulation(rows, bound, nights = null) {
       `${flagged.length} of ${checked.length} measured stream(s) carry an anchor step at or over the ` +
       `recording's own span, which no continuous recording can do; the spine's own checks already ` +
       `refused ${flagged.length - accepted.length} of them and accepted ${accepted.length}`;
-  } else if (nights && (nights.droppedByLimit || nights.droppedBySelection)) {
+  } else if (nights && (nights.droppedByLimit || nights.droppedBySelection || nights.unexaminedDirs)) {
     /* 🔴 A NARROWED WALK DOES NOT PASS OVER THE CORPUS (report 481.3). The streams it did measure
        carry no impossible step, which is what SHORTFALL says: the probe examined part of the
        population and found nothing wrong THERE. */
@@ -367,7 +367,14 @@ export function censusPopulation(rows, bound, nights = null) {
     const why = [];
     if (nights.droppedBySelection) why.push(`${nights.droppedBySelection} night(s) dropped by --night ${nights.night}`);
     if (nights.droppedByLimit) why.push(`${nights.droppedByLimit} night(s) dropped by --limit ${nights.limit}`);
+    if (nights.unexaminedDirs) why.push(`${nights.unexaminedDirs} director(ies) the walk could not examine`);
     reason = `no impossible step among the ${checked.length} measured stream(s), over ${nights.walked} of ${nights.found} night folder(s): ${why.join(' and ')}`;
+  } else if (!axisOk.length) {
+    /* A REFUSED AXIS IS NOT A MEASURED STREAM FOR THE PASS (Shrike 748 F1). The step ratio still holds
+       on a refused axis, so no step is impossible here. But the spine accepted no axis, so the run
+       says nothing about the streams the spine would use. */
+    status = 'SHORTFALL';
+    reason = `no impossible step among the ${checked.length} measured stream(s), but the spine refused the axis of every one of them, so no accepted axis was examined`;
   } else {
     status = 'PASS';
   }
@@ -416,6 +423,8 @@ export function censusVerdict(rows, roots, bound, commit, nights = null) {
             nightsWalked: p.nights ? p.nights.walked : null,
             nightsDroppedBySelection: p.nights ? p.nights.droppedBySelection : null,
             nightsDroppedByLimit: p.nights ? p.nights.droppedByLimit : null,
+            unexaminedDirs: p.nights && Number.isInteger(p.nights.unexaminedDirs) ? p.nights.unexaminedDirs : null,
+            mirroredStreams: rows.filter((r) => r.mirror === true).length,
             unparsableRows: p.unparsableRows,
             shortRows: p.shortRows,
             streamsWithDroppedRows: p.streamsWithDroppedRows,
@@ -486,8 +495,11 @@ export function runCensus(roots, opts = {}) {
   let nights = [];
   let found = 0;
   let deselected = 0;
-  for (const root of roots) {
+  for (const [ri, root] of roots.entries()) {
     const w = walkNights(root, opts);
+    /* TWO ROOTS BOTH LABEL THEIR TOP NIGHTS `.` (Shrike 748 S2), so the group split read one group of
+       two streams for one capture under two roots. With more than one root the label names its root. */
+    if (roots.length > 1) for (const n of w.nights) n.group = `root${ri + 1}:${n.group}`;
     nights = nights.concat(w.nights);
     found += w.found;
     deselected += w.deselected.length;
@@ -505,12 +517,27 @@ export function runCensus(roots, opts = {}) {
     droppedBySelection: deselected,
     droppedByLimit: selected - nights.length,
     limit: opts.limit || null,
-    night: opts.night || null
+    night: opts.night || null,
+    /* THE DIRECTORIES THE WALK DID NOT EXAMINE ride the census (Shrike 748 S3). They reached stderr
+       only, and a run that could not read part of its corpus published PASS. A directory that holds
+       no directory at all was read, so it is not counted here. */
+    unexaminedDirs: skipped.filter((d) => d.reason !== 'holds no directory at all').length
   };
+  /* ONE CAPTURE IS COUNTED ONCE (Shrike 748 S2). The archive mirrors the live tree, so one recording
+     can sit under two groups or two roots. The first copy is measured. A later copy keeps its row, so
+     the group split still shows the mirror, and it leaves the measured population by name. The
+     identity is the file name's own fields: night, device, start stamp and stream. */
+  const seen = new Set();
   for (const night of nights) {
     for (const s of nightStreams(night, skipped)) {
-      const a = streamAnchors(s.path, spine.clock.parseTimestamp, opts);
       const key = { night: s.night, group: s.group, device: s.device, stream: s.stream };
+      const identity = `${s.night}|${s.device}|${s.stamp}|${s.stream}`;
+      if (seen.has(identity)) {
+        rows.push({ ...key, measured: false, mirror: true, reason: 'a mirror of a stream already read under another group or root' });
+        continue;
+      }
+      seen.add(identity);
+      const a = streamAnchors(s.path, spine.clock.parseTimestamp, opts);
       if (!a.ok) {
         rows.push({ ...key, measured: false, reason: a.reason });
         continue;
@@ -702,6 +729,55 @@ function selftest() {
   eq('CONTROL · an untruncated run drops no night', [whole.nightCensus.walked, whole.nightCensus.droppedByLimit, whole.nightCensus.droppedBySelection], [3, 0, 0]);
   rmSync(wRoot, { recursive: true, force: true });
 
+  /* Shrike 748 S2: one capture under two roots counts once, and the split names both roots. */
+  const mA = mkdtempSync(join(tmpdir(), 'wildmirA-'));
+  const mB = mkdtempSync(join(tmpdir(), 'wildmirB-'));
+  for (const r of [mA, mB]) {
+    mkdirSync(join(r, '2026-08-15'));
+    writeFileSync(join(r, '2026-08-15', 'Polar_H10_TEST_20260815024240_ACC.txt'), 'Phone timestamp;X [mg]\n');
+  }
+  const mir = runCensus([mA, mB], { spine });
+  eq(
+    'S2 · the second copy is a mirror, not a second stream',
+    mir.rows.map((r) => [r.group, r.mirror === true]),
+    [
+      ['root1:.', false],
+      ['root2:.', true]
+    ]
+  );
+  const vMir = censusVerdict(mir.rows, [mA, mB], 1, 'deadbeef', mir.nightCensus);
+  eq('S2 · the verdict counts the mirror', [vMir.population.eligible, vMir.population.checked], [2, 0]);
+  eq(
+    'CONTROL · one root keeps its bare group label',
+    runCensus([mA], { spine }).rows.map((r) => r.group),
+    ['.']
+  );
+
+  /* Shrike 748 S3: a directory the walk could not read holds the headline back from PASS. */
+  const popSkip = censusPopulation([row({ ...cleanM })], 1, { ...nightsFull, unexaminedDirs: 1 });
+  eq('S3 · an unexamined directory reads SHORTFALL and names it', [popSkip.status, /1 director\(ies\) the walk could not examine/.test(popSkip.reason)], ['SHORTFALL', true]);
+  eq('CONTROL · no unexamined directory keeps the PASS', censusPopulation([row({ ...cleanM })], 1, { ...nightsFull, unexaminedDirs: 0 }).status, 'PASS');
+  const vSkip = censusVerdict([row({ ...cleanM })], ['/r'], 1, 'deadbeef', { ...nightsFull, unexaminedDirs: 1 });
+  eq('S3 · the count rides the verdict', [vSkip.status, vSkip.result.unexaminedDirs], ['SHORTFALL', 1]);
+  const emptyDir = mkdtempSync(join(tmpdir(), 'wildempty-'));
+  mkdirSync(join(emptyDir, 'notes'));
+  eq('CONTROL · a directory that holds nothing is read, not unexamined', runCensus([emptyDir], { spine }).nightCensus.unexaminedDirs, 0);
+  mkdirSync(join(emptyDir, 'a', 'b', 'c', 'd'), { recursive: true });
+  eq('S3 · a directory below the walk depth is unexamined', runCensus([emptyDir], { spine }).nightCensus.unexaminedDirs, 1);
+  for (const r of [mA, mB, emptyDir]) rmSync(r, { recursive: true, force: true });
+
+  /* Shrike 748 F1: every axis refused is not a PASS. */
+  const refusedRow = row({ ...cleanM, axisOk: false, axisReason: 'planted refusal', flaggedAndAccepted: false });
+  const popRef = censusPopulation([refusedRow, refusedRow], 1, nightsFull);
+  eq('F1 · two measured streams with refused axes read SHORTFALL', [popRef.status, popRef.axisAccepted, popRef.axisRefused], ['SHORTFALL', 0, 2]);
+  eq('CONTROL · one accepted axis keeps the PASS', censusPopulation([refusedRow, row({ ...cleanM })], 1, nightsFull).status, 'PASS');
+
+  /* Shrike 748 F2: a limit that is not a positive integer refuses. */
+  eq('F2 · --limit 0 refuses', parseLimit('0').ok, false);
+  eq('F2 · --limit abc refuses', parseLimit('abc').ok, false);
+  eq('F2 · --limit 2.5 refuses', parseLimit('2.5').ok, false);
+  eq('CONTROL · --limit 3 binds 3, and no flag binds nothing', [parseLimit('3').value, parseLimit(null).value], [3, null]);
+
   console.log(`\n  ${fail ? `${fail} FAILED` : `SELFTEST=PASS (${pass}/${pass})`}`);
   return fail ? 1 : 0;
 }
@@ -722,6 +798,14 @@ function opt(n, dflt = null) {
    1 means it looked and the criterion failed). An EMPTY corpus root reaches this line, because an
    ABSENT one refuses earlier on the search. `tools/oxy-hr-bias.mjs` already carries this rule in its
    own ledger note. PURE, so the mapping is assertable without a corpus. */
+/* `--limit` IS A DECLARED BUDGET (Shrike 748 F2). `--limit 0` and `--limit abc` used to bind nothing
+   and report `limit: null`, so the run read the whole corpus and said that it declared no limit. */
+export function parseLimit(raw) {
+  if (raw === null || raw === undefined) return { ok: true, value: null };
+  const n = Number(raw);
+  if (!Number.isInteger(n) || n < 1) return { ok: false, reason: `--limit ${JSON.stringify(String(raw))} is not a positive integer` };
+  return { ok: true, value: n };
+}
 export function censusExitCode(status) {
   if (status === 'FAIL') return 1;
   if (status === 'NOT_RUN') return 2;
@@ -746,10 +830,15 @@ if (isCliEntry(import.meta.url)) {
     console.error(formatCorpusSearch(search));
     process.exit(2);
   }
+  const lim = parseLimit(opt('--limit'));
+  if (!lim.ok) {
+    console.error(`wild-anchor-census: ${lim.reason}`);
+    process.exit(2);
+  }
   const res = runCensus(roots, {
     spine,
     night: opt('--night'),
-    limit: opt('--limit') ? Number(opt('--limit')) : null,
+    limit: lim.value,
     step: opt('--step') ? Number(opt('--step')) : ANCHOR_STEP
   });
   const pop = censusPopulation(res.rows, res.bound, res.nightCensus);
