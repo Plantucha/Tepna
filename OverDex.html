@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="22e845fb7bb6" data-compute-hash="020ad9ac37bb"><head>
+<html lang="en" data-manifest-hash="5859858945c0" data-compute-hash="ef2f7b97df20"><head>
 <!--
   OverDex.html — Tepna
   Copyright 2026 Michal Planicka
@@ -20,7 +20,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-+ZlBLLIjx7RVmm9oKaUShGwdjCebsXWR8LCpWKFpKZs=' 'sha256-/VJg0iL4BTIOQo1MBGNaCyjASkthShp7aMZCanB9k3A=' 'sha256-2+7LrAgqBlxaGe/MvP2QQzanC2V04tCSLzul6bPqE5I=' 'sha256-31qq8dKGITwX6wbjB4rb7vs/6PfvLlgE6mPm9dNMuYE=' 'sha256-3NW+eLW4psJlC9Wyk27mgUNxiCtbVWZbNw3hq2jFh5Y=' 'sha256-45IZNhthqEYuwfu8VKrZM827nLilOhkLXpKeCdhUp2c=' 'sha256-4dUGyMiZVkRtg6/AHU8KBtVB8zvHWy8K10WfwqiHGbY=' 'sha256-4iPsVEMd0ZxvmbkkZGENGunNDu5pVwXMcBr7CefwDaY=' 'sha256-60R3fY/n8bVjVQTMtuswDKCHk9P5wYPkwUUsDeuNFxY=' 'sha256-6OIlyyHr69Qe/mC21IlDgseIgGXAK1PQuf0ZROFGNZg=' 'sha256-7eOLTKNARcrK1ojdj7BPu3j1pK2izwr2edFoF+tS7Pk=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-8YglDqG1AArPzY1hlbSmVA5PjplwJcrlbgMx6tR85MM=' 'sha256-8Z3ATe9a+7f0pvB12sdr3Gd4mjs7+rbhr7PbAPsTKZo=' 'sha256-A11RLp5JiJ9VFNjUsDoY01Y3XMFAgeFm/1B/ZiDy5zM=' 'sha256-AD3FPEnNbPrelMQNPFm3CuL/hTQRCaoke4RbMAlDc6o=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-FmQG5rH/4/Ng1cQg1DRo/+6Xk1rX2bKZ4DfwcE1kPek=' 'sha256-G73E908mGzZSzGnycAfYtgzAkAHMoWN+0fdZLpQ+vSE=' 'sha256-I5JR8wNMLF48b5lLxypWImTvV74zgLrr1JAiwDbIYdg=' 'sha256-IkoMy5gaSZB78svoNIZIL2ktLgpZKVC/niY+oBHTILk=' 'sha256-K5FreR/1Ce5iCQc2Ugq9iH01YvwD80DyX1hOrlzIoCc=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Lw3hx8XH4ERubGcyW3RrHWvRoHSXf8qmD1zmFroSFh4=' 'sha256-LzfQq0cyGGoEBsj9VnTrBXhe+GvTr8mYDuHu43H4cMk=' 'sha256-NHGXfs1PJPrwErl+0NgAukWM50xt6EQ7WGJk2uSZn0s=' 'sha256-S5xSqmVduoYuEwZIAZXyBV9sQIOsgE7OFi1HEcUXrz0=' 'sha256-Ty5sbmjrYDif1HD/obwEp7p6XtZVUcgPeg5bshSHXHk=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-UcAiQCGjQZaoEEl6bRhmxl0CmXi3roDjeq+Z8nofK/A=' 'sha256-VPLmbXRWx0tuTXmvLND4BCLRWPvBtel33EATR8PrCLk=' 'sha256-Vw+keQVH2mftoqR/Qq5Qp0jN4YTpRnHVT46QCICi3/o=' 'sha256-XYx/BU84rglS/xEz6LNaWctrDjpSHK4L4jXyWNHeY+c=' 'sha256-biiHe0emfmUwcQd5Pyue/Fau47ELBDIFcEj5LYEobr8=' 'sha256-e8170odGJFoMGeKcTjWRUs5iHkAOyFMpt6z2GWfyQ/w=' 'sha256-eXotCo/mx8zeJj3Vtf19Fx0PDu7pZNvsRoPlwIOSwrE=' 'sha256-f6vWRhwAC59J5uZXkM1B4ZSPcknzeRrBPGQn5eX2qSM=' 'sha256-hXojRWhrR5VCe7U9e/JAHX4fDSXjwbbv/CICNRMSNKU=' 'sha256-jafAQTEGAaCmcUMfx3FEaSxsjFToh/0NPMCvJCXZRQg=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-kNfsrD7pPGGYnK78rgGMyIPE9KcgfIY1AabNhN2/BTk=' 'sha256-lj6RlamF+C+WLBPWt5mCKwigf+cxRkY7UgGTircbNQo=' 'sha256-myKAorMEjU3reKGiR37Bw1XXL9TORRX2ro+hM/VAZVY=' 'sha256-nwtMRXaxKgJHYGO9p/U/HZTa/A5xVBaznCeJ80ZH2rE=' 'sha256-oXE1mMweKqxud9x1EhispRYth47x2sGgD8ROL2A11R8=' 'sha256-pAHB5y5Ayw/9ZxhcPou24Zc4PD02oxioHjIo8s7BiJE=' 'sha256-q5GJLlDxZx1ls779jIdfHXfaehbeTpAda+57VLFGp1w=' 'sha256-s4iE6mrfTaFV2WeqwbmOhj3TOrYbJiNhF0ZZ9JsPcPQ=' 'sha256-siuGyTbzmwoBV3OA0SQ5qDCENPq6Bk+LHHvG4MxauiA=' 'sha256-vF+vpMQoNRQWcdgXhwbznCHKF3UqXw+Oqe5Ptn3xYb4=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ=' 'sha256-xAEpbwn8xdwr5fnkm+D3Uiz0nIk2JSCYYQuAv20J3kM=' 'sha256-z9OjHF6Ppt7iIsMfxZSWc3WdPQ1vU4HezDbd1ODkkSM='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-+ZlBLLIjx7RVmm9oKaUShGwdjCebsXWR8LCpWKFpKZs=' 'sha256-/5js0a+/f5T24SeFo9YhAr0flRTF+/e+HRvMDFMY690=' 'sha256-/VJg0iL4BTIOQo1MBGNaCyjASkthShp7aMZCanB9k3A=' 'sha256-2+7LrAgqBlxaGe/MvP2QQzanC2V04tCSLzul6bPqE5I=' 'sha256-3NW+eLW4psJlC9Wyk27mgUNxiCtbVWZbNw3hq2jFh5Y=' 'sha256-45IZNhthqEYuwfu8VKrZM827nLilOhkLXpKeCdhUp2c=' 'sha256-4dUGyMiZVkRtg6/AHU8KBtVB8zvHWy8K10WfwqiHGbY=' 'sha256-4iPsVEMd0ZxvmbkkZGENGunNDu5pVwXMcBr7CefwDaY=' 'sha256-60R3fY/n8bVjVQTMtuswDKCHk9P5wYPkwUUsDeuNFxY=' 'sha256-6OIlyyHr69Qe/mC21IlDgseIgGXAK1PQuf0ZROFGNZg=' 'sha256-7eOLTKNARcrK1ojdj7BPu3j1pK2izwr2edFoF+tS7Pk=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-8Z3ATe9a+7f0pvB12sdr3Gd4mjs7+rbhr7PbAPsTKZo=' 'sha256-AD3FPEnNbPrelMQNPFm3CuL/hTQRCaoke4RbMAlDc6o=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-B4+TSPtldCcuKazr3rG84DwnG8eLYrgt476Lzo/CWnQ=' 'sha256-FDdxSKCvTxPrdo7cIHwmlEEkISbncd0qlfhpj6FrQlU=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-FmQG5rH/4/Ng1cQg1DRo/+6Xk1rX2bKZ4DfwcE1kPek=' 'sha256-G73E908mGzZSzGnycAfYtgzAkAHMoWN+0fdZLpQ+vSE=' 'sha256-IF5hIovyksgvyA5bkHai7Pnjb2Z+8l41i/qwhB8Z1KQ=' 'sha256-IkoMy5gaSZB78svoNIZIL2ktLgpZKVC/niY+oBHTILk=' 'sha256-K5FreR/1Ce5iCQc2Ugq9iH01YvwD80DyX1hOrlzIoCc=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Lw3hx8XH4ERubGcyW3RrHWvRoHSXf8qmD1zmFroSFh4=' 'sha256-NHGXfs1PJPrwErl+0NgAukWM50xt6EQ7WGJk2uSZn0s=' 'sha256-RtwIuOfE3He0x+qDs/v/Aimrk8nnTbtLLKZNV4Yt6ko=' 'sha256-S5xSqmVduoYuEwZIAZXyBV9sQIOsgE7OFi1HEcUXrz0=' 'sha256-Ty5sbmjrYDif1HD/obwEp7p6XtZVUcgPeg5bshSHXHk=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-UcAiQCGjQZaoEEl6bRhmxl0CmXi3roDjeq+Z8nofK/A=' 'sha256-VPLmbXRWx0tuTXmvLND4BCLRWPvBtel33EATR8PrCLk=' 'sha256-Vw+keQVH2mftoqR/Qq5Qp0jN4YTpRnHVT46QCICi3/o=' 'sha256-XYx/BU84rglS/xEz6LNaWctrDjpSHK4L4jXyWNHeY+c=' 'sha256-biiHe0emfmUwcQd5Pyue/Fau47ELBDIFcEj5LYEobr8=' 'sha256-e8170odGJFoMGeKcTjWRUs5iHkAOyFMpt6z2GWfyQ/w=' 'sha256-eXotCo/mx8zeJj3Vtf19Fx0PDu7pZNvsRoPlwIOSwrE=' 'sha256-f6vWRhwAC59J5uZXkM1B4ZSPcknzeRrBPGQn5eX2qSM=' 'sha256-hXojRWhrR5VCe7U9e/JAHX4fDSXjwbbv/CICNRMSNKU=' 'sha256-jafAQTEGAaCmcUMfx3FEaSxsjFToh/0NPMCvJCXZRQg=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-kNfsrD7pPGGYnK78rgGMyIPE9KcgfIY1AabNhN2/BTk=' 'sha256-myKAorMEjU3reKGiR37Bw1XXL9TORRX2ro+hM/VAZVY=' 'sha256-nwtMRXaxKgJHYGO9p/U/HZTa/A5xVBaznCeJ80ZH2rE=' 'sha256-oW9mtGDZBcr1TXp/ISeJPyv2cLR2LoQFfJRAso5CpkI=' 'sha256-oXE1mMweKqxud9x1EhispRYth47x2sGgD8ROL2A11R8=' 'sha256-pAHB5y5Ayw/9ZxhcPou24Zc4PD02oxioHjIo8s7BiJE=' 'sha256-q5GJLlDxZx1ls779jIdfHXfaehbeTpAda+57VLFGp1w=' 'sha256-s4iE6mrfTaFV2WeqwbmOhj3TOrYbJiNhF0ZZ9JsPcPQ=' 'sha256-siuGyTbzmwoBV3OA0SQ5qDCENPq6Bk+LHHvG4MxauiA=' 'sha256-vF+vpMQoNRQWcdgXhwbznCHKF3UqXw+Oqe5Ptn3xYb4=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ=' 'sha256-xAEpbwn8xdwr5fnkm+D3Uiz0nIk2JSCYYQuAv20J3kM=' 'sha256-z9OjHF6Ppt7iIsMfxZSWc3WdPQ1vU4HezDbd1ODkkSM='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>OverDex — one-drop folder → fused result</title>
 <style data-inline-src="inline:style:0">
@@ -1869,7 +1869,8 @@
     } else if (drawn !== false) {
       src = 'host';
     } else {
-      src = ax.independent === false ? 'device' : 'device+host';
+      // API sweep F230 — an UNMEASURED `independent` may not reach the top tier either.
+      src = ax.independent === false ? 'device' : ax.independent === true ? 'device+host' : 'host';
     }
 
     var independent;
@@ -32017,7 +32018,8 @@ __exports.OxyDex = window.OxyDex;
     let seed = 12345;
     const rnd = () => {
       seed = (Math.imul(seed, 1103515245) + 12345) & 0x7fffffff; // §9.5 — Math.imul: exact mod-2^32 multiply (bare * reached ~2.3e18 > 2^53 → low bits rounded away → entropy collapse at n≥18)
-      return seed / 0x7fffffff;
+      // ∅ API sweep F130 — divide by 2^31, so a state of 0x7fffffff reads just under 1 and never indexes past the end.
+      return seed / 0x80000000;
     };
     for (let b = 0; b < B_iter; b++) {
       const ra = [],
@@ -32579,7 +32581,8 @@ __exports.OxyDex = window.OxyDex;
     let seed = 12345;
     const rnd = () => {
       seed = (Math.imul(seed, 1103515245) + 12345) & 0x7fffffff; // §9.5 — Math.imul: exact mod-2^32 multiply (bare * reached ~2.3e18 > 2^53 → low bits rounded away → entropy collapse at n≥18)
-      return seed / 0x7fffffff;
+      // ∅ API sweep F130 — divide by 2^31, so a state of 0x7fffffff reads just under 1 and never indexes past the end.
+      return seed / 0x80000000;
     };
     for (let b = 0; b < B_iter; b++) {
       const ra = [],
@@ -32907,7 +32910,8 @@ __exports.OxyDex = window.OxyDex;
         nodeVersion: '1.0',
         unit: 'day',
         items: list,
-        t0Of: (r) => (r && isFinite(r.startMs) ? r.startMs : null),
+        // ∅ API sweep F152 — the same number test as `_sortKey`, so both paths date the same items.
+        t0Of: (r) => (r && typeof r.startMs === 'number' && isFinite(r.startMs) ? r.startMs : null),
         /* GXC-1 F1 · the day's share of the full calendar day, 0..1. `null` when `perDay`
            could not measure the cadence, which the envelope reads as UNMEASURED. */
         weightOf: (r) => {
@@ -33160,7 +33164,8 @@ __exports.OxyDex = window.OxyDex;
     let seed = 12345;
     const rnd = () => {
       seed = (Math.imul(seed, 1103515245) + 12345) & 0x7fffffff; // §9.5 — Math.imul: exact mod-2^32 multiply (bare * reached ~2.3e18 > 2^53 → low bits rounded away → entropy collapse at n≥18)
-      return seed / 0x7fffffff;
+      // ∅ API sweep F130 — divide by 2^31, so a state of 0x7fffffff reads just under 1 and never indexes past the end.
+      return seed / 0x80000000;
     };
     for (let b = 0; b < B_iter; b++) {
       const ra = [],
@@ -33396,7 +33401,8 @@ __exports.OxyDex = window.OxyDex;
   // The item stamp — the envelope's own floating wall-clock t0. null when the session carried no
   // readable stamp, which the engine drops rather than placing at the epoch.
   function _t0(e) {
-    return e && e.recording && isFinite(e.recording.startEpochMs) ? e.recording.startEpochMs : null;
+    // ∅ API sweep F134 — the global `isFinite` coerces '', [] and true into a stamp. A stamp is a number.
+    return e && e.recording && typeof e.recording.startEpochMs === 'number' && isFinite(e.recording.startEpochMs) ? e.recording.startEpochMs : null;
   }
   /* §∅ A SESSION WITH NO STAMP IS NOT AT THE EPOCH. `_t0` answers null for a session whose envelope
      carries no readable `startEpochMs`, and the legacy fallback's comparator mapped that null to 0 for
@@ -34820,9 +34826,11 @@ __exports.OxyDex = window.OxyDex;
       // when recording began — so it is passed through UNADJUSTED (factor 1.0) rather than graded
       // as an "evening" reading. Applying the point-sample factor here is what put one 01:06 night
       // 12.7 % away from 27 otherwise-identical evening-start nights. See _hrvIsAllNight.
-      const mHour = r._date instanceof Date ? r._date.getUTCHours() : 8;
-      const circAdj = _hrvIsAllNight(r) ? 1.0 : mHour < 10 ? 1.08 : mHour > 16 ? 0.95 : 1.0;
-      r.d_rmssd_circ = _all(r._rmssd) ? r._rmssd / circAdj : NaN;
+      // API sweep F215 — a point sample with no stamp has no hour. A default of 08:00 graded it as a
+      // morning reading; the factor is then absent, and the adjusted value with it.
+      const mHour = r._date instanceof Date ? r._date.getUTCHours() : null;
+      const circAdj = _hrvIsAllNight(r) ? 1.0 : mHour == null ? null : mHour < 10 ? 1.08 : mHour > 16 ? 0.95 : 1.0;
+      r.d_rmssd_circ = circAdj != null && _all(r._rmssd) ? r._rmssd / circAdj : NaN;
       r.d_all_night = _hrvIsAllNight(r); // consumers (view filter, band gating) read THIS, not the hour
 
       // ── NN50 estimate ──
@@ -71304,10 +71312,12 @@ __exports.ECGDex = window.ECGDex;
          (an array built by a caller) carries no counters, and that is `null`, never a zero: a zero would
          claim "nothing was dropped" about rows nobody counted (Tern batch 51, C3). */
       ingest: {
-        acc: _mdIngestCounts(input.acc),
-        gyro: _mdIngestCounts(input.gyro),
-        mag: _mdIngestCounts(input.mag),
-        chestAcc: _mdIngestCounts(input.chestAcc)
+        /* API sweep F183 — the counts ride on the PARSED rows. The raw input is text or an array
+           that never carries `_implausibleDropped`, so every stream read null here. */
+        acc: _mdIngestCounts(acc),
+        gyro: _mdIngestCounts(gyro),
+        mag: _mdIngestCounts(mag),
+        chestAcc: _mdIngestCounts(chest)
       },
       position: position,
       activity: activity,
