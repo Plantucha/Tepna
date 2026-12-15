@@ -1328,3 +1328,15 @@ def test_every_adapter_pool_reason_still_points_at_its_own_module():
     """
     for k in ADAPTER_POOL_FUNCS:
         assert "adapter_pool" in find_unwired.ALLOW_FUNCS[k], k
+
+
+def test_check_mode_REFUSES_a_tree_with_no_module_to_scan(tmp_path, monkeypatch, capsys):
+    """A tree with no scannable module gives every scan an empty population, so the sum is 0 by
+    construction. That is no verdict, and `--check` must exit 2, never 0 with "0 unexplained". A tree
+    with monitor.html alone still feeds the JS scan, so the test for that case stays green."""
+    root = _tree(tmp_path, {"probe_only.py": "def p():\n    return 1\n"})
+    monkeypatch.setattr(find_unwired, "HERE", root)
+    assert find_unwired.main(["--check"]) == 2
+    out = capsys.readouterr().out
+    assert "\n✖ 0 findings examined — the scans saw no population, so this run gives no verdict" in out
+    assert "✓ 0 unexplained" not in out
