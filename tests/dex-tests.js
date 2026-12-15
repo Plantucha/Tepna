@@ -36106,7 +36106,7 @@
       );
       T.ok(
         '…the matcher exists and is called post-load for every night',
-        /function\s+_o2AttachAcqEvidence\s*\(\s*night\s*,\s*bag\s*\)/.test(dsp) && /_o2AttachAcqEvidence\(_n,/.test(dsp),
+        /function\s+_o2AttachAcqEvidence\s*\(\s*night\s*,\s*bag\s*\)/.test(dsp) && /_o2AttachAcqEvidence\(allNights\[_k\], _acqBag\)/.test(dsp), // API sweep F001: the call left the ring-clock branch
         'the acq matcher is missing or not called in the drop-batch loop'
       );
       T.ok(
@@ -89194,7 +89194,9 @@
          0 labelled "Low (intra-night)". It now refuses, like every sibling above it. */
       T.eq('B.computeHRNoctDip(1,1) → refuses, like its siblings', JSON.stringify(out), 'null');
       out = B.computeMotionProfile(0);
-      T.eq('B.computeMotionProfile(0) → "0"', JSON.stringify(out.arousalIndex), '0');
+      /* RECONCILED (API sweep F010) — no window read a motion cell, so no arousal index exists. The
+         leg compares with === so a NaN from a `>= 0` mutant still reds; JSON prints both as null. */
+      T.eq('B.computeMotionProfile(0) → arousalIndex is null', JSON.stringify(out.arousalIndex === null), 'true');
       out = B.oxyDesatConf(null);
       // ⚠ RECONCILED (ABSENCE-SURVEY d488d9d484e2) — this pinned 0.45, the confidence of a real shallow dip, for no event at all
       T.eq('B.oxyDesatConf(null) → null (no depth, no confidence)', JSON.stringify(out), 'null');
