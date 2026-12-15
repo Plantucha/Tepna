@@ -302,7 +302,8 @@ def _renumbered_env(monkeypatch, on_helper=None):
 
     monkeypatch.setattr(link_rssi, "_run", fake_run)
     monkeypatch.setattr(link_rssi, "sysfs_hci", lambda *a, **k: {})
-    monkeypatch.setattr(link_rssi.os.path, "exists", lambda p: True)
+    # Only the helper's own path exists, so a guard that looks anywhere else refuses every poll.
+    monkeypatch.setattr(link_rssi.os.path, "exists", lambda p: p == link_rssi._HELPER)
     monkeypatch.setattr(link_rssi, "_MODE", None)
     monkeypatch.setattr(link_rssi, "_HCI_CACHE", {"00:01:95:CC:53:02": "hci0"})
     return tried
@@ -333,3 +334,24 @@ def test_an_unpinned_adapter_drops_its_cached_index_too(monkeypatch):
     assert _run(link_rssi.read_rssi(None, "AA:BB:CC:DD:EE:01")) is None
     assert link_rssi._HCI_CACHE == {}
     assert _run(link_rssi.read_rssi(None, "AA:BB:CC:DD:EE:01")) == -60
+
+
+def test_the_mode_that_answered_is_kept_and_tried_FIRST_on_the_next_poll(monkeypatch):
+    """Only the sudo path answers. The first poll tries direct, then sudo; the second asks sudo alone."""
+    tried = []
+
+    async def sudo_only(cmd, timeout=4.0):
+        tried.append(cmd[0])
+        return "RSSI return value: -61" if cmd[0] == "sudo" else None
+
+    async def hci2(adapter_mac):
+        return "hci2"
+
+    monkeypatch.setattr(link_rssi, "_run", sudo_only)
+    monkeypatch.setattr(link_rssi, "resolve_hci", hci2)
+    monkeypatch.setattr(link_rssi.os.path, "exists", lambda p: p == link_rssi._HELPER)
+    monkeypatch.setattr(link_rssi, "_MODE", None)
+    assert _run(link_rssi.read_rssi(None, "AA:BB:CC:DD:EE:01")) == -61
+    assert tried == [link_rssi._HELPER, "sudo"] and link_rssi._MODE == "sudo"
+    assert _run(link_rssi.read_rssi(None, "AA:BB:CC:DD:EE:01")) == -61
+    assert tried[2:] == ["sudo"], "the remembered mode goes first, so one subprocess answers"
