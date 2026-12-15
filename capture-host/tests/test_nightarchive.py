@@ -830,8 +830,22 @@ def test_the_box_derived_names_are_the_writers_own_constants():
         adapter_hci.VERDICT_NAME,
         cpap_inventory_adapter.JOURNAL_NAME,
         nightarchive._MARKER,
+        loss_audit.STALLS_FILE,
     }
     assert nightarchive._BOX_DERIVED == writers_say
+
+
+def test_stalled_protection_ignores_a_stall_row_a_daytime_restart_files(tmp_path):
+    """MEASURED on the capture box 2026-12-15: the 13:05 deploy restart stalled the loop for 519 ms, and
+    the sampler filed that row into the 2026-12-14 folder. At 13:10 the box alerted "a finished night
+    is held open", data quiet 8.3 h. diskguard already read STALLS.jsonl as no activity."""
+    cap = str(tmp_path / "captures")
+    now = 100_000.0
+    d = _night(cap, "2026-12-14", {_DEV: "x", "STALLS.jsonl": "{}"})
+    _touch(os.path.join(d, _DEV), now - 8.3 * 3600)
+    _touch(os.path.join(d, "STALLS.jsonl"), now - 299)
+    assert _stalled(cap, 600.0, _now=lambda: now) == []
+    assert diskguard.NOT_ACTIVITY <= nightarchive._BOX_DERIVED
 
 
 def test_stalled_protection_skips_a_night_with_no_device_data_and_an_unreadable_one(tmp_path):
