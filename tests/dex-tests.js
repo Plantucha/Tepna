@@ -85701,7 +85701,10 @@
           T.eq(N + '…and p is 1, never a significance', flat.p, 1);
           T.eq(N + '…and the label is stable', flat.trendLabel, 'stable');
           T.eq(N + '…and the index slope is 0', flat.slope, 0);
-          T.eq(N + '…and r² is 0, never a perfect fit', flat.r2, 0);
+          /* RECONCILED (API sweep F066) — CPAPDex answers null: a series with no variance has no R².
+             The other clones still publish 0 until their own rows land; either way never a perfect fit. */
+          if (c.name === 'CPAPDex') T.eq(N + '…and r² is null, never a perfect fit', flat.r2, null);
+          else T.eq(N + '…and r² is 0, never a perfect fit', flat.r2, 0);
 
           /* B · THE MANN–KENDALL VARIANCE IS `2n + 5`. Eight rising values give p 0.001. The
            survivor replaced the term with `2n + 3`, which understates the variance and makes a
