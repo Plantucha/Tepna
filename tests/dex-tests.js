@@ -172441,6 +172441,46 @@
       T.eq('F053 · a channel with no valid sample keeps a measured 0 (control)', dead && dead.coverage, 0);
     });
 
+    /* ∅ API sweep B13 (item 1104, F065-F068) — the comparator refuses two rates, and the trend block
+       keeps an absent R², S and direction comparison null. */
+    group('CPAPDex ∅ — two header rates refuse, and an absent fit stays null (API sweep B13)', 'cpapdex-cross · compareChannel · crossNight', function (T) {
+      var CX = env.CPAPCross;
+      if (!CX || typeof CX.compareChannel !== 'function') {
+        T.skip('env.CPAPCross.compareChannel available', 'cpapdex-cross not wired in this lane');
+        return;
+      }
+      var V = [];
+      for (var i = 0; i < 2500; i++) V.push(Math.sin(i / 40));
+      // F065 · two measured rates that differ refuse, and name both rates
+      var two = CX.compareChannel({ t0Ms: 1000000, fs: 55, values: V }, { t0Ms: 1000000, fs: 25, values: V });
+      T.eq('F065 · two different header rates refuse', two.ok, false);
+      T.ok('F065 · and the reason names both rates', /live 55 Hz, SD 25 Hz/.test(two.reason || ''), 'reason=' + two.reason);
+      var same = CX.compareChannel({ t0Ms: 1000000, fs: 25, values: V }, { t0Ms: 1000000, fs: 25, values: V });
+      T.eq('F065 · one shared rate still compares', same.ok, true);
+      // F066 · a constant y series has no R²
+      var flat = CX.ols([0, 1, 2, 3, 4], [52.1, 52.1, 52.1, 52.1, 52.1]);
+      T.eq('F066 · a constant series publishes no R²', flat.r2, null);
+      T.ok('F066 · and its slope stays 0', flat.slope != null && Math.abs(flat.slope) < 1e-9, 'slope=' + flat.slope);
+      var fit = CX.ols([0, 1, 2, 3], [1, 2, 3, 4.5]);
+      T.ok('F066 · a varying series keeps its R²', fit.r2 > 0.9, 'r2=' + fit.r2);
+      // F067 · fewer than three points examine no pair
+      var mk2 = CX.mannKendall([1, 2]);
+      T.eq('F067 · S is null below three points', mk2.S, null);
+      T.eq('F067 · a full series keeps its S', CX.mannKendall([1, 2, 3]).S, 3);
+      // F068 · a two-item series has no tau, so no direction comparison ran
+      var cn = CX.crossNight([
+        { v: 1, x: 0 },
+        { v: 1, x: 1 }
+      ]);
+      T.eq('F068 · an absent tau publishes no disagreement flag', cn.trendDirDisagree, null);
+      var cn5 = CX.crossNight(
+        [1, 2, 3, 4, 5, 6, 7].map(function (v, k) {
+          return { v: v, x: k };
+        })
+      );
+      T.eq('F068 · two estimators that agree read false', cn5.trendDirDisagree, false);
+    });
+
     /* Selection already happened at declaration time (see group() above) — a group that
        was not selected never RAN, so here we only drop its placeholder from the report.
        `totalGroups` stays the full declaration count, so "N of 134" is still honest. */

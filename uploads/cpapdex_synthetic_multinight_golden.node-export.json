@@ -59,8 +59,8 @@
           "slopePerDay": 0,
           "slopePerRecording": null,
           "slopeBasis": "day",
-          "r2": 0,
-          "r2date": 0,
+          "r2": null,
+          "r2date": null,
           "mannKendall": {
             "tau": 0,
             "p": 1
@@ -114,8 +114,8 @@
           "slopePerDay": 0,
           "slopePerRecording": null,
           "slopeBasis": "day",
-          "r2": 0,
-          "r2date": 0,
+          "r2": null,
+          "r2date": null,
           "mannKendall": {
             "tau": 0,
             "p": 1
@@ -169,8 +169,8 @@
           "slopePerDay": 0,
           "slopePerRecording": null,
           "slopeBasis": "day",
-          "r2": 0,
-          "r2date": 0,
+          "r2": null,
+          "r2date": null,
           "mannKendall": {
             "tau": 0,
             "p": 1
@@ -224,8 +224,8 @@
           "slopePerDay": 0,
           "slopePerRecording": null,
           "slopeBasis": "day",
-          "r2": 0,
-          "r2date": 0,
+          "r2": null,
+          "r2date": null,
           "mannKendall": {
             "tau": 0,
             "p": 1
@@ -279,8 +279,8 @@
           "slopePerDay": 0,
           "slopePerRecording": null,
           "slopeBasis": "day",
-          "r2": 0,
-          "r2date": 0,
+          "r2": null,
+          "r2date": null,
           "mannKendall": {
             "tau": 0,
             "p": 1
@@ -350,8 +350,8 @@
           "slopePerDay": 0,
           "slopePerRecording": null,
           "slopeBasis": "day",
-          "r2": 0,
-          "r2date": 0,
+          "r2": null,
+          "r2date": null,
           "mannKendall": {
             "tau": 0,
             "p": 1
