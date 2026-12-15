@@ -228,6 +228,39 @@ def test_run_appends_one_row_per_episode_and_keeps_watching_after_it():
     assert s.rows_written == 2
 
 
+def test_EPISODES_count_each_stall_once_however_many_samples_it_spans():
+    """API sweep, 2026-12-14 (the stall census): the shutdown line had no denominator. Two stalls, the
+    first sampled twice, are two episodes."""
+    now, hb, sleep, stop = _driver([(100.6, 100.0), (100.7, 100.0), (100.8, 100.75), (110.6, 110.0), (110.7, 110.65)])
+    s = _s()
+    rows = []
+    s.run(hb, rows.append, stop, interval_s=0, now=now, sleep=sleep)
+    assert (s.episodes, s.rows_written, len(rows)) == (2, 2, 2)
+
+
+def test_a_row_the_sink_keeps_in_the_JOURNAL_ONLY_is_counted_apart_and_any_other_return_is_filed():
+    now, hb, sleep, stop = _driver([(100.6, 100.0), (100.7, 100.65), (110.6, 110.0), (110.7, 110.65), (120.6, 120.0)])
+    answers = iter([False, None, False])  # the third is the shutdown flush of the open episode
+    s = _s()
+    s.run(hb, lambda _row: next(answers), stop, interval_s=0, now=now, sleep=sleep)
+    assert (s.episodes, s.rows_written, s.rows_unfiled) == (3, 3, 2)
+
+
+def test_TWO_journal_only_rows_inside_the_watch_count_TWO_and_the_flush_adds_a_third():
+    """Each journal-only row inside the watch adds one. A count that reset to 1 would read 2 here."""
+    now, hb, sleep, stop = _driver([(100.6, 100.0), (100.7, 100.65), (110.6, 110.0), (110.7, 110.65), (120.6, 120.0)])
+    s = _s()
+    s.run(hb, lambda _row: False, stop, interval_s=0, now=now, sleep=sleep)
+    assert (s.episodes, s.rows_written, s.rows_unfiled) == (3, 3, 3)
+
+
+def test_a_sink_that_answers_TRUE_files_every_row():
+    now, hb, sleep, stop = _driver([(100.6, 100.0), (100.7, 100.65), (110.6, 110.0)])
+    s = _s()
+    s.run(hb, lambda _row: True, stop, interval_s=0, now=now, sleep=sleep)
+    assert (s.episodes, s.rows_written, s.rows_unfiled) == (2, 2, 0)
+
+
 def test_a_stall_still_OPEN_at_SHUTDOWN_is_PUBLISHED_and_says_it_was_TRUNCATED():
     """An episode ends when the lag falls back, and `run` used to leave through its own `while` with
     `self._open` still holding one. So a stall open at SIGTERM sat in no row and in no counter, while
