@@ -7,6 +7,7 @@ a `#psk="…"` comment, so the obvious implementation — pipe its output to a f
 cleartext beside the derivation that was supposed to replace it.
 """
 
+import pytest
 import wifi_join as W
 
 # Real `wpa_cli scan_results` shape: bssid / frequency / signal / flags / ssid, tab-separated.
@@ -215,3 +216,27 @@ def test_the_printable_ascii_edges_are_inside():
     assert W.validate_passphrase("Net", " ~" * 4) == (True, None)
     assert W.validate_passphrase("Net", "~" * 63) == (True, None)
     assert W.validate_passphrase("Net", "é" * 4)[0] is False
+
+
+def test_each_refusal_is_EXACTLY_its_sentence():
+    assert W.validate_passphrase("", "hunter2hunter2") == (False, "choose a network first")
+    assert W.validate_passphrase("x" * 33, "hunter2hunter2") == (
+        False,
+        "that SSID is longer than 802.11 allows (32 bytes)",
+    )
+    assert W.validate_passphrase("Net", "secret", security=W.OPEN) == (
+        False,
+        "that network is open — leave the password empty",
+    )
+
+
+def test_an_SSID_of_EXACTLY_32_bytes_is_legal():
+    assert W.validate_passphrase("x" * 32, "hunter2hunter2") == (True, None)
+
+
+@pytest.mark.parametrize("passphrase", [None, 12345678])
+def test_a_non_string_password_on_a_secured_network_is_refused_never_a_crash(passphrase):
+    assert W.validate_passphrase("Net", passphrase) == (
+        False,
+        f"a Wi-Fi password is at least {W.MIN_PSK_LEN} characters",
+    )

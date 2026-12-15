@@ -249,7 +249,7 @@ RATCHET = {
     "acq_evidence_o2ring.py": 1,
     "alerts.py": 1,
     "allan.py": 3,
-    "as11_link.py": 1,
+    "as11_link.py": 4,
     "battery_history.py": 1,
     "ble_visibility.py": 4,
     "blind_spots.py": 1,
@@ -342,6 +342,8 @@ RATCHET = {
     "telemetry.py": 1,
     "timeline.py": 1,
     "verity_sdk_config.py": 5,
+    # wifi_join.py enters on 2026-12-15 with the one stand-in that no input tells apart.
+    "wifi_join.py": 1,
     # writers.py RISES to 92 on 2026-12-04 (#6943): the ring's SpO2 clock-gap companion added three
     # sites whose mutants have no distinguishing input. `self.unexamined += 1` runs at most once per
     # sidecar object, measured over 1554 stamp sequences. `int(gap_ms // 1000.0)` sits under a

@@ -422,3 +422,31 @@ def test_a_zero_scrambling_parameter_refuses_the_exchange(monkeypatch):
         L.SrpClient(private_value=0x1234).prove("02", "00", "4867")
     monkeypatch.setattr(L, "_h", lambda *parts: bytes(31) + b"\x01")
     assert len(L.SrpClient(private_value=0x1234).prove("02", "00", "4867")) == 3
+
+
+def test_every_exponentiation_in_the_handshake_is_MODULAR(monkeypatch):
+    """A `pow` without its modulus raises a 2048-bit exponent in full and never returns. The guard
+    refuses such a call at once, and the guarded run must equal the plain one."""
+    import builtins
+
+    client = L.SrpClient(private_value=0x1234)
+
+    def modular_only(base, exp, mod=None):
+        assert mod is not None, "a pow without a modulus in the SRP handshake"
+        return builtins.pow(base, exp, mod)
+
+    # The guarded run goes FIRST: a plain run of a modulus-less mutant would never return.
+    monkeypatch.setattr(L, "pow", modular_only, raising=False)
+    guarded = client.prove("02", "00", "4867")
+    monkeypatch.undo()
+    assert guarded == client.prove("02", "00", "4867")
+
+
+def test_the_SRP_refusals_say_EXACTLY_why(monkeypatch):
+    with pytest.raises(ValueError) as degenerate:
+        L.SrpClient(private_value=0x1234).prove("00", "00", "4867")
+    assert str(degenerate.value) == "SRP server key is zero modulo N — the exchange is refused"
+    monkeypatch.setattr(L, "_h", lambda *parts: bytes(32))
+    with pytest.raises(ValueError) as scrambled:
+        L.SrpClient(private_value=0x1234).prove("02", "00", "4867")
+    assert str(scrambled.value) == "SRP scrambling parameter u is zero — the exchange is refused"
