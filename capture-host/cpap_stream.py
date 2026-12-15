@@ -116,6 +116,12 @@ class TherapyEndSink:
     def on_batch(self, batch):
         if self.fired:
             return
+        # The hold is timed at the stream's OWN rate, so the batch's observed interval replaces the
+        # requested rate that `open` received. Kept otherwise: an absent, non-positive or non-finite
+        # interval is no rate, and a zero rate would fire the end on the first quiet sample.
+        iv = batch.get("interval_ms")
+        if isinstance(iv, (int, float)) and not isinstance(iv, bool) and 0 < iv < float("inf"):
+            self._fs = 1000.0 / iv
         flow = (batch.get("channels") or {}).get("PatientFlow") or []
         for v in flow:
             if not isinstance(v, (int, float)):

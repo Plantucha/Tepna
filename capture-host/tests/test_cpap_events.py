@@ -1076,3 +1076,28 @@ def test_a_clean_sidecar_reports_no_record_error(tmp_path):
     s = r.snapshot()
     assert s["events_record_error"] is None and s["events_record_errors"] == 0
     r.close()
+
+
+def test_a_non_finite_event_value_is_absent_and_the_notification_still_reaches_the_sidecar(tmp_path):
+    """A JSON decoder yields NaN and Infinity by default. Neither is a measured value: the row carries
+    None, the level witness never sees it, and the raw notification still reaches the sidecar."""
+    side = tmp_path / "events.jsonl"
+    r = E.EventRecorder(str(side))
+    r.note({"dataId": E.ZLE, "events": [_zle(1)]}, host_epoch=100.0)
+    for bad in (float("nan"), float("inf"), float("-inf")):
+        rows = r.note({"dataId": E.ZLE, "events": [_zle(bad)]}, host_epoch=101.0)
+        assert [row["value"] for row in rows] == [None]
+    assert (r.zle_value, r.zle_edges, r.record_errors) == (1, 0, 0)
+    r.close()
+    assert len(side.read_text().splitlines()) == 4
+
+
+def test_a_fractional_zle_value_records_no_edge():
+    """_ZLE is a whole-number level; int() would truncate 0.5 to 0 and record a falling edge."""
+    r = E.EventRecorder()
+    r.note({"dataId": E.ZLE, "events": [_zle(1)]}, host_epoch=100.0)
+    rows = r.note({"dataId": E.ZLE, "events": [_zle(0.5)]}, host_epoch=101.0)
+    assert [row["value"] for row in rows] == [0.5], "the row keeps what the device sent"
+    assert (r.zle_value, r.zle_edges, r.zle_falling_host) == (1, 0, None)
+    r.note({"dataId": E.ZLE, "events": [_zle(0.0)]}, host_epoch=102.0)
+    assert (r.zle_value, r.zle_edges, r.zle_falling_host) == (0, 1, 102.0), "a whole float is a level"

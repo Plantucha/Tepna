@@ -59,6 +59,15 @@ def test_a_streamdata_missing_params_is_malformed():
     assert classify_frame({"method": "StreamData"}, 7) is FrameKind.MALFORMED
 
 
+def test_a_streamdata_with_no_stream_id_is_malformed_never_foreign():
+    """No identifier proves nothing about whose frame it is. FOREIGN leaves the loss total as "never
+    ours", so a frame with no streamId must count as MALFORMED, a loss the total reports."""
+    assert classify_frame({"method": "StreamData", "params": {"data": [{"PatientFlow": [1]}]}}, 7) is (
+        FrameKind.MALFORMED
+    )
+    assert classify_frame(_sd(None, [{"PatientFlow": [1]}]), 7) is FrameKind.MALFORMED
+
+
 # ── the gap counters ──────────────────────────────────────────────────────────────────────────────
 
 
