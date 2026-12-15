@@ -285,3 +285,73 @@ def test_sysfs_hci_returns_EMPTY_when_the_kernel_publishes_no_address_attribute(
         d.mkdir(parents=True)
         (d / "uevent").write_text("DEVTYPE=host\n")  # exactly what kernel 7.0 exposes
     assert link_rssi.sysfs_hci(str(base)) == {}
+
+
+def _renumbered_env(monkeypatch, on_helper=None):
+    """The cache says hci0; the controller list now puts the same adapter at hci2. Only hci2 answers."""
+    tried = []
+
+    async def fake_run(cmd, timeout=4.0):
+        if cmd[0] == "hcitool":
+            return "Devices:\n\thci2\t00:01:95:CC:53:02\n"
+        hci = cmd[3] if cmd[0] == "sudo" else cmd[1]
+        tried.append(hci)
+        if on_helper:
+            on_helper()
+        return "RSSI return value: -60" if hci == "hci2" else None
+
+    monkeypatch.setattr(link_rssi, "_run", fake_run)
+    monkeypatch.setattr(link_rssi, "sysfs_hci", lambda *a, **k: {})
+    # Only the helper's own path exists, so a guard that looks anywhere else refuses every poll.
+    monkeypatch.setattr(link_rssi.os.path, "exists", lambda p: p == link_rssi._HELPER)
+    monkeypatch.setattr(link_rssi, "_MODE", None)
+    monkeypatch.setattr(link_rssi, "_HCI_CACHE", {"00:01:95:CC:53:02": "hci0"})
+    return tried
+
+
+def test_a_poll_that_fails_on_a_cached_index_drops_it_so_the_next_poll_finds_the_radio(monkeypatch):
+    """A power cycle re-numbered the radios. The first poll asks the stale hci0 and fails, and the
+    second poll must resolve again and read hci2. The caller passes the address in lower case."""
+    tried = _renumbered_env(monkeypatch)
+    first = _run(link_rssi.read_rssi("00:01:95:cc:53:02", "AA:BB:CC:DD:EE:01"))
+    assert first is None and tried == ["hci0", "hci0"]
+    assert "00:01:95:CC:53:02" not in link_rssi._HCI_CACHE
+    assert _run(link_rssi.read_rssi("00:01:95:cc:53:02", "AA:BB:CC:DD:EE:01")) == -60
+    assert tried[2:] == ["hci2"] and link_rssi._HCI_CACHE == {"00:01:95:CC:53:02": "hci2"}
+
+
+def test_a_failed_poll_never_raises_when_a_concurrent_poll_already_dropped_the_index(monkeypatch):
+    """Two polls on one adapter can both fail. The second finds the entry gone and still returns None."""
+    tried = _renumbered_env(monkeypatch, on_helper=lambda: link_rssi._HCI_CACHE.clear())
+    assert _run(link_rssi.read_rssi("00:01:95:CC:53:02", "AA:BB:CC:DD:EE:01")) is None
+    assert tried == ["hci0", "hci0"]
+
+
+def test_an_unpinned_adapter_drops_its_cached_index_too(monkeypatch):
+    """No adapter is pinned, so the cache key is the empty string. A failed poll drops that entry."""
+    _renumbered_env(monkeypatch)
+    monkeypatch.setattr(link_rssi, "_HCI_CACHE", {"": "hci0"})
+    assert _run(link_rssi.read_rssi(None, "AA:BB:CC:DD:EE:01")) is None
+    assert link_rssi._HCI_CACHE == {}
+    assert _run(link_rssi.read_rssi(None, "AA:BB:CC:DD:EE:01")) == -60
+
+
+def test_the_mode_that_answered_is_kept_and_tried_FIRST_on_the_next_poll(monkeypatch):
+    """Only the sudo path answers. The first poll tries direct, then sudo; the second asks sudo alone."""
+    tried = []
+
+    async def sudo_only(cmd, timeout=4.0):
+        tried.append(cmd[0])
+        return "RSSI return value: -61" if cmd[0] == "sudo" else None
+
+    async def hci2(adapter_mac):
+        return "hci2"
+
+    monkeypatch.setattr(link_rssi, "_run", sudo_only)
+    monkeypatch.setattr(link_rssi, "resolve_hci", hci2)
+    monkeypatch.setattr(link_rssi.os.path, "exists", lambda p: p == link_rssi._HELPER)
+    monkeypatch.setattr(link_rssi, "_MODE", None)
+    assert _run(link_rssi.read_rssi(None, "AA:BB:CC:DD:EE:01")) == -61
+    assert tried == [link_rssi._HELPER, "sudo"] and link_rssi._MODE == "sudo"
+    assert _run(link_rssi.read_rssi(None, "AA:BB:CC:DD:EE:01")) == -61
+    assert tried[2:] == ["sudo"], "the remembered mode goes first, so one subprocess answers"
