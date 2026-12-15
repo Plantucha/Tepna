@@ -3667,7 +3667,9 @@ if (window.OxyDex && window.OxyDex.setHooks) window.OxyDex.setHooks({ upVO2categ
   function _o2AttachRtcVerification(night, log) {
     if (!night || !night.stats || !isFinite(night.stats.startTs) || !log || !log.length) return;
     var t0 = night.stats.startTs;
-    var durMs = isFinite(night.stats.durationMin) ? night.stats.durationMin * 60000 : 0;
+    /* API sweep F009 — the global isFinite reads null as 0, so a refused duration shrank the reset
+       window to one instant. A refused span has no end, so the reset test reads every row after t0. */
+    var durMs = typeof night.stats.durationMin === 'number' && isFinite(night.stats.durationMin) ? night.stats.durationMin * 60000 : Infinity;
     var TOL_MS = 12 * 3600000;
     for (var i = 0; i < log.length; i++) {
       var e = log[i];
@@ -3817,7 +3819,6 @@ if (window.OxyDex && window.OxyDex.setHooks) window.OxyDex.setHooks({ upVO2categ
             Object.keys(allNights).forEach(function (_k) {
               var _n = allNights[_k];
               if (_n && _n._o2BinSource === true) _o2AttachRtcVerification(_n, _rtcLog);
-              if (_n) _o2AttachAcqEvidence(_n, (typeof window !== 'undefined' && window._oxyAcqEvidence) || null);
             });
           } else if (typeof window !== 'undefined' && window._oxyRtcSidecarEmpty === true) {
             // ∅ THE BATCH CARRIED A RING-CLOCK SIDECAR AND IT HELD NOTHING. The verification is
@@ -3832,6 +3833,13 @@ if (window.OxyDex && window.OxyDex.setHooks) window.OxyDex.setHooks({ upVO2categ
                   'ring-clock sidecar present and empty (sidecar-empty) — the header is stamped on open, so 0 bytes is a capture that stopped before the first flush: the RTC verification is UNMEASURED, never verified against zero reads';
             });
           }
+          /* API sweep F001 — the evidence envelope pairs with a night on its own. It used to attach only
+             inside the ring-clock branch, so a batch with an envelope and no clock sidecar lost it. */
+          var _acqBag = (typeof window !== 'undefined' && window._oxyAcqEvidence) || null;
+          if (_acqBag)
+            Object.keys(allNights).forEach(function (_k) {
+              if (allNights[_k]) _o2AttachAcqEvidence(allNights[_k], _acqBag);
+            });
         } catch (_eRt) {
           /* the matcher is pure — a throw here means a shape we did not expect, not a compute path */
         }
@@ -9024,28 +9032,35 @@ if (window.OxyDex && window.OxyDex.setHooks) window.OxyDex.setHooks({ upVO2categ
       i = 0;
     while (i < n) {
       var sl = rows.slice(i, Math.min(i + WIN, n));
-      var mc = sl.filter(function (r) {
+      /* API sweep F010 — the share and its weight count read cells only, as computeStats.motionPct
+         does. An unread cell is not a still one; a window with none read has no share. */
+      var rd = sl.filter(function (r) {
+        return r.motion != null && isFinite(r.motion);
+      });
+      var mc = rd.filter(function (r) {
         return r.motion > 0;
       }).length;
-      windows.push({ start: pad(rows[i].t.getUTCHours()) + ':' + pad(rows[i].t.getUTCMinutes()), motionPct: +((mc / sl.length) * 100).toFixed(1), samples: sl.length });
+      windows.push({
+        start: pad(rows[i].t.getUTCHours()) + ':' + pad(rows[i].t.getUTCMinutes()),
+        motionPct: rd.length ? +((mc / rd.length) * 100).toFixed(1) : null,
+        samples: sl.length,
+        read: rd.length
+      });
       i += WIN;
     }
     // v15: weight by sample count so partial last window doesn't over-inflate arousal index
     var totalSamples = windows.reduce(function (s, w) {
-      return s + w.samples;
+      return s + w.read;
     }, 0);
-    var restlessSamples = windows
-      .filter(function (w) {
-        return w.motionPct >= 2.0;
-      })
-      .reduce(function (s, w) {
-        return s + w.samples;
-      }, 0);
-    var restless = windows.filter(function (w) {
-      return w.motionPct >= 2.0;
-    }).length;
-    var arousalIndex = totalSamples > 0 ? +((restlessSamples / totalSamples) * 100).toFixed(0) : 0;
-    return { windows: windows, restlessWindows: restless, arousalIndex: +arousalIndex, totalWindows: windows.length };
+    var isRestless = function (w) {
+      return w.motionPct != null && w.motionPct >= 2.0;
+    };
+    var restlessSamples = windows.filter(isRestless).reduce(function (s, w) {
+      return s + w.read;
+    }, 0);
+    var restless = windows.filter(isRestless).length;
+    var arousalIndex = totalSamples > 0 ? +((restlessSamples / totalSamples) * 100).toFixed(0) : null;
+    return { windows: windows, restlessWindows: restless, arousalIndex: arousalIndex, totalWindows: windows.length };
   }
 
   // Sleep Stability Score: composite 0-100 (higher = better).
@@ -9853,14 +9868,22 @@ if (window.OxyDex && window.OxyDex.setHooks) window.OxyDex.setHooks({ upVO2categ
       var coveredEpisodes = Math.min(spikes.length * 2, osc.episodeCount);
       divergeCount = Math.max(0, osc.episodeCount - coveredEpisodes);
     }
-    var divergePct = osc && osc.episodeCount > 0 ? +((divergeCount / osc.episodeCount) * 100).toFixed(0) : 0;
+    /* API sweep F011 — a share over no oscillation episode is unmeasured, not 0 %. */
+    var divergePct = osc && osc.episodeCount > 0 ? +((divergeCount / osc.episodeCount) * 100).toFixed(0) : null;
 
     // HR Recovery after PB: mean HR slope in 5min post each osc first/last window
     // Simplified: compare mean HR in windows adjacent to osc episodes using stats only
     // (full implementation requires cross-referencing osc timestamps with HR array)
     var hrRecovery = null; // reserved for future implementation requiring timestamp alignment
 
-    return { autoArousalIdx: autoArousalIdx, crcIdx: crcIdx, divergeCount: divergeCount, divergePct: +divergePct, hrRecovery: hrRecovery };
+    return {
+      autoArousalIdx: autoArousalIdx,
+      crcIdx: crcIdx,
+      divergeCount: divergeCount,
+      divergePct: divergePct,
+      ...(divergePct == null ? { divergePctReason: 'no oscillation episode' } : {}),
+      hrRecovery: hrRecovery
+    };
   }
 
   // ═══════════════════════════════════════════
@@ -11436,11 +11459,13 @@ if (window.OxyDex && window.OxyDex.setHooks) window.OxyDex.setHooks({ upVO2categ
     return {
       t88Sec: t88,
       t88Min: +(t88 / 60).toFixed(1),
-      t88Pct: m > 0 ? +((t88 / m) * 100).toFixed(2) : 0,
+      /* API sweep F007 — a share over no measured second is absent, not 0 % and not 'None'. */
+      t88Pct: m > 0 ? +((t88 / m) * 100).toFixed(2) : null,
       t85Sec: t85,
       t85Min: +(t85 / 60).toFixed(1),
-      t85Pct: m > 0 ? +((t85 / m) * 100).toFixed(2) : 0,
-      t88Label: m > 0 && (t88 / m) * 100 > 1 ? 'Severe hypoxemia (>1%)' : m > 0 && (t88 / m) * 100 > 0 ? 'Present' : 'None',
+      t85Pct: m > 0 ? +((t85 / m) * 100).toFixed(2) : null,
+      t88Label: m === 0 ? null : (t88 / m) * 100 > 1 ? 'Severe hypoxemia (>1%)' : (t88 / m) * 100 > 0 ? 'Present' : 'None',
+      ...(m === 0 ? { t88Reason: 'no measured SpO2 second' } : {}),
       // §∅: coverage beside the value
       nMeasured: m,
       nTotal: n
@@ -12788,10 +12813,16 @@ if (window.OxyDex && window.OxyDex.setHooks) window.OxyDex.setHooks({ upVO2categ
     var pulseSeries = rows.map(function (r) {
       return r.hr;
     });
+    /* API sweep F008 — the share counts measured seconds only. A night with none has no share, so
+       it earns no quintile; a gappy night no longer divides by its unread rows. */
+    var nMeasured = spo2.filter(function (v) {
+      return v != null && isFinite(v);
+    }).length;
+    if (!nMeasured) return { pred3p: null, pred3pQ: null, pred3pReason: 'no measured SpO2 second' };
     var totalDuration = detectDesatEventsGated(spo2, { dropPct: 3, exitPct: 3, minSec: 0, blArr: blArr }, pulseSeries).reduce(function (s, e) {
       return s + e.durationSec;
     }, 0);
-    var pred3p = +((totalDuration / n) * 100).toFixed(2);
+    var pred3p = +((totalDuration / nMeasured) * 100).toFixed(2);
     // Quintile reference (SHHS): Q1<2.78%, Q2 2.78–6.19%, Q3 6.19–10.84%, Q4 10.84–19.04%, Q5>19.04%
     var q = pred3p < 2.78 ? 'Q1(low)' : pred3p < 6.19 ? 'Q2' : pred3p < 10.84 ? 'Q3' : pred3p < 19.04 ? 'Q4' : 'Q5(high)';
     return { pred3p: pred3p, pred3pQ: q };
