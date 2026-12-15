@@ -172559,6 +172559,39 @@
       T.ok('CONTROL · and its nocturnal reason is not the cadence', e2.nocturnalHypoReason !== 'cadence-unmeasured', 'reason=' + e2.nocturnalHypoReason);
     });
 
+    /* ∅ API sweep B15 (items 1113 and 1116, F129, F130, F134, F152) — a missing CVHR block, a bootstrap
+       draw at the top of the generator, and a stamp that is not a number stay absent. */
+    group('Cross engines ∅ — a missing CVHR block, the last bootstrap draw and a non-number stamp (API sweep B15)', 'ecgdex-cross · motiondex-cross · glucodex-cross', function (T) {
+      var EX = env.ECGCross,
+        MX = env.MotionCross,
+        GX = env.GluCross;
+      if (!EX || !MX || !GX || typeof EX.crossNightBlock !== 'function') {
+        T.skip('env.ECGCross, env.MotionCross and env.GluCross available', 'a cross module is not wired in this lane');
+        return;
+      }
+      // F129 · a long, non-ambulatory record with no cvhr block
+      var blk = null,
+        err = null;
+      try {
+        blk = EX.crossNightBlock([{ longRec: true, ambulatory: false, t0Ms: Date.UTC(2026, 0, 5) }]);
+      } catch (e) {
+        err = e;
+      }
+      T.eq('F129 · a record with no cvhr block does not throw', err && String(err.message), null);
+      T.ok('F129 · and the block still carries its other metrics', !!(blk && blk.metrics && Object.keys(blk.metrics).length > 1));
+      // F134 · a stamp that is an empty string is not a date
+      var mb = MX.crossNightBlock([{ recording: { startEpochMs: '' } }]);
+      T.eq('F134 · an empty-string session stamp counts as undated', mb.window.undatedCount, 1);
+      // F152 · the envelope path dates the same items as the legacy path
+      var gb = GX.crossNightBlock([{ startMs: '' }]);
+      T.eq('F152 · an empty-string day stamp counts as undated', gb.window.undatedCount, 1);
+      // F130 · 91,136 values make the generator reach 0x7fffffff, and that draw indexed past the end
+      var v = [];
+      for (var i = 0; i < 91136; i++) v.push((i * 7919) % 1013);
+      var ci = EX.bootstrapDeltaCI(v).ci;
+      T.eq('F130 · every one of the 1000 resamples counts at the reaching length', JSON.stringify(ci), JSON.stringify([-3.65, 3.74]));
+    });
+
     /* Selection already happened at declaration time (see group() above) — a group that
        was not selected never RAN, so here we only drop its placeholder from the report.
        `totalGroups` stays the full declaration count, so "N of 134" is still honest. */
