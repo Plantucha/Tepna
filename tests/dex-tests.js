@@ -117170,7 +117170,8 @@
       // source-mirror: BOTH sort sites present (the event source and the export boundary).
       var psrc = (env.sources || {})['ppgdex-dsp.js'];
       if (psrc) {
-        T.ok('buildEvents sorts its event list before returning', /ev\.sort\(\s*\(a,\s*b\)\s*=>\s*\(a\.tMs\s*==\s*null/.test(psrc));
+        // RECONCILED (API sweep F015) — the sort compares tMs first, then the relative second for a stampless record.
+        T.ok('buildEvents sorts its event list before returning', /ev\.sort\(\(a,\s*b\)\s*=>\s*\{\s*if\s*\(a\.tMs\s*!=\s*null && b\.tMs\s*!=\s*null\)\s*return a\.tMs - b\.tMs;/.test(psrc));
         T.ok('ppgBuildNodeExport sorts at the export boundary', /events\.sort\(function\s*\(a,\s*b\)\s*\{[\s\S]{0,120}a\.tMs\s*==\s*null/.test(psrc));
       } else {
         T.ok('ppgdex-dsp.js source available (env.sources)', false, 'add it to both runners');
@@ -145850,8 +145851,13 @@
         rNoAxis.hostAxis = null;
         var mNoAxis = PD.buildMeasurementBlocks(rNoAxis, { code: CODE });
         T.ok(
-          'PLANT · no host axis → spreadMs null WITH a reason, timingSource device',
-          !!mNoAxis && mNoAxis.rmssd.window.spreadMs === null && typeof mNoAxis.rmssd.window.spreadReason === 'string' && mNoAxis.rmssd.window.timingSource === 'device',
+          // RECONCILED (API sweep F016) — no host axis decides no tier: null with a reason, never a borrowed 'device'.
+          'PLANT · no host axis → spreadMs null WITH a reason, timingSource null WITH a reason',
+          !!mNoAxis &&
+            mNoAxis.rmssd.window.spreadMs === null &&
+            typeof mNoAxis.rmssd.window.spreadReason === 'string' &&
+            mNoAxis.rmssd.window.timingSource === null &&
+            typeof mNoAxis.rmssd.window.timingSourceReason === 'string',
           mNoAxis ? JSON.stringify(mNoAxis.rmssd.window) : 'null'
         );
         var rAxis = clone(r);
