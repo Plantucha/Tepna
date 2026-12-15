@@ -224,6 +224,7 @@ def test_inject_records_offsets_and_drops_with_original_and_injected_stamps_and_
     assert all(r["injected_last_ns"] - r["original_last_ns"] == 1_000 for r in offs)
     assert all(r["meas"] == "ecg" and r["address"] == "AA:BB:CC:DD:EE:01" for r in body)
     assert sum(o is None for o in outs) == len(drops)
+    assert [r["i"] for r in body] == list(range(40)), "each row names the frame index it perturbed"
     # an untouched frame (no offset, not dropped) is delivered as-is and NOT recorded
     quiet = A.Plan(["AA:BB:CC:DD:EE:01"], offset_ns=0, drop_p=0.0)
     t2 = A.TruthWriter(str(tmp_path / "t2.jsonl"), quiet, NOW)

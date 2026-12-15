@@ -229,3 +229,74 @@ def test_coverage_is_null_when_the_timeline_holds_no_entry_and_empty_when_it_fou
     (tmp_path / "b").mkdir()
     p = _profile_with_timeline(tmp_path / "b", monkeypatch, DEV, [{"name": "H10", "address": "AA", "streams": {}}])
     assert p["devices"]["H10"]["coverage_pct"] == {}
+
+
+def _raw(t, dev, conn, rssi, addr=""):
+    return f"{t:%Y-%m-%dT%H:%M:%S.000};{dev};{conn};{rssi};80;;;1;{addr}\n"
+
+
+def test_every_field_of_a_profile_is_exact_for_four_devices_of_known_shape(tmp_path, monkeypatch):
+    """One night, four devices, every published number pinned. H10 gathers its samples from its
+    address, its name and an alias; VER has six samples, where the 10th and 11th percentiles part;
+    ONE has a single sample and so no span; NONE has no sample at all. The night directory arrives
+    with a trailing slash and a name that ends in X."""
+    monkeypatch.setattr(timeline, "build", lambda night_dir, devices: {"devices": []})
+    base = dt.datetime(2026, 7, 26, 22, 0)
+    at = [0, 900, 1800, 2700, 3600, 4500, 5400, 6300, 7620]
+    conn = [1, 1, 0, 1, 1, 0, 0, 1, 0]  # 2 rising edges; the first sample connects, the last does not
+    rssi = [-60.5, -61.37, -85, -62, -85.5, -70, -58, -61, -59]
+    keys = [("A-ADDR", "AA"), ("H10", ""), ("OLD", "")] * 3
+    rows = [_raw(base + dt.timedelta(seconds=s), k[0], c, r, k[1]) for s, c, r, k in zip(at, conn, rssi, keys)]
+    rows += [
+        _raw(base + dt.timedelta(seconds=600 * i), "VER", c, r, "BB")
+        for i, (c, r) in enumerate(zip([0, 1, 1, 1, 1, 1], [-70, -72, -74, -76, -78, -80]))
+    ]
+    rows += [_raw(base, "ONE", 1, -66, "CC")]
+    devices = [
+        {"name": "H10", "address": "AA", "name_aliases": ["OLD"]},
+        {"name": "VER", "address": "BB"},
+        {"name": "ONE", "address": "CC"},
+        {"name": "NONE", "address": "DD"},
+    ]
+    night = _link(tmp_path, "2026-07-26X", rows, stamp="adapter=X hci=hci0") + "/"
+    p = adapter_ab.night_profile(night, devices)
+    assert p["night"] == "2026-07-26X"
+    assert p["adapter"] == ["adapter=X hci=hci0"]
+    none = dict.fromkeys(
+        ("rssi_median", "rssi_p10", "rssi_worst", "frac_below_85", "connected_frac", "reconnects_per_h"), None
+    )
+    assert p["devices"] == {
+        # 2 edges over 7620 s; 5 of 9 connected; 2 of 9 at or below -85 dBm
+        "H10": {
+            "samples": 9,
+            "rssi_median": -61.4,
+            "rssi_p10": -85.0,
+            "rssi_worst": -85.5,
+            "frac_below_85": 0.222,
+            "connected_frac": 0.556,
+            "reconnects_per_h": 0.94,
+            "coverage_pct": None,
+        },
+        # 1 edge over 3000 s; 5 of 6 connected
+        "VER": {
+            "samples": 6,
+            "rssi_median": -75.0,
+            "rssi_p10": -80.0,
+            "rssi_worst": -80.0,
+            "frac_below_85": 0.0,
+            "connected_frac": 0.833,
+            "reconnects_per_h": 1.2,
+            "coverage_pct": None,
+        },
+        "ONE": {
+            **none,
+            "samples": 1,
+            "rssi_median": -66.0,
+            "rssi_p10": -66.0,
+            "rssi_worst": -66.0,
+            "frac_below_85": 0.0,
+            "connected_frac": 1.0,
+            "coverage_pct": None,
+        },
+        "NONE": {**none, "samples": 0, "coverage_pct": None},
+    }

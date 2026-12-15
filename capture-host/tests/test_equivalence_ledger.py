@@ -247,6 +247,8 @@ LEDGER = os.path.join(str(HERE), "tools", "mutate-equivalence.json")
 RATCHET = {
     "acq_evidence_cpap.py": 1,
     "acq_evidence_o2ring.py": 1,
+    # adversarial_capture.py enters on 2026-12-15 with a None guard whose mutant reads the same None.
+    "adversarial_capture.py": 1,
     "alerts.py": 1,
     "allan.py": 3,
     "as11_link.py": 4,

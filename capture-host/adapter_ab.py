@@ -77,7 +77,7 @@ def night_profile(night_dir: str, devices: list[dict]) -> dict:
         samples = timeline.merge_link_samples(link, keys)
         rssi = [r for _, _, r in samples if r is not None]
         conn = [c for _, c, _ in samples]
-        span_h = ((samples[-1][0] - samples[0][0]) / 3600.0) if len(samples) > 1 else 0.0
+        span_h = ((samples[-1][0] - samples[0][0]) / 3600.0) if samples else 0.0  # one sample spans 0.0
         # Connect EDGES, not the raw connected count: 0->1 transitions are reconnects.
         edges = sum(1 for i in range(1, len(conn)) if conn[i] == 1 and conn[i - 1] == 0)
         dev_rows[name] = {

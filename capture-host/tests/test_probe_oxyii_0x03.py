@@ -1202,6 +1202,7 @@ def test_one_record_bearing_reply_is_reported_as_no_interval_not_as_saturation()
         "1 reply with records, minimum 2: one reply makes no interval, so this run measured no rate "
         "— run the probe longer"
     )
+    assert v["result"]["replies_with_records"] == 1 and v["result"]["rate_unsaturated_hz"] is None
     assert probe.verdict(s) == [
         "VERDICT: only one reply carried records — one reply makes no interval, so no rate.",
         "  Run the probe longer (--seconds) and re-run; polling faster does not help here.",
