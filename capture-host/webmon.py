@@ -136,6 +136,20 @@ def newest_night(captures: str) -> str:
     return "" if best is None else best[1]
 
 
+def _adapter_now(status: dict, adapter_mac) -> tuple:
+    """The radio capture is on NOW, and whether the box lists it: `(mac, present)`.
+
+    `make_app` binds `adapter_mac` once, from the config pin at start-up. A failover moves the process
+    pin, and `status_loop` republishes it as `status["adapter"]` each round, so that key wins once it
+    exists (API sweep, 2026-12-14, webmon.py `/api/state`). `present` reads the watchdog's radio roster:
+    `False` when the roster lists the pin with no controller, `True` when a controller holds it, and
+    `None` when no roster exists yet or the roster has no row for it."""
+    mac = status["adapter"] if "adapter" in status else adapter_mac
+    roster = status.get("adapter_hci")
+    row = roster.get(mac.upper()) if isinstance(mac, str) and isinstance(roster, dict) else None
+    return mac, (bool(row.get("hci")) if isinstance(row, dict) else None)
+
+
 def _valid_mac(a) -> bool:
     # fullmatch, NOT match: Python's `$` also matches just BEFORE a trailing newline, so
     # "AA:BB:CC:DD:EE:FF\n" passed the anchored pattern. Not a command injection — `$` permits only a
@@ -661,9 +675,11 @@ def make_app(
             return None
 
     async def state(_req):
+        adapter, adapter_present = _adapter_now(status, adapter_mac)
         return web.json_response(
             {
-                "adapter": adapter_mac,
+                "adapter": adapter,
+                "adapter_present": adapter_present,
                 "devices": _remembered(),
                 "streams": bus.meta(),
                 # What disciplined THIS BOX's clock. The devices inherit host time, so an undisciplined

@@ -2779,6 +2779,13 @@ function renderAutopull(ap){
                   + (ap.last ? ` · ${ap.last.slice(11, 16)}` : '');
 }
 
+// The radio capture is on NOW (a failover moves it), and whether the box lists it. A pin the box does
+// not list reads as absent, never as a working radio. API sweep, 2026-12-14, webmon.py `/api/state`.
+function adapterInfoText(s){
+  if(!s || !s.adapter) return 'adapter —';
+  return 'adapter ' + s.adapter + (s.adapter_present === false ? ' (absent from the box)' : '');
+}
+
 function renderRadioDistress(rd, adapterV, switches){
   const card = $('#rdCard'), pill = $('#rdPill'), txt = $('#rdText'), det = $('#rdDetail');
   if(!card) return;
@@ -3458,7 +3465,7 @@ async function loadState(){
   DEVICES = s.devices || [];
   renderBatt();                                    // live level each poll; history refreshes every 5 min
   ADAPTER_MAC = s.adapter || '';
-  $('#adapterInfo').textContent = s.adapter ? ('adapter '+s.adapter) : 'adapter —';
+  $('#adapterInfo').textContent = adapterInfoText(s);
   const hci = $('#hostClockInfo');
   if(hci) hci.innerHTML = hostClockChip(s.host_clock);
   const active = STREAMS.filter(x=>x.active).length;
