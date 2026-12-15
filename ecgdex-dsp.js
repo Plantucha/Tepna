@@ -724,6 +724,10 @@
       [28, -240, 11], // S
       [240, 255, 54] // T  (later + wider → physiological QT/QTc)
     ];
+    /* API sweep F046 — the PVC and PAC edits name the P and S rows by the template's own centres.
+       The literals -200 and 26 matched no row, so a PVC kept its P wave and a PAC kept a full P. */
+    const P_MS = tmpl[0][0],
+      S_MS = tmpl[3][0];
     for (let k = 0; k < beatT.length; k++) {
       const c = Math.round(beatT[k] * fs);
       const respAmp = 1 + 0.11 * Math.sin(respPhase(beatT[k])); // EDR: R-amplitude modulation, coherent with RSA
@@ -737,10 +741,10 @@
         if (isPVC) {
           // wide, tall, bizarre; no P
           a = cms === 0 ? amp * 1.5 * respAmp : cms > 40 ? amp * 1.9 : amp * 0.35;
-          if (cms === 0 || cms === 26 || cms === -28) ww = w * 1.9; // broaden QRS
+          if (cms === 0 || cms === S_MS || cms === -28) ww = w * 1.9; // broaden QRS
         }
-        if (isPVC && cms === -200) continue; // PVC: drop P wave
-        if (isPAC && cms === -200) {
+        if (isPVC && cms === P_MS) continue; // PVC: drop P wave
+        if (isPAC && cms === P_MS) {
           a = amp * 0.7 * respAmp;
         } // PAC: small/early P (normal QRS)
         const lo = Math.max(0, Math.floor(ctr - 4 * ww)),

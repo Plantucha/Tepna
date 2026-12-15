@@ -172064,6 +172064,61 @@
       T.ok('F048 · …and names why', !!(an && an.activityMedianReason), JSON.stringify(an && an.activityMedianReason));
     });
 
+    group('ECGDex synthetic — a PVC drops its P wave at the template centre (API sweep F046)', 'ecgdex-dsp · synthetic · morphology', function (T) {
+      var D = env.ECGDSP;
+      if (!(D && typeof D.genSynthetic === 'function')) {
+        T.skip('ECGDSP.genSynthetic available', 'ecgdex-dsp not wired in this lane');
+        return;
+      }
+      /* The record publishes no beat types, so the leg finds each PVC by its R wave: the template
+         draws a PVC R at 1.5 times the normal one. The P deflection is the sample at R - 185 ms
+         against the mean of two baseline samples either side of it. */
+      var rec = D.genSynthetic({ durSec: 3600, seed: 20261215 });
+      var fs = rec.fs,
+        x = rec.int16;
+      var at = function (i) {
+        return i >= 0 && i < x.length ? x[i] : NaN;
+      };
+      var rows = [];
+      for (var k = 0; k < rec.deviceRR.length; k++) {
+        var c = Math.round(((rec.deviceRR[k].tsMs - rec.t0Ms) / 1000) * fs);
+        var r = -Infinity;
+        for (var j = c - 2; j <= c + 2; j++) r = Math.max(r, at(j));
+        var p = at(c + Math.round(-0.185 * fs)) - (at(c + Math.round(-0.235 * fs)) + at(c + Math.round(-0.135 * fs))) / 2;
+        if (isFinite(r) && isFinite(p)) rows.push({ r: r, p: p });
+      }
+      var med = function (a) {
+        var s = a.slice().sort(function (u, v) {
+          return u - v;
+        });
+        return s.length ? s[s.length >> 1] : NaN;
+      };
+      var rMed = med(
+        rows.map(function (o) {
+          return o.r;
+        })
+      );
+      var pvc = rows.filter(function (o) {
+        return o.r > 1.3 * rMed;
+      });
+      var norm = rows.filter(function (o) {
+        return o.r <= 1.15 * rMed;
+      });
+      var pN = med(
+          norm.map(function (o) {
+            return o.p;
+          })
+        ),
+        pV = med(
+          pvc.map(function (o) {
+            return o.p;
+          })
+        );
+      T.ok('F046 · ANTI-VACUITY · the record holds PVC beats and normal beats', pvc.length >= 3 && norm.length > 100, pvc.length + ' PVC · ' + norm.length + ' normal');
+      T.ok('F046 · ANTI-VACUITY · a normal beat carries a P deflection', pN > 0, String(pN));
+      T.ok('F046 · a PVC beat carries no P deflection', Math.abs(pV) < 0.15 * pN, 'PVC ' + pV + ' vs normal ' + pN);
+    });
+
     /* Selection already happened at declaration time (see group() above) — a group that
        was not selected never RAN, so here we only drop its placeholder from the report.
        `totalGroups` stays the full declaration count, so "N of 134" is still honest. */
