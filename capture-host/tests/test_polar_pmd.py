@@ -836,6 +836,20 @@ def test_compressed_gyro_and_mag_refuse_an_undecoded_frame_type(meas):
         pmd.decode_frame(frame, _dt.datetime(2026, 7, 16))
 
 
+def test_a_PPI_frame_the_device_marked_COMPRESSED_refuses_and_never_reaches_the_beat_reader():
+    """Residue row 2026-12-12-ppi-reads-a-frame-the-device-marked-compressed.
+
+    The 6-byte per-beat reader has no compressed layout. Fed a 0x80 frame, it returned plausible beats
+    from bytes laid out some other way. The vendor SDK throws on that frame, so the dispatch refuses it
+    by name. The same payload under type 0 still reads, so the refusal comes from the type alone."""
+    payload = bytes([60, 0xE8, 0x03, 5, 0, 0x02])  # hr 60, pp 1000 ms, err 5 ms, flags 0x02
+    arr = _dt.datetime(2026, 7, 16, 3, 0, 0)
+    with pytest.raises(ValueError, match=r"PMD meas=3 frame_type=0x80 not decoded \(see SDK\)\."):
+        pmd.decode_frame(_pmd_header(pmd.PPI, 7_000_000_000, 0x80) + payload, arr)
+    meas, s = pmd.decode_frame(_pmd_header(pmd.PPI, 7_000_000_000, 0x00) + payload, arr)
+    assert meas == pmd.PPI and [x.values for x in s] == [(60, 1000, 5, 0x02)]
+
+
 # ══════════════════════════════════════════════════════════════════════════════════════════════════
 #  BACK-TIMING SURVIVORS — mutation-driven, added 2026-08-09.
 #
@@ -1289,21 +1303,17 @@ def test_start_for_reply_falls_back_when_the_answered_menu_builds_nothing(monkey
 #: in `capture.py`) stays inert unless an operator sets it — so this test pins the space rather than
 #: narrowing it, and a narrowing waits on a frame census.
 #:
-#: ⚠️ PPI IS THE ONE MEASUREMENT WHOSE UNCOMPRESSED READER CATCHES A COMPRESSED FRAME. Its branch
-#: tests `base == 0` with no `delta` guard, and `base` masks the high bit off, so frame type 0x80
-#: reaches the 6-byte per-beat reader. ECG, PPG and ACC each put their delta branch FIRST, and GYRO
-#: and MAG guard theirs with `delta and base == 0`, so only PPI reads a frame the device marked
-#: compressed. This test pins that as the state of the code and does not bless it: the remedy needs a
-#: frame census first, because narrowing the match on a box whose PPI frames already carry the bit
-#: would refuse every beat instead of reading it.
-#: The vendor SDK refuses it: `PpiData.parseDataFromDataFrame` tests `frame.isCompressedFrame`
-#: first and throws "PPI compressed frame type ... is not supported" (polar-ble-sdk, Android).
+#: PPI READS FRAME TYPE 0 ONLY. Its branch once tested `base == 0` with no `delta` guard, and `base`
+#: masks the high bit off, so frame type 0x80 reached the 6-byte per-beat reader. The frame census of
+#: the night of 2026-12-12 read type 0 on all 400 PPI frames, so the narrowing refuses no beat on that
+#: box. The vendor SDK refuses the same frame: `PpiData.parseDataFromDataFrame` tests
+#: `frame.isCompressedFrame` first and throws "PPI compressed frame type ... is not supported".
 _PMD_DELTA_TYPES = frozenset(range(0x80, 0x100))
 _PMD_DISPATCH_ACCEPTS = {
     pmd.ECG: frozenset({0x00}) | _PMD_DELTA_TYPES,
     pmd.PPG: frozenset({0x00}) | _PMD_DELTA_TYPES,
     pmd.ACC: frozenset({0x01}) | _PMD_DELTA_TYPES,
-    pmd.PPI: frozenset({0x00, 0x80}),  # ← NOT by design: see the PPI note above
+    pmd.PPI: frozenset({0x00}),  # type 0 only: see the PPI note above
     pmd.GYRO: frozenset({0x00, 0x80}),
     pmd.MAG: frozenset({0x00, 0x80}),
 }
@@ -1337,7 +1347,7 @@ def test_the_FRAME_TYPE_DISPATCH_SPACE_is_pinned_so_a_new_sub_type_cannot_slip_i
     # THE COUNTS, so a reader sees the asymmetry without re-deriving it from the table above.
     assert [len(_PMD_DISPATCH_ACCEPTS[m]) for m in (pmd.ECG, pmd.PPG, pmd.ACC)] == [129, 129, 129]
     assert [len(_PMD_DISPATCH_ACCEPTS[m]) for m in (pmd.GYRO, pmd.MAG)] == [2, 2]
-    assert len(_PMD_DISPATCH_ACCEPTS[pmd.PPI]) == 2  # 0x00 and the delta bit it ignores
+    assert len(_PMD_DISPATCH_ACCEPTS[pmd.PPI]) == 1  # 0x00 alone: a compressed PPI frame refuses
     # 58 of the 64 measurement values decode nothing at all, which is the refusal this test protects.
     assert len(set(range(0x40)) - set(_PMD_DISPATCH_ACCEPTS)) == 58
 
