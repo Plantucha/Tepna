@@ -42,7 +42,14 @@ same(runsSidecarPath(undefined, 'ECG'), null, 'no path → null');
 /* ── THE ECG BLANKING SPANS ── */
 const ecg = (len, spans) => ({ int16: new Int16Array(len), ...(spans ? { blankingSpans: spans } : {}) });
 same(mergeBlankingSpans([ecg(10), ecg(20)]), undefined, 'no fragment carried a sidecar → undefined, today’s record shape');
-same(mergeBlankingSpans([ecg(10, []), ecg(20)]), { spans: [], unplaced: 0, refused: 0, reason: null }, 'a sidecar that recorded no run is an empty list, not an absence');
+same(mergeBlankingSpans([ecg(10, []), ecg(20, [])]), { spans: [], unplaced: 0, refused: 0, absent: 0, reason: null }, 'a sidecar that recorded no run is an empty list, not an absence');
+/* Shrike 730 S2: one fragment read and one never read was `spans: []` with no reason — a clean night. */
+same(
+  mergeBlankingSpans([ecg(10, []), ecg(20)]),
+  { spans: [], unplaced: 0, refused: 0, absent: 1, reason: '1 of 2 fragment(s) carried no sidecar, so their samples were not checked for blanking' },
+  'a fragment never read beside one read keeps the spans and names the unread part'
+);
+ok(mergeBlankingSpans([ecg(10, []), ecg(20)]).reason !== null, 'a part-read night never reads as a clean night');
 same(
   mergeBlankingSpans([ecg(100, [{ first: 5, n: 30, value: 7 }]), ecg(50), ecg(40, [{ first: 2, n: 30, value: 9 }])]),
   {
@@ -52,13 +59,14 @@ same(
     ],
     unplaced: 0,
     refused: 0,
-    reason: null
+    absent: 1,
+    reason: '1 of 3 fragment(s) carried no sidecar, so their samples were not checked for blanking'
   },
   'the third fragment’s span moves by the 150 samples before it; the value rides through'
 );
 same(
   mergeBlankingSpans([{ blankingSpans: [{ first: 1, n: 30 }] }, ecg(10, [{ first: 2, n: 30 }])]),
-  { spans: [{ first: 1, n: 30 }], unplaced: 1, refused: 0, reason: null },
+  { spans: [{ first: 1, n: 30 }], unplaced: 1, refused: 0, absent: 0, reason: null },
   'after a fragment of unknown length a span is dropped and counted, never placed'
 );
 
@@ -70,7 +78,13 @@ same(
 const refus = (len, why) => ({ int16: new Int16Array(len), blankingSpans: null, ...(why ? { blankingSpansReason: why } : {}) });
 same(
   mergeBlankingSpans([refus(10, 'sidecar rows unplaced: channel 0'), ecg(20)]),
-  { spans: null, unplaced: 0, refused: 1, reason: '1 of 1 fragment(s) with a sidecar went unread: sidecar rows unplaced: channel 0' },
+  {
+    spans: null,
+    unplaced: 0,
+    refused: 1,
+    absent: 1,
+    reason: '1 of 1 fragment(s) with a sidecar went unread: sidecar rows unplaced: channel 0; 1 of 2 fragment(s) carried no sidecar, so their samples were not checked for blanking'
+  },
   'the only sidecar placed no row → null and the fragment’s own reason, never an empty list'
 );
 ok(
@@ -80,12 +94,12 @@ ok(
 same(mergeBlankingSpans([ecg(10), ecg(20)]), undefined, 'and the absent one still reads undefined, so a sidecar-less night keeps its record shape');
 same(
   mergeBlankingSpans([refus(10)]),
-  { spans: null, unplaced: 0, refused: 1, reason: '1 of 1 fragment(s) with a sidecar went unread: no reason stated' },
+  { spans: null, unplaced: 0, refused: 1, absent: 0, reason: '1 of 1 fragment(s) with a sidecar went unread: no reason stated' },
   'a refusal carrying no reason still says a sidecar went unread'
 );
 same(
   mergeBlankingSpans([refus(100, 'sidecar rows unplaced: channel 0'), ecg(40, [{ first: 2, n: 30 }])]),
-  { spans: [{ first: 102, n: 30 }], unplaced: 0, refused: 1, reason: '1 of 2 fragment(s) with a sidecar went unread: sidecar rows unplaced: channel 0' },
+  { spans: [{ first: 102, n: 30 }], unplaced: 0, refused: 1, absent: 0, reason: '1 of 2 fragment(s) with a sidecar went unread: sidecar rows unplaced: channel 0' },
   'a part-read night keeps the spans it placed, rebased past the refusing fragment, and says the rest went unread'
 );
 
@@ -755,8 +769,8 @@ for (const f of [
    `_ACCRUNS.txt` is a DIFFERENT sidecar from the stream ones above. Its rows carry the writer's own
    host stamp and a `dur_ms`, so `parseAccRunsTimed` places TIME spans; the index-keyed intersection
    the PPG and ECG sidecars use would slide here, because these parsers drop an implausible row.
-   Three of the four take the shared reader. `trio-batch.mjs` keeps its own `readRuns`, which it
-   already uses for both of its other streams. */
+   All four take the shared reader. `trio-batch.mjs` wraps it in its own `readRuns`, which it uses for
+   both of its other streams too (Shrike 730 F1: that wrapper used to open the file by hand). */
 for (const f of ['acc-shared-movement.mjs', 'pat-dip-validate.mjs', 'pat-matchrate-strict.mjs']) {
   const src = readFileSync(join(here, '..', 'tools', f), 'utf8');
   ok(/import \{ readRunsSidecar(, readSeamsSidecar)?, validityLine \} from '\.\/trio-fold-validity\.mjs';/.test(src), `${f} imports the shared reader`);
@@ -771,6 +785,9 @@ for (const f of ['acc-shared-movement.mjs', 'pat-dip-validate.mjs', 'pat-matchra
     /parseDeviceACC\(readFileSync\(f\.full, 'utf8'\), \{ runsText: readRuns\(f\.full, 'ACC'\) \}\)/.test(src),
     'trio-batch hands the H10 ACC its sidecar through the reader its other two streams use'
   );
+  ok(/readRunsSidecar\(full, stream, \{ tally: RUNS_TALLY \}\)/.test(src), 'trio-batch reads every sidecar through the shared tallying reader');
+  ok(/validityLine\(RUNS_TALLY\)/.test(src), 'and prints the tally beside its own numbers');
+  ok(ownSidecarPaths(src).length === 0, `trio-batch builds no sidecar path of its own (${ownSidecarPaths(src).join(' | ').slice(0, 90)})`);
   ok(/const xyz = \(l, stream\) =>/.test(src), 'the Verity XYZ helper takes the stream NAME, because only the accelerometer has a writer');
   ok(
     /rec\.acc = xyz\(p\.accVer, 'ACC'\);/.test(src) && /rec\.gyro = xyz\(p\.gyro, null\);/.test(src) && /rec\.magn = xyz\(p\.magn, null\);/.test(src),
