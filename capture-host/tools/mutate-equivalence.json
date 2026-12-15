@@ -6831,7 +6831,7 @@
     },
     {
       "brief": "API sweep, 2026-12-13, capture-host/as11_link.py",
-      "class": "equivalent",
+      "class": "no-distinguishing-input",
       "function": "SrpClient.prove",
       "key": "- k = int.from_bytes(_h(_pad(SRP_N), _pad(SRP_G)), \"big\") | + k = int.from_bytes(_h(_pad(SRP_N), _pad(SRP_G)), )",
       "probe": "tests/test_as11_link.py::test_a_server_key_of_one_is_not_the_degenerate_case pins the M1, M2 and K lengths; the mutant gives byte-identical values, because the default byteorder is \"big\".",
@@ -6839,7 +6839,7 @@
     },
     {
       "brief": "API sweep, 2026-12-13, capture-host/as11_link.py",
-      "class": "equivalent",
+      "class": "no-distinguishing-input",
       "function": "SrpClient.prove",
       "key": "- x = int.from_bytes(_h(salt, _h(passkey.encode())), \"big\") | + x = int.from_bytes(_h(salt, _h(passkey.encode())), )",
       "probe": "tests/test_as11_link.py::test_a_server_key_of_one_is_not_the_degenerate_case pins the M1, M2 and K lengths; the mutant gives byte-identical values, because the default byteorder is \"big\".",
@@ -6847,7 +6847,7 @@
     },
     {
       "brief": "API sweep, 2026-12-13, capture-host/as11_link.py",
-      "class": "equivalent",
+      "class": "no-distinguishing-input",
       "function": "SrpClient.prove",
       "key": "- u = int.from_bytes(_h(_pad(self.A), _pad(B)), \"big\") | + u = int.from_bytes(_h(_pad(self.A), _pad(B)), )",
       "probe": "tests/test_as11_link.py::test_a_server_key_of_one_is_not_the_degenerate_case pins the M1, M2 and K lengths; the mutant gives byte-identical values, because the default byteorder is \"big\".",
@@ -7033,7 +7033,7 @@
   "wifi_join.py": [
     {
       "brief": "API sweep, 2026-12-13, capture-host/wifi_join.py",
-      "class": "equivalent",
+      "class": "no-distinguishing-input",
       "function": "validate_passphrase",
       "key": "- p = passphrase if isinstance(passphrase, str) else \"\" | + p = passphrase if isinstance(passphrase, str) else \"XXXX\"",
       "probe": "tests/test_wifi_join.py::test_a_non_string_password_on_a_secured_network_is_refused_never_a_crash gives the same refusal for both stand-ins.",
