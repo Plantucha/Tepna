@@ -215,6 +215,7 @@ def test_a_job_is_audited_then_composed_and_only_the_PROJECTIONS_come_back(tmp_p
             "loss_error": None,
             "solid_error": None,
             "stitch": None,
+            "skipped": None,
         }
     ]
 
@@ -300,6 +301,30 @@ def test_an_audit_that_raises_STOPS_the_batch_and_the_nights_already_done_still_
     assert out[1]["loss"] is None and "RuntimeError: boom" in out[1]["loss_error"]
     assert "Traceback" in out[1]["loss_error"], "the frames travel as text: an exception may not unpickle"
     assert [x["night"] for x in c] == ["2026-10-11"]
+    # API sweep, 2026-12-14: the night the stopped batch never reached is NAMED on the failing result.
+    assert out[1]["skipped"] == ["2026-10-13"]
+    assert out[0]["skipped"] is None, "a night that did not stop the batch skipped nothing"
+
+
+def test_a_failing_LAST_audit_names_an_empty_skipped_list_not_None(tmp_path, monkeypatch):
+    """The batch stopped and nothing sat behind it: a measured empty list, never the None of a night
+    that stopped nothing."""
+    bad = tmp_path / "2026-10-12"
+    bad.mkdir()
+    monkeypatch.setattr(solid_night, "write_night", _composer([]))
+    monkeypatch.setattr(loss_audit, "write_night", lambda *a, **k: (_ for _ in ()).throw(RuntimeError("boom")))
+    out = qc_child.audit_and_compose([_job(bad, "2026-10-12")], [], [], set(), None)
+    assert [r["night"] for r in out] == ["2026-10-12"] and out[0]["skipped"] == []
+
+
+def test_every_night_behind_the_failing_audit_is_named_in_order(tmp_path, monkeypatch):
+    dirs = [tmp_path / f"2026-10-1{k}" for k in range(1, 5)]
+    for d in dirs:
+        d.mkdir()
+    monkeypatch.setattr(solid_night, "write_night", _composer([]))
+    monkeypatch.setattr(loss_audit, "write_night", lambda *a, **k: (_ for _ in ()).throw(RuntimeError("boom")))
+    out = qc_child.audit_and_compose([_job(d, d.name) for d in dirs], [], [], set(), None)
+    assert len(out) == 1 and out[0]["skipped"] == ["2026-10-12", "2026-10-13", "2026-10-14"]
 
 
 def test_a_verdict_that_cannot_be_composed_is_THIS_nights_failure_and_the_audit_beside_it_stands(tmp_path, monkeypatch):
