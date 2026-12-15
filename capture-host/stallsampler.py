@@ -243,8 +243,13 @@ class StallSampler:
         faults=proc_faults,
         interval_s: float = SAMPLE_INTERVAL_S,
         fault_every: int = FAULT_EVERY,
+        loop_ident: int | None = None,
     ) -> None:
         self.threshold_ms = float(threshold_ms)
+        #: THE THREAD THAT RUNS THE EVENT LOOP, named by the caller from that thread. A row samples every
+        #: live thread, so without this an idle executor stack weighs the same as the one that held the
+        #: loop (API sweep, 2026-12-14, loss_audit.py `stall_rows`). `None` says nobody named it.
+        self.loop_ident = loop_ident
         self.max_rows = int(max_rows)
         self.limit = int(limit)
         self.rows_written = 0
@@ -347,6 +352,8 @@ class StallSampler:
             #: that grades a stack's lateness against its OWN build's cadence re-grades every older row
             #: the day the cadence moves.
             "interval_ms": self.interval_ms,
+            #: The key of the loop thread in `stacks`, or null when the caller named no loop thread.
+            "loop_thread": None if self.loop_ident is None else str(self.loop_ident),
             "capped": self.rows_written >= self.max_rows,
             "dropped_before": self.rows_dropped,
             #: `True` only on the shutdown flush. An open episode used to die with `self._open` when
