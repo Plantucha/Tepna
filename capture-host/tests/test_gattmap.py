@@ -615,7 +615,7 @@ def test_recorder_DERIVES_the_psftp_capability_from_the_recorded_table():
     chars = [_Char(capture.PSFTP_MTU_CHAR, 0x001E), _Char("0000fd56-0000-1000-8000-00805f9b34fb", 0x0010)]
     _run(capture._gatt_record_table(_Client(chars), ADDR))
     assert devcaps.get(ADDR, "psftp") is True
-    assert devcaps.source(ADDR, "psftp") == "gatt-mtu-char"
+    assert devcaps.source(ADDR, "psftp") == "gatt-mtu-char, table of 2"
 
 
 def test_recorder_records_a_MEASURED_False_when_the_table_lacks_it_not_a_None():
@@ -625,6 +625,21 @@ def test_recorder_records_a_MEASURED_False_when_the_table_lacks_it_not_a_None():
 
     _run(capture._gatt_record_table(_Client([_Char("0000fd56-0000-1000-8000-00805f9b34fb", 0x0010)]), ADDR))
     assert devcaps.get(ADDR, "psftp") is False
+
+
+def test_a_MEASURED_False_names_the_size_of_the_table_it_came_from():
+    """API sweep, 2026-12-14, capture.py `_gatt_record_table`. The map accepts any table that is not
+    empty, so a partial discovery writes `psftp: False` exactly as a unit without the characteristic
+    does. The table size in the source is what lets a reader tell a 1-char snapshot from a full tree."""
+    import capture
+
+    full = [_Char("0000fd56-0000-1000-8000-00805f9b34fb", 0x0010)] + [
+        _Char(f"0000{0x2A00 + i:04x}-0000-1000-8000-00805f9b34fb", 0x0020 + i) for i in range(13)
+    ]
+    _run(capture._gatt_record_table(_Client(full[:1]), ADDR))
+    assert (devcaps.get(ADDR, "psftp"), devcaps.source(ADDR, "psftp")) == (False, "gatt-mtu-char, table of 1")
+    _run(capture._gatt_record_table(_Client(full), ADDR))
+    assert (devcaps.get(ADDR, "psftp"), devcaps.source(ADDR, "psftp")) == (False, "gatt-mtu-char, table of 14")
 
 
 def test_recorder_BACKFILLS_the_capability_on_an_UNCHANGED_table():
