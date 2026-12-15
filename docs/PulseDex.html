@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="b7281b7b32a3" data-compute-hash="6a201a41b9f1"><head>
+<html lang="en" data-manifest-hash="125e1c2e455d" data-compute-hash="556bef095a54"><head>
 <!--
   PulseDex.src.html — Tepna
   Copyright 2026 Michal Planicka
@@ -9,7 +9,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-1uEIptYozYcFJB3f1qmZFGxPR1wXgT6Xj1PGcFNWCMk=' 'sha256-2jUy3JaYvwHq9XkOlzsr2GG/EHTD93PfLmoZFhumtUs=' 'sha256-4EgmGRUU5BEIPe+9eTx20PQNF9s4elP5c+7Pzy3DuTg=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Lw3hx8XH4ERubGcyW3RrHWvRoHSXf8qmD1zmFroSFh4=' 'sha256-NgwtAyu/KfSc50SBGO0hbOZ1NafJc0KW+fzvH9WvSMc=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-WIaWAD5NpaLrO8ebCpN46XUZsFvgH+wt2zhEUhKATfQ=' 'sha256-Ymmx9POu5Vqs9rJRdt078yzmb3ZuYoZHfZD9Jx02kFk=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-eXotCo/mx8zeJj3Vtf19Fx0PDu7pZNvsRoPlwIOSwrE=' 'sha256-jghBxY0ZA+Dl+nx3Vdb63EtlfN25eq8/ArOWmcKUGQQ=' 'sha256-lj6RlamF+C+WLBPWt5mCKwigf+cxRkY7UgGTircbNQo=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-sH2zcem3XO98hxUUreAPps78dztWHR1+8dPrGCperK0=' 'sha256-vF+vpMQoNRQWcdgXhwbznCHKF3UqXw+Oqe5Ptn3xYb4=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ=' 'sha256-ysGc2bbueRVOq7XduxfOdvoQ/Wa+gwCixOamR3owFd4=' 'sha256-z9OjHF6Ppt7iIsMfxZSWc3WdPQ1vU4HezDbd1ODkkSM='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-1uEIptYozYcFJB3f1qmZFGxPR1wXgT6Xj1PGcFNWCMk=' 'sha256-2jUy3JaYvwHq9XkOlzsr2GG/EHTD93PfLmoZFhumtUs=' 'sha256-4EgmGRUU5BEIPe+9eTx20PQNF9s4elP5c+7Pzy3DuTg=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Lw3hx8XH4ERubGcyW3RrHWvRoHSXf8qmD1zmFroSFh4=' 'sha256-NgwtAyu/KfSc50SBGO0hbOZ1NafJc0KW+fzvH9WvSMc=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-Ymmx9POu5Vqs9rJRdt078yzmb3ZuYoZHfZD9Jx02kFk=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-eXotCo/mx8zeJj3Vtf19Fx0PDu7pZNvsRoPlwIOSwrE=' 'sha256-jghBxY0ZA+Dl+nx3Vdb63EtlfN25eq8/ArOWmcKUGQQ=' 'sha256-lj6RlamF+C+WLBPWt5mCKwigf+cxRkY7UgGTircbNQo=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-s4iE6mrfTaFV2WeqwbmOhj3TOrYbJiNhF0ZZ9JsPcPQ=' 'sha256-sH2zcem3XO98hxUUreAPps78dztWHR1+8dPrGCperK0=' 'sha256-vF+vpMQoNRQWcdgXhwbznCHKF3UqXw+Oqe5Ptn3xYb4=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ=' 'sha256-ysGc2bbueRVOq7XduxfOdvoQ/Wa+gwCixOamR3owFd4=' 'sha256-z9OjHF6Ppt7iIsMfxZSWc3WdPQ1vU4HezDbd1ODkkSM='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>PulseDex — Raw RR Analyzer · v3.11.0</title>
@@ -8929,10 +8929,17 @@ body.light .ctx-note{border-top-color:rgba(0,0,0,.06)}
     }
     return p ? (n / p) * 100 : null;
   };
+  /* ∅ API sweep F037 — a count over no pair is no count. `rmssd`, `pnn50` and `pnn20` read null when
+     no successive pair entered the population, and this count reads null with them, never 0. */
   const nn50c = (a, brk) => {
-    let n = 0;
-    for (let i = 1; i < a.length; i++) if (!(brk && brk[i]) && Math.abs(a[i] - a[i - 1]) > 50) n++;
-    return n;
+    let n = 0,
+      p = 0;
+    for (let i = 1; i < a.length; i++) {
+      if (brk && brk[i]) continue;
+      p++;
+      if (Math.abs(a[i] - a[i - 1]) > 50) n++;
+    }
+    return p ? n : null;
   };
   /** PZ-1 · the pairs the metrics above read, and the pairs they skipped.
    *  PLB-1 (Tern batch 253, O1) · …AND HOW MANY OF THE READ PAIRS CARRY A VALUE THE CLEANER WROTE.
@@ -8950,8 +8957,12 @@ body.light .ctx-note{border-top-color:rgba(0,0,0,.06)}
       straddling = 0,
       corrected = 0;
     for (let i = 1; i < a.length; i++) {
-      if (brk && brk[i]) straddling++;
-      else pairs++;
+      if (brk && brk[i]) {
+        straddling++;
+        continue;
+      }
+      pairs++;
+      /* API sweep F038 — the census counts READ pairs only, so `corrected` never exceeds `pairs`. */
       if (made && (made[i] || made[i - 1])) corrected++;
     }
     return { pairs, straddling, corrected: made ? corrected : null };
@@ -9202,7 +9213,10 @@ body.light .ctx-note{border-top-color:rgba(0,0,0,.06)}
     };
     const pb = band(0.01, 0.05),
       lf = band(0.04, 0.15),
-      tot = band(0.003, 0.4) || 1;
+      tot = band(0.003, 0.4);
+    /* ∅ API sweep F039 — a series with no power in any band has no band fraction. `|| 1` made the
+       undefined fraction read 0, so the index refuses as it does below 120 intervals. */
+    if (!(tot > 0)) return null;
     const frac = Math.min(1, pb / tot);
     return { frac: +frac.toFixed(3), strong: frac > 0.4 && pb > lf }; // PB dominates the low band
   }
@@ -10032,12 +10046,15 @@ body.light .ctx-note{border-top-color:rgba(0,0,0,.06)}
         if (out.rejectedReasons.indexOf('unparsed host stamp') < 0) out.rejectedReasons.push('unparsed host stamp');
         continue;
       }
-      const dev = +c[2],
-        pd = +c[3],
-        resid = +c[4],
-        hoff = +c[5],
-        arel = +c[6],
-        idx = +c[1];
+      /* ∅ API sweep F035 — a blank cell is an absent value. Unary `+` read '' as 0, so a row with an
+         empty device column published a measured step of 0 ms. */
+      const cell = (v) => (v == null || String(v).trim() === '' ? NaN : +v);
+      const dev = cell(c[2]),
+        pd = cell(c[3]),
+        resid = cell(c[4]),
+        hoff = cell(c[5]),
+        arel = cell(c[6]),
+        idx = cell(c[1]);
       const devMs = isFinite(dev) ? dev : null;
       /* A row with NO device step at all is not decidable either — the column is the second clock,
          and its absence is the same finding as a flat one, never a step of zero (§∅). */
@@ -11798,8 +11815,11 @@ body.light .ctx-note{border-top-color:rgba(0,0,0,.06)}
        publishes SD2 = 0 beside a real SD1 — a pair no ellipse can hold, because SD2 never sits under
        SD1. SD1 is SDSD/sqrt(2), the beat-to-beat twin of the rMSSD that just refused, so it cannot
        stand over the seam either. */
-    const sd1v = _pdRefuses ? null : +sd1(sdsdv).toFixed(2),
-      sd2v = _pdRefuses ? null : +sd2(sdnn, sdsdv).toFixed(2);
+    /* ∅ API sweep F036 — the pair also refuses on its own input. `sdsd` reads null below two read
+       differences, and then `sd1(null)` is 0 and `sd2` treats the absent SDSD as 0. */
+    const _sdPairOk = !_pdRefuses && sdsdv != null && sdnn != null;
+    const sd1v = _sdPairOk ? +sd1(sdsdv).toFixed(2) : null,
+      sd2v = _sdPairOk ? +sd2(sdnn, sdsdv).toFixed(2) : null;
     /* `lnR` refuses a non-positive or absent rMSSD, so the rounding must read the refusal first:
        `null.toFixed` throws. The app road carries the same two lines. */
     const _lnRm = lnR(cRm);
@@ -12225,7 +12245,8 @@ body.light .ctx-note{border-top-color:rgba(0,0,0,.06)}
         mode: r.mode,
         modeLabel: r.modeLabel,
         longRecording: r.longRec,
-        windows: r.windows ? r.windows.length : 0,
+        /* ∅ API sweep F040 — no window pass ran, so no window count: null, as `hrv.time.epochs` reads. */
+        windows: Array.isArray(r.windows) ? r.windows.length : null,
         beats: r.N,
         /* ∅ A7 (Tern batch 69) — THE REASON TRAVELS WITH THE ABSENCE. `hrv.time` below carries six
            nulls on a refused record, and this block carried the seam COUNT alone, so a consumer had
