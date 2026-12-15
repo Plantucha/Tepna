@@ -172293,6 +172293,58 @@
       );
     });
 
+    group('PPGDex ∅ — a missing counter, a sidecar span and an epoch bound stay on the device axis (API sweep B10)', 'ppgdex-dsp · known-answer · API sweep B10', function (T) {
+      var P = env.PPGDSP;
+      if (!P || typeof P.parsePPG !== 'function') {
+        T.skip('the PpgDex DSP executes in this lane', 'env.PPGDSP absent');
+        return;
+      }
+      var src = (env.sources && env.sources['ppgdex-dsp.js']) || '';
+      var HDR1 = 'Phone timestamp;sensor timestamp [ns];channel 0';
+      var stampAt = function (ms) {
+        return new Date(Date.UTC(2026, 10, 17, 3, 0, 0) + ms).toISOString().replace('Z', '');
+      };
+      // F012 — 400 rows at 100 Hz, a 5 s counter jump at row 200, and a blank counter at row 300.
+      var rows = [HDR1];
+      for (var i = 0; i < 400; i++) {
+        var devMs = (i * 1000) / 100 + (i >= 200 ? 5000 : 0);
+        rows.push(stampAt(devMs) + ';' + (i === 300 ? '' : String(devMs * 1e6)) + ';' + String(Math.round(1000 + 500 * Math.sin((2 * Math.PI * i) / 100))));
+      }
+      var r = P.parsePPG(rows.join('\n'), {});
+      T.eq('F012 · control — the blank counter is counted as absent', r && r.counterAbsentRows, 1);
+      var rs = r.relSec,
+        mono = true;
+      for (var k = 1; k < rs.length; k++) if (!(rs[k] >= rs[k - 1])) mono = false;
+      T.ok('F012 · the axis stays monotonic across the uncounted row', mono, 'relSec[299..301] = ' + [rs[299], rs[300], rs[301]].join(', '));
+      T.ok('F012 · the row sits between its counted neighbours, not on the index grid', rs[300] > rs[299] && rs[300] < rs[301] && Math.abs(rs[300] - 3) > 1);
+      T.eq('F012 · …and the placed row is counted', r.relSecFilledRows, 1);
+      // F018 — a sidecar span replaces the recompute's, and the merged set keeps its rails.
+      var rows2 = [HDR1];
+      for (var j = 0; j < 3000; j++) {
+        var v = j >= 1000 && j < 1300 ? 100 : Math.round(1000 + 500 * Math.sin((2 * Math.PI * j) / 100));
+        rows2.push(stampAt(j * 10) + ';' + String(j * 1e7) + ';' + String(v));
+      }
+      var RUNS = [
+        '# stream=ppg1 rule=stuck min_run=200 t_stuck=200 merge_gap_max=8 annotations=1',
+        'Phone timestamp;stream;value;first_index;n_samples;dur_ms;closed;rule',
+        stampAt(10000) + ';channel 0;100;1000;300;3000;1;stuck'
+      ].join('\n');
+      var bare = P.parsePPG(rows2.join('\n'), {});
+      T.ok('F018 · control — the recompute alone finds a low rail', !!(bare.spans && bare.spans[0] && bare.spans[0].railLo != null));
+      var withRuns = P.parsePPG(rows2.join('\n'), { runsText: RUNS });
+      var sp = withRuns.spans && withRuns.spans[0];
+      T.ok('F018 · the sidecar-merged set keeps railLo', !!sp && sp.railLo != null, sp ? JSON.stringify({ railLo: sp.railLo, n: sp.spans.length }) : 'none');
+      var fileSp = sp
+        ? sp.spans.filter(function (s) {
+            return s.rule === 'sidecar';
+          })[0]
+        : null;
+      T.eq('F018 · the file span names the rail it holds', fileSp && fileSp.end, 'lo');
+      // F019 — perfWindow maps device seconds through relSec, not the uniform grid.
+      T.ok('F019 · the perfusion window maps its bounds through the device axis', /const s0 = t0Sec == null \? 0 : Math\.max\(0, _secToIdx\(t0Sec\)\)/.test(src));
+      T.ok('F019 · …and keeps the uniform grid only when relSec is not monotonic', /if \(!_rsMono\) return Math\.round\(t \* rec\.fs\)/.test(src));
+    });
+
     /* Selection already happened at declaration time (see group() above) — a group that
        was not selected never RAN, so here we only drop its placeholder from the report.
        `totalGroups` stays the full declaration count, so "N of 134" is still honest. */
