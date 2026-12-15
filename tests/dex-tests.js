@@ -28251,12 +28251,15 @@
       );
       T.ok(
         '…the fold verdict EXCLUDES them rather than counting 0 exports as a failure',
-        /writeFoldVerdict\([^;]{0,240}\{\s*stopped: unreached,\s*stopReason: codeStop && codeStop\.reason,\s*stoppedBy,\s*deadlineReason: deadlineStop && deadlineStop\.reason,\s*clearedBefore: clearedPrior\s*\}\)/.test(tb),
+        /writeFoldVerdict\([^;]{0,240}\{\s*stopped: unreached,\s*stopReason: codeStop && codeStop\.reason,\s*stoppedBy,\s*deadlineReason: deadlineStop && deadlineStop\.reason,\s*clearedBefore: clearedPrior\s*\}\)/.test(
+          tb
+        ),
         'a night nobody folded has 0 exports on disk, and a plain count reads that as a night that failed'
       );
       T.ok(
         '…and exit 3 says a deploy landed on the run, not that a night broke (it wins over a failed night and a SHORTFALL fold, Shrike 725)',
-        /process\.exit\(foldExitCode\(foldStatus, \{ codeStop, failed \}\)\);/.test(tb) && /function foldExitCode\(foldStatus, opts\) \{\s*const o = opts \|\| \{\};\s*if \(o\.codeStop\) return 3;\s*if \(o\.failed\) return 1;/.test(tb),
+        /process\.exit\(foldExitCode\(foldStatus, \{ codeStop, failed \}\)\);/.test(tb) &&
+          /function foldExitCode\(foldStatus, opts\) \{\s*const o = opts \|\| \{\};\s*if \(o\.codeStop\) return 3;\s*if \(o\.failed\) return 1;/.test(tb),
         'exit 1 sends the operator to look at a night when the cause is a deploy, and exit 0 hides it entirely'
       );
 
