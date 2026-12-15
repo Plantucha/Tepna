@@ -246,6 +246,14 @@ def test_a_row_the_sink_keeps_in_the_JOURNAL_ONLY_is_counted_apart_and_any_other
     assert (s.episodes, s.rows_written, s.rows_unfiled) == (3, 3, 2)
 
 
+def test_TWO_journal_only_rows_inside_the_watch_count_TWO_and_the_flush_adds_a_third():
+    """Each journal-only row inside the watch adds one. A count that reset to 1 would read 2 here."""
+    now, hb, sleep, stop = _driver([(100.6, 100.0), (100.7, 100.65), (110.6, 110.0), (110.7, 110.65), (120.6, 120.0)])
+    s = _s()
+    s.run(hb, lambda _row: False, stop, interval_s=0, now=now, sleep=sleep)
+    assert (s.episodes, s.rows_written, s.rows_unfiled) == (3, 3, 3)
+
+
 def test_a_sink_that_answers_TRUE_files_every_row():
     now, hb, sleep, stop = _driver([(100.6, 100.0), (100.7, 100.65), (110.6, 110.0)])
     s = _s()
