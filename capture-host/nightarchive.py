@@ -221,7 +221,11 @@ def stalled_protection(
 # The CPAP reconciler's journal is one of them. Measured on the capture box 2026-11-08: the 13:00 harvest
 # appended CPAP-INVENTORY.jsonl to the 2026-11-07 folder, and at 13:01 this named that night "held
 # open", with device data quiet 7.6 h. The journal was the only fresh file.
-_BOX_DERIVED = frozenset(
+# The stall sampler's rows are one too, and they come from `diskguard.NOT_ACTIVITY`, so the two lists
+# cannot drift. Measured on the capture box 2026-12-15: the 13:05 deploy restart stalled the loop for
+# 519 ms, and the sampler filed that row into the 2026-12-14 folder. At 13:10 this named that night
+# "held open", with device data quiet 8.3 h. STALLS.jsonl was the only fresh file.
+_BOX_DERIVED = diskguard.NOT_ACTIVITY | frozenset(
     {
         "SOLID-VERDICT.json",
         "SOLID-VERDICT-WITHDRAWN.jsonl",
