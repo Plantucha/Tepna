@@ -36106,7 +36106,7 @@
       );
       T.ok(
         '…the matcher exists and is called post-load for every night',
-        /function\s+_o2AttachAcqEvidence\s*\(\s*night\s*,\s*bag\s*\)/.test(dsp) && /_o2AttachAcqEvidence\(_n,/.test(dsp),
+        /function\s+_o2AttachAcqEvidence\s*\(\s*night\s*,\s*bag\s*\)/.test(dsp) && /_o2AttachAcqEvidence\(allNights\[_k\], _acqBag\)/.test(dsp), // API sweep F001: the call left the ring-clock branch
         'the acq matcher is missing or not called in the drop-batch loop'
       );
       T.ok(
@@ -89194,7 +89194,9 @@
          0 labelled "Low (intra-night)". It now refuses, like every sibling above it. */
       T.eq('B.computeHRNoctDip(1,1) → refuses, like its siblings', JSON.stringify(out), 'null');
       out = B.computeMotionProfile(0);
-      T.eq('B.computeMotionProfile(0) → "0"', JSON.stringify(out.arousalIndex), '0');
+      /* RECONCILED (API sweep F010) — no window read a motion cell, so no arousal index exists. The
+         leg compares with === so a NaN from a `>= 0` mutant still reds; JSON prints both as null. */
+      T.eq('B.computeMotionProfile(0) → arousalIndex is null', JSON.stringify(out.arousalIndex === null), 'true');
       out = B.oxyDesatConf(null);
       // ⚠ RECONCILED (ABSENCE-SURVEY d488d9d484e2) — this pinned 0.45, the confidence of a real shallow dip, for no event at all
       T.eq('B.oxyDesatConf(null) → null (no depth, no confidence)', JSON.stringify(out), 'null');
@@ -172117,6 +172119,105 @@
       T.ok('F046 · ANTI-VACUITY · the record holds PVC beats and normal beats', pvc.length >= 3 && norm.length > 100, pvc.length + ' PVC · ' + norm.length + ' normal');
       T.ok('F046 · ANTI-VACUITY · a normal beat carries a P deflection', pN > 0, String(pN));
       T.ok('F046 · a PVC beat carries no P deflection', Math.abs(pV) < 0.15 * pN, 'PVC ' + pV + ' vs normal ' + pN);
+    });
+
+    group('OxyDex ∅ — an envelope, a reset window, three shares and a quintile read only what exists (API sweep B8)', 'oxydex-dsp · absence · api-sweep', function (T) {
+      var O = env.OxyDex && env.OxyDex._bare;
+      var dsp = String((env.sources || {})['oxydex-dsp.js'] || '');
+      if (
+        !(
+          O &&
+          typeof O.computeT88T85 === 'function' &&
+          typeof O.computePRED3p === 'function' &&
+          typeof O.computeMotionProfile === 'function' &&
+          typeof O.computeCrossSignal === 'function' &&
+          typeof O._attachRtcVerification === 'function' &&
+          dsp
+        )
+      ) {
+        T.skip('OxyDex B8 surface available', 'oxydex-dsp not wired in this lane');
+        return;
+      }
+      var T0 = Date.UTC(2026, 5, 10, 22, 0, 0);
+      var rowsOf = function (n, f) {
+        var a = [];
+        for (var i = 0; i < n; i++) a.push(f(i, new Date(T0 + i * 1000)));
+        return a;
+      };
+      /* F001 — the loader is window-bound, so the leg reads its source. The envelope attach must sit
+         outside the ring-clock branch, or a batch with no clock sidecar never reaches it. */
+      var a = dsp.indexOf('if (_rtcLog.length) {'),
+        b = dsp.indexOf('} else if', a);
+      T.ok('F001 · ANTI-VACUITY · the ring-clock branch is where the leg looks', a > 0 && b > a);
+      T.ok('F001 · the envelope attach is not inside the ring-clock branch', dsp.slice(a, b).indexOf('_o2AttachAcqEvidence(') < 0);
+      T.ok(
+        'F001 · …and it runs for every night on its own',
+        /if \(_acqBag\)\s*Object\.keys\(allNights\)\.forEach\(function \(_k\) \{\s*if \(allNights\[_k\]\) _o2AttachAcqEvidence\(allNights\[_k\], _acqBag\);/.test(dsp)
+      );
+
+      /* F009 — a refused duration has no end, so a reset an hour in still blocks verification. */
+      var night = { stats: { startTs: T0, durationMin: null } };
+      O._attachRtcVerification(night, [
+        { event: 'reset-suspect', tMs: T0 + 3600000 },
+        { event: 'read', tMs: T0 + 60000, offsetS: -1.2 }
+      ]);
+      T.eq('F009 · a reset inside a refused span reads as a suspect reset', night.rtcResetSuspect, true);
+      T.eq('F009 · …and blocks verification', night.timingSource == null && night.rtcOffsetS == null, true);
+
+      /* F007 — no measured second: no share, no label. */
+      var blank = rowsOf(60, function (i, t) {
+        return { t: t, spo2: null, hr: 60, motion: 0 };
+      });
+      var tt = O.computeT88T85(blank);
+      T.eq('F007 · T88 and T85 over no measured second read null', JSON.stringify([tt.t88Pct, tt.t85Pct, tt.t88Label]), JSON.stringify([null, null, null]));
+      T.ok('F007 · …and name why', !!tt.t88Reason, JSON.stringify(tt.t88Reason));
+      var tm = O.computeT88T85(
+        rowsOf(60, function (i, t) {
+          return { t: t, spo2: 96, hr: 60, motion: 0 };
+        })
+      );
+      T.eq('F007 · CONTROL · a measured night with no dip still reads 0 % and None', JSON.stringify([tm.t88Pct, tm.t88Label]), JSON.stringify([0, 'None']));
+
+      /* F008 — no measured second earns no quintile. */
+      var pr = O.computePRED3p(blank, [], null);
+      T.eq('F008 · pRED-3p over no measured second reads null, with no quintile', JSON.stringify([pr.pred3p, pr.pred3pQ]), JSON.stringify([null, null]));
+      T.ok('F008 · …and names why', !!pr.pred3pReason, JSON.stringify(pr.pred3pReason));
+      var prM = O.computePRED3p(
+        rowsOf(600, function (i, t) {
+          return { t: t, spo2: 96, hr: 60, motion: 0 };
+        }),
+        [],
+        null
+      );
+      T.eq('F008 · CONTROL · a measured flat night reads 0 % in Q1', JSON.stringify([prM.pred3p, prM.pred3pQ]), JSON.stringify([0, 'Q1(low)']));
+
+      /* F010 — 300 unread cells and 30 moving among 1 500 read: 2.0 % by the read population. */
+      var mp = O.computeMotionProfile(
+        rowsOf(1800, function (i, t) {
+          return { t: t, spo2: 96, hr: 60, motion: i < 300 ? null : i < 330 ? 3 : 0 };
+        })
+      );
+      T.eq('F010 · the window share counts read cells only', mp.windows[0].motionPct, 2);
+      T.eq('F010 · …so the window is restless', mp.restlessWindows, 1);
+      var mpNone = O.computeMotionProfile(
+        rowsOf(60, function (i, t) {
+          return { t: t, spo2: 96, hr: 60, motion: null };
+        })
+      );
+      T.eq('F010 · no read cell: the share and the arousal index read null', JSON.stringify([mpNone.windows[0].motionPct, mpNone.arousalIndex]), JSON.stringify([null, null]));
+
+      /* F011 — no oscillation episode: no divergence share. */
+      var cx = O.computeCrossSignal(
+        rowsOf(600, function (i, t) {
+          return { t: t, spo2: 96, hr: 60, motion: 0 };
+        }),
+        null,
+        [],
+        null,
+        600 / 3600
+      );
+      T.eq('F011 · the divergence share over no episode reads null', cx.divergePct, null);
+      T.ok('F011 · …and names why', !!cx.divergePctReason, JSON.stringify(cx.divergePctReason));
     });
 
     /* Selection already happened at declaration time (see group() above) — a group that

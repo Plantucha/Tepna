@@ -389,8 +389,8 @@
         },
         "sourceChannel": "O2Ring:spo2",
         "code": {
-          "manifestHash": "220feb5d8f31",
-          "computeHash": "902f5e1764b7"
+          "manifestHash": "29c99789ee80",
+          "computeHash": "904de3440398"
         },
         "evidence": {
           "envelopeRef": "20260919224526",
@@ -417,8 +417,8 @@
         },
         "sourceChannel": "O2Ring:spo2",
         "code": {
-          "manifestHash": "220feb5d8f31",
-          "computeHash": "902f5e1764b7"
+          "manifestHash": "29c99789ee80",
+          "computeHash": "904de3440398"
         },
         "evidence": {
           "envelopeRef": "20260919224526",
@@ -445,8 +445,8 @@
         },
         "sourceChannel": "O2Ring:spo2",
         "code": {
-          "manifestHash": "220feb5d8f31",
-          "computeHash": "902f5e1764b7"
+          "manifestHash": "29c99789ee80",
+          "computeHash": "904de3440398"
         },
         "evidence": {
           "envelopeRef": "20260919224526",
@@ -473,8 +473,8 @@
         },
         "sourceChannel": "O2Ring:spo2",
         "code": {
-          "manifestHash": "220feb5d8f31",
-          "computeHash": "902f5e1764b7"
+          "manifestHash": "29c99789ee80",
+          "computeHash": "904de3440398"
         },
         "evidence": {
           "envelopeRef": "20260919224526",
@@ -498,77 +498,92 @@
         {
           "start": "22:45",
           "motionPct": 0.8,
-          "samples": 1800
+          "samples": 1800,
+          "read": 1800
         },
         {
           "start": "23:15",
           "motionPct": 0,
-          "samples": 1800
+          "samples": 1800,
+          "read": 1800
         },
         {
           "start": "23:45",
           "motionPct": 0.2,
-          "samples": 1800
+          "samples": 1800,
+          "read": 1800
         },
         {
           "start": "00:15",
           "motionPct": 0.2,
-          "samples": 1800
+          "samples": 1800,
+          "read": 1800
         },
         {
           "start": "00:45",
           "motionPct": 0.1,
-          "samples": 1800
+          "samples": 1800,
+          "read": 1800
         },
         {
           "start": "01:15",
           "motionPct": 0.1,
-          "samples": 1800
+          "samples": 1800,
+          "read": 1800
         },
         {
           "start": "01:45",
           "motionPct": 0.1,
-          "samples": 1800
+          "samples": 1800,
+          "read": 1800
         },
         {
           "start": "02:15",
           "motionPct": 0.1,
-          "samples": 1800
+          "samples": 1800,
+          "read": 1800
         },
         {
           "start": "02:45",
           "motionPct": 0.2,
-          "samples": 1800
+          "samples": 1800,
+          "read": 1800
         },
         {
           "start": "03:15",
           "motionPct": 0.5,
-          "samples": 1800
+          "samples": 1800,
+          "read": 1800
         },
         {
           "start": "03:45",
           "motionPct": 0.8,
-          "samples": 1800
+          "samples": 1800,
+          "read": 1800
         },
         {
           "start": "04:15",
           "motionPct": 0.6,
-          "samples": 1800
+          "samples": 1800,
+          "read": 1800
         },
         {
           "start": "04:45",
           "motionPct": 3.7,
-          "samples": 1800
+          "samples": 1800,
+          "read": 1800
         },
         {
           "start": "05:15",
           "motionPct": 0.6,
-          "samples": 1800
+          "samples": 1800,
+          "read": 1800
         },
         {
           "start": "05:45",
           "motionPct": 2.8,
-          "samples": 460
+          "samples": 460,
+          "read": 460
         }
       ]
     },
