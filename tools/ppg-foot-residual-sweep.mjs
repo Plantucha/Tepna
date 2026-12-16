@@ -40,12 +40,15 @@
  *   node tools/ppg-foot-residual-sweep.mjs --dir <root> --within 2026-06-10   (rule-1 beat probe)
  * ═══════════════════════════════════════════════════════════════════════════════════════════════ */
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
+import { spawnSync } from 'node:child_process';
 import vm from 'node:vm';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { dissentStampOf, dissentTallyLine, signsOf } from './consensus-dissent-core.mjs';
 import { isCliEntry } from './argv-guard.mjs';
+import { exitFor } from './verdict-exit.mjs';
 import { NIGHT_RE, coverageIdentity, notANight, populationVerdict, producedByOf, ruleLine, snapshotNights } from './corpus-scope-core.mjs';
 import { readRunsSidecar, validityLine } from './trio-fold-validity.mjs';
 /* ── THE VALIDITY SIDECAR RIDES WITH THE STREAM ─────────────────────────────────────────────────────
@@ -490,6 +493,14 @@ function selftest() {
     ['C4', rankCorrelation([1, 2], [1, 2])]
   ];
   ok('no candidate with a ρ over scored nights is UNKNOWN', sweepVerdict({ offered: 2, scored: 2, table: blind }).status === 'UNKNOWN');
+  /* Shrike report 1069 S1: UNKNOWN could not look, the same as NOT_RUN, so both exit 2. */
+  ok('an UNKNOWN sweep exits 2', sweepExit(sweepVerdict({ offered: 2, scored: 2, table: blind })) === 2);
+  ok('a NOT_RUN sweep exits 2', sweepExit({ status: 'NOT_RUN' }) === 2);
+  ok('a SHORTFALL or PASS sweep exits 0', sweepExit({ status: 'SHORTFALL' }) === 0 && sweepExit({ status: 'PASS' }) === 0);
+  const emptyRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'foot-sweep-'));
+  const cli = spawnSync(process.execPath, [fileURLToPath(import.meta.url), '--dir', emptyRoot], { encoding: 'utf8' });
+  fs.rmSync(emptyRoot, { recursive: true, force: true });
+  ok('the CLI over a root with no night exits through the verdict map', cli.status === 2 && /"status":"NOT_RUN"/.test(cli.stdout), `exit ${cli.status}`);
   ok(
     'every verdict shape is a valid tepna.verdict/1',
     [vNone, vAll, sweepVerdict({ offered: 4, scored: 4, table: mixed }), sweepVerdict({ offered: 2, scored: 2, table: blind })].every((v) => Verdict.validate(v).ok)
@@ -525,6 +536,13 @@ function selftest() {
    the population-MOVEMENT verdict, which reads green over a sweep that scored no night (report
    479.2). This one states how many nights the table was computed over, and how many candidates
    carry a ρ at all. */
+/* THE CODE THE SWEEP'S VERDICT EARNS (Shrike report 1069 S1). UNKNOWN — scored nights
+   and no candidate with a ρ — exited 0 beside NOT_RUN's 2, so a caller read a table of n/a as a clean
+   run. Both mean the sweep could not look, so both earn 2 through the one shared map. */
+export function sweepExit(sweep) {
+  return exitFor(sweep.status, { couldNotLook: true });
+}
+
 export function sweepVerdict({ offered, scored, table, commit = null, commitReason = null, at = null }) {
   const candidates = table.map(([name, v]) => ({ name, rho: v.rho, n: v.n, dropped: v.dropped, reason: v.reason }));
   const withRho = candidates.filter((c) => c.rho != null).length;
@@ -826,8 +844,8 @@ async function main() {
       })
     );
   /* A SWEEP THAT SCORED NOTHING IS NOT A GREEN SWEEP (report 479.2): the honest sentence above was
-     printed under exit 0, so a caller could not tell it from a clean run. */
-  process.exit(sweep.status === 'NOT_RUN' ? 2 : 0);
+     printed under exit 0, so a caller could not tell it from a clean run. UNKNOWN joins it. */
+  process.exit(sweepExit(sweep));
 }
 
 if (isCliEntry(import.meta.url)) await main();
