@@ -24,7 +24,10 @@
 # WHAT IT WILL NOT DO — deliberately
 #   * never STOP capture and leave it stopped (no probing, no link stealing)
 #   * never more than MAX_FIX restarts per day. A restart that does not help will not help on the
-#     fourth attempt either, and a restart loop destroys more data than the fault it chases.
+#     fourth attempt either, and a restart loop destroys more data than the fault it chases. A counter
+#     that cannot be written cannot hold that cap, so the watchdog then stands down and restarts nothing.
+#   * never log "OK" over a decision helper that failed: that cycle examined no device. It logs UNREAD,
+#     restarts nothing, and leaves the wedge counter where it was.
 #   * never touch device files, the corpus, or git.
 #   * a device that is simply ABSENT (off charger, out of range, not worn) is NOT a fault, and neither
 #     is a silence the daemon chose and named.
@@ -57,7 +60,13 @@ fix() {
     log "WOULD-FIX ($1) but already used $n/$MAX_FIX restarts today — standing down, not looping"
     return
   fi
-  n=$((n+1)); printf '%s %s\n' "$today" "$n" > "$STATE"
+  # Record the restart BEFORE it happens. A counter that cannot be written cannot hold the daily cap,
+  # so the watchdog stands down: an unbounded restart loop is worse than one missed fix.
+  if ! printf '%s %s\n' "$today" "$((n+1))" 2>>"$LOG" > "$STATE"; then
+    log "WOULD-FIX ($1) but the restart counter $STATE cannot be written — standing down, the cap cannot hold"
+    return
+  fi
+  n=$((n+1))
   log "FIXING ($1) — restart $n/$MAX_FIX"
   # shellcheck disable=SC2024  # the log is the cron user own file: the redirect is meant to run unprivileged
   sudo -n "$RESTART" restart >>"$LOG" 2>&1
@@ -76,19 +85,24 @@ fix() {
 # escalates differently from every other fault here, and carries its own budget.
 #
 # Requires TWO consecutive sightings: the daemon retries on its own and usually clears a transient.
-wedged=""
-[ -f "$S" ] && wedged=$("$PY" "$DECIDE" wedged "$S" 2>>"$LOG")
+wedged=""; wedge_rc=0
+[ -f "$S" ] && { wedged=$("$PY" "$DECIDE" wedged "$S" 2>>"$LOG"); wedge_rc=$?; }
 if [ -f "$WEDGE" ]; then read -r wday wn < "$WEDGE"; else wday=$today; wn=0; fi
 [ "$wday" != "$today" ] && { wday=$today; wn=0; }
-if [ -n "$wedged" ]; then
+if [ "$wedge_rc" -ne 0 ]; then
+  # A failed helper examined no device: it is not "no wedge", so the counter neither climbs nor resets.
+  log "UNREAD adapter wedge: watchdog_silence.py wedged exited $wedge_rc — the wedge counter stays at $wn"
+elif [ -n "$wedged" ]; then
   wn=$((wn+1)); printf '%s %s\n' "$today" "$wn" > "$WEDGE"
   log "adapter wedge seen (${wn}x consecutive): $wedged"
   if [ "$wn" -ge 2 ]; then
     rday=$today; rn=0
     [ -f "$WEDGE.radio" ] && read -r rday rn < "$WEDGE.radio"
     [ "$rday" != "$today" ] && { rday=$today; rn=0; }
-    if [ "$rn" -lt "$MAX_RADIO" ]; then
-      rn=$((rn+1)); printf '%s %s\n' "$today" "$rn" > "$WEDGE.radio"
+    if [ "$rn" -lt "$MAX_RADIO" ] && ! printf '%s %s\n' "$today" "$((rn+1))" 2>>"$LOG" > "$WEDGE.radio"; then
+      log "WOULD-FIX (adapter wedge) but the radio counter $WEDGE.radio cannot be written — standing down"
+    elif [ "$rn" -lt "$MAX_RADIO" ]; then
+      rn=$((rn+1))
       log "FIXING (adapter wedge) — radio reset $rn/$MAX_RADIO; a daemon restart does NOT clear this"
       # shellcheck disable=SC2024  # same: an unprivileged append to the user log
       sudo -n "$RESTART" radio >>"$LOG" 2>&1
@@ -117,6 +131,12 @@ fi
 # A device that claims connected but stopped producing samples is the case a connected-flag misses.
 # The module prints the unexplained faults, a TAB, then the silences the status file explains.
 silent=$("$PY" "$DECIDE" silent "$S" 2>>"$LOG")
+silent_rc=$?
+if [ "$silent_rc" -ne 0 ]; then
+  # Not "OK": the helper examined no device this cycle. Restart nothing on a check that did not run.
+  log "UNREAD streams: watchdog_silence.py silent exited $silent_rc — no device examined, nothing restarted"
+  printf '%s %s\n' "$day" "$n" > "$STATE"; exit 0
+fi
 stale=${silent%%$'\t'*}
 explained=""
 [[ "$silent" == *$'\t'* ]] && explained=${silent#*$'\t'}
@@ -125,7 +145,7 @@ explained=""
 if [ -n "$stale" ]; then
   log "FAULT connected-but-silent: $stale"; fix "silent stream: $stale"
 else
-  ok=$("$PY" "$DECIDE" summary "$S" 2>>"$LOG")
+  ok=$("$PY" "$DECIDE" summary "$S" 2>>"$LOG") || ok="device summary unread (rc $?)"
   log "OK  status ${age}s old · $ok · fixes $n/$MAX_FIX · wedge ${wn:-0}"
 fi
 printf '%s %s\n' "$day" "$n" > "$STATE"
