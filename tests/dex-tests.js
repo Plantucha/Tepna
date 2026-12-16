@@ -80251,6 +80251,39 @@
        comparison cell then falls to its existing `—`, and the caption names the date and states that
        no row matched. These legs extract both functions from their own sources and run them, so the
        refusal and the caption are pinned by VALUE, not by spelling. */
+    group('∅ PulseDex file loads — a file that was not loaded says so', 'pulsedex-app · load refusal', function (T) {
+      /* Shrike report 2332: the Welltory loader wrote "✅ 0 row(s) loaded" for an empty or
+         wrong-format file (A2), and the three loaders had no read-failure handler (A1, A2, A3). */
+      var app = (env.sources || {})['pulsedex-app.js'] || '';
+      if (!app.trim()) {
+        T.skip('the PulseDex load refusals', 'sources not provided in this runner');
+        return;
+      }
+      var parseSrc = (app.match(/function parseWelltoryCSV\(txt\) \{[\s\S]*?\n\}/) || [''])[0];
+      T.ok('ANTI-VACUITY · parseWelltoryCSV was extracted from pulsedex-app.js', parseSrc.length > 0, 'extracted ' + parseSrc.length + ' chars');
+      if (!parseSrc) return;
+      var parse = new Function(parseSrc + '\nreturn parseWelltoryCSV;')();
+      var good = parse('\uFEFFDate,Time,rMSSD\n2026-06-10,22:40,41\n2026-06-11,23:10,55\n');
+      T.eq('CONTROL · a Welltory export loads with no reason', good.reason, null);
+      T.eq('CONTROL · and keeps every row', good.rows.length, 2);
+      T.ok('an empty file is refused with a reason', !!parse('').reason && parse('').rows.length === 0, JSON.stringify(parse('')));
+      T.ok('a header with no row under it is refused', !!parse('Date,rMSSD\n').reason, JSON.stringify(parse('Date,rMSSD\n')));
+      var wrong = parse('foo,bar\n1,2\n3,4\n');
+      T.ok('a text file with no Date or Time column is refused', !!wrong.reason && wrong.rows.length === 0, JSON.stringify(wrong));
+      T.ok('a Time column alone is enough to date a row', parse('Time,SDNN\n2026-06-10 22:40,50\n').reason === null);
+      // ── the wiring ──
+      var wt = (app.match(/wtInput\.addEventListener\('change'[\s\S]*?\n\}\);/) || [''])[0];
+      T.ok('ANTI-VACUITY · the Welltory handler was extracted', wt.length > 0, 'extracted ' + wt.length + ' chars');
+      T.ok('the Welltory reader has a read-failure handler', /fr\.onerror = /.test(wt), 'no fr.onerror in the handler');
+      T.ok('a parse refusal returns before the data is replaced', /if \(parsed\.reason\) \{[\s\S]*?return;[\s\S]*?welltoryData = parsed;/.test(wt), 'the refusal does not guard the assignment');
+      T.ok('the success line is written only after the refusal check', !/welltoryData = parseWelltoryCSV/.test(wt), 'the unchecked assignment is back');
+      var raw = (app.match(/function loadRawFiles\(fileList\) \{[\s\S]*?\n\}/) || [''])[0];
+      T.ok('ANTI-VACUITY · loadRawFiles was extracted', raw.length > 0, 'extracted ' + raw.length + ' chars');
+      T.ok('the raw RR load has a rejection handler that shows an error', /\.catch\(\(err\) => \{[\s\S]*?showErr\(/.test(raw), 'no catch with showErr in loadRawFiles');
+      var cmp = (app.match(/cmpInput\.addEventListener\('change'[\s\S]*?\n {2}\}\);/) || [''])[0];
+      T.ok('ANTI-VACUITY · the compare handler was extracted', cmp.length > 0, 'extracted ' + cmp.length + ' chars');
+      T.ok('the compare load has a rejection handler that names the file', /\.catch\(\(err\) => \{[\s\S]*?Could not read ' \+ f\.name/.test(cmp), 'no catch naming the file in the compare handler');
+    });
     group('∅ PulseDex Welltory reference — no row for the date is null, never another day', 'pulsedex-app · pulsedex-render · absence', function (T) {
       var src = env.sources || {};
       var app = src['pulsedex-app.js'] || '',
