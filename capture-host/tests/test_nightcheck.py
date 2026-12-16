@@ -776,6 +776,17 @@ def test_check6_fails_when_every_stream_file_in_the_window_holds_0_bytes():
     both_halves(v)
 
 
+def test_check6_counts_a_stream_file_of_exactly_1_byte_as_written():
+    # The boundary: only 0 bytes is empty. A cut at `> 1` would call a 1-byte file empty.
+    files = [nc.FileStat("/srv/tepna/captures/x/ring_SPO2.dat", "ring", 1, at(5, 42))]
+    v, lines = nc.check_coverage_census(files, DEVICES)
+    assert v["status"] == "PASS" and v["reason"] is None
+    assert v["result"] == {"files": 1, "devices": ["ring"], "empty_files": 0, "empty_devices": []}
+    assert v["population"] == {"checked": 1, "eligible": 1, "excluded": 0}
+    assert lines == ["- ring `ring_SPO2.dat`: 1 B, last write 11-02 05:42"]
+    both_halves(v)
+
+
 # ── check 7 · the watchdog ──────────────────────────────────────────────────────────────────────────
 
 
