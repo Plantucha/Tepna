@@ -38,9 +38,10 @@
      detector could not orient carrying `null`; `maj` is `PPGDSP.consensusSign(signs)` over the same
      set. A caller that cannot supply `maj` must not guess one — pass the pass's own value. */
   /* ── @port-from tools/consensus-dissent-core.mjs#dissentOf
-     @port-sha d6929ea63f4e
+     @port-sha de290206e42c
      The core takes the signs and derives the majority itself; this takes `maj` from the caller,
-     who got it from `PPGDSP.consensusSign` — the same rule, read from the pass that applies it. */
+     who got it from `PPGDSP.consensusSign` — the same rule, read from the pass that applies it.
+     The core's dissenter rule (signed channels only, Shrike 2090) lives in `stampOf` below. */
   function shapeOf(signs, maj) {
     if (!signs || signs.length < 2) return 'alone';
     if (maj === 1 || maj === -1) return 'majority';
@@ -86,7 +87,8 @@
     var shape = shapeOf(signs, maj);
     var dissenters = [];
     if (maj === 1 || maj === -1) {
-      for (var i = 0; i < signs.length; i++) if (signs[i] !== maj) dissenters.push(i);
+      // Shrike 2090 · an unsigned channel took no part, so it is not a dissenter (as `signed` states).
+      for (var i = 0; i < signs.length; i++) if ((signs[i] === 1 || signs[i] === -1) && signs[i] !== maj) dissenters.push(i);
     }
     return {
       shape: shape,

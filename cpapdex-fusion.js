@@ -608,7 +608,15 @@
     );
 
     sec('Residual Events (device-scored EVE — top tier)');
-    r('residualAHI', 'Residual AHI', _fmt(nm.residualAHI, 2), '/hr', '<5', _sev(5, 15, nm.residualAHI, true), 'AirSense firmware-scored apneas+hypopneas / therapy hr');
+    /* Shrike 2059 A4 · the rate divides by the span the event lane scored, not by therapy time. The
+       note names that span, as `_cpScoredSpan` does in the render, or says that it is unstated. */
+    var _ahiSpan =
+      nm.eveObservedHours != null && isFinite(nm.eveObservedHours) && nm.eveObservedHours > 0
+        ? _fmt(nm.eveObservedHours, 2) + ' h the event lane scored'
+        : nm.usageHours != null && isFinite(nm.usageHours)
+          ? _fmt(nm.usageHours, 2) + ' h mask-on'
+          : 'scored span unstated';
+    r('residualAHI', 'Residual AHI', _fmt(nm.residualAHI, 2), '/hr', '<5', _sev(5, 15, nm.residualAHI, true), 'AirSense firmware-scored apneas+hypopneas / ' + _ahiSpan);
     r('obstructiveIndex', 'Obstructive Index', _fmt(nm.obstructiveIndex, 2), '/hr', '<5', _sev(5, 15, nm.obstructiveIndex, true), 'OA / hr');
     r('centralIndex', 'Central Apnea Index', _fmt(nm.centralIndex, 2), '/hr', '<5', _sev(5, 10, nm.centralIndex, true), 'CA / hr');
     r('hypopneaIndex', 'Hypopnea Index', _fmt(nm.hypopneaIndex, 2), '/hr', '<5', _sev(5, 15, nm.hypopneaIndex, true), 'H / hr');
@@ -636,7 +644,9 @@
     sec('Leak');
     r('medianLeak', 'Median Leak', _fmt(nm.medianLeak, 1), 'L/min', '<24', _sev(12, 24, nm.medianLeak, true), 'P50 mask leak (L/s→L/min)');
     r('p95Leak', '95th-%ile Leak', _fmt(nm.p95Leak, 1), 'L/min', '<24', _sev(18, 24, nm.p95Leak, true), 'P95 mask leak');
-    r('largeLeakPct', 'Large Leak %', _fmt(nm.largeLeakPct, 2), '%', '<5', _sev(2, 5, nm.largeLeakPct, true), '% therapy >24 L/min (ResMed validity)');
+    /* Shrike 2059 A3 · the share divides leak cells, so the note names the span they cover. */
+    var _leakSpan = nm.leakMaskOnHours != null && isFinite(nm.leakMaskOnHours) ? ' over ' + _fmt(nm.leakMaskOnHours, 1) + ' h mask-on' : ' · span unmeasured';
+    r('largeLeakPct', 'Large Leak %', _fmt(nm.largeLeakPct, 2), '%', '<5', _sev(2, 5, nm.largeLeakPct, true), '% of the leak lane >24 L/min (ResMed validity)' + _leakSpan);
     r('leakCV', 'Leak CV', _fmt(nm.leakCV, 1), '%', '—', '', 'Seal stability (SD/mean)');
 
     sec('Ventilation & Flow');
