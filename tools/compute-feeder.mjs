@@ -306,7 +306,7 @@ async function runQwen({ budgetMin, lensFilter, model, dryRun }) {
     log(`qwen: the unload call failed (${e.message}), so the model may stay resident`);
   }
   log(`qwen: ${sites} site(s) asked, ${unjudgedAll} left unjudged, ${leads} raw lead(s)${stop ? `; stopped: ${stop}` : ''}${unloaded ? '; model unloaded' : ''}`);
-  const tail = { sites, unjudged: unjudgedAll, code: failWhy ? 2 : 0, why: failWhy || stop || null };
+  const tail = cycleTail({ sites, unjudged: unjudgedAll, failWhy, stop });
   if (!leads) return { leadsFile: null, ...tail };
   const raw = readLeads(leadsFile);
   const src = repoSource();
@@ -316,6 +316,16 @@ async function runQwen({ budgetMin, lensFilter, model, dryRun }) {
   writeFileSync(keptP, res.kept.map((l) => JSON.stringify(l)).join('\n') + (res.kept.length ? '\n' : ''));
   log(`qwen: lead check kept ${res.kept.length} of ${raw.length}; dropped ${JSON.stringify(res.dropped)}; ${res.torn} torn line(s) unread`);
   return { leadsFile: keptP, ...abstainedTail(tail, src.abstained) };
+}
+
+/* A CYCLE WHERE THE MODEL JUDGED NO SITE DECIDED NOTHING (Shrike report 1079 row 1). Every reply that
+   abstained left its site unjudged, so `leads` stayed 0 and the cycle returned code 0 with a null
+   `why`, the same tail as a clean night with no defect. It now exits 2 and names the abstention. A
+   cycle that judged at least one site keeps 0; its unjudged sites stay pending in the ledger. */
+export function cycleTail({ sites, unjudged, failWhy, stop }) {
+  const none = sites > 0 && unjudged === sites ? `the model judged none of the ${sites} site(s) it was asked` : null;
+  const why = [failWhy || stop, none].filter(Boolean).join('; ') || null;
+  return { sites, unjudged, code: failWhy || none ? 2 : 0, why };
 }
 
 /* A lead check that abstained could not read one of its inputs, so the kept count is not a finding. The run
@@ -727,6 +737,19 @@ function selftest() {
   ];
   ck('release picks in name order up to the wanted hours', pickRelease(res, 1, 4), ['800-a.md', '800-b.md']);
   ck('release picks nothing when the queue is full', pickRelease(res, 6, 4), []);
+  ck('a cycle that judged its sites exits 0 with no reason', cycleTail({ sites: 2, unjudged: 1, failWhy: null, stop: null }), { sites: 2, unjudged: 1, code: 0, why: null });
+  ck('a cycle where every reply abstained exits 2 and says so', cycleTail({ sites: 2, unjudged: 2, failWhy: null, stop: null }), {
+    sites: 2,
+    unjudged: 2,
+    code: 2,
+    why: 'the model judged none of the 2 site(s) it was asked'
+  });
+  ck('a hold keeps 0 and its reason', cycleTail({ sites: 0, unjudged: 0, failWhy: null, stop: 'budget spent' }), { sites: 0, unjudged: 0, code: 0, why: 'budget spent' });
+  ck(
+    'a failed generate exits 2 and the abstention follows it',
+    cycleTail({ sites: 1, unjudged: 1, failWhy: 'generate failed: x', stop: 'generate failed: x' }).why,
+    'generate failed: x; the model judged none of the 1 site(s) it was asked'
+  );
   const t0 = { sites: 2, unjudged: 0, code: 0, why: null };
   ck('a lead check with no abstention keeps its tail', abstainedTail(t0, []), t0);
   ck('an abstaining lead check exits 2 and names each abstention', abstainedTail(t0, ['rule 6 examined nothing', 'rule 7 examined nothing']), {

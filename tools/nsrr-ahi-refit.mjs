@@ -41,6 +41,7 @@
  */
 
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import vm from 'node:vm';
 import { execFileSync, spawnSync } from 'node:child_process';
@@ -566,9 +567,11 @@ async function main() {
     console.log(`  read ${String(got.length).padStart(5)} scored records from ${path.basename(p)}`);
     rows = rows.concat(got);
   }
+  /* NOTHING READ IS NOT A FAIL (Shrike report 1072 N2). Code 1 is this tool's FAIL; a run that fit
+     nothing decided nothing, so it earns 2 under the tool's own rule, `exitFor` below. */
   if (!rows.length) {
     console.error('no scored record read — nothing to fit');
-    return 1;
+    return 2;
   }
   const { fit, hold } = splitCohorts(rows);
   console.log(`  split (owner 2026-10-12, subject-disjoint): fit ${fit.length} rows / ${subjectsOf(fit)} subjects · hold-out ${hold.length} rows / ${subjectsOf(hold)} subjects`);
@@ -892,6 +895,11 @@ function selftest() {
   const runFlags = (...a) => spawnSync(process.execPath, [fileURLToPath(import.meta.url), ...a], { encoding: 'utf8' });
   const spaced = runFlags('--boot', '0');
   ok(spaced.status === 2 && /read 0 and/.test(spaced.stderr), `"--boot 0" reads the space form and refuses (exit ${spaced.status})`);
+  const emptyPool = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'nsrr-refit-')), 'scored.json');
+  fs.writeFileSync(emptyPool, JSON.stringify({ records: [] }));
+  const unread = runFlags('--scored=' + emptyPool);
+  fs.rmSync(path.dirname(emptyPool), { recursive: true, force: true });
+  ok(unread.status === 2 && /no scored record read/.test(unread.stderr), `a pool with no scored record exits 2, never the FAIL code (exit ${unread.status})`);
   const notNum = runFlags('--min-holdout=lots');
   ok(notNum.status === 2 && /read 2000 and NaN/.test(notNum.stderr), `a non-number count refuses (exit ${notNum.status})`);
   const vNot = refitVerdict({ ...res, error: 'no record', rho: { shipped: null, refit: null, delta: null, ci: null } }, prov, Verdict, { minHoldout: 10 });
