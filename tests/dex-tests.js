@@ -160858,7 +160858,12 @@
          the 16 measurable base columns are held against the fit up to the ONE affine map the
          re-normalisation is allowed to be — which a wrong constant or a reordered operation could
          not pass. */
-      var RULE_COL = /^resp\..+@(150|300)s($|@±\d+ep$|-ctx30$)/;
+      /* The 10-min drop window now follows the same rule (Shrike 2026-12-05 F1, MSX-23): it refuses
+         a window with one absent sample, where it used to publish a half-real window and count each
+         absent sample as not low. That adds the 2 drop columns and their 8 context columns, so the
+         rule governs 95 columns. The fit's vector holds no absent cell in those 10, so the 494 and the
+         1,120 below do not move; the 136 cells the drop rule refuses on this night are new absences. */
+      var RULE_COL = /^resp\.(.+@(150|300)s|drops@10m|drop\.frac@10m)($|@±\d+ep$|-ctx30$)/;
       var ruled = V.names.map(function (nm) {
         return RULE_COL.test(nm);
       });
@@ -160904,22 +160909,22 @@
             worstAt = V.names[j] + ' epoch ' + e + ': port ' + g + ', fit ' + w;
           }
         }
-      T.eq('the window rule governs 85 of the 357 columns, and the other 272 are held cell for cell', nRuled, 85);
-      T.eq('every cell the fit calls absent is absent here too in those 272, and no other', disagree.join(' · '), '');
+      T.eq('the window rule governs 95 of the 357 columns, and the other 262 are held cell for cell', nRuled, 95);
+      T.eq('every cell the fit calls absent is absent here too in those 262, and no other', disagree.join(' · '), '');
       T.eq('…and their absence count is the fit’s own', absentGot, absentWant);
       T.eq('…which is the 494 cells of the committed vector they hold', absentWant, 494);
-      T.ok('all 272 columns of all 160 epochs agree within 1e-6 relative', worst <= 1e-6, 'worst ' + worst.toExponential(3) + ' at ' + worstAt);
+      T.ok('all 262 columns of all 160 epochs agree within 1e-6 relative', worst <= 1e-6, 'worst ' + worst.toExponential(3) + ' at ' + worstAt);
       T.ok(
         'ANTI-VACUITY · the comparison examined the finite cells, and a measured 0 among them',
-        compared === n * (357 - nRuled) - absentWant && compared > 42000 && zero > 0,
+        compared === n * (357 - nRuled) - absentWant && compared > 41000 && zero > 0,
         'compared ' + compared + ' of ' + n * (357 - nRuled) + ', measured zeros ' + zero
       );
 
       /* ── THE EXCEPTION, COUNTED AND CAUSED ──────────────────────────────────────────────────── */
       T.eq('the 1,614 absent cells of the committed vector are 494 outside the rule and 1,120 inside it', absentWant + rAbsentWant, 1614);
-      T.eq('§∅ · the new rule refuses 392 more cells, every one of them in a column it governs', rNewlyAbsent.length, 392);
+      T.eq('§∅ · the new rule refuses 528 more cells, every one of them in a column it governs', rNewlyAbsent.length, 528);
       T.eq('§∅ · …and the port calls no cell measured that the fit calls absent, in any column', flipped.join(' · '), '');
-      T.eq('…so the port’s own absence count is the 2,006 those two make', absentGot + rAbsentGot, 2006);
+      T.eq('…so the port’s own absence count is the 2,142 those two make', absentGot + rAbsentGot, 2142);
       /* THE CAUSE, NOT THE COUNT. Every base column the rule newly refuses is refused at an epoch
          the coverage record reports as a refused window — so the absence came from the rule and not
          from a formula that stopped answering. */
@@ -160930,7 +160935,7 @@
           ce = rNewlyAbsent[q][1];
         if (/@±\d+ep$|-ctx30$/.test(cn)) continue; // a context cell: absent only when its whole reach is
         baseNew++;
-        var cw = cn.indexOf('@150s') > 0 ? 150 : 300;
+        var cw = cn.indexOf('@150s') > 0 ? 150 : cn.indexOf('@10m') > 0 ? 600 : 300;
         if (!isFinite(got.coverage.resp.absentFrac[cw][ce])) uncaused.push(cn + ' epoch ' + ce);
       }
       T.ok('every base column the rule newly refuses is refused where the coverage record says so', baseNew > 0 && uncaused.length === 0, baseNew + ' base cells, uncaused ' + uncaused.join(' · '));
@@ -162279,6 +162284,74 @@
         T.ok('PulseDex.pdComputeResult exposed', false, 'not exported in this lane');
       }
     });
+    /* ════ ECGDex — ONE ABSENT SAMPLE REFUSES THE 10-MIN DROP WINDOW (MSX-23) ════════════════
+       Shrike 2026-12-05 F1. The amplitude-drop loop published `drops@10m` and `drop.frac@10m` for a
+       window that was only half real, and it counted each absent sample as not low. So an absent
+       span shrank `drop.frac@10m` and read as a quiet belt. The loop now refuses such a window, as
+       the effort windows do, and the share it held rides out on `coverage.absentFrac[600]`. */
+    group('MSX-23 — one absent sample refuses the 10-min drop window, and the share it held rides out (Shrike 2026-12-05 F1)', 'ecgdex-stage-features · absence · §∅', function (T) {
+      var F = env.ECGFEAT;
+      T.ok('the feature block reached this lane', !!F && !!F.BLOCKS && !!F.BLOCKS.resp, 'ECGFEAT=' + !!F);
+      if (!F || !F.BLOCKS || !F.BLOCKS.resp) return;
+      /* A 0.25 Hz chest series at 25 samples a second. Its amplitude falls to a tenth for 30 s from
+         1200 s, which is one drop. An absent span, given in seconds, is NaN at the sample. */
+      function sig(holes) {
+        var fs = 25,
+          n = 1800 * fs,
+          out = new Float64Array(n);
+        for (var i = 0; i < n; i++) {
+          var t = i / fs,
+            hole = false;
+          for (var h = 0; h < holes.length; h++) if (t >= holes[h][0] && t < holes[h][1]) hole = true;
+          out[i] = hole ? NaN : (t >= 1200 && t < 1230 ? 0.1 : 1) * Math.sin(2 * Math.PI * 0.25 * t);
+        }
+        return { fs: fs, data: out };
+      }
+      function block(s) {
+        return F.BLOCKS.resp.extract({ nEpochs: 60, signals: { resp: s } });
+      }
+      function col(r, nm) {
+        var j = r.names.indexOf(nm);
+        if (j < 0) j = r.names.indexOf('resp.' + nm);
+        return j < 0 ? null : r.cols[j];
+      }
+      var clean = block(sig([])),
+        holed = block(sig([[1000, 1030]]));
+      var cd = col(clean, 'drops@10m'),
+        hd = col(holed, 'drops@10m'),
+        hf = col(holed, 'drop.frac@10m');
+      T.ok('both drop columns exist', !!cd && !!hd && !!hf, String(clean.names));
+      if (!cd || !hd || !hf) return;
+      /* Epoch 40 is centred at 1215 s, so its window is 915 s to 1515 s. It holds the drop and the
+         30 s absent span, a share of 0.95 real. */
+      T.ok('CONTROL · the clean night counts the drop at epoch 40', cd[40] >= 1, String(cd[40]));
+      T.ok(
+        'CONTROL · …and its window reads fully real',
+        clean.coverage.finFrac[600][40] === 1 && Number.isNaN(clean.coverage.absentFrac[600][40]),
+        clean.coverage.finFrac[600][40] + ' / ' + clean.coverage.absentFrac[600][40]
+      );
+      T.ok('§∅ · the holed night refuses the drop count at epoch 40', Number.isNaN(hd[40]), String(hd[40]));
+      T.ok('§∅ · …and the drop share, which the absent span used to shrink', Number.isNaN(hf[40]), String(hf[40]));
+      T.ok('§∅ · …and publishes no share for that window', Number.isNaN(holed.coverage.finFrac[600][40]), String(holed.coverage.finFrac[600][40]));
+      var ab = holed.coverage.absentFrac[600][40];
+      T.ok('…and the refusal names the share that was real, near 0.95', ab > 0.9 && ab < 1, String(ab));
+      /* Epoch 55 is centred at 1665 s, so its window starts at 1365 s and misses the absent span. */
+      T.ok(
+        'CONTROL · a window that misses the span still publishes on the holed night',
+        Number.isFinite(hd[55]) && Number.isFinite(hf[55]) && holed.coverage.finFrac[600][55] === 1,
+        hd[55] + ' / ' + hf[55]
+      );
+      T.eq('the coverage record lists the drop window', JSON.stringify(holed.coverage.winS), '[150,300,600]');
+      /* A 4 s span is shorter than the 10 s running mean that builds the envelope, so the envelope
+         bridges it with the samples around it. The share must read off the series, not the envelope. */
+      var brief = block(sig([[1000, 1004]])),
+        bd = col(brief, 'drops@10m');
+      T.ok(
+        '§∅ · a span the envelope bridges still refuses the window at epoch 40',
+        Number.isNaN(bd[40]) && brief.coverage.absentFrac[600][40] < 1,
+        bd[40] + ' / ' + brief.coverage.absentFrac[600][40]
+      );
+    });
     /* ════ ECGDex — HOW MUCH OF EACH EFFORT WINDOW WAS REAL SIGNAL (ECR-A3) ════════════════════
        Residue row `2026-12-06-ecgdex-effort-block-fills-absent-samples-with-zero`. The effort block
        accepts a window of at least half real samples, and it replaces every absent sample inside
@@ -162327,7 +162400,7 @@
 
       /* ── 1 · THE RECORD IS THERE, AND IT IS SHAPED LIKE THE WINDOWS ─────────────────────────── */
       T.ok('1 · the block answers a coverage record beside its columns', !!holed && !!holed.coverage && !!holed.coverage.finFrac, holed ? JSON.stringify(!!holed.coverage) : 'no block');
-      T.eq('1 · …one entry per window, in seconds of signal', JSON.stringify(holed.coverage.winS), '[150,300]');
+      T.eq('1 · …one entry per window, in seconds of signal', JSON.stringify(holed.coverage.winS), '[150,300,600]');
       T.ok(
         '1 · …and each entry is as long as the night is epochs',
         holed.coverage.finFrac[150].length === N && holed.coverage.finFrac[300].length === N,
@@ -162391,7 +162464,7 @@
       /* ── 6 · THE SUMMARY COUNTS WHAT THE ARRAY HOLDS ────────────────────────────────────────── */
       var sum = F.respCoverageSummary(holed.coverage),
         cleanSum = F.respCoverageSummary(clean.coverage);
-      T.eq('6 · one row per window', sum.length, 2);
+      T.eq('6 · one row per window, the 10-min drop window last', sum.length, 3);
       T.eq('6 · …and each row names its window in seconds', sum[0].windowS + ' ' + sum[1].windowS, '150 300');
       var hand = { measured: 0, filled: 0, min: 1 };
       Array.from(holed.coverage.finFrac[150]).forEach(function (v) {
