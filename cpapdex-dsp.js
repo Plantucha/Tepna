@@ -2267,7 +2267,10 @@
       events: events,
       pbSec: pbSec,
       sqi: sqi,
-      nEvents: events.length,
+      /* ∅ Shrike 1920 A1 — a session with no EVE lane scored nothing, so it has no count. `events`
+         reads [] there, and the row printed "0 events" for a night nobody scored. An EVE file
+         that scored nothing keeps its real 0. */
+      nEvents: eveObserved ? events.length : null,
       // pooled raw for night-level recompute (kept lightweight: mask-on slices only).
       // The ventilation / flow-limitation / snore lanes ride here too so nightMetrics()
       // can pool them exactly the way it pools pressure and leak — before this they were

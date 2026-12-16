@@ -172735,6 +172735,48 @@
       }
     );
 
+    group('MSX-22 — a CPAP session with no EVE lane counts no events (Shrike 1920 A1)', 'cpapdex-dsp · cpapdex-render · §∅ · known-answer', function (T) {
+      var C = env.CpapDsp || env.CPAPDex,
+        CR = env.CpapRender;
+      if (!C || typeof C.buildSessionFromEdf !== 'function' || !CR || typeof CR.sessionsCard !== 'function') {
+        T.ok('MSX-22 · the CPAPDex DSP and render reach this lane', false);
+        return;
+      }
+      var T0 = Date.UTC(2026, 5, 12, 22, 0, 0);
+      var press = Array.from({ length: 300 }, function () {
+        return 10;
+      });
+      var mk = function (eve) {
+        var set = {
+          PLD: {
+            clock: { t0Ms: T0 },
+            recordsRead: 10,
+            recDurSec: 60,
+            numRecords: 10,
+            truncated: false,
+            signals: { 'Press.2s': { data: Float32Array.from(press), fs: 0.5, dim: 'cmH2O', calibrated: true, _scale: 1, physMin: null, physMax: null, _spr: 30 } }
+          }
+        };
+        if (eve) set.EVE = { annotations: eve };
+        return C.buildSessionFromEdf(set, { fname: 'MSX22' });
+      };
+      var row = function (s) {
+        return CR.sessionsCard({ t0Ms: T0, nSessions: 1, sessions: [s], offMaskGaps: [] });
+      };
+      var none = mk(null),
+        empty = mk([]),
+        two = mk([
+          { class: 'Obstructive Apnea', tMs: T0 + 20000, durSec: 12 },
+          { class: 'Hypopnea', tMs: T0 + 90000, durSec: 11 }
+        ]);
+      T.eq('1920 · a session with no EVE lane counts no events (null)', JSON.stringify(none.nEvents), 'null');
+      T.eq('1920 · …and its row names the absent lane', /no event lane/.test(row(none)), true);
+      T.eq('1920 · …and never prints a zero count', /\b0 events\b/.test(row(none)), false);
+      T.eq('1920 control · an EVE file that scored nothing keeps its real 0', empty.nEvents, 0);
+      T.eq('1920 control · …and its row prints "0 events"', /\b0 events\b/.test(row(empty)), true);
+      T.eq('1920 control · two scored events count 2', two.nEvents, 2);
+      T.eq('1920 control · …and the row prints "2 events"', /\b2 events\b/.test(row(two)), true);
+    });
     group('BDG-2 — three surfaced numbers carry their own badge, not the fabricated floor', 'cohesion-badges · hrvdex-registry · ecgdex-registry · oxydex-render · ecgdex-app', function (T) {
       var MR = env.MetricRegistry,
         HR = env.HrvRegistry,
