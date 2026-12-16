@@ -149,10 +149,13 @@ def edf_device_end(names, zone_min: float, spans) -> float | None:
 
 
 def edf_span_s(path: str) -> float | None:
-    """`records × record duration` from the EDF main header (`cpap_edf.read_span`), or None."""
+    """`records × record duration` from the EDF header (`cpap_edf.read_span_file`), or None.
+
+    WXT-13 (Shrike 855 S2): the count must be backed by the body, so a file cut after its header is an
+    unread span, never the span its header claims."""
     try:
         with open(path, "rb") as fh:
-            n, dur = cpap_edf.read_span(fh.read(256))
+            n, dur = cpap_edf.read_span_file(fh)
         span = n * float(dur)
     except (OSError, ValueError):  # no file, a short or torn header: the span is unread, never a zero
         return None

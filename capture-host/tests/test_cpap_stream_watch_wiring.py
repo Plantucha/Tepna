@@ -9,6 +9,7 @@ the same shape as the archive-pull that never once succeeded and never once said
 
 import capture
 import cpap_stream_watch as W
+from _edf_head import edf_head
 
 HDR = "host_ms;prior;state;transition;action;trigger;confidence;reachable;fg_state;x;y;z"
 
@@ -18,12 +19,9 @@ def _journal(root, rows):
 
 
 def _edf(path, n_records, sec_per_record):
-    """A 256-byte EDF header is all the watchdog reads — `n_records` at [236:244], seconds at [244:252]."""
+    """A whole EDF: the watchdog reads `n_records` and the seconds, and measures the body behind them."""
     path.parent.mkdir(parents=True, exist_ok=True)
-    h = bytearray(b" " * 256)
-    h[236:244] = f"{n_records:<8d}".encode()
-    h[244:252] = f"{sec_per_record:<8g}".encode()
-    path.write_bytes(bytes(h) + b"\0" * 64)
+    path.write_bytes(edf_head(n_records, sec_per_record))
 
 
 def _cfg(edf_dir):
@@ -130,3 +128,32 @@ def test_an_UNPARSEABLE_night_name_does_not_crash_the_poller(tmp_path):
     _edf(tmp_path / "edf" / "DATALOG" / "20260827" / "a_BRP.edf", 350, 60)
     got = capture._cpap_stream_watch_row(_cfg(tmp_path / "edf"), str(tmp_path), "not-a-date")
     assert got["state"] == W.NEVER_STARTED, "no folder is searchable, so nothing was measured as stream"
+
+
+def test_WXT13_a_torn_BRP_contributes_no_minutes_and_an_unpromoted_tmp_is_never_read(tmp_path, caplog, monkeypatch):
+    """Shrike 855 S2: a header over a short body is unreadable, never its claimed minutes. A `.part.tmp`
+    is the writer's unpromoted rewrite and is skipped by name, whole or cut."""
+    import os
+
+    import cpap_edf
+    import pytest
+
+    d = tmp_path / "edf" / "DATALOG" / "20260829"
+    d.mkdir(parents=True)
+    (d / "a_BRP.edf").write_bytes(edf_head(60, 60, body=10))
+    with open(d / "a_BRP.edf", "rb") as fh, pytest.raises(ValueError, match="body short"):
+        cpap_edf.read_span_file(fh)
+    (d / "b_BRP.edf.part.tmp").write_bytes(edf_head(60, 60))
+    opened = []
+    real = open
+
+    def spy(path, *a, **k):
+        opened.append(os.path.basename(str(path)))
+        return real(path, *a, **k)
+
+    monkeypatch.setattr("builtins.open", spy)
+    capture._cpap_stream_watch_row(_cfg(tmp_path / "edf"), str(tmp_path), "2026-08-29")
+    monkeypatch.undo()
+    assert "b_BRP.edf.part.tmp" not in opened
+    assert "a_BRP.edf" in opened
+    assert any("a_BRP.edf is unreadable" in r.getMessage() for r in caplog.records)

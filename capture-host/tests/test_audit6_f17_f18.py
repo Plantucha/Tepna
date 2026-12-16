@@ -15,6 +15,7 @@ RELATIVE value resolved against the daemon's cwd: creds silently "not paired", E
 example config already promised); the two sinks against the box root, like `resolve_spool_root`.
 """
 
+from _edf_head import edf_head
 import datetime as _d
 import json
 import os
@@ -252,10 +253,7 @@ def test_F17_the_watchdog_and_the_inventory_read_the_SAME_resolved_edf_dir(tmp_p
     _journal(box, _therapy_run(t0))
     edf = box / "captures" / "cpap-ble" / "DATALOG" / "20260829" / "a_BRP.edf"
     edf.parent.mkdir(parents=True)
-    h = bytearray(b" " * 256)
-    h[236:244] = f"{720 * 30:<8d}".encode()
-    h[244:252] = f"{1:<8g}".encode()
-    edf.write_bytes(bytes(h))
+    edf.write_bytes(edf_head(720 * 30, 1))
     cfg = {"cpap": {"ble_stream": {"edf_dir": "captures/cpap-ble"}}}
     got = capture._cpap_stream_watch_row(cfg, str(box), "2026-08-29")
     assert got["state"] not in (W.NEVER_STARTED, W.UNKNOWN), got

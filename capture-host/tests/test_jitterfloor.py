@@ -986,3 +986,20 @@ def test_a_TIE_on_jitter_KEEPS_THE_FLOOR_ALREADY_HELD(tmp_path):
     assert len(out["streams"]) == 2
     assert out["streams"]["Polar H10 X|ecg"]["jitter_ms"] == out["streams"]["Verity V|ecg"]["jitter_ms"]
     assert out["floor"]["stream"] == "Polar H10 X|ecg", out["floor"]
+
+
+def test_WXT13_the_smallest_gap_lattice_meets_no_zero_multiple_so_multiples_only_scores_every_gap():
+    """Shrike 858 S1: the share divides by every delta, and a zero-multiple delta is a miss. Against
+    `c = min(deltas)` no delta rounds below one multiple, so the multiples test scores the whole list."""
+    import random
+
+    rng = random.Random(858)
+    for _ in range(200):
+        base = rng.uniform(8.0, 2000.0)
+        deltas = [base * rng.randint(1, 9) + rng.uniform(-0.2, 0.2) * base for _ in range(rng.randint(3, 60))]
+        c = min(deltas)
+        assert all(round(d / c) >= 1 for d in deltas)
+    whole = [100.0] * 50 + [200.0] * 10 + [300.0] * 5
+    assert jf._lattice_fit(whole, min(whole)) == 1.0, "a stream of whole multiples passes the 0.99 bar"
+    twin = [100.0] * 50 + [4000.0] * 51
+    assert jf._lattice_fit(twin, 4000.0) == 51 / 101, "the coarse candidate MISSES its 50 short gaps"

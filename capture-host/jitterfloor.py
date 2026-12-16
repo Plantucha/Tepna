@@ -156,12 +156,18 @@ def _lattice_fit(deltas: list[float], c: float) -> float:
     candidate COARSER than the short cluster therefore scored a perfect 1.0, and ties go to the
     largest, so a 40× overestimate of the base read as a perfect fit. Measured 2026-12-04 on a
     101-gap twin of 50×100 ms and 51×4000 ms: `_lattice_fit(gaps, 4000)` reads 1.000 before this
-    rule and 0.505 after it, and `_lattice_fit(gaps, 100)` reads 1.000 under both."""
+    rule and 0.505 after it, and `_lattice_fit(gaps, 100)` reads 1.000 under both.
+
+    WXT-13 (Shrike 858 S1): THE POPULATION IS EVERY DELTA, AND A ZERO-MULTIPLE DELTA IS A MISS. The share
+    is `hits / len(deltas)`: each delta is scored, and a delta shorter than half of `c` scores as a gap
+    the lattice cannot carry. That is the rule above, not an unscored gap. The `multiples_only` call
+    passes `c = min(deltas)`, so every delta rounds to `k >= 1` there and the rule never fires for it."""
     hits = 0
     for d in deltas:
         k = round(d / c)
-        # The lattice of c cannot carry a gap shorter than c itself. `continue`, never `break`: the
-        # short cluster arrives first in a sorted stream, so a break would score the long one alone.
+        # The lattice of c cannot carry a gap shorter than c itself: a MISS, counted in the denominator.
+        # `continue`, never `break`: the short cluster arrives first in a sorted stream, so a break
+        # would score the long one alone.
         if k < 1:
             continue
         if abs(d - k * c) < c * FOLD_FIT_TOL:

@@ -317,18 +317,27 @@ def test_edf_span_s_reads_the_256_byte_main_header_only(tmp_path, monkeypatch):
             asked.append(size)
             return self.fh.read(size)
 
+        def fileno(self):
+            return self.fh.fileno()
+
     p = tmp_path / "a.edf"
     p.write_bytes(_edf_head(b"60", b"60") + b"\0" * 4096)
     monkeypatch.setattr(C, "open", lambda path, mode="r": _Fh(real(path, mode)), raising=False)
     assert C.edf_span_s(str(p)) == 3600.0
-    assert asked == [256]
+    assert asked == [256, 256], "the main header and the one signal header, never a sample"
 
 
-def _edf_head(n=b"60", dur=b"60"):
-    raw = bytearray(b" " * 256)
+def _edf_head(n=b"60", dur=b"60", body=None):
+    """A main header, one signal header of one sample per record, and the body the count states."""
+    raw = bytearray(b" " * 512)
+    raw[184:187] = b"512"
     raw[236 : 236 + len(n)] = n
     raw[244 : 244 + len(dur)] = dur
-    return bytes(raw)
+    raw[252:253] = b"1"
+    raw[256 + 216 : 256 + 217] = b"1"
+    if body is None:
+        body = 2 * int(n) if n.lstrip(b"-").isdigit() and int(n) > 0 else 0
+    return bytes(raw) + b"\0" * body
 
 
 def test_edf_span_s_is_records_times_duration_from_the_header(tmp_path):
@@ -352,6 +361,21 @@ def test_edf_span_s_is_NONE_for_an_absent_short_torn_or_negative_header(tmp_path
     assert C.edf_span_s(str(p)) is None
     p.write_bytes(_edf_head(b"-1", b"60"))
     assert C.edf_span_s(str(p)) is None
+
+
+def test_WXT13_edf_span_s_is_NONE_for_a_header_over_a_short_body(tmp_path):
+    """Shrike 855 S2: a write cut after the header keeps a whole main header. The span is unread."""
+    p = tmp_path / "a.edf"
+    p.write_bytes(_edf_head(b"60", b"60", body=119))
+    assert C.edf_span_s(str(p)) is None
+    p.write_bytes(_edf_head(b"60", b"60", body=120))
+    assert C.edf_span_s(str(p)) == 3600.0, "ANTI-VACUITY: the whole body reads"
+    p.write_bytes(_edf_head(b"60", b"60")[:500])
+    assert C.edf_span_s(str(p)) is None, "a torn signal header"
+    raw = bytearray(_edf_head(b"60", b"60"))
+    raw[184:187] = b"768"
+    p.write_bytes(bytes(raw))
+    assert C.edf_span_s(str(p)) is None, "a header-bytes field that disagrees with the signal count"
 
 
 CLK = (
