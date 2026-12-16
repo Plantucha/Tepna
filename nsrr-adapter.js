@@ -65,15 +65,21 @@
   function findSignal(signals, names) {
     var keys = Object.keys(signals);
     var norm = names.map(function (n) {
-      return n.replace(/[^a-z0-9]/g, '');
+      return n.toLowerCase().replace(/[^a-z0-9]/g, '');
     });
     for (var e = 0; e < keys.length; e++) {
       if (norm.indexOf(keys[e].toLowerCase().replace(/[^a-z0-9]/g, '')) >= 0) return keys[e];
     }
-    for (var i = 0; i < keys.length; i++) {
-      var lk = keys[i].toLowerCase().replace(/[^a-z0-9]/g, '');
-      for (var j = 0; j < names.length; j++) {
-        if (lk.indexOf(names[j].replace(/[^a-z0-9]/g, '')) >= 0) return keys[i];
+    /* The fallback walks the NAMES in their order of trust, and the keys inside each name, so `pulse`
+       answers before `pr` whatever order the file stores its channels in. A name of two characters
+       or fewer matches a whole token of the label only: `pr` is a token of `PR (bpm)` but only a
+       part of `Pres`, so the pressure never reads as the pulse (Shrike 2633). */
+    for (var j = 0; j < norm.length; j++) {
+      for (var i = 0; i < keys.length; i++) {
+        var lab = keys[i].toLowerCase();
+        if (norm[j].length <= 2) {
+          if (lab.split(/[^a-z0-9]+/).indexOf(norm[j]) >= 0) return keys[i];
+        } else if (lab.replace(/[^a-z0-9]/g, '').indexOf(norm[j]) >= 0) return keys[i];
       }
     }
     return null;

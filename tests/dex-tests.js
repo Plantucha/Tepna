@@ -140073,6 +140073,17 @@
       T.eq('findSignal · an exact match ignores case and punctuation (`H.R.`)', N.findSignal({ Pres: {}, 'H.R.': {} }, ['pulse', 'heart rate', 'hr', 'pr']), 'H.R.');
       T.eq('findSignal control · with no exact label, the substring match still answers', N.findSignal({ EEG: {}, 'Pulse Rate': {} }, ['pulse', 'heart rate', 'hr', 'pr']), 'Pulse Rate');
       T.eq('findSignal control · MESA order still picks SpO2 for the oximetry list', N.findSignal({ Pres: {}, Flow: {}, HR: {}, SpO2: {} }, N.SPO2_LABELS), 'SpO2');
+      /* MSX-28 (Shrike 2633) — with no exact label, the fallback walked the KEYS first, so `Pres`
+         answered `pr` before `Pulse Rate` answered `pulse`. Now the names lead, and a short name matches
+         a whole token only. */
+      var HRL = ['pulse', 'heart rate', 'hr', 'pr'];
+      T.eq('findSignal · MSX-28 · `Pulse Rate` wins over the earlier `Pres` with no exact label', N.findSignal({ Pres: {}, 'Pulse Rate': {} }, HRL), 'Pulse Rate');
+      T.eq('findSignal · MSX-28 · `Pres` alone is not a pulse channel', N.findSignal({ Pres: {}, Flow: {} }, HRL), null);
+      T.eq('findSignal · MSX-28 · …nor is `Pressure`, in the other key order', N.findSignal({ Flow: {}, Pressure: {} }, HRL), null);
+      T.eq('findSignal · MSX-28 control · a short name still matches a whole token (`PR (bpm)`)', N.findSignal({ Pres: {}, 'PR (bpm)': {} }, HRL), 'PR (bpm)');
+      T.eq('findSignal · MSX-28 control · `HR ECG` holds the token `hr`', N.findSignal({ Pres: {}, 'HR ECG': {} }, HRL), 'HR ECG');
+      T.eq('findSignal · MSX-28 control · a long name still matches inside a label (`SpO2 BB`)', N.findSignal({ Pres: {}, 'SpO2 BB': {} }, N.SPO2_LABELS), 'SpO2 BB');
+      T.eq('findSignal · MSX-28 · the names lead: `SpO2 BB` wins over an earlier `Sat Status`', N.findSignal({ 'Sat Status': {}, 'SpO2 BB': {} }, N.SPO2_LABELS), 'SpO2 BB');
 
       /* ── 1 Hz resample: a DROPOUT IS NULL, never the last reading and never a default ──────────
          ⚠️ THIS BLOCK PREVIOUSLY ASSERTED THE OPPOSITE, and that is why the defect survived. It
