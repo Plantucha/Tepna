@@ -397,6 +397,28 @@ def test_collect_over_a_box_that_read_whole_names_no_unread_input(tmp_path):
     assert got.unread == () and got.watchdog == []
 
 
+def test_collect_reads_the_capture_journal_by_its_unit_and_the_system_journal_whole(tmp_path):
+    """The capture checks read only the capture daemon's lines; the system checks read every unit."""
+    calls = []
+
+    def runner(argv, **kw):
+        calls.append(list(argv))
+        return FakeRun("")
+
+    cfg = _touch(str(tmp_path / "config.yaml"), "devices: []\n")
+    got = nc.collect("2026-11-01", root=str(tmp_path / "srv"), config=cfg, runner=runner)
+    assert got.unread == ()
+    units = [[a[i + 1] for i, x in enumerate(a) if x == "-u"] for a in calls]
+    assert units == [["tepna-capture"], []]
+
+
+def test_run_refuses_a_needs_table_that_does_not_cover_every_check(monkeypatch):
+    """A NEEDS row short would leave the last check unguarded by its unread inputs, so `run` raises."""
+    monkeypatch.setattr(nc, "NEEDS", nc.NEEDS[:-1])
+    with pytest.raises(ValueError):
+        nc.run(nc.sample_inputs())
+
+
 def _gates_and_status(checks):
     return [(v["gate"], v["status"]) for v, _ in checks]
 
