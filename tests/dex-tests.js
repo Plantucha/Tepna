@@ -46478,10 +46478,12 @@
         /whenSettled\(/.test(click),
         (click.match(/res\.whenSettled\([^;]*/) || ['NO whenSettled CALL IN THE HANDLER'])[0]
       );
-      var guarded = /left\.length === 0[\s\S]*?location\.reload/.test(click) && !/'Erased[\s\S]{0,200}location\.reload/.test(click.replace(/left\.length === 0[\s\S]*/, ''));
-      T.ok('the handler reloads only where nothing is left over', guarded, guarded ? 'every reload sits inside the `left.length === 0` branch' : 'A RELOAD SITS OUTSIDE THE ALL-CLEAR BRANCH');
+      // MSX-26 · the decision moved into `eraseVerdict`, so the reload sits behind `verdict.complete`.
+      var guarded = /verdict\.complete[\s\S]*?location\.reload/.test(click) && !/'Erased[\s\S]{0,200}location\.reload/.test(click.replace(/verdict\.complete[\s\S]*/, ''));
+      T.ok('the handler reloads only where nothing is left over', guarded, guarded ? 'every reload sits inside the `verdict.complete` branch' : 'A RELOAD SITS OUTSIDE THE ALL-CLEAR BRANCH');
       // MSX-19 · the message joins the held and the failed databases apart, so each part names its own cause.
-      var speaks = /\b(left|held|failed)\.join\(/.test(click) && /press the button again/.test(click);
+      var vsrc = fsrc.slice(fsrc.indexOf('function eraseVerdict('), fsrc.indexOf('function ensureControl('));
+      var speaks = /eraseVerdict\(res, rep\)/.test(click) && /note\.textContent = verdict\.note/.test(click) && /\b(held|failed)\.join\(/.test(vsrc) && /press the button again/.test(vsrc);
       T.ok(
         'the handler names the databases that stayed, so a blocked erase is visible',
         speaks,
@@ -173005,11 +173007,8 @@
             JSON.stringify(nr)
           );
           T.eq('2080 · …with the reason no-indexeddb', none.idbOutcome[DF.IDB_DBS[0]], 'no-indexeddb');
-          var click = src['dex-forget.js'].slice(src['dex-forget.js'].indexOf('var done = function (rep)'));
-          T.ok(
-            '2080 · the button counts an unrequested database as left, so it never says Erased over it',
-            /failed = rep\.errored\.concat\(rep\.unrequested/.test(click) && /left = held\.concat\(failed\)/.test(click)
-          );
+          var unreq = DF.eraseVerdict({ kept: [], localStore: 'read' }, { blocked: [], unmeasured: [], errored: [], unrequested: [first] });
+          T.ok('2080 · the button counts an unrequested database as left, so it never says Erased over it', unreq.complete === false && unreq.note.indexOf(first) >= 0, JSON.stringify(unreq));
         }
         /* Shrike 2186 A5 · a record with no analysable cell has no episode count. */
         var G = env.GLUDSP || (env.GlucoDex && env.GlucoDex._bare) || env.GlucoDex;
@@ -173071,6 +173070,73 @@
       }
     );
 
+    group('MSX-26 — the erase names the saved keys that stayed, and a store it never reached (Shrike 2515 A1)', 'dex-forget · privacy · §∅ · known-answer', function (T) {
+      var src = (env.sources || {})['dex-forget.js'] || '';
+      var DF = null;
+      try {
+        var mf = { exports: {} };
+        new Function('module', src)(mf);
+        DF = mf.exports;
+      } catch (_e) {}
+      if (!DF || typeof DF.eraseAll !== 'function' || typeof DF.eraseVerdict !== 'function') {
+        T.ok('MSX-26 · dex-forget.js builds and exposes eraseAll and eraseVerdict', false);
+        return;
+      }
+      var okDb = {
+        deleteDatabase: function () {
+          return { onsuccess: null, onerror: null, onblocked: null };
+        }
+      };
+      var allGone = { blocked: [], unmeasured: [], errored: [], unrequested: [] };
+      var store = function (removeFn) {
+        var st = { tepna_profile: 'x' };
+        return {
+          getItem: function (k) {
+            return Object.prototype.hasOwnProperty.call(st, k) ? st[k] : null;
+          },
+          removeItem: function (k) {
+            removeFn(st, k);
+          }
+        };
+      };
+      var refused = DF.eraseAll({
+        localStorage: store(function () {
+          throw new Error('SecurityError');
+        }),
+        indexedDB: okDb
+      });
+      T.ok('2515 · a removeItem that throws names the key as kept', refused.kept.indexOf('tepna_profile') >= 0, JSON.stringify(refused.kept.slice(0, 3)));
+      T.eq('2515 · …and never as removed', refused.removed.indexOf('tepna_profile'), -1);
+      var silent = DF.eraseAll({ localStorage: store(function () {}), indexedDB: okDb });
+      T.ok('2515 · a store that keeps the key with no error names it as kept', silent.kept.indexOf('tepna_profile') >= 0);
+      var vr = DF.eraseVerdict(silent, allGone);
+      T.eq('2515 · a kept key keeps the erase incomplete', vr.complete, false);
+      T.ok('2515 · …and the note names the key', /tepna_profile/.test(vr.note), vr.note);
+      var noStore = DF.eraseAll({ localStorage: null, indexedDB: okDb });
+      T.eq('2515 · no local store reads as absent', noStore.localStore, 'absent');
+      var vn = DF.eraseVerdict(noStore, allGone);
+      T.eq('2515 · a store the page never reached keeps the erase incomplete', vn.complete, false);
+      T.ok('2515 · …and the note says that it cannot tell', /cannot tell/.test(vn.note), vn.note);
+      var vh = DF.eraseVerdict(
+        DF.eraseAll({
+          localStorage: store(function (st, k) {
+            delete st[k];
+          }),
+          indexedDB: okDb
+        }),
+        { blocked: ['ganglior_integrator'], unmeasured: [], errored: [], unrequested: [] }
+      );
+      T.ok('2515 · a database that stayed never reads as "no longer holds your profile"', vh.complete === false && !/no longer holds/.test(vh.note), vh.note);
+      var clean = DF.eraseAll({
+        localStorage: store(function (st, k) {
+          delete st[k];
+        }),
+        indexedDB: okDb
+      });
+      T.eq('2515 control · a store that removes the key keeps nothing', clean.kept.length, 0);
+      T.ok('2515 control · …and names the key as removed', clean.removed.indexOf('tepna_profile') >= 0);
+      T.eq('2515 control · a clean erase reads complete', DF.eraseVerdict(clean, allGone).complete, true);
+    });
     group('MSX-21 — an OxyDex severity, a deceleration count and a PAT worker name what they never measured (Shrike 1709, 1647)', 'oxydex-dsp · pat-feasibility · §∅ · known-answer', function (T) {
       var B = env.OxyDex && env.OxyDex._bare;
       if (!B || typeof B.computeDesSev !== 'function' || typeof B.computeRollingMetrics !== 'function') {
