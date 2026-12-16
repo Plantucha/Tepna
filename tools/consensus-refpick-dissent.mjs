@@ -43,7 +43,8 @@
  *
  * CLI: --census (default) · --dir <captures> [--max N] · --json · --selftest · --verdict-sample
  */
-import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { dirname, join, relative, resolve } from 'node:path';
 import { createRequire } from 'node:module';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -399,13 +400,14 @@ export function tallyOf(nights) {
   return Object.keys(t).length ? t : null;
 }
 
-export function corpusVerdictOf(nights, opts = {}) {
+export function corpusVerdictOf(nights, { unread = [], ...opts } = {}) {
   const read = nights.filter((n) => n.ok);
   const withDissent = read.filter((n) => n.dissenters.length > 0);
   const pkOnDissent = withDissent.filter((n) => n.dissenters.includes(n.peakArgmax));
   const snOnDissent = withDissent.filter((n) => n.dissenters.includes(n.snrPick));
   const hit = pkOnDissent.length + snOnDissent.length;
-  const status = read.length === 0 ? 'NOT_RUN' : hit ? 'FAIL' : 'PASS';
+  /* Shrike 2624: a PASS over a walk that could not read an entry is a SHORTFALL. */
+  const status = read.length === 0 ? 'NOT_RUN' : hit ? 'FAIL' : unread.length ? 'SHORTFALL' : 'PASS';
   return makeVerdict({
     gate: GATE,
     status,
@@ -416,6 +418,7 @@ export function corpusVerdictOf(nights, opts = {}) {
         ? null
         : {
             mode: 'corpus',
+            unreadEntries: unread.length,
             nightsUnanimous: read.filter((n) => n.shape === 'unanimous').length,
             nightsTied: read.filter((n) => n.shape === 'tie').length,
             nightsWithADissenter: withDissent.length,
@@ -435,7 +438,9 @@ export function corpusVerdictOf(nights, opts = {}) {
         ? 'no readable Verity PPG file under the given root, so no pick was measured'
         : hit
           ? `the reference pick lands on a dissenting channel on ${pkOnDissent.length} night(s) under the peak-count rule and ${snOnDissent.length} night(s) under the SNR rule, of ${withDissent.length} night(s) carrying a dissenter`
-          : null,
+          : unread.length
+            ? `${unread.length} entr(ies) under the root could not be read, so the files they hold were never offered: ${unread.slice(0, 3).join(' · ')}`
+            : null,
     tool: TOOL,
     ...opts
   });
@@ -443,15 +448,33 @@ export function corpusVerdictOf(nights, opts = {}) {
 
 /* ── io ──────────────────────────────────────────────────────────────────────────────────────── */
 
-const walk = (d, o = []) => {
+/* Shrike 2624: each entry has its own catch, and `unread` names each path that did not list or stat.
+   Before, one catch held the whole loop, so one bad entry dropped every entry after it, and the run
+   counted none of them. */
+const whyOf = (e) =>
+  String((e && e.message) || e)
+    .split('\n')[0]
+    .slice(0, 120);
+export const walk = (d, o = [], unread = null) => {
+  let names;
   try {
-    for (const e of readdirSync(d)) {
-      const p = join(d, e);
-      const st = statSync(p);
-      if (st.isDirectory()) walk(p, o);
-      else o.push({ p, size: st.size });
+    names = readdirSync(d);
+  } catch (e) {
+    if (unread) unread.push(`${d}: ${whyOf(e)}`);
+    return o;
+  }
+  for (const e of names) {
+    const p = join(d, e);
+    let st;
+    try {
+      st = statSync(p);
+    } catch (err) {
+      if (unread) unread.push(`${p}: ${whyOf(err)}`);
+      continue;
     }
-  } catch (_e) {}
+    if (st.isDirectory()) walk(p, o, unread);
+    else o.push({ p, size: st.size });
+  }
   return o;
 };
 
@@ -951,6 +974,28 @@ function selftest() {
   /* CONTROL · the peak rule is untouched by the second rule, and it ignores the options. */
   const ctl = refpickOf(perS, 'peak-argmax', shipped);
   fail += ok(ctl.rule === 'peak-argmax' && ctl.score === perS[ctl.idx].peaks.length, 'CONTROL · the peak rule still counts peaks and ignores the shipped options');
+  /* Shrike 2624: a bad entry is named, and the entries after it are still walked. */
+  const wd = mkdtempSync(join(tmpdir(), 'refpick-walk-'));
+  try {
+    symlinkSync(join(wd, 'gone'), join(wd, 'a-dangling'));
+    symlinkSync(join(wd, 'gone2'), join(wd, 'z-dangling'));
+    writeFileSync(join(wd, 'm_VeritySense_PPG.txt'), 'x');
+    mkdirSync(join(wd, 'sub'));
+    symlinkSync(join(wd, 'gone3'), join(wd, 'sub', 's-dangling'));
+    const un = [];
+    const got = walk(wd, [], un);
+    fail += ok(got.length === 1 && /m_VeritySense_PPG\.txt$/.test(got[0].p), '2624 · the walk keeps the file beside two bad entries');
+    fail += ok(un.length === 3 && un.some((u) => /sub.s-dangling: /.test(u)) && un.every((u) => /dangling: /.test(u)), '2624 · …and names each bad entry with its error, in a subdirectory too');
+    const noDir = [];
+    walk(join(wd, 'nope'), [], noDir);
+    fail += ok(noDir.length === 1 && /nope: /.test(noDir[0]), '2624 · a directory that does not list is named');
+  } finally {
+    rmSync(wd, { recursive: true, force: true });
+  }
+  const cleanRow = [{ ok: true, shape: 'majority', dissenters: [2], peakArgmax: 0, snrPick: 0 }];
+  const short = corpusVerdictOf(cleanRow, { unread: ['/x: EACCES'] });
+  fail += ok(short.status === 'SHORTFALL' && /1 entr\(ies\)/.test(short.reason) && short.result.unreadEntries === 1, '2624 · a clean run with an unread entry is a SHORTFALL that counts it');
+  fail += ok(corpusVerdictOf(cleanRow).status === 'PASS' && corpusVerdictOf(cleanRow).result.unreadEntries === 0, '2624 · CONTROL · the same run with no unread entry still passes');
   console.log(fail ? `\nselftest: ${fail} FAILURE(S) of ${ASSERTED}` : `\nselftest: all ${ASSERTED} assertions passed`);
   return fail;
 }
@@ -1002,7 +1047,8 @@ if (isCliEntry(import.meta.url)) {
   const P = realm(['clock.js', 'kernel-constants.js', 'metric-registry.js', 'ppgdex-registry.js', 'ppgdex-morph.js', 'ppgdex-dsp.js']).PPGDSP;
   const commitOf = gitCommitOf(ROOT);
   const snapBefore = snapshotEntries(DIR, { list: listVerityPpg, unit: PPG_UNIT });
-  const files = walk(DIR)
+  const unread = [];
+  const files = walk(DIR, [], unread)
     .filter((f) => PPG_RE.test(f.p))
     .sort((a, b) => b.size - a.size)
     .slice(0, Number(val('--max', MAX_NIGHTS)));
@@ -1023,7 +1069,8 @@ if (isCliEntry(import.meta.url)) {
     commitReason: commitOf.reason,
     evidence: [TOOL]
   });
-  const v = corpusVerdictOf(nights, { commit: commitOf.commit, commitReason: commitOf.reason });
+  if (unread.length) console.log(`\n∅ ${unread.length} entr(ies) could not be read, so the files they hold were never offered: ${unread.slice(0, 3).join(' · ')}`);
+  const v = corpusVerdictOf(nights, { commit: commitOf.commit, commitReason: commitOf.reason, unread });
   if (has('--json')) console.log(JSON.stringify({ nights, population, verdict: v }, null, 2));
   else {
     console.log('');
