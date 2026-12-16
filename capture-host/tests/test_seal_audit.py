@@ -231,7 +231,8 @@ def test_explicit_outbox_and_key_dir_are_honoured(tmp_path):
     shutil.move(os.path.join(cfg["root"], "keys"), kd)
     cfg["seal"].update(outbox=ob, key_dir=kd)
     o, _ = SA.run(cfg)
-    assert o["status"] == "PASS" and o["result"]["verified_by_hash"] == 1 and ob in o["evidence"]
+    assert o["status"] == "PASS" and o["result"]["verified_by_hash"] == 1
+    assert o["evidence"] == [SA.TOOL, "capture-host/unseal.py", ob]
 
 
 def test_the_files_written_are_exact_utf8_json_and_the_clock_is_utc(tmp_path):
@@ -244,6 +245,8 @@ def test_the_files_written_are_exact_utf8_json_and_the_clock_is_utc(tmp_path):
     assert st["at"].endswith("+00:00")  # an aware UTC clock, never the box's naive local time
     line = open(os.path.join(d, "log.jsonl"), "rb").read()
     assert line == (json.dumps(json.loads(line), sort_keys=True) + "\n").encode()
+    entry = json.loads(line)
+    assert sorted(entry) == ["at", "changes", "status"] and entry["status"] == "PASS" and entry["changes"]
     assert json.load(open(os.path.join(d, "latest.verdict.json")))["producedBy"]["commit"] == "abc1234"
 
 
@@ -381,6 +384,46 @@ def test_an_absent_audit_dir_on_a_box_with_no_seal_yet_is_unknown_not_no_seal(tm
     assert o["population"] == {"checked": 0, "eligible": 0, "excluded": 0}
     assert SA.verdict_of({}, None, evidence=[SA.TOOL])["status"] == "NOT_APPLICABLE"
     assert SA.verdict_of({}, None, evidence=[SA.TOOL], absent={})["status"] == "NOT_APPLICABLE"
+
+
+def test_a_box_config_with_no_root_reads_the_box_default_root(monkeypatch):
+    """No `root` key means the capture box's own tree. The run must never fall back to a relative path."""
+
+    class Stop(Exception):
+        pass
+
+    def makedirs(path, **kw):
+        raise Stop(path)
+
+    monkeypatch.setattr(SA.os, "makedirs", makedirs)
+    with pytest.raises(Stop) as e:
+        SA.run({"seal": {"enabled": True}})
+    assert e.value.args[0] == "/srv/tepna/seal-audit"
+
+
+def test_the_outbox_listed_as_an_audit_dir_is_never_an_absent_audit_dir(tmp_path):
+    """A new box has no outbox yet. That is "no seal yet", even when the config also lists it to audit."""
+    cfg, sp = _box(tmp_path)
+    ob = os.path.dirname(sp)
+    shutil.rmtree(ob)
+    cfg["seal"]["audit_dirs"] = [ob]
+    o, moved = SA.run(cfg)
+    assert (o["status"], o["reason"], moved) == ("NOT_APPLICABLE", "no sealed night exists yet", [])
+
+
+def test_two_refused_and_two_not_judged_seals_are_each_named_in_the_reason():
+    refused = {
+        "b.tepna": {"state": "refused", "kind": "revision", "how": None},
+        "a.tepna": {"state": "refused", "kind": "oxum", "how": None},
+    }
+    o = SA.verdict_of(refused, None, evidence=[SA.TOOL])
+    assert o["status"] == "FAIL" and o["reason"] == "refused: a.tepna (oxum), b.tepna (revision)"
+    odd = {
+        "d.tepna": {"state": "unreadable", "kind": None, "how": None},
+        "c.tepna": {"state": "unknown", "kind": None, "how": None},
+    }
+    o = SA.verdict_of(odd, None, evidence=[SA.TOOL])
+    assert o["status"] == "UNKNOWN" and o["reason"] == "not judged: c.tepna (unknown), d.tepna (unreadable)"
 
 
 def test_an_absent_audit_dir_joins_a_refusal_and_a_not_judged_seal_in_the_reason():
