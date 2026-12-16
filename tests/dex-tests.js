@@ -172624,6 +172624,38 @@
       T.eq('F130 · every one of the 1000 resamples counts at the reaching length', JSON.stringify(ci), JSON.stringify([-3.65, 3.74]));
     });
 
+    group('BDG-2 — three surfaced numbers carry their own badge, not the fabricated floor', 'cohesion-badges · hrvdex-registry · ecgdex-registry · oxydex-render · ecgdex-app', function (T) {
+      var MR = env.MetricRegistry,
+        HR = env.HrvRegistry,
+        ER = env.EcgRegistry,
+        src = env.sources || {};
+      if (!MR || !HR || !ER || !src['ecgdex-app.js'] || !src['oxydex-render.js']) {
+        T.ok('BDG-2 · MetricRegistry, both registries and both sources reach this lane', false);
+        return;
+      }
+      /* Shrike 931 · the HRVDex column "HRV Momentum n" resolves to its own measured row. */
+      T.eq('931 · the count column resolves to its registry row', HR.idForLabel('HRV Momentum n'), 'momentumN');
+      var mom = MR.entry(env.HRV_REGISTRY, 'momentumN');
+      T.eq('931 · …and its badge is that row badge, measured, not the experimental fallback', HR.badgeForLabel('HRV Momentum n', true), MR.badge('measured', mom.cite));
+      T.eq('931 · CONTROL · the slope keeps its own grade', HR.idForLabel('HRV Momentum'), 'momentum');
+      /* Shrike 922 · the ECGDex Unstaged chip carries a registry badge after its dot. */
+      T.eq('922 · the chip label resolves to its registry row', ER.idForLabel('Unstaged'), 'unstagedMin');
+      var un = MR.entry(env.ECG_REGISTRY, 'unstagedMin');
+      T.ok('922 · …which names the stage network in its citation', /stage network/.test(un.cite || ''), un.cite);
+      var app = src['ecgdex-app.js'],
+        at = app.indexOf('if (r.unstagedMin > 0) {'),
+        blk = at < 0 ? '' : app.slice(at, app.indexOf("$('sleepStats').append(chip);", at));
+      T.ok('922 · the chip block inserts the registry badge', blk.indexOf("evBadge('unstagedMin')") > 0, blk.slice(0, 120));
+      /* Shrike 927 · the OxyDex epoch tally carries the series badge. */
+      var rnd = src['oxydex-render.js'],
+        fn = rnd.slice(rnd.indexOf('function oxyStageNetInner('), rnd.indexOf('function oxyStageNetSection(')),
+        tally = fn.split('h +=').filter(function (st) {
+          return st.indexOf("' epochs scored · '") > 0;
+        });
+      T.eq('927 · one statement writes the epoch tally', tally.length, 1);
+      T.ok('927 · …and it writes the series badge before the count', /^\s*'<div class="cite-note">'\s*\+\s*_oxyBadgeById\('stageNet'\)\s*\+\s*out\.scored/.test(tally[0] || ''), tally[0]);
+    });
+
     group(
       'API sweep B16 — four single-app rows read the parsed rows, an absent hour, an unmeasured clock and the nulled stages',
       'motiondex-dsp · hrvdex-dsp · dex-export · eegdex-dsp · absence',

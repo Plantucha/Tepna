@@ -606,6 +606,17 @@
       evidence: 'experimental',
       cite: 'Wake minutes of the built-in stage network inside the scored span — an estimate from the beat series, not EEG'
     },
+    /* THE UNSTAGED CHIP (Shrike 922): the minutes of the night that the stage network did not score.
+       The count reads the same network answer as the three chips beside it, so it carries the same
+       grade. */
+    unstagedMin: {
+      label: 'Unstaged',
+      unit: 'min',
+      goodDirection: 'down',
+      depth: 'research',
+      evidence: 'experimental',
+      cite: 'Minutes of the night that the built-in stage network did not score — read from the same network answer as the stage chips'
+    },
     /* THE BUILT-IN STAGE NETWORK'S SERIES — the stage answer of this node
        (`briefs/KLIMBAT-STAGERS-2026-12-05-BRIEF.md`, unit KL-2). `experimental`, and not higher: the
        release measured the strap line blind with these networks AVERAGED WITH the waveform networks,
