@@ -9081,6 +9081,20 @@ def publish_recording(now_mono: float, grace_sec: float) -> bool:
 _NOTIFIER = None  # set in main(); read by status_loop to publish alert-transport health
 
 
+def _write_status_file(path: str, text: str) -> None:
+    """Write `status.json` atomically, OFF the event loop: `status_loop` calls this in a thread.
+
+    ⚠️ THE RENAME WAITS ON THE FILESYSTEM, and the fold shares it. On the loop thread this write held
+    the loop for 520 to 707 ms in fold window 5 (2026-12-16): the stall sampler caught the MainThread
+    on the `os.replace` line 4 and 9 times inside two records, so the loop sat in a syscall and not in
+    Python. A thread keeps that wait off the loop, and the 10 s cadence gives it room to finish."""
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    tmp = path + ".tmp"
+    with open(tmp, "w") as f:
+        f.write(text)
+    os.replace(tmp, path)  # atomic — the monitor never reads a half-written status.json
+
+
 def status_path(root: str, instance: str | None = None) -> str:
     """Where THIS process publishes its status.
 
@@ -9217,11 +9231,11 @@ async def status_loop(root: str, data_stale_sec: float = 120.0, mem_log_sec: flo
                     key="live-loss",
                 )
         try:
-            os.makedirs(os.path.dirname(path), exist_ok=True)
-            _tmp = path + ".tmp"
-            with open(_tmp, "w") as f:
-                json.dump(STATUS, f, indent=2)
-            os.replace(_tmp, path)  # atomic — the monitor never reads a half-written status.json
+            # The text is built HERE, on the loop, because the loop is the one writer of STATUS: a dump
+            # on another thread could read the dict while a coroutine changes it. Only the file work
+            # leaves the loop, and that is the part that waits on the disk.
+            _text = json.dumps(STATUS, indent=2)
+            await asyncio.to_thread(_write_status_file, path, _text)
         except Exception as e:
             log.warning("status write: %r", e)
         await asyncio.sleep(10)
