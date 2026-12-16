@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="5a53011af334" data-compute-hash="f3e555187eb6"><head>
+<html lang="en" data-manifest-hash="dd48188c87d3" data-compute-hash="71d62d8f6966"><head>
 <!--
   Integrator.src.html — Tepna
   Copyright 2026 Michal Planicka
@@ -9,7 +9,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'self' (NOT 'none') — this bundle fetches committed LOCAL sample files; 'self' still blocks every REMOTE origin. object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-4sn4Sqq6q0OCwTNDDeHkwCXHqiOcvaV/8WwxOI4V5Kw=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-B4+TSPtldCcuKazr3rG84DwnG8eLYrgt476Lzo/CWnQ=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-S5xSqmVduoYuEwZIAZXyBV9sQIOsgE7OFi1HEcUXrz0=' 'sha256-VDoxmtO55ZkYQh2RBkB0ausYcqUwtAdnRRNHqjZ/SR0=' 'sha256-eXotCo/mx8zeJj3Vtf19Fx0PDu7pZNvsRoPlwIOSwrE=' 'sha256-fGkqo1InzXusfon2RDMp9a98flNCFaw3TSbxCC/xJUA=' 'sha256-kNfsrD7pPGGYnK78rgGMyIPE9KcgfIY1AabNhN2/BTk=' 'sha256-ktSH18HYZa3oS/S2BE7jKxmcGkiYMmBNmHwTR9ntN1w=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-tCmOx5BuiIc/mlre75NnTYPjjzm8hjTOHxs9iunPPCQ=' 'sha256-vF+vpMQoNRQWcdgXhwbznCHKF3UqXw+Oqe5Ptn3xYb4=' 'sha256-ysGc2bbueRVOq7XduxfOdvoQ/Wa+gwCixOamR3owFd4=' 'sha256-z9OjHF6Ppt7iIsMfxZSWc3WdPQ1vU4HezDbd1ODkkSM='; connect-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-4sn4Sqq6q0OCwTNDDeHkwCXHqiOcvaV/8WwxOI4V5Kw=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-B4+TSPtldCcuKazr3rG84DwnG8eLYrgt476Lzo/CWnQ=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-VDoxmtO55ZkYQh2RBkB0ausYcqUwtAdnRRNHqjZ/SR0=' 'sha256-cnTsRQeZrgWjJbBUGktFnskaVMI2DLLpI0uPm6/1d9o=' 'sha256-eXotCo/mx8zeJj3Vtf19Fx0PDu7pZNvsRoPlwIOSwrE=' 'sha256-fGkqo1InzXusfon2RDMp9a98flNCFaw3TSbxCC/xJUA=' 'sha256-kNfsrD7pPGGYnK78rgGMyIPE9KcgfIY1AabNhN2/BTk=' 'sha256-ktSH18HYZa3oS/S2BE7jKxmcGkiYMmBNmHwTR9ntN1w=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-rXl/mkQVnrXxwOjtGDO8TnQKPbSZ3xfBPx1fXC6P17M=' 'sha256-tCmOx5BuiIc/mlre75NnTYPjjzm8hjTOHxs9iunPPCQ=' 'sha256-vF+vpMQoNRQWcdgXhwbznCHKF3UqXw+Oqe5Ptn3xYb4=' 'sha256-z9OjHF6Ppt7iIsMfxZSWc3WdPQ1vU4HezDbd1ODkkSM='; connect-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>Integrator · Fusion Layer · v3.11.0</title>
@@ -15316,8 +15316,11 @@ function hrAgreement(sources, opts) {
       outlier: culprit
     });
   }
+  /* Shrike 2224 A2 · sources with epochs that never meet inside `alignMs` compared nothing, so they
+     cannot be said to agree. The result names that absence, and keeps its counts for the reader. */
   return {
-    ok: true,
+    ok: compared > 0,
+    reason: compared > 0 ? null : 'no-compared-epoch',
     tolBpm: tol,
     nodes: idx.map(function (s) {
       return s.node;
@@ -23376,7 +23379,7 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
  *                   removeItem is a no-op on an absent key → superset-safe union.
  *                   Returns { removed, idb, idbOutcome, idbReport(), whenSettled(cb, ms) }.
  *                   `idb` names the delete REQUESTS; `idbReport()` names the OUTCOMES it can
- *                   prove (deleted / blocked / errored / unmeasured), because deleteDatabase
+ *                   prove (deleted / blocked / errored / unmeasured / unrequested), because deleteDatabase
  *                   is asynchronous and one open connection blocks it.
  *   · ensureControl(mount) — idempotently render the button + a "what's stored
  *                   here" disclosure into a panel, wired to confirm→erase→reload.
@@ -23515,10 +23518,14 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
     // `blocked` is NOT terminal: the other tab can still close, and the delete then completes.
     var outcome = {},
       waiting = [],
-      pending = 0;
+      pending = 0,
+      // A database this run could not even ask to delete: `deleteDatabase` threw, or no
+      // `indexedDB` was reachable. Its data may still be on the device, so the run names it
+      // and never lets it count as erased (Shrike 2080).
+      unrequested = [];
 
     function report() {
-      var out = { requested: idb.slice(), deleted: [], blocked: [], errored: [], unmeasured: [], settled: pending === 0 };
+      var out = { requested: idb.slice(), deleted: [], blocked: [], errored: [], unmeasured: [], unrequested: unrequested.slice(), settled: pending === 0 };
       idb.forEach(function (n) {
         var st = outcome[n];
         if (st === 'deleted') out.deleted.push(n);
@@ -23571,7 +23578,10 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
         try {
           req = db.deleteDatabase(name);
         } catch {
-          return; // the request was never made, so the name is not in `requested` either
+          // The request was never made, so the name is not in `requested`. It is not erased either.
+          unrequested.push(name);
+          outcome[name] = 'request-threw';
+          return;
         }
         idb.push(name);
         if (!req || typeof req !== 'object') {
@@ -23597,6 +23607,11 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
           outcome[name] = 'unobservable';
           pending--;
         }
+      });
+    } else {
+      _idbs().forEach(function (name) {
+        unrequested.push(name);
+        outcome[name] = 'no-indexeddb';
       });
     }
     return { removed: removed, idb: idb, idbOutcome: outcome, idbReport: report, whenSettled: whenSettled };
@@ -23638,7 +23653,9 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
       // NOT deleted, and the old control said "Erased" over that state and then reloaded.
       var res = eraseAll();
       var done = function (rep) {
-        var left = rep.blocked.concat(rep.errored).concat(rep.unmeasured);
+        var held = rep.blocked.concat(rep.unmeasured),
+          failed = rep.errored.concat(rep.unrequested || []),
+          left = held.concat(failed);
         if (left.length === 0) {
           try {
             btn.textContent = 'Erased — reloading…';
@@ -23653,14 +23670,13 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
           btn.textContent = 'Erase all data on this device';
           note.textContent =
             'This device no longer holds your profile, your saved readings or your settings. ' +
-            left.length +
-            ' database(s) stayed: ' +
-            left.join(', ') +
-            '. Another tab holds them open. Close every other Tepna tab, then press the button again. The page did not reload, because the erase is not complete.';
+            (held.length ? held.length + ' database(s) stayed: ' + held.join(', ') + '. Another tab holds them open. Close every other Tepna tab, then press the button again. ' : '') +
+            (failed.length ? failed.length + ' database(s) could not be deleted: ' + failed.join(', ') + '. The browser refused or failed the delete. ' : '') +
+            'The page did not reload, because the erase is not complete.';
         } catch {}
       };
       if (res && typeof res.whenSettled === 'function') res.whenSettled(done, SETTLE_MS);
-      else done({ requested: [], deleted: [], blocked: [], errored: [], unmeasured: [], settled: true });
+      else done({ requested: [], deleted: [], blocked: [], errored: [], unmeasured: [], unrequested: _idbs(), settled: true });
     });
 
     wrap.appendChild(note);

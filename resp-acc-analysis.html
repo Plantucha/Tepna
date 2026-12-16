@@ -8933,8 +8933,11 @@ function hrAgreement(sources, opts) {
       outlier: culprit
     });
   }
+  /* Shrike 2224 A2 · sources with epochs that never meet inside `alignMs` compared nothing, so they
+     cannot be said to agree. The result names that absence, and keeps its counts for the reader. */
   return {
-    ok: true,
+    ok: compared > 0,
+    reason: compared > 0 ? null : 'no-compared-epoch',
     tolBpm: tol,
     nodes: idx.map(function (s) {
       return s.node;
