@@ -4,7 +4,8 @@
 # deploy/tepna-watchdog.sh — the cron watchdog, run end to end against a temp captures directory with
 # `sudo`, `systemctl` and `sleep` stubbed on PATH. Pinned: an explained silence restarts nothing, an
 # unexplained one restarts once, the daily budget holds, a stale status file restarts, and a wedge
-# seen twice resets the radio. Device names and addresses are synthetic.
+# seen twice resets the radio. An unwritable counter stands down, and a failed decision helper is
+# UNREAD, never OK. Device names and addresses are synthetic.
 
 import datetime as dt
 import json
@@ -12,12 +13,14 @@ import os
 import subprocess
 import sys
 
+import pytest
+
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SH = os.path.join(HERE, "deploy", "tepna-watchdog.sh")
 OLD = (dt.datetime.now() - dt.timedelta(hours=2)).isoformat()
 
 
-def _run(tmp_path, status, *, active=True, fixes=None, status_age=0):
+def _run(tmp_path, status, *, active=True, fixes=None, status_age=0, py=None, files=None, exit_rc=0):
     cap = tmp_path / "cap"
     cap.mkdir(exist_ok=True)
     bin_dir = tmp_path / "bin"
@@ -36,15 +39,20 @@ def _run(tmp_path, status, *, active=True, fixes=None, status_age=0):
         os.utime(p, (t, t))
     if fixes is not None:
         (cap / ".watchdog-fixes").write_text(f"{dt.date.today().isoformat()} {fixes}\n")
+    # files: {name: (count, mode)} — a dated counter file under the captures dir, then its mode
+    for name, (count, mode) in (files or {}).items():
+        f = cap / name
+        f.write_text(f"{dt.date.today().isoformat()} {count}\n")
+        f.chmod(mode)
     env = {
         **os.environ,
         "PATH": f"{bin_dir}:{os.environ['PATH']}",
         "TEPNA_CAPTURES": str(cap),
-        "TEPNA_PY": sys.executable,
+        "TEPNA_PY": sys.executable if py is None else py,
         "TEPNA_RESTART": "/x/tepna-restart.sh",
     }
     r = subprocess.run(["bash", SH], capture_output=True, text=True, env=env)
-    assert r.returncode == 0, r.stderr
+    assert r.returncode == exit_rc, r.stderr
     log = (cap / "watchdog.log").read_text()
     sudo = calls.read_text() if calls.exists() else ""
     return log, sudo
@@ -107,3 +115,58 @@ def test_wedge_twice_resets_the_radio(tmp_path):
     log, sudo = _run(tmp_path, st)
     assert "radio reset 1/2" in log
     assert sudo == "sudo -n /x/tepna-restart.sh radio\n"
+
+
+# ── a step that fails is named, and the daily caps hold (Tern batch 295, HXT-26) ────────────────────
+def _failing_py(tmp_path, mode):
+    """A TEPNA_PY that fails one `watchdog_silence.py <mode>` call and runs every other call for real."""
+    stub = tmp_path / "py"
+    stub.write_text(f'#!/bin/sh\n[ "$2" = {mode} ] && {{ echo "boom" >&2; exit 1; }}\nexec "{sys.executable}" "$@"\n')
+    stub.chmod(0o755)
+    return str(stub)
+
+
+ROOT = pytest.mark.skipif(os.geteuid() == 0, reason="root writes a read-only file, so the counter stays writable")
+
+
+@ROOT
+def test_an_unwritable_restart_counter_stands_down(tmp_path):
+    """Six cycles used to give six restarts, each logged "restart 1/3": the count lived only in memory."""
+    for i in range(4):
+        # exit 1: the cycle's last write is the counter too, and that failure reaches the timer's journal
+        files = {".watchdog-fixes": ("0", 0o444)} if i == 0 else None
+        log, sudo = _run(tmp_path, _status(), files=files, exit_rc=1)
+        assert sudo == ""
+    assert "restart 1/3" not in log
+    assert log.count("the restart counter") == 4 and "cannot be written — standing down" in log
+
+
+@ROOT
+def test_an_unwritable_radio_counter_stands_down(tmp_path):
+    st = {"devices": {"Strap A": {"connected": False, "last_error": "org.bluez.Error.InProgress"}}}
+    log, sudo = _run(tmp_path, st, files={".watchdog-wedge": ("1", 0o644), ".watchdog-wedge.radio": ("0", 0o444)})
+    assert sudo == ""
+    assert "the radio counter" in log and "radio reset 1/2" not in log
+
+
+def test_a_failed_silence_helper_is_not_ok_and_restarts_nothing(tmp_path):
+    """The helper failed, `$stale` was empty, and the cycle logged "OK" over no device at all."""
+    log, sudo = _run(tmp_path, _status(), py=_failing_py(tmp_path, "silent"))
+    assert sudo == ""
+    assert "UNREAD streams: watchdog_silence.py silent exited 1 — no device examined, nothing restarted" in log
+    assert "OK  status" not in log and "boom" in log
+
+
+def test_a_failed_wedge_helper_leaves_the_wedge_counter_alone(tmp_path):
+    """The helper failed and the counter reset to 0, so a real wedge could never reach two sightings."""
+    log, sudo = _run(
+        tmp_path, _status(charging=True), py=_failing_py(tmp_path, "wedged"), files={".watchdog-wedge": ("1", 0o644)}
+    )
+    assert sudo == ""
+    assert "UNREAD adapter wedge: watchdog_silence.py wedged exited 1 — the wedge counter stays at 1" in log
+    assert (tmp_path / "cap" / ".watchdog-wedge").read_text().split()[1] == "1"
+
+
+def test_a_failed_summary_names_itself_on_the_ok_line(tmp_path):
+    log, _ = _run(tmp_path, _status(charging=True), py=_failing_py(tmp_path, "summary"))
+    assert "OK  status" in log and "device summary unread (rc 1)" in log
