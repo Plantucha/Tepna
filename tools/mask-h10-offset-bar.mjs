@@ -36,7 +36,8 @@
  * ═══════════════════════════════════════════════════════════════════════════════════════════════ */
 
 import { execSync } from 'node:child_process';
-import { existsSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { createRequire } from 'node:module';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -267,7 +268,11 @@ export function biggest(dir, re, n) {
 
 const runsOf = (p, stream) => readRunsSidecar(p, stream, {}).runsText;
 
-export function pairNight(dir) {
+/* THE RAW LEG READS THE RAW FEET. `ppgFootTimes` holds the marker gaps by DEFAULT, so a bare call
+   read the held feet, and both bars then compared the held mask against itself (Shrike report 1045
+   S1). The raw leg opts out explicitly. The readers are injectable only so the selftest can read the
+   options this call site passes, which no fixture-free leg could otherwise pin. */
+export function pairNight(dir, { ecgTimes = ecgRpeakTimes, footTimes = ppgFootTimes } = {}) {
   const ecgs = biggest(dir, ECG_RE, CANDIDATES);
   const rings = biggest(dir, RING_RE, CANDIDATES);
   if (!ecgs.length || !rings.length) return null;
@@ -287,8 +292,8 @@ export function pairNight(dir) {
      default would move both legs together. The lag numbers this tool publishes do not: an IQR
      reads the axis it was timed on. So the counter axis is pinned here, which is the value the
      default carries today, and the published IQRs stay the numbers a reader can reproduce. */
-  const E = read(ecgs, (text, p) => ecgRpeakTimes(text, { runsText: runsOf(p, 'ECG'), axis: 'counter' }));
-  const P = read(rings, (text, p) => ppgFootTimes(text, runsOf(p, 'PPG')));
+  const E = read(ecgs, (text, p) => ecgTimes(text, { runsText: runsOf(p, 'ECG'), axis: 'counter' }));
+  const P = read(rings, (text, p) => footTimes(text, runsOf(p, 'PPG'), { holdGaps: false }));
   let best = null;
   for (const e of E)
     for (const p of P) {
@@ -518,6 +523,28 @@ export function selftest() {
   t.push(ok('the summary line names the share', /66\.7 percent held/.test(line)));
   t.push(ok('no scored night prints no share', /no scored night/.test(summaryLine({ walked: 1, eligible: 0, scored: 0, held: 0, raw: 0, tie: 0, heldShare: null }))));
 
+  {
+    /* The raw leg of `pairNight` must ask for the RAW feet. Spies stand in for both readers, so the
+       leg reads the options the call site passes, not a value two readers could both return. */
+    const dir = mkdtempSync(join(tmpdir(), 'mask-pair-'));
+    try {
+      writeFileSync(join(dir, 'h10_AAAA_ECG.txt'), 'x');
+      writeFileSync(join(dir, 'wellue_AAAA_PPG.txt'), 'x');
+      const seen = [];
+      const rec = { t0Ms: 0, durSec: 3600, times: [] };
+      const pair = pairNight(dir, {
+        ecgTimes: () => rec,
+        footTimes: (_text, _runs, opts) => {
+          seen.push(opts);
+          return rec;
+        }
+      });
+      t.push(ok('pairNight pairs the two spied files', pair && pair.overlapMin === 60 && !pair.tooShort));
+      t.push(ok('the raw leg asks for the raw feet (holdGaps false)', seen.length === 1 && seen[0] && seen[0].holdGaps === false));
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  }
   const fails = t.filter((x) => !x.pass).map((x) => x.what);
   console.log(fails.length ? `SELFTEST FAIL (${fails.length}/${t.length})\n  ${fails.join('\n  ')}` : `SELFTEST PASS (${t.length}/${t.length})`);
   return fails.length === 0;
