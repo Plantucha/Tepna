@@ -3370,7 +3370,18 @@ function oxyStageNetInner(n) {
   h += window.OxyDexStager.stageStripSvg(out.epochs, out.classes, 640, 56, 'built-in stage network strip');
   var firstReason = null;
   for (var i = 0; i < out.epochs.length && firstReason == null; i++) if (out.epochs[i].reason) firstReason = out.epochs[i].reason;
-  h += '<div class="cite-note">' + out.scored + ' of ' + out.nEpochs + ' epochs scored · ' + out.refused + ' refused' + (firstReason ? ' (' + escHTML(String(firstReason)) + ')' : '') + '</div>';
+  /* §🎫 — the tally counts epochs of the same series, so it carries the series badge (Shrike 927). */
+  h +=
+    '<div class="cite-note">' +
+    _oxyBadgeById('stageNet') +
+    out.scored +
+    ' of ' +
+    out.nEpochs +
+    ' epochs scored · ' +
+    out.refused +
+    ' refused' +
+    (firstReason ? ' (' + escHTML(String(firstReason)) + ')' : '') +
+    '</div>';
   h += '<div class="cite-note">' + (out.limits || []).map(escHTML).join(' ') + '</div>';
   return h;
 }
