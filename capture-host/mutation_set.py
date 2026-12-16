@@ -102,8 +102,13 @@ def compare_sets(before: Mapping, after: Mapping) -> dict:
     shared = sorted(set(before["modules"]) & set(after["modules"]))
     moved = {}
     reordered = []
+    empty = []
     for name in shared:
         was, now = list(before["modules"][name]), list(after["modules"][name])
+        if not was and not now:
+            # A module that names no mutant on either side was enumerated and examined nothing. It
+            # used to count as checked, so a population of empty lists read PASS.
+            empty.append(name)
         added = [m for m in now if m not in set(was)]
         removed = [m for m in was if m not in set(now)]
         if added or removed:
@@ -117,6 +122,7 @@ def compare_sets(before: Mapping, after: Mapping) -> dict:
     return {
         "mutmut": {"before": before["mutmut"], "after": after["mutmut"]},
         "checked": len(shared),
+        "empty": empty,
         "moved": moved,
         "reordered": reordered,
     }
@@ -125,13 +131,18 @@ def compare_sets(before: Mapping, after: Mapping) -> dict:
 def verdict_object(report: Mapping, *, commit: str | None, at: str | None = None) -> dict:
     """PASS only when a version actually changed and no module's named set moved."""
     moved = report["moved"]
-    checked = report["checked"]
+    shared = report["checked"]
+    empty = len(report["empty"])
+    checked = shared - empty  # the modules that named at least one mutant on one side
     if report["mutmut"]["before"] == report["mutmut"]["after"]:
         status = "NOT_APPLICABLE"
         reason = f"both sides ran mutmut {report['mutmut']['before']}, so this comparison says nothing about a pin move"
-    elif checked == 0:
+    elif shared == 0:
         status = "NOT_RUN"
         reason = "neither side enumerated a module, so nothing was examined"
+    elif checked == 0:
+        status = "NOT_RUN"
+        reason = f"the {shared} shared module(s) name no mutant on either side, so nothing was examined"
     elif moved:
         status = "FAIL"
         reason = f"{len(moved)} module(s) generate a different named mutant set: {', '.join(sorted(moved))}"
@@ -153,7 +164,7 @@ def verdict_object(report: Mapping, *, commit: str | None, at: str | None = None
     return VD.make(
         gate=GATE,
         status=status,
-        population={"checked": checked, "eligible": checked, "excluded": 0},
+        population={"checked": checked, "eligible": shared, "excluded": empty},
         criterion=dict(CRITERION),
         result=result,
         evidence=list(EVIDENCE),
@@ -178,3 +189,16 @@ def refusal_object(reason: str, *, commit: str | None, at: str | None = None) ->
         commit=commit,
         at=at,
     )
+
+
+def write_refusal(modules: Mapping[str, Sequence[str]]) -> str | None:
+    """Why `--write` must not write this artifact, or None when it may.
+
+    An artifact over no module, or over modules that name no mutant at all, is a side of a comparison
+    that can examine nothing. It used to be written with exit 0, and a later `--diff` against it then
+    read NOT_RUN at best. Refusing at the write names the cause where it happened."""
+    if not modules:
+        return "enumerated no module, so the artifact would name no mutant"
+    if not any(modules.values()):
+        return f"the {len(modules)} module(s) enumerated name no mutant, so the artifact would examine nothing"
+    return None

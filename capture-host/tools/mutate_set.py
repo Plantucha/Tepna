@@ -197,6 +197,10 @@ def main(argv: list[str] | None = None) -> int:
         if excluded:
             print(f"  holding out {len(excluded)} owner-declared exclusion(s): {', '.join(excluded)}")
         modules = enumerate_modules(population, progress=not args.quiet)
+        why = MS.write_refusal(modules)
+        if why is not None:
+            print(f"  \033[33m⚠ REFUSED\033[0m {why} — wrote nothing")
+            return 2
         obj = MS.artifact(
             mutmut=importlib.metadata.version("mutmut"),
             python=platform.python_version(),
