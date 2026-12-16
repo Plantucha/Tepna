@@ -193,8 +193,13 @@ def test_tool_loads_selects_reports(tmp_path, capsys):
     single.write_text(
         json.dumps({"survivors": [{"module": "o2ring.py", "key": "-if a > b: | +if a >= b:"}]}), encoding="utf-8"
     )
-    surv = T.load_survivors([str(d), str(single)])
+    surv, unread = T.load_survivors([str(d), str(single)])
     assert [s["key"] for s in surv] == ["-x = int(v, 10) | +x = int(v, 11)", "-if a > b: | +if a >= b:"]
+    assert unread == [
+        (str(d / "b.json"), "not JSON", False),
+        (str(d / "c.json"), "no survivors[] list", False),
+        (str(d / "d.json"), "no survivors[] list", False),
+    ]
     sel = T.selections({"o2ring.py"}, T.HERE / "tests")
     assert "tests/test_o2ring.py" in sel["o2ring.py"], "the gate's own selection puts the module's test first"
     # report with rows and without
@@ -220,3 +225,51 @@ def test_selftest_reports_a_planted_failure(monkeypatch, capsys):
     assert T.selftest() == 1
     out = capsys.readouterr().out
     assert "✗ parse_key rejects a malformed key" in out and "failed of 19" in out
+
+
+def test_a_named_artifact_that_does_not_load_refuses(tmp_path, capsys):
+    """A named file that did not load used to drop with no word, so a typo read as a smaller corpus."""
+    good = tmp_path / "good.json"
+    good.write_text(json.dumps({"survivors": [{"module": "o2ring.py", "key": "-if a: | +if b:"}]}), encoding="utf-8")
+    absent = tmp_path / "absent.json"
+    _, unread = T.load_survivors([str(absent)])
+    assert unread == [(str(absent), "unreadable (FileNotFoundError)", True)]
+    assert T.main([str(good), str(absent)]) == 2
+    err = capsys.readouterr().err
+    assert f"mutate-swallow: refused {absent}: unreadable (FileNotFoundError)" in err
+    assert "a named artifact did not load — refusing" in err
+    bad = tmp_path / "bad.json"
+    bad.write_text("{not json", encoding="utf-8")
+    assert T.main([str(good), str(bad)]) == 2
+    assert f"refused {bad}: not JSON" in capsys.readouterr().err
+    # one scanned file skipped beside one named file refused: the named one still refuses the run
+    d = tmp_path / "arts"
+    d.mkdir()
+    (d / "z.json").write_text("[]", encoding="utf-8")
+    assert T.main([str(d), str(good), str(absent)]) == 2
+    err = capsys.readouterr().err
+    assert f"skipped {d / 'z.json'}" in err and f"refused {absent}" in err
+
+
+def test_a_scanned_file_that_does_not_load_is_named_and_the_run_goes_on(tmp_path, capsys):
+    d = tmp_path / "arts"
+    d.mkdir()
+    (d / "a.json").write_text(
+        json.dumps({"survivors": [{"module": "o2ring.py", "key": "-if a: | +if b:"}]}), encoding="utf-8"
+    )
+    (d / "z.json").write_text("[]", encoding="utf-8")
+    assert T.main([str(d)]) == 0
+    captured = capsys.readouterr()
+    assert f"mutate-swallow: skipped {d / 'z.json'}: no survivors[] list" in captured.err
+    assert "mutate-swallow: 1 unique survivor(s) read" in captured.out
+
+
+def test_zero_survivors_refuse(tmp_path, capsys):
+    """A run over no survivor attributed nothing and used to exit 0."""
+    empty = tmp_path / "empty.json"
+    empty.write_text(json.dumps({"survivors": []}), encoding="utf-8")
+    assert T.main([str(empty)]) == 2
+    assert "read 0 survivors — nothing to attribute, refusing" in capsys.readouterr().err
+    d = tmp_path / "nothing"
+    d.mkdir()
+    assert T.main([str(d)]) == 2

@@ -33,20 +33,33 @@ import mutation_swallow as M  # noqa: E402
 from mutation_sweep import select_tests  # noqa: E402
 
 
-def load_survivors(paths: list[str]) -> list[dict]:
-    """Every `survivors[]` record under the given files/directories (recursing into dirs for *.json)."""
+def load_survivors(paths: list[str]) -> tuple[list[dict], list[tuple[str, str, bool]]]:
+    """Every `survivors[]` record under the given files/directories (recursing into dirs for *.json),
+    and every file that gave none: `(path, reason, named)`.
+
+    `named` is True for a file the caller named on the command line, False for one a directory scan
+    found. A named file that did not load used to vanish with no word, so a typo in a path read as a
+    corpus with fewer survivors. `main` refuses a named one and annotates a scanned one."""
     out: list[dict] = []
+    unread: list[tuple[str, str, bool]] = []
     for p in paths:
         pp = Path(p)
-        files = sorted(pp.rglob("*.json")) if pp.is_dir() else [pp]
+        named = not pp.is_dir()
+        files = sorted(pp.rglob("*.json")) if not named else [pp]
         for f in files:
             try:
                 d = json.loads(f.read_text(encoding="utf-8"))
-            except (OSError, ValueError):
-                continue  # an unreadable artifact contributes nothing and is not an error of the corpus
-            if isinstance(d, dict) and isinstance(d.get("survivors"), list):
-                out.extend(r for r in d["survivors"] if isinstance(r, dict))
-    return out
+            except OSError as e:
+                unread.append((str(f), f"unreadable ({type(e).__name__})", named))
+                continue
+            except ValueError:
+                unread.append((str(f), "not JSON", named))
+                continue
+            if not (isinstance(d, dict) and isinstance(d.get("survivors"), list)):
+                unread.append((str(f), "no survivors[] list", named))
+                continue
+            out.extend(r for r in d["survivors"] if isinstance(r, dict))
+    return out, unread
 
 
 def selections(modules: set[str], tests_dir: Path) -> dict[str, dict[str, str]]:
@@ -182,7 +195,15 @@ def main(argv: list[str] | None = None) -> int:
         return selftest()
     if not a.paths:
         ap.error("give at least one artifact or directory (or --selftest)")
-    surv = load_survivors(a.paths)
+    surv, unread = load_survivors(a.paths)
+    for path, why, named in unread:
+        print(f"mutate-swallow: {'refused' if named else 'skipped'} {path}: {why}", file=sys.stderr)
+    if any(named for _, _, named in unread):
+        print("mutate-swallow: a named artifact did not load — refusing", file=sys.stderr)
+        return 2
+    if not surv:
+        print("mutate-swallow: read 0 survivors — nothing to attribute, refusing", file=sys.stderr)
+        return 2
     modules = {s.get("module", "") for s in surv if s.get("module")}
     r = M.attribute(surv, selections(modules, HERE / "tests"))
     print(json.dumps(r, indent=2) if a.json else report(r))
