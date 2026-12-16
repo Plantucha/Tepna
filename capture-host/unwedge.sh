@@ -29,5 +29,13 @@ echo "[4/5] scanning for the ring"
 /opt/tepna/capture-host/.venv/bin/python /tmp/scan.py
 
 echo "[5/5] probing dual-wavelength (cmd 0x05) + vitals (cmd 0x04)"
+# The probe's exit status decides the last line: a failed or timed-out probe leaves no fresh result,
+# and /tmp/rprobe.json can then hold an earlier run's answer.
 timeout 120 /opt/tepna/capture-host/.venv/bin/python /tmp/rprobe.py
-echo "[done] result: /tmp/rprobe.json"
+rc=$?
+if [ "$rc" -eq 0 ]; then
+  echo "[done] result: /tmp/rprobe.json"
+else
+  echo "[done] probe failed (rc $rc) — /tmp/rprobe.json may be from an earlier run"
+  exit "$rc"   # the EXIT trap still restores recording
+fi

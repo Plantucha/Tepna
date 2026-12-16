@@ -15,12 +15,13 @@ UBX="${TEPNA_UBXTOOL:-ubxtool}"
 if ! command -v "$UBX" >/dev/null 2>&1; then echo "tepna-m10-tune: ubxtool not installed, receiver left at defaults"; exit 0; fi
 # Stationary dynamic model (2): the box never moves; the receiver's position filter tightens and the PPS
 # edge jitter drops. Three attempts — the first can land while the receiver is still booting.
-n=0
-while [ "$n" -lt 3 ]; do
-  n=$((n + 1))
-  if "$UBX" -f "$DEV" -s "$BAUD" -z CFG-NAVSPG-DYNMODEL,2 >/dev/null 2>&1; then break; fi
+# Three refusals leave the receiver at its default model: say so, and still exit 0.
+set_model=no
+for _ in 1 2 3; do
+  if "$UBX" -f "$DEV" -s "$BAUD" -z CFG-NAVSPG-DYNMODEL,2 >/dev/null 2>&1; then set_model=yes; break; fi
   sleep 2
 done
+[ "$set_model" = yes ] || echo "tepna-m10-tune: dynamic model not set after 3 attempts, receiver left at its default"
 # Silence the three NMEA sentences nothing here reads (satellite lists, lat/lon-only, course/speed): less
 # serial traffic, less gpsd parsing, no change to the fix. Each is independent; a refusal is not an error.
 for m in GSV GLL VTG; do

@@ -971,6 +971,14 @@ def test_no_test_executes_a_deploy_script_that_mutates_host_state_unguarded():
     #     nothing. `install -o vigil` and `install -o root` run ONLY when no seam is set;
     #   • the ONE unseamed, unstubbed test proves the root check: exit 1 before the script reads
     #     anything, skipped when euid == 0.
+    # deploy/fix-web-origin.sh added 2026-12-16 (test_shell_surface.py) — it installs the Caddyfile
+    # and reloads caddy, so it reaches /etc and systemd. Its destination has NO seam, so the
+    # confirmation rests on the stubs:
+    #   • `_web_origin()` stubs its WHOLE external command surface onto PATH: `id`, `mktemp`, `caddy`,
+    #     `install`, `systemctl` and `sleep`. /etc/caddy/Caddyfile only ever reaches the stub `install`
+    #     as an argument, and the success test asserts that the stub received it;
+    #   • the only real writes are `cat` into the stub mktemp's path under tmp_path and the trap's
+    #     `rm -f` of that same path. It calls no sudo, udevadm, mount or ip.
     assert executed <= {
         "check-system-files.sh",
         "tepna-watchdog.sh",
@@ -999,6 +1007,7 @@ def test_no_test_executes_a_deploy_script_that_mutates_host_state_unguarded():
         # 2026-11-29: the enabler beside it. Read the confirmation above before adding another.
         "enable-fold-timer.sh",
         "enable-night-seal.sh",
+        "fix-web-origin.sh",
     }, (
         f"a test now executes {sorted(executed)} — confirm it cannot mutate real host state "
         f"(systemctl / udevadm / mount / ip / install into /etc) before adding it here"

@@ -312,6 +312,90 @@ def test_fix_web_origin_and_the_committed_caddyfile_agree_on_pinning_one_origin(
     assert "root * /srv/tepna/app" in body
 
 
+def _web_origin(tmp_path, *, mktemp="echo {tmp}", install_rc=0):
+    """Run fix-web-origin.sh with every privileged command stubbed. `id` says root, `caddy` accepts."""
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir(exist_ok=True)
+    log = tmp_path / "calls.log"
+    log.write_text("")
+    stubs = {
+        "id": "echo 0\n",
+        "mktemp": mktemp.format(tmp=tmp_path / "cand") + "\n",
+        "caddy": "exit 0\n",
+        "install": f"exit {install_rc}\n",
+        "systemctl": "echo active\n",
+        "sleep": "exit 0\n",
+    }
+    for name, body in stubs.items():
+        f = bin_dir / name
+        f.write_text(f'#!/bin/sh\necho "{name} $*" >> "{log}"\n' + body)
+        f.chmod(0o755)
+    env = {**os.environ, "PATH": f"{bin_dir}:{os.environ['PATH']}"}
+    r = subprocess.run(
+        ["bash", os.path.join(HERE, "deploy/fix-web-origin.sh")], capture_output=True, text=True, env=env
+    )
+    return r, log.read_text()
+
+
+def test_fix_web_origin_installs_and_reloads_when_every_step_succeeds(tmp_path):
+    r, calls = _web_origin(tmp_path)
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert "✓ Caddyfile valid — installed" in r.stdout
+    # the STUB received the live path: no real install can have run
+    assert f"install -o root -g root -m 0644 {tmp_path / 'cand'} /etc/caddy/Caddyfile" in calls
+    assert "systemctl reload caddy" in calls
+
+
+def test_fix_web_origin_names_a_failed_install_and_never_reloads(tmp_path):
+    """A failed `install` used to print "installed" and reload the old config."""
+    r, calls = _web_origin(tmp_path, install_rc=1)
+    assert r.returncode == 1
+    assert "install failed — not reloading" in r.stdout
+    assert "installed\n" not in r.stdout
+    assert "systemctl" not in calls
+
+
+def test_fix_web_origin_names_a_failed_mktemp_and_validates_nothing(tmp_path):
+    r, calls = _web_origin(tmp_path, mktemp="exit 1")
+    assert r.returncode == 1
+    assert "mktemp failed" in r.stdout
+    assert "caddy" not in calls and "install" not in calls
+
+
+def test_fix_web_origin_names_a_candidate_it_could_not_write(tmp_path):
+    r, calls = _web_origin(tmp_path, mktemp="echo {tmp}/no-such-dir/cand")
+    assert r.returncode == 1
+    assert "could not write" in r.stdout
+    assert "caddy" not in calls and "install" not in calls
+
+
+def _unwedge_tail(tmp_path, probe_rc):
+    """Run unwedge.sh's last step alone, with `timeout` stubbed: the whole script needs root, the
+    capture service and a radio, so only its decision about the probe's exit status runs here."""
+    body = _body("unwedge.sh")
+    tail = body[body.index("timeout 120 ") :]
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir(exist_ok=True)
+    stub = bin_dir / "timeout"
+    stub.write_text(f"#!/bin/sh\nexit {probe_rc}\n")
+    stub.chmod(0o755)
+    env = {**os.environ, "PATH": f"{bin_dir}:{os.environ['PATH']}"}
+    return subprocess.run(["bash", "-c", "set -u\n" + tail], capture_output=True, text=True, env=env)
+
+
+def test_unwedge_reports_the_probe_result_only_when_the_probe_succeeded(tmp_path):
+    r = _unwedge_tail(tmp_path, 0)
+    assert r.returncode == 0 and r.stdout.strip() == "[done] result: /tmp/rprobe.json"
+
+
+def test_unwedge_names_a_failed_probe_and_exits_with_its_status(tmp_path):
+    """A failed or timed-out probe used to print "[done] result:" over an earlier run's file."""
+    for rc in (1, 124):
+        r = _unwedge_tail(tmp_path, rc)
+        assert r.returncode == rc
+        assert r.stdout.strip() == f"[done] probe failed (rc {rc}) — /tmp/rprobe.json may be from an earlier run"
+
+
 def test_the_nrf_flasher_pins_the_board_we_actually_own():
     """Getting BOARD wrong flashes cleanly and then dies silently: the Raytac part has no DC/DC
     inductors, so an image built for the Nordic dongle collapses the rail before USB comes up. There is

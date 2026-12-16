@@ -26,7 +26,7 @@ CMD_TEMPLATE = (
 )
 
 
-def _run(tmp_path, *args, con=None, cmd_out=None, cmd_rc=0):
+def _run(tmp_path, *args, con=None, cmd_out=None, cmd_rc=0, con_rc=0):
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir(exist_ok=True)
     con_f = tmp_path / "con.txt"
@@ -41,7 +41,7 @@ def _run(tmp_path, *args, con=None, cmd_out=None, cmd_rc=0):
         f'echo "hcitool $*" >> "{log}"\n'
         "shift 2\n"  # drop `-i hciN`
         'case "$1" in\n'
-        f'  con) cat "{con_f}" ;;\n'
+        f'  con) cat "{con_f}"; exit {con_rc} ;;\n'
         f'  cmd) cat "{cmd_f}"; exit {cmd_rc} ;;\n'
         "esac\n"
     )
@@ -152,3 +152,28 @@ def test_an_unparsable_reply_is_refused_rather_than_printed_as_a_number(tmp_path
     r, _ = _run(tmp_path, "hci0", MAC, cmd_out="> HCI Event: 0x0e plen 7\n  no hex here\n")
     assert r.returncode == 5
     assert "unparsable HCI reply" in r.stderr
+
+
+# ── a failed step names itself ───────────────────────────────────────────────────────────────────────
+
+
+def test_a_failed_hcitool_con_says_so_and_never_issues_the_command(tmp_path):
+    """Under `set -euo pipefail` a failed `hcitool con` used to exit 1 with no line at all."""
+    r, calls = _run(tmp_path, "hci0", MAC, con_rc=1)
+    assert r.returncode == 6
+    assert r.stderr.strip() == "hcitool con failed on hci0"
+    assert "cmd" not in calls
+
+
+def test_an_empty_hci_reply_reaches_the_unparsable_message(tmp_path):
+    """`grep -v` on an empty reply exits 1, so `set -e` used to exit 1 before the exit-5 message."""
+    for empty in ["", "\n\n  \n"]:
+        r, _ = _run(tmp_path, "hci0", MAC, cmd_out=empty)
+        assert r.returncode == 5, (repr(empty), r.stderr)
+        assert r.stderr.strip() == "unparsable HCI reply: <empty>"
+
+
+def test_the_last_byte_comes_from_the_last_non_blank_line(tmp_path):
+    r, _ = _run(tmp_path, "hci0", MAC, cmd_out="  01 05 14 00 0C 00 AB \n\n   \n")
+    assert r.returncode == 0, r.stderr
+    assert r.stdout.strip() == "RSSI return value: -85"
