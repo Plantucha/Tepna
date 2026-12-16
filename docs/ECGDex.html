@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="40602059a28d" data-compute-hash="b441a1c5eba1">
+<html lang="en" data-manifest-hash="8df23c9d9853" data-compute-hash="eb424c5418b9">
 <head>
 <!--
   ECGDex.src.html — Tepna
@@ -10,7 +10,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-1aHATEFR734fVdnpBOiaMwv05z90HuQA7xMPddtHJUw=' 'sha256-1uEIptYozYcFJB3f1qmZFGxPR1wXgT6Xj1PGcFNWCMk=' 'sha256-45IZNhthqEYuwfu8VKrZM827nLilOhkLXpKeCdhUp2c=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-B4+TSPtldCcuKazr3rG84DwnG8eLYrgt476Lzo/CWnQ=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Q0IZ7RTij2jWxmTDxE9vAXIrthavBXxF3p0XxhkAEqU=' 'sha256-Qf/BSiHZRHySHJp9qQMLyzbiWkFuE0RCBBBhU5n6XYE=' 'sha256-UU+RDFofD8ZjFbA6CgGk7V9YArZw1lrhJIGMJLDRfAU=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-dqtfyoaJWlaVMWocLtFQg5sUYyR2ec9beTDMhzknXbc=' 'sha256-eXotCo/mx8zeJj3Vtf19Fx0PDu7pZNvsRoPlwIOSwrE=' 'sha256-gGk/yBv1IGg7+01r1Oa5uu8Tvqr6rkgUIW4jjjV4M90=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-nwtMRXaxKgJHYGO9p/U/HZTa/A5xVBaznCeJ80ZH2rE=' 'sha256-oK8FPrP8twqsjyECv+YPFOP70G8aCZoCRHumgYmU+Cs=' 'sha256-oa26DznUF57g470+p6/HC6ljm5mpsygfFc7AH1FAdcQ=' 'sha256-pw9btR7TEf4XXAk0l0ghLDq13r/njpwI2wzrBPYK6Yw=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-skamLVQDgXyBbuhrrhxOwyP+P2j2av7+RNdu65Z3y2I=' 'sha256-toMpj5mwslAg7YjADr3OIggS+ox2G86L9NUxA9ZJj+U=' 'sha256-vF+vpMQoNRQWcdgXhwbznCHKF3UqXw+Oqe5Ptn3xYb4=' 'sha256-vZnBUZPXNs6PmCrWOd1xb0vG0nhKGvFIGdIrfzAG2iY=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ=' 'sha256-z9OjHF6Ppt7iIsMfxZSWc3WdPQ1vU4HezDbd1ODkkSM='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-1aHATEFR734fVdnpBOiaMwv05z90HuQA7xMPddtHJUw=' 'sha256-1uEIptYozYcFJB3f1qmZFGxPR1wXgT6Xj1PGcFNWCMk=' 'sha256-45IZNhthqEYuwfu8VKrZM827nLilOhkLXpKeCdhUp2c=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-B4+TSPtldCcuKazr3rG84DwnG8eLYrgt476Lzo/CWnQ=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-KjDyVNBbRqsjHtxu4MT1v82PGBaZ71/wGZycGhv+6a8=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Q0IZ7RTij2jWxmTDxE9vAXIrthavBXxF3p0XxhkAEqU=' 'sha256-Qf/BSiHZRHySHJp9qQMLyzbiWkFuE0RCBBBhU5n6XYE=' 'sha256-UU+RDFofD8ZjFbA6CgGk7V9YArZw1lrhJIGMJLDRfAU=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-dqtfyoaJWlaVMWocLtFQg5sUYyR2ec9beTDMhzknXbc=' 'sha256-eXotCo/mx8zeJj3Vtf19Fx0PDu7pZNvsRoPlwIOSwrE=' 'sha256-gGk/yBv1IGg7+01r1Oa5uu8Tvqr6rkgUIW4jjjV4M90=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-nwtMRXaxKgJHYGO9p/U/HZTa/A5xVBaznCeJ80ZH2rE=' 'sha256-oa26DznUF57g470+p6/HC6ljm5mpsygfFc7AH1FAdcQ=' 'sha256-pw9btR7TEf4XXAk0l0ghLDq13r/njpwI2wzrBPYK6Yw=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-skamLVQDgXyBbuhrrhxOwyP+P2j2av7+RNdu65Z3y2I=' 'sha256-toMpj5mwslAg7YjADr3OIggS+ox2G86L9NUxA9ZJj+U=' 'sha256-vF+vpMQoNRQWcdgXhwbznCHKF3UqXw+Oqe5Ptn3xYb4=' 'sha256-vZnBUZPXNs6PmCrWOd1xb0vG0nhKGvFIGdIrfzAG2iY=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ=' 'sha256-z9OjHF6Ppt7iIsMfxZSWc3WdPQ1vU4HezDbd1ODkkSM='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>ECGDex — Raw ECG Analyzer · v3.11.1</title>
@@ -13091,6 +13091,7 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
 
   /* The two effort window half-widths, in seconds: 150 s and 300 s of signal per epoch. */
   const RESP_WINS = [75, 150];
+  const DROP_WIN_S = 600; // the amplitude-drop window, 10 min
 
   function respExtract(night) {
     const s = night.signals.resp;
@@ -13125,10 +13126,10 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
        rather than no record at all. A share of 0 would read as a window of pure fill (§∅).
        `finFrac` holds the share of a window the block PUBLISHED, and `absentFrac` the share of a
        window the block refused because a sample in it was not measured. */
-    const coverage = { winS: RESP_WINS.map((h) => 2 * h), finFrac: {}, absentFrac: {} };
-    for (const h of RESP_WINS) {
-      coverage.finFrac[2 * h] = new Float64Array(n).fill(NaN);
-      coverage.absentFrac[2 * h] = new Float64Array(n).fill(NaN);
+    const coverage = { winS: RESP_WINS.map((h) => 2 * h).concat([DROP_WIN_S]), finFrac: {}, absentFrac: {} };
+    for (const w of coverage.winS) {
+      coverage.finFrac[w] = new Float64Array(n).fill(NaN);
+      coverage.absentFrac[w] = new Float64Array(n).fill(NaN);
     }
     if (s.data.length < s.fs * 600) return { names, cols, coverage }; // present but too short: NaN columns, never zeros
     const x2 = to2Hz(s.data, s.fs),
@@ -13201,13 +13202,25 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
       Float64Array.from(z, (v) => Math.abs(v)),
       20
     );
+    const dropF = coverage.finFrac[DROP_WIN_S],
+      dropA = coverage.absentFrac[DROP_WIN_S];
     for (let i = 0; i < n; i++) {
       const c = i * EPOCH_S + EPOCH_S / 2,
-        a = Math.max(0, (c - 300) * 2),
-        b = Math.min(env.length, (c + 300) * 2),
-        seg = env.subarray(a, b),
-        fe = finite(Array.from(seg)).sort((p, q) => p - q);
-      if (fe.length < (b - a) / 2) continue;
+        a = Math.max(0, (c - DROP_WIN_S / 2) * 2),
+        b = Math.min(env.length, (c + DROP_WIN_S / 2) * 2),
+        seg = env.subarray(a, b);
+      /* §∅ — ONE ABSENT SAMPLE REFUSES THE DROP WINDOW, as it refuses an effort window. The loop
+         used to publish a window that was half real and count each absent sample as not low, so
+         `drop.frac@10m` shrank by the absent share. The share reads off the series `z` and not off
+         `env`, because the running mean bridges a short gap with the samples around it (Shrike
+         2026-12-05 F1). */
+      const fin = finFrac(z.subarray(a, b));
+      if (!(fin >= 1)) {
+        if (Number.isFinite(fin)) dropA[i] = fin;
+        continue;
+      }
+      dropF[i] = fin;
+      const fe = finite(Array.from(seg)).sort((p, q) => p - q);
       const thr = 0.5 * quantile(fe, 0.5);
       let run = 0,
         cnt = 0,
@@ -13226,7 +13239,7 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
     return { names, cols, coverage };
   }
 
-  /* One row per effort window: how many epochs it measured, and how much real signal those windows held.
+  /* One row per effort window, and a last row for the 10-min drop window: how many epochs it measured, and how much real signal those windows held.
    An absent record answers null, and a window that measured nothing answers null for each share. A block
    that never ran measured no share, so neither case may read as a 0 (§∅). `epochsWithFill` reads 0 on
    every night the rule above windows, because a window with one absent sample is refused and never
