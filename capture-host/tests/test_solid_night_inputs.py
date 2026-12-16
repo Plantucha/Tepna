@@ -6081,6 +6081,57 @@ def test_BOTH_HOUR_RENDERINGS_CARRY_THE_DIVISOR(tmp_path):
     assert "1.0 h span" not in unresolved["reason"], "at /3601 it would render 1.0"
 
 
+# ── the drift never crosses a push (board 15662) ─────────────────────────────────────────────────────
+
+
+def test_RTC_SEGMENTS_CUT_ONLY_AT_A_PUSH_STRICTLY_BETWEEN_TWO_READS():
+    """A push sets the clock, so it starts a new run. A push AT a read, or outside the reads, cuts nothing."""
+    a, b, c = (T0 + dt.timedelta(seconds=x) for x in (0, 600, 1200))
+    ra, rb, rc = (a, 0.1), (b, 0.2), (c, 0.3)
+    assert si.rtc_segments([], [b]) == []
+    assert si.rtc_segments([ra, rb, rc], []) == [[ra, rb, rc]]
+    assert si.rtc_segments([ra, rb, rc], [b + dt.timedelta(seconds=1)]) == [[ra, rb], [rc]]
+    assert si.rtc_segments([ra, rb, rc], [a + dt.timedelta(seconds=1)]) == [[ra], [rb, rc]]
+    assert si.rtc_segments([ra, rb, rc], [b]) == [[ra, rb, rc]], "a push AT a read is not between two"
+    assert si.rtc_segments([ra, rb, rc], [c]) == [[ra, rb, rc]], "a push AT the later read is not between"
+    edge = [a - dt.timedelta(seconds=1), c + dt.timedelta(seconds=1)]
+    assert si.rtc_segments([ra, rb, rc], edge) == [[ra, rb, rc]]
+
+
+def test_THE_2026_12_13_SHAPE_JUDGES_THE_RUN_AFTER_THE_PUSH_NOT_THE_PUSH(tmp_path):
+    """Board 15662, night 2026-12-13: the first clear read was -4.5 s, a push followed 22 min later, and
+    the last read was -1.0 s at 5.73 h. First-minus-last read +170 ppm and FAILED the night. After the
+    push the reads ran -0.6 to -1.0 s over 5.3 h, about -21 ppm."""
+    end = 20629
+    _rtclog(
+        tmp_path,
+        [(0, "read", -4.5), (1333, "push", None), (1453, "read", -0.6), (10000, "read", -0.8), (end, "read", -1.0)],
+    )
+    out = si.rtc_band(str(tmp_path), "O2Ring-S", T0, T0 + dt.timedelta(seconds=end))
+    assert out["status"] == "PASS", out
+    assert "drift -21 ppm over 5.3 h, the longest of 2 push-free run(s)" in out["reason"], out["reason"]
+
+
+def test_THE_LONGEST_RUN_IS_JUDGED_WHEREVER_IT_SITS(tmp_path):
+    """Here the long run comes FIRST: 5 h at +28 ppm, then a push and a 0.7 h run the quantum cannot
+    resolve. Taking the last run, or the shortest, would publish null; across the push it reads +10."""
+    _rtclog(
+        tmp_path,
+        [(0, "read", 0.0), (18000, "read", 0.5), (18200, "push", None), (18400, "read", 0.1), (21000, "read", 0.2)],
+    )
+    out = si.rtc_band(str(tmp_path), "O2Ring-S", T0, T0 + dt.timedelta(seconds=21000))
+    assert out["status"] == "PASS", out
+    assert "drift +28 ppm over 5.0 h, the longest of 2 push-free run(s)" in out["reason"], out["reason"]
+
+
+def test_A_DRIFT_PAST_THE_BOUND_INSIDE_ONE_RUN_STILL_FAILS(tmp_path):
+    """The cut moves where the drift is read, not the bound: 2.0 s over 4 h with no push is +139 ppm."""
+    _rtclog(tmp_path, [(0, "read", -1.0), (14400, "read", 1.0)])
+    out = si.rtc_band(str(tmp_path), "O2Ring-S", T0, T0 + dt.timedelta(seconds=14400))
+    assert out["status"] == "FAIL", out
+    assert "+139 ppm over 4.0 h, the longest of 1 push-free run(s)" in out["reason"], out["reason"]
+
+
 # ── the worn interval delivered in TWO files (SOLID-NIGHT inputs; "the recording defines the night", #3297)
 
 

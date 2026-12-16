@@ -2779,11 +2779,14 @@ function renderAutopull(ap){
                   + (ap.last ? ` · ${ap.last.slice(11, 16)}` : '');
 }
 
-// The radio capture is on NOW (a failover moves it), and whether the box lists it. A pin the box does
-// not list reads as absent, never as a working radio. API sweep, 2026-12-14, webmon.py `/api/state`.
+// The radio capture is on NOW (a failover moves it), and whether the box lists it. API sweep,
+// 2026-12-14, webmon.py `/api/state`. A pin the roster lists with no controller reads as absent. A
+// null presence (no roster yet, or no roster row for the pin) reads as unread, never as a working
+// radio (Shrike 2306 A2): only `true` shows the bare name.
 function adapterInfoText(s){
   if(!s || !s.adapter) return 'adapter —';
-  return 'adapter ' + s.adapter + (s.adapter_present === false ? ' (absent from the box)' : '');
+  const p = s.adapter_present;
+  return 'adapter ' + s.adapter + (p === true ? '' : p === false ? ' (absent from the box)' : ' (presence unread)');
 }
 
 function renderRadioDistress(rd, adapterV, switches){
