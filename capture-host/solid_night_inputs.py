@@ -147,6 +147,13 @@ RTC_READ_GAP_MAX_S = 900.0  # cadence p50 600.4 / p99 606.4 / max 761.5 — a 10
 # is a window nobody read, and a window never read reports NULL rather than a number (§∅).
 RTC_OFFSET_QUANTUM_S = 0.1  # THE LOG'S OWN RESOLUTION, measured: 110 distinct values, min spacing 0.1.
 RTC_DRIFT_MAX_PPM = 100.0  # spans > 4 h: |ppm| p50 26.3, p95 78.3, max 98.3 — crystal-plausible.
+# ⚠️ THAT DERIVATION TOOK THE FIRST AND LAST CLEAR READ, AND A PUSH BETWEEN THEM SETS THE CLOCK. The figure
+# then held the push's correction, not the crystal (board 15662: night 2026-12-13 read +170.6 ppm across
+# a push, and about -21 ppm after it). The band now judges the longest PUSH-FREE run (`rtc_segments`).
+# MEASURED AGAIN 2026-12-16 with that method, per RTCLOG file, spans > 4 h, over 902 logs (the rig
+# mirror to 2026-10-07 and the box archive from 2026-10-17): n 109, |ppm| p50 25.3, p95 59.1, max 80.7.
+# The old method over the same logs: n 110, p50 22.8, p95 78.4, max 149.0, two over 100, and 36 of the
+# 110 spans crossed a push. The bound stays 100: above every push-free figure, crystal-plausible.
 RTC_DRIFT_RESOLVE = 4.0  # ... and the span must resolve that bound this many times over, or the drift is
 # NULL. The floor is `QUANTUM / span`, so a short night's ppm figure is the log's resolution and not the
 # crystal: spans > 0.2 h measured p50 83.3 ppm against a floor of 166.7, i.e. the median was BELOW the
@@ -2155,6 +2162,21 @@ def rtc_drift(clear: list, span_s: float) -> tuple:
     return ppm, floor_ppm, floor_ppm * RTC_DRIFT_RESOLVE <= RTC_DRIFT_MAX_PPM
 
 
+def rtc_segments(clear: list, pushes: list) -> list:
+    """The clear reads cut at every push: a list of push-free runs, oldest first. PURE.
+
+    A push SETS the ring's clock, so a drift taken across one measures the correction, not the crystal
+    (board 15662). Clock Contract §7 builds an axis from anchors after a resync for the same reason. A
+    run holds the reads between two pushes; a push between two adjacent reads starts a new run."""
+    runs: list = []
+    for r in clear:
+        if runs and not any(runs[-1][-1][0] < p < r[0] for p in pushes):
+            runs[-1].append(r)
+        else:
+            runs.append([r])
+    return runs
+
+
 def rtc_band(night_dir: str, model: str, start, end) -> dict:
     """§3.4 `rtc`: the device's onboard RTC, judged against the host clock that disciplines it.
 
@@ -2197,11 +2219,15 @@ def rtc_band(night_dir: str, model: str, start, end) -> dict:
             f"push, so none of them measures the clock rather than the push sequence",
         )
     worst = max(clear, key=lambda r: abs(r[1]))
-    span_s = (clear[-1][0] - clear[0][0]).total_seconds()
     # THE DRIFT IS NULL UNLESS THE SPAN CAN RESOLVE THE BOUND. The floor is the log's own quantum over
     # the span; below `RTC_DRIFT_RESOLVE` times the bound the figure would be the resolution, not the
     # crystal, and a number there is absence-as-value in reverse (§∅).
-    ppm, floor_ppm, resolved = rtc_drift(clear, span_s)
+    # THE DRIFT IS TAKEN INSIDE ONE PUSH-FREE RUN, the longest, never across a push (see the bound above).
+    runs = rtc_segments(clear, pushes)
+    run = max(runs, key=lambda r: (r[-1][0] - r[0][0]).total_seconds())
+    run_s = (run[-1][0] - run[0][0]).total_seconds()
+    ppm, floor_ppm, resolved = rtc_drift(run, run_s)
+    over = f"{run_s / 3600:.1f} h, the longest of {len(runs)} push-free run(s)"
     gaps = [(b[0] - a[0]).total_seconds() for a, b in zip(clear, clear[1:])]
     worst_gap = max(gaps) if gaps else None
     pop = f"{len(clear)} read(s) checked, {excluded} set aside within {RTC_PUSH_SETTLE_S:.0f} s of a push"
@@ -2214,15 +2240,14 @@ def rtc_band(night_dir: str, model: str, start, end) -> dict:
     if resolved and ppm is not None and abs(ppm) > RTC_DRIFT_MAX_PPM:
         return _decision(
             "FAIL",
-            f"the RTC drifted {ppm:+.0f} ppm over {span_s / 3600:.1f} h, past the "
-            f"{RTC_DRIFT_MAX_PPM:.0f} ppm bound — {pop}",
+            f"the RTC drifted {ppm:+.0f} ppm over {over}, past the {RTC_DRIFT_MAX_PPM:.0f} ppm bound — {pop}",
         )
     drift = (
-        f"{ppm:+.0f} ppm over {span_s / 3600:.1f} h"
+        f"{ppm:+.0f} ppm over {over}"
         if resolved and ppm is not None
         else (
-            f"null (the {span_s / 3600:.1f} h span resolves only "
-            f"{floor_ppm:.0f} ppm, so a drift figure would be the log's 0.1 s resolution)"
+            f"null (the {run_s / 3600:.1f} h span resolves only {floor_ppm:.0f} ppm in the longest of "
+            f"{len(runs)} push-free run(s), so a drift figure would be the log's 0.1 s resolution)"
             if floor_ppm is not None
             else "null (no span between clear reads)"
         )
