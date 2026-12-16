@@ -975,10 +975,17 @@ def test_no_test_executes_a_deploy_script_that_mutates_host_state_unguarded():
     # and reloads caddy, so it reaches /etc and systemd. Its destination has NO seam, so the
     # confirmation rests on the stubs:
     #   • `_web_origin()` stubs its WHOLE external command surface onto PATH: `id`, `mktemp`, `caddy`,
-    #     `install`, `systemctl` and `sleep`. /etc/caddy/Caddyfile only ever reaches the stub `install`
+    #     `install`, `systemctl`, `curl` and `sleep`. /etc/caddy/Caddyfile only ever reaches the stub `install`
     #     as an argument, and the success test asserts that the stub received it;
     #   • the only real writes are `cat` into the stub mktemp's path under tmp_path and the trap's
     #     `rm -f` of that same path. It calls no sudo, udevadm, mount or ip.
+    # unwedge.sh added 2026-12-16 (test_shell_surface.py) — it stops and starts the capture service and
+    # cycles both BLE adapters, so it reaches systemd and the radio. The confirmation rests on the stubs:
+    #   • `_unwedge()` stubs its WHOLE external command surface onto PATH: `sudo`, `systemctl`,
+    #     `bluetoothctl`, `hciconfig`, `sleep` and `timeout`. The stub `sudo` runs its argument, and
+    #     every argument it receives is one of those stubs;
+    #   • TEPNA_PYTHON points the scan at a stub, so /tmp/scan.py and /tmp/rprobe.py are only arguments.
+    #     It writes nothing but the stub call log under tmp_path.
     assert executed <= {
         "check-system-files.sh",
         "tepna-watchdog.sh",
@@ -1008,6 +1015,7 @@ def test_no_test_executes_a_deploy_script_that_mutates_host_state_unguarded():
         "enable-fold-timer.sh",
         "enable-night-seal.sh",
         "fix-web-origin.sh",
+        "unwedge.sh",
     }, (
         f"a test now executes {sorted(executed)} — confirm it cannot mutate real host state "
         f"(systemctl / udevadm / mount / ip / install into /etc) before adding it here"

@@ -7,31 +7,61 @@
 set -u
 RING=D1:98:62:7C:92:B3
 
-restore() { echo "[restore] restarting tepna-capture"; sudo systemctl start tepna-capture; }
-trap restore EXIT INT TERM          # recording comes back even on ^C or a probe crash
+PY="${TEPNA_PYTHON:-/opt/tepna/capture-host/.venv/bin/python}"
 
+# The EXIT trap is the ONE restore, and it keeps the script's own exit status. A restart that fails
+# leaves the box NOT recording, so it names that and exits non-zero even after a good probe.
+restore() {
+  rc=$?
+  echo "[restore] restarting tepna-capture"
+  if ! sudo systemctl start tepna-capture; then
+    echo "[restore] FAILED: tepna-capture did not restart. The box is NOT recording"
+    [ "$rc" -eq 0 ] && rc=1
+  fi
+  exit "$rc"
+}
+# ^C and SIGTERM EXIT the script, and the EXIT trap restores once. A restore on INT alone used to
+# return into the next step, so the adapters cycled and the probe ran with recording back up.
+trap restore EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+
+# A failed step stops the run, names itself and exits with its status. The EXIT trap still restores.
+step() {
+  "$@"
+  rc=$?
+  if [ "$rc" -ne 0 ]; then
+    echo "[fail] $STEP: '$*' exited $rc"
+    exit "$rc"
+  fi
+}
+
+STEP="[1/5] stop"
 echo "[1/5] stopping capture service (it holds the link)"
-sudo systemctl stop tepna-capture
+step sudo systemctl stop tepna-capture
 sleep 2
 
 echo "[2/5] dropping any stale BlueZ link"
+# Unchecked on purpose: with no stale link both commands fail, and that is the state this step wants.
 bluetoothctl disconnect "$RING" >/dev/null 2>&1
 bluetoothctl remove "$RING"     >/dev/null 2>&1   # clears a cached, non-advertising entry
 sleep 1
 
+STEP="[3/5] adapter cycle"
 echo "[3/5] cycling both adapters"
-for a in hci0 hci1; do sudo hciconfig "$a" down; done
+for a in hci0 hci1; do step sudo hciconfig "$a" down; done
 sleep 2
-for a in hci0 hci1; do sudo hciconfig "$a" up; done
+for a in hci0 hci1; do step sudo hciconfig "$a" up; done
 sleep 3
 
+STEP="[4/5] scan"
 echo "[4/5] scanning for the ring"
-/opt/tepna/capture-host/.venv/bin/python /tmp/scan.py
+step "$PY" /tmp/scan.py
 
 echo "[5/5] probing dual-wavelength (cmd 0x05) + vitals (cmd 0x04)"
 # The probe's exit status decides the last line: a failed or timed-out probe leaves no fresh result,
 # and /tmp/rprobe.json can then hold an earlier run's answer.
-timeout 120 /opt/tepna/capture-host/.venv/bin/python /tmp/rprobe.py
+timeout 120 "$PY" /tmp/rprobe.py
 rc=$?
 if [ "$rc" -eq 0 ]; then
   echo "[done] result: /tmp/rprobe.json"
