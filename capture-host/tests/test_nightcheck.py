@@ -202,8 +202,37 @@ def test_the_journal_is_read_for_the_window_for_named_units_or_for_the_whole_sys
     assert "-u" not in whole.argv
 
 
-def test_a_journal_read_that_returned_no_output_at_all_is_no_rows_not_a_crash():
-    assert nc.read_journal(T0, T1, (), runner=FakeRun(None)) == []
+class FailRun:
+    """A `subprocess.run` double that exits non-zero, or raises the exception it carries."""
+
+    def __init__(self, returncode=1, raises=None):
+        self.returncode, self.raises, self.stdout = returncode, raises, ""
+
+    def __call__(self, argv, **kw):
+        if self.raises is not None:
+            raise self.raises
+        return self
+
+
+def test_a_journal_read_that_returned_no_output_stream_is_unread_not_an_empty_night():
+    # Changed on purpose (Tern HXT-22): this pinned `[]`, and an empty list let check 9 PASS every hour.
+    with pytest.raises(nc.Unread, match="^journalctl returned no output stream$"):
+        nc.read_journal(T0, T1, (), runner=FakeRun(None))
+
+
+@pytest.mark.parametrize(
+    "runner, why",
+    [
+        (FailRun(returncode=1), "journalctl exited 1"),
+        (FailRun(returncode=-15), "journalctl exited -15"),
+        (FailRun(raises=FileNotFoundError("journalctl")), "journalctl did not run (FileNotFoundError)"),
+        (FailRun(raises=subprocess.TimeoutExpired("journalctl", 120)), "journalctl did not run (TimeoutExpired)"),
+    ],
+)
+def test_a_journal_read_that_failed_is_unread_and_names_how(runner, why):
+    with pytest.raises(nc.Unread) as got:
+        nc.read_journal(T0, T1, ["tepna-capture"], runner=runner)
+    assert str(got.value) == why
 
 
 def test_a_night_is_its_own_date_folder_and_the_next_days_because_it_crosses_midnight():
@@ -285,10 +314,40 @@ def test_an_absent_watchdog_log_is_no_lines_and_never_a_restart(tmp_path):
     assert nc.read_watchdog(str(tmp_path)) == ["one", "two"]
 
 
-def test_an_unreadable_or_malformed_config_names_no_device_rather_than_guessing_one(tmp_path):
-    assert nc.read_config(str(tmp_path / "nope.yaml")) is None
-    assert nc.read_config(_touch(str(tmp_path / "bad.yaml"), "devices: [\n  - name: x\n :::\n")) is None
-    assert nc.read_config(_touch(str(tmp_path / "list.yaml"), "- a\n- b\n")) is None
+def test_a_watchdog_log_the_box_wrote_but_this_run_cannot_read_is_unread_not_no_restart(tmp_path):
+    os.makedirs(os.path.join(str(tmp_path), "captures", "watchdog.log"))  # IsADirectoryError: an OSError, not absence
+    with pytest.raises(nc.Unread, match=r"^the watchdog log did not read \(IsADirectoryError\)$"):
+        nc.read_watchdog(str(tmp_path))
+    bad = tmp_path / "bin"
+    os.makedirs(bad / "captures")
+    (bad / "captures" / "watchdog.log").write_bytes(b"\xff\xfe restart\n")
+    with pytest.raises(nc.Unread, match=r"^the watchdog log did not read \(UnicodeDecodeError\)$"):
+        nc.read_watchdog(str(bad))
+
+
+@pytest.mark.parametrize(
+    "name, text, why",
+    [
+        ("nope.yaml", None, "the config did not read (FileNotFoundError)"),
+        ("bad.yaml", "devices: [\n  - name: x\n :::\n", "the config did not read (ParserError)"),
+        ("bin.yaml", b"\xff\xfe", "the config did not read (UnicodeDecodeError)"),
+        ("list.yaml", "- a\n- b\n", "the config holds a list, not a mapping"),
+        ("empty.yaml", "", "the config holds a NoneType, not a mapping"),
+    ],
+)
+def test_an_unreadable_or_malformed_config_is_unread_rather_than_an_empty_roster(tmp_path, name, text, why):
+    # Changed on purpose (Tern HXT-22): these pinned `None`, which became a roster of no device.
+    path = tmp_path / name
+    if isinstance(text, bytes):
+        path.write_bytes(text)
+    elif text is not None:
+        path.write_text(text, encoding="utf-8")
+    with pytest.raises(nc.Unread) as got:
+        nc.read_config(str(path))
+    assert str(got.value) == why
+
+
+def test_a_readable_config_still_returns_its_mapping(tmp_path):
     good = _touch(str(tmp_path / "ok.yaml"), "devices:\n  - name: Polar H10 x\n    address: aa:bb:cc:dd:ee:02\n")
     assert nc.read_config(good) == {"devices": [{"name": "Polar H10 x", "address": "aa:bb:cc:dd:ee:02"}]}
 
@@ -317,6 +376,104 @@ def test_collect_reads_the_box_once_and_drops_the_run_and_seam_sidecars_from_the
     assert [s.label for s in got.sidecars] == ["ring", "H10"]
     assert sorted(os.path.basename(f.path) for f in got.files) == ["Polar_H10_ABCD1234_ECG.txt", "ring_SPO2.dat"]
     assert got.watchdog == ["line"] and len(got.capture) == 1 and len(got.system) == 1
+
+
+def test_collect_names_each_input_it_could_not_read_and_hands_the_checks_an_empty_stand_in(tmp_path):
+    root = str(tmp_path / "srv")
+    os.makedirs(os.path.join(root, "captures", "watchdog.log"))
+    got = nc.collect("2026-11-01", root=root, config=str(tmp_path / "absent.yaml"), runner=FailRun(returncode=1))
+    assert got.unread == (
+        ("config", "the config did not read (FileNotFoundError)"),
+        ("capture journal", "journalctl exited 1"),
+        ("system journal", "journalctl exited 1"),
+        ("watchdog log", "the watchdog log did not read (IsADirectoryError)"),
+    )
+    assert (got.devices, got.capture, got.system, got.watchdog) == ([], [], [], [])
+
+
+def test_collect_over_a_box_that_read_whole_names_no_unread_input(tmp_path):
+    cfg = _touch(str(tmp_path / "config.yaml"), "devices: []\n")
+    got = nc.collect("2026-11-01", root=str(tmp_path / "srv"), config=cfg, runner=FakeRun(""))
+    assert got.unread == () and got.watchdog == []
+
+
+def test_collect_reads_the_capture_journal_by_its_unit_and_the_system_journal_whole(tmp_path):
+    """The capture checks read only the capture daemon's lines; the system checks read every unit."""
+    calls = []
+
+    def runner(argv, **kw):
+        calls.append(list(argv))
+        return FakeRun("")
+
+    cfg = _touch(str(tmp_path / "config.yaml"), "devices: []\n")
+    got = nc.collect("2026-11-01", root=str(tmp_path / "srv"), config=cfg, runner=runner)
+    assert got.unread == ()
+    units = [[a[i + 1] for i, x in enumerate(a) if x == "-u"] for a in calls]
+    assert units == [["tepna-capture"], []]
+
+
+def test_run_refuses_a_needs_table_that_does_not_cover_every_check(monkeypatch):
+    """A NEEDS row short would leave the last check unguarded by its unread inputs, so `run` raises."""
+    monkeypatch.setattr(nc, "NEEDS", nc.NEEDS[:-1])
+    with pytest.raises(ValueError):
+        nc.run(nc.sample_inputs())
+
+
+def _gates_and_status(checks):
+    return [(v["gate"], v["status"]) for v, _ in checks]
+
+
+def test_every_check_that_needs_an_unread_input_is_not_run_and_names_it():
+    inp = nc.sample_inputs()._replace(unread=(("capture journal", "journalctl exited 1"),))
+    whole = nc.run(nc.sample_inputs())
+    got = nc.run(inp)
+    needs_capture = {2, 3, 4, 6, 8}
+    for i, ((v, lines), (w, wlines)) in enumerate(zip(got, whole)):
+        assert v["gate"] == w["gate"]
+        if i in needs_capture:
+            assert v["status"] == "NOT_RUN" and v["result"] is None
+            assert v["reason"] == "the capture journal did not read: journalctl exited 1"
+            assert v["population"] == {"checked": 0, "eligible": 0, "excluded": 0}
+            assert v["criterion"] == w["criterion"]
+            assert lines == ["- not run: the capture journal did not read: journalctl exited 1"]
+            both_halves(v)
+        else:
+            assert (v, lines) == (w, wlines)
+
+
+@pytest.mark.parametrize(
+    "name, not_run",
+    [
+        ("config", {0, 6, 8}),
+        ("system journal", {2, 7}),
+        ("watchdog log", {6}),
+        ("an input no check reads", set()),
+    ],
+)
+def test_each_unread_input_stops_exactly_the_checks_that_judge_it(name, not_run):
+    got = nc.run(nc.sample_inputs()._replace(unread=((name, "x"),)))
+    assert {i for i, (v, _) in enumerate(got) if v["status"] == "NOT_RUN"} - _sample_not_run() == not_run
+
+
+def _sample_not_run():
+    return {i for i, (v, _) in enumerate(nc.run(nc.sample_inputs())) if v["status"] == "NOT_RUN"}
+
+
+def test_a_check_needing_two_unread_inputs_names_both_in_the_order_they_were_read():
+    unread = (("config", "the config holds a list, not a mapping"), ("capture journal", "journalctl exited 1"))
+    v, _ = nc.run(nc.sample_inputs()._replace(unread=unread))[8]
+    assert v["reason"] == (
+        "the config did not read: the config holds a list, not a mapping; "
+        "the capture journal did not read: journalctl exited 1"
+    )
+
+
+def test_the_report_lists_the_inputs_the_box_did_not_read_and_omits_the_list_when_all_read():
+    inp = nc.sample_inputs()._replace(unread=(("watchdog log", "the watchdog log did not read (PermissionError)"),))
+    text = nc.report(inp, nc.run(inp), "now")
+    assert "Inputs the box did not read:\n- watchdog log: the watchdog log did not read (PermissionError)\n" in text
+    whole = nc.sample_inputs()
+    assert "did not read" not in nc.report(whole, nc.run(whole), "now")
 
 
 # ── check 1 · the sidecar census ────────────────────────────────────────────────────────────────────
