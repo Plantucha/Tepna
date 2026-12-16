@@ -573,6 +573,8 @@ def test_absent_dirs_names_each_configured_dir_that_does_not_exist_once_and_neve
     (tmp_path / "a.tepna").write_bytes(b"x")
     gone, ob = str(tmp_path / "gone"), str(tmp_path / "outbox")
     assert SA.absent_dirs([here, gone, gone, ob], ob) == {gone: "is absent"}
+    # the outbox FIRST: skipping it must not end the walk over the dirs after it
+    assert SA.absent_dirs([ob, gone], ob) == {gone: "is absent"}
     assert SA.absent_dirs([], ob) == {}
 
 
