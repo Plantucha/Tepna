@@ -169,6 +169,20 @@ export function liveStat(rows) {
   if (p.length) det.push('adapter disagrees with the independent mask on ' + disagree + '/' + p.length + ' record(s)');
   const noStat = (rows || []).filter((r) => r && r.err === 'no OX stat channel').length;
   if (noStat) det.push(noStat + ' record(s) carry no OX stat channel at all');
+  /* Shrike 2204 A6: a record refused before scoring is counted by its reason, never dropped unseen. */
+  const errs = (rows || []).filter((r) => r && r.err && r.err !== 'no OX stat channel');
+  if (errs.length) {
+    const by = {};
+    for (const r of errs) by[r.err] = r.err in by ? by[r.err] + 1 : 1;
+    det.push(
+      errs.length +
+        ' record(s) refused before scoring: ' +
+        Object.entries(by)
+          .sort((a, b) => b[1] - a[1])
+          .map(([w, k]) => k + ' × ' + w)
+          .join(' · ')
+    );
+  }
   return { label: 'median ODI-4 change when device-flagged samples are nulled, events/h', value: median(d), halfWidth: hw, n: d.length, detail: det };
 }
 
@@ -272,6 +286,10 @@ function selftest() {
 
   const mk = (a, b, pct) => ({ odi4Shipped: a, odi4Masked: b, delta: +(b - a).toFixed(3), flaggedPct: pct, flaggedInRange: 5 });
   const st = liveStat([mk(10, 8, 2), mk(12, 9, 2), mk(14, 11, 2), mk(11, 9, 2), mk(13, 10, 2)]);
+  A(
+    'liveStat: a refused record is counted by its reason (2204 A6)',
+    liveStat([{ err: 'OX stat channel states no rate' }, mk(10, 8, 2)]).detail.some((d) => /^1 record\(s\) refused before scoring: 1 × OX stat channel states no rate$/.test(d))
+  );
   A('liveStat: negative when masking REMOVES events', st.value < 0);
   A('liveStat: publishes a half-width once n>=5', st.halfWidth != null);
   /* Shrike report 808 F2: one large change among small ones. The mean interval read about 18. */

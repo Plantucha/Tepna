@@ -250,11 +250,29 @@ const PREDICTORS = ['odi3', 'odi4', 'desSev', 't95'];
 /** Pool result rows → the fields a refit needs, with the absent ones kept absent. */
 export function rowsFromPool(json, stemVisit) {
   const out = [];
+  /* Shrike 2204 A6: each record skipped here is counted by its cause, on `out.skipped`, because the
+     exclusion counts downstream see only the rows that reach `fitDefinition`. */
+  const skipped = { failed: 0, noId: 0, noSubject: 0, noVisit: 0 };
+  out.skipped = skipped;
   for (const r of json && Array.isArray(json.records) ? json.records : []) {
-    if (!r || r.ok === false || !r.id) continue;
+    if (!r || r.ok === false) {
+      skipped.failed++;
+      continue;
+    }
+    if (!r.id) {
+      skipped.noId++;
+      continue;
+    }
     const subject = (String(r.id).match(/(\d{3,})\s*$/) || [])[1] || null;
     const visit = stemVisit(r.id);
-    if (!subject || !visit) continue;
+    if (!subject) {
+      skipped.noSubject++;
+      continue;
+    }
+    if (!visit) {
+      skipped.noVisit++;
+      continue;
+    }
     const row = { stem: String(r.id), subject, visit: String(visit) };
     for (const k of PREDICTORS) row[k] = Number.isFinite(r[k]) ? +r[k] : null;
     row.shippedKulkas = Number.isFinite(r.ahiKulkas) ? +r.ahiKulkas : null;
@@ -564,7 +582,10 @@ async function main() {
   for (const p of paths) {
     const j = JSON.parse(fs.readFileSync(p, 'utf8'));
     const got = rowsFromPool(j, NSRR.stemVisit);
-    console.log(`  read ${String(got.length).padStart(5)} scored records from ${path.basename(p)}`);
+    const sk = got.skipped;
+    const skN = sk.failed + sk.noId + sk.noSubject + sk.noVisit;
+    const skTxt = skN ? ` · skipped ${skN}: ${sk.failed} failed, ${sk.noId} with no id, ${sk.noSubject} with no subject, ${sk.noVisit} with no visit` : '';
+    console.log(`  read ${String(got.length).padStart(5)} scored records from ${path.basename(p)}${skTxt}`);
     rows = rows.concat(got);
   }
   /* NOTHING READ IS NOT A FAIL (Shrike report 1072 N2). Code 1 is this tool's FAIL; a run that fit
@@ -823,6 +844,7 @@ function selftest() {
   );
   ok(pr.length === 2, 'rowsFromPool drops a failed record and an id with no subject');
   ok(pr[0].desSev === null, 'an absent predictor stays null, never 0');
+  ok(pr.skipped.failed === 1 && pr.skipped.noSubject === 1 && pr.skipped.noId === 0, 'rowsFromPool counts what it skips, by cause (2204 A6)');
   ok(pr[0].subject === '200001' && pr[0].visit === '1', 'subject and visit come off the stem');
 
   // one definition, synthetic: the reference IS the Kulkas form with different coefficients

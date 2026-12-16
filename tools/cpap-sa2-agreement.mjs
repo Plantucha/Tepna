@@ -350,13 +350,20 @@ const abuf = (p) => {
 };
 
 /** Every `*_SA2.edf` under `dir`, DEDUPLICATED BY BASENAME (the §1 4× trap). */
-function findSa2(dir) {
+function findSa2(dir, unreadable = null, readdir = (d) => fs.readdirSync(d, { withFileTypes: true })) {
   const seen = new Map();
+  /* Shrike 2129 A1: a subtree the walk could not enter is named in `unreadable`, never a silent zero. */
   const walk = (d) => {
     let ents;
     try {
-      ents = fs.readdirSync(d, { withFileTypes: true });
-    } catch {
+      ents = readdir(d);
+    } catch (e) {
+      if (unreadable)
+        unreadable.push(
+          `${d}: ${String((e && e.message) || e)
+            .split('\n')[0]
+            .slice(0, 120)}`
+        );
       return;
     }
     for (const e of ents) {
@@ -607,6 +614,17 @@ function selftest() {
   const agFill = agreeNight(new Array(NR).fill(-1), ringT, 1, 60);
   ok('an all-fill night names the drop, never a number', agFill.why === 'no-align' && agFill.ba === undefined, String(agFill.why));
 
+  // ── Shrike 2129 A1: a subtree the walk could not enter is named, never a silent zero
+  const dirent = (name, dir) => ({ name, isDirectory: () => dir });
+  const fakeTree = { '/r': [dirent('a', true), dirent('b', true), dirent('x_SA2.edf', false)], '/r/a': [dirent('y_SA2.edf', false)] };
+  const sa2Unread = [];
+  const sa2Seen = findSa2('/r', sa2Unread, (d) => {
+    if (fakeTree[d]) return fakeTree[d];
+    throw new Error('EACCES: permission denied');
+  });
+  ok('the SA2 walk keeps every file it could read', sa2Seen.size === 2, `${sa2Seen.size} file(s)`);
+  ok('…and names the subtree it could not enter', sa2Unread.length === 1 && /^\/r\/b: EACCES/.test(sa2Unread[0]), JSON.stringify(sa2Unread));
+
   // ── guardrail: nothing here averages the two sources
   ok('no fused/averaged SpO₂ is produced (MULTI-SENSOR-DERIVATIONS §2.2)', typeof globalThis.fuseSpo2 === 'undefined');
 
@@ -632,7 +650,8 @@ function run() {
   }
   const commitOf = gitCommitOf();
   const { CpapEdf } = realm(REPO);
-  const seen = findSa2(cpapDir);
+  const sa2Unreadable = [];
+  const seen = findSa2(cpapDir, sa2Unreadable);
   const nights = sa2Nights(seen, CpapEdf);
   /* Every session row carries the basename it was read from, which is what makes the offered set and
      the characterised set comparable in ONE unit. `notCovered` reads `row[key]`, so bare names
@@ -650,6 +669,9 @@ function run() {
     console.log(`\npopulation: ${snapBefore.n} SA2 file(s) offered under ${cpapDir} · ${characterised.length} characterised · ${nights.size} night(s) built · movement ${population.status}`);
     const rule = ruleLine(population);
     if (rule) console.log('  ' + rule);
+    if (sa2Unreadable.length) {
+      console.log(`  ${sa2Unreadable.length} subtree(s) under ${cpapDir} could not be read, so the SA2 files they hold were never offered: ${sa2Unreadable.slice(0, 3).join(' · ')}`);
+    }
     if (unread.length) {
       console.log(`  ${unread.length} offered file(s) no night characterised, by name: ${unread.slice(0, 8).join(', ')}${unread.length > 8 ? ', …' : ''}`);
     }

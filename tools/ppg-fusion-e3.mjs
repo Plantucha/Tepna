@@ -480,6 +480,9 @@ function selftest() {
   const cl = causeLine({ 'a parse failed': 2, 'no ECG overlaps': 5 });
   ok(cl === '  removed by cause: 5 \u00d7 no ECG overlaps · 2 \u00d7 a parse failed', `the refusal tally prints, largest cause first (${cl})`);
   ok(causeLine({}) === null, 'no removal prints no cause line');
+  ok(ecgDropCause({ t0Ms: null }, { peaks: [1] }) === 'the ECG file carries no start stamp', 'an ECG with no start stamp names its drop (2202 A5)');
+  ok(ecgDropCause({ t0Ms: 0 }, { peaks: null }) === 'the ECG file gave no R-peaks', 'an ECG with no R-peaks names its drop (2202 A5)');
+  ok(ecgDropCause({ t0Ms: 0 }, { peaks: [1] }) === null, 'CONTROL · a stamped ECG with R-peaks is kept');
   ok(meanLabel([3, 3]) === 'mean-of-3 fusion', 'three members on every file keeps the mean-of-3 label');
   ok(meanLabel([3, 2, 3]) === 'mean fusion (1 of 2, 2 of 3)', `a two-channel file changes the label (${meanLabel([3, 2, 3])})`);
   console.log(fail ? `\nselftest: ${fail} FAILURE(S)` : '\nselftest: all green');
@@ -646,6 +649,14 @@ const plausiblyOverlaps = (p, t0) => {
 const _ecgMemo = new Map();
 /* ∅ Shrike report 885 S2: an ECG file with no duration has no span, never a zero-length one. */
 const ecgNoDuration = new Set();
+/* Shrike 2202 A5: an ECG file dropped before the overlap test keeps its cause, so a recording whose
+   only nearby ECG would not read is not reported as one that no ECG overlaps. */
+const ecgDropped = new Map();
+function ecgDropCause(er, eres) {
+  if (!er || er.t0Ms == null) return 'the ECG file carries no start stamp';
+  if (!eres || !eres.peaks) return 'the ECG file gave no R-peaks';
+  return null;
+}
 function ecgCache(p) {
   if (_ecgMemo.has(p)) return _ecgMemo.get(p);
   let v = null;
@@ -654,8 +665,10 @@ function ecgCache(p) {
     const eRuns = runsOf(p, 'ECG');
     const er = eRuns ? E.parseECG(eTxt, { runsText: eRuns }) : E.parseECG(eTxt);
     const eres = E.analyze(er);
-    if (er.t0Ms != null && eres.peaks && !Number.isFinite(er.durSec)) ecgNoDuration.add(p);
-    else if (er.t0Ms != null && eres.peaks) {
+    const drop = ecgDropCause(er, eres);
+    if (drop) ecgDropped.set(p, drop);
+    else if (!Number.isFinite(er.durSec)) ecgNoDuration.add(p);
+    else {
       const bp = E.bandpass(er.int16, er.fs);
       /* The R-peak times come from the one shared function, and the axis stays `linear`, which is
      byte-identical to the private index form this tool held. The module reserves each
@@ -674,6 +687,7 @@ function ecgCache(p) {
     }
   } catch (_x) {
     v = null;
+    ecgDropped.set(p, 'the ECG file would not read or parse');
   }
   _ecgMemo.set(p, v);
   return v;
@@ -830,15 +844,19 @@ for (const f of ppgs) {
   }
   const fw = [rec0.t0Ms, rec0.t0Ms + rec0.durSec * 1000];
   let best = null;
+  let dropped = 0;
   for (const e of ecgs) {
     if (!plausiblyOverlaps(e.p, fw[0])) continue;
     const c = ecgCache(e.p);
-    if (!c) continue;
+    if (!c) {
+      if (ecgDropped.has(e.p)) dropped++;
+      continue;
+    }
     const ov = Math.min(fw[1], c.hi) - Math.max(fw[0], c.lo);
     if (ov > EPOCH_MS && (!best || ov > best.ov)) best = { ov, c };
   }
   if (!best) {
-    skip('no H10 ECG overlaps this recording by more than one epoch');
+    skip(dropped ? 'no readable H10 ECG overlaps this recording; an ECG file near it would not read or gave no R-peaks' : 'no H10 ECG overlaps this recording by more than one epoch');
     continue;
   }
   const lo = Math.max(fw[0], best.c.lo),
@@ -883,6 +901,15 @@ function printPopulation() {
   const causes = causeLine(skips);
   if (causes) console.log(causes);
   if (ecgNoDuration.size) console.log(`  ${ecgNoDuration.size} H10 ECG file(s) carried no duration, so none of them could overlap a recording`);
+  if (ecgDropped.size) {
+    const by = {};
+    for (const w of ecgDropped.values()) by[w] = w in by ? by[w] + 1 : 1;
+    console.log(
+      `  ${ecgDropped.size} H10 ECG file(s) were dropped before any overlap test: ${Object.entries(by)
+        .map(([w, k]) => `${k} × ${w}`)
+        .join(' · ')}`
+    );
+  }
   if (missed.length) console.log(`  it removed ${missed.length}, by name: ${missed.slice(0, 8).join(' · ')}${missed.length > 8 ? ` · … (+${missed.length - 8})` : ''}`);
   /* THE DIFFERENCE ANSWERS TO THE ARITHMETIC (#4506). The unit here is a RECORDING, not a night,
      and the printed count is what a reader takes away, so it is handed over. A second path keyed to

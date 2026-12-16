@@ -628,6 +628,13 @@ function selftest() {
   fail += ok(tal.streams === 2 && tal.unread === 1 && tal.unanimous === 0 && tal.tie === 1, 'an unread stream never pads an agreeing class');
   fail += ok(tal.corrected === 1 && tal.channels === 1, 'the tally counts corrected STREAMS and re-detected CHANNELS apart');
   fail += ok(/a tie is not agreement/.test(dissentTallyLine([])), 'the printed line names the tie class even when it is empty');
+  /* Shrike 2199 A5: the pooled line keeps an unreported count apart from a measured zero. */
+  fail += ok(/no corrected count reported on any of 1 scored/.test(dissentTallyLine([dissentStampOf([1, 1, -1])])), 'a pooled line over streams with no count never prints 0 corrected');
+  fail += ok(
+    /1 of 1 reporting stream\(s\) corrected .* 1 of 2 scored stream\(s\) report no corrected count/.test(dissentTallyLine([dissentStampOf([1, 1, -1], 1), dissentStampOf([1, 1, -1])])),
+    'a mixed pool names the reporting streams and the unreported ones'
+  );
+  fail += ok(/0 of 1 scored stream\(s\) corrected/.test(dissentTallyLine([dissentStampOf([1, 1, 1], 0)])), 'CONTROL · a measured zero still prints as zero');
   /* 🔴 THE FIXED VOCABULARY IS THE GUARD (Tern batch 19, C4). `dissentTally` increments `t[s.shape]`
      only behind `Object.hasOwn`, so a shape nobody declared cannot join the tally. Without the guard
      the tally grows a key whose value is `NaN`, which JSON then publishes as `null` — a §∅ absence

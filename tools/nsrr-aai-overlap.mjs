@@ -361,6 +361,22 @@ export function liveStat(rows) {
     det.push('recall ' + medN(p.map((r) => r.recall)) + '  ·  empirical lift ' + medN(p.map((r) => r.liftEmpirical)));
     det.push('AAI/expert per-sleep-hour ' + medN(ratio('aaiSleep')) + '  ·  per the shipped denominators ' + medN(ratio('aai')));
   }
+  /* Shrike 2204 A6: a record refused before scoring is counted by its reason, never dropped unseen. */
+  const errs = (rows || []).filter((r) => r && r.err);
+  if (errs.length) {
+    const by = {};
+    for (const r of errs) by[r.err] = r.err in by ? by[r.err] + 1 : 1;
+    det.push(
+      errs.length +
+        ' record(s) refused before scoring: ' +
+        Object.entries(by)
+          .sort((a, b) => b[1] - a[1])
+          .map(([w, k]) => k + ' × ' + w)
+          .join(' · ')
+    );
+  }
+  const noLift = (rows || []).filter((r) => r && !r.err && r.lift == null).length;
+  if (noLift) det.push(noLift + ' record(s) scored no lift');
   return { label: 'median per-record precision lift over the analytic chance rate', value: median(lift), halfWidth: hw, n: lift.length, detail: det };
 }
 
@@ -660,6 +676,14 @@ function selftest() {
   );
   A('liveStat: an errored record does not vote', liveStat([{ err: 'x' }, ...sampleRows(10)]).n === 10);
   A('liveStat: a record with a null lift does not vote', liveStat([{ lift: null }, ...sampleRows(10)]).n === 10);
+  A(
+    'liveStat: an errored record is counted by its reason (2204 A6)',
+    liveStat([{ err: 'x' }, { err: 'x' }, ...sampleRows(10)]).detail.some((d) => /^2 record\(s\) refused before scoring: 2 × x$/.test(d))
+  );
+  A(
+    'liveStat: a record with a null lift is counted (2204 A6)',
+    liveStat([{ lift: null }, ...sampleRows(10)]).detail.some((d) => /^1 record\(s\) scored no lift$/.test(d))
+  );
   A('liveStat: the detail carries precision beside its chance rate, so neither is read alone', /chance/.test(ls.detail.join(' ')) && /precision/.test(ls.detail.join(' ')));
   A('liveStat: the detail carries BOTH denominators of the AAI/expert ratio', /per-sleep-hour/.test(ls.detail.join(' ')) && /shipped denominators/.test(ls.detail.join(' ')));
   A(

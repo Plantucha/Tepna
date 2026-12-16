@@ -188,7 +188,7 @@ export function summarise(rows) {
   return { scored: scored.length, held, raw, tie, heldShare };
 }
 
-export function buildVerdict({ rows, walked, unreachable, tree, commit }) {
+export function buildVerdict({ rows, walked, unreachable, tree, commit, unlisted = [] }) {
   const Verdict = createRequire(import.meta.url)(join(ROOT, 'verdict.js'));
   const s = summarise(rows);
   const eligible = rows.length;
@@ -214,13 +214,20 @@ export function buildVerdict({ rows, walked, unreachable, tree, commit }) {
     status = 'FAIL';
     reason = `the held leg won ${s.held} of ${checked} scored night(s) (raw ${s.raw}, tie ${s.tie}), at or under half`;
   }
+  /* Shrike 2176 A4: a PASS over a tree with an unlisted directory is a PASS over part of it. */
+  const nUnlisted = unlisted.length;
+  if (nUnlisted && status === 'PASS') {
+    status = 'SHORTFALL';
+    reason = `${nUnlisted} directory(ies) under ${tree} could not be listed, so the nights they hold were never offered; the held leg won ${s.held} of ${checked} scored night(s) on the rest`;
+  } else if (nUnlisted) reason += `; ${nUnlisted} directory(ies) under ${tree} could not be listed`;
   const v = Verdict.make({
     gate: 'mask-h10-offset-bar',
     status,
     scope: 'internal',
     population: { checked, eligible, excluded },
     criterion: { name: 'held_leg_night_share', threshold: PASS_SHARE, unit: 'share', direction: 'gte' },
-    result: status === 'NOT_RUN' ? null : { ...s, minPairs: MIN_PAIRS, diagWindowMs: [DIAG_LO_MS, DIAG_HI_MS], lagWindow: null, ecgAxis: 'counter', walked, unreachable, nights: rows },
+    result:
+      status === 'NOT_RUN' ? null : { ...s, minPairs: MIN_PAIRS, diagWindowMs: [DIAG_LO_MS, DIAG_HI_MS], lagWindow: null, ecgAxis: 'counter', walked, unreachable, unlisted: nUnlisted, nights: rows },
     evidence: [TOOL, BRIEF, 'tools/pat-matchrate-strict.mjs'],
     reason,
     producedBy: producedByOf(TOOL, commit)
@@ -366,15 +373,23 @@ export function runNight(dir) {
   };
 }
 
-export function walkTree(tree, limit) {
+/* Shrike 2176 A4: a directory the walk could not list is named in `unlisted`, because the nights it
+   holds were never offered and a verdict over the rest is a verdict over part of the tree. */
+export function walkTree(tree, limit, unlisted = null, readdir = (d) => readdirSync(d, { withFileTypes: true })) {
   const out = [];
   const stack = [tree];
   while (stack.length) {
     const d = stack.pop();
     let entries;
     try {
-      entries = readdirSync(d, { withFileTypes: true });
-    } catch {
+      entries = readdir(d);
+    } catch (e) {
+      if (unlisted)
+        unlisted.push(
+          `${d}: ${String((e && e.message) || e)
+            .split('\n')[0]
+            .slice(0, 120)}`
+        );
       continue;
     }
     if (entries.some((e) => e.isFile() && RING_RE.test(e.name)) && entries.some((e) => e.isFile() && ECG_RE.test(e.name))) {
@@ -470,6 +485,17 @@ export function selftest() {
   const vFail = vOf([...mk('held', 1), ...mk('raw', 1)]);
   t.push(ok('a half share reads FAIL', vFail.status === 'FAIL'));
   t.push(ok('a FAIL names the tie count', /tie 0/.test(vFail.reason)));
+  const vUnl = buildVerdict({ rows: [...mk('held', 2), ...mk('raw', 1)], walked: 3, unreachable: 0, tree: 'uploads/', commit: null, unlisted: ['/u/x: EACCES'] });
+  t.push(ok('a PASS over a tree with an unlisted directory reads SHORTFALL', vUnl.status === 'SHORTFALL' && /could not be listed/.test(vUnl.reason)));
+  t.push(ok('the result counts the unlisted directories', vUnl.result.unlisted === 1));
+  const de = (name, dir) => ({ name, isFile: () => !dir, isDirectory: () => dir });
+  const unl = [];
+  walkTree('/t', null, unl, (d) => {
+    if (d === '/t') return [de('a', true), de('b', true)];
+    if (d === '/t/a') return [];
+    throw new Error('EACCES: denied');
+  });
+  t.push(ok('the walk names a directory it could not list', unl.length === 1 && /^\/t\/b: EACCES/.test(unl[0])));
   /* 🔴 A ONE-SIDED CRITERION STAYS DECISIVE UNDER TIES, so a tie-heavy corpus reads FAIL and not
      UNDERPOWERED. An earlier draft read a tie sweep as UNDERPOWERED, and the corpus run showed how
      brittle that is: one night of 95 went to the raw leg, and that one night would have flipped the
@@ -588,7 +614,8 @@ async function main() {
      `--limit` is a selection over the offer, and the line below names what it left unread. */
   const offerOf = () => snapshotEntries(tree, { list: listPairedNights, unit: 'nights' });
   const popBefore = offerOf();
-  const dirs = walkTree(tree, limit);
+  const unlisted = [];
+  const dirs = walkTree(tree, limit, unlisted);
   const rows = [];
   let unreachable = 0;
   for (const d of dirs) {
@@ -599,11 +626,12 @@ async function main() {
        and `excluded` read 0 over three nights nothing examined. */
     rows.push(r);
   }
-  const v = buildVerdict({ rows, walked: dirs.length, unreachable, tree, commit: headCommit() });
+  const v = buildVerdict({ rows, walked: dirs.length, unreachable, tree, commit: headCommit(), unlisted });
   const s = summarise(rows);
   console.log(JSON.stringify(v));
   console.log('');
   console.log(`▸ ${summaryLine({ walked: dirs.length, eligible: rows.length, ...s })}`);
+  if (unlisted.length) console.log(`▸ ${unlisted.length} directory(ies) could not be listed, so the nights they hold were never offered: ${unlisted.slice(0, 3).join(' · ')}`);
   const population = populationVerdict(popBefore, offerOf(), { tool: TOOL, commit: headCommit(), evidence: [TOOL, BRIEF] });
   console.log(`POPULATION ${JSON.stringify(population)}`);
   const rl = ruleLine(population);
