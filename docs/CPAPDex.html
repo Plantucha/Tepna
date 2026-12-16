@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="16bbee0a0f85" data-compute-hash="6da9346071b0">
+<html lang="en" data-manifest-hash="532126f867a2" data-compute-hash="71b519bb5f26">
 <head>
 <!--
   CPAPDex.src.html — Tepna
@@ -10,7 +10,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'self' (NOT 'none') — this bundle fetches committed LOCAL sample files; 'self' still blocks every REMOTE origin. object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-1oFXc4CnyktBZSgHWScsdYmoQh7Ri/3MfIlpmOgZ1RU=' 'sha256-4sn4Sqq6q0OCwTNDDeHkwCXHqiOcvaV/8WwxOI4V5Kw=' 'sha256-7YBscvnGG8W0ETJ+V4AOFMGVjFNRZ9DXMuofcMHJtCA=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-AvMOJ1Lm+SgHTukyXiiAcEVElHrwctovBcETglIBL8M=' 'sha256-B4+TSPtldCcuKazr3rG84DwnG8eLYrgt476Lzo/CWnQ=' 'sha256-JnDZr/beqxJ46hamKLvT5Ej4fw0+JbUGTpxl0uhIDU0=' 'sha256-KaytD5+1IgZoafzCxyfVXSTTTlZhpGI00aoF5Jnjd8Q=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-bQyvwBunDWvJtKHANdraWn4gkO8cZklUduZzJ1cZ9DM=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-eXotCo/mx8zeJj3Vtf19Fx0PDu7pZNvsRoPlwIOSwrE=' 'sha256-oj9z5dApDIpbuAfdLjO/RXRtWID2WRvcqSyJQK3BAfY=' 'sha256-rXl/mkQVnrXxwOjtGDO8TnQKPbSZ3xfBPx1fXC6P17M=' 'sha256-siuGyTbzmwoBV3OA0SQ5qDCENPq6Bk+LHHvG4MxauiA=' 'sha256-vF+vpMQoNRQWcdgXhwbznCHKF3UqXw+Oqe5Ptn3xYb4=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ=' 'sha256-z9OjHF6Ppt7iIsMfxZSWc3WdPQ1vU4HezDbd1ODkkSM='; connect-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-1oFXc4CnyktBZSgHWScsdYmoQh7Ri/3MfIlpmOgZ1RU=' 'sha256-4sn4Sqq6q0OCwTNDDeHkwCXHqiOcvaV/8WwxOI4V5Kw=' 'sha256-7YBscvnGG8W0ETJ+V4AOFMGVjFNRZ9DXMuofcMHJtCA=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-AvMOJ1Lm+SgHTukyXiiAcEVElHrwctovBcETglIBL8M=' 'sha256-B4+TSPtldCcuKazr3rG84DwnG8eLYrgt476Lzo/CWnQ=' 'sha256-CzaNY3kJcsEp9L5Oyf9nSUuYUTanFFeGmni18cAjago=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-eXotCo/mx8zeJj3Vtf19Fx0PDu7pZNvsRoPlwIOSwrE=' 'sha256-jn3EHPIdDK6GL1wPqH+cqeRkr8KIZqyT4fZAoVK7Y20=' 'sha256-oj9z5dApDIpbuAfdLjO/RXRtWID2WRvcqSyJQK3BAfY=' 'sha256-rXl/mkQVnrXxwOjtGDO8TnQKPbSZ3xfBPx1fXC6P17M=' 'sha256-siuGyTbzmwoBV3OA0SQ5qDCENPq6Bk+LHHvG4MxauiA=' 'sha256-vF+vpMQoNRQWcdgXhwbznCHKF3UqXw+Oqe5Ptn3xYb4=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ=' 'sha256-z9OjHF6Ppt7iIsMfxZSWc3WdPQ1vU4HezDbd1ODkkSM=' 'sha256-zGD7SHBsVAGYOoHDxO2iJzJl0MYyL563tI8rOB8gV4Y='; connect-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>CPAPDex — PAP Therapy Analyzer · v3.11.0</title>
@@ -9839,7 +9839,10 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
       events: events,
       pbSec: pbSec,
       sqi: sqi,
-      nEvents: events.length,
+      /* ∅ Shrike 1920 A1 — a session with no EVE lane scored nothing, so it has no count. `events`
+         reads [] there, and the row printed "0 events" for a night nobody scored. An EVE file
+         that scored nothing keeps its real 0. */
+      nEvents: eveObserved ? events.length : null,
       // pooled raw for night-level recompute (kept lightweight: mask-on slices only).
       // The ventilation / flow-limitation / snore lanes ride here too so nightMetrics()
       // can pool them exactly the way it pools pressure and leak — before this they were
@@ -13837,8 +13840,9 @@ const { CpapDsp } = __require('cpapdex-dsp.js');
           (s.mode || '—') +
           '</span>' +
           '<span class="sess-ev">' +
-          (s.nEvents || 0) +
-          ' events · ' +
+          /* ∅ Shrike 1920 A1 — a session with no EVE lane prints the absent lane, never "0 events". */
+          (s.nEvents == null ? 'no event lane' : s.nEvents + ' events') +
+          ' · ' +
           (s.oximetry && s.oximetry.available ? 'SpO₂ ✓' : 'no SpO₂') +
           trunc +
           '</span>' +
@@ -17047,9 +17051,22 @@ const { CpapRender } = __require('cpapdex-render.js');
     var pending = edfs.length + jsons.length,
       entries = [],
       peerMsgs = [],
-      reviewPending = null;
+      reviewPending = null,
+      unread = [];
+    /* A FILE THAT COULD NOT BE READ IS NAMED (Shrike report 2312 A1, A2). Both readers' error
+       handlers called `done()` and nothing else, and `done()` had no arm for a drop that loaded
+       nothing, so the status stayed on "Reading N files…". */
     function done() {
       if (--pending > 0) return;
+      finish();
+      if (unread.length && $('status')) {
+        var _any = entries.length > 0 || !!reviewPending || peerMsgs.length > 0;
+        var _was = _any ? $('status').textContent : '';
+        var _lead = !_any ? 'Nothing loaded \u00b7 ' : _was ? _was + ' \u00b7 ' : '';
+        setStatus(_lead + 'could not read ' + unread.join(', ') + '.', 'error');
+      }
+    }
+    function finish() {
       if (entries.length)
         handleEntries(entries); // EDF wins → normal (non-review) dashboard
       else if (reviewPending) {
@@ -17065,7 +17082,7 @@ const { CpapRender } = __require('cpapdex-render.js');
         }
         renderResults();
         setStatus('Paired ' + peerMsgs.join(' + ') + ' to ' + LOADED_NIGHTS.length + ' night' + (LOADED_NIGHTS.length === 1 ? '' : 's') + '.');
-      }
+      } else if (!unread.length) setStatus('Nothing in this drop could be loaded.', 'error');
     }
     if (pending === 0) {
       setStatus('No readable files.', 'error');
@@ -17080,6 +17097,7 @@ const { CpapRender } = __require('cpapdex-render.js');
         done();
       };
       rd.onerror = function () {
+        unread.push(f.name);
         done();
       };
       rd.readAsArrayBuffer(f);
@@ -17160,6 +17178,7 @@ const { CpapRender } = __require('cpapdex-render.js');
         done();
       };
       rd.onerror = function () {
+        unread.push(f.name);
         done();
       };
       rd.readAsText(f);

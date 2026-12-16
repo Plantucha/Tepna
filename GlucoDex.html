@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="bebcde3e4cd0" data-compute-hash="056ce5305d8c">
+<html lang="en" data-manifest-hash="3c7f5b1ffbe6" data-compute-hash="056ce5305d8c">
 <head>
 <!--
   GlucoDex.src.html — Tepna
@@ -10,7 +10,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-1uEIptYozYcFJB3f1qmZFGxPR1wXgT6Xj1PGcFNWCMk=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-9spMQjSBkC1BFM8+7dVK9WFBX4MxGEagitud/af6csY=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-B4+TSPtldCcuKazr3rG84DwnG8eLYrgt476Lzo/CWnQ=' 'sha256-DBE2IUiBmQq9gTPBQdRP1hrH+tTr1r/RdscsDegaNiI=' 'sha256-IF5hIovyksgvyA5bkHai7Pnjb2Z+8l41i/qwhB8Z1KQ=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-aw+9uA0jNIx5gmQQS5CyZTAn7KUWNfSHyFSm2uH4pr8=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-dqoE/z4SSy1clK+mfNgcc34pcYX2FW8/ESGQNFMQDC4=' 'sha256-eXotCo/mx8zeJj3Vtf19Fx0PDu7pZNvsRoPlwIOSwrE=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-rXl/mkQVnrXxwOjtGDO8TnQKPbSZ3xfBPx1fXC6P17M=' 'sha256-s+B8z3TReU3RA3dqfjH1m9CGPIQA53Z9adzm/MvWsoo=' 'sha256-spd+fplR45hsM65ixHmFTAJqJKGng0v69qFDrvym30U=' 'sha256-vF+vpMQoNRQWcdgXhwbznCHKF3UqXw+Oqe5Ptn3xYb4=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ=' 'sha256-z9OjHF6Ppt7iIsMfxZSWc3WdPQ1vU4HezDbd1ODkkSM='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-1uEIptYozYcFJB3f1qmZFGxPR1wXgT6Xj1PGcFNWCMk=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-9spMQjSBkC1BFM8+7dVK9WFBX4MxGEagitud/af6csY=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-B4+TSPtldCcuKazr3rG84DwnG8eLYrgt476Lzo/CWnQ=' 'sha256-IF5hIovyksgvyA5bkHai7Pnjb2Z+8l41i/qwhB8Z1KQ=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-aw+9uA0jNIx5gmQQS5CyZTAn7KUWNfSHyFSm2uH4pr8=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-dqoE/z4SSy1clK+mfNgcc34pcYX2FW8/ESGQNFMQDC4=' 'sha256-eXotCo/mx8zeJj3Vtf19Fx0PDu7pZNvsRoPlwIOSwrE=' 'sha256-jQ0LBFcc8Nu5jfGfRS2g+SbuIoe7k+CNJeZhw4NhwgM=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-rXl/mkQVnrXxwOjtGDO8TnQKPbSZ3xfBPx1fXC6P17M=' 'sha256-s+B8z3TReU3RA3dqfjH1m9CGPIQA53Z9adzm/MvWsoo=' 'sha256-spd+fplR45hsM65ixHmFTAJqJKGng0v69qFDrvym30U=' 'sha256-vF+vpMQoNRQWcdgXhwbznCHKF3UqXw+Oqe5Ptn3xYb4=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ=' 'sha256-z9OjHF6Ppt7iIsMfxZSWc3WdPQ1vU4HezDbd1ODkkSM='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>GlucoDex — Continuous Glucose Analyzer · v3.11.0</title>
@@ -16298,6 +16298,12 @@ __require('glucodex-profile.js');
         runPipeline(parsed);
       }, 20);
     };
+    // An unreadable file names itself (Shrike report 2313 A1); the reader had no error handler.
+    fr.onerror = () => {
+      showErr('Could not read ' + file.name + (fr.error && fr.error.message ? ': ' + fr.error.message : '') + '.');
+      progress(0, '');
+      $('prog').classList.remove('show');
+    };
     fr.readAsText(file);
   }
   // Synthetic CGM via the SHARED patient engine (dex-patient-gen.js → SYNTH.renderGlucoAll),
@@ -17178,6 +17184,10 @@ __require('glucodex-profile.js');
         );
       } else showOK('Nutrition log loaded — will correlate once a CGM recording is analyzed.');
     };
+    // Shrike report 2313 A2: the nutrition reader had no error handler.
+    fr.onerror = () => {
+      showErr('Could not read ' + file.name + (fr.error && fr.error.message ? ': ' + fr.error.message : '') + '.');
+    };
     fr.readAsText(file);
   }
 
@@ -17191,8 +17201,12 @@ __require('glucodex-profile.js');
         showErr('Could not parse ECGDex JSON.');
         return;
       }
-      if (json.node !== 'ECGDex' && !(json.schema && json.schema.node === 'ECGDex')) {
-        // tolerate but warn
+      /* A FILE FROM ANOTHER NODE IS REFUSED (Shrike report 2313 A4). The branch was empty, so any
+         JSON object was marked as a loaded ECGDex export and fused as one. */
+      if (!json || typeof json !== 'object' || (json.node !== 'ECGDex' && !(json.schema && json.schema.node === 'ECGDex'))) {
+        const from = (json && json.schema && json.schema.node) || (json && json.node) || null;
+        showErr(file.name + ' is not an ECGDex export' + (from ? ' (it names the node ' + from + ')' : ' (it names no node)') + ', so it was not loaded.');
+        return;
       }
       ECGJSON = json;
       $('ecgJsonStatus').textContent =
@@ -17215,6 +17229,10 @@ __require('glucodex-profile.js');
           showErr('Fusion failed: ' + (err.message || err));
         }
       } else showOK('ECGDex JSON loaded — will fuse once a CGM recording is analyzed.');
+    };
+    // Shrike report 2313 A3: the ECGDex JSON reader had no error handler.
+    fr.onerror = () => {
+      showErr('Could not read ' + file.name + (fr.error && fr.error.message ? ': ' + fr.error.message : '') + '.');
     };
     fr.readAsText(file);
   }
