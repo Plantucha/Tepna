@@ -349,6 +349,77 @@ def test_a_refusal_that_names_a_new_entry_has_moved():
     assert len(moved) == 1 and moved[0]["reason"] == "manifest: entry b" and moved[0]["bytes_changed"] is False
 
 
+def test_an_absent_audit_dir_keeps_its_stored_seals_and_the_verdict_names_it(tmp_path):
+    cfg, sp = _box(tmp_path)
+    arch = tmp_path / "nas"
+    arch.mkdir()
+    copy = str(arch / os.path.basename(sp))
+    shutil.copy(sp, copy)
+    cfg["seal"]["audit_dirs"] = [str(arch)]
+    o, _ = SA.run(cfg)
+    assert o["status"] == "PASS" and o["result"]["absent_dirs"] == {}
+    state_path = os.path.join(cfg["root"], "seal-audit", "state.json")
+    stored = json.load(open(state_path, "rb"))["seals"][copy]
+    os.rename(arch, tmp_path / "nas-unmounted")
+    o, moved = SA.run(cfg)
+    assert moved == []  # not `gone`: nobody looked
+    assert o["status"] == "UNKNOWN"
+    assert o["reason"] == f"audit dir {arch} is absent (1 stored seal(s) kept, not judged)"
+    assert o["population"] == {"checked": 1, "eligible": 2, "excluded": 1}
+    assert o["result"]["absent_dirs"] == {str(arch): 1} and o["result"]["seals"] == 1
+    assert json.load(open(state_path, "rb"))["seals"][copy] == stored
+    os.rename(tmp_path / "nas-unmounted", arch)
+    o, moved = SA.run(cfg)
+    assert o["status"] == "PASS" and moved == []
+
+
+def test_an_absent_audit_dir_on_a_box_with_no_seal_yet_is_unknown_not_no_seal(tmp_path):
+    o = SA.verdict_of({}, None, evidence=[SA.TOOL], absent={"/mnt/nas": 0})
+    assert (
+        o["status"] == "UNKNOWN" and o["reason"] == "audit dir /mnt/nas is absent (0 stored seal(s) kept, not judged)"
+    )
+    assert o["population"] == {"checked": 0, "eligible": 0, "excluded": 0}
+    assert SA.verdict_of({}, None, evidence=[SA.TOOL])["status"] == "NOT_APPLICABLE"
+    assert SA.verdict_of({}, None, evidence=[SA.TOOL], absent={})["status"] == "NOT_APPLICABLE"
+
+
+def test_an_absent_audit_dir_joins_a_refusal_and_a_not_judged_seal_in_the_reason():
+    refused = {"a.tepna": {"state": "refused", "kind": "oxum", "how": None}}
+    o = SA.verdict_of(refused, None, evidence=[SA.TOOL], absent={"/n": 2, "/m": 1})
+    assert o["status"] == "FAIL" and o["reason"] == (
+        "refused: a.tepna (oxum); audit dir /n is absent (2 stored seal(s) kept, not judged); "
+        "audit dir /m is absent (1 stored seal(s) kept, not judged)"
+    )
+    assert o["population"] == {"checked": 1, "eligible": 4, "excluded": 3}
+    odd = {"b.tepna": {"state": "unreadable", "kind": None, "how": None}}
+    o = SA.verdict_of(odd, None, evidence=[SA.TOOL], absent={"/n": 2})
+    assert o["status"] == "UNKNOWN" and o["reason"] == (
+        "not judged: b.tepna (unreadable); audit dir /n is absent (2 stored seal(s) kept, not judged)"
+    )
+
+
+def test_absent_dirs_names_each_configured_dir_that_does_not_exist_once_and_never_the_outbox(tmp_path):
+    here = str(tmp_path)
+    gone, ob = str(tmp_path / "gone"), str(tmp_path / "outbox")
+    assert SA.absent_dirs([here, gone, gone, ob], ob) == [gone]
+    assert SA.absent_dirs([], ob) == []
+
+
+def test_kept_entries_carries_only_the_seals_of_an_absent_dir_and_reads_a_trailing_slash():
+    prev = {"/n/a.tepna": {"state": "verified"}, "/n/sub/b.tepna": {"state": "verified"}, "/o/c.tepna": {}}
+    assert SA.kept_entries(prev, ["/n/"]) == {"/n/a.tepna": {"state": "verified"}}
+    assert SA.kept_entries(prev, []) == {}
+
+
+@pytest.mark.parametrize(
+    "was, now, moved", [("aa", None, None), (None, "aa", None), (None, None, None), ("aa", "bb", True)]
+)
+def test_bytes_changed_is_null_when_either_digest_is_absent(was, now, moved):
+    a = {"state": "verified", "kind": None, "reason": None, "sha256": was, "anchor": None}
+    b = {"state": "unreadable", "kind": None, "reason": "gone", "sha256": now, "anchor": None}
+    assert SA.changes({"p": a}, {"p": b})[0]["bytes_changed"] is moved
+
+
 # ── the pieces ────────────────────────────────────────────────────────────────────────────────────────
 
 
