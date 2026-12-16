@@ -171,7 +171,9 @@ def split_segment(text: str, anchor: str, index: int, *, where: str, maxsplit: i
     absent anchors this way.
     """
     parts = text.split(anchor) if maxsplit is None else text.split(anchor, maxsplit)
-    if len(parts) <= index:
+    # An absent anchor refuses for EVERY index. Segment 0 of a split on an absent anchor is the whole
+    # text, so the length check alone let `index=0` widen silently to the end of the module.
+    if anchor not in text or len(parts) <= index:
         raise AssertionError(
             f"anchor {anchor!r} yields {len(parts)} segment(s) in {where} and the scan asks for "
             f"segment {index} — the anchored text no longer exists, which is a stale scan, not a pass"

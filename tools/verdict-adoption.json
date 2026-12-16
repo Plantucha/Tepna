@@ -379,6 +379,10 @@
    "bin": "test",
    "status": "exempt"
   },
+  "capture-host/tests/test_ecg_parity_harness.py": {
+   "bin": "test",
+   "status": "exempt"
+  },
   "capture-host/tests/test_equivalence_ledger.py": {
    "bin": "test",
    "status": "exempt",
