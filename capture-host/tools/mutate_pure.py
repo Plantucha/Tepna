@@ -38,7 +38,7 @@
 #
 #   python tools/mutate_pure.py --mutants <work>/mutants/capture.py --module capture \
 #          --funcs clock_resync_reason,radio_looks_deaf --tests tests/test_capture_predicates.py
-#   python tools/mutate_pure.py ... --self-check <mutmut-results.txt>   # must agree, or it exits 1
+#   python tools/mutate_pure.py ... --self-check <mutmut-results.txt>   # exit 1 on a disagreement, 2 over nothing compared
 
 from __future__ import annotations
 
@@ -57,7 +57,14 @@ HERE = Path(__file__).resolve().parent.parent
 
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from mutation_pure import first_failing, harvest_text, plan_cases  # noqa: E402
+from mutation_pure import (  # noqa: E402
+    first_failing,
+    harvest_text,
+    measure_refusal,
+    plan_cases,
+    self_check_exit,
+    tally,
+)
 
 
 def harvest(mutants_file: str, funcs: list[str]) -> dict[str, list[tuple[str, str]]]:
@@ -162,7 +169,11 @@ def main(argv=None) -> int:
     ap.add_argument("--module", required=True, help="module under test, e.g. capture")
     ap.add_argument("--funcs", required=True, help="comma-separated function names")
     ap.add_argument("--tests", required=True, help="comma-separated test files")
-    ap.add_argument("--self-check", default=None, help="a `mutmut results` dump; exit 1 unless every verdict agrees")
+    ap.add_argument(
+        "--self-check",
+        default=None,
+        help="a `mutmut results` dump; exit 1 on a disagreement, 2 when it compared nothing",
+    )
     a = ap.parse_args(argv)
 
     funcs = [f.strip() for f in a.funcs.split(",")]
@@ -230,14 +241,20 @@ def main(argv=None) -> int:
                 setattr(mod, fn_name, original)
     elapsed = time.monotonic() - t0
 
-    killed = sum(v == "killed" for v in verdicts.values())
+    counted = tally(verdicts)
+    killed = counted["killed"]
     total = len(verdicts)
+    why = measure_refusal(total, [f for f in funcs if not covering[f]])
+    if why:
+        print(f"mutate-pure: {why}", file=sys.stderr)
+        return 2
     report = {
         "module": a.module,
         "funcs": funcs,
         "mutants": total,
         "killed": killed,
-        "survived": total - killed,
+        "survived": counted["survived"],
+        "skipped": counted["skipped"],
         "cases": len(cases),
         "elapsed_sec": round(elapsed, 2),
         "rate_per_sec": round(total / elapsed, 1) if elapsed else None,
@@ -261,10 +278,17 @@ def main(argv=None) -> int:
         disagree = [(k, ref.get(k, "killed"), v) for k, v in mine.items() if ref.get(k, "killed") != v]
         print(
             json.dumps(
-                {"self_check": {"compared": len(mine), "disagreements": disagree[:20], "ok": not disagree}}, indent=2
+                {
+                    "self_check": {
+                        "compared": len(mine),
+                        "disagreements": disagree[:20],
+                        "ok": bool(mine) and not disagree,
+                    }
+                },
+                indent=2,
             )
         )
-        return 1 if disagree else 0
+        return self_check_exit(len(mine), len(disagree))
     return 0
 
 

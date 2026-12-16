@@ -53,6 +53,8 @@ from mutation_triage import (  # noqa: E402
     func_of_mutant,
     in_message_call,
     module_source_path,
+    rank_outcome,
+    show_lines,
 )
 
 
@@ -78,20 +80,18 @@ def _read_source(path: str) -> str:
         return ""
 
 
-def mutmut_diff(work: str, python: str, mid: str) -> tuple[str, str, str]:
-    """(minus, plus, raw) — `raw` is the full `mutmut show` output.
+def mutmut_diff(work: str, python: str, mid: str) -> "tuple[str, str, str] | None":
+    """(minus, plus, raw) — `raw` is the full `mutmut show` output. None when the show read nothing
+    (`mutation_triage.show_lines`): a failed show is never a diff of two empty lines.
 
     The raw text is returned rather than discarded because the `@@` header is the only place the
     mutant's POSITION appears, and position is what tells a CONTINUATION line of a multi-line
     `log.info(...)` from a statement that merely sits near one. The previous signature kept the two
     changed lines and threw the position away, so `classify`'s `in_message_call` had no way to be
     supplied and every such mutant was judged REACHABLE."""
-    out = subprocess.run(
-        [python, "-m", "mutmut", "show", mid], cwd=work, capture_output=True, text=True, timeout=60
-    ).stdout
-    minus = [l[1:] for l in out.splitlines() if l.startswith("-") and not l.startswith("---")]
-    plus = [l[1:] for l in out.splitlines() if l.startswith("+") and not l.startswith("+++")]
-    return (minus[0] if minus else ""), (plus[0] if plus else ""), out
+    proc = subprocess.run([python, "-m", "mutmut", "show", mid], cwd=work, capture_output=True, text=True, timeout=60)
+    got = show_lines(proc.stdout, proc.returncode)
+    return None if got is None else (got[0], got[1], proc.stdout)
 
 
 def rank_all(py: str) -> int:
@@ -102,24 +102,36 @@ def rank_all(py: str) -> int:
     """
     mods = sorted({os.path.basename(os.path.dirname(w))[4:].rsplit("-", 1)[0] for w in glob.glob("/tmp/mut-*/work")})
     rows = []
+    skipped: list[tuple[str, str]] = []
     for m in mods:
         work = newest_scratch(m)
         if not work:
+            skipped.append((m, "no scratch work directory"))
             continue
         try:
             surv, tmo = mutmut_results(work, py)
-        except Exception:  # noqa: BLE001 — a half-written scratch
+        except Exception as e:  # noqa: BLE001 — a half-written scratch, named below
+            skipped.append((m, f"mutmut results failed ({type(e).__name__})"))
             continue
         if not surv:
+            skipped.append((m, "no survivor read (a poisoned or mid-run scratch)"))
             continue
         fns = []
+        unread = 0
         # Read the module ONCE per module, not per mutant: `message_call_lines` parses, and a module
         # with hundreds of survivors would otherwise re-parse the same file hundreds of times.
         src_text = _read_source(module_source_path(_ROOT, m))
         for mid in surv:
-            a, b, raw = mutmut_diff(work, py, mid)
+            got = mutmut_diff(work, py, mid)
+            if got is None:
+                unread += 1
+                continue
+            a, b, raw = got
             if classify(a, b, in_message_call=in_message_call(raw, src_text, mid))[0] == "REACHABLE":
                 fns.append(func_of_mutant(mid))
+        if unread:
+            skipped.append((m, f"{unread} of {len(surv)} mutmut show call(s) read nothing"))
+            continue
         c = concentration(fns)
         rows.append((m, len(surv), tmo, c))
     rows.sort(key=lambda r: -r[3]["top_n"])
@@ -129,7 +141,10 @@ def rank_all(py: str) -> int:
         print("%-18s %9d %10d %-22s %6.0f%%" % (m, ns, c["total"], top, 100 * c["top_share"]))
     print("\n  Sorted by LARGEST CLUSTER, not by what is left: a dense cluster is one fixture, a")
     print("  scattered set of the same size is several. Measured over eight passes on 2026-08-04.")
-    return 0
+    code, notes = rank_outcome(len(rows), skipped)
+    for ln in notes:
+        print(ln, file=sys.stderr)
+    return code
 
 
 def main() -> int:
@@ -172,16 +187,28 @@ def main() -> int:
     # Hoisted for the same reason `rank_all` hoists it: `_in_message_call` parses the module, so
     # reading it per mutant re-parses one file once per survivor (280 times on a real pass).
     src_text = _read_source(module_source_path(_ROOT, a.module))
+    unread: list[str] = []
     for i, mid in enumerate(surv, 1):
         if i == 1 or i % 10 == 0 or i == n:
             el = time.monotonic() - t0
             eta = (el / i) * (n - i) if i else 0.0
             print(f"\r  triaging {i}/{n}  ({100 * i // n}%)  eta {eta:4.0f}s ", end="", file=sys.stderr, flush=True)
-        m, p, raw = mutmut_diff(work, py, mid)
+        got = mutmut_diff(work, py, mid)
+        if got is None:
+            unread.append(mid)
+            continue
+        m, p, raw = got
         bucket, why = classify(m, p, in_message_call=in_message_call(raw, src_text, mid))
         fn = func_of_mutant(mid)  # NOT a second inline regex — that copy mangled ǁ-methods
         rows.append({"id": mid, "fn": fn, "bucket": bucket, "why": why, "minus": m.strip(), "plus": p.strip()})
     print("\r" + " " * 48 + "\r", end="", file=sys.stderr, flush=True)
+    if unread:
+        # An unread show is not a diff: bucketing it would call it EQUIVALENT. Name it and refuse.
+        print(
+            f"{len(unread)} of {n} mutmut show call(s) read nothing (first: {unread[0]}) — refusing",
+            file=sys.stderr,
+        )
+        return 2
 
     if a.work:
         for r in rows:

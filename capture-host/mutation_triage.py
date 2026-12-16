@@ -385,3 +385,34 @@ def func_of_mutant(mid: str) -> str:
     if "\u01c1" in core:  # METHOD: `xǁClassǁmethod`
         return core.split("\u01c1")[-1]  # keep any leading underscore — it is the name
     return core[2:] if core.startswith("x_") else core  # FUNCTION: mutmut prefixes exactly `x_`
+
+
+def show_lines(out: str, returncode: int) -> "tuple[str, str] | None":
+    """The first removed and the first added line of one `mutmut show`, or None when it read nothing.
+
+    A nonzero exit, or an output with no changed line, is a mutant this run did not see. The caller
+    used to pass `("", "")` on to `classify`, which buckets two equal lines EQUIVALENT: a verdict about
+    a diff nobody read. None makes the caller name the mutant and refuse instead."""
+    if returncode != 0:
+        return None
+    lines = out.splitlines()
+    minus = [ln[1:] for ln in lines if ln.startswith("-") and not ln.startswith("---")]
+    plus = [ln[1:] for ln in lines if ln.startswith("+") and not ln.startswith("+++")]
+    if not minus and not plus:
+        return None
+    return (minus[0] if minus else ""), (plus[0] if plus else "")
+
+
+def rank_outcome(ranked: int, skipped: "list[tuple[str, str]]") -> "tuple[int, list[str]]":
+    """`--rank`'s exit code and the stderr lines that name every module it left out.
+
+    A module that it could not read, or that had no survivor to read, used to vanish from the table
+    with no word. A table with no row at all printed its header and exited 0, so a run that ranked
+    nothing read as a run that ranked everything. The single-module path already exits 2 on an empty
+    read; this gives `--rank` the same floor. Some modules skipped and some ranked is reduced coverage,
+    so it annotates and exits 0."""
+    lines = [f"  rank: skipped {m}: {why}" for m, why in skipped]
+    if ranked == 0:
+        lines.append(f"rank: no module ranked ({len(skipped)} skipped) — refusing; this run examined nothing")
+        return 2, lines
+    return 0, lines
