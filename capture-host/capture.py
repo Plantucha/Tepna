@@ -11676,9 +11676,14 @@ def _cpap_stream_watch_row(cfg, root, night_name):
             names = []
         for nm in names:
             for fn in sorted(glob.glob(os.path.join(edf_dir, "DATALOG", nm, "*_BRP.edf*"))):
+                # WXT-13 (Shrike 855 S2): `<x>.part.tmp` is the writer's UNPROMOTED rewrite. A complete one
+                # repeats the minutes of the `.part` beside it, and a cut one states records it does not
+                # hold, so it is never in the population. The `.part` itself is the last whole flush.
+                if fn.endswith(".tmp"):
+                    continue
                 try:
                     with open(fn, "rb") as fh:
-                        n_rec, dur = cpap_edf.read_span(fh.read(256))
+                        n_rec, dur = cpap_edf.read_span_file(fh)
                     headers.append((n_rec, float(dur)))
                 except (OSError, ValueError):
                     # SHRINKS THE MEASUREMENT, and the measurement is therapy minutes — the number the night-QC

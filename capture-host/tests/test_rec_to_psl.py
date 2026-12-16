@@ -648,7 +648,8 @@ def test_R8_the_default_output_sits_beside_the_rec_with_a_txt_suffix_and_an_expl
     rec = _write(tmp_path, _build(nframes=1), "night.v2.REC")
     assert r2p.main([rec]) == 0
     rep = json.loads(capsys.readouterr().out)
-    assert rep["out"] == str(tmp_path / "night.v2.txt")
+    stamp = rep["first_row"][:19].replace("-", "").replace("T", "").replace(":", "")
+    assert rep["out"] == str(tmp_path / f"night.v2_{stamp}_ACC.txt")
     assert os.path.exists(rep["out"])
     other = str(tmp_path / "chosen.psl")
     assert r2p.main([rec, "--out", other]) == 0
@@ -675,3 +676,28 @@ def test_T_a_header_block_is_read_for_a_count_of_one_to_eight_and_refused_at_zer
     assert r2p.parse_header(_tlv_header(9))["settings"] == {}, "past the eight-value bound the block is not a setting"
     assert r2p.parse_header(_tlv_header(0))["settings"] == {}, "a zero count is a stop, not an empty setting"
     assert r2p.parse_header(_tlv_header(0))["fs"] is None
+
+
+def test_WXT13_the_default_name_carries_the_start_anchor_and_an_unanchored_out_is_named(tmp_path, capsys):
+    """Shrike 859 S3: the default file name holds `_YYYYMMDDHHMMSS_<TAG>`, so the night tree places it.
+    An explicit name without one still writes, and the report says the tree cannot place it."""
+    rec = _write(tmp_path, _build(nframes=1), "PPG.REC")
+    assert r2p.main([rec]) == 0
+    rep = json.loads(capsys.readouterr().out)
+    assert rep["session_anchor"] is not None
+    assert writers.file_stamp(os.path.basename(rep["out"])) == rep["session_anchor"]
+    assert not any("carries no" in w for w in rep["warnings"])
+    assert r2p.main([rec, "-o", str(tmp_path / "plain.txt")]) == 0
+    rep = json.loads(capsys.readouterr().out)
+    assert rep["session_anchor"] is None
+    assert any("plain.txt carries no _YYYYMMDDHHMMSS_<TAG> start stamp" in w for w in rep["warnings"])
+
+
+def test_WXT13_the_report_says_the_host_column_was_never_measured_and_what_a_stamp_is(tmp_path, capsys):
+    """Shrike 859 F1 + S2: the first column is the device clock, and a PPI beat carries its frame stamp."""
+    assert r2p.main([_write(tmp_path, _build()), "-o", str(tmp_path / "o.txt")]) == 0
+    rep = json.loads(capsys.readouterr().out)
+    assert rep["host_column"] == r2p.HOST_COLUMN and "never measured" in rep["host_column"]
+    assert rep["stamp_source"] == "sample device stamp"
+    assert "shared by every beat" in r2p.stamp_source(pmd.MEAS_NAME[pmd.PPI])
+    assert r2p.stamp_source(pmd.MEAS_NAME[pmd.ACC]) == "sample device stamp"

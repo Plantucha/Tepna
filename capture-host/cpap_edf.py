@@ -23,6 +23,7 @@
 from __future__ import annotations
 
 import datetime as _dt
+import os
 import struct
 
 # ── CRC-16/CCITT-FALSE, table-driven (the ResMed EDF checksum) ────────────────────────────────────────
@@ -122,6 +123,36 @@ def read_span(raw: bytes):
     if len(raw) < _MAIN:
         raise ValueError(f"EDF too short: {len(raw)} bytes (need >={_MAIN} header)")
     return int(_fld(raw, 236, 8)), _fld(raw, 244, 8)
+
+
+def read_span_file(fh):
+    """`read_span` for an open EDF FILE, with the body MEASURED against the count the header states.
+
+    WXT-13 (Shrike 855 S2): A HEADER COUNT IS A CLAIM UNTIL THE BYTES BACK IT. The writer puts the whole
+    header first, so a write cut anywhere in the body leaves a valid main header over a short body.
+    `read_span` alone takes that count at its word, and two callers summed it into a night's stream
+    minutes and a recording's end. This reads the main header and the signal headers, never a sample,
+    and raises ValueError when the file holds fewer bytes than `n_records` whole records need. A
+    negative count (EDF's `-1`, "still recording") states no body, so no body is required of it."""
+    raw = fh.read(_MAIN)
+    n_records, record_duration = read_span(raw)
+    ns = int(_fld(raw, 252, 4))
+    hdr_bytes = int(_fld(raw, 184, 8))
+    if ns < 1 or hdr_bytes != _MAIN + ns * _SIGHDR:
+        raise ValueError(f"header-bytes {hdr_bytes} != 256 + {ns}×256")
+    # A torn signal header needs no guard of its own: a blank count raises in int(), and a cut later
+    # in the header leaves the file shorter than `hdr_bytes`, which the size test below refuses.
+    sig = fh.read(hdr_bytes - _MAIN)
+    at = ns * 216  # the samples-per-record column, as `read_edf` lays the signal header out
+    rec_bytes = 2 * sum(int(_fld(sig, at + i * 8, 8)) for i in range(ns))
+    if n_records >= 0:
+        need = hdr_bytes + n_records * rec_bytes
+        size = os.fstat(fh.fileno()).st_size
+        if size < need:
+            raise ValueError(
+                f"EDF body short: the header states {n_records} records ({need} bytes), the file holds {size}"
+            )
+    return n_records, record_duration
 
 
 def read_edf(raw: bytes) -> Edf:

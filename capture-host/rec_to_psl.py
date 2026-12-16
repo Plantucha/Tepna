@@ -39,6 +39,7 @@ import os
 import struct
 
 import polar_pmd as pmd
+import writers
 
 POLAR_EPOCH = _dt.datetime(2000, 1, 1)
 HDR_STAMP_AT, HDR_STAMP_LEN, TLV_AT = 0x11, 19, 0x26
@@ -250,6 +251,31 @@ def write_psl(res: dict, dest: str) -> int:
     return len(res["rows"])
 
 
+# WXT-13 (Shrike 859 F1): A .REC HOLDS NO HOST CLOCK. The first PSL column is the host receive time in a
+# live capture; here it is the device stamp plus the requested offset. The report says so, so no reader
+# takes a device-against-device difference for a measured host residual.
+HOST_COLUMN = "device clock + tz offset — a .REC holds no host receive time, so this column was never measured"
+
+
+def stamp_source(meas_name) -> str:
+    """What the time column of each row of `meas_name` carries. WXT-13 (Shrike 859 S2): a PPI beat has no
+    time of its own (`polar_pmd.NO_SAMPLE_TIME_BY_DESIGN`), so every beat of a frame carries that frame's
+    device stamp. A live PSL file also stamps a whole notification once, but with the host clock."""
+    if meas_name == pmd.MEAS_NAME[pmd.PPI]:
+        return "frame device stamp, shared by every beat of the frame (PPI has no per-beat time)"
+    return "sample device stamp"
+
+
+def default_dest(rec: str, res: dict) -> str:
+    """The default output name. WXT-13 (Shrike 859 S3): it carries the `_YYYYMMDDHHMMSS_<TAG>` start
+    anchor of the first written row, so the night tree can place the file. A `.REC` with no rows keeps
+    the bare `.txt` name, and no file is written under it."""
+    base = os.path.splitext(rec)[0]
+    if not res["rows"]:
+        return base + ".txt"
+    return f"{base}_{res['rows'][0][0].strftime('%Y%m%d%H%M%S')}_{str(res['meas']).upper()}.txt"
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description="Polar .REC (device flash) -> Polar Sensor Logger text")
     ap.add_argument("rec")
@@ -265,8 +291,13 @@ def main(argv=None) -> int:
     ap.add_argument("--json", dest="json_path", help="also write a decode report here")
     a = ap.parse_args(argv)
     res = convert(a.rec, a.tz_offset_min)
-    dest = a.out or os.path.splitext(a.rec)[0] + ".txt"
+    dest = a.out or default_dest(a.rec, res)
     n = write_psl(res, dest) if res["rows"] else 0
+    anchor = writers.file_stamp(os.path.basename(dest)) if n else None
+    if n and anchor is None:
+        res["warnings"].append(
+            f"{os.path.basename(dest)} carries no _YYYYMMDDHHMMSS_<TAG> start stamp, so the night tree cannot place it"
+        )
     report = {
         "file": res["file"],
         "meas": res.get("meas"),
@@ -278,6 +309,9 @@ def main(argv=None) -> int:
         "timebase_written": "UTC (device stamps, unshifted)"
         if a.tz_offset_min == 0
         else f"local civil (UTC{a.tz_offset_min:+d} min)",
+        "host_column": HOST_COLUMN,
+        "stamp_source": stamp_source(res.get("meas")),
+        "session_anchor": anchor,
         "out": dest if n else None,
     }
     if res["rows"]:

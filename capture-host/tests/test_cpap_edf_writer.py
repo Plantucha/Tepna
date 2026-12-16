@@ -498,3 +498,35 @@ def test_a_session_of_ONLY_unpaired_batches_writes_NO_file(tmp_path):
     assert sink.path is not None, "the stamp parsed, so the sink knows the path it would write"
     assert not os.path.exists(sink.path), "a dated session with no paired sample writes NO file"
     assert not os.path.exists(sink._part), "and it leaves no .part behind"
+
+
+def _two_records(sink):
+    """Feed one batch that holds two whole 60 s records, which flushes the `.part`."""
+    n = 2 * 60 * 25
+    sink.open({"PatientFlow": None, "MaskPressure": None}, 25.0)
+    sink.on_batch(_batch("2026-08-23T22:15:03", [0.1] * n, [5.0] * n))
+
+
+def test_WXT13_a_failed_rewrite_removes_its_tmp_and_the_counter_waits_for_the_disk(tmp_path, monkeypatch):
+    """Shrike 856 S2 + F1: a rewrite that raises leaves no `.tmp` and does not advance the flush count."""
+    sink = W.EdfSink(str(tmp_path / "x"), SERIAL, flow_scale_verified=True)
+
+    def boom(fd):
+        raise OSError("disk full")
+
+    monkeypatch.setattr(W.os, "fsync", boom)
+    with pytest.raises(OSError, match="disk full"):
+        _two_records(sink)
+    assert not os.path.exists(sink._part + ".tmp"), "the cut temporary was left on disk"
+    assert sink._flushed_records == 0, "the counter ran ahead of the disk"
+    monkeypatch.undo()
+    sink._flush()
+    assert sink._flushed_records == 2 and os.path.exists(sink._part), "ANTI-VACUITY: the retry writes"
+
+
+def test_WXT13_an_unlink_that_fails_still_raises_the_write_error(tmp_path, monkeypatch):
+    sink = W.EdfSink(str(tmp_path / "x"), SERIAL, flow_scale_verified=True)
+    monkeypatch.setattr(W.os, "replace", lambda a, b: (_ for _ in ()).throw(OSError("replace")))
+    monkeypatch.setattr(W.os, "unlink", lambda p: (_ for _ in ()).throw(OSError("unlink")))
+    with pytest.raises(OSError, match="^replace$"):  # the cleanup error must not hide the write error
+        _two_records(sink)
