@@ -23,11 +23,12 @@
  *   node tools/known-clock-recovery.mjs --root <captures-dir> [--out results.json] [--min-packets N]
  *   node tools/known-clock-recovery.mjs --self-test
  */
-import { readFileSync, writeFileSync, readdirSync, statSync } from 'node:fs';
+import { readFileSync, writeFileSync, readdirSync, statSync, mkdtempSync, rmSync, existsSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join, basename, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
-import { isCliEntry } from './argv-guard.mjs';
+import { isCliEntry, refuseUnknownArgvOrExit } from './argv-guard.mjs';
 
 const require = createRequire(import.meta.url);
 const ROOT = dirname(dirname(fileURLToPath(import.meta.url)));
@@ -49,15 +50,23 @@ export function parseHostStamp(s) {
   return t;
 }
 
-export function parseSidecar(text) {
+/* `stats`, when given, counts each row that was not blank and did not parse (Shrike 1054 S3). A blank
+   device stamp is such a row: `Number('')` is 0, and 0 is not an absent stamp. */
+export function parseSidecar(text, stats = null) {
   const lines = String(text).split('\n');
   const byMeas = new Map();
   for (let i = 1; i < lines.length; i++) {
     const c = lines[i].split(';');
-    if (c.length < 4) continue;
+    if (c.length < 4) {
+      if (stats && lines[i].trim()) stats.dropped++;
+      continue;
+    }
     const hostMs = parseHostStamp(c[0]);
-    const devNs = Number(c[3]);
-    if (hostMs === null || !Number.isFinite(devNs)) continue;
+    const devNs = c[3].trim() === '' ? Number.NaN : Number(c[3]);
+    if (hostMs === null || !Number.isFinite(devNs)) {
+      if (stats) stats.dropped++;
+      continue;
+    }
     const k = c[2];
     if (!byMeas.has(k)) byMeas.set(k, []);
     byMeas.get(k).push({ hostMs, devMs: devNs / 1e6 });
@@ -67,6 +76,13 @@ export function parseSidecar(text) {
 
 /* A capture can carry a counter RESET mid-session (measured: one O2Ring night steps −27,463 s). A
    reset is not a clock error, it is a different clock — splitting is honest, "correcting" is not. */
+/** `--min-packets`: absent (null) is the default 500. A value must be a whole number ≥ 1, else null
+ *  (Shrike 1054 S2). Before, `Number('abc')` was NaN and `seg.length < NaN` turned the floor off. */
+export function parseMinPackets(raw) {
+  if (raw === null) return 500;
+  return typeof raw === 'string' && /^\d+$/.test(raw) && Number(raw) >= 1 ? Number(raw) : null;
+}
+
 export function longestMonotonicRun(a) {
   let best = [],
     cur = a.length ? [a[0]] : [];
@@ -319,7 +335,17 @@ export function blindPrepare(streams, key) {
     const applicable = baselinePpm !== null && (pick.truth === 0 || devSpan > 0);
     const expectedPpm = !applicable ? null : baselinePpm + pick.truth;
     blinded.push({ id, anchors: anchors.map((a) => ({ devMs: a.devMs, hostMs: a.hostMs })) });
-    truth.push({ id, perturbation: pick.id, deltaPpm: pick.truth, baselinePpm: baselinePpm, expectedPpm: expectedPpm, applicable: applicable, devSpanMs: devSpan, source: s.label });
+    truth.push({
+      id,
+      perturbation: pick.id,
+      deltaPpm: pick.truth,
+      baselinePpm: baselinePpm,
+      expectedPpm: expectedPpm,
+      applicable: applicable,
+      devSpanMs: devSpan,
+      anchorCount: anchors.length,
+      source: s.label
+    });
   });
   return {
     blinded: { note: 'anchors only — device, night and the draw itself are withheld', streams: blinded },
@@ -336,9 +362,28 @@ export function blindScore(truth, claims) {
     const got = c && Number.isFinite(c.recoveredPpm) ? c.recoveredPpm : null;
     const exp = t.expectedPpm == null ? null : t.expectedPpm;
     const err = got === null || exp === null ? null : got - exp;
-    return { id: t.id, perturbation: t.perturbation, expected: exp, delta: t.deltaPpm, claimed: got, errPpm: err, missing: got === null || exp === null, inapplicable: t.applicable === false };
+    const anchors = Number.isInteger(t.anchorCount) ? t.anchorCount : null;
+    const spanS = Number.isFinite(t.devSpanMs) ? t.devSpanMs / 1000 : null;
+    return {
+      id: t.id,
+      perturbation: t.perturbation,
+      expected: exp,
+      delta: t.deltaPpm,
+      claimed: got,
+      errPpm: err,
+      missing: got === null || exp === null,
+      inapplicable: t.applicable === false,
+      anchors,
+      spanS
+    };
   });
   const scored = rows.filter((r) => !r.missing);
+  /* THE ERROR FIGURES CARRY THEIR ANCHORS AND SPAN (Shrike 1054 S4): the range over the scored streams,
+     and how many of them state it. A truth file from before the field has none, so the range is null. */
+  const range = (vals) => {
+    const f = vals.filter((x) => x != null);
+    return f.length ? { min: Math.min(...f), max: Math.max(...f), known: f.length } : null;
+  };
   const abs = scored.map((r) => Math.abs(r.errPpm)).sort((a, b) => a - b);
   return {
     n: rows.length,
@@ -348,6 +393,8 @@ export function blindScore(truth, claims) {
     inapplicable: rows.filter((r) => r.inapplicable).length,
     medAbsErrPpm: abs.length ? abs[abs.length >> 1] : null,
     worstAbsErrPpm: abs.length ? abs[abs.length - 1] : null,
+    anchors: range(scored.map((r) => r.anchors)),
+    spanS: range(scored.map((r) => r.spanS)),
     /* A null draw the analyst reported a rate for is the failure this whole design exists to catch. */
     /* A false positive is a rate claimed where the DRAW added none — judged on the delta, not on the
        absolute expectation, because a stream with a genuine baseline rate is not a false positive. */
@@ -437,6 +484,47 @@ function selfTest() {
   ok('an unanswered stream is counted, not silently dropped', empty.unanswered + empty.inapplicable === bp.truth.streams.length);
   ok('…and an INAPPLICABLE draw is reported separately, not scored as a miss', typeof empty.inapplicable === 'number');
   ok('monotonic split finds the longer run', longestMonotonicRun([{ devMs: 0 }, { devMs: 1 }, { devMs: 2 }, { devMs: 0 }]).length === 3);
+  /* ── SHRIKE 1054 ── */
+  const st1054 = { dropped: 0 };
+  const sc1054 = parseSidecar('h\n2026-08-13T23:18:13.840;x;ecg;1000\nnot;a;stamp;5\n2026-08-13T23:18:14.840;x;ecg;\n\n', st1054);
+  ok('1054 S3 · an unparseable row is counted, and a blank device stamp is not 0', st1054.dropped === 2 && sc1054.get('ecg').length === 1, 'dropped=' + st1054.dropped);
+  ok(
+    '1054 S2 · --min-packets: absent is 500, a whole number is read, anything else is null',
+    parseMinPackets(null) === 500 && parseMinPackets('40') === 40 && [undefined, '', 'abc', '0', '4.5'].every((x) => parseMinPackets(x) === null)
+  );
+  const spanSc = blindScore(
+    {
+      streams: [
+        { id: 'S0000', expectedPpm: 1, deltaPpm: 0, applicable: true, anchorCount: 600, devSpanMs: 3600000 },
+        { id: 'S0001', expectedPpm: 2, deltaPpm: 0, applicable: true, anchorCount: 900, devSpanMs: 7200000 }
+      ]
+    },
+    [
+      { id: 'S0000', recoveredPpm: 1.5 },
+      { id: 'S0001', recoveredPpm: 2 }
+    ]
+  );
+  ok(
+    '1054 S4 · the error figures carry the anchor count and the span',
+    spanSc.anchors?.min === 600 && spanSc.anchors?.max === 900 && spanSc.spanS?.min === 3600 && spanSc.spanS?.max === 7200,
+    JSON.stringify([spanSc.anchors, spanSc.spanS])
+  );
+  ok(
+    '1054 S4 · …and each truth row states its anchor count',
+    bp.truth.streams.every((x) => Number.isInteger(x.anchorCount) && x.anchorCount > 0)
+  );
+  const tmp1054 = mkdtempSync(join(tmpdir(), 'kcr-1054-'));
+  try {
+    writeFileSync(join(tmp1054, 'x_PMDARRIVAL.csv'), 'h\n2026-08-13T23:18:13.840;x;ecg;1000\n');
+    const prepared = main(['--blind-prepare', '--root', tmp1054, '--out', tmp1054, '--key', 'k']);
+    ok('1054 S1 · --blind-prepare with no stream refuses with 2 and writes nothing', prepared === 2 && !existsSync(join(tmp1054, 'TRUTH.json')), 'exit ' + prepared);
+    writeFileSync(join(tmp1054, 'T.json'), JSON.stringify(bp.truth));
+    writeFileSync(join(tmp1054, 'C.json'), '[]');
+    const scoredNone = main(['--blind-score', '--truth', join(tmp1054, 'T.json'), '--claims', join(tmp1054, 'C.json')]);
+    ok('1054 S1 · --blind-score with no answer refuses with 2', scoredNone === 2, 'exit ' + scoredNone);
+  } finally {
+    rmSync(tmp1054, { recursive: true, force: true });
+  }
   console.log(fail ? `\n${fail} self-test FAILURE(S)` : '\nself-test: all green');
   return fail ? 1 : 0;
 }
@@ -447,6 +535,11 @@ function main(argv) {
     return i >= 0 ? argv[i + 1] : null;
   };
   if (argv.includes('--selftest') || argv.includes('--self-test')) return selfTest();
+  const minPk = parseMinPackets(arg('--min-packets'));
+  if (minPk === null) {
+    console.error(`known-clock-recovery: --min-packets must be a whole number ≥ 1, got ${JSON.stringify(arg('--min-packets') ?? null)}`);
+    return 2;
+  }
   if (argv.includes('--blind-prepare')) {
     const root = arg('--root') || process.env.DEX_CAPTURES;
     const out = arg('--out');
@@ -462,26 +555,32 @@ function main(argv) {
       return 2;
     }
     const streams = [];
+    const pst = { dropped: 0 };
     let unreadable = walk.unreadableDirs.length;
     for (const f of walk.files) {
       let byMeas;
       try {
-        byMeas = parseSidecar(readFileSync(f, 'utf8'));
+        byMeas = parseSidecar(readFileSync(f, 'utf8'), pst);
       } catch {
         unreadable++;
         continue;
       }
       for (const [meas, rows] of byMeas) {
         const seg = longestMonotonicRun(rows);
-        if (seg.length < Number(arg('--min-packets') || 500)) continue;
+        if (seg.length < minPk) continue;
         streams.push({ label: basename(f) + '#' + meas, anchors: seg });
       }
+    }
+    /* An empty experiment is a refusal (Shrike 1054 S1): no file is written, and the exit is 2. */
+    if (!streams.length) {
+      console.error(`known-clock-recovery: no stream reached ${minPk} packets — ${walk.files.length} sidecar(s), ${unreadable} unreadable, ${pst.dropped} unparseable row(s); nothing prepared`);
+      return 2;
     }
     const { blinded, truth } = blindPrepare(streams, key);
     writeFileSync(join(out, 'blinded.json'), JSON.stringify(blinded));
     writeFileSync(join(out, 'TRUTH.json'), JSON.stringify(truth, null, 1));
     console.log(
-      `prepared ${streams.length} stream(s) from ${walk.files.length} sidecar(s), ${unreadable} unreadable\n  give the analyst : ${join(out, 'blinded.json')}\n  DO NOT OPEN yet  : ${join(out, 'TRUTH.json')}`
+      `prepared ${streams.length} stream(s) from ${walk.files.length} sidecar(s), ${unreadable} unreadable, ${pst.dropped} unparseable row(s)\n  give the analyst : ${join(out, 'blinded.json')}\n  DO NOT OPEN yet  : ${join(out, 'TRUTH.json')}`
     );
     return 0;
   }
@@ -499,7 +598,14 @@ function main(argv) {
     console.log(
       `answered ${sc.answered}/${sc.n}  inapplicable ${sc.inapplicable}  med|err| ${sc.medAbsErrPpm === null ? 'n/a' : sc.medAbsErrPpm.toFixed(3)} ppm  worst ${sc.worstAbsErrPpm === null ? 'n/a' : sc.worstAbsErrPpm.toFixed(3)}  FALSE POSITIVES on null draws: ${sc.falsePositives}`
     );
+    const rng = (r, unit) => (r == null ? 'n/a' : `${Math.round(r.min)}–${Math.round(r.max)}${unit} (stated on ${r.known} of ${sc.answered})`);
+    console.log(`  over ${sc.answered} scored stream(s): anchors ${rng(sc.anchors, '')} · device span ${rng(sc.spanS, ' s')}`);
     for (const r of sc.rows) console.log(`  ${r.id}  ${String(r.perturbation).padEnd(16)} expected ${String(r.expected).padStart(5)}  claimed ${r.claimed === null ? '(none)' : r.claimed.toFixed(2)}`);
+    /* No answer is a refusal (Shrike 1054 S1): a score over nothing is not a pass. */
+    if (!sc.answered) {
+      console.error(`known-clock-recovery: no stream was scored — answered 0/${sc.n}, so the score examined nothing`);
+      return 2;
+    }
     return sc.falsePositives > 0 ? 1 : 0;
   }
   const root = arg('--root') || process.env.DEX_CAPTURES;
@@ -508,7 +614,6 @@ function main(argv) {
     console.error('   or: node tools/known-clock-recovery.mjs --self-test');
     return 2;
   }
-  const minPk = Number(arg('--min-packets') || 500);
   const walk = listSidecars(root);
   if (!walk.ok) {
     console.error(`known-clock-recovery: ${walk.reason} — ${root}`);
@@ -521,15 +626,18 @@ function main(argv) {
   const results = [],
     refused = [],
     belowFloor = [],
-    unreadable = [];
+    unreadable = [],
+    unparsed = [];
   for (const f of walk.files) {
     let byMeas;
+    const fst = { dropped: 0 };
     try {
-      byMeas = parseSidecar(readFileSync(f, 'utf8'));
+      byMeas = parseSidecar(readFileSync(f, 'utf8'), fst);
     } catch (e) {
       unreadable.push({ file: basename(f), night: basename(dirname(f)), reason: (e && e.code) || String((e && e.message) || e).split('\n')[0] });
       continue;
     }
+    if (fst.dropped) unparsed.push({ file: basename(f), night: basename(dirname(f)), rows: fst.dropped });
     for (const [meas, rows] of byMeas) {
       const seg = rows.length < minPk ? rows : longestMonotonicRun(rows);
       if (seg.length < minPk) {
@@ -538,7 +646,17 @@ function main(argv) {
       }
       const split = seg.length < rows.length;
       const rec = recover(seg);
-      const row = { file: basename(f), night: basename(dirname(f)), device: deviceOf(f), meas, packets: rows.length, usedPackets: seg.length, counterReset: split, ...rec };
+      const row = {
+        file: basename(f),
+        night: basename(dirname(f)),
+        device: deviceOf(f),
+        meas,
+        packets: rows.length,
+        fileUnparsedRows: fst.dropped,
+        usedPackets: seg.length,
+        counterReset: split,
+        ...rec
+      };
       if (rec.baseline && rec.baseline.ok) results.push(row);
       else refused.push({ file: row.file, night: row.night, meas, packets: row.packets, reason: rec.baseline ? rec.baseline.reason : 'no baseline' });
     }
@@ -550,6 +668,7 @@ function main(argv) {
     offered: walk.files.length,
     unreadableDirs: walk.unreadableDirs,
     unreadable,
+    unparsedRows: unparsed,
     streams: { rated: results.length, refusedByHostAxis: refused.length, belowFloor: belowFloor.length },
     files: results.length,
     results,
@@ -558,7 +677,9 @@ function main(argv) {
   };
   if (out) {
     writeFileSync(out, JSON.stringify(doc, null, 1));
-    console.log(`wrote ${out} — ${results.length} rated stream(s) of ${walk.files.length} sidecar(s) offered`);
+    console.log(
+      `wrote ${out} — ${results.length} rated stream(s) of ${walk.files.length} sidecar(s) offered, ${unparsed.reduce((s, u) => s + u.rows, 0)} unparseable row(s) in ${unparsed.length} sidecar(s)`
+    );
   } else console.log(JSON.stringify(doc, null, 1));
   /* Nothing rated is a refusal, not a result: exit 2, and stderr says why. */
   if (!results.length) {
@@ -571,4 +692,12 @@ function main(argv) {
   return 0;
 }
 
-if (isCliEntry(import.meta.url)) process.exit(main(process.argv.slice(2)));
+if (isCliEntry(import.meta.url)) {
+  /* No argv guard before (Shrike 1054 S2): a misspelt flag ran the default road. */
+  refuseUnknownArgvOrExit(
+    process.argv.slice(2),
+    { valued: ['--root', '--out', '--key', '--truth', '--claims', '--min-packets'], boolean: ['--selftest', '--self-test', '--blind-prepare', '--blind-score'] },
+    { tool: 'known-clock-recovery' }
+  );
+  process.exit(main(process.argv.slice(2)));
+}

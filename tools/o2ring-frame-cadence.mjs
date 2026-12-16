@@ -228,6 +228,12 @@ function fmt(s) {
   return s ? `n=${s.n} med=${s.median.toFixed(3)} mean=${s.mean.toFixed(3)} sd=${s.sd.toFixed(3)} [${s.min.toFixed(3)}, ${s.max.toFixed(3)}]` : '(none)';
 }
 
+/** The exit code that the CLI owes for an arrival analysis (Shrike 1086). An unreadable
+ *  CK_AXIS_DRAWN_SHARE refuses with 2, as the header says, and so does a run with no clean interval. */
+export function cadenceExitCode(a) {
+  return a.independent == null ? 2 : 0;
+}
+
 function selftest() {
   let pass = 0,
     fail = 0;
@@ -335,6 +341,9 @@ function selftest() {
   ok('591 F1 · fewer than 2 samples → null', frameBoundaryRate([]) === null && frameBoundaryRate([5]) === null);
 
   console.log(fail ? `\n${fail} FAILURE(S)` : `\n${pass} assertions — all green`);
+  ok('1086 · an unreadable drawn share exits 2', cadenceExitCode(analyzeArrival(host, dev, null)) === 2);
+  ok('1086 · a decided drawn test exits 0', cadenceExitCode(analyzeArrival(host, dev, SHARE)) === 0);
+  ok('1086 · no clean interval exits 2', cadenceExitCode({ drawnShare: 0.67, independent: null }) === 2);
   return fail ? 1 : 0;
 }
 
@@ -399,4 +408,5 @@ if (isCliEntry(import.meta.url)) {
     console.log(`  PPG2W : ${fr.samplesUsed} samples over ${fr.spanS.toFixed(1)} s → ${fr.sampleHz.toFixed(2)} Hz`);
     console.log(`  PPG2W frame boundaries : ${fr.boundaries} → ${fr.boundaryHz.toFixed(3)} Hz (BLE delivery, host-observed — ppg2w carries no device clock)`);
   }
+  process.exit(cadenceExitCode(a));
 }
