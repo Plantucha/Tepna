@@ -204,8 +204,25 @@ def main(argv: list[str] | None = None) -> int:
     if not surv:
         print("mutate-swallow: read 0 survivors — nothing to attribute, refusing", file=sys.stderr)
         return 2
-    modules = {s.get("module", "") for s in surv if s.get("module")}
-    r = M.attribute(surv, selections(modules, HERE / "tests"))
+    # `attribute` counts only a record that carries the gate's `module` and `key` as strings. A corpus
+    # whose records carry neither read as "0 unique survivors" and exited 0, so it refuses here.
+    gated = [s for s in surv if isinstance(s.get("module"), str) and isinstance(s.get("key"), str)]
+    if not gated:
+        print(
+            f"mutate-swallow: none of {len(surv)} survivor record(s) carries the gate's module and key — refusing",
+            file=sys.stderr,
+        )
+        return 2
+    modules = {s["module"] for s in gated}
+    sel = selections(modules, HERE / "tests")
+    bare = sorted(m for m in modules if not sel[m])
+    for m in bare:
+        print(f"mutate-swallow: selected no test for {m} — no fake of its can be read", file=sys.stderr)
+    if len(bare) == len(modules):
+        # No selected test means no fake was read, so "0 attributable" would measure nothing.
+        print("mutate-swallow: selected 0 tests for every module — refusing", file=sys.stderr)
+        return 2
+    r = M.attribute(surv, sel)
     print(json.dumps(r, indent=2) if a.json else report(r))
     return 0
 
