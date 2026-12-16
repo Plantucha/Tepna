@@ -166,7 +166,7 @@ for a in "${ASSET_DIRS[@]}"; do
     fi
     continue
   fi
-  if mkdir -p "$DEST/$a" && cp -pr "$SRC/$a/." "$DEST/$a/"; then aChanged=$((aChanged + 1))
+  if mkdir -p "$DEST/$a" && cp -pR "$SRC/$a/." "$DEST/$a/"; then aChanged=$((aChanged + 1))
   else echo "  ✗ failed to copy $a/"; aFailed=$((aFailed + 1)); fi
 done
 

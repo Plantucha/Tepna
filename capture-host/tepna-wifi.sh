@@ -137,10 +137,10 @@ case "${1:-}" in
     sleep "$TEPNA_WIFI_SETTLE_S"
     ensure_supplicant
     for _ in $(seq 1 "$TEPNA_WIFI_ASSOC_TRIES"); do
-      wcli status 2>/dev/null | grep -q '^wpa_state=COMPLETED' && break
+      wcli status 2>/dev/null | grep '^wpa_state=COMPLETED' >/dev/null && break
       sleep "$TEPNA_WIFI_ASSOC_S"
     done
-    wcli status 2>/dev/null | grep -q '^wpa_state=COMPLETED' || die "did not associate to $SSID" 6
+    wcli status 2>/dev/null | grep '^wpa_state=COMPLETED' >/dev/null || die "did not associate to $SSID" 6
     dhcpcd -n "$IFACE" >/dev/null 2>&1 || dhcpcd "$IFACE" >/dev/null 2>&1 || true
     ip -br addr show "$IFACE"
     ;;
