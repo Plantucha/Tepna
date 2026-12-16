@@ -732,7 +732,11 @@ def test_the_covered_function_count_is_MEASURED_from_the_ast_not_quoted():
     # from config as the configured value or None, never the literal `hci1` each actor used to default
     # to. tests/test_cpap_pair_wire.py judges it directly and through the pairing refusal. +1, the whole
     # delta. `moduleFunctionsAtDeclaration` stays where it is, per the note above.
-    assert n == 376, f"capture.py now defines {n} functions — update the declaration's note deliberately"
+    # 376 → 377 on 2026-12-16 (board #16266, the Muse worn verdict): `_wear_tick` in `run_muse_athena`
+    # closes the Muse wear block and publishes its verdict. tests/test_muse_athena_runner.py judges it
+    # through the runner. +1, the whole delta. `moduleFunctionsAtDeclaration` stays where it is, per the
+    # note above.
+    assert n == 377, f"capture.py now defines {n} functions — update the declaration's note deliberately"
 
 
 def test_count_functions_counts_nested_and_methods_and_refuses_nothing():

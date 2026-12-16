@@ -532,3 +532,89 @@ def test_PLANT_a_motion_record_index_gap_is_written_beside_the_stream(tmp_path, 
     assert f[1:5] == ["musemotion", "4", "9", "4"]  # indices 5-8 never arrived
     samples = open(_files(tmp_path, "*_MOTION.txt")[0]).read().splitlines()
     assert len(samples) == 1 + 2 * M.MOTION_SAMPLES  # no row stands in for the four absent records
+
+
+# ── THE MUSE'S WORN VERDICT IN THE RUNNER (board #16266) ─────────────────────────────────────────────
+
+
+class _FakeWear:
+    def __init__(self, votes):
+        self._votes, self.eeg, self.opt, self.closed = votes, 0, 0, 0
+
+    def add_eeg(self, row):
+        self.eeg += 1
+
+    def add_optics(self, row):
+        self.opt += 1
+
+    def close_block(self):
+        self.closed += 1
+        return None, None
+
+    def votes(self):
+        return self._votes
+
+
+def _wear_session(monkeypatch, votes, block_s=0.0, frames=None):
+    fake = _FakeWear(votes)
+    monkeypatch.setattr(capture, "MuseWearWindow", lambda: fake)
+    monkeypatch.setattr(capture, "MUSE_BLOCK_S", block_s)
+    rec = []
+    monkeypatch.setattr(capture, "record_worn_decision", lambda *a: rec.append(a))
+    monkeypatch.setattr(capture, "_WORN_SINCE", {})
+    _live_session(monkeypatch, frames or [_eeg(1, 1000), _optics4(2, 469750)])
+    return fake, rec
+
+
+def test_PLANT_the_runner_feeds_every_eeg_and_optics_row_to_the_wear_window(tmp_path, monkeypatch):
+    fake, _ = _wear_session(monkeypatch, [], block_s=1e9)
+    asyncio.run(capture.run_muse_athena(_dev(), str(tmp_path)))
+    assert (fake.eeg, fake.opt, fake.closed) == (4, 3, 0)  # 2 records x 2 EEG rows; 1 record x 3 optics rows
+    assert "worn" not in capture.STATUS["devices"]["Muse"]
+
+
+def test_PLANT_a_not_worn_verdict_is_published_recorded_and_starts_the_clock(tmp_path, monkeypatch):
+    votes = [("muse-electrodes", False, None), ("muse-light-level", False, None)]
+    fake, rec = _wear_session(monkeypatch, votes)
+    asyncio.run(capture.run_muse_athena(_dev(), str(tmp_path)))
+    st = capture.STATUS["devices"]["Muse"]
+    assert st["worn"] is False and st["last_error"] == st["worn_why"] and "not worn per" in st["worn_why"]
+    assert fake.closed == 2 and ADDR in capture._WORN_SINCE
+    root, device, addr, worn, why, logged, _mono = rec[-1]
+    assert (root, device, addr, worn, why, logged) == (
+        str(tmp_path),
+        "Muse",
+        ADDR,
+        False,
+        st["worn_why"],
+        {"muse_votes": votes},
+    )
+
+
+def test_PLANT_the_not_worn_clock_starts_once(tmp_path, monkeypatch):
+    votes = [("muse-electrodes", False, None), ("muse-light-level", False, None)]
+    _wear_session(monkeypatch, votes)
+    capture._WORN_SINCE[ADDR] = -5.0
+    asyncio.run(capture.run_muse_athena(_dev(), str(tmp_path)))
+    assert capture._WORN_SINCE[ADDR] == -5.0
+
+
+def test_PLANT_an_abstention_is_published_and_clears_the_clock(tmp_path, monkeypatch):
+    votes = [
+        ("muse-electrodes", None, "muse-electrodes abstains: x"),
+        ("muse-light-level", None, "muse-light-level abstains: y"),
+    ]
+    _wear_session(monkeypatch, votes)
+    capture._WORN_SINCE[ADDR] = 1.0
+    asyncio.run(capture.run_muse_athena(_dev(), str(tmp_path)))
+    st = capture.STATUS["devices"]["Muse"]
+    assert st["worn"] is None and st["last_error"] is None and "muse-electrodes abstains: x" in st["worn_why"]
+    assert ADDR not in capture._WORN_SINCE
+
+
+def test_PLANT_a_block_closes_when_its_time_is_exactly_due(tmp_path, monkeypatch):
+    """The edge: a block whose age equals `MUSE_BLOCK_S` closes. A frozen clock makes the age 0."""
+    fake, rec = _wear_session(monkeypatch, [("muse-electrodes", True, None)])
+    monkeypatch.setattr(capture._time, "monotonic", lambda: 5.0)
+    asyncio.run(capture.run_muse_athena(_dev(), str(tmp_path)))
+    assert fake.closed == 2 and rec[-1][3] is True
