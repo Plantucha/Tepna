@@ -274,6 +274,14 @@ def test_the_ADAPTER_LINE_says_absent_only_on_a_measured_absence():
         _fn("adapterInfoText")
         + "console.log(JSON.stringify([adapterInfoText(null), adapterInfoText({adapter: ''}),"
         + " adapterInfoText({adapter: 'AA', adapter_present: true}), adapterInfoText({adapter: 'AA'}),"
-        + " adapterInfoText({adapter: 'AA', adapter_present: false})]));"
+        + " adapterInfoText({adapter: 'AA', adapter_present: false}),"
+        + " adapterInfoText({adapter: 'AA', adapter_present: null})]));"
     )
-    assert got == ["adapter —", "adapter —", "adapter AA", "adapter AA", "adapter AA (absent from the box)"], got
+    assert got == [
+        "adapter —",
+        "adapter —",
+        "adapter AA",
+        "adapter AA (presence unread)",
+        "adapter AA (absent from the box)",
+        "adapter AA (presence unread)",
+    ], got
