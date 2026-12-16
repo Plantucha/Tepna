@@ -24,6 +24,9 @@ question: does every seal still hold the bytes that were verified?
   · REPORTS ONLY ON STATE CHANGE. The state of every seal is kept in `<root>/seal-audit/state.json`. A
     line goes to `<root>/seal-audit/log.jsonl` and to stdout (the journal) only when a seal appears,
     vanishes, or changes state, reason or bytes. A quiet night writes the state and the verdict, and prints nothing.
+  · AN ABSENT AUDIT DIRECTORY IS NOT A VANISHED SEAL. A directory in `seal.audit_dirs` that does not
+    exist keeps its stored entries in the state file, and the verdict names it (UNKNOWN at best). An
+    absent outbox on a new box still holds no seals.
   · ONE `tepna.verdict/1` per run (`gate: seal-audit`) at `<root>/seal-audit/latest.verdict.json`.
 
 Read-only on everything it audits: it never creates a key (a missing key is NOT_RUN, never a fresh key
@@ -70,6 +73,21 @@ def seal_files(directory: str) -> list[str]:
     except FileNotFoundError:
         return []
     return sorted(os.path.join(directory, n) for n in names if n.endswith(".tepna"))
+
+
+def absent_dirs(archive_dirs: list[str], outbox: str) -> list[str]:
+    """The configured audit directories that do not exist now (an unmounted share, a renamed path).
+
+    `seal_files` reads an absent directory as no seals, which is right for the outbox of a new box. For
+    an audit directory it is not: its stored seals would read as `gone` and leave the state file. The
+    caller keeps their entries and the verdict names the directory instead."""
+    return [d for d in dict.fromkeys(archive_dirs) if d != outbox and not os.path.isdir(d)]
+
+
+def kept_entries(prev: dict[str, dict], absent: list[str]) -> dict[str, dict]:
+    """The stored entries of the seals that live in an absent directory, carried forward unchanged."""
+    gone = {os.path.normpath(d) for d in absent}
+    return {p: e for p, e in prev.items() if os.path.dirname(p) in gone}
 
 
 def write_time_record(seal_path: str) -> tuple[str | None, int | None]:
@@ -222,16 +240,31 @@ def changes(prev: dict[str, dict], cur: dict[str, dict]) -> list[dict]:
                     "state": b["state"],
                     "kind": b.get("kind"),
                     "reason": b.get("reason"),
-                    "bytes_changed": a.get("sha256") != b.get("sha256"),
+                    # An unreadable seal has no digest, so no byte comparison was made: null, never a bool.
+                    "bytes_changed": (
+                        None if a.get("sha256") is None or b.get("sha256") is None else a["sha256"] != b["sha256"]
+                    ),
                     "anchor": now_anchor,
                 }
             )
     return out
 
 
-def verdict_of(states: dict, reason: str | None, *, evidence: list[str], commit: str | None = None) -> dict:
+def verdict_of(
+    states: dict,
+    reason: str | None,
+    *,
+    evidence: list[str],
+    commit: str | None = None,
+    absent: dict[str, int] | None = None,
+) -> dict:
     """PASS: every seal judged, none refused · FAIL: a seal refused · UNKNOWN: none refused but some not
-    judged (named) · NOT_APPLICABLE: no seal exists yet · NOT_RUN: the keys could not be read."""
+    judged (named) · NOT_APPLICABLE: no seal exists yet · NOT_RUN: the keys could not be read.
+
+    `absent` maps each audit directory that does not exist to the stored seals kept for it. Those seals
+    are eligible and not judged, so an absent directory is never a PASS and never "no seal yet"."""
+    absent = absent or {}
+    kept = sum(absent.values())
 
     def _make(status: str, pop: dict, result: dict | None, why: str | None) -> dict:
         return _verdict.make(
@@ -252,8 +285,8 @@ def verdict_of(states: dict, reason: str | None, *, evidence: list[str], commit:
     decided = [p for p, e in states.items() if e["state"] in DECIDED]
     refused = sorted(p for p, e in states.items() if e["state"] == "refused")
     undecided = sorted(p for p, e in states.items() if e["state"] not in DECIDED)
-    pop = {"checked": len(decided), "eligible": len(states), "excluded": len(undecided)}
-    if not states:
+    pop = {"checked": len(decided), "eligible": len(states) + kept, "excluded": len(undecided) + kept}
+    if not states and not absent:
         return _make("NOT_APPLICABLE", pop, None, "no sealed night exists yet")
     result = {
         "seals": len(states),
@@ -261,13 +294,15 @@ def verdict_of(states: dict, reason: str | None, *, evidence: list[str], commit:
         "verified_by_reader": sum(1 for e in states.values() if e["state"] == "verified" and e["how"] == "unseal"),
         "refused": {os.path.basename(p): states[p]["kind"] for p in refused},
         "not_judged": {os.path.basename(p): states[p]["state"] for p in undecided},
+        "absent_dirs": dict(absent),
     }
+    lost = [f"audit dir {d} is absent ({n} stored seal(s) kept, not judged)" for d, n in absent.items()]
     if refused:
         names = ", ".join(f"{os.path.basename(p)} ({states[p]['kind']})" for p in refused)
-        return _make("FAIL", pop, result, f"refused: {names}")
-    if undecided:
+        return _make("FAIL", pop, result, "; ".join([f"refused: {names}", *lost]))
+    if undecided or absent:
         names = ", ".join(f"{os.path.basename(p)} ({states[p]['state']})" for p in undecided)
-        return _make("UNKNOWN", pop, result, f"not judged: {names}")
+        return _make("UNKNOWN", pop, result, "; ".join(([f"not judged: {names}"] if undecided else []) + lost))
     return _make("PASS", pop, result, None)
 
 
@@ -297,10 +332,20 @@ def run(cfg: dict, *, now: _dt.datetime | None = None, commit: str | None = None
         prev = {}  # a first run, or a state file nobody can read: every seal reads as new, which is the truth
     states, reason = audit(outbox, archive_dirs, key_dir=key_dir)
     at = (now or _dt.datetime.now(_dt.timezone.utc)).isoformat(timespec="seconds")
-    obj = verdict_of(states, reason, evidence=[TOOL, "capture-host/unseal.py", outbox, *archive_dirs], commit=commit)
-    moved = [] if reason is not None else changes(prev, states)
+    absent = absent_dirs(archive_dirs, outbox)
+    kept = kept_entries(prev, absent)
+    per_dir = {d: sum(1 for p in kept if os.path.dirname(p) == os.path.normpath(d)) for d in absent}
+    obj = verdict_of(
+        states,
+        reason,
+        evidence=[TOOL, "capture-host/unseal.py", outbox, *archive_dirs],
+        commit=commit,
+        absent=per_dir,
+    )
+    # A seal in an absent directory was not looked at, so it is not `gone`: it keeps its stored entry.
+    moved = [] if reason is not None else changes({p: e for p, e in prev.items() if p not in kept}, states)
     if reason is None:
-        _write_json_atomic(state_path, {"at": at, "seals": states})
+        _write_json_atomic(state_path, {"at": at, "seals": {**kept, **states}})
     if moved:
         with open(os.path.join(out_dir, "log.jsonl"), "ab") as fh:
             fh.write(
