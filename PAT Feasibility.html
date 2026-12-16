@@ -2923,6 +2923,13 @@ function __mkWorker(name){ return new Worker(URL.createObjectURL(new Blob([__WSR
     setFocusState('', 'rendering ' + k + '…', why || null);
     setStatus('rendering ' + k + '…', 'run');
     if (!detailWorker) detailWorker = __mkWorker('pat-feasibility-worker.js');
+    /* ∅ Shrike 1647 A1 — a worker that cannot load fires `error`, never a message. Without this
+       handler the card kept "rendering …" and gave no reason. The batch worker has the twin. */
+    detailWorker.onerror = function (e) {
+      var why = (e && e.message) || 'the worker reported no reason';
+      setFocusState('no', 'the detail worker could not load', why);
+      setStatus('worker error: ' + why, 'idle');
+    };
     detailWorker.onmessage = function (ev) {
       var m = ev.data;
       if (m.type === 'ready') {
