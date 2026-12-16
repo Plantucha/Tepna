@@ -1612,6 +1612,27 @@ def test_a_row_the_disk_REFUSED_reaches_no_run_sidecar_so_examined_matches_the_f
     assert _rows(_sidecar(p)) == [], "a stuck run was published over rows that are in no file"
 
 
+def test_a_pletha_row_the_disk_REFUSED_reaches_no_run_sidecar(tmp_path):
+    """`write_pletha` discarded the result of `_row` after every other optical writer read it, so the
+    ring's raw waveform still fed the run sidecar over rows the disk had refused (Tern triage of
+    Shrike report 1903 A1). Held against the file's row count, as above, not against the calls."""
+    p = tmp_path / "REF_PLETHA.txt"
+    w = StreamWriter(str(p), "pletha", fsync=False)
+    for i in range(10):  # ten rows that land
+        w.write_pletha(_phone(i), None, 4000 + (i % 5), 0)
+    real, w._fh = w._fh, _RefusingFH()
+    for i in range(10, 10 + T_STUCK + 20):  # a held span long enough to qualify, none of it written
+        w.write_pletha(_phone(i), None, 4096, 0)
+    w._fh = real
+    w.close()
+
+    body = open(_sidecar(p)).read()
+    data_rows = len(open(p).read().splitlines()) - 1  # minus the header
+    assert (w.rows, w.rows_lost, data_rows) == (10, T_STUCK + 20, 10)
+    assert "examined=10 channels=1" in body, body
+    assert _rows(_sidecar(p)) == [], "a stuck run was published over rows that are in no file"
+
+
 def test_a_muse_frame_the_disk_REFUSED_is_a_gap_in_the_file_not_a_clean_counter_step(tmp_path):
     """The counter chain steps on the FILE. A frame that never landed is absent from it, so the chain
     does not advance over that frame: the next frame that lands steps from the last one a reader can

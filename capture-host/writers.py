@@ -2451,12 +2451,13 @@ class StreamWriter:
         `write_ppg`: the column set IS the contract a reader resolves the layout from, and a
         two-column-plus-flag row is neither of the others."""
         self._seams.feed(phone, sensor_ns)
-        self._row(f"{_phone_ts(phone)};{_ns_col(sensor_ns)};{sample};{beat}\n", phone)
+        landed = self._row(f"{_phone_ts(phone)};{_ns_col(sensor_ns)};{sample};{beat}\n", phone)
         # The SAMPLE column feeds the run sidecar, like every other optical column. `beat` does not:
         # it is a FLAG in its own column, so a held waveform needs no marker merge here, and a run of
         # a 0/1 flag is not an absence of signal. The label names the column of THIS file's own header,
-        # so the sidecar cannot describe a layout the file does not have.
-        if self._runs is not None:
+        # so the sidecar cannot describe a layout the file does not have. Only a row that LANDED feeds
+        # it: a refused row is in no file, so a span over it would describe samples nobody can read.
+        if landed and self._runs is not None:
             self._runs.feed("sample", sample, phone)
 
     def write_ppg2w(self, phone: _dt.datetime, sensor_ns: int | None, ch0: int, ch1: int, motion: int) -> None:
