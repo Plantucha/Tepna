@@ -24,7 +24,7 @@
       "dex-escape.js": "f0d38619047a",
       "oxydex-util.js": "9b2280a2b304",
       "oxydex-profile.js": "f5eb30997e7c",
-      "oxydex-dsp.js": "2c671a73b164"
+      "oxydex-dsp.js": "a61fb22ffb2c"
     },
     "pulse": {
       "synth-gen.js": "fe16031df86b",
@@ -886,6 +886,13 @@
       "old": "e46623f70011",
       "new": "2c671a73b164",
       "reason": "MSX-21 (Shrike 1709): desSev divides by measured SpO2 seconds and refuses with none; hrDecelRuns reads null with no pulse reading. The paper-scale rerun holds 233 tx / 239 flat, so the counts did not move."
+    },
+    {
+      "date": "2026-12-16",
+      "file": "oxydex-dsp.js",
+      "old": "2c671a73b164",
+      "new": "a61fb22ffb2c",
+      "reason": "Shrike 2309 A2: readFile names a JSON file that does not load. No rerun: readFile needs a FileReader, and no analysis realm calls readFile or handleFiles, so the yield cannot move from 233 tx / 239 flat."
     }
   ],
   "measuredAt": "2026-12-16T10:02:48.185Z",
