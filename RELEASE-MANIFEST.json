@@ -2369,6 +2369,28 @@
         "SOLID-NIGHT-2026-09-23-BRIEF.md"
       ],
       "notes": ""
+    },
+    {
+      "version": "3.11.1",
+      "date": "2026-12-16",
+      "bump": "patch",
+      "name": "",
+      "manifestHashes": {
+        "ECGDex": "40602059a28d",
+        "OxyDex": "0acfc31afb6c",
+        "PulseDex": "e0937a96d430",
+        "GlucoDex": "84c8a6990d83",
+        "PpgDex": "079242ecad8b",
+        "HRVDex": "4637867a7661",
+        "CPAPDex": "392bd4c5dfbc",
+        "Integrator": "59301c896f77",
+        "MotionDex": "b6b68556b633",
+        "EEGDex": "5a8bd44a9628"
+      },
+      "briefs": [
+        "RESIDUE.md"
+      ],
+      "notes": ""
     }
   ]
 }

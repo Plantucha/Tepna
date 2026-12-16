@@ -30,6 +30,119 @@ changesets.)
 
 ---
 
+## [3.11.1] — 2026-12-16
+
+### Changed
+- The Zenodo metadata file names three records that require or reference this suite. The next release record carries the links.
+
+### Fixed
+- The adapter reason counts probes, not marker rows.
+- The adapter pool now reads an absent prior assignment as an empty one, so a radio removal never raises.
+- The stability record counts only the finite samples in n and span_s.
+- Mark a mirrored night done only when no file changed during the copy, so the next cycle copies a late append.
+- Refuse an AS11 stream ack with no id list, and grade chrony stratum 0 as holdover.
+- Keep four unmeasured BLE and battery values unknown, and accept a battery stamp at 24:00:00.
+- Call a blind radio a per-device wedge only when it saw other devices.
+- Read an unconfigured CPAP radio as absent, never as a literal hci1, and refuse a pairing with no radio named.
+- Report an absent value as null in three capture-host tools and name the cause when one reply gives no interval.
+- Drop the cached radio index when an RSSI poll fails, so a renumbered controller recovers on the next poll.
+- Refuse a ring config write over a short before-read, and give no verdict when the wiring scan examines nothing.
+- An unread timesync probe reports no server lists, not two empty lists.
+- The CPAP therapy-end detector now times its hold at the observed stream rate, not the requested rate.
+- A non-finite CPAP event value now reads as absent, and a fractional one records no level edge.
+- A CPAP stream frame with no stream identifier now counts as malformed, so the loss total reports it.
+- Read an unread CPAP source as unknown, never as evidence that a night or a stream was absent.
+- A CPAP failure after a verified sync now reaches the error state and keeps its failure class.
+- CPAPDex keeps three unmeasured values unknown (API sweep B5). (`RESIDUE.md`)
+- The sudoers hint names the helper that the failed verb actually ran.
+- An infinite stop-minute count now gets a refusal from the daemon control, not an overflow.
+- ECGDex counts the network epochs of a 5 min window that the node refused as unstaged time. The summary export prints the unstaged span, and its grid rule names the width of the answer.
+- ECGDex sorts a stampless file's events by their relative second. (`RESIDUE.md`)
+- EEGDex keeps the answer of a dropped model file on the status line beside the line of the recording. The review banner shows the evidence disc of its stage-change count.
+- EEGDex publishes no stage counts for a night with no scored epoch, and names the reason. The feature census travels with the stage answer. The spindle block names a night with no staged epoch.
+- An unreadable GATT observation gives no verdict, not the whole table as absent.
+- Read a journal line with an impossible date as absent, so one bad line does not abort the series read.
+- Name night-QC gap minutes and the epoch-switch minute in the clock time the writer stamped, in any reader zone.
+- The offline release zip now carries the nine Reference guides, `LICENSE`, `NOTICE` and a start page at `index.html`. (`RESIDUE.md`)
+- OxyDex no longer reads an absent second or an unread motion row as a measured value in four metrics. (`RESIDUE.md`)
+- An unread ring serial is null, not an empty string.
+- Give a pulled Polar session no id when its start time is not a real date and time.
+- Decode a PPI frame whose stamp is zero with no sample time, never as a beat dated 2000-01-01.
+- PulseDex keeps six unmeasured values unknown (API sweep B6). (`RESIDUE.md`)
+- Each absent allocator figure carries a reason.
+- A failed disconnection keeps the handle of the live link.
+- Keep an untimed ring harvest, an absent alert clock and a bad restart count unknown.
+- The seal refuses the string null as a consent value.
+- An infinite value for an integer setting now gets a settings error, not an overflow.
+- Judge a night settled against civil time, so a DST shift absorbed on the capture axis does not settle it early.
+- The SRP client refuses a server key that is zero modulo N, and a zero u.
+- Four nodes stop reading an absent value as a measured one. (`RESIDUE.md`)
+- The Integrator no longer invents a rate, a cadence or a share that its input did not declare. (`RESIDUE.md`)
+- The Integrator no longer reads a null as a measured 0 in three places. (`RESIDUE.md`)
+- A seal whose key blob does not decode now gets a fingerprint refusal, not a reader crash.
+- The Wi-Fi validator refuses a passphrase outside printable ASCII.
+- Four single-app rows from API sweep B16 now publish an absence instead of a borrowed value. (`RESIDUE.md`)
+- - ECGDex: the Unstaged chip now carries a badge after its dot, as the stage chips beside it do. (`RESIDUE.md`)
+- Name the nights a stopped loss-audit batch never reached, so a failing night hides none behind it.
+- Pin the delta GYRO and MAG frame arm with a known-answer test, so its deletion goes red.
+- Refuse a PPI frame that the device marked compressed, as the vendor SDK does, instead of reading it as beats.
+- Record the GATT table size beside the measured PS-FTP capability, so a partial table reads as partial.
+- Count the stall episodes and the journal-only rows on the stall sampler's shutdown line.
+- Name the loop thread on each stall row, and tally its innermost frame apart from the frames of idle threads.
+- Serve the radio that capture uses now on `/api/state`, and mark a pinned radio that the box does not list as absent.
+- CPAPDex keeps two absences visible (API sweep B12). (`RESIDUE.md`)
+- The docs-constants gate no longer reports a clean pass over something it did not examine (Shrike 567). (`RESIDUE.md`)
+- The ECGDex synthetic record now drops the P wave on a PVC and shrinks it on a PAC. (`RESIDUE.md`)
+- The Integrator keeps two absences visible (API sweep B11). (`RESIDUE.md`)
+- The integrator-contributions gate no longer reports a full pass over a corpus it did not fully read (Shrike 575). (`RESIDUE.md`)
+- The live-surface audit no longer reports a pass over a page it did not read (Shrike 576). (`RESIDUE.md`)
+- - Erase: a database delete that throws, or an absent `indexedDB`, now names each database as `unrequested`. (`RESIDUE.md`)
+- OxyDex attaches an acquisition-evidence envelope even when the batch carries no ring-clock sidecar. (`RESIDUE.md`)
+- PPGDex keeps three axis and span reads on the device clock (API sweep B10). (`RESIDUE.md`)
+- PPGDex keeps seven absences visible (API sweep B9). A refused PPI header now reaches the validation with its reason. (`RESIDUE.md`)
+- A stall row in a finished night no longer raises the alert "a finished night is held open". (`RESIDUE.md`)
+- CPAPDex comparator and trend block keep four absences visible (API sweep item 1104, F065-F068). (`RESIDUE.md`)
+- PPGDex cross-night stats and GlucoDex keep seven absences visible (API sweep item 1107, F087-F090 and F092-F094). (`RESIDUE.md`)
+- Cross-night engines keep four absences out of their numbers (API sweep items 1113 and 1116: F129, F130, F134, F152). (`RESIDUE.md`)
+- WXT-10: four instrument tools stop printing values that they did not measure (Shrike 769, 774, 778, 781). (`RESIDUE.md`)
+- WXT-19: eleven tools count and name the input that they did not read (Shrike 2127, 2140, 2129, 2176, 2190, 2204, 2202, 2158, 2199). (`RESIDUE.md`)
+- WXT-20: eight tools refuse or annotate an input that they did not measure (Shrike 1086, 1054, 1053, 1090). (`RESIDUE.md`)
+- WXT-9: five trio and census tools refuse what they cannot measure (Shrike 725, 730, 731, 747, 748). (`RESIDUE.md`)
+- `tools/assertion-strength.mjs` counts only model answers as judged (Shrike 2505 A1, A4). The default run asks no model, so it now prints "0 judged" and writes no ledger row. A `--resume --model` run asks again for an old UNJUDGED row. When the model gives no line for an assertion, the tool counts it as NO REPLY and does not record it as SKIP.
+- Stop box-sample from passing an unread trace or a radio count it never measured.
+- `capture-host/tools/backfill_arrival.py` reports a night path that is not a directory as `sidecars: null` with a `reason`, and the run exits 2 (Shrike 2584 A1). Before, a wrong path gave `sidecars: 0` and exit 0, the same record as a real night with no sidecar.
+- capture-host publishes a worn verdict for the Muse S Athena headband (board #16229, #16266). (`RESIDUE.md`)
+- Name each GlucoDex, ECGDex and CPAPDex file that could not be read, and refuse a foreign export in GlucoDex.
+- Read the raw feet for the raw leg of both mask bars.
+- - OxyDex: `desSev` divides by the measured SpO2 seconds, as `pred3p` does. A dropout no longer dilutes it (Shrike 1709 A2).
+- - CPAPDex: a session with no EVE lane now counts no events. Its `nEvents` reads null, not 0 (Shrike 1920 A1).
+- The "Forget me" button now reads each saved key back after it removes it. A key that a
+- Make the mutant-set and swallow tools refuse a run over no mutant name or no survivor.
+- Make two mutation tools refuse a run that read no diff, ranked nothing or compared nothing.
+- `nightcheck.py` names a journal, config or watchdog log that it could not read. Each check that needs that input reports NOT_RUN with the reason, not a PASS over an empty input.
+- Refuse a night journal with no row, and name a stream file of 0 bytes in the coverage verdict.
+- - NSRR adapter: `findSignal` tries an exact match of the normalised label first, then the substring match.
+- Name an OxyDex JSON file that does not parse or holds no night, even when another file loads.
+- Feed the pleth run sidecar only from a row that landed in the file.
+- Seed a resumed PPG grid from the last complete row, so a torn tail never restarts the sensor clock.
+- Name each PulseDex file that could not be read or loaded.
+- Judge the ring RTC drift inside the longest push-free run, and show an unread adapter presence as unread.
+- `seal_audit.py` keeps the stored seals of an audit directory that does not exist, and its verdict names that directory. `bytes_changed` reads null when a digest is absent.
+- Stop the seal audit from passing an unheld copy or unread keys, and refuse a lost signing key.
+- Make four capture-host shell scripts print a line when a step fails, not exit silently or claim success.
+- Four capture-host shell scripts pass shellcheck 0.12. In a pipe, grep now reads the whole input, so under pipefail the writer gets no SIGPIPE. The app sync copies with `cp -pR`.
+- Refuse an absent scan anchor at segment 0, and an ECG parity file with no ms step.
+- Write the status file in a thread, so a slow rename on a busy disk never holds the event loop.
+- Count what three tools could not read, and keep each share over one run set.
+- Exit 2 from three tools when a run decided nothing, never 0 or the FAIL code.
+- After the write, `verity_sdk_trial.py apply` reads the config and the backup back from disk and runs the parse proof again. On a problem it restores the config from the backup and refuses.
+- Make the capture watchdog hold its restart cap when a counter write fails, and log UNREAD when a helper fails.
+- Three analysis tools name the input that they did not read (WXT-23).
+- `o2ring-step-imbalance` no longer scores a dropped row as a counter step, and it names each exclusion by its cause. `tch-corpus.js` prices a mixed corpus in solved nights, refuses an absent solved flag, and counts an undated entry in no cohort.
+- Ten tools now give an honest exit code or a valid verdict object (WXT-18).
+
+---
+
 ## [3.11.0] — 2026-12-14
 
 ### Added
@@ -5811,7 +5924,8 @@ and establishes the release-governance layer over it.
 - **The shared test suite** (`Dex-Test-Suite.html` + `tests/dex-tests.js`) and the build/provenance
   manifests.
 
-[Unreleased]: https://github.com/Plantucha/Tepna/compare/v3.11.0...HEAD
+[Unreleased]: https://github.com/Plantucha/Tepna/compare/v3.11.1...HEAD
+[3.11.1]: https://github.com/Plantucha/Tepna/compare/v3.11.0...v3.11.1
 [3.11.0]: https://github.com/Plantucha/Tepna/compare/v3.10.0...v3.11.0
 [3.10.0]: https://github.com/Plantucha/Tepna/compare/v3.9.0...v3.10.0
 [3.9.0]: https://github.com/Plantucha/Tepna/compare/v3.8.0...v3.9.0
