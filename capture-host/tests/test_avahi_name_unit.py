@@ -127,7 +127,8 @@ def test_an_unread_name_is_unknown_not_a_mismatch(tmp_path):
 
 
 def test_a_dotted_hostname_is_cut_at_the_first_dot_as_avahi_cuts_it(tmp_path):
-    r, calls = _run(tmp_path, 's "vigil"', host="vigil.lan")
+    # Two dots (Tern HXT-29): a cut at the LAST dot gives "vigil.home", a mismatch that restarts avahi.
+    r, calls = _run(tmp_path, 's "vigil"', host="vigil.home.lan")
     assert r.returncode == 0, r.stderr
     assert "systemctl" not in calls
     assert "<4>" not in r.stdout

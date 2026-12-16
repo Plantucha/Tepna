@@ -134,6 +134,14 @@ def test_a_NON_FINITE_column_is_not_an_anchor():
     assert got["offset_sec"] == AHEAD_S, "a non-finite row reached the estimator"
 
 
+def test_anchor_rows_drops_a_non_finite_value_in_EITHER_column():
+    """Tern HXT-29: `analyze` drops a non-finite anchor too, so the median test above passes without
+    the device-column check here. `cpap_clock_companion` reads these rows directly, so pin the list."""
+    text = f"{HDR}\nw;100.0;iso;200.0;0\nw;101.0;iso;nan;0\nw;102.0;iso;inf;0\nw;nan;iso;203.0;0\nw;-inf;iso;204.0;0\n"
+    text += "w;105.0;iso;205.5;0"
+    assert A.anchor_rows(text) == [(100.0, 200.0), (105.0, 205.5)]
+
+
 # ── the provider, at the seam where the stream emits its envelope ───────────────────────────────
 
 

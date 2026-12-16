@@ -59,6 +59,36 @@ def test_disabled_is_a_noop(tmp_path):
     assert tasks == []
 
 
+def test_disabled_starts_nothing_even_with_credentials_present(tmp_path):
+    """Tern HXT-29: with no credentials the creds branch also returns None, so the test above passes
+    without the `enabled` gate. Here every seam would start a task, so only the gate can stop it."""
+    for cfg in ({}, {"as11_detector": {}}, {"as11_detector": {"enabled": False}}, {"as11_detector": None}):
+        tasks, creds_reads, started = [], [], []
+
+        def load_creds(p):
+            creds_reads.append(p)
+            return {"key": "k"}
+
+        def create_task(coro):
+            coro.close()
+            started.append(1)
+            return "TASK"
+
+        r = capture._maybe_start_as11_shadow(
+            cfg,
+            str(tmp_path / "cfg.yaml"),
+            str(tmp_path),
+            SimpleNamespace(_busy=False),
+            tasks,
+            load_creds=load_creds,
+            connect_factory=lambda: None,
+            create_task=create_task,
+        )
+        assert r is None and tasks == [] and started == [], cfg
+        assert creds_reads == [], cfg
+        assert not (tmp_path / "SESSIONDETECT.csv").exists(), cfg
+
+
 def test_enabled_but_no_creds_skips(tmp_path):
     tasks = []
     r = capture._maybe_start_as11_shadow(
