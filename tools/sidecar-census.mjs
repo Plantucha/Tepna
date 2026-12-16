@@ -241,7 +241,13 @@ export const REGISTRY = [
         onAbsent: 'an unreadable frame file is named and the others are still measured',
         test: 'capture-host/tests/test_loss_audit.py::test_ONE_unreadable_frame_file_is_NAMED_and_the_others_are_still_measured'
       },
-      { kind: 'tool', file: 'tools/o2ring-step-imbalance.mjs', anchor: 'function readSession(', onAbsent: 'reads only the files it lists; an unreadable file stops the run', test: null },
+      {
+        kind: 'tool',
+        file: 'tools/o2ring-step-imbalance.mjs',
+        anchor: 'export function sessionOf(',
+        onAbsent: 'reads only the files it lists; an unreadable file is counted and named, and an unreadable row is counted as dropped and breaks the step series',
+        test: null
+      },
       { kind: 'tool', file: 'tools/tch-third-corner.mjs', anchor: 'oxyframe', onAbsent: 'reads the file named by --oxyframe; an unreadable file stops the run', test: null }
     ]
   },

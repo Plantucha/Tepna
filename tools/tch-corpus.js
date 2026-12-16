@@ -67,7 +67,11 @@
    *        cohorts BOTH contribute solutions — an unsolved cohort cannot confound a median it never
    *        enters).
    * @returns { total, cohorts:{name→[night]}, uncohorted, solvedUncohorted, solvedByCohort,
-   *            hasSolvedInfo, homogeneous, dateConfounded, spans:{name→{first,last}} }
+   *            hasSolvedInfo, solvedUnknown, dateless, cohorted, homogeneous, dateConfounded,
+   *            spans:{name→{first,last}} }
+   *          `dateless` counts entries with no night date: they are in `total` and in no cohort.
+   *          `cohorted` counts the nights the split placed in a cohort.
+   *          `solvedUnknown` counts dated nights with no `solved` field.
    *          `null` when there is nothing to judge (empty input). A corpus whose every night is
    *          uncohorted is NOT null — it must reach corpusVerdict, which refuses it.
    */
@@ -79,13 +83,20 @@
     var uncohorted = 0;
     var solvedUncohorted = 0;
     var hasSolvedInfo = false;
+    var solvedUnknown = 0;
+    var dateless = 0;
+    var cohorted = 0;
     var any = false;
     var i, c, n;
     for (i = 0; i < nights.length; i++) {
       n = nights[i];
-      if (!n || !n.night) continue;
+      if (!n || !n.night) {
+        dateless++;
+        continue;
+      }
       any = true;
       if (n.solved !== undefined) hasSolvedInfo = true;
+      else solvedUnknown++;
       c = cohortOf(n.marker);
       if (c === null) {
         uncohorted++;
@@ -95,6 +106,7 @@
       if (c === 'post-host-axis') markersSeen++;
       if (!cohorts[c]) cohorts[c] = [];
       cohorts[c].push(n.night);
+      cohorted++;
       if (n.solved === true) solvedByCohort[c] = (solvedByCohort[c] || 0) + 1;
     }
     if (!any) return null;
@@ -134,6 +146,9 @@
       solvedUncohorted: solvedUncohorted,
       solvedByCohort: solvedByCohort,
       hasSolvedInfo: hasSolvedInfo,
+      solvedUnknown: hasSolvedInfo ? solvedUnknown : 0,
+      dateless: dateless,
+      cohorted: cohorted,
       homogeneous: names.length === 1,
       dateConfounded: confounded
     };
@@ -144,7 +159,7 @@
    * `homogeneous` is the only state that licenses the number.
    */
   function corpusVerdict(split) {
-    if (!split) return { state: 'empty', quotable: false, why: 'no nights' };
+    if (!split) return { state: 'empty', quotable: false, why: 'no nights were read' };
     var names = Object.keys(split.cohorts).sort();
     /* ── FAIL CLOSED ON EVERY SHAPE A BROKEN READER CAN PRODUCE ─────────────────────────────────
        A reader that silently stops populating markers must never yield a green verdict — that is a
@@ -164,10 +179,22 @@
         quotable: false,
         why: split.solvedUncohorted + ' solved night(s) carry no cohort — a solved night has a wearable export, so its marker was dropped by the reader, not absent from the data'
       };
+    /* WXT-12 (Shrike 840 S2): an ABSENT solved flag is not an unsolved night. When some nights carry the
+       flag and others do not, the contributing-cohort test below would read the silent nights as zero
+       solutions and could license a median over two versions. Refuse that shape. */
+    if (split.solvedUnknown > 0)
+      return {
+        state: 'unreadable',
+        quotable: false,
+        why: split.solvedUnknown + ' dated night(s) carry no solved flag while others carry one — an absent flag is not an unsolved night'
+      };
     if (!names.length) return { state: 'unreadable', quotable: false, why: 'no night carried any cohort evidence — indistinguishable from a reader that read none' };
     if (split.markersSeen === 0) return { state: 'unreadable', quotable: false, why: 'no night carried a producing-code marker — indistinguishable from a reader that read none' };
     var uncNote = split.uncohorted > 0 ? ' (' + split.uncohorted + ' night(s) without a wearable carry no cohort and are not old-code evidence)' : '';
-    if (split.homogeneous) return { state: 'homogeneous', quotable: true, why: 'all ' + (split.total - split.uncohorted) + ' cohorted night(s) from one producing code version' + uncNote };
+    /* WXT-12 (Shrike 840 S3): an entry with no night date is in `total` and in no cohort, so the count
+       of cohorted nights is `cohorted`, never `total - uncohorted`. The dateless entries are named. */
+    if (split.dateless > 0) uncNote += ' (' + split.dateless + ' entr(ies) carry no night date and are counted in no cohort)';
+    if (split.homogeneous) return { state: 'homogeneous', quotable: true, mixedDirectory: false, why: 'all ' + split.cohorted + ' cohorted night(s) from one producing code version' + uncNote };
     /* ── THE BANNER NEEDS TWO COHORTS IN THE MEDIAN, NOT TWO COHORTS IN THE DIRECTORY ───────────
        A mixed corpus is refused because the median moves with the mix — but a cohort whose nights
        never produced a solution contributes nothing to any median, so it cannot confound one. When
@@ -183,15 +210,20 @@
         for (var m = 0; m < names.length; m++) if (contributing.indexOf(names[m]) < 0) silent.push(names[m] + ' ' + split.cohorts[names[m]].length + ' night(s), none solved');
         var nSolved = contributing.length ? split.solvedByCohort[contributing[0]] : 0;
         if (!nSolved) return { state: 'unreadable', quotable: false, why: 'no cohorted night produced a solution — nothing to quote (' + silent.join(', ') + ')' };
+        /* WXT-12 (Shrike 840 F1): the SOLVED set is one version, the directory is not. `mixedDirectory`
+           carries that fact for a consumer that switches on `.state`. */
         return {
           state: 'homogeneous',
           quotable: true,
+          mixedDirectory: true,
           why: 'all ' + nSolved + ' solved night(s) from one producing code version (' + contributing[0] + '); non-contributing: ' + silent.join(', ') + uncNote
         };
       }
     }
+    /* WXT-12 (Shrike 840 S1): every median beside this line is taken over the SOLVED nights. When the
+       caller says which nights solved, each cohort prints that count beside its directory count. */
     var parts = [];
-    for (var i = 0; i < names.length; i++) parts.push(names[i] + ' ' + split.cohorts[names[i]].length);
+    for (var i = 0; i < names.length; i++) parts.push(names[i] + ' ' + split.cohorts[names[i]].length + solvedNote(split, names[i]));
     return {
       state: split.dateConfounded ? 'confounded' : 'mixed',
       quotable: false,
@@ -205,17 +237,23 @@
     };
   }
 
+  function solvedNote(split, name) {
+    return split.hasSolvedInfo ? ' (' + (split.solvedByCohort[name] || 0) + ' solved)' : ''; // absence-ok: the split counts every solved === true night, so a cohort with no key solved none
+  }
+
   /* The line itself. A mixed corpus still prints its median — hiding it would cost the diagnostic —
      but the verdict CLOSES the line, so a reader who stops early has still met it. */
   function corpusLine(split) {
     var v = corpusVerdict(split);
-    if (v.state === 'empty') return null;
+    /* WXT-12 (Shrike 840 F2): a reader that read no nights says so. Silence is not a verdict. */
+    if (v.state === 'empty') return '    ⌘ corpus: ⚠ EMPTY — ' + v.why + '; a median over no nights is not a measurement.';
     if (v.state === 'homogeneous') return '    ⌘ corpus: ' + v.why + ' — medians are corpus figures';
     if (v.state === 'unreadable') return '    ⌘ corpus: ⚠ UNREADABLE — ' + v.why + '\n      A median over this corpus is not a measurement until the marker is readable.';
     var names = Object.keys(split.cohorts).sort(),
       out = [],
       i;
-    for (i = 0; i < names.length; i++) out.push('      · ' + names[i] + ': ' + split.cohorts[names[i]].length + ' night(s), ' + split.spans[names[i]].first + ' … ' + split.spans[names[i]].last);
+    for (i = 0; i < names.length; i++)
+      out.push('      · ' + names[i] + ': ' + split.cohorts[names[i]].length + ' night(s)' + solvedNote(split, names[i]) + ', ' + split.spans[names[i]].first + ' … ' + split.spans[names[i]].last);
     return '    ⌘ corpus: ⚠ ' + v.state.toUpperCase() + ' — ' + v.why + '\n' + out.join('\n') + '\n      A median over this corpus is a statement about the MIX, not about the sensors.';
   }
 
