@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="dc1a83aa5e40" data-compute-hash="2da00d47d00b">
+<html lang="en" data-manifest-hash="9798c4c9c0c8" data-compute-hash="2da00d47d00b">
 <head>
 <!--
   OxyDex.src.html — Tepna
@@ -10,7 +10,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/7+7OJAiCWKfNlndCdkT0/ZsVkjUgC5j8abcIem5GGw=' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-0+DyqhV8+p3nxVPjyr3gZAPzMzpUFNzWQg9GzzC9qcg=' 'sha256-1i9TITHw/P7QFd/To3j1DpTHPgKyyK9bS+BNcL82DvA=' 'sha256-1uEIptYozYcFJB3f1qmZFGxPR1wXgT6Xj1PGcFNWCMk=' 'sha256-60R3fY/n8bVjVQTMtuswDKCHk9P5wYPkwUUsDeuNFxY=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-B4+TSPtldCcuKazr3rG84DwnG8eLYrgt476Lzo/CWnQ=' 'sha256-DB2rUHpYSL6pNpHZrFuoscRLgKmzumxswhKq6xlERwA=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-HrQIH8Dun7twG1QCPX+Qi+bC7Sc1rjzYyBeNQwXZIQQ=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Lw3hx8XH4ERubGcyW3RrHWvRoHSXf8qmD1zmFroSFh4=' 'sha256-O5205CFfBRzljLbhWsfNAdJUc45phcl8FzXUdZRBSmE=' 'sha256-TD1+Sgsuv4DYD4FapKAXlkrlvreuY+ZMQF4WrUucNo0=' 'sha256-TqKhBDSOa/Re2esbe/S4NDqDyNmkgiHDOd9pZ7ojb/o=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-eXotCo/mx8zeJj3Vtf19Fx0PDu7pZNvsRoPlwIOSwrE=' 'sha256-jfE1CrGX63nhiZ7VhJcMBPQa94yNNnheANJbSM8eLUA=' 'sha256-myKAorMEjU3reKGiR37Bw1XXL9TORRX2ro+hM/VAZVY=' 'sha256-oQiLC1wa+GtqAuVGvJtz16wTKv8iI2tIQvEUYhkAy08=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-skamLVQDgXyBbuhrrhxOwyP+P2j2av7+RNdu65Z3y2I=' 'sha256-vF+vpMQoNRQWcdgXhwbznCHKF3UqXw+Oqe5Ptn3xYb4=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ=' 'sha256-ysGc2bbueRVOq7XduxfOdvoQ/Wa+gwCixOamR3owFd4=' 'sha256-z9OjHF6Ppt7iIsMfxZSWc3WdPQ1vU4HezDbd1ODkkSM='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/7+7OJAiCWKfNlndCdkT0/ZsVkjUgC5j8abcIem5GGw=' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-0+DyqhV8+p3nxVPjyr3gZAPzMzpUFNzWQg9GzzC9qcg=' 'sha256-1i9TITHw/P7QFd/To3j1DpTHPgKyyK9bS+BNcL82DvA=' 'sha256-1uEIptYozYcFJB3f1qmZFGxPR1wXgT6Xj1PGcFNWCMk=' 'sha256-60R3fY/n8bVjVQTMtuswDKCHk9P5wYPkwUUsDeuNFxY=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-97Pku8JEr+/3MIPrcw4M9hW2vZhhRJ2KqMKUMhSC9tM=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-B4+TSPtldCcuKazr3rG84DwnG8eLYrgt476Lzo/CWnQ=' 'sha256-DB2rUHpYSL6pNpHZrFuoscRLgKmzumxswhKq6xlERwA=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Lw3hx8XH4ERubGcyW3RrHWvRoHSXf8qmD1zmFroSFh4=' 'sha256-O5205CFfBRzljLbhWsfNAdJUc45phcl8FzXUdZRBSmE=' 'sha256-TD1+Sgsuv4DYD4FapKAXlkrlvreuY+ZMQF4WrUucNo0=' 'sha256-TqKhBDSOa/Re2esbe/S4NDqDyNmkgiHDOd9pZ7ojb/o=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-eXotCo/mx8zeJj3Vtf19Fx0PDu7pZNvsRoPlwIOSwrE=' 'sha256-jfE1CrGX63nhiZ7VhJcMBPQa94yNNnheANJbSM8eLUA=' 'sha256-myKAorMEjU3reKGiR37Bw1XXL9TORRX2ro+hM/VAZVY=' 'sha256-oQiLC1wa+GtqAuVGvJtz16wTKv8iI2tIQvEUYhkAy08=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-skamLVQDgXyBbuhrrhxOwyP+P2j2av7+RNdu65Z3y2I=' 'sha256-vF+vpMQoNRQWcdgXhwbznCHKF3UqXw+Oqe5Ptn3xYb4=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ=' 'sha256-ysGc2bbueRVOq7XduxfOdvoQ/Wa+gwCixOamR3owFd4=' 'sha256-z9OjHF6Ppt7iIsMfxZSWc3WdPQ1vU4HezDbd1ODkkSM='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>OxyDex — Nocturnal Oximetry Analyzer · v3.11.0</title>
@@ -31400,7 +31400,18 @@ function oxyStageNetInner(n) {
   h += window.OxyDexStager.stageStripSvg(out.epochs, out.classes, 640, 56, 'built-in stage network strip');
   var firstReason = null;
   for (var i = 0; i < out.epochs.length && firstReason == null; i++) if (out.epochs[i].reason) firstReason = out.epochs[i].reason;
-  h += '<div class="cite-note">' + out.scored + ' of ' + out.nEpochs + ' epochs scored · ' + out.refused + ' refused' + (firstReason ? ' (' + escHTML(String(firstReason)) + ')' : '') + '</div>';
+  /* §🎫 — the tally counts epochs of the same series, so it carries the series badge (Shrike 927). */
+  h +=
+    '<div class="cite-note">' +
+    _oxyBadgeById('stageNet') +
+    out.scored +
+    ' of ' +
+    out.nEpochs +
+    ' epochs scored · ' +
+    out.refused +
+    ' refused' +
+    (firstReason ? ' (' + escHTML(String(firstReason)) + ')' : '') +
+    '</div>';
   h += '<div class="cite-note">' + (out.limits || []).map(escHTML).join(' ') + '</div>';
   return h;
 }
