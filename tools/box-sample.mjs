@@ -20,12 +20,14 @@
 //   node tools/box-sample.mjs --verdict .cache/box-sample.tsv [--json]   # what may this trace be spent on?
 //   node tools/box-sample.mjs --verdict-sample                    # the tepna.verdict/1 sample (corpus-free)
 //   node tools/box-sample.mjs --selftest
-import { execFileSync, execSync } from 'node:child_process';
+import { execFileSync, execSync, spawnSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 import fs from 'node:fs';
 import path from 'node:path';
+import os from 'node:os';
 import { isCliEntry } from './argv-guard.mjs';
 import { producedByOf } from './corpus-scope-core.mjs';
+import { exitFor } from './verdict-exit.mjs';
 
 // `hwm_kb` is APPENDED, never inserted: existing TSV column positions must not shift.
 export const FIELDS = ['cpu_pct', 'rss_kb', 'elapsed_s', 'hci0_le', 'hci1_le', 'hci2_le', 'load1', 'mem_used_mb', 'disk_pct', 'unit_active', 'hwm_kb'];
@@ -196,7 +198,16 @@ export function fromTsv(line) {
   return { ts: c[0], row };
 }
 
+/* One adapter's LE connection count, as a shell function the remote defines and calls.
+   Shrike 2339 A2: the count used to be `hcitool … 2>/dev/null | grep -c LE`. A pipeline reports the
+   exit of its LAST command, so a failed or absent hcitool fed grep no lines and grep printed 0: the
+   sampler wrote a measured zero for a radio it never read. Now the function prints a count only when
+   hcitool exited 0 AND printed its `Connections:` header (vigil, 2026-12-16: an invalid adapter exits
+   1 with `Invalid device`). Otherwise it prints nothing, the line is absent, and `parse` keeps null. */
+export const HCI_LE_FN = `hci_le() { o=$(hcitool -i "$1" con 2>/dev/null) || return 0; case "$o" in Connections:*) printf '%s\\n' "$o" | grep -c LE ;; esac; }`;
+
 export const REMOTE = (unit) => `
+${HCI_LE_FN}
 u=$(systemctl is-active ${unit} 2>/dev/null); l=$(systemctl show -p LoadState --value ${unit} 2>/dev/null)
 [ "$l" = loaded ] || u=unknown; echo "unit_active=\${u:-unknown}"
 p=$(systemctl show -p MainPID --value ${unit} 2>/dev/null)
@@ -207,7 +218,7 @@ if [ -n "$p" ] && [ "$p" != "0" ] && [ -d "/proc/$p" ]; then
 fi
 for i in 0 1 2; do
   if [ -d /sys/class/bluetooth/hci$i ]; then
-    echo "hci\${i}_le=$(hcitool -i hci$i con 2>/dev/null | grep -c LE)"
+    c=$(hci_le hci$i); [ -n "$c" ] && echo "hci\${i}_le=$c"
   fi
 done
 echo "load1=$(cut -d' ' -f1 /proc/loadavg 2>/dev/null)"
@@ -355,6 +366,56 @@ function selftest() {
   );
   ok('29 PLANT population is an EQUALITY (checked + excluded = eligible)', vs.population.checked + vs.population.excluded === vs.population.eligible);
 
+  /* ── Shrike 2383 A4: a bare `--verdict` refuses; it never falls through to live sampling ── */
+  ok('30 PLANT a bare --verdict refuses', verdictArg(['node', 'b', '--verdict']).refusal !== null);
+  ok('30b PLANT --verdict followed by another flag refuses', verdictArg(['node', 'b', '--verdict', '--json']).refusal !== null);
+  ok('30c an empty --verdict value refuses', verdictArg(['node', 'b', '--verdict', '']).refusal !== null);
+  ok('30d a --verdict path is read', verdictArg(['node', 'b', '--verdict', 't.tsv', '--json']).path === 't.tsv');
+  ok('30e no --verdict asks for no trace', verdictArg(['node', 'b', '--host', 'h']).asked === false);
+
+  /* ── Shrike 2383 A3: the text and --json paths share one exit code ── */
+  ok('31 PLANT an empty trace exits 2', verdictRunExit([]) === 2);
+  ok('31b PLANT an all-null trace exits 2', verdictRunExit(noEl) === 2);
+  ok('31c a ten-minute trace (UNDERPOWERED) exits 2, as the text path refuses it', verdictRunExit(tenMin) === 2);
+  ok('31d a restart inside the trace exits 2', verdictRunExit(restarted) === 2);
+  ok('31e a lower-bound trace (SHORTFALL) exits 0', verdictRunExit(past) === 0);
+  ok('31f a saturated trace (PASS) exits 0', verdictRunExit(past.concat([mk(7200, 778000)])) === 0);
+
+  /* The two call sites, run as a caller runs them: a helper's leg does not pin the line that calls it. */
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'box-sample-'));
+  try {
+    const self = import.meta.filename;
+    const run = (...a) => spawnSync(process.execPath, [self, ...a], { encoding: 'utf8', timeout: 20000 });
+    const empty = path.join(tmp, 'empty.tsv');
+    fs.writeFileSync(empty, ['ts', ...FIELDS].join('\t') + '\n');
+    const rj = run('--verdict', empty, '--json');
+    ok('32 PLANT an empty trace under --json exits 2', rj.status === 2, `status ${rj.status}`);
+    const rt = run('--verdict', empty);
+    ok('32b …and under the text path exits 2', rt.status === 2, `status ${rt.status}`);
+    const rb = run('--verdict', '--json');
+    ok('32c PLANT --verdict with no path exits 2 and samples nothing', rb.status === 2 && !/tier: ssh/.test(rb.stdout), `status ${rb.status}`);
+    const ra = run('--verdict', path.join(tmp, 'absent.tsv'));
+    ok('32d an absent trace file is a named refusal, exit 2', ra.status === 2 && /cannot read the trace/.test(ra.stderr), `status ${ra.status}`);
+
+    /* ── Shrike 2339 A2: a failed radio query prints no count, so the column stays null ── */
+    const grepBin = ['/usr/bin/grep', '/bin/grep'].find((g) => fs.existsSync(g));
+    const radio = (body) => {
+      const dir = fs.mkdtempSync(path.join(tmp, 'bin-'));
+      fs.symlinkSync(grepBin, path.join(dir, 'grep'));
+      if (body !== null) fs.writeFileSync(path.join(dir, 'hcitool'), `#!/bin/sh\n${body}\n`, { mode: 0o755 });
+      return spawnSync('/bin/sh', ['-c', `${HCI_LE_FN}\nhci_le hci0`], { encoding: 'utf8', env: { PATH: dir }, timeout: 10000 }).stdout;
+    };
+    ok('33 PLANT a failed hcitool prints no count', radio("echo 'Invalid device: No such device' >&2; exit 1") === '', JSON.stringify(radio('exit 1')));
+    ok('33b PLANT an absent hcitool prints no count', radio(null) === '');
+    ok('33c output with no Connections: header prints no count', radio("echo 'Device is not available'") === '');
+    // hcitool prints its header BEFORE it reads the connection list, so a list read that fails exits 1 after it.
+    ok('33f PLANT a header followed by exit 1 prints no count', radio("echo 'Connections:'; echo 'Cannot get connection list' >&2; exit 1") === '');
+    ok('33d a radio with no connection reports a measured 0', radio("echo 'Connections:'") === '0\n');
+    ok('33e two LE links count 2', radio("printf 'Connections:\\n\\t< LE AA:BB handle 64\\n\\t< LE AA:CC handle 65\\n'") === '2\n');
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+
   // Phrased for tools/selftest-all.mjs's summary parser, which reads an assertion COUNT so a
   // suite silently shrinking from 14 to 3 stays visible. A green run with no parseable count
   // is reported as unreadable, not as a pass.
@@ -375,6 +436,29 @@ function gitCommit() {
   } catch {
     return null; // \u00a7\u2205: not in a git tree is an ABSENCE, and the verdict says so in commitReason
   }
+}
+
+/* `--verdict`'s value, or the refusal a malformed one earns. PURE.
+   Shrike 2383 A4: `arg` returns its default when the value is absent, so a bare `--verdict` read as
+   "no verdict asked" and the run fell through to LIVE ssh sampling against the default host. A flag
+   that is present asks for a trace; a value that is absent, empty or another flag is a refusal. */
+export function verdictArg(argv) {
+  const i = argv.indexOf('--verdict');
+  if (i < 0) return { asked: false, path: null, refusal: null };
+  const v = argv[i + 1];
+  if (typeof v !== 'string' || v === '' || v.startsWith('--')) return { asked: true, path: null, refusal: '--verdict needs a trace path, and none followed it' };
+  return { asked: true, path: v, refusal: null };
+}
+
+/* The exit code of a `--verdict` read, ONE function for the text path and the `--json` path.
+   Shrike 2383 A3: the `--json` branch exited 0 on every status, so an empty or all-null trace printed
+   UNKNOWN and exited 0 while the text branch refused it with 2. `exitFor` (tools/verdict-exit.mjs)
+   gives UNKNOWN its 2. UNDERPOWERED is the one status this tool raises past `exitFor`'s default: it is
+   `peakClaim`'s 'none', a REFUSAL (a trace short of the onset cannot tell "no transient" from "not
+   yet"), and the text branch has exited 2 on it since the claim existed. PURE. */
+export function verdictRunExit(rows) {
+  const c = peakClaim(rows);
+  return c.claim === 'none' ? 2 : exitFor(peakVerdict(rows).status);
 }
 
 function arg(name, dflt) {
@@ -413,10 +497,22 @@ async function main() {
     console.log(JSON.stringify(peakVerdict(sampleTrace(), { path: '<sample>', commit: gitCommit() }), null, 2));
     process.exit(0);
   }
-  const vPath = arg('verdict', null);
-  if (vPath) {
-    const rows = fs
-      .readFileSync(path.resolve(vPath), 'utf8')
+  const va = verdictArg(process.argv);
+  if (va.refusal) {
+    console.error(`box-sample: \u2717 REFUSED \u2014 ${va.refusal}`);
+    process.exit(2);
+  }
+  const vPath = va.path;
+  if (va.asked) {
+    let text;
+    try {
+      text = fs.readFileSync(path.resolve(vPath), 'utf8');
+    } catch (e) {
+      // Shrike 2383 A2: an unreadable trace was an uncaught throw (exit 1). It is input the run could not read.
+      console.error(`box-sample: \u2717 REFUSED \u2014 cannot read the trace ${vPath}: ${e.code || e.message}`);
+      process.exit(2);
+    }
+    const rows = text
       .trim()
       .split('\n')
       .filter((l) => l && !l.startsWith('ts\t'))
@@ -425,13 +521,13 @@ async function main() {
       .map((x) => x.row);
     if (process.argv.includes('--json')) {
       console.log(JSON.stringify(peakVerdict(rows, { path: vPath, commit: gitCommit() }), null, 2));
-      process.exit(0);
+      process.exit(verdictRunExit(rows));
     }
     const c = peakClaim(rows);
     const mb = (kb) => (kb === null ? 'null' : `${Math.round(kb / 1024)} MB`);
     console.log(`${vPath}: ${rows.length} row(s) \u00b7 elapsed ${c.span.fromS ?? 'null'}\u2013${c.span.toS ?? 'null'} s \u00b7 peak ${mb(c.peakKb)} (n=${c.nPeak})`);
     console.log(c.claim === 'none' ? `  \u2717 REFUSED \u2014 ${c.reason}` : `  claim: ${c.claim} \u2014 ${c.reason}`);
-    process.exit(c.claim === 'none' ? 2 : 0);
+    process.exit(verdictRunExit(rows));
   }
   const host = arg('host', 'vigil@192.168.0.41');
   const unit = arg('unit', 'tepna-capture');
