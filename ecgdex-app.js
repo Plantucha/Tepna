@@ -1379,6 +1379,8 @@ self.onmessage = async (e) => {
         why.className = 'sl-pct';
         why.textContent = ' · the network scored no stage here';
         chip.append(dot, 'Unstaged ', amt, why);
+        /* §🎫 — the chip carries its badge, after the dot, as its siblings do (Shrike 922). */
+        dot.insertAdjacentHTML('afterend', evBadge('unstagedMin'));
         $('sleepStats').append(chip);
       }
       $('hypnoCard').style.display = 'block';
