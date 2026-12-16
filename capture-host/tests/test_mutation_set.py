@@ -266,3 +266,40 @@ def test_two_moved_modules_are_enumerated_comma_separated() -> None:
     after = _art("3.8.1", {"a.py": ["m2"], "b.py": ["m2"]})
     obj = MS.verdict_object(MS.compare_sets(before, after), commit=SHA)
     assert obj["reason"] == "2 module(s) generate a different named mutant set: a.py, b.py"
+
+
+# ── a population of empty lists examined nothing ────────────────────────────────────────────────────
+def test_shared_modules_that_name_no_mutant_examined_nothing() -> None:
+    """`checked` counted modules, so two sides of empty lists read PASS over no mutant name."""
+    report = MS.compare_sets(_art("3.8.0", {"a.py": [], "b.py": []}), _art("3.8.1", {"a.py": [], "b.py": []}))
+    assert report["empty"] == ["a.py", "b.py"]
+    obj = MS.verdict_object(report, commit=SHA)
+    assert obj["status"] == "NOT_RUN"
+    assert obj["reason"] == "the 2 shared module(s) name no mutant on either side, so nothing was examined"
+    assert obj["result"] is None
+    assert obj["population"] == {"checked": 0, "eligible": 2, "excluded": 2}
+    VD.validate(obj)
+
+
+def test_an_empty_module_beside_a_named_one_is_excluded_and_the_rest_still_passes() -> None:
+    report = MS.compare_sets(_art("3.8.0", {"a.py": ["m1"], "b.py": []}), _art("3.8.1", {"a.py": ["m1"], "b.py": []}))
+    obj = MS.verdict_object(report, commit=SHA)
+    assert obj["status"] == "PASS"
+    assert obj["population"] == {"checked": 1, "eligible": 2, "excluded": 1}
+    VD.validate(obj)
+
+
+def test_a_module_empty_on_one_side_only_is_examined_and_moved() -> None:
+    report = MS.compare_sets(_art("3.8.0", {"a.py": []}), _art("3.8.1", {"a.py": ["m1"]}))
+    assert report["empty"] == []
+    obj = MS.verdict_object(report, commit=SHA)
+    assert obj["status"] == "FAIL"
+    assert obj["population"] == {"checked": 1, "eligible": 1, "excluded": 0}
+
+
+def test_write_refusal_refuses_no_module_and_no_name() -> None:
+    assert MS.write_refusal({}) == "enumerated no module, so the artifact would name no mutant"
+    assert MS.write_refusal({"a.py": [], "b.py": []}) == (
+        "the 2 module(s) enumerated name no mutant, so the artifact would examine nothing"
+    )
+    assert MS.write_refusal({"a.py": [], "b.py": ["m1"]}) is None
