@@ -15,9 +15,10 @@ question: does every seal still hold the bytes that were verified?
     `unseal.verdict` with the card key its header names and the box key's fingerprint as the pin. The
     reader names the refusal kind (`manifest`, `oxum`, `revision`, …). A copy in an archive directory is
     held against the OUTBOX seal of the same name: its hash is the reference, and the outbox revision is
-    the `known_revision`, so a stale copy is refused as `revision`. An archive copy whose name the
-    outbox no longer holds has no revision floor, so a reader PASS on it reads `unreferenced` (not
-    judged): a stale copy cannot be told from a current one.
+    the `known_revision`, so a stale copy is refused as `revision`. An archive copy with no outbox
+    revision to hold it against has no revision floor: the outbox no longer holds the name, or holds it
+    with no readable write-time record. A reader PASS on it reads `unreferenced` (not judged): a stale
+    copy cannot be told from a current one.
   · ONE PAIR OF BYTES. The seal is hashed again after the reader. A digest that moved means the hash
     and the verdict judged different bytes, so the entry reads `unknown`, never `verified`.
   · REPORTS ONLY ON STATE CHANGE. The state of every seal is kept in `<root>/seal-audit/state.json`. A
@@ -118,8 +119,8 @@ def audit_one(
 ) -> dict:
     """One seal's state: `verified` (by `hash` or by `unseal`) · `refused` with the reader's kind ·
     `unverifiable` (its keyId is not in the store) · `unreadable` · `unknown` (the reader crashed, or
-    the bytes moved under the reader) · `unreferenced` (a reader PASS with no outbox seal to hold the
-    copy's revision against: `referenced=False`)."""
+    the bytes moved under the reader) · `unreferenced` (a reader PASS with no outbox revision to hold
+    the copy against: `referenced=False`)."""
     import sealbox
     import unseal
 
@@ -151,7 +152,7 @@ def audit_one(
         if moved:
             return {**entry, "state": "unknown", "how": None, "reason": "the bytes changed during the audit"}
     if v["status"] == "PASS" and not referenced:
-        why = "no outbox seal of this name holds its revision, so a stale copy cannot be told from a current one"
+        why = "no readable outbox record of this name holds its revision, so a stale copy cannot be told from a current one"
         return {**entry, "state": "unreferenced", "how": "unseal", "reason": why}
     if v["status"] == "PASS":
         return {**entry, "state": "verified", "how": "unseal"}
@@ -185,7 +186,10 @@ def audit(outbox: str, archive_dirs: list[str], *, key_dir: str) -> tuple[dict, 
         for p in seal_files(d):
             name = os.path.basename(p)
             sha, rev = refs.get(name, (None, None))
-            states[p] = audit_one(p, ref_sha=sha, known_revision=rev, store=store, pin=pin, referenced=name in refs)
+            # REFERENCED MEANS A REVISION TO HOLD THE COPY AGAINST, not a name match. An outbox seal whose
+            # write-time record is unreadable gives (None, None), and a reader PASS there cannot tell a
+            # stale copy from a current one (Shrike 1080 row 2), so it reads `unreferenced`.
+            states[p] = audit_one(p, ref_sha=sha, known_revision=rev, store=store, pin=pin, referenced=rev is not None)
     return states, None
 
 
@@ -371,6 +375,11 @@ def main(argv: list[str]) -> int:
         if obj is None:
             print("seal-audit: OFF — seal.enabled is false; nothing audited")
             return 0
+        if obj["status"] == "NOT_RUN":
+            # A RUN THAT COULD NOT READ THE KEYS EXAMINED NOTHING (Shrike 1080 row 4). It printed nothing and
+            # exited 0, which a timer reads as a quiet night. It now says why and exits 2: it could not look.
+            print(f"seal-audit: NOT_RUN — {obj['reason']}")
+            return 2
         for c in moved:  # stdout is the journal: one line per change, and nothing on a quiet night
             print("seal-audit: " + json.dumps(c, sort_keys=True))
         if moved:
