@@ -45,6 +45,8 @@ import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 import { isCliEntry } from './argv-guard.mjs';
+import { producedByOf } from './corpus-scope-core.mjs';
+import { exitFor } from './verdict-exit.mjs';
 
 const Verdict = createRequire(import.meta.url)('../verdict.js');
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -273,6 +275,12 @@ function gitCommit() {
   }
 }
 
+/* WXT-18 (Shrike 2357 A2): a null commit carries its reason, or `verdict.js` rejects the object. The
+   one resolver in `corpus-scope-core.mjs` reads the tree for that reason. */
+function provenanceOf(commit) {
+  return producedByOf('tools/brief-gaps.mjs', commit);
+}
+
 function statusLine(text) {
   const m = (text || '').split('\n').find((l) => l.startsWith('**Status:**'));
   return m ? m.replace(/\s+/g, ' ').slice(0, 150) : '(no status line)';
@@ -362,12 +370,13 @@ async function main() {
         : status === 'UNKNOWN'
           ? 'no held-out hand-marked pairs, so recall is undefined — nothing was measured'
           : `recall within the top ${(TOP_SHARE * 100).toFixed(0)}% on the held-out half is ${heldShare.toFixed(3)}, under the pre-stated ${RECALL_FLOOR}`,
-    producedBy: { tool: 'tools/brief-gaps.mjs', commit: gitCommit() }
+    producedBy: provenanceOf(gitCommit())
   });
 
+  /* WXT-18 (Shrike 2357 A1): the exit is the status's own code. UNKNOWN measured nothing, so it earns 2. */
   if (argv.includes('--json')) {
     console.log(JSON.stringify(v));
-    process.exit(0);
+    process.exit(exitFor(v.status));
   }
   console.log(JSON.stringify(v));
   console.log('');
@@ -388,7 +397,7 @@ async function main() {
     console.log(`          B: ${statusLine(tb)}`);
   }
   if (gaps.length > 40) console.log(`\n  … and ${gaps.length - 40} more in the reading list below the first 40`);
-  process.exit(0);
+  process.exit(exitFor(v.status));
 }
 
 if (process.argv.includes('--verdict-sample') && isCliEntry(import.meta.url)) {
@@ -401,7 +410,7 @@ if (process.argv.includes('--verdict-sample') && isCliEntry(import.meta.url)) {
     result: null,
     evidence: ['tools/brief-gaps.mjs'],
     reason: 'sample only — this invocation read no index and compared no briefs',
-    producedBy: { tool: 'tools/brief-gaps.mjs', commit: gitCommit() }
+    producedBy: provenanceOf(gitCommit())
   });
   console.log(JSON.stringify(v, null, 2));
   process.exit(0);
@@ -520,6 +529,22 @@ if (process.argv.includes('--selftest') && isCliEntry(import.meta.url)) {
   ck('the criterion is a SHARE of the pair space, not a fixed k', TOP_SHARE, 0.01);
   /* The share must be computed FROM the space — the v1 defect was a k chosen without it. */
   ck('top 1% of 544 briefs is 1,477 pairs, not 50', Math.round(((544 * 543) / 2) * TOP_SHARE), 1477);
+
+  const pNull = provenanceOf(null);
+  ck('a null commit is resolved from the tree, or it carries a reason (Shrike 2357 A2)', pNull.commit ? true : typeof pNull.commitReason === 'string' && pNull.commitReason.length > 0, true);
+  ck('…and a real commit is kept as stated', provenanceOf('abc1234'), { tool: 'tools/brief-gaps.mjs', commit: 'abc1234' });
+  const vNull = Verdict.make({
+    gate: 'brief-gaps',
+    scope: 'internal',
+    status: 'NOT_RUN',
+    population: { checked: 0, eligible: 0, excluded: 0 },
+    criterion: { name: 'recall_within_top_1pct_on_held_out_supersession_pairs', threshold: RECALL_FLOOR, unit: 'fraction', direction: 'gte' },
+    result: null,
+    evidence: ['tools/brief-gaps.mjs'],
+    reason: 'selftest',
+    producedBy: provenanceOf(null)
+  });
+  ck('…so a verdict over a silent git child validates', Verdict.validate(vNull).errors, []);
 
   console.log(bad ? `  ✗ ${bad} of ${ran} selftests failed` : `  all ${ran} selftests passed`);
   process.exit(bad ? 1 : 0);

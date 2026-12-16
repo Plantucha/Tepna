@@ -60,6 +60,7 @@ import { fileURLToPath } from 'node:url';
 import { createContext, runInContext } from 'node:vm';
 import { isCliEntry, refuseUnknownArgvOrExit } from './argv-guard.mjs';
 import { judgeRootOrDie } from './write-root.mjs';
+import { producedByOf } from './corpus-scope-core.mjs';
 
 const Verdict = createRequire(import.meta.url)('../verdict.js');
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -251,7 +252,13 @@ export function judge(oldArm, newArm, diff) {
   return { invariants, violations, undeterminable, checked, reported, status, reason };
 }
 
-export function verdictFor(j, diff, evidence) {
+/* WXT-18 (Shrike 2367 A2): a null commit carries its reason, or `verdict.js` rejects the object. The
+   one resolver in `corpus-scope-core.mjs` reads the tree for that reason. */
+function provenance(c) {
+  return producedByOf('tools/robustness-rerun-ab.mjs', c);
+}
+
+export function verdictFor(j, diff, evidence, { commitOf = commit } = {}) {
   return Verdict.make({
     gate: GATE,
     status: j.status,
@@ -276,7 +283,7 @@ export function verdictFor(j, diff, evidence) {
     },
     evidence,
     reason: j.reason,
-    producedBy: { tool: 'tools/robustness-rerun-ab.mjs', commit: commit() }
+    producedBy: provenance(commitOf() || null)
   });
 }
 
@@ -386,6 +393,10 @@ if (DIRECT && process.argv.includes('--selftest')) {
   const v = verdictFor(good, diffOf(), ['x']);
   ck('the verdict validates', Verdict.validate(v).ok, true);
   ck('…with no error', Verdict.validate(v).errors, []);
+  const vNull = verdictFor(good, diffOf(), ['x'], { commitOf: () => null });
+  ck('🔴 a verdict over a silent git child still validates', Verdict.validate(vNull).errors, []);
+  ck('…and a stated commit reaches the verdict unchanged', verdictFor(good, diffOf(), ['x'], { commitOf: () => 'abc1234' }).producedBy, { tool: 'tools/robustness-rerun-ab.mjs', commit: 'abc1234' });
+  ck('…because its null commit is resolved from the tree, or names the reason', vNull.producedBy.commit ? true : typeof vNull.producedBy.commitReason === 'string', true);
   ck('\u2026carries the pre-stated criterion', [v.criterion.name, v.criterion.threshold, v.criterion.direction], ['invariant_violations', 0, 'lte']);
   ck('\u2026and its population adds up', v.population.checked + v.population.excluded, v.population.eligible);
   const vf = verdictFor(cMoved, diffOf(), ['x']);

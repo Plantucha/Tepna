@@ -58,6 +58,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { isCliEntry, refuseUnknownArgvOrExit } from './argv-guard.mjs';
 import { boundedChild } from './child-bound.mjs';
+import { exitFor } from './verdict-exit.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const CORPUS = process.env.TEPNA_BOARD_CORPUS || path.join(homedir(), '.local/share/tepna/board-corpus');
@@ -214,6 +215,18 @@ export function shareVerdict(rows, { corpusPresent = true, commit = null, commit
       reason: `the board takes ${worst.board} of ${worst.slots} top hits for "${worst.q}", over the stated bound of ${MAX_SHARE} — the cap the owner deferred is now owed`
     };
   }
+  /* WXT-18 (Shrike 2382 A4): an unreadable query was not examined, so a clean sheet over the others is a
+     SHORTFALL that names the count and the first reason. It is never a PASS. */
+  if (unreadable.length) {
+    const firstWhy = (unreadable.find((r) => r.note) || {}).note || null;
+    return {
+      ...base,
+      status: 'SHORTFALL',
+      population,
+      result,
+      reason: `${unreadable.length} of ${rows.length} query(s) did not run, so the share covers ${measured.length} query(s) only${firstWhy ? ` — first: ${firstWhy}` : ''}`
+    };
+  }
   return { ...base, status: 'PASS', population, result, reason: null };
 }
 
@@ -253,6 +266,12 @@ export function survey(arms, run = runQuery) {
       rows.push(readingFor(q, arm, wrapped ? got.hits : got, wrapped ? got.note : null));
     }
   return rows;
+}
+
+/* WXT-18 (Shrike 2382 A3, A4): NOT_RUN here means that no query returned a hit list, so the run could
+   not look and earns 2. */
+export function exitOf(v) {
+  return exitFor(v.status, { couldNotLook: true });
 }
 
 function headCommit() {
@@ -407,17 +426,29 @@ if (isCliEntry(import.meta.url)) {
       shareVerdict([readingFor('x', 'repo', null, WHY)], {}).reason.includes('TIMED OUT after 120s'),
       shareVerdict([readingFor('x', 'repo', null, WHY)], {}).reason
     );
+    ok(
+      '🔴 A CLEAN SHEET OVER AN UNREADABLE QUERY IS A SHORTFALL, never a PASS (Shrike 2382 A4)',
+      vWhy.status === 'SHORTFALL' && /^1 of 2 /.test(vWhy.reason || '') && vWhy.reason.includes('TIMED OUT'),
+      `${vWhy.status}: ${vWhy.reason}`
+    );
+    ok('…and that SHORTFALL validates', V.validate(vWhy).ok, V.validate(vWhy).errors.join(' | '));
+    ok('an all-unreadable survey exits 2, because it could not look', exitOf(shareVerdict([readingFor('x', 'repo', null, WHY)], {})) === 2);
+    ok('…while a FAIL exits 1 and a PASS exits 0', exitOf({ status: 'FAIL' }) === 1 && exitOf(vClean) === 0);
 
     console.log(fails.length ? `board-share selftest: ${fails.length} FAILED of ${ran}\n  ${fails.join('\n  ')}` : `all ${ran} selftests passed`);
     process.exit(fails.length ? 1 : 0);
   }
 
   const armArg = argv.includes('--arm') ? argv[argv.indexOf('--arm') + 1] : null;
+  if (armArg && !Object.hasOwn(QUERIES, armArg)) {
+    console.error(`board-share: REFUSING — no query arm \`${armArg}\`; the arms are ${Object.keys(QUERIES).join(', ')}`);
+    process.exit(2);
+  }
   const arms = armArg ? [armArg] : Object.keys(QUERIES);
   const corpusPresent = existsSync(CORPUS);
   const rows = corpusPresent ? survey(arms) : [];
   const v = shareVerdict(corpusPresent ? rows : [], { corpusPresent, commit: headCommit() });
   if (argv.includes('--json')) console.log(JSON.stringify(v));
   else report(rows, v);
-  process.exit(v.status === 'FAIL' ? 1 : 0);
+  process.exit(exitOf(v));
 }

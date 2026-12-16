@@ -58,6 +58,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { refuseUnknownArgvOrExit, isCliEntry } from './argv-guard.mjs';
 import { makeVerdict } from './verdict-emit.mjs';
+import { exitFor } from './verdict-exit.mjs';
 
 /* Own location, never the caller's cwd — the PR #686 invariant: a tool that reads repo code must
    derive its root from itself, or running it in a worktree measures a different tree. */
@@ -272,6 +273,17 @@ export function surveyVerdict(rows, { bar = SWALLOW_BAR, commit } = {}) {
   });
 }
 
+/* WXT-18 (Shrike 2378 A2): the summary reads a null result as n/a, so a NOT_RUN prints its reason
+   instead of a crash on `result.tally`. */
+export function summaryLines(verdict, probed) {
+  const r = verdict.result;
+  return [
+    `\n--- ${probed} probed: ${JSON.stringify(r ? r.tally : {})}`,
+    `--- ${verdict.status}: swallows ${r ? r.swallows : 'n/a'} against a bar of ${SWALLOW_BAR}${verdict.reason ? ` — ${verdict.reason}` : ''}`,
+    '--- a REFUSES row means the tool adopted tools/argv-guard.mjs; an IGNORES row is the backlog.'
+  ];
+}
+
 /* ── planted truth ─────────────────────────────────────────────────────────────────────────────── */
 function selftest() {
   let bad = 0;
@@ -376,6 +388,12 @@ function selftest() {
   );
   ok('a moved tree ⇒ UNKNOWN, not a result', surveyVerdict([{ verdict: 'IGNORES', treeMoved: true, tool: 't' }], {}).status === 'UNKNOWN');
   ok('nothing probed ⇒ NOT_RUN', surveyVerdict([], {}).status === 'NOT_RUN');
+  const emptyLines = summaryLines(surveyVerdict([], {}), 0);
+  ok(
+    '🔴 an empty survey prints its NOT_RUN reason, never a crash on a null result',
+    emptyLines[1].includes('NOT_RUN') && emptyLines[1].includes('n/a') && emptyLines[1].includes('no tool was probed'),
+    emptyLines[1]
+  );
 
   console.log(`\n${bad ? `✗ ${bad} of ${ran} failed` : `✓ all ${ran} selftests passed`}`);
   return bad ? 1 : 0;
@@ -412,10 +430,8 @@ if (IS_MAIN) {
   if (flag('--json')) {
     console.log(JSON.stringify({ verdict, rows }, null, 1));
   } else {
-    const tally = verdict.result.tally;
-    console.log(`\n--- ${rows.length} probed: ${JSON.stringify(tally)}`);
-    console.log(`--- ${verdict.status}: swallows ${verdict.result.swallows} against a bar of ${SWALLOW_BAR}${verdict.reason ? ` — ${verdict.reason}` : ''}`);
-    console.log('--- a REFUSES row means the tool adopted tools/argv-guard.mjs; an IGNORES row is the backlog.');
+    for (const l of summaryLines(verdict, rows.length)) console.log(l);
   }
-  process.exit(verdict.status === 'FAIL' ? 1 : 0);
+  /* NOT_RUN means that no tool was probed, so the run could not look and earns 2. */
+  process.exit(exitFor(verdict.status, { couldNotLook: true }));
 }

@@ -36,6 +36,7 @@ import { readFileSync, writeFileSync, existsSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { makeVerdict } from './verdict-emit.mjs';
 import { refuseUnknownArgvOrExit, isCliEntry } from './argv-guard.mjs';
+import { exitFor } from './verdict-exit.mjs';
 
 const TOOL = 'tools/withdraw-fragment-verdict.mjs';
 
@@ -95,6 +96,23 @@ export function plan(root, keepNight, fragmentNight, { read = readFileSync, ls =
   return { ok: true, fragDir, keepDir, items };
 }
 
+const CRITERION = { name: 'fragment_verdicts_withdrawn_with_a_reason', threshold: 0, unit: 'verdicts left unrecorded', direction: 'eq' };
+
+/* WXT-18 (Shrike 2373 A1): a refused invocation examined nothing, so `--json` prints a NOT_RUN object
+   that names the reason. Before, it printed `undefined`. */
+export function refusal(reason) {
+  return makeVerdict({
+    gate: 'fragment-verdict-withdrawal',
+    status: 'NOT_RUN',
+    population: { checked: 0, eligible: 0, excluded: 0 },
+    criterion: { ...CRITERION },
+    result: null,
+    evidence: [TOOL],
+    reason,
+    tool: TOOL
+  });
+}
+
 export function run(argv, io = {}) {
   const read = io.read || readFileSync;
   const write = io.write || writeFileSync;
@@ -138,7 +156,7 @@ export function run(argv, io = {}) {
          that claims to have measured something. PASS stays for a criterion that was actually met. */
       status: apply ? (written.length ? 'PASS' : 'NOT_APPLICABLE') : 'NOT_RUN',
       population: apply ? { checked: written.length, eligible: p.items.length, excluded: skipped.length } : { checked: 0, eligible: p.items.length, excluded: p.items.length },
-      criterion: { name: 'fragment_verdicts_withdrawn_with_a_reason', threshold: 0, unit: 'verdicts left unrecorded', direction: 'eq' },
+      criterion: { ...CRITERION },
       /* …and the same rule binds NOT_APPLICABLE: "the criterion does not bind, so no result exists".
          A second --apply over an already-withdrawn folder measures nothing either, so only the PASS
          case carries a result. The schema is stricter than I assumed TWICE here, both times in the
@@ -235,6 +253,9 @@ export function selftest() {
   const vs = verdictSample();
   eq('the verdict sample is a tepna.verdict/1 for this gate', [vs.schema, vs.gate], ['tepna.verdict/1', 'fragment-verdict-withdrawal']);
   eq('…and is a dry run, so it claims nothing it did not do', [vs.status, vs.result], ['NOT_RUN', null]);
+  /* 7 · a refusal is an object a caller can read (Shrike 2373 A1) */
+  const rf = refusal(run(['--root', '/c'], io).reason);
+  eq('🔴 a refusal is a named NOT_RUN object, never undefined', [rf.schema, rf.status, rf.result, /never inferred/.test(rf.reason || '')], ['tepna.verdict/1', 'NOT_RUN', null, true]);
 
   if (fail.length) {
     console.error(`✗ withdraw-fragment-verdict selftest: ${fail.length} of ${ran} failed`);
@@ -269,20 +290,22 @@ function main(argv) {
   }
   if (argv.includes('--selftest')) return selftest();
   const r = run(argv);
+  /* A refusal could not look, so both modes exit 2 through the one status map. */
+  if (!r.ok) {
+    if (argv.includes('--json')) console.log(JSON.stringify(refusal(r.reason)));
+    else console.error(`✗ ${r.reason}`);
+    return exitFor('NOT_RUN', { couldNotLook: true });
+  }
   if (argv.includes('--json')) {
     console.log(JSON.stringify(r.verdict));
-    return r.ok ? 0 : 1;
-  }
-  if (!r.ok) {
-    console.error(`✗ ${r.reason}`);
-    return 1;
+    return exitFor(r.verdict.status);
   }
   console.log(`\n  ${r.apply ? 'WITHDREW' : 'would withdraw (dry run)'} ${r.written.length} verdict(s) in the fragment folder:`);
   for (const w of r.written) console.log(`    ${w.file}  (${w.status})  ->  ${w.record}`);
   for (const s of r.skipped) console.log(`    skipped ${s.file}: ${s.skip}`);
   if (!r.apply) console.log('\n  nothing written. Pass --apply to write the records; the BOX run is owner-authorized.');
   console.log(`\n  VERDICT (tepna.verdict/1): ${JSON.stringify(r.verdict)}`);
-  return 0;
+  return exitFor(r.verdict.status);
 }
 
 if (isCliEntry(import.meta.url)) process.exit(main(process.argv.slice(2)));
