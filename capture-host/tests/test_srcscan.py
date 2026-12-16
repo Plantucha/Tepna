@@ -46,6 +46,17 @@ def test_a_moved_opening_anchor_names_itself_instead_of_raising_indexerror():
     assert "stale scan, not a pass" in msg, msg  # and the verdict it is NOT
 
 
+def test_segment_zero_of_an_absent_anchor_refuses_instead_of_returning_the_whole_text():
+    """`split(anchor)[0]` on an absent anchor is the whole text, and the length check let it through."""
+    assert SRC.split("ZZZ")[0] == SRC  # the control: the raw idiom widens silently
+    for maxsplit in (None, 1):
+        with pytest.raises(AssertionError) as named:
+            split_segment(SRC, "ZZZ", 0, where="a synthetic scan", maxsplit=maxsplit)
+        msg = str(named.value)
+        assert "'ZZZ' yields 1 segment(s) in a synthetic scan" in msg and "segment 0" in msg, msg
+    assert split_segment(SRC, "A", 0, where="w") == "head "  # a present anchor still cuts segment 0
+
+
 def test_a_present_anchor_still_cuts_exactly_what_the_raw_idiom_cut():
     """A guard that changes the answer is not a guard. Equivalence on text that still matches, for the
     bare form and the `maxsplit` form alike."""
@@ -100,7 +111,11 @@ def test_a_chain_names_which_link_went_stale(tmp_path, monkeypatch):
     monkeypatch.setattr(ss, "HERE", tmp_path)
     (tmp_path / "synthetic.py").write_text(SRC, encoding="utf-8")
 
-    assert anchored_segment("synthetic.py", ("A", 1), ("B", 0)) == SRC.split("A")[1].split("B")[0]
+    # ("A", 2): "B" occurs in the third segment only. Segment 1 (" one ") holds no "B", and a chain on it
+    # used to return " one " whole — the index-0 widening split_segment now refuses.
+    assert anchored_segment("synthetic.py", ("A", 2), ("B", 0)) == SRC.split("A")[2].split("B")[0] == " two "
+    with pytest.raises(AssertionError, match="chain step 2 of 2"):
+        anchored_segment("synthetic.py", ("A", 1), ("B", 0))
 
     with pytest.raises(AssertionError) as e:
         anchored_segment("synthetic.py", ("A", 1), ("ZZZ", 1), ("B", 0))

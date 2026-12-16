@@ -73,7 +73,9 @@ def consumer_infer(path: str) -> dict:
                     prev_ms = ms
     if ms_step and ms_step > 0:
         fs = round(1000.0 / ms_step)
-    return {"fs": fs, "ms_step": ms_step, "gaps": gaps, "n": n}
+    # The consumer starts from fs=130 and keeps it when no ms step exists, so `fs` alone cannot tell a
+    # measured 130 Hz from a file that held no step. `fs_inferred` is that difference.
+    return {"fs": fs, "ms_step": ms_step, "gaps": gaps, "n": n, "fs_inferred": bool(ms_step and ms_step > 0)}
 
 
 def _split(line: str):
@@ -101,7 +103,7 @@ def run_synthetic() -> int:
     print("  first rows:\n    " + "    ".join(head))
     # PSL parity: the ms column (index 2) must be RELATIVE (first data row == 0.0) and FRACTIONAL.
     first_ms = head[1].split(";")[2]
-    fs_ok = got["fs"] == 130
+    fs_ok = got["fs_inferred"] and got["fs"] == 130
     rel_ok = first_ms == "0.0"
     ok = fs_ok and rel_ok
     print(f"  first-row ms column = {first_ms!r}  (PSL requires '0.0'; relative+fractional)")
@@ -110,6 +112,9 @@ def run_synthetic() -> int:
     else:
         if not rel_ok:
             print(f"FAIL: first-row ms is {first_ms!r}, expected '0.0' (real PSL is relative to recording start).")
+        if not got["fs_inferred"]:
+            print("FAIL: the written file holds no ms step, so fs=130 is the consumer's default, not a measurement.")
+            return 1
         print(f"FAIL: consumer inferred fs={got['fs']}, expected 130.")
         print("      Root cause: writers.write_ecg formats the ms column as {t_ms:.0f} (integer ms);")
         print("      the true 7.692 ms step rounds to 7/8, so parseECGText infers 143/125 Hz.")
@@ -120,6 +125,12 @@ def run_synthetic() -> int:
 def run_psl(psl_path: str) -> int:
     got = consumer_infer(psl_path)
     print(f"REAL PSL file: {psl_path}")
+    if got["n"] == 0:
+        print("REFUSED: the file holds no data row, so there is nothing to infer an fs from.")
+        return 2
+    if not got["fs_inferred"]:
+        print(f"REFUSED: {got['n']} row(s) but no ms step, so fs=130 is the consumer's default, not a measurement.")
+        return 2
     print(f"  consumer inferred: fs={got['fs']}  ms_step={got['ms_step']}  gaps={len(got['gaps'])}  n={got['n']}")
     print("  -> ms_step is FRACTIONAL if real PSL emits sub-ms; INTEGER (7/8) if PSL rounds too.")
     print("     If fractional, writers.py '.0f' is the deviation. If integer & fs is still ~130,")
