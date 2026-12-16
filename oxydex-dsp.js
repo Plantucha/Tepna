@@ -2228,6 +2228,10 @@
       }
     }
     if (decelLen >= 30 && decelStartHR - hr[n - 1] >= 3) hrDecelRuns++; // end-of-array run
+    /* ∅ Shrike 1709 A1 — a pulse column with no measured sample has no runs to count. The loop
+       above read 0 there, and the CSV printed it as a measured zero. */
+    var _hrSeen = 0;
+    for (var _hi = 0; _hi < n; _hi++) if (_has(hr[_hi])) _hrSeen++;
 
     // SpO2-HR decoupling: use 30s windows to avoid 1Hz noise domination
     // 1-second comparison is meaningless (random ~50% by quantization noise)
@@ -2355,7 +2359,7 @@
       spo2StableWindows: _stableScored > 0 ? stableWins : null,
       cdi: cdi,
       postDipHrResponse: postDipHrResponse,
-      hrDecelRuns: hrDecelRuns,
+      hrDecelRuns: _hrSeen ? hrDecelRuns : null,
       spo2HrDecouplingPct: spo2HrDecouplingPct,
       intraNightNSI: intraNightNSI
     };
@@ -9593,14 +9597,21 @@
       }
     });
     // Normalize: area in %-seconds → %-min/hr
-    var durationHr = n / 3600;
+    /* ∅ Shrike 1709 A1 and A2 — the index divides by the MEASURED SpO2 seconds, as its sibling
+       `computePRED3p` does. All rows let a dropout dilute the severity toward the best value. A
+       night with no measured second has no events to score, so it refuses and names that. */
+    var nMeasured = spo2.filter(function (v) {
+      return v != null && isFinite(v);
+    }).length;
+    var durationHr = nMeasured / 3600;
     /* §∅: the `: 0` arm published a severity of zero for a record with no duration to divide by —
        the reassuring answer for a question never asked. Both refusals now NAME themselves, and an
        event set whose every second is absent refuses rather than reporting the 0 it measured over
        nothing. No events at all is a real zero, and keeps its number. */
     var desSev = null,
       desSevReason = null;
-    if (!(durationHr > 0)) desSevReason = 'no-duration';
+    if (!nMeasured) desSevReason = 'no-measured-spo2-second';
+    else if (!(durationHr > 0)) desSevReason = 'no-duration';
     else if (_evts.length && coveredSec === 0) desSevReason = 'event-seconds-absent';
     else desSev = +(totalArea / 60 / durationHr).toFixed(2);
     return { desSev: desSev, desSevReason: desSevReason, desSevCoveredSec: coveredSec, desSevAbsentSec: absentSec };

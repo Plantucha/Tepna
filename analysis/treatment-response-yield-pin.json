@@ -24,7 +24,7 @@
       "dex-escape.js": "f0d38619047a",
       "oxydex-util.js": "9b2280a2b304",
       "oxydex-profile.js": "f5eb30997e7c",
-      "oxydex-dsp.js": "e46623f70011"
+      "oxydex-dsp.js": "2c671a73b164"
     },
     "pulse": {
       "synth-gen.js": "fe16031df86b",
@@ -879,11 +879,18 @@
       "old": "9317cfb10568",
       "new": "e46623f70011",
       "reason": "API sweep B8: T88/T85, pRED-3p, the motion windows and the divergence share read null over no measured input; yield unchanged at 233 tx / 239 flat."
+    },
+    {
+      "date": "2026-12-16",
+      "file": "oxydex-dsp.js",
+      "old": "e46623f70011",
+      "new": "2c671a73b164",
+      "reason": "MSX-21 (Shrike 1709): desSev divides by measured SpO2 seconds and refuses with none; hrDecelRuns reads null with no pulse reading. The paper-scale rerun holds 233 tx / 239 flat, so the counts did not move."
     }
   ],
-  "measuredAt": "2026-12-15T02:48:06.564Z",
+  "measuredAt": "2026-12-16T10:02:48.185Z",
   "producedBy": {
     "tool": "tools/treatment-response-yield-pin.mjs",
-    "commit": "b635ccb4e"
+    "commit": "2361084b3"
   }
 }
