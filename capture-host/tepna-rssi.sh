@@ -29,7 +29,9 @@ mac="${2:?usage: tepna-rssi.sh <hciN> <dev-mac>}"
 [[ "$mac" =~ ^[0-9A-Fa-f:]{17}$ ]] || { echo "bad mac: $mac" >&2; exit 2; }
 
 # 1) connection handle for this peer on this adapter (LE or BR/EDR alike)
-handle=$(hcitool -i "$hci" con 2>/dev/null \
+# A failed `hcitool con` must say so: under `set -e` the bare pipeline exited 1 with no line at all.
+con=$(hcitool -i "$hci" con 2>/dev/null) || { echo "hcitool con failed on $hci" >&2; exit 6; }
+handle=$(printf '%s\n' "$con" \
   | awk -v m="$mac" 'BEGIN{IGNORECASE=1} index(toupper($0), toupper(m)) {
       for (i = 1; i <= NF; i++) if ($i == "handle") { print $(i+1); exit } }')
 [[ -n "${handle:-}" ]] || { echo "no active connection for $mac on $hci" >&2; exit 3; }
@@ -41,7 +43,8 @@ hi=$(printf '0x%02X' $(( (handle >> 8) & 0xFF )))
 out=$(hcitool -i "$hci" cmd 0x05 0x0005 "$lo" "$hi" 2>/dev/null) || { echo "HCI Read_RSSI failed" >&2; exit 4; }
 
 # 3) last byte of the Command Complete payload = signed int8 dBm
-byte=$(printf '%s\n' "$out" | grep -vE '^\s*$' | tail -1 | awk '{print $NF}')
+# awk, not `grep -v`: on an empty reply grep exits 1, and `set -e` then exited 1 with no line.
+byte=$(printf '%s\n' "$out" | awk 'NF {last = $NF} END {print last}')
 [[ "$byte" =~ ^[0-9A-Fa-f]{2}$ ]] || { echo "unparsable HCI reply: ${byte:-<empty>}" >&2; exit 5; }
 v=$(( 16#$byte )); (( v > 127 )) && v=$(( v - 256 ))
 echo "RSSI return value: $v"

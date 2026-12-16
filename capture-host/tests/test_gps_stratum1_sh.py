@@ -186,6 +186,15 @@ def test_tune_gives_up_after_three_model_attempts(tmp_path):
     env, calls = _tune_env(tmp_path, 'echo "$*" >> "CALLS"\nexit 1\n')
     r = subprocess.run(["sh", TUNE], capture_output=True, text=True, env=env)
     assert r.returncode == 0 and calls.read_text().count("DYNMODEL") == 3
+    # three refusals leave a line, not silence — and the exit stays 0, so gpsd still starts
+    assert r.stdout.strip() == "tepna-m10-tune: dynamic model not set after 3 attempts, receiver left at its default"
+
+
+def test_tune_prints_nothing_when_the_model_takes(tmp_path):
+    env, calls = _tune_env(tmp_path, 'echo "$*" >> "CALLS"\nexit 0\n')
+    r = subprocess.run(["sh", TUNE], capture_output=True, text=True, env=env)
+    assert r.returncode == 0 and r.stdout == ""
+    assert calls.read_text().count("DYNMODEL") == 1
 
 
 def test_the_served_subnet_comes_from_the_seam_when_set(tmp_path):

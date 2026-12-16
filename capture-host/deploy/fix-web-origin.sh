@@ -11,9 +11,9 @@
 # 2026-08-01. A failed validation must change nothing.
 set -uo pipefail
 [ "$(id -u)" = 0 ] || { echo "run with sudo: sudo bash $0"; exit 1; }
-TMP="$(mktemp)"
+TMP="$(mktemp)" || { echo "  ✗ mktemp failed — not installed (nothing changed)"; exit 1; }
 trap 'rm -f "$TMP"' EXIT
-cat > "$TMP" <<'CADDY'
+cat > "$TMP" <<'CADDY' || { echo "  ✗ could not write $TMP — not installed (nothing changed)"; exit 1; }
 # Tepna web — the bundled Dex apps at ONE pinned origin.
 #
 # PIN ONE ORIGIN. localStorage/IndexedDB are per-origin, so http://vigil.local, http://localhost and
@@ -37,8 +37,11 @@ http://vigil.local, http://vigil {
 }
 CADDY
 if caddy validate --config "$TMP" --adapter caddyfile >/dev/null 2>&1; then
-  install -o root -g root -m 0644 "$TMP" /etc/caddy/Caddyfile
-  echo "  ✓ Caddyfile valid — installed"
+  if install -o root -g root -m 0644 "$TMP" /etc/caddy/Caddyfile; then
+    echo "  ✓ Caddyfile valid — installed"
+  else
+    echo "  ✗ Caddyfile valid, but install failed — not reloading"; exit 1
+  fi
 else
   echo "  ✗ INVALID — not installed (nothing changed)"; exit 1
 fi
