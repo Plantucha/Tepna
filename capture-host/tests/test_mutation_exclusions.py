@@ -736,7 +736,12 @@ def test_the_covered_function_count_is_MEASURED_from_the_ast_not_quoted():
     # closes the Muse wear block and publishes its verdict. tests/test_muse_athena_runner.py judges it
     # through the runner. +1, the whole delta. `moduleFunctionsAtDeclaration` stays where it is, per the
     # note above.
-    assert n == 377, f"capture.py now defines {n} functions — update the declaration's note deliberately"
+    # 377 → 378 on 2026-12-16 (row `2026-12-16-fold-window-stalls-open-with-the-daemon-out-of-swap`):
+    # `_write_status_file` writes `status.json` in a thread, because the rename on the loop thread held
+    # the event loop for 520 to 707 ms inside fold window 5. tests/test_status_write_off_loop.py judges
+    # it directly and through `status_loop`. +1, the whole delta. `moduleFunctionsAtDeclaration` stays
+    # where it is, per the note above.
+    assert n == 378, f"capture.py now defines {n} functions — update the declaration's note deliberately"
 
 
 def test_count_functions_counts_nested_and_methods_and_refuses_nothing():
