@@ -930,8 +930,9 @@ import { CpapDsp } from './cpapdex-dsp.js';
           (s.mode || '—') +
           '</span>' +
           '<span class="sess-ev">' +
-          (s.nEvents || 0) +
-          ' events · ' +
+          /* ∅ Shrike 1920 A1 — a session with no EVE lane prints the absent lane, never "0 events". */
+          (s.nEvents == null ? 'no event lane' : s.nEvents + ' events') +
+          ' · ' +
           (s.oximetry && s.oximetry.available ? 'SpO₂ ✓' : 'no SpO₂') +
           trunc +
           '</span>' +
