@@ -63,7 +63,7 @@ import { ECGUI } from './ecgdex-render.js';
     ECGDSP.ecgTimingScan.toString() +
     ';\n' +
     `
-self.onmessage = async (e) => {
+const _ecgRun = async (e) => {
   const files = e.data.files || (e.data.file ? [e.data.file] : []);
   let cap = 1<<20, arr = new Int16Array(cap), n = 0;
   let scan = ecgTimingScan(), sawHeader = false, ecgCol = null;
@@ -132,7 +132,10 @@ self.onmessage = async (e) => {
   }
   const out = arr.buffer.slice(0, n*2);
   self.postMessage({ type:'done', buffer:out, n, scan: scan.done() }, [out]);
-};`;
+};
+// A file the worker cannot read rejects the async body, and a rejection never reaches the page's
+// onerror. So the body is caught here and the reason travels home as a message.
+self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'error', message: String((err && err.message) || err) })); };`;
 
   let workerURL = null;
   /* CLOCK-UNIFY, completed. This file used to hold a hand-rolled `parseTSfloat` beside the worker's
@@ -185,11 +188,24 @@ self.onmessage = async (e) => {
     const totalSize = files.reduce((s, f) => s + (f.size || 0), 0);
     progress(4, 'Streaming ' + (totalSize / 1e6).toFixed(1) + ' MB' + (files.length > 1 ? ' · ' + files.length + ' parts' : '') + '…');
     const big = totalSize > 5e6 || files.length > 1; // multi-part always streams (one continuous record)
+    /* A FILE THAT COULD NOT BE READ NAMES ITSELF (Shrike report 2311 A1, A2). Neither lane had an
+       error handler, so a failed read left the progress bar standing and no message at all. */
+    const failRead = (what, m) => {
+      $('prog').classList.remove('show');
+      showErr('Could not read ' + what + (m ? ': ' + m : '') + '.');
+    };
     if (big) {
       const w = getWorker();
+      w.onerror = (ev) => {
+        w.terminate();
+        failRead(baseName, ev && ev.message);
+      };
       w.onmessage = (ev) => {
         const d = ev.data;
-        if (d.type === 'progress') {
+        if (d.type === 'error') {
+          w.terminate();
+          failRead(baseName, d.message);
+        } else if (d.type === 'progress') {
           progress(Math.min(40, 4 + (d.n / 5e6) * 36), 'Parsed ' + (d.n / 1e6).toFixed(1) + 'M samples…');
         } else if (d.type === 'done') {
           w.terminate();
@@ -261,6 +277,7 @@ self.onmessage = async (e) => {
           file.name
         );
       };
+      fr.onerror = () => failRead(file.name, fr.error && fr.error.message);
       fr.readAsText(file);
     }
   }

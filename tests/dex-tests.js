@@ -80251,6 +80251,239 @@
        comparison cell then falls to its existing `—`, and the caption names the date and states that
        no row matched. These legs extract both functions from their own sources and run them, so the
        refusal and the caption are pinned by VALUE, not by spelling. */
+    group('∅ CPAPDex file loads — a file that could not be read is named', 'cpapdex-app · load refusal', function (T) {
+      /* Shrike report 2312: both readers' error handlers called done() and nothing else, and done()
+         had no arm for a drop that loaded nothing (A1, A2). handleFileList runs here on a
+         synchronous stub reader, so each leg reads the status the real function writes. */
+      var app = (env.sources || {})['cpapdex-app.js'] || '';
+      if (!app.trim()) {
+        T.skip('the CPAPDex load refusals', 'sources not provided in this runner');
+        return;
+      }
+      var src = (app.match(/\n {2}function handleFileList\(fileList\) \{[\s\S]*?\n {2}\}\n/) || [''])[0];
+      T.ok('ANTI-VACUITY · handleFileList was extracted from cpapdex-app.js', src.length > 0, 'extracted ' + src.length + ' chars');
+      if (!src) return;
+      var run = function (files, bad, entriesStatus) {
+        var el = { textContent: '', className: '' };
+        var calls = { entries: 0 };
+        var setStatus = function (msg, kind) {
+          el.textContent = msg || '';
+          el.className = 'status' + (kind ? ' ' + kind : '');
+        };
+        function FR() {}
+        FR.prototype.readAsArrayBuffer = function (f) {
+          if (bad.indexOf(f.name) >= 0) this.onerror();
+          else {
+            this.result = new ArrayBuffer(4);
+            this.onload();
+          }
+        };
+        FR.prototype.readAsText = function (f) {
+          if (bad.indexOf(f.name) >= 0) this.onerror();
+          else {
+            this.result = '{}';
+            this.onload();
+          }
+        };
+        var h = new Function('setStatus', 'handleEntries', 'FileReader', '$', 'LOADED_NIGHTS', 'CpapDsp', 'global', src + '\nreturn handleFileList;')(
+          setStatus,
+          function () {
+            calls.entries++;
+            setStatus(entriesStatus);
+          },
+          FR,
+          function () {
+            return el;
+          },
+          [],
+          { CPAP_CLOCK_SCHEMA: 'none' },
+          {}
+        );
+        h(
+          files.map(function (n) {
+            return { name: n };
+          })
+        );
+        return { status: el.textContent, cls: el.className, calls: calls };
+      };
+      var ok1 = run(['a.edf'], [], '');
+      T.ok('CONTROL · a readable EDF reaches handleEntries and names no unread file', ok1.calls.entries === 1 && !/could not read/.test(ok1.status), JSON.stringify(ok1));
+      var lone = run(['a.edf'], ['a.edf'], '');
+      T.eq('a lone unreadable EDF names itself', lone.status, 'Nothing loaded \u00b7 could not read a.edf.');
+      T.ok('…as an error', /error/.test(lone.cls), lone.cls);
+      var part = run(['a.edf', 'b.edf'], ['b.edf'], '');
+      T.eq('one unreadable EDF beside a loaded night is named, not read as nothing loaded', part.status, 'could not read b.edf.');
+      var more = run(['a.edf', 'b.edf'], ['b.edf'], 'Loaded 2 nights');
+      T.eq('…and it keeps the status the load wrote', more.status, 'Loaded 2 nights \u00b7 could not read b.edf.');
+      var js = run(['x.json'], ['x.json'], '');
+      T.eq('an unreadable JSON export names itself', js.status, 'Nothing loaded \u00b7 could not read x.json.');
+      T.ok('done() has an arm for a drop that loaded nothing', /\} else if \(!unread\.length\) setStatus\('Nothing in this drop could be loaded\.', 'error'\);/.test(src), 'no empty-result arm');
+    });
+    group('∅ ECGDex file loads — a read that failed says so on both lanes', 'ecgdex-app · load refusal', function (T) {
+      /* Shrike report 2311: the small-file FileReader (A1) and the streaming worker (A2) had no error
+         handler, so a failed read left the progress bar standing and no message. `loadECGFile` runs
+         here on stubs; the worker is a fake whose handlers the legs fire by hand. */
+      var app = (env.sources || {})['ecgdex-app.js'] || '';
+      if (!app.trim()) {
+        T.skip('the ECGDex load refusals', 'sources not provided in this runner');
+        return;
+      }
+      var src = (app.match(/\n {2}function loadECGFile\(files\) \{[\s\S]*?\n {2}\}\n/) || [''])[0];
+      T.ok('ANTI-VACUITY · loadECGFile was extracted from ecgdex-app.js', src.length > 0, 'extracted ' + src.length + ' chars');
+      if (!src) return;
+      var run = function (size, failRead) {
+        var errs = [],
+          progShown = { on: true },
+          worker = {
+            terminated: false,
+            terminate: function () {
+              this.terminated = true;
+            },
+            postMessage: function () {}
+          };
+        var el = function (id) {
+          return {
+            style: {},
+            textContent: '',
+            classList: {
+              add: function () {},
+              remove: function () {
+                if (id === 'prog') progShown.on = false;
+              }
+            }
+          };
+        };
+        function FR() {
+          this.error = failRead ? { message: 'permission denied' } : null;
+        }
+        FR.prototype.readAsText = function () {
+          if (failRead) this.onerror();
+        };
+        var load = new Function('DSP', 'showChip', 'progress', 'getWorker', 'FileReader', 'showErr', '$', src + '\nreturn loadECGFile;')(
+          {},
+          function () {},
+          function () {},
+          function () {
+            return worker;
+          },
+          FR,
+          function (m) {
+            errs.push(m);
+          },
+          el
+        );
+        load([{ name: 'x_ECG.txt', size: size }]);
+        return { errs: errs, prog: progShown, worker: worker };
+      };
+      var small = run(10, true);
+      T.ok('an unreadable small file names itself', small.errs.length === 1 && /Could not read x_ECG\.txt: permission denied/.test(small.errs[0]), JSON.stringify(small.errs));
+      T.ok('…and the progress bar comes down', small.prog.on === false);
+      var big = run(6e6, false);
+      T.ok('ANTI-VACUITY · the big lane wired an error message and an onerror on its worker', typeof big.worker.onmessage === 'function' && typeof big.worker.onerror === 'function');
+      big.worker.onmessage({ data: { type: 'error', message: 'denied' } });
+      T.ok('a worker that posts an error names the file', big.errs.length === 1 && /Could not read x_ECG\.txt: denied/.test(big.errs[0]), JSON.stringify(big.errs));
+      T.ok('…and the worker is terminated', big.worker.terminated === true);
+      var crash = run(6e6, false);
+      crash.worker.onerror({ message: 'script error' });
+      T.ok('a worker that throws names the file', crash.errs.length === 1 && /script error/.test(crash.errs[0]), JSON.stringify(crash.errs));
+      T.ok(
+        'the worker body posts its rejection home as an error message',
+        /self\.onmessage = \(e\) => \{ _ecgRun\(e\)\.catch\(\(err\) => self\.postMessage\(\{ type:'error'/.test(app),
+        'no catch around the async worker body'
+      );
+    });
+    group('∅ GlucoDex file loads — an unreadable or foreign file says so', 'glucodex-app · load refusal', function (T) {
+      /* Shrike report 2313: three FileReaders had no error handler (A1-A3), and any JSON object was
+         marked as a loaded ECGDex export (A4). The loader runs here on stubs, so the value legs read
+         what the real function does with each file. */
+      var app = (env.sources || {})['glucodex-app.js'] || '';
+      if (!app.trim()) {
+        T.skip('the GlucoDex load refusals', 'sources not provided in this runner');
+        return;
+      }
+      var grab = function (name) {
+        return (app.match(new RegExp('\\n  function ' + name + '\\(file\\) \\{[\\s\\S]*?\\n  \\}\\n')) || [''])[0];
+      };
+      var ecgSrc = grab('loadECGJSON');
+      T.ok('ANTI-VACUITY · loadECGJSON was extracted from glucodex-app.js', ecgSrc.length > 0, 'extracted ' + ecgSrc.length + ' chars');
+      if (!ecgSrc) return;
+      var run = function (text, failRead) {
+        var errs = [],
+          oks = [];
+        var mk = new Function('FileReader', 'showErr', 'showOK', '$', 'var ECGJSON = null, RESULT = null;' + ecgSrc + '\nreturn { load: loadECGJSON, got: function () { return ECGJSON; } };');
+        var el = function () {
+          return { textContent: '', classList: { add: function () {}, remove: function () {} } };
+        };
+        function FR() {
+          this.error = failRead ? { message: 'permission denied' } : null;
+        }
+        FR.prototype.readAsText = function () {
+          if (failRead) this.onerror && this.onerror();
+          else this.onload({ target: { result: text } });
+        };
+        var api = mk(
+          FR,
+          function (m) {
+            errs.push(m);
+          },
+          function (m) {
+            oks.push(m);
+          },
+          el
+        );
+        api.load({ name: 'x.json' });
+        return { loaded: api.got(), errs: errs, oks: oks };
+      };
+      var real = run(JSON.stringify({ schema: { name: 'ganglior.node-export', node: 'ECGDex', version: '1' } }));
+      T.ok('CONTROL · a real ECGDex export loads', real.loaded && real.errs.length === 0, JSON.stringify(real.errs));
+      var foreign = run(JSON.stringify({ schema: { name: 'ganglior.node-export', node: 'OxyDex' } }));
+      T.eq('an export from another node is not loaded', foreign.loaded, null);
+      T.ok('…and the refusal names the node it came from', foreign.errs.length === 1 && /OxyDex/.test(foreign.errs[0]), JSON.stringify(foreign.errs));
+      var bare = run('{"a":1}');
+      T.ok('a JSON object that names no node is refused and says so', bare.loaded === null && /names no node/.test(bare.errs[0] || ''), JSON.stringify(bare.errs));
+      var nul = run('null');
+      T.ok('a JSON null is refused, not a TypeError', nul.loaded === null && nul.errs.length === 1, JSON.stringify(nul.errs));
+      var unread = run('', true);
+      T.ok('an unreadable ECGDex file names itself', unread.errs.length === 1 && /Could not read x\.json: permission denied/.test(unread.errs[0]), JSON.stringify(unread.errs));
+      ['loadCSV', 'loadNutrition'].forEach(function (name) {
+        var src = grab(name);
+        T.ok('ANTI-VACUITY · ' + name + ' was extracted', src.length > 0, 'extracted ' + src.length + ' chars');
+        T.ok(name + ' has a read-failure handler that names the file', /fr\.onerror = \(\) => \{[\s\S]*?showErr\('Could not read ' \+ file\.name/.test(src), 'no fr.onerror naming the file');
+      });
+    });
+    group('∅ PulseDex file loads — a file that was not loaded says so', 'pulsedex-app · load refusal', function (T) {
+      /* Shrike report 2332: the Welltory loader wrote "✅ 0 row(s) loaded" for an empty or
+         wrong-format file (A2), and the three loaders had no read-failure handler (A1, A2, A3). */
+      var app = (env.sources || {})['pulsedex-app.js'] || '';
+      if (!app.trim()) {
+        T.skip('the PulseDex load refusals', 'sources not provided in this runner');
+        return;
+      }
+      var parseSrc = (app.match(/function parseWelltoryCSV\(txt\) \{[\s\S]*?\n\}/) || [''])[0];
+      T.ok('ANTI-VACUITY · parseWelltoryCSV was extracted from pulsedex-app.js', parseSrc.length > 0, 'extracted ' + parseSrc.length + ' chars');
+      if (!parseSrc) return;
+      var parse = new Function(parseSrc + '\nreturn parseWelltoryCSV;')();
+      var good = parse('\uFEFFDate,Time,rMSSD\n2026-06-10,22:40,41\n2026-06-11,23:10,55\n');
+      T.eq('CONTROL · a Welltory export loads with no reason', good.reason, null);
+      T.eq('CONTROL · and keeps every row', good.rows.length, 2);
+      T.ok('an empty file is refused with a reason', !!parse('').reason && parse('').rows.length === 0, JSON.stringify(parse('')));
+      T.ok('a header with no row under it is refused', !!parse('Date,rMSSD\n').reason, JSON.stringify(parse('Date,rMSSD\n')));
+      var wrong = parse('foo,bar\n1,2\n3,4\n');
+      T.ok('a text file with no Date or Time column is refused', !!wrong.reason && wrong.rows.length === 0, JSON.stringify(wrong));
+      T.ok('a Time column alone is enough to date a row', parse('Time,SDNN\n2026-06-10 22:40,50\n').reason === null);
+      // ── the wiring ──
+      var wt = (app.match(/wtInput\.addEventListener\('change'[\s\S]*?\n\}\);/) || [''])[0];
+      T.ok('ANTI-VACUITY · the Welltory handler was extracted', wt.length > 0, 'extracted ' + wt.length + ' chars');
+      T.ok('the Welltory reader has a read-failure handler', /fr\.onerror = /.test(wt), 'no fr.onerror in the handler');
+      T.ok('a parse refusal returns before the data is replaced', /if \(parsed\.reason\) \{[\s\S]*?return;[\s\S]*?welltoryData = parsed;/.test(wt), 'the refusal does not guard the assignment');
+      T.ok('the success line is written only after the refusal check', !/welltoryData = parseWelltoryCSV/.test(wt), 'the unchecked assignment is back');
+      var raw = (app.match(/function loadRawFiles\(fileList\) \{[\s\S]*?\n\}/) || [''])[0];
+      T.ok('ANTI-VACUITY · loadRawFiles was extracted', raw.length > 0, 'extracted ' + raw.length + ' chars');
+      T.ok('the raw RR load has a rejection handler that shows an error', /\.catch\(\(err\) => \{[\s\S]*?showErr\(/.test(raw), 'no catch with showErr in loadRawFiles');
+      var cmp = (app.match(/cmpInput\.addEventListener\('change'[\s\S]*?\n {2}\}\);/) || [''])[0];
+      T.ok('ANTI-VACUITY · the compare handler was extracted', cmp.length > 0, 'extracted ' + cmp.length + ' chars');
+      T.ok('the compare load has a rejection handler that names the file', /\.catch\(\(err\) => \{[\s\S]*?Could not read ' \+ f\.name/.test(cmp), 'no catch naming the file in the compare handler');
+    });
     group('∅ PulseDex Welltory reference — no row for the date is null, never another day', 'pulsedex-app · pulsedex-render · absence', function (T) {
       var src = env.sources || {};
       var app = src['pulsedex-app.js'] || '',
@@ -113146,7 +113379,9 @@
          level: what must be true is that the worker RUNS the DSP's text and DERIVES nothing. */
       T.ok('the worker runs the DSP scan (spliced by toString, not restated)', /ECGDSP\.ecgTimingScan\.toString\(\)/.test(app) && /var ecgTimingScan = /.test(ws));
       T.ok('the worker feeds every data row to that scan', /scan\.row\(p,\s*n\)/.test(ws), 'rows are parsed but never scanned — the shipped timing would be empty');
-      T.ok('the worker posts the scan to the main thread', /scan:\s*scan\.done\(\)/.test(ws.slice(ws.indexOf('postMessage', ws.indexOf("type:'done'")) - 200)));
+      /* Anchored on the done message itself. The old slice took the first postMessage AFTER
+         type:'done', which was none (index -1, so it read the tail) until the error post arrived. */
+      T.ok('the worker posts the scan to the main thread', /postMessage\(\{\s*type:'done'[^}]*\bscan:\s*scan\.done\(\)/.test(ws));
       T.ok(
         'the worker derives NO rate of its own (the 320 ppm mirror is gone)',
         !/\bfs\s*=/.test(ws) && !/stepSum/.test(ws),

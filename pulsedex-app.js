@@ -175,75 +175,82 @@ rawZone.addEventListener('drop', (e) => {
 function loadRawFiles(fileList) {
   const arr = [...fileList];
   showChip(arr.length > 1 ? arr.length + ' files' : arr[0].name);
-  Promise.all(arr.map((f) => f.text().then((t) => ({ name: f.name, text: t })))).then((list) => {
-    // SELF-INGEST (PulseDex pass): a PulseDex ganglior.node-export among the dropped files → review mode
-    // (a faithful VIEW of the export's stored HRV, no recompute); a foreign export shows the redirect msg.
-    try {
-      if (typeof pulseClearReview === 'function') pulseClearReview();
-    } catch (_pc) {}
-    var _envItem = list.find(function (it) {
+  Promise.all(arr.map((f) => f.text().then((t) => ({ name: f.name, text: t }))))
+    .then((list) => {
+      // SELF-INGEST (PulseDex pass): a PulseDex ganglior.node-export among the dropped files → review mode
+      // (a faithful VIEW of the export's stored HRV, no recompute); a foreign export shows the redirect msg.
       try {
-        var j = JSON.parse(it.text);
-        return j && j.schema && j.schema.name === 'ganglior.node-export';
-      } catch {
-        return false;
-      }
-    });
-    if (_envItem) {
-      var _res = typeof pulseLoadOwnExport === 'function' ? pulseLoadOwnExport(JSON.parse(_envItem.text)) : null;
-      if (_res && _res.ok) {
+        if (typeof pulseClearReview === 'function') pulseClearReview();
+      } catch (_pc) {}
+      var _envItem = list.find(function (it) {
         try {
-          window._pulseReview = _res;
-        } catch (_w) {}
-        if (typeof pulseRenderReview === 'function') pulseRenderReview(_res);
-        if (typeof showOK === 'function') showOK('Loaded PulseDex export — review mode (not recomputed).');
-        _curFname = null;
-        return;
+          var j = JSON.parse(it.text);
+          return j && j.schema && j.schema.name === 'ganglior.node-export';
+        } catch {
+          return false;
+        }
+      });
+      if (_envItem) {
+        var _res = typeof pulseLoadOwnExport === 'function' ? pulseLoadOwnExport(JSON.parse(_envItem.text)) : null;
+        if (_res && _res.ok) {
+          try {
+            window._pulseReview = _res;
+          } catch (_w) {}
+          if (typeof pulseRenderReview === 'function') pulseRenderReview(_res);
+          if (typeof showOK === 'function') showOK('Loaded PulseDex export — review mode (not recomputed).');
+          _curFname = null;
+          return;
+        }
+        if (_res && _res.reason === 'foreign-node') {
+          if (typeof showErr === 'function') showErr(_res.message);
+          _curFname = null;
+          return;
+        }
+        // not a PulseDex envelope kind → fall through to the normal RR path (which reports if unreadable).
       }
-      if (_res && _res.reason === 'foreign-node') {
-        if (typeof showErr === 'function') showErr(_res.message);
-        _curFname = null;
-        return;
-      }
-      // not a PulseDex envelope kind → fall through to the normal RR path (which reports if unreadable).
-    }
-    /* ── SEAM-SIDECAR-CONSUMPTION §4 — THE BOX'S CLOCK-SEAM SIDECAR ON THE DROP ROAD ─────────────
+      /* ── SEAM-SIDECAR-CONSUMPTION §4 — THE BOX'S CLOCK-SEAM SIDECAR ON THE DROP ROAD ─────────────
        `…_PPISEAMS.txt` (Verity PPI) and `…_HRSEAMS.txt` (H10 RR, whose writer owns the `_RR.txt`
        sibling) are not recordings: dropped with their primary they used to be parsed AS interval
        streams, which is how a sidecar becomes a bogus night. Set aside BEFORE the multipart fold, so
        nothing can fold a sidecar into a stream, and paired back by the base its own filename carries
        — device id plus session stamp — never by nearest-stamp, which has nothing to decide here. A
        primary with no sidecar in the drop reads seams UNKNOWN, never zero (owner, 2026-11-05). */
-    const _seamDrops = [];
-    list = list.filter(function (it) {
-      if (_PD_SEAM_NAME.test(it.name || '')) {
-        _seamDrops.push(it);
-        return false;
-      }
-      return true;
-    });
-    list = mergeMultipart(list); // fold Polar `_RR_part01of..` / `_PPI_part..` splits into one stream per base
-    const _keysBefore = new Set(Object.keys(allRecordings));
-    list.forEach((it) => {
-      document.getElementById('rawPaste').value = it.text;
-      _curFname = it.name;
-      _curSeamsText = _pdPickSeams(it.name, _seamDrops);
-      calculate(); // stores into allRecordings + sets active
-    });
-    _curFname = null;
-    _curSeamsText = null;
-    /* Show the LONGEST recording of this drop, not the last one parsed: a night handed over with a
+      const _seamDrops = [];
+      list = list.filter(function (it) {
+        if (_PD_SEAM_NAME.test(it.name || '')) {
+          _seamDrops.push(it);
+          return false;
+        }
+        return true;
+      });
+      list = mergeMultipart(list); // fold Polar `_RR_part01of..` / `_PPI_part..` splits into one stream per base
+      const _keysBefore = new Set(Object.keys(allRecordings));
+      list.forEach((it) => {
+        document.getElementById('rawPaste').value = it.text;
+        _curFname = it.name;
+        _curSeamsText = _pdPickSeams(it.name, _seamDrops);
+        calculate(); // stores into allRecordings + sets active
+      });
+      _curFname = null;
+      _curSeamsText = null;
+      /* Show the LONGEST recording of this drop, not the last one parsed: a night handed over with a
        25-min next-morning fragment otherwise headlined the fragment (audit 2026-11-11, night 2026-11-04). */
-    const _newKeys = Object.keys(allRecordings).filter((k) => !_keysBefore.has(k));
-    if (_newKeys.length > 1) {
-      let _best = null;
-      for (const k of _newKeys) {
-        const d = allRecordings[k].durMin;
-        if (Number.isFinite(d) && (_best == null || d > allRecordings[_best].durMin)) _best = k;
+      const _newKeys = Object.keys(allRecordings).filter((k) => !_keysBefore.has(k));
+      if (_newKeys.length > 1) {
+        let _best = null;
+        for (const k of _newKeys) {
+          const d = allRecordings[k].durMin;
+          if (Number.isFinite(d) && (_best == null || d > allRecordings[_best].durMin)) _best = k;
+        }
+        if (_best != null && _best !== activeKey) selectRecordingPx(_best);
       }
-      if (_best != null && _best !== activeKey) selectRecordingPx(_best);
-    }
-  });
+    })
+    .catch((err) => {
+      /* A file that cannot be read names itself (Shrike report 2332 A1). `Promise.all` had no rejection
+       handler, so one unreadable file in a drop stopped the whole load with no message. */
+      const what = arr.length > 1 ? 'the ' + arr.length + ' dropped files' : arr[0].name;
+      showErr('Could not load ' + what + (err && err.message ? ': ' + err.message : '') + '.');
+    });
 }
 
 function showChip(name) {
@@ -302,9 +309,22 @@ wtInput.addEventListener('change', (e) => {
   const f = e.target.files[0];
   if (!f) return;
   const fr = new FileReader();
+  const st = document.getElementById('wtStatus');
+  /* A FILE THAT WAS NOT LOADED SAYS SO (Shrike report 2332 A2). The handler wrote "✅ 0 row(s)
+     loaded" for an empty or wrong-format file, and an unreadable file wrote nothing at all. A refused
+     file leaves the previous Welltory data in place, and the line says that too. */
+  const kept = () => (welltoryData && welltoryData.rows.length ? ' The previous Welltory file stays in use.' : '');
+  fr.onerror = () => {
+    st.textContent = '⚠ Could not read ' + f.name + (fr.error && fr.error.message ? ': ' + fr.error.message : '') + '.' + kept();
+  };
   fr.onload = (ev) => {
-    welltoryData = parseWelltoryCSV(ev.target.result);
-    document.getElementById('wtStatus').textContent = '✅ ' + welltoryData.rows.length + ' row(s) loaded';
+    const parsed = parseWelltoryCSV(ev.target.result);
+    if (parsed.reason) {
+      st.textContent = '⚠ ' + f.name + ' was not loaded: ' + parsed.reason + '.' + kept();
+      return;
+    }
+    welltoryData = parsed;
+    st.textContent = '✅ ' + welltoryData.rows.length + ' row(s) loaded';
     if (lastResult) {
       renderWTTable(lastResult);
       reRender();
@@ -328,17 +348,22 @@ function _pdKind(sourceFormat, fname) {
     const f = e.target.files[0];
     if (!f) return;
     const st = document.getElementById('cmpStatus');
-    f.text().then((txt) => {
-      const p = parseRRInput(txt);
-      if (!p.vals || p.vals.length < 5) {
-        st.textContent = '⚠ Could not read ≥5 intervals from that file.';
-        return;
-      }
-      const kind = _pdKind(p.sourceFormat, f.name);
-      cmpData = { vals: p.vals, tsMs: p.tsMs, t0Ms: p.t0Ms, kind, label: f.name };
-      st.textContent = '✅ ' + p.vals.length.toLocaleString() + ' ' + (kind === 'ppi' ? 'PPI' : 'RR') + ' intervals · ' + f.name + (lastResult ? '' : ' — load/calculate a recording to compare');
-      if (lastResult) renderComparison();
-    });
+    f.text()
+      .then((txt) => {
+        const p = parseRRInput(txt);
+        if (!p.vals || p.vals.length < 5) {
+          st.textContent = '⚠ Could not read ≥5 intervals from that file.';
+          return;
+        }
+        const kind = _pdKind(p.sourceFormat, f.name);
+        cmpData = { vals: p.vals, tsMs: p.tsMs, t0Ms: p.t0Ms, kind, label: f.name };
+        st.textContent = '✅ ' + p.vals.length.toLocaleString() + ' ' + (kind === 'ppi' ? 'PPI' : 'RR') + ' intervals · ' + f.name + (lastResult ? '' : ' — load/calculate a recording to compare');
+        if (lastResult) renderComparison();
+      })
+      .catch((err) => {
+        // An unreadable compare file names itself (Shrike report 2332 A3).
+        st.textContent = '⚠ Could not read ' + f.name + (err && err.message ? ': ' + err.message : '') + '.';
+      });
     e.target.value = '';
   });
 })();
@@ -649,10 +674,13 @@ function _pdT0FromName(name) {
 function parseWelltoryCSV(txt) {
   txt = txt.replace(/^\uFEFF/, ''); // strip UTF-8 BOM (our own exports carry one; Welltory app files may too)
   const lines = txt.split(/\r?\n/).filter((l) => l.trim());
-  if (lines.length < 2) return { header: [], rows: [] };
+  // A refusal carries a `reason` and no rows. Every reader keys on `rows`, and the date column is
+  // the one field each of them needs: `findWTRow` and the overview both date a row by it.
+  if (lines.length < 2) return { header: [], rows: [], reason: 'it holds no header with a row under it' };
   const header = lines[0].split(',');
+  if (!header.includes('Date') && !header.includes('Time')) return { header: [], rows: [], reason: 'its header has no Date or Time column, so it is not a Welltory export' };
   const rows = lines.slice(1).map((l) => l.split(','));
-  return { header, rows };
+  return { header, rows, reason: null };
 }
 
 function findWTRow(dateStr) {
