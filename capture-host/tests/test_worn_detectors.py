@@ -555,3 +555,136 @@ def test_a_worn_reason_counts_the_sources_of_the_WORN_votes_only():
         True,
         "worn per hr-contact-bit, hr-beats, ppi-contact (2 independent source(s): device-contact, device-heartbeat)",
     )
+
+
+# ── THE MUSE S ATHENA OFF THE HEAD (board #16229, #16266) ─────────────────────────────────────────────
+# Synthetic blocks only. An electrode alternates ±sd around 8000 counts, so its block spread is `sd`; an
+# optical channel holds `mean`. The thresholds and the specimen they came from are in telemetry.py.
+
+
+def _muse_block(w, loud=0, sd_loud=5000.0, sd_quiet=100.0, mean=120000.0, n_eeg=512, n_opt=128):
+    for i in range(n_eeg):
+        sign = 1 if i % 2 else -1
+        w.add_eeg([8000 + sign * (sd_loud if c < loud else sd_quiet) for c in range(4)] + [0, 0, 0, 0])
+    for _ in range(n_opt):
+        w.add_optics([mean] * 4)
+    return w.close_block()
+
+
+def _muse_verdict(w):
+    return telemetry.worn_verdict(muse_votes=w.votes())
+
+
+def test_muse_a_band_on_the_head_reads_worn_from_both_sensors():
+    w = telemetry.MuseWearWindow()
+    assert _muse_block(w) == (0, False)
+    assert w.votes() == [("muse-electrodes", True, None), ("muse-light-level", True, None)]
+    worn, why = _muse_verdict(w)
+    assert worn is True and "muse-electrodes" in why and "muse-light-level" in why
+
+
+def test_muse_a_removal_reads_not_worn_only_after_the_full_twelve_blocks():
+    w = telemetry.MuseWearWindow()
+    for _ in range(telemetry.MUSE_OFFHEAD_BLOCKS - 1):
+        assert _muse_block(w, loud=4, mean=13000.0) == (4, True)
+    worn, why = _muse_verdict(w)
+    assert worn is None, why
+    assert "off in 11 of the 12 blocks" in why and "dark in 11 of the 12 blocks" in why
+    _muse_block(w, loud=4, mean=13000.0)
+    assert w.votes() == [("muse-electrodes", False, None), ("muse-light-level", False, None)]
+    assert _muse_verdict(w)[0] is False
+
+
+def test_muse_one_worn_block_resets_the_removal():
+    w = telemetry.MuseWearWindow()
+    for _ in range(telemetry.MUSE_OFFHEAD_BLOCKS):
+        _muse_block(w, loud=4, mean=13000.0)
+    _muse_block(w)
+    assert _muse_verdict(w)[0] is True
+    for _ in range(telemetry.MUSE_OFFHEAD_BLOCKS - 1):
+        _muse_block(w, loud=4, mean=13000.0)
+    assert _muse_verdict(w)[0] is None
+
+
+def test_muse_a_slip_of_two_electrodes_stays_worn_however_long():
+    """The owner's case: a short electrode slip is not a removal. Two loud electrodes vote worn."""
+    w = telemetry.MuseWearWindow()
+    for _ in range(3 * telemetry.MUSE_OFFHEAD_BLOCKS):
+        _muse_block(w, loud=2)
+    assert w.votes()[0] == ("muse-electrodes", True, None)
+    assert _muse_verdict(w)[0] is True
+
+
+def test_muse_three_loud_electrodes_abstain_with_the_count():
+    w = telemetry.MuseWearWindow()
+    _muse_block(w, loud=3)
+    v = w.votes()[0]
+    assert v[:2] == ("muse-electrodes", None) and "3 of 4 electrodes loud" in v[2] and "off in 0 of the 12" in v[2]
+
+
+def test_muse_no_single_sensor_calls_a_removal():
+    """All four electrodes loud with the LED light still returned: the electrodes say not worn, the
+    optics say worn, and the combiner keeps worn. Dark optics with quiet electrodes: the same."""
+    w = telemetry.MuseWearWindow()
+    for _ in range(telemetry.MUSE_OFFHEAD_BLOCKS):
+        _muse_block(w, loud=4)
+    assert w.votes() == [("muse-electrodes", False, None), ("muse-light-level", True, None)]
+    assert _muse_verdict(w)[0] is True
+    w = telemetry.MuseWearWindow()
+    for _ in range(telemetry.MUSE_OFFHEAD_BLOCKS):
+        _muse_block(w, mean=13000.0)
+    assert w.votes() == [("muse-electrodes", True, None), ("muse-light-level", False, None)]
+    assert _muse_verdict(w)[0] is True
+
+
+def test_muse_the_thresholds_are_strict_at_their_edges():
+    w = telemetry.MuseWearWindow(n_blocks=1)
+    assert _muse_block(w, loud=4, sd_loud=telemetry.MUSE_EEG_LOUD, mean=telemetry.MUSE_OPTICS_DARK) == (0, False)
+    assert _muse_block(w, loud=4, sd_loud=telemetry.MUSE_EEG_LOUD + 1, mean=telemetry.MUSE_OPTICS_DARK - 1) == (4, True)
+    assert _muse_verdict(w)[0] is False
+
+
+def test_muse_one_bright_channel_keeps_the_block_lit():
+    w = telemetry.MuseWearWindow()
+    for _ in range(telemetry.MUSE_EEG_MIN_N):
+        w.add_eeg([8000.0] * 4)
+    for _ in range(telemetry.MUSE_OPTICS_MIN_N):
+        w.add_optics([13000.0, 13000.0, 13000.0, 90000.0])
+    assert w.close_block() == (0, False)
+
+
+def test_muse_a_thin_block_abstains_and_says_why():
+    w = telemetry.MuseWearWindow()
+    assert _muse_block(w, n_eeg=telemetry.MUSE_EEG_MIN_N - 1, n_opt=telemetry.MUSE_OPTICS_MIN_N - 1) == (None, None)
+    worn, why = _muse_verdict(w)
+    assert worn is None
+    assert f"under {telemetry.MUSE_EEG_MIN_N} samples" in why and f"under {telemetry.MUSE_OPTICS_MIN_N} optical" in why
+    assert _muse_block(w, n_eeg=telemetry.MUSE_EEG_MIN_N, n_opt=telemetry.MUSE_OPTICS_MIN_N) == (0, False)
+
+
+def test_muse_a_preset_with_no_optics_leaves_the_electrodes_to_vote_alone():
+    w = telemetry.MuseWearWindow()
+    for _ in range(telemetry.MUSE_OFFHEAD_BLOCKS):
+        _muse_block(w, loud=4, n_opt=0)
+    worn, why = _muse_verdict(w)
+    assert worn is False and "muse-light-level abstains" in why
+
+
+def test_muse_before_the_first_block_both_votes_abstain_with_a_name():
+    worn, why = _muse_verdict(telemetry.MuseWearWindow())
+    assert worn is None and why.count("no block has closed yet") == 2
+
+
+def test_muse_the_block_resets_after_it_closes():
+    w = telemetry.MuseWearWindow()
+    _muse_block(w, loud=4, mean=13000.0)
+    assert w.close_block() == (None, None)
+
+
+def test_muse_votes_absent_leave_the_combiner_as_it_was():
+    assert telemetry.worn_verdict(muse_votes=None) == telemetry.worn_verdict()
+    assert telemetry.worn_verdict(muse_votes=[]) == telemetry.worn_verdict()
+
+
+def test_muse_detectors_map_to_two_independent_sources():
+    assert telemetry.independent_sources(["muse-electrodes", "muse-light-level"]) == ["device-eeg", "optical-level"]

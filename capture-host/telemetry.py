@@ -422,6 +422,123 @@ def ecg_offbody(
     return True if statistics.median_low(lv) > threshold else None
 
 
+# ── THE MUSE S ATHENA OFF THE HEAD (owner, 2026-12-16; board #16229, #16266) ─────────────────────────
+#
+# The headband has no contact bit and no heartbeat in its packets, so nothing published `worn` for it:
+# the owner took it off at 04:41 on 2026-12-16 and it streamed on, holding the end-of-night harvest (which
+# blocks on `worn is not False`) until its link dropped at 04:46.
+#
+# TWO INDEPENDENT SENSORS, AND A REMOVAL NEEDS BOTH. Measured on that specimen in 10-s blocks:
+#   · worn 03:30–04:41 (427 blocks): electrodes with a spread over 4000 counts — 0 in 401 blocks, 1 in 25,
+#     2 in 1; the optical mean 83 095 .. 180 792 counts on every channel.
+#   · off 04:41:30–04:46:30 (30 blocks): all FOUR electrodes over 4000 (5154 .. 6422) in every block; the
+#     optical mean 12 394 .. 14 201.
+# A slipped electrode is a loud ONE or TWO with the optical channels still bright; a removal is all four loud AND the
+# LED light gone, so neither sensor alone can call a removal and no single electrode votes at all.
+#
+# A REMOVAL MUST LAST. Each vote says not worn only when EVERY one of the last `MUSE_OFFHEAD_BLOCKS`
+# blocks (120 s) read off; one worn block resets it. A worn vote needs only the latest block, so the band
+# going back on is seen at once. The asymmetry is `worn_verdict`'s own: a false not-worn costs data.
+#
+# REPLAYED with this rule over 77 mirrored sessions (2026-11-15 .. 2026-12-15, 73 603 blocks): no run of 12
+# off blocks anywhere, so no removal was called on a worn night; the longest run of off blocks was 3 (30 s).
+# On the 2026-12-16 specimen the one run is the removal itself: 04:41:30 .. 04:46:30, 31 blocks, at the tail.
+#
+# ⚠️ NOT MEASURED: a removal in a lit room. Ambient light on the optical channels may read bright off the head; the
+# light vote is then worn and the removal goes unseen. That error is the cheap one (a missed harvest, not
+# lost data), and it is named here rather than guessed at. The motion stream does not vote: after the
+# 04:41 removal its per-minute spread stayed near 300 counts against an asleep floor of 130, so stillness
+# does not mark a removal.
+MUSE_BLOCK_S = 10.0  # one block of evidence, by host arrival time
+MUSE_OFFHEAD_BLOCKS = 12  # 120 s of consecutive off blocks before either vote says not worn
+MUSE_EEG_LOUD = 4000.0  # counts: an electrode whose block spread is over this is loud
+MUSE_OPTICS_DARK = 35000.0  # counts: a block is dark when EVERY optical channel's mean is under this
+MUSE_EEG_MIN_N = 256  # samples an electrode a block must hold to be judged: 1 s at 256 Hz
+MUSE_OPTICS_MIN_N = 64  # samples an optical channel a block must hold: 1 s at 64 Hz
+_MUSE_ELECTRODES = 4
+_MUSE_OPTICS = 4
+
+
+class MuseWearWindow:
+    """PURE: the Muse's worn evidence, accumulated per block and judged over the last blocks.
+
+    `add_eeg` / `add_optics` take one sample row each (the first four values are read). `close_block` ends
+    the block and returns its summary `(loud, dark)`: `loud` is how many electrodes were loud, `dark` whether
+    every optical channel was dark, and either is `None` when the block held too few samples to say.
+    `votes()` returns `[(detector, verdict, reason)]` for `worn_verdict(muse_votes=...)`; a `None` verdict
+    carries the reason it abstained, so no span is published without one."""
+
+    def __init__(self, n_blocks: int = MUSE_OFFHEAD_BLOCKS) -> None:
+        self._n = n_blocks
+        self._hist: collections.deque = collections.deque(maxlen=n_blocks)
+        self._open()
+
+    def _open(self) -> None:
+        self._e = [[0, 0.0, 0.0] for _ in range(_MUSE_ELECTRODES)]
+        self._o = [[0, 0.0] for _ in range(_MUSE_OPTICS)]
+
+    def add_eeg(self, row) -> None:
+        for c in range(_MUSE_ELECTRODES):
+            acc, x = self._e[c], float(row[c])
+            acc[0] += 1
+            acc[1] += x
+            acc[2] += x * x
+
+    def add_optics(self, row) -> None:
+        for c in range(_MUSE_OPTICS):
+            self._o[c][0] += 1
+            self._o[c][1] += float(row[c])
+
+    def close_block(self) -> tuple:
+        loud = dark = None
+        if min(n for n, _, _ in self._e) >= MUSE_EEG_MIN_N:
+            loud = 0
+            for n, s1, s2 in self._e:
+                var = max(s2 / n - (s1 / n) ** 2, 0.0)
+                loud += math.sqrt(var) > MUSE_EEG_LOUD
+        if min(n for n, _ in self._o) >= MUSE_OPTICS_MIN_N:
+            dark = all(s1 / n < MUSE_OPTICS_DARK for n, s1 in self._o)
+        self._hist.append((loud, dark))
+        self._open()
+        return loud, dark
+
+    def votes(self) -> list:
+        if not self._hist:
+            return [
+                ("muse-electrodes", None, "muse-electrodes abstains: no block has closed yet"),
+                ("muse-light-level", None, "muse-light-level abstains: no block has closed yet"),
+            ]
+        loud, dark = self._hist[-1]
+        off_e = sum(1 for lo, _ in self._hist if lo == _MUSE_ELECTRODES)
+        off_o = sum(1 for _, dk in self._hist if dk is True)
+        if loud is None:
+            ev: tuple[bool | None, str | None] = (
+                None,
+                f"muse-electrodes abstains: the last block held under {MUSE_EEG_MIN_N} samples an electrode",
+            )
+        elif loud <= 2:
+            ev = (True, None)
+        elif off_e == self._n:
+            ev = (False, None)
+        else:
+            ev = (
+                None,
+                f"muse-electrodes abstains: {loud} of 4 electrodes loud, off in {off_e} of the {self._n} blocks a removal needs",
+            )
+        if dark is None:
+            ov: tuple[bool | None, str | None] = (
+                None,
+                f"muse-light-level abstains: the last block held under {MUSE_OPTICS_MIN_N} optical samples a channel",
+            )
+        elif not dark:
+            ov = (True, None)
+        elif off_o == self._n:
+            ov = (False, None)
+        else:
+            ov = (None, f"muse-light-level abstains: dark in {off_o} of the {self._n} blocks a removal needs")
+        return [("muse-electrodes", *ev), ("muse-light-level", *ov)]
+
+
 def on_body(st: "dict | None") -> "bool | None":
     """PURE. Is this device on a body right now? `True` / `False` / `None` when unknown.
 
@@ -564,6 +681,8 @@ _WORN_SOURCE = {
     "ambient-level": "optical-ambient",
     "ambient-stability": "optical-ambient",
     "pulse-prominence": "optical-pulse",
+    "muse-electrodes": "device-eeg",  # the Muse's four EEG electrodes, read as raw counts
+    "muse-light-level": "optical-level",  # the Muse's own LED light returned to its four optical channels
 }
 
 
@@ -676,6 +795,7 @@ def worn_verdict(
     charging_why: str | None = None,
     ppg=None,
     ecg_noise: bool | None = None,
+    muse_votes=None,
 ) -> tuple[bool | None, str]:
     """Combine every worn detector that is AVAILABLE and IN DOMAIN into one verdict plus its reason.
 
@@ -754,6 +874,13 @@ def worn_verdict(
     if ppi is not None:
         votes.append(("ppi-contact", ppi))
     abstentions: list[str] = []
+    # THE MUSE'S TWO VOTES (`MuseWearWindow.votes`). An abstaining one is NAMED, so a Muse span with no
+    # verdict says which sensor could not decide and why, never "no detector is available".
+    for det, v, why in muse_votes or ():
+        if v is None:
+            abstentions.append(why)
+        else:
+            votes.append((det, v))
     if ambient is not None:
         level = optical_worn(ambient, fs=fs)
         if level is not None:
