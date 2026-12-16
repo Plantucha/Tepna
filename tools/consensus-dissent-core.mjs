@@ -48,7 +48,8 @@ export function dissentOf(signs) {
   if (neg === 0 || pos === 0) return { maj: 0, dissenters: [], shape: 'unanimous' };
   const maj = neg > pos ? -1 : 1;
   const dissenters = [];
-  for (let i = 0; i < signs.length; i++) if (signs[i] !== maj) dissenters.push(i);
+  // Shrike 2090 · a channel that never oriented carries no sign to dissent with, so it is not a dissenter.
+  for (let i = 0; i < signs.length; i++) if ((signs[i] === 1 || signs[i] === -1) && signs[i] !== maj) dissenters.push(i);
   return { maj, dissenters, shape: 'majority' };
 }
 

@@ -1974,6 +1974,7 @@
     const eps = [];
     let run = /** @type {any} */ (null); // candidate or open episode
     let rec = 0; // consecutive recovered cells inside an open episode
+    let seen = 0; // analysable or censored cells — the cells this count examined (Shrike 2186 A5)
     const close = (endIdx, endedBy) => {
       if (run && run.open) {
         eps.push({
@@ -1996,6 +1997,7 @@
         if (run) close(run.last, 'gap');
         continue;
       }
+      seen++;
       const v = c.gV[i];
       const beyond = cens || (!otherCens && (low ? v < def.enter : v > def.enter));
       const recovered = otherCens || (!cens && (low ? v >= def.exit : v <= def.exit));
@@ -2023,6 +2025,9 @@
       if (rec >= minCells) close(run.last, 'recovered');
     }
     if (run && run.open) close(run.last, 'record-end');
+    // §∅ — a record with no analysable cell examined nothing, so it has no episode count. A 0 there
+    // read as "no episode", over a record that never showed a reading.
+    if (seen === 0) return { n: null, totalMin: null, episodes: null, reason: 'no-analysable-cell' };
     const totalMin = eps.reduce((a, e) => a + e.durMin, 0);
     return { n: eps.length, totalMin, episodes: eps, reason: null };
   }
@@ -4016,6 +4021,8 @@
     coreMetrics,
     // MET-4 — the Klonoff 2023 risk index over a band-count table, exposed for its fixed-point legs
     _glycemiaRisk: glycemiaRisk,
+    _glucoseEpisodes: glucoseEpisodes,
+    _EPISODE_DEFS: EPISODE_DEFS,
     detectClampSaturation,
     TIR_CUT,
     MGDL_PER_MMOL,
