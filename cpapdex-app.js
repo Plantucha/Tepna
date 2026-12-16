@@ -532,9 +532,22 @@ import { CpapRender } from './cpapdex-render.js';
     var pending = edfs.length + jsons.length,
       entries = [],
       peerMsgs = [],
-      reviewPending = null;
+      reviewPending = null,
+      unread = [];
+    /* A FILE THAT COULD NOT BE READ IS NAMED (Shrike report 2312 A1, A2). Both readers' error
+       handlers called `done()` and nothing else, and `done()` had no arm for a drop that loaded
+       nothing, so the status stayed on "Reading N files…". */
     function done() {
       if (--pending > 0) return;
+      finish();
+      if (unread.length && $('status')) {
+        var _any = entries.length > 0 || !!reviewPending || peerMsgs.length > 0;
+        var _was = _any ? $('status').textContent : '';
+        var _lead = !_any ? 'Nothing loaded \u00b7 ' : _was ? _was + ' \u00b7 ' : '';
+        setStatus(_lead + 'could not read ' + unread.join(', ') + '.', 'error');
+      }
+    }
+    function finish() {
       if (entries.length)
         handleEntries(entries); // EDF wins → normal (non-review) dashboard
       else if (reviewPending) {
@@ -550,7 +563,7 @@ import { CpapRender } from './cpapdex-render.js';
         }
         renderResults();
         setStatus('Paired ' + peerMsgs.join(' + ') + ' to ' + LOADED_NIGHTS.length + ' night' + (LOADED_NIGHTS.length === 1 ? '' : 's') + '.');
-      }
+      } else if (!unread.length) setStatus('Nothing in this drop could be loaded.', 'error');
     }
     if (pending === 0) {
       setStatus('No readable files.', 'error');
@@ -565,6 +578,7 @@ import { CpapRender } from './cpapdex-render.js';
         done();
       };
       rd.onerror = function () {
+        unread.push(f.name);
         done();
       };
       rd.readAsArrayBuffer(f);
@@ -645,6 +659,7 @@ import { CpapRender } from './cpapdex-render.js';
         done();
       };
       rd.onerror = function () {
+        unread.push(f.name);
         done();
       };
       rd.readAsText(f);

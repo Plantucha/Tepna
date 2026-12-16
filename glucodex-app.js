@@ -106,6 +106,12 @@ import './glucodex-profile.js';
         runPipeline(parsed);
       }, 20);
     };
+    // An unreadable file names itself (Shrike report 2313 A1); the reader had no error handler.
+    fr.onerror = () => {
+      showErr('Could not read ' + file.name + (fr.error && fr.error.message ? ': ' + fr.error.message : '') + '.');
+      progress(0, '');
+      $('prog').classList.remove('show');
+    };
     fr.readAsText(file);
   }
   // Synthetic CGM via the SHARED patient engine (dex-patient-gen.js → SYNTH.renderGlucoAll),
@@ -986,6 +992,10 @@ import './glucodex-profile.js';
         );
       } else showOK('Nutrition log loaded — will correlate once a CGM recording is analyzed.');
     };
+    // Shrike report 2313 A2: the nutrition reader had no error handler.
+    fr.onerror = () => {
+      showErr('Could not read ' + file.name + (fr.error && fr.error.message ? ': ' + fr.error.message : '') + '.');
+    };
     fr.readAsText(file);
   }
 
@@ -999,8 +1009,12 @@ import './glucodex-profile.js';
         showErr('Could not parse ECGDex JSON.');
         return;
       }
-      if (json.node !== 'ECGDex' && !(json.schema && json.schema.node === 'ECGDex')) {
-        // tolerate but warn
+      /* A FILE FROM ANOTHER NODE IS REFUSED (Shrike report 2313 A4). The branch was empty, so any
+         JSON object was marked as a loaded ECGDex export and fused as one. */
+      if (!json || typeof json !== 'object' || (json.node !== 'ECGDex' && !(json.schema && json.schema.node === 'ECGDex'))) {
+        const from = (json && json.schema && json.schema.node) || (json && json.node) || null;
+        showErr(file.name + ' is not an ECGDex export' + (from ? ' (it names the node ' + from + ')' : ' (it names no node)') + ', so it was not loaded.');
+        return;
       }
       ECGJSON = json;
       $('ecgJsonStatus').textContent =
@@ -1023,6 +1037,10 @@ import './glucodex-profile.js';
           showErr('Fusion failed: ' + (err.message || err));
         }
       } else showOK('ECGDex JSON loaded — will fuse once a CGM recording is analyzed.');
+    };
+    // Shrike report 2313 A3: the ECGDex JSON reader had no error handler.
+    fr.onerror = () => {
+      showErr('Could not read ' + file.name + (fr.error && fr.error.message ? ': ' + fr.error.message : '') + '.');
     };
     fr.readAsText(file);
   }
