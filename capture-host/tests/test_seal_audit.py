@@ -497,6 +497,10 @@ def test_main(tmp_path, capsys, monkeypatch):
     assert "seal-audit: FAIL — refused: " in capsys.readouterr().out
     p.write_text("")
     assert SA.main(["--config", str(p)]) == 0 and "OFF" in capsys.readouterr().out
+    p.write_text(json.dumps(cfg))
+    shutil.rmtree(os.path.join(cfg["root"], "keys"))
+    assert SA.main(["--config", str(p)]) == 2  # unread keys examined nothing: it could not look
+    assert capsys.readouterr().out.startswith("seal-audit: NOT_RUN — the box keys under ")
 
 
 def test_the_sample_names_the_seal_it_audited():
@@ -640,14 +644,22 @@ def test_audit_one_names_the_same_fields_on_every_path_it_can_return(tmp_path, m
     assert set(bad) == rest and bad["how"] == "unseal" and bad["kind"] == "oxum"
 
 
-def test_an_archive_copy_of_a_recordless_outbox_seal_is_still_referenced(tmp_path):
-    """The outbox holds the name with no write-time record, so the copy has no hash to match. It goes
-    through the reader, and the outbox seal of that name still makes it referenced, never `unreferenced`."""
+def test_an_archive_copy_of_a_recordless_outbox_seal_is_UNREFERENCED(tmp_path):
+    """The outbox holds the name with no readable write-time record, so the copy has no hash to match
+    and no revision floor. A reader PASS there cannot tell a stale copy from a current one, so the copy
+    reads `unreferenced`, never `verified` (Shrike 1080 row 2). With the record back, the same copy
+    reads `verified` by its hash."""
     cfg, sp = _box(tmp_path)
+    rec = open(sp + ".verdict.json", "rb").read()
     os.unlink(sp + ".verdict.json")
     arch = tmp_path / "nas"
     arch.mkdir()
     cp = str(arch / os.path.basename(sp))
     shutil.copy(sp, cp)
-    states, why = SA.audit(os.path.dirname(sp), [str(arch)], key_dir=os.path.join(cfg["root"], "keys"))
-    assert why is None and states[cp]["state"] == "verified" and states[cp]["how"] == "unseal"
+    kd = os.path.join(cfg["root"], "keys")
+    states, why = SA.audit(os.path.dirname(sp), [str(arch)], key_dir=kd)
+    assert why is None and states[cp]["state"] == "unreferenced" and states[cp]["how"] == "unseal"
+    assert states[sp]["state"] == "verified" and states[sp]["how"] == "unseal"  # the outbox seal itself
+    open(sp + ".verdict.json", "wb").write(rec)
+    states, why = SA.audit(os.path.dirname(sp), [str(arch)], key_dir=kd)
+    assert why is None and states[cp]["state"] == "verified" and states[cp]["how"] == "hash"

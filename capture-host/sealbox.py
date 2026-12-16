@@ -47,6 +47,9 @@ log = logging.getLogger("tepna.sealbox")
 
 SIGNING_NAME = "seal-signing.pem"
 CARD_STORE_NAME = "seal-card.json"
+# THE FIRST RUN'S OPEN PROMISE. Written before the first card store, removed once the signing key
+# exists. A store with no key and no marker is a lost key, never a first run (Shrike 1080 M2).
+PENDING_NAME = "seal-signing.pending"
 TOOL = "capture-host/sealbox.py"
 GATE = "night-seal"
 CRITERION = {"name": "seal_verifies_after_write", "threshold": 0, "unit": "refusals", "direction": "eq"}
@@ -76,6 +79,7 @@ def load_or_create_signing_key(key_dir: str) -> tuple[ec.EllipticCurvePrivateKey
     """(key, created). Generated ONCE when absent; an unreadable or malformed existing file raises —
     never silently replaced, because a new key breaks the fingerprint every reader has pinned."""
     path = os.path.join(key_dir, SIGNING_NAME)
+    pending = os.path.join(key_dir, PENDING_NAME)
     if os.path.exists(path):
         try:
             with open(path, "rb") as fh:
@@ -84,16 +88,26 @@ def load_or_create_signing_key(key_dir: str) -> tuple[ec.EllipticCurvePrivateKey
             raise SealBoxError(f"signing key {path} unreadable: {e!r} — regeneration is an operator action") from e
         if not isinstance(key, ec.EllipticCurvePrivateKey):
             raise SealBoxError(f"signing key {path} is not an EC key")
+        if os.path.exists(pending):  # a crash after the key write left the promise behind; it is kept
+            os.unlink(pending)
         return key, False
     os.makedirs(key_dir, mode=0o700, exist_ok=True)
     # The FIRST RUN mints the card store before the key (Shrike report 844 F2). Once a signing key
     # exists, an absent store is a loss and `load_or_create_card_store` refuses it. A crash between the
-    # two writes then leaves a store and no key, which the next call completes.
+    # two writes then leaves a store, the pending marker and no key, which the next call completes.
     if not os.path.exists(os.path.join(key_dir, CARD_STORE_NAME)):
         load_or_create_card_store(key_dir)
+    # ∅ AN ABSENT KEY BESIDE A STORE WITH NO PENDING MARKER IS A LOSS, NOT A FIRST RUN (Shrike 1080
+    # M2). Minting here broke the fingerprint every reader had pinned, and the next seal still read PASS.
+    elif not os.path.exists(pending):
+        raise SealBoxError(
+            f"signing key {path} is absent beside an existing card store — a lost key is an operator "
+            "action, never a fresh signing key"
+        )
     key = _seal.generate_signing_key()
     pem = key.private_bytes(serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8, serialization.NoEncryption())
     _write_private_0600(path, pem)
+    os.unlink(pending)
     log.info("seal: generated the box signing key at %s (fingerprint %s)", path, F.fingerprint(_seal.public_raw(key)))
     return key, True
 
@@ -129,6 +143,9 @@ def load_or_create_card_store(key_dir: str, rng=os.urandom) -> tuple[dict, bool]
             "action, never a fresh card key"
         )
     os.makedirs(key_dir, mode=0o700, exist_ok=True)
+    # A first store owes a signing key, so the promise goes down before the store does. A marker that a
+    # crash left behind is replaced in place: the write is a rename.
+    _write_private_0600(os.path.join(key_dir, PENDING_NAME), b"")
     store = {"keyId": 1, "keys": {"1": rng(F.CARD_KEY_BYTES).hex()}, "createdAt": _utc_now_iso(), "rotatedAt": []}
     _write_private_0600(path, json.dumps(store, indent=1).encode())
     log.info("seal: generated card key 1 at %s", path)
