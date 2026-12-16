@@ -7,6 +7,7 @@
 # backfill and becomes a migration.
 
 import datetime as _dt
+import hashlib
 import json
 import os
 import sys
@@ -33,12 +34,28 @@ def _night(tmp_path, name="2026-08-12", n=400):
 
 
 def _fingerprint(root):
-    return sorted(
-        (p, os.path.getsize(os.path.join(dp, f)))
-        for dp, _, fs in os.walk(root)
-        for f in fs
-        for p in [os.path.join(dp, f)]
-    )
+    """Every file's path, size and content digest. Path and size alone pass a same-size overwrite."""
+    out = []
+    for dp, _, fs in os.walk(root):
+        for f in fs:
+            p = os.path.join(dp, f)
+            with open(p, "rb") as fh:
+                out.append((p, os.path.getsize(p), hashlib.sha256(fh.read()).hexdigest()))
+    return sorted(out)
+
+
+def test_the_fingerprint_sees_a_same_size_overwrite(tmp_path):
+    """Tern HXT-29: the fingerprint must change when one byte changes and the size does not."""
+    d = _night(tmp_path)
+    before = _fingerprint(d)
+    p = os.path.join(d, "Tepna_1_PMDARRIVAL.csv")
+    with open(p, "rb") as fh:
+        raw = bytearray(fh.read())
+    raw[-2] = ord("0") if raw[-2] != ord("0") else ord("1")
+    with open(p, "wb") as fh:
+        fh.write(bytes(raw))
+    assert os.path.getsize(p) == before[0][1]
+    assert _fingerprint(d) != before
 
 
 def test_a_backfill_reads_a_night_without_altering_one_byte_of_it(tmp_path):

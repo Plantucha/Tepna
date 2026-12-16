@@ -273,3 +273,57 @@ def test_zero_survivors_refuse(tmp_path, capsys):
     d = tmp_path / "nothing"
     d.mkdir()
     assert T.main([str(d)]) == 2
+
+
+# Built at run time: `select_tests` selects a test file whose TEXT names the stem, so a literal here
+# would make this file select itself.
+NO_TEST = "zz_no_test" + "_names_me"
+
+
+def test_records_with_no_gate_fields_refuse_and_never_read_as_zero_survivors(tmp_path, capsys):
+    """Tern HXT-29: records that carry no `module` and `key` printed "0 unique survivors read", exit 0."""
+    art = tmp_path / "a.json"
+    art.write_text(
+        json.dumps({"survivors": [{"name": "x"}, {"module": "o2ring.py"}, {"module": 3, "key": "k"}]}),
+        encoding="utf-8",
+    )
+    assert T.main([str(art)]) == 2
+    captured = capsys.readouterr()
+    assert "none of 3 survivor record(s) carries the gate's module and key — refusing" in captured.err
+    assert captured.out == ""
+
+
+def test_a_run_that_selected_no_test_refuses(tmp_path, capsys):
+    """Tern HXT-29: a module no test names selected no test, read no fake, and still exited 0."""
+    art = tmp_path / "a.json"
+    art.write_text(
+        json.dumps({"survivors": [{"module": f"{NO_TEST}.py", "key": "-if a: | +if b:"}]}),
+        encoding="utf-8",
+    )
+    assert T.main([str(art)]) == 2
+    captured = capsys.readouterr()
+    assert f"selected no test for {NO_TEST}.py" in captured.err
+    assert "selected 0 tests for every module — refusing" in captured.err
+    assert captured.out == ""
+
+
+def test_one_module_with_no_test_is_named_and_the_others_still_report(tmp_path, capsys):
+    art = tmp_path / "a.json"
+    art.write_text(
+        json.dumps(
+            {
+                "survivors": [
+                    {"module": f"{NO_TEST}.py", "key": "-if a: | +if b:"},
+                    {"module": "o2ring.py", "key": "-if a: | +if b:"},
+                    {"key": "-if a: | +if b:"},
+                ]
+            }
+        ),
+        encoding="utf-8",
+    )
+    assert T.main([str(art), "--json"]) == 0
+    captured = capsys.readouterr()
+    assert f"selected no test for {NO_TEST}.py" in captured.err
+    assert "o2ring.py" not in captured.err
+    assert "refusing" not in captured.err
+    assert json.loads(captured.out)["survivors"] == 2
