@@ -172735,6 +172735,87 @@
       }
     );
 
+    group('MSX-21 — an OxyDex severity, a deceleration count and a PAT worker name what they never measured (Shrike 1709, 1647)', 'oxydex-dsp · pat-feasibility · §∅ · known-answer', function (T) {
+      var B = env.OxyDex && env.OxyDex._bare;
+      if (!B || typeof B.computeDesSev !== 'function' || typeof B.computeRollingMetrics !== 'function') {
+        T.ok('MSX-21 · OxyDex._bare exposes computeDesSev and computeRollingMetrics', false);
+        return;
+      }
+      var t0 = Date.UTC(2026, 5, 13, 23, 0, 0);
+      var mk = function (count, sFn, hFn) {
+        var out = [];
+        for (var i = 0; i < count; i++) out.push({ tMs: t0 + i * 1000, t: new Date(t0 + i * 1000), spo2: sFn(i), hr: hFn ? hFn(i) : 58, motion: 0, pi: null });
+        return out;
+      };
+      var dip = function (i) {
+        return i >= 600 && i < 640 ? 89 : 96;
+      };
+      /* 1709 A1 · an hour of rows and no SpO2 reading: no events, so the index read 0.00, its best value. */
+      var none = B.computeDesSev(
+        mk(3600, function () {
+          return null;
+        }),
+        null,
+        null,
+        null
+      );
+      T.eq('1709 A1 · a night with no SpO2 reading publishes no severity', JSON.stringify(none.desSev), 'null');
+      T.eq('1709 A1 · …and names the absent channel', none.desSevReason, 'no-measured-spo2-second');
+      /* 1709 A2 · the same dip over 2000 measured seconds, with 1600 s of dropout, reads 3600/2000 = 1.8× the full night. */
+      var full = B.computeDesSev(mk(3600, dip), null, null, null);
+      var gappy = B.computeDesSev(
+        mk(3600, function (i) {
+          return i >= 2000 ? null : dip(i);
+        }),
+        null,
+        null,
+        null
+      );
+      T.ok('1709 A2 control · the full night scores the dip', full.desSev > 0, JSON.stringify(full));
+      T.ok(
+        '1709 A2 · the dropout night divides by its 2000 measured seconds, not by 3600 rows',
+        gappy.desSev > 0 && Math.abs(gappy.desSev / full.desSev - 1.8) < 0.02,
+        JSON.stringify([gappy.desSev, full.desSev])
+      );
+      /* 1709 A1 · a pulse column with no reading has no runs to count, and the CSV printed 0. */
+      var noHr = B.computeRollingMetrics(
+        mk(
+          3600,
+          function () {
+            return 96;
+          },
+          function () {
+            return null;
+          }
+        ),
+        null,
+        null,
+        null,
+        null
+      );
+      T.eq('1709 A1 · no HR reading counts no deceleration runs (null)', noHr && JSON.stringify(noHr.hrDecelRuns), 'null');
+      var flatHr = B.computeRollingMetrics(
+        mk(3600, function () {
+          return 96;
+        }),
+        null,
+        null,
+        null,
+        null
+      );
+      T.eq('1709 A1 control · a measured flat pulse keeps its real 0', flatHr && flatHr.hrDecelRuns, 0);
+      /* 1647 A1 · the detail worker carries the error handler that its batch twin has. */
+      var fSrc = (env.sources || {})['pat-feasibility.js'] || '';
+      if (fSrc.length < 1000) {
+        T.ok('MSX-21 · pat-feasibility.js reaches this lane', false);
+        return;
+      }
+      var fa = fSrc.indexOf('function focusNight(');
+      var body = fa < 0 ? '' : fSrc.slice(fa, fSrc.indexOf('detailWorker.onmessage', fa));
+      T.ok('1647 A1 · focusNight reads', body.length > 0);
+      T.ok('1647 A1 · the detail worker sets an onerror before its first message', /detailWorker\.onerror = function/.test(body));
+      T.ok('1647 A1 · …and the handler states the failure on the focus card', /detailWorker\.onerror[\s\S]{0,300}setFocusState\('no'/.test(body));
+    });
     group('MSX-22 — a CPAP session with no EVE lane counts no events (Shrike 1920 A1)', 'cpapdex-dsp · cpapdex-render · §∅ · known-answer', function (T) {
       var C = env.CpapDsp || env.CPAPDex,
         CR = env.CpapRender;
