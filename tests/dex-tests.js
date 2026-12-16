@@ -36585,6 +36585,22 @@
       T.ok('…and null is not quotable', TC.corpusVerdict(null).quotable === false);
       T.ok('the report names both cohorts and their spans', /post-host-axis: 2 night\(s\), 2026-06-10 … 2026-06-11/.test(TC.corpusLine(conf) || ''));
       T.ok('…and an unreadable corpus says so rather than printing a verdict it cannot support', /UNREADABLE/.test(TC.corpusLine(blind) || ''));
+
+      // ── WXT-12 (Shrike 840): each count describes the set it names ──
+      T.ok('a mixed line prices each cohort in SOLVED nights beside its directory count (S1)', /post-host-axis 2 \(2 solved\), pre-host-axis 2 \(1 solved\)/.test(TC.corpusVerdict(bothSides).why));
+      T.ok('…and the cohort lines carry the same count', /post-host-axis: 2 night\(s\) \(2 solved\), 2026-06-10/.test(TC.corpusLine(bothSides) || ''));
+      T.ok('…while a caller with no solved info keeps the bare directory count', /post-host-axis 2, pre-host-axis 2\)/.test(TC.corpusVerdict(conf).why));
+      var partial = TC.cohortSplit([N('2026-06-10', 'device+host', true), N('2026-06-11', 'device+host', true), N('2026-07-16', null), N('2026-07-17', null)]);
+      T.eq('a night with no solved flag beside flagged nights is counted (S2)', partial.solvedUnknown, 2);
+      T.eq('…and refused, never read as an unsolved night', TC.corpusVerdict(partial).state, 'unreadable');
+      T.ok('…and the refusal names the absent flag', /2 dated night\(s\) carry no solved flag/.test(TC.corpusVerdict(partial).why));
+      var dateless = TC.cohortSplit([N('2026-06-10', 'device+host'), N('2026-06-11', 'device+host'), { marker: 'device+host' }, N('2026-05-03')]);
+      T.eq('an entry with no date is counted as dateless (S3)', [dateless.total, dateless.dateless, dateless.cohorted], [4, 1, 2]);
+      T.ok('…and the cohorted count is the placed nights, not total minus uncohorted', /^all 2 cohorted night\(s\)/.test(TC.corpusVerdict(dateless).why));
+      T.ok('…and the dateless entry is named', /1 entr\(ies\) carry no night date/.test(TC.corpusVerdict(dateless).why));
+      T.eq('a solved set of one version over a two-version directory says so (F1)', [TC.corpusVerdict(oneSide).state, TC.corpusVerdict(oneSide).mixedDirectory], ['homogeneous', true]);
+      T.eq('…and a one-version directory does not', TC.corpusVerdict(homo).mixedDirectory, false);
+      T.ok('an empty corpus prints a line that says so (F2)', /EMPTY — no nights were read/.test(TC.corpusLine(null) || ''));
     });
 
     /* SENSOR-TRIO-NIGHTS-PAPER §8 asked for the power tool to be built "reusing the TCH kernel". It is
