@@ -26,7 +26,7 @@
  *   · eraseAll()  — remove every LOCAL_KEY + ANALYSIS_KEY (+ DexProfile.LEGACY_KEYS
  *                   if loaded) and deleteDatabase() each IDB + analysis checkpoint.
  *                   removeItem is a no-op on an absent key → superset-safe union.
- *                   Returns { removed, idb, idbOutcome, idbReport(), whenSettled(cb, ms) }.
+ *                   Returns { removed, kept, localStore, idb, idbOutcome, idbReport(), whenSettled(cb, ms) }.
  *                   `idb` names the delete REQUESTS; `idbReport()` names the OUTCOMES it can
  *                   prove (deleted / blocked / errored / unmeasured / unrequested), because deleteDatabase
  *                   is asynchronous and one open connection blocks it.
@@ -135,6 +135,7 @@
   function eraseAll(opts) {
     opts = opts || {};
     var removed = [],
+      kept = [],
       idb = [];
     var ls = opts.localStorage;
     if (ls === undefined) {
@@ -151,8 +152,13 @@
           // security error) does not leave the key reported as removed.
           var had = ls.getItem(k) != null;
           ls.removeItem(k);
-          if (had) removed.push(k);
-        } catch {}
+          /* ∅ Shrike 2515 A1 — the key is read back. A store that kept it, or threw, names the
+             key in `kept`, and the button then never says "Erased" over it. */
+          if (ls.getItem(k) != null) kept.push(k);
+          else if (had) removed.push(k);
+        } catch {
+          kept.push(k);
+        }
       });
     }
     var db = opts.indexedDB;
@@ -263,7 +269,29 @@
         outcome[name] = 'no-indexeddb';
       });
     }
-    return { removed: removed, idb: idb, idbOutcome: outcome, idbReport: report, whenSettled: whenSettled };
+    return { removed: removed, kept: kept, localStore: ls ? 'read' : 'absent', idb: idb, idbOutcome: outcome, idbReport: report, whenSettled: whenSettled };
+  }
+
+  /* What the erase can prove, as the button states it. `res` is the `eraseAll` result and `rep`
+     its settled database report. `complete` is true only when no key stayed, the page reached
+     the local store, and every database left. The note names each part that stayed apart. */
+  function eraseVerdict(res, rep) {
+    var kept = (res && res.kept) || [],
+      noStore = !res || res.localStore !== 'read',
+      held = rep.blocked.concat(rep.unmeasured),
+      failed = rep.errored.concat(rep.unrequested || []);
+    var complete = !kept.length && !noStore && !held.length && !failed.length;
+    if (complete) return { complete: true, note: null };
+    var note =
+      (noStore
+        ? 'The page could not reach the local store of this browser, so it cannot tell whether your profile and settings left it. '
+        : kept.length
+          ? kept.length + ' saved key(s) stayed: ' + kept.join(', ') + '. The browser refused to remove them. '
+          : 'Your profile and settings left the local store of this browser. ') +
+      (held.length ? held.length + ' database(s) stayed: ' + held.join(', ') + '. Another tab holds them open. Close every other Tepna tab, then press the button again. ' : '') +
+      (failed.length ? failed.length + ' database(s) could not be deleted: ' + failed.join(', ') + '. The browser refused or failed the delete. ' : '') +
+      'The page did not reload, because the erase is not complete.';
+    return { complete: false, note: note };
   }
 
   // Idempotently render the erase-all control into `mount` (a DOM element). Safe to
@@ -302,10 +330,8 @@
       // NOT deleted, and the old control said "Erased" over that state and then reloaded.
       var res = eraseAll();
       var done = function (rep) {
-        var held = rep.blocked.concat(rep.unmeasured),
-          failed = rep.errored.concat(rep.unrequested || []),
-          left = held.concat(failed);
-        if (left.length === 0) {
+        var verdict = eraseVerdict(res, rep);
+        if (verdict.complete) {
           try {
             btn.textContent = 'Erased — reloading…';
           } catch {}
@@ -317,11 +343,7 @@
         try {
           btn.disabled = false;
           btn.textContent = 'Erase all data on this device';
-          note.textContent =
-            'This device no longer holds your profile, your saved readings or your settings. ' +
-            (held.length ? held.length + ' database(s) stayed: ' + held.join(', ') + '. Another tab holds them open. Close every other Tepna tab, then press the button again. ' : '') +
-            (failed.length ? failed.length + ' database(s) could not be deleted: ' + failed.join(', ') + '. The browser refused or failed the delete. ' : '') +
-            'The page did not reload, because the erase is not complete.';
+          note.textContent = verdict.note;
         } catch {}
       };
       if (res && typeof res.whenSettled === 'function') res.whenSettled(done, SETTLE_MS);
@@ -333,7 +355,7 @@
     mount.appendChild(wrap);
   }
 
-  var DexForget = { LOCAL_KEYS: LOCAL_KEYS, IDB_DBS: IDB_DBS, ANALYSIS_KEYS: ANALYSIS_KEYS, ANALYSIS_IDB: ANALYSIS_IDB, eraseAll: eraseAll, ensureControl: ensureControl };
+  var DexForget = { LOCAL_KEYS: LOCAL_KEYS, IDB_DBS: IDB_DBS, ANALYSIS_KEYS: ANALYSIS_KEYS, ANALYSIS_IDB: ANALYSIS_IDB, eraseAll: eraseAll, eraseVerdict: eraseVerdict, ensureControl: ensureControl };
   root.DexForget = DexForget;
   if (typeof module !== 'undefined' && module.exports) module.exports = DexForget;
 })(typeof globalThis !== 'undefined' ? globalThis : typeof self !== 'undefined' ? self : this);
