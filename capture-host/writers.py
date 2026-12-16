@@ -1038,8 +1038,13 @@ def _last_row_clocks(path: str, tail_bytes: int = 4096) -> "tuple[int, float] | 
     Every stream row this module writes starts `phone_ts;sensor_ns;…` (`_phone_ts`, then `_ns_col`),
     so columns 0 and 1 are the same for every stream and no per-stream parser is needed. Reads only
     the tail, skips `#` comments and the header, and returns None — never a fabricated clock — when
-    the file is absent, empty, header-only, torn, or its last row carries no device clock (`_ns_col`
-    writes absence as an empty field, and an empty field is not 0)."""
+    the file is absent, empty, header-only, or its last complete row carries no device clock
+    (`_ns_col` writes absence as an empty field, and an empty field is not 0).
+
+    A TORN TAIL IS NOT THE LAST ROW (Shrike 1076 and 1082). The bytes after the last newline are the
+    write a crash interrupted, and the writer truncates exactly them before it appends. The capture
+    runner reads this seed BEFORE the writer opens, so a None here left a fresh PPG grid whose `ns`
+    restarts near 0 inside a populated file. The seed skips the torn segment and reads the row before it."""
     try:
         with open(path, "rb") as fh:
             fh.seek(0, 2)
@@ -1048,7 +1053,7 @@ def _last_row_clocks(path: str, tail_bytes: int = 4096) -> "tuple[int, float] | 
             chunk = fh.read().decode("utf-8", "replace")
     except OSError:
         return None
-    for line in reversed(chunk.split("\n")):
+    for line in reversed(chunk.split("\n")[:-1]):  # [-1] is "" after a final newline, else the torn write
         if not line or line.startswith("#") or line.startswith("Phone"):
             continue
         cols = line.split(";")

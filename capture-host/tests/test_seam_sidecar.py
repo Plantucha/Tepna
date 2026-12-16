@@ -292,6 +292,19 @@ def test_last_row_clocks_hands_over_NOTHING_rather_than_a_fabricated_clock(tmp_p
     assert abs(ms - writers._phone_ms(dt.datetime(2026, 9, 21, 21, 20, 35, 988000))) < 0.001
 
 
+def test_the_seed_reads_the_row_BEFORE_a_torn_tail_on_the_untruncated_file(tmp_path):
+    """Shrike 1076 and 1082. The capture runner reads the seed before the writer cuts the tear, so
+    the reader itself skips the bytes after the last newline. A file that is one torn write seeds
+    nothing."""
+    f = tmp_path / "s.txt"
+    f.write_text(_HEADER + "\n" + _seed_row() + "\n" + "2026-09-21T21:20:36.0;5")
+    assert _seed_is(writers._last_row_clocks(str(f)))
+    f.write_text(_HEADER + "\n" + _seed_row() + "\n" + _seed_row(ns=7))  # complete columns, no newline
+    assert _seed_is(writers._last_row_clocks(str(f)))
+    f.write_text(_seed_row())
+    assert writers._last_row_clocks(str(f)) is None
+
+
 def test_a_torn_last_row_is_skipped_for_the_seed_too(tmp_path):
     """A resumed writer truncates a torn tail before appending; the seed must read the last COMPLETE
     row (the one before the tear), matching the truncated file the writer goes on to append to."""

@@ -10230,10 +10230,13 @@ def test_a_RESTARTED_daemon_continues_the_resumed_file_s_ppg_timeline():
     assert fast.gaps == 0 and got[0] == shift, (fast.gaps, got[0], shift)
 
 
-def test_a_RESTARTED_ring_runner_keeps_one_ppg_timeline_in_the_resumed_file(tmp_path, monkeypatch, caplog):
+@pytest.mark.parametrize("torn", [False, True])
+def test_a_RESTARTED_ring_runner_keeps_one_ppg_timeline_in_the_resumed_file(tmp_path, monkeypatch, caplog, torn):
     """Shrike report 853 S1, end to end. Two `run_oxyii` calls are two processes: each builds its own
     grid. The second adopts the first set and appends to its `_PPG.txt`, so its `sensor timestamp [ns]`
-    must carry on above the first call's last row, never restart near 0."""
+    must carry on above the first call's last row, never restart near 0. `torn`: the first process
+    died mid-row (Shrike 1076 and 1082). The seed reads before the writer cuts the tear, so it must
+    read the row before the tear and never fall back to a fresh grid."""
     capture._OXYII_PAUSE.clear()
     capture._RECOVER.clear()
     capture._OXYII_RTC_AT.clear()
@@ -10265,6 +10268,10 @@ def test_a_RESTARTED_ring_runner_keeps_one_ppg_timeline_in_the_resumed_file(tmp_
     _one_episode()
     first = _ns()
     assert len(first) >= 120, len(first)  # one whole frame at least, so the file holds a timeline
+    if torn:
+        (ppg,) = list((tmp_path / "captures").rglob("*_PPG.txt"))
+        with open(ppg, "a") as fh:
+            fh.write("2026-09-21T21:20:36.0")  # the write a crash interrupted: no newline
     with caplog.at_level(logging.INFO):
         _one_episode()
     both = _ns()
