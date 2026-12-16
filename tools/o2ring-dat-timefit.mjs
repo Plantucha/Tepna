@@ -334,6 +334,16 @@ function selftest() {
   ok('no readback ⇒ null, never false', timefitDisagrees(-9, null, 0) === null);
   ok('no fit ⇒ null, never false', timefitDisagrees(null, -9, 0) === null);
 
+  /* SHRIKE 1086: the human path owes the same exit as `--json`. */
+  const out1086 = [];
+  ok(
+    '1086 · both legs pinned ⇒ the human path exits 1 and prints the refusal',
+    reportFit(bothPinned, (l) => out1086.push(l)) === 1 && out1086.some((l) => /refused: .*maxLag/.test(l)),
+    out1086.join(' | ')
+  );
+  ok('1086 · …and marks each pinned leg as not a fit', out1086.filter((l) => /boundary — not a fit/.test(l)).length === 2, out1086.join(' | '));
+  ok('1086 · a converged fit exits 0', reportFit(twoLeg, () => {}) === 0);
+
   /* ── SHRIKE 588 ──────────────────────────────────────────────────────────────────────────────
      S2: two agreeing interior legs over 120 s of overlap pass the 60 s ranking floor and must NOT
      read converged. The same pair over 400 s does (the `twoLeg` case above). */
@@ -448,6 +458,36 @@ export function fitDatToSpo2Csv({ dat, csv, maxLag = 600 }) {
   };
 }
 
+/** The human report of a fit, and the exit code that it owes (Shrike 1086). A refused fit exits 1 on
+ *  this path as on `--json`. Before, a fit with both legs on the ±maxLag boundary printed each
+ *  boundary lag and exited 0. */
+export function reportFit(fit, log = console.log) {
+  if (!fit.ok && !fit.spo2 && !fit.pulse) {
+    log('  no lag with enough overlap — is this the same session?');
+    return 1;
+  }
+  const report = (nm, r, unit) =>
+    log(
+      r
+        ? `  ${nm} lag: dat leads csv by ${r.lagS} s   (mean |Δ${unit}| ${r.meanAbsErr.toFixed(3)} over ${r.n} s)${r.atBoundary ? '  ⚠ at the ±maxLag boundary — not a fit' : ''}`
+        : `  ${nm} lag: no fit`
+    );
+  log('');
+  report('SpO₂ ', fit.spo2, 'SpO₂');
+  report('pulse', fit.pulse, 'bpm');
+  if (!fit.ok) {
+    log(`  ✗ refused: ${fit.reason}`);
+    return 1;
+  }
+  if (fit.agree === true) log(`  ✓ the two columns AGREE — the lag is confirmed by an independent, finer observable`);
+  else if (fit.agree === false) log(`  ⚠ SpO₂ ${fit.spo2.lagS}s vs pulse ${fit.pulse.lagS}s DISAGREE by ${Math.abs(fit.spo2.lagS - fit.pulse.lagS)}s — one fit is spurious; treat as unconfirmed`);
+  if (fit.spo2 && fit.spo2.meanAbsErr > 1.5) log('  ⚠ SpO₂ mean error > 1.5 % — that fit is weak on its own');
+  if (fit.datStartHostMs != null) {
+    log(`  ⇒ .dat sample 0 sits at host ${new Date(fit.datStartHostMs).toISOString().slice(11, 19)} (floating) — its RTC stamp can now be checked against this`);
+  }
+  return 0;
+}
+
 if (isCliEntry(import.meta.url)) {
   refuseUnknownArgvOrExit(process.argv.slice(2), { valued: ['--dat', '--spo2', '--maxlag'], boolean: ['--selftest', '--json'] }, { tool: 'o2ring-dat-timefit' });
   if (process.argv.includes('--selftest')) process.exit(selftest());
@@ -502,19 +542,5 @@ if (isCliEntry(import.meta.url)) {
   const med = (a) => [...a].sort((x, y) => x - y)[a.length >> 1];
   console.log(`  dat : ${dat.length} s   spo2 median ${med(dat.map((r) => r.spo2))}  pulse median ${med(dat.map((r) => r.pr))}`);
   console.log(`  csv : ${csv.length} s   host-stamped ${new Date(csv[0]?.tMs).toISOString().slice(11, 19)}–${new Date(csv[csv.length - 1]?.tMs).toISOString().slice(11, 19)} (floating)`);
-  if (!fit.ok && !fit.spo2 && !fit.pulse) {
-    console.log('  no lag with enough overlap — is this the same session?');
-    process.exit(1);
-  }
-  const report = (nm, r, unit) => console.log(r ? `  ${nm} lag: dat leads csv by ${r.lagS} s   (mean |Δ${unit}| ${r.meanAbsErr.toFixed(3)} over ${r.n} s)` : `  ${nm} lag: no fit`);
-  console.log('');
-  report('SpO₂ ', fit.spo2, 'SpO₂');
-  report('pulse', fit.pulse, 'bpm');
-  if (fit.agree === true) console.log(`  ✓ the two columns AGREE — the lag is confirmed by an independent, finer observable`);
-  else if (fit.agree === false)
-    console.log(`  ⚠ SpO₂ ${fit.spo2.lagS}s vs pulse ${fit.pulse.lagS}s DISAGREE by ${Math.abs(fit.spo2.lagS - fit.pulse.lagS)}s — one fit is spurious; treat as unconfirmed`);
-  if (fit.spo2 && fit.spo2.meanAbsErr > 1.5) console.log('  ⚠ SpO₂ mean error > 1.5 % — that fit is weak on its own');
-  if (fit.datStartHostMs != null) {
-    console.log(`  ⇒ .dat sample 0 sits at host ${new Date(fit.datStartHostMs).toISOString().slice(11, 19)} (floating) — its RTC stamp can now be checked against this`);
-  }
+  process.exit(reportFit(fit));
 }

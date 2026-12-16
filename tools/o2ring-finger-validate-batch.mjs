@@ -232,18 +232,23 @@ if (process.argv.includes('--selftest') && isCliEntry(import.meta.url)) {
     JSON.stringify(offeredNone.population)
   );
   const idn = offerIdentity(
-    { ppg: 7, inIncompleteRoots: 1 },
+    { ppg: 8, inIncompleteRoots: 1 },
     [
       { file: 'a', dR: 1 },
       { file: 'b', err: 'x' }
     ],
-    [{ skip: 'unreadable' }, { skip: 'unpartnered' }, { skip: 'no-beats' }, { skip: 'no-window' }]
+    [{ skip: 'unreadable' }, { skip: 'unpartnered' }, { skip: 'no-beats' }, { skip: 'no-window' }, { skip: 'no-feet' }]
   );
-  ok('590 S1 · the named parts sum to the offer', idn.holds === true && idn.scored === 1 && idn.errored === 1 && idn.unreadable === 1 && idn.inIncompleteRoots === 1, JSON.stringify(idn));
+  ok(
+    '590 S1 · the named parts sum to the offer',
+    idn.holds === true && idn.scored === 1 && idn.errored === 1 && idn.unreadable === 1 && idn.noFeet === 1 && idn.inIncompleteRoots === 1,
+    JSON.stringify(idn)
+  );
   ok(
     '590 · both offer-based objects validate under verdict.js',
     [offeredV, offeredNone].every((v) => Verdict.validate(v).ok)
   );
+  ok('1086 · an absent foot list is null, never zero feet', footList({}) === null && footList(null) === null && footList({ footSec: [1, 2] }).length === 2);
   ok('590 S1 · a file left out breaks the identity', offerIdentity({ ppg: 8, inIncompleteRoots: 1 }, [{ file: 'a' }], []).holds === false);
   /* The summary line is the format `tools/selftest-all.mjs` parses — it refused the first version with
      "end its selftest with `all <N> selftests passed`", so a tool whose assertions all pass can still be
@@ -358,6 +363,12 @@ for (const { dir: d, snap } of walkable) {
       skips.push({ sess: d, file: pf, skip: 'no-beats', empty: 'inside the common window' });
       continue;
     }
+    /* An absent foot list is not zero feet (Shrike 1086). The pair is skipped with its own name. */
+    const feetArr = footList(pB.res);
+    if (feetArr == null) {
+      skips.push({ sess: d, file: pf, skip: 'no-feet' });
+      continue;
+    }
     rows.push({
       sess: d.replace(homedir() + '/', ''),
       file: pf.split('/').pop().slice(-22),
@@ -367,7 +378,7 @@ for (const { dir: d, snap } of walkable) {
       mR,
       dR: Math.abs(mP - mR),
       dE: Math.abs(mP - mE),
-      feet: (pB.res.footSec || []).length,
+      feet: feetArr.length,
       single: pB.res.ledSingleChannel,
       led: pB.res.ledAgreementPct
     });
@@ -399,7 +410,7 @@ const ledger = offerIdentity(offer, rows, skips);
    only the survivors. Named here so the two numbers can be read together. */
 console.log(
   `  population: ${ledger.offered} PPG file(s) over 200 kB offered by ${walkable.length} walked root(s); ${ledger.scored} scored, ${ledger.errored} errored, ` +
-    `${ledger.unreadable} unreadable, ${ledger.unpartnered} without an ECG or SpO₂ partner inside 45 s, ${ledger.noBeats} with no beats, ${ledger.noWindow} without a common window, ` +
+    `${ledger.unreadable} unreadable, ${ledger.unpartnered} without an ECG or SpO₂ partner inside 45 s, ${ledger.noBeats} with no beats, ${ledger.noWindow} without a common window, ${ledger.noFeet} with no foot list, ` +
     `${ledger.inIncompleteRoots} in a root that lacked a whole kind` +
     (offer.rootsMissingAKind.length ? ` (${offer.rootsMissingAKind.join('; ')})` : '') +
     (ledger.holds ? '' : ` — ⚠ the parts sum to ${ledger.sum}, not ${ledger.offered}`)
@@ -447,10 +458,16 @@ export function offerIdentity(offerIn, rowsIn, skipsIn) {
     unpartnered: by('unpartnered'),
     noBeats: by('no-beats'),
     noWindow: by('no-window'),
+    noFeet: by('no-feet'),
     inIncompleteRoots: offerIn.inIncompleteRoots
   };
   const sum = Object.values(parts).reduce((a, b) => a + b, 0);
   return { offered: offerIn.ppg, ...parts, sum, holds: sum === offerIn.ppg };
+}
+
+/** The PPG result's foot list, or null when the result carries none (Shrike 1086). PURE. */
+export function footList(res) {
+  return res && Array.isArray(res.footSec) ? res.footSec : null;
 }
 
 /* `offered`, when given, is the population's `eligible`: every PPG file the walk offered (Shrike 590
@@ -525,7 +542,7 @@ if (!offer.ppg) {
 if (!tot) {
   console.error(
     `✕ ${ledger.offered} PPG file(s) offered and not one pair scored — ${ledger.errored} errored, ${ledger.unreadable} unreadable, ` +
-      `${ledger.unpartnered} unpartnered, ${ledger.noBeats} with no beats, ${ledger.noWindow} without a common window, ${ledger.inIncompleteRoots} in a root that lacked a whole kind`
+      `${ledger.unpartnered} unpartnered, ${ledger.noBeats} with no beats, ${ledger.noWindow} without a common window, ${ledger.noFeet} with no foot list, ${ledger.inIncompleteRoots} in a root that lacked a whole kind`
   );
   process.exit(2);
 }

@@ -183,12 +183,22 @@ function solveLin(A, b) {
   }
   return x;
 }
+/* σ² → σ, WITH A NEGATIVE σ² KEPT APART (Shrike 1090). The old line `Math.max(s2[k], 0)` published a
+   negative variance as σ 0.00, which reads as a sensor with no noise, and the quiet-corner MAE took
+   `|0 − truth|` as a real error. A negative σ² is the degeneracy this tool studies: its σ is null, the
+   signed value rides in `negVar`, and `reason` names the corners. */
 function sigmaFromS2(s2) {
   const sigma = {};
+  const negVar = {};
   for (const k of LABELS) {
-    const v = s2[k] == null ? null : Math.max(s2[k], 0);
-    sigma[k] = v == null ? null : Math.sqrt(v);
+    const v = s2[k];
+    if (v == null || !Number.isFinite(v)) sigma[k] = null;
+    else if (v < 0) {
+      sigma[k] = null;
+      negVar[k] = v;
+    } else sigma[k] = Math.sqrt(v);
   }
+  const negKeys = Object.keys(negVar);
   let culprit = null,
     cv = -Infinity;
   for (const k of LABELS)
@@ -196,7 +206,7 @@ function sigmaFromS2(s2) {
       cv = s2[k];
       culprit = k;
     }
-  return { sigma, sigma2: s2, culprit };
+  return { sigma, sigma2: s2, culprit, negVar, reason: negKeys.length ? `σ² < 0 on ${negKeys.join(', ')} (signed value in negVar), so no σ` : null };
 }
 
 /* ── planted-correlation factor model (matches tch-multinight synthNight) ──── */
@@ -292,7 +302,11 @@ export const meanOrNull = (xs) => (xs.length && xs.every(Number.isFinite) ? xs.r
    on the held-out nights (Shrike 708 S1). */
 export function pickWinner(stats, cands, margin = 0.1) {
   const base = stats.BASE;
-  const qual = cands.filter((e) => Number.isFinite(stats[e].sel) && Number.isFinite(base.sel) && stats[e].sel < base.sel - margin && stats[e].culpritSel).sort((a, b) => stats[a].sel - stats[b].sel);
+  /* Shrike 1090: an MAE that left out a corner with σ² < 0 is over fewer corners than BASE's, so it
+     does not qualify. `excludedCorners` absent reads as none. */
+  const qual = cands
+    .filter((e) => Number.isFinite(stats[e].sel) && Number.isFinite(base.sel) && stats[e].sel < base.sel - margin && stats[e].culpritSel && !(stats[e].excludedCorners > 0))
+    .sort((a, b) => stats[a].sel - stats[b].sel);
   if (!qual.length) return { winner: null, qualifiers: [], tie: null, inSample: null, heldOut: null };
   const tie = qual.filter((e) => Math.abs(stats[e].sel - stats[qual[0]].sel) < 1e-12);
   if (tie.length > 1) return { winner: null, qualifiers: qual, tie, inSample: null, heldOut: null };
@@ -303,6 +317,8 @@ export function pickWinner(stats, cands, margin = 0.1) {
 
 /* ── report + verdict ────────────────────────────────────────────────────── */
 const f2 = (x) => (x == null ? ' —  ' : x.toFixed(2));
+/* One corner's σ cell: `⊘neg` where the σ² was negative, so a clamp never prints as 0.00 (Shrike 1090). */
+const sigmaCell = (est, k) => (est.negVar && k in est.negVar ? '⊘neg' : f2(est.sigma[k]));
 function main() {
   /* VERDICT-CONTRACT §3b — the "beat BASE by > 0.10 bpm" rule below lives in this code and was never pre-stated
      in a brief before its numbers were on record, so the object is UNKNOWN by design with the MAEs in `result`;
@@ -319,10 +335,11 @@ function main() {
   for (const r of rows) {
     console.log(`■ ${r.label}  [${r.regime}]  planted σ E/P/O = ${f2(r.truth.ECGDex)}/${f2(r.truth.PpgDex)}/${f2(r.truth.OxyDex)}  · true ρ=${r.plantedRho}`);
     for (const e of ESTS) {
-      const s = r.est[e].sigma,
-        cul = r.est[e].culprit,
-        m = r.est[e].method ? ` (${r.est[e].method})` : '';
-      console.log(`    ${e.padEnd(7)} σ = ${f2(s.ECGDex)}/${f2(s.PpgDex)}/${f2(s.OxyDex)}   culprit=${cul}${m}`);
+      const est = r.est[e],
+        cul = est.culprit,
+        m = est.method ? ` (${est.method})` : '';
+      const neg = est.negVar ? Object.entries(est.negVar).map(([k, v]) => `  σ²(${k}) = ${v.toFixed(3)}`) : [];
+      console.log(`    ${e.padEnd(7)} σ = ${sigmaCell(est, 'ECGDex')}/${sigmaCell(est, 'PpgDex')}/${sigmaCell(est, 'OxyDex')}   culprit=${cul}${m}${neg.join('')}`);
     }
     console.log('');
   }
@@ -336,7 +353,18 @@ function main() {
   // FAIR metric: mean recovery error over BOTH non-culprit (quiet) corners — captures the
   // "relocate which corner goes pathological" effect an OxyDex-only metric would hide.
   const quietCorners = (r) => LABELS.filter((k) => k !== 'PpgDex'); // ECGDex + OxyDex (planted culprit is always PpgDex)
-  const errOn = (set) => (e) => set.map((r) => mae(quietCorners(r).map((k) => (r.est[e].sigma[k] == null ? null : Math.abs(r.est[e].sigma[k] - r.truth[k])))));
+  /* A corner with σ² < 0 has no σ, so it leaves the MAE and is counted (Shrike 1090). An absent σ for
+     any other reason stays null and makes the night's mean absent. */
+  const isNeg = (r, e, k) => !!(r.est[e].negVar && k in r.est[e].negVar);
+  const errOn = (set) => (e) =>
+    set.map((r) =>
+      mae(
+        quietCorners(r)
+          .filter((k) => !isNeg(r, e, k))
+          .map((k) => (r.est[e].sigma[k] == null ? null : Math.abs(r.est[e].sigma[k] - r.truth[k])))
+      )
+    );
+  const negOn = (set) => (e) => set.reduce((n, r) => n + quietCorners(r).filter((k) => isNeg(r, e, k)).length, 0);
   const quietErr = errOn(qo);
   const heldErr = errOn(held);
   const culpritOn = (set) => (e) => set.every((r) => r.est[e].culprit === 'PpgDex');
@@ -347,21 +375,33 @@ function main() {
       const p = { AB: TCH.pairDiffVar(r._A, r._B).v, AC: TCH.pairDiffVar(r._A, r._C).v, BC: TCH.pairDiffVar(r._B, r._C).v };
       const cl = TCH.classic(p.AB, p.AC, p.BC);
       const raw = { ECGDex: Math.sqrt(Math.max(cl.a, 0)), PpgDex: Math.sqrt(Math.max(cl.b, 0)), OxyDex: Math.sqrt(Math.max(cl.c, 0)) };
-      return LABELS.map((k) => (r.est.GCOV.sigma[k] == null ? null : Math.abs(r.est.GCOV.sigma[k] - raw[k])));
+      /* The identity is with the CLAMPED classic, so the signed GCOV σ² is clamped here, and only here. */
+      return LABELS.map((k) => {
+        const g = r.est.GCOV.sigma2[k];
+        return g == null || !Number.isFinite(g) ? null : Math.abs(Math.sqrt(Math.max(g, 0)) - raw[k]);
+      });
     })
     .flat();
   const gcovAbsent = gcovVsRawClassic.filter((x) => x == null).length;
 
   console.log('── quiet-corner σ recovery — mean |recovered − planted| over BOTH non-culprit corners (lower=better) ──');
   console.log(`    selection nights ${qo.map((r) => r.label).join(', ')} · held out ${held.map((r) => r.label).join(', ')} (the rule never reads them)`);
-  for (const e of ESTS) console.log(`    ${e.padEnd(7)} MAE = ${f3(mae(quietErr(e)))} bpm   held-out MAE = ${f3(mae(heldErr(e)))} bpm   culprit-correct-all-nights=${culpritOK(e)}`);
+  for (const e of ESTS) {
+    const nx = negOn(qo)(e) + negOn(held)(e);
+    console.log(
+      `    ${e.padEnd(7)} MAE = ${f3(mae(quietErr(e)))} bpm   held-out MAE = ${f3(mae(heldErr(e)))} bpm   culprit-correct-all-nights=${culpritOK(e)}` +
+        (nx ? `   (${nx} quiet corner(s) with σ² < 0 left out, so not comparable with BASE)` : '')
+    );
+  }
   console.log(
     `\n── identity check · GCOV vs RAW classic (clamped): max |Δσ| = ${gcovAbsent ? `n/a (${gcovAbsent} absent σ)` : Math.max(...gcovVsRawClassic).toFixed(4)} bpm  (≈0 ⇒ Groslambert = classic in covariance form; no free lunch at N=3)`
   );
 
   // ── decision ── a candidate must beat BASE by >0.10 bpm on the fair metric without breaking culprit
   const baseMAE = mae(quietErr('BASE'));
-  const stats = Object.fromEntries(ESTS.map((e) => [e, { sel: mae(quietErr(e)), held: mae(heldErr(e)), culpritSel: culpritOK(e), culpritHeld: culpritOn(held)(e) }]));
+  const stats = Object.fromEntries(
+    ESTS.map((e) => [e, { sel: mae(quietErr(e)), held: mae(heldErr(e)), culpritSel: culpritOK(e), culpritHeld: culpritOn(held)(e), excludedCorners: negOn(qo)(e) + negOn(held)(e) }])
+  );
   const pick = pickWinner(stats, ['GCOV', 'NNLS']);
   const winner = pick.winner;
   console.log('\n════════════════════════════════════════════════════════════════');
@@ -389,6 +429,7 @@ function main() {
         label: 'quiet-corner σ recovery MAE (bpm) per estimator, planted truth',
         maeBpm: Object.fromEntries(ESTS.map((e) => [e, stats[e].sel == null ? null : +stats[e].sel.toFixed(4)])),
         heldOutMaeBpm: Object.fromEntries(ESTS.map((e) => [e, stats[e].held == null ? null : +stats[e].held.toFixed(4)])),
+        quietCornersNegVarExcluded: Object.fromEntries(ESTS.map((e) => [e, stats[e].excludedCorners])),
         selectionNights: qo.map((r) => r.label),
         heldOutNights: held.map((r) => r.label),
         inCodeRuleWinner: winner || null,
@@ -421,6 +462,16 @@ function selftest() {
   ok(
     pickWinner({ BASE: st(0.5, 0.5), GCOV: st(null, 0.2), NNLS: st(0.45, 0.4) }, ['GCOV', 'NNLS']).winner === null,
     '708 §5 · an absent score never qualifies, and 0.05 under BASE is inside the margin'
+  );
+  /* Shrike 1090: a negative σ² is null with a reason, never σ 0. */
+  const sn = sigmaFromS2({ ECGDex: -0.5, PpgDex: 4, OxyDex: null });
+  ok(sn.sigma.ECGDex === null && sn.negVar.ECGDex === -0.5, '1090 · a negative σ² gives a null σ and keeps the signed value');
+  ok(sn.sigma.PpgDex === 2 && sn.sigma.OxyDex === null && !('OxyDex' in sn.negVar), '1090 · CONTROL · a positive σ² still gives its root, an absent one stays absent');
+  ok(/ECGDex/.test(sn.reason || '') && sigmaFromS2({ ECGDex: 1, PpgDex: 4, OxyDex: 9 }).reason === null, '1090 · the reason names the corner, and a clean solve has none');
+  ok(sigmaCell(sn, 'ECGDex') === '⊘neg' && sigmaCell(sn, 'PpgDex') === '2.00', '1090 · the table prints ⊘neg, never 0.00');
+  ok(
+    pickWinner({ BASE: { ...st(0.5, 0.5) }, GCOV: { ...st(0.2, 0.2), excludedCorners: 3 }, NNLS: st(0.9, 0.9) }, ['GCOV', 'NNLS']).winner === null,
+    '1090 · an MAE over fewer corners than BASE does not qualify'
   );
   ok(meanOrNull([0.1, null]) === null && meanOrNull([]) === null && Math.abs(meanOrNull([0.1, 0.3]) - 0.2) < 1e-12, '708 §5 · a mean over an absent value is absent, never a zero');
   console.log(fail ? `\n✗ ${pass} passed, ${fail} failed` : `\n✓ all ${pass} selftests passed`);

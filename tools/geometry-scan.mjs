@@ -50,7 +50,8 @@ import { probeAll, saturation, sawtooth, censoring, drawnAxis, stepiness } from 
 import { refuseUnknownArgvOrExit, isCliEntry } from './argv-guard.mjs';
 import { gitCommitOf, populationVerdict, ruleLine, snapshotEntries } from './corpus-scope-core.mjs';
 import { readRunsSidecar, validityLine } from './trio-fold-validity.mjs';
-import { synthPpg } from './geometry-passthrough.mjs';
+import { relSecToMs, synthPpg } from './geometry-passthrough.mjs';
+import { exitFor } from './verdict-exit.mjs';
 /* ── THE VALIDITY SIDECAR RIDES WITH THE STREAM ─────────────────────────────────────────────────────
    Row 2026-10-17-sample-parsers-called-without-their-sidecar: this tool read a night's samples and
    none of the box's `…RUNS.txt` validity, so a blanking run the box recorded reached the probes below
@@ -176,8 +177,11 @@ export function judgeStage(probes) {
   const fired = probes.filter(([, res, flag]) => res[flag]).map(([name]) => name);
   const refused = probes.filter(([, res]) => res.refused).map(([name, res]) => name + ' ' + res.refused);
   const probed = refused.length < probes.length;
-  const word = fired.length ? fired.join(', ').toUpperCase() : probed ? 'ok' : 'NOT RUN';
-  return { fired, refused, probed, word };
+  /* Shrike 1053-S4: a stage where one probe refused and another ran was examined in part. It used to
+     print `ok`, and the verdict recorded nothing. `partial` travels out to the run's status. */
+  const partial = probed && refused.length > 0;
+  const word = fired.length ? fired.join(', ').toUpperCase() : partial ? 'PARTIAL' : probed ? 'ok' : 'NOT RUN';
+  return { fired, refused, probed, partial, word };
 }
 
 function scan(dir, dsp, names) {
@@ -212,10 +216,12 @@ function scan(dir, dsp, names) {
      ran, so a caller can tell a scan of six stages from a scan of one. */
   const allFired = [];
   const stagesProbed = [];
+  const stagesPartial = [];
   const row = (stage, probes, note) => {
     const j = judgeStage(probes);
     allFired.push(...j.fired);
     if (j.probed) stagesProbed.push(stage);
+    if (j.partial) stagesPartial.push(stage);
     say('  ' + stage.padEnd(26) + j.word.padEnd(22) + (note || '') + (j.refused.length ? '  refused: ' + j.refused.join('; ') : ''));
   };
   const notRun = (stage, why) => say('  ' + stage.padEnd(26) + 'NOT RUN'.padEnd(22) + why);
@@ -259,20 +265,23 @@ function scan(dir, dsp, names) {
     const pr = pRuns ? P.parsePPG(pTxt, { runsText: pRuns }) : P.parsePPG(pTxt);
     const det = P.detectChannel(pr.ch[0], pr.fs),
       n = pr.ch[0].length;
-    const toMs = (i) => {
-      const a = Math.floor(i),
-        b = Math.min(n - 1, a + 1);
-      const sa = pr.relSec && Number.isFinite(pr.relSec[a]) ? pr.relSec[a] : a / pr.fs;
-      const sb = pr.relSec && Number.isFinite(pr.relSec[b]) ? pr.relSec[b] : b / pr.fs;
-      return pr.t0Ms + (sa + (sb - sa) * (i - a)) * 1000;
-    };
+    /* Shrike 1053-S3: no measured axis, no axis stages. The old mapper put `index / fs` in its place,
+       which is the uniform axis stage 3 looks for, so an absent input read as a clean one. */
+    const toMs = relSecToMs(pr);
+    if (!toMs) {
+      for (const st of ['3 PPG axis', '4 PPG foot times', '5 R->foot lag', '6 binned lag']) notRun(st + ' (' + site + ')', 'parsePPG gave no relSec axis');
+      continue;
+    }
+    const offAxis = (k) => (k ? '  ' + k + ' off the axis (dropped)' : '');
     // 3 — PPG sample axis
     {
       const step = Math.max(1, Math.floor(n / 4000));
-      const t = [];
-      for (let i = 0; i < n; i += step) t.push(toMs(i));
-      const contig = [];
-      for (let i = 0; i < Math.min(n, 5000); i++) contig.push(toMs(i));
+      const tAll = [];
+      for (let i = 0; i < n; i += step) tAll.push(toMs(i));
+      const cAll = [];
+      for (let i = 0; i < Math.min(n, 5000); i++) cAll.push(toMs(i));
+      const t = tAll.filter((x) => x !== null),
+        contig = cAll.filter((x) => x !== null);
       const d = drawnAxis(contig),
         s = stepiness(t);
       row(
@@ -281,14 +290,19 @@ function scan(dir, dsp, names) {
           ['drawn', d, 'drawn'],
           ['step', s, 'hasStep']
         ],
-        'ladder fine/coarse ' + (d.shares ? d.shares.fine.toFixed(3) + '/' + d.shares.coarse.toFixed(3) : '-') + '  step-ratio ' + fx(s.ratio)
+        'ladder fine/coarse ' +
+          (d.shares ? d.shares.fine.toFixed(3) + '/' + d.shares.coarse.toFixed(3) : '-') +
+          '  step-ratio ' +
+          fx(s.ratio) +
+          offAxis(tAll.length - t.length + cAll.length - contig.length)
       );
     }
-    const F = feet(det.bp, det.peaks, pr.fs, 150).map(toMs);
+    const fAll = feet(det.bp, det.peaks, pr.fs, 150).map(toMs);
+    const F = fAll.filter((x) => x !== null);
     // 4 — PPG foot times
     {
       const s = stepiness(F);
-      row('4 PPG foot times (' + site + ')', [['step', s, 'hasStep']], 'step-ratio ' + fx(s.ratio) + '  n=' + F.length);
+      row('4 PPG foot times (' + site + ')', [['step', s, 'hasStep']], 'step-ratio ' + fx(s.ratio) + '  n=' + F.length + offAxis(fAll.length - F.length));
     }
     if (!R.length) {
       notRun('5 R->foot lag (' + site + ')', ecgWhyNot);
@@ -362,8 +376,8 @@ function scan(dir, dsp, names) {
       notRun('6 binned lag (' + site + ')', 'bins ' + bm.length + ' < 12 (each bin needs 40 pairs)');
     }
   }
-  if (!stagesProbed.length) return { fired: [], skipped: 'no stage could run: ' + (ecgWhyNot || 'every probe refused'), stagesProbed };
-  return { fired: allFired, stagesProbed };
+  if (!stagesProbed.length) return { fired: [], skipped: 'no stage could run: ' + (ecgWhyNot || 'every probe refused'), stagesProbed, stagesPartial };
+  return { fired: allFired, stagesProbed, stagesPartial };
 }
 
 /**
@@ -379,16 +393,19 @@ function scan(dir, dsp, names) {
  * `NOT_RUN` is reserved for examining NOTHING (§🧾), so a run where some directories scanned and others
  * failed is a SHORTFALL, not a NOT_RUN: the criterion could not be evaluated over the named set.
  */
-export function classifyRun({ eligible, checked, firedDirs, errored }) {
+export function classifyRun({ eligible, checked, firedDirs, errored, partialDirs = [] }) {
   if (checked === 0) return { status: 'NOT_RUN', reason: `no directory could be scanned (${errored.length} of ${eligible} failed to load)` };
   if (firedDirs.length) return { status: 'FAIL', reason: `a geometric probe fired in ${firedDirs.length} of ${checked} scanned directory(ies)` };
   if (errored.length) return { status: 'SHORTFALL', reason: `${errored.length} of ${eligible} directory(ies) could not be scanned, so the criterion was not evaluated over the named set` };
+  /* Shrike 1053-S4: a stage with a refused probe was examined in part, so no PASS over it. */
+  if (partialDirs.length)
+    return { status: 'SHORTFALL', reason: `a probe refused inside a stage that otherwise ran in ${partialDirs.length} of ${checked} scanned directory(ies), so those stages were examined in part` };
   return { status: 'PASS', reason: null };
 }
 
 /* The verdict object for one scan. A NOT_RUN arm carries `result: null` (verdict.js: nothing was
    examined, so nothing was measured); the unscannable names ride in `reason` and in the table above. */
-export function scanVerdict({ r, checked, dirs, errored, firedDirs, producedBy, at }) {
+export function scanVerdict({ r, checked, dirs, errored, firedDirs, partialDirs = [], producedBy, at }) {
   return {
     schema: 'tepna.verdict/1',
     gate: 'geometry-scan',
@@ -399,12 +416,25 @@ export function scanVerdict({ r, checked, dirs, errored, firedDirs, producedBy, 
     result:
       r.status === 'NOT_RUN'
         ? null
-        : { scanned: checked, unscannable: errored.map((e) => ({ dir: path.basename(e.dir), reason: e.reason })), dirsWithFiredProbes: firedDirs.map((d) => path.basename(d)) },
+        : {
+            scanned: checked,
+            unscannable: errored.map((e) => ({ dir: path.basename(e.dir), reason: e.reason })),
+            dirsWithFiredProbes: firedDirs.map((d) => path.basename(d)),
+            dirsWithRefusedProbes: partialDirs.map((d) => path.basename(d))
+          },
     evidence: ['tools/geometry-scan.mjs'],
     reason: r.reason,
     producedBy,
     at
   };
+}
+
+/* THE PROCESS CODE FOR ONE RUN (Shrike 1053-S2). A FAIL used to exit 0 because only an unreadable
+   directory moved the code; a fired probe is now 1 through `verdict-exit.mjs`. NOT_RUN examined
+   nothing (2), and a run with an unreadable directory keeps its 2 when nothing fired. */
+export function runExitCode(status, nErrored) {
+  const code = exitFor(status, { couldNotLook: true });
+  return code === 0 && nErrored > 0 ? 2 : code;
 }
 
 /* A function body, so the module-scope load stays out of flag-exit-scan's census (a guard that exits
@@ -457,7 +487,30 @@ function runSelftest() {
   const refusedAll = judgeStage([['step', stepiness([1, 2]), 'hasStep']]);
   ok('a stage whose every probe refused reads NOT RUN and is not probed', refusedAll.word === 'NOT RUN' && !refusedAll.probed, JSON.stringify(refusedAll));
   const cleanStage = judgeStage([['step', { ratio: 1, hasStep: false }, 'hasStep']]);
-  ok('CONTROL · a probe that ran and stayed silent reads ok', cleanStage.word === 'ok' && cleanStage.probed);
+  ok('CONTROL · a probe that ran and stayed silent reads ok', cleanStage.word === 'ok' && cleanStage.probed && !cleanStage.partial);
+  /* Shrike 1053-S4: one refused probe beside one silent probe is PARTIAL, never ok. */
+  const halfStage = judgeStage([
+    ['censoring', { censored: false }, 'censored'],
+    ['saturation', { refused: 'too few' }, 'saturated']
+  ]);
+  ok('1053-S4 a stage with one refused probe reads PARTIAL', halfStage.word === 'PARTIAL' && halfStage.partial && halfStage.probed, JSON.stringify(halfStage));
+  ok('1053-S4 a partial dir keeps the run off PASS', classifyRun({ eligible: 2, checked: 2, firedDirs: [], errored: [], partialDirs: ['n1'] }).status === 'SHORTFALL');
+  const pv = scanVerdict({
+    r: { status: 'SHORTFALL', reason: 'x' },
+    checked: 1,
+    dirs: [1],
+    errored: [],
+    firedDirs: [],
+    partialDirs: ['/x/n1'],
+    producedBy: { tool: 't', commit: null, commitReason: 'test' },
+    at: '2026-12-15T00:00:00Z'
+  });
+  ok('1053-S4 result.dirsWithRefusedProbes lists the dir', pv.result.dirsWithRefusedProbes.join() === 'n1' && VER.validate(pv).ok, JSON.stringify(VER.validate(pv).errors));
+  /* Shrike 1053-S2: the code follows the verdict. */
+  ok('1053-S2 a FAIL exits 1', runExitCode('FAIL', 0) === 1);
+  ok('1053-S2 NOT_RUN exits 2', runExitCode('NOT_RUN', 2) === 2);
+  ok('1053-S2 an unreadable dir with nothing fired exits 2', runExitCode('SHORTFALL', 1) === 2);
+  ok('CONTROL · a PASS exits 0', runExitCode('PASS', 0) === 0);
   /* Shrike 570-1 and 570-2, end to end over two synthetic folders. */
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'geometry-scan-selftest-'));
   try {
@@ -473,7 +526,17 @@ function runSelftest() {
     fs.mkdirSync(ppgOnly);
     fs.writeFileSync(path.join(ppgOnly, 'O2Ring_X_20260801_220000_PPG.txt'), synthPpg(600, {}));
     const rPpg = scan(ppgOnly, dsp, ['O2Ring_X_20260801_220000_PPG.txt']);
+    /* Shrike 1053-S3: a parse with no relSec runs no axis stage; it used to probe `index / fs`. */
+    const said = [];
+    say = (...a) => said.push(a.join(' '));
+    const noAxisDsp = { E: dsp.E, P: { parsePPG: () => ({ ch: [new Float64Array(600)], fs: 25, t0Ms: 0, relSec: null }), detectChannel: () => ({ bp: [], peaks: [] }) } };
+    const rNoAxis = scan(ppgOnly, noAxisDsp, ['O2Ring_X_20260801_220000_PPG.txt']);
     say = say0;
+    ok(
+      '1053-S3 a PPG with no relSec axis is SKIPPED, never scanned on the index grid',
+      !!(rNoAxis && rNoAxis.skipped) && said.some((l) => /3 PPG axis.*NOT RUN.*no relSec axis/.test(l)),
+      JSON.stringify(rNoAxis) + ' ' + said.join(' | ')
+    );
     ok('a PPG-only night is scanned: its PPG stages run', !rPpg.skipped && rPpg.stagesProbed.some((st) => /^3 PPG axis/.test(st)), JSON.stringify(rPpg));
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
@@ -554,6 +617,7 @@ const dsp = loadDsp();
 say('stage                       probes fired');
 const errored = [];
 const firedDirs = [];
+const partialDirs = [];
 for (const d of dirs) {
   /* ── THE OFFER, TAKEN BEFORE THE READ ──────────────────────────────────────────────────────────
      ∅ A DIRECTORY NOBODY CAN OPEN IS NOT A DIRECTORY HOLDING NOTHING. The ENOENT used to come out
@@ -578,6 +642,8 @@ for (const d of dirs) {
       say('\n=== ' + path.basename(d) + '  SKIPPED: ' + res.skipped);
     } else if (res && res.fired && res.fired.length) {
       firedDirs.push(d);
+    } else if (res && res.stagesPartial && res.stagesPartial.length) {
+      partialDirs.push(d);
     }
   } catch (e) {
     errored.push({ dir: d, reason: (e && e.message) || String(e) });
@@ -603,15 +669,13 @@ for (const d of dirs) {
   say('POPULATION ' + JSON.stringify(population));
 }
 const checked = dirs.length - errored.length;
-const r = classifyRun({ eligible: dirs.length, checked, firedDirs, errored });
-const v = scanVerdict({ r, checked, dirs, errored, firedDirs, producedBy: PRODUCED_BY, at: new Date().toISOString() });
+const r = classifyRun({ eligible: dirs.length, checked, firedDirs, errored, partialDirs });
+const v = scanVerdict({ r, checked, dirs, errored, firedDirs, partialDirs, producedBy: PRODUCED_BY, at: new Date().toISOString() });
 refuseInvalidVerdict(v);
 const validity = validityLine(VALIDITY);
 if (validity && !asJson) console.log('  ' + validity);
 if (asJson) process.stdout.write(`${JSON.stringify(v, null, 1)}\n`);
 else console.log(`\n${r.status}${r.reason ? ' — ' + r.reason : ''}`);
-/* A DIRECTORY THAT COULD NOT BE READ EXITS NON-ZERO. The probe-fired path deliberately keeps its old
-   exit 0: a fired probe is this tool's normal output, callers read it from the table, and changing that
-   code is a contract change this unit was not asked to make. The row's defect is the unreadable
-   directory, and that is what moves. */
-if (errored.length) process.exit(2);
+/* THE CODE FOLLOWS THE VERDICT (Shrike 1053-S2): FAIL 1, NOT_RUN 2, an unreadable directory 2. A
+   fired probe used to exit 0, so a caller that read the code was told the scan was clean. */
+process.exit(runExitCode(r.status, errored.length));

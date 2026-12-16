@@ -153,6 +153,16 @@ function selftest() {
     rmSync(tmp, { recursive: true, force: true });
   }
 
+  /* 5 · SHRIKE 1054. */
+  const nar = narrowedPopulation(v, 1, '--limit 1');
+  ok(
+    '1054 S5 · a narrowed run publishes the nights that it read',
+    nar.status === 'SHORTFALL' && nar.population.checked === 1 && nar.population.excluded === v.population.eligible - 1 && V.validate(nar).ok === true
+  );
+  ok('1054 S5 · …and a run over the whole root keeps the whole-root object', narrowedPopulation(v, v.population.eligible, '--limit 9') === v && narrowedPopulation(v, 1, '') === v);
+  ok('1054 S6 · an absent hrConfidence refuses', typeof missingCapability({}) === 'string' && missingCapability({ hrConfidence() {} }) === null);
+  ok('1054 S6 · an absent tMsAt counts as no host axis', axisAbsent({ hostAxis: false }) && axisAbsent({}) && !axisAbsent({ hostAxis: true }));
+
   if (bad) {
     console.error(`\u2715 ${bad} of ${ran} selftests failed`);
     return 1;
@@ -246,7 +256,8 @@ function h10SecondSets(text, runsText) {
   /* THE PER-BEAT AXIS THE WORKER PASSES (`sensor-trio-worker.js`, `beatMs`). Without it the map keys
      rode the device axis while the HR seconds above ride the host axis (Shrike 572-1). */
   const beatMs = hostAxis ? Float64Array.from(peaks, (k) => rec.tMsAt(k)) : undefined;
-  const conf = ECGDSP.hrConfidence ? ECGDSP.hrConfidence(rec.int16, bp, peaks, fs, t0, beatMs) : null;
+  /* `main` refuses when the map is absent (Shrike 1054 S6), so this call is never guarded into a null. */
+  const conf = ECGDSP.hrConfidence(rec.int16, bp, peaks, fs, t0, beatMs);
   deltas.sort((a, b) => a - b);
   /* ∅ No measured pair is `null`, never 0 (Shrike 572-5): a 0 read as a measured zero delta. */
   return {
@@ -263,6 +274,33 @@ function h10SecondSets(text, runsText) {
 /* ∅ An absent figure prints `null`, never `NaN` and never a crash on `null.toFixed` (Shrike 572-3). */
 const fmt = (v, d) => (v == null || !Number.isFinite(v) ? 'null' : v.toFixed(d));
 
+/* A MISSING CAPABILITY IS A REFUSAL, NOT A MEASUREMENT (Shrike 1054 S6). Without `hrConfidence` every
+   second read as ungraded, so the run published the largest share that the metric can take. */
+export function missingCapability(dsp) {
+  return dsp && typeof dsp.hrConfidence === 'function' ? null : 'ECGDSP.hrConfidence is absent — no second can be graded, so the census refuses';
+}
+
+/* A session with no `tMsAt` keys on the device axis, and its axis delta reads 0. It is counted (Shrike 1054 S6). */
+export function axisAbsent(r) {
+  return !(r && r.hostAxis === true);
+}
+
+/* A NARROWED RUN PUBLISHES THE NIGHTS THAT IT READ (Shrike 1054 S5). `--limit` and `--night` cut the
+   walk, so the object counts the nights read as checked and the rest of the root as excluded. A PASS
+   becomes SHORTFALL with the narrowing as its reason. A run that read the whole root keeps its object. */
+export function narrowedPopulation(population, read, narrowBy) {
+  const eligible = population.population.eligible;
+  const checked = Math.min(read, eligible);
+  if (!narrowBy || checked === eligible) return population;
+  const why = `narrowed by ${narrowBy}: the run read ${checked} of ${eligible} night(s)`;
+  return {
+    ...population,
+    status: population.status === 'PASS' ? 'SHORTFALL' : population.status,
+    population: { checked, eligible, excluded: eligible - checked },
+    reason: population.reason ? `${population.reason}; ${why}` : why
+  };
+}
+
 async function main() {
   if (!ROOT) {
     console.error('no corpus root — pass --root; see docs/CORPUS-LOCATIONS.md');
@@ -270,6 +308,11 @@ async function main() {
   }
   const { getDsps } = await import(join(HERE, 'pat-matchrate-strict.mjs'));
   ECGDSP = getDsps().ECGDSP;
+  const missing = missingCapability(ECGDSP);
+  if (missing) {
+    console.error(`✕ h10-confidence-join-census: ${missing}`);
+    return 2;
+  }
 
   const popBefore = snapshotEntries(ROOT, { list: listNights, unit: 'nights' });
   if (!popBefore.ok) {
@@ -306,6 +349,7 @@ async function main() {
       hostAxis = 0,
       sessions = 0,
       skipped = 0,
+      noAxis = 0,
       dMed = null,
       dMax = null;
     const axes = new Set();
@@ -324,6 +368,7 @@ async function main() {
         continue;
       }
       sessions++;
+      if (axisAbsent(r)) noAxis++;
       if (r.axis) axes.add(r.axis);
       if (r.deltaMax > 0) hostAxis++;
       if (r.deltaMed != null && (dMed == null || r.deltaMed > dMed)) dMed = r.deltaMed;
@@ -344,7 +389,7 @@ async function main() {
     const after = G ? sumG / G : null;
     const before = (sumG + (T - G)) / T;
     const axis = Array.from(axes).sort().join('+') || null;
-    rows.push({ night, sessions, skipped, hostAxis, axis, T, G, ungraded: T - G, share: (T - G) / T, before, after, dMed, dMax });
+    rows.push({ night, sessions, skipped, noAxis, hostAxis, axis, T, G, ungraded: T - G, share: (T - G) / T, before, after, dMed, dMax });
     done++;
     console.log(
       `${night}  sessions ${sessions}  seconds ${T}  graded ${G}  ungraded ${T - G} (${(((T - G) / T) * 100).toFixed(2)} %) keys on ${axis || 'null'}  ` +
@@ -355,7 +400,7 @@ async function main() {
   /* THE CLOSING SNAPSHOT IS A SECOND WALK, not a copy: the corpus is one NFS export and a fold can
      land while this run reads. A moved population is SHORTFALL, so the numbers below name the set they
      were computed over rather than a set that has since changed. */
-  const population = populationVerdict(popBefore, snapshotEntries(ROOT, { list: listNights, unit: 'nights' }), {
+  const wholeRoot = populationVerdict(popBefore, snapshotEntries(ROOT, { list: listNights, unit: 'nights' }), {
     tool: 'tools/h10-confidence-join-census.mjs',
     evidence: ['tools/h10-confidence-join-census.mjs']
   });
@@ -376,12 +421,12 @@ async function main() {
   const dMeds = rows.map((r) => r.dMed).filter((v) => v != null);
   const unmeasuredN = unmeasured.unreadable + unmeasured.noEcg + unmeasured.noHrMap;
   /* `--limit` / `--night` narrow the walk, and the population line says so (Shrike 572-4). */
-  const narrowed =
-    ONLY || Number.isFinite(LIMIT)
-      ? `; narrowed by ${[ONLY && `--night (${ONLY.size} named)`, Number.isFinite(LIMIT) && `--limit ${LIMIT}`].filter(Boolean).join(' and ')} to ${read} night(s) read`
-      : '';
+  const narrowBy = ONLY || Number.isFinite(LIMIT) ? [ONLY && `--night (${ONLY.size} named)`, Number.isFinite(LIMIT) && `--limit ${LIMIT}`].filter(Boolean).join(' and ') : '';
+  const population = narrowedPopulation(wholeRoot, read, narrowBy);
   console.log('');
-  console.log(`population ${population.status} — ${population.population.checked} night(s) offered, rule ${popBefore.rule}${narrowed}` + (population.reason ? ` — ${population.reason}` : ''));
+  console.log(
+    `population ${population.status} — ${population.population.checked} of ${population.population.eligible} night(s), rule ${popBefore.rule}` + (population.reason ? ` — ${population.reason}` : '')
+  );
   console.log(`nights with an H10 HR map       : ${rows.length}`);
   console.log(`nights read and not measured    : ${unmeasuredN}  (unreadable ${unmeasured.unreadable} · no _ECG.txt ${unmeasured.noEcg} · no H10 HR map ${unmeasured.noHrMap})`);
   if (!rows.length) {
@@ -399,6 +444,8 @@ async function main() {
       .join(' · ')} night(s)`
   );
   console.log(`nights where the axis corrected : ${rows.filter((r) => r.hostAxis > 0).length}`);
+  const noAxisN = rows.reduce((s, r) => s + r.noAxis, 0);
+  console.log(`sessions with no host axis      : ${noAxisN} of ${rows.reduce((s, r) => s + r.sessions, 0)}  (tMsAt absent — the axis delta is device time and reads 0)`);
   console.log(`per-night axis delta            : median ${fmt(q(dMeds, 0.5), 0)} ms  p75 ${fmt(q(dMeds, 0.75), 0)} ms  max ${fmt(maxOf(rows.map((r) => r.dMax).filter((v) => v != null)), 0)} ms`);
   console.log(`HR-map seconds                  : ${T}`);
   console.log(`graded seconds                  : ${G}`);
@@ -418,6 +465,7 @@ async function main() {
           population: 'H10 HR-map seconds, not the three-way overlap',
           nights: rows.length,
           unmeasured,
+          sessionsWithoutHostAxis: noAxisN,
           seconds: T,
           graded: G,
           ungraded: T - G,

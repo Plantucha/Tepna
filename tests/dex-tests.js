@@ -164460,6 +164460,13 @@
             .join(',') +
           ']'
       );
+      /* Shrike 1053-S3: an absent axis is null, never the nominal grid. */
+      if (typeof GP.relSecToMs === 'function') {
+        T.ok('1053-S3 no relSec gives no mapper', GP.relSecToMs({ t0Ms: 1000, relSec: null }) === null);
+        var map3 = GP.relSecToMs({ t0Ms: 1000, relSec: Float64Array.from([0, 1, NaN]) });
+        T.ok('1053-S3 a measured index maps onto the axis', map3(0.5) === 1500, String(map3(0.5)));
+        T.ok('1053-S3 an index beside a non-finite sample is null, not index/fs', map3(1.5) === null, String(map3(1.5)));
+      }
       /* Shrike 569-1: the clean case is judged against the planted lag, and a planted case must fire
          its own probe. judgeCase/runVerdict are the verdict the CLI prints. */
       if (typeof GP.judgeCase === 'function' && typeof GP.runVerdict === 'function') {
@@ -164469,6 +164476,10 @@
         T.ok('569-1 a clean case whose lag left the band FAILS', GP.judgeCase(cleanCase, shifted).ok === false);
         T.ok('569-1 a planted step that does not fire FAILS', GP.judgeCase(GP.CASES[2], clean).ok === false);
         T.ok('569-1 no R→foot pair is not judged', GP.judgeCase(cleanCase, { nPairs: 0, reason: 'x' }).ok === null);
+        /* Shrike 1053-S1: the bin probe is part of the judgement. */
+        T.ok('1053-S1 a clean case whose BIN probe fired FAILS', GP.judgeCase(cleanCase, Object.assign({}, clean, { binFired: ['step'] })).ok === false);
+        T.ok('1053-S1 a planted step that fired only in the bins is judged ok', GP.judgeCase(GP.CASES[2], Object.assign({}, clean, { binFired: ['step'] })).ok === true);
+        T.ok('1053-S1 CONTROL · the real clean run fired no bin probe', !(clean.binFired || []).length, String(clean.binFired));
         var vPass = GP.runVerdict([{ name: 'a', ok: true }], { tool: 't', commit: null, commitReason: 'test' });
         var vFail = GP.runVerdict(
           [

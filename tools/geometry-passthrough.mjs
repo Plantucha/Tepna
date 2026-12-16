@@ -184,15 +184,11 @@ export function passthrough(dsp, durSec, ecgOpts, ppgOpts) {
   const R = Array.from(E.detectPeaks(er.int16, E.bandpass(er.int16, er.fs), er.fs)).map((i) => er.tMsAt(i));
   const pr = P.parsePPG(synthPpg(durSec, ppgOpts));
   const det = P.detectChannel(pr.ch[0], pr.fs);
-  const n = pr.ch[0].length;
-  const toMs = (i) => {
-    const a = Math.floor(i),
-      b = Math.min(n - 1, a + 1);
-    const sa = pr.relSec && Number.isFinite(pr.relSec[a]) ? pr.relSec[a] : a / pr.fs;
-    const sb = pr.relSec && Number.isFinite(pr.relSec[b]) ? pr.relSec[b] : b / pr.fs;
-    return pr.t0Ms + (sa + (sb - sa) * (i - a)) * 1000;
-  };
-  const F = feetOf(det.bp, det.peaks, pr.fs).map(toMs);
+  /* Shrike 1053-S3: an absent axis is not the nominal grid. A foot with no measured time is dropped
+     and counted in `feetNoAxis`; with no axis at all, the chain gives no pair and says why. */
+  const toMs = relSecToMs(pr);
+  const feetAll = toMs ? feetOf(det.bp, det.peaks, pr.fs).map(toMs) : [];
+  const F = feetAll.filter((x) => x !== null);
   const lag = [];
   let j = 0;
   for (let i = 0; i + 1 < R.length; i++) {
@@ -236,9 +232,29 @@ export function passthrough(dsp, durSec, ecgOpts, ppgOpts) {
     fired: pa.fired,
     degenerate: !!pa.degenerate,
     refused: pa.refused,
-    reason: v.length ? pa.reason || null : 'no R→foot pair came out of the chain',
+    reason: v.length ? pa.reason || null : toMs ? 'no R→foot pair came out of the chain' : 'parsePPG gave no relSec axis',
+    feetNoAxis: feetAll.length - F.length,
     binFired: pb ? pb.fired : [],
     binRefused: pb ? pb.refused : null
+  };
+}
+
+/* THE PPG SAMPLE INDEX → floating ms, ON THE MEASURED AXIS ONLY (Shrike 1053-S3). The old inline
+   mapper fell back to `index / fs` when `relSec` was absent or one sample was non-finite, so the probe
+   got a perfectly uniform axis, which is the one shape stage 3 looks for. This returns `null` when
+   there is no axis, and the mapper it returns gives `null` for an index whose neighbours were not
+   measured. Shared with `geometry-scan.mjs`, so the two tools read one axis. */
+export function relSecToMs(pr) {
+  const rel = pr ? pr.relSec : null;
+  const n = rel ? rel.length : 0;
+  if (!n || !Number.isFinite(pr.t0Ms)) return null;
+  return (i) => {
+    const a = Math.floor(i),
+      b = Math.min(n - 1, a + 1);
+    const sa = rel[a],
+      sb = rel[b];
+    if (!Number.isFinite(sa) || !Number.isFinite(sb)) return null;
+    return pr.t0Ms + (sa + (sb - sa) * (i - a)) * 1000;
   };
 }
 
@@ -259,14 +275,19 @@ export const LAG_BAND = [LAG_MS - 60, LAG_MS + 10];
    by any amount still printed `(none)`. */
 export function judgeCase(c, r) {
   if (!r.nPairs) return { ok: null, why: r.reason };
+  /* Shrike 1053-S1: the bin probe runs over the 5-minute medians and its names are printed, so it
+     is part of the judgement. A clean case whose bins fire is not flat; a planted shape that fires
+     only in the bins still fired. */
+  const binFired = r.binFired || [];
   if (!c.expect) {
-    const flat = r.degenerate || (!r.fired.length && !r.refused.length);
+    const flat = (r.degenerate || (!r.fired.length && !r.refused.length)) && !binFired.length;
     const inBand = r.medLag >= LAG_BAND[0] && r.medLag <= LAG_BAND[1];
-    if (!flat) return { ok: false, why: 'the clean input did not come out flat: ' + (r.fired.join(', ') || 'refused ' + r.refused.join(', ')) };
+    const firedNames = r.fired.concat(binFired.map((x) => 'bin:' + x));
+    if (!flat) return { ok: false, why: 'the clean input did not come out flat: ' + (firedNames.join(', ') || 'refused ' + r.refused.join(', ')) };
     if (!inBand) return { ok: false, why: 'median lag ' + r.medLag.toFixed(1) + ' ms is outside ' + LAG_BAND[0] + '–' + LAG_BAND[1] + ' ms' };
     return { ok: true, why: null };
   }
-  return r.fired.includes(c.expect) ? { ok: true, why: null } : { ok: false, why: 'the planted ' + c.expect + ' did not fire' };
+  return r.fired.includes(c.expect) || binFired.includes(c.expect) ? { ok: true, why: null } : { ok: false, why: 'the planted ' + c.expect + ' did not fire' };
 }
 
 export function runVerdict(judged, producedBy, at) {
