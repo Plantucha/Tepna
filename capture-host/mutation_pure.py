@@ -159,3 +159,34 @@ def first_failing(cases: Iterable[tuple[str, Callable[[], Any]]]) -> str | None:
         except BaseException:  # noqa: BLE001 — any raise is a kill, including SystemExit
             return cid
     return None
+
+
+def tally(verdicts: "dict[str, str]") -> "dict[str, int]":
+    """`killed`, `survived` and `skipped`, each counted from its own verdict.
+
+    The report used to derive `survived = total - killed`, so a mutant that did not compile
+    (`skipped`) counted as a survivor: a test gap reported for a mutant that never ran."""
+    return {k: sum(v == k for v in verdicts.values()) for k in ("killed", "survived", "skipped")}
+
+
+def measure_refusal(mutants: int, uncovered: "list[str]") -> "str | None":
+    """The reason this run cannot report a measurement, or None when it can.
+
+    Zero harvested mutants used to print a zero-mutant report and exit 0. A function that no case
+    reaches is the load-time-alias hazard in this file's header: the probe saw no call, so every
+    mutant of it would read SURVIVED although the swap may be the thing nobody saw. Both refuse."""
+    if uncovered:
+        return f"no case reaches {', '.join(uncovered)} — a load-time alias hides the swap, refusing"
+    if mutants == 0:
+        return "harvested 0 mutants for the named functions — nothing measured, refusing"
+    return None
+
+
+def self_check_exit(compared: int, disagreements: int) -> int:
+    """`--self-check`'s exit code: 1 on a disagreement, 2 when it compared nothing, else 0.
+
+    A reference file that names no verdict of this run left `compared: 0`, `ok: true` and exit 0, a
+    pass over a comparison that did not happen."""
+    if disagreements:
+        return 1
+    return 2 if compared == 0 else 0

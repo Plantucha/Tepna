@@ -589,3 +589,44 @@ def test_func_of_mutant_RETURNS_A_NAME_THAT_CARRIES_NO_PREFIX_UNCHANGED():
     assert _MT.func_of_mutant("mod.plain__mutmut_7") == "plain"
     # `x` alone is not the prefix: mutmut writes exactly `x_`
     assert _MT.func_of_mutant("xray__mutmut_2") == "xray"
+
+
+# ── A FAILED SHOW IS NOT A DIFF; A RANK OVER NOTHING IS NOT A RANK ──────────────────────────────────
+# `tools/mutate_triage.py` read `mutmut show` without its exit code. A failed show printed nothing, the
+# two changed lines came back as "", and `classify("", "")` bucketed the mutant EQUIVALENT.
+_SHOW_DIFF = "--- a.py\n+++ a.py\n@@ -3,1 +3,1 @@\n-    return x + 1\n+    return x - 1\n"
+
+
+def test_show_lines_reads_the_first_removed_and_added_line():
+    assert _MT.show_lines(_SHOW_DIFF, 0) == ("    return x + 1", "    return x - 1")
+
+
+def test_show_lines_keeps_a_one_sided_diff():
+    assert _MT.show_lines("--- a.py\n+++ a.py\n-    del x\n", 0) == ("    del x", "")
+    assert _MT.show_lines("--- a.py\n+++ a.py\n+    x = 1\n", 0) == ("", "    x = 1")
+
+
+def test_show_lines_refuses_a_nonzero_exit_even_over_a_diff():
+    assert _MT.show_lines(_SHOW_DIFF, 1) is None
+
+
+def test_show_lines_refuses_an_output_with_no_changed_line():
+    assert _MT.show_lines("", 0) is None
+    assert _MT.show_lines("--- a.py\n+++ a.py\n@@ -3,1 +3,1 @@\n", 0) is None
+
+
+def test_rank_outcome_refuses_when_no_module_ranked():
+    code, lines = _MT.rank_outcome(0, [("capture", "no survivor read (a poisoned or mid-run scratch)")])
+    assert code == 2
+    assert lines[0] == "  rank: skipped capture: no survivor read (a poisoned or mid-run scratch)"
+    assert lines[-1].startswith("rank: no module ranked (1 skipped)")
+
+
+def test_rank_outcome_refuses_with_no_scratch_at_all():
+    code, lines = _MT.rank_outcome(0, [])
+    assert code == 2 and lines == ["rank: no module ranked (0 skipped) — refusing; this run examined nothing"]
+
+
+def test_rank_outcome_names_each_skip_and_passes_when_one_module_ranked():
+    code, lines = _MT.rank_outcome(1, [("a", "x"), ("b", "y")])
+    assert code == 0 and lines == ["  rank: skipped a: x", "  rank: skipped b: y"]
