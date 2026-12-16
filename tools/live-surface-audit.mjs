@@ -14,6 +14,10 @@
  * live fetch found an analytics beacon on every page while a shipped FAQ answer denied analytics, and
  * the repo-side gates stayed green and correct.
  *
+ * WHAT A PASS COVERS (Shrike 576 #4). The criterion is `offsite_page_assets` and nothing wider: a
+ * PASS says the served pages load nothing from another host. It reads no evidence badge, so it says
+ * nothing about an unbadged number on the live surface.
+ *
  * So this tool reads the live pages and decides over them. It never runs inside `npm run check`: a
  * gate step that reaches the network would make CI depend on a host nobody in CI controls. Without
  * `--fetch` it examines nothing and says so (`NOT_RUN`, `result: null`).
@@ -169,6 +173,16 @@ export function judge({ pages = [] } = {}) {
       excludedReasons.push({ url: p.url, reason: 'http ' + p.status });
       continue;
     }
+    const finalHost = p.finalUrl ? hostOf(p.finalUrl) : null;
+    if (finalHost && hostOf(p.url) && finalHost !== hostOf(p.url)) {
+      excludedReasons.push({ url: p.url, reason: 'redirected to another host: ' + hostOf(p.url) + ' → ' + finalHost });
+      continue;
+    }
+    /* A 200 with no bytes is no page: a scan over it finds nothing and would read as clean. */
+    if (p.bytes === 0 || (p.bytes == null && typeof p.body === 'string' && p.body.length === 0)) {
+      excludedReasons.push({ url: p.url, reason: 'empty body with http 200' });
+      continue;
+    }
     const scan = p.scan || scanMarkup(p.body, { originHost: p.originHost });
     const named = scan.findings.filter((f) => f.rule !== OFFSITE_CLASS);
     checked += 1;
@@ -230,10 +244,29 @@ export async function fetchPage(url, { timeoutMs = DEFAULT_TIMEOUT_MS, fetchImpl
     res.headers.forEach((v, k) => {
       headers[k] = v;
     });
-    return { url, status: res.status, body, bytes: Buffer.byteLength(body), headers, originHost: hostOf(res.url || url) || originHost };
+    /* Shrike 576 #1 — the scan took its origin from the FINAL url, so a redirect to another host was
+       scanned as that host's own page and reported under the pinned path. The final url now rides
+       beside the request, and `judge` excludes a page that another host served. */
+    return { url, finalUrl: res.url || url, status: res.status, body, bytes: Buffer.byteLength(body), headers, originHost };
   } catch (e) {
-    return { url, status: 0, error: e && e.message ? e.message : String(e), originHost };
+    return { url, status: 0, error: fetchErrorOf(e), originHost };
   }
+}
+
+/* Shrike 576 #3 — Node sets the message to `fetch failed` for every transport error, so the cause
+   (`TimeoutError`, `ECONNREFUSED`, `ENOTFOUND`) rides beside it. PURE. */
+export function fetchErrorOf(e) {
+  const msg = e && e.message ? e.message : String(e);
+  const c = e && e.cause ? e.cause.code || e.cause.name || null : null;
+  return c ? msg + ' (' + c + ')' : msg;
+}
+
+/* Shrike 576 #2 — NOT_RUN is "nothing was examined". With `--fetch` given, the run tried to look and
+   could not, so the shell must not read it as a pass. Without `--fetch` it is the documented no-op. */
+export function exitCodeOf(status, fetched) {
+  if (status === 'FAIL') return 1;
+  if (status === 'NOT_RUN' && fetched) return 2;
+  return 0;
 }
 
 export async function run({ origin = DEFAULT_ORIGIN, paths = DEFAULT_PATHS, timeoutMs = DEFAULT_TIMEOUT_MS, fetchImpl } = {}) {
@@ -333,6 +366,28 @@ export function selftest() {
   const allExcluded = verdictFields(judge({ pages: [{ url: 'https://tepna.net/x', status: 503, originHost: 'tepna.net' }] }));
   ok('verdict: every page excluded is NOT_RUN, never PASS', allExcluded.status === 'NOT_RUN' && /503/.test(allExcluded.reason), allExcluded.reason);
 
+  /* Shrike 576 · a redirect to another host, an empty 200, a lost cause and a NOT_RUN exit */
+  const parked = judge({
+    pages: [
+      { url: 'https://tepna.net/HRVDex.html', finalUrl: 'https://parked.example/', status: 200, body: '<html><body>Domain parked</body></html>', bytes: 39, headers: {}, originHost: 'tepna.net' }
+    ]
+  });
+  ok(
+    'a page another host served is excluded, never checked',
+    parked.checked === 0 && /parked\.example/.test(parked.excludedReasons[0] && parked.excludedReasons[0].reason),
+    JSON.stringify(parked.excludedReasons)
+  );
+  const sameRedirect = judge({ pages: [{ url: 'https://tepna.net/', finalUrl: 'https://tepna.net/index.html', status: 200, body: FIXTURE_CLEAN, bytes: 9, headers: {}, originHost: 'tepna.net' }] });
+  ok('control: a redirect inside the same host is still checked', sameRedirect.checked === 1, sameRedirect.checked);
+  const empty = judge({ pages: [{ url: 'https://tepna.net/', status: 200, body: '', bytes: 0, headers: {}, originHost: 'tepna.net' }] });
+  ok('an empty 200 is excluded, never checked', empty.checked === 0 && /empty body/.test(empty.excludedReasons[0] && empty.excludedReasons[0].reason), JSON.stringify(empty.excludedReasons));
+  const refused = new Error('fetch failed');
+  refused.cause = { code: 'ECONNREFUSED' };
+  ok('a transport error keeps its cause', fetchErrorOf(refused) === 'fetch failed (ECONNREFUSED)', fetchErrorOf(refused));
+  ok('control: an error with no cause keeps its message alone', fetchErrorOf(new Error('boom')) === 'boom', fetchErrorOf(new Error('boom')));
+  ok('NOT_RUN after --fetch exits 2', exitCodeOf('NOT_RUN', true) === 2, exitCodeOf('NOT_RUN', true));
+  ok('control: NOT_RUN without --fetch exits 0, and FAIL exits 1', exitCodeOf('NOT_RUN', false) === 0 && exitCodeOf('FAIL', true) === 1 && exitCodeOf('PASS', true) === 0, '');
+
   /* 10 · the sample object validates, which is what the adoption gate reads */
   let sampleOk = false;
   let sampleDetail = '';
@@ -420,7 +475,7 @@ export async function main(argv) {
   } else {
     console.log(JSON.stringify(v));
   }
-  return v.status === 'FAIL' ? 1 : 0;
+  return exitCodeOf(v.status, argv.includes('--fetch'));
 }
 
 if (isCliEntry(import.meta.url)) {
