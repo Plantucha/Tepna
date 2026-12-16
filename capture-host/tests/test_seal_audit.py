@@ -644,6 +644,26 @@ def test_audit_one_names_the_same_fields_on_every_path_it_can_return(tmp_path, m
     assert set(bad) == rest and bad["how"] == "unseal" and bad["kind"] == "oxum"
 
 
+def test_an_archive_copy_held_against_an_outbox_REVISION_reads_verified_by_the_reader(tmp_path):
+    """An outbox record with a revision but a hash the copy does not match sends the copy through the
+    reader, floored at that revision. A reader PASS there is a held copy, so it reads `verified` by
+    `unseal`. Only a copy with no revision to hold it against reads `unreferenced`."""
+    cfg, sp = _box(tmp_path)
+    obj = json.load(open(sp + ".verdict.json", "rb"))
+    rev = obj["result"]["revision"]
+    assert isinstance(rev, int)  # ANTI-VACUITY: the record carries the revision this test holds against
+    obj["result"]["sha256"] = "0" * 64  # a hash no copy matches, so neither seal verifies by hash
+    open(sp + ".verdict.json", "w").write(json.dumps(obj))
+    arch = tmp_path / "nas"
+    arch.mkdir()
+    cp = str(arch / os.path.basename(sp))
+    shutil.copy(sp, cp)
+    states, why = SA.audit(os.path.dirname(sp), [str(arch)], key_dir=os.path.join(cfg["root"], "keys"))
+    assert why is None
+    assert states[cp]["state"] == "verified" and states[cp]["how"] == "unseal" and states[cp]["reason"] is None
+    assert states[sp]["state"] == "verified" and states[sp]["how"] == "unseal"
+
+
 def test_an_archive_copy_of_a_recordless_outbox_seal_is_UNREFERENCED(tmp_path):
     """The outbox holds the name with no readable write-time record, so the copy has no hash to match
     and no revision floor. A reader PASS there cannot tell a stale copy from a current one, so the copy
