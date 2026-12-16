@@ -126,6 +126,18 @@
       evidence: 'emerging',
       cite: '14-day ln(rMSSD) slope — trend signal'
     },
+    /* THE COUNT BEHIND THE MOMENTUM SLOPE (Shrike 931): the days with an ln(rMSSD) inside the
+       14-day window. A count of the input rows, so `measured`; the slope keeps its own grade. Its
+       label missed the alias map and took the fabricated `experimental` fallback. */
+    momentumN: {
+      rendersAs: 'd_hrv_momentum_n',
+      label: 'HRV Momentum n',
+      unit: 'days',
+      goodDirection: 'neutral',
+      depth: 'advanced',
+      evidence: 'measured',
+      cite: 'Days with an ln(rMSSD) value inside the 14-day momentum window — a count of the input rows'
+    },
     vei: { label: 'VEI (rMSSD/HR)', unit: '', goodDirection: 'up', depth: 'advanced', evidence: 'emerging', cite: 'Vagal efficiency (rMSSD/HR) — coupling proxy' },
     cai: { label: 'CAI', unit: 'ms', goodDirection: 'up', depth: 'research', evidence: 'emerging', cite: 'Cardiac autonomic index √(SD1×SD2)' },
 
