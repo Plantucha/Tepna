@@ -475,31 +475,27 @@ class MuseWearWindow:
         self._open()
 
     def _open(self) -> None:
-        self._e = [[0, 0.0, 0.0] for _ in range(_MUSE_ELECTRODES)]
-        self._o = [[0, 0.0] for _ in range(_MUSE_OPTICS)]
+        # THE BLOCK'S SAMPLES, KEPT, not running sums: 2560 values an electrode and 640 an optical channel
+        # at most. `statistics` then computes the spread and the mean once a block, with no hand-rolled
+        # variance whose sign and rounding the tests cannot see.
+        self._e: list[list[float]] = [[] for _ in range(_MUSE_ELECTRODES)]
+        self._o: list[list[float]] = [[] for _ in range(_MUSE_OPTICS)]
 
     def add_eeg(self, row) -> None:
         for c in range(_MUSE_ELECTRODES):
-            acc, x = self._e[c], float(row[c])
-            acc[0] += 1
-            acc[1] += x
-            acc[2] += x * x
+            self._e[c].append(float(row[c]))
 
     def add_optics(self, row) -> None:
         self._saw_light = True
         for c in range(_MUSE_OPTICS):
-            self._o[c][0] += 1
-            self._o[c][1] += float(row[c])
+            self._o[c].append(float(row[c]))
 
     def close_block(self) -> tuple:
         loud = dark = None
-        if min(n for n, _, _ in self._e) >= MUSE_EEG_MIN_N:
-            loud = 0
-            for n, s1, s2 in self._e:
-                var = max(s2 / n - (s1 / n) ** 2, 0.0)
-                loud += math.sqrt(var) > MUSE_EEG_LOUD
-        if min(n for n, _ in self._o) >= MUSE_OPTICS_MIN_N:
-            dark = all(s1 / n < MUSE_OPTICS_DARK for n, s1 in self._o)
+        if min(len(x) for x in self._e) >= MUSE_EEG_MIN_N:
+            loud = sum(statistics.pstdev(x) > MUSE_EEG_LOUD for x in self._e)
+        if min(len(x) for x in self._o) >= MUSE_OPTICS_MIN_N:
+            dark = all(statistics.fmean(x) < MUSE_OPTICS_DARK for x in self._o)
         self._hist.append((loud, dark))
         self._open()
         return loud, dark
@@ -527,8 +523,11 @@ class MuseWearWindow:
                 None,
                 f"muse-electrodes abstains: {loud} of 4 electrodes loud, off in {off_e} of the {self._n} blocks a removal needs",
             )
-        if dark is None:
-            ov: tuple[bool | None, str | None] = (
+        ov: tuple[bool | None, str | None]
+        if dark is None and self._saw_light is False:
+            ov = (None, "muse-light-level abstains: no optical sample this session (a preset with no optics)")
+        elif dark is None:
+            ov = (
                 None,
                 f"muse-light-level abstains: the last block held under {MUSE_OPTICS_MIN_N} optical samples a channel",
             )
@@ -542,7 +541,7 @@ class MuseWearWindow:
         # vote, so a lone electrode False would become the verdict: an optical stall during sleep beside
         # four noisy electrodes would start the harvest early. The electrodes decide alone only when the
         # session has carried no optical sample at all, which is a preset with no optics.
-        if ev[0] is False and ov[0] is None and self._saw_light:
+        if ev[0] is False and ov[0] is None and self._saw_light is True:
             ev = (None, "muse-electrodes abstains: 4 of 4 electrodes off, held back because the light vote abstains")
         return [("muse-electrodes", *ev), ("muse-light-level", *ov)]
 

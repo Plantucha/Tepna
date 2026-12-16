@@ -667,7 +667,7 @@ def test_muse_a_preset_with_no_optics_leaves_the_electrodes_to_vote_alone():
     for _ in range(telemetry.MUSE_OFFHEAD_BLOCKS):
         _muse_block(w, loud=4, n_opt=0)
     worn, why = _muse_verdict(w)
-    assert worn is False and "muse-light-level abstains" in why
+    assert worn is False and "muse-light-level abstains: no optical sample this session" in why
 
 
 def test_muse_the_electrodes_wait_while_the_light_vote_is_one_block_short():
@@ -702,6 +702,22 @@ def test_muse_the_block_resets_after_it_closes():
     w = telemetry.MuseWearWindow()
     _muse_block(w, loud=4, mean=13000.0)
     assert w.close_block() == (None, None)
+
+
+def test_muse_a_long_removal_stays_not_worn():
+    """The window holds the last 12 blocks, not every block: 30 off blocks still read not worn."""
+    w = telemetry.MuseWearWindow()
+    for _ in range(30):
+        _muse_block(w, loud=4, mean=13000.0)
+    assert w.votes() == [("muse-electrodes", False, None), ("muse-light-level", False, None)]
+
+
+def test_muse_the_reasons_join_with_a_semicolon():
+    """Each abstention stands as its own clause in `worn_why`, for no verdict and beside a not-worn."""
+    a, b = ("muse-electrodes", None, "A abstains"), ("muse-light-level", None, "B abstains")
+    assert telemetry.worn_verdict(muse_votes=[a, b]) == (None, "no verdict — A abstains; B abstains")
+    worn, why = telemetry.worn_verdict(muse_votes=[("muse-electrodes", False, None), a, b])
+    assert worn is False and why.endswith("; A abstains; B abstains"), why
 
 
 def test_muse_votes_absent_leave_the_combiner_as_it_was():
