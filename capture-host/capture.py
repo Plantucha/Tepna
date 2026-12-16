@@ -87,6 +87,8 @@ import storage_targets
 import stitch_31d
 import verdict
 from telemetry import (
+    MUSE_BLOCK_S,
+    MuseWearWindow,
     RING_DOCKED_BATT_STATES,
     RingRecordGate,
     TelemetryBus,
@@ -6034,6 +6036,31 @@ async def run_muse_athena(dev: dict, root: str):
                 mot_key = _live_key("motion", _dev_tag(dev))
                 mot_live = [False]
 
+                # THE MUSE'S WORN VERDICT (board #16229, #16266). Before this nothing published `worn`
+                # for the headband, so the end-of-night harvest (it blocks on `worn is not False`) waited
+                # on a band lying on the table. A block closes every `MUSE_BLOCK_S` of host arrival time;
+                # `MuseWearWindow` holds the rule and its measurements. Per session, like the flags above.
+                wear = MuseWearWindow()
+                wear_t0 = [_time.monotonic()]
+
+                def _wear_tick(mono: float) -> None:
+                    """Close the block when it is due, and publish the verdict the way `_publish_worn`
+                    does in `run_polar`: `None` IS PUBLISHED, so an abstention is visible and never leaves
+                    an old verdict standing. No link drop follows a not-worn: `should_drop_not_worn` is
+                    the Polar runner's, and a Muse drop for power is a separate decision."""
+                    if mono - wear_t0[0] < MUSE_BLOCK_S:
+                        return
+                    wear_t0[0] = mono
+                    wear.close_block()
+                    votes = wear.votes()
+                    worn, why = worn_verdict(muse_votes=votes)
+                    _set(name, worn=worn, worn_why=why, last_error=None if worn is not False else why)
+                    if worn is not False:
+                        _WORN_SINCE.pop(addr, None)
+                    elif addr not in _WORN_SINCE:
+                        _WORN_SINCE[addr] = mono
+                    record_worn_decision(root, name, addr, worn, why, {"muse_votes": votes}, mono)
+
                 def on_data(_c, data, wr=wr, arr_wr=arr_wr, mot_wr=mot_wr):
                     raw = bytes(data)
                     arrival, mono = _now(), _time.monotonic()
@@ -6058,8 +6085,12 @@ async def run_muse_athena(dev: dict, root: str):
                             eeg = muse_athena.eeg_samples(r)
                             if eeg is not None:
                                 BUS.push(eeg_key, [row[:MUSE_LIVE_CHANNELS] for row in eeg], MUSE_EEG_HZ, dev_ns=r_ns)
+                                for row in eeg:
+                                    wear.add_eeg(row)
                             opt = muse_athena.optics4(r)
                             if opt is not None:
+                                for row in opt:
+                                    wear.add_optics(row)
                                 if not ppg_live[0]:
                                     BUS.register(
                                         ppg_key,
@@ -6107,6 +6138,7 @@ async def run_muse_athena(dev: dict, root: str):
                         arr_wr.write(arrival, name, "MUSE_FRAME", first_ns, last_ns, n_rec, None)
                     except Exception:  # telemetry must never disturb the data callback
                         pass
+                    _wear_tick(mono)
 
                 def on_ctrl(_c, data):
                     for reply in replies.feed(bytes(data)):
