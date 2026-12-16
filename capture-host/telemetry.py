@@ -471,6 +471,7 @@ class MuseWearWindow:
     def __init__(self, n_blocks: int = MUSE_OFFHEAD_BLOCKS) -> None:
         self._n = n_blocks
         self._hist: collections.deque = collections.deque(maxlen=n_blocks)
+        self._saw_light = False  # any optical sample this session: False only for a preset with no optics
         self._open()
 
     def _open(self) -> None:
@@ -485,6 +486,7 @@ class MuseWearWindow:
             acc[2] += x * x
 
     def add_optics(self, row) -> None:
+        self._saw_light = True
         for c in range(_MUSE_OPTICS):
             self._o[c][0] += 1
             self._o[c][1] += float(row[c])
@@ -536,6 +538,12 @@ class MuseWearWindow:
             ov = (False, None)
         else:
             ov = (None, f"muse-light-level abstains: dark in {off_o} of the {self._n} blocks a removal needs")
+        # A REMOVAL NEEDS BOTH SENSORS (Heron's review, board #16278). `worn_verdict` drops an abstaining
+        # vote, so a lone electrode False would become the verdict: an optical stall during sleep beside
+        # four noisy electrodes would start the harvest early. The electrodes decide alone only when the
+        # session has carried no optical sample at all, which is a preset with no optics.
+        if ev[0] is False and ov[0] is None and self._saw_light:
+            ev = (None, "muse-electrodes abstains: 4 of 4 electrodes off, held back because the light vote abstains")
         return [("muse-electrodes", *ev), ("muse-light-level", *ov)]
 
 

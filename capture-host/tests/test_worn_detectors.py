@@ -670,6 +670,29 @@ def test_muse_a_preset_with_no_optics_leaves_the_electrodes_to_vote_alone():
     assert worn is False and "muse-light-level abstains" in why
 
 
+def test_muse_the_electrodes_wait_while_the_light_vote_is_one_block_short():
+    """Heron #16278 case 1: one lit block, then 11 dark ones, all four electrodes loud throughout."""
+    w = telemetry.MuseWearWindow()
+    _muse_block(w, loud=4)
+    for _ in range(telemetry.MUSE_OFFHEAD_BLOCKS - 1):
+        _muse_block(w, loud=4, mean=13000.0)
+    worn, why = _muse_verdict(w)
+    assert worn is None and "held back because the light vote abstains" in why and "dark in 11 of the 12" in why
+    _muse_block(w, loud=4, mean=13000.0)
+    assert _muse_verdict(w)[0] is False
+
+
+def test_muse_an_optical_stall_beside_loud_electrodes_is_no_removal():
+    """Heron #16278 case 2: twelve dark blocks, four loud electrodes, and a last block with 10 optical
+    samples. The light vote abstains, so the electrodes hold their not-worn back."""
+    w = telemetry.MuseWearWindow()
+    for _ in range(telemetry.MUSE_OFFHEAD_BLOCKS - 1):
+        _muse_block(w, loud=4, mean=13000.0)
+    _muse_block(w, loud=4, mean=13000.0, n_opt=10)
+    worn, why = _muse_verdict(w)
+    assert worn is None and "held back" in why and "optical samples a channel" in why
+
+
 def test_muse_before_the_first_block_both_votes_abstain_with_a_name():
     worn, why = _muse_verdict(telemetry.MuseWearWindow())
     assert worn is None and why.count("no block has closed yet") == 2
