@@ -64,6 +64,7 @@ import { isCliEntry, refuseUnknownArgvOrExit } from './argv-guard.mjs';
 import { closureHazards } from './argv-survey.mjs';
 import { declaresSelftest } from './selftest-all.mjs';
 import { makeVerdict } from './verdict-emit.mjs';
+import { exitFor } from './verdict-exit.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(HERE, '..');
@@ -457,5 +458,6 @@ if (IS_MAIN) {
     console.log(`--- ${verdict.status}: fires ${verdict.result ? verdict.result.fires : 'n/a'} against a bar of ${FIRE_BAR}${verdict.reason ? ` — ${verdict.reason}` : ''}`);
     console.log('--- a FIRES row runs its selftest because somebody else passed the flag; the static column is the same question read from the source.');
   }
-  process.exit(verdict.status === 'FAIL' ? 1 : 0);
+  /* WXT-18 (Shrike 2350 A1): NOT_RUN means that no tool was probed, so the run could not look and earns 2. */
+  process.exit(exitFor(verdict.status, { couldNotLook: true }));
 }

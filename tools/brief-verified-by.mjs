@@ -211,6 +211,11 @@ function main() {
   }
   const bi = argv.indexOf('--base');
   const base = bi >= 0 ? argv[bi + 1] : null;
+  /* WXT-18 (Shrike 2380 A2): a `--base` with no ref after it refuses. Before, the scan ran with no base. */
+  if (bi >= 0 && (!base || base.startsWith('--'))) {
+    process.stderr.write('✕ brief-verified-by: --base needs a ref after it, for example --base origin/main\n');
+    process.exit(2);
+  }
   let baseDone = null;
   if (base) {
     baseDone = doneAt(

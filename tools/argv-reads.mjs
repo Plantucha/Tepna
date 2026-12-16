@@ -44,6 +44,7 @@ import { fileURLToPath } from 'node:url';
 import { refuseUnknownArgvOrExit, isCliEntry } from './argv-guard.mjs';
 import { KEYWORD_HEADS } from './js-lex.mjs'; // the keywords a value may not follow — one list, two walkers
 import { makeVerdict } from './verdict-emit.mjs';
+import { exitFor } from './verdict-exit.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(HERE, '..');
@@ -579,9 +580,10 @@ export function contradiction(probeVerdict, scanClass) {
   return null;
 }
 
-/** FAIL exits 1; UNKNOWN exits 2, because the scan could not look at every tool (§4c). */
+/** FAIL exits 1; UNKNOWN exits 2, because the scan could not look at every tool (§4c). NOT_RUN exits 2
+    too: no control row was comparable, so the cross-check examined nothing (Shrike 2377 A1). */
 export function exitOf(status) {
-  return status === 'FAIL' ? 1 : status === 'UNKNOWN' ? 2 : 0;
+  return exitFor(status, { couldNotLook: true });
 }
 
 export function readsVerdict({ rows, controls, commit, unreadable = [] }) {
@@ -892,7 +894,7 @@ function selftest() {
     const vu = readsVerdict({ rows: ex.rows, controls: [{ tool: 'a.mjs', probe: 'IGNORES', cls: 'ignores-by-construction', contradicts: null }], commit: 'abc1234', unreadable: ex.unreadable });
     ok(/1 tool\(s\) unreadable here.*locked\.mjs/.test(vu.reason || '') && vu.result.unreadable.length === 1, 'the verdict names the unread tool in its reason and its result');
     ok(vu.status === 'UNKNOWN' && exitOf(vu.status) === 2, 'a clean cross-check over an unread tool is UNKNOWN and exits 2');
-    ok(exitOf('PASS') === 0 && exitOf('FAIL') === 1 && exitOf('NOT_RUN') === 0, 'CONTROL: PASS 0, FAIL 1, NOT_RUN keeps 0');
+    ok(exitOf('PASS') === 0 && exitOf('FAIL') === 1 && exitOf('NOT_RUN') === 2, 'PASS 0, FAIL 1, NOT_RUN 2: no comparable control row could not look');
     const vc = readsVerdict({ rows: ex.rows, controls: [{ tool: 'a.mjs', probe: 'IGNORES', cls: 'ignores-by-construction', contradicts: null }], commit: 'abc1234' });
     ok(vc.reason === null && vc.result.unreadable.length === 0, 'CONTROL: a clean scan carries no unread reason');
   } finally {

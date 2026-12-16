@@ -334,6 +334,18 @@ export function verdictFor(rec, commit) {
       evidence: [RECORD]
     });
   }
+  /* WXT-18 (Shrike 2359 A3): a committed record whose population does not add up is no verdict, so it
+     is UNKNOWN with the three counts. Before, the record passed through unchanged. */
+  if (!Number.isInteger(pop.eligible) || !Number.isInteger(pop.excluded) || pop.checked + pop.excluded !== pop.eligible) {
+    return V.make({
+      ...base,
+      status: 'UNKNOWN',
+      population: { checked: 0, eligible: 0, excluded: 0 },
+      result: null,
+      reason: `${RECORD} population does not add up: checked ${pop.checked} + excluded ${pop.excluded} is not eligible ${pop.eligible}`,
+      evidence: [RECORD]
+    });
+  }
   const status = pop.checked === 0 ? 'NOT_RUN' : n <= THRESHOLD ? 'PASS' : 'FAIL';
   const ir = rec.interfaceReaching;
   const reason =
@@ -398,6 +410,13 @@ function mergedPrsSince(oldestIso, slug) {
   }
 }
 
+/* WXT-18 (Shrike 2359 A2): a collection whose input is absent, unreadable or empty refuses by name
+   with exit 2. It writes no record. */
+function refuse(why) {
+  console.error(`mutation-excused-rate: REFUSING — ${why}`);
+  process.exit(2);
+}
+
 function collect(opts) {
   const { limit, outPath, cacheDir, fromCache } = opts;
   const slug = fromCache ? null : repoSlug();
@@ -409,7 +428,14 @@ function collect(opts) {
   if (fromCache) {
     /* OFFLINE RE-MEASUREMENT. The rules are the moving part of this tool, so a rule change must not
        cost 1380 downloads: `--collect --cache <dir>` saves what it read, `--from-cache <dir>` folds it. */
-    const meta = JSON.parse(fs.readFileSync(path.join(fromCache, 'index.json'), 'utf8'));
+    const indexPath = path.join(fromCache, 'index.json');
+    let meta = null;
+    try {
+      meta = JSON.parse(fs.readFileSync(indexPath, 'utf8'));
+    } catch (e) {
+      refuse(`the cache index ${indexPath} did not read or parse (${String((e && e.message) || e).slice(0, 80)})`);
+    }
+    if (!meta || !Array.isArray(meta.arts)) refuse(`the cache index ${indexPath} holds no \`arts\` list`);
     arts = meta.arts;
     listedByGitHub = meta.listedByGitHub;
     /* The merged-PR denominator is a property of the WINDOW, so it is cached with the artifact list
@@ -426,14 +452,26 @@ function collect(opts) {
         bump(excludedReasons, 'absent from the cache');
         continue;
       }
-      foldDiff(t, JSON.parse(fs.readFileSync(f, 'utf8')), a.sha);
+      let diff = null;
+      try {
+        diff = JSON.parse(fs.readFileSync(f, 'utf8'));
+      } catch (e) {
+        bump(excludedReasons, `unreadable: ${String((e && e.message) || e).slice(0, 48)}`);
+        continue;
+      }
+      foldDiff(t, diff, a.sha);
     }
   } else {
     if (spawnSync('unzip', ['-v'], { encoding: 'utf8' }).status !== 0) {
       console.error('unzip is absent — an absent tool, not a measurement. Install it and re-run.');
       process.exit(2);
     }
-    const listed = listArtifacts(limit, slug);
+    let listed = null;
+    try {
+      listed = listArtifacts(limit, slug);
+    } catch (e) {
+      refuse(`the artifact list did not read from GitHub (${String((e && e.message) || e).slice(0, 80)})`);
+    }
     arts = listed.arts;
     listedByGitHub = listed.total;
     if (cacheDir) fs.mkdirSync(cacheDir, { recursive: true });
@@ -461,6 +499,7 @@ function collect(opts) {
     cachedMergedPrs = isoNow.length ? mergedPrsSince(isoNow[0], slug) : null;
     if (cacheDir) fs.writeFileSync(path.join(cacheDir, 'index.json'), `${JSON.stringify({ arts, listedByGitHub, mergedPrsInWindow: cachedMergedPrs }, null, 1)}\n`);
   }
+  if (!arts.length) refuse('the artifact list is empty, so there is nothing to fold and no record was written');
   /* population: checked = the diffs that COULD have reported an exclusion (the counter was in the
      verdict), and every other listed artifact is excluded under its own named reason. The equality
      `checked + excluded = eligible` is what makes the rate readable. */
@@ -590,6 +629,8 @@ if (process.argv.includes('--selftest') && isCliEntry(import.meta.url)) {
   ok(unk.status === 'UNKNOWN' && V.validate(unk).ok, 'an unreadable record is UNKNOWN, never a pass');
   const zero = verdictFor({ ...summarise(newTally(), { population: { checked: 0, eligible: 0, excluded: 0 } }), mergedPrsInWindow: null }, 'abc1234');
   ok(zero.status === 'NOT_RUN' && V.validate(zero).ok, 'checked = 0 is NOT_RUN, because PASS over nothing examined is the examined-nothing shape');
+  const unequal = verdictFor({ ...s, population: { checked: 3, eligible: 5, excluded: 1 }, mergedPrsInWindow: 40 }, 'abc1234');
+  ok(unequal.status === 'UNKNOWN' && V.validate(unequal).ok && /does not add up/.test(unequal.reason), 'a record whose population does not add up is UNKNOWN (Shrike 2359 A3)');
   const clean = verdictFor({ ...s, interfaceReaching: { ...s.interfaceReaching, occurrences: 0 }, mergedPrsInWindow: 40 }, 'abc1234');
   ok(clean.status === 'PASS' && clean.reason === null && V.validate(clean).ok, 'zero interface-reaching mutants is the PASS the row would need');
   console.log(`all ${ran} selftests passed`);

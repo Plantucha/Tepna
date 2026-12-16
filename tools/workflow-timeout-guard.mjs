@@ -101,7 +101,9 @@ export function evaluate(scans, producedBy) {
     scope: 'internal',
     population: { checked: eligible - missing.length, eligible, excluded: missing.length },
     criterion: { name: 'jobs_declaring_timeout_minutes', threshold: 0, unit: 'jobs', direction: 'lte' },
-    result: { missing: missing.length, workflows: scans.length },
+    /* WXT-18 (Shrike 2374 A2): NOT_RUN measured nothing, so its result is null. A result here failed
+       `Verdict.validate` and threw before the run could print its exit-2 refusal. */
+    result: status === 'NOT_RUN' ? null : { missing: missing.length, workflows: scans.length },
     evidence: ['tools/workflow-timeout-guard.mjs', ...scans.map((s) => `.github/workflows/${s.name}`)],
     reason,
     producedBy
@@ -212,6 +214,8 @@ function selftest() {
   ok('a workflow with no jobs is NOT_RUN', r3.status === 'NOT_RUN', r3.status);
   ok('…and NOT_RUN carries a reason', !!r3.verdict.reason, JSON.stringify(r3.verdict.reason));
   ok('…and PASS over checked:0 is never emitted', r3.verdict.population.eligible === 0 && r3.status !== 'PASS', JSON.stringify(r3.verdict.population));
+  ok('…and the NOT_RUN verdict validates, so the run reaches its exit 2', Verdict.validate(r3.verdict).ok && r3.verdict.result === null, JSON.stringify(Verdict.validate(r3.verdict).errors));
+  ok('…and so does a scan of no workflow file at all', Verdict.validate(evaluate([], PB).verdict).ok);
 
   /* PLANT 4 · a PRESENT but useless value is not a declaration. Both of these leave the job on
      GitHub's 360-minute default in practice, and the first draft of the parse accepted them. */
