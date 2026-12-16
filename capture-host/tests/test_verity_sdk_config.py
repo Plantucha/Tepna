@@ -522,3 +522,44 @@ def test_the_proof_reports_an_unwritten_rate_instead_of_raising():
 
     problems = VT.only_two_keys_moved("BEFORE", "AFTER", 176, load)
     assert any("rates.ppg" in p for p in problems)
+
+
+# ── the read-back: the proof over the two files as they stand on disk after the write ─────────────
+
+
+def test_the_read_back_passes_a_clean_write():
+    after = "".join(VT.edit(lines(BASE), 176)[0])
+    assert VT.read_back_problems(after, after, BASE, 176, LOAD) == []
+
+
+def test_the_read_back_names_a_disk_that_differs_even_when_the_proof_still_passes():
+    after = "".join(VT.edit(lines(BASE), 176)[0])
+    # A trailing comment parses to the same tree, so only the byte comparison can see it.
+    assert VT.read_back_problems(after, after + "# appended\n", BASE, 176, LOAD) == [
+        "the config on disk differs from the text this run wrote"
+    ]
+
+
+def test_the_read_back_names_both_a_short_write_and_what_the_proof_then_finds():
+    after = "".join(VT.edit(lines(BASE), 176)[0])
+    short = "devices: []\n"
+    assert VT.read_back_problems(after, short, BASE, 176, LOAD) == [
+        "the config on disk differs from the text this run wrote",
+        "the written file holds 0 Verity devices",
+    ]
+
+
+def test_the_read_back_proves_against_the_backup_not_the_strings_in_memory():
+    after = "".join(VT.edit(lines(BASE), 176)[0])
+    other = BASE.replace("root: /data/tepna", "root: /elsewhere")
+    assert other != BASE
+    assert VT.read_back_problems(after, after, other, 176, LOAD) == [
+        "a third value moved — the write changes more than the two keys"
+    ]
+
+
+def test_the_read_back_names_a_backup_with_no_verity_device():
+    after = "".join(VT.edit(lines(BASE), 176)[0])
+    assert VT.read_back_problems(after, after, "devices: []\n", 176, LOAD) == [
+        "the file on disk holds no Verity device, so there is nothing to compare against"
+    ]

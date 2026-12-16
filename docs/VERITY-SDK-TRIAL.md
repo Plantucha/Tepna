@@ -51,6 +51,8 @@ module to 100 % of its statements and branches, negative controls included.
 It edits the file as TEXT and never round-trips the YAML, because `config.yaml` carries measured
 findings in its comments and a PyYAML dump drops every one of them. It then parses both versions and
 proves that only those two keys moved. A third value moving refuses the write.
+After the write it reads the config and the backup back from disk and runs the proof again. A
+problem there restores the config from the backup and refuses with exit 1.
 
 It refuses a config with no Verity block, and a config with two. It redacts every MAC from its own
 output. It names its backup `config.yaml.verity-sdk-trial.bak-<UTC stamp>`, which the monitor's own

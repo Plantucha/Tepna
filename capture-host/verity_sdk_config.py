@@ -252,6 +252,21 @@ def only_two_keys_moved(before: str, after: str, ppg: int, load: Callable[[str],
     return problems
 
 
+def read_back_problems(intended: str, written: str, kept: str, ppg: int, load: Callable[[str], Any]) -> list[str]:
+    """Prove the write AFTER it happened, over the bytes that are now on disk.
+
+    `intended` is the text this run meant to write, `written` is the config read back from disk and
+    `kept` is the backup read back from disk. The pre-write proof ran over strings in memory, so it
+    cannot see a short write, a concurrent writer or a backup that did not land. Returns one line per
+    problem, and an empty list only when the disk holds the intended text and the proof passes over
+    the two files as they now stand.
+    """
+    problems = []
+    if written != intended:
+        problems.append("the config on disk differs from the text this run wrote")
+    return problems + only_two_keys_moved(kept, written, ppg, load)
+
+
 def warn_about(lines: list[str]) -> list[str]:
     """What the operator reads before writing. Measured costs first, then the recommendation."""
     lo, hi, _ = find_verity(lines)
