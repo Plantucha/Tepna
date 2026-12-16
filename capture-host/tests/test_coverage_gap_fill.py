@@ -61,6 +61,28 @@ def test_unarchived_nights_keeps_everything_when_the_dest_probe_raises(tmp_path,
     assert nightarchive.unarchived_nights(str(cap), dest="/mnt/backup") == {"2026-07-25"}
 
 
+def test_unarchived_nights_keeps_a_marked_mirrored_night_when_only_the_dest_check_raises(tmp_path, monkeypatch):
+    """The night carries its marker and a full mirror, so every per-night check would confirm it. Only
+    the guard on `dest` can keep it unconfirmed, and a guard that fell through would release it
+    (Tern HXT-32). The fixture above plants no marker, so the per-night loop kept the night anyway."""
+    cap, dest = tmp_path / "captures", tmp_path / "backup"
+    for root in (cap, dest):
+        (root / "2026-07-25").mkdir(parents=True)
+        (root / "2026-07-25" / "a.bin").write_bytes(b"abc")
+    (cap / "2026-07-25" / ".archived").write_text("")
+    monkeypatch.setattr(nightarchive.diskguard, "list_nights", lambda _d: ["2026-07-25"])
+    assert nightarchive.unarchived_nights(str(cap), dest=str(dest)) == set(), "the control confirms it"
+    real_isdir = os.path.isdir
+
+    def boom_on_dest(p):
+        if p == str(dest):
+            raise OSError("stale file handle")
+        return real_isdir(p)
+
+    monkeypatch.setattr(nightarchive.os.path, "isdir", boom_on_dest)
+    assert nightarchive.unarchived_nights(str(cap), dest=str(dest)) == {"2026-07-25"}
+
+
 # ── writers.file_device_id ──────────────────────────────────────────────────────────────────────────
 def test_file_device_id_reads_polar_sensor_loggers_split_stamp():
     """PSL writes `<id>_YYYYMMDD_HHMMSS_<tag>` — the stamp is split across two tokens, so the parser has

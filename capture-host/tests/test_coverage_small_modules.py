@@ -253,8 +253,9 @@ def test_clockcfg_run_times_out_on_a_slow_command():
 
 def test_host_clock_run_times_out_on_a_slow_command():
     rc, out = _run(host_clock._run("sleep", "5", timeout=0.1))
-    assert rc == 127 or rc == 124 or rc == 0  # times out -> its except returns 127/empty; never hangs
-    assert isinstance(out, str)
+    # The except arm returns 127 and an empty string. Accepting rc 0 let a _run that ignored its
+    # timeout pass: `sleep 5` then finished and read as a success (Tern HXT-32).
+    assert (rc, out) == (127, "")
 
 
 def test_decode_delta_realigns_a_block_that_ends_mid_byte():  # covers the byte-align fix (249-250)
