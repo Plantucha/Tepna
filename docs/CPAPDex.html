@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="276f406d026e" data-compute-hash="525bd61a14dc">
+<html lang="en" data-manifest-hash="16bbee0a0f85" data-compute-hash="6da9346071b0">
 <head>
 <!--
   CPAPDex.src.html — Tepna
@@ -10,7 +10,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'self' (NOT 'none') — this bundle fetches committed LOCAL sample files; 'self' still blocks every REMOTE origin. object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-1oFXc4CnyktBZSgHWScsdYmoQh7Ri/3MfIlpmOgZ1RU=' 'sha256-4sn4Sqq6q0OCwTNDDeHkwCXHqiOcvaV/8WwxOI4V5Kw=' 'sha256-6OIlyyHr69Qe/mC21IlDgseIgGXAK1PQuf0ZROFGNZg=' 'sha256-7YBscvnGG8W0ETJ+V4AOFMGVjFNRZ9DXMuofcMHJtCA=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-AvMOJ1Lm+SgHTukyXiiAcEVElHrwctovBcETglIBL8M=' 'sha256-B4+TSPtldCcuKazr3rG84DwnG8eLYrgt476Lzo/CWnQ=' 'sha256-JnDZr/beqxJ46hamKLvT5Ej4fw0+JbUGTpxl0uhIDU0=' 'sha256-KaytD5+1IgZoafzCxyfVXSTTTlZhpGI00aoF5Jnjd8Q=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-bQyvwBunDWvJtKHANdraWn4gkO8cZklUduZzJ1cZ9DM=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-eXotCo/mx8zeJj3Vtf19Fx0PDu7pZNvsRoPlwIOSwrE=' 'sha256-siuGyTbzmwoBV3OA0SQ5qDCENPq6Bk+LHHvG4MxauiA=' 'sha256-vF+vpMQoNRQWcdgXhwbznCHKF3UqXw+Oqe5Ptn3xYb4=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ=' 'sha256-ysGc2bbueRVOq7XduxfOdvoQ/Wa+gwCixOamR3owFd4=' 'sha256-z9OjHF6Ppt7iIsMfxZSWc3WdPQ1vU4HezDbd1ODkkSM='; connect-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-1oFXc4CnyktBZSgHWScsdYmoQh7Ri/3MfIlpmOgZ1RU=' 'sha256-4sn4Sqq6q0OCwTNDDeHkwCXHqiOcvaV/8WwxOI4V5Kw=' 'sha256-7YBscvnGG8W0ETJ+V4AOFMGVjFNRZ9DXMuofcMHJtCA=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-AvMOJ1Lm+SgHTukyXiiAcEVElHrwctovBcETglIBL8M=' 'sha256-B4+TSPtldCcuKazr3rG84DwnG8eLYrgt476Lzo/CWnQ=' 'sha256-JnDZr/beqxJ46hamKLvT5Ej4fw0+JbUGTpxl0uhIDU0=' 'sha256-KaytD5+1IgZoafzCxyfVXSTTTlZhpGI00aoF5Jnjd8Q=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-bQyvwBunDWvJtKHANdraWn4gkO8cZklUduZzJ1cZ9DM=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-eXotCo/mx8zeJj3Vtf19Fx0PDu7pZNvsRoPlwIOSwrE=' 'sha256-oj9z5dApDIpbuAfdLjO/RXRtWID2WRvcqSyJQK3BAfY=' 'sha256-rXl/mkQVnrXxwOjtGDO8TnQKPbSZ3xfBPx1fXC6P17M=' 'sha256-siuGyTbzmwoBV3OA0SQ5qDCENPq6Bk+LHHvG4MxauiA=' 'sha256-vF+vpMQoNRQWcdgXhwbznCHKF3UqXw+Oqe5Ptn3xYb4=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ=' 'sha256-z9OjHF6Ppt7iIsMfxZSWc3WdPQ1vU4HezDbd1ODkkSM='; connect-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>CPAPDex — PAP Therapy Analyzer · v3.11.0</title>
@@ -15760,7 +15760,15 @@ __exports.CpapRender = window.CpapRender;
     );
 
     sec('Residual Events (device-scored EVE — top tier)');
-    r('residualAHI', 'Residual AHI', _fmt(nm.residualAHI, 2), '/hr', '<5', _sev(5, 15, nm.residualAHI, true), 'AirSense firmware-scored apneas+hypopneas / therapy hr');
+    /* Shrike 2059 A4 · the rate divides by the span the event lane scored, not by therapy time. The
+       note names that span, as `_cpScoredSpan` does in the render, or says that it is unstated. */
+    var _ahiSpan =
+      nm.eveObservedHours != null && isFinite(nm.eveObservedHours) && nm.eveObservedHours > 0
+        ? _fmt(nm.eveObservedHours, 2) + ' h the event lane scored'
+        : nm.usageHours != null && isFinite(nm.usageHours)
+          ? _fmt(nm.usageHours, 2) + ' h mask-on'
+          : 'scored span unstated';
+    r('residualAHI', 'Residual AHI', _fmt(nm.residualAHI, 2), '/hr', '<5', _sev(5, 15, nm.residualAHI, true), 'AirSense firmware-scored apneas+hypopneas / ' + _ahiSpan);
     r('obstructiveIndex', 'Obstructive Index', _fmt(nm.obstructiveIndex, 2), '/hr', '<5', _sev(5, 15, nm.obstructiveIndex, true), 'OA / hr');
     r('centralIndex', 'Central Apnea Index', _fmt(nm.centralIndex, 2), '/hr', '<5', _sev(5, 10, nm.centralIndex, true), 'CA / hr');
     r('hypopneaIndex', 'Hypopnea Index', _fmt(nm.hypopneaIndex, 2), '/hr', '<5', _sev(5, 15, nm.hypopneaIndex, true), 'H / hr');
@@ -15788,7 +15796,14 @@ __exports.CpapRender = window.CpapRender;
     sec('Leak');
     r('medianLeak', 'Median Leak', _fmt(nm.medianLeak, 1), 'L/min', '<24', _sev(12, 24, nm.medianLeak, true), 'P50 mask leak (L/s→L/min)');
     r('p95Leak', '95th-%ile Leak', _fmt(nm.p95Leak, 1), 'L/min', '<24', _sev(18, 24, nm.p95Leak, true), 'P95 mask leak');
-    r('largeLeakPct', 'Large Leak %', _fmt(nm.largeLeakPct, 2), '%', '<5', _sev(2, 5, nm.largeLeakPct, true), '% therapy >24 L/min (ResMed validity)');
+    /* Shrike 2059 A3 · the share divides leak cells, so the note names the span they cover. */
+    var _leakSpan =
+      nm.leakMaskOnHours != null && isFinite(nm.leakMaskOnHours)
+        ? ' over ' + _fmt(nm.leakMaskOnHours, 1) + ' h mask-on'
+        : nm.leakMaskOnHoursReason
+          ? ' · span unmeasured: ' + _fmt(nm.leakMaskOnHoursReason)
+          : ' · span unstated';
+    r('largeLeakPct', 'Large Leak %', _fmt(nm.largeLeakPct, 2), '%', '<5', _sev(2, 5, nm.largeLeakPct, true), '% of the leak lane >24 L/min (ResMed validity)' + _leakSpan);
     r('leakCV', 'Leak CV', _fmt(nm.leakCV, 1), '%', '—', '', 'Seal stability (SD/mean)');
 
     sec('Ventilation & Flow');
@@ -17774,7 +17789,7 @@ const { CpapRender } = __require('cpapdex-render.js');
  *                   removeItem is a no-op on an absent key → superset-safe union.
  *                   Returns { removed, idb, idbOutcome, idbReport(), whenSettled(cb, ms) }.
  *                   `idb` names the delete REQUESTS; `idbReport()` names the OUTCOMES it can
- *                   prove (deleted / blocked / errored / unmeasured), because deleteDatabase
+ *                   prove (deleted / blocked / errored / unmeasured / unrequested), because deleteDatabase
  *                   is asynchronous and one open connection blocks it.
  *   · ensureControl(mount) — idempotently render the button + a "what's stored
  *                   here" disclosure into a panel, wired to confirm→erase→reload.
@@ -17913,10 +17928,14 @@ const { CpapRender } = __require('cpapdex-render.js');
     // `blocked` is NOT terminal: the other tab can still close, and the delete then completes.
     var outcome = {},
       waiting = [],
-      pending = 0;
+      pending = 0,
+      // A database this run could not even ask to delete: `deleteDatabase` threw, or no
+      // `indexedDB` was reachable. Its data may still be on the device, so the run names it
+      // and never lets it count as erased (Shrike 2080).
+      unrequested = [];
 
     function report() {
-      var out = { requested: idb.slice(), deleted: [], blocked: [], errored: [], unmeasured: [], settled: pending === 0 };
+      var out = { requested: idb.slice(), deleted: [], blocked: [], errored: [], unmeasured: [], unrequested: unrequested.slice(), settled: pending === 0 };
       idb.forEach(function (n) {
         var st = outcome[n];
         if (st === 'deleted') out.deleted.push(n);
@@ -17969,7 +17988,10 @@ const { CpapRender } = __require('cpapdex-render.js');
         try {
           req = db.deleteDatabase(name);
         } catch {
-          return; // the request was never made, so the name is not in `requested` either
+          // The request was never made, so the name is not in `requested`. It is not erased either.
+          unrequested.push(name);
+          outcome[name] = 'request-threw';
+          return;
         }
         idb.push(name);
         if (!req || typeof req !== 'object') {
@@ -17995,6 +18017,11 @@ const { CpapRender } = __require('cpapdex-render.js');
           outcome[name] = 'unobservable';
           pending--;
         }
+      });
+    } else {
+      _idbs().forEach(function (name) {
+        unrequested.push(name);
+        outcome[name] = 'no-indexeddb';
       });
     }
     return { removed: removed, idb: idb, idbOutcome: outcome, idbReport: report, whenSettled: whenSettled };
@@ -18036,7 +18063,9 @@ const { CpapRender } = __require('cpapdex-render.js');
       // NOT deleted, and the old control said "Erased" over that state and then reloaded.
       var res = eraseAll();
       var done = function (rep) {
-        var left = rep.blocked.concat(rep.errored).concat(rep.unmeasured);
+        var held = rep.blocked.concat(rep.unmeasured),
+          failed = rep.errored.concat(rep.unrequested || []),
+          left = held.concat(failed);
         if (left.length === 0) {
           try {
             btn.textContent = 'Erased — reloading…';
@@ -18051,14 +18080,13 @@ const { CpapRender } = __require('cpapdex-render.js');
           btn.textContent = 'Erase all data on this device';
           note.textContent =
             'This device no longer holds your profile, your saved readings or your settings. ' +
-            left.length +
-            ' database(s) stayed: ' +
-            left.join(', ') +
-            '. Another tab holds them open. Close every other Tepna tab, then press the button again. The page did not reload, because the erase is not complete.';
+            (held.length ? held.length + ' database(s) stayed: ' + held.join(', ') + '. Another tab holds them open. Close every other Tepna tab, then press the button again. ' : '') +
+            (failed.length ? failed.length + ' database(s) could not be deleted: ' + failed.join(', ') + '. The browser refused or failed the delete. ' : '') +
+            'The page did not reload, because the erase is not complete.';
         } catch {}
       };
       if (res && typeof res.whenSettled === 'function') res.whenSettled(done, SETTLE_MS);
-      else done({ requested: [], deleted: [], blocked: [], errored: [], unmeasured: [], settled: true });
+      else done({ requested: [], deleted: [], blocked: [], errored: [], unmeasured: [], unrequested: _idbs(), settled: true });
     });
 
     wrap.appendChild(note);
