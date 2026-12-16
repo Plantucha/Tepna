@@ -272,7 +272,9 @@ const runsOf = (p, stream) => readRunsSidecar(p, stream, {}).runsText;
    read the held feet, and both bars then compared the held mask against itself (Shrike report 1045
    S1). The raw leg opts out explicitly. The readers are injectable only so the selftest can read the
    options this call site passes, which no fixture-free leg could otherwise pin. */
-export function pairNight(dir, { ecgTimes = ecgRpeakTimes, footTimes = ppgFootTimes } = {}) {
+// The default reader is a wrapper that CALLS ecgRpeakTimes, so the PAT ECG-axis census in
+// tests/dex-tests.js still counts this file as a caller and reads its pinned axis at the call site.
+export function pairNight(dir, { ecgTimes = (text, o) => ecgRpeakTimes(text, o), footTimes = ppgFootTimes } = {}) {
   const ecgs = biggest(dir, ECG_RE, CANDIDATES);
   const rings = biggest(dir, RING_RE, CANDIDATES);
   if (!ecgs.length || !rings.length) return null;
