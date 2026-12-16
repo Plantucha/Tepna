@@ -46480,7 +46480,8 @@
       );
       var guarded = /left\.length === 0[\s\S]*?location\.reload/.test(click) && !/'Erased[\s\S]{0,200}location\.reload/.test(click.replace(/left\.length === 0[\s\S]*/, ''));
       T.ok('the handler reloads only where nothing is left over', guarded, guarded ? 'every reload sits inside the `left.length === 0` branch' : 'A RELOAD SITS OUTSIDE THE ALL-CLEAR BRANCH');
-      var speaks = /left\.join\(/.test(click) && /press the button again/.test(click);
+      // MSX-19 · the message joins the held and the failed databases apart, so each part names its own cause.
+      var speaks = /\b(left|held|failed)\.join\(/.test(click) && /press the button again/.test(click);
       T.ok(
         'the handler names the databases that stayed, so a blocked erase is visible',
         speaks,
@@ -172727,7 +172728,9 @@
           T.ok('2059 A4 · the AHI note names the span the event lane scored', /\/ 6\.50 h the event lane scored/.test(tab));
           T.ok('2059 A3 · the leak note names the mask-on span of the leak lane', /&gt;24 L\/min \(ResMed validity\) over 7\.0 h mask-on/.test(tab));
           var bare = F.cpapFullMetricsTable({ t0Ms: 0, nSessions: 1, metrics: { residualAHI: 2, largeLeakPct: 1.2 }, sessions: [{ t0Ms: 0, metrics: {} }] });
-          T.ok('2059 · with no span the two notes say so', /scored span unstated/.test(bare) && /span unmeasured/.test(bare));
+          T.ok('2059 · with no span the two notes say so', /scored span unstated/.test(bare) && /&gt;24 L\/min \(ResMed validity\) · span unstated/.test(bare));
+          var why = F.cpapFullMetricsTable({ t0Ms: 0, nSessions: 1, metrics: { largeLeakPct: 1.2, leakMaskOnHoursReason: 'leak-cadence-unstated' }, sessions: [{ t0Ms: 0, metrics: {} }] });
+          T.ok('2059 A3 · a span the node refused carries its reason', /span unmeasured: leak-cadence-unstated/.test(why));
         }
       }
     );

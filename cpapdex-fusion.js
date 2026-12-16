@@ -645,7 +645,12 @@
     r('medianLeak', 'Median Leak', _fmt(nm.medianLeak, 1), 'L/min', '<24', _sev(12, 24, nm.medianLeak, true), 'P50 mask leak (L/s→L/min)');
     r('p95Leak', '95th-%ile Leak', _fmt(nm.p95Leak, 1), 'L/min', '<24', _sev(18, 24, nm.p95Leak, true), 'P95 mask leak');
     /* Shrike 2059 A3 · the share divides leak cells, so the note names the span they cover. */
-    var _leakSpan = nm.leakMaskOnHours != null && isFinite(nm.leakMaskOnHours) ? ' over ' + _fmt(nm.leakMaskOnHours, 1) + ' h mask-on' : ' · span unmeasured';
+    var _leakSpan =
+      nm.leakMaskOnHours != null && isFinite(nm.leakMaskOnHours)
+        ? ' over ' + _fmt(nm.leakMaskOnHours, 1) + ' h mask-on'
+        : nm.leakMaskOnHoursReason
+          ? ' · span unmeasured: ' + _fmt(nm.leakMaskOnHoursReason)
+          : ' · span unstated';
     r('largeLeakPct', 'Large Leak %', _fmt(nm.largeLeakPct, 2), '%', '<5', _sev(2, 5, nm.largeLeakPct, true), '% of the leak lane >24 L/min (ResMed validity)' + _leakSpan);
     r('leakCV', 'Leak CV', _fmt(nm.leakCV, 1), '%', '—', '', 'Seal stability (SD/mean)');
 
