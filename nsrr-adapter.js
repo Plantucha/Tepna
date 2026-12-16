@@ -58,8 +58,18 @@
      else here, so `oxstat` covers `OX stat` / `Ox Status` / `OXSTAT` and cannot collide with `sao2`. */
   var OXSTAT_LABELS = ['oxstat', 'oxstatus', 'oximetrystatus', 'oximeterstatus'];
 
+  /* Two passes. An EXACT match of the normalised label wins first; the substring match is the
+     fallback. A substring pass alone took the first label that HOLDS a name: the MESA files store
+     `Pres` (the 32 Hz pressure) before `HR`, and `pres` holds `pr`, so the pressure read as the
+     pulse (Kestrel, board #16279). */
   function findSignal(signals, names) {
     var keys = Object.keys(signals);
+    var norm = names.map(function (n) {
+      return n.replace(/[^a-z0-9]/g, '');
+    });
+    for (var e = 0; e < keys.length; e++) {
+      if (norm.indexOf(keys[e].toLowerCase().replace(/[^a-z0-9]/g, '')) >= 0) return keys[e];
+    }
     for (var i = 0; i < keys.length; i++) {
       var lk = keys[i].toLowerCase().replace(/[^a-z0-9]/g, '');
       for (var j = 0; j < names.length; j++) {

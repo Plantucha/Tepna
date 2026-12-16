@@ -140065,6 +140065,12 @@
       T.eq('findSignal · "SaO2 (%)" normalizes to sao2 and matches', N.findSignal({ 'SaO2 (%)': {} }, N.SPO2_LABELS), 'SaO2 (%)');
       T.eq('findSignal · no oximetry channel ⇒ null', N.findSignal({ EEG: {}, ECG: {} }, N.SPO2_LABELS), null);
       T.eq('findSignal · pulse channel matched by HR labels', N.findSignal({ EEG: {}, SpO2: {}, Pulse: {} }, ['pulse', 'heart rate', 'hr', 'pr']), 'Pulse');
+      /* Board #16279 — the MESA files store `Pres` (the 32 Hz pressure) before `HR`. `pres` holds `pr`,
+         so a substring pass alone took the pressure as the pulse. An exact label match wins first. */
+      T.eq('findSignal · MESA order: `HR` wins over the earlier `Pres`', N.findSignal({ Pres: {}, Flow: {}, HR: {}, SpO2: {} }, ['pulse', 'heart rate', 'hr', 'pr']), 'HR');
+      T.eq('findSignal · an exact match ignores case and punctuation (`H.R.`)', N.findSignal({ Pres: {}, 'H.R.': {} }, ['pulse', 'heart rate', 'hr', 'pr']), 'H.R.');
+      T.eq('findSignal control · with no exact label, the substring match still answers', N.findSignal({ EEG: {}, 'Pulse Rate': {} }, ['pulse', 'heart rate', 'hr', 'pr']), 'Pulse Rate');
+      T.eq('findSignal control · MESA order still picks SpO2 for the oximetry list', N.findSignal({ Pres: {}, Flow: {}, HR: {}, SpO2: {} }, N.SPO2_LABELS), 'SpO2');
 
       /* ── 1 Hz resample: a DROPOUT IS NULL, never the last reading and never a default ──────────
          ⚠️ THIS BLOCK PREVIOUSLY ASSERTED THE OPPOSITE, and that is why the defect survived. It
