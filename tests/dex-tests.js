@@ -171579,6 +171579,101 @@
     /* API sweep, 2026-12-13 — oxydex-dsp.js computeMotionSleep. A row whose motion was never read is
        neither still nor moving: sleepEff and the WASO window test divide by the READ rows, the
        denominator computeStats.motionPct already uses. */
+    /* ∅ Shrike 2309 A2 — readFile's JSON arm resolved null with no entry in `_csvParseErrors`.
+       Alone in a drop the generic "no valid data" alert still spoke; beside a file that loaded, the
+       banner said nothing about this one. The group runs the REAL readFile, cut from the source, on a
+       stub FileReader that fires onload at once and a stub Promise that records the value. */
+    group('∅ OxyDex readFile — a JSON file that does not load is named in the parse errors', 'oxydex-dsp · readFile · json · refusal', function (T) {
+      var src = (env.sources && env.sources['oxydex-dsp.js']) || '';
+      var a = src.indexOf('function readFile(file) {');
+      var b = src.indexOf('\n  function _pulseOrNull', a);
+      T.ok('readFile is cut from oxydex-dsp.js (this group must not read as a pass without it)', a >= 0 && b > a, a + '/' + b);
+      if (!(a >= 0 && b > a)) return;
+      var _oe = env.OxyDex || env.OxyDSP || env.OXYDSP;
+      var OE = (_oe && _oe._bare) || _oe;
+      var realJSONL = OE && typeof OE.parseJSONL === 'function' ? OE.parseJSONL : null;
+      T.ok('the real parseJSONL is co-loaded', !!realJSONL, realJSONL ? 'OxyDex._bare.parseJSONL' : 'not loaded');
+      var make = new Function(
+        'window',
+        'FileReader',
+        'Promise',
+        'escHTML',
+        'isO2RingBin',
+        '_o2BinAnchor',
+        'decodeO2RingBinToCSV',
+        'parseCSV',
+        'processNight',
+        'parseRingClockLog',
+        'parseJSONL',
+        'oxyLoadOwnExport',
+        '_o2SplitSessions',
+        'console',
+        src.slice(a, b) + '\nreturn readFile;'
+      );
+      function run(name, text, own) {
+        var win = {};
+        var got = { called: false, value: undefined };
+        function FR() {}
+        FR.prototype.readAsArrayBuffer = function () {
+          this.onload({ target: { result: new TextEncoder().encode(text).buffer } });
+        };
+        function P(ex) {
+          ex(function (v) {
+            got.called = true;
+            got.value = v;
+          });
+        }
+        var no = function () {
+          throw new Error('not on this path');
+        };
+        var rf = make(
+          win,
+          FR,
+          P,
+          function (x) {
+            return '[' + x + ']';
+          },
+          function () {
+            return false;
+          },
+          no,
+          no,
+          no,
+          no,
+          no,
+          realJSONL ||
+            function () {
+              return [];
+            },
+          own ||
+            function () {
+              return { ok: true, nights: [{ date: 'own' }] };
+            },
+          no,
+          { warn: function () {}, log: function () {}, error: function () {} }
+        );
+        rf({ name: name });
+        return { got: got, errs: win._csvParseErrors || [] };
+      }
+      var bad = run('broken.json', '{"date": "2026-06-10", ');
+      T.ok('malformed JSON resolves null', bad.got.called && bad.got.value === null, JSON.stringify(bad.got));
+      T.eq('…and leaves exactly one parse error', bad.errs.length, 1);
+      T.ok('…which names the file, escaped', String(bad.errs[0]).indexOf('[broken.json]: ') === 0, String(bad.errs[0]));
+      T.ok('…and says the text does not parse', /does not parse/.test(String(bad.errs[0])), String(bad.errs[0]));
+      var none = run('other.json', '{"kind": "not a night"}');
+      T.ok('JSON with no date resolves null', none.got.called && none.got.value === null, JSON.stringify(none.got));
+      T.eq('…and leaves exactly one parse error', none.errs.length, 1);
+      T.ok('…which names the file and says no night is in it', /^\[other\.json\]: \[JSON with no night in it/.test(String(none.errs[0])), String(none.errs[0]));
+      T.ok('…and does not claim a parse failure', !/does not parse/.test(String(none.errs[0])), String(none.errs[0]));
+      // CONTROLS: the arms that load stay silent, so the legs above pin the refusal and not "always push".
+      var one = run('night.json', '{"date": "2026-06-10", "meanSpo2": 95}');
+      T.ok('CONTROL a single night object resolves that night', one.got.value && one.got.value.length === 1 && one.got.value[0].date === '2026-06-10', JSON.stringify(one.got.value));
+      T.eq('CONTROL …and leaves no parse error', one.errs.length, 0);
+      var own = run('own.json', '{"schema": {"name": "ganglior.node-export"}}');
+      T.ok('CONTROL an own export routes to oxyLoadOwnExport', own.got.value && own.got.value[0] && own.got.value[0].date === 'own', JSON.stringify(own.got.value));
+      T.eq('CONTROL …and leaves no parse error', own.errs.length, 0);
+    });
+
     group('OxyDex sleep efficiency · an unread motion row is not a wake row', 'oxydex-dsp · motion-sleep · sleep-eff · absence', function (T) {
       var B = env.OxyDex && env.OxyDex._bare;
       if (!B || typeof B.computeMotionSleep !== 'function') {

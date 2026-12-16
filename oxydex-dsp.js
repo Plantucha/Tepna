@@ -795,6 +795,10 @@
               return;
             }
             // Try single JSON object
+            /* ∅ NAME THE REFUSAL. This arm resolved null with no entry, so in a drop where another
+               file loaded, the banner listed no word about this one. The reason separates text that
+               does not parse from JSON that parses but holds no night. */
+            var _jsonWhy = 'JSON with no night in it \u2014 no date field and no OxyDex export envelope, so it was not loaded.';
             try {
               var single = JSON.parse(text);
               if (single && single.date) {
@@ -802,8 +806,10 @@
                 return;
               }
             } catch (e2) {
-              console.warn('[O2Ring] suppressed error:', e2);
+              _jsonWhy = 'starts like JSON but does not parse (' + String((e2 && e2.message) || e2) + '), so it was not loaded.';
             }
+            if (!window._csvParseErrors) window._csvParseErrors = [];
+            window._csvParseErrors.push((file && file.name ? escHTML(file.name) + ': ' : '') + escHTML(_jsonWhy));
             resolve(null);
             return;
           }
