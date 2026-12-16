@@ -143,6 +143,13 @@ class Inputs(NamedTuple):
     sidecars: list[Sidecar]
     files: list[FileStat]
     watchdog: list[str]
+    # Each input the box could not read, as (input, reason). An input here reads as empty above, so
+    # every check that needs it becomes NOT_RUN in `run` and never judges the empty stand-in (§∅).
+    unread: tuple[tuple[str, str], ...] = ()
+
+
+class Unread(Exception):
+    """A box input that exists in principle but did not read. The message is the reason."""
 
 
 # ═══ Labels and scrubbing ═══════════════════════════════════════════════════════════════════════════
@@ -263,8 +270,15 @@ def read_journal(
     ]
     for unit in units:
         argv += ["-u", unit]
-    done = runner(argv, capture_output=True, text=True, timeout=120)
-    return parse_journal(done.stdout or "")
+    try:
+        done = runner(argv, capture_output=True, text=True, timeout=120)
+    except (OSError, subprocess.TimeoutExpired) as e:
+        raise Unread(f"journalctl did not run ({type(e).__name__})") from None
+    if done.returncode != 0:
+        raise Unread(f"journalctl exited {done.returncode}")
+    if done.stdout is None:
+        raise Unread("journalctl returned no output stream")
+    return parse_journal(done.stdout)
 
 
 def night_folders(root: str, night: str) -> list[str]:
@@ -328,17 +342,22 @@ def read_file_stats(paths: Sequence[str], devices: Sequence[Device]) -> list[Fil
 
 
 def read_watchdog(root: str) -> list[str]:
-    """The watchdog log, or no lines when the box never wrote one. An absent log is not a restart."""
+    """The watchdog log, or no lines when the box never wrote one. An absent log is not a restart.
+
+    Only an ABSENT log means that: a log the box wrote and this run cannot read is an `Unread`, so
+    check 7 never reports "no restart" over lines it never saw."""
     try:
         with open(os.path.join(root, "captures", "watchdog.log"), encoding="utf-8") as fh:
             return fh.read().splitlines()
-    except OSError:
+    except FileNotFoundError:
         return []
+    except (OSError, UnicodeDecodeError) as e:
+        raise Unread(f"the watchdog log did not read ({type(e).__name__})") from None
 
 
-def read_config(path: str) -> dict | None:
-    """The capture config, for the device roster. `None` when it cannot be read or parsed — the report
-    then names no device rather than guessing one.
+def read_config(path: str) -> dict:
+    """The capture config, for the device roster. An `Unread` when it cannot be read, parsed or is no
+    mapping: an empty roster would let three checks claim the config names no device.
 
     `yaml` is imported HERE and not at module scope on purpose: `--sample-json` is the corpus-free
     emission the adoption gate runs in the Node lane, where nothing installs requirements.txt. A
@@ -348,15 +367,26 @@ def read_config(path: str) -> dict | None:
     try:
         with open(path, encoding="utf-8") as fh:
             loaded = yaml.safe_load(fh)
-    except (OSError, yaml.YAMLError):
-        return None
-    return loaded if isinstance(loaded, dict) else None
+    except (OSError, UnicodeDecodeError, yaml.YAMLError) as e:
+        raise Unread(f"the config did not read ({type(e).__name__})") from None
+    if not isinstance(loaded, dict):
+        raise Unread(f"the config holds a {type(loaded).__name__}, not a mapping")
+    return loaded
 
 
 def collect(night: str, root: str = DEFAULT_ROOT, config: str = DEFAULT_CONFIG, **kw: Any) -> Inputs:
     """Read the box once, into the one structure the nine checks consume."""
     t0, t1 = night_window(night)
-    devices = devices_from_config(read_config(config))
+    unread: list[tuple[str, str]] = []
+
+    def attempt(name: str, read: Callable[[], Any], empty: Any) -> Any:
+        try:
+            return read()
+        except Unread as e:
+            unread.append((name, str(e)))
+            return empty
+
+    devices = devices_from_config(attempt("config", lambda: read_config(config), None))
     folders = night_folders(root, night)
     streams = [
         p
@@ -368,11 +398,12 @@ def collect(night: str, root: str = DEFAULT_ROOT, config: str = DEFAULT_CONFIG, 
         t0=t0,
         t1=t1,
         devices=devices,
-        capture=read_journal(t0, t1, ["tepna-capture"], **kw),
-        system=read_journal(t0, t1, (), **kw),
+        capture=attempt("capture journal", lambda: read_journal(t0, t1, ["tepna-capture"], **kw), []),
+        system=attempt("system journal", lambda: read_journal(t0, t1, (), **kw), []),
         sidecars=read_sidecars(night_files(folders, "*_RADIOCLOCK.csv", t0, t1), devices),
         files=read_file_stats(streams, devices),
-        watchdog=read_watchdog(root),
+        watchdog=attempt("watchdog log", lambda: read_watchdog(root), []),
+        unread=tuple(unread),
     )
 
 
@@ -787,10 +818,34 @@ TITLES = (
 )
 
 
+# The box inputs each check judges, in brief order. A check whose input is unread becomes NOT_RUN.
+NEEDS = (
+    ("config",),
+    (),
+    ("capture journal", "system journal"),
+    ("capture journal",),
+    ("capture journal",),
+    (),
+    ("watchdog log", "capture journal", "config"),
+    ("system journal",),
+    ("capture journal", "config"),
+)
+
+
+def not_run_over_unread(check: Check, needs: Sequence[str], unread: Sequence[tuple[str, str]]) -> Check:
+    """The check as it ran, or a NOT_RUN naming each input it needs that the box did not read."""
+    missed = [f"the {name} did not read: {why}" for name, why in unread if name in needs]
+    if not missed:
+        return check
+    v, _ = check
+    reason = "; ".join(missed)
+    return _verdict(v["gate"], "NOT_RUN", 0, 0, v["criterion"], None, reason), [f"- not run: {reason}"]
+
+
 def run(inputs: Inputs) -> list[Check]:
     """The nine checks over one night's input, in brief order."""
     hours = window_hours(inputs.t0, inputs.t1)
-    return [
+    checks = [
         check_radioclock_census(inputs.sidecars, inputs.devices),
         check_radio_anchor_spread(inputs.sidecars),
         check_quiet_restart(inputs.capture, inputs.system),
@@ -801,6 +856,7 @@ def run(inputs: Inputs) -> list[Check]:
         check_update_restart(inputs.system),
         check_h10_connect_rate(inputs.capture, inputs.devices, hours),
     ]
+    return [not_run_over_unread(c, needs, inputs.unread) for c, needs in zip(checks, NEEDS, strict=True)]
 
 
 def report(inputs: Inputs, checks: Sequence[Check], at: str) -> str:
@@ -813,6 +869,10 @@ def report(inputs: Inputs, checks: Sequence[Check], at: str) -> str:
     ]
     out += [f"| {v['gate']} | {v['status']} |" for v, _ in checks]
     out.append("")
+    if inputs.unread:
+        out.append("Inputs the box did not read:")
+        out += [f"- {name}: {why}" for name, why in inputs.unread]
+        out.append("")
     for title, (v, lines) in zip(TITLES, checks):
         out.append(f"## {title} — {v['status']}\n")
         out += [scrub(x, inputs.devices) for x in lines]
