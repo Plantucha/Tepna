@@ -57,6 +57,7 @@ def test_seal_poller_refuses_on_a_bad_key_store_and_survives_a_failing_night(tmp
     root = tmp_path
     (root / "keys").mkdir()
     (root / "keys" / "seal-card.json").write_text("{broken")
+    (root / "keys" / capture.sealbox.PENDING_NAME).touch()  # a torn first run: the key loader completes it
     capture._STOP = asyncio.Event()
     with caplog.at_level("ERROR"):
         _run(capture.seal_poller({"seal": {"enabled": True}}, str(root)))

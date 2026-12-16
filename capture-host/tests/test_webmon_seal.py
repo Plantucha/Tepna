@@ -68,6 +68,7 @@ def test_endpoints_report_a_broken_key_store_instead_of_500ing_blind(tmp_path):
     kd = tmp_path / "keys"
     kd.mkdir()
     (kd / sealbox.CARD_STORE_NAME).write_text("{broken")
+    (kd / sealbox.PENDING_NAME).touch()  # a torn first run, so the STORE loader is the one that refuses
     app, cfg, st, *_ = _mk(tmp_path)
     cfg["seal"] = {"enabled": True}
     st["seal"] = {"armed": True, "box_id": "b"}

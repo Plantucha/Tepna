@@ -139,13 +139,18 @@ def test_a_first_run_cut_after_the_store_completes_and_keeps_that_store(tmp_path
     assert made and not made_store and again == rotated
 
 
-def test_a_present_but_broken_store_does_not_stop_the_first_key(tmp_path):
-    """The first run reads the store only when it is absent; a broken one refuses later, at its own loader."""
+def test_a_present_but_broken_store_stops_the_first_key_only_with_no_pending_marker(tmp_path):
+    """The key loader reads the store only when it is absent; a broken one refuses later, at its own
+    loader. A store with no key and no pending marker is a lost key (Shrike 1080 M2): it refuses."""
     kd = str(tmp_path / "keys")
     os.makedirs(kd)
     open(os.path.join(kd, sealbox.CARD_STORE_NAME), "w").write("{broken")
+    with pytest.raises(sealbox.SealBoxError, match="absent beside an existing card store"):
+        sealbox.load_or_create_signing_key(kd)
+    assert not os.path.exists(os.path.join(kd, sealbox.SIGNING_NAME))
+    open(os.path.join(kd, sealbox.PENDING_NAME), "w").close()
     _, made = sealbox.load_or_create_signing_key(kd)
-    assert made
+    assert made and not os.path.exists(os.path.join(kd, sealbox.PENDING_NAME))
     with pytest.raises(sealbox.SealBoxError, match="malformed"):
         sealbox.load_or_create_card_store(kd)
 
@@ -826,3 +831,33 @@ def test_a_store_saved_with_a_utf8_bom_still_loads(tmp_path):
     p.write_bytes(b"\xef\xbb\xbf" + p.read_bytes())
     again, created = sealbox.load_or_create_card_store(str(kd))
     assert again == store and created is False
+
+
+def test_a_lost_signing_key_beside_a_live_store_is_refused_and_a_torn_first_run_completes(tmp_path):
+    """Shrike 1080 M2. The first run puts the pending marker down before the store and lifts it after
+    the key. A crash between the two writes leaves store + marker, and the next call mints the key. A
+    key gone later, with no marker, is a loss: the call refuses and writes no new key."""
+    kd = str(tmp_path / "keys")
+    pend = os.path.join(kd, sealbox.PENDING_NAME)
+    key_path = os.path.join(kd, sealbox.SIGNING_NAME)
+    sealbox.load_or_create_card_store(kd)
+    assert os.path.exists(pend)  # a first store owes a key
+    _, made = sealbox.load_or_create_signing_key(kd)
+    assert made and not os.path.exists(pend)
+    pem = open(key_path, "rb").read()
+    os.unlink(key_path)
+    with pytest.raises(sealbox.SealBoxError, match="lost key is an operator action"):
+        sealbox.load_or_create_signing_key(kd)
+    assert not os.path.exists(key_path) and not os.path.exists(pend)
+    open(pend, "w").close()  # the torn first run: store and marker, no key
+    _, made = sealbox.load_or_create_signing_key(kd)
+    assert made and not os.path.exists(pend) and open(key_path, "rb").read() != pem
+    open(pend, "w").close()  # a crash after the key write leaves the marker behind
+    _, made = sealbox.load_or_create_signing_key(kd)
+    assert not made and not os.path.exists(pend)
+    assert sealbox.load_or_create_card_store(kd)[1] is False  # the store was never re-minted
+    kd2 = str(tmp_path / "torn-before-the-store")
+    os.makedirs(kd2)
+    open(os.path.join(kd2, sealbox.PENDING_NAME), "w").close()  # a crash after the marker, before the store
+    _, made = sealbox.load_or_create_signing_key(kd2)
+    assert made and sorted(os.listdir(kd2)) == [sealbox.CARD_STORE_NAME, sealbox.SIGNING_NAME]
