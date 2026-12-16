@@ -150,7 +150,7 @@ start() {
       _ "$PIDFILE" "$PY" "$CONFIG" >"$LOGFILE" 2>&1 </dev/null )
   # wait (≤15s) for the web port to come up
   for _ in $(seq 1 30); do
-    if ss -ltn 2>/dev/null | grep -q ":${WEB_PORT} " \
+    if ss -ltn 2>/dev/null | grep ":${WEB_PORT} " >/dev/null \
        || curl -fsS --max-time 2 -o /dev/null "http://127.0.0.1:${WEB_PORT}/" 2>/dev/null; then
       echo "Vigil is up (PID $(running || echo '?'))."
       announce

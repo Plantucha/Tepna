@@ -57,7 +57,7 @@ declaration_is_live() {
   # test to exercise its own reader, and that plant is not a declaration.
   block="$(sed -n '/^JOB_PROTECTION = {/,/^}/p' "$DECLARATIONS")"
   [ -n "$block" ] || return 0
-  printf '%s\n' "$block" | grep -q '"not-required"'
+  printf '%s\n' "$block" | grep '"not-required"' >/dev/null
 }
 
 if [ "${1:-}" = "--list" ]; then

@@ -104,7 +104,7 @@ jobs:
       # green local round and a red CI round on one diff. `shellcheck-gate.mjs` resolves `$SHELLCHECK`,
       # then capture-host's venv, then PATH, and it records the path and version in its verdict.
       - name: Install the pinned shellcheck wheel
-        run: pip install 'shellcheck-py>=0.11.0.1'
+        run: pip install 'shellcheck-py==0.11.0.1'
 
       - name: gate:subject
         if: ${{ !cancelled() }}
