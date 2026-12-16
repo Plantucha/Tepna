@@ -257,7 +257,11 @@ def read_journal(
     """The journal for the window, for the named units or for the whole system when none are named.
 
     `units` carries no default: a caller that drops it reads the WHOLE journal where it meant one
-    unit, and the two reads in `collect` differ by that argument alone."""
+    unit, and the two reads in `collect` differ by that argument alone.
+
+    ⚠️ A WINDOW WITH NO ROW IS AN `Unread`, never an empty night. `journalctl` prints `-- No entries --`
+    and exits 0 when it finds nothing, and the box logs every minute of a night. As a `[]` that answer
+    let check 9 PASS over zero connects and check 7 find no line against a restart."""
     argv = [
         "journalctl",
         "--no-pager",
@@ -278,7 +282,12 @@ def read_journal(
         raise Unread(f"journalctl exited {done.returncode}")
     if done.stdout is None:
         raise Unread("journalctl returned no output stream")
-    return parse_journal(done.stdout)
+    rows = parse_journal(done.stdout)
+    if not rows:
+        if "-- No entries --" in done.stdout:
+            raise Unread("journalctl found no entry in the window")
+        raise Unread("journalctl printed no stamped row")
+    return rows
 
 
 def night_folders(root: str, night: str) -> list[str]:
@@ -655,19 +664,36 @@ def check_rtc_push_time(capture: Sequence[Row]) -> Check:
 
 
 def check_coverage_census(files: Sequence[FileStat], devices: Sequence[Device]) -> Check:
-    """6 · Each worn device wrote stream files whose last write falls inside the window."""
+    """6 · Each worn device wrote stream files whose last write falls inside the window.
+
+    A FILE OF 0 BYTES WROTE NOTHING. It is excluded from the files the check counts, and the result
+    names it, because a PASS carries no reason. Every file empty is a FAIL: the files were read, and
+    they hold no sample."""
     lines = [
         f"- {f.label} `{scrub(os.path.basename(f.path), devices)}`: {f.size:,} B, last write {f.mtime:%m-%d %H:%M}"
+        + (" (empty)" if f.size == 0 else "")
         for f in files
     ]
-    status, why = ("PASS", None) if files else ("NOT_RUN", "no stream file written in the window")
+    written = [f for f in files if f.size > 0]
+    empty = [f for f in files if f.size == 0]
+    if not files:
+        status, why = "NOT_RUN", "no stream file written in the window"
+    elif written:
+        status, why = "PASS", None
+    else:
+        status, why = "FAIL", f"all {len(empty)} stream file(s) in the window hold 0 bytes"
     return _verdict(
         "nightcheck-coverage-census",
         status,
-        len(files),
+        len(written),
         len(files),
         {"name": "stream_files_written", "threshold": 1, "unit": "files", "direction": "gte"},
-        {"files": len(files), "devices": sorted({f.label for f in files})},
+        {
+            "files": len(written),
+            "devices": sorted({f.label for f in written}),
+            "empty_files": len(empty),
+            "empty_devices": sorted({f.label for f in empty}),
+        },
         why,
     ), lines or ["- no stream file written in the window"]
 

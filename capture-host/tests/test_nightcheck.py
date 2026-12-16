@@ -197,9 +197,27 @@ def test_the_journal_is_read_for_the_window_for_named_units_or_for_the_whole_sys
     assert runner.argv[-2:] == ["-u", "tepna-capture"]
     assert "2026-11-01 18:00:00" in runner.argv and "2026-11-02 07:30:00" in runner.argv
     assert runner.kw == {"capture_output": True, "text": True, "timeout": 120}
-    whole = FakeRun("")
-    assert nc.read_journal(T0, T1, (), runner=whole) == []
+    whole = FakeRun(ROW)
+    assert [m for _, m in nc.read_journal(T0, T1, (), runner=whole)] == ["x: hi"]
     assert "-u" not in whole.argv
+
+
+ROW = "2026-11-01T22:10:05.123456+01:00 vigil x: hi\n"
+
+
+@pytest.mark.parametrize(
+    "stdout, why",
+    [
+        ("-- No entries --\n", "journalctl found no entry in the window"),
+        ("", "journalctl printed no stamped row"),
+        ("a line with no stamp\n", "journalctl printed no stamped row"),
+    ],
+)
+def test_a_journal_window_with_no_row_is_unread_not_an_empty_night(stdout, why):
+    # Changed on purpose (Tern HXT-28): this pinned `[]`, and check 9 then gave PASS.
+    with pytest.raises(nc.Unread) as got:
+        nc.read_journal(T0, T1, ["tepna-capture"], runner=FakeRun(stdout))
+    assert str(got.value) == why
 
 
 class FailRun:
@@ -393,8 +411,19 @@ def test_collect_names_each_input_it_could_not_read_and_hands_the_checks_an_empt
 
 def test_collect_over_a_box_that_read_whole_names_no_unread_input(tmp_path):
     cfg = _touch(str(tmp_path / "config.yaml"), "devices: []\n")
-    got = nc.collect("2026-11-01", root=str(tmp_path / "srv"), config=cfg, runner=FakeRun(""))
+    got = nc.collect("2026-11-01", root=str(tmp_path / "srv"), config=cfg, runner=FakeRun(ROW))
     assert got.unread == () and got.watchdog == []
+
+
+def test_collect_over_an_empty_journal_names_both_journals_unread_and_the_checks_not_run(tmp_path):
+    cfg = _touch(str(tmp_path / "config.yaml"), "devices: []\n")
+    got = nc.collect("2026-11-01", root=str(tmp_path / "srv"), config=cfg, runner=FakeRun("-- No entries --\n"))
+    why = "journalctl found no entry in the window"
+    assert got.unread == (("capture journal", why), ("system journal", why))
+    assert got.capture == [] and got.system == []
+    status = {v["gate"]: (v["status"], v["reason"]) for v, _ in nc.run(got)}
+    assert status["nightcheck-h10-connect-rate"] == ("NOT_RUN", f"the capture journal did not read: {why}")
+    assert status["nightcheck-update-restart"] == ("NOT_RUN", f"the system journal did not read: {why}")
 
 
 def test_collect_reads_the_capture_journal_by_its_unit_and_the_system_journal_whole(tmp_path):
@@ -403,7 +432,7 @@ def test_collect_reads_the_capture_journal_by_its_unit_and_the_system_journal_wh
 
     def runner(argv, **kw):
         calls.append(list(argv))
-        return FakeRun("")
+        return FakeRun(ROW)
 
     cfg = _touch(str(tmp_path / "config.yaml"), "devices: []\n")
     got = nc.collect("2026-11-01", root=str(tmp_path / "srv"), config=cfg, runner=runner)
@@ -714,8 +743,47 @@ def test_check6_reports_each_streams_size_and_last_write_with_its_name_scrubbed(
         nc.FileStat("/srv/tepna/captures/x/ring_SPO2.dat", "ring", 1_200, at(5, 42)),
     ]
     v, lines = nc.check_coverage_census(files, DEVICES)
-    assert v["status"] == "PASS" and v["result"] == {"files": 2, "devices": ["H10", "ring"]}
+    assert v["status"] == "PASS"
+    assert v["result"] == {"files": 2, "devices": ["H10", "ring"], "empty_files": 0, "empty_devices": []}
+    assert v["population"] == {"checked": 2, "eligible": 2, "excluded": 0}
     assert lines[0] == "- H10 `Polar_H10_<serial>_ECG.txt`: 9,400,000 B, last write 11-02 05:44"
+    both_halves(v)
+
+
+def test_check6_excludes_a_stream_file_of_0_bytes_and_names_it_in_the_result():
+    files = [
+        nc.FileStat("/srv/tepna/captures/x/Polar_H10_ABCD1234_ECG.txt", "H10", 9_400_000, at(5, 44)),
+        nc.FileStat("/srv/tepna/captures/x/ring_SPO2.dat", "ring", 0, at(5, 42)),
+    ]
+    v, lines = nc.check_coverage_census(files, DEVICES)
+    assert v["status"] == "PASS" and v["reason"] is None
+    assert v["result"] == {"files": 1, "devices": ["H10"], "empty_files": 1, "empty_devices": ["ring"]}
+    assert v["population"] == {"checked": 1, "eligible": 2, "excluded": 1}
+    assert lines[1] == "- ring `ring_SPO2.dat`: 0 B, last write 11-02 05:42 (empty)"
+    both_halves(v)
+
+
+def test_check6_fails_when_every_stream_file_in_the_window_holds_0_bytes():
+    files = [
+        nc.FileStat("/srv/tepna/captures/x/Polar_H10_ABCD1234_ECG.txt", "H10", 0, at(5, 44)),
+        nc.FileStat("/srv/tepna/captures/x/ring_SPO2.dat", "ring", 0, at(5, 42)),
+    ]
+    v, lines = nc.check_coverage_census(files, DEVICES)
+    assert v["status"] == "FAIL" and v["reason"] == "all 2 stream file(s) in the window hold 0 bytes"
+    assert v["result"] == {"files": 0, "devices": [], "empty_files": 2, "empty_devices": ["H10", "ring"]}
+    assert v["population"] == {"checked": 0, "eligible": 2, "excluded": 2}
+    assert lines[0] == "- H10 `Polar_H10_<serial>_ECG.txt`: 0 B, last write 11-02 05:44 (empty)"
+    both_halves(v)
+
+
+def test_check6_counts_a_stream_file_of_exactly_1_byte_as_written():
+    # The boundary: only 0 bytes is empty. A cut at `> 1` would call a 1-byte file empty.
+    files = [nc.FileStat("/srv/tepna/captures/x/ring_SPO2.dat", "ring", 1, at(5, 42))]
+    v, lines = nc.check_coverage_census(files, DEVICES)
+    assert v["status"] == "PASS" and v["reason"] is None
+    assert v["result"] == {"files": 1, "devices": ["ring"], "empty_files": 0, "empty_devices": []}
+    assert v["population"] == {"checked": 1, "eligible": 1, "excluded": 0}
+    assert lines == ["- ring `ring_SPO2.dat`: 1 B, last write 11-02 05:42"]
     both_halves(v)
 
 
