@@ -685,7 +685,8 @@ def test_WXT13_the_default_name_carries_the_start_anchor_and_an_unanchored_out_i
     assert r2p.main([rec]) == 0
     rep = json.loads(capsys.readouterr().out)
     assert rep["session_anchor"] is not None
-    assert writers.file_stamp(os.path.basename(rep["out"])) == rep["session_anchor"]
+    assert f"_{rep['session_anchor']}_ACC.txt" in os.path.basename(rep["out"])
+    assert rep["session_anchor"] == rep["first_row"][:19].replace("-", "").replace(":", "").replace("T", "")
     assert not any("carries no" in w for w in rep["warnings"])
     assert r2p.main([rec, "-o", str(tmp_path / "plain.txt")]) == 0
     rep = json.loads(capsys.readouterr().out)
@@ -701,3 +702,38 @@ def test_WXT13_the_report_says_the_host_column_was_never_measured_and_what_a_sta
     assert rep["stamp_source"] == "sample device stamp"
     assert "shared by every beat" in r2p.stamp_source(pmd.MEAS_NAME[pmd.PPI])
     assert r2p.stamp_source(pmd.MEAS_NAME[pmd.ACC]) == "sample device stamp"
+
+
+def test_WXT13_the_help_names_the_tool_and_every_option(capsys):
+    with pytest.raises(SystemExit):
+        r2p.main(["--help"])
+    text = " ".join(capsys.readouterr().out.split())
+    for part in (
+        "Polar .REC (device flash) -> Polar Sensor Logger text",
+        "write PSL text here (default: alongside, .txt)",
+        "minutes to ADD to the device's UTC stamps",
+        "correct only if the consumer expects UTC",
+        "also write a decode report here",
+    ):
+        assert part in text, part
+
+
+def test_WXT13_the_offset_reaches_the_rows_and_the_report_names_the_stream(tmp_path, capsys):
+    rec = _write(tmp_path, _build(nframes=1))
+    assert r2p.main([rec, "-o", str(tmp_path / "u.txt")]) == 0
+    utc = json.loads(capsys.readouterr().out)
+    assert r2p.main([rec, "-o", str(tmp_path / "l.txt"), "--tz-offset-min", "-240"]) == 0
+    printed = capsys.readouterr().out
+    assert printed.startswith('{\n  "file": '), "the report is indented by two spaces"
+    loc = json.loads(printed)
+    assert utc["meas"] == loc["meas"] == "acc"
+    shift = _dt.datetime.fromisoformat(utc["first_row"]) - _dt.datetime.fromisoformat(loc["first_row"])
+    assert shift == _dt.timedelta(hours=4)
+    assert loc["delivered_fs"] is not None and 0 < loc["span_sec"] < 1
+
+
+def test_WXT13_the_report_takes_the_stamp_source_from_the_decoded_stream(tmp_path, capsys, monkeypatch):
+    ppi = {"file": "P.REC", "header": {}, "n_frames": 0, "rows": [], "warnings": [], "meas": pmd.MEAS_NAME[pmd.PPI]}
+    monkeypatch.setattr(r2p, "convert", lambda path, tz: ppi)
+    assert r2p.main([str(tmp_path / "P.REC")]) == 1
+    assert "shared by every beat" in json.loads(capsys.readouterr().out)["stamp_source"]

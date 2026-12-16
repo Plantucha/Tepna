@@ -39,7 +39,6 @@ import os
 import struct
 
 import polar_pmd as pmd
-import writers
 
 POLAR_EPOCH = _dt.datetime(2000, 1, 1)
 HDR_STAMP_AT, HDR_STAMP_LEN, TLV_AT = 0x11, 19, 0x26
@@ -293,7 +292,10 @@ def main(argv=None) -> int:
     res = convert(a.rec, a.tz_offset_min)
     dest = a.out or default_dest(a.rec, res)
     n = write_psl(res, dest) if res["rows"] else 0
-    anchor = writers.file_stamp(os.path.basename(dest)) if n else None
+    # The first written row's stamp, looked for in the name. Compared as text, not parsed again: the
+    # report says whether THIS name carries THIS start, which is what the night tree keys on.
+    first = res["rows"][0][0].strftime("%Y%m%d%H%M%S") if n else None
+    anchor = first if first and f"_{first}_" in os.path.basename(dest) else None
     if n and anchor is None:
         res["warnings"].append(
             f"{os.path.basename(dest)} carries no _YYYYMMDDHHMMSS_<TAG> start stamp, so the night tree cannot place it"
@@ -320,7 +322,7 @@ def main(argv=None) -> int:
         span = (res["rows"][-1][0] - res["rows"][0][0]).total_seconds()
         report["span_sec"] = round(span, 2)
         report["delivered_fs"] = round((n - 1) / span, 2) if span > 0 else None
-    text = json.dumps(report, indent=2, default=str)
+    text = json.dumps(report, indent=2)
     if a.json_path:
         with open(a.json_path, "w") as fh:
             fh.write(text + "\n")

@@ -136,7 +136,7 @@ def read_span_file(fh):
     negative count (EDF's `-1`, "still recording") states no body, so no body is required of it."""
     raw = fh.read(_MAIN)
     n_records, record_duration = read_span(raw)
-    ns = int(_fld(raw, 252, 4))
+    ns = int(raw[252:_MAIN])  # the last field of the main header, so the slice ends at the header's end
     hdr_bytes = int(_fld(raw, 184, 8))
     if ns < 1 or hdr_bytes != _MAIN + ns * _SIGHDR:
         raise ValueError(f"header-bytes {hdr_bytes} != 256 + {ns}×256")
