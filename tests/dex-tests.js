@@ -46480,7 +46480,8 @@
       );
       var guarded = /left\.length === 0[\s\S]*?location\.reload/.test(click) && !/'Erased[\s\S]{0,200}location\.reload/.test(click.replace(/left\.length === 0[\s\S]*/, ''));
       T.ok('the handler reloads only where nothing is left over', guarded, guarded ? 'every reload sits inside the `left.length === 0` branch' : 'A RELOAD SITS OUTSIDE THE ALL-CLEAR BRANCH');
-      var speaks = /left\.join\(/.test(click) && /press the button again/.test(click);
+      // MSX-19 · the message joins the held and the failed databases apart, so each part names its own cause.
+      var speaks = /\b(left|held|failed)\.join\(/.test(click) && /press the button again/.test(click);
       T.ok(
         'the handler names the databases that stayed, so a blocked erase is visible',
         speaks,
@@ -172623,6 +172624,116 @@
       var ci = EX.bootstrapDeltaCI(v).ci;
       T.eq('F130 · every one of the 1000 resamples counts at the reaching length', JSON.stringify(ci), JSON.stringify([-3.65, 3.74]));
     });
+
+    group(
+      'MSX-19 — an erase, an episode count, an agreement and a dissent name what they never examined',
+      'dex-forget · glucodex-dsp · integrator-dsp · consensus · cpapdex-fusion · absence',
+      function (T) {
+        var src = env.sources || {};
+        /* Shrike 2080 · a database the run could not ask to delete is never counted as erased. */
+        var DF = null;
+        try {
+          var mf = { exports: {} };
+          new Function('module', src['dex-forget.js'])(mf);
+          DF = mf.exports;
+        } catch (_e) {}
+        T.ok('2080 · dex-forget.js builds in this lane', !!(DF && typeof DF.eraseAll === 'function'));
+        if (DF && typeof DF.eraseAll === 'function') {
+          var ls = {
+            getItem: function () {
+              return null;
+            },
+            removeItem: function () {}
+          };
+          var first = null;
+          var thr = DF.eraseAll({
+            localStorage: ls,
+            indexedDB: {
+              deleteDatabase: function (n) {
+                if (first == null) {
+                  first = n;
+                  throw new Error('SecurityError');
+                }
+                return { onsuccess: null, onerror: null, onblocked: null };
+              }
+            }
+          });
+          var tr = thr.idbReport();
+          T.eq('2080 · a delete that throws names its database as unrequested', tr.unrequested, [first]);
+          T.eq('2080 · …with its own reason', thr.idbOutcome[first], 'request-threw');
+          var none = DF.eraseAll({ localStorage: ls, indexedDB: null });
+          var nr = none.idbReport();
+          T.ok(
+            '2080 · no indexedDB names every database as unrequested',
+            nr.unrequested.length === tr.requested.length + tr.unrequested.length && nr.unrequested.length >= DF.IDB_DBS.length && nr.requested.length === 0,
+            JSON.stringify(nr)
+          );
+          T.eq('2080 · …with the reason no-indexeddb', none.idbOutcome[DF.IDB_DBS[0]], 'no-indexeddb');
+          var click = src['dex-forget.js'].slice(src['dex-forget.js'].indexOf('var done = function (rep)'));
+          T.ok(
+            '2080 · the button counts an unrequested database as left, so it never says Erased over it',
+            /failed = rep\.errored\.concat\(rep\.unrequested/.test(click) && /left = held\.concat\(failed\)/.test(click)
+          );
+        }
+        /* Shrike 2186 A5 · a record with no analysable cell has no episode count. */
+        var G = env.GLUDSP || (env.GlucoDex && env.GlucoDex._bare) || env.GlucoDex;
+        if (!G || typeof G._glucoseEpisodes !== 'function') T.ok('2186 · GlucoDex exposes _glucoseEpisodes', false);
+        else {
+          var FLAG = { OK: 0, WARMUP: 1, GAP: 2, COMPRESSION: 3, GAP_LONG: 4, BELOW: 5, ABOVE: 6 };
+          var grid = function (f, v) {
+            var c = { cadence: 5, N: 6, FLAG: FLAG, gF: [], gV: [], gT: [] };
+            for (var i = 0; i < 6; i++) {
+              c.gF.push(f);
+              c.gV.push(v);
+              c.gT.push(i * 300000);
+            }
+            return c;
+          };
+          var gap = G._glucoseEpisodes(grid(FLAG.GAP_LONG, null), G._EPISODE_DEFS.hypoEpisodes);
+          T.eq('2186 · a fully gapped record gives a null count with a reason', [gap.n, gap.totalMin, gap.reason], [null, null, 'no-analysable-cell']);
+          var ok = G._glucoseEpisodes(grid(FLAG.OK, 120), G._EPISODE_DEFS.hypoEpisodes);
+          T.eq('2186 · CONTROL · an in-range record still counts 0 episodes', [ok.n, ok.reason], [0, null]);
+        }
+        /* Shrike 2224 A2 · sources whose epochs never meet compared nothing, so they do not agree. */
+        var I = env.IntegratorDSP;
+        if (!I || typeof I.hrAgreement !== 'function') T.ok('2224 · IntegratorDSP.hrAgreement is exported', false);
+        else {
+          var mk = function (node, t0) {
+            return {
+              node: node,
+              epochs: [
+                { tMs: t0, hr: 50 },
+                { tMs: t0 + 300000, hr: 50 }
+              ]
+            };
+          };
+          var apart = I.hrAgreement([mk('PpgDex', 0), mk('ECGDex', 3600000)]);
+          T.eq('2224 · zero compared epochs is not ok, and names why', [apart.ok, apart.compared, apart.reason], [false, 0, 'no-compared-epoch']);
+          var met = I.hrAgreement([mk('PpgDex', 0), mk('ECGDex', 3000)]);
+          T.eq('2224 · CONTROL · overlapping epochs stay ok', [met.ok, met.compared, met.reason], [true, 2, null]);
+        }
+        /* Shrike 2090 · an unsigned channel took no part, so it is not a dissenter. */
+        var CD = env.ConsensusDissent;
+        if (!CD || typeof CD.stampOf !== 'function') T.ok('2090 · ConsensusDissent.stampOf is loaded', false);
+        else {
+          T.eq('2090 · the browser stamp names only the signed minority', CD.stampOf([1, 1, null, -1], 1, null).dissenters, [3]);
+          if (env.coreDissent && typeof env.coreDissent.dissentOf === 'function') T.eq('2090 · …and so does the node core', env.coreDissent.dissentOf([1, 1, null, -1]).dissenters, [3]);
+          else T.skip('2090 · the node core', 'env.coreDissent unavailable in this lane');
+        }
+        /* Shrike 2059 A3 and A4 · the fusion table names the span under the leak share and the AHI. */
+        var F = env.CpapFusion;
+        if (!F || typeof F.cpapFullMetricsTable !== 'function') T.skip('2059 · CpapFusion.cpapFullMetricsTable', 'cpapdex-fusion.js not co-loaded in this runner');
+        else {
+          var tab = F.cpapFullMetricsTable({ t0Ms: 0, nSessions: 1, metrics: { residualAHI: 2, eveObservedHours: 6.5, largeLeakPct: 1.2, leakMaskOnHours: 7 }, sessions: [{ t0Ms: 0, metrics: {} }] });
+          T.ok('2059 A4 · the AHI note names the span the event lane scored', /\/ 6\.50 h the event lane scored/.test(tab));
+          T.ok('2059 A3 · the leak note names the mask-on span of the leak lane', /&gt;24 L\/min \(ResMed validity\) over 7\.0 h mask-on/.test(tab));
+          var bare = F.cpapFullMetricsTable({ t0Ms: 0, nSessions: 1, metrics: { residualAHI: 2, largeLeakPct: 1.2 }, sessions: [{ t0Ms: 0, metrics: {} }] });
+          T.ok('2059 · with no span the two notes say so', /scored span unstated/.test(bare) && /&gt;24 L\/min \(ResMed validity\) · span unstated/.test(bare));
+          var why = F.cpapFullMetricsTable({ t0Ms: 0, nSessions: 1, metrics: { largeLeakPct: 1.2, leakMaskOnHoursReason: 'leak-cadence-unstated' }, sessions: [{ t0Ms: 0, metrics: {} }] });
+          T.ok('2059 A3 · a span the node refused carries its reason', /span unmeasured: leak-cadence-unstated/.test(why));
+        }
+      }
+    );
 
     group('BDG-2 — three surfaced numbers carry their own badge, not the fabricated floor', 'cohesion-badges · hrvdex-registry · ecgdex-registry · oxydex-render · ecgdex-app', function (T) {
       var MR = env.MetricRegistry,

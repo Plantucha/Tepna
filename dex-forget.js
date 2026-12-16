@@ -28,7 +28,7 @@
  *                   removeItem is a no-op on an absent key → superset-safe union.
  *                   Returns { removed, idb, idbOutcome, idbReport(), whenSettled(cb, ms) }.
  *                   `idb` names the delete REQUESTS; `idbReport()` names the OUTCOMES it can
- *                   prove (deleted / blocked / errored / unmeasured), because deleteDatabase
+ *                   prove (deleted / blocked / errored / unmeasured / unrequested), because deleteDatabase
  *                   is asynchronous and one open connection blocks it.
  *   · ensureControl(mount) — idempotently render the button + a "what's stored
  *                   here" disclosure into a panel, wired to confirm→erase→reload.
@@ -167,10 +167,14 @@
     // `blocked` is NOT terminal: the other tab can still close, and the delete then completes.
     var outcome = {},
       waiting = [],
-      pending = 0;
+      pending = 0,
+      // A database this run could not even ask to delete: `deleteDatabase` threw, or no
+      // `indexedDB` was reachable. Its data may still be on the device, so the run names it
+      // and never lets it count as erased (Shrike 2080).
+      unrequested = [];
 
     function report() {
-      var out = { requested: idb.slice(), deleted: [], blocked: [], errored: [], unmeasured: [], settled: pending === 0 };
+      var out = { requested: idb.slice(), deleted: [], blocked: [], errored: [], unmeasured: [], unrequested: unrequested.slice(), settled: pending === 0 };
       idb.forEach(function (n) {
         var st = outcome[n];
         if (st === 'deleted') out.deleted.push(n);
@@ -223,7 +227,10 @@
         try {
           req = db.deleteDatabase(name);
         } catch {
-          return; // the request was never made, so the name is not in `requested` either
+          // The request was never made, so the name is not in `requested`. It is not erased either.
+          unrequested.push(name);
+          outcome[name] = 'request-threw';
+          return;
         }
         idb.push(name);
         if (!req || typeof req !== 'object') {
@@ -249,6 +256,11 @@
           outcome[name] = 'unobservable';
           pending--;
         }
+      });
+    } else {
+      _idbs().forEach(function (name) {
+        unrequested.push(name);
+        outcome[name] = 'no-indexeddb';
       });
     }
     return { removed: removed, idb: idb, idbOutcome: outcome, idbReport: report, whenSettled: whenSettled };
@@ -290,7 +302,9 @@
       // NOT deleted, and the old control said "Erased" over that state and then reloaded.
       var res = eraseAll();
       var done = function (rep) {
-        var left = rep.blocked.concat(rep.errored).concat(rep.unmeasured);
+        var held = rep.blocked.concat(rep.unmeasured),
+          failed = rep.errored.concat(rep.unrequested || []),
+          left = held.concat(failed);
         if (left.length === 0) {
           try {
             btn.textContent = 'Erased — reloading…';
@@ -305,14 +319,13 @@
           btn.textContent = 'Erase all data on this device';
           note.textContent =
             'This device no longer holds your profile, your saved readings or your settings. ' +
-            left.length +
-            ' database(s) stayed: ' +
-            left.join(', ') +
-            '. Another tab holds them open. Close every other Tepna tab, then press the button again. The page did not reload, because the erase is not complete.';
+            (held.length ? held.length + ' database(s) stayed: ' + held.join(', ') + '. Another tab holds them open. Close every other Tepna tab, then press the button again. ' : '') +
+            (failed.length ? failed.length + ' database(s) could not be deleted: ' + failed.join(', ') + '. The browser refused or failed the delete. ' : '') +
+            'The page did not reload, because the erase is not complete.';
         } catch {}
       };
       if (res && typeof res.whenSettled === 'function') res.whenSettled(done, SETTLE_MS);
-      else done({ requested: [], deleted: [], blocked: [], errored: [], unmeasured: [], settled: true });
+      else done({ requested: [], deleted: [], blocked: [], errored: [], unmeasured: [], unrequested: _idbs(), settled: true });
     });
 
     wrap.appendChild(note);
