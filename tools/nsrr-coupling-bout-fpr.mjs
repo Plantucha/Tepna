@@ -174,6 +174,24 @@ export function crossPartner(order, i) {
   return j === i ? null : order[j];
 }
 
+/* WHY A RECORD LEAVES THE RUN, or null when it is scored. One rule for the scored record and for its
+   crossed partner (Shrike report 1072 N1): the partner load used to check nothing, so a record the run
+   had left out for an unreadable <Start> still entered the crossed leg as a partner. */
+export function skipReason(rec) {
+  if (rec.unreadStart > 0) return 'unreadStart';
+  if (!rec.spanMs || rec.resp.length < 5) return 'short';
+  return null;
+}
+
+/* The next record in the order that the run would score itself, wrapping; null when none other is. */
+export function crossPartnerWhere(order, i, isUsable) {
+  for (let k = 1; k < order.length; k++) {
+    const id = order[(i + k) % order.length];
+    if (isUsable(id)) return id;
+  }
+  return null;
+}
+
 /* Shrike report 804 F1: an empty discovery and a run that scored no record both exited 0. The rule
    matches nsrr-effort-typing's `exitCodeFor`: nothing offered or nothing scored exits 2. */
 export function exitFor(offered, scored) {
@@ -518,6 +536,17 @@ function selftest() {
   ok(lossy.respNoDuration === 1, 'xml: a resp event with no <Duration> is counted, got ' + lossy.respNoDuration);
   ok(streamsFromXml(xml.replace('<Start>130</Start>', '<Start>?</Start>')).unreadStart === 1, 'xml: an unreadable desat <Start> is counted');
   // Shrike report 804 F1 and F2
+  /* Shrike report 1072 N1: a left-out record is never a crossed partner. */
+  ok(skipReason({ unreadStart: 1, spanMs: 9, resp: [1, 2, 3, 4, 5] }) === 'unreadStart', 'skipReason: an unreadable <Start> leaves the run');
+  ok(
+    skipReason({ unreadStart: 0, spanMs: 9, resp: [1, 2, 3, 4] }) === 'short' && skipReason({ unreadStart: 0, spanMs: 0, resp: [1, 2, 3, 4, 5] }) === 'short',
+    'skipReason: under 5 resp events or no span is short'
+  );
+  ok(skipReason({ unreadStart: 0, spanMs: 9, resp: [1, 2, 3, 4, 5] }) === null, 'skipReason: a whole record is scored');
+  const okIds = new Set(['a', 'c']);
+  ok(crossPartnerWhere(['a', 'b', 'c'], 0, (id) => okIds.has(id)) === 'c', 'crossPartnerWhere: a left-out neighbour is passed over');
+  ok(crossPartnerWhere(['a', 'b', 'c'], 2, (id) => okIds.has(id)) === 'a', 'crossPartnerWhere: the order wraps');
+  ok(crossPartnerWhere(['a', 'b'], 0, (id) => okIds.has(id)) === null && crossPartnerWhere(['a'], 0, () => true) === null, 'crossPartnerWhere: no usable other record is no partner');
   ok(crossPartner(['a'], 0) === null && crossPartner(['a', 'b'], 1) === 'a' && crossPartner(['a', 'b'], 0) === 'b', 'crossPartner: one record has no partner');
   ok(exitFor(0, 0) === 2 && exitFor(5, 0) === 2 && exitFor(5, 3) === 0, 'exitFor: nothing offered or scored exits 2');
   ok(flagError(1, 10) != null && flagError(2.5, 10) != null && flagError(NaN, 10) != null && flagError(2, 0) != null && flagError(2, 10) === null, 'flagError: --n under 2 or a non-count refuses');
@@ -606,8 +635,14 @@ function main(argv) {
     s.id = id;
     return s;
   };
+  const reasonOf = new Map();
+  const reasonFor = (id, rec) => {
+    if (!reasonOf.has(id)) reasonOf.set(id, skipReason(rec || load(id)));
+    return reasonOf.get(id);
+  };
   const rows = [];
   const skipped = { unreadStart: 0, short: 0 };
+  let partnersPassedOver = 0;
   let respNoDuration = 0;
   let prev = null;
   const t0 = Date.now();
@@ -615,18 +650,15 @@ function main(argv) {
     const rec = load(order[i]);
     /* Shrike report 804 S2: a record that lost an event to an unreadable <Start> has a count and a
        profile the study cannot trust, so it leaves the run by name. */
-    if (rec.unreadStart > 0) {
-      skipped.unreadStart++;
-      prev = rec;
-      continue;
-    }
-    if (!rec.spanMs || rec.resp.length < 5) {
-      skipped.short++;
+    const why = reasonFor(order[i], rec);
+    if (why) {
+      skipped[why]++;
       prev = rec;
       continue;
     }
     respNoDuration += rec.respNoDuration;
-    const partner = crossPartner(order, i);
+    const partner = crossPartnerWhere(order, i, (id) => reasonFor(id) == null);
+    if (partner !== crossPartner(order, i)) partnersPassedOver++;
     const next = partner == null ? null : load(partner);
     rows.push(measureRecord(EC, rec, next, opts));
     prev = rec;
@@ -634,7 +666,7 @@ function main(argv) {
   }
   void prev;
   const sum = summarise(rows);
-  const population = { offered: order.length, scored: rows.length, skippedUnreadStart: skipped.unreadStart, skippedShort: skipped.short, respEventsNoDuration: respNoDuration };
+  const population = { offered: order.length, scored: rows.length, skippedUnreadStart: skipped.unreadStart, skippedShort: skipped.short, respEventsNoDuration: respNoDuration, partnersPassedOver };
   if (argv.includes('--json')) console.log(JSON.stringify({ opts, bands: BANDS, population, summary: sum, records: rows }, null, 1));
   else
     console.log(
@@ -649,7 +681,9 @@ function main(argv) {
         population.skippedShort +
         ' under 5 resp events or no span · ' +
         respNoDuration +
-        ' resp events with no <Duration>'
+        ' resp events with no <Duration> · ' +
+        partnersPassedOver +
+        ' crossed partner(s) moved past a left-out record'
     );
   return exitFor(order.length, rows.length);
 }
