@@ -39,7 +39,7 @@ import { execSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { createRequire } from 'node:module';
-import { dirname, join, resolve } from 'node:path';
+import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { isCliEntry } from './argv-guard.mjs';
 import { populationVerdict, producedByOf, ruleLine, snapshotEntries } from './corpus-scope-core.mjs';
@@ -285,13 +285,23 @@ export function pairNight(dir, { ecgTimes = (text, o) => ecgRpeakTimes(text, o),
   const ecgs = biggest(dir, ECG_RE, CANDIDATES);
   const rings = biggest(dir, RING_RE, CANDIDATES);
   if (!ecgs.length || !rings.length) return null;
-  const read = (list, fn) =>
+  /* Shrike 2625: a file that did not read or parse is named in `failed`. Before, the catch returned
+     null, and the night read "no ring PPG export beside an H10 ECG export", which was false. */
+  const failed = [];
+  const read = (list, fn, kind) =>
     list
       .map((c) => {
         try {
           const rec = fn(readFileSync(c.f, 'utf8'), c.f);
-          return rec && rec.t0Ms != null ? { path: c.f, rec } : null;
-        } catch {
+          if (rec && rec.t0Ms != null) return { path: c.f, rec };
+          failed.push(`${kind} ${basename(c.f)}: parsed no stamped record`);
+          return null;
+        } catch (e) {
+          failed.push(
+            `${kind} ${basename(c.f)}: ${String((e && e.message) || e)
+              .split('\n')[0]
+              .slice(0, 120)}`
+          );
           return null;
         }
       })
@@ -301,8 +311,9 @@ export function pairNight(dir, { ecgTimes = (text, o) => ecgRpeakTimes(text, o),
      default would move both legs together. The lag numbers this tool publishes do not: an IQR
      reads the axis it was timed on. So the counter axis is pinned here, which is the value the
      default carries today, and the published IQRs stay the numbers a reader can reproduce. */
-  const E = read(ecgs, (text, p) => ecgTimes(text, { runsText: runsOf(p, 'ECG'), axis: 'counter' }));
-  const P = read(rings, (text, p) => footTimes(text, runsOf(p, 'PPG'), { holdGaps: false }));
+  const E = read(ecgs, (text, p) => ecgTimes(text, { runsText: runsOf(p, 'ECG'), axis: 'counter' }), 'ECG');
+  const P = read(rings, (text, p) => footTimes(text, runsOf(p, 'PPG'), { holdGaps: false }), 'PPG');
+  if (!E.length || !P.length) return { unread: true, failed };
   let best = null;
   for (const e of E)
     for (const p of P) {
@@ -311,13 +322,15 @@ export function pairNight(dir, { ecgTimes = (text, o) => ecgRpeakTimes(text, o),
       const min = (end - s) / 60000;
       if (min > (best ? best.overlapMin : 0)) best = { ecg: e, ppg: p, overlapMin: min };
     }
-  if (!best) return null;
+  if (!best) return { noOverlap: true };
   return best.overlapMin >= MIN_OVERLAP_MIN ? best : { ...best, tooShort: true };
 }
 
-export function runNight(dir) {
-  const pair = pairNight(dir);
+export function runNight(dir, readers = {}) {
+  const pair = pairNight(dir, readers);
   if (!pair) return { dir, reachable: false, reason: 'no ring PPG export beside an H10 ECG export' };
+  if (pair.unread) return { dir, reachable: false, reason: `an export did not read or parse: ${pair.failed.slice(0, 3).join(' · ')}` };
+  if (pair.noOverlap) return { dir, reachable: false, reason: 'the H10 ECG and ring PPG exports do not overlap in time' };
   if (pair.tooShort) {
     return { dir, reachable: false, reason: `the best pair overlapped ${pair.overlapMin.toFixed(1)} min, under ${MIN_OVERLAP_MIN}` };
   }
@@ -569,6 +582,20 @@ export function selftest() {
       });
       t.push(ok('pairNight pairs the two spied files', pair && pair.overlapMin === 60 && !pair.tooShort));
       t.push(ok('the raw leg asks for the raw feet (holdGaps false)', seen.length === 1 && seen[0] && seen[0].holdGaps === false));
+      /* Shrike 2625: a read or parse failure is named, never "no ring PPG export". */
+      const boom = runNight(dir, {
+        ecgTimes: () => {
+          throw new Error('bad ECG');
+        },
+        footTimes: () => rec
+      });
+      t.push(
+        ok('2625 · an ECG export that throws is named with its error', !boom.reachable && /did not read or parse/.test(boom.reason) && /ECG h10_AAAA_ECG\.txt: bad ECG/.test(boom.reason), boom.reason)
+      );
+      const blank = runNight(dir, { ecgTimes: () => rec, footTimes: () => null });
+      t.push(ok('2625 · a PPG export that parses no stamped record is named', !blank.reachable && /PPG wellue_AAAA_PPG\.txt: parsed no stamped record/.test(blank.reason), blank.reason));
+      const apart = runNight(dir, { ecgTimes: () => rec, footTimes: () => ({ t0Ms: 7200000, durSec: 60, times: [] }) });
+      t.push(ok('2625 · two exports that do not overlap say so', !apart.reachable && /do not overlap/.test(apart.reason), apart.reason));
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }

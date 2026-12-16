@@ -592,10 +592,12 @@ for (const n of POP.nights.open.nights) {
   leg2Nights.push(n);
   all = all.concat(ds);
 }
-/* Shrike 2190 A4: the skips print BEFORE the no-pair exit, which is where a reader needs the cause. */
+/* Shrike 2190 A4 and 2626: EVERY skip prints BEFORE the no-pair exit, which is where a reader needs
+   the cause. The refused and short counts used to print after it, so that exit lost them. */
 if (unread2 || noStart) {
   console.log(`   ${unread2} night(s) lack a readable ECGDex or OxyDex export · ${noStart} night(s) carry no start stamp in one of the two`);
 }
+console.log(`   ${refused} night(s) refused (no epoch pair within the tolerance) · ${short} night(s) under the 12-pair floor`);
 if (!all.length) {
   console.log('   (no paired epochs)');
   publishAndExit();
@@ -606,7 +608,6 @@ const sem = sd / Math.sqrt(all.length);
 const fx = (v, d) => (Number.isFinite(v) ? v.toFixed(d) : 'n/a');
 console.log(`   n = ${all.length} paired epochs over ${nights} night(s) \u00b7 pairing tolerance ${PAIR_TOL_MS / 1000} s`);
 console.log(`   unpaired epochs in the nights that paired: ${unE} ECGDex · ${unX} OxyDex epoch(s)`);
-console.log(`   ${refused} night(s) refused (no epoch pair within the tolerance) · ${short} night(s) under the 12-pair floor`);
 console.log(`   ${eraCoverageLine(eraCoverage(eraOfNights(TRIO, leg2Nights)))}`);
 console.log(`   mean Δ(OxyDex − ECGDex) = ${m.toFixed(3)} bpm · SD ${fx(sd, 2)} · SEM ${fx(sem, 3)} · ${sigmaLine(m, sd, all.length)}`);
 console.log('   prediction if the device TRUNCATES: −0.500 · if it ROUNDS: 0.000');
