@@ -100,8 +100,9 @@
  *   node tools/ppg-autogain-e2.mjs --selftest
  * ════════════════════════════════════════════════════════════════════════════════════════════════ */
 import vm from 'node:vm';
-import { execSync } from 'node:child_process';
-import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
+import { execSync, spawnSync } from 'node:child_process';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { createRequire } from 'node:module';
 import { dirname, join, basename } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -445,6 +446,40 @@ function selftest() {
      intervals, so a real window always reaches an endpoint. */
   ok(windowMask([10, 11, 12], [1000, 1000, 1000], [11.5], [0.1]).n === 0, 'a window falling between two beats displaces neither, so it touches nothing');
 
+  /* Shrike report 1057 S3: the walk names what it could not read, and a PASS over a short offer is not a PASS. */
+  const wroot = mkdtempSync(join(tmpdir(), 'autogain-walk-'));
+  mkdirSync(join(wroot, 'ok'));
+  mkdirSync(join(wroot, 'shut'));
+  writeFileSync(join(wroot, 'ok', 'Polar_Sense_a_PPG.txt'), 'xx');
+  writeFileSync(join(wroot, 'shut', 'Polar_Sense_b_PPG.txt'), 'xx');
+  writeFileSync(join(wroot, 'ok', 'notes.txt'), 'xx');
+  chmodSync(join(wroot, 'shut'), 0);
+  const miss = [];
+  const got = walkPpg(wroot, /Polar_Sense_.*_PPG\.txt$/, 1, [], miss);
+  chmodSync(join(wroot, 'shut'), 0o700);
+  const shutReadable = process.getuid?.() === 0; // root reads a mode-0 directory, so that leg cannot plant there
+  rmSync(wroot, { recursive: true, force: true });
+  ok(got.length === 1 && got[0].endsWith('Polar_Sense_a_PPG.txt'), `the walk offers the readable match only (${got.length})`);
+  ok(shutReadable || (miss.length === 1 && miss[0].endsWith('shut')), `the walk names the directory it could not read (${JSON.stringify(miss.map((m) => basename(m)))})`);
+  ok(walkPpg(join(wroot, 'gone'), /x/, 1, [], miss).length === 0 && miss.length === (shutReadable ? 1 : 2), 'an absent root is a miss too, never an empty corpus');
+  const agSt = { ctrlFails: 0, checked: 5, acQuiet: true, medPhys: 1, ceilMs: 2, unread: 0 };
+  ok(autogainStatus(agSt) === 'PASS', 'a whole offer under the bar is a PASS');
+  ok(autogainStatus({ ...agSt, unread: 1 }) === 'SHORTFALL', 'a short offer under the bar is a SHORTFALL');
+  ok(autogainStatus({ ...agSt, medPhys: 3, unread: 1 }) === 'FAIL', 'a short offer over the bar still FAILs');
+  ok(autogainStatus({ ...agSt, checked: 0, unread: 1 }) === 'NOT_RUN', 'nothing read is NOT_RUN whatever the offer');
+  if (!shutReadable) {
+    const croot = mkdtempSync(join(tmpdir(), 'autogain-cli-'));
+    mkdirSync(join(croot, 'shut'));
+    chmodSync(join(croot, 'shut'), 0);
+    const cli = spawnSync(process.execPath, [fileURLToPath(import.meta.url), '--dir', croot], { encoding: 'utf8' });
+    chmodSync(join(croot, 'shut'), 0o700);
+    rmSync(croot, { recursive: true, force: true });
+    ok(
+      / · 1 path\(s\) under the root unreadable/.test(cli.stdout) && /and 1 path\(s\) under it could not be read/.test(cli.stdout),
+      `the corpus run names the unreadable path in its population and its refusal (exit ${cli.status})`
+    );
+  }
+
   console.log(fail ? `\nselftest: ${fail} FAILURE(S)` : '\nselftest: all green');
   return fail;
 }
@@ -460,6 +495,40 @@ export function exitFor(status) {
 /* ═══════════════════════════════════════ CORPUS RUN ════════════════════════════════════════════
    AN IMPORT RUNS NOTHING (Shrike 607 F2). The corpus path read the importer's argv at module scope,
    so an `import` with no `--dir` emitted a NOT_RUN verdict and exited the importing process. */
+/* THE WALK COUNTS WHAT IT COULD NOT READ (Shrike report 1057 S3). It swallows an unreadable directory
+   or entry, so one bad subdirectory cannot abort a corpus. The swallow used to leave no trace: the
+   offer came back short, and the population and the verdict rested on it as if it were whole. Each
+   path it could not read now goes into `miss`, and the run names them. */
+export function walkPpg(d, re, minBytes, out = [], miss = []) {
+  let ents = [];
+  try {
+    ents = readdirSync(d);
+  } catch {
+    miss.push(d);
+    return out;
+  }
+  for (const e of ents) {
+    const p = join(d, e);
+    let s;
+    try {
+      s = statSync(p);
+    } catch {
+      miss.push(p);
+      continue;
+    }
+    if (s.isDirectory()) walkPpg(p, re, minBytes, out, miss);
+    else if (re.test(e) && s.size >= minBytes) out.push(p);
+  }
+  return out;
+}
+
+/* A decided PASS over a short offer is a SHORTFALL: the unread paths may hold nights that move the
+   median. A FAIL stays a FAIL, because the nights it read already cross the bar. */
+export function autogainStatus({ ctrlFails, checked, acQuiet, medPhys, ceilMs, unread }) {
+  const s = ctrlFails > 0 ? 'UNKNOWN' : checked === 0 ? 'NOT_RUN' : !acQuiet ? 'NOT_APPLICABLE' : medPhys == null ? 'UNDERPOWERED' : medPhys <= ceilMs ? 'PASS' : 'FAIL';
+  return s === 'PASS' && unread > 0 ? 'SHORTFALL' : s;
+}
+
 async function corpusRun() {
   const commit = (() => {
     try {
@@ -552,35 +621,19 @@ async function corpusRun() {
   }
   const P = realm(PPG_REALM).PPGDSP;
 
-  const walk = (d, out = []) => {
-    let ents = [];
-    try {
-      ents = readdirSync(d);
-    } catch {
-      return out;
-    }
-    for (const e of ents) {
-      const p = join(d, e);
-      let s;
-      try {
-        s = statSync(p);
-      } catch {
-        continue;
-      }
-      if (s.isDirectory()) walk(p, out);
-      else if (DEVICE_RE.test(e) && s.size >= MIN_MB * 1e6) out.push(p);
-    }
-    return out;
-  };
   /* THE LISTER IS THE RULE: `DEVICE_RE` at or above `--min-mb` is this run's offer, and it is named
    rather than left for a reader to infer from a count. The root's OWN readability is not a recursion
    failure — `walk` swallows an unreadable directory so one bad subdirectory cannot abort a corpus,
    and that swallow also turned an absent `--dir` into a population of zero. The lister reads the root
    itself and lets it throw, which the snapshot reports as an unenumerable root rather than as an
    emptied corpus (§∅). */
+  let unreadPaths = [];
   const listPpgFilesAtSize = (root) => {
     readdirSync(String(root));
-    return walk(root).sort();
+    const miss = [];
+    const out = walkPpg(root, DEVICE_RE, MIN_MB * 1e6, [], miss).sort();
+    unreadPaths = miss.sort();
+    return out;
   };
   const POP = { list: listPpgFilesAtSize, unit: 'ppg-files' };
   const popBefore = snapshotEntries(DIR, POP);
@@ -588,6 +641,8 @@ async function corpusRun() {
     console.error(`ppg-autogain-e2: ${popBefore.reason} — ${DIR}`);
     process.exit(2);
   }
+  const unreadAtOffer = unreadPaths;
+  for (const u of unreadAtOffer) console.log(`# UNREADABLE path under the root, its files are not in the offer: ${u}`);
   /* `--max-nights` is a SELECTION over that offer, not a rule, so it never narrows the snapshot. */
   const files = popBefore.members.slice(0, MAX_NIGHTS);
 
@@ -597,7 +652,8 @@ async function corpusRun() {
    missing is the one a reader needs to size the remainder. */
   console.log(
     `# population: ${files.length} of ${popBefore.n} file(s) matching ${DEVICE_RE} at >= ${MIN_MB} MB under ${DIR}` +
-      (popBefore.n > files.length ? ` · --max-nights ${MAX_NIGHTS} left ${popBefore.n - files.length} offered file(s) unread` : '')
+      (popBefore.n > files.length ? ` · --max-nights ${MAX_NIGHTS} left ${popBefore.n - files.length} offered file(s) unread` : '') +
+      ` · ${unreadAtOffer.length} path(s) under the root unreadable`
   );
   console.log(`# bound ${SD_BOUND} robust sd · widen = settlingWidenSec(d, scale, ${F_HP}, zeroPhase) · block ${BLOCK_SEC} s · bar ${CEIL_MS} ms · ${NULL_DRAWS} null draws`);
   console.log('# night              fs    steps  st/h  s>=10 s>=20  widenMed  winSec%  beats%  intv% preExcl%   rmssd  rmssdEx     dR  nullMed nullP95  vsNull  ctrl');
@@ -768,7 +824,7 @@ async function corpusRun() {
   const medPhys = physD.length ? quantileSorted(physD, 0.5) : null;
   // medPhys is null when no readable night sits in the physiological rMSSD band: that is no population
   // to decide over, and `null <= CEIL_MS` would read as a PASS.
-  const status = ctrlFails > 0 ? 'UNKNOWN' : checked === 0 ? 'NOT_RUN' : !AC_QUIET ? 'NOT_APPLICABLE' : medPhys == null ? 'UNDERPOWERED' : medPhys <= CEIL_MS ? 'PASS' : 'FAIL';
+  const status = autogainStatus({ ctrlFails, checked, acQuiet: AC_QUIET, medPhys, ceilMs: CEIL_MS, unread: unreadAtOffer.length });
   emit(
     status,
     { checked, eligible: checked + excluded, excluded },
@@ -804,18 +860,21 @@ async function corpusRun() {
           /* THE OFFER BESIDE THE SELECTION (Shrike 607 F1): `eligible` counts what this run scored, so
            a `--max-nights` cut or a size floor left files the population above cannot name. */
           filesOffered: popBefore.n,
-          filesSelected: files.length
+          filesSelected: files.length,
+          pathsUnreadable: unreadAtOffer.length
         }
       : null,
     ctrlFails > 0
       ? `the positive control missed on ${ctrlFails} night(s), so no delta here is interpretable`
       : checked === 0
-        ? `no readable recording under ${DIR}`
+        ? `no readable recording under ${DIR}${unreadAtOffer.length ? `, and ${unreadAtOffer.length} path(s) under it could not be read` : ''}`
         : medPhys == null
           ? 'no readable night sits in the physiological rMSSD band, so there is nothing to decide over'
           : !AC_QUIET
             ? 'the criterion is stated over AC-QUIET steps; this run does not apply the discriminator and so decides nothing about autogain'
-            : null
+            : status === 'SHORTFALL'
+              ? `the median clears the bar, but ${unreadAtOffer.length} path(s) under ${DIR} could not be read, so the offer is short`
+              : null
   );
   /* The last statement of the corpus path, so the status leaves with the process. */
   process.exitCode = exitFor(status);

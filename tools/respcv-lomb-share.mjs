@@ -177,7 +177,8 @@ export function summarise(rows) {
           calls: median(pick('calls')),
           samples: median(pick('samples')),
           runsFired: fired.length,
-          shareOfLombPct: sharePct(median(fired.map((x) => x.sites[s].ms)), median(fired.map((x) => x.lombMs)))
+          shareOfLombPct: sharePct(median(fired.map((x) => x.sites[s].ms)), median(fired.map((x) => x.lombMs))),
+          shareOfComputePct: sharePct(median(fired.map((x) => x.sites[s].ms)), median(fired.map((x) => x.totalMs)))
         };
       }
     }
@@ -226,8 +227,12 @@ export function decide(per, pop) {
   const main = per.main || null;
   const vmArm = per.vm || null;
   const clean = per.clean || null;
-  const respMs = main && main.sites.respCv ? main.sites.respCv.ms : null;
-  const shareOfLomb = main ? sharePct(respMs, main.lombMs) : null;
+  /* ONE RUN SET FOR THE PUBLISHED SHARE TOO (Shrike report 1064 S1). `summarise` builds the site share
+     over the runs where respCv fired (report 875 S2), but this line divided by the realm's median Lomb
+     time over EVERY run. On a two-run fixture the site block read 50 % and the verdict 37.5 %, so a run
+     where the site never fired still supplied half the denominator. The verdict now reads the site's
+     own share. */
+  const shareOfLomb = main && main.sites.respCv ? main.sites.respCv.shareOfLombPct : null;
   const untagged = main && main.sites.untagged ? main.sites.untagged.calls : null;
   /* THE SHARE CARRIES ITS WINDOW COUNT (Shrike report 672 S3). A share over one sub-window and a
      share over a night of epochs used to read alike, so the result now names how many respCv calls
@@ -240,7 +245,7 @@ export function decide(per, pop) {
     callSites: CALL_SITES.map((s) => ({ site: s.site, where: s.where })),
     respCvShareOfLombPct: shareOfLomb,
     respCvCalls: respCalls,
-    respCvShareOfComputePct: main ? sharePct(respMs, main.totalMs) : null,
+    respCvShareOfComputePct: main && main.sites.respCv ? main.sites.respCv.shareOfComputePct : null, // the same fired-run set (1064 S1)
     vmRealmRespCvShareOfLombPct: vmArm && vmArm.sites.respCv ? sharePct(vmArm.sites.respCv.ms, vmArm.lombMs) : null,
     lombShareOfComputePct: main ? sharePct(main.lombMs, main.totalMs) : null,
     productPathTotalMs: main ? main.totalMs : null,
@@ -641,6 +646,13 @@ function selftest() {
   ok(
     'CONTROL · a family that fired in no run has no share',
     summarise([{ ...row('main', 1000, 600, 0, 0), sites: { ...row('main', 1000, 600, 0, 0).sites, respCv: { ms: null, calls: 0, samples: 0, bins: 0 } } }]).main.sites.respCv.shareOfLombPct === null
+  );
+  /* Shrike report 1064 S1: the verdict publishes the same fired-run share as the site block. */
+  const dSkipped = decide(skipped, { checked: 2, eligible: 2, excluded: 0, reason: null });
+  ok(
+    'the verdict share over a skipped run is the site share, 300 of 600',
+    dSkipped.result.respCvShareOfLombPct === 50 && /respCv is 50 %/.test(dSkipped.reason) && dSkipped.result.respCvShareOfComputePct === 30,
+    `${dSkipped.result.respCvShareOfLombPct}/${dSkipped.result.respCvShareOfComputePct}/${dSkipped.reason}`
   );
   /* Shrike report 875 F2: the count names the array it counts. */
   ok('the epoch path names the array the count reads', pathOfArrayCarrying({ meta: { n: 1 }, night: { epochs: [{ tMin: 0 }] } }, 'tMin') === '$.night.epochs');
