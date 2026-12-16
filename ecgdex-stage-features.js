@@ -497,6 +497,7 @@
 
   /* The two effort window half-widths, in seconds: 150 s and 300 s of signal per epoch. */
   const RESP_WINS = [75, 150];
+  const DROP_WIN_S = 600; // the amplitude-drop window, 10 min
 
   function respExtract(night) {
     const s = night.signals.resp;
@@ -531,10 +532,10 @@
        rather than no record at all. A share of 0 would read as a window of pure fill (§∅).
        `finFrac` holds the share of a window the block PUBLISHED, and `absentFrac` the share of a
        window the block refused because a sample in it was not measured. */
-    const coverage = { winS: RESP_WINS.map((h) => 2 * h), finFrac: {}, absentFrac: {} };
-    for (const h of RESP_WINS) {
-      coverage.finFrac[2 * h] = new Float64Array(n).fill(NaN);
-      coverage.absentFrac[2 * h] = new Float64Array(n).fill(NaN);
+    const coverage = { winS: RESP_WINS.map((h) => 2 * h).concat([DROP_WIN_S]), finFrac: {}, absentFrac: {} };
+    for (const w of coverage.winS) {
+      coverage.finFrac[w] = new Float64Array(n).fill(NaN);
+      coverage.absentFrac[w] = new Float64Array(n).fill(NaN);
     }
     if (s.data.length < s.fs * 600) return { names, cols, coverage }; // present but too short: NaN columns, never zeros
     const x2 = to2Hz(s.data, s.fs),
@@ -607,13 +608,25 @@
       Float64Array.from(z, (v) => Math.abs(v)),
       20
     );
+    const dropF = coverage.finFrac[DROP_WIN_S],
+      dropA = coverage.absentFrac[DROP_WIN_S];
     for (let i = 0; i < n; i++) {
       const c = i * EPOCH_S + EPOCH_S / 2,
-        a = Math.max(0, (c - 300) * 2),
-        b = Math.min(env.length, (c + 300) * 2),
-        seg = env.subarray(a, b),
-        fe = finite(Array.from(seg)).sort((p, q) => p - q);
-      if (fe.length < (b - a) / 2) continue;
+        a = Math.max(0, (c - DROP_WIN_S / 2) * 2),
+        b = Math.min(env.length, (c + DROP_WIN_S / 2) * 2),
+        seg = env.subarray(a, b);
+      /* §∅ — ONE ABSENT SAMPLE REFUSES THE DROP WINDOW, as it refuses an effort window. The loop
+         used to publish a window that was half real and count each absent sample as not low, so
+         `drop.frac@10m` shrank by the absent share. The share reads off the series `z` and not off
+         `env`, because the running mean bridges a short gap with the samples around it (Shrike
+         2026-12-05 F1). */
+      const fin = finFrac(z.subarray(a, b));
+      if (!(fin >= 1)) {
+        if (Number.isFinite(fin)) dropA[i] = fin;
+        continue;
+      }
+      dropF[i] = fin;
+      const fe = finite(Array.from(seg)).sort((p, q) => p - q);
       const thr = 0.5 * quantile(fe, 0.5);
       let run = 0,
         cnt = 0,
@@ -632,7 +645,7 @@
     return { names, cols, coverage };
   }
 
-  /* One row per effort window: how many epochs it measured, and how much real signal those windows held.
+  /* One row per effort window, and a last row for the 10-min drop window: how many epochs it measured, and how much real signal those windows held.
    An absent record answers null, and a window that measured nothing answers null for each share. A block
    that never ran measured no share, so neither case may read as a 0 (§∅). `epochsWithFill` reads 0 on
    every night the rule above windows, because a window with one absent sample is refused and never
