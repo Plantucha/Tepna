@@ -108,13 +108,15 @@ export function dissentTally(stamps) {
    ones: a measured zero for ties is a fact, and an absent class reads as "nobody looked". */
 export function dissentTallyLine(stamps) {
   const t = dissentTally(stamps);
-  const parts = [
-    `consensus polarity: ${t.corrected} of ${t.streams} scored stream(s) corrected (${t.channels} channel(s) re-detected)`,
-    `${t.unanimous} unanimous`,
-    `${t.tie} tie (a tie is not agreement)`,
-    `${t.unsigned} unsigned`,
-    `${t.alone} single-channel`
-  ];
+  /* Shrike 2199 A5: a stream whose stamp carries no corrected count is not a stream the pass left
+     alone, so it never reads as a measured zero. */
+  const unrep = (stamps || []).filter((s) => s && s.shape && !Number.isFinite(s.corrected)).length;
+  const reporting = t.streams - unrep;
+  let head = `consensus polarity: ${t.corrected} of ${t.streams} scored stream(s) corrected (${t.channels} channel(s) re-detected)`;
+  if (unrep && reporting === 0) head = `consensus polarity: no corrected count reported on any of ${t.streams} scored stream(s)`;
+  else if (unrep)
+    head = `consensus polarity: ${t.corrected} of ${reporting} reporting stream(s) corrected (${t.channels} channel(s) re-detected) · ${unrep} of ${t.streams} scored stream(s) report no corrected count`;
+  const parts = [head, `${t.unanimous} unanimous`, `${t.tie} tie (a tie is not agreement)`, `${t.unsigned} unsigned`, `${t.alone} single-channel`];
   if (t.unread) parts.push(`${t.unread} not read`);
   return '  ' + parts.join(' · ');
 }

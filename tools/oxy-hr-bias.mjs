@@ -426,6 +426,9 @@ console.log('   raw mean   OxyDex meanHr        Δ   samples  file');
 const leg1 = [];
 let nonInt = 0;
 let noHrCol = 0;
+/* Shrike 2190 A4: each file LEG 1 skips is counted by its cause. */
+let noReading = 0;
+let noOxy = 0;
 for (const f of csvs) {
   const txt = fs.readFileSync(path.join(UP, f), 'utf8');
   const lines = txt.split('\n');
@@ -445,14 +448,20 @@ for (const f of csvs) {
     s += v;
     n++;
   }
-  if (!n) continue;
+  if (!n) {
+    noReading++;
+    continue;
+  }
   const raw = s / n;
   let oxy = null;
   try {
     const night = O.computeNight(O.parseCSV(txt), {});
     oxy = night && night.stats ? night.stats.meanHr : null;
   } catch {}
-  if (oxy == null) continue;
+  if (oxy == null) {
+    noOxy++;
+    continue;
+  }
   leg1.push(oxy - raw);
   leg1Files.push(f);
   console.log(`   ${raw.toFixed(3).padStart(8)} ${oxy.toFixed(3).padStart(14)} ${(oxy - raw).toFixed(3).padStart(8)} ${String(n).padStart(9)}  ${f.slice(0, 30)}`);
@@ -461,8 +470,10 @@ if (leg1.length) {
   console.log(`\n   mean Δ over ${leg1.length} file(s) = ${mean(leg1).toFixed(4)} bpm`);
   console.log(`   non-integer raw HR values seen: ${nonInt} — the column is integer-quantized at 1 Hz`);
   console.log(`   ⇒ candidate (a) "OxyDex's HR path" is ${Math.abs(mean(leg1)) < 0.06 ? 'EXCLUDED — the residual is its 1-dp output rounding' : 'NOT excluded'}`);
-} else console.log('   (no O2Ring CSVs found)');
+} else console.log(csvs.length ? `   (none of ${csvs.length} O2Ring CSV(s) gave a comparison)` : '   (no O2Ring CSVs found)');
 if (noHrCol) console.log(`   ${noHrCol} file(s) carry no \`Pulse Rate\` header column and contribute nothing`);
+if (noReading) console.log(`   ${noReading} file(s) carry no valid \`Pulse Rate\` reading and contribute nothing`);
+if (noOxy) console.log(`   ${noOxy} file(s) OxyDex did not score (no meanHr, or the parse refused) and contribute nothing`);
 
 /* ── LEG 3 — THE ESTIMATOR, which turns out to be the whole story ───────────────────────────────
    Legs 1 and 2 chase the bias through OxyDex and through the device. It is in neither. The two nodes
@@ -480,7 +491,7 @@ if (noHrCol) console.log(`   ${noHrCol} file(s) carry no \`Pulse Rate\` header c
    a second `readdirSync` of the same root. A night arriving between the two walks would otherwise be
    scored into a figure whose population never saw it (row
    2026-10-21-the-reference-validation-population-path-runs-on-no-box-here's sibling finding). */
-function legEstimator(T, offered, nightsOut) {
+function legEstimator(T, offered, nightsOut, skipped = null) {
   if (!fs.existsSync(T)) return null;
   const blocks = [];
   for (const n of offered) {
@@ -488,10 +499,14 @@ function legEstimator(T, offered, nightsOut) {
     try {
       E = JSON.parse(fs.readFileSync(path.join(T, n, `ECGDex_${n}.node-export.json`), 'utf8'));
     } catch {
+      if (skipped) skipped.unread++;
       continue;
     }
     const rr = E.timeseries && E.timeseries.rr;
-    if (!rr || !rr.ms || rr.ms.length < 300) continue;
+    if (!rr || !rr.ms || rr.ms.length < 300) {
+      if (skipped) skipped.short++;
+      continue;
+    }
     nightsOut.push(n);
     const ms = rr.ms.filter((v) => v > 300 && v < 2000); // Malik-plausible only
     for (let i = 0; i + 300 <= ms.length; i += 300) {
@@ -505,7 +520,8 @@ function legEstimator(T, offered, nightsOut) {
 }
 
 POP.nights.open = nightSnap();
-const blocks = legEstimator(TRIO, POP.nights.open.nights, leg3Nights);
+const leg3Skip = { unread: 0, short: 0 };
+const blocks = legEstimator(TRIO, POP.nights.open.nights, leg3Nights, leg3Skip);
 let leg3 = null;
 console.log('\n\u25b8 LEG 3 \u2014 estimator only: median(rate) vs 60000/mean(RR), ONE series, no device\n');
 if (!blocks || !blocks.length) console.log('   (no ECG rr series in the folded corpus)');
@@ -524,6 +540,9 @@ else {
   console.log('   Compare LEG 2. If these match, the "device bias" is an ESTIMATOR MISMATCH and no');
   console.log('   sensor, firmware or aggregation change can remove it \u2014 only agreeing on one statistic.');
 }
+if (leg3Skip.unread || leg3Skip.short) {
+  console.log(`   ${leg3Skip.unread} night(s) carry no readable ECGDex export · ${leg3Skip.short} night(s) hold no series of 300 RR intervals`);
+}
 
 /* ── LEG 2 ─────────────────────────────────────────────────────────────────────────────────── */
 console.log('\n▸ LEG 2 — quantization or device?  (per-epoch OxyDex hr − ECGDex hr, folded trio corpus)\n');
@@ -537,7 +556,9 @@ let nights = 0;
 let unE = 0,
   unX = 0,
   refused = 0,
-  short = 0;
+  short = 0,
+  unread2 = 0,
+  noStart = 0;
 /* The same snapshot LEG 3 read, for the same reason: one walk, one population. */
 for (const n of POP.nights.open.nights) {
   let E, X;
@@ -545,11 +566,15 @@ for (const n of POP.nights.open.nights) {
     E = JSON.parse(fs.readFileSync(path.join(TRIO, n, `ECGDex_${n}.node-export.json`), 'utf8'));
     X = JSON.parse(fs.readFileSync(path.join(TRIO, n, `OxyDex_${n}.node-export.json`), 'utf8'));
   } catch {
+    unread2++;
     continue;
   }
   const t0E = E.recording && E.recording.startEpochMs,
     t0X = X.recording && X.recording.startEpochMs;
-  if (t0E == null || t0X == null) continue;
+  if (t0E == null || t0X == null) {
+    noStart++;
+    continue;
+  }
   const pr = pairEpochs(epochs(E), t0E, epochs(X), t0X);
   if (!pr.pairs && (pr.unpairedECG || pr.unpairedOxy)) {
     refused++;
@@ -566,6 +591,10 @@ for (const n of POP.nights.open.nights) {
   nights++;
   leg2Nights.push(n);
   all = all.concat(ds);
+}
+/* Shrike 2190 A4: the skips print BEFORE the no-pair exit, which is where a reader needs the cause. */
+if (unread2 || noStart) {
+  console.log(`   ${unread2} night(s) lack a readable ECGDex or OxyDex export · ${noStart} night(s) carry no start stamp in one of the two`);
 }
 if (!all.length) {
   console.log('   (no paired epochs)');

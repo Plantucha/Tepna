@@ -480,6 +480,11 @@ export async function selftest() {
   const whole = readPostState('{"findings":[{"host":"rig","unit":"a.service","kind":"differs","detail":"d"}],"scripts":{"s":"h"}}');
   t('a whole record parses and carries its finding set', whole.parsed === true && whole.prev.findings.length === 1);
   t('…and its script map', whole.prev.scripts.s === 'h');
+  /* Shrike 2140 A3: the remote walk names what it could not read. */
+  const rw = parseRemoteWalk('a.service\th1\n!\t/etc/systemd/system/x\tPermission denied\nb.timer\th2\n');
+  t('the remote walk keeps every file it hashed', rw.map.size === 2 && rw.map.get('b.timer') === 'h2');
+  t('…and names the path it could not read, never as a file', rw.unreadable.length === 1 && rw.unreadable[0] === '/etc/systemd/system/x: Permission denied' && !rw.map.has('!'));
+  t('the remote walker reports a walk error and an open error', /onerror=refused/.test(REMOTE_WALKER) && /except OSError/.test(REMOTE_WALKER));
   const line = fail.length ? `estate-drift selftest · ${fail.length} of ${ran} FAILED` : `all ${ran} selftests passed`;
   return { ran, fail, line };
 }
@@ -571,10 +576,13 @@ function systemctlStates(user) {
   return parseUnitStates(r.stdout);
 }
 
-const REMOTE_WALKER = `
+export const REMOTE_WALKER = `
 import hashlib, os, sys
 root = sys.argv[1]
-for dirpath, dirnames, filenames in os.walk(root):
+def refused(e):
+    where = getattr(e, 'filename', None) or root
+    print('!\\t' + str(where) + '\\t' + str(e.strerror or e).replace('\\t', ' ').replace('\\n', ' '))
+for dirpath, dirnames, filenames in os.walk(root, onerror=refused):
     dirnames.sort()
     for name in sorted(filenames):
         if name.endswith('.part') or name.endswith('.tmp'):
@@ -583,9 +591,13 @@ for dirpath, dirnames, filenames in os.walk(root):
         if not os.path.isfile(p) or os.path.islink(p):
             continue
         h = hashlib.sha256()
-        with open(p, 'rb') as f:
-            for chunk in iter(lambda: f.read(1 << 20), b''):
-                h.update(chunk)
+        try:
+            with open(p, 'rb') as f:
+                for chunk in iter(lambda: f.read(1 << 20), b''):
+                    h.update(chunk)
+        except OSError as e:
+            refused(e)
+            continue
         print(os.path.relpath(p, root) + '\\t' + h.hexdigest())
 `;
 
@@ -597,15 +609,29 @@ function sshRun(host, remoteCmd) {
   });
 }
 
-async function hashRemoteDir(host, root) {
-  const b64 = Buffer.from(REMOTE_WALKER).toString('base64');
-  const out = await sshRun(host, `echo ${b64} | base64 -d | python3 - ${root}`);
+/* Shrike 2140 A3: the remote walk names each directory and file it could not read, on a line that
+   starts `!`, so an unreadable subtree is never an installed set with fewer units in it. PURE. */
+export function parseRemoteWalk(out) {
   const map = new Map();
-  for (const line of out.split('\n')) {
+  const unreadable = [];
+  for (const line of String(out).split('\n')) {
+    if (line.startsWith('!\t')) {
+      const [, where, why] = line.split('\t');
+      unreadable.push(`${where}: ${why || 'unreadable'}`);
+      continue;
+    }
     const tab = line.indexOf('\t');
     if (tab > 0) map.set(line.slice(0, tab), line.slice(tab + 1));
   }
-  return map;
+  return { map, unreadable };
+}
+
+async function hashRemoteDir(host, root, unreadable) {
+  const b64 = Buffer.from(REMOTE_WALKER).toString('base64');
+  const out = await sshRun(host, `echo ${b64} | base64 -d | python3 - ${root}`);
+  const r = parseRemoteWalk(out);
+  for (const u of r.unreadable) unreadable.push(u);
+  return r.map;
 }
 
 /** Vigil's installed set from the remote /etc/systemd/system hash map. */
@@ -706,14 +732,18 @@ async function main() {
       const vigilTrackedR = await readUnitDir(join(ROOT, 'capture-host', 'systemd'));
       if (!vigilTrackedR.read) throw new Error(`the tracked set would not read (${vigilTrackedR.why})`);
       for (const u of vigilTrackedR.unreadable) shortfalls.push({ host: 'vigil', detail: `vigil: ${u}` });
-      const sysMap = await hashRemoteDir(host, '/etc/systemd/system');
+      const sysUnread = [];
+      const sysMap = await hashRemoteDir(host, '/etc/systemd/system', sysUnread);
+      for (const u of sysUnread) shortfalls.push({ host: 'vigil', detail: `vigil: could not read ${u}` });
       const vigilInstalled = remoteInstalled(sysMap);
       const stateText = await sshRun(host, 'systemctl list-unit-files --no-pager');
       const vigilCmp = compareHost('vigil', { tracked: vigilTrackedR.units, installed: vigilInstalled, states: parseUnitStates(stateText), byDesign: new Map() });
       findings = [...findings, ...vigilCmp.findings];
       checked += vigilCmp.compared;
       // Vigil scripts under the deployed checkout's systemd dir (tepna-btattach.sh).
-      const checkoutMap = await hashRemoteDir(host, '/opt/tepna/capture-host/systemd');
+      const checkoutUnread = [];
+      const checkoutMap = await hashRemoteDir(host, '/opt/tepna/capture-host/systemd', checkoutUnread);
+      for (const u of checkoutUnread) shortfalls.push({ host: 'vigil', detail: `vigil: could not read ${u}` });
       for (const [rel, hash] of checkoutMap) {
         if (rel.endsWith('.sh')) scripts[`/opt/tepna/capture-host/systemd/${rel}`] = hash;
       }

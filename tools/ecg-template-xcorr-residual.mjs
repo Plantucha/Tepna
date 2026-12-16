@@ -629,6 +629,11 @@ function selftest() {
   );
   ok(walkCensus(['/nope: EACCES permission denied']).pathsUnreadable === 1, 'an unreadable subtree is counted', walkCensus(['/nope: EACCES']).pathsUnreadable);
   ok(verdictOf([night(0.25)], { commit: 'abcdef1', minNights: 1, walk: walkCensus(['/nope: EACCES']) }).result.pathsUnreadable === 1, 'the count rides in the result a reader quotes', 'absent');
+  ok(
+    walkCensus(['/nope: EACCES', '/nope: EACCES']).pathsUnreadable === 1,
+    'a subtree that two walks could not read counts once (2158 A5)',
+    walkCensus(['/nope: EACCES', '/nope: EACCES']).pathsUnreadable
+  );
 
   /* The band a non-default run applied is the band its own failure quotes. */
   const vBand = verdictOf([night(0.4)], { commit: 'abcdef1', band: 0.1, minNights: 1 });
@@ -711,7 +716,9 @@ export const walk = (d, o = [], unreadable = walkUnreadable, io = {}) => {
 
 /** PURE. What a run publishes about the subtrees its walk could not enter. */
 export function walkCensus(unreadable) {
-  return { pathsUnreadable: unreadable.length, pathsUnreadableNames: unreadable.length ? unreadable.slice(0, 8) : null };
+  /* Shrike 2158 A5: three walks of one root append to one array, so a subtree is counted once. */
+  const names = [...new Set(unreadable)];
+  return { pathsUnreadable: names.length, pathsUnreadableNames: names.length ? names.slice(0, 8) : null };
 }
 
 /* The capture stamp a H10 filename carries, in either shape the corpus holds: `…_20260825195615_ECG`
@@ -874,7 +881,9 @@ console.log(
     `\n  the --max-nights ${MAX_NIGHTS} cap kept ${_cap.keptNights.length} of ${_cap.nights.length} dated night(s), earliest first, whole nights only` +
     (_cap.droppedNights.length ? ` · nights left by name: ${_cap.droppedNights.slice(0, 8).join(' · ')}${_cap.droppedNights.length > 8 ? ` · … (+${_cap.droppedNights.length - 8})` : ''}` : '') +
     (_cap.undated.length ? ` · ∅ ${_cap.undated.length} candidate head(s) carried no clock, offered after every dated night, ${_cap.keptUndated.length} read` : '') +
-    (walkUnreadable.length ? `\n  ∅ ${walkUnreadable.length} subtree(s) could not be read, so the paths they hold were never offered: ${walkUnreadable.slice(0, 3).join(' · ')}` : '') +
+    (walkCensus(walkUnreadable).pathsUnreadable
+      ? `\n  ∅ ${walkCensus(walkUnreadable).pathsUnreadable} subtree(s) could not be read, so the paths they hold were never offered: ${walkCensus(walkUnreadable).pathsUnreadableNames.slice(0, 3).join(' · ')}`
+      : '') +
     '\n'
 );
 console.log('file                                            fs      beats  refined  grid   bound  seg-ag  excluded (refined arm)');

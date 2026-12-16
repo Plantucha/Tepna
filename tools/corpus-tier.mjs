@@ -157,10 +157,13 @@ const NAS = path.resolve(opt('--nas', '/mnt/nas/tepna-corpus'));
    `--skip-mount-check` already turns off on purpose. */
 function wholeOpt(key, dflt, min, noun) {
   const i = args.indexOf(key);
-  const raw = i >= 0 && args[i + 1] ? args[i + 1] : dflt;
-  const n = Number(raw);
+  /* Shrike 2127 A1: a STATED flag must carry a whole number. `--keep " "` read Number(" ") = 0, which
+     is legal, so a blank value tiered the whole corpus out; a stated flag with no value fell back to
+     the default and said nothing. Only an unstated flag takes the default. */
+  const raw = i >= 0 ? args[i + 1] : dflt;
+  const n = typeof raw === 'string' && /^\d+$/.test(raw) ? Number(raw) : Number.NaN;
   if (!Number.isInteger(n) || n < min) {
-    console.error(`${key} must be a whole number of ${noun}, ${min} or more, and it reads ${JSON.stringify(raw)}`);
+    console.error(`${key} must be a whole number of ${noun}, ${min} or more, and it reads ${raw === undefined ? 'no value' : JSON.stringify(raw)}`);
     console.error('  nothing was walked, tiered or deleted: a window this tool cannot read would tier the whole corpus out at exit 0');
     process.exit(2);
   }
@@ -229,6 +232,15 @@ async function selftest() {
   await fs.writeFile(path.join(nas, night, 'plant.dat'), planted);
   await fs.writeFile(path.join(src, night, 'marker.done'), Buffer.alloc(0));
   const r = spawnSync(process.execPath, [fileURLToPath(import.meta.url), '--src', src, '--nas', nas, '--keep', '0', '--nas-min-files', '1', '--skip-mount-check', '--json'], { encoding: 'utf8' });
+  /* Shrike 2127 A1: a blank `--keep`, and a `--keep` with no value, refuse by name before any walk. */
+  const blankSrc = path.join(root, 'blank-src'),
+    blankNas = path.join(root, 'blank-nas');
+  await fs.mkdir(blankSrc, { recursive: true });
+  await fs.mkdir(blankNas, { recursive: true });
+  const keepRun = (tail) =>
+    spawnSync(process.execPath, [fileURLToPath(import.meta.url), '--src', blankSrc, '--nas', blankNas, '--nas-min-files', '1', '--skip-mount-check', '--json', ...tail], { encoding: 'utf8' });
+  const blankKeep = keepRun(['--keep', ' ']);
+  const noValueKeep = keepRun(['--keep']);
   let child = null;
   try {
     child = JSON.parse(r.stdout.slice(r.stdout.indexOf('{')));
@@ -379,6 +391,8 @@ async function selftest() {
     plantRefusedAndLeftLocal: plantLocal && res.refused === 1,
     corruptNasTwinNotOverwritten: nasPlant,
     zeroByteMarkerKeptLocal: markerLocal && res.zeroByte === 1,
+    aBlankKeepRefusesByName: blankKeep.status === 2 && /--keep must be a whole number/.test(String(blankKeep.stderr)),
+    aKeepWithNoValueRefusesByName: noValueKeep.status === 2 && /--keep must be a whole number/.test(String(noValueKeep.stderr)),
     childExit3: r.status === 3,
     /* ── ROW 2026-11-18-the-corpus-root-is-one-nfs-symlink-so-nothing-stays-local ──────────
        ANTI-VACUITY first: an empty stdout AND stderr would pass each refusal leg by examining
