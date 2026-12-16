@@ -375,3 +375,35 @@ def test_ONE_REJECTION_DOES_NOT_END_THE_SCAN_the_tests_after_it_are_still_planne
         "m::test_stacked (stacked parametrize)",
         "m::test_other (needs capsys)",
     ]
+
+
+# ── A MEASUREMENT OVER NOTHING REFUSES; A SKIPPED MUTANT IS NOT A SURVIVOR ──────────────────────────
+def test_tally_counts_each_verdict_by_its_own_name():
+    v = {"m.a": "killed", "m.b": "survived", "m.c": "skipped", "m.d": "killed"}
+    assert P.tally(v) == {"killed": 2, "survived": 1, "skipped": 1}
+
+
+def test_tally_never_counts_a_skipped_mutant_as_survived():
+    """`survived = total - killed` counted a mutant that did not compile as a test gap."""
+    assert P.tally({"m.a": "skipped", "m.b": "skipped"}) == {"killed": 0, "survived": 0, "skipped": 2}
+
+
+def test_measure_refusal_names_a_function_no_case_reaches():
+    why = P.measure_refusal(12, ["radio_looks_deaf", "clock_resync_reason"])
+    assert why is not None and why.startswith("no case reaches radio_looks_deaf, clock_resync_reason")
+
+
+def test_measure_refusal_refuses_zero_harvested_mutants():
+    why = P.measure_refusal(0, [])
+    assert why is not None and why.startswith("harvested 0 mutants")
+
+
+def test_measure_refusal_passes_a_covered_nonempty_run():
+    assert P.measure_refusal(1, []) is None
+
+
+def test_self_check_exit_separates_disagreement_from_nothing_compared():
+    assert P.self_check_exit(5, 1) == 1
+    assert P.self_check_exit(0, 0) == 2
+    assert P.self_check_exit(5, 0) == 0
+    assert P.self_check_exit(1, 0) == 0
