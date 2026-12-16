@@ -635,7 +635,7 @@
                 '<summary class="pwb-summary">' +
                 '<span class="pwb-header">⚠️ ' +
                 window._csvParseErrors.length +
-                ' file(s) had parse issues</span>' +
+                ' parse issue(s)</span>' + // Shrike 2628 F3: the count is of entries, and one file can add more than one
                 '<button class="btn btn-outline pwb-dismiss" data-act="removeClosest" data-sel=".parse-warning-banner">✕</button>' +
                 '</summary>' +
                 '<div class="pwb-body">' +
@@ -791,6 +791,19 @@
             }
             var nights = parseJSONL(text);
             if (nights.length) {
+              /* ∅ Shrike 2628 F2 — name the lines that did not load beside the nights that did. */
+              var _u = /** @type {any} */ (nights).unloaded,
+                _lost = _u ? _u.malformed + _u.noNight + _u.failed : 0;
+              if (_lost) {
+                var _why = [];
+                if (_u.malformed) _why.push(_u.malformed + ' do not parse');
+                if (_u.noNight) _why.push(_u.noNight + ' hold no night');
+                if (_u.failed) _why.push(_u.failed + ' could not be read as a night');
+                if (!window._csvParseErrors) window._csvParseErrors = [];
+                window._csvParseErrors.push(
+                  (file && file.name ? escHTML(file.name) + ': ' : '') + escHTML(_lost + ' of ' + _u.lines + ' lines did not load (' + _why.join(', ') + '); the other ' + nights.length + ' loaded.')
+                );
+              }
               resolve(nights);
               return;
             }
@@ -9835,13 +9848,24 @@
       }
     }
     var lines = text.trim().split(/\r?\n/);
+    /* ∅ Shrike 2628 F2 — each line that did not load is counted by its reason, so a file that
+       loads one night does not lose its other lines in silence. The count rides on the array as
+       `unloaded`, which no array method or JSON copy carries on. */
+    var unloaded = { lines: 0, malformed: 0, noNight: 0, failed: 0 };
+    Object.defineProperty(results, 'unloaded', { value: unloaded, enumerable: false });
     lines.forEach(function (line) {
       line = line.trim();
       if (!line) return;
+      unloaded.lines++;
+      var parsed = false;
       try {
         var obj = JSON.parse(line);
+        parsed = true;
         // Must have date + stats to be valid
-        if (!obj.date || !obj.stats) return;
+        if (!obj || !obj.date || !obj.stats) {
+          unloaded.noNight++;
+          return;
+        }
         var s = obj.stats;
         // Reconstruct night object compatible with renderAll/nightRowInner/nightDetail
         var night = {
@@ -10131,6 +10155,8 @@
         }
         results.push(night);
       } catch (e) {
+        if (parsed) unloaded.failed++;
+        else unloaded.malformed++;
         console.warn('[O2Ring] suppressed error:', e);
       }
     });

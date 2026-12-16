@@ -140089,6 +140089,17 @@
       T.eq('findSignal · an exact match ignores case and punctuation (`H.R.`)', N.findSignal({ Pres: {}, 'H.R.': {} }, ['pulse', 'heart rate', 'hr', 'pr']), 'H.R.');
       T.eq('findSignal control · with no exact label, the substring match still answers', N.findSignal({ EEG: {}, 'Pulse Rate': {} }, ['pulse', 'heart rate', 'hr', 'pr']), 'Pulse Rate');
       T.eq('findSignal control · MESA order still picks SpO2 for the oximetry list', N.findSignal({ Pres: {}, Flow: {}, HR: {}, SpO2: {} }, N.SPO2_LABELS), 'SpO2');
+      /* MSX-28 (Shrike 2633) — with no exact label, the fallback walked the KEYS first, so `Pres`
+         answered `pr` before `Pulse Rate` answered `pulse`. Now the names lead, and a short name matches
+         a whole token only. */
+      var HRL = ['pulse', 'heart rate', 'hr', 'pr'];
+      T.eq('findSignal · MSX-28 · `Pulse Rate` wins over the earlier `Pres` with no exact label', N.findSignal({ Pres: {}, 'Pulse Rate': {} }, HRL), 'Pulse Rate');
+      T.eq('findSignal · MSX-28 · `Pres` alone is not a pulse channel', N.findSignal({ Pres: {}, Flow: {} }, HRL), null);
+      T.eq('findSignal · MSX-28 · …nor is `Pressure`, in the other key order', N.findSignal({ Flow: {}, Pressure: {} }, HRL), null);
+      T.eq('findSignal · MSX-28 control · a short name still matches a whole token (`PR (bpm)`)', N.findSignal({ Pres: {}, 'PR (bpm)': {} }, HRL), 'PR (bpm)');
+      T.eq('findSignal · MSX-28 control · `HR ECG` holds the token `hr`', N.findSignal({ Pres: {}, 'HR ECG': {} }, HRL), 'HR ECG');
+      T.eq('findSignal · MSX-28 control · a long name still matches inside a label (`SpO2 BB`)', N.findSignal({ Pres: {}, 'SpO2 BB': {} }, N.SPO2_LABELS), 'SpO2 BB');
+      T.eq('findSignal · MSX-28 · the names lead: `SpO2 BB` wins over an earlier `Sat Status`', N.findSignal({ 'Sat Status': {}, 'SpO2 BB': {} }, N.SPO2_LABELS), 'SpO2 BB');
 
       /* ── 1 Hz resample: a DROPOUT IS NULL, never the last reading and never a default ──────────
          ⚠️ THIS BLOCK PREVIOUSLY ASSERTED THE OPPOSITE, and that is why the defect survived. It
@@ -171769,6 +171780,31 @@
       var own = run('own.json', '{"schema": {"name": "ganglior.node-export"}}');
       T.ok('CONTROL an own export routes to oxyLoadOwnExport', own.got.value && own.got.value[0] && own.got.value[0].date === 'own', JSON.stringify(own.got.value));
       T.eq('CONTROL …and leaves no parse error', own.errs.length, 0);
+      /* MSX-28 (Shrike 2628 F2) — a JSONL file that loads one night used to drop its other lines in
+         silence. Now one entry names the file, the lines lost by reason, and the lines read. */
+      var L1 = '{"date": "2026-06-10", "stats": {"meanSpo2": 95}}',
+        L2 = '{"date": "2026-06-11", "stats": {"meanSpo2": 94}}';
+      var part = run('nights.jsonl', [L1, '{"date": "2026-06-12", "stats": ', '{"note": "no night"}', L2].join('\n'));
+      T.ok('MSX-28 · a JSONL file with two good lines still loads both nights', part.got.value && part.got.value.length === 2, JSON.stringify(part.got.value && part.got.value.length));
+      T.eq('MSX-28 · …and leaves exactly one parse error for the two lost lines', part.errs.length, 1);
+      T.ok(
+        'MSX-28 · …which names the file, the lost count over the lines read, and each reason',
+        /^\[nights\.jsonl\]: \[2 of 4 lines did not load \(1 do not parse, 1 hold no night\); the other 2 loaded\.\]$/.test(String(part.errs[0])),
+        String(part.errs[0])
+      );
+      var clean = run('clean.jsonl', [L1, L2].join('\n'));
+      T.ok('MSX-28 CONTROL · a JSONL file whose lines all load leaves no parse error', clean.got.value && clean.got.value.length === 2 && clean.errs.length === 0, clean.errs.join(' · '));
+      if (realJSONL) {
+        var u = realJSONL([L1, 'nope', L2].join('\n')).unloaded;
+        T.ok('MSX-28 · parseJSONL counts the lines it read and the one that did not parse', !!u && u.lines === 3 && u.malformed === 1 && u.noNight === 0 && u.failed === 0, JSON.stringify(u));
+        T.eq('MSX-28 · …and the count stays off the JSON copy of the nights', JSON.stringify(realJSONL(L1)).indexOf('unloaded'), -1);
+        /* `flags` must be an array, so `5` parses and then throws in the night builder. */
+        var uf = realJSONL([L1, '{"date": "2026-06-13", "stats": {}, "flags": 5}'].join('\n')).unloaded;
+        T.ok('MSX-28 · a line that parses but cannot build a night counts as failed, not malformed', !!uf && uf.failed === 1 && uf.malformed === 0, JSON.stringify(uf));
+      }
+      /* MSX-28 (Shrike 2628 F3) — the banner counted entries and called them files. */
+      var dsp = src;
+      T.ok('MSX-28 · the banner names its count as parse issues, not files', dsp.indexOf("' parse issue(s)</span>'") >= 0 && dsp.indexOf("' file(s) had parse issues</span>'") < 0, 'banner label');
     });
 
     group('OxyDex sleep efficiency · an unread motion row is not a wake row', 'oxydex-dsp · motion-sleep · sleep-eff · absence', function (T) {
