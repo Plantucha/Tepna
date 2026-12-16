@@ -66,6 +66,7 @@
       "CPAPDex usage — the mask-on label draws mask-on hours, never the recording envelope :: CpapRender.cpapClinicalSummary",
       "CPAPDex usage — the mask-on label draws mask-on hours, never the recording envelope :: CpapRender.renderHistory",
       "CPAPDex usage — the mask-on label draws mask-on hours, never the recording envelope :: CpapRender.renderKPIs",
+      "MSX-22 — a CPAP session with no EVE lane counts no events (Shrike 1920 A1) :: MSX-22 · CpapRender.sessionsCard wired",
       "CPAPDex usage — the mask-on label draws mask-on hours, never the recording envelope :: CpapRender.renderNight",
       "CSP present on the unbundled analysis/landing pages (N1) :: env.nonBundleCsp provided to the runner",
       "Capture-recapture — three estimators, and the one-inflation trap between them :: capture-recapture core is wired into this lane",
