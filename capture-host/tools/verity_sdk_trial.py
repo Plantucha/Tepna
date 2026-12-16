@@ -17,7 +17,9 @@ Same split as `find_blindspots.py` / `blind_spots.py`.
 
 THE EXIT-CODE CONTRACT:
     0  the report printed, or the write completed and the parse proof came back clean
-    1  REFUSED — a missing config, no Verity block, or a parse proof that found a third moved value
+    1  REFUSED — a missing config, no Verity block, or a parse proof that found a third moved value.
+       The proof runs twice: over the strings before the write, and over the two files read back
+       after it. A read-back refusal restores the config from the backup and names both files.
 
 PyYAML IS REQUIRED, and its absence is a refusal rather than a skipped check: without a parser this
 cannot prove the write moved only two keys, and a write it cannot prove is a write it must not make.
@@ -145,7 +147,13 @@ def main() -> int:
         f.writelines(after)
     print(f"\nwrote {CONFIG}")
     print(f"backup: {bak}")
-    print("The parse check read the written file and found only the two keys moved.")
+    problems = VT.read_back_problems("".join(after), "".join(read(CONFIG)), "".join(read(bak)), a.ppg, loader())
+    if problems:
+        for p in problems:
+            print(f"  ✗ {p}")
+        shutil.copyfile(bak, CONFIG)
+        raise SystemExit(f"REFUSING: the read-back did not come back clean — restored {CONFIG} from {bak}")
+    print("The parse check read the written file and the backup back from disk, and found only the two keys moved.")
     print(f"\nNOT restarted. The trial starts when you run: {VT.RESTART}")
     print("Revert with: this script, verb `revert`.")
     return 0
