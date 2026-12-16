@@ -18,6 +18,10 @@
 #
 # A night with no sidecar reports `sidecars: 0` rather than being skipped silently — "nothing to
 # measure" and "measured nothing" are different answers, and only one of them is a data limitation.
+#
+# A path that is not a directory reports `sidecars: null` with a `reason`, and the run exits 2 (Shrike
+# 2584 A1). Before, a mistyped night path gave the same `sidecars: 0` record as a real night with no
+# sidecar, and the run exited 0, so a wrong path read as a measured night.
 
 import argparse
 import json
@@ -31,12 +35,13 @@ import nightqc  # noqa: E402
 
 def backfill(night_dir: str) -> dict:
     """Every derived arrival field for one night. Reads the sidecars; writes nothing."""
-    sidecars = (
-        sorted(f for f in os.listdir(night_dir) if f.endswith("_PMDARRIVAL.csv")) if os.path.isdir(night_dir) else []
-    )
+    name = os.path.basename(os.path.realpath(night_dir))
+    if not os.path.isdir(night_dir):
+        return {"night": name, "sidecars": None, "streams": None, "reason": "not a directory"}
+    sidecars = sorted(f for f in os.listdir(night_dir) if f.endswith("_PMDARRIVAL.csv"))
     rows = nightqc.arrival_quality(night_dir) if sidecars else []
     return {
-        "night": os.path.basename(os.path.realpath(night_dir)),
+        "night": name,
         "sidecars": len(sidecars),
         "streams": [
             {
@@ -79,6 +84,10 @@ def main(argv=None) -> int:
     else:
         json.dump(report, sys.stdout, indent=1, sort_keys=True)
         print()
+    unread = [n for n, r in zip(a.nights, report) if r["sidecars"] is None]
+    if unread:
+        print(f"{len(unread)} of {len(report)} night path(s) are not a directory: {', '.join(unread)}", file=sys.stderr)
+        return 2
     return 0
 
 

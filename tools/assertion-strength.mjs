@@ -118,6 +118,42 @@ export function parseVerdicts(text, n) {
   return out;
 }
 
+/* ONLY A MODEL ANSWER IS A VERDICT (Shrike 2505 A1, A4). The default run asks no model, so it judges
+   nothing, and a candidate that the model gave no line for is not judged either. Before, the default
+   run wrote each candidate as UNJUDGED, counted it as "judged", and a later `--resume --model` run
+   skipped it as done. A missing line was written as SKIP, which means "not a numeric property
+   assertion", and the summary counted the two together. */
+export const VERDICTS = new Set(['VALUE', 'BOUND', 'SKIP']);
+export const isJudged = (rec) => !!rec && VERDICTS.has(rec.verdict);
+/* The candidates that still need a model answer. A ledger row with no verdict does not count as done. */
+export const todoOf = (cands, get) => cands.filter((c) => !isJudged(get(c.line)));
+
+/* Records each candidate that the model answered and returns how many it did not answer. */
+export function recordReplies(batch, verdicts, record) {
+  let none = 0;
+  batch.forEach((c, k) => {
+    const v = verdicts[k];
+    if (!v) {
+      none++;
+      return;
+    }
+    record(c.line, { line: c.line, text: c.text.slice(0, 190), verdict: v.verdict, why: v.why });
+  });
+  return none;
+}
+
+export function summaryLines(rows, nCands, { useModel, noReply, took }) {
+  const judged = rows.filter(isJudged);
+  const n = (v) => judged.filter((r) => r.verdict === v).length;
+  const head = `${judged.length} judged of ${nCands} in ${took}`;
+  const out = [useModel ? head : `${head}; the model step is off (--model turns it on), so this run judged no assertion and only lists the candidates`];
+  out.push(`  VALUE (an exact answer may be derivable): ${n('VALUE')}`);
+  out.push(`  BOUND (a bound is all there is)         : ${n('BOUND')}`);
+  out.push(`  SKIP (not a numeric property assertion) : ${n('SKIP')}`);
+  if (useModel) out.push(`  NO REPLY (the model gave no line)       : ${noReply}  (not judged; a --resume run asks again)`);
+  return out;
+}
+
 async function ask(batch) {
   const numbered = batch.map((c, i) => `${i + 1}. ${c.text.slice(0, 170)}`).join('\n');
   const prompt =
@@ -189,6 +225,34 @@ if (IS_MAIN && process.argv.includes('--selftest')) {
   ok('verdicts parse by index', v[0].verdict === 'VALUE' && v[1].verdict === 'BOUND' && v[2].verdict === 'SKIP');
   ok('…and carry the reason', /power law/.test(v[0].why));
   ok('out-of-range indices are ignored', parseVerdicts('9: VALUE x', 2).length === 0);
+  /* Shrike 2505 A1: the default run judges nothing, and a row with no verdict is not done. */
+  const off = summaryLines([], 5, { useModel: false, noReply: 0, took: '0s' });
+  ok('2505 A1 · the default run says 0 judged and names the reason', /^0 judged of 5 /.test(off[0]) && /model step is off .* judged no assertion/.test(off[0]), off[0]);
+  ok('2505 A1 · the default run has no NO REPLY line, because it asked no model', !off.some((l) => /NO REPLY/.test(l)));
+  const old = new Map([
+    [10, { verdict: 'UNJUDGED' }],
+    [11, { verdict: 'BOUND' }]
+  ]);
+  const td = todoOf([{ line: 10 }, { line: 11 }, { line: 12 }], (k) => old.get(k));
+  ok('2505 A1 · a resume asks again for an UNJUDGED row and an absent row, and not for a judged row', td.map((c) => c.line).join() === '10,12', JSON.stringify(td));
+  ok(
+    '2505 A1 · CONTROL · each model verdict counts as judged, UNJUDGED and an absent row do not',
+    ['VALUE', 'BOUND', 'SKIP'].every((v) => isJudged({ verdict: v })) && !isJudged({ verdict: 'UNJUDGED' }) && !isJudged(undefined)
+  );
+  /* Shrike 2505 A4: a missing model line is NO REPLY, never SKIP. */
+  const got = [];
+  const none = recordReplies(
+    [
+      { line: 1, text: 'a' },
+      { line: 2, text: 'b' }
+    ],
+    [{ verdict: 'BOUND', why: 'w' }],
+    (k, r) => got.push([k, r.verdict])
+  );
+  ok('2505 A4 · a candidate with no model line is not recorded, and the run counts it', none === 1 && JSON.stringify(got) === '[[1,"BOUND"]]', JSON.stringify({ none, got }));
+  const on = summaryLines([{ verdict: 'SKIP' }, { verdict: 'VALUE' }, { verdict: 'UNJUDGED' }], 4, { useModel: true, noReply: 2, took: '1s' });
+  ok('2505 A4 · the header counts only the model verdicts', /^2 judged of 4 in 1s$/.test(on[0]), on[0]);
+  ok('2505 A4 · SKIP and NO REPLY are separate lines', on.some((l) => /^ {2}SKIP .*: 1$/.test(l)) && on.some((l) => /^ {2}NO REPLY .*: 2 /.test(l)), JSON.stringify(on));
   ok(
     '§1: the resume ledger resolves within a declared state candidate',
     stateDirs(ROOT).some((d) => resolveStatePath(ROOT, 'assertion-strength.jsonl').startsWith(d)),
@@ -213,43 +277,38 @@ if (IS_MAIN && !process.argv.includes('--selftest')) {
   const ledger = new ResumeLedger(argv.includes('--resume') ? resolveStatePath(ROOT, 'assertion-strength.jsonl') /* §1: shared-first, legacy in-tree fallback */ : null, fp).load();
   if (ledger.stale) process.stderr.write('  ⚠ ledger describes different inputs — starting from zero\n');
   ledger.begin();
-  const todo = cands.filter((c) => !ledger.has(c.line));
-  process.stderr.write(`  ${cands.length} candidate assertion(s); ${ledger.size} already judged, ${todo.length} to go — budget ${minutes} min\n`);
+  const todo = useModel ? todoOf(cands, (k) => ledger.get(k)) : [];
+  const judgedBefore = ledger.values().filter(isJudged).length;
+  process.stderr.write(
+    useModel
+      ? `  ${cands.length} candidate assertion(s); ${judgedBefore} already judged, ${todo.length} to go — budget ${minutes} min\n`
+      : `  ${cands.length} candidate assertion(s); the model step is off, so none is judged\n`
+  );
+  let noReply = 0;
   const t0 = Date.now();
   const deadline = t0 + minutes * 60000;
   let done = 0;
   for (let i = 0; i < todo.length; i += BATCH) {
     if (Date.now() > deadline) {
-      process.stderr.write(`  ⏱ budget reached — stopping cleanly with ${ledger.size} judged\n`);
+      process.stderr.write(`  ⏱ budget reached — stopping cleanly with ${ledger.values().filter(isJudged).length} judged\n`);
       break;
     }
     const batch = todo.slice(i, i + BATCH);
     let verdicts = [];
-    if (!useModel) {
-      batch.forEach((c) => ledger.record(c.line, { line: c.line, text: c.text.slice(0, 190), verdict: 'UNJUDGED', why: 'inventory only — model step disabled' }));
-      done += batch.length;
-      continue;
-    }
     try {
       verdicts = await ask(batch);
     } catch (e) {
       process.stderr.write('  ⚠ model call failed: ' + e.message + '\n');
       break;
     }
-    batch.forEach((c, k) => {
-      const v = verdicts[k] || { verdict: 'SKIP', why: 'no verdict returned' };
-      ledger.record(c.line, { line: c.line, text: c.text.slice(0, 190), verdict: v.verdict, why: v.why });
-    });
+    noReply += recordReplies(batch, verdicts, (k, r) => ledger.record(k, r));
     done += batch.length;
     const el = (Date.now() - t0) / 1000;
-    process.stderr.write(progressLine(ledger.size, cands.length, 1, el / Math.max(1, done), 'judged', el) + '\n');
+    process.stderr.write(progressLine(ledger.values().filter(isJudged).length, cands.length, 1, el / Math.max(1, done), 'judged', el) + '\n');
   }
   const all = ledger.values();
   const value = all.filter((r) => r.verdict === 'VALUE');
-  console.log(`\n▸ ASSERTION STRENGTH — ${all.length} judged of ${cands.length} in ${fmtDuration((Date.now() - t0) / 1000)}`);
-  console.log(`  VALUE (an exact answer may be derivable): ${value.length}`);
-  console.log(`  BOUND (a bound is all there is)         : ${all.filter((r) => r.verdict === 'BOUND').length}`);
-  console.log(`  SKIP                                    : ${all.filter((r) => r.verdict === 'SKIP').length}`);
+  console.log('\n▸ ASSERTION STRENGTH — ' + summaryLines(all, cands.length, { useModel, noReply, took: fmtDuration((Date.now() - t0) / 1000) }).join('\n'));
   console.log('\n  ⚠ THESE ARE RANKINGS, NOT FINDINGS. Each must be confirmed by writing the exact');
   console.log('    assertion and re-applying a mutant; the model is wrong often enough that its');
   console.log('    output may only ever decide REVIEW ORDER.\n');

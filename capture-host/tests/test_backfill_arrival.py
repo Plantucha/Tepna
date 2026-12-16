@@ -57,9 +57,40 @@ def test_a_night_with_no_sidecar_REPORTS_zero_rather_than_being_skipped(tmp_path
     assert got == {"night": "2026-07-25", "sidecars": 0, "streams": []}
 
 
-def test_a_night_directory_that_is_not_there_is_not_an_exception(tmp_path):
+def test_a_night_directory_that_is_not_there_is_absent_not_zero(tmp_path):
+    """Shrike 2584 A1: a wrong path is not a night with no sidecar, so it is null with a reason, never 0."""
     got = backfill_arrival.backfill(os.path.join(tmp_path, "nope"))
-    assert got["sidecars"] == 0 and got["streams"] == []
+    assert got == {"night": "nope", "sidecars": None, "streams": None, "reason": "not a directory"}
+
+
+def test_a_file_in_place_of_a_night_is_not_a_directory(tmp_path):
+    f = os.path.join(tmp_path, "2026-08-12")
+    open(f, "w").close()
+    assert backfill_arrival.backfill(f)["sidecars"] is None
+
+
+def test_main_exits_2_and_names_a_night_path_that_is_not_there(tmp_path, capsys):
+    d = _night(tmp_path)
+    gone = os.path.join(tmp_path, "nope")
+    assert backfill_arrival.main([d, gone]) == 2
+    out, err = capsys.readouterr()
+    rep = json.loads(out)
+    assert [r["sidecars"] for r in rep] == [1, None], "the readable night still reports"
+    assert err.strip() == f"1 of 2 night path(s) are not a directory: {gone}"
+
+
+def test_main_with_json_also_exits_2_for_a_night_path_that_is_not_there(tmp_path, capsys):
+    out = os.path.join(tmp_path, "report.json")
+    assert backfill_arrival.main(["--json", out, os.path.join(tmp_path, "nope")]) == 2
+    capsys.readouterr()
+    assert json.loads(open(out).read())[0]["reason"] == "not a directory"
+
+
+def test_main_CONTROL_a_real_night_with_no_sidecar_exits_0(tmp_path, capsys):
+    d = os.path.join(tmp_path, "2026-07-25")
+    os.makedirs(d)
+    assert backfill_arrival.main([d]) == 0
+    assert json.loads(capsys.readouterr().out)[0]["sidecars"] == 0
 
 
 def test_the_report_carries_the_fields_an_old_summary_is_missing(tmp_path):
