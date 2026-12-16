@@ -260,7 +260,7 @@ jobs:
           # dependency there declares it to humans and to `check.sh`, and NOT to the job that runs the
           # tests. Measured: the property suite passed locally (my venv had it from a manual install)
           # and both matrix legs failed collection here with ModuleNotFoundError.
-          pip install pytest pytest-cov pytest-xdist pytest-timeout ruff shellcheck-py hypothesis
+          pip install pytest pytest-cov pytest-xdist pytest-timeout ruff shellcheck-py==0.11.0.1 hypothesis
           pip install -r requirements.txt
       - name: Lint (ruff — real errors only)
         if: needs.changes.outputs.run == 'true'
@@ -622,7 +622,7 @@ jobs:
           # `tools/mutate_set.py` read 141 of 141 declared modules under each version — a byte-
           # identical ordered mutant list, 80772 mutants each side, 0 moved — and 3.9.0 reads the
           # public `item.nodeid` as 3.8.1 does.
-          pip install pytest==9.2.0 mutmut==3.9.0 hypothesis shellcheck-py
+          pip install pytest==9.2.0 mutmut==3.9.0 hypothesis shellcheck-py==0.11.0.1
           pip install -r requirements.txt
       - name: Mutate only what this PR changed
         # `tools/mutate.py` shells out to `.venv/bin/python`; on the runner the venv is the ambient
