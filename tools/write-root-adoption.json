@@ -160,6 +160,7 @@
     "tools/xss-sink-gate.mjs": "its writes sit in its selftest, which builds a two-branch git fixture repo under `mkdtempSync(tmpdir())` and removes it, so the write regex reads its own test data; the gate writes no tracked artifact and nothing under the checkout"
    },
    "pending": [
+    "tools/analysis-rerun.mjs",
     "tools/beat-error-recovery.mjs",
     "tools/board-note.mjs",
     "tools/ci-tree-reuse.mjs",
@@ -192,6 +193,7 @@
     "tools/release-land.mjs",
     "tools/ring-offset-census.mjs",
     "tools/ring-rate-cause.mjs",
+    "tools/secret-scan.mjs",
     "tools/sidecar-census.mjs",
     "tools/stage-lab.mjs",
     "tools/stitch-31d-run.mjs",
@@ -357,6 +359,26 @@
      "since": "2026-12-17",
      "wrapper": "judgeRootOrDie",
      "reading": "the benchmark reads the briefs of the tree it resolves, so a cross-checkout run would report a recall over briefs it was not asked about; the selftest and the sample keep their reach"
+    },
+    "tools/cvhr-edge-widen.mjs": {
+     "since": "2026-12-17",
+     "wrapper": "judgeRootOrDie",
+     "reading": "both phases drive the detectors that cvhr-gap-edge loads from its own tree, so a cross-checkout run would report the widen for detectors it never loaded; the selftest and the sample keep their reach"
+    },
+    "tools/lomb-share-profile.mjs": {
+     "since": "2026-12-17",
+     "wrapper": "judgeRootOrDie",
+     "reading": "the published share times the two DSP files of the tree it resolves, and that tree also gives the commit stamp, so a cross-checkout run would publish the share of another tree"
+    },
+    "tools/respcv-lomb-share.mjs": {
+     "since": "2026-12-17",
+     "wrapper": "judgeRootOrDie",
+     "reading": "the published share times the DSP file of the tree it resolves, and that tree also gives the commit stamp, so a cross-checkout run would publish the share of another tree"
+    },
+    "tools/trio-eligible-nights.mjs": {
+     "since": "2026-12-17",
+     "wrapper": "judgeRootOrDie",
+     "reading": "--check and --json count the tracked folders of the tree it resolves, so a cross-checkout run would call the artifact current for a tree it never read; the selftest keeps its reach"
     }
    },
    "exempt": {
@@ -375,16 +397,14 @@
     "tools/tch-degeneracy-d7.mjs": "The helper `gitCommit` asks `git rev-parse --short HEAD` at the tool root and reaches every verdict through `verdicts(res, gitCommit())`.",
     "tools/verdict-emit.mjs": "The shared helper `gitShort` asks `git rev-parse --short HEAD` at the tool root and stamps `producedBy.commit` for every verdict an adopter emits.",
     "tools/verdict-undeclared.mjs": "The helper `headCommit` asks `git rev-parse --short HEAD` at the tool root and feeds `producedBy.commit`, which names the code that produced the verdict.",
-    "tools/xerj-load.mjs": "The inline stamp inside `verdictOf` asks `git rev-parse --short HEAD` at the tool root and feeds `producedBy.commit`, with a named reason when git refuses."
+    "tools/xerj-load.mjs": "The inline stamp inside `verdictOf` asks `git rev-parse --short HEAD` at the tool root and feeds `producedBy.commit`, with a named reason when git refuses.",
+    "tools/h10-session-rate.mjs": "The constant `COMMIT` asks `git rev-parse --short HEAD` at the tool root and feeds `producedBy.commit`. The other child is its own CLI inside the selftest. It judges the records of a corpus and loads no code from a tree."
    },
    "pending": [
     "tools/board.mjs",
-    "tools/cvhr-edge-widen.mjs",
     "tools/defect-bench-solve.mjs",
     "tools/defect-bench.mjs",
     "tools/extreme-mutate.mjs",
-    "tools/h10-session-rate.mjs",
-    "tools/lomb-share-profile.mjs",
     "tools/measurement-emitter-perf-oxydex.mjs",
     "tools/measurement-walk.mjs",
     "tools/mutate.mjs",
@@ -394,9 +414,7 @@
     "tools/qwen-lead-check.mjs",
     "tools/reanchor-equivalence.mjs",
     "tools/rebase-safe.mjs",
-    "tools/respcv-lomb-share.mjs",
     "tools/trio-batch.mjs",
-    "tools/trio-eligible-nights.mjs",
     "tools/unit-health.mjs",
     "tools/xerj-bench.mjs"
    ]

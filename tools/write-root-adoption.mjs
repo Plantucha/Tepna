@@ -64,9 +64,12 @@ export const CRITERION = { name: 'undeclared_or_dropped_sites', threshold: 0, un
 /* THE TWO SHAPES, from the brief's own published greps. Every regex here reads comment-blanked source,
    so a tool that merely NAMES a wrapper in a comment is not a candidate and not an adopter. */
 export const SHAPES = {
+  /* THE ROOT MAY BE A `let`. A tool that adopts `judgeRootOrDie` assigns its root again, so it declares
+     a `let`. The shape read `const` alone, and each judge adoption then hid its own write site. Two
+     tools sat outside every row that way. */
   write: {
     from: 'the brief §1 grep: a root from `import.meta.url`, filtered by `writeFileSync` or `appendFileSync`',
-    all: [/const (ROOT|REPO_ROOT|repoRoot)\s*=[^\n]*import\.meta\.url/, /writeFileSync|appendFileSync/]
+    all: [/(?:const|let|var) (ROOT|REPO_ROOT|repoRoot)\s*=[^\n]*import\.meta\.url/, /writeFileSync|appendFileSync/]
   },
   judge: {
     from: 'the brief §6.2 grep: a verdict, `fileURLToPath(import.meta.url)`, and that root as a child `cwd`',
@@ -340,6 +343,7 @@ function selftest() {
   const W_SRC = 'const ROOT = dirname(fileURLToPath(import.meta.url));\nwriteFileSync(x, y);\n';
   const J_SRC = "const Verdict = require('../verdict.js');\nconst ROOT = fileURLToPath(import.meta.url);\nspawnSync('git', a, { cwd: ROOT });\n";
   ok('a write candidate resolves a root and writes', isCandidate('write', W_SRC));
+  ok('a root a wrapper can replace is a `let`, and it stays a write candidate', isCandidate('write', W_SRC.replace('const ROOT', 'let ROOT')));
   ok('a root with no write is no write candidate', !isCandidate('write', 'const ROOT = dirname(fileURLToPath(import.meta.url));\n'));
   ok('a write with no root is no write candidate', !isCandidate('write', 'writeFileSync(a, b);\n'));
   ok('a judge candidate needs all three', isCandidate('judge', J_SRC));

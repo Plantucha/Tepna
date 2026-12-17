@@ -65,7 +65,12 @@
  *
  * WRITE-ROOT READING (brief WRITE-ROOT-ADOPTION-2026-11-03 §3, `pending` row 2026-12-17). The run
  * writes only to the path that the caller gives to `--out`. No default lands in a checkout. The row
- * stays pending, as the brief asks. */
+ * stays pending, as the brief asks.
+ *
+ * THE JUDGE READING (§6 of the same brief). Both phases drive the two detectors that `cvhr-gap-edge.mjs`
+ * loads from its own tree. A run launched from another worktree measured the detectors of this checkout
+ * and reported the widen for that one. The run now refuses with exit 2. `--selftest` and
+ * `--verdict-sample` load no detector, so they keep their reach. */
 import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { execSync } from 'node:child_process';
 import { createRequire } from 'node:module';
@@ -76,8 +81,9 @@ import { corpusSearch } from './regen-goldens-core.mjs';
 import { checkArgv, isCliEntry, refuseUnknownArgvOrExit } from './argv-guard.mjs';
 import { exitFor } from './verdict-exit.mjs';
 import { populationVerdict, ruleLine, snapshotNights } from './corpus-scope-core.mjs';
+import { judgeRootOrDie } from './write-root.mjs';
 
-const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
+let ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const Verdict = createRequire(import.meta.url)(join(ROOT, 'verdict.js'));
 const argv = process.argv.slice(2);
 const has = (f) => argv.includes(f);
@@ -618,6 +624,8 @@ async function main() {
     );
     return 0;
   }
+  /* The verdict judges the checkout of the run, so a run from another checkout refuses here. */
+  ROOT = judgeRootOrDie(import.meta.url);
   const { P, E } = await realms();
   say('▸ phase 1 · planted — does widening by the detector’s own support neutralise the edge term?');
   const planted = plantedPhase(P, E);
