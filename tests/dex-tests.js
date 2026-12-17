@@ -139047,7 +139047,7 @@
     group('∅ cohort-worker — a refused night clock places no desaturation', 'absence · cohort · oxydex', function (T) {
       var CW = env.CohortWorker;
       if (!CW) {
-        T.skip('CohortWorker realm not in env', 'node:vm realm is built by run-tests.mjs (browser lane)');
+        T.skip('the cohort-worker realm is booted', 'CohortWorker not in env — Node-lane only: the node:vm realm is built by run-tests.mjs');
         return;
       }
       var f = CW.desatStamps;
