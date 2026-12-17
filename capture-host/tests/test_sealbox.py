@@ -231,7 +231,7 @@ def test_write_card_names_the_file_by_box_and_key_and_writes_atomically(tmp_path
 def test_extra_info_reads_each_fact_from_where_it_lives_and_nulls_the_rest():
     cfg = {
         "devices": [
-            {"vendor": "Polar", "model": "H10", "device_id": "0284", "address": "24:AC:AC:02:84:96"},
+            {"vendor": "Polar", "model": "H10", "device_id": "0284", "address": "AA:BB:CC:DD:EE:01"},
             {"name": "x"},
             "junk",
         ],
