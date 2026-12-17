@@ -429,6 +429,11 @@ export function crossCheckoutVerdict(reason) {
 }
 
 /** No parser means the run examined nothing, so the object says so over an empty population (§∅). */
+/** THE SAMPLE DRIVES NOTHING. It ran the whole drive and exited 0 over a FAIL (Shrike 919 F1). */
+export function sampleVerdict() {
+  return { ...noParserVerdict(), reason: 'sample only — this invocation drove no recipe' };
+}
+
 export function noParserVerdict() {
   return {
     schema: 'tepna.verdict/1',
@@ -545,6 +550,16 @@ function selftest(parse = jsParse()) {
   ok('verdict.js accepts the NOT_RUN object', V.validate(noParserVerdict()).ok === true);
   ok('verdict.js accepts the cross-checkout refusal object', V.validate(crossCheckoutVerdict('two checkouts')).ok === true);
   ok('an absent parser emits NOT_RUN over an empty population', noParserVerdict().status === 'NOT_RUN' && noParserVerdict().population.eligible === 0);
+  ok('the sample is a NOT_RUN object over an empty population (919 F1)', V.validate(sampleVerdict()).ok === true && sampleVerdict().status === 'NOT_RUN' && sampleVerdict().population.checked === 0);
+  ok(
+    '…and the sample arm returns before the drive spawns a recipe',
+    (() => {
+      /* Split needles, so this leg's own text is never the match. */
+      const arm = selfSrc.indexOf("argv.includes('--verdict" + "-sample')) {");
+      const drive = selfSrc.indexOf('RECIPES.map((r) => ' + 'driveOne');
+      return arm > 0 && drive > 0 && arm < drive;
+    })()
+  );
 
   /* This driver holds its whole program in `main()`, so it never wears the shape it drives. */
   const self = flagExitShape(selfSrc, 'flag-exit-drive.mjs', parse);
@@ -593,6 +608,11 @@ function main() {
     process.exitCode = selftest(parse);
     return;
   }
+  if (argv.includes('--verdict-sample')) {
+    console.log(JSON.stringify(sampleVerdict()));
+    process.exitCode = 0;
+    return;
+  }
   if (!parse) {
     console.log(JSON.stringify(noParserVerdict()));
     process.exitCode = 2;
@@ -604,11 +624,6 @@ function main() {
   /* UNKNOWN is exit 2 — it could not look. A real drive failure is exit 1. `--json` reads the same
      map now; it gave 1 for UNKNOWN before (Shrike 490, extra). */
   const code = exitOf(v.status);
-  if (argv.includes('--verdict-sample')) {
-    console.log(JSON.stringify(v));
-    process.exitCode = 0;
-    return;
-  }
   if (argv.includes('--json')) {
     console.log(JSON.stringify({ results, undriven: UNDRIVEN, verdict: v }, null, 2));
     process.exitCode = code;
