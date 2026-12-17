@@ -72,6 +72,13 @@ def test_a_window_that_would_never_open_refuses():
     assert a["armed"] is False and "never open" in a["why"]
 
 
+def test_an_ENABLED_harvest_with_no_hour_clashes_at_its_default_13():
+    a = C.spool_arming({"cpap": {"enabled": True, "spool_pull": {"enabled": True, "at_hour": 13}}})
+    assert a["armed"] is False and "hour(s) 13, 14" in a["why"]
+    a = C.spool_arming({"cpap": {"enabled": True, "spool_pull": {"enabled": True, "at_hour": 9}}})
+    assert a["armed"] is True
+
+
 def test_a_window_overlapping_the_ENABLED_harvest_refuses_and_names_the_hour():
     a = C.spool_arming({"cpap": {"enabled": True, "at_hour": 13, "spool_pull": {"enabled": True, "at_hour": 13}}})
     assert a["armed"] is False

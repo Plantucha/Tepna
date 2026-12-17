@@ -14,6 +14,7 @@ REAL oximetry sample, which no file on that card contains — the test says so i
 value that would pass while proving nothing.
 """
 
+import glob
 import os
 import sys
 
@@ -129,25 +130,57 @@ def test_an_unknown_type_is_reported_not_silently_passed():
     assert diffs and "not in the dictionary" in diffs[0]
 
 
+def _assert_card_matches(datalog):
+    """Read up to three files of EACH recording type off a card and hold them to the dictionary. The
+    count is per type: one total count passed a card whose PLD and SA2 globs found nothing."""
+    for kind in ("BRP", "PLD", "SA2"):
+        hits = sorted(glob.glob(f"{datalog}/*/*_{kind}.edf"))
+        assert hits, f"the card is present but yielded no {kind} file — the glob is wrong"
+        for path in hits[:3]:
+            with open(path, "rb") as f:
+                raw = f.read()  # read_edf unpacks every record; a truncated buffer raises
+            edf = cpap_edf.read_edf(raw)
+            assert cpap_edf.declaration_matches(kind, _decl(edf), cpap_edf_dict.TYPES) == [], path
+
+
+_CARD_START = (2026, 8, 30, 23, 0, 0)
+
+
+def _card_files():
+    return {
+        "BRP": cpap_edf.build_brp([0.1] * 1500, [6.0] * 1500, _CARD_START, "S"),
+        "PLD": cpap_edf.build_pld({"Press.2s": [6.0] * 30}, _CARD_START, "S"),
+        "SA2": cpap_edf.build_sa2([(0, 97, 64)], _CARD_START, "S"),
+    }
+
+
+def _plant_card(root, files):
+    night = root / "20260830"
+    night.mkdir(parents=True)
+    for kind, edf in files.items():
+        (night / f"20260830_230000_{kind}.edf").write_bytes(cpap_edf.write_edf(edf))
+    return str(root)
+
+
+def test_the_card_check_passes_a_card_with_every_recording_type(tmp_path):
+    _assert_card_matches(_plant_card(tmp_path, _card_files()))
+
+
+@pytest.mark.parametrize("absent", ["BRP", "PLD", "SA2"])
+def test_the_card_check_names_a_recording_type_the_card_does_not_hold(tmp_path, absent):
+    files = _card_files()
+    del files[absent]
+    with pytest.raises(AssertionError, match=f"yielded no {absent} file"):
+        _assert_card_matches(_plant_card(tmp_path, files))
+
+
 @pytest.mark.skipif(
     not os.path.isdir("/srv/tepna/captures/cpap/DATALOG"),
     reason="no reference card on this box — the dictionary cannot be re-checked here",
 )
 def test_the_dictionary_still_matches_the_real_card():
     """The one test that can catch the table going stale. Skips honestly rather than faking a card."""
-    import glob
-    import struct  # noqa: F401
-
-    checked = 0
-    for kind in ("BRP", "PLD", "SA2"):
-        hits = glob.glob(f"/srv/tepna/captures/cpap/DATALOG/*/*_{kind}.edf")
-        for path in hits[:3]:
-            with open(path, "rb") as f:
-                raw = f.read()  # read_edf unpacks every record; a truncated buffer raises
-            edf = cpap_edf.read_edf(raw)
-            assert cpap_edf.declaration_matches(kind, _decl(edf), cpap_edf_dict.TYPES) == [], path
-            checked += 1
-    assert checked, "the card is present but yielded no files — the glob is wrong, not the card"
+    _assert_card_matches("/srv/tepna/captures/cpap/DATALOG")
 
 
 def test_a_wrong_signal_COUNT_is_reported_before_the_field_walk():
@@ -211,13 +244,127 @@ _CARD = {
     "STR": (1, 125, 1, "86400.00", "20224", "EDF"),
 }
 
-# The counts-per-unit the card declares for each quantity. A gain outside this set is not a channel
-# the AS11 wrote, so a changed digit in STR's 78 rows lands outside it.
-_GAINS = (0.002, 0.01, 0.02, 0.1, 0.125, 0.2, 1.0)
+# The counts-per-unit STR declares. Many changed digits keep the gain inside this set, so the set is a
+# shape check only; `_STR_DECLARED` below pins the rows.
+_GAINS = (0.002, 0.02, 0.1, 0.125, 0.2, 1.0)
+
+# STR's 78 rows, grouped by the declaration they share: (unit, phys_min, phys_max, dig_min, dig_max, spr).
+# Read against the STR.edf header of the card on 2026-12-16: all 78 rows equal.
+_STR_DECLARED = {
+    ("", "0.00", "24836.00", "0", "24836", "1"): ("Date",),
+    ("MINUTES", "0.00", "1440.00", "0", "1440", "20"): (
+        "MaskOn",
+        "MaskOff",
+    ),
+    ("", "0.00", "255.00", "0", "255", "1"): ("MaskEvents",),
+    ("min.", "0.00", "1440.00", "0", "1440", "1"): (
+        "Duration",
+        "SpO2Thresh",
+    ),
+    ("", "0", "16", "0", "16", "1"): (
+        "Mode",
+        "S.AS.Comfort",
+        "S.RampEnable",
+        "S.EPR.ClinEnable",
+        "S.EPR.EPREnable",
+        "S.EPR.EPRType",
+        "S.SmartStart",
+        "S.PtAccess",
+        "S.ABFilter",
+        "S.Mask",
+        "S.Tube",
+        "S.ClimateControl",
+        "S.HumEnable",
+        "S.TempEnable",
+        "HeatedTube",
+        "Humidifier",
+    ),
+    ("cmH2O", "4.00", "20.00", "200", "1000", "1"): (
+        "S.C.StartPress",
+        "S.C.Press",
+        "S.A.StartPress",
+        "S.A.MaxPress",
+        "S.A.MinPress",
+        "S.AFH.StartPress",
+        "S.AFH.MaxPress",
+        "S.AFH.MinPress",
+    ),
+    ("min.", "5.00", "45.00", "5", "45", "1"): ("S.RampTime",),
+    ("cmH2O", "1.00", "3.00", "50", "150", "1"): ("S.EPR.Level",),
+    ("", "1.00", "8.00", "1", "8", "1"): ("S.HumLevel",),
+    ("Celsius", "15.60", "30.00", "156", "300", "1"): ("S.Temp",),
+    ("cmH2O", "-10.00", "45.00", "-500", "2250", "1"): (
+        "BlowPress.95",
+        "BlowPress.5",
+    ),
+    ("L/s", "-2.00", "3.00", "-1000", "1500", "1"): (
+        "Flow.95",
+        "Flow.5",
+    ),
+    ("L/s", "-4.00", "4.00", "-2000", "2000", "1"): ("BlowFlow.50",),
+    ("mg/L", "0.00", "100.00", "0", "1000", "1"): ("AmbHumidity.50",),
+    ("Celsius", "0.00", "100.00", "0", "1000", "1"): ("HumTemp.50",),
+    ("Celsius", "0.00", "40.00", "0", "400", "1"): ("HTubeTemp.50",),
+    ("%", "0.00", "100.00", "0", "1000", "1"): (
+        "HTubePow.50",
+        "HumPow.50",
+    ),
+    ("%", "0.00", "100.00", "0", "100", "1"): (
+        "SpO2.50",
+        "SpO2.95",
+        "SpO2.Max",
+    ),
+    ("cmH2O", "0.00", "40.00", "0", "2000", "1"): (
+        "MaskPress.50",
+        "MaskPress.95",
+        "MaskPress.Max",
+    ),
+    ("cmH2O", "0.00", "50.00", "0", "2500", "1"): (
+        "TgtIPAP.50",
+        "TgtIPAP.95",
+        "TgtIPAP.Max",
+    ),
+    ("cmH2O", "0.00", "30.00", "0", "1500", "1"): (
+        "TgtEPAP.50",
+        "TgtEPAP.95",
+        "TgtEPAP.Max",
+    ),
+    ("L/s", "0.00", "2.00", "0", "100", "1"): (
+        "Leak.50",
+        "Leak.95",
+        "Leak.70",
+        "Leak.Max",
+    ),
+    ("L/min", "0.00", "30.00", "0", "240", "1"): (
+        "MinVent.50",
+        "MinVent.95",
+        "MinVent.Max",
+    ),
+    ("bpm", "0.00", "90.00", "0", "450", "1"): (
+        "RespRate.50",
+        "RespRate.95",
+        "RespRate.Max",
+    ),
+    ("L", "0.00", "4.00", "0", "200", "1"): (
+        "TidVol.50",
+        "TidVol.95",
+        "TidVol.Max",
+    ),
+    ("", "0.00", "240.00", "0", "2400", "1"): (
+        "AHI",
+        "HI",
+        "AI",
+        "OAI",
+        "CAI",
+        "UAI",
+        "RIN",
+    ),
+    ("", "0.00", "1440.00", "0", "1440", "1"): ("CSR",),
+    ("", "-32768.0", "32767.00", "-32768", "32767", "1"): ("Crc16",),
+}
 
 
-# STR's 78 channel names, in the card's own order. The ranges below read as an invariant; the names
-# cannot, so they are pinned verbatim.
+# STR's 78 channel names, in the card's own order.
 _STR_LABELS = (
     "Date",
     "MaskOn",
@@ -370,7 +517,7 @@ def test_every_type_declares_the_FILE_and_RECORD_counts_of_the_card_it_came_from
 def test_every_STR_channel_declares_a_PARSEABLE_range_whose_gain_the_card_uses():
     """STR holds 78 summary channels and no round trip reaches them. Rather than transpose the
     block, this reads the invariant every row of it carries: both ranges parse, both run upward, and
-    the implied counts-per-unit is one of the seven the AS11 declares."""
+    the implied counts-per-unit is one of the six STR declares."""
     checked = 0
     for label, _unit, pmin, pmax, dmin, dmax, spr in cpap_edf_dict.TYPES["STR"]["signals"]:
         assert label and label == label.strip(), label
@@ -381,6 +528,27 @@ def test_every_STR_channel_declares_a_PARSEABLE_range_whose_gain_the_card_uses()
         assert gain in _GAINS, (label, gain, "not a gain this card declares")
         checked += 1
     assert checked == 78, "every row read, none skipped"
+
+
+def test_every_STR_row_declares_the_unit_range_and_rate_the_card_declares():
+    """The gain check passed a changed `Mode` range, a changed `MaskOn` unit and a changed `MaskOn`
+    rate. This one compares the whole row."""
+    want = {label: decl for decl, labels in _STR_DECLARED.items() for label in labels}
+    got = {s[0]: s[1:] for s in cpap_edf_dict.TYPES["STR"]["signals"]}
+    assert len(want) == 78
+    assert got == want
+
+
+@pytest.mark.parametrize(
+    "j, field", list(enumerate(("label", "unit", "phys_min", "phys_max", "dig_min", "dig_max", "spr")))
+)
+def test_declaration_matches_reads_EVERY_field_of_a_row(j, field):
+    """The other tests change only `dig_max`, so a matcher that read that field alone passed them."""
+    want = cpap_edf_dict.TYPES["SA2"]["signals"]
+    row = list(want[1])
+    row[j] = "planted"
+    diffs = cpap_edf.declaration_matches("SA2", [want[0], tuple(row), want[2]], cpap_edf_dict.TYPES)
+    assert diffs == [f"SA2 sig[1] SpO2.1s {field}: disk='planted' dict={want[1][j]!r}"]
 
 
 @pytest.mark.parametrize("kind", ["BRP", "CSL", "EVE", "PLD", "SA2", "STR"])
@@ -520,10 +688,23 @@ def test_stamping_is_IDEMPOTENT_so_a_re_encode_does_not_drift():
     assert once == twice, "re-encoding a written file must be a fixed point"
 
 
-def test_a_header_only_buffer_is_left_alone_rather_than_crashing():
-    """An empty recording has no signal block to hash. It must fail where it already failed, not here."""
+def test_a_recording_with_no_records_still_carries_its_two_header_CRCs():
+    """No record follows, but the signal HEADER block is there, so both CRCs have bytes to cover. The
+    buffer is exactly `hdr_bytes` long: the edge of the length guard."""
     edf = cpap_edf.build_sa2([], (2026, 1, 1, 0, 0, 0), "S3", record_seconds=60)
-    cpap_edf.write_edf(edf)  # must not raise
+    raw = cpap_edf.write_edf(edf)
+    assert len(raw) == 1024 == int(raw[184:192]), "header only"
+    crc1, crc2 = cpap_edf.crc16_ccitt(raw[0x19:256]), cpap_edf.crc16_ccitt(raw[256:1024])
+    assert raw[8:88].decode("latin1").rstrip() == f"X X X X {crc1:04X} {crc2:04X}"
+
+
+def test_a_buffer_shorter_than_its_header_is_returned_unstamped():
+    """The length guard's other side: one byte short of the signal block, and nothing is written."""
+    whole = cpap_edf.write_edf(cpap_edf.build_sa2([], (2026, 1, 1, 0, 0, 0), "S3", record_seconds=60))
+    short = bytearray(whole[:1023])
+    short[8:88] = b"X X X X".ljust(80)
+    before = bytes(short)
+    assert bytes(cpap_edf._stamp_header_crcs(short, 1024)) == before
 
 
 def test_an_edf_with_NO_signals_is_returned_unstamped_rather_than_crashing():

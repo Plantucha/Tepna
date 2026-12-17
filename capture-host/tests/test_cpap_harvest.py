@@ -161,8 +161,9 @@ def test_nights_for_scopes():
 
 
 def test_nine_am_would_have_missed_the_waveform():
-    """Regression guard on the schedule decision itself. Real mtimes from 20260725: the flow waveform
-    (BRP) was written at 10:10. Anything scheduled before that hour is wrong for this machine."""
+    """The evidence behind the schedule. Real mtimes from 20260725: the flow waveform (BRP) was written
+    at 10:10. Anything scheduled before that hour is wrong for this machine. The default hour itself is
+    pinned in `test_cpap_poller.py`."""
     rows = {r["name"]: r["mtime"] for r in ch.parse_listing(NIGHT_HTML)}
     brp_hour = int(rows["20260725_225058_BRP.edf"].split()[1].split(":")[0])
     assert brp_hour == 10
