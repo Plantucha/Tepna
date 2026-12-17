@@ -56,6 +56,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import vm from 'node:vm';
 import { checkArgv, isCliEntry, refuseUnknownArgvOrExit } from './argv-guard.mjs';
+import { exitFor } from './verdict-exit.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const Verdict = createRequire(import.meta.url)(join(ROOT, 'verdict.js'));
@@ -206,6 +207,11 @@ function selftest() {
   /* ── THE ACCEPTED SET IS WHAT THIS FILE READS ──────────────────────────────────────────────────
      A spec that drops a working flag refuses a documented run, which is the same defect one layer
      along. Both usage lines in the header run through the spec here. */
+  /* The battery is slow, so the exit is read from this file's text. Shrike 2389. */
+  ok(
+    /console\.log\(JSON\.stringify\(v\)\);\n\s*return exitFor\(v\.status\);/.test(readFileSync(fileURLToPath(import.meta.url), 'utf8')),
+    'the run leaves with the exit its own verdict earns, so a FAIL is never 0'
+  );
   for (const c of [[], ['--json'], ['--selftest']]) ok(checkArgv(c, ARGV_SPEC).ok, `the spec accepts \`${c.join(' ') || '(no flag)'}\``);
   ok(!checkArgv(['--jsonn'], ARGV_SPEC).ok, 'a mistyped flag REFUSES, where it used to run the whole planted battery');
   ok(!checkArgv(['/t/o.json'], ARGV_SPEC).ok, 'CONTROL: this tool takes no positional, so a bare path refuses');
@@ -323,7 +329,7 @@ async function main() {
     process.exit(2);
   }
   console.log(JSON.stringify(v));
-  return 0;
+  return exitFor(v.status);
 }
 
 if (isMain) {

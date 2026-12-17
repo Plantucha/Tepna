@@ -44,7 +44,7 @@ const ALL = process.argv.includes('--all');
    must read as zero rather than as a number. The count below is COMPUTED: a literal would satisfy
    `tools/selftest-all.mjs` in both directions. It writes nothing and runs before the dispatch. */
 if (process.argv.includes('--selftest') && isCliEntry(import.meta.url)) {
-  const { regenExitCode, parseRegenSummary } = await import('./regen-goldens-core.mjs');
+  const { regenExitCode, fleetExitCode, parseRegenSummary } = await import('./regen-goldens-core.mjs');
   let n = 0;
   const fail = [];
   const T = (label, cond) => {
@@ -163,6 +163,12 @@ if (process.argv.includes('--selftest') && isCliEntry(import.meta.url)) {
       return r.threw === 2 && r.absent === 6;
     })()
   );
+  const fleet = (o) => fleetExitCode({ failed: 0, unexamined: 0, check: false, drift: 0, ...o });
+  T('--all in write mode exits 2 when a node could not look', fleet({ unexamined: 1 }) === 2);
+  T('--all --check exits 2 for the same hole', fleet({ unexamined: 1, check: true }) === 2);
+  T('a node that did not report exits 1 in write mode', fleet({ failed: 1, unexamined: 1 }) === 1);
+  T('drift under --check outranks the hole', fleet({ check: true, drift: 1, unexamined: 1 }) === 1);
+  T('CONTROL: a write that moved a golden, with no hole, exits 0', fleet({ drift: 3 }) === 0);
   T('a line buried in other output parses', parseRegenSummary(`  = a fixture\n${LINE}, 4 NOT REACHED\ndone`).absent === 4);
   T('no summary line returns null', parseRegenSummary('nothing here') === null);
   T('empty output returns null', parseRegenSummary('') === null);
@@ -193,7 +199,7 @@ if (process.argv.includes('--selftest') && isCliEntry(import.meta.url)) {
      modules answer another node's regeneration — silently, and in the tool whose job is to be the
      trustworthy way to move an output byte. */
   const { spawnSync } = await import('node:child_process');
-  const { parseRegenSummary } = await import('./regen-goldens-core.mjs');
+  const { fleetExitCode, parseRegenSummary } = await import('./regen-goldens-core.mjs');
   const path = await import('node:path');
   const { fileURLToPath } = await import('node:url');
   const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -246,5 +252,5 @@ if (process.argv.includes('--selftest') && isCliEntry(import.meta.url)) {
   /* Drift (1) outranks a hole (2): a moved output is the actionable finding, and a caller that treats
      any non-zero as "look at this" loses nothing. A node that failed to report is not a pass, in either
      mode. Exit 2 means this run COULD NOT LOOK at part of the set — never that the set is clean. */
-  process.exit(failed.length || (CHECK && (tot.moved || tot.minted)) ? 1 : CHECK && unexamined.length ? 2 : 0);
+  process.exit(fleetExitCode({ failed: failed.length, unexamined: unexamined.length, check: CHECK, drift: tot.moved + tot.minted }));
 }

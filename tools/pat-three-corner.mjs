@@ -442,7 +442,8 @@ if (!V.AB.length) {
   /* Under --verdict that is still a verdict: nothing was checked, so the object says NOT_RUN rather
      than letting an empty stdout read as a tool that was never asked. */
   if (VERDICT) emitHatVerdict(null);
-  process.exit(0);
+  /* A directory this run could not list is not a corpus with no night in it. Shrike 2354. */
+  process.exit(popBefore.ok ? 0 : 2);
 }
 if (SAMPLE) {
   say(`\n  PLANTED SAMPLE — ${V.AB.length} synthetic windows per leg. NO corpus was read, and no number below describes any night.`);
@@ -646,6 +647,11 @@ function selftest() {
       !!line && /20261004220023_ECG.*20261004220023_PPG.*20261004220206_PPG/.test(line) && !/00(28|32)/.test(line),
       line || 'no `trio:` line printed — the selection is invisible: ' + String(r.stdout || r.stderr).slice(-200)
     );
+    const runOn = (dir) => spawnSync(process.execPath, [fileURLToPath(import.meta.url), '--dir', dir], { encoding: 'utf8', timeout: 60000 }).status;
+    ok('a --dir that is not on disk exits 2', runOn(path.join(root, 'absent')) === 2);
+    const bare = path.join(root, 'bare');
+    fs.mkdirSync(bare);
+    ok('CONTROL · a directory that lists and holds no night keeps exit 0', runOn(bare) === 0);
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
   }

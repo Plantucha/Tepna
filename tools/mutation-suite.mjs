@@ -45,17 +45,18 @@
  *     --lane L           operators (default) | pseudo | delete   — see LANES; they are NOT comparable
  *     --quiet            no per-mutant lines, keep the heartbeat
  */
-import { execFileSync, spawn } from 'node:child_process';
+import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { appendFileSync, existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync, unlinkSync } from 'node:fs';
-import { cpus, uptime as osUptime } from 'node:os';
+import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync, unlinkSync } from 'node:fs';
+import { cpus, tmpdir, uptime as osUptime } from 'node:os';
 import { dirname, join, basename } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { createRequire } from 'node:module';
 import { buildIdentity, mapCandidates, resolveMapPath, stateDirs, verifyFor } from './mutation-map.mjs';
 import { isCliEntry } from './argv-guard.mjs';
 import { collapseHome } from './home-paths.mjs';
 import { boundedFetch } from './net-bound.mjs';
+import { exitFor } from './verdict-exit.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const Verdict = createRequire(import.meta.url)(join(ROOT, 'verdict.js'));
@@ -109,6 +110,13 @@ const log = (s) => process.stderr.write(s + '\n');
 const stateDir = () => {
   const c = mapCandidates(ROOT)[0];
   return dirname(c);
+};
+/* A command that could not read its input, or could not reach the model, examined nothing. Its caller reads
+   the code and not the sentence: `ai-probe-overnight.sh` counts a draft failure only on a non-zero one. */
+const REFUSED = exitFor('NOT_RUN', { couldNotLook: true });
+const refuse = (s) => {
+  log(s);
+  return REFUSED;
 };
 const pidFile = () => join(stateDir(), 'suite.pid');
 const journalPath = (file) => join(ROOT, '.mutate-journal', file.replace(/[/\\]/g, '_') + '.jsonl');
@@ -757,10 +765,13 @@ export function clusterKeys(keys, vectors, threshold = 0.86) {
 
 async function cmdCluster(file) {
   const jp = journalPath(file);
-  if (!existsSync(jp)) return log('no journal for ' + file + ' — sweep it first');
+  if (!existsSync(jp)) return refuse('no journal for ' + file + ' — sweep it first');
   const pr = readJournalProgress(readFileSync(jp, 'utf8'));
   const surv = pr.records.filter((r) => r.v !== 'KILLED' && r.v !== 'INVALID');
-  if (!surv.length) return log('no survivors recorded for ' + file);
+  if (!surv.length) {
+    log('no survivors recorded for ' + file);
+    return 0;
+  }
   log('ADVISORY — grouping ' + surv.length + ' survivor(s) by shape using a local embedding model.');
   log('This is a LABOUR SAVING, NOT A VERDICT. The model is calibrated 0/4 on code correctness here;');
   log('it is used only to say "these look alike", so you can write one test per family.');
@@ -785,8 +796,7 @@ async function cmdCluster(file) {
     } catch {
       /* NO LOCAL MODEL ⇒ NO CLUSTERING. It must not degrade into a text heuristic that looks like
          a model result; an absent capability is reported, never simulated. */
-      log('✗ local model unreachable at 127.0.0.1:11434 — no clustering produced (this is a refusal, not an empty result)');
-      return;
+      return refuse('✗ local model unreachable at 127.0.0.1:11434 — no clustering produced (this is a refusal, not an empty result)');
     }
   }
   const fams = clusterKeys(
@@ -800,6 +810,7 @@ async function cmdCluster(file) {
   }
   const covered = fams.slice(0, 20).reduce((a, f) => a + f.length, 0);
   log('\n  top 20 families cover ' + covered + ' of ' + surv.length + ' survivors (' + Math.round((100 * covered) / surv.length) + '%) — ADVISORY grouping only');
+  return 0;
 }
 
 /* Per LANE, not per file: a finished pseudo run says nothing about whether the operator sweep
@@ -1306,8 +1317,7 @@ function cmdInventory() {
   }
   if (!files.length) {
     /* An inventory of nothing must not be written as if it were an inventory of zero survivors. */
-    log('no journals in this checkout — refusing to write an inventory that would read as "nothing survives"');
-    return;
+    return refuse('no journals in this checkout — refusing to write an inventory that would read as "nothing survives"');
   }
   const dest = join(ROOT, 'docs', 'MUTATION-INVENTORY.md');
   mkdirSync(dirname(dest), { recursive: true });
@@ -1339,6 +1349,7 @@ function cmdInventory() {
   }
   writeFileSync(dest, renderInventory({ files, generatedAt: new Date().toISOString().slice(0, 10), mapPath: loaded.path, staleClassifications, lanes }));
   log('✓ wrote ' + dest + ' — ' + files.length + ' file(s), ' + files.reduce((a, f) => a + f.survivors.length, 0) + ' survivor(s) listed');
+  return 0;
 }
 
 /* ── THE SUITE'S CLOSING LINE AND EXIT CODE ────────────────────────────────────────────
@@ -1895,6 +1906,49 @@ function selftest() {
   ck('…and the refusal says so rather than naming a finished run', /REFUSED/.test(suiteExitVerdict([_ok], {}).tail), true);
   ck('control · both counts present and the row set is read, so it decides', suiteExitVerdict([_ok], { targets: 1, missing: 0 }).code, 0);
 
+  console.log('a refused command exits 2 — its caller reads the code, not the sentence');
+  {
+    const self = fileURLToPath(import.meta.url);
+    const dir = mkdtempSync(join(tmpdir(), 'mutation-suite-'));
+    try {
+      const run = (...a) => spawnSync(process.execPath, [self, ...a], { cwd: ROOT, encoding: 'utf8' });
+      const noCrawl = run('--draft', 'planted-dsp.js', '--crawl-dir', dir);
+      ck('--draft with no crawl exits 2', [noCrawl.status, /no crawl result/.test(noCrawl.stderr)], [2, true]);
+      const noJournal = run('--cluster', 'planted-no-such-dsp.js');
+      ck('--cluster with no journal exits 2', [noJournal.status, /no journal for/.test(noJournal.stderr)], [2, true]);
+      /* Read from the source: a run of `--inventory` in a checkout that has journals rewrites the tracked page. */
+      const src = readFileSync(self, 'utf8');
+      ck(
+        '--inventory hands its code to the process, and refuses over no journal',
+        [/'--inventory'\)\) process\.exitCode = cmdInventory\(\);/.test(src), /return refuse\('no journals in this/.test(src)],
+        [true, true]
+      );
+      const mutant = (line, orig) => ({ status: 'KILLABLE', line, op: 'negate', before: 'a' + line, after: 'b', input: '[1]', orig, mutant: '{"v":9}' });
+      const plant = (mutants) => writeFileSync(join(dir, 'planted-dsp.js.crawl.json'), JSON.stringify({ findings: [{ fn: 'f', callPath: 'P.f', mutants }] }));
+      /* `answers` is how many calls the planted model serves before it goes away. */
+      const draft = (answers) => {
+        const code = `import { cmdDraft } from ${JSON.stringify(pathToFileURL(self).href)};
+          let n = 0;
+          const ask = async () => { if (n++ >= ${answers}) throw new Error('down'); return 'PROJECTION: out.v\\nPROPERTY: the value is kept'; };
+          process.exitCode = await cmdDraft('planted-dsp.js', { ask, dir: ${JSON.stringify(dir)} });`;
+        return spawnSync(process.execPath, ['--input-type=module', '-e', code, '--', 'selftest', '--crawl-dir', dir], { cwd: ROOT, encoding: 'utf8' });
+      };
+      const drafts = join(dir, 'planted-dsp.js.drafts.js');
+      plant([]);
+      ck('control · a crawl with nothing to draft exits 0', draft(0).status, 0);
+      plant([mutant(1, '{"v":1}'), mutant(2, '{"v":2}')]);
+      const down = draft(0);
+      ck('--draft with no model exits 2 and writes no draft', [down.status, /unreachable/.test(down.stderr), existsSync(drafts)], [2, true, false]);
+      const lost = draft(1);
+      ck('a model that goes away after one kept draft still exits 2', [lost.status, /stopped at mutant 2 of 2/.test(lost.stderr)], [2, true]);
+      ck('…and the kept draft is on disk, because the journal already retired its mutant', existsSync(drafts) && /out\.v/.test(readFileSync(drafts, 'utf8')), true);
+      const rest = draft(9);
+      ck('control · the next run drafts the rest and exits 0', [rest.status, /1 DISTINCT assertion/.test(rest.stderr)], [0, true]);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  }
+
   /* `all N selftests passed` is the form tools/selftest-all.mjs parses for a COUNT; a bare
      'all green' is recognised but countless, and a count is what makes a silent drop from 30
      assertions to 3 visible in CI. */
@@ -2381,9 +2435,10 @@ export function existingDraftAids(text) {
   return out;
 }
 
-async function cmdDraft(file) {
+/** `ask` and `dir` are injected by the selftest, so a planted model and a scratch state dir stand in. Returns the exit code. */
+export async function cmdDraft(file, { ask = askLocal, dir: draftDir = stateDir() } = {}) {
   const cp = join(CRAWL_DIR, basename(file) + '.crawl.json');
-  if (!existsSync(cp)) return log('no crawl result for ' + file + ' at ' + cp + ' — crawl it first (this is a refusal, not an empty result)');
+  if (!existsSync(cp)) return refuse('no crawl result for ' + file + ' at ' + cp + ' — crawl it first (this is a refusal, not an empty result)');
   const crawl = JSON.parse(readFileSync(cp, 'utf8'));
 
   /* ⚠️ MERGE THE AI PROBE'S FINDINGS — this seam shipped BROKEN and untested. `mutation-ai-probe.mjs`
@@ -2416,14 +2471,17 @@ async function cmdDraft(file) {
   const cases = usableKillables(crawl);
   const limit = Number(opt('--limit', '0')) || cases.length;
   const pick = cases.slice(0, limit);
-  if (!pick.length) return log('no killable mutant in ' + file + ' carries a usable distinguishing input — nothing to draft');
+  if (!pick.length) {
+    log('no killable mutant in ' + file + ' carries a usable distinguishing input — nothing to draft');
+    return 0;
+  }
 
   log('KILL DRAFTING — ' + file);
   log('  model ' + DRAFT_MODEL + ' (think:false — a reasoning reply returns EMPTY, see the header)');
   log('  ' + cases.length + ' killable mutant(s) carry a distinguishing input (' + aiKillable + ' from the AI probe); drafting ' + pick.length);
   log("  the model picks WHICH FIELD to assert on; the expected VALUE is the real code's recorded output.\n");
 
-  const journalPath = join(stateDir(), basename(file) + '.draft-journal.jsonl');
+  const journalPath = join(draftDir, basename(file) + '.draft-journal.jsonl');
   const answeredByModel = new Set(); // draftKey \0 model — this model already gave a terminal answer
   const keptByAny = new Set(); // draftKey — SOME model produced a kept draft; the mutant is retired
   if (existsSync(journalPath)) {
@@ -2445,7 +2503,8 @@ async function cmdDraft(file) {
   const kept = [];
   const rejected = [];
   let journalSkips = 0;
-  for (let i = 0; i < pick.length; i++) {
+  let modelLostAt = null;
+  drafting: for (let i = 0; i < pick.length; i++) {
     const c = pick[i];
     const dk = draftKey(c);
     if (!argv.includes('--redraft') && (keptByAny.has(dk) || answeredByModel.has(dk + '\u0000' + DRAFT_MODEL))) {
@@ -2464,10 +2523,12 @@ async function cmdDraft(file) {
     for (let a = 0; a < DRAFT_ATTEMPTS; a++) {
       let reply = '';
       try {
-        reply = await askLocal(draftPrompt(c), DRAFT_MODEL, a);
+        reply = await ask(draftPrompt(c), DRAFT_MODEL, a);
       } catch {
-        log('✗ local model unreachable at ' + LOCAL_HOST + ' — stopping. No drafts are produced (a refusal, not an empty result).');
-        return;
+        /* Stop, and still write the drafts kept so far: the journal already retired their mutants, so a
+           plain return lost them for good. */
+        modelLostAt = i;
+        break drafting;
       }
       const p2 = parseDraftReply(reply);
       if (!p2.ok) {
@@ -2519,7 +2580,7 @@ async function cmdDraft(file) {
     log('      "' + parsed.property.slice(0, 96) + '"');
   }
 
-  const outPath = join(stateDir(), basename(file) + '.drafts.js');
+  const outPath = join(draftDir, basename(file) + '.drafts.js');
   const header =
     '/* DRAFTED ASSERTIONS — ' +
     file +
@@ -2571,6 +2632,8 @@ async function cmdDraft(file) {
   );
   log('  → ' + outPath + (newTexts.length ? '  (+' + newTexts.length + ' appended)' : '  (nothing new — file untouched)'));
   log('  These are PROPOSALS. Each still needs a human read for whether it pins the intended behaviour.');
+  if (modelLostAt === null) return 0;
+  return refuse('✗ local model unreachable at ' + LOCAL_HOST + ' — stopped at mutant ' + (modelLostAt + 1) + ' of ' + pick.length + ' (a refusal, not an empty result).');
 }
 
 // ── main ───────────────────────────────────────────────────────────────────────────────────────
@@ -2680,9 +2743,9 @@ if (INVOKED_DIRECTLY) {
   else if (has('--kill')) cmdKill();
   else if (has('--status')) cmdStatus();
   else if (has('--build-map')) cmdBuildMap();
-  else if (has('--inventory')) cmdInventory();
-  else if (has('--cluster')) await cmdCluster(opt('--cluster', FLEET[0]));
-  else if (has('--draft')) await cmdDraft(opt('--draft', FLEET[0]));
+  else if (has('--inventory')) process.exitCode = cmdInventory();
+  else if (has('--cluster')) process.exitCode = await cmdCluster(opt('--cluster', FLEET[0]));
+  else if (has('--draft')) process.exitCode = await cmdDraft(opt('--draft', FLEET[0]));
   else {
     mkdirSync(stateDir(), { recursive: true });
     const files = [];

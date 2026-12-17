@@ -222,3 +222,9 @@ if [ "$time_up" -eq 1 ]; then
   echo "⏸ DEFERRED: the time budget is spent in the draft phase. $draft_done of ${#FILES[@]} file(s) drafted; the next run drafts them all again."
   exit 4
 fi
+# Last, because a failure and a deferral each carry their own code. 6 is the probe's own word for a
+# file it could not examine; here it means the same for the whole fleet.
+if [ "$draft_done" -eq 0 ] && [ "$draft_skipped" -gt 0 ]; then
+  echo "⏱ UNEXAMINED: 0 of ${#FILES[@]} file(s) drafted, because the probe proved nothing for any of them."
+  exit 6
+fi

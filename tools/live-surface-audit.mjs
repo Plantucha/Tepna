@@ -224,11 +224,22 @@ export function verdictFields(j, { commit, commitReason } = {}) {
     beacons: j.beacons,
     pages: j.byPage.map((p) => ({ url: p.url, bytes: p.bytes, loadingTags: p.loadingTags, offsite: p.findings.length, rules: p.findings.map((f) => f.rule) })),
     hostReporting: j.hostReporting,
+    excluded: j.excludedReasons,
     request: j.request
   };
   if (j.offsite > 0) {
     const rules = [...new Set(j.byPage.flatMap((p) => p.findings.map((f) => f.rule + ' @ ' + f.host)))];
     return { ...base, status: 'FAIL', result, reason: j.offsite + ' offsite reference(s) on ' + j.byPage.filter((p) => p.findings.length).length + ' page(s): ' + rules.join(', ') };
+  }
+  /* A page nobody read is not a clean page. The pages that were read are clean, so the answer is a
+     SHORTFALL that names the others, not a PASS over part of the set. Shrike 1680. */
+  if (j.excludedReasons.length) {
+    return {
+      ...base,
+      status: 'SHORTFALL',
+      result,
+      reason: j.excludedReasons.length + ' of ' + j.eligible + ' page(s) not examined: ' + j.excludedReasons.map((e) => e.url + ' (' + e.reason + ')').join(', ')
+    };
   }
   return { ...base, status: 'PASS', result, reason: null };
 }
@@ -359,7 +370,14 @@ export function selftest() {
   /* 9 · the three statuses, each with the control beside it */
   const nothing = verdictFields(judge({ pages: [] }));
   ok('verdict: nothing fetched is NOT_RUN with result null', nothing.status === 'NOT_RUN' && nothing.result === null && !!nothing.reason, JSON.stringify(nothing));
-  const passing = verdictFields(mixed);
+  const partial = verdictFields(mixed);
+  ok(
+    'verdict: one page read and two excluded is SHORTFALL, and the reason names both',
+    partial.status === 'SHORTFALL' && /gone\.html/.test(partial.reason) && /dead\.html/.test(partial.reason),
+    partial.reason
+  );
+  ok('verdict: the result carries each excluded page', partial.result.excluded.length === 2, JSON.stringify(partial.result.excluded));
+  const passing = verdictFields(judge({ pages: [{ url: 'https://tepna.net/', status: 200, body: FIXTURE_CLEAN, bytes: 10, headers: {}, originHost: 'tepna.net' }] }));
   ok('verdict: a clean read is PASS with no reason', passing.status === 'PASS' && passing.reason === null && passing.result.offsite === 0, JSON.stringify(passing.result));
   const failing = verdictFields(judge({ pages: [{ url: 'https://tepna.net/', status: 200, body: FIXTURE_BEACON, bytes: 9, headers: {}, originHost: 'tepna.net' }] }));
   ok('verdict: a beacon is FAIL and the reason names the rule', failing.status === 'FAIL' && /cloudflare-insights/.test(failing.reason), failing.reason);

@@ -52,6 +52,7 @@ import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { isCliEntry, refuseUnknownArgvOrExit } from './argv-guard.mjs';
 import { makeVerdict } from './verdict-emit.mjs';
+import { exitFor } from './verdict-exit.mjs';
 /* ONE reader for the marks and ONE resolver for the roots, imported rather than mirrored: a second
    copy of `- superseded-by:` drifts the day either corpus changes its header. */
 import { BOARD_CORPUS, boardMark, externalRootPath, memoryMark } from './xerj-query.mjs';
@@ -373,6 +374,8 @@ export function selftest() {
     commit: null
   });
   ok(vNone.status === 'UNKNOWN' && /unreadable/.test(vNone.reason), 'a population where every member was unreadable is UNKNOWN, never a pass over nothing');
+  ok(exitCodeOf(vNone) === 2 && exitCodeOf(vNoBoard) === 2, '…and the operator run exits 2 for it, as it does for a corpus that did not open');
+  ok(exitCodeOf({ status: 'PASS' }) === 0 && exitCodeOf({ status: 'FAIL' }) === 1, 'control · a pass exits 0 and a fail exits 1');
 
   ok(sample().status === 'FAIL' && sample().producedBy.commit === null && sample().producedBy.commitReason, 'the sample is a valid object with no commit to resolve');
 
@@ -392,6 +395,8 @@ export function selftest() {
 }
 
 /* ── main ──────────────────────────────────────────────────────────────────────────────────────── */
+/* UNKNOWN means that no lead was examined, and NOT_RUN that a corpus did not open. Neither is a pass. */
+const exitCodeOf = (v) => exitFor(v.status, { couldNotLook: true });
 function main() {
   const argv = process.argv.slice(2);
   refuseUnknownArgvOrExit(argv, { valued: ['--memory-root', '--board-root'], boolean: ['--json', '--selftest', '--verdict-sample'] }, { tool: TOOL });
@@ -417,7 +422,7 @@ function main() {
     console.log(`▸ memory corpus: ${tilde(memoryRoot)}  ·  board corpus: ${tilde(boardRoot)}`);
     if (v.status === 'NOT_RUN') {
       console.log(`  ${v.reason}`);
-      return 2;
+      return exitCodeOf(v);
     }
     /* Leads first: that is the population the criterion judges, and a body row is a diagnostic. */
     const ordered = [...scan.rows].sort((a, b) => (a.where === b.where ? 0 : a.where === 'lead' ? -1 : 1));
@@ -432,7 +437,7 @@ function main() {
       console.log('  or declare `superseded-by: <successor>` in the frontmatter, which `tools/xerj-query.mjs` de-ranks. No tool writes there.');
     }
   }
-  return v.status === 'NOT_RUN' ? 2 : v.status === 'FAIL' ? 1 : 0;
+  return exitCodeOf(v);
 }
 
 if (isCliEntry(import.meta.url)) process.exit(main());

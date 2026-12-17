@@ -495,11 +495,16 @@ export function classifyAll(prs, classifyOne) {
 }
 
 /** PURE — the `--report` exit. 1 when a PR needs attention; 2 when none does but at least one PR was
- *  unreadable, because the report could not look at it (§4c); else 0. */
-export function reportExit(att, unknownCount) {
+ *  unreadable, because the report could not look at it (§4c); else 0. `unread` carries the two reads
+ *  the text already reports as "examined nothing": the queued-run pool, and the check runs of a head.
+ *  Either one leaves a rung that never ran, so the exit is 2 as well. Shrike 1665. */
+export function reportExit(att, unknownCount, unread = {}) {
   if (att.stuck.length || att.failing.length || att.cancelled.length || att.wedged.length || att.dirty.length || att.unexpanded.length) return 1;
-  return unknownCount ? 2 : 0;
+  return unknownCount || unread.pool || unread.runs ? 2 : 0;
 }
+
+/** PURE — an open, readable, non-draft PR whose check RUNS did not read, so the wedge rung never ran on it. */
+export const runsUnread = (p) => !!p.readable && p.state === 'OPEN' && !p.isDraft && !p.runsReadable;
 
 export function pick(classified) {
   if (classified.some((c) => c.k === 'unknown')) {
@@ -876,7 +881,7 @@ function main() {
   /* ABSTENTION IS VISIBLE. A head whose check runs did not come back whole cannot be examined for a
      hidden duplicate, and silence there would read as "no wedge". */
   for (const p of prs) {
-    if (p.readable && p.state === 'OPEN' && !p.isDraft && !p.runsReadable) console.log(`    #${p.number}  check RUNS unreadable — the wedge rung examined nothing on this head`);
+    if (runsUnread(p)) console.log(`    #${p.number}  check RUNS unreadable — the wedge rung examined nothing on this head`);
   }
 
   const unarmed = stuck.filter((c) => c.k === 'stuck-unarmed');
@@ -897,7 +902,7 @@ function main() {
     }
   }
 
-  if (REPORT) process.exit(reportExit({ stuck, failing, cancelled, wedged, dirty, unexpanded }, unreadable.length));
+  if (REPORT) process.exit(reportExit({ stuck, failing, cancelled, wedged, dirty, unexpanded }, unreadable.length, { pool: pool == null, runs: prs.filter(runsUnread).length }));
 
   const d = pick(classified);
   if (d.action !== 'update') {
