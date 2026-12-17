@@ -2433,18 +2433,23 @@
   //  Operates on the RAW exported readings (pre warm-up/gap/bias handling).
   // ════════════════════════════════════════════════════════════════════════
   function detectClampSaturation(vals) {
-    const empty = { detected: false, floor: null, ceiling: null, vendor: null, blindMetrics: [], note: null };
+    /* ∅ UNJUDGED IS NOT CLEAN. `detected:false` is the answer for a record that WAS examined and
+       holds no pile-up. Under 20 readings, or with every reading at one value, there is no distribution to
+       test. The answer is then null with a reason, and the export publishes that, never `false`. */
+    const unjudged = (reason, nRead) => ({ detected: null, reason, n: nRead, floor: null, ceiling: null, vendor: null, blindMetrics: [], note: null });
     const n = vals ? vals.length : 0;
-    if (n < 20) return empty;
     let lo = Infinity,
-      hi = -Infinity;
+      hi = -Infinity,
+      nRead = 0;
     for (let i = 0; i < n; i++) {
       const v = vals[i];
-      if (!isFinite(v)) continue;
+      if (!Number.isFinite(v)) continue;
+      nRead++;
       if (v < lo) lo = v;
       if (v > hi) hi = v;
     }
-    if (!isFinite(lo) || !isFinite(hi) || hi <= lo) return empty;
+    if (nRead < 20) return unjudged('too-few-readings', nRead);
+    if (hi <= lo) return unjudged('no-spread', nRead);
     /* A genuine distribution tail THINS toward its extreme; a hardware/software clip PILES UP at the bound.
      Compare LIKE FOR LIKE: the count AT the exact bound vs the MEAN PER-BIN count of the bins just inside
      it. The old test compared a ±1 (≈2-wide) bound window against a 5-wide inner slab — the slab was
@@ -3655,8 +3660,9 @@
     // Lingo 55 mg/dL, etc.) the nocturnal_hypo events fired off that clip floor may be clip ARTIFACTS, not
     // true hypos — surface the clamp fact on `recording.clamp` AND stamp those events `meta.clampFloor:true`
     // so a fusion consumer (the Integrator's adaptGlucoDex) can down-weight them. Additive + back-compat:
-    // `recording.clamp` is always present ({detected:false} when clean) so a consumer always knows it was
-    // CHECKED, and a non-clamped file's event stream is byte-identical (the map is a no-op when !floorSat).
+    // `recording.clamp` is always present: {detected:false} when CHECKED and clean, {detected:null, reason, n}
+    // when the record could not be judged. A non-clamped file's event stream is byte-identical (the map is
+    // a no-op when !floorSat).
     var cs = r.clampSat || null;
     var floorSat = !!(cs && cs.floor && cs.floor.saturated);
     /* DEEP-AUDIT-II §5.4 — the flag is PER EVENT, not per FILE.
@@ -3795,7 +3801,9 @@
                 ceiling: cs.ceiling && cs.ceiling.saturated && cs.ceiling.value != null ? cs.ceiling.value : null,
                 blindMetrics: cs.blindMetrics || []
               }
-            : { detected: false },
+            : cs && cs.detected == null
+              ? { detected: null, reason: cs.reason || null, n: cs.n != null ? cs.n : null }
+              : { detected: false },
         /* ── THE SHARED TIMING BLOCK (DEVICE-TIME-HANDLING-2026-10-29-BRIEF U5) ──────────────────
            One shape on every node-export, built by one function (`dex-export.js timingBlock`, which
            carries the field list and the null discipline). A CGM export carries the sensor's own stamp and no host stamp

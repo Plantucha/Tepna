@@ -27,8 +27,8 @@
   "findings": 290,
   "rows": 292,
   "halves": 2,
-  "open": 53,
-  "fixed": 230,
+  "open": 52,
+  "fixed": 231,
   "accepted-with-reason": 9
  },
  "consumerCensus": {
@@ -1346,7 +1346,8 @@
    "severity": "medium",
    "occurrence": 0,
    "surveyLine": 1372,
-   "state": "open"
+   "state": "fixed",
+   "note": "A record with under 20 finite readings, or with one value throughout, now answers `detected: null` with a reason and a count. The export publishes that refusal. `detected: false` means checked and clean."
   },
   {
    "key": "6096ead0aeef",
