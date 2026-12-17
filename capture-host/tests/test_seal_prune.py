@@ -12,7 +12,7 @@ import pytest
 
 import capture
 import seal_audit
-import sealbox
+import seal_prune
 import storage_targets as st
 from test_capture_runners import _clean_stop, _run, _stop_after  # noqa: F401 — autouse fixture: resets _STOP/STATUS per test
 
@@ -41,26 +41,26 @@ def test_only_a_seal_past_the_window_and_older_than_every_held_night_is_a_candid
     for night in ("2026-06-01", "2026-05-31", "2026-06-20", "2026-06-29", "2026-06-30"):
         _seal(tmp_path, f"vigil-{night}.tepna")
     held = ["2026-06-20", "2026-06-30"]
-    assert sealbox.seals_past_retention(str(tmp_path), held, 5, "2026-06-30") == [OLDER, OLD]
+    assert seal_prune.past_retention(str(tmp_path), held, 5, "2026-06-30") == [OLDER, OLD]
     # a night gone from the box early, by hand, keeps its seal until the window passes
-    assert sealbox.seals_past_retention(str(tmp_path), ["2026-06-30"], 10, "2026-06-30") == [OLDER, OLD]
+    assert seal_prune.past_retention(str(tmp_path), ["2026-06-30"], 10, "2026-06-30") == [OLDER, OLD]
     # exactly `keep_nights` days old is still inside the window
-    assert sealbox.seals_past_retention(str(tmp_path), ["2026-06-30"], 29, "2026-06-30") == [OLDER]
+    assert seal_prune.past_retention(str(tmp_path), ["2026-06-30"], 29, "2026-06-30") == [OLDER]
 
 
 def test_no_held_night_no_window_and_no_outbox_each_mean_no_candidate(tmp_path):
     """An unmounted captures volume lists no night, and it must not read as "retention took them all"."""
     _seal(tmp_path, OLD)
-    assert sealbox.seals_past_retention(str(tmp_path), ["2026-06-30"], 5, "2026-06-30") == [OLD]
-    assert sealbox.seals_past_retention(str(tmp_path), [], 5, "2026-06-30") == []
-    assert sealbox.seals_past_retention(str(tmp_path), ["2026-06-30"], 0, "2026-06-30") == []
-    assert sealbox.seals_past_retention(str(tmp_path / "absent"), ["2026-06-30"], 5, "2026-06-30") == []
+    assert seal_prune.past_retention(str(tmp_path), ["2026-06-30"], 5, "2026-06-30") == [OLD]
+    assert seal_prune.past_retention(str(tmp_path), [], 5, "2026-06-30") == []
+    assert seal_prune.past_retention(str(tmp_path), ["2026-06-30"], 0, "2026-06-30") == []
+    assert seal_prune.past_retention(str(tmp_path / "absent"), ["2026-06-30"], 5, "2026-06-30") == []
 
 
 def test_a_half_written_seal_a_card_and_a_wildcard_name_are_never_candidates(tmp_path):
     for name in (OLD + ".part", OLD + ".rev.part", "vigil-card-k1.html", "v*-2026-06-01.tepna", "[x]-2026-06-01.tepna"):
         (tmp_path / name).write_text("x")
-    assert sealbox.seals_past_retention(str(tmp_path), ["2026-06-30"], 5, "2026-06-30") == []
+    assert seal_prune.past_retention(str(tmp_path), ["2026-06-30"], 5, "2026-06-30") == []
 
 
 # ── the proof, over the real rsync ───────────────────────────────────────────────────────────────────
@@ -95,7 +95,7 @@ def test_a_copied_seal_leaves_and_its_record_stays(tmp_path, local_rsync):
     assert _run(st.push_night(str(outbox), TARGET, only=st.SEAL_FILES))["verified"] is True
     # The second seal is asked about after the first delete moved the folder's own mtime.
     os.utime(str(outbox), (1, 1))
-    assert _run(capture._prune_seals(str(outbox), [OLDER, OLD], TARGET)) == ([OLDER, OLD], {}, True)
+    assert _run(seal_prune.prune_copied(str(outbox), [OLDER, OLD], TARGET)) == ([OLDER, OLD], {}, True)
     for p in paths:
         assert not os.path.exists(p)
         assert os.path.exists(p + ".verdict.json") and os.path.exists(p + ".anchor.json")
@@ -117,7 +117,7 @@ def test_a_remote_copy_with_other_bytes_of_the_same_size_and_time_holds_the_seal
         fh.write("rotten")
     os.utime(there, ns=(stat.st_atime_ns, stat.st_mtime_ns))
     assert _run(st.confirm_night(str(outbox), TARGET, only=(OLD,))) == (True, True)  # size and time cannot tell
-    pruned, held, reachable = _run(capture._prune_seals(str(outbox), [OLD], TARGET))
+    pruned, held, reachable = _run(seal_prune.prune_copied(str(outbox), [OLD], TARGET))
     assert (pruned, held, reachable) == ([], {OLD: "the archive does not hold the same bytes"}, True)
     assert os.path.exists(p)
 
@@ -130,7 +130,7 @@ def test_a_seal_the_remote_lacks_is_held_and_the_next_one_is_still_asked(tmp_pat
     _seal(outbox, OLD)
     _run(st.push_night(str(outbox), TARGET, only=st.SEAL_FILES))
     os.remove(str(remote / "outbox" / OLDER))
-    pruned, held, _ = _run(capture._prune_seals(str(outbox), [OLDER, OLD], TARGET))
+    pruned, held, _ = _run(seal_prune.prune_copied(str(outbox), [OLDER, OLD], TARGET))
     assert pruned == [OLD] and list(held) == [OLDER]
     assert os.path.exists(str(outbox / OLDER))
 
@@ -146,7 +146,7 @@ def _confirm(monkeypatch, *answers):
         asked.append((only, checksum))
         return left.pop(0)
 
-    monkeypatch.setattr(capture.storage_targets, "confirm_night", confirm)
+    monkeypatch.setattr(st, "confirm_night", confirm)
     return asked
 
 
@@ -155,7 +155,7 @@ def test_a_dead_link_holds_the_rest_without_asking_again(tmp_path, monkeypatch):
     for n in (OLDER, OLD, third):
         _seal(tmp_path, n)
     asked = _confirm(monkeypatch, (True, True), (False, False))
-    pruned, held, reachable = _run(capture._prune_seals(str(tmp_path), [OLDER, OLD, third], TARGET))
+    pruned, held, reachable = _run(seal_prune.prune_copied(str(tmp_path), [OLDER, OLD, third], TARGET))
     assert pruned == [OLDER] and reachable is False
     assert held == {OLD: "the archive did not answer", third: "the archive did not answer"}
     assert asked == [((OLDER,), True), ((OLD,), True)]
@@ -167,7 +167,7 @@ def test_a_seal_with_no_pass_record_is_held_and_never_asked_about(tmp_path, monk
     with open(p + ".verdict.json", "w") as fh:
         json.dump({"status": "PASS", "result": {"sha256": "ab"}}, fh)  # a hash and no revision
     asked = _confirm(monkeypatch)
-    pruned, held, reachable = _run(capture._prune_seals(str(tmp_path), [OLDER, OLD], TARGET))
+    pruned, held, reachable = _run(seal_prune.prune_copied(str(tmp_path), [OLDER, OLD], TARGET))
     assert pruned == [] and reachable is True and asked == []
     assert held == dict.fromkeys([OLDER, OLD], "no readable PASS record beside it")
 
@@ -179,8 +179,8 @@ def test_a_failed_delete_is_named_and_not_counted(tmp_path, monkeypatch):
     def refuse(path):
         raise PermissionError("no")
 
-    monkeypatch.setattr(capture.os, "remove", refuse)
-    assert _run(capture._prune_seals(str(tmp_path), [OLD], TARGET)) == ([], {OLD: "the delete failed: no"}, True)
+    monkeypatch.setattr(seal_prune.os, "remove", refuse)
+    assert _run(seal_prune.prune_copied(str(tmp_path), [OLD], TARGET)) == ([], {OLD: "the delete failed: no"}, True)
 
 
 # ── the poller ───────────────────────────────────────────────────────────────────────────────────────
@@ -200,7 +200,7 @@ def _poll(monkeypatch, tmp_path, *results, storage=None, archive=None, polls=1):
     async def none_blocked(captures, nights, target, timeout=300.0):
         return set()
 
-    monkeypatch.setattr(capture, "_prune_seals", prune)
+    monkeypatch.setattr(seal_prune, "prune_copied", prune)
     monkeypatch.setattr(capture.storage_targets, "confirm_nights", none_blocked)
     _stop_after(monkeypatch, polls)
     cfg = {

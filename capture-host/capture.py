@@ -81,7 +81,7 @@ import loss_audit
 import solid_night
 import solid_night_inputs
 import seal
-import seal_audit
+import seal_prune
 import sealbox
 import sealfmt
 import storage_targets
@@ -10789,38 +10789,6 @@ async def rssi_poller(adapter_mac, cfg: dict, root: str | None = None):
             writer.close()
 
 
-async def _prune_seals(outbox: str, names: list[str], target: dict) -> tuple[list[str], dict[str, str], bool]:
-    """Delete each named seal from the outbox once the remote proves it holds the same bytes.
-
-    Returns `(pruned, held, reachable)`, where `held` is `{name: why}`. The proof is a checksum comparison and
-    not the size and mtime the night gate uses: a seal is one file, and after this delete the remote has the
-    only copy. Only the seal goes. Its verdict and its anchor are small, and the seal audit holds the remote
-    copy against them. A seal with no readable PASS record therefore stays. `reachable` is False when the
-    link failed, so the caller asks again at the next poll."""
-    pruned: list[str] = []
-    held: dict[str, str] = {}
-    for i, name in enumerate(names):
-        path = os.path.join(outbox, name)
-        sha, rev = await asyncio.to_thread(seal_audit.write_time_record, path)
-        if sha is None or rev is None:
-            held[name] = "no readable PASS record beside it"
-            continue
-        confirmed, reachable = await storage_targets.confirm_night(outbox, target, only=(name,), checksum=True)
-        if not reachable:
-            held.update(dict.fromkeys(names[i:], "the archive did not answer"))
-            return pruned, held, False
-        if not confirmed:
-            held[name] = "the archive does not hold the same bytes"
-            continue
-        try:
-            await asyncio.to_thread(os.remove, path)
-        except OSError as e:
-            held[name] = f"the delete failed: {e}"
-            continue
-        pruned.append(name)
-    return pruned, held, True
-
-
 async def storage_poller(cfg: dict, root: str, notifier: "alerts.Notifier | None" = None):
     """Watch free disk and apply age-based retention. The box writes ~1.2 GB/night forever; without this a
     full filesystem silently loses every subsequent night (fsync just starts failing). Retention is OPT-IN
@@ -10984,9 +10952,9 @@ async def storage_poller(cfg: dict, root: str, notifier: "alerts.Notifier | None
             if prune_seals and seals_asked_on != today:
                 assert archive_target is not None  # prune_seals without one was turned off above
                 old_seals = await asyncio.to_thread(
-                    sealbox.seals_past_retention, _outbox, diskguard.list_nights(captures), keep_nights, today
+                    seal_prune.past_retention, _outbox, diskguard.list_nights(captures), keep_nights, today
                 )
-                seals_gone, now_held, answered = await _prune_seals(_outbox, old_seals, archive_target)
+                seals_gone, now_held, answered = await seal_prune.prune_copied(_outbox, old_seals, archive_target)
                 if answered:
                     seals_asked_on = today
                 if seals_gone:
