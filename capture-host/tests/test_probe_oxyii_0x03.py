@@ -949,6 +949,13 @@ def test_main_defaults_and_argument_types_reach_run(monkeypatch):
     assert isinstance(seen["seconds"], float) and isinstance(seen["hz"], float)
 
 
+def test_the_help_says_where_the_address_comes_from(capsys):
+    with pytest.raises(SystemExit) as e:
+        probe.main(["--help"])
+    assert e.value.code == 0
+    assert "the ring's BLE address, from the box's config.yaml" in " ".join(capsys.readouterr().out.split())
+
+
 def test_main_without_an_address_refuses_by_name_and_opens_no_radio(monkeypatch, capsys):
     """The default used to be one ring's own address, in a public repo."""
     seen = _capture_run(monkeypatch)

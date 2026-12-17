@@ -234,6 +234,30 @@ def test_no_rows_is_NOT_RUN_never_PASS():
     assert v["result"] is None and H.FILE_NAME in v["reason"]
 
 
+def test_the_sample_judges_exactly_two_radios_over_ten_minutes_with_one_missed_probe(monkeypatch):
+    """The adoption gate reads this object, so its night is pinned row by row: the addresses are
+    synthetic ones, one radio misses the eighth poll, and the caller names the night as synthetic."""
+    seen = []
+    monkeypatch.setattr(H, "verdict_object", lambda rows, **kw: seen.append((rows, kw)) or {"v": 1})
+    assert H.verdict_sample() == {"v": 1}
+    t0 = 1_700_000_000_000
+
+    def want(i, hci, mac, pinned, responds, ms):
+        return {
+            "probed_ms": t0 + i * 60_000,
+            "hci": hci,
+            "mac": mac,
+            "pinned": pinned,
+            "up": True,
+            "responds": responds,
+            "probe_ms": ms,
+        }
+
+    pinned = [want(i, "hci0", "AA:BB:CC:DD:E0:24", True, i != 7, 12) for i in range(10)]
+    other = [want(i, "hci1", "AA:BB:CC:DD:E0:33", False, True, 9) for i in range(10)]
+    assert seen == [(pinned + other, {"night": "<synthetic>", "root": "<synthetic>"})]
+
+
 def test_sample_is_the_shortfall_shape_and_the_cli_prints_it(capsys):
     ok(H.verdict_sample(), "SHORTFALL")
     import subprocess
