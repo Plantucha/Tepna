@@ -305,8 +305,8 @@ function exportCSV() {
       'Motion (%),' + (s.motionPct != null ? s.motionPct : ''),
       ''
     ]);
-    lines.push('', 'DEEP ANALYSIS', 'HR Spikes,' + n.spikes.length);
-    if (n.spikes.length) lines.push('Spike #,Time,Baseline (bpm),Peak (bpm),Rise (bpm),Duration (s),SpO2 (%)');
+    lines.push('', 'DEEP ANALYSIS', 'HR Spikes,' + (n.spikes ? n.spikes.length : ''));
+    if (n.spikes && n.spikes.length) lines.push('Spike #,Time,Baseline (bpm),Peak (bpm),Rise (bpm),Duration (s),SpO2 (%)');
     (Array.isArray(n.spikes) ? n.spikes : []).forEach(function (sp, i) {
       /* 🔴 §∅ — `null - null === 0` IN JS, so a detail-less spike published a 0 bpm RISE that reads
          exactly like a measured one: baseline and peak were already honest nulls (#3332, an imported

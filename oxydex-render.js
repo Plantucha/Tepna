@@ -1132,6 +1132,17 @@ function oxyMnsOverview(nights) {
   return h;
 }
 
+/* ∅ MSX-25 (Shrike 2486 A4) — one night's value for a multi-night trend chart. A night that carries no
+   such block is null, and both chart builders skip a null. A drawn 0 says "measured, none found". */
+function trendVal(n, key) {
+  var v = null;
+  if (key === 'spikes') v = n.spikes ? n.spikes.length : null;
+  else if (key === 'osc') v = n.osc ? n.osc.episodeCount : null;
+  else if (key === 'motionPct') v = n.stats ? n.stats.motionPct : null;
+  else if (key === 'aai') v = n.cross ? n.cross.autoArousalIdx : null;
+  return v != null ? v : null;
+}
+
 function renderAll() {
   if (typeof window.UP === 'undefined') window.UP = {};
   try {
@@ -1347,14 +1358,14 @@ function renderAll() {
             label: 'HR Spikes',
             color: C.purple,
             values: nights.map(function (n) {
-              return n.spikes ? n.spikes.length : 0;
+              return trendVal(n, 'spikes');
             })
           },
           {
             label: 'Osc Windows',
             color: C.teal,
             values: nights.map(function (n) {
-              return n.osc ? n.osc.episodeCount : 0;
+              return trendVal(n, 'osc');
             })
           }
         ],
@@ -1513,7 +1524,7 @@ function renderAll() {
             label: 'Motion %',
             color: C.orange,
             values: nights.map(function (n) {
-              return n.stats ? n.stats.motionPct : 0;
+              return trendVal(n, 'motionPct');
             })
           },
           {
@@ -1660,7 +1671,7 @@ function renderAll() {
             color: C.red,
             fill: true,
             values: nights.map(function (n) {
-              return n.cross ? n.cross.autoArousalIdx : 0;
+              return trendVal(n, 'aai');
             })
           }
         ],
@@ -2400,7 +2411,7 @@ function renderSmartSummary(n) {
   // over-classifying, so borrowing ODI-4's ladder is a BIASED approximation, not a neutral one. Neutral,
   // per the ODRI precedent below. Restore a ladder only WITH a citation, in both sites at once.
   if (n.odi3) html += ssKPI('ODI-3 Rate', cv(n.odi3.rate, null, null, '/hr'), 'neutral');
-  if (n.t88t85) html += ssKPI('T88 Time', cv(n.t88t85.t88Min, 0, 1, 'min'), n.t88t85.t88Min === 0 ? 'good' : n.t88t85.t88Min < 1 ? 'warn' : 'bad');
+  if (n.t88t85) html += ssKPI('T88 Time', cv(n.t88t85.t88Min, 0, 1, 'min'), n.t88t85.t88Min == null ? 'neutral' : n.t88t85.t88Min === 0 ? 'good' : n.t88t85.t88Min < 1 ? 'warn' : 'bad');
   if (n.hypDose) html += ssKPI('HD94/hr', cv(n.hypDose.hd94PerHr, 60, 200, ''), n.hypDose.hd94PerHr < 60 ? 'good' : n.hypDose.hd94PerHr < 200 ? 'warn' : 'bad');
   if (n.odri) html += ssKPI('ODRI', cv(n.odri.odri, null, null, ''), 'neutral');
   if (n.spo2Shape) html += ssKPI('SpO₂ Skew', cv(n.spo2Shape.spo2Skew, -1, -0.5, '', true), n.spo2Shape.spo2Skew > -0.5 ? 'good' : n.spo2Shape.spo2Skew > -1 ? 'warn' : 'bad');
@@ -2443,7 +2454,7 @@ function renderSmartSummary(n) {
     html += ssKPI(
       'HR Spikes',
       cv(n.spikes && n.spikes.length != null ? n.spikes.length : null, 3, 10, ''),
-      !n.spikes || !n.spikes.length || n.spikes.length < 3 ? 'good' : n.spikes.length < 10 ? 'warn' : 'bad'
+      !n.spikes || n.spikes.length == null ? 'neutral' : n.spikes.length < 3 ? 'good' : n.spikes.length < 10 ? 'warn' : 'bad'
     );
   }
   if (h) {
@@ -4328,8 +4339,10 @@ function nightDetail(n, idx) {
   }
 
   // Spikes — core (always visible)
-  html += '<div class="sec-label">HR Spikes <span class="sec-count-badge">' + n.spikes.length + '</span></div>';
-  if (!n.spikes.length) {
+  html += '<div class="sec-label">HR Spikes <span class="sec-count-badge">' + (n.spikes ? n.spikes.length : '—') + '</span></div>';
+  if (!n.spikes) {
+    html += '<div class="metric"><div class="m-label">This export carries no HR spike data</div></div>';
+  } else if (!n.spikes.length) {
     html += '<div class="metric"><div class="m-label">No autonomic arousal events detected</div></div>';
   } else if (!Array.isArray(n.spikes)) {
     html += '<div class="metric"><div class="m-label">' + n.spikes.length + ' HR spike(s) recorded — per-event detail unavailable in summary import</div></div>';
