@@ -221,7 +221,8 @@
 
   function stream(file, meas, seg, part, parts) {
     var last = seg.host.length - 1;
-    var why = refusal(axisOf(seg, 0, seg.host.length));
+    var whole = axisOf(seg, 0, seg.host.length);
+    var why = refusal(whole);
     var out = {
       dev: file.dev,
       name: file.name,
@@ -232,6 +233,8 @@
       t1Ms: seg.host[last],
       n: seg.host.length,
       reason: why,
+      // the axis's own reading of a DRAWN device column, or null when the axis gave none
+      deviceDrawn: whole.deviceDrawn == null ? null : whole.deviceDrawn,
       bins: [],
       steps: [],
       ppm: null,
@@ -887,7 +890,7 @@
       skipped = {},
       nSkipped = 0;
     function skip(why) {
-      skipped[why] = (skipped[why] || 0) + 1;
+      skipped[why] = (skipped[why] || 0) + 1; // absence-ok: a tally of skipped files starts at a legal zero
       nSkipped++;
     }
     var chain = Promise.resolve();

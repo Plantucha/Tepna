@@ -718,7 +718,7 @@ def _expand_recording(dirs: list[str], band, pattern: str) -> list[str]:
     )
 
 
-def _scope_parts(night_dir: str, scope: dict | None) -> tuple[list[str], object]:
+def _scope_parts(night_dir: str, scope: dict | None) -> tuple[list[str], tuple[float, float] | None]:
     """`(dirs, band)` — the ONE place a scope (or its absence) becomes an enumeration.
 
     🔴 IT EXISTS BECAUSE `night_dir` WAS A FALLBACK, AND A FALLBACK IS A MUTANT NOBODY CAN KILL. With

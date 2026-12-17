@@ -220,6 +220,12 @@ function escaperSets(escapers) {
    FAILS the gate rather than sitting there. */
 export const ALLOW = [
   {
+    file: 'clock-agreement-night.js',
+    match: 'doc.getElementById(id).innerHTML = html',
+    reason:
+      'the one sink helper (put) of the clock agreement page. Each builder that feeds it (headline, streamTable, chart, stepTable, pairTable, hostTable, none) passes the text of a file through esc(), which this file declares. The other terms are literal markup, colour constants, badge() over a static grade, and numbers from toFixed.'
+  },
+  {
     file: 'ecgdex-app.js',
     match: 'el.innerHTML = html',
     reason:
