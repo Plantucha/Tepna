@@ -336,20 +336,23 @@ function main() {
     console.log(`${id} → ${status}`);
     return;
   }
-  if (['stats', 'report', 'open'].includes(cmd)) {
+  const warnTorn = () => {
     const { torn } = loadState();
     if (torn) console.error(`⚠ ${tornLine(torn)}`);
-  }
+  };
   if (cmd === 'stats') {
+    warnTorn();
     console.log(JSON.stringify(stats(), null, 1));
     return;
   }
   if (cmd === 'report') {
+    warnTorn();
     const r = report();
     console.log(`${r.open} open finding(s) across ${r.lenses} lens(es) → FINDINGS-REPORT.md`);
     return;
   }
   if (cmd === 'open') {
+    warnTorn();
     for (const f of [...loadState().values()].filter((x) => x.status === 'new')) console.log(`${f.id}  ${f.lens || ''}  ${f.file || ''}:${f.line || ''}  ${f.claim || ''}`);
     return;
   }
