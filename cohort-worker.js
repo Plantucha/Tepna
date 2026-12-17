@@ -246,8 +246,10 @@ function runPulse(nt) {
       recording: { startEpochMs: parsed.t0Ms, durationMin: +durMin.toFixed(1), offsetMin: parsed.offsetMin },
       hrv: { time: { rmssd: +rm.toFixed(1), sdnn: +sd.toFixed(1), meanRR: +meanRR.toFixed(1) } },
       quality: { analyzablePct: +(100 * (1 - cl.pct / 100)).toFixed(1) },
-      kernel: kern(),
-      ganglior_events: []
+      kernel: kern()
+      /* ∅ No `ganglior_events` key. This worker never runs the PulseDex event detection, and an empty
+         list says that a detector ran and found nothing. The Integrator reads an absent key as the
+         channel `absent`, with no count. */
     },
     score: { n: nt.n, target: nt.cfg.rmssd, rmssd: +rm.toFixed(1), sdnn: +sd.toFixed(1), nBeats: vals.length, artifactPct: cl.pct, durationMin: +durMin.toFixed(1), t0Ms: parsed.t0Ms }
   };

@@ -27,8 +27,8 @@
   "findings": 290,
   "rows": 292,
   "halves": 2,
-  "open": 5,
-  "fixed": 274,
+  "open": 4,
+  "fixed": 275,
   "accepted-with-reason": 13
  },
  "consumerCensus": {
@@ -1061,7 +1061,8 @@
    "severity": "medium",
    "occurrence": 0,
    "surveyLine": 227,
-   "state": "open"
+   "state": "fixed",
+   "note": "The PulseDex envelope carried an empty event list, and this worker never runs that detector, so the Integrator published a count of 0 events. The key is absent now, and the Integrator reads the channel as `absent` with a null count. Plant: tests/dex-tests.js group 'Cohort worker — a KIND boots and returns a real envelope (DEEP-AUDIT-V-FOLLOWUPS Tier-4)'"
   },
   {
    "key": "0ffb880bb47d",
