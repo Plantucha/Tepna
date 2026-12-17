@@ -79,8 +79,8 @@
       },
       "sourceChannel": "H10:ecg",
       "code": {
-        "manifestHash": "f7e824c0f45c",
-        "computeHash": "1f9f2803f901"
+        "manifestHash": "35510c5546a0",
+        "computeHash": "885b35de5d42"
       },
       "evidence": {
         "envelopeRef": null,
@@ -109,8 +109,8 @@
       },
       "sourceChannel": "H10:ecg",
       "code": {
-        "manifestHash": "f7e824c0f45c",
-        "computeHash": "1f9f2803f901"
+        "manifestHash": "35510c5546a0",
+        "computeHash": "885b35de5d42"
       },
       "evidence": {
         "envelopeRef": null,
@@ -139,8 +139,8 @@
       },
       "sourceChannel": "H10:ecg",
       "code": {
-        "manifestHash": "f7e824c0f45c",
-        "computeHash": "1f9f2803f901"
+        "manifestHash": "35510c5546a0",
+        "computeHash": "885b35de5d42"
       },
       "evidence": {
         "envelopeRef": null,
@@ -694,9 +694,10 @@
       "hf": 777,
       "totalPower": 790,
       "lfhf": 0.013,
-      "lfPeakHz": 0.1437,
+      "lfPeakHz": null,
       "hfPeakHz": 0.2208,
       "vhf": null,
+      "lfPeakReason": "the power in the 0.04–0.15 Hz band is no more than a stronger rhythm outside it leaks, so the band holds no peak",
       "vhfReason": "the series Nyquist (0.497 Hz) sits below the 0.5 Hz VHF edge, so the band is not whole",
       "ulf": null,
       "ulfSpanH": 0,

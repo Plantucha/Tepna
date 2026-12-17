@@ -1626,11 +1626,12 @@
        computed statistic writes nothing, so a present key always means a refusal and never a
        default. Both `glucoBuildNodeExport` and `glucoBuildSummaryExport` publish from this one
        object, which is what keeps the two roads from disagreeing about one record. */
-    const _why = { conga1: {}, conga2: {}, conga4: {}, mag: {}, grade: {} };
+    // MSX-20 — the keys are the EXPORT field names, so a reader finds the reason under the field that is null.
+    const _why = { conga1h: {}, conga2h: {}, conga4h: {}, mag: {}, grade: {} };
     const _reasons = {};
-    const _conga1 = conga(c, 1, _why.conga1);
-    const _conga2 = conga(c, 2, _why.conga2);
-    const _conga4 = conga(c, 4, _why.conga4);
+    const _conga1 = conga(c, 1, _why.conga1h);
+    const _conga2 = conga(c, 2, _why.conga2h);
+    const _conga4 = conga(c, 4, _why.conga4h);
     const _mag = magRate(c, _why.mag);
     const _grade = grade(ana.vals, _why.grade);
     const _jIndex = round(0.001 * Math.pow(core.mean + sd, 2), 1);
