@@ -202,7 +202,8 @@ export const RECIPES = [
     why: 'the risk is the unconditional vm realm build',
     plant: (d) => ({ dir: plantDir(d, 'uploads') }),
     argv: (_d, p) => ['--dir', p.dir],
-    code: 0,
+    /* The planted directory holds no export, so the sweep examined nothing: NOT_RUN, exit 2. */
+    code: 2,
     marker: 'ganglior.node-export files',
     enters: null
   },

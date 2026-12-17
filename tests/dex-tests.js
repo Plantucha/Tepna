@@ -28990,8 +28990,10 @@
       T.ok('the self-Worker rule refuses an ordinary tool', !selfWorker(PLANTS[7][1]), 'the rule matches a file that spawns nothing');
       /* 2026-12-08 (WXT-4, Shrike 488): suite-determinism now guards its CLI branch with isCliEntry,
          so its one unguarded branch left the set: 25 to 24. */
-      var PINNED_DIGEST = 'b638aa65';
-      var PINNED_TOTAL = 24;
+      /* 2026-12-17 (MSX-16): no-third-party-names guards all its CLI branches with isCliEntry, so its
+         two unguarded branches left the set: 24 to 22. */
+      var PINNED_DIGEST = 'cd9a407a';
+      var PINNED_TOTAL = 22;
       var counts = {};
       var total = 0;
       var workers = 0;
