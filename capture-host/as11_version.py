@@ -67,16 +67,16 @@ def software_ids(result) -> dict[str, str | None]:
 class VersionLog:
     """Reads the version when one is due, and appends one row per attempt.
 
-    Append and line-buffered, for the reason `as11_clock.ClockSidecar` gives: a restart costs no row."""
+    Append and unbuffered, for the reason `as11_clock.ClockSidecar` gives: a restart costs no row."""
 
     def __init__(self, path: str, *, get_version=as11_pull.get_version):
         self.path = path
         self._get = get_version
         self._next_s: float | None = None
         fresh = not os.path.exists(path) or os.path.getsize(path) == 0
-        self._fh = open(path, "a", buffering=1, encoding="utf-8", newline="\n")
+        self._fh = open(path, "ab", buffering=0)
         if fresh:
-            self._fh.write(HEADER + "\n")
+            self._fh.write((HEADER + "\n").encode())
 
     def due(self, host_s: float) -> bool:
         return self._next_s is None or host_s >= self._next_s
@@ -101,7 +101,7 @@ class VersionLog:
         if state == READ:
             self._next_s = host_s + REREAD_S
         wall = _dt.datetime.fromtimestamp(host_s).isoformat(timespec="seconds")
-        self._fh.write(";".join((wall, str(host_s), state, *(ids[c] or "" for c in FIELDS))) + "\n")
+        self._fh.write((";".join((wall, str(host_s), state, *(ids[c] or "" for c in FIELDS))) + "\n").encode())
 
 
 def for_night(text, night: str) -> dict | None:

@@ -252,8 +252,8 @@ class EdfSink:
         overnight capture leaves everything up to the last whole minute on disk. Cheap relative to the
         BLE cadence (one rewrite per record, i.e. per `record_seconds`). Only ever called from on_batch
         after the start is set, so no None-start guard is needed here."""
-        spr = self._record_seconds * 1000 // self._interval_ms
-        whole = min(len(self._flow_dig), len(self._press_dig)) // spr
+        held_ms = min(len(self._flow_dig), len(self._press_dig)) * self._interval_ms
+        whole = held_ms // (self._record_seconds * 1000)
         if whole >= self._flushed_records + 1:
             # WXT-13 (Shrike 856 F1): the counter moves AFTER the bytes reach the disk, so a rewrite that
             # raised is tried again on the next batch instead of waiting for a record that may not come.

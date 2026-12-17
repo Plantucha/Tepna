@@ -620,3 +620,37 @@ def test_build_brp_refuses_a_record_that_holds_a_part_sample():
 @pytest.mark.parametrize("iv, label", [(40, "Flow.40ms"), (999, "Flow.999ms"), (1000, "Flow.1s"), (2000, "Flow.2s")])
 def test_a_label_names_whole_seconds_as_the_card_does(iv, label):
     assert cpap_edf.rate_label("Flow.40ms", iv) == label
+
+
+def test_a_rate_stated_after_a_flush_starts_the_record_count_at_zero(tmp_path):
+    """One record at the assumed rate is 1500 samples. At 10 ms they are a quarter of a record."""
+    sink = W.EdfSink(str(tmp_path / "x"), SERIAL, flow_scale_verified=True)
+    sink.open({}, 25.0)
+    sink.on_batch(_at(None, 1500))
+    assert sink._flushed_records == 1
+    sink.on_batch(_at(10, 10))
+    assert sink._flushed_records == 0
+    sink.on_batch(_at(10, 4490))
+    assert sink._flushed_records == 1
+    assert _read(sink._part).n_records == 1
+
+
+@pytest.mark.parametrize("have, lack", [("flow", "pressure"), ("pressure", "flow")])
+def test_a_lone_channel_is_named_with_the_one_it_lacks(tmp_path, caplog, have, lack):
+    sink = W.EdfSink(str(tmp_path / "x"), SERIAL, flow_scale_verified=True)
+    b = _batch("2026-08-23T22:15:03", [0.1] if have == "flow" else [], [5.0] if have == "pressure" else [])
+    with caplog.at_level(logging.WARNING, logger="tepna.cpap"):
+        sink.on_batch(b)
+    assert caplog.messages == [
+        f"CPAP EDF sink: a batch carried {have} but not {lack} — skipped for both so the channels stay aligned "
+        "(1 unpaired batch(es) so far)"
+    ]
+
+
+def test_the_temporary_file_sits_beside_its_target(tmp_path, monkeypatch):
+    moved = []
+    real = os.replace
+    monkeypatch.setattr(W.os, "replace", lambda a, b: (moved.append((a, b)), real(a, b)))
+    sink = W.EdfSink(str(tmp_path / "x"), SERIAL, flow_scale_verified=True)
+    sink.on_batch(_at(40, 1500))
+    assert moved[0] == (sink._part + ".tmp", sink._part)

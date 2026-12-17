@@ -27,6 +27,7 @@ from __future__ import annotations
 import json
 import os
 import sys as _sys
+from pathlib import Path
 
 import as11_version
 
@@ -275,7 +276,7 @@ def build(
         "line": "%s: ring %s h, %s spans%s, back-check %s, sniffer coverage %s %s"
         % (
             night,
-            UNKNOWN if hours is None else "%.1f" % hours,
+            UNKNOWN if hours is None else f"{hours:.1f}",
             UNKNOWN if spans is None else spans,
             held_note,
             check,
@@ -300,6 +301,22 @@ def render(report: dict) -> str:
     return "\n".join(out) + "\n"
 
 
+def _read_backcheck(path: Path):
+    """The parsed verdict object, or None when the file is absent or is not JSON."""
+    try:
+        return json.loads(path.read_bytes())
+    except (OSError, ValueError):
+        return None
+
+
+def _read_versions(path: Path) -> str | None:
+    """The text of the version log, or None when it cannot be read. A broken byte costs its row only."""
+    try:
+        return path.read_bytes().decode(errors="replace")
+    except OSError:
+        return None
+
+
 def read_night(captures_root: str, night: str, sniffer_dir: str | None = None) -> dict:
     """Gather one night's inputs off disk. Anything unreadable is simply absent → `unknown`."""
     try:
@@ -307,11 +324,6 @@ def read_night(captures_root: str, night: str, sniffer_dir: str | None = None) -
             summary = json.load(fh)
     except (OSError, ValueError):
         summary = None
-    try:
-        with open(os.path.join(captures_root, night, "BACKCHECK-VERDICT.json"), encoding="utf-8") as fh:
-            backcheck_obj = json.load(fh)
-    except (OSError, ValueError):
-        backcheck_obj = None
     verdict = None
     if sniffer_dir:
         try:
@@ -321,12 +333,14 @@ def read_night(captures_root: str, night: str, sniffer_dir: str | None = None) -
                     verdict = fh.read()
         except OSError:
             verdict = None
-    try:
-        with open(os.path.join(captures_root, as11_version.FILENAME), encoding="utf-8", errors="replace") as fh:
-            cpap_versions = fh.read()
-    except OSError:
-        cpap_versions = None
-    return build(night, summary, verdict, backcheck_obj, cpap_versions)
+    root = Path(captures_root)
+    return build(
+        night,
+        summary,
+        verdict,
+        _read_backcheck(root / night / "BACKCHECK-VERDICT.json"),
+        _read_versions(root / as11_version.FILENAME),
+    )
 
 
 def main(argv: list[str]) -> int:
