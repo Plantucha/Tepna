@@ -76204,7 +76204,8 @@
           MaskOff: sig(f.off, 20),
           Mode: sig([1, 0, 7], 1), // APAP, CPAP, unknown-code
           RIN: sig([2.5, 0, 4.1], 1),
-          CSR: sig([3.0, 0, 12.4], 1),
+          CSR: sig([12, 0, 62], 1), // MINUTES, as the device writes them
+          Duration: sig([400, 406, 500], 1),
           'S.EPR.Level': sig([3, 3, 3], 1),
           'S.A.MaxPress': sig([12, 12, 12], 1),
           'S.A.MinPress': sig([6, 6, 6], 1),
@@ -76229,7 +76230,24 @@
       T.eq('known mode code maps (0 → CPAP)', s[1].deviceMode, 'CPAP');
       T.ok('UNKNOWN mode code refuses a label (null), keeps the raw code', s[2].deviceMode === null && s[2].deviceModeCode === 7, JSON.stringify([s[2].deviceMode, s[2].deviceModeCode]));
       T.eq('RERA index extracted', s[0].deviceRera, 2.5);
-      T.eq('device CSR extracted', s[2].deviceCsr, 12.4);
+      T.eq('device CSR is the minutes over the same record’s Duration, as a percent', s[2].deviceCsr, 12.4);
+      T.eq('…and the minutes the device wrote travel beside it', s[2].deviceCsrMin, 62);
+      T.eq('CONTROL · a scored day with no CSR is a measured 0 %', JSON.stringify([s[1].deviceCsr, s[1].deviceCsrMin]), '[0,0]');
+      var csrRow = function (csrV, dur) {
+        var sg = { Date: sig([20663], 1), CSR: sig([csrV], 1) };
+        if (dur !== undefined) sg.Duration = sig([dur], 1);
+        var o = C.parseStrSummary({ signals: sg })[0];
+        return JSON.stringify([o.deviceCsr, o.deviceCsrMin]);
+      };
+      T.eq('no Duration signal → no percent, and the minutes stay', csrRow(21), '[null,21]');
+      T.eq('a Duration of 0 → no percent, never Infinity or NaN', csrRow(0, 0), '[null,0]');
+      T.eq('more CSR than therapy is no fraction → null', csrRow(50, 40), '[null,50]');
+      T.eq('a negative fill is not minutes', csrRow(-1, 400), '[null,null]');
+      // the published pair of MULTINIGHT-CORPUS-FINDINGS §1.1: 21 device minutes against a 4.9 % CSL share
+      var agreeN = { t0Ms: s[0].dateMs + 22 * 3600 * 1000, metrics: { periodicBreathingPct: 4.9 } };
+      C.attachStrSummary([agreeN], C.parseStrSummary({ signals: { Date: sig([20663], 1), CSR: sig([21], 1), Duration: sig([441], 1) } }));
+      T.eq('the device and the CSL markers agree once both are percents', agreeN.deviceCsrCheck && agreeN.deviceCsrCheck.verdict, 'agree');
+      T.eq('…and the night carries the minutes', agreeN.deviceCsrMin, 21);
       T.ok(
         'prescription carries the settings present, null for absent',
         s[0].prescription.eprLevel === 3 && s[0].prescription.pressMax === 12 && s[0].prescription.pressMin === 6 && s[0].prescription.mask === null,
@@ -76295,7 +76313,7 @@
       // registry tier — the three device-scored metrics exist at measured tier
       var REG = env.CPAP_REGISTRY || (env.CpapRegistry && env.CpapRegistry.REGISTRY);
       if (REG) {
-        ['deviceMode', 'deviceRera', 'deviceCsr'].forEach(function (id) {
+        ['deviceMode', 'deviceRera', 'deviceCsr', 'deviceCsrMin'].forEach(function (id) {
           T.ok('registry ' + id + ' at measured tier', REG[id] && REG[id].evidence === 'measured', JSON.stringify(REG[id] || null));
         });
         T.ok('registry csrPbDelta (the cross-check) at measured tier', REG.csrPbDelta && REG.csrPbDelta.evidence === 'measured' && REG.csrPbDelta.goodDirection === 'neutral');

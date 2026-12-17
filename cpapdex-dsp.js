@@ -3613,7 +3613,8 @@
       offSpr = offSig ? offSig._spr || 1 : 1;
     var modeSig = _strSig(edf, 'Mode'),
       rinSig = _strSig(edf, 'RIN'),
-      csrSig = _strSig(edf, 'CSR');
+      csrSig = _strSig(edf, 'CSR'),
+      durSig = _strSig(edf, 'Duration');
     // prescription signals — label → output key (present-or-null, never fabricated)
     var RX = {
       eprEnable: 'S.EPR.EPREnable',
@@ -3650,7 +3651,13 @@
       var _mode = modeSig ? _strAt(modeSig, r, 1, 0) : null;
       var modeCode = _mode != null && isFinite(_mode) ? Math.round(_mode) : null;
       var rin = rinSig ? _strAt(rinSig, r, 1, 0) : null;
+      /* `CSR` is MINUTES of the day's therapy (physical range 0–1440, no unit label), never a percent.
+         MULTINIGHT-CORPUS-FINDINGS §1.1 held it against the CSL markers. `Duration` of the SAME record is
+         its denominator. ∅ No positive Duration, or more CSR than therapy ⇒ no percent; the minutes stay. */
       var csr = csrSig ? _strAt(csrSig, r, 1, 0) : null;
+      var csrMin = csr != null && isFinite(csr) && csr >= 0 ? csr : null;
+      var durMin = durSig ? _strAt(durSig, r, 1, 0) : null;
+      var csrPct = csrMin != null && durMin != null && durMin > 0 && csrMin <= durMin ? (csrMin / durMin) * 100 : null;
       var prescription = {};
       for (var key in RX) {
         var s = _strSig(edf, RX[key]);
@@ -3662,7 +3669,8 @@
         // known code → label; unknown → null (deviceModeCode is preserved for the caller either way)
         deviceMode: modeCode != null && Object.prototype.hasOwnProperty.call(STR_MODE, modeCode) ? STR_MODE[modeCode] : null,
         deviceRera: rin != null && isFinite(rin) ? +rin.toFixed(2) : null,
-        deviceCsr: csr != null && isFinite(csr) ? +csr.toFixed(2) : null,
+        deviceCsr: csrPct != null ? +csrPct.toFixed(2) : null, // % of therapy time
+        deviceCsrMin: csrMin != null ? +csrMin.toFixed(2) : null, // the minutes the device wrote
         prescription: prescription,
         sessions: sessions
       });
@@ -4000,6 +4008,7 @@
       night.deviceReraWitnessed = reraWitness;
       resolveDeviceRera(night, reraWitness);
       night.deviceCsr = rec.deviceCsr;
+      night.deviceCsrMin = rec.deviceCsrMin;
       // item 1 — cross-validate the device's CSR summary against our CSL periodic-breathing %.
       night.deviceCsrCheck = csrPbCrossCheck(night.deviceCsr, night.metrics ? night.metrics.periodicBreathingPct : null);
       night.prescription = rec.prescription;
