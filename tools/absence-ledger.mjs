@@ -273,6 +273,26 @@ export function consumerCensus(confirmed) {
  *    is stored. A seed that matches no finding is a REFUSAL, not a silent no-op. ─────────────────── */
 export const SEEDS = [
   {
+    at: 'cohort-worker.js:162',
+    state: 'fixed',
+    note: "a night whose duration OxyDex refuses took a nominal 1000 ms step, and each detected desaturation was published at t0 + index × 1 s. desatStamps now returns null with the reason no-sample-interval or no-start-time and the count it could not place; an empty list stays the answer for a night that detected nothing. The one reader, cohort-regression.js, reports a null recall and its reason instead of 0. Plant: tests/dex-tests.js group '∅ cohort-worker — a refused night clock places no desaturation'."
+  },
+  {
+    at: 'integrator-dsp.js:1089',
+    state: 'fixed',
+    note: 'BOOKKEEPING. Already fixed on main and hand-read 2026-12-17 by Osprey against origin/main 9898ce8f2. The OxyDex adapter derives dt as null when stats.durationMin or stats.n is absent, and a desaturation with no stated step is counted as undated and not placed. No 1000 ms fallback is left in that path.'
+  },
+  {
+    at: 'nsrr-adapter.js:182',
+    state: 'fixed',
+    note: 'BOOKKEEPING. Already fixed on main and hand-read 2026-12-17 by Osprey against origin/main 9898ce8f2. The row publishes motion null, because a PSG EDF has no motion channel. OxyDex then reports motSleep null and stats.motionColumnAbsent as the named reason.'
+  },
+  {
+    at: 'qrs-equiv-analysis.js:302',
+    state: 'fixed',
+    note: 'BOOKKEEPING. Already fixed on main and hand-read 2026-12-17 by Osprey against origin/main 9898ce8f2. patSD is null when either Bland-Altman pair is absent, and the card prints a dash and the export holds null. A measured optical SD that does not exceed the electrical floor is still 0.'
+  },
+  {
     at: 'pat-align.js:53',
     state: 'fixed',
     note: 'the envelope grid starts UNMEASURED and a sample is what makes a bin a measurement, so a bin no accelerometer sample reached is NaN rather than a zero-fill; `findAnchors` takes its mean and sigma over the measured bins, `lagAtAnchor` refuses an anchor window carrying one and drops B-side holes from the overlap count, and `pat-dip-validate` publishes its quiet share over the measured bins with the coverage beside it. The recorded `_ACCRUNS.txt` runs are marked by the same mechanism (row 2026-11-05-the-pat-motion-envelope-ignores-the-acc-blanking-spans-it-is-handed). Plant: tests/dex-tests.js group PAT-align, the §∅ held-run legs (2026-11-06, Heron)'

@@ -3377,6 +3377,10 @@ function buildCohortWorker() {
          `cohort-worker.js` is a property of its context. A missing binding arrives as `null` and the
          group FAILS on it instead of skipping. */
       winHypoFromCSV: typeof w.ctx.winHypoFromCSV === 'function' ? w.ctx.winHypoFromCSV : null,
+      /* The oxy realm's own stamp builder and its whole per-night path, so a leg can drive a night
+         whose clock OxyDex refuses through the real parser and read what the score publishes. */
+      desatStamps: typeof w.ctx.desatStamps === 'function' ? w.ctx.desatStamps : null,
+      runOxy: oxyBoot && typeof oxyBoot.ctx.runOxy === 'function' ? oxyBoot.ctx.runOxy : null,
       /* The file's own TEXT, read here and not through readSources(): `cohort-worker.js` is
          deliberately absent from that list (INVISIBLE_SET / INVENTORY_ABSENT in the suite), and
          adding it there would move the worker-boundary gate's denominators. This realm already
