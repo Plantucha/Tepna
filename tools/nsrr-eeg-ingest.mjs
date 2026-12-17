@@ -84,6 +84,7 @@ import { dirname, join } from 'node:path';
 import vm from 'node:vm';
 import { createRequire } from 'node:module';
 import { isCliEntry, refuseUnknownArgvOrExit } from './argv-guard.mjs';
+import { exitFor } from './verdict-exit.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const DexBuild = createRequire(import.meta.url)(join(ROOT, 'tools', 'build-core.js'));
@@ -511,6 +512,9 @@ function selftest() {
 
   A('criterion: the band is pre-stated as a gte share', CRITERION.direction === 'gte' && CRITERION.threshold === EXACT_SHARE_MIN && CRITERION.unit === '%');
 
+  /* Read from the source: a spawn needs a planted pool file, and this scorer writes none. */
+  A('pooled: the exit code is the pooled status', /exitFor\(summary\.status, \{ couldNotLook: true \}\)/.test(readFileSync(fileURLToPath(import.meta.url), 'utf8')));
+
   console.log('\n' + (bad ? '✗ ' + bad + ' failed' : '✓ all ' + good + ' assertions passed'));
   return bad ? 1 : 0;
 }
@@ -553,8 +557,9 @@ if (IS_CLI) {
       console.error('✕ --pooled: ' + src + ' holds no scored record, so there is nothing to pool');
       process.exit(2);
     }
-    console.log(JSON.stringify(poolSummary(rows, src), null, 1));
-    process.exit(0);
+    const summary = poolSummary(rows, src);
+    console.log(JSON.stringify(summary, null, 1));
+    process.exit(exitFor(summary.status, { couldNotLook: true }));
   }
   if (argv.includes('--verdict-sample')) {
     /* THE OBJECT ALONE ON STDOUT — the adoption check parses this, so not one human line may join it.

@@ -48,6 +48,7 @@ import { fileURLToPath } from 'node:url';
 import { ECG_FILES, PPG_FILES, hostWindowMs, realm } from './gap-s-sweep.mjs';
 import { ivIntersect, ivSpan, mergeIv } from './trio-anchor.mjs';
 import { checkArgv, isCliEntry, refuseUnknownArgvOrExit } from './argv-guard.mjs';
+import { exitFor } from './verdict-exit.mjs';
 import { coverageIdentity, notANight, populationVerdict, ruleLine, snapshotNights } from './corpus-scope-core.mjs';
 import { readRunsSidecar, validityLine } from './trio-fold-validity.mjs';
 /* ── THE VALIDITY SIDECAR RIDES WITH THE STREAM ─────────────────────────────────────────────────────
@@ -453,6 +454,13 @@ export function selfTest() {
   ok('CONTROL: an empty run attempts none and scores none', nightCensus([]).attempted === 0 && nightCensus([]).scored === 0);
   ok('a zero index is a measurement, so a night that scored 0/h is scored', nightCensus([nt(0, 0)]).scored === 1 && nightCensus([nt(0, 0)]).refusedBoth === 0);
 
+  const refusedRun = rescoreExit(nightCensus([nt(null, null), nt(null, null)]));
+  ok('a run where each fragment refused exits 2', refusedRun === 2 && rescoreExit(nightCensus([])) === 2);
+  ok('CONTROL: one scored night exits 0', rescoreExit(nightCensus([nt(0, null)])) === 0);
+  ok('a control of no nights exits 2, a disagreement 1, an agreement 0', controlExit([]) === 2 && controlExit([{ disagreements: ['x'] }]) === 1 && controlExit([{ disagreements: [] }]) === 0);
+  const src = readFileSync(fileURLToPath(import.meta.url), 'utf8');
+  ok('both entry points use those codes', /process\.exit\(controlExit\(ctl\)\);/.test(src) && /return rescoreExit\(census\);/.test(src));
+
   console.log(fail ? `${fail} failed of ${n}` : `all ${n} selftests passed`);
   return fail ? 1 : 0;
 }
@@ -727,7 +735,16 @@ function main(argv) {
   };
   writeFileSync(outPath, JSON.stringify(out, null, 2) + '\n');
   console.log(`  wrote ${outPath}`);
-  return 0;
+  return rescoreExit(census);
+}
+
+/* Nothing compared, or nothing scored, is a run that could not look. Neither is a pass. */
+const NOTHING = exitFor('NOT_RUN', { couldNotLook: true });
+function controlExit(ctl) {
+  return ctl.length ? exitFor(ctl.some((r) => r.disagreements.length) ? 'FAIL' : 'PASS') : NOTHING;
+}
+function rescoreExit(census) {
+  return census.scored ? exitFor('PASS') : NOTHING;
 }
 
 if (isCliEntry(import.meta.url)) refuseUnknownArgvOrExit(process.argv.slice(2), ARGV_SPEC, { tool: 'tools/cvhr-fold-rescore.mjs' });
@@ -746,6 +763,6 @@ if (process.argv.includes('--control-only') && isCliEntry(import.meta.url)) {
           : `  ${r.mine.ecgFragments}+${r.mine.ppgFragments} frags · both ${r.mine.bothHours.toFixed(1)} h · fraction ${r.mine.fraction.toFixed(3)}`)
     );
   console.log(`\n${ctl.length - bad.length} of ${ctl.length} nights reproduce the committed merged view`);
-  process.exit(bad.length ? 1 : 0);
+  process.exit(controlExit(ctl));
 }
 if (isCliEntry(import.meta.url)) process.exit(main(process.argv.slice(2)));

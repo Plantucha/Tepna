@@ -74,6 +74,7 @@ import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { isCliEntry } from './argv-guard.mjs';
+import { exitFor } from './verdict-exit.mjs';
 import { NIGHT_RE, coverageIdentity, notANight, populationVerdict, producedByOf, ruleLine, snapshotNights } from './corpus-scope-core.mjs';
 import { readRunsSidecar, validityLine } from './trio-fold-validity.mjs';
 
@@ -563,6 +564,9 @@ function selftest() {
   const Fasym = F.slice(200);
   const sp = overlapSplit(R, Fasym);
   ok(!sp.refusal, `asymmetric plant must split, got refusal: ${sp.refusal}`);
+  const rv = (status, checked) => runExit({ status, population: { checked } });
+  ok(rv('NOT_RUN', 0) === 2 && rv('UNDERPOWERED', 0) === 2, 'a run that scored no unit exits 2, whatever its status says');
+  ok(rv('UNDERPOWERED', 3) === 0 && rv('FAIL', 3) === 1 && rv('PASS', 3) === 0, 'CONTROL: a run that scored units exits with its verdict');
   ok(sp.lo === Fasym[0], `lo must come from the FEET train (${sp.lo} vs ${Fasym[0]})`);
   ok(sp.hi === R[R.length - 1], `hi must come from the R train (${sp.hi} vs ${R[R.length - 1]})`);
   ok(sp.lo !== sp.mid && sp.mid !== sp.hi && sp.lo !== sp.hi, `lo/mid/hi must be DISTINCT, got ${sp.lo}/${sp.mid}/${sp.hi}`);
@@ -1482,6 +1486,9 @@ export function jsonRow(label, isSession, res, v, run, coh) {
   };
 }
 
+/** PURE. A run that scored no unit, whether none was offered or each one was refused, examined nothing. */
+export const runExit = (v) => (v.population.checked ? exitFor(v.status) : exitFor('NOT_RUN', { couldNotLook: true }));
+
 async function main() {
   const argv = process.argv.slice(2);
   if (argv.includes('--selftest')) process.exit(selftest() ? 0 : 1);
@@ -1672,8 +1679,10 @@ async function main() {
   console.log('HALVES-ADMISSIBILITY:', JSON.stringify(adm));
   for (const line of admFlipped) console.log('  half-dependent: ' + line);
   /* One object beside the prose — the reader above is a human, this one is a machine. */
-  console.log('VERDICT ' + JSON.stringify(runVerdict(tally, { commit: gitCommitShort(), evidence: [DIR], admissibility: adm })));
+  const verdict = runVerdict(tally, { commit: gitCommitShort(), evidence: [DIR], admissibility: adm });
+  console.log('VERDICT ' + JSON.stringify(verdict));
   if (JSON_OUT) console.log('JSONROWS ' + JSON.stringify({ searchMax: SMAX, rows: jsonRows }));
+  process.exitCode = runExit(verdict);
 }
 
 if (isCliEntry(import.meta.url)) await main();

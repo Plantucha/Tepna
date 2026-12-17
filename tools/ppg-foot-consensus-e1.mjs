@@ -461,6 +461,8 @@ function selftest() {
   const noPpv = [mk(null, null, 10, 8)];
   ok(e1Verdict(noPpv, noPpv, pb).status === 'UNKNOWN', 'a scored set with no PPV on a variant is UNKNOWN');
   ok(removalCauses([{ jitA: null }], [])['jitter-null'] === 1, 'a row with no skip and no jitter counts as jitter-null');
+  const wErrs = [];
+  ok(walk(join(ROOT, 'tools/.no-such-dir-for-the-selftest'), [], wErrs).length === 0 && wErrs.length === 1 && wErrs[0].reason === 'ENOENT', 'an unreadable directory leaves a named reason');
   ok(exitFor('PASS') === 0 && exitFor('FAIL') === 1 && exitFor('NOT_RUN') === 2 && exitFor('UNKNOWN') === 2, 'the exit status follows the E-1 status');
   console.log(fail ? `\nselftest: ${fail} FAILURE(S)` : '\nselftest: all green');
   return fail;
@@ -517,17 +519,20 @@ const P = _ppgRealm.PPGDSP;
 const DexClock = _ppgRealm.DexClock;
 const E = realm(['clock.js', 'kernel-constants.js', 'metric-registry.js', 'ecgdex-registry.js', 'ecgdex-morph.js', 'ecgdex-dsp.js']).ECGDSP;
 
-const walk = (d, o = []) => {
+/* An unreadable subdirectory keeps the rest of the corpus, and its reason leaves with the caller (§∅). */
+function walk(d, o = [], errs = []) {
   try {
     for (const e of readdirSync(d)) {
       const p = join(d, e);
       const st = statSync(p);
-      if (st.isDirectory()) walk(p, o);
+      if (st.isDirectory()) walk(p, o, errs);
       else o.push({ p, size: st.size });
     }
-  } catch (_e) {}
+  } catch (e) {
+    errs.push({ dir: d, reason: (e && e.code) || (e && e.message) || 'unknown' });
+  }
   return o;
-};
+}
 /* THE LISTER IS THE POPULATION RULE, AND IT CARRIES A NAME ON PURPOSE. `snapshotEntries` publishes
    `rule: null` for an inline arrow (`corpus-scope.mjs:329`), which would state that nobody chose the
    rule this run applied. The unit is a FILE, not a night: `--dir` is a capture tree and not the
@@ -552,7 +557,15 @@ const snap = snapshotEntries(DIR, { list: listDevicePpg, unit: PPG_UNIT });
 /* 🔴 STAMP THE CODE THAT RAN, NOT THE CODE AT THE END OF THE RUN. Reading a night of PPG takes long
    enough for a commit to land in this worktree, and Node loaded this module at the start. */
 const commitOf = gitCommitOf(ROOT);
-const all = walk(DIR);
+const walkErrs = [];
+const all = walk(DIR, [], walkErrs);
+if (walkErrs.length)
+  console.error(
+    `  ∅ ${walkErrs.length} directory(ies) the walk could not read: ${walkErrs
+      .slice(0, 4)
+      .map((e) => `${e.dir} (${e.reason})`)
+      .join(' · ')}${walkErrs.length > 4 ? ` · … (+${walkErrs.length - 4})` : ''}`
+  );
 /* ── THE CAP IS NAMED FOR NIGHTS, SO IT SELECTS NIGHTS ────────────────────────────────────────────
    Row 2026-11-05-three-more-max-nights-caps-still-cut-files: this line sorted the matched files by
    descending SIZE and sliced `--max-nights` of them, so the flag kept the LONGEST captures, the
