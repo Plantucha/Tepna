@@ -24,9 +24,12 @@ question: does every seal still hold the bytes that were verified?
   · REPORTS ONLY ON STATE CHANGE. The state of every seal is kept in `<root>/seal-audit/state.json`. A
     line goes to `<root>/seal-audit/log.jsonl` and to stdout (the journal) only when a seal appears,
     vanishes, or changes state, reason or bytes. A quiet night writes the state and the verdict, and prints nothing.
-  · AN ABSENT AUDIT DIRECTORY IS NOT A VANISHED SEAL. A directory in `seal.audit_dirs` that does not
-    exist keeps its stored entries in the state file, and the verdict names it (UNKNOWN at best). An
-    absent outbox on a new box still holds no seals.
+  · AN UNAVAILABLE AUDIT DIRECTORY IS NOT A VANISHED SEAL. A directory in `seal.audit_dirs` that does
+    not exist, or that exists and lists no seal, keeps its stored entries in the state file, and the
+    verdict names it (UNKNOWN at best). An unmounted share leaves its empty mountpoint behind, so an
+    empty directory is the common shape of a lost archive. The run reports the change once, on the
+    night the directory goes unavailable, and once on the night it comes back. An absent outbox on a
+    new box still holds no seals.
   · ONE `tepna.verdict/1` per run (`gate: seal-audit`) at `<root>/seal-audit/latest.verdict.json`.
 
 Read-only on everything it audits: it never creates a key (a missing key is NOT_RUN, never a fresh key
@@ -75,19 +78,54 @@ def seal_files(directory: str) -> list[str]:
     return sorted(os.path.join(directory, n) for n in names if n.endswith(".tepna"))
 
 
-def absent_dirs(archive_dirs: list[str], outbox: str) -> list[str]:
-    """The configured audit directories that do not exist now (an unmounted share, a renamed path).
+UNAVAILABLE_ABSENT = "is absent"
+UNAVAILABLE_EMPTY = "lists no seal"
+
+
+def absent_dirs(archive_dirs: list[str], outbox: str) -> dict[str, str]:
+    """The configured audit directories that cannot be read as a seal store now: `{dir: why}`.
+
+    `is absent`: the path is not a directory (a renamed path). `lists no seal`: the directory exists
+    and holds no `*.tepna`. An unmounted share leaves its empty mountpoint behind, and `isdir` passes
+    it, so a test for existence alone read a lost archive as an archive with no seals (Tern HXT-30).
+    A mount test cannot replace it, because an audit directory can sit below the mountpoint.
 
     `seal_files` reads an absent directory as no seals, which is right for the outbox of a new box. For
     an audit directory it is not: its stored seals would read as `gone` and leave the state file. The
     caller keeps their entries and the verdict names the directory instead."""
-    return [d for d in dict.fromkeys(archive_dirs) if d != outbox and not os.path.isdir(d)]
+    out: dict[str, str] = {}
+    for d in dict.fromkeys(archive_dirs):
+        if d == outbox:
+            continue
+        if not os.path.isdir(d):
+            out[d] = UNAVAILABLE_ABSENT
+        elif not seal_files(d):
+            out[d] = UNAVAILABLE_EMPTY
+    return out
 
 
-def kept_entries(prev: dict[str, dict], absent: list[str]) -> dict[str, dict]:
-    """The stored entries of the seals that live in an absent directory, carried forward unchanged."""
-    gone = {os.path.normpath(d) for d in absent}
-    return {p: e for p, e in prev.items() if os.path.dirname(p) in gone}
+def _same_dir(seal_path: str, directory: str) -> bool:
+    """Both sides normalised: a stored path keeps the configured spelling (`//`, a trailing `/`)."""
+    return os.path.normpath(os.path.dirname(seal_path)) == os.path.normpath(directory)
+
+
+def kept_entries(prev: dict[str, dict], absent) -> dict[str, dict]:
+    """The stored entries of the seals that live in an unavailable directory, carried forward unchanged."""
+    return {p: e for p, e in prev.items() if any(_same_dir(p, d) for d in absent)}
+
+
+def dir_changes(prev: dict, cur: dict[str, str], kept: dict[str, int]) -> list[dict]:
+    """An audit directory that went unavailable (or changed why), and one that came back.
+
+    The seals of an unavailable directory keep their entries, so `changes` sees no move. Without this,
+    a lost archive printed nothing and logged nothing: only `latest.verdict.json` said UNKNOWN."""
+    out: list[dict] = []
+    for d in sorted(cur):
+        if prev.get(d) != cur[d]:
+            out.append({"dir": d, "event": "unavailable", "why": cur[d], "kept": kept[d]})
+    for d in sorted(set(prev) - set(cur)):
+        out.append({"dir": d, "event": "back", "was": prev[d]})
+    return out
 
 
 def write_time_record(seal_path: str) -> tuple[str | None, int | None]:
@@ -257,13 +295,16 @@ def verdict_of(
     evidence: list[str],
     commit: str | None = None,
     absent: dict[str, int] | None = None,
+    why: dict[str, str] | None = None,
 ) -> dict:
     """PASS: every seal judged, none refused · FAIL: a seal refused · UNKNOWN: none refused but some not
     judged (named) · NOT_APPLICABLE: no seal exists yet · NOT_RUN: the keys could not be read.
 
-    `absent` maps each audit directory that does not exist to the stored seals kept for it. Those seals
-    are eligible and not judged, so an absent directory is never a PASS and never "no seal yet"."""
+    `absent` maps each unavailable audit directory to the stored seals kept for it. Those seals are
+    eligible and not judged, so an unavailable directory is never a PASS and never "no seal yet".
+    `why` names how each one is unavailable (`absent_dirs`); a directory it does not name `is absent`."""
     absent = absent or {}
+    why = why or {}
     kept = sum(absent.values())
 
     def _make(status: str, pop: dict, result: dict | None, why: str | None) -> dict:
@@ -295,8 +336,12 @@ def verdict_of(
         "refused": {os.path.basename(p): states[p]["kind"] for p in refused},
         "not_judged": {os.path.basename(p): states[p]["state"] for p in undecided},
         "absent_dirs": dict(absent),
+        "empty_dirs": sorted(d for d in absent if why.get(d) == UNAVAILABLE_EMPTY),
     }
-    lost = [f"audit dir {d} is absent ({n} stored seal(s) kept, not judged)" for d, n in absent.items()]
+    lost = [
+        f"audit dir {d} {why.get(d, UNAVAILABLE_ABSENT)} ({n} stored seal(s) kept, not judged)"
+        for d, n in absent.items()
+    ]
     if refused:
         names = ", ".join(f"{os.path.basename(p)} ({states[p]['kind']})" for p in refused)
         return _make("FAIL", pop, result, "; ".join([f"refused: {names}", *lost]))
@@ -327,25 +372,33 @@ def run(cfg: dict, *, now: _dt.datetime | None = None, commit: str | None = None
     state_path = os.path.join(out_dir, "state.json")
     try:
         with open(state_path, "rb") as fh:
-            prev = (json.load(fh) or {}).get("seals") or {}
+            saved = json.load(fh) or {}
     except (OSError, ValueError):
-        prev = {}  # a first run, or a state file nobody can read: every seal reads as new, which is the truth
-    states, reason = audit(outbox, archive_dirs, key_dir=key_dir)
-    at = (now or _dt.datetime.now(_dt.timezone.utc)).isoformat(timespec="seconds")
+        saved = {}  # a first run, or a state file nobody can read: every seal reads as new, which is the truth
+    prev = saved.get("seals") or {}
+    prev_dirs = saved.get("unavailable_dirs")
+    prev_dirs = prev_dirs if isinstance(prev_dirs, dict) else {}  # a state file from before this field
+    # Decided ONCE, before any listing: a directory judged unavailable here is not audited below, so the
+    # verdict and the listing cannot disagree about one directory.
     absent = absent_dirs(archive_dirs, outbox)
+    states, reason = audit(outbox, [d for d in archive_dirs if d not in absent], key_dir=key_dir)
+    at = (now or _dt.datetime.now(_dt.timezone.utc)).isoformat(timespec="seconds")
     kept = kept_entries(prev, absent)
-    per_dir = {d: sum(1 for p in kept if os.path.dirname(p) == os.path.normpath(d)) for d in absent}
+    per_dir = {d: sum(1 for p in kept if _same_dir(p, d)) for d in absent}
     obj = verdict_of(
         states,
         reason,
         evidence=[TOOL, "capture-host/unseal.py", outbox, *archive_dirs],
         commit=commit,
         absent=per_dir,
+        why=absent,
     )
-    # A seal in an absent directory was not looked at, so it is not `gone`: it keeps its stored entry.
-    moved = [] if reason is not None else changes({p: e for p, e in prev.items() if p not in kept}, states)
+    # A seal in an unavailable directory was not looked at, so it is not `gone`: it keeps its stored entry.
+    moved = []
     if reason is None:
-        _write_json_atomic(state_path, {"at": at, "seals": {**kept, **states}})
+        moved = changes({p: e for p, e in prev.items() if p not in kept}, states)
+        moved += dir_changes(prev_dirs, absent, per_dir)
+        _write_json_atomic(state_path, {"at": at, "seals": {**kept, **states}, "unavailable_dirs": absent})
     if moved:
         with open(os.path.join(out_dir, "log.jsonl"), "ab") as fh:
             fh.write(
