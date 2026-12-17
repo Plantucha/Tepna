@@ -72,6 +72,7 @@ import { readRunsSidecar, validityLine } from './trio-fold-validity.mjs';
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const DexBuild = createRequire(import.meta.url)(path.join(ROOT, 'tools', 'build-core.js'));
+const TCH = createRequire(import.meta.url)(path.join(ROOT, 'integrator-tch.js'));
 const argv = process.argv.slice(2);
 const arg = (k, d) => {
   const i = argv.indexOf(k);
@@ -210,6 +211,11 @@ function spanOf(file) {
 const VALIDITY = {};
 const runsOf = (streamPath, stream) => readRunsSidecar(streamPath, stream, { tally: VALIDITY }).runsText;
 
+/* EDGE-SETTLE-FLOOR-2026-10-18 §4.2. Each corner states its own clean span: the recorded one less the
+   settle floors of its sensor. The finger pleth has no measured floor, so it keeps its first and last
+   beat. The floors cut the WINDOWS and not the detector input, so a beat keeps its instant. */
+const spanFrom = (r, plan, beats) => (plan && plan.applied ? { startMs: r.t0Ms + plan.startSec * 1000, endMs: r.t0Ms + plan.endSec * 1000 } : { startMs: beats[0], endMs: beats[beats.length - 1] });
+
 const beatsECG = (f) => {
   const runsText = runsOf(f, 'ECG');
   const txt = fs.readFileSync(f, 'utf8');
@@ -224,7 +230,8 @@ const beatsECG = (f) => {
      non-monotonic train is a wrong answer and never a noisy one, and it falls back per beat to the
      index form when a record carries no counter (row
      2026-09-26-pat-ecg-index-axis-is-not-the-h10-sample-clock). */
-  return Array.from(rPeakTimesOnAxis(r, Float64Array.from(i), { axis: ECG_AXIS }));
+  const beats = Array.from(rPeakTimesOnAxis(r, Float64Array.from(i), { axis: ECG_AXIS }));
+  return { beats, span: spanFrom(r, ECG.settlePlan(r), beats) };
 };
 const beatsPPG = (f) => {
   const runsText = runsOf(f, 'PPG');
@@ -232,7 +239,9 @@ const beatsPPG = (f) => {
   const r = runsText ? PPG.parsePPG(txt, { runsText }) : PPG.parsePPG(txt);
   if (!r) return null;
   const a = PPG.analyze(r);
-  return a && a.tt && a.tt.length > 100 ? a.tt.map((s) => r.t0Ms + s * 1000) : null;
+  if (!a || !a.tt || !(a.tt.length > 100)) return null;
+  const beats = a.tt.map((s) => r.t0Ms + s * 1000);
+  return { beats, span: spanFrom(r, PPG.settleRecord(r).settle, beats) };
 };
 
 /* WHICH THREE FILES ARE THE NIGHT. A folder can hold more than one recording per device (a
@@ -348,22 +357,26 @@ for (const n of nights) {
     console.log(`  ${n}  ⊘ missing a corner (ECG ${!!eF} · ring ${!!oF} · ankle ${!!vF})`);
     continue;
   }
-  let A = null,
-    B = null,
-    C = null;
+  let legA = null,
+    legB = null,
+    legC = null;
   try {
-    A = beatsECG(eF.f);
-    B = beatsPPG(oF.f);
-    C = beatsPPG(vF.f);
+    legA = beatsECG(eF.f);
+    legB = beatsPPG(oF.f);
+    legC = beatsPPG(vF.f);
   } catch {}
-  if (!A || !B || !C) {
-    console.log(`  ${n}  ⊘ a detector failed (ECG ${!!A} · ring ${!!B} · ankle ${!!C})`);
+  if (!legA || !legB || !legC) {
+    console.log(`  ${n}  ⊘ a detector failed (ECG ${!!legA} · ring ${!!legB} · ankle ${!!legC})`);
     continue;
   }
+  const A = legA.beats,
+    B = legB.beats,
+    C = legC.beats;
   const wm = WIN_MIN * 60000;
-  const t0 = Math.max(A[0], B[0], C[0]),
-    tE = Math.min(A[A.length - 1], B[B.length - 1], C[C.length - 1]);
-  if (!(tE > t0 + 2 * wm)) {
+  const common = TCH.commonWindow([legA.span, legB.span, legC.span]);
+  const t0 = common && common.startMs,
+    tE = common && common.endMs;
+  if (!common || !(tE > t0 + 2 * wm)) {
     console.log(`  ${n}  ⊘ three-way overlap under two windows`);
     continue;
   }
@@ -663,6 +676,20 @@ function selftest() {
   ok('a single recording is unchanged', [lone.eF, lone.oF, lone.vF].map((x) => x.f).join() === 'ecg-early,ring-early,ank-early', JSON.stringify(lone));
   const apart = pickTrio([eEarly], [oLate], [vEarly]);
   ok('with NO overlapping combination the pick is still returned, for the overlap guard to refuse', !!(apart.eF && apart.oF && apart.vF), JSON.stringify(apart));
+  /* EDGE-SETTLE item 4 · the three corners share one window. The chest settles at 140 s and the ankle at
+     270 s; the finger has no measured floor, so its first beat stands. */
+  const T = 1e12,
+    rec = { t0Ms: T },
+    far = [T + 5000, T + 3600000];
+  const spans = [
+    spanFrom(rec, { applied: true, startSec: 140, endSec: 3390 }, far),
+    spanFrom({ t0Ms: T + 37000 }, { applied: true, startSec: 270, endSec: 3340 }, far),
+    spanFrom(rec, { applied: false, reason: 'sensor-floor-not-measured', startSec: 0, endSec: 3600 }, far)
+  ];
+  const cw = TCH.commonWindow(spans);
+  ok('the windows open when the last corner has settled', cw && cw.startMs - T === 307000, JSON.stringify(cw));
+  ok('…and close when the first corner stops being clean', cw && cw.endMs - T === 3377000, JSON.stringify(cw));
+  ok('CONTROL · a corner with no floor keeps its first and last beat', spans[2].startMs === far[0] && spans[2].endMs === far[1], JSON.stringify(spans[2]));
   const tie = pickTrio([sp('b', 0, 2), sp('a', 0, 2)], [sp('o', 0, 2)], [sp('v', 0, 2)]);
   ok('equal overlap AND span → the lexicographically first path, so the pick is deterministic', tie.eF.f === 'a', tie.eF.f);
   const miss = pickTrio([eEarly], [], [vEarly]);

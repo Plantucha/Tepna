@@ -510,6 +510,47 @@
   /* Align three arrays of {tMin (or opts.key), v} onto their COMMON keys, in
      ascending key order → { A:[…], B:[…], C:[…], keys:[…] } of plain numbers.
      Epoch grids from node exports (timeseries.epochs[].hr / .rmssd) feed straight in. */
+  /* ── ONE COMMON WINDOW FOR EVERY LEG (EDGE-SETTLE-FLOOR-2026-10-18 §4.2) ────────────────────────
+     Each leg is `{ startMs, endMs }`, with its own settle floors already taken off. The common start
+     is the LATEST start and the common end is the EARLIEST end. A leg that states no finite start or
+     end gives no window (`null`), and so does a set of legs with no time in common: an invented edge
+     would put one leg on a grid that nothing measured. */
+  function commonWindow(legs) {
+    if (!Array.isArray(legs) || !legs.length) return null;
+    var startMs = -Infinity,
+      endMs = Infinity,
+      grid = legs[0] && legs[0].gridSource === 'common-window' && _finite(legs[0].gridStartMs) ? legs[0].gridStartMs : null;
+    for (var i = 0; i < legs.length; i++) {
+      var l = legs[i];
+      if (!l || !_finite(l.startMs) || !_finite(l.endMs)) return null;
+      startMs = Math.max(startMs, l.startMs);
+      endMs = Math.min(endMs, l.endMs);
+      if (l.gridSource !== 'common-window' || l.gridStartMs !== grid) grid = null;
+    }
+    /* Legs that one fold computed on one grid already state the start. It comes from the session
+       windows, which stand some seconds from the first samples, so it is read and not derived twice. */
+    if (grid != null) startMs = grid;
+    return endMs > startMs ? { startMs: startMs, endMs: endMs } : null;
+  }
+
+  /* The epochs of one leg on the common grid: each keeps its value and takes the index of the nearest
+     5-min window that opens at `win.startMs`. An epoch that opens before the common start, or runs
+     past the common end, is not on the grid. `offsetSec` is how far this leg's own windows stand from
+     the common ones, and it is 0 when the leg was computed on them. It is null with no epoch held. */
+  function onCommonGrid(pts, win, epochMs) {
+    var ep = epochMs || 300000,
+      out = [],
+      off = null;
+    (pts || []).forEach(function (p) {
+      if (!p || !_finite(p.tMs) || p.tMs < win.startMs || p.tMs + ep > win.endMs) return;
+      var k = Math.round((p.tMs - win.startMs) / ep);
+      var d = (p.tMs - win.startMs - k * ep) / 1000;
+      if (off == null || Math.abs(d) > Math.abs(off)) off = d;
+      out.push(Object.assign({}, p, { gridMin: (k * ep) / 60000 }));
+    });
+    return { pts: out, offsetSec: off };
+  }
+
   function alignTriplet(objsA, objsB, objsC, opts) {
     opts = opts || {};
     var key = opts.key || 'tMin',
@@ -633,6 +674,8 @@
   var API = {
     threeCorneredHat: threeCorneredHat,
     alignTriplet: alignTriplet,
+    commonWindow: commonWindow,
+    onCommonGrid: onCommonGrid,
     screenTriplet: screenTriplet,
     pearson: pearson,
     inverseVarianceWeights: inverseVarianceWeights,

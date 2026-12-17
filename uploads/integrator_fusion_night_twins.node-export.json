@@ -3112,6 +3112,7 @@
                 "OxyDex": 32.336,
                 "PpgDex": 33.758
               },
+              "commonWindow": null,
               "cornerIds": [
                 "ECGDex",
                 "PpgDex",
@@ -3125,6 +3126,7 @@
               },
               "externalRho": null,
               "externalRhoRejected": false,
+              "gridOffsetSec": null,
               "levels": {
                 "ECGDex": 58.1,
                 "OxyDex": 58.9,

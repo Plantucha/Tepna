@@ -43,6 +43,8 @@
       "startFloorSec": 270,
       "endFloorSec": 260
     },
+    "epochGridStartMs": 1782021923891,
+    "epochGridSource": "own-start",
     "offsetMin": null,
     "beats": 43,
     "channel": 2,
@@ -372,6 +374,7 @@
     "epochs": [
       {
         "tMin": 0,
+        "tMs": 1782021923891,
         "beats": 42,
         "hr": 66,
         "meanRR": 912,
