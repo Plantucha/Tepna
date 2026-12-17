@@ -920,3 +920,51 @@ def test_the_armed_line_names_NO_radio_as_the_BlueZ_default_never_a_literal_hci1
 def test_the_armed_line_names_the_CONFIGURED_radio(tmp_path, caplog):
     cfg = {"cpap": {"spool_pull": {"enabled": True}, "ble_stream": {"adapter": "hci2"}}}
     assert "on hci2, from" in _armed_line(tmp_path, caplog, cfg)
+
+
+# ── board #9699: the ledger row's identity ───────────────────────────────────────────────────────────
+def test_each_pull_hands_the_cycle_the_device_and_a_FRESH_run_id():
+    """The loop reads the serial and mints a run id per pull, and the cycle gets both."""
+    ids = iter(["run-1", "run-2"])
+    calls, _ = _drive(device_of=lambda: "SN-7", new_session=lambda: next(ids))
+    assert [(c["device"], c["session"]) for c in calls] == [("SN-7", "run-1")], calls
+
+
+def test_with_no_identity_seam_the_device_is_NULL_and_the_run_id_is_host_authored():
+    """No `device_of`: the device is `None`, never a made-up unit id. No `new_session`: the id is
+    `cpap_record.new_session_id`'s shape, `YYYYMMDDTHHMMSSZ-<6hex>`."""
+    import re
+
+    calls, _ = _drive()
+    assert len(calls) == 1 and calls[0]["device"] is None, calls
+    assert re.fullmatch(r"\d{8}T\d{6}Z-[0-9a-f]{6}", calls[0]["session"]), calls[0]["session"]
+
+
+def test_spool_device_is_the_serial_or_NULL(tmp_path):
+    """A configured serial wins. With no serial from any source, the row gets `None`, not "UNKNOWN"."""
+    assert capture.spool_device({"cpap": {"ble_stream": {"serial": "SN-7"}}}, str(tmp_path)) == "SN-7"
+    assert capture.spool_device({}, str(tmp_path)) is None
+
+
+def test_the_wiring_reads_the_serial_PER_PULL(tmp_path, monkeypatch):
+    """The wiring hands the loop a reader, not a value. A serial that a harvest writes after start
+    reaches the next pull."""
+    import json
+
+    rec = _record_supervised_wiring(monkeypatch)
+
+    def _create_task(coro):
+        coro.close()
+        return "TASK"
+
+    cfg = {"cpap": {"spool_pull": {"enabled": True}}}
+    capture._maybe_start_cpap_spool_pull(
+        cfg, "cfg.yaml", str(tmp_path), _Ctl(), [], load_creds=lambda _p: CREDS, create_task=_create_task
+    )
+    device_of = rec["loop_kwargs"]["device_of"]
+    assert device_of() is None
+    d = tmp_path / "captures" / "cpap"
+    d.mkdir(parents=True)
+    ident = {"FlowGenerator": {"IdentificationProfiles": {"Product": {"SerialNumber": "SN-9"}}}}
+    (d / "Identification.json").write_text(json.dumps(ident))
+    assert device_of() == "SN-9"

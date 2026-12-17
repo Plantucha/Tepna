@@ -741,7 +741,11 @@ def test_the_covered_function_count_is_MEASURED_from_the_ast_not_quoted():
     # the event loop for 520 to 707 ms inside fold window 5. tests/test_status_write_off_loop.py judges
     # it directly and through `status_loop`. +1, the whole delta. `moduleFunctionsAtDeclaration` stays
     # where it is, per the note above.
-    assert n == 378, f"capture.py now defines {n} functions — update the declaration's note deliberately"
+    # 378 → 379 on 2026-12-17 (board #9699, cpap-spool-caller-absence): `spool_device` gives a spool
+    # ledger row the AS11 serial, or `None` where `resolve_cpap_serial` answers "UNKNOWN".
+    # tests/test_cpap_spool_wire.py judges it. +1, the whole delta. `moduleFunctionsAtDeclaration`
+    # stays where it is, per the note above.
+    assert n == 379, f"capture.py now defines {n} functions — update the declaration's note deliberately"
 
 
 def test_count_functions_counts_nested_and_methods_and_refuses_nothing():
