@@ -287,6 +287,17 @@ reply verbatim in the per-session sidecar; refuse nothing on mismatch, flag it. 
 session row carries the version string and a changed string reds nothing but is visible in the night
 report.
 
+**BUILT 2026-12-17 (Heron), and one live row is still owed.** `capture-host/as11_version.py` reads `GetVersion`
+on the detector's own link and appends to `SESSIONDETECT.version.csv`. Two parts differ from the text above:
+
+- **Not the whole reply.** The reply also holds the serial number and a product UUID. Only five named software
+  identifiers are kept.
+- **Not once per link.** The detector opens a link for each poll. The read runs at each daemon start and then each
+  12 hours. A failed read is a row, and the next attempt is one hour later.
+
+`NIGHT-REPORT.txt` names the version of the night, and names a change on the night that it can affect. The unit
+closes when the box has written a `read` row after a deploy.
+
 ### WU7 — CPAPDex EVE vocabulary + `CurrentSettings`
 `cpapdex-dsp.js:863-883` maps the EVE annotations the SD writes; the RPC event vocabulary (RERA end, CSR
 start/end, MaskFitStart/Stop, LearnTargets) has no row. Add the mapping (registry-tiered, badged per

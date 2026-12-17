@@ -227,6 +227,12 @@ def get_date_time(rpc_id: int = 13) -> bytes:
     return rpc("GetDateTime", None, rpc_id=rpc_id, version="1.0")
 
 
+def get_version(rpc_id: int = 18) -> bytes:
+    """GetVersion (cmd 0x06, `all` access). params omitted. Result: one identification profile per module.
+    ⚠️ The profiles carry the serial number, so a caller keeps named software ids only (`as11_version`)."""
+    return rpc("GetVersion", None, rpc_id=rpc_id, version="2.0")
+
+
 def get_items(names, rpc_id: int = 12) -> bytes:
     """Get (cmd 0x43) — params MUST be a non-empty array of non-empty strings."""
     names = list(names)

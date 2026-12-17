@@ -132,6 +132,7 @@ def test_enabled_starts_shadow_task_and_opens_sidecars(tmp_path):
     # both sidecars were opened under root (headers are buffered until the task runs)
     assert (tmp_path / "SESSIONDETECT.csv").exists()
     assert (tmp_path / "AS11CLOCK.csv").exists()
+    assert (tmp_path / "SESSIONDETECT.version.csv").read_text().startswith("host_wall;")
 
 
 def test_publish_therapy_state_maps_the_machine_state():

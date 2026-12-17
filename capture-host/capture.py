@@ -16322,6 +16322,7 @@ def _maybe_start_as11_shadow(
     if not (cfg.get("as11_detector", {}) or {}).get("enabled"):
         return None
     import as11_clock
+    import as11_version
     import cpap_shadow_runner
     import cpap_supervisor
 
@@ -16363,6 +16364,7 @@ def _maybe_start_as11_shadow(
     # the same files, not open a second handle to them.
     session_writer = cpap_shadow_runner.SessionSidecar(os.path.join(root, "SESSIONDETECT.csv"))
     clock_writer = as11_clock.ClockSidecar(os.path.join(root, "AS11CLOCK.csv"))
+    version_log = as11_version.VersionLog(os.path.join(root, as11_version.FILENAME))
     task = (create_task or asyncio.create_task)(
         keep_running(
             lambda: cpap_shadow_runner.run_shadow_loop(
@@ -16375,6 +16377,7 @@ def _maybe_start_as11_shadow(
                 is_capturing=_either_busy(cpap_ctl._busy, also_busy),
                 session_writer=session_writer,
                 clock_writer=clock_writer,
+                version=version_log,
                 host_epoch=_time.time,
                 sleep=asyncio.sleep,
                 poll_interval_s=interval,

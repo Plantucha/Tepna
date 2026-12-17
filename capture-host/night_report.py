@@ -28,6 +28,8 @@ import json
 import os
 import sys as _sys
 
+import as11_version
+
 #: The one word every absent input renders as. Not a sentinel to be tested against with `==` by
 #: consumers — read the structured dict if you need to branch; this is what a HUMAN reads.
 UNKNOWN = "unknown"
@@ -227,10 +229,13 @@ def clock_lines(summary: dict | None) -> list[str]:
     return out
 
 
-def build(night: str, summary: dict | None, verdict_text: str | None, backcheck_obj=None) -> dict:
+def build(
+    night: str, summary: dict | None, verdict_text: str | None, backcheck_obj=None, cpap_versions: str | None = None
+) -> dict:
     """Everything the report says, as data. `line` is what the operator reads; `detail` is the file.
     `backcheck_obj` is the night's BACKCHECK-VERDICT.json when it exists: the object is read first and
-    the class_b re-parse is only the fallback for nights written before the verdicts existed."""
+    the class_b re-parse is only the fallback for nights written before the verdicts existed.
+    `cpap_versions` is the text of `as11_version.FILENAME`."""
     hours = _hours_from_spo2(summary.get("devices") if isinstance(summary, dict) else None)
     from_obj = back_check_from_verdict(backcheck_obj)
     check, spans, held = from_obj if from_obj is not None else back_check(summary)
@@ -265,6 +270,8 @@ def build(night: str, summary: dict | None, verdict_text: str | None, backcheck_
         # §2.4: the per-stream clock lines live in the FILE (rendered below), never in `line` — the
         # one-line digest stays what it is.
         "clock": clock_lines(summary),
+        # In the FILE for the same reason. A changed version is a finding to read, never a failed night.
+        "cpap_firmware": as11_version.report_line(as11_version.for_night(cpap_versions, night)),
         "line": "%s: ring %s h, %s spans%s, back-check %s, sniffer coverage %s %s"
         % (
             night,
@@ -286,6 +293,7 @@ def render(report: dict) -> str:
         out.append("%-12s %s" % (k, UNKNOWN if v is None else v))
     for c in report.get("clock") or []:
         out.append(c)
+    out.append(report["cpap_firmware"])
     out.append("")
     out.append("Every field above is a reading or the word `unknown`. A missing input is never a 0 —")
     out.append("a night nobody watched must not read like a night that went well.")
@@ -313,7 +321,12 @@ def read_night(captures_root: str, night: str, sniffer_dir: str | None = None) -
                     verdict = fh.read()
         except OSError:
             verdict = None
-    return build(night, summary, verdict, backcheck_obj)
+    try:
+        with open(os.path.join(captures_root, as11_version.FILENAME), encoding="utf-8", errors="replace") as fh:
+            cpap_versions = fh.read()
+    except OSError:
+        cpap_versions = None
+    return build(night, summary, verdict, backcheck_obj, cpap_versions)
 
 
 def main(argv: list[str]) -> int:

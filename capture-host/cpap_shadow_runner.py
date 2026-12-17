@@ -68,6 +68,7 @@ async def poll_cycle(
     get_date_time=as11_pull.get_date_time,
     poll_items=POLL_ITEMS,
     leak_items=LEAK_ITEMS,
+    version=None,
 ):
     """One short-connect poll → `(decision, anchor, clock_row)`.
 
@@ -79,7 +80,9 @@ async def poll_cycle(
 
     `Leak` is read on a SECOND `Get` over the same established link, and only after the primary read
     succeeded — see `LEAK_ITEMS` for why it is not one call. Its three readings and the blank fourth
-    are `cpap_detect.LEAK_*`; nothing classifies on them yet."""
+    are `cpap_detect.LEAK_*`; nothing classifies on them yet.
+
+    `version` is an `as11_version.VersionLog`, or None. It writes its own file."""
     # The unpack is INSIDE the try, deliberately. If `connect()` returns a malformed tuple the link is
     # already open, and unpacking outside the try would leak it exactly the way a raise inside
     # `_cpap_ble_connect` used to (see the LEAK GUARD there). Defence in depth: the transport closes
@@ -111,6 +114,9 @@ async def poll_cycle(
             device_iso = await get_date_time(write, recv_frame, seal, unseal)
         except as11_pull.As11Error:
             device_iso = None
+        # LAST on the link, so a device that does not answer costs no reading above it.
+        if version is not None and version.due(host_s):
+            await version.read(write, recv_frame, seal, unseal, host_s)
 
         host_ms = int(host_s * 1000)
         if get_result is None:
@@ -174,6 +180,7 @@ async def run_shadow_loop(
     on_cycle=None,
     on_unreachable=None,
     poll_cycle=poll_cycle,
+    version=None,
 ):
     """Poll the AS11 in shadow mode until `should_stop()`; write both sidecars each cycle.
 
@@ -185,13 +192,14 @@ async def run_shadow_loop(
     function did not have until 2026-08-30: it said "records nothing but the unreachable decision"
     while both failure branches `continue`d before any write, so the journal held successes only. `on_cycle`, if given, receives
     each `(decision, anchor)` (the seam a caller uses to accumulate anchors for as11_clock.analyze)."""
+    with_version = {} if version is None else {"version": version}
     while not should_stop():
         if is_capturing():
             await sleep(poll_interval_s)
             continue
         try:
             decision, anchor, clock_row = await poll_cycle(
-                connect=connect, creds=creds, supervisor=supervisor, host_epoch=host_epoch
+                connect=connect, creds=creds, supervisor=supervisor, host_epoch=host_epoch, **with_version
             )
         except (OSError, as11_pull.As11Error) as e:
             if _cancel_was_swallowed():
