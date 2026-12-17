@@ -13,6 +13,7 @@ import subprocess
 import sys
 import threading
 import time
+from collections.abc import Coroutine
 from pathlib import Path
 
 import pytest
@@ -186,7 +187,40 @@ def test_leave_says_none_when_nothing_is_left(monkeypatch, caplog):
             exit_deadline.leave(loop, 0, 1.0)
     finally:
         loop.close()
-    assert caplog.records[0].getMessage().endswith("Tasks: none. Threads: none.")
+    assert caplog.records[0].getMessage() == (
+        "exit: still running 1s after the shutdown ended, so the process ends now. Tasks: none. Threads: none."
+    )
+
+
+def test_leave_lists_each_name_and_a_coroutine_with_no_name_gives_its_task_name(monkeypatch, caplog):
+    """`get_coro()` may be any object with the coroutine methods, and such an object has no `__qualname__`."""
+
+    class Bare(Coroutine):
+        def send(self, _value):
+            raise StopIteration
+
+        def throw(self, *_exc):
+            raise StopIteration
+
+        def __await__(self):
+            return iter(())
+
+    monkeypatch.setattr(exit_deadline, "_stuck_threads", lambda: ["a", "b"])
+    monkeypatch.setattr(exit_deadline.writers, "_drain_fsync", lambda: None)
+    monkeypatch.setattr(exit_deadline.logging, "shutdown", lambda: None)
+    monkeypatch.setattr(exit_deadline.os, "_exit", lambda code: None)
+
+    async def go():
+        loop = asyncio.get_running_loop()
+        tasks = [asyncio.Task(Bare(), loop=loop, name=n) for n in ("second", "first")]
+        monkeypatch.setattr(exit_deadline.asyncio, "all_tasks", lambda _loop: tasks)
+        exit_deadline.leave(loop, 0, 1.0)
+        monkeypatch.undo()
+        await asyncio.gather(*tasks)
+
+    with caplog.at_level(logging.ERROR):
+        asyncio.run(go())
+    assert caplog.records[0].getMessage().endswith("Tasks: first, second. Threads: a, b.")
 
 
 def test_an_error_while_naming_the_tasks_does_not_save_the_process(monkeypatch):
