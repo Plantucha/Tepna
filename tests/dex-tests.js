@@ -25442,14 +25442,14 @@
             got
               .split(' ')
               .filter(function (x) {
-                return x && want.indexOf(x) === -1;
+                return x && want.split(' ').indexOf(x) === -1;
               })
               .join(' ') +
             '] · FIXED (lower the baseline): [' +
             want
               .split(' ')
               .filter(function (x) {
-                return x && got.indexOf(x) === -1;
+                return x && got.split(' ').indexOf(x) === -1;
               })
               .join(' ') +
             ']'
@@ -89753,25 +89753,28 @@
          night on ODI-4 and hypoxic burden, and as the worst possible night on a 0-100 stability or
          stress score. The shared renderer already drops absence (`v != null && isFinite(v) ? … : null`,
          then filters), so `: null` is what it expects.
-         KEYED TO THE PROPERTY, NOT TO A COUNT OR A LINE: the four containers below are EXEMPT because
-         the survey refuted them as UNREACHABLE — their producers have one top-level return and never
-         yield null, and the real absence path is already honest (e.g. `stats.motionPct = null` with
-         `motionColumnAbsent`, dropped at `barChart`). Encoding "17" or line numbers would red on the
-         next legitimate edit; naming the exempt containers says WHY each survivor survives. */
-      var UNREACHABLE = ['stats', 'cross', 'spikes', 'osc'];
+         KEYED TO THE PROPERTY, NOT TO A COUNT OR A LINE. Four containers (`stats`, `cross`, `spikes`,
+         `osc`) were exempt as UNREACHABLE. MSX-25 (Shrike 2486 A4) refuted that: a re-imported summary
+         can carry no such block or a null value, so the scan now covers these four too. */
+      var zeroFallback = /n\.([A-Za-z0-9]+)\s*\?\s*n\.[A-Za-z0-9]+\.[A-Za-z0-9]+\s*:\s*0;/;
       var fabricated = [];
       lines.forEach(function (ln, i) {
-        var m = ln.match(/n\.([A-Za-z0-9]+)\s*\?\s*n\.[A-Za-z0-9]+\.[A-Za-z0-9]+\s*:\s*0;/);
-        if (m && UNREACHABLE.indexOf(m[1]) < 0) fabricated.push(i + 1 + ': ' + ln.trim().slice(0, 62));
+        if (zeroFallback.test(ln)) fabricated.push(i + 1 + ': ' + ln.trim().slice(0, 62));
       });
       T.eq('no NULLABLE per-night metric falls back to a real 0 on a chart', fabricated, []);
-      /* ANTI-VACUITY for the scan above: the regex must still match the shape it exempts, or a
-         rename would empty it and every absence would pass unnoticed. */
-      var exemptSeen = lines.filter(function (ln) {
-        var m = ln.match(/n\.([A-Za-z0-9]+)\s*\?\s*n\.[A-Za-z0-9]+\.[A-Za-z0-9]+\s*:\s*0;/);
-        return m && UNREACHABLE.indexOf(m[1]) >= 0;
-      }).length;
-      T.ok('ANTI-VACUITY · the scan still matches the shape (the exempt sites are found)', exemptSeen === UNREACHABLE.length, exemptSeen + ' of ' + UNREACHABLE.length);
+      /* ANTI-VACUITY for the scan above: no live line matches now, so the four retired lines are the
+         positive control, and the `: null` form is the negative one. */
+      var retired = ['spikes.length', 'osc.episodeCount', 'stats.motionPct', 'cross.autoArousalIdx'].map(function (q) {
+        return 'return n.' + q.split('.')[0] + ' ? n.' + q + ' : 0;';
+      });
+      T.eq(
+        'ANTI-VACUITY · the scan matches each of the four retired zero fallbacks',
+        retired.filter(function (ln) {
+          return zeroFallback.test(ln);
+        }).length,
+        4
+      );
+      T.ok('CONTROL · the scan leaves a null fallback alone', !zeroFallback.test('return n.osc ? n.osc.episodeCount : null;'));
 
       /* ── ∅ · A REFUSED NIGHT-ROW CHIP MUST NOT CARRY A GRADED VERDICT ───────────────────
          The research-tier chips took the same coercion as the cards above, from both sides at once.

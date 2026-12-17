@@ -8191,12 +8191,12 @@
     var _durationHr = m / 3600;
     return {
       /* ∅ MSX-25 (Shrike 2486 A3) — the seconds and minutes follow the same rule as the share below. */
-      t88Sec: m > 0 ? t88 : null,
-      t88Min: m > 0 ? +(t88 / 60).toFixed(1) : null,
+      t88Sec: m === 0 ? null : t88,
+      t88Min: m === 0 ? null : +(t88 / 60).toFixed(1),
       /* API sweep F007 — a share over no measured second is absent, not 0 % and not 'None'. */
       t88Pct: m > 0 ? +((t88 / m) * 100).toFixed(2) : null,
-      t85Sec: m > 0 ? t85 : null,
-      t85Min: m > 0 ? +(t85 / 60).toFixed(1) : null,
+      t85Sec: m === 0 ? null : t85,
+      t85Min: m === 0 ? null : +(t85 / 60).toFixed(1),
       t85Pct: m > 0 ? +((t85 / m) * 100).toFixed(2) : null,
       t88Label: m === 0 ? null : (t88 / m) * 100 > 1 ? 'Severe hypoxemia (>1%)' : (t88 / m) * 100 > 0 ? 'Present' : 'None',
       ...(m === 0 ? { t88Reason: 'no measured SpO2 second' } : {}),
