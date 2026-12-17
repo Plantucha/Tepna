@@ -83,9 +83,12 @@ def test_unverified_is_the_DEFAULT(tmp_path):
 
 
 # ── DEVICE CLOCK (verbatim, validated, never fabricated) ────────────────────────────────────────────────
-def test_an_UNZONED_device_stamp_is_taken_verbatim(tmp_path):
+def test_an_UNZONED_device_stamp_is_taken_verbatim(tmp_path, monkeypatch):
     """An unzoned stamp is already floating LOCAL civil (the zone-free convention the SD-card BRP.edf uses),
-    so it is written verbatim — no timezone conversion."""
+    so it is written verbatim — no timezone conversion. TZ is pinned off UTC: on a UTC runner a writer
+    that read the stamp as UTC and converted it gives the same digits."""
+    monkeypatch.setenv("TZ", "XXX5")
+    time.tzset()
     sink = W.EdfSink(str(tmp_path / "x"), SERIAL)
     _run(sink, 2, start="2026-01-05T03:07:09")
     edf = cpap_edf.read_edf(open(sink.path, "rb").read())

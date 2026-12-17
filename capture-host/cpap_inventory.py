@@ -36,6 +36,7 @@
 
 from __future__ import annotations
 
+import datetime as _dt
 import re
 
 # 🔴 PRESENCE IS EVIDENCE; ABSENCE IS EVIDENCE ONLY FROM A SOURCE THAT WAS ACTUALLY CONSULTED.
@@ -132,9 +133,19 @@ def night_key(value: str) -> str | None:
             for i in range(len(digits) - 7):
                 ymd = digits[i : i + 8]
                 y, m, d = int(ymd[:4]), int(ymd[4:6]), int(ymd[6:8])
-                if 2000 <= y <= 2100 and 1 <= m <= 12 and 1 <= d <= 31:
+                if 2000 <= y <= 2100 and _is_calendar_day(y, m, d):
                     return ymd
     return None
+
+
+def _is_calendar_day(y: int, m: int, d: int) -> bool:
+    """True when the month holds the day. `1 <= d <= 31` never reads the month, so it accepted
+    31 February as a night (Clock Contract §2.7)."""
+    try:
+        _dt.date(y, m, d)
+    except ValueError:
+        return False
+    return True
 
 
 def _keys(values) -> tuple[set[str], list[str]]:

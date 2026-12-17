@@ -183,6 +183,18 @@ def test_it_does_not_run_before_the_hour(tmp_path, monkeypatch):
     assert capture.STATUS["cpap"]["state"] == "idle"
 
 
+@pytest.mark.parametrize("hour, runs", [(9, 0), (12, 0), (13, 1)])
+def test_a_config_with_no_hour_harvests_at_13_and_not_before(tmp_path, monkeypatch, hour, runs):
+    """The DEFAULT hour. The card writes BRP at 10:10, so a 09:00 default fetches a night without it."""
+    spy = _Spy()
+    spy.install(monkeypatch)
+    monkeypatch.setattr(capture._dt, "datetime", _at(hour=hour))
+    _stop_after(monkeypatch, 3)
+    _run(capture.cpap_poller({"cpap": {"enabled": True, "wifi_profile": "ezshare"}}, str(tmp_path)))
+    assert spy.up == runs
+    assert capture.STATUS["cpap"]["at_hour"] == 13
+
+
 def test_it_runs_once_per_day_not_once_per_tick(tmp_path, monkeypatch):
     spy = _Spy()
     spy.install(monkeypatch)

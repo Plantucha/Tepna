@@ -448,6 +448,20 @@ def test_every_documented_spool_pull_key_is_actually_READ(tmp_path, caplog, monk
     assert "post-therapy pull 90 s after each retained session" in caplog.text
 
 
+def test_an_ENABLED_harvest_with_no_hour_holds_the_default_13_and_14(tmp_path, monkeypatch):
+    rec = _record_supervised_wiring(monkeypatch)
+
+    def _create_task(coro):
+        coro.close()
+        return "TASK"
+
+    cfg = {"cpap": {"spool_pull": {"enabled": True}, "enabled": True}}
+    capture._maybe_start_cpap_spool_pull(
+        cfg, "cfg.yaml", str(tmp_path), _Ctl(), [], load_creds=lambda _p: CREDS, create_task=_create_task
+    )
+    assert rec["loop_kwargs"]["harvest_hours"] == frozenset({13, 14})
+
+
 def test_a_DISABLED_harvest_holds_no_hours_and_OFF_says_so(tmp_path, caplog, monkeypatch):
     rec = _record_supervised_wiring(monkeypatch)
 

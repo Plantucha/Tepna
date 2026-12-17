@@ -295,6 +295,14 @@ def test_M9_F16_the_calendar_bounds_are_inclusive_at_both_ends():
         assert ci.night_key(bad) is None
 
 
+def test_night_key_refuses_a_day_its_month_does_not_have():
+    """`1 <= d <= 31` never read the month, so these came back as nights."""
+    for bad in ("20260231", "20260229", "20260431", "20260631", "20260931", "20261131", "2026-02-31"):
+        assert ci.night_key(bad) is None, bad
+    for ok in ("20260228", "20240229", "20260430", "20260731"):
+        assert ci.night_key(ok) == ok
+
+
 def test_M9_F17_a_second_run_of_digits_in_the_same_value_is_scanned():
     assert ci.night_key("12_34_20260827") == "20260827"
     assert ci.night_key("x2026082") is None
