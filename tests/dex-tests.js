@@ -137324,6 +137324,80 @@
        render paths. Each assertion below names the line it pins, by text. The `_put` empty-batch guard
        (`if (!recs.length)`) is NOT pinned here: `_put` runs only after `open()` resolves a database,
        and a group in this suite is synchronous, so no assertion here can reach it. */
+    group('Integrator longitudinal — a trend cell names the engine versions behind it (MSX-14, Shrike 937)', 'integrator-longitudinal · msx-14', function (T) {
+      var L = env.IntegratorLong;
+      var G = env.realmGlobal;
+      if (!(L && typeof L._engineCounts === 'function' && typeof L.render === 'function' && G && G.document && G.localStorage)) {
+        T.ok('IntegratorLong._engineCounts + render + a realm document present', false, 'not loaded');
+        return;
+      }
+      function pts(list) {
+        return list.map(function (e) {
+          return { v: 1, engineVersion: e };
+        });
+      }
+      T.eq(
+        'each version carries its own count, and an unstated one is apart',
+        JSON.stringify(L._engineCounts(pts(['a', 'a', 'b', null]))),
+        '{"versions":[{"version":"a","n":2},{"version":"b","n":1}],"unstated":1,"n":4}'
+      );
+      T.eq('CONTROL · one version over every reading draws no chip', L._engineChip(pts(['a', 'a', 'a'])), '');
+      T.ok(
+        'one version and one unstated reading says how many are unknown',
+        L._engineChip(pts(['a', 'a', null])).indexOf('engine version unknown for 1 of 3') >= 0,
+        L._engineChip(pts(['a', 'a', null]))
+      );
+      T.ok('no stated version at all is its own sentence', L._engineChip(pts([null, null])).indexOf('engine version not stored') >= 0);
+      T.eq('an empty cell draws no chip', L._engineChip([]), '');
+      T.eq('∅ the node-rows count of an unplaceable last reading is null, never 0 (F1)', L._nightsSince([{ date: '2026-06-01' }], { date: '2026-13-45' }), null);
+
+      function envOf(node, eng, mid, dates, vals) {
+        var m = {};
+        m[mid] = { label: mid, unit: '' };
+        return {
+          schema: { name: 'ganglior.crossnight', node: node, engineVersion: eng },
+          metrics: m,
+          series: dates.map(function (d, i) {
+            var v = {};
+            v[mid] = vals[i];
+            return { date: d, values: v, weight: 1 };
+          })
+        };
+      }
+      var doc = G.document,
+        hadOwn = Object.prototype.hasOwnProperty.call(doc, 'getElementById'),
+        origGet = doc.getElementById,
+        body = { innerHTML: '' },
+        bar = { innerHTML: '' };
+      try {
+        doc.getElementById = function (id) {
+          if (id === 'longBody') return body;
+          if (id === 'longStoreBar') return bar;
+          return origGet.call(doc, id);
+        };
+        L.clear();
+        L.ingest(envOf('OxyDex', '3.1.0', 'odi', ['2026-05-01', '2026-05-02', '2026-05-03'], [1, 2, 3]), 'o1.json');
+        L.ingest(envOf('HRVDex', '3.2.0', 'rmssd', ['2026-05-01', '2026-05-02', '2026-05-03', '2026-05-04'], [50, 45, 44, 40]), 'h.json');
+        L.render();
+        T.eq('CONTROL · two nodes on two versions, each cell on ONE, draw no cell chip', (body.innerHTML.match(/ltc-engine/g) || []).length, 0);
+        T.ok('CONTROL · …while the store bar already says mixed, so the bar cannot mark a cell', bar.innerHTML.indexOf('mixed engineVersion') >= 0, bar.innerHTML);
+        T.ok('the one pair shares 3 dates, and the page says why it is not a coupling (F2)', body.innerHTML.indexOf('1 cross-node metric pair tested · 1 share fewer than 4 dates') >= 0);
+        L.ingest(envOf('OxyDex', '3.2.0', 'odi', ['2026-05-04'], [9]), 'o2.json');
+        L.render();
+        T.eq('a cell whose code changed mid-series carries one chip', (body.innerHTML.match(/ltc-engine/g) || []).length, 1);
+        T.ok('…with the count of each version', body.innerHTML.indexOf('Readings per engine version, of 4: 3.1.0: 3 · 3.2.0: 1.') >= 0);
+        var p = L.crossCorrelations(4, true).pairs;
+        T.eq('a coupling that survives leaves both counts at 0', JSON.stringify(p), '{"tested":1,"tooFew":0,"flat":0,"minShared":4}');
+        L.ingest(envOf('CPAPDex', '3.2.0', 'leak', ['2026-05-01', '2026-05-02', '2026-05-03', '2026-05-04'], [7, 7, 7, 7]), 'c.json');
+        var q = L.crossCorrelations(4, true).pairs;
+        T.eq('a side that does not vary is counted apart from a short pair', JSON.stringify(q), '{"tested":3,"tooFew":0,"flat":2,"minShared":4}');
+      } finally {
+        if (hadOwn) doc.getElementById = origGet;
+        else delete doc.getElementById;
+        L.clear();
+      }
+    });
+
     group('Integrator longitudinal — couplings, the empty store and the trend grid (mutation kills)', 'integrator-longitudinal · mutation-kill', function (T) {
       var L = env.IntegratorLong;
       var G = env.realmGlobal;

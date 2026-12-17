@@ -480,10 +480,58 @@
           w: own ? r.metricWeights[mid] : r.weight,
           weightAbsent: own ? ownAbsent : !!r.weightAbsent,
           lowQuality: r.lowQuality,
-          synthetic: !!r.synthetic
+          synthetic: !!r.synthetic,
+          /* MSX-14 (Shrike report 937) — the code that produced the value, or null when the envelope named none. */
+          engineVersion: r.engineVersion || null
         };
       })
       .sort(_byKey);
+  }
+  /* MSX-14 (Shrike report 937, S1) — how many readings of ONE cell each engine version produced.
+     The store bar names the versions of the whole store, so it cannot mark the cell where one node's
+     code changed mid-series. `unstated` counts the readings whose envelope named no version: it is
+     never folded into a named one, because the code behind them is unknown. */
+  function _engineCounts(ser) {
+    var by = {},
+      order = [],
+      unstated = 0;
+    (ser || []).forEach(function (p) {
+      var e = p.engineVersion;
+      if (!e) {
+        unstated++;
+        return;
+      }
+      if (!Object.prototype.hasOwnProperty.call(by, e)) {
+        by[e] = 0;
+        order.push(e);
+      }
+      by[e]++;
+    });
+    return {
+      versions: order.map(function (e) {
+        return { version: e, n: by[e] };
+      }),
+      unstated: unstated,
+      n: (ser || []).length
+    };
+  }
+  /* The foot chip for those counts. One stated version over every reading draws nothing, because the
+     cell then compares like with like. */
+  function _engineChip(ser) {
+    var c = _engineCounts(ser);
+    if (!c.n || (c.versions.length === 1 && !c.unstated)) return '';
+    var parts = c.versions.map(function (v) {
+      return v.version + ': ' + v.n;
+    });
+    if (c.unstated) parts.push('no version stored: ' + c.unstated);
+    var text = !c.versions.length ? 'engine version not stored' : c.versions.length === 1 ? 'engine version unknown for ' + c.unstated + ' of ' + c.n : c.versions.length + ' engine versions';
+    return (
+      '<span class="ltc-offaxis ltc-engine" title="' +
+      _esc('Readings per engine version, of ' + c.n + ': ' + parts.join(' · ') + '. The line and the delta can include a change in the code.') +
+      '">' +
+      _esc(text) +
+      '</span>'
+    );
   }
   /* DEEP-AUDIT-II §8.4 — the footer rendered the RECORDING COUNT with a `d` (days) suffix, so a
      12-recording series spanning 90 days read "over 12d". Always in the alarming direction: the same
@@ -617,11 +665,14 @@
       idx[k] = { node: node, mid: mid, map: map };
     });
     var out = [];
+    /* MSX-14 (Shrike report 937, F2) — every cross-node pair tested, and why a pair left the list. */
+    var pairs = { tested: 0, tooFew: 0, flat: 0, minShared: minShared };
     for (var i = 0; i < keys.length; i++) {
       for (var j = i + 1; j < keys.length; j++) {
         var A = idx[keys[i]],
           B = idx[keys[j]];
         if (A.node === B.node) continue; // cross-NODE only
+        pairs.tested++;
         var xs = [],
           ys = [],
           dts = [],
@@ -657,9 +708,15 @@
             if (A.map[dt].lq || B.map[dt].lq) nLow++;
           }
         }
-        if (xs.length < minShared) continue;
+        if (xs.length < minShared) {
+          pairs.tooFew++;
+          continue;
+        }
         var r = _pearson(xs, ys);
-        if (r == null) continue;
+        if (r == null) {
+          pairs.flat++;
+          continue;
+        }
         var dA = defOf(A.node, A.mid),
           dB = defOf(B.node, B.mid);
         out.push({
@@ -697,7 +754,16 @@
     out.sort(function (a, b) {
       return Math.abs(b.r) - Math.abs(a.r);
     });
+    out.pairs = pairs; // beside the list, so every reader of the array is unchanged
     return out;
+  }
+  /* The population behind the couplings heading: the pairs tested, and the two ways one leaves. */
+  function _pairsLine(p) {
+    if (!p || !p.tested) return '';
+    var left = [];
+    if (p.tooFew) left.push(p.tooFew + ' share fewer than ' + p.minShared + ' dates');
+    if (p.flat) left.push(p.flat + ' hold a side that does not vary');
+    return '<p class="long-sub">' + p.tested + ' cross-node metric pair' + (p.tested === 1 ? '' : 's') + ' tested' + (left.length ? ' · ' + left.join(' · ') : '') + '.</p>';
   }
 
   function state(includeSynthetic) {
@@ -781,7 +847,8 @@
      this file now reads instead. */
   function _nightsSince(nodeRows, lastPoint) {
     var res = _staleSince(nodeRows, lastPoint);
-    return res ? res.nights : 0;
+    /* An unplaceable last reading has no instant to count from, so the answer is absent, not 0. */
+    return res ? res.nights : null;
   }
 
   function _spark(vals, color, w, h, marks, breaks) {
@@ -942,6 +1009,7 @@
       if (cors.length > 8) html += '<p class="long-sub">Showing the 8 strongest of ' + cors.length + ' couplings.</p>';
       html += '<div class="cor-grid">' + cors.slice(0, 8).map(_corCard).join('') + '</div>';
     }
+    html += _pairsLine(cors.pairs);
     html += '</div>';
 
     // ── 3 · per-node metric trends (sparklines) ──
@@ -1062,6 +1130,7 @@
           (offAxis
             ? '<span class="ltc-offaxis" title="' + _esc(offAxis + ' recording(s) carry a date the axis cannot place, so the delta leaves them out') + '">' + offAxis + ' off-axis</span>'
             : '') +
+          _engineChip(placed) +
           '</div></div>';
       });
     });
@@ -1289,6 +1358,9 @@
     _sortKey: _sortKey, // §2.7 — pure, exposed so the out-of-range refusal is gateable
     _byKey: _byKey, // ∅ pure, exposed so the nulls-last order is gateable
     _deltaParts: _deltaParts, // IL-2 I1 — pure, exposed so the one-rounding arrow is gateable
+    _engineCounts: _engineCounts, // MSX-14 — pure, exposed so the per-cell engine count is gateable
+    _engineChip: _engineChip,
+    _pairsLine: _pairsLine,
     _nightsSince: _nightsSince, // IL-2 F2 — pure, exposed so the stale-reading count is gateable
     _staleSince: _staleSince, // IL-3 F1 — pure, exposed so the axis-counted staleness is gateable
     _dateSpanDays: _dateSpanDays, // IL-3 F2 — pure, exposed so the unstated span is gateable
