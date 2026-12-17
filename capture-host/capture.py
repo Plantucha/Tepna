@@ -17637,12 +17637,16 @@ async def _gatt_record_table(client, addr) -> str:
     if not table:
         return ""  # an empty table is the claim gattmap refuses; do not offer it one
     db_hash = None
+    unread = False
     if GATT_DB_HASH_UUID in table:
         try:
             db_hash = bytes(await _bounded_setup(client.read_gatt_char(GATT_DB_HASH_UUID)))
-        except BaseException:  # noqa: BLE001 - an unread hash is `None`, never a fabricated key
-            db_hash = None
-    outcome = gattmap.record(addr, db_hash, table, source="connect-snapshot")
+        except BaseException as e:  # noqa: BLE001 - an unread hash is `None`, never a fabricated key
+            # UNREAD IS NOT ABSENT: this unit publishes a hash, and this one read did not get it.
+            # DEBUG, because this runs on every connect and a unit that always refuses would log each one.
+            unread = True
+            log.debug("%s: GATT database hash unread (%s)", addr, type(e).__name__)
+    outcome = gattmap.record(addr, db_hash, table, source="connect-snapshot", hash_unread=unread)
     if outcome:
         # DERIVE THE CAPABILITY HERE, WHERE THE TABLE IS VALID — §1.3's branch reads it somewhere the
         # table is NOT readable, and that mismatch is what dictates this split rather than a direct read.
@@ -17670,7 +17674,8 @@ async def _gatt_record_table(client, addr) -> str:
         # hour of CPAP polling produced ~112 byte-identical records at one per ~34 s. Logging those
         # was >100 INFO lines an hour carrying no information — which is how a real event gets buried.
         return ""
-    return "%s — %d char(s), db_hash %s" % (outcome, len(table), db_hash.hex() if db_hash else "absent")
+    no_hash = "unread" if unread else "absent"
+    return "%s — %d char(s), db_hash %s" % (outcome, len(table), db_hash.hex() if db_hash else no_hash)
 
 
 async def _gatt_record_rail(client, addr: str, name: str) -> None:
