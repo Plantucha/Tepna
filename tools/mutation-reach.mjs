@@ -50,7 +50,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { isCliEntry } from './argv-guard.mjs';
+import { isCliEntry, refuseUnknownArgvOrExit } from './argv-guard.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const argv = process.argv.slice(2);
@@ -60,6 +60,7 @@ const opt = (f, d) => {
   return i >= 0 && argv[i + 1] != null ? argv[i + 1] : d;
 };
 const IS_MAIN = isCliEntry(import.meta.url);
+if (IS_MAIN) refuseUnknownArgvOrExit(argv, { valued: ['--cov', '--file', '--sweep'], boolean: ['--json', '--selftest'] }, { tool: 'mutation-reach' });
 
 /* The verdict vocabulary. `REACHED` is also the refusal value — see the fail-closed note above. */
 export const REACHED = 'REACHED';
@@ -115,15 +116,21 @@ export function verdictFor(executed, line) {
 }
 
 /* Split a sweep's survivors. Returns counts plus the unreached lines, so a caller can report
-   "these N mutants were never worth running" rather than silently dropping them. */
+   "these N mutants were never worth running" rather than silently dropping them.
+
+   ∅ A SURVIVOR THAT NAMES NO LINE GOES IN NEITHER BUCKET. `Number(null)` is 0, a line no coverage holds,
+   and `Number(undefined)` is NaN, so one unreadable record read UNREACHED or UNASSERTED by which empty
+   value its writer chose. It is `excluded`, and the caller prints that count. */
 export function partitionSurvivors(survivors, executed) {
   const unreached = [],
-    unasserted = [];
+    unasserted = [],
+    excluded = [];
   for (const m of survivors || []) {
-    const ln = Number(m && m.line);
-    (verdictFor(executed, ln) === UNREACHED ? unreached : unasserted).push(m);
+    const ln = m && m.line;
+    if (!(Number.isInteger(ln) && ln > 0)) excluded.push(m);
+    else (verdictFor(executed, ln) === UNREACHED ? unreached : unasserted).push(m);
   }
-  return { unreached, unasserted };
+  return { unreached, unasserted, excluded };
 }
 
 // ── selftest ────────────────────────────────────────────────────────────────────────────────
@@ -169,6 +176,11 @@ if (IS_MAIN && has('--selftest')) {
   ok('survivors on executed lines are UNASSERTED', P.unasserted.length === 2, String(P.unasserted.length));
   ok('survivors on unexecuted lines are UNREACHED', P.unreached.length === 2, String(P.unreached.length));
   ok('the split loses nothing', P.unasserted.length + P.unreached.length === 4);
+  {
+    const X = partitionSurvivors([{ line: 10 }, { line: null }, { id: 'm3' }, { line: 0 }, { line: 'x' }, null], ex);
+    ok('a survivor that names no line is in neither bucket', X.unreached.length === 0 && X.unasserted.length === 1, JSON.stringify(X));
+    ok('…and each one is counted as excluded', X.excluded.length === 5, String(X.excluded.length));
+  }
   ok('with NO coverage every survivor is UNASSERTED, not skipped', partitionSurvivors([{ line: 1 }, { line: 2 }], new Set()).unreached.length === 0);
 
   console.log('\n' + (fail ? `✗ ${fail} failed, ${pass} passed` : `✓ all ${pass} selftests passed`));
@@ -185,7 +197,17 @@ if (IS_MAIN && !has('--selftest')) {
     console.log('   safe direction, but it means this tool has nothing to say.');
     process.exit(2);
   }
-  const cov = JSON.parse(readFileSync(covPath, 'utf8'));
+  const readJson = (path, what) => {
+    try {
+      const v = JSON.parse(readFileSync(path, 'utf8'));
+      if (v && typeof v === 'object') return v;
+      throw new Error('it holds no object');
+    } catch (e) {
+      console.error(`🔴 ${what} ${path} could not be read: ${e.message}`);
+      process.exit(2);
+    }
+  };
+  const cov = readJson(covPath, 'the coverage report');
   const only = opt('--file', '');
   const sweepPath = opt('--sweep', '');
 
@@ -209,31 +231,43 @@ if (IS_MAIN && !has('--selftest')) {
       console.log(`🔴 sweep not found: ${sweepPath}`);
       process.exit(2);
     }
-    const d = JSON.parse(readFileSync(sweepPath, 'utf8'));
+    const d = readJson(sweepPath, 'the sweep');
+    if (!Array.isArray(d.survivors)) {
+      console.error(`🔴 the sweep ${sweepPath} holds no survivor list, so there is nothing to split and nothing to call empty`);
+      process.exit(2);
+    }
     const r = rows[0];
-    const P = partitionSurvivors(d.survivors || [], r.set);
+    const P = partitionSurvivors(d.survivors, r.set);
+    /* With no executed line known, every survivor reads UNASSERTED by the fail-closed rule. That is a
+       safe default for a skip list and it is not a split, so the exit code says the tool could not look. */
+    const code = P.excluded.length + P.unasserted.length + P.unreached.length > 0 && !r.executed ? 2 : 0;
     const tot = P.unreached.length + P.unasserted.length;
     if (has('--json')) {
-      console.log(JSON.stringify({ file: only, coverageResolved: r.resolved, survivors: tot, unreached: P.unreached.length, unasserted: P.unasserted.length }, null, 2));
-      process.exit(0);
+      console.log(
+        JSON.stringify({ file: only, coverageResolved: r.resolved, survivors: tot, unreached: P.unreached.length, unasserted: P.unasserted.length, excludedNoLine: P.excluded.length }, null, 2)
+      );
+      process.exit(code);
     }
     console.log(`▸ ${only} — ${tot} survivors split\n`);
-    if (!r.resolved) console.log('  ⚠ coverage did NOT resolve for this file — everything reads UNASSERTED (fail-closed).\n');
+    if (!r.executed) console.log('  ⚠ the report holds NO executed line for this file — everything reads UNASSERTED (fail-closed), so this is not a split.\n');
+    if (P.excluded.length) console.log(`  ⚠ ${P.excluded.length} survivor(s) name no line and are in neither bucket.\n`);
     if (!tot) {
-      console.log('  The sweep holds no survivor, so there is nothing to split.');
-      process.exit(0);
+      console.log(P.excluded.length ? '  No survivor names a line, so there is nothing to split.' : '  The sweep holds no survivor, so there is nothing to split.');
+      process.exit(P.excluded.length ? 2 : code);
     }
-    const pct = tot ? ((100 * P.unreached.length) / tot).toFixed(1) : '0.0';
+    const pct = ((100 * P.unreached.length) / tot).toFixed(1);
     console.log(`  UNREACHED   ${String(P.unreached.length).padStart(5)}  ${pct}%  no test executes the line — write a test that reaches it`);
     console.log(`  UNASSERTED  ${String(P.unasserted.length).padStart(5)}  ${(100 - +pct).toFixed(1)}%  tests run it and do not notice — strengthen an assertion\n`);
     console.log('  The UNREACHED mutants cannot be killed by the current suite, so running them in a');
     console.log('  sweep is measurable waste. They are still WORK — just a different kind.');
-    process.exit(0);
+    process.exit(code);
   }
+  /* A report that answers for none of the files asked about is a run that examined nothing. */
+  const answered = rows.filter((r) => r.executed > 0).length;
 
   if (has('--json')) {
     console.log(JSON.stringify({ files: rows.map(({ set, ...r }) => r) }, null, 2));
-    process.exit(0);
+    process.exit(answered ? 0 : 2);
   }
   console.log('▸ REACHABILITY BY FILE  (aggregate coverage — "any test", never "which test")\n');
   console.log('  file                   resolved   executed lines   of total');
@@ -245,5 +279,9 @@ if (IS_MAIN && !has('--selftest')) {
   if (unresolved.length) {
     console.log(`\n  ⚠ ${unresolved.length} file(s) did not resolve in the coverage report. They FAIL CLOSED —`);
     console.log('    every line reads REACHED, so no mutant is skipped on their account.');
+  }
+  if (!answered) {
+    console.log(`\n  🔴 The report holds an executed line for 0 of ${rows.length} file(s), so this run measured no reachability.`);
+    process.exit(2);
   }
 }
