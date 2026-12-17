@@ -104,6 +104,9 @@ const TIMING_POINT = arg('timing-point', 'foot');
    for this pairing — run it with --scan, which is free to carry the lag into the window. The scatter
    statistic is an IQR about the MODAL lag and is unaffected by that shift. */
 const REF_MODE = arg('ref', 'ecg');
+/* The values each mode flag branches on; `flagProblems` refuses any other. */
+const REF_MODES = ['ecg', 'ppg-ppg'];
+const TIMING_POINTS = ['foot', 'peak'];
 /* Anchors are sampled, not taken per row: a 9 h ECG is ~4 M rows and `hostAxis`'s running median is
    O(n·win). One anchor per ANCHOR_STEP rows is ~0.5 s at 130 Hz, far denser than the ~1 s wander the
    correction describes, and the median needs density only relative to that. */
@@ -446,6 +449,15 @@ function flagProblems(v) {
   pos('scan-step', v.scanStep, 1);
   if (isFinite(v.scanLo) && isFinite(v.scanHi) && v.scanHi <= v.scanLo) bad.push(`--scan-hi ${v.scanHi} — needs to exceed --scan-lo ${v.scanLo}`);
   else if (!isFinite(v.scanLo) || !isFinite(v.scanHi)) bad.push(`--scan-lo/--scan-hi ${v.scanLo}/${v.scanHi} — both need a finite number`);
+  /* A FREE-VALUE FLAG NAMES A MODE THE CODE RUNS (Shrike 899 F1). The code tests one literal per
+     flag and runs the default for every other value, so `--ref ppg_ppg` measured the ECG pairing
+     under a banner that read `ref: ppg_ppg`. A value outside the set the code branches on is refused
+     by name. A caller that passes no value keeps the default. */
+  const oneOf = (name, x, allowed) => {
+    if (x !== undefined && !allowed.includes(x)) bad.push(`--${name} ${x} — needs one of ${allowed.join(', ')}`);
+  };
+  oneOf('ref', v.ref, REF_MODES);
+  oneOf('timing-point', v.timingPoint, TIMING_POINTS);
   return bad;
 }
 
@@ -482,7 +494,17 @@ const IS_CLI = isCliEntry(import.meta.url);
 if (IS_CLI && process.argv.includes('--verdict-sample')) {
   console.log(JSON.stringify(verdictSample()));
 } else if (IS_CLI) {
-  const badFlags = flagProblems({ windowMin: WINDOW_MIN, surrogates: N_SURR, candidates: CANDIDATES, scanSurr: SCAN_SURR, scanStep: SCAN_STEP, scanLo: SCAN_LO, scanHi: SCAN_HI });
+  const badFlags = flagProblems({
+    windowMin: WINDOW_MIN,
+    surrogates: N_SURR,
+    candidates: CANDIDATES,
+    scanSurr: SCAN_SURR,
+    scanStep: SCAN_STEP,
+    scanLo: SCAN_LO,
+    scanHi: SCAN_HI,
+    ref: REF_MODE,
+    timingPoint: TIMING_POINT
+  });
   if (badFlags.length) {
     for (const b of badFlags) console.error('pat-host-offset: ' + b);
     process.exit(exitFor('NOT_RUN', { couldNotLook: true }));
