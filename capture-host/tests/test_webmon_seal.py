@@ -53,7 +53,7 @@ def test_card_redisplays_the_current_key_and_rotate_mints_the_next(tmp_path):
     cfg["seal"] = {"enabled": True, "box_id": "box9"}
     st["seal"] = {"armed": True, "box_id": "box9", "key_id": 1}
     status, j = _post(app, "/api/seal/rotate")
-    assert status == 200 and j["ok"] and j["keyId"] == 2 and j["card"].endswith("box9-card-k2.html")
+    assert status == 200 and j["ok"] and j["keyId"] == 2 and j["card"] == str(tmp_path / "card" / "box9-card-k2.html")
     assert os.path.exists(j["card"]) and st["seal"]["key_id"] == 2
     store2, _ = sealbox.load_or_create_card_store(kd)
     assert store2["keyId"] == 2 and "1" in store2["keys"]  # the old key is kept

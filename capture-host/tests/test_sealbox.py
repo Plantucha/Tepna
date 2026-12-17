@@ -216,12 +216,28 @@ def test_qr_svg_is_none_without_segno_and_an_svg_with_an_encoder(monkeypatch):
 
 def test_write_card_names_the_file_by_box_and_key_and_writes_atomically(tmp_path):
     kd = str(tmp_path / "keys")
-    ob = str(tmp_path / "outbox")
+    folder = sealbox.card_dir(str(tmp_path))
+    assert folder == str(tmp_path / "card")
     k, _ = sealbox.load_or_create_signing_key(kd)
     store, _ = sealbox.load_or_create_card_store(kd)
-    p = sealbox.write_card(ob, box_id="box1", store=store, signing_key=k)
-    assert p == os.path.join(ob, "box1-card-k1.html") and os.path.exists(p) and not os.path.exists(p + ".part")
+    p = sealbox.write_card(folder, box_id="box1", store=store, signing_key=k)
+    assert p == os.path.join(folder, "box1-card-k1.html") and os.path.exists(p) and not os.path.exists(p + ".part")
+    assert os.stat(folder).st_mode & 0o777 == 0o700, "the folder holds a key"
     assert F.fingerprint(seal.public_raw(k)) in open(p, encoding="utf-8").read()
+
+
+def test_cards_in_the_outbox_are_named_and_nothing_else_is(tmp_path):
+    for n in (
+        "b-card-k2.html",
+        "a-card-k12.html",
+        "a-card-k1.html.part",
+        "a-card-kx.html",
+        "card-k1.txt",
+        "a-2026-07-01.tepna",
+    ):
+        (tmp_path / n).write_text("")
+    assert sealbox.cards_in_outbox(str(tmp_path)) == ["a-card-k12.html", "b-card-k2.html"]
+    assert sealbox.cards_in_outbox(str(tmp_path / "never-made")) == []
 
 
 # ── (3) extra_info ──────────────────────────────────────────────────────────────────────────────────

@@ -2477,7 +2477,10 @@ function renderSealStatus(){
   if(!on){ el.innerHTML = `<span class="bad">not armed</span> — ${esc(s.error||'')}`; return; }
   const nights = Object.entries(s.nights||{}).sort().reverse().slice(0,7)
     .map(([n,v])=>`${esc(n)} <span class="${v.status==='PASS'?'ok':(v.status==='NOT_APPLICABLE'?'':'bad')}">${esc(v.status)}</span>${v.revision?' r'+v.revision:''}`).join(' · ');
-  el.innerHTML = `box <b>${esc(s.box_id)}</b> · card key <b>${s.key_id}</b> · consent <b>${s.consent==null?'not asked':esc(String(s.consent))}</b><br>`
+  // An older version wrote the card beside the seals. The box deletes nothing, so the operator has to see it.
+  const stray = (s.card_in_outbox||[]).length
+    ? `<span class="bad">the card that opens these seals is in the same folder</span> — move <code>${esc(s.card_in_outbox.join(', '))}</code> out of the outbox before you sync it<br>` : '';
+  el.innerHTML = stray + `box <b>${esc(s.box_id)}</b> · card key <b>${s.key_id}</b> · consent <b>${s.consent==null?'not asked':esc(String(s.consent))}</b><br>`
     + `fingerprint <code>${esc(s.fingerprint||'')}</code><br>outbox <code>${esc(s.outbox||'')}</code>`
     + (nights ? `<br>${nights}` : '<br>no settled night sealed yet');
 }

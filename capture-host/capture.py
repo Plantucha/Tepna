@@ -12525,7 +12525,7 @@ async def seal_poller(cfg: dict, root: str):
     """CAPTURE-NIGHT-SEAL phase B (§13): seal each SETTLED night into `outbox/`, re-issue when a post-close
     writer changed the directory, and emit one `tepna.verdict/1` (`night-seal`) per attempt. Default OFF —
     `seal.enabled: true` is the owner's switch (a patient's night written into a folder a sync client may
-    watch). Keys live under `<root>/keys/` (generated once), the card under the outbox. Never touches
+    watch). Keys live under `<root>/keys/` (generated once), the card under `<root>/card/`. Never touches
     `captures/`; never runs on an active night (diskguard.active_nights)."""
     scfg = cfg.get("seal") or {}
     if not scfg.get("enabled"):
@@ -12537,15 +12537,24 @@ async def seal_poller(cfg: dict, root: str):
     try:
         signing_key, made_key = await asyncio.to_thread(sealbox.load_or_create_signing_key, key_dir)
         store, made_card = await asyncio.to_thread(sealbox.load_or_create_card_store, key_dir)
-        card_path = os.path.join(outbox, f"{box_id}-card-k{store['keyId']}.html")
+        card_folder = sealbox.card_dir(root)
+        card_path = os.path.join(card_folder, sealbox.card_name(box_id, store["keyId"]))
         if made_card or not os.path.exists(card_path):
             card_path = await asyncio.to_thread(
-                sealbox.write_card, outbox, box_id=box_id, store=store, signing_key=signing_key
+                sealbox.write_card, card_folder, box_id=box_id, store=store, signing_key=signing_key
             )
     except sealbox.SealBoxError as e:
         log.error("seal: REFUSED — %s; sealing is OFF until an operator fixes it", e)
         STATUS["seal"] = {"armed": False, "error": str(e)}
         return
+    # A card that an earlier version wrote beside the seals. Deleting it is the operator's, so it is said.
+    stray_cards = await asyncio.to_thread(sealbox.cards_in_outbox, outbox)
+    if stray_cards:
+        log.warning(
+            "seal: %s in %s holds the key that opens the seals beside it — move it out before that folder is synced",
+            ", ".join(stray_cards),
+            outbox,
+        )
     fp = sealfmt.fingerprint(seal.public_raw(signing_key))
     version = _suite_version(root)
     commit = verdict.commit_sha()
@@ -12565,6 +12574,7 @@ async def seal_poller(cfg: dict, root: str):
         "fingerprint": fp,
         "outbox": outbox,
         "card": card_path,
+        "card_in_outbox": stray_cards,
         "consent": sealbox.consent_value(cfg),
         "nights": {},
     }

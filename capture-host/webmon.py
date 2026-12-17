@@ -1850,7 +1850,7 @@ def make_app(
         return web.Response(text=page, content_type="text/html")
 
     async def seal_rotate_h(_req):
-        """POST /api/seal/rotate — STOLEN card: mint keyId+1 and write the new card to the outbox. Old
+        """POST /api/seal/rotate — STOLEN card: mint keyId+1 and write the new card to `<root>/card/`. Old
         keys stay in the store so old nights remain readable and re-issuable under their own keyId. The
         seal poller re-reads the store on its next tick, so nights sealed from then on use the new key."""
         st = status.get("seal") or {}
@@ -1859,14 +1859,13 @@ def make_app(
         scfg = cfg.get("seal") or {}
         root = cfg.get("root", "/srv/tepna")
         key_dir = scfg.get("key_dir") or os.path.join(root, "keys")
-        outbox = scfg.get("outbox") or os.path.join(root, "outbox")
         try:
             signing_key, _ = await asyncio.to_thread(sealbox.load_or_create_signing_key, key_dir)
             store, _ = await asyncio.to_thread(sealbox.load_or_create_card_store, key_dir)
             store = await asyncio.to_thread(sealbox.rotate_card, key_dir, store)
             card = await asyncio.to_thread(
                 sealbox.write_card,
-                outbox,
+                sealbox.card_dir(root),
                 box_id=st.get("box_id") or sealbox.box_id_of(cfg),
                 store=store,
                 signing_key=signing_key,

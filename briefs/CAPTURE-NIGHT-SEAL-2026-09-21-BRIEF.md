@@ -83,7 +83,9 @@ File name: `<boxId>-<YYYY-MM-DD>.tepna` (e.g. `S8AW2100-2026-09-20.tepna`). Layo
 Passphrases fail the patient (forgotten ⇒ 30 nights gone by design) and annoy the clinician. Deployed
 medical devices pair with **cards**, and so does this:
 
-- At box setup the box generates a 128-bit random card key and saves a **card PDF** to `outbox/`:
+- At box setup the box generates a 128-bit random card key and saves a **card PDF** to `card/`, never to `outbox/`.
+  (Corrected 2026-12-16, Heron: until then the card went to `outbox/`, the folder a sync client copies. The provider
+  that held the seals then held their key.) The card shows:
   box id · `keyId` · the key as a 26-character base32 code in groups of four (Crockford alphabet, no
   ambiguous letters) · the signing-key fingerprint · the same as a QR. The box has no printer — the patient
   prints it or photographs it; a phone photo is a valid card.
@@ -329,7 +331,7 @@ able to re-display a lost card and to re-issue an old night's seal under the key
 sealed with (a rotated card leaves old nights readable — §2). Rotation (`stolen`) appends `keyId+1`
 and re-renders the card; re-display (`lost`) re-renders the current one. Both are operator actions on
 the monitor's Settings page (authenticated like the other write endpoints), not automatic.
-The card itself: `outbox/<boxId>-card-k<keyId>.html` — a single self-contained file, no scripts, no
+The card itself: `card/<boxId>-card-k<keyId>.html` (until 2026-12-16, `outbox/`) — a single self-contained file, no scripts, no
 external fetch: box id · keyId · the 26 Crockford symbols in groups of four (`card_code_encode`) in
 large type · the signing-key fingerprint · the same code as a QR (SVG, inline). The patient opens it
 on any device, prints it (the browser's print-to-PDF IS the PDF the brief asked for — the box has no
