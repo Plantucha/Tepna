@@ -454,8 +454,18 @@ def test_wpa_up_gives_up_and_tears_down_if_it_never_associates(monkeypatch):
     assert downs == ["wlp1s0"]
 
 
+def _never_associates(monkeypatch):
+    """/sys says "no carrier" and the clock passes the deadline after one poll. Without both, the test
+    reads the host's own interface and waits 5 s of real time."""
+    _assoc(monkeypatch, False)
+    monkeypatch.setattr(ch.time, "sleep", lambda *_: None)
+    t = iter([0.0, 0.0])
+    monkeypatch.setattr(ch.time, "monotonic", lambda: next(t, 99.0))
+
+
 def test_wpa_up_false_when_the_supplicant_will_not_start(monkeypatch):
     _sh_spy(monkeypatch, {"wpa_supplicant": (127, "not installed")})
+    _never_associates(monkeypatch)
     assert ch._wpa_up("wlp1s0", "s", "p", "192.168.4.2/24", 5) is False
 
 
@@ -500,6 +510,7 @@ def test_a_supplicant_that_will_not_start_tears_down_and_says_why(monkeypatch, c
     import logging
 
     _sh_spy(monkeypatch, {"wpa_supplicant": (255, "Successfully initialized wpa_supplicant")})
+    _never_associates(monkeypatch)
     downs = []
     monkeypatch.setattr(ch, "_wpa_down", lambda i, root=None: downs.append(i) or True)
     with caplog.at_level(logging.WARNING):
