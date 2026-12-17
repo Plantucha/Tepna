@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="4637867a7661" data-compute-hash="337f25bd6ca1">
+<html lang="en" data-manifest-hash="cb3e888dd873" data-compute-hash="9f2231042768">
 <head>
 <!--
   HRVDex.src.html — Tepna
@@ -10,7 +10,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/5js0a+/f5T24SeFo9YhAr0flRTF+/e+HRvMDFMY690=' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-1uEIptYozYcFJB3f1qmZFGxPR1wXgT6Xj1PGcFNWCMk=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-8Z3ATe9a+7f0pvB12sdr3Gd4mjs7+rbhr7PbAPsTKZo=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-B4+TSPtldCcuKazr3rG84DwnG8eLYrgt476Lzo/CWnQ=' 'sha256-FDdxSKCvTxPrdo7cIHwmlEEkISbncd0qlfhpj6FrQlU=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-RU/ChNw+S9Zgmr4dJi9re0gQLBORuiPGeYxvFHYDYU8=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-eXotCo/mx8zeJj3Vtf19Fx0PDu7pZNvsRoPlwIOSwrE=' 'sha256-jdQRpKb7ycf7ykKJV3sNthdCeBMAdnSe2skFcX2ERF0=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-tqIUqzHlft9s0Cwh889MK0N2pkBXXKmOQ7E26sqOgBU=' 'sha256-uQ/6UbyNcGfoummmbAAKqcNfSwB9IK4GW/iu6mrfltk=' 'sha256-uaKrVeojVrf3Onp8IwhzrlFqSSampnIXNnPS5LdKy9s=' 'sha256-vF+vpMQoNRQWcdgXhwbznCHKF3UqXw+Oqe5Ptn3xYb4=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ=' 'sha256-yKptLd9ODwBeTcyxg6gpr/et6HeAwsa5sEJaIfCLsqc=' 'sha256-z9OjHF6Ppt7iIsMfxZSWc3WdPQ1vU4HezDbd1ODkkSM='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/5js0a+/f5T24SeFo9YhAr0flRTF+/e+HRvMDFMY690=' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-1nyibnEr/5RpuJUBiDOr5BCNFdLciCDGP1a/rdcQ3Eg=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-8Z3ATe9a+7f0pvB12sdr3Gd4mjs7+rbhr7PbAPsTKZo=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-B4+TSPtldCcuKazr3rG84DwnG8eLYrgt476Lzo/CWnQ=' 'sha256-FDdxSKCvTxPrdo7cIHwmlEEkISbncd0qlfhpj6FrQlU=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-TOzUXI0r2n706iiQE1o3sxu/JoUoe6w1Mv3WwxVKDrw=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-eXotCo/mx8zeJj3Vtf19Fx0PDu7pZNvsRoPlwIOSwrE=' 'sha256-fenemJoZJaojjRdqnjjkN0Qg87xLOXsFnkpWNnsgnSQ=' 'sha256-jdQRpKb7ycf7ykKJV3sNthdCeBMAdnSe2skFcX2ERF0=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-uQ/6UbyNcGfoummmbAAKqcNfSwB9IK4GW/iu6mrfltk=' 'sha256-uaKrVeojVrf3Onp8IwhzrlFqSSampnIXNnPS5LdKy9s=' 'sha256-vF+vpMQoNRQWcdgXhwbznCHKF3UqXw+Oqe5Ptn3xYb4=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ=' 'sha256-yKptLd9ODwBeTcyxg6gpr/et6HeAwsa5sEJaIfCLsqc=' 'sha256-z9OjHF6Ppt7iIsMfxZSWc3WdPQ1vU4HezDbd1ODkkSM='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>HRVDex — Heart Rate Variability Analyzer · v3.11.1</title>
@@ -8383,6 +8383,10 @@ body.light .topbar::after{ opacity:.25; }
       if (_sv) {
         _rec.sex = _sv;
         _rec.sexSet = true;
+      } else if (vMetric == null || vMetric === '') {
+        // The contract above: an empty value clears the field, so the panel can undo an entered sex.
+        _rec.sex = 'M';
+        _rec.sexSet = false;
       }
     } else if (field === 'units') {
       _rec.units = vMetric === 'imperial' ? 'imperial' : 'metric';
@@ -8624,6 +8628,11 @@ body.light .topbar::after{ opacity:.25; }
           k: 'sex',
           label: 'Sex',
           identity: true,
+          popLabel: 'default',
+          // §∅ — the unset state is an option. Without it the list preselected `Male` for a person who
+          // never answered, and that person could not confirm it: a list fires no `change` event when
+          // the selected option is picked again.
+          unsetOption: 'Not set',
           select: [
             ['M', 'Male'],
             ['F', 'Female']
@@ -8850,7 +8859,7 @@ body.light .topbar::after{ opacity:.25; }
       case 'age':
         return r.origin === 'you' ? ['ok', '✓ your value — drives every age norm below'] : ['est', 'default ' + DEFAULT_AGE + ' · set your age — drives every age norm below'];
       case 'sex':
-        return ['', '— drives BMR · IBW · VO₂ & body norms'];
+        return r.origin === 'you' ? ['ok', '✓ your value — drives BMR · IBW · VO₂ & body norms'] : ['est', 'not set · the Male default drives BMR · IBW · VO₂ & body norms'];
       case 'weight':
         // §∅ — a stored 0 (or below) is echoed in the input so it can be corrected, but it is never
         // affirmed as "your value": no derived tile rests on it (derive() refuses the term).
@@ -9046,12 +9055,14 @@ body.light .topbar::after{ opacity:.25; }
           var u = unitLabel(f.k);
           var labelTxt = f.label + (u ? ' (' + u + ')' : '') + (f.opt ? ' · optional' : '');
           html += '<div class="prof-field' + (f.wide ? ' wide' : '') + '">';
-          html += '<div class="prof-label">' + labelTxt + (orgTxt && (!f.identity || f.k === 'age') ? '<span class="org ' + orgCls + '">' + orgTxt + '</span>' : '') + '</div>';
+          html += '<div class="prof-label">' + labelTxt + (orgTxt && (!f.identity || f.k === 'age' || f.unsetOption) ? '<span class="org ' + orgCls + '">' + orgTxt + '</span>' : '') + '</div>';
           html += '<div class="prof-sublabel ' + (sub[0] || '') + '">' + (sub[1] || '') + '</div>';
           if (f.select) {
             html += '<div class="dxp-iw"><select class="prof-input" data-k="' + f.k + '">';
+            var unset = !!f.unsetOption && r.origin !== 'you';
+            if (f.unsetOption) html += '<option value=""' + (unset ? ' selected' : '') + '>' + f.unsetOption + '</option>';
             f.select.forEach(function (o) {
-              html += '<option value="' + o[0] + '"' + (String(r.v) === o[0] ? ' selected' : '') + '>' + o[1] + '</option>';
+              html += '<option value="' + o[0] + '"' + (!unset && String(r.v) === o[0] ? ' selected' : '') + '>' + o[1] + '</option>';
             });
             html += '</select></div>';
           } else {
@@ -9463,6 +9474,181 @@ body.light .topbar::after{ opacity:.25; }
      (external-review WP-A) — a population regression dressed as a personal age,
      and cuffless BP from HRV; neither survives its disclaimer. VO₂ retained at
      research depth. See DEX-METRIC-REMOVAL-AUDIT-BRIEF.md. */
+    /* ── METRICS-TABLE COLUMNS THAT HELD NO ENTRY ────────────────────────────────
+       The table badges every column, and 19 of them took the fallback disc. No grade here is new.
+       A quantity that `hrvdex-chartbadges.js` already graded on its chart card takes that tier.
+       `lfnu` and `rsaProxy` also match PulseDex. A count of days is `measured`, as `momentumN`. */
+    cvCalc: {
+      rendersAs: 'd_cv_calc',
+      label: 'CV%',
+      unit: '%',
+      goodDirection: 'up',
+      depth: 'research',
+      evidence: 'validated',
+      cite: 'SDNN / mean RR × 100 — the tier that the ch_cv card states'
+    },
+    rmssdSdnn: {
+      rendersAs: 'd_rmssd_sdnn',
+      label: 'rMSSD/SDNN',
+      unit: '',
+      goodDirection: 'up',
+      depth: 'research',
+      evidence: 'emerging',
+      cite: 'rMSSD to SDNN ratio — internal, no cited norm'
+    },
+    lfnu: {
+      rendersAs: 'd_lfnu',
+      label: 'LFnu',
+      unit: '%',
+      goodDirection: 'up',
+      depth: 'research',
+      evidence: 'validated',
+      cite: 'Normalised LF power (Task Force 1996) — graded as PulseDex lfnu and ECGDex lfnu'
+    },
+    svi: {
+      rendersAs: 'd_svi',
+      label: 'SVI',
+      unit: '',
+      goodDirection: 'up',
+      depth: 'research',
+      evidence: 'emerging',
+      cite: 'ln(LF) − ln(HF) — internal index, no cited norm'
+    },
+    stressAuc: {
+      rendersAs: 'd_stress_auc',
+      label: 'Stress AUC 7d',
+      unit: '',
+      goodDirection: 'down',
+      depth: 'research',
+      evidence: 'experimental',
+      cite: '7-day sum of the stress score — composite of a composite'
+    },
+    stressAucN: {
+      rendersAs: 'd_stress_auc_n',
+      label: 'Stress AUC n',
+      unit: 'days',
+      goodDirection: 'up',
+      depth: 'research',
+      evidence: 'measured',
+      cite: 'Days with a stress score inside the 7-day window — direct count'
+    },
+    rmssd7N: {
+      rendersAs: 'd_rmssd7_n',
+      label: 'rMSSD 7d n',
+      unit: 'days',
+      goodDirection: 'up',
+      depth: 'research',
+      evidence: 'measured',
+      cite: 'Days with an rMSSD inside the 7-day window — direct count'
+    },
+    rmssdCv7: {
+      rendersAs: 'd_rmssd_cv7',
+      label: 'rMSSD CV%',
+      unit: '%',
+      goodDirection: 'down',
+      depth: 'research',
+      evidence: 'emerging',
+      cite: '7-day coefficient of variation of rMSSD — internal window'
+    },
+    bapFull: {
+      rendersAs: 'd_bap',
+      label: 'BAP (full)',
+      unit: '',
+      goodDirection: 'down',
+      depth: 'research',
+      evidence: 'heuristic',
+      cite: 'Population regression on HR, age, blood pressure, weight and height — not a measurement'
+    },
+    hiStress: {
+      rendersAs: 'd_hile',
+      label: '⚑ Hi-Stress',
+      unit: '',
+      goodDirection: 'down',
+      depth: 'research',
+      evidence: 'experimental',
+      cite: 'Flag: stress above 60 with energy below 40 — cutoffs on composite scores'
+    },
+    stressFocus: {
+      rendersAs: 'd_sfd',
+      label: 'Stress-Focus Δ',
+      unit: '',
+      goodDirection: 'down',
+      depth: 'research',
+      evidence: 'experimental',
+      cite: 'Stress score minus focus score — difference of two composites'
+    },
+    rmssdCirc: {
+      rendersAs: 'd_rmssd_circ',
+      label: 'rMSSD Circ.Adj',
+      unit: 'ms',
+      goodDirection: 'up',
+      depth: 'research',
+      evidence: 'emerging',
+      cite: 'rMSSD divided by a time-of-day factor — internal adjustment'
+    },
+    nn50Est: {
+      rendersAs: 'd_nn50',
+      label: 'NN50 est.',
+      unit: 'count',
+      goodDirection: 'up',
+      depth: 'research',
+      evidence: 'emerging',
+      cite: 'pNN50 × the beats expected in 5 min — an estimate, not a count'
+    },
+    powerSlope: {
+      rendersAs: 'd_plaw',
+      label: 'Power Slope',
+      unit: '',
+      goodDirection: 'down',
+      depth: 'research',
+      evidence: 'emerging',
+      cite: 'Log-log slope over the spectral bands — a coarse fit'
+    },
+    vlfHf: {
+      rendersAs: 'd_vlf_hf',
+      label: 'VLF/HF',
+      unit: '',
+      goodDirection: 'down',
+      depth: 'research',
+      evidence: 'emerging',
+      cite: 'VLF to HF power ratio — internal, no cited norm'
+    },
+    specAsym: {
+      rendersAs: 'd_sai',
+      label: 'Spec.Asym',
+      unit: '',
+      goodDirection: 'down',
+      depth: 'research',
+      evidence: 'emerging',
+      cite: '(LF − HF) / (LF + HF) — internal index'
+    },
+    rsaProxy: {
+      rendersAs: 'd_rsa',
+      label: 'RSA Proxy',
+      unit: '',
+      goodDirection: 'up',
+      depth: 'research',
+      evidence: 'emerging',
+      cite: 'HF / mean RR² — graded as PulseDex rsaProxy'
+    },
+    rmssdDeltaPct: {
+      rendersAs: 'd_rmssd_delta_pct',
+      label: 'rMSSD Δ% ¹',
+      unit: '%',
+      goodDirection: 'up',
+      depth: 'research',
+      evidence: 'emerging',
+      cite: 'Change of rMSSD from the previous day — single-day difference'
+    },
+    recovDebtN: {
+      rendersAs: 'd_recovery_debt_n',
+      label: 'Recov Debt n',
+      unit: 'days',
+      goodDirection: 'up',
+      depth: 'research',
+      evidence: 'measured',
+      cite: 'Days with a recovery index inside the 14-day window — direct count'
+    },
     vo2: { label: 'VO2max Est', unit: 'ml/kg/min', goodDirection: 'up', depth: 'research', evidence: 'heuristic', cite: 'HRV-adjusted VO₂max estimate — population proxy, not CPET' },
     vo2roll: {
       /* RENDERED AS `d_vo2_roll7` — the `d_` convention does not derive this key from the id.
@@ -20064,7 +20250,10 @@ if (window.HRVDex && window.HRVDex.setHooks) window.HRVDex.setHooks({ setProgres
     ch_si: ['si'],
     ch_lnrmssd: ['lnRMSSD'],
     ch_lfhf: ['lfhf'],
-    ch_lfhf_nu: ['hfnu'],
+    ch_lfhf_nu: ['hfnu', 'lfnu'],
+    ch_rmssd_sdnn: ['rmssdSdnn'],
+    ch_vlf_hf_sai: ['vlfHf'],
+    ch_rsa_nn50: ['rsaProxy'],
     ch_vlf_pct: ['vlfPct'],
     ch_spectral_ent: ['spectralEnt'],
     ch_ari: ['recovIndex'],
