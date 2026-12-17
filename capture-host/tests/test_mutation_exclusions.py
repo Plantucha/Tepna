@@ -301,9 +301,16 @@ def test_unmeasured_rows_separates_declared_from_undeclared():
     assert rows[0]["observedAt"] == "2026-10-03T00:00:00Z"
 
 
-def test_unmeasured_rows_keeps_a_why_that_carries_no_separator():
-    rows = M.unmeasured_rows(["timeline.build no-colon-why"], {}, "t")
-    assert rows == [] or rows[0]["why"]
+def test_unmeasured_rows_drops_a_refusal_with_no_separator():
+    """`refused_key` answers "" without a `": "`, and `unmeasured_rows` FAILS CLOSED on that key: an
+    unparsed refusal is never matched against a declaration. The old test asserted `rows == [] or
+    rows[0]["why"]`, and the first disjunct always held, so it read nothing (Shrike 952 S1)."""
+    assert M.unmeasured_rows(["timeline.build no-colon-why"], {}, "t") == []
+
+
+def test_unmeasured_rows_keeps_the_whole_why_after_the_first_separator():
+    rows = M.unmeasured_rows(["timeline.build: the budget ran out: after 7200s"], {}, "t")
+    assert [r["why"] for r in rows] == ["the budget ran out: after 7200s"]
 
 
 def test_merge_keeps_the_FIRST_observation_date_and_the_NEWEST_state():
