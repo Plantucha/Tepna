@@ -497,6 +497,7 @@ class LiveStreamController:
         # the discard loop and killed the auto-start task for the rest of the night, silently.
         # Resolving at READ time is what makes the answer true whenever it is asked.
         self._session_sinks: list = []
+        self._therapy_end_sink = None  # this session's flow witness, kept for `ended_on_flow`
         self._task = None
         self._stop = None
         self._disconnect = None
@@ -507,6 +508,15 @@ class LiveStreamController:
         # connect/auth. (asyncio.Lock is loop-agnostic at construction on 3.10+, so building the controller
         # outside a running loop — as the daemon does — is fine.)
         self._lock = asyncio.Lock()
+
+    @property
+    def ended_on_flow(self) -> bool | None:
+        """Did the therapy-end sink end the latest session? None when no sink was armed for it.
+
+        False on a session that is over means that something else ended it: the stop button, a link
+        drop or a pump error. Auto-start reads this to tell a drop from the end of the night."""
+        snk = self._therapy_end_sink
+        return None if snk is None else bool(snk.fired)
 
     @property
     def last_sink_paths(self) -> list:
@@ -641,12 +651,14 @@ class LiveStreamController:
         # which the pump below has not produced), so asking now is exactly how the old snapshot came
         # back `[None]`.
         self._session_sinks = _sinks
+        self._therapy_end_sink = None
         # ACTING (therapy-end auto-stop). LAST in the list on purpose: the sinks ahead of it persist this
         # batch BEFORE it can set `should_stop`, so the batch that triggers the stop is still written. It
         # sets the SAME cooperative event the monitor's stop button uses, so the pump drains and every
         # sink closes normally — the EDF is finalized, never truncated. None ⇒ acting OFF, prior behaviour.
         if self._therapy_end_factory is not None:
-            _sinks.append(self._therapy_end_factory(self._stop))
+            self._therapy_end_sink = self._therapy_end_factory(self._stop)
+            _sinks.append(self._therapy_end_sink)
         if _sinks:
             kw["extra_sinks"] = _sinks
         if self._acq_evidence_out is not None:

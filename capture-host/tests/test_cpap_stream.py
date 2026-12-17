@@ -2351,6 +2351,43 @@ async def _idle_pump_sinks(bus, write, recv_frame, pk, cid, *, channels=None, sh
     return 0
 
 
+def test_ended_on_flow_tells_the_flow_hold_from_every_other_end():
+    """Auto-start restarts a stream that the flow hold did not end, so this answer must be per session.
+
+    The second session is the trap: a flag kept from the first one would call its link drop a normal end."""
+
+    async def go():
+        seen, quiet = [], [True, False]
+
+        async def pump(bus, write, recv_frame, pk, cid, *, channels=None, extra_sinks=None, should_stop=None):
+            if quiet.pop(0):
+                extra_sinks[-1].fired = True
+            return 0
+
+        c = CS.LiveStreamController(
+            _ControllerBus(),
+            _connector()[0],
+            _creds,
+            _idle_devices,
+            pump=pump,
+            therapy_end_factory=lambda stop: CS.TherapyEndSink(stop),
+        )
+        seen.append(c.ended_on_flow)
+        for _ in range(2):
+            await c.op("start")
+            await asyncio.sleep(0.01)
+            assert not c._running()
+            seen.append(c.ended_on_flow)
+        c._therapy_end_factory = None
+        c._pump = _idle_pump_sinks
+        await c.op("start")
+        seen.append(c.ended_on_flow)
+        await c.op("stop")
+        return seen
+
+    assert _run(go()) == [None, True, False, None], "before a session · flow hold · drop · no sink armed"
+
+
 # ── last_sink_paths against the REAL sinks (the seam every prior test stubbed) ───────────────────────
 # The eager-start bar says a discarded false start leaves no orphan. Its only test drove
 # `_cpap_autostart_loop` with `get_last_paths=lambda: ["/x/raw.jsonl", "/x/night.edf"]` — literal

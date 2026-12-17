@@ -135,6 +135,7 @@ def _loop(
     unlinked=None,
     unlink_fn=None,
     notify=None,
+    ended_on_flow=None,
 ):
     """Drive `_cpap_autostart_loop` for len(therapy_seq) cycles with a fake clock and op.
 
@@ -181,6 +182,7 @@ def _loop(
             hold_s=120.0,
             max_attempts=3,
             get_last_paths=lambda: list(paths or []),
+            get_ended_on_flow=ended_on_flow,
             poll_s=30.0,
             sleep=sleep,
             now_ms=lambda: t["ms"],
@@ -323,6 +325,76 @@ def test_a_LONG_session_states_hours_and_zero_padded_minutes(tmp_path):
     )
     assert len(sent) == 1
     assert sent[0][1].startswith("CPAP streamed for 1 h 15 min and stopped at 00:26."), sent
+
+
+# ── a link drop is not the end of the night ────────────────────────────────────────────────────
+
+# The stream starts at 23:10:30 and the link drops 270 s later, at 23:15:00.
+_DROP = [False] + [True] * 8 + [False]
+
+
+def test_a_DROPPED_stream_starts_again_and_the_night_gets_ONE_alert_at_its_real_end(tmp_path, caplog):
+    """2026-12-13: the link dropped after 1480 s of normal breathing. The loop called it the end of the
+    night, sent the alert and never started again, with therapy running for another 5 h 25 min."""
+    _in_therapy(tmp_path)
+    sent, ends = [], [False, True]
+    with caplog.at_level("INFO"):
+        calls = _loop(
+            tmp_path,
+            # 23:10:30 start · 23:15 drop · 23:16 restart · 23:20:30 the flow hold ends the stream ·
+            # 23:22:30 the detector reads Standby, which must not send the alert a second time
+            [True] * 24 + [False] * 3,
+            [{"ok": True}, {"ok": True}],
+            running_seq=_DROP + [False, False] + [True] * 8 + [False],
+            notify=_recorder(sent),
+            ended_on_flow=lambda: ends.pop(0),
+        )
+    assert calls == ["start", "start"], "one restart, and none after the flow hold ended the stream"
+    assert ends == [], "each ended stream was judged once, on its own witness"
+    assert [m for _t, m in sent] == [
+        "CPAP streamed for 0 h 10 min and stopped at 23:20. The live record on the box runs up to that minute."
+    ]
+    assert sum("the link DROPPED mid-therapy" in r.getMessage() for r in caplog.records) == 1
+
+
+def test_a_drop_that_therapy_does_not_outlive_sends_the_alert_with_the_DROP_time(tmp_path):
+    """The link can go down with the machine. Then there is no restart, and the night did end."""
+    _in_therapy(tmp_path)
+    sent = []
+    calls = _loop(
+        tmp_path,
+        [True] * 10 + [False] * 6,
+        [{"ok": True}],
+        running_seq=_DROP,
+        notify=_recorder(sent),
+        ended_on_flow=lambda: False,
+    )
+    assert calls == ["start"]
+    assert [m for _t, m in sent] == [
+        "CPAP streamed for 0 h 04 min and stopped at 23:15. The live record on the box runs up to that minute."
+    ]
+
+
+def test_a_drop_alone_sends_nothing_and_its_record_names_it(tmp_path):
+    _in_therapy(tmp_path)
+    sent = []
+    _loop(
+        tmp_path,
+        [True] * 10,
+        [{"ok": True}],
+        running_seq=_DROP,
+        notify=_recorder(sent),
+        ended_on_flow=lambda: False,
+    )
+    assert sent == []
+    rec = json.loads(open(capture._cpap_autostart_path(str(tmp_path))).read())
+    assert rec == {
+        "session_ms": float(T0),
+        "manual_stop": False,
+        "attempts": 0,
+        "last_error": "link dropped mid-therapy",
+        "last_attempt_ms": T0 + 30 * 30_000,
+    }
 
 
 def test_a_FALSE_START_sends_no_night_ended_alert(tmp_path):
@@ -489,6 +561,19 @@ def test_arming_wires_the_daemon_notifier_into_the_loop(tmp_path, monkeypatch):
     cfg = {"cpap": {"ble_stream": {"auto_start": {"enabled": True}}}}
     capture._maybe_start_cpap_autostart(cfg, str(tmp_path), _Ctl(), [], create_task=lambda c: "TASK")
     assert seen["notify"] is capture._cpap_notify
+    assert seen["get_ended_on_flow"]() is None, "a controller with no witness claims nothing"
+
+
+def test_arming_reads_the_flow_witness_of_the_controller_at_call_time(tmp_path, monkeypatch):
+    seen = {}
+    monkeypatch.setattr(capture, "_cpap_autostart_loop", lambda **kw: seen.update(kw))
+    monkeypatch.setattr(capture, "keep_running", lambda make_coro, label, *a, **k: make_coro())
+    ctl = _Ctl()
+    cfg = {"cpap": {"ble_stream": {"auto_start": {"enabled": True}}}}
+    capture._maybe_start_cpap_autostart(cfg, str(tmp_path), ctl, [], create_task=lambda c: "TASK")
+    for v in (False, True):
+        ctl.ended_on_flow = v
+        assert seen["get_ended_on_flow"]() is v
 
 
 # ── the watchdog tells a failed automation from a missed click ─────────────────────────────────
