@@ -393,11 +393,12 @@ export function proveTask(task, { keep } = {}) {
 /* THE ORACLE'S OWN IDENTITY, read from the functions that decide a proof rather than from the file.
    A comment elsewhere in this tool must not discard 145 cached proofs, and `Function.prototype
    .toString` reads the closure itself, so no module-scope self-read joins the flag-exit census
-   (`tools/flag-exit-scan.mjs`). A change inside any of these five functions moves the id, which is
-   the case `--reprove` exists for. */
+   (`tools/flag-exit-scan.mjs`). A change inside any of these six functions moves the id, which is
+   the case `--reprove` exists for. `summaryCounts` is one of them: `proveTask` refuses a run that
+   executed nothing on its counts, so a change there changes which proofs stand (report 897 F1). */
 export function oracleId() {
   return createHash('sha256')
-    .update([extract, runPytest, failingIds, failToPass, proveTask].map((f) => String(f)).join('\n'))
+    .update([extract, runPytest, failingIds, failToPass, summaryCounts, proveTask].map((f) => String(f)).join('\n'))
     .digest('hex')
     .slice(0, 12);
 }
@@ -584,7 +585,9 @@ export function verdictFor(set, commit, oid = oracleId()) {
   if (n('earlier-commit')) parts.push(n('earlier-commit') + ' proven at an earlier commit');
   return Verdict.make({
     gate: 'defect-bench-build',
-    status: unproven > 0 ? 'FAIL' : unvouched > 0 || pending > 0 ? 'SHORTFALL' : set.tasks.length ? 'PASS' : 'UNDERPOWERED',
+    /* NO TASK GRADES NOTHING, whatever waits for the sweep. A pending arm ahead of this one read an
+       empty set as SHORTFALL, which exits 0 (report 897 S3). */
+    status: unproven > 0 ? 'FAIL' : !set.tasks.length ? 'UNDERPOWERED' : unvouched > 0 || pending > 0 ? 'SHORTFALL' : 'PASS',
     population: { checked: set.tasks.length, eligible: set.population.closedRows, excluded: set.excluded.length },
     criterion: { name: 'included_tasks_whose_proof_this_run_cannot_vouch_for', threshold: 0, unit: 'tasks', direction: 'lte' },
     result: {
@@ -605,11 +608,11 @@ export function verdictFor(set, commit, oid = oracleId()) {
     reason:
       unproven > 0
         ? unproven + ' included task(s) carry no proof'
-        : unvouched > 0 || pending > 0
-          ? [parts.length ? 'of ' + set.tasks.length + ' included task(s), ' + parts.join(', ') : null, pending ? pending + ' candidate(s) await the proof sweep' : null].filter(Boolean).join('; ')
-          : set.tasks.length
-            ? null
-            : 'no task proved a fail-then-pass pair',
+        : !set.tasks.length
+          ? ['no task proved a fail-then-pass pair', pending ? pending + ' candidate(s) await the proof sweep' : null].filter(Boolean).join('; ')
+          : unvouched > 0 || pending > 0
+            ? [parts.length ? 'of ' + set.tasks.length + ' included task(s), ' + parts.join(', ') : null, pending ? pending + ' candidate(s) await the proof sweep' : null].filter(Boolean).join('; ')
+            : null,
     producedBy: { tool: 'tools/defect-bench.mjs', commit: commit ? String(commit).slice(0, 12) : null }
   });
 }
@@ -740,6 +743,14 @@ if (DIRECT && has('--selftest')) {
   const mk = (tasks, excluded, closed) => verdictFor({ tasks, excluded, population: { closedRows: closed, candidates: tasks.length + excluded.length } }, 'abcdef123456', OID);
   const vouched = { ok: true, provenCommit: 'abcdef123456', oracleId: OID };
   ck('a whole set PASSes', mk([{ half: 'dev', proof: vouched }], [], 1).status, 'PASS');
+  /* AN EMPTY GRADED SET IS UNDERPOWERED, also while candidates wait for the proof sweep (897 S3). */
+  const emptyPending = mk([], [{ reason: 'unproven' }, { reason: 'unproven' }], 2);
+  ck('no task and two pending proofs is UNDERPOWERED, not SHORTFALL', [emptyPending.status, exitFor(emptyPending.status, { failOn: ['UNDERPOWERED'] })], ['UNDERPOWERED', 1]);
+  ck('…and the reason names both the empty set and the pending proofs', emptyPending.reason, 'no task proved a fail-then-pass pair; 2 candidate(s) await the proof sweep');
+  ck('no task and nothing pending is UNDERPOWERED', mk([], [], 0).status, 'UNDERPOWERED');
+  ck('one vouched task and one pending proof is still SHORTFALL', mk([{ half: 'dev', proof: vouched }], [{ reason: 'unproven' }], 2).status, 'SHORTFALL');
+  /* THE ORACLE ID READS THE SUMMARY COUNTER that decides an examined-nothing run (897 F1). */
+  ck('the oracle id hashes summaryCounts', /\bsummaryCounts\b/.test(String(oracleId)), true);
 
   /* A PASS MUST SAY WHICH CODE PROVED WHAT. Each of the three reusable proofs below is a `true`
      another invocation recorded, and main counted all three as caught (report 469.1). */
