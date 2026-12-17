@@ -273,6 +273,36 @@ export function consumerCensus(confirmed) {
  *    is stored. A seed that matches no finding is a REFUSAL, not a silent no-op. ─────────────────── */
 export const SEEDS = [
   {
+    at: 'sensor-trio-worker.js:466',
+    state: 'fixed',
+    note: 'ppiHrMap finds the interval and the blocker column by header name. It drops and counts a row whose flag is not a number, and a file with no blocker column gives no corner with a reason. Legs: tests/dex-tests.js group trio worker — an unreadable blocker flag (2026-12-17, Heron)'
+  },
+  {
+    at: 'sensor-trio-worker.js:520',
+    state: 'fixed',
+    note: 'ppgHrMap returns null and names the measured rate when the stamps give a rate outside 10 to 1000 Hz. Legs: tests/dex-tests.js group trio worker — an unreadable blocker flag (2026-12-17, Heron)'
+  },
+  {
+    at: 'sensor-trio-worker.js:985',
+    state: 'fixed',
+    note: 'confAt gives null for a second that a present confidence map does not hold. The weight of 1 stays only for an optical corner with no map at all. Legs: tests/dex-tests.js group trio worker — an unreadable blocker flag (2026-12-17, Heron)'
+  },
+  {
+    at: 'integrator-longitudinal.js:205',
+    state: 'fixed',
+    note: 'an envelope that named no unit got the empty string, which is the declared unit of a dimensionless metric. _unitOf answers null, and the trend cell says the unit is not declared. Plant: the _unitOf and _unitText legs of tests/dex-tests.js.'
+  },
+  {
+    at: 'overdex-app.js:152',
+    state: 'fixed',
+    note: "an unmapped signal type named PulseDex, so a bed heart-rate file and a sleep-stage file both read as PulseDex input while no node computes either one. nodeForSignal answers null, and the manifest says no node computes this signal. Plant: tests/dex-tests.js group 'OverDex names no node for a signal none reads, and an unread seal is not a refused one'."
+  },
+  {
+    at: 'overdex-app.js:196',
+    state: 'fixed',
+    note: 'a failed read of a sealed file became an empty array, and the header check then FAILED the file as not a tepna seal. The outcome is NOT_RUN with the kind seal:unread, and the board says not read. Plant: the same group.'
+  },
+  {
     at: 'resp-acc-analysis.js:785',
     state: 'fixed',
     note: "agreementSensitivity published slope 0 where proportionalBias had refused the fit, so a cap row of two pairs or of one magnitude read as no proportional bias. The slope is null there, and sensitivityCaption prints not identifiable. Plant: tests/dex-tests.js group 'resp-acc proportional bias — the tilt the flat limits hid'."
@@ -329,8 +359,8 @@ export const SEEDS = [
   },
   {
     at: 'capture-host/o2ring.py:335',
-    state: 'open',
-    note: 'NOT changed: a keyed-session reply whose length is not AES-shaped may be genuine plaintext for some ops, which only hardware can show (Kestrel, 2026-10-04: hardware-only)'
+    state: 'fixed',
+    note: 'a keyed-session reply whose length AES cannot produce is withheld like any failed decrypt, and the pull refuses. No hardware was needed: the SDK decrypts every reply in a keyed session (O2RING-USB-PROTOCOL-2026-08-30 brief). Plant: test_pull_session_REFUSES_a_chunk_whose_length_AES_cannot_produce (2026-12-16, Heron)'
   },
   {
     at: 'capture-host/polar_psftp.py:736',
