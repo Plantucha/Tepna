@@ -19125,6 +19125,20 @@
         T.ok('L1 · …and writes no "consistent direction" sentence', !/consistent direction/.test(undeclared));
         T.ok('declared directions still read as before', /consistent direction/.test(IL._corCard({ r: 0.7, aNode: 'A', bNode: 'B', aLabel: 'a', bLabel: 'b', aGood: 'up', bGood: 'up' })));
       }
+      /* ∅ An undeclared unit is null and the trend cell says so; '' stays a declared dimensionless unit. */
+      T.ok('IntegratorLong exposes _unitOf and _unitText', !!(IL && typeof IL._unitOf === 'function' && typeof IL._unitText === 'function'), 'the unit legs below are unread');
+      if (IL && typeof IL._unitOf === 'function' && typeof IL._unitText === 'function') {
+        T.eq('∅ _unitOf · an envelope that names no unit gives null, not ""', IL._unitOf({ label: 'x' }), null);
+        T.eq('∅ _unitOf · a null unit is also undeclared', IL._unitOf({ unit: null }), null);
+        T.eq('_unitOf · a declared dimensionless metric keeps ""', IL._unitOf({ unit: '' }), '');
+        T.eq('_unitOf · a declared unit is kept', IL._unitOf({ unit: 'ms' }), 'ms');
+        T.eq('∅ _defOf · an unknown metric has no unit either', IL._defOf('Nope', 'x').unit, null);
+        T.eq('∅ _unitText · the cell says the unit is not declared', IL._unitText({ unit: null }), ' (unit not declared)');
+        T.eq('_unitText · a dimensionless metric prints a bare number', IL._unitText({ unit: '' }), '');
+        T.eq('_unitText · a unit follows its number, escaped', IL._unitText({ unit: '<h' }), ' &lt;h');
+        var ilSrc = (env.sources || {})['integrator-longitudinal.js'] || '';
+        T.ok('ingest and the trend cell both use the helpers', /unit: _unitOf\(m\)/.test(ilSrc) && /toFixed\(2\) \+\s*_unitText\(def\)/.test(ilSrc), 'a site still holds the empty default');
+      }
       /* §∅ A CAPPED AXIS SAYS SO. The coverage strip kept the last 60 dates and dropped the rest with
          no word, while the store bar above it counted every stored date, so 90 stored dates drew 60
          columns and no reader could reconcile the two numbers. The cap now states itself. */
@@ -54846,7 +54860,11 @@
       /* sensor-trio-worker.js 43 -> 44 on 2026-11-29 (owner ruling: one N-corner hat over every corner
          the night carries). `four` became `nhat`, and the payload gains `corners`, `absent`, `dropped`,
          `gates`, `pairR` and `estimator`, which the page reads in its helpers. Surfaced on purpose. */
-      var UNDECIDED_EXPECTED = { 'pat-feasibility-worker.js': 28, 'sensor-trio-worker.js': 44, 'qrs-equiv-worker.js': 2, 'qrs-yield-worker.js': 1 };
+      /* sensor-trio-worker.js 44 -> 46 on 2026-12-17 (five absence-survey rows): the payload gains
+         `sourceRefused`, the Verity sources that refused before `source` won, and `unknownBlocker`, the device
+         intervals dropped for an unreadable blocker flag. The night page reads both in its
+         `veritySourceNote` helper. Surfaced on purpose. */
+      var UNDECIDED_EXPECTED = { 'pat-feasibility-worker.js': 28, 'sensor-trio-worker.js': 46, 'qrs-equiv-worker.js': 2, 'qrs-yield-worker.js': 1 };
       Object.keys(UNDECIDED_EXPECTED).forEach(function (w2) {
         T.eq(
           w2 + ' · helper-reached (UNDECIDABLE) key count',
@@ -54998,6 +55016,132 @@
        a delegation-parity leg asserts every page actually ROUTES through the tested module (so a future
        edit can't quietly re-inline a divergent private copy). Node-lane only — env.AnalysisStats is loaded
        by run-tests.mjs; the browser suite doesn't co-load it, so this SKIPs there (like docs/release-ledger). */
+    /* ── the trio worker's Verity sources and its per-second confidence, run for real ── */
+    group(
+      'trio worker — an unreadable blocker flag, an implausible PPG rate and an ungraded second are never read as good (§∅)',
+      'sensor-trio-worker · trio · realm · §∅ · known-answer',
+      function (T) {
+        var wsrc = (env.sources && env.sources['sensor-trio-worker.js']) || '',
+          nsrc = (env.sources && env.sources['sensor-trio-night.js']) || '';
+        T.ok('the worker and the night page are readable in this lane', !!wsrc && !!nsrc, 'worker=' + wsrc.length + 'B page=' + nsrc.length + 'B');
+        if (!wsrc || !nsrc) return;
+        var self = { postMessage: function () {} },
+          W = null,
+          evalErr = '';
+        try {
+          W = new Function('self', 'importScripts', 'XMLHttpRequest', 'performance', 'navigator', wsrc + '\n; return { ppiHrMap: ppiHrMap, ppgHrMap: ppgHrMap, confAt: confAt };')(
+            self,
+            function () {},
+            function () {},
+            {
+              now: function () {
+                return 0;
+              }
+            },
+            { hardwareConcurrency: 4 }
+          );
+        } catch (e) {
+          evalErr = e.constructor.name + ': ' + e.message;
+        }
+        T.ok('the worker SOURCE evaluates in a reconstructed realm', !evalErr, evalErr);
+        if (evalErr) return;
+
+        function stamp(ms) {
+          return new Date(Date.UTC(2026, 5, 14, 22, 0, 0) + ms).toISOString().replace('Z', '');
+        }
+        /* ── the device interval file ── */
+        var PSL = 'Phone Data RX timestamp;PP-interval [ms];error estimate [ms];blocker;contact;contact;hr [bpm]',
+          OLD = 'Phone timestamp;sensor timestamp [ns];HR [bpm];PP-interval [ms];error estimate [ms];blocker;skin contact;skin contact supported';
+        function psl(n, flag) {
+          var L = [PSL];
+          for (var i = 0; i < n; i++) L.push([stamp(i * 1000), 1000, 10, flag(i), 1, 1, 60].join(';'));
+          return L.join('\n');
+        }
+        function old(n, flag) {
+          var L = [OLD];
+          for (var i = 0; i < n; i++) L.push([stamp(i * 1000), 8e17 + i * 1e9, 60, 1000, 10, flag(i), 1, 1].join(';'));
+          return L.join('\n');
+        }
+        var zero = function () {
+          return '0';
+        };
+        var good = W.ppiHrMap(psl(40, zero));
+        T.eq('40 clear intervals give 40 seconds', good.hr && good.hr.size, 40);
+        T.eq('…at 60 bpm, with no reason and nothing dropped', [good.hr && Array.from(good.hr.values())[0], good.reason, good.unknownBlocker], [60, null, 0]);
+        var flagged = W.ppiHrMap(
+          psl(40, function (i) {
+            return i < 5 ? '1' : '0';
+          })
+        );
+        T.eq('a SET flag drops its interval and is not counted as unreadable', [flagged.hr && flagged.hr.size, flagged.unknownBlocker], [35, 0]);
+        var empties = W.ppiHrMap(
+          psl(40, function (i) {
+            return i < 5 ? '' : i < 8 ? 'n/a' : '0';
+          })
+        );
+        T.eq('an EMPTY flag and a non-number flag drop their intervals and are counted', [empties.hr && empties.hr.size, empties.unknownBlocker], [32, 8]);
+        var none = W.ppiHrMap(
+          psl(40, function () {
+            return '';
+          })
+        );
+        T.eq('a file with no readable flag gives no corner', none.hr, null);
+        T.eq('…and says why', none.reason, '0 usable device interval(s) < 30, 40 with no readable blocker flag');
+        T.eq('29 usable intervals refuse, and the reason has no flag clause', W.ppiHrMap(psl(29, zero)), { hr: null, reason: '29 usable device interval(s) < 30', unknownBlocker: 0 });
+        T.eq('30 usable intervals solve', W.ppiHrMap(psl(30, zero)).hr.size, 30);
+        var older = W.ppiHrMap(
+          old(40, function (i) {
+            return i < 4 ? '1' : '0';
+          })
+        );
+        T.eq('the earlier layout is read by its header names, not by position', [older.hr && older.hr.size, older.hr && Array.from(older.hr.values())[0], older.unknownBlocker], [36, 60, 0]);
+        T.eq('a header with no blocker column refuses by name', W.ppiHrMap(psl(40, zero).replace(';blocker;', ';spare;')), {
+          hr: null,
+          reason: 'the device interval file names no blocker column',
+          unknownBlocker: 0
+        });
+        T.eq('an empty file refuses by name', W.ppiHrMap('').reason, 'the device interval file names no interval column');
+
+        /* ── the Pan–Tompkins fallback's rate ── */
+        function ppg(stepMs, n) {
+          var L = ['Phone timestamp;sensor timestamp [ns];channel 0;channel 1;channel 2;ambient'];
+          for (var i = 0; i < n; i++) {
+            var v = Math.round(100000 + 4000 * Math.pow(Math.max(0, Math.sin((2 * Math.PI * i * stepMs) / 1000)), 3));
+            L.push([stamp(i * stepMs), Math.round(i * stepMs * 1e6), v, v, v, 0].join(';'));
+          }
+          return L.join('\n');
+        }
+        var slow = W.ppgHrMap(ppg(200, 2000));
+        T.eq('a stream stamped at 5 Hz gives no corner', slow, null);
+        T.ok('…and the reason carries the measured rate', /^the stamps give an implausible rate of 5\.0 Hz$/.test(self.__ptErr || ''), String(self.__ptErr));
+        var okMap = W.ppgHrMap(ppg(10, 12000));
+        T.ok('a 100 Hz stream still solves', !!okMap && okMap.size >= 30, okMap ? okMap.size + ' s' : 'null');
+        T.eq('…and clears the previous refusal', self.__ptErr, null);
+
+        /* ── one second's confidence ── */
+        var m = new Map([
+          [10, 0.4],
+          [11, 0],
+          [12, NaN]
+        ]);
+        T.eq('a graded second keeps its grade, and a measured 0 stays 0', [W.confAt(m, 10, 1), W.confAt(m, 11, 1)], [0.4, 0]);
+        T.eq('a second the map does not hold, or holds as a non-number, is null', [W.confAt(m, 99, 1), W.confAt(m, 12, 1)], [null, null]);
+        T.eq('only a corner with NO map takes the whole-corner answer', [W.confAt(null, 10, 1), W.confAt(null, 10, null)], [1, null]);
+        T.ok('the join uses it for every corner', /cnf\[k\]\.push\(confAt\(confMaps\[k\], ks\[i\], CONF_DEFAULT\[k\]\)\)/.test(wsrc), 'the join must not carry its own default');
+
+        /* ── the reasons reach the reader ── */
+        T.ok('the absent-corner reason carries each refusal', /'no Verity-HR' \+ \(vRefused\.length \?/.test(wsrc), 'a refused source must not read as a file that was never offered');
+        var fnSrc = (nsrc.match(/function veritySourceNote\(real\) \{[\s\S]*?\n  \}/) || [])[0] || '';
+        var note = fnSrc ? new Function(fnSrc + '\nreturn veritySourceNote;')() : null;
+        T.ok('the night page has the note', !!note, 'veritySourceNote not found');
+        if (note) {
+          T.eq('a clean night adds no note', [note({ sourceRefused: [], unknownBlocker: 0 }), note({ sourceRefused: null, unknownBlocker: null })], ['', '']);
+          T.eq('a refusal and a drop count both print', note({ sourceRefused: ['a', 'b'], unknownBlocker: 7 }), ' · refused first: a; b · 7 device interval(s) dropped, blocker flag not readable');
+        }
+        T.ok('the source line uses it', /veritySourceNote\(real\) \+/.test(nsrc), 'the note must reach the page');
+      }
+    );
+
     /* ════ PAT worker — AN ABSENT QUANTITY SAYS WHY, AND SAYS IT ONCE ════════════════════════════
        Three PAT quantities left `coupledPAT` / `packCp` as a bare `NaN` whenever they could not be
        measured: the beat-to-beat residual IQR, the drift range, and the drift rate. `JSON.stringify`
@@ -169989,6 +170133,151 @@
         });
         var im = g.indexOf('the selection held no file this page reads');
         T.ok('…and the pill states what the pick held', im > iGuard && im < iRet, 'at ' + im);
+      }
+    });
+
+    /* ══ ∅ A SIGNAL NO NODE READS, AND A SEAL THE BROWSER COULD NOT READ (2026-12-17) ════════════
+       The manifest named PulseDex for every signal outside its own map, so a bed heart-rate file and a
+       sleep-stage file both read "→ PulseDex" while `SignalOrchestrate.canEmit` was false for them.
+       A failed read of a .tepna file became an EMPTY array, and the header check then FAILED the file
+       as "not a tepna seal". No byte of it had been read. ══════════════════════════════════════════ */
+    group('OverDex names no node for a signal none reads, and an unread seal is not a refused one', 'overdex-app · absence · §∅', function (T) {
+      var src = env.sources || {};
+      var oa = src['overdex-app.js'] || '';
+      T.ok('sources carry overdex-app.js', oa.length > 0, 'a missing source makes every leg below vacuous');
+      if (!oa) return;
+
+      /* 1 · the map answers null outside itself, and it covers every signal that has a compute host. */
+      var map = oa.match(/var NODE_FOR_SIGNAL = \{[^}]*\};/);
+      var nf = oa.match(/ {2}function nodeForSignal\(signalType\) \{[\s\S]*?\n {2}\}/);
+      var nl = oa.match(/ {2}function nodeLabel\(node\) \{[\s\S]*?\n {2}\}/);
+      T.ok('the map and its two readers are extractable', !!(map && nf && nl), 'every leg below is unread');
+      if (map && nf && nl) {
+        var fns = new Function('esc', map[0] + '\n' + nf[0] + '\n' + nl[0] + '\nreturn { map: NODE_FOR_SIGNAL, node: nodeForSignal, label: nodeLabel };')(function (x) {
+          return String(x).replace(/</g, '&lt;');
+        });
+        T.eq('a bed heart-rate file has no node', fns.node('hr'), null);
+        T.eq('a sleep-stage file has no node', fns.node('sleepstage'), null);
+        T.eq('an absent signal type has no node', fns.node(undefined), null);
+        T.eq('a name on Object.prototype is not a node', fns.node('constructor'), null);
+        T.eq('a mapped signal keeps its node', fns.node('spo2'), 'OxyDex');
+        T.eq('an RR file is still PulseDex by declaration', fns.node('rr'), 'PulseDex');
+        T.eq('a node prints as the target of the arrow', fns.label('OxyDex'), '→ <b>OxyDex</b>');
+        T.ok('no node prints words and no arrow', /no node computes this signal/.test(fns.label(null)) && fns.label(null).indexOf('→') < 0, fns.label(null));
+        T.ok('the label escapes the name', fns.label('<x').indexOf('<x') < 0, fns.label('<x'));
+        var so = src['signal-orchestrate.js'] || '';
+        var hosts = so.match(/var _HOSTS = \{([^}]*)\};/);
+        T.ok('the compute hosts are readable', !!hosts, 'the parity leg is unread');
+        if (hosts) {
+          var types = hosts[1].split(',').map(function (kv) {
+            return kv.split(':')[0].trim();
+          });
+          T.ok('at least eight hosts are named', types.length >= 8, types.join(' '));
+          T.eq(
+            'every signal with a compute host has a node name',
+            types
+              .filter(function (t) {
+                return !fns.node(t);
+              })
+              .join(' '),
+            ''
+          );
+          T.eq(
+            'no node name lacks a compute host',
+            Object.keys(fns.map)
+              .filter(function (t) {
+                return types.indexOf(t) < 0;
+              })
+              .join(' '),
+            ''
+          );
+        }
+      }
+      T.ok('the route reads the helper and the manifest reads the label', /node: nodeForSignal\(r\.best\.signalType\)/.test(oa) && /nodeLabel\(it\.node\)/.test(oa), 'a site still holds the default');
+
+      /* 2 · openSeal over a read that gave nothing. `then` is synchronous here, because the harness
+         discards a returned promise. */
+      var os = oa.match(/ {2}function openSeal\(file\) \{[\s\S]*?\n {2}\}/);
+      var st = oa.match(/ {2}function sealText\(outcome, badge\) \{[\s\S]*?\n {2}\}/);
+      T.ok('openSeal and sealText are extractable', !!(os && st), 'the unread-seal path is unread');
+      if (os && st) {
+        var now = function (v) {
+          return {
+            then: function (f) {
+              try {
+                var r = f(v);
+                return r && r.then ? r : now(r);
+              } catch (e) {
+                return failed(e);
+              }
+            },
+            catch: function () {
+              return this;
+            }
+          };
+        };
+        var failed = function (e) {
+          return {
+            then: function () {
+              return this;
+            },
+            catch: function (f) {
+              return now(f(e));
+            }
+          };
+        };
+        var legacy = { cls: 'seal-unknown', text: 'unsealed folder — provenance unknown' };
+        var open = function (buf) {
+          var seen = { header: 0, seals: [] };
+          var NS = {
+            readHeader: function () {
+              seen.header++;
+              throw { refused: true, kind: 'magic', detail: 'not a tepna seal' };
+            },
+            verdict: function (o) {
+              return { status: o.status };
+            },
+            badge: function () {
+              return legacy;
+            }
+          };
+          var run = new Function('window', 'WALK', 'SEALS', 'readBuffer', 'Promise', os[0] + '\n' + st[0] + '\nreturn { openSeal: openSeal, sealText: sealText };')(
+            { NightSeal: NS },
+            {
+              relOf: function (f) {
+                return f.name;
+              }
+            },
+            seen.seals,
+            function () {
+              return now(buf);
+            },
+            { resolve: now }
+          );
+          run.openSeal({ name: 'night.tepna' }).then(function (r) {
+            seen.res = r;
+          });
+          seen.text = seen.res && run.sealText(seen.res.outcome, seen.res.outcome.badge);
+          return seen;
+        };
+        var un = open(null);
+        T.ok('the unread seal resolves', !!un.res, 'openSeal never settled');
+        if (un.res) {
+          T.eq('🔴 a seal the browser could not read was NOT judged', un.res.outcome.status, 'NOT_RUN');
+          T.eq('…its kind says unread', un.res.outcome.kind, 'seal:unread');
+          T.eq('…the header check never saw it', un.header, 0);
+          T.eq('…it yields no file', un.res.files.length, 0);
+          T.eq('…it is still listed, with its verdict', un.seals.length + ' ' + (un.res.outcome.verdict || {}).status, '1 NOT_RUN');
+          T.ok('…the board says not read, not "unsealed folder"', /not read/.test(un.text.text) && !/unsealed/.test(un.text.text), un.text.text);
+        }
+        var bad = open(new ArrayBuffer(4));
+        T.ok('the refused seal resolves', !!bad.res, 'openSeal never settled');
+        if (bad.res) {
+          T.eq('four bytes that are not a seal are still a FAIL', bad.res.outcome.status + ' ' + bad.res.outcome.kind, 'FAIL magic');
+          T.eq('…and the header check saw them', bad.header, 1);
+        }
+        var none = open(new ArrayBuffer(0));
+        T.eq('an EMPTY file was read, and it is refused as such', none.res && none.res.outcome.status, 'FAIL');
       }
     });
 
