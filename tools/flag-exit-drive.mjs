@@ -51,8 +51,11 @@
  * prints `⏱ UNEXAMINED <tool>` and the gate exits 2 — it could not look — where exit 1 means it
  * looked and a drive failed.
  *
- * WHAT THIS DOES NOT CLAIM. The population is the 11 census tools that no test spawned on 2026-10-30,
- * and the other census tools stay out of scope here. `verify:flag-exit` holds the growth ratchet at
+ * WHAT THIS DOES NOT CLAIM. The population is 10 of the 11 census tools that no test spawned on
+ * 2026-10-30. `witness-baseline` left the census on 2026-12-17: its file read moved into a function, and
+ * its own self-test now spawns the real run, on a good, a partial and an unreadable state directory.
+ * `cgm-variability-check` joined it later and has its own recipe, so 11 tools are driven.
+ * The other census tools stay out of scope here. `verify:flag-exit` holds the growth ratchet at
  * zero, so a tool joining the census reds there rather than slipping past this driver unnoticed.
  *
  * USAGE
@@ -105,17 +108,6 @@ export function plantAcc(path, shiftMs) {
 function plantDir(dir, name) {
   const p = join(dir, name);
   mkdirSync(p, { recursive: true });
-  return p;
-}
-
-/** A one-file mutation-sweep state dir, which is what a directory-reader in that lane scans. The
-    survivor shape is the one `probesFrom` lifts a condition pair out of, so the drive plants state
-    rather than borrowing the shared lane's, whose contents move between sweeps. */
-export function plantSweepState(dir, name) {
-  const p = join(dir, name);
-  mkdirSync(p, { recursive: true });
-  const survivors = [{ line: 3, op: 'cmp', before: '  if (h < 0) return null;', after: '  if (h <= 0) return null;' }];
-  writeFileSync(join(p, 'planted.json'), `${JSON.stringify({ file: 'planted.js', survivors })}\n`);
   return p;
 }
 
@@ -229,16 +221,6 @@ export const RECIPES = [
     code: 0,
     marker: 'level vs variance, by daypart',
     enters: null
-  },
-  {
-    tool: 'tools/witness-baseline.mjs',
-    why: 'the risk is the probe loop over the state files; the whole set is 1939 probes at 73 ms each, measured 2026-10-30, so only a declared budget finishes inside the child cap',
-    plant: (d) => ({ dir: plantSweepState(d, 'sweeps') }),
-    argv: (_d, p) => ['--state-dir', p.dir, '--max-probes', '1'],
-    code: 0,
-    marker: 'probes considered',
-    enters: (argv) => !argv.includes('--selftest'),
-    entersWhy: 'the risk sits in the main block, which the absence of `--selftest` opens; `--max-probes` then bounds the loop inside it'
   },
   {
     tool: 'tools/survivor-witness.mjs',
