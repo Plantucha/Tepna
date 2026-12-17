@@ -132,7 +132,7 @@ def night_key(value: str) -> str | None:
             digits = run.group(0)
             for i in range(len(digits) - 7):
                 ymd = digits[i : i + 8]
-                y, m, d = int(ymd[:4]), int(ymd[4:6]), int(ymd[6:8])
+                y, m, d = int(ymd[:4]), int(ymd[4:6]), int(ymd[6:])
                 if 2000 <= y <= 2100 and _is_calendar_day(y, m, d):
                     return ymd
     return None

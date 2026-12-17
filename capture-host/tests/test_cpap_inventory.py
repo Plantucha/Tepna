@@ -295,6 +295,12 @@ def test_M9_F16_the_calendar_bounds_are_inclusive_at_both_ends():
         assert ci.night_key(bad) is None
 
 
+def test_night_key_reads_a_whole_date_run_before_it_strips_separators():
+    """The raw text goes first. To strip first merges the dashed date into a run, and its night wins."""
+    assert ci.night_key("2026-08-26_20260827") == "20260827"
+    assert ci.night_key("2026-08-26 20260827") == "20260827"
+
+
 def test_night_key_refuses_a_day_its_month_does_not_have():
     """`1 <= d <= 31` never read the month, so these came back as nights."""
     for bad in ("20260231", "20260229", "20260431", "20260631", "20260931", "20261131", "2026-02-31"):
