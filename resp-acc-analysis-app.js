@@ -656,41 +656,8 @@
         'limits form: ' + pb.bandForm,
         'a flat bias ' + neg(ba.bias) + ' with \u00b11.96 SD ' + neg(ba.upper) + ' / ' + neg(ba.lower) + ' is what this plot showed before; it is not valid under that slope'
       ];
-      if (extra && extra.sens && extra.sens.length) {
-        var s0 = extra.sens[0],
-          sN = extra.sens[extra.sens.length - 1];
-        cap.push(
-          'reference cap ' +
-            sN.cap +
-            ' br/min drops ' +
-            sN.dropped +
-            ' epoch(s) (' +
-            ((100 * sN.dropped) / (s0.n || 1)).toFixed(1) +
-            '%) and moves r ' +
-            s0.r.toFixed(3) +
-            ' \u2192 ' +
-            sN.r.toFixed(3) +
-            ', slope ' +
-            neg(s0.slope) +
-            ' \u2192 ' +
-            neg(sN.slope)
-        );
-      }
-      if (extra && extra.base) {
-        cap.push(
-          'a CONSTANT ' +
-            extra.base.constant.toFixed(1) +
-            ' br/min scores MAE ' +
-            extra.base.constMae.toFixed(2) +
-            ' vs the estimator\u2019s ' +
-            extra.base.mae.toFixed(2) +
-            ' \u2014 skill over guessing ' +
-            (100 * extra.base.skillMae).toFixed(0) +
-            '% MAE, ' +
-            (100 * extra.base.skillRmse).toFixed(0) +
-            '% RMSE'
-        );
-      }
+      if (extra && extra.sens && extra.sens.length) cap.push(A.sensitivityCaption(extra.sens));
+      if (extra && extra.base) cap.push(A.skillCaption(extra.base));
       ctx.fillStyle = FIG.ink3;
       ctx.textAlign = 'left';
       ctx.textBaseline = 'top';
