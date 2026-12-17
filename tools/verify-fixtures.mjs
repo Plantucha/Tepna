@@ -40,7 +40,12 @@
  * WHERE IT LOOKS. The corpus is 435 gitignored recordings; a worktree gets the tracked fifth and none
  * of them, so this searches $DEX_UPLOADS → the PRIMARY checkout's uploads/ → this checkout's, and
  * prints the search on refusal. docs/CORPUS-LOCATIONS.md lists the four places the data actually is.
- * ═══════════════════════════════════════════════════════════════════════════════════════════ */
+ * ═══════════════════════════════════════════════════════════════════════════════════════════
+ *
+ * THE JUDGE READING (brief WRITE-ROOT-ADOPTION-2026-11-03 §6). The run reads the ledger and the
+ * bundles of the tree it resolves, and after a green suite it stamps the ledger there. A run launched
+ * from another worktree stamped this checkout and reported the fixtures of that one as current. Both
+ * modes now refuse with exit 2. */
 import fs from 'node:fs';
 import { corpusSearch, formatCorpusSearch } from './regen-goldens-core.mjs';
 import os from 'node:os';
@@ -50,6 +55,7 @@ import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { refuseUnknownArgvOrExit, isCliEntry } from './argv-guard.mjs';
 import { exitFor } from './verdict-exit.mjs';
+import { judgeRootOrDie } from './write-root.mjs';
 
 /* REFUSE AN UNREAD TOKEN BEFORE THE EIGHT-MINUTE RUN, not after it. The whole argv surface below is
    three `process.argv.includes` lookups, so a token nobody looks up was indistinguishable from an
@@ -68,7 +74,7 @@ import { exitFor } from './verdict-exit.mjs';
 const IS_CLI = isCliEntry(import.meta.url);
 if (IS_CLI) refuseUnknownArgvOrExit(process.argv.slice(2), { boolean: ['--check', '--json', '--selftest'] }, { tool: 'tools/verify-fixtures.mjs' });
 
-const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+let REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const ManifestGate = createRequire(import.meta.url)(path.join(REPO, 'manifest-gate.js'));
 const CHECK = process.argv.includes('--check');
 const SUITE_MAX_BUFFER = 64 * 1024 * 1024;
@@ -359,7 +365,9 @@ if (process.argv.includes('--selftest') && isCliEntry(import.meta.url)) {
   const tree = fs.mkdtempSync(path.join(os.tmpdir(), 'verify-fixtures-'));
   try {
     for (const d of ['tools', 'tests', 'provenance', 'uploads']) fs.mkdirSync(path.join(tree, d));
-    for (const f of ['tools/verify-fixtures.mjs', 'tools/regen-goldens-core.mjs', 'tools/run-progress.mjs', 'tools/argv-guard.mjs', 'tools/verdict-exit.mjs', 'verdict.js', 'manifest-gate.js', 'MotionDex.html'])
+    // the judge reading asks git for the checkout, so the stand-in tree is one
+    execFileSync('git', ['init', '-q', tree]);
+    for (const f of ['tools/verify-fixtures.mjs', 'tools/regen-goldens-core.mjs', 'tools/write-root.mjs', 'tools/run-progress.mjs', 'tools/argv-guard.mjs', 'tools/verdict-exit.mjs', 'verdict.js', 'manifest-gate.js', 'MotionDex.html'])
       fs.copyFileSync(path.join(REPO, f), path.join(tree, f));
     const frag = path.join(tree, 'provenance', 'A.json');
     const runWith = (suite, fixtures) => {
@@ -414,6 +422,9 @@ if (process.argv.includes('--selftest') && isCliEntry(import.meta.url)) {
    returned. No importer exists today, which is why the hazard was latent rather than a defect
    anybody had been bitten by; `release.mjs` and `selftest-all.mjs` both SPAWN it as a CLI. */
 async function main() {
+  /* The verdict judges the checkout of the run, so a run from another checkout refuses here. */
+  REPO = judgeRootOrDie(import.meta.url);
+
   const _apps = JSON.parse(fs.readFileSync(path.join(PROV_DIR, 'index.json'), 'utf8')).apps;
   const _frags = {}; // app -> fragment object (the write target)
   const _fixtureApp = {}; // fixture name -> owning app (for targeted write-back)

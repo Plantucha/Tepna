@@ -21,7 +21,8 @@
  * default in #6366: hold the markers over AND drop every foot that touches one (`PPGDSP.gapBeats`),
  * as the node does. This census then ran over the full walk on 2026-12-01 (3,893 recordings) and
  * read FAIL: 338 of 869 judged ring recordings moved past the bar. So decision #10704 (Kestrel,
- * 2026-12-01) put the default back, and the mask is opt-in (`opts.holdGaps: true`) again. A new
+ * 2026-12-01) put the default back. Decision #14808 (Heron, 2026-12-11, #7655) made the mask the default
+ * again, on a correctness reading and not on this bar. `opts.holdGaps: false` is the opt-out now. A new
  * attempt at the default needs a new pre-statement, and this census over the full walk (never the
  * default sample of 24, which read 0 of 6) is its gate.
  *
@@ -34,8 +35,8 @@
  * two copies drifting in opposite directions, so a move measured over a copy measures a third
  * pipeline. `tools/pat-pinned-move.mjs` states that rule for the pinned-span switch; this file
  * follows it and reuses that file's `loadWorker`, so one realm list serves both censuses. The worker
- * carries the optional `opts.holdGaps` for exactly this call, and absent it every line of it runs as
- * it did.
+ * holds by default, so this file names BOTH legs: `holdGaps: false` and `holdGaps: true`. Each leg then
+ * states what it held, and a pair that does not differ is refused.
  *
  * THE POPULATION IS THE RING, AND THE DSP DECIDES THAT, NOT A FILENAME. `parsePPG` publishes `gap`
  * only for the finger layout (`ppgdex-dsp.js`, the `sent` site), because `156` is the O2Ring's marker
@@ -59,6 +60,7 @@ import { isCliEntry, refuseUnknownArgvOrExit } from './argv-guard.mjs';
 import { SAMPLE_FLOOR, displayTree, loadWorker, pairRecordings, sampleOf } from './pat-pinned-move.mjs';
 import { resolveCorpus } from './regen-goldens-core.mjs';
 import { makeVerdict, printVerdict } from './verdict-emit.mjs';
+import { exitFor } from './verdict-exit.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const TOOL = 'tools/pat-mask-census.mjs';
@@ -153,14 +155,21 @@ export function quantileOf(a, q) {
 
 /* ── one recording, both legs ────────────────────────────────────────────────────────────────── */
 export function maskOne(worker, text) {
-  /* The worker is RAW by default (decision #10704), so the held leg is asked for by name. */
-  const raw = worker.ppgFootTimes(text);
+  /* BOTH LEGS ARE ASKED FOR BY NAME. The raw leg was a bare call, and #7655 made the hold the default
+     on 2026-12-11. From then to 2026-12-17 this compared a held leg with a held leg and every ring
+     recording read "held still". */
+  const raw = worker.ppgFootTimes(text, null, { holdGaps: false });
   /* ∅ THE EXCLUSION IS READ OFF THE RECORD, never guessed from a name. `wouldHoldGapSamples` is a
       number on every finger recording, 0 included, and `null` where `parsePPG` published no mask. */
   if (raw.wouldHoldGapSamples == null) {
     return { reachable: false, reason: 'parsePPG published no gap mask, so this is not a finger layout and the hold cannot reach it' };
   }
   const held = worker.ppgFootTimes(text, null, { holdGaps: true });
+  /* Each leg must SAY which leg it is. `gapSamplesHeld` is null where the switch was off and the marked
+     count where it was on. Two legs on one side of the switch agree, and a census of them PASSes. */
+  if (raw.gapSamplesHeld != null) throw new Error(`the raw leg held ${raw.gapSamplesHeld} marked sample(s), so the two legs do not compare a hold`);
+  if (held.gapSamplesHeld !== raw.wouldHoldGapSamples)
+    throw new Error(`the held leg held ${held.gapSamplesHeld ?? 'nothing (switch off)'} of ${raw.wouldHoldGapSamples} marked sample(s), so the two legs do not compare a hold`);
   const fs = raw.fs;
   const tolSamples = (PAIR_TOL_MS / 1000) * fs;
   const { pairs, lost, gained } = pairFeet(raw.feetIdx, held.feetIdx, tolSamples);
@@ -179,7 +188,7 @@ export function maskOne(worker, text) {
      2026-12-01 printed `0 past 40 ms` on all 869 judged recordings, and row
      `2026-12-01-the-pat-marker-mask-is-opt-in-after-the-full-census-failed` quotes that 0. */
   /* ∅ The denominator is the RAW foot count, because the question is how far the published set moves
-     and the raw leg is what is published today. A share over 0 feet is `null` with a reason. */
+     and the pre-stated bar divides by the raw leg. A share over 0 feet is `null` with a reason. */
   const lostGainedPct = raw.n ? ((lost + gained) / raw.n) * 100 : null;
   const bar = barVerdict(med, iqr, lostGainedPct);
   return {
@@ -216,7 +225,9 @@ export function summarise(rows) {
       movers: null,
       moverShare: null,
       medianOfMediansMs: null,
+      medianOfMediansN: 0,
       worstLostGainedPct: null,
+      worstLostGainedN: 0,
       reason: 'no reachable recording was read, so every share would be a quotient of nothing'
     };
   }
@@ -238,7 +249,9 @@ export function summarise(rows) {
     movers,
     moverShare: judged ? movers / judged : null,
     medianOfMediansMs: medianOf(meds),
+    medianOfMediansN: meds.length, // the recordings behind the median, which can be fewer than `judged`
     worstLostGainedPct: pcts.length ? Math.max(...pcts) : null,
+    worstLostGainedN: pcts.length, // every reachable row with feet, unjudged rows included
     reason: null,
     unjudgedReason: unjudged ? `${unjudged} of ${rows.length} reachable recording(s) breached no leg the tool could evaluate, and at least one leg carried no value` : null
   };
@@ -276,7 +289,7 @@ export function buildVerdict({ rows, refused, unreachable, eligible, scanned, tr
     status = 'PASS';
   } else {
     status = 'FAIL';
-    reason = `${sum.movers} of ${judged} recording(s) move past the bar Wren pre-stated on 2026-09-26, so the mask would move a published foot set past that bar and it stays opt-in (decision #10704)`;
+    reason = `${sum.movers} of ${judged} recording(s) move past the bar Wren pre-stated on 2026-09-26, so the mask moves a foot set past that bar. It is the default since decision #14808, which did not rest on this bar`;
   }
   return makeVerdict({
     tool: TOOL,
@@ -301,7 +314,9 @@ export function buildVerdict({ rows, refused, unreachable, eligible, scanned, tr
             moverShare: sum.moverShare,
             unjudged,
             medianOfMediansMs: sum.medianOfMediansMs,
+            medianOfMediansN: sum.medianOfMediansN,
             worstLostGainedPct: sum.worstLostGainedPct,
+            worstLostGainedN: sum.worstLostGainedN,
             barMedianMs: BAR_MEDIAN_MS,
             barIqrMs: BAR_IQR_MS,
             barLostGainedPct: BAR_LOST_GAINED_PCT,
@@ -425,6 +440,12 @@ export async function selftest() {
     /no mover share/.test(summaryLine({ reachable: 0, sampled: 24, walked: 311, tree: 'uploads/', unreachable: 24, refused: 0, unjudged: 0, movers: null, judged: 0 }))
   );
 
+  const sPart = summarise([
+    { movesBar: false, shiftMedianMs: 1, lostGainedPct: 0.5 },
+    { movesBar: null, shiftMedianMs: null, lostGainedPct: 0.8 },
+    { movesBar: null, shiftMedianMs: null, lostGainedPct: null }
+  ]);
+  ok('each headline figure carries the count of recordings behind it', sPart.medianOfMediansN === 1 && sPart.worstLostGainedN === 2 && sPart.worstLostGainedPct === 0.8);
   const sEmpty = summarise([]);
   ok('∅ a summary over no recording reports null shares and a reason, never 0', sEmpty.movers === null && sEmpty.moverShare === null && /quotient of nothing/.test(sEmpty.reason));
 
@@ -510,6 +531,18 @@ export async function selftest() {
 
     /* ∅ CONTROL · A FINGER RECORD WITH NO MARKER IS REACHABLE WITH A MEASURED ZERO, which is not the
        same fact as a layout the mask never covered. Both read 0 movement; only one was looked at. */
+    /* Report 486 · a hold switch the worker ignores is refused, not read as a recording that held still. */
+    const refusalOf = (holdGaps) => {
+      try {
+        maskOne({ ppgFootTimes: (t) => worker.ppgFootTimes(t, null, { holdGaps }) }, marked);
+        return null;
+      } catch (e) {
+        return e.message;
+      }
+    };
+    ok('a raw leg that held the markers refuses the recording by name', /the raw leg held \d+ marked/.test(refusalOf(true) || ''));
+    ok('the hold moves the planted record, so the two legs differ', row != null && row.moves === true);
+    ok('a held leg that held nothing refuses the recording by name', /switch off/.test(refusalOf(false) || ''));
     const clean = maskOne(worker, syntheticFingerPpg({ markerEvery: 0 }));
     ok('a finger record carrying no marker is REACHABLE with a measured zero', clean.reachable === true && clean.gapSamples === 0);
     ok('and holding nothing moves no foot', clean.feetRaw === clean.feetHeld && clean.lost === 0 && clean.gained === 0);
@@ -629,7 +662,7 @@ async function main() {
     })
   );
   printVerdict(verdict, { json: has('--json') });
-  process.exit(verdict.status === 'FAIL' ? 1 : verdict.status === 'NOT_RUN' ? 2 : 0);
+  process.exit(exitFor(verdict.status, { couldNotLook: true }));
 }
 
 if (isCliEntry(import.meta.url)) await main();

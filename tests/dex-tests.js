@@ -24095,6 +24095,13 @@
         T.skip('env.PPGUI.lineChart available', 'render module not co-loaded in this runner');
         return;
       }
+      /* BDG-3 (2307 A1). The rise label read the field with no guard, so an absent rise time drew "rise nullms". */
+      var pulse = [0, 0.4, 1, 0.6, 0.3, 0.1, 0];
+      var riseOf = function (ms) {
+        return U.medianPulseChart({ beat: pulse }, { beat: pulse, marks: { footI: 0, sysI: 2 }, riseTimeMs: ms });
+      };
+      T.ok('BDG-3 · an absent rise time draws a dash, never "nullms"', /rise —<\/text>/.test(riseOf(null)) && !/null/.test(riseOf(null)), riseOf(null).slice(-600));
+      T.ok('BDG-3 · CONTROL · a measured rise time still prints in ms', /rise 180ms<\/text>/.test(riseOf(180)), riseOf(180).slice(-600));
       var cnt = function (s, re) {
         return (String(s).match(re) || []).length;
       };
@@ -35070,6 +35077,203 @@
        only `refusals.push` in the file is the one inside it. Verified by mutation, not assumed —
        deleting the `!nightSaidSomething` block reds assertion 2; re-introducing a bare
        `refusals.push` at any exit reds assertion 1. */
+    /* ════ THE CLOCK PAGE — one night's device clocks against the host, EXECUTED on planted nights ════════
+       `clock-agreement-night.js` feeds the monitor's Clocks column. Each night below is built from a known
+       rate, a known step and a known gap, as the two files the capture host writes, so every assertion holds
+       a planted answer and never a number the page gave earlier. */
+    group('Clock agreement — a planted rate, step, reset and host gap come back as planted', 'clock · hostAxis · analysis · known-answer · §∅', function (T) {
+      var src = (env.sources || {})['clock-agreement-night.js'];
+      if (src == null) {
+        T.ok('clock-agreement-night.js is wired into this lane', false, 'absent from env.sources, so nothing here would run');
+        return;
+      }
+      var els = {};
+      var doc = {
+        getElementById: function (id) {
+          // the page boots from its file input; this stub has none, so only the calls below run it
+          if (id === 'fileInput') return null;
+          return els[id] || (els[id] = { innerHTML: '', textContent: '', hidden: false, clientWidth: 360 });
+        }
+      };
+      var realm = {
+        DexClock: env.DexClock,
+        MetricRegistry: {
+          badge: function (tier) {
+            return '<i class="ev">' + tier + '</i>';
+          }
+        }
+      };
+      new Function('self', 'document', 'module', src)(realm, doc, undefined);
+      var C = realm.ClockAgreementNight;
+      var MIN = 60000,
+        T0 = Date.UTC(2026, 0, 10, 22, 0, 0);
+      function iso(t) {
+        return new Date(t).toISOString().slice(0, 23);
+      }
+      // one packet each 2 s. `ppm` is (host − device) per million, `at`/`by` is a step of that offset in ms.
+      function log(streams) {
+        var out = ['Phone timestamp;meas;last_sensor_ns'];
+        streams.forEach(function (s) {
+          for (var i = 0; i * 2000 < s.min * MIN; i++) {
+            var rel = i * 2000;
+            if (s.holeAt != null && rel >= s.holeAt * MIN && rel < s.holeAt * MIN + s.hole) continue;
+            var jitter = ((i * 37) % 11) - 5;
+            var off = rel * (s.ppm / 1e6) + (s.at != null && rel >= s.at * MIN ? s.by : 0) + jitter;
+            var dev = rel - off;
+            if (s.resetAt != null && rel >= s.resetAt * MIN) dev -= s.resetAt * MIN;
+            out.push(iso(T0 + rel) + ';' + s.meas + ';' + Math.round((dev + 1e6) * 1e6));
+          }
+        });
+        return out.join('\n') + '\n';
+      }
+      function dev(name, streams) {
+        return C.streamsOf(C.classify(name), C.parseArrival(log(streams)));
+      }
+      var H10 = 'Polar_H10_SN01_20260110220000_PMDARRIVAL.csv',
+        VER = 'Polar_VeritySense_SN02_20260110220000_PMDARRIVAL.csv',
+        RING = 'Wellue_O2Ring-S_SN03_20260110220000_PMDARRIVAL.csv';
+
+      // ── which files ──
+      T.eq('a packet log names its device, and the serial is not in the answer', JSON.stringify(C.classify('x/' + H10)), '{"role":"arrival","dev":"h10","name":"H10"}');
+      T.eq('the host clock log', C.classify('Tepna_20260110160000_CLOCK.csv').role, 'host');
+      T.eq('a signal file is neither', C.classify('Polar_H10_SN01_20260110220000_ECG.txt'), null);
+
+      // ── a quiet night ──
+      var quiet = C.analyse(
+        dev(H10, [
+          { meas: 'ECG', ppm: -20, min: 180 },
+          { meas: 'ACC', ppm: -20, min: 180 }
+        ]).concat(dev(VER, [{ meas: 'PPG', ppm: 30, min: 180 }])),
+        []
+      );
+      T.eq('CONTROL · a steady night has no step', quiet.steps.length, 0);
+      var ecg = quiet.streams.filter(function (s) {
+        return s.meas === 'ECG';
+      })[0];
+      T.ok('the planted −20 ppm comes back', Math.abs(ecg.ppm + 20) < 2, String(ecg.ppm));
+      T.eq('one pair for two devices', quiet.pairs.length, 1);
+      // 50 ppm between them over 180 min less the five-minute levels at each end: 175 min → 525 ms
+      T.ok('the pair moved by the difference of the two rates', Math.abs(Math.abs(quiet.pairs[0].changeMs) - 525) < 15, String(quiet.pairs[0].changeMs));
+      T.eq('the two streams of one device are the control, not a pair', quiet.controls.length, 1);
+      T.ok('and the control does not move', quiet.controls[0].rangeMs < 10, String(quiet.controls[0].rangeMs));
+      T.eq('no host log is said, and no reading is claimed', JSON.stringify([quiet.host.reason, quiet.host.good]), '["no-host-clock-log",null]');
+
+      // ── whose step ──
+      var step = { at: 90, by: 900 };
+      function st(meas, ppm, extra) {
+        var o = { meas: meas, ppm: ppm, min: 180 };
+        for (var k in extra || {}) o[k] = extra[k];
+        return o;
+      }
+      var own = C.analyse(dev(H10, [st('ECG', -20, step), st('ACC', -20, step)]).concat(dev(VER, [st('PPG', 30)])), []);
+      T.eq('a step in every stream of one device is one line', own.steps.length, 1);
+      T.eq('… and it is that device’s', own.steps[0].name + ' ' + own.steps[0].kind, 'H10 device');
+      T.ok('… with the planted size', Math.abs(own.steps[0].ms - 900) < 20, String(own.steps[0].ms));
+      T.ok('… at the planted minute', Math.abs(own.steps[0].tMs - (T0 + 90 * MIN)) <= 2 * MIN, iso(own.steps[0].tMs));
+      var stepped = own.streams.filter(function (s) {
+        return s.meas === 'ECG';
+      })[0];
+      T.ok('the step does not enter the rate', Math.abs(stepped.ppm + 20) < 4, String(stepped.ppm));
+      var both = C.analyse(dev(H10, [st('ECG', -20, step), st('ACC', -20, step)]).concat(dev(VER, [st('PPG', 30, step), st('ACC', 30, step)])), []);
+      T.eq(
+        'the same step in two devices is the host’s',
+        both.steps
+          .map(function (s) {
+            return s.kind;
+          })
+          .join(),
+        'host,host'
+      );
+      var late = C.analyse(dev(H10, [st('ECG', -20, step), st('ACC', -20)]), []);
+      T.eq(
+        'a step in one of two streams is late delivery',
+        late.steps
+          .map(function (s) {
+            return s.kind;
+          })
+          .join(),
+        'one-stream'
+      );
+      var alone = C.analyse(dev(VER, [st('PPG', 30, step)]), []);
+      T.eq('a device with one stream has no second witness', alone.steps[0].kind, 'single-stream');
+      var hole = { at: 90, by: 900, holeAt: 90, hole: 20000 };
+      var again = C.analyse(dev(H10, [st('ECG', -20, hole), st('ACC', -20, hole)]), []);
+      T.eq(
+        'a step across a silence is a new connection',
+        again.steps
+          .map(function (s) {
+            return s.kind;
+          })
+          .join(),
+        'reconnect'
+      );
+      var small = C.analyse(dev(H10, [st('ECG', -20, { at: 90, by: C.STEP_MS / 2 })]), []);
+      T.eq('CONTROL · half the limit is not a step', small.steps.length, 0);
+
+      // ── a counter that starts again is two recordings, never a step of an hour ──
+      var re = dev(H10, [st('ECG', -20, { resetAt: 60 })]);
+      T.eq(
+        'a counter reset cuts the stream',
+        re
+          .map(function (s) {
+            return s.part + '/' + s.parts;
+          })
+          .join(),
+        '1/2,2/2'
+      );
+      T.eq('… and no step is claimed at the cut', C.analyse(re, []).steps.length, 0);
+
+      // ── §∅ · what is not a clock, and what was not measured ──
+      var drawn = ['Phone timestamp;meas;last_sensor_ns'];
+      for (var q = 0; q < 1800; q++) drawn.push(iso(T0 + q * 1000 + ((q * 37) % 11)) + ';PPG_FRAME;' + q * 1e9);
+      var ring = C.streamsOf(C.classify(RING), C.parseArrival(drawn.join('\n')));
+      T.ok('a counter that only counts is refused as a clock', !!ring[0].reason && ring[0].ppm === null, ring[0].reason);
+      T.eq('a night with no device clock says so', C.analyse(ring, []).reason, 'no-device-clock-in-these-files');
+      T.eq('a night with no packet log says so', C.analyse([], []).reason, 'no-packet-arrival-log');
+      var bare = C.parseArrival('Phone timestamp;meas;last_sensor_ns\n' + iso(T0) + ';OXYLIVE;\n');
+      T.eq('a packet with no device stamp is counted and not placed', JSON.stringify([bare.meas[0].rows, bare.meas[0].unstamped, bare.meas[0].segs.length]), '[1,1,0]');
+      T.eq('an empty file is not a wrong file', C.parseArrival('').reason, 'empty-file');
+      T.eq('a file of another kind is named', C.parseArrival('a;b\n1;2\n').reason, 'not-an-arrival-log');
+
+      // ── the host's own clock ──
+      var hl = ['Phone timestamp;trust;reason;capture_absorbed_sec'];
+      [0, 2, 4, 30, 32].forEach(function (m) {
+        hl.push(iso(T0 + m * MIN) + ';' + (m === 4 ? 'free-running' : 'disciplined') + ';why;' + (m > 4 ? '1.5' : '0.0'));
+      });
+      var h = C.hostSummary(C.parseHostClock(hl.join('\n')), T0, T0 + 33 * MIN);
+      T.eq('readings, trusted ones and the one that was not', JSON.stringify([h.n, h.good, h.bad.length, h.bad[0].trust]), '[5,4,1,"free-running"]');
+      T.eq(
+        '26 min with no reading is a gap of its own',
+        JSON.stringify(
+          h.unread.map(function (u) {
+            return (u.toMs - u.fromMs) / MIN;
+          })
+        ),
+        '[26]'
+      );
+      T.eq('what the capture took up', h.absorbedSec, 1.5);
+      T.eq('a log of another night is not this night’s answer', C.hostSummary(C.parseHostClock(hl.join('\n')), T0 + 600 * MIN, T0 + 700 * MIN).reason, 'no-row-in-this-night');
+
+      // ── the page ──
+      C.render(doc, own);
+      T.ok('the step table names the device and the minute', /23:(29|30|31)/.test(els.steps.innerHTML) && />H10</.test(els.steps.innerHTML), els.steps.innerHTML.slice(0, 300));
+      T.ok('the chart is as wide as its container', /viewBox="0 0 360 /.test(els.chart.innerHTML), els.chart.innerHTML.slice(0, 120));
+      T.ok(
+        'no serial reaches the page',
+        !/SN0\d/.test(
+          Object.keys(els)
+            .map(function (k) {
+              return els[k].innerHTML + els[k].textContent;
+            })
+            .join()
+        ),
+        'a file name leaked'
+      );
+      C.render(doc, quiet);
+      T.ok('a quiet night says what it looked for', /200 ms or more/.test(els.steps.innerHTML), els.steps.innerHTML);
+      C.render(doc, C.analyse([], []));
+      T.eq('a refusal hides the cards it has no answer for', JSON.stringify([els.cChart.hidden, els.cSteps.hidden, els.cPairs.hidden]), '[true,true,true]');
+    });
     /* ════ PAT CLASSIC VS FUSED — render() EXECUTED on a whole result (owner-ordered audit, 2026-09-28) ════════
        Every earlier assertion on this page extracted a function and ran it; none called `render`, which is how the
        hat rows read REFUSED on every night the hat solved (#3128 → #3180). This group drives the real module with a
@@ -35775,6 +35979,9 @@
           'out.flagWindow0 = flags({ windowMin: 0 });',
           'out.flagNaN = flags({ windowMin: NaN });',
           'out.flagBand = flags({ scanLo: 1200, scanHi: -1200 });',
+          "out.flagRef = flags({ ref: 'ppg_ppg' });",
+          "out.flagTp = flags({ timingPoint: 'Peak' });",
+          "out.flagModesOk = flags({ ref: 'ppg-ppg', timingPoint: 'peak' }).concat(flags({ ref: 'ecg', timingPoint: 'foot' }));",
           "const row = (o) => Object.assign({ night: '2026-06-11', win: 0, maxStepE: 1, maxStepP: 1, rawMaxStepE: 1, rawMaxStepP: 1, rawStepAtDevE: 5, rawStepAtDevP: 5, stepHiddenE: 1, stepHiddenP: 1, spanE: 9e6, spanP: 9e6 }, o);",
           'out.annClean = M.stepAnnotations([row({})], 120);',
           'out.annHidden = M.stepAnnotations([row({ rawMaxStepE: 940, stepHiddenE: 940 })], 120);',
@@ -35830,6 +36037,10 @@
         T.ok('--window 0 is refused by name', R.flagWindow0.length === 1 && /--window 0/.test(R.flagWindow0[0]), JSON.stringify(R.flagWindow0));
         T.ok('--window NaN is refused by name', R.flagNaN.length === 1 && /--window NaN/.test(R.flagNaN[0]), JSON.stringify(R.flagNaN));
         T.ok('a scan band that cannot be strided is refused', R.flagBand.length === 1 && /--scan-hi/.test(R.flagBand[0]), JSON.stringify(R.flagBand));
+        /* Shrike 899 F1 · a mode value the code does not branch on is refused, never run as the default. */
+        T.ok('899 F1 · --ref ppg_ppg is refused by name', R.flagRef.length === 1 && /--ref ppg_ppg/.test(R.flagRef[0]), JSON.stringify(R.flagRef));
+        T.ok('899 F1 · --timing-point Peak is refused by name', R.flagTp.length === 1 && /--timing-point Peak/.test(R.flagTp[0]), JSON.stringify(R.flagTp));
+        T.eq('899 F1 CONTROL · the four values the code branches on pass', JSON.stringify(R.flagModesOk), '[]');
 
         /* 7 · The step the smoothed field cannot carry. ANNOTATION, never a refusal: `clock.js:985`
                records that a bound over `rawMaxStepMs` would move 287 accepted axes at once, and that
@@ -72247,6 +72458,15 @@
       T.ok('a stored string reaches the banner escaped', ban.indexOf('&lt;b&gt;x&lt;/b&gt;') !== -1 && ban.indexOf('<b>x</b>') === -1, ban);
       T.ok('a stored build stamp is printed', /The build that made it: abc123\./.test(U.reviewBannerHtml(ev)), 'the stamp is absent from the banner');
       T.ok('a scrubbed export says so', /scrubbed/.test(U.reviewBannerHtml(ev)), 'the banner is silent on the scrub');
+      /* BDG-3 (2305 A1). An export with no event list printed "0 stage-change events are stored". */
+      var noList = JSON.parse(text);
+      delete noList.ganglior_events;
+      var noListRv = D.loadOwnExport(noList);
+      var noListBan = U.reviewBannerHtml(noListRv);
+      T.eq('BDG-3 · the loader marks an export that holds no event list', JSON.stringify([noListRv.eventsAbsent, rv.eventsAbsent]), '[true,false]');
+      T.ok('BDG-3 · the banner names the absent list and prints no count', /carries no stage-change event list/.test(noListBan) && !/\d stage-change events/.test(noListBan), noListBan);
+      noList.ganglior_events = [];
+      T.ok('BDG-3 · CONTROL · a stored empty list still counts 0', /0 stage-change events are stored/.test(U.reviewBannerHtml(D.loadOwnExport(noList))), 'the measured zero is gone');
       var slots = {};
       for (i = 0; i < U.SUMMARY_SLOTS.length; i++) slots[U.SUMMARY_SLOTS[i][0]] = U.SUMMARY_SLOTS[i][1];
       T.eq(
@@ -72449,6 +72669,19 @@
       T.ok('a session with no start stamp says so', /carries no start stamp/.test(ban), ban);
       T.ok('a stored build stamp is printed', /The build that made it: abc123\./.test(U.reviewBannerText(ev)), 'the stamp is absent from the banner');
       T.ok('a scrubbed export says so', /scrubbed/.test(U.reviewBannerText(ev)), 'the banner is silent on the scrub');
+      /* BDG-3 (2304 A2). A session with no event list added 0 to the count, and no word named it. */
+      var m1 = JSON.parse(text),
+        m2 = JSON.parse(text);
+      delete m1.ganglior_events;
+      var none = D.loadOwnExport(m1);
+      var part = D.loadOwnExport({ schema: own, recordings: [m1, m2] });
+      T.eq('BDG-3 · the loader counts the sessions that hold no event list', JSON.stringify([none.eventsAbsentIn, part.eventsAbsentIn, rv.eventsAbsentIn]), '[1,1,0]');
+      var noneBan = U.reviewBannerText(none),
+        partBan = U.reviewBannerText(part);
+      T.ok('BDG-3 · with no list at all the banner names it and prints no count', /carries no posture-change event list/.test(noneBan) && !/\d posture-change/.test(noneBan), noneBan);
+      T.ok('BDG-3 · with one list of two the banner prints the count and the missing session', /\d posture-change events are stored\. 1 of the 2 sessions carry no event list/.test(partBan), partBan);
+      m1.ganglior_events = [];
+      T.ok('BDG-3 · CONTROL · a stored empty list still counts 0', /0 posture-change events are stored\. The export/.test(U.reviewBannerText(D.loadOwnExport(m1))), 'the measured zero is gone');
       var wb = U.reviewBannerText(wrap);
       T.ok('a wrapper names its session count and the stamp on screen', /stores 3 sessions/.test(wb) && /starts 1970-01-01 00:00\./.test(wb), wb);
       T.eq(
@@ -90792,6 +91025,26 @@
         var h3 = M.oxyClinicalSummary({ events: [], crossNight: { metrics: { meanSpo2: nul } } }, [{ date: '2026-11-01', stats: { durationMin: 400, meanSpo2: 96, minSpo2: 91 }, flags: [] }]);
         T.ok('∅ an absent envelope mean prints the dash, never 0.00 or NaN', /k-val">—</.test(h3) && h3.indexOf('NaN') < 0 && h3.indexOf('0.00') < 0);
         T.ok('∅ …and a dash trend word draws no note', !/k-note">—</.test(h3));
+        /* BDG-3 (2298 A2). The mean printed with no disc when the export stored no grade. */
+        var trendOf = function (h) {
+          return h.slice(h.indexOf('Multi-night trend'));
+        };
+        T.ok('BDG-3 · with no stored grade and no registry, the card says that no grade is stored', /grade not stored/.test(trendOf(h2)), trendOf(h2).slice(0, 300));
+        T.ok('BDG-3 · an absent mean carries no grade text', !/grade not stored/.test(trendOf(h3)), trendOf(h3).slice(0, 300));
+        win.OxyRegistry = {
+          badgeForLabel: function (label, fallback) {
+            return label === 'meanSpo2' && fallback === false ? '<i class="disc-meanSpo2"></i>' : '';
+          }
+        };
+        var h4 = M.oxyClinicalSummary({ events: [], crossNight: { metrics: { meanSpo2: leg } } }, [{ date: '2026-11-01', stats: { durationMin: 400, meanSpo2: 96, minSpo2: 91 }, flags: [] }]);
+        delete win.OxyRegistry;
+        T.ok('BDG-3 · …and with the registry it takes the disc of its own metric id', /disc-meanSpo2/.test(trendOf(h4)) && !/grade not stored/.test(trendOf(h4)), trendOf(h4).slice(0, 300));
+        var pill = src.slice(src.indexOf('var readScore = n.karv'), src.indexOf('var leftHtml ='));
+        T.ok(
+          'BDG-3 · the night-row pill grades the score that it prints',
+          /evBadge\(n\.karv \? 'Recovery Readiness' : 'Sleep Stability'\)/.test(pill) && /readBadge \+ '💪 ' \+ readScore/.test(pill),
+          pill.slice(0, 700)
+        );
       }
     );
 
@@ -133302,6 +133555,43 @@
          chip answered a question nobody could measure, in the direction that reads as compliance. */
       var heroRef = CR.renderNight({ metrics: { residualAHI: 3, usageReason: 'no-pressure-channel' }, therapyHours: 6.2, nSessions: 2, t0Ms: 0, sessions: [] });
       var heroOk = CR.renderNight({ metrics: { residualAHI: 3, usageHours: 6.2 }, therapyHours: 6.2, nSessions: 2, t0Ms: 0, sessions: [] });
+      /* BDG-3 (2303 A1 · A2 · A3). Four CPAPDex numbers printed with no disc. The legs read each
+         disc against the registry, so a wrong id cannot pass. */
+      var CReg = env.CpapRegistry,
+        CoI = env.CpapCoimport;
+      if (CReg && CoI && typeof CReg.evBadge === 'function' && CReg.evBadge('recordedHours')) {
+        var disc = function (id) {
+          return CReg.evBadge(id);
+        };
+        T.ok('BDG-3 · the hero hours carry a disc, and the words say that they are recorded hours', heroOk.indexOf(disc('recordedHours') + '6.2 h recorded') >= 0, heroOk.slice(0, 900));
+        var keepCross = CoI.crossNode;
+        var cnCard = '',
+          cnNo = '';
+        try {
+          CoI.crossNode = function () {
+            return { oximetry: { overlapPct: 80, odi: 3 }, autonomic: { overlapPct: 70, corroboratedPct: 50, apneasInWindow: 4, matched: 2, cvhrIndex: 5 } };
+          };
+          cnCard = CR.crossNodeCard({ metrics: {} });
+          CoI.crossNode = function () {
+            return { oximetry: null, autonomic: { overlapPct: null, corroboratedPct: null, corroboratedPctReason: 'no surge screen' } };
+          };
+          cnNo = CR.crossNodeCard({ metrics: {} });
+        } finally {
+          CoI.crossNode = keepCross;
+        }
+        T.ok('BDG-3 · both overlap shares carry a disc', cnCard.indexOf(disc('peerOverlap') + '80% overlap') >= 0 && cnCard.indexOf(disc('peerOverlap') + '70% overlap') >= 0, cnCard.slice(0, 900));
+        T.ok('BDG-3 · the corroboration share carries a disc', cnCard.indexOf(disc('apneaSurgeMatch') + '<b') >= 0, cnCard.slice(0, 900));
+        T.ok('BDG-3 · a refused share carries neither disc', cnNo.indexOf(disc('apneaSurgeMatch')) < 0 && cnNo.indexOf(disc('peerOverlap')) < 0 && /no surge screen/.test(cnNo), cnNo.slice(0, 900));
+        T.eq('BDG-3 · the corroboration share takes the tier of its weaker input', CReg.REGISTRY.apneaSurgeMatch.evidence, CReg.REGISTRY.cvhrIndex.evidence);
+        var sess = { mode: 'APAP', t0Ms: 0, endMs: 3.6e6, durMin: 60, usageHours: 1, nEvents: 7 };
+        var sOne = CR.sessionsCard({ t0Ms: 0, nSessions: 1, offMaskGaps: [], sessions: [sess] });
+        sess.nEvents = null;
+        var sNone = CR.sessionsCard({ t0Ms: 0, nSessions: 1, offMaskGaps: [], sessions: [sess] });
+        T.ok('BDG-3 · a session event count carries a disc', sOne.indexOf(disc('deviceEvents') + '7 events') >= 0, sOne.slice(0, 900));
+        T.ok('BDG-3 · a session with no event lane carries none', sNone.indexOf(disc('deviceEvents')) < 0 && /no event lane/.test(sNone), sNone.slice(0, 900));
+      } else {
+        T.skip('BDG-3 · the CPAPDex discs', 'CpapRegistry or CpapCoimport is not wired in this lane');
+      }
       T.ok('heroCard · a refused usage draws no "≥4 h compliant" verdict over the recording envelope', !/≥4 h compliant/.test(heroRef));
       T.ok('heroCard · …it states the refusal instead', /usage unmeasured/.test(heroRef) && /no-pressure-channel/.test(heroRef));
       T.ok('heroCard · …and drops the Usage subscore, which would grade the same envelope again', !/rs-label">Usage</.test(heroRef));
@@ -137041,6 +137331,80 @@
        render paths. Each assertion below names the line it pins, by text. The `_put` empty-batch guard
        (`if (!recs.length)`) is NOT pinned here: `_put` runs only after `open()` resolves a database,
        and a group in this suite is synchronous, so no assertion here can reach it. */
+    group('Integrator longitudinal — a trend cell names the engine versions behind it (MSX-14, Shrike 937)', 'integrator-longitudinal · msx-14', function (T) {
+      var L = env.IntegratorLong;
+      var G = env.realmGlobal;
+      if (!(L && typeof L._engineCounts === 'function' && typeof L.render === 'function' && G && G.document && G.localStorage)) {
+        T.ok('IntegratorLong._engineCounts + render + a realm document present', false, 'not loaded');
+        return;
+      }
+      function pts(list) {
+        return list.map(function (e) {
+          return { v: 1, engineVersion: e };
+        });
+      }
+      T.eq(
+        'each version carries its own count, and an unstated one is apart',
+        JSON.stringify(L._engineCounts(pts(['a', 'a', 'b', null]))),
+        '{"versions":[{"version":"a","n":2},{"version":"b","n":1}],"unstated":1,"n":4}'
+      );
+      T.eq('CONTROL · one version over every reading draws no chip', L._engineChip(pts(['a', 'a', 'a'])), '');
+      T.ok(
+        'one version and one unstated reading says how many are unknown',
+        L._engineChip(pts(['a', 'a', null])).indexOf('engine version unknown for 1 of 3') >= 0,
+        L._engineChip(pts(['a', 'a', null]))
+      );
+      T.ok('no stated version at all is its own sentence', L._engineChip(pts([null, null])).indexOf('engine version not stored') >= 0);
+      T.eq('an empty cell draws no chip', L._engineChip([]), '');
+      T.eq('∅ the node-rows count of an unplaceable last reading is null, never 0 (F1)', L._nightsSince([{ date: '2026-06-01' }], { date: '2026-13-45' }), null);
+
+      function envOf(node, eng, mid, dates, vals) {
+        var m = {};
+        m[mid] = { label: mid, unit: '' };
+        return {
+          schema: { name: 'ganglior.crossnight', node: node, engineVersion: eng },
+          metrics: m,
+          series: dates.map(function (d, i) {
+            var v = {};
+            v[mid] = vals[i];
+            return { date: d, values: v, weight: 1 };
+          })
+        };
+      }
+      var doc = G.document,
+        hadOwn = Object.prototype.hasOwnProperty.call(doc, 'getElementById'),
+        origGet = doc.getElementById,
+        body = { innerHTML: '' },
+        bar = { innerHTML: '' };
+      try {
+        doc.getElementById = function (id) {
+          if (id === 'longBody') return body;
+          if (id === 'longStoreBar') return bar;
+          return origGet.call(doc, id);
+        };
+        L.clear();
+        L.ingest(envOf('OxyDex', '3.1.0', 'odi', ['2026-05-01', '2026-05-02', '2026-05-03'], [1, 2, 3]), 'o1.json');
+        L.ingest(envOf('HRVDex', '3.2.0', 'rmssd', ['2026-05-01', '2026-05-02', '2026-05-03', '2026-05-04'], [50, 45, 44, 40]), 'h.json');
+        L.render();
+        T.eq('CONTROL · two nodes on two versions, each cell on ONE, draw no cell chip', (body.innerHTML.match(/ltc-engine/g) || []).length, 0);
+        T.ok('CONTROL · …while the store bar already says mixed, so the bar cannot mark a cell', bar.innerHTML.indexOf('mixed engineVersion') >= 0, bar.innerHTML);
+        T.ok('the one pair shares 3 dates, and the page says why it is not a coupling (F2)', body.innerHTML.indexOf('1 cross-node metric pair tested · 1 share fewer than 4 dates') >= 0);
+        L.ingest(envOf('OxyDex', '3.2.0', 'odi', ['2026-05-04'], [9]), 'o2.json');
+        L.render();
+        T.eq('a cell whose code changed mid-series carries one chip', (body.innerHTML.match(/ltc-engine/g) || []).length, 1);
+        T.ok('…with the count of each version', body.innerHTML.indexOf('Readings per engine version, of 4: 3.1.0: 3 · 3.2.0: 1.') >= 0);
+        var p = L.crossCorrelations(4, true).pairs;
+        T.eq('a coupling that survives leaves both counts at 0', JSON.stringify(p), '{"tested":1,"tooFew":0,"flat":0,"minShared":4}');
+        L.ingest(envOf('CPAPDex', '3.2.0', 'leak', ['2026-05-01', '2026-05-02', '2026-05-03', '2026-05-04'], [7, 7, 7, 7]), 'c.json');
+        var q = L.crossCorrelations(4, true).pairs;
+        T.eq('a side that does not vary is counted apart from a short pair', JSON.stringify(q), '{"tested":3,"tooFew":0,"flat":2,"minShared":4}');
+      } finally {
+        if (hadOwn) doc.getElementById = origGet;
+        else delete doc.getElementById;
+        L.clear();
+      }
+    });
+
     group('Integrator longitudinal — couplings, the empty store and the trend grid (mutation kills)', 'integrator-longitudinal · mutation-kill', function (T) {
       var L = env.IntegratorLong;
       var G = env.realmGlobal;

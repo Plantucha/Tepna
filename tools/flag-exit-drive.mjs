@@ -54,6 +54,7 @@
  * WHAT THIS DOES NOT CLAIM. The population is 10 of the 11 census tools that no test spawned on
  * 2026-10-30. `witness-baseline` left the census on 2026-12-17: its file read moved into a function, and
  * its own self-test now spawns the real run, on a good, a partial and an unreadable state directory.
+ * `cgm-variability-check` joined it later and has its own recipe, so 11 tools are driven.
  * The other census tools stay out of scope here. `verify:flag-exit` holds the growth ratchet at
  * zero, so a tool joining the census reds there rather than slipping past this driver unnoticed.
  *
@@ -207,6 +208,19 @@ export const RECIPES = [
     marker: 'ASSERTION STRENGTH —',
     enters: (argv) => !argv.includes('--selftest'),
     entersWhy: 'the branch tests for the ABSENCE of the flag, so a plain run enters it'
+  },
+  {
+    tool: 'tools/cgm-variability-check.mjs',
+    why: 'the risk is the vm realm that carries clock.js, built only after the export is found',
+    plant: (d) => {
+      const rows = ['time,glucose'];
+      for (let i = 0; i < 192; i++) rows.push(`${new Date(Date.UTC(2026, 4, 1) + i * 900000).toISOString().slice(0, 16)}+00:00,${70 + ((i * 7) % 60)}`);
+      return { csv: plantFile(d, 'planted-cgm.csv', `${rows.join('\n')}\n`) };
+    },
+    argv: (_d, p) => ['--csv', p.csv],
+    code: 0,
+    marker: 'level vs variance, by daypart',
+    enters: null
   },
   {
     tool: 'tools/survivor-witness.mjs',

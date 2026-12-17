@@ -18559,5 +18559,6 @@ async def main():
 if __name__ == "__main__":
     import sys
 
-    asyncio.run(main())
-    sys.exit(_EXIT_CODE[0])
+    import exit_deadline
+
+    sys.exit(exit_deadline.run(main, lambda: _EXIT_CODE[0]))

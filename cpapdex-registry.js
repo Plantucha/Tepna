@@ -87,6 +87,14 @@
     },
     /* ── USAGE & ADHERENCE ──────────────────────────────────────────────── */
     usageHours: { label: 'Usage Hours', unit: 'hr', goodDirection: 'up', depth: 'basic', evidence: 'measured', cite: 'Total mask-on hours (pressure > 0) — direct recording stat' },
+    recordedHours: {
+      label: 'Recorded hours',
+      unit: 'hr',
+      goodDirection: 'up',
+      depth: 'advanced',
+      evidence: 'measured',
+      cite: 'Sum of the session wall spans — direct recording stat. Not mask-on time: usageHours holds that'
+    },
     compliancePct: {
       label: '30-Day Compliance',
       unit: '%',
@@ -137,6 +145,14 @@
       depth: 'basic',
       evidence: 'measured',
       cite: '(OA+CA+H)/usage h — AirSense firmware-scored EVE. Machine-scored, may undercount vs manual PSG; target <5 on therapy'
+    },
+    deviceEvents: {
+      label: 'Device events',
+      unit: '',
+      goodDirection: 'down',
+      depth: 'advanced',
+      evidence: 'measured',
+      cite: 'Count of the events in the device EVE lane — firmware-scored, a direct read of the file'
     },
     centralIndex: {
       label: 'Central Apnea Index',
@@ -238,6 +254,22 @@
       depth: 'research',
       evidence: 'validated',
       cite: 'Cross-node display of ECGDex rMSSD — tier inherited from ECG_REGISTRY.rmssd (validated). CPAPDex does not compute it.'
+    },
+    peerOverlap: {
+      label: 'Peer overlap',
+      unit: '%',
+      goodDirection: 'up',
+      depth: 'research',
+      evidence: 'measured',
+      cite: 'Share of the therapy night that the peer recording covers — direct arithmetic on the two clock windows.'
+    },
+    apneaSurgeMatch: {
+      label: 'Apnea-surge match',
+      unit: '%',
+      goodDirection: 'up',
+      depth: 'research',
+      evidence: 'emerging',
+      cite: 'Share of device-scored apneas with an ECGDex autonomic surge inside the shared gate. Takes the weaker tier of its two inputs: ECG_REGISTRY.cvhrIndex (emerging).'
     },
     cvhrIndex: {
       label: 'CVHR Index',

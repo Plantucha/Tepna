@@ -935,7 +935,7 @@ import { CpapDsp } from './cpapdex-dsp.js';
           '</span>' +
           '<span class="sess-ev">' +
           /* ∅ Shrike 1920 A1 — a session with no EVE lane prints the absent lane, never "0 events". */
-          (s.nEvents == null ? 'no event lane' : s.nEvents + ' events') +
+          (s.nEvents == null ? 'no event lane' : evBadge('deviceEvents') + s.nEvents + ' events') +
           ' · ' +
           (s.oximetry && s.oximetry.available ? 'SpO₂ ✓' : 'no SpO₂') +
           trunc +
@@ -1351,7 +1351,7 @@ import { CpapDsp } from './cpapdex-dsp.js';
       body +=
         '<div class="xn-block"><div class="xn-src" style="color:#58A6FF">⊕ Borrowed oximetry · OxyDex' +
         '<span class="xn-ov">' +
-        (oxi.overlapPct != null ? oxi.overlapPct + '% overlap' : 'paired') +
+        (oxi.overlapPct != null ? evBadge('peerOverlap') + oxi.overlapPct + '% overlap' : 'paired') +
         '</span></div>' +
         '<div class="xn-note">' +
         nativeNote +
@@ -1382,11 +1382,13 @@ import { CpapDsp } from './cpapdex-dsp.js';
       body +=
         '<div class="xn-block"><div class="xn-src" style="color:#FF6B7A">⊕ Autonomic corroboration · ECGDex' +
         '<span class="xn-ov">' +
-        (aut.overlapPct != null ? aut.overlapPct + '% overlap' : 'paired') +
+        (aut.overlapPct != null ? evBadge('peerOverlap') + aut.overlapPct + '% overlap' : 'paired') +
         '</span></div>';
       if (aut.corroboratedPct != null)
         body +=
-          '<div class="xn-note"><b style="color:var(--text2)">' +
+          '<div class="xn-note">' +
+          evBadge('apneaSurgeMatch') +
+          '<b style="color:var(--text2)">' +
           aut.corroboratedPct +
           '%</b> of ' +
           aut.apneasInWindow +
@@ -1538,8 +1540,9 @@ import { CpapDsp } from './cpapdex-dsp.js';
         ? '<div class="readiness-date-badge">' +
           esc(D.fmtDate(night.t0Ms)) +
           ' · ' +
+          (night.therapyHours == null ? '' : evBadge('recordedHours')) +
           fnum(night.therapyHours, 1) +
-          ' h · ' +
+          ' h recorded · ' +
           night.nSessions +
           ' session' +
           (night.nSessions === 1 ? '' : 's') +

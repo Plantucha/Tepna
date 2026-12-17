@@ -40,6 +40,10 @@
 // `capture-host/deploy/*.py`; `capture-host/tests/` stays out, because a test spells a sidecar name
 // it never writes. An anchor is a literal substring, so a renamed function fails until the registry
 // follows it. That is the point.
+//
+// WRITE-ROOT READING (brief WRITE-ROOT-ADOPTION-2026-11-03 §3, `pending` row 2026-12-17). Only
+// `--selftest` writes, and it writes under `os.tmpdir()`. No write lands in a checkout. The row stays
+// pending, as the brief asks.
 
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';

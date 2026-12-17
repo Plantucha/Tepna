@@ -14,6 +14,11 @@
 //
 // Null-gap nights are absent from the aggregation, never zero-filled
 // (absence contract). Clock corrections from SIDECARS.json apply per night.
+//
+// WRITE-ROOT READING (brief WRITE-ROOT-ADOPTION-2026-11-03 §3, `pending` row 2026-12-17). The run
+// writes `RUN.json` and `RESULT.json` beside the stitched data that it read, under `--stitched-dir`.
+// The default is a server folder outside each checkout, and `--selftest` writes under `os.tmpdir()`.
+// The row stays pending, as the brief asks.
 
 import { readFileSync, writeFileSync, existsSync, readdirSync, statSync } from 'node:fs';
 import { join, dirname } from 'node:path';

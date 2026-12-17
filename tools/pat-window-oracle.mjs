@@ -179,7 +179,10 @@ export function circShift(fTimes, shiftMs) {
 
 export function band(x, nullSd) {
   if (!(x >= 0)) return 'UNDEFINED';
-  const beatsNull = Number.isFinite(nullSd) ? x < nullSd : false;
+  /* A NULL ARM WITH NO SPREAD WAS NOT MEASURED, so the control decides nothing. `sd` gives NaN below
+     two lags, and that read as "null not beaten", a miss on a control the run never had (904 S3). */
+  if (!Number.isFinite(nullSd)) return 'UNDEFINED';
+  const beatsNull = x < nullSd;
   if (!beatsNull) return 'NO RECOVERY (null not beaten)';
   if (x <= BAND_RECOVERED) return 'SIGNAL RECOVERED';
   if (x < BAND_PARTIAL) return 'PARTIAL';
@@ -609,6 +612,8 @@ function selftest() {
   ok(Math.abs(res.mode - 300) <= 15, `mode found near 300, got ${res?.mode}`);
   ok(res.narrowSd < 20, `planted 8 ms jitter must recover under 20 ms, got ${res?.narrowSd?.toFixed(2)}`);
   ok(band(res.narrowSd, res.nullSd) === 'SIGNAL RECOVERED', `planted signal must read RECOVERED, got ${band(res.narrowSd, res.nullSd)}`);
+  ok(band(10, Number.NaN) === 'UNDEFINED' && band(10, null) === 'UNDEFINED', 'a null arm with no spread is UNDEFINED, never "null not beaten" (904 S3)');
+  ok(band(10, 5) === 'NO RECOVERY (null not beaten)', 'CONTROL: a measured null that the narrow SD does not beat is still a miss');
 
   /* ∅ 390 A1 — the beats the lag walk never paired are COUNTED, and the lag array is unchanged. */
   {
