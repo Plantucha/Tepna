@@ -27,8 +27,8 @@
   "findings": 290,
   "rows": 292,
   "halves": 2,
-  "open": 58,
-  "fixed": 225,
+  "open": 56,
+  "fixed": 227,
   "accepted-with-reason": 9
  },
  "consumerCensus": {
@@ -1305,7 +1305,8 @@
    "severity": "medium",
    "occurrence": 0,
    "surveyLine": 1183,
-   "state": "open"
+   "state": "fixed",
+   "note": "The 0.1 slope credit in the event confidence now needs a slope that the ECG export supplied. A missing slope earns none."
   },
   {
    "key": "f1f2a3a0f709",
@@ -2499,7 +2500,8 @@
    "severity": "low",
    "occurrence": 0,
    "surveyLine": 1148,
-   "state": "open"
+   "state": "fixed",
+   "note": "The producer already says `present: null` with a reason when no day held both windows. The fusion score read that null as a 0 term. It now drops the term and renormalises the other weights, and the card prints a dash."
   },
   {
    "key": "929e51dd0a6a",

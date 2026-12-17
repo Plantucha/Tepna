@@ -1460,6 +1460,16 @@ export const SEEDS = [
     at: 'glucodex-profile.js:59',
     state: 'fixed',
     note: 'BOOKKEEPING. Already fixed on main and hand-read 2026-12-17 by Magpie against origin/main 006c522dc. An unanswered therapy is null in both the shared-record path and the DOM path. Read by content, never by a snippet match.'
+  },
+  {
+    at: 'glucodex-dsp.js:1148',
+    state: 'fixed',
+    note: 'The producer already says `present: null` with a reason when no day held both windows. The fusion score read that null as a 0 term. It now drops the term and renormalises the other weights, and the card prints a dash.'
+  },
+  {
+    at: 'glucodex-app.js:1183',
+    state: 'fixed',
+    note: 'The 0.1 slope credit in the event confidence now needs a slope that the ECG export supplied. A missing slope earns none.'
   }
 ];
 
