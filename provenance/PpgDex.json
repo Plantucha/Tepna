@@ -22,7 +22,7 @@
         "Polar_Sense_BBBBBBBB_20260621_060523_PPG.txt"
       ],
       "note": "ADDED 2026-06-27 (SIGNAL-ADAPTER-PHASE9-REMAINING-NODES — PpgDex leg, node 2 of 4) — PpgDex's FIRST code-gated fixture + the input for the Phase-9 'compute() ≡ committed export' equivalence gate (env.equiv.ppgdex). Produced by running the current PpgDex DSP (the code bundled into PpgDex.html, manifestHash c7c808bbb6a1) headless via PpgDex.compute({text}) on the committed real Polar Verity Sense uploads/Polar_Sense_BBBBBBBB_20260621_060523_PPG.txt (~6.5 min @176 Hz, 68638 optical samples → channel-SNR selection → optical beat detection → self-PPI → 2× 5-min HRV epochs) → this ganglior.node-export (recording.source 'ppg', startEpochMs 1782021923891, sessions 1, events 0 — the short clip has no between-epoch hrv_drop/autonomic_surge crossing, like the PulseDex/OxyDex equiv cases; event-byte coverage tracked in the PpgDex follow-ups brief). This IS the app's exportGanglior shape — ppgdex-app.js exportGanglior delegates to the SAME ppgBuildNodeExport for the single-session case, so the fixture is byte-identical to PpgDex.html's own export (the headless compute() leaves schema.generated/provenance/kernel as volatile metadata, which the gate's EXCL strips). Fully regenerate-able: re-run PpgDex.compute({text}) on the committed *_PPG.txt; the equivalence-gate diff (excludes generated/provenance/kernel/vo2est/karv) reproduces it with 0 differing fields. GATE B asserts the producing bundle's CURRENT manifestHash still equals c7c808bbb6a1 — turns red the moment PpgDex code changes. Produced BY the current gate-clean PpgDex bundle (the Phase-9 re-bundle).",
-      "outputHash": "3b0ea74db864cbe3",
+      "outputHash": "b8f08efacf234a34",
       "inputHashes": {
         "Polar_Sense_BBBBBBBB_20260621_060523_PPG.txt": "289ef2aac9fd3d66"
       },
@@ -39,7 +39,7 @@
       "inputHashes": {
         "synthetic_ppgdex_verity.txt": "277cb71eed902d44"
       },
-      "outputHash": "6caef0782d5252ab",
+      "outputHash": "e59d80e813a5c691",
       "note": "ADDED 2026-07-12 (CPAP-REAL-CORPUS-2026-07-11-BRIEF §P9, resolving §M5) — a COMMITTED, content-addressed equivalence input for PpgDex. Before P9, every node's equivalence input was a REAL recording, hence gitignored, hence absent on a fresh clone: ALL EIGHT compute()-equivalence legs SKIPPED in CI. The suite's strongest correctness gate — the GATE-C surface that catches a code change which moved a fixture's OUTPUT — therefore ran only on the maintainer's machine, and a regression that moved an export would have gone green through CI. This input is SYNTHETIC (tools/make-synthetic-inputs.mjs): the vendor FORMAT is reproduced exactly, the DATA never is — closed-form, physiologically plausible waveforms containing no recording of any person and no device identifier. Deterministic (no RNG, no Date.now()), so re-running the generator reproduces it byte-for-byte and inputHashes stay stable. It ADDS to the real-recording leg (which still runs locally and exercises genuine vendor quirks); it does not replace it. REGENERATE the input and this golden together whenever the export shape changes."
     },
     "synthetic_ppgdex_gapped_golden.node-export.json": {
@@ -50,7 +50,7 @@
       "inputs": [
         "synthetic_ppgdex_verity_gapped.txt"
       ],
-      "outputHash": "7d58d27b17fb8ba1",
+      "outputHash": "4d7b58002a3f9d7e",
       "inputHashes": {
         "synthetic_ppgdex_verity_gapped.txt": "3807ac2e3b6e208c"
       }
@@ -63,7 +63,7 @@
       "inputs": [
         "synthetic_ppgdex_verity.txt"
       ],
-      "outputHash": "b146da358fc689ff",
+      "outputHash": "11f63d0fc91a2a4e",
       "inputHashes": {
         "synthetic_ppgdex_verity.txt": "277cb71eed902d44"
       }
@@ -76,7 +76,7 @@
       "inputs": [
         "synthetic_ppgdex_o2ring_finger.txt"
       ],
-      "outputHash": "e3417e321ee45748",
+      "outputHash": "8b4099698397b2ad",
       "inputHashes": {
         "synthetic_ppgdex_o2ring_finger.txt": "d73e38672ef5c375"
       }
@@ -89,7 +89,7 @@
       "inputs": [
         "synthetic_ppgdex_verity_inverted.txt"
       ],
-      "outputHash": "86f88f3e65235106",
+      "outputHash": "b28fb7700e64c1d6",
       "inputHashes": {
         "synthetic_ppgdex_verity_inverted.txt": "1b02dcbda84baed4"
       }
@@ -102,7 +102,7 @@
       "inputs": [
         "synthetic_ppgdex_verity_twoclock.txt"
       ],
-      "outputHash": "36b7abf243dcafd3",
+      "outputHash": "edb5110a7a4995e5",
       "inputHashes": {
         "synthetic_ppgdex_verity_twoclock.txt": "ccce0bad68803e50"
       }
@@ -115,7 +115,7 @@
       "inputs": [
         "synthetic_ppgdex_verity.txt"
       ],
-      "outputHash": "b1179d1b661341d4",
+      "outputHash": "d0c902757d732c8e",
       "inputHashes": {
         "synthetic_ppgdex_verity.txt": "277cb71eed902d44"
       }
