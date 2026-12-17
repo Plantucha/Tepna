@@ -202,3 +202,5 @@ first rail — and the one where a regression is most visible.
 - Parent: `BLE-TRANSPORT-REDESIGN-2026-09-10-BRIEF.md` §1.1 (ruled BUILD 2026-09-17) · siblings promoted: §1.2 `SAMPLE-VALIDITY-ENVELOPE-2026-09-17`, §1.4 `BLE-TIMEBASE-AT-THE-EDGE-2026-09-16`.
 - Precedent to mirror: `capture-host/devcaps.py` (#2561).
 - The mitigation this supersedes the NEED for, and must not remove: #2373 `_settle_gatt_chars`; residue closed `fixed #2376`.
+
+VERIFIED-BY capture-host/tests/test_gattmap.py#test_recorder_one_failed_hash_read_does_not_erase_a_good_hash
