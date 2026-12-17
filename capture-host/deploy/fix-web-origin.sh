@@ -17,7 +17,7 @@ cat > "$TMP" <<'CADDY' || { echo "  ✗ could not write $TMP — not installed (
 # Tepna web — the bundled Dex apps at ONE pinned origin.
 #
 # PIN ONE ORIGIN. localStorage/IndexedDB are per-origin, so http://vigil.local, http://localhost and
-# http://192.168.0.61 are THREE separate profiles and THREE separate longitudinal histories. Reaching
+# http://<box IP> are THREE separate profiles and THREE separate longitudinal histories. Reaching
 # the box by IP one day and by name the next silently splits a subject's night history in half — and a
 # DHCP lease change would orphan the IP-keyed half permanently.
 http://vigil.local, http://vigil {
@@ -45,8 +45,22 @@ if caddy validate --config "$TMP" --adapter caddyfile >/dev/null 2>&1; then
 else
   echo "  ✗ INVALID — not installed (nothing changed)"; exit 1
 fi
-systemctl reload caddy || systemctl restart caddy
+# The reload, the restart and both probes decide the exit status. A config that is installed but not
+# live, or an origin that answers wrong, used to print its code and still exit 0.
+if ! systemctl reload caddy && ! systemctl restart caddy; then
+  echo "  ✗ caddy reload and restart both failed — the new Caddyfile is installed but not live"; exit 1
+fi
 sleep 2
-echo "  caddy: $(systemctl is-active caddy)"
-echo "  by name: HTTP $(curl -s -o /dev/null -w '%{http_code}' --max-time 6 -H 'Host: vigil.local' http://127.0.0.1/)"
-echo "  by IP  : HTTP $(curl -s -o /dev/null -w '%{http_code}' --max-time 6 http://192.168.0.61/) (301 = redirected to the pinned name)"
+state="$(systemctl is-active caddy)"
+by_name="$(curl -s -o /dev/null -w '%{http_code}' --max-time 6 -H 'Host: vigil.local' http://127.0.0.1/)"
+# Loopback with no Host header of the pinned name reaches the same `:80` block as the bare LAN IP,
+# so the probe tests the redirect with no box address in this file.
+by_ip="$(curl -s -o /dev/null -w '%{http_code}' --max-time 6 http://127.0.0.1/)"
+echo "  caddy: $state"
+echo "  by name: HTTP $by_name"
+echo "  by IP  : HTTP $by_ip (loopback, 301 = redirected to the pinned name)"
+fail=0
+[ "$state" = active ] || { echo "  ✗ caddy is not active"; fail=1; }
+[ "$by_name" = 200 ] || { echo "  ✗ the pinned name did not answer 200"; fail=1; }
+[ "$by_ip" = 301 ] || { echo "  ✗ the bare IP did not redirect (expected 301)"; fail=1; }
+exit "$fail"
