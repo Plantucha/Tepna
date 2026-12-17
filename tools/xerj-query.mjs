@@ -73,6 +73,9 @@ export const REFUSE_RERANK = 0.105;
 const RERANK_POOL = 20;
 export const belowRerankFloor = (score) => score < REFUSE_RERANK;
 const RERANK_TIMEOUT_MS = 5000;
+/* A server that accepts the connection and never answers held the search for ever. The limit is long
+   because the embedder can load its model on the first request. Shrike 1707. */
+const REQUEST_TIMEOUT_MS = 30000;
 
 /**
  * THE MEMORY LANE. A lesson note competes with every code, brief and board chunk for five slots. On
@@ -454,11 +457,12 @@ export function deferSuperseded(hits, topK = 5, { marks = null, pathOf = pathOfH
   return { hits: ordered, supersededHeld: lost.length, supersededBy: [...new Set(lost.map((h) => by.get(pathOf(h))))], unreadable };
 }
 
-export async function embedQuery(query, fetchFn = fetch) {
+export async function embedQuery(query, fetchFn = fetch, { timeoutMs = REQUEST_TIMEOUT_MS } = {}) {
   const res = await fetchFn(`${OLLAMA}/v1/embeddings`, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ model: EMBED_MODEL, input: query })
+    body: JSON.stringify({ model: EMBED_MODEL, input: query }),
+    signal: AbortSignal.timeout(timeoutMs)
   });
   if (!res.ok) throw new Error(`embedder HTTP ${res.status}`);
   const j = await res.json();
@@ -499,13 +503,14 @@ export async function hybridSearch({
   superseded = true,
   memorySlots = MEMORY_SLOTS,
   promote = MEMORY_PROMOTE,
-  readFn = readCorpusFile
+  readFn = readCorpusFile,
+  timeoutMs = REQUEST_TIMEOUT_MS
 }) {
   if (!isLoopback(url)) throw new Error(`${url} is not loopback — this tool is dev-only`);
   let vector = null;
   let degraded = null;
   try {
-    vector = await embedFn(query, fetchFn);
+    vector = await embedFn(query, fetchFn, { timeoutMs });
   } catch (e) {
     degraded = `no query vector (${e.message}) — BM25 only, so a paraphrase will rank poorly`;
   }
@@ -517,7 +522,8 @@ export async function hybridSearch({
     const res = await fetchFn(`${url}/${index}/_search`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify(searchBody(query, vec, Math.max(size, memorySlots ? MEMORY_DEPTH : 0)))
+      body: JSON.stringify(searchBody(query, vec, Math.max(size, memorySlots ? MEMORY_DEPTH : 0))),
+      signal: AbortSignal.timeout(timeoutMs)
     });
     if (!res.ok) throw new Error(`xerj HTTP ${res.status} — is the index loaded? (node tools/xerj-load.mjs)`);
     const j = await res.json();
@@ -757,6 +763,25 @@ export async function selftest() {
     ).displaced.length === 0,
     'BM25 alone promotes nothing: nobody measured it there'
   );
+  /* A server that accepts and never answers. The timer keeps the process alive, so a leg with no limit
+     reports the hang in 2 s and does not end as an empty event loop. */
+  const hang = (_u, o) =>
+    new Promise((_res, rej) => {
+      const t = setTimeout(() => rej(new Error('HUNG')), 2000);
+      o.signal?.addEventListener('abort', () => {
+        clearTimeout(t);
+        rej(o.signal.reason);
+      });
+    });
+  const said = (p) =>
+    p.then(
+      () => 'answered',
+      (e) => e.name
+    );
+  ok((await said(embedQuery('q', hang, { timeoutMs: 20 }))) === 'TimeoutError', 'an embedder that never answers stops at the limit');
+  ok((await said(hybridSearch({ query: 'q', fetchFn: hang, embedFn: emb, timeoutMs: 20 }))) === 'TimeoutError', 'an index that never answers stops at the limit');
+  const noVec = await hybridSearch({ query: 'q', fetchFn: (u, o) => (/embeddings/.test(u) ? hang(u, o) : mixed(u, o)), timeoutMs: 20 });
+  ok(/no query vector .*timeout/i.test(noVec.degraded || ''), 'an embedder that stops at the limit degrades to BM25 and names the timeout');
   const gone = await hybridSearch({ query: 'q', fetchFn: fake([NaN, 1]), embedFn: emb, rerank: true });
   ok(Number.isFinite(gone.signals.rerank), 'one absent logit does not remove the floor');
 
