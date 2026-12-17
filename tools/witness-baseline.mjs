@@ -23,7 +23,8 @@
  *   node tools/witness-baseline.mjs --max-probes 50                 # a declared budget
  *   node tools/witness-baseline.mjs --state-dir <dir>               # read one planted dir
  */
-import { readFileSync, readdirSync } from 'node:fs';
+import { mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { stateDirs, stateJsonFiles } from './mutation-map.mjs';
 import { fileURLToPath } from 'node:url';
@@ -65,6 +66,58 @@ export function jsonEntries(dir, { readdirFn = readdirSync } = {}) {
     .filter((n) => n.endsWith('.json'))
     .sort()
     .map((n) => ({ name: n, path: join(dir, n) }));
+}
+
+/** Every state file lands in ONE of three lists. A file that does not open, or is not JSON, is an input
+ *  nobody read; a file with no survivor array is another tool's record and holds no probe. */
+export function readState(entries, { readFn = readFileSync, statFn = statSync } = {}) {
+  const files = [];
+  const noArray = [];
+  const unreadable = [];
+  for (const e of entries) {
+    let j;
+    try {
+      j = JSON.parse(readFn(e.path, 'utf8'));
+    } catch (err) {
+      unreadable.push({ name: e.name, why: String(err?.code || err?.message || err).slice(0, 80) });
+      continue;
+    }
+    const s = j && (j.survivors || j.results || j.mutants);
+    if (!Array.isArray(s)) {
+      noArray.push(e.name);
+      continue;
+    }
+    files.push({ file: j.file || e.name, survivors: s, ...stateDate(j, e.path, statFn) });
+  }
+  return { files, noArray, unreadable };
+}
+
+/** When the sweep ran: its own field, else the file's mtime, labelled as such, else null. */
+export function stateDate(j, path, statFn = statSync) {
+  for (const k of ['finishedAt', 'at']) {
+    const ms = typeof j[k] === 'string' ? Date.parse(j[k]) : Number.NaN;
+    if (Number.isFinite(ms)) return { date: new Date(ms).toISOString().slice(0, 10), dateFrom: k };
+  }
+  try {
+    return { date: statFn(path).mtime.toISOString().slice(0, 10), dateFrom: 'mtime' };
+  } catch {
+    return { date: null, dateFrom: null };
+  }
+}
+
+/** Is the condition each probe tests still in its source? The state holds no commit, so this is what
+ *  says how old it reads. `noSource` counts a probe whose file is not in this tree. */
+export function sourceCurrency(probes, readSrc) {
+  const cache = new Map();
+  const out = { present: 0, gone: 0, noSource: 0 };
+  for (const p of probes) {
+    if (!cache.has(p.file)) cache.set(p.file, readSrc(p.file));
+    const src = cache.get(p.file);
+    if (src === null) out.noSource++;
+    else if (src.includes(p.a)) out.present++;
+    else out.gone++;
+  }
+  return out;
 }
 
 /** A budget wants a positive integer. `--max-probes 0` and `--max-probes x` are refusals, not a full run. */
@@ -246,6 +299,60 @@ if (IS_MAIN && process.argv.includes('--selftest')) {
   );
   ok('a budget over the set is not a truncation', applyBudget([1, 2], 9).truncated === false);
   ok('a non-integer budget refuses', !parseBudget('x').ok && !parseBudget('0').ok && !parseBudget('2.5').ok && parseBudget('5').n === 5);
+  const st = readState(
+    [
+      { name: 'a.json', path: 'a' },
+      { name: 'b.json', path: 'b' },
+      { name: 'c.json', path: 'c' },
+      { name: 'd.json', path: 'd' }
+    ],
+    {
+      readFn: (p) => ({ a: '{"file":"f.js","survivors":[],"at":"2020-01-01T00:00:00Z"}', b: '{not json', c: '{"findings":1}', d: '{"survivors":[]}' })[p],
+      statFn: () => ({ mtime: new Date(Date.UTC(2021, 1, 3)) })
+    }
+  );
+  ok('each state file lands in one list', st.files.length === 2 && st.unreadable.length === 1 && st.unreadable[0].name === 'b.json' && st.noArray.join() === 'c.json', JSON.stringify(st));
+  ok(
+    'a state file carries its own date, else its mtime, labelled',
+    st.files[0].date === '2020-01-01' && st.files[0].dateFrom === 'at' && st.files[1].date === '2021-02-03' && st.files[1].dateFrom === 'mtime'
+  );
+  const cur = sourceCurrency(
+    [
+      { file: 'f', a: 'x < 1' },
+      { file: 'f', a: 'gone > 1' },
+      { file: 'none', a: 'x' }
+    ],
+    (f) => (f === 'f' ? 'if (x < 1) y' : null)
+  );
+  ok('a probe whose condition left the source is counted', cur.present === 1 && cur.gone === 1 && cur.noSource === 1, JSON.stringify(cur));
+  /* The call site, over planted directories. */
+  const tmp = mkdtempSync(join(tmpdir(), 'witness-baseline-'));
+  try {
+    const run = () => spawnSync(process.execPath, [fileURLToPath(import.meta.url), '--state-dir', tmp, '--max-probes', '1'], { encoding: 'utf8', timeout: 60000 });
+    writeFileSync(join(tmp, 'bad.json'), '{not json');
+    const none = run();
+    ok(
+      'a directory with no readable state refuses with exit 2 and prints no table',
+      none.status === 2 && /bad\.json/.test(none.stderr) && !/probes considered/.test(none.stdout),
+      `status ${none.status}`
+    );
+    writeFileSync(join(tmp, 'good.json'), JSON.stringify({ file: 'f.js', at: '2020-01-01T00:00:00Z', survivors: [{ line: 1, op: 'cmp', before: 'if (h < 0) x', after: 'if (h <= 0) x' }] }));
+    const part = run();
+    ok(
+      'one unreadable file beside a good one is named and exits 2',
+      part.status === 2 && /1 unreadable/.test(part.stdout) && /bad\.json/.test(part.stderr),
+      `status ${part.status} ${part.stdout.slice(0, 300)}`
+    );
+    rmSync(join(tmp, 'bad.json'));
+    const whole = run();
+    ok(
+      'CONTROL: a readable directory exits 0 and prints the state date',
+      whole.status === 0 && /2020-01-01/.test(whole.stdout) && /probes considered : 1 of 1/.test(whole.stdout),
+      `status ${whole.status} ${whole.stdout.slice(0, 300)}`
+    );
+  } finally {
+    rmSync(tmp, { recursive: true, force: true });
+  }
   /* The exit CODE is the contract `flag-exit-drive.mjs` drives, so the leg spawns rather than asserts. */
   const bogus = spawnSync(process.execPath, [fileURLToPath(import.meta.url), '--nope'], { encoding: 'utf8', timeout: 20000 });
   ok('an unknown flag refuses with exit 2', bogus.status === 2 && /unknown flag/.test(String(bogus.stderr)), `status ${bogus.status}`);
@@ -278,13 +385,11 @@ if (IS_MAIN && !process.argv.includes('--selftest')) {
     console.error('  tried: ' + read.join('  then  '));
     process.exit(2);
   }
-  const files = [];
-  for (const e of entries) {
-    try {
-      const j = JSON.parse(readFileSync(e.path, 'utf8'));
-      const s = j.survivors || j.results || j.mutants;
-      if (Array.isArray(s)) files.push({ file: j.file || e.name, survivors: s });
-    } catch {}
+  const { files, noArray, unreadable } = readState(entries);
+  for (const u of unreadable) console.error(`✗ state file not read: ${u.name} — ${u.why}`);
+  if (!files.length) {
+    console.error(`✗ no survivor array in ${entries.length} state file(s) (${unreadable.length} unreadable, ${noArray.length} without one) — a missing INPUT, not a finding of zero.`);
+    process.exit(2);
   }
   const probes = probesFrom(files);
   const budget = applyBudget(probes, MAX);
@@ -305,10 +410,28 @@ if (IS_MAIN && !process.argv.includes('--selftest')) {
   const n = budget.considered.length;
   const pct = (k) => (n ? `${((100 * k) / n).toFixed(1)}%` : 'no population');
   console.log(`\n▸ CLASSICAL BASELINE — no model, ladder of ${LADDER.length} values`);
+  const dates = files
+    .map((f) => f.date)
+    .filter(Boolean)
+    .sort();
+  const cur = sourceCurrency(budget.considered, (f) => {
+    try {
+      return readFileSync(join(ROOT, f), 'utf8');
+    } catch {
+      return null;
+    }
+  });
+  console.log(`  state files       : ${files.length} with survivors, ${noArray.length} without a survivor array, ${unreadable.length} unreadable  (of ${entries.length})`);
+  console.log(
+    `  state written     : ${dates.length ? `${dates[0]} to ${dates[dates.length - 1]}` : 'no date'}  (${files.filter((f) => f.dateFrom === 'mtime').length} of ${files.length} by file mtime: the record holds no date)`
+  );
+  console.log(`  still in source   : ${cur.present} of ${n}  (${cur.gone} gone, ${cur.noSource} with no source file here)`);
   console.log(`  probes considered : ${n} of ${budget.total}${budget.truncated ? `   — BUDGETED by --max-probes ${MAX}; this is NOT the whole set` : ''}`);
   console.log(`  witness found     : ${hit}  (${pct(hit)} of considered)`);
   console.log(`  no witness found  : ${miss}`);
   console.log(`  declined (>4 vars): ${declined}`);
   console.log(`  wall clock        : ${sec.toFixed(1)}s   — no GPU, no model`);
   if (budget.truncated) console.log('  ⚠ a budgeted run answers about its own subset, never about the probe set as a whole.');
+  /* A table over a part of the state is not the baseline. It is printed, and the exit says so. */
+  if (unreadable.length) process.exitCode = 2;
 }

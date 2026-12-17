@@ -64,8 +64,7 @@
     "tools/trio-batch.mjs",
     "tools/trio-power-headless.mjs",
     "tools/validate-exports.mjs",
-    "tools/wearable-sync.mjs",
-    "tools/witness-baseline.mjs"
+    "tools/wearable-sync.mjs"
   ],
   "at": "2026-12-08T05:46:32.096Z",
   "commit": "3c63c542"

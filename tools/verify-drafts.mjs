@@ -28,12 +28,14 @@
 //   UNEXECUTABLE — the co-load realm cannot reach the call (missing global, throwing constructor).
 //                  NOT a divergence: we did not measure it, and saying so is the point. Counting an
 //                  unexecutable as verified is how a blind spot ships as a green number.
+//   UNPARSED     — a `mutant:` marker whose block does not read as a draft. Nothing was run for it.
 //
 // This tool VERIFIES ONLY. It never edits a draft's content and never adopts anything.
 
 import { execFileSync } from 'node:child_process';
 import { createRequire } from 'node:module';
-import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import vm from 'node:vm';
@@ -72,17 +74,27 @@ export function suiteSerializer(root = ROOT) {
   return mod.dexSerializeForEq;
 }
 
-/** Parse one drafts file into blocks. Content is READ, never rewritten. */
-export function parseDrafts(text) {
+/** Parse one drafts file into blocks. Content is READ, never rewritten.
+ *  Every `mutant:` marker is a draft somebody has to decide on, so a block that does not parse is
+ *  returned with what it lacks, never dropped. `parseDrafts` is the readable half. */
+export function readDrafts(text) {
   const out = [];
+  const unparsed = [];
   for (const chunk of text.split('/* mutant:').slice(1)) {
     const mutant = chunk.split('\n')[0].trim();
     const call = (chunk.match(/const out = ([\s\S]*?);\s*\n\s*T\.eq\(/) || [])[1];
     const eq = chunk.match(/T\.eq\((".*?"),\s*JSON\.stringify\(([\s\S]*?)\),\s*([\s\S]*?)\);\s*\n/);
-    if (!call || !eq) continue;
+    if (!call || !eq) {
+      unparsed.push({ mutant, bucket: 'UNPARSED', reason: !call ? 'no `const out = …;` line directly before a T.eq' : 'no T.eq over a JSON.stringify projection' });
+      continue;
+    }
     out.push({ mutant, call: call.trim(), label: eq[1], projection: eq[2].trim(), expected: eq[3].trim() });
   }
-  return out;
+  return { drafts: out, unparsed };
+}
+
+export function parseDrafts(text) {
+  return readDrafts(text).drafts;
 }
 
 /* Extra modules the suite's realm carries beyond `dex-coload.js`'s manifest. The manifest is the
@@ -276,7 +288,7 @@ export function renderSummary(results, stamp, realmLabel = 'unspecified') {
     "   the realm that will run it. Comparison uses the suite's own `dexSerializeForEq`, so @undef /",
     '   @NaN / @-0 tagging round-trips exactly as T.eq will apply it after adoption.',
     '',
-    `   VERIFIED ${n('VERIFIED')}   DIVERGENT ${n('DIVERGENT')}   UNEXECUTABLE ${n('UNEXECUTABLE')}   (of ${results.length})`,
+    `   VERIFIED ${n('VERIFIED')}   DIVERGENT ${n('DIVERGENT')}   UNEXECUTABLE ${n('UNEXECUTABLE')}   UNPARSED ${n('UNPARSED')}   (of ${results.length})`,
     ''
   ];
   const div = results.filter((r) => r.bucket === 'DIVERGENT');
@@ -289,6 +301,12 @@ export function renderSummary(results, stamp, realmLabel = 'unspecified') {
   if (un.length) {
     lines.push('   ⚠️ UNEXECUTABLE — the realm could not reach these. NOT a pass and NOT a failure:', '      nothing was measured, and counting them as verified is how a blind spot ships green.');
     for (const r of un) lines.push(`     · ${r.call} — ${String(r.reason).slice(0, 74)}`);
+    lines.push('');
+  }
+  const up = results.filter((r) => r.bucket === 'UNPARSED');
+  if (up.length) {
+    lines.push('   ⚠️ UNPARSED — these blocks do not read as a draft, so nothing was run for them:');
+    for (const r of up) lines.push(`     · ${String(r.mutant).replaceAll('*/', '* /').slice(0, 60)} — ${r.reason}`);
     lines.push('');
   }
   lines.push(MARK_END);
@@ -321,17 +339,18 @@ export function verifyPile(ctx, ser, { root = ROOT, write = writeFileSync, now =
     .filter((f) => f.endsWith('.drafts.js'))
     .sort();
   const serializer = ser || suiteSerializer(root);
-  const totals = { VERIFIED: 0, DIVERGENT: 0, UNEXECUTABLE: 0 };
+  const totals = { VERIFIED: 0, DIVERGENT: 0, UNEXECUTABLE: 0, UNPARSED: 0 };
   for (const f of files) {
     const p = join(dir, f);
     const text = readFileSync(p, 'utf8');
-    const results = parseDrafts(text).map((d) => verifyDraft(ctx, serializer, d));
+    const { drafts, unparsed } = readDrafts(text);
+    const results = [...drafts.map((d) => verifyDraft(ctx, serializer, d)), ...unparsed];
     for (const r of results) totals[r.bucket]++;
     if (!dryRun) write(p, withSummary(text, renderSummary(results, now(), realmLabel)), 'utf8');
     const n = (b) => results.filter((r) => r.bucket === b).length;
-    process.stderr.write(`  ${f.padEnd(30)} verified ${n('VERIFIED')}  divergent ${n('DIVERGENT')}  unexecutable ${n('UNEXECUTABLE')}\n`);
+    process.stderr.write(`  ${f.padEnd(30)} verified ${n('VERIFIED')}  divergent ${n('DIVERGENT')}  unexecutable ${n('UNEXECUTABLE')}  unparsed ${n('UNPARSED')}\n`);
   }
-  process.stderr.write(`TOTAL verified ${totals.VERIFIED} · divergent ${totals.DIVERGENT} · unexecutable ${totals.UNEXECUTABLE}  [realm: ${realmLabel}]\n`);
+  process.stderr.write(`TOTAL verified ${totals.VERIFIED} · divergent ${totals.DIVERGENT} · unexecutable ${totals.UNEXECUTABLE} · unparsed ${totals.UNPARSED}  [realm: ${realmLabel}]\n`);
   // Exit 0 always: this REPORTS, it does not gate. Adoption reads the buckets and decides.
   return 0;
 }
@@ -366,6 +385,23 @@ export function selftest() {
   const SAMPLE = `/* header */\n\n  /* mutant: num -> 0  @ x\n     PROPERTY (model-written, needs a human read):\n     prose */\n  {\n    const out = Math.max(1,2);\n    T.eq("label", JSON.stringify(out), "2");\n  }\n`;
   const parsed = parseDrafts(SAMPLE);
   ok('a draft block parses to call + projection + expected', parsed.length === 1 && parsed[0].call === 'Math.max(1,2)' && parsed[0].expected === '"2"', JSON.stringify(parsed[0] || null).slice(0, 90));
+
+  const NO_EQ = '/* mutant: cmp @ y */\n  {\n    const out = Math.max(1,2);\n    T.ok("label", out === 2);\n  }\n';
+  const mixed = readDrafts(SAMPLE + NO_EQ);
+  ok('a marker with no T.eq is UNPARSED with its reason, never dropped', mixed.drafts.length === 1 && mixed.unparsed.length === 1 && !!mixed.unparsed[0].reason, JSON.stringify(mixed.unparsed));
+  const eqOnly = readDrafts('/* mutant: cmp @ z */\n  {\n    const out = 1;\n    T.eq("l", out, 1);\n  }\n');
+  ok('…and a T.eq over no projection names the projection', eqOnly.unparsed.length === 1 && /projection/.test(eqOnly.unparsed[0].reason), JSON.stringify(eqOnly));
+  /* The call site: the pile verifier over one planted directory, with the write captured. */
+  const pile = mkdtempSync(join(tmpdir(), 'verify-drafts-'));
+  try {
+    mkdirSync(join(pile, '.git', 'tepna-mutation'), { recursive: true });
+    writeFileSync(join(pile, '.git', 'tepna-mutation', 'm.js.drafts.js'), SAMPLE + NO_EQ);
+    let wrote = '';
+    verifyPile(vm.createContext({ Math, JSON }), ser, { root: pile, write: (_p, t) => (wrote = t), now: () => '2026-01-01', realmLabel: 'selftest' });
+    ok('the pile summary counts the unparsed block in its total', /VERIFIED 1 .*UNPARSED 1 {3}\(of 2\)/.test(wrote), wrote.slice(0, 400));
+  } finally {
+    rmSync(pile, { recursive: true, force: true });
+  }
 
   /* THE PLANTED DIVERGENT DRAFT — the control this tool exists for. Same call, a recorded value the
      code does not produce. A verifier that cannot fail here certifies everything, which is worse
