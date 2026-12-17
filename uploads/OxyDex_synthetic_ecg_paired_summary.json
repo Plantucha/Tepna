@@ -1441,21 +1441,21 @@
       },
       "hrCrossCheck": {
         "oxyMeanHr": 58.1,
-        "ecgMeanHr": 58.4,
-        "deltaBpm": -0.3,
+        "ecgMeanHr": 58.5,
+        "deltaBpm": -0.4,
         "oxyFloor": 51,
         "ecgFloor": null
       },
       "realHRV": {
-        "rmssd": 39.1,
+        "rmssd": 38.8,
         "sdnn": 52.8,
-        "pnn50": 26.9,
-        "meanHr": 58.4
+        "pnn50": 26.8,
+        "meanHr": 58.5
       },
       "ecgApnea": {
-        "cvhrIndex": 2,
+        "cvhrIndex": 2.1,
         "cvhrEvents": 4,
-        "cvhrHours": 1.97
+        "cvhrHours": 1.88
       },
       "respRateInstability": null
     },
