@@ -1487,6 +1487,41 @@ export const SEEDS = [
     note: 'The 0.1 slope credit in the event confidence now needs a slope that the ECG export supplied. A missing slope earns none.'
   },
   {
+    at: 'resp-acc-analysis.js:98',
+    state: 'fixed',
+    note: "readEDF read an unreadable or zero-width digital range as one count and published raw counts as L/s. Such a channel is now absent and named in uncalibrated, and the page names edf-range-unreadable. Plant: tests/dex-tests.js group '∅ resp-acc — a fit, a bias or a calibration the data cannot give is refused'"
+  },
+  {
+    at: 'resp-acc-analysis.js:460',
+    state: 'fixed',
+    note: "Three locks on one day fitted a drift rate of 0, or of 1.35e16 s/day when the weighted mean day rounded. fitDrift compares the days and returns null. Plant: tests/dex-tests.js group '∅ resp-acc — a fit, a bias or a calibration the data cannot give is refused'"
+  },
+  {
+    at: 'resp-acc-analysis.js:588',
+    state: 'fixed',
+    note: "A night with no other night to calibrate on took a bias of 0 and scored uncorrected. looBias leaves it out and names it in refused; the page reports the count, or refuses the section. Plant: tests/dex-tests.js group '∅ resp-acc — a fit, a bias or a calibration the data cannot give is refused'"
+  },
+  {
+    at: 'resp-acc-analysis.js:874',
+    state: 'fixed',
+    note: "The scatter t of a fit with no residual was 0 and the band form said that the scatter does not vary. t and r are null there, and the form says not determined. Plant: tests/dex-tests.js group '∅ resp-acc — a fit, a bias or a calibration the data cannot give is refused'"
+  },
+  {
+    at: 'resp-acc-analysis-app.js:838',
+    state: 'fixed',
+    note: "With no drift model every night read off-model. onDriftModel returns null and driftPlotCaption says that the nights were not compared. Plant: tests/dex-tests.js group '∅ resp-acc — a fit, a bias or a calibration the data cannot give is refused'"
+  },
+  {
+    at: 'resp-acc-analysis-app.js:141',
+    state: 'fixed',
+    note: 'The page guessed mg when the parser refused a unit. It now passes null, so actigraphy refuses with unit-unknown and the movement channel is absent. Hand-read by Osprey 2026-12-17; the page is outside the headless lane.'
+  },
+  {
+    at: 'resp-acc-analysis.js:65',
+    state: 'fixed',
+    note: 'BOOKKEEPING. Already fixed on main and hand-read 2026-12-17 by Osprey against origin/main 3737ab5d0: edfHeaderMs routes both EDF headers through mkTMs, which range-checks each component and returns null.'
+  },
+  {
     at: 'glucodex-dsp.js:1372',
     state: 'fixed',
     note: 'A record with under 20 finite readings, or with one value throughout, now answers `detected: null` with a reason and a count. The export publishes that refusal. `detected: false` means checked and clean.'
