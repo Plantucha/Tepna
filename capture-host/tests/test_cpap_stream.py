@@ -562,7 +562,8 @@ def _recording_pump():
     without it, dropping or swapping any of those arguments is an invisible mutation."""
     seen = {}
 
-    async def pump(bus, write, recv_frame, pk, cid, *, channels=None, should_stop=None):
+    async def pump(bus, write, recv_frame, pk, cid, *, channels=None, should_stop=None, **rest):
+        seen.update(rest)
         seen.update(
             bus=bus, write=write, recv_frame=recv_frame, pk=pk, cid=cid, channels=channels, should_stop=should_stop
         )
@@ -2651,7 +2652,7 @@ class _RawStub:
 
 
 # ── INV8 · continuity_status rides the pump end to end ─────────────────────────────────────────
-def _data_at(stamp, n=10, stream_id=1):
+def _data_at(stamp, n=10, stream_id=1, interval_ms=40):
     """`_data` with a chosen device `startTime` — the continuity verification reads that field."""
     return _enc(
         {
@@ -2659,7 +2660,7 @@ def _data_at(stamp, n=10, stream_id=1):
             "method": "StreamData",
             "params": {
                 "data": [{"PatientFlow": [0.1] * n}, {"MaskPressure": [5.0] * n}],
-                "intervalMs": 40,
+                "intervalMs": interval_ms,
                 "startTime": stamp,
                 "streamId": stream_id,
             },
@@ -3473,3 +3474,99 @@ def test_the_CPAP_connect_records_only_a_tree_that_holds_RX_and_TX(monkeypatch):
 
     _run(go())
     assert seen == {"need": (_GATT_RX_UUID, _GATT_TX_UUID)}, seen
+
+
+# ── the rate of one start ─────────────────────────────────────────────────────────────────────────────
+def test_a_start_hands_its_rate_to_the_pump_and_says_which_rate_runs():
+    async def go():
+        connect, _ = _connector()
+        pump, seen = _recording_pump()
+        c = CS.LiveStreamController(_ControllerBus(), connect, _creds, _idle_devices, pump=pump)
+        started = await c.op("start", sample_interval_ms=160)
+        await asyncio.sleep(0.01)
+        assert seen["sample_interval_ms"] == 160 and started["sample_interval_ms"] == 160
+        again = await c.op("start", sample_interval_ms=2000)
+        assert again["already"] is True and again["sample_interval_ms"] == 160, "the running stream keeps its rate"
+        await c.op("stop")
+        # chosen per start: the next plain start is back at the default, and sends no rate at all
+        seen.clear()
+        plain = await c.op("start")
+        await asyncio.sleep(0.01)
+        assert plain["sample_interval_ms"] == 40 and "sample_interval_ms" not in seen
+        await c.op("stop")
+        slow = await c.op("start", sample_interval_ms=2000)
+        assert "edf_note" not in slow, "no EDF sink is configured, so there is no file to refuse"
+        await c.op("stop")
+
+    _run(go())
+
+
+def test_a_start_at_a_rate_that_no_EDF_can_carry_says_so():
+    async def go():
+        for ms, note in (
+            (160, None),
+            (2000, "no EDF at 2000 ms: flow sampled slower than 2 Hz does not show each breath"),
+        ):
+            connect, _ = _connector()
+            pump, _seen = _recording_pump()
+            c = CS.LiveStreamController(
+                _ControllerBus(), connect, _creds, _idle_devices, pump=pump, edf_sink_factory=_RecordingSink
+            )
+            started = await c.op("start", sample_interval_ms=ms)
+            assert started.get("edf_note") == note
+            await c.op("stop")
+
+    _run(go())
+
+
+def test_a_160_ms_start_writes_a_6p25_Hz_EDF_and_the_envelope_holds_both_intervals(tmp_path):
+    """End to end through the real pump, the real handshake and the real writer: what the request asked,
+    what the device stated, and what the file's header says are one rate."""
+    import cpap_edf
+    import cpap_edf_writer
+
+    sink = cpap_edf_writer.EdfSink(str(tmp_path), "23211234567", flow_scale_verified=True)
+    dev = FakeDev(_handshake() + [_ack()] + [_data_at("2026-08-23T22:15:03Z", n=375, interval_ms=160)])
+    envelopes = []
+    bus = FakeBus()
+    _run(
+        CS.stream_to_bus(
+            bus,
+            dev.write,
+            dev.recv_frame,
+            PAIR_KEY,
+            "cid",
+            cipher_factory=_identity_factory,
+            max_batches=1,
+            extra_sinks=[_RawStub(), sink],
+            acq_evidence_out=envelopes.append,
+            sample_interval_ms=160,
+        )
+    )
+    provenance = envelopes[0].to_dict()["provenance"]
+    assert (provenance["requested_interval_ms"], provenance["observed_interval_ms"]) == (160, 160)
+    assert provenance["edf_artifact"] == sink.path
+    with open(sink.path, "rb") as fh:
+        edf = cpap_edf.read_edf(fh.read())
+    assert edf.n_records == 1 and edf.signals[0].spr / float(edf.record_duration) == 6.25
+
+
+def test_the_envelope_names_a_device_that_ignored_the_requested_rate():
+    dev = FakeDev(_handshake() + [_ack()] + [_data_at("2026-08-23T22:15:03Z")])
+    envelopes = []
+    _run(
+        CS.stream_to_bus(
+            FakeBus(),
+            dev.write,
+            dev.recv_frame,
+            PAIR_KEY,
+            "cid",
+            cipher_factory=_identity_factory,
+            max_batches=1,
+            extra_sinks=[_RawStub()],
+            acq_evidence_out=envelopes.append,
+            sample_interval_ms=160,
+        )
+    )
+    provenance = envelopes[0].to_dict()["provenance"]
+    assert (provenance["requested_interval_ms"], provenance["observed_interval_ms"]) == (160, 40)

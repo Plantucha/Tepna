@@ -320,6 +320,17 @@ pick turns `_RFL` into a 0.5 Hz pick of the flow — the card says so next to th
 `capture-host` behavioural. **Done when:** a 160 ms start writes an EDF whose header rate is 6.25 Hz and
 whose `observed_interval_ms` evidence is 160, and an out-of-range value returns 400 with the range named.
 
+**BUILT 2026-12-17 (Heron).** Both acceptance items hold in tests: a 160 ms start through the real pump
+and the real writer gives a 6.25 Hz header with 160 in the evidence, and a value outside 10–65000 gets a
+400 that names the range. It did not wait for WU3, because the page text states the stream's rate now.
+Three facts for the next reader:
+- The EDF writer wrote a 25 Hz header at every rate, with a warning only. It now takes the device's rate.
+- Below 2 Hz the box writes no EDF and says so in the response. CPAPDex counts breaths from that file, and
+  flow at 0.5 Hz gives a wrong count.
+- WU3 must read `sample_interval_ms` when it decimates the slow channels, because 40 ms is not certain.
+
+No start at 160 ms has run on the device yet. The first one after a deploy is the live check.
+
 ### Probe P — `_BYV` / `TCV`
 Documented "present from firmware 8.6.0" at 40 ms; the SD card writes no `TCV.edf`. One `StartStream`
 with `_BYV` in a live session; record accept/reject and, if accepted, whether values vary. Not a unit

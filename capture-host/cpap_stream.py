@@ -24,6 +24,8 @@ import as11_pull
 from cpap_ingest import GapCounters
 import telemetry
 
+DEFAULT_INTERVAL_MS = 40  # 25 Hz, the rate of the card's own BRP channels
+
 _log = logging.getLogger("tepna.cpap")
 
 # The BRP waveforms and their bus presentation. dataId → (bus key, label, unit). The device streams flow
@@ -157,7 +159,7 @@ async def stream_to_bus(
     *,
     channels=None,
     extra_sinks=None,
-    sample_interval_ms=40,
+    sample_interval_ms=DEFAULT_INTERVAL_MS,
     cipher_factory=as11_cipher.make_cipher,
     max_batches=None,
     should_stop=None,
@@ -356,12 +358,21 @@ async def stream_to_bus(
                 clock_offset_provider,
                 continuity=continuity,
                 events=events,
+                requested_ms=requested_ms,
             )
     return delivered
 
 
 def _emit_acq_evidence(
-    out, sinks, counters, observed_ms, stopped_cleanly, clock_offset_provider=None, continuity=None, events=None
+    out,
+    sinks,
+    counters,
+    observed_ms,
+    stopped_cleanly,
+    clock_offset_provider=None,
+    continuity=None,
+    events=None,
+    requested_ms=None,
 ):
     """Assemble the live envelope from the closed sinks and hand it to `out`. Never raises into the
     pump: evidence is a REPORT ABOUT the acquisition, so failing to write it must not also destroy the
@@ -396,6 +407,7 @@ def _emit_acq_evidence(
                 continuity=continuity.snapshot() if continuity is not None else None,
                 edf_path=edf,
                 observed_interval_ms=observed_ms,
+                requested_interval_ms=requested_ms,
                 stopped_cleanly=stopped_cleanly,
                 start_time_ms=start_ms,
                 # WHICH CLOCKS STAMPED THE RECORD, read off the record itself. Left unpassed this took
@@ -500,6 +512,7 @@ class LiveStreamController:
         self._therapy_end_sink = None  # this session's flow witness, kept for `ended_on_flow`
         self._task = None
         self._stop = None
+        self._interval_ms = DEFAULT_INTERVAL_MS  # what the running stream was asked for
         self._disconnect = None
         # §7 START/STOP CONCURRENCY. `_start` has an `await self._connect()` BETWEEN the `_running()` check
         # and assigning `_task`, so two concurrent op("start") calls both pass the check and both spawn a
@@ -553,7 +566,8 @@ class LiveStreamController:
         at start-INTENT, not at capturing."""
         return self._starting or self._running()
 
-    async def op(self, action):
+    async def op(self, action, *, sample_interval_ms=None):
+        """`sample_interval_ms` is the rate for THIS start only; None asks for the 25 Hz default."""
         if action != "start":
             async with self._lock:
                 return await self._stop_op()
@@ -576,16 +590,23 @@ class LiveStreamController:
         async with self._lock:
             self._starting = True
             try:
-                return await self._start()
+                return await self._start(sample_interval_ms)
             finally:
                 # Cleared whether the start SUCCEEDED or FAILED. A flag left set on the failure path
                 # would mute the shadow detector for the rest of the night, which is worse than the
                 # race it was added to close.
                 self._starting = False
 
-    async def _start(self):
+    async def _start(self, sample_interval_ms=None):
         if self._running():
-            return {"ok": True, "streaming": True, "already": True, "channels": self._keys()}
+            # The rate of the stream that RUNS, not the one this click asked for.
+            return {
+                "ok": True,
+                "streaming": True,
+                "already": True,
+                "channels": self._keys(),
+                "sample_interval_ms": self._interval_ms,
+            }
         devs = self._devices()
         reason = gate(devs, enabled=self._coexistence_gate)
         if reason:
@@ -622,6 +643,9 @@ class LiveStreamController:
         self._disconnect = disconnect
         self._stop = asyncio.Event()
         kw = {"channels": self._channels, "should_stop": self._stop}
+        if sample_interval_ms is not None:
+            kw["sample_interval_ms"] = sample_interval_ms
+        self._interval_ms = sample_interval_ms or DEFAULT_INTERVAL_MS
         # THE DROP PROBE, when this transport carries one. It rides ON `disconnect` rather than as a
         # fourth element of the tuple, and that is a deliberate choice about blast radius: the connect
         # result is unpacked as a triple at fifteen call sites on the P0 path — the two operator
@@ -681,7 +705,16 @@ class LiveStreamController:
                 disconnect,
             )
         )
-        out = {"ok": True, "streaming": True, "channels": self._keys()}
+        out = {
+            "ok": True,
+            "streaming": True,
+            "channels": self._keys(),
+            "sample_interval_ms": self._interval_ms,
+        }
+        if self._edf_sink_factory is not None:
+            refusal = cpap_edf_writer.edf_refusal(self._interval_ms)
+            if refusal:
+                out["edf_note"] = refusal
         if self._continuity is not None:
             out.update(self._continuity.snapshot())  # INV8: the state this session OPENED in
         return out

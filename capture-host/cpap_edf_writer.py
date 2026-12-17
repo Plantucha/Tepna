@@ -34,9 +34,13 @@ import cpap_edf
 
 _log = logging.getLogger("tepna.cpap")
 
-# §2 — a BRP.edf is a 25 Hz (40 ms) format. The EdfSink builds at that rate, so if the device's OBSERVED
-# interval differs, the EDF timing would be silently wrong — the sink records the mismatch instead.
-_EXPECTED_INTERVAL_MS = 40
+# A card's BRP.edf is 25 Hz. The sink takes the rate that the stream was asked for, and then the rate
+# the device states on its first batch, so the header always carries the rate of the samples.
+_CARD_INTERVAL_MS = 40
+_RECORD_SECONDS = 60
+# The breath detector that reads a BRP file counts up to 50 breaths a minute. Below 2 Hz a fast breath
+# aliases into a slow one, so the file would state a breath rate that nobody had.
+_SLOWEST_FLOW_MS = 500
 
 # The device start_time, per the Clock Contract: an explicit regex, NEVER a locale parse. The device
 # labels its stream clock with a trailing Z, but these machines carry no real zone — the stamp is local
@@ -56,6 +60,15 @@ def _identity(x: float) -> float:
     """Default flow→L/s conversion: pass the device float through unchanged. Replaced by the pinned
     factor once a same-night SD-card BRP.edf confirms the StreamData PatientFlow unit."""
     return x
+
+
+def edf_refusal(interval_ms, record_seconds=_RECORD_SECONDS) -> str | None:
+    """Why no BRP.edf can carry a stream at `interval_ms`, or None when one can."""
+    if interval_ms > _SLOWEST_FLOW_MS:
+        return f"no EDF at {interval_ms} ms: flow sampled slower than 2 Hz does not show each breath"
+    if interval_ms % 1 or record_seconds * 1000 % interval_ms:
+        return f"no EDF at {interval_ms} ms: a {record_seconds} s record holds no whole number of samples"
+    return None
 
 
 class EdfSink:
@@ -95,13 +108,33 @@ class EdfSink:
         # the-loop). The cost is one copy of the record bytes in memory, 2.6 MB for such a night.
         self._record_cache: dict[int, bytes] = {}
         self.unpaired_batches = 0  # batches carrying one channel only, skipped to keep flow/pressure aligned
-        self._interval_checked = False  # §2 — observed-interval validated once, on the first batch
+        self._interval_ms = _CARD_INTERVAL_MS
+        self._interval_checked = False  # the device's own interval, taken from the first batch that states it
+        self.refused: str | None = None  # why this session writes no file
         self._closed = False
 
     # ── the ingestion-seam interface (open/on_batch/close), shared with the bus sink ──────────────────
     def open(self, channels, fs):
-        """Called once before the first batch. `channels`/`fs` are accepted for parity with the bus sink;
-        the BRP layout and 25 Hz rate are fixed by the EDF spec, so nothing is stored from them here."""
+        """Called once before the first batch. `channels`/`fs` are accepted for parity with the bus sink.
+        The requested rate stands until a batch states the device's own."""
+        if isinstance(fs, (int, float)) and fs > 0:
+            self._interval_ms = round(1000 / fs)
+
+    def _settle_rate(self, batch):
+        """Take the sample interval from the batch, or keep the requested one when the batch states none."""
+        iv = batch.get("interval_ms")
+        if isinstance(iv, (int, float)) and iv > 0:
+            self._interval_checked = True
+        else:
+            iv = self._interval_ms
+        self.refused = edf_refusal(iv, self._record_seconds)
+        if self.refused:
+            _log.warning("CPAP EDF sink: %s", self.refused)
+        elif iv != self._interval_ms:
+            self._interval_ms = int(iv)
+            # Records encoded at the old rate are not records of this file.
+            self._record_cache.clear()
+            self._flushed_records = 0
 
     def on_batch(self, batch):
         """One StreamData batch: set the start from the DEVICE clock on the first, then accumulate the
@@ -113,19 +146,13 @@ class EdfSink:
         ran ahead by one batch, every later pressure sample was paired with a flow sample from another
         instant. Keeping the pair aligned costs the lone channel's samples for that batch; they are counted
         in `unpaired_batches` and logged, so the loss is visible rather than silent misalignment."""
+        # The rate comes BEFORE the start: a refused session must not create a night folder or a path.
+        if not self._interval_checked and not self.refused:
+            self._settle_rate(batch)
+        if self.refused:
+            return
         if self._start is None:
             self._set_start(batch.get("start_time"))
-        if not self._interval_checked:
-            iv = batch.get("interval_ms")  # §2 — consume the device's OWN interval, don't assume
-            if isinstance(iv, (int, float)) and iv > 0:
-                self._interval_checked = True
-                if iv != _EXPECTED_INTERVAL_MS:
-                    _log.warning(
-                        "CPAP EDF sink: observed interval %s ms != the BRP 25 Hz rate (%s ms) — the EDF is "
-                        "built at 25 Hz, so its timing will not match the stream",
-                        iv,
-                        _EXPECTED_INTERVAL_MS,
-                    )
         chans = batch.get("channels") or {}
         flow, press = chans.get(FLOW_ID) or [], chans.get(PRESS_ID) or []
         if bool(flow) != bool(press):
@@ -192,6 +219,7 @@ class EdfSink:
             self._serial,
             record_seconds=self._record_seconds,
             digital=True,
+            interval_ms=self._interval_ms,
         )
         blob = cpap_edf.write_edf(edf, record_cache=self._record_cache)
         tmp = path + ".tmp"
@@ -224,7 +252,7 @@ class EdfSink:
         overnight capture leaves everything up to the last whole minute on disk. Cheap relative to the
         BLE cadence (one rewrite per record, i.e. per `record_seconds`). Only ever called from on_batch
         after the start is set, so no None-start guard is needed here."""
-        spr = self._record_seconds * 25
+        spr = self._record_seconds * 1000 // self._interval_ms
         whole = min(len(self._flow_dig), len(self._press_dig)) // spr
         if whole >= self._flushed_records + 1:
             # WXT-13 (Shrike 856 F1): the counter moves AFTER the bytes reach the disk, so a rewrite that

@@ -870,10 +870,15 @@ tr.nflash td{animation:nflash 1.4s ease-out;}
         <p class="hint">⚠️ This is the ResMed <b>application</b> key (SRP-6a → <code>as11_creds.json</code>), which is <b>not</b> the same as a BlueZ bond. A device can hold one and not the other, and this panel only manages the first. Some radios cannot be paired against at all — a Zephyr/nRF52840 dongle reports an all-zero BD address and refuses a host-side public pin (<code>0x0c Not Supported</code>), so a key stored against it would never reconnect; the line above says so when the pinned adapter is one of those.</p>
         <div style="display:flex;gap:.5rem;align-items:center;margin:12px 0 2px;flex-wrap:wrap;border-top:1px solid var(--line,#2a2a2a);padding-top:12px">
           <span style="font-size:12px;color:var(--text3)">Live waveform:</span>
+          <select id="cpapStreamRate" aria-label="Live stream sample rate" title="The rate of this live stream only, not of the CPAP's own recording">
+            <option value="40" selected>25 Hz</option>
+            <option value="160">6.25 Hz</option>
+            <option value="2000">0.5 Hz (no EDF file)</option>
+          </select>
           <button class="btn btn-primary" id="cpapStreamBtn" data-streaming="0">▶ Start live stream</button>
           <span class="spin" id="cpapStreamState"></span>
         </div>
-        <p class="hint">Streams the CPAP's flow + pressure over BLE onto the <b>Overview</b> Live-streams grid, live. Runs on the free radio. Whether it refuses beside a capturing wearable is <b>conditional</b>: the 2.4&nbsp;GHz coexistence interlock is <b>off by default</b> (owner decision, 2026-08-23) — a start beside on-body sensors is logged, not blocked — and is restored by setting <code>cpap.ble_stream.coexistence_gate: true</code>. Read-only — nothing on the device is changed.</p>
+        <p class="hint">Streams the CPAP's flow + pressure over BLE onto the <b>Overview</b> Live-streams grid, live. The rate applies to this <b>stream</b> and to the next start only; the CPAP's card and its own archive keep their rates. A lower rate uses less radio time. Runs on the free radio. Whether it refuses beside a capturing wearable is <b>conditional</b>: the 2.4&nbsp;GHz coexistence interlock is <b>off by default</b> (owner decision, 2026-08-23) — a start beside on-body sensors is logged, not blocked — and is restored by setting <code>cpap.ble_stream.coexistence_gate: true</code>. Read-only — nothing on the device is changed.</p>
       </div>
 
       <!-- Wi-Fi uplink. Separate from every device card because it is not a sensor: it is how the BOX
@@ -3403,7 +3408,8 @@ $('#cpapStreamBtn')?.addEventListener('click', async () => {
   btn.disabled = true; st.textContent = streaming ? 'stopping…' : 'starting… (opening the BLE link)';
   try{
     const r = await fetch('/api/cpap/stream', {method:'POST', headers:{'Content-Type':'application/json'},
-                                               body: JSON.stringify({action})});
+                                               body: JSON.stringify(streaming ? {action}
+                                                 : {action, sample_interval_ms: Number($('#cpapStreamRate').value)})});
     const j = await r.json();
     if(r.status===501)      st.textContent = '✗ live streaming not supported by this daemon build yet';
     // A start ALREADY IN FLIGHT is ok:true with no `streaming` yet — it must not fall through to the
@@ -3415,7 +3421,9 @@ $('#cpapStreamBtn')?.addEventListener('click', async () => {
     else if(j.unreachable)  st.textContent = 'ⓘ ' + j.error;
     else if(!j.ok)          st.textContent = '✗ ' + (j.error || 'failed');
     else if(j.streaming){ btn.dataset.streaming='1'; btn.textContent='■ Stop live stream';
-                          st.textContent='✓ streaming — see the Overview grid'; }
+                          // The rate the DAEMON reports: a start that found a stream running keeps that stream's.
+                          st.textContent='✓ streaming'+(j.sample_interval_ms ? ' at '+1000/j.sample_interval_ms+' Hz' : '')
+                            +' — see the Overview grid'+(j.edf_note ? ' · '+j.edf_note : ''); }
     else { btn.dataset.streaming='0'; btn.textContent='▶ Start live stream'; st.textContent='stopped'; }
   }catch(err){ st.textContent = '✗ ' + err; }
   btn.disabled = false;

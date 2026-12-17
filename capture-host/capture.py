@@ -16942,8 +16942,8 @@ def _cpap_autostart_wrap_op(op, root):
     it from state would misread every ordinary auto-stop (see `_cpap_autostart_loop`)."""
     import cpap_live
 
-    async def wrapped(action):
-        res = await op(action)
+    async def wrapped(action, **rate):
+        res = await op(action, **rate)
         if action == "stop":
             w = _CPAP_AUTOSTART.get("watch")
             if w is not None and w.began_at_ms is not None:

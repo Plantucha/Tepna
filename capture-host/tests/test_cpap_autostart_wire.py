@@ -507,6 +507,17 @@ def test_the_wrapper_is_INERT_when_auto_start_is_off(tmp_path):
         assert not os.path.exists(capture._cpap_autostart_path(str(tmp_path)))
 
 
+def test_the_wrapper_passes_the_stream_rate_through(tmp_path):
+    seen = []
+
+    async def op(action, **rate):
+        seen.append((action, rate))
+        return {"ok": True}
+
+    asyncio.run(capture._cpap_autostart_wrap_op(op, str(tmp_path))("start", sample_interval_ms=160))
+    assert seen == [("start", {"sample_interval_ms": 160})]
+
+
 def _ok_op():
     async def op(_a):
         return {"ok": True}
