@@ -314,9 +314,8 @@ export function resultString(fn, args, ctx = null) {
        must not be spelled the same as one that means "we looked and they matched".
 
        ⚠️ KNOWN LIMITATION, stated rather than hidden: two async results compare EQUAL under this
-       marker, so a mutant distinguishable only by its resolved value reads as not-distinguishing.
-       That is a FALSE NEGATIVE — a missed kill, never a fabricated one — and it is the honest answer
-       for a synchronous wrapper that cannot await. Awaiting would need `resultString` and every
+       marker, so a mutant distinguishable only by its resolved value is never a kill here.
+       `verdictFor` files that pair as UNDECIDED, because nobody read either result. Awaiting would need `resultString` and every
        caller to become async, which is a larger change than this defect justifies. */
     if (v && (typeof v === 'object' || typeof v === 'function') && typeof v.then === 'function') {
       Promise.resolve(v).then(
@@ -326,7 +325,8 @@ export function resultString(fn, args, ctx = null) {
       return 'ASYNC:result is a promise — not comparable without awaiting';
     }
     try {
-      return JSON.stringify(v);
+      /* A function or a symbol has no JSON form, and `stringify` answers undefined for it, not a throw. */
+      return JSON.stringify(v) ?? '[unserialisable ' + typeof v + ']';
     } catch {
       return '[unserialisable ' + typeof v + ']';
     }
@@ -336,19 +336,23 @@ export function resultString(fn, args, ctx = null) {
   }
 }
 
+/* The markers `resultString` writes for a result it could not read. A string result is JSON, so it starts
+   with a quote and never matches. */
+const UNREAD = /^(ASYNC:|\[unserialisable )/;
 /**
  * Decide whether a proposed input actually separates the two — and whether that separation is worth
  * anything. Pure over the two result strings so it can be tested without a realm.
  */
 export function verdictFor(origStr, mutStr) {
+  /* ∅ TWO RESULTS THAT NOBODY READ ARE NOT IDENTICAL. A promise and a value that JSON refuses each
+     come back as a fixed marker, so two of them compare equal whatever they hold, and the canary
+     filed that as a miss of the harness. Shrike report 1084. */
+  if (UNREAD.test(origStr)) return { kill: false, undecided: true, cause: 'unread', why: 'the REAL result is a promise or a value that JSON refuses, so this probe did not read it — undecided' };
   if (origStr === mutStr) return { kill: false, why: 'identical output' };
   if (/^THREW/.test(origStr)) return { kill: false, why: 'the REAL code throws on this input — a crash is not a contract, and the assertion would not even run' };
   /* Same rule for a hang: "the real code does not terminate on this input" is not assertable, so an
      input that wedges the ORIGINAL is not a distinguishing input — it is a finding about the probe. */
   if (/^TIMEOUT/.test(origStr)) return { kill: false, why: 'the REAL code does not terminate on this input — a hang is not an assertable contract' };
-  /* Same shape once more: an input whose REAL result we could not observe is not a distinguishing
-     input. It is a statement about the wrapper, not about the code — so it must never read as a kill. */
-  if (/^ASYNC/.test(origStr)) return { kill: false, why: 'the REAL code returns a promise — this wrapper cannot await, so nothing was observed' };
   /* Both-threw needs no branch: the orig-THREW guard above already returned, so reaching this line
      means the REAL code was clean. (There was a `both threw` test here; it was dead code — orig
      throwing returns two lines earlier, so its second conjunct could never be true.) */
@@ -382,6 +386,7 @@ export function verdictFor(origStr, mutStr) {
     return {
       kill: false,
       undecided: true,
+      cause: 'deadline',
       why: 'the mutant did not answer inside ' + PROBE_TIMEOUT_MS + ' ms, which does not separate a non-terminating mutant from a slow one — undecided, never killed'
     };
 
@@ -636,6 +641,7 @@ export function canaryFor(known, src, realm, loadFn, getFn) {
     detected = 0;
   const misses = [];
   const undecided = [];
+  let unread = 0; // the part of `undecided` whose result the probe could not read; the rest hit the deadline
   for (const k of known) {
     let args;
     try {
@@ -668,15 +674,17 @@ export function canaryFor(known, src, realm, loadFn, getFn) {
        canary read 12 misses, and the night went RED over a harness that worked. */
     if (v.kill || v.tooLarge) detected++;
     /* ∅ UNDECIDED IS NEITHER A DETECTION NOR A MISS. Counting a deadline as a miss would feed the
-       caller's "the source moved" diagnosis a cause this run never measured. */ else if (v.undecided) undecided.push(target);
-    else misses.push(target);
+       caller's "the source moved" diagnosis a cause this run never measured. */ else if (v.undecided) {
+      undecided.push(target);
+      if (v.cause === 'unread') unread++;
+    } else misses.push(target);
   }
   /* checked > 0 is load-bearing: a canary that examined NOTHING must never read as green.
      `candidates` is how the caller tells the two empty populations apart: 0 candidates means the
      crawl recorded no proven-killable case for this file, while candidates > 0 with checked === 0
      means every recorded case was unusable here — the signature of a source that moved. */
   /* checked = detected + misses + undecided, so the caller can close the population. */
-  return { candidates: known.length, checked, detected, misses, undecided, ok: checked > 0 && detected > 0 };
+  return { candidates: known.length, checked, detected, misses, undecided, unread, ok: checked > 0 && detected > 0 };
 }
 /**
  * The canary's own verdict over its population, PURE so the selftest can prove every arm. The
@@ -686,7 +694,7 @@ export function canaryFor(known, src, realm, loadFn, getFn) {
  *
  * NO_CASE  the crawl recorded nothing — examined nothing.
  * MOVED    cases existed and none was usable — examined nothing.
- * DEADLINE every checked case hit the probe deadline — examined nothing.
+ * DEADLINE every checked case was undecided: the deadline, or a result the probe cannot read — examined nothing.
  * DID_NOT_FIRE  cases were measured and none was detected — a real harness fault.
  * OK       at least one detection.
  */
@@ -703,6 +711,17 @@ export function probePopulation(o) {
   const skipped = Math.min(Math.max(0, sk), Math.max(0, sel));
   return { selected: Math.max(0, sel), probed: Math.max(0, sel) - skipped, skippedByResume: skipped };
 }
+
+/** PURE. Why the undecided cases are undecided, with a count for each cause. */
+export function undecidedCauses(can) {
+  const n = (can.undecided || []).length;
+  const unread = can.unread || 0;
+  const parts = [];
+  if (n - unread > 0) parts.push(n - unread + ' hit the ' + PROBE_TIMEOUT_MS + ' ms deadline');
+  if (unread > 0) parts.push(unread + ' returned a promise or a value that JSON refuses');
+  return parts.join(', ');
+}
+
 export function canaryClass(can) {
   if (!can || !Number.isFinite(can.checked) || !Number.isFinite(can.detected)) return 'REFUSED';
   if (can.checked === 0) return can.candidates === 0 ? 'NO_CASE' : 'MOVED';
@@ -1045,6 +1064,39 @@ function selftest() {
   ck('async · a promise result is its OWN state, not a rendered {}', /^ASYNC/.test(resultString(() => Promise.resolve(1))), true);
   ck('async · a REJECTING real does not escape as an unhandled rejection', /^ASYNC/.test(resultString(() => Promise.reject(new Error('boom')))), true);
   ck('async · an unobservable real is NOT a distinguishing input', verdictFor('ASYNC:result is a promise — not comparable without awaiting', '42').kill, false);
+  ck('async · …it is UNDECIDED, because nobody read it', verdictFor('ASYNC:result is a promise — not comparable without awaiting', '42').undecided, true);
+  {
+    const p = resultString(() => Promise.resolve(1));
+    const q = resultString(() => Promise.resolve(2));
+    ck('async · two promises are undecided, never "identical output"', [verdictFor(p, q).kill, verdictFor(p, q).undecided], [false, true]);
+    const ring = (n) => () => {
+      const o = { n };
+      o.self = o;
+      return o;
+    };
+    const r = verdictFor(resultString(ring(1)), resultString(ring(2)));
+    ck('unread · two values that JSON refuses are undecided', [r.kill, r.undecided, r.cause], [false, true, 'unread']);
+    const f = verdictFor(
+      resultString(() => () => 1),
+      resultString(() => () => 2)
+    );
+    ck('unread · two functions are undecided too', [f.kill, f.undecided], [false, true]);
+    ck(
+      'CONTROL · a string that holds the marker text is a value that was read',
+      verdictFor(
+        resultString(() => 'ASYNC:x'),
+        resultString(() => 'ASYNC:x')
+      ).why,
+      'identical output'
+    );
+    ck('CONTROL · two equal values stay identical and decided', !!verdictFor('1', '1').undecided, false);
+    const aSrc = 'function f(a) {\n  return Promise.resolve(a + 1);\n}';
+    const aCase = [{ callPath: 'f', line: 2, before: 'return Promise.resolve(a + 1);', after: 'return Promise.resolve(a - 1);', input: '[1]' }];
+    const c = canaryFor(aCase, aSrc, mkRealm(aSrc), mkRealm, getf);
+    ck('the canary files an async case as undecided, not as a miss', [c.checked, c.misses.length, c.undecided.length, c.unread], [1, 0, 1, 1]);
+    ck('…and the run reads as unexamined, not as a harness fault', canaryClass(c), 'DEADLINE');
+    ck('…with its own cause in the message', undecidedCauses(c), '1 returned a promise or a value that JSON refuses');
+  }
   ck(
     'async · a plain object with no .then is still serialised normally',
     resultString(() => ({ a: 1 })),
@@ -1090,6 +1142,35 @@ function selftest() {
     ck('no refusal leaves with 0', [EXIT_USAGE, EXIT_UNEXAMINED, EXIT_NOTHING_TO_PROBE].filter((c) => c === 0).length, 0);
   } finally {
     rmSync(T, { recursive: true, force: true });
+  }
+
+  console.log('\nthe overnight driver — a run that drafted nothing is not green');
+  {
+    const N = mkdtempSync(join(tmpdir(), 'ai-probe-overnight-'));
+    try {
+      for (const d of ['tools', '.mutate-journal', 'crawl']) mkdirSync(join(N, d));
+      writeFileSync(join(N, 'tools', 'ai-probe-overnight.sh'), readFileSync(join(ROOT, 'tools', 'ai-probe-overnight.sh')));
+      writeFileSync(join(N, 'tools', 'mutation-suite.mjs'), '');
+      for (const f of ['a-dsp.js', 'b-dsp.js']) {
+        writeFileSync(join(N, f), '');
+        writeFileSync(join(N, '.mutate-journal', f + '.jsonl'), '');
+      }
+      const night = (probe) => {
+        writeFileSync(join(N, 'tools', 'mutation-ai-probe.mjs'), probe);
+        return spawnSync('bash', [join(N, 'tools', 'ai-probe-overnight.sh')], {
+          encoding: 'utf8',
+          env: { ...process.env, AI_PROBE_CRAWL: join(N, 'crawl'), AI_PROBE_DEADLINE: '0', AI_PROBE_MAX_PASSES: '1' }
+        });
+      };
+      const all = night("if (process.argv.includes('--file')) process.exit(6);");
+      ck('every file skipped exits 6', all.status, 6);
+      ck('…and it says that no file was drafted', /UNEXAMINED: 0 of 2 file/.test(all.stdout), true);
+      const some = night("if (process.argv.includes('a-dsp.js')) process.exit(6);");
+      ck('one file skipped of two keeps exit 0, with the skip printed', [some.status, /1 file\(s\) SKIPPED/.test(some.stdout)], [0, true]);
+      ck('CONTROL · a night that drafts every file exits 0', night('').status, 0);
+    } finally {
+      rmSync(N, { recursive: true, force: true });
+    }
   }
 
   console.log(fail ? '\nselftest: ' + fail + ' FAILED' : '\nselftest: all ' + ran + ' selftests passed');
@@ -1182,10 +1263,10 @@ async function main() {
      that exact fabrication is what the comment at the size guard records being fixed once already.
      An undecided canary refuses as UNEXAMINED, which is the honest state. Shrike report 403 A2. */
   if (canCls === 'DEADLINE') {
-    log('⏱ UNEXAMINED — all ' + can.checked + ' proven-killable input(s) hit the ' + PROBE_TIMEOUT_MS + ' ms deadline, so the canary proved nothing either way.');
+    log('⏱ UNEXAMINED — all ' + can.checked + ' proven-killable input(s) are undecided, so the canary proved nothing either way: ' + undecidedCauses(can) + '.');
     log('   undecided: ' + can.undecided.slice(0, 6).join(', '));
-    log('   A deadline is not a detection and not a miss. Nothing here says the source moved.');
-    log('   Re-run on an idle box, or raise --probe-timeout-ms, before reading this as a harness fault.');
+    log('   An undecided case is not a detection and not a miss. Nothing here says the source moved.');
+    if (can.undecided.length > can.unread) log('   Re-run on an idle box, or raise --probe-timeout-ms, before reading this as a harness fault.');
     process.exit(EXIT_UNEXAMINED);
   }
   if (canCls !== 'OK') {
@@ -1198,7 +1279,7 @@ async function main() {
     log('   source does not cause this: it leaves a case unusable, which reads as UNEXAMINED. Read the');
     log('   missed cases below against the crawl record before you trust any probe of this file.');
     if (can.misses.length) log('   missed: ' + can.misses.slice(0, 6).join(', '));
-    if (can.undecided.length) log('   undecided (hit the ' + PROBE_TIMEOUT_MS + ' ms deadline, so they say nothing either way): ' + can.undecided.slice(0, 6).join(', '));
+    if (can.undecided.length) log('   undecided (' + undecidedCauses(can) + ', so they say nothing either way): ' + can.undecided.slice(0, 6).join(', '));
     process.exit(2);
   }
   log(
@@ -1207,7 +1288,7 @@ async function main() {
       '/' +
       can.checked +
       ' proven-killable inputs detected — the harness can see a kill' +
-      (can.undecided.length ? '  (' + can.undecided.length + ' undecided on the deadline, examined nothing)' : '')
+      (can.undecided.length ? '  (' + can.undecided.length + ' undecided, examined nothing: ' + undecidedCauses(can) + ')' : '')
   );
 
   /* ── RESUME: append-only journal, flushed per mutant, so a kill costs at most one probe. ── */
