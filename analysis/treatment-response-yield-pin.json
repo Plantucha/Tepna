@@ -24,7 +24,7 @@
       "dex-escape.js": "f0d38619047a",
       "oxydex-util.js": "9b2280a2b304",
       "oxydex-profile.js": "f5eb30997e7c",
-      "oxydex-dsp.js": "209f7a2e653c"
+      "oxydex-dsp.js": "a000d0d7455f"
     },
     "pulse": {
       "synth-gen.js": "fe16031df86b",
@@ -905,13 +905,13 @@
       "date": "2026-12-17",
       "file": "oxydex-dsp.js",
       "old": "6d53c09d40d3",
-      "new": "209f7a2e653c",
+      "new": "a000d0d7455f",
       "reason": "MSX-25 (Shrike 2486 A3, A4): computeT88T85 and the HR spike count read null when the night measured nothing. The paper-scale rerun holds 233 tx / 239 flat, so the counts did not move."
     }
   ],
-  "measuredAt": "2026-12-17T02:27:02.085Z",
+  "measuredAt": "2026-12-17T02:51:28.991Z",
   "producedBy": {
     "tool": "tools/treatment-response-yield-pin.mjs",
-    "commit": "ea384ff2b"
+    "commit": "97488c290"
   }
 }
