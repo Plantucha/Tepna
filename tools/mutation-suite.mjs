@@ -223,9 +223,16 @@ export function describeMutant(key, file) {
  * only informative if you can name the assertion that caught it. `ks` is what the journal has
  * recorded since it was written and no tool has ever printed.
  */
+/** A SURVIVOR is a scored mutant the suite did not kill. QUARANTINED is unmeasured: the suite never
+ *  scored it, so it joins no survivor list (Shrike 912 S1). The reader counts it apart, and so do the
+ *  cluster and the inventory now. */
+export function isSurvivor(rec) {
+  return rec.v !== 'KILLED' && rec.v !== 'INVALID' && rec.v !== 'QUARANTINED';
+}
+
 export function mutantLine(rec, file) {
   const d = describeMutant(rec.k, file);
-  const mark = rec.v === 'KILLED' ? '✓ KILLED ' : rec.v === 'INVALID' ? '· INVALID' : '✗ SURVIVED';
+  const mark = rec.v === 'KILLED' ? '✓ KILLED ' : rec.v === 'INVALID' ? '· INVALID' : rec.v === 'QUARANTINED' ? '⊘ QUARANTINED' : '✗ SURVIVED';
   const body = '  ' + mark + '  ' + d.where + '  [' + d.op + ']  ' + d.before + (d.after ? '  →  ' + d.after : '');
   if (rec.v !== 'KILLED') return body;
   const ks = Array.isArray(rec.ks) ? rec.ks : [];
@@ -767,7 +774,7 @@ async function cmdCluster(file) {
   const jp = journalPath(file);
   if (!existsSync(jp)) return refuse('no journal for ' + file + ' — sweep it first');
   const pr = readJournalProgress(readFileSync(jp, 'utf8'));
-  const surv = pr.records.filter((r) => r.v !== 'KILLED' && r.v !== 'INVALID');
+  const surv = pr.records.filter(isSurvivor);
   if (!surv.length) {
     log('no survivors recorded for ' + file);
     return 0;
@@ -1292,7 +1299,7 @@ function cmdInventory() {
     if (!existsSync(jp)) continue;
     const pr = readJournalProgress(readFileSync(jp, 'utf8'));
     const survivors = pr.records
-      .filter((r) => r.v !== 'KILLED' && r.v !== 'INVALID')
+      .filter(isSurvivor)
       .map((r) => {
         const d = describeMutant(r.k, f);
         return { line: d.line, op: d.op, before: d.before, cls: classifySurvivor(eq, f, d.op, d.rawBefore, d.rawAfter) };
@@ -1462,6 +1469,13 @@ function selftest() {
     })(),
     '1:0'
   );
+  ck(
+    'a QUARANTINED mutant is no survivor, so no cluster or inventory lists it (912 S1)',
+    [isSurvivor({ k: 'q', v: 'QUARANTINED' }), isSurvivor({ k: 's', v: 'SURVIVED' }), isSurvivor({ k: 'k', v: 'KILLED' }), isSurvivor({ k: 'i', v: 'INVALID' })],
+    [false, true, false, false]
+  );
+  ck('…and its line does not read SURVIVED', /SURVIVED/.test(mutantLine({ k: 'q', v: 'QUARANTINED' }, null)), false);
+  ck('the cluster and the inventory both filter on the one predicate', (readFileSync(fileURLToPath(import.meta.url), 'utf8').match(/\.filter\(isSurvivor\)/g) || []).length, 2);
   ck('a scope header is not a mutant start', readJournalProgress('{"h":"scope","v":1}\n{"k":"q"}').started, 1);
 
   console.log('\nstallVerdict — stuck and slow look identical from outside; only the journal tells them apart');
