@@ -1,5 +1,5 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
-**Status:** IN-PROGRESS (**WU1 DONE 2026-10-17 (Finch):** `capture-host/cpap_spool_decode.py` decodes every committed Summary round with no bytes left over, and every day shared with the SD `STR.edf` matches to the minute. The measured figures are in the WU1 result block. **WU2 MECHANISM DONE 2026-12-12 (Heron):** `spool_type` takes a list, the committed cursor reads back per type, and one type failing leaves the others committed. The shipped default stays one `Summary` type, and the WU2 result block holds the detail. WU8 pull-only is next by §10. **WU9 SECOND-STEP MECHANISM BUILT 2026-12-12 (Heron):** the harvest now follows the spool commit under a 30-minute bound. The knob `cpap.harvest_after_spool` ships off, so the live-night done-when and the owner's arming stay open.) · was PROPOSED (**the AS11 TRANSPORT is BUILT; this brief wires DECODE and consumers on top of it — verified 2026-09-11 (Osprey) in the tree, not from the prose.** Present: `as11_pull.py`, `as11_link.py`, `as11_cipher.py`, `as11_pair.py`, `as11_clock.py`, `cpap_spool.py`, `cpap_edf_dict.py`. Absent and therefore genuinely WU1 work: `cpap_spool_decode.py`. So no unit here should be sized as "bring up AS11 over BLE" — pairing, cipher, link, clock and the spool round-transaction all already exist and ship green; what is owed is decoding the committed Summary rounds rig-side and the consumers above it (WU2 CPAPDex-loadable, WU10 the monitor stream-rate selector, WU7 the one bundle/provenance touch). Owner: Kestrel (coordination); units go to the rig coders.) · ⚠️ **API-LANE TRIAGE 2026-11-04 — RE-VERIFIED BY MAGPIE, NOT TAKEN ON ITS WORD.** The managed-agent lane read this brief at `4ca6b91cc` and reported fifteen acceptance items: three met, eight open, four blocked. I re-ran the cited check behind every MET item in my own tree and **every one reproduces** (three capture-host pytest selections). An empty `-k` or `--group=` filter exits 0. So I read the collected count and the plan line, never the exit code, and none of them collected nothing. **The OPEN and BLOCKED verdicts stay the lane's self-report, unverified here.** The remainder the lane reports is twelve items, which its own batch file lists. · **Created:** 2026-09-07 · **Owner:** Kestrel (coordination) — units go to the rig coders · **Scope:** out-of-suite `capture-host/` + one CPAPDex vocabulary unit; no bundle/provenance impact except WU7 · **Residue:** 2026-09-17-cpap-spool-cursor-advanced-past-uncommitted · verified 2026-09-25 (cloud): 1 parked item unblocked, see §1
+**Status:** IN-PROGRESS (**WU1 DONE 2026-10-17 (Finch):** `capture-host/cpap_spool_decode.py` decodes every committed Summary round with no bytes left over, and every day shared with the SD `STR.edf` matches to the minute. The measured figures are in the WU1 result block. **WU2 MECHANISM DONE 2026-12-12 (Heron):** `spool_type` takes a list, the committed cursor reads back per type, and one type failing leaves the others committed. The shipped default stays one `Summary` type, and the WU2 result block holds the detail. WU8 pull-only is next by §10. **WU8 DECODER AND VALIDATION DONE 2026-12-16 (Heron):** `capture-host/cpap_rc03.py` decodes every archived block, and the WU8 result block of §8.4 scores the nights against the card. **WU8 DERIVED EDF AND RETENTION DEPTH DONE 2026-12-17 (Heron):** `capture-host/cpap_archive_edf.py` writes the archive as EDF files that CPAPDex opens, and the results are at the end of §8.4. Open: no timer runs that command yet, and CPAPDex does not show the sidecar. **WU9 SECOND-STEP MECHANISM BUILT 2026-12-12 (Heron):** the harvest now follows the spool commit under a 30-minute bound. The knob `cpap.harvest_after_spool` ships off, so the live-night done-when and the owner's arming stay open.) · was PROPOSED (**the AS11 TRANSPORT is BUILT; this brief wires DECODE and consumers on top of it — verified 2026-09-11 (Osprey) in the tree, not from the prose.** Present: `as11_pull.py`, `as11_link.py`, `as11_cipher.py`, `as11_pair.py`, `as11_clock.py`, `cpap_spool.py`, `cpap_edf_dict.py`. Absent and therefore genuinely WU1 work: `cpap_spool_decode.py`. So no unit here should be sized as "bring up AS11 over BLE" — pairing, cipher, link, clock and the spool round-transaction all already exist and ship green; what is owed is decoding the committed Summary rounds rig-side and the consumers above it (WU2 CPAPDex-loadable, WU10 the monitor stream-rate selector, WU7 the one bundle/provenance touch). Owner: Kestrel (coordination); units go to the rig coders.) · ⚠️ **API-LANE TRIAGE 2026-11-04 — RE-VERIFIED BY MAGPIE, NOT TAKEN ON ITS WORD.** The managed-agent lane read this brief at `4ca6b91cc` and reported fifteen acceptance items: three met, eight open, four blocked. I re-ran the cited check behind every MET item in my own tree and **every one reproduces** (three capture-host pytest selections). An empty `-k` or `--group=` filter exits 0. So I read the collected count and the plan line, never the exit code, and none of them collected nothing. **The OPEN and BLOCKED verdicts stay the lane's self-report, unverified here.** The remainder the lane reports is twelve items, which its own batch file lists. · **Created:** 2026-09-07 · **Owner:** Kestrel (coordination) — units go to the rig coders · **Scope:** out-of-suite `capture-host/` + one CPAPDex vocabulary unit; no bundle/provenance impact except WU7 · **Residue:** 2026-09-17-cpap-spool-cursor-advanced-past-uncommitted · verified 2026-09-25 (cloud): 1 parked item unblocked, see §1
 
 # CPAP AS11 over BLE — WIRE NOW (stock firmware · BLE only · read-only RPCs)
 
@@ -335,7 +335,8 @@ parameter 1 the scale exponent, `value = raw · 2·10^param1`. Rice detail, from
 0-indexed; the modulus `m = params[4]` is a power of two; each code is a **unary run of 1-bits terminated
 by a 0** (the quotient) followed by `log2(m)` remainder bits, **MSB-first**; the decoded value is
 zigzag-undone before the second-difference recurrence; `sample_count` is derived from
-`(end − start) / interval`, not read from the block. Retention depth is NOT documented (the reference
+`(end − start) / interval`, not read from the block (measured 2026-12-16: it is that value **plus one**,
+see the WU8 result block in §8.4). Retention depth is NOT documented (the reference
 CLI defaults `--from-dt=-7d`, which is a client choice, not the device's) — measured in 8.4.
 
 ### 8.2 Pull path — nothing new on the wire
@@ -408,6 +409,78 @@ the offset, so applying one first would erase the measurement (8.3's two hypothe
 A band that fails is a finding to record, not a threshold to move. A band that passes on one night is a
 result for one night; the unit is DONE at **three** consecutive comparator nights green.
 
+**WU8 RESULT 2026-12-16 (Heron): the four signals decode, and 11 nights in a row match the card.**
+The input is the box's spool store: 26 waveform rounds, 7,137 blocks, 7,348,709 samples. The comparator
+is the card's BRP and PLD files for 2026-12-05 to 2026-12-15. `cpap_rc03.py` made the scores.
+
+- The reference decoder ran outside the repo on the same blocks. It gives the same samples in all 7,137.
+- The sample count is `(end − start) / interval + 1`. `end` is the time of the last sample. With that count
+  every block leaves at most 7 spare bits.
+
+| check | 11 nights | band |
+|---|---|---|
+| block span against the Summary duration | within 1 min on 20 of 20 nights for inspiratory pressure, and on 10 of 10 for both waveforms | met |
+| leak against PLD | r 0.997 to 1.000, and at least 99.6 % of samples within 1 LSB | met |
+| inspiratory pressure against PLD | r 0.996 to 0.999, and 28 to 31 % of samples within 1 PLD LSB | **r met, LSB not met** |
+| mask pressure against BRP | r 0.996 to 0.999, RMS 0.06 cmH₂O for the mean; r 0.993 to 0.998, RMS 0.08 for the pick | met |
+| flow against BRP | r 0.999 for the mean, 0.998 for the pick | met |
+| ventilation from flow, against PLD `MinVent.2s` | median ratio 0.983 to 0.989 for each night, with a 60 s mean | met |
+| alignment | first block −0.2 to −1.1 s, last block +1.2 to +5.0 s | **neither A nor B** |
+
+- **The LSB band cannot hold for inspiratory pressure.** The archive stores it in steps of 0.2 cmH₂O, and
+  the card in steps of 0.02. The RMS is 0.06, which is the rounding error of a 0.2 step. The band stays.
+- **The device archives the 4:1 mean** (§9 item 7). The mean beats the pick on every night.
+- **Fields 2 and 3 are device-clock times** (§9 item 8). The first block starts within 1.2 s of the card, and
+  synced UTC would put it about 21 min away.
+- **The stamps count samples, and they slip.** A 6.25 Hz channel loses 0.1 to 0.4 s at 7 to 21 block
+  boundaries in a night, and the next stamp does not show the loss. Flow and mask pressure of one night
+  lose different amounts, so the archive slips and not the card. The 0.5 Hz channels move the other way,
+  by up to 6 s.
+- **The scores need that shift.** With one shift for the whole night, flow gives r 0.08 to 0.55. The stamps alone
+  align two archived channels, or an archive and a card, to about 6 s and no better.
+- **No "not measured" value is in the data.** The longest constant runs are leak at 0.0 for 64 min. The card
+  covers 16 of the 25 flat leak blocks, and it reads zero there in all samples except one.
+- **Size** (§9 item 5)**:** flow and mask pressure take about 100 kB each in a night. Each 0.5 Hz signal takes 18 kB.
+
+The real-block fixture of §8.3 is not in the tree, because it is therapy data. The tests encode synthetic
+blocks.
+
+#### WU8 RESULT — retention depth and the derived EDF (Heron, 2026-12-17)
+
+**Retention depth (§9 item 4).** The first pull, on 2026-12-12, asked for data from 2026-08-01. The 0.5 Hz
+cursors stay there, so all five daily pulls asked for everything. The oldest block moved forward from pull
+to pull, so the device drops its oldest data.
+
+| signal | pulls from 2026-08-01 | therapy hours served | oldest block at the 2026-12-12 pull |
+|---|---|---|---|
+| flow, 6.25 Hz | 1 | 48.1 | 2026-12-06 |
+| mask pressure, 6.25 Hz | 1 | 52.1 | 2026-12-05 |
+| inspiratory pressure, 0.5 Hz | 5 | 104.3 to 112.1 | 2026-11-26 |
+| leak, 0.5 Hz | 5 | 102.3 to 111.1 | 2026-11-27 |
+
+At 7 h of therapy in a night, the device holds about 7 nights of flow and 15 nights of leak. **A week
+without a pull loses flow.** The 6.25 Hz depth is one observation.
+
+**The derived EDF.** `cpap_archive_edf.py <spool root> <out>` writes `DATALOG/<day>/*_BRP.edf` and
+`*_PLD.edf` with a sidecar for each. The samples are the device's own integers. Two points differ from §8.3:
+
+- **No filler value.** A mask-off gap starts a new file, as on the card, so no file has a span without
+  samples.
+- **A file also ends where any signal starts or ends.** The retention depth differs between signals, so the
+  oldest nights are uneven. CPAPDex adds the hours of all files. Before this cut, one uneven night
+  read about 60 % more hours than the card.
+
+**Measured in the CPAPDex code, 21 nights (2026-11-25 to 2026-12-15) against the card:**
+
+- CPAPDex refused no file. The 20 nights with complete pressure give the hours of the card to within
+  0.015 h. The oldest night gives about half of its hours, because the device had dropped the rest.
+- The median pressure agrees to within 0.1 cmH2O, and the median leak is equal.
+- The breath count is 0.6 to 2.5 % low on the 10 nights with complete flow. The median breath rate is
+  0.2 breaths/min low.
+- AHI, the event indices, periodic breathing, snore and flow limitation read as absent, not as zero. The
+  archive does not hold them.
+- The command left out less than 0.03 % of the samples of each signal.
+
 ### 8.5 The deliverable, and what it does NOT change
 When 8.4 holds, a night with no SD card in the machine and no Wi-Fi harvest still yields flow, mask
 pressure, leak and inspiratory pressure for the whole night from the therapy-end pull (WU9; 10:00 is the
@@ -422,7 +495,7 @@ on the table; until then the card stays in and the two records are diffed nightl
 2. ~~Short `_XXX` tags accepted in `dataIds`?~~ — **answered before this brief existed**: yes, all 16
    (doc-search, 2026-09-07). Tepna still records the `valid` flags per id on its own firmware line.
 3. RC03 selectors on firmware `17.8.6.0`: accepted, or `-32602` per selector? (WU8, first pull)
-4. RC03 retention depth (8.4). 5. RC03 bytes/night (8.2). 6. `_BYV` presence (P).
+4. ~~RC03 retention depth~~ — **answered 2026-12-17** (8.4): about 50 h at 6.25 Hz and 105 h at 0.5 Hz. 5. RC03 bytes/night (8.2). 6. `_BYV` presence (P).
 7. Whether the device's 6.25 Hz is a mean or a pick of the 25 Hz stream (8.4).
 8. **Clock domain of RC03 fields 2/3** — device RTC or synced UTC (8.3/8.4; the reference implementation's Summary finding
    makes B live, it does not decide it for the archive family).
