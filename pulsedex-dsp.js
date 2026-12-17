@@ -1011,6 +1011,36 @@
   const VHF_HI_HZ = 0.5;
   const LF_PEAK_NONE = 'no spectral power in the 0.04–0.15 Hz band, so it holds no peak';
   const HF_PEAK_NONE = 'no spectral power in the 0.15–0.4 Hz band, so it holds no peak';
+  /* MSX-20 §∅ — THE LARGEST BIN OF A BAND IS NOT YET A PEAK. A rhythm outside the band leaves power
+     inside it, and the search then published that leakage as the centre of a rhythm: a pure 0.45 Hz
+     series gave an HF peak and a breath rate. Two tests decide, over the grid already computed.
+     SLOPE: the neighbour bin just outside the band is higher, so the band only holds a shoulder.
+     LEAKAGE: a record of T seconds leaks at most 1/(π·Δf·T)² of a tone's power to a bin Δf away. The
+     bin must pass LEAK_MARGIN times that share of the strongest bin outside the band. The margin is
+     a node convention (twice the amplitude) and carries no citation. Second-order beat products are
+     not leakage, and this test does not claim them. */
+  const LEAK_MARGIN = 4;
+  /** @param {number[]} P power per bin @param {number} fLo first bin, Hz @param {number} df bin step, Hz
+      @param {number} lo band start @param {number} hi band end @param {number} spanS record span, s
+      @returns {string|null} why the band holds no peak, or null when it holds one */
+  function _bandPeakRefusal(P, fLo, df, lo, hi, spanS) {
+    let j = -1,
+      o = -1;
+    for (let k = 0; k < P.length; k++) {
+      const f = fLo + k * df;
+      if (f >= lo && f < hi) {
+        if (j < 0 || P[k] > P[j]) j = k;
+      } else if (o < 0 || P[k] > P[o]) o = k;
+    }
+    if (j < 0 || o < 0) return null;
+    const name = 'the ' + lo + '–' + hi + ' Hz band';
+    const below = j > 0 && fLo + (j - 1) * df < lo && P[j - 1] > P[j];
+    const above = j + 1 < P.length && fLo + (j + 1) * df >= hi && P[j + 1] > P[j];
+    if (below || above) return 'the power in ' + name + ' only rises toward a rhythm outside it, so the band holds no peak';
+    const cycles = Math.abs(j - o) * df * spanS;
+    if (cycles >= 1 && P[j] <= (LEAK_MARGIN * P[o]) / Math.pow(Math.PI * cycles, 2)) return 'the power in ' + name + ' is no more than a stronger rhythm outside it leaks, so the band holds no peak';
+    return null;
+  }
   const _vhfNyqReason = (fNyq) => 'the series Nyquist (' + fNyq.toFixed(3) + ' Hz) sits below the 0.5 Hz VHF edge, so the band is not whole';
   function _pdBandMs2(v) {
     if (typeof v !== 'number' || !isFinite(v)) return null;
@@ -1062,6 +1092,8 @@
       lfPeakF = 0,
       lfPeakP = 0,
       vhf = 0;
+    /** @type {number[]} */
+    const _pw = []; // MSX-20 — the power of every bin, for the peak tests
     for (let kf = 0; kf < nfFull; kf++) {
       const f = fLo + kf * df,
         w = 2 * Math.PI * f;
@@ -1100,6 +1132,7 @@
         dS = ct * ct * ssSum - 2 * ct * st * scSum + st * st * ccSum;
       const P = 0.5 * ((nC * nC) / (dC || 1) + (nS * nS) / (dS || 1));
       const e = P * df;
+      _pw.push(P);
       tpFull += e; // every evaluated bin — the Parseval denominator
       if (f >= fHi && f < VHF_HI_HZ) vhf += e; // MET-8e — VHF sits above the reported bands
       /* Everything below stays bounded by the ANALYSED band. Two things would break without the
@@ -1137,6 +1170,8 @@
        is holding. */
     const _belowFloor = variance < RR_VAR_MIN_MS2;
     if (_belowFloor) vlf = lf = hf = peakP = peakF = gPeakP = gPeakF = lfPeakP = lfPeakF = vhf = 0; // residue is not power
+    const _lfNo = lfPeakP > 0 ? _bandPeakRefusal(_pw, fLo, df, 0.04, 0.15, t[N - 1] - t[0]) : LF_PEAK_NONE,
+      _hfNo = peakP > 0 ? _bandPeakRefusal(_pw, fLo, df, 0.15, fHi, t[N - 1] - t[0]) : HF_PEAK_NONE;
     const sc = tpFull > 0 ? variance / tpFull : 1; // calibrate ∫PSD = variance over the FULL support (§3.1)
     // DEEP-AUDIT-2026-07-14 §3: tp is the band SUM, so vlf+lf+hf==totalPower holds EXACTLY rather than to
     // within rounding — mirrors ECGDex:601 / PpgDex. (Immaterial here vs the ±1–2 ms² rounding, but keeps
@@ -1163,10 +1198,10 @@
       vlf: _v,
       lf: _l,
       hf: _h,
-      lfPeakHz: lfPeakP > 0 ? +lfPeakF.toFixed(4) : null,
-      lfPeakReason: lfPeakP > 0 ? null : LF_PEAK_NONE,
-      hfPeakHz: peakP > 0 ? +peakF.toFixed(4) : null,
-      hfPeakReason: peakP > 0 ? null : HF_PEAK_NONE,
+      lfPeakHz: _lfNo == null ? +lfPeakF.toFixed(4) : null,
+      lfPeakReason: _lfNo,
+      hfPeakHz: _hfNo == null ? +peakF.toFixed(4) : null,
+      hfPeakReason: _hfNo,
       vhf: fNyq >= VHF_HI_HZ ? _pdBandMs2(vhf * sc) : null,
       vhfReason: fNyq >= VHF_HI_HZ ? null : _vhfNyqReason(fNyq),
       /* Why the bands are absent, beside them. `null` on a published spectrum means it ran. */
@@ -1191,8 +1226,8 @@
          arm above already refuses the sibling case. The reason travels beside the null, and the peak
          frequency itself can never be 0 inside this band, because the HF search starts at 0.15 Hz.
          Identical to `ecgdex-dsp.js:1574`, so the two nodes refuse the same case the same way. */
-      respRate: peakP > 0 ? +(peakF * 60).toFixed(1) : null, // breaths/min from HF peak
-      respRateReason: peakP > 0 ? null : 'no spectral peak in the 0.15–0.4 Hz band — respiration not recoverable from this RR series'
+      respRate: _hfNo == null ? +(peakF * 60).toFixed(1) : null, // breaths/min from HF peak
+      respRateReason: _hfNo == null ? null : peakP > 0 ? _hfNo : 'no spectral peak in the 0.15–0.4 Hz band — respiration not recoverable from this RR series'
     };
   }
 
@@ -3172,9 +3207,9 @@
           tp: sh.length && _wv != null && _wl != null && _wh != null ? _wv + _wl + _wh : null,
           lfhf: slh.length ? +medianOf(slh).toFixed(3) : null,
           lfPeakHz: slp.length ? +medianOf(slp).toFixed(4) : null,
-          lfPeakReason: slp.length ? null : 'no admitted 5-min window held power in the 0.04–0.15 Hz band',
+          lfPeakReason: slp.length ? null : 'no admitted 5-min window held a peak in the 0.04–0.15 Hz band',
           hfPeakHz: shp.length ? +medianOf(shp).toFixed(4) : null,
-          hfPeakReason: shp.length ? null : 'no admitted 5-min window held power in the 0.15–0.4 Hz band',
+          hfPeakReason: shp.length ? null : 'no admitted 5-min window held a peak in the 0.15–0.4 Hz band',
           vhf: svh.length ? _pdBandMs2(medianOf(svh)) : null,
           vhfReason: svh.length ? null : 'no admitted 5-min window reached a 0.5 Hz Nyquist, so none holds the whole VHF band',
           respRate: srr.length ? +medianOf(srr).toFixed(1) : null,
