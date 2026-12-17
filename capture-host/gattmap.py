@@ -128,6 +128,10 @@ def configure(path: str | None) -> None:
                     stamp = rec.get("recorded_at")
                     if isinstance(stamp, int) and not isinstance(stamp, bool):
                         loaded_rec["recorded_at"] = stamp
+                    # THE UNREAD FLAG RIDES THROUGH A RELOAD too (Shrike 848 S2): without it the next
+                    # deploy turns an unread hash back into the `None` of a unit that publishes none.
+                    if rec.get("hash_unread") is True:
+                        loaded_rec["hash_unread"] = True
                     _MAPS[_norm(a)] = loaded_rec
                 # A CLEAN READ. The word speaks for an empty map only, so it says `empty` even when
                 # units loaded; `store_state()` reads the map first and answers `loaded` for those.
@@ -186,7 +190,11 @@ def record(addr, db_hash, chars, *, source: str, now=None, hash_unread: bool = F
     failed. An unread hash cannot contradict a stored one, so an unmoved table keeps its record and its
     `recorded_at`. Without it, one failed read erased a good hash and the next good read wrote it back.
     MEASURED on vigil, 2026-10-22 to 2026-12-16: all four "changed" lines in the journal were that pair,
-    two times over, with the table the same each time. A table that moved is stored as before."""
+    two times over, with the table the same each time. A table that moved is stored as before.
+
+    A MOVED TABLE WITH AN UNREAD HASH IS STORED AS UNREAD (Shrike 848 S2, 2026-12-17). It is stored with
+    `db_hash` null and `hash_unread` true, and `expected()` matches it against no hash at all. Without
+    the flag it matched the `None` hash of a unit that publishes none. The next good read replaces it."""
     try:
         table = {_norm_uuid(u): h for u, h in dict(chars or {}).items()}
     except (TypeError, ValueError):
@@ -211,6 +219,8 @@ def record(addr, db_hash, chars, *, source: str, now=None, hash_unread: bool = F
                 # the table is current. This adds provenance, not staleness detection.
                 "recorded_at": int(now if now is not None else time.time()),
             }
+            if hash_unread:
+                _MAPS[_norm(addr)]["hash_unread"] = True
             _flush()
         return outcome
     except Exception:  # noqa: BLE001 - a map note must never end a recording
@@ -226,6 +236,9 @@ def expected(addr, db_hash) -> dict | None:
     with _LOCK:
         rec = _MAPS.get(_norm(addr))
         if not isinstance(rec, dict):
+            return None
+        # an UNREAD hash is no key: the stored `None` is not the `None` of a unit that publishes none
+        if rec.get("hash_unread") is True:
             return None
         if rec.get("db_hash") != _norm_hash(db_hash):
             return None
@@ -280,13 +293,19 @@ def wait_hint(addr) -> set | None:
 
 
 def snapshot() -> dict:
-    """A reportable view, read through `expected` so its rules live in one place."""
+    """A reportable view, read through `expected` so its rules live in one place.
+
+    A record with an UNREAD hash is no key, so `expected` refuses it. Its row still counts the stored
+    table, and `hash_unread` says why no hash can check it: a count of 0 would read as an empty tree."""
     with _LOCK:
         out = {}
         for a, rec in _MAPS.items():
             h = rec.get("db_hash")
-            table = expected(a, h) or {}
+            unread = rec.get("hash_unread") is True
+            table = (rec.get("chars") or {}) if unread else (expected(a, h) or {})
             out[a] = {"db_hash": h, "chars": len(table), "source": rec.get("source")}
+            if unread:
+                out[a]["hash_unread"] = True
         return out
 
 
