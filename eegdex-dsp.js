@@ -3281,7 +3281,9 @@
     if (!carrier.length) return { ok: false, reason: 'no-night', node: node, message: 'This EEGDex export carries no recording block and no sleep block, so there is no night to show.' };
     // the events, chronological by tMs on a COPY. An event with no stamp sorts LAST in arrival
     // order, which states the absence instead of reading it as 1970 (the CPAPDex comparator).
-    var events = Array.isArray(json.ganglior_events) ? json.ganglior_events.slice() : [];
+    // `eventsAbsent` says that the export holds no list, so a reader never prints a count of 0 for it.
+    var eventsAbsent = !Array.isArray(json.ganglior_events);
+    var events = eventsAbsent ? [] : json.ganglior_events.slice();
     events.sort(function (a, b) {
       var ka = a && typeof a.tMs === 'number' && isFinite(a.tMs) ? a.tMs : null;
       var kb = b && typeof b.tMs === 'number' && isFinite(b.tMs) ? b.tMs : null;
@@ -3296,6 +3298,7 @@
       elements: carrier,
       view: eegReviewSummary(json),
       events: events,
+      eventsAbsent: eventsAbsent,
       provenance: (json.schema && json.schema.provenance) || null,
       generated: (json.schema && json.schema.generated) || null,
       derivedFrom: (json.schema && json.schema.derivedFrom) || null,

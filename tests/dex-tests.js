@@ -24095,6 +24095,13 @@
         T.skip('env.PPGUI.lineChart available', 'render module not co-loaded in this runner');
         return;
       }
+      /* BDG-3 (2307 A1). The rise label read the field with no guard, so an absent rise time drew "rise nullms". */
+      var pulse = [0, 0.4, 1, 0.6, 0.3, 0.1, 0];
+      var riseOf = function (ms) {
+        return U.medianPulseChart({ beat: pulse }, { beat: pulse, marks: { footI: 0, sysI: 2 }, riseTimeMs: ms });
+      };
+      T.ok('BDG-3 · an absent rise time draws a dash, never "nullms"', /rise —<\/text>/.test(riseOf(null)) && !/null/.test(riseOf(null)), riseOf(null).slice(-600));
+      T.ok('BDG-3 · CONTROL · a measured rise time still prints in ms', /rise 180ms<\/text>/.test(riseOf(180)), riseOf(180).slice(-600));
       var cnt = function (s, re) {
         return (String(s).match(re) || []).length;
       };
@@ -72444,6 +72451,15 @@
       T.ok('a stored string reaches the banner escaped', ban.indexOf('&lt;b&gt;x&lt;/b&gt;') !== -1 && ban.indexOf('<b>x</b>') === -1, ban);
       T.ok('a stored build stamp is printed', /The build that made it: abc123\./.test(U.reviewBannerHtml(ev)), 'the stamp is absent from the banner');
       T.ok('a scrubbed export says so', /scrubbed/.test(U.reviewBannerHtml(ev)), 'the banner is silent on the scrub');
+      /* BDG-3 (2305 A1). An export with no event list printed "0 stage-change events are stored". */
+      var noList = JSON.parse(text);
+      delete noList.ganglior_events;
+      var noListRv = D.loadOwnExport(noList);
+      var noListBan = U.reviewBannerHtml(noListRv);
+      T.eq('BDG-3 · the loader marks an export that holds no event list', JSON.stringify([noListRv.eventsAbsent, rv.eventsAbsent]), '[true,false]');
+      T.ok('BDG-3 · the banner names the absent list and prints no count', /carries no stage-change event list/.test(noListBan) && !/\d stage-change events/.test(noListBan), noListBan);
+      noList.ganglior_events = [];
+      T.ok('BDG-3 · CONTROL · a stored empty list still counts 0', /0 stage-change events are stored/.test(U.reviewBannerHtml(D.loadOwnExport(noList))), 'the measured zero is gone');
       var slots = {};
       for (i = 0; i < U.SUMMARY_SLOTS.length; i++) slots[U.SUMMARY_SLOTS[i][0]] = U.SUMMARY_SLOTS[i][1];
       T.eq(
@@ -72646,6 +72662,19 @@
       T.ok('a session with no start stamp says so', /carries no start stamp/.test(ban), ban);
       T.ok('a stored build stamp is printed', /The build that made it: abc123\./.test(U.reviewBannerText(ev)), 'the stamp is absent from the banner');
       T.ok('a scrubbed export says so', /scrubbed/.test(U.reviewBannerText(ev)), 'the banner is silent on the scrub');
+      /* BDG-3 (2304 A2). A session with no event list added 0 to the count, and no word named it. */
+      var m1 = JSON.parse(text),
+        m2 = JSON.parse(text);
+      delete m1.ganglior_events;
+      var none = D.loadOwnExport(m1);
+      var part = D.loadOwnExport({ schema: own, recordings: [m1, m2] });
+      T.eq('BDG-3 · the loader counts the sessions that hold no event list', JSON.stringify([none.eventsAbsentIn, part.eventsAbsentIn, rv.eventsAbsentIn]), '[1,1,0]');
+      var noneBan = U.reviewBannerText(none),
+        partBan = U.reviewBannerText(part);
+      T.ok('BDG-3 · with no list at all the banner names it and prints no count', /carries no posture-change event list/.test(noneBan) && !/\d posture-change/.test(noneBan), noneBan);
+      T.ok('BDG-3 · with one list of two the banner prints the count and the missing session', /\d posture-change events are stored\. 1 of the 2 sessions carry no event list/.test(partBan), partBan);
+      m1.ganglior_events = [];
+      T.ok('BDG-3 · CONTROL · a stored empty list still counts 0', /0 posture-change events are stored\. The export/.test(U.reviewBannerText(D.loadOwnExport(m1))), 'the measured zero is gone');
       var wb = U.reviewBannerText(wrap);
       T.ok('a wrapper names its session count and the stamp on screen', /stores 3 sessions/.test(wb) && /starts 1970-01-01 00:00\./.test(wb), wb);
       T.eq(
@@ -90989,6 +91018,26 @@
         var h3 = M.oxyClinicalSummary({ events: [], crossNight: { metrics: { meanSpo2: nul } } }, [{ date: '2026-11-01', stats: { durationMin: 400, meanSpo2: 96, minSpo2: 91 }, flags: [] }]);
         T.ok('∅ an absent envelope mean prints the dash, never 0.00 or NaN', /k-val">—</.test(h3) && h3.indexOf('NaN') < 0 && h3.indexOf('0.00') < 0);
         T.ok('∅ …and a dash trend word draws no note', !/k-note">—</.test(h3));
+        /* BDG-3 (2298 A2). The mean printed with no disc when the export stored no grade. */
+        var trendOf = function (h) {
+          return h.slice(h.indexOf('Multi-night trend'));
+        };
+        T.ok('BDG-3 · with no stored grade and no registry, the card says that no grade is stored', /grade not stored/.test(trendOf(h2)), trendOf(h2).slice(0, 300));
+        T.ok('BDG-3 · an absent mean carries no grade text', !/grade not stored/.test(trendOf(h3)), trendOf(h3).slice(0, 300));
+        win.OxyRegistry = {
+          badgeForLabel: function (label, fallback) {
+            return label === 'meanSpo2' && fallback === false ? '<i class="disc-meanSpo2"></i>' : '';
+          }
+        };
+        var h4 = M.oxyClinicalSummary({ events: [], crossNight: { metrics: { meanSpo2: leg } } }, [{ date: '2026-11-01', stats: { durationMin: 400, meanSpo2: 96, minSpo2: 91 }, flags: [] }]);
+        delete win.OxyRegistry;
+        T.ok('BDG-3 · …and with the registry it takes the disc of its own metric id', /disc-meanSpo2/.test(trendOf(h4)) && !/grade not stored/.test(trendOf(h4)), trendOf(h4).slice(0, 300));
+        var pill = src.slice(src.indexOf('var readScore = n.karv'), src.indexOf('var leftHtml ='));
+        T.ok(
+          'BDG-3 · the night-row pill grades the score that it prints',
+          /evBadge\(n\.karv \? 'Recovery Readiness' : 'Sleep Stability'\)/.test(pill) && /readBadge \+ '💪 ' \+ readScore/.test(pill),
+          pill.slice(0, 700)
+        );
       }
     );
 
@@ -133499,6 +133548,43 @@
          chip answered a question nobody could measure, in the direction that reads as compliance. */
       var heroRef = CR.renderNight({ metrics: { residualAHI: 3, usageReason: 'no-pressure-channel' }, therapyHours: 6.2, nSessions: 2, t0Ms: 0, sessions: [] });
       var heroOk = CR.renderNight({ metrics: { residualAHI: 3, usageHours: 6.2 }, therapyHours: 6.2, nSessions: 2, t0Ms: 0, sessions: [] });
+      /* BDG-3 (2303 A1 · A2 · A3). Four CPAPDex numbers printed with no disc. The legs read each
+         disc against the registry, so a wrong id cannot pass. */
+      var CReg = env.CpapRegistry,
+        CoI = env.CpapCoimport;
+      if (CReg && CoI && typeof CReg.evBadge === 'function' && CReg.evBadge('recordedHours')) {
+        var disc = function (id) {
+          return CReg.evBadge(id);
+        };
+        T.ok('BDG-3 · the hero hours carry a disc, and the words say that they are recorded hours', heroOk.indexOf(disc('recordedHours') + '6.2 h recorded') >= 0, heroOk.slice(0, 900));
+        var keepCross = CoI.crossNode;
+        var cnCard = '',
+          cnNo = '';
+        try {
+          CoI.crossNode = function () {
+            return { oximetry: { overlapPct: 80, odi: 3 }, autonomic: { overlapPct: 70, corroboratedPct: 50, apneasInWindow: 4, matched: 2, cvhrIndex: 5 } };
+          };
+          cnCard = CR.crossNodeCard({ metrics: {} });
+          CoI.crossNode = function () {
+            return { oximetry: null, autonomic: { overlapPct: null, corroboratedPct: null, corroboratedPctReason: 'no surge screen' } };
+          };
+          cnNo = CR.crossNodeCard({ metrics: {} });
+        } finally {
+          CoI.crossNode = keepCross;
+        }
+        T.ok('BDG-3 · both overlap shares carry a disc', cnCard.indexOf(disc('peerOverlap') + '80% overlap') >= 0 && cnCard.indexOf(disc('peerOverlap') + '70% overlap') >= 0, cnCard.slice(0, 900));
+        T.ok('BDG-3 · the corroboration share carries a disc', cnCard.indexOf(disc('apneaSurgeMatch') + '<b') >= 0, cnCard.slice(0, 900));
+        T.ok('BDG-3 · a refused share carries neither disc', cnNo.indexOf(disc('apneaSurgeMatch')) < 0 && cnNo.indexOf(disc('peerOverlap')) < 0 && /no surge screen/.test(cnNo), cnNo.slice(0, 900));
+        T.eq('BDG-3 · the corroboration share takes the tier of its weaker input', CReg.REGISTRY.apneaSurgeMatch.evidence, CReg.REGISTRY.cvhrIndex.evidence);
+        var sess = { mode: 'APAP', t0Ms: 0, endMs: 3.6e6, durMin: 60, usageHours: 1, nEvents: 7 };
+        var sOne = CR.sessionsCard({ t0Ms: 0, nSessions: 1, offMaskGaps: [], sessions: [sess] });
+        sess.nEvents = null;
+        var sNone = CR.sessionsCard({ t0Ms: 0, nSessions: 1, offMaskGaps: [], sessions: [sess] });
+        T.ok('BDG-3 · a session event count carries a disc', sOne.indexOf(disc('deviceEvents') + '7 events') >= 0, sOne.slice(0, 900));
+        T.ok('BDG-3 · a session with no event lane carries none', sNone.indexOf(disc('deviceEvents')) < 0 && /no event lane/.test(sNone), sNone.slice(0, 900));
+      } else {
+        T.skip('BDG-3 · the CPAPDex discs', 'CpapRegistry or CpapCoimport is not wired in this lane');
+      }
       T.ok('heroCard · a refused usage draws no "≥4 h compliant" verdict over the recording envelope', !/≥4 h compliant/.test(heroRef));
       T.ok('heroCard · …it states the refusal instead', /usage unmeasured/.test(heroRef) && /no-pressure-channel/.test(heroRef));
       T.ok('heroCard · …and drops the Usage subscore, which would grade the same envelope again', !/rs-label">Usage</.test(heroRef));
