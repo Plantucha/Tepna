@@ -312,10 +312,21 @@ def test_fix_web_origin_and_the_committed_caddyfile_agree_on_pinning_one_origin(
     assert "root * /srv/tepna/app" in body
 
 
-def _web_origin(tmp_path, *, mktemp="echo {tmp}", install_rc=0):
-    """Run fix-web-origin.sh with every privileged command stubbed. `id` says root, `caddy` accepts."""
+def _web_origin(
+    tmp_path,
+    *,
+    mktemp="echo {tmp}",
+    install_rc=0,
+    reload_rc=0,
+    restart_rc=0,
+    state="active",
+    by_name="200",
+    by_ip="301",
+):
+    """Run fix-web-origin.sh with every privileged command stubbed. `id` says root, `caddy` accepts.
+    `curl` answers `by_name` for the request that carries the pinned Host header, `by_ip` otherwise."""
     bin_dir = tmp_path / "bin"
-    bin_dir.mkdir(exist_ok=True)
+    bin_dir.mkdir(parents=True, exist_ok=True)
     log = tmp_path / "calls.log"
     log.write_text("")
     stubs = {
@@ -323,7 +334,8 @@ def _web_origin(tmp_path, *, mktemp="echo {tmp}", install_rc=0):
         "mktemp": mktemp.format(tmp=tmp_path / "cand") + "\n",
         "caddy": "exit 0\n",
         "install": f"exit {install_rc}\n",
-        "systemctl": "echo active\n",
+        "systemctl": f'case "$1" in reload) exit {reload_rc};; restart) exit {restart_rc};; is-active) echo {state};; esac\n',
+        "curl": f'case "$*" in *Host:*) echo {by_name};; *) echo {by_ip};; esac\n',
         "sleep": "exit 0\n",
     }
     for name, body in stubs.items():
@@ -369,31 +381,151 @@ def test_fix_web_origin_names_a_candidate_it_could_not_write(tmp_path):
     assert "caddy" not in calls and "install" not in calls
 
 
-def _unwedge_tail(tmp_path, probe_rc):
-    """Run unwedge.sh's last step alone, with `timeout` stubbed: the whole script needs root, the
-    capture service and a radio, so only its decision about the probe's exit status runs here."""
-    body = _body("unwedge.sh")
-    tail = body[body.index("timeout 120 ") :]
+def test_fix_web_origin_falls_back_to_a_restart_when_the_reload_fails(tmp_path):
+    r, calls = _web_origin(tmp_path, reload_rc=1)
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert "systemctl reload caddy" in calls and "systemctl restart caddy" in calls
+
+
+def test_fix_web_origin_exits_1_when_the_reload_and_the_restart_both_fail(tmp_path):
+    """Tern HXT-31: a failed restart used to fall through to the probes and exit 0."""
+    r, calls = _web_origin(tmp_path, reload_rc=1, restart_rc=1)
+    assert r.returncode == 1
+    assert "reload and restart both failed" in r.stdout
+    assert "curl" not in calls, "a config that is not live has nothing to probe"
+
+
+def test_fix_web_origin_exits_0_only_when_caddy_is_active_and_both_origins_answer(tmp_path):
+    r, _ = _web_origin(tmp_path)
+    assert r.returncode == 0
+    assert "  caddy: active\n  by name: HTTP 200\n  by IP  : HTTP 301 (loopback" in r.stdout
+    assert "✗" not in r.stdout
+
+
+def test_fix_web_origin_names_each_probe_that_answered_wrong_and_exits_1(tmp_path):
+    """Tern HXT-31: a probe that answered wrong used to print its code and exit 0."""
+    cases = [
+        ({"state": "failed"}, ["caddy is not active"]),
+        ({"by_name": "000"}, ["the pinned name did not answer 200"]),
+        ({"by_ip": "200"}, ["the bare IP did not redirect"]),
+        (
+            {"state": "inactive", "by_name": "502", "by_ip": "000"},
+            ["caddy is not active", "the pinned name did not answer 200", "the bare IP did not redirect"],
+        ),
+    ]
+    for i, (kw, named) in enumerate(cases):
+        r, _ = _web_origin(tmp_path / str(i), **kw)
+        assert r.returncode == 1, kw
+        assert [ln.strip()[2:] for ln in r.stdout.splitlines() if "✗" in ln] == [
+            n + (" (expected 301)" if "redirect" in n else "") for n in named
+        ], kw
+
+
+def _unwedge(tmp_path, *, stop_rc=0, hci_fail="", scan="exit 0", probe_rc=0, start_rc=0):
+    """Run the whole of unwedge.sh with every privileged command stubbed: `sudo` runs its argument, the
+    adapters, the service and the venv python are stubs. The stub for `bluetoothctl` logs no argument,
+    so no ring address reaches the log or a failure message."""
+    tmp_path.mkdir(parents=True, exist_ok=True)
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir(exist_ok=True)
-    stub = bin_dir / "timeout"
-    stub.write_text(f"#!/bin/sh\nexit {probe_rc}\n")
-    stub.chmod(0o755)
-    env = {**os.environ, "PATH": f"{bin_dir}:{os.environ['PATH']}"}
-    return subprocess.run(["bash", "-c", "set -u\n" + tail], capture_output=True, text=True, env=env)
+    log = tmp_path / "calls.log"
+    log.write_text("")
+    stubs = {
+        "sudo": '"$@"\n',
+        "systemctl": f'case "$1" in stop) exit {stop_rc};; start) exit {start_rc};; esac\n',
+        "hciconfig": f'[ "$*" = "{hci_fail}" ] && exit 1\nexit 0\n',
+        "sleep": "exit 0\n",
+        "timeout": f"exit {probe_rc}\n",
+        "py": f'case "$1" in */scan.py) {scan};; esac\nexit 0\n',
+    }
+    for name, body in stubs.items():
+        f = bin_dir / name
+        f.write_text(f'#!/bin/sh\necho "{name} $*" >> "{log}"\n' + body)
+        f.chmod(0o755)
+    bt = bin_dir / "bluetoothctl"
+    bt.write_text(f'#!/bin/sh\necho "bluetoothctl $1" >> "{log}"\nexit 1\n')
+    bt.chmod(0o755)
+    env = {**os.environ, "PATH": f"{bin_dir}:{os.environ['PATH']}", "TEPNA_PYTHON": str(bin_dir / "py")}
+    r = subprocess.run(["bash", os.path.join(HERE, "unwedge.sh")], capture_output=True, text=True, env=env)
+    return r, log.read_text().splitlines()
 
 
-def test_unwedge_reports_the_probe_result_only_when_the_probe_succeeded(tmp_path):
-    r = _unwedge_tail(tmp_path, 0)
-    assert r.returncode == 0 and r.stdout.strip() == "[done] result: /tmp/rprobe.json"
+def _names(calls):
+    return [c.split()[0] + " " + c.split()[1] for c in calls if not c.startswith(("sudo ", "sleep "))]
+
+
+def test_unwedge_runs_every_step_and_restores_recording_once(tmp_path):
+    r, calls = _unwedge(tmp_path)
+    assert r.returncode == 0, r.stderr
+    assert r.stdout.splitlines()[-2:] == ["[done] result: /tmp/rprobe.json", "[restore] restarting tepna-capture"]
+    assert _names(calls) == [
+        "systemctl stop",
+        "bluetoothctl disconnect",
+        "bluetoothctl remove",
+        *["hciconfig hci0", "hciconfig hci1"] * 2,
+        "py " + "/tmp/scan.py",
+        "timeout 120",
+        "systemctl start",
+    ]
 
 
 def test_unwedge_names_a_failed_probe_and_exits_with_its_status(tmp_path):
     """A failed or timed-out probe used to print "[done] result:" over an earlier run's file."""
     for rc in (1, 124):
-        r = _unwedge_tail(tmp_path, rc)
+        r, calls = _unwedge(tmp_path / str(rc), probe_rc=rc)
         assert r.returncode == rc
-        assert r.stdout.strip() == f"[done] probe failed (rc {rc}) — /tmp/rprobe.json may be from an earlier run"
+        assert r.stdout.splitlines()[-2:] == [
+            f"[done] probe failed (rc {rc}) — /tmp/rprobe.json may be from an earlier run",
+            "[restore] restarting tepna-capture",
+        ]
+        assert _names(calls)[-1] == "systemctl start"
+
+
+def test_unwedge_stops_at_a_failed_step_names_it_and_still_restores(tmp_path):
+    """Tern HXT-31: the stop, the adapter cycle and the scan were unchecked, so a failed step ran on
+    into the probe, and the output never named which step failed."""
+    cases = [
+        ({"stop_rc": 5}, 5, "[fail] [1/5] stop: 'sudo systemctl stop tepna-capture' exited 5", "systemctl stop"),
+        (
+            {"hci_fail": "hci1 down"},
+            1,
+            "[fail] [3/5] adapter cycle: 'sudo hciconfig hci1 down' exited 1",
+            "hciconfig hci1",
+        ),
+        ({"hci_fail": "hci0 up"}, 1, "[fail] [3/5] adapter cycle: 'sudo hciconfig hci0 up' exited 1", "hciconfig hci0"),
+        ({"scan": "exit 3"}, 3, "[fail] [4/5] scan: '" + "{py} /tmp/scan.py' exited 3", "py /tmp/scan.py"),
+    ]
+    for i, (kw, rc, line, last) in enumerate(cases):
+        r, calls = _unwedge(tmp_path / str(i), **kw)
+        assert r.returncode == rc, kw
+        assert r.stdout.splitlines()[-2:] == [
+            line.format(py=tmp_path / str(i) / "bin" / "py"),
+            "[restore] restarting tepna-capture",
+        ], kw
+        names = _names(calls)
+        assert names[-2:] == [last, "systemctl start"], kw
+        assert "timeout 120" not in names, kw
+
+
+def test_unwedge_exits_non_zero_when_the_restore_itself_fails(tmp_path):
+    """Tern HXT-31: a failed restart left the box not recording, and the script still exited 0."""
+    r, _ = _unwedge(tmp_path / "ok", start_rc=1)
+    assert r.returncode == 1
+    assert r.stdout.splitlines()[-1] == "[restore] FAILED: tepna-capture did not restart. The box is NOT recording"
+    r, _ = _unwedge(tmp_path / "probe", start_rc=1, probe_rc=124)
+    assert r.returncode == 124, "the probe's own status survives a failed restore"
+    assert "NOT recording" in r.stdout
+
+
+def test_unwedge_on_a_signal_restores_once_and_runs_no_later_step(tmp_path):
+    """Tern HXT-31: `trap restore EXIT INT TERM` restored on ^C and then RETURNED into the script, so
+    the probe ran with recording back up, and the EXIT trap restored a second time."""
+    for sig, rc in (("INT", 130), ("TERM", 143)):
+        r, calls = _unwedge(tmp_path / sig, scan=f"kill -{sig} $PPID")
+        assert r.returncode == rc, sig
+        assert r.stdout.count("[restore] restarting tepna-capture") == 1, sig
+        assert "[5/5]" not in r.stdout, sig
+        assert _names(calls)[-2:] == ["py /tmp/scan.py", "systemctl start"], sig
 
 
 def test_the_nrf_flasher_pins_the_board_we_actually_own():
@@ -416,12 +548,9 @@ def test_unwedge_arms_the_restore_trap_before_it_stops_recording():
     script needs real root, a real service and a real radio, so it cannot be executed here.
     """
     body = _body("unwedge.sh")
-    trap = body.index("trap restore EXIT")
     stop = body.index("systemctl stop tepna-capture")
-    assert trap < stop, "arm the restore trap BEFORE stopping the service, not after"
-    # Bounded on the LINE, not a 40-char guess: `trap restore EXIT INT TERM` is a single line, so the
-    # line IS the property's scope and cannot drift out of it. A byte window here was a guess about
-    # how long a trailing comment happens to be.
-    trap_line = body[body.rfind("\n", 0, trap) + 1 : body.index("\n", trap)]
-    assert "INT TERM" in trap_line, "^C and SIGTERM must restore too, not just a clean exit"
+    # One trap per line: EXIT restores, and INT and TERM EXIT the script so the EXIT trap restores once
+    # (Tern HXT-31). A restore armed on INT itself returned into the next step.
+    for trap in ("trap restore EXIT\n", "trap 'exit 130' INT\n", "trap 'exit 143' TERM\n"):
+        assert body.index(trap) < stop, f"arm {trap.strip()!r} BEFORE stopping the service, not after"
     assert "systemctl start tepna-capture" in body, "the trap has to actually restart it"
