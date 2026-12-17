@@ -27,8 +27,8 @@
   "findings": 290,
   "rows": 292,
   "halves": 2,
-  "open": 19,
-  "fixed": 264,
+  "open": 17,
+  "fixed": 266,
   "accepted-with-reason": 9
  },
  "consumerCensus": {
@@ -2065,7 +2065,8 @@
    "severity": "medium",
    "occurrence": 0,
    "surveyLine": 483,
-   "state": "open"
+   "state": "fixed",
+   "note": "A caller that passes no segment list got the result of a night with one connection. The result now carries `segments.applied: false` with a null count, and tools/pat-dip-index.mjs prints it. Plant: tests/dex-tests.js group 'PAT-1 — an absent leg, a seam and a discarded arrival each carry their own count'"
   },
   {
    "key": "892603d3d8f8",
@@ -2784,7 +2785,8 @@
    "severity": "low",
    "occurrence": 0,
    "surveyLine": 508,
-   "state": "open"
+   "state": "fixed",
+   "note": "A beat alone in its baseline window was its own reference and read a deviation of 0. Its deviation is null now, `nNoBaseline` counts it, and the noise floor and the share below the bar leave it out. Plant: tests/dex-tests.js group 'PAT-1 — an absent leg, a seam and a discarded arrival each carry their own count'"
   },
   {
    "key": "27d97a4db278",
