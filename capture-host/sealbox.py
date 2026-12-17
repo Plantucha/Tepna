@@ -37,6 +37,7 @@ import socket
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import ec
 
+import nightarchive as _nightarchive
 import seal as _seal
 import seal_anchor as _anchor
 import sealfmt as F
@@ -296,6 +297,42 @@ def night_signature(night_dir: str) -> tuple[int, int]:
     return len(files), sum(os.path.getsize(p) for _, p in files)
 
 
+def captured_signature(night_dir: str) -> dict:
+    """What a seal of this night is current FOR: the captured files and their bytes, and WHICH of the box's
+    own records stand beside them.
+
+    THE BOX RE-JUDGES A NIGHT AFTER IT CLOSED, AND THAT IS NOT NEW DATA. Each deploy that changes a judge
+    rewrites the verdict files in every night folder of the window (`nightarchive._BOX_DERIVED` is that
+    list). `night_signature` counts their bytes, so each re-judge read as a post-close writer. Measured on
+    the capture box 2026-12-16: 19 to 30 settled nights got a new seal each day, and the seal of 2026-11-16
+    stood at revision 13 five days after its first one, with no captured byte changed.
+
+    So a box record counts by its PRESENCE: a verdict that arrives after the first seal gets one re-issue,
+    and a rewritten one gets none. The journals (`*.jsonl`) and the push marker do not count."""
+    files, size, records = 0, 0, []
+    for rel, path in _seal._night_files(night_dir):
+        if rel not in _nightarchive._BOX_DERIVED:
+            files += 1
+            size += os.path.getsize(path)
+        elif rel.endswith(".json"):
+            records.append(rel)
+    return {"files": files, "bytes": size, "records": records}
+
+
+def sealed_signature(verdict_path: str, header: dict) -> dict | None:
+    """The `captured_signature` recorded by the write that produced the standing seal. None when no record
+    speaks for THIS revision: a seal from before the field, a record a later refusal replaced, or a record
+    beside a seal that an operator restored. The caller then compares the header's own counts."""
+    try:
+        with open(verdict_path, encoding="utf-8") as fh:
+            result = json.load(fh)["result"]
+        if result["revision"] != header["revision"]:
+            return None
+        return result["captured"]
+    except (OSError, ValueError, KeyError, TypeError):
+        return None  # no readable record is an absent one: the header's counts decide
+
+
 def existing_header(seal_path: str) -> dict | None:
     """The existing seal's header; None ONLY when there is no seal file.
 
@@ -312,8 +349,9 @@ def existing_header(seal_path: str) -> dict | None:
 
 
 def closed_at_ms(night_dir: str) -> int | None:
-    """The night's close as floating wall-clock ms (Clock Contract): the newest file's mtime, local civil
-    time encoded as if UTC. **None when no mtime could be read** — the close instant was not measured.
+    """The night's close as floating wall-clock ms (Clock Contract): the newest CAPTURED file's mtime, local
+    civil time encoded as if UTC. A box record is not a capture: a re-judge rewrites it weeks later, and its
+    mtime then dated the signed close of a November night in December. **None when no mtime could be read** — the close instant was not measured.
 
     §∅: this used `default=time.time()`, so a directory yielding no mtime got the SEAL time written into
     the sealed header as `closedAt` — a fabricated measurement inside a SIGNED artifact, which every
@@ -326,7 +364,9 @@ def closed_at_ms(night_dir: str) -> int | None:
     `OSError` is therefore skipped rather than raised — a file that vanished between the listing and the
     `getmtime` is not a close time either — and if nothing is left the answer is absence, not now."""
     mtimes = []
-    for _, path in _seal._night_files(night_dir):
+    for rel, path in _seal._night_files(night_dir):
+        if rel in _nightarchive._BOX_DERIVED:
+            continue
         try:
             mtimes.append(os.path.getmtime(path))
         except OSError:
@@ -392,6 +432,14 @@ def seal_or_reissue(
 
     if n_files == 0:
         return _emit("NOT_RUN", None, f"{night_dir} holds no files — nothing to seal", checked=0)
+    captured = captured_signature(night_dir)
+    if captured["files"] == 0:
+        return _emit(
+            "NOT_RUN",
+            None,
+            f"{night_dir} holds no captured file, only {n_files} record(s) the box wrote about it — nothing to seal",
+            checked=0,
+        )
     if header is not None and "_unreadable" in header:
         return _emit(
             "UNKNOWN",
@@ -411,6 +459,13 @@ def seal_or_reissue(
     # A header without its counts cannot show the seal is current: a missing count matches nothing (∅), it is
     # not compared as a -1 that only happens never to equal a real count.
     seen_files, seen_bytes = (header or {}).get("files"), (header or {}).get("bytes")
+    if header is not None and sealed_signature(vpath, header) == captured:
+        return _obj(
+            "NOT_APPLICABLE",
+            None,
+            f"seal revision {header['revision']} still matches the captures ({captured['files']} files, "
+            f"{captured['bytes']} bytes)",
+        )
     if (
         header is not None
         and seen_files is not None
@@ -449,7 +504,7 @@ def seal_or_reissue(
         return _emit(
             "NOT_RUN",
             None,
-            f"{night_dir} yielded no readable file mtime — its {n_files} counted file(s) vanished "
+            f"{night_dir} yielded no readable file mtime — its {captured['files']} counted capture(s) vanished "
             f"before the seal, so the night's close instant cannot be measured",
             checked=0,
         )
@@ -483,6 +538,7 @@ def seal_or_reissue(
         "keyId": key_id,
         "files": n_files,
         "bytes": n_bytes,
+        "captured": captured,
         "fingerprint": fp,
         "reader": check.get("status"),
         "sha256": seal_sha,

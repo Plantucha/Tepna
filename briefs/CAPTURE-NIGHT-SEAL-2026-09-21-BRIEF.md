@@ -280,7 +280,12 @@ for §8 releases.
       equality, and reds each plant by its own kind. The same group pins the three badge strings: a verified
       seal, a tampered stream as `TAMPERED: <stream>`, and a file from no seal as `unsealed folder —
       provenance unknown`. One equality on `KINDS` holds the refusal vocabulary across the three readers.
-- [ ] Nightly `verify-seals` log exists and reports only on state change (§6).
+- [x] Nightly `verify-seals` log exists and reports only on state change (§6).
+      **VERIFIED 2026-12-16 (Heron, vigil read-only).** Sealing is on. The audit timer ran on each of the
+      five days 2026-12-12 to 2026-12-16. `seal-audit/log.jsonl` holds one line per run, and each line lists
+      only the seals that appeared or changed bytes. The last verdict reads PASS: 63 of 63 seals checked,
+      0 refused. The log also showed a defect: 19 to 30 old seals changed bytes in each later run. §13 states
+      the cause and the corrected comparison.
       **`capture-host/unseal.py` says phase B installs this nightly run, and the tree holds no unit or
       timer for it (checked 2026-11-23, Heron).**
       **CODE LANDED 2026-11-29 (Crane, `claude/sealaudit-crn`); the box log is still owed.**
@@ -358,8 +363,10 @@ a folder a sync client may watch is the owner's switch, like `scan_coexistence_v
 close = the point the morning QC digest fires for a night that is no longer current (the same
 `qc_poller` tick that runs the end-of-night back-check): `seal_night(...)` into
 `outbox/<boxId>-<night>.tepna` (temp + rename on the same filesystem). Re-issue: on later ticks the
-closed night's directory is compared with the seal header's `files`/`bytes`; a post-close writer
-(back-check sidecar, late pull) makes them differ ⇒ a new seal at `revision+1` is written to a temp
+closed night's directory is compared with the seal header's `files`/`bytes` (corrected 2026-12-16: with
+the captured files and bytes that the write recorded beside the seal, plus the NAMES of the box's own
+records; a re-judge rewrites those records on each deploy, and the header counts read that as new data);
+a post-close writer (back-check sidecar, late pull) makes them differ ⇒ a new seal at `revision+1` is written to a temp
 name, verified with `unseal.verify`, and only then replaces the previous file. Every seal, re-issue
 and refusal emits a `tepna.verdict/1` object (`gate: night-seal`) beside the seal — the same
 contract the nightly QC and back-check adopted in wave 1 — so the reader's first question, "is this
