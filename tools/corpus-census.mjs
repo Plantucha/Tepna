@@ -34,6 +34,11 @@
  *   node tools/corpus-census.mjs --root <dir> --glob '<pattern>' --name <census-id> [--write] [--full]
  *   node tools/corpus-census.mjs --diff analysis/census/<census-id>.json --root <dir>
  *   node tools/corpus-census.mjs --selftest | --verdict-sample
+ *
+ * WRITE-ROOT READING (brief WRITE-ROOT-ADOPTION-2026-11-03 §3). `--write` rewrites a TRACKED manifest
+ * under `analysis/census/`, and the output asks the reader to commit it. A run by absolute path from
+ * another worktree wrote it into the tool's own checkout, so the PR never carried it. It resolves the
+ * write tree through `writeRootOrDie` at the write site. `--diff` and `--selftest` write no manifest.
  * ════════════════════════════════════════════════════════════════════════════════════════════════ */
 import { createHash } from 'node:crypto';
 import { closeSync, mkdirSync, openSync, readFileSync, readSync, readdirSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
@@ -42,6 +47,7 @@ import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { makeVerdict } from './verdict-emit.mjs';
 import { isCliEntry } from './argv-guard.mjs';
+import { writeRootOrDie } from './write-root.mjs';
 import { populationVerdict, ruleLine, snapshotEntries } from './corpus-scope-core.mjs';
 import { collapseHome } from './home-paths.mjs';
 
@@ -713,15 +719,16 @@ function main() {
     console.error(`✕ NO MANIFEST WRITTEN, any existing analysis/census/${name}.json is untouched — no file under ${root} matched ${glob}`);
     process.exit(2);
   }
-  let path = null;
+  let written = null;
   if (argv.includes('--write')) {
-    const dir = join(ROOT, 'analysis', 'census');
-    mkdirSync(dir, { recursive: true });
-    path = join(dir, name + '.json');
-    writeFileSync(path, JSON.stringify(m, null, 1) + '\n');
-    out(`   written → ${relative(ROOT, path)}   (COMMIT it — a census that is not committed cannot be diffed)`);
+    const writeTree = writeRootOrDie(import.meta.url);
+    const manifestPath = join(writeTree, 'analysis', 'census', `${name}.json`);
+    mkdirSync(dirname(manifestPath), { recursive: true });
+    writeFileSync(manifestPath, JSON.stringify(m, null, 1) + '\n');
+    written = relative(writeTree, manifestPath);
+    out(`   written → ${written}   (COMMIT it — a census that is not committed cannot be diffed)`);
   } else out('   (not written — pass --write to record it; the manifest is ~60 bytes a file and carries no signal)');
-  const v = verdictObject('write', m, { name, root, path: path ? relative(ROOT, path) : null, account });
+  const v = verdictObject('write', m, { name, root, path: written, account });
   if (json) console.log(JSON.stringify(v));
   else out(`\n  tepna.verdict/1: ${v.status}${v.reason ? '  — ' + v.reason.slice(0, 200) : ''}`);
   /* The census covers part of the tree, and the manifest says so. A reader of the terminal gets the
