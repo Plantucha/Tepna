@@ -62,15 +62,17 @@ export function trackedFiles(root = ROOT) {
     .filter((f) => f && f !== 'tools/no-third-party-names.mjs');
 }
 
-/** Returns [{ file, line }] — never the matched text. */
-export function scan(files, root = ROOT, re = patternFor()) {
+/** Returns [{ file, line }] — never the matched text. A file that could not be read goes into `unread`
+    as { file, code }, so the caller can tell a clean file from one that nobody opened. */
+export function scan(files, root = ROOT, re = patternFor(), unread = []) {
   const hits = [];
   for (const f of files) {
     let text;
     try {
       text = readFileSync(join(root, f), 'utf8');
-    } catch {
-      continue; // unreadable or binary: nothing to assert about it
+    } catch (e) {
+      unread.push({ file: f, code: (e && e.code) || 'unreadable' });
+      continue;
     }
     if (!re.test(text)) continue; // cheap reject before splitting a large file
     const lines = text.split('\n');
@@ -79,19 +81,49 @@ export function scan(files, root = ROOT, re = patternFor()) {
   return hits;
 }
 
+/** The decision, pure. A tracked file that is absent from the working tree holds no text, so it is
+    excluded. A file that exists and could not be read may carry the name, so it stops a PASS. */
+export function decide(nFiles, hits, unread) {
+  const checked = nFiles - unread.length;
+  const blocked = unread.filter((u) => u.code !== 'ENOENT');
+  const population = { checked, eligible: nFiles, excluded: unread.length };
+  if (hits.length > ALLOWED_HITS)
+    return {
+      status: 'FAIL',
+      population,
+      /* The reason names the COUNT and the places, never the word. */
+      reason: hits.length + ' line(s) in ' + new Set(hits.map((h) => h.file)).size + ' file(s) carry a forbidden third-party project name — name the behaviour or the measurement instead'
+    };
+  if (checked === 0) return { status: 'NOT_RUN', population, reason: 'no tracked file was read, so nothing was examined' };
+  if (blocked.length)
+    return {
+      status: 'UNKNOWN',
+      population,
+      reason:
+        blocked.length +
+        ' tracked file(s) exist and could not be read: ' +
+        blocked
+          .slice(0, 5)
+          .map((u) => u.file + ' (' + u.code + ')')
+          .join(', ')
+    };
+  return { status: 'PASS', population, reason: null };
+}
+
 function main() {
   const files = trackedFiles();
-  const hits = scan(files);
-  const ok = hits.length <= ALLOWED_HITS;
+  const unread = [];
+  const hits = scan(files, ROOT, patternFor(), unread);
+  const d = decide(files.length, hits, unread);
+  const ok = d.status === 'PASS';
   const v = Verdict.make({
     gate: 'no-third-party-names',
-    status: ok ? 'PASS' : 'FAIL',
-    population: { checked: files.length, eligible: files.length, excluded: 0 },
+    status: d.status,
+    population: d.population,
     criterion: { name: 'third_party_name_hits', threshold: ALLOWED_HITS, unit: 'lines', direction: 'lte' },
-    result: { hits: hits.length, files: new Set(hits.map((h) => h.file)).size },
+    result: d.status === 'NOT_RUN' ? null : { hits: hits.length, files: new Set(hits.map((h) => h.file)).size },
     evidence: ['tools/no-third-party-names.mjs'],
-    /* The reason names the COUNT and the places, never the word. */
-    reason: ok ? null : hits.length + ' line(s) in ' + new Set(hits.map((h) => h.file)).size + ' file(s) carry a forbidden third-party project name — name the behaviour or the measurement instead',
+    reason: d.reason,
     producedBy: { tool: 'tools/no-third-party-names.mjs', commit: gitCommit() }
   });
   /* `--json` is the documented "verdict alone": without it stdout carries the object AND the check
@@ -103,9 +135,9 @@ function main() {
     for (const h of hits.slice(0, 40)) console.error('   · ' + h.file + ':' + h.line);
     if (hits.length > 40) console.error('   … and ' + (hits.length - 40) + ' more');
   } else {
-    if (!JSON_ONLY) console.log('\u2713 no forbidden third-party project name in ' + files.length + ' tracked files');
+    if (!JSON_ONLY) console.log('\u2713 no forbidden third-party project name in ' + d.population.checked + ' tracked files');
   }
-  process.exit(ok ? 0 : 1);
+  process.exit(ok ? 0 : d.status === 'FAIL' ? 1 : 2);
 }
 
 function gitCommit(root = ROOT) {
@@ -116,7 +148,8 @@ function gitCommit(root = ROOT) {
   }
 }
 
-if (process.argv.includes('--verdict-sample')) {
+const IS_CLI = isCliEntry(import.meta.url);
+if (IS_CLI && process.argv.includes('--verdict-sample')) {
   /* The SHAPE, examining nothing. §∅ applies to a verdict's own fields: `checked: 0` must carry
      `result: null`, because a sample that scanned no files has measured no hits — not zero hits.
      (The adoption gate refused exactly this confusion in another tool on 2026-10-10.) */
@@ -134,7 +167,7 @@ if (process.argv.includes('--verdict-sample')) {
   process.exit(0);
 }
 
-if (process.argv.includes('--selftest') && isCliEntry(import.meta.url)) {
+if (IS_CLI && process.argv.includes('--selftest')) {
   let bad = 0,
     ran = 0;
   const ck = (n, got, want) => {
@@ -169,7 +202,25 @@ if (process.argv.includes('--selftest') && isCliEntry(import.meta.url)) {
     needles().some((n) => readFileSync(fileURLToPath(import.meta.url), 'utf8').includes(n)),
     false
   );
+  /* A file that nobody read is never counted as checked. */
+  const un = [];
+  ck('an unreadable path gives no hit', scan(['no/such/file.md', 'tools'], ROOT, re, un), []);
+  ck(
+    '…and each one is recorded with its cause',
+    un.map((u) => u.code),
+    ['ENOENT', 'EISDIR']
+  );
+  const st = (n, h, u) => decide(n, h, u).status;
+  ck('all read and no hit ⇒ PASS', st(3, [], []), 'PASS');
+  ck('an empty file list ⇒ NOT_RUN, never PASS over 0', st(0, [], []), 'NOT_RUN');
+  ck('a file absent from the tree is excluded, and the rest can PASS', decide(3, [], [{ file: 'x', code: 'ENOENT' }]), {
+    status: 'PASS',
+    population: { checked: 2, eligible: 3, excluded: 1 },
+    reason: null
+  });
+  ck('a file that exists and cannot be read ⇒ UNKNOWN', st(3, [], [{ file: 'x', code: 'EACCES' }]), 'UNKNOWN');
+  ck('a hit still wins over an unread file', st(3, fake, [{ file: 'x', code: 'EACCES' }]), 'FAIL');
   console.log(bad ? '  \u2717 ' + bad + ' of ' + ran + ' selftests failed' : '  all ' + ran + ' selftests passed');
   process.exit(bad ? 1 : 0);
 }
-if (!process.argv.includes('--selftest') && !process.argv.includes('--verdict-sample')) main();
+if (IS_CLI && !process.argv.includes('--selftest') && !process.argv.includes('--verdict-sample')) main();
