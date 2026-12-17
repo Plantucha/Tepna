@@ -1250,6 +1250,46 @@
       T.ok('an empty message still draws the dot and no HTML', bar.wroteHtml === null && bar.kids.length === 2, 'children=' + bar.kids.length + ' html=' + JSON.stringify(bar.wroteHtml));
     });
 
+    group('GlucoDex clip check — a record it could not judge is null, never clean', 'glucodex-dsp · absence · clamp', function (T) {
+      var G = env.GLUDSP;
+      if (!G || typeof G.detectClampSaturation !== 'function' || !env.GlucoDex || typeof env.GlucoDex.compute !== 'function') {
+        T.skip('GLUDSP.detectClampSaturation + GlucoDex.compute', 'glucodex-dsp not co-loaded in this runner');
+        return;
+      }
+      var ramp = function (n) {
+        var o = [];
+        for (var i = 0; i < n; i++) o.push(100 + ((i * 7) % 40));
+        return o;
+      };
+      var read = function (v) {
+        var c = G.detectClampSaturation(v);
+        return JSON.stringify([c.detected, c.reason === undefined ? '-' : c.reason, c.n === undefined ? '-' : c.n]);
+      };
+      T.eq('19 readings are too few to judge', read(ramp(19)), '[null,"too-few-readings",19]');
+      T.eq('no readings at all are too few as well', read([]), '[null,"too-few-readings",0]');
+      T.eq(
+        'absent members are not readings, so 19 readings in 30 slots are too few',
+        read(ramp(19).concat([null, NaN, null, NaN, null, NaN, null, NaN, null, NaN, null])),
+        '[null,"too-few-readings",19]'
+      );
+      var flat = [];
+      for (var f = 0; f < 25; f++) flat.push(100);
+      T.eq('25 equal readings have no distribution to test', read(flat), '[null,"no-spread",25]');
+      T.eq('CONTROL · 20 spread readings are judged, and clean', read(ramp(20)), '[false,"-","-"]');
+      var rail = ramp(60);
+      for (var q = 0; q < 40; q++) rail.push(55);
+      T.eq('CONTROL · a hard rail is still found', G.detectClampSaturation(rail).detected, true);
+
+      var t0 = Date.UTC(2026, 4, 3, 0, 0, 0);
+      var clampOf = function (vals) {
+        var L = ['Timestamp (YYYY-MM-DDThh:mm:ss),Glucose Value (mg/dL)'];
+        for (var i = 0; i < vals.length; i++) L.push(new Date(t0 + i * 300000).toISOString().slice(0, 19) + ',' + vals[i]);
+        return JSON.stringify(env.GlucoDex.compute({ text: L.join('\n'), filename: 'short.csv' }).recording.clamp);
+      };
+      T.eq('the export of a 19-reading file publishes the refusal, never detected:false', clampOf(ramp(19)), '{"detected":null,"reason":"too-few-readings","n":19}');
+      T.eq('CONTROL · a checked clean export keeps its exact old bytes', clampOf(ramp(40)), '{"detected":false}');
+    });
+
     group('GlucoDex app mutation-kill — the REAL survivors of the 2026-11-30 sweep', 'glucodex-app · mutation-kill · absence-clock', function (T) {
       var src = (env.sources || {})['glucodex-app.js'] || '';
       if (src.length < 1000) {
@@ -1634,6 +1674,16 @@
       rQ.spanMin = 20160;
       cap.renderQuality(rQ);
       T.ok('a measured 0 active minutes keeps the span description', els.qualityCard.innerHTML.indexOf('of 14.0d span') >= 0, 'html=' + JSON.stringify(els.qualityCard.innerHTML.slice(0, 200)));
+      var rQ3 = fixture();
+      rQ3.clampSat = { detected: null, reason: 'too-few-readings', n: 12 };
+      cap.renderQuality(rQ3);
+      T.ok(
+        'a record too short for the clip check says that the check did not run',
+        els.qualityCard.innerHTML.indexOf('Clip check not run.') >= 0 && els.qualityCard.innerHTML.indexOf('too few readings') >= 0
+      );
+      rQ3.clampSat = { detected: false };
+      cap.renderQuality(rQ3);
+      T.ok('CONTROL · a checked clean record prints no such note', els.qualityCard.innerHTML.indexOf('Clip check not run.') < 0);
       var rQ2 = fixture();
       cap.renderQuality(rQ2);
       T.ok('CONTROL · a null active-minute total states the refusal', els.qualityCard.innerHTML.indexOf('minutes need a measured rate') >= 0);

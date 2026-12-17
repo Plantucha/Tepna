@@ -1485,6 +1485,11 @@ export const SEEDS = [
     at: 'glucodex-app.js:1183',
     state: 'fixed',
     note: 'The 0.1 slope credit in the event confidence now needs a slope that the ECG export supplied. A missing slope earns none.'
+  },
+  {
+    at: 'glucodex-dsp.js:1372',
+    state: 'fixed',
+    note: 'A record with under 20 finite readings, or with one value throughout, now answers `detected: null` with a reason and a count. The export publishes that refusal. `detected: false` means checked and clean.'
   }
 ];
 
