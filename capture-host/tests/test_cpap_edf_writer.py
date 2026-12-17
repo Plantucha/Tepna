@@ -11,6 +11,7 @@ byte-accurate cpap_edf builder proven in #1669.
 import logging
 import os
 import sys
+import threading
 import time
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -41,6 +42,12 @@ def _batch(start, flow, press):
         "interval_ms": 40,
         "channels": {"PatientFlow": list(flow), "MaskPressure": list(press)},
     }
+
+
+def _feed(sink, batch):
+    """One batch, then wait for the `.part` rewrite that it may have started."""
+    sink.on_batch(batch)
+    sink.settle()
 
 
 def _run(sink, n_seconds, start="2026-08-23T22:15:03", flow=0.1, press=5.0):
@@ -246,7 +253,7 @@ def test_the_final_name_only_appears_after_close_atomic(tmp_path):
     sink = W.EdfSink(str(tmp_path / "x"), SERIAL)
     sink.open({}, 25.0)
     for _ in range(61):
-        sink.on_batch(_batch("2026-08-23T22:15:03.000Z", [0.1] * 25, [5.0] * 25))
+        _feed(sink, _batch("2026-08-23T22:15:03.000Z", [0.1] * 25, [5.0] * 25))
     assert os.path.exists(sink.path + ".part"), "the .part carries the in-progress capture"
     assert not os.path.exists(sink.path), "the final name must not exist mid-capture"
     sink.close()
@@ -407,11 +414,11 @@ def test_the_sink_SCALES_each_sample_once_however_many_rewrites_follow(monkeypat
     sink = W.EdfSink(str(tmp_path), "SN01", flow_scale_verified=True, record_seconds=1)
     sink.open({"PatientFlow": None, "MaskPressure": None}, 25.0)
     for sec in range(10):
-        sink.on_batch(_batch("2026-12-07T22:15:03", [0.01 * sec] * 25, [4.0 + 0.01 * sec] * 25))
+        _feed(sink, _batch("2026-12-07T22:15:03", [0.01 * sec] * 25, [4.0 + 0.01 * sec] * 25))
     calls = []
     real = cpap_edf._digital
     monkeypatch.setattr(cpap_edf, "_digital", lambda *a: (calls.append(a[0]), real(*a))[1])
-    sink.on_batch(_batch("2026-12-07T22:15:03", [0.5] * 25, [9.0] * 25))
+    _feed(sink, _batch("2026-12-07T22:15:03", [0.5] * 25, [9.0] * 25))
     assert sink._flushed_records == 11, "the batch must have triggered a rewrite, or this test counts nothing"
     # The arriving batch carries 25 flow and 25 pressure samples, and the rewrite derives one pad value
     # per channel. The 250 samples already on disk must cost nothing.
@@ -424,9 +431,9 @@ def test_the_flush_counter_counts_WHOLE_records_never_a_fraction(tmp_path):
     quotient reads 1.6 where the floor reads 1, and the file then misses a whole record."""
     sink = W.EdfSink(str(tmp_path / "x"), SERIAL, flow_scale_verified=True, record_seconds=1)
     sink.open({"PatientFlow": None, "MaskPressure": None}, 25.0)
-    sink.on_batch(_batch("2026-08-23T22:15:03.000Z", [0.1] * 40, [5.0] * 40))
+    _feed(sink, _batch("2026-08-23T22:15:03.000Z", [0.1] * 40, [5.0] * 40))
     assert sink._flushed_records == 1, "40 samples at 25 per record is ONE whole record, never 1.6"
-    sink.on_batch(_batch("2026-08-23T22:15:04.000Z", [0.1] * 10, [5.0] * 10))
+    _feed(sink, _batch("2026-08-23T22:15:04.000Z", [0.1] * 10, [5.0] * 10))
     assert sink._flushed_records == 2, "the 50th sample completes the second record"
 
 
@@ -438,9 +445,9 @@ def test_a_batch_that_completes_NO_new_record_triggers_NO_rewrite(tmp_path, monk
     writes = []
     real = cpap_edf.write_edf
     monkeypatch.setattr(cpap_edf, "write_edf", lambda *a, **k: (writes.append(1), real(*a, **k))[1])
-    sink.on_batch(_batch("2026-08-23T22:15:03.000Z", [0.1] * 25, [5.0] * 25))
+    _feed(sink, _batch("2026-08-23T22:15:03.000Z", [0.1] * 25, [5.0] * 25))
     assert len(writes) == 1, "the first whole record is written once"
-    sink.on_batch(_batch("2026-08-23T22:15:04.000Z", [0.1] * 5, [5.0] * 5))
+    _feed(sink, _batch("2026-08-23T22:15:04.000Z", [0.1] * 5, [5.0] * 5))
     assert len(writes) == 1, "five more samples complete no record, so the .part stands"
 
 
@@ -464,7 +471,7 @@ def _two_records(sink):
     """Feed one batch that holds two whole 60 s records, which flushes the `.part`."""
     n = 2 * 60 * 25
     sink.open({"PatientFlow": None, "MaskPressure": None}, 25.0)
-    sink.on_batch(_batch("2026-08-23T22:15:03", [0.1] * n, [5.0] * n))
+    _feed(sink, _batch("2026-08-23T22:15:03", [0.1] * n, [5.0] * n))
 
 
 def test_WXT13_a_failed_rewrite_removes_its_tmp_and_the_counter_waits_for_the_disk(tmp_path, monkeypatch):
@@ -475,12 +482,14 @@ def test_WXT13_a_failed_rewrite_removes_its_tmp_and_the_counter_waits_for_the_di
         raise OSError("disk full")
 
     monkeypatch.setattr(W.os, "fsync", boom)
-    with pytest.raises(OSError, match="disk full"):
-        _two_records(sink)
+    _two_records(sink)
     assert not os.path.exists(sink._part + ".tmp"), "the cut temporary was left on disk"
     assert sink._flushed_records == 0, "the counter ran ahead of the disk"
     monkeypatch.undo()
+    with pytest.raises(OSError, match="disk full"):  # the stream counts it on the next batch
+        sink._flush()
     sink._flush()
+    sink.settle()
     assert sink._flushed_records == 2 and os.path.exists(sink._part), "ANTI-VACUITY: the retry writes"
 
 
@@ -488,8 +497,95 @@ def test_WXT13_an_unlink_that_fails_still_raises_the_write_error(tmp_path, monke
     sink = W.EdfSink(str(tmp_path / "x"), SERIAL, flow_scale_verified=True)
     monkeypatch.setattr(W.os, "replace", lambda a, b: (_ for _ in ()).throw(OSError("replace")))
     monkeypatch.setattr(W.os, "unlink", lambda p: (_ for _ in ()).throw(OSError("unlink")))
+    _two_records(sink)
     with pytest.raises(OSError, match="^replace$"):  # the cleanup error must not hide the write error
-        _two_records(sink)
+        sink._flush()
+
+
+# ── the disk half of a rewrite runs off the event loop ────────────────────────────────────────────────
+def _held_fsync(monkeypatch):
+    """Replace the fsync with one that waits for the test, as a busy disk does."""
+    started, release, idents = threading.Event(), threading.Event(), []
+
+    def fsync(fd):
+        idents.append(threading.get_ident())
+        started.set()
+        assert release.wait(10), "the test never released the disk"
+
+    monkeypatch.setattr(W.os, "fsync", fsync)
+    return started, release, idents
+
+
+def test_a_batch_returns_while_the_disk_still_holds_the_rewrite(tmp_path, monkeypatch):
+    """`on_batch` runs on the event loop, and the fsync waits for the disk. The stall sampler filed a
+    1027 ms stall there on 2026-12-17, in therapy."""
+    started, release, idents = _held_fsync(monkeypatch)
+    sink = W.EdfSink(str(tmp_path / "x"), SERIAL, flow_scale_verified=True, record_seconds=1)
+    sink.on_batch(_at(40, 25))
+    assert started.wait(10), "the first whole record starts a rewrite"
+    sink.on_batch(_at(40, 25))  # returns, although the disk has not
+    sink.on_batch(_at(40, 25))
+    assert sink._flushed_records == 0, "no record counts before its bytes are on the disk"
+    release.set()
+    sink.settle()
+    assert sink._flushed_records == 1 and len(idents) == 1, "one rewrite runs at a time"
+    assert idents[0] != threading.get_ident(), "the fsync ran on the caller's own thread"
+    _feed(sink, _at(40, 1))
+    assert sink._flushed_records == 3, "the next batch writes the records that arrived meanwhile"
+    assert len(_read(sink._part).signals[0].samples) == 4 * 25, "three whole records and the padded one"
+
+
+def test_the_close_waits_for_the_rewrite_in_flight(tmp_path, monkeypatch):
+    """Both writes use one temporary file, so the older bytes must not land on the finished file."""
+    started, release, idents = _held_fsync(monkeypatch)
+    sink = W.EdfSink(str(tmp_path / "x"), SERIAL, flow_scale_verified=True, record_seconds=1)
+    sink.on_batch(_at(40, 25))
+    assert started.wait(10)
+    sink.on_batch(_at(40, 25))
+    closer = threading.Thread(target=sink.close)
+    closer.start()
+    closer.join(0.2)
+    assert closer.is_alive() and len(idents) == 1, "the close wrote beside the rewrite in flight"
+    release.set()
+    closer.join(10)
+    assert _read(sink.path).n_records == 2
+    assert os.listdir(os.path.dirname(sink.path)) == [os.path.basename(sink.path)]
+
+
+def test_a_close_after_a_failed_rewrite_writes_the_whole_night(tmp_path, monkeypatch):
+    real = os.fsync
+    monkeypatch.setattr(W.os, "fsync", lambda fd: (_ for _ in ()).throw(OSError("disk full")))
+    sink = W.EdfSink(str(tmp_path / "x"), SERIAL, flow_scale_verified=True, record_seconds=1)
+    _feed(sink, _at(40, 25))
+    monkeypatch.setattr(W.os, "fsync", real)
+    sink.close()
+    assert _read(sink.path).n_records == 1
+
+
+def test_a_new_rate_waits_for_the_rewrite_that_counts_the_old_one(tmp_path, monkeypatch):
+    """The old rewrite ends with a record count at the old rate. Landing after the reset, it would hold
+    the next rewrite until the new rate passed that count."""
+    started, release, _idents = _held_fsync(monkeypatch)
+    sink = W.EdfSink(str(tmp_path / "x"), SERIAL, flow_scale_verified=True)
+    b = _batch("2026-08-23T22:15:03", [0.1] * 3000, [5.0] * 3000)
+    b["interval_ms"] = None
+    sink.on_batch(b)
+    assert started.wait(10)
+    threading.Timer(0.2, release.set).start()
+    sink.on_batch(_at(500, 1))
+    sink.settle()
+    assert sink._flushed_records == 25, "3001 samples at 2 Hz hold 25 whole minutes"
+
+
+def test_the_rewrite_thread_has_a_name_and_never_holds_the_exit(tmp_path, monkeypatch):
+    _started, release, _idents = _held_fsync(monkeypatch)
+    sink = W.EdfSink(str(tmp_path / "x"), SERIAL, flow_scale_verified=True, record_seconds=1)
+    assert sink._rewrite is None and sink._rewrite_error is None
+    sink.on_batch(_at(40, 25))
+    worker = sink._rewrite
+    release.set()
+    assert (worker.name, worker.daemon) == ("tepna-cpap-edf", True)
+    sink.settle()
 
 
 # ── the stream's own rate ─────────────────────────────────────────────────────────────────────────────
@@ -516,7 +612,7 @@ def test_the_header_carries_the_rate_that_the_device_states(tmp_path, caplog, iv
     sink = W.EdfSink(str(tmp_path / "x"), SERIAL, flow_scale_verified=True)
     sink.open({}, 25.0)  # the request said 25 Hz; the batch is the authority
     with caplog.at_level(logging.WARNING, logger="tepna.cpap"):
-        sink.on_batch(_at(iv, 2 * spr))
+        _feed(sink, _at(iv, 2 * spr))
         assert sink._flushed_records == 2, "the crash-safe file counts records at this rate"
         sink.close()
     edf = _read(sink.path)
@@ -551,9 +647,9 @@ def test_a_rate_stated_after_the_first_flush_rewrites_every_record(tmp_path):
     ramp = [i / n for i in range(n)]
     b = _batch("2026-08-23T22:15:03", ramp, [5.0] * n)
     b["interval_ms"] = None
-    sink.on_batch(b)
+    _feed(sink, b)
     assert sink._flushed_records == 4
-    sink.on_batch(_at(160, 375))
+    _feed(sink, _at(160, 375))
     assert sink._flushed_records == 17
     sink.close()
     edf = _read(sink.path)
@@ -587,9 +683,9 @@ def test_a_faster_rate_stated_late_still_flushes_at_its_own_record_count(tmp_pat
     """Four records at the assumed rate are two at 20 ms, so a kept count of four would skip two flushes."""
     sink = W.EdfSink(str(tmp_path / "x"), SERIAL, flow_scale_verified=True)
     sink.open({}, 25.0)
-    sink.on_batch(_at(None, 6000))
+    _feed(sink, _at(None, 6000))
     assert sink._flushed_records == 4
-    sink.on_batch(_at(20, 10))
+    _feed(sink, _at(20, 10))
     assert sink._flushed_records == 2
     with open(sink._part, "rb") as fh:
         assert cpap_edf.read_edf(fh.read()).signals[0].label.strip() == "Flow.20ms"
@@ -635,11 +731,11 @@ def test_a_rate_stated_after_a_flush_starts_the_record_count_at_zero(tmp_path):
     """One record at the assumed rate is 1500 samples. At 10 ms they are a quarter of a record."""
     sink = W.EdfSink(str(tmp_path / "x"), SERIAL, flow_scale_verified=True)
     sink.open({}, 25.0)
-    sink.on_batch(_at(None, 1500))
+    _feed(sink, _at(None, 1500))
     assert sink._flushed_records == 1
-    sink.on_batch(_at(10, 10))
+    _feed(sink, _at(10, 10))
     assert sink._flushed_records == 0
-    sink.on_batch(_at(10, 4490))
+    _feed(sink, _at(10, 4490))
     assert sink._flushed_records == 1
     assert _read(sink._part).n_records == 1
 
@@ -661,5 +757,5 @@ def test_the_temporary_file_sits_beside_its_target(tmp_path, monkeypatch):
     real = os.replace
     monkeypatch.setattr(W.os, "replace", lambda a, b: (moved.append((a, b)), real(a, b)))
     sink = W.EdfSink(str(tmp_path / "x"), SERIAL, flow_scale_verified=True)
-    sink.on_batch(_at(40, 1500))
+    _feed(sink, _at(40, 1500))
     assert moved[0] == (sink._part + ".tmp", sink._part)
