@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="e267d7a4e8bd" data-compute-hash="83c3a21ebd60"><head>
+<html lang="en" data-manifest-hash="1374c03d6117" data-compute-hash="f1f1efb64602"><head>
 <!--
   Data Unifier.html — Tepna
   Copyright 2026 Michal Planicka
@@ -14,7 +14,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/5js0a+/f5T24SeFo9YhAr0flRTF+/e+HRvMDFMY690=' 'sha256-/VJg0iL4BTIOQo1MBGNaCyjASkthShp7aMZCanB9k3A=' 'sha256-3NW+eLW4psJlC9Wyk27mgUNxiCtbVWZbNw3hq2jFh5Y=' 'sha256-45IZNhthqEYuwfu8VKrZM827nLilOhkLXpKeCdhUp2c=' 'sha256-4dUGyMiZVkRtg6/AHU8KBtVB8zvHWy8K10WfwqiHGbY=' 'sha256-4iPsVEMd0ZxvmbkkZGENGunNDu5pVwXMcBr7CefwDaY=' 'sha256-7eOLTKNARcrK1ojdj7BPu3j1pK2izwr2edFoF+tS7Pk=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-8Z3ATe9a+7f0pvB12sdr3Gd4mjs7+rbhr7PbAPsTKZo=' 'sha256-AD3FPEnNbPrelMQNPFm3CuL/hTQRCaoke4RbMAlDc6o=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-FDdxSKCvTxPrdo7cIHwmlEEkISbncd0qlfhpj6FrQlU=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-FmQG5rH/4/Ng1cQg1DRo/+6Xk1rX2bKZ4DfwcE1kPek=' 'sha256-G73E908mGzZSzGnycAfYtgzAkAHMoWN+0fdZLpQ+vSE=' 'sha256-Gk9PRJu1FgPlwykASvY1SbMj85cp+pa9BWf58pFy4Oc=' 'sha256-IF5hIovyksgvyA5bkHai7Pnjb2Z+8l41i/qwhB8Z1KQ=' 'sha256-IkoMy5gaSZB78svoNIZIL2ktLgpZKVC/niY+oBHTILk=' 'sha256-K5FreR/1Ce5iCQc2Ugq9iH01YvwD80DyX1hOrlzIoCc=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Lw3hx8XH4ERubGcyW3RrHWvRoHSXf8qmD1zmFroSFh4=' 'sha256-NHGXfs1PJPrwErl+0NgAukWM50xt6EQ7WGJk2uSZn0s=' 'sha256-Qj5pf4gmB6ToAvuf8/gpZ2o1WiJq5PIQN3mGsNF5Phc=' 'sha256-RtwIuOfE3He0x+qDs/v/Aimrk8nnTbtLLKZNV4Yt6ko=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-VPLmbXRWx0tuTXmvLND4BCLRWPvBtel33EATR8PrCLk=' 'sha256-Vw+keQVH2mftoqR/Qq5Qp0jN4YTpRnHVT46QCICi3/o=' 'sha256-XYx/BU84rglS/xEz6LNaWctrDjpSHK4L4jXyWNHeY+c=' 'sha256-biiHe0emfmUwcQd5Pyue/Fau47ELBDIFcEj5LYEobr8=' 'sha256-e8170odGJFoMGeKcTjWRUs5iHkAOyFMpt6z2GWfyQ/w=' 'sha256-hXojRWhrR5VCe7U9e/JAHX4fDSXjwbbv/CICNRMSNKU=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-myKAorMEjU3reKGiR37Bw1XXL9TORRX2ro+hM/VAZVY=' 'sha256-nwtMRXaxKgJHYGO9p/U/HZTa/A5xVBaznCeJ80ZH2rE=' 'sha256-oW9mtGDZBcr1TXp/ISeJPyv2cLR2LoQFfJRAso5CpkI=' 'sha256-oXE1mMweKqxud9x1EhispRYth47x2sGgD8ROL2A11R8=' 'sha256-oj9z5dApDIpbuAfdLjO/RXRtWID2WRvcqSyJQK3BAfY=' 'sha256-pAHB5y5Ayw/9ZxhcPou24Zc4PD02oxioHjIo8s7BiJE=' 'sha256-q5GJLlDxZx1ls779jIdfHXfaehbeTpAda+57VLFGp1w=' 'sha256-qq+SJkaj68M0g3HFcFRCCvwvPDxw2ya3uU+VaSVQGnI=' 'sha256-s+B8z3TReU3RA3dqfjH1m9CGPIQA53Z9adzm/MvWsoo=' 'sha256-s4iE6mrfTaFV2WeqwbmOhj3TOrYbJiNhF0ZZ9JsPcPQ=' 'sha256-siuGyTbzmwoBV3OA0SQ5qDCENPq6Bk+LHHvG4MxauiA=' 'sha256-vF+vpMQoNRQWcdgXhwbznCHKF3UqXw+Oqe5Ptn3xYb4=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ=' 'sha256-xAEpbwn8xdwr5fnkm+D3Uiz0nIk2JSCYYQuAv20J3kM='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/5js0a+/f5T24SeFo9YhAr0flRTF+/e+HRvMDFMY690=' 'sha256-/VJg0iL4BTIOQo1MBGNaCyjASkthShp7aMZCanB9k3A=' 'sha256-3NW+eLW4psJlC9Wyk27mgUNxiCtbVWZbNw3hq2jFh5Y=' 'sha256-45IZNhthqEYuwfu8VKrZM827nLilOhkLXpKeCdhUp2c=' 'sha256-4dUGyMiZVkRtg6/AHU8KBtVB8zvHWy8K10WfwqiHGbY=' 'sha256-4iPsVEMd0ZxvmbkkZGENGunNDu5pVwXMcBr7CefwDaY=' 'sha256-7eOLTKNARcrK1ojdj7BPu3j1pK2izwr2edFoF+tS7Pk=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-8Z3ATe9a+7f0pvB12sdr3Gd4mjs7+rbhr7PbAPsTKZo=' 'sha256-9+ne2a1hBXnvq+VucCSn9wcqbgATzBi7+vl+N8pk7EM=' 'sha256-AD3FPEnNbPrelMQNPFm3CuL/hTQRCaoke4RbMAlDc6o=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-CowoDxROSD4KxBUU2U/3Y6W5u1ikcTrYmhr1LuLRO64=' 'sha256-FDdxSKCvTxPrdo7cIHwmlEEkISbncd0qlfhpj6FrQlU=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-FmQG5rH/4/Ng1cQg1DRo/+6Xk1rX2bKZ4DfwcE1kPek=' 'sha256-G73E908mGzZSzGnycAfYtgzAkAHMoWN+0fdZLpQ+vSE=' 'sha256-Gk9PRJu1FgPlwykASvY1SbMj85cp+pa9BWf58pFy4Oc=' 'sha256-IF5hIovyksgvyA5bkHai7Pnjb2Z+8l41i/qwhB8Z1KQ=' 'sha256-IkoMy5gaSZB78svoNIZIL2ktLgpZKVC/niY+oBHTILk=' 'sha256-K5FreR/1Ce5iCQc2Ugq9iH01YvwD80DyX1hOrlzIoCc=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Lw3hx8XH4ERubGcyW3RrHWvRoHSXf8qmD1zmFroSFh4=' 'sha256-NHGXfs1PJPrwErl+0NgAukWM50xt6EQ7WGJk2uSZn0s=' 'sha256-Qj5pf4gmB6ToAvuf8/gpZ2o1WiJq5PIQN3mGsNF5Phc=' 'sha256-RtwIuOfE3He0x+qDs/v/Aimrk8nnTbtLLKZNV4Yt6ko=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-VPLmbXRWx0tuTXmvLND4BCLRWPvBtel33EATR8PrCLk=' 'sha256-Vw+keQVH2mftoqR/Qq5Qp0jN4YTpRnHVT46QCICi3/o=' 'sha256-XYx/BU84rglS/xEz6LNaWctrDjpSHK4L4jXyWNHeY+c=' 'sha256-biiHe0emfmUwcQd5Pyue/Fau47ELBDIFcEj5LYEobr8=' 'sha256-e8170odGJFoMGeKcTjWRUs5iHkAOyFMpt6z2GWfyQ/w=' 'sha256-hXojRWhrR5VCe7U9e/JAHX4fDSXjwbbv/CICNRMSNKU=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-myKAorMEjU3reKGiR37Bw1XXL9TORRX2ro+hM/VAZVY=' 'sha256-nwtMRXaxKgJHYGO9p/U/HZTa/A5xVBaznCeJ80ZH2rE=' 'sha256-oW9mtGDZBcr1TXp/ISeJPyv2cLR2LoQFfJRAso5CpkI=' 'sha256-oXE1mMweKqxud9x1EhispRYth47x2sGgD8ROL2A11R8=' 'sha256-oj9z5dApDIpbuAfdLjO/RXRtWID2WRvcqSyJQK3BAfY=' 'sha256-pAHB5y5Ayw/9ZxhcPou24Zc4PD02oxioHjIo8s7BiJE=' 'sha256-q5GJLlDxZx1ls779jIdfHXfaehbeTpAda+57VLFGp1w=' 'sha256-s4iE6mrfTaFV2WeqwbmOhj3TOrYbJiNhF0ZZ9JsPcPQ=' 'sha256-siuGyTbzmwoBV3OA0SQ5qDCENPq6Bk+LHHvG4MxauiA=' 'sha256-vF+vpMQoNRQWcdgXhwbznCHKF3UqXw+Oqe5Ptn3xYb4=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ=' 'sha256-xAEpbwn8xdwr5fnkm+D3Uiz0nIk2JSCYYQuAv20J3kM='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Data Unifier — Tepna universal ingest front-door</title>
 <style data-inline-src="inline:style:0">
@@ -30346,18 +30346,23 @@ __exports.PulseDex = window.PulseDex;
   //  Operates on the RAW exported readings (pre warm-up/gap/bias handling).
   // ════════════════════════════════════════════════════════════════════════
   function detectClampSaturation(vals) {
-    const empty = { detected: false, floor: null, ceiling: null, vendor: null, blindMetrics: [], note: null };
+    /* ∅ UNJUDGED IS NOT CLEAN. `detected:false` is the answer for a record that WAS examined and
+       holds no pile-up. Under 20 readings, or with every reading at one value, there is no distribution to
+       test. The answer is then null with a reason, and the export publishes that, never `false`. */
+    const unjudged = (reason, nRead) => ({ detected: null, reason, n: nRead, floor: null, ceiling: null, vendor: null, blindMetrics: [], note: null });
     const n = vals ? vals.length : 0;
-    if (n < 20) return empty;
     let lo = Infinity,
-      hi = -Infinity;
+      hi = -Infinity,
+      nRead = 0;
     for (let i = 0; i < n; i++) {
       const v = vals[i];
-      if (!isFinite(v)) continue;
+      if (!Number.isFinite(v)) continue;
+      nRead++;
       if (v < lo) lo = v;
       if (v > hi) hi = v;
     }
-    if (!isFinite(lo) || !isFinite(hi) || hi <= lo) return empty;
+    if (nRead < 20) return unjudged('too-few-readings', nRead);
+    if (hi <= lo) return unjudged('no-spread', nRead);
     /* A genuine distribution tail THINS toward its extreme; a hardware/software clip PILES UP at the bound.
      Compare LIKE FOR LIKE: the count AT the exact bound vs the MEAN PER-BIN count of the bins just inside
      it. The old test compared a ±1 (≈2-wide) bound window against a 5-wide inner slab — the slab was
@@ -31568,8 +31573,9 @@ __exports.PulseDex = window.PulseDex;
     // Lingo 55 mg/dL, etc.) the nocturnal_hypo events fired off that clip floor may be clip ARTIFACTS, not
     // true hypos — surface the clamp fact on `recording.clamp` AND stamp those events `meta.clampFloor:true`
     // so a fusion consumer (the Integrator's adaptGlucoDex) can down-weight them. Additive + back-compat:
-    // `recording.clamp` is always present ({detected:false} when clean) so a consumer always knows it was
-    // CHECKED, and a non-clamped file's event stream is byte-identical (the map is a no-op when !floorSat).
+    // `recording.clamp` is always present: {detected:false} when CHECKED and clean, {detected:null, reason, n}
+    // when the record could not be judged. A non-clamped file's event stream is byte-identical (the map is
+    // a no-op when !floorSat).
     var cs = r.clampSat || null;
     var floorSat = !!(cs && cs.floor && cs.floor.saturated);
     /* DEEP-AUDIT-II §5.4 — the flag is PER EVENT, not per FILE.
@@ -31708,7 +31714,9 @@ __exports.PulseDex = window.PulseDex;
                 ceiling: cs.ceiling && cs.ceiling.saturated && cs.ceiling.value != null ? cs.ceiling.value : null,
                 blindMetrics: cs.blindMetrics || []
               }
-            : { detected: false },
+            : cs && cs.detected == null
+              ? { detected: null, reason: cs.reason || null, n: cs.n != null ? cs.n : null }
+              : { detected: false },
         /* ── THE SHARED TIMING BLOCK (DEVICE-TIME-HANDLING-2026-10-29-BRIEF U5) ──────────────────
            One shape on every node-export, built by one function (`dex-export.js timingBlock`, which
            carries the field list and the null discipline). A CGM export carries the sensor's own stamp and no host stamp
@@ -64422,7 +64430,8 @@ __exports.MotionDex = window.MotionDex;
       offSpr = offSig ? offSig._spr || 1 : 1;
     var modeSig = _strSig(edf, 'Mode'),
       rinSig = _strSig(edf, 'RIN'),
-      csrSig = _strSig(edf, 'CSR');
+      csrSig = _strSig(edf, 'CSR'),
+      durSig = _strSig(edf, 'Duration');
     // prescription signals — label → output key (present-or-null, never fabricated)
     var RX = {
       eprEnable: 'S.EPR.EPREnable',
@@ -64459,7 +64468,13 @@ __exports.MotionDex = window.MotionDex;
       var _mode = modeSig ? _strAt(modeSig, r, 1, 0) : null;
       var modeCode = _mode != null && isFinite(_mode) ? Math.round(_mode) : null;
       var rin = rinSig ? _strAt(rinSig, r, 1, 0) : null;
+      /* `CSR` is MINUTES of the day's therapy (physical range 0–1440, no unit label), never a percent.
+         MULTINIGHT-CORPUS-FINDINGS §1.1 held it against the CSL markers. `Duration` of the SAME record is
+         its denominator. ∅ No positive Duration, or more CSR than therapy ⇒ no percent; the minutes stay. */
       var csr = csrSig ? _strAt(csrSig, r, 1, 0) : null;
+      var csrMin = csr != null && isFinite(csr) && csr >= 0 ? csr : null;
+      var durMin = durSig ? _strAt(durSig, r, 1, 0) : null;
+      var csrPct = csrMin != null && durMin != null && durMin > 0 && csrMin <= durMin ? (csrMin / durMin) * 100 : null;
       var prescription = {};
       for (var key in RX) {
         var s = _strSig(edf, RX[key]);
@@ -64471,7 +64486,8 @@ __exports.MotionDex = window.MotionDex;
         // known code → label; unknown → null (deviceModeCode is preserved for the caller either way)
         deviceMode: modeCode != null && Object.prototype.hasOwnProperty.call(STR_MODE, modeCode) ? STR_MODE[modeCode] : null,
         deviceRera: rin != null && isFinite(rin) ? +rin.toFixed(2) : null,
-        deviceCsr: csr != null && isFinite(csr) ? +csr.toFixed(2) : null,
+        deviceCsr: csrPct != null ? +csrPct.toFixed(2) : null, // % of therapy time
+        deviceCsrMin: csrMin != null ? +csrMin.toFixed(2) : null, // the minutes the device wrote
         prescription: prescription,
         sessions: sessions
       });
@@ -64809,6 +64825,7 @@ __exports.MotionDex = window.MotionDex;
       night.deviceReraWitnessed = reraWitness;
       resolveDeviceRera(night, reraWitness);
       night.deviceCsr = rec.deviceCsr;
+      night.deviceCsrMin = rec.deviceCsrMin;
       // item 1 — cross-validate the device's CSR summary against our CSL periodic-breathing %.
       night.deviceCsrCheck = csrPbCrossCheck(night.deviceCsr, night.metrics ? night.metrics.periodicBreathingPct : null);
       night.prescription = rec.prescription;
