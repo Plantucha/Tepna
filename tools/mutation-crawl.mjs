@@ -638,14 +638,21 @@ export function splitSuite(testsText) {
   return open ? null : { groups, outside: outside.join('\n') };
 }
 
+/** True when the runner's listing and the split text name the same number of groups. */
+const listingFits = (split, listed) => !!split && Array.isArray(listed) && listed.length > 0 && listed.length === split.groups.length;
+
 /** The part of the suite that `--group=<stem>` can run, as one text, or null for "use all of it".
  *  `listed` is the `groups` array of `run-tests.mjs --list --json`, in declaration order. */
 export function scopedSuite(split, listed, stem) {
-  if (!split || !Array.isArray(listed) || !listed.length || listed.length !== split.groups.length) return null;
-  const rx = new RegExp(stem, 'i'); // the rule of `dexGroupMatcher`: title OR tag
+  if (!listingFits(split, listed)) return null;
+  // `dexGroupMatcher` reads a term as a case-insensitive regex over title OR tag, and a comma as OR.
+  // Over word characters and `-` that is a substring test. Any other stem hashes the whole suite.
+  if (!/^[\w-]+$/.test(stem)) return null;
+  const want = stem.toLowerCase();
+  const hit = (s) => (s || '').toLowerCase().includes(want);
   const picked = [];
   for (const [i, g] of listed.entries()) {
-    if (rx.test(g.title || '') || rx.test(g.tag || '')) picked.push(JSON.stringify([g.title, g.tag]) + '\n' + split.groups[i]);
+    if (hit(g.title) || hit(g.tag)) picked.push(JSON.stringify([g.title, g.tag]) + '\n' + split.groups[i]);
   }
   return picked.length ? picked.join('\n') + '\n\u0000outside\n' + split.outside : null;
 }
@@ -665,7 +672,7 @@ function suiteFor(testsText) {
     /* no listing ⇒ scopedSuite answers null ⇒ the whole suite is hashed */
   }
   _suiteMemo = { hash, split: splitSuite(testsText), listed };
-  if (!scopedSuite(_suiteMemo.split, listed, '.')) log('  ⚠ the suite could not be split into groups — each file is judged against the hash of the WHOLE suite this run');
+  if (!listingFits(_suiteMemo.split, listed)) log('  ⚠ the suite could not be split into groups — each file is judged against the hash of the WHOLE suite this run');
   return _suiteMemo;
 }
 
@@ -1668,6 +1675,9 @@ function selftest() {
     ck('a listing of another length ⇒ the whole suite', h(base, L.concat({ title: 'Extra', tag: 't' })), null);
     ck('no listing ⇒ the whole suite', h(base, null), null);
     ck('no group for the file ⇒ the whole suite', h(base, L, 'zzz'), null);
+    ck('the stem matches in any letter case', h(base, L, 'FOO') === h(base), true);
+    ck('a stem the runner would read as a pattern ⇒ the whole suite', h(base, L, 'fo.'), null);
+    ck('…and so is a comma, which the runner reads as OR', h(base, [L[0], { title: 'foo,bar', tag: 't' }], 'foo,bar'), null);
     ck('a group that never ends ⇒ the whole suite', splitSuite(base.replace('    );\n    // between', '    // between')), null);
     const live = splitSuite(readFileSync(join(ROOT, 'tests/dex-tests.js'), 'utf8'));
     ck('the REAL suite splits — a red here means every file is back on the whole-suite hash', (live?.groups.length ?? 0) > 1000, true);
