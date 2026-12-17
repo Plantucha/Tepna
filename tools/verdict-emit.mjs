@@ -111,7 +111,11 @@ export function aggregateChildren(children, opts = {}) {
     if (c.provenance === 'exit-code') return { ...c, status: c.code === 0 ? 'UNKNOWN' : 'FAIL' };
     /* any other provenance ('object', or a runner's own structured read such as selftest-all's parsed
        summary line) carries the child's own status — the caller vouches for how it was read. */
-    return { ...c, provenance: c.provenance || 'object' };
+    const row = { ...c, provenance: c.provenance || 'object' };
+    /* A child with no status, or with a word outside the seven, told the runner nothing. No tally below
+       counts that word, so the aggregate fell through to PASS over a child that nobody could read. */
+    if (!Verdict.STATUSES.includes(c.status)) return { ...row, status: 'UNKNOWN', why: c.status == null ? 'no status' : 'unreadable status ' + JSON.stringify(c.status) };
+    return row;
   });
   const by = (st) => rows.filter((r) => r.status === st);
   const tally = {

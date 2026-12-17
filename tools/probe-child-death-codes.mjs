@@ -152,12 +152,15 @@ function runCase(c, timeoutMs) {
 
 /** The verdict over the recorded rows. Separated from the run so the selftest can feed it rows. */
 export function probeVerdict(rows, { excluded = [], eligible = CASES.length, commit } = {}) {
-  const disk = rows.filter((r) => r.kind === 'disk-uncaught');
+  const asked = rows.filter((r) => r.kind === 'disk-uncaught');
+  /* A child that the timeout killed, or that lived, shows no disk death. It is not a checked one. */
+  const disk = asked.filter((r) => r.label !== 'timeout' && r.label !== 'survived');
+  const noDeath = asked.filter((r) => !disk.includes(r));
   /* The criterion counts disk deaths, so the population counts disk cases only. The two controls
      establish the instrument; they ride in `result.controls`, never in `checked` (Tern batch 41).
      `eligible` arrives as the whole case count, so the control cases come off it. */
   const controlCases = CASES.filter((c) => c.kind !== 'disk-uncaught').length;
-  const diskEligible = Math.max(disk.length, eligible - controlCases);
+  const diskEligible = Math.max(asked.length, eligible - controlCases);
   const hit = disk.filter(reaches134);
   const heapControl = rows.find((r) => r.kind === 'heap-control');
   const instrument = rows.find((r) => r.kind === 'instrument-control');
@@ -192,7 +195,10 @@ export function probeVerdict(rows, { excluded = [], eligible = CASES.length, com
     /* The controls ran, so this is not NOT_RUN — but the criterion's own population is empty, and a
        PASS over nothing is the examined-nothing green this contract exists to refuse. */
     status = 'UNKNOWN';
-    reason = 'the controls established themselves, but no disk case ran';
+    reason = noDeath.length ? `no disk case died: ${noDeath.map((r) => r.id + ' (' + r.label + ')').join(', ')}` : 'the controls established themselves, but no disk case ran';
+  } else if (noDeath.length) {
+    status = 'UNKNOWN';
+    reason = `${noDeath.length} of ${asked.length} disk case(s) showed no death: ${noDeath.map((r) => r.id + ' (' + r.label + ')').join(', ')}`;
   }
   return makeVerdict({
     gate: GATE,
@@ -241,6 +247,11 @@ function selftest() {
   ok('a heap control that never aborted ⇒ UNKNOWN, not a pass', nh.status === 'UNKNOWN', nh.status);
   const ni = probeVerdict([diskRow('a'), heapRow, { ...instRow, code: 1, label: 'enospc-exit-1' }], { eligible: 3, commit: null });
   ok('an instrument control blind to a 134 ⇒ UNKNOWN, not a pass', ni.status === 'UNKNOWN', ni.status);
+  const to = probeVerdict([diskRow('a'), { ...diskRow('b'), code: null, signal: 'SIGTERM', label: 'timeout' }, heapRow, instRow], { eligible: 4, commit: null });
+  ok('a timed-out disk case ⇒ UNKNOWN that names it', to.status === 'UNKNOWN' && /\bb \(timeout\)/.test(to.reason || ''), to.status + ' ' + to.reason);
+  ok('…and it is excluded, never a checked death', to.population.checked === 1 && to.population.excluded === 1 && to.result.diskDeathsChecked === 1, JSON.stringify(to.population));
+  const lived = probeVerdict([{ ...diskRow('a'), code: 0, label: 'survived' }, heapRow, instRow], { eligible: 3, commit: null });
+  ok('a disk case that lived is no death either ⇒ UNKNOWN over 0 checked', lived.status === 'UNKNOWN' && lived.population.checked === 0, lived.status);
   const nr = probeVerdict([], { eligible: 7, excluded: CASES.filter((c) => c.needsFull), commit: null });
   ok('nothing ran ⇒ NOT_RUN naming the excluded cases', nr.status === 'NOT_RUN' && /writeFileSync/.test(nr.reason || ''), nr.status);
   const nd = probeVerdict([heapRow, instRow], { eligible: 7, commit: null });
