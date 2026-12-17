@@ -546,6 +546,8 @@ export function unionNights(snaps) {
     ok: live.length > 0,
     root: snaps.map((s) => s.root).join(' + '),
     reason: live.length ? null : snaps.map((s) => `${s.root}: ${s.reason}`).join('; '),
+    /* One open root must not hide the reason that another root gave. */
+    rootsNotOpened: snaps.filter((s) => !s.ok).map((s) => ({ root: s.root, reason: s.reason })),
     n: names.length,
     nights: names,
     digest: live.length ? digestNights(names) : null,
@@ -571,15 +573,25 @@ export function unionNights(snaps) {
    against ITS OWN shape: a pair list with no `ok`, where a pair's existence is the read. */
 
 /* ── corpus discovery: an ECG file and the RR file that shares its stamp ──────────────────────── */
-export function discoverPairs(root) {
+/* A DIRECTORY NOBODY COULD READ IS NOT A DIRECTORY THAT HOLDS NO PAIR (§∅). `unread` collects it by name
+   with its reason. A plain file in the root answers ENOTDIR, and that one is a fact, not a refusal. */
+export function discoverPairs(root, unread = []) {
   const out = [];
   if (!existsSync(root)) return out;
-  for (const night of readdirSync(root).sort()) {
+  let nights;
+  try {
+    nights = readdirSync(root).sort();
+  } catch (e) {
+    unread.push({ night: null, dir: root, reason: (e && e.code) || String(e) });
+    return out;
+  }
+  for (const night of nights) {
     const d = join(root, night);
     let names;
     try {
       names = readdirSync(d);
-    } catch {
+    } catch (e) {
+      if (!e || e.code !== 'ENOTDIR') unread.push({ night, dir: d, reason: (e && e.code) || String(e) });
       continue;
     }
     for (const n of names) {
@@ -1111,6 +1123,18 @@ function selftest() {
       u.ok && u.n === 3 && u.maxCtimeMs === 20 && u.admittedNonNight.length === 1 && u.digest !== null,
       'population: two roots sharing one bare night name count it ONCE, because the pair Map keys on that name'
     );
+    const half = unionNights([snapA, { ...snapB, ok: false, reason: 'EACCES', nights: [] }]);
+    ok(half.ok && half.rootsNotOpened.length === 1 && half.rootsNotOpened[0].reason === 'EACCES', 'population: one open root does not hide the reason that another root gave');
+    const lines = removedLines({ ...half, n: 5 }, ['n1', 'n2'], [{ night: 'n2', dir: '/a/n2', reason: 'EACCES' }]);
+    ok(
+      lines.length === 3 && /removed 1 of .*: n1$/.test(lines[0]) && /could not be read.*n2 \(EACCES\)/.test(lines[1]) && /root \/b did not open \(EACCES\)/.test(lines[2]),
+      'population: a night nobody could read is not listed as holding no pair'
+    );
+    const shut = [];
+    ok(
+      discoverPairs(fileURLToPath(import.meta.url), shut).length === 0 && shut.length === 1 && shut[0].night === null && shut[0].reason === 'ENOTDIR',
+      'population: a root that cannot be listed leaves a named reason and does not throw'
+    );
     const dead = unionNights([{ ok: false, root: '/a', reason: 'ENOENT', nights: [], maxCtimeMs: null, at, rule: '/./' }]);
     ok(
       dead.ok === false && dead.n === 0 && dead.digest === null && dead.rejectedNightShaped === null && dead.admittedNonNight === null,
@@ -1153,7 +1177,19 @@ function gitCommit() {
 /* ONE PRINTER FOR THE POPULATION, read by the scoring path and the SKIP alike. Two printers drift, and
    the one that drifts unseen is the one nobody runs (row
    2026-10-21-the-reference-validation-population-path-runs-on-no-box-here). */
-function printPopulation(v, union, pairs) {
+export function removedLines(union, bare, unread) {
+  const list = (a) => `${a.slice(0, 12).join(', ')}${a.length > 12 ? `, … (+${a.length - 12})` : ''}`;
+  const shut = new Map(unread.filter((u) => u.night !== null).map((u) => [u.night, u.reason]));
+  const empty = bare.filter((n) => !shut.has(n));
+  const closed = bare.filter((n) => shut.has(n)).map((n) => `${n} (${shut.get(n)})`);
+  const out = [];
+  if (empty.length) out.push(`  the read removed ${empty.length} of ${dirs(union.n)}, holding no H10 ECG+RR pair: ${list(empty)}`);
+  if (closed.length) out.push(`  ∅ ${closed.length} of ${dirs(union.n)} could not be read, so whether a pair is there is unknown: ${list(closed)}`);
+  for (const r of union.rootsNotOpened || []) out.push(`  ∅ the root ${r.root} did not open (${r.reason}), so nothing under it was offered`);
+  return out;
+}
+
+function printPopulation(v, union, pairs, unread) {
   /* A STABILITY VERDICT IS NOT A COVERAGE FIGURE (residue
      `2026-12-08-nine-tools-print-a-stability-verdict-as-a-coverage-figure`). `populationVerdict`
      counts the nights that STAYED in the root between the two snapshots, and never the nights this
@@ -1166,8 +1202,7 @@ function printPopulation(v, union, pairs) {
   /* THE DIFFERENCE ANSWERS TO THE ARITHMETIC (#4506). The difference alone: the only
      count printed above is `v.population.checked`, which labels MOVEMENT between two listings. */
   coverageIdentity(union, pairs, bare);
-  if (bare.length)
-    console.log(`  the read removed ${bare.length} of ${dirs(union.n)}, holding no H10 ECG+RR pair: ${bare.slice(0, 12).join(', ')}${bare.length > 12 ? `, … (+${bare.length - 12})` : ''}`);
+  for (const line of removedLines(union, bare, unread)) console.log(line);
 }
 
 async function main(argv) {
@@ -1191,7 +1226,8 @@ async function main(argv) {
      its own start. Node loaded the module here; the identity of the producer is the identity here. */
   const commitAtStart = gitCommit();
   let pairs = [];
-  for (const r of roots) pairs = pairs.concat(discoverPairs(r));
+  const unread = [];
+  for (const r of roots) pairs = pairs.concat(discoverPairs(r, unread));
   if (!pairs.length) {
     /* A SKIP THAT PUBLISHES NOTHING IS NOT A VERDICT, AND `--json` DID NOT EMIT JSON HERE. Measured
        2026-10-22: with an absent root this branch printed seven prose lines and exited 0, under
@@ -1204,13 +1240,15 @@ async function main(argv) {
       commit: commitSkip,
       notRun: {
         eligible: popBefore.n,
-        reason: popBefore.ok ? `no H10 ECG+RR pair under any root — ${dirs(popBefore.n)} offered, 0 holding a pair` : `no root enumerated (${popBefore.reason}), so no night was read`
+        reason: popBefore.ok
+          ? `no H10 ECG+RR pair under any root — ${dirs(popBefore.n)} offered, 0 holding a pair${unread.length ? `, ${unread.length} of them not readable` : ''}`
+          : `no root enumerated (${popBefore.reason}), so no night was read`
       }
     });
-    if (argv.includes('--json')) console.log(JSON.stringify({ ...v, detail: { roots, population: popBefore } }, null, 1));
+    if (argv.includes('--json')) console.log(JSON.stringify({ ...v, detail: { roots, population: popBefore, unread } }, null, 1));
     else {
       console.log(header() + '\nSKIP — no H10 ECG+RR pairs found. Searched:\n  ' + roots.join('\n  ') + '\nNo metrics reported; this tool never fetches.');
-      printPopulation(null, popBefore, pairs);
+      printPopulation(null, popBefore, pairs, unread);
       printVerdict(v);
     }
     /* A RUN THAT SCORED NOTHING IS NOT A SUCCESSFUL RUN, and exit 0 is the only thing an unattended
@@ -1258,13 +1296,13 @@ async function main(argv) {
     evidence: ['tools/oracle-ecg-firmware-rr.mjs', 'tools/corpus-scope.mjs']
   });
   // VERDICT-CONTRACT §1: the object IS the API. --json emits it at the top level; the report detail rides under `detail`.
-  if (argv.includes('--json')) console.log(JSON.stringify({ ...verdict, detail: { bands: BANDS, roots, pooled: P, ppiCoverage: cov, nights: rows, corpusPopulation: population } }, null, 1));
+  if (argv.includes('--json')) console.log(JSON.stringify({ ...verdict, detail: { bands: BANDS, roots, pooled: P, ppiCoverage: cov, nights: rows, corpusPopulation: population, unread } }, null, 1));
   else {
     console.log(report(rows, P, cov, roots) + '\n');
     const validity = validityLine(VALIDITY);
     if (validity) console.log('  ' + validity);
     printVerdict(verdict);
-    printPopulation(population, popBefore, pairs);
+    printPopulation(population, popBefore, pairs, unread);
   }
   /* 🔴 THE VERDICT NOW REACHES THE CALLER (Shrike report 405). This stood at `return 0`, so a FAIL
      the criterion found was printed and then reported as a successful run, and an unattended caller

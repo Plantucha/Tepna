@@ -495,6 +495,11 @@ function selftest() {
   ok('no candidate with a ρ over scored nights is UNKNOWN', sweepVerdict({ offered: 2, scored: 2, table: blind }).status === 'UNKNOWN');
   /* Shrike report 1069 S1: UNKNOWN could not look, the same as NOT_RUN, so both exit 2. */
   ok('an UNKNOWN sweep exits 2', sweepExit(sweepVerdict({ offered: 2, scored: 2, table: blind })) === 2);
+  const wr = (o) => withinRefusal({ target: 'T', offered: true, nights: 3, read: 1, estimates: 1, ...o });
+  ok('within · a night the layout never offered says so', /not among the 3/.test(wr({ offered: false, read: 0, estimates: 0 })));
+  ok('within · an offered night that did not parse is not called unoffered', /gave no readable record/.test(wr({ read: 0, estimates: 0 })));
+  ok('within · a night with no estimate is a refusal', /no estimate/.test(wr({ estimates: 0 })));
+  ok('within · CONTROL: one estimate is an answer', wr({}) === null);
   ok('a NOT_RUN sweep exits 2', sweepExit({ status: 'NOT_RUN' }) === 2);
   ok('a SHORTFALL or PASS sweep exits 0', sweepExit({ status: 'SHORTFALL' }) === 0 && sweepExit({ status: 'PASS' }) === 0);
   const emptyRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'foot-sweep-'));
@@ -539,6 +544,13 @@ function selftest() {
 /* THE CODE THE SWEEP'S VERDICT EARNS (Shrike report 1069 S1). UNKNOWN — scored nights
    and no candidate with a ρ — exited 0 beside NOT_RUN's 2, so a caller read a table of n/a as a clean
    run. Both mean the sweep could not look, so both earn 2 through the one shared map. */
+/** PURE. Why the within-night probe has no answer, or `null` when at least one pair gave an estimate. */
+export function withinRefusal({ target, offered, nights, read, estimates }) {
+  if (!offered) return `⊘ ${target} is not among the ${nights} night(s) this layout offers, so the within-night probe read nothing`;
+  if (!read) return `⊘ ${target} is offered and gave no readable record (the line above has the reason), so the within-night probe read nothing`;
+  if (!estimates) return `⊘ ${target} was read and no channel pair holds 300 usable beats, so the within-night probe has no estimate`;
+  return null;
+}
 export function sweepExit(sweep) {
   return exitFor(sweep.status, { couldNotLook: true });
 }
@@ -669,6 +681,7 @@ async function main() {
   }
   const rows = [];
   let withinSeen = 0;
+  let withinEstimates = 0;
   if (!WITHIN) console.log('night        pair    n    yield    SD      IQR     r1    SD(avg2)   C1(n/s)  ANRmin');
   for (const n of [...perNight.keys()].sort()) {
     if (WITHIN && n !== WITHIN) continue;
@@ -746,6 +759,7 @@ async function main() {
           const sMin = idx.map(([a, b]) => Math.min(slopes[i][a], slopes[j][b]));
           const aDiff = idx.map(([a, b]) => Math.abs(chans[j].feetMs[b] - chans[i].feetMs[a]));
           const w = withinNight(sMin, aDiff);
+          if (w) withinEstimates++;
           console.log(
             w
               ? `  ${i}-${j}  n=${w.n}  loSlope ${w.lo.toFixed(2)} · mid ${w.mid.toFixed(2)} · hiSlope ${w.hi.toFixed(2)}  ${w.falls ? 'FALLS ✓' : 'does not fall'}`
@@ -800,11 +814,9 @@ async function main() {
      row push, so the cross-night table has no population in this mode by construction, and a
      target the layout never offered is a refusal, not an empty probe. */
   if (WITHIN) {
-    if (withinSeen === 0) {
-      console.log(`⊘ ${WITHIN} is not among the ${perNight.size} night(s) this layout offers, so the within-night probe read nothing`);
-      process.exit(2);
-    }
-    process.exit(0);
+    const refusal = withinRefusal({ target: WITHIN, offered: perNight.has(WITHIN), nights: perNight.size, read: withinSeen, estimates: withinEstimates });
+    if (refusal) console.log(refusal);
+    process.exit(refusal ? exitFor('NOT_RUN', { couldNotLook: true }) : 0);
   }
   /* Cross-night Spearman per pre-registered candidate — worst pair per night, IQR as the estimand
      (the brief's figure), SD reported beside it. THE SCORED NIGHTS ARE THE TABLE'S POPULATION: the

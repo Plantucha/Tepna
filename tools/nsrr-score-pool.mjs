@@ -586,6 +586,10 @@ function selftest() {
   A('exit: a tree nobody can enumerate exits 2', exitCodeFor({ status: 'NOT_RUN' }, 0, 0) === 2);
   A('exit: a root that offered nothing exits 2', exitCodeFor({ status: 'PASS' }, 0, 0) === 2);
   A('exit: a pool whose every worker errored exits 2 \u2014 it returned 0 before', exitCodeFor({ status: 'PASS' }, 32, 0) === 2);
+  A(
+    'exit: the run hands over the records that contributed, so rows that scored with no term do not read as a result',
+    /return exitCodeFor\(population, snapBefore\.n, contributed\);/.test(readFileSync(fileURLToPath(import.meta.url), 'utf8'))
+  );
   A('exit CONTROL: an early stop is reduced coverage, which annotates and exits 0', exitCodeFor({ status: 'PASS' }, 5136, 400) === 0);
 
   console.log('\n' + (bad ? '✕ ' + bad + ' failed, ' : '✓ ') + good + ' assertions passed');
@@ -668,9 +672,10 @@ export function recordPaths(id, edfDir, xmlDir) {
 /* The shared exit rule, pure so the run and a leg read the same one: a tree nobody can enumerate, a
    root that offered nothing, and a run that scored no record all exit 2. This pool RETURNED 0 over
    the last of those, with every worker erroring and a median over nothing (row
-   2026-10-21-forty-one-corpus-enumerators-report-no-population). */
-export function exitCodeFor(population, offered, scored) {
-  return population.status === 'NOT_RUN' || offered === 0 || scored === 0 ? 2 : 0;
+   2026-10-21-forty-one-corpus-enumerators-report-no-population). `contributed` is the scorer's own `stat.n`
+   and not the rows with no error: a row can score and carry no term, and a pool of those decides nothing. */
+export function exitCodeFor(population, offered, contributed) {
+  return population.status === 'NOT_RUN' || offered === 0 || !(contributed > 0) ? 2 : 0;
 }
 
 /* ── worker ═══════════════════════════════════════════════════════════════════════════════════
@@ -1069,7 +1074,7 @@ async function main(argv) {
     );
   if (unscored.length && argv.includes('--verbose')) console.log(`  produced no score: ${unscored.join(' · ')}`);
   console.log('POPULATION ' + JSON.stringify(population));
-  return exitCodeFor(population, snapBefore.n, scoredRows.length);
+  return exitCodeFor(population, snapBefore.n, contributed);
 }
 
 if (process.argv.includes('--worker-child')) workerMain();
