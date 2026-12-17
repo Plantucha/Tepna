@@ -152,3 +152,6 @@ rather than edited in place (multi-line boxes):
   (the 2026-08-22 button-started stream onward).
 The remaining AS11 acquisition work continued under the CPAP-ACQ P-briefs and the auto-session
 detector programme — this brief's own scope is complete.
+
+VERIFIED-BY capture-host/tests/test_as11_pull.py#test_round_single_fragment_no_more
+VERIFIED-BY capture-host/tests/test_as11_link.py#test_srp_client_and_device_agree_on_key_and_proofs

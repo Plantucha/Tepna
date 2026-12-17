@@ -292,3 +292,5 @@ holds whole minutes. These 25 days stay discrepancies, because this brief stated
 **Set A now applies, and this brief does not score it.** The box has archived detail spools since 2026-12-12
 (26 rounds: flow, mask pressure, leak and inspiratory pressure). That is the positive hit that the selector
 asks for. `CPAP-AS11-BLE-WIRE-NOW-2026-09-07-BRIEF.md` §8.4 owns that comparison.
+
+VERIFIED-BY capture-host/tests/test_cpap_spool.py#test_restart_resumes_from_the_last_committed_cursor_not_epoch

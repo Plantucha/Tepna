@@ -167,3 +167,5 @@ and it belongs to `VIGIL-OFFLOAD-AND-RETENTION`, where the hardware choice sits.
 Acceptance 1–4 hold on vigil itself: a scheduled on-box fold of a real night completes under the
 budget with capture running, and the produced node-exports byte-match the dev-box fold of the same
 night (volatile keys aside).
+
+VERIFIED-BY capture-host/tests/test_fold_unit.py#test_the_fold_is_capped_at_the_briefs_own_pre_stated_bar

@@ -348,3 +348,5 @@ item is superseded: the appliance is an x86_64 mini-PC, as FOLLOWUPS-I already r
 - [`CAPTURE-HOST-FOLLOWUPS-2026-07-16-BRIEF.md`](CAPTURE-HOST-FOLLOWUPS-2026-07-16-BRIEF.md) — FOLLOWUPS-I (first bring-up).
 - [`HEALTH-BOX-VISION-2026-07-01-BRIEF.md`](HEALTH-BOX-VISION-2026-07-01-BRIEF.md) — the Vigil product vision (§4 live-view).
 - [`POLAR-SDK-CAPTURE-2026-07-07-BRIEF.md`](POLAR-SDK-CAPTURE-2026-07-07-BRIEF.md) — SDK as the authoritative PMD decoder spec (relevant to V1/V2/V3).
+
+VERIFIED-BY capture-host/tests/test_capture_clock.py#test_backward_ntp_step_is_ABSORBED_while_a_capture_file_is_open
