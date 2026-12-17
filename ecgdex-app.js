@@ -1103,7 +1103,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
       const ep = c.epochCRC.map((e) => ({ x: e.tMin, y: e.plv }));
       const surgeMarks = r.longRec && r.cvhr && r.cvhr.events ? r.cvhr.events.map((e) => e.sec / 60) : [];
       epochChart =
-        `<div class="mini-h" style="margin-top:14px">Coupling strength (PLV) across the night <span class="mini-sub">red ticks = CVHR surges</span></div>` +
+        `<div class="mini-h" style="margin-top:14px">${evBadge('CRC PLV')}Coupling strength (PLV) across the night <span class="mini-sub">red ticks = CVHR surges</span></div>` +
         UI.lineChart(ep, UI.COLORS.blue, { W: 680, H: 140, ymn: 0, ymx: 1, marks: surgeMarks, xfmt: (x) => (x / 60).toFixed(1) + 'h' });
     }
 
@@ -1118,16 +1118,16 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
     }
 
     $('crcBody').innerHTML =
-      `<div class="mini-h">Phase-averaged HR over the respiratory cycle <span class="mini-sub">RSA — inspiratory rise vs expiratory fall · one 0–360° cycle drawn twice so the seam is visible</span></div>` +
+      `<div class="mini-h">${evBadge('RSA amplitude')}Phase-averaged HR over the respiratory cycle <span class="mini-sub">RSA — inspiratory rise vs expiratory fall · one 0–360° cycle drawn twice so the seam is visible</span></div>` +
       (pts.length > 4
         ? UI.lineChart(pts, ratioCol, { W: 680, H: 150, xfmt: (x) => (x % 360).toFixed(0) + '°', yfmt: (y) => y.toFixed(0) + ' bpm' })
         : `<div class="q-note" style="padding:18px 8px;text-align:center">RSA phase curve unavailable — too few clean respiratory cycles.</div>`) +
       `<div class="gang-summary" style="margin-top:10px">
-         <div class="gang-pill" style="border-color:${ratioCol};color:${ratioCol}">${c.rsaEfficiencyRatio != null ? `<b>RSA efficiency ${c.rsaEfficiencyRatio}</b> insp:exp HR · higher = stronger` : 'RSA efficiency — <b>no estimate</b>'}</div>
-         <div class="gang-pill">${c.rsaAmplitudeBpm != null ? `RSA swing <b>${c.rsaAmplitudeBpm}</b> bpm` : 'RSA swing — <b>no estimate</b>'}</div>
-         <div class="gang-pill" style="border-color:${plvCol};color:${plvCol}">${c.crcPLV != null ? `<b>CRC PLV ${c.crcPLV}</b> · phase-lock` : 'CRC PLV — <b>no estimate</b>'}</div>
-         <div class="gang-pill">${c.couplingStrength != null ? `coupling strength <b>${c.couplingStrength}</b>/1` : 'coupling strength — <b>no estimate</b>'}</div>
-         <div class="gang-pill">${c.respFromEDR != null ? `EDR resp <b>${c.respFromEDR}</b> br/min` : 'EDR resp — <b>no estimate</b>'}</div>
+         <div class="gang-pill" style="border-color:${ratioCol};color:${ratioCol}">${evBadge('RSA efficiency')}${c.rsaEfficiencyRatio != null ? `<b>RSA efficiency ${c.rsaEfficiencyRatio}</b> insp:exp HR · higher = stronger` : 'RSA efficiency — <b>no estimate</b>'}</div>
+         <div class="gang-pill">${evBadge('RSA amplitude')}${c.rsaAmplitudeBpm != null ? `RSA swing <b>${c.rsaAmplitudeBpm}</b> bpm` : 'RSA swing — <b>no estimate</b>'}</div>
+         <div class="gang-pill" style="border-color:${plvCol};color:${plvCol}">${evBadge('CRC PLV')}${c.crcPLV != null ? `<b>CRC PLV ${c.crcPLV}</b> · phase-lock` : 'CRC PLV — <b>no estimate</b>'}</div>
+         <div class="gang-pill">${evBadge('Coupling strength')}${c.couplingStrength != null ? `coupling strength <b>${c.couplingStrength}</b>/1` : 'coupling strength — <b>no estimate</b>'}</div>
+         <div class="gang-pill">${evBadge('EDR resp rate')}${c.respFromEDR != null ? `EDR resp <b>${c.respFromEDR}</b> br/min` : 'EDR resp — <b>no estimate</b>'}</div>
        </div>` +
       epochChart +
       `<div class="q-note" style="margin-top:8px"><b>All three from the ECG alone — no airflow, no PPG.</b> EDR (R-peak amplitude modulation) gives respiration; locking it to the RR oscillation yields cardiorespiratory coupling. <b>RSA efficiency</b> is the inspiratory:expiratory HR ratio — efficient hearts raise HR on inspiration to minimise cardiac power (Border et al. 2025). <b>PLV</b> is the model-free RR↔respiration phase-lock (arXiv:2508.00773); <b>coupling strength</b> is a CSI-style single-number sync index (arXiv:2605.18802). ${confNote} <span style="opacity:.7">Informational — zero new sensors, computed from existing pipeline outputs.</span></div>`;
@@ -1208,7 +1208,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
       const qt = m.qtcTrend,
         tw = m.twa;
       const twaPill = tw
-        ? `<div class="gang-pill" style="border-color:var(--${tw.abnormal ? 'red' : 'green'});color:var(--${tw.abnormal ? 'red' : 'green'})"><b>T-wave alternans:</b> ${tw.uv} µV${tw.abnormal ? ' · abnormal (≥47)' : ' · normal'}</div>`
+        ? `<div class="gang-pill" style="border-color:var(--${tw.abnormal ? 'red' : 'green'});color:var(--${tw.abnormal ? 'red' : 'green'})">${evBadge('twaUv')}<b>T-wave alternans:</b> ${tw.uv} µV${tw.abnormal ? ' · abnormal (≥47)' : ' · normal'}</div>`
         : '';
       let chart = '';
       if (qt && qt.length >= 2 && UI && UI.lineChart) {
@@ -1218,7 +1218,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
         const lo = Math.min(...qt.map((p) => p.qtc)),
           hi = Math.max(...qt.map((p) => p.qtc));
         chart =
-          `<div class="mini-h" style="margin-top:14px">Nocturnal QTc trend <span class="mini-sub">${qt.length} × 15-min windowed median beats · ${lo}–${hi} ms${nBreaks ? ` · ${nBreaks} break${nBreaks === 1 ? '' : 's'} where a window has no delineated beat` : ''} · the GlucoDex cross-node feed</span></div>` +
+          `<div class="mini-h" style="margin-top:14px">${evBadge('QTc (Bazett)')}Nocturnal QTc trend <span class="mini-sub">${qt.length} × 15-min windowed median beats · ${lo}–${hi} ms${nBreaks ? ` · ${nBreaks} break${nBreaks === 1 ? '' : 's'} where a window has no delineated beat` : ''} · the GlucoDex cross-node feed</span></div>` +
           UI.lineChart(pts, '#FFB84D', { W: 680, H: 140, ymn: Math.max(300, lo - 15), ymx: hi + 15, xfmt: (x) => (x / 60).toFixed(1) + 'h' });
       }
       if (!qt && !tw) return '';
@@ -1226,10 +1226,10 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
       <div class="q-note" style="margin-top:8px"><b>New in 1.2 — exported to the bus.</b> The <b>QTc trend</b> is per-15-min windowed median-beat QTc; GlucoDex lines it up against overnight glucose so a QTc that rises as glucose falls surfaces the beat-level hypoglycemia⟷repolarisation link. <b>T-wave alternans</b> (MMA, ST-T) is a repolarisation-instability screen — ≥47 µV is the MTWA abnormal cutoff. Both single-lead, directional.</div>`;
     })()}
     <div class="gang-summary" style="margin-top:12px">
-      <div class="gang-pill" style="border-color:var(--${afColor === 'ok' ? 'green' : afColor === 'warn' ? 'amber' : afColor === 'bad' ? 'red' : 'blue'});color:var(--${afColor === 'ok' ? 'green' : afColor === 'warn' ? 'amber' : afColor === 'bad' ? 'red' : 'blue'})"><b>AF screen:</b> ${afLabel}</div>
-      <div class="gang-pill">irregularity ${af.irregIndex != null ? af.irregIndex : '—'}</div>
-      <div class="gang-pill">ΔRR entropy ${af.shannon != null ? af.shannon : '—'}</div>
-      <div class="gang-pill">${af.suspiciousPct != null ? af.suspiciousPct + '% windows flagged' : 'not screened'}${af.windowsSpanningGap ? ' · ' + af.windowsSpanningGap + ' refused over a dropout' : ''}</div>
+      <div class="gang-pill" style="border-color:var(--${afColor === 'ok' ? 'green' : afColor === 'warn' ? 'amber' : afColor === 'bad' ? 'red' : 'blue'});color:var(--${afColor === 'ok' ? 'green' : afColor === 'warn' ? 'amber' : afColor === 'bad' ? 'red' : 'blue'})">${evBadge('AF screen')}<b>AF screen:</b> ${afLabel}</div>
+      <div class="gang-pill">${evBadge('afIrregularity')}irregularity ${af.irregIndex != null ? af.irregIndex : '—'}</div>
+      <div class="gang-pill">${evBadge('afEntropy')}ΔRR entropy ${af.shannon != null ? af.shannon : '—'}</div>
+      <div class="gang-pill">${evBadge('AF screen')}${af.suspiciousPct != null ? af.suspiciousPct + '% windows flagged' : 'not screened'}${af.windowsSpanningGap ? ' · ' + af.windowsSpanningGap + ' refused over a dropout' : ''}</div>
     </div>
     <div class="q-note" style="margin-top:10px"><b>Directional, not diagnostic.</b> A single lead at 130 Hz resolves QRS/QT/PR/ST as <b>within-subject overnight trends</b>, not 12-lead clinical measurements. AF screen is RR-irregularity-based — P-wave morphology is weak at this rate, so it screens only and never diagnoses.</div>`;
     $('morphSection').style.display = 'block';
@@ -1430,13 +1430,13 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
       const slopeArrow = hs.sigma_lnRMSSD_slope > 0.015 ? '↗' : hs.sigma_lnRMSSD_slope < -0.015 ? '↘' : '→';
       const esc = r.surgeEsc;
       $('stabilityBody').innerHTML =
-        `<div class="mini-h">bσ(ln RMSSD) — within-window instability across the night <span class="mini-sub">slope ${slopeArrow} ${hs.sigma_lnRMSSD_slope}/h over ${hs.nWindows} windows</span></div>` +
+        `<div class="mini-h">${evBadge('bσ(ln RMSSD)')}bσ(ln RMSSD) — within-window instability across the night <span class="mini-sub">slope ${slopeArrow} ${hs.sigma_lnRMSSD_slope}/h over ${hs.nWindows} windows</span></div>` +
         UI.lineChart(pts, sevColor, { W: 680, H: 150, xfmt: (x) => x.toFixed(1) + 'h', yfmt: (y) => y.toFixed(2) }) +
         `<div class="gang-summary" style="margin-top:10px">
-           <div class="gang-pill" style="border-color:${sevColor};color:${sevColor}"><b>${hs.classification}</b></div>
-           <div class="gang-pill">bσ slope <b>${hs.sigma_lnRMSSD_slope}</b>/h</div>
-           <div class="gang-pill">bs² slope <b>${hs.var_lnRMSSD_slope}</b>/h</div>
-           ${esc ? `<div class="gang-pill">surge density ${esc.escalationPct > 0 ? '+' : ''}${esc.escalationPct}% late-night</div>` : ''}
+           <div class="gang-pill" style="border-color:${sevColor};color:${sevColor}">${evBadge('HRV stability')}<b>${hs.classification}</b></div>
+           <div class="gang-pill">${evBadge('bσ(ln RMSSD)')}bσ slope <b>${hs.sigma_lnRMSSD_slope}</b>/h</div>
+           <div class="gang-pill">${evBadge('bs²(ln RMSSD)')}bs² slope <b>${hs.var_lnRMSSD_slope}</b>/h</div>
+           ${esc ? `<div class="gang-pill">${evBadge('Surge escalation')}surge density ${esc.escalationPct > 0 ? '+' : ''}${esc.escalationPct}% late-night</div>` : ''}
          </div>
          <div class="q-note" style="margin-top:8px">The within-night <b>trend</b> of ln(RMSSD) instability — not its mean — tracks glucose metabolism (Cohen's |d| &gt; 1.1). <b>Decreasing</b> overnight = progressive autonomic stabilization (favourable); <b>increasing</b> = persistent instability, a glycemic-risk signal. ${esc ? esc.label + '.' : ''} Informational — feeds the future GlucoDex node, not a diagnosis. <span style="opacity:.7">Li &amp; Kiyono 2026, Sensors 26(4):1118 [CC BY 4.0]</span></div>`;
       $('stabilityCard').style.display = 'block';
@@ -1734,8 +1734,8 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
     const chart = ex.rracc.length >= 3 ? _accRRChart(ex) : '<div class="q-note">Recording too short to plot per-epoch RRacc.</div>';
     const summary = s
       ? `<div class="gang-summary" style="margin-top:10px">
-      <div class="gang-pill">Mean <b>${s.mean != null ? s.mean : '—'}${s.sd != null ? ' ± ' + s.sd : ''}</b> br/min</div>
-      <div class="gang-pill">High-confidence <b>${s.highPct}%</b> of ${s.nEpochs} epochs</div>
+      <div class="gang-pill">${evBadge('ACC Respiratory Rate (RRacc)')}Mean <b>${s.mean != null ? s.mean : '—'}${s.sd != null ? ' ± ' + s.sd : ''}</b> br/min</div>
+      <div class="gang-pill">${evBadge('ACC Respiratory Rate (RRacc)')}High-confidence <b>${s.highPct}%</b> of ${s.nEpochs} epochs</div>
       <div class="gang-pill">30-s epochs · band <b>0.15–0.45 Hz</b></div>
     </div>`
       : '';
