@@ -14,6 +14,15 @@
     "source": "ppg",
     "contentId": "da5ad6439e81",
     "startEpochMs": 1784340847000,
+    "computeStartMs": 1784340847000,
+    "computeEndMs": 1784340886996,
+    "edgeSettle": {
+      "applied": false,
+      "reason": "sensor-floor-not-measured",
+      "sensor": "polar-verity-sense",
+      "startFloorSec": 270,
+      "endFloorSec": 260
+    },
     "endEpochMs": 1784340886995,
     "durSec": 39.9952282487673,
     "sessions": 1,
@@ -101,8 +110,8 @@
       },
       "sourceChannel": "O2Ring:ppg",
       "code": {
-        "manifestHash": "6ecc6186d80d",
-        "computeHash": "2c0594a8fbc6"
+        "manifestHash": "f57c5954e41b",
+        "computeHash": "c78f437cc404"
       },
       "evidence": {
         "envelopeRef": null,
@@ -131,8 +140,8 @@
       },
       "sourceChannel": "O2Ring:ppg",
       "code": {
-        "manifestHash": "6ecc6186d80d",
-        "computeHash": "2c0594a8fbc6"
+        "manifestHash": "f57c5954e41b",
+        "computeHash": "c78f437cc404"
       },
       "evidence": {
         "envelopeRef": null,
