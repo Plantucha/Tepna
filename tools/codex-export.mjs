@@ -18,7 +18,7 @@
  * repo (briefs, `ble_sniff.py`, a udev rule), so a refusal on them would refuse every export; the registry
  * classifies the TEST files that carry them, and those are omitted.
  *
- *   node tools/codex-export.mjs [--ref <rev>] [--out <dir>]     # prints the export dir; exit 1 on refusal
+ *   node tools/codex-export.mjs [--ref <rev>] [--out <dir>]     # prints the export dir; exit 1 on a leak, 2 on a refusal
  *   node tools/codex-export.mjs --json [--cleanup]               # one tepna.verdict/1 on stdout
  *   node tools/codex-export.mjs --selftest
  */
@@ -28,6 +28,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { refuseUnknownArgvOrExit, isCliEntry } from './argv-guard.mjs';
+import { exitFor } from './verdict-exit.mjs';
 import { makeVerdict } from './verdict-emit.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -72,8 +73,21 @@ export function leaks(files, withheld) {
   return bad;
 }
 
-/** No registry at `ref` means nobody can say which fixtures carry real bytes: refuse, export nothing. */
-function noRegistry(ref, all) {
+/** PURE. Why a registry cannot say which fixtures carry real bytes, or null. A registry that withholds
+ *  nothing read as "nothing to withhold", so every captured frame went out under a PASS. */
+export function registryRefusal(registryText) {
+  let entries;
+  try {
+    entries = JSON.parse(registryText)?.entries;
+  } catch {
+    return 'does not parse';
+  }
+  if (!entries || typeof entries !== 'object' || !Object.keys(entries).length) return 'holds no entries';
+  return withheldPaths(registryText).length ? null : `names no ${WITHHELD.join(' or ')} fixture among its ${Object.keys(entries).length} entries`;
+}
+
+/** A registry that is absent or names nothing cannot say which fixtures carry real bytes: refuse, export nothing. */
+function noRegistry(ref, all, why) {
   const v = makeVerdict({
     gate: 'codex-export',
     tool: 'tools/codex-export.mjs',
@@ -83,15 +97,24 @@ function noRegistry(ref, all) {
     criterion: { name: 'withheld_paths_in_export', threshold: 0, unit: 'files', direction: 'eq' },
     result: null,
     evidence: ['tools/codex-export.mjs'],
-    reason: `${REGISTRY} does not exist at ${ref}, so which fixtures carry real bytes is unknown — nothing was exported`
+    reason: `${REGISTRY} ${why} at ${ref}, so which fixtures carry real bytes is unknown — nothing was exported`
   });
-  return { dir: null, files: [], bad: [`no ${REGISTRY} at ${ref}`], verdict: v };
+  return { dir: null, files: [], bad: [`${REGISTRY} ${why} at ${ref}`], verdict: v };
+}
+
+/** PURE. The decision over an export's listing. An export of 0 files holds no leak and proves nothing. */
+export function judgeExport(files, withheld) {
+  if (!files.length) return { status: 'UNKNOWN', bad: ['the export holds no file'], reason: 'the export holds no file, so no path was compared with the withheld list' };
+  const bad = leaks(files, withheld);
+  return { status: bad.length ? 'FAIL' : 'PASS', bad, reason: bad.length ? `the export holds ${bad.length} withheld file(s), e.g. ${bad.slice(0, 3).join('; ')}` : null };
 }
 
 export function build({ ref = 'HEAD', out = null } = {}) {
   const all = git(['ls-tree', '-r', '--name-only', ref]).split('\n').filter(Boolean);
-  if (!all.includes(REGISTRY)) return noRegistry(ref, all);
+  if (!all.includes(REGISTRY)) return noRegistry(ref, all, 'does not exist');
   const regText = git(['show', `${ref}:${REGISTRY}`]);
+  const why = registryRefusal(regText);
+  if (why) return noRegistry(ref, all, why);
   const withheld = withheldPaths(regText);
   // `--out` names a directory that need not exist yet: `tar -x -C` into a missing one died as an EPIPE stack.
   const dir = out ? (mkdirSync(out, { recursive: true }), out) : mkdtempSync(join(tmpdir(), 'codex-export-'));
@@ -99,18 +122,18 @@ export function build({ ref = 'HEAD', out = null } = {}) {
   const tar = execFileSync('git', ['archive', '--format=tar', ref, '--', ...specs], { cwd: ROOT, maxBuffer: 1 << 30 });
   execFileSync('tar', ['-x', '-C', dir], { input: tar });
   const files = walk(dir);
-  const bad = leaks(files, withheld);
+  const { status, bad, reason } = judgeExport(files, withheld);
   const excluded = all.length - files.length;
   const v = makeVerdict({
     gate: 'codex-export',
     tool: 'tools/codex-export.mjs',
-    status: bad.length ? 'FAIL' : 'PASS',
+    status,
     scope: 'internal',
     population: { checked: files.length, eligible: all.length, excluded },
     criterion: { name: 'withheld_paths_in_export', threshold: 0, unit: 'files', direction: 'eq' },
     result: { leaks: bad.length, exported: files.length, withheld_registry: withheld.length, omitted_dirs: OMIT_DIRS, dir },
     evidence: [REGISTRY, 'tools/codex-export.mjs'],
-    reason: bad.length ? `the export holds ${bad.length} withheld file(s), e.g. ${bad.slice(0, 3).join('; ')}` : null
+    reason
   });
   return { dir, files, bad, verdict: v };
 }
@@ -151,6 +174,13 @@ export function selftest() {
   const reg = JSON.stringify({ entries: { 'a.py': { class: 'captured' }, 'b.py': { class: 'derived' }, 'c.py': { class: 'authored' } } });
   const w = withheldPaths(reg);
   ok(w.length === 2 && w[0] === 'capture-host/tests/a.py' && w[1] === 'capture-host/tests/b.py', 'captured + derived are withheld, authored is not');
+  const regOf = (entries) => JSON.stringify({ entries });
+  ok(registryRefusal(reg) === null, 'CONTROL · a registry that withholds a fixture decides');
+  ok(/names no captured or derived fixture among its 1 /.test(registryRefusal(regOf({ 'c.py': { class: 'authored' } })) || ''), 'a registry that withholds nothing refuses');
+  ok(registryRefusal(regOf({})) === 'holds no entries' && registryRefusal('{}') === 'holds no entries', 'an empty registry refuses');
+  ok(registryRefusal('not json') === 'does not parse', 'a registry that does not parse refuses');
+  ok(judgeExport([], ['x']).status === 'UNKNOWN', 'an export of 0 files is UNKNOWN, never clean');
+  ok(judgeExport(['a.js'], ['x']).status === 'PASS' && judgeExport(['x'], ['x']).status === 'FAIL', 'CONTROL · a listing with files still decides both ways');
   /* 3 · a ref with no registry refuses (UNKNOWN) and exports nothing — the root commit has none */
   const rootRef = git(['rev-list', '--max-parents=0', 'HEAD']).split('\n').filter(Boolean)[0];
   const none = build({ ref: rootRef });
@@ -198,11 +228,11 @@ function main(argv) {
   const r = build({ ref: val('--ref') || 'HEAD', out: val('--out') });
   if (argv.includes('--json')) console.log(JSON.stringify(r.verdict));
   else {
-    for (const b of r.bad) console.error(`  ✗ withheld file in the export: ${b}`);
+    for (const b of r.bad) console.error(`  ✗ ${r.verdict.status === 'FAIL' ? 'withheld file in the export: ' : ''}${b}`);
     console.log(r.bad.length ? `✗ REFUSED — ${r.verdict.reason}; do not hand ${r.dir || 'anything'} to an external reader` : r.dir);
   }
   if (argv.includes('--cleanup') && r.dir) rmSync(r.dir, { recursive: true, force: true });
-  return r.bad.length ? 1 : 0;
+  return exitFor(r.verdict.status);
 }
 
 if (isCliEntry(import.meta.url)) {

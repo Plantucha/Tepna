@@ -56,7 +56,7 @@
  * report green). The scan's own rows ride in `result` so a reader loses nothing over the old shape.
  * ════════════════════════════════════════════════════════════════════════ */
 
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -347,6 +347,14 @@ export function parseNameStatusZ(out) {
   return files;
 }
 
+/** A `--range` with no value is a scope that did not arrive, and it read as a scan of all history. → a sentence, or null. */
+export function bareRangeRefusal(argv) {
+  const i = argv.indexOf('--range');
+  if (i < 0) return null;
+  const v = argv[i + 1];
+  return !v || v.startsWith('--') ? '--range carries no range, so the commits to scan are unknown' : null;
+}
+
 /** A3: a --range that holds 0 commits examined nothing, so it refuses. → a sentence, or null. */
 export function rangeRefusal(range, commitCount) {
   if (range && commitCount === 0) return `the range ${range} holds 0 commits, so the scan examined nothing`;
@@ -466,6 +474,11 @@ export function selftest() {
   {
     const D = (path) => ({ status: 'D', path, size: null });
     const ledger = LEDGER.map((p) => M(p));
+    ok(/no range/.test(bareRangeRefusal(['--range']) || '') && /no range/.test(bareRangeRefusal(['--range', '']) || ''), 'a bare or empty --range refuses, never a scan of all history');
+    const bareRun = spawnSync(process.execPath, [fileURLToPath(import.meta.url), '--json', '--range'], { encoding: 'utf8' });
+    ok(bareRun.status === 2 && JSON.parse(bareRun.stdout || '{}').status === 'NOT_RUN', 'the program itself exits 2 on a bare --range, with a NOT_RUN object');
+    ok(/no range/.test(bareRangeRefusal(['--range', '--json']) || ''), 'a flag after --range is not its value');
+    ok(bareRangeRefusal(['--range', 'a..b']) === null && bareRangeRefusal(['--json']) === null, 'CONTROL · a named range, and no --range at all, decide');
     // A3 · a range with 0 commits refuses; a range with commits can decide.
     ok(/0 commits/.test(rangeRefusal('a..a', 0) || ''), 'A3 · a --range with 0 commits refuses, never a ✓ over nothing');
     ok(rangeRefusal('a..b', 3) === null && rangeRefusal(null, 0) === null, 'A3 CONTROL · a range with commits, and a whole-history scan, decide');
@@ -508,6 +521,12 @@ function main() {
   const asJson = argv.includes('--json');
   const i = argv.indexOf('--range');
   const range = i >= 0 && argv[i + 1] ? argv[i + 1] : null;
+  const bare = bareRangeRefusal(argv);
+  if (bare) {
+    process.stderr.write(`commit-shape: REFUSING — ${bare}.\n`);
+    if (asJson) process.stdout.write(`${JSON.stringify(verdictOf({ status: 'NOT_RUN', rows: [], reason: bare }), null, 1)}\n`);
+    process.exit(2);
+  }
 
   // Only commits that delete a changeset can fail, so ask git for exactly those.
   const args = ['log', '--diff-filter=D', '--format=%H'];
