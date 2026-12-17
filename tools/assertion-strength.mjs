@@ -76,10 +76,32 @@ import { fileURLToPath } from 'node:url';
 import { ResumeLedger, fingerprint, fmtDuration, progressLine } from './run-progress.mjs';
 import { isCliEntry } from './argv-guard.mjs';
 import { boundedFetch } from './net-bound.mjs';
+import { exitFor } from './verdict-exit.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const OLLAMA = process.env.DEX_OLLAMA || 'http://127.0.0.1:11434';
 const MODEL = process.env.DEX_MODEL || 'qwen3.8:27b';
+
+/* A STRING POSITION AGAINST 0 OR -1 IS A PRESENCE CHECK (Shrike 500). `html.indexOf('NaN') < 0` asks
+   whether the text is there and pins no magnitude. The comparison is removed before the numeric test,
+   so a line that also compares a real number stays a candidate. */
+const PRESENCE_RE = /\.(?:lastIndexOf|indexOf|search)\((?:'(?:[^'\\]|\\.)*'|"(?:[^"\\]|\\.)*"|[^()'"]|\((?:'[^']*'|"[^"]*"|[^()'"])*\))*\)\s*(?:>=\s*0|<\s*0|>\s*-\s*1)(?![\d.])/g;
+
+/* THE FILTER READS ONE LINE. A `T.ok(` call that does not close on its line is not examined, and the
+   run states how many there are: an unread assertion is not a strong one. */
+export const spanningCalls = (src) =>
+  String(src || '')
+    .split('\n')
+    .filter((l) => /T\.ok\(/.test(l) && !/\)\s*[;,}]?\s*(?:\/\/.*|\/\*.*)?$/.test(l)).length;
+
+/** A positive number from a flag, or null when the text is not one. */
+export const positive = (raw, { int = false } = {}) => {
+  const n = Number(raw);
+  return Number.isFinite(n) && n > 0 && (!int || Number.isInteger(n)) ? n : null;
+};
+
+/** The resume identity: the candidates themselves, because a ledger row is keyed on the line number. */
+export const resumeKey = (cands) => fingerprint({ tool: 'assertion-strength@2', model: MODEL, cands: cands.map((c) => [c.line, c.text]) });
 
 /* An assertion worth asking about: a T.ok comparing something to a numeric literal, that is NOT
    already a tolerance around a target and NOT a type/presence check. */
@@ -89,7 +111,7 @@ export function extractCandidates(src) {
   for (let i = 0; i < lines.length; i++) {
     const l = lines[i];
     if (!/T\.ok\(/.test(l)) continue;
-    if (!/[^<>=!]([<>]=?)\s*-?[0-9.]/.test(l)) continue;
+    if (!/[^<>=!]([<>]=?)\s*-?[0-9.]/.test(l.replace(PRESENCE_RE, ''))) continue;
     /* ⚠️ ANY `Math.abs(...)` IS A TOLERANCE AROUND SOMETHING, so the whole form is excluded
        rather than matched. The first version wrote `Math.abs\\([^)]*[-+]` and the character class
        cannot cross the INNER paren of `Math.abs(K.pearson(a, b) - 1)` — so every tolerance whose
@@ -221,6 +243,17 @@ if (IS_MAIN && process.argv.includes('--selftest')) {
   ok('a tolerance whose target is a CALL is excluded', extractCandidates("T.ok('p', Math.abs(K.pearson(a, b) - 1) < 1e-9);").length === 0);
   ok('an epsilon bound is excluded — it is already exact', extractCandidates("T.ok('recon', recon < 1e-9);").length === 0);
   ok('an equality to a literal is excluded', extractCandidates("T.ok('flag', r.corrected[20] === 1);").length === 0);
+  /* Shrike 500 · what the filter leaves out, and what it must not take in. */
+  const n1 = (l) => extractCandidates(l).length;
+  ok('500 · a string position against 0 is a presence check', n1("T.ok('a', html.indexOf('NaN') < 0, 'x');") === 0 && n1("T.ok('a', html.indexOf('rMSSD (40 ms)') >= 0);") === 0);
+  ok('500 · …and so is one against -1, with a call inside', n1("T.ok('a', s.lastIndexOf(key(b)) > -1);") === 0);
+  ok('500 CONTROL · a real bound beside a presence check stays', n1("T.ok('a', s.indexOf('x') >= 0 && r.n > 20);") === 1);
+  ok('500 CONTROL · a position against another number stays', n1("T.ok('a', s.indexOf('x') < 12);") === 1);
+  ok('500 CONTROL · a position against a decimal stays', n1("T.ok('a', s.search(re) >= 0.5);") === 1);
+  ok('500 · a call that does not close on its line is counted', spanningCalls("T.ok(\n  'a',\n  x > 3\n);\nT.ok('b', y > 2);\nT.ok('c', z > 1); // note") === 1);
+  ok('500 · the resume key moves with a line shift at one count', resumeKey([{ line: 1, text: 'a' }]) !== resumeKey([{ line: 2, text: 'a' }]));
+  ok('500 · a wrong number is null', positive('0') === null && positive('-8') === null && positive('abc') === null && positive('1.5', { int: true }) === null);
+  ok('500 CONTROL · a right number reads', positive('8', { int: true }) === 8 && positive('0.5') === 0.5);
   const v = parseVerdicts('1: VALUE a power law slope is exactly m\n2: BOUND only a floor is known\n3: SKIP\nnoise line', 3);
   ok('verdicts parse by index', v[0].verdict === 'VALUE' && v[1].verdict === 'BOUND' && v[2].verdict === 'SKIP');
   ok('…and carry the reason', /power law/.test(v[0].why));
@@ -268,12 +301,16 @@ if (IS_MAIN && !process.argv.includes('--selftest')) {
     const i = argv.indexOf(f);
     return i >= 0 && argv[i + 1] != null ? argv[i + 1] : d;
   };
-  const minutes = Number(opt('--minutes', '15')) || 15;
+  const minutes = positive(opt('--minutes', '15'));
+  const BATCH = positive(opt('--batch', '8'), { int: true });
+  if (minutes == null || BATCH == null) {
+    console.error('usage: --minutes takes a positive number and --batch a positive whole number');
+    process.exit(exitFor('NOT_RUN', { couldNotLook: true }));
+  }
   const useModel = argv.includes('--model'); // OFF by default — see the measured result above
-  const BATCH = Number(opt('--batch', '8')) || 8;
   const src = readFileSync(join(ROOT, 'tests/dex-tests.js'), 'utf8');
   const cands = extractCandidates(src);
-  const fp = fingerprint({ tool: 'assertion-strength@1', model: MODEL, n: cands.length });
+  const fp = resumeKey(cands);
   const ledger = new ResumeLedger(argv.includes('--resume') ? resolveStatePath(ROOT, 'assertion-strength.jsonl') /* §1: shared-first, legacy in-tree fallback */ : null, fp).load();
   if (ledger.stale) process.stderr.write('  ⚠ ledger describes different inputs — starting from zero\n');
   ledger.begin();
@@ -285,6 +322,7 @@ if (IS_MAIN && !process.argv.includes('--selftest')) {
       : `  ${cands.length} candidate assertion(s); the model step is off, so none is judged\n`
   );
   let noReply = 0;
+  let callFailed = false;
   const t0 = Date.now();
   const deadline = t0 + minutes * 60000;
   let done = 0;
@@ -299,6 +337,7 @@ if (IS_MAIN && !process.argv.includes('--selftest')) {
       verdicts = await ask(batch);
     } catch (e) {
       process.stderr.write('  ⚠ model call failed: ' + e.message + '\n');
+      callFailed = true;
       break;
     }
     noReply += recordReplies(batch, verdicts, (k, r) => ledger.record(k, r));
@@ -309,6 +348,11 @@ if (IS_MAIN && !process.argv.includes('--selftest')) {
   const all = ledger.values();
   const value = all.filter((r) => r.verdict === 'VALUE');
   console.log('\n▸ ASSERTION STRENGTH — ' + summaryLines(all, cands.length, { useModel, noReply, took: fmtDuration((Date.now() - t0) / 1000) }).join('\n'));
+  console.log(`  NOT EXAMINED: ${spanningCalls(src)} T.ok call(s) that span more than one line`);
+  if (callFailed) {
+    console.log('  ✗ THE RUN IS NOT COMPLETE: a model call failed, so the other candidates were not judged');
+    process.exitCode = exitFor('NOT_RUN', { couldNotLook: true });
+  }
   console.log('\n  ⚠ THESE ARE RANKINGS, NOT FINDINGS. Each must be confirmed by writing the exact');
   console.log('    assertion and re-applying a mutant; the model is wrong often enough that its');
   console.log('    output may only ever decide REVIEW ORDER.\n');

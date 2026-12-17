@@ -37,6 +37,8 @@
 import fs from 'node:fs';
 import vm from 'node:vm';
 import { createRequire } from 'node:module';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import { exitFor } from './verdict-exit.mjs';
 
 const R = new URL('..', import.meta.url).pathname;
@@ -46,9 +48,42 @@ const opt = (n, d) => {
   const i = argv.indexOf(n);
   return i >= 0 && argv[i + 1] ? argv[i + 1] : d;
 };
+
+/* The tool runs on planted exports through its own command line, because all of it is the main block. */
+if (argv.includes('--selftest')) {
+  let pass = 0,
+    fail = 0;
+  const ok = (n, c, d) => {
+    c ? pass++ : fail++;
+    console.log(`  ${c ? '✓' : '✗'} ${n}${c || !d ? '' : '  — ' + d}`);
+  };
+  const row = (day, h, min, g) => `2026-05-${String(day).padStart(2, '0')}T${String(h).padStart(2, '0')}:${String(min).padStart(2, '0')}+00:00,${g}`;
+  const drive = (hours, extra = []) => {
+    const L = ['time,glucose'];
+    for (let d = 1; d <= 4; d++) for (const h of hours) for (const m of [0, 15, 30, 45]) L.push(row(d, h, m, 60 + ((h * 7 + m + d * 5) % 90)));
+    return spawnSync(process.execPath, [fileURLToPath(import.meta.url), '--csv', '-'], { input: L.concat(extra).join('\n'), encoding: 'utf8' });
+  };
+  const all = [...Array(24).keys()];
+  const full = drive(all);
+  ok('CONTROL · a full export gives a number for the enrichment', full.status === 0 && /enrichment: \d+\.\d+x/.test(full.stdout), full.stdout.slice(-300) + full.stderr);
+  const dayOnly = drive(all.filter((h) => h >= 6));
+  ok('509 · no overnight reading gives no enrichment, never 0.00x', /enrichment: n\/a .*no overnight reading/.test(dayOnly.stdout), dayOnly.stdout.slice(-300));
+  ok('509 · …and the verdict does not read one', /There is no nocturnal enrichment to read/.test(dayOnly.stdout) && !/If a nocturnal/.test(dayOnly.stdout));
+  const one = drive(
+    all.filter((h) => h >= 6),
+    [row(2, 3, 0, 80)]
+  );
+  ok('509 · one reading has no CV, never 0', /overnight 00-06 +1 +80\.0 +n\/a /.test(one.stdout), one.stdout.slice(0, 900));
+  const bad = drive(all, [row(5, 1, 0, ''), row(5, 2, 0, 'LOW'), 'not a time,90']);
+  ok('509 · a row with no glucose and a row with no time are counted apart', /\(1 row\(s\) with no readable time, 2 with no glucose\)/.test(bad.stdout), bad.stdout.slice(0, 200));
+  ok('509 · too few readings exits 2', drive([1]).status === 2);
+  console.log(fail ? `\n✗ ${fail} failed, ${pass} passed` : `\n✓ all ${pass} selftests passed`);
+  process.exit(fail ? 1 : 0);
+}
+
 const CSV = opt('--csv', R + 'uploads/lingo-glucose-data-2026-MAY-23.csv');
 
-if (!fs.existsSync(CSV)) {
+if (CSV !== '-' && !fs.existsSync(CSV)) {
   console.error(`no CGM csv at ${CSV}\n  (the real Lingo export is gitignored — pass --csv <path>)`);
   process.exit(exitFor('NOT_RUN', { couldNotLook: true }));
 }
@@ -66,12 +101,19 @@ const DexBuild = require(R + 'tools/build-core.js');
 for (const f of ['kernel-constants.js', 'clock.js']) vm.runInContext(DexBuild.classicify(fs.readFileSync(R + f, 'utf8'), f), ctx, { filename: f });
 
 const rows = [];
-const lines = fs.readFileSync(CSV, 'utf8').trim().split('\n');
-let unparsed = 0;
+const lines = fs
+  .readFileSync(CSV === '-' ? 0 : CSV, 'utf8')
+  .trim()
+  .split('\n');
+let unparsed = 0,
+  noGlucose = 0;
 for (const ln of lines.slice(1)) {
   const c = ln.split(',');
   const g = +c[c.length - 1];
-  if (!isFinite(g) || g <= 0) continue;
+  if (!isFinite(g) || g <= 0) {
+    noGlucose++;
+    continue;
+  }
   ctx.__s = String(c[0]).trim();
   const tMs = vm.runInContext('(function(){var p=DexClock.parseTimestamp(__s);return p?p.tMs:null;})()', ctx);
   if (tMs == null) {
@@ -81,7 +123,7 @@ for (const ln of lines.slice(1)) {
   rows.push({ tMs, h: new Date(tMs).getUTCHours(), g });
 }
 if (rows.length < 100) {
-  console.error(`only ${rows.length} readings parsed (${unparsed} unparsed) — not enough to judge`);
+  console.error(`only ${rows.length} readings parsed (${unparsed} with no readable time, ${noGlucose} with no glucose) — not enough to judge`);
   process.exit(exitFor('NOT_RUN', { couldNotLook: true }));
 }
 rows.sort((a, b) => a.tMs - b.tMs);
@@ -103,7 +145,7 @@ const madn = (a) => {
 
 const vals = rows.map((r) => r.g);
 const spanD = (rows[rows.length - 1].tMs - rows[0].tMs) / 86400000;
-console.log(`CGM variability — ${vals.length} readings over ${spanD.toFixed(1)} d  (${unparsed} unparsed)\n`);
+console.log(`CGM variability — ${vals.length} readings over ${spanD.toFixed(1)} d  (${unparsed} row(s) with no readable time, ${noGlucose} with no glucose)\n`);
 
 const M = mean(vals),
   S = std(vals),
@@ -135,7 +177,7 @@ for (const [name, f] of parts) {
     vlo = v.filter((x) => x < 54).length;
   tbrBy[name] = (100 * lo) / v.length;
   console.log(
-    `  ${name}  ${String(v.length).padStart(5)}  ${m.toFixed(1).padStart(6)}  ${(((100 * std(v)) / m) | 0).toString().padStart(4)}   ${((100 * lo) / v.length).toFixed(1).padStart(5)}   ${((100 * vlo) / v.length).toFixed(1).padStart(5)}`
+    `  ${name}  ${String(v.length).padStart(5)}  ${m.toFixed(1).padStart(6)}  ${(v.length < 2 ? 'n/a' : String(Math.trunc((100 * std(v)) / m))).padStart(4)}   ${((100 * lo) / v.length).toFixed(1).padStart(5)}   ${((100 * vlo) / v.length).toFixed(1).padStart(5)}`
   );
 }
 /* ∅ A part of the day with no reading has no TBR. It read as 0 %, a measured absence of lows. */
@@ -153,7 +195,11 @@ if (ratio == null) {
   console.log('  This file does not say whether a robust scale is worth costing.');
 } else if (ratio < 1.2) {
   console.log(`  The variance family is NOT tail-dominated here (SD/MADn ${ratio.toFixed(2)} < 1.2), so a robust`);
-  console.log('  scale has nothing to fix. If a nocturnal enrichment is present it is a LEVEL shift, and');
+  console.log(
+    night == null || dayTbr == null
+      ? '  scale has nothing to fix. There is no nocturnal enrichment to read, because a part of the day has no reading, and'
+      : '  scale has nothing to fix. If a nocturnal enrichment is present it is a LEVEL shift, and'
+  );
   console.log('  the exposed metrics are mean / GMI / TIR / TBR / LBGI — not SD / CV / MAGE.');
 } else {
   console.log(`  SD/MADn ${ratio.toFixed(2)} — a heavy tail IS present; a robust scale is worth costing.`);

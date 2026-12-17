@@ -1,11 +1,12 @@
 {
   "criterion": "health_flag_branches_exiting_above_module_scope_evaluation",
-  "count": 63,
+  "count": 64,
   "tools": [
     "tools/acc-acc-control.mjs",
     "tools/aperiodic-method-compare.mjs",
     "tools/assertion-strength.mjs",
     "tools/board-corpus.mjs",
+    "tools/cgm-variability-check.mjs",
     "tools/check-stranded.mjs",
     "tools/ci-timing.mjs",
     "tools/closure-tol-hac.mjs",
