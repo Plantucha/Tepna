@@ -16683,6 +16683,7 @@ async def _cpap_autostart_loop(
     hold_s,
     max_attempts,
     get_last_paths=None,
+    get_ended_on_flow=None,
     poll_s: float = 5.0,
     sleep=None,
     now_ms=None,
@@ -16717,10 +16718,12 @@ async def _cpap_autostart_loop(
     now_ms = now_ms or (lambda: _time.time() * 1000.0)
     get_therapy = get_therapy or (lambda: (STATUS.get("cpap") or {}).get("therapy"))
     get_last_paths = get_last_paths or (lambda: [])
+    get_ended_on_flow = get_ended_on_flow or (lambda: None)
     unlink = unlink or os.unlink
     watch = _cpap_autostart_boot(root, now_ms())
     _CPAP_AUTOSTART["watch"] = watch
     streaming_since_ms = None  # set when OUR start succeeds; None once judged
+    dropped = None  # (night start, drop time) while a dropped night waits for its restart or its end
     while not _STOP.is_set():
         await sleep(poll_s)
         if _STOP.is_set():
@@ -16728,6 +16731,10 @@ async def _cpap_autostart_loop(
         t = now_ms()
         running = bool(is_running())
         watch = cpap_live.observe_start(_CPAP_AUTOSTART["watch"], get_therapy(), t)
+        if dropped is not None and watch.began_at_ms is None:
+            # Therapy ended before a restart held, so the drop was the end of the live record.
+            await _cpap_night_ended_note(notify, *dropped)
+            dropped = None
         # ── RETENTION — judge a session WE started, once it has ended ────────────────────────────
         if streaming_since_ms is not None and not running:
             manual = watch.began_at_ms is not None and watch.manual_stop_for == watch.began_at_ms
@@ -16778,7 +16785,16 @@ async def _cpap_autostart_loop(
                 # `2026-12-12-two-therapy-end-detectors-for-one-wu9-edge`). It fired on a RETAINED
                 # session alone, so it dropped every night this watcher judged a false start or never
                 # watched. `_cpap_loop`'s EndWatch fold publishes the one edge both consumers read.
-                await _cpap_night_ended_note(notify, streaming_since_ms, t)
+                night_began_ms = dropped[0] if dropped is not None else streaming_since_ms
+                if cpap_live.dropped_mid_therapy(watch, get_ended_on_flow()):
+                    # The link dropped; the night did not end. No "night ended" alert until it does.
+                    dropped = (night_began_ms, t)
+                    watch = cpap_live.note_dropped(watch, t)
+                    log.warning("CPAP auto-start: the link DROPPED mid-therapy — a restart follows")
+                    _cpap_autostart_save(root, watch.began_at_ms, last_error="link dropped mid-therapy", now_ms=t)
+                else:
+                    dropped = None
+                    await _cpap_night_ended_note(notify, night_began_ms, t)
             streaming_since_ms = None
         due, why = cpap_live.autostart_due(watch, t, max_attempts=max_attempts, already_streaming=running)
         if not due:
@@ -16875,6 +16891,7 @@ def _maybe_start_cpap_autostart(cfg, root, cpap_ctl, tasks, *, create_task=None)
                 hold_s=hold,
                 max_attempts=attempts,
                 get_last_paths=lambda: list(getattr(cpap_ctl, "last_sink_paths", []) or []),
+                get_ended_on_flow=lambda: getattr(cpap_ctl, "ended_on_flow", None),
                 notify=_cpap_notify,
             ),
             "CPAP auto-start",

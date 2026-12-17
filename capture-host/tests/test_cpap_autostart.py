@@ -92,6 +92,27 @@ def test_unusable_timestamps_RETAIN_because_a_discard_cannot_be_undone():
     assert L.false_start_verdict(T0 + 9_000, T0, manual=False)[0] is False  # ended before started
 
 
+def test_only_a_running_unstopped_session_that_the_flow_did_not_end_was_DROPPED():
+    """Each refusal has one cause, so a clause that goes silent turns its own line red."""
+    live = L.note_started(_armed())
+    assert L.dropped_mid_therapy(live, False) is True
+    assert L.dropped_mid_therapy(live, True) is False, "the flow hold ended it: an ordinary night"
+    assert L.dropped_mid_therapy(live, None) is False, "no sink was armed, so nothing is known"
+    assert L.dropped_mid_therapy(L.note_manual_stop(live), False) is False, "the operator stopped it"
+    assert L.dropped_mid_therapy(L.StartWatch(), False) is False, "the detector already saw therapy end"
+
+
+def test_a_drop_reopens_the_session_after_one_backoff_with_a_whole_budget():
+    """2026-12-13: the stream dropped after 1480 s and `fired_for` blocked every restart that night."""
+    w = L.StartWatch(float(T0), float(T0), 7.0, 2, None)
+    w = L.note_dropped(w, T0 + 1_480_000)
+    assert (w.began_at_ms, w.fired_for, w.manual_stop_for, w.attempts) == (float(T0), None, 7.0, 0)
+    assert w.next_try_ms == T0 + 1_480_000 + 60_000
+    assert L.note_dropped(w, T0, backoff_s=5).next_try_ms == T0 + 5_000
+    assert L.autostart_due(w, T0 + 1_539_000)[0] is False
+    assert L.autostart_due(w, T0 + 1_540_000)[0] is True
+
+
 def test_a_false_start_spends_an_attempt_and_reopens_the_session_for_retry():
     """`note_started` marked the session fired; without clearing `fired_for` a machine still in
     Therapy could never earn a retry — and the attempt count plus backoff are what bound the churn."""
