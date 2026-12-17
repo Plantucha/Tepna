@@ -103238,6 +103238,252 @@
       );
     });
 
+    /* EDGE-SETTLE-FLOOR item 5 — A METRIC DOES NOT READ THE SETTLING EDGE.
+     Each leg builds one clean recording per sensor and a twin with an artefact in the edge. The
+     artefact fills the sensor's OWN start floor to its last second, because one fixed length cannot
+     test three floors: 200 s runs past the 140 s ECG floor and the 60 s ring floor. The control plants
+     the same artefact past the floor, where the metrics MUST move — without it, a metric block that
+     reads nothing at all would pass. */
+    group(
+      'EDGE-SETTLE · no metric reads the settling edge, and the time base does not move',
+      'ecgdex-dsp.js, ppgdex-dsp.js and oxydex-dsp.js cut the edge floors of kernel-constants.js before they compute',
+      function (T) {
+        var E = env.ECGDSP || env.ECGDex,
+          P = env.PPGDSP,
+          PX = env.PpgDex,
+          O = env.OxyDex,
+          K = env.DexKernel && env.DexKernel.EDGE_SETTLE;
+        if (!(E && E.analyzeSettled && P && P.settleRecord && PX && PX.compute && O && O.compute && K)) {
+          T.skip('the three nodes and the floor table are reachable', 'this group reads the settle road of all three nodes');
+          return;
+        }
+        var T0 = Date.UTC(2026, 5, 17, 1, 0, 0);
+        var iso = function (ms) {
+          return new Date(Math.round(ms)).toISOString().replace('Z', '').slice(0, 23);
+        };
+        var wob = function (s) {
+          return 0.04 * Math.sin(2 * Math.PI * 0.1 * s) + 0.02 * Math.sin(2 * Math.PI * 0.25 * s);
+        };
+        /* The paths whose values differ between two blocks. An empty list is the pass, and the control
+         leg shows the same reader returning a non-empty one. */
+        var diff = function (a, b, at, out) {
+          if (a === b || (Number.isNaN(a) && Number.isNaN(b))) return out;
+          if (a && b && typeof a === 'object' && typeof b === 'object') {
+            Object.keys(Object.assign({}, a, b)).forEach(function (k) {
+              diff(a[k], b[k], at + '.' + k, out);
+            });
+          } else out.push(at);
+          return out;
+        };
+        /* `contentId` and `inputHash` name the input file, so they differ whenever the file does. */
+        var paths = function (a, b, keys) {
+          var out = [];
+          keys.forEach(function (k) {
+            diff(a[k], b[k], k, out);
+          });
+          return out.filter(function (p) {
+            return !/\.(contentId|inputHash)$/.test(p);
+          });
+        };
+
+        /* ── ECG ─────────────────────────────────────────────────────────────────────────────────── */
+        var FS = 130,
+          EN = FS * 1500;
+        var ecgText = function (from, to) {
+          var rows = ['Phone timestamp;sensor timestamp [ns];ecg [uV]'],
+            step = Math.round(1e9 / FS),
+            next = 0.5,
+            rAt = {};
+          while (next < 1500) {
+            rAt[Math.round(next * FS)] = 1;
+            next += 0.95 + wob(next);
+          }
+          for (var i = 0; i < EN; i++) {
+            var v = 20 * Math.sin((2 * Math.PI * i) / 37),
+              s = i / FS;
+            if (rAt[i]) v += 900;
+            else if (rAt[i - 1]) v -= 300;
+            else if (rAt[i - 2]) v += 120;
+            if (s >= from && s < to) v = 1500 * Math.sin(i * i * 0.013) + (i % 53 === 0 ? 2500 : 0);
+            rows.push(iso(T0 + (i * 1000) / FS) + ';' + i * step + ';' + v.toFixed(1));
+          }
+          return rows.join('\n') + '\n';
+        };
+        var ecgRun = function (from, to, prep) {
+          var rec = E.parseECG(ecgText(from, to));
+          if (prep) prep(rec);
+          return E.compute(rec, { rich: true });
+        };
+        var eClean = ecgRun(-1, -1),
+          eEdge = ecgRun(0, K.ecg.startSec - 1),
+          ePast = ecgRun(K.ecg.startSec + 60, K.ecg.startSec + 120),
+          eKeys = ['hrv', 'apnea', 'sleep', 'hrvStability', 'timeseries', 'measurement', 'ganglior_events'];
+        T.eq('ECG · an artefact that fills the start floor moves no metric', paths(eClean, eEdge, eKeys).join(' '), '');
+        T.ok('ECG · CONTROL · the same artefact past the floor moves the metrics', paths(eClean, ePast, eKeys).length > 20, paths(eClean, ePast, eKeys).length + ' paths');
+        T.eq(
+          'ECG · the export names the computed span and the floor',
+          JSON.stringify([eClean.recording.computeStartMs - T0, eClean.recording.computeEndMs - T0, eClean.recording.edgeSettle]),
+          JSON.stringify([K.ecg.startSec * 1000, (1500 - K.ecg.endSec) * 1000, { applied: true, reason: null, sensor: 'polar-h10', startFloorSec: 140, endFloorSec: 210 }])
+        );
+        T.eq('ECG · the export keeps the recorded span', Math.round(eClean.recording.durSec), 1500);
+        /* A seam the box recorded inside the start floor and one inside the end floor. Both stand on the
+         record's axis, so both are placed. Neither stands inside a scored window, so neither refuses one. */
+        var seamAt = function (sec) {
+          return ecgRun(-1, -1, function (rec) {
+            rec.recordedSeams = [{ tMs: T0 + sec * 1000 }];
+            rec.seamsSidecar = { rows: 1, examined: EN, dataRows: 1 };
+          });
+        };
+        var sStart = seamAt(30),
+          sEnd = seamAt(1400),
+          sMid = seamAt(700);
+        T.eq('ECG · a recorded seam inside the start floor moves no metric', paths(eClean, sStart, ['hrv', 'timeseries']).join(' '), '');
+        T.eq('ECG · a recorded seam inside the end floor moves no metric', paths(eClean, sEnd, ['hrv', 'timeseries']).join(' '), '');
+        T.ok('ECG · CONTROL · a recorded seam inside the scored span refuses its window', paths(eClean, sMid, ['hrv', 'timeseries']).length > 0);
+
+        /* The beat axis is the record's, not the cut's. The whole-record road and the settled road see the
+         same beats, so every settled epoch beat stands at a second the whole road also reports. */
+        var recW = E.parseECG(ecgText(-1, -1)),
+          rW = E.analyze(recW),
+          rS = E.analyzeSettled(E.parseECG(ecgText(-1, -1)));
+        var off = rS.refIdx.map(function (v) {
+          var best = Infinity;
+          rW.refIdx.forEach(function (w) {
+            if (Math.abs(w - v) < Math.abs(best)) best = w - v;
+          });
+          return best;
+        });
+        /* The first beat can sit under the band-pass edge, as it does at the start of any file. */
+        var far = Array.from(off).filter(function (d, i) {
+          return i > 0 && Math.abs(d) > 1;
+        }).length;
+        T.ok('ECG · every settled beat after the first stands within one sample of the whole record', off.length > 1000 && far === 0, far + ' of ' + off.length + ' beats');
+        T.ok('ECG · the first settled beat stands after the start floor', rS.refIdx[0] / FS >= 140 && rS.refIdx[0] / FS < 142, String(rS.refIdx[0] / FS));
+        var eShort = E.compute(
+          E.parseECG(
+            ecgText(-1, -1)
+              .split('\n')
+              .slice(0, 1 + FS * 600)
+              .join('\n')
+          ),
+          { rich: true }
+        );
+        T.eq(
+          'ECG · a recording shorter than the floors plus one window keeps its whole span and says why',
+          JSON.stringify([eShort.recording.edgeSettle.applied, eShort.recording.edgeSettle.reason, eShort.recording.computeStartMs - T0]),
+          JSON.stringify([false, 'recording-shorter-than-floors', 0])
+        );
+
+        /* ── PPG ─────────────────────────────────────────────────────────────────────────────────── */
+        var PF = 55,
+          PN = PF * 1500;
+        var ppgText = function (from, to) {
+          var rows = ['Phone timestamp;sensor timestamp [ns];channel 0;channel 1;channel 2;ambient'],
+            ph = 0;
+          for (var i = 0; i < PN; i++) {
+            var s = i / PF;
+            ph += (2 * Math.PI) / PF / (0.95 + wob(s));
+            var v = 20000 + 3000 * Math.sin(ph) + 800 * Math.sin(2 * ph + 0.6);
+            if (s >= from && s < to) v = 20000 + 9000 * Math.sin(i * i * 0.017);
+            v = Math.round(v);
+            rows.push(iso(T0 + s * 1000) + ';' + Math.round(s * 1e9) + ';' + v + ';' + (v + 50 + (i % 3)) + ';' + (v - 50 - (i % 2)) + ';400');
+          }
+          return rows.join('\n');
+        };
+        var ppgRun = function (from, to) {
+          return PX.compute({ text: ppgText(from, to), fname: 'Polar_VeritySense_TEST_20260617010000_PPG.txt' }, { rich: true });
+        };
+        var pClean = ppgRun(-1, -1),
+          pEdge = ppgRun(0, 200),
+          pPast = ppgRun(K.ppg.startSec + 60, K.ppg.startSec + 160),
+          pKeys = ['hrv', 'apnea', 'timeseries', 'measurement', 'validation', 'ganglior_events'];
+        T.eq('PPG · a 200 s artefact at the start moves no metric', paths(pClean, pEdge, pKeys).join(' '), '');
+        T.ok('PPG · CONTROL · an artefact past the floor moves the metrics', paths(pClean, pPast, pKeys).length > 20, paths(pClean, pPast, pKeys).length + ' paths');
+        T.eq(
+          'PPG · the export names the computed span and the floor',
+          JSON.stringify([pClean.recording.computeStartMs - T0, pClean.recording.edgeSettle]),
+          JSON.stringify([K.ppg.startSec * 1000, { applied: true, reason: null, sensor: 'polar-verity-sense', startFloorSec: 270, endFloorSec: 260 }])
+        );
+        T.eq('PPG · the export keeps the recorded span', Math.round(pClean.recording.durSec), 1500);
+        var pRec = P.parsePPG(ppgText(-1, -1)),
+          pCut = P.settleRecord(pRec);
+        T.ok('PPG · a kept sample keeps its own second', pCut.n < pRec.n && pCut.relSec[0] >= 270 && pCut.relSec[0] < 270.1, String(pCut.relSec[0]));
+        var seamIdx = function (sec) {
+          return P.placeRecordedPpgSeams([{ tMs: T0 + sec * 1000 }], pCut.t0Ms, pCut.relSec, pCut.n, pCut.settleEdgeMs);
+        };
+        T.eq(
+          'PPG · a recorded seam inside either floor is placed and indexes no scored sample',
+          JSON.stringify([seamIdx(30), seamIdx(1400)]),
+          JSON.stringify([
+            { seamIdx: [], placed: 1, unplaced: 0 },
+            { seamIdx: [], placed: 1, unplaced: 0 }
+          ])
+        );
+        T.eq('PPG · CONTROL · a seam inside the scored span is indexed, and one past the file is unplaced', JSON.stringify([seamIdx(700).seamIdx.length, seamIdx(1600).unplaced]), '[1,1]');
+        var band = P.parsePPG(ppgText(-1, -1));
+        band.footHiHz = 3;
+        band = P.settleRecord(band);
+        T.eq(
+          'PPG · the forehead band has no measured floor, so it keeps every sample',
+          JSON.stringify([band.n, band.settle.applied, band.settle.reason]),
+          JSON.stringify([pRec.n, false, 'sensor-floor-not-measured'])
+        );
+
+        /* ── SpO2 ────────────────────────────────────────────────────────────────────────────────── */
+        var pad = function (x) {
+          return ('0' + x).slice(-2);
+        };
+        var oxyText = function (from, to) {
+          var rows = ['Time,Oxygen Level,Pulse Rate,Motion'];
+          for (var s = 0; s < 2400; s++) {
+            var d = new Date(T0 + s * 1000),
+              c = s % 300,
+              v = c >= 200 && c < 230 ? 90 : 96 + (s % 7 === 0 ? 1 : 0),
+              h = 60 + Math.round(4 * Math.sin(s / 20));
+            if (s >= from && s < to) {
+              v = 76 + (s % 5);
+              h = 110 + (s % 9);
+            }
+            rows.push(
+              pad(d.getUTCHours()) +
+                ':' +
+                pad(d.getUTCMinutes()) +
+                ':' +
+                pad(d.getUTCSeconds()) +
+                ' ' +
+                pad(d.getUTCDate()) +
+                '/' +
+                pad(d.getUTCMonth() + 1) +
+                '/' +
+                d.getUTCFullYear() +
+                ',' +
+                v +
+                ',' +
+                h +
+                ',0'
+            );
+          }
+          return rows.join('\n');
+        };
+        var oxyRun = function (from, to) {
+          return O.compute({ text: oxyText(from, to), filename: 'o2ring_edge_settle.csv' }, { rich: true });
+        };
+        var oClean = oxyRun(-1, -1),
+          oEdge = oxyRun(0, K.oxy.startSec - 1),
+          oPast = oxyRun(K.oxy.startSec + 60, K.oxy.startSec + 120),
+          oKeys = Object.keys(oClean).filter(function (k) {
+            return k !== 'schema' && k !== 'timeseries';
+          });
+        T.eq('SpO2 · an artefact that fills the start floor moves no metric', paths(oClean, oEdge, oKeys).join(' '), '');
+        T.ok('SpO2 · CONTROL · the same artefact past the floor moves the metrics', paths(oClean, oPast, oKeys).length > 20, paths(oClean, oPast, oKeys).length + ' paths');
+        T.eq(
+          'SpO2 · the export names the computed span and the floor',
+          JSON.stringify([oClean.recording.computeStartMs - T0, oClean.recording.computeEndMs - T0, oClean.recording.edgeSettle]),
+          JSON.stringify([60000, 2349000, { applied: true, reason: null, sensor: 'o2ring', startFloorSec: 60, endFloorSec: 50 }])
+        );
+        T.eq('SpO2 · the export keeps the recorded span', oClean.recording.durationMin, 40);
+      }
+    );
     /* SIGNAL-QUALITY-TABLE unit 2 — THE ARMS UNIT 1 CANNOT REACH.
        Unit 1 reads the one committed recording. It is 60 s long and carries no sidecar, so its epoch
        population is a single window, its before-and-after pair is two named absences, its drift strip
@@ -103309,10 +103555,10 @@
           var ex = E.compute(rec, { rich: true });
           return (ex && ex.signalQuality) || { channels: {}, sidecars: [] };
         };
-        // A seam THIS NODE detected, at sample 1300 (10 s in, window 0) — the second author of a
+        // A seam THIS NODE detected, at sample 26000 (200 s in, window 0, after the settle floor) — the second author of a
         // `clock-seam` refusal, and the whole reason `before` is a second pass and not a subtraction.
         var nodeSeam = function (rec) {
-          rec.clockResyncs = [{ idx: 1300 }];
+          rec.clockResyncs = [{ idx: 26000 }];
         };
         var epOf = function (t) {
           return ((t.channels || {}).ecg || {}).epochs || {};
@@ -119156,13 +119402,15 @@
         // slice(600,1200) = 600×78 ⇒ mean 78.00, and its right edge is EXACTLY n=1200. Dropping it
         // (mutation `< n`) leaves slice(540,1140) = 60×98 + 540×78 = 48000 ⇒ mean 80.00 as the deepest.
         // So clean worst-10-min = 78; the buggy scan reports 80.
+        // The settle floor cuts 60 s and 50 s from the edges (EDGE-SETTLE-FLOOR item 2), so 60 rows at
+        // 98 % come before the 1200 and 50 rows at 98 % come after. The settled span is the 1200 rows.
         var bl = ['Time,Oxygen Level,Pulse Rate,Motion'];
         var bt0 = Date.UTC(2026, 5, 15, 22, 0, 0); // 15 Jun 2026 22:00 (day 15 > 12)
-        for (var bs = 0; bs < 1200; bs++) {
+        for (var bs = -60; bs < 1250; bs++) {
           var bd = new Date(bt0 + bs * 1000);
           var bts = p2b(bd.getUTCHours()) + ':' + p2b(bd.getUTCMinutes()) + ':' + p2b(bd.getUTCSeconds());
           var bdate = p2b(bd.getUTCDate()) + '/' + p2b(bd.getUTCMonth() + 1) + '/' + bd.getUTCFullYear();
-          bl.push(bts + ' ' + bdate + ',' + (bs < 600 ? 98 : 78) + ',60,0');
+          bl.push(bts + ' ' + bdate + ',' + (bs < 600 || bs >= 1200 ? 98 : 78) + ',60,0');
         }
         var br = OD.compute({ text: bl.join('\n'), filename: 'o2ring_worst10_boundary.csv' });
         var bn = br && br.nights && br.nights[0];
@@ -124691,6 +124939,8 @@
             n++;
           }
           var i, v;
+          // The settle floor cuts the first 60 s, so the ramp opens after it. A varying lead-in is not a frozen run.
+          for (i = 0; i < 60; i++) push(81 + (i % 2), 55);
           for (v = 81; v <= 95; v++) push(v, 55); // opening perfusion ramp 81→95 (not frozen → trimSensorWarmup leaves it)
           for (i = 0; i < 1200; i++) push(96 + (i % 3), 52 + (i % 5)); // real signal ~96–98%, never critical
           return L.join('\n');
@@ -146414,8 +146664,11 @@
       );
       T.eq('code identity is the supplied bundle identity', JSON.stringify(m.odi4.code), JSON.stringify(CODE));
       T.ok(
-        'window spans t0Ms → last stamped row (positive, finite)',
-        m.odi4.window.startTMs === el.t0Ms && m.odi4.window.endTMs > m.odi4.window.startTMs && isFinite(m.odi4.window.endTMs),
+        'window opens at the settled start, 60 s after t0Ms (positive, finite)',
+        m.odi4.window.startTMs === el.t0Ms + env.DexKernel.EDGE_SETTLE.oxy.startSec * 1000 &&
+          m.odi4.window.startTMs === res.recording.computeStartMs &&
+          m.odi4.window.endTMs > m.odi4.window.startTMs &&
+          isFinite(m.odi4.window.endTMs),
         m.odi4.window.startTMs + '→' + m.odi4.window.endTMs
       );
       T.ok('window.spreadMs null WITH a reason (single device clock)', m.odi4.window.spreadMs === null && typeof m.odi4.window.spreadReason === 'string', m.odi4.window.spreadReason);
@@ -165664,7 +165917,7 @@
           var _step = Number(_col(_body[1])[2]) - Number(_col(_body[0])[2]);
           var _segMs = Number(_col(_body[_body.length - 1])[2]) + _step;
           var _out = [_hdr];
-          for (var _r = 0; _r < 92; _r++) {
+          for (var _r = 0; _r < 98; _r++) {
             var _off = _r * _segMs;
             for (var _i = 0; _i < _body.length; _i++) {
               var _c = _col(_body[_i]);

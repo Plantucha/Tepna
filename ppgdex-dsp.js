@@ -1223,7 +1223,9 @@
      billion comparisons. The shared cursor assumes the axis is non-decreasing, which `parsePPG`
      guarantees (its gap branch advances by the host's observed gap precisely to keep it monotone); a
      non-monotone axis would place a seam LATE, never on the wrong side of the recording. */
-  function placeRecordedPpgSeams(recordedSeams, t0Ms, relSec, n) {
+  /* `edgeMs` is present on a record the edge-settle floor cut. A stamp the record holds outside the
+     cut is LOCATED, so it counts as placed, and it contributes no index: no scored beat spans it. */
+  function placeRecordedPpgSeams(recordedSeams, t0Ms, relSec, n, edgeMs) {
     const out = { seamIdx: /** @type {number[]} */ ([]), placed: 0, unplaced: 0 };
     if (!Array.isArray(recordedSeams) || !recordedSeams.length) return out;
     const N = n > 0 && relSec && relSec.length ? Math.min(n, relSec.length) : 0;
@@ -1232,6 +1234,10 @@
       const tMs = recordedSeams[i] && recordedSeams[i].tMs;
       if (t0Ms == null || !isFinite(t0Ms) || tMs == null || !isFinite(tMs) || !(N > 0)) {
         out.unplaced++;
+        continue;
+      }
+      if (edgeMs && (tMs <= edgeMs.fromMs || (tMs > edgeMs.toMs && tMs <= edgeMs.endMs))) {
+        out.placed++;
         continue;
       }
       stamps.push(tMs);
@@ -7516,6 +7522,81 @@
   // ════════════════════════════════════════════════════════════════════════
   //  MAIN PIPELINE
   // ════════════════════════════════════════════════════════════════════════
+  /* ── THE EDGE-SETTLE FLOOR (EDGE-SETTLE-FLOOR-2026-10-18, items 2 and 3) ─────────────────────────
+     The LED autogain steps while the strap settles, so a metric reads `t0 + start floor` to
+     `end − end floor`. This cuts the parsed record BEFORE channel detection, so an artefact inside the
+     floor reaches no filter, no channel rank and no template.
+
+     `relSec` keeps its values: it holds each sample's own seconds from `t0Ms`, so every beat time
+     stays on the file's clock and a consumer still rebuilds a beat as `startEpochMs + tSec`.
+
+     The floor was measured on the Verity Sense alone. A finger pleth and a forehead band are other
+     sensors, so they keep the whole record under their own named reason. The band parses as a
+     multi-LED wrist file, so its own foot band (`footHiHz`, set per device before this call) names it.
+
+     Returns the SAME record, marked, when no floor applies, and a cut copy when one does. */
+  /** @param {any} rec @returns {any} */
+  function settleRecord(rec) {
+    const ES = typeof DexKernel !== 'undefined' && DexKernel.EDGE_SETTLE ? DexKernel.EDGE_SETTLE : null;
+    if (!ES || !rec || rec.settle || !rec.relSec || !(rec.n > 1)) return rec;
+    const F = ES.ppg,
+      first = rec.relSec[0],
+      endSec = rec.relSec[rec.n - 1],
+      from = first + F.startSec,
+      to = endSec - F.endSec;
+    const plan = { applied: false, reason: /** @type {string|null} */ (null), sensor: F.sensor, startFloorSec: F.startSec, endFloorSec: F.endSec, startSec: first, endSec, recordedDurSec: rec.durSec };
+    if (rec.site === 'finger' || rec.footHiHz > 0) plan.reason = 'sensor-floor-not-measured';
+    else if (!(to - from >= ES.MIN_SPAN_SEC)) plan.reason = 'recording-shorter-than-floors';
+    if (plan.reason) {
+      rec.settle = plan;
+      return rec;
+    }
+    let a = 0,
+      b = rec.n;
+    while (a < rec.n && rec.relSec[a] < from) a++;
+    while (b > a && rec.relSec[b - 1] > to) b--;
+    const cut = (x) => (x && x.length === rec.n ? (x.subarray ? x.subarray(a, b) : x.slice(a, b)) : x);
+    plan.applied = true;
+    plan.startSec = from;
+    plan.endSec = to;
+    return Object.assign({}, rec, {
+      ch: rec.ch.map(cut),
+      amb: cut(rec.amb),
+      relSec: cut(rec.relSec),
+      gap: cut(rec.gap),
+      n: b - a,
+      durSec: (b - a - 1) / rec.fs,
+      spans: Array.isArray(rec.spans)
+        ? rec.spans.map((set) =>
+            set && Array.isArray(set.spans)
+              ? Object.assign({}, set, {
+                  spans: set.spans.map((s) => Object.assign({}, s, { first: Math.max(s.first, a) - a, n: Math.min(s.first + s.n, b) - Math.max(s.first, a) })).filter((s) => s.n > 0)
+                })
+              : set
+          )
+        : rec.spans,
+      clockResyncs: Array.isArray(rec.clockResyncs) ? rec.clockResyncs.filter((c) => c && c.idx > a && c.idx < b).map((c) => Object.assign({}, c, { idx: c.idx - a })) : rec.clockResyncs,
+      _preChannels: undefined,
+      settleEdgeMs: rec.t0Ms != null ? { fromMs: rec.t0Ms + rec.relSec[a] * 1000, toMs: rec.t0Ms + rec.relSec[b - 1] * 1000, endMs: rec.t0Ms + endSec * 1000 } : null,
+      settle: plan,
+      settleWhole: rec
+    });
+  }
+
+  /** @param {any} r @returns {any} */
+  function settleExportKeys(r) {
+    const p = r && r.settle;
+    if (!p) return {};
+    const at = (sec) => (r.t0Ms != null ? Math.round(r.t0Ms + sec * 1000) : null);
+    return {
+      computeStartMs: at(p.startSec),
+      computeEndMs: at(p.endSec),
+      edgeSettle: { applied: p.applied, reason: p.reason, sensor: p.sensor, startFloorSec: p.startFloorSec, endFloorSec: p.endFloorSec }
+    };
+  }
+  /* The RECORDED span, which the floor does not shorten (§4.3). */
+  const _recordedDurSec = (r) => (r.settle && r.settle.applied ? r.settle.recordedDurSec : r.durSec);
+
   function analyze(rec, progress) {
     const P = progress || function () {};
     P(45, 'Ranking optical channels…');
@@ -7870,9 +7951,9 @@
        computed across a discontinuity and report nothing wrong, which is the §∅ failure the whole
        seam channel exists to prevent. Row
        2026-11-05-four-clock-carrying-nodes-still-read-no-seam-sidecar, PpgDex leg. */
-    const _rsPlaced = placeRecordedPpgSeams(rec.recordedSeams, rec.t0Ms, rec.relSec, rec.n);
+    const _rsPlaced = placeRecordedPpgSeams(rec.recordedSeams, rec.t0Ms, rec.relSec, rec.n, rec.settleEdgeMs);
     const _seamState = _ppgSeamState(rec, _rsPlaced.placed, _rsPlaced.unplaced);
-    const _clockSeam = !!(rec.clockResyncs && rec.clockResyncs.length) || _rsPlaced.placed > 0;
+    const _clockSeam = !!(rec.clockResyncs && rec.clockResyncs.length) || _rsPlaced.seamIdx.length > 0;
     /* PPGV — the per-beat amplitude of the beats the node already accepts: the consensus spine after
        the gap and the pulse-less drops above, on the reference band-passed waveform. NOT the window
        `amp` of `channelSNR` and NOT the perfusion index. The quality gate is the one the PPI clean
@@ -8891,7 +8972,9 @@
       durSec: rec.durSec,
       // The SEGMENTS inside that span (INTEGRATOR-GAP-AWARE-OVERLAP part 2) — a property of the
       // recording, not of the analysis, so analyze carries it rather than re-deriving it downstream.
-      coverage: ppgCoverage(rec),
+      /* Facts about the file come from the whole record; the computed span states itself in `settle`. */
+      settle: rec.settle || null,
+      coverage: ppgCoverage(rec.settleWhole || rec),
       durMin: r1(durMin),
       tier,
       tierMsg,
@@ -9118,7 +9201,7 @@
          DISCONTINUITY refuses, reduced coverage annotates. `clockResyncs` rides beside it so the
          refusal can name the seam(s). */
       clockSeam: _clockSeam,
-      clockResyncs: rec.clockResyncs || null,
+      clockResyncs: (rec.settleWhole || rec).clockResyncs || null,
       /* THE SEAM CHANNEL'S OWN STATE, carried whether or not a sidecar arrived — the export publishes
          it unconditionally, because an export silent about the channel reads as a night with no seams
          (owner ruling 2026-11-05). `recordedSeamSamples` are the sample indices the box's rows landed
@@ -9611,6 +9694,7 @@
   }
 
   global.PPGDSP = {
+    settleRecord,
     parsePPG,
     /* ∅ Exported so the surge-confidence refusal is pinnable without a synthetic overnight run: its
        one caller cannot produce an absent amplitude. Additive; nothing else consumes it. */
@@ -10419,6 +10503,7 @@
         source: 'ppg',
         contentId: _contentId,
         startEpochMs: r.t0Ms != null ? r.t0Ms : null,
+        ...settleExportKeys(r),
         /* NODE-EXPORT-DURATION-SEMANTICS §3 — where the recording ENDS on the clock, beside how much
            signal it holds. `integrator-dsp normalizeFile` already prefers `endEpochMs` over every
            duration key, so this is additive: a node that gains it is honoured immediately, a node that
@@ -10438,7 +10523,7 @@
         // neither), so its window depended entirely on having events to bound it.
         // `durSec` is the key the adapter already honors generically (DEEP-AUDIT-II §7.6) — additive
         // and back-compat, exactly as it was for ECGDex.
-        durSec: r.durSec != null && isFinite(r.durSec) ? r.durSec : null,
+        durSec: _recordedDurSec(r) != null && isFinite(_recordedDurSec(r)) ? _recordedDurSec(r) : null,
         sessions: 1,
         events: events.length,
         /* The instrument, on the SAME evidence the site rides on: the optical layout the DSP read,
@@ -11457,7 +11542,7 @@
     }
     if (_sourceTag(opts.source)) rec.source = opts.source;
     if (opts.fname && !rec.fname) rec.fname = opts.fname;
-    return analyze(rec, null);
+    return analyze(settleRecord(rec), null);
   }
 
   /* `compute()` IS the node-export road, and nothing else. The session it builds is now reachable on
@@ -11559,9 +11644,10 @@
         siteSource: _siteFields.siteSource,
         siteReason: _siteFields.siteReason,
         sampleRateHz: r.fs,
-        durationSec: Math.round(r.durSec),
+        durationSec: Math.round(_recordedDurSec(r)),
         durationMin: r.durMin,
         startEpochMs: r.t0Ms,
+        ...settleExportKeys(r),
         offsetMin: r.offsetMin,
         beats: r.nPulses,
         channel: r.channel,

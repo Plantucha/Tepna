@@ -132,7 +132,7 @@ function recompute(ctx, csvPath, name) {
   return JSON.parse(
     vm.runInContext(
       `(function(){ const B=window.OxyDex._bare;
-         const nt=B.processNight(B.parseCSV(__csv,{name:__name}), __name);
+         const nt=B.processNight(B.parseCSV(__csv,{name:__name}), __name, { settle: true });
          return JSON.stringify({hrv:nt.hrv||null, odi4:nt.odi4||null, stats:nt.stats||null, hypoxicBurden:nt.hb==null?null:nt.hb});
        })()`,
       ctx
