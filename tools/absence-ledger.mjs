@@ -1719,6 +1719,11 @@ export const SEEDS = [
     state: 'accepted-with-reason',
     reason:
       'The fallback disc STAYS, for the reason the ecgdex-registry.js:507 row gives (owner, 2026-08-16). Measured 2026-12-17 by Magpie: no label fell through. A group in tests/dex-tests.js harvests the population on every run and reds on the next fallthrough.'
+  },
+  {
+    at: 'nsrr-adapter.js:341',
+    state: 'fixed',
+    note: "A scored block with no readable duration took 30 s, so a file that wrote none published a sleep time of 30 s a block and an AHI over it. One sleep block of unknown length now refuses the sleep time, the AHI and the REM share, with the reason `stage-duration-absent`. Plant: tests/dex-tests.js group 'NSRR PSG ingest adapter — known-answer (TEST-COVERAGE-FOLLOWUPS §2)'"
   }
 ];
 
