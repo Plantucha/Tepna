@@ -200,6 +200,13 @@
       "anchored": null,
       "note": "`sessionStamp` returns `{ day, hhmmss }` as STRINGS and is exported for gating which nights a paper may see. No instant."
     },
+    "clock-agreement-night.js": {
+      "reads": [
+        "accept-test"
+      ],
+      "anchored": null,
+      "note": "The stamp says only that a file is the host clock log. Each instant comes from the rows inside the file."
+    },
     "sensor-trio-night.js": {
       "reads": [
         "identifier",

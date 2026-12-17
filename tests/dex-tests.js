@@ -35070,6 +35070,203 @@
        only `refusals.push` in the file is the one inside it. Verified by mutation, not assumed —
        deleting the `!nightSaidSomething` block reds assertion 2; re-introducing a bare
        `refusals.push` at any exit reds assertion 1. */
+    /* ════ THE CLOCK PAGE — one night's device clocks against the host, EXECUTED on planted nights ════════
+       `clock-agreement-night.js` feeds the monitor's Clocks column. Each night below is built from a known
+       rate, a known step and a known gap, as the two files the capture host writes, so every assertion holds
+       a planted answer and never a number the page gave earlier. */
+    group('Clock agreement — a planted rate, step, reset and host gap come back as planted', 'clock · hostAxis · analysis · known-answer · §∅', function (T) {
+      var src = (env.sources || {})['clock-agreement-night.js'];
+      if (src == null) {
+        T.ok('clock-agreement-night.js is wired into this lane', false, 'absent from env.sources, so nothing here would run');
+        return;
+      }
+      var els = {};
+      var doc = {
+        getElementById: function (id) {
+          // the page boots from its file input; this stub has none, so only the calls below run it
+          if (id === 'fileInput') return null;
+          return els[id] || (els[id] = { innerHTML: '', textContent: '', hidden: false, clientWidth: 360 });
+        }
+      };
+      var realm = {
+        DexClock: env.DexClock,
+        MetricRegistry: {
+          badge: function (tier) {
+            return '<i class="ev">' + tier + '</i>';
+          }
+        }
+      };
+      new Function('self', 'document', 'module', src)(realm, doc, undefined);
+      var C = realm.ClockAgreementNight;
+      var MIN = 60000,
+        T0 = Date.UTC(2026, 0, 10, 22, 0, 0);
+      function iso(t) {
+        return new Date(t).toISOString().slice(0, 23);
+      }
+      // one packet each 2 s. `ppm` is (host − device) per million, `at`/`by` is a step of that offset in ms.
+      function log(streams) {
+        var out = ['Phone timestamp;meas;last_sensor_ns'];
+        streams.forEach(function (s) {
+          for (var i = 0; i * 2000 < s.min * MIN; i++) {
+            var rel = i * 2000;
+            if (s.holeAt != null && rel >= s.holeAt * MIN && rel < s.holeAt * MIN + s.hole) continue;
+            var jitter = ((i * 37) % 11) - 5;
+            var off = rel * (s.ppm / 1e6) + (s.at != null && rel >= s.at * MIN ? s.by : 0) + jitter;
+            var dev = rel - off;
+            if (s.resetAt != null && rel >= s.resetAt * MIN) dev -= s.resetAt * MIN;
+            out.push(iso(T0 + rel) + ';' + s.meas + ';' + Math.round((dev + 1e6) * 1e6));
+          }
+        });
+        return out.join('\n') + '\n';
+      }
+      function dev(name, streams) {
+        return C.streamsOf(C.classify(name), C.parseArrival(log(streams)));
+      }
+      var H10 = 'Polar_H10_SN01_20260110220000_PMDARRIVAL.csv',
+        VER = 'Polar_VeritySense_SN02_20260110220000_PMDARRIVAL.csv',
+        RING = 'Wellue_O2Ring-S_SN03_20260110220000_PMDARRIVAL.csv';
+
+      // ── which files ──
+      T.eq('a packet log names its device, and the serial is not in the answer', JSON.stringify(C.classify('x/' + H10)), '{"role":"arrival","dev":"h10","name":"H10"}');
+      T.eq('the host clock log', C.classify('Tepna_20260110160000_CLOCK.csv').role, 'host');
+      T.eq('a signal file is neither', C.classify('Polar_H10_SN01_20260110220000_ECG.txt'), null);
+
+      // ── a quiet night ──
+      var quiet = C.analyse(
+        dev(H10, [
+          { meas: 'ECG', ppm: -20, min: 180 },
+          { meas: 'ACC', ppm: -20, min: 180 }
+        ]).concat(dev(VER, [{ meas: 'PPG', ppm: 30, min: 180 }])),
+        []
+      );
+      T.eq('CONTROL · a steady night has no step', quiet.steps.length, 0);
+      var ecg = quiet.streams.filter(function (s) {
+        return s.meas === 'ECG';
+      })[0];
+      T.ok('the planted −20 ppm comes back', Math.abs(ecg.ppm + 20) < 2, String(ecg.ppm));
+      T.eq('one pair for two devices', quiet.pairs.length, 1);
+      // 50 ppm between them over 180 min less the five-minute levels at each end: 175 min → 525 ms
+      T.ok('the pair moved by the difference of the two rates', Math.abs(Math.abs(quiet.pairs[0].changeMs) - 525) < 15, String(quiet.pairs[0].changeMs));
+      T.eq('the two streams of one device are the control, not a pair', quiet.controls.length, 1);
+      T.ok('and the control does not move', quiet.controls[0].rangeMs < 10, String(quiet.controls[0].rangeMs));
+      T.eq('no host log is said, and no reading is claimed', JSON.stringify([quiet.host.reason, quiet.host.good]), '["no-host-clock-log",null]');
+
+      // ── whose step ──
+      var step = { at: 90, by: 900 };
+      function st(meas, ppm, extra) {
+        var o = { meas: meas, ppm: ppm, min: 180 };
+        for (var k in extra || {}) o[k] = extra[k];
+        return o;
+      }
+      var own = C.analyse(dev(H10, [st('ECG', -20, step), st('ACC', -20, step)]).concat(dev(VER, [st('PPG', 30)])), []);
+      T.eq('a step in every stream of one device is one line', own.steps.length, 1);
+      T.eq('… and it is that device’s', own.steps[0].name + ' ' + own.steps[0].kind, 'H10 device');
+      T.ok('… with the planted size', Math.abs(own.steps[0].ms - 900) < 20, String(own.steps[0].ms));
+      T.ok('… at the planted minute', Math.abs(own.steps[0].tMs - (T0 + 90 * MIN)) <= 2 * MIN, iso(own.steps[0].tMs));
+      var stepped = own.streams.filter(function (s) {
+        return s.meas === 'ECG';
+      })[0];
+      T.ok('the step does not enter the rate', Math.abs(stepped.ppm + 20) < 4, String(stepped.ppm));
+      var both = C.analyse(dev(H10, [st('ECG', -20, step), st('ACC', -20, step)]).concat(dev(VER, [st('PPG', 30, step), st('ACC', 30, step)])), []);
+      T.eq(
+        'the same step in two devices is the host’s',
+        both.steps
+          .map(function (s) {
+            return s.kind;
+          })
+          .join(),
+        'host,host'
+      );
+      var late = C.analyse(dev(H10, [st('ECG', -20, step), st('ACC', -20)]), []);
+      T.eq(
+        'a step in one of two streams is late delivery',
+        late.steps
+          .map(function (s) {
+            return s.kind;
+          })
+          .join(),
+        'one-stream'
+      );
+      var alone = C.analyse(dev(VER, [st('PPG', 30, step)]), []);
+      T.eq('a device with one stream has no second witness', alone.steps[0].kind, 'single-stream');
+      var hole = { at: 90, by: 900, holeAt: 90, hole: 20000 };
+      var again = C.analyse(dev(H10, [st('ECG', -20, hole), st('ACC', -20, hole)]), []);
+      T.eq(
+        'a step across a silence is a new connection',
+        again.steps
+          .map(function (s) {
+            return s.kind;
+          })
+          .join(),
+        'reconnect'
+      );
+      var small = C.analyse(dev(H10, [st('ECG', -20, { at: 90, by: C.STEP_MS / 2 })]), []);
+      T.eq('CONTROL · half the limit is not a step', small.steps.length, 0);
+
+      // ── a counter that starts again is two recordings, never a step of an hour ──
+      var re = dev(H10, [st('ECG', -20, { resetAt: 60 })]);
+      T.eq(
+        'a counter reset cuts the stream',
+        re
+          .map(function (s) {
+            return s.part + '/' + s.parts;
+          })
+          .join(),
+        '1/2,2/2'
+      );
+      T.eq('… and no step is claimed at the cut', C.analyse(re, []).steps.length, 0);
+
+      // ── §∅ · what is not a clock, and what was not measured ──
+      var drawn = ['Phone timestamp;meas;last_sensor_ns'];
+      for (var q = 0; q < 1800; q++) drawn.push(iso(T0 + q * 1000 + ((q * 37) % 11)) + ';PPG_FRAME;' + q * 1e9);
+      var ring = C.streamsOf(C.classify(RING), C.parseArrival(drawn.join('\n')));
+      T.ok('a counter that only counts is refused as a clock', !!ring[0].reason && ring[0].ppm === null, ring[0].reason);
+      T.eq('a night with no device clock says so', C.analyse(ring, []).reason, 'no-device-clock-in-these-files');
+      T.eq('a night with no packet log says so', C.analyse([], []).reason, 'no-packet-arrival-log');
+      var bare = C.parseArrival('Phone timestamp;meas;last_sensor_ns\n' + iso(T0) + ';OXYLIVE;\n');
+      T.eq('a packet with no device stamp is counted and not placed', JSON.stringify([bare.meas[0].rows, bare.meas[0].unstamped, bare.meas[0].segs.length]), '[1,1,0]');
+      T.eq('an empty file is not a wrong file', C.parseArrival('').reason, 'empty-file');
+      T.eq('a file of another kind is named', C.parseArrival('a;b\n1;2\n').reason, 'not-an-arrival-log');
+
+      // ── the host's own clock ──
+      var hl = ['Phone timestamp;trust;reason;capture_absorbed_sec'];
+      [0, 2, 4, 30, 32].forEach(function (m) {
+        hl.push(iso(T0 + m * MIN) + ';' + (m === 4 ? 'free-running' : 'disciplined') + ';why;' + (m > 4 ? '1.5' : '0.0'));
+      });
+      var h = C.hostSummary(C.parseHostClock(hl.join('\n')), T0, T0 + 33 * MIN);
+      T.eq('readings, trusted ones and the one that was not', JSON.stringify([h.n, h.good, h.bad.length, h.bad[0].trust]), '[5,4,1,"free-running"]');
+      T.eq(
+        '26 min with no reading is a gap of its own',
+        JSON.stringify(
+          h.unread.map(function (u) {
+            return (u.toMs - u.fromMs) / MIN;
+          })
+        ),
+        '[26]'
+      );
+      T.eq('what the capture took up', h.absorbedSec, 1.5);
+      T.eq('a log of another night is not this night’s answer', C.hostSummary(C.parseHostClock(hl.join('\n')), T0 + 600 * MIN, T0 + 700 * MIN).reason, 'no-row-in-this-night');
+
+      // ── the page ──
+      C.render(doc, own);
+      T.ok('the step table names the device and the minute', /23:(29|30|31)/.test(els.steps.innerHTML) && />H10</.test(els.steps.innerHTML), els.steps.innerHTML.slice(0, 300));
+      T.ok('the chart is as wide as its container', /viewBox="0 0 360 /.test(els.chart.innerHTML), els.chart.innerHTML.slice(0, 120));
+      T.ok(
+        'no serial reaches the page',
+        !/SN0\d/.test(
+          Object.keys(els)
+            .map(function (k) {
+              return els[k].innerHTML + els[k].textContent;
+            })
+            .join()
+        ),
+        'a file name leaked'
+      );
+      C.render(doc, quiet);
+      T.ok('a quiet night says what it looked for', /200 ms or more/.test(els.steps.innerHTML), els.steps.innerHTML);
+      C.render(doc, C.analyse([], []));
+      T.eq('a refusal hides the cards it has no answer for', JSON.stringify([els.cChart.hidden, els.cSteps.hidden, els.cPairs.hidden]), '[true,true,true]');
+    });
     /* ════ PAT CLASSIC VS FUSED — render() EXECUTED on a whole result (owner-ordered audit, 2026-09-28) ════════
        Every earlier assertion on this page extracted a function and ran it; none called `render`, which is how the
        hat rows read REFUSED on every night the hat solved (#3128 → #3180). This group drives the real module with a

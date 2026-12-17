@@ -173,6 +173,7 @@ def test_a_full_trio_night_fills_every_column_from_its_own_files(tmp_path):
         "night",
         "arrival",
         "sidecars",
+        "host_clock",
         "recordings",
         "recordings_unassigned",
         *ni.COLUMNS,
@@ -3343,3 +3344,49 @@ def test_every_companion_table_carries_one_glob_per_tree_of_the_edf_alternatives
     for node in ni.COMPANIONS:
         alts = [p for p in ni.NODES[node][0] if isinstance(p, tuple)]
         assert alts and len(ni.COMPANIONS[node]) == len(alts[0]), node
+
+
+def test_the_host_clock_logs_of_a_night_include_the_one_that_was_already_running(tmp_path):
+    """`Tepna_<stamp>_CLOCK.csv` carries the daemon's start. The night of the 19th begins at 18:00, and the
+    log that started at 15:30 runs into it. The two earlier ones ended before it, and the log of the evening
+    of the 20th belongs to the next night."""
+    root = str(tmp_path / "captures")
+    names = {
+        "2026-09-19": ("000005", "110000", "153000", "203000"),
+        "2026-09-20": ("000007", "061500", "190000"),
+    }
+    for day, stamps in names.items():
+        for hms in stamps:
+            _w(os.path.join(root, day, f"Tepna_{day.replace('-', '')}{hms}_CLOCK.csv"), "Phone timestamp;trust\n")
+    _w(os.path.join(root, "2026-09-19", "Tepna_CLOCK.csv"), "no stamp, so no time to place it\n")
+    _w(os.path.join(root, "2026-09-19", "Polar_H10_SN01_20260919220000_PMDARRIVAL.csv"), "Phone timestamp\n")
+    e = ni.night_entry(root, os.path.join(root, "2026-09-19"))
+    assert e["host_clock"] == [
+        "2026-09-19/Tepna_20260919153000_CLOCK.csv",
+        "2026-09-19/Tepna_20260919203000_CLOCK.csv",
+        "2026-09-20/Tepna_20260920000007_CLOCK.csv",
+        "2026-09-20/Tepna_20260920061500_CLOCK.csv",
+    ]
+    assert e["Clocks"] is True
+
+
+def test_a_host_clock_log_at_the_edge_of_the_band_is_this_nights_once(tmp_path):
+    """A log that starts at the band's first second is the one that covers it, and the last one before the band
+    still comes with it, because it can end at any time. One at the band's last second is the next night's."""
+    d = str(tmp_path / "n")
+    names = [f"Tepna_202609{x}_CLOCK.csv" for x in ("19170000", "19180000", "20180000")]
+    for nm in names:
+        _w(os.path.join(d, nm), "Phone timestamp;trust\n")
+    at = [ni.session_epoch(nm) for nm in names]
+    scope = {"ok": True, "dirs": [d], "band": (at[1], at[2])}
+    assert [os.path.basename(p) for p in ni._host_clock_files(d, scope)] == names[:2]
+
+
+def test_a_folder_that_names_no_band_gives_every_host_clock_log(tmp_path):
+    d = str(tmp_path / "spare")
+    for nm in ("Tepna_20260920010000_CLOCK.csv", "Tepna_20260919010000_CLOCK.csv"):
+        _w(os.path.join(d, nm), "Phone timestamp;trust\n")
+    assert [os.path.basename(p) for p in ni._host_clock_files(d, None)] == [
+        "Tepna_20260919010000_CLOCK.csv",
+        "Tepna_20260920010000_CLOCK.csv",
+    ]
