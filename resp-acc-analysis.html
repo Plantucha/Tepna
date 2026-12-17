@@ -15095,14 +15095,21 @@ const MotionDex = window.MotionDex;
     if (avail < nrec) nrec = avail; // truncated file — keep whole records only
     var dv = new DataView(bytes.buffer, bytes.byteOffset + nbytesHdr);
     var out = {};
+    var uncalibrated = [];
     for (var si = 0; si < ns; si++) {
       if (wanted && wanted.indexOf(labels[si]) < 0) continue;
+      /* §∅ — the header's digital and physical ranges ARE the calibration. `dmax - dmin || 1` read an
+         unreadable or zero-width range as one count, and published raw counts under a physical unit. */
+      if (!(isFinite(pmin[si]) && isFinite(pmax[si]) && isFinite(dmin[si]) && isFinite(dmax[si])) || dmax[si] === dmin[si] || pmax[si] === pmin[si]) {
+        uncalibrated.push(labels[si]);
+        continue;
+      }
       var n = nsamp[si],
         off = 0,
         k;
       for (k = 0; k < si; k++) off += nsamp[k];
       var arr = new Float64Array(nrec * n);
-      var span = dmax[si] - dmin[si] || 1;
+      var span = dmax[si] - dmin[si];
       var gain = (pmax[si] - pmin[si]) / span;
       for (var r = 0; r < nrec; r++) {
         var base = (r * recLen + off) * 2;
@@ -15110,7 +15117,7 @@ const MotionDex = window.MotionDex;
       }
       out[labels[si]] = { fs: n / recdur, data: arr, unit: units[si] };
     }
-    return { startMs: startMs, startMsReason: startMs == null ? 'edf-header-unreadable' : null, durSec: nrec * recdur, signals: out, labels: labels };
+    return { startMs: startMs, startMsReason: startMs == null ? 'edf-header-unreadable' : null, durSec: nrec * recdur, signals: out, labels: labels, uncalibrated: uncalibrated };
   }
 
   /* EDF+ annotation (TAL) parse — the `*_EVE.edf` scored-event list. A plain EDF reader
@@ -15572,6 +15579,13 @@ const MotionDex = window.MotionDex;
     return top;
   }
 
+  /* One value throughout? Asked of the VALUES: a weighted mean of equal numbers can land one ulp off
+     them, and a sum of squares of 1e-31 passes `> 0` and divides into a slope of 1e16. */
+  function allSame(v) {
+    for (var i = 1; i < v.length; i++) if (v[i] !== v[0]) return false;
+    return true;
+  }
+
   /* Weighted least-squares drift fit across nights. Validity is |recovered - predicted| < tol,
      NOT |r| > threshold — see the method note at the top of this file. */
   function fitDrift(nights, minR) {
@@ -15586,6 +15600,8 @@ const MotionDex = window.MotionDex;
       W.push(n.lock.r);
     }
     if (X.length < 3) return null;
+    // §∅ — every locked night on one day: no drift RATE is identifiable, so there is no drift model.
+    if (allSame(X)) return null;
     var x0 = 0,
       sw = 0,
       i2;
@@ -15603,7 +15619,7 @@ const MotionDex = window.MotionDex;
       sxy += W[i2] * dx * Y[i2];
       sy += W[i2] * Y[i2];
     }
-    var slope = sxx > 0 ? sxy / sxx : 0,
+    var slope = sxy / sxx,
       intercept = sy / sw;
     var resid = [];
     for (i2 = 0; i2 < X.length; i2++) resid.push(Y[i2] - (slope * (X[i2] - x0) + intercept));
@@ -15726,8 +15742,11 @@ const MotionDex = window.MotionDex;
 
   /* Leave-one-night-out bias correction — the reported error is never fitted on its own
      test night. This is what makes the papers' MAE honest rather than self-referential. */
+  /* §∅ — a night with no usable pair in ANY other night has no leave-one-out bias. It leaves the
+     population, named in `refused`: a bias of 0 would score it UNcorrected beside corrected nights. */
   function looBias(perNight) {
-    var out = [];
+    var out = [],
+      refused = [];
     for (var i = 0; i < perNight.length; i++) {
       var pool = [];
       for (var j = 0; j < perNight.length; j++) {
@@ -15738,11 +15757,16 @@ const MotionDex = window.MotionDex;
           if (isFinite(p) && isFinite(r)) pool.push(p - r);
         }
       }
-      var b = pool.length ? median(pool) : 0;
+      if (!pool.length) {
+        refused.push({ name: perNight[i].name, reason: 'no-other-night-to-calibrate-on' });
+        continue;
+      }
+      var b = median(pool);
       var pred2 = [];
       for (var m = 0; m < perNight[i].pred.length; m++) pred2.push(perNight[i].pred[m] - b);
       out.push({ name: perNight[i].name, pred: pred2, ref: perNight[i].ref, conf: perNight[i].conf, bias: b });
     }
+    out.refused = refused;
     return out;
   }
 
@@ -15950,6 +15974,15 @@ const MotionDex = window.MotionDex;
   function proportionalBias(pts) {
     var n = pts.length;
     if (n < 3) return null; // 2 points fit a line exactly; its slope is not a measurement
+    var means = pts.map(function (p) {
+      return p.mean;
+    });
+    var noTilt = allSame(
+      pts.map(function (p) {
+        return p.diff;
+      })
+    );
+    if (allSame(means)) return null;
     var i,
       sm = 0,
       sd_ = 0;
@@ -15972,7 +16005,7 @@ const MotionDex = window.MotionDex;
     if (!(sxx > 0)) return null; // every epoch at one magnitude — no slope is identifiable
     var slope = sxy / sxx,
       intercept = md - slope * mm,
-      r = syy > 0 ? sxy / Math.sqrt(sxx * syy) : 0;
+      r = syy > 0 && !noTilt ? sxy / Math.sqrt(sxx * syy) : null; // no spread in the differences — undefined, not 0
     var rss = 0,
       absr = [],
       j;
@@ -15983,7 +16016,7 @@ const MotionDex = window.MotionDex;
     }
     var residSd = Math.sqrt(rss / (n - 2)),
       se = residSd / Math.sqrt(sxx),
-      t = se > 0 ? slope / se : 0;
+      t = se > 0 && !noTilt ? slope / se : null;
     // §5.3 — does the SCATTER grow with magnitude? Regress |residual| on mean.
     var sa = 0;
     for (j = 0; j < n; j++) sa += absr[j];
@@ -15998,7 +16031,7 @@ const MotionDex = window.MotionDex;
       hss += hres * hres;
     }
     var hSe = Math.sqrt(hss / (n - 2)) / Math.sqrt(sxx),
-      hT = hSe > 0 ? hSlope / hSe : 0;
+      hT = hSe > 0 && !noTilt ? hSlope / hSe : null;
     /* THE §5.3 VARYING BAND IS ONLY USABLE WHILE ITS OWN FITTED LINE STAYS POSITIVE, AND HERE IT DOES
        NOT. A significant heteroscedasticity t is not sufficient: `c + e·m` is a straight line fitted to
        |residual|, and nothing constrains it to be positive over the observed range. On this corpus
@@ -16018,13 +16051,15 @@ const MotionDex = window.MotionDex;
     var edgeLo = hSlope * lowM + hIntercept,
       edgeHi = hSlope * highM + hIntercept,
       positive = edgeLo > 0 && edgeHi > 0,
-      varying = Math.abs(hT) > 2 && positive,
+      varying = hT != null && Math.abs(hT) > 2 && positive,
       bandForm =
-        Math.abs(hT) <= 2
-          ? 'constant · scatter does not vary with magnitude'
-          : positive
-            ? 'varying · Bland–Altman 1999 §5.3'
-            : 'constant · §5.3 refused, its fitted |residual| line is not positive over the observed range';
+        hT == null
+          ? 'constant · whether the scatter varies with magnitude is not determined'
+          : Math.abs(hT) <= 2
+            ? 'constant · scatter does not vary with magnitude'
+            : positive
+              ? 'varying · Bland–Altman 1999 §5.3'
+              : 'constant · §5.3 refused, its fitted |residual| line is not positive over the observed range';
     return {
       slope: slope,
       intercept: intercept,
@@ -16127,11 +16162,12 @@ const MotionDex = window.MotionDex;
         cap: cap,
         n: n,
         dropped: b.dropped,
-        r: vp > 0 && vr > 0 ? cv / Math.sqrt(vp * vr) : 0,
+        // §∅ — no variance leaves r undefined, and a refused fit leaves no slope; 0 would claim a result
+        r: vp > 0 && vr > 0 ? cv / Math.sqrt(vp * vr) : null,
         sdPred: Math.sqrt(vp / (n - 1)),
         sdRef: Math.sqrt(vr / (n - 1)),
         mae: ae / n,
-        slope: ba.prop ? ba.prop.slope : 0
+        slope: ba.prop ? ba.prop.slope : null
       });
     }
     return out;
@@ -16174,12 +16210,80 @@ const MotionDex = window.MotionDex;
       rmse: rmse,
       constMae: cMae,
       constRmse: cRmse,
-      skillMae: cMae > 0 ? (cMae - mae) / cMae : 0,
-      skillRmse: cRmse > 0 ? (cRmse - rmse) / cRmse : 0
+      skillMae: cMae > 0 ? (cMae - mae) / cMae : null, // a constant with no error leaves no skill to measure
+      skillRmse: cRmse > 0 ? (cRmse - rmse) / cRmse : null
     };
   }
 
+  /* The two agreement captions, built here so a leg can read the words. A null is named, because
+     `Math.abs(null).toFixed(2)` prints a confident "0.00". One minus glyph, never a hyphen. */
+  function figText(v, digits) {
+    if (v == null || !isFinite(v)) return 'not identifiable';
+    return (v < 0 ? '\u2212' : '') + Math.abs(v).toFixed(digits);
+  }
+  function proportionalCaption(pb) {
+    return 'proportional bias: slope ' + figText(pb.slope, 2) + ' br/min per br/min (t ' + figText(pb.t, 2) + ', r ' + figText(pb.r, 2) + ') \u2014 limits follow the fit';
+  }
+  /* Is this night on the drift model? `null` when there is no model to compare with (§∅): "off-model"
+     is a finding about the night, and no comparison was made. */
+  function onDriftModel(off, pred, tolSec) {
+    if (pred == null || !isFinite(pred) || off == null || !isFinite(off)) return null;
+    return Math.abs(off - pred) < tolSec;
+  }
+  function driftPlotCaption(pts) {
+    var on = 0,
+      off = 0,
+      untested = 0;
+    for (var i = 0; i < pts.length; i++) {
+      if (pts[i].onModel == null) untested++;
+      else if (pts[i].onModel) on++;
+      else off++;
+    }
+    if (untested === pts.length) return 'no drift model \u00b7 ' + untested + ' locked night(s) not compared';
+    return on + ' on-model (|\u0394| < 5 s) \u00b7 ' + off + ' off-model, clamped to the axis' + (untested ? ' \u00b7 ' + untested + ' not compared' : '');
+  }
+  function sensitivityCaption(sens) {
+    var s0 = sens[0],
+      sN = sens[sens.length - 1];
+    return (
+      'reference cap ' +
+      sN.cap +
+      ' br/min drops ' +
+      sN.dropped +
+      ' epoch(s) (' +
+      ((100 * sN.dropped) / (s0.n || 1)).toFixed(1) +
+      '%) and moves r ' +
+      figText(s0.r, 3) +
+      ' \u2192 ' +
+      figText(sN.r, 3) +
+      ', slope ' +
+      figText(s0.slope, 2) +
+      ' \u2192 ' +
+      figText(sN.slope, 2)
+    );
+  }
+  function skillCaption(base) {
+    var pct = function (v) {
+      return v == null ? 'not measurable (the constant has no error)' : figText(100 * v, 0) + '%';
+    };
+    return (
+      'a CONSTANT ' +
+      base.constant.toFixed(1) +
+      ' br/min scores MAE ' +
+      base.constMae.toFixed(2) +
+      ' vs the estimator\u2019s ' +
+      base.mae.toFixed(2) +
+      ' \u2014 skill over guessing ' +
+      pct(base.skillMae) +
+      ' MAE, ' +
+      pct(base.skillRmse) +
+      ' RMSE'
+    );
+  }
+
   global.RespAccAnalysis = {
+    sensitivityCaption: sensitivityCaption,
+    skillCaption: skillCaption,
     sessionStamp: sessionStamp,
     sessionStampMs: sessionStampMs,
     mkTMs: mkTMs,
@@ -16207,6 +16311,9 @@ const MotionDex = window.MotionDex;
     pearson: pearson,
     bootstrapCI: bootstrapCI,
     looBias: looBias,
+    proportionalCaption: proportionalCaption,
+    onDriftModel: onDriftModel,
+    driftPlotCaption: driftPlotCaption,
     coverageCurve: coverageCurve,
     median: median,
     butterSOS: butterSOS,
@@ -16375,7 +16482,7 @@ const MotionDex = window.MotionDex;
      of it. Times are absolute ms on the host (NTP-disciplined) clock. */
   function accEventChannels(rows, t0) {
     var chans = [],
-      unit = (rows && rows._unit) || 'mg';
+      unit = rows._unit || null; // §∅ — no unit, no movement channel (`actigraphy` refuses by name)
     var durSec = 0;
     for (var i = rows.length - 1; i >= 0 && !durSec; i--) if (rows[i].tMs != null) durSec = (rows[i].tMs - t0) / 1000;
     // arousal → movement: the false→true edges of the actigraphy track
@@ -16389,7 +16496,8 @@ const MotionDex = window.MotionDex;
         if (m === true && wasMoving === false) mv.push(eps[i].tStartMs);
         if (m != null) wasMoving = m;
       }
-      chans.push({ node: 'MotionDex', channel: 'movement_onset', times: mv });
+      // An empty channel would say "no movement". Without a track, the channel is absent.
+      if (act && act.hasData) chans.push({ node: 'MotionDex', channel: 'movement_onset', times: mv });
     } catch {
       /* a channel that cannot be built is simply absent — the fit reports each channel's reason */
     }
@@ -16445,12 +16553,14 @@ const MotionDex = window.MotionDex;
     var rows = runsTxt ? M.parseSensorXYZ(txt, { runsText: runsTxt }) : M.parseSensorXYZ(txt);
     if (!rows || rows.length < 5000) return { name: nt.name, skip: 'ACC too short' };
     // pick the longest BRP session of the night
-    var best = null;
+    var best = null,
+      uncal = 0;
     for (var i = 0; i < nt.brp.length; i++) {
       var edf = A.readEDF(await readBytes(nt.brp[i]), ['Flow.40ms']);
+      if (edf && edf.uncalibrated && edf.uncalibrated.length) uncal++;
       if (edf && edf.signals['Flow.40ms'] && (!best || edf.signals['Flow.40ms'].data.length > best.signals['Flow.40ms'].data.length)) best = edf;
     }
-    if (!best) return { name: nt.name, skip: 'no BRP flow' };
+    if (!best) return { name: nt.name, skip: uncal ? 'BRP flow carries no readable calibration (edf-range-unreadable)' : 'no BRP flow' };
     // §∅ — `accT0` below is `(t0 - best.startMs) / 1000`, and `t0 - null` is `t0`: an unreadable
     // header would silently pass the ACC's own t0 off as the offset. Refuse with the reason.
     if (best.startMs == null) return { name: nt.name, skip: 'BRP header carried no readable start (' + (best.startMsReason || 'edf-header-unreadable') + ')' };
@@ -16871,45 +16981,12 @@ const MotionDex = window.MotionDex;
       /* THE CAPTION CARRIES WHAT THE PICTURE CANNOT. Three facts a reader would otherwise credit the
          estimator for: the tilt, how much of it is 40 artefact epochs, and what a CONSTANT scores. */
       var cap = [
-        'proportional bias: slope ' + neg(pb.slope) + ' br/min per br/min (t ' + neg(pb.t) + ', r ' + neg(pb.r) + ') \u2014 limits follow the fit',
+        A.proportionalCaption(pb),
         'limits form: ' + pb.bandForm,
         'a flat bias ' + neg(ba.bias) + ' with \u00b11.96 SD ' + neg(ba.upper) + ' / ' + neg(ba.lower) + ' is what this plot showed before; it is not valid under that slope'
       ];
-      if (extra && extra.sens && extra.sens.length) {
-        var s0 = extra.sens[0],
-          sN = extra.sens[extra.sens.length - 1];
-        cap.push(
-          'reference cap ' +
-            sN.cap +
-            ' br/min drops ' +
-            sN.dropped +
-            ' epoch(s) (' +
-            ((100 * sN.dropped) / (s0.n || 1)).toFixed(1) +
-            '%) and moves r ' +
-            s0.r.toFixed(3) +
-            ' \u2192 ' +
-            sN.r.toFixed(3) +
-            ', slope ' +
-            neg(s0.slope) +
-            ' \u2192 ' +
-            neg(sN.slope)
-        );
-      }
-      if (extra && extra.base) {
-        cap.push(
-          'a CONSTANT ' +
-            extra.base.constant.toFixed(1) +
-            ' br/min scores MAE ' +
-            extra.base.constMae.toFixed(2) +
-            ' vs the estimator\u2019s ' +
-            extra.base.mae.toFixed(2) +
-            ' \u2014 skill over guessing ' +
-            (100 * extra.base.skillMae).toFixed(0) +
-            '% MAE, ' +
-            (100 * extra.base.skillRmse).toFixed(0) +
-            '% RMSE'
-        );
-      }
+      if (extra && extra.sens && extra.sens.length) cap.push(A.sensitivityCaption(extra.sens));
+      if (extra && extra.base) cap.push(A.skillCaption(extra.base));
       ctx.fillStyle = FIG.ink3;
       ctx.textAlign = 'left';
       ctx.textBaseline = 'top';
@@ -17110,7 +17187,7 @@ const MotionDex = window.MotionDex;
       var d = done[i];
       if (!d.lock || !isFinite(d.dayNum)) continue;
       var pred = drift ? drift.predict(d.dayNum) : Number.NaN;
-      pts.push({ day: d.dayNum, off: d.lock.off, pred: pred, onModel: isFinite(pred) ? Math.abs(d.lock.off - pred) < 5 : false, name: d.name });
+      pts.push({ day: d.dayNum, off: d.lock.off, pred: pred, onModel: A.onDriftModel(d.lock.off, pred, 5), name: d.name });
     }
     var ctx = figBase(
       cv,
@@ -17156,12 +17233,12 @@ const MotionDex = window.MotionDex;
       var y = sc.Y(v);
       return Math.max(box.t, Math.min(box.b, y));
     };
-    for (var k = 0; k < pts.length; k++) figDot(ctx, sc.X(pts[k].day), clampY(pts[k].off), 4.5, pts[k].onModel ? FIG.series : FIG.warn);
+    for (var k = 0; k < pts.length; k++) figDot(ctx, sc.X(pts[k].day), clampY(pts[k].off), 4.5, pts[k].onModel === false ? FIG.warn : FIG.series);
     ctx.fillStyle = FIG.ink2;
     ctx.font = FIG.mono;
     ctx.textAlign = 'left';
     ctx.textBaseline = 'top';
-    ctx.fillText(on.length + ' on-model (|Δ| < 5 s) · ' + (pts.length - on.length) + ' off-model, clamped to the axis', box.l, box.t - 16);
+    ctx.fillText(A.driftPlotCaption(pts), box.l, box.t - 16);
   }
 
   /* §3.2 — HOW WELL THE NIGHTS PIN THE SLOPE. The drift slope has had three published values over three
@@ -17169,7 +17246,7 @@ const MotionDex = window.MotionDex;
      locked NIGHTS with replacement (`A.bootstrapCI`, the same night-level resampler §3 uses, with its
      fixed seed) and refits each pool with `A.fitDrift`, so the interval is a statement about this fit
      and not a second estimator. A pool with fewer than three distinct days has no slope: it returns
-     NaN and leaves the count, because `fitDrift` answers 0 there and a 0 would read as a measured slope.
+     NaN and leaves the count. (`fitDrift` refuses a one-day pool; two days is this function's own bar.)
      The result is an AGGREGATE over nights. It names no night and carries no per-night value, which is
      why this distribution, and not the per-night scatter of `figDrift`, is the figure a public paper
      can embed. */
@@ -17531,7 +17608,7 @@ const MotionDex = window.MotionDex;
             driftBoot.nights +
             ' nights).'
           : ' Slope bootstrap interval: not available (too few usable resamples).')
-      : 'Too few locks to fit a drift model.';
+      : 'No drift model: a fit needs three locked nights that are not all on one day.';
 
     // ── 3 · agreement ──
     var perNight = [];
@@ -17545,6 +17622,10 @@ const MotionDex = window.MotionDex;
       return;
     }
     var corrected = A.looBias(perNight);
+    if (!corrected.length) {
+      status('agreement needs two aligned nights: the bias of a night is measured on the others', 'bad');
+      return;
+    }
     function flat(pool, key) {
       var o = [];
       for (var a = 0; a < pool.length; a++) for (var b = 0; b < pool[a][key].length; b++) o.push(pool[a][key][b]);
@@ -17655,7 +17736,9 @@ const MotionDex = window.MotionDex;
       A._const.WIN +
       ' s. Nights scored: <b>' +
       corrected.length +
-      '</b>. Bias correction leave-one-night-out; CIs night-level bootstrap.';
+      '</b>' +
+      (corrected.refused.length ? ' (' + corrected.refused.length + ' more had no other night to calibrate on)' : '') +
+      '. Bias correction leave-one-night-out; CIs night-level bootstrap.';
     status('done — ' + corrected.length + ' night(s), ' + ag.n.toLocaleString() + ' epochs', 'ok');
   }
 

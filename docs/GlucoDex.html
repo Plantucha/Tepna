@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="84c8a6990d83" data-compute-hash="056ce5305d8c">
+<html lang="en" data-manifest-hash="36d2a18a8abe" data-compute-hash="94b26a2ffc46">
 <head>
 <!--
   GlucoDex.src.html — Tepna
@@ -10,7 +10,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-1uEIptYozYcFJB3f1qmZFGxPR1wXgT6Xj1PGcFNWCMk=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-9spMQjSBkC1BFM8+7dVK9WFBX4MxGEagitud/af6csY=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-B4+TSPtldCcuKazr3rG84DwnG8eLYrgt476Lzo/CWnQ=' 'sha256-IF5hIovyksgvyA5bkHai7Pnjb2Z+8l41i/qwhB8Z1KQ=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-aw+9uA0jNIx5gmQQS5CyZTAn7KUWNfSHyFSm2uH4pr8=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-dqoE/z4SSy1clK+mfNgcc34pcYX2FW8/ESGQNFMQDC4=' 'sha256-eXotCo/mx8zeJj3Vtf19Fx0PDu7pZNvsRoPlwIOSwrE=' 'sha256-jQ0LBFcc8Nu5jfGfRS2g+SbuIoe7k+CNJeZhw4NhwgM=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-s+B8z3TReU3RA3dqfjH1m9CGPIQA53Z9adzm/MvWsoo=' 'sha256-spd+fplR45hsM65ixHmFTAJqJKGng0v69qFDrvym30U=' 'sha256-vF+vpMQoNRQWcdgXhwbznCHKF3UqXw+Oqe5Ptn3xYb4=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ=' 'sha256-z9OjHF6Ppt7iIsMfxZSWc3WdPQ1vU4HezDbd1ODkkSM='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-1uEIptYozYcFJB3f1qmZFGxPR1wXgT6Xj1PGcFNWCMk=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-9+ne2a1hBXnvq+VucCSn9wcqbgATzBi7+vl+N8pk7EM=' 'sha256-9spMQjSBkC1BFM8+7dVK9WFBX4MxGEagitud/af6csY=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-B4+TSPtldCcuKazr3rG84DwnG8eLYrgt476Lzo/CWnQ=' 'sha256-IF5hIovyksgvyA5bkHai7Pnjb2Z+8l41i/qwhB8Z1KQ=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-aw+9uA0jNIx5gmQQS5CyZTAn7KUWNfSHyFSm2uH4pr8=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-dqoE/z4SSy1clK+mfNgcc34pcYX2FW8/ESGQNFMQDC4=' 'sha256-eXotCo/mx8zeJj3Vtf19Fx0PDu7pZNvsRoPlwIOSwrE=' 'sha256-mHhhNA8SQXP6LW4PG4co3bAXjp65MgZpA877iWmWm5s=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-spd+fplR45hsM65ixHmFTAJqJKGng0v69qFDrvym30U=' 'sha256-vF+vpMQoNRQWcdgXhwbznCHKF3UqXw+Oqe5Ptn3xYb4=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ=' 'sha256-z9OjHF6Ppt7iIsMfxZSWc3WdPQ1vU4HezDbd1ODkkSM='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>GlucoDex — Continuous Glucose Analyzer · v3.11.1</title>
@@ -11725,18 +11725,23 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
   //  Operates on the RAW exported readings (pre warm-up/gap/bias handling).
   // ════════════════════════════════════════════════════════════════════════
   function detectClampSaturation(vals) {
-    const empty = { detected: false, floor: null, ceiling: null, vendor: null, blindMetrics: [], note: null };
+    /* ∅ UNJUDGED IS NOT CLEAN. `detected:false` is the answer for a record that WAS examined and
+       holds no pile-up. Under 20 readings, or with every reading at one value, there is no distribution to
+       test. The answer is then null with a reason, and the export publishes that, never `false`. */
+    const unjudged = (reason, nRead) => ({ detected: null, reason, n: nRead, floor: null, ceiling: null, vendor: null, blindMetrics: [], note: null });
     const n = vals ? vals.length : 0;
-    if (n < 20) return empty;
     let lo = Infinity,
-      hi = -Infinity;
+      hi = -Infinity,
+      nRead = 0;
     for (let i = 0; i < n; i++) {
       const v = vals[i];
-      if (!isFinite(v)) continue;
+      if (!Number.isFinite(v)) continue;
+      nRead++;
       if (v < lo) lo = v;
       if (v > hi) hi = v;
     }
-    if (!isFinite(lo) || !isFinite(hi) || hi <= lo) return empty;
+    if (nRead < 20) return unjudged('too-few-readings', nRead);
+    if (hi <= lo) return unjudged('no-spread', nRead);
     /* A genuine distribution tail THINS toward its extreme; a hardware/software clip PILES UP at the bound.
      Compare LIKE FOR LIKE: the count AT the exact bound vs the MEAN PER-BIN count of the bins just inside
      it. The old test compared a ±1 (≈2-wide) bound window against a 5-wide inner slab — the slab was
@@ -12947,8 +12952,9 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
     // Lingo 55 mg/dL, etc.) the nocturnal_hypo events fired off that clip floor may be clip ARTIFACTS, not
     // true hypos — surface the clamp fact on `recording.clamp` AND stamp those events `meta.clampFloor:true`
     // so a fusion consumer (the Integrator's adaptGlucoDex) can down-weight them. Additive + back-compat:
-    // `recording.clamp` is always present ({detected:false} when clean) so a consumer always knows it was
-    // CHECKED, and a non-clamped file's event stream is byte-identical (the map is a no-op when !floorSat).
+    // `recording.clamp` is always present: {detected:false} when CHECKED and clean, {detected:null, reason, n}
+    // when the record could not be judged. A non-clamped file's event stream is byte-identical (the map is
+    // a no-op when !floorSat).
     var cs = r.clampSat || null;
     var floorSat = !!(cs && cs.floor && cs.floor.saturated);
     /* DEEP-AUDIT-II §5.4 — the flag is PER EVENT, not per FILE.
@@ -13087,7 +13093,9 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
                 ceiling: cs.ceiling && cs.ceiling.saturated && cs.ceiling.value != null ? cs.ceiling.value : null,
                 blindMetrics: cs.blindMetrics || []
               }
-            : { detected: false },
+            : cs && cs.detected == null
+              ? { detected: null, reason: cs.reason || null, n: cs.n != null ? cs.n : null }
+              : { detected: false },
         /* ── THE SHARED TIMING BLOCK (DEVICE-TIME-HANDLING-2026-10-29-BRIEF U5) ──────────────────
            One shape on every node-export, built by one function (`dex-export.js timingBlock`, which
            carries the field list and the null discipline). A CGM export carries the sensor's own stamp and no host stamp
@@ -16999,6 +17007,7 @@ __require('glucodex-profile.js');
       <div class="q-stat"><div class="q-val ${r.compMin > 0 ? 'warn' : 'ok'}">${r.compMin}m</div><div class="q-lbl">${evBadge('Compression lows')}Compression lows</div><div class="q-sub">flagged · not deleted${r.compDayCandidates && r.compDayCandidates.count ? ` · ${r.compDayCandidates.count} daytime candidate${r.compDayCandidates.count === 1 ? '' : 's'}, still counted` : ''}</div></div>
     </div>
     ${!agpOk ? `<div class="q-note" style="color:var(--amber);border:1px solid rgba(255,184,77,.25);background:rgba(255,184,77,.06);border-radius:8px;padding:10px 12px;margin-bottom:10px">⚠ <b>Sensor active ${r.pctActive}%</b> — below the 70% AGP-validity floor over this period. Percentile bands and time-in-range are computed on the usable signal only; treat them as indicative.</div>` : ''}
+    ${r.clampSat && r.clampSat.detected == null ? `<div class="q-note"><b>Clip check not run.</b> ${r.clampSat.reason === 'no-spread' ? 'Every reading has the same value' : 'The record has too few readings'}, so a pile-up at a device limit cannot be told from the data.</div>` : ''}
     ${r.clampSat && r.clampSat.detected ? `<div class="q-note" style="color:var(--red);border:1px solid rgba(255,107,122,.28);background:rgba(255,107,122,.06);border-radius:8px;padding:10px 12px;margin-bottom:10px">⚠ <b>Clipped export${r.clampSat.vendor === 'lingo' ? ' · Abbott Lingo (55–200 mg/dL)' : ''}.</b> ${r.clampSat.note} The blind metrics below read against the clip, not your true extremes — interpret them as floors, not facts.</div>` : ''}
     ${r.outOfRange && r.outOfRange.below + r.outOfRange.above > 0 ? `<div class="q-note" style="color:var(--amber);border:1px solid rgba(255,184,77,.25);background:rgba(255,184,77,.06);border-radius:8px;padding:10px 12px;margin-bottom:10px">⚠ <b>Outside the sensor range</b> — ${r.outOfRange.below} cell(s) read Low and ${r.outOfRange.above} read High. They count as time below 54 and above 250 mg/dL. They carry no value, so the mean, GMI, SD, CV and percentiles leave them out, and GlucoDex cannot test a Low for a compression artifact.</div>` : ''}
     <div class="q-note"><b>% sensor active</b> = analyzable cells ÷ total timeline (the CGM honesty metric). Warm-up (first ~1 h of a fresh sensor reading low/garbage) is <b>suppressed</b>; gaps (sensor off / out of range) are <b>flagged & bridged</b> by linear interpolation and greyed on the trace; nocturnal compression lows (sleeping on the sensor) are <b>flagged</b>, not deleted. Excluded spans never enter the distribution metrics, and the <code>conf</code> of every Ganglior event scales with local completeness.</div>`;
@@ -17538,7 +17547,8 @@ __require('glucodex-profile.js');
 
     // ── glycemic-variability scalar (measured by GlucoDex) ──
     const cvR = clamp((r.cv - 25) / 25, 0, 1),
-      dawnR = clamp((r.dawn.present ? r.dawn.medianDelta : 0) / 60, 0, 1);
+      // ∅ `present` is three-state. null = no day held both windows, so there is no dawn term; false = measured, no rise = 0.
+      dawnR = r.dawn.present == null ? null : clamp((r.dawn.present ? r.dawn.medianDelta : 0) / 60, 0, 1);
     /* ∅ `r.mage || 50` got BOTH kinds of zero wrong, and this score reaches the export, the
        IR band and a ganglior event's confidence.
          • UNCOMPUTED — `mage()` returns null for a record shorter than 4 turning points, and this
@@ -17548,10 +17558,13 @@ __require('glucodex-profile.js');
            for a flat trace is 0. `0 || 50` then reported the LEAST variable trace possible as
            mid-range variability, inverting the metric it was standing in for. `mage()` now
            returns null there, because no excursion means no mean to take.
-       An absent term is dropped and the remaining weights renormalise over 0.65 — the shape
-       `autoRisk` above already uses. When MAGE is present the arithmetic is byte-identical. */
+       An absent term is dropped and the remaining weights renormalise — over 0.65 without MAGE, 0.8
+       without dawn, and CV alone without both. `autoRisk` above already has this shape. When every term
+       is present the arithmetic is byte-identical. */
     const mageR = r.mage != null ? clamp((r.mage - 40) / 80, 0, 1) : null;
-    const glyVar = mageR != null ? +(0.45 * cvR + 0.35 * mageR + 0.2 * dawnR).toFixed(3) : +((0.45 * cvR + 0.2 * dawnR) / 0.65).toFixed(3);
+    let glyVar;
+    if (dawnR != null) glyVar = mageR != null ? +(0.45 * cvR + 0.35 * mageR + 0.2 * dawnR).toFixed(3) : +((0.45 * cvR + 0.2 * dawnR) / 0.65).toFixed(3);
+    else glyVar = mageR != null ? +((0.45 * cvR + 0.35 * mageR) / 0.8).toFixed(3) : +cvR.toFixed(3);
 
     // ── directional IR-risk (recalibrated bands so a normal trace doesn't flag) ──
     let irScore, irBand, irSev;
@@ -17636,7 +17649,8 @@ __require('glucodex-profile.js');
     const glucoseAutonomicCorrelation = autoRisk != null ? +((concordance === 'concordant-elevated' ? 0.6 : concordance === 'discordant' ? -0.2 : 0.2) + (autoRisk - 0.5) * 0.4).toFixed(2) : null;
 
     // ── Ganglior events emitted back onto the bus ──
-    const conf = +(0.5 + 0.3 * (r.pctActive / 100) + (slopeRecomputed ? 0 : 0.1)).toFixed(2);
+    // The 0.1 is credit for a slope the PRODUCER measured. A recomputed slope does not earn it, and neither does no slope at all.
+    const conf = +(0.5 + 0.3 * (r.pctActive / 100) + (slope != null && !slopeRecomputed ? 0.1 : 0)).toFixed(2);
     const t0 = DSP.hhmm(ecgStartMs || r.t0Ms);
     // absolute floating wall-clock ms for the fusion anchor (Clock Contract §6); null when no anchor.
     const t0ms = ecgStartMs || r.t0Ms || null;
@@ -17749,7 +17763,7 @@ __require('glucodex-profile.js');
         <div class="ir-readout">
           <div class="ir-band ${f.irSev}">${f.irBand}<span>insulin-resistance-risk band</span></div>
           ${UI.riskGauge(f.irScore == null ? null : f.irScore * 100, f.irBand, col)}
-          <div class="ir-inputs">CV ${r.cv}% · MAGE ${r.mage == null ? '—' : window.GluDisp.spread(r.mage)} · dawn ${r.dawn.present ? '+' + window.GluDisp.val(r.dawn.medianDelta) : 'none'}${f.autoRisk != null ? ' · autonomic ' + f.autoRisk : ''}</div>
+          <div class="ir-inputs">CV ${r.cv}% · MAGE ${r.mage == null ? '—' : window.GluDisp.spread(r.mage)} · dawn ${r.dawn.present == null ? '—' : r.dawn.present ? '+' + window.GluDisp.val(r.dawn.medianDelta) : 'none'}${f.autoRisk != null ? ' · autonomic ' + f.autoRisk : ''}</div>
         </div>
       </div>
     </div>
