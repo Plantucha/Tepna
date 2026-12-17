@@ -1,10 +1,6 @@
 #!/usr/bin/env node
 // Copyright 2026 Michal Planicka
 // SPDX-License-Identifier: Apache-2.0
-//
-// WRITE-ROOT READING (brief WRITE-ROOT-ADOPTION-2026-11-03 §3, `pending` row 2026-12-17). The run
-// writes only to the path that the caller gives to `--json`, and `--selftest` writes under
-// `os.tmpdir()`. No default lands in a checkout. The row stays pending, as the brief asks.
 /* ── wearable-sync — ARE THE WEARABLES ON THE SAME TIMELINE? ──────────────────
    Every clock tool in this repo measures a wearable against the CPAP. None
    compared the wearables with EACH OTHER, and all of them assumed they agreed.
@@ -42,7 +38,11 @@
 
    A night is REPORTED WITH ITS REASON when it cannot be measured — a quiet night
    with no shared movement is a real outcome, not an error, and printing nothing
-   would let an unmeasured night pass as a synchronised one. */
+   would let an unmeasured night pass as a synchronised one.
+
+   WRITE-ROOT READING (brief WRITE-ROOT-ADOPTION-2026-11-03 §3, `pending` row 2026-12-17). The run
+   writes only to the path that the caller gives to `--json`, and `--selftest` writes under
+   `os.tmpdir()`. No default lands in a checkout. The row stays pending, as the brief asks. */
 import { readFileSync, readdirSync, statSync, writeFileSync, existsSync, openSync, readSync, closeSync, fstatSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
