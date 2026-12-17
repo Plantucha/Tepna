@@ -16,8 +16,8 @@ import bonding
 import capture
 from _srcscan import module_source
 
-_PIN_MAC = "AC:A7:F1:29:9D:1D"  # the config-level pin
-_DEV_PIN = "00:01:95:CC:53:02"  # the radio one device names for itself
+_PIN_MAC = "AA:BB:CC:DD:E0:1F"  # the config-level pin
+_DEV_PIN = "AA:BB:CC:DD:E0:24"  # the radio one device names for itself
 
 _H10 = {"name": "H10", "vendor": "Polar", "address": "AA:BB:CC:DD:EE:01"}
 _STRAP_PINNED = {"name": "H10-pinned", "vendor": "Polar", "address": "AA:BB:CC:DD:EE:02", "adapter": "sena"}

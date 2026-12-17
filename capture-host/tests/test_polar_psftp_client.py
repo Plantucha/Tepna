@@ -1096,8 +1096,8 @@ def test_the_progress_log_names_the_device(monkeypatch, caplog):
     c.dirs["/U/0/20260719/E/034500/"] = [(f"F{i:03d}.GZ", 1) for i in range(30)]
     _install(monkeypatch, c)
     with caplog.at_level("INFO", logger="polar_psftp"):
-        _list("24:AC:AC:0C:30:1E")
-    assert any("24:AC:AC:0C:30:1E" in r.getMessage() for r in caplog.records)
+        _list("AA:BB:CC:DD:E0:15")
+    assert any("AA:BB:CC:DD:E0:15" in r.getMessage() for r in caplog.records)
 
 
 def _fs_with_two_sessions():
@@ -1159,10 +1159,10 @@ def test_the_progress_line_itself_names_the_device_and_where_it_is(monkeypatch, 
     c.dirs["/U/0/20260719/E/034500/"] = [(f"F{i:03d}.GZ", 1) for i in range(30)]
     _install(monkeypatch, c)
     with caplog.at_level("INFO", logger="polar_psftp"):
-        _list("24:AC:AC:0C:30:1E")
+        _list("AA:BB:CC:DD:E0:15")
     prog = [r.getMessage() for r in caplog.records if "walked" in r.getMessage()]
     assert prog, "no progress line at all"
-    assert "24:AC:AC:0C:30:1E" in prog[0], "which device"
+    assert "AA:BB:CC:DD:E0:15" in prog[0], "which device"
     assert "/U/0/20260719/E/034500/F0" in prog[0], "and how far it got"
 
 
@@ -1220,8 +1220,8 @@ def test_the_listing_asks_for_the_address_it_was_given(monkeypatch):
     monkeypatch.setattr(ps.PolarPsFtp, "__init__", spy)
     c = _fs_with_one_session()
     _install(monkeypatch, c)
-    _list("24:AC:AC:0C:30:1E")
-    assert seen["address"] == "24:AC:AC:0C:30:1E"
+    _list("AA:BB:CC:DD:E0:15")
+    assert seen["address"] == "AA:BB:CC:DD:E0:15"
 
 
 def test_both_log_lines_carry_an_elapsed_time(monkeypatch, caplog):
@@ -1285,9 +1285,9 @@ def test_the_completion_line_also_names_the_device(monkeypatch, caplog):
     c = _fs_with_one_session()
     _install(monkeypatch, c)
     with caplog.at_level("INFO", logger="polar_psftp"):
-        _list("24:AC:AC:0C:30:1E")
+        _list("AA:BB:CC:DD:E0:15")
     done = next(r.getMessage() for r in caplog.records if "walk complete" in r.getMessage())
-    assert "24:AC:AC:0C:30:1E" in done
+    assert "AA:BB:CC:DD:E0:15" in done
 
 
 # ═══════════════════════════════════════════════════════════════════════════════════════════════════
@@ -1343,9 +1343,9 @@ def test_the_bluez_link_is_cleared_for_the_address_with_a_real_command(monkeypat
 
     monkeypatch.setattr(ps.asyncio, "wait_for", spy_wait_for)
 
-    _run(ps._bt_disconnect("24:AC:AC:0C:30:1E"))
+    _run(ps._bt_disconnect("AA:BB:CC:DD:E0:15"))
 
-    assert seen["argv"] == ("bluetoothctl", "disconnect", "24:AC:AC:0C:30:1E"), (
+    assert seen["argv"] == ("bluetoothctl", "disconnect", "AA:BB:CC:DD:E0:15"), (
         "the exact argv — bluetoothctl's subcommand is case-sensitive and the address is the point"
     )
     assert proc.waited == 1, "the process must be reaped, not merely spawned"
@@ -1366,13 +1366,13 @@ def test_the_scan_and_the_client_are_given_the_address_and_its_result(monkeypatc
     _install(monkeypatch, c, device="rich-device-object")
 
     async def go():
-        async with ps.PolarPsFtp("24:AC:AC:0C:30:1E"):
+        async with ps.PolarPsFtp("AA:BB:CC:DD:E0:15"):
             pass
 
     _run(go())
 
-    assert c.cleared_addr == "24:AC:AC:0C:30:1E", "the link cleared is the link we are about to take"
-    assert c.scan_addr == "24:AC:AC:0C:30:1E"
+    assert c.cleared_addr == "AA:BB:CC:DD:E0:15", "the link cleared is the link we are about to take"
+    assert c.scan_addr == "AA:BB:CC:DD:E0:15"
     assert c.ctor_dev == "rich-device-object", (
         "a scan that HIT must connect to the device object it found, not fall back to the address"
     )
@@ -1386,11 +1386,11 @@ def test_a_missed_scan_connects_to_the_bare_address(monkeypatch):
     _install(monkeypatch, c, device=None)
 
     async def go():
-        async with ps.PolarPsFtp("24:AC:AC:0C:30:1E"):
+        async with ps.PolarPsFtp("AA:BB:CC:DD:E0:15"):
             pass
 
     _run(go())
-    assert c.ctor_dev == "24:AC:AC:0C:30:1E", "a missed scan falls back to the address itself"
+    assert c.ctor_dev == "AA:BB:CC:DD:E0:15", "a missed scan falls back to the address itself"
 
 
 def test_the_connect_timeouts_are_the_tuned_ones(monkeypatch):
@@ -1874,11 +1874,11 @@ def test_the_sidecar_is_written_into_the_output_directory_and_describes_the_pull
     pulled session self-describing once it is off the box."""
     c = _fs_with_one_session()
     _install(monkeypatch, c)
-    m = _run(ps.pull_recording("24:AC:AC:0C:30:1E", "/U/0/20260719/E/034500/", str(tmp_path), adapter="hci1"))
+    m = _run(ps.pull_recording("AA:BB:CC:DD:E0:15", "/U/0/20260719/E/034500/", str(tmp_path), adapter="hci1"))
 
     # mutants 32-35: the address or the adapter dropped on the way into PolarPsFtp. A pull that opens
     # the session on the default radio is a pull of whichever Polar BlueZ picks.
-    assert c.cleared_addr == "24:AC:AC:0C:30:1E" and c.scan_addr == "24:AC:AC:0C:30:1E"
+    assert c.cleared_addr == "AA:BB:CC:DD:E0:15" and c.scan_addr == "AA:BB:CC:DD:E0:15"
     assert c.ctor_kw.get("bluez") == {"adapter": "hci1"}
 
     sidecar = tmp_path / "recording.meta.json"
@@ -1897,7 +1897,7 @@ def test_the_sidecar_is_written_into_the_output_directory_and_describes_the_pull
         "start_local": "2026-07-19T03:45:00",
         "session": "/U/0/20260719/E/034500/",
         "total_bytes": m["total_bytes"],
-        "device": "24:AC:AC:0C:30:1E",
+        "device": "AA:BB:CC:DD:E0:15",
         "n_files": 2,
     }
     assert "\n" in sidecar.read_text(), "indented, because a human reads this one"
@@ -2065,9 +2065,9 @@ def test_the_listing_cli_passes_the_address_and_adapter_through(monkeypatch, cap
         return [{"path": "/U/0/20260719/E/034500/", "total_bytes": 46}], _COMPLETE
 
     monkeypatch.setattr(ps, "list_recordings_ex", fake_list)
-    _argv(monkeypatch, "--address", "24:AC:AC:0C:30:1E", "--adapter", "hci1", "list")
+    _argv(monkeypatch, "--address", "AA:BB:CC:DD:E0:15", "--adapter", "hci1", "list")
     ps.main()
-    assert seen["args"] == ("24:AC:AC:0C:30:1E", "hci1")
+    assert seen["args"] == ("AA:BB:CC:DD:E0:15", "hci1")
     out = capsys.readouterr().out
     assert json.loads(out.split("\n\n")[0]) == {
         "recordings": [{"path": "/U/0/20260719/E/034500/", "total_bytes": 46}],
@@ -2099,15 +2099,15 @@ def test_a_pull_of_every_session_gives_each_one_its_own_directory(monkeypatch, t
 
     monkeypatch.setattr(ps, "list_recordings_ex", fake_list)
     monkeypatch.setattr(ps, "pull_recording", fake_pull)
-    _argv(monkeypatch, "--address", "24:AC:AC:0C:30:1E", "--adapter", "hci1", "pull", "--out", str(tmp_path))
+    _argv(monkeypatch, "--address", "AA:BB:CC:DD:E0:15", "--adapter", "hci1", "pull", "--out", str(tmp_path))
     ps.main()
 
-    assert listed == [("24:AC:AC:0C:30:1E", "hci1")], (
+    assert listed == [("AA:BB:CC:DD:E0:15", "hci1")], (
         "the enumeration that decides WHICH sessions to pull is pinned to the same device and radio"
     )
     assert seen == [
-        ("24:AC:AC:0C:30:1E", "/U/0/20260719/E/034500/", os.path.join(str(tmp_path), "U_0_20260719_E_034500"), "hci1"),
-        ("24:AC:AC:0C:30:1E", "/U/0/20260720/R/221500/", os.path.join(str(tmp_path), "U_0_20260720_R_221500"), "hci1"),
+        ("AA:BB:CC:DD:E0:15", "/U/0/20260719/E/034500/", os.path.join(str(tmp_path), "U_0_20260719_E_034500"), "hci1"),
+        ("AA:BB:CC:DD:E0:15", "/U/0/20260720/R/221500/", os.path.join(str(tmp_path), "U_0_20260720_R_221500"), "hci1"),
     ]
     out = capsys.readouterr().out
     assert f"pulling /U/0/20260719/E/034500/ -> {os.path.join(str(tmp_path), 'U_0_20260719_E_034500')}" in out

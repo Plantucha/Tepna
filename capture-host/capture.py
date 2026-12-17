@@ -1967,7 +1967,7 @@ def resolve_adapter_name(cfg: dict | None, spec: str | None) -> str | None:
     """An adapter SPEC -> the MAC it names. `spec` may already be a MAC, or an instance name declared in
     the config's `adapters:` map (PER-DEVICE-ADAPTER-PINNING §3.3b):
 
-        adapters: {sena: 00:01:95:CC:53:02, ub500: AC:A7:F1:29:9D:1D}
+        adapters: {sena: AA:BB:CC:DD:E0:24, ub500: AA:BB:CC:DD:E0:1F}
 
     Names exist so the config and the systemd unit read the same way (`tepna-capture@sena`), and so an
     operator can say WHICH RADIO without memorising a MAC. The MAC is what gets resolved, because hciN
@@ -2447,14 +2447,14 @@ def _addressable(bd: str) -> bool:
 
     when that firmware has no PUBLIC address — stock Zephyr identifies by static-random, and a
     host-side public pin is refused (`0x0c Not Supported`). BlueZ shows the static-random address
-    (`C6:CF:3C:4E:75:F0`); `hciconfig` — the layer THIS parser reads — shows zeros. Both are true,
+    (`AA:BB:CC:DD:E0:42`); `hciconfig` — the layer THIS parser reads — shows zeros. Both are true,
     and only one of them reaches `failover_target`.
 
     ⚠️ **"A Zephyr reports all-zero" IS A PROPERTY OF THE IMAGE, NOT OF THE VENDOR, and this comment
     used to say otherwise.** An image carrying the fixed-address patch reports a real public address
     and is addressable like any other radio. Measured 2026-09-11 on rig-x870, three dongles on
-    `vigil_sdc_holyiot21017_anchor_nopriv_dfu.zip`: `hciconfig` reports `99:67:24:2E:CD:98`,
-    `21:BF:D5:80:09:C0` and `E7:FC:6D:6B:A4:4E` — none all-zero — and one of them opened the AS11 link
+    `vigil_sdc_holyiot21017_anchor_nopriv_dfu.zip`: `hciconfig` reports `AA:BB:CC:DD:E0:2E`,
+    `AA:BB:CC:DD:E0:51` and `AA:BB:CC:DD:E0:47` — none all-zero — and one of them opened the AS11 link
     (5 services / 14 characteristics, unbonded). `NRF52840-DONGLE-FLASHING` §"all-zero" already records
     the discriminator: zeros mean the patch is absent from the image, so REBUILD rather than conclude
     the radio is unusable.
@@ -16961,7 +16961,7 @@ def resolve_cpap_serial(cfg, box_root: str) -> str:
     "UNKNOWN".
 
     🔴 "UNKNOWN" is not a harmless placeholder: it reaches disk. It lands in every BRP.edf
-    recording-id as `SRN=UNKNOWN` where the AS11 writes `SRN=23221590541`, so a reader holding files
+    recording-id as `SRN=UNKNOWN` where the AS11 writes `SRN=20000000001`, so a reader holding files
     from two machines cannot tell them apart, and neither can OSCAR. Measured 2026-09-03 against the
     SD-card corpus: 14 of 14 live-written BRP.edf files carried `SRN=UNKNOWN` while the machine's own
     files for the same nights carried the real serial. Everything else in those headers already

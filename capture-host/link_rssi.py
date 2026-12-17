@@ -51,7 +51,7 @@ def parse_rssi(text: str) -> int | None:
 
 
 def parse_hci_dev(text: str) -> dict[str, str]:
-    """`hcitool dev` → {BD_ADDR_upper: hciN}. Lines look like `\\thci0\\tAC:A7:F1:29:9D:1D`."""
+    """`hcitool dev` → {BD_ADDR_upper: hciN}. Lines look like `\\thci0\\tAA:BB:CC:DD:E0:1F`."""
     out: dict[str, str] = {}
     for line in text.splitlines():
         m = re.search(r"(hci\d+)\s+([0-9A-Fa-f:]{17})", line)
@@ -69,12 +69,12 @@ async def dbus_hci() -> dict[str, str]:
     THE ONLY SOURCE THAT KNOWS A CONTROLLER WITH NO PUBLIC ADDRESS. sysfs and `hcitool dev` both read
     the controller's PUBLIC address, and an LE-only controller is entitled not to have one: a Raytac
     MDBT50Q running a STOCK Zephyr USB HCI image reports 00:00:00:00:00:00 to both while BlueZ has given
-    it the static-random identity C6:CF:3C:4E:75:F0 (top two bits set — that is what makes it static
+    it the static-random identity AA:BB:CC:DD:E0:42 (top two bits set — that is what makes it static
     random).
 
     ⚠️ Not every Zephyr image behaves that way, and this docstring implied they all do. A FIXED-ADDRESS
     build reports a real public address to `hciconfig`/sysfs — measured 2026-09-11 on three dongles
-    (`99:67:24:2E:CD:98`, `21:BF:D5:80:09:C0`, `E7:FC:6D:6B:A4:4E`). This function stays necessary
+    (`AA:BB:CC:DD:E0:2E`, `AA:BB:CC:DD:E0:51`, `AA:BB:CC:DD:E0:47`). This function stays necessary
     either way: it resolves BOTH kinds, and the unpatched image is still the case it was written for.
 
     That identity is not cosmetic. It is the address BlueZ bonds with, the one `bluetoothctl` prints,

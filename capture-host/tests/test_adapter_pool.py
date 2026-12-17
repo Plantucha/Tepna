@@ -2,7 +2,7 @@
 # Copyright 2026 Michal Planicka · SPDX-License-Identifier: Apache-2.0
 """The radio pool: discovered, not configured. Plug an adapter in and it joins.
 
-Uses the box's real MACs, because the arrangement they produce is the fix being tested: three radios
+Uses the box's real arrangement, because that is the fix being tested. The addresses are synthetic: three radios
 present, every wearable on one of them, and the AX210 idle while the others collide.
 """
 
@@ -10,11 +10,11 @@ import adapter_pool as P
 
 # ⚠️ THE ROLES MOVED, THE COMMENTS DID NOT. Re-read off the box 2026-09-06 (`bluetoothctl list` for
 # the MACs — NOT `bluetoothctl info`, which answers for the DEFAULT controller only — plus
-# `hciconfig <hci>` and the USB vid per adapter). These say WHICH RADIO each MAC is; the role claims
+# `hciconfig <hci>` and the USB vid per adapter). These say WHICH RADIO each constant is; the role claims
 # are dated because roles are what drift.
-UB = "AC:A7:F1:29:9D:1D"  # hci0 — TP-Link UB500 (vid 2357)
-SENA = "00:01:95:CC:53:02"  # hci1 — CSR/Sena (vid 0a12); the wearables' global `adapter:` (config:6)
-AX = "28:0C:50:0C:18:FD"  # hci2 — Intel AX210 (vid 8087); carries the CPAP (config:142
+UB = "AA:BB:CC:DD:E0:1F"  # hci0 — TP-Link UB500 (vid 2357)
+SENA = "AA:BB:CC:DD:E0:24"  # hci1 — CSR/Sena (vid 0a12); the wearables' global `adapter:` (config:6)
+AX = "AA:BB:CC:DD:E0:33"  # hci2 — Intel AX210 (vid 8087); carries the CPAP (config:142
 #                           `cpap.ble_stream.adapter`). It was "plugged in 2026-08-30 and unused" when
 #                           this file was written; it is neither now.
 DEVS = ["H10", "Verity", "O2Ring", "Coospo"]

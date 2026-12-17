@@ -17,8 +17,8 @@ import pytest
 
 import ble_sniff
 
-RESMED = "04:CD:15:3A:0B:BD"
-RESMED_WIRE = bytes.fromhex("bd0b3a15cd04")
+RESMED = "AA:BB:CC:DD:E0:29"
+RESMED_WIRE = bytes.fromhex("29e0ddccbbaa")
 PHONE_WIRE = bytes.fromhex("112233445566")
 AA = ble_sniff.ADV_ACCESS_ADDRESS
 
@@ -494,10 +494,10 @@ def test_report_states_the_crc_exclusion_even_at_zero():
 # it. Both are answered here as pure functions of the summary, so the shell test only has to prove
 # the plumbing.
 
-SENA = "00:1B:DC:F4:AB:CD"  # one of OUR adapters
-SENA_WIRE = bytes.fromhex("cdabf4dc1b00")
-RING = "D1:98:62:7C:92:B3"  # one of OUR devices
-RING_WIRE = bytes.fromhex("b3927c6298d1")
+SENA = "AA:BB:CC:DD:E0:B0"  # one of OUR adapters
+SENA_WIRE = bytes.fromhex("b0e0ddccbbaa")
+RING = "AA:BB:CC:DD:E0:10"  # one of OUR devices
+RING_WIRE = bytes.fromhex("10e0ddccbbaa")
 STRANGER_WIRE = bytes.fromhex("665544332211")
 STRANGER = "11:22:33:44:55:66"
 
@@ -599,12 +599,12 @@ def test_device_addresses_reads_only_the_addresses(tmp_path):
     cfg = tmp_path / "config.yaml"
     cfg.write_text(
         "devices:\n"
-        '  - name: ring\n    address: "d1:98:62:7c:92:b3"\n    bond_key: SECRET\n'
-        "  - name: h10\n    address: ' 24:AC:AC:0C:30:1E '\n"
+        '  - name: ring\n    address: "aa:bb:cc:dd:e0:10"\n    bond_key: SECRET\n'
+        "  - name: h10\n    address: ' AA:BB:CC:DD:E0:15 '\n"
         "  - name: muse\n"  # no address — a name-only entry contributes nothing
         "  -\n"  # a null entry (trailing dash) must not crash it
     )
-    assert ble_sniff.device_addresses(str(cfg)) == {RING, "24:AC:AC:0C:30:1E"}
+    assert ble_sniff.device_addresses(str(cfg)) == {RING, "AA:BB:CC:DD:E0:15"}
     empty = tmp_path / "empty.yaml"
     empty.write_text("")
     assert ble_sniff.device_addresses(str(empty)) == set()

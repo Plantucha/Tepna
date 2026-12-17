@@ -42,7 +42,7 @@ import pull_session
 from test_pull_once_survivors_p3 import _bound_data_waits
 from test_pull_session import FakeRing, _install, _run
 
-ADDR = "D1:98:62:7C:92:B3"
+ADDR = "AA:BB:CC:DD:E0:10"
 TS = "20260719010000"
 SUBMAGIC = bytes([0x48, 0x12, 0x5A, 0xDA])
 

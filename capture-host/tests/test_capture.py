@@ -46,14 +46,14 @@ def test_phantom_link_is_wedge_and_names_address():
     devs = [
         {
             "name": "O2Ring",
-            "address": "D1:98:62:7C:92:B3",
+            "address": "AA:BB:CC:DD:E0:10",
             "connected": False,
             "last_error": None,
             "bluez_connected": True,
         }
     ]
     h = capture.classify_adapter_health(devs)
-    assert h["wedged"] is True and h["phantom"] == ["D1:98:62:7C:92:B3"]
+    assert h["wedged"] is True and h["phantom"] == ["AA:BB:CC:DD:E0:10"]
 
 
 def test_connected_device_not_flagged():

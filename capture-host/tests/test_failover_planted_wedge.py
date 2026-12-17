@@ -17,8 +17,8 @@ import capture
 import pytest
 from test_capture_runners import _dev, _run, _stop_after
 
-PINNED = "00:01:95:CC:53:02"  # Sena — the radio we wedge
-SPARE = "F0:D5:BF:1E:79:21"  # Intel — up, addressable, not pinned
+PINNED = "AA:BB:CC:DD:E0:24"  # Sena — the radio we wedge
+SPARE = "AA:BB:CC:DD:E0:38"  # Intel — up, addressable, not pinned
 
 
 @pytest.fixture(autouse=True)
@@ -95,7 +95,7 @@ def _cfg(**over):
 def _run_watchdog(monkeypatch, cfg, polls=6):
     capture.STATUS["devices"]["H10"] = {
         "connected": False,
-        "address": "24:AC:AC:02:84:96",
+        "address": "AA:BB:CC:DD:E0:1A",
         "last_error": "TimeoutError",
     }
     _stop_after(monkeypatch, polls)
@@ -357,7 +357,7 @@ def _distress_scan(monkeypatch, verdicts, *, on_adapter=PINNED):
 
 
 def _run_healthy_watchdog(monkeypatch, cfg, polls=4):
-    capture.STATUS["devices"]["H10"] = {"connected": True, "address": "24:AC:AC:02:84:96"}
+    capture.STATUS["devices"]["H10"] = {"connected": True, "address": "AA:BB:CC:DD:E0:1A"}
     _stop_after(monkeypatch, polls)
     _run(capture.adapter_watchdog(PINNED, cfg))
 
@@ -594,7 +594,7 @@ def test_ABSENT_PIN_defers_to_the_LADDER_when_nothing_is_streaming(monkeypatch, 
     rung fires, so this cause stands down and says which owner has it."""
     caplog.set_level("INFO")
     _absent(monkeypatch)
-    capture.STATUS["devices"]["H10"] = {"connected": False, "address": "24:AC:AC:02:84:96"}
+    capture.STATUS["devices"]["H10"] = {"connected": False, "address": "AA:BB:CC:DD:E0:1A"}
     _stop_after(monkeypatch, 4)
     _run(capture.adapter_watchdog(PINNED, _cfg(absent_pin_failover=True)))
     assert [e for e in capture._RADIO_EVENTS if e["cause"] == "pin-absent"] == []

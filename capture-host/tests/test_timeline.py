@@ -142,12 +142,12 @@ def test_link_samples_are_keyed_on_address_when_present(tmp_path):
     p.write_text(
         "Phone timestamp;device;connected;rssi_dbm;battery_pct;frames_dropped;"
         "frames_duplicated;link_epoch;address\n"
-        "2026-07-25T22:00:01.000;Polar Verity Sense;1;-61;94;;;3;24:AC:AC:0C:30:1E\n"
-        "2026-07-25T22:00:35.000;Polar Sense 0C301E3F;1;-63;94;;;3;24:AC:AC:0C:30:1E\n"
+        "2026-07-25T22:00:01.000;Polar Verity Sense;1;-61;94;;;3;AA:BB:CC:DD:E0:15\n"
+        "2026-07-25T22:00:35.000;Polar Sense 0C301E3F;1;-63;94;;;3;AA:BB:CC:DD:E0:15\n"
     )
     got = timeline.read_link_samples(str(tmp_path))
-    assert list(got) == ["24:AC:AC:0C:30:1E"], "two names, one device"
-    assert len(got["24:AC:AC:0C:30:1E"]) == 2
+    assert list(got) == ["AA:BB:CC:DD:E0:15"], "two names, one device"
+    assert len(got["AA:BB:CC:DD:E0:15"]) == 2
 
 
 def test_a_pre_address_sidecar_still_parses_by_name(tmp_path):
@@ -295,10 +295,10 @@ def test_a_name_keyed_row_folds_onto_the_address_when_the_night_shows_the_mappin
     """Rows written after the address column arrived carry BOTH name and address, which is enough to
     place the earlier name-only rows on the same device — no config, no guessing."""
     _link_csv(tmp_path, ["2026-07-26T01:00:00.000;Polar H10 02849638;1;-70;80;;;1\n"], with_address=False)
-    _link_csv(tmp_path, ["2026-07-26T09:00:00.000;Polar H10 02849638;1;-72;80;;;1;24:AC:AC:02:84:96\n"])
+    _link_csv(tmp_path, ["2026-07-26T09:00:00.000;Polar H10 02849638;1;-72;80;;;1;AA:BB:CC:DD:E0:1A\n"])
     got = timeline.read_link_samples(str(tmp_path))
-    assert list(got) == ["24:AC:AC:02:84:96"], f"expected one device, got {list(got)}"
-    assert len(got["24:AC:AC:02:84:96"]) == 2, "the pre-address row must fold onto the address"
+    assert list(got) == ["AA:BB:CC:DD:E0:1A"], f"expected one device, got {list(got)}"
+    assert len(got["AA:BB:CC:DD:E0:1A"]) == 2, "the pre-address row must fold onto the address"
 
 
 def test_an_unmappable_name_is_left_under_its_name_and_not_guessed_at(tmp_path):
@@ -313,11 +313,11 @@ def test_merge_link_samples_takes_every_key_not_the_first_that_answers(tmp_path)
     """THE bug: `or` picked one bucket. A device's history can be spread over its address, its current
     name and the name it had before a rename — all of it is the same radio."""
     link = {
-        "24:AC:AC:0C:30:1E": [(200.0, 1, -60.0)],
+        "AA:BB:CC:DD:E0:15": [(200.0, 1, -60.0)],
         "Polar Verity Sense": [(300.0, 1, -61.0)],
         "Polar Sense 0C301E3F": [(100.0, 1, -62.0)],
     }
-    got = timeline.merge_link_samples(link, ["24:AC:AC:0C:30:1E", "Polar Verity Sense", "Polar Sense 0C301E3F"])
+    got = timeline.merge_link_samples(link, ["AA:BB:CC:DD:E0:15", "Polar Verity Sense", "Polar Sense 0C301E3F"])
     assert [t for t, _, _ in got] == [100.0, 200.0, 300.0], "merged AND time-ordered"
 
 
@@ -334,7 +334,7 @@ def test_build_gathers_a_renamed_device_via_its_name_alias(tmp_path):
         [f"2026-07-26T0{h}:00:00.000;Polar Sense 0C301E3F;1;-6{h};94;;;3\n" for h in range(1, 6)],
         with_address=False,
     )
-    _link_csv(tmp_path, ["2026-07-26T09:00:00.000;Polar Verity Sense;1;-60;94;;;3;24:AC:AC:0C:30:1E\n"])
+    _link_csv(tmp_path, ["2026-07-26T09:00:00.000;Polar Verity Sense;1;-60;94;;;3;AA:BB:CC:DD:E0:15\n"])
     out = timeline.build(
         str(tmp_path),
         [
@@ -342,7 +342,7 @@ def test_build_gathers_a_renamed_device_via_its_name_alias(tmp_path):
                 "name": "Polar Verity Sense",
                 "device_id": "0C301E3F",
                 "name_aliases": ["Polar Sense 0C301E3F"],
-                "address": "24:AC:AC:0C:30:1E",
+                "address": "AA:BB:CC:DD:E0:15",
                 "streams": [],
             }
         ],
@@ -355,10 +355,10 @@ def test_build_gathers_a_renamed_device_via_its_name_alias(tmp_path):
 def test_build_without_an_alias_still_gets_the_address_and_current_name(tmp_path):
     """The common case needs no configuration at all — that is what the auto-fold is for."""
     _link_csv(tmp_path, ["2026-07-26T01:00:00.000;Polar H10 02849638;1;-70;80;;;1\n"], with_address=False)
-    _link_csv(tmp_path, ["2026-07-26T09:00:00.000;Polar H10 02849638;1;-72;80;;;1;24:AC:AC:02:84:96\n"])
+    _link_csv(tmp_path, ["2026-07-26T09:00:00.000;Polar H10 02849638;1;-72;80;;;1;AA:BB:CC:DD:E0:1A\n"])
     out = timeline.build(
         str(tmp_path),
-        [{"name": "Polar H10 02849638", "device_id": "02849638", "address": "24:AC:AC:02:84:96", "streams": []}],
+        [{"name": "Polar H10 02849638", "device_id": "02849638", "address": "AA:BB:CC:DD:E0:1A", "streams": []}],
         buckets=12,
     )
     pts = [r for r in out["devices"][0]["rssi"] if r is not None]
@@ -507,11 +507,11 @@ def test_read_link_samples_accepts_several_directories_and_folds_across_them(tmp
     )
     (t / "Tepna_20260726000000_LINK.csv").write_text(
         "Phone timestamp;device;connected;rssi_dbm;battery_pct;frames_dropped;frames_duplicated;"
-        "link_epoch;address\n2026-07-26T01:00:00.000;Polar H10 02849638;1;-72;80;;;1;24:AC:AC:02:84:96\n"
+        "link_epoch;address\n2026-07-26T01:00:00.000;Polar H10 02849638;1;-72;80;;;1;AA:BB:CC:DD:E0:1A\n"
     )
     got = timeline.read_link_samples([str(y), str(t)])
-    assert list(got) == ["24:AC:AC:02:84:96"], f"one device across two folders, got {list(got)}"
-    assert len(got["24:AC:AC:02:84:96"]) == 2
+    assert list(got) == ["AA:BB:CC:DD:E0:1A"], f"one device across two folders, got {list(got)}"
+    assert len(got["AA:BB:CC:DD:E0:1A"]) == 2
 
 
 def test_read_link_samples_still_accepts_a_single_directory(tmp_path):
@@ -779,7 +779,7 @@ def test_the_provenance_comment_lines_are_skipped_before_the_header(tmp_path):
     _link(
         tmp_path,
         "2026-08-03T22:00:00.000;H10;1;-55;90;0;0;1;AA:BB:CC:DD:EE:FF",
-        comment="# adapter=hci1 hci=00:1A:7D:DA:71:13",
+        comment="# adapter=hci1 hci=AA:BB:CC:DD:E0:65",
     )
     got = timeline.read_link_samples(str(tmp_path))
     assert got and list(got) == ["AA:BB:CC:DD:EE:FF"], "the comment line is not the header"

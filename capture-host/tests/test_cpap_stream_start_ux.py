@@ -107,7 +107,7 @@ def test_an_ABSENT_cpap_is_an_ORDINARY_ANSWER_not_a_500():
         _NotFound.__name__ = "BleakDeviceNotFoundError"
 
         async def connect():
-            raise _NotFound("04:CD:15:3A:0B:BD not found")
+            raise _NotFound("AA:BB:CC:DD:E0:29 not found")
 
         c = CS.LiveStreamController(_ControllerBus(), connect, _creds, _idle_devices, pump=_idle_pump)
         r = await c.op("start")

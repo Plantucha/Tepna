@@ -122,10 +122,10 @@ def test_link_log_records_both_the_pinned_adapter_and_the_resolved_hci(tmp_path)
     """Both are kept because hci indices re-enumerate — a controller power-cycle swapped hci0/hci2 on
     2026-07-18, so neither alone identifies the radio after the fact."""
     p = tmp_path / "Tepna_20260725_LINK.csv"
-    w = writers.LinkLogWriter(str(p), adapter="AC:A7:F1:29:9D:1D", hci="hci0")
+    w = writers.LinkLogWriter(str(p), adapter="AA:BB:CC:DD:E0:1F", hci="hci0")
     w.close()
     head = p.read_text().splitlines()[0]
-    assert head.startswith("# adapter=AC:A7:F1:29:9D:1D") and "hci=hci0" in head
+    assert head.startswith("# adapter=AA:BB:CC:DD:E0:1F") and "hci=hci0" in head
 
 
 def test_link_log_names_the_default_adapter_when_unpinned(tmp_path):

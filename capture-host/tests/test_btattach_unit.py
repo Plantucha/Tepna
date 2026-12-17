@@ -38,7 +38,7 @@ def _unit():
     return open(UNIT, encoding="utf-8").read()
 
 
-ADDR = "E7:FC:6D:6B:A4:4E"
+ADDR = "AA:BB:CC:DD:E0:47"
 FAKE_SERIAL = "1111111111111111"
 
 

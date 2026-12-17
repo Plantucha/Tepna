@@ -21,8 +21,8 @@ from test_capture_runners import _dev, _run, _stop_after  # noqa: E402
 from test_verdict import js_validate  # noqa: E402
 
 T0 = 1_700_000_000_000
-PIN = "00:01:95:CC:53:02"
-OTHER = "28:0C:50:0C:18:FD"
+PIN = "AA:BB:CC:DD:E0:24"
+OTHER = "AA:BB:CC:DD:E0:33"
 
 
 def ok(v, status):
@@ -150,7 +150,7 @@ def test_every_probe_answered_is_PASS_over_every_radio():
 def test_two_consecutive_unanswered_polls_is_FAIL_naming_the_radio_the_run_and_the_times():
     rows = _rows([True, False, False, True]) + _rows([True] * 4, mac=OTHER, hci="hci1", pinned=False)
     v = ok(H.verdict_object(rows), "FAIL")
-    assert "hci0 00:01:95:CC:53:02 (pinned): 2 of 4 polls unanswered, longest run 2" in v["reason"]
+    assert "hci0 AA:BB:CC:DD:E0:24 (pinned): 2 of 4 polls unanswered, longest run 2" in v["reason"]
     assert f"first at {T0 + 60_000} ms, last at {T0 + 120_000} ms" in v["reason"]
     assert v["result"]["radios"][PIN]["longest_run"] == 2 and OTHER not in v["reason"]
 
@@ -232,6 +232,33 @@ def test_a_radio_whose_every_probe_was_undeterminable_is_excluded_and_all_such_i
 def test_no_rows_is_NOT_RUN_never_PASS():
     v = ok(H.verdict_object([]), "NOT_RUN")
     assert v["result"] is None and H.FILE_NAME in v["reason"]
+
+
+def test_the_sample_judges_exactly_two_radios_over_ten_minutes_with_one_missed_probe(monkeypatch):
+    """The adoption gate reads this object, so its night is pinned row by row: the addresses are
+    synthetic ones, one radio misses the eighth poll, and the caller names the night as synthetic."""
+    seen, flags, real_row = [], [], H.row
+    monkeypatch.setattr(H, "row", lambda *a: flags.append(a[3]) or real_row(*a))
+    monkeypatch.setattr(H, "verdict_object", lambda rows, **kw: seen.append((rows, kw)) or {"v": 1})
+    assert H.verdict_sample() == {"v": 1}
+    # `row` writes None and False as the same "0", so the flag is read where it is passed
+    assert [type(f) for f in flags] == [bool] * 20
+    t0 = 1_700_000_000_000
+
+    def want(i, hci, mac, pinned, responds, ms):
+        return {
+            "probed_ms": t0 + i * 60_000,
+            "hci": hci,
+            "mac": mac,
+            "pinned": pinned,
+            "up": True,
+            "responds": responds,
+            "probe_ms": ms,
+        }
+
+    pinned = [want(i, "hci0", "AA:BB:CC:DD:E0:24", True, i != 7, 12) for i in range(10)]
+    other = [want(i, "hci1", "AA:BB:CC:DD:E0:33", False, True, 9) for i in range(10)]
+    assert seen == [(pinned + other, {"night": "<synthetic>", "root": "<synthetic>"})]
 
 
 def test_sample_is_the_shortfall_shape_and_the_cli_prints_it(capsys):
@@ -335,7 +362,7 @@ def _watchdog_rig(monkeypatch, tmp_path, *, other_responds=False):
         },
         "devices": [_dev(name="H10")],
     }
-    capture.STATUS["devices"]["H10"] = {"connected": True, "address": "24:AC:AC:02:84:96", "last_error": None}
+    capture.STATUS["devices"]["H10"] = {"connected": True, "address": "AA:BB:CC:DD:E0:1A", "last_error": None}
     cfg["_probed"] = probed
     return cfg
 

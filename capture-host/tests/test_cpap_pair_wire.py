@@ -228,11 +228,11 @@ def test_build_pairer_hands_the_session_the_RADIO_it_pairs_on(tmp_path, monkeypa
     _isolate_registry(monkeypatch)
     ctl = SimpleNamespace(_busy=lambda: False, _running=lambda: False)
     s = capture._build_cpap_pairer(
-        _cfg(adapter="28:0C:50:0C:18:FD"), str(tmp_path / "config.yaml"), ctl, connect=_noop_connect, on_paired=None
+        _cfg(adapter="AA:BB:CC:DD:E0:33"), str(tmp_path / "config.yaml"), ctl, connect=_noop_connect, on_paired=None
     )
-    assert s._adapter == "28:0C:50:0C:18:FD"
+    assert s._adapter == "AA:BB:CC:DD:E0:33"
     st = s.status()
-    assert st["adapter"] == "28:0C:50:0C:18:FD" and st["adapter_usable"] is True
+    assert st["adapter"] == "AA:BB:CC:DD:E0:33" and st["adapter_usable"] is True
 
 
 def test_build_pairer_reports_NO_radio_when_config_pins_none(tmp_path, monkeypatch):

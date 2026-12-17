@@ -21,7 +21,7 @@ import oxyii
 import pull_session
 from test_pull_session import DEV, FakeRing, _install
 
-ADDR = "D1:98:62:7C:92:B3"
+ADDR = "AA:BB:CC:DD:E0:10"
 TS = "20260829030105"
 BLOB = bytes([0x01, 0x03, 0, 0, 0, 0, 0, 0, 0x04, 0x00]) + bytes([96, 50, 0]) * 60 + bytes(48)
 

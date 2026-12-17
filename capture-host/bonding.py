@@ -22,8 +22,8 @@ log = logging.getLogger("tepna.bonding")
 
 _ADDR_RE = re.compile(r"Device ([0-9A-F:]{17}) (.+)")
 # bluetoothctl emits PROPERTY UPDATES in the same `Device <addr> <rest>` shape as announcements:
-#     [NEW] Device 24:AC:AC:0C:30:1E Polar Sense 0C301E3F
-#     [CHG] Device 24:AC:AC:0C:30:1E RSSI: 0xffffffd8 (-40)
+#     [NEW] Device AA:BB:CC:DD:E0:15 Polar Sense 0C301E3F
+#     [CHG] Device AA:BB:CC:DD:E0:15 RSSI: 0xffffffd8 (-40)
 # so a naive capture takes "RSSI: 0xffffffd8 (-40)" for the device's NAME. That is not cosmetic: the
 # monitor infers vendor/model from the name, finds no match, and the identity gate then refuses to
 # remember the sensor at all — "not recognised — needs vendor, model" for a device sitting at -40 dBm
@@ -38,7 +38,7 @@ _PROP_RE = re.compile(
 # colon-only pattern let it through as a NAME: measured on vigil 2026-10-10, the Devices list showed
 # "TxPower is nil" for the AirSense 11 (BlueZ had its real "ResMed …" name cached) and "RSSI is nil" for a
 # dozen neighbours — each a real device hidden behind a status message.
-# A name bluetoothctl synthesises from the address ("24-AC-AC-0C-30-1E") carries no vendor information;
+# A name bluetoothctl synthesises from the address ("AA-BB-CC-DD-E0-15") carries no vendor information;
 # a real one must be allowed to replace it when a later line supplies it.
 _ADDR_NAME_RE = re.compile(r"^[0-9A-F]{2}([-:][0-9A-F]{2}){5}$", re.I)
 _RSSI_LINE_RE = re.compile(r"Device ([0-9A-F:]{17}) RSSI:.*?\((-?\d+)\)", re.I)

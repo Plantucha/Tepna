@@ -619,7 +619,7 @@ def test_a_polar_listing_that_raises_reports_the_exception_as_a_bad_gateway(tmp_
     every BLE fault as `NoneType`. The device is upstream of the monitor, so 502 is the honest code."""
     import polar_psftp
 
-    polar = {**H10, "vendor": "Polar", "address": "24:AC:AC:0C:30:1E"}
+    polar = {**H10, "vendor": "Polar", "address": "AA:BB:CC:DD:E0:15"}
 
     async def boom(*a, **k):
         raise ConnectionError("device disconnected mid-discovery")
@@ -628,7 +628,7 @@ def test_a_polar_listing_that_raises_reports_the_exception_as_a_bad_gateway(tmp_
     app, *_ = _mk(tmp_path, devices=[polar])
 
     async def go(c):
-        r = await c.get("/api/polar/recordings?address=24:AC:AC:0C:30:1E")
+        r = await c.get("/api/polar/recordings?address=AA:BB:CC:DD:E0:15")
         return r.status, await r.json()
 
     status, body = _serve(app, go)
@@ -642,7 +642,7 @@ def test_a_polar_listing_that_is_busy_reports_the_holder_of_the_lock(tmp_path, m
     import offline_lock
     import polar_psftp
 
-    polar = {**H10, "vendor": "Polar", "address": "24:AC:AC:0C:30:1E"}
+    polar = {**H10, "vendor": "Polar", "address": "AA:BB:CC:DD:E0:15"}
 
     async def busy(*a, **k):
         raise offline_lock.OfflineBusy("o2ring pull")
@@ -651,7 +651,7 @@ def test_a_polar_listing_that_is_busy_reports_the_holder_of_the_lock(tmp_path, m
     app, *_ = _mk(tmp_path, devices=[polar])
 
     async def go(c):
-        r = await c.get("/api/polar/recordings?address=24:AC:AC:0C:30:1E")
+        r = await c.get("/api/polar/recordings?address=AA:BB:CC:DD:E0:15")
         return r.status, await r.json()
 
     status, body = _serve(app, go)
@@ -721,7 +721,7 @@ def test_a_pull_progress_percentage_is_a_real_percentage(tmp_path, monkeypatch):
     puts a fraction in a progress bar, the other ends a completed pull at 101 %."""
     import polar_psftp
 
-    polar = {**H10, "vendor": "Polar", "address": "24:AC:AC:0C:30:1E"}
+    polar = {**H10, "vendor": "Polar", "address": "AA:BB:CC:DD:E0:15"}
     seen = []
 
     async def fake_pull(address, session, out_dir, adapter=None, on_progress=None, device_id=None):
@@ -736,7 +736,7 @@ def test_a_pull_progress_percentage_is_a_real_percentage(tmp_path, monkeypatch):
     app, _cfg, st, *_ = _mk(tmp_path, devices=[polar])
 
     status, _body = _post(
-        app, "/api/polar/pull", {"address": "24:AC:AC:0C:30:1E", "session": "/U/0/20260719/E/034500/"}
+        app, "/api/polar/pull", {"address": "AA:BB:CC:DD:E0:15", "session": "/U/0/20260719/E/034500/"}
     )
     assert status == 200
     # `100 * done // total`: floor division on purpose, so 1/8 reads 12. The mutants are `/` (12.5,
@@ -799,8 +799,8 @@ def test_timesync_all_reports_a_result_for_every_configured_device(tmp_path, mon
         return {"ok": True, "source": "ntp"}
 
     monkeypatch.setattr(webmon.clockcfg, "sync_now", fake_host)
-    ring = {**H10, "name": "Ring", "vendor": "Wellue", "address": "D1:98:62:7C:92:B3"}
-    polar = {**H10, "name": "H10", "vendor": "Polar", "address": "24:AC:AC:0C:30:1E"}
+    ring = {**H10, "name": "Ring", "vendor": "Wellue", "address": "AA:BB:CC:DD:E0:10"}
+    polar = {**H10, "name": "H10", "vendor": "Polar", "address": "AA:BB:CC:DD:E0:15"}
 
     synced = []
 
@@ -819,14 +819,14 @@ def test_timesync_all_reports_a_result_for_every_configured_device(tmp_path, mon
     assert body["host"] == {"ok": True, "source": "ntp"}
     by_name = {d["name"]: d for d in body["devices"]}
     assert by_name["Ring"] == {
-        "address": "D1:98:62:7C:92:B3",
+        "address": "AA:BB:CC:DD:E0:10",
         "name": "Ring",
         "ok": True,
         "skipped": "auto",
         "detail": "re-syncs on every connect",
     }
-    assert by_name["H10"]["ok"] is True and by_name["H10"]["address"] == "24:AC:AC:0C:30:1E"
-    assert synced == ["24:AC:AC:0C:30:1E"], "only the Polar device is actually told the time"
+    assert by_name["H10"]["ok"] is True and by_name["H10"]["address"] == "AA:BB:CC:DD:E0:15"
+    assert synced == ["AA:BB:CC:DD:E0:15"], "only the Polar device is actually told the time"
 
 
 def test_timesync_all_says_unavailable_when_no_syncer_is_wired(tmp_path, monkeypatch):
@@ -839,7 +839,7 @@ def test_timesync_all_says_unavailable_when_no_syncer_is_wired(tmp_path, monkeyp
         return {"ok": True}
 
     monkeypatch.setattr(webmon.clockcfg, "sync_now", fake_host)
-    polar = {**H10, "name": "H10", "vendor": "Polar", "address": "24:AC:AC:0C:30:1E"}
+    polar = {**H10, "name": "H10", "vendor": "Polar", "address": "AA:BB:CC:DD:E0:15"}
     app, *_ = _mk(tmp_path, devices=[polar])  # no sync_time= wired in
 
     async def go(c):
@@ -857,9 +857,9 @@ def test_a_polar_pull_refuses_a_session_that_is_not_an_absolute_path(tmp_path):
     `not dev` arm rejects first, so the second arm was never reached in either direction.
 
     The session is interpolated into an output path, so a relative one escapes the captures tree."""
-    polar = {**H10, "vendor": "Polar", "address": "24:AC:AC:0C:30:1E"}
+    polar = {**H10, "vendor": "Polar", "address": "AA:BB:CC:DD:E0:15"}
     app, *_ = _mk(tmp_path, devices=[polar])
-    status, body = _post(app, "/api/polar/pull", {"address": "24:AC:AC:0C:30:1E", "session": "U/0/20260719/E/034500/"})
+    status, body = _post(app, "/api/polar/pull", {"address": "AA:BB:CC:DD:E0:15", "session": "U/0/20260719/E/034500/"})
     assert status == 400
     assert body == {"ok": False, "error": "bad address or session path"}
 

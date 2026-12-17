@@ -177,7 +177,7 @@ def test_a_mostly_unreachable_journal_refuses_to_answer():
 # Every fixture above is synthetic. These three lines are verbatim from
 # `journalctl -u tepna-capture.service` over Aug 29 19:00 → Aug 30 08:00, with the counts observed:
 #
-#   851×  BleakDeviceNotFoundError: Device with address 04:CD:15:3A:0B:BD was not found.
+#   851×  BleakDeviceNotFoundError: Device with address AA:BB:CC:DD:E0:29 was not found.
 #     5×  BleakCharacteristicNotFoundError: Characteristic a6220003-…-cb089d2044aa was not found!
 #     5×  BleakDBusError: [org.freedesktop.DBus.Error.NoReply] Message recipient disconnected …
 #
@@ -187,7 +187,7 @@ def test_a_mostly_unreachable_journal_refuses_to_answer():
 # opposite, and only the real line could answer it — the synthetic "not found after 10.0 seconds,
 # timed out" fixture is a DIFFERENT shape that this night never produced.
 _BLACKOUT = [
-    ("BleakDeviceNotFoundError", "Device with address 04:CD:15:3A:0B:BD was not found.", "absent"),
+    ("BleakDeviceNotFoundError", "Device with address AA:BB:CC:DD:E0:29 was not found.", "absent"),
     # ⚠️ CORRECTED IN REVIEW, and the correction is the interesting one. This class is raised at GATT
     # time — AFTER a successful connect — so it PROVES the device was reached. Its message says "was
     # not found!", and the text path duly classified it ABSENT: a device we had just talked to,
@@ -260,6 +260,6 @@ def test_BLUEZ_UNKNOWN_OBJECT_IS_DELIBERATELY_AN_ABSENCE():
     `bluez_wedge`'s rung, which fires off the shadow poller's own unreachable streak and never
     consults this verdict. If either of those changes, revisit this line first."""
     e = _exc(
-        "BleakDeviceNotFoundError", "Device with address 04:CD:15:3A:0B:BD was removed from BlueZ when scanning stopped"
+        "BleakDeviceNotFoundError", "Device with address AA:BB:CC:DD:E0:29 was removed from BlueZ when scanning stopped"
     )
     assert ble_discovery.classify_failure(e) == ble_discovery.ABSENT

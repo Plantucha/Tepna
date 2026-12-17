@@ -64,9 +64,9 @@ def test_every_sidecar_fsyncs_and_survives_double_close(tmp_path, make, write):
 
 # ── link_rssi.resolve_hci ───────────────────────────────────────────────────────────────────────────
 def test_parse_hci_dev():
-    assert link_rssi.parse_hci_dev("Devices:\n\thci0\tAC:A7:F1:29:9D:1D\n\thci2\t58:10:31:F3:2C:30\n") == {
-        "AC:A7:F1:29:9D:1D": "hci0",
-        "58:10:31:F3:2C:30": "hci2",
+    assert link_rssi.parse_hci_dev("Devices:\n\thci0\tAA:BB:CC:DD:E0:1F\n\thci2\tAA:BB:CC:DD:E0:56\n") == {
+        "AA:BB:CC:DD:E0:1F": "hci0",
+        "AA:BB:CC:DD:E0:56": "hci2",
     }
 
 
@@ -79,9 +79,9 @@ def _stub_hcitool(monkeypatch, out):
 
 def test_resolve_hci_maps_a_configured_mac_and_caches_it(monkeypatch):
     link_rssi._HCI_CACHE.clear()
-    _stub_hcitool(monkeypatch, "\thci2\tAC:A7:F1:29:9D:1D\n")
-    assert _run(link_rssi.resolve_hci("AC:A7:F1:29:9D:1D")) == "hci2"
-    assert link_rssi._HCI_CACHE.get("AC:A7:F1:29:9D:1D") == "hci2"  # cached
+    _stub_hcitool(monkeypatch, "\thci2\tAA:BB:CC:DD:E0:1F\n")
+    assert _run(link_rssi.resolve_hci("AA:BB:CC:DD:E0:1F")) == "hci2"
+    assert link_rssi._HCI_CACHE.get("AA:BB:CC:DD:E0:1F") == "hci2"  # cached
 
 
 def test_resolve_hci_uses_the_cache_without_refresh(monkeypatch):
@@ -115,23 +115,23 @@ def test_resolve_hci_none_adapter_takes_the_first_of_several_controllers(monkeyp
 def test_resolve_hci_returns_none_when_no_controllers(monkeypatch):
     link_rssi._HCI_CACHE.clear()
     _stub_hcitool(monkeypatch, "")
-    assert _run(link_rssi.resolve_hci("AC:A7:F1:29:9D:1D")) is None
+    assert _run(link_rssi.resolve_hci("AA:BB:CC:DD:E0:1F")) is None
 
 
 def test_resolve_hci_evicts_a_vanished_adapter_from_the_cache(monkeypatch):
     """A configured adapter that used to resolve but is now absent must be dropped from the cache, not
     keep serving a stale index — the exact 2026-07-18 hci re-enumeration bug."""
     link_rssi._HCI_CACHE.clear()
-    link_rssi._HCI_CACHE["AC:A7:F1:29:9D:1D"] = "hci2"  # stale entry
-    _stub_hcitool(monkeypatch, "\thci0\t58:10:31:F3:2C:30\n")  # our adapter no longer listed
-    assert _run(link_rssi.resolve_hci("AC:A7:F1:29:9D:1D", refresh=True)) is None
-    assert "AC:A7:F1:29:9D:1D" not in link_rssi._HCI_CACHE, "stale index must be evicted"
+    link_rssi._HCI_CACHE["AA:BB:CC:DD:E0:1F"] = "hci2"  # stale entry
+    _stub_hcitool(monkeypatch, "\thci0\tAA:BB:CC:DD:E0:56\n")  # our adapter no longer listed
+    assert _run(link_rssi.resolve_hci("AA:BB:CC:DD:E0:1F", refresh=True)) is None
+    assert "AA:BB:CC:DD:E0:1F" not in link_rssi._HCI_CACHE, "stale index must be evicted"
 
 
 def test_read_rssi_returns_none_without_a_helper_or_device(monkeypatch):
     monkeypatch.setattr(link_rssi.os.path, "exists", lambda _p: False)
-    assert _run(link_rssi.read_rssi("AC:A7:F1:29:9D:1D", "24:AC:AC:02:84:96")) is None
-    assert _run(link_rssi.read_rssi("AC:A7:F1:29:9D:1D", "")) is None
+    assert _run(link_rssi.read_rssi("AA:BB:CC:DD:E0:1F", "AA:BB:CC:DD:E0:1A")) is None
+    assert _run(link_rssi.read_rssi("AA:BB:CC:DD:E0:1F", "")) is None
 
 
 # ── pull_session: the best-effort MTU acquire ───────────────────────────────────────────────────────
@@ -300,7 +300,7 @@ def test_read_rssi_parses_a_helper_reading(monkeypatch):
 
     monkeypatch.setattr(link_rssi, "_run", fake_run)
     monkeypatch.setattr(link_rssi, "_MODE", None)
-    v = _run(link_rssi.read_rssi("AC:A7:F1:29:9D:1D", "24:AC:AC:02:84:96"))
+    v = _run(link_rssi.read_rssi("AA:BB:CC:DD:E0:1F", "AA:BB:CC:DD:E0:1A"))
     assert v == -63
 
 
@@ -311,7 +311,7 @@ def test_read_rssi_none_when_the_adapter_cannot_be_resolved(monkeypatch):
         return None
 
     monkeypatch.setattr(link_rssi, "resolve_hci", no_hci)
-    assert _run(link_rssi.read_rssi("AC:A7:F1:29:9D:1D", "24:AC:AC:02:84:96")) is None
+    assert _run(link_rssi.read_rssi("AA:BB:CC:DD:E0:1F", "AA:BB:CC:DD:E0:1A")) is None
 
 
 def test_read_rssi_none_when_both_privilege_modes_fail(monkeypatch):
@@ -327,7 +327,7 @@ def test_read_rssi_none_when_both_privilege_modes_fail(monkeypatch):
 
     monkeypatch.setattr(link_rssi, "_run", fake_run)
     monkeypatch.setattr(link_rssi, "_MODE", "direct")
-    assert _run(link_rssi.read_rssi("AC:A7:F1:29:9D:1D", "24:AC:AC:02:84:96")) is None
+    assert _run(link_rssi.read_rssi("AA:BB:CC:DD:E0:1F", "AA:BB:CC:DD:E0:1A")) is None
     assert link_rssi._MODE is None, "both modes failing must clear the cached mode for a fresh re-probe"
 
 

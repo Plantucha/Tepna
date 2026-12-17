@@ -27,7 +27,7 @@ DEV = [
         "device_id": "02849638",
         "model": "H10",
         "streams": ["ecg"],
-        "address": "24:AC:AC:02:84:96",
+        "address": "AA:BB:CC:DD:E0:1A",
     }
 ]
 
@@ -140,7 +140,7 @@ def test_a_genuinely_missing_stream_is_not_scope_suspect(tmp_path):
             "device_id": "0C301E3F",
             "model": "Verity",
             "streams": ["ppg"],
-            "address": "24:AC:AC:0C:30:1E",
+            "address": "AA:BB:CC:DD:E0:15",
         }
     ]
     summ = nightqc.summarize(d27, two)

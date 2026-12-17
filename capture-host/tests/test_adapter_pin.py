@@ -18,8 +18,8 @@ def _run(coro):
 
 
 def test_parse_hci_dev_maps_both_controllers():
-    out = "Devices:\n\thci2\tAC:A7:F1:29:9D:1D\n\thci0\t58:10:31:F3:2C:30\n"
-    assert link_rssi.parse_hci_dev(out) == {"AC:A7:F1:29:9D:1D": "hci2", "58:10:31:F3:2C:30": "hci0"}
+    out = "Devices:\n\thci2\tAA:BB:CC:DD:E0:1F\n\thci0\tAA:BB:CC:DD:E0:56\n"
+    assert link_rssi.parse_hci_dev(out) == {"AA:BB:CC:DD:E0:1F": "hci2", "AA:BB:CC:DD:E0:56": "hci0"}
 
 
 def test_adapter_kw_is_empty_when_unconfigured(monkeypatch):
@@ -28,7 +28,7 @@ def test_adapter_kw_is_empty_when_unconfigured(monkeypatch):
 
 
 def test_adapter_kw_pins_the_configured_mac(monkeypatch):
-    monkeypatch.setattr(capture, "ADAPTER", "AC:A7:F1:29:9D:1D")
+    monkeypatch.setattr(capture, "ADAPTER", "AA:BB:CC:DD:E0:1F")
 
     async def fake(mac, refresh=False):
         return "hci2"
@@ -42,7 +42,7 @@ def test_adapter_kw_pins_the_configured_mac(monkeypatch):
 
 def test_adapter_kw_follows_reenumeration(monkeypatch):
     """The whole point: the SAME configured MAC must resolve to whatever index it now holds."""
-    monkeypatch.setattr(capture, "ADAPTER", "AC:A7:F1:29:9D:1D")
+    monkeypatch.setattr(capture, "ADAPTER", "AA:BB:CC:DD:E0:1F")
     seq = iter(["hci0", "hci2"])  # before / after the power-cycle swap
 
     async def fake(mac, refresh=False):
@@ -55,7 +55,7 @@ def test_adapter_kw_follows_reenumeration(monkeypatch):
 
 def test_adapter_kw_degrades_when_adapter_missing(monkeypatch):
     """Configured adapter unplugged → fall back to the default rather than stopping capture."""
-    monkeypatch.setattr(capture, "ADAPTER", "AC:A7:F1:29:9D:1D")
+    monkeypatch.setattr(capture, "ADAPTER", "AA:BB:CC:DD:E0:1F")
 
     async def fake(mac, refresh=False):
         return None
@@ -69,7 +69,7 @@ def test_resolve_hci_refresh_drops_a_stale_cache_entry(monkeypatch):
     link_rssi._HCI_CACHE["AA:BB:CC:DD:EE:FF"] = "hci9"
 
     async def fake_run(cmd, timeout=4.0):
-        return "Devices:\n\thci0\t58:10:31:F3:2C:30\n"  # the cached MAC is gone
+        return "Devices:\n\thci0\tAA:BB:CC:DD:E0:56\n"  # the cached MAC is gone
 
     monkeypatch.setattr(link_rssi, "_run", fake_run)
     # sysfs is read FIRST and answers for the host's own controllers on an older kernel: stubbed empty so
@@ -82,7 +82,7 @@ def test_resolve_hci_refresh_drops_a_stale_cache_entry(monkeypatch):
 # ══ A CONTROLLER WITH NO PUBLIC ADDRESS (2026-07-26) ══════════════════════════════════════════
 # An LE-only controller is entitled to have no PUBLIC address. A Raytac MDBT50Q running Zephyr's USB
 # HCI reports 00:00:00:00:00:00 to both sysfs and `hcitool dev`, while BlueZ has given it the
-# static-random identity C6:CF:3C:4E:75:F0 — the address it bonds with, the one bluetoothctl prints,
+# static-random identity AA:BB:CC:DD:E0:42 — the address it bonds with, the one bluetoothctl prints,
 # and the one an operator would naturally put in `adapter:`.
 #
 # Without a source that knows it, resolve_hci returned None, capture logged "configured adapter not
@@ -97,14 +97,14 @@ def test_dbus_hci_maps_a_controller_that_has_only_a_static_random_identity(monke
     async def fake_run(argv):
         calls.append(argv)
         idx = argv[3].rsplit("/", 1)[1]
-        return {"hci0": 's "AC:A7:F1:29:9D:1D"', "hci1": 's "F0:D5:BF:1E:79:21"', "hci2": 's "C6:CF:3C:4E:75:F0"'}.get(
+        return {"hci0": 's "AA:BB:CC:DD:E0:1F"', "hci1": 's "AA:BB:CC:DD:E0:38"', "hci2": 's "AA:BB:CC:DD:E0:42"'}.get(
             idx, ""
         )
 
     monkeypatch.setattr(link_rssi, "_run", fake_run)
     monkeypatch.setattr(link_rssi.os, "listdir", lambda _p: ["hci0", "hci1", "hci2"])
     got = asyncio.run(link_rssi.dbus_hci())
-    assert got == {"AC:A7:F1:29:9D:1D": "hci0", "F0:D5:BF:1E:79:21": "hci1", "C6:CF:3C:4E:75:F0": "hci2"}
+    assert got == {"AA:BB:CC:DD:E0:1F": "hci0", "AA:BB:CC:DD:E0:38": "hci1", "AA:BB:CC:DD:E0:42": "hci2"}
 
 
 def test_dbus_hci_drops_an_all_zero_address(monkeypatch):
@@ -131,18 +131,18 @@ def test_dbus_hci_is_empty_when_busctl_is_absent(monkeypatch):
 
 
 def test_resolve_hci_falls_through_to_dbus_for_an_addressless_controller(monkeypatch):
-    """THE regression. hcitool sees hci2 as all-zero; only BlueZ knows it is C6:CF:3C:4E:75:F0."""
+    """THE regression. hcitool sees hci2 as all-zero; only BlueZ knows it is AA:BB:CC:DD:E0:42."""
     link_rssi._HCI_CACHE.clear()
     monkeypatch.setattr(link_rssi, "sysfs_hci", lambda *a, **k: {})
 
     async def fake_run(argv):
         if argv[0] == "hcitool":
-            return "Devices:\n\thci2\t00:00:00:00:00:00\n\thci0\tAC:A7:F1:29:9D:1D\n"
-        return 's "C6:CF:3C:4E:75:F0"' if argv[3].endswith("hci2") else 's "AC:A7:F1:29:9D:1D"'
+            return "Devices:\n\thci2\t00:00:00:00:00:00\n\thci0\tAA:BB:CC:DD:E0:1F\n"
+        return 's "AA:BB:CC:DD:E0:42"' if argv[3].endswith("hci2") else 's "AA:BB:CC:DD:E0:1F"'
 
     monkeypatch.setattr(link_rssi, "_run", fake_run)
     monkeypatch.setattr(link_rssi.os, "listdir", lambda _p: ["hci0", "hci2"])
-    assert asyncio.run(link_rssi.resolve_hci("C6:CF:3C:4E:75:F0", refresh=True)) == "hci2"
+    assert asyncio.run(link_rssi.resolve_hci("AA:BB:CC:DD:E0:42", refresh=True)) == "hci2"
 
 
 def test_resolve_hci_does_not_pay_for_dbus_when_hcitool_already_answered(monkeypatch):
@@ -153,10 +153,10 @@ def test_resolve_hci_does_not_pay_for_dbus_when_hcitool_already_answered(monkeyp
 
     async def fake_run(argv):
         seen.append(argv[0])
-        return "Devices:\n\thci0\tAC:A7:F1:29:9D:1D\n" if argv[0] == "hcitool" else 's "X"'
+        return "Devices:\n\thci0\tAA:BB:CC:DD:E0:1F\n" if argv[0] == "hcitool" else 's "X"'
 
     monkeypatch.setattr(link_rssi, "_run", fake_run)
-    assert asyncio.run(link_rssi.resolve_hci("AC:A7:F1:29:9D:1D", refresh=True)) == "hci0"
+    assert asyncio.run(link_rssi.resolve_hci("AA:BB:CC:DD:E0:1F", refresh=True)) == "hci0"
     assert "busctl" not in seen, "D-Bus must not be consulted when hcitool already resolved the pin"
 
 
@@ -173,8 +173,8 @@ def test_a_device_without_its_own_adapter_inherits_the_global():
 
     DISCRIMINATING, not just present: the pinned device must land on the OTHER instance. Asserting only
     that the inheriting device is owned would also pass if every device fell to the global."""
-    mac_a = "00:01:95:CC:53:02"
-    mac_b = "AC:A7:F1:29:9D:1D"
+    mac_a = "AA:BB:CC:DD:E0:24"
+    mac_b = "AA:BB:CC:DD:E0:1F"
     cfg = {
         "adapter": mac_a,
         "adapters": {"sena": mac_a, "ub500": mac_b},
@@ -200,7 +200,7 @@ def test_an_inherited_global_written_as_a_NAME_inherits_like_a_MAC():
 
     TWO adapter-less devices, because one cannot show a PARTITION — a bug returning only the first
     inheriting device would pass a single-device fixture."""
-    mac = "00:01:95:CC:53:02"
+    mac = "AA:BB:CC:DD:E0:24"
     by_name = {"adapter": "sena", "adapters": {"sena": mac}, "devices": [{"name": "d1"}, {"name": "d2"}]}
     by_mac = {"adapter": mac, "adapters": {"sena": mac}, "devices": [{"name": "d1"}, {"name": "d2"}]}
     assert [d["name"] for d in capture.instance_devices(by_name, "sena")] == ["d1", "d2"]
@@ -215,7 +215,7 @@ def test_an_unknown_global_name_still_inherits_NOTHING():
     global must NOT become "the default controller": `resolve_adapter_name` returns None for a name
     that is neither in the map nor a MAC, and that honesty is preserved. Without this, the fix could
     have been written as a fallback that silently adopts any string."""
-    cfg = {"adapter": "senna", "adapters": {"sena": "00:01:95:CC:53:02"}, "devices": [{"name": "d1"}]}
+    cfg = {"adapter": "senna", "adapters": {"sena": "AA:BB:CC:DD:E0:24"}, "devices": [{"name": "d1"}]}
     assert capture.instance_devices(cfg, "sena") == []
     assert capture.unowned_devices(cfg) == ["d1"]
 
@@ -223,7 +223,7 @@ def test_an_unknown_global_name_still_inherits_NOTHING():
 def test_the_real_vigil_shape_is_unaffected_by_the_fix():
     """vigil's actual config: a MAC global and NO `adapters:` map at all. The fix must not disturb it —
     the map lookup misses and `_looks_like_mac` passes the MAC straight through."""
-    sena = "00:01:95:CC:53:02"
+    sena = "AA:BB:CC:DD:E0:24"
     cfg = {
         "adapter": sena,
         "devices": [{"name": "O2Ring-S"}, {"name": "COOSPO-808S"}, {"name": "Polar Sense"}, {"name": "Polar H10"}],
@@ -233,8 +233,8 @@ def test_the_real_vigil_shape_is_unaffected_by_the_fix():
 
 
 # ── CPAP wedge escalation gate (residue 2026-09-04-cpap-wedge-failover-masks-escalation) ──────────
-_SENA = "00:01:95:CC:53:02"  # vigil hci1, USB 1-5 — carries the four wearables
-_INTEL = "28:0C:50:0C:18:FD"  # vigil hci2, USB 1-9 — the CPAP BLE stream's pinned adapter
+_SENA = "AA:BB:CC:DD:E0:24"  # vigil hci1, USB 1-5 — carries the four wearables
+_INTEL = "AA:BB:CC:DD:E0:33"  # vigil hci2, USB 1-9 — the CPAP BLE stream's pinned adapter
 
 
 def _real_shape_cfg():
@@ -329,7 +329,7 @@ def test_adapter_usb_id_derives_from_sysfs_and_returns_none_when_absent(tmp_path
 # tests pin the merge: both wrappers delegate, the answer no longer depends on which path asks, and
 # the one surviving asymmetry — who inherits the global `adapter:` — is asserted rather than implied.
 
-_PIN_MAC = "AC:A7:F1:29:9D:1D"
+_PIN_MAC = "AA:BB:CC:DD:E0:1F"
 
 
 def _spy_resolver(monkeypatch):
@@ -447,7 +447,7 @@ def test_an_unconfigured_resolver_answers_none_without_asking_anything(monkeypat
 # the same pin. The last test here is the gate over the sites, so the brief's "gate-asserted, not
 # asserted in prose" holds against a later edit that reaches for the global again.
 
-_DEV_PIN = "00:01:95:CC:53:02"
+_DEV_PIN = "AA:BB:CC:DD:E0:24"
 
 
 def test_a_device_with_no_adapter_key_inherits_the_process_pin(monkeypatch):

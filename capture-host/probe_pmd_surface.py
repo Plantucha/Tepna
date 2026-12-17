@@ -54,8 +54,8 @@
 # local civil would shift the next night's device stamps by the UTC offset — a 4 h error that looks
 # entirely plausible in a file and would be found, if at all, weeks later in a cross-device comparison.
 #
-#   python probe_pmd_surface.py --address 24:AC:AC:0C:30:1E                     # read-only sweep
-#   python probe_pmd_surface.py --address 24:AC:AC:0C:30:1E --clock-experiment  # + the clock proof
+#   python probe_pmd_surface.py --address AA:BB:CC:DD:E0:15                     # read-only sweep
+#   python probe_pmd_surface.py --address AA:BB:CC:DD:E0:15 --clock-experiment  # + the clock proof
 #   python probe_pmd_surface.py --address ... --json /tmp/surface.json          # machine-readable
 #
 # A Polar holds ONE BLE link, so stop the daemon first (deadman-timed, comes back by itself):

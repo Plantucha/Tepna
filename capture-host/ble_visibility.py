@@ -12,8 +12,8 @@
 # `CPAP discovery failed over: <primary> did not answer, found on <sibling>` — so a FAILURE names
 # both adapters and a SUCCESS on the primary logs nothing at all. Measured over 7 days:
 #
-#     found on 28:0C:50:0C:18:FD   863
-#     found on AC:A7:F1:29:9D:1D     0   ← the primary; structurally silent when it works
+#     found on AA:BB:CC:DD:E0:33   863
+#     found on AA:BB:CC:DD:E0:1F     0   ← the primary; structurally silent when it works
 #
 # So a failure COUNT is available and a failure RATE is not, and a count without its denominator
 # supports no conclusion: "2 failovers in the last hour" is compatible with 2 scans and with 200.

@@ -565,7 +565,7 @@ def test_a_real_pulse_rate_of_zero_is_impossible_but_would_be_distinguishable(tm
 def test_link_row_carries_the_address(tmp_path):
     p = tmp_path / "link.csv"
     w = LinkLogWriter(str(p), fsync=False)
-    w.write(WHEN, "Polar Verity Sense", True, -61, 94, 3, "24:AC:AC:0C:30:1E")
+    w.write(WHEN, "Polar Verity Sense", True, -61, 94, 3, "AA:BB:CC:DD:E0:15")
     w.close()
     head, row = p.read_text().strip().split("\n")
     cols = head.split(";")
@@ -575,15 +575,15 @@ def test_link_row_carries_the_address(tmp_path):
     # read the value out of the position the header itself gives.
     assert cols[-1] == "battery_mv", "a new column is appended, never inserted"
     i = cols.index("address")
-    assert row.split(";")[i] == "24:AC:AC:0C:30:1E"
+    assert row.split(";")[i] == "AA:BB:CC:DD:E0:15"
 
 
 def test_a_rename_leaves_the_address_stable(tmp_path):
     """THE regression: the same sensor under two names must still group as one device."""
     p = tmp_path / "link.csv"
     w = LinkLogWriter(str(p), fsync=False)
-    w.write(WHEN, "Polar Verity Sense", True, -61, 94, 3, "24:AC:AC:0C:30:1E")
-    w.write(WHEN, "Polar Sense 0C301E3F", True, -63, 94, 3, "24:AC:AC:0C:30:1E")
+    w.write(WHEN, "Polar Verity Sense", True, -61, 94, 3, "AA:BB:CC:DD:E0:15")
+    w.write(WHEN, "Polar Sense 0C301E3F", True, -63, 94, 3, "AA:BB:CC:DD:E0:15")
     w.close()
     head, *body = p.read_text().strip().split("\n")
     rows = [r.split(";") for r in body]
@@ -591,7 +591,7 @@ def test_a_rename_leaves_the_address_stable(tmp_path):
     assert len({r[1] for r in rows}) == 2, "precondition: the NAME did change"
     # BY NAME, not `r[-1]`: the last column has been `battery_mv` since 2026-11-29, so the old form
     # grouped two blank voltages and would have passed with the address column removed entirely.
-    assert {r[i] for r in rows} == {"24:AC:AC:0C:30:1E"}, "the address must group them as one device"
+    assert {r[i] for r in rows} == {"AA:BB:CC:DD:E0:15"}, "the address must group them as one device"
 
 
 def test_the_five_READING_columns_are_unshifted(tmp_path):
@@ -770,8 +770,8 @@ def test_the_link_header_records_which_radio_captured_the_night(tmp_path):
     the only record of WHICH of the box's three BLE adapters a night came off — and 'unknown' is a
     deliberate honest value, not a placeholder to be restyled."""
     p = tmp_path / "l.csv"
-    LinkLogWriter(str(p), fsync=False, adapter="hci1", hci="00:1A:7D:DA:71:13").close()
-    assert _lines(str(p))[0] == "# adapter=hci1 hci=00:1A:7D:DA:71:13"
+    LinkLogWriter(str(p), fsync=False, adapter="hci1", hci="AA:BB:CC:DD:E0:65").close()
+    assert _lines(str(p))[0] == "# adapter=hci1 hci=AA:BB:CC:DD:E0:65"
     # the honest half-known case: an adapter was pinned but never resolved to an address
     q = tmp_path / "m.csv"
     LinkLogWriter(str(q), fsync=False, adapter="hci1", hci=None).close()
@@ -1335,7 +1335,7 @@ def test_the_glob_that_MANUFACTURED_the_absence_still_returns_nothing_and_the_no
     night = tmp_path / "2026-09-20"
     night.mkdir()
     w = LinkLogWriter(str(night / "Tepna_20260920223636_LINK.csv"), fsync=False)
-    w.write(dt.datetime(2026, 9, 20, 22, 36, 36), "Polar H10", True, -61, 100, address="24:AC:AC:02:84:96")
+    w.write(dt.datetime(2026, 9, 20, 22, 36, 36), "Polar H10", True, -61, 100, address="AA:BB:CC:DD:E0:1A")
     w.close()
 
     # the reasonable reading, and its answer: a per-device glob over a box-wide file finds nothing

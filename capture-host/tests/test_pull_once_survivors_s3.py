@@ -28,7 +28,7 @@ from test_oxyii import _fmt_a_file
 from test_pull_once_survivors_p3 import _bound_data_waits, _spy_prints
 from test_pull_session import FakeRing, _install, _run
 
-ADDR = "D1:98:62:7C:92:B3"
+ADDR = "AA:BB:CC:DD:E0:10"
 TS = "20260719010000"
 
 

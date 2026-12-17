@@ -27,8 +27,8 @@ import pytest
 import radioclock as rc
 from _srcscan import after_last, module_source, until_anchor
 
-H10 = "E4:22:F1:C2:23:2B"
-VERITY = "A0:9E:1A:9C:3B:60"
+H10 = "AA:BB:CC:DD:E0:60"
+VERITY = "AA:BB:CC:DD:E0:7E"
 
 
 def _addr_bytes(text):
@@ -816,7 +816,7 @@ def test_NON_PMD_traffic_on_our_own_link_emits_nothing():
 def test_the_sidecar_is_named_by_ADDRESS_because_that_is_the_identity(tmp_path):
     """BLE identity is address-only — a local name is advertising data any device may claim, and this
     repo has a standing ruling on it. The colons go so the name is portable."""
-    assert rc.sidecar_name("20260907T030000", "e4:22:f1:c2:23:2b") == "20260907T030000_E4-22-F1-C2-23-2B_RADIOCLOCK.csv"
+    assert rc.sidecar_name("20260907T030000", "aa:bb:cc:dd:e0:60") == "20260907T030000_AA-BB-CC-DD-E0-60_RADIOCLOCK.csv"
 
 
 def test_a_new_file_gets_the_header_and_a_resumed_one_does_not(tmp_path):
@@ -1080,7 +1080,7 @@ def _sysfs(tmp_path, mapping):
 
 
 CFG = {
-    "adapter": "28:0C:50:0C:18:FD",
+    "adapter": "AA:BB:CC:DD:E0:33",
     "radio_clock": {"enabled": True},
     "devices": [{"address": H10, "name": "Polar H10"}],
 }
@@ -1089,8 +1089,8 @@ CFG = {
 def test_the_adapter_is_resolved_by_ADDRESS_not_by_hciN(tmp_path):
     """🔴 The standing ruling: BLE identity is address-only. `hciN` is an enumeration order that
     changes when a dongle is re-plugged, so pinning by index is how a box records the wrong radio."""
-    sysfs = _sysfs(tmp_path, {"hci0": "AA:BB:CC:DD:EE:FF", "hci1": "28:0C:50:0C:18:FD"})
-    assert rc.adapter_index("28:0c:50:0c:18:fd", sysfs) == 1
+    sysfs = _sysfs(tmp_path, {"hci0": "AA:BB:CC:DD:EE:FF", "hci1": "AA:BB:CC:DD:E0:33"})
+    assert rc.adapter_index("aa:bb:cc:dd:e0:33", sysfs) == 1
     assert rc.adapter_index("AA:BB:CC:DD:EE:FF", sysfs) == 0
     assert rc.adapter_index("00:00:00:00:00:00", sysfs) is None
     assert rc.adapter_index("", sysfs) is None and rc.adapter_index(None, sysfs) is None
@@ -1193,7 +1193,7 @@ def test_an_empty_address_file_is_unknown_not_a_match(tmp_path):
 def test_DISABLED_by_default_is_the_first_thing_checked(tmp_path):
     """Default OFF, opt-in by config — §0.2. A box that never asked for this must not have its
     controller probed, so the flag is read before anything touches a radio."""
-    sysfs = _sysfs(tmp_path, {"hci1": "28:0C:50:0C:18:FD"})
+    sysfs = _sysfs(tmp_path, {"hci1": "AA:BB:CC:DD:E0:33"})
 
     def _never(_index):
         raise AssertionError("must not probe a box that did not opt in")
@@ -1207,7 +1207,7 @@ def test_every_way_this_box_CANNOT_is_named_and_none_reads_like_another(tmp_path
     """🔴 They all reach the same outcome — one line, exit 0, no file — so without distinct wording the
     reader cannot tell "this dongle is unplugged" from "this controller is not Nordic" from "the
     firmware does not have the command". Each has a different fix."""
-    sysfs = _sysfs(tmp_path, {"hci1": "28:0C:50:0C:18:FD"})
+    sysfs = _sysfs(tmp_path, {"hci1": "AA:BB:CC:DD:E0:33"})
     whys = set()
 
     _, _, why = rc.decide(
@@ -1257,7 +1257,7 @@ def test_every_way_this_box_CANNOT_is_named_and_none_reads_like_another(tmp_path
 
 
 def test_a_CAPABLE_box_returns_the_index_and_the_configured_devices(tmp_path):
-    sysfs = _sysfs(tmp_path, {"hci0": "AA:BB:CC:DD:EE:FF", "hci1": "28:0C:50:0C:18:FD"})
+    sysfs = _sysfs(tmp_path, {"hci0": "AA:BB:CC:DD:EE:FF", "hci1": "AA:BB:CC:DD:E0:33"})
     index, devices, why = rc.decide(CFG, sysfs, probe=lambda i: (rc.NORDIC_COMPANY_ID, 0, None))
     assert (index, devices, why) == (1, {H10: None}, None), (
         "the address maps to its DECLARED vendor, and this fixture declares none"
@@ -1267,7 +1267,7 @@ def test_a_CAPABLE_box_returns_the_index_and_the_configured_devices(tmp_path):
 def test_radio_clock_adapter_OVERRIDES_the_capture_adapter(tmp_path):
     """The radio clock may live on a different dongle from the one the daemon bonds through — the
     Holyiot is a timing part, the Sena is the permanent fixture. `radio_clock.adapter` wins."""
-    sysfs = _sysfs(tmp_path, {"hci0": "AA:BB:CC:DD:EE:FF", "hci1": "28:0C:50:0C:18:FD"})
+    sysfs = _sysfs(tmp_path, {"hci0": "AA:BB:CC:DD:EE:FF", "hci1": "AA:BB:CC:DD:E0:33"})
     cfg = dict(CFG, radio_clock={"enabled": True, "adapter": "AA:BB:CC:DD:EE:FF"})
     assert rc.decide(cfg, sysfs, probe=lambda i: (rc.NORDIC_COMPANY_ID, 0, None))[0] == 0
 
@@ -1287,7 +1287,7 @@ def test_main_exits_0_and_writes_NOTHING_on_every_way_this_box_cannot(tmp_path, 
     """🔴 A non-Nordic controller is the COMMON case, not a fault. A unit that went `failed` for it
     would put a permanent red in `systemctl --failed` on most boxes, for a capability they never had —
     and the operator would learn to ignore the one place a real fault shows up."""
-    sysfs = _sysfs(tmp_path, {"hci1": "28:0C:50:0C:18:FD"})
+    sysfs = _sysfs(tmp_path, {"hci1": "AA:BB:CC:DD:E0:33"})
     cfg = _cfg_file(tmp_path, dict(CFG, root=str(tmp_path / "srv")))
     with caplog.at_level("INFO"):
         assert rc.main(["--config", cfg], sysfs, probe=lambda i: (10, 0, None)) == 0
@@ -1297,7 +1297,7 @@ def test_main_exits_0_and_writes_NOTHING_on_every_way_this_box_cannot(tmp_path, 
 
 def test_main_survives_an_unreadable_or_malformed_config(tmp_path, caplog):
     """The collector must never be the reason a box fails to boot its other units."""
-    sysfs = _sysfs(tmp_path, {"hci1": "28:0C:50:0C:18:FD"})
+    sysfs = _sysfs(tmp_path, {"hci1": "AA:BB:CC:DD:E0:33"})
     with caplog.at_level("INFO"):
         assert rc.main(["--config", str(tmp_path / "nope.yaml")], sysfs) == 0
         assert "cannot read" in caplog.text
@@ -1309,7 +1309,7 @@ def test_main_survives_an_unreadable_or_malformed_config(tmp_path, caplog):
 
 
 def test_main_runs_the_collector_and_reports_its_telemetry(tmp_path, caplog):
-    sysfs = _sysfs(tmp_path, {"hci1": "28:0C:50:0C:18:FD"})
+    sysfs = _sysfs(tmp_path, {"hci1": "AA:BB:CC:DD:E0:33"})
     root = tmp_path / "srv"
     cfg = _cfg_file(tmp_path, dict(CFG, root=str(root)))
     stream = _stream(anchors=((10, 1_000_000), (11, 1_050_000), (15, 1_100_000)), acls=((1_051_300_000,),))
@@ -1326,7 +1326,7 @@ def test_main_runs_the_collector_and_reports_its_telemetry(tmp_path, caplog):
 def test_main_with_a_capable_box_but_NO_TRAFFIC_still_writes_no_file(tmp_path, caplog):
     """A capable controller that saw nothing of ours is not the same as a night we recorded. No rows,
     no file — the per-device form of the same rule."""
-    sysfs = _sysfs(tmp_path, {"hci1": "28:0C:50:0C:18:FD"})
+    sysfs = _sysfs(tmp_path, {"hci1": "AA:BB:CC:DD:E0:33"})
     root = tmp_path / "srv"
     cfg = _cfg_file(tmp_path, dict(CFG, root=str(root)))
     with caplog.at_level("INFO"):
@@ -1490,7 +1490,7 @@ def test_the_nearest_anchor_is_chosen_by_TIME_even_after_the_counter_WRAPS():
 def test_a_configured_device_with_NO_address_is_dropped_not_carried_as_None(tmp_path):
     """BLE identity is the address. A device entry without one cannot be matched against anything, and
     carrying it through as `None` would put a null in the set every ACL packet is checked against."""
-    sysfs = _sysfs(tmp_path, {"hci1": "28:0C:50:0C:18:FD"})
+    sysfs = _sysfs(tmp_path, {"hci1": "AA:BB:CC:DD:E0:33"})
     cfg = dict(CFG, devices=[{"name": "no address here"}, {"address": H10}, {"address": ""}])
     index, devices, why = rc.decide(cfg, sysfs, probe=lambda i: (rc.NORDIC_COMPANY_ID, 0, None))
     assert devices == {H10: None} and why is None
@@ -1513,7 +1513,7 @@ def test_the_offset_window_keeps_the_LAST_n_samples_and_the_choice_is_observable
 def test_the_probe_is_asked_about_the_RESOLVED_index_and_its_error_reaches_the_verdict(tmp_path):
     """Two arguments that are easy to drop and invisible when dropped: the adapter index the probe is
     asked about, and the error it hands back."""
-    sysfs = _sysfs(tmp_path, {"hci0": "AA:BB:CC:DD:EE:FF", "hci1": "28:0C:50:0C:18:FD"})
+    sysfs = _sysfs(tmp_path, {"hci0": "AA:BB:CC:DD:EE:FF", "hci1": "AA:BB:CC:DD:E0:33"})
     asked = []
 
     def _probe(index):
@@ -1538,7 +1538,7 @@ def test_the_config_path_DEFAULTS_when_no_argument_is_given(tmp_path, caplog, mo
     not read, and the assertion means the same thing on every machine."""
     monkeypatch.chdir(tmp_path)
     assert not (tmp_path / "config.yaml").exists()
-    sysfs = _sysfs(tmp_path, {"hci1": "28:0C:50:0C:18:FD"})
+    sysfs = _sysfs(tmp_path, {"hci1": "AA:BB:CC:DD:E0:33"})
     with caplog.at_level("INFO"):
         assert rc.main([], sysfs) == 0
     assert "cannot read config.yaml" in caplog.text, "the default names the file it looked for"
@@ -1645,7 +1645,7 @@ def test_run_without_a_re_arm_callback_is_unchanged(tmp_path):
 def test_main_re_arms_through_the_REAL_probe_and_reports_both_outcomes(tmp_path, caplog):
     """The re-arm must be as loud as the thing it repairs is quiet. A cleared flag is invisible, so a
     re-arm that FAILED cannot be — otherwise the fix reproduces the bug one level up."""
-    sysfs = _sysfs(tmp_path, {"hci1": "28:0C:50:0C:18:FD"})
+    sysfs = _sysfs(tmp_path, {"hci1": "AA:BB:CC:DD:E0:33"})
     root = tmp_path / "srv"
     cfg = _cfg_file(tmp_path, dict(CFG, root=str(root)))
     stream = [(rc.MONITOR_OPCODE_OPEN_INDEX, 1, b"", 1)] + _stream(acls=((1_051_300_000,),))
@@ -1937,7 +1937,7 @@ def _new_index(address, index=ADAPTER, bus=1, kind=0):
     )
 
 
-OURS = "28:0C:50:0C:18:FD"
+OURS = "AA:BB:CC:DD:E0:33"
 
 
 def test_our_adapter_returning_under_a_DIFFERENT_index_still_re_arms():
@@ -2414,7 +2414,7 @@ def test_the_vendor_DECLARATION_is_matched_the_way_the_capture_daemon_matches_it
 def test_decide_hands_the_DECLARED_VENDOR_THROUGH_with_each_address(tmp_path):
     """The declaration lives in `config.yaml` and nowhere else, so `decide` is the only place it can
     enter. An address with no vendor travels as None and fails closed downstream."""
-    sysfs = _sysfs(tmp_path, {"hci1": "28:0C:50:0C:18:FD"})
+    sysfs = _sysfs(tmp_path, {"hci1": "AA:BB:CC:DD:E0:33"})
     cfg = dict(CFG, devices=[{"address": H10, "vendor": "Polar"}, {"address": RING, "vendor": "Wellue"}, {"x": 1}])
     index, devices, why = rc.decide(cfg, sysfs, probe=lambda i: (rc.NORDIC_COMPANY_ID, 0, None))
     assert (index, why) == (1, None)
@@ -2662,7 +2662,7 @@ def test_the_FILE_NAME_and_its_NIGHT_FOLDER_come_from_the_FRAME_STAMP_not_from_a
 
     The row's own stamp is the only clock read now, so this asserts the folder and the name against a
     row whose civil date is NOT today's. Under two live reads both would name the day the test ran."""
-    sysfs = _sysfs(tmp_path, {"hci1": "28:0C:50:0C:18:FD"})
+    sysfs = _sysfs(tmp_path, {"hci1": "AA:BB:CC:DD:E0:33"})
     root = tmp_path / "srv"
     cfg = _cfg_file(tmp_path, dict(CFG, root=str(root)))
     with _in_zone("America/New_York"):
@@ -2682,7 +2682,7 @@ def test_the_SUMMARY_LINE_names_the_frame_and_the_rows_the_live_zone_disagreed_w
     deliberately an hour from the wall clock, and the file is RIGHT to hold them — was readable only
     by a caller that kept the dict. `main` discards the dict after one log line, so the line is where
     it has to be. A run with no row has no frame and says `none`, which is not `+0`."""
-    sysfs = _sysfs(tmp_path, {"hci1": "28:0C:50:0C:18:FD"})
+    sysfs = _sysfs(tmp_path, {"hci1": "AA:BB:CC:DD:E0:33"})
     root = tmp_path / "srv"
     cfg = _cfg_file(tmp_path, dict(CFG, root=str(root)))
     with _in_zone("America/New_York"):
@@ -2714,7 +2714,7 @@ def test_the_DEFAULT_ROOT_is_srv_tepna_EXACTLY_when_the_config_names_none(tmp_pa
 
     monkeypatch.setattr(writers, "night_dir", fake_night_dir)
     (tmp_path / "night").mkdir()
-    sysfs = _sysfs(tmp_path, {"hci1": "28:0C:50:0C:18:FD"})
+    sysfs = _sysfs(tmp_path, {"hci1": "AA:BB:CC:DD:E0:33"})
     cfg = _cfg_file(tmp_path, CFG)  # CFG carries no `root`
     stream = _stream(acls=((_ny_ns(2026, 9, 7, 3, 14),),))
     assert rc.main(["--config", cfg], sysfs, probe=lambda i: (rc.NORDIC_COMPANY_ID, 0, None), packets=stream) == 0
@@ -2728,7 +2728,7 @@ def test_the_SUMMARY_LINE_SEPARATES_TWO_DEVICES_with_a_comma_and_a_space(tmp_pat
 
     Two devices on two handles, so `got["devices"]` holds two addresses. The `no device` arm of the
     same expression has its own case already."""
-    sysfs = _sysfs(tmp_path, {"hci1": "28:0C:50:0C:18:FD"})
+    sysfs = _sysfs(tmp_path, {"hci1": "AA:BB:CC:DD:E0:33"})
     root = tmp_path / "srv"
     cfg = _cfg_file(
         tmp_path,

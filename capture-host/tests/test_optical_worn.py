@@ -194,7 +194,7 @@ def _drive(tmp_path, monkeypatch, ambient):
     c = _PpgClient(ambient)
     T._inject_connect(monkeypatch, c)
     T._stop_after(monkeypatch, 1)
-    dev = T._pdev(name="Verity", vendor="Polar", model="VeritySense", streams=["ppg"], address="24:AC:AC:0C:30:1E")
+    dev = T._pdev(name="Verity", vendor="Polar", model="VeritySense", streams=["ppg"], address="AA:BB:CC:DD:E0:15")
     T._run(capture.run_polar(dev, str(tmp_path)))
     return capture.STATUS["devices"]["Verity"]
 
@@ -203,7 +203,7 @@ def test_run_polar_publishes_UNWORN_for_a_desk_signal(tmp_path, monkeypatch):
     st = _drive(tmp_path, monkeypatch, -322929)
     assert st.get("worn") is False, st
     assert "not worn" in (st.get("last_error") or ""), "the reason must say WHY, not just flip a flag"
-    assert "24:AC:AC:0C:30:1E" in capture._WORN_SINCE, (
+    assert "AA:BB:CC:DD:E0:15" in capture._WORN_SINCE, (
         "the grace clock must start, or power.drop_not_worn_sec can still never fire"
     )
 
@@ -217,14 +217,14 @@ def test_run_polar_publishes_THE_DARK_ABSTENTION_on_the_same_key(tmp_path, monke
     st = _drive(tmp_path, monkeypatch, -190)
     assert st.get("worn") is None, st
     assert st.get("worn_why") == ABSTAINS, st
-    assert capture._WORN_SINCE.get("24:AC:AC:0C:30:1E") is None, "and no grace clock is left running"
+    assert capture._WORN_SINCE.get("AA:BB:CC:DD:E0:15") is None, "and no grace clock is left running"
 
 
 def test_the_verdict_feeds_the_EXISTING_power_drop(tmp_path, monkeypatch):
     """`should_drop_not_worn` is untouched by this change — the point is that it now RECEIVES a
     timestamp for an armband that could never produce one before."""
     _drive(tmp_path, monkeypatch, -322929)
-    since = capture._WORN_SINCE["24:AC:AC:0C:30:1E"]
+    since = capture._WORN_SINCE["AA:BB:CC:DD:E0:15"]
     assert capture.should_drop_not_worn(since, since + 181.0, 180.0) is True
     assert capture.should_drop_not_worn(since, since + 179.0, 180.0) is False
 
@@ -242,12 +242,12 @@ def test_a_REAL_contact_bit_outranks_the_optical_inference(tmp_path, monkeypatch
     T._inject_connect(monkeypatch, c)
     T._stop_after(monkeypatch, 1)
     dev = T._pdev(
-        name="Verity", vendor="Polar", model="VeritySense", streams=["ppg", "hr"], address="24:AC:AC:0C:30:1E"
+        name="Verity", vendor="Polar", model="VeritySense", streams=["ppg", "hr"], address="AA:BB:CC:DD:E0:15"
     )
     T._run(capture.run_polar(dev, str(tmp_path)))
     st = capture.STATUS["devices"]["Verity"]
     assert st.get("worn") is True, f"the contact bit says worn; the inference must not overrule it: {st}"
-    assert "24:AC:AC:0C:30:1E" not in capture._WORN_SINCE, "and no power-drop clock may be started"
+    assert "AA:BB:CC:DD:E0:15" not in capture._WORN_SINCE, "and no power-drop clock may be started"
 
 
 def test_a_CONFLICT_between_the_contact_bit_and_the_optics_is_VISIBLE_not_arbitrated(tmp_path, monkeypatch, caplog):
@@ -283,13 +283,13 @@ def test_a_CONFLICT_between_the_contact_bit_and_the_optics_is_VISIBLE_not_arbitr
         lambda **k: (False, "not worn per ambient-stability") if "ambient" in k else _real_wv(**k),
     )
     dev = T._pdev(
-        name="Verity", vendor="Polar", model="VeritySense", streams=["ppg", "hr"], address="24:AC:AC:0C:30:1E"
+        name="Verity", vendor="Polar", model="VeritySense", streams=["ppg", "hr"], address="AA:BB:CC:DD:E0:15"
     )
     with caplog.at_level("WARNING"):
         T._run(capture.run_polar(dev, str(tmp_path)))
     st = capture.STATUS["devices"]["Verity"]
     assert st.get("worn") is True, f"the contact bit must KEEP the decision: {st}"
-    assert "24:AC:AC:0C:30:1E" not in capture._WORN_SINCE, "and no power-drop clock may start"
+    assert "AA:BB:CC:DD:E0:15" not in capture._WORN_SINCE, "and no power-drop clock may start"
     assert st.get("worn_optical") is False, (
         f"the optical opinion must be published BESIDE it — that is the whole fix: {st}"
     )
@@ -308,10 +308,10 @@ def test_a_SECOND_unworn_window_does_not_restart_the_grace_clock(tmp_path, monke
     c = _PpgClient(-322929, frames=3)
     T._inject_connect(monkeypatch, c)
     T._stop_after(monkeypatch, 1)
-    dev = T._pdev(name="Verity", vendor="Polar", model="VeritySense", streams=["ppg"], address="24:AC:AC:0C:30:1E")
+    dev = T._pdev(name="Verity", vendor="Polar", model="VeritySense", streams=["ppg"], address="AA:BB:CC:DD:E0:15")
     T._run(capture.run_polar(dev, str(tmp_path)))
     assert capture.STATUS["devices"]["Verity"].get("worn") is False
-    assert "24:AC:AC:0C:30:1E" in capture._WORN_SINCE
+    assert "AA:BB:CC:DD:E0:15" in capture._WORN_SINCE
     # three windows were evaluated; the clock must hold ONE timestamp, the first
     assert len([f for f in (tmp_path / "captures").rglob("*_PPG.txt")]) >= 1
 
@@ -333,11 +333,11 @@ def test_an_UNDECIDABLE_window_publishes_None_and_starts_no_clock(tmp_path, monk
     c = _PpgClient(-322929)
     T._inject_connect(monkeypatch, c)
     T._stop_after(monkeypatch, 1)
-    dev = T._pdev(name="Verity", vendor="Polar", model="VeritySense", streams=["ppg"], address="24:AC:AC:0C:30:1E")
+    dev = T._pdev(name="Verity", vendor="Polar", model="VeritySense", streams=["ppg"], address="AA:BB:CC:DD:E0:15")
     T._run(capture.run_polar(dev, str(tmp_path)))
     st = capture.STATUS["devices"]["Verity"]
     assert st.get("worn") is None, f"an undecidable window must publish no verdict: {st}"
-    assert "24:AC:AC:0C:30:1E" not in capture._WORN_SINCE, "and start no power-drop clock"
+    assert "AA:BB:CC:DD:E0:15" not in capture._WORN_SINCE, "and start no power-drop clock"
 
 
 def test_an_ABSTENTION_CLEARS_a_previous_TRUE_which_is_the_ten_hour_bug(tmp_path, monkeypatch):
@@ -362,12 +362,12 @@ def test_an_ABSTENTION_CLEARS_a_previous_TRUE_which_is_the_ten_hour_bug(tmp_path
     c = _PpgClient(-322929, frames=4)
     T._inject_connect(monkeypatch, c)
     T._stop_after(monkeypatch, 1)
-    dev = T._pdev(name="Verity", vendor="Polar", model="VeritySense", streams=["ppg"], address="24:AC:AC:0C:30:1E")
+    dev = T._pdev(name="Verity", vendor="Polar", model="VeritySense", streams=["ppg"], address="AA:BB:CC:DD:E0:15")
     T._run(capture.run_polar(dev, str(tmp_path)))
     st = capture.STATUS["devices"]["Verity"]
     assert calls["n"] >= 2, f"the harness must reach a second window for this to test anything: {calls}"
     assert st.get("worn") is None, f"an abstention must CLEAR the previous verdict, not leave it standing: {st}"
-    assert "24:AC:AC:0C:30:1E" not in capture._WORN_SINCE
+    assert "AA:BB:CC:DD:E0:15" not in capture._WORN_SINCE
 
 
 # ── the DEVICE'S OWN contact bit (PPI) ───────────────────────────────────────────────────────────────
@@ -419,7 +419,7 @@ def _drive_ppi(tmp_path, monkeypatch, ambient, flags):
     T._inject_connect(monkeypatch, c)
     T._stop_after(monkeypatch, 1)
     dev = T._pdev(
-        name="Verity", vendor="Polar", model="VeritySense", streams=["ppg", "ppi"], address="24:AC:AC:0C:30:1E"
+        name="Verity", vendor="Polar", model="VeritySense", streams=["ppg", "ppi"], address="AA:BB:CC:DD:E0:15"
     )
     T._run(capture.run_polar(dev, str(tmp_path)))
     return capture.STATUS["devices"]["Verity"]
@@ -433,7 +433,7 @@ def test_the_PPI_contact_bit_decides_when_it_is_available(tmp_path, monkeypatch)
     assert "ppi-contact" in (st.get("worn_why") or ""), (
         "the reason must name WHICH source decided, or the two are indistinguishable in the log"
     )
-    assert "24:AC:AC:0C:30:1E" in capture._WORN_SINCE
+    assert "AA:BB:CC:DD:E0:15" in capture._WORN_SINCE
 
 
 def test_the_PPI_contact_bit_also_decides_the_other_way(tmp_path, monkeypatch):
@@ -441,7 +441,7 @@ def test_the_PPI_contact_bit_also_decides_the_other_way(tmp_path, monkeypatch):
     not be able to drop a strap the hardware says is on skin."""
     st = _drive_ppi(tmp_path, monkeypatch, -322929, 0b110)
     assert st.get("worn") is True, st
-    assert "24:AC:AC:0C:30:1E" not in capture._WORN_SINCE
+    assert "AA:BB:CC:DD:E0:15" not in capture._WORN_SINCE
 
 
 def test_without_PPI_the_ambient_fallback_still_runs(tmp_path, monkeypatch):
@@ -587,14 +587,14 @@ def test_CHARGING_OVERRULES_THE_HR_CONTACT_BIT_and_starts_the_power_drop_clock(t
     T._inject_connect(monkeypatch, c)
     T._stop_after(monkeypatch, 1)
     dev = T._pdev(
-        name="Verity", vendor="Polar", model="VeritySense", streams=["ppg", "hr"], address="24:AC:AC:0C:30:1E"
+        name="Verity", vendor="Polar", model="VeritySense", streams=["ppg", "hr"], address="AA:BB:CC:DD:E0:15"
     )
     capture.STATUS["devices"].setdefault("Verity", {})["charging"] = True
     T._run(capture.run_polar(dev, str(tmp_path)))
     st = capture.STATUS["devices"]["Verity"]
     assert st.get("worn") is False, f"a docked device is not on a wrist, contact bit or not: {st}"
     assert "on charger" in (st.get("worn_why") or ""), st
-    assert "24:AC:AC:0C:30:1E" in capture._WORN_SINCE, (
+    assert "AA:BB:CC:DD:E0:15" in capture._WORN_SINCE, (
         "the power-drop clock MUST start, or the link streams into the dock forever"
     )
 
@@ -607,10 +607,10 @@ def test_a_contact_bit_that_says_worn_is_still_WORN_when_nothing_says_charging(t
     T._inject_connect(monkeypatch, c)
     T._stop_after(monkeypatch, 1)
     dev = T._pdev(
-        name="Verity", vendor="Polar", model="VeritySense", streams=["ppg", "hr"], address="24:AC:AC:0C:30:1E"
+        name="Verity", vendor="Polar", model="VeritySense", streams=["ppg", "hr"], address="AA:BB:CC:DD:E0:15"
     )
     capture.STATUS["devices"].setdefault("Verity", {})["charging"] = False
     T._run(capture.run_polar(dev, str(tmp_path)))
     st = capture.STATUS["devices"]["Verity"]
     assert st.get("worn") is True, f"the contact bit still owns this: {st}"
-    assert "24:AC:AC:0C:30:1E" not in capture._WORN_SINCE, "and no drop clock may start"
+    assert "AA:BB:CC:DD:E0:15" not in capture._WORN_SINCE, "and no drop clock may start"

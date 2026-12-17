@@ -116,7 +116,7 @@ def test_nightqc_counts_files_written_under_a_previous_device_id(tmp_path):
         "model": "VeritySense",
         "device_id": "0C301E3F",
         "device_id_aliases": ["AC0C301E"],
-        "address": "24:AC:AC:0C:30:1E",
+        "address": "AA:BB:CC:DD:E0:15",
         "streams": ["ppg"],
     }
     got = _summarize(night, [dev])
@@ -132,7 +132,7 @@ def test_nightqc_without_the_alias_sees_only_the_current_id(tmp_path):
         "vendor": "Polar",
         "model": "VeritySense",
         "device_id": "0C301E3F",
-        "address": "24:AC:AC:0C:30:1E",
+        "address": "AA:BB:CC:DD:E0:15",
         "streams": ["ppg"],
     }
     got = nightqc.summarize(night, [dev])
