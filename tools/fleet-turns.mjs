@@ -44,9 +44,10 @@
  */
 import { createReadStream, readdirSync, statSync } from 'node:fs';
 import { createInterface } from 'node:readline';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { join } from 'node:path';
 import { homedir } from 'node:os';
+import { fileURLToPath } from 'node:url';
 
 const argv = process.argv.slice(2);
 const flag = (k) => {
@@ -202,6 +203,9 @@ if (argv.includes('--selftest')) {
   eq('a user line with no text is not a wake', wakeKind(u([{ type: 'image' }])), null);
   eq('an assistant line is not a wake', wakeKind({ type: 'assistant', message: { content: 'Board: 1 new' } }), null);
   eq('a ping quoted mid-sentence is typed, not a ping', wakeKind(u('why did "Board: 1 new" wake you?')), 'typed');
+  const gone = spawnSync(process.execPath, [fileURLToPath(import.meta.url), '--json', '--project', '/nonexistent/fleet-turns-selftest'], { encoding: 'utf8' });
+  eq('a transcript folder that does not open exits 2', gone.status, 2);
+  eq('…and its sessions are null, not an empty list', JSON.parse(gone.stdout || '{}').sessions, null);
   if (fails.length) {
     console.log(fails.join('\n'));
     console.log(`${pass} passed, ${fails.length} failed`);
@@ -215,11 +219,15 @@ if (argv.includes('--selftest')) {
 async function main() {
   const names = herderNames();
   const rows = [];
-  let files = [];
+  let files;
   try {
     files = readdirSync(dir).filter((f) => f.endsWith('.jsonl'));
-  } catch {
-    files = [];
+  } catch (e) {
+    /* A folder that does not open is not a quiet fleet: no session was looked for. */
+    const reason = `the transcript folder ${dir} does not open (${e.code ?? e.message}), so no session was examined`;
+    if (JSON_OUT) console.log(JSON.stringify({ since: new Date(SINCE).toISOString(), transcripts: dir, sessions: null, reason }, null, 1));
+    console.error(`fleet-turns: REFUSING — ${reason}`);
+    process.exit(2);
   }
   for (const f of files) {
     const p = join(dir, f);

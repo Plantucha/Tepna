@@ -43,11 +43,13 @@
  * ═══════════════════════════════════════════════════════════════════════════════════════════ */
 import fs from 'node:fs';
 import { corpusSearch, formatCorpusSearch } from './regen-goldens-core.mjs';
+import os from 'node:os';
 import path from 'node:path';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { refuseUnknownArgvOrExit, isCliEntry } from './argv-guard.mjs';
+import { exitFor } from './verdict-exit.mjs';
 
 /* REFUSE AN UNREAD TOKEN BEFORE THE EIGHT-MINUTE RUN, not after it. The whole argv surface below is
    three `process.argv.includes` lookups, so a token nobody looks up was indistinguishable from an
@@ -87,12 +89,13 @@ function emitVerdict({ status, owing, unverified, stamped, reason }) {
     /* no git */
   }
   const n = (owing || []).length;
+  const unread = status === 'NOT_RUN' || status === 'UNKNOWN'; // no fixture was examined on either arm
   const v = Verdict.make({
     gate: 'verify-fixtures',
     status,
-    population: { checked: status === 'NOT_RUN' ? 0 : n, eligible: n, excluded: status === 'NOT_RUN' ? n : 0 },
+    population: { checked: unread ? 0 : n, eligible: n, excluded: unread ? n : 0 },
     criterion: { name: 'every-corpus-backed-fixture-verified-under-the-current-compute-closure', threshold: 0, unit: 'unverified fixtures', direction: 'eq' },
-    result: status === 'NOT_RUN' ? null : { owing: n, unverified: (unverified || []).slice(), stamped: stamped == null ? null : stamped, mode: CHECK ? 'check' : 'stamp' },
+    result: unread || status === 'NOT_APPLICABLE' ? null : { owing: n, unverified: (unverified || []).slice(), stamped: stamped == null ? null : stamped, mode: CHECK ? 'check' : 'stamp' },
     evidence: ['tools/verify-fixtures.mjs', 'provenance/*.json'].concat(CHECK ? [] : ['tests/run-tests.mjs']),
     reason: reason === undefined ? null : reason,
     producedBy: commit ? { tool: 'tools/verify-fixtures.mjs', commit } : { tool: 'tools/verify-fixtures.mjs', commit: null, commitReason: 'git rev-parse unavailable' }
@@ -176,6 +179,22 @@ export function captureOverflowMessage(bytes, cap) {
     ' byte(s) against a ' + cap + '-byte maxBuffer. Nothing was stamped. Raise maxBuffer in ' +
     'tools/verify-fixtures.mjs; do not go looking for a failing assertion.'
   );
+}
+
+/** PURE. What the suite's own summary line says it ran. An exit code of 0 says the child ended, never
+   that it examined a fixture: a child that printed nothing exits 0 too, and this tool would stamp
+   every owing fixture on it. → `{ ok, assertions, groups, reason }`; `ok` needs a whole, unfiltered run. */
+export function suiteSummary(stdout) {
+  const no = (reason) => ({ ok: false, assertions: null, groups: null, reason });
+  // biome-ignore lint/suspicious/noControlCharactersInRegex: the suite colours its summary on a terminal
+  const lines = String(stdout ?? '').replace(/\x1b\[[0-9;]*m/g, '').split('\n').filter((l) => l.startsWith('Tepna test suite  '));
+  if (lines.length !== 1) return no(`the suite printed ${lines.length} summary lines, and a whole run prints 1`);
+  const m = lines[0].match(/^Tepna test suite {2}(?:✓ all (\d+) assertions passed|✕ \d+ failing {2}· {2}(\d+) passing).*\((\d+) groups\)(.*)$/);
+  if (!m) return no('the suite summary line does not read as a count of assertions');
+  if (/FILTERED|SCOPED/.test(m[4])) return no('the suite ran a part of its groups, so it did not re-run every fixture');
+  const assertions = Number(m[1] ?? m[2]);
+  if (!(assertions > 0)) return no('the suite passed 0 assertions');
+  return { ok: true, assertions, groups: Number(m[3]), reason: null };
 }
 
 export function bootstrapExempt(failLines, firstStamp) {
@@ -282,6 +301,55 @@ if (process.argv.includes('--selftest') && isCliEntry(import.meta.url)) {
   if (!okPlain) bad++;
   console.log(`  ${okPlain ? '✓' : '✗'} CONTROL · an ordinary failing run still classifies as 'red' (got ${plainKind})`);
 
+  /* THE SUMMARY LINE. Exit 0 is not the verification; a child that printed nothing exits 0 too. */
+  const leg = (cond, what) => {
+    ran++;
+    if (!cond) bad++;
+    console.log(`  ${cond ? '✓' : '✗'} ${what}`);
+  };
+  const whole = 'Tepna test suite  ✓ all 21000 assertions passed  ·  12 skipped  (1582 groups)';
+  leg(suiteSummary(whole).ok && suiteSummary(whole).assertions === 21000 && suiteSummary(whole).groups === 1582, 'CONTROL · a whole green summary reads, with its counts');
+  leg(suiteSummary(`\x1b[36mTepna test suite\x1b[0m  \x1b[32m✓ all 5 assertions passed\x1b[0m\x1b[2m  (2 groups)\x1b[0m`).ok, 'a coloured summary reads the same');
+  leg(suiteSummary('Tepna test suite  ✕ 2 failing  ·  20998 passing  (1582 groups)').ok, 'a red summary is still a run — the exit code and the ✕ lines judge it');
+  for (const [text, why] of [
+    ['', 'a silent child'],
+    ['Tepna test suite  ✓ all 0 assertions passed  (0 groups)', 'a suite that passed 0 assertions'],
+    [`${whole}  [FILTERED — not the full gate]`, 'a filtered run'],
+    [`${whole}  [SCOPED — not the full gate]`, 'a scoped run'],
+    [`${whole}\n${whole}`, 'two summary lines'],
+    ['Tepna test suite  done', 'a line that holds no count']
+  ])
+    leg(suiteSummary(text).ok === false && !!suiteSummary(text).reason, `${why} is not a verification`);
+
+  /* THE CALL SITE. The legs above pin the reader; only a run of the program pins that it is asked.
+     A copy of the tool runs over a one-fixture ledger in a temporary tree, with a stand-in suite. */
+  const tree = fs.mkdtempSync(path.join(os.tmpdir(), 'verify-fixtures-'));
+  try {
+    for (const d of ['tools', 'tests', 'provenance', 'uploads']) fs.mkdirSync(path.join(tree, d));
+    for (const f of ['tools/verify-fixtures.mjs', 'tools/regen-goldens-core.mjs', 'tools/run-progress.mjs', 'tools/argv-guard.mjs', 'tools/verdict-exit.mjs', 'verdict.js', 'manifest-gate.js', 'MotionDex.html'])
+      fs.copyFileSync(path.join(REPO, f), path.join(tree, f));
+    const frag = path.join(tree, 'provenance', 'A.json');
+    const runWith = (suite, fixtures) => {
+      fs.writeFileSync(path.join(tree, 'provenance', 'index.json'), JSON.stringify({ apps: ['A'] }));
+      fs.writeFileSync(frag, JSON.stringify({ fixtures }));
+      fs.writeFileSync(path.join(tree, 'tests', 'run-tests.mjs'), suite);
+      const r = spawnSync(process.execPath, [path.join(tree, 'tools', 'verify-fixtures.mjs'), '--json'], { cwd: tree, encoding: 'utf8', env: { ...process.env, DEX_UPLOADS: path.join(tree, 'uploads') } });
+      const at = r.stdout.indexOf('{\n "schema"');
+      return { code: r.status, verdict: at < 0 ? null : JSON.parse(r.stdout.slice(at)).status, stamped: /verifiedUnder/.test(fs.readFileSync(frag, 'utf8')), err: r.stderr };
+    };
+    const one = { 'f.json': { bundle: 'MotionDex.html', manifestHash: 'x', inputs: [] } };
+    const good = runWith(`console.log(${JSON.stringify(whole)})`, one);
+    leg(good.code === 0 && good.verdict === 'PASS' && good.stamped, `CONTROL · a whole green suite stamps (exit ${good.code}, ${good.verdict}) ${good.code === 0 ? '' : good.err.slice(0, 300)}`);
+    const silent = runWith('', one);
+    leg(silent.code === 2 && silent.verdict === 'UNKNOWN' && !silent.stamped, `a silent suite that exits 0 stamps nothing and exits 2 (exit ${silent.code}, ${silent.verdict})`);
+    const flood = runWith('process.stdout.write("x".repeat(65 * 1024 * 1024))', one);
+    leg(flood.code === 2 && flood.verdict === 'UNKNOWN' && !flood.stamped, `a suite that overflows the buffer publishes UNKNOWN, not a ReferenceError (exit ${flood.code}, ${flood.verdict})`);
+    const none = runWith(`console.log(${JSON.stringify(whole)})`, {});
+    leg(none.code === 0 && none.verdict === 'NOT_APPLICABLE' && !/every corpus-backed fixture is verified/.test(none.err), `0 owing fixtures is NOT_APPLICABLE, never "every fixture is verified" (exit ${none.code}, ${none.verdict})`);
+  } finally {
+    fs.rmSync(tree, { recursive: true, force: true });
+  }
+
   console.log(bad ? `selftest: ${ran - bad} ok, ${bad} failed` : `selftest: ${ran} ok, 0 failed`);
   process.exit(bad ? 1 : 0);
 }
@@ -343,6 +411,15 @@ async function main() {
     return !ch || fixtures[k].verifiedUnder !== ch;
   });
 
+  /* An empty set has nothing to verify. "Every fixture is verified" over 0 fixtures is a sentence about
+     nothing, so both modes say so, and the stamp mode does not run the suite for it. */
+  if (!owing.length) {
+    const reason = 'no fixture on the ledger owes a verifiedUnder, so nothing was checked';
+    out(paint(`▸ ${reason}`, C.yellow));
+    if (JSON_OUT) emitVerdict({ status: 'NOT_APPLICABLE', owing, reason });
+    process.exit(exitFor('NOT_APPLICABLE'));
+  }
+
   if (CHECK) {
     out(`▸ fixture verification — ${owing.length} corpus-backed fixture(s) owe a verifiedUnder`);
     for (const k of owing) {
@@ -399,8 +476,9 @@ async function main() {
   // 2 · run the REAL suite. It re-runs every code-gated fixture through its own dynamic leg (the
   //     `fixture-reproducibility` group gates that fact), so a green run IS the verification.
   console.log('▸ re-running every fixture through the real suite (this is the verification) …');
+  let suiteOut = '';
   try {
-    execFileSync(process.execPath, [path.join(REPO, 'tests', 'run-tests.mjs')], {
+    suiteOut = execFileSync(process.execPath, [path.join(REPO, 'tests', 'run-tests.mjs')], {
       cwd: REPO,
       env: { ...process.env, DEX_UPLOADS: UPLOADS },
       /* stderr is INHERITED so the suite's progress reaches the operator. This tool runs the FULL
@@ -414,16 +492,16 @@ async function main() {
       maxBuffer: SUITE_MAX_BUFFER
     });
   } catch (e) {
-    const out = String((e.stdout || '') + (e.stderr || ''));
+    suiteOut = String((e.stdout || '') + (e.stderr || ''));
     /* EVERY failing line, not a printed sample. The old code sliced to 8 for display and would have
        decided on that slice — the §4b family: a verdict read off a truncated view. Display is capped
        below; the DECISION reads all of them. */
     if (suiteFailureKind(e) === 'buffer') {
       console.error(paint(captureOverflowMessage(e.stdout ? e.stdout.length : null, SUITE_MAX_BUFFER), C.red));
-      emit('FAIL', 'the suite output exceeded the capture buffer — its verdict was never read');
-      process.exit(1);
+      if (JSON_OUT) emitVerdict({ status: 'UNKNOWN', owing, unverified: owing, reason: 'the suite output exceeded the capture buffer — its verdict was never read' });
+      process.exit(exitFor('UNKNOWN'));
     }
-    const failLines = out.split('\n').filter((l) => /^\s*✕/.test(l));
+    const failLines = suiteOut.split('\n').filter((l) => /^\s*✕/.test(l));
     /* The bootstrap exemption, derived. It applies ONLY when both hold:
          (a) every failing assertion is §3.1 itself, and
          (b) the fixtures §3.1 names are a SUBSET of the first-generation set computed above.
@@ -449,6 +527,15 @@ async function main() {
       if (JSON_OUT) emitVerdict({ status: 'FAIL', owing, unverified: owing, reason: 'the suite is RED under the current compute closure — nothing stamped' });
       process.exit(1);
     }
+  }
+
+  /* The exit code alone is not the verification. The summary line is what says the suite ran, and how much. */
+  const ran = suiteSummary(suiteOut);
+  if (!ran.ok) {
+    const reason = `${ran.reason} — nothing stamped`;
+    console.error(paint(`✕ cannot verify — ${reason}`, C.red));
+    if (JSON_OUT) emitVerdict({ status: 'UNKNOWN', owing, unverified: owing, reason });
+    process.exit(exitFor('UNKNOWN'));
   }
 
   // 3 · green ⇒ every leg reproduced its fixture under this exact code ⇒ record it.
