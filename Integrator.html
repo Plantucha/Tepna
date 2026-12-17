@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="59301c896f77" data-compute-hash="71d62d8f6966"><head>
+<html lang="en" data-manifest-hash="d63bad17fb1f" data-compute-hash="195e974a6db2"><head>
 <!--
   Integrator.src.html — Tepna
   Copyright 2026 Michal Planicka
@@ -9,7 +9,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'self' (NOT 'none') — this bundle fetches committed LOCAL sample files; 'self' still blocks every REMOTE origin. object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-4sn4Sqq6q0OCwTNDDeHkwCXHqiOcvaV/8WwxOI4V5Kw=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-B4+TSPtldCcuKazr3rG84DwnG8eLYrgt476Lzo/CWnQ=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-VDoxmtO55ZkYQh2RBkB0ausYcqUwtAdnRRNHqjZ/SR0=' 'sha256-cnTsRQeZrgWjJbBUGktFnskaVMI2DLLpI0uPm6/1d9o=' 'sha256-eXotCo/mx8zeJj3Vtf19Fx0PDu7pZNvsRoPlwIOSwrE=' 'sha256-fGkqo1InzXusfon2RDMp9a98flNCFaw3TSbxCC/xJUA=' 'sha256-kNfsrD7pPGGYnK78rgGMyIPE9KcgfIY1AabNhN2/BTk=' 'sha256-ktSH18HYZa3oS/S2BE7jKxmcGkiYMmBNmHwTR9ntN1w=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-tCmOx5BuiIc/mlre75NnTYPjjzm8hjTOHxs9iunPPCQ=' 'sha256-vF+vpMQoNRQWcdgXhwbznCHKF3UqXw+Oqe5Ptn3xYb4=' 'sha256-z9OjHF6Ppt7iIsMfxZSWc3WdPQ1vU4HezDbd1ODkkSM='; connect-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-4sn4Sqq6q0OCwTNDDeHkwCXHqiOcvaV/8WwxOI4V5Kw=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-B4+TSPtldCcuKazr3rG84DwnG8eLYrgt476Lzo/CWnQ=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-FwyomNexHyBvO1c9csYuxnldcVaAOGIhGxAHw3Oncs4=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-cnTsRQeZrgWjJbBUGktFnskaVMI2DLLpI0uPm6/1d9o=' 'sha256-eXotCo/mx8zeJj3Vtf19Fx0PDu7pZNvsRoPlwIOSwrE=' 'sha256-fGkqo1InzXusfon2RDMp9a98flNCFaw3TSbxCC/xJUA=' 'sha256-kNfsrD7pPGGYnK78rgGMyIPE9KcgfIY1AabNhN2/BTk=' 'sha256-ktSH18HYZa3oS/S2BE7jKxmcGkiYMmBNmHwTR9ntN1w=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-tCmOx5BuiIc/mlre75NnTYPjjzm8hjTOHxs9iunPPCQ=' 'sha256-vF+vpMQoNRQWcdgXhwbznCHKF3UqXw+Oqe5Ptn3xYb4=' 'sha256-z9OjHF6Ppt7iIsMfxZSWc3WdPQ1vU4HezDbd1ODkkSM='; connect-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>Integrator · Fusion Layer · v3.11.1</title>
@@ -19437,6 +19437,16 @@ window.IntegratorDSP = {
     return out;
   }
 
+  /* ∅ '' IS A DECLARED UNIT, AND NO UNIT IS null. A node writes `unit: ''` for a metric with no
+     dimension, such as ln rMSSD. An envelope that named no unit got the same '', so its number read as
+     dimensionless. The card now prints that the unit is not declared. */
+  function _unitOf(m) {
+    return typeof (m && m.unit) === 'string' ? m.unit : null;
+  }
+  function _unitText(def) {
+    if (!def || def.unit == null) return ' (unit not declared)';
+    return def.unit === '' ? '' : ' ' + _esc(def.unit);
+  }
   function ingest(json, filename) {
     var envs = _findEnvelopes(json);
     if (!envs.length) return { count: 0 };
@@ -19457,7 +19467,7 @@ window.IntegratorDSP = {
           node: node,
           metric: mid,
           label: m.label || mid,
-          unit: m.unit || '',
+          unit: _unitOf(m),
           goodDirection: m.goodDirection === 'up' || m.goodDirection === 'down' ? m.goodDirection : null, // ∅ undeclared stays null
           /* IC-1 (Tern batch 229 F1) — a later envelope that STATES the tier fills a def that has
              none, and an envelope that omits it never erases a tier an earlier one gave. */
@@ -19770,7 +19780,7 @@ window.IntegratorDSP = {
     return Math.round((hi - lo) / 86400000);
   }
   function defOf(node, mid) {
-    return _defs[node + '|' + mid] || { label: mid, unit: '', goodDirection: null };
+    return _defs[node + '|' + mid] || { label: mid, unit: null, goodDirection: null };
   }
 
   // evidence badge straight from the envelope's self-described evidence field
@@ -20262,8 +20272,7 @@ window.IntegratorDSP = {
           _spark(vals, col, null, null, marks, breaks) +
           '<div class="ltc-foot"><span class="mono">' +
           +last.toFixed(2) +
-          ' ' +
-          _esc(def.unit) +
+          _unitText(def) +
           ' · ' +
           _esc(String(lastP.date)) +
           '</span><span class="mono ltc-dir">' +
@@ -20521,6 +20530,8 @@ window.IntegratorDSP = {
   global.IntegratorLong = {
     _corCard: _corCard, // ∅ pure, exposed so the undeclared-direction reading is gateable
     _defOf: defOf,
+    _unitOf: _unitOf, // ∅ pure, exposed so an undeclared unit is told from a dimensionless one
+    _unitText: _unitText,
     _covCap: _covCap, // §∅ — pure, exposed so the silent date cap is gateable
     _spanLabel: _spanLabel, // §8.4 — pure, exposed so the span/count distinction is gateable
     _sortKey: _sortKey, // §2.7 — pure, exposed so the out-of-range refusal is gateable
