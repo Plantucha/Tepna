@@ -210,17 +210,22 @@ def test_set_local_time_honours_an_explicit_offset_and_skips_the_system_clock(mo
     real_query = ps.PolarPsFtp.query
 
     async def spy(self, query_id, params=b"", timeout=20.0):
-        sent.append(query_id)
+        sent.append((query_id, params))
         return await real_query(self, query_id, params, timeout)
 
     monkeypatch.setattr(ps.PolarPsFtp, "query", spy)
+    when = dt.datetime(2026, 7, 25, 22, 30)
 
     async def go():
         async with ps.PolarPsFtp("AA:BB") as fs:
-            await fs.set_local_time(dt.datetime(2026, 7, 25, 22, 30), tz_offset_min=-240, with_system_time=False)
+            await fs.set_local_time(when, tz_offset_min=-240, with_system_time=False)
 
     _run(go())
-    assert sent == [ps.SET_LOCAL_TIME], "the H10 path must not send SET_SYSTEM_TIME"
+    assert [q for q, _ in sent] == [ps.SET_LOCAL_TIME], "the H10 path must not send SET_SYSTEM_TIME"
+    # The explicit offset reaches the wire as given (Tern HXT-32). The spy used to drop the params, so a
+    # set_local_time that replaced -240 with 0 passed.
+    assert sent[0][1] == ps.encode_set_local_time(when, -240)
+    assert sent[0][1] != ps.encode_set_local_time(when, 0)
 
 
 def test_session_meta_leaves_start_local_none_when_the_path_carries_no_stamp():

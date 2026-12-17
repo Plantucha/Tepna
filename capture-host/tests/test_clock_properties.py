@@ -14,7 +14,7 @@
 
 import math
 
-from hypothesis import HealthCheck, assume, given, settings
+from hypothesis import HealthCheck, assume, example, given, settings
 from hypothesis import strategies as st
 
 import as11_clock
@@ -116,19 +116,29 @@ def test_span_is_never_negative_and_a_zero_span_refuses_the_RATE_not_the_offset(
 
 
 @_SETTINGS
-@given(st.integers(min_value=2, max_value=8))
+@given(st.integers(min_value=2, max_value=9))
+@example(9)
 def test_below_the_rate_threshold_the_offset_ships_and_the_RATE_does_not(n):
     """CONTRACT: "`n < min_rate_anchors` → reason `too-few-for-rate`" — with the offset present.
 
     Asserted across the whole sub-threshold range rather than at one n, because an off-by-one in the
-    comparison is exactly the defect a single fixture would miss."""
-    assume(n < 10)
+    comparison is exactly the defect a single fixture would miss. The range reaches n = 9, one below the
+    threshold, and `@example(9)` pins it (Tern HXT-32): a bound of 8 never sampled the edge."""
     anchors = [(1.75e9 + i * 60.0, 1.75e9 + i * 60.0 - 1260.0) for i in range(n)]
     r = as11_clock.analyze(anchors, min_rate_anchors=10)
     assert r["ok"] is True
     assert r["reason"] == "too-few-for-rate"
     assert r["slope_ppm"] is None
     assert r["offset_s"] == round(1260.0, 3)
+
+
+def test_at_the_rate_threshold_the_RATE_ships():
+    """The other side of the edge: exactly `min_rate_anchors` anchors give a rate. `n <= min_rate_anchors`
+    refuses here, and only here (Tern HXT-32)."""
+    anchors = [(1.75e9 + i * 60.0, 1.75e9 + i * 60.0 - 1260.0) for i in range(10)]
+    r = as11_clock.analyze(anchors, min_rate_anchors=10)
+    assert r["ok"] is True and r["reason"] != "too-few-for-rate"
+    assert r["slope_ppm"] is not None
 
 
 @_SETTINGS

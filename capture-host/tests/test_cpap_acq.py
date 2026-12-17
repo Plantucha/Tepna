@@ -141,6 +141,8 @@ def test_recovery_re_enters_connecting_not_prior_state():
     lc = _lc(state=AcqState.LIVE_INTERRUPTED)
     lc.to(AcqState.RECOVERING, "reconnect")
     assert lc.can(AcqState.CONNECTING) is True
+    # No edge resumes a prior protocol state (Tern HXT-32): the whole exit set is pinned.
+    assert {s for s in AcqState if lc.can(s)} == {AcqState.CONNECTING, AcqState.ERROR}
     lc.to(AcqState.CONNECTING, "re-open link")
     assert lc.state is AcqState.CONNECTING
 
