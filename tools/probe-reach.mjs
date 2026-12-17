@@ -136,6 +136,11 @@ export function instrument(src, sites) {
   return out;
 }
 
+/* The injected counter. A name absent from `hits` has run zero times so far, which is a count. */
+const counterOver = (hits) => (n) => {
+  hits[n] = n in hits ? hits[n] + 1 : 1;
+};
+
 /* Run every family's probe once. A throw is RECORDED: the hits before it are real, but a function
    without a hit was not shown to be unreached by that family. */
 export async function runFamilies(families, subj, hits) {
@@ -247,9 +252,7 @@ if (IS_MAIN && has('--selftest')) {
 
   /* A probe that throws reached what it reached, and showed nothing about the rest. */
   const hits = Object.create(null);
-  const hit = (n) => {
-    hits[n] = (hits[n] || 0) + 1;
-  };
+  const hit = counterOver(hits);
   const ran = await runFamilies(
     [
       {
@@ -305,9 +308,7 @@ if (IS_MAIN && !has('--selftest')) {
   const hits = Object.create(null);
   const ctx = battery.realmGlobals ? battery.realmGlobals() : {};
   ctx.globalThis = ctx;
-  ctx.__hit = (n) => {
-    hits[n] = (hits[n] || 0) + 1;
-  };
+  ctx.__hit = counterOver(hits);
   let subj;
   try {
     for (const d of battery.deps || []) vm.runInNewContext(readFileSync(join(ROOT, d), 'utf8').replace(/^export\s.*$/gm, ''), ctx, { timeout: 30000 });
