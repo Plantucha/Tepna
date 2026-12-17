@@ -23,6 +23,15 @@ import pytest  # noqa: E402
 SERIAL = "23211234567"
 
 
+def _first_difference(got, want):
+    """The first index where two long sequences differ, or None. With `CI` in the environment, pytest
+    prints the full diff of a failed `==`. On a whole EDF that diff ran for more than a minute, so the
+    mutation gate read the failed test as a timeout."""
+    if got == want:
+        return None
+    return next((i for i, (a, b) in enumerate(zip(got, want)) if a != b), min(len(got), len(want)))
+
+
 @pytest.fixture(autouse=True)
 def _tz_guard():
     """Restore the process timezone after any test that sets TZ — monkeypatch restores the env var but not
@@ -376,7 +385,7 @@ def test_the_SINK_writes_the_same_bytes_as_one_cold_encode(tmp_path):
     sink.close()
     written = open(sink.path, "rb").read()
     cold = cpap_edf.write_edf(cpap_edf.build_brp(flow, press, (2026, 12, 7, 22, 15, 3), "SN01"))
-    assert written == cold, "the incremental file must be byte-identical to one cold encode"
+    assert _first_difference(written, cold) is None, "the incremental file must be byte-identical to one cold encode"
 
 
 def test_the_sink_cache_grows_by_one_entry_per_whole_record(tmp_path):
@@ -404,7 +413,7 @@ def test_the_sink_writes_the_record_LENGTH_it_was_built_with(tmp_path):
     # EDF main header: 236 bytes, then n_records (8), then the record duration (8).
     assert written[244:252] == b"30.00   ", "the header must name the record length the sink carries"
     cold = cpap_edf.write_edf(cpap_edf.build_brp(flow, press, (2026, 12, 7, 22, 15, 3), "SN01", record_seconds=30))
-    assert written == cold, "and the whole file must match a cold encode at that record length"
+    assert _first_difference(written, cold) is None, "and the whole file must match a cold encode at that record length"
 
 
 def test_the_sink_SCALES_each_sample_once_however_many_rewrites_follow(monkeypatch, tmp_path):
@@ -654,7 +663,7 @@ def test_a_rate_stated_after_the_first_flush_rewrites_every_record(tmp_path):
     sink.close()
     edf = _read(sink.path)
     want = cpap_edf.brp_to_digital(ramp + [0.1] * 375, [])[0]
-    assert edf.n_records == 17 and list(edf.signals[0].samples) == want
+    assert edf.n_records == 17 and _first_difference(list(edf.signals[0].samples), want) is None
 
 
 @pytest.mark.parametrize(
