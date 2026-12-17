@@ -18,6 +18,7 @@ sees the raw multi-GB concatenation.
 
 from __future__ import annotations
 
+import contextlib
 import fnmatch
 import json
 import os
@@ -72,6 +73,25 @@ def stitch_dir_from_cfg(cfg: "dict | None", root: str) -> str:
     for part in STITCH_DIR_KEY:
         section = section.get(part) if isinstance(section, dict) else None
     return stitch_dir(root, section if isinstance(section, str) else None)
+
+
+def _write_json(path: str, obj: Any, indent: int | None = None) -> None:
+    """Publish one JSON record by rename, as each output already does.
+
+    WXT-13 (Shrike 845 F1): the manifest, the sidecars, the key and the run verdict used `open(path,
+    "w")`, which truncates the old record first. A reader between the truncate and the last byte read a
+    partial document, and the runner reads both per-tool records. A failed dump removes its `.tmp` and
+    raises again, so the old record stands whole."""
+    tmp = path + ".tmp"
+    try:
+        with open(tmp, "w", encoding="utf-8") as fh:
+            json.dump(obj, fh, indent=indent)
+            fh.write("\n")
+        os.replace(tmp, path)
+    except BaseException:
+        with contextlib.suppress(OSError):
+            os.remove(tmp)
+        raise
 
 
 GAP_MARKER = "#GAP"
@@ -366,9 +386,7 @@ def stitch_tool(
             "gaps": gaps,
         }
 
-    with open(key_path, "w", encoding="utf-8") as fh:
-        json.dump({"sources": sources, "manifest": manifest}, fh)
-        fh.write("\n")
+    _write_json(key_path, {"sources": sources, "manifest": manifest})
     return manifest
 
 
@@ -385,6 +403,12 @@ def stitch_31d(
     nights = solid_nights(captures_dir, max_nights)
     left_out = len(_night_dirs(captures_dir)) - len(nights)
     os.makedirs(stitched_dir, exist_ok=True)
+    # WXT-13 (Shrike 845 F1): THE LAST RUN'S VERDICT GOES FIRST. A tool that raises inside the loop
+    # below leaves some tools new and some old, and a verdict from the run before would vouch for that
+    # mixed tree. With no verdict the child's `stitch: {ok: False}` is the only record, and it is true.
+    verdict_path = os.path.join(stitched_dir, VERDICT_OUT_NAME)
+    with contextlib.suppress(FileNotFoundError):
+        os.remove(verdict_path)
     # Collect sidecars once: clock offsets and wear intervals per night.
     # The runner needs these to align timebases across nights before feeding
     # the engine; without clock sync the 31-day stitch drifts.
@@ -396,21 +420,15 @@ def stitch_31d(
         tool_dir = os.path.join(stitched_dir, tool)
         manifest = stitch_tool(captures_dir, tool_dir, patterns, nights)
         manifest_path = os.path.join(tool_dir, MANIFEST_NAME)
-        with open(manifest_path, "w", encoding="utf-8") as fh:
-            json.dump(manifest, fh, indent=2)
-            fh.write("\n")
+        _write_json(manifest_path, manifest, indent=2)
         # SIDECARS.json beside MANIFEST.json: per-night clock offsets and
         # wear intervals for this tool's nights.
         sidecars_path = os.path.join(tool_dir, SIDECARS_NAME)
-        with open(sidecars_path, "w", encoding="utf-8") as fh:
-            json.dump({"nights": nights, "sidecars": sidecars}, fh, indent=2)
-            fh.write("\n")
+        _write_json(sidecars_path, {"nights": nights, "sidecars": sidecars}, indent=2)
         manifests[tool] = manifest
     # ONE run-time verdict beside the per-tool manifests: `checked` is the nights written, `excluded` the
     # night directories left out, so the counts agree with what the stitch did.
-    with open(os.path.join(stitched_dir, VERDICT_OUT_NAME), "w", encoding="utf-8") as fh:
-        json.dump(stitch_verdict(len(nights), left_out, max_nights), fh, indent=2)
-        fh.write("\n")
+    _write_json(verdict_path, stitch_verdict(len(nights), left_out, max_nights), indent=2)
     return manifests
 
 

@@ -438,9 +438,11 @@ def test_every_file_the_stitch_opens_is_pinned_to_utf8(tmp_path, monkeypatch):
     monkeypatch.setattr(stitch_31d, "open", spy, raising=False)
     stitch_31d.stitch_31d(captures, str(tmp_path / "stitched"))
     names = {name for name, _, _ in calls}
-    assert {"SOLID-VERDICT.json", "CLOCKSYNC.csv", "LOSS-AUDIT.json", "MANIFEST.json", "SIDECARS.json"} <= names
+    # WXT-13: the records publish by rename too, so their open() names the temporary file.
+    assert {"SOLID-VERDICT.json", "CLOCKSYNC.csv", "LOSS-AUDIT.json", "MANIFEST.json.tmp", "SIDECARS.json.tmp"} <= names
     # The output is written under a temporary name and renamed when complete.
-    assert {"Polar_H10_X_HR.txt", "Polar_H10_STITCHED_HR.txt.tmp", "STITCH-KEY.json"} <= names
+    assert {"Polar_H10_X_HR.txt", "Polar_H10_STITCHED_HR.txt.tmp", "STITCH-KEY.json.tmp"} <= names
+    assert stitch_31d.VERDICT_OUT_NAME + ".tmp" in names
     assert [c for c in calls if c[1] != "utf-8"] == []
     replaced = {name for name, _, err in calls if err == "replace"}
     assert {"CLOCKSYNC.csv", "Polar_H10_X_HR.txt"} <= replaced
@@ -993,3 +995,73 @@ def test_a_stitch_dir_THAT_IS_NOT_A_STRING_answers_the_default():
     `os.path.isabs` and raise inside a poller, so the reader takes only a string."""
     for bad in (5, ["/mnt/d"], {"dir": "/mnt/d"}, True):
         assert stitch_31d.stitch_dir_from_cfg({"qc": {"stitch_dir": bad}}, "/srv/tepna") == "/srv/tepna/stitched"
+
+
+# ── WXT-13 (Shrike 845 F1): a record is whole or absent, never torn and never stale ─────────────────
+
+
+def test_WXT13_a_record_that_fails_to_dump_keeps_the_old_bytes_and_leaves_no_tmp(tmp_path):
+    path = str(tmp_path / "MANIFEST.json")
+    stitch_31d._write_json(path, {"old": 1}, indent=2)
+    old = open(path, encoding="utf-8").read()
+    assert json.loads(old) == {"old": 1} and old.endswith("\n")
+    with pytest.raises(TypeError):
+        stitch_31d._write_json(path, {"new": object()}, indent=2)
+    assert open(path, encoding="utf-8").read() == old
+    assert os.listdir(tmp_path) == ["MANIFEST.json"]
+
+
+def test_WXT13_the_key_record_is_compact_and_the_others_are_indented(tmp_path):
+    a, b = str(tmp_path / "a.json"), str(tmp_path / "b.json")
+    stitch_31d._write_json(a, {"k": [1]})
+    stitch_31d._write_json(b, {"k": [1]}, indent=2)
+    assert open(a, encoding="utf-8").read() == '{"k": [1]}\n'
+    assert open(b, encoding="utf-8").read() == '{\n  "k": [\n    1\n  ]\n}\n'
+
+
+def test_WXT13_a_run_that_raises_in_the_tool_loop_leaves_no_verdict_from_the_run_before(tmp_path, monkeypatch):
+    captures = str(tmp_path / "captures")
+    stitched = tmp_path / "stitched"
+    _make_night(captures, "2026-10-16", "PASS", FULL_NIGHT_FILES)
+    stitch_31d.stitch_31d(captures, str(stitched))
+    verdict = stitched / stitch_31d.VERDICT_OUT_NAME
+    assert verdict.exists()
+
+    def boom(*a, **kw):
+        raise OSError("disk full")
+
+    monkeypatch.setattr(stitch_31d, "stitch_tool", boom)
+    with pytest.raises(OSError):
+        stitch_31d.stitch_31d(captures, str(stitched))
+    assert not verdict.exists(), "a verdict from the run before must not vouch for a mixed tree"
+
+
+def test_WXT13_a_first_run_with_no_old_verdict_still_writes_one(tmp_path):
+    captures = str(tmp_path / "captures")
+    _make_night(captures, "2026-10-16", "PASS", FULL_NIGHT_FILES)
+    stitch_31d.stitch_31d(captures, str(tmp_path / "fresh"))
+    got = json.load(open(tmp_path / "fresh" / stitch_31d.VERDICT_OUT_NAME, encoding="utf-8"))
+    assert got["schema"] == "tepna.verdict/1"
+
+
+def test_WXT13_a_record_whose_tmp_cannot_open_raises_the_OPEN_error(tmp_path):
+    """The cleanup finds no `.tmp` to remove. It swallows that error, so the caller sees the real one.
+    (`mutation (diff-scoped)` survivor on #8031: `suppress(OSError)` to `suppress(None)`.)"""
+    with pytest.raises(FileNotFoundError):
+        stitch_31d._write_json(str(tmp_path / "absent" / "MANIFEST.json"), {"k": 1})
+    assert os.listdir(tmp_path) == []
+
+
+def test_WXT13_the_stitch_strips_the_NEWLINE_only_and_keeps_a_trailing_X(tmp_path):
+    """A header and a row may end in any character. The stitch strips the line end and nothing else.
+    (`mutation (diff-scoped)` survivors on #8031: `rstrip("\\n")` to `rstrip("XX\\nXX")`, twice.)"""
+    _make_night(
+        str(tmp_path),
+        "2026-10-16",
+        "PASS",
+        {"Polar_H10_X_HR.txt": "Phone timestamp;FLAG X\n2026-10-16T23:10:08.702;XX\n"},
+    )
+    tool_dir = str(tmp_path / "stitched")
+    stitch_31d.stitch_tool(str(tmp_path), tool_dir, ("Polar_H10_*_HR.txt",), ["2026-10-16"])
+    with open(os.path.join(tool_dir, "Polar_H10_STITCHED_HR.txt"), encoding="utf-8") as fh:
+        assert fh.read() == "Phone timestamp;FLAG X\n2026-10-16T23:10:08.702;XX\n"
