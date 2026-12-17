@@ -26,8 +26,11 @@
  *   dropped      the row reads OPEN and every declaring PR has left the window — unreachable
  *   unknown-key  the body names a key that no row on the ref carries — a typo closes nothing
  *   unparsed     a whole-line declaration that names something date-shaped and yields no key
+ *   unreadable-state  the row's state cell is outside the ledger vocabulary, so nothing shows a closure
+ *   misplaced    a key written directly after `Residue-fixed:` on a line the walker does not read as a
+ *                declaration, such as a list item, while its row does not read closed
  *
- * FAIL on any `dropped`, `unknown-key` or `unparsed`. The window constant and both parsers are
+ * FAIL on any class but `closed` and `pending`. The window constant and both parsers are
  * IMPORTED from the walker, so this tool cannot disagree with the mechanism it audits.
  *
  * The fifth class exists because of the hole it closes. Measured 2026-11-17 over the 300 newest
@@ -49,7 +52,9 @@ import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { isCliEntry } from './argv-guard.mjs';
-import { MERGED_WINDOW, parseResidueFixed, residueDeclLines, residueStates } from './pr-walker.mjs';
+import { producedByOf } from './corpus-scope-core.mjs';
+import { MERGED_WINDOW, RESIDUE_DECL_LINE_RE, parseResidueFixed, residueDeclLines, residueStates } from './pr-walker.mjs';
+import { exitFor } from './verdict-exit.mjs';
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const Verdict = createRequire(import.meta.url)('../verdict.js');
@@ -67,6 +72,11 @@ const arg = (f, d) => {
    One row per KEY, not per PR: two PRs may declare the same key, and the walker closes it from
    whichever one it can still read. So the window test is "is ANY declaring PR inside the window",
    and the most favourable class wins. */
+/* A CLOSURE IS ONE OF FOUR SPELLINGS, NEVER "ANYTHING BUT `OPEN`". The test was `state !== 'OPEN'`, so
+   `open`, `OPEN?` and an empty cell each read as a kept promise (Shrike 669 F2). */
+const CLOSED_STATE = /^(?:fixed #\d+$|→ ?\S|withdrawn \S|answered \S)/;
+export const stateClass = (state) => (state === null ? 'unknown-key' : state === 'OPEN' ? 'open' : CLOSED_STATE.test(state) ? 'closed' : 'unreadable-state');
+
 export function judge({ merged, ledgerText, windowLimit = MERGED_WINDOW }) {
   const states = residueStates(ledgerText);
   /* Newest first. `gh` already sorts, but a caller may not, and the window is defined by order. */
@@ -84,13 +94,15 @@ export function judge({ merged, ledgerText, windowLimit = MERGED_WINDOW }) {
   const rows = [];
   for (const r of byKey.values()) {
     const reachable = r.declaredBy.some((n) => inWindow.has(n));
-    const cls = r.state === null ? 'unknown-key' : r.state !== 'OPEN' ? 'closed' : reachable ? 'pending' : 'dropped';
+    const st = stateClass(r.state);
+    const cls = st !== 'open' ? st : reachable ? 'pending' : 'dropped';
     rows.push({ ...r, class: cls, reachable });
   }
   rows.sort((a, b) => a.key.localeCompare(b.key));
 
   const of = (c) => rows.filter((r) => r.class === c);
   const unparsed = unparsedDeclarations(prs);
+  const misplaced = misplacedDeclarations(prs, byKey, states);
   return {
     rows,
     counts: {
@@ -99,11 +111,15 @@ export function judge({ merged, ledgerText, windowLimit = MERGED_WINDOW }) {
       pending: of('pending').length,
       dropped: of('dropped').length,
       unknownKey: of('unknown-key').length,
-      unparsed: unparsed.length
+      unreadableState: of('unreadable-state').length,
+      unparsed: unparsed.length,
+      misplaced: misplaced.length
     },
     dropped: of('dropped'),
     unknownKey: of('unknown-key'),
+    unreadableState: of('unreadable-state'),
     unparsed,
+    misplaced,
     window: { limit: windowLimit, numbers: [...inWindow], spanHours: spanHours(prs.slice(0, windowLimit)) },
     scanned: prs.length
   };
@@ -129,6 +145,29 @@ export function unparsedDeclarations(merged) {
   return out;
 }
 
+/* ── A KEY THE WALKER NEVER REACHES, ON A LINE IT DOES NOT READ AS A DECLARATION ────────────────
+   `1. Residue-fixed: <key>` and `Closes it. Residue-fixed: <key>` hold a key directly after the
+   marker, and the walker's line pattern takes neither, so the key entered no class here and the run
+   read clean (Shrike 669 S1). The walker's rule stands: a key inside a sentence closes nothing. This
+   tool therefore REPORTS the line and does not honour it. Two limits keep prose out: the key has no
+   declaration of its own in the scan, and its row is on the ledger and does not read closed. A key
+   that names no row is an example in prose as often as it is a typo, so this class leaves it out. */
+const INLINE_DECL = /Residue-fixed:[\s`*_]*(\d{4}-\d{2}-\d{2}-[a-z0-9][a-z0-9-]*)/g;
+export function misplacedDeclarations(merged, declared, states) {
+  const out = [];
+  for (const pr of merged || []) {
+    for (const line of String(pr.body || '').split(/\r?\n/)) {
+      if (RESIDUE_DECL_LINE_RE.test(line)) continue;
+      for (const m of line.matchAll(INLINE_DECL)) {
+        const key = m[1];
+        if (declared.has(key) || !states.has(key) || stateClass(states.get(key)) === 'closed') continue;
+        out.push({ number: pr.number, key, line: line.trim() });
+      }
+    }
+  }
+  return out;
+}
+
 /* The window's own age, so a reader can see how long a late declaration survives. null when the
    stamps are unreadable — never 0, which would read as "no span" (`CLAUDE.md` §∅). */
 export function spanHours(prs) {
@@ -139,16 +178,17 @@ export function spanHours(prs) {
 
 export function verdictFor(report, evidence) {
   const c = report.counts;
-  const unhonoured = c.dropped + c.unknownKey + c.unparsed;
+  const unhonoured = c.dropped + c.unknownKey + c.unreadableState + c.unparsed + c.misplaced;
   /* The population is every declaration the body MADE: one row per key, plus each whole-line
      declaration no key read out of. A line this tool cannot read is still a promise. */
-  const attempts = c.promises + c.unparsed;
+  const attempts = c.promises + c.unparsed + c.misplaced;
   const status = attempts === 0 ? 'NOT_APPLICABLE' : unhonoured > 0 ? 'FAIL' : 'PASS';
   const reason =
     status === 'NOT_APPLICABLE'
       ? `no \`Residue-fixed:\` declaration in the ${report.scanned} merges scanned`
       : status === 'FAIL'
-        ? `${c.dropped} declaration(s) past the ${report.window.limit}-merge window with the row still OPEN, ` + `${c.unknownKey} naming no row, ${c.unparsed} the parser could not read`
+        ? `${c.dropped} declaration(s) past the ${report.window.limit}-merge window with the row still OPEN, ` +
+          `${c.unknownKey} naming no row, ${c.unreadableState} over an unreadable state cell, ${c.unparsed} the parser could not read, ${c.misplaced} on a line the walker does not read`
         : null;
   return Verdict.make({
     gate: GATE,
@@ -167,20 +207,14 @@ export function verdictFor(report, evidence) {
             mergesScanned: report.scanned,
             droppedKeys: report.dropped.map((r) => r.key),
             unknownKeys: report.unknownKey.map((r) => r.key),
-            unparsedIn: report.unparsed.map((r) => `#${r.number}`)
+            unreadableStateKeys: report.unreadableState.map((r) => r.key),
+            unparsedIn: report.unparsed.map((r) => `#${r.number}`),
+            misplacedKeys: report.misplaced.map((r) => r.key)
           },
     evidence,
     reason,
-    producedBy: { tool: 'tools/residue-promises.mjs', commit: commitOf() }
+    producedBy: producedByOf('tools/residue-promises.mjs', null)
   });
-}
-
-function commitOf() {
-  try {
-    return execFileSync('git', ['-C', REPO, 'rev-parse', '--short', 'HEAD'], { encoding: 'utf8' }).trim();
-  } catch {
-    return null;
-  }
 }
 
 /* ── READING THE WORLD ─────────────────────────────────────────────────────────────────────────
@@ -204,20 +238,26 @@ function readLedger(ref) {
   return text;
 }
 
-function notRun(reason) {
-  const v = Verdict.make({
+function notRunVerdict(reason) {
+  return Verdict.make({
     gate: GATE,
     status: 'NOT_RUN',
     population: { checked: 0, eligible: 0, excluded: 0 },
     criterion: { name: 'unhonoured_declarations', threshold: 0, unit: 'declarations', direction: 'lte' },
-    result: {},
+    /* `NOT_RUN` examined nothing, and `verdict.js` refuses any result beside it. This read `{}`, so the
+       contract check reported an invalid object in place of the reason (Shrike 669 F1). */
+    result: null,
     evidence: ['tools/residue-promises.mjs'],
     reason,
-    producedBy: { tool: 'tools/residue-promises.mjs', commit: commitOf() }
+    producedBy: producedByOf('tools/residue-promises.mjs', null)
   });
+}
+
+function notRun(reason) {
+  const v = notRunVerdict(reason);
   console.log(JSON.stringify(v));
   console.error(`⏱ UNEXAMINED ${reason}`);
-  return 2;
+  return exitFor(v.status, { couldNotLook: true });
 }
 
 /* THE ONE FIXTURE. The selftest legs and `--verdict-sample` read it, so a sample can never describe
@@ -292,7 +332,7 @@ function selftest() {
     r.rows.some((x) => x.key === '2026-01-06-withdrawn-row')
   );
   check('every key is counted once', r.counts.promises === 6 && r.rows.length === 6);
-  check('the counts add up to the promises', r.counts.closed + r.counts.pending + r.counts.dropped + r.counts.unknownKey === r.counts.promises);
+  check('the counts add up to the promises', r.counts.closed + r.counts.pending + r.counts.dropped + r.counts.unknownKey + r.counts.unreadableState === r.counts.promises);
 
   /* THE DECORATED LINE. Both plants above wear decoration, so a parser that reads only a bare line
      drops two keys and reds the legs over them. These legs name the spellings. */
@@ -333,6 +373,32 @@ function selftest() {
   const vNone = verdictFor(none, ['tools/residue-promises.mjs', LEDGER]);
   check('no declaration at all is NOT_APPLICABLE, never a PASS over nothing', vNone.status === 'NOT_APPLICABLE');
   check('the NOT_APPLICABLE verdict validates', Verdict.validate(vNone).ok);
+
+  const vNR = notRunVerdict('the merged pull requests could not be read');
+  check('an unreadable source is a valid NOT_RUN with a null result', vNR.status === 'NOT_RUN' && vNR.result === null && Verdict.validate(vNR).ok);
+  check('…at exit 2', exitFor(vNR.status, { couldNotLook: true }) === 2);
+
+  /* ONLY THE LEDGER'S OWN VOCABULARY CLOSES A ROW. */
+  const oneRow = (state, body) => judge({ merged: [{ number: 9, mergedAt: '2026-11-09T20:00:00Z', body }], ledgerText: `| 2026-01-02-planted | 2026-11-01 | #1 | d | e | ${state} |` });
+  for (const bad of ['open', 'OPEN?', 'fixed', 'fixed #x', 'done'])
+    check(`a state cell that reads \`${bad}\` is unreadable, never a kept promise`, oneRow(bad, 'Residue-fixed: 2026-01-02-planted').rows[0].class === 'unreadable-state');
+  for (const good of ['fixed #10', '→ `X-2026-11-01-BRIEF.md`', 'withdrawn 2026-01-07-other', 'answered #12'])
+    check(`a state cell that reads \`${good}\` is closed`, oneRow(good, 'Residue-fixed: 2026-01-02-planted').rows[0].class === 'closed');
+  const vState = verdictFor(oneRow('done', 'Residue-fixed: 2026-01-02-planted'), ['x']);
+  check('an unreadable state FAILs and names the key', vState.status === 'FAIL' && vState.result.unreadableStateKeys.includes('2026-01-02-planted') && Verdict.validate(vState).ok);
+
+  /* A KEY ON A LINE THE WALKER DOES NOT READ. The walker closes nothing from it, so it is reported. */
+  for (const line of ['1. Residue-fixed: 2026-01-02-planted', 'This closes it. `Residue-fixed: 2026-01-02-planted`']) {
+    const mis = oneRow('OPEN', line);
+    const vMis = verdictFor(mis, ['x']);
+    check(
+      `a key the walker cannot reach is reported: ${line}`,
+      mis.counts.promises === 0 && vMis.status === 'FAIL' && vMis.result.misplacedKeys.includes('2026-01-02-planted') && Verdict.validate(vMis).ok
+    );
+  }
+  check('…and not when its row reads closed', oneRow('fixed #10', '1. Residue-fixed: 2026-01-02-planted').counts.misplaced === 0);
+  check('…nor when the same body declares it on a line of its own', oneRow('OPEN', '1. Residue-fixed: 2026-01-02-planted\nResidue-fixed: 2026-01-02-planted').counts.misplaced === 0);
+  check('…nor when the marker and a key stand apart in one sentence', oneRow('OPEN', 'The `Residue-fixed:` line of #9 named 2026-01-02-planted.').counts.misplaced === 0);
 
   /* The drift guard: the window this tool judges by IS the number the walker queries with. */
   const walkerSrc = readFileSync(path.join(REPO, 'tools', 'pr-walker.mjs'), 'utf8');
@@ -394,19 +460,23 @@ function main() {
 
   if (has('--json')) {
     console.log(JSON.stringify(v));
-    return v.status === 'FAIL' ? 1 : 0;
+    return exitFor(v.status, { couldNotLook: true });
   }
 
   const c = report.counts;
   console.log(`▸ ${GATE} · ${report.scanned} merge(s) scanned · window ${report.window.limit} merge(s)` + `${report.window.spanHours === null ? '' : `, ${report.window.spanHours} h`}`);
-  console.log(`  promises ${c.promises} · closed ${c.closed} · pending ${c.pending} · dropped ${c.dropped} · unknown-key ${c.unknownKey} · unparsed ${c.unparsed}`);
+  console.log(
+    `  promises ${c.promises} · closed ${c.closed} · pending ${c.pending} · dropped ${c.dropped} · unknown-key ${c.unknownKey} · unreadable-state ${c.unreadableState} · unparsed ${c.unparsed} · misplaced ${c.misplaced}`
+  );
   for (const r of report.dropped) console.log(`  ✗ dropped · ${r.key} — declared by ${r.declaredBy.map((n) => `#${n}`).join(' ')}, row still OPEN, past the window`);
   for (const r of report.unknownKey) console.log(`  ✗ unknown-key · ${r.key} — declared by ${r.declaredBy.map((n) => `#${n}`).join(' ')}, no such row on ${ref}`);
   for (const r of report.unparsed) console.log(`  ✗ unparsed · #${r.number} — no key reads out of: ${r.line}`);
+  for (const r of report.unreadableState) console.log(`  ✗ unreadable-state · ${r.key} — the row reads \`${r.state}\`, which the ledger vocabulary does not hold`);
+  for (const r of report.misplaced) console.log(`  ✗ misplaced · #${r.number} ${r.key} — the walker does not read this line as a declaration: ${r.line}`);
   if (c.pending > 0) console.log(`  … ${c.pending} declaration(s) still inside the window — the walker can close these`);
   console.log(JSON.stringify(v));
 
-  return v.status === 'FAIL' ? 1 : 0;
+  return exitFor(v.status, { couldNotLook: true });
 }
 
 if (isCliEntry(import.meta.url)) process.exit(main());

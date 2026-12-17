@@ -112,6 +112,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { isCliEntry } from './argv-guard.mjs';
 import { escapeRe } from './regex-escape-core.mjs';
+import { exitFor } from './verdict-exit.mjs';
 import { judgeRootOrDie } from './write-root.mjs';
 
 let REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -238,13 +239,33 @@ export function skippedRows(ledgerText) {
   return out;
 }
 
+/* ∅ A CITATION `CITE_RE` CANNOT SPELL WAS NO CITATION AT ALL. The pattern needs one of eleven
+   extensions, so `.gitignore:8`, `.gitattributes:43` and `tepna-stitch31.service:28` sat in the rows and
+   in no count (Shrike 665 S1). A longer extension list would admit prose such as `v1.2:3`, so the tracked
+   set decides instead: a `path:line` token counts when some spelling of its path is a file the judged
+   tree tracks. With no tracked set the answer is the one `CITE_RE` gives. */
+const TOKEN_CITE_RE = /(?<![A-Za-z0-9_./-])([A-Za-z0-9_./-]*[A-Za-z0-9_-]):(\d+)(?:-(\d+))?(?![A-Za-z0-9_])/g;
+
+/* A tracked token is cited by a name this file's identifier filter does not know as a path, so its own
+   words (`stitch31.service`, `gitignore`) would anchor the citation to any line which names the file. */
+export const idsForCite = (cite, ids) => (cite.byToken ? ids.filter((id) => !occursIn(id, cite.path)) : ids);
+
 export function citations(rowText, isTracked = null) {
   const out = [];
+  const spans = [];
   for (const m of rowText.matchAll(CITE_RE)) {
+    spans.push([m.index, m.index + m[0].length]);
     /* m[0] may open with a backtick, so the path's own start is found inside the match, never at
        `m.index`. Extending from the wrong index would prepend the backtick and track nothing. */
     const startIdx = m.index + m[0].indexOf(m[1]);
     out.push({ path: extendCitedPath(rowText, startIdx, m[1], isTracked), line: +m[2], to: m[3] ? +m[3] : null });
+  }
+  if (!isTracked) return out;
+  /* These follow the others, so the ordinal of a citation `CITE_RE` reads does not depend on the tree. */
+  for (const m of rowText.matchAll(TOKEN_CITE_RE)) {
+    const end = m.index + m[0].length;
+    if (spans.some(([a, b]) => m.index < b && end > a) || !trySpellings(m[1]).some((p) => isTracked(p))) continue;
+    out.push({ path: m[1], line: +m[2], to: m[3] ? +m[3] : null, byToken: true });
   }
   return out;
 }
@@ -633,6 +654,7 @@ export function verdictFor(r, commit, opts = {}) {
           beyondEof: r ? r.beyondEof.length : 0,
           moved: r ? r.moved.length : 0,
           offTree: r ? r.offTree.length : 0,
+          ambiguousPath: r ? r.ambiguous.length : 0,
           /* A COUNT A CONSUMER CANNOT RESOLVE IS NOT A FINDING. The human report names all three
              defect classes by key and cite, and the verdict published the bare totals beside them, so
              a verdict reader could locate none of the rows it was told to act on (row
@@ -697,11 +719,11 @@ export function* classify(rows, reader, provenance = null, isTracked = null) {
        a citation it never says it dropped. */
     let n = 0;
     for (const c of citations(row.text, isTracked)) {
-      const j0 = judge(c, lines(c.path), ids);
+      const j0 = judge(c, lines(c.path), idsForCite(c, ids));
       /* The judgement is pure and reads a file; the SPLIT of its missing bin reads the repo, so it
          happens here, where the probe lives. */
       const j = j0.verdict === 'missing-file' ? { ...j0, ...binMissing(prov(c.path), c.path) } : j0;
-      yield { key: row.key, state: row.state, n: n++, cite: `${c.path}:${c.line}`, verdict: j.verdict, j };
+      yield { key: row.key, state: row.state, n: n++, cite: `${c.path}:${c.line}`, verdict: j.verdict, j, spellings: isTracked ? trySpellings(c.path).filter((p) => isTracked(p)) : [] };
     }
   }
 }
@@ -711,11 +733,25 @@ export function sweep(rows, reader, provenance = null, isTracked = null) {
      at all, so the two verdicts a reader must act on were the two the report could not locate (row
      2026-10-26-the-unanchored-class-is-counted-and-never-named). `anchored` stays a count, because a
      pointer that still points names nothing to chase. */
-  const report = { rows: rows.length, citations: 0, byVerdict: {}, moved: [], unanchored: [], beyondEof: [], missing: [], offTree: [], provenanceProbe: provenance ? 'read' : 'not-run' };
+  const report = {
+    rows: rows.length,
+    citations: 0,
+    byVerdict: {},
+    moved: [],
+    unanchored: [],
+    beyondEof: [],
+    missing: [],
+    offTree: [],
+    ambiguous: [],
+    provenanceProbe: provenance ? 'read' : 'not-run'
+  };
   /* `byVerdict` counts the final class. */
   for (const e of classify(rows, reader, provenance, isTracked)) {
     const j = e.j;
     report.citations++;
+    /* THE READER TAKES THE FIRST SPELLING THAT OPENS, AND A SECOND ONE IS A SECOND ANSWER. The class of
+       such a citation is judged against one of two files, so the report names both (Shrike 665 F2). */
+    if (e.spellings.length > 1) report.ambiguous.push({ key: e.key, state: e.state, cite: e.cite, spellings: e.spellings });
     report.byVerdict[j.verdict] = (report.byVerdict[j.verdict] || 0) + 1;
     if (j.verdict === 'moved') report.moved.push({ key: e.key, state: e.state, cite: e.cite, now: j.now });
     else if (j.verdict === 'missing-file') report.missing.push({ key: e.key, cite: e.cite, why: j.why });
@@ -1141,6 +1177,40 @@ function selftest() {
     CRITERION.delta.name === 'defect_class_citations_added_by_code_movement' && CRITERION.delta.threshold === 0
   );
 
+  /* ── A PATH `CITE_RE` CANNOT SPELL ────────────────────────────────────────────────────────── */
+  const TOK = new Set(['.gitignore', 'capture-host/deploy/tepna-x.service', 'mod.py', 'LICENSE']);
+  const tok = (q) => TOK.has(q);
+  const tokRow = 'cites `.gitignore:8`, `tepna-x.service:2-3`, `mod.py:5`, LICENSE:4, at 12:30 and v1.2:3';
+  check(
+    'a tracked dotfile, unit file and bare name are citations, and a clock time or a version is not',
+    JSON.stringify(citations(tokRow, tok).map((c) => [c.path, c.line, c.to])) ===
+      JSON.stringify([
+        ['mod.py', 5, null],
+        ['.gitignore', 8, null],
+        ['tepna-x.service', 2, 3],
+        ['LICENSE', 4, null]
+      ])
+  );
+  check('CONTROL · with no tracked set only the extension pattern reads', citations(tokRow).length === 1);
+  const unit = ['[Unit]', 'Description=tepna-x.service', 'ExecStart=/bin/run_it'];
+  const tokLedger = parseRows('| 2026-01-02-z | 2026-01-02 | `src` | cites `tepna-x.service:2` and `run_it` | ev | OPEN |');
+  const tokSweep = sweep(tokLedger, () => unit, null, tok);
+  check("the cited file's own name never anchors its citation", tokSweep.citations === 1 && tokSweep.moved.length === 1 && tokSweep.moved[0].now.run_it[0] === 3);
+  check('the delta denominator counts a path that either ref tracks', eligibleCitations(tokLedger, tok) === 1 && eligibleCitations(tokLedger, null) === 0);
+  const twice = sweep(
+    parseRows('| 2026-01-02-z | 2026-01-02 | `src` | cites `beta` at `mod.py:5` | ev | OPEN |'),
+    () => file,
+    null,
+    (q) => q === 'mod.py' || q === 'tools/mod.py'
+  );
+  check('a path tracked under two spellings is named with both', twice.ambiguous.length === 1 && twice.ambiguous[0].spellings.join() === 'mod.py,tools/mod.py');
+  check('…and its count travels in the verdict', verdictFor(twice, '3b32a759', {}).result.ambiguousPath === 1);
+  check('CONTROL · one tracked spelling is not ambiguous', tokSweep.ambiguous.length === 0);
+  check(
+    'a line that opens like a row and does not parse refuses with its place',
+    /^1 ledger line\(s\) at HEAD .*first: line 2/.test(skippedReason('x\n|2026-01-02-glued | a |', 'HEAD') || '') && skippedReason('prose', 'HEAD') === null
+  );
+
   if (fails.length) {
     console.log(fails.map((f) => '  ✗ ' + f).join('\n'));
     console.log(`${fails.length} failed of ${ran}`);
@@ -1212,27 +1282,54 @@ function refArg(flag, dflt) {
   return !v || v.startsWith('--') ? dflt : v;
 }
 
+/* Pure. Why a ledger text cannot be counted, or null. One sentence for the two modes that refuse on it. */
+export function skippedReason(ledgerText, at = null) {
+  const skipped = skippedRows(ledgerText);
+  return skipped.length ? `${skipped.length} ledger line(s)${at ? ` at ${at}` : ''} open like a row and do not parse, so their citations were never read (first: line ${skipped[0].line})` : null;
+}
+
+/* Pure. The denominator of the delta. */
+export const eligibleCitations = (rows, isTracked) => rows.reduce((n, r) => n + citations(r.text, isTracked).length, 0);
+
 function deltaMode(base) {
   const ref = 'HEAD';
   const notRun = (reason) => {
     const v = verdictForDelta(null, commitSha(), { base, ref, notRun: reason });
     console.log(`residue-cite-drift (delta): ⏱ UNEXAMINED — ${reason}`);
     console.log(`\nVERDICT (tepna.verdict/1): ${JSON.stringify(v)}`);
-    process.exit(2);
+    process.exit(exitFor(v.status, { couldNotLook: true }));
   };
   const baseText = readLedgerAt(base);
   /* ∅ AN UNREADABLE BASE IS NOT AN EMPTY DELTA. Either absence would otherwise print `0 new rot` and
      exit 0, which is CLAUDE.md §4b's examined-nothing wearing this mode's name. */
   if (baseText === null) notRun(`the ledger could not be read at ${base} — an unfetched ref, or a clone that does not carry it`);
   if (readAt(base, 'package.json') === null) notRun(`the tree at ${base} could not be read, so every citation would score as rot rather than as unseen`);
-  const rows = parseRows(fs.readFileSync(path.join(REPO, 'briefs', 'RESIDUE.md'), 'utf8'));
+  /* THE ROWS COME FROM THE REF THE OUTPUT NAMES. The disk copy carries an uncommitted row, and the report
+     then states `HEAD` over a ledger that HEAD does not hold (Shrike 665 F1). */
+  const headLedger = readLedgerAt(ref);
+  if (headLedger === null) notRun(`the ledger could not be read at ${ref}`);
+  /* Both sides name their skipped lines, as the census does: a row one side cannot parse leaves the set
+     of common rows, and its citations leave the denominator with it. */
+  for (const [at, text] of [
+    [base, baseText],
+    [ref, headLedger]
+  ]) {
+    const why = skippedReason(text, at);
+    if (why) notRun(why);
+  }
+  const rows = parseRows(headLedger);
   const baseKeys = new Set(parseRows(baseText).map((r) => r.key));
   /* The rows BOTH ledgers carry. A row this branch added belongs to `--base`, which judges it as a
      level and not as a transition, and a row the base carries and HEAD does not cannot exist, since
      rows are append-only. */
   const both = rows.filter((r) => baseKeys.has(r.key));
-  /* EVERY CITATION OF EVERY COMMON ROW IS THE DENOMINATOR, counted with no file read. */
-  const eligible = both.reduce((n, r) => n + citations(r.text, null).length, 0);
+  /* EVERY CITATION OF EVERY COMMON ROW IS THE DENOMINATOR, counted with no cited file read. A path tracked
+     at EITHER ref counts, because each side classifies against its own tree, and a denominator read with
+     no tree would be smaller than the set the two sides judge. */
+  const sides = new Map([base, ref].map((at) => [at, repoProvenance(at)]));
+  const trackedSets = [...sides.values()].map((s) => s.trackedSet).filter(Boolean);
+  const eitherTracks = trackedSets.length ? (q) => trackedSets.some((s) => s.has(q)) : null;
+  const eligible = eligibleCitations(both, eitherTracks);
   /* THE SCOPE IS THE DIFF, BECAUSE A FILE THE TWO REFS AGREE ON CANNOT MOVE A CITATION. A row's text
      is identical on both sides by construction here, so a citation can only transition when the
      cited FILE differs between the refs. Judging the other 900 costs two whole-ledger sweeps, 30 s
@@ -1258,9 +1355,9 @@ function deltaMode(base) {
     for (const cb of changedBases) if (cb === b || cb.endsWith(b) || b.endsWith(cb)) return true;
     return false;
   };
-  const scoped = full ? both : both.filter((r) => citations(r.text, null).some((c) => inScope(c.path)));
+  const scoped = full ? both : both.filter((r) => citations(r.text, eitherTracks).some((c) => inScope(c.path)));
   const sideOf = (atRef) => {
-    const { probe, trackedSet } = repoProvenance(atRef);
+    const { probe, trackedSet } = sides.get(atRef);
     const reader = tailReader((p) => readAt(atRef, p), trackedSet ? [...trackedSet] : null);
     return [...classify(scoped, reader, probe, trackedSet ? (q) => trackedSet.has(q) : null)];
   };
@@ -1331,7 +1428,7 @@ function main() {
     const v = verdictFor(null, commitSha(), {
       base,
       ref,
-      notRun: `${skipped.length} ledger line(s) open like a row and do not parse, so their citations were never read (first: line ${skipped[0].line})`
+      notRun: skippedReason(ledger)
     });
     console.log(`residue-cite-drift: ⏱ UNEXAMINED — ${v.reason}`);
     for (const k of skipped) console.log(`  line ${k.line}: ${k.text}…`);
@@ -1406,6 +1503,10 @@ function main() {
         `\n  OFF TREE (${r.offTree.length}) — the path resolves nowhere, no spelling of it appears in this repo's history, and no tracked file sits at a path this one is a tail of. A row may cite the standard library, an installed package or a vendor config; such a pointer is not a defect in THIS repo, and it does not decide --strict:`
       );
       for (const o of r.offTree) console.log(`    ${o.cite}  (${o.key}, ${o.state})`);
+    }
+    if (r.ambiguous.length) {
+      console.log(`\n  TWO SPELLINGS (${r.ambiguous.length}) — the tree tracks this path under more than one of the spellings tried, and the judgement above reads the first:`);
+      for (const a of r.ambiguous) console.log(`    ${a.cite}  (${a.key}, ${a.state})  →  ${a.spellings.join(' · ')}`);
     }
     if (probeReason) console.log(`\n  ⚠ provenance probe NOT RUN — ${probeReason}. Every unresolved path is judged as rot, which is the fail-closed reading.`);
     if (r.beyondEof.length) {

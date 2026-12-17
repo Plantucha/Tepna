@@ -50,6 +50,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { isCliEntry, refuseUnknownArgvOrExit } from './argv-guard.mjs';
+import { exitFor } from './verdict-exit.mjs';
 import { parseRows } from './residue-ids.mjs';
 import { makeVerdict, printVerdict } from './verdict-emit.mjs';
 
@@ -541,13 +542,15 @@ export function discover(root) {
 /**
  * The registry tag a discovered name belongs to, or the non-sidecar class that claims it, or null.
  * A caller may declare one more non-sidecar name through `notSidecars`.
+ *
+ * ∅ A SUFFIX IS NOT A REGISTRATION. Two rules here took any name that ends in `RUNS` or `SEAMS` as held,
+ * so a new `_TEMPRUNS.txt` with no row in the registry passed the census that exists to name it (Shrike
+ * 689). Each spelling the box writes has its own row in `REGISTRY`, and a name with none is a finding.
  */
 export function classify(name, registry, notSidecars = NOT_SIDECARS) {
   for (const s of registry) {
     if (s.tag === name || (s.rows || []).some((r) => r.name === name)) return { sidecar: s.tag };
   }
-  if (name.endsWith('RUNS') && registry.some((s) => s.tag === 'RUNS')) return { sidecar: 'RUNS' };
-  if (name.endsWith('SEAMS') && registry.some((s) => s.tag === 'SEAMS')) return { sidecar: 'SEAMS' };
   for (const [cls, list] of Object.entries(notSidecars)) if (list.includes(name)) return { not: cls };
   return null;
 }
@@ -732,9 +735,10 @@ export function census(root, registry = REGISTRY, opts = {}) {
   ranking.forEach((c, i) =>
     lines.push(`${String(i + 1).padStart(2)}. [${c.cls}] ${c.key} — ${isOpen(c) ? 'OPEN' : c.state === null ? 'NOT IN THE LEDGER' : `closed: ${String(c.state).slice(0, 40)}`}`)
   );
-  if (findings.length) lines.push('', 'FINDINGS', ...findings.map((f) => `  ✗ ${f}`));
-
+  /* EVERY FINDING IS RECORDED BEFORE THE REPORT PRINTS THEM. The ratchet finding came after the block, so
+     a run over the ratchet printed FAIL with no finding to read. */
   if (untestedTools.length > ratchet) findings.push(`${untestedTools.length} tool reader(s) cite no absent-path test, over the declared ${ratchet}: ${untestedTools.join(', ')}`);
+  if (findings.length) lines.push('', 'FINDINGS', ...findings.map((f) => `  ✗ ${f}`));
 
   const sidecars = registry.length;
   const status = readers + sidecars === 0 ? 'NOT_RUN' : findings.length ? 'FAIL' : 'PASS';
@@ -901,6 +905,17 @@ function selftest() {
     const atR = run({}, toolReg, { untestedRatchet: 1 });
     eq('…and at the ratchet it passes, named in the verdict', [atR.status, atR.verdict.result.untestedToolFiles], ['PASS', ['FOO foo-dsp.js']]);
 
+    eq(
+      '…and the report prints that finding under FINDINGS',
+      over.lines.indexOf('FINDINGS') !== -1 && over.lines.slice(over.lines.indexOf('FINDINGS')).some((l) => /over the declared 0/.test(l)),
+      true
+    );
+
+    /* A NAME IN A KNOWN FAMILY STILL OWES ITS OWN ROW. */
+    const famReg = () => [...PLANT_REG(), { ...PLANT_REG()[0], tag: 'RUNS', rows: [{ name: 'ECGRUNS', file: '_ECGRUNS.txt', label: 'r' }] }, { ...PLANT_REG()[0], tag: 'SEAMS', rows: [] }];
+    eq('a registered family member classifies', classify('ECGRUNS', famReg()), { sidecar: 'RUNS' });
+    eq('…and an unlisted name with the same suffix does not', [classify('TEMPRUNS', famReg()), classify('TEMPSEAMS', famReg())], [null, null]);
+
     /* DISCOVERY READS THE BOX'S OWN CODE: `tools/` and `deploy/` are in, and `tests/` stays out. */
     const sub = run({ 'capture-host/tools/probe.py': 'x = "NEWTHING.csv"\n' });
     eq('a name a box tool spells enters the census', [sub.status, sub.findings.some((f) => /unclassified sidecar name NEWTHING \(first at capture-host\/tools\/probe\.py/.test(f))], ['FAIL', true]);
@@ -936,5 +951,5 @@ if (isCliEntry(import.meta.url)) {
     console.log(res.lines.join('\n'));
     printVerdict(res.verdict);
   }
-  process.exit(res.status === 'PASS' ? 0 : 1);
+  process.exit(exitFor(res.status, { couldNotLook: true }));
 }
