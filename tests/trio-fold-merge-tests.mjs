@@ -57,6 +57,14 @@ eq(mergeEcg([one]), one, 'one fragment is returned AS IS — a fold of one night
 /* THE DEFECT THIS MODULE EXISTS FOR. Two fragments 10 s long, 60 s apart: the silence is 50 s and it
    is REAL (the sensor was off-link). A text join carries no entry for it, so a detector reads 20 s of
    continuous signal; the fold writes one gap at the first sample AFTER the hole. */
+/* ∅ MSX-18 — a fragment with no resync list was not scanned. */
+same(mergeEcg([ecg(0, 1300, { clockResyncs: [] }), ecg(20_000, 1300, { clockResyncs: [] })], sink()).clockResyncs, [], 'two scanned clean fragments merge to a measured empty list');
+eq(mergeEcg([ecg(0, 1300, { clockResyncs: [] }), ecg(20_000, 1300, { clockResyncs: null })], sink()).clockResyncs, null, 'one unscanned fragment makes "none found" unknown');
+eq(
+  mergeEcg([ecg(0, 1300, { clockResyncs: [{ idx: 5, atRelMs: 40 }] }), ecg(20_000, 1300, { clockResyncs: null })], sink()).clockResyncs.length,
+  1,
+  'a resync that was found survives an unscanned fragment'
+);
 const twoFrag = mergeEcg([ecg(1_000_000, 1300), ecg(1_060_000, 1300)], sink());
 eq(twoFrag.int16.length, 2600, 'the samples of both fragments are kept');
 same(twoFrag.gaps, [{ idx: 1300, ms: 50_000 }], 'the inter-fragment silence is one gap at the first sample after it');
