@@ -10,7 +10,7 @@
 
 `O2RING-PROTOCOL-2026-07-17-BRIEF.md` documents **8** OxyII opcodes: `0xFF` AUTH · `0x10` SETUP ·
 `0x04` LIVE · `0xC0` SET_UTC_TIME · `0xF1`–`0xF4` file ops. On 2026-08-03 all **256** addresses were
-swept with `capture-host/probe_oxyii_opcodes.py` against device `S8AW2100` (`D1:98:62:7C:92:B3`).
+swept with `capture-host/probe_oxyii_opcodes.py` against device `S8AW2100` (`AA:BB:CC:DD:E0:10`).
 Coverage is complete: every opcode was sent at least once, none remain unprobed.
 
 **Backups first.** We pulled and verified both un-synced sessions (`20260802203208`, `20260803063220`)

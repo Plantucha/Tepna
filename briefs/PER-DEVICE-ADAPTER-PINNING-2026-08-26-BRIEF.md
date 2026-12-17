@@ -64,10 +64,10 @@ comparison was contaminated by a leaked discovery session and produced a confide
 ### 3.1 Config — optional, per device, MAC-preferred
 
 ```yaml
-adapter: 00:01:95:CC:53:02        # unchanged: the DEFAULT for any device without its own pin
+adapter: AA:BB:CC:DD:E0:24        # unchanged: the DEFAULT for any device without its own pin
 devices:
   - name: Wellue O2Ring-S
-    adapter: AC:A7:F1:29:9D:1D    # NEW, optional — this device prefers the UB500
+    adapter: AA:BB:CC:DD:E0:1F    # NEW, optional — this device prefers the UB500
 ```
 
 Absent key ⇒ inherit the global. **No existing config changes meaning**, and a config that sets
@@ -127,9 +127,9 @@ to get wrong — against ~250 lines and a new state machine for the withdrawn de
 
 ```yaml
 adapters:                              # NEW — instance name -> radio MAC
-  sena:  00:01:95:CC:53:02
-  ub500: AC:A7:F1:29:9D:1D
-  intel: F0:D5:BF:1E:79:21
+  sena:  AA:BB:CC:DD:E0:24
+  ub500: AA:BB:CC:DD:E0:1F
+  intel: AA:BB:CC:DD:E0:38
 devices:
   - name: Wellue O2Ring-S
     adapter: ub500                     # an instance name, or a bare MAC

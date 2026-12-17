@@ -249,8 +249,8 @@ cannot be read.
 
 ```sh
 # a Polar holds ONE BLE link — stop the daemon first
-python probe_polar_onboard.py --address 24:AC:AC:0C:30:1E --adapter hci0    # Verity
-python probe_polar_onboard.py --address 24:AC:AC:02:84:96                  # H10
+python probe_polar_onboard.py --address AA:BB:CC:DD:E0:15 --adapter hci0    # Verity
+python probe_polar_onboard.py --address AA:BB:CC:DD:E0:1A                  # H10
 sudo -n /usr/local/lib/tepna/tepna-restart.sh restart
 ```
 

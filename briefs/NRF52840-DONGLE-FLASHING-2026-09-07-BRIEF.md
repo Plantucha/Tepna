@@ -1,6 +1,9 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 **Status:** REFERENCE (living — last-verified 2026-09-12: the image is now `hci_uart` over USB CDC ACM, TX +20 dBm at the antenna, public address derived in firmware (`F4:CE:36:` + FICR); `hciuart-txpwr20-pub.zip` flashed to all three units, `F4:CE:36:` addresses verified on rig-x870; units #1 + #2 live on vigil as hci0/hci3 via `tepna-btattach@` and hci0's ADV decoded on hci3 (−17/−18 dBm, near-field — see done-when); **live capture on hci0 since 21:36** — ring + Verity + H10 concurrently, both Polars re-bonded (H10 by the daemon itself, 14 min later), §0b "Live capture moved to hci0") · **Residue:** 2026-09-12-h10-rebond-waits-behind-psftp-sync · **Created:** 2026-09-07
 
+> **Identifiers:** every device address and unit serial in this brief is an invented stand-in, one per device
+> (2026-12-17). A statement about a vendor prefix describes the real device, so the stand-in does not show it.
+
 # nRF52840 dongle flashing — the runbook for the NEXT adapter (Zephyr `hci_uart` over CDC ACM + SoftDevice Controller, fixed MAC)
 
 > **2026-09-12 — READ §0b FIRST.** The `hci_usb` recipe below is the 09-07 state and is kept because
@@ -84,7 +87,7 @@ Last build: FLASH 155 540 B (14.89 %), RAM 59 656 B (22.76 %). The one warning �
 `unit address and first address in 'reg' (0xf0000) don't match for … partition@dc000` — is the
 board's own partition map and is benign. `nrfutil` prints an "unsigned package" banner; also benign.
 Zips on the rig: `hciuart-txpwr20.zip` (sha256 `655b9cc565d3c33f…`, TX only — **flashed** to
-`E7FC6D6BA44E` 2026-09-12) and `hciuart-txpwr20-pub.zip` (sha256 `84c4d508cc9e2ded…`, TX + public
+`AABBCCDDE047` 2026-09-12) and `hciuart-txpwr20-pub.zip` (sha256 `84c4d508cc9e2ded…`, TX + public
 address — **flashed to all three units 2026-09-12 20:39**; each came up with exactly its expected
 `F4:CE:36:` address after `btattach`, measured on rig-x870, see §8). Earlier: `vigil_hciuart_holyiot21017_anchor_nopriv_dfu.zip`
 (2026-09-11, 155 902 B, sha256 `2012ddc2e448dc8d…`, 0 dBm, no address patch — the image the three
@@ -140,9 +143,9 @@ address is readable off the by-id port *before* the flash:
 
 | DFU serial | expected public address after `-pub` |
 |---|---|
-| `E7FC6D6BA44E` | `F4:CE:36:6B:A4:4E` |
-| `D967242ECD98` | `F4:CE:36:2E:CD:98` |
-| `E1BFD58009C0` | `F4:CE:36:80:09:C0` |
+| `AABBCCDDE047` | `AA:BB:CC:DD:E0:5B` |
+| `C0DE3DDDE03D` | `AA:BB:CC:DD:E0:3D` |
+| `C0DE74DDE074` | `AA:BB:CC:DD:E0:74` |
 
 It is written every boot (the SDC keeps it across `HCI_Reset` but not a power-cycle — hence in
 `main()` after `bt_enable_raw()`, once `sdc_enable` has run), so the host-side `0xFC06` + `down`/`up`
@@ -191,8 +194,8 @@ discipline would be a PPS edge into a dongle GPIO with `TIMER` capture over PPI 
 and an owner's deploy, not a config line. See ZEPHYR-INSTRUMENT § "2026-09-12".
 
 **Live capture moved to hci0 (2026-09-12 21:36, owner-ordered) — what the first hour measured.**
-`config.yaml`'s adapter line was re-pinned from the Sena (`00:01:95:CC:53:02`, hci1) to unit #1
-(`F4:CE:36:2E:CD:98`, hci0) and the daemon restarted 21:36:53. Outcome, read off the box:
+`config.yaml`'s adapter line was re-pinned from the Sena (`AA:BB:CC:DD:E0:24`, hci1) to unit #1
+(`AA:BB:CC:DD:E0:3D`, hci0) and the daemon restarted 21:36:53. Outcome, read off the box:
 
 - **Three peripherals concurrently on one Zephyr link, held.** Ring connected 21:37:25 and *resumed*
   its file-set `20260912205935` (gap < 300 s — #2418's guard, live); Verity bonded fresh on hci0 and
@@ -401,10 +404,10 @@ Holyiot is 35 dB better" anywhere.
 
 | unit | DFU-mode USB serial (by-id) | app-mode USB serial (`hci_uart` CDC) | BD address written 09-11 (`0xFC06`, raw FICR) | **public address under `-pub` (MEASURED 2026-09-12, `hciconfig` after `btattach`)** | where (2026-09-12) | image |
 |---|---|---|---|---|---|---|
-| Holyiot-21017 #1 | `D967242ECD98` | `B1BAA52EE6EDB771` | `99:67:24:2E:CD:98` | `F4:CE:36:2E:CD:98` ✓ (rig hci1) | rig-x870 | `hciuart-txpwr20-pub.zip` **flashed** 09-12 |
-| Holyiot-21017 #2 | `E7FC6D6BA44E` | `9D08E454B242A0BF` | `E7:FC:6D:6B:A4:4E` | `F4:CE:36:6B:A4:4E` ✓ (rig hci3) | rig-x870 → vigil (the capture candidate) | `hciuart-txpwr20-pub.zip` **flashed** 09-12 (over `hciuart-txpwr20.zip`) |
-| Holyiot-21017 #3 | `E1BFD58009C0` | `E8724F4F4D09CE57` | `21:BF:D5:80:09:C0` | `F4:CE:36:80:09:C0` ✓ (rig hci2) | rig-x870 (control unit) | `hciuart-txpwr20-pub.zip` **flashed** 09-12 |
-| Raytac MDBT50Q-CX | — | — | was `C6:CF:3C:4E:75:F0` (pre-fixed-address), then BlueZ static-random `FA:88:98:C3:7F:E5` (08-25) | not applicable until reflashed with §0b | moved to rig-x870 2026-08-25 (ZEPHYR-INSTRUMENT); not enumerated on vigil at the 09-12 read | `vigil_sdc_fixedaddr_dfu.zip` (2026-08-25, `hci_usb`) |
+| Holyiot-21017 #1 | `C0DE3DDDE03D` | `00000000000000A1` | `AA:BB:CC:DD:E0:2E` | `AA:BB:CC:DD:E0:3D` ✓ (rig hci1) | rig-x870 | `hciuart-txpwr20-pub.zip` **flashed** 09-12 |
+| Holyiot-21017 #2 | `AABBCCDDE047` | `00000000000000A2` | `AA:BB:CC:DD:E0:47` | `AA:BB:CC:DD:E0:5B` ✓ (rig hci3) | rig-x870 → vigil (the capture candidate) | `hciuart-txpwr20-pub.zip` **flashed** 09-12 (over `hciuart-txpwr20.zip`) |
+| Holyiot-21017 #3 | `C0DE74DDE074` | `00000000000000A3` | `AA:BB:CC:DD:E0:51` | `AA:BB:CC:DD:E0:74` ✓ (rig hci2) | rig-x870 (control unit) | `hciuart-txpwr20-pub.zip` **flashed** 09-12 |
+| Raytac MDBT50Q-CX | — | — | was `AA:BB:CC:DD:E0:42` (pre-fixed-address), then BlueZ static-random `AA:BB:CC:DD:E0:79` (08-25) | not applicable until reflashed with §0b | moved to rig-x870 2026-08-25 (ZEPHYR-INSTRUMENT); not enumerated on vigil at the 09-12 read | `vigil_sdc_fixedaddr_dfu.zip` (2026-08-25, `hci_usb`) |
 
 Under the 09-07 `hci_usb` patch the address was the low 48 bits of `NRF_FICR->DEVICEADDR`
 registered verbatim as public. **That is superseded** (§0b): the raw word is a *group* address on
@@ -464,15 +467,15 @@ a new write path to any device; the ring, the CPAP, and the Polars are talked to
 
 **Done-when for the 2026-09-12 image (§0b):**
 
-- [x] `hciuart-txpwr20-pub.zip` flashed to `E7FC6D6BA44E`; after `btattach`, `hciconfig` shows
-      `F4:CE:36:6B:A4:4E` with **no** `0xFC06` write issued (2026-09-12 20:40, rig-x870; ACL MTU 251:6)
+- [x] `hciuart-txpwr20-pub.zip` flashed to `AABBCCDDE047`; after `btattach`, `hciconfig` shows
+      `AA:BB:CC:DD:E0:5B` with **no** `0xFC06` write issued (2026-09-12 20:40, rig-x870; ACL MTU 251:6)
 - [x] survives a replug (power-cycle) — 2026-09-12 20:53: all three units re-enumerated on NEW ttys (ACM3/4/5 → 6/7/8)
       and came back with identical addresses after `btattach` by USB serial. ⚠️ `btattach` does NOT exit when its tty
       vanishes — six stale ones were found holding dead ttys; `pkill -x btattach` before re-attaching, and attach by
       `/dev/serial/by-id/usb-Zephyr_Project_Zephyr_HCI_UART_anchor_np_<app serial>-if00`, never by index
 - [x] the dongle's own advertisement heard on vigil's second adapter at ≥ −55 dBm (0 dBm image: −86) —
-      **measured 2026-09-12 21:23, on the box:** units #1 (`B1BAA52EE6EDB771` → `hci0 F4:CE:36:2E:CD:98`) and
-      #2 (`9D08E454B242A0BF` → `hci3 F4:CE:36:6B:A4:4E`) brought up by `tepna-btattach@` from
+      **measured 2026-09-12 21:23, on the box:** units #1 (`00000000000000A1` → `hci0 AA:BB:CC:DD:E0:3D`) and
+      #2 (`00000000000000A2` → `hci3 AA:BB:CC:DD:E0:5B`) brought up by `tepna-btattach@` from
       `/etc/tepna/btattach.map` (`--check`: 2 controllers, 0 problems; the `0xFC06` write is a same-value no-op
       under `-pub`); `hciconfig hci0 leadv 3`, passive `lescan` on hci3, 45 s `tepna-btmon.sh` capture
       (`probe-txcheck-hci3-20260912T212337.btsnoop`): **28 reports from hci0, RSSI −17/−18 dBm** (19 × −18,
@@ -484,7 +487,7 @@ a new write path to any device; the ring, the CPAP, and the Polars are talked to
       is LOST — the pipe's stdin goes to sudo — write with `sudo sh -c "printf … > <file>"`; (2) a dongle in a
       socket the kernel never enumerates logs NOTHING (no descriptor error) — `lsusb` count is the check, and a
       reseat fixed it
-- [x] the other two units (`D967242ECD98`, `E1BFD58009C0`) flashed with the same zip and §8 updated
+- [x] the other two units (`C0DE3DDDE03D`, `C0DE74DDE074`) flashed with the same zip and §8 updated
       with measured addresses — all three match the derivation exactly
 - [x] Polars re-paired to the new address on vigil and a two-peripheral concurrent connect
       survives — **2026-09-12 21:36–21:55, live capture on hci0:** Verity re-bonded on first connect,

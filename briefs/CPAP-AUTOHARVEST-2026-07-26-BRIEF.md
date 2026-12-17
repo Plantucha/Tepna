@@ -253,7 +253,7 @@ The harvester copies bytes and never touches this.
 
 **Measured, on the real card:**
 
-- **Machine:** `AirSense11AutoSet`, serial `23221590541` (USA) — resolves open question §7.4; the AirSense
+- **Machine:** `AirSense11AutoSet`, serial `20000000001` (USA) — resolves open question §7.4; the AirSense
   11 is confirmed, matching `how-to-collect/cpap-edf.md`.
 - **197 night folders**, `20260111` → `20260726`. The oldest still carries **full detail** (2613 KB), so
   ResMed's documented "30 sessions of detailed data" limit has **not** rotated this card — a full mirror

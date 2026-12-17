@@ -1,5 +1,8 @@
 <!-- SPDX: Copyright 2026 Michal Planicka · SPDX-License-Identifier: Apache-2.0 -->
-**Status:** PROPOSED (parked, owner-gated — **TRIAGED 2026-09-25 (Wren, box + tree; rule 0: "vigil bluetooth adapters roster pin sniffer capability")**. §6: **P1 DONE** (#2240, `ble_sniff.py` reads the nRF CRC flag and reports the capture span) · **P5 DONE** (#2245, `adapter_pool.py` now names the Intel AX210 as the CPAP's radio) · **P2 open, owner** (no `/etc/apparmor.d/local/tshark` grant on the box) · **P3 ANSWERED 2026-12-16, Heron** (`resmed-gatt-1756.pcap` is the real label; see §6) · **P4 open, owner** (`gh` absent on vigil) · **P6 open, owner** (31 `config.yaml.*` backups on the box, no `config-archive/`). BOX, measured 2026-09-24 ~19:50 EDT, read-only (a reflash or config edit invalidates it): hci0 CSR `00:01:95:CC:53:02` (BlueZ default, pinned by nothing) · hci1 Intel AX210 `28:0C:50:0C:18:FD` = `cpap.ble_stream.adapter` · hci2 Nordic Zephyr HCI-UART `F4:CE:36:2E:CD:98` = the top-level `adapter:`, i.e. THE WEARABLES RADIO (the CSR until 2026-09-12; the Nordic since at least 2026-09-19 18:34, per the box's dated config backups) · hci3 Nordic Zephyr HCI-UART `F4:CE:36:6B:A4:4E`, unpinned. That day's ADAPTERHCI verdict was PASS: 1083/1083 polls answered on every radio, longest run 0. **No radio carries the sniffer image** (both Nordics reflashed 2026-09-09), so `tepna-sniff.timer` is disabled + inactive, with 0 journal entries since 09-19; the units, `ble_sniff.py` and its tests are in the tree (TREE, verified by Heron 2026-09-24). **That is a RECORDED OWNER DECISION, not a defect: D2, 2026-09-19, leave the sniffer INERT** (no re-flash, no retirement; the timer stays installed and disabled). It is recorded in `BLE-SNIFFER-DUTY-CYCLE-2026-09-07-BRIEF.md`, which stays a separate brief (a dependency, not a supersession). This brief carries the roster facts that decision rests on; reopening it (re-flash a Nordic, most plausibly the unpinned `F4:CE:36:6B:A4:4E`) is the owner's alone. The adapter verdict has no way to express that deliberate INERT state: row `2026-09-25-adapterhci-cannot-express-inert-sniffer`. · EARLIER: parked 2026-09-06 — TRIAGED against the tree and the box; every remaining proposal is owner- or Heron-gated, and the two that were not are closed · ⚠ **RE-VERIFIED 2026-09-19 (Wren, box + tree):** BOX (not checkable from code) — four controllers: hci0 USB `00:01:95:CC:53:02` (the kept winner), hci1 USB `28:0C:50:0C:18:FD` (Intel AX210; the ONLY per-device `adapter:` pin in `config.yaml`, the CPAP's), hci2/hci3 UART `F4:CE:36:2E:CD:98` / `F4:CE:36:6B:A4:4E` (the two nRF dongles, reflashed 09-09 to Zephyr HCI-UART, attached by two running `tepna-btattach@` units, #2408, so their BD addresses survive power loss). `99-tepna-btdongle.rules` + `99-tepna-hidraw.rules` are installed. Residue `2026-09-06-cpap-pin-names-unbonded-adapter` was CORRECTED by `2026-09-10-cpap-unbonded-reason-was-wrong` (remedy right, reason wrong). Landed in the surface I checked since 09-06 (paths `capture-host/systemd`, `adapter_pin.py`, `oxy_power.py`, plus subjects /adapter|dongle|btattach|bond|ladder|hci/): #2408 btattach unit, #2359 radio-clock collector, #2428/#2430 (two Zephyr anchors live on vigil; live capture on Zephyr hci0 held three peripherals), #2556 (an adapter reservation is a LEASE), #2624 (HCI round-trip probe), #2651 (`resolve_hci` reaches its last source on this box), #2623/#2643 (the ladder DID fire; its rungs are btusb-shaped). Whether each remaining proposal is still owner-/Heron-gated I did not re-derive — the header's claim is about people, not the box) · **Created:** 2026-09-05 · **Residue:** 2026-09-06-cpap-pin-names-unbonded-adapter · **RE-VERIFIED 2026-11-04 (Osprey), tree-only and therefore PARTIAL: nothing in the tree moves any open item.** P2, P4 and P6 are box state the owner holds, and P3 is a label on the box. The tree names no `config-archive`, which matches P6 reading open. A box read is the only instrument that can advance this brief, so it belongs to a resident session rather than to a rig triage.
+**Status:** PROPOSED (parked, owner-gated — **TRIAGED 2026-09-25 (Wren, box + tree; rule 0: "vigil bluetooth adapters roster pin sniffer capability")**. §6: **P1 DONE** (#2240, `ble_sniff.py` reads the nRF CRC flag and reports the capture span) · **P5 DONE** (#2245, `adapter_pool.py` now names the Intel AX210 as the CPAP's radio) · **P2 open, owner** (no `/etc/apparmor.d/local/tshark` grant on the box) · **P3 ANSWERED 2026-12-16, Heron** (`resmed-gatt-1756.pcap` is the real label; see §6) · **P4 open, owner** (`gh` absent on vigil) · **P6 open, owner** (31 `config.yaml.*` backups on the box, no `config-archive/`). BOX, measured 2026-09-24 ~19:50 EDT, read-only (a reflash or config edit invalidates it): hci0 CSR `AA:BB:CC:DD:E0:24` (BlueZ default, pinned by nothing) · hci1 Intel AX210 `AA:BB:CC:DD:E0:33` = `cpap.ble_stream.adapter` · hci2 Nordic Zephyr HCI-UART `AA:BB:CC:DD:E0:3D` = the top-level `adapter:`, i.e. THE WEARABLES RADIO (the CSR until 2026-09-12; the Nordic since at least 2026-09-19 18:34, per the box's dated config backups) · hci3 Nordic Zephyr HCI-UART `AA:BB:CC:DD:E0:5B`, unpinned. That day's ADAPTERHCI verdict was PASS: 1083/1083 polls answered on every radio, longest run 0. **No radio carries the sniffer image** (both Nordics reflashed 2026-09-09), so `tepna-sniff.timer` is disabled + inactive, with 0 journal entries since 09-19; the units, `ble_sniff.py` and its tests are in the tree (TREE, verified by Heron 2026-09-24). **That is a RECORDED OWNER DECISION, not a defect: D2, 2026-09-19, leave the sniffer INERT** (no re-flash, no retirement; the timer stays installed and disabled). It is recorded in `BLE-SNIFFER-DUTY-CYCLE-2026-09-07-BRIEF.md`, which stays a separate brief (a dependency, not a supersession). This brief carries the roster facts that decision rests on; reopening it (re-flash a Nordic, most plausibly the unpinned `AA:BB:CC:DD:E0:5B`) is the owner's alone. The adapter verdict has no way to express that deliberate INERT state: row `2026-09-25-adapterhci-cannot-express-inert-sniffer`. · EARLIER: parked 2026-09-06 — TRIAGED against the tree and the box; every remaining proposal is owner- or Heron-gated, and the two that were not are closed · ⚠ **RE-VERIFIED 2026-09-19 (Wren, box + tree):** BOX (not checkable from code) — four controllers: hci0 USB `AA:BB:CC:DD:E0:24` (the kept winner), hci1 USB `AA:BB:CC:DD:E0:33` (Intel AX210; the ONLY per-device `adapter:` pin in `config.yaml`, the CPAP's), hci2/hci3 UART `AA:BB:CC:DD:E0:3D` / `AA:BB:CC:DD:E0:5B` (the two nRF dongles, reflashed 09-09 to Zephyr HCI-UART, attached by two running `tepna-btattach@` units, #2408, so their BD addresses survive power loss). `99-tepna-btdongle.rules` + `99-tepna-hidraw.rules` are installed. Residue `2026-09-06-cpap-pin-names-unbonded-adapter` was CORRECTED by `2026-09-10-cpap-unbonded-reason-was-wrong` (remedy right, reason wrong). Landed in the surface I checked since 09-06 (paths `capture-host/systemd`, `adapter_pin.py`, `oxy_power.py`, plus subjects /adapter|dongle|btattach|bond|ladder|hci/): #2408 btattach unit, #2359 radio-clock collector, #2428/#2430 (two Zephyr anchors live on vigil; live capture on Zephyr hci0 held three peripherals), #2556 (an adapter reservation is a LEASE), #2624 (HCI round-trip probe), #2651 (`resolve_hci` reaches its last source on this box), #2623/#2643 (the ladder DID fire; its rungs are btusb-shaped). Whether each remaining proposal is still owner-/Heron-gated I did not re-derive — the header's claim is about people, not the box) · **Created:** 2026-09-05 · **Residue:** 2026-09-06-cpap-pin-names-unbonded-adapter · **RE-VERIFIED 2026-11-04 (Osprey), tree-only and therefore PARTIAL: nothing in the tree moves any open item.** P2, P4 and P6 are box state the owner holds, and P3 is a label on the box. The tree names no `config-archive`, which matches P6 reading open. A box read is the only instrument that can advance this brief, so it belongs to a resident session rather than to a rig triage.
+
+> **Identifiers:** every device address and unit serial in this brief is an invented stand-in, one per device
+> (2026-12-17). A statement about a vendor prefix describes the real device, so the stand-in does not show it.
 
 > **Triage 2026-09-06 (Vigil box), verified per proposal — read this before re-sizing anything:**
 >
@@ -25,9 +28,9 @@
 >
 > | hci | MAC | vid | radio | role, verified in config |
 > |---|---|---|---|---|
-> | hci0 | `AC:A7:F1:29:9D:1D` | 2357 | TP-Link UB500 | — (default controller) |
-> | hci1 | `00:01:95:CC:53:02` | 0a12 | CSR / Sena | wearables' global `adapter:` (config:6) |
-> | hci2 | `28:0C:50:0C:18:FD` | 8087 | Intel AX210 | `cpap.ble_stream.adapter` (config:142) |
+> | hci0 | `AA:BB:CC:DD:E0:1F` | 2357 | TP-Link UB500 | — (default controller) |
+> | hci1 | `AA:BB:CC:DD:E0:24` | 0a12 | CSR / Sena | wearables' global `adapter:` (config:6) |
+> | hci2 | `AA:BB:CC:DD:E0:33` | 8087 | Intel AX210 | `cpap.ble_stream.adapter` (config:142) |
 >
 > §1's "three radios, all UP" still holds. **Unblocks:** the owner for P2/P4/P6, Heron for P3.
 
@@ -48,9 +51,9 @@ window says otherwise; we changed nothing on the running stack. Repo sync (Task 
 
 | hci | USB id | chipset | BD address | BT ver | firmware | traffic since boot (RX bytes / ACL) |
 |---|---|---|---|---|---|---|
-| **hci0** | 2357:0604 TP-Link **UB500** | Realtek RTL8761BU | `AC:A7:F1:29:9D:1D` | 5.1 | `rtl8761bu_fw.bin`, rom v1 | 285 KB / 168 |
-| **hci1** | 0a12:0001 CSR dongle (**"Sena"**) | Cambridge Silicon Radio | `00:01:95:CC:53:02` | 4.0 | dongle HCI rev 0x2031 | **117.5 MB / 1.49 M** ← the working radio |
-| **hci2** | 8087:0032 Intel **AX210** | Intel | `28:0C:50:0C:18:FD` | 5.4 | `ibt-0041-0041.sfi`, v202-5.26 | 1.66 MB / 27 K |
+| **hci0** | 2357:0604 TP-Link **UB500** | Realtek RTL8761BU | `AA:BB:CC:DD:E0:1F` | 5.1 | `rtl8761bu_fw.bin`, rom v1 | 285 KB / 168 |
+| **hci1** | 0a12:0001 CSR dongle (**"Sena"**) | Cambridge Silicon Radio | `AA:BB:CC:DD:E0:24` | 4.0 | dongle HCI rev 0x2031 | **117.5 MB / 1.49 M** ← the working radio |
+| **hci2** | 8087:0032 Intel **AX210** | Intel | `AA:BB:CC:DD:E0:33` | 5.4 | `ibt-0041-0041.sfi`, v202-5.26 | 1.66 MB / 27 K |
 
 Also on the USB bus: **1915:522a Nordic nRF Sniffer for BLE** (`/dev/ttyACM0`, cdc_acm — the §4
 instrument) and **1915:f33c "O2Ring S"** — the ring itself sat docked on USB (usbhid) at measure time.
@@ -64,10 +67,10 @@ these; no firmware reloads/resets in the kernel log since boot; the only kernel 
 
 ## 2 · What binds what (config + code, verified — do NOT re-derive)
 
-- `config.yaml` `adapter: 00:01:95:CC:53:02` → the **Sena carries all wearables** (O2Ring `D1:98:62:7C:92:B3`,
-  H10 `24:AC:AC:02:84:96`, Verity `24:AC:AC:0C:30:1E`); live ACL links at measure time: `hci1:70`, `hci1:76`.
-- `config.yaml` `cpap.ble_stream.adapter: 28:0C:50:0C:18:FD` → the **config pins the CPAP to the Intel AX210**
-  (air-confirmed in §4: the one true CPAP CONNECT_IND initiator is `28:0C:50:0C:18:FD`).
+- `config.yaml` `adapter: AA:BB:CC:DD:E0:24` → the **Sena carries all wearables** (O2Ring `AA:BB:CC:DD:E0:10`,
+  H10 `AA:BB:CC:DD:E0:1A`, Verity `AA:BB:CC:DD:E0:15`); live ACL links at measure time: `hci1:70`, `hci1:76`.
+- `config.yaml` `cpap.ble_stream.adapter: AA:BB:CC:DD:E0:33` → the **config pins the CPAP to the Intel AX210**
+  (air-confirmed in §4: the one true CPAP CONNECT_IND initiator is `AA:BB:CC:DD:E0:33`).
   ⚠️ `adapter_pool.py:32`'s docstring says "on this box hci0 carries the CPAP's own link" — **stale**;
   hci0 is the UB500 and the CPAP is on the AX210. One-line doc fix, folded into P5.
   ⚠️⚠️ **AND THE PIN NAMES AN ADAPTER THE CPAP IS NOT BONDED TO** (measured 2026-09-06, both adapters,
@@ -75,8 +78,8 @@ these; no firmware reloads/resets in the kernel log since boot; the only kernel 
 
   | adapter | name reported | Paired | Bonded |
   |---|---|---|---|
-  | `28:0C:50:0C:18:FD` (Intel AX210, **the pin**) | `ResMed Device` — the generic pre-pairing name | no | no |
-  | `00:01:95:CC:53:02` (Sena, the global default) | `ResMed 590541` — resolved | **yes** | **yes** |
+  | `AA:BB:CC:DD:E0:33` (Intel AX210, **the pin**) | `ResMed Device` — the generic pre-pairing name | no | no |
+  | `AA:BB:CC:DD:E0:24` (Sena, the global default) | `ResMed 590541` — resolved | **yes** | **yes** |
 
   So `BleakCharacteristicNotFoundError` on `a6220003-…` is the EXPECTED result rather than a fault: the
   AS11's proprietary service needs an encrypted link, and an unbonded connection resolves only the
@@ -130,7 +133,7 @@ cross-checks. Findings, each verified:
   It never reads the nordic_ble CRC-ok flag. Measured: 10 % of the fresh capture and 14 % of the
   overnight capture (151,923/1,078,085) are CRC-bad. Its overnight report lists **262 CONNECT_IND
   pairs; tshark with `nordic_ble.crcok==1` finds 12** — 95 % of the list is bit-flip noise (e.g.
-  initiator `24:2C:AC:0C:30:1E` = Verity's MAC one bit off). Same class as the two 2026-09-04 defects
+  initiator `2A:BB:CC:DD:E0:15` = Verity's MAC one bit off). Same class as the two 2026-09-04 defects
   its own header documents. → P1.
 - **F2 — the "overnight" capture silently died 2 h in.** `resmed-overnight-20260904-2032.pcap` spans
   **7168 s** of packets (20:32→22:32) but the file stayed open until the 03:57 reboot; mtime reads
@@ -204,7 +207,7 @@ healthy: 51 G used / 172 G free (23 %), one volume for `/`+`/srv`+`/opt`.
 - **P4 — install `gh` on vigil** (owner call): closes the push-but-can't-PR gap; alternative is a
   documented hand-off (box pushes branch, rig-x870 session opens PR) — which this brief exercised.
 - **P5 — one-line doc fix**: correct `adapter_pool.py:32`'s "hci0 carries the CPAP" to the AX210
-  (`28:0C:50:0C:18:FD`), citing this brief. Rides along with any capture-host PR touching the file
+  (`AA:BB:CC:DD:E0:33`), citing this brief. Rides along with any capture-host PR touching the file
   (comment-only edit still reruns the Python gate, nothing else).
 - **P6 — config backup hygiene** (owner/Heron call): move `config.yaml.bak*` clutter into a
   `config-archive/` subdir on the box. No repo change; listed because it is the first thing a new

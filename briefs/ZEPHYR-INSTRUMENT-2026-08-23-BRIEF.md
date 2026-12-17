@@ -1,16 +1,19 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
-**Status:** PROPOSED (deferred 2026-11-29 — The probe run, the soak and the TX pass need the radios. The SOLID-NIGHT programme holds them. Crane triaged this for board #10106.) · Previous header: IN-PROGRESS (verified 2026-09-25, Kestrel triage, docs only: nothing in the repo has moved this brief since 09-13 except #2450's `jitterfloor` fix; the remainder is unchanged and ON-BOX — the Task 2 probe is still NOT RUN and the overnight multi-connection soak is still unmeasured. Two facts a reader needs that the text below no longer states: (1) the adapter roster in this header is STALE — Wren re-measured vigil on 2026-09-24: the wearables now ride the Nordic Zephyr `F4:CE:36:2E:CD:98` at **hci2** (not hci0), the AX210 is hci1, the second Nordic is hci3 and UNPINNED, the TP-Link UB500 is gone, and NO radio carries a sniffer image; (2) a `deploy/vigil-zephyr-addr.sh` (a host-side mgmt public-address pin by USB VID:PID) sat uncommitted in the shared root and is preserved on `rescue/2026-09-24-root-wip` @ e381ce21 — it is SUPERSEDED, not pending: this brief's 2026-08-22 note already recorded that the firmware returns `0x0c Not Supported` for that write, and the 2026-09-12 image moved the public address into firmware (FICR), so do not install it. SOLID-NIGHT night 1 is tonight; the probe stays off the radios until that programme releases them. Previously 2026-09-13, Wren: Task 2 TRIAGED ON THE BOX — its tooling is ALREADY BUILT (`capture-host/jitterfloor.py` + `tools/ble-jitter-probe.py`), the header's `btmon`/`CAP_NET_RAW` blocker is STALE (`tepna-btmon.sh` is a NOPASSWD helper), and `Zephyr vs Realtek` is UNRUNNABLE here — no Realtek on vigil, substituted by Zephyr#1 vs Zephyr#2; see §"Task 2 status, corrected on the box 2026-09-13". A `jitterfloor` drawn-axis defect found in passing is fixed; ring figures before that date are retracted. Probe NOT yet run — held off the radios during the first overnight Zephyr soak. The `_folded_base` defect that surfaced beside it is logged as residue `2026-09-13-folded-base-prefers-the-largest-candidate`, which descends from `capture-host/jitterfloor.py` and not from this brief — so the row names the module, and this header does not claim it. Previously 2026-09-12, Kestrel: TX raised to +20 dBm at the antenna and the public address moved into firmware (`F4:CE:36` + FICR) on the `hci_uart` image — `hciuart-txpwr20-pub.zip` flashed to all three units 20:39, `F4:CE:36:` addresses verified; two units deployed on vigil (hci0 `F4:CE:36:2E:CD:98`, hci3 `F4:CE:36:6B:A4:4E`) via `tepna-btattach@` 21:13 and hci0's advertising decoded on hci3; live capture on hci0 from 21:36 — ring + Verity + H10 concurrently, both Polars re-bonded (the two-peripheral concurrent connect is now measured, the overnight soak is not); full configuration + recipe in `NRF52840-DONGLE-FLASHING-2026-09-07-BRIEF.md` §0b, the why in § "2026-09-12" below. Previously: Task 1 remainder picked up 2026-09-07 → `RADIO-CLOCK-SIDECAR-2026-09-07-BRIEF.md` — the SDC anchor-point report is the controller-side timestamp source; image built, reflash pending; parked 2026-09-02 — drain triage, Kestrel: the remainder is ON-BOX HARDWARE work — controller-side timestamping is a rebuild+reflash of the dongle (owner, rig-side) and the Task 2 jitter probe needs `btmon` with `CAP_NET_RAW` on vigil's free adapter, a daytime paired session the brief itself says not to run as an interrupt; nothing is blocked on repo code. Owner: Heron with the owner present; next step: Task 2 on hci2 against one beacon, Zephyr vs Realtek. Previously 2026-08-25: Task 1 flash executed on the SDC path; timestamping + Task 2 probe still open) · ⚠️ **API-LANE TRIAGE 2026-11-04 — RE-VERIFIED BY MAGPIE, NOT TAKEN ON ITS WORD.** Two items re-verified here: the build inputs carry the public-address write and the jitter probe's selftest passes. Two more are superseded, by the radio-clock brief and by the firmware's own address write. The flash, the soak, the transmit-power pass and the probe run stay box-gated, and no build input pins the NCS version. · **Created:** 2026-08-23
+**Status:** PROPOSED (deferred 2026-11-29 — The probe run, the soak and the TX pass need the radios. The SOLID-NIGHT programme holds them. Crane triaged this for board #10106.) · Previous header: IN-PROGRESS (verified 2026-09-25, Kestrel triage, docs only: nothing in the repo has moved this brief since 09-13 except #2450's `jitterfloor` fix; the remainder is unchanged and ON-BOX — the Task 2 probe is still NOT RUN and the overnight multi-connection soak is still unmeasured. Two facts a reader needs that the text below no longer states: (1) the adapter roster in this header is STALE — Wren re-measured vigil on 2026-09-24: the wearables now ride the Nordic Zephyr `AA:BB:CC:DD:E0:3D` at **hci2** (not hci0), the AX210 is hci1, the second Nordic is hci3 and UNPINNED, the TP-Link UB500 is gone, and NO radio carries a sniffer image; (2) a `deploy/vigil-zephyr-addr.sh` (a host-side mgmt public-address pin by USB VID:PID) sat uncommitted in the shared root and is preserved on `rescue/2026-09-24-root-wip` @ e381ce21 — it is SUPERSEDED, not pending: this brief's 2026-08-22 note already recorded that the firmware returns `0x0c Not Supported` for that write, and the 2026-09-12 image moved the public address into firmware (FICR), so do not install it. SOLID-NIGHT night 1 is tonight; the probe stays off the radios until that programme releases them. Previously 2026-09-13, Wren: Task 2 TRIAGED ON THE BOX — its tooling is ALREADY BUILT (`capture-host/jitterfloor.py` + `tools/ble-jitter-probe.py`), the header's `btmon`/`CAP_NET_RAW` blocker is STALE (`tepna-btmon.sh` is a NOPASSWD helper), and `Zephyr vs Realtek` is UNRUNNABLE here — no Realtek on vigil, substituted by Zephyr#1 vs Zephyr#2; see §"Task 2 status, corrected on the box 2026-09-13". A `jitterfloor` drawn-axis defect found in passing is fixed; ring figures before that date are retracted. Probe NOT yet run — held off the radios during the first overnight Zephyr soak. The `_folded_base` defect that surfaced beside it is logged as residue `2026-09-13-folded-base-prefers-the-largest-candidate`, which descends from `capture-host/jitterfloor.py` and not from this brief — so the row names the module, and this header does not claim it. Previously 2026-09-12, Kestrel: TX raised to +20 dBm at the antenna and the public address moved into firmware (`F4:CE:36` + FICR) on the `hci_uart` image — `hciuart-txpwr20-pub.zip` flashed to all three units 20:39, `F4:CE:36:` addresses verified; two units deployed on vigil (hci0 `AA:BB:CC:DD:E0:3D`, hci3 `AA:BB:CC:DD:E0:5B`) via `tepna-btattach@` 21:13 and hci0's advertising decoded on hci3; live capture on hci0 from 21:36 — ring + Verity + H10 concurrently, both Polars re-bonded (the two-peripheral concurrent connect is now measured, the overnight soak is not); full configuration + recipe in `NRF52840-DONGLE-FLASHING-2026-09-07-BRIEF.md` §0b, the why in § "2026-09-12" below. Previously: Task 1 remainder picked up 2026-09-07 → `RADIO-CLOCK-SIDECAR-2026-09-07-BRIEF.md` — the SDC anchor-point report is the controller-side timestamp source; image built, reflash pending; parked 2026-09-02 — drain triage, Kestrel: the remainder is ON-BOX HARDWARE work — controller-side timestamping is a rebuild+reflash of the dongle (owner, rig-side) and the Task 2 jitter probe needs `btmon` with `CAP_NET_RAW` on vigil's free adapter, a daytime paired session the brief itself says not to run as an interrupt; nothing is blocked on repo code. Owner: Heron with the owner present; next step: Task 2 on hci2 against one beacon, Zephyr vs Realtek. Previously 2026-08-25: Task 1 flash executed on the SDC path; timestamping + Task 2 probe still open) · ⚠️ **API-LANE TRIAGE 2026-11-04 — RE-VERIFIED BY MAGPIE, NOT TAKEN ON ITS WORD.** Two items re-verified here: the build inputs carry the public-address write and the jitter probe's selftest passes. Two more are superseded, by the radio-clock brief and by the firmware's own address write. The flash, the soak, the transmit-power pass and the probe run stay box-gated, and no build input pins the NCS version. · **Created:** 2026-08-23
+
+> **Identifiers:** every device address and unit serial in this brief is an invented stand-in, one per device
+> (2026-12-17). A statement about a vendor prefix describes the real device, so the stand-in does not show it.
 
 # Zephyr dongle as the open BLE timing instrument — flash + jitter probe (paired daytime task)
 
 The vigil box carries a Nordic nRF52840-class dongle running Zephyr `hci_usb` firmware (USB
-`2fe3:000b`, hci2, address `C6:CF:3C:4E:75:F0`). The 2026-08-22 investigation established what it is
+`2fe3:000b`, hci2, address `AA:BB:CC:DD:E0:42`). The 2026-08-22 investigation established what it is
 and what it is FOR — recorded here so the work isn't re-derived.
 
 ## What was measured (2026-08-22 night)
 - **Enumeration, HCI path, RX: all healthy.** Clean scan: 38–41 unique devices, floor −90/−91 dBm,
   heard a ResMed CPAP at −35. No firmware-load games (the Realtek's original sin).
-- **Address `C6:CF:3C:4E:75:F0` stable** across every power-cycle that night; baseline recorded in
+- **Address `AA:BB:CC:DD:E0:42` stable** across every power-cycle that night; baseline recorded in
   `vigil:~/zephyr-addr-history.txt`. Not yet confirmed across a reboot — check that file after the
   next natural reboot (same = no churn; different = firmware fixed-address build needed).
 - **A host-side public-address pin is NOT possible** — this firmware returns `0x0c Not Supported`;
@@ -33,9 +36,9 @@ and what it is FOR — recorded here so the work isn't re-derived.
   | adapter | live peers | median RSSI | AS11 sightings |
   |---|---|---|---|
   | Realtek (control) | 22 | **−95** | 8 |
-  | `99:67:24:2E:CD:98` | 82 | −66 | 66 |
-  | `21:BF:D5:80:09:C0` | 44 | −59 | 24 |
-  | `E7:FC:6D:6B:A4:4E` | 96 | −68 | 19 |
+  | `AA:BB:CC:DD:E0:2E` | 82 | −66 | 66 |
+  | `AA:BB:CC:DD:E0:51` | 44 | −59 | 24 |
+  | `AA:BB:CC:DD:E0:47` | 96 | −68 | 19 |
 
   ~30 dB better than the Realtek on median RSSI, on all three. **So the Zephyr IS a capture upgrade
   once it has the antenna and the front end** — and the CPAP, which the Realtek hears at the noise
@@ -112,9 +115,9 @@ The adapter is no longer auto-created. Per dongle: `btattach`, write the address
 
 | DFU-mode USB serial | application-mode USB serial | BD address |
 |---|---|---|
-| `E1BFD58009C0` | `E8724F4F4D09CE57` | `21:BF:D5:80:09:C0` |
-| `D967242ECD98` | `B1BAA52EE6EDB771` | `99:67:24:2E:CD:98` |
-| `E7FC6D6BA44E` | `9D08E454B242A0BF` | `E7:FC:6D:6B:A4:4E` |
+| `C0DE74DDE074` | `00000000000000A3` | `AA:BB:CC:DD:E0:51` |
+| `C0DE3DDDE03D` | `00000000000000A1` | `AA:BB:CC:DD:E0:2E` |
+| `AABBCCDDE047` | `00000000000000A2` | `AA:BB:CC:DD:E0:47` |
 
 🔴 **The USB serial CHANGES between DFU and application mode on the same hardware** — measured on all
 three. The BD address is the only identifier stable across a mode change AND a firmware change, which
@@ -171,12 +174,12 @@ identity on some hosts. The `hci_uart` `main.c` now calls `bt_ctlr_set_public_ad
 `bt_enable_raw()` with **Nordic's OUI `F4:CE:36` + the low 24 bits of FICR `DEVICEADDR[0]`** — a
 globally-administered unicast address, unique per die, the same on every host, no NVS, no runtime
 write. It survives `HCI_Reset` but not a power-cycle, which is why it is set in `main()` rather than
-once. Expected: `E7FC6D6BA44E → F4:CE:36:6B:A4:4E`, `D967242ECD98 → F4:CE:36:2E:CD:98`,
-`E1BFD58009C0 → F4:CE:36:80:09:C0` (the DFU serial's last three octets *are* the FICR tail).
+once. Expected: `AABBCCDDE047 → AA:BB:CC:DD:E0:5B`, `C0DE3DDDE03D → AA:BB:CC:DD:E0:3D`,
+`C0DE74DDE074 → AA:BB:CC:DD:E0:74` (the DFU serial's last three octets *are* the FICR tail).
 **Cost:** BlueZ keys its store by address, so every bond to the old address is orphaned — the Polars
 are re-paired once, by the owner, and #2422 becomes the safety net rather than the mechanism.
 
-**State at the time of writing.** `hciuart-txpwr20.zip` (TX only) is flashed on `E7FC6D6BA44E`;
+**State at the time of writing.** `hciuart-txpwr20.zip` (TX only) is flashed on `AABBCCDDE047`;
 `hciuart-txpwr20-pub.zip` (TX + address) is built and verified in `.config`, not yet flashed; all
 three units sat in DFU mode on the rig at the last read. Build inputs are committed
 (`capture-host/deploy/nrf52840/vigil-hciuart-holyiot-txpwr20.conf`, `vigil-hciuart-main.c.patch`);
@@ -213,7 +216,7 @@ This lands on the Clock-Contract / `hostAxis` / ppm-drift / Allan-deviation fron
 > `vigil-sdc.conf`, DFU zip `vigil_sdc_dfu.zip`). DFU entry with Zephyr flashed is **hold the button
 > while plugging in** — a plain press only resets (the stock firmware's press-for-DFU was app code).
 > ⚠️ Flash by Nordic VENDOR ID port selection, never "first ttyACM" — ttyACM0 here is the u-blox GNSS.
-> Address: BlueZ static-random `FA:88:98:C3:7F:E5` (host-side pin still impossible — `0x0c Not
+> Address: BlueZ static-random `AA:BB:CC:DD:E0:79` (host-side pin still impossible — `0x0c Not
 > Supported` unchanged); persistence across re-plugs/hosts NOT yet observed, and SDC's
 > `vs_read_static_addresses` path (BT_HCI_VS) is the candidate fixed-address mechanism to verify.
 > **Still open from Task 1:** controller-side ACL/adv timestamping (not in this build) · the fixed
@@ -271,8 +274,8 @@ header's blocker line predates that helper.
 
 🔴 **"ZEPHYR vs REALTEK ON THE SAME BEACON" IS UNRUNNABLE ON VIGIL — the control arm is not on the box.**
 `lsusb` 2026-09-13: Intel AX210 `8087:0032`, Cambridge CSR `0a12:0001`, two Nordic `2fe3:0004`. No
-Realtek; it moved to rig-x870. **The substitution is Zephyr #1 (`F4:CE:36:2E:CD:98`, hci0) vs Zephyr #2
-(`F4:CE:36:6B:A4:4E`, hci3)** — and it is the better experiment, not a fallback: identical silicon,
+Realtek; it moved to rig-x870. **The substitution is Zephyr #1 (`AA:BB:CC:DD:E0:3D`, hci0) vs Zephyr #2
+(`AA:BB:CC:DD:E0:5B`, hci3)** — and it is the better experiment, not a fallback: identical silicon,
 identical image, identical TX, so the only difference left is antenna and placement. That makes it a
 reproducibility measurement OF THE INSTRUMENT, and nobody can quote a cross-radio delta before it.
 

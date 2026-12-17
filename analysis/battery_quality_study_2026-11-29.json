@@ -64,7 +64,7 @@
     "arms": [
       {
         "device": "Muse S Athena",
-        "key": "00:55:DA:BB:F0:26",
+        "key": "AA:BB:CC:DD:E0:6F",
         "source": "LINK",
         "outcome": "drops_per_connected_hour",
         "pooled_rho": -0.0641,
@@ -200,7 +200,7 @@
       },
       {
         "device": "Muse S Athena",
-        "key": "00:55:DA:BB:F0:26",
+        "key": "AA:BB:CC:DD:E0:6F",
         "source": "LINK",
         "outcome": "rssi_median_dbm",
         "pooled_rho": -0.2614,
@@ -336,7 +336,7 @@
       },
       {
         "device": "Polar H10 02849638",
-        "key": "24:AC:AC:02:84:96",
+        "key": "AA:BB:CC:DD:E0:1A",
         "source": "LINK",
         "outcome": "drops_per_connected_hour",
         "pooled_rho": -0.003,
@@ -487,7 +487,7 @@
       },
       {
         "device": "Polar H10 02849638",
-        "key": "24:AC:AC:02:84:96",
+        "key": "AA:BB:CC:DD:E0:1A",
         "source": "LINK",
         "outcome": "rssi_median_dbm",
         "pooled_rho": -0.0285,
@@ -638,7 +638,7 @@
       },
       {
         "device": "Polar Verity Sense",
-        "key": "24:AC:AC:0C:30:1E",
+        "key": "AA:BB:CC:DD:E0:15",
         "source": "LINK",
         "outcome": "drops_per_connected_hour",
         "pooled_rho": -0.0535,
@@ -821,7 +821,7 @@
       },
       {
         "device": "Polar Verity Sense",
-        "key": "24:AC:AC:0C:30:1E",
+        "key": "AA:BB:CC:DD:E0:15",
         "source": "LINK",
         "outcome": "rssi_median_dbm",
         "pooled_rho": 0.2373,
@@ -1004,7 +1004,7 @@
       },
       {
         "device": "Wellue O2Ring-S",
-        "key": "D1:98:62:7C:92:B3",
+        "key": "AA:BB:CC:DD:E0:10",
         "source": "LINK",
         "outcome": "drops_per_connected_hour",
         "pooled_rho": 0.0603,
@@ -1186,7 +1186,7 @@
       },
       {
         "device": "Wellue O2Ring-S",
-        "key": "D1:98:62:7C:92:B3",
+        "key": "AA:BB:CC:DD:E0:10",
         "source": "LINK",
         "outcome": "rssi_median_dbm",
         "pooled_rho": 0.067,
@@ -1368,7 +1368,7 @@
       },
       {
         "device": "COOSPO 808S 0022265",
-        "key": "F7:33:8E:CF:E6:BE",
+        "key": "AA:BB:CC:DD:E0:4C",
         "source": "LINK",
         "outcome": null,
         "call": "NOT_RUN",

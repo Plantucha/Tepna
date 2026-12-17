@@ -1,5 +1,5 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
-**Status:** IN-PROGRESS — 2026-11-01 (owner-requested 2026-09-07 — "wire up holyiot with time improvement, but keep in mind that not everybody will have same ability so original functionality must be kept"; firmware image with the anchor reports is BUILT and **FLASHED 2026-09-07 21:30** — `iProduct` reads `Zephyr USBD BT HCI anchor` on vigil, address `99:67:24:2E:CD:98` unchanged; **§5(a) MEASURED 2026-09-07 21:34: `0xfd1f enable=1` → Command Complete status 0x00 in 0.8 ms**, sent from uid 1000 on a RAW HCI socket with `CAP_NET_RAW` alone while bluetoothd kept the adapter, monitor file `/srv/tepna/captures/probe-fd1f-20260907T213441.btsnoop`; §5(b)/(c) still owed — they need a strap connected on the Holyiot; **2026-09-11 — `CONFIG_BT_CTLR_PRIVACY=n` flashed to all three dongles on the rig and the anchor report re-confirmed under it (`0xfd1f` → status `0x00`, echo `1F FD`, 3/3; `ll-privacy` absent from supported settings, 3/3), BUT ALL THREE were first flashed with the FEM-LESS dongle image by mistake, which left them deaf (0/7/16 live peers) — corrected image since FLASHED to all three 2026-09-11 and the fix measured — the deaf unit went 0 -> 82 live peers, the set beats the Realtek control by ~30 dB, and one of them opened the AS11 link UNBONDED (5 services / 14 characteristics); see §2.1**) · ⚠️ **API-LANE TRIAGE 2026-11-04 — RE-VERIFIED BY MAGPIE, NOT TAKEN ON ITS WORD.** The three §0.x legs re-ran green here, including the disabled-by-default test and the non-Nordic exit, and the ingest-exclusion group passes. §0.4's consumer stays open, because no `*.src.html` inlines the twin yet. The Holyiot residue row is still absent, so that box stays open as well. The flashed-image probe and the spread measurement stay box-gated. · **Created:** 2026-09-07 · **TRIAGED 2026-09-25 (Magpie) — the COLLECTOR IS BUILT AND TEST-BACKED; 4 of 5 done-when items verified DONE by reading the code:** §0.1 `capture.py` carries **zero** radioclock references, so the collector is fully isolated; §0.2 `config.example.yaml:483` is `enabled: false` and `deploy/install-services.sh` installs the unit WITHOUT enabling it, stating why; §0.3 is test-backed by `test_main_exits_0_and_writes_NOTHING_on_every_way_this_box_cannot` (99 tests in `tests/test_radioclock.py`); the `dex-ingest.js` exclusion is DONE — `RADIOCLOCK` sits in the `nonSignalName` alternation at line 92. ⚠ **A grep for the brief's own string `_RADIOCLOCK` returns 0 and is a FALSE NEGATIVE** — the literal never appears because it is an alternation branch. **Re-verified 2026-11-03 (Heron), tree + box read-only:** §0.1, §0.2 and §0.3 are now TICKED rather than
+**Status:** IN-PROGRESS — 2026-11-01 (owner-requested 2026-09-07 — "wire up holyiot with time improvement, but keep in mind that not everybody will have same ability so original functionality must be kept"; firmware image with the anchor reports is BUILT and **FLASHED 2026-09-07 21:30** — `iProduct` reads `Zephyr USBD BT HCI anchor` on vigil, address `AA:BB:CC:DD:E0:2E` unchanged; **§5(a) MEASURED 2026-09-07 21:34: `0xfd1f enable=1` → Command Complete status 0x00 in 0.8 ms**, sent from uid 1000 on a RAW HCI socket with `CAP_NET_RAW` alone while bluetoothd kept the adapter, monitor file `/srv/tepna/captures/probe-fd1f-20260907T213441.btsnoop`; §5(b)/(c) still owed — they need a strap connected on the Holyiot; **2026-09-11 — `CONFIG_BT_CTLR_PRIVACY=n` flashed to all three dongles on the rig and the anchor report re-confirmed under it (`0xfd1f` → status `0x00`, echo `1F FD`, 3/3; `ll-privacy` absent from supported settings, 3/3), BUT ALL THREE were first flashed with the FEM-LESS dongle image by mistake, which left them deaf (0/7/16 live peers) — corrected image since FLASHED to all three 2026-09-11 and the fix measured — the deaf unit went 0 -> 82 live peers, the set beats the Realtek control by ~30 dB, and one of them opened the AS11 link UNBONDED (5 services / 14 characteristics); see §2.1**) · ⚠️ **API-LANE TRIAGE 2026-11-04 — RE-VERIFIED BY MAGPIE, NOT TAKEN ON ITS WORD.** The three §0.x legs re-ran green here, including the disabled-by-default test and the non-Nordic exit, and the ingest-exclusion group passes. §0.4's consumer stays open, because no `*.src.html` inlines the twin yet. The Holyiot residue row is still absent, so that box stays open as well. The flashed-image probe and the spread measurement stay box-gated. · **Created:** 2026-09-07 · **TRIAGED 2026-09-25 (Magpie) — the COLLECTOR IS BUILT AND TEST-BACKED; 4 of 5 done-when items verified DONE by reading the code:** §0.1 `capture.py` carries **zero** radioclock references, so the collector is fully isolated; §0.2 `config.example.yaml:483` is `enabled: false` and `deploy/install-services.sh` installs the unit WITHOUT enabling it, stating why; §0.3 is test-backed by `test_main_exits_0_and_writes_NOTHING_on_every_way_this_box_cannot` (99 tests in `tests/test_radioclock.py`); the `dex-ingest.js` exclusion is DONE — `RADIOCLOCK` sits in the `nonSignalName` alternation at line 92. ⚠ **A grep for the brief's own string `_RADIOCLOCK` returns 0 and is a FALSE NEGATIVE** — the literal never appears because it is an alternation branch. **Re-verified 2026-11-03 (Heron), tree + box read-only:** §0.1, §0.2 and §0.3 are now TICKED rather than
 described in this header, which is what a later session reads. The CONSUMER has since landed —
 `radio-clock.js`, 2026-11-01, with its hole count (#4273) and its floor statistic — so the remainder is
 narrower than it was: no `.src.html` inlines that file, so no bundle reads the sidecar and
@@ -8,6 +8,9 @@ narrower than it was: no `.src.html` inlines that file, so no bundle reads the s
 written 2026-11-03. The residue item below stays open: the ref holds no row for the O2Ring frames and
 none for the Sena-against-Holyiot production decision.
 · **§3 DEPLOYED 2026-10-30 and §4's READER BUILT 2026-11-01 (Magpie).** The collector has run on vigil since 2026-10-30. `radio-clock.js` reads the sidecar and classifies one axis per `<device>|<meas>` against §4's pre-stated bands. **§5(b) and §5(c) now read MEASURED over six sidecars: 938 176 rows, 0 non-monotonic anchors, and `acl_rx_ns` on 938 176 of 938 176 rows.** **`vs_rx_ns` — the column §4 defines `ctrl_host_offset` on — stood blank in all 938 176 of them, and the collector carries it from 2026-11-02**: each anchor now travels with its own host receive stamp, so a night captured after that date populates the column and the six files above predate it. **NO stream reaches the under-2 ms band.** The best is the H10 accelerometer at 12.43 ms, and the four H10 streams are the only ones in the 2-50 ms band. `timingSource:'radio'` stays reachable in code and unreached on this corpus, which §4's own Done-when calls a result. The per-stream numbers, the delta grid and the three degenerate shapes sit in §4.1. Remainder for DONE: the node ingest (PPGDex, ECGDex), the Integrator `timed` vocabulary, the committed twin fixtures and the corpus `verify-fixtures` run — each moves a DSP, so each lands as its own unit.
+
+> **Identifiers:** every device address and unit serial in this brief is an invented stand-in, one per device
+> (2026-12-17). A statement about a vendor prefix describes the real device, so the stand-in does not show it.
 
 # Radio-clock sidecar — controller-side connection-event timestamps as an OPTIONAL second clock
 
@@ -85,14 +88,14 @@ is, and the brief stops there (§4 bands).
   `2fe3:000b` is the SAME before and after and is not a signal (Wren, 2026-09-07 — it was already on the
   bus, so a gate on its presence was already true).
 - Flash per the dongle brief §5 (magnet → `1915:521f` → `nrfutil dfu usb-serial`). The dongle keeps its
-  address (`99:67:24:2E:CD:98`, FICR-derived) so no config on vigil changes.
+  address (`AA:BB:CC:DD:E0:2E`, FICR-derived) so no config on vigil changes.
 - **Nothing else on vigil changes.** Pinning the Holyiot as a capture adapter is a separate owner deploy
   (dongle brief §9) and is NOT required for this brief — the collector can run on the Holyiot while the
   Sena keeps capturing, as long as the Polar links it observes are on the Holyiot. See §3 "which links".
 - ⚠️ **Name the adapter by ADDRESS, never by `hciN`.** Indices are enumeration order: the Holyiot was
   `hci3` while the UB500 was on the bus and became `hci0` the moment it was pulled (Wren, 2026-09-07).
   Resolve the index at run time (`hciconfig` / `btmgmt info`, match the address) — every command below
-  that needs an index means "the index that currently carries `99:67:24:2E:CD:98`".
+  that needs an index means "the index that currently carries `AA:BB:CC:DD:E0:2E`".
 
 ### 2.1 · 2026-09-11 — privacy disabled on all three dongles, and the Holyiot got the WRONG image (Kestrel)
 
@@ -106,15 +109,15 @@ attempt leaves a half-finished operation (`org.bluez.Error.InProgress` on all th
 
 | adapter | BD address | `ll-privacy` in supported settings | `0xfd1f enable=1` |
 |---|---|---|---|
-| hci1 | `21:BF:D5:80:09:C0` | absent | Command Complete, echo `1F FD`, status `00` |
-| hci2 | `E7:FC:6D:6B:A4:4E` | absent | same |
-| hci3 | `99:67:24:2E:CD:98` | absent | same |
+| hci1 | `AA:BB:CC:DD:E0:51` | absent | Command Complete, echo `1F FD`, status `00` |
+| hci2 | `AA:BB:CC:DD:E0:47` | absent | same |
+| hci3 | `AA:BB:CC:DD:E0:2E` | absent | same |
 
 So the two changes are **independent**: disabling controller privacy does not disturb anchor reporting.
 That is the result this section exists to record.
 
 🔴 **AND THE HOLYIOT GOT THE FEM-LESS IMAGE — my error, and it is still in that state.** I flashed
-`vigil_sdc_nopriv_dfu.zip` (the plain-dongle build) onto `99:67:24:2E:CD:98`. `build-hci-nopriv`'s
+`vigil_sdc_nopriv_dfu.zip` (the plain-dongle build) onto `AA:BB:CC:DD:E0:2E`. `build-hci-nopriv`'s
 `.config` has **no `CONFIG_MPSL_FEM=y`**; `build-holyiot-anchor`'s does. Both target the same
 `CONFIG_BOARD="raytac_mdbt50q_cx_40_dongle"`, so **FEM is a conf+overlay choice, not a board default** —
 which is exactly why a filename is not a build. `vigil-holyiot21017.overlay` exists for this: the Raytac
@@ -133,9 +136,9 @@ them:
 | adapter | live peers | median RSSI | AS11 sightings |
 |---|---|---|---|
 | Realtek (control) | 22 | −95 | 8 |
-| `99:67:24:2E:CD:98` | **0 → 82** | −66 | 66 |
-| `21:BF:D5:80:09:C0` | 44 | −59 | 24 |
-| `E7:FC:6D:6B:A4:4E` | 96 | −68 | 19 |
+| `AA:BB:CC:DD:E0:2E` | **0 → 82** | −66 | 66 |
+| `AA:BB:CC:DD:E0:51` | 44 | −59 | 24 |
+| `AA:BB:CC:DD:E0:47` | 96 | −68 | 19 |
 
 All three report `iProduct` = `Zephyr USBD BT HCI anchor np`, keep their BD addresses across the
 reflash, and answer `0xfd1f` with status `00`. The previously-deaf unit went **0 → 82** and the set now
@@ -171,11 +174,11 @@ in the conf, so any build from a conf lacking that line silently inherits the pr
 which is how the wrong image passed its own verification.
 
 ⚠️ **THE USB SERIAL IS AN APPLICATION-MODE IDENTITY, NOT AN ABSOLUTE ONE.** The same three devices read
-`E1BFD58009C0` / `E7FC6D6BA44E` / `D967242ECD98` in the DFU bootloader and `E8724F4F4D09CE57` /
-`9D08E454B242A0BF` / `B1BAA52EE6EDB771` in the application. Different strings, same hardware. **Only the
+`C0DE74DDE074` / `AABBCCDDE047` / `C0DE3DDDE03D` in the DFU bootloader and `00000000000000A3` /
+`00000000000000A2` / `00000000000000A1` in the application. Different strings, same hardware. **Only the
 BD address survived both the mode change and the reflash**, which is why §2's "name the adapter by
 ADDRESS" is the rule that holds across a flash as well as across enumeration. The DFU-mode serial's last
-five bytes do match the BD address (`E1BFD58009C0` → `21:BF:D5:80:09:C0`), but the top byte does **not**
+five bytes do match the BD address (`C0DE74DDE074` → `AA:BB:CC:DD:E0:51`), but the top byte does **not**
 transform consistently across the three units (`E1`→`21`, `D9`→`99`, `E7`→`E7`) — treat it as a lookup,
 never as a derivation.
 

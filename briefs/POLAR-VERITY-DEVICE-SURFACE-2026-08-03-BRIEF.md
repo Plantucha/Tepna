@@ -38,7 +38,7 @@ mirror) · `rec_to_psl.py` (`.REC` → Dex input) · `probe_verity_survey.py` (f
 | hardware rev | `00784292.02` · colour `Black` · size `Unisex` |
 | firmware rev (DIS 2A26) | `0.1.5` |
 | **software rev** (DIS 2A28) | **`3.0.16`** — the number Polar's docs call "firmware" |
-| BLE EUI-64 | `24ACAC FFFE 0C301E` |
+| BLE EUI-64 | `AABBCC FFFE DDE015` |
 | components (`DEVICE.BPB` f14) | **`BleApp`** and **`BleBootloader`**, each with its own version |
 
 The advertisement carries **manufacturer data (company `0x6B`)** — device state readable **without
