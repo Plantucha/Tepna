@@ -43,6 +43,7 @@ import { loadDsps, getDsps, ecgRpeakTimes, ppgFootTimes, legacyMatchRate, strict
 import { isCliEntry } from './argv-guard.mjs';
 import { notANight, populationVerdict, snapshotNights, coverageIdentity } from './corpus-scope-core.mjs';
 import { readRunsSidecar, validityLine } from './trio-fold-validity.mjs';
+import { sharedSpan } from './pat-seams.mjs';
 
 /* ── THE VALIDITY SIDECAR RIDES WITH THE STREAM ─────────────────────────────────────────────
    Row 2026-11-02-no-caller-hands-the-shared-pat-foot-extractor-its-sidecar: the foot extractor has
@@ -132,6 +133,9 @@ function ppgFiducialTimes(text, which, runsText) {
   return { t0Ms: rec.t0Ms, fs: rec.fs, durSec: rec.durSec, times: t, n: src.length, polarity, polaritySigns, refpick };
 }
 
+/* The files that threw, named beside the table. A module-scope list, as `VALIDITY` is. */
+const PARSE_ERRORS = [];
+
 function pairsIn(dir) {
   const ecgs = biggest(dir, RE_ECG, 4);
   const ppgs = biggest(dir, RE_RING, 4);
@@ -145,8 +149,10 @@ function pairsIn(dir) {
       .map((c) => {
         try {
           const r = fn(readFileSync(c.f, 'utf8'), c.f);
-          return r.t0Ms == null ? null : { file: basename(c.f), rec: r };
-        } catch {
+          return r.t0Ms == null ? null : { file: basename(c.f), path: c.f, rec: r };
+        } catch (e) {
+          /* A parse that threw is not an absent recording, and both read as "no pair" before. */
+          PARSE_ERRORS.push({ file: basename(c.f), error: String((e && e.message) || e).slice(0, 90) });
           return null;
         }
       })
@@ -173,13 +179,21 @@ function pairsIn(dir) {
 function analyse(night, pair) {
   const { ecg, ppg, overlapMin } = pair;
   if (overlapMin < MIN_OVERLAP_MIN) return { night, skip: `overlap ${overlapMin.toFixed(0)} min < ${MIN_OVERLAP_MIN}` };
-  const R = ecg.rec.times,
-    F = ppg.rec.times;
-  const ppgRate = F.length / (overlapMin || 1);
-  const ecgRate = R.length / (overlapMin || 1);
+  /* SCORE ONLY THE STRETCH BOTH TRAINS COVER, the rule `pat-matchrate-strict.mjs` applies at its own
+     window. The match rate divides by R peaks, so an ECG that runs hours past the ring counted every
+     uncovered beat as a miss, and both rates divided whole trains by the overlap minutes. */
+  const sh = sharedSpan(ecg.rec.times, ppg.rec.times);
+  if (!sh) return { night, skip: 'the two beat trains share no stretch' };
+  const inside = (t) => t >= sh.lo && t <= sh.hi;
+  const R = ecg.rec.times.filter(inside),
+    F = ppg.rec.times.filter(inside);
+  const span = sh.hi - sh.lo;
+  const sharedMin = span / 60000;
+  if (sharedMin < MIN_OVERLAP_MIN) return { night, skip: `the beat trains share ${sharedMin.toFixed(0)} min < ${MIN_OVERLAP_MIN}` };
+  const ppgRate = F.length / sharedMin;
+  const ecgRate = R.length / sharedMin;
   if (ppgRate < RATE_LO || ppgRate > RATE_HI) return { night, skip: `PPG detector at ${ppgRate.toFixed(0)}/min — outside ${RATE_LO}-${RATE_HI}, not beats` };
   if (ecgRate < RATE_LO || ecgRate > RATE_HI) return { night, skip: `ECG detector at ${ecgRate.toFixed(0)}/min — outside ${RATE_LO}-${RATE_HI}` };
-  const span = Math.max(R[R.length - 1], F[F.length - 1]) - Math.min(R[0], F[0]);
   const obsLags = rawLags(R, F); // NO ACC alignment — constant δ, see header
   const nR = R.length;
   /* Both statistics return an OBJECT {matchRate, residIQR}, and rawLags returns {t, lag} entries.
@@ -200,15 +214,19 @@ function analyse(night, pair) {
   const summarise = (o, ch) => {
     const clean = ch.filter((x) => isFinite(x));
     const m = clean.length ? median(clean) : NaN;
-    const p = (clean.filter((x) => x >= o).length + 1) / (clean.length + 1);
-    return { rate: o, chance: m, ratio: m > 0 ? o / m : NaN, p };
+    /* With no finite surrogate the +1 form reads 1/1, a p nobody measured. */
+    const p = clean.length ? (clean.filter((x) => x >= o).length + 1) / (clean.length + 1) : null;
+    return { rate: o, chance: m, ratio: m > 0 ? o / m : NaN, p, nSurrogates: clean.length };
   };
   const lagsOnly = obsLags.map((e) => e.lag).filter((x) => isFinite(x));
   return {
     night,
     beats: nR,
     feet: F.length,
+    beatsOutside: ecg.rec.times.length - R.length,
+    feetOutside: ppg.rec.times.length - F.length,
     overlapMin,
+    sharedMin,
     medLagMs: lagsOnly.length ? median(lagsOnly) : null,
     ppgRate,
     ecgRate,
@@ -230,6 +248,10 @@ function main() {
     console.error('pat-finger-coupler: --dir <captures root> is required (the raw corpus is gitignored).');
     process.exit(2);
   }
+  if (!Number.isInteger(N_SURR) || N_SURR < 1) {
+    console.error(`pat-finger-coupler: --surrogates must be a whole number of 1 or more, not "${arg('--surrogates', 100)}". With no surrogate there is no chance floor.`);
+    process.exit(2);
+  }
   loadDsps();
   /* THE SCORED SET IS THE SNAPSHOT THIS RUN REPORTS, never a second walk. The night-shaped test was
      `NIGHT_RE` spelled out, so the walk takes the primitive's default rule and nothing is declared
@@ -238,6 +260,10 @@ function main() {
      offer, not night rules, so they ride `notANight` at the end. */
   const popBefore = snapshotNights(DIR);
   const nights = popBefore.nights.filter((d) => !ONLY || d === ONLY);
+  if (ONLY && !nights.length) {
+    console.error(`pat-finger-coupler: --night ${ONLY} is not one of the ${popBefore.n} night(s) under ${DIR}, so nothing was examined.`);
+    process.exit(2);
+  }
   const rows = [];
   for (const n of nights) {
     for (const p of pairsIn(join(DIR, n))) {
@@ -268,7 +294,7 @@ function main() {
      first night that carried two — which is the behaviour to keep. */
   coverageIdentity({ n: nights.length, nights }, coveredRows, unscored, { printedScored: coveredRows.filter((r) => r.ok).length });
   if (JSON_OUT) {
-    console.log(JSON.stringify({ offered: popBefore.n, selected: nights.length, population, rows }, null, 1));
+    console.log(JSON.stringify({ offered: popBefore.n, selected: nights.length, population, parseErrors: PARSE_ERRORS, rows }, null, 1));
     return;
   }
   console.log(`O2Ring FINGER PPG <-> H10 ECG coupling — fiducial=${FIDUCIAL} — no ACC alignment (constant delta)`);
@@ -281,12 +307,13 @@ function main() {
       console.log(`${r.night}  skipped - ${r.skip}`);
       continue;
     }
-    const pc = (x) => (x * 100).toFixed(0).padStart(4) + '%';
+    const pc = (x) => (Number.isFinite(x) ? (x * 100).toFixed(0) + '%' : '-').padStart(5);
+    const num = (x, d) => (Number.isFinite(x) ? x.toFixed(d) : '-').padStart(5);
     console.log(
       `${r.night} ${String(r.beats).padStart(7)} ${String(r.feet).padStart(6)} ${r.overlapMin.toFixed(0).padStart(5)} ` +
         `${(r.medLagMs == null ? '-' : r.medLagMs.toFixed(0)).padStart(7)} | ${pc(r.legacy.rate)} ${pc(r.legacy.chance)} ` +
-        `${r.legacy.ratio.toFixed(2).padStart(5)} ${r.legacy.p.toFixed(3)} | ${pc(r.strict.rate)} ${pc(r.strict.chance)} ` +
-        `${r.strict.ratio.toFixed(2).padStart(5)} ${r.strict.p.toFixed(3)}`
+        `${num(r.legacy.ratio, 2)} ${num(r.legacy.p, 3)} | ${pc(r.strict.rate)} ${pc(r.strict.chance)} ` +
+        `${num(r.strict.ratio, 2)} ${num(r.strict.p, 3)}`
     );
   }
   if (scored.length) {
@@ -314,6 +341,7 @@ function main() {
   console.log(dissentTallyLine(scored.map((r) => r.pol)));
   console.log(refpickTallyLine(scored.map((r) => r.pick)));
   console.log(`selected but not scored: ${unscored.length ? unscored.join(', ') : 'none'}`);
+  if (PARSE_ERRORS.length) console.log(`files that did not parse (${PARSE_ERRORS.length}): ${PARSE_ERRORS.map((e) => `${e.file}: ${e.error}`).join(' · ')}`);
   console.log('POPULATION ' + JSON.stringify(population));
   const validity = validityLine(VALIDITY);
   if (validity) console.log('  ' + validity);

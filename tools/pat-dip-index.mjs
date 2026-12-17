@@ -26,13 +26,14 @@
  */
 import { readdirSync, existsSync } from 'node:fs';
 import { populationVerdict, snapshotNights } from './corpus-scope-core.mjs';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import { createRequire } from 'node:module';
 import { pairsIn } from './pat-finger-coupler.mjs';
 import { loadDsps, ecgRpeakTimes, ppgFootTimes } from './pat-matchrate-strict.mjs';
 import { readFileSync, statSync } from 'node:fs';
 import { isCliEntry, positionalArgs, refuseUnknownArgvOrExit } from './argv-guard.mjs';
 import { readRunsSidecar, validityLine } from './trio-fold-validity.mjs';
+import { pairSeams, sharedSpan } from './pat-seams.mjs';
 
 /* ── THE VALIDITY SIDECAR RIDES WITH THE STREAM ─────────────────────────────────────────────
    Row 2026-11-02-no-caller-hands-the-shared-pat-foot-extractor-its-sidecar: the foot extractor has
@@ -91,7 +92,7 @@ function anklePair(dir) {
       .map((c) => {
         try {
           const r = fn(readFileSync(c.f, 'utf8'), c.f);
-          return r.t0Ms == null ? null : { rec: r };
+          return r.t0Ms == null ? null : { file: basename(c.f), path: c.f, rec: r };
         } catch {
           return null;
         }
@@ -116,6 +117,30 @@ function anklePair(dir) {
   return best ? [best] : [];
 }
 
+/** The clock seams of one selected pair. Both dip tools read them here, so one rule covers the two. */
+const seamsOf = (pair) =>
+  pairSeams([
+    { path: pair.ecg.path, stream: 'ECG' },
+    { path: pair.ppg.path, stream: 'PPG' }
+  ]);
+
+/** Minutes the foot train lost in gaps that the detector still counts as covered. A foot interval over
+ *  1.5 times the median holds no pulse for its excess, and only a gap over `maxGapMs` leaves the
+ *  denominator. Null when the trains share no stretch. PURE. */
+function shortGapMin(R, F, maxGapMs = 5000) {
+  const sh = sharedSpan(R, F);
+  if (!sh) return null;
+  const d = [];
+  for (let i = 1; i < F.length; i++) if (F[i - 1] >= sh.lo && F[i] <= sh.hi) d.push(F[i] - F[i - 1]);
+  if (!d.length) return null;
+  const med = d.slice().sort((a, b) => a - b)[d.length >> 1];
+  let lost = 0;
+  for (const x of d) if (x > 1.5 * med && x <= maxGapMs) lost += x - med;
+  return lost / 60000;
+}
+
+const DASH = (v, unit = '') => (v == null ? '—' : v + unit);
+
 function main() {
   /* Without this, pairsIn's per-file try/catch converts "DSPs not loaded" into "no ECG+ring pair" —
      a wrong diagnosis wearing an honest skip's clothes (it cost this tool its first run). */
@@ -139,11 +164,15 @@ function main() {
     }
     const R = pair.ecg.rec.times,
       F = pair.ppg.rec.times;
-    const r = PATAlign.patDipEvents(R, F, { minDipMs: THETA, minBeats: NBEATS });
+    const seams = seamsOf(pair);
+    const r = PATAlign.patDipEvents(R, F, { minDipMs: THETA, minBeats: NBEATS, ...(seams.tMs ? { seamsMs: seams.tMs } : {}) });
+    const gapMin = shortGapMin(R, F);
     if (!r.ok) {
       rows.push({
         night,
         skip: r.reason,
+        files: { ecg: pair.ecg.file, ppg: pair.ppg.file },
+        seamsUnknown: seams.unknown,
         seamsApplied: r.seams ? r.seams.applied : null,
         segmentsApplied: r.segments ? r.segments.applied : null,
         noiseFloorMs: r.medianAbsDevMs != null ? +r.medianAbsDevMs.toFixed(1) : undefined,
@@ -153,6 +182,7 @@ function main() {
     }
     rows.push({
       night,
+      files: { ecg: pair.ecg.file, ppg: pair.ppg.file },
       overlapMin: +pair.overlapMin.toFixed(0),
       nPairs: r.nPairs,
       coveredHr: +r.coveredHr.toFixed(2),
@@ -168,14 +198,17 @@ function main() {
         : null,
       artifactPct: +(100 * r.artifactShare).toFixed(1),
       noiseFloorMs: +r.medianAbsDevMs.toFixed(1),
-      /* PAT-1 (321 F1) — this tool reads a night's beat trains and passes NO seam list, so the
-         denominator above is seam-blind. The field says so, rather than letting a reader assume the
-         index refused every seam. `false` means no list reached the detector, not a seam-free night. */
+      /* PAT-1 (321 F1) — `false` means no seam list reached the detector, so the denominator above is
+         seam-blind. `seamsUnknown` names each leg whose list this run could not read: one read leg
+         makes `seamsApplied` true while the other leg stays unknown. */
+      seamsUnknown: seams.unknown,
       // The same contract for the sensor connections: `false` means no list reached the detector.
       segmentsApplied: r.segments ? r.segments.applied : null,
       nNoBaseline: r.nNoBaseline,
       seamsApplied: r.seams ? r.seams.applied : null,
-      seamExcludedMin: r.seams && r.seams.excludedMs ? +(r.seams.excludedMs / 60000).toFixed(2) : 0
+      seamExcludedMin: r.seams && r.seams.applied ? +(r.seams.excludedMs / 60000).toFixed(2) : null,
+      /* The covered hours hold these minutes although the foot train has no beat in them. */
+      footGapMinInCovered: gapMin == null ? null : +gapMin.toFixed(2)
     });
   }
   const population = populationVerdict(popBefore, snapshotNights(ROOT), { tool: 'tools/pat-dip-index.mjs' });
@@ -184,7 +217,7 @@ function main() {
     return;
   }
   console.log(`ΔPAT dip index — Θ=${THETA} ms, ≥${NBEATS} core beats (descriptive; no chance floor yet)\n`);
-  console.log('night        overlap  pairs  covered  dips/h  chance/h  lift  medDepth  artifact%  noiseFloor');
+  console.log('night        overlap  pairs  covered  gapMin  dips/h  chance/h  lift  medDepth  artifact%  noiseFloor');
   for (const r of rows) {
     if (r.skip) {
       console.log(`${r.night}  ⊘ ${r.skip}`);
@@ -192,10 +225,14 @@ function main() {
     }
     console.log(
       `${r.night}  ${String(r.overlapMin + 'm').padStart(6)}  ${String(r.nPairs).padStart(5)}  ` +
-        `${String(r.coveredHr + 'h').padStart(7)}  ${String(r.dipIndexPerHr).padStart(6)}  ${String(r.chancePerHr).padStart(8)}  ${String(r.lift == null ? '∞' : r.lift).padStart(4)}  ` +
+        `${String(r.coveredHr + 'h').padStart(7)}  ${String(DASH(r.footGapMinInCovered)).padStart(6)}  ${String(r.dipIndexPerHr).padStart(6)}  ${String(r.chancePerHr).padStart(8)}  ${String(r.nEvents ? (r.lift == null ? '∞' : r.lift) : '—').padStart(4)}  ` +
         `${String(r.medianDepthMs == null ? '—' : r.medianDepthMs + 'ms').padStart(8)}  ${String(r.artifactPct).padStart(8)}  ${String(r.noiseFloorMs + 'ms').padStart(9)}`
     );
   }
+  const blind = rows.filter((r) => r.seamsApplied === false).length;
+  const half = rows.filter((r) => r.seamsApplied && r.seamsUnknown.length).length;
+  const asked = rows.filter((r) => r.seamsApplied != null).length;
+  console.log(`\nclock seams: ${asked - blind - half} of ${asked} night(s) had the seam list of both legs · ${half} had one leg · ${blind} had none, so their covered hours can hold a seam.`);
   if (rows.some((r) => r.segmentsApplied === false)) console.log('\nNo sensor-connection list reached the detector, so a run or a covered span can cross a reconnect.');
   /* The text run says it too. A population that moved under a table nobody re-read is the defect. */
   /* A STABILITY VERDICT IS NOT A COVERAGE FIGURE (residue
@@ -226,4 +263,4 @@ const IS_CLI = isCliEntry(import.meta.url);
 if (IS_CLI && argv.includes('--verdict-sample')) {
   console.log(JSON.stringify(verdictSample(), null, 2));
 } else if (IS_CLI) main();
-export { main, anklePair };
+export { main, anklePair, seamsOf, shortGapMin };

@@ -41,6 +41,7 @@ import { join } from 'node:path';
 import { halfAmplitudeIndex } from './pat-fiducial.mjs';
 import { MIN_OVERLAP_MIN, alignFeet, bestPair, circShift, loadDsps, median, quantile, rawLags, strictMatchRate } from './pat-matchrate-strict.mjs';
 import { isCliEntry } from './argv-guard.mjs';
+import { pairSeams, seamsInside, sharedSpan } from './pat-seams.mjs';
 
 const argv = process.argv.slice(2);
 const av = (k, d) => {
@@ -65,6 +66,10 @@ function armStats(rTimes, fTimes, nSur) {
   const nullHi = nulls.length ? quantile(nulls, 0.95) : Number.NaN;
   return {
     n: clean.length,
+    nR: rTimes.length,
+    /* A surrogate with too few lags in the window has no rate, so fewer can stand than were asked. */
+    nSurrogatesAsked: nSur,
+    nSurrogates: nulls.length,
     matchRate: obs.matchRate,
     residIQRms: obs.residIQR,
     nBlocks: obs.nBlocks,
@@ -83,6 +88,17 @@ export function compareNight(night, dir, nSur) {
   const { ecg, ppg } = pair;
   if (!ppg.halfTimes) return { night, skipped: 'PPG record carries no halfTimes — stale pat-matchrate-strict' };
 
+  /* A CLOCK SEAM REFUSES (owner ruling 2026-09-17), and `beat-correspondence.mjs` refuses the same
+     stretch by the same name. An absent list is not a clean one, so the row names each unread leg. */
+  const seams = pairSeams([
+    { path: pair.files.ecg, stream: 'ECG' },
+    { path: pair.files.ppg, stream: 'PPG' }
+  ]);
+  const sh = sharedSpan(ecg.times, ppg.times);
+  if (!sh) return { night, skipped: 'the two beat trains share no stretch' };
+  const inside = seamsInside(seams, sh.lo, sh.hi);
+  if (inside && inside.length) return { night, skipped: `clock-seam: ${inside.length} recorded seam(s) inside the stretch both trains cover`, seamsUnknown: seams.unknown };
+
   /* Per-beat offset, on the INDEX-PARALLEL raw trains, before alignment. Alignment is a smooth
      function of time, so it shifts a foot and its own half by the same amount and cannot change
      this median; taking it here keeps the beat correspondence that alignment's sort would lose. */
@@ -100,12 +116,16 @@ export function compareNight(night, dir, nSur) {
   if (!aHalf.ok) return { night, skipped: 'alignment(half): ' + aHalf.reason };
   const centred = Float64Array.from([...aHalf.times].map((t) => t - medOff));
 
-  const R = ecg.times;
+  /* Beats outside the shared stretch can match no foot, so they measured recording overlap. */
+  const R = ecg.times.filter((t) => t >= sh.lo && t <= sh.hi);
   return {
     night,
     overlapMin: +pair.overlapMin.toFixed(1),
     nR: R.length,
+    nROutside: ecg.times.length - R.length,
     nBeats: ppg.n,
+    nOffsets: offs.length,
+    seamsUnknown: seams.unknown,
     nHalfUnusable: ppg.nHalfUnusable,
     medHalfMinusFootMs: +medOff.toFixed(1),
     base: armStats(R, aBase.times, nSur),
@@ -144,6 +164,11 @@ function selftest() {
   ok('base recovers a planted in-window lag', base.matchRate > 0.9, `rate=${base.matchRate}`);
   ok('the SAME train outside the window collapses', !(fixed.matchRate > 0.05), `rate=${fixed.matchRate}`);
   ok('…and re-centring recovers it', cent.matchRate > 0.9, `rate=${cent.matchRate}`);
+  ok(
+    'an arm publishes both train sizes, and the surrogates that stood beside those asked',
+    base.nR === 400 && base.n === 400 && base.nSurrogatesAsked === 5 && base.nSurrogates === 3,
+    JSON.stringify([base.nR, base.n, base.nSurrogates])
+  );
   ok('the three arms are not identical by construction', base.matchRate !== fixed.matchRate);
 
   /* The null must bite: a train with no relationship to R must not "beat" it. */
@@ -171,6 +196,10 @@ if (IS_CLI) {
   const NSUR = +av('--surrogates', 20);
   if (!DIR || !existsSync(DIR)) {
     console.error('pat-fiducial-compare: pass --dir <corpus>. The raw corpus is gitignored and is not in the repo.');
+    process.exit(2);
+  }
+  if (!Number.isInteger(NSUR) || NSUR < 1) {
+    console.error(`pat-fiducial-compare: --surrogates must be a whole number of 1 or more, not "${av('--surrogates', 20)}". With no surrogate no arm can beat its null.`);
     process.exit(2);
   }
   loadDsps();
@@ -227,11 +256,13 @@ if (IS_CLI) {
         analysed: used.length,
         population,
         skipped: rows.filter((r) => r.skipped).length,
-        of: used.length,
+        of: rows.length,
+        seamListUnread: used.filter((r) => r.seamsUnknown.length).length,
         base: summary('base'),
         halfFixed: summary('halfFixed'),
         halfCentred: summary('halfCentred'),
         medianHalfMinusFootMs: median(used.map((r) => r.medHalfMinusFootMs)),
+        medianHalfMinusFootNights: used.length,
         rows
       },
       null,

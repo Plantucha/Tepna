@@ -63,6 +63,15 @@ const argv = process.argv.slice(2);
    B minus A, the frozen §1 order. Uniform-in-time sampling stands in for beat-weighted means
    (beats are near-uniform overnight; stated in the pre-registration's collapse-floor terms). */
 export function halvesMeanDiff(cSamples, lo, mid, hi) {
+  const h = halvesMeans(cSamples, lo, mid, hi);
+  return h.nA < MIN_PER_HALF || h.nB < MIN_PER_HALF ? null : h.sB / h.nB - h.sA / h.nA;
+}
+
+/** Under this many samples a half has no mean this tool quotes. */
+const MIN_PER_HALF = 10;
+
+/** The sums and the sample counts of the two halves. PURE. */
+export function halvesMeans(cSamples, lo, mid, hi) {
   let sa = 0;
   let na = 0;
   let sb = 0;
@@ -77,8 +86,7 @@ export function halvesMeanDiff(cSamples, lo, mid, hi) {
       nb++;
     }
   }
-  if (na < 10 || nb < 10) return null;
-  return sb / nb - sa / na;
+  return { sA: sa, nA: na, sB: sb, nB: nb };
 }
 
 /* The overlap split is IMPORTED, not re-stated. This file used to carry its own copy under the
@@ -90,6 +98,14 @@ export function halvesMeanDiff(cSamples, lo, mid, hi) {
    `{ refusal }` (which is what makes the oracle's message self-evidencing), while this tool's two
    call sites already branch on `null`. Mapping here preserves that contract without either tool
    pretending the other's shape is its own. */
+/** Why this night has no ΔmodePred. With no second clock the correction is zero by construction, and a
+ *  printed +0.0 ms then reads as a measured absence of error. Null when the figure stands. PURE. */
+export function noFigure({ tMsCorrected, axisReason }, h) {
+  if (!tMsCorrected) return `the axis was not corrected${axisReason ? ` (${axisReason})` : ''}, so c(t) is 0 by construction`;
+  if (h.nA < MIN_PER_HALF || h.nB < MIN_PER_HALF) return `fewer than ${MIN_PER_HALF} samples in a half`;
+  return null;
+}
+
 export function oracleSplit(rTimes, fTimes) {
   const s = overlapSplit(rTimes, fTimes);
   return s.refusal ? null : { lo: s.lo, mid: s.mid, hi: s.hi };
@@ -141,6 +157,19 @@ function selftest() {
   // linear c under an axis that absorbed it is c≡0 by construction — covered by the zero plant.
   ok('under 10 samples per half refuses', halvesMeanDiff(mk(() => 0).slice(0, 15), 0, T / 2, T) === null);
 
+  console.log('\n### an uncorrected axis has no figure');
+  const full = { sA: 0, nA: 100, sB: 0, nB: 100 };
+  ok('an uncorrected axis is refused by name, never printed as +0.0', /not corrected \(too few anchors\)/.test(noFigure({ tMsCorrected: false, axisReason: 'too few anchors' }, full) || ''));
+  ok('a corrected axis with two full halves keeps its figure', noFigure({ tMsCorrected: true, axisReason: null }, full) === null);
+  ok('a thin half is named', /fewer than 10/.test(noFigure({ tMsCorrected: true, axisReason: null }, { ...full, nB: 9 }) || ''));
+  const cnt = halvesMeans(
+    mk(() => 5),
+    0,
+    T / 2,
+    T
+  );
+  ok('the two halves publish their sample counts', cnt.nA === 180 && cnt.nB === 181, `${cnt.nA}/${cnt.nB}`);
+
   console.log('\n### oracleSplit — the re-stated rule matches its own definition');
   const R = [];
   for (let i = 0; i < 1000; i++) R.push(i * 900);
@@ -164,6 +193,10 @@ async function main() {
   }
   const DIR = argv[argv.indexOf('--dir') + 1];
   const nights = argv.flatMap((a, i) => (a === '--night' ? [argv[i + 1]] : []));
+  if (nights.some((n) => n == null || n.startsWith('--'))) {
+    console.error('pat-ecg-axis-residual: a --night carries no date, so the run would score a night nobody named.');
+    process.exit(2);
+  }
   if (!DIR || !existsSync(DIR) || !nights.length) {
     console.error('usage: node tools/pat-ecg-axis-residual.mjs --selftest | --dir <captures root> --night YYYY-MM-DD [--night …]');
     process.exit(2);
@@ -180,7 +213,7 @@ async function main() {
   const popBefore = snapshotNights(DIR);
   const absentFromOffer = popBefore.ok ? nights.filter((n) => !popBefore.nights.includes(n)) : [];
   const covered = [];
-  console.log('night        ΔmodePred   tMsCorrected  independent  maxStep   c range        split (h)');
+  console.log('night        ΔmodePred   tMsCorrected  independent  anchors  maxStep   c range        samples A/B   overlap (h)');
   for (const n of nights) {
     const dir = join(DIR, n);
     let files;
@@ -233,11 +266,13 @@ async function main() {
       if (c < cMin) cMin = c;
       if (c > cMax) cMax = c;
     }
-    const d = halvesMeanDiff(cSamples, split.lo, split.mid, split.hi);
+    const h = halvesMeans(cSamples, split.lo, split.mid, split.hi);
+    const why = noFigure(E, h);
+    const d = why ? null : halvesMeanDiff(cSamples, split.lo, split.mid, split.hi);
     const spanH = ((split.hi - split.lo) / 3600e3).toFixed(1);
-    covered.push({ night: n, ok: true });
+    covered.push({ night: n, ok: d != null });
     console.log(
-      `${n}  ${d == null ? '   n/a  ' : (d >= 0 ? '+' : '') + d.toFixed(1).padStart(7) + ' ms'}   ${String(E.tMsCorrected).padEnd(12)}  ${String(E.independent).padEnd(11)}  ${E.maxStepMs == null ? '  n/a' : E.maxStepMs.toFixed(0).padStart(5)}   ${cMin.toFixed(0)}..${cMax.toFixed(0)} ms   ${spanH}`
+      `${n}  ${d == null ? '   n/a  ' : (d >= 0 ? '+' : '') + d.toFixed(1).padStart(7) + ' ms'}   ${String(E.tMsCorrected).padEnd(12)}  ${String(E.independent).padEnd(11)}  ${String(E.axisAnchors == null ? 'n/a' : E.axisAnchors).padStart(7)}  ${E.maxStepMs == null ? '  n/a' : E.maxStepMs.toFixed(0).padStart(5)}   ${cSamples.length ? `${cMin.toFixed(0)}..${cMax.toFixed(0)} ms` : 'n/a'}   ${h.nA}/${h.nB}   ${spanH}${why ? `   ⊘ ${why}` : ''}`
     );
   }
   /* The status labels MOVEMENT, not coverage: `checked` is the intersection of the two snapshots,
@@ -250,9 +285,9 @@ async function main() {
   /* THE PRINTED FIGURE ANSWERS TO THE ARITHMETIC (#4506). The identity holds the scored count to the
      members this run actually read: a short difference, a duplicate night or a member the offer never
      held stops the run, where before the line printed and said nothing. */
-  coverageIdentity({ n: nights.length, nights }, covered, unscored, { printedScored: covered.length });
+  coverageIdentity({ n: nights.length, nights }, covered, unscored, { printedScored: covered.filter((r) => r.ok).length });
   console.log(
-    `\npopulation: ${popBefore.n} offered under ${DIR} · ${nights.length} named · ${covered.length} scored · movement ${population.status} · --night left ${Math.max(0, popBefore.n - nights.length + absentFromOffer.length)} offered night(s) unread${population.reason ? ' — ' + population.reason : ''}`
+    `\npopulation: ${popBefore.n} offered under ${DIR} · ${nights.length} named · ${covered.filter((r) => r.ok).length} scored · movement ${population.status} · --night left ${Math.max(0, popBefore.n - nights.length + absentFromOffer.length)} offered night(s) unread${population.reason ? ' — ' + population.reason : ''}`
   );
   console.log(`named but not scored: ${unscored.length ? unscored.join(', ') : 'none'}`);
   console.log(`named but absent from the offer: ${absentFromOffer.length ? absentFromOffer.join(', ') : 'none'}`);

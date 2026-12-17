@@ -174,13 +174,17 @@ export function pool(rows) {
      perfusion, so they are not independent in the way the floor assumes. The floor therefore counts
      DISTINCT NIGHTS and the file count is published beside it, never instead of it. */
   const nights = new Set(ok.map((r) => r.night).filter((v) => v != null));
+  /* A file with no night name is COUNTED and never becomes a night: the old fallback to the file count
+     turned unnamed session files into nights, the trap the paragraph above describes. Each median
+     carries its own file count, because a file can score and still lack one statistic. */
+  const col = (k) => ok.map((r) => r[k]).filter((v) => Number.isFinite(v));
+  const KEYS = ['ppiDeltaMedianMs', 'latencyMedianMs', 'latencyMadMs', 'matchedPct'];
   return {
-    nights: nights.size || ok.length,
+    nights: nights.size,
     files: ok.length,
-    ppiDeltaMedianMs: median(ok.map((r) => r.ppiDeltaMedianMs).filter((v) => Number.isFinite(v))),
-    latencyMedianMs: median(ok.map((r) => r.latencyMedianMs).filter((v) => Number.isFinite(v))),
-    latencyMadMs: median(ok.map((r) => r.latencyMadMs).filter((v) => Number.isFinite(v))),
-    matchedPct: median(ok.map((r) => r.matchedPct).filter((v) => Number.isFinite(v)))
+    filesUnnamed: ok.filter((r) => r.night == null).length,
+    ...Object.fromEntries(KEYS.map((k) => [k, median(col(k))])),
+    filesPer: Object.fromEntries(KEYS.map((k) => [k, col(k).length]))
   };
 }
 
@@ -221,15 +225,25 @@ export function verdictObject(pooled, rows, meta = {}) {
     } else if (pooled.nights < MIN_NIGHTS) {
       status = 'UNDERPOWERED';
       reason = `${pooled.nights} usable night(s) across ${files} session file(s)${meta.filesRead != null && meta.filesRead !== files ? ` of ${meta.filesRead} read` : ''} against a floor of ${MIN_NIGHTS} nights — a file is not a night (files from one night share strap, placement and perfusion), so the pooled median is not a verdict below it`;
-    } else if (head <= BANDS.ppiDeltaMedianMs[0] && pooled.latencyMadMs <= BANDS.latencyMadMs[0]) {
-      status = 'PASS';
-      reason = null;
-    } else if (head <= BANDS.ppiDeltaMedianMs[1]) {
+    } else if (!(pooled.matchedPct >= BANDS.matchedPct[1])) {
+      /* THE POPULATION BAND COMES FIRST. `BANDS` states it and no branch read it, so a corpus that
+         paired few beats could PASS on the beats that did pair, or FAIL on them. */
       status = 'SHORTFALL';
-      reason = `pooled ppi_delta_median ${head.toFixed(2)} ms exceeds one ADC sample (${SAMPLE_MS.toFixed(3)} ms) but stays inside the ${BANDS.ppiDeltaMedianMs[1]} ms shortfall band`;
-    } else {
+      reason = `the pooled matched share is ${Number.isFinite(pooled.matchedPct) ? pooled.matchedPct.toFixed(1) + ' %' : 'not computable'} against a floor of ${BANDS.matchedPct[1]} %, so the two trains are not comparable and no agreement is claimed`;
+    } else if (head > BANDS.ppiDeltaMedianMs[1]) {
       status = 'FAIL';
       reason = `pooled ppi_delta_median ${head.toFixed(2)} ms exceeds the ${BANDS.ppiDeltaMedianMs[1]} ms band`;
+    } else {
+      /* The reason names each statistic that missed. It blamed the interval delta for all of them. */
+      const missed = [];
+      if (head > BANDS.ppiDeltaMedianMs[0]) missed.push(`pooled ppi_delta_median ${head.toFixed(2)} ms exceeds one ADC sample (${SAMPLE_MS.toFixed(3)} ms)`);
+      if (!(pooled.latencyMadMs <= BANDS.latencyMadMs[0]))
+        missed.push(
+          `pooled latency MAD ${Number.isFinite(pooled.latencyMadMs) ? pooled.latencyMadMs.toFixed(2) + ' ms exceeds' : 'is not computable, so it does not clear'} one ADC sample (${SAMPLE_MS.toFixed(3)} ms)`
+        );
+      if (pooled.matchedPct < BANDS.matchedPct[0]) missed.push(`pooled matched share ${pooled.matchedPct.toFixed(1)} % is below ${BANDS.matchedPct[0]} %`);
+      status = missed.length ? 'SHORTFALL' : 'PASS';
+      reason = missed.length ? missed.join('; ') : null;
     }
     if (!(status === 'UNDERPOWERED' && !Number.isFinite(head))) result = pooled;
   }
@@ -327,6 +341,20 @@ if (IS_CLI) {
     chk('25 session files from 4 nights is UNDERPOWERED, not powered', verdictObject({ ...SAMPLE_POOLED, nights: 4, files: 25 }, SAMPLE_ROWS, {}).status === 'UNDERPOWERED');
     chk('…and its reason says a file is not a night', /a file is not a night/.test(verdictObject({ ...SAMPLE_POOLED, nights: 4, files: 25 }, SAMPLE_ROWS, {}).reason || ''));
     chk('a median past one sample but inside the band is a SHORTFALL', verdictObject({ ...SAMPLE_POOLED, ppiDeltaMedianMs: 12 }, SAMPLE_ROWS, {}).status === 'SHORTFALL');
+    const why = (o) => verdictObject({ ...SAMPLE_POOLED, ...o }, SAMPLE_ROWS, {});
+    chk('a blown latency MAD is named, and the interval delta is not blamed', /latency MAD 31/.test(why({ latencyMadMs: 31 }).reason) && !/ppi_delta/.test(why({ latencyMadMs: 31 }).reason));
+    chk('a matched share of 95 % is a SHORTFALL that names the share', why({ matchedPct: 95 }).status === 'SHORTFALL' && /matched share 95\.0/.test(why({ matchedPct: 95 }).reason));
+    chk(
+      'a matched share of 40 % is not comparable, and a bad delta on it is no FAIL',
+      why({ matchedPct: 40, ppiDeltaMedianMs: 44 }).status === 'SHORTFALL' && /not comparable/.test(why({ matchedPct: 40 }).reason)
+    );
+    chk('an uncomputable matched share never PASSES', why({ matchedPct: Number.NaN }).status === 'SHORTFALL');
+    const un = pool([
+      { ok: true, ppiDeltaMedianMs: 2 },
+      { ok: true, night: 'a', ppiDeltaMedianMs: 4, latencyMadMs: 1 }
+    ]);
+    chk('a file with no night name is counted and is not a night', un.nights === 1 && un.files === 2 && un.filesUnnamed === 1);
+    chk('each pooled median carries its own file count', un.filesPer.ppiDeltaMedianMs === 2 && un.filesPer.latencyMadMs === 1 && un.filesPer.matchedPct === 0);
     chk('past the band it FAILS', verdictObject({ ...SAMPLE_POOLED, ppiDeltaMedianMs: 44 }, SAMPLE_ROWS, {}).status === 'FAIL');
     chk('a clean median with a blown LATENCY MAD is not a PASS', verdictObject({ ...SAMPLE_POOLED, latencyMadMs: 31 }, SAMPLE_ROWS, {}).status !== 'PASS');
     /* 🔴 THIS LEG EXAMINED NOTHING. It read
