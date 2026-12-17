@@ -167,7 +167,7 @@ first — this index maps the ~60 *markdown* docs; the block below surfaces the 
 | [`CPAP-ACQUISITION-HARDENING-AUDIT-2026-08-23-BRIEF.md`](briefs/CPAP-ACQUISITION-HARDENING-AUDIT-2026-08-23-BRIEF.md) | **PHASE-0 audit** | Brief *(PROPOSED 2026-08-23)* |
 | [`CPAP-ACQ-P4-SPOOL-TRANSACTION-2026-08-23-BRIEF.md`](briefs/CPAP-ACQ-P4-SPOOL-TRANSACTION-2026-08-23-BRIEF.md) | **P4 design of the CPAP hardening audit** | Brief *(DONE 2026-09-21)* |
 | [`CPAP-ACQ-P1-RAW-RECORD-2026-08-23-BRIEF.md`](briefs/CPAP-ACQ-P1-RAW-RECORD-2026-08-23-BRIEF.md) | **P1 of the CPAP hardening audit — the durable raw record (INV9: the bus is not the only copy).** | Brief *(DONE 2026-08-24)* |
-| [`CPAP-SPOOL-ACQUISITION-2026-08-25-BRIEF.md`](briefs/CPAP-SPOOL-ACQUISITION-2026-08-25-BRIEF.md) | **The spool caller, the first WITNESSED pull, and the P1 §11 three-way convergence** | Brief *(PROPOSED 2026-08-31)* |
+| [`CPAP-SPOOL-ACQUISITION-2026-08-25-BRIEF.md`](briefs/CPAP-SPOOL-ACQUISITION-2026-08-25-BRIEF.md) | **The spool caller, the first WITNESSED pull, and the P1 §11 three-way convergence** | Brief *(DONE 2026-12-16)* |
 | [`CPAP-AS11-BLE-WIRE-NOW-2026-09-07-BRIEF.md`](briefs/CPAP-AS11-BLE-WIRE-NOW-2026-09-07-BRIEF.md) | **CPAP AS11 over BLE — WIRE NOW: stock firmware, BLE only, read-only RPCs** | Brief *(IN-PROGRESS 2026-09-07)* |
 | [`CPAP-ACQ-P2-LIFECYCLE-2026-08-23-BRIEF.md`](briefs/CPAP-ACQ-P2-LIFECYCLE-2026-08-23-BRIEF.md) | **P2 of the CPAP hardening audit** | Brief *(DONE 2026-08-25)* |
 | [`CPAP-ACQ-P3-GAP-ACCOUNTING-2026-09-18-BRIEF.md`](briefs/CPAP-ACQ-P3-GAP-ACCOUNTING-2026-09-18-BRIEF.md) | **P3 of the CPAP hardening audit** | Brief *(DONE 2026-09-20)* |
