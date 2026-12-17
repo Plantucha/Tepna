@@ -136,36 +136,47 @@ export function decide(runs, zonesRun) {
   const primary = runs.find((r) => r.tz === PRIMARY_ZONE) || null;
   /* Every assertion the page makes in one run: one per corpus case plus one per invariant. */
   const eligible = primary ? primary.bench.corpus.total + primary.bench.invariants.total : 0;
-  const failures = primary ? primary.corpusFailures.length + primary.invariantFailures.length : null;
-  const status = !primary ? 'NOT_RUN' : primary.pageErrors.length ? 'UNKNOWN' : failures === 0 ? 'PASS' : 'FAIL';
+  /* The failures come from the two tables and the totals come from the page object. A table that is
+     absent or short gives no failing row, so the two sources must agree before a PASS. */
+  const rowsRead = primary ? primary.corpusRows.length + primary.invRows.length : 0;
+  const byRow = primary ? primary.corpusFailures.length + primary.invariantFailures.length : null;
+  const byCount = primary ? eligible - primary.bench.corpus.pass - primary.bench.invariants.pass : null;
+  const failures = primary ? Math.max(byRow, byCount) : null;
+  const tablesAgree = !!primary && primary.corpusRows.length === primary.bench.corpus.total && primary.invRows.length === primary.bench.invariants.total && byRow === byCount;
+  const status = !primary || eligible === 0 ? 'NOT_RUN' : primary.pageErrors.length ? 'UNKNOWN' : failures > 0 ? 'FAIL' : tablesAgree ? 'PASS' : 'UNKNOWN';
   const reason = !primary
     ? `the primary zone ${PRIMARY_ZONE} was not among the zones run (${zonesRun.join(', ')}), so nothing was examined`
     : primary.pageErrors.length
       ? `the page raised ${primary.pageErrors.length} error(s), so its own counts cannot be trusted: ${primary.pageErrors[0]}`
-      : failures === 0
-        ? null
-        : `${failures} of ${eligible} assertion(s) failed under a ${PRIMARY_ZONE} runner`;
+      : eligible === 0
+        ? 'the page reports 0 corpus cases and 0 invariants, so nothing was examined'
+        : failures === 0
+          ? tablesAgree
+            ? null
+            : `the page counts ${eligible} assertion(s) and its tables show ${rowsRead} row(s), so the two sources disagree`
+          : `${failures} of ${eligible} assertion(s) failed under a ${PRIMARY_ZONE} runner`;
   return {
     status,
     reason,
     /* NOT_RUN examined nothing, so it reports no population and no result (VERDICT-CONTRACT §1). */
-    population: { checked: eligible, eligible, excluded: 0 },
-    result: primary
-      ? {
-          runnerZone: PRIMARY_ZONE,
-          corpusPass: primary.bench.corpus.pass,
-          corpusTotal: primary.bench.corpus.total,
-          invariantsPass: primary.bench.invariants.pass,
-          invariantsTotal: primary.bench.invariants.total,
-          failures,
-          zoneSweep: runs.map((r) => ({
-            tz: r.tz,
-            corpusPass: r.bench.corpus.pass,
-            invariantsPass: r.bench.invariants.pass,
-            failing: r.corpusFailures.map((c) => c.note)
-          }))
-        }
-      : null
+    population: { checked: Math.min(rowsRead, eligible), eligible, excluded: eligible - Math.min(rowsRead, eligible) },
+    result:
+      status !== 'NOT_RUN'
+        ? {
+            runnerZone: PRIMARY_ZONE,
+            corpusPass: primary.bench.corpus.pass,
+            corpusTotal: primary.bench.corpus.total,
+            invariantsPass: primary.bench.invariants.pass,
+            invariantsTotal: primary.bench.invariants.total,
+            failures,
+            zoneSweep: runs.map((r) => ({
+              tz: r.tz,
+              corpusPass: r.bench.corpus.pass,
+              invariantsPass: r.bench.invariants.pass,
+              failing: r.corpusFailures.map((c) => c.note)
+            }))
+          }
+        : null
   };
 }
 
@@ -209,7 +220,9 @@ if (flag('--selftest')) {
     bench: { corpus: { pass: o.cPass ?? 24, total: 24 }, invariants: { pass: o.iPass ?? 6, total: 6 } },
     pageErrors: o.pageErrors || [],
     corpusFailures: Array.from({ length: 24 - (o.cPass ?? 24) }, (_, i) => ({ note: 'case ' + i })),
-    invariantFailures: Array.from({ length: 6 - (o.iPass ?? 6) }, (_, i) => 'B' + (i + 1))
+    invariantFailures: Array.from({ length: 6 - (o.iPass ?? 6) }, (_, i) => 'B' + (i + 1)),
+    corpusRows: Array(o.cRows ?? 24).fill(['row']),
+    invRows: Array(o.iRows ?? 6).fill(['row'])
   });
 
   const green = decide([run('UTC'), run('Asia/Kolkata', { cPass: 21 })], ['UTC', 'Asia/Kolkata']);
@@ -228,7 +241,19 @@ if (flag('--selftest')) {
   const notRun = decide([run('Asia/Kolkata')], ['Asia/Kolkata']);
   ok(notRun.status === 'NOT_RUN' && notRun.result === null, 'no UTC run \u2192 NOT_RUN with a null result');
   ok(build(notRun).population.checked === 0, 'the NOT_RUN verdict reports checked 0 \u2014 it examined nothing');
-  for (const d of [green, red, redInv, unknown, notRun]) build(d);
+  const noTable = decide([run('UTC', { cRows: 0, iRows: 0 })], ['UTC']);
+  ok(
+    noTable.status === 'UNKNOWN' && noTable.population.checked === 0 && noTable.population.excluded === 30,
+    'a page whose tables were not found \u2192 UNKNOWN, never a PASS over rows nobody read',
+    noTable.reason
+  );
+  const shortTable = decide([run('UTC', { cRows: 23 })], ['UTC']);
+  ok(shortTable.status === 'UNKNOWN' && shortTable.population.checked === 29, 'one missing row \u2192 UNKNOWN over the 29 rows read', shortTable.reason);
+  const hidden = decide([{ ...run('UTC', { cPass: 21 }), corpusFailures: [] }], ['UTC']);
+  ok(hidden.status === 'FAIL' && /3 of 30/.test(hidden.reason), 'a failure that only the page count shows still reds', hidden.reason);
+  const empty = decide([{ ...run('UTC', { cRows: 0, iRows: 0 }), bench: { corpus: { pass: 0, total: 0 }, invariants: { pass: 0, total: 0 } } }], ['UTC']);
+  ok(empty.status === 'NOT_RUN' && empty.result === null, 'a page with 0 cases \u2192 NOT_RUN');
+  for (const d of [green, red, redInv, unknown, notRun, noTable, shortTable, hidden, empty]) build(d);
   ok(true, 'every status in the map builds a VALID tepna.verdict/1', 'makeVerdict validates, and throws otherwise');
 
   /* The count is the COUNTER the helper increments, never a typed literal (selftest-all's

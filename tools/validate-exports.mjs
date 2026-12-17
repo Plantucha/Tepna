@@ -52,13 +52,17 @@
  * `ganglior.node-export` fails `validateNodeExport` — the same `failing` count `--strict` keys its exit
  * code on; warnings are reported in the result and never fail, exactly as before. Population = the
  * node-export files scanned (other JSON in the tree is not eligible). NOT_RUN when the directory is
- * absent or holds no node export — a sweep over nothing is not a clean bill.
+ * absent or holds no node export — a sweep over nothing is not a clean bill, and it exits 2. A file
+ * that names the schema and does not parse is a failing export.
  * ════════════════════════════════════════════════════════════════════════════ */
+import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
+import os from 'node:os';
 import vm from 'node:vm';
 import { makeVerdict } from './verdict-emit.mjs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
+import { fileURLToPath } from 'node:url';
 
 const ROOT = new URL('..', import.meta.url).pathname;
 const require = createRequire(import.meta.url);
@@ -134,6 +138,27 @@ function selftest() {
   eq(/no such directory: nope/.test(verdictObject({ scanned: 0, dirMissing: true }, { ...o, dir: 'nope' }).reason), true, 'NOT_RUN reason names the missing directory');
   eq(verdictSample().status, 'PASS', 'the documented 2026-08-03 sweep is a PASS');
   eq(verdictSample().producedBy.commit, null, 'the sample claims no code identity');
+
+  /* The scan itself, driven as a child over a scratch directory. */
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'validate-exports-'));
+  const run = (dir) => {
+    const r = spawnSync(process.execPath, [fileURLToPath(import.meta.url), '--dir', dir, '--strict', '--json'], { encoding: 'utf8' });
+    return { code: r.status, v: JSON.parse(r.stdout) };
+  };
+  try {
+    const gone = run(path.join(tmp, 'absent'));
+    eq(gone.code + ' ' + gone.v.status, '2 NOT_RUN', 'CLI: an absent directory exits 2');
+    fs.writeFileSync(path.join(tmp, 'other.json'), '{"a":1}');
+    fs.writeFileSync(path.join(tmp, 'not-ours.json'), '{"a":');
+    const none = run(tmp);
+    eq(none.code + ' ' + none.v.status, '2 NOT_RUN', 'CLI: a directory with no node export exits 2');
+    fs.writeFileSync(path.join(tmp, 'cut.json'), '{"schema":{"name":"ganglior.node-export"},"ganglior_events":[');
+    const cut = run(tmp);
+    eq(cut.code + ' ' + cut.v.status, '1 FAIL', 'CLI: a truncated export is a failing export');
+    eq(cut.v.population.checked, 1, 'CLI: the truncated export is counted, the foreign files are not');
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
   console.log(`all ${n} selftests passed`);
 }
 
@@ -154,7 +179,7 @@ const STRICT = argv.includes('--strict');
 if (!fs.existsSync(DIR)) {
   out(`no such directory: ${DIR}  (uploads/ is gitignored — pass --dir)`);
   if (JSON_OUT) console.log(JSON.stringify(verdictObject({ scanned: 0, dirMissing: true }, { dir: DIR_REL })));
-  process.exit(0);
+  process.exit(2);
 }
 
 /* The REAL validator, loaded from the shipped module. Reimplementing it here would test this file
@@ -188,10 +213,19 @@ const rows = [];
 const byNode = new Map();
 for (const f of files.sort()) {
   let j;
+  const text = fs.readFileSync(f, 'utf8');
   try {
-    j = JSON.parse(fs.readFileSync(f, 'utf8'));
-  } catch {
-    continue; // not JSON we own; the ledger fragments and manifests live here too
+    j = JSON.parse(text);
+  } catch (e) {
+    /* A truncated export names its schema and does not parse. It is an export that fails. Any other
+       file here is not JSON that we own; the ledger fragments and manifests live here too. */
+    if (text.includes('"ganglior.node-export"')) {
+      scanned++;
+      failing++;
+      byNode.set('(unparsed)', (byNode.get('(unparsed)') || 0) + 1); // absence-ok: a tally starts at zero
+      rows.push({ f: path.relative(ROOT, f), node: '(unparsed)', ok: false, e: ['the file does not parse: ' + e.message.slice(0, 120)], w: [] });
+    }
+    continue;
   }
   if (!(j && j.schema && j.schema.name === 'ganglior.node-export')) continue;
   scanned++;
@@ -223,4 +257,5 @@ if (!rows.length) out('  every export validates clean, warnings included.');
 
 const verdict = verdictObject({ scanned, failing, warned, byNode: Object.fromEntries([...byNode.entries()].sort()) }, { dir: DIR_REL, failingRows: rows.filter((r) => !r.ok) });
 if (JSON_OUT) console.log(JSON.stringify(verdict));
+if (!scanned) process.exitCode = 2;
 if (STRICT && failing) process.exitCode = 1;

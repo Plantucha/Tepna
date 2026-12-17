@@ -749,6 +749,15 @@ if (IS_MAIN && process.argv.includes('--selftest')) {
   ok('§3d plant · every child a PASS object ⇒ run PASS (the only way to green)', vAllObj.status === 'PASS' && vAllObj.reason === null && vAllObj.result.exitCodeOnly === 0);
   const vUnk = runVerdict(green, { steps: S, childVerdict: obj({ a: 'PASS', b: 'PASS', c: 'UNKNOWN', d: 'PASS', e: 'PASS' }), ...AT });
   ok('§3d plant · one UNKNOWN child among PASS objects ⇒ UNKNOWN (precedence, not a vote)', vUnk.status === 'UNKNOWN' && /1 UNKNOWN: c/.test(vUnk.reason), vUnk.reason);
+  /* A child whose status is not one of the seven told the runner nothing, so the run is not green. */
+  const vWord = runVerdict(green, { steps: S, childVerdict: obj({ a: 'PASS', b: 'ok', c: 'PASS', d: 'PASS', e: 'PASS' }), ...AT });
+  ok('a child with an unreadable status ⇒ UNKNOWN that names it', vWord.status === 'UNKNOWN' && /\bb \(unreadable status "ok"\)/.test(vWord.reason || ''), vWord.status + ' ' + vWord.reason);
+  const noStatus = aggregateChildren([{ name: 'a', status: 'PASS' }, { name: 'b' }]);
+  ok(
+    'a child with no status ⇒ UNKNOWN, never PASS over it',
+    noStatus.status === 'UNKNOWN' && noStatus.result.unknown === 1 && /b \(no status\)/.test(noStatus.reason || ''),
+    noStatus.status + ' ' + noStatus.reason
+  );
   const vSf = runVerdict(green, { steps: S, childVerdict: obj({ a: 'PASS', b: 'SHORTFALL', c: 'PASS', d: 'PASS', e: 'PASS' }), ...AT });
   ok('§3d plant · a SHORTFALL child with no FAIL ⇒ SHORTFALL', vSf.status === 'SHORTFALL' && /b/.test(vSf.reason));
   const vNa = runVerdict(green, { steps: S, childVerdict: obj({ a: 'PASS', b: 'NOT_APPLICABLE', c: 'PASS', d: 'PASS', e: 'PASS' }), ...AT });
