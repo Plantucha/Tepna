@@ -5,7 +5,7 @@
   Licensed under the Apache License, Version 2.0. See LICENSE and NOTICE at the
   project root, or http://www.apache.org/licenses/LICENSE-2.0
 -->
-**Status:** PROPOSED (triaged 2026-11-04: the §3 measurement shipped as `tools/edge-settle.mjs`; no acceptance item is built — no floor constants in `kernel-constants.js`, no compute-span keys in any export, no gate step) · **Created:** 2026-10-18 · **Residue:** 2026-10-20-edge-settle-floors-pool-fold-rejected-nights
+**Status:** IN-PROGRESS (2026-12-17: the node half is built, items 1, 2, 3, 5, 7 and 8; the fusion half is open, items 4, 6 and the final gate run of item 9) · **Created:** 2026-10-18 · **Residue:** 2026-10-20-edge-settle-floors-pool-fold-rejected-nights
 
 # Edge-settle floor: one fixed settle time per sensor, one common start for fusion
 
@@ -91,14 +91,14 @@ The floors come from the same nights that the hat analyses. This is acceptable f
 
 ## 5 · Done when
 
-- [ ] 1. One shared constant table holds the six floors. A comment names the source: this brief, 2026-10-20 and the 90 folded nights. `kernel-constants.js` is the candidate, because all 8 bundles carry it (`CLAUDE.md` §👥.3).
-- [ ] 2. ECGDex, PpgDex and OxyDex compute from `t0Ms` + start floor to end − end floor. OxyDex keeps `trimSensorWarmup`; the floor applies after it.
-- [ ] 3. Each export carries `recording.computeStartMs`, `recording.computeEndMs` and the floor values used. `recording.startEpochMs` stays the first valid sample.
+- [x] 1. One shared constant table holds the six floors. A comment names the source: this brief, 2026-10-20 and the 90 folded nights. `kernel-constants.js` is the candidate, because all 8 bundles carry it (`CLAUDE.md` §👥.3).
+- [x] 2. ECGDex, PpgDex and OxyDex compute from `t0Ms` + start floor to end − end floor. OxyDex keeps `trimSensorWarmup`; the floor applies after it.
+- [x] 3. Each export carries `recording.computeStartMs`, `recording.computeEndMs` and the floor values used. `recording.startEpochMs` stays the first valid sample.
 - [ ] 4. Fusion starts every leg's epoch grid at the common start of §4.2. Fusion here is `tools/trio-batch.mjs`, the Integrator and `tools/pat-three-corner.mjs`.
-- [ ] 5. A test plants a 200 s artefact at the start of each sensor. Each metric must not change with and without the artefact.
+- [x] 5. A test plants an artefact at the start of each sensor. Each metric must not change with and without the artefact. *(Amended 2026-12-17. The item asked for 200 s on every sensor, and 200 s runs past the 140 s ECG floor and the 60 s O2Ring floor. The test plants 200 s on PPG and fills the floor on ECG and O2Ring, 139 s and 59 s. A control plants the same artefact past each floor, and the metrics move.)*
 - [ ] 6. A test plants three legs with different starts. All three epoch grids must start at the same `tMs`.
-- [ ] 7. Its `tools/regen-<node>-goldens.mjs` regenerates each moved fixture. `tools/verify-fixtures.mjs` re-verifies the corpus fixtures.
-- [ ] 8. `tools/edge-settle.mjs` runs in `npm run check` as a tripwire. A new device or firmware that settles slower turns its verdict red. The next unit then measures the floors again.
+- [x] 7. Its `tools/regen-<node>-goldens.mjs` regenerates each moved fixture. `tools/verify-fixtures.mjs` re-verifies the corpus fixtures.
+- [x] 8. `tools/edge-settle.mjs` runs in `npm run check` as a tripwire. A new device or firmware that settles slower turns its verdict red. The next unit then measures the floors again.
 - [ ] 9. `npm run check` exits 0. `Dex-Test-Suite.html?full` is all green.
 
 ## 6 · Open

@@ -2788,12 +2788,13 @@
      Tier stays `experimental` — unchanged, because the tier was never resting on an AHI claim.
      Re-run: `node tools/ecg-apnea-correlate.mjs --cpap <cpap-corpus.json>` (the harness reproduces
      §9's four published correlations as controls on every run). */
-  function surgeEscalation(cvhrEvents, durSec) {
+  function surgeEscalation(cvhrEvents, durSec, startSec) {
+    const from = startSec > 0 ? startSec : 0; // the second the scored span opens on; a settled record opens past 0
     if (!cvhrEvents || cvhrEvents.length < 4 || durSec < 90 * 60) return null;
     const third = durSec / 3;
     const counts = [0, 0, 0];
     for (const e of cvhrEvents) {
-      const k = Math.min(2, Math.floor(e.sec / third));
+      const k = Math.min(2, Math.max(0, Math.floor((e.sec - from) / third)));
       counts[k]++;
     }
     const perHour = counts.map((c) => +(c / (third / 3600)).toFixed(1));
@@ -4124,9 +4125,128 @@
     return +((band / (band + other)) * 100).toFixed(1);
   }
 
+  /* ── THE EDGE-SETTLE FLOOR (EDGE-SETTLE-FLOOR-2026-10-18, items 2 and 3) ─────────────────────────
+     The electrode needs time to settle, so a metric reads `t0 + start floor` to `end − end floor`.
+
+     THE SAMPLES ARE CUT AND THE CLOCK IS NOT. `t0Ms` stays the first valid sample and every beat time
+     stays seconds from it, because each consumer rebuilds a beat as `startEpochMs + tSec`. The cut
+     runs before the band-pass, so an artefact inside the floor cannot reach a filter, a detector
+     threshold or a rail histogram.
+
+     AN OPT-IN ROAD. The app and `compute` call `analyzeSettled`. A tool that scores `analyze` against
+     a reference annotation, or over another recorder, has no measured floor and keeps the whole record.
+
+     Returns null when the record states no rate or no samples. `applied: false` carries its reason. */
+  function settlePlan(rec) {
+    const ES = typeof DexKernel !== 'undefined' && DexKernel.EDGE_SETTLE ? DexKernel.EDGE_SETTLE : null;
+    if (!ES || !rec || !rec.int16 || !rec.int16.length || !(rec.fs > 0)) return null;
+    const n = rec.int16.length,
+      fs = rec.fs,
+      F = ES.ecg;
+    const dev = typeof rec.devMsAt === 'function' && rec.devMsAt(0) != null ? rec.devMsAt : null;
+    const gaps = (rec.gaps || []).slice().sort((x, y) => x.idx - y.idx);
+    const secAt = (i) => {
+      const d = dev ? dev(i) : null;
+      if (d != null && isFinite(d)) return d / 1000;
+      let dead = 0;
+      for (const g of gaps) {
+        if (g.idx > i) break;
+        dead += Math.max(0, g.ms - 1000 / fs) / 1000;
+      }
+      return i / fs + dead;
+    };
+    const endSec = secAt(n - 1) + 1 / fs,
+      from = F.startSec,
+      to = endSec - F.endSec;
+    const base = { sensor: F.sensor, startFloorSec: F.startSec, endFloorSec: F.endSec };
+    if (!(to - from >= ES.MIN_SPAN_SEC)) return Object.assign(base, { applied: false, reason: 'recording-shorter-than-floors', startSec: 0, endSec, a: 0, b: n, baseSec: 0 });
+    const firstAt = (sec) => {
+      let lo = 0,
+        hi = n;
+      while (lo < hi) {
+        const mid = (lo + hi) >> 1;
+        if (secAt(mid) < sec) lo = mid + 1;
+        else hi = mid;
+      }
+      return lo;
+    };
+    const a = firstAt(from),
+      b = firstAt(to);
+    return Object.assign(base, { applied: true, reason: null, recordedDurSec: rec.durSec, startSec: from, endSec: to, a, b, baseSec: secAt(a) });
+  }
+
+  function _settleSlice(rec, p) {
+    const a = p.a,
+      b = p.b;
+    const shifted = (list) => (Array.isArray(list) ? list.filter((g) => g && g.idx > a && g.idx < b).map((g) => Object.assign({}, g, { idx: g.idx - a })) : list);
+    const spans = Array.isArray(rec.blankingSpans)
+      ? rec.blankingSpans.map((s) => Object.assign({}, s, { first: Math.max(s.first, a) - a, n: Math.min(s.first + s.n, b) - Math.max(s.first, a) })).filter((s) => s.n > 0)
+      : rec.blankingSpans;
+    return Object.assign({}, rec, {
+      int16: rec.int16.subarray ? rec.int16.subarray(a, b) : rec.int16.slice(a, b),
+      durSec: (b - a) / rec.fs,
+      gaps: shifted(rec.gaps),
+      clockResyncs: shifted(rec.clockResyncs),
+      blankingSpans: spans,
+      devMsAt: typeof rec.devMsAt === 'function' ? (i) => rec.devMsAt(i + a) : rec.devMsAt,
+      tMsAt: typeof rec.tMsAt === 'function' ? (i) => rec.tMsAt(i + a) : rec.tMsAt,
+      indexBaseSec: p.baseSec,
+      settleEdgeMs: typeof rec.tMsAt === 'function' ? { fromMs: rec.tMsAt(a), toMs: rec.tMsAt(b - 1), endMs: rec.tMsAt(rec.int16.length - 1) } : null
+    });
+  }
+
+  function analyzeSettled(rec, onProgress) {
+    const p = settlePlan(rec);
+    if (!p || !p.applied) {
+      const whole = analyze(rec, onProgress);
+      whole.settle = p;
+      return whole;
+    }
+    const r = analyze(_settleSlice(rec, p), onProgress);
+    /* Back onto the record's own sample index: the scope draws the raw trace, and the trace the floor
+       left out stays visible beside the beats that were scored. */
+    const up = (list) => list.map((v) => v + p.a);
+    r.int16 = rec.int16;
+    const bp = new /** @type {any} */ (r.bp).constructor(rec.int16.length);
+    bp.set(r.bp, p.a);
+    r.bp = bp;
+    r.peaks = up(r.peaks);
+    r.refIdx = up(r.refIdx);
+    r.peaksIdx = r.peaks;
+    r.refIdxFrac = r.refIdx;
+    r.flatSpans = r.flatSpans.map((s) => ({ t0: +(s.t0 + p.a / rec.fs).toFixed(3), t1: +(s.t1 + p.a / rec.fs).toFixed(3) }));
+    /* Facts about the FILE, not about the computed span, so they come from the whole record. */
+    r.coverage = ecgCoverage(rec);
+    if (r.clockResyncs !== undefined) r.clockResyncs = rec.clockResyncs;
+    if (r.gaps !== undefined) r.gaps = rec.gaps;
+    if (r.blankingSpans !== undefined) r.blankingSpans = rec.blankingSpans;
+    r.settle = p;
+    return r;
+  }
+
+  /* The second, from `t0Ms`, on which the beat axis of a result ends. `durSec` is active seconds. */
+  function axisEndSec(r) {
+    return r.durSec == null ? null : r.durSec + (r.settle && r.settle.applied ? r.settle.baseSec : 0);
+  }
+
+  /* The export side of item 3: where the compute started and stopped, and the floor that set it. */
+  /** @param {any} r @returns {any} */
+  function settleExportKeys(r) {
+    const p = r && r.settle;
+    if (!p) return {};
+    const at = (sec) => (r.t0Ms != null ? Math.round(r.t0Ms + sec * 1000) : null);
+    return {
+      computeStartMs: at(p.startSec),
+      computeEndMs: at(p.endSec),
+      edgeSettle: { applied: p.applied, reason: p.reason, sensor: p.sensor, startFloorSec: p.startFloorSec, endFloorSec: p.endFloorSec }
+    };
+  }
+
   function analyze(rec, onProgress) {
     const prog = onProgress || (() => {});
     const { int16, fs } = rec;
+    /* The record's second at which `int16[0]` stands. An uncut record opens at its own second 0. */
+    const _axisBaseSec = rec.indexBaseSec > 0 ? rec.indexBaseSec : 0;
     prog(8, 'Band-passing 5–15 Hz…');
     const bp = bandpass(int16, fs);
     prog(20, 'Pan-Tompkins R-peak detection…');
@@ -4170,6 +4290,8 @@
     // inter-beat interval span the gap, so the existing gap-aware coverage + NN gate see it. A monotonic
     // single pass (peaks are index-ordered). INERT when rec.gaps is empty — the clean-recording,
     // synthetic, and committed-fixture path is byte-identical.
+    /* A record cut at its edges (`_settleSlice`) starts its index at the cut, and its clock does not. */
+    if (beatAxis === 'index' && rec.indexBaseSec > 0) for (let k = 0; k < times.length; k++) times[k] += rec.indexBaseSec;
     if (beatAxis === 'index' && rec.gaps && rec.gaps.length) {
       const step = 1000 / fs;
       const g = rec.gaps.slice().sort((a, b) => a.idx - b.idx);
@@ -4343,7 +4465,7 @@
        Placed by the beat's own host-disciplined `tMsAt`, never by the sidecar's `at_rel_ms` or `idx`
        (see `parseEcgSeams` for why both are unusable). `recordedSeams` is absent unless a sidecar was
        ingested, so this loop is a no-op on every existing path and moves no epoch. */
-    const _rsPlaced = placeRecordedSeams(rec.recordedSeams, typeof rec.tMsAt === 'function' ? rec.tMsAt : null, nnPeak, tt, N);
+    const _rsPlaced = placeRecordedSeams(rec.recordedSeams, typeof rec.tMsAt === 'function' ? rec.tMsAt : null, nnPeak, tt, N, rec.settleEdgeMs);
     for (const _rsSec of _rsPlaced.seamSec) _seamSec.push(_rsSec);
     const _recSeamPlaced = _rsPlaced.placed,
       _recSeamUnplaced = _rsPlaced.unplaced;
@@ -4399,7 +4521,7 @@
         if (g.idx > sample) break;
         dead += Math.max(0, g.ms - _blankFoldStepMs) / 1000;
       }
-      return sample / fs + dead;
+      return _axisBaseSec + sample / fs + dead;
     }
     const _blankSec = [];
     if (rec && fs > 0 && Array.isArray(rec.blankingSpans)) {
@@ -4523,6 +4645,9 @@
        and `analyze` dropped it, so the three fields below carry it.
        ∅ `null`, never 0, where the parser published no length of its own. */
     const fileSpanSec = rec.durSec > 0 ? rec.durSec : null;
+    /* The second the beat axis ends on, from `t0Ms`. Motion is placed against the axis, and the axis of
+       a settled record opens at the start floor, so the active seconds alone end it too early. */
+    const _axisEndSec = durSec == null ? null : durSec + _axisBaseSec;
     /* The minutes the beats never reached. `Math.max` guards the one case that is not a lead-off: a
        stray beat after the parser's last sample would make the subtraction negative, and a negative
        edge is not a measurement. */
@@ -4942,7 +5067,7 @@
     /* §∅ — the ACC placement is computed ONCE here as well, so the reason behind a refusal reaches the
        reader exactly once beside the four features it withdraws (`_accPlace`). The four producers
        each refuse on their own; this carries the WHY. */
-    const _accPl = rec.deviceACC && rec.accFs && _accRateSrc(rec.deviceACC) !== 'assumed' && rec.deviceACC.length >= rec.accFs * 30 ? _accPlace(rec.deviceACC, rec.t0Ms, durSec) : null;
+    const _accPl = rec.deviceACC && rec.accFs && _accRateSrc(rec.deviceACC) !== 'assumed' && rec.deviceACC.length >= rec.accFs * 30 ? _accPlace(rec.deviceACC, rec.t0Ms, _axisEndSec) : null;
     /* THE STAGE ANSWER, ONCE PER NIGHT (unit KL-4c-2). The span the beats cover sets the epoch count,
        never the file's nominal duration. `stages` is the 5 min series; the 30 s answer rides the
        result as `stageNet`. No network in the realm, or a night it refuses whole, leaves `stages`
@@ -4957,7 +5082,7 @@
     // computed once here and cached on the result so the UI/export reuse it (no 2nd pass).
     const _accEx =
       rec.deviceACC && rec.accFs && _accRateSrc(rec.deviceACC) !== 'assumed' && rec.deviceACC.length >= rec.accFs * 30 && accExtras
-        ? accExtras(rec.deviceACC, rec.accFs, rec.t0Ms, durSec, epochs, stages)
+        ? accExtras(rec.deviceACC, rec.accFs, rec.t0Ms, _axisEndSec, epochs, stages)
         : null;
     const modeInfo = classifyMode(durSec, rec.t0Ms, _accEx, longRec, fileSpanSec);
     const ambulatory = modeInfo.ambulatory;
@@ -4971,7 +5096,7 @@
     // is kept (heart rate IS valid for a walk); only the apnea interpretation is suppressed.
     const cvhr = ambulatory ? { index: null, events: [], hrSeries: cvhrRaw.hrSeries, resSeries: cvhrRaw.resSeries, M: cvhrRaw.M, suppressed: true, reason: null } : cvhrRaw;
     const hrvStab = longRec && !ambulatory ? hrvStability(epochs) : null; // Li/Kiyono 2026 (nocturnal-only)
-    const surgeEsc = longRec && !ambulatory ? surgeEscalation(cvhrRaw.events, durSec) : null;
+    const surgeEsc = longRec && !ambulatory ? surgeEscalation(cvhrRaw.events, durSec, rec.indexBaseSec) : null;
 
     // Cardiorespiratory coupling (EDR ⟷ RR) — RSA efficiency · CRC PLV · coupling strength.
     // Zero new sensors: EDR comes from the same ECG. Per-epoch PLV cross-references CVHR.
@@ -5062,7 +5187,7 @@
 
     prog(96, 'Ganglior events…');
     // per-epoch body position from companion ACC (mutates epochs → epoch.position; feeds event meta)
-    const epochPos = stampEpochPositions(epochs, rec.deviceACC, rec.accFs, rec.t0Ms, durSec, _accRateSrc(rec.deviceACC));
+    const epochPos = stampEpochPositions(epochs, rec.deviceACC, rec.accFs, rec.t0Ms, _axisEndSec, _accRateSrc(rec.deviceACC));
     // Clock Contract §2.6: thread the real anchor (or null) — NEVER fabricate now(). A stampless
     // recording yields events with t:null/tMs:null, matching the export's startEpochMs:null.
     const events = gangliorEvents(cvhr, ambulatory ? [] : stages, rec.t0Ms != null ? rec.t0Ms : null, sqi, times, epochPos, _accEx ? _accEx.movementOnsets : null);
@@ -7084,7 +7209,7 @@
     const p = r.profile || {};
     const round = (v, d = 2) => (v == null ? null : typeof v === 'number' ? +v.toFixed(d) : v);
     // ACC full-pipeline (reuse the render-time computation when present; else compute once)
-    const accEx = r._accEx || (r.deviceACC && r.deviceACC.length && accExtras ? accExtras(r.deviceACC, r.accFs, r.t0Ms, r.durSec, r.epochs, r.stages) : null);
+    const accEx = r._accEx || (r.deviceACC && r.deviceACC.length && accExtras ? accExtras(r.deviceACC, r.accFs, r.t0Ms, axisEndSec(r), r.epochs, r.stages) : null);
     // per-5-min RRacc (median of high-confidence 30-s epochs) for timeseries alignment
     const accRespAt = ecgAccRespAt(accEx, r.epochs);
     const _geom = baevskyGeom(r.hrvAbsentReason ? [] : r.nn); // ∅ a zero-span series holds no interval · Baevsky-SI inputs for the envelope (FOLLOWUP P4)
@@ -7145,6 +7270,7 @@
         /* ∅ A ZERO ANCHOR IS AN ANCHOR, never absence. The DSP reshape carries a 0 through now
            (`ecgdex-dsp.js:3831`), and this line nulled it again one layer later. */
         startEpochMs: r.t0Ms != null ? r.t0Ms : null,
+        ...settleExportKeys(r),
         beats: r.nBeats,
         epochs5min: r.epochs.length,
         longRecording: r.longRec,
@@ -9108,14 +9234,21 @@
        · a non-finite stamp                          → that row unplaced
        · a stamp after the last kept beat            → unplaced, NOT clamped to `tt[N-1]`
      The last one is the trap: clamping would refuse the final epoch over a seam that lies outside
-     every window, and an over-refusal reads exactly like a correct one. */
-  function placeRecordedSeams(recordedSeams, axisFn, nnPeak, tt, N) {
+     every window, and an over-refusal reads exactly like a correct one.
+
+     `edgeMs` is present on a record the edge-settle floor cut. A stamp the record holds outside the
+     cut is LOCATED, so it counts as placed, and it contributes no second: no scored window holds it. */
+  function placeRecordedSeams(recordedSeams, axisFn, nnPeak, tt, N, edgeMs) {
     var out = { seamSec: /** @type {number[]} */ ([]), placed: 0, unplaced: 0 };
     if (!Array.isArray(recordedSeams) || !recordedSeams.length) return out;
     for (var i = 0; i < recordedSeams.length; i++) {
       var tMs = recordedSeams[i] && recordedSeams[i].tMs;
       if (typeof axisFn !== 'function' || tMs == null || !isFinite(tMs) || !(N > 0)) {
         out.unplaced++;
+        continue;
+      }
+      if (edgeMs && (tMs <= edgeMs.fromMs || (tMs > edgeMs.toMs && tMs <= edgeMs.endMs))) {
+        out.placed++;
         continue;
       }
       var k = 0;
@@ -11260,6 +11393,7 @@
         source: 'ecg',
         contentId: _contentId,
         startEpochMs: r.t0Ms != null ? r.t0Ms : null,
+        ...settleExportKeys(r),
         // Declare the recording LENGTH so the Integrator can place a real window on this leg.
         // CAPTURE-HOST-INTEGRATOR-FOLD §2: without a duration key, integrator-dsp adaptEnvelopeNode
         // derives endMs from the LAST event only — so an EVENT-SPARSE ECG segment (e.g. a short clean
@@ -11267,7 +11401,7 @@
         // EXCLUDED from the fold's overlap intersection, dropping the strongest concurrent leg even
         // though its raw ECG genuinely overlapped the other nodes. `durSec` is the key the adapter
         // already honors generically (DEEP-AUDIT-II §7.6, added for MotionDex) — additive + back-compat.
-        durSec: r.durSec != null ? r.durSec : null,
+        durSec: r.settle && r.settle.applied ? r.settle.recordedDurSec : r.durSec != null ? r.durSec : null,
         // …and the CLOCK end alongside it (the duration-semantics ruling, option (c)). `durSec` is DATA
         // seconds here (`n / fs`), so `t0 + durSec` is NOT where the recording ends whenever the link
         // dropped — it lands short by exactly the dropout time. `integrator-dsp normalizeFile` already
@@ -11940,7 +12074,7 @@
     }
     if (_sourceTag(opts.source)) rec.source = opts.source;
     if (opts.offsetMin != null && rec.offsetMin == null) rec.offsetMin = opts.offsetMin;
-    var r = analyze(rec, null);
+    var r = analyzeSettled(rec, null);
     if (r.offsetMin == null && rec.offsetMin != null) r.offsetMin = rec.offsetMin; // carry zone (analyze doesn't propagate it)
     return r;
   }
@@ -11976,6 +12110,9 @@
   global.ECGDSP.epochEngine = epochEngine;
   global.ECGDSP.baevskyGeom = baevskyGeom; // FOLLOWUP-FINDINGS P4 — ONE source for both node-export builders (app buildV2 + orchestrate); pure, so the two are gateable against each other
   global.ECGDSP.compute = compute;
+  global.ECGDSP.axisEndSec = axisEndSec;
+  global.ECGDSP.analyzeSettled = analyzeSettled; // the app's road and `compute`'s road, one floor
+  global.ECGDSP.settlePlan = settlePlan;
   global.ECGDSP.computeResult = ecgComputeResult; // the `r` that `buildSummaryExport` reads — the fixture's only road to it
   global.ECGDSP.buildNodeExport = ecgBuildNodeExport;
   global.ECGDSP.buildSummaryExport = ecgBuildSummaryExport; // the app's old `buildV2`, headless and fixture-backed
