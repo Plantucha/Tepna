@@ -1470,6 +1470,18 @@ function selftest() {
     mkdirSync(join(scratch, 'tools'), { recursive: true });
     mkdirSync(join(scratch, 'tools', 'stuck2.mjs'));
     writeFileSync(join(scratch, 'tools', 'stuck2.mjs.mutate-backup'), ORIGINAL);
+    /* The prune has a bound, and a prune that does not answer does not stop the restore (Shrike 797). */
+    writeFileSync(join(scratch, 'tools', 'late.mjs.mutate-backup'), 'export const late = 1;\n');
+    const pruneCalls = [];
+    const slowPrune = recoverStale(scratch, {
+      child: (cmd, args, o) => {
+        pruneCalls.push([cmd, args.join(' '), Number.isFinite(o.ms) && o.ms > 0]);
+        return { ok: false, reason: 'planted: no answer inside the bound' };
+      }
+    });
+    ck('the worktree prune carries a time bound', pruneCalls, [['git', 'worktree prune', true]]);
+    ck('…and a prune with no answer still lets the tools/ restore run', slowPrune.recovered.includes('tools/late.mjs'), true);
+    rmSync(join(scratch, 'tools', 'late.mjs'), { force: true });
     const stuck = recoverStale(scratch);
     ck('a restore that FAILED is returned by name', stuck.failed.map((x) => x.split(' ')[0]).sort(), ['stuck.js', 'tools/stuck2.mjs']);
     ck('…it is not counted as recovered', stuck.recovered.length, 0);

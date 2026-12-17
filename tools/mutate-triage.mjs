@@ -44,6 +44,7 @@
  *   node tools/mutate-triage.mjs --revert
  *   node tools/mutate.mjs --file clock.js --json > /tmp/run.json
  *   node tools/mutate-triage.mjs --report /tmp/run.json
+ *   node tools/mutate-triage.mjs --selftest
  *
  * THE WRITE READING (§3 of `WRITE-ROOT-ADOPTION-2026-11-03-BRIEF.md`). `--apply` plants a mutant in
  * a TRACKED source file, and `--revert` restores every backed-up file beside it. Both land on code a
@@ -52,11 +53,13 @@
  * tree through `writeRootOrDie` before they touch a file. `--list` and `--report` write nothing and
  * keep their own reach.
  */
-import { readFileSync, writeFileSync, existsSync, rmSync } from 'node:fs';
+import { readFileSync, writeFileSync, existsSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 import { isCliEntry } from './argv-guard.mjs';
+import { measuredDenominator } from './mutate.mjs';
 import { writeRootOrDie } from './write-root.mjs';
 
 /* Every read keeps its own reach, so this starts at the tool's own checkout. The two branches that
@@ -115,12 +118,116 @@ export function enumerate(file) {
   return f.mutants || [];
 }
 
-function gitDirty(file) {
+/* THE SWEEP'S OWN DENOMINATOR. `measuredDenominator` drops INVALID, QUARANTINED and VOID mutants, so a
+   rate over `tested` read 20 % where the sweep printed 50 % for the same record (Shrike 798). The sweep
+   writes all three counts; a record that lacks `invalid` has no honest denominator, and no rate. */
+export function killRate(r) {
+  const of = Number.isFinite(r.tested) && Number.isFinite(r.invalid) ? measuredDenominator(r) : null;
+  const excluded = of === null ? null : r.tested - of;
+  return { killed: r.killed, of, excluded, pct: of > 0 && Number.isFinite(r.killed) ? (r.killed / of) * 100 : null };
+}
+export function rateLine(file, r) {
+  const k = killRate(r);
+  if (k.of === null) return `${file}   killed ${r.killed} of ${r.tested} tested — no rate: the record does not say how many mutants were invalid`;
+  const out = k.excluded ? `, ${k.excluded} of ${r.tested} tested excluded as invalid, quarantined or void` : '';
+  return `${file}   killed ${k.killed}/${k.of} measured = ${k.pct === null ? '—' : k.pct.toFixed(0) + '%'}${out}`;
+}
+
+/* `clean`, `dirty`, or the reason git gave no answer. "Could not check" used to read as clean, and the
+   mutant then landed on top of edits that the backup cannot tell from the original (Shrike 798). */
+export function dirtyState(file, root, { run = execFileSync } = {}) {
   try {
-    return execFileSync('git', ['status', '--porcelain', '--', file], { cwd: ROOT, encoding: 'utf8' }).trim().length > 0;
-  } catch {
-    return false;
+    return run('git', ['status', '--porcelain', '--', file], { cwd: root, encoding: 'utf8' }).trim().length > 0 ? 'dirty' : 'clean';
+  } catch (e) {
+    return 'unknown: ' + String((e && e.message) || e).split('\n')[0];
   }
+}
+
+/* Every backup on disk, tracked neighbour or not. The list of TRACKED files missed a backup whose
+   source had left the index, and the tool said "nothing to revert" over it (Shrike 798). No exclude
+   file is given to git, so an ignored backup is listed too. */
+export function pendingBackups(root, { run = execFileSync } = {}) {
+  const ask = (...a) =>
+    run('git', ['ls-files', '-z', ...a, '--', '*' + BACKUP_SUFFIX], { cwd: root, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 })
+      .split('\0')
+      .filter(Boolean);
+  return [...new Set([...ask('--others'), ...ask('--cached')])]
+    .filter((b) => existsSync(join(root, b)))
+    .map((b) => b.slice(0, -BACKUP_SUFFIX.length))
+    .sort();
+}
+
+/* Restore each one whose source is in this tree. A backup with no source beside it belongs to another
+   branch, so it stays and the caller hears about it. */
+export function revertAll(root, deps) {
+  const reverted = [];
+  const orphaned = [];
+  for (const f of pendingBackups(root, deps)) {
+    const b = join(root, f + BACKUP_SUFFIX);
+    if (!existsSync(join(root, f))) {
+      orphaned.push(f);
+      continue;
+    }
+    writeFileSync(join(root, f), readFileSync(b, 'utf8'));
+    rmSync(b, { force: true });
+    reverted.push(f);
+  }
+  return { reverted, orphaned };
+}
+
+function selftest() {
+  let pass = 0;
+  let fail = 0;
+  const ck = (name, got, want) => {
+    const ok = JSON.stringify(got) === JSON.stringify(want);
+    if (ok) pass++;
+    else {
+      fail++;
+      console.log(`  x ${name}\n      got  ${JSON.stringify(got)}\n      want ${JSON.stringify(want)}`);
+    }
+  };
+  const rec = { killed: 8, tested: 40, invalid: 24, quarantined: 0, inputVoid: null };
+  ck('the rate divides by what the sweep measured', [killRate(rec).of, killRate(rec).pct], [16, 50]);
+  ck('...and the line names the excluded mutants', rateLine('a.js', rec), 'a.js   killed 8/16 measured = 50%, 24 of 40 tested excluded as invalid, quarantined or void');
+  ck('quarantined and void mutants leave the denominator too', killRate({ killed: 5, tested: 20, invalid: 2, quarantined: 3, inputVoid: 5 }).of, 10);
+  ck('CONTROL: a record with none excluded keeps its rate', rateLine('a.js', { killed: 1, tested: 4, invalid: 0 }), 'a.js   killed 1/4 measured = 25%');
+  ck('a record with no invalid count gets no rate', killRate({ killed: 1, tested: 4 }), { killed: 1, of: null, excluded: null, pct: null });
+  ck('a file whose mutants were all invalid gets no rate', killRate({ killed: 0, tested: 4, invalid: 4 }).pct, null);
+  ck(
+    '...and the two lines say so',
+    [rateLine('a.js', { killed: 1, tested: 4 }), rateLine('a.js', { killed: 0, tested: 4, invalid: 4 })],
+    ['a.js   killed 1 of 4 tested — no rate: the record does not say how many mutants were invalid', 'a.js   killed 0/0 measured = —, 4 of 4 tested excluded as invalid, quarantined or void']
+  );
+
+  const boom = () => {
+    throw new Error('fatal: not a git repository\nmore');
+  };
+  ck('a git that cannot answer is not a clean tree', dirtyState('a.js', '/x', { run: boom }), 'unknown: fatal: not a git repository');
+  ck('an edited file is dirty', dirtyState('a.js', '/x', { run: () => ' M a.js\n' }), 'dirty');
+  ck('CONTROL: no output is clean', dirtyState('a.js', '/x', { run: () => '' }), 'clean');
+
+  const T = mkdtempSync(join(tmpdir(), 'mutate-triage-'));
+  try {
+    const git = (...a) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', ...a], { cwd: T, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
+    git('init', '-q');
+    mkdirSync(join(T, 'sub'));
+    writeFileSync(join(T, '.gitignore'), '*' + BACKUP_SUFFIX + '\n');
+    for (const f of ['tracked.js', 'sub/left the index.js']) {
+      writeFileSync(join(T, f), 'mutant');
+      writeFileSync(join(T, f + BACKUP_SUFFIX), 'original');
+    }
+    writeFileSync(join(T, 'gone.js' + BACKUP_SUFFIX), 'original');
+    git('add', '.gitignore', 'tracked.js');
+    const got = revertAll(T);
+    ck('a backup beside an untracked source is restored', got.reverted, ['sub/left the index.js', 'tracked.js']);
+    ck('...with the original bytes', readFileSync(join(T, 'sub/left the index.js'), 'utf8'), 'original');
+    ck('a backup with no source is named and kept', [got.orphaned, existsSync(join(T, 'gone.js' + BACKUP_SUFFIX)), existsSync(join(T, 'gone.js'))], [['gone.js'], true, false]);
+    ck('a second revert finds only that one', revertAll(T), { reverted: [], orphaned: ['gone.js'] });
+  } finally {
+    rmSync(T, { recursive: true, force: true });
+  }
+  console.log(fail ? `selftest: ${fail} FAILED` : `selftest: all ${pass} selftests passed`);
+  return fail ? 1 : 0;
 }
 
 const IS_CLI = isCliEntry(import.meta.url);
@@ -134,20 +241,16 @@ if (IS_CLI) {
   const FILE = opt('--file', null);
   const JSON_OUT = has('--json');
 
+  if (has('--selftest')) process.exit(selftest());
+
   if (has('--revert')) {
     ROOT = writeRootOrDie(import.meta.url);
-    let n = 0;
-    for (const f of execFileSync('git', ['ls-files'], { cwd: ROOT, encoding: 'utf8' }).split('\n')) {
-      const b = join(ROOT, f + BACKUP_SUFFIX);
-      if (f && existsSync(b)) {
-        writeFileSync(join(ROOT, f), readFileSync(b, 'utf8'));
-        rmSync(b, { force: true });
-        console.log('  reverted ' + f);
-        n++;
-      }
-    }
-    console.log(n ? n + ' file(s) restored from backup.' : 'nothing to revert (no ' + BACKUP_SUFFIX + ' found).');
-    process.exit(0);
+    const { reverted, orphaned } = revertAll(ROOT);
+    for (const f of reverted) console.log('  reverted ' + f);
+    for (const f of orphaned) console.error('  ⛔ kept ' + f + BACKUP_SUFFIX + ': its source file is not in this tree. Check out the branch that has it, then revert again.');
+    if (reverted.length) console.log(reverted.length + ' file(s) restored from backup.');
+    else if (!orphaned.length) console.log('nothing to revert (no ' + BACKUP_SUFFIX + ' found).');
+    process.exit(orphaned.length ? 2 : 0);
   }
 
   if (has('--report')) {
@@ -186,7 +289,8 @@ if (IS_CLI) {
       if (!surv.length) continue;
       const abs = join(ROOT, f.file);
       const src = existsSync(abs) ? readFileSync(abs, 'utf8') : '';
-      rows.push({ file: f.file, killed: f.killed, tested: f.tested, groups: groupSurvivors(surv, src) });
+      const { of, excluded, pct } = killRate(f);
+      rows.push({ file: f.file, killed: f.killed, tested: f.tested, measured: of, excluded, killPct: pct, line: rateLine(f.file, f), groups: groupSurvivors(surv, src) });
     }
     if (JSON_OUT) {
       console.log(JSON.stringify({ files: rows }, null, 2));
@@ -198,8 +302,7 @@ if (IS_CLI) {
     }
     console.log('\nSURVIVOR TRIAGE — where the suite cannot see a change, grouped by function\n');
     for (const r of rows) {
-      const rate = r.tested ? ((r.killed / r.tested) * 100).toFixed(0) : '—';
-      console.log(`${r.file}   killed ${r.killed}/${r.tested} = ${rate}%`);
+      console.log(r.line);
       for (const g of r.groups) {
         console.log(`   ${String(g.n).padStart(3)} survivor(s)  ${g.fn}  (from L${g.firstLine})`);
         console.log(`        ops: ${g.ops.map(([o, c]) => o + '×' + c).join(', ')}`);
@@ -229,7 +332,12 @@ if (IS_CLI) {
       console.error('no such file: ' + FILE);
       process.exit(2);
     }
-    if (gitDirty(FILE) && !has('--force')) {
+    const state = dirtyState(FILE, ROOT);
+    if (state.startsWith('unknown') && !has('--force')) {
+      console.error(`refusing: git cannot say whether ${FILE} has uncommitted changes (${state}).\nA mutant written over real edits is unrecoverable from the backup. Fix git first, or pass --force.`);
+      process.exit(2);
+    }
+    if (state === 'dirty' && !has('--force')) {
       console.error(`refusing: ${FILE} already has uncommitted changes.\nA mutant written over real edits is unrecoverable from the backup. Commit or stash first, or pass --force.`);
       process.exit(2);
     }

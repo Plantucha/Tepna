@@ -38,9 +38,11 @@
 // sweep is therefore a LOWER BOUND over the mutants actually judged, and must be quoted that way.
 
 import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { appendFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
+import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { readScopeHeader } from './mutate.mjs';
 import { exitFor } from './verdict-exit.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -83,6 +85,54 @@ export function parseJournal(text) {
   return byKey;
 }
 
+/** Journal lines that are no record. The skip is right and its COUNT is evidence: a truncated journal
+ *  loses its last verdicts, and nothing else in the output shows that the input was short. */
+export function tornLines(text) {
+  let n = 0;
+  for (const line of String(text).split('\n')) {
+    if (!line.trim()) continue;
+    try {
+      JSON.parse(line);
+    } catch {
+      n++;
+    }
+  }
+  return n;
+}
+
+/** Evidence that the two sweeps read DIFFERENT SOURCE. A key is `line NUL op NUL before NUL after`, and
+ *  `before` is the text of that line. Adoption adds tests and not source, so a line number that both
+ *  journals mutate must carry the same text in both. `moved` counts the ones that do not. */
+export function sourceDrift(before, after) {
+  const textAt = (m) => {
+    const at = new Map();
+    for (const k of m.keys()) {
+      const [line, , text] = k.split(NUL);
+      if (text === undefined) continue;
+      if (!at.has(line)) at.set(line, new Set());
+      at.get(line).add(text);
+    }
+    return at;
+  };
+  const B = textAt(before);
+  const A = textAt(after);
+  let shared = 0;
+  let moved = 0;
+  for (const [line, texts] of B) {
+    if (!A.has(line)) continue;
+    shared++;
+    if (![...texts].some((t) => A.get(line).has(t))) moved++;
+  }
+  return { shared, moved };
+}
+
+/** Why a journal is not a sweep of `file`, or null. The scope header names the file; an older journal
+ *  has no header and stays unverified. */
+export function wrongFile(text, file, which) {
+  const h = readScopeHeader(text);
+  return h && h.file && basename(h.file) !== basename(file) ? `the ${which}-journal is a sweep of ${h.file}, not of ${file}` : null;
+}
+
 /** The four classes, named. `UNJUDGED` is planned-but-never-judged: non-termination, budget stop,
  *  interruption. Deliberately NOT folded into SURVIVED — see this file's header. */
 export function classify(rec) {
@@ -111,12 +161,16 @@ export function adoptionDelta({ before, after, adopted = [] }) {
     unjudgedAfter: 0,
     newlyUnjudged: [], // terminated before, does not now — a harness finding
     absentAfter: 0,
+    survivorsBefore: 0,
+    survivorsAbsent: 0, // survivors the after-sweep never planned: neither killed nor surviving
+    drift: sourceDrift(before, after),
     beforeTotal: before.size,
     afterTotal: after.size
   };
   for (const [k, b] of before) {
     const cb = classify(b);
     if (cb === 'UNJUDGED') out.unjudgedBefore++;
+    if (cb === 'SURVIVED') out.survivorsBefore++;
     const a = after.get(k);
     const ca = classify(a);
     if (ca === 'UNJUDGED') {
@@ -126,6 +180,7 @@ export function adoptionDelta({ before, after, adopted = [] }) {
     }
     if (ca === 'ABSENT') {
       out.absentAfter++;
+      if (cb === 'SURVIVED') out.survivorsAbsent++;
       continue;
     }
     if (cb === 'KILLED' && ca === 'SURVIVED') {
@@ -147,10 +202,12 @@ export function adoptionDelta({ before, after, adopted = [] }) {
   return out;
 }
 
-/** The metrics row. Dated by the caller — no clock inside a pure function. */
-export function metricsRow(file, adopted, d, stamp) {
+/** The metrics row. Dated by the caller — no clock inside a pure function.
+ *  `id` names the measurement by its two inputs and its adopted groups, so one measurement has one row. */
+export function metricsRow(file, adopted, d, stamp, id = null) {
   return {
     date: stamp,
+    id,
     file,
     adoptedGroups: adopted.length,
     delta: d.delta,
@@ -160,18 +217,51 @@ export function metricsRow(file, adopted, d, stamp) {
     regressed: d.regressed.length,
     unjudgedBefore: d.unjudgedBefore,
     unjudgedAfter: d.unjudgedAfter,
-    newlyUnjudged: d.newlyUnjudged.length
+    newlyUnjudged: d.newlyUnjudged.length,
+    beforeTotal: d.beforeTotal,
+    afterTotal: d.afterTotal,
+    absentAfter: d.absentAfter,
+    survivorsBefore: d.survivorsBefore,
+    survivorsAbsent: d.survivorsAbsent,
+    linesMoved: d.drift.moved,
+    linesShared: d.drift.shared
   };
+}
+
+export function measurementId(file, beforeText, afterText, adopted) {
+  const h = createHash('sha256');
+  for (const part of [file, beforeText, afterText, JSON.stringify([...adopted].sort())]) h.update(createHash('sha256').update(part).digest());
+  return h.digest('hex').slice(0, 16);
+}
+
+/** Append the row unless the ledger holds that measurement. A second `--write` of one command used to
+ *  add a second, identical row, so a sum over the ledger counted each kill twice (Shrike 799). */
+export function withRow(ledger, row) {
+  const s = String(ledger);
+  for (const line of s.split('\n')) {
+    try {
+      if (line.trim() && JSON.parse(line).id === row.id) return null;
+    } catch {
+      /* a torn ledger line is no match; the append below starts on its own line */
+    }
+  }
+  return (s && !s.endsWith('\n') ? '\n' : '') + JSON.stringify(row) + '\n';
 }
 
 const MARK_A = '/* -- ADOPTION DELTA (tools/mutation-adoption-delta.mjs) ------------------------------';
 const MARK_B = '-- end ADOPTION DELTA -- */';
+
+/** More than half of the shared lines carry other text: the two sweeps read different source, and the
+ *  mutants that still match do so by chance of position. */
+const MOVED_SHARE = 0.5;
 
 /** Why these two journals cannot give a delta, or null. With no shared mutant every term is 0 by
  *  construction, and "MEASURED DELTA: 0" then reads as an adoption that killed nothing. */
 export function refusalFor(d) {
   if (!d.beforeTotal || !d.afterTotal) return `${!d.beforeTotal ? 'the before' : 'the after'}-journal holds no mutant`;
   if (d.absentAfter === d.beforeTotal) return `no mutant of the before-journal (${d.beforeTotal}) is in the after-journal (${d.afterTotal})`;
+  if (d.survivorsBefore && d.survivorsAbsent === d.survivorsBefore) return `none of the ${d.survivorsBefore} survivor(s) of the before-journal is in the after-journal`;
+  if (d.drift.shared && d.drift.moved / d.drift.shared > MOVED_SHARE) return `the two journals describe different source: ${d.drift.moved} of ${d.drift.shared} shared line number(s) carry other text`;
   return null;
 }
 
@@ -183,10 +273,13 @@ export function deltaBlock(file, adopted, d, stamp) {
   L.push(`   ${file} — measured ${stamp} by re-sweeping under current identity.`);
   L.push('');
   L.push(`   MEASURED DELTA: ${d.delta} previously-SURVIVED mutant(s) are now KILLED by an adopted group.`);
+  L.push(`   over ${d.survivorsBefore - d.survivorsAbsent} of ${d.survivorsBefore} before-survivor(s) that the after-sweep planned${d.survivorsAbsent ? ' — a LOWER BOUND' : ''}.`);
   if (d.killedByOther.length) L.push(`   ${d.killedByOther.length} more became killed by a group this batch did NOT add — real, but not adoption's.`);
   if (d.killedUnattributed.length) L.push(`   ${d.killedUnattributed.length} became killed with no group recorded — unattributable, credited nowhere.`);
   L.push(`   still surviving: ${d.stillSurviving}`);
   if (d.absentAfter) L.push(`   ABSENT from the after-journal: ${d.absentAfter} of ${d.beforeTotal} — that sweep never planned them, so they are no term of the delta.`);
+  if (d.drift.moved) L.push(`   SOURCE MOVED: ${d.drift.moved} of ${d.drift.shared} line number(s) in both journals carry other text, so the two sweeps did not read one source.`);
+  if (d.torn && (d.torn.before || d.torn.after)) L.push(`   TORN journal lines skipped: ${d.torn.before} before, ${d.torn.after} after — a verdict on one of them is lost.`);
   if (d.regressed.length) L.push(`   REGRESSED: ${d.regressed.length} mutant(s) were KILLED before and SURVIVE now.`);
   L.push('');
   L.push(`   UNJUDGED (planned, never judged — non-termination, budget, interruption): ${d.unjudgedBefore} -> ${d.unjudgedAfter}.`);
@@ -328,6 +421,34 @@ function selftest() {
   });
   ck('a mutant the after-sweep never planned is printed', deltaBlock('x.js', ADOPTED, part, '2026-01-01').includes('ABSENT from the after-journal: 1 of 2'), true);
 
+  /* 5c - Shrike 799: a delta over two different sources, and what the after-sweep never planned. */
+  const key = (line, text) => [line, 'op', text, 'x'].join(NUL);
+  const S = (line, text, v = 'SURVIVED', ks) => ({ k: key(line, text), v, ks });
+  ck('the block states its population', deltaBlock('x.js', ADOPTED, part, '2026-01-01').includes('over 1 of 2 before-survivor(s) that the after-sweep planned — a LOWER BOUND.'), true);
+  ck('...and a full pair is no lower bound', deltaBlock('x.js', ADOPTED, d1, '2026-01-01').includes('over 2 of 2 before-survivor(s) that the after-sweep planned.'), true);
+  const lostSurvivors = adoptionDelta({ before: J([S('1', 'a'), S('2', 'b', 'KILLED', ['G'])]), after: J([S('2', 'b', 'KILLED', ['G'])]), adopted: ADOPTED });
+  ck('a pair that shares no SURVIVOR is refused, though it shares a kill', /none of the 1 survivor/.test(refusalFor(lostSurvivors) || ''), true);
+  const shifted = adoptionDelta({ before: J([S('1', 'a'), S('2', 'b'), S('3', 'c')]), after: J([S('1', 'a'), S('2', 'a2'), S('3', 'b')]), adopted: ADOPTED });
+  ck('lines that carry other text are counted', shifted.drift, { shared: 3, moved: 2 });
+  ck('...and a mostly moved source is refused', /different source: 2 of 3/.test(refusalFor(shifted) || ''), true);
+  const oneMoved = adoptionDelta({ before: J([S('1', 'a'), S('2', 'b'), S('3', 'c')]), after: J([S('1', 'a'), S('2', 'b'), S('3', 'z')]), adopted: ADOPTED });
+  ck('a small move is measured, and the block says so', [refusalFor(oneMoved), deltaBlock('x.js', ADOPTED, oneMoved, '2026-01-01').includes('SOURCE MOVED: 1 of 3')], [null, true]);
+  ck('CONTROL: one source has no moved line', deltaBlock('x.js', ADOPTED, d1, '2026-01-01').includes('SOURCE MOVED'), false);
+  const head = (f) => JSON.stringify({ h: 'scope', v: 1, file: f }) + '\n';
+  ck('a journal of another file is refused', wrongFile(head('b.js'), 'a.js', 'after'), 'the after-journal is a sweep of b.js, not of a.js');
+  ck('...its own file and a journal with no header are not', [wrongFile(head('a.js'), 'a.js', 'after'), wrongFile('{"k":"a"}', 'a.js', 'after')], [null, null]);
+  ck('a torn line is counted', tornLines('{"k":"a"}\n{"k":"b"'), 1);
+  ck('...and printed', deltaBlock('x.js', ADOPTED, { ...d1, torn: { before: 0, after: 2 } }, '2026-01-01').includes('TORN journal lines skipped: 0 before, 2 after'), true);
+
+  /* 5d - one measurement, one row. */
+  const id = measurementId('x.js', 'B', 'A', ADOPTED);
+  const row1 = metricsRow('x.js', ADOPTED, part, '2026-01-01', id);
+  const led = withRow('', row1);
+  ck('the row carries its population', [row1.beforeTotal, row1.afterTotal, row1.absentAfter, row1.survivorsBefore, row1.survivorsAbsent], [2, 1, 1, 2, 1]);
+  ck('a second write of one measurement adds no row, on any day', withRow(led, metricsRow('x.js', ADOPTED, part, '2026-01-02', id)), null);
+  ck('...another after-journal adds one', withRow(led, metricsRow('x.js', ADOPTED, part, '2026-01-01', measurementId('x.js', 'B', 'A2', ADOPTED))) !== null, true);
+  ck('a torn ledger tail does not swallow the new row', withRow('{"id":', row1).startsWith('\n'), true);
+
   // 6 - the block is idempotent: re-running replaces, never accumulates
   const blk = deltaBlock('x.js', ADOPTED, d1, '2026-01-01');
   const once = upsertBlock('body\n', blk);
@@ -395,15 +516,22 @@ function main(argv) {
   if (!srcFound) console.error(`warning: source file not found: ${srcPath} — groups tagged by its global handle cannot be matched.`);
   const srcText = srcFound ? readFileSync(srcPath, 'utf8') : '';
   const adopted = existsSync(suitePath) ? adoptedGroupTitles(readFileSync(suitePath, 'utf8'), stem, srcText) : [];
-  if (!adopted.length) console.error(`warning: no mutation-drafts group tagged "${stem}" — the delta can only be 0 by construction. Read it as "nothing to measure", never as "adoption did nothing".`);
-  const d = adoptionDelta({ before: parseJournal(readFileSync(beforeP, 'utf8')), after: parseJournal(readFileSync(afterP, 'utf8')), adopted });
-  const refusal = refusalFor(d);
+  const beforeText = readFileSync(beforeP, 'utf8');
+  const afterText = readFileSync(afterP, 'utf8');
+  const d = adoptionDelta({ before: parseJournal(beforeText), after: parseJournal(afterText), adopted });
+  d.torn = { before: tornLines(beforeText), after: tornLines(afterText) };
+  const refusal =
+    wrongFile(beforeText, file, 'before') ||
+    wrongFile(afterText, file, 'after') ||
+    (adopted.length ? null : `no mutation-drafts group is tagged "${stem}", so the delta is 0 by construction and not by measurement`) ||
+    refusalFor(d);
   if (refusal) {
     console.error(`refusing: ${refusal}. There is no delta to measure.`);
     return exitFor('NOT_RUN', { couldNotLook: true });
   }
   const stamp = new Date().toISOString().slice(0, 10);
-  if (has('--json')) console.log(JSON.stringify({ row: metricsRow(file, adopted, d, stamp), adopted }, null, 2));
+  const row = metricsRow(file, adopted, d, stamp, measurementId(file, beforeText, afterText, adopted));
+  if (has('--json')) console.log(JSON.stringify({ row, adopted, torn: d.torn }, null, 2));
   else console.log(deltaBlock(file, adopted, d, stamp));
   if (has('--write')) {
     const dd = draftsDir();
@@ -414,8 +542,13 @@ function main(argv) {
     } else {
       console.error(`\nwarning: no drafts file at ${df} — block not written (the measurement above still stands).`);
     }
-    appendFileSync(join(dd, 'adoption-delta-metrics.jsonl'), `${JSON.stringify(metricsRow(file, adopted, d, stamp))}\n`);
-    console.log(`appended the metrics row: ${join(dd, 'adoption-delta-metrics.jsonl')}`);
+    const ledger = join(dd, 'adoption-delta-metrics.jsonl');
+    const add = withRow(existsSync(ledger) ? readFileSync(ledger, 'utf8') : '', row);
+    if (add === null) console.log(`the metrics ledger already holds this measurement (${row.id}): ${ledger}`);
+    else {
+      appendFileSync(ledger, add);
+      console.log(`appended the metrics row: ${ledger}`);
+    }
   }
   return 0;
 }
