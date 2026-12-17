@@ -53,6 +53,7 @@
  * ════════════════════════════════════════════════════════════════════════ */
 
 import { readFileSync, writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
 import { createRequire } from 'node:module';
 import { execFileSync } from 'node:child_process';
 import { dirname, resolve as pathResolve } from 'node:path';
@@ -61,6 +62,7 @@ import { createContext, runInContext } from 'node:vm';
 import { isCliEntry, refuseUnknownArgvOrExit } from './argv-guard.mjs';
 import { judgeRootOrDie } from './write-root.mjs';
 import { producedByOf } from './corpus-scope-core.mjs';
+import { exitFor } from './verdict-exit.mjs';
 
 const Verdict = createRequire(import.meta.url)('../verdict.js');
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -130,6 +132,38 @@ export function profileDiff(oldGen, newGen, n) {
   };
 }
 
+/* THE POPULATION OF CLASS P IS SEEDS, NOT ROWS. `profileDiff` writes a row for every stratum before it
+   draws one seed, so at `--n 0` each row stands at 0 of 0 and "no profile differs" was read off
+   nothing (Shrike 676 F1). The count is null when the strata hold no seed. */
+function differingOver(diff, strata) {
+  const rows = strata.map((k) => diff.bySeverity[k]).filter(Boolean);
+  const seeds = rows.reduce((s, r) => s + r.seeds, 0);
+  return seeds > 0 ? rows.reduce((s, r) => s + r.differing, 0) : null;
+}
+
+/* Nodes that threw in BOTH arms. An equal non-zero count satisfies C7, and the equality then compares
+   two cohorts which each lost those patients, so the verdict names the node. */
+function sharedThrows(oldThrew, newThrew) {
+  return Object.keys(oldThrew)
+    .filter((node) => num(oldThrew[node]) > 0 && num(newThrew[node]) > 0)
+    .sort()
+    .map((node) => ({ node, old: oldThrew[node], new: newThrew[node] }));
+}
+
+/* What two arm files say about themselves before anything compares them. Two copies of one run agree
+   on every class-C quantity, so the comparison is refused and never judged. */
+export function armIdentity(oldText, newText) {
+  const sha = (t) => createHash('sha256').update(t).digest('hex');
+  const arms = { old: sha(oldText), new: sha(newText) };
+  return { arms, refusal: arms.old === arms.new ? 'the two arms hold the same bytes, so this is one run compared with itself' : null };
+}
+
+/* `--n` is a count of seeds. `Number('abc')` is NaN and the loop then draws nothing. */
+export function seedCount(raw) {
+  if (raw === null || raw === undefined) return 20000;
+  return /^[1-9]\d*$/.test(String(raw)) && Number.isSafeInteger(Number(raw)) ? Number(raw) : null;
+}
+
 const num = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : null);
 
 /* One invariant row. `ok` null means UNDETERMINABLE — never a pass. */
@@ -150,13 +184,12 @@ export function judge(oldArm, newArm, diff) {
   /* Class P — the generator itself.
      §∅ ON THIS TOOL'S OWN ARITHMETIC: a sum over rows which are not there is 0, and the first
      version of this judge published that 0 as "no non-severe profile differs" over a profile diff
-     which had examined nothing. A sum needs its population: with no non-severe row present, P1 is
+     which had examined nothing. A sum needs its population: with no non-severe seed drawn, P1 is
      UNDETERMINABLE, never a pass. The selftest plants the empty diff. */
-  const nonSevereRows = NON_SEVERE.filter((k) => diff.bySeverity[k]);
-  const nonSevereDiffering = nonSevereRows.length ? nonSevereRows.reduce((s, k) => s + diff.bySeverity[k].differing, 0) : null;
+  const nonSevereDiffering = differingOver(diff, NON_SEVERE);
   invariants.push(inv('P1', 'non-severe seeds differing between the generators', nonSevereDiffering === null ? null : 0, nonSevereDiffering));
-  invariants.push(inv('P2', 'severe-stratum population, old vs new generator', diff.populations.old.severe, diff.populations.new.severe));
-  const severeDiffering = diff.bySeverity.severe ? diff.bySeverity.severe.differing : null;
+  invariants.push(inv('P2', 'severe-stratum population, old vs new generator', diff.n > 0 ? diff.populations.old.severe : null, diff.n > 0 ? diff.populations.new.severe : null));
+  const severeDiffering = differingOver(diff, ['severe']);
   invariants.push({
     id: 'P3',
     label: 'at least one severe seed differs (positive control: the swap happened)',
@@ -198,6 +231,7 @@ export function judge(oldArm, newArm, diff) {
       n: { old: num(fit(oa).n), new: num(fit(na).n) }
     },
     bySeverity: {},
+    nodesThrewInBothArms: sharedThrows(ot, nt),
     flagCounts: { old: (oa.failureLedger || {}).flagCounts || null, new: (na.failureLedger || {}).flagCounts || null },
     distributionTails: {},
     desatRecallMedian: {
@@ -258,7 +292,7 @@ function provenance(c) {
   return producedByOf('tools/robustness-rerun-ab.mjs', c);
 }
 
-export function verdictFor(j, diff, evidence, { commitOf = commit } = {}) {
+export function verdictFor(j, diff, evidence, { commitOf = commit, arms = null } = {}) {
   return Verdict.make({
     gate: GATE,
     status: j.status,
@@ -278,8 +312,10 @@ export function verdictFor(j, diff, evidence, { commitOf = commit } = {}) {
       violationIds: j.violations.map((v) => v.id),
       oldGenerator: diff.oldVersion,
       newGenerator: diff.newVersion,
-      severeSeedsDiffering: diff.bySeverity.severe ? diff.bySeverity.severe.differing : null,
-      nonSevereSeedsDiffering: NON_SEVERE.some((k) => diff.bySeverity[k]) ? NON_SEVERE.reduce((s, k) => s + (diff.bySeverity[k] ? diff.bySeverity[k].differing : 0), 0) : null
+      severeSeedsDiffering: differingOver(diff, ['severe']),
+      nonSevereSeedsDiffering: differingOver(diff, NON_SEVERE),
+      nodesThrewInBothArms: j.reported.nodesThrewInBothArms,
+      armSha256: arms
     },
     evidence,
     reason: j.reason,
@@ -389,6 +425,37 @@ if (DIRECT && process.argv.includes('--selftest')) {
   ck('nothing judgeable is NOT_RUN, never PASS over nothing', empty.status, 'NOT_RUN');
   ck('\u2026with checked 0', empty.checked, 0);
 
+  /* CLASS P OVER NO SEED. Each stratum row stands, and each one holds nothing. */
+  const zeroRow = { seeds: 0, differing: 0 };
+  const noSeeds = diffOf({
+    n: 0,
+    bySeverity: { none: zeroRow, mild: zeroRow, mod: zeroRow, severe: zeroRow },
+    populations: { old: { none: 0, mild: 0, mod: 0, severe: 0 }, new: { none: 0, mild: 0, mod: 0, severe: 0 } }
+  });
+  const n0 = judge(armOf(), armOf(), noSeeds);
+  ck('zero seeds leave P1, P2 and P3 undeterminable, never a pass and never a FAIL', [n0.status, n0.undeterminable.map((u) => u.id)], ['UNKNOWN', ['P1', 'P2', 'P3']]);
+  const vN0 = verdictFor(n0, noSeeds, ['x']);
+  ck('…and the verdict publishes null for both counts', [vN0.result.severeSeedsDiffering, vN0.result.nonSevereSeedsDiffering], [null, null]);
+  ck('…at exit 2', exitFor(n0.status, { couldNotLook: true }), 2);
+  const onlySevere = judge(armOf(), armOf(), diffOf({ bySeverity: { none: zeroRow, mild: zeroRow, mod: zeroRow, severe: { seeds: 2, differing: 1 } } }));
+  ck(
+    'a draw with no non-severe seed leaves P1 alone undeterminable',
+    onlySevere.undeterminable.map((u) => u.id),
+    ['P1']
+  );
+  ck('--n reads a positive integer', [seedCount('1'), seedCount('20000'), seedCount(null)], [1, 20000, 20000]);
+  ck('…and refuses each other spelling', ['0', '-5', '1.5', 'abc', '', '1e3'].map(seedCount), [null, null, null, null, null, null]);
+
+  /* THE ARMS. */
+  ck('two arms with the same bytes are refused', armIdentity('{"a":1}', '{"a":1}').refusal !== null, true);
+  const two = armIdentity('{"a":1}', '{"a":2}');
+  ck('two different arms are not, and each carries its own hash', [two.refusal, two.arms.old !== two.arms.new, two.arms.old.length], [null, true, 64]);
+  const threw2 = { nodeThrew: { OxyDex: 3, PulseDex: 0, GlucoDex: 0, ECGDex: 0, PpgDex: 0, CPAPDex: 0, Integrator: 0 }, flagCounts: {} };
+  const both = judge(armOf({ failureLedger: threw2 }), armOf({ failureLedger: threw2 }), diffOf());
+  ck('a node that threw equally in both arms passes C7 and is named', [both.status, both.reported.nodesThrewInBothArms], ['PASS', [{ node: 'OxyDex', old: 3, new: 3 }]]);
+  const vBoth = verdictFor(both, diffOf(), ['x'], { arms: two.arms });
+  ck('…and the verdict carries the node and both arm hashes', [vBoth.result.nodesThrewInBothArms[0].node, vBoth.result.armSha256, Verdict.validate(vBoth).errors], ['OxyDex', two.arms, []]);
+
   /* THE VERDICT OBJECT. */
   const v = verdictFor(good, diffOf(), ['x']);
   ck('the verdict validates', Verdict.validate(v).ok, true);
@@ -463,7 +530,7 @@ if (DIRECT && !process.argv.includes('--selftest')) {
   const NEW = val('--new');
   const OLD_GEN = val('--old-gen');
   const NEW_GEN = val('--new-gen') || pathResolve(ROOT, 'cohort-gen.js');
-  const N = Number(val('--n') || 20000);
+  const N = seedCount(val('--n'));
   const OUT = val('--out');
   const JSON_ONLY = argv.includes('--json');
 
@@ -473,11 +540,34 @@ if (DIRECT && !process.argv.includes('--selftest')) {
     process.exit(2);
   }
 
-  const oldArm = JSON.parse(readFileSync(OLD, 'utf8'));
-  const newArm = JSON.parse(readFileSync(NEW, 'utf8'));
+  /* Each refusal below examined nothing, so each is exit 2 and never the exit 1 of a moved invariant. */
+  const refuse = (why) => {
+    console.error(`⏱ UNEXAMINED ${GATE}: ${why}`);
+    process.exit(2);
+  };
+  if (N === null) refuse(`--n ${val('--n')} is not a positive whole number of seeds`);
+  const armText = (flag, p) => {
+    try {
+      return readFileSync(p, 'utf8');
+    } catch (e) {
+      return refuse(`${flag} ${p} cannot be read (${e.code || e.message})`);
+    }
+  };
+  const armJson = (flag, p, text) => {
+    try {
+      return JSON.parse(text);
+    } catch (e) {
+      return refuse(`${flag} ${p} is not JSON (${e.message})`);
+    }
+  };
+  const [oldText, newText] = [armText('--old', OLD), armText('--new', NEW)];
+  const { arms, refusal } = armIdentity(oldText, newText);
+  if (refusal) refuse(refusal);
+  const oldArm = armJson('--old', OLD, oldText);
+  const newArm = armJson('--new', NEW, newText);
   const diff = profileDiff(loadGenerator(readFileSync(OLD_GEN, 'utf8')), loadGenerator(readFileSync(NEW_GEN, 'utf8')), N);
   const j = judge(oldArm, newArm, diff);
-  const v = verdictFor(j, diff, [OLD, NEW, OLD_GEN, 'tools/robustness-rerun-ab.mjs']);
+  const v = verdictFor(j, diff, [OLD, NEW, OLD_GEN, 'tools/robustness-rerun-ab.mjs'], { arms });
 
   console.log(JSON.stringify(v));
   if (!JSON_ONLY) {
@@ -489,11 +579,12 @@ if (DIRECT && !process.argv.includes('--selftest')) {
       if (row) console.error(`    ${s.padEnd(7)} ${String(row.differing).padStart(6)} / ${String(row.seeds).padStart(6)} profile(s) differ`);
     }
     for (const bad of j.violations) console.error(`  ✗ ${bad.id} ${bad.label}: ${bad.old} → ${bad.new}`);
+    for (const t of j.reported.nodesThrewInBothArms) console.error(`  ⚠ ${t.node} threw in both arms: ${t.old} and ${t.new}`);
     for (const u of j.undeterminable) console.error(`  ⊘ ${u.id} ${u.label}: undeterminable`);
   }
   if (OUT) {
     writeFileSync(OUT, `${JSON.stringify({ verdict: v, profileDiff: diff, invariants: j.invariants, reported: j.reported }, null, 2)}\n`);
     console.error(`  wrote ${OUT}`);
   }
-  process.exit(j.status === 'PASS' ? 0 : 1);
+  process.exit(exitFor(j.status, { couldNotLook: true }));
 }
