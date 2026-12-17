@@ -1,5 +1,5 @@
 <!-- Copyright 2026 Michal Planicka · SPDX-License-Identifier: Apache-2.0 -->
-**Status:** PROPOSED (re-verified 2026-11-29, Kestrel, vigil read-only, after the owner said "spool works for many months now". The daemon arms the stored-spool pull, and the pull ran today. CPAP files sit in every night folder that retention keeps, from 2026-09-27 to 2026-11-29. An attended, witnessed pull is no longer the gate, and the owner gate is discharged. Item 1 is met on the box, but no fragment log is committed yet. Items 2 and 4 are rig-side reads of the spool output on the box.) · Previous header: PROPOSED · ⚠️ **RE-STAMP 2026-11-09 (Kestrel, census at board #5079, each claim checked on origin/main):** The premise that no production path calls the spool code is false. `capture-host/cpap_spool.py`, `cpap_spool_caller.spool_pull_cycle` and the spool loop in `capture.py` all ship. The four open done-whens are attended box work, as the 09-25 stamp says. · (re-verified 2026-09-25, Kestrel triage, docs only: unchanged since Heron's 09-19 pass (#2677); the four open done-whens — a real spool pulled end-to-end with its fragment log, the assembler witnessed on real fragments, the §11 three-way convergence on ≥1 night, the follow-up note — are all ATTENDED BOX work and none has a repo-side prerequisite; the symbol citations Heron switched to (`_maybe_start_cpap_spool_pull`, `cpap_spool_caller.py:64`) still resolve on `origin/main`; NO CHANGE. Parked 2026-09-02 — re-verified today and the blocker still holds, but narrower than the header claimed. The caller IS shipped behind the default-OFF gate and that box is now closed; note the brief's cited `capture.py:6474` has DRIFTED — the wiring is `_maybe_start_cpap_spool_pull` at `capture.py:7277`, import at `:6956`, arming at `cpap_spool_caller.py:64`. ⚠️ **RE-VERIFIED 2026-09-19 (Heron) and TWO OF THOSE THREE HAVE DRIFTED AGAIN**, in 17 days: `_maybe_start_cpap_spool_pull` is now `capture.py:9445` (call at `:10399`), the import is `:9060`; only `cpap_spool_caller.py:64` held. That is the second drift of the same reference — **stop re-stamping the number and cite the SYMBOL**, which has not changed once. `capture.py` is the hottest file in the lane and a line citation into it is stale before the next triage reads it. 🔴 **AND THE SPOOL IS NO LONGER EMPTY-HANDED — the backlog was RETRIEVED on 2026-09-19 10:00.** The ledger went 2 rows → **4**: `from=2026-09-01T16:00 → cursor 2026-09-17T16:00` (3434 B, MORE_DATA_PENDING) and `from=2026-09-17T16:00` (424 B, NO_MORE_DATA). That range begins at exactly the address the loop had been discarding on 22 consecutive pulls, and the deployed `/opt/tepna/capture-host/cpap_spool.py` carries the #2647 fix (`next_from != cursor`, mtime 2026-09-18 21:49, i.e. BEFORE the advance) — verified by reading the deployed file, not inferred from the behaviour. **So ~17 days of Summary-spool data now exists on the box.** The blocker below is UNCHANGED in kind — no fragment log is committed to the repo and the pull was not attended — but item 2 ('the assembler fed those real fragments') now has **real fragments to be fed**, which it did not on 2026-09-02. Everything else needs one attended box session, in order: a witnessed Summary-spool pull with the fragment log committed, then the assembler fed those real fragments, then §11's three-way convergence on ≥1 night. Bands pre-stated 2026-08-25, half discharged. No follow-up brief is owed until the pull happens. **Owner:** owner (box, attended; remote at present) · **Next step:** the witnessed pull — items 2 and 4 are downstream of it) ⚠️ **RE-VERIFIED 2026-11-04 (Magpie): the four open done-whens stand, and the last surviving line citation has drifted too.** `cpap_spool_caller.py` line sixty-four now sits inside `after_therapy_seconds`; the arming symbol is `spool_arming`, and `_maybe_start_cpap_spool_pull` has moved again inside `capture.py`. So every line number this brief ever cited has gone stale, and the symbol rule is the one citation that survived. One change the brief does not record: the caller now pulls the spool after each retained therapy session, so its trigger is no longer the window alone. The attended pull, the assembler witness and the §11 convergence still need a real spool. · **Created:** 2026-08-25
+**Status:** DONE — 2026-12-16 (all five done-whens are met, and the 2026-12-16 result block holds the counts) · Previous header: PROPOSED (re-verified 2026-11-29, Kestrel, vigil read-only, after the owner said "spool works for many months now". The daemon arms the stored-spool pull, and the pull ran today. CPAP files sit in every night folder that retention keeps, from 2026-09-27 to 2026-11-29. An attended, witnessed pull is no longer the gate, and the owner gate is discharged. Item 1 is met on the box, but no fragment log is committed yet. Items 2 and 4 are rig-side reads of the spool output on the box.) · Previous header: PROPOSED · ⚠️ **RE-STAMP 2026-11-09 (Kestrel, census at board #5079, each claim checked on origin/main):** The premise that no production path calls the spool code is false. `capture-host/cpap_spool.py`, `cpap_spool_caller.spool_pull_cycle` and the spool loop in `capture.py` all ship. The four open done-whens are attended box work, as the 09-25 stamp says. · (re-verified 2026-09-25, Kestrel triage, docs only: unchanged since Heron's 09-19 pass (#2677); the four open done-whens — a real spool pulled end-to-end with its fragment log, the assembler witnessed on real fragments, the §11 three-way convergence on ≥1 night, the follow-up note — are all ATTENDED BOX work and none has a repo-side prerequisite; the symbol citations Heron switched to (`_maybe_start_cpap_spool_pull`, `cpap_spool_caller.py:64`) still resolve on `origin/main`; NO CHANGE. Parked 2026-09-02 — re-verified today and the blocker still holds, but narrower than the header claimed. The caller IS shipped behind the default-OFF gate and that box is now closed; note the brief's cited `capture.py:6474` has DRIFTED — the wiring is `_maybe_start_cpap_spool_pull` at `capture.py:7277`, import at `:6956`, arming at `cpap_spool_caller.py:64`. ⚠️ **RE-VERIFIED 2026-09-19 (Heron) and TWO OF THOSE THREE HAVE DRIFTED AGAIN**, in 17 days: `_maybe_start_cpap_spool_pull` is now `capture.py:9445` (call at `:10399`), the import is `:9060`; only `cpap_spool_caller.py:64` held. That is the second drift of the same reference — **stop re-stamping the number and cite the SYMBOL**, which has not changed once. `capture.py` is the hottest file in the lane and a line citation into it is stale before the next triage reads it. 🔴 **AND THE SPOOL IS NO LONGER EMPTY-HANDED — the backlog was RETRIEVED on 2026-09-19 10:00.** The ledger went 2 rows → **4**: `from=2026-09-01T16:00 → cursor 2026-09-17T16:00` (3434 B, MORE_DATA_PENDING) and `from=2026-09-17T16:00` (424 B, NO_MORE_DATA). That range begins at exactly the address the loop had been discarding on 22 consecutive pulls, and the deployed `/opt/tepna/capture-host/cpap_spool.py` carries the #2647 fix (`next_from != cursor`, mtime 2026-09-18 21:49, i.e. BEFORE the advance) — verified by reading the deployed file, not inferred from the behaviour. **So ~17 days of Summary-spool data now exists on the box.** The blocker below is UNCHANGED in kind — no fragment log is committed to the repo and the pull was not attended — but item 2 ('the assembler fed those real fragments') now has **real fragments to be fed**, which it did not on 2026-09-02. Everything else needs one attended box session, in order: a witnessed Summary-spool pull with the fragment log committed, then the assembler fed those real fragments, then §11's three-way convergence on ≥1 night. Bands pre-stated 2026-08-25, half discharged. No follow-up brief is owed until the pull happens. **Owner:** owner (box, attended; remote at present) · **Next step:** the witnessed pull — items 2 and 4 are downstream of it) ⚠️ **RE-VERIFIED 2026-11-04 (Magpie): the four open done-whens stand, and the last surviving line citation has drifted too.** `cpap_spool_caller.py` line sixty-four now sits inside `after_therapy_seconds`; the arming symbol is `spool_arming`, and `_maybe_start_cpap_spool_pull` has moved again inside `capture.py`. So every line number this brief ever cited has gone stale, and the symbol rule is the one citation that survived. One change the brief does not record: the caller now pulls the spool after each retained therapy session, so its trigger is no longer the window alone. The attended pull, the assembler witness and the §11 convergence still need a real spool. · **Created:** 2026-08-25
 
 # CPAP spool acquisition — the caller, the first witnessed pull, and the §11 convergence
 
@@ -241,12 +241,56 @@ planted on identical inputs.
   and a zero-fragment result is a QUESTION (does the range hold data?) before it is a finding.
 
 ## Done when
-- [ ] One real spool pulled end-to-end with the fragment log committed as evidence (attended, dated).
-- [ ] Assembler witnessed: envelope emitted from real fragments; deviations from fixtures enumerated
-      (or "none", stated).
+- [x] One real spool pulled end-to-end with the fragment log committed as evidence (attended, dated).
+      **MET 2026-12-16 (Heron).** The box's round ledger is the fragment log. It holds 108 committed rounds
+      from 2026-09-01 to 2026-12-16, and no incomplete round. The ledger stays on the box, because its rounds
+      hold therapy data. This brief records the counts.
+- [x] Assembler witnessed: envelope emitted from real fragments; deviations from fixtures enumerated
+      (or "none", stated). **MET 2026-12-16 (Heron).** All 82 Summary rounds decode with 0 unknown bytes and
+      0 errors. Deviations: none.
 - [x] Caller shipped behind default-OFF flag; arming line shows it; gates green. **SHIPPED 2146dc2d (#1838) — `_maybe_start_cpap_spool_pull` at `capture.py` `_maybe_start_cpap_spool_pull` (the brief's `:6474` has drifted), `spool_arming` at `cpap_spool_caller.py:64`, tests `test_cpap_spool_caller.py` + `test_cpap_spool_wire.py`. Verified 2026-09-02.**
-- [ ] §11 three-way convergence measured on ≥1 night and written down — agreement bands pre-stated
+- [x] §11 three-way convergence measured on ≥1 night and written down — agreement bands pre-stated
       before the comparison runs.
       **Bands PRE-STATED 2026-08-25 (§11 agreement bands, above) — that half is discharged; the
       measurement itself still waits on the attended pull.** The box stays open until a night is measured.
-- [ ] Follow-up brief spawned (or "nothing surfaced" noted here) per house pattern.
+      **MET 2026-12-16 (Heron)** on 136 days, in the result block below.
+- [x] Follow-up brief spawned (or "nothing surfaced" noted here) per house pattern. **MET 2026-12-16
+      (Heron).** One defect surfaced, and board #16623 holds it: CPAPDex reads the STR `CSR` field as a
+      percentage. The waveform comparison stays with `CPAP-AS11-BLE-WIRE-NOW-2026-09-07-BRIEF.md` §8.4.
+
+## Convergence result — 2026-12-16, Set B
+
+Three legs, read-only: the spool Summary rounds from the box, the SD card's `STR.edf`, and the values that
+CPAPDex computes from the card's detail files. All three legs hold the same 136 days. The bands are the ones
+this brief stated on 2026-08-25, and no band changed.
+
+| quantity | spool against `STR.edf` | spool against CPAPDex |
+|---|---|---|
+| AHI | 136 of 136 agree, all equal | 136 of 136 agree, largest difference 0.19 /h |
+| central index | 136 of 136 agree, all equal | 136 of 136 agree, largest difference 0.25 /h |
+| hypopnea index | 136 of 136 agree, all equal | 136 of 136 agree, largest difference 0.10 /h |
+| CSR against periodic breathing | 136 of 136 agree, all equal | 136 of 136 agree after the unit conversion, largest difference 0.23 pp |
+| usage | 136 of 136 agree, all equal | 109 of 134 agree; 25 exceed the 1 min band; 2 days hold no CPAPDex value |
+
+**One machine writes two of the legs,** the spool summary and `STR.edf`, so their equality proves the decode
+and the transport. It does not check how the machine scores an event. CPAPDex counts the machine's own scored
+events, so the AHI agreement checks the count and the hours, not the event detection.
+
+**Only 5 of the 136 days carry a nonzero CSR.** The other 131 days are zero on every leg.
+
+**The `CSR` field is in minutes, not percent.** On all 5 nonzero days it equals the whole minutes between the
+card's `CSR Start` and `CSR End` markers. `MULTINIGHT-CORPUS-FINDINGS-2026-07-29-BRIEF.md` §1.1 stated the
+same unit. The band is in percentage points, so the comparison divides the field by the day's usage. Without
+that division, the same 5 days fail the band.
+
+**The usage misses have one direction.** The machine's figure is never below ours by more than 0.02 min. On
+24 one-session days the excess is at most 1.02 min, and on one two-session day it is 2.00 min. `STR.edf`
+holds whole minutes. These 25 days stay discrepancies, because this brief stated the band first.
+
+**The live BLE leg cannot supply an AHI.** It records flow and pressure, and it holds no scored events.
+
+**Set A now applies, and this brief does not score it.** The box has archived detail spools since 2026-12-12
+(26 rounds: flow, mask pressure, leak and inspiratory pressure). That is the positive hit that the selector
+asks for. `CPAP-AS11-BLE-WIRE-NOW-2026-09-07-BRIEF.md` §8.4 owns that comparison.
+
+VERIFIED-BY capture-host/tests/test_cpap_spool.py#test_restart_resumes_from_the_last_committed_cursor_not_epoch

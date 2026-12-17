@@ -1,5 +1,5 @@
 <!-- Copyright 2026 Michal Planicka · SPDX-License-Identifier: Apache-2.0 -->
-**Status:** IN-PROGRESS (**re-opened 2026-09-25, Magpie triage — the DONE stamp did not hold.** Done-when item: *“`cpap_ble_pull.py` delivered as an operator probe”*. `capture-host/cpap_ble_pull.py` is absent from `origin/main`, and `git log --all --diff-filter=A` finds it was **never committed on any branch** — so the item was not delivered-then-removed, it was never delivered. Unlike the other DONE briefs re-checked in the same pass, no clause of this header ever re-scoped or ruled out the item, so CLAUDE.md §📌c's “never stamp DONE on unverified work” applies with nothing to set against it. **The rest of the brief stands**: `as11_link.py` and `as11_pull.py` are on main and their boxes are ticked; only the operator-probe item is outstanding. **Next step:** deliver the probe, or re-scope the item in place with a dated clause and flip back. Found by the cloud DONE-brief re-verification, `audits/DONE-BRIEFS-REVERIFY-2026-09-25.md`) — 2026-08-25 — 2026-08-21 · ⚠️ **API-LANE TRIAGE 2026-11-04 — RE-VERIFIED BY MAGPIE, NOT TAKEN ON ITS WORD.** The managed-agent lane read this brief at `4ca6b91cc` and reported eight acceptance items: four met, two open, two blocked. I re-ran the cited check behind every MET item in my own tree and **every one reproduces** (four capture-host pytest selections). An empty `-k` or `--group=` filter exits 0. So I read the collected count and the plan line, never the exit code, and none of them collected nothing. **The OPEN and BLOCKED verdicts stay the lane's self-report, unverified here.** The remainder the lane reports is four items, which its own batch file lists. · ⚠️ **EXECUTION 2026-12-11 (Heron):** the fake-AS11 box ticks — its fifth clause holds, and three tests pin a frame the cipher cannot decrypt. The unit also refused an impossible length prefix in `as11_cipher.unseal`, which clamped the slice before. The operator-probe item stays open. · **Created:** 2026-08-21 · **Follows:** `RESMED-AS11-PROTOCOL-REFERENCE-2026-08-21-BRIEF.md`
+**Status:** DONE — 2026-12-16 (**RE-SCOPED AND CLOSED 2026-12-16 (Heron, tree + box read-only): the operator-probe item is met by two tools that ship, not by a file named `cpap_ble_pull.py`. The clause under that item holds the evidence.**) · Previously: IN-PROGRESS (**re-opened 2026-09-25, Magpie triage — the DONE stamp did not hold.** Done-when item: *“`cpap_ble_pull.py` delivered as an operator probe”*. `capture-host/cpap_ble_pull.py` is absent from `origin/main`, and `git log --all --diff-filter=A` finds it was **never committed on any branch** — so the item was not delivered-then-removed, it was never delivered. Unlike the other DONE briefs re-checked in the same pass, no clause of this header ever re-scoped or ruled out the item, so CLAUDE.md §📌c's “never stamp DONE on unverified work” applies with nothing to set against it. **The rest of the brief stands**: `as11_link.py` and `as11_pull.py` are on main and their boxes are ticked; only the operator-probe item is outstanding. **Next step:** deliver the probe, or re-scope the item in place with a dated clause and flip back. Found by the cloud DONE-brief re-verification, `audits/DONE-BRIEFS-REVERIFY-2026-09-25.md`) — 2026-08-25 — 2026-08-21 · ⚠️ **API-LANE TRIAGE 2026-11-04 — RE-VERIFIED BY MAGPIE, NOT TAKEN ON ITS WORD.** The managed-agent lane read this brief at `4ca6b91cc` and reported eight acceptance items: four met, two open, two blocked. I re-ran the cited check behind every MET item in my own tree and **every one reproduces** (four capture-host pytest selections). An empty `-k` or `--group=` filter exits 0. So I read the collected count and the plan line, never the exit code, and none of them collected nothing. **The OPEN and BLOCKED verdicts stay the lane's self-report, unverified here.** The remainder the lane reports is four items, which its own batch file lists. · ⚠️ **EXECUTION 2026-12-11 (Heron):** the fake-AS11 box ticks — its fifth clause holds, and three tests pin a frame the cipher cannot decrypt. The unit also refused an impossible length prefix in `as11_cipher.unseal`, which clamped the slice before. The operator-probe item stays open. · **Created:** 2026-08-21 · **Follows:** `RESMED-AS11-PROTOCOL-REFERENCE-2026-08-21-BRIEF.md`
 
 # CPAP capture over BLE — pull therapy data onto the box's stratum-1 clock
 
@@ -85,8 +85,18 @@ PullSpoolFragments, SubscribeEvent). No state/therapy-changing method (`Set`, `S
       ✅ **met, re-read 2026-12-04 (Crane, BS-1)** — `test_as11_link.py::test_srp_client_and_device_agree_on_key_and_proofs`
       and `test_as11_pair.py::test_pair_agrees_with_the_device_on_k_and_stores_its_client_id` hold it, and
       `test_a_device_that_fakes_m2_is_refused_even_though_it_accepted_m1` pins the M2 check.
-- [ ] **THE UNMET ITEM — this brief is IN-PROGRESS because of this box (2026-09-25).** `cpap_ble_pull.py` delivered as an operator probe; the operator's live run against the CPAP prints
+- [x] **THE ITEM THAT HELD THIS BRIEF OPEN (2026-09-25 to 2026-12-16).** `cpap_ble_pull.py` delivered as an operator probe; the operator's live run against the CPAP prints
       the stratum-1 timeline + measured `clock_drift`.
+      ✅ **re-scoped and met 2026-12-16 (Heron).** The Architecture section calls this file an uncommitted probe, so
+      no commit can hold it. The item asked for two results, and shipped code gives both:
+      - **The live pull.** The capture daemon pulls the stored spool each day (`cpap_spool.py`, `cpap_spool_caller.py`).
+        On the box, `cpap_spool_ledger.jsonl` holds 108 committed rounds from 2026-09-01 to 2026-12-16. Of these,
+        82 are Summary rounds. Each row carries the box time in `ts`.
+      - **The measured clock.** `probe_as11_clock.py` is the operator probe for the device clock, and the session
+        detector of the daemon writes the same anchors. `AS11CLOCK.csv` holds 178,744 anchors from 2026-08-25 to
+        2026-12-17 UTC. The first offset is -1276.2 s and the last is -1313.9 s, so the device runs ahead of the box.
+
+      A file named `cpap_ble_pull.py` would repeat both tools. Nobody needs to write it.
 
 ## Follow-ups (not this increment)
 
@@ -142,3 +152,6 @@ rather than edited in place (multi-line boxes):
   (the 2026-08-22 button-started stream onward).
 The remaining AS11 acquisition work continued under the CPAP-ACQ P-briefs and the auto-session
 detector programme — this brief's own scope is complete.
+
+VERIFIED-BY capture-host/tests/test_as11_pull.py#test_round_single_fragment_no_more
+VERIFIED-BY capture-host/tests/test_as11_link.py#test_srp_client_and_device_agree_on_key_and_proofs
