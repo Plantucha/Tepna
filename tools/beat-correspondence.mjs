@@ -46,6 +46,7 @@ import vm from 'node:vm';
 import { createRequire } from 'node:module';
 import { dissentStampLine, dissentStampOf, refpickOf, refpickStampLine, signsOf } from './consensus-dissent-core.mjs';
 import { gitShort } from './verdict-emit.mjs';
+import { exitFor } from './verdict-exit.mjs';
 import { isCliEntry, positionalArgs, refuseUnknownArgvOrExit } from './argv-guard.mjs';
 import { populationVerdict, snapshotEntries } from './corpus-scope-core.mjs';
 import { readRunsSidecar, readSeamsSidecar, validityLine } from './trio-fold-validity.mjs';
@@ -455,9 +456,10 @@ function selftest() {
   );
   say(!(noBand.criterion.unit === 'fraction' && noBand.criterion.direction === 'gte' && noBand.criterion.threshold === 0), 'PLANT · …so no indel rate satisfies the criterion by being non-negative');
   say(gateVerdict({ ...vb, indelRate: 0.0001 }).status === 'UNKNOWN', 'PLANT · a near-perfect 0.01 % rate is ALSO UNKNOWN — a good number cannot supply its own bar');
-  const given = gateVerdict({ ...vb, band: { maxIndelRate: 0.05, source: 'test-only, not a norm' } });
+  const READ = { ECG: 'read', PPG: 'read' };
+  const given = gateVerdict({ ...vb, seams: READ, band: { maxIndelRate: 0.05, source: 'test-only, not a norm' } });
   say(given.status === 'PASS', `CONTROL · given a sourced band, 2.1 % ≤ 5 % ⇒ PASS (got ${given.status})`);
-  const over = gateVerdict({ ...vb, indelRate: 0.09, band: { maxIndelRate: 0.05, source: 'test-only, not a norm' } });
+  const over = gateVerdict({ ...vb, seams: READ, indelRate: 0.09, band: { maxIndelRate: 0.05, source: 'test-only, not a norm' } });
   say(over.status === 'FAIL' && /exceeds the cited band/.test(over.reason || ''), 'CONTROL · and 9 % > 5 % ⇒ FAIL, naming the band it exceeded');
   say(gateVerdict({ ...vb, band: { maxIndelRate: 0.05 } }).status === 'UNKNOWN', 'CONTROL · a band without a SOURCE does not count as cited');
   /* A REFUSAL IS NOT A GOOD RESULT — the distinction the exit codes could not carry. */
@@ -494,8 +496,40 @@ function selftest() {
   );
   const sbClean = seamBlock({ seamsSidecar: {}, recordedSeams: [] }, 'x');
   say(sbClean.sidecar === 'read' && sbClean.nSeams === 0 && sbClean.tMs.length === 0, 'CONTROL · a sidecar that examined and recorded no seam is a measured zero, not an absence');
+  /* ── Shrike 873 ──────────────────────────────────────────────────────────────────────────────── */
+  const cited = { maxIndelRate: 0.05, source: 'test-only, not a norm' };
+  const seamAbsent = gateVerdict({ ...vb, seams: { ECG: 'read', PPG: 'absent' }, band: cited });
+  say(seamAbsent.status === 'UNKNOWN' && /seams UNKNOWN for PPG/.test(seamAbsent.reason || ''), `S2 · an ABSENT PPG seam sidecar holds a cited-band PASS at UNKNOWN (got ${seamAbsent.status})`);
+  const seamFail = gateVerdict({ ...vb, indelRate: 0.09, seams: { ECG: 'empty', PPG: 'read' }, band: cited });
+  say(seamFail.status === 'UNKNOWN' && /seams UNKNOWN for ECG/.test(seamFail.reason || ''), `S2 · …and a FAIL over an unexamined ECG clock too (got ${seamFail.status})`);
+  say(gateVerdict({ ...vb, band: cited }).status === 'UNKNOWN', 'S2 · a caller that names no seam state names no stream read');
+  say(/seams UNKNOWN for ECG and PPG/.test(noBand.reason || ''), 'S2 · …and the no-band reason names both unexamined streams');
+  const withMg = gateVerdict({ ...vb, seams: READ, anchorMargin: 0.21, planeMargin: 0.04, pair: { ecg: 'a_ECG.txt', ppg: 'b_PPG.txt', ecgEligible: 4, ppgEligible: 3 } });
   say(
-    [noBand, given, over, ref, noPair].every((v) => Verdict.validate(v).ok),
+    withMg.result.anchorMargin === 0.21 && withMg.result.planeMargin === 0.04 && withMg.result.pair?.ecgEligible === 4 && withMg.result.seams.PPG === 'read',
+    `S1 F1 · both margins, the seam states and the pair ride the object (got ${JSON.stringify(withMg.result)})`
+  );
+  const noM = gateVerdict({ ...vb, seams: READ, planeMargin: Infinity });
+  say(noM.result.anchorMargin === null && noM.result.planeMargin === null && noM.result.pair === null, 'S1 · an absent or infinite margin reads null, never a number');
+  say(anchorRefusal({ ok: true, margin: 0 }) !== null && /anchor-ambiguous/.test(anchorRefusal({ ok: true, margin: 0 })), 'S1 · a TIED anchor refuses under its own name');
+  say(anchorRefusal({ ok: true, margin: 0.2 }) === null, 'S1 CONTROL · an anchor with a margin does not refuse');
+  say(/^anchor: too-few/.test(anchorRefusal({ ok: false, reason: 'too-few-intervals' }) || ''), 'S3 · an anchor refusal keeps the reason nccAnchor gave');
+  const pl = (d) => ({ r: d == null ? { ok: false } : { ok: true, distance: d } });
+  const tie = pickPlane([pl(100), pl(100), pl(140)]);
+  say(tie.refusal !== null && /plane-ambiguous/.test(tie.refusal) && tie.margin === 0, `S1 · two planes at one VP distance refuse (got ${JSON.stringify(tie.refusal)})`);
+  const won = pickPlane([pl(140), pl(100), pl(null)]);
+  say(
+    won.refusal === null && won.best.r.distance === 100 && Math.abs(won.margin - 0.4) < 1e-12 && won.scored === 2,
+    'S1 CONTROL · a plane with a margin wins, and the margin is the ratio over the next'
+  );
+  const lone = pickPlane([pl(null), pl(90), pl(null)]);
+  say(lone.refusal === null && lone.margin === null, 'S1 · one scored plane gives no margin, so the margin reads null');
+  say(/all-planes-refused/.test(pickPlane([pl(null), pl(null)]).refusal || ''), 'S3 · no scored plane is a named refusal');
+  const src = readFileSync(fileURLToPath(import.meta.url), 'utf8');
+  say(/\n {2}if \(anRef\) refuse\(anRef\);/.test(src) && /\n {2}if \(pick\.refusal\) refuse\(pick\.refusal/.test(src), 'S3 · the anchor and the plane refusals go through the object emitter');
+  say(/\n {2}console\.log\('VERDICT ' \+ JSON\.stringify\(v\)\);\n {2}process\.exit\(exitFor\(v\.status/.test(src), 'S3 · the measurement path prints its object and exits with its code');
+  say(
+    [noBand, given, over, ref, noPair, seamAbsent, withMg].every((v) => Verdict.validate(v).ok),
     'every emitted object validates under verdict.js'
   );
   console.log(fails ? `\n${fails} of ${passes + fails} FAILED` : `\nall ${passes} selftests passed`);
@@ -792,12 +826,21 @@ export { loadDsps, ecgRpeakTimes, ppgFootTimes };
    an unidentifiable anchor or an all-planes-refused sweep is UNKNOWN (it ran and could not decide — an
    instrument failure, per the contract's own wording), and an absent ECG/PPG pair is NOT_RUN.
    Pure and exported so the plants drive it without a night. */
-export function gateVerdict({ nA, nB, indelRate, meanAbsDtMs, maxAbsDtMs, residualBarMs, matched, refusal, commit, at, band }) {
+export function gateVerdict({ nA, nB, indelRate, meanAbsDtMs, maxAbsDtMs, residualBarMs, matched, refusal, commit, at, band, seams, anchorMargin, planeMargin, pair }) {
   const producedBy = { tool: 'tools/beat-correspondence.mjs', commit: commit == null ? null : commit };
   if (commit == null) producedBy.commitReason = 'not run inside a git checkout';
   const decided = band && typeof band.maxIndelRate === 'number' && typeof band.source === 'string';
   const pairs = (nA || 0) + (nB || 0);
-  const status = refusal === 'no-pair' ? 'NOT_RUN' : refusal ? 'UNKNOWN' : !decided ? 'UNKNOWN' : indelRate <= band.maxIndelRate ? 'PASS' : 'FAIL';
+  /* ∅ A SEAM TEST THAT EXAMINED NOTHING IS NOT A CLEAN CLOCK (Shrike 873 S2). `seamBlock` gives
+     `tMs: null` for an absent, empty or unplaced sidecar, and the gate in `main` reads that as no
+     seams. So a stream whose seam state is not `read` holds the status at UNKNOWN, and the reason
+     names it. A caller that names no seam state at all names no stream read, which is the same
+     absence. */
+  const seamStates = seams && typeof seams === 'object' ? seams : null;
+  const seamsUnknown = seamStates ? Object.keys(seamStates).filter((k) => seamStates[k] !== 'read') : ['ECG', 'PPG'];
+  const seamNote = seamsUnknown.length ? `seams UNKNOWN for ${seamsUnknown.join(' and ')}: the seam test examined nothing on that stream, so no rate over it can pass or fail` : null;
+  const status = refusal === 'no-pair' ? 'NOT_RUN' : refusal ? 'UNKNOWN' : !decided ? 'UNKNOWN' : seamNote ? 'UNKNOWN' : indelRate <= band.maxIndelRate ? 'PASS' : 'FAIL';
+  const finiteOrNull = (x) => (Number.isFinite(x) ? x : null);
   const inert = status === 'NOT_RUN';
   const v = Verdict.make({
     gate: 'beat-correspondence',
@@ -831,7 +874,15 @@ export function gateVerdict({ nA, nB, indelRate, meanAbsDtMs, maxAbsDtMs, residu
             meanAbsDtMs: meanAbsDtMs,
             maxAbsDtMs: Number.isFinite(maxAbsDtMs) ? maxAbsDtMs : null,
             residualBarMs: Number.isFinite(residualBarMs) ? residualBarMs : null,
-            matched: Number.isFinite(matched) ? matched : null
+            matched: Number.isFinite(matched) ? matched : null,
+            /* Shrike 873 S1 and F1: the two identifiability margins and the pair the run read travel
+               with the rate, so a reader of the object alone sees how near the anchor and the plane
+               came to a tie, and which files of how many backed the number. `planeMargin` is null
+               when fewer than two planes scored, because no second plane gives no margin. */
+            seams: seamStates,
+            anchorMargin: finiteOrNull(anchorMargin),
+            planeMargin: finiteOrNull(planeMargin),
+            pair: pair && typeof pair === 'object' ? pair : null
           },
     evidence: ['tools/beat-correspondence.mjs'],
     reason:
@@ -840,10 +891,13 @@ export function gateVerdict({ nA, nB, indelRate, meanAbsDtMs, maxAbsDtMs, residu
         : refusal
           ? 'the audit REFUSED and did not produce a correspondence: ' + refusal + '. A refusal is not a low indel rate; it is the absence of an alignment to score.'
           : !decided
-            ? 'no pre-stated criterion — no brief states what indel rate this audit passes at (dead-ends §2.7 names the measurement as outstanding, not its bar), and no indel-rate regime boundary has been shown, so a band here would be fitted to the corpus numbers already on record.'
-            : status === 'FAIL'
-              ? 'indel rate ' + (100 * indelRate).toFixed(2) + ' % exceeds the cited band of ' + (100 * band.maxIndelRate).toFixed(2) + ' % (' + band.source + ')'
-              : null,
+            ? 'no pre-stated criterion — no brief states what indel rate this audit passes at (dead-ends §2.7 names the measurement as outstanding, not its bar), and no indel-rate regime boundary has been shown, so a band here would be fitted to the corpus numbers already on record.' +
+              (seamNote ? ' Also ' + seamNote + '.' : '')
+            : seamNote
+              ? seamNote
+              : status === 'FAIL'
+                ? 'indel rate ' + (100 * indelRate).toFixed(2) + ' % exceeds the cited band of ' + (100 * band.maxIndelRate).toFixed(2) + ' % (' + band.source + ')'
+                : null,
     producedBy,
     at: (at || new Date().toISOString()).replace(/\.\d{3}Z$/, 'Z')
   });
@@ -853,6 +907,25 @@ export function gateVerdict({ nA, nB, indelRate, meanAbsDtMs, maxAbsDtMs, residu
 }
 
 const Verdict = createRequire(import.meta.url)('../verdict.js');
+
+/* Shrike 873 S1: THE MARGINS DECIDE WHERE THEY CAN, AND PUBLISH WHERE THEY CANNOT. No brief states
+   what margin is enough, and a bar taken from the two nights at :113-118 would be fitted to them.
+   One case needs no bar: a TIE. Two candidates at one score give no winner, so the run refuses under
+   its own name. Every other margin rides the verdict object. PURE. */
+export function anchorRefusal(an) {
+  if (!an || !an.ok) return 'anchor: ' + ((an && an.reason) || 'no anchor');
+  if (!(an.margin > 0)) return 'anchor-ambiguous: the best and the second NCC peak tie, so no lag wins';
+  return null;
+}
+
+export function pickPlane(planes) {
+  const okP = planes.filter((p) => p.r.ok).sort((a, b) => a.r.distance - b.r.distance);
+  if (!okP.length) return { refusal: 'all-planes-refused: no mod-RR plane produced an alignment', best: null, margin: null, scored: 0 };
+  const best = okP[0];
+  const margin = okP.length > 1 ? (okP[1].r.distance - best.r.distance) / best.r.distance : null;
+  if (margin === 0) return { refusal: 'plane-ambiguous: two mod-RR planes tie at one VP distance, so no plane wins', best: null, margin, scored: okP.length };
+  return { refusal: null, best, margin, scored: okP.length };
+}
 
 async function main() {
   const args = process.argv.slice(2);
@@ -978,15 +1051,26 @@ async function main() {
             meanAbsDtMs: null,
             matched: null,
             refusal: 'clock-seam: ' + seamsInside.length + ' recorded seam(s) inside the stretch both trains cover',
-            commit: gitShort()
+            commit: gitShort(),
+            seams: { ECG: eRead.seams.sidecar, PPG: pRead.seams.sidecar },
+            pair: { ecg: ecgF[0], ppg: ppgF[0], ecgEligible: ecgF.length, ppgEligible: ppgF.length }
           })
         )
     );
     process.exit(1);
   }
+  /* Shrike 873 S3: EVERY PATH PUBLISHES ITS OBJECT. The anchor and the plane refusals exited 1 with
+     no object, although the header at gateVerdict says both become machine-readable. */
+  const seams = { ECG: eRead.seams.sidecar, PPG: pRead.seams.sidecar };
+  const pair = { ecg: ecgF[0], ppg: ppgF[0], ecgEligible: ecgF.length, ppgEligible: ppgF.length };
+  const refuse = (refusal, extra = {}) => {
+    console.log('VERDICT ' + JSON.stringify(gateVerdict({ nA: tA.length, nB: tB.length, indelRate: null, meanAbsDtMs: null, matched: null, refusal, commit: gitShort(), seams, pair, ...extra })));
+    process.exit(1);
+  };
   const an = nccAnchor(rrA, rrB, 400);
   console.log(`anchor: ${an.ok ? `lag ${an.lag} beats, ncc ${an.ncc.toFixed(4)}, margin ${an.margin.toFixed(4)}` : 'REFUSED — ' + an.reason}`);
-  if (!an.ok) process.exit(1);
+  const anRef = anchorRefusal(an);
+  if (anRef) refuse(anRef);
 
   /* THE MOD-RR PLANE IS AN INTEGER AMBIGUITY, RESOLVED THE §4 WAY — sweep the candidates, score each,
      and the margin between best and second-best is the ratio test. On a phone capture there is no
@@ -1009,15 +1093,15 @@ async function main() {
         (r.ok ? `VP ${r.distance.toFixed(0).padStart(7)}  indels ${r.deletionsA + r.insertionsB}  mean|Δt| ${r.meanAbsDtMs.toFixed(0)} ms` : `REFUSED ${r.reason}`)
     );
   }
-  const okP = planes.filter((p) => p.r.ok).sort((a, b) => a.r.distance - b.r.distance);
-  if (!okP.length) {
+  const pick = pickPlane(planes);
+  if (pick.scored === 0) {
     const p0 = planes[2].r;
     console.log(`ALL PLANES REFUSED` + (p0.kMin != null ? `  [k ${p0.kMin}..${p0.kMax} of 0..${2 * p0.band}, first contact i=${p0.firstContactI}]` : ''));
-    process.exit(1);
   }
-  const bestP = okP[0],
-    marginP = okP.length > 1 ? (okP[1].r.distance - bestP.r.distance) / bestP.r.distance : Infinity;
-  console.log(`plane picked: k=${bestP.k} (margin over next: ${(100 * marginP).toFixed(1)} %${okP.length < 2 ? ', others refused' : ''})`);
+  if (pick.refusal) refuse(pick.refusal, { anchorMargin: an.margin, planeMargin: pick.margin });
+  const bestP = pick.best,
+    marginP = pick.margin;
+  console.log(`plane picked: k=${bestP.k} (margin over next: ${marginP == null ? 'none, others refused' : `${(100 * marginP).toFixed(1)} %`})`);
   const r = bestP.r;
   console.log(`beats  ECG ${r.nA}  PPG ${r.nB}   offset ${r.offsetMs.toFixed(1)} ms`);
   console.log(`matched ${r.matched}   deletions(ECG-only) ${r.deletionsA}   insertions(PPG-only) ${r.insertionsB}   indel rate ${(100 * r.indelRate).toFixed(2)} %`);
@@ -1027,6 +1111,25 @@ async function main() {
   );
   const validity = validityLine(VALIDITY);
   if (validity) console.log('  ' + validity);
+  /* Shrike 873 S3: the measurement path publishes its object too. No cited band exists, so the
+     status is UNKNOWN by the header's own rule, and that is this tool's expected measurement state:
+     it exits 0 on it. A refusal above exits 1, and a FAIL under a cited band exits 1. */
+  const v = gateVerdict({
+    nA: r.nA,
+    nB: r.nB,
+    indelRate: r.indelRate,
+    meanAbsDtMs: r.meanAbsDtMs,
+    maxAbsDtMs: r.maxAbsDtMs,
+    residualBarMs: r.residualBarMs,
+    matched: r.matched,
+    commit: gitShort(),
+    seams,
+    anchorMargin: an.margin,
+    planeMargin: marginP,
+    pair
+  });
+  console.log('VERDICT ' + JSON.stringify(v));
+  process.exit(exitFor(v.status, { tolerate: ['UNKNOWN'] }));
 }
 
 if (isCliEntry(import.meta.url)) main();
