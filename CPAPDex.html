@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="33b914e84055" data-compute-hash="71b519bb5f26">
+<html lang="en" data-manifest-hash="12991f48da75" data-compute-hash="c4fd2fe43d64">
 <head>
 <!--
   CPAPDex.src.html — Tepna
@@ -10,7 +10,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'self' (NOT 'none') — this bundle fetches committed LOCAL sample files; 'self' still blocks every REMOTE origin. object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-1oFXc4CnyktBZSgHWScsdYmoQh7Ri/3MfIlpmOgZ1RU=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-4sn4Sqq6q0OCwTNDDeHkwCXHqiOcvaV/8WwxOI4V5Kw=' 'sha256-7YBscvnGG8W0ETJ+V4AOFMGVjFNRZ9DXMuofcMHJtCA=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-AvMOJ1Lm+SgHTukyXiiAcEVElHrwctovBcETglIBL8M=' 'sha256-B4+TSPtldCcuKazr3rG84DwnG8eLYrgt476Lzo/CWnQ=' 'sha256-CzaNY3kJcsEp9L5Oyf9nSUuYUTanFFeGmni18cAjago=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-eXotCo/mx8zeJj3Vtf19Fx0PDu7pZNvsRoPlwIOSwrE=' 'sha256-oj9z5dApDIpbuAfdLjO/RXRtWID2WRvcqSyJQK3BAfY=' 'sha256-siuGyTbzmwoBV3OA0SQ5qDCENPq6Bk+LHHvG4MxauiA=' 'sha256-vF+vpMQoNRQWcdgXhwbznCHKF3UqXw+Oqe5Ptn3xYb4=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ=' 'sha256-xWtH+R9zOxfSqvfje/mKa5BtzX1/JFX/VWReZ7wBBK8=' 'sha256-z9OjHF6Ppt7iIsMfxZSWc3WdPQ1vU4HezDbd1ODkkSM=' 'sha256-zGD7SHBsVAGYOoHDxO2iJzJl0MYyL563tI8rOB8gV4Y='; connect-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-3ctYhKMIdQDWuU4o/liPkkPFWLEywPsbLcCAbO9GzhU=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-4sn4Sqq6q0OCwTNDDeHkwCXHqiOcvaV/8WwxOI4V5Kw=' 'sha256-6gQdbdG1kWUf7bsaXJzY3BL/NE+3xZ8HC9GbS3pe/rQ=' 'sha256-7YBscvnGG8W0ETJ+V4AOFMGVjFNRZ9DXMuofcMHJtCA=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-AvMOJ1Lm+SgHTukyXiiAcEVElHrwctovBcETglIBL8M=' 'sha256-B4+TSPtldCcuKazr3rG84DwnG8eLYrgt476Lzo/CWnQ=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-OBOS+GD86Xma2Wp8x8NRnGJ6YaAuNgqQh/JqVayj9m0=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-eXotCo/mx8zeJj3Vtf19Fx0PDu7pZNvsRoPlwIOSwrE=' 'sha256-oj9z5dApDIpbuAfdLjO/RXRtWID2WRvcqSyJQK3BAfY=' 'sha256-siuGyTbzmwoBV3OA0SQ5qDCENPq6Bk+LHHvG4MxauiA=' 'sha256-vF+vpMQoNRQWcdgXhwbznCHKF3UqXw+Oqe5Ptn3xYb4=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ=' 'sha256-xWtH+R9zOxfSqvfje/mKa5BtzX1/JFX/VWReZ7wBBK8=' 'sha256-z9OjHF6Ppt7iIsMfxZSWc3WdPQ1vU4HezDbd1ODkkSM='; connect-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>CPAPDex — PAP Therapy Analyzer · v3.11.1</title>
@@ -6268,7 +6268,15 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
       goodDirection: 'down',
       depth: 'advanced',
       evidence: 'measured',
-      cite: 'Cheyne-Stokes respiration fraction scored by the device (STR.edf CSR) — a cross-check on CPAPDex’s own CSR'
+      cite: 'Cheyne-Stokes respiration scored by the device, as a share of therapy time (STR.edf CSR minutes / Duration minutes) — a cross-check on CPAPDex’s own CSR'
+    },
+    deviceCsrMin: {
+      label: 'Device CSR Time',
+      unit: 'min',
+      goodDirection: 'down',
+      depth: 'advanced',
+      evidence: 'measured',
+      cite: 'Minutes of Cheyne-Stokes respiration scored by the device for the day (STR.edf CSR, as written)'
     },
     csrPbDelta: {
       label: 'CSR↔PB Cross-Check',
@@ -11150,7 +11158,8 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
       offSpr = offSig ? offSig._spr || 1 : 1;
     var modeSig = _strSig(edf, 'Mode'),
       rinSig = _strSig(edf, 'RIN'),
-      csrSig = _strSig(edf, 'CSR');
+      csrSig = _strSig(edf, 'CSR'),
+      durSig = _strSig(edf, 'Duration');
     // prescription signals — label → output key (present-or-null, never fabricated)
     var RX = {
       eprEnable: 'S.EPR.EPREnable',
@@ -11187,7 +11196,13 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
       var _mode = modeSig ? _strAt(modeSig, r, 1, 0) : null;
       var modeCode = _mode != null && isFinite(_mode) ? Math.round(_mode) : null;
       var rin = rinSig ? _strAt(rinSig, r, 1, 0) : null;
+      /* `CSR` is MINUTES of the day's therapy (physical range 0–1440, no unit label), never a percent.
+         MULTINIGHT-CORPUS-FINDINGS §1.1 held it against the CSL markers. `Duration` of the SAME record is
+         its denominator. ∅ No positive Duration, or more CSR than therapy ⇒ no percent; the minutes stay. */
       var csr = csrSig ? _strAt(csrSig, r, 1, 0) : null;
+      var csrMin = csr != null && isFinite(csr) && csr >= 0 ? csr : null;
+      var durMin = durSig ? _strAt(durSig, r, 1, 0) : null;
+      var csrPct = csrMin != null && durMin != null && durMin > 0 && csrMin <= durMin ? (csrMin / durMin) * 100 : null;
       var prescription = {};
       for (var key in RX) {
         var s = _strSig(edf, RX[key]);
@@ -11199,7 +11214,8 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
         // known code → label; unknown → null (deviceModeCode is preserved for the caller either way)
         deviceMode: modeCode != null && Object.prototype.hasOwnProperty.call(STR_MODE, modeCode) ? STR_MODE[modeCode] : null,
         deviceRera: rin != null && isFinite(rin) ? +rin.toFixed(2) : null,
-        deviceCsr: csr != null && isFinite(csr) ? +csr.toFixed(2) : null,
+        deviceCsr: csrPct != null ? +csrPct.toFixed(2) : null, // % of therapy time
+        deviceCsrMin: csrMin != null ? +csrMin.toFixed(2) : null, // the minutes the device wrote
         prescription: prescription,
         sessions: sessions
       });
@@ -11537,6 +11553,7 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
       night.deviceReraWitnessed = reraWitness;
       resolveDeviceRera(night, reraWitness);
       night.deviceCsr = rec.deviceCsr;
+      night.deviceCsrMin = rec.deviceCsrMin;
       // item 1 — cross-validate the device's CSR summary against our CSL periodic-breathing %.
       night.deviceCsrCheck = csrPbCrossCheck(night.deviceCsr, night.metrics ? night.metrics.periodicBreathingPct : null);
       night.prescription = rec.prescription;
@@ -13271,7 +13288,11 @@ const { CpapDsp } = __require('cpapdex-dsp.js');
         esc(night.deviceMode || (night.deviceModeCode != null ? 'mode ' + night.deviceModeCode : '—')) +
         (rxBits.length ? ' · ' + esc(rxBits.join(' · ')) : '') +
         (night.deviceRera != null ? ' · ' + evBadge('deviceRera') + 'RERA ' + fnum(night.deviceRera, 1) + '/hr' : '') +
-        (night.deviceCsr != null ? ' · ' + evBadge('deviceCsr') + 'CSR ' + fnum(night.deviceCsr, 1) + '% (device)' : '') +
+        (night.deviceCsr != null
+          ? ' · ' + evBadge('deviceCsr') + 'CSR ' + fnum(night.deviceCsr, 1) + '% (device)'
+          : night.deviceCsrMin != null
+            ? ' · ' + evBadge('deviceCsrMin') + 'CSR ' + fnum(night.deviceCsrMin, 0) + ' min (device)'
+            : '') +
         (night.deviceCsrCheck ? ' · ' + evBadge('csrPbDelta') + _csrCheckLabel(night.deviceCsrCheck) : '') +
         '</div>';
     }
