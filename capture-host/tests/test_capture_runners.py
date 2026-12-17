@@ -4056,6 +4056,74 @@ def test_the_disk_low_alert_adds_no_derived_clause_for_a_TREE_THAT_IS_EMPTY(tmp_
     assert "free space or raise keep_nights" in body, "the actionable advice must survive"
 
 
+def _seal_file(outbox, name="vigil-2026-07-01.tepna"):
+    _os.makedirs(str(outbox), exist_ok=True)
+    with open(str(outbox / name), "wb") as fh:
+        fh.truncate(1024**3 // 4)  # sparse: `st_size` is what the walk reads
+
+
+def _low_disk_body(monkeypatch, tmp_path, alert_recorder, seal_cfg):
+    """One low-disk poll over `tmp_path`, returning the alert's message."""
+    monkeypatch.setattr(
+        capture.diskguard, "disk_report", lambda *_a, **_k: {"low": True, "free_gb": 1.0, "free_pct": 2.0}
+    )
+    rec = alert_recorder()
+    capture._STOP.clear()
+    _stop_after(monkeypatch, 1)
+    cfg = {"storage": {"keep_nights": 0, "min_free_gb": 1e9, "poll_sec": 1}}
+    if seal_cfg is not None:
+        cfg["seal"] = seal_cfg
+    _run(capture.storage_poller(cfg, str(tmp_path), rec))
+    return rec.messages[0]
+
+
+def test_the_storage_report_and_the_low_disk_alert_name_the_SEALS_that_no_window_prunes(
+    tmp_path, monkeypatch, alert_recorder
+):
+    """Retention prunes the nights and leaves their seals. On the box the seals held 22 GB of a 233 GB
+    volume, and no surface said so. The clause gives the number and the path, and offers no prune."""
+    _seal_file(tmp_path / "outbox")
+    body = _low_disk_body(monkeypatch, tmp_path, alert_recorder, {"enabled": True})
+    assert capture.STATUS["storage"]["seals_gb"] == 0.25
+    assert f" 0.25 GB sits in the seal outbox ({tmp_path / 'outbox'}); no retention window prunes it." in body
+
+
+def test_the_seal_size_follows_the_outbox_the_config_names(tmp_path, monkeypatch, alert_recorder):
+    """A box can write its seals elsewhere. The default tree then holds none of them."""
+    _seal_file(tmp_path / "elsewhere")
+    body = _low_disk_body(
+        monkeypatch, tmp_path, alert_recorder, {"enabled": True, "outbox": str(tmp_path / "elsewhere")}
+    )
+    assert capture.STATUS["storage"]["seals_gb"] == 0.25
+    assert f"the seal outbox ({tmp_path / 'elsewhere'})" in body
+
+
+def test_an_unread_seal_outbox_is_said_only_on_a_box_that_seals(tmp_path, monkeypatch, alert_recorder):
+    """∅ An absent outbox reads null, never 0. On a box that seals, that is an unread share and the alert
+    says so. On a box that seals nothing it is no share at all, and a clause would send the operator to a
+    directory that was never made."""
+    body = _low_disk_body(monkeypatch, tmp_path, alert_recorder, {"enabled": True})
+    assert capture.STATUS["storage"]["seals_gb"] is None
+    assert f" The seal outbox ({tmp_path / 'outbox'}) did not read, so its share of the volume is unknown." in body
+    for off in (None, {"enabled": False}):
+        body = _low_disk_body(monkeypatch, tmp_path, alert_recorder, off)
+        assert capture.STATUS["storage"]["seals_gb"] is None
+        assert "seal outbox" not in body
+
+
+def test_an_outbox_that_exists_and_holds_nothing_adds_no_clause(tmp_path, monkeypatch, alert_recorder):
+    _os.makedirs(str(tmp_path / "outbox"))
+    body = _low_disk_body(monkeypatch, tmp_path, alert_recorder, {"enabled": True})
+    assert capture.STATUS["storage"]["seals_gb"] == 0.0
+    assert "seal outbox" not in body
+
+
+def test_seals_left_by_a_box_that_no_longer_seals_still_count(tmp_path, monkeypatch, alert_recorder):
+    _seal_file(tmp_path / "outbox")
+    body = _low_disk_body(monkeypatch, tmp_path, alert_recorder, {"enabled": False})
+    assert "0.25 GB sits in the seal outbox" in body
+
+
 def test_storage_poller_swallows_an_error(tmp_path, monkeypatch):
     monkeypatch.setattr(
         capture.diskguard, "disk_report", lambda *_a, **_k: (_ for _ in ()).throw(RuntimeError("statvfs boom"))

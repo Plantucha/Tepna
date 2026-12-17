@@ -286,6 +286,13 @@ def box_id_of(cfg: dict) -> str:
     return str(bid) if bid else socket.gethostname()
 
 
+def outbox_from_cfg(cfg: dict, root: str) -> str:
+    """The directory the seals are written to: `seal.outbox`, else `<root>/outbox`.
+
+    One reader for the sealer and for the storage report, so the report sizes the tree the sealer fills."""
+    return (cfg.get("seal") or {}).get("outbox") or os.path.join(root, "outbox")
+
+
 # ── the decision per night ────────────────────────────────────────────────────────────────────────────
 
 
