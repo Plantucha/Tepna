@@ -1,5 +1,9 @@
 // Copyright 2026 Michal Planicka
 // SPDX-License-Identifier: Apache-2.0
+//
+// WRITE-ROOT READING (brief WRITE-ROOT-ADOPTION-2026-11-03 §3, `pending` row 2026-12-17). The run
+// writes only to the path that the caller gives to `--out`, and `--selftest` writes under
+// `os.tmpdir()`. No default lands in a checkout. The row stays pending, as the brief asks.
 /**
  * known-clock-recovery — inject a KNOWN clock defect, run the production estimator, measure what
  * comes back. (KNOWN-CLOCK-ADVERSARIAL-CAPTURE-2026-08-14-BRIEF.md)

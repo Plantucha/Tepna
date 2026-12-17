@@ -46,6 +46,10 @@
 //   node tools/wild-anchor-census.mjs --out <path>             # also write the per-stream result
 //   node tools/wild-anchor-census.mjs --verdict-sample
 //   node tools/wild-anchor-census.mjs --selftest
+//
+// WRITE-ROOT READING (brief WRITE-ROOT-ADOPTION-2026-11-03 §3, `pending` row 2026-12-17). The run
+// writes only to the path that the caller gives to `--out`, and `--selftest` writes under
+// `os.tmpdir()`. No default lands in a checkout. The row stays pending, as the brief asks.
 import { closeSync, mkdirSync, mkdtempSync, openSync, readdirSync, readSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { tmpdir } from 'node:os';

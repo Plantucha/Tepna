@@ -27,7 +27,11 @@
  *
  * Thread 8 is the default: it is the queue thread, and thread 1 redirects.
  * $AGENT_BOARD_BIN overrides the board binary (the selftest uses it).
- * ════════════════════════════════════════════════════════════════════════ */
+ * ════════════════════════════════════════════════════════════════════════
+ *
+ * WRITE-ROOT READING (brief WRITE-ROOT-ADOPTION-2026-11-03 §3, `pending` row 2026-12-17). Only
+ * `--selftest` writes, and it writes under `os.tmpdir()`. No write lands in a checkout. The row stays
+ * pending, as the brief asks. */
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';

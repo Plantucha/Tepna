@@ -149,7 +149,10 @@ it as agreement.
       manifest under `analysis/census/` and asks the reader to commit it. A write launched from another
       checkout now exits 2 and writes nothing, and a run without `--write` keeps its reach. Three NSRR
       tools answer the other way and stay pending. `nsrr-criterion-sweep`, `nsrr-oxydex-odi` and
-      `nsrr-score-pool` write ignored caches under `.cache/`, beside the sources that made them. The
+      `nsrr-score-pool` write ignored caches under `.cache/`, beside the sources that made them.
+      Nineteen more pending tools carry their reading, and none adopts. Thirteen write to a path that
+      the caller names or only in a selftest. Six write to a shared state folder, a data folder, a temporary folder
+      or an ignored checkpoint. The 10 pending tools with no reading are the mutation tools. The
       write arm reads 26 adopted, 40 pending and 13 exempt. The `write-targets` control reads PASS at
       23 checked of 26 eligible, with 0 contradictions.
 - [ ] Every writer of a tracked work-unit artifact calls `writeRootOrDie`.

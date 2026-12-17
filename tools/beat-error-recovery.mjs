@@ -1,5 +1,9 @@
 // Copyright 2026 Michal Planicka
 // SPDX-License-Identifier: Apache-2.0
+//
+// WRITE-ROOT READING (brief WRITE-ROOT-ADOPTION-2026-11-03 §3, `pending` row 2026-12-17). The run
+// writes only to the path that the caller gives to `--out`. No default lands in a checkout. The row
+// stays pending, as the brief asks.
 /**
  * beat-error-recovery — target 6 of KNOWN-CLOCK-ADVERSARIAL-CAPTURE: inject beat-detection errors of
  * KNOWN type and rate into a real beat train, run the shipped HRV path, and measure the damage.

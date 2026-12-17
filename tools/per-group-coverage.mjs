@@ -55,7 +55,12 @@
  * suite and runner hashes) and skips the groups it already holds; a source edit between the kill
  * and the resume discards the checkpoint and starts fresh. A finished build deletes the checkpoint
  * with the rest of the tmp dir.
- * ══════════════════════════════════════════════════════════════════════════════════════════ */
+ * ══════════════════════════════════════════════════════════════════════════════════════════
+ *
+ * WRITE-ROOT READING (brief WRITE-ROOT-ADOPTION-2026-11-03 §3, `pending` row 2026-12-17). The map and
+ * its checkpoint go to the state folder that all checkouts share, through `mapCandidates`, or to the
+ * path of `--out`. The map carries the hash of each source file, so a reader in another checkout
+ * refuses a map of other code. The row stays pending, as the brief asks. */
 import { execFileSync, spawn } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { cpus } from 'node:os';
