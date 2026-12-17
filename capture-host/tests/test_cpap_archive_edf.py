@@ -311,6 +311,9 @@ def test_a_run_that_did_not_read_each_round_replaces_nothing(tmp_path):
     # Another name over the same time.
     res = _add(tmp_path, FLOW, _signal(FLOW, NIGHT - 80_000, 80))
     assert f"{DAY}185840_BRP.edf: {stays}" in res["problems"] and _tree(tmp_path) == old
+    # A refused file does not stop the other type of the same span.
+    res = _add(tmp_path, LEAK, _signal(LEAK, NIGHT + 160_000, 240))
+    assert _names(res) == [f"{DAY}190240_PLD.edf"] and f"{DAY}190240_BRP.edf: {stays}" in res["problems"]
 
 
 def test_the_days_limit_leaves_out_the_older_spans_and_the_older_rounds(tmp_path):

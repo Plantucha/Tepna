@@ -495,6 +495,7 @@ without a pull loses flow.** The 6.25 Hz depth is one observation.
   child process for the last 7 days, into `<spool root>/edf`. `spool_pull.archive_edf: false` turns it off.
 - **A later pull can move the start of a file or cut it.** The run then renames its earlier file to
   `*.superseded` and deletes nothing. A run that did not read each round replaces nothing.
+  `deploy/archive-pull.sh` makes the same rename in the archive copy.
 
 **Measured in the CPAPDex code, 21 nights (2026-11-25 to 2026-12-15) against the card:**
 
