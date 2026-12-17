@@ -414,8 +414,9 @@
   function reviewBannerText(review) {
     var p = (review && review.provenance) || null,
       made = p && (p.buildHash || p.manifestHash || p.build) ? String(p.buildHash || p.manifestHash || p.build) : null,
-      n = review && review.events ? review.events.length : 0,
       els = review && review.elements ? review.elements.length : 0,
+      noList = (review && review.eventsAbsentIn) || 0,
+      n = review && Array.isArray(review.events) && !(noList && noList >= els) ? review.events.length : null,
       at = mxStamp(review && review.view ? review.view.t0Ms : null);
     return (
       'This is MotionDex’s own export, shown as stored and not recomputed on load. ' +
@@ -424,8 +425,10 @@
       (review && review.scrubbed ? 'Device identifiers were scrubbed before it was written. ' : '') +
       (els > 1 ? 'The file stores ' + els + ' sessions, and the page shows the latest dated one. ' : '') +
       (at ? 'The session on screen starts ' + at + '. ' : 'The session on screen carries no start stamp. ') +
-      n +
-      ' posture-change events are stored. The export carries no raw samples, so a figure over them reads “' +
+      /* A list that no session carries is named. `0` is the count of stored, empty lists. */
+      (n == null ? 'The export carries no posture-change event list.' : n + ' posture-change events are stored.') +
+      (n != null && noList ? ' ' + noList + ' of the ' + els + ' sessions carry no event list.' : '') +
+      ' The export carries no raw samples, so a figure over them reads “' +
       NOT_STORED +
       '”.'
     );
