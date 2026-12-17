@@ -27,8 +27,8 @@
   "findings": 290,
   "rows": 292,
   "halves": 2,
-  "open": 52,
-  "fixed": 231,
+  "open": 45,
+  "fixed": 238,
   "accepted-with-reason": 9
  },
  "consumerCensus": {
@@ -2301,7 +2301,8 @@
    "severity": "medium",
    "occurrence": 0,
    "surveyLine": 141,
-   "state": "open"
+   "state": "fixed",
+   "note": "The page guessed mg when the parser refused a unit. It now passes null, so actigraphy refuses with unit-unknown and the movement channel is absent. Hand-read by Osprey 2026-12-17; the page is outside the headless lane."
   },
   {
    "key": "4cac36c17c3d",
@@ -2310,7 +2311,8 @@
    "severity": "medium",
    "occurrence": 0,
    "surveyLine": 98,
-   "state": "open"
+   "state": "fixed",
+   "note": "readEDF read an unreadable or zero-width digital range as one count and published raw counts as L/s. Such a channel is now absent and named in uncalibrated, and the page names edf-range-unreadable. Plant: tests/dex-tests.js group '∅ resp-acc — a fit, a bias or a calibration the data cannot give is refused'"
   },
   {
    "key": "128c40312553",
@@ -2319,7 +2321,8 @@
    "severity": "medium",
    "occurrence": 0,
    "surveyLine": 460,
-   "state": "open"
+   "state": "fixed",
+   "note": "Three locks on one day fitted a drift rate of 0, or of 1.35e16 s/day when the weighted mean day rounded. fitDrift compares the days and returns null. Plant: tests/dex-tests.js group '∅ resp-acc — a fit, a bias or a calibration the data cannot give is refused'"
   },
   {
    "key": "90df10f83c1c",
@@ -2328,7 +2331,8 @@
    "severity": "medium",
    "occurrence": 0,
    "surveyLine": 588,
-   "state": "open"
+   "state": "fixed",
+   "note": "A night with no other night to calibrate on took a bias of 0 and scored uncorrected. looBias leaves it out and names it in refused; the page reports the count, or refuses the section. Plant: tests/dex-tests.js group '∅ resp-acc — a fit, a bias or a calibration the data cannot give is refused'"
   },
   {
    "key": "1d75119ccb77",
@@ -2337,7 +2341,8 @@
    "severity": "medium",
    "occurrence": 0,
    "surveyLine": 874,
-   "state": "open"
+   "state": "fixed",
+   "note": "The scatter t of a fit with no residual was 0 and the band form said that the scatter does not vary. t and r are null there, and the form says not determined. Plant: tests/dex-tests.js group '∅ resp-acc — a fit, a bias or a calibration the data cannot give is refused'"
   },
   {
    "key": "ff76606a300a",
@@ -2853,7 +2858,8 @@
    "severity": "low",
    "occurrence": 0,
    "surveyLine": 838,
-   "state": "open"
+   "state": "fixed",
+   "note": "With no drift model every night read off-model. onDriftModel returns null and driftPlotCaption says that the nights were not compared. Plant: tests/dex-tests.js group '∅ resp-acc — a fit, a bias or a calibration the data cannot give is refused'"
   },
   {
    "key": "f03bef3113f5",
@@ -2862,7 +2868,8 @@
    "severity": "low",
    "occurrence": 0,
    "surveyLine": 65,
-   "state": "open"
+   "state": "fixed",
+   "note": "BOOKKEEPING. Already fixed on main and hand-read 2026-12-17 by Osprey against origin/main 3737ab5d0: edfHeaderMs routes both EDF headers through mkTMs, which range-checks each component and returns null."
   },
   {
    "key": "a05ed5c62113",

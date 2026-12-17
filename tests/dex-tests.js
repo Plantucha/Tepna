@@ -156055,6 +156055,116 @@
      Every number below was MEASURED against the shipped module first and matches the figures the brief
      published independently (1.2 % rate error · −36.6 dB at 0.8 Hz), which is why they are pinned as
      known answers rather than as tolerances someone guessed. */
+    group('∅ resp-acc — a fit, a bias or a calibration the data cannot give is refused', 'resp-acc-analysis · §∅ · known-answer', function (T) {
+      var R = env.RespAccAnalysis;
+      if (!(R && typeof R.fitDrift === 'function' && typeof R.looBias === 'function' && typeof R.readEDF === 'function')) {
+        T.ok('RespAccAnalysis (fitDrift · looBias · readEDF) available', false, 'resp-acc-analysis.js not wired into this lane — add it to BOTH runners');
+        return;
+      }
+      var night = function (day, off) {
+        return { dayNum: day, lock: { r: 0.8, off: off } };
+      };
+      /* 1 · the drift RATE. */
+      var d3 = R.fitDrift([night(1, 10), night(2, 12), night(3, 14)], 0.4);
+      T.approx('ANTI-VACUITY · three days fit the constructed 2 s/day', d3 && d3.slopePerDay, 2, 1e-9);
+      T.eq('three locks on ONE day identify no drift rate, so there is no model', R.fitDrift([night(5, 10), night(5, 12), night(5, 14)], 0.4), null);
+      /* 0.8 + 0.8 + 0.8 rounds the weighted mean day one ulp off 5, so a `sxx > 0` guard let this
+         through as 1.35e16 s/day. 0.1 + 0.1 + 0.1 does the same to the differences in part 4. */
+      var flatFit = R.fitDrift([night(1, 10), night(2, 10), night(3, 10)], 0.4);
+      T.eq('CONTROL · a measured drift of zero is still a model with slope 0', flatFit && flatFit.slopePerDay, 0);
+
+      /* 2 · on-model is a comparison, and no model is no comparison. */
+      T.eq('a night inside the tolerance is on-model', R.onDriftModel(12, 10, 5), true);
+      T.eq('a night outside it is off-model', R.onDriftModel(20, 10, 5), false);
+      T.eq('with no prediction the answer is null, never off-model', R.onDriftModel(12, NaN, 5), null);
+      var capNone = R.driftPlotCaption([{ onModel: null }, { onModel: null }]);
+      T.ok('the figure says the nights were not compared', /no drift model/.test(capNone) && !/off-model/.test(capNone), capNone);
+      var capTwo = R.driftPlotCaption([{ onModel: true }, { onModel: false }, { onModel: true }]);
+      T.ok('CONTROL · a model counts both sides', /^2 on-model .* 1 off-model/.test(capTwo), capTwo);
+
+      /* 3 · leave-one-night-out needs another night. */
+      var one = R.looBias([{ name: 'a', pred: [12, 13], ref: [10, 11], conf: [1, 1] }]);
+      T.eq('a single night has no leave-one-out bias, so it is not scored', one.length, 0);
+      T.eq('…and is named with the reason', JSON.stringify(one.refused), JSON.stringify([{ name: 'a', reason: 'no-other-night-to-calibrate-on' }]));
+      var pair2 = R.looBias([
+        { name: 'a', pred: [12, 13], ref: [10, 11], conf: [1, 1] },
+        { name: 'b', pred: [10, 11], ref: [10, 11], conf: [1, 1] }
+      ]);
+      T.eq('CONTROL · two nights calibrate each other', pair2.length, 2);
+      T.eq('…and a measured bias of 0 stays 0', pair2[0].bias, 0);
+      T.eq('…beside the measured bias of 2', pair2[1].bias, 2);
+      T.eq('…with nobody refused', pair2.refused.length, 0);
+
+      /* 4 · t and r of a line with no residual. Integer pairs with one constant difference, so the
+         arithmetic is exact and the standard errors are exactly 0. */
+      var pb = R.proportionalBias([
+        { mean: 10, diff: 2 },
+        { mean: 12, diff: 2 },
+        { mean: 14, diff: 2 }
+      ]);
+      T.eq('ANTI-VACUITY · the slope itself is measured: 0', pb && pb.slope, 0);
+      T.eq('differences with no spread have no r', pb && pb.r, null);
+      T.eq('…and no t', pb && pb.t, null);
+      T.eq('…and no scatter t', pb && pb.het.t, null);
+      T.ok('the band form does not claim that the scatter is constant', !!pb && /not determined/.test(pb.bandForm), pb && pb.bandForm);
+      T.eq('…and the band stays on the constant form', pb && pb.varying, false);
+      var pbR = R.proportionalBias([
+        { mean: 10, diff: 0.1 },
+        { mean: 12, diff: 0.1 },
+        { mean: 15, diff: 0.1 }
+      ]);
+      T.eq('a constant difference that rounds has no r, t or scatter t either', JSON.stringify(pbR && [pbR.r, pbR.t, pbR.het.t]), '[null,null,null]');
+      T.eq(
+        'means that are all 0.1 identify no slope',
+        R.proportionalBias([
+          { mean: 0.1, diff: 1 },
+          { mean: 0.1, diff: 2 },
+          { mean: 0.1, diff: 4 }
+        ]),
+        null
+      );
+      var pc = pb ? R.proportionalCaption(pb) : '';
+      T.ok('the caption prints the measured slope and names the two absences', /slope 0\.00 .*\(t not identifiable, r not identifiable\)/.test(pc), pc);
+
+      /* 5 · the EDF calibration. Two signals, so the refusal is per channel. */
+      function edf2(range) {
+        var hdr = 256 + 2 * 256,
+          u8 = new Uint8Array(hdr + 2 * 2 * 4),
+          dv = new DataView(u8.buffer);
+        function put(str, at, len) {
+          for (var i = 0; i < len; i++) u8[at + i] = i < str.length ? str.charCodeAt(i) : 0x20;
+        }
+        put('0', 0, 8);
+        put('13.06.26', 168, 8);
+        put('23.14.33', 176, 8);
+        put(String(hdr), 184, 8);
+        put('2', 236, 8);
+        put('1', 244, 8);
+        put('2', 252, 4);
+        var cols = [range, ['-1', '1', '-100', '100']];
+        for (var c = 0; c < 2; c++) {
+          put(c ? 'Good' : 'Flow.40ms', 256 + c * 16, 16);
+          for (var f = 0; f < 4; f++) put(cols[c][f], 256 + 2 * (104 + f * 8) + c * 8, 8);
+          put('2', 256 + 2 * 216 + c * 8, 8);
+        }
+        for (var k = 0; k < 8; k++) dv.setInt16(hdr + k * 2, 50, true);
+        return u8;
+      }
+      var okE = R.readEDF(edf2(['-2', '2', '-100', '100']));
+      T.approx('ANTI-VACUITY · a whole header scales 50 counts to 1 L/s', okE.signals['Flow.40ms'] && okE.signals['Flow.40ms'].data[0], 1, 1e-9);
+      T.eq('…and names no channel', okE.uncalibrated.length, 0);
+      [
+        ['a zero-width digital range', ['-2', '2', '100', '100']],
+        ['a blank digital range', ['-2', '2', '', '']],
+        ['a blank physical range', ['', '', '-100', '100']],
+        ['a zero-width physical range', ['2', '2', '-100', '100']]
+      ].forEach(function (c) {
+        var e = R.readEDF(edf2(c[1]));
+        T.ok(c[0] + ' publishes no signal and names the channel', !e.signals['Flow.40ms'] && e.uncalibrated.join() === 'Flow.40ms', JSON.stringify(e.uncalibrated));
+        T.ok('…while the calibrated channel beside it stands', !!e.signals.Good && Math.abs(e.signals.Good.data[0] - 0.5) < 1e-9, 'Good');
+      });
+    });
+
     group('resp-acc clock/resample layer — the three silent rate failures §2·§3·§4', 'resp-acc-analysis · rate · known-answer', function (T) {
       var R = env.RespAccAnalysis;
       if (!(R && typeof R.nativeHz === 'function' && typeof R.toGrid === 'function' && typeof R.flowChannel === 'function')) {
@@ -170789,20 +170899,20 @@
       /* A6 — the off-model boundary, `|Δ| < 5 s`, at BOTH sites that carry it: the plot's
          `onModel` flag (:881) and the table's `good` (:1067). Mutant: `<` → `<=`, so a night
          exactly 5 s off the drift model is counted as ON-model in the "locked night(s)" tally. */
-      var a6a = site('A6a', /onModel: isFinite\(pred\) \? (Math\.abs\(d\.lock\.off - pred\) < 5) : false/, 'd,pred');
+      var a6a = site('A6a', /onModel: (A\.onDriftModel\(d\.lock\.off, pred, 5\)),/, 'd,pred,A');
       T.ok(
         '🔴 A6a · a night exactly 5 s off the drift model is OFF-model in the plot tally',
         a6a.all(function (f) {
-          return f({ lock: { off: 105 } }, 100) === false;
+          return f({ lock: { off: 105 } }, 100, env.RespAccAnalysis) === false;
         }),
-        JSON.stringify({ got: a6a.one({ lock: { off: 105 } }, 100) })
+        JSON.stringify({ got: a6a.one({ lock: { off: 105 } }, 100, env.RespAccAnalysis) })
       );
       T.ok(
         'A6a · CONTROL · 4.9 s off is on-model, and 5.1 s off is not',
         a6a.all(function (f) {
-          return f({ lock: { off: 104.9 } }, 100) === true && f({ lock: { off: 105.1 } }, 100) === false;
+          return f({ lock: { off: 104.9 } }, 100, env.RespAccAnalysis) === true && f({ lock: { off: 105.1 } }, 100, env.RespAccAnalysis) === false;
         }),
-        JSON.stringify({ a: a6a.one({ lock: { off: 104.9 } }, 100), b: a6a.one({ lock: { off: 105.1 } }, 100) })
+        JSON.stringify({ a: a6a.one({ lock: { off: 104.9 } }, 100, env.RespAccAnalysis), b: a6a.one({ lock: { off: 105.1 } }, 100, env.RespAccAnalysis) })
       );
       var a6b = site('A6b', /var good = (isFinite\(delta\) \? Math\.abs\(delta\) < 5 : d\.lock\.r >= 0\.4);/, 'delta,d');
       T.ok(
