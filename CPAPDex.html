@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="392bd4c5dfbc" data-compute-hash="71b519bb5f26">
+<html lang="en" data-manifest-hash="33b914e84055" data-compute-hash="71b519bb5f26">
 <head>
 <!--
   CPAPDex.src.html — Tepna
@@ -10,7 +10,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'self' (NOT 'none') — this bundle fetches committed LOCAL sample files; 'self' still blocks every REMOTE origin. object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-1oFXc4CnyktBZSgHWScsdYmoQh7Ri/3MfIlpmOgZ1RU=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-4sn4Sqq6q0OCwTNDDeHkwCXHqiOcvaV/8WwxOI4V5Kw=' 'sha256-7YBscvnGG8W0ETJ+V4AOFMGVjFNRZ9DXMuofcMHJtCA=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-AvMOJ1Lm+SgHTukyXiiAcEVElHrwctovBcETglIBL8M=' 'sha256-B4+TSPtldCcuKazr3rG84DwnG8eLYrgt476Lzo/CWnQ=' 'sha256-CzaNY3kJcsEp9L5Oyf9nSUuYUTanFFeGmni18cAjago=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-eXotCo/mx8zeJj3Vtf19Fx0PDu7pZNvsRoPlwIOSwrE=' 'sha256-jn3EHPIdDK6GL1wPqH+cqeRkr8KIZqyT4fZAoVK7Y20=' 'sha256-oj9z5dApDIpbuAfdLjO/RXRtWID2WRvcqSyJQK3BAfY=' 'sha256-siuGyTbzmwoBV3OA0SQ5qDCENPq6Bk+LHHvG4MxauiA=' 'sha256-vF+vpMQoNRQWcdgXhwbznCHKF3UqXw+Oqe5Ptn3xYb4=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ=' 'sha256-z9OjHF6Ppt7iIsMfxZSWc3WdPQ1vU4HezDbd1ODkkSM=' 'sha256-zGD7SHBsVAGYOoHDxO2iJzJl0MYyL563tI8rOB8gV4Y='; connect-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-1oFXc4CnyktBZSgHWScsdYmoQh7Ri/3MfIlpmOgZ1RU=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-4sn4Sqq6q0OCwTNDDeHkwCXHqiOcvaV/8WwxOI4V5Kw=' 'sha256-7YBscvnGG8W0ETJ+V4AOFMGVjFNRZ9DXMuofcMHJtCA=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-AvMOJ1Lm+SgHTukyXiiAcEVElHrwctovBcETglIBL8M=' 'sha256-B4+TSPtldCcuKazr3rG84DwnG8eLYrgt476Lzo/CWnQ=' 'sha256-CzaNY3kJcsEp9L5Oyf9nSUuYUTanFFeGmni18cAjago=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-eXotCo/mx8zeJj3Vtf19Fx0PDu7pZNvsRoPlwIOSwrE=' 'sha256-oj9z5dApDIpbuAfdLjO/RXRtWID2WRvcqSyJQK3BAfY=' 'sha256-siuGyTbzmwoBV3OA0SQ5qDCENPq6Bk+LHHvG4MxauiA=' 'sha256-vF+vpMQoNRQWcdgXhwbznCHKF3UqXw+Oqe5Ptn3xYb4=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ=' 'sha256-xWtH+R9zOxfSqvfje/mKa5BtzX1/JFX/VWReZ7wBBK8=' 'sha256-z9OjHF6Ppt7iIsMfxZSWc3WdPQ1vU4HezDbd1ODkkSM=' 'sha256-zGD7SHBsVAGYOoHDxO2iJzJl0MYyL563tI8rOB8gV4Y='; connect-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>CPAPDex — PAP Therapy Analyzer · v3.11.1</title>
@@ -16957,6 +16957,12 @@ const { CpapRender } = __require('cpapdex-render.js');
       return;
     }
     var rd = new FileReader();
+    /* ∅ MSX-27 (Shrike 2585 A1) — a live file the browser will not read says so. Without this arm the
+       panel kept its last content and the user saw no reason. */
+    rd.onerror = function () {
+      chost.innerHTML =
+        '<div class="card"><div class="card-h">Live vs SD comparator</div><div class="qc-note" style="color:var(--red)">could not read the live file — the browser refused the read.</div></div>';
+    };
     rd.onload = function () {
       var live;
       try {
@@ -17170,6 +17176,7 @@ const { CpapRender } = __require('cpapdex-render.js');
   function loadDemo() {
     setStatus('Loading demo night…', 'busy');
     var entries = [],
+      failed = [],
       pending = DEMO_FILES.length;
     DEMO_FILES.forEach(function (name) {
       fetch('uploads/' + name)
@@ -17180,7 +17187,10 @@ const { CpapRender } = __require('cpapdex-render.js');
         .then(function (buf) {
           entries.push({ name: name, buf: buf });
         })
-        .catch(function () {})
+        .catch(function (err) {
+          // ∅ MSX-24 (Shrike 2466 A4) — a demo file that did not load is named, never dropped in silence
+          failed.push(name + ' (' + (err && err.message ? err.message : String(err)) + ')');
+        })
         .then(function () {
           if (--pending === 0) {
             if (!entries.length) {
@@ -17206,20 +17216,45 @@ const { CpapRender } = __require('cpapdex-render.js');
                   } catch (_) {}
                 }
               });
-            var simulated = 0;
+            var simulated = 0,
+              aligned = 0;
             entries.forEach(function (e) {
               if (/_SA2\.edf$/i.test(e.name)) {
                 try {
-                  e.buf = simulateOximetrySA2(e.buf, eventTimesMs);
-                  simulated++;
+                  var info = {};
+                  e.buf = simulateOximetrySA2(e.buf, eventTimesMs, info);
+                  // a buffer with no SpO2 channel comes back untouched, and the status must not claim it
+                  if (info.dips) simulated++;
+                  if (info.dips === 'scored-events') aligned++;
                 } catch (_) {}
               }
             });
             handleEntries(entries);
-            if (simulated) setStatus('Loaded demo night · SpO₂ oximeter simulated on the SA2 lane (desats aligned to scored events)');
+            // a decode failure keeps its own message; the demo note never paints over it
+            var st = $('status');
+            if (st && /\berror\b/.test(st.className || '')) return;
+            var note = demoStatus(simulated, aligned, failed, DEMO_FILES.length);
+            if (note) setStatus(note);
           }
         });
     });
+  }
+
+  /* ∅ MSX-24 (Shrike 2466 A2, A4) — the demo status says what the demo did. The desats follow the
+   night's scored events only when the simulator found such events in the session. Otherwise it
+   places one dip each 20 minutes, and the status names that fallback. A demo file that did not
+   load is named with its reason. Returns null when there is nothing to add to the decode status. */
+  function demoStatus(simulated, aligned, failed, total) {
+    var parts = [];
+    if (simulated) {
+      var how;
+      if (aligned === simulated) how = 'desats aligned to scored events';
+      else if (!aligned) how = 'no scored event in the session, so one desat each 20 min';
+      else how = 'desats aligned to scored events in ' + aligned + ' of ' + simulated + ' sessions, one each 20 min in the rest';
+      parts.push('SpO₂ oximeter simulated on the SA2 lane (' + how + ')');
+    }
+    if (failed && failed.length) parts.push(failed.length + ' of ' + total + ' demo files did not load: ' + failed.join(', '));
+    return parts.length ? 'Loaded demo night · ' + parts.join(' · ') : null;
   }
 
   /* Demo-only oximeter simulation. Rewrites ONLY the SpO2 + Pulse sample bytes of a
@@ -17227,7 +17262,10 @@ const { CpapRender } = __require('cpapdex-render.js');
    physiologic desaturation dips + an in-band pulse), so the SA2 oximetry lane has a
    signal to score. Header/timing/other signals/annotations are left byte-identical,
    guaranteeing the synthetic SA2 still pairs to its session. Returns a NEW ArrayBuffer. */
-  function simulateOximetrySA2(srcBuf, eventTimesMs) {
+  // `info` (optional, last): the simulator writes `info.dips` = 'scored-events' | 'fixed-20min'.
+  // It stays null when the buffer comes back untouched (no signal count, or no SpO2 channel).
+  function simulateOximetrySA2(srcBuf, eventTimesMs, info) {
+    if (info) info.dips = null;
     var out = srcBuf.slice(0);
     var u8 = new Uint8Array(out),
       dv = new DataView(out);
@@ -17307,6 +17345,7 @@ const { CpapRender } = __require('cpapdex-render.js');
       });
     }
     // fallback (no annotations available): a sparse, mostly-controlled pattern (~3/hr)
+    if (info) info.dips = onsets.length ? 'scored-events' : 'fixed-20min';
     if (!onsets.length) {
       for (var k = 900; k < spanSec; k += 1200) onsets.push(k);
     }
