@@ -186,13 +186,19 @@ if (!files.length) {
   process.exit(2);
 }
 const survPath = opt('--survivors', null);
-const survivors = survPath && existsSync(survPath) ? loadSurvivors(survPath) : null;
+if (survPath && !existsSync(survPath)) {
+  console.error('survivors file not found: ' + survPath);
+  process.exit(2);
+}
+const survivors = survPath ? loadSurvivors(survPath) : null;
 
 const report = [];
+const absent = [];
 for (const f of files) {
   const g = guaranteesIn(f);
   if (g == null) {
-    if (!AS_JSON) console.error('  ⚠ not found: ' + f);
+    console.error('  ⚠ not found: ' + f);
+    absent.push(f);
     continue;
   }
   const surv = survivors ? survivors.get(f) || [] : null;
@@ -221,3 +227,5 @@ if (AS_JSON) {
   console.log('\n── ' + report.length + ' file(s), ' + total + ' guarantee site(s)' + (survivors ? ', ' + totalUngated + ' carrying a surviving mutant' : '') + ' ──');
   if (survivors) console.log('   A survivor under a documented promise is a promise nothing checks.');
 }
+/* A file that was asked for and is not there leaves the census short. */
+if (absent.length) process.exit(2);

@@ -200,6 +200,10 @@ if (IS_MAIN && !has('--selftest')) {
     rows.push({ file: f, resolved: !!rec, executed: ex.size, lines: nLines, set: ex });
   }
 
+  if (sweepPath && !only) {
+    console.error('--sweep needs --file <src.js>: a sweep belongs to one file, and it was ignored without one');
+    process.exit(2);
+  }
   if (sweepPath && only) {
     if (!existsSync(sweepPath)) {
       console.log(`🔴 sweep not found: ${sweepPath}`);
@@ -215,6 +219,10 @@ if (IS_MAIN && !has('--selftest')) {
     }
     console.log(`▸ ${only} — ${tot} survivors split\n`);
     if (!r.resolved) console.log('  ⚠ coverage did NOT resolve for this file — everything reads UNASSERTED (fail-closed).\n');
+    if (!tot) {
+      console.log('  The sweep holds no survivor, so there is nothing to split.');
+      process.exit(0);
+    }
     const pct = tot ? ((100 * P.unreached.length) / tot).toFixed(1) : '0.0';
     console.log(`  UNREACHED   ${String(P.unreached.length).padStart(5)}  ${pct}%  no test executes the line — write a test that reaches it`);
     console.log(`  UNASSERTED  ${String(P.unasserted.length).padStart(5)}  ${(100 - +pct).toFixed(1)}%  tests run it and do not notice — strengthen an assertion\n`);

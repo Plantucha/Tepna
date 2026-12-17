@@ -1371,6 +1371,18 @@ function selftest() {
     ck('the next start RESTORED the source', readFileSync(target, 'utf8'), ORIGINAL);
     ck('…and removed the backup', existsSync(target + '.mutate-backup'), false);
     ck('pendingBackups then reports nothing to refuse over', pendingBackups(scratch), []);
+    /* A restore that CANNOT happen. A directory at the target path makes the write fail for any user,
+       root included, where a mode bit would not. */
+    mkdirSync(join(scratch, 'stuck.js'));
+    writeFileSync(join(scratch, 'stuck.js.mutate-backup'), ORIGINAL);
+    mkdirSync(join(scratch, 'tools'), { recursive: true });
+    mkdirSync(join(scratch, 'tools', 'stuck2.mjs'));
+    writeFileSync(join(scratch, 'tools', 'stuck2.mjs.mutate-backup'), ORIGINAL);
+    const stuck = recoverStale(scratch);
+    ck('a restore that FAILED is returned by name', stuck.failed.map((x) => x.split(' ')[0]).sort(), ['stuck.js', 'tools/stuck2.mjs']);
+    ck('…it is not counted as recovered', stuck.recovered.length, 0);
+    ck('…its backup survives', readFileSync(join(scratch, 'stuck.js.mutate-backup'), 'utf8'), ORIGINAL);
+    ck('…and pendingBackups names both directories', pendingBackups(scratch), ['stuck.js', 'tools/stuck2.mjs']);
     rmSync(scratch, { recursive: true, force: true });
   }
 

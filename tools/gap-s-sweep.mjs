@@ -44,6 +44,7 @@ import { fileURLToPath } from 'node:url';
 import vm from 'node:vm';
 import { isCliEntry } from './argv-guard.mjs';
 import { readRunsSidecar, validityLine } from './trio-fold-validity.mjs';
+import { exitFor } from './verdict-exit.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(HERE, '..');
@@ -472,8 +473,20 @@ function selftest() {
   }
   const R0 = report([{ night: 'x', byValue: { 10: { ecg: { index: null, reason: 'threw' }, ppg: { index: null } } } }], [10], 10);
   ok('report: refused nights count as refused and yield nulls, never zeros', R0.perValue['10'].ecg.refused === 1 && R0.perValue['10'].ecg.medianIndex === null);
+  const pv = parseValues('3, 7.5,abc,0,');
+  ok('parseValues: keeps the positive numbers and returns each refused entry', pv.values.join() === '3,7.5' && pv.bad.join('|') === 'abc|0|', JSON.stringify(pv));
   console.log(fail ? `${fail} failed of ${ran}` : `all ${ran} selftests passed`);
   return fail ? 1 : 0;
+}
+
+/** The `--values` list. A value that is not a positive number is returned in `bad`, never dropped:
+ *  `--values abc` became an empty list, then the shipped 10 alone, and read as a sweep. */
+export function parseValues(raw) {
+  const parts = String(raw)
+    .split(',')
+    .map((x) => x.trim());
+  const good = (x) => x !== '' && Number.isFinite(Number(x)) && Number(x) > 0;
+  return { values: parts.filter(good).map(Number), bad: parts.filter((x) => !good(x)) };
 }
 
 function main(argv) {
@@ -487,10 +500,11 @@ function main(argv) {
     console.error('usage: node tools/gap-s-sweep.mjs --nights <list.txt> [--values 3,5,7.5,10,15,20,30,60] [--out <json>] [--limit N] [--resume] | --selftest');
     return 2;
   }
-  const values = String(arg('--values', '3,5,7.5,10,15,20,30,60'))
-    .split(',')
-    .map(Number)
-    .filter((v) => Number.isFinite(v) && v > 0);
+  const { values, bad } = parseValues(arg('--values', '3,5,7.5,10,15,20,30,60'));
+  if (bad.length) {
+    console.error(`--values takes positive numbers; it got ${bad.map((b) => JSON.stringify(b)).join(', ')}`);
+    return 2;
+  }
   const SHIPPED = 10;
   if (!values.includes(SHIPPED)) values.push(SHIPPED);
   values.sort((a, b) => a - b);
@@ -511,6 +525,10 @@ function main(argv) {
       return { night, ecg, ppg };
     })
     .slice(0, limit > 0 ? limit : undefined);
+  if (!nights.length) {
+    console.error(`no night in ${list} — nothing was swept and no result file was written`);
+    return exitFor('NOT_RUN', { couldNotLook: true });
+  }
   let rows = [];
   if (argv.includes('--resume') && existsSync(out)) rows = JSON.parse(readFileSync(out, 'utf8')).rows || [];
   const done = new Set(rows.map((r) => r.night));

@@ -336,7 +336,11 @@ if (IS_MAIN && !has('--selftest')) {
      nothing is ever quietly written off as unreachable. */
   const NONPROD = loadNonProduction();
   const covPath = opt('--cov', '');
-  const COV = covPath && existsSync(covPath) ? JSON.parse(readFileSync(covPath, 'utf8')) : null;
+  if (covPath && !existsSync(covPath)) {
+    console.error(`coverage file not found: ${covPath} — the reached/unreached split was asked for and cannot be made`);
+    process.exit(2);
+  }
+  const COV = covPath ? JSON.parse(readFileSync(covPath, 'utf8')) : null;
   let UNREACHED = 0,
     UNASSERTED = 0;
   const covUnresolved = [];
@@ -380,7 +384,8 @@ if (IS_MAIN && !has('--selftest')) {
   const skipRows = rows.filter((r) => r.nonProd);
   const skipN = skipRows.reduce((a, r) => a + r.n, 0);
 
-  if (missing.length) console.log(`  ⚠ NO SWEEP for ${missing.length} file(s): ${missing.join(', ')} — their work is NOT counted below.\n`);
+  // Under --json stdout carries the object alone, so the notice goes to stderr there.
+  if (missing.length) (has('--json') ? console.error : console.log)(`  ⚠ NO SWEEP for ${missing.length} file(s): ${missing.join(', ')} — their work is NOT counted below.\n`);
 
   /* ── §NO-SWEEP · AN EMPTY DENOMINATOR IS AN UNKNOWN QUEUE, NOT A FINISHED ONE ─────────────────
      With every sweep absent this printed `0/0 distinguishable = NaN%   0 survivors unresolved`

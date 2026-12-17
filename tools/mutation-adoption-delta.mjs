@@ -41,6 +41,7 @@ import { execFileSync } from 'node:child_process';
 import { appendFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { exitFor } from './verdict-exit.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(HERE, '..');
@@ -166,6 +167,14 @@ export function metricsRow(file, adopted, d, stamp) {
 const MARK_A = '/* -- ADOPTION DELTA (tools/mutation-adoption-delta.mjs) ------------------------------';
 const MARK_B = '-- end ADOPTION DELTA -- */';
 
+/** Why these two journals cannot give a delta, or null. With no shared mutant every term is 0 by
+ *  construction, and "MEASURED DELTA: 0" then reads as an adoption that killed nothing. */
+export function refusalFor(d) {
+  if (!d.beforeTotal || !d.afterTotal) return `${!d.beforeTotal ? 'the before' : 'the after'}-journal holds no mutant`;
+  if (d.absentAfter === d.beforeTotal) return `no mutant of the before-journal (${d.beforeTotal}) is in the after-journal (${d.afterTotal})`;
+  return null;
+}
+
 /** Render the block that goes beside the drafts. The drafts' own CONTENT is never touched — the same
  *  contract verify-drafts.mjs holds: this reports about drafts, it does not rewrite them. */
 export function deltaBlock(file, adopted, d, stamp) {
@@ -177,6 +186,7 @@ export function deltaBlock(file, adopted, d, stamp) {
   if (d.killedByOther.length) L.push(`   ${d.killedByOther.length} more became killed by a group this batch did NOT add — real, but not adoption's.`);
   if (d.killedUnattributed.length) L.push(`   ${d.killedUnattributed.length} became killed with no group recorded — unattributable, credited nowhere.`);
   L.push(`   still surviving: ${d.stillSurviving}`);
+  if (d.absentAfter) L.push(`   ABSENT from the after-journal: ${d.absentAfter} of ${d.beforeTotal} — that sweep never planned them, so they are no term of the delta.`);
   if (d.regressed.length) L.push(`   REGRESSED: ${d.regressed.length} mutant(s) were KILLED before and SURVIVE now.`);
   L.push('');
   L.push(`   UNJUDGED (planned, never judged — non-termination, budget, interruption): ${d.unjudgedBefore} -> ${d.unjudgedAfter}.`);
@@ -302,6 +312,22 @@ function selftest() {
   ck('a kill that became a survivor is reported as a REGRESSION', d6.regressed.length, 1);
   ck('...and never as a negative delta', d6.delta, 0);
 
+  /* 5b - journals that share no mutant give no delta, never a 0. */
+  const gone = adoptionDelta({ before: J([{ k: 'm1', v: 'SURVIVED' }]), after: J([{ k: 'm9', v: 'KILLED', ks: ['G'] }]), adopted: ADOPTED });
+  ck('two journals with no shared mutant are refused', /no mutant of the before-journal \(1\)/.test(refusalFor(gone) || ''), true);
+  ck('...two empty journals are refused', /before-journal holds no mutant/.test(refusalFor(adoptionDelta({ before: J([]), after: J([]) })) || ''), true);
+  ck('...an empty after-journal is refused', /after-journal holds no mutant/.test(refusalFor(adoptionDelta({ before: J([{ k: 'm1', v: 'SURVIVED' }]), after: J([]) })) || ''), true);
+  ck('...and a real pair is not', refusalFor(d6), null);
+  const part = adoptionDelta({
+    before: J([
+      { k: 'm1', v: 'SURVIVED' },
+      { k: 'm2', v: 'SURVIVED' }
+    ]),
+    after: J([{ k: 'm1', v: 'SURVIVED' }]),
+    adopted: ADOPTED
+  });
+  ck('a mutant the after-sweep never planned is printed', deltaBlock('x.js', ADOPTED, part, '2026-01-01').includes('ABSENT from the after-journal: 1 of 2'), true);
+
   // 6 - the block is idempotent: re-running replaces, never accumulates
   const blk = deltaBlock('x.js', ADOPTED, d1, '2026-01-01');
   const once = upsertBlock('body\n', blk);
@@ -365,10 +391,17 @@ function main(argv) {
   const suitePath = join(ROOT, 'tests', 'dex-tests.js');
   const stem = file.replace(/\.js$/, '');
   const srcPath = resolve(ROOT, file);
-  const srcText = existsSync(srcPath) ? readFileSync(srcPath, 'utf8') : '';
+  const srcFound = existsSync(srcPath);
+  if (!srcFound) console.error(`warning: source file not found: ${srcPath} — groups tagged by its global handle cannot be matched.`);
+  const srcText = srcFound ? readFileSync(srcPath, 'utf8') : '';
   const adopted = existsSync(suitePath) ? adoptedGroupTitles(readFileSync(suitePath, 'utf8'), stem, srcText) : [];
   if (!adopted.length) console.error(`warning: no mutation-drafts group tagged "${stem}" — the delta can only be 0 by construction. Read it as "nothing to measure", never as "adoption did nothing".`);
   const d = adoptionDelta({ before: parseJournal(readFileSync(beforeP, 'utf8')), after: parseJournal(readFileSync(afterP, 'utf8')), adopted });
+  const refusal = refusalFor(d);
+  if (refusal) {
+    console.error(`refusing: ${refusal}. There is no delta to measure.`);
+    return exitFor('NOT_RUN', { couldNotLook: true });
+  }
   const stamp = new Date().toISOString().slice(0, 10);
   if (has('--json')) console.log(JSON.stringify({ row: metricsRow(file, adopted, d, stamp), adopted }, null, 2));
   else console.log(deltaBlock(file, adopted, d, stamp));

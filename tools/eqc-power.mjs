@@ -46,6 +46,16 @@ const arg = (k, d) => {
 };
 const TRIALS = arg('--trials', 400);
 const RHO = arg('--rho', 0.5);
+/* Zero trials divide 0 by 0 and print NaN %, and a correlation outside 0 to 1 plants no model this
+   design describes. Both exited 0. */
+if (!(Number.isInteger(TRIALS) && TRIALS > 0)) {
+  console.error('--trials must be a whole number above 0');
+  process.exit(2);
+}
+if (!(RHO >= 0 && RHO <= 1)) {
+  console.error('--rho must be a number from 0 to 1');
+  process.exit(2);
+}
 
 /* Seeded — an unreproducible power analysis is worth nothing, and this one is
    pre-registering a threshold that later work will be held to. */
