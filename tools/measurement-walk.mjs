@@ -44,6 +44,7 @@ import vm from 'node:vm';
 import crypto from 'node:crypto';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
+import { exitForAll } from './verdict-exit.mjs';
 import { resolveCorpus } from './regen-goldens-core.mjs';
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -298,13 +299,17 @@ export function verdictFor(fixture, hops, opts = {}) {
   const walked = hops.filter((h) => h.ok === true);
   const name = (h) => h.hop + (h.id ? '[' + h.id + ']' : '');
   /* NOT_RUN is for walking NOTHING. One hop not re-derived beside walked hops is a SHORTFALL. */
-  const status = broken.length ? 'FAIL' : notDerived.length ? (walked.length === 0 ? 'NOT_RUN' : 'SHORTFALL') : 'PASS';
+  const status = broken.length ? 'FAIL' : notDerived.length ? (walked.length === 0 ? 'NOT_RUN' : 'SHORTFALL') : walked.length ? 'PASS' : notApplicable.length ? 'NOT_APPLICABLE' : 'NOT_RUN';
   const reason =
     status === 'FAIL'
       ? broken.length + ' hop(s) do not walk back: ' + broken.map(name).join(', ')
-      : status === 'NOT_RUN' || status === 'SHORTFALL'
-        ? notDerived.length + ' hop(s) not re-derived: ' + notDerived.map((h) => name(h) + ' (' + h.detail + ')').join('; ')
-        : null;
+      : !hops.length
+        ? opts.absent || 'no hop was walked'
+        : status === 'NOT_RUN' || status === 'SHORTFALL'
+          ? notDerived.length + ' hop(s) not re-derived: ' + notDerived.map((h) => name(h) + ' (' + h.detail + ')').join('; ')
+          : status === 'NOT_APPLICABLE'
+            ? 'no hop applies to this fixture: ' + notApplicable.map(name).join(', ')
+            : null;
   return {
     schema: 'tepna.verdict/1',
     gate: 'measurement-walk',
@@ -313,7 +318,10 @@ export function verdictFor(fixture, hops, opts = {}) {
     // excluded = the hops not re-derived (∘) plus the hops not applicable by design (—); an equality
     population: { checked: walked.length + broken.length, eligible: hops.length, excluded: notDerived.length + notApplicable.length },
     criterion: { name: 'every-derived-hop-walks-back', threshold: 0, unit: 'broken hops', direction: 'eq' },
-    result: status === 'NOT_RUN' ? null : { broken: broken.length, walked: walked.length, notApplicable: notApplicable.map(name), hops: hops.map((h) => ({ hop: name(h), ok: h.na ? null : h.ok })) },
+    result:
+      status === 'NOT_RUN' || status === 'NOT_APPLICABLE'
+        ? null
+        : { broken: broken.length, walked: walked.length, notApplicable: notApplicable.map(name), hops: hops.map((h) => ({ hop: name(h), ok: h.na ? null : h.ok })) },
     evidence: ['tools/measurement-walk.mjs', 'uploads/' + fixture, 'provenance/' + (opts.ledger || 'OxyDex.json')].concat(opts.inputs || []),
     reason,
     producedBy: opts.commit
@@ -397,6 +405,34 @@ async function gather(fx, ctx) {
     envelope,
     envelopeExpected: !!fx.envelope
   };
+}
+
+/** PURE. The last line and the exit of one run. The old line said "every derived hop walks back" over a
+ * run that walked none, and the exit was 0. A fixture that is not on disk is NOT_RUN, so it leaves with 2.
+ * A hop with no input beside walked hops stays 0, because the recordings are not in the repo, and the line
+ * now counts it. Shrike 2402. */
+export function runSummary(verdicts) {
+  const of = (s) => verdicts.filter((v) => v.status === s);
+  const exit = exitForAll(verdicts, { couldNotLook: true });
+  const broken = of('FAIL').reduce((n, v) => n + v.result.broken, 0);
+  if (broken) return { exit, line: `✗ ${broken} hop(s) do not walk back in ${of('FAIL').length} fixture(s) — the chain is broken` };
+  const walked = verdicts.reduce((n, v) => n + v.population.checked, 0);
+  const short = of('SHORTFALL');
+  const none = of('NOT_RUN');
+  const open = [];
+  if (short.length) open.push(`${short.length} fixture(s) hold a hop that this run did not re-derive`);
+  if (none.length) open.push(`${none.length} fixture(s) were not examined: ${none.map((v) => v.reason).join('; ')}`);
+  if (!walked) return { exit, line: '⏱ UNEXAMINED — no hop was walked' + (open.length ? '; ' + open.join('; ') : '') };
+  return { exit, line: `${open.length ? '∘' : '✓'} ${walked} hop(s) walk back to the artifacts on disk` + (open.length ? ', and ' + open.join('; ') : '') };
+}
+
+/** PURE. Why a `--fixture` value selects nothing, or null. */
+export function fixtureRefusal(argvList, names) {
+  const i = argvList.indexOf('--fixture');
+  if (i < 0) return null;
+  const v = argvList[i + 1];
+  if (v && names.includes(v)) return null;
+  return (v && !v.startsWith('--') ? `no fixture has the name ${v}` : '--fixture needs a name') + `. The names are:\n  ${names.join('\n  ')}`;
 }
 
 function selftest() {
@@ -671,6 +707,32 @@ function selftest() {
       .filter((x) => x.hop === 'window' || x.hop === 'inputHash')
       .every((x) => x.ok === false && /absent/.test(x.detail))
   );
+  /* Shrike 1875 and 2402 — a run that walked nothing is not a pass */
+  const naOnly = verdictFor('x.json', [{ hop: 'envelope', ok: null, na: true, detail: 'no envelope joins' }]);
+  check(
+    'VERDICT only not-applicable hops → NOT_APPLICABLE with a null result and a reason',
+    naOnly.status === 'NOT_APPLICABLE' && naOnly.result === null && /envelope/.test(naOnly.reason) && naOnly.population.checked === 0
+  );
+  const noHop = verdictFor('x.json', [], { absent: 'x.json — committed fixture absent' });
+  check('VERDICT no hop at all → NOT_RUN that names the absent fixture', noHop.status === 'NOT_RUN' && noHop.result === null && /absent/.test(noHop.reason));
+  const okV = verdictFor('y.json', [{ hop: 'value', ok: true }]);
+  const shortV = verdictFor('z.json', [
+    { hop: 'value', ok: true },
+    { hop: 'window', ok: false, nd: true, detail: 'input absent' }
+  ]);
+  const failV = verdictFor('w.json', [{ hop: 'value', ok: false }]);
+  check('RUN an absent fixture beside a clean one exits 2 and the line names it', runSummary([okV, noHop]).exit === 2 && /x\.json/.test(runSummary([okV, noHop]).line));
+  check(
+    'RUN a hop with no input keeps exit 0, and the line never claims every hop',
+    runSummary([okV, shortV]).exit === 0 && /^∘ 2 hop.*1 fixture\(s\) hold a hop/.test(runSummary([okV, shortV]).line)
+  );
+  check('RUN nothing walked → UNEXAMINED', runSummary([noHop]).exit === 2 && /UNEXAMINED/.test(runSummary([noHop]).line));
+  check('RUN no verdict at all exits 2', runSummary([]).exit === 2);
+  check('RUN a broken hop outranks an absent fixture', runSummary([failV, noHop]).exit === 1 && /^✗ 1 hop/.test(runSummary([failV, noHop]).line));
+  check('CONTROL a clean run exits 0 with ✓', runSummary([okV]).exit === 0 && /^✓ 1 hop/.test(runSummary([okV]).line));
+  check('FIXTURE an unknown name is refused', /no fixture has the name q/.test(fixtureRefusal(['--fixture', 'q'], ['a'])));
+  check('FIXTURE a flag with no name is refused', /needs a name/.test(fixtureRefusal(['--fixture'], ['a'])) && /needs a name/.test(fixtureRefusal(['--fixture', '--json'], ['a'])));
+  check('CONTROL a known name, and no flag, are accepted', fixtureRefusal(['--fixture', 'a'], ['a']) === null && fixtureRefusal([], ['a']) === null);
   if (fails.length) {
     console.log(fails.map((f) => '  ✗ ' + f).join('\n'));
     console.log(`${fails.length} failed of ${ran}`);
@@ -681,15 +743,23 @@ function selftest() {
 
 async function main() {
   if (has('--selftest')) return selftest();
+  const refused = fixtureRefusal(
+    argv,
+    FIXTURES.map((f) => f.name)
+  );
+  if (refused) {
+    console.error('measurement-walk: ' + refused);
+    process.exit(2);
+  }
   const only = arg('--fixture');
   const ctx = realm();
   const report = [];
-  let bad = 0;
   for (const fx of FIXTURES) {
     if (only && fx.name !== only) continue;
     const art = await gather(fx, ctx);
     if (!art) {
-      console.log(`∘ ${fx.name} — committed fixture absent`);
+      report.push({ fixture: fx.name, inputs: [], hops: [], absent: fx.name + ' — committed fixture absent' });
+      if (!has('--json')) console.log(`∘ ${fx.name} — committed fixture absent`);
       continue;
     }
     const hops = walk(art);
@@ -698,27 +768,24 @@ async function main() {
     console.log(`\n▸ ${fx.name}  ←  ${art.inputPath ? path.basename(art.inputPath) : fx.input + ' (ABSENT — real recording, gitignored)'}`);
     for (const h of hops) {
       const mark = h.ok === true ? '✓' : h.na ? '—' : h.nd ? '∘' : '✗';
-      if (mark === '✗') bad++;
       console.log(`  ${mark} ${h.hop}${h.id ? ' [' + h.id + ']' : ''}  ${h.detail}`);
     }
   }
+  let commit = null;
+  try {
+    commit = req('node:child_process').execSync('git rev-parse --short HEAD', { cwd: REPO, encoding: 'utf8' }).trim();
+  } catch (_) {
+    /* no git ⇒ commit null, stated as such */
+  }
+  const verdicts = report.map((r) => verdictFor(r.fixture, r.hops, { inputs: r.inputs, ledger: r.ledger, commit, absent: r.absent }));
   if (has('--json')) {
-    let commit = null;
-    try {
-      commit = req('node:child_process').execSync('git rev-parse --short HEAD', { cwd: REPO, encoding: 'utf8' }).trim();
-    } catch (_) {
-      /* no git ⇒ commit null, stated as such */
-    }
-    const verdicts = report.map((r) => verdictFor(r.fixture, r.hops, { inputs: r.inputs, ledger: r.ledger, commit }));
     // ONE fixture ⇒ ONE object (what a manifest `emits.cmd` reads); several ⇒ an array of objects.
     console.log(JSON.stringify(only && verdicts.length === 1 ? verdicts[0] : verdicts, null, 2));
-    bad = verdicts.filter((v) => v.status === 'FAIL').length;
   }
   // Under --json stdout is ONE parseable document (the verdicts); the human line goes to stderr.
-  (has('--json') ? console.error : console.log)(
-    bad ? `\n✗ ${bad} ${has('--json') ? 'fixture(s) FAIL' : 'hop(s) do not walk back'} — the chain is broken` : '\n✓ every derived hop walks back to the artifacts on disk'
-  );
-  process.exit(bad ? 1 : 0);
+  const sum = runSummary(verdicts);
+  (has('--json') ? console.error : console.log)('\n' + sum.line);
+  process.exit(sum.exit);
 }
 main().catch((e) => {
   console.error(e && e.stack ? e.stack : e);

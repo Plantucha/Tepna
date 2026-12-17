@@ -106765,6 +106765,9 @@
       var none = att(c);
       T.eq('--report exits 2 when nothing needs attention but a PR was unreadable', rx(none, 1), 2);
       T.eq('CONTROL: --report exits 0 when every PR was read and none needs attention', rx(none, 0), 0);
+      T.eq('--report exits 2 when the queued-run pool did not read', rx(none, 0, { pool: true, runs: 0 }), 2);
+      T.eq('--report exits 2 when the check runs of one head did not read', rx(none, 0, { pool: false, runs: 1 }), 2);
+      T.eq('CONTROL: both read, so --report exits 0', rx(none, 0, { pool: false, runs: 0 }), 0);
       T.eq('attention still outranks the unread PR', rx({ stuck: [1], failing: [], cancelled: [], wedged: [], dirty: [], unexpanded: [] }, 1), 1);
     });
 
@@ -152883,7 +152886,7 @@
         'a hole folded into `skipped` is the conflation the parent brief removed'
       );
       T.ok('a node that prints no summary is a FAILURE, never folded into a zero', /no summary line/.test(R) && /failed\.push/.test(R));
-      T.ok('--all exits non-zero when a node did not report', /process\.exit\(failed\.length \|\|/.test(R));
+      T.ok('--all takes its exit from the tested mapping, with the nodes that did not report', /process\.exit\(fleetExitCode\(\{ failed: failed\.length, unexamined: unexamined\.length,/.test(R));
     });
 
     /* NODE-EXPORT-DURATION-SEMANTICS §3 — OxyDex already satisfies option (c); pin it so it stays true.

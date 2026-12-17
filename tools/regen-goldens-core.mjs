@@ -354,6 +354,14 @@ export function parseRegenSummary(out) {
   };
 }
 
+/** The exit of `regen-goldens.mjs --all`, PURE. Drift under `--check` (1) outranks a hole (2), and a node
+ * that did not report is 1 in either mode. A hole is 2 in WRITE mode too: the run regenerated nothing
+ * for that node, so a 0 there reads as a fleet whose goldens are current. Shrike 1781. */
+export function fleetExitCode({ failed, unexamined, check, drift }) {
+  if (failed || (check && drift)) return 1;
+  return unexamined ? 2 : 0;
+}
+
 export function regenExitCode({ check, moved, minted, unchanged, absent, threw, skipped }) {
   /* A COUNT THAT IS NOT A NUMBER WAS NOT MEASURED, and §∅ forbids reading that as a zero — a zero here
      is the difference between "nothing drifted" and "nobody counted". An ABSENT field is zero, because
