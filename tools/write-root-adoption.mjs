@@ -69,7 +69,7 @@ export const SHAPES = {
      tools sat outside every row that way. */
   write: {
     from: 'the brief §1 grep: a root from `import.meta.url`, filtered by `writeFileSync` or `appendFileSync`',
-    all: [/(?:const|let|var) (ROOT|REPO_ROOT|repoRoot)\s*=[^\n]*import\.meta\.url/, /writeFileSync|appendFileSync/]
+    all: [/(?:const|let|var) (ROOT|REPO|REPO_ROOT|repoRoot)\s*=[^\n]*import\.meta\.url/, /writeFileSync|appendFileSync/]
   },
   judge: {
     from: 'the brief §6.2 grep: a verdict, `fileURLToPath(import.meta.url)`, and that root as a child `cwd`',
@@ -344,6 +344,7 @@ function selftest() {
   const J_SRC = "const Verdict = require('../verdict.js');\nconst ROOT = fileURLToPath(import.meta.url);\nspawnSync('git', a, { cwd: ROOT });\n";
   ok('a write candidate resolves a root and writes', isCandidate('write', W_SRC));
   ok('a root a wrapper can replace is a `let`, and it stays a write candidate', isCandidate('write', W_SRC.replace('const ROOT', 'let ROOT')));
+  ok('a root with the name `REPO` is a write candidate', isCandidate('write', W_SRC.replace('const ROOT', 'const REPO')));
   ok('a root with no write is no write candidate', !isCandidate('write', 'const ROOT = dirname(fileURLToPath(import.meta.url));\n'));
   ok('a write with no root is no write candidate', !isCandidate('write', 'writeFileSync(a, b);\n'));
   ok('a judge candidate needs all three', isCandidate('judge', J_SRC));

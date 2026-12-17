@@ -45,7 +45,11 @@
  * THE JUDGE READING (brief WRITE-ROOT-ADOPTION-2026-11-03 §6). The run reads the ledger and the
  * bundles of the tree it resolves, and after a green suite it stamps the ledger there. A run launched
  * from another worktree stamped this checkout and reported the fixtures of that one as current. Both
- * modes now refuse with exit 2. */
+ * modes now refuse with exit 2.
+ *
+ * WRITE-ROOT READING (brief WRITE-ROOT-ADOPTION-2026-11-03 §3, `pending` row 2026-12-17). The
+ * judge refusal stands before the one write to the ledger, so the stamp lands in the checkout of the
+ * run. The other writes sit in the selftest, in a `mkdtemp` directory. */
 import fs from 'node:fs';
 import { corpusSearch, formatCorpusSearch } from './regen-goldens-core.mjs';
 import os from 'node:os';

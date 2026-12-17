@@ -25,12 +25,16 @@
  * have done. Deterministic, synthetic, no personal data.
  *
  *   node tools/gen-maskoff-twin.mjs      # writes uploads/cpapdex_maskoff_twin_{BRP,PLD}.edf
+ *
+ * THE WRITE READING (§3 of `WRITE-ROOT-ADOPTION-2026-11-03-BRIEF.md`). This file writes two TRACKED
+ * fixtures. A run launched from another worktree wrote them into this checkout, and the branch of the
+ * run stayed without them. The run now refuses with exit 2.
  * ═══════════════════════════════════════════════════════════════════════════════════════════ */
 import fs from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { writeRootOrDie } from './write-root.mjs';
 
-const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const REPO = writeRootOrDie(import.meta.url);
 const REC = 1200; // 1200 × 1 s records = 20 min total; 10 min mask-on, 10 min mask-off
 const HALF = REC / 2;
 const BREATH_SEC = 4; // 15 breaths/min while the mask is on — the number the fix must recover

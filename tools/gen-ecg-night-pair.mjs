@@ -29,16 +29,20 @@
  *   node tools/gen-ecg-night-pair.mjs                 # write uploads/synthetic_ecg_night.node-export.json
  *   node tools/gen-ecg-night-pair.mjs --check         # report what would move, write nothing
  *   node tools/gen-ecg-night-pair.mjs --dump-stream <path>   # also write the generated H10 text
+ *
+ * THE WRITE READING (§3 of `WRITE-ROOT-ADOPTION-2026-11-03-BRIEF.md`). This file writes a TRACKED
+ * fixture, and `--check` compares that fixture with the modules of the same tree. A run launched from
+ * another worktree wrote or judged the copy of this checkout. Both modes now refuse with exit 2.
  * ═══════════════════════════════════════════════════════════════════════════════════════════ */
 import fs from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
 import { createRequire } from 'node:module';
-import { fileURLToPath } from 'node:url';
 import { VOLATILE } from './regen-goldens-core.mjs';
 import { makeStageNight } from '../ecgdex-stager.js';
+import { writeRootOrDie } from './write-root.mjs';
 
-const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const REPO = writeRootOrDie(import.meta.url);
 const OUT = path.join(REPO, 'uploads', 'synthetic_ecg_night.node-export.json');
 const CHECK = process.argv.includes('--check');
 const DUMP = (() => {
