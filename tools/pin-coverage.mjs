@@ -64,8 +64,14 @@
  *   node tools/pin-coverage.mjs --dir <d> --limit 25        # bounded sample, size STATED in output
  *   node tools/pin-coverage.mjs --selftest                  # pure core, no corpus, no git
  *   node tools/pin-coverage.mjs --verdict-sample            # the population object alone, no corpus
+ *
+ * WRITE-ROOT READING (brief WRITE-ROOT-ADOPTION-2026-11-03 §3, `pending` row 2026-12-17). The run
+ * writes one resume checkpoint, `.cache/pin-coverage-checkpoint.json`. Git ignores it, and it
+ * describes the mutants of the same `ROOT`, so it belongs there. `--selftest` writes its checkpoint
+ * under `os.tmpdir()`. The row stays pending, as the brief asks.
  */
-import { existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -239,19 +245,19 @@ export function accountFiles({ found, analysed, threw, unknown, capped, shared =
    665-file tree costs ~11 minutes — but its done-with-no-row files are UNKNOWN, never zero throws. */
 export const CKPT_VERSION = 2;
 
-function loadCkpt() {
+function loadCkpt(file = CKPT) {
   try {
-    const j = JSON.parse(readFileSync(CKPT, 'utf8'));
+    const j = JSON.parse(readFileSync(file, 'utf8'));
     /* `v` rides along for the caller, which reports a v1 file's unknowns rather than refusing it. */
     return j && typeof j === 'object' && Array.isArray(j.done) ? j : null;
   } catch {
     return null; // an unreadable checkpoint is discarded, never half-trusted
   }
 }
-function saveCkpt(o) {
+function saveCkpt(o, file = CKPT) {
   try {
-    mkdirSync(dirname(CKPT), { recursive: true });
-    writeFileSync(CKPT, JSON.stringify({ v: CKPT_VERSION, ...o }));
+    mkdirSync(dirname(file), { recursive: true });
+    writeFileSync(file, JSON.stringify({ v: CKPT_VERSION, ...o }));
   } catch {
     /* a checkpoint that cannot be written must not kill a run that is otherwise fine */
   }
@@ -335,11 +341,16 @@ if (flag('--selftest')) {
   A('an unrelated root is still summed', deduped[0].counted === true && deduped[3].counted === true);
   A('the summed total is the true figure, never the sum of every block', deduped.filter((r) => r.counted !== false).reduce((a, r) => a + r.count, 0) === 654);
   const ck = { done: ['a'], rows: [] };
-  saveCkpt(ck);
-  A('checkpoint round-trips', (loadCkpt() || {}).done?.[0] === 'a');
-  A('a saved checkpoint declares its version', loadCkpt().v === CKPT_VERSION);
-  writeFileSync(CKPT, 'not json');
-  A('an unreadable checkpoint is discarded, never half-trusted', loadCkpt() === null);
+  /* The selftest runs in every `npm run check`. It wrote over the live checkpoint, so each gate
+     discarded the rows that a killed run had paid for. */
+  const ckDir = mkdtempSync(join(tmpdir(), 'pin-ckpt-'));
+  const ckFile = join(ckDir, 'checkpoint.json');
+  saveCkpt(ck, ckFile);
+  A('checkpoint round-trips', (loadCkpt(ckFile) || {}).done?.[0] === 'a');
+  A('a saved checkpoint declares its version', loadCkpt(ckFile).v === CKPT_VERSION);
+  writeFileSync(ckFile, 'not json');
+  A('an unreadable checkpoint is discarded, never half-trusted', loadCkpt(ckFile) === null);
+  rmSync(ckDir, { recursive: true, force: true });
   console.log(fail ? `SELFTEST FAIL (${fail})` : `SELFTEST PASS (${ran}/${ran})`);
   process.exit(fail ? 1 : 0);
 }

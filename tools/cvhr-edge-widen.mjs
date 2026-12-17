@@ -61,7 +61,11 @@
  *   node tools/cvhr-edge-widen.mjs --rebuilt-mask   # CONTROL: rebuild the mask out here instead of reading the node's
  *   node tools/cvhr-edge-widen.mjs --selftest      # the widen filter's own properties
  *   node tools/cvhr-edge-widen.mjs --tree <dir> --limit N --out <json>
- * ════════════════════════════════════════════════════════════════════════════════════════════════ */
+ * ════════════════════════════════════════════════════════════════════════════════════════════════
+ *
+ * WRITE-ROOT READING (brief WRITE-ROOT-ADOPTION-2026-11-03 §3, `pending` row 2026-12-17). The run
+ * writes only to the path that the caller gives to `--out`. No default lands in a checkout. The row
+ * stays pending, as the brief asks. */
 import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { execSync } from 'node:child_process';
 import { createRequire } from 'node:module';

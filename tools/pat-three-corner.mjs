@@ -52,6 +52,10 @@
  *   node tools/pat-three-corner.mjs --dir <captures root> --verdict [--corner auto|chest|finger|ankle]
  *   node tools/pat-three-corner.mjs --verdict-sample     # the object over a PLANTED leg triple — reads no corpus
  *   node tools/pat-three-corner.mjs --selftest
+ *
+ * WRITE-ROOT READING (brief WRITE-ROOT-ADOPTION-2026-11-03 §3, `pending` row 2026-12-17). Only
+ * `--selftest` writes, and it writes under `os.tmpdir()`. No write lands in a checkout. The row stays
+ * pending, as the brief asks.
  */
 import fs from 'node:fs';
 import os from 'node:os';

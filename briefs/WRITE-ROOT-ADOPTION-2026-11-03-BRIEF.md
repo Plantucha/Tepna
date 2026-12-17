@@ -5,7 +5,7 @@
   Licensed under the Apache License, Version 2.0. See LICENSE and NOTICE at the
   project root, or http://www.apache.org/licenses/LICENSE-2.0
 -->
-**Status:** PROPOSED (resolver BUILT with TWO arms, the ADOPTION GATE BUILT, a CENSUS INSTRUMENT BUILT, the per-tool readings UNDER WAY — verified 2026-12-07 (Heron). `tools/write-root.mjs` ships `writeRoot` and `judgeRoot` over one pure decision, and its `--selftest` passes whole. `tools/write-root-adoption.mjs --check` names both adopted sets in `tools/write-root-adoption.json` and reds an undeclared arrival, so §4's third box and §6.5's fourth are ticked. `tools/write-targets.mjs` now classifies HOW each named tool builds the path it writes, and its control holds every adopted row's own answer against that class. `node tools/write-targets.mjs` reprints that arm's own sets and the class of every tool it names, so this header asserts no count of its own. That control now reads two arms in order: the class arm decides the population, and the path arm publishes the rows it compared. What stays open is one reading per remaining header, on both arms) · **Created:** 2026-11-03
+**Status:** PROPOSED (resolver BUILT with TWO arms, the ADOPTION GATE BUILT, a CENSUS INSTRUMENT BUILT, the per-tool readings UNDER WAY — verified 2026-12-17 (Heron). `tools/write-root.mjs` ships `writeRoot` and `judgeRoot` over one pure decision, and its `--selftest` passes whole. `tools/write-root-adoption.mjs --check` names both adopted sets in `tools/write-root-adoption.json` and reds an undeclared arrival, so §4's third box and §6.5's fourth are ticked. `tools/write-targets.mjs` now classifies HOW each named tool builds the path it writes, and its control holds every adopted row's own answer against that class. `node tools/write-targets.mjs` reprints that arm's own sets and the class of every tool it names, so this header asserts no count of its own. That control now reads two arms in order: the class arm decides the population, and the path arm publishes the rows it compared. What stays open is one reading per remaining header, on both arms) · **Created:** 2026-11-03
 
 # Every writing tool resolves the checkout it writes from the run, not from its own path
 
@@ -145,6 +145,16 @@ it as agreement.
       `--prune-list` and `--settle-list` paths and one probe list under `tmpdir()`. One fixture had
       to answer the refusal: the `build-docs` drift probe settles a temp tree with one write run, so
       it now copies `write-root.mjs` and runs `git init` on that copy.
+      PROGRESS 2026-12-17 (Heron, slice 4): `corpus-census` adopts. Its `--write` rewrites a TRACKED
+      manifest under `analysis/census/` and asks the reader to commit it. A write launched from another
+      checkout now exits 2 and writes nothing, and a run without `--write` keeps its reach. Three NSRR
+      tools answer the other way and stay pending. `nsrr-criterion-sweep`, `nsrr-oxydex-odi` and
+      `nsrr-score-pool` write ignored caches under `.cache/`, beside the sources that made them.
+      Nineteen more pending tools carry their reading, and none adopts. Thirteen write to a path that
+      the caller names or only in a selftest. Six write to a shared state folder, a data folder, a temporary folder
+      or an ignored checkpoint. The 10 pending tools with no reading are the mutation tools. The
+      write arm reads 26 adopted, 40 pending and 13 exempt. The `write-targets` control reads PASS at
+      23 checked of 26 eligible, with 0 contradictions.
 - [ ] Every writer of a tracked work-unit artifact calls `writeRootOrDie`.
 - [x] A gate names the adopted set, so a new writing tool joins it deliberately rather than by habit.
       Done 2026-11-11: `tools/write-root-adoption.mjs --check` reads every `tools/*.mjs` against §1's grep and
@@ -265,6 +275,12 @@ three tests held the path in this repo's own words. So each of the 49 remaining 
       twelve carries the reading in its header beside a row under `arms.judge.exempt`, and the census
       adopts `judgeRoot` itself. The arm then reads 13 adopted, 30 pending and 12 exempt over 52
       candidates, measured beside `tools/killcheck.mjs`'s own adoption the same day.
+      PROGRESS 2026-12-17 (Heron): `brief-header-claims`, `paper-claim-markers`, `paper-reference-use`,
+      `required-contexts`, `residue-cite-drift` and `verify-fixtures` adopt. From a second checkout each one judged its own tree and printed
+      that verdict as the answer. Each one now exits 2 there, and its git children read the judged root. The `--work-list`
+      mode of `paper-claim-markers` prints no verdict, so it keeps its reach. The judge arm reads 26
+      adopted, 25 pending and 16 exempt. The `judge-targets` control reads PASS at 23 checked of 26
+      eligible, with 0 contradictions.
 - [ ] Every gate judging an artifact of the run's work-unit calls `judgeRootOrDie`.
 - [x] `tools/run-check.mjs` carries its reading, because it runs the whole gate in the tree it resolves.
       Done 2026-11-05: it resolves through `judgeRoot` inside the CLI block and refuses a disagreement with exit 2.
