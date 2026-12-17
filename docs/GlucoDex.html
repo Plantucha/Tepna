@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="36d2a18a8abe" data-compute-hash="94b26a2ffc46">
+<html lang="en" data-manifest-hash="dc24c7a62edf" data-compute-hash="1246bb79908d">
 <head>
 <!--
   GlucoDex.src.html — Tepna
@@ -10,7 +10,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-1uEIptYozYcFJB3f1qmZFGxPR1wXgT6Xj1PGcFNWCMk=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-9+ne2a1hBXnvq+VucCSn9wcqbgATzBi7+vl+N8pk7EM=' 'sha256-9spMQjSBkC1BFM8+7dVK9WFBX4MxGEagitud/af6csY=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-B4+TSPtldCcuKazr3rG84DwnG8eLYrgt476Lzo/CWnQ=' 'sha256-IF5hIovyksgvyA5bkHai7Pnjb2Z+8l41i/qwhB8Z1KQ=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-aw+9uA0jNIx5gmQQS5CyZTAn7KUWNfSHyFSm2uH4pr8=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-dqoE/z4SSy1clK+mfNgcc34pcYX2FW8/ESGQNFMQDC4=' 'sha256-eXotCo/mx8zeJj3Vtf19Fx0PDu7pZNvsRoPlwIOSwrE=' 'sha256-mHhhNA8SQXP6LW4PG4co3bAXjp65MgZpA877iWmWm5s=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-spd+fplR45hsM65ixHmFTAJqJKGng0v69qFDrvym30U=' 'sha256-vF+vpMQoNRQWcdgXhwbznCHKF3UqXw+Oqe5Ptn3xYb4=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ=' 'sha256-z9OjHF6Ppt7iIsMfxZSWc3WdPQ1vU4HezDbd1ODkkSM='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-1nyibnEr/5RpuJUBiDOr5BCNFdLciCDGP1a/rdcQ3Eg=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-9+ne2a1hBXnvq+VucCSn9wcqbgATzBi7+vl+N8pk7EM=' 'sha256-9spMQjSBkC1BFM8+7dVK9WFBX4MxGEagitud/af6csY=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-B4+TSPtldCcuKazr3rG84DwnG8eLYrgt476Lzo/CWnQ=' 'sha256-IF5hIovyksgvyA5bkHai7Pnjb2Z+8l41i/qwhB8Z1KQ=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-aw+9uA0jNIx5gmQQS5CyZTAn7KUWNfSHyFSm2uH4pr8=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-dqoE/z4SSy1clK+mfNgcc34pcYX2FW8/ESGQNFMQDC4=' 'sha256-eXotCo/mx8zeJj3Vtf19Fx0PDu7pZNvsRoPlwIOSwrE=' 'sha256-iOtYQAP7C2gUFmkBgNl214KOmnUaYS2B2d+5hpcAr2k=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-vF+vpMQoNRQWcdgXhwbznCHKF3UqXw+Oqe5Ptn3xYb4=' 'sha256-vQS/tCO2QfH0xumI+6myNOueMZwGkI8el6Pyrl+7AH0=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ=' 'sha256-z9OjHF6Ppt7iIsMfxZSWc3WdPQ1vU4HezDbd1ODkkSM='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>GlucoDex — Continuous Glucose Analyzer · v3.11.1</title>
@@ -6972,6 +6972,10 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
       if (_sv) {
         _rec.sex = _sv;
         _rec.sexSet = true;
+      } else if (vMetric == null || vMetric === '') {
+        // The contract above: an empty value clears the field, so the panel can undo an entered sex.
+        _rec.sex = 'M';
+        _rec.sexSet = false;
       }
     } else if (field === 'units') {
       _rec.units = vMetric === 'imperial' ? 'imperial' : 'metric';
@@ -7213,6 +7217,11 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
           k: 'sex',
           label: 'Sex',
           identity: true,
+          popLabel: 'default',
+          // §∅ — the unset state is an option. Without it the list preselected `Male` for a person who
+          // never answered, and that person could not confirm it: a list fires no `change` event when
+          // the selected option is picked again.
+          unsetOption: 'Not set',
           select: [
             ['M', 'Male'],
             ['F', 'Female']
@@ -7439,7 +7448,7 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
       case 'age':
         return r.origin === 'you' ? ['ok', '✓ your value — drives every age norm below'] : ['est', 'default ' + DEFAULT_AGE + ' · set your age — drives every age norm below'];
       case 'sex':
-        return ['', '— drives BMR · IBW · VO₂ & body norms'];
+        return r.origin === 'you' ? ['ok', '✓ your value — drives BMR · IBW · VO₂ & body norms'] : ['est', 'not set · the Male default drives BMR · IBW · VO₂ & body norms'];
       case 'weight':
         // §∅ — a stored 0 (or below) is echoed in the input so it can be corrected, but it is never
         // affirmed as "your value": no derived tile rests on it (derive() refuses the term).
@@ -7635,12 +7644,14 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
           var u = unitLabel(f.k);
           var labelTxt = f.label + (u ? ' (' + u + ')' : '') + (f.opt ? ' · optional' : '');
           html += '<div class="prof-field' + (f.wide ? ' wide' : '') + '">';
-          html += '<div class="prof-label">' + labelTxt + (orgTxt && (!f.identity || f.k === 'age') ? '<span class="org ' + orgCls + '">' + orgTxt + '</span>' : '') + '</div>';
+          html += '<div class="prof-label">' + labelTxt + (orgTxt && (!f.identity || f.k === 'age' || f.unsetOption) ? '<span class="org ' + orgCls + '">' + orgTxt + '</span>' : '') + '</div>';
           html += '<div class="prof-sublabel ' + (sub[0] || '') + '">' + (sub[1] || '') + '</div>';
           if (f.select) {
             html += '<div class="dxp-iw"><select class="prof-input" data-k="' + f.k + '">';
+            var unset = !!f.unsetOption && r.origin !== 'you';
+            if (f.unsetOption) html += '<option value=""' + (unset ? ' selected' : '') + '>' + f.unsetOption + '</option>';
             f.select.forEach(function (o) {
-              html += '<option value="' + o[0] + '"' + (String(r.v) === o[0] ? ' selected' : '') + '>' + o[1] + '</option>';
+              html += '<option value="' + o[0] + '"' + (!unset && String(r.v) === o[0] ? ' selected' : '') + '>' + o[1] + '</option>';
             });
             html += '</select></div>';
           } else {
@@ -8032,6 +8043,14 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
     glyVar: { label: 'Glycemic variability', unit: '', goodDirection: 'down', depth: 'research', evidence: 'experimental', cite: 'CV + MAGE + dawn composite — fusion input' },
     hypoQtc: { label: 'Hypo⟷QTc risk', unit: '', goodDirection: 'down', depth: 'research', evidence: 'experimental', cite: 'Nocturnal hypo + prolonged QTc — dead-in-bed pattern composite' },
     gmiVsLab: { label: 'GMI vs Lab', unit: '%', goodDirection: 'down', depth: 'advanced', evidence: 'experimental', cite: 'GMI − lab A1c delta — they measure differently' },
+    dietCorr: {
+      label: 'Diet vs glucose r',
+      unit: 'r',
+      goodDirection: 'down',
+      depth: 'research',
+      evidence: 'experimental',
+      cite: 'Pearson r of a daily food-log total against a daily glucose figure — small-n association, not a cause'
+    },
     sensorBias: { label: 'Sensor bias vs lab A1c', unit: 'mg/dL', goodDirection: 'down', depth: 'research', evidence: 'experimental', cite: 'Sensor mean vs lab-implied eAG — calibration check' }
 
     /* ── HEURISTIC — population projection ─────────────────────────────────── */
@@ -8074,6 +8093,10 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
     'afternoon cv': 'cv',
     'evening cv': 'cv',
     'time in range': 'tir',
+    /* The readiness card names the same two shares in short form. Without these it drew the fallback
+       `experimental` disc over two `validated` consensus metrics. */
+    'in range': 'tir',
+    'below range': 'timeBelow',
     'tir 70–180': 'tir',
     'tir 70-180': 'tir',
     tir: 'tir',
@@ -8128,7 +8151,8 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
     'hypo⟷qtc risk': 'hypoQtc',
     'gmi vs lab': 'gmiVsLab',
     'gmi vs lab a1c': 'gmiVsLab',
-    'sensor bias vs lab a1c': 'sensorBias'
+    'sensor bias vs lab a1c': 'sensorBias',
+    'sensor bias': 'sensorBias'
   };
 
   function _norm(s) {
@@ -16963,7 +16987,7 @@ __require('glucodex-profile.js');
       return a > 0.4 ? 'bad' : a > 0.2 ? 'warn' : 'ok';
     };
     const cell = (lbl, v, sub, invert) =>
-      `<div class="q-stat">${typeof evBadge === 'function' ? evBadge(lbl) : ''}<div class="q-val ${sev(v, invert)}">${v == null ? '—' : (v > 0 ? '+' : '') + v}</div><div class="q-lbl">${lbl}</div><div class="q-sub">${v == null ? 'insufficient variance' : strength(v) + (v > 0 ? ' positive' : ' negative') + ' · ' + sub}</div></div>`;
+      `<div class="q-stat">${typeof evBadge === 'function' ? evBadge('dietCorr') : ''}<div class="q-val ${sev(v, invert)}">${v == null ? '—' : (v > 0 ? '+' : '') + v}</div><div class="q-lbl">${lbl}</div><div class="q-sub">${v == null ? 'insufficient variance' : strength(v) + (v > 0 ? ' positive' : ' negative') + ' · ' + sub}</div></div>`;
     // scatter: carbs (x) vs daily mean (y)
     const pts = n.matched.filter((m) => m[n.carbsKey] != null && m.mean != null).map((m) => ({ x: m[n.carbsKey], y: m.mean }));
     const scatter =

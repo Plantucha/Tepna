@@ -694,22 +694,27 @@ function __mkWorker(name){ return new Worker(URL.createObjectURL(new Blob([__WSR
       var bx1 = cx + gw * 0.5 - bw - 8,
         bx2 = cx + gw * 0.5 + 8;
       // clean (solid), apnea (hatched/translucent)
-      ctx.fillStyle = col;
-      rrect(ctx, bx1, Y(g.clean), bw, h - P - Y(g.clean) > 0 ? -(h - P - Y(g.clean)) : -1, 4);
-      ctx.fill();
-      ctx.fillStyle = hexA(col, 0.42);
-      rrect(ctx, bx2, Y(g.apnea), bw, -(h - P - Y(g.apnea)), 4);
-      ctx.fill();
-      ctx.strokeStyle = col;
-      ctx.lineWidth = 1.4;
-      rrect(ctx, bx2, Y(g.apnea), bw, -(h - P - Y(g.apnea)), 4);
-      ctx.stroke();
+      // §∅ — an arm with no true beat has no recall: no bar, and `recallLabel` says so.
+      if (g.clean != null) {
+        ctx.fillStyle = col;
+        rrect(ctx, bx1, Y(g.clean), bw, h - P - Y(g.clean) > 0 ? -(h - P - Y(g.clean)) : -1, 4);
+        ctx.fill();
+      }
+      if (g.apnea != null) {
+        ctx.fillStyle = hexA(col, 0.42);
+        rrect(ctx, bx2, Y(g.apnea), bw, -(h - P - Y(g.apnea)), 4);
+        ctx.fill();
+        ctx.strokeStyle = col;
+        ctx.lineWidth = 1.4;
+        rrect(ctx, bx2, Y(g.apnea), bw, -(h - P - Y(g.apnea)), 4);
+        ctx.stroke();
+      }
       // labels
       ctx.fillStyle = '#e6edf6';
       ctx.font = 'bold 11px ui-monospace';
       ctx.textAlign = 'center';
-      ctx.fillText((100 * g.clean).toFixed(0) + '%', bx1 + bw / 2, Y(g.clean) - 6);
-      ctx.fillText((100 * g.apnea).toFixed(0) + '%', bx2 + bw / 2, Y(g.apnea) - 6);
+      ctx.fillText(recallLabel(g.clean), bx1 + bw / 2, (g.clean == null ? h - P : Y(g.clean)) - 6);
+      ctx.fillText(recallLabel(g.apnea), bx2 + bw / 2, (g.apnea == null ? h - P : Y(g.apnea)) - 6);
       ctx.fillStyle = '#cdd9e6';
       ctx.font = 'bold 12px ui-sans-serif,system-ui';
       ctx.fillText(META[g.arm].label, cx + gw * 0.5, h - P + 30);
@@ -866,6 +871,9 @@ function __mkWorker(name){ return new Worker(URL.createObjectURL(new Blob([__WSR
       g = (n >> 8) & 255,
       b = n & 255;
     return 'rgba(' + r + ',' + g + ',' + b + ',' + a + ')';
+  }
+  function recallLabel(v) {
+    return v == null || !isFinite(v) ? 'no beats' : (100 * v).toFixed(0) + '%';
   }
   // N-aware point style (ported from hrv-confound-analysis.js; SYNTH-TEXTURE-PAPERS-RERUN-FOLLOWUPS Part 2).
   function ptStyle(n) {
