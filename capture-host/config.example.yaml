@@ -183,6 +183,10 @@ devices:
 # — it never eats recent recordings to chase space.
 storage:
   keep_nights: 0          # delete night dirs older than the newest N (0 = never prune; tonight is always kept)
+  prune_seals: false      # true: delete a seal from the outbox when its night is past keep_nights and gone from
+                          # the box, and the rsync archive proves by checksum that it holds the same bytes. The
+                          # small verdict and anchor files stay. Needs archive.include_seals.
+                          # report: run the same proof, delete nothing, and name the seals in the status.
   min_free_gb: 2          # warn (status.json + alert) when free space drops below this
   poll_sec: 300
   settle_sec: 1200        # a night with no writes for this long is "complete" — the anchor QC/archive/
@@ -277,8 +281,8 @@ qc:
 # NIGHT SEAL (CAPTURE-NIGHT-SEAL phase B, §13). Each SETTLED night is bagged, signed with the box's own
 # P-256 key and encrypted to the patient's card key, then written to `outbox/<boxId>-<night>.tepna`
 # (atomic); a post-close writer (back-check sidecar, late pull) gets a verified re-issue at revision+1.
-# Keys are generated once under `<root>/keys/` (0600, never exported); the card is written to the outbox
-# as a self-contained HTML the browser prints. DEFAULT OFF: a patient's night written into a folder a
+# Keys are generated once under `<root>/keys/` (0600, never exported); the card is written to `<root>/card/`
+# as a self-contained HTML the browser prints, away from the seals because it holds the key that opens them. DEFAULT OFF: a patient's night written into a folder a
 # sync client may watch is the owner's switch. Nothing here touches captures/ or any network.
 seal:
   enabled: false
@@ -310,6 +314,9 @@ archive:
   # `incoming/` (partial in-flight downloads) is refused in code and cannot be added here — a mirrored
   # partial looks like data. Mirrored trees are still NEVER pruned; see nightarchive.mirror_subtree.
   include_subtrees: [stored, cpap]
+  # Copy the sealed nights (seal.outbox) to `<share>/outbox/` as well. Read on an rsync target, on a box that
+  # seals. Only the seals and their records go: the patient card in the same folder holds the key, so it stays.
+  include_seals: true
 pull:                     # AUTO-PULL the O2Ring's onboard .dat off flash — the belt-and-suspenders backup
   auto: false             #   for a lossy live BLE link (weak signal / dongle in another room). Off by default.
   auto_interval_sec: 3600 #   how often to check; it only pulls while the ring is OFF the finger (never

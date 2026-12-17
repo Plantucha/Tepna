@@ -10,7 +10,7 @@ and when a night gets sealed:
   · the card key store — `<keys>/seal-card.json`, 0600: the CURRENT `keyId` and every key ever issued,
     because a lost card is re-displayed from the plaintext the box holds and an old night is re-issued
     under the key it was sealed with (§13 (2));
-  · the card — `<outbox>/<boxId>-card-k<keyId>.html`, self-contained, printed by the browser; the QR
+  · the card — `<root>/card/<boxId>-card-k<keyId>.html`, self-contained, printed by the browser; the QR
     only when `segno` is importable, and the card SAYS when it is not (§13 (2));
   · `extra_info` for bag-info — version, commit, device inventory (names and ids, never addresses),
     consent (null until asked), revision (§13 (3));
@@ -32,6 +32,7 @@ import importlib
 import json
 import logging
 import os
+import re
 import socket
 
 from cryptography.hazmat.primitives import serialization
@@ -51,6 +52,7 @@ CARD_STORE_NAME = "seal-card.json"
 # THE FIRST RUN'S OPEN PROMISE. Written before the first card store, removed once the signing key
 # exists. A store with no key and no marker is a lost key, never a first run (Shrike 1080 M2).
 PENDING_NAME = "seal-signing.pending"
+_CARD_RE = re.compile(r"-card-k\d+\.html$")
 TOOL = "capture-host/sealbox.py"
 GATE = "night-seal"
 CRITERION = {"name": "seal_verifies_after_write", "threshold": 0, "unit": "refusals", "direction": "eq"}
@@ -238,15 +240,35 @@ p{{margin:.5rem 0}} @media print{{body{{margin:0}} .card{{border-width:1px}}}}
 """
 
 
-def write_card(outbox: str, *, box_id: str, store: dict, signing_key: ec.EllipticCurvePrivateKey) -> str:
+def card_dir(root: str) -> str:
+    """Where the patient card is written: a folder of its own, never the seal outbox.
+
+    The card carries the key that opens every seal, and the outbox is the folder a patient points a sync
+    client at. Side by side, the provider that holds the seals holds their key as well."""
+    return os.path.join(root, "card")
+
+
+def card_name(box_id: str, key_id: int) -> str:
+    return f"{box_id}-card-k{key_id}.html"
+
+
+def cards_in_outbox(outbox: str) -> list[str]:
+    """Cards that an earlier version left beside the seals. Named for the operator, never deleted here."""
+    try:
+        return sorted(n for n in os.listdir(outbox) if _CARD_RE.search(n))
+    except OSError:
+        return []
+
+
+def write_card(folder: str, *, box_id: str, store: dict, signing_key: ec.EllipticCurvePrivateKey) -> str:
     kid, key = current_card_key(store)
     fp = F.fingerprint(_seal.public_raw(signing_key))
     page = render_card_html(box_id=box_id, key_id=kid, card_key=key, fingerprint=fp, qr=qr_svg(F.card_code_encode(key)))
-    os.makedirs(outbox, exist_ok=True)
-    path = os.path.join(outbox, f"{box_id}-card-k{kid}.html")
+    os.makedirs(folder, mode=0o700, exist_ok=True)
+    path = os.path.join(folder, card_name(box_id, kid))
     tmp = path + ".part"
-    with open(tmp, "w", encoding="utf-8") as fh:
-        fh.write(page)
+    with open(tmp, "wb") as fh:  # bytes, so the locale of the box cannot choose the encoding
+        fh.write(page.encode())
     os.replace(tmp, path)
     return path
 
@@ -285,6 +307,13 @@ def consent_value(cfg: dict) -> str | None:
 def box_id_of(cfg: dict) -> str:
     bid = (cfg.get("seal") or {}).get("box_id")
     return str(bid) if bid else socket.gethostname()
+
+
+def outbox_from_cfg(cfg: dict, root: str) -> str:
+    """The directory the seals are written to: `seal.outbox`, else `<root>/outbox`.
+
+    One reader for the sealer and for the storage report, so the report sizes the tree the sealer fills."""
+    return (cfg.get("seal") or {}).get("outbox") or os.path.join(root, "outbox")
 
 
 # ── the decision per night ────────────────────────────────────────────────────────────────────────────
