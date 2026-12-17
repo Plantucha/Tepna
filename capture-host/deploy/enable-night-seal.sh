@@ -27,7 +27,7 @@
 #
 # THE FIRST SEAL MAKES THE KEYS (sealbox.load_or_create_signing_key, brief §13 (1)). They go to
 # <root>/keys (0600), never to the outbox, captures/ or a card. The card is written to
-# <root>/outbox/<boxId>-card-k1.html. The owner opens it on any device and prints it.
+# <root>/card/<boxId>-card-k1.html, never beside the seals it opens. The owner opens it on any device and prints it.
 #
 # Exit 0 = armed · 1 = not root · 2 = usage · 3 = an input is absent · 4 = a step failed ·
 # 5 = a recording is in progress (nothing changed) · 6 = the daemon REFUSED to arm · 7 = unconfirmed.
@@ -155,7 +155,7 @@ case "$line" in
 
   The night seal is ON. The first SETTLED night after this one seals into the outbox.
   The keys are made on this first arm, under <root>/keys (0600); they never leave the box.
-  Open the card in the outbox (<boxId>-card-k1.html) on any device and print it.
+  Open the card (<root>/card/<boxId>-card-k1.html) on any device and print it.
   research_consent stays null (NOT ASKED) until the setup question is asked (brief §11).
   To turn it off: set seal.enabled: false in Settings or config.yaml, then restart the daemon.
 TXT

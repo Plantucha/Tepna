@@ -81,6 +81,7 @@ import loss_audit
 import solid_night
 import solid_night_inputs
 import seal
+import seal_prune
 import sealbox
 import sealfmt
 import storage_targets
@@ -10818,6 +10819,20 @@ async def storage_poller(cfg: dict, root: str, notifier: "alerts.Notifier | None
     # mirrored — a reporter that keeps naming handled subtrees stops being read (audit F2).
     _sub = acfg.get("include_subtrees", ["stored", "cpap"])
     archive_subtrees = [s for s in _sub if isinstance(s, str)] if isinstance(_sub, list) else []
+    # THE SEAL PRUNE IS OPT-IN, and it needs the copy that `_archive_transfer` makes: an rsync target with
+    # `include_seals` on, and a night window to follow. Asked for without those, it says so once and deletes nothing.
+    # `report` runs the same proof and deletes nothing, so the owner can read the list before the yes.
+    delete_seals = scfg.get("prune_seals") is True
+    prune_seals = delete_seals or scfg.get("prune_seals") == "report"
+    if prune_seals and not (archive_enabled and not acfg.get("dest") and acfg.get("include_seals", True)):
+        log.warning("storage: prune_seals is on, but no rsync archive copies the seals — no seal is deleted")
+        prune_seals = False
+    elif prune_seals and keep_nights <= 0:
+        log.warning("storage: prune_seals is on, but keep_nights is 0 — no seal is deleted")
+        prune_seals = False
+    seals_asked_on = None  # the day the archive last answered for every candidate
+    seals_held: dict[str, str] = {}
+    seals_ready: list[str] = []  # `report` only: the seals that passed the proof and are still here
     low_alerted = False
     _retention_block_warned = False
     while not _STOP.is_set():
@@ -10930,6 +10945,41 @@ async def storage_poller(cfg: dict, root: str, notifier: "alerts.Notifier | None
             # OFF THE LOOP (§L3): a walk over the stitched tree, on the loop that stamps BLE frames.
             _derived = await asyncio.to_thread(diskguard.tree_bytes, stitch_31d.stitch_dir_from_cfg(cfg, root))
             rep["derived_gb"] = diskguard.as_gb(_derived)
+            # THE SEALS SHARE THE VOLUME TOO, AND THEY OUTLIVE THEIR NIGHTS. Retention prunes `captures`
+            # and nothing prunes the outbox, so a sealed night leaves its seal behind for good. On
+            # 2026-12-16 that was 22 GB over 63 seals, 5 of them for nights already pruned, and no
+            # surface named it. `storage.prune_seals` is the owner's switch, and it is off by default.
+            _outbox = sealbox.outbox_from_cfg(cfg, root)
+            # ONCE A DAY, because the proof reads each whole seal on both sides and one night leaves per day.
+            # A link that did not answer is asked again at the next poll.
+            if prune_seals and seals_asked_on != today:
+                assert archive_target is not None  # prune_seals without one was turned off above
+                old_seals = await asyncio.to_thread(
+                    seal_prune.past_retention, _outbox, diskguard.list_nights(captures), keep_nights, today
+                )
+                seals_gone, now_held, answered = await seal_prune.prune_copied(
+                    _outbox, old_seals, archive_target, delete=delete_seals
+                )
+                if answered:
+                    seals_asked_on = today
+                if not delete_seals:
+                    if seals_gone != seals_ready:
+                        log.info(
+                            "storage: prune_seals would delete %d seal(s): %s", len(seals_gone), ", ".join(seals_gone)
+                        )
+                    seals_ready = seals_gone
+                elif seals_gone:
+                    log.info("storage: pruned %d seal(s) the archive holds: %s", len(seals_gone), ", ".join(seals_gone))
+                if now_held and now_held != seals_held:
+                    log.warning(
+                        "storage: %d old seal(s) stay in the outbox: %s",
+                        len(now_held),
+                        ", ".join(f"{n} ({why})" for n, why in sorted(now_held.items())),
+                    )
+                seals_held = now_held
+            rep["seals_held"] = seals_held
+            rep["seals_ready"] = seals_ready
+            rep["seals_gb"] = diskguard.as_gb(await asyncio.to_thread(diskguard.tree_bytes, _outbox))
             rep["retention_held_reason"] = (
                 (
                     f"{len(held)} night(s) past the {keep_nights}-night policy are unmirrored "
@@ -10942,15 +10992,15 @@ async def storage_poller(cfg: dict, root: str, notifier: "alerts.Notifier | None
             if rep["low"] and not low_alerted:  # edge-triggered: one alert per low episode
                 low_alerted = True
                 # Ship the CAUSE with the symptom. A "disk low" alert on a box whose pruning is held
-                # by a dead backup volume is otherwise actively misleading — it reads as "raise
-                # keep_nights", which is the one action that would not help.
+                # by a dead backup volume is otherwise actively misleading — it reads as "keep
+                # fewer nights", which is the one action that would not help.
                 extra = (
                     (
                         f" Retention is HELD on {len(held)} unmirrored night(s) — fix the backup "
-                        f"volume ({archive_dest}); raising keep_nights will NOT free space."
+                        f"volume ({archive_dest}); changing keep_nights will NOT free space."
                     )
                     if held
-                    else " Captures may soon fail — free space or raise keep_nights."
+                    else " Captures may soon fail — free space or set a smaller storage.keep_nights (0 never prunes)."
                 )
                 # NAME THE DERIVED TREE IN THE ALERT (residue row
                 # 2026-12-10-no-policy-covers-the-derived-stitched-tree). The row measured 35 GB of
@@ -10971,6 +11021,15 @@ async def storage_poller(cfg: dict, root: str, notifier: "alerts.Notifier | None
                     extra += (
                         f" {rep['derived_gb']} GB sits in the derived stitch tree ({_stitched_at}),"
                         " which the next stitch rewrites; no retention window prunes it."
+                    )
+                # The same three cases for the seals, with one difference: a box that seals nothing has
+                # no outbox, and that is no unread share. Only a box that seals owes the "did not read".
+                if rep["seals_gb"] is None:
+                    if (cfg.get("seal") or {}).get("enabled"):
+                        extra += f" The seal outbox ({_outbox}) did not read, so its share of the volume is unknown."
+                elif rep["seals_gb"] > 0:
+                    extra += f" {rep['seals_gb']} GB sits in the seal outbox ({_outbox}); " + (
+                        f"{len(seals_held)} old seal(s) are held." if prune_seals else "no retention window prunes it."
                     )
                 # THE JOURNAL LINE IS OUTSIDE THE NOTIFIER BRANCH (CAPTURE-HOST-DEEP-AUDIT §C2). There
                 # was NO log call for the low-free-space condition anywhere in this file, so on a box
@@ -12079,7 +12138,12 @@ async def qc_poller(cfg: dict, root: str, notifier: "alerts.Notifier | None" = N
 
 
 async def _archive_transfer(
-    captures: str, target: dict, settle: float, schedule: dict, subtrees: "Iterable[str]" = ()
+    captures: str,
+    target: dict,
+    settle: float,
+    schedule: dict,
+    subtrees: "Iterable[str]" = (),
+    outbox: str | None = None,
 ) -> None:
     """Push every settled, not-yet-confirmed night to a TRANSFER target (rsync over SSH).
 
@@ -12134,6 +12198,20 @@ async def _archive_transfer(
         if not res["ok"]:
             log.warning("archive: subtree %s NOT pushed to %s — %s", name, target.get("host"), res["detail"])
             return
+    # THE SEALS, last. They sit beside `captures` and not under it, so no list above reaches them, and a
+    # seal outlives its night: once retention prunes the night, the outbox held the one copy of the seal.
+    # They are ciphertext, and the raw nights they seal are on this remote already. Only the seals and their
+    # records go: the patient card in the same folder holds the key.
+    if outbox is None or not os.path.isdir(outbox):
+        return
+    res = await storage_targets.push_night(outbox, target, only=storage_targets.SEAL_FILES)
+    STATUS.setdefault("archive", {})["seals"] = {
+        "ok": res["ok"],
+        "verified": res["verified"],
+        "detail": res["detail"],
+    }
+    if not res["ok"]:
+        log.warning("archive: the seals were NOT pushed to %s — %s", target.get("host"), res["detail"])
 
 
 async def loss_poller(cfg: dict, root: str, notifier: "alerts.Notifier | None" = None):
@@ -12491,27 +12569,36 @@ async def seal_poller(cfg: dict, root: str):
     """CAPTURE-NIGHT-SEAL phase B (§13): seal each SETTLED night into `outbox/`, re-issue when a post-close
     writer changed the directory, and emit one `tepna.verdict/1` (`night-seal`) per attempt. Default OFF —
     `seal.enabled: true` is the owner's switch (a patient's night written into a folder a sync client may
-    watch). Keys live under `<root>/keys/` (generated once), the card under the outbox. Never touches
+    watch). Keys live under `<root>/keys/` (generated once), the card under `<root>/card/`. Never touches
     `captures/`; never runs on an active night (diskguard.active_nights)."""
     scfg = cfg.get("seal") or {}
     if not scfg.get("enabled"):
         log.info("seal: OFF — seal.enabled is false")
         return
     key_dir = scfg.get("key_dir") or os.path.join(root, "keys")
-    outbox = scfg.get("outbox") or os.path.join(root, "outbox")
+    outbox = sealbox.outbox_from_cfg(cfg, root)
     box_id = sealbox.box_id_of(cfg)
     try:
         signing_key, made_key = await asyncio.to_thread(sealbox.load_or_create_signing_key, key_dir)
         store, made_card = await asyncio.to_thread(sealbox.load_or_create_card_store, key_dir)
-        card_path = os.path.join(outbox, f"{box_id}-card-k{store['keyId']}.html")
+        card_folder = sealbox.card_dir(root)
+        card_path = os.path.join(card_folder, sealbox.card_name(box_id, store["keyId"]))
         if made_card or not os.path.exists(card_path):
             card_path = await asyncio.to_thread(
-                sealbox.write_card, outbox, box_id=box_id, store=store, signing_key=signing_key
+                sealbox.write_card, card_folder, box_id=box_id, store=store, signing_key=signing_key
             )
     except sealbox.SealBoxError as e:
         log.error("seal: REFUSED — %s; sealing is OFF until an operator fixes it", e)
         STATUS["seal"] = {"armed": False, "error": str(e)}
         return
+    # A card that an earlier version wrote beside the seals. Deleting it is the operator's, so it is said.
+    stray_cards = await asyncio.to_thread(sealbox.cards_in_outbox, outbox)
+    if stray_cards:
+        log.warning(
+            "seal: %s in %s holds the key that opens the seals beside it — move it out before that folder is synced",
+            ", ".join(stray_cards),
+            outbox,
+        )
     fp = sealfmt.fingerprint(seal.public_raw(signing_key))
     version = _suite_version(root)
     commit = verdict.commit_sha()
@@ -12531,6 +12618,7 @@ async def seal_poller(cfg: dict, root: str):
         "fingerprint": fp,
         "outbox": outbox,
         "card": card_path,
+        "card_in_outbox": stray_cards,
         "consent": sealbox.consent_value(cfg),
         "nights": {},
     }
@@ -12657,6 +12745,12 @@ async def archive_poller(cfg: dict, root: str):
     # regardless of what lands here. A non-list config value is ignored rather than crashing the poller.
     subtrees = acfg.get("include_subtrees", ["stored", "cpap"])
     subtrees = [s for s in subtrees if isinstance(s, str)] if isinstance(subtrees, list) else []
+    # Copied wherever the box seals, unless the config says not to. The transfer form only.
+    seals = (
+        sealbox.outbox_from_cfg(cfg, root)
+        if (cfg.get("seal") or {}).get("enabled") and acfg.get("include_seals", True)
+        else None
+    )
     interval = float(acfg.get("poll_sec", 3600))
     settle = float((cfg.get("storage") or {}).get("settle_sec", _NIGHT_SETTLE_S))
     captures = os.path.join(root, "captures")
@@ -12708,7 +12802,7 @@ async def archive_poller(cfg: dict, root: str):
                         f"is what to look at.",
                     )
             if xfer is not None:
-                await _archive_transfer(captures, xfer, settle, schedule, subtrees)
+                await _archive_transfer(captures, xfer, settle, schedule, subtrees, seals)
                 last_run = _now()
                 continue
             # Mirror only nights that have gone QUIET (no writes for `settle`), never the one still being

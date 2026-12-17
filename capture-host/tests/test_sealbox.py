@@ -215,14 +215,41 @@ def test_qr_svg_is_none_without_segno_and_an_svg_with_an_encoder(monkeypatch):
     assert sealbox.qr_svg("ABCD").lstrip().startswith("<svg")
 
 
+def test_the_written_card_carries_the_qr_of_its_own_code(tmp_path, monkeypatch):
+    k, _ = sealbox.load_or_create_signing_key(str(tmp_path))
+    store, _ = sealbox.load_or_create_card_store(str(tmp_path))
+    _, key = sealbox.current_card_key(store)
+    monkeypatch.setattr(sealbox, "qr_svg", lambda text: f"<svg>{text}</svg>")
+    p = sealbox.write_card(str(tmp_path / "card"), box_id="box1", store=store, signing_key=k)
+    with open(p, "rb") as fh:
+        page = fh.read().decode("utf-8")
+    assert f"<svg>{F.card_code_encode(key)}</svg>" in page
+
+
 def test_write_card_names_the_file_by_box_and_key_and_writes_atomically(tmp_path):
     kd = str(tmp_path / "keys")
-    ob = str(tmp_path / "outbox")
+    folder = sealbox.card_dir(str(tmp_path))
+    assert folder == str(tmp_path / "card")
     k, _ = sealbox.load_or_create_signing_key(kd)
     store, _ = sealbox.load_or_create_card_store(kd)
-    p = sealbox.write_card(ob, box_id="box1", store=store, signing_key=k)
-    assert p == os.path.join(ob, "box1-card-k1.html") and os.path.exists(p) and not os.path.exists(p + ".part")
+    p = sealbox.write_card(folder, box_id="box1", store=store, signing_key=k)
+    assert p == os.path.join(folder, "box1-card-k1.html") and os.path.exists(p) and not os.path.exists(p + ".part")
+    assert os.stat(folder).st_mode & 0o777 == 0o700, "the folder holds a key"
     assert F.fingerprint(seal.public_raw(k)) in open(p, encoding="utf-8").read()
+
+
+def test_cards_in_the_outbox_are_named_and_nothing_else_is(tmp_path):
+    for n in (
+        "b-card-k2.html",
+        "a-card-k12.html",
+        "a-card-k1.html.part",
+        "a-card-kx.html",
+        "card-k1.txt",
+        "a-2026-07-01.tepna",
+    ):
+        (tmp_path / n).write_text("")
+    assert sealbox.cards_in_outbox(str(tmp_path)) == ["a-card-k12.html", "b-card-k2.html"]
+    assert sealbox.cards_in_outbox(str(tmp_path / "never-made")) == []
 
 
 # ── (3) extra_info ──────────────────────────────────────────────────────────────────────────────────
@@ -259,6 +286,13 @@ def test_extra_info_reads_each_fact_from_where_it_lives_and_nulls_the_rest():
         ]
         == "yes"
     )
+
+
+def test_the_outbox_is_the_configured_one_or_the_default_under_the_root():
+    assert sealbox.outbox_from_cfg({}, "/r") == os.path.join("/r", "outbox")
+    assert sealbox.outbox_from_cfg({"seal": None}, "/r") == os.path.join("/r", "outbox")
+    assert sealbox.outbox_from_cfg({"seal": {"outbox": ""}}, "/r") == os.path.join("/r", "outbox")
+    assert sealbox.outbox_from_cfg({"seal": {"outbox": "/elsewhere"}}, "/r") == "/elsewhere"
 
 
 def test_box_id_defaults_to_the_hostname(monkeypatch):
