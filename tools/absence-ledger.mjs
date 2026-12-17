@@ -1370,6 +1370,96 @@ export const SEEDS = [
     state: 'accepted-with-reason',
     reason:
       'The fabricated experimental disc STAYS. A label with no registry entry must fail VISIBLY, and that is the ratified forcing function for badge coverage (owner, 2026-08-16), so the remedy is the label population rather than the fallback. Heron measured the population on 2026-11-24 over the four ECGDex surfaces: 113 labels, ONE fallthrough. That one was Intervals (QRS/QT/PR), the withheld-notice row that stands in for three interval metrics when no median beat was built and carries no number at all. It now sits in _META_DENY, so the row prints its reason with no disc. A new group in tests/dex-tests.js harvests the population on every run and reds on the next fallthrough.'
+  },
+  {
+    at: 'dex-profile.js:1010',
+    state: 'fixed',
+    note: 'BOOKKEEPING. Already fixed on main and hand-read 2026-12-17 by Magpie against origin/main 006c522dc. The elevation caption has three states. A null elevation reads `not set`, and a measured 0 m reads as measured. `popDefaults` keeps the null. Read by content, never by a snippet match.'
+  },
+  {
+    at: 'glucodex-app.js:1069',
+    state: 'fixed',
+    note: 'BOOKKEEPING. Already fixed on main and hand-read 2026-12-17 by Magpie against origin/main 006c522dc. The QTc trend skips a point with no finite `tMin` or `qtc`, so no point lands at the ECG start. Read by content, never by a snippet match.'
+  },
+  {
+    at: 'glucodex-app.js:1120',
+    state: 'fixed',
+    note: 'BOOKKEEPING. Already fixed on main and hand-read 2026-12-17 by Magpie against origin/main 006c522dc. `mageR` is null when MAGE is null. `glyVar` drops that term and renormalises the other weights over 0.65. Read by content, never by a snippet match.'
+  },
+  {
+    at: 'glucodex-dsp.js:447',
+    state: 'fixed',
+    note: 'BOOKKEEPING. Already fixed on main and hand-read 2026-12-17 by Magpie against origin/main 006c522dc. `cadence` is null with the reason `cadence-unmeasurable`. The 5 min grid step is published apart as `cadenceAssumed`. The Integrator reads the null and derives the cadence from the cells. Read by content, never by a snippet match.'
+  },
+  {
+    at: 'glucodex-dsp.js:920',
+    state: 'fixed',
+    note: 'BOOKKEEPING. Already fixed on main and hand-read 2026-12-17 by Magpie against origin/main 006c522dc. `gvp` tests both endpoints with `_ana`, and it publishes the pair count. A null result reads as an em dash in all three GlucoDex views. Read by content, never by a snippet match.'
+  },
+  {
+    at: 'motiondex-dsp.js:1274',
+    state: 'fixed',
+    note: 'BOOKKEEPING. Already fixed on main and hand-read 2026-12-17 by Magpie against origin/main 006c522dc. An undetermined unit stays null. Position, actigraphy and effort refuse with `unit-unknown`, and the signal quality reads a null confidence with the same flag. Read by content, never by a snippet match.'
+  },
+  {
+    at: 'oxydex-dsp.js:4194',
+    state: 'fixed',
+    note: 'BOOKKEEPING. Already fixed on main and hand-read 2026-12-17 by Magpie against origin/main 006c522dc. An unobserved recovery is null, and so is its slope. `meanRecovery` averages the observed recoveries only, with `recoveredCount` beside it. The CSV cell is empty, and `oxyDesatConf` only withholds a bonus. Read by content, never by a snippet match.'
+  },
+  {
+    at: 'cpapdex-render.js:1177',
+    state: 'fixed',
+    note: 'BOOKKEEPING. Already fixed on main and hand-read 2026-12-17 by Magpie against origin/main 006c522dc. The elements sort absence-last on a lifted stamp. The date span and the recent night come from the dated elements only. Read by content, never by a snippet match.'
+  },
+  {
+    at: 'dex-ingest.js:56',
+    state: 'fixed',
+    note: 'BOOKKEEPING. Already fixed on main and hand-read 2026-12-17 by Magpie against origin/main 006c522dc. `_stampMk` checks each component, and a rolled date or an out-of-range time answers null. Read by content, never by a snippet match.'
+  },
+  {
+    at: 'glucodex-app.js:563',
+    state: 'fixed',
+    note: 'BOOKKEEPING. Already fixed on main and hand-read 2026-12-17 by Magpie against origin/main 006c522dc. The spread is null when fewer than two sessions hold a median. Read by content, never by a snippet match.'
+  },
+  {
+    at: 'glucodex-app.js:565',
+    state: 'fixed',
+    note: 'BOOKKEEPING. Already fixed on main and hand-read 2026-12-17 by Magpie against origin/main 006c522dc. The largest drift reads the fitted sessions only, and it is null when none fit. Read by content, never by a snippet match.'
+  },
+  {
+    at: 'glucodex-app.js:1250',
+    state: 'fixed',
+    note: 'BOOKKEEPING. Already fixed on main and hand-read 2026-12-17 by Magpie against origin/main 006c522dc. The caller passes the null risk, and `fusionScatter` draws no point that has an absent coordinate. With no point left it shows a refusal. Read by content, never by a snippet match.'
+  },
+  {
+    at: 'glucodex-dsp.js:884',
+    state: 'fixed',
+    note: 'BOOKKEEPING. Already fixed on main and hand-read 2026-12-17 by Magpie against origin/main 006c522dc. `mage` answers null when no excursion passed 1 SD. The SD substitute is gone. Read by content, never by a snippet match.'
+  },
+  {
+    at: 'glucodex-dsp.js:1234',
+    state: 'fixed',
+    note: 'BOOKKEEPING. Already fixed on main and hand-read 2026-12-17 by Magpie against origin/main 006c522dc. A cell that `_ana` refuses ends the look-ahead window, so a bridged cell cannot supply the peak. Read by content, never by a snippet match.'
+  },
+  {
+    at: 'motiondex-dsp.js:475',
+    state: 'fixed',
+    note: 'BOOKKEEPING. Already fixed on main and hand-read 2026-12-17 by Magpie against origin/main 006c522dc. Each position fraction is null when no epoch held a sample. Read by content, never by a snippet match.'
+  },
+  {
+    at: 'motiondex-dsp.js:1123',
+    state: 'fixed',
+    note: 'BOOKKEEPING. Already fixed on main and hand-read 2026-12-17 by Magpie against origin/main 006c522dc. An unstamped chest sample is NaN on the time axis. Both pointers skip it, and `unstampedSamples` counts it. Read by content, never by a snippet match.'
+  },
+  {
+    at: 'glucodex-profile.js:58',
+    state: 'fixed',
+    note: 'BOOKKEEPING. Already fixed on main and hand-read 2026-12-17 by Magpie against origin/main 006c522dc. An unanswered diabetes status is null in both the shared-record path and the DOM path. Read by content, never by a snippet match.'
+  },
+  {
+    at: 'glucodex-profile.js:59',
+    state: 'fixed',
+    note: 'BOOKKEEPING. Already fixed on main and hand-read 2026-12-17 by Magpie against origin/main 006c522dc. An unanswered therapy is null in both the shared-record path and the DOM path. Read by content, never by a snippet match.'
   }
 ];
 
