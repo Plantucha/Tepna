@@ -353,8 +353,15 @@
   function stagesToEpochs(stages) {
     var epochs = [];
     var stageCounts = {};
+    var sleepUnknown = false;
     for (var s = 0; s < stages.length; s++) {
       var b = stages[s];
+      /* ∅ A block with no duration covers an unknown number of epochs. It labels none of them, and a
+         sleep block of unknown length leaves the REM share with no denominator. */
+      if (!(b.durSec > 0)) {
+        if (SLEEP_STAGES[b.stage]) sleepUnknown = true;
+        continue;
+      }
       var n = Math.max(1, Math.round(b.durSec / EPOCH_SEC));
       stageCounts[b.stage] = (stageCounts[b.stage] || 0) + n;
       if (b.sec == null || !isFinite(b.sec)) continue;
@@ -374,7 +381,32 @@
       stageCounts: stageCounts,
       nSleepEpochs: nSleepEp,
       nRemEpochs: nRemEp,
-      remFrac: nSleepEp > 0 ? +(nRemEp / nSleepEp).toFixed(4) : null
+      remFrac: nSleepEp > 0 && !sleepUnknown ? +(nRemEp / nSleepEp).toFixed(4) : null
+    };
+  }
+
+  /* TST in hours from the scored blocks. A block with no readable <Duration> took one epoch (30 s)
+     before, so a file that wrote none published a TST of 30 s per block, and an AHI over it. A sum with
+     an unknown term is unknown: one SLEEP block of unknown length refuses the total, by name. A wake
+     block of unknown length moves nothing here, and the census still counts it. */
+  function sleepTime(stages) {
+    var sec = 0,
+      nSleep = 0,
+      nNoDuration = 0,
+      unknown = false;
+    for (var i = 0; i < stages.length; i++) {
+      var known = stages[i].durSec > 0;
+      if (!known) nNoDuration++;
+      if (!SLEEP_STAGES[stages[i].stage]) continue;
+      nSleep++;
+      if (known) sec += stages[i].durSec;
+      else unknown = true;
+    }
+    return {
+      hours: nSleep > 0 && !unknown ? sec / 3600 : null,
+      reason: !nSleep ? 'no-staging' : unknown ? 'stage-duration-absent' : null,
+      nSleepBlocks: nSleep,
+      nNoDuration: nNoDuration
     };
   }
 
@@ -385,7 +417,7 @@
      <Start>…</Start><Duration>…</Duration></ScoredEvent>…  AHI = (apnea+hypopnea)/TST_hours.
      TST from staged sleep epochs (each 30 s, non-Wake). With no staging, TST and scoredAHI stay null
      (NSR-1, Shrike 333 A3): the recording duration is not a sleep time. analyzeRecord labels that
-     source `xml(no-staging)`. */
+     source `xml(no-staging)`, or `xml(stage-duration-absent)` when a sleep block gives no length. */
   function parseNsrrXml(xmlText, t0Ms) {
     var doc;
     try {
@@ -398,9 +430,7 @@
     var evNodes = doc.querySelectorAll('ScoredEvent, ScoredEvents > Event, Event');
     var nApnea = 0,
       nHypop = 0,
-      sleepEpochs = 0,
       events = [];
-    var stageDurSec = 0;
     var stages = [];
     evNodes.forEach(function (ev) {
       var conceptEl = ev.querySelector('EventConcept, Name, Type');
@@ -418,7 +448,7 @@
         var stage = stageOf(concept);
         if (!stage) return;
         // a staged block (one epoch, or many consecutive epochs of one stage sharing a Duration)
-        var blockSec = durSec != null && durSec > 0 ? durSec : EPOCH_SEC;
+        var blockSec = durSec > 0 ? durSec : null; // null: the file gives no length for this block
         stages.push({
           stage: stage,
           sec: startSec,
@@ -426,25 +456,24 @@
           tMs: t0Ms != null && startSec != null ? t0Ms + startSec * 1000 : null,
           concept: concept
         });
-        if (SLEEP_STAGES[stage]) {
-          sleepEpochs++;
-          stageDurSec += blockSec;
-        }
       }
     });
-    var tstHours = stageDurSec > 0 ? stageDurSec / 3600 : null;
+    var tst = sleepTime(stages);
+    var tstHours = tst.hours;
     var scoredAHI = tstHours && tstHours > 0 ? +((nApnea + nHypop) / tstHours).toFixed(2) : null;
 
     var grid = stagesToEpochs(stages);
     return {
       scoredAHI: scoredAHI,
       tstHours: tstHours,
+      tstReason: tst.reason,
+      nStageNoDuration: tst.nNoDuration,
       nApnea: nApnea,
       nHypop: nHypop,
       nResp: nApnea + nHypop,
       nEvents: evNodes.length,
       events: events,
-      staged: sleepEpochs > 0,
+      staged: tst.nSleepBlocks > 0,
       // ── §2a: the expert labels, no longer discarded ──
       stages: stages, // scored blocks, file order
       epochs: grid.epochs, // 30 s grid from recording start; holes are unscored gaps
@@ -555,7 +584,7 @@
         out.tstHours = p.tstHours;
         out.nApnea = p.nApnea;
         out.nHypop = p.nHypop;
-        out.ahiSource = p.staged ? 'xml(events/TST)' : 'xml(no-staging)';
+        out.ahiSource = p.tstReason ? 'xml(' + p.tstReason + ')' : 'xml(events/TST)';
       }
     }
     return out;
@@ -885,6 +914,7 @@
     findSignal: findSignal,
     stageOf: stageOf,
     stagesToEpochs: stagesToEpochs,
+    sleepTime: sleepTime,
     STAGE_BY_CODE: STAGE_BY_CODE,
     SLEEP_STAGES: SLEEP_STAGES,
     SPO2_LABELS: SPO2_LABELS

@@ -140852,6 +140852,25 @@
         T.eq('stagesToEpochs · counts are in EPOCHS, not blocks', g.stageCounts.REM, 3);
         T.eq('stagesToEpochs · Wake is excluded from the sleep denominator', g.nSleepEpochs, 5);
         T.eq('stagesToEpochs · remFrac = REM/sleep = 3/5', g.remFrac, 0.6);
+
+        /* ABSENCE-SURVEY nsrr-adapter.js:341 — a scored block with no <Duration> took 30 s. */
+        var n2 = { stage: 'N2', sec: 0, durSec: 1800 };
+        var remNo = { stage: 'REM', sec: 1800, durSec: null };
+        var wakeNo = { stage: 'Wake', sec: 1800, durSec: null };
+        T.eq('∅ 341 · CONTROL · known blocks sum to the sleep time', JSON.stringify(N.sleepTime([n2])), JSON.stringify({ hours: 0.5, reason: null, nSleepBlocks: 1, nNoDuration: 0 }));
+        var st = N.sleepTime([n2, remNo]);
+        T.eq('∅ 341 · a sleep block of unknown length refuses the sleep time', st.hours, null);
+        T.eq('∅ 341 · by name', st.reason, 'stage-duration-absent');
+        T.eq('∅ 341 · and the block is counted', st.nNoDuration, 1);
+        var wk = N.sleepTime([n2, wakeNo]);
+        T.eq('∅ 341 · a WAKE block of unknown length leaves the sleep time alone', wk.hours, 0.5);
+        T.eq('∅ 341 · but the census still counts it', wk.nNoDuration, 1);
+        T.eq('∅ 341 · no sleep block is `no-staging`, a different reason', N.sleepTime([wakeNo]).reason, 'no-staging');
+        var gNo = N.stagesToEpochs([n2, remNo]);
+        T.eq('∅ 341 · an unknown block labels no epoch', gNo.epochs.length, 60);
+        T.eq('∅ 341 · and adds none to the stage counts', gNo.stageCounts.REM, undefined);
+        T.eq('∅ 341 · so the REM share is null, not 0', gNo.remFrac, null);
+        T.eq('∅ 341 · while an unknown WAKE block keeps the REM share', N.stagesToEpochs([n2, wakeNo]).remFrac, 0);
         /* An unscored gap must stay a HOLE. Filling it with Wake would invent labels for a truncated
            file, and §2b would then score a detector against fiction — the exact failure §1 of the
            brief exists to stop (a detector validated against a label it was handed by us). */
@@ -140911,6 +140930,17 @@
         T.eq('TST fix · a code-only REM block now counts toward TST (0.5 h)', bare.tstHours, 0.5);
         T.eq('TST fix · so AHI is 1/0.5 = 2, not null-from-zero-TST', bare.scoredAHI, 2);
         T.eq('TST fix · and the night reads as staged', bare.staged, true);
+
+        var noDur = N.parseNsrrXml(
+          '<CMPStudyConfig><ScoredEvents>' +
+            '<ScoredEvent><EventConcept>REM|5</EventConcept><Start>0</Start></ScoredEvent>' +
+            '<ScoredEvent><EventConcept>Hypopnea|Hypopnea</EventConcept><Start>5</Start><Duration>20</Duration></ScoredEvent>' +
+            '</ScoredEvents></CMPStudyConfig>',
+          t0
+        );
+        T.eq('∅ 341 · a REM block with no <Duration> gives no sleep time', noDur.tstHours, null);
+        T.eq('∅ 341 · so no AHI (30 s of sleep gave 120 events/h)', noDur.scoredAHI, null);
+        T.eq('∅ 341 · and the reason is named', noDur.tstReason, 'stage-duration-absent');
 
         // an annotation file with no staging at all must still behave exactly as before
         var nost = N.parseNsrrXml(
