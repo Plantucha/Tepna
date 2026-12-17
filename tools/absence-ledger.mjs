@@ -1724,6 +1724,11 @@ export const SEEDS = [
     at: 'nsrr-adapter.js:341',
     state: 'fixed',
     note: "A scored block with no readable duration took 30 s, so a file that wrote none published a sleep time of 30 s a block and an AHI over it. One sleep block of unknown length now refuses the sleep time, the AHI and the REM share, with the reason `stage-duration-absent`. Plant: tests/dex-tests.js group 'NSRR PSG ingest adapter — known-answer (TEST-COVERAGE-FOLLOWUPS §2)'"
+  },
+  {
+    at: 'cohort-worker.js:227',
+    state: 'fixed',
+    note: "The PulseDex envelope carried an empty event list, and this worker never runs that detector, so the Integrator published a count of 0 events. The key is absent now, and the Integrator reads the channel as `absent` with a null count. Plant: tests/dex-tests.js group 'Cohort worker — a KIND boots and returns a real envelope (DEEP-AUDIT-V-FOLLOWUPS Tier-4)'"
   }
 ];
 
