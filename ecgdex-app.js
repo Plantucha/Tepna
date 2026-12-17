@@ -484,7 +484,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
             });
             DEVICE_ACC._relBase = false;
           }
-          const ep = DSP.stampEpochPositions(RESULT.epochs, DEVICE_ACC, ACC_FS, RESULT.t0Ms, RESULT.durSec, DEVICE_ACC && DEVICE_ACC._accFsSource);
+          const ep = DSP.stampEpochPositions(RESULT.epochs, DEVICE_ACC, ACC_FS, RESULT.t0Ms, DSP.axisEndSec(RESULT), DEVICE_ACC && DEVICE_ACC._accFsSource);
           const posEntryAt = (sec) => {
             const m = sec / 60;
             for (const p of ep) {
@@ -550,7 +550,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
       setTimeout(() => {
         let r;
         try {
-          r = DSP.analyze(rec, progress);
+          r = DSP.analyzeSettled(rec, progress);
         } catch (err) {
           showErr(err.message || String(err));
           progress(0, '');
@@ -1605,7 +1605,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
   }
 
   function renderACCComparison(r) {
-    const a = DSP.accAnalyze(r.deviceACC, r.accFs, r.t0Ms, r.durSec, r.epochs, r.deviceACC && r.deviceACC._accFsSource);
+    const a = DSP.accAnalyze(r.deviceACC, r.accFs, r.t0Ms, DSP.axisEndSec(r), r.epochs, r.deviceACC && r.deviceACC._accFsSource);
     if (!a) {
       $('accCard').style.display = 'none';
       return;
@@ -1698,7 +1698,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
   //  posture/breathing/motion block. Tier-gated per the build brief.
   // ════════════════════════════════════════════════════════════════════════
   function accExtraCards(r) {
-    const ex = r._accEx || DSP.accExtras(r.deviceACC, r.accFs, r.t0Ms, r.durSec, r.epochs, r.stages);
+    const ex = r._accEx || DSP.accExtras(r.deviceACC, r.accFs, r.t0Ms, DSP.axisEndSec(r), r.epochs, r.stages);
     if (!ex) return '';
     r._accEx = ex; // cache for the JSON export (avoid a 2nd heavy pass over a large ACC)
     window.accRRacc = ex.rracc;

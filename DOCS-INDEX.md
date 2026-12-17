@@ -567,7 +567,7 @@ first — this index maps the ~60 *markdown* docs; the block below surfaces the 
 | [`SELF-INGEST-FOLLOWUPS-IV-2026-07-04-BRIEF.md`](briefs/SELF-INGEST-FOLLOWUPS-IV-2026-07-04-BRIEF.md) | Residue from -III (both LOW): **F1** `OxyDex.reviewView`'s `nights` arg defaults to `review.elements` but OxyDex reloads return `review.nights` (harmless — always called … | Brief *(✅ DONE 2026-07-04 — F1 executed standalone: reviewView nights-default elements→nights + honest empty-nights placeholder; OxyDex re-bundled render-only EXPORT-INERT cf8f4ceaf1fe→7fbedea9a12f (reconciled a stale out-of-band bd269931cae1 ledger write), GATE A/B green. F2 stays standing-defer in-place — no -V spawned)* |
 | [`EXPORT-SHAPES.md`](docs/EXPORT-SHAPES.md) | **The light-vs-rich export contract per node** | Spec *(living)* |
 | [`VERDICT-CONTRACT.md`](docs/VERDICT-CONTRACT.md) | **`tepna.verdict/1` — a gate answers in ONE JSON object; prose is explanation, not the API.** | Reference |
-| [`EDGE-SETTLE-FLOOR-2026-10-18-BRIEF.md`](briefs/EDGE-SETTLE-FLOOR-2026-10-18-BRIEF.md) | **PROPOSED — one fixed settle time per sensor (p95 over 147 nights: start ECG 140 s, PPG 280 s, O2Ring 60 s; end 210 / 260 / 40 s) and one common start for fusion** | Executable brief *(PROPOSED 2026-10-18)* |
+| [`EDGE-SETTLE-FLOOR-2026-10-18-BRIEF.md`](briefs/EDGE-SETTLE-FLOOR-2026-10-18-BRIEF.md) | **IN-PROGRESS — one fixed settle time per sensor (p95 over 90 folded nights: start ECG 140 s, PPG 270 s, O2Ring 60 s; end 210 / 260 / 50 s). The three nodes apply it. The common start for fusion is open** | Executable brief *(IN-PROGRESS 2026-12-17)* |
 
 ---
 
