@@ -299,6 +299,32 @@
 
     /* ── EXPERIMENTAL — plausible ECGDex composite, not externally validated ── */
     afScreen: { label: 'AF Screen', unit: '', goodDirection: 'down', depth: 'advanced', evidence: 'experimental', cite: 'Atrial-fibrillation irregularity screen — directional only, not diagnostic' },
+    /* The two statistics that the AF screen votes on, and the alternans figure, each print on the
+       morphology card. Both statistics carry the tier of the screen that they feed. */
+    afIrregularity: {
+      label: 'RR irregularity',
+      unit: '',
+      goodDirection: 'down',
+      depth: 'advanced',
+      evidence: 'experimental',
+      cite: 'Mean coefficient of variation of RR over 32-beat windows — an input of the AF screen, not diagnostic'
+    },
+    afEntropy: {
+      label: 'ΔRR entropy',
+      unit: '',
+      goodDirection: 'down',
+      depth: 'advanced',
+      evidence: 'experimental',
+      cite: 'Mean normalised Shannon entropy of ΔRR in 25 ms bins over 32-beat windows — an input of the AF screen, not diagnostic'
+    },
+    twaUv: {
+      label: 'T-wave alternans',
+      unit: 'µV',
+      goodDirection: 'down',
+      depth: 'advanced',
+      evidence: 'experimental',
+      cite: 'Modified moving average over the ST-T window of one wearable lead — directional only, not diagnostic'
+    },
     hrvStability: { label: 'HRV Stability', unit: '', goodDirection: 'up', depth: 'research', evidence: 'experimental', cite: 'Overnight ln-RMSSD stability slope — ECGDex composite' },
     rsaEfficiency: { label: 'RSA Efficiency', unit: '', goodDirection: 'up', depth: 'research', evidence: 'experimental', cite: 'Inspiratory:expiratory HR ratio — cardiorespiratory composite' },
 
@@ -807,6 +833,9 @@
     'stage consensus': 'stageConsensus',
     'staging consensus': 'stageConsensus',
     'af screen': 'afScreen',
+    'rr irregularity': 'afIrregularity',
+    'δrr entropy': 'afEntropy',
+    't-wave alternans': 'twaUv',
     'hrv stability': 'hrvStability',
     /* The network card's own heading, so the series' badge resolves from the label the card renders
        and not from the fallback grade. */

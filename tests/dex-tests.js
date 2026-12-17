@@ -59591,7 +59591,11 @@
       };
       cap.renderCRC(rNoPlv);
       var crcHtml = String(el('crcBody').innerHTML);
-      T.ok('L972 · a refused PLV pill draws DIM, not red', /border-color:#6F8096;color:#6F8096">CRC PLV/.test(crcHtml), (crcHtml.match(/border-color:[^"]+">CRC PLV[^<]*/) || [''])[0]);
+      T.ok(
+        'L972 · a refused PLV pill draws DIM, not red',
+        /border-color:#6F8096;color:#6F8096">(?:<span class="ev[^>]*>[^<]*<\/span>)?CRC PLV/.test(crcHtml),
+        (crcHtml.match(/border-color:[^"]+">(?:<span class="ev[^>]*>[^<]*<\/span>)?CRC PLV[^<]*/) || [''])[0]
+      );
       T.ok('L972 · …and still says "no estimate"', /CRC PLV — <b>no estimate<\/b>/.test(crcHtml));
 
       /* L975 — the surge/baseline sentence needs BOTH windows. With `plvBaseline` null the drop is
@@ -160526,6 +160530,49 @@
       T.ok('∅ · control · an unresolvable label DOES mint the forbidden disc', E.idForLabel(probe) === null && E.badgeForLabel(probe, true) !== '', 'the detector must be able to see the defect');
       T.ok('∅ · control · the deny list swallows no real metric', /ev-measured/.test(E.badgeForLabel('Mean HR', true)), E.badgeForLabel('Mean HR', true));
       T.eq('∅ · control · a denied label is denied even with fallback off', E.badgeForLabel('Intervals (QRS/QT/PR)', false), '');
+    });
+
+    /* ════ ∅ · EVERY PILL THAT PRINTS A METRIC CARRIES ITS BADGE ═══════════════
+       The label harvest above reads the labels that a surface hands to a badge helper. A pill that
+       calls no helper was invisible to it, and 16 pills printed a graded number bare. This group
+       starts from the pills, so a new pill with a number and no badge reds here. */
+    group('∅ every ECGDex pill that prints a metric carries a badge', 'ecgdex-app · ecgdex-registry · evidence · badges · ∅', function (T) {
+      var src = String((env.sources || {})['ecgdex-app.js'] || '');
+      var E = env.EcgRegistry;
+      if (!src || !(E && typeof E.idForLabel === 'function')) {
+        T.skip('ecgdex-app.js text and env.EcgRegistry available', 'not in this lane');
+        return;
+      }
+      // A count of exported windows or of bus events states what the file holds. It grades no metric.
+      var COUNTS = ['qt.length', 'surges.length', 'ev.length - surges.length'];
+      function bare(text) {
+        return text
+          .split('<div class="gang-pill"')
+          .slice(1)
+          .map(function (t) {
+            return t.slice(0, t.indexOf('</div>'));
+          })
+          .filter(function (t) {
+            var body = t.slice(t.indexOf('>') + 1);
+            var counted = COUNTS.some(function (c) {
+              return body.indexOf('<b>${' + c + '}</b>') >= 0;
+            });
+            return body.indexOf('${') >= 0 && body.indexOf('evBadge(') < 0 && !counted;
+          });
+      }
+      T.ok('ANTI-VACUITY · the app draws its pills with this markup', src.split('<div class="gang-pill"').length > 20);
+      T.eq('no pill prints a value without a badge', JSON.stringify(bare(src)), '[]');
+      T.eq('CONTROL · a bare pill is seen', bare('<div class="gang-pill">x ${a.b}</div>').length, 1);
+      T.eq('CONTROL · a badged pill is not', bare('<div class="gang-pill">${evBadge(\'PIP\')}x ${a.b}</div>').length, 0);
+      [
+        ['RR irregularity', 'afIrregularity'],
+        ['ΔRR entropy', 'afEntropy'],
+        ['T-wave alternans', 'twaUv']
+      ].forEach(function (c) {
+        T.eq(c[0] + ' resolves to its own entry', E.idForLabel(c[0]), c[1]);
+        T.ok(c[0] + ' · the pill asks for that id, and the id carries the grade', src.indexOf("evBadge('" + c[1] + "')") >= 0 && /ev-experimental/.test(E.badgeForLabel(c[1], false)));
+        T.ok(c[0] + ' carries the experimental grade', /ev-experimental/.test(E.badgeForLabel(c[0], false)), E.badgeForLabel(c[0], false));
+      });
     });
 
     /* ════ ∅ · THE SLEEP-STAGE CHIPS CARRY A BADGE, AND NOT A FABRICATED ONE ═══════════════
