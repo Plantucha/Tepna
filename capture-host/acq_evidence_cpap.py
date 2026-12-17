@@ -108,6 +108,7 @@ def assemble_live(
     observed_duration_s: int | None = None,
     device_declared_duration_s: int | None = None,
     observed_interval_ms: float | None = None,
+    requested_interval_ms: float | None = None,
     artifact_sha256: str | None = None,
     artifact_valid: bool | None = None,
     stopped_cleanly: bool | None = None,
@@ -269,6 +270,7 @@ def assemble_live(
             "edf_artifact": edf_path,
             "records": facts.get("records"),
             "observed_interval_ms": observed_interval_ms,
+            "requested_interval_ms": requested_interval_ms,
             "stopped_cleanly": stopped_cleanly,
             # INV8 (cpap_continuity): `{continuity_status, continuity_gap_ms}` for the session this
             # envelope describes, or None when no tracker was wired. Beside `stopped_cleanly` because

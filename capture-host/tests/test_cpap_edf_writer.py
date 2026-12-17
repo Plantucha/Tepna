@@ -172,22 +172,6 @@ def _batch_iv(start, iv, flow=0.1, press=5.0):
     return b
 
 
-def test_an_off_rate_interval_warns_ONCE_not_per_batch(tmp_path, caplog):
-    """§2 — the device reports its own interval_ms per batch; the EDF is built at a FIXED 25 Hz (40 ms), so
-    an observed interval other than 40 ms means the file's timing will not match the stream. That is warned
-    exactly ONCE, on the first batch that carries a valid interval — never once per batch across a whole
-    night — and the check latches so it costs nothing thereafter."""
-    sink = W.EdfSink(str(tmp_path / "x"), SERIAL, flow_scale_verified=True)
-    sink.open({}, 25.0)
-    with caplog.at_level(logging.WARNING, logger="tepna.cpap"):
-        for _ in range(3):
-            sink.on_batch(_batch_iv("2026-08-23T22:15:03", 20))  # 20 ms = 50 Hz, off the BRP 25 Hz rate
-        sink.close()
-    warns = [r for r in caplog.records if "observed interval" in r.getMessage()]
-    assert len(warns) == 1, "the off-rate interval is warned once, not per batch"
-    assert sink._interval_checked is True
-
-
 def test_a_batch_without_interval_ms_skips_the_check_and_still_writes(tmp_path, caplog):
     """§2 — a batch that omits interval_ms carries no rate to validate; the check is simply skipped (it stays
     unchecked, no warning) and the capture proceeds. Absence of the field is not an error."""
@@ -224,33 +208,6 @@ def test_a_zero_interval_is_treated_as_no_valid_interval(tmp_path, caplog):
         sink.close()
     assert sink._interval_checked is False, "0 ms is not a valid interval — nothing validated"
     assert not [r for r in caplog.records if "observed interval" in r.getMessage()]
-
-
-def test_a_one_ms_interval_still_warns_as_off_rate(tmp_path, caplog):
-    """§2 boundary — interval_ms=1 IS a positive, valid interval (just wildly off the 40 ms BRP rate), so
-    `iv > 0` accepts it and it warns. Pins that the bound is `> 0`, not `> 1`: a `> 1` would silently skip
-    a 1 ms observation."""
-    sink = W.EdfSink(str(tmp_path / "x"), SERIAL, flow_scale_verified=True)
-    sink.open({}, 25.0)
-    with caplog.at_level(logging.WARNING, logger="tepna.cpap"):
-        sink.on_batch(_batch_iv("2026-08-23T22:15:03", 1))
-        sink.close()
-    warns = [r for r in caplog.records if "observed interval" in r.getMessage()]
-    assert len(warns) == 1 and sink._interval_checked is True
-
-
-def test_the_warn_names_both_the_observed_and_expected_interval(tmp_path, caplog):
-    """§2 — the warning must carry BOTH the observed interval AND the expected 40 ms, so an operator reading
-    it knows the actual vs the assumed. Pins both format args: a mutant dropping either (logging `None`)
-    is caught."""
-    sink = W.EdfSink(str(tmp_path / "x"), SERIAL, flow_scale_verified=True)
-    sink.open({}, 25.0)
-    with caplog.at_level(logging.WARNING, logger="tepna.cpap"):
-        sink.on_batch(_batch_iv("2026-08-23T22:15:03", 20))
-        sink.close()
-    msg = next(r.getMessage() for r in caplog.records if "observed interval" in r.getMessage())
-    assert "20" in msg, "the observed interval must appear in the warning"
-    assert "40" in msg, "the expected BRP interval must appear in the warning"
 
 
 def test_the_default_record_length_is_60_seconds(tmp_path):
@@ -533,3 +490,176 @@ def test_WXT13_an_unlink_that_fails_still_raises_the_write_error(tmp_path, monke
     monkeypatch.setattr(W.os, "unlink", lambda p: (_ for _ in ()).throw(OSError("unlink")))
     with pytest.raises(OSError, match="^replace$"):  # the cleanup error must not hide the write error
         _two_records(sink)
+
+
+# ── the stream's own rate ─────────────────────────────────────────────────────────────────────────────
+def _at(iv, n):
+    b = _batch("2026-08-23T22:15:03", [0.1] * n, [5.0] * n)
+    b["interval_ms"] = iv
+    return b
+
+
+def _read(path):
+    with open(path, "rb") as fh:
+        return cpap_edf.read_edf(fh.read())
+
+
+@pytest.mark.parametrize(
+    "iv, spr, labels",
+    [
+        (160, 375, ["Flow.160ms", "Press.160ms"]),
+        (500, 120, ["Flow.500ms", "Press.500ms"]),
+        (1, 60000, ["Flow.1ms", "Press.1ms"]),
+    ],
+)
+def test_the_header_carries_the_rate_that_the_device_states(tmp_path, caplog, iv, spr, labels):
+    sink = W.EdfSink(str(tmp_path / "x"), SERIAL, flow_scale_verified=True)
+    sink.open({}, 25.0)  # the request said 25 Hz; the batch is the authority
+    with caplog.at_level(logging.WARNING, logger="tepna.cpap"):
+        sink.on_batch(_at(iv, 2 * spr))
+        assert sink._flushed_records == 2, "the crash-safe file counts records at this rate"
+        sink.close()
+    edf = _read(sink.path)
+    assert [s.label.strip() for s in edf.signals[:2]] == labels
+    assert [s.spr for s in edf.signals[:2]] == [spr, spr]
+    assert (edf.n_records, float(edf.record_duration)) == (2, 60.0)
+    assert not caplog.records
+
+
+def test_a_batch_without_an_interval_takes_the_requested_rate(tmp_path):
+    sink = W.EdfSink(str(tmp_path / "x"), SERIAL, flow_scale_verified=True)
+    sink.open({}, 1000 / 160)
+    sink.on_batch(_at(None, 375))
+    sink.close()
+    assert _read(sink.path).signals[0].label.strip() == "Flow.160ms"
+
+
+@pytest.mark.parametrize("fs", [None, 0, "25"])
+def test_an_unusable_requested_rate_keeps_the_card_rate(tmp_path, fs):
+    sink = W.EdfSink(str(tmp_path / "x"), SERIAL, flow_scale_verified=True)
+    sink.open({}, fs)
+    sink.on_batch(_at(None, 1500))
+    sink.close()
+    assert _read(sink.path).signals[0].label.strip() == "Flow.40ms"
+
+
+def test_a_rate_stated_after_the_first_flush_rewrites_every_record(tmp_path):
+    """Records cached at the assumed rate hold 1500 samples; the file's records hold 375."""
+    sink = W.EdfSink(str(tmp_path / "x"), SERIAL, flow_scale_verified=True)
+    sink.open({}, 25.0)
+    n = 4 * 1500
+    ramp = [i / n for i in range(n)]
+    b = _batch("2026-08-23T22:15:03", ramp, [5.0] * n)
+    b["interval_ms"] = None
+    sink.on_batch(b)
+    assert sink._flushed_records == 4
+    sink.on_batch(_at(160, 375))
+    assert sink._flushed_records == 17
+    sink.close()
+    edf = _read(sink.path)
+    want = cpap_edf.brp_to_digital(ramp + [0.1] * 375, [])[0]
+    assert edf.n_records == 17 and list(edf.signals[0].samples) == want
+
+
+@pytest.mark.parametrize(
+    "iv, why",
+    [
+        (501, "no EDF at 501 ms: flow sampled slower than 2 Hz does not show each breath"),
+        (2000, "no EDF at 2000 ms: flow sampled slower than 2 Hz does not show each breath"),
+        (70, "no EDF at 70 ms: a 60 s record holds no whole number of samples"),
+        (37.5, "no EDF at 37.5 ms: a 60 s record holds no whole number of samples"),
+    ],
+)
+def test_a_rate_that_no_EDF_can_carry_is_refused_by_name_and_leaves_no_file(tmp_path, caplog, iv, why):
+    root = tmp_path / "x"
+    sink = W.EdfSink(str(root), SERIAL, flow_scale_verified=True)
+    sink.open({}, 25.0)
+    with caplog.at_level(logging.WARNING, logger="tepna.cpap"):
+        for _ in range(3):
+            sink.on_batch(_at(iv, 1500))
+        sink.close()
+    assert sink.refused == why
+    assert [r.getMessage() for r in caplog.records] == [f"CPAP EDF sink: {why}"], "one line, not one per batch"
+    assert sink.path is None and not root.exists()
+
+
+def test_a_faster_rate_stated_late_still_flushes_at_its_own_record_count(tmp_path):
+    """Four records at the assumed rate are two at 20 ms, so a kept count of four would skip two flushes."""
+    sink = W.EdfSink(str(tmp_path / "x"), SERIAL, flow_scale_verified=True)
+    sink.open({}, 25.0)
+    sink.on_batch(_at(None, 6000))
+    assert sink._flushed_records == 4
+    sink.on_batch(_at(20, 10))
+    assert sink._flushed_records == 2
+    with open(sink._part, "rb") as fh:
+        assert cpap_edf.read_edf(fh.read()).signals[0].label.strip() == "Flow.20ms"
+
+
+def test_a_refused_request_that_no_batch_contradicts_is_logged_once(tmp_path, caplog):
+    sink = W.EdfSink(str(tmp_path / "x"), SERIAL, flow_scale_verified=True)
+    sink.open({}, 0.5)
+    with caplog.at_level(logging.WARNING, logger="tepna.cpap"):
+        for _ in range(3):
+            sink.on_batch(_at(None, 5))
+    assert len(caplog.records) == 1 and "2000 ms" in sink.refused
+
+
+def test_the_refusal_reads_the_sinks_own_record_length(tmp_path):
+    sink = W.EdfSink(str(tmp_path / "x"), SERIAL, flow_scale_verified=True, record_seconds=7)
+    sink.open({}, 25.0)
+    sink.on_batch(_at(70, 100))
+    sink.close()
+    assert sink.refused is None and _read(sink.path).signals[0].spr == 100
+
+
+def test_build_brp_refuses_a_record_that_holds_a_part_sample():
+    with pytest.raises(ValueError, match="^a 60 s record holds no whole number of 70 ms samples$"):
+        cpap_edf.build_brp([0.1], [5.0], (2026, 8, 23, 22, 15, 3), SERIAL, interval_ms=70)
+
+
+@pytest.mark.parametrize("iv, label", [(40, "Flow.40ms"), (999, "Flow.999ms"), (1000, "Flow.1s"), (2000, "Flow.2s")])
+def test_a_label_names_whole_seconds_as_the_card_does(iv, label):
+    assert cpap_edf.rate_label("Flow.40ms", iv) == label
+
+
+def test_a_label_keeps_only_the_part_before_its_first_dot():
+    assert cpap_edf.rate_label("Flow.raw.40ms", 160) == "Flow.160ms"
+
+
+def test_a_new_sink_has_refused_nothing(tmp_path):
+    """`None` and not an empty reason: a reader must not see a refusal that nobody stated."""
+    assert W.EdfSink(str(tmp_path / "x"), SERIAL).refused is None
+
+
+def test_a_rate_stated_after_a_flush_starts_the_record_count_at_zero(tmp_path):
+    """One record at the assumed rate is 1500 samples. At 10 ms they are a quarter of a record."""
+    sink = W.EdfSink(str(tmp_path / "x"), SERIAL, flow_scale_verified=True)
+    sink.open({}, 25.0)
+    sink.on_batch(_at(None, 1500))
+    assert sink._flushed_records == 1
+    sink.on_batch(_at(10, 10))
+    assert sink._flushed_records == 0
+    sink.on_batch(_at(10, 4490))
+    assert sink._flushed_records == 1
+    assert _read(sink._part).n_records == 1
+
+
+@pytest.mark.parametrize("have, lack", [("flow", "pressure"), ("pressure", "flow")])
+def test_a_lone_channel_is_named_with_the_one_it_lacks(tmp_path, caplog, have, lack):
+    sink = W.EdfSink(str(tmp_path / "x"), SERIAL, flow_scale_verified=True)
+    b = _batch("2026-08-23T22:15:03", [0.1] if have == "flow" else [], [5.0] if have == "pressure" else [])
+    with caplog.at_level(logging.WARNING, logger="tepna.cpap"):
+        sink.on_batch(b)
+    assert caplog.messages == [
+        f"CPAP EDF sink: a batch carried {have} but not {lack} — skipped for both so the channels stay aligned "
+        "(1 unpaired batch(es) so far)"
+    ]
+
+
+def test_the_temporary_file_sits_beside_its_target(tmp_path, monkeypatch):
+    moved = []
+    real = os.replace
+    monkeypatch.setattr(W.os, "replace", lambda a, b: (moved.append((a, b)), real(a, b)))
+    sink = W.EdfSink(str(tmp_path / "x"), SERIAL, flow_scale_verified=True)
+    sink.on_batch(_at(40, 1500))
+    assert moved[0] == (sink._part + ".tmp", sink._part)

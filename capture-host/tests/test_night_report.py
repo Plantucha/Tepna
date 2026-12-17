@@ -340,7 +340,9 @@ def test_a_HELD_stream_FAILS_the_check_even_though_it_reports_ZERO_clips():
     pinned all night" call for different actions."""
     held = [{"stream": "ppg", "held": {"ratio": 0.99}, "rows": 1, "clips": {}}]
     assert nr.back_check({"class_b": held}) == ("fail", 0, 1)
-    line = nr.build("2026-09-08", {"devices": [], "class_b": held}, None)["line"]
+    r = nr.build("2026-09-08", {"devices": [], "class_b": held}, None)
+    assert r["held"] == 1
+    line = r["line"]
     assert "0 spans (1 held), back-check fail" in line
     # Both findings at once, and neither hides the other.
     both = nr.back_check({"class_b": held + [{"stream": "ppg2w", "held": None, "clips": {"ppg2w:ch0": 4}}]})
@@ -503,3 +505,40 @@ def test_the_restart_pair_renders_each_half_or_unknown_and_never_raises(tmp_path
     assert nr.main([str(tmp_path), "2026-12-13"]) == 0
     assert capsys.readouterr().out.startswith("2026-12-13: ring unknown h")
     assert "restarts     unknown" in (d / "NIGHT-REPORT.txt").read_text()
+
+
+def test_the_whole_file_of_a_night_with_readings_and_of_a_night_with_none(tmp_path):
+    summary = {"devices": REAL_DEVICES, "daemon": {"starts": 3, "inside_capture": 1}}
+    r = nr.build("2026-12-13", summary, None)
+    clock = nr.clock_lines(summary)
+    foot = [
+        "cpap firmware: unknown",
+        "",
+        "Every field above is a reading or the word `unknown`. A missing input is never a 0 —",
+        "a night nobody watched must not read like a night that went well.",
+        "",
+    ]
+    assert nr.render(r).split("\n") == [
+        r["line"],
+        "",
+        "night        2026-12-13",
+        "restarts     3 (1 inside a capture)",
+        f"ring_hours   {r['ring_hours']}",
+        "spans        unknown",
+        "held         unknown",
+        "back_check   unknown",
+        "sniffer      unknown",
+        "coverage     unknown",
+        *clock,
+        *foot,
+    ]
+    assert r["ring_hours"] is not None
+    bare = nr.render({"line": "L", "cpap_firmware": "cpap firmware: unknown"}).split("\n")
+    names = ("night", "restarts", "ring_hours", "spans", "held", "back_check", "sniffer", "coverage")
+    assert bare == ["L", "", *(f"{n:<12} unknown" for n in names), *foot]
+
+
+def test_a_version_file_with_a_broken_byte_still_gives_its_other_rows(tmp_path):
+    (tmp_path / nr.as11_version.FILENAME).write_bytes(b"\xff\xfe broken\n")
+    r = nr.read_night(str(tmp_path), "2026-12-13")
+    assert r["cpap_firmware"] == "cpap firmware: unknown"

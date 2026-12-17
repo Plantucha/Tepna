@@ -9,9 +9,11 @@ the shared bad-body 400; whatever the daemon reports is passed straight through 
 ok:false); and an exception in the op becomes a 500 that never crashes the monitor."""
 
 import os
+import re
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+import pytest  # noqa: E402
 from tests.test_webmon_api import _mk, _serve  # noqa: E402
 
 
@@ -28,8 +30,8 @@ def _post(tmp_path, body, cpap_stream):
 def _recorder(result=None, exc=None):
     calls = []
 
-    async def op(action):
-        calls.append(action)
+    async def op(action, **rate):
+        calls.append((action, rate) if rate else action)
         if exc is not None:
             raise exc
         return result if result is not None else {"ok": True, "streaming": action == "start"}
@@ -95,3 +97,34 @@ def test_a_malformed_body_is_the_shared_bad_body_response(tmp_path):
 
     status = _serve(app, go)
     assert status == 400 and calls == []
+
+
+# ── the stream rate ───────────────────────────────────────────────────────────────────────────────────
+@pytest.mark.parametrize("ms", [10, 160, 65000])
+def test_a_start_forwards_its_sample_interval(tmp_path, ms):
+    op, calls = _recorder()
+    status, _ = _post(tmp_path, {"action": "start", "sample_interval_ms": ms}, op)
+    assert status == 200 and calls == [("start", {"sample_interval_ms": ms})]
+
+
+@pytest.mark.parametrize("ms", [9, 65001, 0, -40, 160.0, "160", True, None])
+def test_an_out_of_range_interval_is_a_400_that_names_the_range_and_starts_nothing(tmp_path, ms):
+    op, calls = _recorder()
+    status, body = _post(tmp_path, {"action": "start", "sample_interval_ms": ms}, op)
+    assert status == 400 and calls == []
+    assert body == {"ok": False, "error": "sample_interval_ms must be a whole number from 10 to 65000"}
+
+
+def test_a_stop_carries_no_interval(tmp_path):
+    op, calls = _recorder()
+    status, _ = _post(tmp_path, {"action": "stop", "sample_interval_ms": 5}, op)
+    assert status == 200 and calls == ["stop"]
+
+
+def test_the_page_offers_the_three_rates_and_sends_the_choice_on_a_start_only():
+    with open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "monitor.html")) as fh:
+        page = fh.read()
+    box = page.split('id="cpapStreamRate"', 1)[1].split("</select>", 1)[0]
+    assert re.findall(r'value="(\d+)"( selected)?', box) == [("40", " selected"), ("160", ""), ("2000", "")]
+    assert "JSON.stringify(streaming ? {action}\n" in page
+    assert "{action, sample_interval_ms: Number($('#cpapStreamRate').value)}" in page

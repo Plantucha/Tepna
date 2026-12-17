@@ -16,6 +16,14 @@
 #     report counts the samples read and written for each signal.
 #   · No time is corrected. The stamps are device-clock times that count samples and slip by some
 #     seconds in a night (§8.4). The sidecar says so, because the EDF header cannot.
+#
+# The box runs this after each pull (`cpap_spool_caller.write_archive_edf`), so it must be safe to repeat:
+#
+#   · `--days N` writes only the spans that start in the last N days before the newest round. The box
+#     cannot commit a block before the device has it, so the rounds of those days hold all of them.
+#   · A later pull can bring a signal that failed before, and then the spans move. A file of an earlier
+#     run that overlaps a new one gets the suffix `.superseded`, so no hour counts twice.
+#   · A run that could not read each round replaces nothing. The earlier file can hold more than it can.
 from __future__ import annotations
 
 import argparse
@@ -140,17 +148,49 @@ def _publish(path: pathlib.Path, data: bytes) -> bool:
     return True
 
 
-def write_store(root: str, out: str) -> dict:
-    """Write every span in the spool store under `out`/DATALOG: `{files, samples, problems}`."""
+def _extent(sidecar: dict) -> tuple[int, int]:
+    """`(start ms, end ms)` on the device clock of the file that the sidecar describes, end excluded."""
+    start = min(sidecar["startMs"].values())
+    return start, start + sidecar["samples"] * sidecar["intervalMs"]
+
+
+def written_before(out: str) -> dict[pathlib.Path, tuple[int, int]]:
+    """`{EDF path: its extent}` for each file of an earlier run. A file with no sidecar is not ours."""
+    return {
+        side.with_suffix(".edf"): _extent(json.loads(side.read_bytes()))
+        for side in pathlib.Path(out, "DATALOG").glob("*/*.json")
+        if side.with_suffix(".edf").exists()
+    }
+
+
+def newest_round(root: str) -> datetime | None:
+    """When the box committed the newest round of the store, or None for an empty one."""
+    return max((datetime.fromisoformat(row["ts"]) for row, _path in spool.iter_committed(root)), default=None)
+
+
+def write_store(root: str, out: str, days: int | None = None) -> dict:
+    """Write the spans in the spool store under `out`/DATALOG: `{files, superseded, samples, problems}`.
+    `days` limits it to the spans that start in the last `days` days before the newest round."""
+    newest = newest_round(root) if days is not None else None
+    cut = newest - timedelta(days=days) if days is not None and newest is not None else None
+    # One day more, because the device clock and the clock of the box can differ.
+    since = cut - timedelta(days=1) if cut is not None else None
+    cut_ms = round(cut.timestamp() * 1000) if cut is not None else None
+    before = written_before(out)
+    superseded: set[pathlib.Path] = set()
+    written: set[pathlib.Path] = set()
     periods = read_periods(root)
     files, problems, samples, all_runs = [], [], {}, []
     for signal in (s for specs in FILES.values() for s, _label, _unit in specs):
-        blocks, bad = cpap_rc03.read_blocks(root, signal)
+        blocks, bad = cpap_rc03.read_blocks(root, signal, since)
         problems += bad
         found = runs(signal, blocks)
         samples[signal] = {"read": sum(len(r["raw"]) for r in found), "written": 0}
         all_runs += found
+    complete = not problems
     for lo, hi, covering in spans(all_runs):
+        if cut_ms is not None and lo < cut_ms:
+            continue
         tz = zone_of(periods, lo)
         if tz is None:
             problems.append(f"span at {lo}: no Summary record states the zone")
@@ -170,20 +210,38 @@ def write_store(root: str, out: str) -> dict:
             if stem.with_suffix(".edf").exists() and not stem.with_suffix(".json").exists():
                 problems.append(f"{day}/{stem.name}.edf: the file there has no sidecar, so it is not ours")
                 continue
+            path = stem.with_suffix(".edf")
+            first, last = _extent(sidecar)
+            overlap = {
+                p for p, (a, b) in before.items() if p.stem.endswith(suffix) and a < last and first < b and p != path
+            }
+            changes = overlap or (path in before and path.read_bytes() != data)
+            if changes and not complete:
+                problems.append(f"{day}/{stem.name}.edf: an earlier file stays, because a round did not read")
+                continue
+            superseded |= overlap
             _publish(stem.with_suffix(".json"), json.dumps(sidecar, indent=1, sort_keys=True).encode() + b"\n")
-            new = _publish(stem.with_suffix(".edf"), data)
+            new = _publish(path, data)
+            written.add(path)
             for _label, _unit, run in channels:
                 samples[run["signal"]]["written"] += sidecar["samples"]
             files.append({"file": f"{day}/{stem.name}.edf", "new": new, "signals": [c[0] for c in channels]})
-    return {"files": files, "samples": samples, "problems": problems}
+    # A span that was cut in two: its first part has the old name and is new, so it stays.
+    superseded -= written
+    for path in superseded:
+        for old in (path, path.with_suffix(".json")):
+            os.replace(old, old.with_name(old.name + ".superseded"))
+    gone = sorted(f"{p.parent.name}/{p.name}" for p in superseded)
+    return {"files": files, "superseded": gone, "samples": samples, "problems": problems}
 
 
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description="Write the AS11's archived waveforms as EDF files.")
     ap.add_argument("root", help="the spool store root (holds cpap_spool_ledger.jsonl and committed/)")
     ap.add_argument("out", help="the folder that receives DATALOG/<day>/*.edf; never the card's own folder")
+    ap.add_argument("--days", type=int, help="only the spans that start in the last DAYS days before the newest round")
     a = ap.parse_args(argv)
-    result = write_store(a.root, a.out)
+    result = write_store(a.root, a.out, a.days)
     print(json.dumps(result, indent=1))
     return 1 if result["problems"] or not result["files"] else 0
 
