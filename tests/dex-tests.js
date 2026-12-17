@@ -139100,6 +139100,52 @@
       T.ok('stages forward-fill onto the 30 s grid (W · N2→Light · R→REM)', Array.from(yl).join(',') === '0,1,3', Array.from(yl).join(','));
       T.ok('the pre-stated criterion is the published comparator offline 0.390', L.CRITERION.threshold === 0.39);
     });
+    group('∅ cohort-worker — a refused night clock places no desaturation', 'absence · cohort · oxydex', function (T) {
+      var CW = env.CohortWorker;
+      if (!CW) {
+        T.skip('the cohort-worker realm is booted', 'CohortWorker not in env — Node-lane only: the node:vm realm is built by run-tests.mjs');
+        return;
+      }
+      var f = CW.desatStamps;
+      T.ok('ANTI-VACUITY · desatStamps is reachable in the booted realm', typeof f === 'function');
+      T.ok('ANTI-VACUITY · runOxy is reachable in the booted realm', typeof CW.runOxy === 'function');
+      if (typeof f !== 'function' || typeof CW.runOxy !== 'function') return;
+      var J = JSON.stringify;
+      var ev = [{ nadirIdx: 10 }, { nadirIdx: 900 }];
+      // 960 rows over 480 min is a 30 s step: the nominal 1 Hz would put index 900 at +15 min
+      T.eq('the step comes from the night, not from 1 Hz', J(f(ev, 1000, 480, 960)), J({ tMs: [301000, 27001000], reason: null, nUndated: 0 }));
+      T.eq('a refused duration places nothing and names it', J(f(ev, 1000, null, 960)), J({ tMs: null, reason: 'no-sample-interval', nUndated: 2 }));
+      T.eq('a zero duration is no step either', f(ev, 1000, 0, 960).reason, 'no-sample-interval');
+      T.eq('an absent start time is its own reason', J(f(ev, null, 480, 960)), J({ tMs: null, reason: 'no-start-time', nUndated: 2 }));
+      T.eq('a night that detected nothing stays a measured empty list', J(f([], 1000, null, 960)), J({ tMs: [], reason: null, nUndated: 0 }));
+      T.eq('…and an artifact alone is not a detection', J(f([{ nadirIdx: 5, artifact: true }], 1000, null, 960)), J({ tMs: [], reason: null, nUndated: 0 }));
+      T.eq('an event with no index is counted, not dropped', J(f([{ startIdx: 2 }, {}], 0, 1, 60)), J({ tMs: [2000], reason: null, nUndated: 1 }));
+      // ── the WIRING, through the real parser: two recordings that differ only in one date jump ──
+      var p2 = function (x) {
+        return (x < 10 ? '0' : '') + x;
+      };
+      var csv = function (jumpDays) {
+        var out = ['Time,Oxygen Level,Pulse Rate,Motion'];
+        for (var i = 0; i < 3600; i++) {
+          var d = new Date(Date.UTC(2026, 0, 1 + (i >= 3000 ? jumpDays : 0), 1, 0, 0) + i * 1000);
+          var ph = i % 600;
+          // a ramp, not a step: the cleaner rejects an 8 % jump in one second as an artifact
+          var sp = ph < 300 || ph >= 380 ? 96 : Math.round(ph < 340 ? 96 - (ph - 300) / 5 : 88 + (ph - 340) / 5);
+          out.push(p2(d.getUTCHours()) + ':' + p2(d.getUTCMinutes()) + ':' + p2(d.getUTCSeconds()) + ' ' + p2(d.getUTCDate()) + '/01/2026,' + sp + ',60,0');
+        }
+        return out.join('\n');
+      };
+      var run = function (jump) {
+        return CW.runOxy({ nights: [{ present: { OxyDex: true }, files: { oxyCSV: csv(jump) } }] }).score.nights[0];
+      };
+      var ok = run(0),
+        bad = run(20);
+      T.ok('the sound night places its desaturations', ok.durationMin > 0 && Array.isArray(ok.detectedDesatTMs) && ok.detectedDesatTMs.length > 0, J(ok));
+      T.ok('ANTI-VACUITY · OxyDex refuses the duration of the jumped night', bad.durationMin == null, J(bad));
+      T.ok('…and that night publishes no instants, with the reason and the count', bad.detectedDesatTMs === null && bad.detectedDesatReason === 'no-sample-interval' && bad.nDesatUndated > 0, J(bad));
+      T.eq('…while its detection count still stands', bad.nDesat, bad.nDesatUndated);
+    });
+
     group('Cohort worker — a KIND boots and returns a real envelope (DEEP-AUDIT-V-FOLLOWUPS Tier-4)', 'cohort · worker · realm', function (T) {
       var CW = env.CohortWorker;
       if (!CW) {
@@ -141543,6 +141589,8 @@
         var mr = CR.matchRecall;
         T.eq('matchRecall · every truth event matched ⇒ 1', mr([1000, 2000, 3000], [1000, 2000, 3000], -10, 60), 1);
         T.eq('matchRecall · nothing within the window ⇒ 0 (not null — the run happened, it just missed)', mr([999000], [1000], -10, 60), 0);
+        T.eq('matchRecall · detections with no placeable time (null) ⇒ null, never 0', mr(null, [1000], -10, 60), null);
+        T.eq('matchRecall · …and a night that detected nothing ([]) is still a measured 0', mr([], [1000], -10, 60), 0);
         T.eq('matchRecall · two of four truths matched ⇒ 0.5', mr([1000, 2000], [1000, 2000, 500000, 600000], -10, 60), 0.5);
         // ONE-TO-ONE: a single detection may not satisfy two truth events. Dropping the `used` set is the
         // classic recall-inflating bug — here it would report 1 instead of 0.5.

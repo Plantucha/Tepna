@@ -54,6 +54,7 @@
   }
 
   function matchRecall(detTMs, truthTMs, loSec, hiSec) {
+    if (!detTMs) return null;
     var lo = loSec * 1000,
       hi = hiSec * 1000,
       used = new Set(),
@@ -153,7 +154,10 @@
           row.t0Oxy = sc.t0Ms;
           row.durMin = sc.durationMin;
           // detected desat tMs from score
-          var detTMs = sc.detectedDesatTMs || [];
+          /* `null` is a night whose detected events have no placeable time. matchRecall answers null for
+             it: an empty list would read as "every truth event was missed". */
+          var detTMs = sc.detectedDesatTMs || null;
+          row.recallReason = sc.detectedDesatReason || null;
           row.recall = matchRecall(
             detTMs,
             truthEvents.map(function (e) {
@@ -344,9 +348,9 @@
         fmt(r.odiRatio, 3) +
         '</td>' +
         '<td class="num ' +
-        (r.recall != null && r.recall >= TOL.desatRecallMin ? 'ok' : 'bad') +
+        (r.recall == null ? '' : r.recall >= TOL.desatRecallMin ? 'ok' : 'bad') +
         '">' +
-        fmt(r.recall, 2) +
+        (r.recall == null && r.recallReason ? '— ' + r.recallReason : fmt(r.recall, 2)) +
         '</td>' +
         '<td class="num">' +
         fmt(r.minSpo2, 0) +
