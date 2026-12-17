@@ -109,7 +109,7 @@ first — this index maps the ~60 *markdown* docs; the block below surfaces the 
 | [`MOTIONDEX-BUILD-FOLLOWUPS-2026-07-18-BRIEF.md`](briefs/MOTIONDEX-BUILD-FOLLOWUPS-2026-07-18-BRIEF.md) | **What shipping MotionDex surfaced.** | Brief *(DONE 2026-08-01)* |
 | [`DOCS-LEDGER-CHECK3B-BLIND-ROW-2026-08-01-BRIEF.md`](briefs/DOCS-LEDGER-CHECK3B-BLIND-ROW-2026-08-01-BRIEF.md) | **Executed 2026-08-01 — the gate that reported "in sync" about rows it never read.** | Brief *(DONE 2026-08-01)* |
 | [`APNEA-TYPING-FUSION-2026-07-18-BRIEF.md`](briefs/APNEA-TYPING-FUSION-2026-07-18-BRIEF.md) | **Respiratory effort × desaturation → central-vs-obstructive apnea typing** | Brief *(DONE 2026-07-18)* |
-| [`CAPTURE-HOST-FOLLOWUPS-II-2026-07-16-BRIEF.md`](briefs/CAPTURE-HOST-FOLLOWUPS-II-2026-07-16-BRIEF.md) | **Findings + concerns from the second bring-up** | Brief *(PROPOSED 2026-08-26)* |
+| [`CAPTURE-HOST-FOLLOWUPS-II-2026-07-16-BRIEF.md`](briefs/CAPTURE-HOST-FOLLOWUPS-II-2026-07-16-BRIEF.md) | **Findings + concerns from the second bring-up** | Brief *(DONE 2026-12-16)* |
 | [`VIGIL-NIGHT-GUARDRAILS-2026-07-19-BRIEF.md`](briefs/VIGIL-NIGHT-GUARDRAILS-2026-07-19-BRIEF.md) | **Three operational guardrails so the bedside box stops *silently* losing a night** | Brief *(DONE 2026-07-19)* |
 | [`VIGIL-NIGHT-GUARDRAILS-FOLLOWUPS-2026-07-19-BRIEF.md`](briefs/VIGIL-NIGHT-GUARDRAILS-FOLLOWUPS-2026-07-19-BRIEF.md) | **Executes four of the parent's follow-ups** | Brief *(DONE 2026-07-19)* |
 | [`VIGIL-BLE-ROBUSTNESS-2026-07-19-BRIEF.md`](briefs/VIGIL-BLE-ROBUSTNESS-2026-07-19-BRIEF.md) | **Makes the box recover a link that is UP but carrying no data** | Brief *(DONE 2026-07-19)* |
