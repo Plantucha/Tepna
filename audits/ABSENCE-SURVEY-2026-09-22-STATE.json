@@ -27,8 +27,8 @@
   "findings": 290,
   "rows": 292,
   "halves": 2,
-  "open": 56,
-  "fixed": 227,
+  "open": 53,
+  "fixed": 230,
   "accepted-with-reason": 9
  },
  "consumerCensus": {
@@ -821,7 +821,8 @@
    "severity": "high",
    "occurrence": 0,
    "surveyLine": 785,
-   "state": "open"
+   "state": "fixed",
+   "note": "agreementSensitivity published slope 0 where proportionalBias had refused the fit, so a cap row of two pairs or of one magnitude read as no proportional bias. The slope is null there, and sensitivityCaption prints not identifiable. Plant: tests/dex-tests.js group 'resp-acc proportional bias — the tilt the flat limits hid'."
   },
   {
    "key": "10dab9a77a5d",
@@ -2869,7 +2870,8 @@
    "severity": "low",
    "occurrence": 0,
    "surveyLine": 776,
-   "state": "open"
+   "state": "fixed",
+   "note": "a cap row with no variance published r 0, which reads as no agreement. r is null there, and sensitivityCaption prints not identifiable. Plant: tests/dex-tests.js group 'resp-acc proportional bias — the tilt the flat limits hid'."
   },
   {
    "key": "31600c9c8b6c",
@@ -2878,7 +2880,8 @@
    "severity": "low",
    "occurrence": 0,
    "surveyLine": 974,
-   "state": "open"
+   "state": "fixed",
+   "note": "trivialBaseline published a skill of 0 when the constant has no error, so there is no denominator. skillMae and skillRmse are null there, and skillCaption prints not measurable. Plant: tests/dex-tests.js group 'resp-acc proportional bias — the tilt the flat limits hid'."
   },
   {
    "key": "86ee51fd8cac",
