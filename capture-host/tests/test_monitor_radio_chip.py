@@ -24,8 +24,8 @@ import pytest
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from test_monitor_device_cards import _extract  # noqa: E402
 
-_PIN_MAC = "AC:A7:F1:29:9D:1D"  # the page's process-wide pin, as the sidebar renders it
-_DEV_PIN = "00:01:95:CC:53:02"
+_PIN_MAC = "AA:BB:CC:DD:E0:1F"  # the page's process-wide pin, as the sidebar renders it
+_DEV_PIN = "AA:BB:CC:DD:E0:24"
 
 CASES = {
     # The ordinary box: one radio, no per-device key. The sidebar says it, so the card stays quiet.
@@ -79,7 +79,7 @@ def test_a_device_on_the_sidebars_radio_draws_nothing():
 
 def test_a_per_device_pin_names_the_radio_the_device_is_actually_on():
     out = _render()
-    assert "radio 53:02" in out["perdevice"], out["perdevice"]
+    assert "radio E0:24" in out["perdevice"], out["perdevice"]
     assert "warn" not in out["perdevice"], "a pin obeyed is not a warning"
     assert _DEV_PIN in out["perdevice"], "the title carries the whole MAC"
 

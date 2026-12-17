@@ -8,7 +8,7 @@ import json
 
 import ble_visibility as bv
 
-CPAP = "04:CD:15:3A:0B:BD"
+CPAP = "AA:BB:CC:DD:E0:29"
 OTHER = "AA:BB:CC:DD:EE:FF"
 
 

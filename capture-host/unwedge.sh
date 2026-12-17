@@ -5,7 +5,13 @@
 # The wedge signature: `bluetoothctl info` says Connected: yes while discovery cannot see the ring.
 # A connected peripheral stops advertising, so bleak's discovery-based connect fails "not found".
 set -u
-RING=D1:98:62:7C:92:B3
+# The ring's address is an argument, because the repo is public. The check comes BEFORE the trap and the
+# first step, so a refused run never touches the capture service.
+RING="${1:-}"
+if ! [[ "$RING" =~ ^([0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}$ ]]; then
+  echo "usage: unwedge.sh <ring address>   (the o2ring entry in the box's config.yaml holds it)" >&2
+  exit 2
+fi
 
 PY="${TEPNA_PYTHON:-/opt/tepna/capture-host/.venv/bin/python}"
 

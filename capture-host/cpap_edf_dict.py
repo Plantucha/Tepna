@@ -99,7 +99,7 @@ TYPES = {
         "header_const": {
             "version": "0",
             "patient": "X X X X 02FB D197",
-            "recording": "Startdate 29-JUL-2026 X X X SRN=23221590541 MID=46 VID=3",
+            "recording": "Startdate 29-JUL-2026 X X X SRN=20000000001 MID=46 VID=3",
             "header_bytes": "20224",
             "reserved": "EDF",
         },

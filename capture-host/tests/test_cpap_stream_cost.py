@@ -226,7 +226,7 @@ def test_connect_acquires_the_REAL_mtu_logs_it_and_sizes_the_write_step_by_it(mo
 
     async def go():
         with caplog.at_level(logging.INFO, logger=capture.log.name):
-            write, _recv, disconnect = await capture._cpap_ble_connect("04:CD:15:3A:0B:BD", "hci1")
+            write, _recv, disconnect = await capture._cpap_ble_connect("AA:BB:CC:DD:E0:29", "hci1")
         await write(b"x" * 250)  # step 244 → 2 chunks
         assert len(fb.instances[-1].written) == 2
         await disconnect()
@@ -267,7 +267,7 @@ def test_a_failed_mtu_acquire_REFUSES_a_multi_write_frame_and_leaves_the_link_up
 
     async def go():
         with caplog.at_level(logging.INFO, logger=capture.log.name):
-            write, _recv, disconnect = await capture._cpap_ble_connect("04:CD:15:3A:0B:BD", "hci1")
+            write, _recv, disconnect = await capture._cpap_ble_connect("AA:BB:CC:DD:E0:29", "hci1")
         # 40 bytes would need 2 writes at the old fallback step — now refused, and NOTHING reaches the wire
         with _p.raises(as11_pull.As11Error) as ei:
             await write(b"x" * 40)

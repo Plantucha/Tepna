@@ -748,7 +748,7 @@ MUSE = {
     "vendor": "Muse",
     "model": "S-Athena",
     "device_id": "DABBF026",
-    "address": "00:55:DA:BB:F0:26",
+    "address": "AA:BB:CC:DD:E0:6F",
     "streams": ["eeg"],
 }
 
@@ -822,7 +822,7 @@ def test_settings_offers_a_native_muse_only_the_accepted_presets_and_keeps_reque
 
 
 def test_settings_reports_an_unconfirmed_preset_as_null_and_offers_nothing_to_a_legacy_muse(tmp_path):
-    legacy = dict(MUSE, address="00:55:DA:BB:F0:27", name="Muse old")
+    legacy = dict(MUSE, address="AA:BB:CC:DD:E0:70", name="Muse old")
     app, *_ = _mk(tmp_path, devices=[dict(MUSE_ATHENA, preset="p1022"), legacy])
 
     async def go(c):

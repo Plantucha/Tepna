@@ -248,9 +248,9 @@ def test_a_phantom_link_is_wedged_and_names_the_address():
     """BlueZ says Connected while we say not — a stale link nobody can re-grab, because a 'connected'
     device stops advertising. The address is what the recovery ladder disconnects."""
     h = capture.classify_adapter_health(
-        [{"name": "Ring", "address": "D1:98:62:7C:92:B3", "connected": False, "bluez_connected": True}]
+        [{"name": "Ring", "address": "AA:BB:CC:DD:E0:10", "connected": False, "bluez_connected": True}]
     )
-    assert h["wedged"] is True and h["phantom"] == ["D1:98:62:7C:92:B3"]
+    assert h["wedged"] is True and h["phantom"] == ["AA:BB:CC:DD:E0:10"]
     assert "phantom BlueZ link" in h["reasons"][0]
 
 
@@ -600,13 +600,13 @@ def test_a_phantom_link_is_still_a_wedge_while_another_device_streams():
 
 # ── dual-radio failover: the pure parser + decision (VIGIL-OVERNIGHT-FINDINGS P1.5) ──────────────────
 _HCICONFIG_A = """hci1:\tType: Primary  Bus: USB
-\tBD Address: F0:D5:BF:1E:79:21  ACL MTU: 1021:4  SCO MTU: 96:6
+\tBD Address: AA:BB:CC:DD:E0:38  ACL MTU: 1021:4  SCO MTU: 96:6
 \tUP RUNNING\x20
 \tRX bytes:200530 acl:2105 sco:0 events:5714 errors:0
 \tName: 'vigil'
 
 hci0:\tType: Primary  Bus: USB
-\tBD Address: AC:A7:F1:29:9D:1D  ACL MTU: 1021:6  SCO MTU: 255:12
+\tBD Address: AA:BB:CC:DD:E0:1F  ACL MTU: 1021:6  SCO MTU: 255:12
 \tUP RUNNING\x20
 \tName: 'vigil #1'
 """
@@ -615,8 +615,8 @@ hci0:\tType: Primary  Bus: USB
 def test_parse_hciconfig_reads_both_controllers():
     a = capture.parse_hciconfig(_HCICONFIG_A)
     assert [x["hci"] for x in a] == ["hci1", "hci0"]
-    assert a[0]["mac"] == "F0:D5:BF:1E:79:21" and a[0]["up"] is True
-    assert a[1]["mac"] == "AC:A7:F1:29:9D:1D" and a[1]["up"] is True
+    assert a[0]["mac"] == "AA:BB:CC:DD:E0:38" and a[0]["up"] is True
+    assert a[1]["mac"] == "AA:BB:CC:DD:E0:1F" and a[1]["up"] is True
 
 
 def test_parse_hciconfig_marks_a_down_radio():
@@ -663,25 +663,25 @@ def test_failover_target_never_picks_the_null_address_adapter():
         _HCICONFIG_NULL_ADDR
         + """
 hci0:\tType: Primary  Bus: USB
-\tBD Address: AC:A7:F1:29:9D:1D  ACL MTU: 1021:6  SCO MTU: 255:12
+\tBD Address: AA:BB:CC:DD:E0:1F  ACL MTU: 1021:6  SCO MTU: 255:12
 \tUP RUNNING\x20
 """
     )
     adapters = capture.parse_hciconfig(text)
     # the null-address dongle is FIRST in hciconfig order, so an unguarded scan returns it. It stays
     # listed with mac None (L2, Tern batch 32); failover_target is the guard now.
-    assert [a["mac"] for a in adapters] == [None, "AC:A7:F1:29:9D:1D"]
-    assert capture.failover_target("00:01:95:CC:53:02", adapters) == "AC:A7:F1:29:9D:1D"
+    assert [a["mac"] for a in adapters] == [None, "AA:BB:CC:DD:E0:1F"]
+    assert capture.failover_target("AA:BB:CC:DD:E0:24", adapters) == "AA:BB:CC:DD:E0:1F"
 
 
 def test_addressable_accepts_an_ordinary_address():
-    assert capture._addressable("f0:d5:bf:1e:79:21") is True
+    assert capture._addressable("aa:bb:cc:dd:e0:38") is True
 
 
 def test_failover_target_picks_a_healthy_spare():
     adapters = capture.parse_hciconfig(_HCICONFIG_A)
     # pinned = the wedged dongle hci0 → fail over to hci1
-    assert capture.failover_target("AC:A7:F1:29:9D:1D", adapters) == "F0:D5:BF:1E:79:21"
+    assert capture.failover_target("AA:BB:CC:DD:E0:1F", adapters) == "AA:BB:CC:DD:E0:38"
 
 
 def test_failover_target_never_returns_the_pinned_adapter():
@@ -719,13 +719,13 @@ def test_parse_hciconfig_tolerates_leading_junk_and_a_malformed_address():
 
 # ── PER-ADAPTER INSTANCE PARTITION (PER-DEVICE-ADAPTER-PINNING §3.3b) ────────────────────────────────
 _ICFG = {
-    "adapter": "00:01:95:CC:53:02",
-    "adapters": {"sena": "00:01:95:CC:53:02", "ub500": "AC:A7:F1:29:9D:1D", "intel": "F0:D5:BF:1E:79:21"},
+    "adapter": "AA:BB:CC:DD:E0:24",
+    "adapters": {"sena": "AA:BB:CC:DD:E0:24", "ub500": "AA:BB:CC:DD:E0:1F", "intel": "AA:BB:CC:DD:E0:38"},
     "devices": [
         {"name": "H10"},
         {"name": "Verity"},
         {"name": "Ring", "adapter": "ub500"},
-        {"name": "Cpapish", "adapter": "AC:A7:F1:29:9D:1D"},
+        {"name": "Cpapish", "adapter": "AA:BB:CC:DD:E0:1F"},
     ],
 }
 
@@ -777,21 +777,21 @@ def test_the_partition_is_total_and_disjoint():
 def test_unowned_devices_names_a_device_no_instance_serves():
     """The whole point of unowned_devices(): make the invisible hole visible."""
     cfg = {
-        "adapter": "00:01:95:CC:53:02",
-        "adapters": {"sena": "00:01:95:CC:53:02"},
-        "devices": [{"name": "H10"}, {"name": "Orphan", "adapter": "AC:A7:F1:29:9D:1D"}],
+        "adapter": "AA:BB:CC:DD:E0:24",
+        "adapters": {"sena": "AA:BB:CC:DD:E0:24"},
+        "devices": [{"name": "H10"}, {"name": "Orphan", "adapter": "AA:BB:CC:DD:E0:1F"}],
     }
     assert capture.unowned_devices(cfg) == ["Orphan"]
 
 
 def test_resolve_adapter_name_passes_a_bare_mac_through():
-    assert capture.resolve_adapter_name(_ICFG, "AC:A7:F1:29:9D:1D") == "AC:A7:F1:29:9D:1D"
+    assert capture.resolve_adapter_name(_ICFG, "AA:BB:CC:DD:E0:1F") == "AA:BB:CC:DD:E0:1F"
     assert capture.resolve_adapter_name(_ICFG, None) is None
 
 
 def test_apply_instance_returns_the_mac_and_pins_it(caplog):
     with caplog.at_level("INFO"):
-        assert capture.apply_instance(_ICFG, "ub500") == "AC:A7:F1:29:9D:1D"
+        assert capture.apply_instance(_ICFG, "ub500") == "AA:BB:CC:DD:E0:1F"
     assert "serving 2 of 4 device(s)" in caplog.text
 
 
@@ -816,9 +816,9 @@ def test_apply_instance_announces_an_instance_that_owns_NOTHING(caplog):
 def test_apply_instance_shouts_about_unowned_devices(caplog):
     """The hole no single instance can see: a device pinned to a radio nothing serves."""
     cfg = {
-        "adapter": "00:01:95:CC:53:02",
-        "adapters": {"sena": "00:01:95:CC:53:02"},
-        "devices": [{"name": "H10"}, {"name": "Orphan", "adapter": "AC:A7:F1:29:9D:1D"}],
+        "adapter": "AA:BB:CC:DD:E0:24",
+        "adapters": {"sena": "AA:BB:CC:DD:E0:24"},
+        "devices": [{"name": "H10"}, {"name": "Orphan", "adapter": "AA:BB:CC:DD:E0:1F"}],
     }
     with caplog.at_level("ERROR"):
         capture.apply_instance(cfg, "sena")

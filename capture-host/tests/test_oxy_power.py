@@ -20,7 +20,7 @@ from cpap_acq import FailureClass as F
 
 S = P.PowerState
 L = oxy_lifecycle.OxyState
-ADDR = "D1:98:62:7C:92:B3"
+ADDR = "AA:BB:CC:DD:E0:10"
 
 
 def _pw(**kw):

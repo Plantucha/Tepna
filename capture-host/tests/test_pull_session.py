@@ -165,7 +165,7 @@ class FakeRing:
 class FakeDevice:
     """What BleakScanner hands back — the code reads .address and .name off it."""
 
-    def __init__(self, address="D1:98:62:7C:92:B3", name="O2Ring S8AW"):
+    def __init__(self, address="AA:BB:CC:DD:E0:10", name="O2Ring S8AW"):
         self.address, self.name = address, name
 
 
@@ -207,7 +207,7 @@ def _install(monkeypatch, ring, device=None, adv=None, capture=None):
     monkeypatch.setattr(pull_session.asyncio, "sleep", no_sleep)
 
 
-def _predicate(monkeypatch, tmp_path, address="D1:98:62:7C:92:B3"):
+def _predicate(monkeypatch, tmp_path, address="AA:BB:CC:DD:E0:10"):
     """Return the real device-match lambda `_pull_once` builds, for direct interrogation."""
     cap = {}
     _install(monkeypatch, FakeRing([], b""), capture=cap)
@@ -224,7 +224,7 @@ def test_a_complete_download_writes_the_dat_and_its_sidecar(tmp_path, monkeypatc
     blob = b"\x01\x03" + bytes(range(256)) * 8  # format_a marker + body
     ring = FakeRing(["20260719010000"], blob)
     _install(monkeypatch, ring)
-    got = _run(pull_session._pull_once("D1:98:62:7C:92:B3", str(tmp_path), "latest", 0, None, "0000"))
+    got = _run(pull_session._pull_once("AA:BB:CC:DD:E0:10", str(tmp_path), "latest", 0, None, "0000"))
 
     assert len(got) == 1 and got[0].endswith("Wellue_O2Ring-S_20260719010000_STORED.dat")
     assert open(got[0], "rb").read() == blob, "bytes must round-trip exactly"
@@ -253,7 +253,7 @@ def test_a_finalized_recording_carries_the_devices_own_session_summary(tmp_path,
     blob = hdr + body + bytes(t)
     ring = FakeRing(["20260720020000"], blob)
     _install(monkeypatch, ring)
-    got = _run(pull_session._pull_once("D1:98:62:7C:92:B3", str(tmp_path), "latest", 0, None, "0000"))
+    got = _run(pull_session._pull_once("AA:BB:CC:DD:E0:10", str(tmp_path), "latest", 0, None, "0000"))
     meta = json.load(open(got[0] + ".meta.json"))
     assert meta["finalized"] is True
     ds = meta["device_summary"]
@@ -287,7 +287,7 @@ def test_a_failing_envelope_never_costs_the_ring_pull_its_sidecar(tmp_path, monk
         raise ValueError("acq_evidence: clock_status='host_only' is not a declared word")
 
     monkeypatch.setattr(pull_session.acq_evidence_o2ring, "assemble_dat", boom)
-    got = _run(pull_session._pull_once("D1:98:62:7C:92:B3", str(tmp_path), "latest", 0, None, "0000"))
+    got = _run(pull_session._pull_once("AA:BB:CC:DD:E0:10", str(tmp_path), "latest", 0, None, "0000"))
 
     assert open(got[0], "rb").read() == blob, "the pulled bytes are untouched"
     meta = json.load(open(got[0] + ".meta.json"))
@@ -304,7 +304,7 @@ def test_the_transfer_survives_frames_split_across_notifications(tmp_path, monke
     blob = b"\x01\x03" + bytes(range(200)) * 3
     ring = FakeRing(["20260719010000"], blob, split_frames=True)
     _install(monkeypatch, ring)
-    got = _run(pull_session._pull_once("D1:98:62:7C:92:B3", str(tmp_path), "latest", 0, None, "0000"))
+    got = _run(pull_session._pull_once("AA:BB:CC:DD:E0:10", str(tmp_path), "latest", 0, None, "0000"))
     assert open(got[0], "rb").read() == blob
 
 
@@ -328,7 +328,7 @@ def test_adapter_pin_reaches_bleak_in_the_bluez_form(tmp_path, monkeypatch):
         return None
 
     monkeypatch.setattr(pull_session.asyncio, "sleep", no_sleep)
-    _run(pull_session._pull_once("D1:98:62:7C:92:B3", str(tmp_path), "latest", 0, "hci1", "0000"))
+    _run(pull_session._pull_once("AA:BB:CC:DD:E0:10", str(tmp_path), "latest", 0, "hci1", "0000"))
     assert seen["client"] == {"bluez": {"adapter": "hci1"}, "timeout": 30.0}, (
         "the connect timeout is a DECLARED bound (oxy_power.TIMEOUTS.connect_s), not bleak's default — "
         "the same 30 s, but named, so all seven phase bounds of the power lifecycle are numbers a reader "
@@ -347,21 +347,21 @@ def test_latest_picks_the_chronologically_newest_not_the_last_listed(tmp_path, m
     the newest night — sessions[-1] would grab whatever happened to be last."""
     ring = FakeRing(["20260719230000", "20260720010000", "20260718120000"], b"\x01\x03" + b"z" * 90)
     _install(monkeypatch, ring)
-    got = _run(pull_session._pull_once("D1:98:62:7C:92:B3", str(tmp_path), "latest", 0, None, "0000"))
+    got = _run(pull_session._pull_once("AA:BB:CC:DD:E0:10", str(tmp_path), "latest", 0, None, "0000"))
     assert got[0].endswith("20260720010000_STORED.dat")
 
 
 def test_all_pulls_every_session(tmp_path, monkeypatch):
     ring = FakeRing(["20260719010000", "20260720010000"], b"\x01\x03" + b"y" * 90)
     _install(monkeypatch, ring)
-    got = _run(pull_session._pull_once("D1:98:62:7C:92:B3", str(tmp_path), "all", 0, None, "0000"))
+    got = _run(pull_session._pull_once("AA:BB:CC:DD:E0:10", str(tmp_path), "all", 0, None, "0000"))
     assert len(got) == 2 and len(_dat(tmp_path)) == 2
 
 
 def test_no_sessions_returns_empty_and_still_disconnects(tmp_path, monkeypatch):
     ring = FakeRing([], b"")
     _install(monkeypatch, ring)
-    assert _run(pull_session._pull_once("D1:98:62:7C:92:B3", str(tmp_path), "latest", 0, None, "0000")) == []
+    assert _run(pull_session._pull_once("AA:BB:CC:DD:E0:10", str(tmp_path), "latest", 0, None, "0000")) == []
     assert _dat(tmp_path) == []
     assert ring.ended is True, "the early return must still leave the BLE link closed"
 
@@ -373,7 +373,7 @@ def test_an_implausible_declared_size_skips_the_session_without_writing(tmp_path
     believes is a night; skipping is correct, and it must leave NOTHING behind."""
     ring = FakeRing(["20260719010000"], b"\x01\x03" + b"q" * 100, declared=declared)
     _install(monkeypatch, ring)
-    got = _run(pull_session._pull_once("D1:98:62:7C:92:B3", str(tmp_path), "latest", 0, None, "0000"))
+    got = _run(pull_session._pull_once("AA:BB:CC:DD:E0:10", str(tmp_path), "latest", 0, None, "0000"))
     assert got == [] and _dat(tmp_path) == []
 
 
@@ -394,7 +394,7 @@ def test_the_largest_plausible_size_is_still_accepted(tmp_path, monkeypatch):
         return await real_wait(q, op, timeout=timeout)
 
     monkeypatch.setattr(pull_session, "_wait", flaky)
-    got = _run(pull_session._pull_once("D1:98:62:7C:92:B3", str(tmp_path), "latest", 0, None, "0000"))
+    got = _run(pull_session._pull_once("AA:BB:CC:DD:E0:10", str(tmp_path), "latest", 0, None, "0000"))
     assert len(got) == 1, "a size just under the cap must not be rejected"
 
 
@@ -417,7 +417,7 @@ def test_a_truncated_transfer_still_writes_but_the_sidecar_shows_the_shortfall(t
 
     monkeypatch.setattr(pull_session, "_wait", cut_off)
 
-    got = _run(pull_session._pull_once("D1:98:62:7C:92:B3", str(tmp_path), "latest", 0, None, "0000"))
+    got = _run(pull_session._pull_once("AA:BB:CC:DD:E0:10", str(tmp_path), "latest", 0, None, "0000"))
     assert len(got) == 1, "the partial data must still be saved"
     meta = json.load(open(got[0] + ".meta.json"))
     assert meta["bytes"] < meta["declared_size"], "the shortfall must be visible in the sidecar"
@@ -443,7 +443,7 @@ def test_an_empty_chunk_stops_the_transfer_rather_than_looping_forever(tmp_path,
         return await real_wait(q, op, timeout=timeout)
 
     monkeypatch.setattr(pull_session, "_wait", once)
-    got = _run(pull_session._pull_once("D1:98:62:7C:92:B3", str(tmp_path), "latest", 0, None, "0000"))
+    got = _run(pull_session._pull_once("AA:BB:CC:DD:E0:10", str(tmp_path), "latest", 0, None, "0000"))
     assert seen["n"] == 1, f"the transfer asked for more data after an empty chunk ({seen['n']} waits)"
     assert len(got) == 1 and os.path.getsize(got[0]) == 0
 
@@ -455,7 +455,7 @@ def test_a_ring_that_never_advertises_raises_device_not_found(tmp_path, monkeypa
 
     monkeypatch.setattr(pull_session.BleakScanner, "find_device_by_filter", find)
     with pytest.raises(pull_session.BleakDeviceNotFoundError):
-        _run(pull_session._pull_once("D1:98:62:7C:92:B3", str(tmp_path), "latest", 0, None, "0000"))
+        _run(pull_session._pull_once("AA:BB:CC:DD:E0:10", str(tmp_path), "latest", 0, None, "0000"))
 
 
 def test_pull_gives_up_immediately_when_not_waiting(tmp_path, monkeypatch):
@@ -521,7 +521,7 @@ def test_a_raising_progress_callback_does_not_break_the_transfer(tmp_path, monke
     def bad(*a, **k):
         raise ValueError("ui exploded")
 
-    got = _run(pull_session._pull_once("D1:98:62:7C:92:B3", str(tmp_path), "latest", 0, None, "0000", on_progress=bad))
+    got = _run(pull_session._pull_once("AA:BB:CC:DD:E0:10", str(tmp_path), "latest", 0, None, "0000", on_progress=bad))
     assert len(got) == 1 and os.path.getsize(got[0]) == len(blob)
 
 
@@ -532,7 +532,7 @@ def test_progress_reports_a_percentage_during_a_large_transfer(tmp_path, monkeyp
     _install(monkeypatch, ring)
     _run(
         pull_session._pull_once(
-            "D1:98:62:7C:92:B3", str(tmp_path), "latest", 0, None, "0000", on_progress=lambda *a: seen.append(a)
+            "AA:BB:CC:DD:E0:10", str(tmp_path), "latest", 0, None, "0000", on_progress=lambda *a: seen.append(a)
         )
     )
     assert seen, "a 60 kB transfer must report progress at least once"
@@ -542,7 +542,7 @@ def test_progress_reports_a_percentage_during_a_large_transfer(tmp_path, monkeyp
 def test_a_tiny_file_reports_zero_samples_and_no_trailer(tmp_path, monkeypatch):
     ring = FakeRing(["20260719010000"], b"\x01\x03tiny")
     _install(monkeypatch, ring)
-    got = _run(pull_session._pull_once("D1:98:62:7C:92:B3", str(tmp_path), "latest", 0, None, "0000"))
+    got = _run(pull_session._pull_once("AA:BB:CC:DD:E0:10", str(tmp_path), "latest", 0, None, "0000"))
     meta = json.load(open(got[0] + ".meta.json"))
     assert meta["approx_samples"] == 0, "too short to contain samples — must not report a fabricated count"
     assert meta["trailer"] == ""
@@ -551,7 +551,7 @@ def test_a_tiny_file_reports_zero_samples_and_no_trailer(tmp_path, monkeypatch):
 def test_format_a_is_false_without_the_marker(tmp_path, monkeypatch):
     ring = FakeRing(["20260719010000"], b"\xff\xffnot-format-a" + b"k" * 80)
     _install(monkeypatch, ring)
-    got = _run(pull_session._pull_once("D1:98:62:7C:92:B3", str(tmp_path), "latest", 0, None, "0000"))
+    got = _run(pull_session._pull_once("AA:BB:CC:DD:E0:10", str(tmp_path), "latest", 0, None, "0000"))
     assert json.load(open(got[0] + ".meta.json"))["format_a"] is False
 
 
@@ -562,11 +562,11 @@ def test_pull_skips_a_session_already_on_disk_at_the_same_size(tmp_path, monkeyp
     blob = b"\x01\x03" + b"z" * 90
     ts = "20260719010000"
     _install(monkeypatch, FakeRing([ts], blob))
-    got1 = _run(pull_session._pull_once("D1:98:62:7C:92:B3", str(tmp_path), "latest", 0, None, "0000"))
+    got1 = _run(pull_session._pull_once("AA:BB:CC:DD:E0:10", str(tmp_path), "latest", 0, None, "0000"))
     assert len(got1) == 1 and os.path.exists(tmp_path / f"Wellue_O2Ring-S_{ts}_STORED.dat")
     # same session, same dir, a fresh ring → skipped (already on disk at the same size)
     _install(monkeypatch, FakeRing([ts], blob))
-    got2 = _run(pull_session._pull_once("D1:98:62:7C:92:B3", str(tmp_path), "latest", 0, None, "0000"))
+    got2 = _run(pull_session._pull_once("AA:BB:CC:DD:E0:10", str(tmp_path), "latest", 0, None, "0000"))
     assert got2 == [], "a session already on disk at the same size must be skipped, not re-downloaded"
 
 
@@ -578,7 +578,7 @@ def test_pull_rejects_a_which_that_escapes_the_output_dir(tmp_path, monkeypatch)
 
     _install(monkeypatch, FakeRing(["20260719010000"], b"\x01\x03" + b"z" * 90))
     # enough `..` to resolve ABOVE out_dir whatever its depth — the containment guard must reject it
-    got = _run(pull_session._pull_once("D1:98:62:7C:92:B3", str(tmp_path), "../" * 40 + "evil", 0, None, "0000"))
+    got = _run(pull_session._pull_once("AA:BB:CC:DD:E0:10", str(tmp_path), "../" * 40 + "evil", 0, None, "0000"))
     assert got == [], "a which whose path escapes out_dir must be skipped, not turned into a path"
     assert not os.path.exists("/evil_STORED.dat")
 
@@ -587,7 +587,7 @@ def test_pull_skips_a_contained_but_nonstamp_which(tmp_path, monkeypatch):
     """A `which` that stays inside out_dir but is not a YYYYMMDDhhmmss stamp (e.g. 'notadate') passes the
     containment guard, then is rejected by the stamp-shape check — never sent to the device."""
     _install(monkeypatch, FakeRing(["20260719010000"], b"\x01\x03" + b"z" * 90))
-    got = _run(pull_session._pull_once("D1:98:62:7C:92:B3", str(tmp_path), "notadate", 0, None, "0000"))
+    got = _run(pull_session._pull_once("AA:BB:CC:DD:E0:10", str(tmp_path), "notadate", 0, None, "0000"))
     assert got == [], "a non-stamp `which` must be skipped"
 
 
@@ -597,16 +597,16 @@ def test_pull_skips_a_contained_but_nonstamp_which(tmp_path, monkeypatch):
 # suite. Since 2026-09-05 it is ADDRESS-ONLY (`oxy_presence.is_expected_ring`, standing ruling
 # 2026-08-27): the name arm it carried — "a MAC can rotate" — let any beacon in range summon a connect.
 def test_the_scan_matches_the_ring_by_address(tmp_path, monkeypatch):
-    match = _predicate(monkeypatch, tmp_path, address="D1:98:62:7C:92:B3")
+    match = _predicate(monkeypatch, tmp_path, address="AA:BB:CC:DD:E0:10")
     # advertises nothing recognisable, but it is the exact MAC we asked for
-    assert match(FakeDevice("D1:98:62:7C:92:B3", "BLE-4C21"), FakeAdv(None)) is True
+    assert match(FakeDevice("AA:BB:CC:DD:E0:10", "BLE-4C21"), FakeAdv(None)) is True
 
 
 def test_the_scan_refuses_a_ring_named_device_at_another_address(tmp_path, monkeypatch):
     """The name is attacker-controlled. A stranger's device (or a stranger's ring) broadcasting
     'O2Ring S8AW' from an address we did not pair with must NOT be connected to — that is the whole of
     the address-only ruling, and this is the arm the old `or` used to accept."""
-    match = _predicate(monkeypatch, tmp_path, address="D1:98:62:7C:92:B3")
+    match = _predicate(monkeypatch, tmp_path, address="AA:BB:CC:DD:E0:10")
     assert match(FakeDevice("FF:FF:FF:FF:FF:FF", "junk"), FakeAdv("O2Ring S8AW")) is False
     assert match(FakeDevice("11:22:33:44:55:66", "O2Ring S8AW"), FakeAdv(None)) is False
     assert match(FakeDevice("11:22:33:44:55:66", "junk"), FakeAdv("O2RING S8AW")) is False
@@ -615,31 +615,31 @@ def test_the_scan_refuses_a_ring_named_device_at_another_address(tmp_path, monke
 def test_the_scan_is_case_insensitive_on_both_sides_of_the_mac(tmp_path, monkeypatch):
     """A MAC typed in lowercase on the command line must match the uppercase one BlueZ reports — which
     is why both sides are upper()ed, not just one."""
-    match = _predicate(monkeypatch, tmp_path, address="d1:98:62:7c:92:b3")
-    assert match(FakeDevice("D1:98:62:7C:92:B3", "junk"), FakeAdv(None)) is True
+    match = _predicate(monkeypatch, tmp_path, address="aa:bb:cc:dd:e0:10")
+    assert match(FakeDevice("AA:BB:CC:DD:E0:10", "junk"), FakeAdv(None)) is True
 
 
 def test_the_scan_never_reads_the_name_at_all(tmp_path, monkeypatch):
     """A device with neither an advertised nor a cached name must be a clean address decision — and
     the predicate must not touch `.local_name`/`.name`, so an advert object without them cannot abort
     the scan with an AttributeError."""
-    match = _predicate(monkeypatch, tmp_path, address="D1:98:62:7C:92:B3")
-    assert match(FakeDevice("D1:98:62:7C:92:B3", None), object()) is True
+    match = _predicate(monkeypatch, tmp_path, address="AA:BB:CC:DD:E0:10")
+    assert match(FakeDevice("AA:BB:CC:DD:E0:10", None), object()) is True
     assert match(FakeDevice("11:22:33:44:55:66", None), object()) is False
 
 
 def test_the_scan_ignores_an_unrelated_device(tmp_path, monkeypatch):
     """The predicate must be a filter, not a rubber stamp: connecting to the first peer that answers is
     how a pull ends up talking to somebody's earbuds."""
-    match = _predicate(monkeypatch, tmp_path, address="D1:98:62:7C:92:B3")
+    match = _predicate(monkeypatch, tmp_path, address="AA:BB:CC:DD:E0:10")
     assert match(FakeDevice("11:22:33:44:55:66", "Galaxy Buds"), FakeAdv("Galaxy Buds")) is False
 
 
 def test_the_connection_targets_the_device_the_scan_found(tmp_path, monkeypatch):
     cap = {}
-    device = FakeDevice("D1:98:62:7C:92:B3", "O2Ring S8AW")
+    device = FakeDevice("AA:BB:CC:DD:E0:10", "O2Ring S8AW")
     _install(monkeypatch, FakeRing(["20260719010000"], b"\x01\x03" + b"z" * 90), device=device, capture=cap)
-    _run(pull_session._pull_once("D1:98:62:7C:92:B3", str(tmp_path), "latest", 0, None, "0000"))
+    _run(pull_session._pull_once("AA:BB:CC:DD:E0:10", str(tmp_path), "latest", 0, None, "0000"))
     assert cap["device"] is device, "connect to the peer the scan matched, not to some other handle"
 
 
@@ -658,7 +658,7 @@ def test_the_real_mtu_is_acquired_before_it_is_reported(tmp_path, monkeypatch):
     ring._backend = Backend()
     ring.mtu_size = 23
     _install(monkeypatch, ring)
-    _run(pull_session._pull_once("D1:98:62:7C:92:B3", str(tmp_path), "latest", 0, None, "0000"))
+    _run(pull_session._pull_once("AA:BB:CC:DD:E0:10", str(tmp_path), "latest", 0, None, "0000"))
     assert acquired == [True], "the placeholder MTU must be refreshed before it is reported"
 
 
@@ -672,7 +672,7 @@ def test_one_implausible_session_does_not_abandon_the_rest_of_the_flash(tmp_path
         ["20260719010000", "20260720010000"], blob, declared_seq=[0, len(blob)]
     )  # the FIRST session reports a nonsense size
     _install(monkeypatch, ring)
-    got = _run(pull_session._pull_once("D1:98:62:7C:92:B3", str(tmp_path), "all", 0, None, "0000"))
+    got = _run(pull_session._pull_once("AA:BB:CC:DD:E0:10", str(tmp_path), "all", 0, None, "0000"))
     assert len(got) == 1 and got[0].endswith("20260720010000_STORED.dat"), (
         "the good session behind the bad one must still be pulled"
     )
@@ -685,9 +685,9 @@ def test_a_session_already_on_disk_does_not_abandon_the_rest_of_the_flash(tmp_pa
     blob = b"\x01\x03" + b"z" * 90
     first, second = "20260719010000", "20260720010000"
     _install(monkeypatch, FakeRing([first], blob))
-    assert len(_run(pull_session._pull_once("D1:98:62:7C:92:B3", str(tmp_path), "all", 0, None, "0000"))) == 1
+    assert len(_run(pull_session._pull_once("AA:BB:CC:DD:E0:10", str(tmp_path), "all", 0, None, "0000"))) == 1
     _install(monkeypatch, FakeRing([first, second], blob))
-    got = _run(pull_session._pull_once("D1:98:62:7C:92:B3", str(tmp_path), "all", 0, None, "0000"))
+    got = _run(pull_session._pull_once("AA:BB:CC:DD:E0:10", str(tmp_path), "all", 0, None, "0000"))
     assert len(got) == 1 and got[0].endswith(f"{second}_STORED.dat"), (
         "the already-present session is skipped, and the genuinely new one is still pulled"
     )
@@ -699,7 +699,7 @@ def test_a_date_only_session_id_is_still_a_plausible_stamp(tmp_path, monkeypatch
     a session exists is the device's answer to give, not this guard's."""
     blob = b"\x01\x03" + b"z" * 90
     _install(monkeypatch, FakeRing(["20260719010000"], blob))
-    got = _run(pull_session._pull_once("D1:98:62:7C:92:B3", str(tmp_path), "20260719", 0, None, "0000"))
+    got = _run(pull_session._pull_once("AA:BB:CC:DD:E0:10", str(tmp_path), "20260719", 0, None, "0000"))
     assert len(got) == 1 and got[0].endswith("20260719_STORED.dat")
 
 
@@ -707,7 +707,7 @@ def test_an_over_long_session_id_is_rejected(tmp_path, monkeypatch):
     """14 is the HIGH boundary — a full YYYYMMDDhhmmss stamp. Fifteen digits is not a stamp, and this
     value reaches a filesystem path, so the guard must not stretch to fit it."""
     _install(monkeypatch, FakeRing(["20260719010000"], b"\x01\x03" + b"z" * 90))
-    got = _run(pull_session._pull_once("D1:98:62:7C:92:B3", str(tmp_path), "202607190100001", 0, None, "0000"))
+    got = _run(pull_session._pull_once("AA:BB:CC:DD:E0:10", str(tmp_path), "202607190100001", 0, None, "0000"))
     assert got == [] and _dat(tmp_path) == []
 
 
@@ -715,7 +715,7 @@ def test_a_single_byte_session_is_still_pulled(tmp_path, monkeypatch):
     """Boundary: the size guard is `0 < size`, so one byte is the smallest thing the ring can legitimately
     report. Rejecting it would silently discard the shortest recordings as 'implausible'."""
     _install(monkeypatch, FakeRing(["20260719010000"], b"\x7f", declared=1, chunk=1))
-    got = _run(pull_session._pull_once("D1:98:62:7C:92:B3", str(tmp_path), "latest", 0, None, "0000"))
+    got = _run(pull_session._pull_once("AA:BB:CC:DD:E0:10", str(tmp_path), "latest", 0, None, "0000"))
     assert len(got) == 1 and os.path.getsize(got[0]) == 1
 
 
@@ -725,7 +725,7 @@ def test_the_sidecar_reports_whole_samples_and_a_fixed_width_header(tmp_path, mo
     consumer of it. The header is a fixed 10-byte prefix, so its hex is exactly 20 characters."""
     blob = b"\x01\x03" + b"s" * 200
     _install(monkeypatch, FakeRing(["20260719010000"], blob))
-    got = _run(pull_session._pull_once("D1:98:62:7C:92:B3", str(tmp_path), "latest", 0, None, "0000"))
+    got = _run(pull_session._pull_once("AA:BB:CC:DD:E0:10", str(tmp_path), "latest", 0, None, "0000"))
     meta = json.load(open(got[0] + ".meta.json"))
     assert isinstance(meta["approx_samples"], int), "a sample count must not be a float"
     assert meta["approx_samples"] == (len(blob) - 10 - 48) // 3
@@ -739,7 +739,7 @@ def test_exactly_forty_eight_bytes_still_yields_a_trailer(tmp_path, monkeypatch)
     blob = bytes(range(48))
     ring = FakeRing(["20260719010000"], blob, chunk=48)
     _install(monkeypatch, ring)
-    got = _run(pull_session._pull_once("D1:98:62:7C:92:B3", str(tmp_path), "latest", 0, None, "0000"))
+    got = _run(pull_session._pull_once("AA:BB:CC:DD:E0:10", str(tmp_path), "latest", 0, None, "0000"))
     meta = json.load(open(got[0] + ".meta.json"))
     assert meta["trailer"] == blob.hex() and len(meta["trailer"]) == 96
     assert len([w for w in ring.writes if w[1] == oxyii.OP_FILE_DATA]) == 1
@@ -754,7 +754,7 @@ def test_progress_reports_once_per_20_kb_with_the_offset_and_the_total(tmp_path,
     _install(monkeypatch, FakeRing(["20260719010000"], blob, chunk=512))
     _run(
         pull_session._pull_once(
-            "D1:98:62:7C:92:B3",
+            "AA:BB:CC:DD:E0:10",
             str(tmp_path),
             "latest",
             0,
@@ -781,12 +781,12 @@ def test_pull_hands_every_argument_to_the_attempt_in_order(tmp_path, monkeypatch
         return []
 
     monkeypatch.setattr(pull_session, "_pull_once", record)
-    _run(pull_session.pull("D1:98:62:7C:92:B3", str(tmp_path), "20260719010000", 3, "hci1", "1234", 0, on_progress=cb))
-    assert seen["args"] == ("D1:98:62:7C:92:B3", str(tmp_path), "20260719010000", 3, "hci1", "1234", cb)
+    _run(pull_session.pull("AA:BB:CC:DD:E0:10", str(tmp_path), "20260719010000", 3, "hci1", "1234", 0, on_progress=cb))
+    assert seen["args"] == ("AA:BB:CC:DD:E0:10", str(tmp_path), "20260719010000", 3, "hci1", "1234", cb)
     # `device_id` rides as a keyword, None when the caller has no identity to offer (the CLI) — the
     # ledger then keys on the address, never on the auth serial (test_pull_identity_key).
     assert seen["kwargs"] == {"device_id": None}
-    _run(pull_session.pull("D1:98:62:7C:92:B3", str(tmp_path), device_id="2592302100"))
+    _run(pull_session.pull("AA:BB:CC:DD:E0:10", str(tmp_path), device_id="2592302100"))
     assert seen["kwargs"] == {"device_id": "2592302100"}
 
 
@@ -802,7 +802,7 @@ def test_pull_defaults_are_the_ones_the_cli_documents(tmp_path, monkeypatch):
         raise pull_session.BleakDeviceNotFoundError("A", "not advertising")
 
     monkeypatch.setattr(pull_session, "_pull_once", record)
-    assert _run(pull_session.pull("D1:98:62:7C:92:B3", str(tmp_path))) == []
+    assert _run(pull_session.pull("AA:BB:CC:DD:E0:10", str(tmp_path))) == []
     assert seen["args"][2:] == ("latest", 0, None, "0000", None)
     assert calls["n"] == 1, "wait defaults to 0 — one attempt, no retry"
 
@@ -819,7 +819,7 @@ def test_the_START_FRAME_CARRIES_THE_RESUME_OFFSET_NOT_A_FILE_TYPE(tmp_path, mon
     stamp + 2 pad ARE the wire contract. Only the claim about what they MEAN has moved."""
     ring = FakeRing(["20260720010000"], b"\x01\x03" + b"z" * 90)
     _install(monkeypatch, ring)
-    _run(pull_session._pull_once("D1:98:62:7C:92:B3", str(tmp_path), "all", False, None, "0000"))
+    _run(pull_session._pull_once("AA:BB:CC:DD:E0:10", str(tmp_path), "all", False, None, "0000"))
 
     starts = [w for w in ring.writes if w[1] == oxyii.OP_FILE_START]
     assert starts, "the pull must have sent a FILE_START"
@@ -843,7 +843,7 @@ def test_a_too_small_mtu_warns_loudly_instead_of_failing_silently(tmp_path, monk
     ring._backend = Backend()
     ring.mtu_size = 23
     _install(monkeypatch, ring)
-    _run(pull_session._pull_once("D1:98:62:7C:92:B3", str(tmp_path), "latest", 0, None, "0000"))
+    _run(pull_session._pull_once("AA:BB:CC:DD:E0:10", str(tmp_path), "latest", 0, None, "0000"))
     out = capsys.readouterr().out
     assert "MTU is 23" in out and "may fail silently" in out
 
@@ -853,7 +853,7 @@ def test_a_healthy_mtu_does_not_warn(tmp_path, monkeypatch, capsys):
     good pull). FakeRing defaults to mtu_size=517."""
     ring = FakeRing(["20260719010000"], b"\x01\x03" + b"z" * 90)
     _install(monkeypatch, ring)
-    _run(pull_session._pull_once("D1:98:62:7C:92:B3", str(tmp_path), "latest", 0, None, "0000"))
+    _run(pull_session._pull_once("AA:BB:CC:DD:E0:10", str(tmp_path), "latest", 0, None, "0000"))
     assert "may fail silently" not in capsys.readouterr().out
 
 
@@ -865,7 +865,7 @@ def _pull_one(tmp_path, monkeypatch, answer_info=True):
     ring = FakeRing(["20260720020000"], blob)
     ring.answer_info = answer_info
     _install(monkeypatch, ring)
-    got = _run(pull_session._pull_once("D1:98:62:7C:92:B3", str(tmp_path), "latest", 0, None, "0000"))
+    got = _run(pull_session._pull_once("AA:BB:CC:DD:E0:10", str(tmp_path), "latest", 0, None, "0000"))
     return json.load(open(got[0] + ".meta.json"))
 
 
@@ -906,7 +906,7 @@ def test_a_completed_download_records_the_full_ledger_lifecycle(tmp_path, monkey
     ts = "20260719010000"
     blob = b"\x01\x03" + b"z" * 90
     _install(monkeypatch, FakeRing([ts], blob))
-    got = _run(pull_session._pull_once("D1:98:62:7C:92:B3", str(tmp_path), "latest", 0, None, "0000"))
+    got = _run(pull_session._pull_once("AA:BB:CC:DD:E0:10", str(tmp_path), "latest", 0, None, "0000"))
     assert len(got) == 1 and got[0].endswith(f"{ts}_STORED.dat")
     rows = inv.load_rows(str(tmp_path / "inventory.jsonl"))
     states = [r["state"] for r in rows if r["session"] == ts]
@@ -927,7 +927,7 @@ def test_an_UNREADABLE_LEDGER_LINE_is_NAMED_before_the_plan_is_built(tmp_path, m
     with open(str(tmp_path / "inventory.jsonl"), "a", encoding="utf-8") as fh:
         fh.write("{a line the kill left half-written\n")
     _install(monkeypatch, FakeRing([ts], blob))
-    _run(pull_session._pull_once("D1:98:62:7C:92:B3", str(tmp_path), "latest", 0, None, "0000"))
+    _run(pull_session._pull_once("AA:BB:CC:DD:E0:10", str(tmp_path), "latest", 0, None, "0000"))
     out = capsys.readouterr().out
     assert "ledger: 1 unreadable line(s) beside 1 row(s)" in out, out
     assert "PARTIAL history" in out
@@ -940,7 +940,7 @@ def test_a_CLEAN_ledger_says_nothing_about_a_partial_history(tmp_path, monkeypat
     blob = b"\x01\x03" + b"z" * 90
     _seed(tmp_path, inv.make_row(DEV, "20260101000000", inv.COMMITTED, at=1.0))
     _install(monkeypatch, FakeRing([ts], blob))
-    _run(pull_session._pull_once("D1:98:62:7C:92:B3", str(tmp_path), "latest", 0, None, "0000"))
+    _run(pull_session._pull_once("AA:BB:CC:DD:E0:10", str(tmp_path), "latest", 0, None, "0000"))
     assert "PARTIAL history" not in capsys.readouterr().out
 
 
@@ -973,7 +973,7 @@ def test_the_PARTIAL_HISTORY_warning_LEAVES_THE_BUFFER_when_it_is_written(tmp_pa
     _install(monkeypatch, FakeRing([ts], blob))
     spy = _FlushSpy()
     monkeypatch.setattr(sys, "stdout", spy)
-    _run(pull_session._pull_once("D1:98:62:7C:92:B3", str(tmp_path), "latest", 0, None, "0000"))
+    _run(pull_session._pull_once("AA:BB:CC:DD:E0:10", str(tmp_path), "latest", 0, None, "0000"))
     assert "PARTIAL history" in spy.getvalue(), "the warning never reached stdout at all"
     assert any(b.rstrip("\n").endswith("PARTIAL history") for b in spy.at_flush), (
         "the warning was written and left in the buffer — a later flushed line carried it out"
@@ -989,7 +989,7 @@ def test_a_finalized_download_classifies_VERIFIED_before_committing(tmp_path, mo
     blob = hdr + bytes([96, 50, 0]) * 60 + bytes(t)
     ts = "20260720020000"
     _install(monkeypatch, FakeRing([ts], blob))
-    _run(pull_session._pull_once("D1:98:62:7C:92:B3", str(tmp_path), "latest", 0, None, "0000"))
+    _run(pull_session._pull_once("AA:BB:CC:DD:E0:10", str(tmp_path), "latest", 0, None, "0000"))
     states = [r["state"] for r in inv.load_rows(str(tmp_path / "inventory.jsonl")) if r["session"] == ts]
     assert states == [inv.DISCOVERED, inv.DOWNLOADING, inv.VERIFYING, inv.VERIFIED, inv.COMMITTED], states
 
@@ -1006,7 +1006,7 @@ def test_the_COMMITTED_row_a_CONSUMER_READS_says_whether_the_trailer_PARSED(tmp_
     ts = "20260719010000"
     blob = b"\x01\x03" + b"z" * 90  # the full size the ring reports, and no finalisation trailer
     _install(monkeypatch, FakeRing([ts], blob))
-    _run(pull_session._pull_once("D1:98:62:7C:92:B3", str(tmp_path), "latest", 0, None, "0000"))
+    _run(pull_session._pull_once("AA:BB:CC:DD:E0:10", str(tmp_path), "latest", 0, None, "0000"))
     rows = inv.load_rows(str(tmp_path / "inventory.jsonl"))
     won = inv.current(rows)[inv.identity(DEV, ts)]
     assert won["state"] == inv.COMMITTED, won
@@ -1022,7 +1022,7 @@ def test_the_COMMITTED_row_of_a_FINALISED_pull_carries_the_VERIFIED_verdict(tmp_
     blob = hdr + bytes([96, 50, 0]) * 60 + bytes(t)
     ts = "20260720020000"
     _install(monkeypatch, FakeRing([ts], blob))
-    _run(pull_session._pull_once("D1:98:62:7C:92:B3", str(tmp_path), "latest", 0, None, "0000"))
+    _run(pull_session._pull_once("AA:BB:CC:DD:E0:10", str(tmp_path), "latest", 0, None, "0000"))
     won = inv.current(inv.load_rows(str(tmp_path / "inventory.jsonl")))[inv.identity(DEV, ts)]
     assert won["state"] == inv.COMMITTED and won["classified"] == inv.VERIFIED, won
 
@@ -1036,7 +1036,7 @@ def test_a_committed_recording_is_skipped_by_the_ledger_not_by_size(tmp_path, mo
     _seed(tmp_path, inv.make_row(DEV, ts, inv.COMMITTED, size=len(blob), at=1.0))
     ring = FakeRing([ts], blob)
     _install(monkeypatch, ring)
-    got = _run(pull_session._pull_once("D1:98:62:7C:92:B3", str(tmp_path), "latest", 0, None, "0000"))
+    got = _run(pull_session._pull_once("AA:BB:CC:DD:E0:10", str(tmp_path), "latest", 0, None, "0000"))
     assert got == [], "a committed, size-matching recording must be skipped"
     assert [w for w in ring.writes if w[1] == oxyii.OP_FILE_START] == [], "INTACT must not re-pull"
     assert _ledger_state(tmp_path, ts) == inv.COMMITTED, "and its state must not regress"
@@ -1056,7 +1056,7 @@ def test_a_verified_but_never_committed_recording_is_committed_without_a_repull(
     )
     ring = FakeRing([ts], blob)
     _install(monkeypatch, ring)
-    got = _run(pull_session._pull_once("D1:98:62:7C:92:B3", str(tmp_path), "latest", 0, None, "0000"))
+    got = _run(pull_session._pull_once("AA:BB:CC:DD:E0:10", str(tmp_path), "latest", 0, None, "0000"))
     assert len(got) == 1 and got[0].endswith(f"{ts}_STORED.dat"), "the recovered recording is surfaced"
     assert [w for w in ring.writes if w[1] == oxyii.OP_FILE_START] == [], "COMMIT must not re-download"
     assert final.read_bytes() == blob, "the already-committed bytes are untouched"
@@ -1073,7 +1073,7 @@ def test_a_recording_whose_bytes_drifted_under_a_verified_row_is_quarantined(tmp
     _seed(tmp_path, inv.make_row(DEV, ts, inv.COMMITTED, size=92, at=1.0))
     ring = FakeRing([ts], blob)
     _install(monkeypatch, ring)
-    got = _run(pull_session._pull_once("D1:98:62:7C:92:B3", str(tmp_path), "latest", 0, None, "0000"))
+    got = _run(pull_session._pull_once("AA:BB:CC:DD:E0:10", str(tmp_path), "latest", 0, None, "0000"))
     assert got == [], "a drifted recording is neither trusted nor re-pulled"
     assert [w for w in ring.writes if w[1] == oxyii.OP_FILE_START] == [], "QUARANTINE must not re-pull"
     assert final.read_bytes() == b"x" * 50, "the drifted bytes are preserved as evidence"
@@ -1088,7 +1088,7 @@ def test_a_leftover_part_forces_a_repull_and_is_never_adopted(tmp_path, monkeypa
     _seed(tmp_path, inv.make_row(DEV, ts, inv.PARTIAL, size=40, at=1.0))
     ring = FakeRing([ts], blob)
     _install(monkeypatch, ring)
-    got = _run(pull_session._pull_once("D1:98:62:7C:92:B3", str(tmp_path), "latest", 0, None, "0000"))
+    got = _run(pull_session._pull_once("AA:BB:CC:DD:E0:10", str(tmp_path), "latest", 0, None, "0000"))
     assert len(got) == 1 and got[0].endswith(f"{ts}_STORED.dat"), "the leftover .part is re-pulled"
     assert (tmp_path / f"Wellue_O2Ring-S_{ts}_STORED.dat").read_bytes() == blob
     assert [w for w in ring.writes if w[1] == oxyii.OP_FILE_START], "a re-pull DID send FILE_START"
@@ -1115,7 +1115,7 @@ def test_a_truncated_transfer_emits_NO_VERIFYING_row(tmp_path, monkeypatch):
         return await real_wait(q, op, timeout=timeout)
 
     monkeypatch.setattr(pull_session, "_wait", cut_off)
-    _run(pull_session._pull_once("D1:98:62:7C:92:B3", str(tmp_path), "latest", 0, None, "0000"))
+    _run(pull_session._pull_once("AA:BB:CC:DD:E0:10", str(tmp_path), "latest", 0, None, "0000"))
     states = [r["state"] for r in inv.load_rows(str(tmp_path / "inventory.jsonl")) if r["session"] == ts]
     assert inv.VERIFYING not in states, f"a short pull claimed bytes-complete: {states}"
     assert states == [inv.DISCOVERED, inv.DOWNLOADING, inv.PARTIAL], states
@@ -1139,14 +1139,14 @@ def test_a_truncated_transfer_is_recorded_PARTIAL_and_re_pulled_next_run(tmp_pat
         return await real_wait(q, op, timeout=timeout)
 
     monkeypatch.setattr(pull_session, "_wait", cut_off)
-    got = _run(pull_session._pull_once("D1:98:62:7C:92:B3", str(tmp_path), "latest", 0, None, "0000"))
+    got = _run(pull_session._pull_once("AA:BB:CC:DD:E0:10", str(tmp_path), "latest", 0, None, "0000"))
     assert got[0].endswith(".part"), "an incomplete pull is surfaced under its .part name"
     assert _ledger_state(tmp_path, ts) == inv.PARTIAL, "and recorded PARTIAL, never COMMITTED"
 
     # next run, full transfer available → the .part is re-pulled and committed
     monkeypatch.setattr(pull_session, "_wait", real_wait)
     _install(monkeypatch, FakeRing([ts], blob, chunk=512))
-    got2 = _run(pull_session._pull_once("D1:98:62:7C:92:B3", str(tmp_path), "latest", 0, None, "0000"))
+    got2 = _run(pull_session._pull_once("AA:BB:CC:DD:E0:10", str(tmp_path), "latest", 0, None, "0000"))
     assert got2[0].endswith(f"{ts}_STORED.dat") and not got2[0].endswith(".part")
     assert _ledger_state(tmp_path, ts) == inv.COMMITTED
 
@@ -1157,7 +1157,7 @@ def test_the_pull_emits_the_PULLING_lifecycle_state(tmp_path, monkeypatch):
     every edge legal, never forced."""
     lc = oxy_lifecycle.OxyLifecycle()
     _install(monkeypatch, FakeRing(["20260719010000"], b"\x01\x03" + b"z" * 90))
-    _run(pull_session._pull_once("D1:98:62:7C:92:B3", str(tmp_path), "latest", 0, None, "0000", lifecycle=lc))
+    _run(pull_session._pull_once("AA:BB:CC:DD:E0:10", str(tmp_path), "latest", 0, None, "0000", lifecycle=lc))
     seq = [t.new for t in lc.history]
     assert oxy_lifecycle.OxyState.PULLING in seq, "the pull must emit PULLING"
     assert seq[:2] == [oxy_lifecycle.OxyState.PAUSED_FOR_PULL, oxy_lifecycle.OxyState.PULLING]
@@ -1170,7 +1170,7 @@ def test_no_sessions_leaves_the_lifecycle_untouched(tmp_path, monkeypatch):
     lc = oxy_lifecycle.OxyLifecycle()
     _install(monkeypatch, FakeRing([], b""))
     assert (
-        _run(pull_session._pull_once("D1:98:62:7C:92:B3", str(tmp_path), "latest", 0, None, "0000", lifecycle=lc)) == []
+        _run(pull_session._pull_once("AA:BB:CC:DD:E0:10", str(tmp_path), "latest", 0, None, "0000", lifecycle=lc)) == []
     )
     assert lc.history == [] and lc.state is oxy_lifecycle.OxyState.NOT_SEEN
 
@@ -1188,7 +1188,7 @@ def test_which_NEW_pulls_only_what_the_ledger_does_not_already_hold(tmp_path, mo
     INV.append_row(ledger, {"session": "20260829015107", "state": INV.DISCOVERED, "id": "x/20260829015107"})
     ring = FakeRing(["20260828232644", "20260829015107"], blob)
     _install(monkeypatch, ring)
-    got = _run(pull_session._pull_once("D1:98:62:7C:92:B3", str(tmp_path), "new", 0, None, "0000"))
+    got = _run(pull_session._pull_once("AA:BB:CC:DD:E0:10", str(tmp_path), "new", 0, None, "0000"))
 
     assert len(got) == 1, f"expected only the undrained session, got {got}"
     assert got[0].endswith("Wellue_O2Ring-S_20260829015107_STORED.dat")
@@ -1205,7 +1205,7 @@ def test_which_NEW_with_nothing_owed_is_a_cheap_no_op(tmp_path, monkeypatch):
     )
     ring = FakeRing(["20260828232644"], b"\x01\x03" + bytes(range(256)) * 8)
     _install(monkeypatch, ring)
-    assert _run(pull_session._pull_once("D1:98:62:7C:92:B3", str(tmp_path), "new", 0, None, "0000")) == []
+    assert _run(pull_session._pull_once("AA:BB:CC:DD:E0:10", str(tmp_path), "new", 0, None, "0000")) == []
 
 
 # ── probe_ppg_list: FIRST CONTACT with the stored raw-PPG family (0x06-0x09) ────────────────────────
@@ -1277,7 +1277,7 @@ def test_probe_records_the_raw_reply_and_sends_ONE_frame(monkeypatch, capsys):
     body = bytes.fromhex("0132303236303832393034303531310000")
     ring = _ProbeRing(reply=body)
     _probe_ble(monkeypatch, ring)
-    out = _run(pull_session.probe_ppg_list("D1:98:62:7C:92:B3"))
+    out = _run(pull_session.probe_ppg_list("AA:BB:CC:DD:E0:10"))
     printed = capsys.readouterr().out
     assert [w[1] for w in ring.writes] == [oxyii.OP_AUTH, oxyii.OP_SETUP, oxyii.OP_PPG_FILE_LIST], (
         "auth + setup + LIST, and NOTHING else — no START, no DATA, no END"
@@ -1292,7 +1292,7 @@ def test_probe_reports_SILENCE_as_a_finding(monkeypatch, capsys):
     'the ring did not answer 0x06' is exactly what a first probe might be there to learn."""
     ring = _ProbeRing(reply=None)
     _probe_ble(monkeypatch, ring)
-    out = _run(pull_session.probe_ppg_list("D1:98:62:7C:92:B3"))
+    out = _run(pull_session.probe_ppg_list("AA:BB:CC:DD:E0:10"))
     assert out == []
     assert "NO non-live reply" in capsys.readouterr().out
 
@@ -1302,7 +1302,7 @@ def test_probe_does_not_count_live_frames_as_the_answer(monkeypatch, capsys):
     that said nothing — the same shape as reading a truncated gate as a pass."""
     ring = _ProbeRing(reply=None, live=3)
     _probe_ble(monkeypatch, ring)
-    out = _run(pull_session.probe_ppg_list("D1:98:62:7C:92:B3"))
+    out = _run(pull_session.probe_ppg_list("AA:BB:CC:DD:E0:10"))
     assert out == []
     assert "3 live (0x04), 0 other" in capsys.readouterr().out
 
@@ -1315,7 +1315,7 @@ def test_probe_says_so_when_the_ring_is_not_advertising(monkeypatch, capsys):
         return None
 
     monkeypatch.setattr(pull_session.BleakScanner, "find_device_by_address", find)
-    assert _run(pull_session.probe_ppg_list("D1:98:62:7C:92:B3")) is None
+    assert _run(pull_session.probe_ppg_list("AA:BB:CC:DD:E0:10")) is None
     assert "not advertising" in capsys.readouterr().out
 
 
@@ -1334,7 +1334,7 @@ def test_probe_discards_a_frame_that_does_not_decode(monkeypatch, capsys):
 
     ring = _Corrupt(reply=None)
     _probe_ble(monkeypatch, ring)
-    assert _run(pull_session.probe_ppg_list("D1:98:62:7C:92:B3")) == []
+    assert _run(pull_session.probe_ppg_list("AA:BB:CC:DD:E0:10")) == []
     assert "NO non-live reply" in capsys.readouterr().out
 
 
@@ -1350,7 +1350,7 @@ def test_probe_ADAPTER_PIN_actually_reaches_the_scanner_and_the_client(monkeypat
     puzzling timeout."""
     ring = _ProbeRing(reply=bytes.fromhex("0100"))
     scan = _probe_ble(monkeypatch, ring)
-    _run(pull_session.probe_ppg_list("D1:98:62:7C:92:B3", adapter="hci1"))
+    _run(pull_session.probe_ppg_list("AA:BB:CC:DD:E0:10", adapter="hci1"))
     assert scan.get("bluez") == {"adapter": "hci1"}, "the SCAN must be pinned to the right radio"
     assert ring.ctor_kwargs.get("bluez") == {"adapter": "hci1"}, (
         "and so must the CLIENT — a scan-only pin connects on whichever adapter bleak picks"
@@ -1363,7 +1363,7 @@ def test_probe_without_an_adapter_pins_NOTHING_rather_than_guessing_one(monkeypa
     rather than defaulting to a hardcoded radio that happens to be right on this box."""
     ring = _ProbeRing(reply=bytes.fromhex("0100"))
     scan = _probe_ble(monkeypatch, ring)
-    _run(pull_session.probe_ppg_list("D1:98:62:7C:92:B3"))
+    _run(pull_session.probe_ppg_list("AA:BB:CC:DD:E0:10"))
     # `timeout` is legitimately passed to both and is not a pin — assert on the pin specifically,
     # not on an empty dict. (The first draft asserted `== {}` and failed on the timeout: an
     # over-specified assertion that would have read as a defect in the code.)
@@ -1390,7 +1390,7 @@ def test_probe_sends_EXACTLY_three_frames_in_order_and_none_expects_a_response(m
     monkeypatch.setattr(oxyii.time, "time", lambda: auth_ts)
     ring = _ProbeRing(reply=bytes.fromhex("0100"))
     _probe_ble(monkeypatch, ring)
-    _run(pull_session.probe_ppg_list("D1:98:62:7C:92:B3", serial="4321"))
+    _run(pull_session.probe_ppg_list("AA:BB:CC:DD:E0:10", serial="4321"))
     expected = [oxyii.auth_frame("4321", ts=auth_ts), oxyii.setup_frame(), oxyii.ppg_file_list_frame()]
     assert ring.writes == expected, "auth(serial) + setup + LIST, byte-for-byte — and NOTHING else reaches the ring"
     assert ring.responses == [False, False, False], "write-without-response, as the daemon does"
@@ -1404,7 +1404,7 @@ def test_probe_reports_the_reply_LENGTH_and_OPCODE_not_merely_some_hex(monkeypat
     body = bytes.fromhex("0132303236303832393034303531310000")
     ring = _ProbeRing(reply=body)
     _probe_ble(monkeypatch, ring)
-    out = _run(pull_session.probe_ppg_list("D1:98:62:7C:92:B3"))
+    out = _run(pull_session.probe_ppg_list("AA:BB:CC:DD:E0:10"))
     printed = capsys.readouterr().out
     assert out == [(oxyii.OP_PPG_FILE_LIST, body)], "the decoded frame is returned verbatim"
     assert f"len={len(body)}" in printed and body.hex() in printed
@@ -1428,7 +1428,7 @@ def test_a_written_start_stamp_makes_the_real_pull_name_the_DEVICE_clock(tmp_pat
     ring = FakeRing(["20260720020000"], hdr + body + bytes(t))
     _install(monkeypatch, ring)
 
-    got = _run(pull_session._pull_once("D1:98:62:7C:92:B3", str(tmp_path), "latest", 0, None, "0000"))
+    got = _run(pull_session._pull_once("AA:BB:CC:DD:E0:10", str(tmp_path), "latest", 0, None, "0000"))
 
     acq = json.load(open(got[0] + ".meta.json"))["acquisition_evidence"]
     assert acq["clock_status"] == "device", "the word the trailer's own stamp states"

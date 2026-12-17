@@ -23,7 +23,7 @@ def _power_rig(monkeypatch, *, answer):
         return answer(script)
 
     async def select(_mac):
-        return "select DA:44:2D:51:0F:54\n"
+        return "select AA:BB:CC:DD:E0:6A\n"
 
     async def fake_cmd(cmd):
         return True
@@ -45,7 +45,7 @@ def _run_cycles(max_cycles):
         "devices": [_dev(name="H10")],
         "watchdog": {"interval_sec": 1, "grace_checks": 1, "max_adapter_cycles": max_cycles, "exit_on_giveup": True},
     }
-    _run(capture.adapter_watchdog("99:67:24:2E:CD:98", cfg))
+    _run(capture.adapter_watchdog("AA:BB:CC:DD:E0:2E", cfg))
     capture._EXIT_CODE[0] = 0
 
 

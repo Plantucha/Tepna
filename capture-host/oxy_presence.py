@@ -278,7 +278,7 @@ COEXISTENCE_KEY = "scan_coexistence_verified"
 # pattern only decides which advertisements the controller wakes the host for. It is built from the
 # ring's MEASURED advertisement, not guessed (owner ruling 2026-09-20: measure first): the 2026-09-05
 # air capture (`sniffer/allscan-20260905-1313.pcap`, `VIGIL-BLUETOOTH-ADAPTERS` §F5 — 537 ADV_IND from
-# `d1:98:62:7c:92:b3`, docked on the charger, unworn AND BLE-connected) decodes to
+# `aa:bb:cc:dd:e0:10`, docked on the charger, unworn AND BLE-connected) decodes to
 #     Flags 0x06 (LE General Discoverable + BR/EDR not supported) · Manufacturer 0xF34E data 00 ·
 #     Appearance 0x0341 · Name "S8-AW 2100"
 # so the filter is: the measured Flags byte, the measured manufacturer id, and `0x036F` — the id

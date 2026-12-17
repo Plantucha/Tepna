@@ -57,7 +57,7 @@ def test_read_link_samples_skips_an_unlistable_directory(tmp_path):
     the whole timeline — the other folders still have a story to tell."""
     good = tmp_path / "a"
     good.mkdir()
-    _link(good, body="2026-07-25T22:00:00.000;H10;1;-60;;;;1;24:AC:AC:02:84:96\n")
+    _link(good, body="2026-07-25T22:00:00.000;H10;1;-60;;;;1;AA:BB:CC:DD:E0:1A\n")
     out = timeline.read_link_samples([str(good), str(tmp_path / "gone")])
     assert out and any(v for v in out.values())
 
@@ -68,8 +68,8 @@ def test_read_link_samples_tolerates_short_bad_and_unreadable_rows(tmp_path):
     body = (
         "short;row\n"
         "notatimestamp;H10;1;-60;;;;1;AA\n"
-        "2026-07-25T22:00:05.000;H10;1;notanumber;;;;1;24:AC:AC:02:84:96\n"
-        "2026-07-25T22:00:10.000;H10;1;-61;;;;1;24:AC:AC:02:84:96\n"
+        "2026-07-25T22:00:05.000;H10;1;notanumber;;;;1;AA:BB:CC:DD:E0:1A\n"
+        "2026-07-25T22:00:10.000;H10;1;-61;;;;1;AA:BB:CC:DD:E0:1A\n"
     )
     _link(tmp_path, body=body)
     out = timeline.read_link_samples(str(tmp_path))
@@ -94,9 +94,9 @@ def test_read_link_samples_skips_a_file_it_cannot_open(tmp_path, monkeypatch):
 
 # ── link_adapter: the provenance header ─────────────────────────────────────────────────────────────
 def test_link_adapter_reads_the_header_comment(tmp_path):
-    _link(tmp_path, header="# adapter=AC:A7:F1:29:9D:1D hci=hci0\n" + HDR)
+    _link(tmp_path, header="# adapter=AA:BB:CC:DD:E0:1F hci=hci0\n" + HDR)
     out = timeline.link_adapter(str(tmp_path))
-    assert "adapter=AC:A7:F1:29:9D:1D" in next(iter(out.values()))
+    assert "adapter=AA:BB:CC:DD:E0:1F" in next(iter(out.values()))
 
 
 def test_link_adapter_skips_unlistable_dirs_and_unopenable_files(tmp_path, monkeypatch):
@@ -550,7 +550,7 @@ def _two_sessions(tmp_path, seam_at=None):
     if seam_at is not None:
         (d / "STARTS.csv").write_text(
             "Phone timestamp;pid;git;dirty;adapter\n"
-            f"2026-07-25T22:00:{seam_at:02d}.000;400443;2cd12712;no;F4:CE:36:2E:CD:98\n"
+            f"2026-07-25T22:00:{seam_at:02d}.000;400443;2cd12712;no;AA:BB:CC:DD:E0:3D\n"
         )
     return d
 
@@ -837,7 +837,7 @@ def _clamped_night(tmp_path, host_only=False, seam_at=40):
         (d / f"Polar_H10_02849638_20260725{hhmmss}_{st}.txt").write_text(hdr + "\n" + "\n".join(rows) + "\n")
     (d / "STARTS.csv").write_text(
         "Phone timestamp;pid;git;dirty;adapter\n"
-        f"2026-07-25T22:00:{seam_at:02d}.000;400443;2cd12712;no;F4:CE:36:2E:CD:98\n"
+        f"2026-07-25T22:00:{seam_at:02d}.000;400443;2cd12712;no;AA:BB:CC:DD:E0:3D\n"
     )
     return d
 
@@ -941,7 +941,7 @@ def test_a_NAME_keyed_sidecar_still_finds_the_device_when_the_address_column_is_
     link = timeline.read_link_samples([str(d)])
     assert list(link) == ["H10"], f"the fixture must be NAME-keyed, or the mutant is not exercised: {list(link)}"
 
-    dev = [{"name": "H10", "address": "F4:CE:36:2E:CD:98", "device_id": "02849638", "model": "H10", "streams": ["ecg"]}]
+    dev = [{"name": "H10", "address": "AA:BB:CC:DD:E0:3D", "device_id": "02849638", "model": "H10", "streams": ["ecg"]}]
     rssi = timeline.build(str(d), dev)["devices"][0]["rssi"]
     assert any(v is not None for v in rssi), (
         "every sidecar row for this device is name-keyed, so dropping the name key loses the whole "
@@ -1003,10 +1003,10 @@ def test_a_DECLARED_offset_is_carried_into_the_sidecar_and_the_intervals_not_jus
     manufactured by a frame mismatch, which is why both are asserted as VALUES here, not as truthiness."""
     d = _pin(_night(tmp_path))
     (d / "Tepna_20260725_LINK.csv").write_text(
-        HDR + "".join(f"2026-07-25T22:00:{i * 20:02d}.000;H10;1;-7{i};80;0;0;1;F4:CE:36:2E:CD:98\n" for i in range(3))
+        HDR + "".join(f"2026-07-25T22:00:{i * 20:02d}.000;H10;1;-7{i};80;0;0;1;AA:BB:CC:DD:E0:3D\n" for i in range(3))
     )
     _pin(d)
-    dev = [{"name": "H10", "address": "F4:CE:36:2E:CD:98", "device_id": "02849638", "model": "H10", "streams": ["ecg"]}]
+    dev = [{"name": "H10", "address": "AA:BB:CC:DD:E0:3D", "device_id": "02849638", "model": "H10", "streams": ["ecg"]}]
 
     out = timeline.build(str(d), dev, writer_offset=_DECLARED)
     assert out["t0"] == 1785024000.0, f"the window itself must be in the absolute frame: {out['t0']}"
@@ -1313,7 +1313,7 @@ def test_a_daemon_restart_between_the_two_folders_keeps_the_probe_from_pooling(t
     )
     os.utime(big, (_floating_epoch("20260725013000") + _DECLARED["offset_sec"],) * 2)
     (y / "STARTS.csv").write_text(
-        "Phone timestamp;pid;git;dirty;adapter\n2026-07-25T00:45:00.000;400443;2cd12712;no;F4:CE:36:2E:CD:98\n"
+        "Phone timestamp;pid;git;dirty;adapter\n2026-07-25T00:45:00.000;400443;2cd12712;no;AA:BB:CC:DD:E0:3D\n"
     )
     assert nightqc.daemon_starts(str(y), offset_sec=_DECLARED["offset_sec"])["stamps"], (
         "premise: the sidecar must parse into a seam, or this test observes nothing"

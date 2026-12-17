@@ -32,9 +32,9 @@ def test_parse_rssi_rejects_junk_and_out_of_range():
 
 
 def test_parse_hci_dev_maps_addr_to_hci():
-    out = "Devices:\n\thci1\t58:10:31:F3:2C:30\n\thci0\tAC:A7:F1:29:9D:1D\n"
+    out = "Devices:\n\thci1\tAA:BB:CC:DD:E0:56\n\thci0\tAA:BB:CC:DD:E0:1F\n"
     m = link_rssi.parse_hci_dev(out)
-    assert m == {"58:10:31:F3:2C:30": "hci1", "AC:A7:F1:29:9D:1D": "hci0"}
+    assert m == {"AA:BB:CC:DD:E0:56": "hci1", "AA:BB:CC:DD:E0:1F": "hci0"}
 
 
 def test_parse_hci_dev_empty_when_no_controllers():
@@ -47,7 +47,7 @@ def test_parse_hci_dev_empty_when_no_controllers():
 import asyncio  # noqa: E402
 
 
-def _read(monkeypatch, responses, mac="24:AC:AC:02:84:96"):
+def _read(monkeypatch, responses, mac="AA:BB:CC:DD:E0:1A"):
     """Drive read_rssi with a fake _run; returns (value, commands_tried)."""
     tried = []
 
@@ -61,7 +61,7 @@ def _read(monkeypatch, responses, mac="24:AC:AC:02:84:96"):
     monkeypatch.setattr(link_rssi, "_run", fake_run)
     monkeypatch.setattr(link_rssi, "resolve_hci", fake_hci)
     monkeypatch.setattr(link_rssi.os.path, "exists", lambda p: True)
-    return asyncio.run(link_rssi.read_rssi("AC:A7:F1:29:9D:1D", mac)), tried
+    return asyncio.run(link_rssi.read_rssi("AA:BB:CC:DD:E0:1F", mac)), tried
 
 
 def test_direct_path_used_when_capabilities_present(monkeypatch):
@@ -94,12 +94,12 @@ def test_sysfs_hci_maps_controller_mac_to_hci(tmp_path):
     import link_rssi
 
     base = tmp_path / "bluetooth"
-    for name, mac in [("hci0", "AC:A7:F1:29:9D:1D"), ("hci1", "58:10:31:F3:2C:30")]:
+    for name, mac in [("hci0", "AA:BB:CC:DD:E0:1F"), ("hci1", "AA:BB:CC:DD:E0:56")]:
         d = base / name
         d.mkdir(parents=True)
         (d / "address").write_text(mac + "\n")
     got = link_rssi.sysfs_hci(str(base))
-    assert got == {"AC:A7:F1:29:9D:1D": "hci0", "58:10:31:F3:2C:30": "hci1"}
+    assert got == {"AA:BB:CC:DD:E0:1F": "hci0", "AA:BB:CC:DD:E0:56": "hci1"}
 
 
 def test_sysfs_hci_empty_when_base_absent():
@@ -132,8 +132,8 @@ def test_sysfs_hci_skips_a_controller_whose_address_cannot_be_read(tmp_path):
     (base / "hci0").mkdir(parents=True)  # listed, but has no `address` file
     good = base / "hci1"
     good.mkdir()
-    (good / "address").write_text("AC:A7:F1:29:9D:1D\n")
-    assert link_rssi.sysfs_hci(str(base)) == {"AC:A7:F1:29:9D:1D": "hci1"}
+    (good / "address").write_text("AA:BB:CC:DD:E0:1F\n")
+    assert link_rssi.sysfs_hci(str(base)) == {"AA:BB:CC:DD:E0:1F": "hci1"}
 
 
 # ── POSITIVE RSSI IS NOT A MEASUREMENT (VIGIL-PPG-GRID-AUDIT-2026-07-25-BRIEF §4) ──────────────
@@ -241,7 +241,7 @@ def test_resolve_hci_asks_dbus_WHEN_THE_CHEAP_SOURCES_ANSWERED_NOTHING(monkeypat
     """THE DEFECT. The Pi 5 target: sysfs dead, no hcitool, no `adapter:` pinned. `key` is "", so the
     old `key and key not in devs` guard was False and D-Bus was never asked — resolve_hci returned None
     and RSSI read as simply unavailable, with nothing logged."""
-    calls = _hci_env(monkeypatch, sysfs={}, hcitool=None, dbus={"C6:CF:3C:4E:75:F0": "hci0"})
+    calls = _hci_env(monkeypatch, sysfs={}, hcitool=None, dbus={"AA:BB:CC:DD:E0:42": "hci0"})
     assert _run(link_rssi.resolve_hci(None)) == "hci0"
     assert calls["dbus"] == 1
 
@@ -250,7 +250,7 @@ def test_resolve_hci_does_NOT_ask_dbus_WHEN_A_CHEAP_SOURCE_ANSWERED(monkeypatch)
     """The cost guarantee, and the reason the guard is `not devs` rather than an unconditional overlay.
     This is also the vigil case — `hcitool dev` lists controllers there — so the change is inert on the
     production box by the same assertion that pins the cost."""
-    calls = _hci_env(monkeypatch, sysfs={}, hcitool="Devices:\n\thci0\t00:01:95:CC:53:02\n", dbus={})
+    calls = _hci_env(monkeypatch, sysfs={}, hcitool="Devices:\n\thci0\tAA:BB:CC:DD:E0:24\n", dbus={})
     assert _run(link_rssi.resolve_hci(None)) == "hci0"
     assert calls["dbus"] == 0, "a cheap source answered; D-Bus must not be paid for"
 
@@ -259,9 +259,9 @@ def test_resolve_hci_STILL_asks_dbus_for_a_pinned_adapter_the_cheap_sources_miss
     """The pre-existing behaviour the widening must not disturb: a static-random controller is invisible
     to sysfs/hcitool, so a pinned key absent from `devs` still reaches the overlay."""
     calls = _hci_env(
-        monkeypatch, sysfs={}, hcitool="Devices:\n\thci0\t00:01:95:CC:53:02\n", dbus={"C6:CF:3C:4E:75:F0": "hci1"}
+        monkeypatch, sysfs={}, hcitool="Devices:\n\thci0\tAA:BB:CC:DD:E0:24\n", dbus={"AA:BB:CC:DD:E0:42": "hci1"}
     )
-    assert _run(link_rssi.resolve_hci("c6:cf:3c:4e:75:f0")) == "hci1"
+    assert _run(link_rssi.resolve_hci("aa:bb:cc:dd:e0:42")) == "hci1"
     assert calls["dbus"] == 1
 
 
@@ -293,7 +293,7 @@ def _renumbered_env(monkeypatch, on_helper=None):
 
     async def fake_run(cmd, timeout=4.0):
         if cmd[0] == "hcitool":
-            return "Devices:\n\thci2\t00:01:95:CC:53:02\n"
+            return "Devices:\n\thci2\tAA:BB:CC:DD:E0:24\n"
         hci = cmd[3] if cmd[0] == "sudo" else cmd[1]
         tried.append(hci)
         if on_helper:
@@ -305,7 +305,7 @@ def _renumbered_env(monkeypatch, on_helper=None):
     # Only the helper's own path exists, so a guard that looks anywhere else refuses every poll.
     monkeypatch.setattr(link_rssi.os.path, "exists", lambda p: p == link_rssi._HELPER)
     monkeypatch.setattr(link_rssi, "_MODE", None)
-    monkeypatch.setattr(link_rssi, "_HCI_CACHE", {"00:01:95:CC:53:02": "hci0"})
+    monkeypatch.setattr(link_rssi, "_HCI_CACHE", {"AA:BB:CC:DD:E0:24": "hci0"})
     return tried
 
 
@@ -313,17 +313,17 @@ def test_a_poll_that_fails_on_a_cached_index_drops_it_so_the_next_poll_finds_the
     """A power cycle re-numbered the radios. The first poll asks the stale hci0 and fails, and the
     second poll must resolve again and read hci2. The caller passes the address in lower case."""
     tried = _renumbered_env(monkeypatch)
-    first = _run(link_rssi.read_rssi("00:01:95:cc:53:02", "AA:BB:CC:DD:EE:01"))
+    first = _run(link_rssi.read_rssi("aa:bb:cc:dd:e0:24", "AA:BB:CC:DD:EE:01"))
     assert first is None and tried == ["hci0", "hci0"]
-    assert "00:01:95:CC:53:02" not in link_rssi._HCI_CACHE
-    assert _run(link_rssi.read_rssi("00:01:95:cc:53:02", "AA:BB:CC:DD:EE:01")) == -60
-    assert tried[2:] == ["hci2"] and link_rssi._HCI_CACHE == {"00:01:95:CC:53:02": "hci2"}
+    assert "AA:BB:CC:DD:E0:24" not in link_rssi._HCI_CACHE
+    assert _run(link_rssi.read_rssi("aa:bb:cc:dd:e0:24", "AA:BB:CC:DD:EE:01")) == -60
+    assert tried[2:] == ["hci2"] and link_rssi._HCI_CACHE == {"AA:BB:CC:DD:E0:24": "hci2"}
 
 
 def test_a_failed_poll_never_raises_when_a_concurrent_poll_already_dropped_the_index(monkeypatch):
     """Two polls on one adapter can both fail. The second finds the entry gone and still returns None."""
     tried = _renumbered_env(monkeypatch, on_helper=lambda: link_rssi._HCI_CACHE.clear())
-    assert _run(link_rssi.read_rssi("00:01:95:CC:53:02", "AA:BB:CC:DD:EE:01")) is None
+    assert _run(link_rssi.read_rssi("AA:BB:CC:DD:E0:24", "AA:BB:CC:DD:EE:01")) is None
     assert tried == ["hci0", "hci0"]
 
 

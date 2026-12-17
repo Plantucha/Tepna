@@ -45,7 +45,7 @@ def test_a_one_sided_bond_is_recognised(text):
 @pytest.mark.parametrize(
     "text",
     [
-        "BleakDeviceNotFoundError('Device with address 24:AC:AC:02:84:96 was not found.')",
+        "BleakDeviceNotFoundError('Device with address AA:BB:CC:DD:E0:1A was not found.')",
         "BleakDBusError('org.bluez.Error.InProgress', 'Operation already in progress')",
         "TimeoutError()",
         "org.bluez.Error.Failed', 'br-connection-canceled'",

@@ -141,7 +141,7 @@ _VERITY = {
     "vendor": "Polar",
     "model": "VeritySense",
     "device_id": "0C301E3F",
-    "address": "24:AC:AC:0C:30:1E",
+    "address": "AA:BB:CC:DD:E0:15",
     "streams": ["ppg"],
     "rates": {},
 }
@@ -301,7 +301,7 @@ def test_the_page_separates_what_was_ASKED_from_what_the_device_SAID(tmp_path):
 
 def test_enabling_it_is_persisted_and_asks_for_a_reconnect(tmp_path):
     (st, body), cfg = _post(
-        tmp_path, {"sdk_mode": {"24:AC:AC:0C:30:1E": True}}, [_VERITY], {"Verity": {"pmd_supported": _SUPPORTED}}
+        tmp_path, {"sdk_mode": {"AA:BB:CC:DD:E0:15": True}}, [_VERITY], {"Verity": {"pmd_supported": _SUPPORTED}}
     )
     assert st == 200 and body["ok"] is True
     assert cfg["devices"][0]["sdk_mode"] is True
@@ -310,7 +310,7 @@ def test_enabling_it_is_persisted_and_asks_for_a_reconnect(tmp_path):
 
 def test_enabling_it_on_hardware_that_does_not_advertise_it_is_REFUSED(tmp_path):
     (st, body), cfg = _post(
-        tmp_path, {"sdk_mode": {"24:AC:AC:0C:30:1E": True}}, [_VERITY], {"Verity": {"pmd_supported": ["ppg", "acc"]}}
+        tmp_path, {"sdk_mode": {"AA:BB:CC:DD:E0:15": True}}, [_VERITY], {"Verity": {"pmd_supported": ["ppg", "acc"]}}
     )
     assert st == 400 and "SDK mode" in body["error"]
     assert "sdk_mode" not in cfg["devices"][0], "a refused save must not half-apply"
@@ -320,7 +320,7 @@ def test_DISABLING_is_always_allowed_even_on_a_device_that_no_longer_advertises_
     """Otherwise a flag set against a since-swapped sensor could never be cleared from the UI."""
     dev = {**_VERITY, "sdk_mode": True}
     (st, _), cfg = _post(
-        tmp_path, {"sdk_mode": {"24:AC:AC:0C:30:1E": False}}, [dev], {"Verity": {"pmd_supported": ["ppg"]}}
+        tmp_path, {"sdk_mode": {"AA:BB:CC:DD:E0:15": False}}, [dev], {"Verity": {"pmd_supported": ["ppg"]}}
     )
     assert st == 200 and cfg["devices"][0]["sdk_mode"] is False
 
@@ -328,13 +328,13 @@ def test_DISABLING_is_always_allowed_even_on_a_device_that_no_longer_advertises_
 def test_a_never_connected_device_can_still_be_configured(tmp_path):
     """No status and no `pmd_supported_seen` means no menu to check against — the same "allow, the
     daemon will fall back" stance `rates` takes for an unconnected device, rather than a lockout."""
-    (st, _), cfg = _post(tmp_path, {"sdk_mode": {"24:AC:AC:0C:30:1E": True}}, [_VERITY], {})
+    (st, _), cfg = _post(tmp_path, {"sdk_mode": {"AA:BB:CC:DD:E0:15": True}}, [_VERITY], {})
     assert st == 200 and cfg["devices"][0]["sdk_mode"] is True
 
 
 def test_a_non_boolean_is_rejected(tmp_path):
     (st, body), _ = _post(
-        tmp_path, {"sdk_mode": {"24:AC:AC:0C:30:1E": "yes"}}, [_VERITY], {"Verity": {"pmd_supported": _SUPPORTED}}
+        tmp_path, {"sdk_mode": {"AA:BB:CC:DD:E0:15": "yes"}}, [_VERITY], {"Verity": {"pmd_supported": _SUPPORTED}}
     )
     assert st == 400 and "boolean" in body["error"]
 
@@ -349,7 +349,7 @@ def test_an_unchanged_value_is_not_reported_as_a_change(tmp_path):
     not ask the operator to interrupt a running capture."""
     dev = {**_VERITY, "sdk_mode": True}
     (st, body), _ = _post(
-        tmp_path, {"sdk_mode": {"24:AC:AC:0C:30:1E": True}}, [dev], {"Verity": {"pmd_supported": _SUPPORTED}}
+        tmp_path, {"sdk_mode": {"AA:BB:CC:DD:E0:15": True}}, [dev], {"Verity": {"pmd_supported": _SUPPORTED}}
     )
     assert st == 200 and body["changed"] == []
 

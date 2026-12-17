@@ -8,7 +8,7 @@ import pytest
 
 import status_union as SU
 
-CFG = {"adapters": {"sena": "00:01:95:CC:53:02", "ub500": "AC:A7:F1:29:9D:1D", "intel": "F0:D5:BF:1E:79:21"}}
+CFG = {"adapters": {"sena": "AA:BB:CC:DD:E0:24", "ub500": "AA:BB:CC:DD:E0:1F", "intel": "AA:BB:CC:DD:E0:38"}}
 NOW = 1_700_000_000_000
 
 

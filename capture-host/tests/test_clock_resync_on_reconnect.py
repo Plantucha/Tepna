@@ -432,7 +432,7 @@ def test_clock_watchdog_leaves_a_docked_device_alone(monkeypatch):
         "clock_skew_sec": 99,
         "clock_skew_floor_sec": 99,
         "charging": True,
-        "address": "24:AC:AC:02:84:96",
+        "address": "AA:BB:CC:DD:E0:1A",
     }
     asyncio.run(capture.clock_watchdog(cfg))
     assert "addr" not in synced, "the watchdog must not spend its give-up budget on a docked device"
@@ -453,11 +453,11 @@ def test_clock_watchdog_forgives_a_device_that_just_synced(monkeypatch):
         "connected": True,
         "clock_skew_sec": 99,
         "clock_skew_floor_sec": 99,
-        "address": "24:AC:AC:02:84:96",
+        "address": "AA:BB:CC:DD:E0:1A",
     }
-    capture._CLOCK_FRESHLY_SYNCED.add("24:AC:AC:02:84:96")
+    capture._CLOCK_FRESHLY_SYNCED.add("AA:BB:CC:DD:E0:1A")
     asyncio.run(capture.clock_watchdog(cfg))
-    assert "24:AC:AC:02:84:96" not in capture._CLOCK_FRESHLY_SYNCED, (
+    assert "AA:BB:CC:DD:E0:1A" not in capture._CLOCK_FRESHLY_SYNCED, (
         "the watchdog must DRAIN the set, or every later cycle would re-forgive forever"
     )
 

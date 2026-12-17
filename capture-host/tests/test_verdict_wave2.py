@@ -202,7 +202,7 @@ def test_oxy03_sample_cli_and_the_json_log_carries_the_object(monkeypatch, capsy
 
     monkeypatch.setattr(oxy03, "run", fake_run)
     log = tmp_path / "log.json"
-    assert oxy03.main(["--json", str(log)]) == 0
+    assert oxy03.main(["--address", "AA:BB", "--json", str(log)]) == 0
     assert ok(json.load(open(log))["verdict"], "PASS")["gate"] == "oxyii-0x03-record-rate"
 
 
@@ -213,7 +213,7 @@ def test_oxy03_without_bleak_the_pure_halves_import_and_a_real_run_refuses_by_na
         assert mod.BleakScanner is None
         ok(mod.verdict_sample(), "PASS")
         with pytest.raises(SystemExit, match="bleak is not installed"):
-            mod.main([])
+            mod.main(["--address", "AA:BB"])
     finally:
         monkeypatch.delitem(sys.modules, "bleak")
         importlib.reload(oxy03)

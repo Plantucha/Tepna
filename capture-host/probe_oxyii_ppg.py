@@ -8,7 +8,7 @@
 #
 #   Stop the capture daemon first (fuser -k 8760/tcp) — the O2Ring holds ONE BLE link.
 #   Wear the ring (finger in) with the phone ViHealth app CLOSED.
-#     python probe_oxyii_ppg.py [--address D1:98:62:7C:92:B3] [--frames 12]
+#     python probe_oxyii_ppg.py [--address AA:BB:CC:DD:E0:10] [--frames 12]
 from __future__ import annotations
 import argparse, asyncio
 from bleak import BleakClient, BleakScanner
@@ -77,7 +77,7 @@ async def main(address: str, nframes: int):
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
-    ap.add_argument("--address", default="D1:98:62:7C:92:B3")
+    ap.add_argument("--address", required=True, help="the ring's BLE address, from the box's config.yaml")
     ap.add_argument("--frames", type=int, default=12)
     a = ap.parse_args()
     asyncio.run(main(a.address, a.frames))

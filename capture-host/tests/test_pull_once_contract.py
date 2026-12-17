@@ -51,7 +51,7 @@ def test_the_control_handshake_is_paced_and_the_pauses_are_the_stated_ones(tmp_p
     ring = FakeRing(["20260720010000"], b"\x01\x03" + b"z" * 90)
     _install(monkeypatch, ring)
     sleeps = _spy_sleeps(monkeypatch)
-    _run(pull_session._pull_once("D1:98:62:7C:92:B3", str(tmp_path), "all", 0, None, "0000"))
+    _run(pull_session._pull_once("AA:BB:CC:DD:E0:10", str(tmp_path), "all", 0, None, "0000"))
 
     assert 0.5 in sleeps, "the auth frame needs its pause before the next write"
     assert sleeps.count(0.5) >= 2, "auth AND setup are paced — 0.5 s each"
@@ -67,7 +67,7 @@ def test_the_skip_paths_pace_their_file_end_too(tmp_path, monkeypatch):
     ring = FakeRing(["20260719010000", "20260720010000"], blob, declared_seq=[0, len(blob)])
     _install(monkeypatch, ring)
     sleeps = _spy_sleeps(monkeypatch)
-    _run(pull_session._pull_once("D1:98:62:7C:92:B3", str(tmp_path), "all", 0, None, "0000"))
+    _run(pull_session._pull_once("AA:BB:CC:DD:E0:10", str(tmp_path), "all", 0, None, "0000"))
     assert 0.3 in sleeps, "the skipped session still paces its FILE_END"
 
 
@@ -108,7 +108,7 @@ def test_the_meta_sidecar_is_written_indented_so_it_can_be_read(tmp_path, monkey
     multiple lines pins readability without pinning the exact indent width."""
     ring = FakeRing(["20260720010000"], b"\x01\x03" + b"z" * 90)
     _install(monkeypatch, ring)
-    got = _run(pull_session._pull_once("D1:98:62:7C:92:B3", str(tmp_path), "all", 0, None, "0000"))
+    got = _run(pull_session._pull_once("AA:BB:CC:DD:E0:10", str(tmp_path), "all", 0, None, "0000"))
 
     side = got[0] + ".meta.json"
     assert os.path.exists(side), "every .dat gets a sidecar"
@@ -131,7 +131,7 @@ def test_the_envelope_names_the_device_the_file_and_its_digest(tmp_path, monkeyp
     ring = FakeRing(["20260720010000"], b"\x01\x03" + bytes(range(256)) * 8)
     _install(monkeypatch, ring)
     got = _run(
-        pull_session._pull_once("D1:98:62:7C:92:B3", str(tmp_path), "all", 0, None, "0000", device_id="CALLER-ID")
+        pull_session._pull_once("AA:BB:CC:DD:E0:10", str(tmp_path), "all", 0, None, "0000", device_id="CALLER-ID")
     )
 
     ev = json.load(open(got[0] + ".meta.json"))["acquisition_evidence"]
@@ -150,7 +150,7 @@ def test_the_progress_output_names_the_session_the_size_and_the_path(tmp_path, m
     much or where is not a diagnostic."""
     ring = FakeRing(["20260720010000"], b"\x01\x03" + b"z" * 90)
     _install(monkeypatch, ring)
-    got = _run(pull_session._pull_once("D1:98:62:7C:92:B3", str(tmp_path), "all", 0, None, "0000"))
+    got = _run(pull_session._pull_once("AA:BB:CC:DD:E0:10", str(tmp_path), "all", 0, None, "0000"))
     out = capsys.readouterr().out
 
     assert "20260720010000" in out, "the session being pulled must be named"
@@ -166,25 +166,26 @@ def test_the_skip_reasons_name_the_session_they_are_about(tmp_path, monkeypatch,
     blob = b"\x01\x03" + b"z" * 90
     ring = FakeRing(["20260719010000", "20260720010000"], blob, declared_seq=[0, len(blob)])
     _install(monkeypatch, ring)
-    _run(pull_session._pull_once("D1:98:62:7C:92:B3", str(tmp_path), "all", 0, None, "0000"))
+    _run(pull_session._pull_once("AA:BB:CC:DD:E0:10", str(tmp_path), "all", 0, None, "0000"))
     out = capsys.readouterr().out
     assert "20260719010000" in out, "the skipped session must be named"
     assert "20260720010000" in out, "and so must the pulled one"
 
 
-def test_an_already_present_session_says_so_with_its_size(tmp_path, monkeypatch, capsys):
+def test_an_already_present_session_names_itself_and_why_it_is_skipped(tmp_path, monkeypatch, capsys):
     blob = b"\x01\x03" + b"z" * 90
     ring = FakeRing(["20260720010000"], blob)
     _install(monkeypatch, ring)
-    _run(pull_session._pull_once("D1:98:62:7C:92:B3", str(tmp_path), "all", 0, None, "0000"))
+    _run(pull_session._pull_once("AA:BB:CC:DD:E0:10", str(tmp_path), "all", 0, None, "0000"))
     capsys.readouterr()
 
     ring2 = FakeRing(["20260720010000"], blob)
     _install(monkeypatch, ring2)
-    got = _run(pull_session._pull_once("D1:98:62:7C:92:B3", str(tmp_path), "all", 0, None, "0000"))
+    got = _run(pull_session._pull_once("AA:BB:CC:DD:E0:10", str(tmp_path), "all", 0, None, "0000"))
     out = capsys.readouterr().out
     assert got == [], "an already-present session is not reported as newly written"
-    assert "92" in out, "the size it matched on must be named — that is the evidence for skipping"
+    # This line used to look for the size, "92". The output never held it: the ring's own address did.
+    assert "  20260720010000: committed and unchanged on disk — skipping download.\n" in out
     assert len(_dat(tmp_path)) == 1, "and nothing is re-downloaded"
 
 
@@ -200,7 +201,7 @@ def test_a_traversal_id_is_named_in_the_refusal(tmp_path, monkeypatch, capsys):
     attack."""
     _install(monkeypatch, FakeRing(["20260719010000"], b"\x01\x03" + b"z" * 90))
     evil = "../" * 40 + "evil"
-    assert _run(pull_session._pull_once("D1:98:62:7C:92:B3", str(tmp_path), evil, 0, None, "0000")) == []
+    assert _run(pull_session._pull_once("AA:BB:CC:DD:E0:10", str(tmp_path), evil, 0, None, "0000")) == []
     out = capsys.readouterr().out
     assert "evil" in out, "the refused id must appear — a bare 'skipping' names nothing"
     assert "escapes" in out or "output dir" in out
@@ -208,7 +209,7 @@ def test_a_traversal_id_is_named_in_the_refusal(tmp_path, monkeypatch, capsys):
 
 def test_an_implausible_id_is_named_in_the_refusal(tmp_path, monkeypatch, capsys):
     _install(monkeypatch, FakeRing(["20260719010000"], b"\x01\x03" + b"z" * 90))
-    assert _run(pull_session._pull_once("D1:98:62:7C:92:B3", str(tmp_path), "notastamp", 0, None, "0000")) == []
+    assert _run(pull_session._pull_once("AA:BB:CC:DD:E0:10", str(tmp_path), "notastamp", 0, None, "0000")) == []
     assert "notastamp" in capsys.readouterr().out
 
 
@@ -219,7 +220,7 @@ def test_an_implausible_size_reports_the_size_it_got(tmp_path, monkeypatch, caps
     half and is what this pins."""
     blob = b"\x01\x03" + b"z" * 90
     _install(monkeypatch, FakeRing(["20260719010000", "20260720010000"], blob, declared_seq=[0, len(blob)]))
-    _run(pull_session._pull_once("D1:98:62:7C:92:B3", str(tmp_path), "all", 0, None, "0000"))
+    _run(pull_session._pull_once("AA:BB:CC:DD:E0:10", str(tmp_path), "all", 0, None, "0000"))
     out = capsys.readouterr().out
     assert "0" in out and "implausible size" in out
     assert "try a different --ftype" not in out, "the misdiagnosis is back"
@@ -230,16 +231,16 @@ def test_the_connection_lines_name_the_device_and_the_mtu(tmp_path, monkeypatch,
     10 min one. It is reported once, at connect, and nowhere else."""
     ring = FakeRing(["20260720010000"], b"\x01\x03" + b"z" * 90)
     _install(monkeypatch, ring)
-    _run(pull_session._pull_once("D1:98:62:7C:92:B3", str(tmp_path), "all", 0, None, "0000"))
+    _run(pull_session._pull_once("AA:BB:CC:DD:E0:10", str(tmp_path), "all", 0, None, "0000"))
     out = capsys.readouterr().out
-    assert "D1:98:62:7C:92:B3" in out, "the address actually connected to must be named"
+    assert "AA:BB:CC:DD:E0:10" in out, "the address actually connected to must be named"
     assert "O2Ring S8AW" in out, "and the advertised name, so a wrong-peer connect is visible"
     assert "517" in out, "the negotiated MTU must be reported — it sets the chunk size"
 
 
 def test_an_empty_flash_says_so_rather_than_printing_nothing(tmp_path, monkeypatch, capsys):
     _install(monkeypatch, FakeRing([], b""))
-    assert _run(pull_session._pull_once("D1:98:62:7C:92:B3", str(tmp_path), "latest", 0, None, "0000")) == []
+    assert _run(pull_session._pull_once("AA:BB:CC:DD:E0:10", str(tmp_path), "latest", 0, None, "0000")) == []
     out = capsys.readouterr().out
     assert "0" in out, "the count from the listing must be reported, even when it is zero"
     assert "no sessions" in out.lower() or "nothing to pull" in out.lower()
@@ -253,7 +254,7 @@ def test_the_download_reports_its_offset_against_the_declared_size(tmp_path, mon
     blob = b"\x01\x03" + b"y" * (512 * 45)
     ring = FakeRing(["20260720010000"], blob, chunk=512)
     _install(monkeypatch, ring)
-    got = _run(pull_session._pull_once("D1:98:62:7C:92:B3", str(tmp_path), "all", 0, None, "0000"))
+    got = _run(pull_session._pull_once("AA:BB:CC:DD:E0:10", str(tmp_path), "all", 0, None, "0000"))
     out = capsys.readouterr().out
     assert got, "the multi-chunk download must still complete"
     assert str(len(blob)) in out, "the declared size must appear in the progress line"
@@ -300,7 +301,7 @@ def test_a_truncated_pull_leaves_no_dat_at_the_final_path(tmp_path, monkeypatch)
     ring = _Truncating(["20260720010000"], blob, chunk=512, stop_after=1)
     _install(monkeypatch, ring)
     _fast_wait(monkeypatch)
-    saved = _run(pull_session._pull_once("D1:98:62:7C:92:B3", str(tmp_path), "all", 0, None, "0000"))
+    saved = _run(pull_session._pull_once("AA:BB:CC:DD:E0:10", str(tmp_path), "all", 0, None, "0000"))
 
     dats = list(tmp_path.rglob("*.dat"))
     parts = list(tmp_path.rglob("*.dat.part"))
@@ -321,7 +322,7 @@ def test_the_partial_still_carries_its_sidecar(tmp_path, monkeypatch):
     blob = b"\x01\x03" + bytes(3000)
     _install(monkeypatch, _Truncating(["20260720010000"], blob, chunk=512, stop_after=1))
     _fast_wait(monkeypatch)
-    _run(pull_session._pull_once("D1:98:62:7C:92:B3", str(tmp_path), "all", 0, None, "0000"))
+    _run(pull_session._pull_once("AA:BB:CC:DD:E0:10", str(tmp_path), "all", 0, None, "0000"))
     meta = list(tmp_path.rglob("*.dat.part.meta.json"))
     assert len(meta) == 1, "the sidecar rides whichever file actually exists"
     j = _json.loads(meta[0].read_text())
@@ -334,7 +335,7 @@ def test_a_COMPLETE_pull_still_lands_at_the_final_path(tmp_path, monkeypatch):
     survive a good pull, or the next run would find litter it cannot explain."""
     blob = b"\x01\x03" + bytes(3000)
     _install(monkeypatch, FakeRing(["20260720010000"], blob, chunk=512))
-    saved = _run(pull_session._pull_once("D1:98:62:7C:92:B3", str(tmp_path), "all", 0, None, "0000"))
+    saved = _run(pull_session._pull_once("AA:BB:CC:DD:E0:10", str(tmp_path), "all", 0, None, "0000"))
     dats = list(tmp_path.rglob("*.dat"))
     assert len(dats) == 1 and dats[0].stat().st_size == len(blob)
     assert list(tmp_path.rglob("*.part")) == [], "a completed pull leaves no .part behind"
@@ -417,7 +418,7 @@ def test_a_RAISING_sidecar_write_still_reports_the_committed_bytes(tmp_path, mon
     blob = b"\x01\x03" + bytes(3000)
     _install(monkeypatch, FakeRing(["20260720010000"], blob, chunk=512))
     _no_space_for_sidecars(monkeypatch)
-    saved = _run(pull_session._pull_once("D1:98:62:7C:92:B3", str(tmp_path), "all", 0, None, "0000"))
+    saved = _run(pull_session._pull_once("AA:BB:CC:DD:E0:10", str(tmp_path), "all", 0, None, "0000"))
 
     dats = list(tmp_path.rglob("*.dat"))
     assert len(dats) == 1 and dats[0].stat().st_size == len(blob), "the bytes are committed regardless"

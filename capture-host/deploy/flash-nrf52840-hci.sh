@@ -54,7 +54,7 @@
 # real scan returned 20 devices with the Verity at -22 dBm.
 #
 # ⚠️ THE FLASHED CONTROLLER HAS NO PUBLIC BD ADDRESS. `hciconfig` prints 00:00:00:00:00:00; BlueZ
-# assigns a STATIC RANDOM address instead (ours: C3:02:4E:77:2B:D2, stable across reboots). Read the
+# assigns a STATIC RANDOM address instead (ours: AA:BB:CC:DD:E0:A6, stable across reboots). Read the
 # address to pin in config.yaml from `bluetoothctl list`, NEVER from `hciconfig`. It also becomes the
 # BlueZ DEFAULT controller, so anything not explicitly adapter-pinned silently moves to it.
 # NOTE it is an LE-ONLY controller (no BR/EDR) — fine for Vigil, every sensor is BLE.

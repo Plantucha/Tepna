@@ -467,7 +467,8 @@ def test_every_check_that_needs_an_unread_input_is_not_run_and_names_it():
             assert lines == ["- not run: the capture journal did not read: journalctl exited 1"]
             both_halves(v)
         else:
-            assert (v, lines) == (w, wlines)
+            # The two runs read the clock one after the other, so `at` can differ by a second.
+            assert ({**v, "at": w["at"]}, lines) == (w, wlines)
 
 
 @pytest.mark.parametrize(

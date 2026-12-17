@@ -45,6 +45,23 @@ def population(root: str) -> dict:
     return out
 
 
+def unlisted_in_tests(root: str, synth) -> list[str]:
+    """A real address in ANY test module, stamped or not. A class never excuses it: the repo is public."""
+    out = []
+    listed = {a.upper() for a in synth}
+    for dp, dn, fn in os.walk(root):
+        dn[:] = [d for d in dn if d != "__pycache__"]
+        for f in fn:
+            if not f.endswith(".py") or f == os.path.basename(__file__):
+                continue
+            with open(os.path.join(dp, f), encoding="utf-8") as fh:
+                n = len({m.upper() for m in MAC.findall(fh.read())} - listed)
+            if n:
+                # The count and the file, never the value: a CI log is public too.
+                out.append(f"UNLISTED ADDRESS in a test module: {os.path.relpath(os.path.join(dp, f), root)} ({n})")
+    return sorted(out)
+
+
 def problems(root: str, reg: dict) -> list[str]:
     """Every way the registry disagrees with the tree. Empty means consistent."""
     pop = population(root)
@@ -61,7 +78,7 @@ def problems(root: str, reg: dict) -> list[str]:
             continue
         real = sorted({m.upper() for m in MAC.findall(pop[p].decode("utf-8", "replace"))} - synth)
         if real and e.get("class") != "captured":
-            out.append(f"REAL ADDRESS in a {e.get('class')} file: {p} ({', '.join(real[:3])})")
+            out.append(f"REAL ADDRESS in a {e.get('class')} file: {p} ({len(real)})")
         if not p.endswith(".py") and e.get("class") in ("captured", "derived"):
             if hashlib.sha256(pop[p]).hexdigest() != e.get("sha256"):
                 out.append(f"SHA MISMATCH on a {e.get('class')} fixture: {p}")
@@ -76,6 +93,11 @@ def _reg():
 def test_the_registry_EQUALS_the_tree():
     bad = problems(HERE, _reg())
     assert not bad, "FIXTURE-PROVENANCE.json disagrees with the tree:\n  " + "\n  ".join(bad)
+
+
+def test_no_test_module_holds_an_unlisted_address():
+    bad = unlisted_in_tests(HERE, _reg()["synthetic_addresses"])
+    assert not bad, "use an address from synthetic_addresses:\n  " + "\n  ".join(bad)
 
 
 def test_the_synthetic_address_list_is_addresses_and_sorted():
@@ -121,8 +143,18 @@ def test_PLANT_a_registry_entry_for_a_file_that_left_the_population_reds(tree):
 
 def test_PLANT_a_real_address_makes_the_file_captured(tree):
     root, reg = tree
-    (root / "test_stamped.py").write_text('T = "2026-08-19T21:00:00"\nA = "24:AC:AC:02:84:96"\n')
-    assert problems(str(root), reg) == ["REAL ADDRESS in a authored file: test_stamped.py (24:AC:AC:02:84:96)"]
+    (root / "test_stamped.py").write_text('T = "2026-08-19T21:00:00"\nA = "AA:BB:CC:DD:E0:1A"\n')
+    assert problems(str(root), reg) == ["REAL ADDRESS in a authored file: test_stamped.py (1)"]
+
+
+def test_PLANT_an_unlisted_address_reds_in_any_test_module_and_is_never_printed(tree):
+    root, reg = tree
+    synth = reg["synthetic_addresses"]
+    (root / "test_plain.py").write_text('A = "aa:bb:cc:dd:ee:01"\n')  # listed, and the case does not count
+    assert unlisted_in_tests(str(root), synth) == []
+    (root / "wire" / "helper.py").write_text('A = "AA:BB:CC:DD:E0:1A"\nB = "aa:bb:cc:dd:e0:1a"\n')
+    (root / "wire" / "dev.json").write_text('{"address": "AA:BB:CC:DD:E0:1A"}\n')  # a capture, not a module
+    assert unlisted_in_tests(str(root), synth) == ["UNLISTED ADDRESS in a test module: wire/helper.py (1)"]
 
 
 def test_PLANT_a_captured_fixture_that_changes_bytes_reds(tree):

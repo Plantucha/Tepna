@@ -56,7 +56,7 @@ def _run(expr, pending):
     return json.loads(r.stdout)
 
 
-ADDR = "24:AC:AC:0C:30:1E"
+ADDR = "AA:BB:CC:DD:E0:15"
 
 
 def test_untouched_follows_server():

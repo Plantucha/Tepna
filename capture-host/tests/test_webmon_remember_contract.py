@@ -94,7 +94,7 @@ def test_the_merged_device_is_what_gets_hot_started(tmp_path):
         "vendor": "Wellue",
         "model": "O2Ring-S",
         "device_id": "S8AW",
-        "address": "D1:98:62:7C:92:B3",
+        "address": "AA:BB:CC:DD:E0:10",
         "streams": ["spo2"],
         "rates": {},
     }

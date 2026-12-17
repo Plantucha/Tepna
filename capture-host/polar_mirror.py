@@ -32,7 +32,7 @@
 # pipeline scrubs serials with `dexScrubExport`; device files have no such pipeline, so the care has to
 # be here.
 #
-#   python polar_mirror.py --address 24:AC:AC:0C:30:1E --out /srv/tepna/captures/device-mirror
+#   python polar_mirror.py --address AA:BB:CC:DD:E0:15 --out /srv/tepna/captures/device-mirror
 #   python polar_mirror.py --address … --out … --redact          # blank the PII files
 
 from __future__ import annotations

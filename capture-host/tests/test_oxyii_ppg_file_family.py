@@ -228,7 +228,7 @@ def _cfg(pull_extra):
                 "name": "Ring",
                 "vendor": "Wellue",
                 "model": "O2Ring-S",
-                "address": "D1:98:62:7C:92:B3",
+                "address": "AA:BB:CC:DD:E0:10",
                 "device_id": "12345678",
                 "streams": ["spo2"],
             }

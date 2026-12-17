@@ -18,7 +18,7 @@ import capture
 import pytest
 from test_capture_runners import _dev, _run, _stop_after
 
-PIN = "00:01:95:CC:53:02"
+PIN = "AA:BB:CC:DD:E0:24"
 
 
 @pytest.fixture(autouse=True)
@@ -87,7 +87,7 @@ def _cfg(**w):
 def _drive(monkeypatch, cfg, polls=4):
     capture.STATUS["devices"]["H10"] = {
         "connected": False,
-        "address": "24:AC:AC:02:84:96",
+        "address": "AA:BB:CC:DD:E0:1A",
         "last_error": "TimeoutError",
     }
     _stop_after(monkeypatch, polls)

@@ -29,7 +29,7 @@ CFG = [
         "vendor": "Wellue",
         "model": "O2Ring-S",
         "device_id": "S8AW2100",
-        "address": "D1:98:62:7C:92:B3",
+        "address": "AA:BB:CC:DD:E0:10",
         "streams": ["spo2", "ppg"],
     },
     {
@@ -37,7 +37,7 @@ CFG = [
         "vendor": "Polar",
         "model": "VeritySense",
         "device_id": "0C301E3F",
-        "address": "24:AC:AC:0C:30:1E",
+        "address": "AA:BB:CC:DD:E0:15",
         "streams": ["ppg", "acc"],
     },
 ]
@@ -85,15 +85,15 @@ def _html(scan_list, devices=CFG):
 def test_a_NAMELESS_configured_device_is_STILL_SHOWN():
     """🔴 A nameless advertisement surfaces with its MAC AS the name, which the placeholder filter
     then rejected — so a device captured every night vanished from the list entirely."""
-    html = _html([{"address": "24:AC:AC:0C:30:1E", "name": "24-AC-AC-0C-30-1E", "rssi": -30}])
-    assert "24:AC:AC:0C:30:1E" in html, "a configured device was hidden by the name filter"
+    html = _html([{"address": "AA:BB:CC:DD:E0:15", "name": "AA-BB-CC-DD-E0-15", "rssi": -30}])
+    assert "AA:BB:CC:DD:E0:15" in html, "a configured device was hidden by the name filter"
     assert "Polar Verity Sense" in html, "the CONFIGURED name should label the row"
     assert "configured" in html
 
 
 def test_a_configured_device_is_NOT_offered_for_remembering():
     """It is already remembered. Offering "Remember" is what produced the owner's error message."""
-    html = _html([{"address": "D1:98:62:7C:92:B3", "name": "D1-98-62-7C-92-B3"}])
+    html = _html([{"address": "AA:BB:CC:DD:E0:10", "name": "AA-BB-CC-DD-E0-10"}])
     assert "remember(" not in html, "a device already in config was offered Remember"
     assert "configured" in html
 
@@ -107,7 +107,7 @@ def test_an_UNKNOWN_device_still_gets_Remember():
 def test_the_match_is_CASE_INSENSITIVE():
     """bluez and the config file are different sources; an exact compare on a MAC is the same defect
     one layer down."""
-    html = _html([{"address": "d1:98:62:7c:92:b3", "name": "x"}])
+    html = _html([{"address": "aa:bb:cc:dd:e0:10", "name": "x"}])
     assert "configured" in html, "a lowercase advertisement did not match an uppercase config entry"
 
 
@@ -116,7 +116,7 @@ def test_guessDevice_answers_from_CONFIG_for_a_known_address():
     blanks the server rejects — which IS the "needs vendor, model" the owner saw."""
     body = _extract()
     prog = (
-        body + "\n" + "const d = {address:'24:AC:AC:0C:30:1E', name:'24-AC-AC-0C-30-1E'};\n"
+        body + "\n" + "const d = {address:'AA:BB:CC:DD:E0:15', name:'AA-BB-CC-DD-E0-15'};\n"
         "console.log(JSON.stringify(guessDevice(d)));"
     )
     node = shutil.which("node")

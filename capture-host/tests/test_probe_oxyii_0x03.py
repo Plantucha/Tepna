@@ -190,7 +190,7 @@ def test_a_partly_saturated_run_still_carries_its_saturation_warning():
 
 # ── run(): the device path, driven by a fake ring answering real oxyii-encoded frames ───────────────
 class _FakeDevice:
-    def __init__(self, addr="D1:98:62:7C:92:B3"):
+    def __init__(self, addr="AA:BB:CC:DD:E0:10"):
         self.address, self.name = addr, "S8-AW 2100"
 
 
@@ -322,13 +322,13 @@ def _install(monkeypatch, ring, device=None, step=0.5):
 def test_run_refuses_when_the_ring_never_advertises(monkeypatch):
     _install(monkeypatch, _FakeRing(), device=None)
     with pytest.raises(SystemExit, match="not advertising"):
-        _run(probe.run("D1:98:62:7C:92:B3", 1.0, 5.0, None))
+        _run(probe.run("AA:BB:CC:DD:E0:10", 1.0, 5.0, None))
 
 
 def test_run_collects_records_markers_and_the_reported_pulse_rate(monkeypatch):
     ring = _FakeRing()
     _install(monkeypatch, ring, device=_FakeDevice())
-    res = _run(probe.run("D1:98:62:7C:92:B3", 6.0, 5.0, None))
+    res = _run(probe.run("AA:BB:CC:DD:E0:10", 6.0, 5.0, None))
     s = res["summary"]
     assert s["replies_with_records"] > 0
     assert s["markers_total"] > 0, "the isolated 156 in each body must be counted"
@@ -343,7 +343,7 @@ def test_run_refuses_a_gatt_that_does_not_expose_the_oxyii_pair(monkeypatch):
     ring.services = []  # a device that is not the ring's GATT
     _install(monkeypatch, ring, device=_FakeDevice())
     with pytest.raises(SystemExit, match="write/notify"):
-        _run(probe.run("D1:98:62:7C:92:B3", 1.0, 5.0, None))
+        _run(probe.run("AA:BB:CC:DD:E0:10", 1.0, 5.0, None))
 
 
 def test_run_honours_an_explicit_request_argument(monkeypatch):
@@ -359,7 +359,7 @@ def test_run_honours_an_explicit_request_argument(monkeypatch):
 
     ring.write_gatt_char = spy
     _install(monkeypatch, ring, device=_FakeDevice())
-    _run(probe.run("D1:98:62:7C:92:B3", 4.0, 5.0, "0902"))
+    _run(probe.run("AA:BB:CC:DD:E0:10", 4.0, 5.0, "0902"))
     args = [oxyii.decode(f)[1] for f in seen if oxyii.decode(f) and oxyii.decode(f)[0] == probe.OP_SAMPLES_A]
     assert args and all(a == b"\x09\x02" for a in args)
 
@@ -373,7 +373,7 @@ def test_a_frame_that_fails_crc_and_a_reply_of_another_opcode_are_both_dropped(m
     it from the PR alone would put a number beside a rate that does not exist."""
     ring = _FakeRing(bad_crc=True, other_op=True)
     _install(monkeypatch, ring, device=_FakeDevice())
-    s = _run(probe.run("D1:98:62:7C:92:B3", 6.0, 5.0, None))["summary"]
+    s = _run(probe.run("AA:BB:CC:DD:E0:10", 6.0, 5.0, None))["summary"]
     assert s["replies_with_records"] == 0
     assert s["rate_unsaturated_hz"] is None
     assert s["reported_pr_mean"] == 60.0
@@ -383,7 +383,7 @@ def test_a_frame_that_fails_crc_and_a_reply_of_another_opcode_are_both_dropped(m
 def test_a_live_header_too_short_to_parse_is_not_counted_as_a_beat(monkeypatch):
     ring = _FakeRing(short_live=True)
     _install(monkeypatch, ring, device=_FakeDevice())
-    s = _run(probe.run("D1:98:62:7C:92:B3", 6.0, 5.0, None))["summary"]
+    s = _run(probe.run("AA:BB:CC:DD:E0:10", 6.0, 5.0, None))["summary"]
     assert s["replies_with_records"] > 0, "the 0x03 side must be unaffected"
     assert s["beats_polled"] == 0 and s["reported_pr_mean"] is None
 
@@ -395,7 +395,7 @@ def test_main_prints_the_verdict_and_the_summary_and_writes_the_log(monkeypatch,
 
     monkeypatch.setattr(probe, "run", fake_run)
     out_json = tmp_path / "log.json"
-    assert probe.main(["--seconds", "1", "--json", str(out_json)]) == 0
+    assert probe.main(["--address", "AA:BB", "--seconds", "1", "--json", str(out_json)]) == 0
     out = capsys.readouterr().out
     assert "VERDICT" in out and "rate_unsaturated_hz" in out
     assert out_json.exists(), "--json must write the per-reply log it promises"
@@ -406,7 +406,7 @@ def test_main_runs_without_a_json_log(monkeypatch, capsys):
         return {"summary": probe.summarise([]), "samples": [], "beats": []}
 
     monkeypatch.setattr(probe, "run", fake_run)
-    assert probe.main([]) == 0
+    assert probe.main(["--address", "AA:BB"]) == 0
     assert "NO 0x03 records" in capsys.readouterr().out
 
 
@@ -466,7 +466,7 @@ def test_records_per_beat_divides_by_the_pulse_rate(monkeypatch):
     gives 10 800."""
     ring = _FakeRing()
     _install(monkeypatch, ring, device=_FakeDevice())
-    s = _run(probe.run("D1:98:62:7C:92:B3", 6.0, 5.0, None))["summary"]
+    s = _run(probe.run("AA:BB:CC:DD:E0:10", 6.0, 5.0, None))["summary"]
     assert s["reported_pr_mean"] == 60.0
     assert s["records_per_beat"] == round(s["rate_unsaturated_hz"] * 60.0 / 60.0, 3)
     assert s["records_per_beat"] < 100, "a records-per-beat in the thousands is a multiply, not a rate"
@@ -479,7 +479,7 @@ def test_the_probe_writes_to_the_WRITE_handle_and_subscribes_on_the_NOTIFY_handl
     uuids rather than the call count."""
     ring = _FakeRing()
     _install(monkeypatch, ring, device=_FakeDevice())
-    _run(probe.run("D1:98:62:7C:92:B3", 4.0, 5.0, None))
+    _run(probe.run("AA:BB:CC:DD:E0:10", 4.0, 5.0, None))
     assert ring.notify_char.uuid == oxyii.OXYII_NOTIFY
     assert ring.write_chars, "the probe must actually write"
     assert {c.uuid for c in ring.write_chars} == {oxyii.OXYII_WRITE}
@@ -494,7 +494,7 @@ def test_a_gatt_missing_EITHER_half_of_the_pair_is_refused(monkeypatch):
         ring.services = [_FakeService(uuids)]
         _install(monkeypatch, ring, device=_FakeDevice())
         with pytest.raises(SystemExit, match="write/notify"):
-            _run(probe.run("D1:98:62:7C:92:B3", 1.0, 5.0, None))
+            _run(probe.run("AA:BB:CC:DD:E0:10", 1.0, 5.0, None))
 
 
 def test_a_reply_declaring_zero_records_reads_no_body_at_all(monkeypatch):
@@ -515,7 +515,7 @@ def test_a_reply_declaring_zero_records_reads_no_body_at_all(monkeypatch):
 
     ring.write_gatt_char = zero_count
     _install(monkeypatch, ring, device=_FakeDevice())
-    res = _run(probe.run("D1:98:62:7C:92:B3", 6.0, 5.0, None))
+    res = _run(probe.run("AA:BB:CC:DD:E0:10", 6.0, 5.0, None))
     assert res["summary"]["markers_total"] == 0, "a zero-record reply has no body to find markers in"
     assert all(s["body_hex"] == "" for s in res["samples"] if s["count"] == 0)
 
@@ -543,7 +543,7 @@ def test_the_probe_asks_the_link_for_what_it_needs_and_the_fixture_can_see_it(mo
     """
     ring = _FakeRing()
     _install(monkeypatch, ring, device=_FakeDevice())
-    _run(probe.run("D1:98:62:7C:92:B3", 6.0, 5.0, None))
+    _run(probe.run("AA:BB:CC:DD:E0:10", 6.0, 5.0, None))
 
     # ANTI-VACUITY: a run that wrote nothing would satisfy every "all(...)" below by emptiness.
     assert ring.write_modes, "the probe must have written to the ring at all"
@@ -573,10 +573,10 @@ def test_the_scan_filter_is_address_only_and_the_scan_and_connect_timeouts_are_t
     ring = _FakeRing()
     dev = _FakeDevice()
     _install(monkeypatch, ring, device=dev)
-    _run(probe.run("D1:98:62:7C:92:B3", 2.0, 5.0, None))
+    _run(probe.run("AA:BB:CC:DD:E0:10", 2.0, 5.0, None))
     f = ring.scan_filter
     assert callable(f), "the probe must hand the scanner a filter, not None"
-    assert f(_FakeDevice("D1:98:62:7C:92:B3"), None) is True
+    assert f(_FakeDevice("AA:BB:CC:DD:E0:10"), None) is True
     assert f(_FakeDevice("AA:BB:CC:DD:EE:FF"), None) is False, (
         "ADDRESS-ONLY: a stranger's ring must be refused by the filter"
     )
@@ -592,7 +592,7 @@ def test_a_client_without_a_services_attribute_is_refused_not_crashed(monkeypatc
     del ring.services
     _install(monkeypatch, ring, device=_FakeDevice())
     with pytest.raises(SystemExit, match="write/notify pair"):
-        _run(probe.run("D1:98:62:7C:92:B3", 1.0, 5.0, None))
+        _run(probe.run("AA:BB:CC:DD:E0:10", 1.0, 5.0, None))
 
 
 def test_the_wire_sequence_is_auth_settle_setup_settle_then_requests_with_a_running_seq_byte(monkeypatch):
@@ -600,7 +600,7 @@ def test_the_wire_sequence_is_auth_settle_setup_settle_then_requests_with_a_runn
     `n & 0xFF` -> `n | 0xFF` / `n & 256` / seq omitted; every `response=False` dropped."""
     ring = _FakeRing()
     _install(monkeypatch, ring, device=_FakeDevice())
-    _run(probe.run("D1:98:62:7C:92:B3", 4.0, 2.0, None))
+    _run(probe.run("AA:BB:CC:DD:E0:10", 4.0, 2.0, None))
     assert ring.sleeps[:2] == [0.4, 0.4], "auth and setup each settle for 0.4 s"
     assert set(ring.sleeps[2:]) == {0.5}, "the poll period is 1/hz — at 2 Hz, 0.5 s, and only that"
     ops = [fr[1] for fr in ring.frames]
@@ -622,7 +622,7 @@ def test_the_live_poll_rides_alongside_once_per_second_of_requests(monkeypatch):
     (halves the polls), `== 0` -> `== 1` (no polls), and `write_gatt_char(None, live_frame)`."""
     ring = _FakeRing()
     _install(monkeypatch, ring, device=_FakeDevice())
-    _run(probe.run("D1:98:62:7C:92:B3", 4.0, 1.0, None))
+    _run(probe.run("AA:BB:CC:DD:E0:10", 4.0, 1.0, None))
     n_req = sum(1 for fr in ring.frames if fr[1] == probe.OP_SAMPLES_A)
     n_live = sum(1 for fr in ring.frames if fr[1] == oxyii.OP_LIVE)
     assert n_req >= 3 and n_live == n_req, (
@@ -638,7 +638,7 @@ def test_a_zero_second_window_writes_no_request_at_all(monkeypatch):
     loop; the inclusive form spins until the tick budget is exhausted."""
     ring = _FakeRing()
     _install(monkeypatch, ring, device=_FakeDevice(), step=0)
-    _run(probe.run("D1:98:62:7C:92:B3", 0.0, 5.0, None))
+    _run(probe.run("AA:BB:CC:DD:E0:10", 0.0, 5.0, None))
     assert sum(1 for fr in ring.frames if fr[1] == probe.OP_SAMPLES_A) == 0
 
 
@@ -647,7 +647,7 @@ def test_the_result_and_every_record_carry_exactly_the_documented_keys(monkeypat
     contract, not prose."""
     ring = _FakeRing()
     _install(monkeypatch, ring, device=_FakeDevice())
-    res = _run(probe.run("D1:98:62:7C:92:B3", 6.0, 5.0, None))
+    res = _run(probe.run("AA:BB:CC:DD:E0:10", 6.0, 5.0, None))
     assert set(res) == {"summary", "samples", "beats"}
     assert set(res["samples"][0]) == {
         "t",
@@ -674,7 +674,7 @@ def test_reported_pr_mean_rounds_to_one_decimal_and_records_per_beat_to_three(mo
     # so the cycle (60, 60, 60, 61) gives a mean of 60.25 — two decimals, which round(x, 1) drops.
     ring = _FakeRing(pr=(60, 60, 60, 61))
     _install(monkeypatch, ring, device=_FakeDevice())
-    res = _run(probe.run("D1:98:62:7C:92:B3", 6.0, 1.0, None))
+    res = _run(probe.run("AA:BB:CC:DD:E0:10", 6.0, 1.0, None))
     prs = [b["pr"] for b in res["beats"]]
     assert len(prs) == 4, f"fixture geometry moved: expected 4 polled beats, got {len(prs)}"
     mean = sum(prs) / len(prs)
@@ -755,7 +755,7 @@ def test_the_pulse_rate_mean_publishes_the_n_it_rests_on(monkeypatch):
     what the mean (and records_per_beat) rests on. `reported_pr_n` is that n."""
     ring = _FakeRing(pr=[60, 0])
     _install(monkeypatch, ring, device=_FakeDevice())
-    s = _run(probe.run("D1:98:62:7C:92:B3", 30.0, 5.0, None))["summary"]
+    s = _run(probe.run("AA:BB:CC:DD:E0:10", 30.0, 5.0, None))["summary"]
     assert s["beats_polled"] >= 2
     assert s["reported_pr_n"] == sum(1 for b in range(s["beats_polled"]) if b % 2 == 0)
     assert s["reported_pr_n"] < s["beats_polled"] and s["reported_pr_mean"] == 60.0
@@ -941,12 +941,28 @@ def _capture_run(monkeypatch, summary=None):
 
 def test_main_defaults_and_argument_types_reach_run(monkeypatch):
     seen = _capture_run(monkeypatch)
-    assert probe.main([]) == 0
-    assert seen == {"addr": "D1:98:62:7C:92:B3", "seconds": 600.0, "hz": 5.0, "arg": None}
+    assert probe.main(["--address", "AA:BB:CC:DD:E0:10"]) == 0
+    assert seen == {"addr": "AA:BB:CC:DD:E0:10", "seconds": 600.0, "hz": 5.0, "arg": None}
     assert isinstance(seen["seconds"], float) and isinstance(seen["hz"], float)
     assert probe.main(["--address", "AA:BB", "--seconds", "3", "--hz", "8", "--arg", "0902"]) == 0
     assert seen == {"addr": "AA:BB", "seconds": 3.0, "hz": 8.0, "arg": "0902"}
     assert isinstance(seen["seconds"], float) and isinstance(seen["hz"], float)
+
+
+def test_the_help_says_where_the_address_comes_from(capsys):
+    with pytest.raises(SystemExit) as e:
+        probe.main(["--help"])
+    assert e.value.code == 0
+    assert "the ring's BLE address, from the box's config.yaml" in " ".join(capsys.readouterr().out.split())
+
+
+def test_main_without_an_address_refuses_by_name_and_opens_no_radio(monkeypatch, capsys):
+    """The default used to be one ring's own address, in a public repo."""
+    seen = _capture_run(monkeypatch)
+    with pytest.raises(SystemExit) as e:
+        probe.main([])
+    assert e.value.code == 2 and seen == {}
+    assert "--address is required: the ring's BLE address, from the box's config.yaml\n" in capsys.readouterr().err
 
 
 def test_main_help_documents_every_option(monkeypatch, capsys):
@@ -979,7 +995,7 @@ def test_main_verdict_sample_prints_the_object_indented_by_one_and_never_touches
 def test_main_without_a_radio_stack_refuses_in_words(monkeypatch):
     monkeypatch.setattr(probe, "BleakScanner", None)
     with pytest.raises(SystemExit) as e:
-        probe.main([])
+        probe.main(["--address", "AA:BB"])
     assert e.value.code == "probe_oxyii_0x03: bleak is not installed — this probe needs a radio stack"
 
 
@@ -995,7 +1011,7 @@ def test_main_prints_each_summary_row_the_verdict_object_and_where_the_log_went(
         return real_open(*a, **k)
 
     monkeypatch.setattr(probe, "open", spy_open, raising=False)
-    assert probe.main(["--json", str(log)]) == 0
+    assert probe.main(["--address", "AA:BB", "--json", str(log)]) == 0
     lines = capsys.readouterr().out.split("\n")
     for k, v in summary.items():
         assert f"  {k:24} {v}" in lines
@@ -1170,7 +1186,7 @@ def test_the_prose_says_so_when_the_header_has_no_reading():
 def test_run_records_the_header_word_and_the_raw_header_bytes(monkeypatch):
     ring = _FakeRing(vals=(10, 20, 30))
     _install(monkeypatch, ring, device=_FakeDevice())
-    res = _run(probe.run("D1:98:62:7C:92:B3", 4.0, 5.0, None))
+    res = _run(probe.run("AA:BB:CC:DD:E0:10", 4.0, 5.0, None))
     assert res["samples"], "the fake ring answered no 0x03 reply"
     for rec in res["samples"]:
         assert rec["hdr0"] == 0
@@ -1184,7 +1200,7 @@ def test_run_sees_a_ring_whose_header_word_advances(monkeypatch):
     # The end-to-end control: same probe, same loop, a firmware that fills the field.
     ring = _FakeRing(vals=(10, 20, 30), hdr_advances=True)
     _install(monkeypatch, ring, device=_FakeDevice())
-    res = _run(probe.run("D1:98:62:7C:92:B3", 4.0, 5.0, None))
+    res = _run(probe.run("AA:BB:CC:DD:E0:10", 4.0, 5.0, None))
     words = [rec["hdr0"] for rec in res["samples"]]
     assert words == sorted(words) and words[-1] > 0, words
     assert res["summary"]["header_reading"] == "position"

@@ -31,7 +31,7 @@ import pull_session
 
 from test_pull_session import FakeRing, _install, _run
 
-ADDR = "D1:98:62:7C:92:B3"
+ADDR = "AA:BB:CC:DD:E0:10"
 
 
 def _finalized_blob():

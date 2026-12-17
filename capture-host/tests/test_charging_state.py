@@ -160,7 +160,7 @@ def test_a_FULL_flat_battery_publishes_charging_NULL_and_names_the_observation(t
     # store, and failed alone (residue 2026-09-22-charging-state-test-order-dependent). The capability is
     # this scenario's own premise, so it is recorded here — the test no longer asserts a leak.
     capture.devcaps.reset()
-    capture.devcaps.record("24:AC:AC:02:84:96", "can_charge", True, source="test: a unit observed to charge")
+    capture.devcaps.record("AA:BB:CC:DD:E0:1A", "can_charge", True, source="test: a unit observed to charge")
     c = T.FlexPolarClient(data_frames=[T._ppg_frame()], batt_level=100)
     T._inject_connect(monkeypatch, c)
     T._stop_after(monkeypatch, 130)  # past `secs % 120` → a SECOND battery read
