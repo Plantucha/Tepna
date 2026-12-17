@@ -415,7 +415,7 @@
     var p = (review && review.provenance) || null,
       made = p && (p.buildHash || p.manifestHash || p.build) ? String(p.buildHash || p.manifestHash || p.build) : null,
       els = review && review.elements ? review.elements.length : 0,
-      noList = (review && review.eventsAbsentIn) || 0,
+      noList = review ? review.eventsAbsentIn : null,
       n = review && Array.isArray(review.events) && !(noList && noList >= els) ? review.events.length : null,
       at = mxStamp(review && review.view ? review.view.t0Ms : null);
     return (
