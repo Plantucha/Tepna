@@ -443,7 +443,7 @@ def test_closed_at_is_the_newest_file_as_floating_ms(tmp_path):
     t0 = dt.datetime(2026, 9, 20, 1, 0, 0).timestamp()
     t = dt.datetime(2026, 9, 20, 5, 30, 0).timestamp()
     os.utime(os.path.join(night, "Polar_H10_0284_20260919_ECG.txt"), (t0, t0))
-    os.utime(os.path.join(night, "QC-SUMMARY.json"), (t, t))  # the newest file is the close
+    _record(night, "Polar_Verity_20260919_PPG.txt", "x", mtime=t)  # the newest capture is the close
     assert sealbox.closed_at_ms(night) == int(
         dt.datetime(2026, 9, 20, 5, 30, tzinfo=dt.timezone.utc).timestamp() * 1000
     )
@@ -464,12 +464,12 @@ def test_PLANT_a_night_whose_files_vanish_before_the_seal_REFUSES(tmp_path, monk
     calls = {"n": 0}
 
     def once_then_gone(d):
-        # A REAL TOCTOU: `night_signature` counts the files, then they are gone by `closed_at_ms`.
+        # A REAL TOCTOU: both signatures count the files, then they are gone by `closed_at_ms`.
         # Patching the lister to return [] unconditionally does NOT reach this branch — the upstream
         # `n_files == 0` guard fires first with its own reason, which is what the first version of
         # this test actually asserted against.
         calls["n"] += 1
-        return real(d) if calls["n"] == 1 else []
+        return real(d) if calls["n"] <= 2 else []
 
     monkeypatch.setattr(sealbox._seal, "_night_files", once_then_gone)
     o = sealbox.seal_or_reissue(
@@ -495,10 +495,9 @@ def test_a_file_that_vanishes_MID_SCAN_is_skipped_not_raised(tmp_path):
     kd, ob, k, store, night = _box(tmp_path)
     t0 = dt.datetime(2026, 9, 20, 1, 0, 0).timestamp()
     t = dt.datetime(2026, 9, 20, 5, 30, 0).timestamp()
-    # BOTH files, as the test above does: an untouched file keeps its creation mtime and would be the
-    # newest, so the assertion would read `now` and pass for the wrong reason.
+    # BOTH captures get a planted mtime: an untouched one keeps its creation mtime and would be the newest.
     os.utime(os.path.join(night, "Polar_H10_0284_20260919_ECG.txt"), (t0, t0))
-    os.utime(os.path.join(night, "QC-SUMMARY.json"), (t, t))
+    _record(night, "Polar_Verity_20260919_PPG.txt", "x", mtime=t)
     real_files = list(sealbox._seal._night_files(night))
     ghost = ("x", os.path.join(night, "Polar_H10_0284_20260919_GONE.txt"))
     import unittest.mock as _m
@@ -706,6 +705,7 @@ def test_a_header_WITHOUT_its_counts_never_reads_as_current(tmp_path, monkeypatc
     for drop in ("files", "bytes"):
         stripped = {kk: v for kk, v in real.items() if kk != drop}
         monkeypatch.setattr(sealbox, "existing_header", lambda _p, h=stripped: h)
+        monkeypatch.setattr(sealbox, "sealed_signature", lambda *_a: None)  # no record speaks for it either
         o = _run(tmp_path, ob, k, store, str(one))
         assert o["status"] == "PASS" and o["result"]["revision"] == real["revision"] + 1, (drop, o)
 
@@ -861,3 +861,117 @@ def test_a_lost_signing_key_beside_a_live_store_is_refused_and_a_torn_first_run_
     open(os.path.join(kd2, sealbox.PENDING_NAME), "w").close()  # a crash after the marker, before the store
     _, made = sealbox.load_or_create_signing_key(kd2)
     assert made and sorted(os.listdir(kd2)) == [sealbox.CARD_STORE_NAME, sealbox.SIGNING_NAME]
+
+
+# ── a re-judge is not new data ──────────────────────────────────────────────────────────────────────────
+
+
+def _record(night, name, text, mtime=None):
+    path = os.path.join(night, name)
+    with open(path, "w", encoding="utf-8") as fh:
+        fh.write(text)
+    if mtime is not None:
+        os.utime(path, (mtime, mtime))
+
+
+def _revision(ob):
+    return sealbox.existing_header(os.path.join(ob, "box1-2026-09-19.tepna"))["revision"]
+
+
+def test_a_rewritten_verdict_does_not_reissue_the_seal(tmp_path):
+    """Measured on the capture box: 19 to 30 re-judged nights got a new seal each day."""
+    kd, ob, k, store, night = _box(tmp_path)
+    _record(night, "LOSS-VERDICT.json", "{}")
+    assert _run(tmp_path, ob, k, store, night)["status"] == "PASS"
+    _record(night, "LOSS-VERDICT.json", '{"status": "PASS"}')
+    _record(night, "LOSS-VERDICT-WITHDRAWN.jsonl", "{}\n")
+    _record(night, "STALLS.jsonl", "{}\n")
+    _record(night, ".archived", "")
+    o = _run(tmp_path, ob, k, store, night)
+    assert o["status"] == "NOT_APPLICABLE" and _revision(ob) == 1
+    assert "seal revision 1 still matches the captures (1 files, 8 bytes)" in o["reason"]
+
+
+def test_a_verdict_that_arrives_after_the_first_seal_is_sealed_once(tmp_path):
+    kd, ob, k, store, night = _box(tmp_path)
+    _run(tmp_path, ob, k, store, night)
+    _record(night, "SOLID-VERDICT.json", "{}")
+    assert _run(tmp_path, ob, k, store, night)["status"] == "PASS" and _revision(ob) == 2
+    _record(night, "SOLID-VERDICT.json", '{"again": 1}')
+    assert _run(tmp_path, ob, k, store, night)["status"] == "NOT_APPLICABLE" and _revision(ob) == 2
+
+
+def test_a_late_capture_still_reissues_the_seal(tmp_path):
+    kd, ob, k, store, night = _box(tmp_path)
+    _run(tmp_path, ob, k, store, night)
+    _record(night, "late_ECG.txt", "a;b\n")
+    o = _run(tmp_path, ob, k, store, night)
+    assert o["status"] == "PASS" and _revision(ob) == 2
+    _record(night, "late_ECG.txt", "a;b\n1;2\n")  # the same files, more bytes
+    assert _run(tmp_path, ob, k, store, night)["status"] == "PASS" and _revision(ob) == 3
+
+
+def test_the_write_records_the_captured_files_apart_from_the_box_records(tmp_path):
+    night = tmp_path / "n"
+    (night / "sub").mkdir(parents=True)
+    _record(str(night), "a_ECG.txt", "12345")
+    _record(str(night), "sub/QC-SUMMARY.json", "1234567")  # only the night's own top level holds box records
+    _record(str(night), "QC-SUMMARY.json", "{}")
+    _record(str(night), "LOSS-AUDIT.json", "{}")
+    _record(str(night), "CPAP-INVENTORY.jsonl", "{}")
+    assert sealbox.captured_signature(str(night)) == {
+        "files": 2,
+        "bytes": 12,
+        "records": ["LOSS-AUDIT.json", "QC-SUMMARY.json"],
+    }
+
+
+@pytest.mark.parametrize(
+    "text",
+    [None, "not json", "[]", '{"result": null}', '{"result": {"revision": 1}}', '{"result": {"captured": 5}}']
+    + ['{"result": {"revision": 2, "captured": {"files": 1}}}'],
+)
+def test_a_record_that_does_not_speak_for_this_revision_is_absent(tmp_path, text):
+    path = tmp_path / "v.json"
+    if text is not None:
+        path.write_text(text, encoding="utf-8")
+    assert sealbox.sealed_signature(str(path), {"revision": 1}) is None
+
+
+def test_a_record_of_this_revision_gives_its_captured_signature(tmp_path):
+    path = tmp_path / "v.json"
+    path.write_text('{"result": {"revision": 3, "captured": {"files": 1}}}', encoding="utf-8")
+    assert sealbox.sealed_signature(str(path), {"revision": 3}) == {"files": 1}
+
+
+def test_a_seal_with_no_record_compares_the_header_counts(tmp_path):
+    """A seal from before the field: the same directory stands, and a rewrite re-issues it one time."""
+    kd, ob, k, store, night = _box(tmp_path)
+    _record(night, "LOSS-VERDICT.json", "{}")
+    _run(tmp_path, ob, k, store, night)
+    os.unlink(os.path.join(ob, "box1-2026-09-19.tepna.verdict.json"))
+    o = _run(tmp_path, ob, k, store, night)
+    assert o["status"] == "NOT_APPLICABLE" and "still matches the directory" in o["reason"]
+    _record(night, "LOSS-VERDICT.json", '{"x": 1}')
+    assert _run(tmp_path, ob, k, store, night)["status"] == "PASS" and _revision(ob) == 2
+    _record(night, "LOSS-VERDICT.json", '{"x": 12}')
+    assert _run(tmp_path, ob, k, store, night)["status"] == "NOT_APPLICABLE" and _revision(ob) == 2
+
+
+def test_the_close_is_the_newest_capture_and_never_a_later_verdict(tmp_path):
+    night = tmp_path / "n"
+    night.mkdir()
+    _record(str(night), "a_ECG.txt", "x", mtime=1_790_000_000)
+    before = sealbox.closed_at_ms(str(night))
+    _record(str(night), "SOLID-VERDICT.json", "{}", mtime=1_792_000_000)
+    assert before is not None and sealbox.closed_at_ms(str(night)) == before
+
+
+def test_a_night_of_box_records_alone_is_not_sealed(tmp_path):
+    kd, ob, k, store, night = _box(tmp_path)
+    for name in os.listdir(night):
+        os.unlink(os.path.join(night, name))
+    _record(night, "LOSS-VERDICT.json", "{}")
+    o = _run(tmp_path, ob, k, store, night)
+    assert o["status"] == "NOT_RUN" and "only 1 record(s) the box wrote" in o["reason"]
+    assert not os.path.exists(os.path.join(ob, "box1-2026-09-19.tepna"))
