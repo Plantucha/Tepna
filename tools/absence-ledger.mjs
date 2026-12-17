@@ -1545,6 +1545,116 @@ export const SEEDS = [
     at: 'motiondex-dsp.js:487',
     state: 'fixed',
     note: 'BOOKKEEPING. Already fixed on main (#5275), hand-read 2026-12-17 by Magpie. A zero span now refuses with duration-unknown before the rate is read, so the fallback divides by a measured span.'
+  },
+  {
+    at: 'analysis-stats.js:702',
+    state: 'fixed',
+    note: "ols published r2 0 for a response that never varies. It is null, and a constant response whose mean rounds is caught by value. Plant: tests/dex-tests.js group '∅ analysis pages — an R² or a recall that nothing measured is not 0'"
+  },
+  {
+    at: 'analysis-stats.js:803',
+    state: 'fixed',
+    note: "olsFit published r2 0, and an adjusted r2, for a constant response. Both are null and the two pages print a dash. Plant: tests/dex-tests.js group '∅ analysis pages — an R² or a recall that nothing measured is not 0'"
+  },
+  {
+    at: 'qrs-yield-analysis.js:471',
+    state: 'fixed',
+    note: "A null recall drew a bar and printed 0%. The arm draws no bar and prints no beats. Plant: tests/dex-tests.js group '∅ analysis pages — an R² or a recall that nothing measured is not 0'"
+  },
+  {
+    at: 'qrs-yield-analysis.js:610',
+    state: 'fixed',
+    note: 'BOOKKEEPING. Already fixed on main and hand-read 2026-12-17 by Osprey against origin/main 3737ab5d0: a window with no apnea beat has recall null.'
+  },
+  {
+    at: 'hrv-confound-analysis.js:127',
+    state: 'fixed',
+    note: 'BOOKKEEPING. Already fixed on main and hand-read 2026-12-17 by Osprey against origin/main 3737ab5d0: the correlation is null when either variance is 0.'
+  },
+  {
+    at: 'hrv-confound-analysis.js:488',
+    state: 'fixed',
+    note: 'BOOKKEEPING. Already fixed on main and hand-read 2026-12-17 by Osprey against origin/main 3737ab5d0: with no healthy-age reference the expected value is null.'
+  },
+  {
+    at: 'crossnight-envelope.js:81',
+    state: 'fixed',
+    note: 'BOOKKEEPING. Already fixed on main and hand-read 2026-12-17 by Osprey against origin/main 3737ab5d0: an absent weight takes the floor, and weightAbsent and a null lowQuality travel with it.'
+  },
+  {
+    at: 'overdex-walk.js:80',
+    state: 'fixed',
+    note: 'BOOKKEEPING. Already fixed on main and hand-read 2026-12-17 by Osprey against origin/main 3737ab5d0: a refused path is returned in refused with the reason that the browser gave.'
+  },
+  {
+    at: 'sensor-trio-worker.js:234',
+    state: 'fixed',
+    note: 'BOOKKEEPING. Already fixed on main and hand-read 2026-12-17 by Osprey against origin/main 3737ab5d0: the weighted variance is null when no second carries weight.'
+  },
+  {
+    at: 'sensor-trio-worker.js:983',
+    state: 'fixed',
+    note: 'BOOKKEEPING. Already fixed on main and hand-read 2026-12-17 by Osprey against origin/main 3737ab5d0: the H10 default confidence is null, so an ungraded second has zero weight.'
+  },
+  {
+    at: 'nsrr-adapter.js:181',
+    state: 'fixed',
+    note: 'BOOKKEEPING. Already fixed on main and hand-read 2026-12-17 by Osprey against origin/main 3737ab5d0: a file with no HR channel publishes hr null on every row.'
+  },
+  {
+    at: 'integrator-dsp.js:846',
+    state: 'fixed',
+    note: 'BOOKKEEPING. Already fixed on main and hand-read 2026-12-17 by Osprey against origin/main 3737ab5d0: an undeclared effort cadence is null, so an epoch with no own stamp has no instant.'
+  },
+  {
+    at: 'integrator-dsp.js:919',
+    state: 'fixed',
+    note: 'BOOKKEEPING. Already fixed on main and hand-read 2026-12-17 by Osprey against origin/main 3737ab5d0: an undeclared activity cadence is null, so an epoch with no own stamp has no instant.'
+  },
+  {
+    at: 'integrator-dsp.js:1109',
+    state: 'fixed',
+    note: 'BOOKKEEPING. Already fixed on main and hand-read 2026-12-17 by Osprey against origin/main 3737ab5d0: a desaturation with no depth has conf null.'
+  },
+  {
+    at: 'integrator-dsp.js:1137',
+    state: 'fixed',
+    note: 'BOOKKEEPING. Already fixed on main and hand-read 2026-12-17 by Osprey against origin/main 3737ab5d0: an HR spike with no rise has conf null.'
+  },
+  {
+    at: 'integrator-dsp.js:1728',
+    state: 'fixed',
+    note: 'BOOKKEEPING. Already fixed on main and hand-read 2026-12-17 by Osprey against origin/main 3737ab5d0: a desaturation with no length has no window, so nothing is counted as covered.'
+  },
+  {
+    at: 'integrator-dsp.js:4001',
+    state: 'fixed',
+    note: 'BOOKKEEPING. Already fixed on main and hand-read 2026-12-17 by Osprey against origin/main 3737ab5d0: with no event confidence and no percentage the conf is null.'
+  },
+  {
+    at: 'integrator-dsp.js:4754',
+    state: 'fixed',
+    note: 'BOOKKEEPING. Already fixed on main and hand-read 2026-12-17 by Osprey against origin/main 3737ab5d0: the first difference of the first sample is NaN, which the finite filter drops.'
+  },
+  {
+    at: 'integrator-longitudinal.js:201',
+    state: 'fixed',
+    note: 'BOOKKEEPING. Already fixed on main and hand-read 2026-12-17 by Osprey against origin/main 3737ab5d0: an undeclared goodDirection stays null.'
+  },
+  {
+    at: 'integrator-longitudinal.js:380',
+    state: 'fixed',
+    note: 'BOOKKEEPING. Already fixed on main and hand-read 2026-12-17 by Osprey against origin/main 3737ab5d0: a stamp that the sort key cannot place is null and sorts last.'
+  },
+  {
+    at: 'integrator-longitudinal.js:420',
+    state: 'fixed',
+    note: 'BOOKKEEPING. Already fixed on main and hand-read 2026-12-17 by Osprey against origin/main 3737ab5d0: an unknown metric has goodDirection null.'
+  },
+  {
+    at: 'integrator-render.js:695',
+    state: 'fixed',
+    note: 'BOOKKEEPING. Already fixed on main and hand-read 2026-12-17 by Osprey against origin/main 3737ab5d0: an event with no conf prints a dash in the tooltip.'
   }
 ];
 
