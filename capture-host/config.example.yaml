@@ -186,6 +186,7 @@ storage:
   prune_seals: false      # true: delete a seal from the outbox when its night is past keep_nights and gone from
                           # the box, and the rsync archive proves by checksum that it holds the same bytes. The
                           # small verdict and anchor files stay. Needs archive.include_seals.
+                          # report: run the same proof, delete nothing, and name the seals in the status.
   min_free_gb: 2          # warn (status.json + alert) when free space drops below this
   poll_sec: 300
   settle_sec: 1200        # a night with no writes for this long is "complete" — the anchor QC/archive/

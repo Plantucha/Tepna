@@ -38,14 +38,18 @@ def past_retention(outbox: str, held_nights: list[str], keep_nights: int, today:
     return [n for night, n in sorted(dated) if night < floor and night < window]
 
 
-async def prune_copied(outbox: str, names: list[str], target: dict) -> tuple[list[str], dict[str, str], bool]:
+async def prune_copied(
+    outbox: str, names: list[str], target: dict, *, delete: bool = True
+) -> tuple[list[str], dict[str, str], bool]:
     """Delete each named seal from the outbox once the remote proves it holds the same bytes.
 
     Returns `(pruned, held, reachable)`, where `held` is `{name: why}`. The proof is a checksum comparison and
     not the size and mtime the night gate uses: a seal is one file, and after this delete the remote has the
     only copy. Only the seal goes. Its verdict and its anchor are small, and the seal audit holds the remote
     copy against them. A seal with no readable PASS record therefore stays. `reachable` is False when the
-    link failed, so the caller asks again at the next poll."""
+    link failed, so the caller asks again at the next poll.
+
+    With `delete=False` nothing leaves: `pruned` then names the seals that passed the proof."""
     pruned: list[str] = []
     held: dict[str, str] = {}
     for i, name in enumerate(names):
@@ -61,10 +65,11 @@ async def prune_copied(outbox: str, names: list[str], target: dict) -> tuple[lis
         if not confirmed:
             held[name] = "the archive does not hold the same bytes"
             continue
-        try:
-            await asyncio.to_thread(os.remove, path)
-        except OSError as e:
-            held[name] = f"the delete failed: {e}"
-            continue
+        if delete:
+            try:
+                await asyncio.to_thread(os.remove, path)
+            except OSError as e:
+                held[name] = f"the delete failed: {e}"
+                continue
         pruned.append(name)
     return pruned, held, True

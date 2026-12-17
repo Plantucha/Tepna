@@ -10821,7 +10821,9 @@ async def storage_poller(cfg: dict, root: str, notifier: "alerts.Notifier | None
     archive_subtrees = [s for s in _sub if isinstance(s, str)] if isinstance(_sub, list) else []
     # THE SEAL PRUNE IS OPT-IN, and it needs the copy that `_archive_transfer` makes: an rsync target with
     # `include_seals` on, and a night window to follow. Asked for without those, it says so once and deletes nothing.
-    prune_seals = scfg.get("prune_seals") is True
+    # `report` runs the same proof and deletes nothing, so the owner can read the list before the yes.
+    delete_seals = scfg.get("prune_seals") is True
+    prune_seals = delete_seals or scfg.get("prune_seals") == "report"
     if prune_seals and not (archive_enabled and not acfg.get("dest") and acfg.get("include_seals", True)):
         log.warning("storage: prune_seals is on, but no rsync archive copies the seals — no seal is deleted")
         prune_seals = False
@@ -10830,6 +10832,7 @@ async def storage_poller(cfg: dict, root: str, notifier: "alerts.Notifier | None
         prune_seals = False
     seals_asked_on = None  # the day the archive last answered for every candidate
     seals_held: dict[str, str] = {}
+    seals_ready: list[str] = []  # `report` only: the seals that passed the proof and are still here
     low_alerted = False
     _retention_block_warned = False
     while not _STOP.is_set():
@@ -10954,10 +10957,18 @@ async def storage_poller(cfg: dict, root: str, notifier: "alerts.Notifier | None
                 old_seals = await asyncio.to_thread(
                     seal_prune.past_retention, _outbox, diskguard.list_nights(captures), keep_nights, today
                 )
-                seals_gone, now_held, answered = await seal_prune.prune_copied(_outbox, old_seals, archive_target)
+                seals_gone, now_held, answered = await seal_prune.prune_copied(
+                    _outbox, old_seals, archive_target, delete=delete_seals
+                )
                 if answered:
                     seals_asked_on = today
-                if seals_gone:
+                if not delete_seals:
+                    if seals_gone != seals_ready:
+                        log.info(
+                            "storage: prune_seals would delete %d seal(s): %s", len(seals_gone), ", ".join(seals_gone)
+                        )
+                    seals_ready = seals_gone
+                elif seals_gone:
                     log.info("storage: pruned %d seal(s) the archive holds: %s", len(seals_gone), ", ".join(seals_gone))
                 if now_held and now_held != seals_held:
                     log.warning(
@@ -10967,6 +10978,7 @@ async def storage_poller(cfg: dict, root: str, notifier: "alerts.Notifier | None
                     )
                 seals_held = now_held
             rep["seals_held"] = seals_held
+            rep["seals_ready"] = seals_ready
             rep["seals_gb"] = diskguard.as_gb(await asyncio.to_thread(diskguard.tree_bytes, _outbox))
             rep["retention_held_reason"] = (
                 (

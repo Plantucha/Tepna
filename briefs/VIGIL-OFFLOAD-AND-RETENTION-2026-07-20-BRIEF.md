@@ -247,3 +247,4 @@ The rejected options:
   `keep_nights`. The box holds no night that old. The rsync archive proves by checksum that it has the same bytes. The
   verdict and the anchor stay on the box, and the seal audit holds the archive copy against them.
 - [ ] The owner sets `storage.prune_seals: true` on the box, after the first archive run copies the outbox.
+      The value `report` deletes nothing, and the status then names each seal that `true` would delete.

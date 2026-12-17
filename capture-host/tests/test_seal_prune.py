@@ -193,7 +193,8 @@ def _poll(monkeypatch, tmp_path, *results, storage=None, archive=None, polls=1):
     calls = []
     left = list(results)
 
-    async def prune(outbox, names, target):
+    async def prune(outbox, names, target, *, delete):
+        assert delete is (cfg["storage"]["prune_seals"] is True)
         calls.append((outbox, names, target["host"]))
         return left.pop(0)
 
@@ -216,6 +217,7 @@ def test_the_poller_asks_once_a_day_and_reports_what_it_held(tmp_path, monkeypat
     with caplog.at_level(logging.INFO):
         calls = _poll(monkeypatch, tmp_path, ([OLDER], held, True), polls=3)
     assert calls == [(str(tmp_path / "outbox"), [OLD], "nas")]
+    assert capture.STATUS["storage"]["seals_ready"] == []
     assert capture.STATUS["storage"]["seals_held"] == held
     assert f"pruned 1 seal(s) the archive holds: {OLDER}" in caplog.text
     assert f"1 old seal(s) stay in the outbox: {OLD} (the archive does not hold the same bytes)" in caplog.text
@@ -248,6 +250,24 @@ def test_the_prune_is_off_by_default_and_says_why_it_cannot_run(tmp_path, monkey
     assert (why or "") in caplog.text
     assert os.path.exists(str(tmp_path / "outbox" / OLD))
     assert capture.STATUS["storage"]["seals_held"] == {}
+
+
+def test_the_report_mode_names_what_it_would_delete_and_says_so_once(tmp_path, monkeypatch, caplog):
+    held = {OLDER: "the archive does not hold the same bytes"}
+    with caplog.at_level(logging.INFO):
+        calls = _poll(
+            monkeypatch, tmp_path, ([OLD], held, False), ([OLD], held, True), storage={"prune_seals": "report"}, polls=3
+        )
+    assert len(calls) == 2
+    assert capture.STATUS["storage"]["seals_ready"] == [OLD] and capture.STATUS["storage"]["seals_held"] == held
+    assert caplog.text.count(f"prune_seals would delete 1 seal(s): {OLD}") == 1 and "pruned" not in caplog.text
+
+
+def test_the_report_mode_proves_the_copy_and_keeps_the_seal(tmp_path, monkeypatch):
+    path = _seal(tmp_path, OLD)
+    asked = _confirm(monkeypatch, (True, True))
+    assert _run(seal_prune.prune_copied(str(tmp_path), [OLD], TARGET, delete=False)) == ([OLD], {}, True)
+    assert len(asked) == 1 and os.path.exists(path)
 
 
 def test_the_key_is_off_when_the_config_does_not_name_it(tmp_path, monkeypatch):
