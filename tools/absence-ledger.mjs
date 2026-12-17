@@ -1525,6 +1525,26 @@ export const SEEDS = [
     at: 'glucodex-dsp.js:1372',
     state: 'fixed',
     note: 'A record with under 20 finite readings, or with one value throughout, now answers `detected: null` with a reason and a count. The export publishes that refusal. `detected: false` means checked and clean.'
+  },
+  {
+    at: 'dex-profile.js:1158',
+    state: 'fixed',
+    note: 'The profile panel shows an unset sex as Not set, with a default chip and its own caption. The list no longer preselects Male, so a person can confirm Male. The norms still run on the declared default.'
+  },
+  {
+    at: 'glucodex-profile.js:85',
+    state: 'fixed',
+    note: 'BOOKKEEPING. Already fixed on main (#5244), hand-read 2026-12-17 by Magpie. The text export prints the age only when its origin is you or detected. The node export files an unentered 45 under assumedDefaults. No computation reads it.'
+  },
+  {
+    at: 'glucodex-render.js:321',
+    state: 'fixed',
+    note: 'BOOKKEEPING. Already fixed on main (#6819), hand-read 2026-12-17 by Magpie. The minimap shades each GAP_LONG run and breaks its line on a cell that holds no finite value.'
+  },
+  {
+    at: 'motiondex-dsp.js:487',
+    state: 'fixed',
+    note: 'BOOKKEEPING. Already fixed on main (#5275), hand-read 2026-12-17 by Magpie. A zero span now refuses with duration-unknown before the rate is read, so the fallback divides by a measured span.'
   }
 ];
 

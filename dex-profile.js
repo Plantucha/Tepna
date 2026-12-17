@@ -557,6 +557,10 @@
       if (_sv) {
         _rec.sex = _sv;
         _rec.sexSet = true;
+      } else if (vMetric == null || vMetric === '') {
+        // The contract above: an empty value clears the field, so the panel can undo an entered sex.
+        _rec.sex = 'M';
+        _rec.sexSet = false;
       }
     } else if (field === 'units') {
       _rec.units = vMetric === 'imperial' ? 'imperial' : 'metric';
@@ -798,6 +802,11 @@
           k: 'sex',
           label: 'Sex',
           identity: true,
+          popLabel: 'default',
+          // §∅ — the unset state is an option. Without it the list preselected `Male` for a person who
+          // never answered, and that person could not confirm it: a list fires no `change` event when
+          // the selected option is picked again.
+          unsetOption: 'Not set',
           select: [
             ['M', 'Male'],
             ['F', 'Female']
@@ -1024,7 +1033,7 @@
       case 'age':
         return r.origin === 'you' ? ['ok', '✓ your value — drives every age norm below'] : ['est', 'default ' + DEFAULT_AGE + ' · set your age — drives every age norm below'];
       case 'sex':
-        return ['', '— drives BMR · IBW · VO₂ & body norms'];
+        return r.origin === 'you' ? ['ok', '✓ your value — drives BMR · IBW · VO₂ & body norms'] : ['est', 'not set · the Male default drives BMR · IBW · VO₂ & body norms'];
       case 'weight':
         // §∅ — a stored 0 (or below) is echoed in the input so it can be corrected, but it is never
         // affirmed as "your value": no derived tile rests on it (derive() refuses the term).
@@ -1220,12 +1229,14 @@
           var u = unitLabel(f.k);
           var labelTxt = f.label + (u ? ' (' + u + ')' : '') + (f.opt ? ' · optional' : '');
           html += '<div class="prof-field' + (f.wide ? ' wide' : '') + '">';
-          html += '<div class="prof-label">' + labelTxt + (orgTxt && (!f.identity || f.k === 'age') ? '<span class="org ' + orgCls + '">' + orgTxt + '</span>' : '') + '</div>';
+          html += '<div class="prof-label">' + labelTxt + (orgTxt && (!f.identity || f.k === 'age' || f.unsetOption) ? '<span class="org ' + orgCls + '">' + orgTxt + '</span>' : '') + '</div>';
           html += '<div class="prof-sublabel ' + (sub[0] || '') + '">' + (sub[1] || '') + '</div>';
           if (f.select) {
             html += '<div class="dxp-iw"><select class="prof-input" data-k="' + f.k + '">';
+            var unset = !!f.unsetOption && r.origin !== 'you';
+            if (f.unsetOption) html += '<option value=""' + (unset ? ' selected' : '') + '>' + f.unsetOption + '</option>';
             f.select.forEach(function (o) {
-              html += '<option value="' + o[0] + '"' + (String(r.v) === o[0] ? ' selected' : '') + '>' + o[1] + '</option>';
+              html += '<option value="' + o[0] + '"' + (!unset && String(r.v) === o[0] ? ' selected' : '') + '>' + o[1] + '</option>';
             });
             html += '</select></div>';
           } else {
