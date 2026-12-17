@@ -10,7 +10,7 @@ another name.
 ⚠️ This index helps by being SCANNABLE, not by matching your vocabulary. Read it end to end when
 you are about to build; a grep of it only finds the words its author happened to use.
 
-**401 tools** · 400 with a purpose line · **1 without**
+**402 tools** · 401 with a purpose line · **1 without**
 
 | tool | purpose |
 |---|---|
@@ -247,6 +247,7 @@ you are about to build; a grep of it only finds the words its author happened to
 | [`pat-ppg-ppg-control.mjs`](../tools/pat-ppg-ppg-control.mjs) | THE POSITIVE CONTROL THE PAT WORK NEVER HAD — O2Ring FINGER pulse vs Verity pulse. |
 | [`pat-residual-structure.mjs`](../tools/pat-residual-structure.mjs) | PAT-ROOT-CAUSE-FORENSICS §14: is the leftover 20–40 ms ERROR or SIGNAL? |
 | [`pat-three-corner.mjs`](../tools/pat-three-corner.mjs) | ALL THREE PAT PAIRS, ON ONE 5-MIN GRID — plus a CLOSURE test and a three-cornered hat. |
+| [`pat-window-gates.mjs`](../tools/pat-window-gates.mjs) | THE TWO WINDOW GATES THE PAT TOOLS SHARE: the artefact share of a beat train, and the clock steps that a window must not cross. |
 | [`pat-window-oracle.mjs`](../tools/pat-window-oracle.mjs) | PAT-ROOT-CAUSE-FORENSICS §11/§13: is there signal under the window? |
 | [`pat-window-scaling.mjs`](../tools/pat-window-scaling.mjs) | DOES PAT SCATTER GROW WITH WINDOW LENGTH? — the one measurement that separates DRIFT from PHYSIOLOGY. |
 | [`pb-agreement.mjs`](../tools/pb-agreement.mjs) | DOES OXYDEX'S PERIODIC BREATHING AGREE WITH THE DEVICE'S? (MULTINIGHT-CORPUS-FINDINGS-FOLLOWUPS §1.1, re-run per CROSS-DEVICE-CLOCK-SKEW §3.4.) |
