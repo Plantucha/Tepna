@@ -190,6 +190,14 @@
      the 208 MB H10 ECG did run through ECGDex and emit 62 correct events while the manifest said
      PulseDex — but a manifest whose whole job is "tell the user what will run" must not lie. */
   var NODE_FOR_SIGNAL = { spo2: 'OxyDex', hrv: 'HRVDex', rr: 'PulseDex', ecg: 'ECGDex', ppg: 'PpgDex', cgm: 'GlucoDex', cpap: 'CPAPDex', acc: 'MotionDex' };
+  /* ∅ AN UNMAPPED SIGNAL HAS NO NODE. The old default named PulseDex, so a bed heart-rate file and a
+     sleep-stage file both read "→ PulseDex" while no node took either one. null says so instead. */
+  function nodeForSignal(signalType) {
+    return Object.prototype.hasOwnProperty.call(NODE_FOR_SIGNAL, signalType) ? NODE_FOR_SIGNAL[signalType] : null;
+  }
+  function nodeLabel(node) {
+    return node ? '→ <b>' + esc(node) + '</b>' : '<span class="muted">no node computes this signal</span>';
+  }
 
   function classify(file, text) {
     var relPath = WALK.relOf(file);
@@ -235,7 +243,7 @@
         klass: 'raw',
         route: r,
         signalType: r.best.signalType,
-        node: NODE_FOR_SIGNAL[r.best.signalType] || 'PulseDex',
+        node: nodeForSignal(r.best.signalType),
         adapter: r.best.adapter,
         vendor: r.best.vendor
       };
@@ -279,6 +287,13 @@
     }
     return readBuffer(file)
       .then(function (buf) {
+        /* ∅ `readBuffer` answers null when the browser refuses the read. `new Uint8Array(null)` is an
+           EMPTY array and not a throw, so the header check then called an unread file "not a tepna seal". */
+        if (!buf) {
+          outcome.kind = 'seal:unread';
+          outcome.detail = 'the browser could not read the bytes of this file';
+          return { files: [], outcome: outcome };
+        }
         var blob = new Uint8Array(buf);
         var header = NS.readHeader(blob); // throws SealRefused on framing — caught below
         outcome.header = header;
@@ -398,6 +413,7 @@
      page names the refusal rather than deny the seal. */
   function sealText(outcome, badge) {
     var o = outcome || {};
+    if (o.kind === 'seal:unread') return { cls: 'seal-unknown', text: 'sealed file · not read: ' + o.detail };
     if (o.status === 'NOT_RUN' && o.header) {
       return { cls: 'seal-unknown', text: 'sealed · not opened: ' + (o.detail || 'reason unstated') };
     }
@@ -824,9 +840,8 @@
             esc(it.vendor) +
             '</span> <span class="sig">' +
             esc(it.signalType) +
-            '</span> → <b>' +
-            esc(it.node) +
-            '</b>' +
+            '</span> ' +
+            nodeLabel(it.node) +
             (it.runNote ? ' <span class="warn">· ' + esc(it.runNote) + '</span>' : it.computed ? ' <span class="ok">· ' + esc(_computedDetail(it.computed)) + '</span>' : '') +
             (it.frame && it.frame.provenance && it.frame.provenance.warnings && it.frame.provenance.warnings.length
               ? ' <span class="warn">· ' + esc(it.frame.provenance.warnings.join(' · ')) + '</span>'
