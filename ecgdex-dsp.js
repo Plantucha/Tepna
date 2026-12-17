@@ -2789,7 +2789,7 @@
      Re-run: `node tools/ecg-apnea-correlate.mjs --cpap <cpap-corpus.json>` (the harness reproduces
      §9's four published correlations as controls on every run). */
   function surgeEscalation(cvhrEvents, durSec, startSec) {
-    const from = startSec || 0; // the second the scored span opens on; a settled record opens past 0
+    const from = startSec > 0 ? startSec : 0; // the second the scored span opens on; a settled record opens past 0
     if (!cvhrEvents || cvhrEvents.length < 4 || durSec < 90 * 60) return null;
     const third = durSec / 3;
     const counts = [0, 0, 0];
@@ -4245,6 +4245,8 @@
   function analyze(rec, onProgress) {
     const prog = onProgress || (() => {});
     const { int16, fs } = rec;
+    /* The record's second at which `int16[0]` stands. An uncut record opens at its own second 0. */
+    const _axisBaseSec = rec.indexBaseSec > 0 ? rec.indexBaseSec : 0;
     prog(8, 'Band-passing 5–15 Hz…');
     const bp = bandpass(int16, fs);
     prog(20, 'Pan-Tompkins R-peak detection…');
@@ -4519,7 +4521,7 @@
         if (g.idx > sample) break;
         dead += Math.max(0, g.ms - _blankFoldStepMs) / 1000;
       }
-      return (rec.indexBaseSec || 0) + sample / fs + dead;
+      return _axisBaseSec + sample / fs + dead;
     }
     const _blankSec = [];
     if (rec && fs > 0 && Array.isArray(rec.blankingSpans)) {
@@ -4645,7 +4647,7 @@
     const fileSpanSec = rec.durSec > 0 ? rec.durSec : null;
     /* The second the beat axis ends on, from `t0Ms`. Motion is placed against the axis, and the axis of
        a settled record opens at the start floor, so the active seconds alone end it too early. */
-    const _axisEndSec = durSec == null ? null : durSec + (rec.indexBaseSec || 0);
+    const _axisEndSec = durSec == null ? null : durSec + _axisBaseSec;
     /* The minutes the beats never reached. `Math.max` guards the one case that is not a lead-off: a
        stray beat after the parser's last sample would make the subtraction negative, and a negative
        edge is not a measurement. */
