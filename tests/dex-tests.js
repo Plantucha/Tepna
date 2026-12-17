@@ -124240,9 +124240,11 @@
       );
       /* The values of this leg and the three below moved on 2026-12-17, when both halves began to leave
          out their settling edges (EDGE-SETTLE-FLOOR). The two floors differ, so the two means cover
-         spans that differ by a few minutes: [58.2,58.4,-0.2] became [58.1,58.5,-0.4]. */
-      T.eq('the two devices agree on mean HR to half a beat', JSON.stringify([shipped.hrCrossCheck.oxyMeanHr, shipped.hrCrossCheck.ecgMeanHr, shipped.hrCrossCheck.deltaBpm]), '[58.1,58.5,-0.4]');
-      T.eq('real HRV comes from the RR series, not the ring summary', JSON.stringify([shipped.realHRV.rmssd, shipped.realHRV.sdnn]), '[38.8,52.8]');
+         spans that differ by a few minutes: [58.2,58.4,-0.2] became [58.1,58.5,-0.4]. They moved again
+         the same day, when the ECG epoch grid began at the common settled start (#8151): the ECG mean
+         became 58.3, the delta -0.2, and RMSSD and SDNN [38.9,50.1]. */
+      T.eq('the two devices agree on mean HR to half a beat', JSON.stringify([shipped.hrCrossCheck.oxyMeanHr, shipped.hrCrossCheck.ecgMeanHr, shipped.hrCrossCheck.deltaBpm]), '[58.1,58.3,-0.2]');
+      T.eq('real HRV comes from the RR series, not the ring summary', JSON.stringify([shipped.realHRV.rmssd, shipped.realHRV.sdnn]), '[38.9,50.1]');
       T.eq('the ECG apnea screen reports its own CVHR count', JSON.stringify([shipped.ecgApnea.cvhrIndex, shipped.ecgApnea.cvhrEvents]), '[2.1,4]');
       /* residue 2026-10-18-oxydex-fusion-rebuilds-a-retired-ahi-field. The screen carries the CVHR
          index, its event count and the HOURS the index divides by — and neither retired field. The
