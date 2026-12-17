@@ -21437,11 +21437,11 @@
         }
         return v;
       })();
-      function mk(node, noiseStd, seed) {
+      function mk(node, noiseStd, seed, span) {
         var nz = normals(seed, NE),
           eps = [];
         for (var i = 0; i < NE; i++) {
-          eps.push({ tMin: i * 5, rmssd: +(truth[i] + noiseStd * nz[i]).toFixed(1), hr: 55, motionIndex: 0.1 });
+          eps.push({ tMin: i * 5, tMs: span ? span.grid + i * 300000 : undefined, rmssd: +(truth[i] + noiseStd * nz[i]).toFixed(1), hr: 55, motionIndex: 0.1 });
         }
         var whole = +(
           eps.reduce(function (a, e) {
@@ -21451,7 +21451,10 @@
         return A(
           {
             schema: { node: node },
-            recording: { startEpochMs: t0, durationMin: 240 },
+            recording: Object.assign(
+              { startEpochMs: t0, durationMin: 240 },
+              span ? { computeStartMs: span.grid, computeEndMs: t0 + 4 * 3600000, epochGridStartMs: span.grid, epochGridSource: span.source } : {}
+            ),
             quality: { analyzablePct: 95 },
             hrv: { time: { rmssd: whole, sdnn: +(whole * 1.3).toFixed(1) } },
             timeseries: { epochs: eps },
@@ -21467,6 +21470,34 @@
       T.ok('consensus block produced', !!blk);
       if (!blk) return;
       T.ok('TCH attached + ok', !!(blk.tch && blk.tch.ok), 'status=' + blk.tchStatus);
+      /* EDGE-SETTLE-FLOOR item 4 — the hat opens the three grids together. Legs with no computed span
+         (the block above) keep the absolute 5-min key and state no window. Three legs on their own
+         starts share the latest start, and each states its offset. Three legs of one fold stand at 0. */
+      T.eq('a leg with no computed span gives no common window', blk.tch && JSON.stringify([blk.tch.commonWindow, blk.tch.gridOffsetSec]), '[null,null]');
+      var hatOf = function (spans) {
+        var c = FC([mk('ECGDex', 2, 11, spans[0]), mk('HRVDex', 5, 22, spans[1]), mk('PpgDex', 14, 33, spans[2])], 1000);
+        return (c && c.blocks && c.blocks[0] && c.blocks[0].tch) || {};
+      };
+      var ownHat = hatOf([
+        { grid: t0 + 140000, source: 'own-start' },
+        { grid: t0 + 60000, source: 'own-start' },
+        { grid: t0 + 270000, source: 'own-start' }
+      ]);
+      T.eq('the common start is the latest of the three', ownHat.commonWindow && ownHat.commonWindow.startMs - t0, 270000);
+      // ECG opens at 440 s: 170 s past 270, so its nearest window is the second one, 130 s later.
+      T.eq('…and each leg states how far its own windows stand from it', JSON.stringify(ownHat.gridOffsetSec), '{"ECGDex":-130,"HRVDex":90,"PpgDex":0}');
+      var foldHat = hatOf(
+        [0, 1, 2].map(function () {
+          return { grid: t0 + 270000, source: 'common-window' };
+        })
+      );
+      T.eq('legs of one fold stand on one grid', JSON.stringify([foldHat.commonWindow && foldHat.commonWindow.startMs - t0, foldHat.gridOffsetSec]), '[270000,{"ECGDex":0,"HRVDex":0,"PpgDex":0}]');
+      var GN = env.IntegratorRender && env.IntegratorRender.tchGridNote;
+      if (GN) {
+        var note = GN(ownHat);
+        T.ok('the card names the sensors that stand off the grid, and only those', /ECGDex \u2212130/.test(note) && /HRVDex \+90/.test(note) && !/PpgDex/.test(note), note);
+        T.eq('…and says nothing for one fold or for a hat with no window', GN(foldHat) + GN(blk.tch), '');
+      } else T.skip('the hat card note is reachable', 'integrator-render.js is not wired in this lane');
       if (blk.tch && blk.tch.ok) {
         T.eq('TCH names noisiest node (PpgDex) as culprit', blk.tch.culprit, 'PpgDex');
         T.ok('TCH covers 3 nodes over ≥12 epochs', blk.tch.n >= 12 && Object.keys(blk.tch.sigma2).length === 3, 'n=' + blk.tch.n);
@@ -28364,7 +28395,7 @@
          equality so a future second literal is caught rather than inferred from the single-declaration
          check alone. */
       T.eq(
-        'the closure is exactly the thirteen modules the realm loads (clock-seam.js since 2026-10-30: the fold runs OxyDex, which scans for a clock seam; sq-table.js since 2026-11-26: ECGDex and PpgDex throw without it; muse-frame.js and pat-align.js since 2026-11-26: the forehead corner)',
+        'the closure is exactly the fourteen modules the realm loads (integrator-tch.js since 2026-12-17: the fold reads the common window of the three legs from it; clock-seam.js since 2026-10-30: the fold runs OxyDex, which scans for a clock seam; sq-table.js since 2026-11-26: ECGDex and PpgDex throw without it; muse-frame.js and pat-align.js since 2026-11-26: the forehead corner)',
         mods.slice().sort().join(','),
         [
           'clock.js',
@@ -28374,6 +28405,7 @@
           'dex-export.js',
           'ecgdex-dsp.js',
           'integrator-dsp.js',
+          'integrator-tch.js',
           'muse-frame.js',
           'oxydex-dsp.js',
           'oxydex-util.js',
@@ -67365,10 +67397,10 @@
       T.ok('C4 · the left foot snaps DOWN onto the sample grid', /const a = Math\.floor\(pinFid\[i\]\)/.test(src));
       T.ok('C4 · the right foot snaps UP onto the sample grid', /b = Math\.ceil\(pinFid\[i \+ 1\]\)/.test(src));
       T.ok('C4 · no unsnapped foot reaches the overlap test', src.indexOf('const a = pinFid[i],') < 0);
-      T.ok('C9 · `omit` is the LAST parameter of buildEpochs (back-compat)', /function buildEpochs\(nn, tt, motion, perfWindow, cleanMask, agreeI, adj, omit\)/.test(src));
+      T.ok('C9 · `omit` keeps its position in buildEpochs, and the grid follows it (back-compat)', /function buildEpochs\(nn, tt, motion, perfWindow, cleanMask, agreeI, adj, omit, grid\)/.test(src));
       T.ok('C9 · the epoch slice reaches timeDomain', /timeDomain\(seg, segMask, segOmit, segAdj\)/.test(src));
       T.ok('C9 · no hardcoded null is passed for the epoch omit', src.indexOf('timeDomain(seg, segMask, null') < 0);
-      T.ok('C9 · the record walk hands its own omit channel to the epochs', /buildEpochs\(nn, corr\.tt, motion, perfWindow, cleanMask, agreeI, adj, spansOmit\)/.test(src));
+      T.ok('C9 · the record walk hands its own omit channel to the epochs', /buildEpochs\(nn, corr\.tt, motion, perfWindow, cleanMask, agreeI, adj, spansOmit, rec\.epochGrid\)/.test(src));
       T.ok('∅ the epoch names its refusal, and only on a refusal', /\.\.\.\(td\.dispersionReason \? \{ dispersionReason: td\.dispersionReason \} : \{\}\)/.test(src));
       T.ok('the epoch grid is still 300 s (the realm below pins the same number)', /const _PPG_EPOCH_SEC = 300;/.test(src));
 
@@ -67438,7 +67470,7 @@
       /* ── REALM 2: timeDomain + buildEpochs, over a hand-built interval series ──────────────── */
       var t0 = src.indexOf('  function timeDomain(nn, cleanMask, omit, adj) {'),
         t1 = src.indexOf("  /* Half of `r1`'s last published decimal place"),
-        b0 = src.indexOf('  function buildEpochs(nn, tt, motion, perfWindow, cleanMask, agreeI, adj, omit) {'),
+        b0 = src.indexOf('  function buildEpochs(nn, tt, motion, perfWindow, cleanMask, agreeI, adj, omit, grid) {'),
         b1 = src.indexOf('  //  fmt helpers (Clock Contract');
       T.ok('anti-vacuity · timeDomain slices out', t0 > 0 && t1 > t0, 'slice ' + t0 + '…' + t1);
       T.ok('anti-vacuity · buildEpochs slices out', b0 > 0 && b1 > b0, 'slice ' + b0 + '…' + b1);
@@ -100884,7 +100916,7 @@
          a full analyze run would need a synthetic overnight recording to reach one. */
       var t0 = src.indexOf('  function timeDomain(nn, cleanMask, omit, adj) {'),
         t1 = src.indexOf("  /* Half of `r1`'s last published decimal place"),
-        b0 = src.indexOf('  function buildEpochs(nn, tt, motion, perfWindow, cleanMask, agreeI, adj, omit) {'),
+        b0 = src.indexOf('  function buildEpochs(nn, tt, motion, perfWindow, cleanMask, agreeI, adj, omit, grid) {'),
         b1 = src.indexOf('  //  fmt helpers (Clock Contract'),
         s0 = src.indexOf('  const PPG_BEAT_GAP_SEC = 5;'),
         s1 = src.indexOf('  function lombScargle(tt, nn) {');
@@ -103257,9 +103289,10 @@
           T.skip('the three nodes and the floor table are reachable', 'this group reads the settle road of all three nodes');
           return;
         }
-        var T0 = Date.UTC(2026, 5, 17, 1, 0, 0);
+        var T0 = Date.UTC(2026, 5, 17, 1, 0, 0),
+          LAG = 0; // ms by which the recording under construction starts after T0 (item 6 sets it)
         var iso = function (ms) {
-          return new Date(Math.round(ms)).toISOString().replace('Z', '').slice(0, 23);
+          return new Date(Math.round(ms + LAG)).toISOString().replace('Z', '').slice(0, 23);
         };
         var wob = function (s) {
           return 0.04 * Math.sin(2 * Math.PI * 0.1 * s) + 0.02 * Math.sin(2 * Math.PI * 0.25 * s);
@@ -103436,7 +103469,7 @@
         var oxyText = function (from, to) {
           var rows = ['Time,Oxygen Level,Pulse Rate,Motion'];
           for (var s = 0; s < 2400; s++) {
-            var d = new Date(T0 + s * 1000),
+            var d = new Date(T0 + LAG + s * 1000),
               c = s % 300,
               v = c >= 200 && c < 230 ? 90 : 96 + (s % 7 === 0 ? 1 : 0),
               h = 60 + Math.round(4 * Math.sin(s / 20));
@@ -103482,6 +103515,89 @@
           JSON.stringify([60000, 2349000, { applied: true, reason: null, sensor: 'o2ring', startFloorSec: 60, endFloorSec: 50 }])
         );
         T.eq('SpO2 · the export keeps the recorded span', oClean.recording.durationMin, 40);
+
+        /* ── ITEM 6 · THREE LEGS, THREE STARTS, ONE GRID ─────────────────────────────────────────────
+         The PPG starts 37 s after the ECG and the ring 95 s after it. With one common window each leg's
+         first epoch must open at the same instant. The control leaves the window out: each leg then opens
+         its grid at its own settled start, and the three starts differ, so the pass needs the window. */
+        var TCH = env.IntegratorTCH;
+        if (!(TCH && TCH.commonWindow && TCH.onCommonGrid)) {
+          T.ok('FUSION · IntegratorTCH carries the common window', false, 'integrator-tch.js exports commonWindow and onCommonGrid');
+          return;
+        }
+        var PPG_LAG = 37000,
+          OXY_LAG = 95000;
+        LAG = PPG_LAG;
+        var ppgLate = ppgText(-1, -1);
+        LAG = OXY_LAG;
+        var oxyLate = oxyText(-1, -1);
+        LAG = 0;
+        var three = function (win) {
+          return [
+            E.compute(E.parseECG(ecgText(-1, -1)), { rich: true, epochWindow: win }),
+            PX.compute({ text: ppgLate, fname: 'Polar_VeritySense_TEST_20260617010037_PPG.txt' }, { rich: true, epochWindow: win }),
+            O.compute({ text: oxyLate, filename: 'o2ring_edge_settle.csv' }, { rich: true, epochWindow: win })
+          ];
+        };
+        var firstMs = function (j) {
+          return j.timeseries.epochs[0].tMs - T0;
+        };
+        var gridMs = function (j) {
+          return j.recording.epochGridStartMs - T0;
+        };
+        var own = three(null);
+        var ownStarts = [K.ecg.startSec * 1000, PPG_LAG + K.ppg.startSec * 1000, OXY_LAG + K.oxy.startSec * 1000];
+        T.eq('FUSION · CONTROL · without a common window each grid opens at its own settled start', JSON.stringify(own.map(gridMs)), JSON.stringify(ownStarts));
+        T.eq('FUSION · CONTROL · and each export says so', own.map((j) => j.recording.epochGridSource).join(' '), 'own-start own-start own-start');
+        var win = TCH.commonWindow(
+          own.map(function (j) {
+            return { startMs: j.recording.computeStartMs, endMs: j.recording.computeEndMs };
+          })
+        );
+        T.eq('FUSION · the common start is the latest settled start', win && win.startMs - T0, Math.max.apply(null, ownStarts));
+        T.ok(
+          'FUSION · the common end is the earliest settled end',
+          !!win &&
+            win.endMs ===
+              Math.min.apply(
+                null,
+                own.map((j) => j.recording.computeEndMs)
+              )
+        );
+        var fused = three(win);
+        T.eq('FUSION · the three epoch grids start at the same tMs', JSON.stringify(fused.map(gridMs)), JSON.stringify([307000, 307000, 307000]));
+        T.eq('FUSION · the first epoch of each leg opens at that tMs', JSON.stringify(fused.map(firstMs)), JSON.stringify([307000, 307000, 307000]));
+        T.eq('FUSION · each export names the common window', fused.map((j) => j.recording.epochGridSource).join(' '), 'common-window common-window common-window');
+        T.ok(
+          'FUSION · no epoch of any leg runs past the common end',
+          fused.every(function (j) {
+            return j.timeseries.epochs.every(function (e) {
+              return e.tMs >= win.startMs && e.tMs + 300000 <= win.endMs;
+            });
+          })
+        );
+        T.eq(
+          'FUSION · a leg on the common grid stands 0 s from it',
+          JSON.stringify(
+            fused.map(function (j) {
+              return TCH.onCommonGrid(j.timeseries.epochs, win).offsetSec;
+            })
+          ),
+          '[0,0,0]'
+        );
+        /* A leg computed on its own start keeps its windows, and the offset says how far they stand. The
+         ECG opens at 140 s, so its windows open at 440 s and 740 s, and 440 is 133 s after 307. */
+        var late = TCH.onCommonGrid(own[0].timeseries.epochs, win);
+        T.eq('FUSION · a leg on its own grid states its offset', JSON.stringify([late.offsetSec, late.pts[0].gridMin]), '[133,0]');
+        T.eq('FUSION · a leg that states no span gives no common window', TCH.commonWindow([{ startMs: 1, endMs: 9 }, null, { startMs: 1, endMs: 9 }]), null);
+        T.eq(
+          'FUSION · legs with no time in common give no common window',
+          TCH.commonWindow([
+            { startMs: 0, endMs: 5 },
+            { startMs: 5, endMs: 9 }
+          ]),
+          null
+        );
       }
     );
     /* SIGNAL-QUALITY-TABLE unit 2 — THE ARMS UNIT 1 CANNOT REACH.
@@ -103490,7 +103606,7 @@
        holds one window and its origin is unknown. Every arm that moves a NUMBER therefore goes
        unexamined there — which is the same gap the mutation sweep measured on this table's first
        cells (21 of 55 mutants surviving on guards the committed input cannot reach).
-       This group builds the input each arm needs: a 20-minute 130 Hz stream the 300 s grid cuts into
+       This group builds the input each arm needs: a 25-minute 130 Hz stream the 300 s grid cuts into
        four windows, the two ECG sidecar texts as the box writes them, hand-built anchor sets for the
        drift walk, and the two filename layouts the writers are told apart by.
        EVERY FIGURE BELOW WAS MEASURED BEFORE THE LEG WAS WRITTEN, by running these same inputs
@@ -103515,12 +103631,13 @@
         }
 
         /* ── 1 · BOX 4 — THE EPOCH POPULATION BEFORE AND AFTER THE SIDECARS ───────────────────────────
-         The stream: 20 minutes at 130 Hz, one QRS per second, built once and parsed five ways. The
-         RUNS row brackets samples 39000..52000 (300 s to 400 s, inside window 1) and the SEAMS row
-         sits at 600 s (window 2), so each sidecar lands in a DIFFERENT window and the two effects
+         The stream: 25 minutes at 130 Hz, one QRS per second, built once and parsed five ways. The
+         epoch grid opens at the 140 s settle floor, so its windows open at 140, 440, 740 and 1040 s.
+         The RUNS row brackets samples 65000..78000 (500 s to 600 s, inside window 1) and the SEAMS
+         row sits at 800 s (window 2), so each sidecar lands in a DIFFERENT window and the two effects
          cannot hide inside one refusal. */
         var FS2 = 130,
-          N2 = FS2 * 60 * 20,
+          N2 = FS2 * 60 * 25,
           T02 = Date.UTC(2026, 5, 17, 1, 0, 0);
         var TEXT2 = (function () {
           var rows = ['Phone timestamp;sensor timestamp [ns];ecg [uV]'],
@@ -103540,12 +103657,12 @@
           '# stream=ecg rule=stuck min_run=30 merge_gap_max=4 total_runs=1 examined=' + N2,
           'Phone timestamp;stream;value;first_index;n_samples;dur_ms;closed;rule;bracket;contact',
           '# stream=ecg channel=ecg [uV] class=variable ratio=1.0 top2=1,2 share=1.000 decided_at=64runs window=0 confirmed=1 at=2026-06-17T01:00:04.000',
-          '2026-06-17T01:05:00.000;ecg [uV];19164;39000;13000;100000.0;1;stuck;varied/varied;none'
+          '2026-06-17T01:08:20.000;ecg [uV];19164;65000;13000;100000.0;1;stuck;varied/varied;none'
         ].join('\n');
         var SEAMS2 = [
           '# stream=ecg rule=clock-seam bound_ms=250 unit=ms basis=device-minus-host',
           'phone_ts;idx;device_step_ms;phone_delta_ms;residual_ms;host_offset_ms;at_rel_ms',
-          '2026-06-17T01:10:00.000;78000;240000.0;7.7;239992.3;-12.0;600000.0',
+          '2026-06-17T01:13:20.000;104000;240000.0;7.7;239992.3;-12.0;800000.0',
           '# final stream=ecg seams=1 examined=' + N2
         ].join('\n');
         var BOTH2 = { runsText: RUNS2, seamsText: SEAMS2 };
@@ -103576,7 +103693,7 @@
         };
 
         // 1a · THE POPULATION IS A NUMBER ON EVERY RUN, and it is the published value of the cell.
-        T.eq('the 300 s grid cuts this 20-minute stream into four windows, all analysable before any sidecar', popOf(V.bare), '{"analysed":4,"refused":0,"byReason":{}}');
+        T.eq('the 300 s grid cuts this 25-minute stream into four windows, all analysable before any sidecar', popOf(V.bare), '{"analysed":4,"refused":0,"byReason":{}}');
         T.eq('the runs sidecar refuses the one window its blanking span covers', popOf(V.runsOnly), '{"analysed":3,"refused":1,"byReason":{"blanking-run":1}}');
         T.eq('the seam sidecar refuses the one window its recorded seam falls in', popOf(V.seamsOnly), '{"analysed":3,"refused":1,"byReason":{"clock-seam":1}}');
         T.eq('both together refuse both windows, and the two reasons stay apart', popOf(V.both), '{"analysed":2,"refused":2,"byReason":{"blanking-run":1,"clock-seam":1}}');
@@ -103622,9 +103739,10 @@
           '[false,true,true,true]'
         );
 
-        /* ── 2 · BOX 9 — ONE GRID, NOT TWO ────────────────────────────────────────────────────────────
-         The epoch engine, the table and the drift strip must cut the same recording on the same
-         windows, or a reader comparing a refused epoch against a drift window compares two grids.
+        /* ── 2 · BOX 9 — ONE EPOCH LENGTH, NOT TWO ────────────────────────────────────────────────────────────
+         The epoch engine, the table and the drift strip must cut the same recording with the same
+         window length. The strip opens at the first sample, because it shows the clock over the whole
+         file. The epochs open at the settle floor, and the strip's basis text says so.
          The table's own epoch, the drift profile's epoch and the spacing of the strip's windows are
          three independently published numbers, so a divergence between the call sites reds here. */
         var sqBoth = sqOf(BOTH2, null);
@@ -103639,7 +103757,7 @@
               return w.tMin;
             })
           ),
-          '[0,5,10,15]'
+          '[0,5,10,15,20]'
         );
         var offGrid = (dBoth.windows || []).filter(function (w, i) {
           return w.tMin !== +((i * sqBoth.epochSec) / 60).toFixed(1);
@@ -103651,7 +103769,7 @@
          §3d orders the references best first and this node holds exactly one of them, the host
          arrival column — and only where that column is a SECOND CLOCK. The legs below read the
          profile builder directly, because the arms that matter (a named reference, a real rate, a
-         step, a spike, an uncovered window) need anchor sets no 20-minute text can produce. */
+         step, a spike, an uncovered window) need anchor sets no 25-minute text can produce. */
         var AX_OK = { ok: true, independent: true, ppm: 12.5, spanPpm: 13.1, spanMs: 1150000, spreadMs: 41.3, stability: { ppmUncertainty: 2.4 } };
         var anchorsAt = function (list) {
           return list.map(function (p) {
@@ -103865,7 +103983,7 @@
 
         // 3h · THE DRIFT CELL OF THE 20-MINUTE STREAM, the end-to-end form of 3g.
         T.eq('the drift cell of a phone-shaped capture is null with the no-reference reason', JSON.stringify([dBoth.value, ('' + dBoth.reason).slice(0, 17)]), '[null,"no-time-reference"]');
-        T.eq('…over a walk that DID run, across 313 anchors and the 312 gaps between them', JSON.stringify([dBoth.coverage.anchors, dBoth.stepsExamined, (dBoth.steps || []).length]), '[313,312,0]');
+        T.eq('…over a walk that DID run, across 391 anchors and the 390 gaps between them', JSON.stringify([dBoth.coverage.anchors, dBoth.stepsExamined, (dBoth.steps || []).length]), '[391,390,0]');
 
         /* ── 4 · BOX 7 — WHICH WRITER PRODUCED THE FILE, AND WHAT THAT MAKES THE LEDGER ───────────────
          The capture host writes the same ECG header as a Polar Sensor Logger export, byte for byte,
@@ -103982,7 +104100,10 @@
           T.ok('one constant carries the node epoch', /var _SQ_EPOCH_SEC = 300;/.test(src2));
           T.ok('…and the drift strip is cut on it, never on a literal of its own', /_ecgDriftProfile\(ecgAxisAnchors, ecgHostAx, t0Ms, ECG_AXIS_MAX_STEP_MS, _SQ_EPOCH_SEC\)/.test(src2));
           T.ok('the before pass reads the node’s own seams alone, snapshotted before the box’s rows join them', /const _seamSecNode = _seamSec\.slice\(\);/.test(src2));
-          T.ok('…and it is a second engine pass, never a subtraction of counts', /epochEngine\(nn, tt, 300, nnSqi, nnSpansGap, _seamSecNode, _refusedBefore, \[\], EC_SQI_FLOOR\)/.test(src2));
+          T.ok(
+            '…and it is a second engine pass, never a subtraction of counts',
+            /epochEngine\(nn, tt, 300, nnSqi, nnSpansGap, _seamSecNode, _refusedBefore, \[\], EC_SQI_FLOOR, rec\.epochGrid\)/.test(src2)
+          );
           T.ok(
             'the origin is read from the filename, and the comment cites the writer that proves the text cannot say',
             /capture-host\/writers\.py:1888/.test(spine2) && /function _sqCaptureOrigin\(name\)/.test(spine2)

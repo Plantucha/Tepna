@@ -7350,12 +7350,16 @@
      to `timeDomain` and could not drop what the record path drops, so one blanked or gap-straddling
      interval sat inside an epoch's `sdnn`, `meanRR` and `hr` while the record's own numbers excluded
      it. Two grids, one record, and the pair never agreed (C9). */
-  function buildEpochs(nn, tt, motion, perfWindow, cleanMask, agreeI, adj, omit) {
+  function buildEpochs(nn, tt, motion, perfWindow, cleanMask, agreeI, adj, omit, grid) {
     const epochs = [];
     if (nn.length < 2) return epochs;
     const epLen = _PPG_EPOCH_SEC; // sec
     const tEnd = tt[tt.length - 1];
-    for (let e0 = 0; e0 < tEnd; e0 += epLen) {
+    /* WHERE THE GRID OPENS (EDGE-SETTLE-FLOOR-2026-10-18 §4.2). LAST and optional: absent, the grid
+       opens at second 0. `endSec` is the common end of a fusion window, and no window runs past it. */
+    const g0 = grid && Number.isFinite(grid.startSec) ? grid.startSec : 0;
+    const gEnd = grid && Number.isFinite(grid.endSec) ? grid.endSec : Infinity;
+    for (let e0 = g0; e0 < tEnd && e0 + epLen <= gEnd; e0 += epLen) {
       const idx = [];
       for (let i = 0; i < tt.length; i++) {
         if (tt[i] >= e0 && tt[i] < e0 + epLen) idx.push(i);
@@ -7410,7 +7414,8 @@
         if (av.length) ledAgreementPct = Math.round(100 * mean(av));
       }
       epochs.push({
-        tMin: Math.round(e0 / 60),
+        tMin: +(e0 / 60).toFixed(4),
+        startSec: e0,
         beats: idx.length,
         hr: td.hr,
         /* Same STATISTIC as ECGDex (60000/mean(RR)) but a different PRECISION: `td.hr` is
@@ -7535,8 +7540,14 @@
      multi-LED wrist file, so its own foot band (`footHiHz`, set per device before this call) names it.
 
      Returns the SAME record, marked, when no floor applies, and a cut copy when one does. */
+  /** @param {any} rec @param {any} [win] @returns {any} */
+  function settleRecord(rec, win) {
+    const settled = _settleCut(rec);
+    if (settled && !settled.epochGrid) settled.epochGrid = _settleGrid(settled, win);
+    return settled;
+  }
   /** @param {any} rec @returns {any} */
-  function settleRecord(rec) {
+  function _settleCut(rec) {
     const ES = typeof DexKernel !== 'undefined' && DexKernel.EDGE_SETTLE ? DexKernel.EDGE_SETTLE : null;
     if (!ES || !rec || rec.settle || !rec.relSec || !(rec.n > 1)) return rec;
     const F = ES.ppg,
@@ -7583,6 +7594,23 @@
     });
   }
 
+  /* The floating ms at which an epoch opens. EXACT, where `tMin` is rounded: the fusion aligns the
+     three legs on this instant. Null when the record has no start stamp. */
+  /** @param {any} r @param {any} e @returns {number|null} */
+  function ppgEpochMs(r, e) {
+    return r.t0Ms != null && Number.isFinite(e.startSec) ? Math.round(r.t0Ms + e.startSec * 1000) : null;
+  }
+
+  /* THE 5-MIN GRID OPENS WHERE THE COMPUTE OPENS (§4.2). A node on its own opens it at its start floor.
+     A fusion run hands over one window for every leg (`{ startMs, endMs }`, floating ms), and the grid
+     then opens at that common start, whatever this recorder's own start was. */
+  function _settleGrid(rec, win) {
+    if (win && Number.isFinite(win.startMs) && rec.t0Ms != null)
+      return { startSec: (win.startMs - rec.t0Ms) / 1000, endSec: Number.isFinite(win.endMs) ? (win.endMs - rec.t0Ms) / 1000 : null, source: 'common-window' };
+    const p = rec.settle;
+    return { startSec: p && p.applied ? p.startSec : 0, endSec: null, source: 'own-start' };
+  }
+
   /** @param {any} r @returns {any} */
   function settleExportKeys(r) {
     const p = r && r.settle;
@@ -7591,7 +7619,9 @@
     return {
       computeStartMs: at(p.startSec),
       computeEndMs: at(p.endSec),
-      edgeSettle: { applied: p.applied, reason: p.reason, sensor: p.sensor, startFloorSec: p.startFloorSec, endFloorSec: p.endFloorSec }
+      edgeSettle: { applied: p.applied, reason: p.reason, sensor: p.sensor, startFloorSec: p.startFloorSec, endFloorSec: p.endFloorSec },
+      epochGridStartMs: r.epochGrid ? at(r.epochGrid.startSec) : null,
+      epochGridSource: r.epochGrid ? r.epochGrid.source : null
     };
   }
   /* The RECORDED span, which the floor does not shorten (§4.3). */
@@ -8370,7 +8400,7 @@
     };
 
     P(80, 'Epochs…');
-    const epochs = buildEpochs(nn, corr.tt, motion, perfWindow, cleanMask, agreeI, adj, spansOmit);
+    const epochs = buildEpochs(nn, corr.tt, motion, perfWindow, cleanMask, agreeI, adj, spansOmit, rec.epochGrid);
     /* MET-10a · THE NIGHT'S PERFUSION-INDEX DISTRIBUTION. The 5th, 50th and 95th percentiles of the
        per-epoch perfusion index, over the epochs whose own span gave a finite index (`perfWindow`
        returns null over a span with no finite sample, and that epoch leaves the population). The
@@ -8974,6 +9004,7 @@
       // recording, not of the analysis, so analyze carries it rather than re-deriving it downstream.
       /* Facts about the file come from the whole record; the computed span states itself in `settle`. */
       settle: rec.settle || null,
+      epochGrid: rec.epochGrid || null,
       coverage: ppgCoverage(rec.settleWhole || rec),
       durMin: r1(durMin),
       tier,
@@ -11335,6 +11366,7 @@
         epochs: (r.epochs || []).map(function (e) {
           return {
             tMin: e.tMin,
+            tMs: ppgEpochMs(r, e),
             hr: nz(e.hr),
             /* Repeated at the EXPORT seam, not only on the internal epoch — this projection is a
                whitelist, so a label added upstream never leaves the node. That is exactly how the
@@ -11542,7 +11574,7 @@
     }
     if (_sourceTag(opts.source)) rec.source = opts.source;
     if (opts.fname && !rec.fname) rec.fname = opts.fname;
-    return analyze(settleRecord(rec), null);
+    return analyze(settleRecord(rec, opts.epochWindow), null);
   }
 
   /* `compute()` IS the node-export road, and nothing else. The session it builds is now reachable on
@@ -11579,6 +11611,7 @@
     const _siteFields = ppgSiteFields(r);
     const epochs = r.epochs.map((e) => ({
       tMin: e.tMin,
+      tMs: ppgEpochMs(r, e),
       beats: e.beats,
       hr: _round(e.hr, 1),
       meanRR: _round(e.meanRR, 1),

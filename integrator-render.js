@@ -1635,7 +1635,27 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
       : b.rmssd && b.rmssd.weightedMean != null
         ? '<div class="tch-recon">Reconciled RMSSD <b class="mono">' + b.rmssd.weightedMean + ' ms</b> <span class="tch-recon-sub">' + reconciledSub(b.rmssd) + '</span></div>'
         : '';
-    return '<div class="tch-block">' + rows + '</div>' + wm + tchTauSpark(b, which);
+    return '<div class="tch-block">' + rows + '</div>' + wm + tchGridNote(t) + tchTauSpark(b, which);
+  }
+  /* Which sensors were compared on windows that do not open together. The hat pairs each sensor's
+     5-min window with the nearest common one, and a file computed on its own can stand up to 150 s
+     from it. Nothing to say when every sensor stands on the common grid, or states no grid. */
+  function tchGridNote(t) {
+    var off = t && t.gridOffsetSec;
+    if (!off) return '';
+    var far = Object.keys(off).filter(function (k) {
+      return off[k] != null && Math.abs(off[k]) >= 1;
+    });
+    if (!far.length) return '';
+    return (
+      '<div class="tch-recon tch-recon-sub">5-min windows do not open together: ' +
+      far
+        .map(function (k) {
+          return esc(k) + ' ' + (off[k] > 0 ? '+' : '\u2212') + Math.round(Math.abs(off[k])) + '\u2009s';
+        })
+        .join(', ') +
+      '</div>'
+    );
   }
   /* τ-curve sparkline — per-sensor Allan deviation vs averaging time (§3). One
      node-coloured polyline per sensor on a shared y-scale; lower = steadier at that
@@ -1847,5 +1867,5 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
     if (exb) exb.classList.toggle('show', recs.length > 0);
   }
 
-  window.IntegratorRender = { bindNav, showView, renderChips, renderAll, renderWarnings, tickGeom, pickTickAt, tipAnchor, hrvConsensusTone, hrvConsensusBig, reconciledSub };
+  window.IntegratorRender = { bindNav, showView, renderChips, renderAll, renderWarnings, tickGeom, pickTickAt, tipAnchor, hrvConsensusTone, hrvConsensusBig, reconciledSub, tchGridNote };
 })();

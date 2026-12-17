@@ -50,6 +50,8 @@
       "startFloorSec": 140,
       "endFloorSec": 210
     },
+    "epochGridStartMs": 1781658377723,
+    "epochGridSource": "own-start",
     "beats": 60,
     "epochs5min": 1,
     "longRecording": false,
@@ -286,6 +288,7 @@
     "epochs": [
       {
         "tMin": 0,
+        "tMs": 1781658377723,
         "beats": 60,
         "coveredSec": 59.4,
         "shortGapSec": 0,

@@ -23,6 +23,8 @@
       "startFloorSec": 140,
       "endFloorSec": 210
     },
+    "epochGridStartMs": 1781658377723,
+    "epochGridSource": "own-start",
     "durSec": 59.399169581947135,
     "endEpochMs": 1781658437715,
     "offsetMin": null,
@@ -88,8 +90,8 @@
       },
       "sourceChannel": "H10:ecg",
       "code": {
-        "manifestHash": "155f6578f3fb",
-        "computeHash": "b3fe8cacfe97"
+        "manifestHash": "d62682b7f9a6",
+        "computeHash": "88bd5f171bfc"
       },
       "evidence": {
         "envelopeRef": null,
@@ -118,8 +120,8 @@
       },
       "sourceChannel": "H10:ecg",
       "code": {
-        "manifestHash": "155f6578f3fb",
-        "computeHash": "b3fe8cacfe97"
+        "manifestHash": "d62682b7f9a6",
+        "computeHash": "88bd5f171bfc"
       },
       "evidence": {
         "envelopeRef": null,
@@ -148,8 +150,8 @@
       },
       "sourceChannel": "H10:ecg",
       "code": {
-        "manifestHash": "155f6578f3fb",
-        "computeHash": "b3fe8cacfe97"
+        "manifestHash": "d62682b7f9a6",
+        "computeHash": "88bd5f171bfc"
       },
       "evidence": {
         "envelopeRef": null,
@@ -338,7 +340,7 @@
               "residRangeMs": null
             }
           ],
-          "gridBasis": "windows of 300 s from the first sample, the same grid the HRV and staging epochs use",
+          "gridBasis": "windows of 300 s from the first sample; the HRV and staging epochs have the same length and open at `recording.epochGridStartMs`",
           "coverage": {
             "firstAnchorRelMs": 0,
             "lastAnchorRelMs": 57684.615478515625,
@@ -728,6 +730,7 @@
     "epochs": [
       {
         "tMin": 0,
+        "tMs": 1781658377723,
         "hr": 59.6,
         "rmssd": 35.9,
         "sdnn": 28.2,

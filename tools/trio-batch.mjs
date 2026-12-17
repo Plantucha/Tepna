@@ -2504,6 +2504,7 @@ const COMPUTE_MODULES = [
   'ppgdex-dsp.js',
   'muse-frame.js',
   'pat-align.js',
+  'integrator-tch.js',
   'integrator-dsp.js'
 ];
 const sha16 = (s) => createHash('sha256').update(s).digest('hex').slice(0, 16);
@@ -5299,6 +5300,23 @@ function printClockFit(dir, key) {
 }
 
 mkdirSync(OUT, { recursive: true });
+/* The common window of a planned night, over the sensors present. The floors are the kernel's, and the
+   rule is the Integrator's own. Null when a leg has no readable end or the legs share no time. */
+function fusionWindow(p) {
+  const F = DexKernel.EDGE_SETTLE;
+  const legs = [
+    [p.ecg, F.ecg],
+    [p.ppg, F.ppg],
+    [p.oxy, F.oxy]
+  ]
+    .filter(([recs]) => recs && recs.length)
+    .map(([recs, f]) => {
+      const iv = recIv(recs);
+      return { startMs: Math.min(...iv.map((v) => v[0])) + f.startSec * 1000, endMs: Math.max(...iv.map((v) => v[1])) - f.endSec * 1000 };
+    });
+  return ctx.IntegratorTCH.commonWindow(legs);
+}
+
 const summary = [];
 let clearedInProcess = 0; // fold outputs removed before a refold, counted (Shrike 725 F1)
 
@@ -5307,6 +5325,13 @@ for (const p of work) {
   const dir = join(OUT, p.key);
   mkdirSync(dir, { recursive: true });
   const row = { key: p.key, nodes: [] };
+  /* ONE WINDOW FOR EVERY LEG (EDGE-SETTLE-FLOOR-2026-10-18 §4.2). Each leg takes off its own settle
+     floors, and all of them open their 5-min grid at the latest settled start. It comes from the PLAN,
+     so a `--only-node` child gives the same answer as its siblings without reading their files. */
+  const epochWindow = fusionWindow(p);
+  console.log(
+    `    · common window: ${epochWindow ? `${new Date(epochWindow.startMs).toISOString().slice(11, 19)} → ${new Date(epochWindow.endMs).toISOString().slice(11, 19)}` : 'none — each leg keeps its own grid'}`
+  );
   /* INVALIDATE BEFORE RECOMPUTE. The old stamp described the old exports; once this fold starts to
      replace them it describes nothing. A night that dies half-way is then unstamped, which every reader
      already treats as not done. A `--only-node` child owns one leg and leaves the stamp to the parent. */
@@ -5397,7 +5422,7 @@ for (const p of work) {
           }
         }
       }
-      const ex = ECGDex.compute(rec, { ...COMMON, source: 'polar-h10-ecg' });
+      const ex = ECGDex.compute(rec, { ...COMMON, epochWindow, source: 'polar-h10-ecg' });
       const h = hoursOf(ex);
       if (!KEEP_DAYTIME && h != null && h < MIN_HOURS) console.log(`    ⊘ ECGDex  ${h.toFixed(1)} h < --min-hours ${MIN_HOURS} (daytime/short) — skipped`);
       else row.nodes.push(writeExport(dir, 'ECGDex', p.key, ex));
@@ -5450,7 +5475,7 @@ for (const p of work) {
       rec.acc = xyz(p.accVer, 'ACC');
       rec.gyro = xyz(p.gyro, null);
       rec.magn = xyz(p.magn, null);
-      const ex = PpgDex.compute(rec, { ...COMMON, source: 'polar-sense-ppg' });
+      const ex = PpgDex.compute(rec, { ...COMMON, epochWindow, source: 'polar-sense-ppg' });
       const h = hoursOf(ex);
       if (!KEEP_DAYTIME && h != null && h < MIN_HOURS) console.log(`    ⊘ PpgDex  ${h.toFixed(1)} h < --min-hours ${MIN_HOURS} (daytime/short) — skipped`);
       else row.nodes.push(writeExport(dir, 'PpgDex', p.key, ex));
@@ -5479,7 +5504,7 @@ for (const p of work) {
   if (wantNode('PpgDex') && p.o2ppg && p.o2ppg.length)
     try {
       const frec = mergePpg(p.o2ppg.map((f) => PpgDex.parsePPG(readFileSync(f.full, 'utf8'), { runsText: readRuns(f.full, 'PPG') })));
-      const fex = PpgDex.compute(frec, { ...COMMON, source: 'o2ring-finger-ppg' });
+      const fex = PpgDex.compute(frec, { ...COMMON, epochWindow, source: 'o2ring-finger-ppg' });
       const fh = hoursOf(fex);
       if (!KEEP_DAYTIME && fh != null && fh < MIN_HOURS) console.log(`    ⊘ PpgDexFinger  ${fh.toFixed(1)} h < --min-hours ${MIN_HOURS} (daytime/short) — skipped`);
       else {
@@ -5522,7 +5547,7 @@ for (const p of work) {
       else {
         mrec._preChannels = mrec.ch.map((c) => PPGDSP.detectChannel(c, mrec.fs, FH.sign));
         mrec.footHiHz = FH.footHiHz;
-        const mr = PpgDex.computeResult(mrec, { ...COMMON, source: 'muse-forehead-ppg' });
+        const mr = PpgDex.computeResult(mrec, { ...COMMON, epochWindow, source: 'muse-forehead-ppg' });
         mr.opticalDevice = 'Muse';
         const mex = PpgDex.buildNodeExport(mr, COMMON);
         const mh = hoursOf(mex);
@@ -5568,7 +5593,7 @@ for (const p of work) {
           )
           .join('\n') + '\n';
       const isDat = p.oxy.some((f) => f.kind === 'dat');
-      const ex = OxyDex.compute({ text, fileMeta: { name: p.oxy[0].name } }, { ...COMMON, source: isDat ? 'o2ring-dat' : 'o2ring-csv' });
+      const ex = OxyDex.compute({ text, fileMeta: { name: p.oxy[0].name } }, { ...COMMON, epochWindow, source: isDat ? 'o2ring-dat' : 'o2ring-csv' });
       const h = hoursOf(ex);
       if (!KEEP_DAYTIME && h != null && h < MIN_HOURS) console.log(`    ⊘ OxyDex  ${h.toFixed(1)} h < --min-hours ${MIN_HOURS} (daytime/short) — skipped`);
       else row.nodes.push(writeExport(dir, 'OxyDex', p.key, ex));

@@ -2535,8 +2535,12 @@
     return n ? +s.toFixed(1) : null;
   }
 
-  function epochEngine(nn, tt, winSec, sqiPerBeat, spansGap, seamSec, refusedOut, blankSec, sqiFloor) {
+  function epochEngine(nn, tt, winSec, sqiPerBeat, spansGap, seamSec, refusedOut, blankSec, sqiFloor, grid) {
     winSec = winSec || 300;
+    /* WHERE THE GRID OPENS (EDGE-SETTLE-FLOOR-2026-10-18 §4.2). LAST and optional: absent, the grid
+       opens at second 0. `endSec` is the common end of a fusion window, and no window runs past it. */
+    const _g0 = grid && Number.isFinite(grid.startSec) ? grid.startSec : 0;
+    const _gEnd = grid && Number.isFinite(grid.endSec) ? grid.endSec : Infinity;
     const N = nn.length,
       tEnd = tt[N - 1];
     const epochs = [];
@@ -2548,7 +2552,8 @@
        sidecar `_blanks` is empty, every comparison below is false, and the engine is byte-identical. */
     const _blanks = Array.isArray(blankSec) ? blankSec.filter((b) => b && Number.isFinite(b.t0) && Number.isFinite(b.t1) && b.t1 > b.t0) : [];
     let i = 0;
-    for (let w0 = 0; w0 <= tEnd; w0 += winSec) {
+    while (i < N && tt[i] < _g0) i++;
+    for (let w0 = _g0; w0 <= tEnd && w0 + winSec <= _gEnd; w0 += winSec) {
       const w1 = w0 + winSec,
         seg = [],
         segT = [],
@@ -2598,7 +2603,7 @@
            the harder statement about the same window. */
         if (refusedOut) {
           const reason = seamHere ? 'clock-seam' : blankHere ? 'blanking-run' : nAll === 0 ? 'no-beats' : seg.length < 20 ? 'too-few-beats' : 'low-sqi';
-          const row = { tMin: +(w0 / 60).toFixed(1), n: nAll, reason };
+          const row = { tMin: +(w0 / 60).toFixed(4), n: nAll, reason };
           // present only on the row it convicted, so every other refusal keeps its bytes
           if (reason === 'low-sqi') Object.assign(row, { sqi: epSqi });
           refusedOut.push(row);
@@ -2609,7 +2614,8 @@
         const m = mean(seg);
         const ls = lombScargle(seg, segT, 160);
         epochs.push({
-          tMin: +(w0 / 60).toFixed(1),
+          tMin: +(w0 / 60).toFixed(4),
+          startSec: w0,
           // RESPIRATORY-RATE VARIABILITY (REM-STAGING-REDESIGN §3) — `resp` below is one frequency for
           // the whole epoch and by construction says nothing about whether the breathing that produced
           // it was metronomic or ragged. See _respCv. Not yet consumed by the stager: the weighted-score
@@ -4195,14 +4201,26 @@
     });
   }
 
-  function analyzeSettled(rec, onProgress) {
+  /* THE 5-MIN GRID OPENS WHERE THE COMPUTE OPENS (§4.2). A node on its own opens it at its start floor.
+     A fusion run hands over one window for every leg (`{ startMs, endMs }`, floating ms), and the grid
+     then opens at that common start, whatever this recorder's own start was. */
+  function _settleGrid(rec, p, win) {
+    if (win && Number.isFinite(win.startMs) && rec.t0Ms != null)
+      return { startSec: (win.startMs - rec.t0Ms) / 1000, endSec: Number.isFinite(win.endMs) ? (win.endMs - rec.t0Ms) / 1000 : null, source: 'common-window' };
+    return { startSec: p && p.applied ? p.startSec : 0, endSec: null, source: 'own-start' };
+  }
+
+  function analyzeSettled(rec, onProgress, win) {
     const p = settlePlan(rec);
+    const epochGrid = _settleGrid(rec, p, win);
     if (!p || !p.applied) {
-      const whole = analyze(rec, onProgress);
+      const whole = analyze(Object.assign({}, rec, { epochGrid }), onProgress);
       whole.settle = p;
+      whole.epochGrid = epochGrid;
       return whole;
     }
-    const r = analyze(_settleSlice(rec, p), onProgress);
+    const r = analyze(Object.assign(_settleSlice(rec, p), { epochGrid }), onProgress);
+    r.epochGrid = epochGrid;
     /* Back onto the record's own sample index: the scope draws the raw trace, and the trace the floor
        left out stays visible beside the beats that were scored. */
     const up = (list) => list.map((v) => v + p.a);
@@ -4238,8 +4256,17 @@
     return {
       computeStartMs: at(p.startSec),
       computeEndMs: at(p.endSec),
-      edgeSettle: { applied: p.applied, reason: p.reason, sensor: p.sensor, startFloorSec: p.startFloorSec, endFloorSec: p.endFloorSec }
+      edgeSettle: { applied: p.applied, reason: p.reason, sensor: p.sensor, startFloorSec: p.startFloorSec, endFloorSec: p.endFloorSec },
+      epochGridStartMs: r.epochGrid ? at(r.epochGrid.startSec) : null,
+      epochGridSource: r.epochGrid ? r.epochGrid.source : null
     };
+  }
+
+  /* The floating ms at which an epoch opens. EXACT: `tMin` is rounded for display, and a fusion that
+     rebuilds the instant from it can put one leg on the other side of a rounding boundary. */
+  /** @param {any} r @param {any} e @returns {number|null} */
+  function ecgEpochMs(r, e) {
+    return r.t0Ms != null && Number.isFinite(e.startSec) ? Math.round(r.t0Ms + e.startSec * 1000) : null;
   }
 
   function analyze(rec, onProgress) {
@@ -4677,7 +4704,7 @@
 
     prog(72, '5-min epoch engine…');
     const epochsRefused = [];
-    const epochs = epochEngine(nn, tt, 300, nnSqi, nnSpansGap, _seamSec, epochsRefused, _blankSec, EC_SQI_FLOOR);
+    const epochs = epochEngine(nn, tt, 300, nnSqi, nnSpansGap, _seamSec, epochsRefused, _blankSec, EC_SQI_FLOOR, rec.epochGrid);
     if (zeroSpan) for (const e of epochs.splice(0)) epochsRefused.push({ tMin: e.tMin, n: e.n, reason: 'zero-span' });
     /* THE SIDECAR EFFECT ON THE EPOCH POPULATION — §6 asks every fact a sidecar changes to show its
        value before and after the sidecar applies. MEASURED FIRST, over one synthetic 20-minute 130 Hz
@@ -4699,7 +4726,7 @@
     let sidecarEpochEffect;
     if (_blankSec.length > 0 || _recSeamPlaced > 0) {
       const _refusedBefore = [];
-      const _epochsBefore = epochEngine(nn, tt, 300, nnSqi, nnSpansGap, _seamSecNode, _refusedBefore, [], EC_SQI_FLOOR);
+      const _epochsBefore = epochEngine(nn, tt, 300, nnSqi, nnSpansGap, _seamSecNode, _refusedBefore, [], EC_SQI_FLOOR, rec.epochGrid);
       /* THE WINDOWS THE SIDECARS TOOK, named by the window's own minute rather than by a difference of
          counts: a count cannot say WHICH window moved, and two refusals of different reasons can
          cancel inside one. */
@@ -7756,6 +7783,7 @@
         epochs: r.epochs.map((e) => {
           const o = {
             tMin: e.tMin,
+            tMs: ecgEpochMs(r, e),
             beats: e.n,
             /* The seconds those beats cover — see the node export's own projection (Tern batch
                121 A3). The two lists move together by the SHARED-SHAPE mandate. */
@@ -8570,8 +8598,9 @@
        exist only in this scope; `ECG_AXIS_MAX_STEP_MS` below is the pre-stated step bound this node
        already derived for its fs gate, reused rather than re-tuned. `spanMs` is handed over because
        the spine's own success object reports the span it measured the rate over. */
-    /* ONE GRID. `_SQ_EPOCH_SEC` is the same 300 s the epoch engine above walks and the HRV and staging
-       code already use, so the strip cannot drift onto a grid of its own (§6's last box). A test pins
+    /* ONE WINDOW LENGTH. `_SQ_EPOCH_SEC` is the same 300 s the epoch engine above walks and the HRV and
+       staging code already use. The strip describes the whole recording, so it opens at the first
+       sample; the epochs open at the settle floor or at a fusion window (EDGE-SETTLE-FLOOR §4.2). A test pins
        the two together over the committed fixtures. */
     var ecgDrift = _ecgDriftProfile(ecgAxisAnchors, ecgHostAx, t0Ms, ECG_AXIS_MAX_STEP_MS, _SQ_EPOCH_SEC);
     var ecgAxisApplied = false;
@@ -10666,7 +10695,7 @@
       night: night,
       nightReason: night ? null : refReason,
       windows: windows,
-      gridBasis: 'windows of ' + epochSec + ' s from the first sample, the same grid the HRV and staging epochs use',
+      gridBasis: 'windows of ' + epochSec + ' s from the first sample; the HRV and staging epochs have the same length and open at `recording.epochGridStartMs`',
       coverage: { firstAnchorRelMs: n ? pts[0].d : null, lastAnchorRelMs: n ? pts[n - 1].d : null, anchors: n },
       /* §∅ — AN EMPTY LIST IS A MEASURED ZERO ONLY WHERE THE WALK RAN. Under two anchors there is no
          adjacent gap to examine, so the list is `null` with its reason and `stepsExamined` says how
@@ -11831,6 +11860,7 @@
              from a committed export instead of only from a raw-corpus re-analysis. */
           return {
             tMin: e.tMin,
+            tMs: ecgEpochMs(r, e),
             hr: nz(e.hr),
             rmssd: nz(e.rmssd),
             sdnn: nz(e.sdnn),
@@ -12074,7 +12104,7 @@
     }
     if (_sourceTag(opts.source)) rec.source = opts.source;
     if (opts.offsetMin != null && rec.offsetMin == null) rec.offsetMin = opts.offsetMin;
-    var r = analyzeSettled(rec, null);
+    var r = analyzeSettled(rec, null, opts.epochWindow);
     if (r.offsetMin == null && rec.offsetMin != null) r.offsetMin = rec.offsetMin; // carry zone (analyze doesn't propagate it)
     return r;
   }

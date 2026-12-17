@@ -112,6 +112,8 @@
           },
           "pseudo": true,
           "pseudoReason": "a corner declares no per-sample device timing — σ is a ranking, not a calibrated instability",
+          "commonWindow": null,
+          "gridOffsetSec": null,
           "coMotion": {
             "ECGDex": 30.016,
             "PpgDex": 33.758,
