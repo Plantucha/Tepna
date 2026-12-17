@@ -118,9 +118,11 @@ def test_the_EDF_sink_names_WHICH_channel_a_skipped_batch_carried_and_counts_the
     ], msgs
 
 
-def test_the_EDF_sink_warns_in_full_when_the_device_interval_is_not_25_Hz(tmp_path, caplog):
+def test_the_EDF_sink_takes_the_device_interval_instead_of_assuming_25_Hz(tmp_path, caplog):
+    """It used to warn and write a 25 Hz header over samples of another rate."""
     import logging
 
+    import cpap_edf
     import cpap_edf_writer as W
 
     sink = W.EdfSink(str(tmp_path / "x"), "SER")
@@ -132,11 +134,11 @@ def test_the_EDF_sink_warns_in_full_when_the_device_interval_is_not_25_Hz(tmp_pa
     }
     with caplog.at_level(logging.WARNING, logger="tepna.cpap"):
         sink.on_batch(b)
-    msgs = [r.getMessage() for r in caplog.records if "observed interval" in r.getMessage()]
-    assert msgs == [
-        "CPAP EDF sink: observed interval 20 ms != the BRP 25 Hz rate (40 ms) — the EDF is built at 25 Hz, "
-        "so its timing will not match the stream"
-    ], msgs
+        sink.close()
+    assert not caplog.records
+    with open(sink.path, "rb") as fh:
+        flow = cpap_edf.read_edf(fh.read()).signals[0]
+    assert (flow.label.strip(), flow.spr) == ("Flow.20ms", 3000)
 
 
 def test_alarm_raw_is_read_from_a_frame_of_EXACTLY_15_bytes():

@@ -19,6 +19,7 @@ from __future__ import annotations
 import asyncio, hmac, json, logging, os, re, tempfile, time as _time
 from aiohttp import web
 import yaml
+import as11_link
 import bonding
 import daemon_control
 import gattmap
@@ -994,7 +995,8 @@ def make_app(
         return web.json_response(res)
 
     async def cpap_stream_h(req):
-        """POST /api/cpap/stream {action:"start"|"stop"} — start or stop the live CPAP waveform.
+        """POST /api/cpap/stream {action:"start"|"stop", sample_interval_ms?} — start or stop the live
+        CPAP waveform. The interval is for that start only; a value outside the device's range is a 400.
 
         On start the daemon opens the ResMed AS11 encrypted stream on the FREE radio and pushes flow +
         pressure onto the telemetry bus, so the samples appear in the monitor's Live-streams grid over
@@ -1012,8 +1014,16 @@ def make_app(
         action = str(body.get("action", "")).strip()
         if action not in ("start", "stop"):
             return web.json_response({"ok": False, "error": "action must be 'start' or 'stop'"}, status=400)
+        rate = {}
+        if action == "start" and "sample_interval_ms" in body:
+            ms, (lo, hi) = body["sample_interval_ms"], as11_link.STREAM_INTERVAL_MS
+            if not isinstance(ms, int) or not lo <= ms <= hi:
+                return web.json_response(
+                    {"ok": False, "error": f"sample_interval_ms must be a whole number from {lo} to {hi}"}, status=400
+                )
+            rate["sample_interval_ms"] = ms
         try:
-            res = await cpap_stream(action)
+            res = await cpap_stream(action, **rate)
         except Exception as e:  # noqa: BLE001 — a stream toggle must never 500 the monitor
             return web.json_response({"ok": False, "error": f"{type(e).__name__}: {e}"}, status=500)
         return web.json_response(res)

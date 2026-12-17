@@ -452,14 +452,25 @@ def brp_to_digital(flow_lps, press_cmh2o):
     return [_digital(v, *flow_scale) for v in flow_lps], [_digital(v, *press_scale) for v in press_cmh2o]
 
 
-def build_brp(flow_lps, press_cmh2o, start, serial, *, record_seconds=60, mid=46, vid=3, digital=False):
-    """A bit-accurate BRP.edf from 25 Hz flow (L/s) + mask pressure (cmH2O). `start` is (y,mo,d,hh,mm,ss).
+def rate_label(label, interval_ms):
+    """A signal label at another sample interval: `Flow.40ms` at 160 gives `Flow.160ms`, at 2000 `Flow.2s`,
+    which is the form the card itself uses for its slow channels."""
+    name = label.partition(".")[0]
+    return f"{name}.{interval_ms}ms" if interval_ms % 1000 else f"{name}.{interval_ms // 1000}s"
+
+
+def build_brp(flow_lps, press_cmh2o, start, serial, *, record_seconds=60, mid=46, vid=3, digital=False, interval_ms=40):
+    """A bit-accurate BRP.edf from flow (L/s) + mask pressure (cmH2O). `start` is (y,mo,d,hh,mm,ss).
+    `interval_ms` is the sample interval, 40 on a card. An EDF states its rate as whole samples per
+    record, so a record that does not hold a whole number of samples raises.
     The two channels must be the same length; they are zero-padded to a whole number of records.
 
     `digital=True` declares that the caller already scaled both channels with `brp_to_digital`, which a
     STREAMING caller must do — see that function for the cost of a scale here instead. The pad value
     crosses `_digital` under either call, so a partial tail holds one byte in both."""
-    spr = record_seconds * 25
+    spr, part = divmod(record_seconds * 1000, interval_ms)
+    if part:
+        raise ValueError(f"a {record_seconds} s record holds no whole number of {interval_ms} ms samples")
     if not digital:
         flow_lps, press_cmh2o = brp_to_digital(flow_lps, press_cmh2o)
     flow = _pad_records(flow_lps, spr, fill=_digital(0.0, *_spec_scale(_BRP_SPECS[0])))
@@ -468,7 +479,8 @@ def build_brp(flow_lps, press_cmh2o, start, serial, *, record_seconds=60, mid=46
         raise ValueError("flow and pressure must have the same sample count")
     n = len(flow) // spr
     sd, st, rd = _dates(*start)
-    signals = [_dig_signal(_BRP_SPECS[0], flow, spr), _dig_signal(_BRP_SPECS[1], press, spr), _crc_signal(n)]
+    specs = [(rate_label(spec[0], interval_ms), *spec[1:]) for spec in _BRP_SPECS]
+    signals = [_dig_signal(specs[0], flow, spr), _dig_signal(specs[1], press, spr), _crc_signal(n)]
     return Edf("0", "X X X X", _recording_id(rd, serial, mid, vid), sd, st, "EDF", n, f"{record_seconds}.00", signals)
 
 

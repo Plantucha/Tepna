@@ -148,6 +148,12 @@ async def get_date_time(write, recv_frame, seal, unseal, *, rpc_id=13):
     return res["dateTime"]
 
 
+async def get_version(write, recv_frame, seal, unseal, *, rpc_id=18):
+    """GetVersion over the encrypted channel → the raw result. `as11_version.software_ids` reads it."""
+    await _send_enc(write, seal, L.get_version(rpc_id))
+    return await _await_result(recv_frame, rpc_id, unseal)
+
+
 async def get_items(write, recv_frame, seal, unseal, names, *, rpc_id=17):
     """Get (0x43) over the encrypted channel → the result dict keyed by the requested DataItem
     names. READ-ONLY: reads named items (e.g. FGState, MachineMetrics, MaskPressure) and never

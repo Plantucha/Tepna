@@ -246,3 +246,33 @@ def test_the_probe_leaves_nothing_behind_in_the_archive(tmp_path):
     assert not list(dest.glob(".tepna-dest-probe*"))
     assert not stale.exists()
     assert "dest files: 1" in log.read_text()
+
+
+def test_a_renamed_cpap_edf_leaves_no_copy_under_its_old_name(tmp_path):
+    """The box renames an archive EDF that a newer one covers. CPAPDex adds the hours of every file, so
+    the old name must not stay here beside the new file."""
+    src, dest, log = tmp_path / "src", tmp_path / "dest", tmp_path / "pull.log"
+    day = pathlib.Path("cpap-spool", "edf", "DATALOG", "20261003")
+    (src / day).mkdir(parents=True)
+    (src / day / "a_BRP.edf").write_bytes(b"first")
+    (src / day / "b_BRP.edf").write_bytes(b"first b")
+    assert _run(src, dest, log).returncode == 0
+    (src / day / "a_BRP.edf").rename(src / day / "a_BRP.edf.superseded")
+    (src / day / "new_BRP.edf").write_bytes(b"first and more")
+    # This name came back with other samples, so it is a new file and it stays.
+    (src / day / "b_BRP.edf").rename(src / day / "b_BRP.edf.superseded")
+    (src / day / "b_BRP.edf").write_bytes(b"other samples")
+
+    proc = _run(src, dest, log)
+
+    assert proc.returncode == 0, proc.stderr
+    assert {p.name: p.read_bytes() for p in (dest / day).iterdir()} == {
+        "a_BRP.edf.superseded": b"first",
+        "new_BRP.edf": b"first and more",
+        "b_BRP.edf.superseded": b"first b",
+        "b_BRP.edf": b"other samples",
+    }
+    assert log.read_text().count("superseded: ") == 1
+    assert f"superseded: {day}/a_BRP.edf.superseded" in log.read_text()
+    assert _run(src, dest, log).returncode == 0
+    assert not (dest / day / "a_BRP.edf").exists()

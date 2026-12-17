@@ -5,6 +5,7 @@
 # no therapy night ships in the tree. The real-device witness is recorded in the brief, §8.5.
 import json
 import math
+from datetime import datetime
 
 import pytest
 
@@ -140,8 +141,8 @@ def test_an_outer_field_that_is_no_archived_signal_is_refused():
 def _store(root, rounds):
     (root / "committed").mkdir(parents=True)
     rows = []
-    for name, signal, raw in rounds:
-        rows.append(json.dumps({"file": name, "spool_type": signal}))
+    for name, signal, raw, *ts in rounds:
+        rows.append(json.dumps({"file": name, "spool_type": signal, **({"ts": ts[0]} if ts else {})}))
         if raw is not None:
             (root / "committed" / name).write_bytes(raw)
     (root / "cpap_spool_ledger.jsonl").write_text("\n".join(rows) + "\n")
@@ -434,3 +435,20 @@ def test_the_help_states_each_argument(capsys, monkeypatch):
         " the device's offset in minutes east of UTC\n",
     ):
         assert line in shown
+
+
+def test_since_leaves_out_the_rounds_that_the_box_committed_before_it(tmp_path):
+    flow = "RespiratoryFlow6p25Hz"
+    at = "2026-10-04T11:00:00+00:00"
+    root = _store(
+        tmp_path / "s",
+        [
+            ("old.bin", flow, None, "2026-10-04T10:59:59+00:00"),
+            ("at.bin", flow, _outer(18, T0, 160, WAVE), at),
+            ("new.bin", flow, None, "2026-10-04T11:00:01+00:00"),
+        ],
+    )
+    blocks, problems = R.read_blocks(root, flow, datetime.fromisoformat(at))
+    assert [b["start_ms"] for b in blocks] == [T0]
+    assert problems == ["new.bin: the round file is absent"]
+    assert R.read_blocks(root, flow)[1] == ["old.bin: the round file is absent", *problems]

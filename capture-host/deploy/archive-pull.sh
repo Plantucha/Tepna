@@ -125,6 +125,15 @@ mkdir -p "$DEST" "$(dirname "$LOG")"
         --timeout=300 \
         "$SRC" "$DEST/" || RC=$?
   echo "rsync EXIT=$RC"
+  # cpap_archive_edf.py renames a file of its own when a newer one covers the same time. rsync brings the
+  # new name and keeps the old one, so a reader would count those hours twice. Equal bytes prove that the
+  # old name is the renamed file, and the rename here then loses nothing.
+  find "$DEST" -path '*/edf/DATALOG/*' -name '*.superseded' 2>/dev/null | while IFS= read -r gone; do
+    if cmp -s "$gone" "${gone%.superseded}"; then
+      mv -f "${gone%.superseded}" "$gone"
+      echo "superseded: ${gone#"$DEST"/}"
+    fi
+  done || true
   # ONE LINE FOR THE CAUSE OF 59, AND IT IS NOT GATED ON rsync's EXIT CODE. Exit 23 is a partial
   # transfer, so a non-zero code says that something refused and never WHICH depth did. The probe
   # answers that, and it answers on a run rsync reports as clean: a locked night under a writable

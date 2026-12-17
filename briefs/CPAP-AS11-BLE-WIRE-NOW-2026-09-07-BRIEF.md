@@ -1,5 +1,5 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
-**Status:** IN-PROGRESS (**WU1 DONE 2026-10-17 (Finch):** `capture-host/cpap_spool_decode.py` decodes every committed Summary round with no bytes left over, and every day shared with the SD `STR.edf` matches to the minute. The measured figures are in the WU1 result block. **WU2 MECHANISM DONE 2026-12-12 (Heron):** `spool_type` takes a list, the committed cursor reads back per type, and one type failing leaves the others committed. The shipped default stays one `Summary` type, and the WU2 result block holds the detail. WU8 pull-only is next by §10. **WU8 DECODER AND VALIDATION DONE 2026-12-16 (Heron):** `capture-host/cpap_rc03.py` decodes every archived block, and the WU8 result block of §8.4 scores the nights against the card. **WU8 DERIVED EDF AND RETENTION DEPTH DONE 2026-12-17 (Heron):** `capture-host/cpap_archive_edf.py` writes the archive as EDF files that CPAPDex opens, and the results are at the end of §8.4. Open: no timer runs that command yet, and CPAPDex does not show the sidecar. **WU9 SECOND-STEP MECHANISM BUILT 2026-12-12 (Heron):** the harvest now follows the spool commit under a 30-minute bound. The knob `cpap.harvest_after_spool` ships off, so the live-night done-when and the owner's arming stay open.) · was PROPOSED (**the AS11 TRANSPORT is BUILT; this brief wires DECODE and consumers on top of it — verified 2026-09-11 (Osprey) in the tree, not from the prose.** Present: `as11_pull.py`, `as11_link.py`, `as11_cipher.py`, `as11_pair.py`, `as11_clock.py`, `cpap_spool.py`, `cpap_edf_dict.py`. Absent and therefore genuinely WU1 work: `cpap_spool_decode.py`. So no unit here should be sized as "bring up AS11 over BLE" — pairing, cipher, link, clock and the spool round-transaction all already exist and ship green; what is owed is decoding the committed Summary rounds rig-side and the consumers above it (WU2 CPAPDex-loadable, WU10 the monitor stream-rate selector, WU7 the one bundle/provenance touch). Owner: Kestrel (coordination); units go to the rig coders.) · ⚠️ **API-LANE TRIAGE 2026-11-04 — RE-VERIFIED BY MAGPIE, NOT TAKEN ON ITS WORD.** The managed-agent lane read this brief at `4ca6b91cc` and reported fifteen acceptance items: three met, eight open, four blocked. I re-ran the cited check behind every MET item in my own tree and **every one reproduces** (three capture-host pytest selections). An empty `-k` or `--group=` filter exits 0. So I read the collected count and the plan line, never the exit code, and none of them collected nothing. **The OPEN and BLOCKED verdicts stay the lane's self-report, unverified here.** The remainder the lane reports is twelve items, which its own batch file lists. · **Created:** 2026-09-07 · **Owner:** Kestrel (coordination) — units go to the rig coders · **Scope:** out-of-suite `capture-host/` + one CPAPDex vocabulary unit; no bundle/provenance impact except WU7 · **Residue:** 2026-09-17-cpap-spool-cursor-advanced-past-uncommitted · verified 2026-09-25 (cloud): 1 parked item unblocked, see §1
+**Status:** IN-PROGRESS (**WU1 DONE 2026-10-17 (Finch):** `capture-host/cpap_spool_decode.py` decodes every committed Summary round with no bytes left over, and every day shared with the SD `STR.edf` matches to the minute. The measured figures are in the WU1 result block. **WU2 MECHANISM DONE 2026-12-12 (Heron):** `spool_type` takes a list, the committed cursor reads back per type, and one type failing leaves the others committed. The shipped default stays one `Summary` type, and the WU2 result block holds the detail. WU8 pull-only is next by §10. **WU8 DECODER AND VALIDATION DONE 2026-12-16 (Heron):** `capture-host/cpap_rc03.py` decodes every archived block, and the WU8 result block of §8.4 scores the nights against the card. **WU8 DERIVED EDF AND RETENTION DEPTH DONE 2026-12-17 (Heron):** `capture-host/cpap_archive_edf.py` writes the archive as EDF files that CPAPDex opens, and the results are at the end of §8.4. The daemon runs it after each pull that takes a waveform. Open: CPAPDex does not show the sidecar. **WU9 SECOND-STEP MECHANISM BUILT 2026-12-12 (Heron):** the harvest now follows the spool commit under a 30-minute bound. The knob `cpap.harvest_after_spool` ships off, so the live-night done-when and the owner's arming stay open.) · was PROPOSED (**the AS11 TRANSPORT is BUILT; this brief wires DECODE and consumers on top of it — verified 2026-09-11 (Osprey) in the tree, not from the prose.** Present: `as11_pull.py`, `as11_link.py`, `as11_cipher.py`, `as11_pair.py`, `as11_clock.py`, `cpap_spool.py`, `cpap_edf_dict.py`. Absent and therefore genuinely WU1 work: `cpap_spool_decode.py`. So no unit here should be sized as "bring up AS11 over BLE" — pairing, cipher, link, clock and the spool round-transaction all already exist and ship green; what is owed is decoding the committed Summary rounds rig-side and the consumers above it (WU2 CPAPDex-loadable, WU10 the monitor stream-rate selector, WU7 the one bundle/provenance touch). Owner: Kestrel (coordination); units go to the rig coders.) · ⚠️ **API-LANE TRIAGE 2026-11-04 — RE-VERIFIED BY MAGPIE, NOT TAKEN ON ITS WORD.** The managed-agent lane read this brief at `4ca6b91cc` and reported fifteen acceptance items: three met, eight open, four blocked. I re-ran the cited check behind every MET item in my own tree and **every one reproduces** (three capture-host pytest selections). An empty `-k` or `--group=` filter exits 0. So I read the collected count and the plan line, never the exit code, and none of them collected nothing. **The OPEN and BLOCKED verdicts stay the lane's self-report, unverified here.** The remainder the lane reports is twelve items, which its own batch file lists. · **Created:** 2026-09-07 · **Owner:** Kestrel (coordination) — units go to the rig coders · **Scope:** out-of-suite `capture-host/` + one CPAPDex vocabulary unit; no bundle/provenance impact except WU7 · **Residue:** 2026-09-17-cpap-spool-cursor-advanced-past-uncommitted · verified 2026-09-25 (cloud): 1 parked item unblocked, see §1
 
 # CPAP AS11 over BLE — WIRE NOW (stock firmware · BLE only · read-only RPCs)
 
@@ -287,6 +287,17 @@ reply verbatim in the per-session sidecar; refuse nothing on mismatch, flag it. 
 session row carries the version string and a changed string reds nothing but is visible in the night
 report.
 
+**BUILT 2026-12-17 (Heron), and one live row is still owed.** `capture-host/as11_version.py` reads `GetVersion`
+on the detector's own link and appends to `SESSIONDETECT.version.csv`. Two parts differ from the text above:
+
+- **Not the whole reply.** The reply also holds the serial number and a product UUID. Only five named software
+  identifiers are kept.
+- **Not once per link.** The detector opens a link for each poll. The read runs at each daemon start and then each
+  12 hours. A failed read is a row, and the next attempt is one hour later.
+
+`NIGHT-REPORT.txt` names the version of the night, and names a change on the night that it can affect. The unit
+closes when the box has written a `read` row after a deploy.
+
 ### WU7 — CPAPDex EVE vocabulary + `CurrentSettings`
 `cpapdex-dsp.js:863-883` maps the EVE annotations the SD writes; the RPC event vocabulary (RERA end, CSR
 start/end, MaskFitStart/Stop, LearnTargets) has no row. Add the mapping (registry-tiered, badged per
@@ -308,6 +319,17 @@ pick turns `_RFL` into a 0.5 Hz pick of the flow — the card says so next to th
 40 ms; the selection is per start, never persisted to config. Read-only, no changeset impact beyond
 `capture-host` behavioural. **Done when:** a 160 ms start writes an EDF whose header rate is 6.25 Hz and
 whose `observed_interval_ms` evidence is 160, and an out-of-range value returns 400 with the range named.
+
+**BUILT 2026-12-17 (Heron).** Both acceptance items hold in tests: a 160 ms start through the real pump
+and the real writer gives a 6.25 Hz header with 160 in the evidence, and a value outside 10–65000 gets a
+400 that names the range. It did not wait for WU3, because the page text states the stream's rate now.
+Three facts for the next reader:
+- The EDF writer wrote a 25 Hz header at every rate, with a warning only. It now takes the device's rate.
+- Below 2 Hz the box writes no EDF and says so in the response. CPAPDex counts breaths from that file, and
+  flow at 0.5 Hz gives a wrong count.
+- WU3 must read `sample_interval_ms` when it decimates the slow channels, because 40 ms is not certain.
+
+No start at 160 ms has run on the device yet. The first one after a deploy is the live check.
 
 ### Probe P — `_BYV` / `TCV`
 Documented "present from firmware 8.6.0" at 40 ms; the SD card writes no `TCV.edf`. One `StartStream`
@@ -469,6 +491,11 @@ without a pull loses flow.** The 6.25 Hz depth is one observation.
 - **A file also ends where any signal starts or ends.** The retention depth differs between signals, so the
   oldest nights are uneven. CPAPDex adds the hours of all files. Before this cut, one uneven night
   read about 60 % more hours than the card.
+- **The daemon writes the files itself.** After each pull that takes a waveform it runs the command in a
+  child process for the last 7 days, into `<spool root>/edf`. `spool_pull.archive_edf: false` turns it off.
+- **A later pull can move the start of a file or cut it.** The run then renames its earlier file to
+  `*.superseded` and deletes nothing. A run that did not read each round replaces nothing.
+  `deploy/archive-pull.sh` makes the same rename in the archive copy.
 
 **Measured in the CPAPDex code, 21 nights (2026-11-25 to 2026-12-15) against the card:**
 

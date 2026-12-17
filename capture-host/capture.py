@@ -16322,6 +16322,7 @@ def _maybe_start_as11_shadow(
     if not (cfg.get("as11_detector", {}) or {}).get("enabled"):
         return None
     import as11_clock
+    import as11_version
     import cpap_shadow_runner
     import cpap_supervisor
 
@@ -16363,6 +16364,7 @@ def _maybe_start_as11_shadow(
     # the same files, not open a second handle to them.
     session_writer = cpap_shadow_runner.SessionSidecar(os.path.join(root, "SESSIONDETECT.csv"))
     clock_writer = as11_clock.ClockSidecar(os.path.join(root, "AS11CLOCK.csv"))
+    version_log = as11_version.VersionLog(os.path.join(root, as11_version.FILENAME))
     task = (create_task or asyncio.create_task)(
         keep_running(
             lambda: cpap_shadow_runner.run_shadow_loop(
@@ -16375,6 +16377,7 @@ def _maybe_start_as11_shadow(
                 is_capturing=_either_busy(cpap_ctl._busy, also_busy),
                 session_writer=session_writer,
                 clock_writer=clock_writer,
+                version=version_log,
                 host_epoch=_time.time,
                 sleep=asyncio.sleep,
                 poll_interval_s=interval,
@@ -16441,6 +16444,7 @@ async def _cpap_spool_loop(
     mono=None,
     get_therapy=None,
     marker_path=None,
+    edf_run=None,
 ):
     """The scheduled stored-spool pull: once per day, inside its window, only when nothing contends.
 
@@ -16634,6 +16638,16 @@ async def _cpap_spool_loop(
                     marker_path,
                     why_unsaved,
                 )
+        # Last, because a fault here must not cost the pull: the rounds and the marker are on disk.
+        edf = await cpap_spool_caller.write_archive_edf(edf_run, root, types) if edf_run is not None else None
+        if edf is not None:
+            st(archive_edf=edf)
+            (log.warning if edf["problems"] else log.info)(
+                "CPAP archive EDF: %s file(s), %s new, problems: %s",
+                edf["files"],
+                edf["new"],
+                "; ".join(edf["problems"]) or "none",
+            )
         st(state="idle", detail=None, last_run=t.isoformat(timespec="seconds"))
 
 
@@ -16939,8 +16953,8 @@ def _cpap_autostart_wrap_op(op, root):
     it from state would misread every ordinary auto-stop (see `_cpap_autostart_loop`)."""
     import cpap_live
 
-    async def wrapped(action):
-        res = await op(action)
+    async def wrapped(action, **rate):
+        res = await op(action, **rate)
         if action == "stop":
             w = _CPAP_AUTOSTART.get("watch")
             if w is not None and w.began_at_ms is not None:
@@ -17186,6 +17200,7 @@ def _maybe_start_cpap_spool_pull(
                 st=_spool_st,
                 after_therapy_s=after_therapy_s,
                 harvest_hours=harvest_hours,
+                edf_run=None if scfg.get("archive_edf") is False else _run_helper,
             ),
             "CPAP stored-spool pull",
         )
