@@ -23,6 +23,8 @@
       "startFloorSec": 140,
       "endFloorSec": 210
     },
+    "epochGridStartMs": 1781658377723,
+    "epochGridSource": "own-start",
     "durSec": 360.98798368137125,
     "endEpochMs": 1781658739371,
     "offsetMin": null,
@@ -88,8 +90,8 @@
       },
       "sourceChannel": "H10:ecg",
       "code": {
-        "manifestHash": "155f6578f3fb",
-        "computeHash": "b3fe8cacfe97"
+        "manifestHash": "d62682b7f9a6",
+        "computeHash": "88bd5f171bfc"
       },
       "evidence": {
         "envelopeRef": null,
@@ -118,8 +120,8 @@
       },
       "sourceChannel": "H10:ecg",
       "code": {
-        "manifestHash": "155f6578f3fb",
-        "computeHash": "b3fe8cacfe97"
+        "manifestHash": "d62682b7f9a6",
+        "computeHash": "88bd5f171bfc"
       },
       "evidence": {
         "envelopeRef": null,
@@ -148,8 +150,8 @@
       },
       "sourceChannel": "H10:ecg",
       "code": {
-        "manifestHash": "155f6578f3fb",
-        "computeHash": "b3fe8cacfe97"
+        "manifestHash": "d62682b7f9a6",
+        "computeHash": "88bd5f171bfc"
       },
       "evidence": {
         "envelopeRef": null,
@@ -178,8 +180,8 @@
       },
       "sourceChannel": "H10:ecg",
       "code": {
-        "manifestHash": "155f6578f3fb",
-        "computeHash": "b3fe8cacfe97"
+        "manifestHash": "d62682b7f9a6",
+        "computeHash": "88bd5f171bfc"
       },
       "evidence": {
         "envelopeRef": null,
@@ -211,8 +213,8 @@
       },
       "sourceChannel": "H10:ecg",
       "code": {
-        "manifestHash": "155f6578f3fb",
-        "computeHash": "b3fe8cacfe97"
+        "manifestHash": "d62682b7f9a6",
+        "computeHash": "88bd5f171bfc"
       },
       "evidence": {
         "envelopeRef": null,

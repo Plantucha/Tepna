@@ -108,7 +108,7 @@ export function epochMap(j) {
     unkeyed = 0;
   for (const e of (j.timeseries || {}).epochs || []) {
     if (e.hr == null) continue;
-    const k = e.tMin ?? Math.round(e.tMs / 300000) * 5;
+    const k = e.tMs != null ? Math.round(e.tMs / 300000) * 5 : e.tMin; // `tMs` first: `tMin` counts from each leg’s own start
     if (!Number.isFinite(k)) {
       unkeyed++;
       continue;

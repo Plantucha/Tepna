@@ -24,7 +24,7 @@
       "dex-escape.js": "f0d38619047a",
       "oxydex-util.js": "9b2280a2b304",
       "oxydex-profile.js": "f5eb30997e7c",
-      "oxydex-dsp.js": "a03f10a6bd59"
+      "oxydex-dsp.js": "15003a7408a3"
     },
     "pulse": {
       "synth-gen.js": "fe16031df86b",
@@ -928,11 +928,18 @@
       "old": "a000d0d7455f",
       "new": "a03f10a6bd59",
       "reason": "EDGE-SETTLE-FLOOR: processNight takes an opt-in settle floor. The cohort worker does not opt in. The paper-scale rerun holds 233 tx / 239 flat, so the counts did not move."
+    },
+    {
+      "date": "2026-12-17",
+      "file": "oxydex-dsp.js",
+      "old": "a03f10a6bd59",
+      "new": "15003a7408a3",
+      "reason": "EDGE-SETTLE-FLOOR items 4 and 6: the 5-min grid opens at the settled start, and processNight takes an optional common window. The cohort worker passes neither. The paper-scale rerun holds 233 tx / 239 flat, so the counts did not move."
     }
   ],
-  "measuredAt": "2026-12-17T18:59:03.158Z",
+  "measuredAt": "2026-12-17T21:35:57.822Z",
   "producedBy": {
     "tool": "tools/treatment-response-yield-pin.mjs",
-    "commit": "82960fea7"
+    "commit": "f7d374282"
   }
 }
