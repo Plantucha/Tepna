@@ -158,7 +158,7 @@ export function ksTest(a, b) {
    reference population. Both are a fabricated answer to "how do I reweight something I do not have". */
 export function postStratWeights(synBands, realBands) {
   const count = (arr) => {
-    const m = {};
+    const m = Object.fromEntries(SEVERITY_BANDS.map((b) => [b, 0])); // a counted zero, not a default
     for (const b of arr) if (b) m[b] = (m[b] || 0) + 1;
     return m;
   };
@@ -169,8 +169,8 @@ export function postStratWeights(synBands, realBands) {
   const out = {};
   for (const b of SEVERITY_BANDS) {
     /* A share of no labelled record is absent, not 0 — and so is any weight built on it. */
-    const ps = ns ? (cs[b] || 0) / ns : null;
-    const pr = nr ? (cr[b] || 0) / nr : null;
+    const ps = ns ? cs[b] / ns : null;
+    const pr = nr ? cr[b] / nr : null;
     out[b] = { synShare: ps == null ? null : +ps.toFixed(5), realShare: pr == null ? null : +pr.toFixed(5), weight: ps > 0 && pr != null ? +(pr / ps).toFixed(4) : null };
   }
   return out;
