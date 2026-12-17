@@ -183,6 +183,11 @@ function binomPmf(k, n, p) {
   for (let i = 0; i < k; i++) logC += Math.log(n - i) - Math.log(i + 1);
   return Math.exp(logC + k * Math.log(p) + (n - k) * Math.log(1 - p));
 }
+/** PURE. Can this AHI spread test a dose response? `null` when no night paired, because no axis exists. */
+export function axisHasRange(spread) {
+  return spread ? spread.max / Math.max(spread.min, 0.01) >= 3 && spread.nAbnormal >= 1 : null;
+}
+
 /* ── ONE tepna.verdict/1, AND IT SAYS UNKNOWN — NO ALPHA IS PRE-STATED (CLAUDE.md §🧾) ─────────────────
    This is the standing cross-signal falsifier for called sleep stages, so "falsified / survives" is
    exactly the claim it should be able to make. It cannot, and the reason is in the tree, not in the code:
@@ -380,6 +385,8 @@ if (SELFTEST) {
   vok('no qualifying night ⇒ NOT_RUN, never a pass', noNights.status === 'NOT_RUN', 'got ' + noNights.status);
   /* THE RIDER CAN BE UNMEASURED. A run with no AHI record built no x-axis, which is a different
      statement from a range that was measured and read flat. */
+  vok('a run that paired no night has no x-axis to judge', axisHasRange(null) === null, 'got ' + axisHasRange(null));
+  vok('CONTROL · a flat axis is false and a wide one is true', axisHasRange({ min: 2, max: 3, nAbnormal: 0 }) === false && axisHasRange({ min: 1, max: 9, nAbnormal: 2 }) === true);
   const noRider = gateVerdict({ ...base, xAxisHasRange: null });
   vok('an UNMEASURED rider is UNKNOWN, never the NOT_APPLICABLE a flat range earns', noRider.status === 'UNKNOWN', 'got ' + noRider.status);
   vok('…and its reason says the rider was not measured, not that the range is flat', /rider was not measured/.test(noRider.reason || '') && !/no usable range/.test(noRider.reason || ''));
@@ -633,7 +640,7 @@ if (CPAP) {
     ahiSpread: spread,
     // Testability verdict, stated by the tool rather than left to the reader: the §3 null was
     // uninterpretable because its x had no range. Say whether THIS x does.
-    xAxisHasRange: spread ? spread.max / Math.max(spread.min, 0.01) >= 3 && spread.nAbnormal >= 1 : false,
+    xAxisHasRange: axisHasRange(spread),
     pearson: pearson(xs, ys),
     spearman: spearman(xs, ys),
     pairs: paired.map((p) => ({ night: p.night, ahi: round1(p.ahi), deepPct: round1(p.deepPct) }))
@@ -712,7 +719,9 @@ if (AS_JSON) {
     console.log(`\n── AHI dose-response (device-scored residual AHI vs Deep % of sleep) ──`);
     console.log(`${d.trioNightsPaired} nights paired (of ${d.cpapNightsAvailable} CPAP nights available)`);
     if (d.ahiSpread) console.log(`AHI spread: min ${d.ahiSpread.min} · median ${d.ahiSpread.median} · max ${d.ahiSpread.max} · ${d.ahiSpread.nAbnormal} night(s) ≥5 (abnormal band)`);
-    console.log(`x-axis has usable range: ${d.xAxisHasRange ? 'YES — a null here is INTERPRETABLE' : 'NO — a null here would be untestable, not negative'}`);
+    console.log(
+      `x-axis has usable range: ${d.xAxisHasRange == null ? 'NOT MEASURED — no night pairs with a CPAP record' : d.xAxisHasRange ? 'YES — a null here is INTERPRETABLE' : 'NO — a null here would be untestable, not negative'}`
+    );
     console.log(`Pearson  r=${d.pearson.r}  p=${d.pearson.p}  (n=${d.pearson.n})`);
     console.log(`Spearman r=${d.spearman.r}  p=${d.spearman.p}  (n=${d.spearman.n})`);
   }

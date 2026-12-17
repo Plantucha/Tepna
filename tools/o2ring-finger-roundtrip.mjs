@@ -20,6 +20,7 @@ import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 import { makeVerdict } from './verdict-emit.mjs';
 import { isCliEntry, refuseUnknownArgvOrExit } from './argv-guard.mjs';
+import { exitFor } from './verdict-exit.mjs';
 import { readRunsSidecar, validityLine } from './trio-fold-validity.mjs';
 import { rPeakTimesOnAxis } from './pat-matchrate-strict.mjs';
 /* ── THE VALIDITY SIDECAR RIDES WITH THE STREAM ─────────────────────────────────────────────────────
@@ -156,6 +157,7 @@ function selftest() {
   eq(vo({ mR: 60.5, feet: 3 }).result.checksMissed, 2, 'FAIL counts every missed check');
   eq(vo({ winSec: 0, mP: null }).status, 'NOT_RUN', 'NOT_RUN: no window with all three sources');
   eq(vo({ winSec: 0, mP: null }).population.checked, 0, 'NOT_RUN examined nothing');
+  eq(/process\.exitCode = exitFor\(run\(ppgPath/.test(readFileSync(fileURLToPath(import.meta.url), 'utf8')), true, 'main exits with the code of the verdict that run returns');
   eq(verdictSample().status, 'PASS', 'the documented 2026-07-19 session is a PASS');
   eq(verdictSample().producedBy.commit, null, 'the sample claims no code identity');
   console.log(`all ${n} selftests passed`);
@@ -292,7 +294,8 @@ function main() {
     console.error('usage: node tools/o2ring-finger-roundtrip.mjs <ppg.txt> <ecg.txt> <spo2.csv> [--json] | --verdict-sample | --selftest');
     process.exit(2);
   }
-  run(ppgPath, ecgPath, spo2Path, { json });
+  /* NOT_RUN here is a window with no overlap of the three sources, so nothing was compared. */
+  process.exitCode = exitFor(run(ppgPath, ecgPath, spo2Path, { json }).status, { couldNotLook: true });
 }
 
 if (isCliEntry(import.meta.url)) main();

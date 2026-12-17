@@ -74,6 +74,7 @@
  *   node tools/ppg-channel-combination.mjs --verdict-sample
  * ═══════════════════════════════════════════════════════════════════════════════════════════════ */
 import vm from 'node:vm';
+import { spawnSync } from 'node:child_process';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { basename, dirname, join, relative } from 'node:path';
@@ -85,6 +86,7 @@ export { dedupeByIdentity };
 import { readRunsSidecar, validityLine } from './trio-fold-validity.mjs';
 import { dissentStampOf, dissentTallyLine, signsOf } from './consensus-dissent-core.mjs';
 import { median, quantile, sd } from './ppi-match.mjs';
+import { exitFor } from './verdict-exit.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const Verdict = createRequire(import.meta.url)(join(ROOT, 'verdict.js'));
@@ -690,6 +692,8 @@ async function selftest() {
   {
     const nr = comboVerdict({ status: 'NOT_RUN', reason: 'no block was scored', checked: 0, offered: 2, commitOf: { commit: null, reason: 'selftest' }, result: () => ({ maxAdvantage: null }) });
     const nrChk = Verdict.validate(nr);
+    const cli = spawnSync(process.execPath, [fileURLToPath(import.meta.url), '--dir', join(dirname(fileURLToPath(import.meta.url)), '.no-such-corpus')], { encoding: 'utf8' });
+    ok(cli.status === 2 && /could not read: .*\(ENOENT\)/.test(cli.stdout), 'CLI: an absent corpus exits 2 and names the directory', `exit ${cli.status}`);
     ok(nrChk.ok && nr.result === null, 'a NOT_RUN over no scored block is a valid object with result null', nrChk.errors.join('; '));
   }
   console.log(failed ? `\nselftest: ${failed} of ${asserted} selftests FAILED` : `\nselftest: all ${asserted} selftests passed`);
@@ -705,17 +709,20 @@ if (SELFTEST) process.exit((await selftest()) ? 1 : 0);
    🔴 It must not swallow an unreadable root — `walk` catches every error, so the root's own readdir
    runs OUTSIDE that catch and the snapshot then reports `ok: false` instead of a measured zero. */
 const PPG_RE = /(?:VeritySense|Polar_Sense).*_PPG(?:_part\d+of\d+)?\.txt$/i;
-const walk = (d, o = []) => {
+/* An unreadable subdirectory keeps the rest of the corpus, and its reason leaves with the caller (§∅). */
+function walk(d, o = [], errs = []) {
   try {
     for (const e of readdirSync(d)) {
       const p = join(d, e);
       const st = statSync(p);
-      if (st.isDirectory()) walk(p, o);
+      if (st.isDirectory()) walk(p, o, errs);
       else o.push({ p, size: st.size });
     }
-  } catch (_e) {}
+  } catch (e) {
+    errs.push({ dir: d, reason: (e && e.code) || (e && e.message) || 'unknown' });
+  }
   return o;
-};
+}
 export function listVerityPpg(root) {
   readdirSync(root);
   return dedupeByIdentity(walk(root).filter((f) => PPG_RE.test(f.p))).kept.map((f) => relative(root, f.p));
@@ -739,7 +746,8 @@ if (!DIR) {
 const snapBefore = snapshotEntries(DIR, { list: listVerityPpg, unit: UNIT });
 const commitOf = gitCommitOf(ROOT);
 const P = (await loadPpg()).PPGDSP;
-const offer = dedupeByIdentity(walk(DIR).filter((f) => PPG_RE.test(f.p)));
+const walkErrs = [];
+const offer = dedupeByIdentity(walk(DIR, [], walkErrs).filter((f) => PPG_RE.test(f.p)));
 const files = offer.kept
   .slice()
   .sort((a, b) => b.size - a.size)
@@ -880,7 +888,7 @@ let status = 'PASS';
 let reason = null;
 if (!blocks.length) {
   status = 'NOT_RUN';
-  reason = `no block was scored, so nothing was examined — exclusions by name: ${JSON.stringify(excluded)}`;
+  reason = `no block was scored, so nothing was examined — exclusions by name: ${JSON.stringify(excluded)}${walkErrs.length ? ` — ${walkErrs.length} directory(ies) not readable, first: ${walkErrs[0].dir} (${walkErrs[0].reason})` : ''}`;
 } else if (pulseBlocks.length < MIN_BLOCKS) {
   status = 'UNDERPOWERED';
   reason = `${pulseBlocks.length} block(s) where every kept channel cleared ${MIN_CH_SNR_SHARE} of the selected channel's pulse-band SNR, under the pre-stated floor of ${MIN_BLOCKS} — ${blocks.length} block(s) scored in all, so the direction is not stated on this population`;
@@ -974,5 +982,14 @@ console.log(
 console.log(`\n  tepna.verdict/1: ${verdict.status}  ·  ${verdict.population.checked} checked / ${verdict.population.eligible} eligible / ${verdict.population.excluded} excluded`);
 console.log(`  ${JSON.stringify(verdict)}`);
 if (verdict.reason) console.log(`  reason: ${verdict.reason}`);
+if (walkErrs.length)
+  console.log(
+    `  ∅ ${walkErrs.length} directory(ies) the walk could not read: ${walkErrs
+      .slice(0, 4)
+      .map((e) => `${e.dir} (${e.reason})`)
+      .join(' · ')}${walkErrs.length > 4 ? ` · … (+${walkErrs.length - 4})` : ''}`
+  );
 console.log(`  POPULATION (tepna.verdict/1): ${JSON.stringify(population)}`);
 if (has('--json')) console.log(JSON.stringify({ files: fileRows, byVariant, verdict, population }, null, 2));
+/* NOT_RUN here is a run that scored no block, whatever the cause, so it could not look. */
+process.exitCode = exitFor(verdict.status, { couldNotLook: true });

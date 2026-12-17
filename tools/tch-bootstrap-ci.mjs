@@ -47,10 +47,16 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
+import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { exitFor } from './verdict-exit.mjs';
 import { NIGHT_RE, populationVerdict, ruleLine, snapshotNights } from './corpus-scope-core.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+/** The tool's own CLI over one root. A function, so a flag exit at module scope skips no spawn. */
+function runOnRoot(dir) {
+  return spawnSync(process.execPath, [fileURLToPath(import.meta.url), '--trio', dir], { encoding: 'utf8' });
+}
 const require = createRequire(import.meta.url);
 const TCH = require(path.join(ROOT, 'integrator-tch.js'));
 
@@ -287,6 +293,9 @@ if (argv.includes('--selftest')) {
     `CONTROL · three identical series recover zero noise, never a manufactured one — ${same ? same.s.join(' / ') : 'no estimate'}`
   );
 
+  const gone = runOnRoot('/no-such-trio-root');
+  ok(gone.status === 2 && /does not open/.test(gone.stdout), `an absent root exits 2 and names itself — got ${gone.status}`);
+
   console.log(failed ? `✗ ${failed} failed of ${ran}` : `✓ all ${ran} selftests passed`);
   process.exit(failed ? 1 : 0);
 }
@@ -304,8 +313,10 @@ console.log('Three-cornered hat — bootstrap confidence intervals');
 console.log(`  ${populationLine(scored)}`);
 console.log(`  replicates: ${PNR} per night in the table · ${REPS} for the corpus interval · moving block L=${BLOCK} epochs\n`);
 if (data.length < 4) {
-  console.log('⊘ too few nights with three aligned series.');
-  process.exit(0);
+  if (!popBefore.ok) console.log(`✗ the root does not open: ${popBefore.reason}`);
+  else if (!data.length) console.log(`✗ no night under the root has three aligned series (${nights.length} offered), so nothing was examined.`);
+  else console.log('⊘ too few nights with three aligned series.');
+  process.exit(exitFor(data.length ? 'UNDERPOWERED' : 'NOT_RUN', { couldNotLook: true }));
 }
 
 /* ── within-night intervals ───────────────────────────────────────────────── */

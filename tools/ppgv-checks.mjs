@@ -34,6 +34,8 @@ import { createRequire } from 'node:module';
 import { dirname, isAbsolute, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { isCliEntry, refuseUnknownArgvOrExit } from './argv-guard.mjs';
+import { exitForAll } from './verdict-exit.mjs';
+import { spawnSync } from 'node:child_process';
 import { populationVerdict, producedByOf, snapshotEntries } from './corpus-scope-core.mjs';
 import { realms } from './cvhr-gap-edge.mjs';
 import { writeRootOrDie } from './write-root.mjs';
@@ -383,6 +385,8 @@ export function selftest() {
   ok('Check A over 3 eligible windows under the floor stays UNDERPOWERED', verdictA(3, [1, 2], [1, 2], {}).status === 'UNDERPOWERED');
   ok('Check B over 3 eligible windows under the floor stays UNDERPOWERED', verdictB(3, [1, 2], [1, 2], {}).status === 'UNDERPOWERED');
   /* AN UNREADABLE DIRECTORY IS NAMED, AND THE POPULATION CANNOT READ PASS OVER IT (Shrike 616 F1). */
+  const gone = spawnSync(process.execPath, [fileURLToPath(import.meta.url), '--tree', join(tmpdir(), 'ppgv-no-such-tree')], { encoding: 'utf8' });
+  ok('a run over an absent capture tree exits 2', gone.status === 2);
   const tree = mkdtempSync(join(tmpdir(), 'ppgv-st-'));
   try {
     for (const d of ['2026-07-01', '2026-07-02']) mkdirSync(join(tree, d));
@@ -450,5 +454,5 @@ if (isMain) {
   console.log(JSON.stringify(res.A, null, 1));
   console.log(JSON.stringify(res.B, null, 1));
   console.error(`▸ Check A: ${res.A.status} · Check B: ${res.B.status}`);
-  process.exit(0);
+  process.exit(exitForAll([res.A, res.B, ...(res.population ? [res.population] : [])], { couldNotLook: true }));
 }

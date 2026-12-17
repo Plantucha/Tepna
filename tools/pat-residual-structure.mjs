@@ -66,6 +66,7 @@ import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { isCliEntry } from './argv-guard.mjs';
+import { exitFor } from './verdict-exit.mjs';
 import { coverageIdentity, NIGHT_RE, notANight, populationVerdict, producedByOf, ruleLine, snapshotNights } from './corpus-scope-core.mjs';
 import { readRunsSidecar, validityLine } from './trio-fold-validity.mjs';
 
@@ -397,6 +398,9 @@ function selftest() {
     ok(runVerdict({ PARTIAL: 2 }, {}, 2).status === 'FAIL', 'no night reaching the band → FAIL');
     ok(runVerdict({}, { 'oracle-refused': 3 }, 3).status === 'UNDERPOWERED', 'nights eligible and none scorable → UNDERPOWERED, not FAIL');
     ok(runVerdict({}, {}, 0).status === 'NOT_RUN', 'no nights at all → NOT_RUN, not an empty PASS');
+    ok(runExit(runVerdict({}, {}, 0)) === 2 && runExit(runVerdict({}, { 'oracle-refused': 3 }, 3)) === 2, 'a run that scored no night exits 2');
+    ok(runExit(runVerdict({ PARTIAL: 2 }, {}, 2)) === 1 && runExit(runVerdict({ STRUCTURED: 2 }, {}, 2)) === 0, 'CONTROL: a FAIL exits 1 and a PASS exits 0');
+    ok(/process\.exitCode = runExit\(v\);/.test(readFileSync(fileURLToPath(import.meta.url), 'utf8')), 'main hands that code to the process');
     ok(runVerdict({}, {}, 0).result === null, 'PLANT: NOT_RUN carries result null — nothing examined, nothing measured');
     ok(runVerdict({ UNDEFINED: 1, STRUCTURED: 1 }, {}, 2).status === 'UNKNOWN', 'an UNDEFINED band → UNKNOWN, never a quotable band');
     ok(V.validate(sh).ok && V.validate(runVerdict({}, {}, 0)).ok, 'every emitted arm validates under verdict.js');
@@ -405,6 +409,9 @@ function selftest() {
   console.log(fails.length ? `SELFTEST FAIL (${fails.length})\n  ${fails.join('\n  ')}` : `SELFTEST PASS (${ran - fails.length}/${ran})`);
   return fails.length === 0;
 }
+
+/** PURE. No scored night, whether none was there or each one was skipped, is a run that examined nothing. */
+export const runExit = (v) => (v.population.checked ? exitFor(v.status) : exitFor('NOT_RUN', { couldNotLook: true }));
 
 async function main() {
   const argv = process.argv.slice(2);
@@ -541,7 +548,9 @@ async function main() {
   console.log('POPULATION ' + JSON.stringify(population));
   const validity = validityLine(VALIDITY);
   if (validity) console.log('  ' + validity);
-  console.log('VERDICT ' + JSON.stringify(runVerdict(tally, excludedBy, eligible, { commit: gitCommitShort(), evidence: [DIR] })));
+  const v = runVerdict(tally, excludedBy, eligible, { commit: gitCommitShort(), evidence: [DIR] });
+  console.log('VERDICT ' + JSON.stringify(v));
+  process.exitCode = runExit(v);
 }
 
 if (isCliEntry(import.meta.url)) await main();
