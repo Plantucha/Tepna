@@ -1165,11 +1165,12 @@
         cap: cap,
         n: n,
         dropped: b.dropped,
-        r: vp > 0 && vr > 0 ? cv / Math.sqrt(vp * vr) : 0,
+        // §∅ — no variance leaves r undefined, and a refused fit leaves no slope; 0 would claim a result
+        r: vp > 0 && vr > 0 ? cv / Math.sqrt(vp * vr) : null,
         sdPred: Math.sqrt(vp / (n - 1)),
         sdRef: Math.sqrt(vr / (n - 1)),
         mae: ae / n,
-        slope: ba.prop ? ba.prop.slope : 0
+        slope: ba.prop ? ba.prop.slope : null
       });
     }
     return out;
@@ -1212,12 +1213,59 @@
       rmse: rmse,
       constMae: cMae,
       constRmse: cRmse,
-      skillMae: cMae > 0 ? (cMae - mae) / cMae : 0,
-      skillRmse: cRmse > 0 ? (cRmse - rmse) / cRmse : 0
+      skillMae: cMae > 0 ? (cMae - mae) / cMae : null, // a constant with no error leaves no skill to measure
+      skillRmse: cRmse > 0 ? (cRmse - rmse) / cRmse : null
     };
   }
 
+  /* The two agreement captions, built here so a leg can read the words. A null is named, because
+     `Math.abs(null).toFixed(2)` prints a confident "0.00". One minus glyph, never a hyphen. */
+  function figText(v, digits) {
+    if (v == null || !isFinite(v)) return 'not identifiable';
+    return (v < 0 ? '\u2212' : '') + Math.abs(v).toFixed(digits);
+  }
+  function sensitivityCaption(sens) {
+    var s0 = sens[0],
+      sN = sens[sens.length - 1];
+    return (
+      'reference cap ' +
+      sN.cap +
+      ' br/min drops ' +
+      sN.dropped +
+      ' epoch(s) (' +
+      ((100 * sN.dropped) / (s0.n || 1)).toFixed(1) +
+      '%) and moves r ' +
+      figText(s0.r, 3) +
+      ' \u2192 ' +
+      figText(sN.r, 3) +
+      ', slope ' +
+      figText(s0.slope, 2) +
+      ' \u2192 ' +
+      figText(sN.slope, 2)
+    );
+  }
+  function skillCaption(base) {
+    var pct = function (v) {
+      return v == null ? 'not measurable (the constant has no error)' : figText(100 * v, 0) + '%';
+    };
+    return (
+      'a CONSTANT ' +
+      base.constant.toFixed(1) +
+      ' br/min scores MAE ' +
+      base.constMae.toFixed(2) +
+      ' vs the estimator\u2019s ' +
+      base.mae.toFixed(2) +
+      ' \u2014 skill over guessing ' +
+      pct(base.skillMae) +
+      ' MAE, ' +
+      pct(base.skillRmse) +
+      ' RMSE'
+    );
+  }
+
   global.RespAccAnalysis = {
+    sensitivityCaption: sensitivityCaption,
+    skillCaption: skillCaption,
     sessionStamp: sessionStamp,
     sessionStampMs: sessionStampMs,
     mkTMs: mkTMs,

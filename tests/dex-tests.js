@@ -155954,6 +155954,27 @@
       T.eq('the uncapped row keeps every pair', sens[0].n, 4);
       T.eq('…and the capped row drops the out-of-range REFERENCE only', sens[1].n, 3);
       T.ok('…reporting how many it dropped, so the omission is visible', sens[1].dropped === 1, JSON.stringify(sens[1]));
+      /* §∅ — a cap row whose fit refused used to publish slope 0 and r 0: "no proportional bias" and
+         "no agreement", from data that could answer neither. */
+      var oneMag = R.agreementSensitivity([10, 11, 12], [12, 11, 10], [Infinity]);
+      T.eq('one magnitude identifies no slope, so it is null', oneMag[0].slope, null);
+      T.approx('…while r, which those pairs do identify, stands', oneMag[0].r, -1, 1e-9);
+      var two = R.agreementSensitivity([10, 12, 30], [10, 11, 40], [Infinity, 25]);
+      T.ok('ANTI-VACUITY · three pairs do fit a slope', typeof two[0].slope === 'number' && two[0].slope !== 0, JSON.stringify(two[0]));
+      T.eq('two pairs are too few for the slope, so it is null', two[1].slope, null);
+      T.eq('a constant estimate has no r', R.agreementSensitivity([12, 12, 12], [10, 11, 13], [Infinity])[0].r, null);
+      var cs = R.sensitivityCaption(two);
+      T.ok('the caption names the slope it could not fit, never 0.00', /slope .*\u2192 not identifiable$/.test(cs), cs);
+      T.ok('…and still prints the figures it has', /moves r 1\.000 \u2192 1\.000/.test(cs) || /moves r 0\.\d{3} \u2192/.test(cs), cs);
+      var sg = R.sensitivityCaption([
+        { cap: Infinity, n: 4, dropped: 0, r: -0.42, slope: -0.891 },
+        { cap: 25, n: 3, dropped: 1, r: 0.709, slope: 0 }
+      ]);
+      T.ok('a measured zero slope still prints as 0.00, and a minus is U+2212', /r \u22120\.420 \u2192 0\.709, slope \u22120\.89 \u2192 0\.00$/.test(sg), sg);
+      var kb = R.trivialBaseline([10, 12, 14], [12, 12, 12]);
+      T.ok('a reference with no spread leaves both skills null', kb.skillMae === null && kb.skillRmse === null, JSON.stringify(kb));
+      T.ok('…and its caption says so, with no 0%', /not measurable/.test(R.skillCaption(kb)) && !/\b0%/.test(R.skillCaption(kb)), R.skillCaption(kb));
+      T.ok('a measured skill prints its percentage', /guessing 100% MAE, 100% RMSE$/.test(R.skillCaption(tb2)), R.skillCaption(tb2));
     });
 
     /* ════ resp-acc-analysis.js — THREE SILENT SAMPLE-RATE FAILURES, EACH FIXED AND NONE GATED ══════
