@@ -715,7 +715,8 @@ export function probePopulation(o) {
 /** PURE. Why the undecided cases are undecided, with a count for each cause. */
 export function undecidedCauses(can) {
   const n = (can.undecided || []).length;
-  const unread = can.unread || 0;
+  const unread = can.unread;
+  if (!Number.isFinite(unread)) return n + ' with no recorded cause';
   const parts = [];
   if (n - unread > 0) parts.push(n - unread + ' hit the ' + PROBE_TIMEOUT_MS + ' ms deadline');
   if (unread > 0) parts.push(unread + ' returned a promise or a value that JSON refuses');
@@ -1096,6 +1097,7 @@ function selftest() {
     ck('the canary files an async case as undecided, not as a miss', [c.checked, c.misses.length, c.undecided.length, c.unread], [1, 0, 1, 1]);
     ck('…and the run reads as unexamined, not as a harness fault', canaryClass(c), 'DEADLINE');
     ck('…with its own cause in the message', undecidedCauses(c), '1 returned a promise or a value that JSON refuses');
+    ck('…and a canary that kept no cause count says so, never a deadline', undecidedCauses({ undecided: ['x'] }), '1 with no recorded cause');
   }
   ck(
     'async · a plain object with no .then is still serialised normally',
