@@ -332,7 +332,9 @@ if (process.argv.includes('--selftest') && isCliEntry(import.meta.url)) {
   const tree = fs.mkdtempSync(path.join(os.tmpdir(), 'verify-fixtures-'));
   try {
     for (const d of ['tools', 'tests', 'provenance', 'uploads']) fs.mkdirSync(path.join(tree, d));
-    for (const f of ['tools/verify-fixtures.mjs', 'tools/regen-goldens-core.mjs', 'tools/run-progress.mjs', 'tools/argv-guard.mjs', 'tools/verdict-exit.mjs', 'verdict.js', 'manifest-gate.js', 'MotionDex.html'])
+    // the judge reading asks git for the checkout, so the stand-in tree is one
+    execFileSync('git', ['init', '-q', tree]);
+    for (const f of ['tools/verify-fixtures.mjs', 'tools/regen-goldens-core.mjs', 'tools/write-root.mjs', 'tools/run-progress.mjs', 'tools/argv-guard.mjs', 'tools/verdict-exit.mjs', 'verdict.js', 'manifest-gate.js', 'MotionDex.html'])
       fs.copyFileSync(path.join(REPO, f), path.join(tree, f));
     const frag = path.join(tree, 'provenance', 'A.json');
     const runWith = (suite, fixtures) => {
