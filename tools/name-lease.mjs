@@ -30,6 +30,12 @@
  *   node tools/name-lease.mjs tools/foo.mjs docs/FOO.md      # one line per path, exit 1 if any is held
  *   node tools/name-lease.mjs --json tools/foo.mjs           # ONE tepna.verdict/1 on stdout
  *   node tools/name-lease.mjs --selftest
+ *
+ * THE JUDGE READING (WRITE-ROOT-ADOPTION §6). The first rail is `your own tree (the checkout this ran
+ * in)`. The scan took that tree from the path of the tool, so a run launched from another worktree
+ * called the wrong tree yours. From a separate clone it scanned the refs of the wrong repository. The
+ * scan now refuses with exit 2, and `--write` puts its file in the same tree. `--selftest` reads no
+ * repository, so it keeps its reach.
  * ═══════════════════════════════════════════════════════════════════════════════════════════ */
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -37,13 +43,14 @@ import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { isCliEntry, positionalArgs, refuseUnknownArgvOrExit } from './argv-guard.mjs';
+import { judgeRootOrDie } from './write-root.mjs';
 
 /* ONE spec, read twice: the guard refuses an undeclared flag with it, and `positionalArgs`
    skips each valued flag's VALUE with it, so a flag written before the positional cannot be
    mistaken for the positional (residue `2026-10-21-a-dash-test-picker-takes-a-valued-flags-value`). */
 const ARGV_SPEC = { valued: ['--write'], boolean: ['--selftest', '--json'], positional: true };
 
-const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+let REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const req = createRequire(import.meta.url);
 const argv = process.argv.slice(2);
 /* `process.argv` BELONGS TO WHOEVER IS RUNNING: at module scope this refusal would read the
@@ -159,6 +166,8 @@ function measure(paths) {
 
 function main() {
   if (has('--selftest')) return selftest();
+  /* The verdict judges the checkout of the run, so a run from another checkout refuses here. */
+  REPO = judgeRootOrDie(import.meta.url);
   const paths = positionalArgs(argv, ARGV_SPEC).map((p) => p.replace(/^\.\//, ''));
   const Verdict = req('../verdict.js');
   let commit = null;
