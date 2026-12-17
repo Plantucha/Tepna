@@ -81,6 +81,7 @@ import loss_audit
 import solid_night
 import solid_night_inputs
 import seal
+import seal_audit
 import sealbox
 import sealfmt
 import storage_targets
@@ -10788,6 +10789,38 @@ async def rssi_poller(adapter_mac, cfg: dict, root: str | None = None):
             writer.close()
 
 
+async def _prune_seals(outbox: str, names: list[str], target: dict) -> tuple[list[str], dict[str, str], bool]:
+    """Delete each named seal from the outbox once the remote proves it holds the same bytes.
+
+    Returns `(pruned, held, reachable)`, where `held` is `{name: why}`. The proof is a checksum comparison and
+    not the size and mtime the night gate uses: a seal is one file, and after this delete the remote has the
+    only copy. Only the seal goes. Its verdict and its anchor are small, and the seal audit holds the remote
+    copy against them. A seal with no readable PASS record therefore stays. `reachable` is False when the
+    link failed, so the caller asks again at the next poll."""
+    pruned: list[str] = []
+    held: dict[str, str] = {}
+    for i, name in enumerate(names):
+        path = os.path.join(outbox, name)
+        sha, rev = await asyncio.to_thread(seal_audit.write_time_record, path)
+        if sha is None or rev is None:
+            held[name] = "no readable PASS record beside it"
+            continue
+        confirmed, reachable = await storage_targets.confirm_night(outbox, target, only=(name,), checksum=True)
+        if not reachable:
+            held.update(dict.fromkeys(names[i:], "the archive did not answer"))
+            return pruned, held, False
+        if not confirmed:
+            held[name] = "the archive does not hold the same bytes"
+            continue
+        try:
+            await asyncio.to_thread(os.remove, path)
+        except OSError as e:
+            held[name] = f"the delete failed: {e}"
+            continue
+        pruned.append(name)
+    return pruned, held, True
+
+
 async def storage_poller(cfg: dict, root: str, notifier: "alerts.Notifier | None" = None):
     """Watch free disk and apply age-based retention. The box writes ~1.2 GB/night forever; without this a
     full filesystem silently loses every subsequent night (fsync just starts failing). Retention is OPT-IN
@@ -10818,6 +10851,17 @@ async def storage_poller(cfg: dict, root: str, notifier: "alerts.Notifier | None
     # mirrored — a reporter that keeps naming handled subtrees stops being read (audit F2).
     _sub = acfg.get("include_subtrees", ["stored", "cpap"])
     archive_subtrees = [s for s in _sub if isinstance(s, str)] if isinstance(_sub, list) else []
+    # THE SEAL PRUNE IS OPT-IN, and it needs the copy that `_archive_transfer` makes: an rsync target with
+    # `include_seals` on, and a night window to follow. Asked for without those, it says so once and deletes nothing.
+    prune_seals = scfg.get("prune_seals") is True
+    if prune_seals and not (archive_enabled and not acfg.get("dest") and acfg.get("include_seals", True)):
+        log.warning("storage: prune_seals is on, but no rsync archive copies the seals — no seal is deleted")
+        prune_seals = False
+    elif prune_seals and keep_nights <= 0:
+        log.warning("storage: prune_seals is on, but keep_nights is 0 — no seal is deleted")
+        prune_seals = False
+    seals_asked_on = None  # the day the archive last answered for every candidate
+    seals_held: dict[str, str] = {}
     low_alerted = False
     _retention_block_warned = False
     while not _STOP.is_set():
@@ -10933,8 +10977,28 @@ async def storage_poller(cfg: dict, root: str, notifier: "alerts.Notifier | None
             # THE SEALS SHARE THE VOLUME TOO, AND THEY OUTLIVE THEIR NIGHTS. Retention prunes `captures`
             # and nothing prunes the outbox, so a sealed night leaves its seal behind for good. On
             # 2026-12-16 that was 22 GB over 63 seals, 5 of them for nights already pruned, and no
-            # surface named it. Reported, never pruned: the patient's sealed copy is the owner's to delete.
+            # surface named it. `storage.prune_seals` is the owner's switch, and it is off by default.
             _outbox = sealbox.outbox_from_cfg(cfg, root)
+            # ONCE A DAY, because the proof reads each whole seal on both sides and one night leaves per day.
+            # A link that did not answer is asked again at the next poll.
+            if prune_seals and seals_asked_on != today:
+                assert archive_target is not None  # prune_seals without one was turned off above
+                old_seals = await asyncio.to_thread(
+                    sealbox.seals_past_retention, _outbox, diskguard.list_nights(captures), keep_nights, today
+                )
+                seals_gone, now_held, answered = await _prune_seals(_outbox, old_seals, archive_target)
+                if answered:
+                    seals_asked_on = today
+                if seals_gone:
+                    log.info("storage: pruned %d seal(s) the archive holds: %s", len(seals_gone), ", ".join(seals_gone))
+                if now_held and now_held != seals_held:
+                    log.warning(
+                        "storage: %d old seal(s) stay in the outbox: %s",
+                        len(now_held),
+                        ", ".join(f"{n} ({why})" for n, why in sorted(now_held.items())),
+                    )
+                seals_held = now_held
+            rep["seals_held"] = seals_held
             rep["seals_gb"] = diskguard.as_gb(await asyncio.to_thread(diskguard.tree_bytes, _outbox))
             rep["retention_held_reason"] = (
                 (
@@ -10948,15 +11012,15 @@ async def storage_poller(cfg: dict, root: str, notifier: "alerts.Notifier | None
             if rep["low"] and not low_alerted:  # edge-triggered: one alert per low episode
                 low_alerted = True
                 # Ship the CAUSE with the symptom. A "disk low" alert on a box whose pruning is held
-                # by a dead backup volume is otherwise actively misleading — it reads as "raise
-                # keep_nights", which is the one action that would not help.
+                # by a dead backup volume is otherwise actively misleading — it reads as "keep
+                # fewer nights", which is the one action that would not help.
                 extra = (
                     (
                         f" Retention is HELD on {len(held)} unmirrored night(s) — fix the backup "
-                        f"volume ({archive_dest}); raising keep_nights will NOT free space."
+                        f"volume ({archive_dest}); changing keep_nights will NOT free space."
                     )
                     if held
-                    else " Captures may soon fail — free space or raise keep_nights."
+                    else " Captures may soon fail — free space or set a smaller storage.keep_nights (0 never prunes)."
                 )
                 # NAME THE DERIVED TREE IN THE ALERT (residue row
                 # 2026-12-10-no-policy-covers-the-derived-stitched-tree). The row measured 35 GB of
@@ -10984,8 +11048,8 @@ async def storage_poller(cfg: dict, root: str, notifier: "alerts.Notifier | None
                     if (cfg.get("seal") or {}).get("enabled"):
                         extra += f" The seal outbox ({_outbox}) did not read, so its share of the volume is unknown."
                 elif rep["seals_gb"] > 0:
-                    extra += (
-                        f" {rep['seals_gb']} GB sits in the seal outbox ({_outbox}); no retention window prunes it."
+                    extra += f" {rep['seals_gb']} GB sits in the seal outbox ({_outbox}); " + (
+                        f"{len(seals_held)} old seal(s) are held." if prune_seals else "no retention window prunes it."
                     )
                 # THE JOURNAL LINE IS OUTSIDE THE NOTIFIER BRANCH (CAPTURE-HOST-DEEP-AUDIT §C2). There
                 # was NO log call for the low-free-space condition anywhere in this file, so on a box

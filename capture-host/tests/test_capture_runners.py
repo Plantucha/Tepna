@@ -3949,7 +3949,7 @@ def test_the_disk_low_alert_states_the_free_space_the_right_way_round(tmp_path, 
 
 def test_the_disk_low_alert_gives_the_advice_that_would_actually_help(tmp_path, monkeypatch, alert_recorder):
     """capture.py:3243 says a bare "disk low" on a box whose pruning is HELD by a dead backup volume is
-    "actively misleading — it reads as 'raise keep_nights', which is the one action that would not
+    "actively misleading — it reads as 'keep fewer nights', which is the one action that would not
     help". That entire piece of reasoning was carried in the discarded `message`: inverting the held
     sentence AND inverting its no-hold counterpart both survived the suite. Now asserted."""
     monkeypatch.setattr(
@@ -3960,13 +3960,13 @@ def test_the_disk_low_alert_gives_the_advice_that_would_actually_help(tmp_path, 
     _run(capture.storage_poller({"storage": {"keep_nights": 0, "min_free_gb": 1e9, "poll_sec": 1}}, str(tmp_path), rec))
     body = rec.messages[0]
     # Nothing is held here, so the advice must be the actionable one — and must not claim a hold.
-    assert "free space or raise keep_nights" in body, f"got {body!r}"
+    assert "free space or set a smaller storage.keep_nights" in body, f"got {body!r}"
     assert "Retention is HELD" not in body, "nothing is held; naming a hold sends the wrong fix"
 
 
 def test_the_disk_low_alert_names_the_HELD_BACKUP_when_that_is_the_real_cause(tmp_path, monkeypatch, alert_recorder):
     """The other arm, and the one capture.py:3243 actually argues for. When retention is HELD by a dead
-    backup volume, telling the operator to raise keep_nights is the one action that cannot help — so
+    backup volume, telling the operator to change keep_nights is the one action that cannot help — so
     the alert must name the backup instead. Inverting this sentence survived the whole suite, because
     the arm was never driven AND the message was discarded: two independent reasons it was invisible."""
     monkeypatch.setattr(
@@ -3989,7 +3989,7 @@ def test_the_disk_low_alert_names_the_HELD_BACKUP_when_that_is_the_real_cause(tm
     body = rec.messages[0]
     assert "Retention is HELD on 1 unmirrored night(s)" in body, f"got {body!r}"
     assert "/mnt/backup" in body, "the alert must name the volume to fix"
-    assert "will NOT free space" in body, "raising keep_nights is the one action that cannot help"
+    assert "will NOT free space" in body, "a new keep_nights is the one action that cannot help"
 
 
 def test_the_disk_low_alert_names_the_DERIVED_TREE_that_no_window_prunes(tmp_path, monkeypatch, alert_recorder):
@@ -4053,7 +4053,7 @@ def test_the_disk_low_alert_adds_no_derived_clause_for_a_TREE_THAT_IS_EMPTY(tmp_
     body = rec.messages[0]
     assert capture.STATUS["storage"]["derived_gb"] == 0.0
     assert "derived stitch tree" not in body, f"an empty tree explains nothing — got {body!r}"
-    assert "free space or raise keep_nights" in body, "the actionable advice must survive"
+    assert "free space or set a smaller storage.keep_nights" in body, "the actionable advice must survive"
 
 
 def _seal_file(outbox, name="vigil-2026-07-01.tepna"):

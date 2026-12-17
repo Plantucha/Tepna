@@ -316,6 +316,29 @@ def outbox_from_cfg(cfg: dict, root: str) -> str:
     return (cfg.get("seal") or {}).get("outbox") or os.path.join(root, "outbox")
 
 
+#: A finished seal, `<box>-<night>.tepna`. The character class is narrow on purpose: the name becomes an rsync
+#: filter, and a wildcard in it would ask the remote about a different set of files.
+_SEAL_RE = re.compile(r"^[A-Za-z0-9._-]+-(\d{4}-\d{2}-\d{2})\.tepna$")
+
+
+def seals_past_retention(outbox: str, held_nights: list[str], keep_nights: int, today: str) -> list[str]:
+    """The file names of the seals whose raw night retention has taken, oldest first.
+
+    A night that is not in `captures` is not evidence that retention took it: an unmounted volume lists no
+    night at all. So a seal qualifies only when its night is older than the oldest night the box still holds
+    AND more than `keep_nights` days old. No held night, or no window, means no candidate."""
+    if keep_nights <= 0 or not held_nights:
+        return []
+    floor = min(held_nights)
+    window = (_dt.date.fromisoformat(today) - _dt.timedelta(days=keep_nights)).isoformat()
+    try:
+        names = os.listdir(outbox)
+    except OSError:
+        return []
+    dated = [(m.group(1), n) for n in names if (m := _SEAL_RE.match(n))]
+    return [n for night, n in sorted(dated) if night < floor and night < window]
+
+
 # ── the decision per night ────────────────────────────────────────────────────────────────────────────
 
 

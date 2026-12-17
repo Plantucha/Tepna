@@ -242,4 +242,8 @@ The rejected options:
 
 - [x] Copy the seals to the NAS, beside the nights. The key `archive.include_seals` turns the copy off. Only the seals
   and their records go. The patient card is in the same folder, and it holds the key that opens the seals.
-- [ ] Build the prune, off by default. A deletion on the box is the owner's, so the owner sets the key.
+- [x] Build the prune, off by default. A deletion on the box is the owner's, so the owner sets the key. **MET
+  2026-12-17: `storage.prune_seals`. It deletes a seal only when three things are true.** Its night is past
+  `keep_nights`. The box holds no night that old. The rsync archive proves by checksum that it has the same bytes. The
+  verdict and the anchor stay on the box, and the seal audit holds the archive copy against them.
+- [ ] The owner sets `storage.prune_seals: true` on the box, after the first archive run copies the outbox.

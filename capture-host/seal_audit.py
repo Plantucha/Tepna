@@ -16,8 +16,8 @@ question: does every seal still hold the bytes that were verified?
     reader names the refusal kind (`manifest`, `oxum`, `revision`, …). A copy in an archive directory is
     held against the OUTBOX seal of the same name: its hash is the reference, and the outbox revision is
     the `known_revision`, so a stale copy is refused as `revision`. An archive copy with no outbox
-    revision to hold it against has no revision floor: the outbox no longer holds the name, or holds it
-    with no readable write-time record. A reader PASS on it reads `unreferenced` (not judged): a stale
+    revision to hold it against has no revision floor: the outbox holds no readable write-time record for
+    the name. The record alone is enough: retention can remove an old seal and leave its record. A reader PASS on it reads `unreferenced` (not judged): a stale
     copy cannot be told from a current one.
   · ONE PAIR OF BYTES. The seal is hashed again after the reader. A digest that moved means the hash
     and the verdict judged different bytes, so the entry reads `unknown`, never `verified`.
@@ -241,7 +241,9 @@ def audit(outbox: str, archive_dirs: list[str], *, key_dir: str) -> tuple[dict, 
     for d in [d for d in dict.fromkeys(archive_dirs) if d != outbox]:
         for p in seal_files(d):
             name = os.path.basename(p)
-            sha, rev = refs.get(name, (None, None))
+            # The record outlives the seal: `storage.prune_seals` removes an old seal from the outbox and leaves
+            # its record, so the one copy left is still held against the bytes that were verified.
+            sha, rev = refs[name] if name in refs else write_time_record(os.path.join(outbox, name))
             # REFERENCED MEANS A REVISION TO HOLD THE COPY AGAINST, not a name match. An outbox seal whose
             # write-time record is unreadable gives (None, None), and a reader PASS there cannot tell a
             # stale copy from a current one (Shrike 1080 row 2), so it reads `unreferenced`.

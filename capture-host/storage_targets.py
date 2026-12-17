@@ -513,7 +513,9 @@ _ARCHIVE_MARKER = ".archived"
 SEAL_FILES = ("*.tepna", "*.tepna.verdict.json", "*.tepna.anchor.json")
 
 
-def rsync_argv(src: str, target: dict, *, dry_run: bool = False, only: tuple[str, ...] = ()) -> list[str]:
+def rsync_argv(
+    src: str, target: dict, *, dry_run: bool = False, only: tuple[str, ...] = (), checksum: bool = False
+) -> list[str]:
     """ARGV for one night's push. No shell anywhere — `--` before the operands so a path can never be
     read as an option, and the host/user were pattern-validated for the same reason. The archive's own
     marker is excluded from the push AND from the dry-run, deliberately in one place: the three callers
@@ -546,6 +548,11 @@ def rsync_argv(src: str, target: dict, *, dry_run: bool = False, only: tuple[str
     ]
     if only:  # rsync takes the first pattern that matches, so the catch-all comes last
         argv += [*(f"--include={pattern}" for pattern in only), "--exclude=*"]
+        # The folder's own mtime moves with every file beside the ones asked about. Left in, a seal that the
+        # remote holds reads as pending because another seal came or went.
+        argv += ["--omit-dir-times"]
+    if checksum:  # compare the bytes on both sides, not the size and the mtime
+        argv += ["--checksum"]
     if dry_run:
         argv += ["--dry-run", "--itemize-changes"]
     argv += ["--", src.rstrip("/") + "/", dest]
@@ -622,7 +629,9 @@ def _pending_items(dry_run_out: str) -> list[str]:
 _LINK_FAILURE_RCS = frozenset({255, 124, 127})
 
 
-async def confirm_night(src: str, target: dict, timeout: float = 300.0) -> tuple[bool, bool]:
+async def confirm_night(
+    src: str, target: dict, timeout: float = 300.0, *, only: tuple[str, ...] = (), checksum: bool = False
+) -> tuple[bool, bool]:
     """Does the remote HOLD this tree right now? `(confirmed, reachable)`.
 
     THE RETENTION GATE FOR A TRANSFER TARGET. The mount form confirms a mirror per file against a path
@@ -635,7 +644,7 @@ async def confirm_night(src: str, target: dict, timeout: float = 300.0) -> tuple
     `confirmed=False`; a link-class failure is also `reachable=False` so the caller can stop asking."""
     if target.get("protocol") != "rsync":
         return False, False
-    rc, out = await _run(rsync_argv(src, target, dry_run=True), timeout)
+    rc, out = await _run(rsync_argv(src, target, dry_run=True, only=only, checksum=checksum), timeout)
     if rc in _LINK_FAILURE_RCS:
         return False, False
     return (rc == 0 and not _pending_items(out)), True
