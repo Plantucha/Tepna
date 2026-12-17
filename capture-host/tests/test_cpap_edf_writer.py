@@ -622,6 +622,15 @@ def test_a_label_names_whole_seconds_as_the_card_does(iv, label):
     assert cpap_edf.rate_label("Flow.40ms", iv) == label
 
 
+def test_a_label_keeps_only_the_part_before_its_first_dot():
+    assert cpap_edf.rate_label("Flow.raw.40ms", 160) == "Flow.160ms"
+
+
+def test_a_new_sink_has_refused_nothing(tmp_path):
+    """`None` and not an empty reason: a reader must not see a refusal that nobody stated."""
+    assert W.EdfSink(str(tmp_path / "x"), SERIAL).refused is None
+
+
 def test_a_rate_stated_after_a_flush_starts_the_record_count_at_zero(tmp_path):
     """One record at the assumed rate is 1500 samples. At 10 ms they are a quarter of a record."""
     sink = W.EdfSink(str(tmp_path / "x"), SERIAL, flow_scale_verified=True)

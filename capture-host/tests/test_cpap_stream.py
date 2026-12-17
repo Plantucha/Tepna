@@ -925,6 +925,7 @@ def test_controller_concurrent_starts_yield_ONE_stream_not_two():
         assert events["connected"] == 1, "exactly one radio open — the lock serialised the transition"
         assert r1["ok"] and r2["ok"] and (r1.get("already") or r2.get("already")), "one saw already-running"
         assert c._running()
+        assert c._starting is False, "the start is over, so nothing reports one in progress"
         await c.op("stop")
 
     _run(go())
