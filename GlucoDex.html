@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="dc24c7a62edf" data-compute-hash="1246bb79908d">
+<html lang="en" data-manifest-hash="0b8ceef46473" data-compute-hash="201b1a64fb88">
 <head>
 <!--
   GlucoDex.src.html — Tepna
@@ -10,7 +10,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-1nyibnEr/5RpuJUBiDOr5BCNFdLciCDGP1a/rdcQ3Eg=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-9+ne2a1hBXnvq+VucCSn9wcqbgATzBi7+vl+N8pk7EM=' 'sha256-9spMQjSBkC1BFM8+7dVK9WFBX4MxGEagitud/af6csY=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-B4+TSPtldCcuKazr3rG84DwnG8eLYrgt476Lzo/CWnQ=' 'sha256-IF5hIovyksgvyA5bkHai7Pnjb2Z+8l41i/qwhB8Z1KQ=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-aw+9uA0jNIx5gmQQS5CyZTAn7KUWNfSHyFSm2uH4pr8=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-dqoE/z4SSy1clK+mfNgcc34pcYX2FW8/ESGQNFMQDC4=' 'sha256-eXotCo/mx8zeJj3Vtf19Fx0PDu7pZNvsRoPlwIOSwrE=' 'sha256-iOtYQAP7C2gUFmkBgNl214KOmnUaYS2B2d+5hpcAr2k=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-vF+vpMQoNRQWcdgXhwbznCHKF3UqXw+Oqe5Ptn3xYb4=' 'sha256-vQS/tCO2QfH0xumI+6myNOueMZwGkI8el6Pyrl+7AH0=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ=' 'sha256-z9OjHF6Ppt7iIsMfxZSWc3WdPQ1vU4HezDbd1ODkkSM='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-1nyibnEr/5RpuJUBiDOr5BCNFdLciCDGP1a/rdcQ3Eg=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-9spMQjSBkC1BFM8+7dVK9WFBX4MxGEagitud/af6csY=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-B4+TSPtldCcuKazr3rG84DwnG8eLYrgt476Lzo/CWnQ=' 'sha256-IF5hIovyksgvyA5bkHai7Pnjb2Z+8l41i/qwhB8Z1KQ=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-aw+9uA0jNIx5gmQQS5CyZTAn7KUWNfSHyFSm2uH4pr8=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-dqoE/z4SSy1clK+mfNgcc34pcYX2FW8/ESGQNFMQDC4=' 'sha256-eXotCo/mx8zeJj3Vtf19Fx0PDu7pZNvsRoPlwIOSwrE=' 'sha256-iOtYQAP7C2gUFmkBgNl214KOmnUaYS2B2d+5hpcAr2k=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-sWeKeAk4J4gCR31G762Bg+S9lR/7AKS39tMKredH8xI=' 'sha256-vF+vpMQoNRQWcdgXhwbznCHKF3UqXw+Oqe5Ptn3xYb4=' 'sha256-vQS/tCO2QfH0xumI+6myNOueMZwGkI8el6Pyrl+7AH0=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ=' 'sha256-z9OjHF6Ppt7iIsMfxZSWc3WdPQ1vU4HezDbd1ODkkSM='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>GlucoDex — Continuous Glucose Analyzer · v3.11.1</title>
@@ -10907,11 +10907,12 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
        computed statistic writes nothing, so a present key always means a refusal and never a
        default. Both `glucoBuildNodeExport` and `glucoBuildSummaryExport` publish from this one
        object, which is what keeps the two roads from disagreeing about one record. */
-    const _why = { conga1: {}, conga2: {}, conga4: {}, mag: {}, grade: {} };
+    // MSX-20 — the keys are the EXPORT field names, so a reader finds the reason under the field that is null.
+    const _why = { conga1h: {}, conga2h: {}, conga4h: {}, mag: {}, grade: {} };
     const _reasons = {};
-    const _conga1 = conga(c, 1, _why.conga1);
-    const _conga2 = conga(c, 2, _why.conga2);
-    const _conga4 = conga(c, 4, _why.conga4);
+    const _conga1 = conga(c, 1, _why.conga1h);
+    const _conga2 = conga(c, 2, _why.conga2h);
+    const _conga4 = conga(c, 4, _why.conga4h);
     const _mag = magRate(c, _why.mag);
     const _grade = grade(ana.vals, _why.grade);
     const _jIndex = round(0.001 * Math.pow(core.mean + sd, 2), 1);
