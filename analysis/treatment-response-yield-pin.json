@@ -24,7 +24,7 @@
       "dex-escape.js": "f0d38619047a",
       "oxydex-util.js": "9b2280a2b304",
       "oxydex-profile.js": "f5eb30997e7c",
-      "oxydex-dsp.js": "6d53c09d40d3"
+      "oxydex-dsp.js": "209f7a2e653c"
     },
     "pulse": {
       "synth-gen.js": "fe16031df86b",
@@ -893,19 +893,25 @@
       "old": "2c671a73b164",
       "new": "a61fb22ffb2c",
       "reason": "Shrike 2309 A2: readFile names a JSON file that does not load. No rerun: readFile needs a FileReader, and no analysis realm calls readFile or handleFiles, so the yield cannot move from 233 tx / 239 flat."
-    }
-,
+    },
     {
       "date": "2026-12-16",
       "file": "oxydex-dsp.js",
       "old": "a61fb22ffb2c",
       "new": "6d53c09d40d3",
       "reason": "MSX-28 (Shrike 2628 F2, F3): parseJSONL counts the lines that did not load, readFile names them, and the banner counts parse issues. The paper-scale rerun holds 233 tx / 239 flat, so the counts did not move."
+    },
+    {
+      "date": "2026-12-17",
+      "file": "oxydex-dsp.js",
+      "old": "6d53c09d40d3",
+      "new": "209f7a2e653c",
+      "reason": "MSX-25 (Shrike 2486 A3, A4): computeT88T85 and the HR spike count read null when the night measured nothing. The paper-scale rerun holds 233 tx / 239 flat, so the counts did not move."
     }
   ],
-  "measuredAt": "2026-12-16T17:11:31.561Z",
+  "measuredAt": "2026-12-17T02:27:02.085Z",
   "producedBy": {
     "tool": "tools/treatment-response-yield-pin.mjs",
-    "commit": "769297915"
+    "commit": "ea384ff2b"
   }
 }
