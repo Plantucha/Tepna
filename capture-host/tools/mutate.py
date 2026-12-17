@@ -1051,6 +1051,8 @@ def main(argv=None) -> int:
                     f"  recorded {r['mutants_bytes']} bytes for {m}@{r['mutant_generation']} in tools/{SIZES_FILE}",
                     flush=True,
                 )
+        if a.record_prework and (_absent := [k for k in ("stats_sec", "clean_run_sec", "tests") if not r.get(k)]):
+            print(f"  NOT recorded: no prework entry for {m}, the run gave no {', '.join(_absent)}", flush=True)
         if a.record_prework and r.get("stats_sec") and r.get("clean_run_sec") and r.get("tests"):
             # Keyed to the SELECTION this run actually used, and written only when the run observed
             # both phase boundaries: a run killed in generation has `stats_sec` None and records

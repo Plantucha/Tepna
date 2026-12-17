@@ -256,6 +256,10 @@ if (argv.includes('--verdict-sample')) {
    a finding about the data rather than about the path. Refuse with exit 2, the convention
    `tools/hostaxis-estimator-bakeoff.mjs` already uses. This is §∅ one layer out: absence must stay
    visible, never be reported as a value. */
+if (!fs.existsSync(TRIO)) {
+  console.error(`✗ input path does not exist: ${TRIO}\n  Pass --trio <dir>.`);
+  process.exit(2);
+}
 if (!fs.existsSync(CPAP)) {
   console.error(`✗ input path does not exist: ${CPAP}\n  Pass --cpap <dir>, or mount the volume.`);
   process.exit(2);
