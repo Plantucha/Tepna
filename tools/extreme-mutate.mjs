@@ -142,6 +142,37 @@ const IS_MAIN = isCliEntry(import.meta.url);
    line numbers, because the body is replaced textually and a line-based splice would corrupt a
    one-line function. Brace counting matches the rest of the toolchain, so all four tools agree on
    what a function is. */
+/* Shrike 871 F1: the ratchet's population from the resume ledger's rows. PURE.
+   `now` is the pseudo-tested names, `scored` the functions with a measured classification, and
+   `excluded` the declined, the not-applicable and the unmeasured. */
+export function ratchetPopulation(rows) {
+  const list = Array.isArray(rows) ? rows : [];
+  const by = (vs) => list.filter((r) => r && vs.includes(r.verdict));
+  return {
+    now: [...new Set(by(['pseudo-tested']).map((r) => r.fn))],
+    scored: by(['pseudo-tested', 'partially-tested', 'tested']).length,
+    excluded: by(['excluded', 'not-applicable', 'invalid-run']).length
+  };
+}
+
+/* Shrike 871 S2: THE BODY OPENS AFTER THE PARAMETER LIST CLOSES. The first `{` after the `(` sits
+   inside the list when a parameter is destructured or defaults to an object, and the brace walk then
+   closed on that object. The splice landed in the signature, the file stopped parsing, and the run
+   read a parse failure as a kill. PURE: the offset of the `)` that closes the list opened just
+   before `from`, on the masked copy, or -1. */
+export function paramListClose(mask, from) {
+  let d = 1;
+  for (let j = from; j < mask.length; j++) {
+    const ch = mask[j];
+    if (ch === '(') d++;
+    else if (ch === ')') {
+      d--;
+      if (d === 0) return j;
+    }
+  }
+  return -1;
+}
+
 export function functionBodies(src) {
   const s = String(src || '');
   /* ⚠️ BRACE-COUNT ON THE MASKED COPY, SPLICE THE ORIGINAL. Counting braces in raw source is wrong
@@ -165,7 +196,9 @@ export function functionBodies(src) {
      and it is right that the idiom hides a mutation inside a test. Same iteration, stated. */
   let m = re.exec(mask);
   for (; m !== null; m = re.exec(mask)) {
-    const open = mask.indexOf('{', re.lastIndex);
+    const shut = paramListClose(mask, re.lastIndex);
+    if (shut < 0) continue;
+    const open = mask.indexOf('{', shut);
     if (open < 0) continue;
     let d = 0;
     for (let j = open; j < mask.length; j++) {
@@ -178,7 +211,7 @@ export function functionBodies(src) {
              defaulted parameter is not something `return_param` can reason about, so it is simply
              absent from the list and the matcher declines rather than guesses. */
           const params = mask
-            .slice(re.lastIndex, mask.indexOf(')', re.lastIndex))
+            .slice(re.lastIndex, shut)
             .split(',')
             .map((p) => p.trim())
             .filter((p) => /^\w+$/.test(p));
@@ -403,6 +436,29 @@ if (IS_MAIN && has('--selftest')) {
         return false;
       }
     })()
+  );
+  /* Shrike 871 S2 */
+  const DS = 'function g({ a, b } = {}, c = { d: 1 }) { return a + c.d; }';
+  const dsB = functionBodies(DS)[0];
+  eq('871 S2 · a destructured parameter does not open the body', DS.slice(dsB.open, dsB.close + 1), '{ return a + c.d; }');
+  eq('871 S2 · …so the splice lands in the body, not the signature', replaceBody(DS, dsB, ' return null; '), 'function g({ a, b } = {}, c = { d: 1 }) { return null; }');
+  eq('871 S2 CONTROL · plain parameters still read as before', functionBodies('function h(x, y) { return x; }')[0].params.join(','), 'x,y');
+  eq('871 S2 · a parenthesised default does not close the list early', functionBodies('function k(a = (1), b) { return b; }')[0].params.join(','), 'b');
+  /* Shrike 871 F1 */
+  const RP = ratchetPopulation([
+    { fn: 'a', verdict: 'pseudo-tested' },
+    { fn: 'b', verdict: 'tested' },
+    { fn: 'c', verdict: 'partially-tested' },
+    { fn: 'd', verdict: 'excluded' },
+    { fn: 'e', verdict: 'invalid-run' },
+    { fn: 'f', verdict: 'not-reached' }
+  ]);
+  eq('871 F1 · the ratchet population comes from every ledger row', JSON.stringify(RP), JSON.stringify({ now: ['a'], scored: 3, excluded: 2 }));
+  eq(
+    '871 F1 · the ratchet reads the ledger, never the buckets of this pass',
+    /const R = ratchetPopulation\(ledgerA\.values\(\)\);/.test(readFileSync(fileURLToPath(import.meta.url), 'utf8')) &&
+      !/const now = pseudo\.map/.test(readFileSync(fileURLToPath(import.meta.url), 'utf8')),
+    true
   );
   eq('no functions in an empty source', functionBodies('').length, 0);
   eq('…nor in a source with no function declarations', functionBodies('const f = (a) => a + 1;').length, 0);
@@ -1077,6 +1133,11 @@ if (IS_MAIN && !has('--selftest')) {
      `[]` would assert "nothing here is pseudo-tested" — a claim nobody has checked — and every real
      finding in it would then read as a regression introduced by whoever next touched it. Absent means
      unmeasured, and unmeasured means silent. */
+  /* Shrike 871 F1: THE RATCHET READS THE WHOLE FILE, NEVER THIS PASS. A resumed run drops every
+     function the ledger already holds, and the buckets above start empty, so a bucket-built `now`
+     read each pseudo-tested function from before the resume as FIXED. The known-answer check reads
+     the ledger for the same reason. In an unresumed run the two agree row for row. */
+  const R = ratchetPopulation(ledgerA.values());
   if (has('--baseline')) {
     const BFILE = join(ROOT, 'tools/pseudo-tested-baseline.json');
     let baseline = {};
@@ -1084,7 +1145,7 @@ if (IS_MAIN && !has('--selftest')) {
       baseline = JSON.parse(readFileSync(BFILE, 'utf8'));
     } catch (_) {}
     const known = baseline[file];
-    const scoredN = noticed + partial.length + pseudo.length;
+    const scoredN = R.scored;
     /* A RATCHET OVER NOTHING IS NOT A CLEAN RATCHET (§4b). With every body unmeasured or declined,
        `added.length` is 0 for the one reason that proves nothing, and the lane used to exit 0 on it.
        A prepared-tree failure is the same shape one step earlier, so both void here. */
@@ -1099,9 +1160,9 @@ if (IS_MAIN && !has('--selftest')) {
         gateVerdict({
           file,
           known: known || null,
-          now: pseudo.map((p) => p.fn),
+          now: R.now,
           scored: scoredN,
-          excluded: trivial.length + unmeasured.length,
+          excluded: R.excluded,
           voided: true,
           commit: gitShort,
           voidReason: voidWhy
@@ -1111,14 +1172,14 @@ if (IS_MAIN && !has('--selftest')) {
       process.exit(exitFor('UNKNOWN', { couldNotLook: true }));
     }
     if (!known) {
-      emitGate(gateVerdict({ file, known: null, now: pseudo.map((p) => p.fn), scored: scoredN, excluded: trivial.length + unmeasured.length, voided: false, commit: gitShort }));
+      emitGate(gateVerdict({ file, known: null, now: R.now, scored: scoredN, excluded: R.excluded, voided: false, commit: gitShort }));
       (has('--json') ? console.error : console.log)(`  ${file} is not in the baseline — not gated. Add it deliberately with --write-baseline.`);
       process.exit(exitFor('NOT_APPLICABLE'));
     }
-    const now = pseudo.map((p) => p.fn);
+    const now = R.now;
     const added = now.filter((f) => !known.includes(f));
     const fixed = known.filter((f) => !now.includes(f));
-    emitGate(gateVerdict({ file, known, now, scored: scoredN, excluded: trivial.length + unmeasured.length, voided: false, fixed, commit: gitShort }));
+    emitGate(gateVerdict({ file, known, now, scored: scoredN, excluded: R.excluded, voided: false, fixed, commit: gitShort }));
     if (fixed.length) console.log(`  ✓ ${fixed.length} function(s) NO LONGER pseudo-tested: ${fixed.join(', ')}\n    …update the baseline so the ratchet tightens: --write-baseline`);
     if (added.length) {
       console.error(`\n✗ ${added.length} NEWLY pseudo-tested function(s) in ${file}:`);
@@ -1138,7 +1199,7 @@ if (IS_MAIN && !has('--selftest')) {
     try {
       baseline = JSON.parse(readFileSync(BFILE, 'utf8'));
     } catch (_) {}
-    baseline[file] = pseudo.map((p) => p.fn);
+    baseline[file] = R.now;
     writeFileSync(BFILE, JSON.stringify(baseline, null, 2) + '\n');
     console.log(`  baseline written for ${file}: ${pseudo.length} pseudo-tested function(s)`);
     process.exit(0);

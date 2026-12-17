@@ -232,6 +232,17 @@ export function corpusBlock(identity) {
    as owed rather than printed as a placeholder a gate would read as a value. */
 export const STAMP_OUTPUT_OWED = 'output= is yours: sha12 over the table text you paste above the marker';
 
+/** The ` foldNights= foldStamped= foldScope=` attributes, each only when the block carries it. */
+export function population(block) {
+  const count = (v) => Number.isInteger(v) && v >= 0;
+  const parts = [];
+  if (count(block.nights)) parts.push(`foldNights=${block.nights}`);
+  if (count(block.stamped)) parts.push(`foldStamped=${block.stamped}`);
+  if (block.scopedToNightsRead === null) parts.push('foldScope=all');
+  else if (count(block.scopedToNightsRead)) parts.push(`foldScope=only-${block.scopedToNightsRead}`);
+  return parts.map((x) => ` ${x}`).join('');
+}
+
 export function stampFields(block, { producer = SELF, invocation = '', day } = {}) {
   if (!day) return { attrs: null, reason: 'no generated= day was given, and a stamp dated by the reader is not provenance' };
   if (!block || block.resolvable !== true) return { attrs: null, reason: block?.reason ?? 'the corpus block is absent' };
@@ -240,9 +251,14 @@ export function stampFields(block, { producer = SELF, invocation = '', day } = {
      60b140964b97, the gate wanted 5e41f0632a36). ∅ A block without the tree digest yields no line. */
   if (!block.treeDigest) return { attrs: null, reason: 'the corpus block carries no treeDigest, so no inputsDigest= the gate accepts can be printed' };
   const head = `producer=${producer} invocation="${invocation}" inputs=${block.root} inputsDigest=${block.treeDigest}`;
-  if (block.foldGeneration) return { attrs: `${head} foldGeneration=${block.foldGeneration} generated=${day}`, reason: null };
+  /* THE POPULATION BESIDE THE GENERATION (Shrike 869 S3). A bare `foldGeneration=` gave two runs over
+     different night sets the same line shape, so a reader could not see how many nights the hash
+     covers or whether a scope cut them. `population` prints the read and stamped night counts and
+     the scope. ∅ A count the block does not carry is left out, never printed as 0 or null. */
+  const tail = `${population(block)} generated=${day}`;
+  if (block.foldGeneration) return { attrs: `${head} foldGeneration=${block.foldGeneration}${tail}`, reason: null };
   return {
-    attrs: `${head} generated=${day}`,
+    attrs: `${head}${tail}`,
     reason: `${block.unstamped} of the ${block.nights} night(s) read carry no fold stamp, so no generation describes this population`
   };
 }
@@ -1207,16 +1223,35 @@ function selftest() {
       /* ── THE STAMP FIELDS A PUBLISHED TABLE OWES. Both branches run here, because the corpus the
          fleet reads has every read night stamped, so the ∅ branch is unreachable from a real run and
          would otherwise ship unexercised. */
-      const stampedBlock = { root: TRIO, resolvable: true, dataDigest: 'cccccccccccc', treeDigest: 'aaaaaaaaaaaa', foldGeneration: 'bbbbbbbbbbbb', nights: 2, unstamped: 0 };
+      const stampedBlock = {
+        root: TRIO,
+        resolvable: true,
+        dataDigest: 'cccccccccccc',
+        treeDigest: 'aaaaaaaaaaaa',
+        foldGeneration: 'bbbbbbbbbbbb',
+        nights: 2,
+        stamped: 2,
+        unstamped: 0,
+        scopedToNightsRead: null
+      };
       const sf = stampFields(stampedBlock, { producer: 'tools/p.mjs', invocation: '--dir x', day: '2026-11-01' });
       ok(
         'the stamp line carries the producer, the inputs, the digest, the generation and the day',
-        sf.attrs === 'producer=tools/p.mjs invocation="--dir x" inputs=' + TRIO + ' inputsDigest=aaaaaaaaaaaa foldGeneration=bbbbbbbbbbbb generated=2026-11-01',
+        sf.attrs ===
+          'producer=tools/p.mjs invocation="--dir x" inputs=' + TRIO + ' inputsDigest=aaaaaaaaaaaa foldGeneration=bbbbbbbbbbbb foldNights=2 foldStamped=2 foldScope=all generated=2026-11-01',
         sf.attrs
       );
       ok('a resolvable generation leaves no reason to state', sf.reason === null);
+      /* Shrike 869 S3: two runs over different night sets must print different lines, so the counts
+         and the scope travel with the hash. */
+      const scoped = stampFields({ ...stampedBlock, nights: 1, stamped: 1, scopedToNightsRead: 1 }, { producer: 'tools/p.mjs', day: '2026-11-01' });
+      ok('a scoped run names its night count and its scope beside the generation', / foldNights=1 foldStamped=1 foldScope=only-1 generated=/.test(scoped.attrs ?? ''), scoped.attrs);
+      ok('two night sets give two different stamp lines', scoped.attrs !== stampFields(stampedBlock, { producer: 'tools/p.mjs', day: '2026-11-01' }).attrs);
+      const bare = stampFields({ root: TRIO, resolvable: true, treeDigest: 'aaaaaaaaaaaa', foldGeneration: 'bbbbbbbbbbbb' }, { producer: 'tools/p.mjs', day: '2026-11-01' });
+      ok('∅ a block with no counts prints no count attribute, never a 0 or a null', bare.attrs !== null && !/fold(Nights|Stamped|Scope)=/.test(bare.attrs), bare.attrs);
       const holey = stampFields({ ...stampedBlock, foldGeneration: null, unstamped: 5, nights: 90 }, { producer: 'tools/p.mjs', day: '2026-11-01' });
       ok('∅ an unstamped night read drops the ATTRIBUTE, never the stamp', holey.attrs !== null && !holey.attrs.includes('foldGeneration'), holey.attrs);
+      ok('∅ and the line still counts the nights read and the nights stamped', / foldNights=90 foldStamped=2 /.test(holey.attrs ?? ''), holey.attrs);
       ok('∅ and the reason counts the nights that cannot be attributed', holey.reason === '5 of the 90 night(s) read carry no fold stamp, so no generation describes this population', holey.reason);
       ok(
         '∅ an unresolvable corpus yields NO attributes, and quotes the block’s own reason',
