@@ -49,6 +49,7 @@ import { populationVerdict, snapshotEntries } from './corpus-scope-core.mjs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 import { makeVerdict } from './verdict-emit.mjs';
+import { exitFor } from './verdict-exit.mjs';
 import { isCliEntry } from './argv-guard.mjs';
 import { readRunsSidecar, validityLine } from './trio-fold-validity.mjs';
 
@@ -296,6 +297,9 @@ async function selftest() {
   );
   A('object: the sample validates (makeVerdict throws otherwise)', verdictSample().status === 'PASS');
 
+  /* A run needs real records, so the exit is read from this file's text. Shrike 2393. */
+  A('exit: a run leaves with the exit its own verdict earns', /return exitFor\(decided\.status\);/.test(readFileSync(fileURLToPath(import.meta.url), 'utf8')));
+
   console.log('\n' + (bad ? '✕ ' + bad + ' failed, ' : '✓ ') + good + ' assertions passed');
   return bad ? 1 : 0;
 }
@@ -469,8 +473,9 @@ async function main(argv) {
   if (validity) console.log('  ' + validity);
   console.log('  VERDICT               ' + (v.transfers === true ? 'TRANSFERS — ' : v.transfers === false ? 'DOES NOT TRANSFER — ' : 'INCONCLUSIVE — ') + v.why);
   // the object IS the verdict (stdout under --json; the report above is its explanation)
-  if (argv.includes('--json')) console.log(JSON.stringify(verdictObject(pooled, { records: rows.length, found: popBefore.n, dir })));
-  return 0;
+  const decided = verdictObject(pooled, { records: rows.length, found: popBefore.n, dir });
+  if (argv.includes('--json')) console.log(JSON.stringify(decided));
+  return exitFor(decided.status);
 }
 
 if (!process.argv.includes('--selftest')) process.exit(await main(process.argv.slice(2)));

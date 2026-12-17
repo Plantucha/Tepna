@@ -99,6 +99,7 @@ import { createHash } from 'node:crypto';
 import { tmpdir } from 'node:os';
 import vm from 'node:vm';
 import { makeVerdict } from './verdict-emit.mjs';
+import { exitFor } from './verdict-exit.mjs';
 import { isCliEntry } from './argv-guard.mjs';
 import { writeRootOrDie } from './write-root.mjs';
 
@@ -914,6 +915,13 @@ function selftest() {
 
   console.log("\n  ⚠️ NO Se/PPV is reported here by design — synthetic input scored by the detector's own");
   console.log('     assumptions is a circular oracle. Only --dir over real annotated records yields a rate.');
+  /* A run needs real records, so both exits are read from this file's text. Shrike 2392. */
+  {
+    const own = readFileSync(fileURLToPath(import.meta.url), 'utf8');
+    ok('exit: the code comes from the verdict', /const exit = exitFor\(decided\.status, \{ couldNotLook: true \}\);/.test(own));
+    ok('exit: the --json run and the report run both leave with it', (own.match(/^ +return exit;$/gm) || []).length === 2);
+  }
+
   console.log('\n' + (fail ? '✕ ' + fail + ' failed, ' : '✓ ') + pass + ' assertions passed');
   return fail ? 1 : 0;
 }
@@ -1031,11 +1039,13 @@ function main(argv) {
     bands: { consistent: '>=99.0 both', shortfall: '95.0-99.0', defect: '<95.0' }
   };
 
+  const decided = verdictObject(summary, { dir });
+  const exit = exitFor(decided.status, { couldNotLook: true });
   if (json) {
     // ONE object on stdout: the verdict, with the tool's own summary and per-record rows riding in
     // `records`/`summary` beside it (a reader of the old shape finds them one level down)
-    console.log(JSON.stringify({ ...verdictObject(summary, { dir }), summary, records: rows }, null, 2));
-    return 0;
+    console.log(JSON.stringify({ ...decided, summary, records: rows }, null, 2));
+    return exit;
   }
   console.log('▸ ECGDex Pan–Tompkins vs annotated beats — ' + dir + '\n');
   console.log('  record   lead        ref     det      TP    FP    FN      Se%      PPV%   pin');
@@ -1067,7 +1077,7 @@ function main(argv) {
   console.log('  Verdict against the pre-stated bands: ' + summary.verdict);
   console.log('\n  ⚠️ P5 gates PUBLICATION of these numbers, not their measurement. Do not quote a pooled');
   console.log('     rate without the record count and beat count beside it.');
-  return 0;
+  return exit;
 }
 
 if (isCliEntry(import.meta.url)) process.exit(main(process.argv.slice(2)));

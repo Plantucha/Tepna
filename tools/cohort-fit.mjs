@@ -88,13 +88,15 @@
  * not owed here, and `tools/write-root-adoption.json` carries the row under `arms.judge.exempt`.
  */
 import { execFileSync, spawnSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 import { createContext, runInContext } from 'node:vm';
 import { isCliEntry } from './argv-guard.mjs';
 import { printVerdict } from './verdict-emit.mjs';
+import { exitFor } from './verdict-exit.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -444,6 +446,27 @@ function selftest() {
     A('verdict: …a null status is impossible (the sample landed on a real enum value)', ['PASS', 'SHORTFALL', 'FAIL'].includes(smp.status), smp.status);
   }
 
+  /* The exit is the verdict. Both output modes returned 0 over a FAIL. Shrike 2385. */
+  {
+    const D = mkdtempSync(join(tmpdir(), 'cohort-fit-exit-'));
+    try {
+      const go = (ahis, ...more) => {
+        const f = join(D, 'scored.json');
+        writeFileSync(f, JSON.stringify(ahis.map((scoredAHI) => ({ scoredAHI }))));
+        return spawnSync(process.execPath, [fileURLToPath(import.meta.url), '--real', f, '--n', '4000', ...more], { encoding: 'utf8' });
+      };
+      const far = Array.from({ length: 400 }, (_, i) => 300 + i);
+      const j = go(far, '--json');
+      A('exit: --json over a cohort the generator cannot reach is FAIL and exits 1', j.status === 1 && JSON.parse(j.stdout).status === 'FAIL', j.status + ' ' + j.stderr.slice(0, 200));
+      A('exit: …and so does the report mode', go(far).status === 1);
+      const same = fitCohort(loadCohortGen(ROOT), 4000, [{ scoredAHI: 1 }]).sAhi.filter((_, i) => i % 10 === 0);
+      const c = go(same, '--json');
+      A('exit: CONTROL · the generator against its own draw does not FAIL and exits 0', c.status === 0 && JSON.parse(c.stdout).status !== 'FAIL', c.status + ' ' + c.stdout.slice(0, 300));
+    } finally {
+      rmSync(D, { recursive: true, force: true });
+    }
+  }
+
   console.log('\n' + (bad ? '✕ ' + bad + ' failed, ' : '✓ ') + good + ' assertions passed');
   return bad ? 1 : 0;
 }
@@ -494,7 +517,7 @@ function main(argv) {
         1
       )
     );
-    return 0;
+    return exitFor(verdict.status);
   }
 
   const row = (label, v) => '    ' + label.padEnd(12) + [0.05, 0.25, 0.5, 0.75, 0.95].map((f) => quantile(v, f).toFixed(1).padStart(7)).join('');
@@ -525,7 +548,7 @@ function main(argv) {
   console.log('     to that; the size of the severity gap is not. Quote it with its definition.');
   console.log('');
   printVerdict(verdict, { prefix: '' });
-  return 0;
+  return exitFor(verdict.status);
 }
 
 /* ── entry point ══════════════════════════════════════════════════════════════════════════════
