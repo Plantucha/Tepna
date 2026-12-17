@@ -104,6 +104,10 @@ DERIVED: dict[str, tuple[str, ...]] = {
     # hat entry above states ("a ✓ must mean the tool can run, so the requirement names the file it reads")
     # reaching a different file. A night with the ring's CSV but no raw pleth is PAT-eligible and NOT this.
     "PAT fused": ("Polar_H10_*_ECG.txt", "Polar_VeritySense_*_PPG.txt", "Wellue_O2Ring-S_*_PPG.txt"),
+    # THE CLOCK PAGE READS THE PACKET LOGS AND NO SIGNAL (`clock-agreement-night.js`): one
+    # `*_PMDARRIVAL.csv` holds the host stamp and the device stamp of each packet. One log is enough to
+    # compare one device with the host. The page itself says that a pair needs two.
+    "Clocks": ("*_PMDARRIVAL.csv",),
 }
 COLUMNS = tuple(NODES) + tuple(DERIVED)
 # EVERY device's PACKET-ARRIVAL sidecar (writers.PmdArrivalLogWriter). Not an analyzer's ingest, so not a
@@ -784,6 +788,29 @@ def _expand_alt(
     return [], None
 
 
+# THE HOST'S OWN CLOCK LOG, one for the box and not one for a device (`Tepna_<stamp>_CLOCK.csv`). Its stamp
+# is the start of the DAEMON, so the band rule for a session file does not fit it: the log that covers the
+# evening can start in the morning. It is a field of its own for that reason, and no recording owns it.
+HOST_CLOCK = "Tepna_*_CLOCK.csv"
+
+
+def _host_clock_files(night_dir: str, scope: dict | None) -> list[str]:
+    """The host clock logs that can cover this night, in time order.
+
+    A log runs from its stamp to the next daemon start or to midnight. So the night needs each log that
+    starts in its band, and also the LAST one that starts before the band. The folder of the night is its
+    first one, so that log is of the same date. A folder that names no band gives each log it holds."""
+    dirs, band = _scope_parts(night_dir, scope)
+    every = sorted(
+        (t, p) for d in dirs for p in glob.glob(os.path.join(d, HOST_CLOCK)) if (t := session_epoch(p)) is not None
+    )
+    if band is None:
+        return [p for _t, p in every]
+    begin, end = band
+    before = [p for t, p in every if t < begin]
+    return before[-1:] + [p for t, p in every if begin <= t < end]
+
+
 def _recording_files(night_dir: str, pattern: str, scope: dict | None, stamps: frozenset[float] | None) -> list[str]:
     """The recording's files for one pattern — the scope's folders, admitted by band and by chain.
 
@@ -1051,6 +1078,7 @@ def night_entry(
     out["sidecars"] = sorted(
         os.path.relpath(f, root) for p in SIDECAR for f in _recording_files(night_dir, p, scope, stamps)
     )
+    out["host_clock"] = [os.path.relpath(f, root) for f in _host_clock_files(night_dir, scope)]
     # the RECORDINGS beside the folder view — see `recordings_of`. Additive: every key above is unchanged.
     out["recordings"], out["recordings_unassigned"] = recordings_of(out)
     return out

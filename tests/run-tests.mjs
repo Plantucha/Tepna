@@ -1011,6 +1011,7 @@ function readSources() {
        ratchet counted a 371-line runtime layer invisible and RED on origin/main. A `require` inside
        one group is not source visibility — this list is. */
     'fused-night-ui.js',
+    'clock-agreement-night.js',
     /* THE ONLY PYTHON IN THIS LIST, and it is here because one rule has three implementations in two
        languages. `allan.py classify`, `clock.js CK_ALLAN_NOISE` and `ppgdex-dsp.js ALLAN_NOISE` all
        name a power-law noise type from an ADEV slope, and NOTHING compared them — the same shape as

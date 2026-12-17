@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<!-- clock-agreement-night.html — Tepna · Copyright 2026 Michal Planicka · SPDX-License-Identifier: Apache-2.0
+     One night's clock agreement — the landing page for the monitor's "Clocks" click.
+     tools/build-analysis.mjs inlines the stylesheets and scripts. Edit this file and
+     clock-agreement-night.js, then run the bundler again. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>This night's clocks — did the devices agree?</title>
+<link rel="stylesheet" href="ans-design.css">
+<link rel="stylesheet" href="fused-night.css">
+<style>
+  .ca-head { display: flex; flex-wrap: wrap; gap: 8px 20px; align-items: baseline; padding: 18px 0 6px; }
+  .ca-head h1 { margin: 0; font-size: 22px; color: var(--fn-text); }
+  .ca-tag, .ca-status { font-size: 12.5px; color: var(--fn-text2); }
+  .ca-lede { color: var(--fn-text2); font-size: 13.5px; line-height: 1.5; max-width: 1000px; margin: 0 0 10px; }
+  .ca-drop { font-size: 13px; color: var(--fn-text3); margin: 0 0 12px; }
+  .ca-drop label { color: var(--blue); cursor: pointer; text-decoration: underline; }
+  .ca-drop input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+  .ca-drop input:focus-visible + span { outline: 2px solid var(--blue); outline-offset: 2px; }
+  .ca-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; }
+  .ca-k { font-size: 12.5px; color: var(--fn-text2); display: flex; align-items: center; gap: 6px; }
+  .ca-v { font-size: 26px; font-weight: 650; color: var(--fn-text); margin: 4px 0 2px; font-variant-numeric: tabular-nums; }
+  .ca-s { font-size: 12.5px; color: var(--fn-text3); line-height: 1.4; }
+  .ca-scroll { overflow-x: auto; }
+  .ca-table { border-collapse: collapse; width: 100%; font-size: 12.5px; color: var(--fn-text); font-variant-numeric: tabular-nums; }
+  .ca-table th, .ca-table td { text-align: left; padding: 5px 12px 5px 0; border-bottom: 1px solid var(--fn-line); vertical-align: top; }
+  .ca-table th { color: var(--fn-text2); font-weight: 600; white-space: nowrap; }
+  .ca-why { color: var(--fn-text2); }
+  .ca-note { font-size: 12.5px; color: var(--fn-text2); line-height: 1.45; margin: 8px 0; }
+  .ca-foot { font-size: 11.5px; color: var(--fn-text3); line-height: 1.5; margin: 18px 0 40px; max-width: 1000px; }
+</style>
+</head>
+<body class="fn-page">
+<noscript>
+  <div style="max-width:640px;margin:40px auto;padding:24px;line-height:1.55;color:#e6edf6">
+    <h1>This night's clocks</h1>
+    <p>This page needs JavaScript. It compares the device clocks of one night in your browser: no upload, no account.</p>
+  </div>
+</noscript>
+<div class="wrap">
+  <div class="ca-head">
+    <h1>Did the clocks agree?</h1>
+    <span class="ca-tag" id="nightTag">no night loaded</span>
+    <span class="ca-status" id="status" role="status"></span>
+  </div>
+  <p class="ca-lede">Each device keeps its own time, and every fused report joins them. This page compares each device clock with the capture host, packet by packet, and shows where one moved. It reads a <b>change</b> of the offset between two devices. It cannot read the offset itself, because each connection adds a link delay that this record does not separate.</p>
+  <p class="ca-drop">The monitor's <b>Clocks</b> click loads a night here. <label><input id="fileInput" type="file" multiple><span>Or choose files</span></label>: the night's <code>…_PMDARRIVAL.csv</code> and <code>Tepna_…_CLOCK.csv</code>.</p>
+  <div id="result" hidden>
+    <div class="ca-tiles" id="tiles"></div>
+    <div class="fn-grid">
+      <section class="fn-card fn-wide" id="cChart"><h4>Each clock against the host, through the night</h4><div class="ca-note" id="chartBadge"></div><div id="chart"></div></section>
+      <section class="fn-card" id="cSteps"><h4>Steps</h4><div id="steps"></div></section>
+      <section class="fn-card" id="cPairs"><h4>Device against device</h4><div id="pairs"></div></section>
+      <section class="fn-card fn-wide" id="cStreams"><h4>Each stream's clock</h4><div id="streams"></div></section>
+      <section class="fn-card fn-wide" id="cHost"><h4>The host's own clock</h4><div id="host"></div></section>
+    </div>
+  </div>
+  <p class="ca-foot">A rate in ppm is how fast the device clock runs against the host clock: 10 ppm is 0.9 s in a day. Personal self-quantification, not a medical device. Nothing leaves this computer. Apache-2.0</p>
+</div>
+<script src="entrance-guard.js"></script>
+<script src="clock.js"></script>
+<script src="metric-registry.js"></script>
+<script src="clock-agreement-night.js"></script>
+</body>
+</html>
