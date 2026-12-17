@@ -27,9 +27,9 @@
   "findings": 290,
   "rows": 292,
   "halves": 2,
-  "open": 17,
+  "open": 13,
   "fixed": 266,
-  "accepted-with-reason": 9
+  "accepted-with-reason": 13
  },
  "consumerCensus": {
   "_note": "A LOWER BOUND read out of the survey's own `consumer` prose. The state above is keyed to the PRODUCING line, so a consumer site that is not itself a finding carries no state and no ratchet.",
@@ -1360,7 +1360,8 @@
    "severity": "medium",
    "occurrence": 0,
    "surveyLine": 241,
-   "state": "open"
+   "state": "accepted-with-reason",
+   "reason": "The fallback disc STAYS, for the reason the ecgdex-registry.js:507 row gives (owner, 2026-08-16). Measured 2026-12-17 by Magpie: the In Range and Below Range shares, the sensor-bias tile and five diet tiles fell through. Each now resolves to a registry entry. A group in tests/dex-tests.js harvests the population on every run and reds on the next fallthrough."
   },
   {
    "key": "12e22286a466",
@@ -1429,7 +1430,8 @@
    "severity": "medium",
    "occurrence": 0,
    "surveyLine": 263,
-   "state": "open"
+   "state": "accepted-with-reason",
+   "reason": "The fallback disc STAYS, for the reason the ecgdex-registry.js:507 row gives (owner, 2026-08-16). Measured 2026-12-17 by Magpie: 19 columns of the metrics table fell through. Each now has a registry entry, and no label of the table or the cards falls through. A group in tests/dex-tests.js harvests the population on every run and reds on the next fallthrough."
   },
   {
    "key": "9810c730c6a2",
@@ -2203,7 +2205,8 @@
    "severity": "medium",
    "occurrence": 0,
    "surveyLine": 598,
-   "state": "open"
+   "state": "accepted-with-reason",
+   "reason": "The fallback disc STAYS, for the reason the ecgdex-registry.js:507 row gives (owner, 2026-08-16). Measured 2026-12-17 by Magpie: one label fell through, PPI fiducials. It now has a registry entry. A group in tests/dex-tests.js harvests the population on every run and reds on the next fallthrough."
   },
   {
    "key": "567efe2b7633",
@@ -2272,7 +2275,8 @@
    "severity": "medium",
    "occurrence": 0,
    "surveyLine": 304,
-   "state": "open"
+   "state": "accepted-with-reason",
+   "reason": "The fallback disc STAYS, for the reason the ecgdex-registry.js:507 row gives (owner, 2026-08-16). Measured 2026-12-17 by Magpie: no label fell through. A group in tests/dex-tests.js harvests the population on every run and reds on the next fallthrough."
   },
   {
    "key": "e48b693fb537",
