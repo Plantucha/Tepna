@@ -5873,3 +5873,64 @@ def test_PLANT_a_ring_stream_with_its_own_counter_asks_no_signal_witness(tmp_pat
     dev = loss_audit.audit_night(str(d), RING_DEV, journal=lambda *a: [])["devices"]["Ring"]
     assert dev["files"][0]["period_ns"] == 1_000_000_000 and dev["files"][0]["last_dev"] == 300_000_000_000
     assert len(dev["gaps"]) == 1 and "witness" not in dev["gaps"][0], dev["gaps"]
+
+
+# ── Shrike 850 F2: a seam counted as loss is counted as span ────────────────────────────────────────────
+def test_A_SEAM_BETWEEN_TWO_WORN_FILES_JOINS_THE_WORN_SPAN(tmp_path):
+    """Two worn files, 7 min and 5 min, with a 30 min seam between them. Before the fix the night lost
+    31 worn minutes (the seam plus a 1 min in-file hole) over a 12.0 min worn span: a fraction of 2.5833.
+    The seam now joins the span too, and the in-file hole stays only in the file's own extent:
+    31 / 42 = 0.7381, and the fraction can never pass 1."""
+    d = tmp_path / "captures" / "2026-09-23"
+    d.mkdir(parents=True)
+    # the first file holds a 60 s IN-FILE hole: inside the file's extent, so it must not join the seams
+    f0 = d / "Polar_VeritySense_0C30_20260923230000_PPG.txt"
+    _ppg(str(f0), 300, 20, lambda t: 37.0)
+    _ppg(str(tmp_path / "tail.txt"), 60, 20, lambda t: 37.0, t0=W0 + dt.timedelta(seconds=360))
+    with open(f0, "a", encoding="utf-8") as fh:
+        fh.writelines((tmp_path / "tail.txt").read_text(encoding="utf-8").splitlines(keepends=True)[1:])
+    _ppi(str(d / "Polar_VeritySense_0C30_20260923230000_PPI.txt"), [60] * 300)
+    t1 = W0 + dt.timedelta(seconds=420 + 1800)
+    _ppg(str(d / "Polar_VeritySense_0C30_20260923233500_PPG.txt"), 300, 20, lambda t: 37.0, t0=t1)
+    _ppi(str(d / "Polar_VeritySense_0C30_20260923233500_PPI.txt"), [60] * 300, t0=t1)
+    a = loss_audit.audit_night(str(d), [{"name": "Sense", "model": "VeritySense"}], journal=lambda *x: [])
+    v = a["devices"]["Sense"]
+    assert v["boundary_gaps"] == 1 and v["worn_evidence"], v
+    assert v["worn_lost_min"] == 31.0 and v["worn_seam_min"] == 30.0, v
+    assert v["worn_span_min"] == 42.0, "the 12.0 min of files plus the 30.0 min seam"
+    r = loss_audit.night_verdict(a, night_dir=str(d))["result"]
+    assert r["worn_but_not_recorded_fraction"] == 0.7381, r
+    assert r["worn_but_not_recorded_fraction"] <= 1.0
+
+
+def test_inside_worn_s_clips_each_gap_to_the_worn_window():
+    """One gap per case, so each arm of the clip is seen alone. No window keeps the whole gap; a worn end
+    trims the tail, a worn start trims the head, and a worn end BEFORE the worn start adds 0, not -1 h."""
+    at = dt.datetime(2026, 9, 23, 23, 0, 0)
+    h = dt.timedelta(hours=1)
+    g = [(at, 3 * 3600.0)]
+    assert loss_audit.inside_worn_s(g, None, None) == 3 * 3600.0
+    assert loss_audit.inside_worn_s(g, None, at + h) == 3600.0
+    assert loss_audit.inside_worn_s(g, at + 2 * h, None) == 3600.0
+    assert loss_audit.inside_worn_s(g, at + h, at + 2 * h) == 3600.0
+    assert loss_audit.inside_worn_s(g, at + 2 * h, at + h) == 0.0
+    assert loss_audit.inside_worn_s(g + [(at + 4 * h, 60.0)], None, None) == 3 * 3600.0 + 60.0
+    assert loss_audit.inside_worn_s([], None, None) == 0
+
+
+def test_an_UNWITNESSED_ring_seam_joins_neither_the_loss_nor_the_span(tmp_path):
+    """No `OXYFRAME.txt`, so the 10 min seam between two ring files is unwitnessed. `lost` leaves it out,
+    so the worn span must leave it out too, or the denominator grows by a seam the numerator never held."""
+    d = tmp_path / "captures" / "2026-09-22"
+    d.mkdir(parents=True)
+    start = dt.datetime(2026, 9, 22, 22, 39, 24)
+    for k, off in enumerate((0, 900)):
+        t0 = start + dt.timedelta(seconds=off)
+        with open(d / f"Wellue_O2Ring-S_S8AW2100_{t0:%Y%m%d%H%M%S}_SPO2.csv", "w") as fh:
+            fh.write("Time,Oxygen Level,Pulse Rate,Motion\n")
+            for sec in range(300):
+                fh.write((t0 + dt.timedelta(seconds=sec)).strftime("%H:%M:%S %d/%m/%Y") + ",97,58,0\n")
+    dev = loss_audit.audit_night(str(d), RING_DEV, journal=lambda *a: [])["devices"]["Ring"]
+    assert dev["boundary_gaps"] == 1 and [g["witness"] for g in dev["gaps"]] == ["unwitnessed"], dev["gaps"]
+    assert dev["unwitnessed_min"] == 10.0 and dev["lost_min"] == 0.0, dev
+    assert dev["worn_seam_min"] == 0.0, dev
