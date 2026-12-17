@@ -398,6 +398,8 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
   // diverging from the twins the Unifier/OverDex routed path already calls. ONE parser now, no fork.
   function loadDeviceRR(file) {
     const fr = new FileReader();
+    // ∅ MSX-27 (Shrike 2585 A2) — a device file the browser will not read names itself
+    fr.onerror = () => showErr('Could not read ' + file.name + (fr.error && fr.error.message ? ': ' + fr.error.message : '') + '.');
     fr.onload = (e) => {
       const out = DSP.parseDeviceRR(e.target.result);
       if (!out.length) {
@@ -415,6 +417,8 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
   }
   function loadDeviceHR(file) {
     const fr = new FileReader();
+    // ∅ MSX-27 (Shrike 2585 A2) — a device file the browser will not read names itself
+    fr.onerror = () => showErr('Could not read ' + file.name + (fr.error && fr.error.message ? ': ' + fr.error.message : '') + '.');
     fr.onload = (e) => {
       const out = DSP.parseDeviceHR(e.target.result); // stampless rows keep tsMs:null — never a fabricated now()
       if (!out.length) {
@@ -433,6 +437,8 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
   // `runsFile` is the ACC's `_ACCRUNS.txt` when the pick carried one (§3.2); absent, the parse is unchanged.
   function loadDeviceACC(file, runsFile) {
     const fr = new FileReader();
+    // ∅ MSX-27 (Shrike 2585 A2) — a device file the browser will not read names itself
+    fr.onerror = () => showErr('Could not read ' + file.name + (fr.error && fr.error.message ? ': ' + fr.error.message : '') + '.');
     const readRuns = runsFile
       ? new Promise((res) => {
           const rr = new FileReader();

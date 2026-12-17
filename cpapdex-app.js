@@ -473,6 +473,12 @@ import { CpapRender } from './cpapdex-render.js';
       return;
     }
     var rd = new FileReader();
+    /* ∅ MSX-27 (Shrike 2585 A1) — a live file the browser will not read says so. Without this arm the
+       panel kept its last content and the user saw no reason. */
+    rd.onerror = function () {
+      chost.innerHTML =
+        '<div class="card"><div class="card-h">Live vs SD comparator</div><div class="qc-note" style="color:var(--red)">could not read the live file — the browser refused the read.</div></div>';
+    };
     rd.onload = function () {
       var live;
       try {
@@ -686,6 +692,7 @@ import { CpapRender } from './cpapdex-render.js';
   function loadDemo() {
     setStatus('Loading demo night…', 'busy');
     var entries = [],
+      failed = [],
       pending = DEMO_FILES.length;
     DEMO_FILES.forEach(function (name) {
       fetch('uploads/' + name)
@@ -696,7 +703,10 @@ import { CpapRender } from './cpapdex-render.js';
         .then(function (buf) {
           entries.push({ name: name, buf: buf });
         })
-        .catch(function () {})
+        .catch(function (err) {
+          // ∅ MSX-24 (Shrike 2466 A4) — a demo file that did not load is named, never dropped in silence
+          failed.push(name + ' (' + (err && err.message ? err.message : String(err)) + ')');
+        })
         .then(function () {
           if (--pending === 0) {
             if (!entries.length) {
@@ -722,20 +732,45 @@ import { CpapRender } from './cpapdex-render.js';
                   } catch (_) {}
                 }
               });
-            var simulated = 0;
+            var simulated = 0,
+              aligned = 0;
             entries.forEach(function (e) {
               if (/_SA2\.edf$/i.test(e.name)) {
                 try {
-                  e.buf = simulateOximetrySA2(e.buf, eventTimesMs);
-                  simulated++;
+                  var info = {};
+                  e.buf = simulateOximetrySA2(e.buf, eventTimesMs, info);
+                  // a buffer with no SpO2 channel comes back untouched, and the status must not claim it
+                  if (info.dips) simulated++;
+                  if (info.dips === 'scored-events') aligned++;
                 } catch (_) {}
               }
             });
             handleEntries(entries);
-            if (simulated) setStatus('Loaded demo night · SpO₂ oximeter simulated on the SA2 lane (desats aligned to scored events)');
+            // a decode failure keeps its own message; the demo note never paints over it
+            var st = $('status');
+            if (st && /\berror\b/.test(st.className || '')) return;
+            var note = demoStatus(simulated, aligned, failed, DEMO_FILES.length);
+            if (note) setStatus(note);
           }
         });
     });
+  }
+
+  /* ∅ MSX-24 (Shrike 2466 A2, A4) — the demo status says what the demo did. The desats follow the
+   night's scored events only when the simulator found such events in the session. Otherwise it
+   places one dip each 20 minutes, and the status names that fallback. A demo file that did not
+   load is named with its reason. Returns null when there is nothing to add to the decode status. */
+  function demoStatus(simulated, aligned, failed, total) {
+    var parts = [];
+    if (simulated) {
+      var how;
+      if (aligned === simulated) how = 'desats aligned to scored events';
+      else if (!aligned) how = 'no scored event in the session, so one desat each 20 min';
+      else how = 'desats aligned to scored events in ' + aligned + ' of ' + simulated + ' sessions, one each 20 min in the rest';
+      parts.push('SpO₂ oximeter simulated on the SA2 lane (' + how + ')');
+    }
+    if (failed && failed.length) parts.push(failed.length + ' of ' + total + ' demo files did not load: ' + failed.join(', '));
+    return parts.length ? 'Loaded demo night · ' + parts.join(' · ') : null;
   }
 
   /* Demo-only oximeter simulation. Rewrites ONLY the SpO2 + Pulse sample bytes of a
@@ -743,7 +778,10 @@ import { CpapRender } from './cpapdex-render.js';
    physiologic desaturation dips + an in-band pulse), so the SA2 oximetry lane has a
    signal to score. Header/timing/other signals/annotations are left byte-identical,
    guaranteeing the synthetic SA2 still pairs to its session. Returns a NEW ArrayBuffer. */
-  function simulateOximetrySA2(srcBuf, eventTimesMs) {
+  // `info` (optional, last): the simulator writes `info.dips` = 'scored-events' | 'fixed-20min'.
+  // It stays null when the buffer comes back untouched (no signal count, or no SpO2 channel).
+  function simulateOximetrySA2(srcBuf, eventTimesMs, info) {
+    if (info) info.dips = null;
     var out = srcBuf.slice(0);
     var u8 = new Uint8Array(out),
       dv = new DataView(out);
@@ -823,6 +861,7 @@ import { CpapRender } from './cpapdex-render.js';
       });
     }
     // fallback (no annotations available): a sparse, mostly-controlled pattern (~3/hr)
+    if (info) info.dips = onsets.length ? 'scored-events' : 'fixed-20min';
     if (!onsets.length) {
       for (var k = 900; k < spanSec; k += 1200) onsets.push(k);
     }
