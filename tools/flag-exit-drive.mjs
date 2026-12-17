@@ -218,6 +218,19 @@ export const RECIPES = [
     entersWhy: 'the branch tests for the ABSENCE of the flag, so a plain run enters it'
   },
   {
+    tool: 'tools/cgm-variability-check.mjs',
+    why: 'the risk is the vm realm that carries clock.js, built only after the export is found',
+    plant: (d) => {
+      const rows = ['time,glucose'];
+      for (let i = 0; i < 192; i++) rows.push(`${new Date(Date.UTC(2026, 4, 1) + i * 900000).toISOString().slice(0, 16)}+00:00,${70 + ((i * 7) % 60)}`);
+      return { csv: plantFile(d, 'planted-cgm.csv', `${rows.join('\n')}\n`) };
+    },
+    argv: (_d, p) => ['--csv', p.csv],
+    code: 0,
+    marker: 'level vs variance, by daypart',
+    enters: null
+  },
+  {
     tool: 'tools/witness-baseline.mjs',
     why: 'the risk is the probe loop over the state files; the whole set is 1939 probes at 73 ms each, measured 2026-10-30, so only a declared budget finishes inside the child cap',
     plant: (d) => ({ dir: plantSweepState(d, 'sweeps') }),
