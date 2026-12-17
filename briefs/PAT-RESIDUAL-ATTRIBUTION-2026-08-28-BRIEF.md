@@ -78,7 +78,7 @@ This brief's original claim counted **filename serials**, and two serials are no
 **Refuted four independent ways:**
 
 1. **One address.** The nights show two Verity filename-serials, `0C301E3F` and `AC0C301E`, but the
-   night's link log carries exactly **one** Verity address — `24:AC:AC:0C:30:1E` — and *both*
+   night's link log carries exactly **one** Verity address — `AA:BB:CC:DD:E0:15` — and *both*
    filename forms derive from it: `AC0C301E` is MAC bytes 3–6, `0C301E3F` is the MAC tail plus a
    suffix, the same scheme that yields the H10's `02849638` from `…02:84:96`.
 2. **The sessions never overlap.** One physical unit cannot stream two sessions at once, so overlap

@@ -49,10 +49,10 @@ read as distress, which is the shape this suite keeps catching.
 
 | arm | device | nights | recon/h median | recon/h max | down% median | down% max |
 |---|---|---|---|---|---|---|
-| Sena `…CC:53:02` | Polar H10 | 5 | 0.46 | 1.36 | 35.0 | 68.1 |
+| Sena `…DD:E0:24` | Polar H10 | 5 | 0.46 | 1.36 | 35.0 | 68.1 |
 | Sena | Polar Verity | 5 | 0.38 | 4.67 | 5.3 | 9.9 |
 | Sena | **O2Ring** | 5 | **0.23** | **13.72** | 16.2 | 46.0 |
-| UB500 `…29:9D:1D` | Polar H10 | 25 | 0.08 | 1.79 | 58.8 | 78.1 |
+| UB500 `…DD:E0:1F` | Polar H10 | 25 | 0.08 | 1.79 | 58.8 | 78.1 |
 | UB500 | Polar Verity | 25 | 0.25 | 10.84 | 1.2 | 59.3 |
 | UB500 | O2Ring | 25 | 0.13 | 0.33 | 78.3 | 78.3 |
 

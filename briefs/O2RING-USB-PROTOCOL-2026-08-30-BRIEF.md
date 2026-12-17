@@ -24,7 +24,7 @@
 |---|---|
 | Model | Wellue **O2Ring-S** (Viatom/Lepu "OxyII" family; MCU nRF52840, AFE TI AFE4403) |
 | USB | **VID `0x1915` / PID `0xF33C`** — one HID interface, vendor usage page `0xFF00` |
-| BLE | addr `D1:98:62:7C:92:B3`; advertised name-id `S8AW2100` (used in filenames) |
+| BLE | addr `AA:BB:CC:DD:E0:10`; advertised name-id `S8AW2100` (used in filenames) |
 | Serial / fw | wire serial `2592302100`, firmware id `2D010002` (ASCII, in the GET_INFO reply) |
 | Vendor app | **O2 Insight Pro** V1.8.14 (Qt5/C++; uses `hidapi.dll` for the O2Ring-S) |
 

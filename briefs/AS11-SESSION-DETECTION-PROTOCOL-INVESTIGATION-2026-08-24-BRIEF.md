@@ -42,7 +42,7 @@ absence. The real data model uses `FGState`.**
 **Live confirmation (read-only, idle):** `Get(["FGState"]) → "Standby"` — the flow-generator
 operating-state enum EXISTS (expect "Therapy" active). `GetVersion` RPC map advertises 20 methods incl.
 **`SubscribeEvent 1.0`**, `Get`, `StartStream`, `StartSpool`/`PullSpoolFragments` (fw SW04600.17.8.6.0,
-DataModel v2.17.1, serial 23221590541, AirSense 11 AutoSet). Also idle-confirmed: `DeviceControl`
+DataModel v2.17.1, serial 20000000001, AirSense 11 AutoSet). Also idle-confirmed: `DeviceControl`
 (test-drive subtree), **`MachineMetrics.LastTherapyUseDateTime`** (a session-END marker) +
 TherapyRunMeter/MotorRunMeter, `ActiveTherapyProfile` "AutoSet", `ActiveProfiles`
 (SmartStartStop/MaskSense enabled), `ConfigurationProfiles.DataDeliveryControlV2`

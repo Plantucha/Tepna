@@ -163700,8 +163700,8 @@
       // THE DEFECT, verbatim from the real corpus (Tepna_20260802000008_LINK.csv, 2026-08-02).
       var linkHead =
         'Phone timestamp;device;connected;rssi_dbm;battery_pct;frames_dropped;frames_duplicated;link_epoch;address\n' +
-        '2026-08-02T00:00:08.137;Wellue O2Ring-S;1;-76;99;;;1;D1:98:62:7C:92:B3\n' +
-        '2026-08-02T00:00:08.137;COOSPO 808S 0022265;0;;;;;;F7:33:8E:CF:E6:BE\n';
+        '2026-08-02T00:00:08.137;Wellue O2Ring-S;1;-76;99;;;1;AA:BB:CC:DD:E0:10\n' +
+        '2026-08-02T00:00:08.137;COOSPO 808S 0022265;0;;;;;;AA:BB:CC:DD:E0:4C\n';
       var linkRoute = SA.route({ name: 'Tepna_20260802000008_LINK.csv' }, linkHead);
       T.ok(
         'a BLE link log naming a Coospo peer in a DATA ROW is not an RR recording',

@@ -122,7 +122,7 @@ would add nothing: the box already clears both bars (source-stratum ≤ 1, skew 
    breaks — which is precisely the case it exists for. Under-exercise in production is not a defect here;
    it is why #1089 proves the crystal's invariance synthetically rather than waiting on field conditions.
 
-The identity of 192.168.0.123 itself is unrecorded (no rDNS; MAC `86:20:f6:d6:c4:1d`, locally-administered).
+The identity of <box address> itself is unrecorded (no rDNS; MAC `aa:bb:cc:dd:e0:97`, locally-administered).
 Worth naming in `vigil-box-clock-facts` so the next reader does not repeat the misreading above.
 
 > **DONE 2026-08-15.** The note has been disambiguated at the source: its one-line description said

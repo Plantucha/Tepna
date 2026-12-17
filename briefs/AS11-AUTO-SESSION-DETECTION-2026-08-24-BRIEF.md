@@ -20,7 +20,7 @@ The owner's full 27-section program spec is preserved verbatim in the appendix b
 Attended session with the owner operating the AirSense 11 through its states while the box captured
 passively (advertisements) and via short read-only connections (status Gets). Captures on the box in
 `/srv/tepna/probe/as11_matrix/` (idle baseline, continuous adv scan, treating + idle status reads).
-Device MAC `04:CD:15:3A:0B:BD`, name "ResMed 590541". Daemon owns hci0; capture used the free hci1.
+Device MAC `AA:BB:CC:DD:E0:29`, name "ResMed 590541". Daemon owns hci0; capture used the free hci1.
 
 ### §3 Advertisements — NO therapy-state signal · **architecture A (advertisement-only, §13) RULED OUT**
 The beacon is **state-invariant**. Across idle AND blower-running, 275+ adverts carried an **identical**
@@ -80,7 +80,7 @@ withdrawn: the data exists and does not answer this question.
    (therapy ended and held for 3883s)` at 06:30). Across that window the detector logged **109 rows, of
    which 107 read `fg_state=Standby` with `mask_pressure=0.1`** and 2 read Therapy — both in the first
    minute. It also **slowed 7×**: 109 samples over 7.5 h is one per ~248 s against its 34.8 s median.
-   Same device both sides (`AC:A7:F1:29:9D:1D` in the shadow banner and in the CPAP spool arm).
+   Same device both sides (`AA:BB:CC:DD:E0:1F` in the shadow banner and in the CPAP spool arm).
    Fleet-wide the pattern holds — active rows per day collapse from 64 · 409 · 334 (08-26→28) to
    **0 · 3 · 3 · 1 · 2 · 0** (08-29→09-03) while the file keeps logging 1200–1800 rows/day.
 

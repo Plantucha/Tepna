@@ -1,5 +1,5 @@
 <!-- Copyright 2026 Michal Planicka · SPDX-License-Identifier: Apache-2.0 -->
-**Status:** REFERENCE (living — PMD control-point surface, measured on hardware) · **Created:** 2026-08-02 · **Device:** Polar Verity Sense `0C301E3F` (`24:AC:AC:0C:30:1E`) · **Tool:** `capture-host/probe_pmd_surface.py` · **Companion:** `POLAR-ONBOARD-BACKUP-2026-08-01-BRIEF.md` (§4a — the offline-recording bit)
+**Status:** REFERENCE (living — PMD control-point surface, measured on hardware) · **Created:** 2026-08-02 · **Device:** Polar Verity Sense `0C301E3F` (`AA:BB:CC:DD:E0:15`) · **Tool:** `capture-host/probe_pmd_surface.py` · **Companion:** `POLAR-ONBOARD-BACKUP-2026-08-01-BRIEF.md` (§4a — the offline-recording bit)
 
 # The Polar PMD command surface, as this device actually answers it
 
@@ -386,9 +386,9 @@ streams. If they ever need names, they need a *separate* table.
 # a Polar grants ONE link — take it off the daemon first (deadman-timed, comes back by itself)
 sudo -n /usr/local/lib/tepna/tepna-restart.sh stop 20
 
-python probe_pmd_surface.py --address 24:AC:AC:0C:30:1E --json surface.json
-python probe_pmd_surface.py --address 24:AC:AC:0C:30:1E --include-flag-bits --json surface.json
-python probe_pmd_surface.py --address 24:AC:AC:0C:30:1E --clock-only --json clock.json   # WRITES the clock, restores it
+python probe_pmd_surface.py --address AA:BB:CC:DD:E0:15 --json surface.json
+python probe_pmd_surface.py --address AA:BB:CC:DD:E0:15 --include-flag-bits --json surface.json
+python probe_pmd_surface.py --address AA:BB:CC:DD:E0:15 --clock-only --json clock.json   # WRITES the clock, restores it
 
 sudo -n /usr/local/lib/tepna/tepna-restart.sh restart
 ```

@@ -348,7 +348,7 @@ rather than assume."* Established, from the box's own journal, which still reach
 ```
 19:42:06  WARNING watchdog: wedge sign 1/2 — pinned adapter DOWN/not-found; Wellue O2Ring-S: InProgress; Polar H10 02849638: InProgress
 19:43:06  WARNING watchdog: wedge sign 2/2 — pinned adapter DOWN/not-found; …
-19:43:06  WARNING watchdog: power-cycling adapter 99:67:24:2E:CD:98 (attempt 1/3)
+19:43:06  WARNING watchdog: power-cycling adapter AA:BB:CC:DD:E0:2E (attempt 1/3)
 19:43:15  INFO    watchdog: recovery: hciconfig hci0 reset exited 1
 19:44:17  WARNING watchdog: wedge sign 1/2 — pinned adapter DOWN/not-found; Polar H10 02849638: InProgress
 ```

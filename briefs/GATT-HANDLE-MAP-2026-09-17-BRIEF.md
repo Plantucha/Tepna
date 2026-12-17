@@ -140,7 +140,7 @@ Each is cheap, and each could change the shape of the unit. `trace-to-the-consum
 owner-sanctioned `tepna-update.timer` had already pulled and restarted at 04:21:02, and three shas
 agree — `/api/version` = `HEAD` = `origin/main` = `d5a9adaf`, with a fresh unit `ActiveEnterTimestamp`.
 
-**AS11 `04:CD:15:3A:0B:BD` — 14 characteristics, db_hash `4bcd397d247ef57c824749823578b2b7`**, 9 SIG +
+**AS11 `AA:BB:CC:DD:E0:29` — 14 characteristics, db_hash `4bcd397d247ef57c824749823578b2b7`**, 9 SIG +
 5 vendor, `0x0005` = `2B2A` DATABASE HASH. So the oracle's staleness signal **can** cover this rail.
 Cross-checked twice: the 2026-09-08 btmon put the notify CCCD at `0x0023` (consistent with the value at
 `0x0021`), and `ZEPHYR-INSTRUMENT`'s *"5 services / 14 characteristics"* from the unbonded open matches

@@ -245,12 +245,12 @@ posture-only null control, and **invariance of the peak to the search range**.
       2-minute window. A longer or gap-wider pattern would widen the margin; the stay-put + injection +
       convergence evidence is what "evaluated" requires, and the margin caveat travels with the number.
 - [x] **SATISFIED ALREADY — MEASURED 2026-08-18. Both halves, and target 7's confound does not exist.**
-      **Written:** every `Tepna_*_LINK.csv` opens with `# adapter=AC:A7:F1:29:9D:1D hci=hci0` — the adapter
+      **Written:** every `Tepna_*_LINK.csv` opens with `# adapter=AA:BB:CC:DD:E0:1F hci=hci0` — the adapter
       **MAC**, not merely the `hci` index. That is the right identity to record, because hci indices
       re-enumerate (the reason `adapter_hci()` exists at all), so an index-only record would silently
       re-label the same radio.
       **Held fixed:** across every capture in the corpus, **257 sessions on `AC:A7:…:9D:1D` (hci0)** and
-      **1 on `C6:CF:3C:4E:75:F0` (hci2)**. No night contains two adapters.
+      **1 on `AA:BB:CC:DD:E0:42` (hci2)**. No night contains two adapters.
       ⚠ **And the single outlier does not create the confound either** — `2026-07-26 14:56:03`, 16 rows,
       carries **all four devices** (COOSPO · H10 · Verity · O2Ring) on that one adapter. So adapter is a
       **between-session constant, never a within-session variable**, and target 7's *"sensor-specific noise
