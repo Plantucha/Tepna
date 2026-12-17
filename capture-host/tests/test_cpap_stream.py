@@ -762,6 +762,34 @@ def test_controller_with_coexistence_gate_DISABLED_starts_beside_an_on_body_sens
     )
 
 
+def test_the_start_line_names_every_worn_sensor_with_a_plain_separator(caplog):
+    """One worn sensor never reaches the separator, so two are worn here."""
+
+    def two_worn():
+        return {"Polar H10": _dev(worn=True), "O2Ring": _dev(worn=True)}
+
+    async def go():
+        connect, _events = _connector()
+        c = CS.LiveStreamController(_ControllerBus(), connect, _creds, two_worn, pump=_idle_pump)
+        assert (await c.op("start"))["ok"] is True
+        await c.op("stop")
+
+    with caplog.at_level(logging.WARNING, logger="tepna.cpap"):
+        _run(go())
+    lines = [r.getMessage() for r in caplog.records if "coexistence gate DISABLED" in r.message]
+    assert len(lines) == 1 and "O2Ring, Polar H10" in lines[0] and "XX" not in lines[0]
+
+
+def test_a_controller_that_never_started_holds_no_handle_and_no_path():
+    """Nothing ran, so the controller is idle, owns no stop event and no link, and names no file.
+
+    The stop path hands these two handles to a waiter, and the retention sweep reads the path list."""
+    c = CS.LiveStreamController(_ControllerBus(), None, _creds, _idle_devices, pump=_idle_pump)
+    assert c._starting is False and c._busy() is False
+    assert c._stop is None and c._disconnect is None
+    assert c.last_sink_paths == []
+
+
 def test_controller_with_coexistence_gate_ENABLED_starts_normally_when_nothing_on_body(caplog):
     """Enabled gate + nothing on-body: starts normally, and does NOT emit the disabled-log line (that log
     belongs only to the disabled path). Covers the enabled-and-permitted branch."""
@@ -2349,6 +2377,43 @@ async def _idle_pump_sinks(bus, write, recv_frame, pk, cid, *, channels=None, sh
     while should_stop is None or not should_stop.is_set():
         await asyncio.sleep(0.005)
     return 0
+
+
+def test_ended_on_flow_tells_the_flow_hold_from_every_other_end():
+    """Auto-start restarts a stream that the flow hold did not end, so this answer must be per session.
+
+    The second session is the trap: a flag kept from the first one would call its link drop a normal end."""
+
+    async def go():
+        seen, quiet = [], [True, False]
+
+        async def pump(bus, write, recv_frame, pk, cid, *, channels=None, extra_sinks=None, should_stop=None):
+            if quiet.pop(0):
+                extra_sinks[-1].fired = True
+            return 0
+
+        c = CS.LiveStreamController(
+            _ControllerBus(),
+            _connector()[0],
+            _creds,
+            _idle_devices,
+            pump=pump,
+            therapy_end_factory=lambda stop: CS.TherapyEndSink(stop),
+        )
+        seen.append(c.ended_on_flow)
+        for _ in range(2):
+            await c.op("start")
+            await asyncio.sleep(0.01)
+            assert not c._running()
+            seen.append(c.ended_on_flow)
+        c._therapy_end_factory = None
+        c._pump = _idle_pump_sinks
+        await c.op("start")
+        seen.append(c.ended_on_flow)
+        await c.op("stop")
+        return seen
+
+    assert _run(go()) == [None, True, False, None], "before a session · flow hold · drop · no sink armed"
 
 
 # ── last_sink_paths against the REAL sinks (the seam every prior test stubbed) ───────────────────────

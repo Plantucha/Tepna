@@ -604,6 +604,33 @@ def note_start_failed(
     return StartWatch(watch.began_at_ms, watch.fired_for, watch.manual_stop_for, n, nxt)
 
 
+def dropped_mid_therapy(watch: StartWatch, ended_on_flow) -> bool:
+    """Did a RETAINED stream end because its link dropped, with therapy still running? Pure.
+
+    `ended_on_flow` is what the therapy-end sink saw: True when its flow hold ended the stream, False
+    when the sink was armed and did not end it, None when no sink was armed. Only False is a drop. An
+    ordinary night also ends while the detector still says Therapy (measured 2026-08-29: five minutes
+    early), so the detector cannot tell the two apart. None is an absent witness, and it claims nothing.
+
+    A session that the detector already closed, or that the operator stopped, was not dropped."""
+    if watch.began_at_ms is None or watch.manual_stop_for == watch.began_at_ms:
+        return False
+    return ended_on_flow is False
+
+
+def note_dropped(watch: StartWatch, now_ms, *, backoff_s: float = AUTOSTART_BACKOFF_S) -> StartWatch:
+    """A real stream dropped mid-therapy: make THIS session eligible again. Pure.
+
+    On 2026-12-13 a stream dropped after 1480 s. `fired_for` still named the session, so nothing
+    started it again and the live record lost about 5 h 25 min of therapy.
+
+    The backoff is longer than one detector poll (~34 s), so a Standby reading can end the session
+    before the retry. The attempt count goes back to 0: the link did come up and carried real data, and
+    a budget that counted drops would give up part-way through a night. Churn stays bounded, because
+    only a stream that outlived the retention window reaches here."""
+    return StartWatch(watch.began_at_ms, None, watch.manual_stop_for, 0, float(now_ms) + float(backoff_s) * 1000.0)
+
+
 def note_manual_stop(watch: StartWatch) -> StartWatch:
     """The operator stopped the stream by hand. Pure.
 
