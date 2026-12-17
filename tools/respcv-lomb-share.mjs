@@ -50,6 +50,10 @@
  * one. A measured run now refuses with exit 2.
  * `--selftest` judges no tree, and `--child` runs inside the parent that this tool spawned, so both
  * keep their reach.
+ *
+ * WRITE-ROOT READING (brief WRITE-ROOT-ADOPTION-2026-11-03 §3, `pending` row 2026-12-17). The
+ * judge refusal stands before the one write of a measured run, so `--write` lands in the checkout of
+ * the run. The other writes sit in the selftest, in a `mkdtemp` directory.
  * ═══════════════════════════════════════════════════════════════════════════════════════════ */
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';

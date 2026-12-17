@@ -36,6 +36,9 @@
  * called the wrong tree yours. From a separate clone it scanned the refs of the wrong repository. The
  * scan now refuses with exit 2, and `--write` puts its file in the same tree. `--selftest` reads no
  * repository, so it keeps its reach.
+ *
+ * WRITE-ROOT READING (brief WRITE-ROOT-ADOPTION-2026-11-03 §3, `pending` row 2026-12-17). The
+ * judge refusal stands before the one write, so `--write` lands in the checkout of the run.
  * ═══════════════════════════════════════════════════════════════════════════════════════════ */
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';

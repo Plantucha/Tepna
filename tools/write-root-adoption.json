@@ -50,6 +50,21 @@
      "wrapper": "writeRootOrDie",
      "reading": "`--out` writes a tracked published-number record, analysis/published-numbers/effort-typing-census-<day>.json, and the paper markers of this very work unit resolve against it. A run from another worktree would bind the paper in THIS tree to a record it does not carry. Its corpus inputs stay outside every checkout and the record names neither of them."
     },
+    "tools/gen-comparator-twin.mjs": {
+     "since": "2026-12-17",
+     "wrapper": "writeRootOrDie",
+     "reading": "the run writes two tracked twin fixtures in uploads/, which a wrong checkout loses"
+    },
+    "tools/gen-ecg-night-pair.mjs": {
+     "since": "2026-12-17",
+     "wrapper": "writeRootOrDie",
+     "reading": "the run writes the tracked fixture uploads/synthetic_ecg_night.node-export.json, and --check compares it with the modules of the same tree"
+    },
+    "tools/gen-maskoff-twin.mjs": {
+     "since": "2026-12-17",
+     "wrapper": "writeRootOrDie",
+     "reading": "the run writes two tracked twin fixtures in uploads/, which a wrong checkout loses"
+    },
     "tools/lomb-share-profile.mjs": {
      "since": "2026-12-09",
      "wrapper": "writeRootOrDie",
@@ -104,6 +119,11 @@
      "since": "2026-11-15",
      "wrapper": "writeRootOrDie",
      "reading": "`--write` puts the shared repo map in the git common dir of ONE checkout and `doc-search` never rebuilds it, so a run by absolute path from another checkout left the caller’s own tree answering from a stale map at exit 0; the guard sits on the `--write` branch alone, and `writeMap` keeps its injected `root` so the selftest still writes under `mkdtemp`"
+    },
+    "tools/resp-acc-headless.mjs": {
+     "since": "2026-12-17",
+     "wrapper": "writeRootOrDie",
+     "reading": "a run with --figures writes two tracked records in analysis/published-numbers; a run without it writes nothing and keeps its own reach"
     },
     "tools/sigma-night-bootstrap.mjs": {
      "since": "2026-12-05",
@@ -165,6 +185,7 @@
     "tools/board-note.mjs",
     "tools/ci-tree-reuse.mjs",
     "tools/compute-feeder.mjs",
+    "tools/cpap-corpus.mjs",
     "tools/cvhr-edge-widen.mjs",
     "tools/doc-search.mjs",
     "tools/estate-drift.mjs",
@@ -172,12 +193,16 @@
     "tools/geometry-scan.mjs",
     "tools/killcheck.mjs",
     "tools/known-clock-recovery.mjs",
+    "tools/make-synthetic-eeg-edf.mjs",
+    "tools/make-synthetic-raw-frames.mjs",
+    "tools/measurement-emitter-perf-oxydex.mjs",
     "tools/mutate-ledger-merge.mjs",
     "tools/mutate.mjs",
     "tools/mutation-crawl.mjs",
     "tools/mutation-draft-py.mjs",
     "tools/mutation-excused-rate.mjs",
     "tools/mutation-suite.mjs",
+    "tools/name-lease.mjs",
     "tools/nsrr-criterion-sweep.mjs",
     "tools/nsrr-oxydex-odi.mjs",
     "tools/nsrr-score-pool.mjs",
@@ -191,6 +216,8 @@
     "tools/qwen-lead-check.mjs",
     "tools/rebase-safe.mjs",
     "tools/release-land.mjs",
+    "tools/residue-citations.mjs",
+    "tools/respcv-lomb-share.mjs",
     "tools/ring-offset-census.mjs",
     "tools/ring-rate-cause.mjs",
     "tools/secret-scan.mjs",
@@ -199,7 +226,9 @@
     "tools/stitch-31d-run.mjs",
     "tools/stmt-delete.mjs",
     "tools/survivor-witness.mjs",
+    "tools/tch-reference-validation.mjs",
     "tools/unit-health.mjs",
+    "tools/verify-fixtures.mjs",
     "tools/wearable-sync.mjs",
     "tools/wild-anchor-census.mjs"
    ]

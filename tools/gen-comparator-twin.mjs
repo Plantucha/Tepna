@@ -16,12 +16,16 @@
  * twin is what CI re-runs. After (re)generating, re-mint the golden:
  *   node tools/gen-comparator-twin.mjs
  *   DEX_UPLOADS="$PWD/uploads" node tools/regen-cpap-goldens.mjs   # writes cpapdex_comparator_golden.json
+ *
+ * THE WRITE READING (§3 of `WRITE-ROOT-ADOPTION-2026-11-03-BRIEF.md`). This file writes two TRACKED
+ * fixtures. A run launched from another worktree wrote them into this checkout, and the branch of the
+ * run stayed without them. The run now refuses with exit 2.
  * ═══════════════════════════════════════════════════════════════════════════════════════════ */
 import fs from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { writeRootOrDie } from './write-root.mjs';
 
-const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const REPO = writeRootOrDie(import.meta.url);
 const FS = 25;
 const REC = 1800; // 25 Hz × 1800 × 1 s = 30 min
 const PMIN = -2;

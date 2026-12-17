@@ -21,6 +21,10 @@
  *   σ_TCH(X)      = threeCorneredHat(CPAP, ECG, PPG)   the REFERENCE-FREE estimate
  *
  * If TCH is sound, σ_TCH ≈ σ_measured. That is the validation the programme could never run.
+ *
+ * WRITE-ROOT READING (brief WRITE-ROOT-ADOPTION-2026-11-03 §3, `pending` row 2026-12-17). The run
+ * writes only to the path in `$OUT`, and the default of that path is under `/tmp`. No default lands in a
+ * checkout.
  */
 import fs from 'node:fs';
 import path from 'node:path';
