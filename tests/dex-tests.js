@@ -1271,7 +1271,7 @@
          element is read before a fixture supplies it. */
       body = body.replace(
         INIT,
-        'globalThis.__cap = { runPipeline: runPipeline, renderQuality: renderQuality, renderVariability: renderVariability, renderPPGR: renderPPGR, renderTable: renderTable, renderGanglior: renderGanglior, glucoReviewView: glucoReviewView, _summaryCSV: _summaryCSV, exportCleanCSV: exportCleanCSV, computeFusion: computeFusion, ecgNightSpan: ecgNightSpan, ecgNightHypos: ecgNightHypos };'
+        'globalThis.__cap = { runPipeline: runPipeline, renderQuality: renderQuality, renderVariability: renderVariability, renderPPGR: renderPPGR, renderTable: renderTable, renderFusion: renderFusion, renderGanglior: renderGanglior, glucoReviewView: glucoReviewView, _summaryCSV: _summaryCSV, exportCleanCSV: exportCleanCSV, computeFusion: computeFusion, ecgNightSpan: ecgNightSpan, ecgNightHypos: ecgNightHypos };'
       );
 
       var els = {};
@@ -1746,6 +1746,50 @@
       var sp3 = cap.ecgNightSpan({}, CGM0);
       T.eq('an export with neither declares NO span — null, never a point', JSON.stringify([sp3.endMs, sp3.basis]), JSON.stringify([null, null]));
       T.eq('and no start is no span either', JSON.stringify(cap.ecgNightSpan({ endEpochMs: CGM1 }, null).endMs), 'null');
+
+      /* 10a-bis · ∅ AN ABSENT TERM IS NOT A ZERO TERM. `dawn.present` is three-state: null = no day held both
+         windows. The score read null as "no dawn rise" and diluted the variability with a 0 at weight 0.2.
+         The event confidence gave its producer-slope credit to an ECG that carried no slope at all. */
+      var termsOf = function (dawn, mage, json) {
+        var fx = fusionFixture();
+        fx.cv = 40;
+        fx.mage = mage;
+        fx.dawn = dawn;
+        return cap.computeFusion(fx, json || ecgJson(CGM0, { durSec: 3600 }));
+      };
+      var noDawn = { present: null, medianDelta: null, days: [], reason: 'no-day-with-both-windows' };
+      var flatDawn = { present: false, medianDelta: 5, days: [{ delta: 5 }] };
+      var riseDawn = { present: true, medianDelta: 30, days: [{ delta: 30 }] };
+      // cv 40 → 0.6 · mage 80 → 0.5 · dawn 30 → 0.5
+      T.eq('an unmeasured dawn drops its term and the weights renormalise over 0.8', termsOf(noDawn, 80).glyVar, 0.556);
+      T.eq('with no MAGE and no dawn, the score is the CV term alone', termsOf(noDawn, null).glyVar, 0.6);
+      T.eq('CONTROL · a MEASURED absence of a rise still scores 0 at full weight', termsOf(flatDawn, 80).glyVar, 0.445);
+      T.eq('CONTROL · a measured rise keeps the original weights', termsOf(riseDawn, 80).glyVar, 0.545);
+      T.eq('CONTROL · a measured dawn with no MAGE still divides by 0.65', termsOf(riseDawn, null).glyVar, 0.569);
+      var slopeJson = ecgJson(CGM0, { durSec: 3600 });
+      slopeJson.hrvStability = { sigma_lnRMSSD_slope: 0.01 };
+      var fNoSlope = termsOf(noDawn, 80),
+        fSlope = termsOf(noDawn, 80, slopeJson);
+      T.eq('the fixture without a slope has none', fNoSlope.slope, null);
+      T.eq('an ECG with no slope earns no slope credit in the event confidence', fNoSlope.events[0].conf, 0.74);
+      T.eq('CONTROL · a producer-supplied slope earns it', fSlope.events[0].conf, 0.84);
+      var dawnText = function (dawn) {
+        var fx = fusionFixture();
+        fx.cv = 40;
+        fx.mage = 80;
+        fx.dawn = dawn;
+        fx.fusion = cap.computeFusion(fx, ecgJson(CGM0, { durSec: 3600 }));
+        cap.renderFusion(fx);
+        var all = Object.keys(els)
+          .map(function (k) {
+            return els[k].innerHTML;
+          })
+          .join(' ');
+        var m = /MAGE [^·]*· dawn ([^<·]*)/.exec(all);
+        return m ? m[1].trim() : 'no dawn line rendered';
+      };
+      T.eq('the fusion card prints an unmeasured dawn as a dash, not as "none"', dawnText(noDawn), '—');
+      T.eq('CONTROL · a measured absence of a rise still prints "none"', dawnText(flatDawn), 'none');
 
       /* 10b · F1 · THE PAIR THE BAND PASSED. The ECG begins twelve hours after the CGM window ends. */
       var farJson = ecgJson(Date.UTC(2026, 5, 10, 20, 0, 0), { durSec: 3600 });

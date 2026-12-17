@@ -1289,7 +1289,8 @@ import './glucodex-profile.js';
 
     // ── glycemic-variability scalar (measured by GlucoDex) ──
     const cvR = clamp((r.cv - 25) / 25, 0, 1),
-      dawnR = clamp((r.dawn.present ? r.dawn.medianDelta : 0) / 60, 0, 1);
+      // ∅ `present` is three-state. null = no day held both windows, so there is no dawn term; false = measured, no rise = 0.
+      dawnR = r.dawn.present == null ? null : clamp((r.dawn.present ? r.dawn.medianDelta : 0) / 60, 0, 1);
     /* ∅ `r.mage || 50` got BOTH kinds of zero wrong, and this score reaches the export, the
        IR band and a ganglior event's confidence.
          • UNCOMPUTED — `mage()` returns null for a record shorter than 4 turning points, and this
@@ -1299,10 +1300,13 @@ import './glucodex-profile.js';
            for a flat trace is 0. `0 || 50` then reported the LEAST variable trace possible as
            mid-range variability, inverting the metric it was standing in for. `mage()` now
            returns null there, because no excursion means no mean to take.
-       An absent term is dropped and the remaining weights renormalise over 0.65 — the shape
-       `autoRisk` above already uses. When MAGE is present the arithmetic is byte-identical. */
+       An absent term is dropped and the remaining weights renormalise — over 0.65 without MAGE, 0.8
+       without dawn, and CV alone without both. `autoRisk` above already has this shape. When every term
+       is present the arithmetic is byte-identical. */
     const mageR = r.mage != null ? clamp((r.mage - 40) / 80, 0, 1) : null;
-    const glyVar = mageR != null ? +(0.45 * cvR + 0.35 * mageR + 0.2 * dawnR).toFixed(3) : +((0.45 * cvR + 0.2 * dawnR) / 0.65).toFixed(3);
+    let glyVar;
+    if (dawnR != null) glyVar = mageR != null ? +(0.45 * cvR + 0.35 * mageR + 0.2 * dawnR).toFixed(3) : +((0.45 * cvR + 0.2 * dawnR) / 0.65).toFixed(3);
+    else glyVar = mageR != null ? +((0.45 * cvR + 0.35 * mageR) / 0.8).toFixed(3) : +cvR.toFixed(3);
 
     // ── directional IR-risk (recalibrated bands so a normal trace doesn't flag) ──
     let irScore, irBand, irSev;
@@ -1387,7 +1391,8 @@ import './glucodex-profile.js';
     const glucoseAutonomicCorrelation = autoRisk != null ? +((concordance === 'concordant-elevated' ? 0.6 : concordance === 'discordant' ? -0.2 : 0.2) + (autoRisk - 0.5) * 0.4).toFixed(2) : null;
 
     // ── Ganglior events emitted back onto the bus ──
-    const conf = +(0.5 + 0.3 * (r.pctActive / 100) + (slopeRecomputed ? 0 : 0.1)).toFixed(2);
+    // The 0.1 is credit for a slope the PRODUCER measured. A recomputed slope does not earn it, and neither does no slope at all.
+    const conf = +(0.5 + 0.3 * (r.pctActive / 100) + (slope != null && !slopeRecomputed ? 0.1 : 0)).toFixed(2);
     const t0 = DSP.hhmm(ecgStartMs || r.t0Ms);
     // absolute floating wall-clock ms for the fusion anchor (Clock Contract §6); null when no anchor.
     const t0ms = ecgStartMs || r.t0Ms || null;
@@ -1500,7 +1505,7 @@ import './glucodex-profile.js';
         <div class="ir-readout">
           <div class="ir-band ${f.irSev}">${f.irBand}<span>insulin-resistance-risk band</span></div>
           ${UI.riskGauge(f.irScore == null ? null : f.irScore * 100, f.irBand, col)}
-          <div class="ir-inputs">CV ${r.cv}% · MAGE ${r.mage == null ? '—' : window.GluDisp.spread(r.mage)} · dawn ${r.dawn.present ? '+' + window.GluDisp.val(r.dawn.medianDelta) : 'none'}${f.autoRisk != null ? ' · autonomic ' + f.autoRisk : ''}</div>
+          <div class="ir-inputs">CV ${r.cv}% · MAGE ${r.mage == null ? '—' : window.GluDisp.spread(r.mage)} · dawn ${r.dawn.present == null ? '—' : r.dawn.present ? '+' + window.GluDisp.val(r.dawn.medianDelta) : 'none'}${f.autoRisk != null ? ' · autonomic ' + f.autoRisk : ''}</div>
         </div>
       </div>
     </div>
