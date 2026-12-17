@@ -24,7 +24,7 @@ import json
 import os
 import pathlib
 import sys
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timedelta
 
 import cpap_edf
 import cpap_rc03
@@ -106,7 +106,7 @@ def build(channels: list[tuple[str, str, dict]], lo: int, hi: int, tz_min: int) 
         signals.append(cpap_edf.Signal(label, "", unit, low, high, str(-_SPAN), str(_SPAN - 1), "", spr, "", raw))
     signals.append(cpap_edf._crc_signal(records))
     start_ms = min(starts.values())
-    local = datetime.fromtimestamp(start_ms / 1000, timezone.utc) + timedelta(minutes=tz_min)
+    local = cpap_rc03.EPOCH + timedelta(milliseconds=start_ms, minutes=tz_min)
     header = local + timedelta(milliseconds=500)
     header -= timedelta(microseconds=header.microsecond)
     date, clock, rid = cpap_edf._dates(*header.timetuple()[:6])

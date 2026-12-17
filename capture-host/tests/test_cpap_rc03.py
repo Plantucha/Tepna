@@ -190,7 +190,7 @@ def _card(values, label="Flow.40ms", spr=25, seconds=1):
 
 def test_the_card_start_is_local_civil_time_less_the_offset():
     start, step, values = R.card_signal(_card([1.5, -2.0] * 25), "Flow", -240)
-    assert start == T0 + 1000
+    assert start == T0 + 1000 and isinstance(start, int), "a float stamp prints as 1.0 in the JSON"
     assert step == 40
     assert values == pytest.approx([1.5, -2.0] * 25)
     assert R.card_signal(_card([0.0] * 60, spr=30, seconds=60), "Flow", 60)[:2] == (T0 + 1000 - 5 * 3600000, 2000)

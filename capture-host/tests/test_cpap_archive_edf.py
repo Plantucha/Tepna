@@ -240,6 +240,12 @@ def test_the_command_reports_and_exits(tmp_path, capsys):
     assert pathlib.Path(tmp_path, "o3", "DATALOG").exists()
 
 
+def test_a_bad_round_of_each_signal_is_named(tmp_path):
+    """The second signal's fault stands beside the first one and does not replace it."""
+    res = _run(tmp_path, [(FLOW, None), (LEAK, None)])
+    assert res["problems"] == ["0.bin: the round file is absent", "1.bin: the round file is absent"]
+
+
 def test_one_fault_leaves_the_rounds_after_it_in_the_run(tmp_path, capsys, monkeypatch):
     """A round of another type, a Summary that is cut, a span with no zone and a file that is not ours."""
     day = 86400000

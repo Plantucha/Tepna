@@ -23,7 +23,7 @@ import itertools
 import json
 import math
 import sys
-from datetime import datetime, timezone
+from datetime import datetime, timedelta
 
 import cpap_edf
 import cpap_spool_decode as spool
@@ -36,6 +36,7 @@ SIGNALS = {
     21: ("InspiratoryPressure0p5Hz", "PLD", "Press", 1),
 }
 _MAGIC = b"RC03"
+EPOCH = datetime(1970, 1, 1)  # no zone: every civil time here is plain arithmetic on this date
 # How far the shift is searched, in ms: both ways for the first block, then behind and ahead of the last one.
 _REACH_MS, _NEAR_MS, _FAR_MS = 6000, 500, 2000
 
@@ -132,9 +133,9 @@ def card_signal(raw: bytes, label: str, tz_min: int) -> tuple[int, int, list[flo
     `label`. The card states local civil time and no zone, so the caller gives the offset."""
     edf = cpap_edf.read_edf(raw)
     sig = next(s for s in edf.signals if s.label.strip().startswith(label))
-    civil = datetime.strptime(edf.startdate + edf.starttime, "%d.%m.%y%H.%M.%S").replace(tzinfo=timezone.utc)
+    civil = datetime.strptime(edf.startdate + edf.starttime, "%d.%m.%y%H.%M.%S")
     step = round(float(edf.record_duration) * 1000 / int(sig.spr))
-    return round(civil.timestamp() * 1000) - tz_min * 60000, step, spool._physical(sig)
+    return (civil - EPOCH) // timedelta(milliseconds=1) - tz_min * 60000, step, spool._physical(sig)
 
 
 def correlation(a: list[float], b: list[float]) -> float | None:
@@ -207,7 +208,7 @@ def main(argv=None) -> int:
     a = ap.parse_args(argv)
     with open(a.edf, "rb") as fh:
         raw = fh.read()
-    bad = False
+    code = 0
     for signal, suffix, label, ratio in SIGNALS.values():
         if not a.edf.endswith(f"_{suffix}.edf"):
             continue
@@ -216,8 +217,9 @@ def main(argv=None) -> int:
         stop = start + len(card) * step
         inside = [b for b in blocks if b["start_ms"] >= start and b["end_ms"] < stop]
         print(json.dumps({"signal": signal, **score_night(inside, start, step, card, ratio), "problems": problems}))
-        bad = bad or bool(problems) or not inside
-    return 1 if bad else 0
+        if problems or not inside:
+            code = 1
+    return code
 
 
 if __name__ == "__main__":
