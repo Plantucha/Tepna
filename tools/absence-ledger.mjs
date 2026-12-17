@@ -1655,6 +1655,16 @@ export const SEEDS = [
     at: 'integrator-render.js:695',
     state: 'fixed',
     note: 'BOOKKEEPING. Already fixed on main and hand-read 2026-12-17 by Osprey against origin/main 3737ab5d0: an event with no conf prints a dash in the tooltip.'
+  },
+  {
+    at: 'pat-align.js:483',
+    state: 'fixed',
+    note: "A caller that passes no segment list got the result of a night with one connection. The result now carries `segments.applied: false` with a null count, and tools/pat-dip-index.mjs prints it. Plant: tests/dex-tests.js group 'PAT-1 — an absent leg, a seam and a discarded arrival each carry their own count'"
+  },
+  {
+    at: 'pat-align.js:508',
+    state: 'fixed',
+    note: "A beat alone in its baseline window was its own reference and read a deviation of 0. Its deviation is null now, `nNoBaseline` counts it, and the noise floor and the share below the bar leave it out. Plant: tests/dex-tests.js group 'PAT-1 — an absent leg, a seam and a discarded arrival each carry their own count'"
   }
 ];
 
