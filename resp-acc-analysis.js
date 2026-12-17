@@ -133,14 +133,21 @@
     if (avail < nrec) nrec = avail; // truncated file — keep whole records only
     var dv = new DataView(bytes.buffer, bytes.byteOffset + nbytesHdr);
     var out = {};
+    var uncalibrated = [];
     for (var si = 0; si < ns; si++) {
       if (wanted && wanted.indexOf(labels[si]) < 0) continue;
+      /* §∅ — the header's digital and physical ranges ARE the calibration. `dmax - dmin || 1` read an
+         unreadable or zero-width range as one count, and published raw counts under a physical unit. */
+      if (!(isFinite(pmin[si]) && isFinite(pmax[si]) && isFinite(dmin[si]) && isFinite(dmax[si])) || dmax[si] === dmin[si] || pmax[si] === pmin[si]) {
+        uncalibrated.push(labels[si]);
+        continue;
+      }
       var n = nsamp[si],
         off = 0,
         k;
       for (k = 0; k < si; k++) off += nsamp[k];
       var arr = new Float64Array(nrec * n);
-      var span = dmax[si] - dmin[si] || 1;
+      var span = dmax[si] - dmin[si];
       var gain = (pmax[si] - pmin[si]) / span;
       for (var r = 0; r < nrec; r++) {
         var base = (r * recLen + off) * 2;
@@ -148,7 +155,7 @@
       }
       out[labels[si]] = { fs: n / recdur, data: arr, unit: units[si] };
     }
-    return { startMs: startMs, startMsReason: startMs == null ? 'edf-header-unreadable' : null, durSec: nrec * recdur, signals: out, labels: labels };
+    return { startMs: startMs, startMsReason: startMs == null ? 'edf-header-unreadable' : null, durSec: nrec * recdur, signals: out, labels: labels, uncalibrated: uncalibrated };
   }
 
   /* EDF+ annotation (TAL) parse — the `*_EVE.edf` scored-event list. A plain EDF reader
@@ -610,6 +617,13 @@
     return top;
   }
 
+  /* One value throughout? Asked of the VALUES: a weighted mean of equal numbers can land one ulp off
+     them, and a sum of squares of 1e-31 passes `> 0` and divides into a slope of 1e16. */
+  function allSame(v) {
+    for (var i = 1; i < v.length; i++) if (v[i] !== v[0]) return false;
+    return true;
+  }
+
   /* Weighted least-squares drift fit across nights. Validity is |recovered - predicted| < tol,
      NOT |r| > threshold — see the method note at the top of this file. */
   function fitDrift(nights, minR) {
@@ -624,6 +638,8 @@
       W.push(n.lock.r);
     }
     if (X.length < 3) return null;
+    // §∅ — every locked night on one day: no drift RATE is identifiable, so there is no drift model.
+    if (allSame(X)) return null;
     var x0 = 0,
       sw = 0,
       i2;
@@ -641,7 +657,7 @@
       sxy += W[i2] * dx * Y[i2];
       sy += W[i2] * Y[i2];
     }
-    var slope = sxx > 0 ? sxy / sxx : 0,
+    var slope = sxy / sxx,
       intercept = sy / sw;
     var resid = [];
     for (i2 = 0; i2 < X.length; i2++) resid.push(Y[i2] - (slope * (X[i2] - x0) + intercept));
@@ -764,8 +780,11 @@
 
   /* Leave-one-night-out bias correction — the reported error is never fitted on its own
      test night. This is what makes the papers' MAE honest rather than self-referential. */
+  /* §∅ — a night with no usable pair in ANY other night has no leave-one-out bias. It leaves the
+     population, named in `refused`: a bias of 0 would score it UNcorrected beside corrected nights. */
   function looBias(perNight) {
-    var out = [];
+    var out = [],
+      refused = [];
     for (var i = 0; i < perNight.length; i++) {
       var pool = [];
       for (var j = 0; j < perNight.length; j++) {
@@ -776,11 +795,16 @@
           if (isFinite(p) && isFinite(r)) pool.push(p - r);
         }
       }
-      var b = pool.length ? median(pool) : 0;
+      if (!pool.length) {
+        refused.push({ name: perNight[i].name, reason: 'no-other-night-to-calibrate-on' });
+        continue;
+      }
+      var b = median(pool);
       var pred2 = [];
       for (var m = 0; m < perNight[i].pred.length; m++) pred2.push(perNight[i].pred[m] - b);
       out.push({ name: perNight[i].name, pred: pred2, ref: perNight[i].ref, conf: perNight[i].conf, bias: b });
     }
+    out.refused = refused;
     return out;
   }
 
@@ -988,6 +1012,15 @@
   function proportionalBias(pts) {
     var n = pts.length;
     if (n < 3) return null; // 2 points fit a line exactly; its slope is not a measurement
+    var means = pts.map(function (p) {
+      return p.mean;
+    });
+    var noTilt = allSame(
+      pts.map(function (p) {
+        return p.diff;
+      })
+    );
+    if (allSame(means)) return null;
     var i,
       sm = 0,
       sd_ = 0;
@@ -1010,7 +1043,7 @@
     if (!(sxx > 0)) return null; // every epoch at one magnitude — no slope is identifiable
     var slope = sxy / sxx,
       intercept = md - slope * mm,
-      r = syy > 0 ? sxy / Math.sqrt(sxx * syy) : 0;
+      r = syy > 0 && !noTilt ? sxy / Math.sqrt(sxx * syy) : null; // no spread in the differences — undefined, not 0
     var rss = 0,
       absr = [],
       j;
@@ -1021,7 +1054,7 @@
     }
     var residSd = Math.sqrt(rss / (n - 2)),
       se = residSd / Math.sqrt(sxx),
-      t = se > 0 ? slope / se : 0;
+      t = se > 0 && !noTilt ? slope / se : null;
     // §5.3 — does the SCATTER grow with magnitude? Regress |residual| on mean.
     var sa = 0;
     for (j = 0; j < n; j++) sa += absr[j];
@@ -1036,7 +1069,7 @@
       hss += hres * hres;
     }
     var hSe = Math.sqrt(hss / (n - 2)) / Math.sqrt(sxx),
-      hT = hSe > 0 ? hSlope / hSe : 0;
+      hT = hSe > 0 && !noTilt ? hSlope / hSe : null;
     /* THE §5.3 VARYING BAND IS ONLY USABLE WHILE ITS OWN FITTED LINE STAYS POSITIVE, AND HERE IT DOES
        NOT. A significant heteroscedasticity t is not sufficient: `c + e·m` is a straight line fitted to
        |residual|, and nothing constrains it to be positive over the observed range. On this corpus
@@ -1056,13 +1089,15 @@
     var edgeLo = hSlope * lowM + hIntercept,
       edgeHi = hSlope * highM + hIntercept,
       positive = edgeLo > 0 && edgeHi > 0,
-      varying = Math.abs(hT) > 2 && positive,
+      varying = hT != null && Math.abs(hT) > 2 && positive,
       bandForm =
-        Math.abs(hT) <= 2
-          ? 'constant · scatter does not vary with magnitude'
-          : positive
-            ? 'varying · Bland–Altman 1999 §5.3'
-            : 'constant · §5.3 refused, its fitted |residual| line is not positive over the observed range';
+        hT == null
+          ? 'constant · whether the scatter varies with magnitude is not determined'
+          : Math.abs(hT) <= 2
+            ? 'constant · scatter does not vary with magnitude'
+            : positive
+              ? 'varying · Bland–Altman 1999 §5.3'
+              : 'constant · §5.3 refused, its fitted |residual| line is not positive over the observed range';
     return {
       slope: slope,
       intercept: intercept,
@@ -1224,6 +1259,27 @@
     if (v == null || !isFinite(v)) return 'not identifiable';
     return (v < 0 ? '\u2212' : '') + Math.abs(v).toFixed(digits);
   }
+  function proportionalCaption(pb) {
+    return 'proportional bias: slope ' + figText(pb.slope, 2) + ' br/min per br/min (t ' + figText(pb.t, 2) + ', r ' + figText(pb.r, 2) + ') \u2014 limits follow the fit';
+  }
+  /* Is this night on the drift model? `null` when there is no model to compare with (§∅): "off-model"
+     is a finding about the night, and no comparison was made. */
+  function onDriftModel(off, pred, tolSec) {
+    if (pred == null || !isFinite(pred) || off == null || !isFinite(off)) return null;
+    return Math.abs(off - pred) < tolSec;
+  }
+  function driftPlotCaption(pts) {
+    var on = 0,
+      off = 0,
+      untested = 0;
+    for (var i = 0; i < pts.length; i++) {
+      if (pts[i].onModel == null) untested++;
+      else if (pts[i].onModel) on++;
+      else off++;
+    }
+    if (untested === pts.length) return 'no drift model \u00b7 ' + untested + ' locked night(s) not compared';
+    return on + ' on-model (|\u0394| < 5 s) \u00b7 ' + off + ' off-model, clamped to the axis' + (untested ? ' \u00b7 ' + untested + ' not compared' : '');
+  }
   function sensitivityCaption(sens) {
     var s0 = sens[0],
       sN = sens[sens.length - 1];
@@ -1293,6 +1349,9 @@
     pearson: pearson,
     bootstrapCI: bootstrapCI,
     looBias: looBias,
+    proportionalCaption: proportionalCaption,
+    onDriftModel: onDriftModel,
+    driftPlotCaption: driftPlotCaption,
     coverageCurve: coverageCurve,
     median: median,
     butterSOS: butterSOS,

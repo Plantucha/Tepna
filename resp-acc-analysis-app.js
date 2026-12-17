@@ -156,7 +156,7 @@
      of it. Times are absolute ms on the host (NTP-disciplined) clock. */
   function accEventChannels(rows, t0) {
     var chans = [],
-      unit = (rows && rows._unit) || 'mg';
+      unit = rows._unit || null; // §∅ — no unit, no movement channel (`actigraphy` refuses by name)
     var durSec = 0;
     for (var i = rows.length - 1; i >= 0 && !durSec; i--) if (rows[i].tMs != null) durSec = (rows[i].tMs - t0) / 1000;
     // arousal → movement: the false→true edges of the actigraphy track
@@ -170,7 +170,8 @@
         if (m === true && wasMoving === false) mv.push(eps[i].tStartMs);
         if (m != null) wasMoving = m;
       }
-      chans.push({ node: 'MotionDex', channel: 'movement_onset', times: mv });
+      // An empty channel would say "no movement". Without a track, the channel is absent.
+      if (act && act.hasData) chans.push({ node: 'MotionDex', channel: 'movement_onset', times: mv });
     } catch {
       /* a channel that cannot be built is simply absent — the fit reports each channel's reason */
     }
@@ -226,12 +227,14 @@
     var rows = runsTxt ? M.parseSensorXYZ(txt, { runsText: runsTxt }) : M.parseSensorXYZ(txt);
     if (!rows || rows.length < 5000) return { name: nt.name, skip: 'ACC too short' };
     // pick the longest BRP session of the night
-    var best = null;
+    var best = null,
+      uncal = 0;
     for (var i = 0; i < nt.brp.length; i++) {
       var edf = A.readEDF(await readBytes(nt.brp[i]), ['Flow.40ms']);
+      if (edf && edf.uncalibrated && edf.uncalibrated.length) uncal++;
       if (edf && edf.signals['Flow.40ms'] && (!best || edf.signals['Flow.40ms'].data.length > best.signals['Flow.40ms'].data.length)) best = edf;
     }
-    if (!best) return { name: nt.name, skip: 'no BRP flow' };
+    if (!best) return { name: nt.name, skip: uncal ? 'BRP flow carries no readable calibration (edf-range-unreadable)' : 'no BRP flow' };
     // §∅ — `accT0` below is `(t0 - best.startMs) / 1000`, and `t0 - null` is `t0`: an unreadable
     // header would silently pass the ACC's own t0 off as the offset. Refuse with the reason.
     if (best.startMs == null) return { name: nt.name, skip: 'BRP header carried no readable start (' + (best.startMsReason || 'edf-header-unreadable') + ')' };
@@ -652,7 +655,7 @@
       /* THE CAPTION CARRIES WHAT THE PICTURE CANNOT. Three facts a reader would otherwise credit the
          estimator for: the tilt, how much of it is 40 artefact epochs, and what a CONSTANT scores. */
       var cap = [
-        'proportional bias: slope ' + neg(pb.slope) + ' br/min per br/min (t ' + neg(pb.t) + ', r ' + neg(pb.r) + ') \u2014 limits follow the fit',
+        A.proportionalCaption(pb),
         'limits form: ' + pb.bandForm,
         'a flat bias ' + neg(ba.bias) + ' with \u00b11.96 SD ' + neg(ba.upper) + ' / ' + neg(ba.lower) + ' is what this plot showed before; it is not valid under that slope'
       ];
@@ -858,7 +861,7 @@
       var d = done[i];
       if (!d.lock || !isFinite(d.dayNum)) continue;
       var pred = drift ? drift.predict(d.dayNum) : Number.NaN;
-      pts.push({ day: d.dayNum, off: d.lock.off, pred: pred, onModel: isFinite(pred) ? Math.abs(d.lock.off - pred) < 5 : false, name: d.name });
+      pts.push({ day: d.dayNum, off: d.lock.off, pred: pred, onModel: A.onDriftModel(d.lock.off, pred, 5), name: d.name });
     }
     var ctx = figBase(
       cv,
@@ -904,12 +907,12 @@
       var y = sc.Y(v);
       return Math.max(box.t, Math.min(box.b, y));
     };
-    for (var k = 0; k < pts.length; k++) figDot(ctx, sc.X(pts[k].day), clampY(pts[k].off), 4.5, pts[k].onModel ? FIG.series : FIG.warn);
+    for (var k = 0; k < pts.length; k++) figDot(ctx, sc.X(pts[k].day), clampY(pts[k].off), 4.5, pts[k].onModel === false ? FIG.warn : FIG.series);
     ctx.fillStyle = FIG.ink2;
     ctx.font = FIG.mono;
     ctx.textAlign = 'left';
     ctx.textBaseline = 'top';
-    ctx.fillText(on.length + ' on-model (|Δ| < 5 s) · ' + (pts.length - on.length) + ' off-model, clamped to the axis', box.l, box.t - 16);
+    ctx.fillText(A.driftPlotCaption(pts), box.l, box.t - 16);
   }
 
   /* §3.2 — HOW WELL THE NIGHTS PIN THE SLOPE. The drift slope has had three published values over three
@@ -917,7 +920,7 @@
      locked NIGHTS with replacement (`A.bootstrapCI`, the same night-level resampler §3 uses, with its
      fixed seed) and refits each pool with `A.fitDrift`, so the interval is a statement about this fit
      and not a second estimator. A pool with fewer than three distinct days has no slope: it returns
-     NaN and leaves the count, because `fitDrift` answers 0 there and a 0 would read as a measured slope.
+     NaN and leaves the count. (`fitDrift` refuses a one-day pool; two days is this function's own bar.)
      The result is an AGGREGATE over nights. It names no night and carries no per-night value, which is
      why this distribution, and not the per-night scatter of `figDrift`, is the figure a public paper
      can embed. */
@@ -1279,7 +1282,7 @@
             driftBoot.nights +
             ' nights).'
           : ' Slope bootstrap interval: not available (too few usable resamples).')
-      : 'Too few locks to fit a drift model.';
+      : 'No drift model: a fit needs three locked nights that are not all on one day.';
 
     // ── 3 · agreement ──
     var perNight = [];
@@ -1293,6 +1296,10 @@
       return;
     }
     var corrected = A.looBias(perNight);
+    if (!corrected.length) {
+      status('agreement needs two aligned nights: the bias of a night is measured on the others', 'bad');
+      return;
+    }
     function flat(pool, key) {
       var o = [];
       for (var a = 0; a < pool.length; a++) for (var b = 0; b < pool[a][key].length; b++) o.push(pool[a][key][b]);
@@ -1403,7 +1410,9 @@
       A._const.WIN +
       ' s. Nights scored: <b>' +
       corrected.length +
-      '</b>. Bias correction leave-one-night-out; CIs night-level bootstrap.';
+      '</b>' +
+      (corrected.refused.length ? ' (' + corrected.refused.length + ' more had no other night to calibrate on)' : '') +
+      '. Bias correction leave-one-night-out; CIs night-level bootstrap.';
     status('done — ' + corrected.length + ' night(s), ' + ag.n.toLocaleString() + ' epochs', 'ok');
   }
 
