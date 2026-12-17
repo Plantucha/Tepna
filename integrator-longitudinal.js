@@ -189,6 +189,16 @@
     return out;
   }
 
+  /* ∅ '' IS A DECLARED UNIT, AND NO UNIT IS null. A node writes `unit: ''` for a metric with no
+     dimension, such as ln rMSSD. An envelope that named no unit got the same '', so its number read as
+     dimensionless. The card now prints that the unit is not declared. */
+  function _unitOf(m) {
+    return typeof (m && m.unit) === 'string' ? m.unit : null;
+  }
+  function _unitText(def) {
+    if (!def || def.unit == null) return ' (unit not declared)';
+    return def.unit === '' ? '' : ' ' + _esc(def.unit);
+  }
   function ingest(json, filename) {
     var envs = _findEnvelopes(json);
     if (!envs.length) return { count: 0 };
@@ -209,7 +219,7 @@
           node: node,
           metric: mid,
           label: m.label || mid,
-          unit: m.unit || '',
+          unit: _unitOf(m),
           goodDirection: m.goodDirection === 'up' || m.goodDirection === 'down' ? m.goodDirection : null, // ∅ undeclared stays null
           /* IC-1 (Tern batch 229 F1) — a later envelope that STATES the tier fills a def that has
              none, and an envelope that omits it never erases a tier an earlier one gave. */
@@ -522,7 +532,7 @@
     return Math.round((hi - lo) / 86400000);
   }
   function defOf(node, mid) {
-    return _defs[node + '|' + mid] || { label: mid, unit: '', goodDirection: null };
+    return _defs[node + '|' + mid] || { label: mid, unit: null, goodDirection: null };
   }
 
   // evidence badge straight from the envelope's self-described evidence field
@@ -1014,8 +1024,7 @@
           _spark(vals, col, null, null, marks, breaks) +
           '<div class="ltc-foot"><span class="mono">' +
           +last.toFixed(2) +
-          ' ' +
-          _esc(def.unit) +
+          _unitText(def) +
           ' · ' +
           _esc(String(lastP.date)) +
           '</span><span class="mono ltc-dir">' +
@@ -1273,6 +1282,8 @@
   global.IntegratorLong = {
     _corCard: _corCard, // ∅ pure, exposed so the undeclared-direction reading is gateable
     _defOf: defOf,
+    _unitOf: _unitOf, // ∅ pure, exposed so an undeclared unit is told from a dimensionless one
+    _unitText: _unitText,
     _covCap: _covCap, // §∅ — pure, exposed so the silent date cap is gateable
     _spanLabel: _spanLabel, // §8.4 — pure, exposed so the span/count distinction is gateable
     _sortKey: _sortKey, // §2.7 — pure, exposed so the out-of-range refusal is gateable

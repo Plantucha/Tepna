@@ -348,8 +348,11 @@ class Cipher:
     def unwrap(self, op: int, payload: bytes) -> bytes | None:
         if self.key is None or op == OP_AUTH:
             return payload
-        if not payload or len(payload) % 16:
-            return payload  # cannot be AES output — pass through untouched
+        if not payload:
+            return payload  # an empty reply holds nothing to decrypt
+        # Every other length goes to the decrypt, as the SDK does. A length that AES cannot produce fails
+        # there and is withheld (ABSENCE-SURVEY 26c95d28e17e). It was passed through as plaintext, so a
+        # short FILE_DATA reply became file bytes that the ring never sent as plaintext.
         try:
             return aes_ecb_decrypt(self.key, payload)
         except ValueError:
