@@ -365,15 +365,141 @@ def test_an_absent_audit_dir_keeps_its_stored_seals_and_the_verdict_names_it(tmp
     stored = json.load(open(state_path, "rb"))["seals"][copy]
     os.rename(arch, tmp_path / "nas-unmounted")
     o, moved = SA.run(cfg)
-    assert moved == []  # not `gone`: nobody looked
+    # Changed on purpose (Tern HXT-30): this pinned `moved == []`, so a lost archive printed nothing.
+    # The seal is still not `gone` (nobody looked); the DIRECTORY event is the one change.
+    assert moved == [{"dir": str(arch), "event": "unavailable", "why": "is absent", "kept": 1}]
     assert o["status"] == "UNKNOWN"
     assert o["reason"] == f"audit dir {arch} is absent (1 stored seal(s) kept, not judged)"
     assert o["population"] == {"checked": 1, "eligible": 2, "excluded": 1}
     assert o["result"]["absent_dirs"] == {str(arch): 1} and o["result"]["seals"] == 1
+    assert o["result"]["empty_dirs"] == []
     assert json.load(open(state_path, "rb"))["seals"][copy] == stored
+    assert SA.run(cfg)[1] == []  # still absent: no new state, so a quiet night
     os.rename(tmp_path / "nas-unmounted", arch)
     o, moved = SA.run(cfg)
-    assert o["status"] == "PASS" and moved == []
+    assert o["status"] == "PASS" and moved == [{"dir": str(arch), "event": "back", "was": "is absent"}]
+    assert SA.run(cfg)[1] == []
+
+
+def test_an_empty_mountpoint_where_the_archive_was_is_unavailable_not_an_archive_with_no_seal(tmp_path):
+    """Tern HXT-30: with the share unmounted, its empty mountpoint stays. `isdir` passed it, the run read
+    PASS over the outbox seal alone, and the state file moved the archive copy to `gone`."""
+    cfg, sp = _box(tmp_path)
+    arch = tmp_path / "nas"
+    arch.mkdir()
+    copy = str(arch / os.path.basename(sp))
+    shutil.copy(sp, copy)
+    cfg["seal"]["audit_dirs"] = [str(arch)]
+    assert SA.run(cfg)[0]["status"] == "PASS"
+    state_path = os.path.join(cfg["root"], "seal-audit", "state.json")
+    stored = json.load(open(state_path, "rb"))["seals"][copy]
+    os.rename(arch, tmp_path / "nas-mounted-elsewhere")
+    arch.mkdir()  # the empty mountpoint
+    o, moved = SA.run(cfg)
+    assert moved == [{"dir": str(arch), "event": "unavailable", "why": "lists no seal", "kept": 1}]
+    assert o["status"] == "UNKNOWN"
+    assert o["reason"] == f"audit dir {arch} lists no seal (1 stored seal(s) kept, not judged)"
+    assert o["population"] == {"checked": 1, "eligible": 2, "excluded": 1}
+    assert o["result"]["absent_dirs"] == {str(arch): 1} and o["result"]["empty_dirs"] == [str(arch)]
+    saved = json.load(open(state_path, "rb"))
+    assert saved["seals"][copy] == stored and saved["unavailable_dirs"] == {str(arch): "lists no seal"}
+    o, moved = SA.run(cfg)  # night 3: the same state, so nothing printed, and still never a PASS
+    assert moved == [] and o["status"] == "UNKNOWN"
+    assert json.load(open(state_path, "rb"))["seals"][copy] == stored
+    os.rmdir(arch)  # the mountpoint itself goes: a new reason is a new state
+    o, moved = SA.run(cfg)
+    assert moved == [{"dir": str(arch), "event": "unavailable", "why": "is absent", "kept": 1}]
+
+
+def test_an_empty_audit_dir_on_its_first_run_is_never_a_pass(tmp_path):
+    """No stored entry to keep, and still no copy verified: the archive holds nothing to judge."""
+    cfg, _ = _box(tmp_path)
+    arch = tmp_path / "nas"
+    arch.mkdir()
+    cfg["seal"]["audit_dirs"] = [str(arch)]
+    o, moved = SA.run(cfg)
+    assert o["status"] == "UNKNOWN"
+    assert o["reason"] == f"audit dir {arch} lists no seal (0 stored seal(s) kept, not judged)"
+    assert o["population"] == {"checked": 1, "eligible": 1, "excluded": 0}
+    assert moved[-1] == {"dir": str(arch), "event": "unavailable", "why": "lists no seal", "kept": 0}
+
+
+def test_a_doubled_slash_in_the_configured_dir_still_keeps_its_stored_seal(tmp_path):
+    """Tern HXT-30: a stored path keeps the configured `//`. A raw path held against a normalised one
+    matched nothing, so the audit kept 0 seals and dropped the entry from the state file."""
+    cfg, sp = _box(tmp_path)
+    arch = tmp_path / "nas"
+    arch.mkdir()
+    shutil.copy(sp, str(arch / os.path.basename(sp)))
+    spelled = str(tmp_path) + "//nas"
+    cfg["seal"]["audit_dirs"] = [spelled]
+    assert SA.run(cfg)[0]["status"] == "PASS"
+    state_path = os.path.join(cfg["root"], "seal-audit", "state.json")
+    key = spelled + "/" + os.path.basename(sp)
+    stored = json.load(open(state_path, "rb"))["seals"][key]
+    shutil.rmtree(arch)
+    o, _ = SA.run(cfg)
+    assert o["reason"] == f"audit dir {spelled} is absent (1 stored seal(s) kept, not judged)"
+    assert json.load(open(state_path, "rb"))["seals"][key] == stored
+
+
+def test_a_state_file_with_no_readable_dir_record_reads_every_dir_as_newly_unavailable(tmp_path):
+    cfg, _ = _box(tmp_path)
+    cfg["seal"]["audit_dirs"] = [str(tmp_path / "gone")]
+    out_dir = os.path.join(cfg["root"], "seal-audit")
+    os.makedirs(out_dir, exist_ok=True)
+    with open(os.path.join(out_dir, "state.json"), "w") as fh:
+        json.dump({"seals": {}, "unavailable_dirs": ["not", "a", "mapping"]}, fh)
+    _, moved = SA.run(cfg)
+    assert moved[-1] == {"dir": str(tmp_path / "gone"), "event": "unavailable", "why": "is absent", "kept": 0}
+
+
+def test_dir_changes_names_a_new_reason_and_a_return_and_nothing_that_held():
+    assert SA.dir_changes({"/a": "is absent"}, {"/a": "is absent"}, {"/a": 1}) == []
+    assert SA.dir_changes({"/a": "is absent"}, {"/a": "lists no seal"}, {"/a": 2}) == [
+        {"dir": "/a", "event": "unavailable", "why": "lists no seal", "kept": 2}
+    ]
+    assert SA.dir_changes({"/b": "lists no seal", "/a": "is absent"}, {}, {}) == [
+        {"dir": "/a", "event": "back", "was": "is absent"},
+        {"dir": "/b", "event": "back", "was": "lists no seal"},
+    ]
+    assert SA.dir_changes({}, {"/b": "is absent", "/a": "is absent"}, {"/a": 0, "/b": 3}) == [
+        {"dir": "/a", "event": "unavailable", "why": "is absent", "kept": 0},
+        {"dir": "/b", "event": "unavailable", "why": "is absent", "kept": 3},
+    ]
+
+
+def test_two_unavailable_archives_each_keep_and_count_only_their_own_seal(tmp_path):
+    cfg, sp = _box(tmp_path)
+    a, b = tmp_path / "nas-a", tmp_path / "nas-b"
+    for d in (a, b):
+        d.mkdir()
+        shutil.copy(sp, str(d / os.path.basename(sp)))
+    cfg["seal"]["audit_dirs"] = [str(a), str(b)]
+    assert SA.run(cfg)[0]["status"] == "PASS"
+    shutil.rmtree(a)
+    shutil.rmtree(b)
+    b.mkdir()
+    o, moved = SA.run(cfg)
+    assert o["result"]["absent_dirs"] == {str(a): 1, str(b): 1}
+    assert o["population"] == {"checked": 1, "eligible": 3, "excluded": 2}
+    assert [m["why"] for m in moved] == ["is absent", "lists no seal"]
+    seals = json.load(open(os.path.join(cfg["root"], "seal-audit", "state.json"), "rb"))["seals"]
+    assert sorted(os.path.dirname(p) for p in seals) == sorted([os.path.dirname(sp), str(a), str(b)])
+
+
+def test_a_dir_judged_unavailable_is_not_listed_afterwards(tmp_path, monkeypatch):
+    """Decided once, before the listing (Tern HXT-30, the LOG note). A seal that lands between the two
+    reads must not be audited inside a directory the verdict already names as unavailable."""
+    cfg, sp = _box(tmp_path)
+    arch = tmp_path / "nas"
+    arch.mkdir()
+    shutil.copy(sp, str(arch / os.path.basename(sp)))
+    cfg["seal"]["audit_dirs"] = [str(arch)]
+    monkeypatch.setattr(SA, "absent_dirs", lambda dirs, outbox: {str(arch): "lists no seal"})
+    o, _ = SA.run(cfg)
+    assert o["result"]["seals"] == 1 and o["status"] == "UNKNOWN"
+    assert o["population"] == {"checked": 1, "eligible": 1, "excluded": 0}
 
 
 def test_an_absent_audit_dir_on_a_box_with_no_seal_yet_is_unknown_not_no_seal(tmp_path):
@@ -442,10 +568,33 @@ def test_an_absent_audit_dir_joins_a_refusal_and_a_not_judged_seal_in_the_reason
 
 
 def test_absent_dirs_names_each_configured_dir_that_does_not_exist_once_and_never_the_outbox(tmp_path):
+    # Changed on purpose (Tern HXT-30): `here` was an empty directory, which now reads `lists no seal`.
     here = str(tmp_path)
+    (tmp_path / "a.tepna").write_bytes(b"x")
     gone, ob = str(tmp_path / "gone"), str(tmp_path / "outbox")
-    assert SA.absent_dirs([here, gone, gone, ob], ob) == [gone]
-    assert SA.absent_dirs([], ob) == []
+    assert SA.absent_dirs([here, gone, gone, ob], ob) == {gone: "is absent"}
+    # the outbox FIRST: skipping it must not end the walk over the dirs after it
+    assert SA.absent_dirs([ob, gone], ob) == {gone: "is absent"}
+    assert SA.absent_dirs([], ob) == {}
+
+
+def test_absent_dirs_reads_a_dir_that_lists_no_seal_as_unavailable(tmp_path):
+    full, empty, other = tmp_path / "full", tmp_path / "empty", tmp_path / "other"
+    for d in (full, empty, other):
+        d.mkdir()
+    (full / "n.tepna").write_bytes(b"x")
+    (other / "n.tepna.verdict.json").write_bytes(b"{}")  # a sidecar alone is not a seal
+    got = SA.absent_dirs([str(full), str(empty), str(other)], str(tmp_path / "outbox"))
+    assert got == {str(empty): "lists no seal", str(other): "lists no seal"}
+
+
+def test_kept_entries_reads_a_doubled_slash_on_either_side():
+    prev = {"/n//a.tepna": {"state": "verified"}, "/n/b.tepna": {"state": "refused"}, "/m/c.tepna": {}}
+    assert SA.kept_entries(prev, ["/n"]) == {"/n//a.tepna": {"state": "verified"}, "/n/b.tepna": {"state": "refused"}}
+    assert SA.kept_entries(prev, {"/n//": "is absent"}) == {
+        "/n//a.tepna": {"state": "verified"},
+        "/n/b.tepna": {"state": "refused"},
+    }
 
 
 def test_kept_entries_carries_only_the_seals_of_an_absent_dir_and_reads_a_trailing_slash():
@@ -585,6 +734,32 @@ def test_the_sample_whose_seal_was_not_written_is_NOT_RUN_with_the_sealer_reason
     o = SA.verdict_sample()
     _both(o)
     assert o["status"] == "NOT_RUN" and "UNKNOWN: no RFC 6979" in o["reason"]
+
+
+def test_main_prints_an_archive_that_went_unavailable_once_to_the_journal(tmp_path, capsys):
+    """Tern HXT-30: a lost archive printed nothing and logged nothing, so a timer read a quiet night."""
+    cfg, sp = _box(tmp_path)
+    arch = tmp_path / "nas"
+    arch.mkdir()
+    shutil.copy(sp, str(arch / os.path.basename(sp)))
+    cfg["seal"]["audit_dirs"] = [str(arch)]
+    p = tmp_path / "c.yaml"
+    p.write_text(json.dumps(cfg))
+    assert SA.main(["--config", str(p)]) == 0
+    capsys.readouterr()
+    shutil.rmtree(arch)
+    arch.mkdir()
+    assert SA.main(["--config", str(p)]) == 0
+    out = capsys.readouterr().out.splitlines()
+    assert out == [
+        "seal-audit: " + json.dumps({"dir": str(arch), "event": "unavailable", "kept": 1, "why": "lists no seal"}),
+        f"seal-audit: UNKNOWN — audit dir {arch} lists no seal (1 stored seal(s) kept, not judged)",
+    ]
+    log = open(os.path.join(cfg["root"], "seal-audit", "log.jsonl"), "rb").read().decode().splitlines()
+    assert json.loads(log[-1])["changes"] == [
+        {"dir": str(arch), "event": "unavailable", "kept": 1, "why": "lists no seal"}
+    ]
+    assert SA.main(["--config", str(p)]) == 0 and capsys.readouterr().out == ""
 
 
 def test_main(tmp_path, capsys, monkeypatch):
