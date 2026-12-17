@@ -2750,6 +2750,147 @@
       }
       T.ok('A6 control · a record count of 3 writes the SpO2 samples', nonzero(sim(edf('3'), [])) > 0, 'nothing written');
       T.ok('A6 · a negative record count writes the whole records, not nothing', nonzero(sim(edf('-1'), [])) > 0, 'nRec -1 was used as-is');
+
+      /* MSX-24 (Shrike 2466 A2) — the simulator says where it put the dips. With no scored event in
+         the session it places one each 20 minutes, and the demo status must name that fallback. */
+      var inf0 = {};
+      sim(edf('3'), [], inf0);
+      T.eq('MSX-24 · no scored event: the simulator reports the 20-min fallback', inf0.dips, 'fixed-20min');
+      var simClk = new Function('global', sl('simulateOximetrySA2') + '\nreturn simulateOximetrySA2;')({
+        CpapEdf: {
+          parseEdfClock: function () {
+            return { t0Ms: 0 };
+          }
+        }
+      });
+      var inf1 = {};
+      simClk(edf('3'), [1000], inf1);
+      T.eq('MSX-24 · a scored event inside the session aligns the dips', inf1.dips, 'scored-events');
+      var inf2 = {};
+      simClk(edf('3'), [60000], inf2);
+      T.eq('MSX-24 · a scored event outside the session is the fallback, not an alignment', inf2.dips, 'fixed-20min');
+      var noSpo2 = edf('3');
+      var nb = new Uint8Array(noSpo2);
+      for (var q = 0; q < 4; q++) nb[256 + q] = 'Flow'.charCodeAt(q);
+      var inf3 = { dips: 'stale' };
+      sim(noSpo2, [], inf3);
+      T.eq('MSX-24 · a buffer with no SpO2 channel reports no dips at all', inf3.dips, null);
+    });
+    group('MSX-24 / MSX-27 — the CPAPDex demo and comparator and the ECGDex device readers say what failed', 'cpapdex-app · ecgdex-app · load refusal · MSX-24 · MSX-27', function (T) {
+      /* Shrike 2466 A2, A4 and 2585 A1, A2. Each reader below runs on a stub, so every leg reads the
+         status or the message that the real function writes. */
+      var cp = (env.sources || {})['cpapdex-app.js'] || '';
+      var ec = (env.sources || {})['ecgdex-app.js'] || '';
+      if (!cp.trim() || !ec.trim()) {
+        T.skip('the CPAPDex and ECGDex reader refusals', 'sources not provided in this runner');
+        return;
+      }
+      var ds = new Function(_appSlice(T, cp, 'demoStatus') + '\nreturn demoStatus;')();
+      T.eq('demoStatus · every session aligned keeps the old text', ds(1, 1, [], 5), 'Loaded demo night · SpO₂ oximeter simulated on the SA2 lane (desats aligned to scored events)');
+      T.ok('demoStatus · no aligned session names the 20-min fallback', /no scored event in the session, so one desat each 20 min/.test(ds(1, 0, [], 5)), ds(1, 0, [], 5));
+      T.ok('demoStatus · a mixed set gives the count of each', /aligned to scored events in 1 of 2 sessions, one each 20 min in the rest/.test(ds(2, 1, [], 5)), ds(2, 1, [], 5));
+      T.ok(
+        'demoStatus · a file that did not load is named with its count',
+        /1 of 5 demo files did not load: a_BRP\.edf \(404\)/.test(ds(0, 0, ['a_BRP.edf (404)'], 5)),
+        ds(0, 0, ['a_BRP.edf (404)'], 5)
+      );
+      T.eq('demoStatus · nothing to add is null, never an empty claim', ds(0, 0, [], 5), null);
+
+      /* loadDemo runs on synchronous thenables, so the whole chain settles inside this group. */
+      var sp = function (ok, v) {
+        return {
+          then: function (f, r) {
+            try {
+              var h = ok ? f : r;
+              if (!h) return this;
+              var x = h(v);
+              return x && typeof x.then === 'function' ? x : sp(true, x);
+            } catch (e) {
+              return sp(false, e);
+            }
+          },
+          catch: function (r) {
+            return this.then(null, r);
+          }
+        };
+      };
+      var demo = function (missing, decodeErr, untouched) {
+        var el = { textContent: '', className: '' };
+        var setStatus = function (m, k) {
+          el.textContent = m || '';
+          el.className = 'status' + (k ? ' ' + k : '');
+        };
+        var fetch = function (url) {
+          var nm = url.replace('uploads/', '');
+          if (missing.indexOf(nm) >= 0) return sp(true, { ok: false, status: 404 });
+          return sp(true, {
+            ok: true,
+            arrayBuffer: function () {
+              return sp(true, new ArrayBuffer(4));
+            }
+          });
+        };
+        var simStub = function (buf, ev, info) {
+          info.dips = untouched ? null : 'fixed-20min';
+          return buf;
+        };
+        var handleEntries = function () {
+          if (decodeErr) setStatus('decode failed', 'error');
+          else setStatus('');
+        };
+        var src = 'var DEMO_FILES = ["n_BRP.edf", "n_SA2.edf", "n_EVE.edf"];\n' + _appSlice(T, cp, 'loadDemo') + '\n' + _appSlice(T, cp, 'demoStatus');
+        var ld = new Function('setStatus', 'fetch', 'handleEntries', 'simulateOximetrySA2', 'global', '$', src + '\nreturn loadDemo;')(setStatus, fetch, handleEntries, simStub, {}, function () {
+          return el;
+        });
+        ld();
+        return el;
+      };
+      var d0 = demo([], false);
+      T.ok('CONTROL · loadDemo with every file names the fallback and no missing file', /one desat each 20 min/.test(d0.textContent) && !/did not load/.test(d0.textContent), d0.textContent);
+      var d1 = demo(['n_BRP.edf'], false);
+      T.ok('loadDemo · a demo file that did not load is named with its reason', /1 of 3 demo files did not load: n_BRP\.edf \(404\)/.test(d1.textContent), d1.textContent);
+      var d3 = demo([], false, true);
+      T.eq('loadDemo · an SA2 buffer that came back untouched claims no simulation', d3.textContent, '');
+      var d2 = demo(['n_BRP.edf'], true);
+      T.ok('loadDemo · a decode failure keeps its own error message', d2.textContent === 'decode failed' && /error/.test(d2.className), d2.textContent);
+
+      /* 2585 A1 — the live comparator reader. */
+      var host = { innerHTML: 'old panel' };
+      function FRbad() {}
+      FRbad.prototype.readAsArrayBuffer = function () {
+        this.onerror();
+      };
+      var cmpFn = new Function('$', 'CURRENT', 'FileReader', 'global', 'CpapRender', _appSlice(T, cp, 'compareLiveCapture') + '\nreturn compareLiveCapture;')(
+        function () {
+          return host;
+        },
+        { sessions: [{ _brpRaw: {} }] },
+        FRbad,
+        {},
+        {}
+      );
+      cmpFn([{ name: 'live_BRP.edf' }]);
+      T.ok('comparator · a live file the browser will not read says so', /could not read the live file/.test(host.innerHTML), host.innerHTML);
+
+      /* 2585 A2 — the three ECGDex device readers. */
+      ['loadDeviceRR', 'loadDeviceHR', 'loadDeviceACC'].forEach(function (fn) {
+        var errs = [];
+        function FR() {
+          this.error = { message: 'permission denied' };
+        }
+        FR.prototype.readAsText = function () {
+          this.onerror();
+        };
+        var f = new Function('FileReader', 'showErr', 'DSP', _appSlice(T, ec, fn) + '\nreturn ' + fn + ';')(
+          FR,
+          function (m) {
+            errs.push(m);
+          },
+          {}
+        );
+        f({ name: 'dev_' + fn + '.txt' });
+        T.ok(fn + ' · an unreadable device file names itself', errs.length === 1 && errs[0] === 'Could not read dev_' + fn + '.txt: permission denied.', JSON.stringify(errs));
+      });
     });
     group('Integrator app mutation-kill — A1–A8 of the 2026-12-01 app sweep', 'integrator-app · mutation-kill · absence-clock', function (T) {
       var src = (env.sources || {})['integrator-app.js'] || '';
