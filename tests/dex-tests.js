@@ -111348,7 +111348,7 @@
            §4b family and is how the old code would have gone wrong if it had branched at all. */
         T.ok(
           '§3.1 · …decided over ALL failing lines, not the printed sample',
-          /const failLines = out\.split/.test(_vfSrc) && !/\.slice\(0, 8\)\s*;\s*\n\s*console\.error\(paint\('✕ the suite is RED/.test(_vfSrc),
+          /const failLines = suiteOut\.split/.test(_vfSrc) && !/\.slice\(0, 8\)\s*;\s*\n\s*console\.error\(paint\('✕ the suite is RED/.test(_vfSrc),
           'failLines is unsliced at the decision'
         );
       }

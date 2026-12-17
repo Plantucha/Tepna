@@ -521,13 +521,19 @@ export function isAncestor(a, b) {
   }
 }
 
+/** The ledger, or a throw that names the file. An absent ledger is not an empty one: the ratchet read it
+ *  as 0 open survivors, and `ingest` would write a new file over an unreadable one. */
 export function readLedger(p = LEDGER_PATH) {
+  let doc;
   try {
-    return JSON.parse(fs.readFileSync(p, 'utf8'));
-  } catch {
-    return { ...EMPTY, entries: [] };
+    doc = JSON.parse(fs.readFileSync(p, 'utf8'));
+  } catch (e) {
+    throw new LedgerUnreadable(`the ledger ${p} does not read (${e.code ?? e.message}), so no entry was examined`);
   }
+  if (!Array.isArray(doc?.entries)) throw new LedgerUnreadable(`the ledger ${p} holds no entries list, so no entry was examined`);
+  return doc;
 }
+export class LedgerUnreadable extends Error {}
 
 export function writeLedger(ledger, p = LEDGER_PATH) {
   const out = { ...EMPTY, ...ledger, _README: EMPTY._README };
@@ -802,13 +808,36 @@ function cmdOrphans(argv) {
   return 0;
 }
 
+/** The ratchet's object when the ledger did not read: NOT_RUN over nothing, never NOT_APPLICABLE. */
+export function unreadLedgerVerdict({ expect, reason }) {
+  return makeVerdict({
+    gate: 'mutation-survivor-ratchet',
+    tool: 'tools/mutation-survivors.mjs',
+    status: 'NOT_RUN',
+    scope: 'internal',
+    population: { checked: 0, eligible: 0, excluded: 0 },
+    criterion: { name: 'open_survivors', threshold: expect, unit: 'entries', direction: 'lte' },
+    result: null,
+    evidence: ['mutation-survivors.json'],
+    reason
+  });
+}
+
 function cmdRatchet(argv) {
   const expect = Number(arg('--expect', argv));
   if (!Number.isInteger(expect)) {
     console.error('ratchet needs --expect N');
     return 2;
   }
-  const ledger = readLedger();
+  let ledger;
+  try {
+    ledger = readLedger();
+  } catch (e) {
+    if (!(e instanceof LedgerUnreadable)) throw e;
+    console.log(JSON.stringify(unreadLedgerVerdict({ expect, reason: e.message })));
+    console.error(`mutation-survivors: REFUSING — ${e.message}`);
+    return 2;
+  }
   const actual = openCount(ledger);
   const noPr = (ledger.entries || []).filter((e) => e.state === 'open' && !e.pr).length;
   const orphaned = (ledger.entries || []).filter((e) => e.state === 'orphaned').length;
@@ -830,6 +859,27 @@ function selftest() {
       console.log(`  ✗ ${what}\n      got  ${JSON.stringify(got)}\n      want ${JSON.stringify(want)}`);
     } else console.log(`  ✓ ${what}`);
   };
+
+  console.log('\nan absent ledger is not an empty one');
+  const readsAs = (p) => {
+    try {
+      return readLedger(p).entries.length;
+    } catch (e) {
+      return e instanceof LedgerUnreadable ? 'refused' : String(e);
+    }
+  };
+  const ledgerDir = fs.mkdtempSync(path.join(os.tmpdir(), 'survivors-'));
+  const ledgerAt = (text) => {
+    const p = path.join(ledgerDir, 'l.json');
+    fs.writeFileSync(p, text);
+    return p;
+  };
+  ck('an absent ledger refuses', readsAs(path.join(ledgerDir, 'absent.json')), 'refused');
+  ck('a ledger that does not parse refuses', readsAs(ledgerAt('{')), 'refused');
+  ck('a ledger with no entries list refuses', readsAs(ledgerAt('{}')), 'refused');
+  ck('CONTROL · an empty entries list is a readable ledger', readsAs(ledgerAt('{"entries":[]}')), 0);
+  fs.rmSync(ledgerDir, { recursive: true, force: true });
+  ck('the ratchet over an unread ledger is NOT_RUN', unreadLedgerVerdict({ expect: 0, reason: 'x' }).status, 'NOT_RUN');
 
   console.log('\nthe key is CONTENT — a mutmut index is not a name');
   ck(
@@ -1281,5 +1331,11 @@ if (isCliEntry(import.meta.url)) {
     console.error('usage: mutation-survivors.mjs ingest <verdict.json> --pr N --lane py|js | list | close | orphans [--lane py] | ratchet --expect N | migrate [--check] | --selftest');
     process.exit(2);
   }
-  process.exit(fn(argv));
+  try {
+    process.exit(fn(argv));
+  } catch (e) {
+    if (!(e instanceof LedgerUnreadable)) throw e;
+    console.error(`mutation-survivors: REFUSING — ${e.message}`);
+    process.exit(2);
+  }
 }
