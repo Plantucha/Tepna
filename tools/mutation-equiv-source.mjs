@@ -38,7 +38,7 @@ import path from 'node:path';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
 import { isCliEntry, refuseUnknownArgvOrExit } from './argv-guard.mjs';
-import { draftableShape, functionSpan, lineShape, parseAssignment, recordedLineState, splitKey } from './mutation-key-core.mjs';
+import { draftableShape, functionSpan, functionSpans, lineShape, parseAssignment, recordedLineState, splitKey } from './mutation-key-core.mjs';
 import { escapeRe } from './regex-escape-core.mjs';
 import { makeVerdict } from './verdict-emit.mjs';
 import { exitFor } from './verdict-exit.mjs';
@@ -233,11 +233,29 @@ export function readContexts(masked, span, name) {
   return reads;
 }
 
+/* AN `and` / `or` OPERAND IS A VALUE (Shrike 896 S1). Python returns one of the operands, so
+   `return a and quiet` publishes `quiet` itself, and `None` → `""` changes the output when `a` is
+   truthy. An operand next to `and` / `or` reads as truth only when the whole chain is the condition
+   of an `if`, `elif` or `while` statement: the statement starts with the keyword, and the text
+   between the keyword and the name holds no bracket, colon, `=`, `lambda` or ternary. A chain the
+   reader cannot place reads as a value, which proposes a fixture and never closes an entry. */
+export function boolChainIsCondition(before) {
+  const m = /^\s*(if|elif|while)\s(.*)$/.exec(before);
+  if (!m) return false;
+  return !/[()[\]{}:=]|\blambda\b|\bif\b|\belse\b/.test(m[2]);
+}
+
 export function contextOf(before, after) {
   if (/^\s*is\s+(not\s+)?None\b/.test(after)) return 'identity';
   if (/\bis\s+(not\s+)?$/.test(before)) return 'identity';
-  const beforeOk = /(^|[\s([,])(if|elif|while|and|or|not)\s+$/.test(before);
-  const afterOk = /^\s*(:|\)|\]|$|else\b|and\b|or\b)/.test(after);
+  const beforeDirect = /(^|[\s([,])(if|elif|while|not)\s+$/.test(before);
+  const beforeBool = /(^|[\s([,])(and|or)\s+$/.test(before);
+  const afterDirect = /^\s*(:|\)|\]|$|else\b)/.test(after);
+  const afterBool = /^\s*(and|or)\b/.test(after);
+  /* `not NAME` reads the truth whatever follows it, and the condition keyword right before the name
+     makes the chain the condition. Only a bare `and` / `or` before the name needs the statement check. */
+  const beforeOk = beforeDirect || (beforeBool && boolChainIsCondition(before));
+  const afterOk = afterDirect || afterBool;
   if (beforeOk && afterOk) return 'truthiness';
   return 'value';
 }
@@ -298,7 +316,9 @@ export function classifyEntry(src, entry) {
   const shape = lineShape(halves.before, halves.after);
   const lines = String(src).split('\n');
   const masked = maskPython(src);
-  const span = functionSpan(lines, fname);
+  /* THE SPAN THAT HOLDS THE LINE. A property and its setter share one name, and a proof read from the
+     other body would be about code the mutant does not touch. */
+  const span = functionSpans(lines, fname).find((sp) => state.at[0] >= sp[0] && state.at[0] < sp[1]);
   if (!span) return { class: 'unresolved', reason: `no function named ${fname} in the module` };
 
   /* THE FIELD HINT IS OWED BY EVERY CLASS, not only by the one that can be killed. A key the
@@ -538,7 +558,12 @@ const FIX = [
   '',
   'def other(x):',
   '    quiet = "elsewhere"',
-  '    return quiet'
+  '    return quiet',
+  '',
+  '',
+  'def leak(a):',
+  '    quiet = None',
+  '    return a and quiet'
 ].join('\n');
 
 const K = (before, after) => `- ${before} | + ${after}`;
@@ -635,6 +660,16 @@ export function selftest() {
   eq(contextOf('    y = f(', ')'), 'value', 'a call argument');
   eq(contextOf('    y = ', ' - 1'), 'value', 'arithmetic');
   eq(contextOf('    if ', ' < 60:'), 'value', 'a comparison is not a truthiness test');
+  // Shrike 896 S1: an `and` / `or` operand carries its value unless the chain is a condition.
+  eq(contextOf('    return a and ', ''), 'value', '896 S1 · `return a and NAME` publishes NAME');
+  eq(contextOf('    y = a or ', ''), 'value', '896 S1 · `y = a or NAME` stores NAME');
+  eq(contextOf('    y = f(a and ', ')'), 'value', '896 S1 · an `and` inside a call argument passes NAME on');
+  eq(contextOf('    if f(a and ', '):'), 'value', '896 S1 · an `and` inside a call in a condition passes NAME on');
+  eq(contextOf('    y = b if a and ', ' else c'), 'value', '896 S1 · a chain after a ternary `if` the check cannot place reads as a value');
+  eq(contextOf('    while a or ', ':'), 'truthiness', '896 S1 CONTROL · a `while` chain is a condition');
+  eq(contextOf('    elif a and b or ', ':'), 'truthiness', '896 S1 CONTROL · a longer `elif` chain is a condition');
+  eq(contextOf('    y = not ', ' and a'), 'truthiness', '896 S1 CONTROL · `not NAME` reads the truth before an `and`');
+  eq(cls('quiet = None', 'quiet = ""', 'leak'), 'observable', '896 S1 · `None` → `""` under `return a and NAME` is no proof');
 
   // ── the verdict object ──
   const rows = (classes) => classes.map((c, i) => ({ entry: { key: `k${i}` }, verdict: { class: c } }));

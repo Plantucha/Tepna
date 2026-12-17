@@ -34,6 +34,12 @@
    supersession, never closes anything, and its verdict decides only whether the
    ranking is good enough to be worth reading.
 
+   THE JUDGE READING (WRITE-ROOT-ADOPTION §6). The benchmark reads the citations and
+   the supersede pairs from the briefs of the tree it resolves. A run launched from
+   another worktree ranked the briefs of this checkout and reported the recall for
+   that one. It now refuses with exit 2. `--selftest` and `--verdict-sample` read no
+   brief, so they keep their reach.
+
    MEMORY. The chunk index is ~768 MB. It is STREAMED line by line and only one
    mean vector per brief is retained (544 x 1024 floats, about 4.5 MB), per the
    owner's lazy-load rule.
@@ -47,9 +53,10 @@ import { dirname, join } from 'node:path';
 import { isCliEntry } from './argv-guard.mjs';
 import { producedByOf } from './corpus-scope-core.mjs';
 import { exitFor } from './verdict-exit.mjs';
+import { judgeRootOrDie } from './write-root.mjs';
 
 const Verdict = createRequire(import.meta.url)('../verdict.js');
-const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
+let ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 /* A WORKTREE'S `.git` IS A FILE, not a directory, so `join(ROOT, '.git/...')` resolves to nothing
    there and the tool refused with "no brief vectors" — which reads as an empty index rather than as a
    path that was never looked at. Ask git for the common dir, as verify-fixtures does. */
@@ -288,6 +295,8 @@ function statusLine(text) {
 
 async function main() {
   const argv = process.argv.slice(2);
+  /* The verdict judges the checkout of the run, so a run from another checkout refuses here. */
+  ROOT = judgeRootOrDie(import.meta.url);
   const vectors = await loadBriefVectors();
   if (!vectors.size) {
     console.error('brief-gaps: REFUSING — no brief vectors in the chunk index; it is a local cache and ships with nothing');

@@ -21437,11 +21437,11 @@
         }
         return v;
       })();
-      function mk(node, noiseStd, seed) {
+      function mk(node, noiseStd, seed, span) {
         var nz = normals(seed, NE),
           eps = [];
         for (var i = 0; i < NE; i++) {
-          eps.push({ tMin: i * 5, rmssd: +(truth[i] + noiseStd * nz[i]).toFixed(1), hr: 55, motionIndex: 0.1 });
+          eps.push({ tMin: i * 5, tMs: span ? span.grid + i * 300000 : undefined, rmssd: +(truth[i] + noiseStd * nz[i]).toFixed(1), hr: 55, motionIndex: 0.1 });
         }
         var whole = +(
           eps.reduce(function (a, e) {
@@ -21451,7 +21451,10 @@
         return A(
           {
             schema: { node: node },
-            recording: { startEpochMs: t0, durationMin: 240 },
+            recording: Object.assign(
+              { startEpochMs: t0, durationMin: 240 },
+              span ? { computeStartMs: span.grid, computeEndMs: t0 + 4 * 3600000, epochGridStartMs: span.grid, epochGridSource: span.source } : {}
+            ),
             quality: { analyzablePct: 95 },
             hrv: { time: { rmssd: whole, sdnn: +(whole * 1.3).toFixed(1) } },
             timeseries: { epochs: eps },
@@ -21467,6 +21470,34 @@
       T.ok('consensus block produced', !!blk);
       if (!blk) return;
       T.ok('TCH attached + ok', !!(blk.tch && blk.tch.ok), 'status=' + blk.tchStatus);
+      /* EDGE-SETTLE-FLOOR item 4 — the hat opens the three grids together. Legs with no computed span
+         (the block above) keep the absolute 5-min key and state no window. Three legs on their own
+         starts share the latest start, and each states its offset. Three legs of one fold stand at 0. */
+      T.eq('a leg with no computed span gives no common window', blk.tch && JSON.stringify([blk.tch.commonWindow, blk.tch.gridOffsetSec]), '[null,null]');
+      var hatOf = function (spans) {
+        var c = FC([mk('ECGDex', 2, 11, spans[0]), mk('HRVDex', 5, 22, spans[1]), mk('PpgDex', 14, 33, spans[2])], 1000);
+        return (c && c.blocks && c.blocks[0] && c.blocks[0].tch) || {};
+      };
+      var ownHat = hatOf([
+        { grid: t0 + 140000, source: 'own-start' },
+        { grid: t0 + 60000, source: 'own-start' },
+        { grid: t0 + 270000, source: 'own-start' }
+      ]);
+      T.eq('the common start is the latest of the three', ownHat.commonWindow && ownHat.commonWindow.startMs - t0, 270000);
+      // ECG opens at 440 s: 170 s past 270, so its nearest window is the second one, 130 s later.
+      T.eq('…and each leg states how far its own windows stand from it', JSON.stringify(ownHat.gridOffsetSec), '{"ECGDex":-130,"HRVDex":90,"PpgDex":0}');
+      var foldHat = hatOf(
+        [0, 1, 2].map(function () {
+          return { grid: t0 + 270000, source: 'common-window' };
+        })
+      );
+      T.eq('legs of one fold stand on one grid', JSON.stringify([foldHat.commonWindow && foldHat.commonWindow.startMs - t0, foldHat.gridOffsetSec]), '[270000,{"ECGDex":0,"HRVDex":0,"PpgDex":0}]');
+      var GN = env.IntegratorRender && env.IntegratorRender.tchGridNote;
+      if (GN) {
+        var note = GN(ownHat);
+        T.ok('the card names the sensors that stand off the grid, and only those', /ECGDex \u2212130/.test(note) && /HRVDex \+90/.test(note) && !/PpgDex/.test(note), note);
+        T.eq('…and says nothing for one fold or for a hat with no window', GN(foldHat) + GN(blk.tch), '');
+      } else T.skip('the hat card note is reachable', 'integrator-render.js is not wired in this lane');
       if (blk.tch && blk.tch.ok) {
         T.eq('TCH names noisiest node (PpgDex) as culprit', blk.tch.culprit, 'PpgDex');
         T.ok('TCH covers 3 nodes over ≥12 epochs', blk.tch.n >= 12 && Object.keys(blk.tch.sigma2).length === 3, 'n=' + blk.tch.n);
@@ -24095,6 +24126,13 @@
         T.skip('env.PPGUI.lineChart available', 'render module not co-loaded in this runner');
         return;
       }
+      /* BDG-3 (2307 A1). The rise label read the field with no guard, so an absent rise time drew "rise nullms". */
+      var pulse = [0, 0.4, 1, 0.6, 0.3, 0.1, 0];
+      var riseOf = function (ms) {
+        return U.medianPulseChart({ beat: pulse }, { beat: pulse, marks: { footI: 0, sysI: 2 }, riseTimeMs: ms });
+      };
+      T.ok('BDG-3 · an absent rise time draws a dash, never "nullms"', /rise —<\/text>/.test(riseOf(null)) && !/null/.test(riseOf(null)), riseOf(null).slice(-600));
+      T.ok('BDG-3 · CONTROL · a measured rise time still prints in ms', /rise 180ms<\/text>/.test(riseOf(180)), riseOf(180).slice(-600));
       var cnt = function (s, re) {
         return (String(s).match(re) || []).length;
       };
@@ -28357,7 +28395,7 @@
          equality so a future second literal is caught rather than inferred from the single-declaration
          check alone. */
       T.eq(
-        'the closure is exactly the thirteen modules the realm loads (clock-seam.js since 2026-10-30: the fold runs OxyDex, which scans for a clock seam; sq-table.js since 2026-11-26: ECGDex and PpgDex throw without it; muse-frame.js and pat-align.js since 2026-11-26: the forehead corner)',
+        'the closure is exactly the fourteen modules the realm loads (integrator-tch.js since 2026-12-17: the fold reads the common window of the three legs from it; clock-seam.js since 2026-10-30: the fold runs OxyDex, which scans for a clock seam; sq-table.js since 2026-11-26: ECGDex and PpgDex throw without it; muse-frame.js and pat-align.js since 2026-11-26: the forehead corner)',
         mods.slice().sort().join(','),
         [
           'clock.js',
@@ -28367,6 +28405,7 @@
           'dex-export.js',
           'ecgdex-dsp.js',
           'integrator-dsp.js',
+          'integrator-tch.js',
           'muse-frame.js',
           'oxydex-dsp.js',
           'oxydex-util.js',
@@ -35972,6 +36011,9 @@
           'out.flagWindow0 = flags({ windowMin: 0 });',
           'out.flagNaN = flags({ windowMin: NaN });',
           'out.flagBand = flags({ scanLo: 1200, scanHi: -1200 });',
+          "out.flagRef = flags({ ref: 'ppg_ppg' });",
+          "out.flagTp = flags({ timingPoint: 'Peak' });",
+          "out.flagModesOk = flags({ ref: 'ppg-ppg', timingPoint: 'peak' }).concat(flags({ ref: 'ecg', timingPoint: 'foot' }));",
           "const row = (o) => Object.assign({ night: '2026-06-11', win: 0, maxStepE: 1, maxStepP: 1, rawMaxStepE: 1, rawMaxStepP: 1, rawStepAtDevE: 5, rawStepAtDevP: 5, stepHiddenE: 1, stepHiddenP: 1, spanE: 9e6, spanP: 9e6 }, o);",
           'out.annClean = M.stepAnnotations([row({})], 120);',
           'out.annHidden = M.stepAnnotations([row({ rawMaxStepE: 940, stepHiddenE: 940 })], 120);',
@@ -36027,6 +36069,10 @@
         T.ok('--window 0 is refused by name', R.flagWindow0.length === 1 && /--window 0/.test(R.flagWindow0[0]), JSON.stringify(R.flagWindow0));
         T.ok('--window NaN is refused by name', R.flagNaN.length === 1 && /--window NaN/.test(R.flagNaN[0]), JSON.stringify(R.flagNaN));
         T.ok('a scan band that cannot be strided is refused', R.flagBand.length === 1 && /--scan-hi/.test(R.flagBand[0]), JSON.stringify(R.flagBand));
+        /* Shrike 899 F1 · a mode value the code does not branch on is refused, never run as the default. */
+        T.ok('899 F1 · --ref ppg_ppg is refused by name', R.flagRef.length === 1 && /--ref ppg_ppg/.test(R.flagRef[0]), JSON.stringify(R.flagRef));
+        T.ok('899 F1 · --timing-point Peak is refused by name', R.flagTp.length === 1 && /--timing-point Peak/.test(R.flagTp[0]), JSON.stringify(R.flagTp));
+        T.eq('899 F1 CONTROL · the four values the code branches on pass', JSON.stringify(R.flagModesOk), '[]');
 
         /* 7 · The step the smoothed field cannot carry. ANNOTATION, never a refusal: `clock.js:985`
                records that a bound over `rawMaxStepMs` would move 287 accepted axes at once, and that
@@ -67351,10 +67397,10 @@
       T.ok('C4 · the left foot snaps DOWN onto the sample grid', /const a = Math\.floor\(pinFid\[i\]\)/.test(src));
       T.ok('C4 · the right foot snaps UP onto the sample grid', /b = Math\.ceil\(pinFid\[i \+ 1\]\)/.test(src));
       T.ok('C4 · no unsnapped foot reaches the overlap test', src.indexOf('const a = pinFid[i],') < 0);
-      T.ok('C9 · `omit` is the LAST parameter of buildEpochs (back-compat)', /function buildEpochs\(nn, tt, motion, perfWindow, cleanMask, agreeI, adj, omit\)/.test(src));
+      T.ok('C9 · `omit` keeps its position in buildEpochs, and the grid follows it (back-compat)', /function buildEpochs\(nn, tt, motion, perfWindow, cleanMask, agreeI, adj, omit, grid\)/.test(src));
       T.ok('C9 · the epoch slice reaches timeDomain', /timeDomain\(seg, segMask, segOmit, segAdj\)/.test(src));
       T.ok('C9 · no hardcoded null is passed for the epoch omit', src.indexOf('timeDomain(seg, segMask, null') < 0);
-      T.ok('C9 · the record walk hands its own omit channel to the epochs', /buildEpochs\(nn, corr\.tt, motion, perfWindow, cleanMask, agreeI, adj, spansOmit\)/.test(src));
+      T.ok('C9 · the record walk hands its own omit channel to the epochs', /buildEpochs\(nn, corr\.tt, motion, perfWindow, cleanMask, agreeI, adj, spansOmit, rec\.epochGrid\)/.test(src));
       T.ok('∅ the epoch names its refusal, and only on a refusal', /\.\.\.\(td\.dispersionReason \? \{ dispersionReason: td\.dispersionReason \} : \{\}\)/.test(src));
       T.ok('the epoch grid is still 300 s (the realm below pins the same number)', /const _PPG_EPOCH_SEC = 300;/.test(src));
 
@@ -67424,7 +67470,7 @@
       /* ── REALM 2: timeDomain + buildEpochs, over a hand-built interval series ──────────────── */
       var t0 = src.indexOf('  function timeDomain(nn, cleanMask, omit, adj) {'),
         t1 = src.indexOf("  /* Half of `r1`'s last published decimal place"),
-        b0 = src.indexOf('  function buildEpochs(nn, tt, motion, perfWindow, cleanMask, agreeI, adj, omit) {'),
+        b0 = src.indexOf('  function buildEpochs(nn, tt, motion, perfWindow, cleanMask, agreeI, adj, omit, grid) {'),
         b1 = src.indexOf('  //  fmt helpers (Clock Contract');
       T.ok('anti-vacuity · timeDomain slices out', t0 > 0 && t1 > t0, 'slice ' + t0 + '…' + t1);
       T.ok('anti-vacuity · buildEpochs slices out', b0 > 0 && b1 > b0, 'slice ' + b0 + '…' + b1);
@@ -72444,6 +72490,15 @@
       T.ok('a stored string reaches the banner escaped', ban.indexOf('&lt;b&gt;x&lt;/b&gt;') !== -1 && ban.indexOf('<b>x</b>') === -1, ban);
       T.ok('a stored build stamp is printed', /The build that made it: abc123\./.test(U.reviewBannerHtml(ev)), 'the stamp is absent from the banner');
       T.ok('a scrubbed export says so', /scrubbed/.test(U.reviewBannerHtml(ev)), 'the banner is silent on the scrub');
+      /* BDG-3 (2305 A1). An export with no event list printed "0 stage-change events are stored". */
+      var noList = JSON.parse(text);
+      delete noList.ganglior_events;
+      var noListRv = D.loadOwnExport(noList);
+      var noListBan = U.reviewBannerHtml(noListRv);
+      T.eq('BDG-3 · the loader marks an export that holds no event list', JSON.stringify([noListRv.eventsAbsent, rv.eventsAbsent]), '[true,false]');
+      T.ok('BDG-3 · the banner names the absent list and prints no count', /carries no stage-change event list/.test(noListBan) && !/\d stage-change events/.test(noListBan), noListBan);
+      noList.ganglior_events = [];
+      T.ok('BDG-3 · CONTROL · a stored empty list still counts 0', /0 stage-change events are stored/.test(U.reviewBannerHtml(D.loadOwnExport(noList))), 'the measured zero is gone');
       var slots = {};
       for (i = 0; i < U.SUMMARY_SLOTS.length; i++) slots[U.SUMMARY_SLOTS[i][0]] = U.SUMMARY_SLOTS[i][1];
       T.eq(
@@ -72646,6 +72701,19 @@
       T.ok('a session with no start stamp says so', /carries no start stamp/.test(ban), ban);
       T.ok('a stored build stamp is printed', /The build that made it: abc123\./.test(U.reviewBannerText(ev)), 'the stamp is absent from the banner');
       T.ok('a scrubbed export says so', /scrubbed/.test(U.reviewBannerText(ev)), 'the banner is silent on the scrub');
+      /* BDG-3 (2304 A2). A session with no event list added 0 to the count, and no word named it. */
+      var m1 = JSON.parse(text),
+        m2 = JSON.parse(text);
+      delete m1.ganglior_events;
+      var none = D.loadOwnExport(m1);
+      var part = D.loadOwnExport({ schema: own, recordings: [m1, m2] });
+      T.eq('BDG-3 · the loader counts the sessions that hold no event list', JSON.stringify([none.eventsAbsentIn, part.eventsAbsentIn, rv.eventsAbsentIn]), '[1,1,0]');
+      var noneBan = U.reviewBannerText(none),
+        partBan = U.reviewBannerText(part);
+      T.ok('BDG-3 · with no list at all the banner names it and prints no count', /carries no posture-change event list/.test(noneBan) && !/\d posture-change/.test(noneBan), noneBan);
+      T.ok('BDG-3 · with one list of two the banner prints the count and the missing session', /\d posture-change events are stored\. 1 of the 2 sessions carry no event list/.test(partBan), partBan);
+      m1.ganglior_events = [];
+      T.ok('BDG-3 · CONTROL · a stored empty list still counts 0', /0 posture-change events are stored\. The export/.test(U.reviewBannerText(D.loadOwnExport(m1))), 'the measured zero is gone');
       var wb = U.reviewBannerText(wrap);
       T.ok('a wrapper names its session count and the stamp on screen', /stores 3 sessions/.test(wb) && /starts 1970-01-01 00:00\./.test(wb), wb);
       T.eq(
@@ -90989,6 +91057,26 @@
         var h3 = M.oxyClinicalSummary({ events: [], crossNight: { metrics: { meanSpo2: nul } } }, [{ date: '2026-11-01', stats: { durationMin: 400, meanSpo2: 96, minSpo2: 91 }, flags: [] }]);
         T.ok('∅ an absent envelope mean prints the dash, never 0.00 or NaN', /k-val">—</.test(h3) && h3.indexOf('NaN') < 0 && h3.indexOf('0.00') < 0);
         T.ok('∅ …and a dash trend word draws no note', !/k-note">—</.test(h3));
+        /* BDG-3 (2298 A2). The mean printed with no disc when the export stored no grade. */
+        var trendOf = function (h) {
+          return h.slice(h.indexOf('Multi-night trend'));
+        };
+        T.ok('BDG-3 · with no stored grade and no registry, the card says that no grade is stored', /grade not stored/.test(trendOf(h2)), trendOf(h2).slice(0, 300));
+        T.ok('BDG-3 · an absent mean carries no grade text', !/grade not stored/.test(trendOf(h3)), trendOf(h3).slice(0, 300));
+        win.OxyRegistry = {
+          badgeForLabel: function (label, fallback) {
+            return label === 'meanSpo2' && fallback === false ? '<i class="disc-meanSpo2"></i>' : '';
+          }
+        };
+        var h4 = M.oxyClinicalSummary({ events: [], crossNight: { metrics: { meanSpo2: leg } } }, [{ date: '2026-11-01', stats: { durationMin: 400, meanSpo2: 96, minSpo2: 91 }, flags: [] }]);
+        delete win.OxyRegistry;
+        T.ok('BDG-3 · …and with the registry it takes the disc of its own metric id', /disc-meanSpo2/.test(trendOf(h4)) && !/grade not stored/.test(trendOf(h4)), trendOf(h4).slice(0, 300));
+        var pill = src.slice(src.indexOf('var readScore = n.karv'), src.indexOf('var leftHtml ='));
+        T.ok(
+          'BDG-3 · the night-row pill grades the score that it prints',
+          /evBadge\(n\.karv \? 'Recovery Readiness' : 'Sleep Stability'\)/.test(pill) && /readBadge \+ '💪 ' \+ readScore/.test(pill),
+          pill.slice(0, 700)
+        );
       }
     );
 
@@ -100828,7 +100916,7 @@
          a full analyze run would need a synthetic overnight recording to reach one. */
       var t0 = src.indexOf('  function timeDomain(nn, cleanMask, omit, adj) {'),
         t1 = src.indexOf("  /* Half of `r1`'s last published decimal place"),
-        b0 = src.indexOf('  function buildEpochs(nn, tt, motion, perfWindow, cleanMask, agreeI, adj, omit) {'),
+        b0 = src.indexOf('  function buildEpochs(nn, tt, motion, perfWindow, cleanMask, agreeI, adj, omit, grid) {'),
         b1 = src.indexOf('  //  fmt helpers (Clock Contract'),
         s0 = src.indexOf('  const PPG_BEAT_GAP_SEC = 5;'),
         s1 = src.indexOf('  function lombScargle(tt, nn) {');
@@ -103182,13 +103270,343 @@
       );
     });
 
+    /* EDGE-SETTLE-FLOOR item 5 — A METRIC DOES NOT READ THE SETTLING EDGE.
+     Each leg builds one clean recording per sensor and a twin with an artefact in the edge. The
+     artefact fills the sensor's OWN start floor to its last second, because one fixed length cannot
+     test three floors: 200 s runs past the 140 s ECG floor and the 60 s ring floor. The control plants
+     the same artefact past the floor, where the metrics MUST move — without it, a metric block that
+     reads nothing at all would pass. */
+    group(
+      'EDGE-SETTLE · no metric reads the settling edge, and the time base does not move',
+      'ecgdex-dsp.js, ppgdex-dsp.js and oxydex-dsp.js cut the edge floors of kernel-constants.js before they compute',
+      function (T) {
+        var E = env.ECGDSP || env.ECGDex,
+          P = env.PPGDSP,
+          PX = env.PpgDex,
+          O = env.OxyDex,
+          K = env.DexKernel && env.DexKernel.EDGE_SETTLE;
+        if (!(E && E.analyzeSettled && P && P.settleRecord && PX && PX.compute && O && O.compute && K)) {
+          T.skip('the three nodes and the floor table are reachable', 'this group reads the settle road of all three nodes');
+          return;
+        }
+        var T0 = Date.UTC(2026, 5, 17, 1, 0, 0),
+          LAG = 0; // ms by which the recording under construction starts after T0 (item 6 sets it)
+        var iso = function (ms) {
+          return new Date(Math.round(ms + LAG)).toISOString().replace('Z', '').slice(0, 23);
+        };
+        var wob = function (s) {
+          return 0.04 * Math.sin(2 * Math.PI * 0.1 * s) + 0.02 * Math.sin(2 * Math.PI * 0.25 * s);
+        };
+        /* The paths whose values differ between two blocks. An empty list is the pass, and the control
+         leg shows the same reader returning a non-empty one. */
+        var diff = function (a, b, at, out) {
+          if (a === b || (Number.isNaN(a) && Number.isNaN(b))) return out;
+          if (a && b && typeof a === 'object' && typeof b === 'object') {
+            Object.keys(Object.assign({}, a, b)).forEach(function (k) {
+              diff(a[k], b[k], at + '.' + k, out);
+            });
+          } else out.push(at);
+          return out;
+        };
+        /* `contentId` and `inputHash` name the input file, so they differ whenever the file does. */
+        var paths = function (a, b, keys) {
+          var out = [];
+          keys.forEach(function (k) {
+            diff(a[k], b[k], k, out);
+          });
+          return out.filter(function (p) {
+            return !/\.(contentId|inputHash)$/.test(p);
+          });
+        };
+
+        /* ── ECG ─────────────────────────────────────────────────────────────────────────────────── */
+        var FS = 130,
+          EN = FS * 1500;
+        var ecgText = function (from, to) {
+          var rows = ['Phone timestamp;sensor timestamp [ns];ecg [uV]'],
+            step = Math.round(1e9 / FS),
+            next = 0.5,
+            rAt = {};
+          while (next < 1500) {
+            rAt[Math.round(next * FS)] = 1;
+            next += 0.95 + wob(next);
+          }
+          for (var i = 0; i < EN; i++) {
+            var v = 20 * Math.sin((2 * Math.PI * i) / 37),
+              s = i / FS;
+            if (rAt[i]) v += 900;
+            else if (rAt[i - 1]) v -= 300;
+            else if (rAt[i - 2]) v += 120;
+            if (s >= from && s < to) v = 1500 * Math.sin(i * i * 0.013) + (i % 53 === 0 ? 2500 : 0);
+            rows.push(iso(T0 + (i * 1000) / FS) + ';' + i * step + ';' + v.toFixed(1));
+          }
+          return rows.join('\n') + '\n';
+        };
+        var ecgRun = function (from, to, prep) {
+          var rec = E.parseECG(ecgText(from, to));
+          if (prep) prep(rec);
+          return E.compute(rec, { rich: true });
+        };
+        var eClean = ecgRun(-1, -1),
+          eEdge = ecgRun(0, K.ecg.startSec - 1),
+          ePast = ecgRun(K.ecg.startSec + 60, K.ecg.startSec + 120),
+          eKeys = ['hrv', 'apnea', 'sleep', 'hrvStability', 'timeseries', 'measurement', 'ganglior_events'];
+        T.eq('ECG · an artefact that fills the start floor moves no metric', paths(eClean, eEdge, eKeys).join(' '), '');
+        T.ok('ECG · CONTROL · the same artefact past the floor moves the metrics', paths(eClean, ePast, eKeys).length > 20, paths(eClean, ePast, eKeys).length + ' paths');
+        T.eq(
+          'ECG · the export names the computed span and the floor',
+          JSON.stringify([eClean.recording.computeStartMs - T0, eClean.recording.computeEndMs - T0, eClean.recording.edgeSettle]),
+          JSON.stringify([K.ecg.startSec * 1000, (1500 - K.ecg.endSec) * 1000, { applied: true, reason: null, sensor: 'polar-h10', startFloorSec: 140, endFloorSec: 210 }])
+        );
+        T.eq('ECG · the export keeps the recorded span', Math.round(eClean.recording.durSec), 1500);
+        /* A seam the box recorded inside the start floor and one inside the end floor. Both stand on the
+         record's axis, so both are placed. Neither stands inside a scored window, so neither refuses one. */
+        var seamAt = function (sec) {
+          return ecgRun(-1, -1, function (rec) {
+            rec.recordedSeams = [{ tMs: T0 + sec * 1000 }];
+            rec.seamsSidecar = { rows: 1, examined: EN, dataRows: 1 };
+          });
+        };
+        var sStart = seamAt(30),
+          sEnd = seamAt(1400),
+          sMid = seamAt(700);
+        T.eq('ECG · a recorded seam inside the start floor moves no metric', paths(eClean, sStart, ['hrv', 'timeseries']).join(' '), '');
+        T.eq('ECG · a recorded seam inside the end floor moves no metric', paths(eClean, sEnd, ['hrv', 'timeseries']).join(' '), '');
+        T.ok('ECG · CONTROL · a recorded seam inside the scored span refuses its window', paths(eClean, sMid, ['hrv', 'timeseries']).length > 0);
+
+        /* The beat axis is the record's, not the cut's. The whole-record road and the settled road see the
+         same beats, so every settled epoch beat stands at a second the whole road also reports. */
+        var recW = E.parseECG(ecgText(-1, -1)),
+          rW = E.analyze(recW),
+          rS = E.analyzeSettled(E.parseECG(ecgText(-1, -1)));
+        var off = rS.refIdx.map(function (v) {
+          var best = Infinity;
+          rW.refIdx.forEach(function (w) {
+            if (Math.abs(w - v) < Math.abs(best)) best = w - v;
+          });
+          return best;
+        });
+        /* The first beat can sit under the band-pass edge, as it does at the start of any file. */
+        var far = Array.from(off).filter(function (d, i) {
+          return i > 0 && Math.abs(d) > 1;
+        }).length;
+        T.ok('ECG · every settled beat after the first stands within one sample of the whole record', off.length > 1000 && far === 0, far + ' of ' + off.length + ' beats');
+        T.ok('ECG · the first settled beat stands after the start floor', rS.refIdx[0] / FS >= 140 && rS.refIdx[0] / FS < 142, String(rS.refIdx[0] / FS));
+        var eShort = E.compute(
+          E.parseECG(
+            ecgText(-1, -1)
+              .split('\n')
+              .slice(0, 1 + FS * 600)
+              .join('\n')
+          ),
+          { rich: true }
+        );
+        T.eq(
+          'ECG · a recording shorter than the floors plus one window keeps its whole span and says why',
+          JSON.stringify([eShort.recording.edgeSettle.applied, eShort.recording.edgeSettle.reason, eShort.recording.computeStartMs - T0]),
+          JSON.stringify([false, 'recording-shorter-than-floors', 0])
+        );
+
+        /* ── PPG ─────────────────────────────────────────────────────────────────────────────────── */
+        var PF = 55,
+          PN = PF * 1500;
+        var ppgText = function (from, to) {
+          var rows = ['Phone timestamp;sensor timestamp [ns];channel 0;channel 1;channel 2;ambient'],
+            ph = 0;
+          for (var i = 0; i < PN; i++) {
+            var s = i / PF;
+            ph += (2 * Math.PI) / PF / (0.95 + wob(s));
+            var v = 20000 + 3000 * Math.sin(ph) + 800 * Math.sin(2 * ph + 0.6);
+            if (s >= from && s < to) v = 20000 + 9000 * Math.sin(i * i * 0.017);
+            v = Math.round(v);
+            rows.push(iso(T0 + s * 1000) + ';' + Math.round(s * 1e9) + ';' + v + ';' + (v + 50 + (i % 3)) + ';' + (v - 50 - (i % 2)) + ';400');
+          }
+          return rows.join('\n');
+        };
+        var ppgRun = function (from, to) {
+          return PX.compute({ text: ppgText(from, to), fname: 'Polar_VeritySense_TEST_20260617010000_PPG.txt' }, { rich: true });
+        };
+        var pClean = ppgRun(-1, -1),
+          pEdge = ppgRun(0, 200),
+          pPast = ppgRun(K.ppg.startSec + 60, K.ppg.startSec + 160),
+          pKeys = ['hrv', 'apnea', 'timeseries', 'measurement', 'validation', 'ganglior_events'];
+        T.eq('PPG · a 200 s artefact at the start moves no metric', paths(pClean, pEdge, pKeys).join(' '), '');
+        T.ok('PPG · CONTROL · an artefact past the floor moves the metrics', paths(pClean, pPast, pKeys).length > 20, paths(pClean, pPast, pKeys).length + ' paths');
+        T.eq(
+          'PPG · the export names the computed span and the floor',
+          JSON.stringify([pClean.recording.computeStartMs - T0, pClean.recording.edgeSettle]),
+          JSON.stringify([K.ppg.startSec * 1000, { applied: true, reason: null, sensor: 'polar-verity-sense', startFloorSec: 270, endFloorSec: 260 }])
+        );
+        T.eq('PPG · the export keeps the recorded span', Math.round(pClean.recording.durSec), 1500);
+        var pRec = P.parsePPG(ppgText(-1, -1)),
+          pCut = P.settleRecord(pRec);
+        T.ok('PPG · a kept sample keeps its own second', pCut.n < pRec.n && pCut.relSec[0] >= 270 && pCut.relSec[0] < 270.1, String(pCut.relSec[0]));
+        var seamIdx = function (sec) {
+          return P.placeRecordedPpgSeams([{ tMs: T0 + sec * 1000 }], pCut.t0Ms, pCut.relSec, pCut.n, pCut.settleEdgeMs);
+        };
+        T.eq(
+          'PPG · a recorded seam inside either floor is placed and indexes no scored sample',
+          JSON.stringify([seamIdx(30), seamIdx(1400)]),
+          JSON.stringify([
+            { seamIdx: [], placed: 1, unplaced: 0 },
+            { seamIdx: [], placed: 1, unplaced: 0 }
+          ])
+        );
+        T.eq('PPG · CONTROL · a seam inside the scored span is indexed, and one past the file is unplaced', JSON.stringify([seamIdx(700).seamIdx.length, seamIdx(1600).unplaced]), '[1,1]');
+        var band = P.parsePPG(ppgText(-1, -1));
+        band.footHiHz = 3;
+        band = P.settleRecord(band);
+        T.eq(
+          'PPG · the forehead band has no measured floor, so it keeps every sample',
+          JSON.stringify([band.n, band.settle.applied, band.settle.reason]),
+          JSON.stringify([pRec.n, false, 'sensor-floor-not-measured'])
+        );
+
+        /* ── SpO2 ────────────────────────────────────────────────────────────────────────────────── */
+        var pad = function (x) {
+          return ('0' + x).slice(-2);
+        };
+        var oxyText = function (from, to) {
+          var rows = ['Time,Oxygen Level,Pulse Rate,Motion'];
+          for (var s = 0; s < 2400; s++) {
+            var d = new Date(T0 + LAG + s * 1000),
+              c = s % 300,
+              v = c >= 200 && c < 230 ? 90 : 96 + (s % 7 === 0 ? 1 : 0),
+              h = 60 + Math.round(4 * Math.sin(s / 20));
+            if (s >= from && s < to) {
+              v = 76 + (s % 5);
+              h = 110 + (s % 9);
+            }
+            rows.push(
+              pad(d.getUTCHours()) +
+                ':' +
+                pad(d.getUTCMinutes()) +
+                ':' +
+                pad(d.getUTCSeconds()) +
+                ' ' +
+                pad(d.getUTCDate()) +
+                '/' +
+                pad(d.getUTCMonth() + 1) +
+                '/' +
+                d.getUTCFullYear() +
+                ',' +
+                v +
+                ',' +
+                h +
+                ',0'
+            );
+          }
+          return rows.join('\n');
+        };
+        var oxyRun = function (from, to) {
+          return O.compute({ text: oxyText(from, to), filename: 'o2ring_edge_settle.csv' }, { rich: true });
+        };
+        var oClean = oxyRun(-1, -1),
+          oEdge = oxyRun(0, K.oxy.startSec - 1),
+          oPast = oxyRun(K.oxy.startSec + 60, K.oxy.startSec + 120),
+          oKeys = Object.keys(oClean).filter(function (k) {
+            return k !== 'schema' && k !== 'timeseries';
+          });
+        T.eq('SpO2 · an artefact that fills the start floor moves no metric', paths(oClean, oEdge, oKeys).join(' '), '');
+        T.ok('SpO2 · CONTROL · the same artefact past the floor moves the metrics', paths(oClean, oPast, oKeys).length > 20, paths(oClean, oPast, oKeys).length + ' paths');
+        T.eq(
+          'SpO2 · the export names the computed span and the floor',
+          JSON.stringify([oClean.recording.computeStartMs - T0, oClean.recording.computeEndMs - T0, oClean.recording.edgeSettle]),
+          JSON.stringify([60000, 2349000, { applied: true, reason: null, sensor: 'o2ring', startFloorSec: 60, endFloorSec: 50 }])
+        );
+        T.eq('SpO2 · the export keeps the recorded span', oClean.recording.durationMin, 40);
+
+        /* ── ITEM 6 · THREE LEGS, THREE STARTS, ONE GRID ─────────────────────────────────────────────
+         The PPG starts 37 s after the ECG and the ring 95 s after it. With one common window each leg's
+         first epoch must open at the same instant. The control leaves the window out: each leg then opens
+         its grid at its own settled start, and the three starts differ, so the pass needs the window. */
+        var TCH = env.IntegratorTCH;
+        if (!(TCH && TCH.commonWindow && TCH.onCommonGrid)) {
+          T.ok('FUSION · IntegratorTCH carries the common window', false, 'integrator-tch.js exports commonWindow and onCommonGrid');
+          return;
+        }
+        var PPG_LAG = 37000,
+          OXY_LAG = 95000;
+        LAG = PPG_LAG;
+        var ppgLate = ppgText(-1, -1);
+        LAG = OXY_LAG;
+        var oxyLate = oxyText(-1, -1);
+        LAG = 0;
+        var three = function (win) {
+          return [
+            E.compute(E.parseECG(ecgText(-1, -1)), { rich: true, epochWindow: win }),
+            PX.compute({ text: ppgLate, fname: 'Polar_VeritySense_TEST_20260617010037_PPG.txt' }, { rich: true, epochWindow: win }),
+            O.compute({ text: oxyLate, filename: 'o2ring_edge_settle.csv' }, { rich: true, epochWindow: win })
+          ];
+        };
+        var firstMs = function (j) {
+          return j.timeseries.epochs[0].tMs - T0;
+        };
+        var gridMs = function (j) {
+          return j.recording.epochGridStartMs - T0;
+        };
+        var own = three(null);
+        var ownStarts = [K.ecg.startSec * 1000, PPG_LAG + K.ppg.startSec * 1000, OXY_LAG + K.oxy.startSec * 1000];
+        T.eq('FUSION · CONTROL · without a common window each grid opens at its own settled start', JSON.stringify(own.map(gridMs)), JSON.stringify(ownStarts));
+        T.eq('FUSION · CONTROL · and each export says so', own.map((j) => j.recording.epochGridSource).join(' '), 'own-start own-start own-start');
+        var win = TCH.commonWindow(
+          own.map(function (j) {
+            return { startMs: j.recording.computeStartMs, endMs: j.recording.computeEndMs };
+          })
+        );
+        T.eq('FUSION · the common start is the latest settled start', win && win.startMs - T0, Math.max.apply(null, ownStarts));
+        T.ok(
+          'FUSION · the common end is the earliest settled end',
+          !!win &&
+            win.endMs ===
+              Math.min.apply(
+                null,
+                own.map((j) => j.recording.computeEndMs)
+              )
+        );
+        var fused = three(win);
+        T.eq('FUSION · the three epoch grids start at the same tMs', JSON.stringify(fused.map(gridMs)), JSON.stringify([307000, 307000, 307000]));
+        T.eq('FUSION · the first epoch of each leg opens at that tMs', JSON.stringify(fused.map(firstMs)), JSON.stringify([307000, 307000, 307000]));
+        T.eq('FUSION · each export names the common window', fused.map((j) => j.recording.epochGridSource).join(' '), 'common-window common-window common-window');
+        T.ok(
+          'FUSION · no epoch of any leg runs past the common end',
+          fused.every(function (j) {
+            return j.timeseries.epochs.every(function (e) {
+              return e.tMs >= win.startMs && e.tMs + 300000 <= win.endMs;
+            });
+          })
+        );
+        T.eq(
+          'FUSION · a leg on the common grid stands 0 s from it',
+          JSON.stringify(
+            fused.map(function (j) {
+              return TCH.onCommonGrid(j.timeseries.epochs, win).offsetSec;
+            })
+          ),
+          '[0,0,0]'
+        );
+        /* A leg computed on its own start keeps its windows, and the offset says how far they stand. The
+         ECG opens at 140 s, so its windows open at 440 s and 740 s, and 440 is 133 s after 307. */
+        var late = TCH.onCommonGrid(own[0].timeseries.epochs, win);
+        T.eq('FUSION · a leg on its own grid states its offset', JSON.stringify([late.offsetSec, late.pts[0].gridMin]), '[133,0]');
+        T.eq('FUSION · a leg that states no span gives no common window', TCH.commonWindow([{ startMs: 1, endMs: 9 }, null, { startMs: 1, endMs: 9 }]), null);
+        T.eq(
+          'FUSION · legs with no time in common give no common window',
+          TCH.commonWindow([
+            { startMs: 0, endMs: 5 },
+            { startMs: 5, endMs: 9 }
+          ]),
+          null
+        );
+      }
+    );
     /* SIGNAL-QUALITY-TABLE unit 2 — THE ARMS UNIT 1 CANNOT REACH.
        Unit 1 reads the one committed recording. It is 60 s long and carries no sidecar, so its epoch
        population is a single window, its before-and-after pair is two named absences, its drift strip
        holds one window and its origin is unknown. Every arm that moves a NUMBER therefore goes
        unexamined there — which is the same gap the mutation sweep measured on this table's first
        cells (21 of 55 mutants surviving on guards the committed input cannot reach).
-       This group builds the input each arm needs: a 20-minute 130 Hz stream the 300 s grid cuts into
+       This group builds the input each arm needs: a 25-minute 130 Hz stream the 300 s grid cuts into
        four windows, the two ECG sidecar texts as the box writes them, hand-built anchor sets for the
        drift walk, and the two filename layouts the writers are told apart by.
        EVERY FIGURE BELOW WAS MEASURED BEFORE THE LEG WAS WRITTEN, by running these same inputs
@@ -103213,12 +103631,13 @@
         }
 
         /* ── 1 · BOX 4 — THE EPOCH POPULATION BEFORE AND AFTER THE SIDECARS ───────────────────────────
-         The stream: 20 minutes at 130 Hz, one QRS per second, built once and parsed five ways. The
-         RUNS row brackets samples 39000..52000 (300 s to 400 s, inside window 1) and the SEAMS row
-         sits at 600 s (window 2), so each sidecar lands in a DIFFERENT window and the two effects
+         The stream: 25 minutes at 130 Hz, one QRS per second, built once and parsed five ways. The
+         epoch grid opens at the 140 s settle floor, so its windows open at 140, 440, 740 and 1040 s.
+         The RUNS row brackets samples 65000..78000 (500 s to 600 s, inside window 1) and the SEAMS
+         row sits at 800 s (window 2), so each sidecar lands in a DIFFERENT window and the two effects
          cannot hide inside one refusal. */
         var FS2 = 130,
-          N2 = FS2 * 60 * 20,
+          N2 = FS2 * 60 * 25,
           T02 = Date.UTC(2026, 5, 17, 1, 0, 0);
         var TEXT2 = (function () {
           var rows = ['Phone timestamp;sensor timestamp [ns];ecg [uV]'],
@@ -103238,12 +103657,12 @@
           '# stream=ecg rule=stuck min_run=30 merge_gap_max=4 total_runs=1 examined=' + N2,
           'Phone timestamp;stream;value;first_index;n_samples;dur_ms;closed;rule;bracket;contact',
           '# stream=ecg channel=ecg [uV] class=variable ratio=1.0 top2=1,2 share=1.000 decided_at=64runs window=0 confirmed=1 at=2026-06-17T01:00:04.000',
-          '2026-06-17T01:05:00.000;ecg [uV];19164;39000;13000;100000.0;1;stuck;varied/varied;none'
+          '2026-06-17T01:08:20.000;ecg [uV];19164;65000;13000;100000.0;1;stuck;varied/varied;none'
         ].join('\n');
         var SEAMS2 = [
           '# stream=ecg rule=clock-seam bound_ms=250 unit=ms basis=device-minus-host',
           'phone_ts;idx;device_step_ms;phone_delta_ms;residual_ms;host_offset_ms;at_rel_ms',
-          '2026-06-17T01:10:00.000;78000;240000.0;7.7;239992.3;-12.0;600000.0',
+          '2026-06-17T01:13:20.000;104000;240000.0;7.7;239992.3;-12.0;800000.0',
           '# final stream=ecg seams=1 examined=' + N2
         ].join('\n');
         var BOTH2 = { runsText: RUNS2, seamsText: SEAMS2 };
@@ -103253,10 +103672,10 @@
           var ex = E.compute(rec, { rich: true });
           return (ex && ex.signalQuality) || { channels: {}, sidecars: [] };
         };
-        // A seam THIS NODE detected, at sample 1300 (10 s in, window 0) — the second author of a
+        // A seam THIS NODE detected, at sample 26000 (200 s in, window 0, after the settle floor) — the second author of a
         // `clock-seam` refusal, and the whole reason `before` is a second pass and not a subtraction.
         var nodeSeam = function (rec) {
-          rec.clockResyncs = [{ idx: 1300 }];
+          rec.clockResyncs = [{ idx: 26000 }];
         };
         var epOf = function (t) {
           return ((t.channels || {}).ecg || {}).epochs || {};
@@ -103274,7 +103693,7 @@
         };
 
         // 1a · THE POPULATION IS A NUMBER ON EVERY RUN, and it is the published value of the cell.
-        T.eq('the 300 s grid cuts this 20-minute stream into four windows, all analysable before any sidecar', popOf(V.bare), '{"analysed":4,"refused":0,"byReason":{}}');
+        T.eq('the 300 s grid cuts this 25-minute stream into four windows, all analysable before any sidecar', popOf(V.bare), '{"analysed":4,"refused":0,"byReason":{}}');
         T.eq('the runs sidecar refuses the one window its blanking span covers', popOf(V.runsOnly), '{"analysed":3,"refused":1,"byReason":{"blanking-run":1}}');
         T.eq('the seam sidecar refuses the one window its recorded seam falls in', popOf(V.seamsOnly), '{"analysed":3,"refused":1,"byReason":{"clock-seam":1}}');
         T.eq('both together refuse both windows, and the two reasons stay apart', popOf(V.both), '{"analysed":2,"refused":2,"byReason":{"blanking-run":1,"clock-seam":1}}');
@@ -103320,9 +103739,10 @@
           '[false,true,true,true]'
         );
 
-        /* ── 2 · BOX 9 — ONE GRID, NOT TWO ────────────────────────────────────────────────────────────
-         The epoch engine, the table and the drift strip must cut the same recording on the same
-         windows, or a reader comparing a refused epoch against a drift window compares two grids.
+        /* ── 2 · BOX 9 — ONE EPOCH LENGTH, NOT TWO ────────────────────────────────────────────────────────────
+         The epoch engine, the table and the drift strip must cut the same recording with the same
+         window length. The strip opens at the first sample, because it shows the clock over the whole
+         file. The epochs open at the settle floor, and the strip's basis text says so.
          The table's own epoch, the drift profile's epoch and the spacing of the strip's windows are
          three independently published numbers, so a divergence between the call sites reds here. */
         var sqBoth = sqOf(BOTH2, null);
@@ -103337,7 +103757,7 @@
               return w.tMin;
             })
           ),
-          '[0,5,10,15]'
+          '[0,5,10,15,20]'
         );
         var offGrid = (dBoth.windows || []).filter(function (w, i) {
           return w.tMin !== +((i * sqBoth.epochSec) / 60).toFixed(1);
@@ -103349,7 +103769,7 @@
          §3d orders the references best first and this node holds exactly one of them, the host
          arrival column — and only where that column is a SECOND CLOCK. The legs below read the
          profile builder directly, because the arms that matter (a named reference, a real rate, a
-         step, a spike, an uncovered window) need anchor sets no 20-minute text can produce. */
+         step, a spike, an uncovered window) need anchor sets no 25-minute text can produce. */
         var AX_OK = { ok: true, independent: true, ppm: 12.5, spanPpm: 13.1, spanMs: 1150000, spreadMs: 41.3, stability: { ppmUncertainty: 2.4 } };
         var anchorsAt = function (list) {
           return list.map(function (p) {
@@ -103563,7 +103983,7 @@
 
         // 3h · THE DRIFT CELL OF THE 20-MINUTE STREAM, the end-to-end form of 3g.
         T.eq('the drift cell of a phone-shaped capture is null with the no-reference reason', JSON.stringify([dBoth.value, ('' + dBoth.reason).slice(0, 17)]), '[null,"no-time-reference"]');
-        T.eq('…over a walk that DID run, across 313 anchors and the 312 gaps between them', JSON.stringify([dBoth.coverage.anchors, dBoth.stepsExamined, (dBoth.steps || []).length]), '[313,312,0]');
+        T.eq('…over a walk that DID run, across 391 anchors and the 390 gaps between them', JSON.stringify([dBoth.coverage.anchors, dBoth.stepsExamined, (dBoth.steps || []).length]), '[391,390,0]');
 
         /* ── 4 · BOX 7 — WHICH WRITER PRODUCED THE FILE, AND WHAT THAT MAKES THE LEDGER ───────────────
          The capture host writes the same ECG header as a Polar Sensor Logger export, byte for byte,
@@ -103680,7 +104100,10 @@
           T.ok('one constant carries the node epoch', /var _SQ_EPOCH_SEC = 300;/.test(src2));
           T.ok('…and the drift strip is cut on it, never on a literal of its own', /_ecgDriftProfile\(ecgAxisAnchors, ecgHostAx, t0Ms, ECG_AXIS_MAX_STEP_MS, _SQ_EPOCH_SEC\)/.test(src2));
           T.ok('the before pass reads the node’s own seams alone, snapshotted before the box’s rows join them', /const _seamSecNode = _seamSec\.slice\(\);/.test(src2));
-          T.ok('…and it is a second engine pass, never a subtraction of counts', /epochEngine\(nn, tt, 300, nnSqi, nnSpansGap, _seamSecNode, _refusedBefore, \[\], EC_SQI_FLOOR\)/.test(src2));
+          T.ok(
+            '…and it is a second engine pass, never a subtraction of counts',
+            /epochEngine\(nn, tt, 300, nnSqi, nnSpansGap, _seamSecNode, _refusedBefore, \[\], EC_SQI_FLOOR, rec\.epochGrid\)/.test(src2)
+          );
           T.ok(
             'the origin is read from the filename, and the comment cites the writer that proves the text cannot say',
             /capture-host\/writers\.py:1888/.test(spine2) && /function _sqCaptureOrigin\(name\)/.test(spine2)
@@ -119100,13 +119523,15 @@
         // slice(600,1200) = 600×78 ⇒ mean 78.00, and its right edge is EXACTLY n=1200. Dropping it
         // (mutation `< n`) leaves slice(540,1140) = 60×98 + 540×78 = 48000 ⇒ mean 80.00 as the deepest.
         // So clean worst-10-min = 78; the buggy scan reports 80.
+        // The settle floor cuts 60 s and 50 s from the edges (EDGE-SETTLE-FLOOR item 2), so 60 rows at
+        // 98 % come before the 1200 and 50 rows at 98 % come after. The settled span is the 1200 rows.
         var bl = ['Time,Oxygen Level,Pulse Rate,Motion'];
         var bt0 = Date.UTC(2026, 5, 15, 22, 0, 0); // 15 Jun 2026 22:00 (day 15 > 12)
-        for (var bs = 0; bs < 1200; bs++) {
+        for (var bs = -60; bs < 1250; bs++) {
           var bd = new Date(bt0 + bs * 1000);
           var bts = p2b(bd.getUTCHours()) + ':' + p2b(bd.getUTCMinutes()) + ':' + p2b(bd.getUTCSeconds());
           var bdate = p2b(bd.getUTCDate()) + '/' + p2b(bd.getUTCMonth() + 1) + '/' + bd.getUTCFullYear();
-          bl.push(bts + ' ' + bdate + ',' + (bs < 600 ? 98 : 78) + ',60,0');
+          bl.push(bts + ' ' + bdate + ',' + (bs < 600 || bs >= 1200 ? 98 : 78) + ',60,0');
         }
         var br = OD.compute({ text: bl.join('\n'), filename: 'o2ring_worst10_boundary.csv' });
         var bn = br && br.nights && br.nights[0];
@@ -123813,18 +124238,17 @@
         }, 0),
         4
       );
-      T.eq(
-        'the two devices agree on mean HR to a fifth of a beat',
-        JSON.stringify([shipped.hrCrossCheck.oxyMeanHr, shipped.hrCrossCheck.ecgMeanHr, shipped.hrCrossCheck.deltaBpm]),
-        '[58.2,58.4,-0.2]'
-      );
-      T.eq('real HRV comes from the RR series, not the ring summary', JSON.stringify([shipped.realHRV.rmssd, shipped.realHRV.sdnn]), '[39.1,52.8]');
-      T.eq('the ECG apnea screen reports its own CVHR count', JSON.stringify([shipped.ecgApnea.cvhrIndex, shipped.ecgApnea.cvhrEvents]), '[2,4]');
+      /* The values of this leg and the three below moved on 2026-12-17, when both halves began to leave
+         out their settling edges (EDGE-SETTLE-FLOOR). The two floors differ, so the two means cover
+         spans that differ by a few minutes: [58.2,58.4,-0.2] became [58.1,58.5,-0.4]. */
+      T.eq('the two devices agree on mean HR to half a beat', JSON.stringify([shipped.hrCrossCheck.oxyMeanHr, shipped.hrCrossCheck.ecgMeanHr, shipped.hrCrossCheck.deltaBpm]), '[58.1,58.5,-0.4]');
+      T.eq('real HRV comes from the RR series, not the ring summary', JSON.stringify([shipped.realHRV.rmssd, shipped.realHRV.sdnn]), '[38.8,52.8]');
+      T.eq('the ECG apnea screen reports its own CVHR count', JSON.stringify([shipped.ecgApnea.cvhrIndex, shipped.ecgApnea.cvhrEvents]), '[2.1,4]');
       /* residue 2026-10-18-oxydex-fusion-rebuilds-a-retired-ahi-field. The screen carries the CVHR
          index, its event count and the HOURS the index divides by — and neither retired field. The
          fixture pinned the first two and nothing pinned the absence of the other two, so the block
          read correct only because a current ECGDex export happens to carry no such key. */
-      T.eq('…with the hours the index divides by, carried from ECGDex', shipped.ecgApnea.cvhrHours, 1.97);
+      T.eq('…with the hours the index divides by, carried from ECGDex', shipped.ecgApnea.cvhrHours, 1.88);
       T.ok('the retired estimatedAHI is not even a key on the screen (§10)', !('estimatedAHI' in shipped.ecgApnea), 'ecgApnea = ' + JSON.stringify(shipped.ecgApnea));
       T.ok('…nor is the retired riskCategory', !('riskCategory' in shipped.ecgApnea), 'ecgApnea = ' + JSON.stringify(shipped.ecgApnea));
 
@@ -124635,6 +125059,8 @@
             n++;
           }
           var i, v;
+          // The settle floor cuts the first 60 s, so the ramp opens after it. A varying lead-in is not a frozen run.
+          for (i = 0; i < 60; i++) push(81 + (i % 2), 55);
           for (v = 81; v <= 95; v++) push(v, 55); // opening perfusion ramp 81→95 (not frozen → trimSensorWarmup leaves it)
           for (i = 0; i < 1200; i++) push(96 + (i % 3), 52 + (i % 5)); // real signal ~96–98%, never critical
           return L.join('\n');
@@ -133499,6 +133925,43 @@
          chip answered a question nobody could measure, in the direction that reads as compliance. */
       var heroRef = CR.renderNight({ metrics: { residualAHI: 3, usageReason: 'no-pressure-channel' }, therapyHours: 6.2, nSessions: 2, t0Ms: 0, sessions: [] });
       var heroOk = CR.renderNight({ metrics: { residualAHI: 3, usageHours: 6.2 }, therapyHours: 6.2, nSessions: 2, t0Ms: 0, sessions: [] });
+      /* BDG-3 (2303 A1 · A2 · A3). Four CPAPDex numbers printed with no disc. The legs read each
+         disc against the registry, so a wrong id cannot pass. */
+      var CReg = env.CpapRegistry,
+        CoI = env.CpapCoimport;
+      if (CReg && CoI && typeof CReg.evBadge === 'function' && CReg.evBadge('recordedHours')) {
+        var disc = function (id) {
+          return CReg.evBadge(id);
+        };
+        T.ok('BDG-3 · the hero hours carry a disc, and the words say that they are recorded hours', heroOk.indexOf(disc('recordedHours') + '6.2 h recorded') >= 0, heroOk.slice(0, 900));
+        var keepCross = CoI.crossNode;
+        var cnCard = '',
+          cnNo = '';
+        try {
+          CoI.crossNode = function () {
+            return { oximetry: { overlapPct: 80, odi: 3 }, autonomic: { overlapPct: 70, corroboratedPct: 50, apneasInWindow: 4, matched: 2, cvhrIndex: 5 } };
+          };
+          cnCard = CR.crossNodeCard({ metrics: {} });
+          CoI.crossNode = function () {
+            return { oximetry: null, autonomic: { overlapPct: null, corroboratedPct: null, corroboratedPctReason: 'no surge screen' } };
+          };
+          cnNo = CR.crossNodeCard({ metrics: {} });
+        } finally {
+          CoI.crossNode = keepCross;
+        }
+        T.ok('BDG-3 · both overlap shares carry a disc', cnCard.indexOf(disc('peerOverlap') + '80% overlap') >= 0 && cnCard.indexOf(disc('peerOverlap') + '70% overlap') >= 0, cnCard.slice(0, 900));
+        T.ok('BDG-3 · the corroboration share carries a disc', cnCard.indexOf(disc('apneaSurgeMatch') + '<b') >= 0, cnCard.slice(0, 900));
+        T.ok('BDG-3 · a refused share carries neither disc', cnNo.indexOf(disc('apneaSurgeMatch')) < 0 && cnNo.indexOf(disc('peerOverlap')) < 0 && /no surge screen/.test(cnNo), cnNo.slice(0, 900));
+        T.eq('BDG-3 · the corroboration share takes the tier of its weaker input', CReg.REGISTRY.apneaSurgeMatch.evidence, CReg.REGISTRY.cvhrIndex.evidence);
+        var sess = { mode: 'APAP', t0Ms: 0, endMs: 3.6e6, durMin: 60, usageHours: 1, nEvents: 7 };
+        var sOne = CR.sessionsCard({ t0Ms: 0, nSessions: 1, offMaskGaps: [], sessions: [sess] });
+        sess.nEvents = null;
+        var sNone = CR.sessionsCard({ t0Ms: 0, nSessions: 1, offMaskGaps: [], sessions: [sess] });
+        T.ok('BDG-3 · a session event count carries a disc', sOne.indexOf(disc('deviceEvents') + '7 events') >= 0, sOne.slice(0, 900));
+        T.ok('BDG-3 · a session with no event lane carries none', sNone.indexOf(disc('deviceEvents')) < 0 && /no event lane/.test(sNone), sNone.slice(0, 900));
+      } else {
+        T.skip('BDG-3 · the CPAPDex discs', 'CpapRegistry or CpapCoimport is not wired in this lane');
+      }
       T.ok('heroCard · a refused usage draws no "≥4 h compliant" verdict over the recording envelope', !/≥4 h compliant/.test(heroRef));
       T.ok('heroCard · …it states the refusal instead', /usage unmeasured/.test(heroRef) && /no-pressure-channel/.test(heroRef));
       T.ok('heroCard · …and drops the Usage subscore, which would grade the same envelope again', !/rs-label">Usage</.test(heroRef));
@@ -137238,6 +137701,80 @@
        render paths. Each assertion below names the line it pins, by text. The `_put` empty-batch guard
        (`if (!recs.length)`) is NOT pinned here: `_put` runs only after `open()` resolves a database,
        and a group in this suite is synchronous, so no assertion here can reach it. */
+    group('Integrator longitudinal — a trend cell names the engine versions behind it (MSX-14, Shrike 937)', 'integrator-longitudinal · msx-14', function (T) {
+      var L = env.IntegratorLong;
+      var G = env.realmGlobal;
+      if (!(L && typeof L._engineCounts === 'function' && typeof L.render === 'function' && G && G.document && G.localStorage)) {
+        T.ok('IntegratorLong._engineCounts + render + a realm document present', false, 'not loaded');
+        return;
+      }
+      function pts(list) {
+        return list.map(function (e) {
+          return { v: 1, engineVersion: e };
+        });
+      }
+      T.eq(
+        'each version carries its own count, and an unstated one is apart',
+        JSON.stringify(L._engineCounts(pts(['a', 'a', 'b', null]))),
+        '{"versions":[{"version":"a","n":2},{"version":"b","n":1}],"unstated":1,"n":4}'
+      );
+      T.eq('CONTROL · one version over every reading draws no chip', L._engineChip(pts(['a', 'a', 'a'])), '');
+      T.ok(
+        'one version and one unstated reading says how many are unknown',
+        L._engineChip(pts(['a', 'a', null])).indexOf('engine version unknown for 1 of 3') >= 0,
+        L._engineChip(pts(['a', 'a', null]))
+      );
+      T.ok('no stated version at all is its own sentence', L._engineChip(pts([null, null])).indexOf('engine version not stored') >= 0);
+      T.eq('an empty cell draws no chip', L._engineChip([]), '');
+      T.eq('∅ the node-rows count of an unplaceable last reading is null, never 0 (F1)', L._nightsSince([{ date: '2026-06-01' }], { date: '2026-13-45' }), null);
+
+      function envOf(node, eng, mid, dates, vals) {
+        var m = {};
+        m[mid] = { label: mid, unit: '' };
+        return {
+          schema: { name: 'ganglior.crossnight', node: node, engineVersion: eng },
+          metrics: m,
+          series: dates.map(function (d, i) {
+            var v = {};
+            v[mid] = vals[i];
+            return { date: d, values: v, weight: 1 };
+          })
+        };
+      }
+      var doc = G.document,
+        hadOwn = Object.prototype.hasOwnProperty.call(doc, 'getElementById'),
+        origGet = doc.getElementById,
+        body = { innerHTML: '' },
+        bar = { innerHTML: '' };
+      try {
+        doc.getElementById = function (id) {
+          if (id === 'longBody') return body;
+          if (id === 'longStoreBar') return bar;
+          return origGet.call(doc, id);
+        };
+        L.clear();
+        L.ingest(envOf('OxyDex', '3.1.0', 'odi', ['2026-05-01', '2026-05-02', '2026-05-03'], [1, 2, 3]), 'o1.json');
+        L.ingest(envOf('HRVDex', '3.2.0', 'rmssd', ['2026-05-01', '2026-05-02', '2026-05-03', '2026-05-04'], [50, 45, 44, 40]), 'h.json');
+        L.render();
+        T.eq('CONTROL · two nodes on two versions, each cell on ONE, draw no cell chip', (body.innerHTML.match(/ltc-engine/g) || []).length, 0);
+        T.ok('CONTROL · …while the store bar already says mixed, so the bar cannot mark a cell', bar.innerHTML.indexOf('mixed engineVersion') >= 0, bar.innerHTML);
+        T.ok('the one pair shares 3 dates, and the page says why it is not a coupling (F2)', body.innerHTML.indexOf('1 cross-node metric pair tested · 1 share fewer than 4 dates') >= 0);
+        L.ingest(envOf('OxyDex', '3.2.0', 'odi', ['2026-05-04'], [9]), 'o2.json');
+        L.render();
+        T.eq('a cell whose code changed mid-series carries one chip', (body.innerHTML.match(/ltc-engine/g) || []).length, 1);
+        T.ok('…with the count of each version', body.innerHTML.indexOf('Readings per engine version, of 4: 3.1.0: 3 · 3.2.0: 1.') >= 0);
+        var p = L.crossCorrelations(4, true).pairs;
+        T.eq('a coupling that survives leaves both counts at 0', JSON.stringify(p), '{"tested":1,"tooFew":0,"flat":0,"minShared":4}');
+        L.ingest(envOf('CPAPDex', '3.2.0', 'leak', ['2026-05-01', '2026-05-02', '2026-05-03', '2026-05-04'], [7, 7, 7, 7]), 'c.json');
+        var q = L.crossCorrelations(4, true).pairs;
+        T.eq('a side that does not vary is counted apart from a short pair', JSON.stringify(q), '{"tested":3,"tooFew":0,"flat":2,"minShared":4}');
+      } finally {
+        if (hadOwn) doc.getElementById = origGet;
+        else delete doc.getElementById;
+        L.clear();
+      }
+    });
+
     group('Integrator longitudinal — couplings, the empty store and the trend grid (mutation kills)', 'integrator-longitudinal · mutation-kill', function (T) {
       var L = env.IntegratorLong;
       var G = env.realmGlobal;
@@ -146247,8 +146784,11 @@
       );
       T.eq('code identity is the supplied bundle identity', JSON.stringify(m.odi4.code), JSON.stringify(CODE));
       T.ok(
-        'window spans t0Ms → last stamped row (positive, finite)',
-        m.odi4.window.startTMs === el.t0Ms && m.odi4.window.endTMs > m.odi4.window.startTMs && isFinite(m.odi4.window.endTMs),
+        'window opens at the settled start, 60 s after t0Ms (positive, finite)',
+        m.odi4.window.startTMs === el.t0Ms + env.DexKernel.EDGE_SETTLE.oxy.startSec * 1000 &&
+          m.odi4.window.startTMs === res.recording.computeStartMs &&
+          m.odi4.window.endTMs > m.odi4.window.startTMs &&
+          isFinite(m.odi4.window.endTMs),
         m.odi4.window.startTMs + '→' + m.odi4.window.endTMs
       );
       T.ok('window.spreadMs null WITH a reason (single device clock)', m.odi4.window.spreadMs === null && typeof m.odi4.window.spreadReason === 'string', m.odi4.window.spreadReason);
@@ -165497,7 +166037,7 @@
           var _step = Number(_col(_body[1])[2]) - Number(_col(_body[0])[2]);
           var _segMs = Number(_col(_body[_body.length - 1])[2]) + _step;
           var _out = [_hdr];
-          for (var _r = 0; _r < 92; _r++) {
+          for (var _r = 0; _r < 98; _r++) {
             var _off = _r * _segMs;
             for (var _i = 0; _i < _body.length; _i++) {
               var _c = _col(_body[_i]);

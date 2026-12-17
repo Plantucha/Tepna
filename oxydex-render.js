@@ -430,7 +430,10 @@ function oxyClinicalSummary(review, nights) {
         var mean = cm != null && isFinite(cm) ? (+cm).toFixed(2) : m.value != null ? m.value : '—';
         var trendWord = m.trend && typeof m.trend === 'object' ? m.trend.label : typeof m.trend === 'string' ? m.trend : m.trendLabel;
         if (trendWord === '—') trendWord = null;
+        /* The stored grade comes first. An export that stores no grade takes the grade of this node's
+           registry for the same id. With neither, the card says so and prints no invented grade. */
         var badge = typeof window !== 'undefined' && window.MetricRegistry && m.evidence ? window.MetricRegistry.badge(m.evidence, '') : '';
+        if (!badge && mean !== '—') badge = evBadge(id, false) || '<span class="k-note">grade not stored</span> ';
         h +=
           '<div class="ocl-kpi"><div class="k-lab">' +
           badge +
@@ -2739,7 +2742,9 @@ function nightRowInner(n) {
   // ── Readiness pill ──
   var readScore = n.karv ? n.karv.readiness : n.stab ? n.stab.score : null;
   var readCls = n.karv ? n.karv.readinessColor : stabGradeClass(n.stab);
-  var readPill = readScore != null ? '<span class="nr-readiness-pill ' + stsCls(readCls) + '">💪 ' + readScore + '</span>' : '';
+  /* The pill prints one of two scores, so its disc is the grade of the score that it prints. */
+  var readBadge = typeof evBadge === 'function' ? evBadge(n.karv ? 'Recovery Readiness' : 'Sleep Stability') : '';
+  var readPill = readScore != null ? '<span class="nr-readiness-pill ' + stsCls(readCls) + '">' + readBadge + '💪 ' + readScore + '</span>' : '';
 
   /* ── LEFT: date + readiness ──
      The disc goes on the number and never on the em dash, because a badge beside `—` grades a value

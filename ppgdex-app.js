@@ -280,11 +280,12 @@ import { PPGUI } from './ppgdex-render.js';
           }
           let r;
           try {
+            if (muse) rec.footHiHz = MUSE_FOOT_HI_HZ;
+            rec = DSP.settleRecord(rec); // the edge-settle floor, before any channel is detected
             // §2b: detect the 3 optical channels concurrently in the Worker pool (byte-identical
             // serial fallback when Worker is unavailable — the headless/gated path); analyze() then
             // reuses rec._preChannels for the consensus merge + HRV on the main thread.
             rec._preChannels = muse ? rec.ch.map((c) => DSP.detectChannel(c, rec.fs, MUSE_SIGN)) : await DSP.detectChannelsAsync(rec);
-            if (muse) rec.footHiHz = MUSE_FOOT_HI_HZ;
             r = DSP.analyze(rec, progress);
             if (muse) r.opticalDevice = 'Muse';
           } catch (e) {
@@ -845,7 +846,7 @@ import { PPGUI } from './ppgdex-render.js';
     if (d && d.valid && m.medianBeat) {
       $('medianBeatBody').innerHTML = UI.medianPulseChart(m.medianBeat, d);
       $('medianBeatStats').innerHTML =
-        `median of <b>${m.medianBeat.nUsed}</b> clean pulses · ${evBadge('Rise time')}rise <b>${d.riseTimeMs}</b> ms · ${d.dicroticNotchPresent ? 'notch <b>present</b>' : 'notch <b>absent</b>'}${d.augmentationIndexPct != null ? ` · ${evBadge('Augmentation index')}AI <b>${d.augmentationIndexPct}%</b>` : ''}`;
+        `median of <b>${m.medianBeat.nUsed}</b> clean pulses · ${d.riseTimeMs == null ? 'rise —' : evBadge('Rise time') + 'rise <b>' + d.riseTimeMs + '</b> ms'} · ${d.dicroticNotchPresent ? 'notch <b>present</b>' : 'notch <b>absent</b>'}${d.augmentationIndexPct != null ? ` · ${evBadge('Augmentation index')}AI <b>${d.augmentationIndexPct}%</b>` : ''}`;
     } else {
       $('medianBeatBody').innerHTML = `<div class="q-note" style="padding:24px 8px;text-align:center">Too few clean pulses for a stable median-beat template.</div>`;
       $('medianBeatStats').innerHTML = '';

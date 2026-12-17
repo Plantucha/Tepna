@@ -34,6 +34,10 @@
  * nothing produce two empty sets, and two empty sets are EQUAL. A copy that parses to zero contexts
  * is therefore EXCLUDED, never compared, and the gate exits 2 — it could not look — rather than
  * printing a PASS about a file it never read.
+ *
+ * THE JUDGE READING (brief WRITE-ROOT-ADOPTION-2026-11-03 §6). The gate compares two files of the tree
+ * it resolves. A run launched from another worktree compared the copies of this checkout and reported
+ * PASS for that one. Every run except `--selftest` now refuses with exit 2.
  */
 
 import { execFileSync } from 'node:child_process';
@@ -41,8 +45,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { isCliEntry } from './argv-guard.mjs';
+import { judgeRootOrDie } from './write-root.mjs';
 
-const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+let ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
 /* The ruleset that holds a merge. The id is the owner's; this gate only READS it. */
 export const RULESET_ID = '18794443';
@@ -355,6 +360,9 @@ export function selftest() {
 if (isCliEntry(import.meta.url)) {
   const argv = process.argv.slice(2);
   if (argv.includes('--selftest')) process.exit(selftest() ? 0 : 1);
+
+  /* The verdict judges the checkout of the run, so a run from another checkout refuses here. */
+  ROOT = judgeRootOrDie(import.meta.url);
 
   if (argv.includes('--verdict-sample')) {
     const res = evaluate({ read: readCopies(), at: '2026-11-07T00:00:00Z', commit: commitOf() });

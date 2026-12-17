@@ -67,6 +67,7 @@ import { dirname, join, relative } from 'node:path';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { isCliEntry } from './argv-guard.mjs';
+import { writeRootOrDie } from './write-root.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO = join(HERE, '..');
@@ -750,6 +751,8 @@ function main() {
   }
 
   if (argv.includes('--baseline')) {
+    /* The write reading (WRITE-ROOT-ADOPTION-2026-11-03 §3): the baseline is a tracked file. */
+    writeRootOrDie(import.meta.url);
     const base = {
       criterion: 'health_flag_branches_exiting_above_module_scope_evaluation',
       count: claiming.length,

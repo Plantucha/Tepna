@@ -313,10 +313,22 @@ export function ppmArg(raw, { name, positive = false, use }) {
        (the block alignment could not establish the comparison at all)
      beat extraction failed                                           -> NOT_RUN
 
-   POPULATION UNIT = the night-pair: the tool decides ONE thing per H10+Verity pair, and its refusal
-   object does not expose the blocks it formed, so a blocks-unit equality cannot be stated honestly
-   on the refusal paths. eligible 1, checked 1 on PASS / 0 on any refusal; blocks and beat counts
+   POPULATION UNIT = the night-pair: the tool decides ONE thing per H10+Verity pair. The bound
+   refusal DOES carry the blocks and beats it formed (Shrike 890 S3), and `refusalCensus` publishes
+   them in `result`, so the figure that refuses the night stands over a population a reader can see.
+   The other refusals formed no census, and their `result` stays null. A blocks-unit equality is
+   still not the population unit. eligible 1, checked 1 on PASS / 0 on any refusal; blocks and beat counts
    ride in `result`. Thin, and stated rather than dressed up. */
+/** The block and beat census a refusal formed, or null when it formed none. ∅ A field the refusal
+    did not carry stays out, never 0. */
+export function refusalCensus(r) {
+  if (!r || !Number.isFinite(r.blocksFormed)) return null;
+  const keep = ['blocksFormed', 'blocksUsed', 'blocksUnderMatchShare', 'matchedBeats', 'unmatchedBeats', 'spanMin', 'residualMs', 'boundPpm', 'matchTolS'];
+  const out = {};
+  for (const k of keep) if (Number.isFinite(r[k])) out[k] = r[k];
+  return out;
+}
+
 export function blcVerdict({ h10Beats: hb, verityBeats: vb, r, pred, validity = null, at, commit, commitReason }) {
   const maxBound = r && Number.isFinite(r.maxBoundPpm) ? r.maxBoundPpm : BL_MAX_BOUND_PPM;
   const base = {
@@ -346,11 +358,12 @@ export function blcVerdict({ h10Beats: hb, verityBeats: vb, r, pred, validity = 
     const reason = (r && r.reason) || 'refused';
     const status = /no seed/.test(reason) ? 'UNKNOWN' : 'UNDERPOWERED';
     const detail = /too few beats/.test(reason) ? ` (H10 ${hb} beats, Verity ${vb} beats; minimum 100 each)` : '';
+    const census = refusalCensus(r);
     return makeVerdict({
       ...base,
       status,
       population: { eligible: 1, checked: 0, excluded: 1 },
-      result: null,
+      result: census ? { refusalCensus: census, h10Beats: hb, verityBeats: vb } : null,
       reason:
         'leg C REFUSED: ' + reason + detail + (status === 'UNDERPOWERED' ? ' — the criterion would bind; this night cannot resolve it' : ' — the block alignment could not establish the comparison')
     });
@@ -567,6 +580,14 @@ function selftest() {
     pred: null,
     ...VAT
   });
+  /* Shrike 890 S3: the bound refusal publishes the census it formed. */
+  const vWideC = blcVerdict({
+    h10Beats: 21000,
+    verityBeats: 20800,
+    r: { ok: false, reason: 'rate bound +/-6.2 ppm exceeds BL_MAX_BOUND_PPM 4', blocksFormed: 12, blocksUsed: 9, matchedBeats: 18000, unmatchedBeats: 400, spanMin: 120, residualMs: 450 },
+    pred: null,
+    ...VAT
+  });
   const vFew = blcVerdict({ h10Beats: 80, verityBeats: 90, r: { ok: false, reason: 'too few beats' }, pred: null, ...VAT });
   const vSeed = blcVerdict({ h10Beats: 21000, verityBeats: 20800, r: { ok: false, reason: 'no seed' }, pred: null, ...VAT });
   const vNR = blcVerdict({ h10Beats: 0, verityBeats: 20800, r: null, pred: null, ...VAT });
@@ -588,7 +609,19 @@ function selftest() {
   vk(vSeed.status === 'UNKNOWN', 'verdict: no seed is UNKNOWN — the comparison could not be established');
   vk(vNR.status === 'NOT_RUN' && /H10 ECG/.test(vNR.reason), 'verdict: extraction failure is NOT_RUN naming the file');
   vk(/FAIL is reachable from nothing/.test(vPass.criterion.name), 'verdict: FAIL-unreachable is stated IN the object');
-  for (const v of [vPass, vWide, vFew, vSeed, vNR]) vk(v.population.eligible === v.population.checked + v.population.excluded, `verdict: ${v.status} population is an equality`);
+  vk(
+    vWideC.status === 'UNDERPOWERED' &&
+      vWideC.result &&
+      vWideC.result.refusalCensus.blocksFormed === 12 &&
+      vWideC.result.refusalCensus.matchedBeats === 18000 &&
+      vWideC.result.refusalCensus.unmatchedBeats === 400,
+    '890 S3 · the bound refusal publishes the blocks and beats it formed'
+  );
+  vk(
+    refusalCensus({ ok: false, reason: 'no seed' }) === null && refusalCensus({ blocksFormed: 3 }).matchedBeats === undefined,
+    '890 S3 · a refusal with no census gives null, and an absent count stays out'
+  );
+  for (const v of [vPass, vWide, vWideC, vFew, vSeed, vNR]) vk(v.population.eligible === v.population.checked + v.population.excluded, `verdict: ${v.status} population is an equality`);
 
   /* ── ∅ THE MATCHED SET, THE ARGUMENTS AND THE CLAMP (report 495) ───────────────────────────── */
   {
@@ -700,7 +733,10 @@ if (isCliEntry(import.meta.url)) {
   if (!r.ok) {
     /* Exit 1 with the figures on stderr. A refusal must be unmistakable at the CLI too — there is
        deliberately no ppm printed and no fallback path to one. */
-    console.error('leg C REFUSED: ' + r.reason);
+    const c = refusalCensus(r);
+    console.error(
+      'leg C REFUSED: ' + r.reason + (c ? ` — over ${c.blocksUsed ?? '?'} of ${c.blocksFormed} block(s), ${c.matchedBeats ?? '?'} matched and ${c.unmatchedBeats ?? '?'} unmatched beat(s)` : '')
+    );
     console.log(JSON.stringify(blcVerdict({ h10Beats: H.length, verityBeats: V.length, r, pred })));
     process.exit(1);
   }

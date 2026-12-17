@@ -1628,3 +1628,18 @@ own repair. Only the second pair shows what this unit changed.
 
 Selftests move 448 to 457. Four legs hold defect 1 and five hold defect 2. The control leg among them
 places a shadow above the line that binds the alias, where the window stays empty.
+
+## 27 · 2026-12-17 — the export side of `export-only` is now tested, and depth 1 has a third surface
+
+`export-only` makes two claims: the export carries the key, and no reader reads it. The gate tested only
+the second one. Shrike report 917 named the gap. A read of the slim export then found three keys that
+declared `export-only` and that the export does not carry: `hrSource`, `sleepWake` and `staging`.
+
+- **Depth 1 has a third value, `internal`.** The fusion computes the key. No export carries it and no
+  reader reads it. A nested subtree comes from the export, so the value is not valid there.
+- **Three new reds.** An `export-only` key that the export does not carry is one. An `internal` key that
+  the export carries is the second. An `internal` key that a reader reads is the third.
+- **The counts are now 15 `card` · 19 `export-only` · 3 `internal`**, over 37 keys.
+
+The old declaration fails the new gate and names the three keys. I did not add the keys to the export.
+That changes the export of every fused night, and no consumer asks for them.

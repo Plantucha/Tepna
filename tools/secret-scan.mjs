@@ -55,6 +55,9 @@
    3 · BLIND IS NOT CLEAN. An absent scanner, a shallow clone or an unreadable
        report exits 2 with a non-PASS verdict. Each one produces the same
        silence as a clean scan and means the opposite.
+
+   WRITE-ROOT READING (brief WRITE-ROOT-ADOPTION-2026-11-03 §3, `pending` row 2026-12-17). Each write
+   lands in a `mkdtemp` directory under the system temp directory. No write reaches a checkout.
    ════════════════════════════════════════════════════════════════════════ */
 import { execFileSync, spawnSync } from 'node:child_process';
 import { appendFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';

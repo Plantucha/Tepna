@@ -70,8 +70,15 @@
  * what it has already scored, and a change to ANY of those sources discards the cache rather than
  * serving pre-change numbers. Measured on 3 real records: 11.31 s cold, 0.02 s warm, byte-identical
  * output; after touching `oxydex-dsp.js`, 11.08 s again. `--no-cache` opts out entirely.
+ *
+ * WRITE-ROOT READING (brief WRITE-ROOT-ADOPTION-2026-11-03 §3, `pending` row 2026-12-17). The
+ * run writes the score cache `.cache/nsrr-odi-scores.json`. Git ignores it, and its key is a
+ * fingerprint of the scoring sources under the same `ROOT`. A write to another checkout would put a
+ * cache beside sources that did not make it. The write stays at `ROOT`, and the row stays pending.
+ * `--selftest` writes one corrupt cache, into an `os.tmpdir()` folder that it removes.
  */
-import { readFileSync, existsSync, readdirSync, writeFileSync, mkdirSync, renameSync, statSync } from 'node:fs';
+import { readFileSync, existsSync, readdirSync, writeFileSync, mkdirSync, mkdtempSync, renameSync, rmSync, statSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
@@ -749,12 +756,13 @@ function selftest() {
   /* A corrupt or absent cache must be a COLD START, never a hard failure — a tool that dies on a
      half-written cache turns a cheap re-run into a manual cleanup. */
   A('loadScoreCache: absent file → empty, no throw', loadScoreCache('/nonexistent/x.json').records.length === 0);
-  const _tmp = join(ROOT, '.cache', 'selftest-corrupt.json');
-  mkdirSync(dirname(_tmp), { recursive: true });
+  const _dir = mkdtempSync(join(tmpdir(), 'nsrr-odi-'));
+  const _tmp = join(_dir, 'selftest-corrupt.json');
   writeFileSync(_tmp, '{ not json');
   A('loadScoreCache: corrupt file → empty, no throw', loadScoreCache(_tmp).records.length === 0 && loadScoreCache(_tmp).code === null);
   writeFileSync(_tmp, JSON.stringify({ code: 'zz', records: [{ id: 'a', srcBytes: 1, row: {} }] }));
   A('loadScoreCache: a well-formed cache round-trips its code', loadScoreCache(_tmp).code === 'zz' && loadScoreCache(_tmp).records.length === 1);
+  rmSync(_dir, { recursive: true, force: true });
 
   console.log('\n' + (bad ? '✕ ' + bad + ' failed, ' : '✓ ') + good + ' assertions passed');
   return bad ? 1 : 0;

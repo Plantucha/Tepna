@@ -3815,9 +3815,12 @@
     if (!carrier.length) return { ok: false, reason: 'no-session', node: node, message: 'This MotionDex export carries no recording block with a motion block, so there is no session to show.' };
     // the events of every element, chronological by tMs on a COPY. An event with no stamp sorts
     // LAST in arrival order, which states the absence instead of reading it as 1970.
-    var events = [];
+    // `eventsAbsentIn` counts the sessions that hold no list, so a reader never prints 0 for them.
+    var events = [],
+      eventsAbsentIn = 0;
     carrier.forEach(function (el) {
       if (Array.isArray(el.ganglior_events)) events = events.concat(el.ganglior_events);
+      else eventsAbsentIn++;
     });
     events.sort(function (a, b) {
       var ka = a && typeof a.tMs === 'number' && isFinite(a.tMs) ? a.tMs : null;
@@ -3845,6 +3848,7 @@
       shown: shown,
       view: views[shown],
       events: events,
+      eventsAbsentIn: eventsAbsentIn,
       provenance: (json.schema && json.schema.provenance) || null,
       generated: (json.schema && json.schema.generated) || json.generated || null,
       derivedFrom: (json.schema && json.schema.derivedFrom) || null,

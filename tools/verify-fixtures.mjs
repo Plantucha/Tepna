@@ -40,7 +40,16 @@
  * WHERE IT LOOKS. The corpus is 435 gitignored recordings; a worktree gets the tracked fifth and none
  * of them, so this searches $DEX_UPLOADS → the PRIMARY checkout's uploads/ → this checkout's, and
  * prints the search on refusal. docs/CORPUS-LOCATIONS.md lists the four places the data actually is.
- * ═══════════════════════════════════════════════════════════════════════════════════════════ */
+ * ═══════════════════════════════════════════════════════════════════════════════════════════
+ *
+ * THE JUDGE READING (brief WRITE-ROOT-ADOPTION-2026-11-03 §6). The run reads the ledger and the
+ * bundles of the tree it resolves, and after a green suite it stamps the ledger there. A run launched
+ * from another worktree stamped this checkout and reported the fixtures of that one as current. Both
+ * modes now refuse with exit 2.
+ *
+ * WRITE-ROOT READING (brief WRITE-ROOT-ADOPTION-2026-11-03 §3, `pending` row 2026-12-17). The
+ * judge refusal stands before the one write to the ledger, so the stamp lands in the checkout of the
+ * run. The other writes sit in the selftest, in a `mkdtemp` directory. */
 import fs from 'node:fs';
 import { corpusSearch, formatCorpusSearch } from './regen-goldens-core.mjs';
 import os from 'node:os';
@@ -50,6 +59,7 @@ import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { refuseUnknownArgvOrExit, isCliEntry } from './argv-guard.mjs';
 import { exitFor } from './verdict-exit.mjs';
+import { judgeRootOrDie } from './write-root.mjs';
 
 /* REFUSE AN UNREAD TOKEN BEFORE THE EIGHT-MINUTE RUN, not after it. The whole argv surface below is
    three `process.argv.includes` lookups, so a token nobody looks up was indistinguishable from an
@@ -68,7 +78,7 @@ import { exitFor } from './verdict-exit.mjs';
 const IS_CLI = isCliEntry(import.meta.url);
 if (IS_CLI) refuseUnknownArgvOrExit(process.argv.slice(2), { boolean: ['--check', '--json', '--selftest'] }, { tool: 'tools/verify-fixtures.mjs' });
 
-const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+let REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const ManifestGate = createRequire(import.meta.url)(path.join(REPO, 'manifest-gate.js'));
 const CHECK = process.argv.includes('--check');
 const SUITE_MAX_BUFFER = 64 * 1024 * 1024;
@@ -167,7 +177,17 @@ export function suiteFailureKind(err) {
   const code = err.code;
   const msg = String(err.message || '');
   if (code === 'ENOBUFS' || /maxBuffer|ENOBUFS/i.test(msg)) return 'buffer';
+  /* The suite exits 1 for a failing assertion, and for nothing else it decides. A signal, or any other
+     status, is a run that ended without a verdict: its `✕` lines are the part that got out before it died. */
+  if (err.signal || err.status !== 1) return 'unfinished';
   return 'red';
+}
+
+/** PURE. How a run that gave no verdict ended, in words. */
+export function suiteEndText(err) {
+  if (err && err.signal) return `signal ${err.signal}`;
+  if (err && Number.isInteger(err.status)) return `exit ${err.status}`;
+  return `no exit status (${String((err && (err.code || err.message)) || 'unknown').slice(0, 80)})`;
 }
 
 /* The refusal an overflowed capture gets. It names the BUFFER, the size, and the fact that the
@@ -185,20 +205,23 @@ export function captureOverflowMessage(bytes, cap) {
    that it examined a fixture: a child that printed nothing exits 0 too, and this tool would stamp
    every owing fixture on it. → `{ ok, assertions, groups, reason }`; `ok` needs a whole, unfiltered run. */
 export function suiteSummary(stdout) {
-  const no = (reason) => ({ ok: false, assertions: null, groups: null, reason });
+  const no = (reason) => ({ ok: false, assertions: null, failing: null, groups: null, reason });
   // biome-ignore lint/suspicious/noControlCharactersInRegex: the suite colours its summary on a terminal
   const lines = String(stdout ?? '').replace(/\x1b\[[0-9;]*m/g, '').split('\n').filter((l) => l.startsWith('Tepna test suite  '));
   if (lines.length !== 1) return no(`the suite printed ${lines.length} summary lines, and a whole run prints 1`);
-  const m = lines[0].match(/^Tepna test suite {2}(?:✓ all (\d+) assertions passed|✕ \d+ failing {2}· {2}(\d+) passing).*\((\d+) groups\)(.*)$/);
+  const m = lines[0].match(/^Tepna test suite {2}(?:✓ all (\d+) assertions passed|✕ (\d+) failing {2}· {2}(\d+) passing).*\((\d+) groups\)(.*)$/);
   if (!m) return no('the suite summary line does not read as a count of assertions');
-  if (/FILTERED|SCOPED/.test(m[4])) return no('the suite ran a part of its groups, so it did not re-run every fixture');
-  const assertions = Number(m[1] ?? m[2]);
+  if (/FILTERED|SCOPED/.test(m[5])) return no('the suite ran a part of its groups, so it did not re-run every fixture');
+  const assertions = Number(m[1] ?? m[3]);
   if (!(assertions > 0)) return no('the suite passed 0 assertions');
-  return { ok: true, assertions, groups: Number(m[3]), reason: null };
+  return { ok: true, assertions, failing: m[2] === undefined ? 0 : Number(m[2]), groups: Number(m[4]), reason: null };
 }
 
-export function bootstrapExempt(failLines, firstStamp) {
-  const only31 = failLines.length > 0 && failLines.every((l) => l.includes(S31_LABEL));
+/* `failing` is the count in the suite's own summary. §3.1 is ONE assertion, so the exemption holds only
+   when the suite counted one failure. The `✕` lines alone cannot say that: a failure worded without the
+   mark is in the count and not in the lines. */
+export function bootstrapExempt(failLines, firstStamp, failing) {
+  const only31 = failing === 1 && failLines.length > 0 && failLines.every((l) => l.includes(S31_LABEL));
   const named = [];
   for (const l of failLines) {
     const m = l.match(/got \[([^\]]*)\]/);
@@ -240,14 +263,14 @@ if (process.argv.includes('--selftest') && isCliEntry(import.meta.url)) {
   let ran = 0;
   for (const [name, lines, fs2, want] of cases) {
     ran++;
-    const r = bootstrapExempt(lines, fs2);
+    const r = bootstrapExempt(lines, fs2, new Set(lines.map((l) => l.replace('[Fixture verification] ', '').replace(/✕\s+✕/, '✕').trim())).size);
     const got = r.exempt;
     if (got !== want) bad++;
     console.log(`  ${got === want ? '✓' : '✗'} ${String(got).padEnd(5)} (want ${String(want).padEnd(5)})  ${name}`);
   }
   /* The COUNT and the LIST are the audit trail, so assert them, not just the verdict: a case that
      duplicates the assertion but checks only `exempt` passes on the buggy code. */
-  const dup = bootstrapExempt([L(NEW), '  ✕ [Fixture verification] ' + L(NEW).trim()], NEW);
+  const dup = bootstrapExempt([L(NEW), '  ✕ [Fixture verification] ' + L(NEW).trim()], NEW, 1);
   const dupOk = dup.named.length === 1 && dup.named[0] === NEW[0];
   ran++;
   if (!dupOk) bad++;
@@ -301,6 +324,22 @@ if (process.argv.includes('--selftest') && isCliEntry(import.meta.url)) {
   if (!okPlain) bad++;
   console.log(`  ${okPlain ? '✓' : '✗'} CONTROL · an ordinary failing run still classifies as 'red' (got ${plainKind})`);
 
+  for (const [js, want] of [
+    ['process.exit(3)', 'exit 3'],
+    ["process.kill(process.pid, 'SIGTERM'); setTimeout(() => {}, 5000)", 'signal SIGTERM']
+  ]) {
+    let e4 = null;
+    try {
+      execFileSync(process.execPath, ['-e', js], { stdio: ['ignore', 'pipe', 'inherit'] });
+    } catch (e5) {
+      e4 = e5;
+    }
+    const k = e4 && suiteFailureKind(e4);
+    ran++;
+    if (k !== 'unfinished' || suiteEndText(e4) !== want) bad++;
+    console.log(`  ${k === 'unfinished' && suiteEndText(e4) === want ? '✓' : '✗'} a suite that ends by ${want} gave no verdict (got ${k}, ${suiteEndText(e4)})`);
+  }
+
   /* THE SUMMARY LINE. Exit 0 is not the verification; a child that printed nothing exits 0 too. */
   const leg = (cond, what) => {
     ran++;
@@ -310,7 +349,11 @@ if (process.argv.includes('--selftest') && isCliEntry(import.meta.url)) {
   const whole = 'Tepna test suite  ✓ all 21000 assertions passed  ·  12 skipped  (1582 groups)';
   leg(suiteSummary(whole).ok && suiteSummary(whole).assertions === 21000 && suiteSummary(whole).groups === 1582, 'CONTROL · a whole green summary reads, with its counts');
   leg(suiteSummary(`\x1b[36mTepna test suite\x1b[0m  \x1b[32m✓ all 5 assertions passed\x1b[0m\x1b[2m  (2 groups)\x1b[0m`).ok, 'a coloured summary reads the same');
-  leg(suiteSummary('Tepna test suite  ✕ 2 failing  ·  20998 passing  (1582 groups)').ok, 'a red summary is still a run — the exit code and the ✕ lines judge it');
+  const redSum = suiteSummary('Tepna test suite  ✕ 2 failing  ·  20998 passing  (1582 groups)');
+  leg(redSum.ok && redSum.failing === 2 && redSum.assertions === 20998 && redSum.groups === 1582, 'a red summary is still a run, and it carries its failing count');
+  leg(suiteSummary(whole).failing === 0, 'a green summary counts 0 failing');
+  leg(bootstrapExempt([L(NEW)], NEW, 2).exempt === false, 'two counted failures with one ✕ line is not the bootstrap');
+  leg(bootstrapExempt([L(NEW)], NEW, null).exempt === false, 'an unread failing count is not the bootstrap');
   for (const [text, why] of [
     ['', 'a silent child'],
     ['Tepna test suite  ✓ all 0 assertions passed  (0 groups)', 'a suite that passed 0 assertions'],
@@ -326,7 +369,9 @@ if (process.argv.includes('--selftest') && isCliEntry(import.meta.url)) {
   const tree = fs.mkdtempSync(path.join(os.tmpdir(), 'verify-fixtures-'));
   try {
     for (const d of ['tools', 'tests', 'provenance', 'uploads']) fs.mkdirSync(path.join(tree, d));
-    for (const f of ['tools/verify-fixtures.mjs', 'tools/regen-goldens-core.mjs', 'tools/run-progress.mjs', 'tools/argv-guard.mjs', 'tools/verdict-exit.mjs', 'verdict.js', 'manifest-gate.js', 'MotionDex.html'])
+    // the judge reading asks git for the checkout, so the stand-in tree is one
+    execFileSync('git', ['init', '-q', tree]);
+    for (const f of ['tools/verify-fixtures.mjs', 'tools/regen-goldens-core.mjs', 'tools/write-root.mjs', 'tools/run-progress.mjs', 'tools/argv-guard.mjs', 'tools/verdict-exit.mjs', 'verdict.js', 'manifest-gate.js', 'MotionDex.html'])
       fs.copyFileSync(path.join(REPO, f), path.join(tree, f));
     const frag = path.join(tree, 'provenance', 'A.json');
     const runWith = (suite, fixtures) => {
@@ -342,6 +387,21 @@ if (process.argv.includes('--selftest') && isCliEntry(import.meta.url)) {
     leg(good.code === 0 && good.verdict === 'PASS' && good.stamped, `CONTROL · a whole green suite stamps (exit ${good.code}, ${good.verdict}) ${good.code === 0 ? '' : good.err.slice(0, 300)}`);
     const silent = runWith('', one);
     leg(silent.code === 2 && silent.verdict === 'UNKNOWN' && !silent.stamped, `a silent suite that exits 0 stamps nothing and exits 2 (exit ${silent.code}, ${silent.verdict})`);
+    const s31 = L(['f.json']);
+    const red = (n) => `Tepna test suite  ✕ ${n} failing  ·  20999 passing  (1582 groups)`;
+    const say = (lines, end) => `console.log(${JSON.stringify(lines.join('\n'))}); ${end}`;
+    const boot = runWith(say([s31, red(1)], 'process.exitCode = 1'), one);
+    leg(boot.code === 0 && boot.verdict === 'PASS' && boot.stamped, `CONTROL · a whole run that fails only §3.1 stamps its first generation (exit ${boot.code}, ${boot.verdict})`);
+    for (const [why, suite, code, verdict] of [
+      ['a suite that exits 3 after a §3.1 line', say([s31, red(1)], 'process.exitCode = 3'), 2, 'UNKNOWN'],
+      ['a suite killed after a §3.1 line', say([s31, red(1)], "process.kill(process.pid, 'SIGTERM'); setTimeout(() => {}, 5000)"), 2, 'UNKNOWN'],
+      ['a suite that exits 1 and printed no summary', say([s31], 'process.exitCode = 1'), 2, 'UNKNOWN'],
+      ['a second failure worded without the mark', say([s31, 'a second failure', red(2)], 'process.exitCode = 1'), 1, 'FAIL'],
+      ['a suite that exits 0 and counts a failure', say([red(1)], ''), 2, 'UNKNOWN']
+    ]) {
+      const r = runWith(suite, one);
+      leg(r.code === code && r.verdict === verdict && !r.stamped, `${why} stamps nothing (exit ${r.code}, ${r.verdict}; want ${code}, ${verdict})`);
+    }
     const flood = runWith('process.stdout.write("x".repeat(65 * 1024 * 1024))', one);
     leg(flood.code === 2 && flood.verdict === 'UNKNOWN' && !flood.stamped, `a suite that overflows the buffer publishes UNKNOWN, not a ReferenceError (exit ${flood.code}, ${flood.verdict})`);
     const none = runWith(`console.log(${JSON.stringify(whole)})`, {});
@@ -366,6 +426,9 @@ if (process.argv.includes('--selftest') && isCliEntry(import.meta.url)) {
    returned. No importer exists today, which is why the hazard was latent rather than a defect
    anybody had been bitten by; `release.mjs` and `selftest-all.mjs` both SPAWN it as a CLI. */
 async function main() {
+  /* The verdict judges the checkout of the run, so a run from another checkout refuses here. */
+  REPO = judgeRootOrDie(import.meta.url);
+
   const _apps = JSON.parse(fs.readFileSync(path.join(PROV_DIR, 'index.json'), 'utf8')).apps;
   const _frags = {}; // app -> fragment object (the write target)
   const _fixtureApp = {}; // fixture name -> owning app (for targeted write-back)
@@ -477,6 +540,12 @@ async function main() {
   //     `fixture-reproducibility` group gates that fact), so a green run IS the verification.
   console.log('▸ re-running every fixture through the real suite (this is the verification) …');
   let suiteOut = '';
+  let excused = false;
+  const refuseUnread = (reason) => {
+    console.error(paint(`✕ cannot verify — ${reason}`, C.red));
+    if (JSON_OUT) emitVerdict({ status: 'UNKNOWN', owing, unverified: owing, reason });
+    process.exit(exitFor('UNKNOWN'));
+  };
   try {
     suiteOut = execFileSync(process.execPath, [path.join(REPO, 'tests', 'run-tests.mjs')], {
       cwd: REPO,
@@ -501,14 +570,18 @@ async function main() {
       if (JSON_OUT) emitVerdict({ status: 'UNKNOWN', owing, unverified: owing, reason: 'the suite output exceeded the capture buffer — its verdict was never read' });
       process.exit(exitFor('UNKNOWN'));
     }
+    if (suiteFailureKind(e) === 'unfinished') refuseUnread(`the suite ended by ${suiteEndText(e)} and gave no verdict — nothing stamped`);
+    const redRun = suiteSummary(suiteOut);
+    if (!redRun.ok) refuseUnread(`${redRun.reason} — nothing stamped`);
     const failLines = suiteOut.split('\n').filter((l) => /^\s*✕/.test(l));
     /* The bootstrap exemption, derived. It applies ONLY when both hold:
-         (a) every failing assertion is §3.1 itself, and
+         (a) the suite counted ONE failing assertion and it is §3.1 itself, and
          (b) the fixtures §3.1 names are a SUBSET of the first-generation set computed above.
        A second failing assertion, a moved fixture, or a name that already carried a stamp all fail
        one of these and refuse exactly as before. */
-    const { exempt, named } = bootstrapExempt(failLines, firstStamp);
+    const { exempt, named } = bootstrapExempt(failLines, firstStamp, redRun.failing);
     if (exempt) {
+      excused = true;
       /* LOUD, because an exemption invisible in the log is indistinguishable from a gate that did not
          run. The operator must be able to see what was excused and why, without reading this file. */
       console.log(
@@ -531,12 +604,8 @@ async function main() {
 
   /* The exit code alone is not the verification. The summary line is what says the suite ran, and how much. */
   const ran = suiteSummary(suiteOut);
-  if (!ran.ok) {
-    const reason = `${ran.reason} — nothing stamped`;
-    console.error(paint(`✕ cannot verify — ${reason}`, C.red));
-    if (JSON_OUT) emitVerdict({ status: 'UNKNOWN', owing, unverified: owing, reason });
-    process.exit(exitFor('UNKNOWN'));
-  }
+  if (!ran.ok) refuseUnread(`${ran.reason} — nothing stamped`);
+  if (ran.failing > 0 && !excused) refuseUnread(`the suite exited 0 and counted ${ran.failing} failing — nothing stamped`);
 
   // 3 · green ⇒ every leg reproduced its fixture under this exact code ⇒ record it.
   let stamped = 0;

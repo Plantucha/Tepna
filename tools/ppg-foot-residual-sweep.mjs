@@ -38,7 +38,11 @@
  *   node tools/ppg-foot-residual-sweep.mjs --selftest
  *   node tools/ppg-foot-residual-sweep.mjs --dir <captures root> [--site ankle|ring] [--json <out>]
  *   node tools/ppg-foot-residual-sweep.mjs --dir <root> --within 2026-06-10   (rule-1 beat probe)
- * ═══════════════════════════════════════════════════════════════════════════════════════════════ */
+ * ═══════════════════════════════════════════════════════════════════════════════════════════════
+ *
+ * WRITE-ROOT READING (brief WRITE-ROOT-ADOPTION-2026-11-03 §3, `pending` row 2026-12-17). The run
+ * writes only to the path that the caller gives to `--json`. No default lands in a checkout. The row
+ * stays pending, as the brief asks. */
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';

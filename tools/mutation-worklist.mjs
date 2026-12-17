@@ -48,7 +48,8 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { executedLines, findRecord, partitionSurvivors } from './mutation-reach.mjs';
 import { resolveStateDir, resolveStatePath, stateDirs } from './mutation-map.mjs';
-import { isCliEntry } from './argv-guard.mjs';
+import { blockingSurvivors, classifySurvivors } from './mutate.mjs';
+import { isCliEntry, refuseUnknownArgvOrExit } from './argv-guard.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const argv = process.argv.slice(2);
@@ -58,6 +59,7 @@ const opt = (f, d) => {
   return i >= 0 && argv[i + 1] != null ? argv[i + 1] : d;
 };
 const IS_MAIN = isCliEntry(import.meta.url);
+if (IS_MAIN) refuseUnknownArgvOrExit(argv, { valued: ['--cov', '--file', '--sweep-dir', '--top'], boolean: ['--json', '--selftest'] }, { tool: 'mutation-worklist' });
 
 /* Where each file's newest sweep lives. A sweep is a large JSON that is NOT committed (it is a
    measurement, not a source), so this resolves the agreed scratch paths. A missing sweep is
@@ -195,6 +197,41 @@ export function attribute(ranges, line) {
   return best ? best.fn : '(top level)';
 }
 
+/* WHAT THE LEDGER EXCUSES IN ONE SWEEP. PURE.
+
+   The match is `mutate.mjs`'s own, imported and never restated. This file once keyed on `(line, op,
+   before)`, and one line can carry two mutants of one operator, so an entry written for one excused the
+   other and the second left the queue unread.
+
+   `excused` counts the survivors that an entry removed, never the length of the ledger. An entry that
+   matched nothing excused nothing: its line moved, or its mutant died, or this sweep is older than it.
+   Those are `unmatched`, and they are printed, because subtracting them made the headline read 0
+   survivors above a list that held one. */
+export function excuse(entries, survivors) {
+  const c = classifySurvivors(entries, survivors, survivors, []);
+  const open = blockingSurvivors(c, survivors);
+  return { open, excused: survivors.length - open.length, unmatched: c.orphaned.length };
+}
+
+/* The counts of one sweep, or the reason they cannot be read. PURE.
+   ∅ A missing count is not a 0: `T += undefined` is NaN, and a missing survivor list read as a file with
+   no work left. */
+export function sweepFault(d) {
+  if (!d || typeof d !== 'object') return 'it holds no object';
+  for (const k of ['tested', 'killed']) if (!(Number.isInteger(d[k]) && d[k] >= 0)) return `its \`${k}\` count is ${JSON.stringify(d[k]) ?? 'absent'}`;
+  if (!Array.isArray(d.survivors)) return 'it holds no survivor list';
+  return null;
+}
+
+/* The ledger's entries for one file, or the reason they cannot be read. A file with no key has no entry,
+   which is an answer. A key that holds anything but a list is damage, and reading it as no entry brings
+   every excused mutant back as work. PURE. */
+export function ledgerFault(led, files) {
+  if (!led || typeof led !== 'object' || Array.isArray(led)) return 'it holds no object';
+  const bad = files.filter((f) => led[f] !== undefined && !Array.isArray(led[f]));
+  return bad.length ? `the key for ${bad.join(', ')} does not hold a list` : null;
+}
+
 /* The projection. PURE so the arithmetic behind the target is testable without a sweep. */
 export function project(killed, distinguishable, survivors, targetPct, equivFrac) {
   const eqFound = survivors * equivFrac;
@@ -231,6 +268,22 @@ if (IS_MAIN && has('--selftest')) {
   ok('at 0 % equivalence, ~5497 kills are needed', Math.round(a.killsNeeded) === 5497, String(Math.round(a.killsNeeded)));
   ok('at 60 % equivalence, far fewer kills — but…', Math.round(b.killsNeeded) === 2177, String(Math.round(b.killsNeeded)));
   ok('…the RESOLVED count is within 1 % either way', Math.abs(a.resolved - b.resolved) / 5590 < 0.01, `${Math.round(a.resolved)} vs ${Math.round(b.resolved)}`);
+  {
+    /* Two mutants of one operator on one line, and a ledger that excuses one of them. */
+    const mu = (line, after) => ({ line, op: 'num → n', before: 'a = 1;', after });
+    const en = (line, after) => ({ ...mu(line, after), class: 'equivalent' });
+    const X = excuse([en(7, 'a = 2;')], [mu(7, 'a = 2;'), mu(7, 'a = 0;')]);
+    ok('an entry excuses its own mutant and not its twin on the line', X.open.length === 1 && X.open[0].after === 'a = 0;' && X.excused === 1, JSON.stringify(X));
+    const Y = excuse([en(3, 'a = 2;')], [mu(7, 'a = 2;')]);
+    ok('an entry whose line moved excuses nothing and is counted as unmatched', Y.open.length === 1 && Y.excused === 0 && Y.unmatched === 1, JSON.stringify(Y));
+    const Z = excuse([{ ...mu(7, 'a = 2;'), class: 'real-gap' }], [mu(7, 'a = 2;')]);
+    ok('an entry that records a real gap keeps its survivor in the queue', Z.open.length === 1 && Z.excused === 0, JSON.stringify(Z));
+    ok('a sweep with no survivor list is refused, never a finished file', /no survivor list/.test(sweepFault({ tested: 1, killed: 1 })));
+    ok('a sweep with no tested count is refused, never NaN', /tested/.test(sweepFault({ killed: 1, survivors: [] })));
+    ok('a readable sweep has no fault', sweepFault({ tested: 1, killed: 1, survivors: [] }) === null);
+    ok('a ledger key that holds no list is named', /a\.js/.test(ledgerFault({ 'a.js': null }, ['a.js', 'b.js'])));
+    ok('a file the ledger does not name is an answer, not a fault', ledgerFault({ 'a.js': [] }, ['a.js', 'b.js']) === null);
+  }
   ok('a target already met needs no kills', project(100, 100, 0, 99, 0).killsNeeded === 0);
 
   /* ── sweep-path resolution (2026-08-14) ────────────────────────────────────────────────────
@@ -316,16 +369,38 @@ if (IS_MAIN && has('--selftest')) {
 // ── run ─────────────────────────────────────────────────────────────────────────────────────
 if (IS_MAIN && !has('--selftest')) {
   const only = opt('--file', '');
-  const top = Number(opt('--top', '60')) || 60;
-  const led = JSON.parse(readFileSync(join(ROOT, 'tools/mutate-equivalence.json'), 'utf8'));
+  const top = Number(opt('--top', '60'));
+  if (!(Number.isInteger(top) && top > 0)) {
+    console.error(`--top needs a whole number above 0, and got ${JSON.stringify(opt('--top', '60'))}`);
+    process.exit(2);
+  }
+  /* `--json` carries a refusal as an object, as the two refusals further down do. */
+  const refuse = (error, detail) => {
+    if (has('--json')) console.log(JSON.stringify({ error, detail }, null, 2));
+    else console.log(`🔴 ${error} — ${detail}`);
+    process.exit(2);
+  };
+  const readJson = (path, error) => {
+    try {
+      return JSON.parse(readFileSync(path, 'utf8'));
+    } catch (e) {
+      return refuse(error, `${path}: ${e.message}`);
+    }
+  };
+  const LEDGER = join(ROOT, 'tools/mutate-equivalence.json');
+  const led = readJson(LEDGER, 'EQUIVALENCE LEDGER UNREADABLE');
+  const ledFault = ledgerFault(led, Object.keys(SWEEPS));
+  if (ledFault) refuse('EQUIVALENCE LEDGER UNREADABLE', `${LEDGER}: ${ledFault}`);
 
   const rows = [];
   const missing = [];
+  const noSource = [];
   let loaded = 0; // sweeps actually READ — distinguishes "absent" from "present but degenerate"
   let T = 0,
     K = 0,
     I = 0,
-    E = 0;
+    E = 0,
+    ORPHANS = 0;
 
   /* OPTIONAL reachability split. Without --cov the tool behaves exactly as before; a survivor count
      is then a single undifferentiated number, which is what makes 5885 of them unplannable. With it,
@@ -340,30 +415,36 @@ if (IS_MAIN && !has('--selftest')) {
     console.error(`coverage file not found: ${covPath} — the reached/unreached split was asked for and cannot be made`);
     process.exit(2);
   }
-  const COV = covPath ? JSON.parse(readFileSync(covPath, 'utf8')) : null;
+  const COV = covPath ? readJson(covPath, 'COVERAGE REPORT UNREADABLE') : null;
   let UNREACHED = 0,
-    UNASSERTED = 0;
+    UNASSERTED = 0,
+    NO_LINE = 0;
   const covUnresolved = [];
   for (const [file, sweep] of Object.entries(SWEEPS)) {
     if (only && file !== only) continue;
-    if (!existsSync(sweep) || !existsSync(join(ROOT, file))) {
+    if (!existsSync(join(ROOT, file))) {
+      noSource.push(file);
+      continue;
+    }
+    if (!existsSync(sweep)) {
       missing.push(file);
       continue;
     }
-    const d = JSON.parse(readFileSync(sweep, 'utf8'));
+    const d = readJson(sweep, 'SWEEP UNREADABLE');
+    const fault = sweepFault(d);
+    if (fault) refuse('SWEEP UNREADABLE', `${sweep}: ${fault}`);
     loaded++;
     const src = readFileSync(join(ROOT, file), 'utf8');
     const ranges = functionRanges(src);
-    const eq = new Set((led[file] || []).map((e) => e.line + '|' + e.op + '|' + String(e.before).trim()));
     T += d.tested;
     K += d.killed;
     I += d.invalid || 0;
-    E += (led[file] || []).length;
+    const X = excuse(led[file] || [], d.survivors);
+    const unclassified = X.open;
+    E += X.excused;
+    ORPHANS += X.unmatched;
     const per = new Map();
-    const unclassified = [];
-    for (const m of d.survivors || []) {
-      if (eq.has(m.line + '|' + m.op + '|' + String(m.before).trim())) continue;
-      unclassified.push(m);
+    for (const m of unclassified) {
       const fn = attribute(ranges, m.line);
       per.set(fn, (per.get(fn) || 0) + 1);
     }
@@ -375,6 +456,7 @@ if (IS_MAIN && !has('--selftest')) {
       const P = partitionSurvivors(unclassified, executedLines(rec));
       UNREACHED += P.unreached.length;
       UNASSERTED += P.unasserted.length;
+      NO_LINE += P.excluded.length;
     }
   }
   rows.sort((a, b) => b.n - a.n);
@@ -386,6 +468,8 @@ if (IS_MAIN && !has('--selftest')) {
 
   // Under --json stdout carries the object alone, so the notice goes to stderr there.
   if (missing.length) (has('--json') ? console.error : console.log)(`  ⚠ NO SWEEP for ${missing.length} file(s): ${missing.join(', ')} — their work is NOT counted below.\n`);
+  if (noSource.length)
+    (has('--json') ? console.error : console.log)(`  ⚠ NO SOURCE for ${noSource.length} file(s): ${noSource.join(', ')} — the module is not in this tree, so its sweep was not read.\n`);
 
   /* ── §NO-SWEEP · AN EMPTY DENOMINATOR IS AN UNKNOWN QUEUE, NOT A FINISHED ONE ─────────────────
      With every sweep absent this printed `0/0 distinguishable = NaN%   0 survivors unresolved`
@@ -398,15 +482,15 @@ if (IS_MAIN && !has('--selftest')) {
      anyway is the failure — `NaN` is not a small number, it is the absence of a measurement wearing
      the shape of one. Exit 2 so a script cannot mistake it for a clean queue. */
   const dis = T - I - E;
-  const surv = T - I - K - E;
+  const surv = rows.reduce((a, r) => a + r.n, 0);
   const where = sweepDir();
 
   /* TWO DISTINCT FAILURES, and collapsing them hides the second. "No sweep was read" and "a sweep
      was read but its denominator is not positive" have different causes and different fixes, and a
-     single `dis > 0` guard reports both as missing data. Caught 2026-08-14 testing the HAPPY path:
-     a sweep claiming `tested: 100` against ppgdex's 129 committed equivalents yields dis = −29, and
-     the tool blamed an absent file that was sitting right there. A stale sweep — one taken before
-     the ledger grew past it — is a real condition and deserves its own name. */
+     single `dis > 0` guard reports both as missing data. Caught 2026-08-14 testing the HAPPY path,
+     when the ledger's LENGTH was the subtrahend and a stale sweep could take it below zero. It now
+     counts matches, so this fires when a sweep tested nothing, or when every mutant it tested either
+     never ran or is excused. */
   if (dis <= 0 && loaded > 0) {
     const m = {
       error: 'DEGENERATE DENOMINATOR',
@@ -415,15 +499,13 @@ if (IS_MAIN && !has('--selftest')) {
       invalid: I,
       equivalent: E,
       distinguishable: dis,
-      detail:
-        'the ledger records at least as many equivalents as the sweep tested — the sweep is STALE relative to tools/mutate-equivalence.json, or the two disagree about which file they describe. Re-sweep; do not read a rate off this.'
+      detail: 'every mutant the sweep tested either never ran or is excused by tools/mutate-equivalence.json, so no distinguishable mutant is left to rate. Re-sweep; do not read a rate off this.'
     };
     if (has('--json')) console.log(JSON.stringify(m, null, 2));
     else {
       console.log(`🔴 DEGENERATE DENOMINATOR — ${T} tested − ${I} invalid − ${E} equivalent = ${dis}.\n`);
-      console.log('   A sweep was read, so this is NOT missing data. The equivalence ledger records at');
-      console.log('   least as many entries as the sweep tested, which means the sweep predates them');
-      console.log('   or the two describe different files. Re-sweep — a rate computed here is meaningless.');
+      console.log('   A sweep was read, so this is NOT missing data. Every mutant it tested either never');
+      console.log('   ran or is excused by the ledger. Re-sweep — a rate computed here is meaningless.');
     }
     process.exit(2);
   }
@@ -451,17 +533,19 @@ if (IS_MAIN && !has('--selftest')) {
   }
 
   if (has('--json')) {
-    console.log(JSON.stringify({ fleet: { tested: T, killed: K, invalid: I, equivalent: E }, work: rows }, null, 2));
+    console.log(JSON.stringify({ fleet: { tested: T, killed: K, invalid: I, equivalent: E, unresolved: surv, ledgerEntriesUnmatched: ORPHANS }, work: rows }, null, 2));
     process.exit(0);
   }
 
   console.log(`▸ FLEET  ${K}/${dis} distinguishable = ${((100 * K) / dis).toFixed(1)}%   ${surv} survivors unresolved   target 99%\n`);
+  if (ORPHANS) console.log(`  ⚠ ${ORPHANS} ledger entr(ies) match no survivor of these sweeps and excuse nothing: the line moved, the mutant died, or the sweep is older than the entry.\n`);
 
   if (COV) {
     const tot = UNREACHED + UNASSERTED;
     const pct = tot ? ((100 * UNREACHED) / tot).toFixed(1) : '0.0';
     console.log(`  SPLIT   UNREACHED ${UNREACHED} (${pct}%) — no test executes the line; write a test that reaches it`);
     console.log(`          UNASSERTED ${UNASSERTED} — tests execute it and do not notice; strengthen an assertion\n`);
+    if (NO_LINE) console.log(`  ⚠ ${NO_LINE} survivor(s) name no line and are in neither bucket.\n`);
     if (covUnresolved.length) console.log(`  ⚠ coverage did not resolve for ${covUnresolved.length} file(s): ${covUnresolved.join(', ')} — counted UNASSERTED (fail-closed).\n`);
   }
 
@@ -481,7 +565,7 @@ if (IS_MAIN && !has('--selftest')) {
     cum += r.n;
     console.log(`    ${String(i + 1).padStart(4)} ${String(r.n).padStart(4)}   ${r.file.padEnd(20)} ${r.fn.padEnd(28)} ${String(cum).padStart(6)}      ${((100 * cum) / tot).toFixed(1)}%`);
   });
-  const rest = rows.length - top;
-  if (rest > 0) console.log(`\n    …and ${rest} more functions holding ${tot - cum} survivors (${((100 * (tot - cum)) / tot).toFixed(1)}% of the work)`);
+  const rest = prodRows.length - top;
+  if (rest > 0) console.log(`\n    …and ${rest} more functions holding ${tot - skipN - cum} survivors (${((100 * (tot - skipN - cum)) / tot).toFixed(1)}% of the work)`);
   console.log(`\n  ${rows.length} functions hold ${tot} unresolved survivors.`);
 }

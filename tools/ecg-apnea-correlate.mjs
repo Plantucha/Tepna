@@ -81,10 +81,14 @@ function pearson(x, y) {
   return sxy / Math.sqrt(sxx * syy);
 }
 
+/* |r| = 1 up to rounding. Fisher's z is infinite there and the t statistic divides by zero, so neither
+   an interval nor a p exists. The rank form reaches it on any monotone set of three nights. */
+const isPerfect = (r) => 1 - r * r <= 1e-12;
+
 /* Fisher z transform → CI. The r distribution is skewed, so a ±1.96·SE band on r itself would be
    wrong at the tails; Fisher's z is the standard fix and is what §9's published intervals used. */
 function fisherCI(r, n) {
-  if (r == null || n < 4) return null;
+  if (r == null || n < 4 || isPerfect(r)) return null;
   const z = 0.5 * Math.log((1 + r) / (1 - r));
   const se = 1 / Math.sqrt(n - 3);
   const lo = z - 1.96 * se,
@@ -93,19 +97,24 @@ function fisherCI(r, n) {
   return { lo: back(lo), hi: back(hi) };
 }
 
-// two-sided p for Pearson r via the t statistic, normal-approximated tail
+/* Two-sided p for Pearson r, from Student's t with n − 2 degrees of freedom. The closed form for a
+   whole number of degrees of freedom (Abramowitz & Stegun 26.7.3 and 26.7.4) needs the angle whose
+   tangent is t/√ν, and for a correlation the sine of that angle IS |r|, so no t is formed.
+   This was a normal tail, which at n = 3 and r = 0.999 reads p = 0.0000 where the t answer is 0.028.
+   A perfect fit has no p here: the model's answer is 0 at every n, three nights included. */
 function pValue(r, n) {
-  if (r == null || n < 3) return null;
-  const t = Math.abs(r) * Math.sqrt((n - 2) / Math.max(1e-12, 1 - r * r));
-  // Abramowitz & Stegun 7.1.26 erf, applied to the normal approximation of t at these n
-  const erf = (v) => {
-    const s = v < 0 ? -1 : 1,
-      a = Math.abs(v);
-    const q = 1 / (1 + 0.3275911 * a);
-    const y = 1 - ((((1.061405429 * q - 1.453152027) * q + 1.421413741) * q - 0.284496736) * q + 0.254829592) * q * Math.exp(-a * a);
-    return s * y;
-  };
-  return 1 - erf(t / Math.SQRT2);
+  if (r == null || n < 3 || isPerfect(r)) return null;
+  const nu = n - 2;
+  const sin = Math.abs(r);
+  const cos2 = 1 - r * r;
+  let term = nu % 2 ? Math.sqrt(cos2) : 1;
+  let sum = nu === 1 ? 0 : term;
+  for (let k = nu % 2 ? 3 : 2; k <= nu - 2; k += 2) {
+    term *= (cos2 * (k - 1)) / k;
+    sum += term;
+  }
+  const inside = nu % 2 ? (2 / Math.PI) * (Math.asin(sin) + sin * sum) : sin * sum;
+  return Math.max(0, 1 - inside);
 }
 
 const rank = (a) => {
@@ -121,6 +130,9 @@ const rank = (a) => {
   return r;
 };
 const spearman = (x, y) => pearson(rank(x), rank(y));
+
+/* The calendar date of a CPAP day folder, or null for anything that is not eight digits. */
+const dayOf = (day) => (typeof day === 'string' && /^\d{8}$/.test(day) ? `${day.slice(0, 4)}-${day.slice(4, 6)}-${day.slice(6, 8)}` : null);
 
 /* ── the §9 controls and the population they were computed over ────────────────────── */
 /* 🔴 A CONTROL IS A NUMBER PLUS THE NIGHTS IT WAS COMPUTED OVER. §9 computed all four published
@@ -200,6 +212,24 @@ if (SELFTEST) {
      off two three-place figures. */
   is('a delta exactly at the tolerance reproduces', controlCompare(0.02, 39, 0, 39).verdict, 'reproduces');
   is('just past the tolerance is drift', controlCompare(0.0201, 39, 0, 39).verdict, 'drifted');
+
+  /* THE TAIL IS STUDENT'S, NOT THE NORMAL. Reference values: scipy.stats.t.sf, both parities of n. */
+  near('p at n = 3, r = 0.999', pValue(0.999, 3), 0.028472, 1e-6);
+  near('p at n = 4, r = 0.95 is 1 − |r|', pValue(0.95, 4), 0.05, 1e-12);
+  near('p at n = 5, r = 0.9', pValue(0.9, 5), 0.037386, 1e-6);
+  near('p at n = 39, r = −0.408', pValue(-0.408, 39), 0.0099275, 1e-6);
+  near('p at n = 40, r = 0.3', pValue(0.3, 40), 0.0600018, 1e-6);
+  near('p at r = 0 is 1', pValue(0, 12), 1, 1e-12);
+  /* A PERFECT FIT CARRIES NO p AND NO INTERVAL, in both directions and at a rounded 1. */
+  is('r = +1 has no p', pValue(1, 5), null);
+  is('r = −1 has no p', pValue(-1, 5), null);
+  is('r = +1 has no interval', fisherCI(1, 5), null);
+  is('r = −1 has no interval', fisherCI(-1, 5), null);
+  is('r one rounding step from 1 is the same case', pValue(1 - 2 ** -53, 5), null);
+  is('a strong fit that is not perfect keeps its p', pValue(0.9999, 5) > 0, true);
+  is('a day folder is a date', dayOf('20260610'), '2026-06-10');
+  is('a numeric day is not read', dayOf(20260610), null);
+  is('a dashed day is not read', dayOf('2026-06-10'), null);
   console.log(bad ? `\n${bad} FAILED of ${ran}` : `\nall ${ran} selftests passed`);
   process.exit(bad ? 1 : 0);
 }
@@ -261,12 +291,16 @@ if (!existsSync(DIR)) {
 const cpapRaw = JSON.parse(readFileSync(CPAP, 'utf8'));
 const cpapNights = Array.isArray(cpapRaw) ? cpapRaw : cpapRaw.nights || cpapRaw.exports || [];
 const ahiByDate = new Map();
+let cpapUndated = 0;
+let cpapUnscored = 0;
 for (const n of cpapNights) {
   const day = n._day || (n.recording && n.recording._day);
   const m = n.metrics || {};
   const ahi = m.residualAHI != null ? m.residualAHI : n.residualAHI;
-  if (!day || ahi == null) continue;
-  ahiByDate.set(`${day.slice(0, 4)}-${day.slice(4, 6)}-${day.slice(6, 8)}`, ahi);
+  const date = dayOf(day);
+  if (date === null) cpapUndated++;
+  else if (typeof ahi !== 'number' || !Number.isFinite(ahi)) cpapUnscored++;
+  else ahiByDate.set(date, ahi);
 }
 
 /* Candidates. `hfcPct` and `cvhrIndex` are CONTROLS with published values (§9); the rest are the
@@ -372,15 +406,35 @@ function printPopulation() {
   const rl = ruleLine(population);
   if (rl) console.log(rl);
   console.log(`  the read paired ${paired.length} of the ${snap.n} offered under ${DIR}${snap.ok ? '' : ` · ${snap.reason}`}`);
+  console.log(`  the CPAP export offered ${cpapNights.length} night(s): ${ahiByDate.size} scored date(s), ${cpapUndated} with no readable day, ${cpapUnscored} with no residual AHI`);
   console.log(`  ${eraCoverageLine(ERA)}`);
   if (skipped.length) console.log(`  it removed ${skipped.length}, by name: ${skipped.slice(0, 8).join(' · ')}${skipped.length > 8 ? ` · … (+${skipped.length - 8})` : ''}`);
 }
 
+const computed = rows.filter((r) => r.r != null).length;
+const perfect = rows.filter((r) => r.r != null && isPerfect(r.r));
+
 if (AS_JSON) {
-  console.log(JSON.stringify({ dir: DIR, cpap: CPAP, nights: paired.length, skipped, rows, corpusPopulation: population, era: ERA }, null, 2));
-  /* A RUN THAT PAIRED NOTHING IS NOT A SUCCESSFUL RUN, and the exit code is the only thing an
-     unattended caller reads. 2 keeps a refusal distinct from a computed row. */
-  process.exit(paired.length ? 0 : 2);
+  console.log(
+    JSON.stringify(
+      {
+        dir: DIR,
+        cpap: CPAP,
+        nights: paired.length,
+        cpapNights: { offered: cpapNights.length, used: ahiByDate.size, undated: cpapUndated, unscored: cpapUnscored },
+        skipped,
+        rows,
+        corpusPopulation: population,
+        era: ERA
+      },
+      null,
+      2
+    )
+  );
+  /* A RUN THAT COMPUTED NOTHING IS NOT A SUCCESSFUL RUN, and the exit code is the only thing an
+     unattended caller reads. 2 keeps a refusal distinct from a computed row. Nights can pair and
+     still give no coefficient: fewer than three, or a column that never varies. */
+  process.exit(computed ? 0 : 2);
 }
 
 const f3 = (v) => (v == null ? '—' : (v >= 0 ? '+' : '') + v.toFixed(3));
@@ -421,8 +475,14 @@ console.log(
 );
 /* Bonferroni over the candidates actually tested — stated, not left for the reader to apply, because
    an unadjusted p on the best of six rows is exactly how a null result gets published as a finding. */
-const k = rows.filter((r) => r.r != null).length;
+const k = computed;
+if (!k) {
+  console.error(`\necg-apnea-correlate: ${paired.length} night(s) paired and no predictor gave a coefficient (fewer than three values, or a column that never varies).`);
+  console.log(JSON.stringify(population, null, 2));
+  process.exit(2);
+}
 console.log(`\n  Bonferroni over ${k} predictors: α = ${(0.05 / k).toFixed(4)}`);
+for (const row of perfect) console.log(`    ${row.key} is a perfect fit over ${row.n} night(s): no p and no interval exist, so it is not tested`);
 for (const row of rows) {
   if (row.p != null && row.p < 0.05 / k) console.log(`    ${row.key} SURVIVES (p = ${row.p.toFixed(4)})`);
 }

@@ -144,12 +144,13 @@ function oxyEcgForNight(n) {
 function _oxyStageAt(ecg, minFromStart) {
   var st = ecg && ecg.timeseries && ecg.timeseries.sleepStages;
   if (!st || !st.length || minFromStart == null || minFromStart < -2.5) return null;
-  var bin = Math.floor(minFromStart / 5) * 5,
-    exact = null,
+  /* The 5-min epoch that HOLDS the minute. The grid opens at the settle floor or at a fusion window,
+     so an epoch start is not a multiple of 5. */
+  var exact = null,
     nearest = null,
     na = Infinity;
   for (var i = 0; i < st.length; i++) {
-    if (st[i].tMin === bin) {
+    if (minFromStart >= st[i].tMin && minFromStart < st[i].tMin + 5) {
       exact = st[i].stage;
       break;
     }

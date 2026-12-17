@@ -52,7 +52,11 @@
  *   node tools/ppi-jitter-vs-ecg.mjs --dir <captures> --pooling   # the pooling paper's Table 1, both analyses
  *   node tools/ppi-jitter-vs-ecg.mjs --dir <captures> --retention # the pooling paper's Table 2, gates within nights
  *   node tools/ppi-jitter-vs-ecg.mjs --verdict-sample   # the population verdict the adoption gate reads
- * ════════════════════════════════════════════════════════════════════════════════════════════════ */
+ * ════════════════════════════════════════════════════════════════════════════════════════════════
+ *
+ * WRITE-ROOT READING (brief WRITE-ROOT-ADOPTION-2026-11-03 §3, `pending` row 2026-12-17). The run
+ * writes only to the path that the caller gives to `--epoch-dump`. No default lands in a checkout. The
+ * row stays pending, as the brief asks. */
 import vm from 'node:vm';
 import { closeSync, openSync, readFileSync, readSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';

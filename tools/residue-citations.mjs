@@ -58,6 +58,9 @@
  *   node tools/residue-citations.mjs --all              # every class, resolved ones included
  *   node tools/residue-citations.mjs --verdict-sample   # the object alone
  *   node tools/residue-citations.mjs --selftest         # the plants
+ *
+ * WRITE-ROOT READING (brief WRITE-ROOT-ADOPTION-2026-11-03 §3, `pending` row 2026-12-17). Each
+ * write sits in the selftest, in a `mkdtemp` directory. No write reaches a checkout.
  * ═══════════════════════════════════════════════════════════════════════════════════════════ */
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';

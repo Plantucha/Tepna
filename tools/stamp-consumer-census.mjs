@@ -412,6 +412,24 @@ export function censusVerdict({ measured, declared, commit = null, commitReason 
           ? `; ${tw.unreadable.length} file(s) outside the scanned suffixes could not be opened either (${tw.unreadable.map((u) => `${u.file} ${u.code}`).join(', ')}), so the bound is unexamined`
           : '')
     });
+  /* ∅ THE BOUND IS A CLAIM UNTIL IT CLOSES. The four classes were published beside `sourcesTracked` and
+     nothing held them to it, so a file that fell out of every class left a PASS over a smaller tree
+     (Shrike 694 S1). Two sums, read only when the census states its tree. */
+  if (measured.tracked != null) {
+    const classes = measured.offered + measured.bundles + tw.scanned + measured.otherDeclined;
+    const split = measured.excluded + measured.scanned;
+    const open = [];
+    if (classes !== measured.tracked) open.push(`the four classes hold ${classes} file(s) and the tree holds ${measured.tracked}`);
+    if (split !== measured.offered) open.push(`the scanned and excluded files are ${split} and the offered files are ${measured.offered}`);
+    if (open.length)
+      return Verdict.make({
+        ...base,
+        status: 'UNKNOWN',
+        population: { checked: 0, eligible: measured.scanned, excluded: measured.scanned },
+        result,
+        reason: `the stated bound does not close: ${open.join('; ')}, so a file outside every class was never read`
+      });
+  }
   /* A HIT ON THE TRIPWIRE IS A READER THE CENSUS CANNOT SEE, so it fails rather than sitting in a
      count of exclusions. The remedy is one entry in `SUFFIX_RE`, or a named reason why the file is
      not a reader. */
@@ -668,6 +686,17 @@ function selftest() {
 
   console.log('\n### THE POPULATION IS THE TRACKED TREE, MINUS TEST PATHS, COUNTED');
   const lister = () => ['a.js', 'b.mjs', 'c.py', 'd.md', 'tests/e.js', 'capture-host/tests/f.py', 'g_test.js', 'pkg/test_h.py'];
+  const held = verdictSample();
+  ok('CONTROL · a bound that closes leaves the verdict alone', held.status === 'PASS', JSON.stringify(held.reason));
+  for (const [name, over, want] of [
+    ['a tracked file in no class', { tracked: 2001 }, /four classes hold 2000 .* tree holds 2001/],
+    ['an offered file neither scanned nor excluded', { excluded: 179 }, /scanned and excluded files are 599 and the offered files are 600/],
+    ['a class that states no count', { otherDeclined: undefined }, /does not close/]
+  ]) {
+    const v = censusVerdict({ measured: { ...sampleMeasured(), ...over }, declared: sampleDeclared(), at: '2026-10-27T00:00:00Z' });
+    ok(`${name} makes the census UNKNOWN, never PASS`, v.status === 'UNKNOWN' && want.test(v.reason) && Verdict.validate(v).ok, JSON.stringify([v.status, v.reason]));
+  }
+
   const t = trackedSources('/nowhere', lister);
   ok('only js, mjs and py are offered', t.offered === 7, JSON.stringify(t));
   ok('every test path is excluded and counted, never dropped silently', t.excluded === 4 && t.files.length === 3, JSON.stringify(t));
@@ -738,7 +767,8 @@ function selftest() {
 
   /* ∅ THE SENTENCE READS THE STATUS. A `NOT_RUN` carries `result: null`, and the headline asserted a
      clean scan over it: the §4b family, a sentence about a tree nobody examined. */
-  const vNotRun = censusVerdict({ measured: withTw({ scanned: 0, hits: [], unreadable: [] }), declared: { meta: {}, files: {} }, at: '2026-10-27T00:00:00Z' });
+  /* No file reaches the tripwire here, so the planted tree is smaller by its 80 and the bound closes. */
+  const vNotRun = censusVerdict({ measured: { ...withTw({ scanned: 0, hits: [], unreadable: [] }), tracked: 1920 }, declared: { meta: {}, files: {} }, at: '2026-10-27T00:00:00Z' });
   ok('the NOT_RUN arm is what the empty declaration gives', vNotRun.status === 'NOT_RUN', vNotRun.status);
   ok('…and the sentence a reader meets names the status, never a clean scan', /^ {2}NOT_RUN — /.test(censusLine(vNotRun)), censusLine(vNotRun));
   ok('…and it never asserts that no source spells a stamp', !/no tracked source spells/.test(censusLine(vNotRun)), censusLine(vNotRun));

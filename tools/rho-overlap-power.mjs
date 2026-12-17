@@ -93,13 +93,16 @@ const pear = (a, b) => {
 };
 let seed = 20260803;
 const rnd = () => (seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff;
-// per-epoch motion, keyed by tMin, from each node export
+// per-epoch motion, keyed by its 5-min window, from each node export
 const motionOf = (f) => {
   const d = JSON.parse(fs.readFileSync(f, 'utf8'));
   const eps = (d.timeseries && d.timeseries.epochs) || [];
   const m = new Map();
   for (const e of eps) {
-    if (e && e.tMin != null && e.motionIndex != null) m.set(Math.round(e.tMin), e.motionIndex);
+    if (!e || e.motionIndex == null) continue;
+    // `tMs` first: `tMin` counts from each leg's own start, so two legs on one grid differ in it.
+    const k = e.tMs != null ? Math.round(e.tMs / 300000) * 5 : e.tMin != null ? Math.round(e.tMin) : null;
+    if (k != null) m.set(k, e.motionIndex);
   }
   return m;
 };

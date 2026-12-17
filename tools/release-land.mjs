@@ -73,6 +73,11 @@
  * THE PURE PARTS ARE GATE-BACKED (`--selftest`, run by CI's tool-selftest step): porcelain
  * classification, changelog-section extraction, the leak scan, tag/PR text, and the resume plan.
  * Everything that touches git/gh/the filesystem is in the step runners.
+ *
+ * WRITE-ROOT READING (brief WRITE-ROOT-ADOPTION-2026-11-03 §3, `pending` row 2026-12-17). The run
+ * state, the logs and the assets go to `tepna-release-land` under `os.tmpdir()`. A write into a
+ * checkout goes to the release worktree that the run makes and names in its state. The row stays
+ * pending, as the brief asks.
  */
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
