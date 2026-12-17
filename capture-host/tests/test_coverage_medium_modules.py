@@ -104,6 +104,14 @@ def test_resolve_hci_none_adapter_takes_the_first_controller(monkeypatch):
     assert _run(link_rssi.resolve_hci(None)) == "hci0"
 
 
+def test_resolve_hci_none_adapter_takes_the_first_of_several_controllers(monkeypatch):
+    """One listed controller cannot tell the first from the last (Tern HXT-32)."""
+    link_rssi._HCI_CACHE.clear()
+    monkeypatch.setattr(link_rssi, "sysfs_hci", lambda: {})
+    _stub_hcitool(monkeypatch, "\thci1\tAA:AA:AA:AA:AA:AA\n\thci0\tBB:BB:BB:BB:BB:BB\n\thci3\tCC:CC:CC:CC:CC:CC\n")
+    assert _run(link_rssi.resolve_hci(None)) == "hci1"
+
+
 def test_resolve_hci_returns_none_when_no_controllers(monkeypatch):
     link_rssi._HCI_CACHE.clear()
     _stub_hcitool(monkeypatch, "")

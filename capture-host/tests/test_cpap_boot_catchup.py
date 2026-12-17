@@ -362,7 +362,7 @@ def test_the_LEGACY_marker_still_READS_because_migration_needs_it(tmp_path):
     assert not hasattr(capture, "_cpap_write_fired"), "nothing may write the legacy marker any more"
 
 
-def test_the_job_ledger_is_APPENDED_and_fsynced_never_rewritten(tmp_path):
+def test_the_job_ledger_is_APPENDED_and_fsynced_never_rewritten(tmp_path, monkeypatch):
     """🔴 What replaced the atomic-marker rule, and it is stronger. A torn REWRITE can leave a file that
     still parses and asserts something false; a torn APPEND is a trailing line with no authority, and the
     earlier transitions survive it. Mirrors `cpap_spool`'s ledger, which this repo already argued is the
@@ -370,9 +370,18 @@ def test_the_job_ledger_is_APPENDED_and_fsynced_never_rewritten(tmp_path):
     import cpap_job as J
 
     root = str(tmp_path)
+    synced = []
+    real_fsync = capture.os.fsync
+
+    def spy(fd):
+        synced.append(fd)
+        real_fsync(fd)
+
+    monkeypatch.setattr(capture.os, "fsync", spy)
     j = J.new_job(1234.5, "device_verdict", 1.0)
     capture._cpap_write_job(root, j)
     capture._cpap_write_job(root, J.transition(j, J.HARVEST_ATTEMPTED, 2.0))
+    assert len(synced) == 2, "each append is fsynced before it returns (Tern HXT-32)"
     lines = [x for x in open(capture._cpap_job_path(root)) if x.strip()]
     assert len(lines) == 2, "each transition APPENDS; a rewrite would leave one"
     assert capture._cpap_read_job(root)["state"] == J.HARVEST_ATTEMPTED

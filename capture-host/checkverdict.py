@@ -8,7 +8,8 @@ unwired · mypy-ratchet · covscope) and two advisory legs, and its "all gates g
 exit codes. This module writes that aggregation down as an object so a downstream reader keys on `status`,
 not on the sentence.
 
-A CHILD WITH NO ROW HERE IS UNKNOWN WHATEVER IT MEASURED, and that is a hole, not a safe default:
+A CHILD WITH NO ROW HERE IS UNKNOWN ON ANY NON-ZERO EXIT, and that is a hole, not a safe default
+(exit 0 is PASS on every child, row or no row, as the list below says):
 `format` blocked from 2026-10-05 and had no row until 2026-10-20, so a drifted tree published
 `status: UNKNOWN` — "nobody decided" — about a failure `ruff format --check` had measured and named.
 The shell exited 1 throughout, so the prose was right and the API was wrong, which is the one direction
