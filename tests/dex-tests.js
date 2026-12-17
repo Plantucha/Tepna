@@ -139457,6 +139457,23 @@
         !!(CW.done && CW.done.result && CW.done.result.pulse.length > 0),
         'nights=' + ((CW.done && CW.done.result && CW.done.result.pulse.length) || 0)
       );
+      /* ABSENCE-SURVEY cohort-worker.js:227 — the worker runs no PulseDex event detection, and an empty
+         list told the Integrator that a detector ran and found nothing. */
+      var night0 = ((CW.done && CW.done.result && CW.done.result.pulse) || [])[0] || {};
+      var penv = night0.envelope || night0;
+      T.eq('∅ 227 · CONTROL · the leg reads a PulseDex envelope', penv.schema && penv.schema.node, 'PulseDex');
+      T.ok('∅ 227 · the envelope carries no event list, because no detector ran', !('ganglior_events' in penv), Object.keys(penv).join(','));
+      var INT = env.IntegratorDSP;
+      if (INT && typeof INT.normalizeFile === 'function' && penv.schema) {
+        var recOf = function (e) {
+          return INT.normalizeFile(JSON.parse(JSON.stringify(e)), 'pulse.json').recs[0] || {};
+        };
+        var got = recOf(penv);
+        T.eq('∅ 227 · the Integrator still reads the node', got.node, 'PulseDex');
+        T.eq('∅ 227 · and names the channel absent', got.eventsChannel, 'absent');
+        T.eq('∅ 227 · with no count, not 0', got.nEvents, null);
+        T.eq('∅ 227 · CONTROL · an empty list reads as a count of 0', recOf(Object.assign({ ganglior_events: [] }, penv)).nEvents, 0);
+      } else T.skip('∅ 227 · the Integrator is in env');
       /* NON-VACUITY: the contract must be able to REPORT a failure, or the assertions above are just
          describing a happy path that nothing could have failed. */
       T.ok('an unknown KIND reports err on the SAME ready message', !!(CW.badReady && CW.badReady.type === 'ready' && CW.badReady.err), JSON.stringify(CW.badReady));
