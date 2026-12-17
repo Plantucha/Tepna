@@ -1011,6 +1011,7 @@ function readSources() {
        ratchet counted a 371-line runtime layer invisible and RED on origin/main. A `require` inside
        one group is not source visibility — this list is. */
     'fused-night-ui.js',
+    'clock-agreement-night.js',
     /* THE ONLY PYTHON IN THIS LIST, and it is here because one rule has three implementations in two
        languages. `allan.py classify`, `clock.js CK_ALLAN_NOISE` and `ppgdex-dsp.js ALLAN_NOISE` all
        name a power-law noise type from an ADEV slope, and NOTHING compared them — the same shape as
@@ -2569,6 +2570,7 @@ const NON_BUNDLE_CSP_NONE = [
   'nights-icc-analysis.html',
   'sensor-trio-power-analysis.html',
   'sensor-trio-night.html',
+  'clock-agreement-night.html',
   'treatment-response-analysis.html',
   'sigma-no-reference-analysis.html',
   'qrs-equiv-analysis.html',
@@ -2598,17 +2600,28 @@ const NON_BUNDLE_CSP_SELF = ['PpgDex Fusion Prototype.html', 'odi-bias-analysis.
    `*.src.html`, and has no `*.src.html` beside it, must sit in exactly one declared class. The
    `*.src.html` test is what makes a page a BUILT bundle, and group 8d covers those.
    Only 20 kB of each head is read, because the meta sits in `<head>` and a bundle is megabytes. */
+/* A NEW PAGE HAS NO BUILD IN ITS OWN PR. An author PR carries no build output, so the walker commits the
+   first build after the merge. Until then the page is read from its template, so its CSP is examined in the
+   PR that adds it, and a page that is in no class reds there and not on main. */
+const analysisSource = (f) => join(ROOT, 'analysis-src', f + '.src');
+const pagePath = (f) => (existsSync(join(ROOT, f)) ? join(ROOT, f) : analysisSource(f));
+
 function readNonBundleCspAudit() {
   const declared = NON_BUNDLE_CSP_NONE.concat(NON_BUNDLE_CSP_SELF);
-  const missing = declared.filter((f) => !existsSync(join(ROOT, f)));
+  const missing = declared.filter((f) => !existsSync(pagePath(f)));
+  const unbuilt = readdirSync(join(ROOT, 'analysis-src'))
+    .filter((n) => n.endsWith('.html.src'))
+    .map((n) => n.slice(0, -4))
+    .filter((n) => !existsSync(join(ROOT, n)));
   const cspBearing = [];
   const unclassified = [];
   for (const f of readdirSync(ROOT)
     .filter((n) => n.endsWith('.html'))
+    .concat(unbuilt)
     .sort()) {
     if (f.endsWith('.src.html')) continue;
     if (existsSync(join(ROOT, f.replace(/\.html$/, '.src.html')))) continue;
-    const fd = openSync(join(ROOT, f), 'r');
+    const fd = openSync(pagePath(f), 'r');
     let head = '';
     try {
       const buf = Buffer.alloc(20000);
@@ -2626,11 +2639,11 @@ function readNonBundleCspAudit() {
 function readNonBundleCsp() {
   const out = {};
   for (const f of NON_BUNDLE_CSP_NONE) {
-    const p = join(ROOT, f);
+    const p = pagePath(f);
     if (existsSync(p)) out[f] = { html: readFileSync(p, 'utf8'), connect: 'none' };
   }
   for (const f of NON_BUNDLE_CSP_SELF) {
-    const p = join(ROOT, f);
+    const p = pagePath(f);
     if (existsSync(p)) out[f] = { html: readFileSync(p, 'utf8'), connect: 'self' };
   }
   return out;

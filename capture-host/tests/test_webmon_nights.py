@@ -419,8 +419,10 @@ def test_the_batch_tools_get_their_process_button_pressed_and_the_selector_is_re
     m = re.search(r"const NIGHT_DERIVED = \[(.*?)\];", html)
     assert m
     derived_keys = [k.strip().strip('"') for k in m.group(1).split(",")]
-    # the Integrator column opens OverDex, whose Run & fuse waits for the files to be read
-    assert set(run) == set(derived_keys) | {"Integrator"}, (sorted(run), derived_keys)
+    # the Integrator column opens OverDex, whose Run & fuse waits for the files to be read. The clock page
+    # runs when its files arrive and has no button, so a route for it would press nothing.
+    assert "Clocks" in derived_keys
+    assert set(run) == (set(derived_keys) - {"Clocks"}) | {"Integrator"}, (sorted(run), derived_keys)
     assert "btn.click();" in html and "Process pressed" in html and "found no eligible night" in html
     root = os.path.dirname(here)
     _skip_without_root_pages(root, apps, run)
@@ -553,6 +555,7 @@ def test_every_derived_tool_hands_over_files_rather_than_a_boolean(tmp_path):
     (d / "Wellue_O2Ring-S_77F1_20260919220000_SPO2.csv").write_text(
         "Time,SpO2,PR\n22:00:00 19/09/2026,97,58\n23:00:00 19/09/2026,96,57\n"
     )
+    (d / "Polar_H10_SN01_20260919220000_PMDARRIVAL.csv").write_text("Phone timestamp;meas;last_sensor_ns\n")
     root = str(tmp_path)
     row = ni.night_entry(root, str(d))
 
@@ -2139,3 +2142,49 @@ def test_a_reachable_tree_still_reads_every_nights_verdict():
     assert got["state"] == {"state": "ok", "v": {"status": "PASS"}}, got
     assert [s.split(" ")[0] for s in got["seen"]] == ["HEAD", "GET"], got["seen"]
     assert got["renders"] == 1, got
+
+
+def test_the_clocks_click_hands_over_the_packet_logs_and_the_boxs_clock_log(tmp_path):
+    """EXECUTED over the index's own row. The host clock log starts with the daemon, so no recording owns it:
+    a click that passes a recording must still carry the night's clock logs, and no signal file. The column
+    needs one packet log, and a night without one says which input it has not got."""
+    import json
+    import shutil
+    import subprocess
+
+    import pytest
+
+    import nights_index as ni
+
+    node = shutil.which("node")
+    if not node:  # pragma: no cover - ubuntu-latest always has node; a dev box might not
+        pytest.skip("node is not installed")
+    d = _night(tmp_path)
+    (d / "Tepna_20260919160000_CLOCK.csv").write_text("Phone timestamp;trust\n")
+    assert ni.night_entry(str(tmp_path), str(d))["Clocks"] is False
+    (d / "Polar_H10_SN01_20260919220000_PMDARRIVAL.csv").write_text("Phone timestamp;meas;last_sensor_ns\n")
+    row = ni.night_entry(str(tmp_path), str(d))
+    assert row["Clocks"] is True
+    here = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    html = open(os.path.join(here, "monitor.html"), encoding="utf-8").read()
+    prog = (
+        "const NIGHT_DERIVED = ['3 corner hat','PAT','PAT fused','Clocks'];\n"
+        + _NDEV
+        + "\n"
+        + _extract_fn(html, "nodeFileList", "\nasync function openNight")
+        + "\nconst n = "
+        + json.dumps(row)
+        + ";\nconst bare = {night: n.night, Clocks: true};\n"
+        + "console.log(JSON.stringify([nightFiles(n, 'Clocks').files, nightFiles(n, 'Clocks', n.recordings[0]).files,"
+        + " nightFiles(bare, 'Clocks').files]));\n"
+    )
+    out = subprocess.run([node, "-e", prog], capture_output=True, text=True, timeout=60)
+    assert out.returncode == 0, out.stderr
+    whole, one, none = json.loads(out.stdout)
+    want = ["Polar_H10_SN01_20260919220000_PMDARRIVAL.csv", "Tepna_20260919160000_CLOCK.csv"]
+    assert [os.path.basename(f) for f in whole] == want
+    assert one == whole
+    assert none == []
+    cell = html[html.index("function nFusCell") :]
+    assert "if(f.need) return" in cell[: cell.index("\nfunction ")]
+    assert "node:'Clocks', need:'packet arrival log'" in html
