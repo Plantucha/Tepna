@@ -66299,6 +66299,19 @@
       T.ok('the node export carries recording.clockResyncs', Array.isArray(ex.recording.clockResyncs) && ex.recording.clockResyncs.length === 1, JSON.stringify(ex.recording.clockResyncs));
       var exCtrl = D.compute(build(PHONE_GAP_MS, PHONE_GAP_MS, false), { source: 'polar-h10-ecg' });
       T.ok('…and a clean recording attaches NO key (export-shape inertness)', !('clockResyncs' in exCtrl.recording), JSON.stringify(Object.keys(exCtrl.recording)));
+      /* ∅ MSX-18 — the count is 0 only where a scan ran. With no device `[ms]` column the resync scan
+         compares nothing, and the timing block published `resyncs: 0` for it. */
+      var two = ['Phone timestamp;ecg [uV]'];
+      for (var qi = 0; qi < 3000; qi++) two.push(new Date(BASE + qi * 8).toISOString() + ';' + (100 + (qi % 40)));
+      T.eq('∅ a file with no device column has no resync list, not an empty one', D.parseECG(two.join('\n')).clockResyncs, null);
+      T.eq('control: a clean file with the device column was scanned, and the list is empty', JSON.stringify(D.parseECG(build(PHONE_GAP_MS, PHONE_GAP_MS, false)).clockResyncs), '[]');
+      var ctrlT = exCtrl.recording.timing;
+      T.eq('control: the scanned clean file exports a measured 0 for both counts', ctrlT.resyncs + '/' + ctrlT.seams, '0/0');
+      var realParse = { int16: rec.int16, fs: rec.fs, t0Ms: rec.t0Ms, gaps: [] };
+      var blindT = D.buildNodeExport(D.analyze(realParse)).recording.timing;
+      T.eq('∅ a record that nobody scanned exports null for the resync count', blindT.resyncs, null);
+      T.eq('∅ …and null for the seam count', blindT.seams, null);
+      T.ok('∅ …and the block names the missing scan', /no-device-clock-scan/.test(JSON.stringify(blindT)), JSON.stringify(blindT).slice(0, 400));
       // ── ONE DEVICE CLOCK PER AXIS: the pre-sync counter runs 16 % fast (the 08-27 magnitude).
       //    Fed to hostAxis whole, the ramp-then-flat residual reads as −17,086 ppm (measured with the
       //    drop disabled — the running median smooths the ramp UNDER the ±50,000 refusal, so nothing
