@@ -52,6 +52,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { isCliEntry } from './argv-guard.mjs';
 import { escapeRe } from './regex-escape-core.mjs';
+import { exitFor } from './verdict-exit.mjs';
 import { judgeRootOrDie } from './write-root.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -224,6 +225,27 @@ export function mutantOutcome({ code = null, signal = null, out = '' } = {}) {
   return { outcome: 'undecided', reason: `the runner exited ${code === null ? 'with no code' : code}` };
 }
 
+/* ── the write into a worker tree ────────────────────────────────────────────────────────────
+   UNLINK FIRST. A worker's file is a HARD LINK to the real one, so a write through it edits the repo
+   under test and every other worker. The unlink's error was swallowed and the write went ahead, so a
+   failed unlink did exactly that and the run still printed a conversion. An error here now stops the
+   write. `force` still covers the one harmless case, a file that is already absent. */
+export function writeUnlinked(path, text, { rm = rmSync, write = writeFileSync } = {}) {
+  rm(path, { force: true });
+  write(path, text);
+}
+
+/** `--jobs` as a worker count, or null for a value that is not one. */
+export function jobsFrom(raw) {
+  const n = Number(raw);
+  return Number.isInteger(n) && n >= 1 ? n : null;
+}
+
+/** What a finished loop is worth: with no mutant decided there is no conversion to print. */
+export function loopStatus({ killed, survived }) {
+  return killed + survived > 0 ? 'PASS' : 'NOT_RUN';
+}
+
 // ── selftest ────────────────────────────────────────────────────────────────────────────────
 if (IS_MAIN && has('--selftest')) {
   let pass = 0,
@@ -368,6 +390,32 @@ if (IS_MAIN && has('--selftest')) {
     ok('…and names the refusal rather than a usage or sweep error', /write-root: REFUSED/.test(r.stderr || ''), (r.stderr || '').split('\n')[0]);
   }
 
+  {
+    const calls = [];
+    const write = () => calls.push('write');
+    let threw = null;
+    try {
+      writeUnlinked('x', 'mutant', {
+        rm: () => {
+          throw new Error('EPERM');
+        },
+        write
+      });
+    } catch (e) {
+      threw = e.message;
+    }
+    ok('a failed unlink stops the write into the shared inode, and is not swallowed', threw === 'EPERM' && !calls.length, `${threw} ${calls}`);
+    writeUnlinked('x', 'mutant', { rm: () => calls.push('rm'), write });
+    ok('CONTROL · a clean unlink is followed by the write', calls.join() === 'rm,write', calls.join());
+    ok(
+      '--jobs: a word, zero, a fraction and a negative are refused',
+      ['abc', '0', '2.5', '-1', undefined].every((x) => jobsFrom(x) === null)
+    );
+    ok('CONTROL · --jobs 4 reads 4', jobsFrom('4') === 4);
+    ok('a loop that decided no mutant is NOT_RUN', loopStatus({ killed: 0, survived: 0 }) === 'NOT_RUN');
+    ok('CONTROL · one survivor is a decided loop', loopStatus({ killed: 0, survived: 1 }) === 'PASS');
+  }
+
   console.log('\n' + (fail ? `✗ ${fail} failed, ${pass} passed` : `✓ all ${pass} selftests passed`));
   process.exit(fail ? 1 : 0);
 }
@@ -378,7 +426,12 @@ if (IS_MAIN && !has('--selftest')) {
   const file = opt('--file', '');
   const fn = opt('--fn', '');
   const group = opt('--group', '');
-  const jobsWanted = Math.max(1, Number(opt('--jobs', String(Math.max(1, (await import('node:os')).cpus().length)))) || 1);
+  const jobsRaw = opt('--jobs', String(Math.max(1, (await import('node:os')).cpus().length)));
+  const jobsWanted = jobsFrom(jobsRaw);
+  if (jobsWanted == null) {
+    console.error(`--jobs takes a whole number of at least 1; it got ${JSON.stringify(jobsRaw)}`);
+    process.exit(2);
+  }
   const sweep = opt('--sweep', '');
   if (!file || !fn || !group) {
     console.error('usage: node tools/killcheck.mjs --file <dsp.js> --fn <name> --group "<test group>" [--jobs N] [--sweep path]');
@@ -410,8 +463,9 @@ if (IS_MAIN && !has('--selftest')) {
   const all = JSON.parse(readFileSync(sweepPath, 'utf8')).survivors || [];
   const mine = all.filter((m) => m.line >= r.start && m.line <= r.end);
   if (!mine.length) {
-    console.log(`  ${fn}: no recorded survivors in L${r.start}-${r.end} — nothing to check`);
-    process.exit(0);
+    /* Not a pass: a stale sweep, a function that moved and a wrong range all land here too. */
+    console.error(`  ${fn}: ${sweepPath} records no survivor in L${r.start}-${r.end} (${all.length} in the file) — this run checked no mutant`);
+    process.exit(exitFor('NOT_RUN', { couldNotLook: true }));
   }
 
   /* Run the WORKER'S OWN runner, not the repo's. `run-tests.mjs` derives ROOT from
@@ -441,7 +495,7 @@ if (IS_MAIN && !has('--selftest')) {
       );
     process.exit(diag.exit);
   }
-  const baseAsserts = (base.out.match(/all (\d+) assertions passed/) || [])[1] || '?';
+  const baseAsserts = (base.out.match(/all (\d+) assertions passed/) || [])[1] || 'an unread number of';
 
   /* 2 · ONE PRIVATE CHECKOUT PER WORKER, VIA HARD LINKS — and the reason it cannot be symlinks.
      `run-tests.mjs` computes its own ROOT as `dirname(import.meta.url)/..`. If `tests/` is a SYMLINK
@@ -495,12 +549,7 @@ if (IS_MAIN && !has('--selftest')) {
         unapplied++;
         continue;
       }
-      /* UNLINK FIRST. The hard link shares an inode with the real repo, so writing through it would
-         edit the repo itself — 16 workers corrupting the source they are testing. */
-      try {
-        rmSync(join(d, file), { force: true });
-      } catch (_) {}
-      writeFileSync(join(d, file), mutated.join('\n'));
+      writeUnlinked(join(d, file), mutated.join('\n'));
       const res = await run(d);
       const o = mutantOutcome(res);
       if (o.outcome === 'survived') {
@@ -514,9 +563,15 @@ if (IS_MAIN && !has('--selftest')) {
     }
   };
   const t0 = Date.now();
-  await Promise.all(dirs.map((_, w) => worker(w)));
+  /* Every worker settles before the trees go, so a tree is never removed under a running suite. */
+  const ended = await Promise.allSettled(dirs.map((_, w) => worker(w)));
   const secs = (Date.now() - t0) / 1000;
   for (const d of dirs) rmSync(d, { recursive: true, force: true });
+  const broke = ended.find((e) => e.status === 'rejected');
+  if (broke) {
+    console.error(`a worker stopped before its mutants were done: ${String((broke.reason && broke.reason.message) || broke.reason)} — no conversion is reported`);
+    process.exit(exitFor('NOT_RUN', { couldNotLook: true }));
+  }
 
   console.log(`\n▸ ${file} · ${fn}  L${r.start}-${r.end}   baseline green (${baseAsserts} assertions)`);
   console.log(
@@ -527,7 +582,7 @@ if (IS_MAIN && !has('--selftest')) {
      divided by rather than leaving the reader to assume `mine.length`. */
   const decided = killed + survived;
   console.log(
-    `  ${((100 * killed) / (decided || 1)).toFixed(0)}% conversion of the ${decided} decided · ${secs.toFixed(1)}s at ${jobs}-way + ${setupSecs.toFixed(1)}s setup (serial would be ~${((mine.length * 4) / 60).toFixed(0)} min)`
+    `  ${decided ? ((100 * killed) / decided).toFixed(0) + '%' : 'no'} conversion of the ${decided} decided · ${secs.toFixed(1)}s at ${jobs}-way + ${setupSecs.toFixed(1)}s setup (serial would be ~${((mine.length * 4) / 60).toFixed(0)} min)`
   );
   if (undecidedList.length) {
     console.log('\n  undecided, with the reason each run gave:');
@@ -537,4 +592,5 @@ if (IS_MAIN && !has('--selftest')) {
     console.log('\n  still surviving:');
     for (const m of survivorList.slice(0, 40)) console.log(`    L${m.line} [${m.op}] ${String(m.before).trim().slice(0, 62)}`);
   }
+  process.exitCode = exitFor(loopStatus({ killed, survived }), { couldNotLook: true });
 }
