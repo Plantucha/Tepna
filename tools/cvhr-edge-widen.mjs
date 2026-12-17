@@ -70,6 +70,7 @@ import { fileURLToPath } from 'node:url';
 import { GAP_S, HOLES_S, PERIOD_S, STEPS_BPM, activeSecOf, plant, realms, spansGapOf } from './cvhr-gap-edge.mjs';
 import { corpusSearch } from './regen-goldens-core.mjs';
 import { checkArgv, isCliEntry, refuseUnknownArgvOrExit } from './argv-guard.mjs';
+import { exitFor } from './verdict-exit.mjs';
 import { populationVerdict, ruleLine, snapshotNights } from './corpus-scope-core.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -559,6 +560,8 @@ function selftest() {
   ok(pAll.eligible === 4 && pAll.excluded === 1, 'CONTROL: with no limit the exclusion is the refusals alone');
   ok(streamPopulation(0, 0, 0, 0).eligible === 0, 'CONTROL: a walk that found nothing is eligible over nothing');
 
+  ok(/\n {4}return exitFor\(v\.status\);/.test(readFileSync(fileURLToPath(import.meta.url), 'utf8')), '--planted-only exits with the code of its own verdict');
+
   console.log(fail ? `\n✕ ${fail} of ${n} failed` : `\n✓ all ${n} selftests passed`);
   return fail ? 1 : 0;
 }
@@ -679,7 +682,7 @@ async function main() {
       producedBy: PRODUCED_BY
     });
     console.log(JSON.stringify(v, null, 2));
-    return 0;
+    return exitFor(v.status);
   }
 
   /* `--from` re-aggregates a run already on disk. The per-night rows are the measurement; the

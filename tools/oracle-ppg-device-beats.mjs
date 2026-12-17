@@ -61,6 +61,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { isCliEntry } from './argv-guard.mjs';
+import { exitFor } from './verdict-exit.mjs';
 import { coverageIdentity, notANight, populationVerdict, ruleLine, snapshotNights } from './corpus-scope-core.mjs';
 import { readRunsSidecar, validityLine } from './trio-fold-validity.mjs';
 
@@ -294,6 +295,9 @@ function printPopulation(pop, snap, rows) {
     console.log(`  the read removed ${bare.length} of ${snap.n}, holding no scorable Wellue _PPG.txt: ${bare.slice(0, 12).join(', ')}${bare.length > 12 ? `, … (+${bare.length - 12})` : ''}`);
 }
 
+/** PURE. Files were read and none scored: the status reads UNDERPOWERED, and the run examined nothing. */
+export const runExit = (v, rows) => (rows.some((r) => r.ok) ? exitFor(v.status) : exitFor('NOT_RUN', { couldNotLook: true }));
+
 const IS_CLI = isCliEntry(import.meta.url);
 if (IS_CLI) {
   const argv = process.argv.slice(2);
@@ -316,6 +320,8 @@ if (IS_CLI) {
     chk('the sample verdict validates against verdict.js', V.validate(verdictObject(SAMPLE_POOLED, SAMPLE_ROWS, { sample: true })).ok !== false);
     chk('one ADC sample is 8.000 ms and that is the threshold', Math.abs(SAMPLE_MS - 8) < 1e-9);
     chk('a 12-night corpus at the corpus shape PASSES', verdictObject(SAMPLE_POOLED, SAMPLE_ROWS, {}).status === 'PASS');
+    chk('files that all refused examined nothing, so the run exits 2', runExit({ status: 'UNDERPOWERED' }, [{ ok: false }, { ok: false }]) === 2);
+    chk('CONTROL: too few scored nights keep 0, a FAIL keeps 1', runExit({ status: 'UNDERPOWERED' }, [{ ok: true }]) === 0 && runExit({ status: 'FAIL' }, [{ ok: true }]) === 1);
     chk('fewer nights than the floor is UNDERPOWERED, never a PASS', verdictObject({ ...SAMPLE_POOLED, nights: 3 }, SAMPLE_ROWS.slice(0, 3), {}).status === 'UNDERPOWERED');
     // THE POPULATION TRAP, pinned: many FILES from few NIGHTS must not clear the floor.
     chk('25 session files from 4 nights is UNDERPOWERED, not powered', verdictObject({ ...SAMPLE_POOLED, nights: 4, files: 25 }, SAMPLE_ROWS, {}).status === 'UNDERPOWERED');
@@ -461,5 +467,5 @@ if (IS_CLI) {
   const validity = validityLine(VALIDITY);
   if (validity) console.log('  ' + validity);
   console.log(JSON.stringify({ ...v, detail: { corpusPopulation: population } }, null, 2));
-  process.exit(v.status === 'FAIL' ? 1 : 0);
+  process.exit(runExit(v, rows));
 }
