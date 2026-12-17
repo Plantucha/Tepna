@@ -310,6 +310,9 @@ archive:
   # `incoming/` (partial in-flight downloads) is refused in code and cannot be added here — a mirrored
   # partial looks like data. Mirrored trees are still NEVER pruned; see nightarchive.mirror_subtree.
   include_subtrees: [stored, cpap]
+  # Copy the sealed nights (seal.outbox) to `<share>/outbox/` as well. Read on an rsync target, on a box that
+  # seals. Only the seals and their records go: the patient card in the same folder holds the key, so it stays.
+  include_seals: true
 pull:                     # AUTO-PULL the O2Ring's onboard .dat off flash — the belt-and-suspenders backup
   auto: false             #   for a lossy live BLE link (weak signal / dongle in another room). Off by default.
   auto_interval_sec: 3600 #   how often to check; it only pulls while the ring is OFF the finger (never

@@ -12094,7 +12094,12 @@ async def qc_poller(cfg: dict, root: str, notifier: "alerts.Notifier | None" = N
 
 
 async def _archive_transfer(
-    captures: str, target: dict, settle: float, schedule: dict, subtrees: "Iterable[str]" = ()
+    captures: str,
+    target: dict,
+    settle: float,
+    schedule: dict,
+    subtrees: "Iterable[str]" = (),
+    outbox: str | None = None,
 ) -> None:
     """Push every settled, not-yet-confirmed night to a TRANSFER target (rsync over SSH).
 
@@ -12149,6 +12154,20 @@ async def _archive_transfer(
         if not res["ok"]:
             log.warning("archive: subtree %s NOT pushed to %s — %s", name, target.get("host"), res["detail"])
             return
+    # THE SEALS, last. They sit beside `captures` and not under it, so no list above reaches them, and a
+    # seal outlives its night: once retention prunes the night, the outbox held the one copy of the seal.
+    # They are ciphertext, and the raw nights they seal are on this remote already. Only the seals and their
+    # records go: the patient card in the same folder holds the key.
+    if outbox is None or not os.path.isdir(outbox):
+        return
+    res = await storage_targets.push_night(outbox, target, only=storage_targets.SEAL_FILES)
+    STATUS.setdefault("archive", {})["seals"] = {
+        "ok": res["ok"],
+        "verified": res["verified"],
+        "detail": res["detail"],
+    }
+    if not res["ok"]:
+        log.warning("archive: the seals were NOT pushed to %s — %s", target.get("host"), res["detail"])
 
 
 async def loss_poller(cfg: dict, root: str, notifier: "alerts.Notifier | None" = None):
@@ -12672,6 +12691,12 @@ async def archive_poller(cfg: dict, root: str):
     # regardless of what lands here. A non-list config value is ignored rather than crashing the poller.
     subtrees = acfg.get("include_subtrees", ["stored", "cpap"])
     subtrees = [s for s in subtrees if isinstance(s, str)] if isinstance(subtrees, list) else []
+    # Copied wherever the box seals, unless the config says not to. The transfer form only.
+    seals = (
+        sealbox.outbox_from_cfg(cfg, root)
+        if (cfg.get("seal") or {}).get("enabled") and acfg.get("include_seals", True)
+        else None
+    )
     interval = float(acfg.get("poll_sec", 3600))
     settle = float((cfg.get("storage") or {}).get("settle_sec", _NIGHT_SETTLE_S))
     captures = os.path.join(root, "captures")
@@ -12723,7 +12748,7 @@ async def archive_poller(cfg: dict, root: str):
                         f"is what to look at.",
                     )
             if xfer is not None:
-                await _archive_transfer(captures, xfer, settle, schedule, subtrees)
+                await _archive_transfer(captures, xfer, settle, schedule, subtrees, seals)
                 last_run = _now()
                 continue
             # Mirror only nights that have gone QUIET (no writes for `settle`), never the one still being
