@@ -1,6 +1,7 @@
 """The daemon half of auto-start — the session-keyed record, the boot seed, the loop, and the wrapper
 that is the only honest source of manual intent."""
 
+from _edf_head import edf_head
 import asyncio
 import json
 import os
@@ -497,10 +498,7 @@ import cpap_stream_watch as W  # noqa: E402
 
 def _edf(path, n_records, sec):
     path.parent.mkdir(parents=True, exist_ok=True)
-    h = bytearray(b" " * 256)
-    h[236:244] = f"{n_records:<8d}".encode()
-    h[244:252] = f"{sec:<8g}".encode()
-    path.write_bytes(bytes(h))
+    path.write_bytes(edf_head(n_records, sec))
 
 
 def test_a_FAILED_AUTOMATION_does_not_wear_the_missed_click_label(tmp_path):

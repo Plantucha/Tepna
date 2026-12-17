@@ -483,3 +483,64 @@ def test_the_brp_header_carries_every_constant_the_card_writes():
     assert edf.recording_id == "Startdate 13-JUN-2026 X X X SRN=SER9 MID=46 VID=3"
     assert edf.startdate == "13.06.26", "the startdate is DD.MM.YY"
     assert edf.starttime == "23.14.33", "the starttime is HH.MM.SS"
+
+
+# ── WXT-13: read_span_file holds the header to the body it states ────────────────────────────────────
+def _span_file(tmp_path, *, sprs=(3, 5), n=b"4", dur=b"1", hdr=None, reserved=b"EDF+C", body=None, cut=0):
+    """An EDF head with len(sprs) signals, then `body` bytes (default: the n whole records it states)."""
+    ns = len(sprs)
+    main = bytearray(b" " * 256)
+    main[184:192] = str(hdr if hdr is not None else 256 + ns * 256).encode().ljust(8)
+    main[192 : 192 + len(reserved)] = reserved
+    main[236 : 236 + len(n)] = n
+    main[244 : 244 + len(dur)] = dur
+    main[252:256] = str(ns).encode().ljust(4)
+    sig = bytearray(b" " * (ns * 256))
+    for i, s in enumerate(sprs):
+        sig[ns * 216 + i * 8 : ns * 216 + i * 8 + 8] = str(s).encode().ljust(8)
+    if body is None:
+        body = 2 * sum(sprs) * max(int(n), 0)
+    raw = bytes(main + sig) + b"\0" * body
+    p = tmp_path / "s.edf"
+    p.write_bytes(raw[: len(raw) - cut])
+    return p
+
+
+def test_WXT13_the_span_needs_every_record_of_every_signal_in_the_body(tmp_path):
+    """Two signals of 3 and 5 samples: a record is 16 bytes, so 4 records need 64 body bytes."""
+    with open(_span_file(tmp_path), "rb") as fh:
+        assert E.read_span_file(fh) == (4, "1".ljust(8))
+    with open(_span_file(tmp_path, body=63), "rb") as fh, pytest.raises(ValueError, match="EDF body short"):
+        E.read_span_file(fh)
+
+
+def test_WXT13_a_header_that_states_no_signal_or_the_wrong_size_is_refused(tmp_path):
+    for kw in ({"sprs": (), "hdr": 256}, {"sprs": (3,), "hdr": 768}):
+        with open(_span_file(tmp_path, **kw), "rb") as fh, pytest.raises(ValueError, match="header-bytes"):
+            E.read_span_file(fh)
+
+
+def test_WXT13_zero_records_still_need_the_whole_header_and_minus_one_needs_no_body(tmp_path):
+    with open(_span_file(tmp_path, n=b"0", cut=1), "rb") as fh, pytest.raises(ValueError, match="EDF body short"):
+        E.read_span_file(fh)
+    with open(_span_file(tmp_path, n=b"-1", body=0), "rb") as fh:
+        assert E.read_span_file(fh) == (-1, "1".ljust(8))
+
+
+def test_WXT13_the_reader_asks_for_the_two_headers_and_no_sample(tmp_path):
+    asked = []
+
+    class _Fh:
+        def __init__(self, fh):
+            self.fh = fh
+
+        def read(self, size=-1):
+            asked.append(size)
+            return self.fh.read(size)
+
+        def fileno(self):
+            return self.fh.fileno()
+
+    with open(_span_file(tmp_path), "rb") as fh:
+        assert E.read_span_file(_Fh(fh)) == (4, "1".ljust(8))
+    assert asked == [256, 512]

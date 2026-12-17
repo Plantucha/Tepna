@@ -26,6 +26,7 @@ from __future__ import annotations
 import datetime
 import logging
 import calendar
+import contextlib
 import os
 import re
 
@@ -204,11 +205,19 @@ class EdfSink:
         # the DE-IDENTIFIED constant "X X X X" that the BRP builder writes, never a real identity — and the
         # device serial (SRN), a device not a person, on a private single-user box. Flagged by field name,
         # not by carrying any personal data.
-        with open(tmp, "wb") as f:
-            f.write(blob)
-            f.flush()
-            os.fsync(f.fileno())
-        os.replace(tmp, path)
+        # WXT-13 (Shrike 856 S2): A FAILED REWRITE LEAVES NOTHING BEHIND. A cut `.tmp` holds a whole
+        # header over a short body, and a reader that globs the night folder would take its count. The
+        # previous `.part` is still whole, so removing the temporary loses no flushed record.
+        try:
+            with open(tmp, "wb") as f:
+                f.write(blob)
+                f.flush()
+                os.fsync(f.fileno())
+            os.replace(tmp, path)
+        except BaseException:
+            with contextlib.suppress(OSError):
+                os.unlink(tmp)
+            raise
 
     def _flush(self):
         """Rewrite the .part atomically once at least one whole record has accumulated, so a killed
@@ -218,8 +227,10 @@ class EdfSink:
         spr = self._record_seconds * 25
         whole = min(len(self._flow_dig), len(self._press_dig)) // spr
         if whole >= self._flushed_records + 1:
-            self._flushed_records = whole
+            # WXT-13 (Shrike 856 F1): the counter moves AFTER the bytes reach the disk, so a rewrite that
+            # raised is tried again on the next batch instead of waiting for a record that may not come.
             self._write(self._part)
+            self._flushed_records = whole
 
     @property
     def path(self):
