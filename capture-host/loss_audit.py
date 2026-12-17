@@ -511,6 +511,14 @@ def stall_rows(night_dir: str) -> dict:
     # stays a measured 0, because the sampler drops nothing until it has written its cap of rows.
     drops = [r["dropped_before"] for r in rows if isinstance(r.get("dropped_before"), int)]
     dropped = max(drops) if drops else (None if rows else 0)
+    # WXT-13 (Shrike 847 S3): THE ROW THAT REACHES THE CAP CARRIES 0 BY CONSTRUCTION. Only the closing
+    # row that `run` writes at a clean stop carries the count past the cap. A capped file with no
+    # closing row lost an unknown count, so it publishes None, never the 0 of its capped row.
+    if any(bool(r.get("capped")) for r in rows):
+        closing = [
+            r["dropped_before"] for r in rows if r.get("closes_cap") is True and type(r.get("dropped_before")) is int
+        ]
+        dropped = max(closing) if closing else None
     return {
         "present": True,
         "rows": len(rows),

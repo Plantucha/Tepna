@@ -20,6 +20,7 @@
 import os
 import re
 import shutil
+import signal
 import subprocess
 import sys
 
@@ -446,7 +447,16 @@ def _unwedge(tmp_path, *, stop_rc=0, hci_fail="", scan="exit 0", probe_rc=0, sta
     bt.write_text(f'#!/bin/sh\necho "bluetoothctl $1" >> "{log}"\nexit 1\n')
     bt.chmod(0o755)
     env = {**os.environ, "PATH": f"{bin_dir}:{os.environ['PATH']}", "TEPNA_PYTHON": str(bin_dir / "py")}
-    r = subprocess.run(["bash", os.path.join(HERE, "unwedge.sh")], capture_output=True, text=True, env=env)
+    # THE CHILD STARTS WITH SIGINT AT ITS DEFAULT. A gate launched with `&` (CLAUDE.md §4c) runs with
+    # SIGINT and SIGQUIT ignored, and bash cannot trap a signal that was ignored at its entry. The
+    # signal test then read exit 0 under the detached gate and passed in a terminal.
+    r = subprocess.run(
+        ["bash", os.path.join(HERE, "unwedge.sh")],
+        capture_output=True,
+        text=True,
+        env=env,
+        preexec_fn=lambda: signal.signal(signal.SIGINT, signal.SIG_DFL),
+    )
     return r, log.read_text().splitlines()
 
 
