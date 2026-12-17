@@ -27,8 +27,8 @@
   "findings": 290,
   "rows": 292,
   "halves": 2,
-  "open": 45,
-  "fixed": 238,
+  "open": 41,
+  "fixed": 242,
   "accepted-with-reason": 9
  },
  "consumerCensus": {
@@ -1137,7 +1137,8 @@
    "severity": "medium",
    "occurrence": 0,
    "surveyLine": 1158,
-   "state": "open"
+   "state": "fixed",
+   "note": "The profile panel shows an unset sex as Not set, with a default chip and its own caption. The list no longer preselects Male, so a person can confirm Male. The norms still run on the declared default."
   },
   {
    "key": "7c08bdfa6fdb",
@@ -1523,7 +1524,8 @@
    "severity": "medium",
    "occurrence": 0,
    "surveyLine": 487,
-   "state": "open"
+   "state": "fixed",
+   "note": "BOOKKEEPING. Already fixed on main (#5275), hand-read 2026-12-17 by Magpie. A zero span now refuses with duration-unknown before the rate is read, so the fallback divides by a measured span."
   },
   {
    "key": "0a08c806172c",
@@ -2537,7 +2539,8 @@
    "severity": "low",
    "occurrence": 0,
    "surveyLine": 85,
-   "state": "open"
+   "state": "fixed",
+   "note": "BOOKKEEPING. Already fixed on main (#5244), hand-read 2026-12-17 by Magpie. The text export prints the age only when its origin is you or detected. The node export files an unentered 45 under assumedDefaults. No computation reads it."
   },
   {
    "key": "1e6d0d2ca9c2",
@@ -2546,7 +2549,8 @@
    "severity": "low",
    "occurrence": 0,
    "surveyLine": 321,
-   "state": "open"
+   "state": "fixed",
+   "note": "BOOKKEEPING. Already fixed on main (#6819), hand-read 2026-12-17 by Magpie. The minimap shades each GAP_LONG run and breaks its line on a cell that holds no finite value."
   },
   {
    "key": "6d14fc1a9206",

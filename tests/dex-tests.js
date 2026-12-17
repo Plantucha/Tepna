@@ -168620,6 +168620,77 @@
       T.ok('no real declaration is overruled today, so the rule is a tripwire', sweep.warns === 0, sweep.warns + ' report(s) over ' + sweep.ids + ' entr(ies) in ' + sweep.regs + ' registries');
     });
 
+    /* ─── ∅ THE PANEL PRESELECTED "MALE" FOR A PERSON WHO NEVER ANSWERED ────────────────────────────
+       `resolve('sex')` reports origin `pop` while nobody chose. The panel threw that origin away: no
+       chip, an origin-blind caption, and a list whose first option rendered selected. The placeholder
+       looked the same as an entered Male, and a man could not confirm it, because a list fires no
+       `change` event for the option already shown. */
+    group('∅ profile panel — an unset sex is not an entered Male', 'profile · dex-profile · absence · in-band-default', function (T) {
+      var P = env.DexProfile;
+      T.ok('sex · the shared engine is co-loaded with its panel renderer', !!P && typeof P.renderPanel === 'function');
+      if (!P || typeof P.renderPanel !== 'function') return;
+      var none = function () {
+        return null;
+      };
+      var mount = {
+        innerHTML: '',
+        contains: function () {
+          return false;
+        },
+        querySelector: none,
+        querySelectorAll: function () {
+          return [];
+        },
+        getAttribute: none
+      };
+      var mem = {};
+      var store = {
+        getItem: function (k) {
+          return k in mem ? mem[k] : null;
+        },
+        setItem: function (k, v) {
+          mem[k] = String(v);
+        },
+        removeItem: function (k) {
+          delete mem[k];
+        }
+      };
+      function field() {
+        P.renderPanel({ node: 'oxydex', mount: mount });
+        var h = String(mount.innerHTML || '');
+        var i = h.indexOf('data-k="sex"');
+        if (i < 0) return null;
+        var head = h.slice(h.lastIndexOf('prof-label', i), i);
+        var list = h.slice(i, h.indexOf('</select>', i));
+        var chosen = list.match(/<option value="([^"]*)" selected>/g) || [];
+        return { head: head, chosen: chosen.join('|') };
+      }
+      try {
+        P._setStore(store);
+        var unset = field();
+        T.ok('sex · the field renders in the panel', unset != null);
+        T.eq('sex · an unset sex selects the unset option, and only that one', unset.chosen, '<option value="" selected>');
+        T.ok('sex · …its chip names a default', /org-pop">default</.test(unset.head), unset.head);
+        T.ok('sex · …and its caption says that it is not set', /not set/.test(unset.head), unset.head);
+        T.eq('sex · CONTROL · the norms still run on the declared default', P.get().sex, 'M');
+        P.setManual('sex', 'M');
+        var male = field();
+        T.eq('sex · CONTROL · an ENTERED Male selects Male', male.chosen, '<option value="M" selected>');
+        T.ok('sex · CONTROL · …with the chip of an entered value', /org-you">your value</.test(male.head), male.head);
+        T.ok('sex · CONTROL · …and no unset caption', !/not set/.test(male.head), male.head);
+        P.setManual('sex', 'F');
+        T.eq('sex · CONTROL · an ENTERED Female selects Female', field().chosen, '<option value="F" selected>');
+        P.setManual('sex', 'x');
+        T.eq('sex · CONTROL · an unreadable value changes nothing', P.resolve('sex').v + '/' + P.resolve('sex').origin, 'F/you');
+        P.setManual('sex', '');
+        T.eq('sex · the unset option clears an entered value', P.resolve('sex').v + '/' + P.resolve('sex').origin, 'M/pop');
+        T.eq('sex · …and the panel shows it as unset again', field().chosen, '<option value="" selected>');
+      } finally {
+        try {
+          P._setStore();
+        } catch (_e) {}
+      }
+    });
     /* ── ∅ profile panel · an unentered elevation is not a measured sea level ──────────────────────
        Residue 2026-09-15-profile-elevation-defaults-to-sea-level (#2854) removed the COERCION: the
        shared engine answers null for an elevation nobody entered. The PANEL caption kept reading that
