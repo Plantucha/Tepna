@@ -11779,7 +11779,8 @@
       /* 2 · 0 IS CORRECT HERE, AND THE CONTRAST IS THE POINT. `hr_spikes.count` is a genuine count, so
          0 means "measured, none found" — the honest zero. A test that turned every 0 into null would
          be the mirror-image error, so both directions are pinned side by side. */
-      T.eq('a night with no spikes exports count 0 — a measured zero, not an absence', minimal.hr_spikes.count, 0);
+      T.eq('a night with no spikes exports count 0 — a measured zero, not an absence', B({ date: 'd', spikes: [] }).hr_spikes.count, 0);
+      T.eq('MSX-25 · a night that carries no spike list exports a null count, not 0', minimal.hr_spikes.count, null);
       T.eq('…with an empty events array, never null', JSON.stringify(minimal.hr_spikes.events), '[]');
 
       /* 3 · THE FAULTED-ONLY KEY. `columnStuck` is spread in ONLY when `stats.motionColumnStuck` is
@@ -90106,8 +90107,10 @@
           '_lineChartCache',
           'smoothVals',
           'sanitizeFname',
-          src +
-            '\nreturn { nightDetail: nightDetail, barChart: barChart, lineChart: lineChart, oxyClinicalSummary: oxyClinicalSummary, oxyRecordedNote: oxyRecordedNote, oxySleepGradeMin: oxySleepGradeMin, oxyStruckNote: oxyStruckNote, oxyStruckLegend: oxyStruckLegend, oxyFmtHm: oxyFmtHm, oxyEventTimeline: oxyEventTimeline, _oxyEventLabel: _oxyEventLabel, _oxyEventMeta: _oxyEventMeta, nzv: nzv, sev: sev };'
+          // oxydex-profile.js owns the altitude shift; 0 is its sea-level answer
+          'function upSpo2Adj() { return 0; }\n' +
+            src +
+            '\nreturn { trendVal: trendVal, renderSmartSummary: renderSmartSummary, nightDetail: nightDetail, barChart: barChart, lineChart: lineChart, oxyClinicalSummary: oxyClinicalSummary, oxyRecordedNote: oxyRecordedNote, oxySleepGradeMin: oxySleepGradeMin, oxyStruckNote: oxyStruckNote, oxyStruckLegend: oxyStruckLegend, oxyFmtHm: oxyFmtHm, oxyEventTimeline: oxyEventTimeline, _oxyEventLabel: _oxyEventLabel, _oxyEventMeta: _oxyEventMeta, nzv: nzv, sev: sev };'
         )(
           win,
           docStub,
@@ -90321,6 +90324,43 @@
       T.ok('RG-1 F2 · …and no `+0` rise', noDetail.indexOf('+0') < 0, 'a +0 rise survived');
       T.ok('RG-1 F2 · …and no rise badge', noDetail.indexOf('spike-badge') < 0, 'a badge was drawn over no rise');
       T.ok('RG-1 F2 control · the measured spike still draws its badge', spikeHtml.indexOf('spike-badge') >= 0, 'badge lost');
+      /* MSX-25 (Shrike 2486 A3, A4) — a night that carries no block is a gap in the trend charts. */
+      var bareNight = { date: '2026-11-01' };
+      var zeroNight = { date: '2026-11-02', spikes: [], osc: { episodeCount: 0 }, stats: { motionPct: 0 }, cross: { autoArousalIdx: 0 } };
+      ['spikes', 'osc', 'motionPct', 'aai'].forEach(function (k) {
+        T.eq('MSX-25 · trendVal(' + k + ') over an absent block is null', M.trendVal(bareNight, k), null);
+        T.eq('MSX-25 · CONTROL · trendVal(' + k + ') keeps a measured 0', M.trendVal(zeroNight, k), 0);
+        T.ok("MSX-25 · renderAll draws '" + k + "' through trendVal", src.indexOf("return trendVal(n, '" + k + "');") > 0, 'the chart no longer reads trendVal');
+      });
+      T.ok(
+        'MSX-25 · a night with no spike list opens, and says that the export has none',
+        /This export carries no HR spike data/.test(M.nightDetail({ date: '2026-11-01', stats: { meanSpo2: 96 }, spikes: null }, 0))
+      );
+      T.ok(
+        'MSX-25 · CONTROL · an empty spike list still says that none was detected',
+        /No autonomic arousal events detected/.test(M.nightDetail({ date: '2026-11-01', stats: { meanSpo2: 96 }, spikes: [] }, 0))
+      );
+      var kpiClass = function (night, label) {
+        var h = M.renderSmartSummary(Object.assign({ date: '2026-11-01', stats: { meanSpo2: 96 }, summary: { overallScore: null, impression: '', top5: [] } }, night));
+        var at = h.indexOf(label);
+        var open = h.lastIndexOf('class="ss-kpi ', at);
+        return at < 0 || open < 0 ? 'no KPI' : h.slice(open + 14, h.indexOf('"', open + 14));
+      };
+      T.eq('MSX-25 · T88 Time over no measured sample takes the neutral colour', kpiClass({ t88t85: { t88Min: null } }, 'T88 Time'), 'neutral');
+      T.eq('MSX-25 · CONTROL · a measured 0 min of T88 is good', kpiClass({ t88t85: { t88Min: 0 } }, 'T88 Time'), 'good');
+      T.eq('MSX-25 · HR Spikes over no list takes the neutral colour', kpiClass({ spikes: null }, 'HR Spikes'), 'neutral');
+      T.eq('MSX-25 · CONTROL · a measured 0 spikes is good', kpiClass({ spikes: [] }, 'HR Spikes'), 'good');
+      /* The CSV writer reads the same list. Its spike block is cut from exportCSV and run. */
+      var appSrc25 = String((env.sources || {})['oxydex-app.js'] || '');
+      var csvCut = (appSrc25.match(/ {4}lines\.push\('', 'DEEP ANALYSIS'[\s\S]*?SpO2 \(%\)'\);\n/) || [''])[0];
+      T.ok('MSX-25 · ANTI-VACUITY · the CSV spike block was cut from oxydex-app.js', csvCut.length > 0);
+      var csvRow = function (n) {
+        var lines = [];
+        new Function('lines', 'n', csvCut)(lines, n);
+        return lines[2];
+      };
+      T.eq('MSX-25 · the CSV writes an empty cell for a night with no spike list', csvRow({ spikes: null }), 'HR Spikes,');
+      T.eq('MSX-25 · CONTROL · the CSV writes a measured 0', csvRow({ spikes: [] }), 'HR Spikes,0');
       var noDur = M.nightDetail({ date: '2026-11-01', stats: { meanSpo2: 96 }, spikes: [] }, 0);
       var durAt = noDur.indexOf('>Duration</div>');
       var durCard = durAt < 0 ? '' : noDur.slice(durAt, durAt + 200);
@@ -90827,7 +90867,20 @@
       T.eq('…and the stats block still round-trips in full', mn && mn.stats.meanSpo2, 94.3);
       T.eq('…minHr too', mn && mn.stats.minHr, 44);
       T.eq('…and t0Ms still comes from stats.startTs', mn && mn.t0Ms, 1780356420000);
-      T.eq('…spikes on a bare record is an empty list, not null', mn && mn.spikes && mn.spikes.length, 0);
+      /* MSX-25 (Shrike 2486 A4) — this line pinned an empty list on a record with no `hr_spikes` block.
+         An empty list says that the detector ran and found nothing, and a bare record does not say it. */
+      T.ok('…spikes on a bare record is null, as its sibling blocks are', !!mn && mn.spikes === null, JSON.stringify(mn && mn.spikes));
+      var spk = function (block) {
+        var r = JSON.parse(JSON.stringify(REC));
+        r.hr_spikes = block;
+        return one(r).spikes;
+      };
+      T.eq('MSX-25 · a count of 0 stays a measured empty list', JSON.stringify(spk({ count: 0, events: [] })), '[]');
+      T.eq('MSX-25 · a null count is null, so an absent block survives a second export', spk({ count: null, events: [] }), null);
+      T.eq('MSX-25 · an empty legacy array is a measured empty list', JSON.stringify(spk([])), '[]');
+      T.eq('MSX-25 · an empty events list with no count key is a measured empty list', JSON.stringify(spk({ events: [] })), '[]');
+      T.eq('MSX-25 · a block with neither a count nor events is null', spk({ periodicity: null }), null);
+      T.eq('MSX-25 · a count with no events keeps the count', JSON.stringify(spk({ count: 4 })), '{"length":4}');
       /* osc is NULL when absent, like hrv and odi4 (ABSENCE-SURVEY e012278db97c). It used to default to a
          zero-shaped object — "the detector ran and found 0 episodes" — from an export carrying no evidence
          the detector ran at all; oxyBuildNightElement re-exported that as a clean night. The old expectation
@@ -172823,12 +172876,14 @@
       var tt = O.computeT88T85(blank);
       T.eq('F007 · T88 and T85 over no measured second read null', JSON.stringify([tt.t88Pct, tt.t85Pct, tt.t88Label]), JSON.stringify([null, null, null]));
       T.ok('F007 · …and name why', !!tt.t88Reason, JSON.stringify(tt.t88Reason));
+      T.eq('MSX-25 · …and the seconds and minutes read null with them', JSON.stringify([tt.t88Sec, tt.t88Min, tt.t85Sec, tt.t85Min]), '[null,null,null,null]');
       var tm = O.computeT88T85(
         rowsOf(60, function (i, t) {
           return { t: t, spo2: 96, hr: 60, motion: 0 };
         })
       );
       T.eq('F007 · CONTROL · a measured night with no dip still reads 0 % and None', JSON.stringify([tm.t88Pct, tm.t88Label]), JSON.stringify([0, 'None']));
+      T.eq('MSX-25 · CONTROL · …and a measured 0 in seconds and minutes', JSON.stringify([tm.t88Sec, tm.t88Min, tm.t85Sec, tm.t85Min]), '[0,0,0,0]');
 
       /* F008 — no measured second earns no quintile. */
       var pr = O.computePRED3p(blank, [], null);
