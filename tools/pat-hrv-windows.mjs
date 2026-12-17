@@ -37,7 +37,8 @@ import vm from 'node:vm';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { NIGHT_RE, notANight, populationVerdict, ruleLine, snapshotNights, coverageIdentity } from './corpus-scope-core.mjs';
-import { readRunsSidecar, validityLine } from './trio-fold-validity.mjs';
+import { artifactShare, clockSteps, stepsInside } from './pat-window-gates.mjs';
+import { readRunsSidecar, readSeamsSidecar, validityLine } from './trio-fold-validity.mjs';
 /* The ECG axis arithmetic is single-sourced in `pat-matchrate-strict.mjs` for row
    2026-09-26-pat-ecg-index-axis-is-not-the-h10-sample-clock: this tool held a private `t0 + i/fs`,
    so no axis request could reach it. `rPeakTimesOnAxis` is pure in the parsed record, so this
@@ -144,20 +145,8 @@ const pct = (a, p) => {
 
 /* artefact fraction on a beat-time series, via the repo's own Malik filter. Falls back to a
    plain physiologic-range test if PulseDex is not loadable — and SAYS SO, never silently. */
-let artifactMode = artifactClean ? 'Malik (PulseDex.artifactClean)' : 'physiologic-range fallback';
-function artifactFrac(times) {
-  const rr = [];
-  for (let i = 1; i < times.length; i++) rr.push(times[i] - times[i - 1]);
-  if (rr.length < 10) return 1;
-  if (artifactClean) {
-    const c = artifactClean(rr);
-    const kept = c && c.clean ? c.clean.length : 0;
-    return 1 - kept / rr.length;
-  }
-  let bad = 0;
-  for (const v of rr) if (v < 300 || v > 2000) bad++;
-  return bad / rr.length;
-}
+const artifactMode = artifactClean ? 'Malik (PulseDex.artifactClean)' : 'physiologic-range fallback';
+/* The share itself is `artifactShare`, shared with `pat-three-corner.mjs`. */
 
 function spanOf(file) {
   const sz = fs.statSync(file).size;
@@ -192,24 +181,34 @@ function spanOf(file) {
    and parse exactly as they did before. */
 const VALIDITY = {};
 const runsOf = (streamPath, stream) => readRunsSidecar(streamPath, stream, { tally: VALIDITY }).runsText;
+/* A clock step is a DISCONTINUITY, so a window that holds one refuses under its own name (owner ruling
+   2026-09-17). `clockSteps` reads the box's seam sidecar and the parser's own resyncs. */
+const SEAM_VALIDITY = {};
+const seamsOf = (streamPath, stream) => readSeamsSidecar(streamPath, stream, { tally: SEAM_VALIDITY }).seamsText;
 
 function beatsECG(file) {
   const runsText = runsOf(file, 'ECG');
   const text = fs.readFileSync(file, 'utf8');
-  const rec = runsText ? ECG.parseECG(text, { runsText }) : ECG.parseECG(text);
+  const seamsText = seamsOf(file, 'ECG');
+  const rec = ECG.parseECG(text, { runsText, seamsText });
   if (!rec || !rec.int16 || !rec.int16.length || !rec.t0Ms) return null;
   const idx = ECG.detectPeaks(rec.int16, ECG.bandpass(rec.int16, rec.fs), rec.fs);
   if (!idx || idx.length < 100) return null;
-  return Array.from(rPeakTimesOnAxis(rec, idx, { axis: ECG_AXIS }));
+  return {
+    times: Array.from(rPeakTimesOnAxis(rec, idx, { axis: ECG_AXIS })),
+    /* `linear` counts samples, so a dropout steps it by the dead time. The two device axes hold. */
+    clock: clockSteps(rec, { at: (i) => rPeakTimesOnAxis(rec, [i], { axis: ECG_AXIS })[0], stepAtGaps: ECG_AXIS === 'linear' })
+  };
 }
 function beatsPPG(file) {
   const runsText = runsOf(file, 'PPG');
   const text = fs.readFileSync(file, 'utf8');
-  const rec = runsText ? PPG.parsePPG(text, { runsText }) : PPG.parsePPG(text);
+  const seamsText = seamsOf(file, 'PPG');
+  const rec = PPG.parsePPG(text, { runsText, seamsText });
   if (!rec) return null;
   const an = PPG.analyze(rec);
   if (!an || !an.tt || an.tt.length < 100) return null;
-  return an.tt.map((s) => rec.t0Ms + s * 1000);
+  return { times: an.tt.map((s) => rec.t0Ms + s * 1000), clock: clockSteps(rec, { at: (i) => rec.t0Ms + rec.relSec[i] * 1000 }) };
 }
 
 console.log(`PAT on ${WIN_MIN}-MINUTE WINDOWS — the HRV convention: fixed grid, artefact windows discarded, distribution reported`);
@@ -230,6 +229,11 @@ const nights = popBefore.nights.filter((d) => !ONLY || d === ONLY);
 const covered = [];
 const allIQR = [],
   allLag = [];
+/* WHY A WINDOW LEFT, one count per reason, so a reader sees which gate did the work. */
+const rejBy = { 'clock step': 0, beats: 0, rate: 0, artefact: 0, 'artefact share not measured': 0, 'too few lags': 0 };
+let seamsUnknown = 0,
+  stepsUnplaced = 0,
+  tailMin = 0;
 let totKept = 0,
   totRej = 0,
   totPass = 0;
@@ -266,21 +270,26 @@ for (const n of nights) {
     console.log(`  ${n}  ⊘ overlap under two windows`);
     continue;
   }
-  let R = null,
-    F = null;
+  let eBeats = null,
+    pBeats = null;
   let detErr = null;
   try {
-    R = beatsECG(best.e.f);
-    F = beatsPPG(best.p.f);
+    eBeats = beatsECG(best.e.f);
+    pBeats = beatsPPG(best.p.f);
   } catch (e) {
     detErr = e;
   }
-  if (!R || !F) {
+  if (!eBeats || !pBeats) {
     /* Name the throw. A bare `⊘ detector failed` reported an axis refusal as a detector problem. */
     console.log(`  ${n}  ⊘ detector failed${detErr ? `: ${detErr.message.slice(0, 120)}` : ''}`);
     continue;
   }
 
+  const R = eBeats.times,
+    F = pBeats.times;
+  const steps = [...eBeats.clock.steps, ...pBeats.clock.steps];
+  if (eBeats.clock.recorded == null || pBeats.clock.recorded == null) seamsUnknown++;
+  stepsUnplaced += eBeats.clock.unplaced + pBeats.clock.unplaced;
   const wm = WIN_MIN * 60000;
   const t0 = Math.max(R[0], F[0]),
     tEnd = Math.min(R[R.length - 1], F[F.length - 1]);
@@ -288,22 +297,32 @@ for (const n of nights) {
     rej = 0;
   const wIQR = [],
     wLag = [];
+  tailMin += ((tEnd - t0) % wm) / 60000;
   for (let s = t0; s + wm <= tEnd; s += wm) {
+    if (stepsInside(steps, s, s + wm).length) {
+      rej++;
+      rejBy['clock step']++;
+      continue;
+    }
     const rw = R.filter((t) => t >= s && t < s + wm);
     const fw = F.filter((t) => t >= s && t < s + wm);
     /* ── QUALITY GATE — computed per stream, before the two are compared ── */
     if (rw.length < MIN_BEATS_WIN || fw.length < MIN_BEATS_WIN) {
       rej++;
+      rejBy.beats++;
       continue;
     }
     const rBpm = rw.length / WIN_MIN,
       fBpm = fw.length / WIN_MIN;
     if (rBpm < RATE_LO || rBpm > RATE_HI || fBpm < RATE_LO || fBpm > RATE_HI) {
       rej++;
+      rejBy.rate++;
       continue;
     }
-    if (artifactFrac(rw) > MAX_ARTIFACT || artifactFrac(fw) > MAX_ARTIFACT) {
+    const shares = [artifactShare(rw, artifactClean), artifactShare(fw, artifactClean)];
+    if (shares.includes(null) || Math.max(...shares) > MAX_ARTIFACT) {
       rej++;
+      rejBy[shares.includes(null) ? 'artefact share not measured' : 'artefact']++;
       continue;
     }
     /* ── only now is a lag computed ── */
@@ -317,6 +336,7 @@ for (const n of nights) {
     }
     if (lags.length < 30) {
       rej++;
+      rejBy['too few lags']++;
       continue;
     }
     const m = med(lags);
@@ -324,13 +344,13 @@ for (const n of nights) {
     wLag.push(m);
     kept++;
   }
+  totRej += rej;
   if (!kept) {
     console.log(`  ${n}  ⊘ every window rejected on quality (${rej})`);
     continue;
   }
   const passN = wIQR.filter((v) => v <= BAR_MS).length;
   totKept += kept;
-  totRej += rej;
   totPass += passN;
   allIQR.push(...wIQR);
   allLag.push(...wLag);
@@ -348,6 +368,15 @@ if (allIQR.length) {
   console.log(`    median lag        : ${med(allLag).toFixed(0)} ms  (p25 ${pct(allLag, 0.25).toFixed(0)} · p75 ${pct(allLag, 0.75).toFixed(0)}) — chest→periphery transit`);
   console.log(`    windows clearing the ${BAR_MS} ms bar : ${totPass}/${allIQR.length}  (${((100 * totPass) / allIQR.length).toFixed(1)}%)`);
 } else console.log('\n  no window survived — that is the result.');
+
+console.log(
+  `\n  rejected windows by first failing gate: ${Object.entries(rejBy)
+    .map(([k, v]) => `${k} ${v}`)
+    .join(' · ')}  (${totRej} of ${totRej + totKept})`
+);
+console.log(`  ${tailMin.toFixed(0)} min at the night ends made no whole window and were not scored`);
+if (seamsUnknown) console.log(`  ${seamsUnknown} night(s) hold a stream with no readable seam sidecar: recorded seams UNKNOWN there, parser resyncs still counted`);
+if (stepsUnplaced) console.log(`  ${stepsUnplaced} clock step(s) carry no time and gate no window`);
 
 /* THE POPULATION, REPORTED SEPARATELY FROM THE WINDOW DISTRIBUTION. The corpus block above counts
    WINDOWS; this verdict says whether the night population moved under the run. The status labels
@@ -371,6 +400,8 @@ if (rl) console.log('  ' + rl);
 console.log(`  selected but not scored: ${unscored.length ? unscored.join(', ') : 'none'}`);
 const validity = validityLine(VALIDITY);
 if (validity) console.log('  ' + validity);
+const seamValidity = validityLine(SEAM_VALIDITY);
+if (seamValidity) console.log('  seam channel: ' + seamValidity);
 console.log('POPULATION ' + JSON.stringify(population));
 
 /* The sample the adoption gate reads: two identical fabricated snapshots, so the object is complete
