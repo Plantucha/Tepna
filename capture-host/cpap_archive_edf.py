@@ -172,7 +172,7 @@ def write_store(root: str, out: str, days: int | None = None) -> dict:
     """Write the spans in the spool store under `out`/DATALOG: `{files, superseded, samples, problems}`.
     `days` limits it to the spans that start in the last `days` days before the newest round."""
     newest = newest_round(root) if days is not None else None
-    cut = newest - timedelta(days=days) if newest is not None else None
+    cut = newest - timedelta(days=days) if days is not None and newest is not None else None
     # One day more, because the device clock and the clock of the box can differ.
     since = cut - timedelta(days=1) if cut is not None else None
     cut_ms = round(cut.timestamp() * 1000) if cut is not None else None
