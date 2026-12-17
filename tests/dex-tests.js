@@ -55811,6 +55811,33 @@
         T.eq('321 F1 · and the run breaks there, because a seam is a discontinuity', seamed.seams.runBreaks, 1);
         T.eq('321 F1 · the reason is the module own name for it', seamed.seams.reason, 'clock-seam');
         T.eq('∅ · an EMPTY seam list is applied and excludes nothing', P.patDipEvents(R, F, { minDipMs: 10, minBeats: 4, minPairs: 100, seamsMs: [] }).seams.applied, true);
+        /* ABSENCE-SURVEY pat-align.js:483 and :508 — the same contract for the connection list, and for
+           a beat with no other beat to be read against. */
+        var opt = { minDipMs: 10, minBeats: 4, minPairs: 100 };
+        var seg = function (list) {
+          return P.patDipEvents(R, F, Object.assign({ segments: list }, opt));
+        };
+        T.eq('∅ 483 · an absent connection list reads `applied: false`', free.segments && free.segments.applied, false);
+        T.eq('∅ 483 · and its count is null, not 0 or 1', free.segments && free.segments.n, null);
+        var one = seg([[T0 - 1e6, T0 + 1e9]]);
+        T.eq('∅ 483 · a supplied list reads `applied: true`', one.segments && one.segments.applied, true);
+        T.eq('∅ 483 · with its count', one.segments && one.segments.n, 1);
+        T.eq('∅ 483 · one connection over the whole night keeps the index', one.coveredHr, free.coveredHr);
+        T.eq('∅ 508 · a continuous night has no beat without a baseline', free.nNoBaseline, 0);
+        var lone = [];
+        for (var li = 1; li <= 400; li++) lone.push(R[R.length - 1] + li * 120000);
+        var loneF = lone.map(function (t) {
+          return t + 250;
+        });
+        var withLone = P.patDipEvents(R.concat(lone), F.concat(loneF), opt);
+        T.eq('∅ 508 · each beat alone in its window is counted', withLone.nNoBaseline, 400);
+        T.eq('∅ 508 · and the noise floor does not read it as a deviation of 0', withLone.medianAbsDevMs, free.medianAbsDevMs);
+        var low = Object.assign({}, opt, { minDipMs: 5 }); // the fixture scatters by 8 ms, so this bar has beats below it
+        var freeLow = P.patDipEvents(R, F, low);
+        T.ok('∅ 508 · CONTROL · some beats pass the lower bar', freeLow.pBelowTheta > 0, String(freeLow.pBelowTheta));
+        T.eq('∅ 508 · a beat with no baseline does not dilute the share below the bar', P.patDipEvents(R.concat(lone), F.concat(loneF), low).pBelowTheta, freeLow.pBelowTheta);
+        var onlyLone = P.patDipEvents(lone, loneF, Object.assign({ maxGapMs: 1e6 }, opt));
+        T.ok('∅ 508 · a night of lone beats refuses, and says why', onlyLone.ok === false && /baseline window/.test(onlyLone.reason), JSON.stringify(onlyLone));
       }
 
       var wsrc = (env.sources && env.sources['pat-feasibility-worker.js']) || '';

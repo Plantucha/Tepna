@@ -145,6 +145,7 @@ function main() {
         night,
         skip: r.reason,
         seamsApplied: r.seams ? r.seams.applied : null,
+        segmentsApplied: r.segments ? r.segments.applied : null,
         noiseFloorMs: r.medianAbsDevMs != null ? +r.medianAbsDevMs.toFixed(1) : undefined,
         artifactPct: r.artifactShare != null ? +(100 * r.artifactShare).toFixed(1) : undefined
       });
@@ -170,6 +171,9 @@ function main() {
       /* PAT-1 (321 F1) — this tool reads a night's beat trains and passes NO seam list, so the
          denominator above is seam-blind. The field says so, rather than letting a reader assume the
          index refused every seam. `false` means no list reached the detector, not a seam-free night. */
+      // The same contract for the sensor connections: `false` means no list reached the detector.
+      segmentsApplied: r.segments ? r.segments.applied : null,
+      nNoBaseline: r.nNoBaseline,
       seamsApplied: r.seams ? r.seams.applied : null,
       seamExcludedMin: r.seams && r.seams.excludedMs ? +(r.seams.excludedMs / 60000).toFixed(2) : 0
     });
@@ -192,6 +196,7 @@ function main() {
         `${String(r.medianDepthMs == null ? '—' : r.medianDepthMs + 'ms').padStart(8)}  ${String(r.artifactPct).padStart(8)}  ${String(r.noiseFloorMs + 'ms').padStart(9)}`
     );
   }
+  if (rows.some((r) => r.segmentsApplied === false)) console.log('\nNo sensor-connection list reached the detector, so a run or a covered span can cross a reconnect.');
   /* The text run says it too. A population that moved under a table nobody re-read is the defect. */
   /* A STABILITY VERDICT IS NOT A COVERAGE FIGURE (residue
      `2026-12-08-nine-tools-print-a-stability-verdict-as-a-coverage-figure`). `populationVerdict`
