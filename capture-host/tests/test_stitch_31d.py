@@ -1042,3 +1042,26 @@ def test_WXT13_a_first_run_with_no_old_verdict_still_writes_one(tmp_path):
     stitch_31d.stitch_31d(captures, str(tmp_path / "fresh"))
     got = json.load(open(tmp_path / "fresh" / stitch_31d.VERDICT_OUT_NAME, encoding="utf-8"))
     assert got["schema"] == "tepna.verdict/1"
+
+
+def test_WXT13_a_record_whose_tmp_cannot_open_raises_the_OPEN_error(tmp_path):
+    """The cleanup finds no `.tmp` to remove. It swallows that error, so the caller sees the real one.
+    (`mutation (diff-scoped)` survivor on #8031: `suppress(OSError)` to `suppress(None)`.)"""
+    with pytest.raises(FileNotFoundError):
+        stitch_31d._write_json(str(tmp_path / "absent" / "MANIFEST.json"), {"k": 1})
+    assert os.listdir(tmp_path) == []
+
+
+def test_WXT13_the_stitch_strips_the_NEWLINE_only_and_keeps_a_trailing_X(tmp_path):
+    """A header and a row may end in any character. The stitch strips the line end and nothing else.
+    (`mutation (diff-scoped)` survivors on #8031: `rstrip("\\n")` to `rstrip("XX\\nXX")`, twice.)"""
+    _make_night(
+        str(tmp_path),
+        "2026-10-16",
+        "PASS",
+        {"Polar_H10_X_HR.txt": "Phone timestamp;FLAG X\n2026-10-16T23:10:08.702;XX\n"},
+    )
+    tool_dir = str(tmp_path / "stitched")
+    stitch_31d.stitch_tool(str(tmp_path), tool_dir, ("Polar_H10_*_HR.txt",), ["2026-10-16"])
+    with open(os.path.join(tool_dir, "Polar_H10_STITCHED_HR.txt"), encoding="utf-8") as fh:
+        assert fh.read() == "Phone timestamp;FLAG X\n2026-10-16T23:10:08.702;XX\n"

@@ -1067,6 +1067,7 @@ def test_WXT13_a_run_under_the_cap_writes_no_closing_row():
 def test_WXT13_a_closing_row_the_sink_refuses_is_counted_UNFILED():
     now, hb, sleep, stop = _four_episodes()
     s = _s(max_rows=1)
+    s.rows_unfiled = 2
     seen = []
 
     def sink(row):
@@ -1074,7 +1075,7 @@ def test_WXT13_a_closing_row_the_sink_refuses_is_counted_UNFILED():
         return not row["closes_cap"]
 
     s.run(hb, sink, stop, interval_s=0, now=now, sleep=sleep)
-    assert len(seen) == 2 and s.rows_unfiled == 1 and s.errors == 0
+    assert len(seen) == 2 and s.rows_unfiled == 3 and s.errors == 0, "the count ADDS (#8031 survivor)"
 
 
 def test_WXT13_a_closing_row_whose_sink_RAISES_is_counted_and_RAISES_NOTHING():
