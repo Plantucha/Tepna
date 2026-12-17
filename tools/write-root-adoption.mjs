@@ -66,10 +66,13 @@ export const CRITERION = { name: 'undeclared_or_dropped_sites', threshold: 0, un
 export const SHAPES = {
   /* THE ROOT MAY BE A `let`. A tool that adopts `judgeRootOrDie` assigns its root again, so it declares
      a `let`. The shape read `const` alone, and each judge adoption then hid its own write site. Two
-     tools sat outside every row that way. */
+     tools sat outside every row that way.
+     MOST TOOLS TAKE TWO STEPS. They bind `HERE` or `__dirname` from the URL, and the root comes one
+     line later by a join, so the line that names the root holds no URL. The shape reads the first
+     name of the pair. */
   write: {
     from: 'the brief §1 grep: a root from `import.meta.url`, filtered by `writeFileSync` or `appendFileSync`',
-    all: [/(?:const|let|var) (ROOT|REPO|REPO_ROOT|repoRoot)\s*=[^\n]*import\.meta\.url/, /writeFileSync|appendFileSync/]
+    all: [/(?:const|let|var) (ROOT|REPO|REPO_ROOT|repoRoot|HERE|SELF_REPO|CORE_REPO|__dirname)\s*=[^\n]*import\.meta\.url/, /writeFileSync|appendFileSync/]
   },
   judge: {
     from: 'the brief §6.2 grep: a verdict, `fileURLToPath(import.meta.url)`, and that root as a child `cwd`',
@@ -345,6 +348,10 @@ function selftest() {
   ok('a write candidate resolves a root and writes', isCandidate('write', W_SRC));
   ok('a root a wrapper can replace is a `let`, and it stays a write candidate', isCandidate('write', W_SRC.replace('const ROOT', 'let ROOT')));
   ok('a root with the name `REPO` is a write candidate', isCandidate('write', W_SRC.replace('const ROOT', 'const REPO')));
+  ok(
+    'a directory constant that a later line joins to the root is a write candidate',
+    ['HERE', 'SELF_REPO', 'CORE_REPO', '__dirname'].every((n) => isCandidate('write', W_SRC.replace('const ROOT', `const ${n}`)))
+  );
   ok('a root with no write is no write candidate', !isCandidate('write', 'const ROOT = dirname(fileURLToPath(import.meta.url));\n'));
   ok('a write with no root is no write candidate', !isCandidate('write', 'writeFileSync(a, b);\n'));
   ok('a judge candidate needs all three', isCandidate('judge', J_SRC));

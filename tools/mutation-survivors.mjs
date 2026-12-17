@@ -35,6 +35,7 @@ import { fileURLToPath } from 'node:url';
 import { makeVerdict } from './verdict-emit.mjs';
 import { refuseUnknownArgvOrExit, isCliEntry } from './argv-guard.mjs';
 import { functionSpan, recordedLineState, splitKey, RETIRABLE_STATES } from './mutation-key-core.mjs';
+import { writeRootOrDie } from './write-root.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 export const LEDGER_PATH = path.join(HERE, '..', 'mutation-survivors.json');
@@ -536,6 +537,9 @@ export function readLedger(p = LEDGER_PATH) {
 export class LedgerUnreadable extends Error {}
 
 export function writeLedger(ledger, p = LEDGER_PATH) {
+  /* The write reading (WRITE-ROOT-ADOPTION-2026-11-03 §3): the default ledger is a tracked
+     file. A caller that names its own path keeps its reach. */
+  if (p === LEDGER_PATH) writeRootOrDie(import.meta.url);
   const out = { ...EMPTY, ...ledger, _README: EMPTY._README };
   out.entries = (out.entries || []).slice().sort((a, b) => survivorKey(a).localeCompare(survivorKey(b)));
   fs.writeFileSync(p, `${JSON.stringify(out, null, 2)}\n`, 'utf8');
