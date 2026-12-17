@@ -44,6 +44,12 @@
  *   node tools/lomb-share-profile.mjs --json --write audits/LOMB-SHARE-PROFILE-2026-11-10.json
  *   node tools/lomb-share-profile.mjs --json --only ecg --runs 1
  *   node tools/lomb-share-profile.mjs --selftest
+ *
+ * THE JUDGE READING (WRITE-ROOT-ADOPTION §6). The share belongs to the two DSP files of the tree this file
+ * resolves. A run launched from another worktree timed the detectors of this checkout and published the
+ * share for that one. A measured run now refuses with exit 2.
+ * `--selftest` judges no tree, and `--child` runs inside the parent that this tool spawned, so both
+ * keep their reach.
  * ═══════════════════════════════════════════════════════════════════════════════════════════ */
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -54,10 +60,10 @@ import { fileURLToPath } from 'node:url';
 import vm from 'node:vm';
 import { isCliEntry, refuseUnknownArgvOrExit } from './argv-guard.mjs';
 import { gitCommitOf, populationVerdict, snapshotEntries } from './corpus-scope-core.mjs';
-import { writeRootOrDie } from './write-root.mjs';
+import { judgeRootOrDie, writeRootOrDie } from './write-root.mjs';
 
 const TOOL = 'tools/lomb-share-profile.mjs';
-const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+let REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const req = createRequire(import.meta.url);
 const argv = process.argv.slice(2);
 const has = (f) => argv.includes(f);
@@ -521,6 +527,8 @@ function spawnChild(key, realm, nightPath) {
 }
 
 function main() {
+  /* The verdict judges the checkout of the run, so a run from another checkout refuses here. */
+  REPO = judgeRootOrDie(import.meta.url);
   const Verdict = req('../verdict.js');
   const runs = Math.max(1, Number(arg('--runs', DEFAULT_RUNS)) || DEFAULT_RUNS);
   const only = arg('--only', null);

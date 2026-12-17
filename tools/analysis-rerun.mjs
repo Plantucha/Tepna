@@ -117,7 +117,10 @@ import { escapeRe } from './regex-escape-core.mjs';
    clear another work-unit's tree, `build-analysis.mjs` would rebuild its pages, the swap would move
    its files, and the verdict would state all of that about a checkout the caller never named. The
    default serves a library import, which must never refuse; the CLI run replaces it through
-   `judgeRootOrDie`. `CKPT` and `OUT` therefore resolve INSIDE `main`, after the replacement. */
+   `judgeRootOrDie`. `CKPT` and `OUT` therefore resolve INSIDE `main`, after the replacement.
+
+   WRITE-ROOT READING (brief WRITE-ROOT-ADOPTION-2026-11-03 §3, `pending` row 2026-12-17). The default
+   outputs land in `.cache` of that replaced root, so the judge refusal stands before each write. */
 let ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 
 /* ── the inventory, READ from the pages (see §2.1) ═══════════════════════════════════════════ */
