@@ -273,6 +273,21 @@ export function consumerCensus(confirmed) {
  *    is stored. A seed that matches no finding is a REFUSAL, not a silent no-op. ─────────────────── */
 export const SEEDS = [
   {
+    at: 'resp-acc-analysis.js:785',
+    state: 'fixed',
+    note: "agreementSensitivity published slope 0 where proportionalBias had refused the fit, so a cap row of two pairs or of one magnitude read as no proportional bias. The slope is null there, and sensitivityCaption prints not identifiable. Plant: tests/dex-tests.js group 'resp-acc proportional bias — the tilt the flat limits hid'."
+  },
+  {
+    at: 'resp-acc-analysis.js:776',
+    state: 'fixed',
+    note: "a cap row with no variance published r 0, which reads as no agreement. r is null there, and sensitivityCaption prints not identifiable. Plant: tests/dex-tests.js group 'resp-acc proportional bias — the tilt the flat limits hid'."
+  },
+  {
+    at: 'resp-acc-analysis.js:974',
+    state: 'fixed',
+    note: "trivialBaseline published a skill of 0 when the constant has no error, so there is no denominator. skillMae and skillRmse are null there, and skillCaption prints not measurable. Plant: tests/dex-tests.js group 'resp-acc proportional bias — the tilt the flat limits hid'."
+  },
+  {
     at: 'cohort-worker.js:162',
     state: 'fixed',
     note: "a night whose duration OxyDex refuses took a nominal 1000 ms step, and each detected desaturation was published at t0 + index × 1 s. desatStamps now returns null with the reason no-sample-interval or no-start-time and the count it could not place; an empty list stays the answer for a night that detected nothing. The one reader, cohort-regression.js, reports a null recall and its reason instead of 0. Plant: tests/dex-tests.js group '∅ cohort-worker — a refused night clock places no desaturation'."
