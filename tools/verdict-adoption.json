@@ -1726,7 +1726,7 @@
   "tools/gap-s-sweep.mjs": {
    "bin": "word-only",
    "status": "exempt",
-   "reason": "a MEASUREMENT sweep for an owner ruling (GAP_S, measure-before-ruling): it reports where the CVHR index moves and decides nothing \u2014 no bands by design; its only verdict word is the selftest printer's FAIL"
+   "reason": "a MEASUREMENT sweep for an owner ruling (GAP_S, measure-before-ruling): it reports where the CVHR index moves and decides nothing \u2014 no bands by design; its verdict words are the selftest printer's FAIL and the NOT_RUN that only chooses the exit code through tools/verdict-exit.mjs"
   },
   "tools/gemini-review.mjs": {
    "bin": "decides",
@@ -1775,6 +1775,11 @@
     ]
    },
    "note": "the gyro scale oracle decides which publisher puts the right dps on one raw Polar gyro count, per step class over the paired corpus, against the pre-stated bar in briefs/GYRO-SCALE-CROSS-CALIBRATION-2026-12-11-BRIEF.md section 2"
+  },
+  "tools/killcheck.mjs": {
+   "bin": "word-only",
+   "status": "exempt",
+   "reason": "a MEASUREMENT loop for a test author: it prints how many recorded survivors a test change now kills, and it judges nothing. Its words PASS and NOT_RUN only choose the exit code through tools/verdict-exit.mjs, and it never prints them"
   },
   "tools/mask-foot-paired-bar.mjs": {
    "bin": "decides",
