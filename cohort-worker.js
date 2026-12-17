@@ -158,6 +158,26 @@ function loadScript(url) {
   }
 }
 
+/* §∅ — a detected desaturation is stamped `t0Ms + index · step`. OxyDex returns `durationMin: null`
+   for a night whose clock it refuses, and this used to put a nominal 1000 ms step in its place, so a
+   refused night published ordinary-looking instants. With no step or no start time, the events exist
+   and their times do not: `tMs` is null with a named reason. `[]` stays the answer for a night that
+   detected nothing, because that is a measurement. */
+function desatStamps(events, t0Ms, durationMin, nRows) {
+  var real = events.filter(function (d) {
+    return !d.artifact;
+  });
+  if (!real.length) return { tMs: [], reason: null, nUndated: 0 };
+  var dt = durationMin > 0 && nRows > 0 ? (durationMin * 60000) / nRows : null;
+  if (dt == null || t0Ms == null) return { tMs: null, reason: t0Ms == null ? 'no-start-time' : 'no-sample-interval', nUndated: real.length };
+  var tMs = [];
+  real.forEach(function (d) {
+    var idx = d.nadirIdx != null ? d.nadirIdx : d.startIdx;
+    if (idx != null) tMs.push(t0Ms + idx * dt);
+  });
+  return { tMs: tMs, reason: null, nUndated: real.length - tMs.length };
+}
+
 /* ── OxyDex: array-of-nights summary + per-night score ── */
 function runOxy(p) {
   var slim = [],
@@ -171,20 +191,9 @@ function runOxy(p) {
     }
     var night = OxyDex._bare.processNight(rows, 'cohort.csv'); // REAL full pipeline
     var st = night.stats || {};
-    var dt = st.durationMin && rows.length ? (st.durationMin * 60000) / rows.length : 1000;
     var desat = night.desat || null;
     var devs = desat && Array.isArray(desat.events) ? desat.events : [];
-    var detTMs = devs
-      .filter(function (d) {
-        return !d.artifact;
-      })
-      .map(function (d) {
-        var idx = d.nadirIdx != null ? d.nadirIdx : d.startIdx;
-        return idx != null && night.t0Ms != null ? night.t0Ms + idx * dt : null;
-      })
-      .filter(function (v) {
-        return v != null;
-      });
+    var det = desatStamps(devs, night.t0Ms, st.durationMin, rows.length);
     slim.push({
       date: night.date,
       t0Ms: night.t0Ms,
@@ -201,8 +210,10 @@ function runOxy(p) {
       estAHI: firstFinite(night.ahiEst),
       minSpo2: st.minSpo2,
       durationMin: st.durationMin,
-      nDesat: detTMs.length,
-      detectedDesatTMs: detTMs
+      nDesat: (det.tMs || []).length + det.nUndated, // detections, placed or not
+      detectedDesatTMs: det.tMs,
+      detectedDesatReason: det.reason,
+      nDesatUndated: det.nUndated
     });
   });
   if (!slim.length) return null;
