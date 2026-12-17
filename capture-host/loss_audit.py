@@ -1612,6 +1612,16 @@ def before_worn_start_s(gaps, start: _dt.datetime | None) -> float:
     return sum(min(g, max(0.0, (start - at).total_seconds())) for at, g in gaps)
 
 
+def inside_worn_s(gaps, start: _dt.datetime | None, end: _dt.datetime | None) -> float:
+    """Seconds of these `(start, seconds)` gaps that fall INSIDE the worn window `[start, end]`: each gap
+    less its part after the worn end and its part before the worn start. A gap that `before_worn_start_s`
+    and `after_worn_end_s` together over-trim (a worn end before the worn start) adds 0, never a negative.
+
+    Shrike 850 F2 (2026-12-17): the seams BETWEEN fragments are in the worn loss and were not in the worn
+    span, so a short worn span with a long seam published a lost fraction above 1."""
+    return sum(max(0.0, g - after_worn_end_s([(at, g)], end) - before_worn_start_s([(at, g)], start)) for at, g in gaps)
+
+
 def _file_stem(name: str) -> str:
     """The file-set stem of a capture file name: the name without its last `_KIND.ext` part. A wear file
     (`_SPO2.csv`, `_ECG.txt`, `_PPG.txt`) and the primary stream of one session share it."""
@@ -2739,6 +2749,18 @@ def audit_night(
         # file is a charger or desk stream, and its gaps are not signal the wearer lost.
         start = worn_start_of(wear.get("ends") or [], scans)
         before = before_worn_start_s(witnessed, start) / 60.0
+        # THE DENOMINATOR HOLDS WHAT THE NUMERATOR COUNTS (Shrike 850 F2). `span_before_s` sums each file's
+        # own extent, so an in-file gap sits inside it. A boundary gap sits between two files and inside no
+        # extent, while `lost` above counts it. The witnessed seams inside the worn window join the span.
+        seam_s = inside_worn_s(
+            [
+                (r["at"], r["s"])
+                for r, w in zip(detail, recs)
+                if w.get("boundary") and w.get("witness") != "unwitnessed"
+            ],
+            start,
+            end,
+        )
         out["devices"][name] = {
             "primary": pat,
             # the LARGEST fragment, kept under its old name so a reader of an older ledger is not misled
@@ -2814,7 +2836,9 @@ def audit_night(
             "before_worn_start_min": round(before, 1),
             "worn_start_at": _iso(start),
             # the recorded span inside the worn interval: what `night_verdict` divides `worn_lost_min` by
-            "worn_span_min": round(span_before_s(scans, end, start) / 60.0, 1),
+            # the files' worn extent PLUS the worn seams between them; `worn_seam_min` is the second part
+            "worn_span_min": round((span_before_s(scans, end, start) + seam_s) / 60.0, 1),
+            "worn_seam_min": round(seam_s / 60.0, 1),
             "daemon_caused_min": round(sum(v for k, v in by_cause.items() if k.startswith("daemon:")), 1),
             # where the WORN interval ends, per device, with its reason — gaps above are not wear
             "wear": wear,
