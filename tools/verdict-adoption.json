@@ -2060,6 +2060,11 @@
    },
    "note": "the JS diff gate (pair of capture-host/tools/mutate_diff.py): diffVerdict() decides ONE tepna.verdict/1 at every --diff exit \u2014 PASS all killed \u00b7 FAIL survivors \u00b7 UNKNOWN canary survived or mutants never ran (never a kill) \u00b7 NOT_APPLICABLE no mutable source / no mutant on the changed lines (was \"all 0 killed\") \u00b7 NOT_RUN diff unreadable or no file measured; exit codes unchanged"
   },
+  "tools/mutation-ai-probe.mjs": {
+   "bin": "word-only",
+   "status": "exempt",
+   "reason": "the words are the night wrapper's own log headings: the selftest reads the `PASS n` headings in the output of tools/ai-probe-overnight.sh to count its passes over the files. The probe drafts inputs and runs them, judges no population of its own, and reports by its exit code"
+  },
   "tools/mutation-crawl.mjs": {
    "bin": "word-only",
    "status": "exempt",
