@@ -322,7 +322,10 @@ for (const f of [
   ok(/import \{ readRunsSidecar(, readSeamsSidecar)?, validityLine \} from '\.\/trio-fold-validity\.mjs';/.test(src), `${f} imports the shared reader`);
   ok(/const runsOf = \(streamPath, stream\) => readRunsSidecar\(streamPath, stream, \{ tally: VALIDITY \}\)\.runsText;/.test(src), `${f} reads every sidecar through one tallying helper`);
   ok(/validityLine\(VALIDITY\)/.test(src), `${f} prints the tally beside its own numbers`);
-  ok(/runsText \? [\w$.]+\(\w+, \{ runsText \}\) :/.test(src) || /\{ runsText: \w+ \}\) :/.test(src), `${f} parses through the guarded ternary, so a stream with no sidecar parses as it did`);
+  ok(
+    /runsText(?: \|\| seamsText)? \? [\w$.]+\(\w+, \{ runsText(?:, seamsText)? \}\) :/.test(src) || /\{ runsText: \w+ \}\) :/.test(src),
+    `${f} parses through the guarded ternary, so a stream with no sidecar parses as it did`
+  );
   ok(ownSidecarPaths(src).length === 0, `${f} builds no sidecar path of its own (${ownSidecarPaths(src).join(' | ').slice(0, 90)})`);
 }
 
