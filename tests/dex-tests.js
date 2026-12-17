@@ -35979,6 +35979,9 @@
           'out.flagWindow0 = flags({ windowMin: 0 });',
           'out.flagNaN = flags({ windowMin: NaN });',
           'out.flagBand = flags({ scanLo: 1200, scanHi: -1200 });',
+          "out.flagRef = flags({ ref: 'ppg_ppg' });",
+          "out.flagTp = flags({ timingPoint: 'Peak' });",
+          "out.flagModesOk = flags({ ref: 'ppg-ppg', timingPoint: 'peak' }).concat(flags({ ref: 'ecg', timingPoint: 'foot' }));",
           "const row = (o) => Object.assign({ night: '2026-06-11', win: 0, maxStepE: 1, maxStepP: 1, rawMaxStepE: 1, rawMaxStepP: 1, rawStepAtDevE: 5, rawStepAtDevP: 5, stepHiddenE: 1, stepHiddenP: 1, spanE: 9e6, spanP: 9e6 }, o);",
           'out.annClean = M.stepAnnotations([row({})], 120);',
           'out.annHidden = M.stepAnnotations([row({ rawMaxStepE: 940, stepHiddenE: 940 })], 120);',
@@ -36034,6 +36037,10 @@
         T.ok('--window 0 is refused by name', R.flagWindow0.length === 1 && /--window 0/.test(R.flagWindow0[0]), JSON.stringify(R.flagWindow0));
         T.ok('--window NaN is refused by name', R.flagNaN.length === 1 && /--window NaN/.test(R.flagNaN[0]), JSON.stringify(R.flagNaN));
         T.ok('a scan band that cannot be strided is refused', R.flagBand.length === 1 && /--scan-hi/.test(R.flagBand[0]), JSON.stringify(R.flagBand));
+        /* Shrike 899 F1 · a mode value the code does not branch on is refused, never run as the default. */
+        T.ok('899 F1 · --ref ppg_ppg is refused by name', R.flagRef.length === 1 && /--ref ppg_ppg/.test(R.flagRef[0]), JSON.stringify(R.flagRef));
+        T.ok('899 F1 · --timing-point Peak is refused by name', R.flagTp.length === 1 && /--timing-point Peak/.test(R.flagTp[0]), JSON.stringify(R.flagTp));
+        T.eq('899 F1 CONTROL · the four values the code branches on pass', JSON.stringify(R.flagModesOk), '[]');
 
         /* 7 · The step the smoothed field cannot carry. ANNOTATION, never a refusal: `clock.js:985`
                records that a bound over `rawMaxStepMs` would move 287 accepted axes at once, and that
