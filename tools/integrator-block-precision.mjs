@@ -57,7 +57,7 @@ import vm from 'node:vm';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
-import { refuseUnknownArgvOrExit } from './argv-guard.mjs';
+import { refuseUnknownArgvOrExit, isCliEntry } from './argv-guard.mjs';
 import { median, quantile } from './ppi-match.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -67,7 +67,7 @@ const opt = (f, d) => {
   const i = argv.indexOf(f);
   return i >= 0 && i + 1 < argv.length ? argv[i + 1] : d;
 };
-refuseUnknownArgvOrExit(argv, { valued: ['--dir', '--max-nights', '--target-ms', '--blocks'], boolean: ['--selftest'] }, { tool: 'integrator-block-precision' });
+if (isCliEntry(import.meta.url)) refuseUnknownArgvOrExit(argv, { valued: ['--dir', '--max-nights', '--target-ms', '--blocks'], boolean: ['--selftest'] }, { tool: 'integrator-block-precision' });
 const SELFTEST = has('--selftest');
 const DIR = opt('--dir', null);
 /* PURE. The positive whole numbers of a comma list, or null when any part is not one. */
