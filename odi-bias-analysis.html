@@ -11480,12 +11480,13 @@ if (window.OxyDex && window.OxyDex.setHooks) window.OxyDex.setHooks({ upVO2categ
     }).length;
     var _durationHr = m / 3600;
     return {
-      t88Sec: t88,
-      t88Min: +(t88 / 60).toFixed(1),
+      /* ∅ MSX-25 (Shrike 2486 A3) — the seconds and minutes follow the same rule as the share below. */
+      t88Sec: m === 0 ? null : t88,
+      t88Min: m === 0 ? null : +(t88 / 60).toFixed(1),
       /* API sweep F007 — a share over no measured second is absent, not 0 % and not 'None'. */
       t88Pct: m > 0 ? +((t88 / m) * 100).toFixed(2) : null,
-      t85Sec: t85,
-      t85Min: +(t85 / 60).toFixed(1),
+      t85Sec: m === 0 ? null : t85,
+      t85Min: m === 0 ? null : +(t85 / 60).toFixed(1),
       t85Pct: m > 0 ? +((t85 / m) * 100).toFixed(2) : null,
       t88Label: m === 0 ? null : (t88 / m) * 100 > 1 ? 'Severe hypoxemia (>1%)' : (t88 / m) * 100 > 0 ? 'Present' : 'None',
       ...(m === 0 ? { t88Reason: 'no measured SpO2 second' } : {}),
@@ -13265,8 +13266,14 @@ if (window.OxyDex && window.OxyDex.setHooks) window.OxyDex.setHooks({ upVO2categ
               });
             }
             // No event detail — preserve count for summary-mode nights
-            var cnt = (obj.hr_spikes && obj.hr_spikes.count) || 0;
-            return cnt > 0 ? { length: cnt } : [];
+            /* ∅ MSX-25 (Shrike 2486 A4) — an empty list says that the detector ran and found no spike. A
+               record with no `hr_spikes` block, or with a null count, carries no such evidence. */
+            var hsp = obj.hr_spikes;
+            if (hsp == null) return null;
+            if (Array.isArray(hsp)) return [];
+            if (hsp.count > 0) return { length: hsp.count };
+            if (hsp.count === 0) return [];
+            return hsp.count === undefined && Array.isArray(hsp.events) ? [] : null;
           })(),
           // osc: import the full oscillations object (peakCrossings / first / last included)
           // ∅ ABSENCE-SURVEY e012278db97c: no `oscillations` block is no evidence the detector ran — null, as its
@@ -13803,7 +13810,7 @@ if (window.OxyDex && window.OxyDex.setHooks) window.OxyDex.setHooks({ upVO2categ
       ctPrecise: n.ctPrec || null,
       sleepStability: n.stab ? { score: n.stab.score, grade: n.stab.grade, components: n.stab.components } : null,
       artifact: n.stats ? { hrSamplesCleaned: n.stats.artifactHrCleaned, clockSpikesRemoved: n.stats.artifactSpikesRemoved } : null,
-      hr_spikes: { count: n.spikes ? n.spikes.length : 0, events: Array.isArray(n.spikes) ? n.spikes : [], periodicity: n.period },
+      hr_spikes: { count: n.spikes ? n.spikes.length : null, events: Array.isArray(n.spikes) ? n.spikes : [], periodicity: n.period },
       oscillations: n.osc,
       flags: (n.flags || []).map(function (f) {
         return f.code;

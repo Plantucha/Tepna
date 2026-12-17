@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="cd85f4a721b4" data-compute-hash="408c2a261d4a">
+<html lang="en" data-manifest-hash="98041bffe414" data-compute-hash="f9c16489ac71">
 <head>
 <!--
   OxyDex.src.html — Tepna
@@ -10,7 +10,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/7+7OJAiCWKfNlndCdkT0/ZsVkjUgC5j8abcIem5GGw=' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-0+DyqhV8+p3nxVPjyr3gZAPzMzpUFNzWQg9GzzC9qcg=' 'sha256-1i9TITHw/P7QFd/To3j1DpTHPgKyyK9bS+BNcL82DvA=' 'sha256-1uEIptYozYcFJB3f1qmZFGxPR1wXgT6Xj1PGcFNWCMk=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-97Pku8JEr+/3MIPrcw4M9hW2vZhhRJ2KqMKUMhSC9tM=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-B4+TSPtldCcuKazr3rG84DwnG8eLYrgt476Lzo/CWnQ=' 'sha256-B8TIJaZiWg26hkG9WKCHSkpzNBHqAjCjetNYlJqlccY=' 'sha256-DB2rUHpYSL6pNpHZrFuoscRLgKmzumxswhKq6xlERwA=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Lw3hx8XH4ERubGcyW3RrHWvRoHSXf8qmD1zmFroSFh4=' 'sha256-O5205CFfBRzljLbhWsfNAdJUc45phcl8FzXUdZRBSmE=' 'sha256-TD1+Sgsuv4DYD4FapKAXlkrlvreuY+ZMQF4WrUucNo0=' 'sha256-TqKhBDSOa/Re2esbe/S4NDqDyNmkgiHDOd9pZ7ojb/o=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-eXotCo/mx8zeJj3Vtf19Fx0PDu7pZNvsRoPlwIOSwrE=' 'sha256-jfE1CrGX63nhiZ7VhJcMBPQa94yNNnheANJbSM8eLUA=' 'sha256-myKAorMEjU3reKGiR37Bw1XXL9TORRX2ro+hM/VAZVY=' 'sha256-oQiLC1wa+GtqAuVGvJtz16wTKv8iI2tIQvEUYhkAy08=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-skamLVQDgXyBbuhrrhxOwyP+P2j2av7+RNdu65Z3y2I=' 'sha256-vF+vpMQoNRQWcdgXhwbznCHKF3UqXw+Oqe5Ptn3xYb4=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ=' 'sha256-z9OjHF6Ppt7iIsMfxZSWc3WdPQ1vU4HezDbd1ODkkSM='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/3g39Ffg8OfUi2gQaJ3yvyDzyqAjXVPoRmGOOBxl2JU=' 'sha256-/7+7OJAiCWKfNlndCdkT0/ZsVkjUgC5j8abcIem5GGw=' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-1i9TITHw/P7QFd/To3j1DpTHPgKyyK9bS+BNcL82DvA=' 'sha256-1uEIptYozYcFJB3f1qmZFGxPR1wXgT6Xj1PGcFNWCMk=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-B4+TSPtldCcuKazr3rG84DwnG8eLYrgt476Lzo/CWnQ=' 'sha256-DB2rUHpYSL6pNpHZrFuoscRLgKmzumxswhKq6xlERwA=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-FZrUcBlzDRLwWVRNtN0kdvxEJdh+MUiozz1msQ3WnSM=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Lw3hx8XH4ERubGcyW3RrHWvRoHSXf8qmD1zmFroSFh4=' 'sha256-O5205CFfBRzljLbhWsfNAdJUc45phcl8FzXUdZRBSmE=' 'sha256-Qj5pf4gmB6ToAvuf8/gpZ2o1WiJq5PIQN3mGsNF5Phc=' 'sha256-TD1+Sgsuv4DYD4FapKAXlkrlvreuY+ZMQF4WrUucNo0=' 'sha256-TqKhBDSOa/Re2esbe/S4NDqDyNmkgiHDOd9pZ7ojb/o=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-eXotCo/mx8zeJj3Vtf19Fx0PDu7pZNvsRoPlwIOSwrE=' 'sha256-jfE1CrGX63nhiZ7VhJcMBPQa94yNNnheANJbSM8eLUA=' 'sha256-myKAorMEjU3reKGiR37Bw1XXL9TORRX2ro+hM/VAZVY=' 'sha256-oQiLC1wa+GtqAuVGvJtz16wTKv8iI2tIQvEUYhkAy08=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-skamLVQDgXyBbuhrrhxOwyP+P2j2av7+RNdu65Z3y2I=' 'sha256-vF+vpMQoNRQWcdgXhwbznCHKF3UqXw+Oqe5Ptn3xYb4=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ=' 'sha256-z9OjHF6Ppt7iIsMfxZSWc3WdPQ1vU4HezDbd1ODkkSM='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>OxyDex — Nocturnal Oximetry Analyzer · v3.11.1</title>
@@ -24328,12 +24328,13 @@ if (window.OxyDex && window.OxyDex.setHooks) window.OxyDex.setHooks({ upVO2categ
     }).length;
     var _durationHr = m / 3600;
     return {
-      t88Sec: t88,
-      t88Min: +(t88 / 60).toFixed(1),
+      /* ∅ MSX-25 (Shrike 2486 A3) — the seconds and minutes follow the same rule as the share below. */
+      t88Sec: m === 0 ? null : t88,
+      t88Min: m === 0 ? null : +(t88 / 60).toFixed(1),
       /* API sweep F007 — a share over no measured second is absent, not 0 % and not 'None'. */
       t88Pct: m > 0 ? +((t88 / m) * 100).toFixed(2) : null,
-      t85Sec: t85,
-      t85Min: +(t85 / 60).toFixed(1),
+      t85Sec: m === 0 ? null : t85,
+      t85Min: m === 0 ? null : +(t85 / 60).toFixed(1),
       t85Pct: m > 0 ? +((t85 / m) * 100).toFixed(2) : null,
       t88Label: m === 0 ? null : (t88 / m) * 100 > 1 ? 'Severe hypoxemia (>1%)' : (t88 / m) * 100 > 0 ? 'Present' : 'None',
       ...(m === 0 ? { t88Reason: 'no measured SpO2 second' } : {}),
@@ -26113,8 +26114,14 @@ if (window.OxyDex && window.OxyDex.setHooks) window.OxyDex.setHooks({ upVO2categ
               });
             }
             // No event detail — preserve count for summary-mode nights
-            var cnt = (obj.hr_spikes && obj.hr_spikes.count) || 0;
-            return cnt > 0 ? { length: cnt } : [];
+            /* ∅ MSX-25 (Shrike 2486 A4) — an empty list says that the detector ran and found no spike. A
+               record with no `hr_spikes` block, or with a null count, carries no such evidence. */
+            var hsp = obj.hr_spikes;
+            if (hsp == null) return null;
+            if (Array.isArray(hsp)) return [];
+            if (hsp.count > 0) return { length: hsp.count };
+            if (hsp.count === 0) return [];
+            return hsp.count === undefined && Array.isArray(hsp.events) ? [] : null;
           })(),
           // osc: import the full oscillations object (peakCrossings / first / last included)
           // ∅ ABSENCE-SURVEY e012278db97c: no `oscillations` block is no evidence the detector ran — null, as its
@@ -26651,7 +26658,7 @@ if (window.OxyDex && window.OxyDex.setHooks) window.OxyDex.setHooks({ upVO2categ
       ctPrecise: n.ctPrec || null,
       sleepStability: n.stab ? { score: n.stab.score, grade: n.stab.grade, components: n.stab.components } : null,
       artifact: n.stats ? { hrSamplesCleaned: n.stats.artifactHrCleaned, clockSpikesRemoved: n.stats.artifactSpikesRemoved } : null,
-      hr_spikes: { count: n.spikes ? n.spikes.length : 0, events: Array.isArray(n.spikes) ? n.spikes : [], periodicity: n.period },
+      hr_spikes: { count: n.spikes ? n.spikes.length : null, events: Array.isArray(n.spikes) ? n.spikes : [], periodicity: n.period },
       oscillations: n.osc,
       flags: (n.flags || []).map(function (f) {
         return f.code;
@@ -29205,6 +29212,17 @@ function oxyMnsOverview(nights) {
   return h;
 }
 
+/* ∅ MSX-25 (Shrike 2486 A4) — one night's value for a multi-night trend chart. A night that carries no
+   such block is null, and both chart builders skip a null. A drawn 0 says "measured, none found". */
+function trendVal(n, key) {
+  var v = null;
+  if (key === 'spikes') v = n.spikes ? n.spikes.length : null;
+  else if (key === 'osc') v = n.osc ? n.osc.episodeCount : null;
+  else if (key === 'motionPct') v = n.stats ? n.stats.motionPct : null;
+  else if (key === 'aai') v = n.cross ? n.cross.autoArousalIdx : null;
+  return v != null ? v : null;
+}
+
 function renderAll() {
   if (typeof window.UP === 'undefined') window.UP = {};
   try {
@@ -29420,14 +29438,14 @@ function renderAll() {
             label: 'HR Spikes',
             color: C.purple,
             values: nights.map(function (n) {
-              return n.spikes ? n.spikes.length : 0;
+              return trendVal(n, 'spikes');
             })
           },
           {
             label: 'Osc Windows',
             color: C.teal,
             values: nights.map(function (n) {
-              return n.osc ? n.osc.episodeCount : 0;
+              return trendVal(n, 'osc');
             })
           }
         ],
@@ -29586,7 +29604,7 @@ function renderAll() {
             label: 'Motion %',
             color: C.orange,
             values: nights.map(function (n) {
-              return n.stats ? n.stats.motionPct : 0;
+              return trendVal(n, 'motionPct');
             })
           },
           {
@@ -29733,7 +29751,7 @@ function renderAll() {
             color: C.red,
             fill: true,
             values: nights.map(function (n) {
-              return n.cross ? n.cross.autoArousalIdx : 0;
+              return trendVal(n, 'aai');
             })
           }
         ],
@@ -30473,7 +30491,7 @@ function renderSmartSummary(n) {
   // over-classifying, so borrowing ODI-4's ladder is a BIASED approximation, not a neutral one. Neutral,
   // per the ODRI precedent below. Restore a ladder only WITH a citation, in both sites at once.
   if (n.odi3) html += ssKPI('ODI-3 Rate', cv(n.odi3.rate, null, null, '/hr'), 'neutral');
-  if (n.t88t85) html += ssKPI('T88 Time', cv(n.t88t85.t88Min, 0, 1, 'min'), n.t88t85.t88Min === 0 ? 'good' : n.t88t85.t88Min < 1 ? 'warn' : 'bad');
+  if (n.t88t85) html += ssKPI('T88 Time', cv(n.t88t85.t88Min, 0, 1, 'min'), n.t88t85.t88Min == null ? 'neutral' : n.t88t85.t88Min === 0 ? 'good' : n.t88t85.t88Min < 1 ? 'warn' : 'bad');
   if (n.hypDose) html += ssKPI('HD94/hr', cv(n.hypDose.hd94PerHr, 60, 200, ''), n.hypDose.hd94PerHr < 60 ? 'good' : n.hypDose.hd94PerHr < 200 ? 'warn' : 'bad');
   if (n.odri) html += ssKPI('ODRI', cv(n.odri.odri, null, null, ''), 'neutral');
   if (n.spo2Shape) html += ssKPI('SpO₂ Skew', cv(n.spo2Shape.spo2Skew, -1, -0.5, '', true), n.spo2Shape.spo2Skew > -0.5 ? 'good' : n.spo2Shape.spo2Skew > -1 ? 'warn' : 'bad');
@@ -30516,7 +30534,7 @@ function renderSmartSummary(n) {
     html += ssKPI(
       'HR Spikes',
       cv(n.spikes && n.spikes.length != null ? n.spikes.length : null, 3, 10, ''),
-      !n.spikes || !n.spikes.length || n.spikes.length < 3 ? 'good' : n.spikes.length < 10 ? 'warn' : 'bad'
+      !n.spikes || n.spikes.length == null ? 'neutral' : n.spikes.length < 3 ? 'good' : n.spikes.length < 10 ? 'warn' : 'bad'
     );
   }
   if (h) {
@@ -32401,8 +32419,10 @@ function nightDetail(n, idx) {
   }
 
   // Spikes — core (always visible)
-  html += '<div class="sec-label">HR Spikes <span class="sec-count-badge">' + n.spikes.length + '</span></div>';
-  if (!n.spikes.length) {
+  html += '<div class="sec-label">HR Spikes <span class="sec-count-badge">' + (n.spikes ? n.spikes.length : '—') + '</span></div>';
+  if (!n.spikes) {
+    html += '<div class="metric"><div class="m-label">This export carries no HR spike data</div></div>';
+  } else if (!n.spikes.length) {
     html += '<div class="metric"><div class="m-label">No autonomic arousal events detected</div></div>';
   } else if (!Array.isArray(n.spikes)) {
     html += '<div class="metric"><div class="m-label">' + n.spikes.length + ' HR spike(s) recorded — per-event detail unavailable in summary import</div></div>';
@@ -37965,8 +37985,8 @@ function exportCSV() {
       'Motion (%),' + (s.motionPct != null ? s.motionPct : ''),
       ''
     ]);
-    lines.push('', 'DEEP ANALYSIS', 'HR Spikes,' + n.spikes.length);
-    if (n.spikes.length) lines.push('Spike #,Time,Baseline (bpm),Peak (bpm),Rise (bpm),Duration (s),SpO2 (%)');
+    lines.push('', 'DEEP ANALYSIS', 'HR Spikes,' + (n.spikes ? n.spikes.length : ''));
+    if (n.spikes && n.spikes.length) lines.push('Spike #,Time,Baseline (bpm),Peak (bpm),Rise (bpm),Duration (s),SpO2 (%)');
     (Array.isArray(n.spikes) ? n.spikes : []).forEach(function (sp, i) {
       /* 🔴 §∅ — `null - null === 0` IN JS, so a detail-less spike published a 0 bpm RISE that reads
          exactly like a measured one: baseline and peak were already honest nulls (#3332, an imported
