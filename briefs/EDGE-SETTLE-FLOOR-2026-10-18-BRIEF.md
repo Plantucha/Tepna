@@ -101,6 +101,8 @@ The floors come from the same nights that the hat analyses. This is acceptable f
 - [x] 8. `tools/edge-settle.mjs` runs in `npm run check` as a tripwire. A new device or firmware that settles slower turns its verdict red. The next unit then measures the floors again.
 - [x] 9. `npm run check` exits 0. `Dex-Test-Suite.html?full` is all green.
 
+VERIFIED-BY tests/dex-tests.js#EDGE-SETTLE · no metric reads the settling edge, and the time base does not move
+
 ## 6 · Open
 
 1. **GlucoDex, CPAPDex, MotionDex and HRVDex** are not in the measured population. They need their own measurement before they get a floor.
