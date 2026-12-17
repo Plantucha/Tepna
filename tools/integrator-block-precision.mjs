@@ -39,8 +39,17 @@
  * only new code is the de-drift transform and the sweep bookkeeping, exercised corpus-free by
  * `--selftest` against a synthesised pair with a planted offset and a planted ppm.
  *
+ * A NIGHT WITHOUT CORRESPONDENCE HAS NO PRECISION. The fit searches every block for its best offset,
+ * so two unrelated beat trains still return one, and their scatter is 1 to 3 s of search noise. The
+ * fit reports its own control beside it: the correspondence at a deliberately wrong alignment. A night
+ * is pooled only when its correspondence clears that control by the engine's own rule. The figure over
+ * every fitted night is printed on the next line, because the briefs quote that one.
+ *
+ * EXIT 0 at least one night was pooled · 2 nothing was, or an argument is refused.
+ *
  * USAGE
- *   node tools/integrator-block-precision.mjs --dir <trio-dir> [--max-nights 12]
+ *   node tools/integrator-block-precision.mjs --dir <trio-dir> [--max-nights 12] [--target-ms 450]
+ *        [--blocks 300,600,900,1200,1800]
  *   node tools/integrator-block-precision.mjs --selftest
  * ════════════════════════════════════════════════════════════════════════════════════════════════ */
 import { rayleighP } from './circular-stats.mjs';
@@ -48,6 +57,7 @@ import vm from 'node:vm';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
+import { refuseUnknownArgvOrExit } from './argv-guard.mjs';
 import { median, quantile } from './ppi-match.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -57,11 +67,61 @@ const opt = (f, d) => {
   const i = argv.indexOf(f);
   return i >= 0 && i + 1 < argv.length ? argv[i + 1] : d;
 };
+refuseUnknownArgvOrExit(argv, { valued: ['--dir', '--max-nights', '--target-ms', '--blocks'], boolean: ['--selftest'] }, { tool: 'integrator-block-precision' });
 const SELFTEST = has('--selftest');
 const DIR = opt('--dir', null);
-const MAX_NIGHTS = +opt('--max-nights', 12);
-const TARGET_MS = +opt('--target-ms', 450); // the brief's own bar
-const BLOCKS = (opt('--blocks', '300,600,900,1200,1800') || '').split(',').map(Number);
+/* PURE. The positive whole numbers of a comma list, or null when any part is not one. */
+export function positiveInts(raw) {
+  const parts = String(raw).split(',');
+  return parts.every((p) => /^[1-9]\d*$/.test(p)) ? parts.map(Number) : null;
+}
+function oneOrExit(flag, d, many = false) {
+  const raw = opt(flag, d);
+  const v = positiveInts(raw);
+  if (v && (many || v.length === 1)) return v;
+  console.error(`integrator-block-precision: ${flag} takes ${many ? 'a comma list of' : 'one'} positive whole number${many ? 's' : ''}, got ${JSON.stringify(raw)}`);
+  process.exit(2);
+}
+const [MAX_NIGHTS] = oneOrExit('--max-nights', '12');
+const [TARGET_MS] = oneOrExit('--target-ms', '450'); // the brief's own bar
+const BLOCKS = oneOrExit('--blocks', '300,600,900,1200,1800', true);
+/* The block the coarse drift is fitted at. It is the fit's own default and is fitted on every run, so
+   a `--blocks` list without it keeps its two de-drift arms. */
+const COARSE_S = 300;
+
+/* PURE. Does this fit measure an offset, or the search's best chance peak? The bar is the
+   correspondence half of `fitClockDrift`'s own `confident`. Its other half refuses a walk that is not
+   linear, which is a fact about drift and not about correspondence, so it does not unpool a night. */
+export function clearsChance(r) {
+  const c = r.medianCorrespondence;
+  const chance = r.chanceCorrespondence;
+  return c != null && chance != null && c >= 2 * chance && c >= 0.5;
+}
+
+/* PURE. One summary cell: the pooled figure over the nights that clear chance, with the blocks each
+   sigma came from, and the same figure over every fitted night. */
+export function poolCell(cells) {
+  const fitted = cells.filter((c) => c && c.robust != null);
+  const pooled = fitted.filter((c) => c.clears);
+  const stat = (a) =>
+    a.length
+      ? {
+          nights: a.length,
+          median: median(a.map((c) => c.robust)),
+          q1: quantile(
+            a.map((c) => c.robust),
+            0.25
+          ),
+          q3: quantile(
+            a.map((c) => c.robust),
+            0.75
+          ),
+          under: a.filter((c) => c.robust < TARGET_MS).length
+        }
+      : null;
+  const ns = pooled.map((c) => c.n);
+  return { offered: cells.length, fitted: stat(fitted), pooled: stat(pooled), blocks: ns.length ? { min: Math.min(...ns), max: Math.max(...ns) } : null, list: pooled };
+}
 
 /* Robust sigma from the IQR. 1.349 is the IQR of a unit normal, so this reads on the same scale as an
    sd for clean data and ignores the outlying block that an sd would let dominate. */
@@ -136,6 +196,21 @@ function selftest() {
   ok(Math.abs(t[1] - d[1] - 360) < 1e-6, `…and removes 360 ms over an hour at 100 ppm (got ${(t[1] - d[1]).toFixed(3)})`);
   ok(Math.abs(dedrift(t, 0, t0)[1] - t[1]) < 1e-9, 'zero ppm is a no-op');
 
+  ok(clearsChance({ medianCorrespondence: 0.8, chanceCorrespondence: 0.3 }), 'a correspondence of twice chance clears it');
+  ok(!clearsChance({ medianCorrespondence: 0.55, chanceCorrespondence: 0.3 }), '…and one under twice chance does not');
+  ok(!clearsChance({ medianCorrespondence: 0.4, chanceCorrespondence: 0.1 }), '…nor one that matches under half the beats');
+  ok(!clearsChance({ medianCorrespondence: 0.9, chanceCorrespondence: null }), 'a fit with no chance control does not clear it');
+  const cell = poolCell([{ n: 40, robust: 18, clears: true }, { n: 47, robust: 2365, clears: false }, null]);
+  ok(cell.pooled.median === 18 && cell.pooled.nights === 1 && cell.pooled.under === 1, 'the chance night leaves the pooled figure');
+  ok(cell.fitted.nights === 2 && cell.fitted.median > 1000, '…and stays in the figure over every fitted night');
+  ok(cell.offered === 3 && cell.blocks.min === 40 && cell.blocks.max === 40, '…and the cell carries the nights offered and the blocks pooled');
+  const none = poolCell([{ n: 47, robust: 2365, clears: false }]);
+  ok(none.pooled === null && none.blocks === null && none.fitted.nights === 1, 'a cell with only chance nights has no pooled figure');
+  ok(
+    String(positiveInts('300,600')) === '300,600' && [positiveInts('abc'), positiveInts('300,'), positiveInts('0'), positiveInts('-5')].every((v) => v === null),
+    'a list of positive whole numbers is read, other text is refused'
+  );
+
   console.log(fail ? `\nselftest: ${fail} FAILURE(S)` : '\nselftest: all green');
   return fail;
 }
@@ -182,33 +257,36 @@ const nights = readdirSync(DIR)
       return false;
     }
   })
-  .sort()
-  .slice(0, MAX_NIGHTS);
+  .sort();
 
+/* The beat times, or the reason there are none. */
 function beatsOf(dir, node, key) {
   try {
     const f = readdirSync(join(DIR, dir)).find((x) => x.startsWith(node) && x.endsWith('.json'));
-    if (!f) return null;
+    if (!f) return { why: `no ${node} export` };
     const j = JSON.parse(readFileSync(join(DIR, dir, f), 'utf8'));
     const t0 = j.recording && j.recording.startEpochMs;
     const ts = j.timeseries && j.timeseries[key] && j.timeseries[key].tSec;
-    if (t0 == null || !ts || ts.length < 500) return null;
-    return ts.map((s) => t0 + s * 1000);
-  } catch {
-    return null;
+    if (t0 == null) return { why: `the ${node} export has no start time` };
+    if (!ts) return { why: `the ${node} export has no ${key} series` };
+    if (ts.length < 500) return { why: `the ${node} export has ${ts.length} beats, under 500` };
+    return { beats: ts.map((s) => t0 + s * 1000) };
+  } catch (e) {
+    return { why: `the ${node} export cannot be read (${e.code || e.name})` };
   }
 }
 
 /* One arm: run the shipped fit at each blockMs and report the robust scatter of the per-block offsets
    about their own line, plus the wrapped-phase concentration. */
-function arm(A, Bt) {
+const threw = [];
+function arm(A, Bt, label) {
   const out = {};
-  for (const blockSec of BLOCKS) {
+  for (const blockSec of new Set([COARSE_S, ...BLOCKS])) {
     let r = null;
     try {
       r = I.fitClockDrift(A, Bt, { blockMs: blockSec * 1000 });
-    } catch {
-      r = null;
+    } catch (e) {
+      threw.push(`${label} at ${blockSec} s: ${e.message}`);
     }
     /* `blocks` is a COUNT; the rows are `perBlock` (each { tMs, off, frac, iqr }). Reading `blocks`
        as the array yields undefined and every night silently scores n/a — checked, not assumed. */
@@ -222,6 +300,7 @@ function arm(A, Bt) {
     out[blockSec] = lr
       ? {
           n: r.perBlock.length,
+          clears: clearsChance(r),
           robust: robustSigma(lr.res.slice().sort((a, b) => a - b)),
           sd: sd(lr.res),
           ppm: r.driftPpm,
@@ -241,52 +320,77 @@ console.log('JOINT-UNWRAP-ATTEMPT §4 — per-block offset precision: can the bl
 console.log(`target: robust scatter well below ${TARGET_MS} ms (half-tooth ~595 ms)   blocks(s): ${BLOCKS.join(', ')}\n`);
 
 const rows = [];
+const skipped = [];
+let examined = 0;
+/* The cap counts nights that were READ. Counted over directories, it was spent on the oldest ones,
+   and the first six of the real root hold no pair at all. */
 for (const n of nights) {
-  const A = beatsOf(n, 'ECGDex', 'rr');
-  const Bt = beatsOf(n, 'PpgDex', 'ppi');
-  if (!A || !Bt) continue;
+  if (rows.length >= MAX_NIGHTS) break;
+  examined++;
+  const ecg = beatsOf(n, 'ECGDex', 'rr');
+  const ppg = beatsOf(n, 'PpgDex', 'ppi');
+  if (!ecg.beats || !ppg.beats) {
+    skipped.push(`${n}: ${[ecg.why, ppg.why].filter(Boolean).join(', ')}`);
+    continue;
+  }
+  const A = ecg.beats;
+  const Bt = ppg.beats;
   const t0 = Bt[0];
 
-  const raw = arm(A, Bt);
+  const raw = arm(A, Bt, `${n} raw`);
   // coarse ppm from the shipped default block length, then remove it and re-run
-  const coarse = raw[300] && raw[300].ppm != null ? raw[300].ppm : null;
-  const de1 = coarse != null ? arm(A, dedrift(Bt, coarse, t0)) : null;
+  const coarse = raw[COARSE_S] && raw[COARSE_S].ppm != null ? raw[COARSE_S].ppm : null;
+  const de1 = coarse != null ? arm(A, dedrift(Bt, coarse, t0), `${n} de1`) : null;
   let de2 = null;
-  if (de1 && de1[300] && de1[300].ppm != null) {
-    de2 = arm(A, dedrift(dedrift(Bt, coarse, t0), de1[300].ppm, t0));
+  if (de1 && de1[COARSE_S] && de1[COARSE_S].ppm != null) {
+    de2 = arm(A, dedrift(dedrift(Bt, coarse, t0), de1[COARSE_S].ppm, t0), `${n} de2`);
   }
   rows.push({ n, raw, de1, de2, coarse });
 
   const g = (o, b) => (o && o[b] ? o[b].robust : null);
   const f = (v) => (v == null ? '   n/a' : v.toFixed(0).padStart(6));
+  const atChance = (o) => {
+    const bad = BLOCKS.filter((b) => o[b] && !o[b].clears);
+    return bad.length ? `   at chance, not pooled: ${bad.join(', ')} s` : '';
+  };
   console.log(`${n}  coarse ${coarse == null ? 'n/a' : coarse.toFixed(1).padStart(7)} ppm`);
-  console.log(`     raw     ${BLOCKS.map((b) => f(g(raw, b))).join(' ')}   ms robust scatter`);
-  if (de1) console.log(`     dedrift ${BLOCKS.map((b) => f(g(de1, b))).join(' ')}`);
-  if (de2) console.log(`     dedrift2${BLOCKS.map((b) => f(g(de2, b))).join(' ')}`);
+  console.log(`     raw     ${BLOCKS.map((b) => f(g(raw, b))).join(' ')}   ms robust scatter${atChance(raw)}`);
+  if (de1) console.log(`     dedrift ${BLOCKS.map((b) => f(g(de1, b))).join(' ')}${atChance(de1)}`);
+  if (de2) console.log(`     dedrift2${BLOCKS.map((b) => f(g(de2, b))).join(' ')}${atChance(de2)}`);
 }
 
+console.log(
+  `\n${rows.length} night(s) read of ${examined} directories examined` +
+    (examined < nights.length ? `; --max-nights ${MAX_NIGHTS} left ${nights.length - examined} of the ${nights.length} unexamined` : ` (every directory under the root)`)
+);
+for (const s of skipped) console.log(`  not read: ${s}`);
+if (threw.length) console.log(`  ${threw.length} fit(s) threw, first: ${threw[0]}`);
 if (!rows.length) {
-  console.log('\nno night scored.');
-  process.exit(0);
+  console.error('\nno night scored.');
+  process.exit(2);
 }
-console.log(`\n${rows.length} night(s)\n`);
+console.log('');
+let pooledCells = 0;
 const summarise = (armName) => {
   console.log(`  ${armName}`);
   for (const b of BLOCKS) {
-    const v = rows.map((r) => (r[armName] && r[armName][b] ? r[armName][b].robust : null)).filter((x) => x != null);
-    const c = rows.map((r) => (r[armName] && r[armName][b] ? r[armName][b].conc : null)).filter((x) => x != null);
-    if (!v.length) {
-      console.log(`    ${String(b).padStart(4)} s   n/a`);
+    const at = String(b).padStart(4);
+    const cell = poolCell(rows.map((r) => (r[armName] ? r[armName][b] : null)));
+    if (!cell.fitted) {
+      console.log(`    ${at} s   n/a: no fit on any of ${cell.offered} night(s)`);
       continue;
     }
-    const under = v.filter((x) => x < TARGET_MS).length;
-    const ps = rows.map((r) => (r[armName] && r[armName][b] ? r[armName][b].rayleighP : null)).filter((x) => x != null);
-    const phaseReal = ps.filter((x) => x < 0.01).length;
-    console.log(
-      `    ${String(b).padStart(4)} s   robust ${median(v).toFixed(0).padStart(5)} ms (IQR ${quantile(v, 0.25).toFixed(0)}–${quantile(v, 0.75).toFixed(0)})   concentration ${c.length ? median(c).toFixed(2) : ' n/a'}` +
-        (ps.length ? `   Rayleigh p<0.01 on ${phaseReal}/${ps.length}` : '') +
-        `   ${under}/${v.length} night(s) under ${TARGET_MS} ms`
-    );
+    const show = (s) => `${s.median.toFixed(0).padStart(5)} ms (IQR ${s.q1.toFixed(0)}–${s.q3.toFixed(0)})   ${s.under}/${s.nights} night(s) under ${TARGET_MS} ms`;
+    if (cell.pooled) {
+      pooledCells++;
+      const c = cell.list.map((x) => x.conc).filter((x) => x != null);
+      const ps = cell.list.map((x) => x.rayleighP).filter((x) => x != null);
+      console.log(
+        `    ${at} s   robust ${show(cell.pooled)}   ${cell.blocks.min}–${cell.blocks.max} blocks per night   concentration ${c.length ? median(c).toFixed(2) : 'n/a'}` +
+          (ps.length ? `   Rayleigh p<0.01 on ${ps.filter((x) => x < 0.01).length}/${ps.length}` : '')
+      );
+    } else console.log(`    ${at} s   no figure: none of ${cell.fitted.nights} fitted night(s) clears chance`);
+    console.log(`           every fitted night ${show(cell.fitted)}; ${cell.fitted.nights} of ${cell.offered} fitted`);
   }
 };
 summarise('raw');
@@ -296,3 +400,8 @@ console.log('\n  de1 = coarse ppm removed once before blocking · de2 = removed 
 console.log('  If dedrift does not beat raw at long blocks, within-block drift was NOT the limit and');
 console.log('  the residual is genuine per-block estimation noise — which would close the box with a');
 console.log('  negative rather than leave it open on an untried idea.');
+/* Nights were read and none of them measured an offset: that is not a completed run. */
+if (!pooledCells) {
+  console.error('\nno night clears chance at any block length, so there is no precision to report.');
+  process.exit(2);
+}
