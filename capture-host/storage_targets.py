@@ -507,7 +507,13 @@ def mount_unit(target: dict) -> dict:
 _ARCHIVE_MARKER = ".archived"
 
 
-def rsync_argv(src: str, target: dict, *, dry_run: bool = False) -> list[str]:
+# WHAT A PUSH OF THE SEAL OUTBOX MAY CARRY — a list of what goes, never of what stays. The outbox also holds
+# the patient card, and the card carries the key that opens every seal beside it. A list of exclusions
+# would send the next secret somebody puts there. It leaves a half-written `.part` behind as well.
+SEAL_FILES = ("*.tepna", "*.tepna.verdict.json", "*.tepna.anchor.json")
+
+
+def rsync_argv(src: str, target: dict, *, dry_run: bool = False, only: tuple[str, ...] = ()) -> list[str]:
     """ARGV for one night's push. No shell anywhere — `--` before the operands so a path can never be
     read as an option, and the host/user were pattern-validated for the same reason. The archive's own
     marker is excluded from the push AND from the dry-run, deliberately in one place: the three callers
@@ -538,6 +544,8 @@ def rsync_argv(src: str, target: dict, *, dry_run: bool = False) -> list[str]:
         "-e",
         " ".join(shlex.quote(a) for a in ssh),
     ]
+    if only:  # rsync takes the first pattern that matches, so the catch-all comes last
+        argv += [*(f"--include={pattern}" for pattern in only), "--exclude=*"]
     if dry_run:
         argv += ["--dry-run", "--itemize-changes"]
     argv += ["--", src.rstrip("/") + "/", dest]
@@ -559,7 +567,7 @@ async def _run(argv: list[str], timeout: float) -> tuple[int, str]:
         return 1, repr(e)
 
 
-async def push_night(src: str, target: dict, timeout: float = 1800.0) -> dict:
+async def push_night(src: str, target: dict, timeout: float = 1800.0, *, only: tuple[str, ...] = ()) -> dict:
     """Mirror one night directory to a transfer target. Returns
     {ok, verified, detail} — `verified` is only true when a follow-up --dry-run finds NOTHING left to
     transfer, i.e. the remote genuinely matches. That distinction is the same one VIGIL-HARDENING-II §1.3
@@ -572,12 +580,12 @@ async def push_night(src: str, target: dict, timeout: float = 1800.0) -> dict:
             "detail": f"{target.get('protocol')} transfer is not implemented on the box yet — "
             f"configure it as a mount target, or use rsync",
         }
-    rc, out = await _run(rsync_argv(src, target), timeout)
+    rc, out = await _run(rsync_argv(src, target, only=only), timeout)
     if rc != 0:
         return {"ok": False, "verified": False, "detail": out.strip()[-800:] or f"rsync exit {rc}"}
     if not target.get("verify", True):
         return {"ok": True, "verified": False, "detail": "copied (verification disabled)"}
-    rc2, out2 = await _run(rsync_argv(src, target, dry_run=True), min(timeout, 300.0))
+    rc2, out2 = await _run(rsync_argv(src, target, dry_run=True, only=only), min(timeout, 300.0))
     pending = _pending_items(out2)
     if rc2 == 0 and not pending:
         # THE CRITERION THE ARGV ASKS FOR, and not one word more. `rsync_argv` builds `-rlt --partial`

@@ -342,7 +342,7 @@ def test_archive_transfer_stops_at_the_first_failing_subtree(tmp_path, monkeypat
 def test_archive_poller_hands_the_subtrees_to_the_transfer(tmp_path, monkeypatch):
     got = {}
 
-    async def fake_transfer(captures, target, settle, schedule, subtrees=()):
+    async def fake_transfer(captures, target, settle, schedule, subtrees=(), outbox=None):
         got["subtrees"] = list(subtrees)
         capture._STOP.set()
 
@@ -365,7 +365,7 @@ def _poller_once(monkeypatch, cfg, caplog, tmp_path):
     target it hands to `_archive_transfer` and what it logged."""
     got = {}
 
-    async def fake_transfer(captures, target, settle, schedule, subtrees=()):
+    async def fake_transfer(captures, target, settle, schedule, subtrees=(), outbox=None):
         got["target"] = target
         capture._STOP.set()
 
@@ -437,7 +437,7 @@ def test_the_poller_alerts_once_per_night_held_open_by_a_lone_writer(tmp_path, m
     monkeypatch.setattr(capture, "_NOTIFIER", _N())
     ticks = {"n": 0}
 
-    async def fake_transfer(captures, target, settle, schedule, subtrees=()):
+    async def fake_transfer(captures, target, settle, schedule, subtrees=(), outbox=None):
         ticks["n"] += 1
         if ticks["n"] >= 2:
             capture._STOP.set()  # two ticks, so the latch is what the second one proves
@@ -467,7 +467,7 @@ def test_the_poller_reports_a_stall_with_no_notifier_configured(tmp_path, monkey
     _stalled_night(cap, "2026-10-27", time.time(), 9)
     monkeypatch.setattr(capture, "_NOTIFIER", None)
 
-    async def fake_transfer(captures, target, settle, schedule, subtrees=()):
+    async def fake_transfer(captures, target, settle, schedule, subtrees=(), outbox=None):
         capture._STOP.set()
 
     monkeypatch.setattr(capture, "_archive_transfer", fake_transfer)
@@ -557,3 +557,126 @@ def test_a_future_dated_dir_takes_no_slot_in_the_held_count_either(tmp_path, mon
     assert asked == [["2026-07-01"]]
     assert capture.STATUS["storage"]["retention_held"] == ["2026-07-01"]
     assert capture.diskguard.list_nights(str(cap))[0] == "2026-07-01"
+
+
+# ── (4) the seals go to the mirror, and the card that opens them does not ────────────────────────
+OUTBOX_FILES = {
+    "vigil-2026-07-01.tepna": True,
+    "vigil-2026-07-01.tepna.verdict.json": True,
+    "vigil-2026-07-01.tepna.anchor.json": True,
+    "vigil-card-k1.html": False,
+    "vigil-card-k1.html.part": False,
+    "vigil-2026-07-02.tepna.part": False,
+    "vigil-2026-07-01.tepna.rev.part": False,
+    "notes.json": False,
+}
+
+
+@pytest.mark.skipif(shutil.which("rsync") is None, reason="rsync is not installed here")
+def test_a_real_rsync_carries_the_seals_and_never_the_card_or_half_a_seal(tmp_path):
+    """The card in the outbox holds the key that opens every seal beside it. The argv is the shipped one;
+    only the ssh transport and the remote prefix are swapped for a local directory."""
+    outbox = tmp_path / "outbox"
+    os.makedirs(str(outbox))
+    for name in OUTBOX_FILES:
+        with open(str(outbox / name), "w") as fh:
+            fh.write(name)
+    argv = st.rsync_argv(str(outbox), _target(), only=st.SEAL_FILES)
+    e = argv.index("-e")
+    local = argv[:e] + argv[e + 2 : -1] + [str(tmp_path / "remote") + "/"]
+    subprocess.run(local, check=True, capture_output=True)
+    assert sorted(os.listdir(str(tmp_path / "remote"))) == sorted(n for n, goes in OUTBOX_FILES.items() if goes)
+
+
+def test_the_allow_list_reaches_the_copy_and_the_check_and_a_night_push_has_none(monkeypatch):
+    """The check must list what the copy sends. With the list on the copy alone, the dry run names the card
+    as still to send, so the push never verifies."""
+    ran = []
+
+    async def fake_run(argv, timeout):
+        ran.append(argv)
+        return 0, ""
+
+    monkeypatch.setattr(st, "_run", fake_run)
+    res = _run(st.push_night("/r/outbox", _target(), only=("*.tepna",)))
+    assert res["verified"] is True and len(ran) == 2 and "--dry-run" in ran[1]
+    for argv in ran:
+        i = argv.index("--include=*.tepna")
+        assert argv[i + 1] == "--exclude=*", "rsync takes the first match, so the catch-all comes last"
+        assert i < argv.index("--")
+    ran.clear()
+    _run(st.push_night("/r/2026-07-01", _target()))
+    assert not any(a.startswith("--include") or a == "--exclude=*" for argv in ran for a in argv)
+
+
+def _transfer_the_outbox(tmp_path, monkeypatch, outbox, result):
+    """One transfer with a settled night and `outbox`, returning the (name, only) pairs that were pushed."""
+    os.makedirs(str(tmp_path / "captures" / "stored"), exist_ok=True)
+    pushed = []
+
+    async def fake_push(src, target, timeout=1800.0, *, only=()):
+        name = os.path.basename(src)
+        pushed.append((name, only))
+        return {"ok": True, "verified": True, "detail": "same"} if name == "stored" else result
+
+    monkeypatch.setattr(capture.storage_targets, "push_night", fake_push)
+    monkeypatch.setattr(capture.nightarchive, "copy_blocked_nights", lambda captures, settle: set())
+    monkeypatch.setitem(capture.STATUS, "archive", {})
+    _run(
+        capture._archive_transfer(
+            str(tmp_path / "captures"), _target(), 0.0, {"mode": "after_settle"}, ["stored"], outbox
+        )
+    )
+    return pushed
+
+
+def test_the_transfer_pushes_the_seals_last_with_the_allow_list(tmp_path, monkeypatch, caplog):
+    os.makedirs(str(tmp_path / "outbox"))
+    ok = {"ok": True, "verified": True, "detail": "copied"}
+    with caplog.at_level(logging.WARNING):
+        pushed = _transfer_the_outbox(tmp_path, monkeypatch, str(tmp_path / "outbox"), ok)
+    assert pushed == [("stored", ()), ("outbox", st.SEAL_FILES)]
+    assert capture.STATUS["archive"]["seals"] == ok
+    assert "seals" not in caplog.text
+
+
+def test_a_seal_push_that_fails_says_so(tmp_path, monkeypatch, caplog):
+    os.makedirs(str(tmp_path / "outbox"))
+    bad = {"ok": False, "verified": False, "detail": "rsync exit 255"}
+    with caplog.at_level(logging.WARNING):
+        _transfer_the_outbox(tmp_path, monkeypatch, str(tmp_path / "outbox"), bad)
+    assert capture.STATUS["archive"]["seals"] == bad
+    assert "the seals were NOT pushed" in caplog.text and "rsync exit 255" in caplog.text
+
+
+def test_no_outbox_pushes_nothing_and_reports_nothing(tmp_path, monkeypatch):
+    for outbox in (None, str(tmp_path / "never-made")):
+        assert _transfer_the_outbox(tmp_path, monkeypatch, outbox, {}) == [("stored", ())]
+        assert "seals" not in capture.STATUS["archive"]
+
+
+@pytest.mark.parametrize(
+    "seal, archive, want",
+    [
+        ({"enabled": True}, {}, "outbox"),
+        ({"enabled": True, "outbox": "/elsewhere"}, {}, "/elsewhere"),
+        ({"enabled": True}, {"include_seals": False}, None),
+        ({"enabled": False}, {}, None),
+        (None, {}, None),
+    ],
+)
+def test_the_poller_hands_over_the_outbox_only_where_the_box_seals(tmp_path, monkeypatch, seal, archive, want):
+    got = {}
+
+    async def fake_transfer(captures, target, settle, schedule, subtrees=(), outbox=None):
+        got["outbox"] = outbox
+        capture._STOP.set()
+
+    async def no_sleep(_s):
+        pass
+
+    monkeypatch.setattr(capture, "_archive_transfer", fake_transfer)
+    monkeypatch.setattr(capture.asyncio, "sleep", no_sleep)
+    cfg = {"archive": {"enabled": True, "target": dict(RSYNC), **archive}, "seal": seal}
+    _run(capture.archive_poller(cfg, str(tmp_path)))
+    assert got["outbox"] == (str(tmp_path / "outbox") if want == "outbox" else want)

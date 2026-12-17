@@ -229,8 +229,8 @@ the path. The report deletes nothing.
 
 ### Decision: how long the box keeps a seal
 
-The mirror does not copy `outbox/`, so each seal has one copy that this read can see. The raw night of each seal is
-on the NAS.
+On 2026-12-16 the mirror did not copy `outbox/`, so each seal had one copy that this read can see. The raw night of
+each seal is on the NAS.
 
 **Option A (Heron, 2026-12-16):** copy `outbox/` to the NAS. Then prune a seal when its raw night leaves the box and
 the box confirms the NAS copy. The disk then settles near 20 GB free.
@@ -240,4 +240,6 @@ The rejected options:
 - Keep each seal on the box forever. The disk then fills.
 - Prune a seal with its night, with no copy. The raw night stays on the NAS, but the sealed file is lost.
 
-- [ ] Build option A with the prune off by default. A deletion on the box is the owner's, so the owner sets the key.
+- [x] Copy the seals to the NAS, beside the nights. The key `archive.include_seals` turns the copy off. Only the seals
+  and their records go. The patient card is in the same folder, and it holds the key that opens the seals.
+- [ ] Build the prune, off by default. A deletion on the box is the owner's, so the owner sets the key.
