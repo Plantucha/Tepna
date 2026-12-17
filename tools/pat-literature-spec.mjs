@@ -71,6 +71,7 @@ import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { dissentStampOf, dissentTallyLine, refpickOf, refpickTallyLine, signsOf } from './consensus-dissent-core.mjs';
 import { NIGHT_RE, coverageIdentity, notANight, populationVerdict, ruleLine, snapshotNights } from './corpus-scope-core.mjs';
+import { exitFor } from './verdict-exit.mjs';
 import { readRunsSidecar, validityLine } from './trio-fold-validity.mjs';
 /* The ECG axis arithmetic is single-sourced in `pat-matchrate-strict.mjs` for row
    2026-09-26-pat-ecg-index-axis-is-not-the-h10-sample-clock: this tool held a private `t0 + i/fs`,
@@ -167,7 +168,9 @@ function budgetAnswer(S, ratePairs, fidLo = SIGMA_FID_LO_MS, fidHi = SIGMA_FID_H
   const label = (L) => (L.over ? 'over-subscribed' : L.unexp < 5 ? 'closes' : L.unexp > 3 * L.known ? 'one-term' : 'several');
   return { ok: true, S, sSampLo, sSampHi, knownLo, knownHi, lo, hi, labelLo: label(lo), labelHi: label(hi), decided: label(lo) === label(hi) };
 }
-export { budgetAnswer };
+/** A budget that refused decided nothing, so the run leaves with 2. A budget that was computed leaves with 0. */
+const budgetExit = (b) => exitFor(b.ok ? 'PASS' : 'UNKNOWN');
+export { budgetAnswer, budgetExit };
 
 /* THE SAMPLE THE ADOPTION GATE READS — two identical fabricated snapshots, so the object is
    complete and no corpus is touched. The night names are FABRICATED and dated 1970 so no reader
@@ -319,6 +322,11 @@ if (SELFTEST) {
   /* The largest known floor must leave the smallest residual, or the interval is printed backwards. */
   check('the wide fiducial end leaves the smaller residual', base.lo.unexp < base.hi.unexp, true);
   check('…and the wide end carries the larger known total', base.lo.known > base.hi.known, true);
+  /* A refused budget left with 0, so a caller read the refusal as an answer. Shrike MTX-21. */
+  check('a refused budget leaves with 2', budgetExit(budgetAnswer(18.68, [])), 2);
+  check('CONTROL · a computed budget leaves with 0, decided or not', budgetExit(base), 0);
+  const own = fs.readFileSync(fileURLToPath(import.meta.url), 'utf8');
+  check('…and the refusal branch of the run sets that code', /budget is not computed: [^\n]*\n\s*process\.exitCode = budgetExit\(B\);/.test(own), true);
   const bad = want.filter((w) => !w.ok);
   for (const w of want) console.log(`  ${w.ok ? '✓' : '✗'} ${w.name}${w.ok ? '' : `  — got ${JSON.stringify(w.got)}, want ${JSON.stringify(w.exp)}`}`);
   /* The summary names a COUNT the suite parses, so a selftest that silently stopped asserting
@@ -778,6 +786,7 @@ console.log(`\n  ERROR BUDGET   sigma_measured² = sampling² + respiratory² + 
 if (!B.ok) {
   /* ∅ A TERM WITH NO MEASUREMENT REFUSES THE BUDGET RATHER THAN DEFAULTING. */
   console.log(`    ⊘ the budget is not computed: ${B.reason}`);
+  process.exitCode = budgetExit(B);
   if (rateless.length) console.log(`      ${rateless.length} scored night(s) reported a rate as absent: ${rateless.map((r) => r.night).join(', ')}`);
 } else {
   const rateSet = [...new Set(ratePairs.map((r) => `${r.ecg}/${r.ppg} Hz`))];

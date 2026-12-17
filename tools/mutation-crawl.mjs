@@ -887,6 +887,10 @@ export function recordSweepFailure(outcome, e) {
   return bucket === 'reaped' ? '   sweep REAPED at the budget — undecided, and the next run resumes this file' : '   sweep FAILED: ' + String(e && e.message).slice(0, 120);
 }
 
+/* A FILE RECORDED VOID IS NOT COMPLETE. The loop raised `skipped` for it, which the tail prints as
+   "already complete", so a fleet of old VOID records read as a finished crawl. PURE. */
+export const skipCounter = (action) => (action === 'skip-void' ? 'voided' : 'skipped');
+
 export function crawlExitVerdict(o) {
   /* ∅ A COUNTER THE CALLER NEVER KEPT IS NOT A ZERO. The first draft read each one as
      `+(o && o[k]) || 0`, which publishes an absent count as a measured none — exactly the shape this
@@ -917,6 +921,10 @@ export function crawlExitVerdict(o) {
   if (!targets) return { code: 2, tail: 'crawl examined NO file — name a target with --file, or let the default fleet stand. ' + tail };
   if (!examined && !n('skipped')) return { code: 2, tail: tail + ' This run examined nothing and read no complete result, so it says nothing about any target.' };
   if (n('failed')) return { code: 1, tail: tail + ' A sweep THREW, so this crawl is not a measurement of every target it names.' };
+  /* A VOID OR UNMEASURED TARGET WAS VISITED, NOT MEASURED. With no measurement and no complete result
+     beside it, the run says nothing about any target. A reap is not in this rule: the budget stops it by
+     design and the next run resumes that file. Shrike 2092. */
+  if (!n('measured') && !n('skipped') && !n('reaped')) return { code: 2, tail: tail + ' Each target it reached was voided or unmeasured, so this crawl measured NOTHING.' };
   return { code: 0, tail };
 }
 async function sweep(file) {
@@ -1807,6 +1815,15 @@ function selftest() {
       ck('a refused sweep annotates at 0, because the planner re-sweeps it', V({ measured: 2, unmeasured: 1 }).code, 0);
       ck('…and the tail counts the unmeasured file', V({ measured: 2, unmeasured: 1 }).tail.indexOf('1 unmeasured') >= 0, true);
       ck('a voided canary annotates at 0 and is counted', V({ measured: 2, voided: 1 }).tail.indexOf('1 voided') >= 0, true);
+      ck('every target voided — the run measured nothing, so the code is 2', V({ measured: 0, voided: 3 }).code, 2);
+      ck('…and so does every target unmeasured, or a mix of the two', [V({ measured: 0, unmeasured: 3 }).code, V({ measured: 0, voided: 1, unmeasured: 2 }).code].join(), '2,2');
+      ck('…and the tail says it measured nothing', /measured NOTHING/.test(V({ measured: 0, voided: 3 }).tail), true);
+      ck('a budget stop does not turn that into a pass', V({ measured: 0, voided: 1, stoppedReason: 'the budget ran out' }).code, 2);
+      ck('CONTROL · one complete result beside the voids keeps 0', V({ measured: 0, skipped: 1, voided: 2 }).code, 0);
+      ck('CONTROL · a target reaped at the budget keeps 0, because the next run resumes it', V({ measured: 0, reaped: 1, voided: 2 }).code, 0);
+      ck('CONTROL · a throw still outranks it', V({ measured: 0, voided: 2, failed: 1 }).code, 1);
+      ck('a file recorded VOID counts as voided, and a complete one as skipped', [skipCounter('skip-void'), skipCounter('skip')].join(), 'voided,skipped');
+      ck('WIRING · the loop raises the counter that function names', /OUTCOME\[skipCounter\(plan\.action\)\]\+\+;/.test(readFileSync(fileURLToPath(import.meta.url), 'utf8')), true);
       ck('no target at all — the run examined nothing, so the code is 2', V({ targets: 0, measured: 0 }).code, 2);
       ck('every target missing — nothing examined and nothing complete, so the code is 2', V({ measured: 0, missing: 3 }).code, 2);
       ck('…but three targets already complete is a resumed crawl, not an empty one', V({ measured: 0, skipped: 3 }).code, 0);
@@ -2028,7 +2045,7 @@ async function main() {
     });
     if (plan.action === 'skip' || plan.action === 'skip-void') {
       log('skip ' + file + ' (' + plan.reason + ')');
-      OUTCOME.skipped++;
+      OUTCOME[skipCounter(plan.action)]++;
       continue;
     }
     if (plan.action === 're-sweep') {

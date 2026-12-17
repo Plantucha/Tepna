@@ -53,6 +53,7 @@
  *   node tools/judge-targets.mjs --verdict-sample # a sample object, scans nothing
  */
 
+import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { isCliEntry, refuseUnknownArgvOrExit } from './argv-guard.mjs';
@@ -712,7 +713,9 @@ function selftest() {
   const jtSrc = readFileSync(join(judgeRoot(import.meta.url), SELF), 'utf8');
   ok(!jtSrc.includes("status === 'FAIL' ?" + ' 1 : 0'), 'no hand-rolled status ternary decides the exit code');
   ok(jtSrc.includes('exitFor(v.status,'), 'the CLI exit code comes from the shared status map');
-  ok(jtSrc.includes('only && picked.length ===' + ' 0'), 'and a `--only` that resolved to no row is refused before any printer runs');
+  const blank = spawnSync(process.execPath, [join(judgeRoot(import.meta.url), SELF), '--only', ''], { encoding: 'utf8' });
+  ok(blank.status === 2 && /an empty name/.test(blank.stderr), `an empty \`--only\` is refused, and never reads as the whole arm (got ${blank.status})`);
+  ok(jtSrc.includes('only !== null && picked.length ===' + ' 0'), 'and a `--only` that resolved to no row is refused before any printer runs');
 
   console.log(fails.length ? `✗ judge-targets selftest: ${fails.length} of ${pass + fails.length} failed` : `✓ judge-targets selftest — all ${pass} assertions passed`);
   for (const f of fails) console.log(`  ✗ ${f}`);
@@ -745,14 +748,14 @@ if (isCliEntry(import.meta.url)) {
   }
   const { pop, rows } = scan(judged);
   const v = verdict(rows, pop);
-  const only = argv.includes('--only') ? argv[argv.indexOf('--only') + 1] : null;
-  const picked = only ? rows.filter((r) => r.name === only || r.name.endsWith(`/${only}`)) : rows;
+  const only = argv.includes('--only') ? (argv[argv.indexOf('--only') + 1] ?? '') : null; // an empty name is a request, not the absence of one
+  const picked = only !== null ? rows.filter((r) => r.name === only || r.name.endsWith(`/${only}`)) : rows;
   /* A NAME THAT RESOLVED TO NO ROW IS A REQUEST THIS RUN COULD NOT ANSWER, and the arm-wide verdict is
      not an answer to it: before this refusal `--only zzz` printed nothing at all and exited 0, and
      `--json --only zzz` printed PASS over all 15 checked rows beside `rows: []`. */
-  if (only && picked.length === 0) {
-    const nr = notRun(`--only ${only} named no judge tool — this scan read ${rows.length} and none of them carries that name`, { commit: v.producedBy?.commit });
-    console.error(`⊘ --only ${only} matched none of the ${rows.length} tool(s) this scan read — nothing was examined for it`);
+  if (only !== null && picked.length === 0) {
+    const nr = notRun(`--only ${only || '(an empty name)'} named no judge tool — this scan read ${rows.length} and none of them carries that name`, { commit: v.producedBy?.commit });
+    console.error(`⊘ --only ${only || '(an empty name)'} matched none of the ${rows.length} tool(s) this scan read — nothing was examined for it`);
     console.log(JSON.stringify(nr, null, 2));
     process.exit(exitFor('NOT_RUN', { couldNotLook: true }));
   }

@@ -62,10 +62,12 @@
  */
 import { readFileSync, readdirSync, statSync, existsSync } from 'node:fs';
 import { createHash } from 'node:crypto';
+import { spawnSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { basename, join } from 'node:path';
 import { inflateRawSync } from 'node:zlib';
 import { isCliEntry } from './argv-guard.mjs';
+import { exitFor } from './verdict-exit.mjs';
 
 const Verdict = createRequire(import.meta.url)('../verdict.js');
 
@@ -1695,6 +1697,12 @@ function selftest() {
   ok('…and the reason names the count', /1 disagreement/.test(vBad.reason), true);
   ok('every verdict validates', Verdict.validate(vBad).ok, true);
 
+  /* exits. Shrike 2391 — an absent corpus root left with 0 */
+  const gone = spawnSync(process.execPath, [process.argv[1], '--root', join(process.argv[1], 'no-such-root')], { encoding: 'utf8' });
+  ok('an absent corpus root exits 2', gone.status, 2);
+  ok('…and the object still says NOT_RUN', JSON.parse(gone.stdout).status, 'NOT_RUN');
+  ok('FAIL and SHORTFALL keep 1, PASS keeps 0', [runExit('FAIL'), runExit('SHORTFALL'), runExit('PASS')], [1, 1, 0]);
+
   /* argv */
   ok('the default set is both', parseArgs([]).set, 'both');
   ok('a root is read', parseArgs(['--root', '/x']).root, '/x');
@@ -1711,6 +1719,9 @@ function selftest() {
 }
 
 /* ── entry ────────────────────────────────────────────────────────────────────────────────────── */
+
+/* A run that examined nothing could not look, so it is 2. A narrower scope than the survey stays 1, as before. */
+const runExit = (status) => exitFor(status, { couldNotLook: true, failOn: ['SHORTFALL'] });
 
 const DIRECT = isCliEntry(import.meta.url);
 if (DIRECT) {
@@ -1729,7 +1740,7 @@ if (DIRECT) {
     const v = verdictFor({ bySet: {}, rows: [], expect: null, commit: headCommit() });
     console.error(`derive-open-ahi: the corpus root ${opt.root} is absent — nothing examined`);
     console.log(JSON.stringify(v, null, 1));
-    process.exit(0);
+    process.exit(runExit(v.status));
   } else {
     const { rows, bySet, verdict } = run(opt);
     if (opt.json) {
@@ -1778,6 +1789,6 @@ if (DIRECT) {
       console.log(`\n${verdict.status} — ${verdict.reason || 'the derivation reproduces the survey counts'}`);
       console.log(JSON.stringify(verdict, null, 1));
     }
-    process.exit(verdict.status === 'PASS' ? 0 : 1);
+    process.exit(runExit(verdict.status));
   }
 }

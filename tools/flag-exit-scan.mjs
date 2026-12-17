@@ -445,6 +445,10 @@ const CRITERIA = {
   ratchet: { name: 'tools_joining_the_census_since_the_baseline', threshold: 0, unit: 'tools', direction: 'lte' }
 };
 
+/* The `--json` report. `covered` on each row is a lower bound, and the list of files that the spawn scan
+   could not read says when it is not one. The report dropped that list. Shrike 2129. */
+const jsonReport = (c) => ({ census: c.rows, unparsed: c.unparsed, spawnScanUnreadable: c.spawnUnreadable ?? null, examined: c.examined });
+
 function verdict(c, statusIn, reasonIn, mode = 'census', grew = null) {
   const claiming = c.rows.filter((r) => r.claiming.length);
   /* Shrike 445 A2 — a PASS over 0 judged tools shows nothing clean. It is UNKNOWN, with the scan size. */
@@ -584,6 +588,11 @@ function selftest(parse = jsParse()) {
   const row = { tool: 'tools/x.mjs', claiming: ['--selftest'], covered: true, riskKind: 'vm-realm' };
   const vu = verdict({ rows: [row], unparsed: [], examined: 1, spawnUnreadable: ['tests/y.mjs: EACCES'] }, 'PASS', null, 'ratchet', []);
   ok('A3 · an unreadable spawn file nulls the lower bound and names the file', vu.result.coveredLowerBound === null && vu.result.spawnScanUnreadable.join() === 'tests/y.mjs: EACCES');
+  ok(
+    '2129 · the --json report names each file that the spawn scan could not read',
+    jsonReport({ rows: [], unparsed: [], examined: 1, spawnUnreadable: ['tests/y.mjs: EACCES'] }).spawnScanUnreadable.join() === 'tests/y.mjs: EACCES'
+  );
+  ok('2129 · …and a census that kept no list reads null, never an empty one', jsonReport({ rows: [], unparsed: [], examined: 1 }).spawnScanUnreadable === null);
   ok('A3 CONTROL · a clean spawn scan keeps the count', verdict({ rows: [row], unparsed: [], examined: 1, spawnUnreadable: [] }, 'PASS', null, 'ratchet', []).result.coveredLowerBound === 1);
 
   /* CONTROL · the risk ABOVE the guard is evaluated on every run, so it is not this defect. */
@@ -770,7 +779,7 @@ function main() {
   }
 
   if (argv.includes('--json')) {
-    console.log(JSON.stringify({ census: c.rows, unparsed: c.unparsed, examined: c.examined }, null, 2));
+    console.log(JSON.stringify(jsonReport(c), null, 2));
     process.exit(0);
   }
 

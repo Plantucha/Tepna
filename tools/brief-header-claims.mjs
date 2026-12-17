@@ -327,6 +327,9 @@ export function selftest() {
   const typo = spawnSync(process.execPath, [fileURLToPath(import.meta.url), '--base', 'refs/heads/no-such-base-492'], { cwd: ROOT, encoding: 'utf8' });
   ok(typo.status === 2 && /does not resolve to a commit/.test(typo.stderr), `an unresolvable --base exits 2 (got ${typo.status})`);
 
+  const blank = spawnSync(process.execPath, [fileURLToPath(import.meta.url), '--base', ''], { cwd: ROOT, encoding: 'utf8' });
+  ok(blank.status === 2 && /names no ref/.test(blank.stderr), `an empty --base exits 2, never a PASS with the growth half off (got ${blank.status})`);
+
   /* THE FIXED GRAMMARS. Each digit shape below is never a count of the word after it, and the 09-23
      row's inflated 541-of-526 extraction is what leaving them in measures. */
   for (const [h, why] of [
@@ -570,7 +573,12 @@ function main() {
      measures nothing but a session's willingness to edit a JSON. */
   let growth = [];
   const bi = argv.indexOf('--base');
-  if (bi !== -1 && argv[bi + 1]) {
+  if (bi !== -1 && !argv[bi + 1]) {
+    process.stderr.write('✕ brief-header-claims: --base names no ref, so the baseline growth was not measured\n');
+    process.exitCode = 2;
+    return;
+  }
+  if (bi !== -1) {
     const ref = argv[bi + 1];
     /* 🔴 AN UNRESOLVABLE REF IS NOT AN ABSENT FILE (Shrike 492.3). The catch below refused only a ref
        that failed a charset test, so `--base origin/mian` dropped this half and printed PASS. The ref
