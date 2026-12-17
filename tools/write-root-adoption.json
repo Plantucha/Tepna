@@ -336,6 +336,26 @@
      "since": "2026-12-17",
      "wrapper": "judgeRootOrDie",
      "reading": "every mode reads the residue ledger and the refs of the tree it resolves, so a cross-checkout run would judge the rows of another work-unit and resolve `HEAD` there"
+    },
+    "tools/release-due.mjs": {
+     "since": "2026-12-17",
+     "wrapper": "judgeRootOrDie",
+     "reading": "the tool counts commits in the tree it resolves and starts the release chain of that tree, so a cross-checkout run would cut a release from a checkout the operator did not stand in; the sample and the selftest keep their reach"
+    },
+    "tools/cvhr-gap-edge.mjs": {
+     "since": "2026-12-17",
+     "wrapper": "judgeRootOrDie",
+     "reading": "the battery loads both detectors from the tree it resolves, so a cross-checkout run would report parity for detectors it never loaded; the selftest keeps its reach"
+    },
+    "tools/name-lease.mjs": {
+     "since": "2026-12-17",
+     "wrapper": "judgeRootOrDie",
+     "reading": "the first rail is `your own tree`, so a cross-checkout run would call another tree yours, and from a separate clone it would scan the refs of the wrong repository; the selftest keeps its reach"
+    },
+    "tools/brief-gaps.mjs": {
+     "since": "2026-12-17",
+     "wrapper": "judgeRootOrDie",
+     "reading": "the benchmark reads the briefs of the tree it resolves, so a cross-checkout run would report a recall over briefs it was not asked about; the selftest and the sample keep their reach"
     }
    },
    "exempt": {
@@ -358,9 +378,7 @@
    },
    "pending": [
     "tools/board.mjs",
-    "tools/brief-gaps.mjs",
     "tools/cvhr-edge-widen.mjs",
-    "tools/cvhr-gap-edge.mjs",
     "tools/defect-bench-solve.mjs",
     "tools/defect-bench.mjs",
     "tools/extreme-mutate.mjs",
@@ -371,12 +389,10 @@
     "tools/mutate.mjs",
     "tools/mutation-crawl.mjs",
     "tools/mutation-suite.mjs",
-    "tools/name-lease.mjs",
     "tools/ppg-autogain-e2.mjs",
     "tools/qwen-lead-check.mjs",
     "tools/reanchor-equivalence.mjs",
     "tools/rebase-safe.mjs",
-    "tools/release-due.mjs",
     "tools/respcv-lomb-share.mjs",
     "tools/trio-batch.mjs",
     "tools/trio-eligible-nights.mjs",
