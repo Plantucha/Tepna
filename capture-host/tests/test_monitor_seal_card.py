@@ -138,6 +138,15 @@ def test_a_sealbox_error_cannot_inject_a_tag_into_the_card():
     assert "&lt;img" in out["html"], "the payload must be entity-encoded, not stripped"
 
 
+def test_a_card_left_beside_the_seals_is_named_and_escaped():
+    base = "{armed:true, box_id:'v', key_id:1, fingerprint:'ab', outbox:'/o', nights:{}%s}"
+    out = _card(base % ", card_in_outbox:['v-card-k1.html', %s]" % json.dumps(PAYLOAD))
+    assert "in the same folder" in out["html"] and "v-card-k1.html" in out["html"]
+    assert "<img" not in out["html"].lower() and "&lt;img" in out["html"]
+    for none in ("", ", card_in_outbox:[]"):  # an older daemon writes no field
+        assert "in the same folder" not in _card(base % none)["html"]
+
+
 def test_a_box_id_cannot_inject_a_tag_into_the_card():
     out = _card("{armed:true, box_id:%s, key_id:1, fingerprint:'ab', outbox:'/o', nights:{}}" % json.dumps(PAYLOAD))
     assert "<img" not in out["html"].lower(), f"a live tag reached the seal card: {out['html']}"

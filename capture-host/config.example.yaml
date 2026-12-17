@@ -277,8 +277,8 @@ qc:
 # NIGHT SEAL (CAPTURE-NIGHT-SEAL phase B, §13). Each SETTLED night is bagged, signed with the box's own
 # P-256 key and encrypted to the patient's card key, then written to `outbox/<boxId>-<night>.tepna`
 # (atomic); a post-close writer (back-check sidecar, late pull) gets a verified re-issue at revision+1.
-# Keys are generated once under `<root>/keys/` (0600, never exported); the card is written to the outbox
-# as a self-contained HTML the browser prints. DEFAULT OFF: a patient's night written into a folder a
+# Keys are generated once under `<root>/keys/` (0600, never exported); the card is written to `<root>/card/`
+# as a self-contained HTML the browser prints, away from the seals because it holds the key that opens them. DEFAULT OFF: a patient's night written into a folder a
 # sync client may watch is the owner's switch. Nothing here touches captures/ or any network.
 seal:
   enabled: false

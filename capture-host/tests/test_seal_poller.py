@@ -35,21 +35,38 @@ def test_seal_poller_arms_seals_a_settled_night_and_skips_the_active_one(tmp_pat
         _run(capture.seal_poller(cfg, str(root)))
     ob = root / "outbox"
     assert (root / "keys" / "seal-signing.pem").exists() and (root / "keys" / "seal-card.json").exists()
-    assert (ob / "vigil-card-k1.html").exists()
+    # the card carries the key, so it never sits beside the seals it opens
+    assert (root / "card" / "vigil-card-k1.html").exists()
+    assert sorted(p.name for p in ob.iterdir() if "card" in p.name) == []
     assert (ob / "vigil-2026-09-18.tepna").exists() and not (ob / "vigil-2026-09-19.tepna").exists()
     v = json.load(open(str(ob / "vigil-2026-09-18.tepna.verdict.json")))
     assert v["status"] == "PASS" and v["gate"] == "night-seal"
     st = capture.STATUS["seal"]
     assert st["armed"] is True and st["box_id"] == "vigil" and st["key_id"] == 1 and st["consent"] is None
+    assert st["card"] == str(root / "card" / "vigil-card-k1.html") and st["card_in_outbox"] == []
+    assert "holds the key" not in caplog.text
     assert st["nights"]["2026-09-18"]["status"] == "PASS" and "2026-09-19" not in st["nights"]
     assert any("seal: ARMED" in r.getMessage() and "signing key generated" in r.getMessage() for r in caplog.records)
-    # second run: keys reused, card kept, the night reads NOT_APPLICABLE, nothing rewritten
+    # second run: keys reused, card kept, the night reads NOT_APPLICABLE, nothing rewritten. An old version
+    # left a card beside the seals: the poller names it, and leaves it for the operator to remove.
+    (ob / "vigil-card-k1.html").write_text("an old card")
+    card_before = os.stat(st["card"]).st_mtime_ns
     capture._STOP = asyncio.Event()
     _stop_after(monkeypatch, 1)
     before = os.stat(str(ob / "vigil-2026-09-18.tepna")).st_mtime_ns
     _run(capture.seal_poller(cfg, str(root)))
     assert capture.STATUS["seal"]["nights"]["2026-09-18"]["status"] == "NOT_APPLICABLE"
+    assert capture.STATUS["seal"]["card_in_outbox"] == ["vigil-card-k1.html"]
+    assert f"seal: vigil-card-k1.html in {ob} holds the key" in caplog.text
+    assert (ob / "vigil-card-k1.html").read_text() == "an old card"
+    assert os.stat(st["card"]).st_mtime_ns == card_before, "a card that exists is not written again"
     assert os.stat(str(ob / "vigil-2026-09-18.tepna")).st_mtime_ns == before
+    # the upgrade itself: the key is old, the only card is the one beside the seals, and a new one is owed
+    os.unlink(st["card"])
+    capture._STOP = asyncio.Event()
+    _stop_after(monkeypatch, 1)
+    _run(capture.seal_poller(cfg, str(root)))
+    assert os.path.exists(str(root / "card" / "vigil-card-k1.html"))
     capture._STOP.clear()
 
 
