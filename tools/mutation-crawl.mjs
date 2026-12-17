@@ -60,6 +60,7 @@ import { recoverStale, pendingBackups } from './mutate-recover.mjs';
 import vm from 'node:vm';
 import { isCliEntry } from './argv-guard.mjs';
 import { escapeRe } from './regex-escape-core.mjs';
+import { classify, CLS_CODE, CLS_COMMENT } from './js-lex.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const argv = process.argv.slice(2);
@@ -581,13 +582,98 @@ export function identityDrift(a, b) {
   if (!a || !b) return 'no recorded identity';
   const out = [];
   if (a.srcHash !== b.srcHash) out.push('source changed');
-  if (a.testsHash !== b.testsHash) out.push('tests/dex-tests.js changed');
+  if (a.testsHash !== b.testsHash) out.push('the suite that judges this file changed');
   return out.join(' + ') || null;
 }
 
 /** Only worth logging "sweeping cold" when there was something on disk it could have used. */
 function hasCacheOrJournal(outFile, journal) {
   return existsSync(outFile) || existsSync(journal);
+}
+
+/* ── THE SUITE HASH COVERS THE GROUPS THAT JUDGE THIS FILE, NOT ALL OF THEM ──────────────────────
+   The crawl runs `mutate.mjs` with `--group=<stem>`, so the other groups' bodies never execute in the
+   sweep. Hashing the whole of `tests/dex-tests.js` made every suite edit a cold sweep of every file.
+   Some session edits the suite every day, so the first few targets spent the whole budget each night:
+   on 2026-12-13, 26 of 32 targets were never examined.
+
+   WHAT STAYS IN THE HASH: each selected group as written, its title and tag, and ALL code outside the
+   groups (helpers, the runner shell), with comments and blank lines dropped because the comment above
+   a new group sits outside it.
+
+   FAILS CLOSED. `null` means "hash the whole suite", and every doubt returns it: no listing, a group
+   the text does not show, a group with no end before the next one, or no group for this file. A group
+   end read too EARLY only moves text into the outside part, which is hashed. */
+const GROUP_OPEN_RE = /^ {4}group\(/;
+const GROUP_END_RE = /^ {4}(?:\}|\]|.*\S)?\);\s*$/;
+
+/** Split the suite text into its groups and the code outside them, or null when it cannot. */
+export function splitSuite(testsText) {
+  const text = String(testsText);
+  const cls = classify(text);
+  const groups = [];
+  const outside = [];
+  let open = null;
+  let pos = 0;
+  for (const line of text.split('\n')) {
+    const start = pos;
+    pos += line.length + 1;
+    const isCode = (col) => cls[start + col] === CLS_CODE;
+    if (GROUP_OPEN_RE.test(line) && isCode(4)) {
+      if (open) return null; // the group before this one never ended
+      open = [];
+    }
+    if (open) {
+      open.push(line);
+      if (GROUP_END_RE.test(line) && isCode(line.lastIndexOf(');')) && (open.length === 1 || /^ {4}\S/.test(line))) {
+        groups.push(open.join('\n'));
+        open = null;
+      }
+      continue;
+    }
+    let kept = '';
+    for (let i = 0; i < line.length; i++) if (cls[start + i] !== CLS_COMMENT) kept += line[i];
+    if (kept.trim()) outside.push(kept.trimEnd());
+  }
+  return open ? null : { groups, outside: outside.join('\n') };
+}
+
+/** True when the runner's listing and the split text name the same number of groups. */
+const listingFits = (split, listed) => !!split && Array.isArray(listed) && listed.length > 0 && listed.length === split.groups.length;
+
+/** The part of the suite that `--group=<stem>` can run, as one text, or null for "use all of it".
+ *  `listed` is the `groups` array of `run-tests.mjs --list --json`, in declaration order. */
+export function scopedSuite(split, listed, stem) {
+  if (!listingFits(split, listed)) return null;
+  // `dexGroupMatcher` reads a term as a case-insensitive regex over title OR tag, and a comma as OR.
+  // Over word characters and `-` that is a substring test. Any other stem hashes the whole suite.
+  if (!/^[\w-]+$/.test(stem)) return null;
+  const want = stem.toLowerCase();
+  const hit = (s) => (s || '').toLowerCase().includes(want);
+  const picked = [];
+  for (const [i, g] of listed.entries()) {
+    if (hit(g.title) || hit(g.tag)) picked.push(JSON.stringify([g.title, g.tag]) + '\n' + split.groups[i]);
+  }
+  return picked.length ? picked.join('\n') + '\n\u0000outside\n' + split.outside : null;
+}
+
+/* One split and one listing per suite text: the listing boots the runner (about 9 s), and a pull can
+   move the suite in the middle of a run. */
+let _suiteMemo = { hash: null, split: null, listed: null };
+function suiteFor(testsText) {
+  const hash = sha16(testsText);
+  if (_suiteMemo.hash === hash) return _suiteMemo;
+  let listed = null;
+  try {
+    listed = JSON.parse(
+      execFileSync(process.execPath, ['tests/run-tests.mjs', '--list', '--json'], { cwd: ROOT, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: 64 * 1024 * 1024 })
+    ).groups;
+  } catch {
+    /* no listing ⇒ scopedSuite answers null ⇒ the whole suite is hashed */
+  }
+  _suiteMemo = { hash, split: splitSuite(testsText), listed };
+  if (!listingFits(_suiteMemo.split, listed)) log('  ⚠ the suite could not be split into groups — each file is judged against the hash of the WHOLE suite this run');
+  return _suiteMemo;
 }
 
 function currentIdentity(file) {
@@ -599,7 +685,10 @@ function currentIdentity(file) {
     return null;
   }
   try {
-    return sweepIdentity(readFileSync(join(ROOT, file), 'utf8'), tests);
+    const src = readFileSync(join(ROOT, file), 'utf8');
+    const { split, listed } = suiteFor(tests);
+    const scoped = scopedSuite(split, listed, basename(file).replace(/\.(js|mjs)$/, ''));
+    return { ...sweepIdentity(src, scoped == null ? tests : scoped), testsScope: scoped == null ? 'whole suite' : 'the groups of this file' };
   } catch {
     return null;
   }
@@ -686,7 +775,10 @@ export function crawlPlan({ hasResult, result, state, now }) {
      cannot currently do — that is the corrected §E4 and it is scoped separately. Routing to a probe
      would have shipped a lane that runs, reports, and cannot detect the thing it exists to detect. */
   if (was.testsHash !== now.testsHash)
-    return { action: 're-sweep', reason: 'tests/dex-tests.js changed — the recorded survivors must be RE-TESTED against the new suite (a probe cannot do this: it never loads the suite)' };
+    return {
+      action: 're-sweep',
+      reason: 'the suite that judges this file changed — the recorded survivors must be RE-TESTED against the new suite (a probe cannot do this: it never loads the suite)'
+    };
   return { action: 'skip', reason: 'complete and current' };
 }
 
@@ -1486,8 +1578,8 @@ function selftest() {
   const idA = sweepIdentity('source A', 'tests A');
   ck('the same inputs hash the same', identityDrift(idA, sweepIdentity('source A', 'tests A')), null);
   ck('a changed SOURCE refuses', identityDrift(idA, sweepIdentity('source B', 'tests A')), 'source changed');
-  ck('a changed SUITE refuses — it changes what "killed" means', identityDrift(idA, sweepIdentity('source A', 'tests B')), 'tests/dex-tests.js changed');
-  ck('both moving names both', identityDrift(idA, sweepIdentity('source B', 'tests B')), 'source changed + tests/dex-tests.js changed');
+  ck('a changed SUITE refuses — it changes what "killed" means', identityDrift(idA, sweepIdentity('source A', 'tests B')), 'the suite that judges this file changed');
+  ck('both moving names both', identityDrift(idA, sweepIdentity('source B', 'tests B')), 'source changed + the suite that judges this file changed');
   /* Fails CLOSED: an absent identity is never treated as a match. The pre-existing journals on disk
      when this shipped had no stamp, and replaying them would have been exactly the fabricated-verdict
      failure the guard exists to prevent. */
@@ -1560,6 +1652,38 @@ function selftest() {
   }
 
   console.log('\nsweepPlan — reuse what is provably the same, refuse everything else');
+  console.log('\nscopedSuite — the suite hash covers the groups that judge the file');
+  {
+    const G = (title, body) => "    group(\n      '" + title + "',\n      't',\n      function (T) {\n        " + body + '\n      }\n    );\n';
+    const suite = (a, b, helper, note) => '(function () {\n  function run() {\n    ' + helper + '\n    /* ' + note + ' */\n' + G('Foo one', a) + '    // between\n' + G('Bar two', b) + '  }\n})();\n';
+    const L = [
+      { title: 'Foo one', tag: 't' },
+      { title: 'Bar two', tag: 't' }
+    ];
+    const h = (text, listed = L, stem = 'foo') => {
+      const sc = scopedSuite(splitSuite(text), listed, stem);
+      return sc == null ? null : sweepIdentity('s', sc).testsHash;
+    };
+    const base = suite('T.ok(1);', 'T.ok(2);', 'var h = 1;', 'note');
+    ck('ANTI-VACUITY · the fixture splits into its two groups', splitSuite(base).groups.length, 2);
+    ck('an edit to ANOTHER file group keeps the hash', h(suite('T.ok(1);', 'T.ok(99);', 'var h = 1;', 'note')) === h(base), true);
+    ck('a comment between groups keeps the hash', h(suite('T.ok(1);', 'T.ok(2);', 'var h = 1;', 'other')) === h(base), true);
+    ck('an edit to THIS file group moves it', h(suite('T.ok(5);', 'T.ok(2);', 'var h = 1;', 'note')) === h(base), false);
+    ck('an edit to a shared helper moves it', h(suite('T.ok(1);', 'T.ok(2);', 'var h = 2;', 'note')) === h(base), false);
+    ck('a new group for this file moves it', h(base.replace('  }\n})', G('Foo three', 'T.ok(3);') + '  }\n})'), L.concat({ title: 'Foo three', tag: 't' })) === h(base), false);
+    ck('a group retagged INTO the selection moves it', h(base, [L[0], { title: 'Bar two', tag: 'foo' }]) === h(base), false);
+    ck('a listing of another length ⇒ the whole suite', h(base, L.concat({ title: 'Extra', tag: 't' })), null);
+    ck('no listing ⇒ the whole suite', h(base, null), null);
+    ck('no group for the file ⇒ the whole suite', h(base, L, 'zzz'), null);
+    ck('the stem matches in any letter case', h(base, L, 'FOO') === h(base), true);
+    ck('a stem the runner would read as a pattern ⇒ the whole suite', h(base, L, 'fo.'), null);
+    ck('…and so is a comma, which the runner reads as OR', h(base, [L[0], { title: 'foo,bar', tag: 't' }], 'foo,bar'), null);
+    ck('a group that never ends ⇒ the whole suite', splitSuite(base.replace('    );\n    // between', '    // between')), null);
+    const live = splitSuite(readFileSync(join(ROOT, 'tests/dex-tests.js'), 'utf8'));
+    ck('the REAL suite splits — a red here means every file is back on the whole-suite hash', (live?.groups.length ?? 0) > 1000, true);
+    ck('a group opening inside a string is no group', splitSuite(base.replace('T.ok(2);', 'var s = `\n    group(\n    );\n`;')).groups.length, 2);
+  }
+
   const ID = sweepIdentity('src', 'tests');
   const OLD = sweepIdentity('src OLD', 'tests');
   const P = (o) => sweepPlan({ hasSweep: false, hasState: false, hasJournal: false, state: null, now: ID, ...o });
