@@ -573,23 +573,47 @@ function h10HrMap(text) {
   }
   return p.length ? medMap(p) : null;
 }
+/* §∅ · the device's `blocker` flag says that its own beat timing failed. The parser used to read the flag
+   at a fixed position, and a flag that it could not read counted as "not blocked". An earlier capture
+   layout puts two more columns before the flag, so the header row now names both positions. A file that
+   names no flag gives no corner, with the reason. A row whose flag is empty or not a number is dropped
+   and counted. */
 function ppiHrMap(text) {
   var L = text.split(/\r?\n/),
+    head = L[0].split(';').map(function (h) {
+      return h.trim().toLowerCase();
+    }),
+    iPpi = head.indexOf('pp-interval [ms]'),
+    iBlk = head.indexOf('blocker'),
+    unknownBlocker = 0,
     p = [],
     i;
+  if (iPpi < 0) return { hr: null, reason: 'the device interval file names no interval column', unknownBlocker: 0 };
+  if (iBlk < 0) return { hr: null, reason: 'the device interval file names no blocker column', unknownBlocker: 0 };
   for (i = 1; i < L.length; i++) {
     if (!L[i]) continue;
     var c = L[i].split(';');
     var t = isoMs(c[0]);
     if (t == null) continue;
-    var ppi = +c[1],
-      blk = +c[3];
+    var ppi = +c[iPpi],
+      blk = (c[iBlk] || '').trim();
     if (!(ppi > 0)) continue;
-    if (isFinite(blk) && blk !== 0) continue;
+    if (!/^\d+$/.test(blk)) {
+      unknownBlocker++;
+      continue;
+    }
+    if (+blk !== 0) continue;
     var hr = 60000 / ppi;
     if (hr >= HR_MIN && hr <= HR_MAX) p.push([secFloor(t), hr]);
   }
-  return p.length >= 30 ? medMap(p) : null;
+  if (p.length < 30) {
+    return {
+      hr: null,
+      reason: p.length + ' usable device interval(s) < 30' + (unknownBlocker ? ', ' + unknownBlocker + ' with no readable blocker flag' : ''),
+      unknownBlocker: unknownBlocker
+    };
+  }
+  return { hr: medMap(p), reason: null, unknownBlocker: unknownBlocker };
 }
 // compact raw-PPG → per-second HR (bandpass + adaptive peak pick → PPI). Decimated
 // to ~64 Hz (pulse < 4 Hz, so Nyquist is ample) to bound memory/time on a full night.
@@ -612,6 +636,7 @@ function movavg(a, w) {
 // spike cleanup. Returns null (skip the night) when quality/coverage is too low
 // rather than emitting a noisy series that would inflate the TCH σ.
 function ppgHrMap(text) {
+  self.__ptErr = null;
   var L = text.split(/\r?\n/);
   if (L.length < 200) return null;
   var t0 = null,
@@ -628,7 +653,12 @@ function ppgHrMap(text) {
   }
   if (t0 == null || t1 == null || t1 <= t0) return null;
   var fs = cnt / ((t1 - t0) / 1000);
-  if (!(fs > 10 && fs < 1000)) fs = 135;
+  /* §∅ · the rate sets the decimation and every filter width below, so a rate outside the plausible band
+     refuses the night. The old code put 135 Hz in its place, and no reader could tell the difference. */
+  if (!(fs > 10 && fs < 1000)) {
+    self.__ptErr = 'the stamps give an implausible rate of ' + fs.toFixed(1) + ' Hz';
+    return null;
+  }
   var k = Math.max(1, Math.round(fs / 64)),
     fsD = fs / k;
   // choose the best-SNR green channel (highest pulsatile-band power) on a probe
@@ -1581,6 +1611,13 @@ async function nightReference(f, rec, H, V, O, pg, M) {
     return { ok: false, reason: 'the beat reference threw: ' + String((e && e.message) || e).slice(0, 160) };
   }
 }
+/* One second's confidence. `whole` answers only for a corner that has no map at all; a second that a
+   present map does not hold, or holds as a non-number, is null and never `whole` (§∅). */
+function confAt(map, sec, whole) {
+  if (!map) return whole;
+  var c = map.get(sec);
+  return Number.isFinite(c) ? c : null;
+}
 async function runRealNight(m) {
   var pg = function (ph) {
     self.postMessage({ type: 'progress', reqId: m.reqId, label: m.label, phase: ph });
@@ -1633,9 +1670,15 @@ async function runRealNight(m) {
     }
     var V = null,
       src = null;
+    /* each Verity source that was offered and refused, with its reason — a later source can still win */
+    var vRefused = [],
+      vUnknownBlocker = null;
     if (f.verityPPI) {
-      V = ppiHrMap(await f.verityPPI.text());
+      var _vi = ppiHrMap(await f.verityPPI.text());
+      V = _vi.hr;
+      vUnknownBlocker = _vi.unknownBlocker;
       if (V) src = 'ppi';
+      else vRefused.push(_vi.reason);
     }
     if (!V && f.verityPPG) {
       var _tx = await f.verityPPG.text();
@@ -1647,6 +1690,7 @@ async function runRealNight(m) {
         pg('PT fallback');
         V = ppgHrMap(_tx);
         if (V) src = 'ppg·PT' + (HAVE_PPGDSP ? '[' + (self.__ppgErr || '?') + ']' : '');
+        else if (self.__ptErr) vRefused.push(self.__ptErr);
       }
     }
     if (!V && f.verityHR) {
@@ -1676,13 +1720,14 @@ async function runRealNight(m) {
        confidence array, so its mean reads absent there rather than a default. */
     var maps = { h10: H || null, verity: V || null, o2: O || null, forehead: M };
     var confMaps = { h10: Hconf, verity: Vconf, o2: Oconf, forehead: null };
-    var absentWhy = { h10: 'no H10', verity: 'no Verity-HR', o2: 'no O2', forehead: Mres.reason || 'no-muse-file' };
+    var absentWhy = { h10: 'no H10', verity: 'no Verity-HR' + (vRefused.length ? ' (' + vRefused.join('; ') + ')' : ''), o2: 'no O2', forehead: Mres.reason || 'no-muse-file' };
     var absent = {};
     CORNERS.forEach(function (k) {
       if (!maps[k]) absent[k] = absentWhy[k];
     });
-    /* An absent confidence array stays absent for the H10 (null per second, see below) and is an
-       equal weight of 1 for the two optical corners whose fallback paths carry no per-beat data. */
+    /* An absent confidence MAP stays absent for the H10 (null per second, see below) and is an equal
+       weight of 1 for the two optical corners whose fallback paths carry no per-beat data. A map that is
+       PRESENT and does not hold a second graded its neighbours and not that one, so `confAt` gives null. */
     var CONF_DEFAULT = { h10: null, verity: 1, o2: 1 };
     var solveCornerSet = async function (names, dropped) {
       if (names.length < 3) {
@@ -1735,9 +1780,7 @@ async function runRealNight(m) {
              `meanOf` then excludes it from the surfaced mean, and `tchSigmasFused` gives it a zero
              weight, so an ungraded second biases neither number. The axis seam itself is the row's
              other half and it moves two DSP files, so it travels in its own unit. */
-          var cm = confMaps[k],
-            c = cm && cm.has(ks[i]) ? cm.get(ks[i]) : CONF_DEFAULT[k];
-          cnf[k].push(Number.isFinite(c) ? c : CONF_DEFAULT[k]);
+          cnf[k].push(confAt(confMaps[k], ks[i], CONF_DEFAULT[k]));
         }
       }
       var hh = ser.h10 || null,
@@ -1882,6 +1925,10 @@ async function runRealNight(m) {
         absent: absent,
         dropped: dropped,
         source: src,
+        /* the Verity sources that refused before `source` won, and the intervals dropped for an unreadable
+           blocker flag (null = no device interval file was offered) */
+        sourceRefused: vRefused,
+        unknownBlocker: vUnknownBlocker,
         h10Source: hsrc,
         o2Source: osrc,
         sigma: sigma,

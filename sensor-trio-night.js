@@ -797,6 +797,14 @@
     unsigned: () => 'no channel carried a sign — nothing corrected',
     alone: (pol) => (pol && pol.signed === 1 && pol.channels > 1 ? 'one of ' + pol.channels + ' LEDs signed — nobody to agree with' : 'one channel — nobody to agree with')
   };
+  /* ∅ Which Verity source refused before the named one won, and how many device intervals fell out because
+     their blocker flag was not readable. Empty when neither happened. */
+  function veritySourceNote(real) {
+    const bits = [];
+    if (real.sourceRefused && real.sourceRefused.length) bits.push('refused first: ' + real.sourceRefused.join('; '));
+    if (real.unknownBlocker > 0) bits.push(real.unknownBlocker + ' device interval(s) dropped, blocker flag not readable');
+    return bits.length ? ' · ' + bits.join(' · ') : '';
+  }
   function polarityText(pol) {
     /* ∅ No stamp is not agreement: a PPI or device-HR corner never met a channel set, and a result
        produced before the worker recorded a stamp says so rather than reading as unanimous. */
@@ -1548,7 +1556,7 @@
       'kSource',
       NM.map((k) => (k === 'h10' ? short(real.h10Source) : k === 'verity' ? short(real.source) : k === 'o2' ? short(real.o2Source) : 'Muse')).join(' · '),
       NM.map((k) => SHORT[k] + ' ' + ((k === 'h10' ? real.h10Source : k === 'verity' ? real.source : k === 'o2' ? real.o2Source : 'forehead PPG') || '—')).join(' · ') +
-        (NM.indexOf('verity') >= 0 ? ' · ' + polarityText(real.polarity) : ''),
+        (NM.indexOf('verity') >= 0 ? veritySourceNote(real) + ' · ' + polarityText(real.polarity) : ''),
       ''
     );
     const o2k = {
@@ -1916,6 +1924,8 @@
       reason: real.skip ? real.reason || null : null,
       n: real.n == null ? null : real.n,
       source: real.source || null,
+      sourceRefused: real.sourceRefused || null,
+      unknownBlocker: real.unknownBlocker ?? null,
       polarity: real.polarity || null,
       sigma: real.sigma || null,
       ci: dv ? dv.ci : null,
