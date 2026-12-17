@@ -67,7 +67,15 @@
       goodDirection: 'down',
       depth: 'advanced',
       evidence: 'measured',
-      cite: 'Cheyne-Stokes respiration fraction scored by the device (STR.edf CSR) — a cross-check on CPAPDex’s own CSR'
+      cite: 'Cheyne-Stokes respiration scored by the device, as a share of therapy time (STR.edf CSR minutes / Duration minutes) — a cross-check on CPAPDex’s own CSR'
+    },
+    deviceCsrMin: {
+      label: 'Device CSR Time',
+      unit: 'min',
+      goodDirection: 'down',
+      depth: 'advanced',
+      evidence: 'measured',
+      cite: 'Minutes of Cheyne-Stokes respiration scored by the device for the day (STR.edf CSR, as written)'
     },
     csrPbDelta: {
       label: 'CSR↔PB Cross-Check',
