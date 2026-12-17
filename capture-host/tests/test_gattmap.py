@@ -384,7 +384,14 @@ def test_recorder_an_unread_hash_is_None_never_a_fabricated_key():
     chars = [_Char(capture.GATT_DB_HASH_UUID, 0x0003)]
     out = _run(capture._gatt_record_table(_Client(chars, read=RuntimeError("read failed")), ADDR))
     assert out == "new — 1 char(s), db_hash unread", "this unit publishes a hash, so it is not absent"
-    assert gattmap.expected(ADDR, None) is not None
+    # Shrike 848 S2: an unread hash is no key, so the `None` of a unit with no hash does not match it
+    assert gattmap.expected(ADDR, None) is None
+    assert gattmap.snapshot()[gattmap._norm(ADDR)] == {
+        "db_hash": None,
+        "chars": 1,
+        "source": "connect-snapshot",
+        "hash_unread": True,
+    }
 
 
 def test_recorder_one_failed_hash_read_does_not_erase_a_good_hash(tmp_path):
@@ -826,3 +833,86 @@ def test_reset_returns_the_PATH_to_ABSENT_and_never_to_an_EMPTY_STRING(tmp_path)
     gattmap.reset()
     assert gattmap._PATH is None
     assert gattmap.store_state() == "unconfigured"
+
+
+# ── Shrike 848: a partial walk is not recorded, and an unread hash is no key ──────────────────────────
+def test_recorder_a_tree_WITHOUT_a_needed_char_is_not_recorded(caplog):
+    """S1. The tree holds one needed characteristic and not the other: a walk that did not finish. It is
+    logged, and the map stays empty. The same tree with both needed characteristics is recorded."""
+    import logging
+    import capture
+
+    rx, tx = "a6220003-35f1-4b20-afae-cb089d2044aa", "a6220002-35f1-4b20-afae-cb089d2044aa"
+    part = _Client([_Char("00002a05-0000-1000-8000-00805f9b34fb", 0x0002), _Char(rx, 0x0011)])
+    with caplog.at_level(logging.INFO, logger="tepna-capture"):
+        assert _run(capture._gatt_record_table(part, ADDR, need=(rx.upper(), tx.upper()))) == ""
+    assert gattmap.expected(ADDR, None) is None and gattmap.snapshot() == {}
+    assert [r.getMessage() for r in caplog.records if "NOT recorded" in r.getMessage()] == [
+        f"{ADDR}: GATT table NOT recorded — a partial walk, {tx} absent"
+    ]
+    whole = _Client([_Char("00002a05-0000-1000-8000-00805f9b34fb", 0x0002), _Char(rx, 0x0011), _Char(tx, 0x0013)])
+    assert (
+        _run(capture._gatt_record_table(whole, ADDR, need=(rx.upper(), tx.upper())))
+        == "new — 3 char(s), db_hash absent"
+    )
+
+
+def test_recorder_names_EVERY_absent_needed_char(caplog):
+    """Two needed characteristics absent: both are named, in order, and nothing is recorded."""
+    import logging
+    import capture
+
+    with caplog.at_level(logging.INFO, logger="tepna-capture"):
+        assert _run(capture._gatt_record_table(_Client([_Char("abcd", 1)]), ADDR, need=("AA", "bb"))) == ""
+    assert [r.getMessage() for r in caplog.records if "NOT recorded" in r.getMessage()] == [
+        f"{ADDR}: GATT table NOT recorded — a partial walk, aa,bb absent"
+    ]
+    assert gattmap.snapshot() == {}
+
+
+def test_expected_a_moved_table_with_an_UNREAD_hash_answers_for_no_hash():
+    """S2. A good table at hash 4b, then a moved table whose hash read failed. The stored record has
+    `db_hash` null, and `expected()` must not match it against the `None` of a unit with no hash, nor
+    against the old hash. The next good read stores the real hash and clears the flag."""
+    moved = {"abcd": 1, "ef01": 2}
+    assert gattmap.record(ADDR, "4b", {"abcd": 1}, source="t") == "new"
+    assert gattmap.record(ADDR, None, moved, source="t", hash_unread=True) == "changed"
+    assert gattmap.snapshot()[gattmap._norm(ADDR)]["hash_unread"] is True
+    assert gattmap.expected(ADDR, None) is None
+    assert gattmap.expected(ADDR, "4b") is None
+    assert gattmap.record(ADDR, "7c", moved, source="t") == "changed"
+    assert "hash_unread" not in gattmap.snapshot()[gattmap._norm(ADDR)]
+    assert gattmap.expected(ADDR, "7c") == moved
+
+
+def test_expected_CONTROL_a_unit_that_publishes_NO_hash_still_matches_None():
+    """The control for the test above. A unit without the hash characteristic records under `None` with
+    no flag, and `expected(addr, None)` answers with its table, as before."""
+    assert gattmap.record(ADDR, None, {"abcd": 1}, source="t") == "new"
+    assert "hash_unread" not in gattmap.snapshot()[gattmap._norm(ADDR)]
+    assert gattmap.expected(ADDR, None) == {"abcd": 1}
+
+
+def test_expected_an_UNREAD_flag_survives_a_reload(tmp_path):
+    """S2 across a deploy: the store keeps `hash_unread`, so the reloaded record still refuses `None`.
+    A record with no flag on disk reloads with no flag and still matches `None`."""
+    p = str(tmp_path / "gattmap.json")
+    gattmap.configure(p)
+    assert gattmap.record(ADDR, None, {"abcd": 1}, source="t", hash_unread=True) == "new"
+    assert gattmap.record("11:22:33:44:55:66", None, {"ef01": 2}, source="t") == "new"
+    gattmap.configure(p)
+    assert gattmap.expected(ADDR, None) is None
+    assert gattmap._MAPS[gattmap._norm(ADDR)]["hash_unread"] is True
+    assert gattmap.expected("11:22:33:44:55:66", None) == {"ef01": 2}
+    assert "hash_unread" not in gattmap._MAPS[gattmap._norm("11:22:33:44:55:66")]
+
+
+def test_expected_and_snapshot_a_stored_table_that_is_NOT_a_non_empty_dict_is_no_table():
+    """The loader refuses these on disk; a record in memory can still hold one. An empty dict and a
+    list of pairs under a MATCHING hash are no table: `expected` answers None, and the snapshot counts
+    0, not the list's length."""
+    gattmap._MAPS[gattmap._norm(ADDR)] = {"db_hash": "4b", "chars": {}, "source": "t"}
+    assert gattmap.expected(ADDR, "4b") is None
+    gattmap._MAPS[gattmap._norm(ADDR)] = {"db_hash": "4b", "chars": [["abcd", 1]], "source": "t"}
+    assert gattmap.expected(ADDR, "4b") is None
+    assert gattmap.snapshot()[gattmap._norm(ADDR)]["chars"] == 0

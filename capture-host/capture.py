@@ -17612,7 +17612,7 @@ def _gatt_missing(client, uuids) -> tuple | None:
 GATT_DB_HASH_UUID = "00002b2a-0000-1000-8000-00805f9b34fb"
 
 
-async def _gatt_record_table(client, addr) -> str:
+async def _gatt_record_table(client, addr, *, need=()) -> str:
     """RECORD-ONLY. Persist the attribute table bleak currently holds for `addr`, keyed on the
     peripheral's Database Hash. Returns "" when nothing was recorded, else a short phrase.
 
@@ -17629,13 +17629,22 @@ async def _gatt_record_table(client, addr) -> str:
     against nothing else. That is not a failure; it is a device this oracle cannot key.
 
     Best-effort by construction, like `_settle_gatt_chars` beside it: every failure path returns a
-    string and none raises, because this runs inside the leak guard with the link already open."""
+    string and none raises, because this runs inside the leak guard with the link already open.
+
+    `need` NAMES WHAT A WHOLE TREE HOLDS (Shrike 848 S1, 2026-12-17). A snapshot taken while BlueZ still
+    publishes is partial, and the map stores any table that is not empty, so a partial one became the
+    unit's complete table. The settle step can end with the needed characteristics still absent. A
+    table without one of them is a walk that did not finish: it is logged and not recorded."""
     try:
         table = {c.uuid.lower(): c.handle for svc in client.services for c in svc.characteristics}
     except Exception:  # noqa: BLE001 - unreadable snapshot is not an empty one (∅)
         return "snapshot unreadable"
     if not table:
         return ""  # an empty table is the claim gattmap refuses; do not offer it one
+    absent = [u.lower() for u in need if u.lower() not in table]
+    if absent:
+        log.info("%s: GATT table NOT recorded — a partial walk, %s absent", addr, ",".join(absent))
+        return ""
     db_hash = None
     unread = False
     if GATT_DB_HASH_UUID in table:
@@ -18004,7 +18013,7 @@ async def _cpap_ble_connect(
                 settle,
             )
         # RECORD-ONLY (GATT-HANDLE-MAP-2026-09-17). Nothing consumes this yet — see the docstring.
-        recorded = await _gatt_record_table(client, ble_addr)
+        recorded = await _gatt_record_table(client, ble_addr, need=(_L.GATT_RX, _L.GATT_TX))
         if recorded:
             log.info("CPAP %s: GATT table recorded — %s", ble_addr, recorded)
         if pairing_reads:

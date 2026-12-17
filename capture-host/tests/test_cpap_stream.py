@@ -2516,7 +2516,7 @@ def test_a_connect_that_records_NO_gatt_table_logs_nothing_about_it(monkeypatch,
     _FakeBleak.instances.clear()
     monkeypatch.setattr(bleak, "BleakClient", _FakeBleak)
 
-    async def _nothing(_client, _addr):
+    async def _nothing(_client, _addr, **_kw):
         return ""
 
     monkeypatch.setattr(capture, "_gatt_record_table", _nothing)
@@ -3449,3 +3449,27 @@ def test_A_HEALTHY_CONNECT_AND_WRITE_ARE_UNCHANGED_UNDER_THE_REAL_BOUND(monkeypa
         assert b"".join(client.written) == b"y" * 250 and len(client.written) == 3
 
     _run(go())
+
+
+def test_the_CPAP_connect_records_only_a_tree_that_holds_RX_and_TX(monkeypatch):
+    """Shrike 848 S1. The CPAP path names the two characteristics a whole AS11 tree holds, so a snapshot
+    taken mid-publish is not stored as the unit's table."""
+    import capture
+    import bleak
+
+    _FakeBleak.instances.clear()
+    monkeypatch.setattr(bleak, "BleakClient", _FakeBleak)
+    seen = {}
+
+    async def _spy(_client, _addr, **kw):
+        seen.update(kw)
+        return ""
+
+    monkeypatch.setattr(capture, "_gatt_record_table", _spy)
+
+    async def go():
+        _w, _r, disconnect = await capture._cpap_ble_connect("AA:BB:CC:DD:E0:29", "hci2")
+        await disconnect()
+
+    _run(go())
+    assert seen == {"need": (_GATT_RX_UUID, _GATT_TX_UUID)}, seen
