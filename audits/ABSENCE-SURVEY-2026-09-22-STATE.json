@@ -27,8 +27,8 @@
   "findings": 290,
   "rows": 292,
   "halves": 2,
-  "open": 6,
-  "fixed": 273,
+  "open": 5,
+  "fixed": 274,
   "accepted-with-reason": 13
  },
  "consumerCensus": {
@@ -1570,7 +1570,8 @@
    "severity": "medium",
    "occurrence": 0,
    "surveyLine": 341,
-   "state": "open"
+   "state": "fixed",
+   "note": "A scored block with no readable duration took 30 s, so a file that wrote none published a sleep time of 30 s a block and an AHI over it. One sleep block of unknown length now refuses the sleep time, the AHI and the REM share, with the reason `stage-duration-absent`. Plant: tests/dex-tests.js group 'NSRR PSG ingest adapter — known-answer (TEST-COVERAGE-FOLLOWUPS §2)'"
   },
   {
    "key": "f2d25afd7e0f",
