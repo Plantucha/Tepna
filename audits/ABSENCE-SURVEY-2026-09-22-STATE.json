@@ -27,8 +27,8 @@
   "findings": 290,
   "rows": 292,
   "halves": 2,
-  "open": 76,
-  "fixed": 207,
+  "open": 58,
+  "fixed": 225,
   "accepted-with-reason": 9
  },
  "consumerCensus": {
@@ -251,7 +251,8 @@
    "severity": "high",
    "occurrence": 0,
    "surveyLine": 1010,
-   "state": "open"
+   "state": "fixed",
+   "note": "BOOKKEEPING. Already fixed on main and hand-read 2026-12-17 by Magpie against origin/main 006c522dc. The elevation caption has three states. A null elevation reads `not set`, and a measured 0 m reads as measured. `popDefaults` keeps the null. Read by content, never by a snippet match."
   },
   {
    "key": "4c61aaf812a5",
@@ -360,7 +361,8 @@
    "severity": "high",
    "occurrence": 0,
    "surveyLine": 1069,
-   "state": "open"
+   "state": "fixed",
+   "note": "BOOKKEEPING. Already fixed on main and hand-read 2026-12-17 by Magpie against origin/main 006c522dc. The QTc trend skips a point with no finite `tMin` or `qtc`, so no point lands at the ECG start. Read by content, never by a snippet match."
   },
   {
    "key": "0880f1511cb5",
@@ -369,7 +371,8 @@
    "severity": "high",
    "occurrence": 0,
    "surveyLine": 1120,
-   "state": "open"
+   "state": "fixed",
+   "note": "BOOKKEEPING. Already fixed on main and hand-read 2026-12-17 by Magpie against origin/main 006c522dc. `mageR` is null when MAGE is null. `glyVar` drops that term and renormalises the other weights over 0.65. Read by content, never by a snippet match."
   },
   {
    "key": "9a0c594cd20a",
@@ -378,7 +381,8 @@
    "severity": "high",
    "occurrence": 0,
    "surveyLine": 447,
-   "state": "open"
+   "state": "fixed",
+   "note": "BOOKKEEPING. Already fixed on main and hand-read 2026-12-17 by Magpie against origin/main 006c522dc. `cadence` is null with the reason `cadence-unmeasurable`. The 5 min grid step is published apart as `cadenceAssumed`. The Integrator reads the null and derives the cadence from the cells. Read by content, never by a snippet match."
   },
   {
    "key": "1f11f5d6e0b8",
@@ -387,7 +391,8 @@
    "severity": "high",
    "occurrence": 0,
    "surveyLine": 920,
-   "state": "open"
+   "state": "fixed",
+   "note": "BOOKKEEPING. Already fixed on main and hand-read 2026-12-17 by Magpie against origin/main 006c522dc. `gvp` tests both endpoints with `_ana`, and it publishes the pair count. A null result reads as an em dash in all three GlucoDex views. Read by content, never by a snippet match."
   },
   {
    "key": "301c649a0a1b",
@@ -496,7 +501,8 @@
    "severity": "high",
    "occurrence": 0,
    "surveyLine": 1274,
-   "state": "open"
+   "state": "fixed",
+   "note": "BOOKKEEPING. Already fixed on main and hand-read 2026-12-17 by Magpie against origin/main 006c522dc. An undetermined unit stays null. Position, actigraphy and effort refuse with `unit-unknown`, and the signal quality reads a null confidence with the same flag. Read by content, never by a snippet match."
   },
   {
    "key": "7bddf41daaa2",
@@ -555,7 +561,8 @@
    "severity": "high",
    "occurrence": 0,
    "surveyLine": 4194,
-   "state": "open"
+   "state": "fixed",
+   "note": "BOOKKEEPING. Already fixed on main and hand-read 2026-12-17 by Magpie against origin/main 006c522dc. An unobserved recovery is null, and so is its slope. `meanRecovery` averages the observed recoveries only, with `recoveredCount` beside it. The CSV cell is empty, and `oxyDesatConf` only withholds a bonus. Read by content, never by a snippet match."
   },
   {
    "key": "42fbbdb4180c",
@@ -1100,7 +1107,8 @@
    "severity": "medium",
    "occurrence": 0,
    "surveyLine": 1177,
-   "state": "open"
+   "state": "fixed",
+   "note": "BOOKKEEPING. Already fixed on main and hand-read 2026-12-17 by Magpie against origin/main 006c522dc. The elements sort absence-last on a lifted stamp. The date span and the recent night come from the dated elements only. Read by content, never by a snippet match."
   },
   {
    "key": "1dd5a23ccfe1",
@@ -1118,7 +1126,8 @@
    "severity": "medium",
    "occurrence": 0,
    "surveyLine": 56,
-   "state": "open"
+   "state": "fixed",
+   "note": "BOOKKEEPING. Already fixed on main and hand-read 2026-12-17 by Magpie against origin/main 006c522dc. `_stampMk` checks each component, and a rolled date or an out-of-range time answers null. Read by content, never by a snippet match."
   },
   {
    "key": "ac1b06715c89",
@@ -1276,7 +1285,8 @@
    "severity": "medium",
    "occurrence": 0,
    "surveyLine": 563,
-   "state": "open"
+   "state": "fixed",
+   "note": "BOOKKEEPING. Already fixed on main and hand-read 2026-12-17 by Magpie against origin/main 006c522dc. The spread is null when fewer than two sessions hold a median. Read by content, never by a snippet match."
   },
   {
    "key": "81a4d750b695",
@@ -1285,7 +1295,8 @@
    "severity": "medium",
    "occurrence": 0,
    "surveyLine": 565,
-   "state": "open"
+   "state": "fixed",
+   "note": "BOOKKEEPING. Already fixed on main and hand-read 2026-12-17 by Magpie against origin/main 006c522dc. The largest drift reads the fitted sessions only, and it is null when none fit. Read by content, never by a snippet match."
   },
   {
    "key": "4ebfb5764772",
@@ -1303,7 +1314,8 @@
    "severity": "medium",
    "occurrence": 0,
    "surveyLine": 1250,
-   "state": "open"
+   "state": "fixed",
+   "note": "BOOKKEEPING. Already fixed on main and hand-read 2026-12-17 by Magpie against origin/main 006c522dc. The caller passes the null risk, and `fusionScatter` draws no point that has an absent coordinate. With no point left it shows a refusal. Read by content, never by a snippet match."
   },
   {
    "key": "511659bb4127",
@@ -1312,7 +1324,8 @@
    "severity": "medium",
    "occurrence": 0,
    "surveyLine": 884,
-   "state": "open"
+   "state": "fixed",
+   "note": "BOOKKEEPING. Already fixed on main and hand-read 2026-12-17 by Magpie against origin/main 006c522dc. `mage` answers null when no excursion passed 1 SD. The SD substitute is gone. Read by content, never by a snippet match."
   },
   {
    "key": "6f01f27a3009",
@@ -1321,7 +1334,8 @@
    "severity": "medium",
    "occurrence": 0,
    "surveyLine": 1234,
-   "state": "open"
+   "state": "fixed",
+   "note": "BOOKKEEPING. Already fixed on main and hand-read 2026-12-17 by Magpie against origin/main 006c522dc. A cell that `_ana` refuses ends the look-ahead window, so a bridged cell cannot supply the peak. Read by content, never by a snippet match."
   },
   {
    "key": "ec82e1a3a9c5",
@@ -1496,7 +1510,8 @@
    "severity": "medium",
    "occurrence": 0,
    "surveyLine": 475,
-   "state": "open"
+   "state": "fixed",
+   "note": "BOOKKEEPING. Already fixed on main and hand-read 2026-12-17 by Magpie against origin/main 006c522dc. Each position fraction is null when no epoch held a sample. Read by content, never by a snippet match."
   },
   {
    "key": "679c2be81f2d",
@@ -1514,7 +1529,8 @@
    "severity": "medium",
    "occurrence": 0,
    "surveyLine": 1123,
-   "state": "open"
+   "state": "fixed",
+   "note": "BOOKKEEPING. Already fixed on main and hand-read 2026-12-17 by Magpie against origin/main 006c522dc. An unstamped chest sample is NaN on the time axis. Both pointers skip it, and `unstampedSamples` counts it. Read by content, never by a snippet match."
   },
   {
    "key": "46186e9df32f",
@@ -2492,7 +2508,8 @@
    "severity": "low",
    "occurrence": 0,
    "surveyLine": 58,
-   "state": "open"
+   "state": "fixed",
+   "note": "BOOKKEEPING. Already fixed on main and hand-read 2026-12-17 by Magpie against origin/main 006c522dc. An unanswered diabetes status is null in both the shared-record path and the DOM path. Read by content, never by a snippet match."
   },
   {
    "key": "443ffc34f59d",
@@ -2501,7 +2518,8 @@
    "severity": "low",
    "occurrence": 0,
    "surveyLine": 59,
-   "state": "open"
+   "state": "fixed",
+   "note": "BOOKKEEPING. Already fixed on main and hand-read 2026-12-17 by Magpie against origin/main 006c522dc. An unanswered therapy is null in both the shared-record path and the DOM path. Read by content, never by a snippet match."
   },
   {
    "key": "7dbcc897fd31",
