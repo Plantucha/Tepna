@@ -221,7 +221,10 @@ export function scoreNight(realms, ecgText, ppgText, opts) {
       if (ppgRuns) ppgValidity = 'sidecar withheld — the text was cut to the overlap, so its sample indices no longer address it';
       ecgRuns = null;
       ppgRuns = null;
-    } else return { ecg: { index: null, reason: 'overlap < 2 h' }, ppg: { index: null, reason: 'overlap < 2 h' }, overlap };
+    } else {
+      const reason = overlap ? 'overlap < 2 h' : 'a host window did not parse, so the overlap is unread';
+      return { ecg: { index: null, reason }, ppg: { index: null, reason }, overlap };
+    }
   }
   if (opts.ppgKeepHz) {
     ppgText = decimatePpgText(ppgText, opts.ppgKeepHz);
@@ -256,12 +259,17 @@ export function scoreNight(realms, ecgText, ppgText, opts) {
       nBeats: r.nBeats != null ? r.nBeats : null,
       reason: r.cvhrReason || null,
       validity: ppgValidity,
-      ...(opts.ppgKeepHz ? { keepHz: opts.ppgKeepHz, rows: ppgText.split('\n').length - 2 } : {})
+      ...(opts.ppgKeepHz ? { keepHz: opts.ppgKeepHz, rows: ppgText.split('\n').filter((l) => l.trim()).length - 1 } : {})
     };
   } catch (e) {
     ppg = { index: null, reason: 'threw: ' + String(e && e.message).slice(0, 80) };
   }
   return overlap ? { ecg, ppg, overlap } : { ecg, ppg };
+}
+
+/** Nights that gave an index on either node at any value. A sweep with none measured nothing. */
+export function measuredNights(rows) {
+  return rows.filter((r) => Object.values(r.byValue || {}).some((s) => s && ((s.ecg && s.ecg.index != null) || (s.ppg && s.ppg.index != null)))).length;
 }
 
 /* The report over the checkpoint's rows, pure — the pre-stated three sections, no bands. */
@@ -318,6 +326,8 @@ export function report(rows, values, shipped) {
         nights: idx.filter((x) => x != null).length,
         refused: cur.filter((x) => x && x.index == null).length,
         medianIndex: med(idx),
+        /* The three figures below divide by THIS count, not by `nights`: a night needs both cuts. */
+        pairedNights: both.length,
         movedAbs1: both.length ? both.filter(([x, y]) => Math.abs(x - y) >= 1).length / both.length : null,
         movedRel10: both.length ? both.filter(([x, y]) => (y === 0 ? x !== 0 : Math.abs(x - y) / Math.abs(y) >= 0.1)).length / both.length : null,
         medianDeltaVsShipped: med(both.map(([x, y]) => x - y))
@@ -362,6 +372,21 @@ function selftest() {
     console.log((c ? '  ok   ' : '  FAIL ') + n + (!c && d != null ? '  — ' + d : ''));
     if (!c) fail++;
   };
+  {
+    const at = (e, p) => ({ ecg: { index: e }, ppg: { index: p } });
+    /* Three nights at 5 s, two at the shipped cut: only those two can move. */
+    const rows = [
+      { night: 'a', byValue: { 5: at(2, null), 10: at(1, null) } },
+      { night: 'b', byValue: { 5: at(1, null), 10: at(1, null) } },
+      { night: 'c', byValue: { 5: at(1, null), 10: at(null, null) } },
+      { night: 'd', byValue: { 5: at(null, null), 10: at(null, null) } }
+    ];
+    const s = report(rows, [5, 10], 10).perValue['5'].ecg;
+    ok('report: the moved share carries its own denominator, 2 pairs of 3 nights', s.nights === 3 && s.pairedNights === 2 && s.movedRel10 === 0.5, JSON.stringify(s));
+    ok('measuredNights: a night with no index at any value is not measured', measuredNights(rows) === 3, String(measuredNights(rows)));
+    ok('measuredNights: a sweep of refused nights measured none', measuredNights([rows[3]]) === 0);
+    ok('--limit: a word is refused, not read as the whole list', main(['--nights', 'no-such-list', '--limit', 'abc']) === 2);
+  }
   ok('patchConstant: substitutes the one declaration', /const GAP_S = 7\.5;/.test(patchConstant('  const GAP_S = 10; // x\n', ECG_DECL, 7.5, 'GAP_S')));
   let threw = null;
   try {
@@ -509,7 +534,11 @@ function main(argv) {
   if (!values.includes(SHIPPED)) values.push(SHIPPED);
   values.sort((a, b) => a - b);
   const out = arg('--out', join(ROOT, '.cache', 'gap-s-sweep.json'));
-  const limit = Number(arg('--limit', '0'));
+  const limit = argv.includes('--limit') ? Number(argv[argv.indexOf('--limit') + 1]) : null;
+  if (limit !== null && !(Number.isInteger(limit) && limit >= 1)) {
+    console.error(`--limit takes a whole number of at least 1; it got ${JSON.stringify(argv[argv.indexOf('--limit') + 1] ?? null)}`);
+    return 2;
+  }
   const ppgKeepHz = Number(arg('--ppg-keep-hz', '0')) || 0;
   const ppgOnly = argv.includes('--ppg-only');
   const restrictOverlap = argv.includes('--restrict-overlap');
@@ -524,7 +553,7 @@ function main(argv) {
       const [night, ecg, ppg] = parts.map((x) => x.trim());
       return { night, ecg, ppg };
     })
-    .slice(0, limit > 0 ? limit : undefined);
+    .slice(0, limit ?? undefined);
   if (!nights.length) {
     console.error(`no night in ${list} — nothing was swept and no result file was written`);
     return exitFor('NOT_RUN', { couldNotLook: true });
@@ -558,6 +587,9 @@ function main(argv) {
   const validity = validityLine(VALIDITY);
   if (validity) console.error('  ' + validity);
   console.error('  results   ' + out);
+  const m = measuredNights(rows);
+  console.error(`  measured  ${m} of ${rows.length} night(s) gave an index on a node at one value or more`);
+  if (!m) return exitFor('NOT_RUN', { couldNotLook: true });
   return 0;
 }
 

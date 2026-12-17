@@ -158,7 +158,7 @@ export function ksTest(a, b) {
    reference population. Both are a fabricated answer to "how do I reweight something I do not have". */
 export function postStratWeights(synBands, realBands) {
   const count = (arr) => {
-    const m = {};
+    const m = Object.fromEntries(SEVERITY_BANDS.map((b) => [b, 0])); // a counted zero, not a default
     for (const b of arr) if (b) m[b] = (m[b] || 0) + 1;
     return m;
   };
@@ -168,9 +168,10 @@ export function postStratWeights(synBands, realBands) {
     nr = realBands.filter(Boolean).length;
   const out = {};
   for (const b of SEVERITY_BANDS) {
-    const ps = ns ? (cs[b] || 0) / ns : 0;
-    const pr = nr ? (cr[b] || 0) / nr : 0;
-    out[b] = { synShare: +ps.toFixed(5), realShare: +pr.toFixed(5), weight: ps > 0 ? +(pr / ps).toFixed(4) : null };
+    /* A share of no labelled record is absent, not 0 — and so is any weight built on it. */
+    const ps = ns ? cs[b] / ns : null;
+    const pr = nr ? cr[b] / nr : null;
+    out[b] = { synShare: ps == null ? null : +ps.toFixed(5), realShare: pr == null ? null : +pr.toFixed(5), weight: ps > 0 && pr != null ? +(pr / ps).toFixed(4) : null };
   }
   return out;
 }
@@ -180,9 +181,13 @@ export function postStratWeights(synBands, realBands) {
    survives every definitional argument: a value above the generator's ceiling is not under-sampled,
    it is unreachable. */
 export function unreachableShare(synValues, realValues) {
-  const hi = Math.max(...synValues.filter(Number.isFinite));
-  const lo = Math.min(...synValues.filter(Number.isFinite));
+  const syn = synValues.filter(Number.isFinite);
   const real = realValues.filter(Number.isFinite);
+  /* With no value on one side there is no ceiling to lie above. `Math.max()` of nothing is -Infinity,
+     which put every real record above it and decided a FAIL. */
+  if (!syn.length || !real.length) return null;
+  const hi = Math.max(...syn);
+  const lo = Math.min(...syn);
   const above = real.filter((v) => v > hi).length;
   const below = real.filter((v) => v < lo).length;
   return { synMin: +lo.toFixed(2), synMax: +hi.toFixed(2), realMax: +Math.max(...real).toFixed(2), above, below, pctAbove: +((100 * above) / real.length).toFixed(2) };
@@ -208,7 +213,10 @@ export function verdictObject(fit, meta) {
           ksCrit: fit.ks ? fit.ks.crit : null,
           ksDifferent: fit.ks ? fit.ks.different : null,
           weights: w,
-          nSyn: fit.nSyn
+          nSyn: fit.nSyn,
+          /* The shares in `weights` divide by the LABELLED records, which can be fewer than nSyn. */
+          nSynLabelled: fit.nSynLabelled ?? null,
+          nRealLabelled: fit.nRealLabelled ?? null
         }
       : null;
   let status;
@@ -219,6 +227,9 @@ export function verdictObject(fit, meta) {
   } else if (fit.nReal < BANDS.minReal) {
     status = 'UNDERPOWERED';
     reason = fit.nReal + ' scored real record(s) < the pre-stated minimum of ' + BANDS.minReal;
+  } else if (!un) {
+    status = 'UNKNOWN';
+    reason = 'the synthetic side or the real side holds no finite AHI, so there is no ceiling to compare against';
   } else if (un.pctAbove > BANDS.unreachablePct) {
     status = 'FAIL';
     reason = un.above + ' real record(s) (' + un.pctAbove + ' %) lie above the generator ceiling of AHI ' + un.synMax + ' (real max ' + un.realMax + ') — unreachable, not under-sampled';
@@ -248,15 +259,16 @@ export function fitCohort(cg, N, real) {
   for (let i = 0; i < N; i++) syn.push(cg.sampleProfile(i));
   const sAhi = syn.map((p) => p.baseAHI);
   const rAhi = real.map((r) => r.scoredAHI);
+  const synBands = syn.map((p) => p.osaSeverity);
+  const realBands = rAhi.map(ahiBand);
   return {
     syn,
     sAhi,
     rAhi,
     ks: ksTest(sAhi, rAhi),
-    weights: postStratWeights(
-      syn.map((p) => p.osaSeverity),
-      rAhi.map(ahiBand)
-    ),
+    weights: postStratWeights(synBands, realBands),
+    nSynLabelled: synBands.filter(Boolean).length,
+    nRealLabelled: realBands.filter(Boolean).length,
     unreachable: unreachableShare(sAhi, rAhi)
   };
 }
@@ -268,7 +280,7 @@ export function verdictSample(root) {
   const real = Array.from({ length: 400 }, (_, i) => ({ scoredAHI: cg.sampleProfile(1000000 + i).baseAHI }));
   const f = fitCohort(cg, 2000, real);
   return verdictObject(
-    { nParsed: 400, nReal: 400, nSyn: 2000, ks: f.ks, weights: f.weights, unreachable: f.unreachable },
+    { nParsed: 400, nReal: 400, nSyn: 2000, nSynLabelled: f.nSynLabelled, nRealLabelled: f.nRealLabelled, ks: f.ks, weights: f.weights, unreachable: f.unreachable },
     { commit: null, commitReason: '--verdict-sample: synthetic reference, no code identity claimed', at: '2026-09-22T00:00:00Z' }
   );
 }
@@ -446,6 +458,28 @@ function selftest() {
     A('verdict: …a null status is impossible (the sample landed on a real enum value)', ['PASS', 'SHORTFALL', 'FAIL'].includes(smp.status), smp.status);
   }
 
+  /* Report 498 · an absent side decides nothing, and the labelled count is published. */
+  {
+    A('unreachable: an empty synthetic side has no ceiling, so the answer is null', unreachableShare([], [10, 50]) === null && unreachableShare([1, 2], []) === null);
+    const half = fitCohort(
+      { sampleProfile: (i) => ({ baseAHI: i % 60, osaSeverity: i % 2 ? 'mild' : null }) },
+      400,
+      Array.from({ length: 200 }, (_, i) => ({ scoredAHI: i % 40 }))
+    );
+    A('fit: a profile with no severity leaves the labelled count, 200 of 400', half.nSynLabelled === 200 && half.nRealLabelled === 200, half.nSynLabelled + ' ' + half.nRealLabelled);
+    const base = { nParsed: 200, nReal: 200, nSyn: 400, ks: half.ks, weights: half.weights, unreachable: half.unreachable, nSynLabelled: half.nSynLabelled, nRealLabelled: half.nRealLabelled };
+    const v = verdictObject(base, { commit: 'abc1234' });
+    A('verdict: both labelled counts ride beside nSyn', v.result.nSyn === 400 && v.result.nSynLabelled === 200 && v.result.nRealLabelled === 200, JSON.stringify(v.result));
+    const u = verdictObject({ ...base, unreachable: null }, { commit: 'abc1234' });
+    A('verdict: no ceiling reads UNKNOWN, never FAIL or PASS', u.status === 'UNKNOWN' && u.result.synMaxAhi === null, u.status);
+    const none = postStratWeights([], ['mild']);
+    A('weights: a share of no labelled record is null, not 0', none.mild.synShare === null && none.mild.weight === null && none.mild.realShare === 1, JSON.stringify(none.mild));
+    for (const bad of ['abc', '0', '2.5']) {
+      const r = spawnSync(process.execPath, [fileURLToPath(import.meta.url), '--real', 'no-such-file.json', '--n', bad], { encoding: 'utf8' });
+      A('--n ' + bad + ' is refused by name at exit 2', r.status === 2 && /--n takes a whole number/.test(r.stderr), r.status + ' ' + r.stderr.slice(0, 120));
+    }
+  }
+
   /* The exit is the verdict. Both output modes returned 0 over a FAIL. Shrike 2385. */
   {
     const D = mkdtempSync(join(tmpdir(), 'cohort-fit-exit-'));
@@ -478,10 +512,15 @@ function main(argv) {
     return i >= 0 && argv[i + 1] ? argv[i + 1] : d;
   };
   const realPath = arg('--real', null);
-  const N = Number(arg('--n', '50000'));
+  const nAt = argv.indexOf('--n');
+  const N = nAt < 0 ? 50000 : Number(argv[nAt + 1]);
   if (!realPath) {
     console.error('usage: node tools/cohort-fit.mjs --real <scored.json> [--n 50000]');
     console.error('  <scored.json> is a nsrr-score-pool / nsrr-oxydex-odi result carrying scoredAHI per record');
+    return 2;
+  }
+  if (!Number.isInteger(N) || N < 1) {
+    console.error('--n takes a whole number of at least 1; it got ' + JSON.stringify(argv[nAt + 1] ?? null));
     return 2;
   }
   const cg = loadCohortGen(ROOT);
@@ -491,7 +530,16 @@ function main(argv) {
   const AS_JSON = argv.includes('--json');
   const verdictFor = (f) =>
     verdictObject(
-      { nParsed: records.length, nReal: real.length, nSyn: N, ks: f ? f.ks : null, weights: f ? f.weights : null, unreachable: f ? f.unreachable : null },
+      {
+        nParsed: records.length,
+        nReal: real.length,
+        nSyn: N,
+        nSynLabelled: f ? f.nSynLabelled : null,
+        nRealLabelled: f ? f.nRealLabelled : null,
+        ks: f ? f.ks : null,
+        weights: f ? f.weights : null,
+        unreachable: f ? f.unreachable : null
+      },
       { real: realPath, commit: headCommit() }
     );
   if (!real.length) {
@@ -520,6 +568,10 @@ function main(argv) {
     return exitFor(verdict.status);
   }
 
+  if (!ks || !un) {
+    printVerdict(verdict, { prefix: '' });
+    return exitFor(verdict.status);
+  }
   const row = (label, v) => '    ' + label.padEnd(12) + [0.05, 0.25, 0.5, 0.75, 0.95].map((f) => quantile(v, f).toFixed(1).padStart(7)).join('');
   console.log('▸ cohort-fit — synthetic (n=' + N + ') vs real (n=' + real.length + ')\n');
   console.log('  AHI (events/h)      p5    p25    MED    p75    p95');
@@ -527,17 +579,9 @@ function main(argv) {
   console.log(row('REAL', rAhi));
   console.log('    KS D=' + ks.D + '  crit(0.05)=' + ks.crit + '  → ' + (ks.different ? 'DIFFERENT distributions' : 'compatible'));
   console.log('');
-  console.log('  SEVERITY MIX     synthetic      real     weight');
-  for (const b of SEVERITY_BANDS)
-    console.log(
-      '    ' +
-        b.padEnd(8) +
-        (100 * w[b].synShare).toFixed(1).padStart(8) +
-        '%' +
-        (100 * w[b].realShare).toFixed(1).padStart(9) +
-        '%' +
-        (w[b].weight != null ? ('×' + w[b].weight).padStart(11) : '  (unrepresented)')
-    );
+  console.log('  SEVERITY MIX     synthetic      real     weight   (shares of ' + fit.nSynLabelled + ' and ' + fit.nRealLabelled + ' labelled records)');
+  const pct = (x, n) => (x == null ? '—' : (100 * x).toFixed(1) + '%').padStart(n);
+  for (const b of SEVERITY_BANDS) console.log('    ' + b.padEnd(8) + pct(w[b].synShare, 9) + pct(w[b].realShare, 10) + (w[b].weight != null ? ('×' + w[b].weight).padStart(11) : '  (unrepresented)'));
   console.log('');
   console.log('  REPRESENTABLE RANGE');
   console.log('    generator emits AHI ' + un.synMin + ' … ' + un.synMax + ';  real max ' + un.realMax);

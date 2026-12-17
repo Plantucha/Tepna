@@ -62,14 +62,15 @@
 // child it spawns asks `git rev-parse` for a commit stamp at the tool root, and that stamp names the code
 // which produced the verdict, so it is right in the checkout of the tool itself. The judge-root wrapper is
 // not owed here, and `tools/write-root-adoption.json` carries the row under `arms.judge.exempt`.
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { isCliEntry } from './argv-guard.mjs';
+import { isCliEntry, refuseUnknownArgvOrExit } from './argv-guard.mjs';
 import { NIGHT_RE, populationVerdict, ruleLine, snapshotNights } from './corpus-scope-core.mjs';
 import { readRunsSidecar, validityLine } from './trio-fold-validity.mjs';
+import { exitFor } from './verdict-exit.mjs';
 
 /* ── THE VALIDITY SIDECAR RIDES WITH THE STREAM ─────────────────────────────────────────────
    Row 2026-11-02-no-caller-hands-the-shared-pat-foot-extractor-its-sidecar: the foot extractor has
@@ -227,9 +228,11 @@ export function ratioOf(rows) {
   const mS = median(S);
   const mD = median(D);
   /* Modes are 10-ms bins, so two segments can tie EXACTLY. medD = 0 with medS = 0 is a night where
-     nothing moved at all — no information either way — and reads 1; medD = 0 with medS > 0 is the
+     nothing moved at all — no information either way — so its ratio is null and it is tied (it read 1
+     until 2026-12-17, and 1 is BAND_TIME_RATIO, so such a night counted toward FAIL); medD = 0 with medS > 0 is the
      time-leaning extreme (posture changes agree perfectly, returns do not) and reads Infinity. */
-  const ratio = mD > 0 ? mS / mD : mS > 0 ? Number.POSITIVE_INFINITY : 1;
+  if (mD === 0 && mS === 0) return { ratio: null, tied: true, nS: S.length, nD: D.length, medS: 0, medD: 0 };
+  const ratio = mD > 0 ? mS / mD : Number.POSITIVE_INFINITY;
   return { ratio, nS: S.length, nD: D.length, medS: mS, medD: mD };
 }
 
@@ -266,7 +269,7 @@ export function permutationP(rows, observed, perms = PERMS, seed = 7) {
 
 /* ── the verdict ──────────────────────────────────────────────────────────────────────────────────
    population = NIGHTS: checked (a ratio) + excluded (every named skip) = eligible (night dirs seen). */
-export function runVerdict(nightRows, excludedBy, eligible, { commit = null, evidence = [] } = {}) {
+export function runVerdict(nightRows, excludedBy, eligible, { commit = null, evidence = [], perms = PERMS } = {}) {
   const V = createRequire(import.meta.url)(join(ROOT, 'verdict.js'));
   const checked = nightRows.length;
   const excluded = Object.values(excludedBy).reduce((a, b) => a + b, 0);
@@ -301,7 +304,9 @@ export function runVerdict(nightRows, excludedBy, eligible, { commit = null, evi
        reading (which hypothesis the ratio leans to) is worth having on every status, so it lives in
        `result.reading`; `reason` carries it only when the status is not PASS. */
     result:
-      status === 'NOT_RUN' ? null : { reading: reason, medianRatio: medR, shareBelow1, nights: nightRows, excludedBy, bands: { phys: [BAND_PHYS_RATIO, BAND_PHYS_SHARE], time: BAND_TIME_RATIO } },
+      status === 'NOT_RUN'
+        ? null
+        : { reading: reason, medianRatio: medR, shareBelow1, perms, nights: nightRows, excludedBy, bands: { phys: [BAND_PHYS_RATIO, BAND_PHYS_SHARE], time: BAND_TIME_RATIO } },
     reason: status === 'PASS' ? null : reason,
     evidence,
     producedBy: commit
@@ -364,7 +369,12 @@ export async function scoreNight(acc, rTimes, fTimes, { epochS = EPOCH_S, perms 
   const { rows, skipped } = segmentModes(segs, rTimes, fTimes, F);
   const R = ratioOf(rows);
   if (R.ratio == null)
-    return { skip: rows.length < 2 ? 'fewer-than-2-scorable-segments' : R.nS === 0 ? 'no-same-posture-pair' : 'no-adjacent-different-posture-pair', segs: segs.length, rows, skipped };
+    return {
+      skip: R.tied ? 'no-mode-difference' : rows.length < 2 ? 'fewer-than-2-scorable-segments' : R.nS === 0 ? 'no-same-posture-pair' : 'no-adjacent-different-posture-pair',
+      segs: segs.length,
+      rows,
+      skipped
+    };
   return { ratio: R.ratio, medS: R.medS, medD: R.medD, nS: R.nS, nD: R.nD, p: permutationP(rows, R.ratio, perms), segs: segs.length, rows, skipped };
 }
 
@@ -428,14 +438,34 @@ async function selftest() {
   const C = synthNight('constant', { jitterMs: 45 });
   const sC = await scoreNight(C.acc, C.rTimes, C.fTimes, { fns, perms: 100 });
   ok(sC.ratio != null && sC.ratio > 0.3 && sC.ratio < 3, `CONSTANT lag + 45 ms jitter (a model neither plant assumes): ratio ${sC.ratio?.toFixed(3)} near 1, not in either band's tail`);
+  const tie = ratioOf([
+    { cls: 'a', mode: 300 },
+    { cls: 'b', mode: 300 },
+    { cls: 'a', mode: 300 }
+  ]);
+  ok(tie.ratio === null && tie.tied === true && tie.nS === 1 && tie.nD === 2, 'an all-tied night (medS = medD = 0) carries no ratio and says it is tied, so it cannot reach the FAIL band');
+  const flat = synthNight('constant', { jitterMs: 0 });
+  const sFlat = await scoreNight(flat.acc, flat.rTimes, flat.fTimes, { fns, perms: 20 });
+  ok(sFlat.skip === 'no-mode-difference' && sFlat.rows.length === 5, `a night whose mode never moves is skipped by name: ${sFlat.skip}`);
   ok(
     ratioOf([
       { cls: 'a', mode: 300 },
-      { cls: 'b', mode: 300 },
-      { cls: 'a', mode: 300 }
-    ]).ratio === 1,
-    'an all-tied night (medS = medD = 0) reads 1, not Infinity or NaN'
+      { cls: 'b', mode: 310 },
+      { cls: 'a', mode: 310 },
+      { cls: 'a', mode: 330 }
+    ]).ratio === 4,
+    'CONTROL · a night that moved keeps its ratio, 20 over 5'
   );
+  ok(runVerdict([{ night: 'a', ratio: 0.2 }], {}, 1, { perms: 50 }).result.perms === 50, 'the verdict carries the permutation draw count its p values rest on');
+  for (const bad of [
+    ['--epoch', '0'],
+    ['--epoch', 'abc'],
+    ['--perms', '0'],
+    ['--epcoh', '30']
+  ]) {
+    const r = spawnSync(process.execPath, [fileURLToPath(import.meta.url), '--dir', HERE, ...bad], { encoding: 'utf8', timeout: 20000 });
+    ok(r.status === 2 && r.stderr.length > 0, `${bad.join(' ')} is refused at exit 2, not walked: ${r.status} ${r.signal}`);
+  }
   /* short segments are counted, not silently absent */
   const short = segmentModes([{ cls: 'supine', start: 0, end: 1000 }], [1, 2, 3], [4, 5, 6], fns);
   ok(short.rows.length === 0 && short.skipped.short === 1, 'a segment under MIN_BEATS is SKIPPED BY NAME and counted');
@@ -466,18 +496,24 @@ async function selftest() {
 
 async function main() {
   const argv = process.argv.slice(2);
+  refuseUnknownArgvOrExit(argv, { valued: ['--dir', '--epoch', '--perms'], boolean: ['--json', '--selftest', '--verdict-sample'] }, { tool: 'pat-mode-posture' });
   if (argv.includes('--selftest')) return selftest();
   if (argv.includes('--verdict-sample')) {
     const s = await sampleRun();
     console.log(JSON.stringify(runVerdict(s.rows, s.excludedBy, s.eligible, { commit: gitCommitShort(), evidence: ['<sample>'] }), null, 2));
     return;
   }
-  const DIR = argv[argv.indexOf('--dir') + 1];
+  const DIR = argv.includes('--dir') ? argv[argv.indexOf('--dir') + 1] : null;
   const EPOCH = Number(argv.includes('--epoch') ? argv[argv.indexOf('--epoch') + 1] : EPOCH_S);
   const NPERM = Number(argv.includes('--perms') ? argv[argv.indexOf('--perms') + 1] : PERMS);
   const JSON_OUT = argv.includes('--json');
   if (!DIR || !existsSync(DIR)) {
     console.error('usage: node tools/pat-mode-posture.mjs --dir <captures root> [--json] [--epoch 30] [--perms 200] | --selftest | --verdict-sample');
+    process.exit(2);
+  }
+  /* --epoch 0 never advanced the epoch walk, and a word reached the same endless loop. */
+  if (!(EPOCH > 0 && Number.isFinite(EPOCH)) || !(Number.isInteger(NPERM) && NPERM >= 1)) {
+    console.error(`--epoch takes seconds above 0 and --perms a whole number of at least 1; they read ${EPOCH} and ${NPERM}`);
     process.exit(2);
   }
   const o = await import(join(HERE, 'pat-window-oracle.mjs'));
@@ -553,12 +589,27 @@ async function main() {
       continue;
     }
     const classes = s.rows.map((r) => r.cls[0]).join('');
-    nightRows.push({ night: n, ratio: s.ratio, p: s.p, nS: s.nS, nD: s.nD, medS: s.medS, medD: s.medD, segments: s.rows.length, classes, rows: JSON_OUT ? s.rows : undefined });
+    nightRows.push({
+      night: n,
+      ratio: s.ratio,
+      p: s.p,
+      nS: s.nS,
+      nD: s.nD,
+      medS: s.medS,
+      medD: s.medD,
+      segments: s.rows.length,
+      segmentsOffered: s.segs,
+      segmentsSkipped: s.skipped,
+      classes,
+      rows: JSON_OUT ? s.rows : undefined
+    });
     console.log(
       `${n}  ${String(s.segs).padStart(4)}  ${String(s.rows.length).padStart(6)}  ${String(s.nS).padStart(3)}  ${String(s.nD).padStart(3)}  ${s.medS.toFixed(0).padStart(7)}  ${s.medD.toFixed(0).padStart(7)}  ${s.ratio.toFixed(3).padStart(6)}  ${s.p == null ? '  n/a' : s.p.toFixed(2).padStart(5)}    ${classes}`
     );
   }
   console.log('\nSKIPPED:', JSON.stringify(excludedBy));
+  const segTotal = (k) => nightRows.reduce((a, r) => a + r.segmentsSkipped[k], 0);
+  console.log(`  segments of the scored nights: ${nightRows.reduce((a, r) => a + r.segmentsOffered, 0)} offered · ${segTotal('short')} too short · ${segTotal('no-mode')} with no mode`);
   /* THE POPULATION THIS RUN COVERED, beside the run verdict rather than inside it. The status labels
      MOVEMENT of the night population under the run, never coverage. */
   const population = populationVerdict(popBefore, snapshotNights(DIR, { re: NIGHT_RE }), {
@@ -573,9 +624,23 @@ async function main() {
   console.log('POPULATION ' + JSON.stringify(population));
   const validity = validityLine(VALIDITY);
   if (validity) console.log('  ' + validity);
-  const v = runVerdict(nightRows, excludedBy, nights.length, { commit: gitCommitShort(), evidence: [DIR] });
+  const v = runVerdict(nightRows, excludedBy, nights.length, { commit: gitCommitShort(), evidence: [DIR], perms: NPERM });
   console.log(`${v.status} — ${v.result ? v.result.reading : v.reason}`);
-  console.log('VERDICT ' + JSON.stringify(JSON_OUT ? v : { ...v, result: v.result && { ...v.result, nights: v.result.nights.map((r) => ({ night: r.night, ratio: r.ratio, p: r.p })) } }));
+  console.log(
+    'VERDICT ' +
+      JSON.stringify(
+        JSON_OUT
+          ? v
+          : {
+              ...v,
+              result: v.result && {
+                ...v.result,
+                nights: v.result.nights.map((r) => ({ night: r.night, ratio: r.ratio, p: r.p, segments: r.segments, segmentsOffered: r.segmentsOffered, segmentsSkipped: r.segmentsSkipped }))
+              }
+            }
+      )
+  );
+  process.exitCode = exitFor(v.status, { couldNotLook: true });
 }
 
 if (isCliEntry(import.meta.url)) await main();

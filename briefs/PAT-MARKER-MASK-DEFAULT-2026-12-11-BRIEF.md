@@ -258,3 +258,9 @@ mask moves each matched foot about two thirds of a millisecond.
 
 **What the flip does not touch.** `tools/pat-mask-census.mjs` names both legs, so it reads the same
 two legs as before. Any caller that studies the marker rows themselves asks for the raw leg by name.
+
+**Correction (2026-12-17, Osprey).** The sentence about the census was false from 2026-12-11 to
+2026-12-17. The tool named the held leg only, and its raw leg was a bare call. So the flip gave it two
+held legs, and it could not see a move. On one sample of 24 recordings it judged 0 of 5 past the bar.
+The corrected tool names both legs and judged 4 of 5 on the same sample. The census of 2026-12-01 ran
+before the flip, so its result stands.
