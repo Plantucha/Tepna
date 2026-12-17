@@ -330,8 +330,8 @@ async def spool_pull_cycle(
     root,
     epoch_start,
     spool_type="Summary",
-    device="AS11-01",
-    session="",
+    device=None,
+    session=None,
     max_rounds=64,
     max_spool_size=None,
     max_bytes=None,
@@ -353,6 +353,11 @@ async def spool_pull_cycle(
         later poll dies `BleakDeviceNotFoundError` forever).
       - `disconnect` is bound to None BEFORE the try, or a failed unpack raises `NameError` in the
         `finally` and buries the real error under it.
+
+    AN ABSENT IDENTITY IS NULL (board #9699, 2026-11-29). `device` and `session` go verbatim into every
+    ledger row. The defaults were `"AS11-01"` and `""`, and the daemon passed neither, so each row
+    named a unit id that no unit carries and a session that is no session. A caller that knows them
+    passes them; a caller that does not gets `null` in the row.
 
     Every collaborator is injected and defaulted lazily rather than at def-time, so importing this
     module costs no bleak/protocol import and a test binds a script with no radio anywhere."""

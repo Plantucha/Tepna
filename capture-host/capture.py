@@ -16443,6 +16443,8 @@ async def _cpap_spool_loop(
     harvest_hours=frozenset(),
     mono=None,
     get_therapy=None,
+    device_of=None,
+    new_session=None,
     marker_path=None,
     edf_run=None,
 ):
@@ -16474,6 +16476,14 @@ async def _cpap_spool_loop(
     sleep = sleep or asyncio.sleep
     now = now or (lambda: _dt.datetime.now())
     cycle = cycle or cpap_spool_caller.spool_pull_cycle
+    # THE ROW'S IDENTITY, read per pull (board #9699). The serial can appear after start, when a
+    # harvest writes `Identification.json`, so it is read each time. Each pull is one host run, so
+    # each pull gets its own run id. An unknown serial is `None`, never a made-up unit id (§∅).
+    device_of = device_of or (lambda: None)
+    if new_session is None:
+        import cpap_record
+
+        new_session = cpap_record.new_session_id
     st = st or (lambda **kw: None)
     mono = mono or _time.monotonic
     get_therapy = get_therapy or (lambda: (STATUS.get("cpap") or {}).get("therapy"))
@@ -16546,6 +16556,8 @@ async def _cpap_spool_loop(
                 spool_type=spool_type,
                 max_spool_size=max_spool_size,
                 max_bytes=max_bytes,
+                device=device_of(),
+                session=new_session(),
             )
         except as11_link_guard.LinkBusy as e:
             # A deferral — see the docstring. Give back the day, or the trigger, and try next minute.
@@ -17101,6 +17113,15 @@ def resolve_cpap_serial(cfg, box_root: str) -> str:
     return str(node) if node else "UNKNOWN"
 
 
+def spool_device(cfg, box_root: str):
+    """The AS11 serial for a spool ledger row, or `None` when no source names it.
+
+    `resolve_cpap_serial` answers "UNKNOWN" for an EDF header, which needs a string. A ledger row
+    takes `null` for the same absence (§∅), so a reader can tell an unknown unit from a named one."""
+    serial = resolve_cpap_serial(cfg, box_root)
+    return None if serial == "UNKNOWN" else serial
+
+
 def _cpap_box_root(cfg, config_path: str) -> str:
     """The anchor for relative CPAP sink paths: the box root. A config with no `root` exists only in
     test fixtures (main() indexes `cfg["root"]` unconditionally); the config file's directory is the
@@ -17201,6 +17222,7 @@ def _maybe_start_cpap_spool_pull(
                 after_therapy_s=after_therapy_s,
                 harvest_hours=harvest_hours,
                 edf_run=None if scfg.get("archive_edf") is False else _run_helper,
+                device_of=lambda: spool_device(cfg, root),
             ),
             "CPAP stored-spool pull",
         )

@@ -201,8 +201,8 @@ def _row_key(row: dict) -> tuple:
 
 def make_row(
     *,
-    device: str,
-    session: str,
+    device: str | None,
+    session: str | None,
     spool_type: str,
     cursor_in: str,
     committed_cursor: str,
@@ -287,8 +287,8 @@ async def sync_spool(
     pull_round,
     root: str,
     *,
-    device: str,
-    session: str,
+    device: str | None,
+    session: str | None,
     spool_type: str = "Summary",
     epoch_start: str,
     max_rounds: int | None = 64,

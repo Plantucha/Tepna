@@ -725,3 +725,16 @@ def test_an_archive_edf_step_with_no_result_says_why_and_counts_nothing():
     assert report == {"files": None, "new": None, "problems": ["exit 124: timed out"]}
     report, _seen = _edf((1, "Traceback\n" + "y" * 200 + "\n"))
     assert report["problems"] == ["exit 1: " + "y" * 200]
+
+
+def test_a_caller_that_names_no_identity_writes_NULL_not_a_made_up_unit():
+    """Board #9699. With no `device` and no `session`, `sync` must get `None` for both. The old
+    defaults were "AS11-01" and "", and every ledger row carried them."""
+    seen = {}
+
+    async def _sync(_pull_round, _root, **kw):
+        seen.update(kw)
+        return {"rounds_committed": 0, "bytes": 0, "cursor": None, "stopped": "no-more-data", "failure": None}
+
+    _run(_cycle(_Link(), sync=_sync))
+    assert seen["device"] is None and seen["session"] is None, seen
