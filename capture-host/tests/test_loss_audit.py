@@ -5877,10 +5877,11 @@ def test_PLANT_a_ring_stream_with_its_own_counter_asks_no_signal_witness(tmp_pat
 
 # ── Shrike 850 F2: a seam counted as loss is counted as span ────────────────────────────────────────────
 def test_A_SEAM_BETWEEN_TWO_WORN_FILES_JOINS_THE_WORN_SPAN(tmp_path):
-    """Two worn files, 7 min and 5 min, with a 30 min seam between them. Before the fix the night lost
-    31 worn minutes (the seam plus a 1 min in-file hole) over a 12.0 min worn span: a fraction of 2.5833.
+    """Two worn files, 7 min and 5 min, with a 30.3 min seam between them. Before the fix the night lost
+    31.3 worn minutes (the seam plus a 1 min in-file hole) over a 12.0 min worn span: a fraction of 2.6083.
     The seam now joins the span too, and the in-file hole stays only in the file's own extent:
-    31 / 42 = 0.7381, and the fraction can never pass 1."""
+    31.3 / 42.3 = 0.74, and the fraction can never pass 1. The seam is not a whole minute, so its
+    one-decimal rounding is visible: `round(x)` reads 30, not 30.3."""
     d = tmp_path / "captures" / "2026-09-23"
     d.mkdir(parents=True)
     # the first file holds a 60 s IN-FILE hole: inside the file's extent, so it must not join the seams
@@ -5890,16 +5891,16 @@ def test_A_SEAM_BETWEEN_TWO_WORN_FILES_JOINS_THE_WORN_SPAN(tmp_path):
     with open(f0, "a", encoding="utf-8") as fh:
         fh.writelines((tmp_path / "tail.txt").read_text(encoding="utf-8").splitlines(keepends=True)[1:])
     _ppi(str(d / "Polar_VeritySense_0C30_20260923230000_PPI.txt"), [60] * 300)
-    t1 = W0 + dt.timedelta(seconds=420 + 1800)
+    t1 = W0 + dt.timedelta(seconds=420 + 1818)
     _ppg(str(d / "Polar_VeritySense_0C30_20260923233500_PPG.txt"), 300, 20, lambda t: 37.0, t0=t1)
     _ppi(str(d / "Polar_VeritySense_0C30_20260923233500_PPI.txt"), [60] * 300, t0=t1)
     a = loss_audit.audit_night(str(d), [{"name": "Sense", "model": "VeritySense"}], journal=lambda *x: [])
     v = a["devices"]["Sense"]
     assert v["boundary_gaps"] == 1 and v["worn_evidence"], v
-    assert v["worn_lost_min"] == 31.0 and v["worn_seam_min"] == 30.0, v
-    assert v["worn_span_min"] == 42.0, "the 12.0 min of files plus the 30.0 min seam"
+    assert v["worn_lost_min"] == 31.3 and v["worn_seam_min"] == 30.3, v
+    assert v["worn_span_min"] == 42.3, "the 12.0 min of files plus the 30.3 min seam"
     r = loss_audit.night_verdict(a, night_dir=str(d))["result"]
-    assert r["worn_but_not_recorded_fraction"] == 0.7381, r
+    assert r["worn_but_not_recorded_fraction"] == 0.74, r
     assert r["worn_but_not_recorded_fraction"] <= 1.0
 
 
