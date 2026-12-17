@@ -53,6 +53,10 @@ import { exitFor } from './verdict-exit.mjs';
 import { NIGHT_RE, populationVerdict, ruleLine, snapshotNights } from './corpus-scope-core.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+/** The tool's own CLI over one root. A function, so a flag exit at module scope skips no spawn. */
+function runOnRoot(dir) {
+  return spawnSync(process.execPath, [fileURLToPath(import.meta.url), '--trio', dir], { encoding: 'utf8' });
+}
 const require = createRequire(import.meta.url);
 const TCH = require(path.join(ROOT, 'integrator-tch.js'));
 
@@ -289,7 +293,7 @@ if (argv.includes('--selftest')) {
     `CONTROL · three identical series recover zero noise, never a manufactured one — ${same ? same.s.join(' / ') : 'no estimate'}`
   );
 
-  const gone = spawnSync(process.execPath, [fileURLToPath(import.meta.url), '--trio', '/no-such-trio-root'], { encoding: 'utf8' });
+  const gone = runOnRoot('/no-such-trio-root');
   ok(gone.status === 2 && /does not open/.test(gone.stdout), `an absent root exits 2 and names itself — got ${gone.status}`);
 
   console.log(failed ? `✗ ${failed} failed of ${ran}` : `✓ all ${ran} selftests passed`);
