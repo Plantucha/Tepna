@@ -357,8 +357,7 @@ def test_cipher_wrap_unwrap_rules(capsys):
     assert c.wrap(o2ring.OP_AUTH, b"ab") == b"ab"  # AUTH always plain
     assert c.unwrap(o2ring.OP_AUTH, b"ab") == b"ab"
     assert len(c.wrap(o2ring.OP_GET_INFO, b"")) == 16
-    assert c.unwrap(o2ring.OP_HELLO, b"") == b""  # not AES-shaped: pass-through
-    assert c.unwrap(o2ring.OP_HELLO, b"\x01\x02\x03") == b"\x01\x02\x03"
+    assert c.unwrap(o2ring.OP_HELLO, b"") == b""  # nothing to decrypt
     junk = b"\x00" * 16
     # Withheld, not passed through (ABSENCE-SURVEY c82b7dbaf55f): the plaintext was not recovered.
     assert c.unwrap(o2ring.OP_GET_INFO, junk) is None and c.errors == 1
@@ -603,6 +602,34 @@ def test_pull_session_REFUSES_a_chunk_that_did_not_decrypt_rather_than_writing_c
     with pytest.raises(RuntimeError, match="did not decrypt"):
         o2ring.pull_session(dev, "sid")
     assert ended == [1], "the transfer is closed before the refusal"
+
+
+def test_pull_session_REFUSES_a_chunk_whose_length_AES_cannot_produce(monkeypatch, capsys):
+    """PLANT 26c95d28e17e: in a keyed session a 5-byte FILE_DATA reply skipped the decrypt and went into
+    the file as file bytes. The SDK decrypts every reply, so this one is a failed decrypt too."""
+    monkeypatch.setattr(o2ring.SESSION, "key", bytes(range(16)))
+    monkeypatch.setattr(o2ring.SESSION, "errors", 0)
+    start = o2ring.SESSION.wrap(o2ring.OP_FILE_START, struct.pack("<I", 5))
+    dev = FakeDev(
+        [
+            reply(o2ring.OP_FILE_START, start),
+            reply(o2ring.OP_FILE_DATA, b"\x01\x02\x03\x04\x05"),
+            reply(o2ring.OP_FILE_END),
+        ]
+    )
+    with pytest.raises(RuntimeError, match="FILE_DATA at offset 0 did not decrypt"):
+        o2ring.pull_session(dev, "sid")
+    assert o2ring.SESSION.errors == 1
+    assert "op=0xf3: 5 B reply did not decrypt" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("n", [1, 15, 17, 31])
+def test_a_keyed_reply_of_no_AES_length_is_withheld_and_counted(n, capsys):
+    c = o2ring.Cipher()
+    c.key = bytes(16)
+    assert c.unwrap(o2ring.OP_GET_INFO, b"\x07" * n) is None and c.errors == 1
+    c.key = None
+    assert c.unwrap(o2ring.OP_GET_INFO, b"\x07" * n) == b"\x07" * n, "a plaintext ring is untouched"
 
 
 def test_pull_session_raises_without_start():

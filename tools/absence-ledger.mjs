@@ -294,8 +294,8 @@ export const SEEDS = [
   },
   {
     at: 'capture-host/o2ring.py:335',
-    state: 'open',
-    note: 'NOT changed: a keyed-session reply whose length is not AES-shaped may be genuine plaintext for some ops, which only hardware can show (Kestrel, 2026-10-04: hardware-only)'
+    state: 'fixed',
+    note: 'a keyed-session reply whose length AES cannot produce is withheld like any failed decrypt, and the pull refuses. No hardware was needed: the SDK decrypts every reply in a keyed session (O2RING-USB-PROTOCOL-2026-08-30 brief). Plant: test_pull_session_REFUSES_a_chunk_whose_length_AES_cannot_produce (2026-12-16, Heron)'
   },
   {
     at: 'capture-host/polar_psftp.py:736',

@@ -157,7 +157,8 @@ the reference implementation's public discussion #180, comment 18247853.
 pure-Python AES-128/192/256 ECB + PKCS5 (FIPS-197 C.1/C.2/C.3 + Appendix B vectors; byte-identical to
 `cryptography`/OpenSSL for 16/24/32-byte keys, 0–512-byte data); module-level `SESSION = Cipher()`
 (`key None` = plaintext); `send_cmd()` wraps every non-AUTH payload when keyed; `read_reply()` unwraps
-(pass-through when not a 16-multiple/empty; bad padding → warn + raw + error count);
+(an empty reply passes through; since 2026-12-16 any other failed decrypt, a length that is not a
+16-multiple included, is withheld with a warning and an error count);
 `authenticate()` inspects every frame, installs the key from the `0xFF flag==1` reply, stops sending
 AUTH, immediately sends an encrypted HELLO, returns on the HELLO ack, and after `keyed_grace_s=5 s`
 without one proceeds on the key reply (flagged as the unverified path). Old-firmware behaviour is
