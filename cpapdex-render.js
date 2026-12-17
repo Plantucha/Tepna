@@ -396,7 +396,11 @@ import { CpapDsp } from './cpapdex-dsp.js';
         esc(night.deviceMode || (night.deviceModeCode != null ? 'mode ' + night.deviceModeCode : '—')) +
         (rxBits.length ? ' · ' + esc(rxBits.join(' · ')) : '') +
         (night.deviceRera != null ? ' · ' + evBadge('deviceRera') + 'RERA ' + fnum(night.deviceRera, 1) + '/hr' : '') +
-        (night.deviceCsr != null ? ' · ' + evBadge('deviceCsr') + 'CSR ' + fnum(night.deviceCsr, 1) + '% (device)' : '') +
+        (night.deviceCsr != null
+          ? ' · ' + evBadge('deviceCsr') + 'CSR ' + fnum(night.deviceCsr, 1) + '% (device)'
+          : night.deviceCsrMin != null
+            ? ' · ' + evBadge('deviceCsrMin') + 'CSR ' + fnum(night.deviceCsrMin, 0) + ' min (device)'
+            : '') +
         (night.deviceCsrCheck ? ' · ' + evBadge('csrPbDelta') + _csrCheckLabel(night.deviceCsrCheck) : '') +
         '</div>';
     }
