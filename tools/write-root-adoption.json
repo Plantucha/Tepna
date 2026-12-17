@@ -30,20 +30,25 @@
      "wrapper": "writeRootOrDie",
      "reading": "a run with no flags rewrites the tracked `docs/` deploy tree and the stamped root twins, which CI re-checks with `--check`, so a cross-checkout run would rebuild the shared root and leave the caller's `docs/` stale; `--check` and `--list-owned` write nothing and keep their reach"
     },
+    "tools/corpus-census.mjs": {
+     "since": "2026-12-17",
+     "wrapper": "writeRootOrDie",
+     "reading": "`--write` rewrites a tracked manifest under `analysis/census/` and asks the reader to commit it, so a wrong checkout keeps the manifest out of the PR; `--diff` and `--selftest` write no manifest"
+    },
     "tools/defect-bench.mjs": {
      "since": "2026-11-29",
      "wrapper": "writeRootOrDie",
      "reading": "a build writes the tracked benchmark `audits/DEFECT-BENCHMARK.json` that `defect-bench-solve` and `residue-citations` read, so a wrong checkout writes the set into a tree no PR of this unit carries; the prior set it reads keeps its own reach"
     },
-    "tools/effort-typing-census.mjs": {
-     "since": "2026-11-30",
-     "wrapper": "writeRootOrDie",
-     "reading": "`--out` writes a tracked published-number record, analysis/published-numbers/effort-typing-census-<day>.json, and the paper markers of this very work unit resolve against it. A run from another worktree would bind the paper in THIS tree to a record it does not carry. Its corpus inputs stay outside every checkout and the record names neither of them."
-    },
     "tools/ecg-physionet-differential.mjs": {
      "since": "2026-11-14",
      "wrapper": "writeRootOrDie",
      "reading": "`--pin` writes a tracked work-unit artifact, `tools/physionet-mitdb-manifest.json`; the selftest corpus stays in `mkdtempSync(tmpdir())`, outside every checkout"
+    },
+    "tools/effort-typing-census.mjs": {
+     "since": "2026-11-30",
+     "wrapper": "writeRootOrDie",
+     "reading": "`--out` writes a tracked published-number record, analysis/published-numbers/effort-typing-census-<day>.json, and the paper markers of this very work unit resolve against it. A run from another worktree would bind the paper in THIS tree to a record it does not carry. Its corpus inputs stay outside every checkout and the record names neither of them."
     },
     "tools/lomb-share-profile.mjs": {
      "since": "2026-12-09",
@@ -158,7 +163,6 @@
     "tools/board-note.mjs",
     "tools/ci-tree-reuse.mjs",
     "tools/compute-feeder.mjs",
-    "tools/corpus-census.mjs",
     "tools/cvhr-edge-widen.mjs",
     "tools/doc-search.mjs",
     "tools/estate-drift.mjs",

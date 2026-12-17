@@ -5,7 +5,7 @@
   Licensed under the Apache License, Version 2.0. See LICENSE and NOTICE at the
   project root, or http://www.apache.org/licenses/LICENSE-2.0
 -->
-**Status:** PROPOSED (resolver BUILT with TWO arms, the ADOPTION GATE BUILT, a CENSUS INSTRUMENT BUILT, the per-tool readings UNDER WAY — verified 2026-12-07 (Heron). `tools/write-root.mjs` ships `writeRoot` and `judgeRoot` over one pure decision, and its `--selftest` passes whole. `tools/write-root-adoption.mjs --check` names both adopted sets in `tools/write-root-adoption.json` and reds an undeclared arrival, so §4's third box and §6.5's fourth are ticked. `tools/write-targets.mjs` now classifies HOW each named tool builds the path it writes, and its control holds every adopted row's own answer against that class. `node tools/write-targets.mjs` reprints that arm's own sets and the class of every tool it names, so this header asserts no count of its own. That control now reads two arms in order: the class arm decides the population, and the path arm publishes the rows it compared. What stays open is one reading per remaining header, on both arms) · **Created:** 2026-11-03
+**Status:** PROPOSED (resolver BUILT with TWO arms, the ADOPTION GATE BUILT, a CENSUS INSTRUMENT BUILT, the per-tool readings UNDER WAY — verified 2026-12-17 (Heron). `tools/write-root.mjs` ships `writeRoot` and `judgeRoot` over one pure decision, and its `--selftest` passes whole. `tools/write-root-adoption.mjs --check` names both adopted sets in `tools/write-root-adoption.json` and reds an undeclared arrival, so §4's third box and §6.5's fourth are ticked. `tools/write-targets.mjs` now classifies HOW each named tool builds the path it writes, and its control holds every adopted row's own answer against that class. `node tools/write-targets.mjs` reprints that arm's own sets and the class of every tool it names, so this header asserts no count of its own. That control now reads two arms in order: the class arm decides the population, and the path arm publishes the rows it compared. What stays open is one reading per remaining header, on both arms) · **Created:** 2026-11-03
 
 # Every writing tool resolves the checkout it writes from the run, not from its own path
 
@@ -145,6 +145,13 @@ it as agreement.
       `--prune-list` and `--settle-list` paths and one probe list under `tmpdir()`. One fixture had
       to answer the refusal: the `build-docs` drift probe settles a temp tree with one write run, so
       it now copies `write-root.mjs` and runs `git init` on that copy.
+      PROGRESS 2026-12-17 (Heron, slice 4): `corpus-census` adopts. Its `--write` rewrites a TRACKED
+      manifest under `analysis/census/` and asks the reader to commit it. A write launched from another
+      checkout now exits 2 and writes nothing, and a run without `--write` keeps its reach. Three NSRR
+      tools answer the other way and stay pending. `nsrr-criterion-sweep`, `nsrr-oxydex-odi` and
+      `nsrr-score-pool` write ignored caches under `.cache/`, beside the sources that made them. The
+      write arm reads 26 adopted, 40 pending and 13 exempt. The `write-targets` control reads PASS at
+      23 checked of 26 eligible, with 0 contradictions.
 - [ ] Every writer of a tracked work-unit artifact calls `writeRootOrDie`.
 - [x] A gate names the adopted set, so a new writing tool joins it deliberately rather than by habit.
       Done 2026-11-11: `tools/write-root-adoption.mjs --check` reads every `tools/*.mjs` against §1's grep and
