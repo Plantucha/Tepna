@@ -565,6 +565,10 @@
       return suspect[rT + lagMs] === true; // the paired foot's absolute time
     };
 
+    /* ∅ An ABSENT segment list is not a night with one connection. `segOf` gives every beat the same
+       index then, so no run breaks on a reconnect. `applied: false` says that nobody looked, the same
+       contract as the seam census below. */
+    var segCensus = { applied: !!segs, n: segs ? segs.length : null };
     var segOf = function (t) {
       if (!segs) return 0;
       for (var s = 0; s < segs.length; s++) if (t >= segs[s][0] && t <= segs[s][1]) return s;
@@ -612,14 +616,22 @@
       hi = 0,
       n = L.length;
     var base = new Array(n),
-      dev = new Array(n);
+      dev = new Array(n),
+      nNoBaseline = 0;
     for (var i = 0; i < n; i++) {
       var t = L[i].tMs;
       while (lo < n && L[lo].tMs < t - half) lo++;
       while (hi < n && L[hi].tMs <= t + half) hi++;
       var win = [];
       for (var k = lo; k < hi; k++) if (k !== i) win.push(L[k].lagMs);
-      if (!win.length) win.push(L[i].lagMs); // a beat alone in its window has no external reference
+      /* ∅ A beat alone in its window has no reference. It was its own baseline before, so it read a
+         deviation of exactly 0: a perfect beat in the noise floor, from no comparison at all. */
+      if (!win.length) {
+        base[i] = null;
+        dev[i] = null;
+        nNoBaseline++;
+        continue;
+      }
       win.sort(function (a, b) {
         return a - b;
       });
@@ -670,6 +682,10 @@
       lastT = b.t;
       lastSeg = sg;
       if (sg === -1) continue;
+      if (b.d === null) {
+        flush(); // no baseline, so no deviation: the beat cannot extend a run
+        continue;
+      }
       if (Math.abs(b.d) > MAXEX || isSuspect(b.t, L[m].lagMs)) {
         artifacts++;
         flush(); // an artifact breaks a run; it never extends or seeds one
@@ -694,9 +710,13 @@
       }
       coveredMs += dt;
     }
-    if (!(coveredMs > 0)) return { ok: false, reason: 'no covered span after gap/segment/seam exclusion', nPairs: n, seams: seamCensus };
+    if (!(coveredMs > 0)) return { ok: false, reason: 'no covered span after gap/segment/seam exclusion', nPairs: n, nNoBaseline: nNoBaseline, seams: seamCensus, segments: segCensus };
 
-    var absDev = dev
+    var known = dev.filter(function (d) {
+      return d !== null;
+    });
+    if (!known.length) return { ok: false, reason: 'no beat has another beat in its baseline window', nPairs: n, nNoBaseline: nNoBaseline, seams: seamCensus, segments: segCensus };
+    var absDev = known
       .map(function (d) {
         return Math.abs(d);
       })
@@ -722,7 +742,9 @@
         artifactShare: artifacts / n,
         medianAbsDevMs: floor,
         thetaMs: THETA,
-        seams: seamCensus
+        nNoBaseline: nNoBaseline,
+        seams: seamCensus,
+        segments: segCensus
       };
     }
     /* …and the OPPOSITE degeneracy: a floor of ~0 with a dominant exactly-zero share means the
@@ -745,7 +767,9 @@
         medianAbsDevMs: floor,
         zeroShare: zeroShare,
         thetaMs: THETA,
-        seams: seamCensus
+        nNoBaseline: nNoBaseline,
+        seams: seamCensus,
+        segments: segCensus
       };
     }
     /* CHANCE LINE — an index without a null beside it is a number wearing a costume. Under a
@@ -757,10 +781,10 @@
        owed for any published claim). Measured on the first readable real night: floor 17 ms against
        Θ = 10 gave 76.8 dips/h — chance-dominated, and this line is what says so. */
     var pBelow =
-      dev.filter(function (d) {
+      known.filter(function (d) {
         return d <= -THETA;
-      }).length / n;
-    var pairsPerHr = n / (coveredMs / 3600000);
+      }).length / known.length;
+    var pairsPerHr = known.length / (coveredMs / 3600000);
     var chancePerHr = pairsPerHr * Math.pow(pBelow, NBEATS) * (1 - pBelow);
     var idx = events.length / (coveredMs / 3600000);
     return {
@@ -777,7 +801,9 @@
       medianAbsDevMs: floor, // the noise floor the Θ threshold competes with
       thetaMs: THETA,
       // PAT-1 (321 F1) — what the clock seams cost this index, and whether a seam list reached it.
-      seams: seamCensus
+      seams: seamCensus,
+      segments: segCensus,
+      nNoBaseline: nNoBaseline // beats with no other beat in the baseline window; outside every share below n
     };
   }
 
