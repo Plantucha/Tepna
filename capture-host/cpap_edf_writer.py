@@ -29,6 +29,7 @@ import calendar
 import contextlib
 import os
 import re
+import threading
 
 import cpap_edf
 
@@ -112,6 +113,10 @@ class EdfSink:
         self._interval_checked = False  # the device's own interval, taken from the first batch that states it
         self.refused: str | None = None  # why this session writes no file
         self._closed = False
+        # The one `.part` rewrite in flight, and the error of the last one that failed. Only one runs at a
+        # time, so two rewrites never share the temporary file.
+        self._rewrite: threading.Thread | None = None
+        self._rewrite_error: OSError | None = None
 
     # ── the ingestion-seam interface (open/on_batch/close), shared with the bus sink ──────────────────
     def open(self, channels, fs):
@@ -132,6 +137,7 @@ class EdfSink:
             _log.warning("CPAP EDF sink: %s", self.refused)
         elif iv != self._interval_ms:
             self._interval_ms = int(iv)
+            self.settle()  # a rewrite in flight counts records of the old rate
             # Records encoded at the old rate are not records of this file.
             self._record_cache.clear()
             self._flushed_records = 0
@@ -178,6 +184,9 @@ class EdfSink:
         self._closed = True
         if self._start is None or not (self._flow_dig or self._press_dig):
             return  # nothing ever streamed — no file
+        # The rewrite in flight goes first: both use one temporary file, and the older bytes must not land
+        # last. Its error does not stop the close, because the write below carries every sample it held.
+        self.settle()
         self._write(self._part)
         os.replace(self._part, self._final)
 
@@ -211,7 +220,16 @@ class EdfSink:
         self._final = os.path.join(night_dir, f"{stamp}_BRP.edf")
         self._part = self._final + ".part"
 
+    def settle(self):
+        """Wait for the `.part` rewrite in flight, if there is one."""
+        if self._rewrite is not None:
+            self._rewrite.join()
+
     def _write(self, path):
+        self._store(self._encode(), path)
+
+    def _encode(self):
+        """The whole file as bytes. Runs on the caller's thread, because it reads the sample lists."""
         edf = cpap_edf.build_brp(
             self._flow_dig,
             self._press_dig,
@@ -221,7 +239,12 @@ class EdfSink:
             digital=True,
             interval_ms=self._interval_ms,
         )
-        blob = cpap_edf.write_edf(edf, record_cache=self._record_cache)
+        return cpap_edf.write_edf(edf, record_cache=self._record_cache)
+
+    @staticmethod
+    def _store(blob, path):
+        """Put `blob` at `path` through a temporary file and an fsync. It reads no state of the sink, so a
+        worker thread can run it."""
         tmp = path + ".tmp"
         # CLEAR-TEXT EDF ON DISK IS BY DESIGN — and why CodeQL's py/clear-text-storage-sensitive-data on
         # the write below is a false positive. (1) An EDF is a plain-file format by necessity: OSCAR and
@@ -249,16 +272,38 @@ class EdfSink:
 
     def _flush(self):
         """Rewrite the .part atomically once at least one whole record has accumulated, so a killed
-        overnight capture leaves everything up to the last whole minute on disk. Cheap relative to the
-        BLE cadence (one rewrite per record, i.e. per `record_seconds`). Only ever called from on_batch
-        after the start is set, so no None-start guard is needed here."""
+        overnight capture leaves everything up to the last whole minute on disk. One rewrite per record,
+        i.e. per `record_seconds`. Only ever called from on_batch after the start is set, so no None-start
+        guard is needed here.
+
+        THE DISK HALF RUNS IN A WORKER THREAD. `on_batch` runs on the event loop that also receives each
+        BLE packet, and the fsync waits for the disk. The stall sampler filed a 1027 ms stall in `_write`
+        on 2026-12-17, in therapy. The encode stays here: it reads the lists that the next batch extends.
+
+        A rewrite that failed raises on the next batch, so the stream still counts it as a sink error."""
+        if self._rewrite is not None and self._rewrite.is_alive():
+            return  # the disk is slower than one record: a later batch writes what this one adds
+        if self._rewrite_error is not None:
+            error, self._rewrite_error = self._rewrite_error, None
+            raise error
         held_ms = min(len(self._flow_dig), len(self._press_dig)) * self._interval_ms
         whole = held_ms // (self._record_seconds * 1000)
         if whole >= self._flushed_records + 1:
-            # WXT-13 (Shrike 856 F1): the counter moves AFTER the bytes reach the disk, so a rewrite that
-            # raised is tried again on the next batch instead of waiting for a record that may not come.
-            self._write(self._part)
-            self._flushed_records = whole
+            self._rewrite = threading.Thread(
+                target=self._rewrite_part, args=(self._encode(), whole), name="tepna-cpap-edf", daemon=True
+            )
+            self._rewrite.start()
+
+    def _rewrite_part(self, blob, whole):
+        """The worker's half of `_flush`."""
+        try:
+            self._store(blob, self._part)
+        except OSError as e:
+            self._rewrite_error = e
+            return
+        # WXT-13 (Shrike 856 F1): the counter moves AFTER the bytes reach the disk, so a rewrite that
+        # failed is tried again on a later batch instead of waiting for a record that may not come.
+        self._flushed_records = whole
 
     @property
     def path(self):

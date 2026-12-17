@@ -16840,7 +16840,9 @@ async def _cpap_autostart_loop(
     get_last_paths = get_last_paths or (lambda: [])
     get_ended_on_flow = get_ended_on_flow or (lambda: None)
     unlink = unlink or os.unlink
-    watch = _cpap_autostart_boot(root, now_ms())
+    # Off the loop, as `_cpap_loop` does for its twin `_cpap_boot_watch`: the journal grows with every poll,
+    # and the split of its lines held the loop for more than 500 ms at 6 daemon starts in two days.
+    watch = await asyncio.to_thread(_cpap_autostart_boot, root, now_ms())
     _CPAP_AUTOSTART["watch"] = watch
     streaming_since_ms = None  # set when OUR start succeeds; None once judged
     dropped = None  # (night start, drop time) while a dropped night waits for its restart or its end
