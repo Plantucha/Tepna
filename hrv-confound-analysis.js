@@ -477,9 +477,9 @@
         ' nights' +
         (ageAbsentN ? ' (' + ageAbsentN + ' without an age left out)' : '') +
         ' · R² = ' +
-        fit.r2.toFixed(3) +
+        AnalysisStats.showFixed(fit.r2, 3) +
         ' (adj ' +
-        fit.adjR2.toFixed(3) +
+        AnalysisStats.showFixed(fit.adjR2, 3) +
         ') · residual df = ' +
         fit.df +
         ' · 95% CI normal approx.<br>' +

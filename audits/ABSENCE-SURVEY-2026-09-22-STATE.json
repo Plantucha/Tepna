@@ -27,8 +27,8 @@
   "findings": 290,
   "rows": 292,
   "halves": 2,
-  "open": 41,
-  "fixed": 242,
+  "open": 19,
+  "fixed": 264,
   "accepted-with-reason": 9
  },
  "consumerCensus": {
@@ -831,7 +831,8 @@
    "severity": "medium",
    "occurrence": 0,
    "surveyLine": 702,
-   "state": "open"
+   "state": "fixed",
+   "note": "ols published r2 0 for a response that never varies. It is null, and a constant response whose mean rounds is caught by value. Plant: tests/dex-tests.js group '∅ analysis pages — an R² or a recall that nothing measured is not 0'"
   },
   {
    "key": "90622e68939f",
@@ -840,7 +841,8 @@
    "severity": "medium",
    "occurrence": 0,
    "surveyLine": 803,
-   "state": "open"
+   "state": "fixed",
+   "note": "olsFit published r2 0, and an adjusted r2, for a constant response. Both are null and the two pages print a dash. Plant: tests/dex-tests.js group '∅ analysis pages — an R² or a recall that nothing measured is not 0'"
   },
   {
    "key": "aa1146c0a994",
@@ -1118,7 +1120,8 @@
    "severity": "medium",
    "occurrence": 0,
    "surveyLine": 81,
-   "state": "open"
+   "state": "fixed",
+   "note": "BOOKKEEPING. Already fixed on main and hand-read 2026-12-17 by Osprey against origin/main 3737ab5d0: an absent weight takes the floor, and weightAbsent and a null lowQuality travel with it."
   },
   {
    "key": "ef5184b2eab7",
@@ -1366,7 +1369,8 @@
    "severity": "medium",
    "occurrence": 0,
    "surveyLine": 127,
-   "state": "open"
+   "state": "fixed",
+   "note": "BOOKKEEPING. Already fixed on main and hand-read 2026-12-17 by Osprey against origin/main 3737ab5d0: the correlation is null when either variance is 0."
   },
   {
    "key": "9d16e74942fb",
@@ -1375,7 +1379,8 @@
    "severity": "medium",
    "occurrence": 0,
    "surveyLine": 488,
-   "state": "open"
+   "state": "fixed",
+   "note": "BOOKKEEPING. Already fixed on main and hand-read 2026-12-17 by Osprey against origin/main 3737ab5d0: with no healthy-age reference the expected value is null."
   },
   {
    "key": "16c2bee99fa7",
@@ -1433,7 +1438,8 @@
    "severity": "medium",
    "occurrence": 0,
    "surveyLine": 846,
-   "state": "open"
+   "state": "fixed",
+   "note": "BOOKKEEPING. Already fixed on main and hand-read 2026-12-17 by Osprey against origin/main 3737ab5d0: an undeclared effort cadence is null, so an epoch with no own stamp has no instant."
   },
   {
    "key": "b90d891d9e89",
@@ -1442,7 +1448,8 @@
    "severity": "medium",
    "occurrence": 0,
    "surveyLine": 919,
-   "state": "open"
+   "state": "fixed",
+   "note": "BOOKKEEPING. Already fixed on main and hand-read 2026-12-17 by Osprey against origin/main 3737ab5d0: an undeclared activity cadence is null, so an epoch with no own stamp has no instant."
   },
   {
    "key": "b65579160bde",
@@ -1451,7 +1458,8 @@
    "severity": "medium",
    "occurrence": 0,
    "surveyLine": 1109,
-   "state": "open"
+   "state": "fixed",
+   "note": "BOOKKEEPING. Already fixed on main and hand-read 2026-12-17 by Osprey against origin/main 3737ab5d0: a desaturation with no depth has conf null."
   },
   {
    "key": "ce93ab27eb9b",
@@ -1460,7 +1468,8 @@
    "severity": "medium",
    "occurrence": 0,
    "surveyLine": 1137,
-   "state": "open"
+   "state": "fixed",
+   "note": "BOOKKEEPING. Already fixed on main and hand-read 2026-12-17 by Osprey against origin/main 3737ab5d0: an HR spike with no rise has conf null."
   },
   {
    "key": "3eac84d38ce2",
@@ -1469,7 +1478,8 @@
    "severity": "medium",
    "occurrence": 0,
    "surveyLine": 1728,
-   "state": "open"
+   "state": "fixed",
+   "note": "BOOKKEEPING. Already fixed on main and hand-read 2026-12-17 by Osprey against origin/main 3737ab5d0: a desaturation with no length has no window, so nothing is counted as covered."
   },
   {
    "key": "65e6788fcf16",
@@ -1478,7 +1488,8 @@
    "severity": "medium",
    "occurrence": 0,
    "surveyLine": 4001,
-   "state": "open"
+   "state": "fixed",
+   "note": "BOOKKEEPING. Already fixed on main and hand-read 2026-12-17 by Osprey against origin/main 3737ab5d0: with no event confidence and no percentage the conf is null."
   },
   {
    "key": "0dd45084c787",
@@ -1487,7 +1498,8 @@
    "severity": "medium",
    "occurrence": 0,
    "surveyLine": 201,
-   "state": "open"
+   "state": "fixed",
+   "note": "BOOKKEEPING. Already fixed on main and hand-read 2026-12-17 by Osprey against origin/main 3737ab5d0: an undeclared goodDirection stays null."
   },
   {
    "key": "1db55ff01d82",
@@ -1496,7 +1508,8 @@
    "severity": "medium",
    "occurrence": 0,
    "surveyLine": 420,
-   "state": "open"
+   "state": "fixed",
+   "note": "BOOKKEEPING. Already fixed on main and hand-read 2026-12-17 by Osprey against origin/main 3737ab5d0: an unknown metric has goodDirection null."
   },
   {
    "key": "ada131fea647",
@@ -1505,7 +1518,8 @@
    "severity": "medium",
    "occurrence": 0,
    "surveyLine": 695,
-   "state": "open"
+   "state": "fixed",
+   "note": "BOOKKEEPING. Already fixed on main and hand-read 2026-12-17 by Osprey against origin/main 3737ab5d0: an event with no conf prints a dash in the tooltip."
   },
   {
    "key": "15fa3ddab412",
@@ -1544,7 +1558,8 @@
    "severity": "medium",
    "occurrence": 0,
    "surveyLine": 181,
-   "state": "open"
+   "state": "fixed",
+   "note": "BOOKKEEPING. Already fixed on main and hand-read 2026-12-17 by Osprey against origin/main 3737ab5d0: a file with no HR channel publishes hr null on every row."
   },
   {
    "key": "b9833f502435",
@@ -1562,7 +1577,8 @@
    "severity": "medium",
    "occurrence": 0,
    "surveyLine": 80,
-   "state": "open"
+   "state": "fixed",
+   "note": "BOOKKEEPING. Already fixed on main and hand-read 2026-12-17 by Osprey against origin/main 3737ab5d0: a refused path is returned in refused with the reason that the browser gave."
   },
   {
    "key": "8ef72f618d8c",
@@ -2294,7 +2310,8 @@
    "severity": "medium",
    "occurrence": 0,
    "surveyLine": 471,
-   "state": "open"
+   "state": "fixed",
+   "note": "A null recall drew a bar and printed 0%. The arm draws no bar and prints no beats. Plant: tests/dex-tests.js group '∅ analysis pages — an R² or a recall that nothing measured is not 0'"
   },
   {
    "key": "b7214c20b067",
@@ -2371,7 +2388,8 @@
    "severity": "medium",
    "occurrence": 0,
    "surveyLine": 983,
-   "state": "open"
+   "state": "fixed",
+   "note": "BOOKKEEPING. Already fixed on main and hand-read 2026-12-17 by Osprey against origin/main 3737ab5d0: the H10 default confidence is null, so an ungraded second has zero weight."
   },
   {
    "key": "22a67473ddd7",
@@ -2599,7 +2617,8 @@
    "severity": "low",
    "occurrence": 0,
    "surveyLine": 4754,
-   "state": "open"
+   "state": "fixed",
+   "note": "BOOKKEEPING. Already fixed on main and hand-read 2026-12-17 by Osprey against origin/main 3737ab5d0: the first difference of the first sample is NaN, which the finite filter drops."
   },
   {
    "key": "268b64c15b94",
@@ -2617,7 +2636,8 @@
    "severity": "low",
    "occurrence": 0,
    "surveyLine": 380,
-   "state": "open"
+   "state": "fixed",
+   "note": "BOOKKEEPING. Already fixed on main and hand-read 2026-12-17 by Osprey against origin/main 3737ab5d0: a stamp that the sort key cannot place is null and sorts last."
   },
   {
    "key": "a24a9110bdd9",
@@ -2853,7 +2873,8 @@
    "severity": "low",
    "occurrence": 0,
    "surveyLine": 610,
-   "state": "open"
+   "state": "fixed",
+   "note": "BOOKKEEPING. Already fixed on main and hand-read 2026-12-17 by Osprey against origin/main 3737ab5d0: a window with no apnea beat has recall null."
   },
   {
    "key": "5dc7f5d39920",
@@ -2902,7 +2923,8 @@
    "severity": "low",
    "occurrence": 0,
    "surveyLine": 234,
-   "state": "open"
+   "state": "fixed",
+   "note": "BOOKKEEPING. Already fixed on main and hand-read 2026-12-17 by Osprey against origin/main 3737ab5d0: the weighted variance is null when no second carries weight."
   },
   {
    "key": "6fa2b2dbfb01#settings-send-unanswered",

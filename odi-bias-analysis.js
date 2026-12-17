@@ -584,10 +584,10 @@
     // headline
     $('hN').textContent = n;
     $('hSlope').textContent = fitScatter ? fitScatter.slope.toFixed(3) : '—';
-    $('hR2').textContent = fitScatter ? fitScatter.r2.toFixed(3) : '—';
+    $('hR2').textContent = fitScatter ? AnalysisStats.showFixed(fitScatter.r2, 3) : '—';
     $('hBias').textContent = meanBias != null ? meanBias.toFixed(1) + ' over ' + n + ' nights' : '—';
     $('hSevere').textContent = severeUnder != null ? '−' + severeUnder.toFixed(1) + '/h over ' + severe.length + ' severe nights' : '—';
-    $('fitTag').textContent = fitScatter ? 'ODI≈' + fitScatter.slope.toFixed(2) + '·AHI · R²=' + fitScatter.r2.toFixed(2) : 'fit —';
+    $('fitTag').textContent = fitScatter ? 'ODI≈' + fitScatter.slope.toFixed(2) + '·AHI · R²=' + AnalysisStats.showFixed(fitScatter.r2, 2) : 'fit —';
 
     drawScatter(fitScatter);
     drawBland(meanBias, sdBias);
@@ -1042,7 +1042,7 @@
               return p.odi4 - p.ahi;
             })
           );
-          var stat = f ? 'slope ' + f.slope.toFixed(2) + ' · R² ' + f.r2.toFixed(2) + ' · bias ' + (b != null ? b.toFixed(1) : '—') : 'n<2';
+          var stat = f ? 'slope ' + f.slope.toFixed(2) + ' · R² ' + AnalysisStats.showFixed(f.r2, 2) + ' · bias ' + (b != null ? b.toFixed(1) : '—') : 'n<2';
           return (
             '<div style="padding:5px 0;border-bottom:1px solid rgba(255,255,255,.05)">' +
             '<div style="display:flex;justify-content:space-between;font-size:12px"><span><span class="src-chip" style="background:' +
