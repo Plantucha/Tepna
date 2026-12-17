@@ -265,6 +265,10 @@ class StallSampler:
         #: at shutdown — a swallowed exception that nothing counts is an instrument that lies by silence.
         self.errors = 0
         self._open: dict | None = None
+        #: THE WORST EPISODE PAST THE CAP, and whether the watch ended inside it (WXT-13, Shrike 847 S3).
+        #: The row that reached the cap said `dropped_before: 0`, and every later drop lived only in
+        #: this object. `run` now writes this episode as ONE closing row, which carries the final count.
+        self._held: tuple[dict, bool] | None = None
         #: The counter reader, injected so every branch of a row is testable without a `/proc`.
         self._faults = faults
         #: The LAST HEALTHY TICK's counters. A stall that keeps the GIL leaves no tick inside itself,
@@ -339,8 +343,14 @@ class StallSampler:
         to publish nothing about exactly the freeze the operator stopped the daemon to capture."""
         if self.rows_written >= self.max_rows:
             self.rows_dropped += 1
+            if self._held is None or ep["max_lag_ms"] > self._held[0]["max_lag_ms"]:
+                self._held = (ep, truncated)
             return None
         self.rows_written += 1
+        return self._fields(ep, truncated=truncated, closes_cap=False)
+
+    def _fields(self, ep: dict, *, truncated: bool, closes_cap: bool) -> dict:
+        """The row of one episode. `closes_cap` marks the one row `run` writes past the cap."""
         return {
             "schema": "tepna.stall/1",
             "at": ep["at"],
@@ -356,6 +366,10 @@ class StallSampler:
             "loop_thread": None if self.loop_ident is None else str(self.loop_ident),
             "capped": self.rows_written >= self.max_rows,
             "dropped_before": self.rows_dropped,
+            #: `True` on the closing row only. Its `dropped_before` is the episodes past the cap that no
+            #: row holds. A capped file with no closing row did not end cleanly, so a reader cannot
+            #: know how many episodes it lost.
+            "closes_cap": closes_cap,
             #: `True` only on the shutdown flush. An open episode used to die with `self._open` when
             #: `run` returned, so a stall still open at SIGTERM sat in no row and in no counter,
             #: while the shutdown line reported a clean stop.
@@ -401,6 +415,7 @@ class StallSampler:
                 self.errors += 1
             sleep(interval_s)
         self._flush_open(sink)
+        self._close_cap(sink)
 
     def _flush_open(self, sink) -> None:
         """Publish an episode that the watch ENDED INSIDE, with `truncated: True`.
@@ -417,6 +432,23 @@ class StallSampler:
         try:
             row = self._row(ep, truncated=True)
             if row is not None and sink(row) is False:
+                self.rows_unfiled += 1
+        except Exception:  # noqa: BLE001 — see `run`'s docstring: never take the capture down
+            self.errors += 1
+
+    def _close_cap(self, sink) -> None:
+        """Write the worst episode past the cap as the closing row, with the count of the others.
+
+        WXT-13 (Shrike 847 S3). The file grows by one row past the cap, never more, so the cap still
+        bounds the disk. The episode in the row leaves the dropped count."""
+        held, self._held = self._held, None
+        if held is None:
+            return
+        self.rows_dropped -= 1
+        self.rows_written += 1
+        try:
+            row = self._fields(held[0], truncated=held[1], closes_cap=True)
+            if sink(row) is False:
                 self.rows_unfiled += 1
         except Exception:  # noqa: BLE001 — see `run`'s docstring: never take the capture down
             self.errors += 1

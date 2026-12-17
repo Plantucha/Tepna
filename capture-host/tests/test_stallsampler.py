@@ -286,16 +286,18 @@ def test_a_row_from_an_episode_that_ENDED_says_truncated_FALSE():
     assert [r["truncated"] for r in rows] == [False]
 
 
-def test_the_SHUTDOWN_FLUSH_honours_the_CAP_and_counts_what_it_dropped():
-    """The flush is not a way around the row cap. Past it the episode is counted, never written, so a
-    sampler that went quiet because of its own limit still cannot read as a quiet night."""
+def test_the_SHUTDOWN_FLUSH_past_the_CAP_becomes_the_ONE_CLOSING_ROW():
+    """WXT-13 (Shrike 847 S3): past the cap the shutdown flush wrote nothing, so a SIGTERM during a
+    freeze lost the one episode the operator stopped to capture. The episode now reaches the file as
+    the closing row, and the file grows by that one row only."""
     now, hb, sleep, stop = _driver([(100.6, 100.0), (100.7, 100.65), (110.6, 110.0)])
     s = _s(max_rows=1)
     rows = []
     s.run(hb, rows.append, stop, interval_s=0, now=now, sleep=sleep)
-    assert len(rows) == 1 and rows[0]["truncated"] is False
-    assert s.rows_written == 1
-    assert s.rows_dropped == 1, "the open episode at shutdown was past the cap, and it was COUNTED"
+    assert [(r["truncated"], r["closes_cap"]) for r in rows] == [(False, False), (True, True)]
+    assert rows[0]["capped"] is True
+    assert rows[1]["dropped_before"] == 0
+    assert (s.rows_written, s.rows_dropped) == (2, 0)
 
 
 def test_a_FAILING_SINK_on_the_SHUTDOWN_FLUSH_is_counted_and_RAISES_NOTHING():
@@ -1000,3 +1002,90 @@ def test_a_HALF_READ_tick_at_the_OPEN_keeps_the_counter_it_got_and_names_the_one
     assert f["majflt_blind"] == 3 and f["majflt_episode"] == 4
     assert f["swap_kb_at_open"] is None and f["swap_delta_blind_kb"] is None
     assert f["faults_reason"] == "VmSwap absent from the status file", f
+
+
+# ── WXT-13 (Shrike 847 S3): the count past the cap reaches the file ─────────────────────────────────
+
+
+def _four_episodes():
+    """Four ended episodes: 600, 600, 900 and 700 ms."""
+    return _driver(
+        [
+            (100.6, 100.0),
+            (100.7, 100.65),
+            (110.6, 110.0),
+            (110.7, 110.65),
+            (120.9, 120.0),
+            (121.0, 120.95),
+            (130.7, 130.0),
+            (130.8, 130.75),
+        ]
+    )
+
+
+def test_WXT13_the_closing_row_carries_the_WORST_episode_past_the_cap_and_the_count_of_the_rest():
+    now, hb, sleep, stop = _four_episodes()
+    s = _s(max_rows=1)
+    rows = []
+    s.run(hb, rows.append, stop, interval_s=0, now=now, sleep=sleep)
+    assert [r["closes_cap"] for r in rows] == [False, True]
+    assert rows[0]["dropped_before"] == 0
+    assert rows[1]["lag_ms"] == 900.0 and rows[1]["truncated"] is False
+    assert rows[1]["dropped_before"] == 2, "three episodes past the cap: one in the row, two dropped"
+    assert (s.rows_written, s.rows_dropped) == (2, 2)
+
+
+def test_WXT13_a_tie_past_the_cap_keeps_the_FIRST_episode():
+    """Two 600 ms episodes past the cap. The first has two samples, so the row tells them apart."""
+    seq = [
+        (100.6, 100.0),
+        (100.7, 100.65),
+        (110.6, 110.0),
+        (110.6, 110.0),
+        (110.7, 110.65),
+        (120.6, 120.0),
+        (120.7, 120.65),
+    ]
+    now, hb, sleep, stop = _driver(seq)
+    s = _s(max_rows=1)
+    rows = []
+    s.run(hb, rows.append, stop, interval_s=0, now=now, sleep=sleep)
+    assert rows[1]["lag_ms"] == 600.0 and rows[1]["samples"] == 2
+    assert rows[1]["dropped_before"] == 1
+    assert s._held is None
+
+
+def test_WXT13_a_run_under_the_cap_writes_no_closing_row():
+    now, hb, sleep, stop = _four_episodes()
+    s = _s(max_rows=10)
+    rows = []
+    s.run(hb, rows.append, stop, interval_s=0, now=now, sleep=sleep)
+    assert [r["closes_cap"] for r in rows] == [False] * 4
+    assert (s.rows_written, s.rows_dropped) == (4, 0)
+
+
+def test_WXT13_a_closing_row_the_sink_refuses_is_counted_UNFILED():
+    now, hb, sleep, stop = _four_episodes()
+    s = _s(max_rows=1)
+    s.rows_unfiled = 2
+    seen = []
+
+    def sink(row):
+        seen.append(row)
+        return not row["closes_cap"]
+
+    s.run(hb, sink, stop, interval_s=0, now=now, sleep=sleep)
+    assert len(seen) == 2 and s.rows_unfiled == 3 and s.errors == 0, "the count ADDS (#8031 survivor)"
+
+
+def test_WXT13_a_closing_row_whose_sink_RAISES_is_counted_and_RAISES_NOTHING():
+    now, hb, sleep, stop = _four_episodes()
+    s = _s(max_rows=1)
+    s.errors = 3
+
+    def sink(row):
+        if row["closes_cap"]:
+            raise OSError("disk full")
+
+    s.run(hb, sink, stop, interval_s=0, now=now, sleep=sleep)
+    assert s.errors == 4 and s.rows_unfiled == 0

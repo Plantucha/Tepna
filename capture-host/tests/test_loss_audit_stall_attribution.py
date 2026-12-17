@@ -20,6 +20,8 @@ import json
 import os
 import time
 
+import pytest
+
 import capture
 import loss_audit
 import stallsampler
@@ -239,11 +241,34 @@ def test_an_EMPTY_file_reports_no_worst_lag_rather_than_zero(tmp_path):
 
 
 def test_the_CAP_and_what_it_dropped_travel_with_the_rows(tmp_path):
-    """The rows are a sample for the same reason the stall bin is, so a reader must see the cap."""
+    """The rows are a sample for the same reason the stall bin is, so a reader must see the cap.
+
+    WXT-13 (Shrike 847 S3): the count comes from the CLOSING row. The row that reaches the cap carries
+    0 by construction, so it never answers for the drops."""
     night = str(tmp_path / "2026-09-25")
-    _jsonl(night, _row(), _row(capped=True, dropped_before=7))
+    _jsonl(night, _row(), _row(capped=True, dropped_before=0), _row(capped=True, closes_cap=True, dropped_before=7))
     got = loss_audit.stall_rows(night)
     assert got["capped"] is True and got["dropped_past_cap"] == 7
+
+
+def test_WXT13_a_CAPPED_file_with_no_closing_row_lost_an_UNKNOWN_count(tmp_path):
+    night = str(tmp_path / "2026-09-25")
+    _jsonl(night, _row(), _row(capped=True, dropped_before=0, closes_cap=False))
+    got = loss_audit.stall_rows(night)
+    assert got["capped"] is True and got["dropped_past_cap"] is None
+
+
+@pytest.mark.parametrize("closes, dropped", [("yes", 7), (1, 7), (True, True), (True, "7"), (True, None)])
+def test_WXT13_only_a_TRUE_closing_row_with_an_INT_count_answers(tmp_path, closes, dropped):
+    night = str(tmp_path / "2026-09-25")
+    _jsonl(night, _row(capped=True, dropped_before=0), _row(capped=True, closes_cap=closes, dropped_before=dropped))
+    assert loss_audit.stall_rows(night)["dropped_past_cap"] is None
+
+
+def test_WXT13_an_UNCAPPED_file_keeps_its_count(tmp_path):
+    night = str(tmp_path / "2026-09-25")
+    _jsonl(night, _row(dropped_before=0), _row(dropped_before=0))
+    assert loss_audit.stall_rows(night)["dropped_past_cap"] == 0
 
 
 # ── THE TWO HALVES TOGETHER ──────────────────────────────────────────────────────────────────────────
