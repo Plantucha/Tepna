@@ -11,6 +11,7 @@ import json
 import logging
 import os
 import stat
+import time
 
 import pytest
 
@@ -951,7 +952,7 @@ def test_a_seal_with_no_record_compares_the_header_counts(tmp_path):
     _run(tmp_path, ob, k, store, night)
     os.unlink(os.path.join(ob, "box1-2026-09-19.tepna.verdict.json"))
     o = _run(tmp_path, ob, k, store, night)
-    assert o["status"] == "NOT_APPLICABLE" and "still matches the directory" in o["reason"]
+    assert o["status"] == "NOT_APPLICABLE" and "seal revision 1 still matches the directory" in o["reason"]
     _record(night, "LOSS-VERDICT.json", '{"x": 1}')
     assert _run(tmp_path, ob, k, store, night)["status"] == "PASS" and _revision(ob) == 2
     _record(night, "LOSS-VERDICT.json", '{"x": 12}')
@@ -967,6 +968,53 @@ def test_the_close_is_the_newest_capture_and_never_a_later_verdict(tmp_path):
     assert before is not None and sealbox.closed_at_ms(str(night)) == before
 
 
+def test_a_capture_that_vanished_does_not_hide_the_ones_after_it(tmp_path, monkeypatch):
+    """The listing is sorted, so the file that vanished is the FIRST one read here."""
+    night = tmp_path / "n"
+    night.mkdir()
+    _record(str(night), "a_ECG.txt", "x", mtime=1_790_000_000)
+    _record(str(night), "b_PPG.txt", "x", mtime=1_790_000_500)
+    whole = sealbox.closed_at_ms(str(night))
+    real = os.path.getmtime
+
+    def getmtime(path):
+        if str(path).endswith("a_ECG.txt"):
+            raise FileNotFoundError(path)
+        return real(path)
+
+    monkeypatch.setattr(os.path, "getmtime", getmtime)
+    assert whole is not None and sealbox.closed_at_ms(str(night)) == whole
+
+
+def test_the_close_is_civil_time_on_a_box_that_is_not_in_utc(tmp_path, monkeypatch):
+    """CI runs in UTC, where a floating stamp and an instant are the same number. 2026-01-15 12:00:00Z is
+    07:00 on a clock five hours behind, and the header states 07:00."""
+    night = tmp_path / "n"
+    night.mkdir()
+    noon_utc = int(dt.datetime(2026, 1, 15, 12, 0, tzinfo=dt.timezone.utc).timestamp())
+    _record(str(night), "a_ECG.txt", "x", mtime=noon_utc)
+    with monkeypatch.context() as m:
+        m.setenv("TZ", "EST5")
+        time.tzset()
+        got = sealbox.closed_at_ms(str(night))
+    time.tzset()
+    assert got == (noon_utc - 5 * 3600) * 1000
+
+
+def test_the_record_decodes_the_same_on_a_box_with_any_locale(tmp_path, monkeypatch):
+    path = tmp_path / "v.json"
+    path.write_text('{"result": {"revision": 3, "captured": {"files": 1}}}', encoding="utf-8")
+    seen = []
+
+    def spy(*a, **k):
+        seen.append(k.get("encoding"))
+        return open(*a, **k)
+
+    monkeypatch.setattr(sealbox, "open", spy, raising=False)
+    assert sealbox.sealed_signature(str(path), {"revision": 3}) == {"files": 1}
+    assert seen == ["utf-8"]
+
+
 def test_a_night_of_box_records_alone_is_not_sealed(tmp_path):
     kd, ob, k, store, night = _box(tmp_path)
     for name in os.listdir(night):
@@ -974,4 +1022,5 @@ def test_a_night_of_box_records_alone_is_not_sealed(tmp_path):
     _record(night, "LOSS-VERDICT.json", "{}")
     o = _run(tmp_path, ob, k, store, night)
     assert o["status"] == "NOT_RUN" and "only 1 record(s) the box wrote" in o["reason"]
+    assert o["population"] == {"checked": 0, "eligible": 1, "excluded": 1}
     assert not os.path.exists(os.path.join(ob, "box1-2026-09-19.tepna"))
