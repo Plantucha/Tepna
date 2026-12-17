@@ -5,6 +5,10 @@
 # rule was reverted in the module, the test was observed to fail, and the rule restored. A test
 # written from reading the code passes while catching nothing.
 
+import json
+import pathlib
+import sys
+
 import cpap_spool_caller as C
 
 
@@ -689,3 +693,35 @@ def test_an_unstamped_pass_reads_its_absences_and_never_a_zero():
         ]
     }
     assert C.pass_measurements(summary) == "A=?B/?r/?s, B=failed/?s"
+
+
+# ── write_archive_edf ────────────────────────────────────────────────────────
+def _edf(answer, types=("Summary", "RespiratoryFlow6p25Hz")):
+    seen = []
+
+    async def _run(*argv, timeout):
+        seen.append((argv, timeout))
+        return answer
+
+    return asyncio.run(C.write_archive_edf(_run, "/srv/x/spool", types)), seen
+
+
+def test_the_archive_edf_step_runs_the_tool_in_a_child_for_one_week():
+    files = [{"file": "a", "new": True}, {"file": "b", "new": False}, {"file": "c", "new": True}]
+    report, seen = _edf((1, json.dumps({"files": files, "problems": ["x.bin: the round file is absent"]})))
+    assert report == {"files": 3, "new": 2, "problems": ["x.bin: the round file is absent"]}
+    tool = pathlib.Path(C.__file__).resolve().with_name("cpap_archive_edf.py")
+    assert tool.exists()
+    assert seen == [((sys.executable, str(tool), "/srv/x/spool", "/srv/x/spool/edf", "--days", "7"), 300)]
+
+
+def test_a_pull_of_summary_records_alone_has_no_waveform_to_write():
+    assert _edf((0, "{}"), ("Summary",)) == (None, [])
+    assert _edf((0, "{}"), ()) == (None, [])
+
+
+def test_an_archive_edf_step_with_no_result_says_why_and_counts_nothing():
+    report, _seen = _edf((124, "timed out"))
+    assert report == {"files": None, "new": None, "problems": ["exit 124: timed out"]}
+    report, _seen = _edf((1, "Traceback\n" + "y" * 200 + "\n"))
+    assert report["problems"] == ["exit 1: " + "y" * 200]

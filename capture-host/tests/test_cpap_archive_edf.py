@@ -226,6 +226,119 @@ def test_a_second_run_changes_nothing_and_a_file_that_is_not_ours_stays(tmp_path
     assert sorted(p.name for p in edf.parent.iterdir()) == [edf.name]  # no part file stays
 
 
+DAY = "20261003/20261003_"
+
+
+def _add(tmp_path, signal, raw):
+    """One more round in the store of `_run`, as a later pull commits it, and the next run of the tool."""
+    ledger = tmp_path / "s" / "cpap_spool_ledger.jsonl"
+    name = f"late{len(ledger.read_text().splitlines())}.bin"
+    ledger.write_text(ledger.read_text() + json.dumps({"file": name, "spool_type": signal}) + "\n")
+    if raw is not None:
+        (tmp_path / "s" / "committed" / name).write_bytes(raw)
+    return A.write_store(str(tmp_path / "s"), str(tmp_path / "out"))
+
+
+def _tree(tmp_path):
+    return {p.name: p.read_bytes() for p in (tmp_path / "out" / "DATALOG").rglob("*") if p.is_file()}
+
+
+def test_a_later_signal_that_cuts_a_span_keeps_the_new_file_at_the_old_name(tmp_path):
+    _run(tmp_path, [(FLOW, _signal(FLOW, NIGHT, 400))])
+    res = _add(tmp_path, MASK, _signal(MASK, NIGHT + 160_000, 240))
+    assert _names(res) == [f"{DAY}190000_BRP.edf", f"{DAY}190240_BRP.edf"]
+    assert res["problems"] == [] and res["superseded"] == []
+    assert sorted(_tree(tmp_path)) == [
+        f"20261003_{at}_BRP.{end}" for at in ("190000", "190240") for end in ("edf", "json")
+    ]
+    # The two files hold the 400 s one time.
+    ends = [A._extent(_open(tmp_path, n)[1]) for n in _names(res)]
+    assert ends == [(NIGHT, NIGHT + 160_000), (NIGHT + 160_000, NIGHT + 400_000)]
+
+
+def test_a_later_round_that_moves_the_start_replaces_the_file_it_covers(tmp_path):
+    _run(tmp_path, [(FLOW, _signal(FLOW, NIGHT, 400)), (FLOW, _signal(FLOW, NIGHT + 480_000, 80))])
+    (tmp_path / "out" / "DATALOG" / "20261003" / "note.json").write_text("{}")  # no EDF beside it
+    old = _tree(tmp_path)
+    res = _add(tmp_path, FLOW, _signal(FLOW, NIGHT - 80_000, 80))
+    assert res["problems"] == [] and res["superseded"] == [f"{DAY}190000_BRP.edf"]
+    assert _names(res) == [f"{DAY}185840_BRP.edf", f"{DAY}190800_BRP.edf"]
+    now = _tree(tmp_path)
+    assert sorted(now) == [
+        "20261003_185840_BRP.edf",
+        "20261003_185840_BRP.json",
+        "20261003_190000_BRP.edf.superseded",
+        "20261003_190000_BRP.json.superseded",
+        "20261003_190800_BRP.edf",
+        "20261003_190800_BRP.json",
+        "note.json",
+    ]
+    for end in ("edf", "json"):  # moved, not changed
+        assert now[f"20261003_190000_BRP.{end}.superseded"] == old[f"20261003_190000_BRP.{end}"]
+    # The old name is free, so the next run has nothing left to replace.
+    again = A.write_store(str(tmp_path / "s"), str(tmp_path / "out"))
+    assert again["superseded"] == [] and [f["new"] for f in again["files"]] == [False, False]
+
+
+def test_a_file_that_only_touches_the_new_one_or_has_the_other_type_stays(tmp_path):
+    _run(tmp_path, [(FLOW, _signal(FLOW, NIGHT, 80)), (FLOW, _signal(FLOW, NIGHT + 160_000, 80))])
+    _run(tmp_path / "pld", [(LEAK, _signal(LEAK, NIGHT + 80_000, 80))])
+    for p in (tmp_path / "pld" / "out" / "DATALOG" / "20261003").iterdir():
+        p.rename(tmp_path / "out" / "DATALOG" / "20261003" / p.name)
+    # Another store, with the 80 s between the two BRP files. Its one file overlaps the PLD file only.
+    root = _store(
+        tmp_path / "mid", [("sum.bin", "Summary", _summary()), ("m.bin", FLOW, _signal(FLOW, NIGHT + 80_000, 80))]
+    )
+    res = A.write_store(root, str(tmp_path / "out"))
+    assert _names(res) == [f"{DAY}190120_BRP.edf"] and res["superseded"] == []
+    assert len(_tree(tmp_path)) == 8
+
+
+def test_a_run_that_did_not_read_each_round_replaces_nothing(tmp_path):
+    _run(tmp_path, [(FLOW, _signal(FLOW, NIGHT, 400))])
+    old = _tree(tmp_path)
+    ledger = tmp_path / "s" / "cpap_spool_ledger.jsonl"
+    ledger.write_text(ledger.read_text() + json.dumps({"file": "gone.bin", "spool_type": LEAK}) + "\n")
+    # An unchanged file is no replacement, so it is reported as before.
+    res = A.write_store(str(tmp_path / "s"), str(tmp_path / "out"))
+    assert res["problems"] == ["gone.bin: the round file is absent"]
+    assert [(f["file"], f["new"]) for f in res["files"]] == [(f"{DAY}190000_BRP.edf", False)]
+    stays = "an earlier file stays, because a round did not read"
+    # The same name with other samples.
+    res = _add(tmp_path, MASK, _signal(MASK, NIGHT + 160_000, 240))
+    assert res["problems"][1:] == [f"{DAY}190000_BRP.edf: {stays}", f"{DAY}190240_BRP.edf: {stays}"]
+    assert res["files"] == [] and res["superseded"] == [] and _tree(tmp_path) == old
+    # Another name over the same time.
+    res = _add(tmp_path, FLOW, _signal(FLOW, NIGHT - 80_000, 80))
+    assert f"{DAY}185840_BRP.edf: {stays}" in res["problems"] and _tree(tmp_path) == old
+
+
+def test_the_days_limit_leaves_out_the_older_spans_and_the_older_rounds(tmp_path):
+    """The newest round is 24 h after `NIGHT`, so one day back cuts at `NIGHT` itself."""
+    rounds = [
+        ("sum.bin", "Summary", _summary(), "2026-10-04T23:00:00+00:00"),
+        ("old.bin", FLOW, None, "2026-10-02T22:59:59+00:00"),  # more than a day before the cut
+        ("edge.bin", FLOW, None, "2026-10-02T23:00:00+00:00"),
+        ("a.bin", FLOW, _signal(FLOW, NIGHT - 160_000, 80), "2026-10-03T23:30:00+00:00"),
+        ("b.bin", FLOW, _signal(FLOW, NIGHT, 80), "2026-10-03T23:30:00+00:00"),
+    ]
+    root = _store(tmp_path / "s", rounds)
+    res = A.write_store(root, str(tmp_path / "out"), 1)
+    assert res["problems"] == ["edge.bin: the round file is absent"]
+    assert _names(res) == [f"{DAY}190000_BRP.edf"]
+    assert res["samples"][FLOW] == {"read": 1000, "written": 500}
+    res = A.write_store(root, str(tmp_path / "all"))
+    assert res["problems"] == ["old.bin: the round file is absent", "edge.bin: the round file is absent"]
+    assert _names(res) == [f"{DAY}185720_BRP.edf", f"{DAY}190000_BRP.edf"]
+    # The command takes the limit, and an empty store has no newest round.
+    assert A.main([root, str(tmp_path / "cmd"), "--days", "1"]) == 1
+    assert [p.name for p in (tmp_path / "cmd").rglob("*.edf")] == ["20261003_190000_BRP.edf"]
+    (tmp_path / "empty").mkdir()
+    (tmp_path / "empty" / "cpap_spool_ledger.jsonl").write_text("")
+    assert A.newest_round(str(tmp_path / "empty")) is None
+    assert A.write_store(str(tmp_path / "empty"), str(tmp_path / "o2"), 1)["files"] == []
+
+
 def test_the_command_reports_and_exits(tmp_path, capsys):
     root = _store(tmp_path / "s", [("sum.bin", "Summary", _summary()), ("a.bin", FLOW, _signal(FLOW, NIGHT, 80))])
     assert A.main([root, str(tmp_path / "out")]) == 0
@@ -288,6 +401,7 @@ def test_the_help_states_each_argument(capsys, monkeypatch):
         "\nWrite the AS11's archived waveforms as EDF files.\n",
         " the spool store root (holds cpap_spool_ledger.jsonl and committed/)\n",
         " the folder that receives DATALOG/<day>/*.edf; never the card's own folder\n",
+        " only the spans that start in the last DAYS days before the newest round\n",
     ):
         assert line in shown
 

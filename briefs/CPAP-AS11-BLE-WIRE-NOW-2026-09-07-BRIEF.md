@@ -491,6 +491,10 @@ without a pull loses flow.** The 6.25 Hz depth is one observation.
 - **A file also ends where any signal starts or ends.** The retention depth differs between signals, so the
   oldest nights are uneven. CPAPDex adds the hours of all files. Before this cut, one uneven night
   read about 60 % more hours than the card.
+- **The daemon writes the files itself.** After each pull that takes a waveform it runs the command in a
+  child process for the last 7 days, into `<spool root>/edf`. `spool_pull.archive_edf: false` turns it off.
+- **A later pull can move the start of a file or cut it.** The run then renames its earlier file to
+  `*.superseded` and deletes nothing. A run that did not read each round replaces nothing.
 
 **Measured in the CPAPDex code, 21 nights (2026-11-25 to 2026-12-15) against the card:**
 

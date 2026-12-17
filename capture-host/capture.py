@@ -16444,6 +16444,7 @@ async def _cpap_spool_loop(
     mono=None,
     get_therapy=None,
     marker_path=None,
+    edf_run=None,
 ):
     """The scheduled stored-spool pull: once per day, inside its window, only when nothing contends.
 
@@ -16637,6 +16638,16 @@ async def _cpap_spool_loop(
                     marker_path,
                     why_unsaved,
                 )
+        # Last, because a fault here must not cost the pull: the rounds and the marker are on disk.
+        edf = await cpap_spool_caller.write_archive_edf(edf_run, root, types) if edf_run is not None else None
+        if edf is not None:
+            st(archive_edf=edf)
+            (log.warning if edf["problems"] else log.info)(
+                "CPAP archive EDF: %s file(s), %s new, problems: %s",
+                edf["files"],
+                edf["new"],
+                "; ".join(edf["problems"]) or "none",
+            )
         st(state="idle", detail=None, last_run=t.isoformat(timespec="seconds"))
 
 
@@ -17189,6 +17200,7 @@ def _maybe_start_cpap_spool_pull(
                 st=_spool_st,
                 after_therapy_s=after_therapy_s,
                 harvest_hours=harvest_hours,
+                edf_run=None if scfg.get("archive_edf") is False else _run_helper,
             ),
             "CPAP stored-spool pull",
         )
