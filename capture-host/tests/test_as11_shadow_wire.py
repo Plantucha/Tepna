@@ -191,11 +191,11 @@ def test_resolve_cpap_adapter_maps_a_MAC_to_the_CURRENT_hci(monkeypatch):
 
     async def fake_resolve(mac, refresh=False):
         seen["mac"], seen["refresh"] = mac, refresh
-        return {"00:01:95:CC:53:02": "hci1"}.get(mac)
+        return {"AA:BB:CC:DD:E0:24": "hci1"}.get(mac)
 
     monkeypatch.setattr(capture.link_rssi, "resolve_hci", fake_resolve)
 
-    assert asyncio.run(capture._resolve_cpap_adapter("00:01:95:CC:53:02")) == "hci1"
+    assert asyncio.run(capture._resolve_cpap_adapter("AA:BB:CC:DD:E0:24")) == "hci1"
     assert seen["refresh"] is True, "a cached index is exactly the bug — must bypass the cache"
 
     # A plain hciN name is passed through untouched (back-compat with every existing config).

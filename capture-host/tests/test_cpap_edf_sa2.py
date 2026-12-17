@@ -58,7 +58,7 @@ def test_annotation_types_are_EDF_plus_D_with_zero_record_seconds():
 
 def test_a_written_sa2_matches_the_dictionary_declaration():
     """The whole point of a derived table: the writer is checked against the card, not against itself."""
-    raw = cpap_edf.build_sa2([(0, 97, 64), (1, 96, 65)], (2026, 8, 30, 23, 0, 0), "23221590541")
+    raw = cpap_edf.build_sa2([(0, 97, 64), (1, 96, 65)], (2026, 8, 30, 23, 0, 0), "20000000001")
     edf = _read(cpap_edf.write_edf(raw))
     assert cpap_edf.declaration_matches("SA2", _decl(edf), cpap_edf_dict.TYPES) == []
 
@@ -108,8 +108,8 @@ def test_record_count_rounds_up_to_whole_records():
 
 
 def test_the_serial_reaches_the_recording_id():
-    edf = _read(cpap_edf.write_edf(cpap_edf.build_sa2([(0, 97, 64)], (2026, 8, 30, 23, 0, 0), "23221590541")))
-    assert "SRN=23221590541" in edf.recording_id
+    edf = _read(cpap_edf.write_edf(cpap_edf.build_sa2([(0, 97, 64)], (2026, 8, 30, 23, 0, 0), "20000000001")))
+    assert "SRN=20000000001" in edf.recording_id
     assert "SRN=UNKNOWN" not in edf.recording_id
 
 
@@ -507,7 +507,7 @@ def test_every_type_declares_the_FILE_and_RECORD_counts_of_the_card_it_came_from
     if kind == "STR":
         # One file on the card, so its patient and recording lines are CONSTANT and recorded.
         assert spec["header_const"]["patient"] == "X X X X 02FB D197"
-        assert spec["header_const"]["recording"] == ("Startdate 29-JUL-2026 X X X SRN=23221590541 MID=46 VID=3")
+        assert spec["header_const"]["recording"] == ("Startdate 29-JUL-2026 X X X SRN=20000000001 MID=46 VID=3")
         assert "header_varies" not in spec, "one file varies from nothing"
     else:
         assert spec["header_varies"] == ["patient", "recording"], "recorded, never guessed"

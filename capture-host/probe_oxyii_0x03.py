@@ -498,7 +498,7 @@ async def run(address: str, seconds: float, hz: float, arg_hex: str | None) -> d
 
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description="Measure the 0x03 LIVE_SAMPLES_A record rate (worn ring).")
-    ap.add_argument("--address", default="D1:98:62:7C:92:B3")
+    ap.add_argument("--address", default=None, help="the ring's BLE address, from the box's config.yaml")
     ap.add_argument("--seconds", type=float, default=600.0, help="≥600 recommended (§7.4)")
     ap.add_argument("--hz", type=float, default=5.0, help="poll rate; higher = less saturation risk")
     ap.add_argument("--arg", default=None, help="request-argument hex override, e.g. 0701")
@@ -512,6 +512,8 @@ def main(argv=None) -> int:
     if a.verdict_sample:
         print(json.dumps(verdict_sample(), indent=1))
         return 0
+    if not a.address:
+        ap.error("--address is required: the ring's BLE address, from the box's config.yaml")
     if BleakScanner is None:
         raise SystemExit("probe_oxyii_0x03: bleak is not installed — this probe needs a radio stack")
     res = asyncio.run(run(a.address, a.seconds, a.hz, a.arg))

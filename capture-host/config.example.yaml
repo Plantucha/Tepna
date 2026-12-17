@@ -366,7 +366,7 @@ cpap:                    # ResMed card auto-harvest over an ez Share Wi-Fi SD ad
     # (a 2026-08-25 reboot moved one dongle hci3 -> hci1 and another hci1 -> hci2), and a MAC names the
     # RADIO rather than an index that drifts. A MAC is resolved to the current hciN on every connect, so
     # a renumber self-heals with no restart. A bare `hciN` still works and is passed through unchanged.
-    adapter: "AC:A7:F1:29:9D:1D"   # or: hci1
+    adapter: "AA:BB:CC:DD:E0:1F"   # or: hci1
     # creds_path: as11_creds.json   # AS11 pairing creds (masterPairKey/clientId/ble_addr); default is
                                      # beside this config file. Written by the pairing flow / operator probe.
                                      # A RELATIVE value resolves against THIS FILE's directory (never the

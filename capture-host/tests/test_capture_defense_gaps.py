@@ -237,20 +237,20 @@ def test_startup_defense_check_reads_trusted_flags_for_the_configured_sensors(tm
 
     async def fake(addrs, adapter=None):
         calls.append((list(addrs), adapter))
-        return ["D1:98:62:7C:92:B3"]
+        return ["AA:BB:CC:DD:E0:10"]
 
     monkeypatch.setattr(capture.bonding, "trusted_flags", fake)
     cfg = {
-        "adapter": "00:01:95:CC:53:02",
-        "devices": [{"address": "D1:98:62:7C:92:B3"}, {"address": "24:AC:AC:02:84:96"}, {}],
+        "adapter": "AA:BB:CC:DD:E0:24",
+        "devices": [{"address": "AA:BB:CC:DD:E0:10"}, {"address": "AA:BB:CC:DD:E0:1A"}, {}],
     }
     with caplog.at_level("WARNING"):
         asyncio.run(capture.startup_defense_check("hci0", cfg))
     # ONE call, because every device here inherits the config-level radio. The call LIST is the
     # assertion rather than the flags returned: a per-radio grouping that collapsed to one global call
     # would return the same flags.
-    assert calls == [(["D1:98:62:7C:92:B3", "24:AC:AC:02:84:96"], "00:01:95:CC:53:02")]
-    assert any("D1:98:62:7C:92:B3 is Trusted" in r.getMessage() for r in caplog.records)
+    assert calls == [(["AA:BB:CC:DD:E0:10", "AA:BB:CC:DD:E0:1A"], "AA:BB:CC:DD:E0:24")]
+    assert any("AA:BB:CC:DD:E0:10 is Trusted" in r.getMessage() for r in caplog.records)
 
 
 def test_startup_defense_check_reads_a_pinned_sensor_on_its_own_radio(tmp_path, monkeypatch, caplog):
@@ -263,31 +263,31 @@ def test_startup_defense_check_reads_a_pinned_sensor_on_its_own_radio(tmp_path, 
     ctrl = tmp_path / "control"
     ctrl.write_text("on\n")
     monkeypatch.setattr(capture, "_usb_power_control_path", lambda _h: str(ctrl))
-    mac_a = "00:01:95:CC:53:02"
-    mac_b = "AC:A7:F1:29:9D:1D"
+    mac_a = "AA:BB:CC:DD:E0:24"
+    mac_b = "AA:BB:CC:DD:E0:1F"
     calls = []
 
     async def fake(addrs, adapter=None):
         calls.append((list(addrs), adapter))
-        return ["D1:98:62:7C:92:B3"] if adapter == mac_b else []
+        return ["AA:BB:CC:DD:E0:10"] if adapter == mac_b else []
 
     monkeypatch.setattr(capture.bonding, "trusted_flags", fake)
     cfg = {
         "adapter": mac_a,
         "adapters": {"sena": mac_a, "ub500": mac_b},
         "devices": [
-            {"address": "24:AC:AC:02:84:96"},
-            {"address": "D1:98:62:7C:92:B3", "adapter": "ub500"},
+            {"address": "AA:BB:CC:DD:E0:1A"},
+            {"address": "AA:BB:CC:DD:E0:10", "adapter": "ub500"},
             {"address": "AA:AA:AA:AA:AA:AA", "adapter": "typo"},
         ],
     }
     with caplog.at_level("WARNING"):
         asyncio.run(capture.startup_defense_check("hci0", cfg))
     assert calls == [
-        (["24:AC:AC:02:84:96", "AA:AA:AA:AA:AA:AA"], mac_a),
-        (["D1:98:62:7C:92:B3"], mac_b),
+        (["AA:BB:CC:DD:E0:1A", "AA:AA:AA:AA:AA:AA"], mac_a),
+        (["AA:BB:CC:DD:E0:10"], mac_b),
     ]
-    assert any("D1:98:62:7C:92:B3 is Trusted" in r.getMessage() for r in caplog.records)
+    assert any("AA:BB:CC:DD:E0:10 is Trusted" in r.getMessage() for r in caplog.records)
 
 
 def test_startup_defense_check_survives_a_trusted_flags_failure(tmp_path, monkeypatch, caplog):
@@ -322,8 +322,8 @@ def test_startup_defense_check_survives_an_unbonded_pin_read_failure(tmp_path, m
 
     monkeypatch.setattr(capture.bonding, "is_bonded", boom)
     cfg = {
-        "adapter": "AC:A7:F1:29:9D:1D",
-        "adapters": {"sena": "00:01:95:CC:53:02"},
+        "adapter": "AA:BB:CC:DD:E0:1F",
+        "adapters": {"sena": "AA:BB:CC:DD:E0:24"},
         "devices": [{"name": "H10", "address": "AA:BB:CC:DD:EE:01", "adapter": "sena"}],
     }
     with caplog.at_level("WARNING"):

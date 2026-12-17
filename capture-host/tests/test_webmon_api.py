@@ -76,7 +76,7 @@ RING = {
     "vendor": "Wellue",
     "model": "O2Ring-S",
     "device_id": "S8AW",
-    "address": "D1:98:62:7C:92:B3",
+    "address": "AA:BB:CC:DD:E0:10",
     "streams": ["spo2"],
     "rates": {},
 }
@@ -818,7 +818,7 @@ def _dev_in(cfg, addr):
 
 def test_re_remember_preserves_configured_rates(tmp_path):
     app, cfg, _st, _p, _b = _mk(tmp_path)
-    addr = "24:AC:AC:0C:30:1E"
+    addr = "AA:BB:CC:DD:E0:15"
     cfg["devices"].append(
         {
             "name": "Polar Verity Sense",
@@ -855,7 +855,7 @@ def test_re_remember_keeps_the_established_device_id(tmp_path):
     """device_id is interpolated into every capture filename. Changing it renames the sensor's whole
     future output and orphans it from its own history — the browser guessed AC0C301E from the MAC."""
     app, cfg, _st, _p, _b = _mk(tmp_path)
-    addr = "24:AC:AC:0C:30:1E"
+    addr = "AA:BB:CC:DD:E0:15"
     cfg["devices"].append(
         {
             "name": "Polar Verity Sense",
@@ -889,7 +889,7 @@ def test_re_remember_keeps_the_established_device_id(tmp_path):
 def test_re_remember_preserves_the_optional_flag(tmp_path):
     """An optional backup that loses `optional: true` starts counting as a missing device and reds QC."""
     app, cfg, _st, _p, _b = _mk(tmp_path)
-    addr = "F7:33:8E:CF:E6:BE"
+    addr = "AA:BB:CC:DD:E0:4C"
     cfg["devices"].append(
         {
             "name": "COOSPO",
@@ -924,7 +924,7 @@ def test_re_remember_preserves_the_optional_flag(tmp_path):
 def test_re_remember_still_applies_what_the_caller_DID_send(tmp_path):
     """Merging must not make the endpoint inert — an updated stream list has to land."""
     app, cfg, _st, _p, _b = _mk(tmp_path)
-    addr = "24:AC:AC:0C:30:1E"
+    addr = "AA:BB:CC:DD:E0:15"
     cfg["devices"].append(
         {
             "name": "old",
@@ -960,7 +960,7 @@ def test_re_remember_still_applies_what_the_caller_DID_send(tmp_path):
 
 def test_re_remember_does_not_duplicate_or_reorder(tmp_path):
     app, cfg, _st, _p, _b = _mk(tmp_path)
-    addr = "24:AC:AC:0C:30:1E"
+    addr = "AA:BB:CC:DD:E0:15"
     cfg["devices"].append(
         {
             "name": "V",

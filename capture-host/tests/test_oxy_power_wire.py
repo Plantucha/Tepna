@@ -19,7 +19,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import capture  # noqa: E402
 import oxy_power  # noqa: E402
 
-RING = "D1:98:62:7C:92:B3"
+RING = "AA:BB:CC:DD:E0:10"
 
 
 @pytest.fixture(autouse=True)
@@ -193,7 +193,7 @@ def test_a_busy_offline_slot_on_the_charger_path_is_resource_wait_not_a_strike(t
 
 def test_the_power_gate_is_ring_only_a_polar_charger_pull_is_untouched(tmp_path, monkeypatch):
     """The engine is an O2Ring axis. A Polar sensor on the charger takes the pre-existing path."""
-    h10 = {"name": "H10", "vendor": "Polar", "model": "H10", "address": "24:AC:AC:02:84:96", "device_id": "1"}
+    h10 = {"name": "H10", "vendor": "Polar", "model": "H10", "address": "AA:BB:CC:DD:E0:1A", "device_id": "1"}
     capture.STATUS["devices"]["H10"] = {"charging": True}
     calls = []
 
@@ -213,7 +213,7 @@ def test_the_power_gate_is_ring_only_a_polar_charger_pull_is_untouched(tmp_path,
 def test_a_busy_slot_on_a_polar_charger_pull_touches_no_engine(tmp_path, monkeypatch):
     """The RESOURCE_WAIT branch of the busy handler is ring-only too: a Polar pull refused by the offline
     slot re-arms its latch (pre-existing behaviour) and creates no power engine for the sensor."""
-    h10 = {"name": "H10", "vendor": "Polar", "model": "H10", "address": "24:AC:AC:02:84:96", "device_id": "1"}
+    h10 = {"name": "H10", "vendor": "Polar", "model": "H10", "address": "AA:BB:CC:DD:E0:1A", "device_id": "1"}
     capture.STATUS["devices"]["H10"] = {"charging": True}
 
     async def busy_polar(dev, root):
@@ -224,7 +224,7 @@ def test_a_busy_slot_on_a_polar_charger_pull_touches_no_engine(tmp_path, monkeyp
     _run(
         capture.charger_pull_poller({"pull": {"auto": True, "charger_settle_sec": 0}, "devices": [h10]}, str(tmp_path))
     )
-    assert "24:AC:AC:02:84:96" not in capture._CHARGER_PULLED, "the latch re-arms for the next tick"
+    assert "AA:BB:CC:DD:E0:1A" not in capture._CHARGER_PULLED, "the latch re-arms for the next tick"
     assert "H10" not in capture._POWER
     assert "power" not in capture.STATUS
 
@@ -329,7 +329,7 @@ def test_a_failed_pull_is_a_typed_strike(tmp_path, monkeypatch):
     _quiet_pull_env(monkeypatch)
 
     async def fake_pull(address, out_dir, **kw):
-        raise BleakError("Device with address D1:98:62:7C:92:B3 was not found")
+        raise BleakError("Device with address AA:BB:CC:DD:E0:10 was not found")
 
     monkeypatch.setattr(pull_session, "pull", fake_pull)
     with pytest.raises(BleakError):

@@ -178,9 +178,9 @@ class _FakeClient:
 
 def test_the_probe_assembles_a_full_picture(monkeypatch):
     out = _run(
-        probe.probe("24:AC:AC:0C:30:1E", "hci0", _fs=lambda: _FakeFs(entries=_FS), _client=lambda: _FakeClient())
+        probe.probe("AA:BB:CC:DD:E0:15", "hci0", _fs=lambda: _FakeFs(entries=_FS), _client=lambda: _FakeClient())
     )
-    assert out["address"] == "24:AC:AC:0C:30:1E" and out["hci"] == "hci0"
+    assert out["address"] == "AA:BB:CC:DD:E0:15" and out["hci"] == "hci0"
     assert out["firmware"] == "3.0.16" and out["firmware_parsed"] == [3, 0, 16]
     assert out["offline_supported"] is True
     assert out["filesystem"]["n_sessions"] == 2

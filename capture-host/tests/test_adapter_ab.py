@@ -50,11 +50,11 @@ def test_a_stamped_night_is_attributable(tmp_path):
             tmp_path,
             "2026-07-26",
             [_row(dt.datetime(2026, 7, 26, 22, 0), 1, -60)],
-            stamp="adapter=C6:CF:3C:4E:75:F0 hci=hci2",
+            stamp="adapter=AA:BB:CC:DD:E0:42 hci=hci2",
         ),
         DEV,
     )
-    assert p["adapter"] == ["adapter=C6:CF:3C:4E:75:F0 hci=hci2"]
+    assert p["adapter"] == ["adapter=AA:BB:CC:DD:E0:42 hci=hci2"]
     assert adapter_ab.unattributable(p) == []
 
 
@@ -65,7 +65,7 @@ def test_the_stamp_does_not_break_the_column_header(tmp_path):
         tmp_path,
         "2026-07-27",
         [_row(dt.datetime(2026, 7, 27, 22, 0), 1, -55)],
-        stamp="adapter=AC:A7:F1:29:9D:1D hci=hci0",
+        stamp="adapter=AA:BB:CC:DD:E0:1F hci=hci0",
     )
     got = timeline.read_link_samples(d)
     assert list(got) == ["AA"], f"header mis-parsed with a comment present: {list(got)}"

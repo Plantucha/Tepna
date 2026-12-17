@@ -141,7 +141,7 @@ def _dev(**kw):
         "vendor": "Polar",
         "model": "H10",
         "device_id": "12345678",
-        "address": "24:AC:AC:02:84:96",
+        "address": "AA:BB:CC:DD:E0:1A",
         "streams": ["ecg"],
     }
     d.update(kw)
@@ -248,7 +248,7 @@ def test_run_muse_spawns_muselsl_record_direct_by_address_with_a_night_long_dura
     _run(capture.run_muse(_dev(vendor="Muse", model="S", streams=["eeg"], muse_tool="muselsl"), str(tmp_path)))
     cmd = list(spawned["cmd"])
     assert cmd[:2] == ["muselsl", "record_direct"]
-    assert cmd[cmd.index("--address") + 1] == "24:AC:AC:02:84:96"
+    assert cmd[cmd.index("--address") + 1] == "AA:BB:CC:DD:E0:1A"
     assert "--filename" in cmd and cmd[cmd.index("--duration") + 1] == str(capture.MUSE_RECORD_DURATION_S)
     assert capture.MUSE_RECORD_DURATION_S == 24 * 3600
     assert "record" not in cmd[2:], "the LSL-consumer subcommand must not reappear"
@@ -391,7 +391,7 @@ def test_adapter_watchdog_runs_a_healthy_check(monkeypatch):
     _pin_present(monkeypatch)  # a healthy pass means the pin ANSWERS; the armed failover reads it
     _stop_after(monkeypatch, 1)
     cfg = {"watchdog": {"enabled": True, "interval_sec": 60}, "devices": [_dev(name="H10")]}
-    capture.STATUS["devices"]["H10"] = {"connected": True, "address": "24:AC:AC:02:84:96"}
+    capture.STATUS["devices"]["H10"] = {"connected": True, "address": "AA:BB:CC:DD:E0:1A"}
     capture.STATUS.pop("radio_distress", None)
     _run(capture.adapter_watchdog("hci0", cfg))
     # The poll RAN: the clean path ends by writing the distress report, so its presence is the
@@ -425,10 +425,10 @@ def test_clock_watchdog_resyncs_on_a_drifted_device(monkeypatch):
         "connected": True,
         "clock_skew_sec": 99,
         "clock_skew_floor_sec": 99,
-        "address": "24:AC:AC:02:84:96",
+        "address": "AA:BB:CC:DD:E0:1A",
     }
     _run(capture.clock_watchdog(cfg))
-    assert synced.get("addr") == "24:AC:AC:02:84:96", "a 99 s skew must trigger a re-sync"
+    assert synced.get("addr") == "AA:BB:CC:DD:E0:1A", "a 99 s skew must trigger a re-sync"
 
 
 # ── host_clock_poller ───────────────────────────────────────────────────────────────────────────────
@@ -463,9 +463,9 @@ def test_sync_device_time_sets_the_h10_clock(monkeypatch):
 
     c = FakeClient()
     _ps_install(monkeypatch, c)
-    capture.STATUS["devices"]["H10"] = {"address": "24:AC:AC:02:84:96"}
+    capture.STATUS["devices"]["H10"] = {"address": "AA:BB:CC:DD:E0:1A"}
     # H10 path: set_local_time only (no get). The fake acks the query -> success.
-    r = _run(capture.sync_device_time("24:AC:AC:02:84:96"))
+    r = _run(capture.sync_device_time("AA:BB:CC:DD:E0:1A"))
     assert r["ok"] is True
 
 
@@ -475,8 +475,8 @@ def test_polar_offline_op_pauses_and_resumes(monkeypatch):
     async def op():
         return "done"
 
-    assert _run(capture.polar_offline_op("24:AC:AC:02:84:96", op)) == "done"
-    assert "24:AC:AC:02:84:96" not in capture._POLAR_PAUSED
+    assert _run(capture.polar_offline_op("AA:BB:CC:DD:E0:1A", op)) == "done"
+    assert "AA:BB:CC:DD:E0:1A" not in capture._POLAR_PAUSED
 
 
 # ── a fake GATT client + connect-context injectors (shared by the O2Ring / Polar runners) ───────────
@@ -570,7 +570,7 @@ def _o2dev(**kw):
         "vendor": "Wellue",
         "model": "O2Ring-S",
         "device_id": "S8AW",
-        "address": "D1:98:62:7C:92:B3",
+        "address": "AA:BB:CC:DD:E0:10",
         "streams": ["spo2"],
     }
     d.update(kw)
@@ -1065,7 +1065,7 @@ def _pdev(**kw):
         "vendor": "Polar",
         "model": "H10",
         "device_id": "12345678",
-        "address": "24:AC:AC:02:84:96",
+        "address": "AA:BB:CC:DD:E0:1A",
         "streams": ["ecg"],
     }
     d.update(kw)
@@ -1168,7 +1168,7 @@ def test_connect_context_manager(monkeypatch):
     monkeypatch.setattr(capture, "adapter_kw", no_kw)
 
     async def go():
-        async with capture._connect("24:AC:AC:02:84:96") as c:
+        async with capture._connect("AA:BB:CC:DD:E0:1A") as c:
             events.append("used")
         return c
 
@@ -1191,7 +1191,7 @@ def test_connect_scan_raises_when_the_device_is_not_found(monkeypatch):
     monkeypatch.setattr(capture, "adapter_kw", no_kw)
 
     async def go():
-        async with capture._connect_scan("D1:98:62:7C:92:B3"):
+        async with capture._connect_scan("AA:BB:CC:DD:E0:10"):
             pass
 
     with pytest.raises(BleakDeviceNotFoundError):
@@ -1202,7 +1202,7 @@ def test_connect_scan_connects_a_found_device(monkeypatch):
     import bleak
 
     class _Dev:
-        address = "D1:98:62:7C:92:B3"
+        address = "AA:BB:CC:DD:E0:10"
         name = "S8-AW"
 
     events = []
@@ -1229,7 +1229,7 @@ def test_connect_scan_connects_a_found_device(monkeypatch):
     monkeypatch.setattr(capture, "adapter_kw", no_kw)
 
     async def go():
-        async with capture._connect_scan("D1:98:62:7C:92:B3"):
+        async with capture._connect_scan("AA:BB:CC:DD:E0:10"):
             events.append("u")
 
     _run(go())
@@ -1258,7 +1258,7 @@ def test_connect_scan_falls_back_to_active_when_bluez_refuses_passive(monkeypatc
     import bleak
 
     class _Dev:
-        address = "D1:98:62:7C:92:B3"
+        address = "AA:BB:CC:DD:E0:10"
         name = "S8-AW"
 
     events, calls = [], []
@@ -1283,7 +1283,7 @@ def test_connect_scan_falls_back_to_active_when_bluez_refuses_passive(monkeypatc
     monkeypatch.setattr(capture, "adapter_kw", no_kw)
 
     async def go():
-        async with capture._connect_scan("D1:98:62:7C:92:B3"):
+        async with capture._connect_scan("AA:BB:CC:DD:E0:10"):
             events.append("u")
 
     _run(go())
@@ -1296,7 +1296,7 @@ def test_connect_scan_skips_passive_once_the_stack_has_refused_it(monkeypatch):
     import bleak
 
     class _Dev:
-        address = "D1:98:62:7C:92:B3"
+        address = "AA:BB:CC:DD:E0:10"
         name = "S8-AW"
 
     calls = []
@@ -1321,7 +1321,7 @@ def test_connect_scan_skips_passive_once_the_stack_has_refused_it(monkeypatch):
     monkeypatch.setattr(capture, "adapter_kw", no_kw)
 
     async def go():
-        async with capture._connect_scan("D1:98:62:7C:92:B3"):
+        async with capture._connect_scan("AA:BB:CC:DD:E0:10"):
             pass
 
     _run(go())
@@ -1349,7 +1349,7 @@ def test_connect_scan_propagates_a_real_scan_error(monkeypatch):
     monkeypatch.setattr(capture, "adapter_kw", no_kw)
 
     async def go():
-        async with capture._connect_scan("D1:98:62:7C:92:B3"):
+        async with capture._connect_scan("AA:BB:CC:DD:E0:10"):
             pass
 
     with pytest.raises(BleakError):
@@ -1383,7 +1383,7 @@ def test_main_wires_up_and_stops(tmp_path, monkeypatch):
     import yaml as _yaml
 
     cfg = {
-        "adapter": "AC:A7:F1:29:9D:1D",
+        "adapter": "AA:BB:CC:DD:E0:1F",
         "root": str(tmp_path),
         "web": {"enabled": True, "host": "127.0.0.1", "port": 0},
         "devices": [_pdev()],
@@ -1433,7 +1433,7 @@ def test_main_wires_up_and_stops(tmp_path, monkeypatch):
     monkeypatch.setattr(_sys, "argv", ["capture.py", "--config", str(cfgp)])
     capture._STOP.clear()
     _run(capture.main())
-    assert capture.ADAPTER == "AC:A7:F1:29:9D:1D"
+    assert capture.ADAPTER == "AA:BB:CC:DD:E0:1F"
 
 
 def test_main_with_an_instance_serves_only_that_radios_devices(tmp_path, monkeypatch):
@@ -1446,9 +1446,9 @@ def test_main_with_an_instance_serves_only_that_radios_devices(tmp_path, monkeyp
     import yaml as _yaml
 
     cfg = {
-        "adapter": "AC:A7:F1:29:9D:1D",
+        "adapter": "AA:BB:CC:DD:E0:1F",
         "root": str(tmp_path),
-        "adapters": {"sena": "00:01:95:CC:53:02", "ub500": "AC:A7:F1:29:9D:1D"},
+        "adapters": {"sena": "AA:BB:CC:DD:E0:24", "ub500": "AA:BB:CC:DD:E0:1F"},
         "web": {"enabled": True, "host": "127.0.0.1", "port": 0},
         "devices": [_pdev()],
     }
@@ -1494,7 +1494,7 @@ def test_main_with_an_instance_serves_only_that_radios_devices(tmp_path, monkeyp
     monkeypatch.setattr(_sys, "argv", ["capture.py", "--config", str(cfgp), "--instance", "sena"])
     capture._STOP.clear()
     _run(capture.main())
-    assert capture.ADAPTER == "00:01:95:CC:53:02", "the instance's radio must win over the global"
+    assert capture.ADAPTER == "AA:BB:CC:DD:E0:24", "the instance's radio must win over the global"
     assert capture.INSTANCE == "sena"
 
 
@@ -1517,9 +1517,9 @@ def test_run_polar_drops_the_link_when_not_worn_too_long(tmp_path, monkeypatch):
     loop trips should_drop_not_worn and breaks with the battery-saving message."""
     _polar_common(monkeypatch)
     monkeypatch.setattr(capture, "_DROP_NOT_WORN_SEC", 0.001)  # trip immediately
-    capture._WORN_SINCE["24:AC:AC:02:84:96"] = 0.0  # not-worn since the epoch
+    capture._WORN_SINCE["AA:BB:CC:DD:E0:1A"] = 0.0  # not-worn since the epoch
     capture.devcaps.reset()
-    capture.devcaps.record("24:AC:AC:02:84:96", "can_charge", True, source="test: a unit observed to charge")
+    capture.devcaps.record("AA:BB:CC:DD:E0:1A", "can_charge", True, source="test: a unit observed to charge")
     c = FakePolarClient(start_status=0x00, hr_frame=bytes([0x04, 0]))  # contact absent, HR 0: off body
     _inject_connect(monkeypatch, c)
     calls = {"n": 0}
@@ -1552,10 +1552,10 @@ def test_adapter_watchdog_recovers_a_phantom_link(monkeypatch):
         "watchdog": {"enabled": True, "interval_sec": 1, "grace_checks": 1, "max_adapter_cycles": 3},
         "devices": [_dev(name="H10")],
     }
-    capture.STATUS["devices"]["H10"] = {"connected": False, "address": "24:AC:AC:02:84:96"}  # ...we say no
+    capture.STATUS["devices"]["H10"] = {"connected": False, "address": "AA:BB:CC:DD:E0:1A"}  # ...we say no
     _stop_after(monkeypatch, 1)
     _pin_present(monkeypatch)  # the three probes: unstubbed, they read the host's own radio
-    _run(capture.adapter_watchdog("AC:A7:F1:29:9D:1D", cfg))
+    _run(capture.adapter_watchdog("AA:BB:CC:DD:E0:1F", cfg))
     assert any("disconnect" in d for d in disconnects), "a phantom link must be cleared (L1)"
 
 
@@ -1946,7 +1946,7 @@ def test_clock_watchdog_resyncs_on_absolute_drift(monkeypatch):
         "connected": True,
         "clock_skew_sec": 5,
         "clock_skew_floor_sec": 5,
-        "address": "24:AC:AC:02:84:96",
+        "address": "AA:BB:CC:DD:E0:1A",
     }
     _run(capture.clock_watchdog(cfg))
     assert synced, "an absolute skew past tolerance must re-sync even without a jump"
@@ -2175,14 +2175,14 @@ def test_run_polar_hr_worn_pushes_rr_and_bpm(tmp_path, monkeypatch):
     """An HR frame that is worn (contact detected) with an RR interval drives the worn-clear, RR-push and
     BPM-push branches (561-562, 565-568)."""
     _polar_common(monkeypatch)
-    capture._WORN_SINCE["24:AC:AC:02:84:96"] = 123.0  # a stale not-worn ts that worn must clear
+    capture._WORN_SINCE["AA:BB:CC:DD:E0:1A"] = 123.0  # a stale not-worn ts that worn must clear
     hr = bytes([0x06, 57]) + (870).to_bytes(2, "little")  # flags: contact supported+detected; one RR
     c = FlexPolarClient(data_frames=[_ecg_frame()], hr_frame=hr, start_status=0x00)
     _inject_connect(monkeypatch, c)
     _stop_after(monkeypatch, 1)
     _run(capture.run_polar(_pdev(streams=["ecg", "hr"]), str(tmp_path)))
     assert capture.STATUS["devices"]["H10"]["worn"] is True
-    assert "24:AC:AC:02:84:96" not in capture._WORN_SINCE, "worn contact must clear the not-worn clock"
+    assert "AA:BB:CC:DD:E0:1A" not in capture._WORN_SINCE, "worn contact must clear the not-worn clock"
 
 
 def test_run_polar_feature_read_failure_is_logged(tmp_path, monkeypatch):
@@ -2710,7 +2710,7 @@ def test_run_oxyii_syncs_rtc_on_a_new_session(tmp_path, monkeypatch):
     capture._RECOVER.clear()
     capture._OXYII_RTC_AT.clear()
     capture.STATUS.setdefault("devices", {}).setdefault("Ring", {}).pop("clock_synced", None)
-    capture._OXYII_LAST_DURATION["D1:98:62:7C:92:B3"] = 5000  # a big prior duration...
+    capture._OXYII_LAST_DURATION["AA:BB:CC:DD:E0:10"] = 5000  # a big prior duration...
     c = FakeGattClient()
     c.on_live = lambda data: (
         c.notify(0, _oxyii_frame(oxyii.OP_LIVE, _oxyii_live_body(duration=10))) if data[1] == oxyii.OP_LIVE else None
@@ -2730,7 +2730,7 @@ def test_run_oxyii_syncs_rtc_on_a_new_session(tmp_path, monkeypatch):
 # ── restart STORM: 4 session restarts in 120 s → drop the link, hold off, resume when the hold expires ──
 import time as _time  # noqa: E402
 
-_RING = "D1:98:62:7C:92:B3"
+_RING = "AA:BB:CC:DD:E0:10"
 
 
 def _clear_storm_state():
@@ -2895,7 +2895,7 @@ def test_the_rings_pull_progress_reports_an_absence_when_the_size_is_unknown(tmp
 # ── polar_offline_op: waits for the live link to drop before taking the slot (1124) ────────────────────
 def test_polar_offline_op_waits_for_the_link_to_drop(monkeypatch):
     capture._POLAR_PAUSED.clear()
-    capture.STATUS["devices"]["H10"] = {"address": "24:AC:AC:02:84:96", "connected": True}
+    capture.STATUS["devices"]["H10"] = {"address": "AA:BB:CC:DD:E0:1A", "connected": True}
 
     async def fake_sleep(_s):
         capture.STATUS["devices"]["H10"]["connected"] = False  # drops after the first 0.1 s wait tick
@@ -2905,7 +2905,7 @@ def test_polar_offline_op_waits_for_the_link_to_drop(monkeypatch):
     async def op():
         return "ok"
 
-    assert _run(capture.polar_offline_op("24:AC:AC:02:84:96", op)) == "ok"
+    assert _run(capture.polar_offline_op("AA:BB:CC:DD:E0:1A", op)) == "ok"
 
 
 # ── _connect_scan: a disconnect error in teardown is swallowed (294-295) ────────────────────────────────
@@ -2913,7 +2913,7 @@ def test_connect_scan_swallows_a_disconnect_error(monkeypatch):
     import bleak
 
     class _Dev:
-        address = "D1:98:62:7C:92:B3"
+        address = "AA:BB:CC:DD:E0:10"
         name = "S8-AW"
 
     class _BC:
@@ -2938,7 +2938,7 @@ def test_connect_scan_swallows_a_disconnect_error(monkeypatch):
     monkeypatch.setattr(capture, "adapter_kw", no_kw)
 
     async def go():
-        async with capture._connect_scan("D1:98:62:7C:92:B3"):
+        async with capture._connect_scan("AA:BB:CC:DD:E0:10"):
             pass
 
     _run(go())  # the disconnect error in the finally must be swallowed
@@ -3087,7 +3087,7 @@ def test_adapter_watchdog_skips_while_paused(monkeypatch):
     monkeypatch.setattr(capture.bonding, "_btctl", fake_btctl)
     _pin_present(monkeypatch)  # the pause is what must silence the probe, not an absent pin
     cfg = {"watchdog": {"enabled": True, "interval_sec": 1}, "devices": [_dev(name="H10")]}
-    capture.STATUS["devices"]["H10"] = {"connected": True, "address": "24:AC:AC:02:84:96"}
+    capture.STATUS["devices"]["H10"] = {"connected": True, "address": "AA:BB:CC:DD:E0:1A"}
     capture._OXYII_PAUSE.set()
     try:
         _stop_after(monkeypatch, 1)
@@ -3111,7 +3111,7 @@ def test_adapter_watchdog_swallows_a_btctl_info_error(monkeypatch):
     monkeypatch.setattr(capture.bonding, "_btctl", boom)
     _stop_after(monkeypatch, 1)
     cfg = {"watchdog": {"enabled": True, "interval_sec": 1}, "devices": [_dev(name="H10")]}
-    capture.STATUS["devices"]["H10"] = {"connected": True, "address": "24:AC:AC:02:84:96"}
+    capture.STATUS["devices"]["H10"] = {"connected": True, "address": "AA:BB:CC:DD:E0:1A"}
     _pin_present(monkeypatch)  # the three probes: unstubbed, they read the host's own radio
     _run(capture.adapter_watchdog("hci0", cfg))
 
@@ -3132,7 +3132,7 @@ def test_adapter_watchdog_logs_recovery_and_survives_a_disconnect_error(monkeypa
     monkeypatch.setattr(capture.bonding, "_btctl", fake_btctl)
     _stop_after(monkeypatch, 2)
     cfg = {"watchdog": {"enabled": True, "interval_sec": 1, "grace_checks": 5}, "devices": [_dev(name="H10")]}
-    capture.STATUS["devices"]["H10"] = {"connected": False, "address": "24:AC:AC:02:84:96"}
+    capture.STATUS["devices"]["H10"] = {"connected": False, "address": "AA:BB:CC:DD:E0:1A"}
     _pin_present(monkeypatch)  # the three probes: unstubbed, they read the host's own radio
     _run(capture.adapter_watchdog("hci0", cfg))
     assert calls["n"] >= 2  # both checks ran; the second read healthy
@@ -3176,9 +3176,9 @@ def test_adapter_watchdog_stops_after_the_power_cycle_cap(monkeypatch, caplog):
         "watchdog": {"enabled": True, "interval_sec": 1, "grace_checks": 1, "max_adapter_cycles": 1},
         "devices": [_dev(name="H10")],
     }
-    capture.STATUS["devices"]["H10"] = {"connected": False, "address": "24:AC:AC:02:84:96"}
+    capture.STATUS["devices"]["H10"] = {"connected": False, "address": "AA:BB:CC:DD:E0:1A"}
     with caplog.at_level(logging.ERROR):
-        _run(capture.adapter_watchdog("AC:A7:F1:29:9D:1D", cfg))
+        _run(capture.adapter_watchdog("AA:BB:CC:DD:E0:1F", cfg))
     assert ticks["n"] == 2, "the scenario needs a SECOND wedged check to reach the cap"
     assert len(power_offs) == 1, f"cap is 1 power-cycle; sent {len(power_offs)}"
     give_ups = [
@@ -3209,7 +3209,7 @@ def test_clock_watchdog_skips_while_paused(monkeypatch):
         "connected": True,
         "clock_skew_sec": 5,
         "clock_skew_floor_sec": 5,  # adrift → a re-sync is due on any unpaused tick
-        "address": "24:AC:AC:02:84:96",
+        "address": "AA:BB:CC:DD:E0:1A",
     }
     capture._POLAR_PAUSED.add("x")
     try:
@@ -3221,7 +3221,7 @@ def test_clock_watchdog_skips_while_paused(monkeypatch):
     capture._STOP.clear()
     _stop_after(monkeypatch, 1)
     _run(capture.clock_watchdog(cfg))
-    assert synced == ["24:AC:AC:02:84:96"]
+    assert synced == ["AA:BB:CC:DD:E0:1A"]
 
 
 def test_clock_watchdog_ignores_non_polar_and_in_tolerance_devices(monkeypatch):
@@ -3249,7 +3249,7 @@ def test_clock_watchdog_ignores_non_polar_and_in_tolerance_devices(monkeypatch):
         "connected": True,
         "clock_skew_sec": 0.1,
         "clock_skew_floor_sec": 0.1,  # in tolerance, steady
-        "address": "24:AC:AC:02:84:96",
+        "address": "AA:BB:CC:DD:E0:1A",
     }
     _run(capture.clock_watchdog(cfg))
     assert synced == [], "neither a non-Polar nor an in-tolerance steady device is re-synced"
@@ -3265,7 +3265,7 @@ def test_clock_watchdog_resyncs_on_a_jump(monkeypatch):
         return {"ok": True}  # one sync ends the loop
 
     monkeypatch.setattr(capture, "sync_device_time", fake_sync)
-    st = {"connected": True, "clock_skew_sec": 0.0, "clock_skew_floor_sec": 0.0, "address": "24:AC:AC:02:84:96"}
+    st = {"connected": True, "clock_skew_sec": 0.0, "clock_skew_floor_sec": 0.0, "address": "AA:BB:CC:DD:E0:1A"}
     capture.STATUS["devices"]["H10"] = st
     calls = {"n": 0}
 
@@ -3284,7 +3284,7 @@ def test_clock_watchdog_resyncs_on_a_jump(monkeypatch):
         "devices": [_dev(name="H10")],
     }
     _run(capture.clock_watchdog(cfg))
-    assert synced == ["24:AC:AC:02:84:96"]
+    assert synced == ["AA:BB:CC:DD:E0:1A"]
 
 
 def _clock_watchdog_error_case(monkeypatch, caplog, raiser):
@@ -3309,7 +3309,7 @@ def _clock_watchdog_error_case(monkeypatch, caplog, raiser):
         "connected": True,
         "clock_skew_sec": 5,
         "clock_skew_floor_sec": 5,  # adrift → attempt sync
-        "address": "24:AC:AC:02:84:96",
+        "address": "AA:BB:CC:DD:E0:1A",
     }
     with caplog.at_level(logging.INFO):
         _run(capture.clock_watchdog(cfg))
@@ -3417,7 +3417,7 @@ def test_rssi_poller_skips_while_paused(tmp_path, monkeypatch):
 
     monkeypatch.setattr(capture.link_rssi, "read_rssi", fake_read)
     cfg = {"link": {"rssi_enabled": True, "log_enabled": False, "rssi_interval_sec": 25}, "devices": [_dev(name="H10")]}
-    capture.STATUS["devices"]["H10"] = {"connected": True, "address": "24:AC:AC:02:84:96"}
+    capture.STATUS["devices"]["H10"] = {"connected": True, "address": "AA:BB:CC:DD:E0:1A"}
     capture._POLAR_PAUSED.add("x")
     try:
         _stop_after(monkeypatch, 1)
@@ -3428,7 +3428,7 @@ def test_rssi_poller_skips_while_paused(tmp_path, monkeypatch):
     capture._STOP.clear()
     _stop_after(monkeypatch, 1)
     _run(capture.rssi_poller("hci0", cfg, str(tmp_path)))
-    assert reads == ["24:AC:AC:02:84:96"]
+    assert reads == ["AA:BB:CC:DD:E0:1A"]
     assert capture.STATUS["devices"]["H10"]["rssi"] == -60
 
 
@@ -3577,8 +3577,8 @@ def test_main_forget_stops_the_runner(tmp_path, monkeypatch):
         return "APP"
 
     async def fake_start(app, host, port):
-        capture.STATUS["devices"]["Ring"] = {"address": "D1:98:62:7C:92:B3"}
-        captured["forget"]("D1:98:62:7C:92:B3")  # forget while the runner task is live
+        capture.STATUS["devices"]["Ring"] = {"address": "AA:BB:CC:DD:E0:10"}
+        captured["forget"]("AA:BB:CC:DD:E0:10")  # forget while the runner task is live
 
         class _R:
             async def cleanup(self):
@@ -3597,7 +3597,7 @@ def test_main_forget_stops_the_runner(tmp_path, monkeypatch):
                 "vendor": "Wellue",
                 "model": "O2Ring-S",
                 "device_id": "S8AW",
-                "address": "D1:98:62:7C:92:B3",
+                "address": "AA:BB:CC:DD:E0:10",
                 "streams": ["spo2"],
             }
         ],
@@ -3684,7 +3684,7 @@ def test_main_applies_overrides_and_migrates_wellue_ppg(tmp_path, monkeypatch):
                 "vendor": "Wellue",
                 "model": "O2Ring-S",
                 "device_id": "S8AW",
-                "address": "D1:98:62:7C:92:B3",
+                "address": "AA:BB:CC:DD:E0:10",
                 "streams": ["spo2"],
             }
         ],
@@ -3719,7 +3719,7 @@ def test_main_dispatches_muse_and_legacy_viatom(tmp_path, monkeypatch):
                 "vendor": "Viatom",
                 "model": "O2Ring",
                 "device_id": "V1",
-                "address": "D1:98:62:7C:92:B4",
+                "address": "AA:BB:CC:DD:E0:11",
                 "streams": ["spo2"],
                 "protocol": "legacy",
             },
@@ -3796,7 +3796,7 @@ def test_main_pull_closure_dispatches_and_errors(tmp_path, monkeypatch):
     monkeypatch.setattr(webmon, "start", fake_start)
 
     cfg = {
-        "adapter": "AC:A7:F1:29:9D:1D",
+        "adapter": "AA:BB:CC:DD:E0:1F",
         "root": str(tmp_path),
         "web": {"enabled": True, "host": "127.0.0.1", "port": 0},
         "devices": [
@@ -3805,7 +3805,7 @@ def test_main_pull_closure_dispatches_and_errors(tmp_path, monkeypatch):
                 "vendor": "Wellue",
                 "model": "O2Ring-S",
                 "device_id": "S8AW",
-                "address": "D1:98:62:7C:92:B3",
+                "address": "AA:BB:CC:DD:E0:10",
                 "streams": ["spo2"],
             }
         ],
@@ -3864,7 +3864,7 @@ def test_main_pull_closure_without_a_ring_raises(tmp_path, monkeypatch):
     monkeypatch.setattr(webmon, "make_app", fake_make_app)
     monkeypatch.setattr(webmon, "start", fake_start)
     cfg = {
-        "adapter": "AC:A7:F1:29:9D:1D",
+        "adapter": "AA:BB:CC:DD:E0:1F",
         "root": str(tmp_path),
         "web": {"enabled": True, "host": "127.0.0.1", "port": 0},
         "devices": [_pdev()],
@@ -4234,7 +4234,7 @@ def test_main_signals_ready_and_announces_start(tmp_path, monkeypatch):
 
     monkeypatch.setattr(webmon, "start", fake_start)
     cfg = {
-        "adapter": "AC:A7:F1:29:9D:1D",
+        "adapter": "AA:BB:CC:DD:E0:1F",
         "root": str(tmp_path),
         "web": {"enabled": True, "host": "127.0.0.1", "port": 0},
         "alerts": {"enabled": True, "webhook_url": "https://hook"},
@@ -5027,7 +5027,7 @@ def test_run_polar_keeps_the_link_when_the_same_stream_is_silent_after_a_re_nego
     starts = [w for w in c.writes if w and w[0] == 0x02]
     assert len(starts) == 2, f"expected one re-negotiation, then a kept link: {len(starts)} STARTs"
     assert caplog.text.count("keeping the link") == 1, "the excused stream must leave the watch, not re-fire"
-    assert capture._SILENT_BEHIND_LIVE == {"24:AC:AC:02:84:96": frozenset({"ecg"})}
+    assert capture._SILENT_BEHIND_LIVE == {"AA:BB:CC:DD:E0:1A": frozenset({"ecg"})}
 
 
 def test_run_polar_forgets_a_silence_once_the_stream_delivers_again(tmp_path, monkeypatch):
@@ -5035,7 +5035,7 @@ def test_run_polar_forgets_a_silence_once_the_stream_delivers_again(tmp_path, mo
     _run(capture.run_polar(_pdev(streams=["ecg", "hr"]), str(tmp_path)))
     starts = [w for w in c.writes if w and w[0] == 0x02]
     assert len(starts) == 2, f"a delivering stream was torn down: {len(starts)} STARTs"
-    assert capture._SILENT_BEHIND_LIVE == {"24:AC:AC:02:84:96": frozenset()}
+    assert capture._SILENT_BEHIND_LIVE == {"AA:BB:CC:DD:E0:1A": frozenset()}
 
 
 @pytest.mark.parametrize("resumed", [False, True])
@@ -5483,12 +5483,12 @@ def test_connect_timeout_error_says_what_it_means(monkeypatch):
 
     async def go():
         with pytest.raises(TimeoutError) as ei:
-            async with capture._connect("24:AC:AC:02:84:96"):
+            async with capture._connect("AA:BB:CC:DD:E0:1A"):
                 pass  # pragma: no cover — connect never yields
         return ei.value
 
     err = _run(go())
-    assert "24:AC:AC:02:84:96" in str(err) and "out of range" in str(err)
+    assert "AA:BB:CC:DD:E0:1A" in str(err) and "out of range" in str(err)
     assert capture.transient_ble_error(err), "must still classify as retryable, not a hard failure"
 
 
@@ -5589,12 +5589,12 @@ def test_connect_scan_timeout_error_says_what_it_means(monkeypatch):
 
     async def go():
         with pytest.raises(TimeoutError) as ei:
-            async with capture._connect_scan("D1:98:62:7C:92:B3"):
+            async with capture._connect_scan("AA:BB:CC:DD:E0:10"):
                 pass  # pragma: no cover — connect never yields
         return ei.value
 
     err = _run(go())
-    assert "D1:98:62:7C:92:B3" in str(err) and "out of range" in str(err)
+    assert "AA:BB:CC:DD:E0:10" in str(err) and "out of range" in str(err)
 
 
 # ── shutdown must terminate, and must name what refused to stop ─────────────────────────────────────
@@ -6572,7 +6572,7 @@ def test_a_pmd_device_is_bonded_with_its_own_address_and_the_pinned_adapter(tmp_
     _inject_connect(monkeypatch, c)
     _stop_after(monkeypatch, 1)
     _run(capture.run_polar(_pdev(), str(tmp_path)))
-    assert seen and seen[0] == ("24:AC:AC:02:84:96", capture.ADAPTER), (
+    assert seen and seen[0] == ("AA:BB:CC:DD:E0:1A", capture.ADAPTER), (
         "the device's own address, and the pinned adapter"
     )
 
@@ -8108,7 +8108,7 @@ def test_run_polar_resumes_a_recent_fileset(tmp_path, monkeypatch, caplog):
     monkeypatch.setattr(capture, "night_dir", lambda root, when: str(tmp_path))
     dev = {
         "name": "H10",
-        "address": "C2:11:44:AB:9E:01",
+        "address": "AA:BB:CC:DD:E0:92",
         "vendor": "Polar",
         "model": "H10",
         "device_id": "02849638",
@@ -8160,7 +8160,7 @@ def test_run_polar_resume_logs_and_adopts_the_previous_folder(tmp_path, monkeypa
     monkeypatch.setattr(capture, "night_dir", lambda root, when: today)
     dev = {
         "name": "H10",
-        "address": "C2:11:44:AB:9E:01",
+        "address": "AA:BB:CC:DD:E0:92",
         "vendor": "Polar",
         "model": "H10",
         "device_id": "02849638",
@@ -8203,7 +8203,7 @@ def test_run_polar_resume_disabled_by_zero_window(tmp_path, monkeypatch):
     monkeypatch.setattr(capture, "_RESUME_WINDOW_S", 0.0)
     dev = {
         "name": "H10",
-        "address": "C2:11:44:AB:9E:01",
+        "address": "AA:BB:CC:DD:E0:92",
         "vendor": "Polar",
         "model": "H10",
         "device_id": "02849638",
@@ -10614,7 +10614,7 @@ def test_clock_watchdog_ignores_a_latency_spike_and_reads_the_envelope(monkeypat
         "connected": True,
         "clock_skew_sec": -2.5,  # THIS frame landed late — well past tolerance
         "clock_skew_floor_sec": -0.01,  # the window says the clock itself is fine
-        "address": "24:AC:AC:02:84:96",
+        "address": "AA:BB:CC:DD:E0:1A",
     }
     _run(capture.clock_watchdog(cfg))
     assert synced == [], "a late packet re-synced a healthy clock — the watchdog read the wrong key"
@@ -10638,7 +10638,7 @@ def test_clock_watchdog_declines_to_act_before_the_window_has_measured(monkeypat
         "connected": True,
         "clock_skew_sec": 99,
         "clock_skew_floor_sec": None,
-        "address": "24:AC:AC:02:84:96",
+        "address": "AA:BB:CC:DD:E0:1A",
     }
     _run(capture.clock_watchdog(cfg))
     assert synced == [], "acted on a quantity the window had not measured"
@@ -10840,9 +10840,9 @@ def test_a_unit_never_observed_to_charge_is_NEVER_dropped_for_power(tmp_path, mo
     is null, not a dock. Same session shape as the drop test above, capability unrecorded ⇒ no drop."""
     _polar_common(monkeypatch)
     monkeypatch.setattr(capture, "_DROP_NOT_WORN_SEC", 0.001)
-    capture._WORN_SINCE["24:AC:AC:02:84:96"] = 0.0
+    capture._WORN_SINCE["AA:BB:CC:DD:E0:1A"] = 0.0
     capture.devcaps.reset()
-    assert capture.devcaps.get("24:AC:AC:02:84:96", "can_charge") is None
+    assert capture.devcaps.get("AA:BB:CC:DD:E0:1A", "can_charge") is None
     c = FakePolarClient(start_status=0x00, hr_frame=bytes([0x04, 0]))
     _inject_connect(monkeypatch, c)
     calls = {"n": 0}

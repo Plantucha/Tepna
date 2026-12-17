@@ -381,11 +381,11 @@ def verdict_object(
 def verdict_sample() -> dict:
     """The object the adoption gate reads: a synthetic night on which one radio missed once."""
     rows = [
-        parse_row(row(1_700_000_000_000 + i * 60_000, "hci0", "00:01:95:CC:53:02", True, True, i != 7, 12))
+        parse_row(row(1_700_000_000_000 + i * 60_000, "hci0", "AA:BB:CC:DD:E0:24", True, True, i != 7, 12))
         for i in range(10)
     ]
     rows += [
-        parse_row(row(1_700_000_000_000 + i * 60_000, "hci1", "28:0C:50:0C:18:FD", False, True, True, 9))
+        parse_row(row(1_700_000_000_000 + i * 60_000, "hci1", "AA:BB:CC:DD:E0:33", False, True, True, 9))
         for i in range(10)
     ]
     return verdict_object([r for r in rows if r], night="<synthetic>", root="<synthetic>")

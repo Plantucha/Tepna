@@ -107,7 +107,7 @@ def _poll(monkeypatch, cpap_status, restarts):
     _wire(monkeypatch, restarts)
     capture._STOP.clear()
     _stop_after(monkeypatch, 1)
-    capture.STATUS["devices"]["H10"] = {"connected": True, "address": "24:AC:AC:02:84:96"}
+    capture.STATUS["devices"]["H10"] = {"connected": True, "address": "AA:BB:CC:DD:E0:1A"}
     capture.STATUS["cpap"] = dict(cpap_status)
     capture.STATUS.pop("cpap_wedge", None)
     cfg = {"watchdog": {"enabled": True, "interval_sec": 60}, "devices": [_dev(name="H10")]}
@@ -198,7 +198,7 @@ def test_A_RESTART_THAT_DOES_NOT_HELP_IS_NOT_REPEATED_WITHOUT_BOUND(monkeypatch)
     _healthy_pin(monkeypatch)  # this rig leaked the same four probes as `_wire` did
     capture._STOP.clear()
     _stop_after(monkeypatch, bluez_wedge.MAX_RESTARTS_PER_DAY + 3)
-    capture.STATUS["devices"]["H10"] = {"connected": True, "address": "24:AC:AC:02:84:96"}
+    capture.STATUS["devices"]["H10"] = {"connected": True, "address": "AA:BB:CC:DD:E0:1A"}
     capture.STATUS["cpap"] = _cpap(600, 120)
     cfg = {"watchdog": {"enabled": True, "interval_sec": 60}, "devices": [_dev(name="H10")]}
     _run(capture.adapter_watchdog("hci0", cfg))
@@ -282,7 +282,7 @@ def test_A_FIRING_IS_RECORDED_BEFORE_THE_RESTART_NOT_AFTER(tmp_path, monkeypatch
 
     capture._STOP.clear()
     _stop_after(monkeypatch, 1)
-    capture.STATUS["devices"]["H10"] = {"connected": True, "address": "24:AC:AC:02:84:96"}
+    capture.STATUS["devices"]["H10"] = {"connected": True, "address": "AA:BB:CC:DD:E0:1A"}
     capture.STATUS["cpap"] = _cpap(streak=600, seen_min_ago=120)
     cfg = {"watchdog": {"enabled": True, "interval_sec": 60}, "devices": [_dev(name="H10")], "root": str(tmp_path)}
     _run(capture.adapter_watchdog("hci0", cfg))
@@ -446,7 +446,7 @@ def test_A_SUCCESSFUL_POLL_CLEARS_THE_MESSAGE_AND_THE_LOG_MEMO(caplog):
 # ladder: the rungs that fix a btusb-class wedge live in `adapter_watchdog` and arm only when a
 # scan returns ZERO devices, so a radio deaf to ONE device never reached them. These drive the branch
 # that hands off, because a recovery path whose first execution is during an incident is untested.
-_INTEL = "28:0C:50:0C:18:FD"
+_INTEL = "AA:BB:CC:DD:E0:33"
 
 
 def _poll_spent(
@@ -476,7 +476,7 @@ def _poll_spent(
 
     capture._STOP.clear()
     _stop_after(monkeypatch, handoffs)
-    capture.STATUS["devices"] = {"H10": {"connected": True, "address": "24:AC:AC:02:84:96"}}
+    capture.STATUS["devices"] = {"H10": {"connected": True, "address": "AA:BB:CC:DD:E0:1A"}}
     for k, v in (status_extra or {}).items():
         capture.STATUS["devices"][k] = v
     capture.STATUS["cpap"] = _cpap(streak=600, seen_min_ago=120)

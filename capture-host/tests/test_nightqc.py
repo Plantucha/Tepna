@@ -452,7 +452,7 @@ def test_a_daemon_restart_does_not_merge_two_sessions_into_one_union_span(tmp_pa
     _utime(_cap(night, "Wellue_O2Ring-S_S8AW_" + _floating_stampname(s1 + 18000) + "_SPO2.csv", 3000), end2)
     with open(os.path.join(night, writers.STARTS_NAME), "w") as fh:
         fh.write("Phone timestamp;pid;git;dirty;adapter\n")
-        fh.write(_starts_stamp(restart) + ";400443;2cd12712;no;F4:CE:36:2E:CD:98\n")
+        fh.write(_starts_stamp(restart) + ";400443;2cd12712;no;AA:BB:CC:DD:E0:3D\n")
 
     devs = [
         {"name": "H10", "device_id": "02849638", "streams": ["hr"]},
@@ -511,7 +511,7 @@ def test_the_POOLED_half_brings_its_own_seams_from_the_neighbouring_folder(tmp_p
     # the restart is recorded in YESTERDAY's folder; today's has no sidecar at all
     with open(os.path.join(d21, writers.STARTS_NAME), "w") as fh:
         fh.write("Phone timestamp;pid;git;dirty;adapter\n")
-        fh.write(_starts_stamp(pre + 1900) + ";400443;2cd12712;no;F4:CE:36:2E:CD:98\n")
+        fh.write(_starts_stamp(pre + 1900) + ";400443;2cd12712;no;AA:BB:CC:DD:E0:3D\n")
     devs = [{"name": "H10", "device_id": "02849638", "streams": ["hr"]}]
     s = _summarize_floating(d22, devs)
     assert len(s["sessions"]) == 2, "the neighbour's recorded seam splits the pooled set"
@@ -6615,8 +6615,8 @@ def _touching_night(tmp_path):
     _utime(_cap(night, "Polar_H10_02849638_" + _floating_stampname(seam2) + "_HR.txt", 300), seam2 + 300)
     with open(os.path.join(night, writers.STARTS_NAME), "w") as fh:
         fh.write("Phone timestamp;pid;git;dirty;adapter\n")
-        fh.write(_starts_stamp(seam1) + ";400443;2cd12712;no;F4:CE:36:2E:CD:98\n")
-        fh.write(_starts_stamp(seam2) + ";400444;2cd12712;no;F4:CE:36:2E:CD:98\n")
+        fh.write(_starts_stamp(seam1) + ";400443;2cd12712;no;AA:BB:CC:DD:E0:3D\n")
+        fh.write(_starts_stamp(seam2) + ";400444;2cd12712;no;AA:BB:CC:DD:E0:3D\n")
     devs = [{"name": "H10", "device_id": "02849638", "streams": ["hr"]}]
     return night, devs, t0, seam1, seam2
 
@@ -6667,7 +6667,7 @@ def _seam_spanning_night(tmp_path):
         _utime(os.path.join(night, name), open_at + n)
     with open(os.path.join(night, writers.STARTS_NAME), "w") as fh:
         fh.write("Phone timestamp;pid;git;dirty;adapter\n")
-        fh.write(_starts_stamp(seam) + ";400443;2cd12712;no;F4:CE:36:2E:CD:98\n")
+        fh.write(_starts_stamp(seam) + ";400443;2cd12712;no;AA:BB:CC:DD:E0:3D\n")
     devs = [{"name": "H10", "device_id": "02849638", "streams": ["ecg"]}]
     return night, devs, t0, seam
 
@@ -6744,7 +6744,7 @@ def test_the_JOINED_HOLE_is_placed_in_the_WRITERS_frame_and_not_the_READERS(tmp_
         os.utime(path, (mtime, mtime))
     with open(os.path.join(night, writers.STARTS_NAME), "w") as fh:
         fh.write("Phone timestamp;pid;git;dirty;adapter\n")
-        fh.write(_starts_stamp(seam) + ";400443;2cd12712;no;F4:CE:36:2E:CD:98\n")
+        fh.write(_starts_stamp(seam) + ";400443;2cd12712;no;AA:BB:CC:DD:E0:3D\n")
     devs = [{"name": "H10", "device_id": "02849638", "streams": ["ecg"]}]
 
     s = nightqc.summarize(night, devs)
@@ -6795,8 +6795,8 @@ def _touching_band_edge_night(tmp_path):
     _utime(_cap(night, "Polar_H10_02849638_" + _floating_stampname(seam2) + "_HR.txt", 300), seam2 + 300)
     with open(os.path.join(night, writers.STARTS_NAME), "w") as fh:
         fh.write("Phone timestamp;pid;git;dirty;adapter\n")
-        fh.write(_starts_stamp(seam1) + ";400443;2cd12712;no;F4:CE:36:2E:CD:98\n")
-        fh.write(_starts_stamp(seam2) + ";400444;2cd12712;no;F4:CE:36:2E:CD:98\n")
+        fh.write(_starts_stamp(seam1) + ";400443;2cd12712;no;AA:BB:CC:DD:E0:3D\n")
+        fh.write(_starts_stamp(seam2) + ";400444;2cd12712;no;AA:BB:CC:DD:E0:3D\n")
     devs = [{"name": "H10", "device_id": "02849638", "streams": ["hr"]}]
     return night, devs, t0, seam1, seam2
 
@@ -7144,7 +7144,7 @@ def test_the_pooled_daemon_record_keeps_its_other_keys(tmp_path):
     for folder, stamp in ((d27, pre), (d28, post)):
         with open(os.path.join(folder, writers.STARTS_NAME), "w") as fh:
             fh.write("Phone timestamp;pid;git;dirty;adapter\n")
-            fh.write(_starts_stamp(stamp) + ";400443;2cd12712;no;F4:CE:36:2E:CD:98\n")
+            fh.write(_starts_stamp(stamp) + ";400443;2cd12712;no;AA:BB:CC:DD:E0:3D\n")
     devs = [{"name": "H10", "device_id": "02849638", "streams": ["hr"]}]
     s = _summarize(d28, devs)
     d = s["daemon"]
@@ -7391,7 +7391,7 @@ def _starts(night, *seams):
     with open(os.path.join(night, writers.STARTS_NAME), "w") as fh:
         fh.write("Phone timestamp;pid;git;dirty;adapter\n")
         for i, t in enumerate(seams):
-            fh.write(_starts_stamp(t) + f";{400443 + i};2cd12712;no;F4:CE:36:2E:CD:98\n")
+            fh.write(_starts_stamp(t) + f";{400443 + i};2cd12712;no;AA:BB:CC:DD:E0:3D\n")
 
 
 _DEV_HR = [{"name": "H10", "device_id": "02849638", "streams": ["hr"]}]

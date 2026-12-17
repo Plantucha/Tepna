@@ -15,17 +15,18 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(
 
 import ax210_postinstall as A  # noqa: E402
 
-# The box's real output, trimmed to the shape the parser must handle.
+# The box's real output shape, trimmed to what the parser must handle. The addresses are synthetic.
+PINS = ("AA:BB:CC:DD:E0:24", "AA:BB:CC:DD:E0:1F")
 REAL = """hci2:\tType: Primary  Bus: USB
-\tBD Address: F0:D5:BF:1E:79:21  ACL MTU: 1021:4  SCO MTU: 96:6
+\tBD Address: AA:BB:CC:DD:E0:38  ACL MTU: 1021:4  SCO MTU: 96:6
 \tUP RUNNING
 \tHCI Version: 5.1 (0xa)
 hci1:\tType: Primary  Bus: USB
-\tBD Address: 00:01:95:CC:53:02  ACL MTU: 310:10  SCO MTU: 64:8
+\tBD Address: AA:BB:CC:DD:E0:24  ACL MTU: 310:10  SCO MTU: 64:8
 \tUP RUNNING
 \tHCI Version: 4.2 (0x8)
 hci0:\tType: Primary  Bus: USB
-\tBD Address: AC:A7:F1:29:9D:1D  ACL MTU: 1021:6  SCO MTU: 255:12
+\tBD Address: AA:BB:CC:DD:E0:1F  ACL MTU: 1021:6  SCO MTU: 255:12
 \tUP RUNNING
 \tHCI Version: 5.1 (0xa)
 """
@@ -44,22 +45,31 @@ def test_the_parser_is_indifferent_to_hci_NUMBERING():
     """Keyed on MAC, never on hci0/1/2 — a checker keyed on numbering would fail the exact situation
     the MAC pins exist to bless, namely a new card shuffling enumeration."""
     ad = A.adapters_from_hciconfig(REAL)
-    assert ad == {"hci2": "F0:D5:BF:1E:79:21", "hci1": "00:01:95:CC:53:02", "hci0": "AC:A7:F1:29:9D:1D"}
+    assert ad == {"hci2": "AA:BB:CC:DD:E0:38", "hci1": "AA:BB:CC:DD:E0:24", "hci0": "AA:BB:CC:DD:E0:1F"}
     shuffled = REAL.replace("hci0:", "hciX:").replace("hci2:", "hci0:").replace("hciX:", "hci2:")
-    assert A.expected_macs_present(A.adapters_from_hciconfig(shuffled))[0] == A.OK
+    assert A.expected_macs_present(A.adapters_from_hciconfig(shuffled), PINS)[0] == A.OK
 
 
 def test_a_missing_pinned_adapter_FAILS_and_names_it():
-    ad = A.adapters_from_hciconfig(REAL.replace("00:01:95:CC:53:02", "DE:AD:BE:EF:00:01"))
-    state, detail = A.expected_macs_present(ad)
-    assert state == A.FAIL and "00:01:95:CC:53:02" in detail
+    ad = A.adapters_from_hciconfig(REAL.replace("AA:BB:CC:DD:E0:24", "DE:AD:BE:EF:00:01"))
+    state, detail = A.expected_macs_present(ad, PINS)
+    assert state == A.FAIL and "AA:BB:CC:DD:E0:24" in detail
+
+
+def test_no_pins_is_UNKNOWN_never_a_pass_over_nothing():
+    """The pins come from the box's config. A caller that forgets them must not read "all 0 resolve"."""
+    state, detail = A.expected_macs_present(A.adapters_from_hciconfig(REAL), ())
+    assert state == A.UNKNOWN
+    assert detail == "no pinned adapter given — pass the addresses that the box's config pins"
+    r = A.assess(hciconfig=AFTER, status_cpap={"wifi_iface": "wlp1s0"}, hci_versions=AFTER, devices=[1, 2, 3, 4])
+    assert r["ok"] is False and r["checks"][0]["state"] == A.UNKNOWN
 
 
 def test_UNREADABLE_hciconfig_is_UNKNOWN_not_a_failure():
     """We did not look; we failed to read. Reporting FAIL would send someone hunting a missing radio
     that is present."""
     for bad in ("", None, "garbage with no adapters"):
-        assert A.expected_macs_present(A.adapters_from_hciconfig(bad))[0] == A.UNKNOWN
+        assert A.expected_macs_present(A.adapters_from_hciconfig(bad), PINS)[0] == A.UNKNOWN
 
 
 def test_the_wifi_pin_is_read_from_the_DAEMON_and_a_missing_key_REFUSES():
@@ -83,7 +93,9 @@ def test_bt_version_takes_the_HIGHEST_adapter_and_refuses_without_one():
 def test_the_whole_checklist_says_NOT_YET_today_and_OK_after():
     """The control that matters: the same code must distinguish the two states. A checklist that
     passes before the install verifies nothing."""
-    before = A.assess(hciconfig=REAL, status_cpap={"wifi_iface": "wlp1s0"}, hci_versions=REAL, devices=[1, 2, 3, 4])
+    before = A.assess(
+        pins=PINS, hciconfig=REAL, status_cpap={"wifi_iface": "wlp1s0"}, hci_versions=REAL, devices=[1, 2, 3, 4]
+    )
     assert before["ok"] is False
     by = {c["name"]: c["state"] for c in before["checks"]}
     # ⚠️ `adapter-count` used to be asserted UNKNOWN here. It is report-only now: the AX210 REPLACED
@@ -93,13 +105,15 @@ def test_the_whole_checklist_says_NOT_YET_today_and_OK_after():
     assert by["bt-version"] == A.FAIL and by["adapter-count"] == A.OK
     assert by["pinned-adapters"] == A.OK and by["devices"] == A.OK
 
-    after = A.assess(hciconfig=AFTER, status_cpap={"wifi_iface": "wlp1s0"}, hci_versions=AFTER, devices=[1, 2, 3, 4])
+    after = A.assess(
+        pins=PINS, hciconfig=AFTER, status_cpap={"wifi_iface": "wlp1s0"}, hci_versions=AFTER, devices=[1, 2, 3, 4]
+    )
     assert after["ok"] is True, after["checks"]
 
 
 def test_an_UNKNOWN_anywhere_keeps_the_overall_verdict_FALSE():
     """An install verified by a probe that did not run is not verified."""
-    r = A.assess(hciconfig=AFTER, status_cpap={}, hci_versions=AFTER, devices=[1])
+    r = A.assess(pins=PINS, hciconfig=AFTER, status_cpap={}, hci_versions=AFTER, devices=[1])
     assert r["ok"] is False
     assert [c["state"] for c in r["checks"] if c["name"] == "wifi-pin"] == [A.UNKNOWN]
 
@@ -107,10 +121,10 @@ def test_an_UNKNOWN_anywhere_keeps_the_overall_verdict_FALSE():
 def test_ZERO_devices_is_a_FAILURE_not_an_empty_pass():
     """A restart that lost the config comes up with no devices and records nothing, all night. That
     is the loudest thing this checklist can catch, so it must not read as 'nothing to check'."""
-    r = A.assess(hciconfig=AFTER, status_cpap={"wifi_iface": "wlp1s0"}, hci_versions=AFTER, devices=[])
+    r = A.assess(pins=PINS, hciconfig=AFTER, status_cpap={"wifi_iface": "wlp1s0"}, hci_versions=AFTER, devices=[])
     by = {c["name"]: c["state"] for c in r["checks"]}
     assert by["devices"] == A.FAIL and r["ok"] is False
-    r2 = A.assess(hciconfig=AFTER, status_cpap={"wifi_iface": "wlp1s0"}, hci_versions=AFTER)
+    r2 = A.assess(pins=PINS, hciconfig=AFTER, status_cpap={"wifi_iface": "wlp1s0"}, hci_versions=AFTER)
     assert {c["name"]: c["state"] for c in r2["checks"]}["devices"] == A.UNKNOWN
 
 
@@ -122,6 +136,7 @@ def test_a_REPLACED_adapter_is_a_correct_install_not_an_incomplete_one():
 
     What decides is that every pinned MAC still resolves, not how many radios there happen to be."""
     r = A.assess(
+        pins=PINS,
         hciconfig=REAL,
         status_cpap={"wifi_iface": "wlp1s0"},
         hci_versions=REAL.replace("5.1 (0xa)", "5.4 (0xd)"),

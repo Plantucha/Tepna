@@ -35,7 +35,7 @@
 # * NO TRIGGER WRITES, EVER. Ops 0x08/0x09 persist across power cycles — an armed trigger makes the
 #   device record by itself on every boot. Not swept, not offered, not reachable from here.
 #
-#   python probe_verity_survey.py --address 24:AC:AC:0C:30:1E --json survey.json
+#   python probe_verity_survey.py --address AA:BB:CC:DD:E0:15 --json survey.json
 #   python probe_verity_survey.py --address ... --record-seconds 30 --pull-dir /tmp/pull
 #   python probe_verity_survey.py --address ... --no-write      # read-only: identity + capability only
 #

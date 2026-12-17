@@ -34,7 +34,7 @@ import pull_session
 
 from test_pull_session import DEV, FakeRing, _install, _run
 
-ADDR = "D1:98:62:7C:92:B3"
+ADDR = "AA:BB:CC:DD:E0:10"
 BLOB = b"\x01\x03" + b"z" * 90
 
 

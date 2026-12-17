@@ -18,7 +18,7 @@ import subprocess
 
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SH = os.path.join(HERE, "tepna-rssi.sh")
-MAC = "24:AC:AC:0C:30:1E"
+MAC = "AA:BB:CC:DD:E0:15"
 
 CON_TEMPLATE = "Connections:\n\t< LE {mac} handle {handle} state 1 lm CENTRAL\n"
 CMD_TEMPLATE = (
@@ -71,7 +71,7 @@ def test_a_bad_adapter_name_is_refused(tmp_path):
 
 
 def test_a_bad_mac_is_refused(tmp_path):
-    for bad in ["24:AC:AC:0C:30", "not-a-mac-address", "24:AC:AC:0C:30:1E:FF", "24:AC:AC:0C:30:1G"]:
+    for bad in ["24:AC:AC:0C:30", "not-a-mac-address", "AA:BB:CC:DD:E0:15:FF", "24:AC:AC:0C:30:1G"]:
         r, calls = _run(tmp_path, "hci0", bad)
         assert r.returncode == 2, f"{bad!r} was accepted"
         assert "bad mac" in r.stderr

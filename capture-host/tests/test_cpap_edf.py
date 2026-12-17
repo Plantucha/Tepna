@@ -53,12 +53,12 @@ def _read_back(edf):
 def test_build_brp_shape_and_scaling():
     flow = [0.0, 1.0, -1.0] + [0.0] * 22  # 25 samples = one 1 s record
     press = [10.0] * 25
-    edf = E.build_brp(flow, press, (2026, 6, 13, 23, 14, 33), "23221590541", record_seconds=1)
+    edf = E.build_brp(flow, press, (2026, 6, 13, 23, 14, 33), "20000000001", record_seconds=1)
     back = _read_back(edf)
     assert [s.label.strip() for s in back.signals] == ["Flow.40ms", "Press.40ms", "Crc16"]
     assert back.reserved.strip() == "EDF" and back.n_records == 1 and back.record_duration.strip() == "1.00"
     assert back.startdate == "13.06.26" and back.starttime == "23.14.33"
-    assert back.recording_id.strip() == "Startdate 13-JUN-2026 X X X SRN=23221590541 MID=46 VID=3"
+    assert back.recording_id.strip() == "Startdate 13-JUN-2026 X X X SRN=20000000001 MID=46 VID=3"
     flow_sig = back.signals[0]
     assert flow_sig.dim.strip() == "L/s" and flow_sig.spr == 25
     assert flow_sig.samples[0] == 0 and flow_sig.samples[1] == 500 and flow_sig.samples[2] == -500
@@ -102,7 +102,7 @@ def _tal_bytes(edf, r, ann_spr=31):
 
 def test_build_eve_tal_format_matches_the_device():
     edf = E.build_eve(
-        [(186, 12, "Central Apnea"), (282, 41, "Obstructive Apnea")], (2026, 6, 13, 23, 14, 33), "23221590541"
+        [(186, 12, "Central Apnea"), (282, 41, "Obstructive Apnea")], (2026, 6, 13, 23, 14, 33), "20000000001"
     )
     assert edf.reserved == "EDF+D" and edf.record_duration == "0.00"
     # a 'Recording starts' TAL is prepended, then one event per record
@@ -188,7 +188,7 @@ def test_reencoding_a_real_file_is_byte_identical(path):
 # ── exact-field assertions (self-contained; the corpus byte-identity test skips inside the mutation
 #    scratch, so every header field a constructor writes is pinned here directly) ────────────────────────
 def test_constructed_brp_every_header_field_is_exact():
-    edf = E.build_brp([0.0] * 25, [10.0] * 25, (2026, 6, 13, 23, 14, 33), "23221590541", record_seconds=1)
+    edf = E.build_brp([0.0] * 25, [10.0] * 25, (2026, 6, 13, 23, 14, 33), "20000000001", record_seconds=1)
     b = E.read_edf(E.write_edf(edf))
     assert b.version.strip() == "0"
     # The device writes TWO header CRCs here — `X X X X <crc1> <crc2>` — so pinning the bare
@@ -200,7 +200,7 @@ def test_constructed_brp_every_header_field_is_exact():
     assert all(len(t) == 4 and all(c in "0123456789ABCDEF" for c in t) for t in _pat[4:]), (
         f"CRC tokens must be 4 upper-case hex digits: {_pat[4:]}"
     )
-    assert b.recording_id.strip() == "Startdate 13-JUN-2026 X X X SRN=23221590541 MID=46 VID=3"
+    assert b.recording_id.strip() == "Startdate 13-JUN-2026 X X X SRN=20000000001 MID=46 VID=3"
     assert b.startdate == "13.06.26" and b.starttime == "23.14.33"
     assert b.reserved.strip() == "EDF" and b.record_duration.strip() == "1.00" and b.n_records == 1
     flow, press, crc = b.signals

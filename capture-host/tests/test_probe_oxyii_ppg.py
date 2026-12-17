@@ -18,7 +18,7 @@ def _run(coro):
 
 
 class _FakeDevice:
-    def __init__(self, addr="D1:98:62:7C:92:B3", name="S8-AW 2100"):
+    def __init__(self, addr="AA:BB:CC:DD:E0:10", name="S8-AW 2100"):
         self.address, self.name = addr, name
 
 
@@ -68,14 +68,14 @@ def test_probe_reports_a_ring_that_never_advertises(monkeypatch, capsys):
         return None
 
     monkeypatch.setattr(probe.BleakScanner, "find_device_by_filter", find)
-    _run(probe.main("D1:98:62:7C:92:B3", 3))
+    _run(probe.main("AA:BB:CC:DD:E0:10", 3))
     assert "not advertising" in capsys.readouterr().out
 
 
 def test_probe_detects_a_present_ppg_body(monkeypatch, capsys):
     """A body well past the header → 'body present', with the sample-rate hint."""
     _install(monkeypatch, _FakeRing(body_len=126))
-    _run(probe.main("D1:98:62:7C:92:B3", 3))
+    _run(probe.main("AA:BB:CC:DD:E0:10", 3))
     out = capsys.readouterr().out
     assert "captured 3 live" in out and "body present" in out
 
@@ -83,7 +83,7 @@ def test_probe_detects_a_present_ppg_body(monkeypatch, capsys):
 def test_probe_reports_the_kill_criterion_when_there_is_no_body(monkeypatch, capsys):
     """A reply that is header-only (body <= 2) is the Phase-0 KILL criterion — no waveform on this ring."""
     _install(monkeypatch, _FakeRing(body_len=0))
-    _run(probe.main("D1:98:62:7C:92:B3", 2))
+    _run(probe.main("AA:BB:CC:DD:E0:10", 2))
     assert "KILL criterion" in capsys.readouterr().out
 
 
@@ -104,7 +104,7 @@ def test_probe_ignores_a_non_live_reply(monkeypatch, capsys):
                 self.notify(0, oxyii.encode(oxyii.OP_SET_TIME, b"\x00"))  # a NON-live reply
 
     _install(monkeypatch, _Ring())
-    _run(probe.main("D1:98:62:7C:92:B3", 2))
+    _run(probe.main("AA:BB:CC:DD:E0:10", 2))
     assert "captured 0 live" in capsys.readouterr().out  # the non-live frames were skipped
 
 
@@ -119,7 +119,7 @@ def test_the_probe_scan_is_address_only(monkeypatch):
         return None
 
     monkeypatch.setattr(probe.BleakScanner, "find_device_by_filter", find)
-    _run(probe.main("D1:98:62:7C:92:B3", 3))
+    _run(probe.main("AA:BB:CC:DD:E0:10", 3))
     p = cap["p"]
     assert p(_FakeDevice(), object()) is True
     assert p(_FakeDevice("FF:FF:FF:FF:FF:FF", "O2Ring S8AW"), object()) is False

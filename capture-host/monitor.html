@@ -3584,8 +3584,8 @@ function renderRemembered(devs, settingsList){
 //   3. `guessDevice` derived vendor/model purely from the name, so a manufacturer-data-only row
 //      matched no branch and the server correctly rejected it — surfacing as the message the owner
 //      actually saw, "not recognised — needs vendor, model".
-// Measured 2026-08-29: the Verity (24:AC:AC:0C:30:1E, -30 dBm, ManufacturerData-only), the ResMed
-// (04:CD:15:3A:0B:BD — which IS the AS11's configured `ble_addr`, one device, not a second radio)
+// Measured 2026-08-29: the Verity (AA:BB:CC:DD:E0:15, -30 dBm, ManufacturerData-only), the ResMed
+// (AA:BB:CC:DD:E0:29 — which IS the AS11's configured `ble_addr`, one device, not a second radio)
 // and the O2Ring all read as unknown, while the H10 matched fine because it advertises a local
 // name. That difference IS the bug; nothing else distinguishes them.
 // ⚠️ The capture path was never affected and this was verified, not assumed: the general connect is

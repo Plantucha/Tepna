@@ -32,8 +32,8 @@
 # * A Polar holds ONE BLE link. Stop the daemon first:
 #       sudo -n /usr/local/lib/tepna/tepna-restart.sh stop 10     # deadman-restarts in 10 min
 #
-#   python probe_verity_offline.py --address 24:AC:AC:0C:30:1E                    # status only
-#   python probe_verity_offline.py --address 24:AC:AC:0C:30:1E --force-record     # the real test
+#   python probe_verity_offline.py --address AA:BB:CC:DD:E0:15                    # status only
+#   python probe_verity_offline.py --address AA:BB:CC:DD:E0:15 --force-record     # the real test
 #
 # ⚠️ `in_charger` (0x0D) — a Polar on its dock refuses every PMD START. If the device is charging this
 # probe cannot answer the question; take it off the charger. That is a device state, not a bug, and it

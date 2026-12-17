@@ -43,10 +43,6 @@ OK = "ok"
 FAIL = "fail"
 UNKNOWN = "unknown"
 
-# The two MACs the config pins. Neither may stop resolving after the card shuffles hci enumeration —
-# that is the entire reason both are pinned by MAC rather than by hciN.
-SENA_MAC = "00:01:95:CC:53:02"  # wearables
-UB500_MAC = "AC:A7:F1:29:9D:1D"  # CPAP
 
 _HCI_RE = re.compile(r"^(hci\d+):", re.M)
 _BD_RE = re.compile(r"BD Address:\s*([0-9A-Fa-f:]{17})")
@@ -72,11 +68,15 @@ def adapters_from_hciconfig(text):
     return out
 
 
-def expected_macs_present(adapters, expected=(SENA_MAC, UB500_MAC)):
+def expected_macs_present(adapters, expected):
     """`(state, detail)` — does every pinned MAC still resolve to some adapter? Pure.
 
     Answers the only question the pins actually make: not "is hci1 the Sena" but "is the Sena
-    somewhere". An empty parse is UNKNOWN, never FAIL — we did not look, we failed to read."""
+    somewhere". The caller passes the pins from the box's own config, because the repo is public and an
+    address identifies the hardware. An empty parse is UNKNOWN, never FAIL — we did not look, we failed
+    to read. No pins is UNKNOWN too: a check over no adapter proves nothing."""
+    if not expected:
+        return UNKNOWN, "no pinned adapter given — pass the addresses that the box's config pins"
     if not adapters:
         return UNKNOWN, "no adapters parsed — hciconfig output missing or unreadable"
     have = {v.upper() for v in adapters.values()}
@@ -122,7 +122,7 @@ def bt_version_at_least(text, want=(5, 3)):
     return OK, f"Bluetooth {best[0]}.{best[1]} present (highest of {len(vers)} adapter(s))"
 
 
-def assess(*, hciconfig="", status_cpap=None, hci_versions="", devices=None, want_iface="wlp1s0"):
+def assess(*, hciconfig="", status_cpap=None, hci_versions="", devices=None, want_iface="wlp1s0", pins=()):
     """The whole checklist as one record: `{ok, checks:[{name,state,detail}]}`. Pure.
 
     `ok` is True only when EVERY check is OK. An UNKNOWN keeps it False — an install verified by a
@@ -130,7 +130,7 @@ def assess(*, hciconfig="", status_cpap=None, hci_versions="", devices=None, wan
     honour and expensive to lose."""
     adapters = adapters_from_hciconfig(hciconfig)
     checks = [
-        {"name": "pinned-adapters", **dict(zip(("state", "detail"), expected_macs_present(adapters)))},
+        {"name": "pinned-adapters", **dict(zip(("state", "detail"), expected_macs_present(adapters, pins)))},
         {"name": "wifi-pin", **dict(zip(("state", "detail"), wifi_pin_intact(status_cpap, want_iface)))},
         {"name": "bt-version", **dict(zip(("state", "detail"), bt_version_at_least(hci_versions)))},
     ]
@@ -150,7 +150,7 @@ def assess(*, hciconfig="", status_cpap=None, hci_versions="", devices=None, wan
     checks.append(
         {
             # ⚠️ THIS EXPECTED FOUR ADAPTERS AND THAT WAS WRONG. It assumed the AX210 would JOIN
-            # the pool; it REPLACED one — the old Intel (F0:D5:BF:1E:79:21) is gone, the AX210 took
+            # the pool; it REPLACED one — the old Intel (AA:BB:CC:DD:E0:38) is gone, the AX210 took
             # hci2, and the box still enumerates three. Measured 2026-08-30 by running this very
             # checker after the swap. The UNKNOWN it returned was the honest answer to a question
             # wrongly posed, and that is the part that worked: written as a FAIL, a correct install
@@ -212,9 +212,10 @@ def verdict_object(assessment: dict) -> dict:
 
 def verdict_sample() -> dict:
     """The object the adoption gate reads (`--verdict-sample`): synthetic probe text, no box."""
+    pins = ("AA:BB:CC:00:00:01", "AA:BB:CC:00:00:02")
     hciconfig = (
-        f"hci0:\tType: Primary  Bus: USB\n\tBD Address: {SENA_MAC}  ACL MTU: 1021:6\n"
-        f"hci1:\tType: Primary  Bus: USB\n\tBD Address: {UB500_MAC}  ACL MTU: 1021:6\n"
+        f"hci0:\tType: Primary  Bus: USB\n\tBD Address: {pins[0]}  ACL MTU: 1021:6\n"
+        f"hci1:\tType: Primary  Bus: USB\n\tBD Address: {pins[1]}  ACL MTU: 1021:6\n"
     )
     return verdict_object(
         assess(
@@ -222,6 +223,7 @@ def verdict_sample() -> dict:
             status_cpap={"wifi_iface": "wlp1s0"},
             hci_versions="\tHCI Version: 5.3 (0xc)  Revision: 0x0\n",
             devices=[{}, {}],
+            pins=pins,
         )
     )
 

@@ -27,7 +27,7 @@
 #
 #   A Polar holds ONE BLE link — stop the capture daemon first:
 #     sudo -n /usr/local/lib/tepna/tepna-restart.sh restart     (to put it back afterwards)
-#     python probe_polar_onboard.py --address 24:AC:AC:0C:30:1E [--adapter hci0]
+#     python probe_polar_onboard.py --address AA:BB:CC:DD:E0:15 [--adapter hci0]
 from __future__ import annotations
 
 import argparse

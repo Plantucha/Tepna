@@ -28,7 +28,7 @@ from test_oxyii import _fmt_a_file
 from test_pull_once_survivors_p3 import _bound_data_waits, _dat_path, _rows
 from test_pull_session import DEV, FakeRing, _install, _run
 
-ADDR = "D1:98:62:7C:92:B3"
+ADDR = "AA:BB:CC:DD:E0:10"
 # A REAL Format-A file (header, records, finalised trailer): the resume path verifies by the trailer,
 # and the short-transfer test needs bytes whose trailer parses. 10 + 300 * 3 + 48 = 958 bytes, so a
 # full serve is two 512-byte chunks and a resume from 512 is one.

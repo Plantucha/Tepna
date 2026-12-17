@@ -891,9 +891,9 @@ def test_load_as11_creds_reads_a_complete_file(tmp_path):
     import capture
 
     p = tmp_path / "as11_creds.json"
-    p.write_text(json.dumps({"masterPairKey": "aa" * 32, "clientId": "c", "ble_addr": "04:CD:15:3A:0B:BD"}))
+    p.write_text(json.dumps({"masterPairKey": "aa" * 32, "clientId": "c", "ble_addr": "AA:BB:CC:DD:E0:29"}))
     creds = capture._load_as11_creds(str(p))
-    assert creds["clientId"] == "c" and creds["ble_addr"] == "04:CD:15:3A:0B:BD"
+    assert creds["clientId"] == "c" and creds["ble_addr"] == "AA:BB:CC:DD:E0:29"
 
 
 def test_load_as11_creds_returns_none_for_missing_malformed_or_incomplete(tmp_path):
@@ -1258,7 +1258,7 @@ def test_cpap_ble_connect_wires_write_recv_and_disconnect(monkeypatch):
     monkeypatch.setattr(bleak, "BleakClient", _FakeBleak)
 
     async def go():
-        write, recv_frame, disconnect = await capture._cpap_ble_connect("04:CD:15:3A:0B:BD", "hci1")
+        write, recv_frame, disconnect = await capture._cpap_ble_connect("AA:BB:CC:DD:E0:29", "hci1")
         client = _FakeBleak.instances[-1]
         assert client.connected and client.bluez == {"adapter": "hci1"}
         # write chunks the frame to (mtu-3) — a 250-byte frame over mtu 100 → step 97 → 3 chunks
@@ -1283,7 +1283,7 @@ def test_cpap_ble_connect_without_an_adapter_passes_no_bluez_kwarg(monkeypatch):
     monkeypatch.setattr(bleak, "BleakClient", _FakeBleak)
 
     async def go():
-        await capture._cpap_ble_connect("04:CD:15:3A:0B:BD", None)
+        await capture._cpap_ble_connect("AA:BB:CC:DD:E0:29", None)
         assert _FakeBleak.instances[-1].bluez is None, "no hci → no bluez adapter kwarg"
 
     _run(go())
@@ -1299,7 +1299,7 @@ def _connect_with_probe(monkeypatch):
     monkeypatch.setattr(bleak, "BleakClient", _FakeBleak)
 
     async def go():
-        _write, _recv, disconnect = await capture._cpap_ble_connect("04:CD:15:3A:0B:BD", "hci1")
+        _write, _recv, disconnect = await capture._cpap_ble_connect("AA:BB:CC:DD:E0:29", "hci1")
         probe = getattr(disconnect, "link_down", None)
         assert probe is not None, "the close carries no drop probe — `cpap_stream._start` reads this"
         return _FakeBleak.instances[-1], probe, disconnect
@@ -1499,7 +1499,7 @@ def test_cpap_ble_connect_retries_once_when_the_snapshot_lacks_the_notify_char(m
 
     async def go():
         with caplog.at_level(logging.WARNING, logger="capture"):
-            write, recv_frame, disconnect = await capture._cpap_ble_connect("04:CD:15:3A:0B:BD", "hci2")
+            write, recv_frame, disconnect = await capture._cpap_ble_connect("AA:BB:CC:DD:E0:29", "hci2")
         first, second = _FakeBleak.instances
         assert not first.connected, "the leak guard closed the failed link before the retry"
         assert second.connected and second.bluez == {"adapter": "hci2"}, "the retry rides the SAME adapter"
@@ -1524,7 +1524,7 @@ def test_cpap_ble_connect_retry_is_one_retry_not_a_loop(monkeypatch):
 
     async def go():
         with pytest.raises(BleakCharacteristicNotFoundError):
-            await capture._cpap_ble_connect("04:CD:15:3A:0B:BD", "hci2")
+            await capture._cpap_ble_connect("AA:BB:CC:DD:E0:29", "hci2")
 
     _run(go())
     assert len(_FakeBleak.instances) == 2, "exactly one retry — a second identical failure raises, no loop"
@@ -1540,7 +1540,7 @@ def test_cpap_ble_connect_retry_can_be_declined_and_other_errors_never_retry(mon
     monkeypatch.setattr(capture, "_GATT_SETTLE_STEP_S", 0)  # its tree never grows; do not sleep through the settle
     monkeypatch.setattr(bleak, "BleakClient", _MissingCharBleak)
     with pytest.raises(BleakCharacteristicNotFoundError):
-        _run(capture._cpap_ble_connect("04:CD:15:3A:0B:BD", "hci2", retry_missing_char=False))
+        _run(capture._cpap_ble_connect("AA:BB:CC:DD:E0:29", "hci2", retry_missing_char=False))
     assert len(_FakeBleak.instances) == 1, "retry_missing_char=False → no second connect"
 
     class _OtherErrorBleak(_FakeBleak):
@@ -1550,7 +1550,7 @@ def test_cpap_ble_connect_retry_can_be_declined_and_other_errors_never_retry(mon
     _FakeBleak.instances.clear()
     monkeypatch.setattr(bleak, "BleakClient", _OtherErrorBleak)
     with pytest.raises(RuntimeError):
-        _run(capture._cpap_ble_connect("04:CD:15:3A:0B:BD", "hci2"))
+        _run(capture._cpap_ble_connect("AA:BB:CC:DD:E0:29", "hci2"))
     assert len(_FakeBleak.instances) == 1 and not _FakeBleak.instances[0].connected
 
 
@@ -1573,7 +1573,7 @@ def test_settle_rebuilds_the_snapshot_and_the_retry_never_runs(monkeypatch, capl
         with caplog.at_level(
             logging.INFO, logger="tepna-capture"
         ):  # capture.py:89 — the logger is named for the SERVICE
-            _w, _r, disconnect = await capture._cpap_ble_connect("04:CD:15:3A:0B:BD", "hci2")
+            _w, _r, disconnect = await capture._cpap_ble_connect("AA:BB:CC:DD:E0:29", "hci2")
         assert len(_FakeBleak.instances) == 1, "ONE connect — the link was never thrown away"
         client = _FakeBleak.instances[0]
         assert client.connected and client.notify_cb is not None
@@ -1598,7 +1598,7 @@ def test_settle_is_silent_and_free_when_the_first_snapshot_is_complete(monkeypat
         with caplog.at_level(
             logging.INFO, logger="tepna-capture"
         ):  # capture.py:89 — the logger is named for the SERVICE
-            _w, _r, disconnect = await capture._cpap_ble_connect("04:CD:15:3A:0B:BD", "hci2")
+            _w, _r, disconnect = await capture._cpap_ble_connect("AA:BB:CC:DD:E0:29", "hci2")
         client = _FakeBleak.instances[0]
         assert client.publishes == 1, "no rebuild was attempted"
         assert not [r for r in caplog.records if "#2170" in r.getMessage()]
@@ -1613,7 +1613,7 @@ def test_settle_gives_up_after_a_bounded_number_of_rebuilds_and_says_so(monkeypa
     import capture
 
     monkeypatch.setattr(capture, "_GATT_SETTLE_STEP_S", 0)
-    client = _MissingCharBleak("04:CD:15:3A:0B:BD")
+    client = _MissingCharBleak("AA:BB:CC:DD:E0:29")
     _run(client.connect())
     out = _run(capture._settle_gatt_chars(client, (_GATT_RX_UUID, _GATT_TX_UUID)))
     assert out.startswith(f"STILL absent after {capture._GATT_SETTLE_REBUILDS} rebuilds")
@@ -1636,7 +1636,7 @@ def test_settle_reports_the_missing_char_in_the_2170_warning(monkeypatch, caplog
 
     async def go():
         with caplog.at_level(logging.WARNING, logger="capture"):
-            _w, _r, disconnect = await capture._cpap_ble_connect("04:CD:15:3A:0B:BD", "hci2")
+            _w, _r, disconnect = await capture._cpap_ble_connect("AA:BB:CC:DD:E0:29", "hci2")
         msg = next(r.getMessage() for r in caplog.records if "could not find" in r.getMessage())
         assert "settle: STILL absent after" in msg
         await disconnect()
@@ -1658,7 +1658,7 @@ def test_gatt_missing_reports_unreadable_as_none_never_as_absent():
     assert capture._gatt_missing(_NoSnapshot(), (_GATT_RX_UUID,)) is None
     assert _run(capture._settle_gatt_chars(_NoSnapshot(), (_GATT_RX_UUID,))) == "snapshot unreadable"
 
-    complete = _FakeBleak("04:CD:15:3A:0B:BD")
+    complete = _FakeBleak("AA:BB:CC:DD:E0:29")
     _run(complete.connect())
     assert capture._gatt_missing(complete, (_GATT_RX_UUID, _GATT_TX_UUID)) == ()
     # UUID case is not a fact about the device — bleak normalizes, the fake does not
@@ -1672,7 +1672,7 @@ def test_settle_degrades_when_bleak_exposes_no_rebuild(monkeypatch):
     import capture
 
     monkeypatch.setattr(capture, "_GATT_SETTLE_STEP_S", 0)
-    client = _MissingCharBleak("04:CD:15:3A:0B:BD")
+    client = _MissingCharBleak("AA:BB:CC:DD:E0:29")
     _run(client.connect())
 
     class _NoRebuildBackend:  # a snapshot that READS but exposes no `_get_services`
@@ -1697,7 +1697,7 @@ def test_a_failed_rebuild_puts_the_snapshot_back(monkeypatch):
     import capture
 
     monkeypatch.setattr(capture, "_GATT_SETTLE_STEP_S", 0)
-    client = _MissingCharBleak("04:CD:15:3A:0B:BD")
+    client = _MissingCharBleak("AA:BB:CC:DD:E0:29")
     _run(client.connect())
     held = client._backend.services
 
@@ -1718,7 +1718,7 @@ def test_settle_reports_a_rebuild_that_left_nothing_readable(monkeypatch):
     import capture
 
     monkeypatch.setattr(capture, "_GATT_SETTLE_STEP_S", 0)
-    client = _MissingCharBleak("04:CD:15:3A:0B:BD")
+    client = _MissingCharBleak("AA:BB:CC:DD:E0:29")
     _run(client.connect())
 
     async def _empties():
@@ -1792,7 +1792,7 @@ def test_the_snapshot_and_link_state_are_read_BEFORE_the_leak_guard_closes_the_l
 
     async def go():
         with caplog.at_level(logging.WARNING, logger="capture"):
-            _w, _r, disconnect = await capture._cpap_ble_connect("04:CD:15:3A:0B:BD", "hci2")
+            _w, _r, disconnect = await capture._cpap_ble_connect("AA:BB:CC:DD:E0:29", "hci2")
         first = _FakeBleak.instances[0]
         # The evidence is genuinely GONE by the time the guard finishes — so a log line that still
         # names it can only have read it beforehand. This is the plant: without it the assertions
@@ -2523,7 +2523,7 @@ def test_a_connect_that_records_NO_gatt_table_logs_nothing_about_it(monkeypatch,
 
     async def go():
         with caplog.at_level(logging.INFO, logger="capture"):
-            _w, _r, disconnect = await capture._cpap_ble_connect("04:CD:15:3A:0B:BD", "hci2")
+            _w, _r, disconnect = await capture._cpap_ble_connect("AA:BB:CC:DD:E0:29", "hci2")
         assert not [r for r in caplog.records if "GATT table recorded" in r.getMessage()]
         await disconnect()
 
@@ -2557,7 +2557,7 @@ def test_ORACLE_a_device_with_NO_record_waits_on_exactly_todays_two_uuids(monkey
     seen = _settle_args(monkeypatch, capture)
 
     async def go():
-        _w, _r, disconnect = await capture._cpap_ble_connect("04:CD:15:3A:0B:BD", "hci2")
+        _w, _r, disconnect = await capture._cpap_ble_connect("AA:BB:CC:DD:E0:29", "hci2")
         await disconnect()
 
     _run(go())
@@ -2574,13 +2574,13 @@ def test_ORACLE_a_recorded_device_waits_on_the_WHOLE_table(monkeypatch):
 
     gattmap.reset()
     extra = "0000fd56-0000-1000-8000-00805f9b34fb"
-    gattmap.record("04:CD:15:3A:0B:BD", "abcd", {_GATT_RX_UUID: 0x11, _GATT_TX_UUID: 0x13, extra: 0x20}, source="test")
+    gattmap.record("AA:BB:CC:DD:E0:29", "abcd", {_GATT_RX_UUID: 0x11, _GATT_TX_UUID: 0x13, extra: 0x20}, source="test")
     _FakeBleak.instances.clear()
     monkeypatch.setattr(bleak, "BleakClient", _FakeBleak)
     seen = _settle_args(monkeypatch, capture)
 
     async def go():
-        _w, _r, disconnect = await capture._cpap_ble_connect("04:CD:15:3A:0B:BD", "hci2")
+        _w, _r, disconnect = await capture._cpap_ble_connect("AA:BB:CC:DD:E0:29", "hci2")
         await disconnect()
 
     _run(go())
@@ -2610,14 +2610,14 @@ def test_ORACLE_a_MID_PUBLISH_record_never_SHRINKS_the_wait_below_todays_two_uui
     gattmap.reset()
     extra = "0000fd56-0000-1000-8000-00805f9b34fb"
     # The 2026-09-09 shape, recorded: RX and one later characteristic present, TX still in flight.
-    gattmap.record("04:CD:15:3A:0B:BD", "abcd", {_GATT_RX_UUID: 0x11, extra: 0x20}, source="test")
-    assert gattmap.wait_hint("04:CD:15:3A:0B:BD") == {_GATT_RX_UUID, extra}, "the hint is short"
+    gattmap.record("AA:BB:CC:DD:E0:29", "abcd", {_GATT_RX_UUID: 0x11, extra: 0x20}, source="test")
+    assert gattmap.wait_hint("AA:BB:CC:DD:E0:29") == {_GATT_RX_UUID, extra}, "the hint is short"
     _FakeBleak.instances.clear()
     monkeypatch.setattr(bleak, "BleakClient", _FakeBleak)
     seen = _settle_args(monkeypatch, capture)
 
     async def go():
-        _w, _r, disconnect = await capture._cpap_ble_connect("04:CD:15:3A:0B:BD", "hci2")
+        _w, _r, disconnect = await capture._cpap_ble_connect("AA:BB:CC:DD:E0:29", "hci2")
         await disconnect()
 
     _run(go())
@@ -3359,7 +3359,7 @@ def _bound_at_10ms(monkeypatch, fake):
 def test_A_STALLED_START_NOTIFY_RAISES_RATHER_THAN_FREEZING_THE_SESSION(monkeypatch):
     capture = _bound_at_10ms(monkeypatch, _StallsOnNotifyBleak)
     with pytest.raises(TimeoutError):
-        _run(capture._cpap_ble_connect("04:CD:15:3A:0B:BD", "hci1"))
+        _run(capture._cpap_ble_connect("AA:BB:CC:DD:E0:29", "hci1"))
 
 
 def test_A_STALLED_SETUP_CLOSES_THE_LINK_RATHER_THAN_LEAKING_IT(monkeypatch):
@@ -3368,7 +3368,7 @@ def test_A_STALLED_SETUP_CLOSES_THE_LINK_RATHER_THAN_LEAKING_IT(monkeypatch):
     timeout is one more raise, so it must reach the same guard."""
     capture = _bound_at_10ms(monkeypatch, _StallsOnNotifyBleak)
     with pytest.raises(TimeoutError):
-        _run(capture._cpap_ble_connect("04:CD:15:3A:0B:BD", "hci1"))
+        _run(capture._cpap_ble_connect("AA:BB:CC:DD:E0:29", "hci1"))
     assert not _FakeBleak.instances[-1].connected, "the guard closed the wedged link"
 
 
@@ -3377,7 +3377,7 @@ def test_A_STALLED_SETUP_IS_NOT_THE_2170_RETRY_CLASS_SO_IT_CONNECTS_ONCE(monkeyp
     failure, and a second connect to a wedged adapter buys a second wedge."""
     capture = _bound_at_10ms(monkeypatch, _StallsOnNotifyBleak)
     with pytest.raises(TimeoutError):
-        _run(capture._cpap_ble_connect("04:CD:15:3A:0B:BD", "hci1"))
+        _run(capture._cpap_ble_connect("AA:BB:CC:DD:E0:29", "hci1"))
     assert len(_FakeBleak.instances) == 1, "one connect, no retry"
 
 
@@ -3387,7 +3387,7 @@ def test_A_TIMEOUT_IS_AN_OSERROR_SO_THE_SHADOW_LOOP_ALREADY_RECORDS_IT(monkeypat
     visible as an ordinary poll failure instead of escaping unclassified."""
     capture = _bound_at_10ms(monkeypatch, _StallsOnNotifyBleak)
     with pytest.raises(OSError) as caught:
-        _run(capture._cpap_ble_connect("04:CD:15:3A:0B:BD", "hci1"))
+        _run(capture._cpap_ble_connect("AA:BB:CC:DD:E0:29", "hci1"))
     assert isinstance(caught.value, asyncio.TimeoutError)
 
 
@@ -3397,7 +3397,7 @@ def test_A_STALLED_ATT_WRITE_RAISES_OUT_OF_THE_WRITE_CLOSURE(monkeypatch):
     capture = _bound_at_10ms(monkeypatch, _StallsOnWriteBleak)
 
     async def go():
-        write, _recv, _disc = await capture._cpap_ble_connect("04:CD:15:3A:0B:BD", "hci1")
+        write, _recv, _disc = await capture._cpap_ble_connect("AA:BB:CC:DD:E0:29", "hci1")
         with pytest.raises(TimeoutError):
             await write(b"x" * 10)
 
@@ -3411,7 +3411,7 @@ def test_EVERY_CHUNK_OF_A_SPLIT_FRAME_CARRIES_ITS_OWN_BOUND(monkeypatch):
     monkeypatch.setattr(_StallsOnWriteBleak, "stall_on", 3)
 
     async def go():
-        write, _recv, _disc = await capture._cpap_ble_connect("04:CD:15:3A:0B:BD", "hci1")
+        write, _recv, _disc = await capture._cpap_ble_connect("AA:BB:CC:DD:E0:29", "hci1")
         with pytest.raises(TimeoutError):
             await write(b"x" * 250)
         assert len(_FakeBleak.instances[-1].written) == 2, "the two healthy chunks went out first"
@@ -3425,7 +3425,7 @@ def test_THE_UNMEASURED_MTU_SINGLE_WRITE_IS_BOUNDED_TOO(monkeypatch):
     capture = _bound_at_10ms(monkeypatch, _UnmeasuredMtuStallBleak)
 
     async def go():
-        write, _recv, _disc = await capture._cpap_ble_connect("04:CD:15:3A:0B:BD", "hci1")
+        write, _recv, _disc = await capture._cpap_ble_connect("AA:BB:CC:DD:E0:29", "hci1")
         with pytest.raises(TimeoutError):
             await write(b"x" * 8)
 
@@ -3442,7 +3442,7 @@ def test_A_HEALTHY_CONNECT_AND_WRITE_ARE_UNCHANGED_UNDER_THE_REAL_BOUND(monkeypa
     monkeypatch.setattr(bleak, "BleakClient", _FakeBleak)
 
     async def go():
-        write, _recv, _disc = await capture._cpap_ble_connect("04:CD:15:3A:0B:BD", "hci1")
+        write, _recv, _disc = await capture._cpap_ble_connect("AA:BB:CC:DD:E0:29", "hci1")
         client = _FakeBleak.instances[-1]
         assert client.notify_cb is not None, "the notify survived its wrap"
         await write(b"y" * 250)

@@ -14,9 +14,9 @@ import asyncio
 import capture
 import pytest
 
-PIN = "00:01:95:CC:53:02"
-A = "AC:A7:F1:29:9D:1D"
-B = "F0:D5:BF:1E:79:21"
+PIN = "AA:BB:CC:DD:E0:24"
+A = "AA:BB:CC:DD:E0:1F"
+B = "AA:BB:CC:DD:E0:38"
 
 
 @pytest.fixture(autouse=True)

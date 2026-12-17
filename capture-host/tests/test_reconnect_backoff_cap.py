@@ -98,7 +98,7 @@ def test_absent_o2ring_backoff_climbs_to_the_cap_and_holds(tmp_path, monkeypatch
         "vendor": "Wellue",
         "model": "O2Ring-S",
         "device_id": "S8AW",
-        "address": "D1:98:62:7C:92:B3",
+        "address": "AA:BB:CC:DD:E0:10",
         "streams": ["spo2"],
     }
     asyncio.run(capture.run_oxyii(dev, str(tmp_path)))
@@ -125,7 +125,7 @@ def test_absent_h10_backoff_climbs_to_the_cap_and_holds(tmp_path, monkeypatch):
         "vendor": "Polar",
         "model": "H10",
         "device_id": "12345678",
-        "address": "24:AC:AC:02:84:96",
+        "address": "AA:BB:CC:DD:E0:1A",
         "streams": ["ecg"],
     }
     asyncio.run(capture.run_polar(dev, str(tmp_path)))
@@ -148,7 +148,7 @@ def test_absent_legacy_ring_backoff_climbs_to_the_cap_and_holds(tmp_path, monkey
         "vendor": "Wellue",
         "model": "O2Ring",
         "device_id": "S8AW",
-        "address": "D1:98:62:7C:92:B3",
+        "address": "AA:BB:CC:DD:E0:10",
         "streams": ["spo2"],
         "protocol": "legacy",
     }
@@ -194,7 +194,7 @@ def test_config_override_raises_the_cap(tmp_path, monkeypatch):
         "vendor": "Wellue",
         "model": "O2Ring-S",
         "device_id": "S8AW",
-        "address": "D1:98:62:7C:92:B3",
+        "address": "AA:BB:CC:DD:E0:10",
         "streams": ["spo2"],
     }
     asyncio.run(capture.run_oxyii(dev, str(tmp_path)))

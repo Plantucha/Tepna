@@ -118,30 +118,30 @@ def _empty_bluez_view(monkeypatch):
 # "Controller … not available", exits 0, and CARRIES ON ON THE DEFAULT CONTROLLER. Measured on the box:
 # every bond/forget/power-cycle pinned to hci0's dongle ran on hci3's.
 def test_bluez_address_returns_the_configured_address_when_bluez_lists_it(monkeypatch):
-    calls = _bluez_view(monkeypatch, {"00:01:95:CC:53:02": "hci1"})
-    assert _run(bonding.bluez_address("00:01:95:cc:53:02")) == "00:01:95:CC:53:02"
+    calls = _bluez_view(monkeypatch, {"AA:BB:CC:DD:E0:24": "hci1"})
+    assert _run(bonding.bluez_address("aa:bb:cc:dd:e0:24")) == "AA:BB:CC:DD:E0:24"
     assert calls == [], "a listed address needs no hci resolution"
 
 
 def test_bluez_address_maps_a_kernel_address_to_the_bluez_identity_of_the_same_hci(monkeypatch):
     calls = _bluez_view(
-        monkeypatch, {"DA:44:2D:51:0F:54": "hci0", "C5:0E:CF:AE:9D:FA": "hci3"}, hci_of={"99:67:24:2E:CD:98": "hci0"}
+        monkeypatch, {"AA:BB:CC:DD:E0:6A": "hci0", "AA:BB:CC:DD:E0:B5": "hci3"}, hci_of={"AA:BB:CC:DD:E0:2E": "hci0"}
     )
-    assert _run(bonding.bluez_address("99:67:24:2E:CD:98")) == "DA:44:2D:51:0F:54"
-    assert calls == [("99:67:24:2E:CD:98", True)], "resolved FRESH — a stale hci map is a wrong radio"
+    assert _run(bonding.bluez_address("AA:BB:CC:DD:E0:2E")) == "AA:BB:CC:DD:E0:6A"
+    assert calls == [("AA:BB:CC:DD:E0:2E", True)], "resolved FRESH — a stale hci map is a wrong radio"
 
 
 def test_bluez_address_unresolvable_passes_the_configured_value_through_with_a_warning(monkeypatch, caplog):
     """Refusing would turn a resolver hiccup into a strap that never bonds; passing through keeps the
     failure VISIBLE as `Controller X not available` in the transcript, and warns."""
-    _bluez_view(monkeypatch, {"DA:44:2D:51:0F:54": "hci0"}, hci_of={})
+    _bluez_view(monkeypatch, {"AA:BB:CC:DD:E0:6A": "hci0"}, hci_of={})
     with caplog.at_level("WARNING", logger="tepna.bonding"):
-        assert _run(bonding.bluez_address("99:67:24:2E:CD:98")) == "99:67:24:2E:CD:98"
-    assert any("99:67:24:2E:CD:98" in r.getMessage() and "default controller" in r.getMessage() for r in caplog.records)
+        assert _run(bonding.bluez_address("AA:BB:CC:DD:E0:2E")) == "AA:BB:CC:DD:E0:2E"
+    assert any("AA:BB:CC:DD:E0:2E" in r.getMessage() and "default controller" in r.getMessage() for r in caplog.records)
 
 
 def test_bluez_address_resolved_hci_that_bluez_does_not_list_is_unresolvable(monkeypatch):
-    _bluez_view(monkeypatch, {"DA:44:2D:51:0F:54": "hci0"}, hci_of={"AA:AA:AA:AA:AA:AA": "hci7"})
+    _bluez_view(monkeypatch, {"AA:BB:CC:DD:E0:6A": "hci0"}, hci_of={"AA:AA:AA:AA:AA:AA": "hci7"})
     assert _run(bonding.bluez_address("AA:AA:AA:AA:AA:AA")) == "AA:AA:AA:AA:AA:AA"
 
 
@@ -152,8 +152,8 @@ def test_bluez_address_and_select_line_are_empty_when_unpinned():
 
 
 def test_select_line_is_the_bluez_address(monkeypatch):
-    _bluez_view(monkeypatch, {"DA:44:2D:51:0F:54": "hci0"}, hci_of={"99:67:24:2E:CD:98": "hci0"})
-    assert _run(bonding.select_line("99:67:24:2E:CD:98")) == "select DA:44:2D:51:0F:54\n"
+    _bluez_view(monkeypatch, {"AA:BB:CC:DD:E0:6A": "hci0"}, hci_of={"AA:BB:CC:DD:E0:2E": "hci0"})
+    assert _run(bonding.select_line("AA:BB:CC:DD:E0:2E")) == "select AA:BB:CC:DD:E0:6A\n"
 
 
 def test_bluez_lists_says_whether_select_would_AIM_and_never_hides_it_behind_the_fallback(monkeypatch):
@@ -162,12 +162,12 @@ def test_bluez_lists_says_whether_select_would_AIM_and_never_hides_it_behind_the
     radio" needs the other reading: `select <unlisted address>` prints `Controller ... not available`
     and bluetoothctl carries on ON THE DEFAULT CONTROLLER, so that caller would reset a healthy radio
     (Tern batch 32 row A3). The two answers come from ONE resolver, so they cannot drift."""
-    _bluez_view(monkeypatch, {"DA:44:2D:51:0F:54": "hci0"}, hci_of={"99:67:24:2E:CD:98": "hci0"})
-    assert _run(bonding.bluez_lists("99:67:24:2E:CD:98")) is True, "resolved through hciN and back"
-    assert _run(bonding.bluez_lists("DA:44:2D:51:0F:54")) is True, "already the BlueZ form"
+    _bluez_view(monkeypatch, {"AA:BB:CC:DD:E0:6A": "hci0"}, hci_of={"AA:BB:CC:DD:E0:2E": "hci0"})
+    assert _run(bonding.bluez_lists("AA:BB:CC:DD:E0:2E")) is True, "resolved through hciN and back"
+    assert _run(bonding.bluez_lists("AA:BB:CC:DD:E0:6A")) is True, "already the BlueZ form"
     assert _run(bonding.bluez_lists(None)) is True, "unpinned: the default controller IS the target"
 
-    _bluez_view(monkeypatch, {"DA:44:2D:51:0F:54": "hci0"}, hci_of={"AA:AA:AA:AA:AA:AA": "hci7"})
+    _bluez_view(monkeypatch, {"AA:BB:CC:DD:E0:6A": "hci0"}, hci_of={"AA:AA:AA:AA:AA:AA": "hci7"})
     assert _run(bonding.bluez_lists("AA:AA:AA:AA:AA:AA")) is False, "BlueZ lists no controller there"
     assert _run(bonding.bluez_address("AA:AA:AA:AA:AA:AA")) == "AA:AA:AA:AA:AA:AA", (
         "the lenient reading must not change: the transcript shows `Controller X not available`"
@@ -177,10 +177,10 @@ def test_bluez_lists_says_whether_select_would_AIM_and_never_hides_it_behind_the
 def test_every_public_entry_point_selects_by_the_bluez_address(monkeypatch):
     """scan · bond · is_bonded · trusted_flags · forget — all five reach bluetoothctl through the
     resolver, so a pinned Zephyr dongle is addressed by the identity BlueZ has for it."""
-    _bluez_view(monkeypatch, {"DA:44:2D:51:0F:54": "hci0"}, hci_of={"99:67:24:2E:CD:98": "hci0"})
+    _bluez_view(monkeypatch, {"AA:BB:CC:DD:E0:6A": "hci0"}, hci_of={"AA:BB:CC:DD:E0:2E": "hci0"})
     rec = []
     _stub(monkeypatch, delayed=INFO_BONDED, record=rec)
-    k = "99:67:24:2E:CD:98"
+    k = "AA:BB:CC:DD:E0:2E"
     _run(bonding.scan(k, seconds=0))
     _run(bonding.bond("AA:BB:CC:DD:EE:FF", k))
     _run(bonding.is_bonded("AA:BB:CC:DD:EE:FF", k))
@@ -194,8 +194,8 @@ def test_every_public_entry_point_selects_by_the_bluez_address(monkeypatch):
     selects = [r[1] for r in rec if isinstance(r, tuple) and r[1].startswith("select")]
     assert len(selects) == 2, rec  # scan + bond
     assert len(sessions) >= 4, rec  # scan's info · is_bonded · trusted · forget
-    assert all(s == "select DA:44:2D:51:0F:54" for s in selects), selects
-    assert all(s.startswith("select DA:44:2D:51:0F:54\n") for s in sessions), sessions
+    assert all(s == "select AA:BB:CC:DD:E0:6A" for s in selects), selects
+    assert all(s.startswith("select AA:BB:CC:DD:E0:6A\n") for s in sessions), sessions
     assert not any(k in r for r in sessions), "the kernel address must never reach bluetoothctl"
 
 
@@ -446,18 +446,18 @@ def test_forget_targets_the_configured_adapter(monkeypatch):
 
 # ── property updates are not names (2026-07-19) ─────────────────────────────────────────────────────
 # bluetoothctl prints announcements and property updates in the SAME `Device <addr> <rest>` shape:
-#     [NEW] Device 24:AC:AC:0C:30:1E Polar Sense 0C301E3F
-#     [CHG] Device 24:AC:AC:0C:30:1E RSSI: 0xffffffd8 (-40)
+#     [NEW] Device AA:BB:CC:DD:E0:15 Polar Sense 0C301E3F
+#     [CHG] Device AA:BB:CC:DD:E0:15 RSSI: 0xffffffd8 (-40)
 # A naive capture takes the RSSI line for the name. That is not cosmetic — the monitor infers
 # vendor/model from the name, matches nothing, and the identity gate then REFUSES to remember the
 # sensor: "not recognised — needs vendor, model", for a device sitting at -40 dBm that BlueZ knew
 # perfectly well as "Polar Sense 0C301E3F".
 
 SCAN_WITH_PROPS = """\
-[NEW] Device 24:AC:AC:0C:30:1E Polar Sense 0C301E3F
-[CHG] Device 24:AC:AC:0C:30:1E RSSI: 0xffffffd8 (-40)
-[CHG] Device 24:AC:AC:0C:30:1E TxPower: 4
-[CHG] Device 24:AC:AC:0C:30:1E ManufacturerData Key: 0x006b
+[NEW] Device AA:BB:CC:DD:E0:15 Polar Sense 0C301E3F
+[CHG] Device AA:BB:CC:DD:E0:15 RSSI: 0xffffffd8 (-40)
+[CHG] Device AA:BB:CC:DD:E0:15 TxPower: 4
+[CHG] Device AA:BB:CC:DD:E0:15 ManufacturerData Key: 0x006b
 [NEW] Device 99:88:77:66:55:44 99-88-77-66-55-44
 [CHG] Device 99:88:77:66:55:44 Name: Later Real Name
 """
@@ -490,16 +490,16 @@ def test_a_real_name_survives_an_rssi_line_arriving_first(monkeypatch):
     """THE regression. Order must not decide the name."""
     _stub(monkeypatch, delayed=SCAN_WITH_PROPS)
     by = {f.address: f for f in _run(bonding.scan(seconds=0))}
-    assert by["24:AC:AC:0C:30:1E"].name == "Polar Sense 0C301E3F"
-    assert by["24:AC:AC:0C:30:1E"].health is True, "a correctly-named Polar must be flagged a sensor"
+    assert by["AA:BB:CC:DD:E0:15"].name == "Polar Sense 0C301E3F"
+    assert by["AA:BB:CC:DD:E0:15"].health is True, "a correctly-named Polar must be flagged a sensor"
 
 
 def test_rssi_is_taken_from_the_scan_stream(monkeypatch):
     """`info` reports RSSI only for a LIVE connection, so every discovered device came back with
     rssi=None — while the value sat in the scan lines being discarded as names."""
-    _stub(monkeypatch, delayed=SCAN_WITH_PROPS, info_by_addr={"24:AC:AC:0C:30:1E": "\tBonded: yes\n"})
+    _stub(monkeypatch, delayed=SCAN_WITH_PROPS, info_by_addr={"AA:BB:CC:DD:E0:15": "\tBonded: yes\n"})
     by = {f.address: f for f in _run(bonding.scan(seconds=0))}
-    assert by["24:AC:AC:0C:30:1E"].rssi == -40
+    assert by["AA:BB:CC:DD:E0:15"].rssi == -40
 
 
 def test_a_real_name_replaces_an_address_placeholder(monkeypatch):
@@ -512,8 +512,8 @@ def test_info_supplies_a_name_when_the_scan_only_saw_a_placeholder(monkeypatch):
     """Last resort: BlueZ's cached Name is authoritative and survives a scan that never announced one."""
     _stub(
         monkeypatch,
-        delayed="[NEW] Device 24:AC:AC:0C:30:1E 24-AC-AC-0C-30-1E\n",
-        info_by_addr={"24:AC:AC:0C:30:1E": "\tName: Polar Sense 0C301E3F\n\tBonded: yes\n"},
+        delayed="[NEW] Device AA:BB:CC:DD:E0:15 AA-BB-CC-DD-E0-15\n",
+        info_by_addr={"AA:BB:CC:DD:E0:15": "\tName: Polar Sense 0C301E3F\n\tBonded: yes\n"},
     )
     f = _run(bonding.scan(seconds=0))[0]
     assert f.name == "Polar Sense 0C301E3F" and f.health is True
@@ -523,7 +523,7 @@ def test_a_placeholder_never_overwrites_a_real_name(monkeypatch):
     _stub(
         monkeypatch,
         delayed=(
-            "[NEW] Device 24:AC:AC:0C:30:1E Polar Sense 0C301E3F\n[CHG] Device 24:AC:AC:0C:30:1E 24-AC-AC-0C-30-1E\n"
+            "[NEW] Device AA:BB:CC:DD:E0:15 Polar Sense 0C301E3F\n[CHG] Device AA:BB:CC:DD:E0:15 AA-BB-CC-DD-E0-15\n"
         ),
     )
     assert _run(bonding.scan(seconds=0))[0].name == "Polar Sense 0C301E3F"

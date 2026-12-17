@@ -25,7 +25,7 @@
 # `tests/wire/*.json` are verbatim `probe_pmd_surface.py --json` transcripts — `{sent, reply}` hex
 # pairs, recorded off the two devices this project actually runs:
 #
-#   verity-sense-INW4J-fw0.1.5.json   36 exchanges   Polar Verity Sense 24:AC:AC:0C:30:1E
+#   verity-sense-INW4J-fw0.1.5.json   36 exchanges   Polar Verity Sense AA:BB:CC:DD:E0:15
 #   polar-h10-fw5.0.0.json            12 exchanges   Polar H10 02849638
 #
 # They are committed, so CI has them without hardware. Re-record with the probe when firmware moves;

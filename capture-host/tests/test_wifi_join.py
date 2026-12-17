@@ -169,10 +169,10 @@ def test_A_NON_ASCII_PASSPHRASE_DERIVES_WITHOUT_RAISING():
 BS = chr(92)
 _REAL_SCAN = (
     "bssid / frequency / signal level / flags / ssid\n"
-    "10:5a:95:88:79:ed\t5180\t-57\t[WPA2-PSK+SAE+FT/PSK+FT/SAE-CCMP][SAE-H2E][ESS]\tRidgemoore\n"
-    "10:5a:95:88:79:ec\t2437\t-58\t[WPA2-PSK+SAE+FT/PSK+FT/SAE-CCMP][SAE-H2E][ESS]\tRidgemoore\n"
-    "52:dc:e7:1f:45:0e\t5745\t-62\t[WPA2-PSK-CCMP][ESS]\t" + (BS + "x00") * 25 + "\n"
-    "f4:55:95:11:3f:24\t2462\t-18\t[WPA2-PSK-CCMP][ESS]\tez Share\n"
+    "aa:bb:cc:dd:e0:84\t5180\t-57\t[WPA2-PSK+SAE+FT/PSK+FT/SAE-CCMP][SAE-H2E][ESS]\tRidgemoore\n"
+    "aa:bb:cc:dd:e0:83\t2437\t-58\t[WPA2-PSK+SAE+FT/PSK+FT/SAE-CCMP][SAE-H2E][ESS]\tRidgemoore\n"
+    "aa:bb:cc:dd:e0:8d\t5745\t-62\t[WPA2-PSK-CCMP][ESS]\t" + (BS + "x00") * 25 + "\n"
+    "aa:bb:cc:dd:e0:ec\t2462\t-18\t[WPA2-PSK-CCMP][ESS]\tez Share\n"
 )
 
 

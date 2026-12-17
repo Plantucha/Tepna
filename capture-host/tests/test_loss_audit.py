@@ -1610,7 +1610,7 @@ def test_a_ring_tail_that_starts_before_the_spo2_stream_stops_ends_the_worn_inte
 
 
 # ── the operator's time sync is its own cause (2026-09-24 22:00:54: one press, two H10 FAILs) ─────────────────
-_H10_ADDR = "24:AC:AC:02:84:96"
+_H10_ADDR = "AA:BB:CC:DD:E0:1A"
 
 
 def _journal_lines(*lines):
@@ -2771,7 +2771,7 @@ def test_the_audit_writes_the_clock_events_beside_the_night(tmp_path):
     line = "2026-09-20T23:05:00 vigil python[1]: Polar H10 02849638 device clock JUMPED -41.0s — re-syncing"
     out2 = loss_audit.audit_night(
         str(d),
-        [{"name": "Polar H10 02849638", "address": "24:AC:AC:02:84:96", "model": "H10"}],
+        [{"name": "Polar H10 02849638", "address": "AA:BB:CC:DD:E0:1A", "model": "H10"}],
         journal=lambda *a, **k: [],
         clock_events=lambda since, until: [(T0, "device clock JUMPED", line)],
     )
@@ -2795,7 +2795,7 @@ def test_a_clock_line_naming_no_device_keeps_an_empty_device_list_not_a_drop(tmp
     d.mkdir()
     out = loss_audit.audit_night(
         str(d),
-        [{"name": "Polar H10 02849638", "address": "24:AC:AC:02:84:96", "model": "H10"}],
+        [{"name": "Polar H10 02849638", "address": "AA:BB:CC:DD:E0:1A", "model": "H10"}],
         journal=lambda *a, **k: [],
         clock_events=lambda *a, **k: [(T0, "re-sync busy", "2026-09-20T23:00:00 vigil python[1]: re-sync busy")],
     )
@@ -4331,7 +4331,7 @@ def test_the_audit_writes_the_job_spans_beside_the_night(tmp_path):
     span = (T0, T0 + dt.timedelta(seconds=52), _REJUDGE)
     out = loss_audit.audit_night(
         str(d),
-        [{"name": "Polar H10 02849638", "address": "24:AC:AC:02:84:96", "model": "H10"}],
+        [{"name": "Polar H10 02849638", "address": "AA:BB:CC:DD:E0:1A", "model": "H10"}],
         journal=lambda *a, **k: [],
         clock_events=lambda since, until: [],
         job_spans=lambda since, until: [span],

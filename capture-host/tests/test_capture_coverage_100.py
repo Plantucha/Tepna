@@ -95,7 +95,7 @@ def _dev(**kw):
         "vendor": "Polar",
         "model": "H10",
         "device_id": "12345678",
-        "address": "24:AC:AC:02:84:96",
+        "address": "AA:BB:CC:DD:E0:1A",
         "streams": ["ecg"],
     }
     d.update(kw)
@@ -187,7 +187,7 @@ class _Adv:
 
 
 class _Dev:
-    def __init__(self, address="D1:98:62:7C:92:B3", name=None):
+    def __init__(self, address="AA:BB:CC:DD:E0:10", name=None):
         self.address, self.name = address, name
 
 
@@ -204,11 +204,11 @@ def test_the_scan_filter_matches_on_address_only_and_refuses_a_ring_named_strang
     seen = {}
 
     async def find(match, timeout=15.0, **kw):
-        seen["by_addr"] = match(_Dev(address="d1:98:62:7c:92:b3"), _Adv())
+        seen["by_addr"] = match(_Dev(address="aa:bb:cc:dd:e0:10"), _Adv())
         seen["by_adv_name"] = match(_Dev(address="AA:AA:AA:AA:AA:AA"), _Adv(local_name="O2Ring S8AW"))
         seen["by_dev_name"] = match(_Dev(address="AA:AA:AA:AA:AA:AA", name="o2ring"), _Adv())
         seen["stranger"] = match(_Dev(address="AA:AA:AA:AA:AA:AA", name="Someone's Fitbit"), _Adv())
-        seen["nameless_adv"] = match(_Dev(address="D1:98:62:7C:92:B3"), object())
+        seen["nameless_adv"] = match(_Dev(address="AA:BB:CC:DD:E0:10"), object())
         return None
 
     monkeypatch.setattr(bleak.BleakScanner, "find_device_by_filter", find)
@@ -219,7 +219,7 @@ def test_the_scan_filter_matches_on_address_only_and_refuses_a_ring_named_strang
     monkeypatch.setattr(capture, "adapter_kw", no_kw)
 
     async def go():
-        async with capture._connect_scan("D1:98:62:7C:92:B3"):
+        async with capture._connect_scan("AA:BB:CC:DD:E0:10"):
             pass
 
     with pytest.raises(Exception):
@@ -294,7 +294,7 @@ def test_adapter_is_up_reads_the_radio_state_and_says_unknown_when_it_cannot(mon
 
 
 _VERSION_OK = (
-    b"hci0:\tType: Primary  Bus: USB\n\tBD Address: 00:01:95:CC:53:02\n"
+    b"hci0:\tType: Primary  Bus: USB\n\tBD Address: AA:BB:CC:DD:E0:24\n"
     b"\tHCI Version: 4.0 (0x6)  Revision: 0x2031\n"
     b"\tManufacturer: Cambridge Silicon Radio (10)\n"
 )
@@ -721,8 +721,8 @@ def test_the_watchdog_power_cycles_the_adapter_by_its_BLUEZ_address(monkeypatch)
     monkeypatch.setattr(capture.bonding, "_btctl", btctl)
 
     async def resolved(adapter_mac):
-        assert adapter_mac == "99:67:24:2E:CD:98"
-        return "select DA:44:2D:51:0F:54\n"
+        assert adapter_mac == "AA:BB:CC:DD:E0:2E"
+        return "select AA:BB:CC:DD:E0:6A\n"
 
     monkeypatch.setattr(capture.bonding, "select_line", resolved)
 
@@ -741,12 +741,12 @@ def test_the_watchdog_power_cycles_the_adapter_by_its_BLUEZ_address(monkeypatch)
         "devices": [_dev(name="H10")],
         "watchdog": {"interval_sec": 1, "grace_checks": 1, "max_adapter_cycles": 1, "exit_on_giveup": True},
     }
-    _run(capture.adapter_watchdog("99:67:24:2E:CD:98", cfg))
+    _run(capture.adapter_watchdog("AA:BB:CC:DD:E0:2E", cfg))
     capture._EXIT_CODE[0] = 0
     power = [s for s in scripts if "power off" in s or "power on" in s]
     assert len(power) >= 2, scripts
-    assert all(s.startswith("select DA:44:2D:51:0F:54\n") for s in power), power
-    assert not any("99:67:24:2E:CD:98" in s for s in scripts), "the kernel address must never reach bluetoothctl"
+    assert all(s.startswith("select AA:BB:CC:DD:E0:6A\n") for s in power), power
+    assert not any("AA:BB:CC:DD:E0:2E" in s for s in scripts), "the kernel address must never reach bluetoothctl"
     src = inspect.getsource(capture.adapter_watchdog)
     assert src.count("await bonding.select_line(adapter_mac)") == 4, (
         "before the loop + both distress repoints + the absent-pin repoint — a hand-built select "
@@ -1316,7 +1316,7 @@ def test_a_device_going_on_the_charger_is_pulled_once_per_charge_session(tmp_pat
     grab the onboard backup", and far faster than the hourly poller. Once per charge session: the
     address is marked BEFORE the await, so a slow pull cannot be started twice; taking it off the
     charger re-arms it."""
-    ring = _dev(name="Ring", vendor="Wellue", model="O2Ring-S", address="D1:98:62:7C:92:B3")
+    ring = _dev(name="Ring", vendor="Wellue", model="O2Ring-S", address="AA:BB:CC:DD:E0:10")
     cfg = {"pull": {"auto": True, "charger_settle_sec": 0}, "devices": [ring]}
     capture.STATUS["devices"]["Ring"] = {"charging": True}
     pulls = []
@@ -1343,7 +1343,7 @@ def test_a_DOFF_triggered_pull_reaches_pull_oxyii_session_as_LATEST(tmp_path, mo
     went out at `all`."""
     import time as _t
 
-    ring = _dev(name="Ring", vendor="Wellue", model="O2Ring-S", address="D1:98:62:7C:92:B3")
+    ring = _dev(name="Ring", vendor="Wellue", model="O2Ring-S", address="AA:BB:CC:DD:E0:10")
     cfg = {"pull": {"auto": True}, "devices": [ring]}
     capture.STATUS["devices"]["Ring"] = {"worn": False, "charging": False}
     capture._NOTWORN_SINCE[ring["address"]] = _t.monotonic() - 10_000  # settle long since elapsed
@@ -1363,7 +1363,7 @@ def test_a_DOFF_triggered_pull_reaches_pull_oxyii_session_as_LATEST(tmp_path, mo
 
 def test_coming_off_the_charger_re_arms_the_next_pull(tmp_path, monkeypatch):
     """Otherwise a device is pulled once and never again for the life of the daemon."""
-    ring = _dev(name="Ring", vendor="Wellue", model="O2Ring-S", address="D1:98:62:7C:92:B3")
+    ring = _dev(name="Ring", vendor="Wellue", model="O2Ring-S", address="AA:BB:CC:DD:E0:10")
     cfg = {"pull": {"auto": True, "charger_settle_sec": 0}, "devices": [ring]}
     state = {"tick": 0}
     pulls = []
@@ -1385,7 +1385,7 @@ def test_coming_off_the_charger_re_arms_the_next_pull(tmp_path, monkeypatch):
     monkeypatch.setattr(capture.asyncio, "sleep", fake_sleep)
     _run(capture.charger_pull_poller(cfg, str(tmp_path)))
     assert len(pulls) == 2, f"off-then-on must re-arm, got pulls at ticks {pulls}"
-    assert "D1:98:62:7C:92:B3" not in capture._CHARGER_SINCE or True
+    assert "AA:BB:CC:DD:E0:10" not in capture._CHARGER_SINCE or True
 
 
 def test_a_polar_on_the_charger_takes_the_psftp_path(tmp_path, monkeypatch):
@@ -1411,7 +1411,7 @@ def test_a_busy_offline_slot_re_arms_and_a_transient_failure_does_not(tmp_path, 
     nothing was attempted, so the address is un-marked and retried next tick. Any other failure means we
     DID try and the device is unreachable, so the mark stays and the hourly poller is the backstop
     rather than a 2 s retry storm."""
-    ring = _dev(name="Ring", vendor="Wellue", model="O2Ring-S", address="D1:98:62:7C:92:B3")
+    ring = _dev(name="Ring", vendor="Wellue", model="O2Ring-S", address="AA:BB:CC:DD:E0:10")
     cfg = {"pull": {"auto": True, "charger_settle_sec": 0}, "devices": [ring]}
     capture.STATUS["devices"]["Ring"] = {"charging": True}
 
@@ -1421,7 +1421,7 @@ def test_a_busy_offline_slot_re_arms_and_a_transient_failure_does_not(tmp_path, 
     monkeypatch.setattr(capture, "pull_oxyii_session", busy)
     _stop_after(monkeypatch, 2)
     _run(capture.charger_pull_poller(cfg, str(tmp_path)))
-    assert "D1:98:62:7C:92:B3" not in capture._CHARGER_PULLED, "a busy slot must be retried"
+    assert "AA:BB:CC:DD:E0:10" not in capture._CHARGER_PULLED, "a busy slot must be retried"
 
     capture._STOP = asyncio.Event()
     capture._CHARGER_SINCE.clear()
@@ -1433,7 +1433,7 @@ def test_a_busy_offline_slot_re_arms_and_a_transient_failure_does_not(tmp_path, 
     _stop_after(monkeypatch, 2)
     with caplog.at_level("INFO"):
         _run(capture.charger_pull_poller(cfg, str(tmp_path)))
-    assert "D1:98:62:7C:92:B3" in capture._CHARGER_PULLED, "a real failure must not retry-spam"
+    assert "AA:BB:CC:DD:E0:10" in capture._CHARGER_PULLED, "a real failure must not retry-spam"
     assert any("hourly poller is the backstop" in r.getMessage() for r in caplog.records)
 
 
@@ -1441,7 +1441,7 @@ def test_a_busy_offline_slot_re_arms_and_a_transient_failure_does_not(tmp_path, 
 def test_the_charger_poller_holds_off_during_a_recovery(tmp_path, monkeypatch):
     """A pull needs the radio. Starting one mid-power-cycle fights the recovery for the adapter and both
     lose."""
-    ring = _dev(name="Ring", vendor="Wellue", model="O2Ring-S", address="D1:98:62:7C:92:B3")
+    ring = _dev(name="Ring", vendor="Wellue", model="O2Ring-S", address="AA:BB:CC:DD:E0:10")
     cfg = {"pull": {"auto": True, "charger_settle_sec": 0}, "devices": [ring]}
     capture.STATUS["devices"]["Ring"] = {"charging": True}
     capture._RECOVER.set()
@@ -1538,7 +1538,7 @@ def test_main_applies_the_o2ring_grid_overrides_and_the_implicit_ppg_migration(t
         "vendor": "Wellue",
         "model": "O2Ring-S",
         "device_id": "S8AW",
-        "address": "D1:98:62:7C:92:B3",
+        "address": "AA:BB:CC:DD:E0:10",
         "streams": ["spo2"],
     }
     cfg = {
@@ -1671,7 +1671,7 @@ def _pdev(**kw):
         "vendor": "Polar",
         "model": "H10",
         "device_id": "12345678",
-        "address": "24:AC:AC:02:84:96",
+        "address": "AA:BB:CC:DD:E0:1A",
         "streams": ["ecg"],
     }
     d.update(kw)
@@ -1801,7 +1801,7 @@ def test_the_viatom_char_search_skips_services_that_are_not_the_vendor_one(tmp_p
                 "vendor": "Viatom",
                 "model": "O2Ring-S",
                 "device_id": "S8AW",
-                "address": "D1:98:62:7C:92:B3",
+                "address": "AA:BB:CC:DD:E0:10",
                 "streams": ["spo2"],
                 "protocol": "legacy",
             },
@@ -1833,7 +1833,7 @@ def test_an_o2ring_reading_with_no_pulse_rate_writes_the_row_without_inventing_o
                 "vendor": "Wellue",
                 "model": "O2Ring-S",
                 "device_id": "S8AW",
-                "address": "D1:98:62:7C:92:B3",
+                "address": "AA:BB:CC:DD:E0:10",
                 "streams": ["spo2"],
             },
             str(tmp_path),
@@ -1883,12 +1883,12 @@ def test_the_oxyii_pull_gives_up_waiting_and_pulls_anyway(tmp_path, monkeypatch)
                 "vendor": "Wellue",
                 "model": "O2Ring-S",
                 "device_id": "S8AW",
-                "address": "D1:98:62:7C:92:B3",
+                "address": "AA:BB:CC:DD:E0:10",
             },
             str(tmp_path),
         )
     )
-    assert r["ok"] is True and pulled == ["D1:98:62:7C:92:B3"]
+    assert r["ok"] is True and pulled == ["AA:BB:CC:DD:E0:10"]
 
 
 def test_the_polar_offline_op_gives_up_waiting_too(monkeypatch):
@@ -1945,10 +1945,10 @@ def test_the_h10_clock_set_skips_the_reads_its_firmware_does_not_implement(monke
         return await op()
 
     monkeypatch.setattr(capture, "polar_offline_op", run_op)
-    capture.STATUS["devices"]["H10"] = {"address": "24:AC:AC:02:84:96", "model": "H10"}
+    capture.STATUS["devices"]["H10"] = {"address": "AA:BB:CC:DD:E0:1A", "model": "H10"}
     capture._CFG.clear()
     capture._CFG.update({"devices": [_pdev()]})
-    res = _run(capture.sync_device_time("24:AC:AC:02:84:96"))
+    res = _run(capture.sync_device_time("AA:BB:CC:DD:E0:1A"))
     assert calls == [("set", False)], "SET_SYSTEM_TIME is not sent to an H10"
     assert res.get("before") is None and res.get("after") is None
 
@@ -2021,7 +2021,7 @@ def test_main_leaves_an_explicit_ppg_stream_and_a_nonsense_rate_alone(tmp_path, 
         "vendor": "Wellue",
         "model": "O2Ring-S",
         "device_id": "S8AW",
-        "address": "D1:98:62:7C:92:B3",
+        "address": "AA:BB:CC:DD:E0:10",
         "streams": ["spo2", "ppg"],
     }
     cfg = {"root": str(tmp_path), "devices": [ring], "web": {"enabled": False}, "o2ring": {"ppg_fs": -1.0}}
@@ -2277,7 +2277,7 @@ def test_a_device_taken_off_the_body_is_pulled_once_per_doff(tmp_path, monkeypat
     trigger can NEVER fire for it — recording without retrieval fills the one onboard slot and then
     silently records nothing. The doff edge is the reachable trigger. Once per doff, marked before
     the await, exactly as the charger path is."""
-    strap = _dev(name="Strap", vendor="Polar", model="H10", address="C2:11:44:AB:9E:01")
+    strap = _dev(name="Strap", vendor="Polar", model="H10", address="AA:BB:CC:DD:E0:92")
     cfg = {"pull": {"auto": True, "notworn_settle_sec": 300}, "devices": [strap]}
     capture.STATUS["devices"]["Strap"] = {"charging": False, "worn": False}
     capture._NOTWORN_SINCE.clear()
@@ -2304,7 +2304,7 @@ def test_worn_again_re_arms_the_doff_pull(tmp_path, monkeypatch):
     """The ALLOW twin of the test above. Putting the strap back on clears the arming stamp, so the
     NEXT doff pulls again — otherwise a device is pulled once and never again for the life of the
     daemon. `worn is not False` covers both True and the no-verdict None."""
-    strap = _dev(name="Strap2", vendor="Polar", model="H10", address="C2:11:44:AB:9E:02")
+    strap = _dev(name="Strap2", vendor="Polar", model="H10", address="AA:BB:CC:DD:E0:93")
     cfg = {"pull": {"auto": True, "notworn_settle_sec": 300}, "devices": [strap]}
     capture.STATUS["devices"]["Strap2"] = {"charging": False, "worn": True}
     capture._NOTWORN_SINCE[strap["address"]] = capture._time.monotonic() - 10_000.0
@@ -2339,7 +2339,7 @@ def test_a_doff_settle_inside_the_drop_grace_is_OBEYED_owner_amended_2026_08_26(
 
     Kept as an inverted test rather than deleted, because a policy this specific deserves a test that
     says it changed and when — a deleted test leaves no trace that the invariant ever existed."""
-    strap = _dev(name="Strap3", vendor="Polar", model="H10", address="C2:11:44:AB:9E:03")
+    strap = _dev(name="Strap3", vendor="Polar", model="H10", address="AA:BB:CC:DD:E0:94")
     cfg = {"pull": {"auto": True, "notworn_settle_sec": 5}, "devices": [strap]}
     capture.STATUS["devices"]["Strap3"] = {"charging": False, "worn": None}
     _stop_after(monkeypatch, 1)
@@ -2943,8 +2943,8 @@ def test_resumed_ecg_anchor_survives_an_unreadable_file(tmp_path, monkeypatch):
 # dual-radio failover (VIGIL-OVERNIGHT-FINDINGS P1.5) — the watchdog's L3 rung
 # ══════════════════════════════════════════════════════════════════════════════════════════════════
 _HCI_TWO = (
-    "hci1:\tType: Primary  Bus: USB\n\tBD Address: F0:D5:BF:1E:79:21\n\tUP RUNNING \n\n"
-    "hci0:\tType: Primary  Bus: USB\n\tBD Address: AC:A7:F1:29:9D:1D\n\tUP RUNNING \n"
+    "hci1:\tType: Primary  Bus: USB\n\tBD Address: AA:BB:CC:DD:E0:38\n\tUP RUNNING \n\n"
+    "hci0:\tType: Primary  Bus: USB\n\tBD Address: AA:BB:CC:DD:E0:1F\n\tUP RUNNING \n"
 )
 
 
@@ -3024,7 +3024,7 @@ def test_the_watchdog_fails_over_to_a_healthy_spare_then_exhausts(monkeypatch, c
     """The rung: reset of THIS radio is spent → repoint ADAPTER to the healthy spare (every reconnect
     resolves it fresh) and re-bond the sensors there. With the failover budget spent, the next give-up
     exits, so two flaky radios cannot ping-pong forever."""
-    _failover_rig(monkeypatch, [{"hci": "hci1", "mac": "F0:D5:BF:1E:79:21", "up": True}])
+    _failover_rig(monkeypatch, [{"hci": "hci1", "mac": "AA:BB:CC:DD:E0:38", "up": True}])
     bonded = []
 
     async def fake_bond(addr, mac, *, force=False):
@@ -3047,12 +3047,12 @@ def test_the_watchdog_fails_over_to_a_healthy_spare_then_exhausts(monkeypatch, c
     }
     try:
         with caplog.at_level("CRITICAL"):
-            _run(capture.adapter_watchdog("AC:A7:F1:29:9D:1D", cfg))
+            _run(capture.adapter_watchdog("AA:BB:CC:DD:E0:1F", cfg))
         msgs = [r.getMessage() for r in caplog.records]
-        assert any("FAILING OVER to spare F0:D5:BF:1E:79:21" in m for m in msgs)
-        assert capture.ADAPTER == "F0:D5:BF:1E:79:21"  # repoint IS the failover
-        assert any(mac == "F0:D5:BF:1E:79:21" for _a, mac in bonded)  # sensors bonded on the spare
-        assert ("11:22:33:44:55:66", "F0:D5:BF:1E:79:21") not in bonded  # the optional backup is skipped
+        assert any("FAILING OVER to spare AA:BB:CC:DD:E0:38" in m for m in msgs)
+        assert capture.ADAPTER == "AA:BB:CC:DD:E0:38"  # repoint IS the failover
+        assert any(mac == "AA:BB:CC:DD:E0:38" for _a, mac in bonded)  # sensors bonded on the spare
+        assert ("11:22:33:44:55:66", "AA:BB:CC:DD:E0:38") not in bonded  # the optional backup is skipped
         assert capture._EXIT_CODE[0] == 1  # budget spent → the ladder exits
     finally:
         capture.ADAPTER = orig

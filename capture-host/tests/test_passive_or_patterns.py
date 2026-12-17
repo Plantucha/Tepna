@@ -92,7 +92,7 @@ def test_connect_scan_sends_or_patterns_and_names_the_refusal_class_when_downgra
     import bleak
 
     class _Dev:
-        address = "D1:98:62:7C:92:B3"
+        address = "AA:BB:CC:DD:E0:10"
         name = "S8-AW"
 
     calls = []
@@ -117,7 +117,7 @@ def test_connect_scan_sends_or_patterns_and_names_the_refusal_class_when_downgra
     monkeypatch.setattr(capture, "adapter_kw", pinned)
 
     async def go():
-        async with capture._connect_scan("D1:98:62:7C:92:B3"):
+        async with capture._connect_scan("AA:BB:CC:DD:E0:10"):
             pass
 
     with caplog.at_level(logging.INFO, logger=capture.log.name):
@@ -148,7 +148,7 @@ def test_connect_scan_still_raises_a_non_passive_error(monkeypatch):
     monkeypatch.setattr(capture, "adapter_kw", no_kw)
 
     async def go():
-        async with capture._connect_scan("D1:98:62:7C:92:B3"):
+        async with capture._connect_scan("AA:BB:CC:DD:E0:10"):
             pass
 
     with pytest.raises(BleakError):
@@ -166,7 +166,7 @@ def _observer_factory(monkeypatch, message):
     calls = []
 
     class _Dev:
-        address = "D1:98:62:7C:92:B3"
+        address = "AA:BB:CC:DD:E0:10"
         name = "S8-AW"
 
     async def discover(timeout=None, **k):
@@ -207,7 +207,7 @@ def test_the_observer_factory_sends_or_patterns_downgrades_and_names_the_class(m
     )
     cfg = {
         "o2ring": {"presence_harvest": {"enabled": True, OP.COEXISTENCE_KEY: True, "window_sec": 0.01}},
-        "devices": [{"vendor": "Wellue", "address": "D1:98:62:7C:92:B3"}],
+        "devices": [{"vendor": "Wellue", "address": "AA:BB:CC:DD:E0:10"}],
     }
 
     # Intercept the loop so the bleak-edge factory the wiring built is handed to us instead of run.
@@ -224,7 +224,7 @@ def test_the_observer_factory_sends_or_patterns_downgrades_and_names_the_class(m
     with caplog.at_level(logging.INFO, logger=capture.log.name):
         seen = asyncio.run(scan(0.01))
     assert calls == [("passive", ["adapter", "or_patterns"]), (None, ["adapter"])]
-    assert "D1:98:62:7C:92:B3" in seen
+    assert "AA:BB:CC:DD:E0:10" in seen
     assert capture._O2_PASSIVE_SCAN is False
     line = [r.getMessage() for r in caplog.records if "presence observer using active scan" in r.getMessage()]
     assert len(line) == 1 and "[experimental]" in line[0]

@@ -32,7 +32,7 @@ from test_pull_once_survivors_p3 import _bound_data_waits, _lines_with, _spy_pri
 from test_pull_once_survivors_r3 import TS, _blob, _dat, _part, _start_offsets
 from test_pull_session import FakeRing, _install, _run
 
-ADDR = "D1:98:62:7C:92:B3"
+ADDR = "AA:BB:CC:DD:E0:10"
 
 
 def _pull(tmp_path, resume=False):

@@ -318,12 +318,12 @@ def test_a_session_opens_by_clearing_the_card_and_naming_the_ADDRESS(tmp_path, m
     for the whole of a healthy one; dropping `address` leaves the card unable to say which sensor it is."""
     sets: list = []
     _drive(monkeypatch, tmp_path, ["ecg"], frames=[T._ecg_frame()], sets=sets)
-    opening = _fields(sets, connected=False, address="24:AC:AC:02:84:96", last_error=None)
+    opening = _fields(sets, connected=False, address="AA:BB:CC:DD:E0:1A", last_error=None)
     assert opening, (
         "no _set opened the session with connected=False + address + last_error=None; recorded: "
         f"{[sorted(kv) for _n, kv in sets][:6]}"
     )
-    assert capture.STATUS["devices"]["H10"]["address"] == "24:AC:AC:02:84:96"
+    assert capture.STATUS["devices"]["H10"]["address"] == "AA:BB:CC:DD:E0:1A"
 
 
 def test_a_fresh_connection_increments_LINK_EPOCH(tmp_path, monkeypatch):
@@ -518,7 +518,7 @@ def test_an_OPTIONAL_backup_device_says_so_ONCE_and_stays_quiet(tmp_path, monkey
     asyncio.run(capture.run_polar(T._pdev(streams=["ecg"], optional=True), str(tmp_path)))
     hits = [kv for _n, kv in sets if kv.get("connected") is False and "optional" in str(kv.get("last_error"))]
     assert hits, f"an absent optional device must say so on the card; saw {[kv for _n, kv in sets]}"
-    assert "24:AC:AC:02:84:96" in capture._OPT_QUIET, (
+    assert "AA:BB:CC:DD:E0:1A" in capture._OPT_QUIET, (
         "the address must be marked quiet, or the note repeats every backoff cycle all night"
     )
 
@@ -611,7 +611,7 @@ def test_a_PAUSED_link_says_WHY_it_is_paused_and_that_it_is_down(tmp_path, monke
 
     `is False`, not falsy: None is this daemon's "unknown" everywhere else, and a card that cannot say
     whether the link is up is a different claim from one saying it is down."""
-    addr = "24:AC:AC:02:84:96"
+    addr = "AA:BB:CC:DD:E0:1A"
     for setup, expect in (
         (lambda: capture._POLAR_PAUSED.add(addr), "paused"),
         (lambda: capture._RECOVER.set(), "adapter recovering"),
@@ -691,7 +691,7 @@ def test_an_optional_device_that_TURNS_UP_stops_being_quiet(tmp_path, monkeypatc
     """`_OPT_QUIET` suppresses the "not present" note for a backup device that is known but not expected.
     When it does connect, the address must be discarded from that set — otherwise a device that joins,
     drops, and is genuinely absent later never says so again."""
-    addr = "24:AC:AC:02:84:96"
+    addr = "AA:BB:CC:DD:E0:1A"
     capture._OPT_QUIET.add(addr)
     _spy(monkeypatch)
     T._polar_common(monkeypatch)

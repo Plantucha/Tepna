@@ -422,7 +422,7 @@ def test_fix_web_origin_names_each_probe_that_answered_wrong_and_exits_1(tmp_pat
         ], kw
 
 
-def _unwedge(tmp_path, *, stop_rc=0, hci_fail="", scan="exit 0", probe_rc=0, start_rc=0):
+def _unwedge(tmp_path, *, args=("AA:BB:CC:DD:E0:10",), stop_rc=0, hci_fail="", scan="exit 0", probe_rc=0, start_rc=0):
     """Run the whole of unwedge.sh with every privileged command stubbed: `sudo` runs its argument, the
     adapters, the service and the venv python are stubs. The stub for `bluetoothctl` logs no argument,
     so no ring address reaches the log or a failure message."""
@@ -451,7 +451,7 @@ def _unwedge(tmp_path, *, stop_rc=0, hci_fail="", scan="exit 0", probe_rc=0, sta
     # SIGINT and SIGQUIT ignored, and bash cannot trap a signal that was ignored at its entry. The
     # signal test then read exit 0 under the detached gate and passed in a terminal.
     r = subprocess.run(
-        ["bash", os.path.join(HERE, "unwedge.sh")],
+        ["bash", os.path.join(HERE, "unwedge.sh"), *args],
         capture_output=True,
         text=True,
         env=env,
@@ -477,6 +477,14 @@ def test_unwedge_runs_every_step_and_restores_recording_once(tmp_path):
         "timeout 120",
         "systemctl start",
     ]
+
+
+def test_unwedge_refuses_without_a_ring_address_and_never_stops_recording(tmp_path):
+    """The address is an argument. A refused run must leave the capture service alone, so no step runs."""
+    for i, args in enumerate(((), ("",), ("ring",), ("AA:BB:CC:DD:E0",), ("AA:BB:CC:DD:E0:10:11",))):
+        r, calls = _unwedge(tmp_path / str(i), args=args)
+        assert (r.returncode, r.stdout, calls) == (2, "", []), args
+        assert r.stderr.startswith("usage: unwedge.sh <ring address>"), args
 
 
 def test_unwedge_names_a_failed_probe_and_exits_with_its_status(tmp_path):

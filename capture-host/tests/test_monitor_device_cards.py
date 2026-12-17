@@ -32,14 +32,14 @@ STATE_DEVS = [
         "name": "Wellue O2Ring-S",
         "vendor": "Wellue",
         "model": "O2Ring-S",
-        "address": "D1:98:62:7C:92:B3",
+        "address": "AA:BB:CC:DD:E0:10",
         "streams": ["spo2"],
     },
     {
         "name": "Polar Verity Sense",
         "vendor": "Polar",
         "model": "VeritySense",
-        "address": "24:AC:AC:0C:30:1E",
+        "address": "AA:BB:CC:DD:E0:15",
         "streams": ["ppg"],
     },
 ]
@@ -49,7 +49,7 @@ SETTINGS_DEVS = [
         "name": "Polar Verity Sense",
         "vendor": "Polar",
         "model": "VeritySense",
-        "address": "24:AC:AC:0C:30:1E",
+        "address": "AA:BB:CC:DD:E0:15",
         "streams": ["ppg"],
         "supported": ["ppg", "acc"],
         "rate_options": {"ppg": [55, 176]},
@@ -62,7 +62,7 @@ SETTINGS_DEVS = [
         "name": "Wellue O2Ring-S",
         "vendor": "Wellue",
         "model": "O2Ring-S",
-        "address": "D1:98:62:7C:92:B3",
+        "address": "AA:BB:CC:DD:E0:10",
         "streams": ["spo2"],
         "supported": ["spo2"],
         "rate_options": {},
@@ -159,7 +159,7 @@ def test_each_card_carries_ITS_OWN_settings():
     html = _render(SETTINGS_DEVS)
     assert 'class="dev-settings"' in html
     # The Verity's PPG rate menu and SDK switch belong to the Verity's card only.
-    assert 'data-addr="24:AC:AC:0C:30:1E" data-rate="ppg"' in html
+    assert 'data-addr="AA:BB:CC:DD:E0:15" data-rate="ppg"' in html
     assert html.count("sdksel") == 1, "the SDK switch rendered for a device that cannot do it"
 
 
@@ -167,8 +167,8 @@ def test_the_panel_is_matched_by_ADDRESS_not_by_position():
     """🔴 The two lists come from different projections and are in different orders here on purpose.
     Pairing positionally would show one sensor's rates under another's name."""
     html = _render(SETTINGS_DEVS)
-    ring_at = html.index("D1:98:62:7C:92:B3")
-    verity_at = html.index("24:AC:AC:0C:30:1E")
+    ring_at = html.index("AA:BB:CC:DD:E0:10")
+    verity_at = html.index("AA:BB:CC:DD:E0:15")
     sdk_at = html.index("sdksel")
     assert ring_at < verity_at, "state order should drive the cards"
     assert sdk_at > verity_at, "the Verity's SDK switch landed on the wrong card"

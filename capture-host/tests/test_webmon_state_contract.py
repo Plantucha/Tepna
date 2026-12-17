@@ -36,7 +36,7 @@ FULL_STATUS = {
     # A test that left both absent proved only that the keys exist, and a projection that dropped
     # the value would have passed it (Shrike ABS-gate 1035).
     "adapter_pinned": "AA:AA:AA:AA:AA:AA",
-    "adapter_effective": "24:AC:AC:02:84:96",
+    "adapter_effective": "AA:BB:CC:DD:E0:1A",
     # `adapter_pin_spec` stays OUT of this dict: it is non-null only beside a NULL `adapter_pinned`,
     # so a value here would state a combination the resolver cannot produce. Its own test below
     # reads it from a status of its own.
@@ -229,7 +229,7 @@ def test_a_device_projects_every_field_it_promises(tmp_path):
     # live half — every one read from `status`, and every one a field the UI renders
     assert d["connected"] is True
     assert d["adapter_pinned"] == "AA:AA:AA:AA:AA:AA"
-    assert d["adapter_effective"] == "24:AC:AC:02:84:96", (
+    assert d["adapter_effective"] == "AA:BB:CC:DD:E0:1A", (
         "the radio the device is ON must arrive beside the one config asked for, or a failover is invisible"
     )
     assert d["battery"] == 88
@@ -376,7 +376,7 @@ def test_status_is_matched_to_a_device_by_NAME_not_by_position(tmp_path):
         "vendor": "Wellue",
         "model": "O2Ring-S",
         "device_id": "S8AW",
-        "address": "D1:98:62:7C:92:B3",
+        "address": "AA:BB:CC:DD:E0:10",
         "streams": ["spo2"],
         "rates": {},
     }

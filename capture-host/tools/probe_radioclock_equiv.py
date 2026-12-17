@@ -156,7 +156,7 @@ def anchor_event(handle, counter, anchor_us):
     return bytes([BASE.HCI_EVT_VENDOR, len(params)]) + params
 
 
-H10 = "E4:22:F1:C2:23:2B"
+H10 = "AA:BB:CC:DD:E0:60"
 
 
 def acl_rows(mod, anchors, offsets):

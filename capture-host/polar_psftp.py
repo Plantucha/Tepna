@@ -23,8 +23,8 @@
 #   pull button, which pauses capture) before pulling, or the connect will fail. The link must be
 #   BONDED first (bonding.ensure_bonded) — Polar gates PS-FTP behind an encrypted link.
 #
-#   CLI:  python polar_psftp.py --address 24:AC:AC:0C:30:1E list
-#         python polar_psftp.py --address 24:AC:AC:0C:30:1E pull --session /U/0/20260716/E/170114/ \
+#   CLI:  python polar_psftp.py --address AA:BB:CC:DD:E0:15 list
+#         python polar_psftp.py --address AA:BB:CC:DD:E0:15 pull --session /U/0/20260716/E/170114/ \
 #                               --out /srv/tepna/captures/incoming/verity-offline
 from __future__ import annotations
 import argparse, asyncio, json, logging, os, time

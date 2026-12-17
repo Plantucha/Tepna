@@ -14,7 +14,7 @@ def _state():
     it was the accident residue 2026-09-05-capture-status-joins-two-key-namespaces measured, pinned as
     the world by the test that should have caught it."""
     return {
-        "adapter": "AC:A7:F1:29:9D:1D",
+        "adapter": "AA:BB:CC:DD:E0:1F",
         "streams": [
             {"key": "ecg", "active": True, "effFs": 130.2, "health": "ok", "device": "Polar H10"},
             {"key": "acc_h10", "active": True, "effFs": 52.1, "health": "ok", "device": "Polar H10"},

@@ -82,7 +82,7 @@ class SniffError(Exception):
 
 
 def mac(raw: bytes) -> str:
-    """Wire order (little-endian) -> the printed MAC. `bd0b3a15cd04` -> `04:CD:15:3A:0B:BD`."""
+    """Wire order (little-endian) -> the printed MAC. `29e0ddccbbaa` -> `AA:BB:CC:DD:E0:29`."""
     return ":".join("%02X" % b for b in reversed(raw))
 
 
