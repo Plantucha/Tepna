@@ -54,7 +54,7 @@ export function mergeEcg(recs, opts) {
   const out = new Int16Array(n);
   const gaps = [];
   const overlaps = [];
-  const clockResyncs = [];
+  const resyncRows = [];
   let idx = 0,
     prevEndMs = null;
   for (const r of recs) {
@@ -88,7 +88,7 @@ export function mergeEcg(recs, opts) {
        this line their folded exports carried no `recording.clockResyncs` while the single-fragment
        08-26 did. `idx` re-bases onto the merged sample index; `atRelMs` onto the merged relative
        axis via the fragment's wall-clock start, the same axis `gaps[].idx` above lands on. */
-    for (const c of r.clockResyncs || []) clockResyncs.push({ ...c, idx: c.idx + idx, atRelMs: c.atRelMs + (r.t0Ms - recs[0].t0Ms) });
+    for (const c of r.clockResyncs || []) resyncRows.push({ ...c, idx: c.idx + idx, atRelMs: c.atRelMs + (r.t0Ms - recs[0].t0Ms) });
     out.set(r.int16, idx);
     idx += r.int16.length;
     prevEndMs = r.t0Ms + (r.int16.length / fs) * 1000;
@@ -103,6 +103,8 @@ export function mergeEcg(recs, opts) {
   const blank = mergeBlankingSpans(recs);
   if (blank && blank.unplaced) warn(`  ⚠ ECG merge: ${blank.unplaced} blanking span(s) after a fragment of unknown length — dropped, not placed`);
   if (blank && blank.reason) warn(`  ⚠ ECG merge: ${blank.reason}`);
+  /* ∅ A fragment with no resync list was not scanned, so "none found" over it is unknown, not zero. */
+  const clockResyncs = resyncRows.length || recs.every((r) => Array.isArray(r.clockResyncs)) ? resyncRows : null;
   return {
     blankingSpans: blank ? blank.spans : undefined,
     ...(blank && blank.reason ? { blankingSpansReason: blank.reason } : {}),

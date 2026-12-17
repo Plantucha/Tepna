@@ -7024,10 +7024,13 @@
       hostAxis: _ecgPubAxis(r.hostAxis),
       timingSource: r.hostAxis ? r.hostAxis.timingSource : null,
       drawn: r.hostAxis ? r.hostAxis.deviceDrawn : null,
-      resyncs: r.clockResyncs || [],
+      /* ∅ `null` passes through: the shared builder reads an ARRAY as "looked and found none" and
+         null as "did not look". `|| []` turned the second into a count of 0 (MSX-18). */
+      resyncs: r.clockResyncs || null,
       // This node's seam instrument IS its counter-step detector, so the two counts are the same
       // measurement. The node says so; the shared builder no longer assumes it.
-      seams: r.clockResyncs || [],
+      seams: r.clockResyncs || null,
+      seamsReason: r.clockResyncs ? null : 'no-device-clock-scan',
       /* The rate, and the two fields that say what happened to it. This node's span and step gates
          can measure a `ppm` and decline to spend it, so `applied` is the field that separates a
          corrected rate from a declined one, and `reason` names the gate. */
@@ -8646,9 +8649,11 @@
          (a REFUSED ppm) is never mistaken for "the time axis is uncorrected too". They are different
          gates now: the ppm is span-gated, the interpolation is not. */
       tMsCorrected: !!_ecgCorrAt,
-      /* Mid-file device clock resyncs (DEEP-AUDIT-VI F1) — [] on every clean recording. Each entry:
+      /* Mid-file device clock resyncs (DEEP-AUDIT-VI F1) — [] on every clean recording, and null
+         where the file carries no device `[ms]` column: the scan compares that column row by row, so
+         without it nothing was examined, and [] would publish a measured zero (MSX-18). Each entry:
          { idx, deviceStepMs, phoneDeltaMs (null when the seam's phone stamps did not parse), atRelMs }. */
-      clockResyncs: clockResyncs,
+      clockResyncs: scan.firstRelMs == null ? null : clockResyncs,
       gaps: gaps,
       t0Ms: t0Ms,
       offsetMin: offsetMin,
