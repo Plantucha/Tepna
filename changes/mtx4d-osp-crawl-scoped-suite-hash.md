@@ -4,4 +4,4 @@ type: fixed
 brief: none
 ---
 
-`tools/mutation-crawl.mjs` keys the suite half of a sweep's identity on the test groups that judge the file, and on the code those groups share. It hashed all of `tests/dex-tests.js`, so each suite edit made each file sweep cold, and the nightly budget ran out after the first targets. The hash covers the whole suite when the suite does not split, when its listing disagrees with the text, or when no group names the file. Each file sweeps cold one time after this change.
+`tools/mutation-crawl.mjs` now hashes only the test groups that judge the file, and the code that those groups share. It hashed all of `tests/dex-tests.js` before. Each suite edit made each file sweep cold, and the nightly budget ran out after the first targets. The hash covers the whole suite when the suite does not split, or when its group list disagrees with the text. It also does so when no group names the file. Each file sweeps cold one time after this change.
