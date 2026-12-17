@@ -107,13 +107,16 @@ def decode_round(raw: bytes) -> list[dict]:
     return out
 
 
-def read_blocks(root: str, signal: str) -> tuple[list[dict], list[str]]:
+def read_blocks(root: str, signal: str, since: datetime | None = None) -> tuple[list[dict], list[str]]:
     """`(blocks in time order, problems)` for one signal over the whole spool store. Two rounds can
-    serve one block; the first one read stays. A round that is absent or does not decode is named."""
+    serve one block; the first one read stays. A round that is absent or does not decode is named.
+    `since` leaves out the rounds that the box committed before it."""
     blocks: dict[int, dict] = {}
     problems = []
     for row, path in spool.iter_committed(root):
         if row.get("spool_type") != signal:
+            continue
+        if since is not None and datetime.fromisoformat(row["ts"]) < since:
             continue
         if path is None:
             problems.append(f"{row['file']}: the round file is absent")

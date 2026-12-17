@@ -1,0 +1,141 @@
+# tepna-capture — as11_version.py
+# Copyright 2026 Michal Planicka · SPDX-License-Identifier: Apache-2.0
+#
+# THE AS11's SOFTWARE VERSION, read over BLE and kept beside the session journal (WU6 of
+# CPAP-AS11-BLE-WIRE-NOW-2026-09-07).
+#
+# WHY. Each decoder here reads a record layout that the protocol notes give PER FIRMWARE. The box never
+# recorded which firmware a night ran, so a layout change after an update would read as a data change.
+#
+# WHAT IS KEPT, AND WHAT IS NOT. `GetVersion` answers with one profile per module. Each profile holds
+# software identifiers, a hardware identifier (which carries the SERIAL NUMBER) and a product UUID. Only
+# the software identifiers are read, by name, from an allowlist. The rest of the reply is dropped here
+# and is never logged.
+#
+# WHEN. The detector opens a short link for every poll, so "once per link" would be one read a minute.
+# One read per `REREAD_S` and one per daemon start bound the age of the answer by half a day.
+#
+# THE FILE NAME starts with `SESSIONDETECT.` on purpose: `dex-ingest.js` already reads that prefix as a
+# sidecar, so no app takes this file for a recording.
+
+from __future__ import annotations
+
+import asyncio
+import datetime as _dt
+import logging
+import os
+import re
+
+import as11_pull
+
+log = logging.getLogger("tepna.as11_version")
+
+FILENAME = "SESSIONDETECT.version.csv"
+
+#: column → the path to it in the `GetVersion` result.
+FIELDS = {
+    "app": ("FlowGenerator", "ApplicationIdentifier"),
+    "boot": ("FlowGenerator", "BootloaderIdentifier"),
+    "config": ("FlowGenerator", "ConfigurationIdentifier"),
+    "data_model": ("FlowGenerator", "DataModelVersionIdentifier"),
+    "bluetooth": ("BluetoothModule", "ApplicationIdentifier"),
+}
+HEADER = ";".join(("host_wall", "host_epoch_s", "state", *FIELDS))
+
+READ = "read"  # the state of a row whose reply named the flow generator's application
+NO_APP = "no-application-id"  # the device answered, and the reply did not name it
+
+REREAD_S = 12 * 3600.0
+RETRY_S = 3600.0
+
+# An identifier as the device writes one: `SW04600.17.8.6.0`, `v2.17.1`. The hardware identifier holds
+# parentheses, so it cannot pass even if a later firmware puts it under one of the names above.
+_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,63}")
+
+
+def software_ids(result) -> dict[str, str | None]:
+    """The allowlisted software identifiers of one `GetVersion` result. PURE. An absent or odd one is None."""
+    out: dict[str, str | None] = {}
+    for column, (module, name) in FIELDS.items():
+        node = result
+        for key in (module, "IdentificationProfiles", "Software", name):
+            node = node.get(key) if isinstance(node, dict) else None
+        out[column] = node if isinstance(node, str) and _ID.fullmatch(node) else None
+    return out
+
+
+class VersionLog:
+    """Reads the version when one is due, and appends one row per attempt.
+
+    Append and unbuffered, for the reason `as11_clock.ClockSidecar` gives: a restart costs no row."""
+
+    def __init__(self, path: str, *, get_version=as11_pull.get_version):
+        self.path = path
+        self._get = get_version
+        self._next_s: float | None = None
+        fresh = not os.path.exists(path) or os.path.getsize(path) == 0
+        self._fh = open(path, "ab", buffering=0)
+        if fresh:
+            self._fh.write((HEADER + "\n").encode())
+
+    def due(self, host_s: float) -> bool:
+        return self._next_s is None or host_s >= self._next_s
+
+    async def read(self, write, recv_frame, seal, unseal, host_s: float) -> None:
+        """One attempt over an established link, recorded whatever its outcome.
+
+        Every failure becomes a row, because none may cost the poll its decision. The one exception is a
+        failure while a cancel is pending: it goes up, where the loop's own handler stops the task."""
+        self._next_s = host_s + RETRY_S
+        ids: dict[str, str | None] = dict.fromkeys(FIELDS)
+        try:
+            ids = software_ids(await self._get(write, recv_frame, seal, unseal))
+            state = READ if ids["app"] else NO_APP
+        except Exception as exc:
+            task = asyncio.current_task()
+            if task is not None and task.cancelling():
+                raise
+            # The CLASS only. The message can quote the device's reply.
+            state = type(exc).__name__
+            log.info("the AS11 gave no version: %s", state)
+        if state == READ:
+            self._next_s = host_s + REREAD_S
+        wall = _dt.datetime.fromtimestamp(host_s).isoformat(timespec="seconds")
+        self._fh.write((";".join((wall, str(host_s), state, *(ids[c] or "" for c in FIELDS))) + "\n").encode())
+
+
+def for_night(text, night: str) -> dict | None:
+    """The version that governs `night` (`YYYY-MM-DD`, the evening), or None when no read came before
+    its noon end. PURE.
+
+    `changed_from` holds the previous different version when the first read of the new one is inside the
+    night, noon to noon. The report then shows a change on the night that it can affect, and only there."""
+    try:
+        noon = _dt.datetime.strptime(night, "%Y-%m-%d") + _dt.timedelta(hours=12)
+    except ValueError:
+        return None
+    end = noon + _dt.timedelta(days=1)
+    columns = HEADER.split(";")
+    current = changed_from = None
+    for line in str(text or "").splitlines():
+        row = dict(zip(columns, line.split(";")))
+        if row.get("state") != READ or not row.get("app"):
+            continue
+        try:
+            at = _dt.datetime.fromisoformat(row["host_wall"])
+        except ValueError:
+            continue  # a row torn by an unclean stop: it has no time, so it belongs to no night
+        if at >= end:
+            break
+        if current is not None and row["app"] != current["app"]:
+            changed_from = current["app"] if at >= noon else None
+        current = {"app": row["app"], "read_at": row["host_wall"]}
+    return None if current is None else {**current, "changed_from": changed_from}
+
+
+def report_line(found: dict | None) -> str:
+    """The night report's line. An absent read says `unknown`."""
+    if found is None:
+        return "cpap firmware: unknown"
+    change = "" if found["changed_from"] is None else " · CHANGED from %s" % found["changed_from"]
+    return "cpap firmware: %s (read %s)%s" % (found["app"], found["read_at"], change)

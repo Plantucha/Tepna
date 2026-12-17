@@ -145,6 +145,7 @@ def _drive(
     therapy=None,
     harvest_hours=frozenset(),
     marker_path=None,
+    **more,
 ):
     """Run the loop for `ticks` minutes of injected time, then stop it. Returns (calls, states).
 
@@ -189,6 +190,7 @@ def _drive(
                 mono=lambda: 1000.0,
                 get_therapy=lambda: therapy,
                 marker_path=marker_path,
+                **more,
             )
         )
     finally:
@@ -446,6 +448,70 @@ def test_every_documented_spool_pull_key_is_actually_READ(tmp_path, caplog, monk
     assert kw["after_therapy_s"] == 90.0
     assert kw["harvest_hours"] == frozenset({15, 16}), "an ENABLED harvest's hours hold the post-therapy pull"
     assert "post-therapy pull 90 s after each retained session" in caplog.text
+    # The EDF step is on until the owner turns it off.
+    assert kw["edf_run"] is capture._run_helper
+    cfg["cpap"]["spool_pull"]["archive_edf"] = False
+    capture._maybe_start_cpap_spool_pull(
+        cfg,
+        "cfg.yaml",
+        str(tmp_path),
+        _Ctl(),
+        [],
+        load_creds=lambda _p: CREDS,
+        connect_factory=_connect,
+        create_task=_create_task,
+    )
+    assert rec["loop_kwargs"]["edf_run"] is None
+
+
+def _edf_runner(answer):
+    seen = []
+
+    async def _run(*argv, timeout):
+        seen.append(argv)
+        return answer
+
+    return _run, seen
+
+
+def test_the_pull_writes_the_archive_edf_files_and_reports_them(caplog):
+    run, seen = _edf_runner((0, '{"files": [{"new": true}, {"new": false}], "problems": []}'))
+    with caplog.at_level("INFO"):
+        _calls, states = _drive(edf_run=run, spool_type="Summary,RespiratoryFlow6p25Hz")
+    assert [argv[2:4] for argv in seen] == [("/tmp/r", "/tmp/r/edf")]
+    at = next(i for i, s in enumerate(states) if "archive_edf" in s)
+    assert states[at] == {"archive_edf": {"files": 2, "new": 1, "problems": []}}
+    assert states[at + 1]["state"] == "idle" and "last_run" in states[at + 1]
+    line = next(r for r in caplog.records if r.getMessage().startswith("CPAP archive EDF"))
+    assert line.getMessage() == "CPAP archive EDF: 2 file(s), 1 new, problems: none"
+    assert line.levelname == "INFO"
+
+
+def test_a_fault_in_the_archive_edf_step_is_a_warning_and_the_pull_still_counts(tmp_path, caplog):
+    marker = str(tmp_path / "M.txt")
+    run, _seen = _edf_runner((1, '{"files": [], "problems": ["a: bad", "b: bad"]}'))
+    with caplog.at_level("INFO"):
+        calls, states = _drive(edf_run=run, spool_type="RespiratoryFlow6p25Hz", marker_path=marker)
+    line = next(r for r in caplog.records if r.getMessage().startswith("CPAP archive EDF"))
+    assert (line.levelname, line.getMessage()) == (
+        "WARNING",
+        "CPAP archive EDF: 0 file(s), 0 new, problems: a: bad; b: bad",
+    )
+    assert len(calls) == 1 and os.path.exists(marker) and states[-1]["state"] == "idle"
+
+
+def test_no_archive_edf_step_after_a_summary_pull_a_failed_pull_or_when_it_is_off(caplog):
+    run, seen = _edf_runner((0, "{}"))
+    with caplog.at_level("INFO"):
+        _calls, states = _drive(edf_run=run, spool_type="Summary")
+        _calls, off = _drive(spool_type="RespiratoryFlow6p25Hz")
+
+        def _fail():
+            raise RuntimeError("no link")
+
+        _calls, failed = _drive(edf_run=run, spool_type="RespiratoryFlow6p25Hz", cycle=_fail)
+    assert seen == [] and "CPAP archive EDF" not in caplog.text
+    assert not [s for s in states + off + failed if "archive_edf" in s]
 
 
 def test_an_ENABLED_harvest_with_no_hour_holds_the_default_13_and_14(tmp_path, monkeypatch):

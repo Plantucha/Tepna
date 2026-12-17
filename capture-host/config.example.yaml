@@ -505,6 +505,10 @@ cpap:                    # ResMed card auto-harvest over an ez Share Wi-Fi SD ad
   #                                # pull sets this instead: the budget stops the pass AFTER a round
   #                                # commits, so it discards nothing, and the next pass resumes from
   #                                # the committed cursor. The stop reads `stopped=byte-budget`.
+  #   archive_edf: true            # after a pull that takes a waveform, write the last 7 days as EDF
+  #                                # files under <root>/edf/DATALOG, for a night without a card. Do
+  #                                # not load them into CPAPDex beside the card files of the same
+  #                                # night: the hours would count twice. `false` writes none.
   #   epoch_start: "2026-08-01T00:00:00.000Z"   # floor for the FIRST sync only; afterwards the ledger's
   #                                # last committed cursor is the authority and this is never read again.
   #                                # Deliberately recent: an epochal floor would make run one an

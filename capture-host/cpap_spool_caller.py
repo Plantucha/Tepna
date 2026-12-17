@@ -33,6 +33,10 @@
 
 from __future__ import annotations
 
+import json
+import os
+import sys
+
 # The morning window. Therapy has ended (the owner is up), and it clears the 13:00 Wi-Fi harvest
 # window [13,15) by a full hour on the near side. It is a DEFAULT, not a constraint: `at_hour` is
 # configurable, and `harvest_conflict` is what actually holds the separation.
@@ -294,6 +298,29 @@ def pass_measurements(summary: dict) -> str:
         rnd = "?r" if rounds is None else f"{rounds}r"
         out.append(f"{p['spool_type']}={size}/{rnd}/{dur}")
     return ", ".join(out)
+
+
+# The days that each pull writes again. The device keeps its waveforms for about 105 h, so a week holds
+# each night that a pull can still add to.
+ARCHIVE_EDF_DAYS = 7
+
+
+async def write_archive_edf(run, root: str, types: tuple[str, ...]) -> dict | None:
+    """Write the pulled waveforms as EDF files under `root`/edf, or None when the pull took none.
+
+    `run(*argv, timeout=)` returns `(exit code, output)`. The work runs in a child process: it decodes a
+    week of samples, and the event loop of the daemon must not wait for that."""
+    if set(types) <= {"Summary"}:
+        return None
+    tool = os.path.join(os.path.dirname(os.path.abspath(__file__)), "cpap_archive_edf.py")
+    days = ("--days", str(ARCHIVE_EDF_DAYS))
+    rc, text = await run(sys.executable, tool, root, os.path.join(root, "edf"), *days, timeout=300)
+    try:
+        result = json.loads(text)
+    except ValueError:
+        return {"files": None, "new": None, "problems": [f"exit {rc}: {text.strip()[-200:]}"]}
+    files = result["files"]
+    return {"files": len(files), "new": sum(f["new"] for f in files), "problems": result["problems"]}
 
 
 async def spool_pull_cycle(

@@ -442,3 +442,18 @@ def test_the_SRP_refusals_say_EXACTLY_why(monkeypatch):
     with pytest.raises(ValueError) as scrambled:
         L.SrpClient(private_value=0x1234).prove("02", "00", "4867")
     assert str(scrambled.value) == "SRP scrambling parameter u is zero — the exchange is refused"
+
+
+@pytest.mark.parametrize(
+    "args, why",
+    [
+        (([], 40), "StartStream takes 1–30 non-empty dataId strings"),
+        ((["SpO2"] * 31, 40), "StartStream takes at most 30 dataIds"),
+        ((["SpO2"], 9), "sampleIntervalMs must be 10–65000"),
+        ((["SpO2"], 40, 0), "reportIntervalMs must be between 1 and 5× sampleIntervalMs"),
+    ],
+)
+def test_each_refused_stream_request_names_its_rule(args, why):
+    with pytest.raises(ValueError) as e:
+        L.start_stream(*args)
+    assert str(e.value) == why

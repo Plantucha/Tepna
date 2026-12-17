@@ -227,6 +227,12 @@ def get_date_time(rpc_id: int = 13) -> bytes:
     return rpc("GetDateTime", None, rpc_id=rpc_id, version="1.0")
 
 
+def get_version(rpc_id: int = 18) -> bytes:
+    """GetVersion (cmd 0x06, `all` access). params omitted. Result: one identification profile per module.
+    ⚠️ The profiles carry the serial number, so a caller keeps named software ids only (`as11_version`)."""
+    return rpc("GetVersion", rpc_id=rpc_id, version="2.0")
+
+
 def get_items(names, rpc_id: int = 12) -> bytes:
     """Get (cmd 0x43) — params MUST be a non-empty array of non-empty strings."""
     names = list(names)
@@ -278,6 +284,8 @@ def pull_spool_fragments(
 # StartStream of PatientFlow+MaskPressure at 40 ms / 200 ms answered with per-dataId `valid` flags and a
 # `streamId`, then delivered `StreamData` notifications of exactly 5 samples each. See as11_pull.stream.
 _STREAM_REPORT_FACTOR = 5
+# The sample interval the device accepts, in ms. The monitor refuses a value outside it by this range.
+STREAM_INTERVAL_MS = (10, 65000)
 
 
 def subscribe_event(data_ids, rpc_id: int = 17) -> bytes:
@@ -309,8 +317,9 @@ def start_stream(
         raise ValueError("StartStream takes 1–30 non-empty dataId strings")
     if len(ids) > 30:
         raise ValueError("StartStream takes at most 30 dataIds")
-    if not 10 <= sample_interval_ms <= 65000:
-        raise ValueError("sampleIntervalMs must be 10–65000")
+    lo, hi = STREAM_INTERVAL_MS
+    if not lo <= sample_interval_ms <= hi:
+        raise ValueError(f"sampleIntervalMs must be {lo}–{hi}")
     report = report_interval_ms if report_interval_ms is not None else sample_interval_ms * _STREAM_REPORT_FACTOR
     if not 1 <= report <= sample_interval_ms * _STREAM_REPORT_FACTOR:
         raise ValueError("reportIntervalMs must be between 1 and 5× sampleIntervalMs")
