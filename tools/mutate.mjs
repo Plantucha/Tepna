@@ -105,7 +105,7 @@ import { execFileSync, execSync, spawn, spawnSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { dirname, join, basename } from 'node:path';
-import { recoverStale } from './mutate-recover.mjs';
+import { pendingBackups, recoverStale } from './mutate-recover.mjs';
 import { memFold, memMiB, newMemAcc, newPoolAcc, poolFold, readProcMem } from './proc-mem-core.mjs';
 import { isCliEntry } from './argv-guard.mjs'; // the ONE CLI-entry predicate, symlink-safe
 import { createHash } from 'node:crypto';
@@ -2173,9 +2173,14 @@ async function runFile(file) {
     // `JOBS > 1` writes only inside the worker trees — except on the degraded serial fallback,
     // which writes the caller's own copy and so owes the same restore.
     if (JOBS !== 1 && !degradedSerial) return;
+    /* A FAILED restore keeps the backup and the `_dirty` entry. Deleting the backup after a failed
+       write threw away the only copy of the original while the mutant stayed in the source. The
+       throw reaches `uncaughtException`, whose `restoreAll` tries once more. */
     try {
       writeFileSync(abs, original);
-    } catch {}
+    } catch (e) {
+      throw new Error('could not restore ' + abs + ' — it still holds a mutant; the original is in ' + bak + ': ' + String((e && e.message) || e).slice(0, 160));
+    }
     try {
       rmSync(bak, { force: true });
     } catch {}
@@ -4524,6 +4529,7 @@ function restoreAll(why) {
       /* A restore that FAILED is the one thing a reader must not miss, so it is recorded as failed
          rather than omitted — an absent entry would read as "this file was fine" (§∅). */
       undone.push({ file: abs, mutant: _inFlight.get(abs) || null, restored: false, error: String(e.message).slice(0, 200) });
+      continue; // the backup is now the only copy of the original
     }
     try {
       rmSync(abs + '.mutate-backup', { force: true });
@@ -4608,6 +4614,14 @@ if (IS_MAIN) {
   /* The recovery lives in `tools/mutate-recover.mjs` so the CRAWL can call the same code at its own
      startup. See that file for why a second copy was the wrong fix. */
   recoverStale(ROOT);
+  /* A leftover this run could not undo is a mutant it would measure as the original. The crawl has
+     refused here since its own fix; this entry point carried on in silence. */
+  const _left = pendingBackups(ROOT);
+  if (_left.length) {
+    console.error('⛔ REFUSING TO START — ' + _left.length + ' leftover mutant(s) could not be restored: ' + _left.join(', '));
+    console.error('   Copy each `.mutate-backup` over its source by hand and run again.');
+    process.exit(2);
+  }
 
   if (has('--selftest')) process.exit(selftest());
   if (has('--verdict-sample')) {

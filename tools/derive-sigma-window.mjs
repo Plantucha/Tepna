@@ -48,6 +48,7 @@ import { isCliEntry, refuseUnknownArgvOrExit } from './argv-guard.mjs';
 import { readLinesBounded } from './read-lines-bounded.mjs';
 import { mergeEcg, mergePpg } from './trio-fold-merge.mjs';
 import { readRunsSidecar, validityLine } from './trio-fold-validity.mjs';
+import { exitFor } from './verdict-exit.mjs';
 
 // ── tiny arg parser ───────────────────────────────────────────────────────
 const args = process.argv.slice(2);
@@ -88,6 +89,14 @@ function refuseNoAnchor(leg, t0) {
   if (Number.isFinite(t0)) return;
   console.error(`[${leg}] REFUSED: the record carries no clock anchor (t0Ms ${t0 === null ? 'null' : String(t0)}) — no file written for ${date}`);
   process.exit(2);
+}
+
+/* A leg whose beats all failed the rate or quality gate has no 1-Hz second. It wrote a file with a
+   header and no row and exited 0, and a reader downstream took that for a derived night. */
+function refuseNoRows(leg, rows, nBeats) {
+  if (rows.length) return;
+  console.error(`[${leg}] REFUSED: no 1-Hz second was derived from ${nBeats} detected beat(s) — no file written for ${date}`);
+  process.exit(exitFor('NOT_RUN', { couldNotLook: true }));
 }
 
 // ── load the production detectors (IIFEs that assign global.PPGDSP/ECGDSP) ──
@@ -190,6 +199,7 @@ if (ppg.length) {
     beats.push({ tMs: t0 + peakSec[i] * 1000, hr: 60 / pp, sqi: q });
   }
   const rows = toOneHz(beats);
+  refuseNoRows('PPG', rows, peakSec.length);
   const f = `${out}/verity-ppg-derived-${date}-HR.txt`;
   const cOf = (r) => (ppgConf ? ';' + (ppgConf.has(r.tMs / 1000) ? ppgConf.get(r.tMs / 1000) : 1).toFixed(3) : '');
   writeFileSync(f, 'tMs;hr;sqiMean' + (ppgConf ? ';c' : '') + '\n' + rows.map((r) => `${r.tMs};${r.hr.toFixed(2)};${r.sqi.toFixed(2)}${cOf(r)}`).join('\n') + '\n');
@@ -243,7 +253,14 @@ if (ecg.length) {
     const bs = rec.blankingSpans.reduce((a, b) => a + (b && b.n > 0 ? b.n : 0), 0);
     console.log(`[ECG] blanking: ${rec.blankingSpans.length} recorded span(s), ${bs} sample(s) of ${rec.int16.length}${rec.int16.length ? ` (${((100 * bs) / rec.int16.length).toFixed(2)} %)` : ''}`);
   }
-  const res = ECGDSP.analyze(rec);
+  let res;
+  try {
+    res = ECGDSP.analyze(rec);
+  } catch (e) {
+    // A flat trace throws here. Uncaught, that was exit 1, which reads as a finding.
+    console.error(`[ECG] REFUSED: ${(e && e.message) || e} — no file written for ${date}`);
+    process.exit(exitFor('NOT_RUN', { couldNotLook: true }));
+  }
   const tt = res.tt || [],
     nn = res.nn || [],
     t0 = res.t0Ms ?? rec.t0Ms; // tt = beat times (s), nn = NN (ms)
@@ -254,6 +271,7 @@ if (ecg.length) {
     if (hr >= 30 && hr <= 220) beats.push({ tMs: t0 + tt[i] * 1000, hr, sqi: 1 });
   }
   const rows = toOneHz(beats);
+  refuseNoRows('ECG', rows, tt.length);
   // per-second fused-hat confidence: the same call ECGDex's own HRV path makes (A-peak sample
   // indices + per-beat SQI from computeSQI), keyed by absolute second.
   /* OMITTED, never defaulted, across a clock seam — the rule the PPG leg above has carried since the

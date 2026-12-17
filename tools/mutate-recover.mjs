@@ -20,6 +20,7 @@ import { execFileSync } from 'node:child_process';
    invocation instead of waiting to be noticed in a diff — or worse, committed. */
 export function recoverStale(ROOT) {
   let out = [];
+  const failed = [];
   const scan = (dir) => {
     for (const e of readdirSync(dir, { withFileTypes: true })) {
       if (e.isDirectory()) continue;
@@ -30,7 +31,11 @@ export function recoverStale(ROOT) {
         writeFileSync(target, readFileSync(bak, 'utf8'));
         rmSync(bak, { force: true });
         out.push(target.replace(ROOT + '/', ''));
-      } catch {}
+      } catch (e) {
+        /* A restore that FAILED leaves a mutant in the source. It was swallowed here, so the caller
+           went on to measure that mutant as the original (§∅). The backup stays on disk. */
+        failed.push(target.replace(ROOT + '/', '') + ' (' + String((e && e.message) || e).slice(0, 120) + ')');
+      }
     }
   };
   scan(ROOT);
@@ -66,15 +71,21 @@ export function recoverStale(ROOT) {
     scan(join(ROOT, 'tools'));
   } catch {}
   if (out.length) console.error('  ⚠ recovered ' + out.length + ' file(s) from a killed run: ' + out.join(', '));
+  if (failed.length) console.error('  ⛔ could NOT restore ' + failed.length + ' file(s) from a killed run, each still holds a mutant: ' + failed.join(', '));
+  return { recovered: out, failed };
 }
 /* The REFUSAL's evidence: what is pending before anything is restored, so a caller can name the
    files in its reason rather than saying "something was dirty". Read-only. */
 export function pendingBackups(ROOT) {
   const out = [];
-  try {
-    for (const e of readdirSync(ROOT, { withFileTypes: true })) {
-      if (!e.isDirectory() && e.name.endsWith('.mutate-backup')) out.push(e.name.replace(/\.mutate-backup$/, ''));
-    }
-  } catch {}
+  /* The same two directories `recoverStale` scans. Reading ROOT alone reported "nothing pending" over
+     a mutant that sat in `tools/`. */
+  for (const prefix of ['', 'tools/']) {
+    try {
+      for (const e of readdirSync(join(ROOT, prefix), { withFileTypes: true })) {
+        if (!e.isDirectory() && e.name.endsWith('.mutate-backup')) out.push(prefix + e.name.replace(/\.mutate-backup$/, ''));
+      }
+    } catch {}
+  }
   return out.sort();
 }

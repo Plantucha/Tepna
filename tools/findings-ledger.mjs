@@ -82,6 +82,9 @@ export function findingId(f) {
 
 export function loadState(path = ledgerPath()) {
   const state = new Map();
+  /* Lines that did not parse. A torn append loses a finding or a verdict, so each reader can say the
+     counts below are over a short ledger. */
+  state.torn = 0;
   if (!existsSync(path)) return state;
   for (const l of readFileSync(path, 'utf8').split('\n')) {
     if (!l) continue;
@@ -89,6 +92,7 @@ export function loadState(path = ledgerPath()) {
     try {
       e = JSON.parse(l);
     } catch {
+      state.torn++;
       continue;
     }
     if (e.event === 'new') state.set(e.id, { ...e.finding, id: e.id, status: 'new', seen: 1, firstAt: e.at, lastAt: e.at });
@@ -181,13 +185,17 @@ export function stats(path = ledgerPath()) {
   return byLens;
 }
 
+export const tornLine = (n) => `${n} ledger line(s) did not parse and are in none of the counts here.`;
+
 export function report(path = ledgerPath()) {
-  const state = [...loadState(path).values()];
+  const loaded = loadState(path);
+  const state = [...loaded.values()];
   const st = stats(path);
   const open = state.filter((f) => f.status === 'new').sort((a, b) => a.firstAt.localeCompare(b.firstAt));
   const conf = { high: 0, medium: 1, low: 2 };
   let md =
     `# Findings ledger report\n\n` +
+    (loaded.torn ? `⚠️ ${tornLine(loaded.torn)}\n\n` : '') +
     `⚠️ Every finding is a MODEL PROPOSAL until its status says otherwise. Precision is\n` +
     `confirmed/(confirmed+rejected); null means UNMEASURED (nothing triaged yet), which is not 0.\n\n` +
     `🔴 **READ \`precision\` WITH \`coverage\`, NEVER ALONE.** Coverage is statused/total — how much of the\n` +
@@ -291,6 +299,11 @@ function selftest() {
   ck('a duplicate counts as statused but not as triaged', sd.statused === 1 && sd.coverage === 1 && sd.precision === null);
   ck('unstamped findings bucket explicitly', stats(p)['resource-leak'].models?.['(unstamped)'] !== undefined);
 
+  const tornP = `${p}.torn`;
+  writeFileSync(tornP, readFileSync(p, 'utf8') + '{"event":"new","id":"zz\n');
+  ck('a torn line is counted, and the rest still loads', loadState(tornP).torn === 1 && loadState(tornP).size === loadState(p).size);
+  ck('a whole ledger counts none torn', loadState(p).torn === 0);
+  ck('the report says the count is short', report(tornP).md.includes('1 ledger line(s) did not parse'));
   const rep = report(p);
   ck('report writes and counts open', rep.open === 1 && existsSync(join(tmp, 'FINDINGS-REPORT.md')));
   ck('report names coverage beside precision', rep.md.includes('coverage') && rep.md.includes('NEVER ALONE'));
@@ -322,6 +335,10 @@ function main() {
     setStatus(id, status, note.join(' '));
     console.log(`${id} → ${status}`);
     return;
+  }
+  if (['stats', 'report', 'open'].includes(cmd)) {
+    const { torn } = loadState();
+    if (torn) console.error(`⚠ ${tornLine(torn)}`);
   }
   if (cmd === 'stats') {
     console.log(JSON.stringify(stats(), null, 1));

@@ -138,6 +138,16 @@ export function nearestAdvocate(a, b, opts = {}) {
 }
 
 /* ── selftest ─────────────────────────────────────────────────────────────── */
+/** One event time per line. `Number('')` is 0, so a blank line planted an event at t = 0. */
+export function parseEvents(text) {
+  return String(text)
+    .split('\n')
+    .map((l) => l.trim())
+    .filter((l) => l !== '')
+    .map(Number)
+    .filter((v) => Number.isFinite(v));
+}
+
 function selftest() {
   let fail = 0;
   const ok = (name, cond, detail) => {
@@ -181,6 +191,10 @@ function selftest() {
   const r5 = nearestAdvocate(base, b1, { width: 4, step: 0.01 });
   ok('two runs agree exactly', r5.zNull === r1.zNull && r5.shiftSec === r1.shiftSec);
 
+  console.log('\n### the event reader');
+  const pe = parseEvents('1.5\n\n  \n2.5\r\nx\n0\n');
+  ok('a blank line is no event, and a written 0 is one', pe.join() === '1.5,2.5,0', JSON.stringify(pe));
+
   console.log(`\n${fail === 0 ? 'PASS — recovery, null refusal, boundary refusal and width-stability all hold' : `FAIL — ${fail} problem(s)`}`);
   return fail > 0 ? 1 : 0;
 }
@@ -192,13 +206,7 @@ function selftest() {
 const IS_MAIN = isCliEntry(import.meta.url);
 const argv = process.argv.slice(2);
 if (IS_MAIN && argv.includes('--selftest')) process.exit(selftest());
-const readEvents = (p) =>
-  fs
-    .readFileSync(p, 'utf8')
-    .trim()
-    .split('\n')
-    .map(Number)
-    .filter((v) => Number.isFinite(v));
+const readEvents = (p) => parseEvents(fs.readFileSync(p, 'utf8'));
 const av = (k, d) => {
   const i = argv.indexOf(k);
   return i >= 0 ? argv[i + 1] : d; // >= 0: the flag can be argv[0], where `i > 0` silently fell through to the default

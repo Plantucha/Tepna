@@ -128,8 +128,8 @@ function listOxyCsv(dir) {
 }
 /* §∅ + owner ruling 2026-09-17: an enumeration that ran and offered nothing, or a run that scored
    nothing, is a DISCONTINUITY and refuses (exit 2). A partial population annotates and exits 0. */
-function exitCodeFor(population, scored) {
-  return population.status === 'NOT_RUN' || scored === 0 ? 2 : 0;
+function exitCodeFor(population, scored, events) {
+  return population.status === 'NOT_RUN' || scored === 0 || events === 0 ? 2 : 0;
 }
 const EXPORTS = arg('--exports', null);
 const OXYDIR = arg('--oxy', null);
@@ -289,6 +289,7 @@ for (const [lo, hi, label] of WINDOWS) {
    UNDERPOWERED / SATURATED flags verbatim (the table above is explanation; the object is the API).
    Population = events the oximeter was observing, summed over classes at the first window; the
    excluded are the events outside its span. */
+let scoredEvents = 0; // events the oximeter observed at the first window; the exit code reads it
 {
   const cells = {};
   let nAll = 0;
@@ -310,6 +311,7 @@ for (const [lo, hi, label] of WINDOWS) {
         exclAll += r.excluded || 0;
       }
     }
+  scoredEvents = nAll;
   printVerdict(
     undeclaredVerdict({
       tool: 'tools/cpap-oxy-couple.mjs',
@@ -431,4 +433,7 @@ function publishPopulation() {
   console.log('POPULATION ' + JSON.stringify(population));
   return population;
 }
-process.exit(exitCodeFor(publishPopulation(), pairs.length));
+/* Pairs alone are not a score. Nights that paired but carried no apnea or hypopnea, or whose events
+   all fell in unobserved spans, put n=0 on every row above, and the run still exited 0. */
+if (pairs.length && scoredEvents === 0) console.error('no respiratory event was scored on any paired night — the table above measures nothing');
+process.exit(exitCodeFor(publishPopulation(), pairs.length, scoredEvents));
