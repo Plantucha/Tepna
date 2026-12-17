@@ -160602,6 +160602,71 @@
       });
     });
 
+    /* ════ ∅ · THE SAME POPULATION PIN FOR GLUCODEX, HRVDEX, PPGDEX AND PULSEDEX ════════════════════
+       ABSENCE-SURVEY rows glucodex-registry:241, hrvdex-registry:263, ppgdex-registry:598 and
+       pulsedex-registry:304. The fallback stays, for the reason the ECGDex group above gives. What
+       was wrong is the population. Measured 2026-12-17 on main: 19 of the 56 metric columns of the
+       HRVDex table took the fabricated disc, and so did the `In Range` and `Below Range` shares of
+       the GlucoDex readiness card, which its registry grades `validated`. */
+    group(
+      '∅ every label the other four nodes badge resolves — no fabricated experimental disc',
+      'glucodex-registry · hrvdex-registry · ppgdex-registry · pulsedex-registry · evidence · badges · ∅',
+      function (T) {
+        var src = env.sources || {};
+        var tierOf = function (R, label) {
+          var m = /ev-([a-z]+)/.exec(R.badgeForLabel(label, true) || '');
+          return m ? m[1] : null;
+        };
+        var CALL = /\b(?:evBadge|eb|bdg|_hrvBadge)\(\s*'([^']+)'/g,
+          KPI = /\{\s*l:\s*'([^']+)'/g,
+          SUB = /fmt:[^\n]{0,60}\blabel:\s*'([^']+)',\s*cls:/g,
+          COL = /\{\s*key:\s*'[^']+',\s*label:\s*'([^']+)'/g;
+        var NODES = [
+          { name: 'GlucoDex', R: env.GlucoRegistry, files: ['glucodex-app.js', 'glucodex-render.js', 'glucodex-profile.js'], pats: [CALL, KPI, SUB], floor: 40 },
+          { name: 'HRVDex', R: env.HrvRegistry, files: ['hrvdex-app.js', 'hrvdex-render.js'], pats: [CALL, KPI, COL], floor: 60 },
+          { name: 'PpgDex', R: env.PpgRegistry, files: ['ppgdex-app.js', 'ppgdex-render.js', 'ppgdex-profile.js'], pats: [CALL, KPI], floor: 25 },
+          { name: 'PulseDex', R: env.PulseRegistry, files: ['pulsedex-app.js', 'pulsedex-render.js', 'pulsedex-overview.js'], pats: [CALL, KPI], floor: 25 }
+        ];
+        NODES.forEach(function (n) {
+          var miss = n.files.filter(function (f) {
+            return src[f] == null;
+          });
+          T.eq('∅ · ' + n.name + ' · its registry and every scanned source are wired', (n.R ? '' : 'registry ') + miss.join(' '), '');
+          if (!n.R || miss.length) return;
+          var seen = {};
+          n.files.forEach(function (f) {
+            n.pats.forEach(function (p) {
+              for (const m of src[f].matchAll(p)) seen[m[1]] = 1;
+            });
+          });
+          var labels = Object.keys(seen);
+          var bad = labels.filter(function (l) {
+            return !n.R.idForLabel(l) && n.R.badgeForLabel(l, true) !== '';
+          });
+          T.ok('∅ · ' + n.name + ' · the harvest found its population (floor ' + n.floor + ')', labels.length >= n.floor, labels.length + ' labels');
+          T.eq('∅ · ' + n.name + ' · no harvested label takes the fabricated disc', bad.join(' · '), '');
+          T.eq('∅ · ' + n.name + ' · control · an unknown label still fails visibly', tierOf(n.R, 'A metric nobody registered'), 'experimental');
+        });
+        var G = env.GlucoRegistry,
+          H = env.HrvRegistry,
+          P = env.PpgRegistry;
+        if (!(G && H && P)) return;
+        T.eq('∅ · GlucoDex `In Range` carries the grade of time in range', tierOf(G, 'In Range'), 'validated');
+        T.eq('∅ · GlucoDex `Below Range` carries the grade of time below', tierOf(G, 'Below Range'), 'validated');
+        // The diet tiles build their label from the food-log column, so each one names the id itself.
+        T.ok('∅ · GlucoDex · the diet tiles badge one declared association id', src['glucodex-app.js'].indexOf("evBadge('dietCorr')") > 0);
+        T.eq('∅ · GlucoDex · …and that id is graded experimental', tierOf(G, 'dietCorr'), 'experimental');
+        T.eq('∅ · HRVDex `LFnu` carries the sibling grade', tierOf(H, 'LFnu'), 'validated');
+        T.eq('∅ · HRVDex `CV%` carries the tier of its own chart card', tierOf(H, 'CV%'), 'validated');
+        T.eq('∅ · HRVDex `RSA Proxy` carries the sibling grade', tierOf(H, 'RSA Proxy'), 'emerging');
+        T.eq('∅ · HRVDex `BAP (full)` is a population regression', tierOf(H, 'BAP (full)'), 'heuristic');
+        ['Stress AUC n', 'rMSSD 7d n', 'Recov Debt n'].forEach(function (l) {
+          T.eq('∅ · HRVDex `' + l + '` is a direct count', tierOf(H, l), 'measured');
+        });
+        T.eq('∅ · PpgDex `PPI fiducials` is a direct quality statistic', tierOf(P, 'PPI fiducials'), 'measured');
+      }
+    );
+
     /* ════ ∅ · THE SLEEP-STAGE CHIPS CARRY A BADGE, AND NOT A FABRICATED ONE ═══════════════
        Row 2026-11-24-ecgdex-stage-chips-surface-minutes-with-no-badge. The sleep card prints stage
        minute counts as chips, built from one literal array. The template badged none of them, so

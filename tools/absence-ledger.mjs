@@ -1665,6 +1665,30 @@ export const SEEDS = [
     at: 'pat-align.js:508',
     state: 'fixed',
     note: "A beat alone in its baseline window was its own reference and read a deviation of 0. Its deviation is null now, `nNoBaseline` counts it, and the noise floor and the share below the bar leave it out. Plant: tests/dex-tests.js group 'PAT-1 — an absent leg, a seam and a discarded arrival each carry their own count'"
+  },
+  {
+    at: 'glucodex-registry.js:241',
+    state: 'accepted-with-reason',
+    reason:
+      'The fallback disc STAYS, for the reason the ecgdex-registry.js:507 row gives (owner, 2026-08-16). Measured 2026-12-17 by Magpie: the In Range and Below Range shares, the sensor-bias tile and five diet tiles fell through. Each now resolves to a registry entry. A group in tests/dex-tests.js harvests the population on every run and reds on the next fallthrough.'
+  },
+  {
+    at: 'hrvdex-registry.js:263',
+    state: 'accepted-with-reason',
+    reason:
+      'The fallback disc STAYS, for the reason the ecgdex-registry.js:507 row gives (owner, 2026-08-16). Measured 2026-12-17 by Magpie: 19 columns of the metrics table fell through. Each now has a registry entry, and no label of the table or the cards falls through. A group in tests/dex-tests.js harvests the population on every run and reds on the next fallthrough.'
+  },
+  {
+    at: 'ppgdex-registry.js:598',
+    state: 'accepted-with-reason',
+    reason:
+      'The fallback disc STAYS, for the reason the ecgdex-registry.js:507 row gives (owner, 2026-08-16). Measured 2026-12-17 by Magpie: one label fell through, PPI fiducials. It now has a registry entry. A group in tests/dex-tests.js harvests the population on every run and reds on the next fallthrough.'
+  },
+  {
+    at: 'pulsedex-registry.js:304',
+    state: 'accepted-with-reason',
+    reason:
+      'The fallback disc STAYS, for the reason the ecgdex-registry.js:507 row gives (owner, 2026-08-16). Measured 2026-12-17 by Magpie: no label fell through. A group in tests/dex-tests.js harvests the population on every run and reds on the next fallthrough.'
   }
 ];
 

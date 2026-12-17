@@ -209,6 +209,15 @@
       cite: '3-LED optical consensus — % of kept beats where ≥2 of 3 photodiode channels place a systolic peak within ±50 ms (optical bSQI); direct quality statistic'
     },
 
+    ppiAgreementPct: {
+      label: 'PPI fiducials',
+      unit: '%',
+      goodDirection: 'up',
+      depth: 'advanced',
+      evidence: 'measured',
+      cite: 'Ratio of the foot-timed and peak-timed median intervals — direct quality statistic, as LED agreement'
+    },
+
     /* ── VALIDATED — established HRV from pulse-peak intervals ──────────────── */
     rmssd: { label: 'rMSSD', unit: 'ms', goodDirection: 'up', depth: 'advanced', evidence: 'validated', cite: 'RMSSD — short-term parasympathetic HRV (Task Force 1996)' },
     sdnn: { label: 'SDNN', unit: 'ms', goodDirection: 'up', depth: 'advanced', evidence: 'validated', cite: 'SDNN — overall HRV (Task Force 1996)' },
