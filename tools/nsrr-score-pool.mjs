@@ -90,6 +90,12 @@
  * child it spawns asks `git rev-parse` for a commit stamp at the tool root, and that stamp names the code
  * which produced the verdict, so it is right in the checkout of the tool itself. The judge-root wrapper is
  * not owed here, and `tools/write-root-adoption.json` carries the row under `arms.judge.exempt`.
+ *
+ * WRITE-ROOT READING (brief WRITE-ROOT-ADOPTION-2026-11-03 §3, `pending` row 2026-12-17). The
+ * run writes a checkpoint and, by default, its results under `.cache/`. Git ignores both. The workers
+ * load the scoring sources from the same `ROOT`, so the checkpoint belongs beside them. `--out` names
+ * its own path, and `outPathRefusal` refuses a tracked one. The write stays at `ROOT`, and the row
+ * stays pending, as the brief asks.
  */
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
@@ -486,12 +492,14 @@ function selftest() {
   A('rate: a by-value baseline still measures progress', growing.length - base === 2);
   A('rate: the by-reference form would have measured zero', growing.length - growing.length === 0);
 
-  const ck = join(ROOT, '.cache', 'selftest-ckpt.json');
+  const ckDir = mkdtempSync(join(tmpdir(), 'nsrr-ckpt-'));
+  const ck = join(ckDir, 'selftest-ckpt.json');
   saveCheckpoint(ck, { done: [{ id: 'a', v: 1 }], n: 1 });
   A('checkpoint: round-trips', (loadCheckpoint(ck) || {}).n === 1);
   writeFileSync(ck, '{ this is not json');
   A('checkpoint: unreadable is discarded, never half-trusted', loadCheckpoint(ck) === null);
   A('checkpoint: absent returns null, not a crash', loadCheckpoint(ck + '.nope') === null);
+  rmSync(ckDir, { recursive: true, force: true });
 
   /* the verdict — declared and undeclared scorers, pinned against verdict.js */
   {

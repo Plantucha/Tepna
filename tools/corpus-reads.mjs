@@ -1195,14 +1195,34 @@ export const UNWIRED_BACKLOG = {
      (row 2026-10-21-forty-one-corpus-enumerators-report-no-population). */
 };
 
-/** Classify every tool under one directory. Returns rows sorted by name. */
+const listDir = (d) => readdirSync(d, { withFileTypes: true }).map((e) => ({ name: e.name, dir: e.isDirectory() }));
+
+/** Classify every tool under one directory. Returns rows sorted by name. A tool it cannot read or
+    classify THROWS here, because this signature has no place to name it. */
 export function scanDir(dir) {
+  const { rows, unreadable } = scanDirEx(dir);
+  if (unreadable.length) throw new Error(`${unreadable.length} tool(s) under ${dir} could not be read: ${unreadable.map((u) => `${u.tool} (${u.why})`).join(', ')}`);
+  return rows;
+}
+
+/** The same scan over a listing the caller may hand in, with each tool it could not read named
+    beside the rows (Shrike report 910, F1). `entries` is one `listDir` offer, so the rows and the
+    census can read the SAME set. */
+export function scanDirEx(dir, { entries = listDir(dir), read = (f) => readFileSync(f, 'utf8') } = {}) {
   const rows = [];
-  for (const f of readdirSync(dir)
-    .filter((n) => /\.(mjs|js)$/.test(n))
+  const unreadable = [];
+  for (const f of entries
+    .filter((e) => !e.dir && /\.(mjs|js)$/.test(e.name))
+    .map((e) => e.name)
     .sort()) {
-    const text = readFileSync(join(dir, f), 'utf8');
-    const r = classifyTool(text);
+    let text, r;
+    try {
+      text = read(join(dir, f));
+      r = classifyTool(text);
+    } catch (e) {
+      unreadable.push({ tool: `tools/${f}`, why: String((e && (e.code || e.message)) || e) });
+      continue;
+    }
     const runtime = r.sites.filter((x) => x.origin === 'runtime').length;
     const excluded = POPULATION_EXCLUSIONS[f] || null;
     rows.push({
@@ -1217,7 +1237,7 @@ export function scanDir(dir) {
       excluded
     });
   }
-  return rows;
+  return { rows, unreadable };
 }
 
 /* ── THE REMAINDER OF ONE WALK (Shrike report 391, medium) ─────────────────────────────────────
@@ -1226,13 +1246,15 @@ export function scanDir(dir) {
    A population a reader cannot see is the shape this module exists to refuse, so the scan now
    publishes what it passed over, by shape. The lister is injectable, so the selftest reads a
    synthetic directory and no disk. */
-export function censusDir(dir, lister = (d) => readdirSync(d, { withFileTypes: true }).map((e) => ({ name: e.name, dir: e.isDirectory() }))) {
-  const entries = lister(dir);
+export function censusDir(dir, lister = listDir, entries = lister(dir)) {
+  /* A subdirectory is counted to ITS FULL DEPTH. `tools/systemd` holds a nested directory, and a
+     count of one level left its files in no bucket at all (Shrike report 910, S3). */
+  const deep = (d) => lister(d).reduce((n, x) => n + (x.dir ? deep(join(d, x.name)) : 1), 0);
   const classified = entries.filter((e) => !e.dir && /\.(mjs|js)$/.test(e.name));
   const otherExtension = entries.filter((e) => !e.dir && !/\.(mjs|js)$/.test(e.name)).map((e) => e.name);
   const subdirs = entries
     .filter((e) => e.dir)
-    .map((e) => ({ name: e.name, files: lister(join(dir, e.name)).filter((x) => !x.dir).length }))
+    .map((e) => ({ name: e.name, files: deep(join(dir, e.name)) }))
     .sort((a, b) => (a.name < b.name ? -1 : 1));
   const inSubdirs = subdirs.reduce((n, d) => n + d.files, 0);
   return {
@@ -1248,7 +1270,7 @@ export function censusDir(dir, lister = (d) => readdirSync(d, { withFileTypes: t
 /** One sentence for the census above. Every number carries its population. */
 export function censusLine(dir, c) {
   const subs = c.subdirs.length ? c.subdirs.map((d) => `${d.name} ${d.files}`).join(', ') : 'none';
-  return `${dir}/ · ${c.classified} of ${c.entries} entr${c.entries === 1 ? 'y' : 'ies'} one level deep classified · passed over ${c.passedOver}: ${c.otherExtension.length} of another extension · ${c.inSubdirs} file(s) in ${c.subdirs.length} subdirector${c.subdirs.length === 1 ? 'y' : 'ies'} (${subs})`;
+  return `${dir}/ · ${c.classified} of ${c.entries} entr${c.entries === 1 ? 'y' : 'ies'} one level deep classified · passed over ${c.passedOver}: ${c.otherExtension.length} of another extension · ${c.inSubdirs} file(s) at every depth of ${c.subdirs.length} subdirector${c.subdirs.length === 1 ? 'y' : 'ies'} (${subs})`;
 }
 
 const ARGV_SPEC = { valued: ['--class'], boolean: ['--json', '--selftest'] };
@@ -1529,18 +1551,37 @@ function selftest() {
     '/t/sub': [
       { name: 'x.mjs', dir: false },
       { name: 'y.py', dir: false },
-      { name: 'z.txt', dir: false }
-    ]
+      { name: 'z.txt', dir: false },
+      { name: 'deep', dir: true }
+    ],
+    '/t/sub/deep': [{ name: 'w.conf', dir: false }]
   };
   const fakeLister = (d) => fakeTree[d] || [];
   const c = censusDir('/t', fakeLister);
-  const counted = c.classified === 2 && c.entries === 5 && c.passedOver === 5 && c.inSubdirs === 3 && c.otherExtension.length === 2;
+  const counted = c.classified === 2 && c.entries === 5 && c.passedOver === 6 && c.inSubdirs === 4 && c.otherExtension.length === 2;
   if (!counted) bad++;
   console.log(`  ${counted ? '✓' : '✗'} the census counts the classified files and the remainder (${c.classified} classified, ${c.passedOver} passed over of ${c.entries} entries)`);
+  /* ONE OFFER, TWO READERS, AND A TOOL THAT CANNOT BE READ (Shrike report 910). The scan and the
+     census take the same listing, so the scored rows plus the unreadable names are exactly the
+     classified population. A file that will not open is named and the rest are still scored. */
+  const offer = fakeLister('/t');
+  const ex = scanDirEx('/t', {
+    entries: offer,
+    read: (f) => {
+      if (f.endsWith('a.mjs')) throw Object.assign(new Error('no'), { code: 'EACCES' });
+      return 'const x = 1;';
+    }
+  });
+  const oneOffer = ex.rows.length + ex.unreadable.length === censusDir('/t', fakeLister, offer).classified && ex.rows.length === 1;
+  if (!oneOffer) bad++;
+  console.log(`  ${oneOffer ? '✓' : '✗'} the rows and the census read one listing (${ex.rows.length} scored + ${ex.unreadable.length} unreadable)`);
+  const namedBad = ex.unreadable.length === 1 && ex.unreadable[0].tool === 'tools/a.mjs' && ex.unreadable[0].why === 'EACCES';
+  if (!namedBad) bad++;
+  console.log(`  ${namedBad ? '✓' : '✗'} a tool the scan cannot open is named with its reason, and the scan goes on`);
   /* THE SENTENCE NAMES THE SUBDIRECTORIES, because a remainder a reader cannot locate is a number
      with no population behind it. */
   const line = censusLine('t', c);
-  const named = /sub 3/.test(line) && /passed over 5/.test(line) && /2 of 5 entries/.test(line);
+  const named = /sub 4/.test(line) && /passed over 6/.test(line) && /2 of 5 entries/.test(line);
   if (!named) bad++;
   console.log(`  ${named ? '✓' : '✗'} the census line names the subdirectory and both populations — ${line}`);
   /* A MEASURED ZERO IS NOT AN ABSENCE: an empty directory passed over nothing, and the line says so. */
@@ -1555,7 +1596,7 @@ function selftest() {
   console.log(`  ${classes ? '✓' : '✗'} the six class names the --class guard reads are distinct — ${TOOL_CLASSES.join(', ')}`);
   /* The count is the point: `tools/selftest-all.mjs` reads PASS either way, and a suite quietly
      shrinking from nine legs to three is visible only in this number. */
-  const total = cases.length + 12;
+  const total = cases.length + 14;
   console.log(bad === 0 ? `all ${total} selftests passed` : `corpus-reads selftest: FAIL (${bad} of ${total})`);
   return bad === 0 ? 0 : 1;
 }
@@ -1574,16 +1615,22 @@ if (isCliEntry(import.meta.url)) {
   /* ONE WALK FEEDS THE ROWS AND THE COUNTS. Two walks of one directory can offer two sets, and a
      scored file must be one the published offer names — the rule this module holds other walkers
      to (report 391). */
-  const all = scanDir(HERE);
+  const offer = listDir(HERE);
+  const { rows: all, unreadable } = scanDirEx(HERE, { entries: offer });
   const rows = only ? all.filter((r) => r.cls === only) : all;
   const by = {};
   for (const r of all) by[r.cls] = (by[r.cls] || 0) + 1; // absence-ok: a tally seeded at zero for a class not yet counted, never a measured value
-  const census = censusDir(HERE);
+  const census = censusDir(HERE, listDir, offer);
   if (argv.includes('--json')) {
-    console.log(JSON.stringify({ dir: 'tools', classes: by, census, selected: rows.length, rows }, null, 2));
+    console.log(JSON.stringify({ dir: 'tools', classes: by, census, unreadable, selected: rows.length, rows }, null, 2));
   } else {
     for (const r of rows) console.log(`${r.cls.padEnd(15)} ${r.tool}${r.why ? `  — ${r.why}` : ''}`);
     console.log(`\n${TOOL_CLASSES.map((c) => `${c} ${by[c] || 0}`).join(' · ')} · ${all.length} classified${only ? ` · ${rows.length} shown for --class ${only}` : ''}`); // absence-ok: a class the one walk counted zero times IS a measured zero, and every class name sits in the population above
     console.log(censusLine('tools', census));
+  }
+  /* A tool the scan could not read has no class, so the run did not examine the whole offer. */
+  if (unreadable.length) {
+    console.error(`✗ ${unreadable.length} of ${census.classified} tool(s) could not be read and have no class: ${unreadable.map((u) => `${u.tool} (${u.why})`).join(', ')}`);
+    process.exitCode = 2;
   }
 }

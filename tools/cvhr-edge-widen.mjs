@@ -61,7 +61,11 @@
  *   node tools/cvhr-edge-widen.mjs --rebuilt-mask   # CONTROL: rebuild the mask out here instead of reading the node's
  *   node tools/cvhr-edge-widen.mjs --selftest      # the widen filter's own properties
  *   node tools/cvhr-edge-widen.mjs --tree <dir> --limit N --out <json>
- * ════════════════════════════════════════════════════════════════════════════════════════════════ */
+ * ════════════════════════════════════════════════════════════════════════════════════════════════
+ *
+ * WRITE-ROOT READING (brief WRITE-ROOT-ADOPTION-2026-11-03 §3, `pending` row 2026-12-17). The run
+ * writes only to the path that the caller gives to `--out`. No default lands in a checkout. The row
+ * stays pending, as the brief asks. */
 import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { execSync } from 'node:child_process';
 import { createRequire } from 'node:module';
@@ -479,6 +483,24 @@ export function inputs(tree, flat, nights = null) {
 }
 
 /* ═══════════════════════════════════════ SELFTEST ══════════════════════════════════════════════ */
+/* THE SIGN OF THE PLANTED ADDITION DECIDES THE ARM. `addedMax` is a signed maximum over the legs that
+   answered: hole-leg survivors minus control-leg survivors. Above zero the hole still adds an event.
+   Below zero every leg removed more from the hole than from the control, which is over-exclusion and
+   not a failure to neutralise (898 F1). `null` is a grid with no readable leg. */
+export function plantedArm(added) {
+  if (!Number.isFinite(added)) return { arm: 'unknown', reason: null };
+  if (added === 0) return { arm: 'neutralises', reason: null };
+  if (added < 0)
+    return {
+      arm: 'over-excludes',
+      reason: `the widen leaves no planted event, but on every leg that answered it removes at least ${-added} event(s) more from the hole leg than from the control: it over-excludes`
+    };
+  return {
+    arm: 'adds',
+    reason: `the widen does not neutralise the planted edge term under a phase-matched planter: a hole still adds up to ${added} event(s) the control does not have`
+  };
+}
+
 function selftest() {
   let fail = 0,
     n = 0;
@@ -560,6 +582,11 @@ function selftest() {
   ok(pAll.eligible === 4 && pAll.excluded === 1, 'CONTROL: with no limit the exclusion is the refusals alone');
   ok(streamPopulation(0, 0, 0, 0).eligible === 0, 'CONTROL: a walk that found nothing is eligible over nothing');
 
+  ok(plantedArm(0).arm === 'neutralises' && plantedArm(2).arm === 'adds', 'CONTROL: zero neutralises and a positive figure adds');
+  ok(plantedArm(-1).arm === 'over-excludes', 'a negative added maximum is over-exclusion, not a failure to neutralise (898 F1)');
+  ok(!/adds up to -/.test(plantedArm(-1).reason) && /1 event\(s\) more from the hole leg/.test(plantedArm(-1).reason), '…and its reason states the size without a negative "adds"');
+  ok(plantedArm(null).arm === 'unknown' && plantedArm(Number.NaN).arm === 'unknown', 'a grid with no readable leg is unknown');
+  ok((readFileSync(fileURLToPath(import.meta.url), 'utf8').match(/plantedArm\(matched\.addedMax\[PRIMARY\]\)/g) || []).length === 1, 'both verdict paths read the one arm');
   ok(/\n {4}return exitFor\(v\.status\);/.test(readFileSync(fileURLToPath(import.meta.url), 'utf8')), '--planted-only exits with the code of its own verdict');
 
   console.log(fail ? `\n✕ ${fail} of ${n} failed` : `\n✓ all ${n} selftests passed`);
@@ -628,7 +655,8 @@ async function main() {
   /* THE TEST IS OVER THE LEGS THAT ANSWERED, AND THE VERDICT SAYS HOW MANY DID NOT. `addedMax` is
      `null` when no leg answered, which is a refusal and not a zero, so it gets its own status rather
      than falling into the `=== 0` arm that reads as "the widen neutralised it". */
-  const neutralises = matched.addedMax[PRIMARY] === 0;
+  const planted0 = plantedArm(matched.addedMax[PRIMARY]);
+  const neutralises = planted0.arm === 'neutralises';
   const plantedLegs = 2 * (planted.cases + matched.cases);
   const plantedLegsRead = planted.legsExamined + matched.legsExamined;
   const legCensusBoth = {
@@ -656,7 +684,7 @@ async function main() {
        question is whether anything survives the widen at all. */
     const v = Verdict.make({
       gate: 'cvhr-edge-widen-planted',
-      status: matched.addedMax[PRIMARY] == null ? 'UNKNOWN' : neutralises ? (plantedLegsRead < plantedLegs ? 'SHORTFALL' : 'PASS') : 'FAIL',
+      status: planted0.arm === 'unknown' ? 'UNKNOWN' : planted0.arm === 'over-excludes' ? 'SHORTFALL' : neutralises ? (plantedLegsRead < plantedLegs ? 'SHORTFALL' : 'PASS') : 'FAIL',
       population: { checked: plantedLegsRead, eligible: plantedLegs, excluded: plantedLegs - plantedLegsRead },
       criterion: { name: 'planted_events_added_max', threshold: 0, unit: 'events', direction: 'lte' },
       result: {
@@ -672,13 +700,13 @@ async function main() {
       },
       evidence: ['tools/cvhr-edge-widen.mjs'],
       reason:
-        matched.addedMax[PRIMARY] == null
+        planted0.arm === 'unknown'
           ? `the phase-matched grid produced no readable leg over ${matched.cases} case(s), so nothing decided whether the widen neutralises the planted edge term`
-          : neutralises && plantedLegsRead < plantedLegs
-            ? `the widen neutralises the planted edge term on every one of ${plantedLegsRead} leg(s) that answered, and ${plantedLegs - plantedLegsRead} of ${plantedLegs} leg(s) did not answer`
-            : neutralises
-              ? null
-              : `the widen does not neutralise the planted edge term under a phase-matched planter: a hole still adds up to ${matched.addedMax[PRIMARY]} event(s) the control does not have`,
+          : !neutralises
+            ? planted0.reason
+            : plantedLegsRead < plantedLegs
+              ? `the widen neutralises the planted edge term on every one of ${plantedLegsRead} leg(s) that answered, and ${plantedLegs - plantedLegsRead} of ${plantedLegs} leg(s) did not answer`
+              : null,
       producedBy: PRODUCED_BY
     });
     console.log(JSON.stringify(v, null, 2));
@@ -796,14 +824,17 @@ async function main() {
   if (!rows.length) {
     status = 'NOT_RUN';
     reason = `every one of ${refused.length} stream(s) refused — no night was measured`;
-  } else if (matched.addedMax[PRIMARY] == null) {
+  } else if (planted0.arm === 'unknown') {
     /* The cost criterion below is about nights, and it is only meaningful once the planted grid has
        shown the widen neutralises the artefact. A grid with no readable leg decided neither. */
     status = 'UNKNOWN';
     reason = `the phase-matched grid produced no readable leg over ${matched.cases} case(s), so the planted precondition for the cost criterion is undecided`;
-  } else if (!neutralises) {
+  } else if (planted0.arm === 'adds') {
     status = 'FAIL';
-    reason = `the widen does not neutralise the planted edge term under a phase-matched planter: a hole still adds up to ${matched.addedMax[PRIMARY]} event(s) the control does not have`;
+    reason = planted0.reason;
+  } else if (planted0.arm === 'over-excludes') {
+    status = 'SHORTFALL';
+    reason = planted0.reason;
   } else if (!holes) {
     status = 'NOT_APPLICABLE';
     reason = `the node's discontinuity rule found no hole on any of ${rows.length} night(s), so there is no exclusion to widen`;

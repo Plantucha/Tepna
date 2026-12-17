@@ -1548,7 +1548,7 @@ function stSyncFields(){
 // opens the analyzer with the night's files loaded — see openNight below for how, and for why it
 // needs the monitor to be served from the same origin as the apps (vigil.local through Caddy).
 const NIGHT_COLS = ["ECGDex","OxyDex","PPGDex","PulseDex","CPAPDex","MotionDex","GlucoDex","HRVDex","EEGDex","Integrator"];
-const NIGHT_DERIVED = ["3 corner hat","PAT","PAT fused"];
+const NIGHT_DERIVED = ["3 corner hat","PAT","PAT fused","Clocks"];
 // The KEY is the index's (nights_index DERIVED) and is load-bearing in NIGHT_APP/NIGHT_INPUT/NIGHT_RUN and in
 // the tests' equalities, so a column that needs a clearer name gets a LABEL here rather than a rename.
 // "PAT fused" understates what the entry opens: the page renders the PAT lag classic-beside-fused AND the
@@ -1558,7 +1558,7 @@ const NIGHT_DERIVED_LABEL = {"PAT fused": ["Classic vs fused", "PAT + 3-corner h
 const NIGHT_CAPTURE_ORDER = ["ECGDex","HRVDex","PulseDex","PPGDex","MotionDex","OxyDex","CPAPDex","GlucoDex","EEGDex","Integrator"];
 const NIGHT_APP = {ECGDex:"ECGDex.html", OxyDex:"OxyDex.html", PPGDex:"PpgDex.html", PulseDex:"PulseDex.html", CPAPDex:"CPAPDex.html",
   MotionDex:"MotionDex.html", GlucoDex:"GlucoDex.html", HRVDex:"HRVDex.html", EEGDex:"EEGDex.html", Integrator:"OverDex.html",
-  "3 corner hat":"sensor-trio-night.html", PAT:"PAT Feasibility.html", "PAT fused":"PAT Classic vs Fused.html"};
+  "3 corner hat":"sensor-trio-night.html", PAT:"PAT Feasibility.html", "PAT fused":"PAT Classic vs Fused.html", Clocks:"clock-agreement-night.html"};
 // Which file input in each app takes which files. ECGDex splits its inputs by stream; every other app
 // takes everything through one `multiple` input.
 // Every loadable node names the input its night goes to. A node without a route REFUSES rather than
@@ -1568,7 +1568,7 @@ const NIGHT_APP = {ECGDex:"ECGDex.html", OxyDex:"OxyDex.html", PPGDex:"PpgDex.ht
 // against the app's own source, so an app renaming its input reds the gate instead of the click.
 const NIGHT_INPUT = {ECGDex:[["_ECG.txt","#ecgInput"],["_ACC.txt","#accInput"],["_RR.txt","#rrInput"],["_HR.txt","#hrInput"]],
   OxyDex:"#fileInput", PPGDex:"#fileInput", PulseDex:"#rawInput", CPAPDex:"#fileInput", MotionDex:"#mxInput", EEGDex:"#egInput",
-  Integrator:"#files", "3 corner hat":"#fileInput", PAT:"#fileInput", "PAT fused":"#fileInput"};
+  Integrator:"#files", "3 corner hat":"#fileInput", PAT:"#fileInput", "PAT fused":"#fileInput", Clocks:"#fileInput"};
 // The two batch tools index the files and then WAIT for their Process button — the six analyzers process
 // on load. The owner's ask is "load and process without other clicking", so openNight presses that button
 // once the tool enables it (both enable it synchronously inside their change handler when a night is
@@ -1578,6 +1578,7 @@ const NIGHT_INPUT = {ECGDex:[["_ECG.txt","#ecgInput"],["_ACC.txt","#accInput"],[
 // holds raw captures only. OverDex routes the raw files, runs each analyzer and fuses the exports with the
 // Integrator's engine (IntegratorDSP). Its Run & fuse stays disabled until it has read the files, and a
 // night's raw ECG and PPG take longer to read than a batch tool takes to index, so its wait is longer.
+// The clock page has no button: it reads small logs and draws as soon as the files arrive, so it has no entry.
 const NIGHT_RUN = {Integrator:"#runBtn", "3 corner hat":"#procBtn", PAT:"#run", "PAT fused":"#run"};
 const NIGHT_RUN_WAIT = {Integrator: 1800};   // ticks of 100 ms; every other tool keeps 100
 const NIGHT_RUN_LATE = {Integrator: 'OverDex did not finish reading them in 3 min'};
@@ -1624,6 +1625,9 @@ const NIGHT_FUSED = [
   {name:'Hat fused',    sub:'classic beside fused',       node:'PAT fused', view:'hat', needs:['h10','verity','ringppg'], sites:'corners', stitch:'3corner_fused'},
   {name:'PAT',          sub:'ECG → pulse arrival',        node:'PAT', needs:['h10','verity'], sites:'sites', stitch:'pat_h10_verity'},
   {name:'PAT fused',    sub:'classic beside fused',       node:'PAT fused', view:'pat', needs:['h10','verity','ringppg'], sites:'sites', stitch:'pat_fused'},
+  /* Last, because it answers a question ABOUT the columns before it: each of them joins two device clocks.
+     It names no device in `needs`, because any device that logs its packets is enough. */
+  {name:'Clocks',       sub:'did the devices agree',      node:'Clocks', need:'packet arrival log'},
 ];
 const nFusDev = f => NIGHT_DEVICES.find(d=>d.k===f.dev);
 const NIGHT_GLYPH = {ok:'✓', part:'◐', low:'✕', rec:'●', unk:'?', none:'–', probe:'◔', unworn:'○'};
@@ -1763,6 +1767,7 @@ function nFusCell(n, f){
       : `open ${f.name} with this night's inputs loaded and run`;
     return `<td><button type="button" class="ncell" data-night="${esc(nRowKey(n))}" data-node="${esc(f.node)}" data-view="${esc(f.view||'')}" title="${esc(ttl)}"><span class="top"><i class="ng ok">✓</i>open</span><span class="sub">${esc(sub)}</span><span class="nbar"><i class="ok" style="width:100%"></i></span></button></td>`;
   }
+  if(f.need) return `<td><div class="ncell none off" title="an input this tool needs is missing this night"><span class="top"><i class="ng none">–</i>—</span><span class="sub">no ${esc(f.need)}</span><span class="nbar"></span></div></td>`;
   const miss = (f.needs||[]).filter(k=>!nHas(n,k)).map(k=>k==='ringppg'?'O2Ring PPG':NIGHT_DEVICES.find(d=>d.k===k).name);
   return `<td><div class="ncell none off" title="an input this tool needs is missing this night"><span class="top"><i class="ng none">–</i>—</span><span class="sub">${esc(miss.length?'no '+miss.join(', '):'input missing')}</span><span class="nbar"></span></div></td>`;
 }
@@ -2068,6 +2073,9 @@ function nightFiles(n, node, rec, dev){
     ...nodeFileList(n,'PPGDex',rec).filter(f=>PAT_OPTICAL.test(f)),
     ...nodeFileList(n,'MotionDex',rec).filter(f=>/Polar_(H10|VeritySense).*_ACC\.txt$/.test(f)),
     ...ARR(n).filter(f => typeof f === 'string'), ...SIDE(n).filter(f => typeof f === 'string')], reason: null };
+  /* THE HOST'S CLOCK LOG IS THE BOX'S, so it comes from the night and not from `rec`: it starts with the
+     daemon, and no recording owns it. Without it the page cannot say whose clock moved. */
+  if(node==='Clocks') return { files: [...ARR(n), ...(Array.isArray(n && n.host_clock) ? n.host_clock : [])].filter(f => typeof f === 'string'), reason: null };
   const v = n && n[node];
   if(Array.isArray(v && v.files)){
     /* A LIST THAT HOLDS SOMETHING THAT IS NOT A PATH IS A WRONG SHAPE, NOT AN EMPTY NIGHT. Filtering

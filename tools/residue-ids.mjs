@@ -2582,7 +2582,8 @@ if (IS_CLI && process.argv.includes('--selftest')) {
       const here = path.dirname(fileURLToPath(import.meta.url));
       mkdirSync(path.join(scratch, 'tools'));
       mkdirSync(path.join(scratch, 'briefs'));
-      for (const f of ['residue-ids.mjs', 'argv-guard.mjs', 'residue-cite-drift.mjs', 'regex-escape-core.mjs', 'verdict-exit.mjs']) copyFileSync(path.join(here, f), path.join(scratch, 'tools', f));
+      for (const f of ['residue-ids.mjs', 'argv-guard.mjs', 'residue-cite-drift.mjs', 'regex-escape-core.mjs', 'verdict-exit.mjs', 'write-root.mjs'])
+        copyFileSync(path.join(here, f), path.join(scratch, 'tools', f));
       copyFileSync(path.join(here, '..', 'verdict.js'), path.join(scratch, 'verdict.js'));
       const K = '2026-10-20-a-scratch-row';
       const g = (...a) => execFileSync('git', ['-c', 'user.email=a@b.c', '-c', 'user.name=selftest', ...a], { cwd: scratch, encoding: 'utf8' });
@@ -2667,7 +2668,8 @@ if (IS_CLI && process.argv.includes('--selftest')) {
       const here = path.dirname(fileURLToPath(import.meta.url));
       mkdirSync(path.join(scratch, 'tools'));
       mkdirSync(path.join(scratch, 'briefs'));
-      for (const f of ['residue-ids.mjs', 'argv-guard.mjs', 'residue-cite-drift.mjs', 'regex-escape-core.mjs', 'verdict-exit.mjs']) copyFileSync(path.join(here, f), path.join(scratch, 'tools', f));
+      for (const f of ['residue-ids.mjs', 'argv-guard.mjs', 'residue-cite-drift.mjs', 'regex-escape-core.mjs', 'verdict-exit.mjs', 'write-root.mjs'])
+        copyFileSync(path.join(here, f), path.join(scratch, 'tools', f));
       copyFileSync(path.join(here, '..', 'verdict.js'), path.join(scratch, 'verdict.js'));
       const g = (...a) => execFileSync('git', ['-c', 'user.email=a@b.c', '-c', 'user.name=selftest', ...a], { cwd: scratch, encoding: 'utf8' });
       const ledger = path.join(scratch, 'briefs', 'RESIDUE.md');

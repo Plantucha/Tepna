@@ -80,6 +80,11 @@
  *   node tools/nsrr-criterion-sweep.mjs --cache --dir <psg-dir>   # extract SpO₂ + expert events once
  *   node tools/nsrr-criterion-sweep.mjs --sweep                   # search the cache (fast, in memory)
  *   node tools/nsrr-criterion-sweep.mjs --sweep --json
+ *
+ * WRITE-ROOT READING (brief WRITE-ROOT-ADOPTION-2026-11-03 §3, `pending` row 2026-12-17). The
+ * one write is the SpO₂ sample cache `.cache/nsrr-spo2-cache.json`. Git ignores it, and no PR carries
+ * it. The cache belongs beside the code that filled it, so a run from another checkout reuses it
+ * there. The write stays at `ROOT`, and the row stays pending, as the brief asks.
  */
 import { readFileSync, writeFileSync, existsSync, readdirSync, mkdirSync, statSync, renameSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';

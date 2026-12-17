@@ -1463,7 +1463,7 @@
   function reviewBannerHtml(review) {
     var p = (review && review.provenance) || null,
       made = p && (p.buildHash || p.manifestHash || p.build) ? String(p.buildHash || p.manifestHash || p.build) : null,
-      n = review && review.events ? review.events.length : 0;
+      n = review && Array.isArray(review.events) && !review.eventsAbsent ? review.events.length : null;
     return (
       '<span class="erb-tag"><span class="erb-dot"></span>Review mode</span><span>' +
       esc(
@@ -1475,9 +1475,10 @@
       /* SLX-5 (reviewer item 945, S2) · THE COUNT CARRIES ITS DISC. The whole sentence was one escaped
          string, so no disc could sit on its one figure. The count is of stored stage changes, so it
          takes the grade of the hypnogram that made them. */
-      evBadge('Hypnogram') +
+      (n == null ? '' : evBadge('Hypnogram')) +
       ' ' +
-      esc(n + ' stage-change events are stored. The export carries no raw samples, so the figures over them are greyed below.') +
+      /* A list that the export does not carry is named. `0` is the count of a stored, empty list. */
+      esc((n == null ? 'The export carries no stage-change event list. ' : n + ' stage-change events are stored. ') + 'The export carries no raw samples, so the figures over them are greyed below.') +
       '</span>'
     );
   }

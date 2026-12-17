@@ -646,7 +646,7 @@ window.evBadge = evBadge;
     let riseBar = '';
     if (m.footI != null && m.sysI != null) {
       const y = H - P.b + 14;
-      riseBar = `<line x1="${sx(m.footI).toFixed(1)}" y1="${y}" x2="${sx(m.sysI).toFixed(1)}" y2="${y}" stroke="${C.blue}" stroke-width="2"/><line x1="${sx(m.footI).toFixed(1)}" y1="${y - 3}" x2="${sx(m.footI).toFixed(1)}" y2="${y + 3}" stroke="${C.blue}"/><line x1="${sx(m.sysI).toFixed(1)}" y1="${y - 3}" x2="${sx(m.sysI).toFixed(1)}" y2="${y + 3}" stroke="${C.blue}"/><text x="${((sx(m.footI) + sx(m.sysI)) / 2).toFixed(1)}" y="${y - 4}" fill="${C.blue}" font-size="8.5" text-anchor="middle" font-family="ui-monospace,monospace">rise ${del.riseTimeMs}ms</text>`;
+      riseBar = `<line x1="${sx(m.footI).toFixed(1)}" y1="${y}" x2="${sx(m.sysI).toFixed(1)}" y2="${y}" stroke="${C.blue}" stroke-width="2"/><line x1="${sx(m.footI).toFixed(1)}" y1="${y - 3}" x2="${sx(m.footI).toFixed(1)}" y2="${y + 3}" stroke="${C.blue}"/><line x1="${sx(m.sysI).toFixed(1)}" y1="${y - 3}" x2="${sx(m.sysI).toFixed(1)}" y2="${y + 3}" stroke="${C.blue}"/><text x="${((sx(m.footI) + sx(m.sysI)) / 2).toFixed(1)}" y="${y - 4}" fill="${C.blue}" font-size="8.5" text-anchor="middle" font-family="ui-monospace,monospace">rise ${del.riseTimeMs == null ? '—' : del.riseTimeMs + 'ms'}</text>`;
     }
     return `<svg viewBox="0 0 ${W} ${H}" role="img" style="width:100%;height:auto">
     <defs><linearGradient id="${gid}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${C.teal}" stop-opacity=".22"/><stop offset="1" stop-color="${C.teal}" stop-opacity="0"/></linearGradient></defs>

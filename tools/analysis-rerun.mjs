@@ -109,6 +109,7 @@ import { refuseUnknownArgvOrExit, isCliEntry } from './argv-guard.mjs';
 import { judgeRootOrDie } from './write-root.mjs';
 import { exitFor } from './verdict-exit.mjs';
 import { makeVerdict } from './verdict-emit.mjs';
+import { escapeRe } from './regex-escape-core.mjs';
 
 /* THE TREE THIS RUN BUILDS, SWAPS AND JUDGES IS THE CALLER'S, NOT THIS FILE'S. Residue
    `2026-11-04-a-verdict-gate-judges-the-checkout-it-lives-in-not-the-one-it-ran-from`. Run by
@@ -307,7 +308,7 @@ export function runPopulation(done) {
   const names = Object.keys(done || {});
   const captured = names.filter((n) => entryCaptured(done[n]));
   const failed = names.filter((n) => !entryCaptured(done[n]));
-  return { eligible: names.length, checked: captured.length, excluded: failed.length, captured, failed };
+  return { eligible: names.length, checked: captured.length, excluded: failed.length, captured, failed, figureGaps: figureGaps(done) };
 }
 
 /* PURE. NOT_RUN is this tool's "could not look": an empty record, or a record in which no tool at all
@@ -315,7 +316,7 @@ export function runPopulation(done) {
    because a paper whose tool captured nothing keeps its previously published number. */
 export function runStatus(pop) {
   if (!pop || pop.eligible === 0 || pop.checked === 0) return 'NOT_RUN';
-  return pop.excluded === 0 ? 'PASS' : 'SHORTFALL';
+  return pop.excluded === 0 && !(pop.figureGaps && pop.figureGaps.length) ? 'PASS' : 'SHORTFALL';
 }
 
 /* PURE. `--only` resolution, kept APART from the resume filter. ⚠ AN EMPTY `todo` IS LEGITIMATE: a
@@ -342,21 +343,67 @@ export function recordVerdict(done, opts) {
     /* ⚠ NOT_RUN CARRIES `result: null` — `verdict.js` refuses anything else, and it is right: a run
        that captured nothing measured nothing, so a `captured: []` would be a number standing in for
        an absence (∅). The names still reach the reader through `reason`. */
-    result: status === 'NOT_RUN' ? null : { captured: pop.captured, failed: pop.failed, paperScale: !!o.paperScale, comparedAgainstPaper: false },
+    result: status === 'NOT_RUN' ? null : { captured: pop.captured, failed: pop.failed, figureGaps: pop.figureGaps, paperScale: !!o.paperScale, comparedAgainstPaper: false },
     evidence: ['tools/analysis-rerun.mjs'].concat(o.out ? [o.out] : []),
     reason:
       pop.eligible === 0
         ? 'the record is empty — this run published no tool, so it measured nothing'
         : pop.checked === 0
           ? 'no tool in the record captured a result — ' + pop.failed.join(', ')
-          : pop.excluded === 0
-            ? null
-            : pop.excluded + ' of ' + pop.eligible + ' tool(s) captured nothing: ' + pop.failed.join(', '),
+          : [
+              pop.excluded ? pop.excluded + ' of ' + pop.eligible + ' tool(s) captured nothing: ' + pop.failed.join(', ') : null,
+              pop.figureGaps.length ? pop.figureGaps.length + ' tool(s) did not write a requested figure: ' + pop.figureGaps.join(', ') : null
+            ]
+              .filter(Boolean)
+              .join('; ') || null,
     commit: o.commit
   });
 }
 
-export function pending(tools, ck, paperScale) {
+/* Shrike 872 S2: A REQUESTED FIGURE THAT WAS NOT WRITTEN IS A GAP IN THE RECORD. The loop warned
+   and moved on, and the entry and the verdict said nothing, so a `--figures` run exited 0 with a
+   figure absent. Each entry now names what it was asked to draw and what it did not write. PURE. */
+export function figureGaps(done) {
+  return Object.keys(done || {}).filter((n) => {
+    const f = done[n] && done[n].figures;
+    return !!f && Array.isArray(f.missing) && f.missing.length > 0;
+  });
+}
+
+/* Shrike 872 S3: THE READ-BACK DECIDES. The page clamps or ignores a control it cannot take, and the
+   read-back was printed and never compared, so the entry stamped the REQUEST as the cohort. PURE:
+   one line per input whose read-back differs from the value asked for. */
+export function scaleMismatch(inputs, applied) {
+  const out = [];
+  for (const k of Object.keys(inputs || {})) {
+    const want = String(inputs[k]);
+    const got = applied ? applied[k] : undefined;
+    if (got !== want) out.push('#' + k + ' asked ' + want + ', page holds ' + (got === undefined ? 'nothing' : got));
+  }
+  return out;
+}
+
+/* Shrike 872 S1: THE SWAP IS PROVEN ON THE ARTIFACT, never assumed from the rebuild. The rebuild ran
+   with its output ignored, and the entry carried no generator identity, so a page whose workers kept
+   the repo generator entered the record as the old-generator arm. The proof is the generator's own
+   `VERSION` literal, counted in the built page: every site that carried the repo generator before
+   the rebuild must carry the swapped one after it, and no site may keep the repo's. PURE. */
+export function generatorSites(html, ver) {
+  if (ver == null) return 0;
+  return (String(html || '').match(new RegExp("VERSION\\s*=\\s*'" + escapeRe(String(ver)) + "'", 'g')) || []).length;
+}
+export function generatorReach({ before, after, ver, repoVer }) {
+  if (ver == null) return 'the swapped generator states no VERSION, so no site can show which generator it carries';
+  if (ver === repoVer) return 'the swapped generator states the repo VERSION ' + ver + ', so no field can tell the two arms apart';
+  const sitesBefore = generatorSites(before, repoVer);
+  if (sitesBefore === 0) return 'the page carried no repo generator site before the rebuild, so the swap has nothing to reach';
+  const sitesAlt = generatorSites(after, ver);
+  const sitesRepo = generatorSites(after, repoVer);
+  if (sitesAlt !== sitesBefore || sitesRepo !== 0) return 'the rebuilt page carries ' + sitesAlt + ' of ' + sitesBefore + ' generator site(s) as ' + ver + ' and ' + sitesRepo + ' still as ' + repoVer;
+  return null;
+}
+
+export function pending(tools, ck, paperScale, generator) {
   const done = (ck && ck.done) || {};
   return tools.filter((t) => {
     const d = done[t.page];
@@ -367,6 +414,9 @@ export function pending(tools, ck, paperScale) {
        and republished its own error. An operator who re-runs to RECOVER a failure got the failure
        back. Retry it instead. */
     if (!entryCaptured(d)) return true;
+    /* Shrike 872 S1: an entry scored under ANOTHER generator, or under none it named, is not done
+       for this run. Only a caller that names its generator asks this. */
+    if (generator !== undefined && ((d.generator && d.generator.version) || null) !== generator) return true;
     /* a unit scored at a DIFFERENT scale is not done for this run — see the note at the write site */
     return !!d.paperScale !== !!paperScale;
   });
@@ -448,6 +498,10 @@ async function main(argv) {
   /* swap the generator BEFORE anything runs, and guarantee the restore */
   const GEN = join(ROOT, 'cohort-gen.js');
   const BACKUP = GEN + '.ab-backup';
+  const verOf = (txt) => (String(txt).match(/VERSION\s*=\s*'([^']+)'/) || [])[1] || null;
+  const REPO_VER = existsSync(GEN) ? verOf(readFileSync(GEN, 'utf8')) : null;
+  /* Shrike 872 S1: every entry names the generator it ran under. */
+  let RUN_GEN = { version: REPO_VER, source: 'cohort-gen.js', sitesVerified: null };
   let swapped = false;
   const restoreGen = () => {
     if (!swapped) return;
@@ -470,6 +524,8 @@ async function main(argv) {
       console.error('--cohort-gen requires --only <tool>: the rebuild is per-tool.');
       return 2;
     }
+    const pagePath = join(ROOT, ONLY);
+    const before = existsSync(pagePath) ? readFileSync(pagePath, 'utf8') : '';
     copyFileSync(GEN, BACKUP);
     copyFileSync(ALT_GEN, GEN);
     swapped = true;
@@ -482,10 +538,20 @@ async function main(argv) {
       restoreGen();
       process.exit(143);
     });
-    const ver = (readFileSync(GEN, 'utf8').match(/VERSION\s*=\s*'([^']+)'/) || [])[1] || '(unknown)';
-    console.log('  generator SWAPPED to ' + ver + ' from ' + ALT_GEN);
+    const ver = verOf(readFileSync(GEN, 'utf8'));
+    console.log('  generator SWAPPED to ' + (ver || '(no VERSION)') + ' from ' + ALT_GEN);
     execFileSync(process.execPath, [join(ROOT, 'tools', 'build-analysis.mjs'), '--tool', ONLY], { cwd: ROOT, stdio: 'ignore' });
-    console.log('  rebuilt   ' + ONLY + ' against ' + ver);
+    const reach = generatorReach({ before, after: existsSync(pagePath) ? readFileSync(pagePath, 'utf8') : '', ver, repoVer: REPO_VER });
+    if (reach) {
+      restoreGen();
+      execFileSync(process.execPath, [join(ROOT, 'tools', 'build-analysis.mjs'), '--tool', ONLY], { cwd: ROOT, stdio: 'ignore' });
+      console.error('\u2298 REFUSING to run: --cohort-gen did not reach ' + ONLY + ' — ' + reach);
+      console.error('  this run examined NOTHING, and the page is rebuilt against the repo generator.');
+      console.log(JSON.stringify(recordVerdict({}, { out: OUT, paperScale: PAPER_SCALE }), null, 2));
+      return exitFor('NOT_RUN', { couldNotLook: true });
+    }
+    RUN_GEN = { version: ver, source: ALT_GEN, sitesVerified: generatorSites(before, REPO_VER) };
+    console.log('  rebuilt   ' + ONLY + ' against ' + ver + ' — all ' + RUN_GEN.sitesVerified + ' generator site(s) verified in the page');
   }
 
   let ck = RESUME ? loadCheckpoint(CKPT) : null;
@@ -505,8 +571,8 @@ async function main(argv) {
     return exitFor('NOT_RUN', { couldNotLook: true });
   }
   let todo = sel.picked.slice();
-  const skipped = RESUME ? todo.length - pending(todo, ck, PAPER_SCALE).length : 0;
-  todo = RESUME ? pending(todo, ck, PAPER_SCALE) : todo;
+  const skipped = RESUME ? todo.length - pending(todo, ck, PAPER_SCALE, RUN_GEN.version).length : 0;
+  todo = RESUME ? pending(todo, ck, PAPER_SCALE, RUN_GEN.version) : todo;
   if (skipped) console.log('  resume    ' + skipped + ' tool(s) already in the checkpoint — not re-run');
 
   const browser = await launch(chromium, {
@@ -521,7 +587,9 @@ async function main(argv) {
     const started = Date.now();
     const page = await browser.newPage();
     let captured = null,
-      err = null;
+      err = null,
+      scaleApplied = null;
+    const figs = FIGURES ? { requested: [], written: [], missing: [] } : null;
     try {
       await page.goto('file://' + join(ROOT, t.page), { waitUntil: 'load', timeout: 180000 });
       /* §CSP — evaluate(), never waitForFunction() */
@@ -553,6 +621,9 @@ async function main(argv) {
             return got;
           }, t.inputs);
           if (applied && applied.missing) throw new Error('input #' + applied.missing + ' not found on the page — the inventory is stale');
+          const off = scaleMismatch(t.inputs, applied);
+          if (off.length) throw new Error('--paper-scale: the page does not hold the cohort asked for — ' + off.join('; '));
+          scaleApplied = applied;
           /* read BACK what the page holds, never trust the write: a control the page clamps or
              ignores would otherwise be reported as applied */
           console.log('      · paper scale applied ' + JSON.stringify(applied));
@@ -598,10 +669,13 @@ async function main(argv) {
       const dest = join(FIG_DIR, t.figureElement.dest.replace(/^papers\/figures\//, ''));
       mkdirSync(dirname(dest), { recursive: true });
       const el = page.locator(t.figureElement.selector).first();
+      figs.requested.push(t.figureElement.dest);
       if ((await el.count()) === 0) {
         console.log('      ⚠ selector ' + t.figureElement.selector + ' matched nothing — composite NOT written');
+        figs.missing.push(t.figureElement.dest);
       } else {
         await el.screenshot({ path: dest });
+        figs.written.push(t.figureElement.dest);
         console.log('      · composite ' + t.figureElement.selector + ' → ' + dest);
       }
     }
@@ -613,10 +687,13 @@ async function main(argv) {
           const c = document.getElementById(id);
           return c && c.toDataURL ? c.toDataURL('image/png') : null;
         }, canvasId);
+        figs.requested.push(rel);
         if (!dataUrl) {
           console.log('      ⚠ canvas #' + canvasId + ' produced no image — figure NOT written');
+          figs.missing.push(rel);
           continue;
         }
+        figs.written.push(rel);
         const dest = join(FIG_DIR, rel.replace(/^papers\/figures\//, ''));
         mkdirSync(dirname(dest), { recursive: true });
         writeFileSync(dest, Buffer.from(dataUrl.split(',')[1], 'base64'));
@@ -647,9 +724,12 @@ async function main(argv) {
         }
         return out.toDataURL('image/png');
       }, t.figureStack.canvases);
+      figs.requested.push(t.figureStack.dest);
       if (!dataUrl) {
         console.log('      ⚠ a canvas of ' + t.figureStack.canvases.join(', ') + ' is absent or empty — stack NOT written');
+        figs.missing.push(t.figureStack.dest);
       } else {
+        figs.written.push(t.figureStack.dest);
         const dest = join(FIG_DIR, t.figureStack.dest.replace(/^papers\/figures\//, ''));
         mkdirSync(dirname(dest), { recursive: true });
         writeFileSync(dest, Buffer.from(dataUrl.split(',')[1], 'base64'));
@@ -662,7 +742,18 @@ async function main(argv) {
        demo-cohort numbers as the re-cut: the verification run leaves 40-subject results in the
        checkpoint, and a later `--paper-scale --resume` would skip those tools as "done". That is
        the very substitution --paper-scale exists to prevent, arriving through the resume path. */
-    ck.done[t.page] = { paper: t.paper, expect: t.expect, comparedAgainstPaper: COMPARISON_UNTESTED, ms, err, paperScale: PAPER_SCALE, result: captured };
+    ck.done[t.page] = {
+      paper: t.paper,
+      expect: t.expect,
+      comparedAgainstPaper: COMPARISON_UNTESTED,
+      ms,
+      err,
+      paperScale: PAPER_SCALE,
+      paperScaleApplied: scaleApplied,
+      generator: RUN_GEN,
+      figures: figs,
+      result: captured
+    };
     saveCheckpoint(CKPT, ck); // §2.2 — written IMMEDIATELY, so a kill loses at most the one in flight
     console.log(progressLine(i, total, t.page, ms, captured ? Object.keys(captured).length : null) + (err ? '  ⚠ ' + err : ''));
   }
@@ -971,6 +1062,29 @@ function selftest() {
     })()
   );
 
+  /* ── Shrike 872 ── */
+  const FIG = (missing) => ({ err: null, result: { k: 1 }, figures: { requested: ['f.png'], written: missing ? [] : ['f.png'], missing: missing ? ['f.png'] : [] } });
+  A('872 S2 · a requested figure not written makes the record SHORTFALL', runStatus(runPopulation({ a: FIG(true) })) === 'SHORTFALL');
+  A('872 S2 · …so the run exits 1, never 0 over a gap', exitFor(runStatus(runPopulation({ a: FIG(true) })), { couldNotLook: true, failOn: ['SHORTFALL'] }) === 1);
+  A('872 S2 · …and the reason names the tool', /did not write a requested figure: a/.test(recordVerdict({ a: FIG(true) }, { commit: null }).reason || ''));
+  A(
+    '872 S2 CONTROL · every figure written stays PASS with a null reason',
+    recordVerdict({ a: FIG(false) }, { commit: null }).status === 'PASS' && recordVerdict({ a: FIG(false) }, { commit: null }).reason === null
+  );
+  A('872 S3 · a clamped input is a mismatch', scaleMismatch({ n: 500, d: 7 }, { n: '200', d: '7' }).join() === '#n asked 500, page holds 200');
+  A('872 S3 · …and an absent read-back is one too', scaleMismatch({ n: 500 }, {}).length === 1);
+  A('872 S3 CONTROL · a faithful read-back has no mismatch', scaleMismatch({ n: 500, d: 7 }, { n: '500', d: '7' }).length === 0);
+  const GB = "var VERSION = 'g/2.0'; … var VERSION = 'g/2.0';";
+  A(
+    '872 S1 · a rebuild that kept one repo site does not reach',
+    /1 still as g\/2.0/.test(generatorReach({ before: GB, after: "VERSION = 'g/1.0' VERSION = 'g/2.0'", ver: 'g/1.0', repoVer: 'g/2.0' }) || '')
+  );
+  A('872 S1 · a swap to the repo VERSION refuses', /same|repo VERSION/.test(generatorReach({ before: GB, after: GB, ver: 'g/2.0', repoVer: 'g/2.0' }) || ''));
+  A('872 S1 · a swapped generator with no VERSION refuses', generatorReach({ before: GB, after: GB, ver: null, repoVer: 'g/2.0' }) !== null);
+  A('872 S1 CONTROL · every site swapped reaches', generatorReach({ before: GB, after: "VERSION = 'g/1.0' VERSION='g/1.0'", ver: 'g/1.0', repoVer: 'g/2.0' }) === null);
+  A('872 S1 · an entry under another generator is re-run', pending(T, { done: { 'b.html': { ...CAP, generator: { version: 'g/2.0' } } } }, undefined, 'g/1.0').length === 3);
+  A('872 S1 · …and so is one that names no generator', pending(T, { done: { 'b.html': CAP } }, undefined, 'g/1.0').length === 3);
+  A('872 S1 CONTROL · an entry under the same generator is skipped', pending(T, { done: { 'b.html': { ...CAP, generator: { version: 'g/1.0' } } } }, undefined, 'g/1.0').length === 2);
   A('comparison: the marker says the comparison did NOT happen', COMPARISON_UNTESTED.done === false);
   A(
     'comparison: a RESUMED entry written before the marker existed still gets it — the measured gap, where 1 silent entry among 5 declared ones read as the one that WAS compared',
@@ -1003,6 +1117,9 @@ function selftest() {
   A('source: no bare `return 0` remains at the end of main', !/\n  return 0;\n\}/.test(self));
   A('source: the CLI run resolves the tree it judges through the shared wrapper, never from this file', self.includes('ROOT = judge' + 'RootOrDie(import.meta.url)'));
   A('source: and the two examining-nothing branches stay outside that resolution, so neither can refuse', self.indexOf('--verdict' + '-sample') < self.indexOf('ROOT = judge' + 'RootOrDie'));
+  A('872 source: the entry names its generator and its figures', self.includes('generator: ' + 'RUN_GEN,') && self.includes('figures: ' + 'figs,'));
+  A('872 source: the read-back mismatch throws before the run', self.includes('if (off.length) ' + 'throw new Error'));
+  A('872 source: an unreached swap refuses before the browser launch', self.indexOf('if (' + 'reach) {') > 0 && self.indexOf('if (' + 'reach) {') < self.indexOf('await ' + 'launch(chromium'));
   A('source: the exit code comes from the shared status map, with SHORTFALL declared', self.includes('exitFor(verdict.status, { couldNotLook: true, failOn: [' + "'SHORTFALL'" + '] })'));
 
   console.log('\n' + (bad ? '✗ ' + bad + ' failed' : '✓ all ' + good + ' assertions passed'));

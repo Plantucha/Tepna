@@ -438,6 +438,33 @@ export function agreementPairs(nights, beats) {
         excluded.push({ pair: `${a}/${b}`, reason: why.join(' and ') });
         continue;
       }
+      /* ∅ AN ABSENT BEAT LEVEL IS NOT A NUMBER (Shrike 884 S2). `beatRow` publishes a null offset where
+         the night's RR is not positive, and `x - null` is `x`. A pair whose night carries no positive
+         RR or no finite beat offset leaves the median, named. */
+      const noLevel = [
+        [a, ba],
+        [b, bb]
+      ]
+        .filter(([, r]) => !(Number.isFinite(r.rrMs) && r.rrMs > 0 && Number.isFinite(r.beatMs)))
+        .map(([n]) => n);
+      if (noLevel.length) {
+        excluded.push({ pair: `${a}/${b}`, reason: `no computable disagreement: night(s) ${noLevel.join(', ')} carry no positive RR or no beat offset` });
+        continue;
+      }
+      /* A SEAM NOBODY RECORDED (Shrike 884 S1). A night whose sidecars carry no seam column splits a
+         line only at an empty window, so a device clock reset inside one run stays one line and the
+         fit runs across the step. Such a night cannot say that its floor offset describes one
+         continuous stretch, so its pairs leave the deciding median, named and counted. */
+      const blind = [
+        [a, fa],
+        [b, fb]
+      ]
+        .filter(([, f]) => f.seamMarked !== true)
+        .map(([n]) => n);
+      if (blind.length) {
+        excluded.push({ pair: `${a}/${b}`, reason: `seam-unmarked: night(s) ${blind.join(', ')} carry no seam column, so a clock reset inside a run is invisible to the fit`, seamUnmarked: blind });
+        continue;
+      }
       const rr = (ba.rrMs + bb.rrMs) / 2;
       const dFloor = fb.floorMs - fa.floorMs;
       const dBeat = bb.beatMs - ba.beatMs;
@@ -468,7 +495,8 @@ export function agreementPairs(nights, beats) {
   /* THE NIGHT POPULATION THE MEDIAN CAME FROM. The pair population is a pair count, and a reader
      asking "how many nights did this median come from" could not answer it off this object. */
   const withBoth = all.filter((d) => fm.has(d) && bm.has(d));
-  return { pairs, excluded, nights: { union: all.length, withFloorOffset: fm.size, withBeatOffset: bm.size, withBoth: withBoth.length } };
+  const seamUnmarked = [...fm.values()].filter((f) => f.seamMarked !== true).length;
+  return { pairs, excluded, nights: { union: all.length, withFloorOffset: fm.size, withBeatOffset: bm.size, withBoth: withBoth.length, seamUnmarked } };
 }
 
 export function agreementVerdict({ pairs, excluded, nights = null }, { tool = 'tools/pat-floor-offset.mjs', evidence = ['tools/pat-floor-offset.mjs'], at = undefined, commit = undefined } = {}) {
@@ -519,7 +547,7 @@ export function verdictSample() {
   const step = 600,
     slip = 10;
   const dates = ['2026-01-01', '2026-01-02', '2026-01-03', '2026-01-04'];
-  const nights = dates.map((night, k) => ({ night, floorMs: step * k }));
+  const nights = dates.map((night, k) => ({ night, floorMs: step * k, seamMarked: true }));
   const beats = dates.map((night, k) => ({ night, beatMs: step * k - slip * k, rrMs: 1000 }));
   return agreementVerdict(agreementPairs(nights, beats), {
     evidence: ['tools/pat-floor-offset.mjs#verdictSample'],
@@ -694,7 +722,9 @@ export function groupScanRows(rows) {
   const by = new Map();
   const dropped = new Map();
   for (const r of rows) {
-    if (!Number.isFinite(r.bestOffsetModRR) || !Number.isFinite(r.medRRms)) {
+    /* A row whose RR is not positive carries no level (Shrike 884 S2): 0 is finite, and a 0 ms RR is
+       no beat interval, so the row is dropped and counted like a non-finite one. */
+    if (!Number.isFinite(r.bestOffsetModRR) || !Number.isFinite(r.medRRms) || r.medRRms <= 0) {
       if (r && r.night != null) dropped.set(r.night, (dropped.get(r.night) || 0) + 1); // absence-ok: a tally seeded at zero for a night not yet counted, never a measured value
       continue;
     }
@@ -852,8 +882,8 @@ export function selftest() {
   /* 8 — one pair never reads PASS, however well it agrees */
   const one = agreementPairs(
     [
-      { night: 'a', floorMs: 0 },
-      { night: 'b', floorMs: 100 }
+      { night: 'a', floorMs: 0, seamMarked: true },
+      { night: 'b', floorMs: 100, seamMarked: true }
     ],
     [
       { night: 'a', beatMs: 0, rrMs: 1000 },
@@ -880,9 +910,9 @@ export function selftest() {
   /* 11 — ANTI-CLAIM: the population arithmetic the contract requires */
   const mixed = agreementPairs(
     [
-      { night: 'a', floorMs: 0 },
-      { night: 'b', floorMs: 1 },
-      { night: 'c', floorMs: 2 }
+      { night: 'a', floorMs: 0, seamMarked: true },
+      { night: 'b', floorMs: 1, seamMarked: true },
+      { night: 'c', floorMs: 2, seamMarked: true }
     ],
     [
       { night: 'a', beatMs: 0, rrMs: 1000 },
@@ -944,8 +974,8 @@ export function selftest() {
   ok(reduceModRR(40, 0) === null, 'a modulo over a zero RR refuses rather than returning a number');
   const zeroRr = agreementPairs(
     [
-      { night: 'a', floorMs: 0 },
-      { night: 'b', floorMs: 400 }
+      { night: 'a', floorMs: 0, seamMarked: true },
+      { night: 'b', floorMs: 400, seamMarked: true }
     ],
     [
       { night: 'a', beatMs: 0, rrMs: 0 },
@@ -954,6 +984,41 @@ export function selftest() {
   );
   ok(zeroRr.pairs.length === 0, 'a pair with no computable disagreement never reaches the pair list');
   ok(zeroRr.excluded.length === 1 && /no computable disagreement/.test(zeroRr.excluded[0].reason), 'it is excluded under a reason that names what was absent');
+  /* Shrike 884 S2: ONE night with no level must not lend the other night's RR to the pair. */
+  const halfNull = agreementPairs(
+    [
+      { night: 'a', floorMs: 0, seamMarked: true },
+      { night: 'b', floorMs: 400, seamMarked: true }
+    ],
+    [
+      { night: 'a', beatMs: null, rrMs: 0 },
+      { night: 'b', beatMs: 100, rrMs: 1000 }
+    ]
+  );
+  ok(
+    halfNull.pairs.length === 0 && halfNull.excluded.length === 1 && /night\(s\) a carry no positive RR/.test(halfNull.excluded[0].reason),
+    `884 S2 · a night with a null level leaves the median, named (got ${JSON.stringify(halfNull.excluded)})`
+  );
+  const g0 = groupScanRows([
+    { night: 'n', bestOffsetModRR: 10, medRRms: 0 },
+    { night: 'n', bestOffsetModRR: 20, medRRms: 900 }
+  ]);
+  ok(g0.by.get('n').rrs.length === 1 && g0.dropped.get('n') === 1, '884 S2 · a scan row with a 0 ms RR is dropped and counted, never kept as a level');
+  /* Shrike 884 S1: a night with no seam column leaves the deciding median, and the count says so. */
+  const blindPairs = agreementPairs(
+    [
+      { night: 'a', floorMs: 0, seamMarked: true },
+      { night: 'b', floorMs: 100, seamMarked: false },
+      { night: 'c', floorMs: 200, seamMarked: null },
+      { night: 'd', floorMs: 300, seamMarked: true }
+    ],
+    ['a', 'b', 'c', 'd'].map((night, k) => ({ night, beatMs: 100 * k, rrMs: 1000 }))
+  );
+  ok(blindPairs.pairs.length === 1 && blindPairs.pairs[0].pair === 'a/d', `884 S1 · only the pair of two stamped nights decides (got ${blindPairs.pairs.map((x) => x.pair)})`);
+  ok(
+    blindPairs.excluded.filter((e) => /^seam-unmarked/.test(e.reason)).length === 5 && blindPairs.nights.seamUnmarked === 2,
+    '884 S1 · the five seam-blind pairs are excluded by name, and the two blind nights are counted'
+  );
   const vz = agreementVerdict(zeroRr);
   ok(vz.status === 'NOT_RUN' && vz.result === null, 'and the verdict refuses rather than passing on a median of 0 ms');
   /* The same guard inside the verdict, for a caller that builds its own pair list. */
@@ -1048,7 +1113,7 @@ if (IS_CLI && process.argv.includes('--selftest')) {
     const rep = nightReport(join(base, night));
     if (!rep.files) continue;
     rows.push({ night, ...rep, lines: rep.lines.map(({ at, ...rest }) => rest) });
-    if (rep.segments.length) floors.push({ night, floorMs: rep.segments[0].ppgMinusEcgMs });
+    if (rep.segments.length) floors.push({ night, floorMs: rep.segments[0].ppgMinusEcgMs, seamMarked: rep.seams.marked });
   }
   const beats = BEATS ? readBeats(BEATS) : [];
   const agreement = agreementPairs(floors, beats);

@@ -40,6 +40,7 @@ import vm from 'node:vm';
 // The one-inflation-robust floor + diagnostic — see the note in estimate().
 import { chao, modifiedChao } from './capture-recapture.mjs';
 import { isCliEntry } from './argv-guard.mjs';
+import { exitFor } from './verdict-exit.mjs';
 
 const require = createRequire(import.meta.url);
 const ROOT = dirname(dirname(fileURLToPath(import.meta.url)));
@@ -179,7 +180,9 @@ function matchTo(base, other, tol) {
    match tolerance. Measured before this was handled: the two optical sources matched each other 895
    times while matching the ECG 10 times, and `observed` came out at 1899 against a true ~950 — every
    beat counted twice, once as "ECG only" and once as "both PPGs". Estimate the median lag and remove
-   it, which also makes the lag itself a reported by-product rather than a hidden correction. */
+   it, which also makes the lag itself a reported by-product rather than a hidden correction.
+   Under 10 pairs there is NO lag: `lagMs` is null, never 0, because 0 is a lag that was measured. */
+export const MIN_LAG_PAIRS = 10;
 export function medianLag(base, other, maxMs) {
   const d = [];
   let j = 0;
@@ -192,10 +195,34 @@ export function medianLag(base, other, maxMs) {
     }
     if (Number.isFinite(bestD) && Math.abs(bestD) <= maxMs) d.push(bestD);
   }
-  if (d.length < 10) return 0;
+  if (d.length < MIN_LAG_PAIRS) return { lagMs: null, pairs: d.length };
   d.sort((a, b) => a - b);
-  return d[d.length >> 1];
+  return { lagMs: d[d.length >> 1], pairs: d.length };
 }
+
+/** The stretch that all three sources cover, or the reason there is none. Times are sorted, in ms. */
+export function sharedWindow(E, A, B) {
+  const lo = Math.max(E[0], A[0], B[0]);
+  const hi = Math.min(E[E.length - 1], A[A.length - 1], B[B.length - 1]);
+  if (!(hi > lo)) return { ok: false, reason: 'the three sources share no stretch of time' };
+  const [e, a, b] = [E, A, B].map((x) => x.filter((t) => t >= lo && t <= hi));
+  const empty = [
+    ['ecg', e],
+    ['ppg-a', a],
+    ['ppg-b', b]
+  ]
+    .filter(([, x]) => !x.length)
+    .map(([n]) => n);
+  if (empty.length) return { ok: false, reason: `no beat of ${empty.join(' and ')} lies in the shared stretch` };
+  return { ok: true, lo, hi, e, a, b };
+}
+
+/** A positive number of a flag, its default when the flag is absent, or null when the text is wrong. */
+export const positiveOr = (raw, dflt) => {
+  if (raw === null) return dflt;
+  const n = Number(raw);
+  return Number.isFinite(n) && n > 0 ? n : null;
+};
 
 export function profile(A, B, C, tol) {
   const cells = { m111: 0, m110: 0, m101: 0, m011: 0, m100: 0, m010: 0, m001: 0 };
@@ -412,6 +439,23 @@ function selfTest() {
   const cc = profile(same, same.slice(), same.slice(), 250);
   const ee = estimate(cc);
   ok('fully dependent detectors do NOT yield a confident total', !ee.ok || Math.abs(ee.total - same.length) < 1e-6, ee.ok ? `total=${ee.total}` : ee.reason);
+  /* Shrike 502 · a lag that was not measured, and sources that do not overlap. */
+  const L9 = medianLag(
+    truth.slice(0, 9),
+    truth.slice(0, 9).map((t) => t + 200),
+    600
+  );
+  ok('502 · under 10 pairs there is no lag, and the pairs are counted', L9.lagMs === null && L9.pairs === 9, JSON.stringify(L9));
+  const L0 = medianLag(truth.slice(0, 10), truth.slice(0, 10), 600);
+  ok('502 CONTROL · a measured lag of 0 stays 0', L0.lagMs === 0 && L0.pairs === 10, JSON.stringify(L0));
+  ok('502 · sources that share no stretch are refused', /share no stretch/.test(sharedWindow([1, 2], [5, 6], [1, 6]).reason || ''));
+  ok('502 · a source with no beat inside the stretch is named', /no beat of ppg-b /.test(sharedWindow([0, 4, 10], [0, 5, 10], [-5, 20]).reason || ''));
+  const W = sharedWindow([0, 4, 10], [2, 5, 9], [1, 3, 12]);
+  ok('502 CONTROL · an overlap gives its ends and the beats inside', W.ok && W.lo === 2 && W.hi === 9 && [W.e, W.a, W.b].map((x) => x.length).join() === '1,3,1', JSON.stringify(W));
+  ok(
+    '502 · a wrong number of a flag is null, an absent flag is the default',
+    positiveOr('abc', 250) === null && positiveOr('0', 250) === null && positiveOr(undefined, 250) === null && positiveOr(null, 250) === 250 && positiveOr('40', 250) === 40
+  );
   ok('a beat is matched at most once', matchTo([0, 10], [5], 250).filter(Boolean).length === 1);
   console.log(fail ? `\n${fail} self-test FAILURE(S)` : '\nself-test: all green');
   return fail ? 1 : 0;
@@ -430,7 +474,12 @@ function main(argv) {
     console.error('usage: --ecg <ECG.txt> --ppg-a <PPG.txt> --ppg-b <PPG.txt> [--tol-ms 250]');
     return 2;
   }
-  const tol = Number(arg('--tol-ms') || 250);
+  const tol = positiveOr(arg('--tol-ms'), 250);
+  const winMin = positiveOr(arg('--win-min'), 2);
+  if (tol == null || winMin == null) {
+    console.error('--tol-ms and --win-min take a positive number');
+    return 2;
+  }
   const ctx = realm();
   const E = ecgBeats(ctx, parseStream(readFileSync(fe, 'utf8'), 3));
   const A = ppgBeats(ctx, parseStream(readFileSync(fa, 'utf8'), 2));
@@ -446,23 +495,39 @@ function main(argv) {
   ]) {
     if (!o.times.length) {
       console.error(`${name}: detector returned NO beats (fs=${o.fs.toFixed(2)}) — refusing to report a table built on it`);
-      return 1;
+      return exitFor('NOT_RUN', { couldNotLook: true });
     }
   }
-  const lo = Math.max(E.times[0], A.times[0], B.times[0]);
-  const hi = Math.min(E.times[E.times.length - 1], A.times[A.times.length - 1], B.times[B.times.length - 1]);
-  const win = (arr) => arr.filter((t) => t >= lo && t <= hi);
-  const eT = win(sortT(E)),
-    aT = win(sortT(A)),
-    bT = win(sortT(B));
+  const shared = sharedWindow(sortT(E), sortT(A), sortT(B));
+  if (!shared.ok) {
+    console.error(`${shared.reason} — refusing to report a table built on it`);
+    return exitFor('NOT_RUN', { couldNotLook: true });
+  }
+  const { lo, hi, e: eT, a: aT, b: bT } = shared;
   /* Align the optical sources onto the ECG by their median lag before building the table. */
-  const lagA = medianLag(eT, aT, 600),
-    lagB = medianLag(eT, bT, 600);
+  const lA = medianLag(eT, aT, 600),
+    lB = medianLag(eT, bT, 600);
+  /* With no lag the sources cannot be aligned, and each beat would count once per source. */
+  for (const [name, l] of [
+    ['ppg-a', lA],
+    ['ppg-b', lB]
+  ]) {
+    if (l.lagMs == null) {
+      console.error(`${name}: ${l.pairs} beat pair(s) within 600 ms of the ECG, under ${MIN_LAG_PAIRS} — no pulse arrival time, so no table`);
+      return exitFor('NOT_RUN', { couldNotLook: true });
+    }
+  }
+  const lagA = lA.lagMs,
+    lagB = lB.lagMs;
   const aAdj = aT.map((t) => t - lagA),
     bAdj = bT.map((t) => t - lagB);
   if (argv.includes('--scan')) {
-    const winMs = Number(arg('--win-min') || 2) * 60000;
+    const winMs = winMin * 60000;
     const sc = scanWindows(eT, aAdj, bAdj, tol, winMs);
+    if (!sc.windows.length) {
+      console.error(`no full window of ${winMin} min fits in the ${((hi - lo) / 60000).toFixed(1)} min that the sources share`);
+      return exitFor('NOT_RUN', { couldNotLook: true });
+    }
     const ranked = sc.windows.slice().sort((x, y) => y.disagree - x.disagree);
     const usable = ranked.filter((w) => w.est.ok);
     console.log(`windows=${sc.windows.length} of ${(sc.spanMs / 60000).toFixed(1)} min at ${winMs / 60000} min each`);
@@ -489,6 +554,7 @@ function main(argv) {
         fs: { ecg: +E.fs.toFixed(2), ppgA: +A.fs.toFixed(2), ppgB: +B.fs.toFixed(2) },
         beats: { ecg: eT.length, ppgA: aT.length, ppgB: bT.length },
         medianPulseArrivalMs: { ppgA: lagA, ppgB: lagB },
+        pulseArrivalPairs: { ppgA: lA.pairs, ppgB: lB.pairs },
         ...est
       },
       null,

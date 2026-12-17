@@ -100,6 +100,10 @@
  *   node tools/residue-cite-drift.mjs --delta [ref]        # THE CENSUS OF GROWTH: the same rows at two refs, advisory, exit 0
  *   node tools/residue-cite-drift.mjs --delta [ref] --full # the same, over every citation rather than only the diff's
  *   node tools/residue-cite-drift.mjs --verdict-sample     # the tepna.verdict/1 object alone
+ *
+ * THE JUDGE READING (brief WRITE-ROOT-ADOPTION-2026-11-03 §6). Every mode reads the ledger and the
+ * refs of the tree it resolves. A run launched from another worktree judged the rows of this checkout,
+ * and `HEAD` named the commit of this one. Every mode except `--selftest` now refuses with exit 2.
  * ═══════════════════════════════════════════════════════════════════════════════════════════ */
 import { execFileSync } from 'node:child_process';
 import { createRequire } from 'node:module';
@@ -109,8 +113,9 @@ import { fileURLToPath } from 'node:url';
 import { isCliEntry } from './argv-guard.mjs';
 import { escapeRe } from './regex-escape-core.mjs';
 import { exitFor } from './verdict-exit.mjs';
+import { judgeRootOrDie } from './write-root.mjs';
 
-const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+let REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 /* `verdict.js` is CommonJS and sits at the repo root; this is the idiom `tools/residue-citations.mjs` uses. */
 const Verdict = createRequire(import.meta.url)('../verdict.js');
 const LEDGER = 'briefs/RESIDUE.md';
@@ -1409,6 +1414,8 @@ function deltaMode(base) {
 
 function main() {
   if (has('--selftest')) return selftest();
+  /* The verdict judges the checkout of the run, so a run from another checkout refuses here. */
+  REPO = judgeRootOrDie(import.meta.url);
   /* The delta reads its own two refs, so it answers before the census resolves one. */
   if (has('--delta')) return deltaMode(refArg('--delta', 'origin/main'));
   const base = arg('--base', null);

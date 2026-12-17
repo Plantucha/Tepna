@@ -2,7 +2,7 @@
 Copyright 2026 Michal Planicka
 SPDX-License-Identifier: Apache-2.0
 -->
-**Status:** PROPOSED (triaged 2026-11-04 (Magpie): **not built.** The Nights view does carry the *Fused & derived* tab, and `nightsClick` reaches `openNight`, which opens ONE node's app for that night. No §2a producer is linked from `capture-host/monitor.html` — a search for `resp-acc-analysis.html`, the CPAP-oximetry tool and `treatment-response-analysis` finds nothing there. So every report in §2 sits in neither state §6 allows: nothing is reachable from a night click, and nothing has moved to the residue ledger with a measured reason) · **Created:** 2026-10-11 · **Owner ask:** 2026-10-11 ("any ideas what other reports to put in fused and derived? what else can be calculated?", then "Fusion reports: i like it, write it up") · **Surface:** the Nights view's *Fused & derived* tab (proposal relayed 2026-10-11)
+**Status:** IN-PROGRESS (verified 2026-12-17: the clock agreement report of §2a is BUILT, and a night click opens it as the *Clocks* column of the *Fused & derived* tab. The other reports of §2 and the rest of §2c are not built. Triage of 2026-11-04 (Magpie): no other §2a producer has a link from `capture-host/monitor.html`) · **Created:** 2026-10-11 · **Owner ask:** 2026-10-11 ("any ideas what other reports to put in fused and derived? what else can be calculated?", then "Fusion reports: i like it, write it up") · **Surface:** the Nights view's *Fused & derived* tab (proposal relayed 2026-10-11)
 
 # Fusion reports — what the box's recordings can answer together
 
@@ -33,7 +33,7 @@ Rule 0, run on rig with the bge-m3 index on 2026-10-11:
 | **Apnea typing** | H10 or Verity motion (MotionDex effort) + AirSense events | Is each CPAP-scored event obstructive (effort continues) or central (no effort)? | Integrator fusion, `APNEA-TYPING-FUSION-2026-07-18` (DONE): MotionDex's per-epoch effort series ingested by the Integrator | A column of its own; today it is one card inside the Integrator, which does not open in the browser (its fold runs on rig, `CAPTURE-HOST-INTEGRATOR-FOLD-2026-07-24`) |
 | **CPAP ↔ SpO₂ coupling** | AirSense events + O2Ring desaturations | Do the ring's desaturations coincide with the CPAP's events more often than chance? | `tools/cpap-oxy-couple.mjs`: event↔event match with a circular time-shift null (±5–15 min), reported as lift; primitive `event-coupling.js` (`EVENT-COUPLING-2026-07-13`, REFERENCE) | A browser page or a box-side run per night; it is a Node CLI over a corpus today |
 | **Breathing-rate check** | H10 chest ACC + AirSense flow | Does the chest strap's breathing rate agree with the CPAP's flow? | `resp-acc-analysis.html` ("Chest-ACC respiratory rate vs CPAP flow"); ECG-derived respiration in ECGDex (`ECGDEX-EDR-RESP-ACCURACY-2026-07-31`, DONE, with a known 8–12/min band left open) | A per-night route: the page takes a night's files from the Nights click the way the trio and PAT pages do |
-| **Clock agreement** | any two or more devices' CLOCK sidecars | Did the devices' clocks agree all night, and where did one step? | `DexClock.hostAxis` (Clock Contract §7), `CROSS-DEVICE-DRIFT-AND-CLOSURE-2026-08-01` (DONE: drift is measured and bounded by the host axis); every night folder carries `Tepna_*_CLOCK.csv` | A report page. This report qualifies every other fused report on the same night, so it should be the first one built |
+| **Clock agreement** | any two or more devices' CLOCK sidecars | Did the devices' clocks agree all night, and where did one step? | `DexClock.hostAxis` (Clock Contract §7), `CROSS-DEVICE-DRIFT-AND-CLOSURE-2026-08-01` (DONE: drift is measured and bounded by the host axis); every night folder carries `Tepna_*_CLOCK.csv` | **Built 2026-12-17:** `clock-agreement-night.html`, which the *Clocks* column opens. It reads the packet arrival logs (each row pairs a device stamp with a host stamp) and the host clock logs. It reads a change of the offset between two devices, and not the offset itself, because each connection has its own link delay |
 
 ### 2b · Computable, not yet joined
 
@@ -48,7 +48,7 @@ Rule 0, run on rig with the bge-m3 index on 2026-10-11:
 
 The owner pointed at the GPS time server's own 7-day graphs (a CenterClick NTP250, its `/graphs-7` page): temperature, PLL frequency, memory, CPU, NTP packets, NTP jitter, GPS SNR, satellites. They asked for the same view on our side, for one night and for a week. The aim is to see whether time coupling moves with the things that disturb it.
 
-It **grows the clock-agreement report of §2a** into one report with a night view and a week view.
+It **grows the clock-agreement report of §2a** into one report with a night view and a week view. **2026-12-17:** the night view of the clocks is built (§2a). The disruptor overlays and the week view are not.
 
 **Already recorded per night** (measured on vigil, 2026-10-10 folder):
 
