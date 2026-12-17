@@ -247,6 +247,181 @@
      (external-review WP-A) — a population regression dressed as a personal age,
      and cuffless BP from HRV; neither survives its disclaimer. VO₂ retained at
      research depth. See DEX-METRIC-REMOVAL-AUDIT-BRIEF.md. */
+    /* ── METRICS-TABLE COLUMNS THAT HELD NO ENTRY ────────────────────────────────
+       The table badges every column, and 19 of them took the fallback disc. No grade here is new.
+       A quantity that `hrvdex-chartbadges.js` already graded on its chart card takes that tier.
+       `lfnu` and `rsaProxy` also match PulseDex. A count of days is `measured`, as `momentumN`. */
+    cvCalc: {
+      rendersAs: 'd_cv_calc',
+      label: 'CV%',
+      unit: '%',
+      goodDirection: 'up',
+      depth: 'research',
+      evidence: 'validated',
+      cite: 'SDNN / mean RR × 100 — the tier that the ch_cv card states'
+    },
+    rmssdSdnn: {
+      rendersAs: 'd_rmssd_sdnn',
+      label: 'rMSSD/SDNN',
+      unit: '',
+      goodDirection: 'up',
+      depth: 'research',
+      evidence: 'emerging',
+      cite: 'rMSSD to SDNN ratio — internal, no cited norm'
+    },
+    lfnu: {
+      rendersAs: 'd_lfnu',
+      label: 'LFnu',
+      unit: '%',
+      goodDirection: 'up',
+      depth: 'research',
+      evidence: 'validated',
+      cite: 'Normalised LF power (Task Force 1996) — graded as PulseDex lfnu and ECGDex lfnu'
+    },
+    svi: {
+      rendersAs: 'd_svi',
+      label: 'SVI',
+      unit: '',
+      goodDirection: 'up',
+      depth: 'research',
+      evidence: 'emerging',
+      cite: 'ln(LF) − ln(HF) — internal index, no cited norm'
+    },
+    stressAuc: {
+      rendersAs: 'd_stress_auc',
+      label: 'Stress AUC 7d',
+      unit: '',
+      goodDirection: 'down',
+      depth: 'research',
+      evidence: 'experimental',
+      cite: '7-day sum of the stress score — composite of a composite'
+    },
+    stressAucN: {
+      rendersAs: 'd_stress_auc_n',
+      label: 'Stress AUC n',
+      unit: 'days',
+      goodDirection: 'up',
+      depth: 'research',
+      evidence: 'measured',
+      cite: 'Days with a stress score inside the 7-day window — direct count'
+    },
+    rmssd7N: {
+      rendersAs: 'd_rmssd7_n',
+      label: 'rMSSD 7d n',
+      unit: 'days',
+      goodDirection: 'up',
+      depth: 'research',
+      evidence: 'measured',
+      cite: 'Days with an rMSSD inside the 7-day window — direct count'
+    },
+    rmssdCv7: {
+      rendersAs: 'd_rmssd_cv7',
+      label: 'rMSSD CV%',
+      unit: '%',
+      goodDirection: 'down',
+      depth: 'research',
+      evidence: 'emerging',
+      cite: '7-day coefficient of variation of rMSSD — internal window'
+    },
+    bapFull: {
+      rendersAs: 'd_bap',
+      label: 'BAP (full)',
+      unit: '',
+      goodDirection: 'down',
+      depth: 'research',
+      evidence: 'heuristic',
+      cite: 'Population regression on HR, age, blood pressure, weight and height — not a measurement'
+    },
+    hiStress: {
+      rendersAs: 'd_hile',
+      label: '⚑ Hi-Stress',
+      unit: '',
+      goodDirection: 'down',
+      depth: 'research',
+      evidence: 'experimental',
+      cite: 'Flag: stress above 60 with energy below 40 — cutoffs on composite scores'
+    },
+    stressFocus: {
+      rendersAs: 'd_sfd',
+      label: 'Stress-Focus Δ',
+      unit: '',
+      goodDirection: 'down',
+      depth: 'research',
+      evidence: 'experimental',
+      cite: 'Stress score minus focus score — difference of two composites'
+    },
+    rmssdCirc: {
+      rendersAs: 'd_rmssd_circ',
+      label: 'rMSSD Circ.Adj',
+      unit: 'ms',
+      goodDirection: 'up',
+      depth: 'research',
+      evidence: 'emerging',
+      cite: 'rMSSD divided by a time-of-day factor — internal adjustment'
+    },
+    nn50Est: {
+      rendersAs: 'd_nn50',
+      label: 'NN50 est.',
+      unit: 'count',
+      goodDirection: 'up',
+      depth: 'research',
+      evidence: 'emerging',
+      cite: 'pNN50 × the beats expected in 5 min — an estimate, not a count'
+    },
+    powerSlope: {
+      rendersAs: 'd_plaw',
+      label: 'Power Slope',
+      unit: '',
+      goodDirection: 'down',
+      depth: 'research',
+      evidence: 'emerging',
+      cite: 'Log-log slope over the spectral bands — a coarse fit'
+    },
+    vlfHf: {
+      rendersAs: 'd_vlf_hf',
+      label: 'VLF/HF',
+      unit: '',
+      goodDirection: 'down',
+      depth: 'research',
+      evidence: 'emerging',
+      cite: 'VLF to HF power ratio — internal, no cited norm'
+    },
+    specAsym: {
+      rendersAs: 'd_sai',
+      label: 'Spec.Asym',
+      unit: '',
+      goodDirection: 'down',
+      depth: 'research',
+      evidence: 'emerging',
+      cite: '(LF − HF) / (LF + HF) — internal index'
+    },
+    rsaProxy: {
+      rendersAs: 'd_rsa',
+      label: 'RSA Proxy',
+      unit: '',
+      goodDirection: 'up',
+      depth: 'research',
+      evidence: 'emerging',
+      cite: 'HF / mean RR² — graded as PulseDex rsaProxy'
+    },
+    rmssdDeltaPct: {
+      rendersAs: 'd_rmssd_delta_pct',
+      label: 'rMSSD Δ% ¹',
+      unit: '%',
+      goodDirection: 'up',
+      depth: 'research',
+      evidence: 'emerging',
+      cite: 'Change of rMSSD from the previous day — single-day difference'
+    },
+    recovDebtN: {
+      rendersAs: 'd_recovery_debt_n',
+      label: 'Recov Debt n',
+      unit: 'days',
+      goodDirection: 'up',
+      depth: 'research',
+      evidence: 'measured',
+      cite: 'Days with a recovery index inside the 14-day window — direct count'
+    },
     vo2: { label: 'VO2max Est', unit: 'ml/kg/min', goodDirection: 'up', depth: 'research', evidence: 'heuristic', cite: 'HRV-adjusted VO₂max estimate — population proxy, not CPET' },
     vo2roll: {
       /* RENDERED AS `d_vo2_roll7` — the `d_` convention does not derive this key from the id.

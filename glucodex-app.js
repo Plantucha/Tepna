@@ -706,7 +706,7 @@ import './glucodex-profile.js';
       return a > 0.4 ? 'bad' : a > 0.2 ? 'warn' : 'ok';
     };
     const cell = (lbl, v, sub, invert) =>
-      `<div class="q-stat">${typeof evBadge === 'function' ? evBadge(lbl) : ''}<div class="q-val ${sev(v, invert)}">${v == null ? '—' : (v > 0 ? '+' : '') + v}</div><div class="q-lbl">${lbl}</div><div class="q-sub">${v == null ? 'insufficient variance' : strength(v) + (v > 0 ? ' positive' : ' negative') + ' · ' + sub}</div></div>`;
+      `<div class="q-stat">${typeof evBadge === 'function' ? evBadge('dietCorr') : ''}<div class="q-val ${sev(v, invert)}">${v == null ? '—' : (v > 0 ? '+' : '') + v}</div><div class="q-lbl">${lbl}</div><div class="q-sub">${v == null ? 'insufficient variance' : strength(v) + (v > 0 ? ' positive' : ' negative') + ' · ' + sub}</div></div>`;
     // scatter: carbs (x) vs daily mean (y)
     const pts = n.matched.filter((m) => m[n.carbsKey] != null && m.mean != null).map((m) => ({ x: m[n.carbsKey], y: m.mean }));
     const scatter =

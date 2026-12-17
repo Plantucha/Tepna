@@ -227,6 +227,14 @@
     glyVar: { label: 'Glycemic variability', unit: '', goodDirection: 'down', depth: 'research', evidence: 'experimental', cite: 'CV + MAGE + dawn composite — fusion input' },
     hypoQtc: { label: 'Hypo⟷QTc risk', unit: '', goodDirection: 'down', depth: 'research', evidence: 'experimental', cite: 'Nocturnal hypo + prolonged QTc — dead-in-bed pattern composite' },
     gmiVsLab: { label: 'GMI vs Lab', unit: '%', goodDirection: 'down', depth: 'advanced', evidence: 'experimental', cite: 'GMI − lab A1c delta — they measure differently' },
+    dietCorr: {
+      label: 'Diet vs glucose r',
+      unit: 'r',
+      goodDirection: 'down',
+      depth: 'research',
+      evidence: 'experimental',
+      cite: 'Pearson r of a daily food-log total against a daily glucose figure — small-n association, not a cause'
+    },
     sensorBias: { label: 'Sensor bias vs lab A1c', unit: 'mg/dL', goodDirection: 'down', depth: 'research', evidence: 'experimental', cite: 'Sensor mean vs lab-implied eAG — calibration check' }
 
     /* ── HEURISTIC — population projection ─────────────────────────────────── */
@@ -269,6 +277,10 @@
     'afternoon cv': 'cv',
     'evening cv': 'cv',
     'time in range': 'tir',
+    /* The readiness card names the same two shares in short form. Without these it drew the fallback
+       `experimental` disc over two `validated` consensus metrics. */
+    'in range': 'tir',
+    'below range': 'timeBelow',
     'tir 70–180': 'tir',
     'tir 70-180': 'tir',
     tir: 'tir',
@@ -323,7 +335,8 @@
     'hypo⟷qtc risk': 'hypoQtc',
     'gmi vs lab': 'gmiVsLab',
     'gmi vs lab a1c': 'gmiVsLab',
-    'sensor bias vs lab a1c': 'sensorBias'
+    'sensor bias vs lab a1c': 'sensorBias',
+    'sensor bias': 'sensorBias'
   };
 
   function _norm(s) {
