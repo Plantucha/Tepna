@@ -49,7 +49,7 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import vm from 'node:vm';
 import { loadRealm, isRealmArtefact } from './mutation-crawl.mjs';
 import { isCliEntry } from './argv-guard.mjs';
-import { EXIT_BUSY, EXIT_NO_SERVER, gpuState, unload, waitForGpu } from './gpu-gate.mjs';
+import { EXIT_BUSY, EXIT_NO_SERVER, gpuState, parseWaitMin, unload, waitForGpu } from './gpu-gate.mjs';
 import { boundedFetch } from './net-bound.mjs';
 
 /* A canary that EXAMINED NOTHING is not a canary that failed, and the driver has to tell them apart.
@@ -1356,7 +1356,12 @@ async function main() {
   let poolKills = 0;
   /* Two asks in a row with no answer end the run; one slow ask does not. */
   const ASK_FAIL_MAX = 2;
-  const GPU_WAIT_MIN = Number(opt('--gpu-wait-min', '45'));
+  /* Refused HERE: the `catch` around the gate below reads every throw as an unreachable server. */
+  const GPU_WAIT_MIN = parseWaitMin(opt('--gpu-wait-min', '45'));
+  if (GPU_WAIT_MIN === null) {
+    console.error(`mutation-ai-probe: --gpu-wait-min takes a number of minutes, got ${JSON.stringify(opt('--gpu-wait-min', '45'))}`);
+    process.exit(2);
+  }
   let gpuBusy = null;
   let askFails = 0;
   let serverDown = null;

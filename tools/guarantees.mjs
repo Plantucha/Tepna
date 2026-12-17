@@ -36,6 +36,10 @@
  *   node tools/guarantees.mjs --file clock.js --survivors s.json
  *        # cross-reference an NDJSON/JSON emitted by `mutate.mjs --json`; reports which surviving
  *        # mutants fall inside a guarantee's comment block, i.e. the UNGATED PROMISES.
+ *   node tools/guarantees.mjs --selftest
+ *
+ * EXIT 0 the census covers every file asked for · 2 a file is not there, or `--survivors` holds no
+ * record for it. Such a file prints "NO mutation data", never "0 with a SURVIVING mutant".
  *
  * SCOPE: comments only, and only real ones — the mask comes from `js-lex.mjs`, the ONE regex-aware lexer, so
  * a `/…/` containing quotes cannot desynchronise it and a keyword inside a string literal is not a
@@ -44,6 +48,7 @@
 import { readFileSync, existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
+import { isCliEntry, refuseUnknownArgvOrExit } from './argv-guard.mjs';
 import { codeMask } from './js-lex.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -107,11 +112,18 @@ function commentRuns(src) {
 function guaranteesIn(file) {
   const p = join(ROOT, file);
   if (!existsSync(p)) return null;
-  const src = readFileSync(p, 'utf8');
+  return censusOf(file, readFileSync(p, 'utf8'));
+}
+
+/* PURE. `comments` is the population the sites were found in, so a file whose prose the vocabulary
+   misses reads differently from a file with few comments. */
+function censusOf(file, src) {
   const out = [];
+  let comments = 0;
   for (const run of commentRuns(src)) {
     // Strings are masked too; only keep runs that actually look like comments.
     if (!/^\s*(\/\/|\/\*|\*)/.test(run.text)) continue;
+    comments++;
     const flat = run.text
       .replace(/^[\s*/]+|[\s*/]+$/g, '')
       .replace(/\s+/g, ' ')
@@ -120,7 +132,48 @@ function guaranteesIn(file) {
     const sentence = (flat.split(/(?<=[.!?])\s+/).find((s) => GUARANTEE_RE.test(s)) || flat).slice(0, 160);
     out.push({ file, from: run.from, to: run.to, sentence });
   }
-  return out;
+  return { comments, sites: out };
+}
+
+/* PURE. One report row. `survivors` is null when no mutation data was asked for. A map with no entry
+   for the file is a different fact from an entry with an empty list: the first was never mutated, so
+   its count is null and `mutationData` says why. */
+function rowFor(file, census, survivors) {
+  if (census === null) return { file, missing: true, comments: null, guarantees: null, ungated: null, mutationData: null, sites: [] };
+  const surv = survivors ? (survivors.get(file) ?? null) : null;
+  const sites = census.sites.map((site) => {
+    const hits = surv ? surv.filter((s) => s.line >= site.from && s.line <= site.to + NEAR) : null;
+    return { ...site, ungated: hits ? hits.length : null, mutants: hits ? hits.map((h) => `${h.line} ${h.op ?? '(operator not recorded)'}`) : null };
+  });
+  return {
+    file,
+    missing: false,
+    comments: census.comments,
+    guarantees: sites.length,
+    ungated: surv ? sites.filter((s) => s.ungated > 0).length : null,
+    mutationData: survivors ? surv !== null : null,
+    sites
+  };
+}
+
+/* PURE. The closing line and the exit code, over every file ASKED FOR. */
+function summaryOf(report) {
+  const read = report.filter((r) => !r.missing);
+  const noData = read.filter((r) => r.mutationData === false);
+  const judged = read.filter((r) => r.mutationData);
+  const sum = (a, k) => a.reduce((t, r) => t + r[k], 0);
+  const asked = read.some((r) => r.mutationData !== null);
+  const line =
+    `${read.length} of ${report.length} file(s), ${sum(read, 'guarantees')} guarantee site(s) in ${sum(read, 'comments')} comment run(s)` +
+    (asked ? `, ${judged.length ? sum(judged, 'ungated') : 'no count'} carrying a surviving mutant over ${judged.length} file(s) with mutation data` : '') +
+    (noData.length ? ` · NO mutation data: ${noData.map((r) => r.file).join(', ')}` : '') +
+    (read.length < report.length
+      ? ` · not found: ${report
+          .filter((r) => r.missing)
+          .map((r) => r.file)
+          .join(', ')}`
+      : '');
+  return { line, code: noData.length || read.length < report.length ? 2 : 0 };
 }
 
 /* Survivors from `mutate.mjs --json` (NDJSON, one object per file). A survivor is attributed to a
@@ -134,8 +187,8 @@ function loadSurvivors(path) {
      This read NDJSON only: split on newlines, `JSON.parse` each, `catch { continue }`. Handed a
      pretty-printed `.sweep.json` — which is what `tools/mutation-crawl.mjs` writes to
      `.mutation-crawl/<file>.sweep.json`, i.e. the survivor data this repo actually has on disk —
-     EVERY line throws, every throw is swallowed, and the map comes back EMPTY. The caller then does
-     `survivors.get(f) || []`, finds no hits, and prints "0 with a SURVIVING mutant".
+     EVERY line throws, every throw is swallowed, and the map comes back EMPTY. The caller then did
+     `survivors.get(f) || []`, found no hits, and printed "0 with a SURVIVING mutant".
      A total parse failure, rendered as a clean all-clear, by the tool whose entire job is finding
      promises that nothing checks. Measured on cpapdex-dsp.js: reported 0, actual 3 — three guards
      whose trailing comments say "never fabricate", "never a raw", "never guessed into a night",
@@ -180,52 +233,74 @@ function loadSurvivors(path) {
   return byFile;
 }
 
-const files = optAll('--file').concat(has('--spine') ? SPINE : []);
-if (!files.length) {
-  console.error('nothing to census — pass --file <path> or --spine');
-  process.exit(2);
+function selftest() {
+  let bad = 0;
+  let n = 0;
+  const ck = (name, got, want) => {
+    n++;
+    const ok = JSON.stringify(got) === JSON.stringify(want);
+    if (!ok) bad++;
+    console.log(`${ok ? '✓' : '✗'} ${name}${ok ? '' : `: got ${JSON.stringify(got)}, want ${JSON.stringify(want)}`}`);
+  };
+  const src = ['// This never guesses.', 'const a = 1;', '// Adds two numbers.', "const b = 'it must not count';", ''].join('\n');
+  const c = censusOf('a.js', src);
+  ck('one promise in two comments; a string is neither', [c.sites.length, c.comments], [1, 2]);
+  const plain = rowFor('a.js', c, null);
+  ck('CONTROL: with no mutation data asked for, nothing is claimed', [plain.ungated, plain.mutationData, summaryOf([plain]).code], [null, null, 0]);
+  const clean = rowFor('a.js', c, new Map([['a.js', []]]));
+  ck('a mutated file with no survivor is a measured 0', [clean.ungated, clean.mutationData, summaryOf([clean]).code], [0, true, 0]);
+  const other = rowFor('a.js', c, new Map([['b.js', [{ line: 2, op: 'x' }]]]));
+  ck('a file the mutation run never covered has no count', [other.ungated, other.mutationData], [null, false]);
+  ck('and its sites carry none', [other.sites[0].ungated, other.sites[0].mutants], [null, null]);
+  ck('and the run exits 2 and names it', [summaryOf([other]).code, summaryOf([other]).line.includes('NO mutation data: a.js')], [2, true]);
+  ck('a run with no mutation data at all prints no count', summaryOf([other]).line.includes(', no count carrying a surviving mutant over 0 file(s)'), true);
+  const hit = rowFor('a.js', c, new Map([['a.js', [{ line: 2, op: 'num' }, { line: 2 }, { line: 900, op: 'far' }]]]));
+  ck('a survivor below the promise counts, a far one does not', [hit.ungated, hit.sites[0].ungated], [1, 2]);
+  ck('a survivor with no operator says so', hit.sites[0].mutants, ['2 num', '2 (operator not recorded)']);
+  const gone = rowFor('gone.js', null, null);
+  ck('a missing file stays in the report with null counts', [gone.missing, gone.guarantees, gone.comments], [true, null, null]);
+  ck('and the summary counts it against the files asked for', [summaryOf([plain, gone]).code, summaryOf([plain, gone]).line.startsWith('1 of 2 file(s), 1 guarantee site(s) in 2 ')], [2, true]);
+  ck('and names it', summaryOf([plain, gone]).line.endsWith('not found: gone.js'), true);
+  console.log(bad ? `guarantees selftest: ${bad} FAILED` : `all ${n} selftests passed`);
+  return bad ? 1 : 0;
 }
-const survPath = opt('--survivors', null);
-if (survPath && !existsSync(survPath)) {
-  console.error('survivors file not found: ' + survPath);
-  process.exit(2);
-}
-const survivors = survPath ? loadSurvivors(survPath) : null;
 
-const report = [];
-const absent = [];
-for (const f of files) {
-  const g = guaranteesIn(f);
-  if (g == null) {
-    console.error('  ⚠ not found: ' + f);
-    absent.push(f);
-    continue;
+function main() {
+  const files = optAll('--file').concat(has('--spine') ? SPINE : []);
+  if (!files.length) {
+    console.error('nothing to census — pass --file <path> or --spine');
+    return 2;
   }
-  const surv = survivors ? survivors.get(f) || [] : null;
-  const rows = g.map((site) => {
-    const hits = surv ? surv.filter((s) => s.line >= site.from && s.line <= site.to + NEAR) : null;
-    return { ...site, ungated: hits ? hits.length : null, mutants: hits ? hits.map((h) => h.line + ' ' + h.op) : null };
-  });
-  report.push({ file: f, guarantees: g.length, ungated: surv ? rows.filter((r) => r.ungated > 0).length : null, sites: rows });
-}
-
-if (AS_JSON) {
-  console.log(JSON.stringify(report, null, 2));
-} else {
-  let total = 0,
-    totalUngated = 0;
+  const survPath = opt('--survivors', null);
+  if (survPath && !existsSync(survPath)) {
+    console.error('survivors file not found: ' + survPath);
+    return 2;
+  }
+  const survivors = survPath ? loadSurvivors(survPath) : null;
+  const report = files.map((f) => rowFor(f, guaranteesIn(f), survivors));
+  for (const r of report) if (r.missing) console.error('  ⚠ not found: ' + r.file);
+  const { line, code } = summaryOf(report);
+  if (AS_JSON) {
+    console.log(JSON.stringify(report, null, 2));
+    return code;
+  }
   for (const r of report) {
-    total += r.guarantees;
-    if (r.ungated != null) totalUngated += r.ungated;
-    console.log('\n' + r.file + '  —  ' + r.guarantees + ' guarantee site(s)' + (r.ungated != null ? ', ' + r.ungated + ' with a SURVIVING mutant' : ''));
+    if (r.missing) continue;
+    const mut = r.mutationData === null ? '' : r.mutationData ? `, ${r.ungated} with a SURVIVING mutant` : ', NO mutation data for this file';
+    console.log(`\n${r.file}  —  ${r.guarantees} guarantee site(s) in ${r.comments} comment run(s)${mut}`);
     for (const s of r.sites) {
       if (survivors && !s.ungated) continue; // with survivor data, show only the ungated ones
       console.log('  L' + s.from + '-' + s.to + (s.ungated ? '  ⚠ ' + s.ungated + ' survivor(s): ' + s.mutants.join(' · ') : ''));
       console.log('      ' + s.sentence);
     }
   }
-  console.log('\n── ' + report.length + ' file(s), ' + total + ' guarantee site(s)' + (survivors ? ', ' + totalUngated + ' carrying a surviving mutant' : '') + ' ──');
+  console.log(`\n── ${line} ──`);
   if (survivors) console.log('   A survivor under a documented promise is a promise nothing checks.');
+  return code;
 }
-/* A file that was asked for and is not there leaves the census short. */
-if (absent.length) process.exit(2);
+
+if (isCliEntry(import.meta.url)) {
+  refuseUnknownArgvOrExit(argv, { valued: ['--file', '--survivors'], boolean: ['--spine', '--json', '--selftest'] }, { tool: 'guarantees' });
+  /* The code is SET, not passed to `process.exit`, which can cut a long `--json` report on a pipe. */
+  process.exitCode = has('--selftest') ? selftest() : main();
+}
