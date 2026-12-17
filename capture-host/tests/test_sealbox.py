@@ -261,6 +261,13 @@ def test_extra_info_reads_each_fact_from_where_it_lives_and_nulls_the_rest():
     )
 
 
+def test_the_outbox_is_the_configured_one_or_the_default_under_the_root():
+    assert sealbox.outbox_from_cfg({}, "/r") == os.path.join("/r", "outbox")
+    assert sealbox.outbox_from_cfg({"seal": None}, "/r") == os.path.join("/r", "outbox")
+    assert sealbox.outbox_from_cfg({"seal": {"outbox": ""}}, "/r") == os.path.join("/r", "outbox")
+    assert sealbox.outbox_from_cfg({"seal": {"outbox": "/elsewhere"}}, "/r") == "/elsewhere"
+
+
 def test_box_id_defaults_to_the_hostname(monkeypatch):
     monkeypatch.setattr(sealbox.socket, "gethostname", lambda: "vigil")
     assert sealbox.box_id_of({}) == "vigil" and sealbox.box_id_of({"seal": {"box_id": "S8AW2100"}}) == "S8AW2100"

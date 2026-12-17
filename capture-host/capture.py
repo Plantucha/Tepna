@@ -10930,6 +10930,12 @@ async def storage_poller(cfg: dict, root: str, notifier: "alerts.Notifier | None
             # OFF THE LOOP (§L3): a walk over the stitched tree, on the loop that stamps BLE frames.
             _derived = await asyncio.to_thread(diskguard.tree_bytes, stitch_31d.stitch_dir_from_cfg(cfg, root))
             rep["derived_gb"] = diskguard.as_gb(_derived)
+            # THE SEALS SHARE THE VOLUME TOO, AND THEY OUTLIVE THEIR NIGHTS. Retention prunes `captures`
+            # and nothing prunes the outbox, so a sealed night leaves its seal behind for good. On
+            # 2026-12-16 that was 22 GB over 63 seals, 5 of them for nights already pruned, and no
+            # surface named it. Reported, never pruned: the patient's sealed copy is the owner's to delete.
+            _outbox = sealbox.outbox_from_cfg(cfg, root)
+            rep["seals_gb"] = diskguard.as_gb(await asyncio.to_thread(diskguard.tree_bytes, _outbox))
             rep["retention_held_reason"] = (
                 (
                     f"{len(held)} night(s) past the {keep_nights}-night policy are unmirrored "
@@ -10971,6 +10977,15 @@ async def storage_poller(cfg: dict, root: str, notifier: "alerts.Notifier | None
                     extra += (
                         f" {rep['derived_gb']} GB sits in the derived stitch tree ({_stitched_at}),"
                         " which the next stitch rewrites; no retention window prunes it."
+                    )
+                # The same three cases for the seals, with one difference: a box that seals nothing has
+                # no outbox, and that is no unread share. Only a box that seals owes the "did not read".
+                if rep["seals_gb"] is None:
+                    if (cfg.get("seal") or {}).get("enabled"):
+                        extra += f" The seal outbox ({_outbox}) did not read, so its share of the volume is unknown."
+                elif rep["seals_gb"] > 0:
+                    extra += (
+                        f" {rep['seals_gb']} GB sits in the seal outbox ({_outbox}); no retention window prunes it."
                     )
                 # THE JOURNAL LINE IS OUTSIDE THE NOTIFIER BRANCH (CAPTURE-HOST-DEEP-AUDIT §C2). There
                 # was NO log call for the low-free-space condition anywhere in this file, so on a box
@@ -12498,7 +12513,7 @@ async def seal_poller(cfg: dict, root: str):
         log.info("seal: OFF — seal.enabled is false")
         return
     key_dir = scfg.get("key_dir") or os.path.join(root, "keys")
-    outbox = scfg.get("outbox") or os.path.join(root, "outbox")
+    outbox = sealbox.outbox_from_cfg(cfg, root)
     box_id = sealbox.box_id_of(cfg)
     try:
         signing_key, made_key = await asyncio.to_thread(sealbox.load_or_create_signing_key, key_dir)
