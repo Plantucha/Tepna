@@ -155912,9 +155912,9 @@
       T.ok('…reporting how many it dropped, so the omission is visible', sens[1].dropped === 1, JSON.stringify(sens[1]));
       /* §∅ — a cap row whose fit refused used to publish slope 0 and r 0: "no proportional bias" and
          "no agreement", from data that could answer neither. */
-      var flat = R.agreementSensitivity([10, 11, 12], [12, 11, 10], [Infinity]);
-      T.eq('one magnitude identifies no slope, so it is null', flat[0].slope, null);
-      T.approx('…while r, which those pairs do identify, stands', flat[0].r, -1, 1e-9);
+      var oneMag = R.agreementSensitivity([10, 11, 12], [12, 11, 10], [Infinity]);
+      T.eq('one magnitude identifies no slope, so it is null', oneMag[0].slope, null);
+      T.approx('…while r, which those pairs do identify, stands', oneMag[0].r, -1, 1e-9);
       var two = R.agreementSensitivity([10, 12, 30], [10, 11, 40], [Infinity, 25]);
       T.ok('ANTI-VACUITY · three pairs do fit a slope', typeof two[0].slope === 'number' && two[0].slope !== 0, JSON.stringify(two[0]));
       T.eq('two pairs are too few for the slope, so it is null', two[1].slope, null);
