@@ -650,7 +650,9 @@ def test_the_README_does_not_tell_authors_that_after_is_not_matched_on():
     """`tools/mutate-equivalence.json`'s `_README` instructed authors that `after` is "for a reader, not for
     matching". It is part of the key, so an author who believed it would rewrite `after` and orphan the
     entry. The README must say the key has four fields — in BOTH ledgers that carry it (the JS lane's
-    `tools/` one, which `mutate.mjs` reads, and this lane's)."""
+    `tools/` one, which `mutate.mjs` reads, and this lane's). With no JS lane the loop read one ledger
+    and passed, so it skips with a reason the way its siblings do (Shrike 952 S1)."""
+    _require_js_ledger()
     for path, led in _both_ledgers():
         text = " ".join(led["_README"])
         assert "not for matching" not in text, f"{path}: the README still says `after` is not matched on"
