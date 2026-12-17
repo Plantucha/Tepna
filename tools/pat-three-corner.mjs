@@ -67,6 +67,7 @@ import { fileURLToPath } from 'node:url';
 import { rPeakTimesOnAxis } from './pat-matchrate-strict.mjs';
 import { NIGHT_RE, coverageIdentity, notANight, populationVerdict, ruleLine, snapshotNights } from './corpus-scope-core.mjs';
 import { printVerdict, undeclaredVerdict } from './verdict-undeclared.mjs';
+import { artifactShare } from './pat-window-gates.mjs';
 import { readRunsSidecar, validityLine } from './trio-fold-validity.mjs';
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -170,18 +171,11 @@ const iqr = (a) => {
   return s[Math.floor(s.length * 0.75)] - s[Math.floor(s.length * 0.25)];
 };
 
-function artifactFrac(times) {
-  const rr = [];
-  for (let i = 1; i < times.length; i++) rr.push(times[i] - times[i - 1]);
-  if (rr.length < 10) return 1;
-  if (artifactClean) {
-    const c = artifactClean(rr);
-    return 1 - (c && c.clean ? c.clean.length : 0) / rr.length;
-  }
-  let bad = 0;
-  for (const v of rr) if (v < 300 || v > 2000) bad++;
-  return bad / rr.length;
-}
+/* The shared share, null where a train cannot be judged: the private copy read 0 on every window. */
+const cleanEnough = (w) => {
+  const share = artifactShare(w, artifactClean);
+  return share != null && share <= MAX_ARTIFACT;
+};
 function spanOf(file) {
   const sz = fs.statSync(file).size,
     fd = fs.openSync(file, 'r');
@@ -382,7 +376,7 @@ for (const n of nights) {
     const aw = A.filter((t) => t >= s && t < s + wm),
       bw = B.filter((t) => t >= s && t < s + wm),
       cw = C.filter((t) => t >= s && t < s + wm);
-    const okStream = (w) => w.length >= MIN_BEATS && w.length / WIN_MIN >= RATE_LO && w.length / WIN_MIN <= RATE_HI && artifactFrac(w) <= MAX_ARTIFACT;
+    const okStream = (w) => w.length >= MIN_BEATS && w.length / WIN_MIN >= RATE_LO && w.length / WIN_MIN <= RATE_HI && cleanEnough(w);
     if (!okStream(aw) || !okStream(bw) || !okStream(cw)) continue;
     const lAB = lagsOf(aw, bw, BAND.AB),
       lAC = lagsOf(aw, cw, BAND.AC),
