@@ -1394,6 +1394,17 @@
   }
 
   /* ══ SIMPLE OLS — odi-bias-analysis.js / hrv-confound-analysis.js ══════════════ */
+  /* One value throughout? Asked of the VALUES, never of a sum of squares: the mean of equal numbers
+     can round one ulp off them, and a 1e-31 spread passes a truthiness test. */
+  function allSame(v) {
+    for (var i = 1; i < v.length; i++) if (v[i] !== v[0]) return false;
+    return true;
+  }
+  /* A figure for a caption. An absent one prints the dash (§∅): `null.toFixed` throws, and
+     `(100 * null).toFixed(0)` prints a confident "0". */
+  function showFixed(v, digits, suffix) {
+    return v == null || !isFinite(v) ? '—' : v.toFixed(digits) + (suffix || '');
+  }
   // Slope/intercept/r² of y on x. The two pages' copies are algebraically identical;
   // this is the single canonical form.
   function ols(xs, ys) {
@@ -1411,9 +1422,10 @@
       sxy += dx * dy;
       syy += dy * dy;
     }
-    if (!sxx) return null;
+    if (!sxx || allSame(xs)) return null;
     var slope = sxy / sxx;
-    return { slope: slope, intercept: my - slope * mx, r2: syy ? (sxy * sxy) / (sxx * syy) : 0, n: n };
+    // §∅ — a response that never varies leaves nothing to explain: r² is undefined, not 0.
+    return { slope: slope, intercept: my - slope * mx, r2: syy && !allSame(ys) ? (sxy * sxy) / (sxx * syy) : null, n: n };
   }
 
   /* ══ MULTIPLE OLS WITH INFERENCE — hrv-confound-analysis.js ════════════════════ */
@@ -1514,8 +1526,8 @@
       pv.push(normP(beta[a] / s2));
       ci.push([beta[a] - 1.96 * s2, beta[a] + 1.96 * s2]);
     }
-    var r2 = ssTot ? 1 - sseR / ssTot : 0;
-    return { beta: beta, se: se, t: t, p: pv, ci: ci, r2: r2, adjR2: 1 - ((1 - r2) * (n - 1)) / df, n: n, df: df, sigma: Math.sqrt(sigma2) };
+    var r2 = ssTot && !allSame(y) ? 1 - sseR / ssTot : null; // §∅ — a constant response has no r²
+    return { beta: beta, se: se, t: t, p: pv, ci: ci, r2: r2, adjR2: r2 == null ? null : 1 - ((1 - r2) * (n - 1)) / df, n: n, df: df, sigma: Math.sqrt(sigma2) };
   }
   // ROC from scores where HIGHER score = more suspicious; label = positive class bool.
   function roc(scores, labels) {
@@ -1648,6 +1660,7 @@
     partialCorr: partialCorr,
     // regression
     ols: ols,
+    showFixed: showFixed,
     olsFit: olsFit,
     invMat: invMat,
     roc: roc,

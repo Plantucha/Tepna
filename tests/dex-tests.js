@@ -156055,6 +156055,43 @@
      Every number below was MEASURED against the shipped module first and matches the figures the brief
      published independently (1.2 % rate error · −36.6 dB at 0.8 Hz), which is why they are pinned as
      known answers rather than as tolerances someone guessed. */
+    group('∅ analysis pages — an R² or a recall that nothing measured is not 0', 'analysis-stats · qrs-yield-analysis · §∅ · known-answer', function (T) {
+      var got = dexAnalysisStats(env),
+        S = got && got.S;
+      T.ok('AnalysisStats is available in this lane', !!(S && S.ols && S.olsFit && S.showFixed), got && got.reason);
+      if (!(S && S.ols && S.olsFit && S.showFixed)) return;
+      T.approx('ANTI-VACUITY · a varying response has an r²', S.ols([1, 2, 1], [3, 4, 1]).r2, 4 / 7, 1e-12);
+      T.eq('CONTROL · a response that x does not explain has a measured r² of 0', S.ols([1, 2, 3], [1, 5, 1]).r2, 0);
+      var flat = S.ols([1, 2, 3], [4, 4, 4]);
+      T.eq('a constant response keeps its measured slope of 0', flat.slope, 0);
+      T.eq('…and has no r²', flat.r2, null);
+      /* 0.1 + 0.1 + 0.1 rounds the mean one ulp off 0.1, so a sum-of-squares test alone passes. */
+      T.eq('a constant response whose mean rounds has no r² either', S.ols([1, 2, 4], [0.1, 0.1, 0.1]).r2, null);
+      T.eq('…and a constant x whose mean rounds fits no line', S.ols([0.1, 0.1, 0.1], [1, 2, 4]), null);
+      var X = [1, 2, 4, 5, 7].map(function (v) {
+        return [1, v];
+      });
+      // Ten rows, because five tenths average to exactly 0.1 and would not reach the rounding case.
+      var tenths = X.concat(X).map(function () {
+        return 0.1;
+      });
+      var mf = S.olsFit(tenths, X.concat(X));
+      T.eq('the multiple fit has no r² for a constant response', mf && mf.r2, null);
+      T.eq('…and no adjusted r²', mf && mf.adjR2, null);
+      var mv = S.olsFit([1, 3, 2, 6, 5], X);
+      T.ok('CONTROL · a varying response has both', mv && mv.r2 > 0 && mv.r2 < 1 && mv.adjR2 < mv.r2, mv && mv.r2 + ' / ' + mv.adjR2);
+      T.eq('the caption prints the dash for an absent figure', S.showFixed(null, 3), '—');
+      T.eq('CONTROL · and 0.000 for a measured zero', S.showFixed(0, 3), '0.000');
+
+      var src = (env.sources && env.sources['qrs-yield-analysis.js']) || '';
+      var lab = _appSites(src, /function recallLabel\(v\) \{\s*return ([^;]+);/, 'v');
+      T.ok('the bar label is extractable from the page', lab.length === 1, lab.length + ' occurrence(s), source length ' + src.length);
+      if (!lab.length) return;
+      T.eq('an arm with no true beat prints no percentage', lab[0](null), 'no beats');
+      T.eq('CONTROL · a measured recall of 0 prints 0%', lab[0](0), '0%');
+      T.eq('CONTROL · a measured recall prints its percentage', lab[0](0.974), '97%');
+    });
+
     group('∅ resp-acc — a fit, a bias or a calibration the data cannot give is refused', 'resp-acc-analysis · §∅ · known-answer', function (T) {
       var R = env.RespAccAnalysis;
       if (!(R && typeof R.fitDrift === 'function' && typeof R.looBias === 'function' && typeof R.readEDF === 'function')) {
