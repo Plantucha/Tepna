@@ -45,6 +45,7 @@ import { isCliEntry, refuseUnknownArgvOrExit } from './argv-guard.mjs';
 import { populationVerdict, producedByOf, snapshotNights } from './corpus-scope-core.mjs';
 import { corpusPath } from './regen-goldens-core.mjs';
 import { exitFor } from './verdict-exit.mjs';
+import { writeRootOrDie } from './write-root.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(HERE, '..');
@@ -1628,6 +1629,8 @@ function recoverMain(argv, commit) {
   const v = recoverVerdict(rows, { commit });
   const written = [];
   if (argv.includes('--write')) {
+    /* The write reading (WRITE-ROOT-ADOPTION-2026-11-03 §3): the records are tracked files. */
+    writeRootOrDie(import.meta.url);
     for (const r of rows) {
       if (!r.block) continue;
       const file = join(ROOT, RECORD_DIR, r.name);
@@ -1734,6 +1737,7 @@ function eraMain(argv, commit) {
     return 0;
   }
   if (argv.includes('--write')) {
+    writeRootOrDie(import.meta.url);
     writeFileSync(target, eraText(verdict));
     console.log(`✓ wrote ${ERA_ARTIFACT} — ${verdict.status} — ${census.exports.unrecorded} of ${census.exports.total} export(s) with no recorded era`);
     return 0;
