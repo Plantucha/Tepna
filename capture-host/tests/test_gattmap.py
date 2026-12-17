@@ -891,3 +891,28 @@ def test_expected_CONTROL_a_unit_that_publishes_NO_hash_still_matches_None():
     assert gattmap.record(ADDR, None, {"abcd": 1}, source="t") == "new"
     assert "hash_unread" not in gattmap.snapshot()[gattmap._norm(ADDR)]
     assert gattmap.expected(ADDR, None) == {"abcd": 1}
+
+
+def test_expected_an_UNREAD_flag_survives_a_reload(tmp_path):
+    """S2 across a deploy: the store keeps `hash_unread`, so the reloaded record still refuses `None`.
+    A record with no flag on disk reloads with no flag and still matches `None`."""
+    p = str(tmp_path / "gattmap.json")
+    gattmap.configure(p)
+    assert gattmap.record(ADDR, None, {"abcd": 1}, source="t", hash_unread=True) == "new"
+    assert gattmap.record("11:22:33:44:55:66", None, {"ef01": 2}, source="t") == "new"
+    gattmap.configure(p)
+    assert gattmap.expected(ADDR, None) is None
+    assert gattmap._MAPS[gattmap._norm(ADDR)]["hash_unread"] is True
+    assert gattmap.expected("11:22:33:44:55:66", None) == {"ef01": 2}
+    assert "hash_unread" not in gattmap._MAPS[gattmap._norm("11:22:33:44:55:66")]
+
+
+def test_expected_and_snapshot_a_stored_table_that_is_NOT_a_non_empty_dict_is_no_table():
+    """The loader refuses these on disk; a record in memory can still hold one. An empty dict and a
+    list of pairs under a MATCHING hash are no table: `expected` answers None, and the snapshot counts
+    0, not the list's length."""
+    gattmap._MAPS[gattmap._norm(ADDR)] = {"db_hash": "4b", "chars": {}, "source": "t"}
+    assert gattmap.expected(ADDR, "4b") is None
+    gattmap._MAPS[gattmap._norm(ADDR)] = {"db_hash": "4b", "chars": [["abcd", 1]], "source": "t"}
+    assert gattmap.expected(ADDR, "4b") is None
+    assert gattmap.snapshot()[gattmap._norm(ADDR)]["chars"] == 0

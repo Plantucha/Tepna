@@ -128,6 +128,10 @@ def configure(path: str | None) -> None:
                     stamp = rec.get("recorded_at")
                     if isinstance(stamp, int) and not isinstance(stamp, bool):
                         loaded_rec["recorded_at"] = stamp
+                    # THE UNREAD FLAG RIDES THROUGH A RELOAD too (Shrike 848 S2): without it the next
+                    # deploy turns an unread hash back into the `None` of a unit that publishes none.
+                    if rec.get("hash_unread") is True:
+                        loaded_rec["hash_unread"] = True
                     _MAPS[_norm(a)] = loaded_rec
                 # A CLEAN READ. The word speaks for an empty map only, so it says `empty` even when
                 # units loaded; `store_state()` reads the map first and answers `loaded` for those.
