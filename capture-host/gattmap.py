@@ -162,7 +162,7 @@ def _flush() -> None:
         pass
 
 
-def record(addr, db_hash, chars, *, source: str, now=None) -> str:
+def record(addr, db_hash, chars, *, source: str, now=None, hash_unread: bool = False) -> str:
     """Store the table OBSERVED on this unit. Returns WHAT HAPPENED, not merely whether it worked:
 
         "new"       first table for this unit
@@ -180,7 +180,13 @@ def record(addr, db_hash, chars, *, source: str, now=None) -> str:
 
     So an unchanged table now writes NOTHING and says "same"; only a first sighting or a real change
     touches the disk. `record()` used to return a bool, which could not express that distinction — the
-    caller could not tell a fresh table from the hundredth confirmation of an old one."""
+    caller could not tell a fresh table from the hundredth confirmation of an old one.
+
+    `hash_unread` SAYS THE HASH IS UNKNOWN, NOT ABSENT: the table shows the characteristic and the read
+    failed. An unread hash cannot contradict a stored one, so an unmoved table keeps its record and its
+    `recorded_at`. Without it, one failed read erased a good hash and the next good read wrote it back.
+    MEASURED on vigil, 2026-10-22 to 2026-12-16: all four "changed" lines in the journal were that pair,
+    two times over, with the table the same each time. A table that moved is stored as before."""
     try:
         table = {_norm_uuid(u): h for u, h in dict(chars or {}).items()}
     except (TypeError, ValueError):
@@ -191,7 +197,7 @@ def record(addr, db_hash, chars, *, source: str, now=None) -> str:
     try:
         with _LOCK:
             prev = _MAPS.get(_norm(addr))
-            if isinstance(prev, dict) and prev.get("db_hash") == h and prev.get("chars") == table:
+            if isinstance(prev, dict) and prev.get("chars") == table and (hash_unread or prev.get("db_hash") == h):
                 return "same"  # nothing written — see the docstring
             outcome = "changed" if isinstance(prev, dict) else "new"
             _MAPS[_norm(addr)] = {

@@ -383,8 +383,42 @@ def test_recorder_an_unread_hash_is_None_never_a_fabricated_key():
 
     chars = [_Char(capture.GATT_DB_HASH_UUID, 0x0003)]
     out = _run(capture._gatt_record_table(_Client(chars, read=RuntimeError("read failed")), ADDR))
-    assert "db_hash absent" in out
+    assert out == "new — 1 char(s), db_hash unread", "this unit publishes a hash, so it is not absent"
     assert gattmap.expected(ADDR, None) is not None
+
+
+def test_recorder_one_failed_hash_read_does_not_erase_a_good_hash(tmp_path):
+    """MEASURED on vigil: each failed read replaced the stored hash with None and logged "changed", and
+    the next connect wrote the same hash back and logged "changed" again. The table never moved."""
+    import capture
+
+    gattmap.configure(str(tmp_path / "m.json"))
+    chars = [_Char(capture.GATT_DB_HASH_UUID, 0x0003), _Char("abcd", 0x0010)]
+    good = _Client(chars, read=b"\x4b\xcd")
+    assert _run(capture._gatt_record_table(good, ADDR)) == "new — 2 char(s), db_hash 4bcd"
+    before = (tmp_path / "m.json").read_bytes()
+    assert _run(capture._gatt_record_table(_Client(chars, read=RuntimeError("read failed")), ADDR)) == ""
+    assert (tmp_path / "m.json").read_bytes() == before, "an unread hash rewrote the record"
+    assert gattmap.expected(ADDR, "4bcd") is not None
+    assert _run(capture._gatt_record_table(good, ADDR)) == "", "the next good read is not a change"
+
+
+def test_recorder_a_moved_table_is_stored_even_when_its_hash_is_unread():
+    """The other side: an unread hash excuses the hash alone. A table that moved is still a change."""
+    import capture
+
+    _run(capture._gatt_record_table(_Client([_Char(capture.GATT_DB_HASH_UUID, 3)], read=b"\x4b"), ADDR))
+    moved = _Client([_Char(capture.GATT_DB_HASH_UUID, 4)], read=RuntimeError("read failed"))
+    assert _run(capture._gatt_record_table(moved, ADDR)) == "changed — 1 char(s), db_hash unread"
+    assert gattmap.expected(ADDR, "4b") is None, "the old hash does not describe the new table"
+
+
+def test_record_a_hash_that_went_ABSENT_is_still_a_change():
+    """`hash_unread` defaults to False: a unit that stops publishing its hash has moved."""
+    gattmap.record(ADDR, H, TABLE, source="probe")
+    assert gattmap.record(ADDR, None, TABLE, source="probe") == "changed"
+    assert gattmap.record(ADDR, None, TABLE, source="probe", hash_unread=True) == "same"
+    assert gattmap.record("AA", None, TABLE, source="probe", hash_unread=True) == "new"
 
 
 def test_recorder_is_SILENT_on_an_unchanged_table(monkeypatch):
