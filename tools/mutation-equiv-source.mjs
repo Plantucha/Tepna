@@ -38,7 +38,7 @@ import path from 'node:path';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
 import { isCliEntry, refuseUnknownArgvOrExit } from './argv-guard.mjs';
-import { draftableShape, functionSpan, lineShape, parseAssignment, recordedLineState, splitKey } from './mutation-key-core.mjs';
+import { draftableShape, functionSpan, functionSpans, lineShape, parseAssignment, recordedLineState, splitKey } from './mutation-key-core.mjs';
 import { escapeRe } from './regex-escape-core.mjs';
 import { makeVerdict } from './verdict-emit.mjs';
 import { exitFor } from './verdict-exit.mjs';
@@ -298,7 +298,9 @@ export function classifyEntry(src, entry) {
   const shape = lineShape(halves.before, halves.after);
   const lines = String(src).split('\n');
   const masked = maskPython(src);
-  const span = functionSpan(lines, fname);
+  /* THE SPAN THAT HOLDS THE LINE. A property and its setter share one name, and a proof read from the
+     other body would be about code the mutant does not touch. */
+  const span = functionSpans(lines, fname).find((sp) => state.at[0] >= sp[0] && state.at[0] < sp[1]);
   if (!span) return { class: 'unresolved', reason: `no function named ${fname} in the module` };
 
   /* THE FIELD HINT IS OWED BY EVERY CLASS, not only by the one that can be killed. A key the

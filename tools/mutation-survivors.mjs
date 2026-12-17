@@ -436,7 +436,7 @@ export function recordedLineAbsence(entry, root) {
      `splitKey` is the drafter's own split, shared so the two tools cannot disagree about a key. */
   const halves = splitKey(String(entry.key || '').trimStart());
   if (!halves) {
-    return { absent: false, state: 'no-key', reason: 'the key is not a `- old | + new` pair, so it names no line to look for' };
+    return { absent: false, state: 'no-key', reason: 'the key is not one `- old | + new` pair, so it names no single line to look for' };
   }
   /* TWO SPELLINGS, BOTH COMMITTED: the ledger holds `nightqc.py` and `capture-host/loss_audit.py`,
      so a module is repo-relative on one entry and capture-host-relative on the next. Both are tried
@@ -1211,6 +1211,53 @@ function selftest() {
     true
   );
   ck('a function the module no longer defines orphans the entry', recordedLineAbsence(ent('- span = None | + span = ""', 'vanished'), tmp).absent, true);
+  /* A LIVE FUNCTION THIS READER CANNOT FIND IS A RETIREMENT. `no-function` retires, so a coroutine and a
+     method that both read that way were one command from closing a live finding. */
+  fs.writeFileSync(
+    path.join(tmp, 'shapes.py'),
+    [
+      'async def take_note(msg, quiet=False):',
+      '    seen = None  # nothing yet',
+      '    return seen',
+      'class Sink(Base):',
+      '    # holds rows',
+      '    @property',
+      '    def rate(self):',
+      '        step = 1',
+      '        def inner():',
+      '            return step',
+      '        return inner()',
+      '    @rate.setter',
+      '    def rate(self, v):',
+      '        self.v = v',
+      '    async def close(self):',
+      '        done = True',
+      'class Other:',
+      '    def close(self):',
+      '        late = True',
+      'def after():',
+      '    tail = 1',
+      ''
+    ].join('\n')
+  );
+  const shp = (key, fn) => recordedLineAbsence(ent(key, fn, { module: 'shapes.py' }), tmp).state;
+  ck('a top-level coroutine is found', shp('- return seen | + return None', 'take_note'), 'present');
+  ck('a coroutine ends the function before it', shp('- tail = 1 | + tail = 2', 'take_note'), 'gone');
+  ck('an inline comment matches through the spacing the key lost', shp('- seen = None # nothing yet | + seen = "" # nothing yet', 'take_note'), 'present');
+  ck('a method is found by its dotted name', shp('- done = True | + done = False', 'Sink.close'), 'present');
+  ck('…in its own class and not in a twin', shp('- late = True | + late = False', 'Sink.close'), 'gone');
+  ck('a nested function does not end the method that holds it', shp('- return inner() | + return None', 'Sink.rate'), 'present');
+  ck('a setter that shares the name is read too', shp('- self.v = v | + self.v = None', 'Sink.rate'), 'present');
+  ck('a method the class no longer defines still orphans', shp('- done = True | + done = False', 'Sink.flush'), 'no-function');
+  ck('…and so does a method of a class that is gone', shp('- done = True | + done = False', 'Lost.close'), 'no-function');
+  ck('a bare method name stays UNEXAMINED', shp('- done = True | + done = False', 'close'), 'indented-only');
+  ck(
+    'a changed signature is found, under the name mutmut mangled',
+    shp('-async def x_take_note__mutmut_orig(msg, quiet=False): | +async def x_take_note__mutmut_orig(msg, quiet=True):', 'take_note'),
+    'present'
+  );
+  ck('a key with two removed lines is refused, never gone', shp('- a = f(x) | - b = g(x) | + c = h(x)', 'take_note'), 'no-key');
+  ck('a key whose own text holds the separator is refused', shp('- msg = "a | + b" | + msg = "c"', 'take_note'), 'no-key');
   ck('an indented-only name is UNEXAMINED, never absent', recordedLineAbsence(ent('- return x | + return None', 'inner'), tmp).absent, false);
   ck('…and it says which way it could not look', /only indented/.test(recordedLineAbsence(ent('- return x | + return None', 'inner'), tmp).reason), true);
   ck('a module that resolves to nothing is UNEXAMINED', recordedLineAbsence(ent('- span = None | + span = ""', 'summarize', { module: 'absent.py' }), tmp).absent, false);

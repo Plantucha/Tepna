@@ -449,6 +449,19 @@ except BaseException:
    `tools/mutation-key-core.mjs` when #4214 gave the ledger a second copy of the same question.
    Row `2026-11-01-the-absence-reader-has-two-homes-and-one-cannot-tell-edited-from-gone`. */
 
+/** What a `whyAbsent` state says about the recorded line, as one sentence. A state that could not look
+ *  says so, because "gone" is the word that withdraws a row. */
+export function absentWhy(state) {
+  return (
+    {
+      edited: 'the recorded line was EDITED since the mutant was recorded, so the mutant id no longer locates it',
+      gone: "the recorded line is GONE from today's source",
+      'no-function': "the function is not in today's source, so the check could not look for the line",
+      'no-line': 'the key names no line, so the check could not look for one'
+    }[state] || 'the recorded line reads ' + state
+  );
+}
+
 /** The mutant source: line `idx` becomes `after`, keeping the original line's own indentation. */
 export function mutantSource(lines, idx, after) {
   const indent = lines[idx].match(/^\s*/)[0];
@@ -1063,10 +1076,7 @@ function verifyKills() {
     if (!occ.length) {
       alive.push({
         mutant: k.mutant,
-        why:
-          whyAbsent(lines, span, parts ? parts.before : '') === 'edited'
-            ? 'the recorded line was EDITED since the mutant was recorded, so the mutant id no longer locates it'
-            : "the recorded line is GONE from today's source"
+        why: !row || !parts ? 'the ledger holds no readable key for this mutant, so the check could not look for its line' : absentWhy(whyAbsent(lines, span, parts.before))
       });
       continue;
     }
@@ -1276,12 +1286,14 @@ async function main() {
     const occ = locate(lines, span, parts.before);
     if (!occ.length) {
       const state = whyAbsent(lines, span, parts.before);
-      jrec({ mutant: row.mutant, v: 'GONE', state, why: 'the recorded line is ' + state + " in today's " + ident });
+      jrec({ mutant: row.mutant, v: 'GONE', state, why: ident + ': ' + absentWhy(state) });
       log('  ⊘ ' + tag);
       log(
         state === 'edited'
           ? '      the recorded line was EDITED since #' + row.pr + ' recorded it — the text survives inside a longer line, so the mutant id no longer locates it'
-          : "      the recorded line is GONE from today's source — this row inherits debt no run can reproduce"
+          : state === 'gone'
+            ? "      the recorded line is GONE from today's source — this row inherits debt no run can reproduce"
+            : '      ' + absentWhy(state)
       );
       gone++;
       continue;
@@ -1509,6 +1521,14 @@ function selftest() {
   eq(locate(['x = None if span else "r"'], [0, 1], 'x = None'), [], 'locate does not match a line that merely grew');
   eq(whyAbsent(['x = None if span else "r"'], [0, 1], 'x = None'), 'edited', 'whyAbsent calls a grown line edited');
   eq(whyAbsent(['y = 1'], [0, 1], 'x = None'), 'gone', 'whyAbsent calls an absent line gone');
+  eq(whyAbsent(['y = 1'], [0, 1], ''), 'no-line', 'whyAbsent refuses an empty half rather than calling it gone');
+  eq(whyAbsent(['y = 1'], null, 'y = 1'), 'no-function', 'whyAbsent refuses an absent span rather than calling the line gone');
+  eq(
+    ['edited', 'gone', 'no-function', 'no-line'].filter((s) => /GONE/.test(absentWhy(s))),
+    ['gone'],
+    'only the gone state is reported as GONE'
+  );
+  eq(locate(['  x = 1  # why'], [0, 1], 'x = 1 # why'), [0], 'locate compares the spacing the key was written with');
   eq(hasDraft('def test_draft_a_b(tmp_path, _draft_utc):\n', 'a_b'), true, 'hasDraft sees a draft already in the file');
   eq(hasDraft('def test_draft_a_bc(tmp_path):\n', 'a_b'), false, 'hasDraft does not match a longer slug');
   eq(hasDraft('', 'a_b'), false, 'hasDraft reads an absent file as no draft');
