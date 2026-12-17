@@ -267,8 +267,8 @@ def write_card(folder: str, *, box_id: str, store: dict, signing_key: ec.Ellipti
     os.makedirs(folder, mode=0o700, exist_ok=True)
     path = os.path.join(folder, card_name(box_id, kid))
     tmp = path + ".part"
-    with open(tmp, "w", encoding="utf-8") as fh:
-        fh.write(page)
+    with open(tmp, "wb") as fh:  # bytes, so the locale of the box cannot choose the encoding
+        fh.write(page.encode())
     os.replace(tmp, path)
     return path
 

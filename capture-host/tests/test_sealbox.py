@@ -215,6 +215,17 @@ def test_qr_svg_is_none_without_segno_and_an_svg_with_an_encoder(monkeypatch):
     assert sealbox.qr_svg("ABCD").lstrip().startswith("<svg")
 
 
+def test_the_written_card_carries_the_qr_of_its_own_code(tmp_path, monkeypatch):
+    k, _ = sealbox.load_or_create_signing_key(str(tmp_path))
+    store, _ = sealbox.load_or_create_card_store(str(tmp_path))
+    _, key = sealbox.current_card_key(store)
+    monkeypatch.setattr(sealbox, "qr_svg", lambda text: f"<svg>{text}</svg>")
+    p = sealbox.write_card(str(tmp_path / "card"), box_id="box1", store=store, signing_key=k)
+    with open(p, "rb") as fh:
+        page = fh.read().decode("utf-8")
+    assert f"<svg>{F.card_code_encode(key)}</svg>" in page
+
+
 def test_write_card_names_the_file_by_box_and_key_and_writes_atomically(tmp_path):
     kd = str(tmp_path / "keys")
     folder = sealbox.card_dir(str(tmp_path))

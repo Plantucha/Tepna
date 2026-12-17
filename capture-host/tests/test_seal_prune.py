@@ -54,6 +54,7 @@ def test_no_held_night_no_window_and_no_outbox_each_mean_no_candidate(tmp_path):
     assert seal_prune.past_retention(str(tmp_path), ["2026-06-30"], 5, "2026-06-30") == [OLD]
     assert seal_prune.past_retention(str(tmp_path), [], 5, "2026-06-30") == []
     assert seal_prune.past_retention(str(tmp_path), ["2026-06-30"], 0, "2026-06-30") == []
+    assert seal_prune.past_retention(str(tmp_path), ["2026-06-30"], 1, "2026-06-30") == [OLD]  # one day is a window
     assert seal_prune.past_retention(str(tmp_path / "absent"), ["2026-06-30"], 5, "2026-06-30") == []
 
 
@@ -181,6 +182,23 @@ def test_a_failed_delete_is_named_and_not_counted(tmp_path, monkeypatch):
 
     monkeypatch.setattr(seal_prune.os, "remove", refuse)
     assert _run(seal_prune.prune_copied(str(tmp_path), [OLD], TARGET)) == ([], {OLD: "the delete failed: no"}, True)
+
+
+def test_a_failed_delete_does_not_stop_the_next_seal(tmp_path, monkeypatch):
+    for n in (OLDER, OLD):
+        _seal(tmp_path, n)
+    _confirm(monkeypatch, (True, True), (True, True))
+    real = os.remove
+
+    def refuse_the_first(path):
+        if path.endswith(OLDER):
+            raise PermissionError("no")
+        real(path)
+
+    monkeypatch.setattr(seal_prune.os, "remove", refuse_the_first)
+    pruned, held, reachable = _run(seal_prune.prune_copied(str(tmp_path), [OLDER, OLD], TARGET))
+    assert pruned == [OLD] and held == {OLDER: "the delete failed: no"} and reachable is True
+    assert os.path.exists(str(tmp_path / OLDER)) and not os.path.exists(str(tmp_path / OLD))
 
 
 # ── the poller ───────────────────────────────────────────────────────────────────────────────────────

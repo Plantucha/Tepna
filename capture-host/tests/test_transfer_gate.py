@@ -146,6 +146,35 @@ def _patch_run(monkeypatch, results):
     return calls
 
 
+def test_the_remote_name_keeps_a_letter_that_sits_beside_the_slash():
+    """Only the slash is trimmed. A folder name that ends in the letter X keeps it, on both sides."""
+    argv = st.rsync_argv("/srv/cap/nightX/", {**_target(), "share": "/pool/BOX/"})
+    assert argv[-2] == "/srv/cap/nightX/" and argv[-1].endswith(":/pool/BOX/nightX/")
+
+
+def test_confirm_night_bounds_the_remote_question(monkeypatch):
+    bounds = []
+
+    async def fake_run(argv, timeout):
+        bounds.append(timeout)
+        return 0, ""
+
+    monkeypatch.setattr(st, "_run", fake_run)
+    assert _run(st.confirm_night("/c/2026-09-15", _target())) == (True, True)
+    assert _run(st.confirm_night("/c/2026-09-15", _target(), 7.0)) == (True, True)
+    assert bounds == [300.0, 7.0]
+
+
+def test_a_push_with_the_verify_off_says_so_in_its_detail(monkeypatch):
+    calls = _patch_run(monkeypatch, [(0, "")])
+    assert _run(st.push_night("/c/2026-09-15", {**_target(), "verify": False})) == {
+        "ok": True,
+        "verified": False,
+        "detail": "copied (verification disabled)",
+    }
+    assert len(calls) == 1
+
+
 def test_confirm_night_is_true_only_for_rc0_with_nothing_pending(monkeypatch):
     calls = _patch_run(monkeypatch, [(0, "sending incremental file list\n\nsent 100 bytes\ntotal size is 5\n")])
     assert _run(st.confirm_night("/c/2026-09-15", _target())) == (True, True)

@@ -232,18 +232,15 @@ def audit(outbox: str, archive_dirs: list[str], *, key_dir: str) -> tuple[dict, 
     except (OSError, ValueError) as e:
         return {}, f"the box keys under {key_dir} cannot be read ({e}) — nothing was audited"
     states: dict[str, dict] = {}
-    refs: dict[str, tuple[str | None, int | None]] = {}
     for p in seal_files(outbox):
-        refs[os.path.basename(p)] = write_time_record(p)
-        sha, rev = refs[os.path.basename(p)]
+        sha, rev = write_time_record(p)
         states[p] = audit_one(p, ref_sha=sha, known_revision=rev, store=store, pin=pin)
     # An archive dir named twice, or configured as the outbox itself, is not audited twice.
     for d in [d for d in dict.fromkeys(archive_dirs) if d != outbox]:
         for p in seal_files(d):
-            name = os.path.basename(p)
             # The record outlives the seal: `storage.prune_seals` removes an old seal from the outbox and leaves
             # its record, so the one copy left is still held against the bytes that were verified.
-            sha, rev = refs[name] if name in refs else write_time_record(os.path.join(outbox, name))
+            sha, rev = write_time_record(os.path.join(outbox, os.path.basename(p)))
             # REFERENCED MEANS A REVISION TO HOLD THE COPY AGAINST, not a name match. An outbox seal whose
             # write-time record is unreadable gives (None, None), and a reader PASS there cannot tell a
             # stale copy from a current one (Shrike 1080 row 2), so it reads `unreferenced`.
