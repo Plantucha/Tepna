@@ -46,6 +46,10 @@
  * `--base`. A run launched from another worktree would freeze the baseline in a tree no PR of this unit
  * carries. It resolves the write tree through `writeRootOrDie` at the write site. Every other mode
  * writes nothing and keeps its reach.
+ *
+ * THE JUDGE READING (§6 of the same brief). The gate reads the papers and the baseline of the tree it
+ * resolves, and it reads the same baseline at `--base`. A run launched from another worktree judged
+ * the papers of this checkout and reported PASS for that one. The ratchet run now refuses with exit 2.
  */
 
 import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
@@ -53,9 +57,9 @@ import { execFileSync, execSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { writeRootOrDie } from './write-root.mjs';
+import { judgeRootOrDie, writeRootOrDie } from './write-root.mjs';
 
-const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
+let ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const Verdict = createRequire(import.meta.url)(join(ROOT, 'verdict.js'));
 export const BASELINE_PATH = 'tools/paper-reference-baseline.json';
 export const EXCLUSION_REASONS = ['bracket-channel', 'surname-unreadable'];
@@ -410,6 +414,9 @@ function main() {
     process.stdout.write(`paper-reference-use: wrote ${Object.keys(uninvoked).length} baselined entr(ies) to ${BASELINE_PATH}\n`);
     process.exit(0);
   }
+
+  /* The verdict judges the checkout of the run, so a run from another checkout refuses here. */
+  ROOT = judgeRootOrDie(import.meta.url);
 
   /* THE RATCHET'S OTHER HALF: without it, appending to the baseline is the escape hatch. */
   let growth = [];

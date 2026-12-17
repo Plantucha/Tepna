@@ -306,6 +306,36 @@
      "since": "2026-12-08",
      "wrapper": "judgeRootOrDie",
      "reading": "it clears the tree it resolves with `gitIsClean`, rebuilds that tree's analysis pages, swaps its files on disk and publishes a verdict over the record, so a cross-checkout run would mutate another work-unit's tree and call the answer this branch's"
+    },
+    "tools/brief-header-claims.mjs": {
+     "since": "2026-12-17",
+     "wrapper": "judgeRootOrDie",
+     "reading": "the gate reads `briefs/` and the baseline of the tree it resolves and compares that baseline with `--base`, so a cross-checkout run would report PASS for briefs it never read"
+    },
+    "tools/paper-claim-markers.mjs": {
+     "since": "2026-12-17",
+     "wrapper": "judgeRootOrDie",
+     "reading": "the ratchet reads the papers and the baseline of the tree it resolves and compares that baseline with `--base`, so a cross-checkout run would report PASS for papers it never read; `--work-list` prints no verdict and keeps its reach"
+    },
+    "tools/paper-reference-use.mjs": {
+     "since": "2026-12-17",
+     "wrapper": "judgeRootOrDie",
+     "reading": "the ratchet reads the papers and the baseline of the tree it resolves and compares that baseline with `--base`, so a cross-checkout run would report PASS for papers it never read"
+    },
+    "tools/verify-fixtures.mjs": {
+     "since": "2026-12-17",
+     "wrapper": "judgeRootOrDie",
+     "reading": "the run judges the ledger and the bundles of the tree it resolves and stamps `verifiedUnder` there, so a cross-checkout run would stamp another work-unit's ledger"
+    },
+    "tools/required-contexts.mjs": {
+     "since": "2026-12-17",
+     "wrapper": "judgeRootOrDie",
+     "reading": "the gate compares two recorded copies of the tree it resolves, so a cross-checkout run would report PASS for copies it never read"
+    },
+    "tools/residue-cite-drift.mjs": {
+     "since": "2026-12-17",
+     "wrapper": "judgeRootOrDie",
+     "reading": "every mode reads the residue ledger and the refs of the tree it resolves, so a cross-checkout run would judge the rows of another work-unit and resolve `HEAD` there"
     }
    },
    "exempt": {
@@ -329,7 +359,6 @@
    "pending": [
     "tools/board.mjs",
     "tools/brief-gaps.mjs",
-    "tools/brief-header-claims.mjs",
     "tools/cvhr-edge-widen.mjs",
     "tools/cvhr-gap-edge.mjs",
     "tools/defect-bench-solve.mjs",
@@ -343,20 +372,15 @@
     "tools/mutation-crawl.mjs",
     "tools/mutation-suite.mjs",
     "tools/name-lease.mjs",
-    "tools/paper-claim-markers.mjs",
-    "tools/paper-reference-use.mjs",
     "tools/ppg-autogain-e2.mjs",
     "tools/qwen-lead-check.mjs",
     "tools/reanchor-equivalence.mjs",
     "tools/rebase-safe.mjs",
     "tools/release-due.mjs",
-    "tools/required-contexts.mjs",
-    "tools/residue-cite-drift.mjs",
     "tools/respcv-lomb-share.mjs",
     "tools/trio-batch.mjs",
     "tools/trio-eligible-nights.mjs",
     "tools/unit-health.mjs",
-    "tools/verify-fixtures.mjs",
     "tools/xerj-bench.mjs"
    ]
   }

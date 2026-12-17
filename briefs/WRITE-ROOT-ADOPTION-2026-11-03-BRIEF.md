@@ -275,6 +275,12 @@ three tests held the path in this repo's own words. So each of the 49 remaining 
       twelve carries the reading in its header beside a row under `arms.judge.exempt`, and the census
       adopts `judgeRoot` itself. The arm then reads 13 adopted, 30 pending and 12 exempt over 52
       candidates, measured beside `tools/killcheck.mjs`'s own adoption the same day.
+      PROGRESS 2026-12-17 (Heron): `brief-header-claims`, `paper-claim-markers`, `paper-reference-use`,
+      `required-contexts`, `residue-cite-drift` and `verify-fixtures` adopt. From a second checkout each one judged its own tree and printed
+      that verdict as the answer. Each one now exits 2 there, and its git children read the judged root. The `--work-list`
+      mode of `paper-claim-markers` prints no verdict, so it keeps its reach. The judge arm reads 26
+      adopted, 25 pending and 16 exempt. The `judge-targets` control reads PASS at 23 checked of 26
+      eligible, with 0 contradictions.
 - [ ] Every gate judging an artifact of the run's work-unit calls `judgeRootOrDie`.
 - [x] `tools/run-check.mjs` carries its reading, because it runs the whole gate in the tree it resolves.
       Done 2026-11-05: it resolves through `judgeRoot` inside the CLI block and refuses a disagreement with exit 2.
