@@ -36,7 +36,7 @@
  * ═══════════════════════════════════════════════════════════════════════════════════════════════ */
 
 import { execSync } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { createRequire } from 'node:module';
 import { basename, dirname, join, resolve } from 'node:path';
@@ -44,7 +44,7 @@ import { fileURLToPath } from 'node:url';
 import { isCliEntry } from './argv-guard.mjs';
 import { populationVerdict, producedByOf, ruleLine, snapshotEntries } from './corpus-scope-core.mjs';
 import { ecgRpeakTimes, loadDsps, ppgFootTimes, quantile } from './pat-matchrate-strict.mjs';
-import { readRunsSidecar } from './trio-fold-validity.mjs';
+import { readRunsSidecar, VALIDITY_STATES, validityLine } from './trio-fold-validity.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(HERE, '..');
@@ -220,6 +220,15 @@ export function buildVerdict({ rows, walked, unreachable, tree, commit, unlisted
     status = 'SHORTFALL';
     reason = `${nUnlisted} directory(ies) under ${tree} could not be listed, so the nights they hold were never offered; the held leg won ${s.held} of ${checked} scored night(s) on the rest`;
   } else if (nUnlisted) reason += `; ${nUnlisted} directory(ies) under ${tree} could not be listed`;
+  /* Shrike 2691 F2 and F3: a candidate export that did not stat, read or parse is input the run
+     dropped, also when another candidate of that night paired. A PASS over one is a PASS over part
+     of the offer, the same rule as an unlisted directory. */
+  const nUnread = rows.reduce((a, r) => a + (Array.isArray(r.unreadCandidates) ? r.unreadCandidates.length : 0), 0);
+  if (nUnread && status === 'PASS') {
+    status = 'SHORTFALL';
+    reason = `${nUnread} candidate export(s) did not stat, read or parse, so the pair of their night was chosen without them; the held leg won ${s.held} of ${checked} scored night(s)`;
+  } else if (nUnread) reason += `; ${nUnread} candidate export(s) did not stat, read or parse`;
+  const sidecars = sidecarTally(rows);
   const v = Verdict.make({
     gate: 'mask-h10-offset-bar',
     status,
@@ -227,7 +236,21 @@ export function buildVerdict({ rows, walked, unreachable, tree, commit, unlisted
     population: { checked, eligible, excluded },
     criterion: { name: 'held_leg_night_share', threshold: PASS_SHARE, unit: 'share', direction: 'gte' },
     result:
-      status === 'NOT_RUN' ? null : { ...s, minPairs: MIN_PAIRS, diagWindowMs: [DIAG_LO_MS, DIAG_HI_MS], lagWindow: null, ecgAxis: 'counter', walked, unreachable, unlisted: nUnlisted, nights: rows },
+      status === 'NOT_RUN'
+        ? null
+        : {
+            ...s,
+            minPairs: MIN_PAIRS,
+            diagWindowMs: [DIAG_LO_MS, DIAG_HI_MS],
+            lagWindow: null,
+            ecgAxis: 'counter',
+            walked,
+            unreachable,
+            unlisted: nUnlisted,
+            unreadCandidates: nUnread,
+            sidecars,
+            nights: rows
+          },
     evidence: [TOOL, BRIEF, 'tools/pat-matchrate-strict.mjs'],
     reason,
     producedBy: producedByOf(TOOL, commit)
@@ -235,6 +258,24 @@ export function buildVerdict({ rows, walked, unreachable, tree, commit, unlisted
   const chk = Verdict.validate(v);
   if (!chk.ok) throw new Error(`mask-h10-offset-bar: verdict invalid under verdict.js — ${chk.errors.join(' | ')}`);
   return v;
+}
+
+/* The validity sidecar states over every night, in the shared vocabulary, or null when no night read
+   one. Shrike 2691 F3: an absent sidecar is validity UNKNOWN for that stream, so the count says how
+   much of the run read its streams without one. It annotates; it does not refuse (§∅, coverage). */
+export function sidecarTally(rows) {
+  // a COUNT of streams per state: a state no stream reached is 0 streams, and the whole tally is null when no night read one
+  const out = Object.fromEntries(VALIDITY_STATES.map((k) => [k, 0]));
+  let any = false;
+  for (const r of rows)
+    for (const k of VALIDITY_STATES) {
+      const n = r && r.sidecars && r.sidecars[k];
+      if (Number.isFinite(n)) {
+        out[k] += n;
+        any = true;
+      }
+    }
+  return any ? out : null;
 }
 
 export function summaryLine({ walked, eligible, scored, held, raw, tie, heldShare }) {
@@ -256,24 +297,30 @@ export const RING_RE = /^wellue_.*_ppg\.txt$/i;
 export const ECG_RE = /_ecg\.txt$/i;
 const CANDIDATES = 4;
 
-export function biggest(dir, re, n) {
-  return readdirSync(dir)
-    .filter((f) => re.test(f))
-    .map((f) => {
-      const p = join(dir, f);
-      let size = 0;
-      try {
-        size = statSync(p).size;
-      } catch {
-        size = 0;
-      }
-      return { f: p, size };
-    })
-    .sort((a, b) => b.size - a.size)
-    .slice(0, n);
+/* Shrike 2691 F3: a file that does not stat has no size to rank by. Before, it ranked as size 0, and
+   the cut below could drop it with no word. Now it leaves the ranking and its name goes to `failed`. */
+export function biggest(dir, re, n, failed = null) {
+  const out = [];
+  for (const f of readdirSync(dir).filter((x) => re.test(x))) {
+    const p = join(dir, f);
+    try {
+      out.push({ f: p, size: statSync(p).size });
+    } catch (e) {
+      if (failed)
+        failed.push(
+          `${f}: stat failed: ${String((e && e.message) || e)
+            .split('\n')[0]
+            .slice(0, 120)}`
+        );
+    }
+  }
+  return out.sort((a, b) => b.size - a.size).slice(0, n);
 }
 
-const runsOf = (p, stream) => readRunsSidecar(p, stream, {}).runsText;
+/* Shrike 2691 F3: `tally` counts the sidecar state of each stream read, so a night publishes how
+   many of its streams read without a sidecar. The held re-read in `runNight` passes none, because
+   `pairNight` already counted that file. */
+const runsOf = (p, stream, tally = null) => readRunsSidecar(p, stream, tally ? { tally } : {}).runsText;
 
 /* THE RAW LEG READS THE RAW FEET. `ppgFootTimes` holds the marker gaps by DEFAULT, so a bare call
    read the held feet, and both bars then compared the held mask against itself (Shrike report 1045
@@ -282,12 +329,14 @@ const runsOf = (p, stream) => readRunsSidecar(p, stream, {}).runsText;
 // The default reader is a wrapper that CALLS ecgRpeakTimes, so the PAT ECG-axis census in
 // tests/dex-tests.js still counts this file as a caller and reads its pinned axis at the call site.
 export function pairNight(dir, { ecgTimes = (text, o) => ecgRpeakTimes(text, o), footTimes = ppgFootTimes } = {}) {
-  const ecgs = biggest(dir, ECG_RE, CANDIDATES);
-  const rings = biggest(dir, RING_RE, CANDIDATES);
-  if (!ecgs.length || !rings.length) return null;
   /* Shrike 2625: a file that did not read or parse is named in `failed`. Before, the catch returned
-     null, and the night read "no ring PPG export beside an H10 ECG export", which was false. */
+     null, and the night read "no ring PPG export beside an H10 ECG export", which was false.
+     Shrike 2691 F2: `failed` now travels on EVERY return, also when another candidate pairs. */
   const failed = [];
+  const sidecars = {};
+  const ecgs = biggest(dir, ECG_RE, CANDIDATES, failed);
+  const rings = biggest(dir, RING_RE, CANDIDATES, failed);
+  if (!ecgs.length || !rings.length) return failed.length ? { unread: true, failed, sidecars } : null;
   const read = (list, fn, kind) =>
     list
       .map((c) => {
@@ -311,9 +360,9 @@ export function pairNight(dir, { ecgTimes = (text, o) => ecgRpeakTimes(text, o),
      default would move both legs together. The lag numbers this tool publishes do not: an IQR
      reads the axis it was timed on. So the counter axis is pinned here, which is the value the
      default carries today, and the published IQRs stay the numbers a reader can reproduce. */
-  const E = read(ecgs, (text, p) => ecgTimes(text, { runsText: runsOf(p, 'ECG'), axis: 'counter' }), 'ECG');
-  const P = read(rings, (text, p) => footTimes(text, runsOf(p, 'PPG'), { holdGaps: false }), 'PPG');
-  if (!E.length || !P.length) return { unread: true, failed };
+  const E = read(ecgs, (text, p) => ecgTimes(text, { runsText: runsOf(p, 'ECG', sidecars), axis: 'counter' }), 'ECG');
+  const P = read(rings, (text, p) => footTimes(text, runsOf(p, 'PPG', sidecars), { holdGaps: false }), 'PPG');
+  if (!E.length || !P.length) return { unread: true, failed, sidecars };
   let best = null;
   for (const e of E)
     for (const p of P) {
@@ -322,17 +371,21 @@ export function pairNight(dir, { ecgTimes = (text, o) => ecgRpeakTimes(text, o),
       const min = (end - s) / 60000;
       if (min > (best ? best.overlapMin : 0)) best = { ecg: e, ppg: p, overlapMin: min };
     }
-  if (!best) return { noOverlap: true };
-  return best.overlapMin >= MIN_OVERLAP_MIN ? best : { ...best, tooShort: true };
+  if (!best) return { noOverlap: true, failed, sidecars };
+  return best.overlapMin >= MIN_OVERLAP_MIN ? { ...best, failed, sidecars } : { ...best, failed, sidecars, tooShort: true };
 }
 
 export function runNight(dir, readers = {}) {
   const pair = pairNight(dir, readers);
   if (!pair) return { dir, reachable: false, reason: 'no ring PPG export beside an H10 ECG export' };
-  if (pair.unread) return { dir, reachable: false, reason: `an export did not read or parse: ${pair.failed.slice(0, 3).join(' · ')}` };
-  if (pair.noOverlap) return { dir, reachable: false, reason: 'the H10 ECG and ring PPG exports do not overlap in time' };
+  /* Shrike 2691 F2: each row names the candidates that did not stat, read or parse, and the verdict
+     counts them. An unreachable row names them in its reason too. */
+  const un = { unreadCandidates: pair.failed, sidecars: pair.sidecars };
+  const also = pair.failed.length ? `; ${pair.failed.length} candidate(s) did not stat, read or parse: ${pair.failed.slice(0, 3).join(' · ')}` : '';
+  if (pair.unread) return { dir, reachable: false, reason: `an export did not read or parse: ${pair.failed.slice(0, 3).join(' · ')}`, ...un };
+  if (pair.noOverlap) return { dir, reachable: false, reason: `the H10 ECG and ring PPG exports do not overlap in time${also}`, ...un };
   if (pair.tooShort) {
-    return { dir, reachable: false, reason: `the best pair overlapped ${pair.overlapMin.toFixed(1)} min, under ${MIN_OVERLAP_MIN}` };
+    return { dir, reachable: false, reason: `the best pair overlapped ${pair.overlapMin.toFixed(1)} min, under ${MIN_OVERLAP_MIN}${also}`, ...un };
   }
   /* 🔴 BOTH TRAINS ARE CLIPPED TO THE OVERLAP, and the first run without this clip reported the
      reason to keep it. One night's ring fragment ran 251 minutes against a shorter ECG fragment, so
@@ -382,7 +435,8 @@ export function runNight(dir, readers = {}) {
     footDiff: fd,
     raw: rawLeg,
     held: heldLeg,
-    winner: call.winner
+    winner: call.winner,
+    ...un
   };
 }
 
@@ -600,6 +654,65 @@ export function selftest() {
       rmSync(dir, { recursive: true, force: true });
     }
   }
+  {
+    /* Shrike 2691 F2 and F3, on disk. One ECG pairs; a second ECG does not parse, and a third is a
+       dangling link that does not stat. Both names travel on the pair, and the verdict counts them. */
+    const dir = mkdtempSync(join(tmpdir(), 'mask-2691-'));
+    try {
+      writeFileSync(join(dir, 'h10_AAAA_ECG.txt'), 'xx');
+      writeFileSync(join(dir, 'h10_BBBB_ECG.txt'), 'x');
+      symlinkSync(join(dir, 'gone'), join(dir, 'h10_CCCC_ECG.txt'));
+      writeFileSync(join(dir, 'wellue_AAAA_PPG.txt'), 'x');
+      const rec = { t0Ms: 0, durSec: 3600, times: [] };
+      const readers = { ecgTimes: (text) => (text === 'xx' ? rec : null), footTimes: () => rec };
+      const pair = pairNight(dir, readers);
+      t.push(ok('2691 · the good ECG still pairs', pair && pair.ecg && /h10_AAAA_ECG/.test(pair.ecg.path) && !pair.tooShort));
+      t.push(
+        ok(
+          '2691 · a candidate that fails beside a pair is named',
+          pair && pair.failed.length === 2 && pair.failed[0].startsWith('h10_CCCC_ECG.txt: stat failed: ') && pair.failed[1] === 'ECG h10_BBBB_ECG.txt: parsed no stamped record',
+          pair && pair.failed
+        )
+      );
+      t.push(ok('2691 · a stat failure leaves the ranking', biggest(dir, ECG_RE, 4).length === 2));
+      t.push(ok('2691 · each stream read counts its sidecar state', pair && pair.sidecars.absent === 3 && Object.keys(pair.sidecars).length === 1, pair && pair.sidecars));
+      writeFileSync(join(dir, 'h10_AAAA_ECGRUNS.txt'), '# runs\n');
+      const pair2 = pairNight(dir, readers);
+      t.push(ok('2691 · a sidecar on disk counts as its own state', pair2 && pair2.sidecars.absent === 2 && Object.values(pair2.sidecars).reduce((x, y) => x + y, 0) === 3, pair2 && pair2.sidecars));
+      const short = runNight(dir, { ecgTimes: (text) => (text === 'xx' ? { t0Ms: 0, durSec: 60, times: [] } : null), footTimes: () => rec });
+      t.push(
+        ok(
+          '2691 · an unreachable row names its failed candidates',
+          !short.reachable && /under 20; 2 candidate\(s\) did not stat, read or parse: h10_CCCC_ECG\.txt: stat failed/.test(short.reason) && short.unreadCandidates.length === 2,
+          short.reason
+        )
+      );
+      const apart2 = runNight(dir, { ecgTimes: (text) => (text === 'xx' ? rec : null), footTimes: () => ({ t0Ms: 7200000, durSec: 60, times: [] }) });
+      t.push(ok('2691 · a no-overlap row names its failed candidates', /do not overlap in time; 2 candidate/.test(apart2.reason) && apart2.unreadCandidates.length === 2, apart2.reason));
+      rmSync(join(dir, 'h10_AAAA_ECG.txt'));
+      rmSync(join(dir, 'h10_BBBB_ECG.txt'));
+      const statOnly = pairNight(dir, { ecgTimes: () => rec, footTimes: () => rec });
+      t.push(ok('2691 · a leg with only a file that does not stat reads unread', statOnly && statOnly.unread === true && /h10_CCCC_ECG\.txt: stat failed/.test(statOnly.failed[0]), statOnly));
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+    const held3 = [{ winner: 'held' }, { winner: 'held' }, { winner: 'held' }];
+    const vOk = buildVerdict({ rows: held3, walked: 3, unreachable: 0, tree: 'uploads/', commit: null });
+    t.push(ok('2691 · a run with no failed candidate stays PASS and counts 0', vOk.status === 'PASS' && vOk.result.unreadCandidates === 0 && vOk.result.sidecars === null));
+    const rowsBad = [{ winner: 'held', unreadCandidates: ['a: x'], sidecars: { absent: 2 } }, { winner: 'held', unreadCandidates: [], sidecars: { read: 2, absent: 1 } }, { winner: 'held' }];
+    const vBad = buildVerdict({ rows: rowsBad, walked: 3, unreachable: 0, tree: 'uploads/', commit: null });
+    t.push(ok('2691 · a PASS over a failed candidate reads SHORTFALL', vBad.status === 'SHORTFALL' && /^1 candidate export\(s\) did not stat, read or parse/.test(vBad.reason), vBad.reason));
+    t.push(ok('2691 · the verdict counts the failed candidates', vBad.result.unreadCandidates === 1));
+    t.push(
+      ok(
+        '2691 · the verdict sums the sidecar states',
+        vBad.result.sidecars && vBad.result.sidecars.absent === 3 && vBad.result.sidecars.read === 2 && vBad.result.sidecars.unreadable === 0,
+        vBad.result.sidecars
+      )
+    );
+    const vFail = buildVerdict({ rows: [{ winner: 'raw', unreadCandidates: ['a: x', 'b: y'] }], walked: 1, unreachable: 0, tree: 'uploads/', commit: null });
+    t.push(ok('2691 · a FAIL keeps its status and names the failed candidates', vFail.status === 'FAIL' && /; 2 candidate export\(s\) did not stat, read or parse$/.test(vFail.reason), vFail.reason));
+  }
   const fails = t.filter((x) => !x.pass).map((x) => x.what);
   console.log(fails.length ? `SELFTEST FAIL (${fails.length}/${t.length})\n  ${fails.join('\n  ')}` : `SELFTEST PASS (${t.length}/${t.length})`);
   return fails.length === 0;
@@ -658,6 +771,13 @@ async function main() {
   console.log(JSON.stringify(v));
   console.log('');
   console.log(`▸ ${summaryLine({ walked: dirs.length, eligible: rows.length, ...s })}`);
+  const nUnread = v.result ? v.result.unreadCandidates : 0;
+  if (nUnread) {
+    const names = rows.flatMap((r) => r.unreadCandidates || []).slice(0, 3);
+    console.log(`▸ ${nUnread} candidate export(s) did not stat, read or parse: ${names.join(' · ')}`);
+  }
+  const vl = v.result ? validityLine(v.result.sidecars) : null;
+  if (vl) console.log(`▸ ${vl}`);
   if (unlisted.length) console.log(`▸ ${unlisted.length} directory(ies) could not be listed, so the nights they hold were never offered: ${unlisted.slice(0, 3).join(' · ')}`);
   const population = populationVerdict(popBefore, offerOf(), { tool: TOOL, commit: headCommit(), evidence: [TOOL, BRIEF] });
   console.log(`POPULATION ${JSON.stringify(population)}`);
