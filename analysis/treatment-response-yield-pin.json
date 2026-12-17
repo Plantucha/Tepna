@@ -32,7 +32,7 @@
       "kernel-constants.js": "0050ad3f9dc7",
       "clock.js": "14cfe2fde372",
       "clock-seam.js": "2f0de1c7c5c7",
-      "pulsedex-dsp.js": "cfd2dc0f6679"
+      "pulsedex-dsp.js": "8e5bab26a8e2"
     }
   },
   "yield": {
@@ -907,11 +907,18 @@
       "old": "6d53c09d40d3",
       "new": "a000d0d7455f",
       "reason": "MSX-25 (Shrike 2486 A3, A4): computeT88T85 and the HR spike count read null when the night measured nothing. The paper-scale rerun holds 233 tx / 239 flat, so the counts did not move."
+    },
+    {
+      "date": "2026-12-17",
+      "file": "pulsedex-dsp.js",
+      "old": "cfd2dc0f6679",
+      "new": "8e5bab26a8e2",
+      "reason": "MSX-20 (Shrike 1081 M1): a band that only holds leakage has no peak and no breath rate. The paper-scale rerun holds 233 tx / 239 flat, so the counts did not move."
     }
   ],
-  "measuredAt": "2026-12-17T02:51:28.991Z",
+  "measuredAt": "2026-12-17T11:21:59.577Z",
   "producedBy": {
     "tool": "tools/treatment-response-yield-pin.mjs",
-    "commit": "97488c290"
+    "commit": "6f2e6c5bc"
   }
 }

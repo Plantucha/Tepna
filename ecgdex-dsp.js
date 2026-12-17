@@ -1891,6 +1891,36 @@
   const VHF_HI_HZ = 0.5;
   const LF_PEAK_NONE = 'no spectral power in the 0.04–0.15 Hz band, so it holds no peak';
   const HF_PEAK_NONE = 'no spectral power in the 0.15–0.4 Hz band, so it holds no peak';
+  /* MSX-20 §∅ — THE LARGEST BIN OF A BAND IS NOT YET A PEAK. A rhythm outside the band leaves power
+     inside it, and the search then published that leakage as the centre of a rhythm: a pure 0.45 Hz
+     series gave an HF peak and a breath rate. Two tests decide, over the grid already computed.
+     SLOPE: the neighbour bin just outside the band is higher, so the band only holds a shoulder.
+     LEAKAGE: a record of T seconds leaks at most 1/(π·Δf·T)² of a tone's power to a bin Δf away. The
+     bin must pass LEAK_MARGIN times that share of the strongest bin outside the band. The margin is
+     a node convention (twice the amplitude) and carries no citation. Second-order beat products are
+     not leakage, and this test does not claim them. */
+  const LEAK_MARGIN = 4;
+  /** @param {number[]} P power per bin @param {number} fLo first bin, Hz @param {number} df bin step, Hz
+      @param {number} lo band start @param {number} hi band end @param {number} spanS record span, s
+      @returns {string|null} why the band holds no peak, or null when it holds one */
+  function _bandPeakRefusal(P, fLo, df, lo, hi, spanS) {
+    let j = -1,
+      o = -1;
+    for (let k = 0; k < P.length; k++) {
+      const f = fLo + k * df;
+      if (f >= lo && f < hi) {
+        if (j < 0 || P[k] > P[j]) j = k;
+      } else if (o < 0 || P[k] > P[o]) o = k;
+    }
+    if (j < 0 || o < 0) return null;
+    const name = 'the ' + lo + '–' + hi + ' Hz band';
+    const below = j > 0 && fLo + (j - 1) * df < lo && P[j - 1] > P[j];
+    const above = j + 1 < P.length && fLo + (j + 1) * df >= hi && P[j + 1] > P[j];
+    if (below || above) return 'the power in ' + name + ' only rises toward a rhythm outside it, so the band holds no peak';
+    const cycles = Math.abs(j - o) * df * spanS;
+    if (cycles >= 1 && P[j] <= (LEAK_MARGIN * P[o]) / Math.pow(Math.PI * cycles, 2)) return 'the power in ' + name + ' is no more than a stronger rhythm outside it leaks, so the band holds no peak';
+    return null;
+  }
   const _vhfNyqReason = (fNyq) => 'the series Nyquist (' + fNyq.toFixed(3) + ' Hz) sits below the 0.5 Hz VHF edge, so the band is not whole';
   function _ecBandMs2(v) {
     return v > 0 && v < 1 ? +v.toPrecision(3) : Math.round(v);
@@ -1905,9 +1935,9 @@
       vh = pick('vhf');
     return {
       lfPeakHz: lp.length ? +median(lp).toFixed(4) : null,
-      lfPeakReason: lp.length ? null : 'no scored 5-min window held power in the 0.04–0.15 Hz band',
+      lfPeakReason: lp.length ? null : 'no scored 5-min window held a peak in the 0.04–0.15 Hz band',
       hfPeakHz: hp.length ? +median(hp).toFixed(4) : null,
-      hfPeakReason: hp.length ? null : 'no scored 5-min window held power in the 0.15–0.4 Hz band',
+      hfPeakReason: hp.length ? null : 'no scored 5-min window held a peak in the 0.15–0.4 Hz band',
       vhf: vh.length ? _ecBandMs2(median(vh)) : null,
       vhfReason: vh.length ? null : 'no scored 5-min window reached a 0.5 Hz Nyquist, so none holds the whole VHF band'
     };
@@ -1980,6 +2010,8 @@
       lfPeakF = 0,
       lfPeakP = 0,
       vhf = 0;
+    /** @type {number[]} */
+    const _pw = []; // MSX-20 — the power of every bin, for the peak tests
     for (let kf = 0; kf < nfFull; kf++) {
       const f = fLo + kf * df,
         w = 2 * Math.PI * f;
@@ -2018,6 +2050,7 @@
         dS = ct * ct * ssSum - 2 * ct * st * scSum + st * st * ccSum;
       const P = 0.5 * ((nC * nC) / (dC || 1) + (nS * nS) / (dS || 1));
       const e = P * df;
+      _pw.push(P);
       tpFull += e; // every evaluated bin — the Parseval denominator
       if (f >= fHi && f < VHF_HI_HZ) vhf += e; // MET-8e — VHF sits above the reported bands
       /* The REPORTED bands stay bounded by the Task-Force definitions. Note the `f < fHi` guard:
@@ -2044,6 +2077,8 @@
     const variance = x.reduce((s, v) => s + v * v, 0) / N,
       sc = tpFull > 0 ? variance / tpFull : 1;
     if (variance < RR_VAR_MIN_MS2) vlf = lf = hf = peakP = peakF = lfPeakP = lfPeakF = vhf = 0; // residue is not power
+    const _lfNo = lfPeakP > 0 ? _bandPeakRefusal(_pw, fLo, df, 0.04, 0.15, t[N - 1] - t[0]) : LF_PEAK_NONE,
+      _hfNo = peakP > 0 ? _bandPeakRefusal(_pw, fLo, df, 0.15, fHi, t[N - 1] - t[0]) : HF_PEAK_NONE;
     // DEEP-AUDIT §10: the sub-bands tile [fLo,fHi) exactly, so tp IS vlf+lf+hf. Round the bands FIRST and
     // define tp as their sum, so the Task-Force identity holds EXACTLY rather than to within rounding.
     const _v = _ecBandMs2(vlf * sc),
@@ -2054,7 +2089,7 @@
        above what the series can represent. That is true of the Task-Force definition itself and
        predates this fix, so the VALUE is deliberately left alone; the condition is merely made
        visible. Common on bradycardic and deep-sleep records — exactly where HF is most read. */
-    const _hfPk = peakP > 0 ? peakF : null; // MET-8e — a band with no power holds no peak, so the rounder never sees one
+    const _hfPk = _hfNo == null ? peakF : null; // MET-8e — a band with no power holds no peak, so the rounder never sees one
     return {
       tp: _v + _l + _h,
       vlf: _v,
@@ -2065,10 +2100,10 @@
          A ratio with no denominator is not a small ratio, it is no ratio. */
       lfhf: hf > 0 ? +(lf / hf).toFixed(3) : null,
       bandsAbsentReason: null,
-      lfPeakHz: lfPeakP > 0 ? +lfPeakF.toFixed(4) : null,
-      lfPeakReason: lfPeakP > 0 ? null : LF_PEAK_NONE,
+      lfPeakHz: _lfNo == null ? +lfPeakF.toFixed(4) : null,
+      lfPeakReason: _lfNo,
       hfPeakHz: _hfPk != null ? +_hfPk.toFixed(4) : null,
-      hfPeakReason: peakP > 0 ? null : HF_PEAK_NONE,
+      hfPeakReason: _hfNo,
       vhf: fNyq >= VHF_HI_HZ ? _ecBandMs2(vhf * sc) : null,
       vhfReason: fNyq >= VHF_HI_HZ ? null : _vhfNyqReason(fNyq),
       /* ∅ THE SAME REFUSAL ONE BRANCH ALONG. `peakF` holds 0 until a bin beats `peakP`, which
@@ -2076,8 +2111,8 @@
          record) left it at 0 and published `respRate: 0.0` br/min. A zero breath rate is not a
          measurement, and the arm above already refuses the sibling case with its own reason. The
          peak frequency itself cannot be 0 inside this band: the search starts at 0.15 Hz. */
-      respRate: peakP > 0 ? +(peakF * 60).toFixed(1) : null,
-      respRateReason: peakP > 0 ? null : 'no spectral peak in the 0.15–0.4 Hz band — respiration not recoverable from this RR series',
+      respRate: _hfNo == null ? +(peakF * 60).toFixed(1) : null,
+      respRateReason: _hfNo == null ? null : peakP > 0 ? _hfNo : 'no spectral peak in the 0.15–0.4 Hz band — respiration not recoverable from this RR series',
       hfAboveNyquist: fNyq < fHi,
       nyquistHz: +fNyq.toFixed(3)
     };
@@ -4821,7 +4856,8 @@
     const symDyn = symbolicDynamics(repSeg, repSplice);
     // MET-8d — multiscale entropy reads the gap-free whole record, split at each splice.
     const mse = multiscaleEntropy(_rrOnly, _rrSplice);
-    const ulfR = zeroSpan ? { ulf: null, spanH: null, bins: null, reason: 'zero-span' } : ulfPower(_rrOnly, _rrT); // MET-8f
+    // MET-8f. §∅ MSX-20 — a clock seam breaks the one continuous stretch this band needs, so it refuses.
+    const ulfR = zeroSpan || _seamSec.length ? { ulf: null, spanH: null, bins: null, reason: zeroSpan ? 'zero-span' : 'clock-seam' } : ulfPower(_rrOnly, _rrT);
     /* §∅ EC-7 — THE MASK ADDS A WAY TO BE UNMEASURABLE, SO IT ADDS A REASON TO SAY SO. Splitting at
        each cut can leave every stretch shorter than the statistic needs, and the two functions above
        then answer `null` exactly as they do for a short record. A reader cannot tell those apart from

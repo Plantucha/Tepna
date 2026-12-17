@@ -8620,13 +8620,20 @@
         T.eq('…and its band is null, never the slowest band of a spectrum with no peak', spFlat.peakBand, null);
         T.eq('CONTROL · the LF/HF arm beside them already refused, and still does', spFlat.lfhf, null);
         var rsa = [];
-        for (var i2 = 0; i2 < 256; i2++) rsa.push(900 + 40 * Math.sin(i2 / 5));
+        for (var i2 = 0; i2 < 256; i2++) rsa.push(900 + 40 * Math.sin(2 * Math.PI * 0.22 * 0.9 * i2)); // one beat is 0.9 s
         var spRsa = P.lombScargle(rsa);
         T.ok(
           'CONTROL · a 0.22 Hz RSA series answers a finite rate and carries no reason',
           spRsa.respRate > 0 && spRsa.respRateReason === null,
           JSON.stringify({ rate: spRsa.respRate, why: spRsa.respRateReason })
         );
+        T.ok('CONTROL · …and that rate is the planted 13.2 br/min', Math.abs(spRsa.respRate - 13.2) < 0.3, String(spRsa.respRate));
+        // sin(i/5) over 0.9 s beats is a 0.035 Hz rhythm. This group once planted it as its 0.22 Hz control.
+        var slow = [];
+        for (var i3 = 0; i3 < 256; i3++) slow.push(900 + 40 * Math.sin(i3 / 5));
+        var spSlow = P.lombScargle(slow);
+        T.eq('a 0.035 Hz rhythm gives no breath rate', spSlow.respRate, null);
+        T.ok('…and the reason names the rhythm outside the band', /outside it/.test(spSlow.respRateReason || ''), String(spSlow.respRateReason));
         T.ok('CONTROL · and its peak keeps a frequency and a band', spRsa.peakHz > 0 && typeof spRsa.peakBand === 'string', JSON.stringify({ hz: spRsa.peakHz, band: spRsa.peakBand }));
 
         // ── N1-35 · the published estimators answer null, and still answer numbers ─────
@@ -72701,7 +72708,7 @@
       T.eq('…on MAG', nx.glucose.mag, sx.variability.mag);
       T.eq('…and on the GRADE score', nx.glucose.grade.score, sx.variability.grade.score);
       // a computed statistic names no reason, so a reader never reads a reason beside a number
-      T.eq('a record that computed everything carries no CONGA reason', nx.glucose.absentReasons.conga1, undefined);
+      T.eq('a record that computed everything carries no CONGA reason', nx.glucose.absentReasons.conga1h, undefined);
       T.eq('…no J-index reason', nx.glucose.absentReasons.jIndex, undefined);
       /* §∅ · THE REFUSALS, EACH NAMING ITSELF. Eight readings three hours apart clear the
          analyzable floor and still leave CONGA at 1 h no lag to difference against, and the record
@@ -72715,7 +72722,7 @@
       var rShort = G.glucoComputeResult({ tMs: tShort, vMgdl: vShort, unit: 'mg/dL', t0Ms: T0 }, {});
       var nShort = build(rShort, {});
       T.ok('ANTI-VACUITY · the coarse record refuses CONGA at 1 h', rShort.conga1 == null, 'conga1=' + rShort.conga1);
-      T.eq('a refused CONGA names the condition that fired', nShort.glucose.absentReasons.conga1, 'cadence-coarser-than-window');
+      T.eq('a refused CONGA names the condition that fired', nShort.glucose.absentReasons.conga1h, 'cadence-coarser-than-window');
       T.eq('…and the value stays null, never a 0', nShort.glucose.conga1h, null);
       T.eq('a record with no meal marker says so', nShort.glucose.absentReasons.postprandial, 'no-meal-markers');
       T.eq('…and publishes null, never an empty response', nShort.glucose.postprandial, null);
@@ -81609,8 +81616,8 @@
       );
       T.ok(
         'row 0907edcde0f0 · the spectral respiratory rate refuses when no HF bin beat the peak',
-        /respRate: peakP > 0 \? \+\(peakF \* 60\)/.test(dsp),
-        (dsp.match(/respRate: peakP[^\n]{0,60}/) || ['absent'])[0]
+        /respRate: _hfNo == null \? \+\(peakF \* 60\)/.test(dsp),
+        (dsp.match(/respRate: _hfNo[^\n]{0,60}/) || ['absent'])[0]
       );
       T.ok(
         'row e48b693fb537 · no SDANN surface substitutes zero for an uncomputable long-recording index',
@@ -162679,6 +162686,93 @@
       }
     });
 
+    /* MSX-20 — the largest bin of a band is a peak only when the band itself holds the rhythm. */
+    group('ECGDex + PulseDex MSX-20 — a band that only holds leakage has no peak, and a clock seam has no ULF', 'ecgdex-dsp · pulsedex-dsp · msx-20 · absence', function (T) {
+      var E = env.ECGDSP || env.EcgDsp;
+      var P = (env.PulseDex && env.PulseDex._bare) || null;
+      T.ok('both transforms are exposed', !!(E && E.lombScargle && P && P.lombScargle), 'ECGDSP / PulseDex');
+      if (!(E && E.lombScargle && P && P.lombScargle)) return;
+      // tones: [Hz, ms] pairs on a 900 ms train of 300 s
+      var tones = function (list) {
+        var rr = [],
+          ts = [],
+          s = 0;
+        while (s < 300) {
+          var v = 900;
+          list.forEach(function (p) {
+            v += p[1] * Math.sin(2 * Math.PI * p[0] * s);
+          });
+          rr.push(v);
+          ts.push(s);
+          s += v / 1000;
+        }
+        return { rr: rr, ts: ts };
+      };
+      [
+        [
+          'ECGDex 160',
+          function (d) {
+            return E.lombScargle(d.rr, d.ts, 160);
+          }
+        ],
+        [
+          'ECGDex 300',
+          function (d) {
+            return E.lombScargle(d.rr, d.ts, 300);
+          }
+        ],
+        [
+          'PulseDex',
+          function (d) {
+            return P.lombScargle(d.rr);
+          }
+        ]
+      ].forEach(function (row) {
+        var f = row[1];
+        var hi = f(tones([[0.45, 12]]));
+        T.eq(row[0] + ' · a pure 0.45 Hz rhythm gives no HF peak', hi.hfPeakHz, null);
+        T.eq(row[0] + ' · …and no breath rate', hi.respRate, null);
+        T.ok(
+          row[0] + ' · …and the two reasons are one sentence that names the outside rhythm',
+          /outside it/.test(hi.hfPeakReason) && hi.respRateReason === hi.hfPeakReason,
+          hi.hfPeakReason + ' / ' + hi.respRateReason
+        );
+        T.ok(row[0] + ' · …while the HF power itself stays a number', typeof hi.hf === 'number' && isFinite(hi.hf), String(hi.hf));
+        var near = f(tones([[0.41, 12]]));
+        T.eq(row[0] + ' · a rhythm just above the HF edge gives no HF peak', near.hfPeakHz, null);
+        var lo = f(tones([[0.02, 12]]));
+        T.eq(row[0] + ' · a pure 0.02 Hz rhythm gives no LF peak', lo.lfPeakHz, null);
+        T.ok(row[0] + ' · …and names the outside rhythm', /0\.04–0\.15 Hz band.*outside it/.test(lo.lfPeakReason), lo.lfPeakReason);
+        var both = f(
+          tones([
+            [0.1, 12],
+            [0.25, 12]
+          ])
+        );
+        T.ok(
+          row[0] + ' · control: planted 0.1 and 0.25 Hz rhythms keep their peaks',
+          Math.abs(both.lfPeakHz - 0.1) < 0.003 && Math.abs(both.hfPeakHz - 0.25) < 0.003,
+          both.lfPeakHz + ',' + both.hfPeakHz
+        );
+        T.ok(row[0] + ' · control: the breath rate is the planted 15 br/min', Math.abs(both.respRate - 15) < 0.2, String(both.respRate));
+        T.eq(row[0] + ' · control: no reason beside a value', [both.lfPeakReason, both.hfPeakReason, both.respRateReason].join('|'), '||');
+        var weak = f(
+          tones([
+            [0.02, 40],
+            [0.25, 4]
+          ])
+        );
+        T.ok(row[0] + ' · control: a breath rhythm at 1/100 of a slow rhythm is above its leakage and stays', Math.abs(weak.hfPeakHz - 0.25) < 0.003, String(weak.hfPeakHz));
+      });
+      if (typeof E.analyze === 'function' && typeof E.genSynthetic === 'function') {
+        var rec = E.genSynthetic({ durSec: 300, seed: 20261217 });
+        var plain = E.analyze(rec);
+        T.ok('control: the same record without a seam names its span', /the record spans/.test(plain.ulfReason), plain.ulfReason);
+        var seam = E.analyze(Object.assign({}, rec, { clockResyncs: [{ idx: Math.floor(rec.int16.length / 2) }] }));
+        T.eq('a record with a clock seam refuses ULF and names the seam', [seam.ulf, seam.ulfSpanH, seam.ulfReason].join('|'), '||clock-seam');
+      }
+    });
+
     /* MET-8e — the LF and HF peak frequencies and the VHF band, on ECGDex and PulseDex. Every figure
        here is synthetic. The reference below is the classic two-pass Lomb–Scargle periodogram over the
        same grid, and it shares no code with the DSPs. VHF sits outside total power. A band with no
@@ -170841,7 +170935,7 @@
           Array.isArray(ev) &&
             ev.length > 0 &&
             ev.every(function (e) {
-              return isFinite(e.startTMs) && isFinite(e.nadir) && isFinite(e.depth) && isFinite(e.duration);
+              return [e.startTMs, e.nadir, e.depth, e.duration].every(Number.isFinite); // isFinite(null) is true
             }),
           JSON.stringify(ev && ev[0])
         );
@@ -174136,7 +174230,7 @@
       var e = G.analyze(G.parseCSV(rows.join('\n')), null, {});
       T.eq('CONTROL · the record measures no cadence', e.cadence, null);
       T.eq('F092 · the one session names the unmeasured cadence', e.sessionsReason, 'cadence-unmeasured');
-      T.eq('F093 · CONGA refuses with the cadence reason, not the pair count', e.absentReasons && e.absentReasons.conga2, 'cadence-unmeasured');
+      T.eq('F093 · CONGA refuses with the cadence reason, not the pair count', e.absentReasons && e.absentReasons.conga2h, 'cadence-unmeasured');
       T.eq('F094 · the null nocturnal figure names the cadence', e.nocturnalHypoReason, 'cadence-unmeasured');
       // a measured cadence keeps every reason off
       var rows2 = ['Timestamp,Glucose'];
