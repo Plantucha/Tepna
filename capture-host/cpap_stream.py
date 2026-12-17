@@ -512,7 +512,7 @@ class LiveStreamController:
         self._therapy_end_sink = None  # this session's flow witness, kept for `ended_on_flow`
         self._task = None
         self._stop = None
-        self._interval_ms = DEFAULT_INTERVAL_MS  # what the running stream was asked for
+        self._interval_ms: int  # what the running stream was asked for; each start sets it before the task exists
         self._disconnect = None
         # §7 START/STOP CONCURRENCY. `_start` has an `await self._connect()` BETWEEN the `_running()` check
         # and assigning `_task`, so two concurrent op("start") calls both pass the check and both spawn a
