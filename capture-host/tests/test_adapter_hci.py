@@ -237,9 +237,12 @@ def test_no_rows_is_NOT_RUN_never_PASS():
 def test_the_sample_judges_exactly_two_radios_over_ten_minutes_with_one_missed_probe(monkeypatch):
     """The adoption gate reads this object, so its night is pinned row by row: the addresses are
     synthetic ones, one radio misses the eighth poll, and the caller names the night as synthetic."""
-    seen = []
+    seen, flags, real_row = [], [], H.row
+    monkeypatch.setattr(H, "row", lambda *a: flags.append(a[3]) or real_row(*a))
     monkeypatch.setattr(H, "verdict_object", lambda rows, **kw: seen.append((rows, kw)) or {"v": 1})
     assert H.verdict_sample() == {"v": 1}
+    # `row` writes None and False as the same "0", so the flag is read where it is passed
+    assert [type(f) for f in flags] == [bool] * 20
     t0 = 1_700_000_000_000
 
     def want(i, hci, mac, pinned, responds, ms):
