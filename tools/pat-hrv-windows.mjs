@@ -190,7 +190,7 @@ function beatsECG(file) {
   const runsText = runsOf(file, 'ECG');
   const text = fs.readFileSync(file, 'utf8');
   const seamsText = seamsOf(file, 'ECG');
-  const rec = ECG.parseECG(text, { runsText, seamsText });
+  const rec = runsText || seamsText ? ECG.parseECG(text, { runsText, seamsText }) : ECG.parseECG(text);
   if (!rec || !rec.int16 || !rec.int16.length || !rec.t0Ms) return null;
   const idx = ECG.detectPeaks(rec.int16, ECG.bandpass(rec.int16, rec.fs), rec.fs);
   if (!idx || idx.length < 100) return null;
@@ -204,7 +204,7 @@ function beatsPPG(file) {
   const runsText = runsOf(file, 'PPG');
   const text = fs.readFileSync(file, 'utf8');
   const seamsText = seamsOf(file, 'PPG');
-  const rec = PPG.parsePPG(text, { runsText, seamsText });
+  const rec = runsText || seamsText ? PPG.parsePPG(text, { runsText, seamsText }) : PPG.parsePPG(text);
   if (!rec) return null;
   const an = PPG.analyze(rec);
   if (!an || !an.tt || an.tt.length < 100) return null;

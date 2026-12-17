@@ -88,7 +88,7 @@ function selftest() {
   ok(clockSteps({ recordedSeams: [] }, { at }).recorded === 0, 'an empty sidecar reads as a measured 0');
   ok(clockSteps({ recordedSeams: [{}] }, { at }).unplaced === 1, 'a seam with no time is counted, never dropped');
   ok(stepsInside(s.steps, 1500, 5001).length === 1 && stepsInside(s.steps, 1500, 5000).length === 0, 'a step on the edge is outside the window');
-  console.log(bad ? `pat-window-gates: ${bad} of ${ran} FAILED` : `pat-window-gates: all ${ran} passed`);
+  console.log(bad ? `pat-window-gates: ${bad} of ${ran} FAILED` : `✓ all ${ran} selftests passed`);
   return bad === 0;
 }
 
