@@ -1520,6 +1520,11 @@ export const SEEDS = [
     at: 'resp-acc-analysis.js:65',
     state: 'fixed',
     note: 'BOOKKEEPING. Already fixed on main and hand-read 2026-12-17 by Osprey against origin/main 3737ab5d0: edfHeaderMs routes both EDF headers through mkTMs, which range-checks each component and returns null.'
+  },
+  {
+    at: 'glucodex-dsp.js:1372',
+    state: 'fixed',
+    note: 'A record with under 20 finite readings, or with one value throughout, now answers `detected: null` with a reason and a count. The export publishes that refusal. `detected: false` means checked and clean.'
   }
 ];
 
