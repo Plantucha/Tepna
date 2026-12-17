@@ -264,19 +264,18 @@ export function buildVerdict({ rows, walked, unreachable, tree, commit, unlisted
    one. Shrike 2691 F3: an absent sidecar is validity UNKNOWN for that stream, so the count says how
    much of the run read its streams without one. It annotates; it does not refuse (§∅, coverage). */
 export function sidecarTally(rows) {
-  const out = {};
+  // a COUNT of streams per state: a state no stream reached is 0 streams, and the whole tally is null when no night read one
+  const out = Object.fromEntries(VALIDITY_STATES.map((k) => [k, 0]));
   let any = false;
   for (const r of rows)
     for (const k of VALIDITY_STATES) {
       const n = r && r.sidecars && r.sidecars[k];
       if (Number.isFinite(n)) {
-        out[k] = (out[k] || 0) + n;
+        out[k] += n;
         any = true;
       }
     }
-  if (!any) return null;
-  for (const k of VALIDITY_STATES) out[k] = out[k] || 0;
-  return out;
+  return any ? out : null;
 }
 
 export function summaryLine({ walked, eligible, scored, held, raw, tie, heldShare }) {
@@ -679,13 +678,7 @@ export function selftest() {
       t.push(ok('2691 · each stream read counts its sidecar state', pair && pair.sidecars.absent === 3 && Object.keys(pair.sidecars).length === 1, pair && pair.sidecars));
       writeFileSync(join(dir, 'h10_AAAA_ECGRUNS.txt'), '# runs\n');
       const pair2 = pairNight(dir, readers);
-      t.push(
-        ok(
-          '2691 · a sidecar on disk counts as its own state',
-          pair2 && pair2.sidecars.absent === 2 && pair2.sidecars.absent + (pair2.sidecars.empty || 0) + (pair2.sidecars.read || 0) === 3,
-          pair2 && pair2.sidecars
-        )
-      );
+      t.push(ok('2691 · a sidecar on disk counts as its own state', pair2 && pair2.sidecars.absent === 2 && Object.values(pair2.sidecars).reduce((x, y) => x + y, 0) === 3, pair2 && pair2.sidecars));
       const short = runNight(dir, { ecgTimes: (text) => (text === 'xx' ? { t0Ms: 0, durSec: 60, times: [] } : null), footTimes: () => rec });
       t.push(
         ok(
