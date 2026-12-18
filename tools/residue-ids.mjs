@@ -60,7 +60,7 @@ import { isCliEntry } from './argv-guard.mjs';
 /* THE POINTER JUDGE HAS ONE HOME. `tools/residue-cite-drift.mjs` classifies a citation, and this
    reader borrows that judgement rather than keeping a second copy, so the two tools can never
    disagree about what `moved` means. */
-import { citations, identifiers, judge, suffixCandidates, toLines, trySpellings } from './residue-cite-drift.mjs';
+import { citations, identifiers, idsForCite, judge, suffixCandidates, toLines, trySpellings } from './residue-cite-drift.mjs';
 
 /* `verdict.js` is CommonJS and sits at the repo root; this is the idiom `tools/mutate.mjs` uses. */
 const Verdict = createRequire(import.meta.url)('../verdict.js');
@@ -177,7 +177,9 @@ export function parseRows(text) {
    which gates on `line.startsWith('| 20')` and splits on `' | '`. So the row's own claim that every
    ledger gate drops the key is too wide: the two readers DISAGREED about which rows exist, and only
    this one was silent about the disagreement. */
-const KEY_ATTEMPT = /^\d{4}-\d{2}-\d{2}-.+$/;
+/* A DATE WITH ONE DIGIT IN THE MONTH OR DAY IS STILL AN ATTEMPT. `2026-9-2-slug` matched neither pattern,
+   so the row left both halves of the tool in silence, which is the defect this pair exists to end. */
+const KEY_ATTEMPT = /^\d{4}-\d{1,2}-\d{1,2}-.+$/;
 const KEY_PARSES = /^\d{4}-\d{2}-\d{2}-[a-z0-9-]+$/;
 
 /**
@@ -199,6 +201,9 @@ const KEY_PARSES = /^\d{4}-\d{2}-\d{2}-[a-z0-9-]+$/;
 export function ledgerShape(text) {
   return [...rowShape(text).malformed.map((m) => `malformed row: ${m}`), ...unparsedRows(text).map((u) => `line ${u.line}: key cell \`${u.cell}\` does not parse`)];
 }
+
+/** Pure. Why the tip of the base ref cannot answer the collision question, or null when it can. */
+export const unreadableTip = (tipText, base) => (tipText === null ? `\`${LEDGER_PATH}\` cannot be read at the tip of \`${base}\`, so no collision was checked.` : null);
 
 export function unparsedRows(text) {
   const out = [];
@@ -1306,7 +1311,7 @@ export function rowPointerState(rowText, reader, isTracked = null) {
       st.detail.push({ path: c.path, line: c.line, verdict: 'unresolved' });
       continue;
     }
-    const j = judge(c, lines, ids);
+    const j = judge(c, lines, idsForCite(c, ids));
     if (j.verdict === 'anchored') {
       st.anchored += 1;
     } else if (j.verdict === 'moved') {
@@ -1803,6 +1808,11 @@ function main() {
     refuse(`\`${LEDGER_PATH}\` does not exist at \`${base}\`.`, ['If the ledger is genuinely new, say so explicitly with --base <the commit that introduced it>.']);
   }
 
+  /* ∅ THE TIP IS THE SIDE A COLLISION COMES FROM. The merge base can hold the ledger while the tip does
+     not, and the collision check then read no row and printed "none colliding" (Shrike 666 S2). */
+  const tipRefusal = unreadableTip(tipText, base);
+  if (tipRefusal) refuse(tipRefusal, ['The merge base carries the ledger and the tip of the base ref does not, so a key that landed since then cannot be seen.']);
+
   const headText = readAt('HEAD');
   if (headText === null) {
     refuse(`\`${LEDGER_PATH}\` does not exist at HEAD.`, ['The ledger is committed on main; a branch must not delete it.']);
@@ -2033,6 +2043,9 @@ if (IS_CLI && process.argv.includes('--selftest')) {
     assert(unparsedRows('| <key> | logged | source | defect | evidence | state |').length === 0, 'the table header is not a key attempt');
     assert(unparsedRows('|---|---|---|---|---|---|').length === 0, 'the separator row is not a key attempt');
     assert(unparsedRows('see 2026-11-02-a_key for the trap').length === 0, 'a key inside prose is not a table row');
+    assert(unparsedRows('| 2026-9-2-short-date | d |').length === 1, 'a month and day of one digit is a key attempt');
+    assert(unparsedRows('| 2026-09-2-short-day | d |').length === 1, 'a day of one digit is a key attempt');
+    assert(unreadableTip(null, 'origin/main') !== null && unreadableTip('', 'origin/main') === null, 'an absent tip ledger is refused, and an empty one was read');
     assert(unparsedRows('| 2026-11-02 | logged |').length === 0, 'a bare date with no slug is not a key attempt');
     assert(unparsedRows('').length === 0 && unparsedRows(null).length === 0, 'no text reads as no finding');
     assert(ledgerShape(BASE).length === 0, 'a well-formed ledger has no unreadable row');
@@ -2569,7 +2582,8 @@ if (IS_CLI && process.argv.includes('--selftest')) {
       const here = path.dirname(fileURLToPath(import.meta.url));
       mkdirSync(path.join(scratch, 'tools'));
       mkdirSync(path.join(scratch, 'briefs'));
-      for (const f of ['residue-ids.mjs', 'argv-guard.mjs', 'residue-cite-drift.mjs', 'regex-escape-core.mjs']) copyFileSync(path.join(here, f), path.join(scratch, 'tools', f));
+      for (const f of ['residue-ids.mjs', 'argv-guard.mjs', 'residue-cite-drift.mjs', 'regex-escape-core.mjs', 'verdict-exit.mjs', 'write-root.mjs'])
+        copyFileSync(path.join(here, f), path.join(scratch, 'tools', f));
       copyFileSync(path.join(here, '..', 'verdict.js'), path.join(scratch, 'verdict.js'));
       const K = '2026-10-20-a-scratch-row';
       const g = (...a) => execFileSync('git', ['-c', 'user.email=a@b.c', '-c', 'user.name=selftest', ...a], { cwd: scratch, encoding: 'utf8' });
@@ -2654,7 +2668,8 @@ if (IS_CLI && process.argv.includes('--selftest')) {
       const here = path.dirname(fileURLToPath(import.meta.url));
       mkdirSync(path.join(scratch, 'tools'));
       mkdirSync(path.join(scratch, 'briefs'));
-      for (const f of ['residue-ids.mjs', 'argv-guard.mjs', 'residue-cite-drift.mjs', 'regex-escape-core.mjs']) copyFileSync(path.join(here, f), path.join(scratch, 'tools', f));
+      for (const f of ['residue-ids.mjs', 'argv-guard.mjs', 'residue-cite-drift.mjs', 'regex-escape-core.mjs', 'verdict-exit.mjs', 'write-root.mjs'])
+        copyFileSync(path.join(here, f), path.join(scratch, 'tools', f));
       copyFileSync(path.join(here, '..', 'verdict.js'), path.join(scratch, 'verdict.js'));
       const g = (...a) => execFileSync('git', ['-c', 'user.email=a@b.c', '-c', 'user.name=selftest', ...a], { cwd: scratch, encoding: 'utf8' });
       const ledger = path.join(scratch, 'briefs', 'RESIDUE.md');

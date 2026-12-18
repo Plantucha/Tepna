@@ -132,6 +132,10 @@
  * --ff-only`, quiet, best-effort, 60 s each) BEFORE the query. Opt-in, not default, because a root
  * can be a WORKING tree (a peer's PR checkout, or a tree that is not a git repo at all) —
  * pulling someone's checkout out from under them is §👥's whole failure class one directory over.
+ *
+ * WRITE-ROOT READING (brief WRITE-ROOT-ADOPTION-2026-11-03 §3, `pending` row 2026-12-17). The index,
+ * the search log and the session stamps go to the state folder that all checkouts share. A run from
+ * any checkout reads and writes the same files. The row stays pending, as the brief asks.
  */
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';

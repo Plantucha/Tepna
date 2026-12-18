@@ -39,6 +39,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { isCliEntry } from './argv-guard.mjs';
 import { boundedFetch } from './net-bound.mjs';
+import { writeRootOrDie } from './write-root.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(HERE, '..');
@@ -345,6 +346,8 @@ async function main() {
     process.exit(status === 'PASS' ? 0 : 1);
   }
   if (argv.includes('--harvest')) {
+    /* The write reading (WRITE-ROOT-ADOPTION-2026-11-03 §3): the query set is a tracked file. */
+    writeRootOrDie(import.meta.url);
     const set = harvest();
     const { writeFileSync, mkdirSync } = await import('node:fs');
     mkdirSync(dirname(QUERY_SET), { recursive: true });

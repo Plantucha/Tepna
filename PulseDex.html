@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="ce660fb60963" data-compute-hash="9bc7d289bc63"><head>
+<html lang="en" data-manifest-hash="89681d19428f" data-compute-hash="e1d0a8c01b2a"><head>
 <!--
   PulseDex.src.html — Tepna
   Copyright 2026 Michal Planicka
@@ -9,7 +9,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-1nyibnEr/5RpuJUBiDOr5BCNFdLciCDGP1a/rdcQ3Eg=' 'sha256-2jUy3JaYvwHq9XkOlzsr2GG/EHTD93PfLmoZFhumtUs=' 'sha256-46x18Y8SE8UUdyTyYLID9vNrjYXC9/QiMpf0B0WsuyE=' 'sha256-4EgmGRUU5BEIPe+9eTx20PQNF9s4elP5c+7Pzy3DuTg=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-B4+TSPtldCcuKazr3rG84DwnG8eLYrgt476Lzo/CWnQ=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Lw3hx8XH4ERubGcyW3RrHWvRoHSXf8qmD1zmFroSFh4=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-Ymmx9POu5Vqs9rJRdt078yzmb3ZuYoZHfZD9Jx02kFk=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-eXotCo/mx8zeJj3Vtf19Fx0PDu7pZNvsRoPlwIOSwrE=' 'sha256-nXCFKdZN4ilfn0YPUhq371LoN9VXckeyxhp/8RDV+uk=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-s4iE6mrfTaFV2WeqwbmOhj3TOrYbJiNhF0ZZ9JsPcPQ=' 'sha256-sH2zcem3XO98hxUUreAPps78dztWHR1+8dPrGCperK0=' 'sha256-vF+vpMQoNRQWcdgXhwbznCHKF3UqXw+Oqe5Ptn3xYb4=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ=' 'sha256-z9OjHF6Ppt7iIsMfxZSWc3WdPQ1vU4HezDbd1ODkkSM='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-1nyibnEr/5RpuJUBiDOr5BCNFdLciCDGP1a/rdcQ3Eg=' 'sha256-2jUy3JaYvwHq9XkOlzsr2GG/EHTD93PfLmoZFhumtUs=' 'sha256-46x18Y8SE8UUdyTyYLID9vNrjYXC9/QiMpf0B0WsuyE=' 'sha256-4EgmGRUU5BEIPe+9eTx20PQNF9s4elP5c+7Pzy3DuTg=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-B4+TSPtldCcuKazr3rG84DwnG8eLYrgt476Lzo/CWnQ=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Lw3hx8XH4ERubGcyW3RrHWvRoHSXf8qmD1zmFroSFh4=' 'sha256-Tm49eKQ6sAfcfJrbXgW0IUi4V0AhlxAZIeOHEZNRaro=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-Ymmx9POu5Vqs9rJRdt078yzmb3ZuYoZHfZD9Jx02kFk=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-eXotCo/mx8zeJj3Vtf19Fx0PDu7pZNvsRoPlwIOSwrE=' 'sha256-nXCFKdZN4ilfn0YPUhq371LoN9VXckeyxhp/8RDV+uk=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-sH2zcem3XO98hxUUreAPps78dztWHR1+8dPrGCperK0=' 'sha256-vF+vpMQoNRQWcdgXhwbznCHKF3UqXw+Oqe5Ptn3xYb4=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ=' 'sha256-z9OjHF6Ppt7iIsMfxZSWc3WdPQ1vU4HezDbd1ODkkSM='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>PulseDex — Raw RR Analyzer · v3.11.1</title>
@@ -3203,6 +3203,23 @@ body.light .ctx-note{border-top-color:rgba(0,0,0,.06)}
     MOS_LONG: 15, // McGill OxiMetry ODI-4 grade thresholds
     QFLOOR: 50 // HRV consensus quality floor (%)
   });
+  /* ── EDGE-SETTLE FLOORS ────────────────────────────────────────────────────────────────────────────
+     Seconds that each sensor needs at the start and at the end of a session before its signal is
+     clean. Source: `briefs/EDGE-SETTLE-FLOOR-2026-10-18-BRIEF.md` §3 and §4.1 — the p95 settle time
+     over the 90 folded nights, read on 2026-10-20 with `tools/edge-settle.mjs`. Fixed, never fitted
+     per night: a cut that each night measures on its own signal lets the data choose the data.
+
+     `MIN_SPAN_SEC` is one 5-min epoch. A recording that keeps less than that after the floors keeps
+     its whole span and names the reason, because the floors were measured on whole nights.
+
+     OUTSIDE `K` ON PURPOSE. `KERNEL_HASH` covers `K`, and six of the nine nodes have no measured
+     floor. Each export that applies a floor prints the floor itself, so a drift is visible there. */
+  var EDGE_SETTLE = Object.freeze({
+    MIN_SPAN_SEC: 300,
+    ecg: Object.freeze({ sensor: 'polar-h10', startSec: 140, endSec: 210 }),
+    ppg: Object.freeze({ sensor: 'polar-verity-sense', startSec: 270, endSec: 260 }),
+    oxy: Object.freeze({ sensor: 'o2ring', startSec: 60, endSec: 50 })
+  });
   function fnv1a(s) {
     var h = 0x811c9dc5;
     for (var i = 0; i < s.length; i++) {
@@ -3213,7 +3230,7 @@ body.light .ctx-note{border-top-color:rgba(0,0,0,.06)}
   }
   var KERNEL_VERSION = '1.0.0';
   var KERNEL_HASH = fnv1a(KERNEL_VERSION + '|' + JSON.stringify(K));
-  g.DexKernel = { K: K, VERSION: KERNEL_VERSION, HASH: KERNEL_HASH, fnv1a: fnv1a };
+  g.DexKernel = { K: K, VERSION: KERNEL_VERSION, HASH: KERNEL_HASH, EDGE_SETTLE: EDGE_SETTLE, fnv1a: fnv1a };
 })(typeof window !== 'undefined' ? window : globalThis);
 </script>
 <script data-inline-src="dex-escape.js">/* ════ Tepna · shared HTML escaper (dex-escape.js) ─────────────────────────
@@ -9587,6 +9604,36 @@ body.light .ctx-note{border-top-color:rgba(0,0,0,.06)}
   const VHF_HI_HZ = 0.5;
   const LF_PEAK_NONE = 'no spectral power in the 0.04–0.15 Hz band, so it holds no peak';
   const HF_PEAK_NONE = 'no spectral power in the 0.15–0.4 Hz band, so it holds no peak';
+  /* MSX-20 §∅ — THE LARGEST BIN OF A BAND IS NOT YET A PEAK. A rhythm outside the band leaves power
+     inside it, and the search then published that leakage as the centre of a rhythm: a pure 0.45 Hz
+     series gave an HF peak and a breath rate. Two tests decide, over the grid already computed.
+     SLOPE: the neighbour bin just outside the band is higher, so the band only holds a shoulder.
+     LEAKAGE: a record of T seconds leaks at most 1/(π·Δf·T)² of a tone's power to a bin Δf away. The
+     bin must pass LEAK_MARGIN times that share of the strongest bin outside the band. The margin is
+     a node convention (twice the amplitude) and carries no citation. Second-order beat products are
+     not leakage, and this test does not claim them. */
+  const LEAK_MARGIN = 4;
+  /** @param {number[]} P power per bin @param {number} fLo first bin, Hz @param {number} df bin step, Hz
+      @param {number} lo band start @param {number} hi band end @param {number} spanS record span, s
+      @returns {string|null} why the band holds no peak, or null when it holds one */
+  function _bandPeakRefusal(P, fLo, df, lo, hi, spanS) {
+    let j = -1,
+      o = -1;
+    for (let k = 0; k < P.length; k++) {
+      const f = fLo + k * df;
+      if (f >= lo && f < hi) {
+        if (j < 0 || P[k] > P[j]) j = k;
+      } else if (o < 0 || P[k] > P[o]) o = k;
+    }
+    if (j < 0 || o < 0) return null;
+    const name = 'the ' + lo + '–' + hi + ' Hz band';
+    const below = j > 0 && fLo + (j - 1) * df < lo && P[j - 1] > P[j];
+    const above = j + 1 < P.length && fLo + (j + 1) * df >= hi && P[j + 1] > P[j];
+    if (below || above) return 'the power in ' + name + ' only rises toward a rhythm outside it, so the band holds no peak';
+    const cycles = Math.abs(j - o) * df * spanS;
+    if (cycles >= 1 && P[j] <= (LEAK_MARGIN * P[o]) / Math.pow(Math.PI * cycles, 2)) return 'the power in ' + name + ' is no more than a stronger rhythm outside it leaks, so the band holds no peak';
+    return null;
+  }
   const _vhfNyqReason = (fNyq) => 'the series Nyquist (' + fNyq.toFixed(3) + ' Hz) sits below the 0.5 Hz VHF edge, so the band is not whole';
   function _pdBandMs2(v) {
     if (typeof v !== 'number' || !isFinite(v)) return null;
@@ -9638,6 +9685,8 @@ body.light .ctx-note{border-top-color:rgba(0,0,0,.06)}
       lfPeakF = 0,
       lfPeakP = 0,
       vhf = 0;
+    /** @type {number[]} */
+    const _pw = []; // MSX-20 — the power of every bin, for the peak tests
     for (let kf = 0; kf < nfFull; kf++) {
       const f = fLo + kf * df,
         w = 2 * Math.PI * f;
@@ -9676,6 +9725,7 @@ body.light .ctx-note{border-top-color:rgba(0,0,0,.06)}
         dS = ct * ct * ssSum - 2 * ct * st * scSum + st * st * ccSum;
       const P = 0.5 * ((nC * nC) / (dC || 1) + (nS * nS) / (dS || 1));
       const e = P * df;
+      _pw.push(P);
       tpFull += e; // every evaluated bin — the Parseval denominator
       if (f >= fHi && f < VHF_HI_HZ) vhf += e; // MET-8e — VHF sits above the reported bands
       /* Everything below stays bounded by the ANALYSED band. Two things would break without the
@@ -9713,6 +9763,8 @@ body.light .ctx-note{border-top-color:rgba(0,0,0,.06)}
        is holding. */
     const _belowFloor = variance < RR_VAR_MIN_MS2;
     if (_belowFloor) vlf = lf = hf = peakP = peakF = gPeakP = gPeakF = lfPeakP = lfPeakF = vhf = 0; // residue is not power
+    const _lfNo = lfPeakP > 0 ? _bandPeakRefusal(_pw, fLo, df, 0.04, 0.15, t[N - 1] - t[0]) : LF_PEAK_NONE,
+      _hfNo = peakP > 0 ? _bandPeakRefusal(_pw, fLo, df, 0.15, fHi, t[N - 1] - t[0]) : HF_PEAK_NONE;
     const sc = tpFull > 0 ? variance / tpFull : 1; // calibrate ∫PSD = variance over the FULL support (§3.1)
     // DEEP-AUDIT-2026-07-14 §3: tp is the band SUM, so vlf+lf+hf==totalPower holds EXACTLY rather than to
     // within rounding — mirrors ECGDex:601 / PpgDex. (Immaterial here vs the ±1–2 ms² rounding, but keeps
@@ -9739,10 +9791,10 @@ body.light .ctx-note{border-top-color:rgba(0,0,0,.06)}
       vlf: _v,
       lf: _l,
       hf: _h,
-      lfPeakHz: lfPeakP > 0 ? +lfPeakF.toFixed(4) : null,
-      lfPeakReason: lfPeakP > 0 ? null : LF_PEAK_NONE,
-      hfPeakHz: peakP > 0 ? +peakF.toFixed(4) : null,
-      hfPeakReason: peakP > 0 ? null : HF_PEAK_NONE,
+      lfPeakHz: _lfNo == null ? +lfPeakF.toFixed(4) : null,
+      lfPeakReason: _lfNo,
+      hfPeakHz: _hfNo == null ? +peakF.toFixed(4) : null,
+      hfPeakReason: _hfNo,
       vhf: fNyq >= VHF_HI_HZ ? _pdBandMs2(vhf * sc) : null,
       vhfReason: fNyq >= VHF_HI_HZ ? null : _vhfNyqReason(fNyq),
       /* Why the bands are absent, beside them. `null` on a published spectrum means it ran. */
@@ -9767,8 +9819,8 @@ body.light .ctx-note{border-top-color:rgba(0,0,0,.06)}
          arm above already refuses the sibling case. The reason travels beside the null, and the peak
          frequency itself can never be 0 inside this band, because the HF search starts at 0.15 Hz.
          Identical to `ecgdex-dsp.js:1574`, so the two nodes refuse the same case the same way. */
-      respRate: peakP > 0 ? +(peakF * 60).toFixed(1) : null, // breaths/min from HF peak
-      respRateReason: peakP > 0 ? null : 'no spectral peak in the 0.15–0.4 Hz band — respiration not recoverable from this RR series'
+      respRate: _hfNo == null ? +(peakF * 60).toFixed(1) : null, // breaths/min from HF peak
+      respRateReason: _hfNo == null ? null : peakP > 0 ? _hfNo : 'no spectral peak in the 0.15–0.4 Hz band — respiration not recoverable from this RR series'
     };
   }
 
@@ -11748,9 +11800,9 @@ body.light .ctx-note{border-top-color:rgba(0,0,0,.06)}
           tp: sh.length && _wv != null && _wl != null && _wh != null ? _wv + _wl + _wh : null,
           lfhf: slh.length ? +medianOf(slh).toFixed(3) : null,
           lfPeakHz: slp.length ? +medianOf(slp).toFixed(4) : null,
-          lfPeakReason: slp.length ? null : 'no admitted 5-min window held power in the 0.04–0.15 Hz band',
+          lfPeakReason: slp.length ? null : 'no admitted 5-min window held a peak in the 0.04–0.15 Hz band',
           hfPeakHz: shp.length ? +medianOf(shp).toFixed(4) : null,
-          hfPeakReason: shp.length ? null : 'no admitted 5-min window held power in the 0.15–0.4 Hz band',
+          hfPeakReason: shp.length ? null : 'no admitted 5-min window held a peak in the 0.15–0.4 Hz band',
           vhf: svh.length ? _pdBandMs2(medianOf(svh)) : null,
           vhfReason: svh.length ? null : 'no admitted 5-min window reached a 0.5 Hz Nyquist, so none holds the whole VHF band',
           respRate: srr.length ? +medianOf(srr).toFixed(1) : null,

@@ -34,6 +34,17 @@
     "durationSec": 40,
     "durationMin": 0.7,
     "startEpochMs": 1782021923891,
+    "computeStartMs": 1782021923891,
+    "computeEndMs": 1782021963884,
+    "edgeSettle": {
+      "applied": false,
+      "reason": "recording-shorter-than-floors",
+      "sensor": "polar-verity-sense",
+      "startFloorSec": 270,
+      "endFloorSec": 260
+    },
+    "epochGridStartMs": 1782021923891,
+    "epochGridSource": "own-start",
     "offsetMin": null,
     "beats": 43,
     "channel": 2,
@@ -363,6 +374,7 @@
     "epochs": [
       {
         "tMin": 0,
+        "tMs": 1782021923891,
         "beats": 42,
         "hr": 66,
         "meanRR": 912,

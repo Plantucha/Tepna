@@ -19,6 +19,9 @@
  *   node tools/cpap-corpus.mjs --root <sd-card-dir> [--out exports.json] [--stats]
  *
  * The tree is the stock ResMed layout: <root>/YYYYMMDD/YYYYMMDD_HHMMSS_{BRP,PLD,SA2,EVE,CSL}.edf
+ *
+ * WRITE-ROOT READING (brief WRITE-ROOT-ADOPTION-2026-11-03 §3, `pending` row 2026-12-17). The run
+ * writes only to the path that the caller gives to `--out`. No default lands in a checkout.
  * ════════════════════════════════════════════════════════════════════════════ */
 import fs from 'node:fs';
 import path from 'node:path';

@@ -24,10 +24,17 @@
  *                  its own glyph and its own sentence; NOT_APPLICABLE / NOT_RUN are NEVER a green
  *   population     `checked` of `eligible` mutants on the changed lines, `excluded` beside them
  *   reason         verbatim (null on PASS)
- * Two refusals, both rendered as UNKNOWN and never as PASS:
+ *   result         the counts the object carries: tested, killed, survived, excused, never ran
+ * Refusals, all rendered as UNKNOWN and never as PASS:
  *   · no object in the file (the gate crashed before deciding, or an older mutate.mjs ran)
  *   · the object's status and the shell exit code DISAGREE (PASS with exit ≠ 0, or FAIL with exit 0)
  *     — a consumer that trusts one over the other is guessing; it says so and shows both.
+ *   · a PASS whose own counts do not say what PASS says (a survivor, a mutant in no count, a `tested`
+ *     that is not the population). Any other status keeps its word and prints the mismatch under it.
+ *   · a line AFTER the last verdict that does not parse: that line may be the real final verdict, cut off.
+ * THE EXIT CODE SAYS THE MARKDOWN WAS WRITTEN, AND NOTHING ELSE. It is 0 for every status, UNKNOWN
+ * included: the CI step runs under `set -e` and prints the log tail after this, so a non-zero here would
+ * cut the report on the runs that need it most. A caller that wants the decision reads the object.
  * The object is validated with `verdict.js` first; an invalid object is rendered as UNKNOWN with the
  * validator's errors, because a malformed verdict is not a verdict.
  *
@@ -47,18 +54,64 @@ const V = createRequire(import.meta.url)(join(HERE, '..', 'verdict.js'));
 /* The last verdict object in an NDJSON text, or null. Per-file records and the pre-run exits share
    the stream; only an object carrying the schema is a verdict. Pure. */
 export function lastVerdict(text) {
-  let found = null;
+  return readStream(text).verdict;
+}
+
+/* The same read, with what it could not parse. `after` counts the unreadable lines below the verdict it
+   returns: a killed process leaves a cut-off last line, and an earlier verdict is not the last word. Pure. */
+export function readStream(text) {
+  const out = { verdict: null, unreadable: 0, after: 0 };
   for (const line of String(text || '').split('\n')) {
     if (!line.trim()) continue;
     let d;
     try {
       d = JSON.parse(line);
     } catch {
+      out.unreadable++;
+      out.after++;
       continue;
     }
-    if (d && d.schema === 'tepna.verdict/1') found = d;
+    if (d && d.schema === 'tepna.verdict/1') {
+      out.verdict = d;
+      out.after = 0;
+    }
   }
-  return found;
+  return out;
+}
+
+/* DO THE COUNTS SAY WHAT THE STATUS SAYS? `verdict.js` checks the population and leaves `result` to the
+   gate, so this is the one reader that can hold them together. `line` renders the counts the object
+   carries and `faults` names each mismatch. An absent count is not a zero: it stays out of the line, and
+   a sum that needs it reads as mutants that no count holds. Pure. */
+export function reconcile(v) {
+  const r = v.result;
+  if (!r || typeof r !== 'object') return { line: null, faults: v.status === 'PASS' ? ['it carries no counts'] : [] };
+  const num = (...names) => {
+    const k = names.find((n) => Number.isFinite(r[n]));
+    return k === undefined ? null : r[k];
+  };
+  const tested = num('tested');
+  const parts = [
+    ['killed', num('killed')],
+    ['survived', num('survivors', 'survived')],
+    ['excused', num('excused')],
+    ['undecided', num('undecided')],
+    ['never ran', num('invalid')]
+  ].filter(([, n]) => n !== null);
+  const count = Object.fromEntries(parts);
+  const faults = [];
+  if (tested === null || count.killed === undefined) {
+    if (v.status === 'PASS') faults.push('it does not say how many mutants it tested and killed');
+  } else {
+    const sum = parts.reduce((a, [, n]) => a + n, 0);
+    if (sum !== tested) faults.push(`${parts.map(([k, n]) => `${n} ${k}`).join(' + ')} is ${sum}, and it tested ${tested}`);
+    if (v.population && tested !== v.population.eligible) faults.push(`it tested ${tested} and its population holds ${v.population.eligible}`);
+  }
+  if (v.status === 'PASS') {
+    for (const k of ['survived', 'undecided', 'never ran']) if (count[k] > 0) faults.push(`${count[k]} mutant(s) are counted as ${k}`);
+    if (num('refuted') > 0) faults.push(`${num('refuted')} equivalence entr(ies) are refuted`);
+  }
+  return { line: tested === null ? null : `tested **${tested}** · ` + parts.map(([k, n]) => `${k} ${n}`).join(' · '), faults };
 }
 
 const GLYPH = { PASS: '✓', FAIL: '✕', SHORTFALL: '◐', UNDERPOWERED: '◔', UNKNOWN: '?', NOT_APPLICABLE: '○', NOT_RUN: '○' };
@@ -123,12 +176,20 @@ export function render(text, exitCode) {
 /* The decision: which status the summary shows and why. Pure, so the selftest pins every branch. */
 function renderStatus(text, exitCode) {
   const code = Number(exitCode);
-  const v = lastVerdict(text);
+  const { verdict: v, unreadable, after } = readStream(text);
   const head = (st, line) => `## Diff-scoped JS mutation\n\n**${GLYPH[st] || '?'} ${st}** — ${line}\n`;
   if (!v)
     return {
       status: 'UNKNOWN',
-      md: head('UNKNOWN', `no \`tepna.verdict/1\` object in the gate's output (exit \`${exitCode}\`) — the gate did not report a decision, so this summary cannot show one. Not a pass.`)
+      md: head(
+        'UNKNOWN',
+        `no \`tepna.verdict/1\` object in the gate's output (exit \`${exitCode}\`) — the gate did not report a decision, so this summary cannot show one. Not a pass.${unreadable ? ` ${unreadable} line(s) of it could not be parsed.` : ''}`
+      )
+    };
+  if (after)
+    return {
+      status: 'UNKNOWN',
+      md: head('UNKNOWN', `${after} line(s) after the last readable verdict (\`${v.status}\`, exit \`${exitCode}\`) could not be parsed, so that verdict may not be the final one. Not a pass.`)
     };
   const val = V.validate(v);
   if (!val.ok)
@@ -143,12 +204,21 @@ function renderStatus(text, exitCode) {
       status: 'UNKNOWN',
       md: head('UNKNOWN', `the verdict says \`${v.status}\` but the process exited \`${exitCode}\` — the two APIs disagree, and a consumer that picks one is guessing. Not a pass.`)
     };
+  const { line: counts, faults } = reconcile(v);
+  if (v.status === 'PASS' && faults.length)
+    return {
+      status: 'UNKNOWN',
+      md: head('UNKNOWN', `the verdict says \`PASS\` and its own counts do not: ${faults.join(' · ')}. Not a pass.`)
+    };
   const p = v.population || {};
   const lines = [
     head(v.status, SENTENCE[v.status] || 'see the reason below.'),
     `checked **${p.checked}** of ${p.eligible} mutant(s) on the changed lines (${p.excluded} excluded) · criterion \`${v.criterion && v.criterion.name} ≤ ${v.criterion && v.criterion.threshold}\` · exit \`${exitCode}\`` +
       (v.base ? ` · base \`${v.base}\`` : '')
   ];
+  if (counts) lines.push('', counts);
+  if (faults.length) lines.push('', `⚠ the counts do not add up: ${faults.join(' · ')}.`);
+  if (unreadable) lines.push('', `⚠ ${unreadable} line(s) before the verdict could not be parsed, so a file can be missing from this summary.`);
   if (v.reason) lines.push('', `> ${v.reason}`);
   return { status: v.status, md: lines.join('\n') + '\n' };
 }
@@ -217,6 +287,34 @@ function selftest() {
   ok('an INVALID object (PASS over checked 0) → UNKNOWN with the validator error', r7.status === 'UNKNOWN' && /examined-nothing/.test(r7.md), r7.md);
   ok('an eighth status word → UNKNOWN via the validator, never rendered as itself', render(nd({ ...pass, status: 'GREEN' }), 0).status === 'UNKNOWN');
 
+  /* THE COUNTS AGAINST THE STATUS. Each object below passes `verdict.js`, which reads the population and
+     not the result, so this renderer is where the two can be held together. */
+  const real = { tested: 10, killed: 8, survivors: 0, excused: 2, refuted: 0, invalid: 0 };
+  const rOk = render(nd({ ...pass, result: real }), 0);
+  ok('counts · a PASS whose counts add up stays a PASS and prints them', rOk.status === 'PASS' && /tested \*\*10\*\* · killed 8 · survived 0 · excused 2 · never ran 0/.test(rOk.md), rOk.md);
+  for (const [name, result, want] of [
+    ['three survivors', { tested: 10, killed: 7, survived: 3 }, /3 mutant\(s\) are counted as survived/],
+    ['two undecided', { tested: 10, killed: 8, undecided: 2 }, /2 mutant\(s\) are counted as undecided/],
+    ['a mutant in no count', { tested: 10, killed: 9 }, /9 killed is 9, and it tested 10/],
+    ['four tested of a population of ten', { tested: 4, killed: 4 }, /tested 4 and its population holds 10/],
+    ['a refuted excuse', { ...real, refuted: 1 }, /1 equivalence entr/],
+    ['no killed count', { tested: 10 }, /does not say how many/]
+  ]) {
+    const r = render(nd({ ...pass, result }), 0);
+    ok(`counts · a PASS over ${name} → UNKNOWN that names it`, r.status === 'UNKNOWN' && want.test(r.md), r.md);
+  }
+  const rBad = render(nd({ ...fl, result: { tested: 10, killed: 8, survivors: 1 } }), 1);
+  ok(
+    'counts · a FAIL keeps its word and its finding, and the mismatch is printed under it',
+    rBad.status === 'FAIL' && /do not add up: 8 killed \+ 1 survived is 9/.test(rBad.md) && /a\.js:7/.test(rBad.md),
+    rBad.md
+  );
+  const cut = '{"schema":"tepna.verdict/1","status":"PA';
+  const rCut = render(nd(up) + cut, 'none');
+  ok('stream · a cut-off line after a verdict → UNKNOWN, never the earlier verdict as the last word', rCut.status === 'UNKNOWN' && /may not be the final one/.test(rCut.md), rCut.md);
+  const rPre = render('not json\n' + nd({ ...pass, result: real }), 0);
+  ok('stream · an unreadable line BEFORE the verdict is counted and changes no status', rPre.status === 'PASS' && /1 line\(s\) before the verdict/.test(rPre.md), rPre.md);
+
   /* THE BUDGET SPLIT. These pin the shape of the table and, more importantly, what earns a row:
      a record has to carry both passes, because a blank cell in a budget table reads as zero. */
   const phased = { file: 'oxydex-dsp.js', survivors: [], calibrationMs: 82000, mutantPassMs: 557000, jobs: 4, tested: 27 };
@@ -247,12 +345,14 @@ function main(argv) {
     return 2;
   }
   let text = '';
+  let unread = '';
   try {
     text = readFileSync(file, 'utf8');
-  } catch {
+  } catch (e) {
     /* an absent file is the no-object case: rendered as UNKNOWN below, never as a pass */
+    unread = `\n⚠ the gate's output file could not be read (${e.code || 'unknown error'}), so this is not a gate that stayed silent.\n`;
   }
-  process.stdout.write(render(text, code).md);
+  process.stdout.write(render(text, code).md + unread);
   return 0;
 }
 

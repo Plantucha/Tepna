@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="12991f48da75" data-compute-hash="c4fd2fe43d64">
+<html lang="en" data-manifest-hash="6c90e79813be" data-compute-hash="eefb594e15d2">
 <head>
 <!--
   CPAPDex.src.html — Tepna
@@ -10,7 +10,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'self' (NOT 'none') — this bundle fetches committed LOCAL sample files; 'self' still blocks every REMOTE origin. object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-3ctYhKMIdQDWuU4o/liPkkPFWLEywPsbLcCAbO9GzhU=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-4sn4Sqq6q0OCwTNDDeHkwCXHqiOcvaV/8WwxOI4V5Kw=' 'sha256-6gQdbdG1kWUf7bsaXJzY3BL/NE+3xZ8HC9GbS3pe/rQ=' 'sha256-7YBscvnGG8W0ETJ+V4AOFMGVjFNRZ9DXMuofcMHJtCA=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-AvMOJ1Lm+SgHTukyXiiAcEVElHrwctovBcETglIBL8M=' 'sha256-B4+TSPtldCcuKazr3rG84DwnG8eLYrgt476Lzo/CWnQ=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-OBOS+GD86Xma2Wp8x8NRnGJ6YaAuNgqQh/JqVayj9m0=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-eXotCo/mx8zeJj3Vtf19Fx0PDu7pZNvsRoPlwIOSwrE=' 'sha256-oj9z5dApDIpbuAfdLjO/RXRtWID2WRvcqSyJQK3BAfY=' 'sha256-siuGyTbzmwoBV3OA0SQ5qDCENPq6Bk+LHHvG4MxauiA=' 'sha256-vF+vpMQoNRQWcdgXhwbznCHKF3UqXw+Oqe5Ptn3xYb4=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ=' 'sha256-xWtH+R9zOxfSqvfje/mKa5BtzX1/JFX/VWReZ7wBBK8=' 'sha256-z9OjHF6Ppt7iIsMfxZSWc3WdPQ1vU4HezDbd1ODkkSM='; connect-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-4sn4Sqq6q0OCwTNDDeHkwCXHqiOcvaV/8WwxOI4V5Kw=' 'sha256-5W+OQfc85DNN1ZkDgiASf2L5UONgaGymN/WVxUjF8Lo=' 'sha256-7YBscvnGG8W0ETJ+V4AOFMGVjFNRZ9DXMuofcMHJtCA=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-AvMOJ1Lm+SgHTukyXiiAcEVElHrwctovBcETglIBL8M=' 'sha256-B4+TSPtldCcuKazr3rG84DwnG8eLYrgt476Lzo/CWnQ=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-OBOS+GD86Xma2Wp8x8NRnGJ6YaAuNgqQh/JqVayj9m0=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-eXotCo/mx8zeJj3Vtf19Fx0PDu7pZNvsRoPlwIOSwrE=' 'sha256-i3FAjRK8/UDKbX744G8m0TEoa7Ce+2qxDSydaITqwIw=' 'sha256-oj9z5dApDIpbuAfdLjO/RXRtWID2WRvcqSyJQK3BAfY=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-siuGyTbzmwoBV3OA0SQ5qDCENPq6Bk+LHHvG4MxauiA=' 'sha256-vF+vpMQoNRQWcdgXhwbznCHKF3UqXw+Oqe5Ptn3xYb4=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ=' 'sha256-xWtH+R9zOxfSqvfje/mKa5BtzX1/JFX/VWReZ7wBBK8=' 'sha256-z9OjHF6Ppt7iIsMfxZSWc3WdPQ1vU4HezDbd1ODkkSM='; connect-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>CPAPDex — PAP Therapy Analyzer · v3.11.1</title>
@@ -3183,6 +3183,23 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
     MOS_LONG: 15, // McGill OxiMetry ODI-4 grade thresholds
     QFLOOR: 50 // HRV consensus quality floor (%)
   });
+  /* ── EDGE-SETTLE FLOORS ────────────────────────────────────────────────────────────────────────────
+     Seconds that each sensor needs at the start and at the end of a session before its signal is
+     clean. Source: `briefs/EDGE-SETTLE-FLOOR-2026-10-18-BRIEF.md` §3 and §4.1 — the p95 settle time
+     over the 90 folded nights, read on 2026-10-20 with `tools/edge-settle.mjs`. Fixed, never fitted
+     per night: a cut that each night measures on its own signal lets the data choose the data.
+
+     `MIN_SPAN_SEC` is one 5-min epoch. A recording that keeps less than that after the floors keeps
+     its whole span and names the reason, because the floors were measured on whole nights.
+
+     OUTSIDE `K` ON PURPOSE. `KERNEL_HASH` covers `K`, and six of the nine nodes have no measured
+     floor. Each export that applies a floor prints the floor itself, so a drift is visible there. */
+  var EDGE_SETTLE = Object.freeze({
+    MIN_SPAN_SEC: 300,
+    ecg: Object.freeze({ sensor: 'polar-h10', startSec: 140, endSec: 210 }),
+    ppg: Object.freeze({ sensor: 'polar-verity-sense', startSec: 270, endSec: 260 }),
+    oxy: Object.freeze({ sensor: 'o2ring', startSec: 60, endSec: 50 })
+  });
   function fnv1a(s) {
     var h = 0x811c9dc5;
     for (var i = 0; i < s.length; i++) {
@@ -3193,7 +3210,7 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
   }
   var KERNEL_VERSION = '1.0.0';
   var KERNEL_HASH = fnv1a(KERNEL_VERSION + '|' + JSON.stringify(K));
-  g.DexKernel = { K: K, VERSION: KERNEL_VERSION, HASH: KERNEL_HASH, fnv1a: fnv1a };
+  g.DexKernel = { K: K, VERSION: KERNEL_VERSION, HASH: KERNEL_HASH, EDGE_SETTLE: EDGE_SETTLE, fnv1a: fnv1a };
 })(typeof window !== 'undefined' ? window : globalThis);
 </script>
 <script data-inline-src="ganglior-provenance.js">/* ═════════════════════════════════════════════════════════════════
@@ -6288,6 +6305,14 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
     },
     /* ── USAGE & ADHERENCE ──────────────────────────────────────────────── */
     usageHours: { label: 'Usage Hours', unit: 'hr', goodDirection: 'up', depth: 'basic', evidence: 'measured', cite: 'Total mask-on hours (pressure > 0) — direct recording stat' },
+    recordedHours: {
+      label: 'Recorded hours',
+      unit: 'hr',
+      goodDirection: 'up',
+      depth: 'advanced',
+      evidence: 'measured',
+      cite: 'Sum of the session wall spans — direct recording stat. Not mask-on time: usageHours holds that'
+    },
     compliancePct: {
       label: '30-Day Compliance',
       unit: '%',
@@ -6338,6 +6363,14 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
       depth: 'basic',
       evidence: 'measured',
       cite: '(OA+CA+H)/usage h — AirSense firmware-scored EVE. Machine-scored, may undercount vs manual PSG; target <5 on therapy'
+    },
+    deviceEvents: {
+      label: 'Device events',
+      unit: '',
+      goodDirection: 'down',
+      depth: 'advanced',
+      evidence: 'measured',
+      cite: 'Count of the events in the device EVE lane — firmware-scored, a direct read of the file'
     },
     centralIndex: {
       label: 'Central Apnea Index',
@@ -6439,6 +6472,22 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
       depth: 'research',
       evidence: 'validated',
       cite: 'Cross-node display of ECGDex rMSSD — tier inherited from ECG_REGISTRY.rmssd (validated). CPAPDex does not compute it.'
+    },
+    peerOverlap: {
+      label: 'Peer overlap',
+      unit: '%',
+      goodDirection: 'up',
+      depth: 'research',
+      evidence: 'measured',
+      cite: 'Share of the therapy night that the peer recording covers — direct arithmetic on the two clock windows.'
+    },
+    apneaSurgeMatch: {
+      label: 'Apnea-surge match',
+      unit: '%',
+      goodDirection: 'up',
+      depth: 'research',
+      evidence: 'emerging',
+      cite: 'Share of device-scored apneas with an ECGDex autonomic surge inside the shared gate. Takes the weaker tier of its two inputs: ECG_REGISTRY.cvhrIndex (emerging).'
     },
     cvhrIndex: {
       label: 'CVHR Index',
@@ -13827,7 +13876,7 @@ const { CpapDsp } = __require('cpapdex-dsp.js');
           '</span>' +
           '<span class="sess-ev">' +
           /* ∅ Shrike 1920 A1 — a session with no EVE lane prints the absent lane, never "0 events". */
-          (s.nEvents == null ? 'no event lane' : s.nEvents + ' events') +
+          (s.nEvents == null ? 'no event lane' : evBadge('deviceEvents') + s.nEvents + ' events') +
           ' · ' +
           (s.oximetry && s.oximetry.available ? 'SpO₂ ✓' : 'no SpO₂') +
           trunc +
@@ -14243,7 +14292,7 @@ const { CpapDsp } = __require('cpapdex-dsp.js');
       body +=
         '<div class="xn-block"><div class="xn-src" style="color:#58A6FF">⊕ Borrowed oximetry · OxyDex' +
         '<span class="xn-ov">' +
-        (oxi.overlapPct != null ? oxi.overlapPct + '% overlap' : 'paired') +
+        (oxi.overlapPct != null ? evBadge('peerOverlap') + oxi.overlapPct + '% overlap' : 'paired') +
         '</span></div>' +
         '<div class="xn-note">' +
         nativeNote +
@@ -14274,11 +14323,13 @@ const { CpapDsp } = __require('cpapdex-dsp.js');
       body +=
         '<div class="xn-block"><div class="xn-src" style="color:#FF6B7A">⊕ Autonomic corroboration · ECGDex' +
         '<span class="xn-ov">' +
-        (aut.overlapPct != null ? aut.overlapPct + '% overlap' : 'paired') +
+        (aut.overlapPct != null ? evBadge('peerOverlap') + aut.overlapPct + '% overlap' : 'paired') +
         '</span></div>';
       if (aut.corroboratedPct != null)
         body +=
-          '<div class="xn-note"><b style="color:var(--text2)">' +
+          '<div class="xn-note">' +
+          evBadge('apneaSurgeMatch') +
+          '<b style="color:var(--text2)">' +
           aut.corroboratedPct +
           '%</b> of ' +
           aut.apneasInWindow +
@@ -14430,8 +14481,9 @@ const { CpapDsp } = __require('cpapdex-dsp.js');
         ? '<div class="readiness-date-badge">' +
           esc(D.fmtDate(night.t0Ms)) +
           ' · ' +
+          (night.therapyHours == null ? '' : evBadge('recordedHours')) +
           fnum(night.therapyHours, 1) +
-          ' h · ' +
+          ' h recorded · ' +
           night.nSessions +
           ' session' +
           (night.nSessions === 1 ? '' : 's') +

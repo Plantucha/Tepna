@@ -178,6 +178,9 @@ jobs:
       - name: verify:trio-cache
         if: ${{ !cancelled() }}
         run: npm run -s verify:trio-cache
+      - name: verify:edge-settle
+        if: ${{ !cancelled() }}
+        run: npm run -s verify:edge-settle
       - name: verify:write-root-adoption
         if: ${{ !cancelled() }}
         run: npm run -s verify:write-root-adoption

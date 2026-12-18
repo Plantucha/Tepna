@@ -49,6 +49,10 @@
  *   node tools/measurement-emitter-perf-oxydex.mjs --json --write audits/MEASUREMENT-EMITTER-PERF-OXYDEX-2026-10-12.json
  *   node tools/measurement-emitter-perf-oxydex.mjs --json --prior audits/MEASUREMENT-EMITTER-PERF-OXYDEX-2026-10-12.json
  *   node tools/measurement-emitter-perf-oxydex.mjs --selftest
+ *
+ * WRITE-ROOT READING (brief WRITE-ROOT-ADOPTION-2026-11-03 §3, `pending` row 2026-12-17). The run
+ * writes only to the path that the caller gives to `--write`. A RELATIVE path resolves from the root
+ * of this file, so a run from another worktree writes here. That exposure stays open.
  * ═══════════════════════════════════════════════════════════════════════════════════════════ */
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';

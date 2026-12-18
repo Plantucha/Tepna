@@ -43,6 +43,7 @@ import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 import { isCliEntry } from './argv-guard.mjs';
+import { WriteRootRefusal, writeRoot } from './write-root.mjs';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(__dirname, '..');
@@ -236,7 +237,23 @@ function check() {
   return drift;
 }
 
+/* THE WRITE READING (§3 of WRITE-ROOT-ADOPTION-2026-11-03-BRIEF.md). A build writes the bundles and
+   restamps `provenance/`, and `--check` judges them. A run launched from another worktree did both to
+   the checkout of this file. Every mode now refuses with exit 2. A source archive holds no git data
+   and has one tree only, so a build there goes on. */
+function refuseOtherCheckout() {
+  try {
+    writeRoot(import.meta.url);
+  } catch (e) {
+    if (!(e instanceof WriteRootRefusal)) throw e;
+    if (!e.cwdRoot && !e.selfRoot) return;
+    console.error(e.message);
+    process.exit(2);
+  }
+}
+
 function main() {
+  refuseOtherCheckout();
   const argv = process.argv.slice(2);
   const has = (f) => argv.includes(f);
   /* REGEN-CORPUS-PATH-FOLLOWUPS-II §2 — REPEATED --app used to be silently DROPPED. This was

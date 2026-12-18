@@ -364,7 +364,8 @@ function scoredSnapshot(snap, notNights) {
 
 function readNightDir(dir) {
   const files = readdirSync(dir).filter((f) => /\.json$/i.test(f));
-  const series = {},
+  const epochsOf = {},
+    series = {},
     motion = {},
     /* Per-corner axis provenance AND the pseudo-TCH flag. Both were used at the bottom of this
        loop and returned at the end WITHOUT ever being declared (#1418), so `--dir` threw
@@ -408,10 +409,19 @@ function readNightDir(dir) {
     prov[node] = _ts;
     if (_ts !== 'device' && _ts !== 'device+host') pseudo = true;
     const eps = (j.timeseries && j.timeseries.epochs) || (j.series && j.series.epochs) || [];
+    epochsOf[node] = { eps, span: computeSpanOf(j) };
+  }
+  /* ONE GRID FOR THE LEGS PRESENT (EDGE-SETTLE-FLOOR-2026-10-18 §4.2), by the Integrator's own rule.
+     A leg folded before the settle floor states no computed span. The night then has no common window
+     and keeps the key it always had. */
+  const present = Object.keys(epochsOf);
+  const win = TCH.commonWindow(present.map((n) => epochsOf[n].span));
+  for (const node of present) {
     const hr = [],
       mo = [];
+    const eps = win ? TCH.onCommonGrid(epochsOf[node].eps, win).pts : epochsOf[node].eps;
     for (const e of eps) {
-      const key = epKey(e);
+      const key = win ? e.gridMin : epKey(e);
       if (key == null) continue;
       if (e.hr != null && isFinite(e.hr)) hr.push({ tMin: key, v: e.hr });
       if (e.motionIndex != null && isFinite(e.motionIndex)) mo.push({ tMin: key, v: e.motionIndex });
@@ -444,6 +454,12 @@ function nodeOf(j, fname) {
   const s = (j.schema && (j.schema.node || j.node)) || j.node || '';
   for (const L of LABELS) if (String(s).includes(L) || new RegExp(L, 'i').test(fname)) return L;
   return null;
+}
+/* The settled span and the grid a node computed on, or null on an export that predates the floor. */
+export function computeSpanOf(j) {
+  const r = (j && j.recording) || {};
+  if (!Number.isFinite(r.computeStartMs) || !Number.isFinite(r.computeEndMs)) return null;
+  return { startMs: r.computeStartMs, endMs: r.computeEndMs, gridStartMs: r.epochGridStartMs, gridSource: r.epochGridSource };
 }
 // 5-min epoch key on the floating-ms grid (mirrors integrator-dsp _epKey), tMin fallback
 function epKey(e) {

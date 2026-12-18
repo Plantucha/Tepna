@@ -46,7 +46,11 @@ import { isCliEntry, refuseUnknownArgvOrExit } from './argv-guard.mjs';
 /* A residue row is `| <id> | ... | <state> |` on ONE line. The id is the key; everything else is the
    row's content. Non-row lines (the header, the contract table, prose) are carried verbatim and are
    NOT reordered — a driver that rewrote them would be editing a document it does not understand. */
-const ROW = /^\| ([0-9]{4}-[0-9]{2}-[0-9]{2}-[a-z0-9-]+) \|/;
+/* THE PADDING IS NOT THE ROW. The pattern took exactly one space on each side of the key, so a row
+   written `|2026-…` or padded to a column read as prose. `merge3` takes prose from OUR side only, so
+   THEIR appended row was lost, and their close of a padded row was lost, with exit 0 (Shrike 667).
+   `tools/residue-ids.mjs` reads the same row with any padding, so the two readers agree now. */
+const ROW = /^\|\s*([0-9]{4}-[0-9]{2}-[0-9]{2}-[a-z0-9-]+)\s*\|/;
 
 export function parse(text) {
   const lines = text.split('\n');
@@ -66,6 +70,10 @@ export function parse(text) {
   }
   return { rows, order };
 }
+
+/* The lines this driver does not read as rows, with blank lines left out: what a side says in prose. */
+const prose = (p) => p.order.filter((e) => e.kind === 'lit' && e.text.trim() !== '').map((e) => e.text);
+const sameLines = (x, y) => x.length === y.length && x.every((t, i) => t === y[i]);
 
 /* Three-way merge over ROW IDS rather than over lines. That is the whole trick: a state-cell close and
    a tail append are disjoint at the level of rows and overlapping at the level of bytes, which is why
@@ -109,8 +117,16 @@ export function merge3(oText, aText, bText) {
     return b;
   };
 
-  // OUR structure carries the document: header, contract table, prose, and our rows in our order.
-  for (const e of A.order) {
+  /* PROSE IS MERGED THREE WAYS TOO, AS ONE BLOCK. Our prose used to win always, so an edit to the
+     header on THEIR side was lost with exit 0. The side that changed it now gives the structure of
+     the document. Two different changes are a disagreement, and this driver does not pick a winner. */
+  const [op, ap, bp] = [prose(O), prose(A), prose(B)];
+  const theirsMoved = !sameLines(op, bp) && !sameLines(ap, bp);
+  if (theirsMoved && !sameLines(op, ap)) conflicts.push('the text outside the rows changed on BOTH sides, and the two changes differ');
+  const [first, second] = theirsMoved ? [B, A] : [A, B];
+
+  // ONE side's structure carries the document: header, contract table, prose, and its rows in order.
+  for (const e of first.order) {
     if (e.kind === 'lit') {
       out.push(e.text);
       continue;
@@ -119,9 +135,9 @@ export function merge3(oText, aText, bText) {
     emitted.add(e.id);
     out.push(pick(e.id));
   }
-  /* Then rows only THEY have, in THEIR order, appended at the end — which is where the ledger grows.
-     `order` is walked rather than `rows` so a future row-reordering on their side is preserved. */
-  for (const e of B.order) {
+  /* Then the rows only the OTHER side has, in its own order, appended at the end — which is where the
+     ledger grows. `order` is walked rather than `rows` so a row-reordering on that side is preserved. */
+  for (const e of second.order) {
     if (e.kind !== 'row' || emitted.has(e.id)) continue;
     emitted.add(e.id);
     // a trailing blank line is normal at EOF; insert before it so the file keeps its shape
@@ -192,6 +208,34 @@ function selftest() {
   const r4 = merge3(withHdr, withHdrClose, L('# Residue', '', '| 2026-01-01-a | x | OPEN |', '| 2026-01-02-b | y | OPEN |', '| 2026-01-03-c | z | OPEN |'));
   A('the header and blank line are preserved verbatim', (r4.text || '').startsWith('# Residue\n\n'), JSON.stringify((r4.text || '').slice(0, 20)));
 
+  /* A ROW IS A ROW WITH ANY PADDING. Both legs lost the other side's work with no conflict. */
+  const tight = merge3(o, o, L('| 2026-01-01-a | x | OPEN |', '| 2026-01-02-b | y | OPEN |', '|2026-01-03-c | z | OPEN |'));
+  A('their appended row with no space before the key is kept', !tight.conflict && /2026-01-03-c/.test(tight.text), JSON.stringify(tight));
+  const pad = L('| 2026-01-01-a | x | OPEN |', '| 2026-01-02-b   | y | OPEN |');
+  const padded = merge3(pad, pad, pad.replace('y | OPEN', 'y | fixed #7'));
+  A('their close of a padded row is kept', !padded.conflict && /fixed #7/.test(padded.text), JSON.stringify(padded));
+
+  /* The prose merge alone would save both legs above, so this one needs the row pattern: two sides that
+     each append a loosely padded row are two appends, not two edits of one text. */
+  for (const [how, mk] of [
+    ['before', (k) => `|${k} | z | OPEN |`],
+    ['after', (k) => `| ${k}   | z | OPEN |`]
+  ]) {
+    const two = merge3(o, o + mk('2026-01-03-c') + '\n', o + mk('2026-01-04-d') + '\n');
+    A(`two appends with loose padding ${how} the key are both kept`, !two.conflict && /2026-01-03-c/.test(two.text) && /2026-01-04-d/.test(two.text), JSON.stringify(two));
+  }
+
+  /* PROSE IS MERGED, NEVER TAKEN FROM OUR SIDE BY DEFAULT. */
+  const hdrEdit = merge3(withHdr, withHdrClose, withHdr.replace('# Residue', '# Residue ledger'));
+  A('their header edit is kept beside our close', !hdrEdit.conflict && hdrEdit.text.startsWith('# Residue ledger\n') && /fixed #2/.test(hdrEdit.text), JSON.stringify(hdrEdit));
+  const oursNew = withHdrClose + '| 2026-01-03-c | z | OPEN |\n';
+  const hdrRow = merge3(withHdr, oursNew, withHdr.replace('# Residue', '# Residue ledger'));
+  A('…and the row only we appended is kept under their header', !hdrRow.conflict && hdrRow.text.startsWith('# Residue ledger\n') && /2026-01-03-c/.test(hdrRow.text), JSON.stringify(hdrRow));
+  const ourHdr = merge3(withHdr, withHdr.replace('# Residue', '# Ours'), withHdr);
+  A('our header edit is kept when theirs did not move', !ourHdr.conflict && ourHdr.text.startsWith('# Ours\n'), JSON.stringify(ourHdr));
+  A('two different header edits are a conflict', !!merge3(withHdr, withHdr.replace('# Residue', '# Ours'), withHdr.replace('# Residue', '# Theirs')).conflict);
+  A('the same header edit on both sides is agreement', !merge3(withHdr, withHdr.replace('# Residue', '# Same'), withHdr.replace('# Residue', '# Same')).conflict);
+
   // An ALREADY-damaged input must be reported, never silently collapsed — the damage is the finding.
   const dupd = L('| 2026-01-01-a | x | OPEN |', '| 2026-01-01-a | x | fixed #3 |');
   A('an already-duplicated input is REFUSED, not quietly deduped', !!merge3(o, dupd, o).conflict, JSON.stringify(merge3(o, dupd, o)));
@@ -211,7 +255,22 @@ function main(argv) {
     console.error('usage: residue-merge.mjs %O %A %B   |   --install   |   --selftest');
     return 2;
   }
-  const r = merge3(readFileSync(O, 'utf8'), readFileSync(Aa, 'utf8'), readFileSync(B, 'utf8'));
+  /* A SIDE THAT DOES NOT OPEN IS NAMED. The read threw a stack trace over it, at exit 1, which is the
+     code of a conflict between two rows. `%A` stays as git wrote it. */
+  const text = [];
+  for (const [side, p] of [
+    ['ancestor', O],
+    ['ours', Aa],
+    ['theirs', B]
+  ]) {
+    try {
+      text.push(readFileSync(p, 'utf8'));
+    } catch (e) {
+      console.error(`residue-merge: REFUSING to merge — the ${side} side cannot be read (${e.code || e.message}): ${p}`);
+      return 2;
+    }
+  }
+  const r = merge3(text[0], text[1], text[2]);
   if (r.conflict) {
     console.error('residue-merge: REFUSING to merge — this needs a human:\n' + r.conflict);
     return 1; // git marks the path conflicted and leaves %A for the user

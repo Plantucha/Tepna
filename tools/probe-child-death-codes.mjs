@@ -41,6 +41,7 @@ import { spawnSync } from 'node:child_process';
 import { accessSync, constants, statSync } from 'node:fs';
 import { refuseUnknownArgvOrExit, isCliEntry } from './argv-guard.mjs';
 import { makeVerdict } from './verdict-emit.mjs';
+import { exitFor } from './verdict-exit.mjs';
 
 const GATE = 'probe-child-death-codes';
 const TOOL = 'tools/probe-child-death-codes.mjs';
@@ -127,10 +128,19 @@ export function classifyDeath({ code, signal, text }) {
   if (signal === 'SIGABRT') return 'bare-abort';
   if (enospc) return 'enospc-exit-' + String(code);
   if (code === 0) return 'survived';
+  if (code === null && signal) return 'signal-' + String(signal);
+  if (code === null) return 'never-ran';
   return 'other-exit-' + String(code);
 }
 
-/** Does this recorded death land on the predicate's disk-fault arm? Keyed on the CODE, as it is. */
+/** Is this row a death the DISK caused? A child that never started, lived, ran out of time, was killed
+    from outside, or died with no disk word shows no disk death, so it cannot answer the criterion. */
+export function isDiskDeath(row) {
+  return /^(enospc-exit-|exit-134$|heap-abort$|bare-abort$)/.test(String(row.label)) && row.label !== 'enospc-exit-0';
+}
+
+/** Does this recorded death land on the predicate's disk-fault arm? Keyed on the CODE, as it is. The
+    predicate's other arm is the heap WORD; `result.diskDeathsWithHeapWord` counts that one. */
 export function reaches134(row) {
   return row.code === 134;
 }
@@ -146,27 +156,27 @@ function runCase(c, timeoutMs) {
   row.heapWord = HEAP_WORD.test(text);
   row.enospcWord = ENOSPC_WORD.test(text);
   row.label = row.timedOut ? 'timeout' : classifyDeath({ code: row.code, signal: row.signal, text });
-  row.firstLine = (text.split('\n').find((l) => l.trim()) || '').slice(0, 120);
+  row.firstLine = ((r.error && !row.timedOut && String(r.error.message)) || text.split('\n').find((l) => l.trim()) || '').slice(0, 120);
   return row;
 }
 
 /** The verdict over the recorded rows. Separated from the run so the selftest can feed it rows. */
-export function probeVerdict(rows, { excluded = [], eligible = CASES.length, commit } = {}) {
+export function probeVerdict(rows, { excluded = [], commit } = {}) {
   const asked = rows.filter((r) => r.kind === 'disk-uncaught');
-  /* A child that the timeout killed, or that lived, shows no disk death. It is not a checked one. */
-  const disk = asked.filter((r) => r.label !== 'timeout' && r.label !== 'survived');
+  const disk = asked.filter(isDiskDeath);
   const noDeath = asked.filter((r) => !disk.includes(r));
-  /* The criterion counts disk deaths, so the population counts disk cases only. The two controls
-     establish the instrument; they ride in `result.controls`, never in `checked` (Tern batch 41).
-     `eligible` arrives as the whole case count, so the control cases come off it. */
-  const controlCases = CASES.filter((c) => c.kind !== 'disk-uncaught').length;
-  const diskEligible = Math.max(asked.length, eligible - controlCases);
+  /* The criterion counts disk deaths, so the population counts disk cases only: the ones that ran and
+     the ones that could not. The controls establish the instrument; they ride in `result.controls`,
+     never in `checked` (Tern batch 41). No caller states the population, so none can misstate it. */
+  const diskEligible = asked.length + excluded.filter((c) => c.kind === 'disk-uncaught').length;
   const hit = disk.filter(reaches134);
+  const worded = disk.filter((r) => r.heapWord);
   const heapControl = rows.find((r) => r.kind === 'heap-control');
   const instrument = rows.find((r) => r.kind === 'instrument-control');
   const result = {
     diskDeathsReaching134: hit.length,
     diskDeathsChecked: disk.length,
+    diskDeathsWithHeapWord: worded.length,
     controls: {
       heapAbortSeen: !!heapControl && heapControl.label === 'heap-abort',
       exit134Seen: !!instrument && instrument.label === 'exit-134'
@@ -199,6 +209,14 @@ export function probeVerdict(rows, { excluded = [], eligible = CASES.length, com
   } else if (noDeath.length) {
     status = 'UNKNOWN';
     reason = `${noDeath.length} of ${asked.length} disk case(s) showed no death: ${noDeath.map((r) => r.id + ' (' + r.label + ')').join(', ')}`;
+  } else if (worded.length) {
+    /* The criterion reads the exit code. The predicate's other arm reads the word, so a PASS here would
+       deny a misreading that this very run saw. */
+    status = 'UNKNOWN';
+    reason = `${worded.length} disk death(s) carry a heap word, which the predicate reads and this criterion does not: ${worded.map((r) => r.id).join(', ')}`;
+  } else if (disk.length < diskEligible) {
+    status = 'UNKNOWN';
+    reason = `${diskEligible - disk.length} of ${diskEligible} disk case(s) could not run here`;
   }
   return makeVerdict({
     gate: GATE,
@@ -237,24 +255,38 @@ function selftest() {
   const heapRow = { id: 'heapExhaustion', kind: 'heap-control', code: null, signal: 'SIGABRT', heapWord: true, enospcWord: false, label: 'heap-abort' };
   const instRow = { id: 'caughtThenExit134', kind: 'instrument-control', code: 134, signal: null, heapWord: false, enospcWord: true, label: 'exit-134' };
   const good = [diskRow('a'), diskRow('b'), heapRow, instRow];
-  const v = probeVerdict(good, { eligible: 4, commit: null });
+  const v = probeVerdict(good, { commit: null });
   ok('no disk death on the arm, both controls up ⇒ PASS', v.status === 'PASS', v.status);
   ok('checked counts the 2 disk cases, never the 2 controls', v.population.checked === 2 && v.population.eligible === 2, JSON.stringify(v.population));
   ok('population balances: checked + excluded = eligible', v.population.checked + v.population.excluded === v.population.eligible, JSON.stringify(v.population));
-  const f = probeVerdict([{ ...diskRow('c'), code: 134, label: 'exit-134' }, heapRow, instRow], { eligible: 3, commit: null });
+  const f = probeVerdict([{ ...diskRow('c'), code: 134, label: 'exit-134' }, heapRow, instRow], { commit: null });
   ok('one disk death on the arm ⇒ FAIL with a reason naming it', f.status === 'FAIL' && /\bc\b/.test(f.reason || ''), f.status + ' ' + f.reason);
-  const nh = probeVerdict([diskRow('a'), { ...heapRow, label: 'bare-abort', heapWord: false }, instRow], { eligible: 3, commit: null });
+  const nh = probeVerdict([diskRow('a'), { ...heapRow, label: 'bare-abort', heapWord: false }, instRow], { commit: null });
   ok('a heap control that never aborted ⇒ UNKNOWN, not a pass', nh.status === 'UNKNOWN', nh.status);
-  const ni = probeVerdict([diskRow('a'), heapRow, { ...instRow, code: 1, label: 'enospc-exit-1' }], { eligible: 3, commit: null });
+  const ni = probeVerdict([diskRow('a'), heapRow, { ...instRow, code: 1, label: 'enospc-exit-1' }], { commit: null });
   ok('an instrument control blind to a 134 ⇒ UNKNOWN, not a pass', ni.status === 'UNKNOWN', ni.status);
-  const to = probeVerdict([diskRow('a'), { ...diskRow('b'), code: null, signal: 'SIGTERM', label: 'timeout' }, heapRow, instRow], { eligible: 4, commit: null });
+  const to = probeVerdict([diskRow('a'), { ...diskRow('b'), code: null, signal: 'SIGTERM', label: 'timeout' }, heapRow, instRow], { commit: null });
   ok('a timed-out disk case ⇒ UNKNOWN that names it', to.status === 'UNKNOWN' && /\bb \(timeout\)/.test(to.reason || ''), to.status + ' ' + to.reason);
   ok('…and it is excluded, never a checked death', to.population.checked === 1 && to.population.excluded === 1 && to.result.diskDeathsChecked === 1, JSON.stringify(to.population));
-  const lived = probeVerdict([{ ...diskRow('a'), code: 0, label: 'survived' }, heapRow, instRow], { eligible: 3, commit: null });
+  const lived = probeVerdict([{ ...diskRow('a'), code: 0, label: 'survived' }, heapRow, instRow], { commit: null });
   ok('a disk case that lived is no death either ⇒ UNKNOWN over 0 checked', lived.status === 'UNKNOWN' && lived.population.checked === 0, lived.status);
-  const nr = probeVerdict([], { eligible: 7, excluded: CASES.filter((c) => c.needsFull), commit: null });
+  const lost = (over, label) => probeVerdict([diskRow('a'), { ...diskRow('b'), code: null, enospcWord: false, ...over, label }, heapRow, instRow], { commit: null });
+  ok('a child that never started is no death', classifyDeath({ code: null, signal: null, text: '' }) === 'never-ran' && lost({}, 'never-ran').population.checked === 1);
+  ok('…and the verdict names it, never a PASS', lost({}, 'never-ran').status === 'UNKNOWN' && /b \(never-ran\)/.test(lost({}, 'never-ran').reason || ''));
+  ok('a child killed from outside is no disk death', classifyDeath({ code: null, signal: 'SIGKILL', text: '' }) === 'signal-SIGKILL' && lost({}, 'signal-SIGKILL').status === 'UNKNOWN');
+  ok('a death with no disk word is no disk death', lost({ code: 1 }, 'other-exit-1').population.checked === 1);
+  ok('an ENOSPC message beside exit 0 is no death', isDiskDeath({ label: classifyDeath({ code: 0, signal: null, text: 'ENOSPC' }) }) === false);
+  const hw = probeVerdict([{ ...diskRow('a'), heapWord: true }, heapRow, instRow], { commit: null });
+  ok(
+    'a disk death that carries the heap word ⇒ UNKNOWN that names it',
+    hw.status === 'UNKNOWN' && /heap word.*: a$/.test(hw.reason || '') && hw.result.diskDeathsWithHeapWord === 1,
+    hw.status + ' ' + hw.reason
+  );
+  const part = probeVerdict([diskRow('a'), heapRow, instRow], { excluded: [CASES[0]], commit: null });
+  ok('a disk case that could not run stays in the population', part.status === 'UNKNOWN' && part.population.eligible === 2 && part.population.excluded === 1, JSON.stringify(part.population));
+  const nr = probeVerdict([], { excluded: CASES.filter((c) => c.needsFull), commit: null });
   ok('nothing ran ⇒ NOT_RUN naming the excluded cases', nr.status === 'NOT_RUN' && /writeFileSync/.test(nr.reason || ''), nr.status);
-  const nd = probeVerdict([heapRow, instRow], { eligible: 7, commit: null });
+  const nd = probeVerdict([heapRow, instRow], { commit: null });
   ok('controls up but no disk case ⇒ UNKNOWN, never a pass over nothing', nd.status === 'UNKNOWN', nd.status);
   ok('a NOT_RUN carries no result, as the contract requires', nr.result === null, JSON.stringify(nr.result));
 
@@ -288,17 +320,21 @@ if (IS_MAIN) {
         { id: 'heapExhaustion', kind: 'heap-control', code: null, signal: 'SIGABRT', heapWord: true, enospcWord: false, label: 'heap-abort' },
         { id: 'caughtThenExit134', kind: 'instrument-control', code: 134, signal: null, heapWord: false, enospcWord: true, label: 'exit-134' }
       ],
-      { eligible: 3, commit: null }
+      { commit: null }
     );
     console.log(JSON.stringify(sample, null, 1));
     process.exit(0);
   }
 
   const timeoutMs = Number(opt('--timeout-ms', '30000'));
+  if (!(Number.isInteger(timeoutMs) && timeoutMs > 0)) {
+    console.error(`${GATE}: --timeout-ms must be a positive integer, got ${JSON.stringify(opt('--timeout-ms', ''))}`);
+    process.exit(2);
+  }
   const haveFull = fullDeviceAvailable();
   const excluded = CASES.filter((c) => c.needsFull && !haveFull);
   const rows = CASES.filter((c) => !(c.needsFull && !haveFull)).map((c) => runCase(c, timeoutMs));
-  const verdict = probeVerdict(rows, { excluded, eligible: CASES.length });
+  const verdict = probeVerdict(rows, { excluded });
 
   if (flag('--json')) {
     console.log(JSON.stringify(verdict));
@@ -315,5 +351,5 @@ if (IS_MAIN) {
     console.log(`\n${verdict.status === 'PASS' ? '✓' : '✗'} ${verdict.status} — ${hit}${verdict.reason ? ` (${verdict.reason})` : ''}`);
     console.log(JSON.stringify(verdict));
   }
-  process.exit(verdict.status === 'PASS' ? 0 : 1);
+  process.exit(exitFor(verdict.status, { couldNotLook: true }));
 }

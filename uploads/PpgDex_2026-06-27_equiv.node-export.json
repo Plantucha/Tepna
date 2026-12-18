@@ -14,6 +14,17 @@
     "source": "ppg",
     "contentId": "fcf583acec12",
     "startEpochMs": 1782021923891,
+    "computeStartMs": 1782021923891,
+    "computeEndMs": 1782022313021,
+    "edgeSettle": {
+      "applied": false,
+      "reason": "recording-shorter-than-floors",
+      "sensor": "polar-verity-sense",
+      "startFloorSec": 270,
+      "endFloorSec": 260
+    },
+    "epochGridStartMs": 1782021923891,
+    "epochGridSource": "own-start",
     "endEpochMs": 1782022313021,
     "durSec": 389.1370903730582,
     "sessions": 1,
@@ -93,8 +104,8 @@
       },
       "sourceChannel": "unknown:ppg",
       "code": {
-        "manifestHash": "fd41c61ea4f7",
-        "computeHash": "2c0594a8fbc6"
+        "manifestHash": "35356de8040f",
+        "computeHash": "0ac3ad34585e"
       },
       "evidence": {
         "envelopeRef": null,
@@ -123,8 +134,8 @@
       },
       "sourceChannel": "unknown:ppg",
       "code": {
-        "manifestHash": "fd41c61ea4f7",
-        "computeHash": "2c0594a8fbc6"
+        "manifestHash": "35356de8040f",
+        "computeHash": "0ac3ad34585e"
       },
       "evidence": {
         "envelopeRef": null,

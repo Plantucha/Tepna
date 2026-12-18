@@ -44,6 +44,10 @@
  *  - `features` counts a selected record as cached only when its cache file exists after the run.
  *  - `features` exits 2 when it selected no record (an empty root, `--limit 0`) and 1 when no selected
  *    record reached the cache. A run that cached a part of its selection exits 0 and names the rest.
+ *
+ * WRITE-ROOT READING (brief WRITE-ROOT-ADOPTION-2026-11-03 §3, `pending` row 2026-12-17). The run
+ * writes only under the folder that the caller gives to `--cache`, and to the path of `--out`. No
+ * default lands in a checkout. The row stays pending, as the brief asks.
  */
 import { spawn } from 'node:child_process';
 import { closeSync, existsSync, fstatSync, mkdirSync, mkdtempSync, openSync, readFileSync, readSync, readdirSync, renameSync, rmSync, writeFileSync, appendFileSync } from 'node:fs';

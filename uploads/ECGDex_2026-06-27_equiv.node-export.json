@@ -14,6 +14,17 @@
     "source": "ecg",
     "contentId": "d32168cc142b",
     "startEpochMs": 1781658377723,
+    "computeStartMs": 1781658377723,
+    "computeEndMs": 1781658739379,
+    "edgeSettle": {
+      "applied": false,
+      "reason": "recording-shorter-than-floors",
+      "sensor": "polar-h10",
+      "startFloorSec": 140,
+      "endFloorSec": 210
+    },
+    "epochGridStartMs": 1781658377723,
+    "epochGridSource": "own-start",
     "durSec": 360.98798368137125,
     "endEpochMs": 1781658739371,
     "offsetMin": null,
@@ -79,8 +90,8 @@
       },
       "sourceChannel": "H10:ecg",
       "code": {
-        "manifestHash": "35510c5546a0",
-        "computeHash": "885b35de5d42"
+        "manifestHash": "d62682b7f9a6",
+        "computeHash": "88bd5f171bfc"
       },
       "evidence": {
         "envelopeRef": null,
@@ -109,8 +120,8 @@
       },
       "sourceChannel": "H10:ecg",
       "code": {
-        "manifestHash": "35510c5546a0",
-        "computeHash": "885b35de5d42"
+        "manifestHash": "d62682b7f9a6",
+        "computeHash": "88bd5f171bfc"
       },
       "evidence": {
         "envelopeRef": null,
@@ -139,8 +150,8 @@
       },
       "sourceChannel": "H10:ecg",
       "code": {
-        "manifestHash": "35510c5546a0",
-        "computeHash": "885b35de5d42"
+        "manifestHash": "d62682b7f9a6",
+        "computeHash": "88bd5f171bfc"
       },
       "evidence": {
         "envelopeRef": null,
@@ -169,8 +180,8 @@
       },
       "sourceChannel": "H10:ecg",
       "code": {
-        "manifestHash": "35510c5546a0",
-        "computeHash": "885b35de5d42"
+        "manifestHash": "d62682b7f9a6",
+        "computeHash": "88bd5f171bfc"
       },
       "evidence": {
         "envelopeRef": null,
@@ -202,8 +213,8 @@
       },
       "sourceChannel": "H10:ecg",
       "code": {
-        "manifestHash": "35510c5546a0",
-        "computeHash": "885b35de5d42"
+        "manifestHash": "d62682b7f9a6",
+        "computeHash": "88bd5f171bfc"
       },
       "evidence": {
         "envelopeRef": null,

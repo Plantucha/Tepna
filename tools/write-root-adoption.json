@@ -30,20 +30,55 @@
      "wrapper": "writeRootOrDie",
      "reading": "a run with no flags rewrites the tracked `docs/` deploy tree and the stamped root twins, which CI re-checks with `--check`, so a cross-checkout run would rebuild the shared root and leave the caller's `docs/` stale; `--check` and `--list-owned` write nothing and keep their reach"
     },
+    "tools/build.mjs": {
+     "since": "2026-12-17",
+     "wrapper": "writeRoot",
+     "reading": "a build writes the bundles and restamps provenance/, and --check judges them, so every mode refuses another checkout; a source archive with no git data still builds"
+    },
+    "tools/corpus-census.mjs": {
+     "since": "2026-12-17",
+     "wrapper": "writeRootOrDie",
+     "reading": "`--write` rewrites a tracked manifest under `analysis/census/` and asks the reader to commit it, so a wrong checkout keeps the manifest out of the PR; `--diff` and `--selftest` write no manifest"
+    },
     "tools/defect-bench.mjs": {
      "since": "2026-11-29",
      "wrapper": "writeRootOrDie",
      "reading": "a build writes the tracked benchmark `audits/DEFECT-BENCHMARK.json` that `defect-bench-solve` and `residue-citations` read, so a wrong checkout writes the set into a tree no PR of this unit carries; the prior set it reads keeps its own reach"
+    },
+    "tools/ecg-physionet-differential.mjs": {
+     "since": "2026-11-14",
+     "wrapper": "writeRootOrDie",
+     "reading": "`--pin` writes a tracked work-unit artifact, `tools/physionet-mitdb-manifest.json`; the selftest corpus stays in `mkdtempSync(tmpdir())`, outside every checkout"
     },
     "tools/effort-typing-census.mjs": {
      "since": "2026-11-30",
      "wrapper": "writeRootOrDie",
      "reading": "`--out` writes a tracked published-number record, analysis/published-numbers/effort-typing-census-<day>.json, and the paper markers of this very work unit resolve against it. A run from another worktree would bind the paper in THIS tree to a record it does not carry. Its corpus inputs stay outside every checkout and the record names neither of them."
     },
-    "tools/ecg-physionet-differential.mjs": {
-     "since": "2026-11-14",
+    "tools/flag-exit-scan.mjs": {
+     "since": "2026-12-17",
      "wrapper": "writeRootOrDie",
-     "reading": "`--pin` writes a tracked work-unit artifact, `tools/physionet-mitdb-manifest.json`; the selftest corpus stays in `mkdtempSync(tmpdir())`, outside every checkout"
+     "reading": "--baseline rewrites the tracked tools/flag-exit-baseline.json; the other modes write nothing and keep their reach"
+    },
+    "tools/fold-generation.mjs": {
+     "since": "2026-12-17",
+     "wrapper": "writeRootOrDie",
+     "reading": "--write rewrites the tracked records in analysis/published-numbers and the tracked export-era artifact; a run without it keeps its reach"
+    },
+    "tools/gen-comparator-twin.mjs": {
+     "since": "2026-12-17",
+     "wrapper": "writeRootOrDie",
+     "reading": "the run writes two tracked twin fixtures in uploads/, which a wrong checkout loses"
+    },
+    "tools/gen-ecg-night-pair.mjs": {
+     "since": "2026-12-17",
+     "wrapper": "writeRootOrDie",
+     "reading": "the run writes the tracked fixture uploads/synthetic_ecg_night.node-export.json, and --check compares it with the modules of the same tree"
+    },
+    "tools/gen-maskoff-twin.mjs": {
+     "since": "2026-12-17",
+     "wrapper": "writeRootOrDie",
+     "reading": "the run writes two tracked twin fixtures in uploads/, which a wrong checkout loses"
     },
     "tools/lomb-share-profile.mjs": {
      "since": "2026-12-09",
@@ -59,6 +94,11 @@
      "since": "2026-12-05",
      "wrapper": "writeRootOrDie",
      "reading": "`--apply` plants a mutant in a tracked source file and `--revert` restores every backed-up file beside it, so a cross-checkout run would leave another session's tree mutated under a gate that reads green; `--list` and `--report` write nothing and keep their reach"
+    },
+    "tools/mutation-survivors.mjs": {
+     "since": "2026-12-17",
+     "wrapper": "writeRootOrDie",
+     "reading": "writeLedger rewrites the tracked mutation-survivors.json; a caller that names its own ledger path keeps its reach"
     },
     "tools/new-changeset.mjs": {
      "since": "2026-11-03",
@@ -100,6 +140,11 @@
      "wrapper": "writeRootOrDie",
      "reading": "`--write` puts the shared repo map in the git common dir of ONE checkout and `doc-search` never rebuilds it, so a run by absolute path from another checkout left the caller’s own tree answering from a stale map at exit 0; the guard sits on the `--write` branch alone, and `writeMap` keeps its injected `root` so the selftest still writes under `mkdtemp`"
     },
+    "tools/resp-acc-headless.mjs": {
+     "since": "2026-12-17",
+     "wrapper": "writeRootOrDie",
+     "reading": "a run with --figures writes two tracked records in analysis/published-numbers; a run without it writes nothing and keeps its own reach"
+    },
     "tools/sigma-night-bootstrap.mjs": {
      "since": "2026-12-05",
      "wrapper": "writeRootOrDie",
@@ -120,6 +165,11 @@
      "wrapper": "writeRootOrDie",
      "reading": "it generates `docs/TOOLS-INDEX.md`, which `npm run verify:tools-index` re-checks in CI, so a write into the wrong checkout reds a job the causing worktree cannot explain"
     },
+    "tools/treatment-response-yield-pin.mjs": {
+     "since": "2026-12-17",
+     "wrapper": "writeRootOrDie",
+     "reading": "a --rerun run rewrites the tracked pin with the digests of the modules of this tree; the reading modes keep their reach"
+    },
     "tools/trio-eligible-nights.mjs": {
      "since": "2026-11-29",
      "wrapper": "writeRootOrDie",
@@ -134,6 +184,11 @@
      "since": "2026-11-15",
      "wrapper": "writeRootOrDie",
      "reading": "`--format` rewrites the tracked `tools/verdict-adoption.json` it resolves from its own root, so a cross-checkout run rewrites the shared root’s manifest and leaves the worktree unchanged; every selftest read keeps its own reach"
+    },
+    "tools/xerj-bench.mjs": {
+     "since": "2026-12-17",
+     "wrapper": "writeRootOrDie",
+     "reading": "--harvest rewrites the tracked query set in audits/; the bench modes write nothing and keep their reach"
     }
    },
    "exempt": {
@@ -142,6 +197,7 @@
     "tools/cohort-fit.mjs": "its one `writeFileSync` sits in its selftest, which plants a scored-record list under `mkdtempSync(tmpdir())` and removes the root, so the write regex reads its own test data; the fit writes no tracked artifact, writes nothing under any checkout, and calls no write wrapper",
     "tools/consensus-refpick-dissent.mjs": "its one `writeFileSync` sits in its selftest, which makes one `mkdtempSync(tmpdir())` sandbox, plants a file, a subdirectory and three broken symlinks inside it and removes it; the tool writes no tracked artifact, writes nothing under any checkout, and calls no write wrapper",
     "tools/consensus-polarity-wiring.mjs": "both writes sit in its selftest, which makes one `mkdtempSync(tmpdir())` sandbox, plants a file and a broken symlink inside it and removes it; the tool writes no tracked artifact, writes nothing under any checkout, and calls no write wrapper",
+    "tools/witness-baseline.mjs": "every `writeFileSync` sits in its selftest, which plants state files under one `mkdtempSync(tmpdir())` directory and removes it, so the write regex reads its own test data; the baseline run writes no file",
     "tools/known-clock-substrate.mjs": "its one `writeFileSync` sits in its selftest, which plants four sidecar fixtures under `mkdtempSync(tmpdir())` and removes the root, so the write regex reads its own test data; a build links files into a new directory that the caller names with `--to`, writes no tracked artifact, and calls no write wrapper",
     "tools/nsrr-effort-typing.mjs": "its one write plants four filename fixtures in a selftest `mkdtempSync(tmpdir())` directory, so the write regex reads its own test data; it writes no tracked artifact and calls no write wrapper",
     "tools/ppg-autogain-e2.mjs": "its writes sit in its selftest, which plants two PPG-named files and one note under `mkdtempSync(tmpdir())` and removes them, so the write regex reads its own test data; the corpus run writes no file",
@@ -151,30 +207,60 @@
     "tools/validate-exports.mjs": "its writes sit in its selftest, which plants three small JSON files under `mkdtempSync(tmpdir())` and removes the root, so the write regex reads its own test data; the sweep reads the exports and writes nothing under any checkout",
     "tools/write-root-adoption.mjs": "its selftests plant both shapes as fixture strings, so the write regexes read its own test data; it writes no tracked artifact and calls no write wrapper",
     "tools/write-targets.mjs": "every write call and every wrapper name in it is a fixture string in `PLANT` or a detection regex, so both shapes read the tool’s own test data; the census prints to stdout, writes no tracked artifact, and calls no write wrapper",
-    "tools/xss-sink-gate.mjs": "its writes sit in its selftest, which builds a two-branch git fixture repo under `mkdtempSync(tmpdir())` and removes it, so the write regex reads its own test data; the gate writes no tracked artifact and nothing under the checkout"
+    "tools/xss-sink-gate.mjs": "its writes sit in its selftest, which builds a two-branch git fixture repo under `mkdtempSync(tmpdir())` and removes it, so the write regex reads its own test data; the gate writes no tracked artifact and nothing under the checkout",
+    "tools/acc-acc-control.mjs": "every write sits in its selftest, in a directory that `mkdtempSync(tmpdir())` makes, so the write regex reads its own test data; the tool writes no tracked artifact, writes nothing under any checkout, and calls no write wrapper",
+    "tools/argv-reads.mjs": "every write sits in its selftest, in a directory that `mkdtempSync(tmpdir())` makes, so the write regex reads its own test data; the tool writes no tracked artifact, writes nothing under any checkout, and calls no write wrapper",
+    "tools/argv-survey.mjs": "every write sits in its selftest, in a directory that `mkdtempSync(tmpdir())` makes, so the write regex reads its own test data; the tool writes no tracked artifact, writes nothing under any checkout, and calls no write wrapper",
+    "tools/checkout-advance.mjs": "every write sits in its selftest, in a directory that `mkdtempSync(tmpdir())` makes, so the write regex reads its own test data; the tool writes no tracked artifact, writes nothing under any checkout, and calls no write wrapper",
+    "tools/corpus-scope.mjs": "every write sits in its selftest, in a directory that `mkdtempSync(tmpdir())` makes, so the write regex reads its own test data; the tool writes no tracked artifact, writes nothing under any checkout, and calls no write wrapper",
+    "tools/edge-settle.mjs": "every write sits in its selftest, in a directory that `mkdtempSync(tmpdir())` makes, so the write regex reads its own test data; the tool writes no tracked artifact, writes nothing under any checkout, and calls no write wrapper",
+    "tools/night-rule-horizon.mjs": "every write sits in its selftest, in a directory that `mkdtempSync(tmpdir())` makes, so the write regex reads its own test data; the tool writes no tracked artifact, writes nothing under any checkout, and calls no write wrapper",
+    "tools/usage-guard.mjs": "every write sits in its selftest, in a directory that `mkdtempSync(tmpdir())` makes, so the write regex reads its own test data; the tool writes no tracked artifact, writes nothing under any checkout, and calls no write wrapper",
+    "tools/importer-flag-probe.mjs": "it writes its import harness and its planted tools into directories that `mkdtempSync(tmpdir())` makes; the probe writes no tracked artifact, writes nothing under any checkout, and calls no write wrapper",
+    "tools/flag-exit-drive.mjs": "it plants its inputs for the driven tools in one directory that `mkdtempSync(tmpdir())` makes and removes; it writes no tracked artifact, writes nothing under any checkout, and calls no write wrapper"
    },
    "pending": [
+    "tools/analysis-rerun.mjs",
     "tools/beat-error-recovery.mjs",
     "tools/board-note.mjs",
+    "tools/board.mjs",
     "tools/ci-tree-reuse.mjs",
+    "tools/cohort-runner-headless.mjs",
     "tools/compute-feeder.mjs",
-    "tools/corpus-census.mjs",
+    "tools/cpap-corpus.mjs",
     "tools/cvhr-edge-widen.mjs",
+    "tools/cvhr-fold-rescore.mjs",
+    "tools/defect-bench-solve.mjs",
     "tools/doc-search.mjs",
+    "tools/dsp-review-qwen.mjs",
     "tools/estate-drift.mjs",
     "tools/extreme-mutate.mjs",
+    "tools/findings-ledger.mjs",
+    "tools/gap-s-sweep.mjs",
     "tools/geometry-scan.mjs",
+    "tools/gyro-scale-oracle.mjs",
+    "tools/h10-confidence-join-census.mjs",
     "tools/killcheck.mjs",
     "tools/known-clock-recovery.mjs",
+    "tools/make-synthetic-eeg-edf.mjs",
+    "tools/make-synthetic-raw-frames.mjs",
+    "tools/mask-foot-paired-bar.mjs",
+    "tools/mask-h10-offset-bar.mjs",
+    "tools/measurement-emitter-perf-oxydex.mjs",
     "tools/mutate-ledger-merge.mjs",
     "tools/mutate.mjs",
+    "tools/mutation-adoption-delta.mjs",
     "tools/mutation-crawl.mjs",
     "tools/mutation-draft-py.mjs",
     "tools/mutation-excused-rate.mjs",
     "tools/mutation-suite.mjs",
+    "tools/name-lease.mjs",
+    "tools/nsrr-ahi-refit.mjs",
     "tools/nsrr-criterion-sweep.mjs",
     "tools/nsrr-oxydex-odi.mjs",
     "tools/nsrr-score-pool.mjs",
+    "tools/null-fuzz.mjs",
+    "tools/odi4-shhs-recut.mjs",
     "tools/pat-three-corner.mjs",
     "tools/per-group-coverage.mjs",
     "tools/pin-coverage.mjs",
@@ -182,19 +268,34 @@
     "tools/ppi-jitter-vs-ecg.mjs",
     "tools/pre-statement-stamp.mjs",
     "tools/probe-equivalence.mjs",
+    "tools/qwen-agent.mjs",
     "tools/qwen-lead-check.mjs",
+    "tools/qwen-mypy-fix.mjs",
     "tools/rebase-safe.mjs",
+    "tools/regen-goldens-core.mjs",
     "tools/release-land.mjs",
+    "tools/residue-citations.mjs",
+    "tools/respcv-lomb-share.mjs",
     "tools/ring-offset-census.mjs",
     "tools/ring-rate-cause.mjs",
+    "tools/robustness-rerun-ab.mjs",
+    "tools/secret-scan.mjs",
     "tools/sidecar-census.mjs",
+    "tools/sigma-corpus-headless.mjs",
     "tools/stage-lab.mjs",
     "tools/stitch-31d-run.mjs",
     "tools/stmt-delete.mjs",
     "tools/survivor-witness.mjs",
+    "tools/tch-firmware-reference.mjs",
+    "tools/tch-reference-record.mjs",
+    "tools/tch-reference-validation.mjs",
+    "tools/treatment-response-recut.mjs",
     "tools/unit-health.mjs",
+    "tools/verify-drafts.mjs",
+    "tools/verify-fixtures.mjs",
     "tools/wearable-sync.mjs",
-    "tools/wild-anchor-census.mjs"
+    "tools/wild-anchor-census.mjs",
+    "tools/zotero-fill.mjs"
    ]
   },
   "judge": {
@@ -302,6 +403,76 @@
      "since": "2026-12-08",
      "wrapper": "judgeRootOrDie",
      "reading": "it clears the tree it resolves with `gitIsClean`, rebuilds that tree's analysis pages, swaps its files on disk and publishes a verdict over the record, so a cross-checkout run would mutate another work-unit's tree and call the answer this branch's"
+    },
+    "tools/brief-header-claims.mjs": {
+     "since": "2026-12-17",
+     "wrapper": "judgeRootOrDie",
+     "reading": "the gate reads `briefs/` and the baseline of the tree it resolves and compares that baseline with `--base`, so a cross-checkout run would report PASS for briefs it never read"
+    },
+    "tools/paper-claim-markers.mjs": {
+     "since": "2026-12-17",
+     "wrapper": "judgeRootOrDie",
+     "reading": "the ratchet reads the papers and the baseline of the tree it resolves and compares that baseline with `--base`, so a cross-checkout run would report PASS for papers it never read; `--work-list` prints no verdict and keeps its reach"
+    },
+    "tools/paper-reference-use.mjs": {
+     "since": "2026-12-17",
+     "wrapper": "judgeRootOrDie",
+     "reading": "the ratchet reads the papers and the baseline of the tree it resolves and compares that baseline with `--base`, so a cross-checkout run would report PASS for papers it never read"
+    },
+    "tools/verify-fixtures.mjs": {
+     "since": "2026-12-17",
+     "wrapper": "judgeRootOrDie",
+     "reading": "the run judges the ledger and the bundles of the tree it resolves and stamps `verifiedUnder` there, so a cross-checkout run would stamp another work-unit's ledger"
+    },
+    "tools/required-contexts.mjs": {
+     "since": "2026-12-17",
+     "wrapper": "judgeRootOrDie",
+     "reading": "the gate compares two recorded copies of the tree it resolves, so a cross-checkout run would report PASS for copies it never read"
+    },
+    "tools/residue-cite-drift.mjs": {
+     "since": "2026-12-17",
+     "wrapper": "judgeRootOrDie",
+     "reading": "every mode reads the residue ledger and the refs of the tree it resolves, so a cross-checkout run would judge the rows of another work-unit and resolve `HEAD` there"
+    },
+    "tools/release-due.mjs": {
+     "since": "2026-12-17",
+     "wrapper": "judgeRootOrDie",
+     "reading": "the tool counts commits in the tree it resolves and starts the release chain of that tree, so a cross-checkout run would cut a release from a checkout the operator did not stand in; the sample and the selftest keep their reach"
+    },
+    "tools/cvhr-gap-edge.mjs": {
+     "since": "2026-12-17",
+     "wrapper": "judgeRootOrDie",
+     "reading": "the battery loads both detectors from the tree it resolves, so a cross-checkout run would report parity for detectors it never loaded; the selftest keeps its reach"
+    },
+    "tools/name-lease.mjs": {
+     "since": "2026-12-17",
+     "wrapper": "judgeRootOrDie",
+     "reading": "the first rail is `your own tree`, so a cross-checkout run would call another tree yours, and from a separate clone it would scan the refs of the wrong repository; the selftest keeps its reach"
+    },
+    "tools/brief-gaps.mjs": {
+     "since": "2026-12-17",
+     "wrapper": "judgeRootOrDie",
+     "reading": "the benchmark reads the briefs of the tree it resolves, so a cross-checkout run would report a recall over briefs it was not asked about; the selftest and the sample keep their reach"
+    },
+    "tools/cvhr-edge-widen.mjs": {
+     "since": "2026-12-17",
+     "wrapper": "judgeRootOrDie",
+     "reading": "both phases drive the detectors that cvhr-gap-edge loads from its own tree, so a cross-checkout run would report the widen for detectors it never loaded; the selftest and the sample keep their reach"
+    },
+    "tools/lomb-share-profile.mjs": {
+     "since": "2026-12-17",
+     "wrapper": "judgeRootOrDie",
+     "reading": "the published share times the two DSP files of the tree it resolves, and that tree also gives the commit stamp, so a cross-checkout run would publish the share of another tree"
+    },
+    "tools/respcv-lomb-share.mjs": {
+     "since": "2026-12-17",
+     "wrapper": "judgeRootOrDie",
+     "reading": "the published share times the DSP file of the tree it resolves, and that tree also gives the commit stamp, so a cross-checkout run would publish the share of another tree"
+    },
+    "tools/trio-eligible-nights.mjs": {
+     "since": "2026-12-17",
+     "wrapper": "judgeRootOrDie",
+     "reading": "--check and --json count the tracked folders of the tree it resolves, so a cross-checkout run would call the artifact current for a tree it never read; the selftest keeps its reach"
     }
    },
    "exempt": {
@@ -320,39 +491,25 @@
     "tools/tch-degeneracy-d7.mjs": "The helper `gitCommit` asks `git rev-parse --short HEAD` at the tool root and reaches every verdict through `verdicts(res, gitCommit())`.",
     "tools/verdict-emit.mjs": "The shared helper `gitShort` asks `git rev-parse --short HEAD` at the tool root and stamps `producedBy.commit` for every verdict an adopter emits.",
     "tools/verdict-undeclared.mjs": "The helper `headCommit` asks `git rev-parse --short HEAD` at the tool root and feeds `producedBy.commit`, which names the code that produced the verdict.",
-    "tools/xerj-load.mjs": "The inline stamp inside `verdictOf` asks `git rev-parse --short HEAD` at the tool root and feeds `producedBy.commit`, with a named reason when git refuses."
+    "tools/xerj-load.mjs": "The inline stamp inside `verdictOf` asks `git rev-parse --short HEAD` at the tool root and feeds `producedBy.commit`, with a named reason when git refuses.",
+    "tools/h10-session-rate.mjs": "The constant `COMMIT` asks `git rev-parse --short HEAD` at the tool root and feeds `producedBy.commit`. The other child is its own CLI inside the selftest. It judges the records of a corpus and loads no code from a tree."
    },
    "pending": [
     "tools/board.mjs",
-    "tools/brief-gaps.mjs",
-    "tools/brief-header-claims.mjs",
-    "tools/cvhr-edge-widen.mjs",
-    "tools/cvhr-gap-edge.mjs",
     "tools/defect-bench-solve.mjs",
     "tools/defect-bench.mjs",
     "tools/extreme-mutate.mjs",
-    "tools/h10-session-rate.mjs",
-    "tools/lomb-share-profile.mjs",
     "tools/measurement-emitter-perf-oxydex.mjs",
     "tools/measurement-walk.mjs",
     "tools/mutate.mjs",
     "tools/mutation-crawl.mjs",
     "tools/mutation-suite.mjs",
-    "tools/name-lease.mjs",
-    "tools/paper-claim-markers.mjs",
-    "tools/paper-reference-use.mjs",
     "tools/ppg-autogain-e2.mjs",
     "tools/qwen-lead-check.mjs",
     "tools/reanchor-equivalence.mjs",
     "tools/rebase-safe.mjs",
-    "tools/release-due.mjs",
-    "tools/required-contexts.mjs",
-    "tools/residue-cite-drift.mjs",
-    "tools/respcv-lomb-share.mjs",
     "tools/trio-batch.mjs",
-    "tools/trio-eligible-nights.mjs",
     "tools/unit-health.mjs",
-    "tools/verify-fixtures.mjs",
     "tools/xerj-bench.mjs"
    ]
   }

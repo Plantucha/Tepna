@@ -716,6 +716,18 @@ function selftest() {
   const blank = spawnSync(process.execPath, [join(judgeRoot(import.meta.url), SELF), '--only', ''], { encoding: 'utf8' });
   ok(blank.status === 2 && /an empty name/.test(blank.stderr), `an empty \`--only\` is refused, and never reads as the whole arm (got ${blank.status})`);
   ok(jtSrc.includes('only !== null && picked.length ===' + ' 0'), 'and a `--only` that resolved to no row is refused before any printer runs');
+  const smp = spawnSync(process.execPath, [join(judgeRoot(import.meta.url), SELF), '--verdict-sample'], { encoding: 'utf8' });
+  const smpV = (() => {
+    try {
+      return JSON.parse(smp.stdout);
+    } catch {
+      return null;
+    }
+  })();
+  ok(
+    smp.status === 0 && smpV?.status === 'NOT_RUN' && smpV.population.checked === 0 && smpV.result === null,
+    `the sample scans no file and says NOT_RUN over checked 0 (915 S2; got ${smpV?.status} ${smpV?.population?.checked})`
+  );
 
   console.log(fails.length ? `✗ judge-targets selftest: ${fails.length} of ${pass + fails.length} failed` : `✓ judge-targets selftest — all ${pass} assertions passed`);
   for (const f of fails) console.log(`  ✗ ${f}`);
@@ -729,9 +741,9 @@ if (isCliEntry(import.meta.url)) {
   refuseUnknownArgvOrExit(argv, { boolean: ['--json', '--control', '--selftest', '--verdict-sample'], valued: ['--only'] }, { tool: SELF });
   if (argv.includes('--selftest')) process.exit(selftest());
   /* A SAMPLE SCANS NOTHING, so it resolves no tree and runs from anywhere. */
+  /* …and it says so. A PASS built from a planted string read as a run over one adopted tool (915 S2). */
   if (argv.includes('--verdict-sample')) {
-    const sample = [{ name: 'x.mjs', set: 'adopted', ...classifyTool(PLANT['guarded.mjs']) }];
-    console.log(JSON.stringify(verdict(sample, { pending: [], adopted: ['x.mjs'], exempt: [], readings: {} }), null, 2));
+    console.log(JSON.stringify(notRun('sample only — this invocation scanned no file'), null, 2));
     process.exit(0);
   }
   /* THE TREE THIS SCAN JUDGES IS THE ONE THE RUN NAMED (brief §6.4, the first reading). It reads the

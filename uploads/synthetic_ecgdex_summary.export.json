@@ -41,6 +41,17 @@
     "activityScore": null,
     "activityScoreReason": "no usable accelerometer stream in the record — activity not measured",
     "startEpochMs": 1781658377723,
+    "computeStartMs": 1781658377723,
+    "computeEndMs": 1781658437723,
+    "edgeSettle": {
+      "applied": false,
+      "reason": "recording-shorter-than-floors",
+      "sensor": "polar-h10",
+      "startFloorSec": 140,
+      "endFloorSec": 210
+    },
+    "epochGridStartMs": 1781658377723,
+    "epochGridSource": "own-start",
     "beats": 60,
     "epochs5min": 1,
     "longRecording": false,
@@ -277,6 +288,7 @@
     "epochs": [
       {
         "tMin": 0,
+        "tMs": 1781658377723,
         "beats": 60,
         "coveredSec": 59.4,
         "shortGapSec": 0,

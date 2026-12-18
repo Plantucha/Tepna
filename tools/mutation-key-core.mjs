@@ -20,39 +20,95 @@
  * live" is the one answer that fits neither.
  */
 
-/** `[start, end)` over the source lines of a top-level `def <fn>(`. `null` when it is not there. */
-export function functionSpan(lines, fn) {
-  const start = lines.findIndex((l) => l.startsWith('def ' + fn + '('));
-  if (start < 0) return null;
-  let end = lines.length;
-  for (let i = start + 1; i < lines.length; i++) {
-    if (lines[i].startsWith('def ') || lines[i].startsWith('class ')) {
-      end = i;
-      break;
-    }
-  }
-  return [start, end];
+const indentOf = (line) => /^\s*/.exec(line)[0].length;
+const DEF_OR_CLASS = /^\s*(?:(?:async\s+)?def|class)\s/;
+
+/* The name a `def` or `class` line declares at indentation `indent`, or `null`. */
+function declares(line, kind) {
+  const m = (kind === 'class' ? /^\s*class\s+([^\s(:[]+)/ : /^\s*(?:async\s+)?def\s+([^\s(:[]+)/).exec(line);
+  return m ? m[1] : null;
 }
 
-/** The mutmut key `- <before> | + <after>` split into its two halves. `null` when it is not a key. */
-export function splitKey(key) {
-  const s = String(key || '');
-  const at = s.indexOf(' | + ');
-  if (!s.startsWith('- ') || at < 0) return null;
-  return { before: s.slice(2, at), after: s.slice(at + 5) };
+/**
+ * EVERY `[start, end)` span that a recorded function name owns, in source order. `[]` when none does.
+ *
+ * 🔴 A NAME THIS CANNOT FIND READS AS `no-function`, AND `no-function` RETIRES THE ENTRY. The search
+ * once accepted a column-0 `def ` only, so a coroutine (`async def`) and a method, which the ledgers
+ * record as `Class.method`, both read as deleted while the code was there.
+ *
+ * More than one span is an ordinary answer: a property and its setter share one name.
+ */
+export function functionSpans(lines, fn) {
+  const path = String(fn || '').split('.');
+  if (path.some((p) => !p)) return [];
+  let scopes = [[0, lines.length]];
+  path.forEach((name, depth) => {
+    const kind = depth < path.length - 1 ? 'class' : 'def';
+    const next = [];
+    for (const [from, to] of scopes) {
+      /* The members of a class sit at the smallest indentation of any `def` or `class` inside it. The
+         first step reads column 0 and nothing else, which is what "top-level" means here. */
+      const decl = [];
+      for (let i = from; i < to; i++) if (DEF_OR_CLASS.test(lines[i])) decl.push(i);
+      const level = depth === 0 ? 0 : Math.min(...decl.map((i) => indentOf(lines[i])));
+      const members = decl.filter((i) => indentOf(lines[i]) === level);
+      members.forEach((start, k) => {
+        if (declares(lines[start], kind) !== name) return;
+        const end = k + 1 < members.length ? members[k + 1] : to;
+        next.push(kind === 'class' ? [start + 1, end] : [start, end]);
+      });
+    }
+    scopes = next;
+  });
+  return scopes;
 }
+
+/** The FIRST span of `functionSpans`, or `null` when the source defines no such function. */
+export function functionSpan(lines, fn) {
+  return functionSpans(lines, fn)[0] || null;
+}
+
+/**
+ * The mutmut key `- <before> | + <after>` split into its two halves. `null` when the key does not name
+ * exactly one removed and one added line.
+ *
+ * `capture-host/mutation_diff.py` writes the key and this reads it the same way `entry_before_in_source`
+ * does: walk the ` | ` segments, and put a segment that opens with no marker back onto the one before
+ * it, because a source line may hold ` | ` itself. The marker carries no space of its own, so a line at
+ * zero indentation reads `-def f():`.
+ *
+ * ∅ IT REFUSES WHAT IT CANNOT DELIMIT. Two removed lines, or a string that holds `| + `, once returned a
+ * `before` that no source line carries, and that reads `gone`, which retires the entry.
+ */
+export function splitKey(key) {
+  const segments = [];
+  for (const part of String(key || '').split(' | ')) {
+    if (/^[-+]/.test(part)) segments.push(part);
+    else if (segments.length) segments[segments.length - 1] += ' | ' + part;
+    else return null;
+  }
+  if (segments.length !== 2 || segments[0][0] !== '-' || segments[1][0] !== '+') return null;
+  const text = (seg) => seg.slice(1).replace(/^ /, '');
+  return { before: text(segments[0]), after: text(segments[1]) };
+}
+
+/* A key is WHITESPACE-NORMALISED when it is written, so the source line is compared the same way. The
+   formatter puts two spaces before an inline comment and the key holds one. */
+const squash = (s) => String(s).trim().replace(/\s+/g, ' ');
 
 /** Every line index inside `[start,end)` whose text equals `before`, compared without indentation. */
 export function locate(lines, span, before) {
-  const want = String(before).trim();
+  const want = squash(before);
   if (!span || !want) return [];
   const out = [];
-  for (let i = span[0]; i < span[1]; i++) if (lines[i].trim() === want) out.push(i);
+  for (let i = span[0]; i < span[1]; i++) if (squash(lines[i]) === want) out.push(i);
   return out;
 }
 
 /**
- * Why a recorded line does not match: `'edited'` or `'gone'`.
+ * Why a recorded line does not match: `'edited'`, `'gone'`, or one of two refusals, `'no-function'` when
+ * there is no span to read and `'no-line'` when the key names no line. Neither refusal is `'gone'`:
+ * nothing was read, so nothing was seen to be missing.
  *
  * The baseline pins the line's TEXT, so `locate` compares whole trimmed lines and misses a line that
  * merely GREW. Reporting that as deleted code would be a false claim about the repo, and the two
@@ -60,51 +116,57 @@ export function locate(lines, span, before) {
  * the row withdrawn.
  */
 export function whyAbsent(lines, span, before) {
-  const want = String(before).trim();
-  if (!span || !want) return 'gone';
-  for (let i = span[0]; i < span[1]; i++) if (lines[i].includes(want)) return 'edited';
+  const want = squash(before ?? '');
+  if (!want) return 'no-line';
+  if (!span) return 'no-function';
+  for (let i = span[0]; i < span[1]; i++) if (squash(lines[i]).includes(want)) return 'edited';
   return 'gone';
 }
 
 /**
- * The state of one recorded line inside one named top-level function, as six named answers:
+ * The state of one recorded line inside one named function, as six named answers. The name is a
+ * top-level function (`def` or `async def`) or a method spelled `Class.method`:
  *
  *   `present`       — the line is there, at `at` (line indices, 0-based)
  *   `edited`        — its text survives inside a LONGER line, so the mutant id needs re-recording;
  *                     `at` and `text` carry the containing line, which is what a re-record reads
  *   `gone`          — no line in the function carries the text at all
- *   `no-function`   — the module no longer defines a top-level `def <fname>(`
- *   `indented-only` — `fname` appears only indented (a method or a closure), which this does not read
+ *   `no-function`   — the module no longer defines that function
+ *   `indented-only` — a bare `fname` appears only indented (a method or a closure), and the bare name
+ *                     does not say which one
  *   `no-line`       — the key's original half is empty, so it names no line at all
  *
  * ∅ Each non-`present` answer carries its own `reason`. A caller that collapses these into one
  * boolean loses the remedy with the distinction, which is how #4214 came to report an edited line as
  * a live entry.
  *
- * A hit at column 0 is NOT inside the body: `functionSpan` ends at the next `def`/`class`, so a
- * module-level statement with identical text sits inside the span. `present` requires indentation.
+ * A hit at the indentation of the `def` is NOT inside the body: a span ends at the next `def`/`class`,
+ * so a module-level statement with identical text sits inside it. `present` requires a deeper line, or
+ * the `def` line itself, which a mutated default value names.
  */
 export function recordedLineState(src, fname, before) {
-  const want = String(before || '').trim();
+  /* mutmut renames the function it mutates, so a signature it changed is recorded under the mangled
+     name. The source holds the plain one. */
+  const want = squash(before || '').replace(/(\bdef )(?:x_|xǁ[^ǁ]+ǁ)(\w+?)__mutmut_\w+\(/, '$1$2(');
   /* ∅ FAIL CLOSED: an empty original half names no line, which is NOT the same as a line that is
      gone. `no-line` stays out of RETIRABLE_STATES so an unreadable key can never retire an entry. */
   if (!want) return { state: 'no-line', reason: 'the key records an empty original line, so it names no line to look for' };
   const lines = String(src).split('\n');
-  const span = functionSpan(lines, String(fname || ''));
-  if (!span) {
-    const indented = lines.some((l) => /^\s+def\s/.test(l) && l.includes('def ' + fname + '('));
+  const spans = functionSpans(lines, fname);
+  if (!spans.length) {
+    const indented = lines.some((l) => /^\s/.test(l) && declares(l, 'def') === fname);
     return indented
-      ? { state: 'indented-only', reason: `\`${fname}\` appears only indented, and this reads top-level bodies only` }
-      : { state: 'no-function', reason: `no top-level \`def ${fname}(\` is defined any more` };
+      ? { state: 'indented-only', reason: `\`${fname}\` appears only indented, and a bare name does not say which class or function holds it` }
+      : { state: 'no-function', reason: `no \`def ${fname}(\` is defined any more` };
   }
-  const at = locate(lines, span, want).filter((i) => /^\s/.test(lines[i]));
+  const at = spans.flatMap((span) => locate(lines, span, want).filter((i) => i === span[0] || indentOf(lines[i]) > indentOf(lines[span[0]])));
   if (at.length) return { state: 'present', at, reason: null };
-  if (whyAbsent(lines, span, want) !== 'edited') return { state: 'gone', reason: `no line in \`${fname}\` carries the recorded text` };
   /* THE CONTAINING LINE TRAVELS WITH THE STATE. Re-recording the mutant id reads today's text, and a
      caller told only `edited` has to find that line again by hand — which is the same losing-the-remedy
      shape the six states exist to prevent. `text` is the line the recorded half now lives inside. */
   const grew = [];
-  for (let i = span[0]; i < span[1]; i++) if (lines[i].includes(want)) grew.push(i);
+  for (const span of spans) for (let i = span[0]; i < span[1]; i++) if (squash(lines[i]).includes(want)) grew.push(i);
+  if (!grew.length) return { state: 'gone', reason: `no line in \`${fname}\` carries the recorded text` };
   return {
     state: 'edited',
     at: grew,
@@ -188,6 +250,7 @@ export function draftableShape(before, after) {
   const b = parseAssignment(before);
   const a = parseAssignment(after);
   const shape = lineShape(before, after);
+  if (squash(before) === squash(after)) return { draftable: false, shape, observe: null, reason: 'the two halves are the same line, so no fixture can tell them apart' };
   if (b && a && b.name === a.name) return { draftable: true, shape: 'initialiser', observe: b.name, reason: null };
   if (b && a) {
     return {

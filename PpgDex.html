@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="fd41c61ea4f7" data-compute-hash="2c0594a8fbc6">
+<html lang="en" data-manifest-hash="f57c5954e41b" data-compute-hash="c78f437cc404">
 <head>
 <!--
   PpgDex.src.html — Tepna
@@ -10,7 +10,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-0GsYtNX2HCsVGgm88Fl8lAeh+KYDGJDH/3nmZTTne0A=' 'sha256-1nyibnEr/5RpuJUBiDOr5BCNFdLciCDGP1a/rdcQ3Eg=' 'sha256-45IZNhthqEYuwfu8VKrZM827nLilOhkLXpKeCdhUp2c=' 'sha256-4iPsVEMd0ZxvmbkkZGENGunNDu5pVwXMcBr7CefwDaY=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-B4+TSPtldCcuKazr3rG84DwnG8eLYrgt476Lzo/CWnQ=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-L/hpKRjF0dHzJB4uTmAlYCw0EfBDMxGvq8dhqFB2/Os=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-O8ZzoV16vY0Lw0kG31NeTUov9L4ZyxFLMbD9Su8wkYA=' 'sha256-TjOGKmo8e7MpKJEuB551K/X8mRNB9rw39joI7z9bbUI=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-eXotCo/mx8zeJj3Vtf19Fx0PDu7pZNvsRoPlwIOSwrE=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-p61rFcZK2XfCYPejFdYmOAMTDf8uZF0NWpmOOt0f47s=' 'sha256-pmIOjSa+sFHBMuGJiCutdvCG465JMIxUSVc/IXZFs0Y=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-s4yWLPHlLg9wzUueZ6wKK3I8D509gkolZisae6pGWFg=' 'sha256-vF+vpMQoNRQWcdgXhwbznCHKF3UqXw+Oqe5Ptn3xYb4=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ=' 'sha256-z9OjHF6Ppt7iIsMfxZSWc3WdPQ1vU4HezDbd1ODkkSM=' 'sha256-zdxR/kiUFzphpXB74HNm5ziW/J5KuE5Op/YMSMhjzUQ='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-0GsYtNX2HCsVGgm88Fl8lAeh+KYDGJDH/3nmZTTne0A=' 'sha256-1nyibnEr/5RpuJUBiDOr5BCNFdLciCDGP1a/rdcQ3Eg=' 'sha256-45IZNhthqEYuwfu8VKrZM827nLilOhkLXpKeCdhUp2c=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-B4+TSPtldCcuKazr3rG84DwnG8eLYrgt476Lzo/CWnQ=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-KgQ1DdXWYa7CeDTsoXtPT/u5u2Z3FNKPrmIHvEknmgk=' 'sha256-L/hpKRjF0dHzJB4uTmAlYCw0EfBDMxGvq8dhqFB2/Os=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-O8ZzoV16vY0Lw0kG31NeTUov9L4ZyxFLMbD9Su8wkYA=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-dt5iI1/FZDQ7UNB/y+ecoLYG7YxRpqx0xnN1YtUV15s=' 'sha256-eXotCo/mx8zeJj3Vtf19Fx0PDu7pZNvsRoPlwIOSwrE=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-p61rFcZK2XfCYPejFdYmOAMTDf8uZF0NWpmOOt0f47s=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-s4yWLPHlLg9wzUueZ6wKK3I8D509gkolZisae6pGWFg=' 'sha256-vF+vpMQoNRQWcdgXhwbznCHKF3UqXw+Oqe5Ptn3xYb4=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ=' 'sha256-xTzoL6vy1XNncIERGuxX3uPYIlD4W6oQZ/685WkLW54=' 'sha256-z9OjHF6Ppt7iIsMfxZSWc3WdPQ1vU4HezDbd1ODkkSM=' 'sha256-zdxR/kiUFzphpXB74HNm5ziW/J5KuE5Op/YMSMhjzUQ='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>PpgDex — Raw Optical-Pulse Analyzer · v3.11.1</title>
@@ -4671,6 +4671,23 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
     MOS_LONG: 15, // McGill OxiMetry ODI-4 grade thresholds
     QFLOOR: 50 // HRV consensus quality floor (%)
   });
+  /* ── EDGE-SETTLE FLOORS ────────────────────────────────────────────────────────────────────────────
+     Seconds that each sensor needs at the start and at the end of a session before its signal is
+     clean. Source: `briefs/EDGE-SETTLE-FLOOR-2026-10-18-BRIEF.md` §3 and §4.1 — the p95 settle time
+     over the 90 folded nights, read on 2026-10-20 with `tools/edge-settle.mjs`. Fixed, never fitted
+     per night: a cut that each night measures on its own signal lets the data choose the data.
+
+     `MIN_SPAN_SEC` is one 5-min epoch. A recording that keeps less than that after the floors keeps
+     its whole span and names the reason, because the floors were measured on whole nights.
+
+     OUTSIDE `K` ON PURPOSE. `KERNEL_HASH` covers `K`, and six of the nine nodes have no measured
+     floor. Each export that applies a floor prints the floor itself, so a drift is visible there. */
+  var EDGE_SETTLE = Object.freeze({
+    MIN_SPAN_SEC: 300,
+    ecg: Object.freeze({ sensor: 'polar-h10', startSec: 140, endSec: 210 }),
+    ppg: Object.freeze({ sensor: 'polar-verity-sense', startSec: 270, endSec: 260 }),
+    oxy: Object.freeze({ sensor: 'o2ring', startSec: 60, endSec: 50 })
+  });
   function fnv1a(s) {
     var h = 0x811c9dc5;
     for (var i = 0; i < s.length; i++) {
@@ -4681,7 +4698,7 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
   }
   var KERNEL_VERSION = '1.0.0';
   var KERNEL_HASH = fnv1a(KERNEL_VERSION + '|' + JSON.stringify(K));
-  g.DexKernel = { K: K, VERSION: KERNEL_VERSION, HASH: KERNEL_HASH, fnv1a: fnv1a };
+  g.DexKernel = { K: K, VERSION: KERNEL_VERSION, HASH: KERNEL_HASH, EDGE_SETTLE: EDGE_SETTLE, fnv1a: fnv1a };
 })(typeof window !== 'undefined' ? window : globalThis);
 </script>
 <script data-inline-src="ganglior-provenance.js">/* ═════════════════════════════════════════════════════════════════
@@ -12713,7 +12730,9 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
      billion comparisons. The shared cursor assumes the axis is non-decreasing, which `parsePPG`
      guarantees (its gap branch advances by the host's observed gap precisely to keep it monotone); a
      non-monotone axis would place a seam LATE, never on the wrong side of the recording. */
-  function placeRecordedPpgSeams(recordedSeams, t0Ms, relSec, n) {
+  /* `edgeMs` is present on a record the edge-settle floor cut. A stamp the record holds outside the
+     cut is LOCATED, so it counts as placed, and it contributes no index: no scored beat spans it. */
+  function placeRecordedPpgSeams(recordedSeams, t0Ms, relSec, n, edgeMs) {
     const out = { seamIdx: /** @type {number[]} */ ([]), placed: 0, unplaced: 0 };
     if (!Array.isArray(recordedSeams) || !recordedSeams.length) return out;
     const N = n > 0 && relSec && relSec.length ? Math.min(n, relSec.length) : 0;
@@ -12722,6 +12741,10 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
       const tMs = recordedSeams[i] && recordedSeams[i].tMs;
       if (t0Ms == null || !isFinite(t0Ms) || tMs == null || !isFinite(tMs) || !(N > 0)) {
         out.unplaced++;
+        continue;
+      }
+      if (edgeMs && (tMs <= edgeMs.fromMs || (tMs > edgeMs.toMs && tMs <= edgeMs.endMs))) {
+        out.placed++;
         continue;
       }
       stamps.push(tMs);
@@ -19006,6 +19029,81 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
   // ════════════════════════════════════════════════════════════════════════
   //  MAIN PIPELINE
   // ════════════════════════════════════════════════════════════════════════
+  /* ── THE EDGE-SETTLE FLOOR (EDGE-SETTLE-FLOOR-2026-10-18, items 2 and 3) ─────────────────────────
+     The LED autogain steps while the strap settles, so a metric reads `t0 + start floor` to
+     `end − end floor`. This cuts the parsed record BEFORE channel detection, so an artefact inside the
+     floor reaches no filter, no channel rank and no template.
+
+     `relSec` keeps its values: it holds each sample's own seconds from `t0Ms`, so every beat time
+     stays on the file's clock and a consumer still rebuilds a beat as `startEpochMs + tSec`.
+
+     The floor was measured on the Verity Sense alone. A finger pleth and a forehead band are other
+     sensors, so they keep the whole record under their own named reason. The band parses as a
+     multi-LED wrist file, so its own foot band (`footHiHz`, set per device before this call) names it.
+
+     Returns the SAME record, marked, when no floor applies, and a cut copy when one does. */
+  /** @param {any} rec @returns {any} */
+  function settleRecord(rec) {
+    const ES = typeof DexKernel !== 'undefined' && DexKernel.EDGE_SETTLE ? DexKernel.EDGE_SETTLE : null;
+    if (!ES || !rec || rec.settle || !rec.relSec || !(rec.n > 1)) return rec;
+    const F = ES.ppg,
+      first = rec.relSec[0],
+      endSec = rec.relSec[rec.n - 1],
+      from = first + F.startSec,
+      to = endSec - F.endSec;
+    const plan = { applied: false, reason: /** @type {string|null} */ (null), sensor: F.sensor, startFloorSec: F.startSec, endFloorSec: F.endSec, startSec: first, endSec, recordedDurSec: rec.durSec };
+    if (rec.site === 'finger' || rec.footHiHz > 0) plan.reason = 'sensor-floor-not-measured';
+    else if (!(to - from >= ES.MIN_SPAN_SEC)) plan.reason = 'recording-shorter-than-floors';
+    if (plan.reason) {
+      rec.settle = plan;
+      return rec;
+    }
+    let a = 0,
+      b = rec.n;
+    while (a < rec.n && rec.relSec[a] < from) a++;
+    while (b > a && rec.relSec[b - 1] > to) b--;
+    const cut = (x) => (x && x.length === rec.n ? (x.subarray ? x.subarray(a, b) : x.slice(a, b)) : x);
+    plan.applied = true;
+    plan.startSec = from;
+    plan.endSec = to;
+    return Object.assign({}, rec, {
+      ch: rec.ch.map(cut),
+      amb: cut(rec.amb),
+      relSec: cut(rec.relSec),
+      gap: cut(rec.gap),
+      n: b - a,
+      durSec: (b - a - 1) / rec.fs,
+      spans: Array.isArray(rec.spans)
+        ? rec.spans.map((set) =>
+            set && Array.isArray(set.spans)
+              ? Object.assign({}, set, {
+                  spans: set.spans.map((s) => Object.assign({}, s, { first: Math.max(s.first, a) - a, n: Math.min(s.first + s.n, b) - Math.max(s.first, a) })).filter((s) => s.n > 0)
+                })
+              : set
+          )
+        : rec.spans,
+      clockResyncs: Array.isArray(rec.clockResyncs) ? rec.clockResyncs.filter((c) => c && c.idx > a && c.idx < b).map((c) => Object.assign({}, c, { idx: c.idx - a })) : rec.clockResyncs,
+      _preChannels: undefined,
+      settleEdgeMs: rec.t0Ms != null ? { fromMs: rec.t0Ms + rec.relSec[a] * 1000, toMs: rec.t0Ms + rec.relSec[b - 1] * 1000, endMs: rec.t0Ms + endSec * 1000 } : null,
+      settle: plan,
+      settleWhole: rec
+    });
+  }
+
+  /** @param {any} r @returns {any} */
+  function settleExportKeys(r) {
+    const p = r && r.settle;
+    if (!p) return {};
+    const at = (sec) => (r.t0Ms != null ? Math.round(r.t0Ms + sec * 1000) : null);
+    return {
+      computeStartMs: at(p.startSec),
+      computeEndMs: at(p.endSec),
+      edgeSettle: { applied: p.applied, reason: p.reason, sensor: p.sensor, startFloorSec: p.startFloorSec, endFloorSec: p.endFloorSec }
+    };
+  }
+  /* The RECORDED span, which the floor does not shorten (§4.3). */
+  const _recordedDurSec = (r) => (r.settle && r.settle.applied ? r.settle.recordedDurSec : r.durSec);
+
   function analyze(rec, progress) {
     const P = progress || function () {};
     P(45, 'Ranking optical channels…');
@@ -19360,9 +19458,9 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
        computed across a discontinuity and report nothing wrong, which is the §∅ failure the whole
        seam channel exists to prevent. Row
        2026-11-05-four-clock-carrying-nodes-still-read-no-seam-sidecar, PpgDex leg. */
-    const _rsPlaced = placeRecordedPpgSeams(rec.recordedSeams, rec.t0Ms, rec.relSec, rec.n);
+    const _rsPlaced = placeRecordedPpgSeams(rec.recordedSeams, rec.t0Ms, rec.relSec, rec.n, rec.settleEdgeMs);
     const _seamState = _ppgSeamState(rec, _rsPlaced.placed, _rsPlaced.unplaced);
-    const _clockSeam = !!(rec.clockResyncs && rec.clockResyncs.length) || _rsPlaced.placed > 0;
+    const _clockSeam = !!(rec.clockResyncs && rec.clockResyncs.length) || _rsPlaced.seamIdx.length > 0;
     /* PPGV — the per-beat amplitude of the beats the node already accepts: the consensus spine after
        the gap and the pulse-less drops above, on the reference band-passed waveform. NOT the window
        `amp` of `channelSNR` and NOT the perfusion index. The quality gate is the one the PPI clean
@@ -20381,7 +20479,9 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
       durSec: rec.durSec,
       // The SEGMENTS inside that span (INTEGRATOR-GAP-AWARE-OVERLAP part 2) — a property of the
       // recording, not of the analysis, so analyze carries it rather than re-deriving it downstream.
-      coverage: ppgCoverage(rec),
+      /* Facts about the file come from the whole record; the computed span states itself in `settle`. */
+      settle: rec.settle || null,
+      coverage: ppgCoverage(rec.settleWhole || rec),
       durMin: r1(durMin),
       tier,
       tierMsg,
@@ -20608,7 +20708,7 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
          DISCONTINUITY refuses, reduced coverage annotates. `clockResyncs` rides beside it so the
          refusal can name the seam(s). */
       clockSeam: _clockSeam,
-      clockResyncs: rec.clockResyncs || null,
+      clockResyncs: (rec.settleWhole || rec).clockResyncs || null,
       /* THE SEAM CHANNEL'S OWN STATE, carried whether or not a sidecar arrived — the export publishes
          it unconditionally, because an export silent about the channel reads as a night with no seams
          (owner ruling 2026-11-05). `recordedSeamSamples` are the sample indices the box's rows landed
@@ -21101,6 +21201,7 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
   }
 
   global.PPGDSP = {
+    settleRecord,
     parsePPG,
     /* ∅ Exported so the surge-confidence refusal is pinnable without a synthetic overnight run: its
        one caller cannot produce an absent amplitude. Additive; nothing else consumes it. */
@@ -21909,6 +22010,7 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
         source: 'ppg',
         contentId: _contentId,
         startEpochMs: r.t0Ms != null ? r.t0Ms : null,
+        ...settleExportKeys(r),
         /* NODE-EXPORT-DURATION-SEMANTICS §3 — where the recording ENDS on the clock, beside how much
            signal it holds. `integrator-dsp normalizeFile` already prefers `endEpochMs` over every
            duration key, so this is additive: a node that gains it is honoured immediately, a node that
@@ -21928,7 +22030,7 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
         // neither), so its window depended entirely on having events to bound it.
         // `durSec` is the key the adapter already honors generically (DEEP-AUDIT-II §7.6) — additive
         // and back-compat, exactly as it was for ECGDex.
-        durSec: r.durSec != null && isFinite(r.durSec) ? r.durSec : null,
+        durSec: _recordedDurSec(r) != null && isFinite(_recordedDurSec(r)) ? _recordedDurSec(r) : null,
         sessions: 1,
         events: events.length,
         /* The instrument, on the SAME evidence the site rides on: the optical layout the DSP read,
@@ -22947,7 +23049,7 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
     }
     if (_sourceTag(opts.source)) rec.source = opts.source;
     if (opts.fname && !rec.fname) rec.fname = opts.fname;
-    return analyze(rec, null);
+    return analyze(settleRecord(rec), null);
   }
 
   /* `compute()` IS the node-export road, and nothing else. The session it builds is now reachable on
@@ -23049,9 +23151,10 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
         siteSource: _siteFields.siteSource,
         siteReason: _siteFields.siteReason,
         sampleRateHz: r.fs,
-        durationSec: Math.round(r.durSec),
+        durationSec: Math.round(_recordedDurSec(r)),
         durationMin: r.durMin,
         startEpochMs: r.t0Ms,
+        ...settleExportKeys(r),
         offsetMin: r.offsetMin,
         beats: r.nPulses,
         channel: r.channel,
@@ -25833,7 +25936,7 @@ window.evBadge = evBadge;
     let riseBar = '';
     if (m.footI != null && m.sysI != null) {
       const y = H - P.b + 14;
-      riseBar = `<line x1="${sx(m.footI).toFixed(1)}" y1="${y}" x2="${sx(m.sysI).toFixed(1)}" y2="${y}" stroke="${C.blue}" stroke-width="2"/><line x1="${sx(m.footI).toFixed(1)}" y1="${y - 3}" x2="${sx(m.footI).toFixed(1)}" y2="${y + 3}" stroke="${C.blue}"/><line x1="${sx(m.sysI).toFixed(1)}" y1="${y - 3}" x2="${sx(m.sysI).toFixed(1)}" y2="${y + 3}" stroke="${C.blue}"/><text x="${((sx(m.footI) + sx(m.sysI)) / 2).toFixed(1)}" y="${y - 4}" fill="${C.blue}" font-size="8.5" text-anchor="middle" font-family="ui-monospace,monospace">rise ${del.riseTimeMs}ms</text>`;
+      riseBar = `<line x1="${sx(m.footI).toFixed(1)}" y1="${y}" x2="${sx(m.sysI).toFixed(1)}" y2="${y}" stroke="${C.blue}" stroke-width="2"/><line x1="${sx(m.footI).toFixed(1)}" y1="${y - 3}" x2="${sx(m.footI).toFixed(1)}" y2="${y + 3}" stroke="${C.blue}"/><line x1="${sx(m.sysI).toFixed(1)}" y1="${y - 3}" x2="${sx(m.sysI).toFixed(1)}" y2="${y + 3}" stroke="${C.blue}"/><text x="${((sx(m.footI) + sx(m.sysI)) / 2).toFixed(1)}" y="${y - 4}" fill="${C.blue}" font-size="8.5" text-anchor="middle" font-family="ui-monospace,monospace">rise ${del.riseTimeMs == null ? '—' : del.riseTimeMs + 'ms'}</text>`;
     }
     return `<svg viewBox="0 0 ${W} ${H}" role="img" style="width:100%;height:auto">
     <defs><linearGradient id="${gid}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${C.teal}" stop-opacity=".22"/><stop offset="1" stop-color="${C.teal}" stop-opacity="0"/></linearGradient></defs>
@@ -28783,11 +28886,12 @@ const { PPGUI } = __require('ppgdex-render.js');
           }
           let r;
           try {
+            if (muse) rec.footHiHz = MUSE_FOOT_HI_HZ;
+            rec = DSP.settleRecord(rec); // the edge-settle floor, before any channel is detected
             // §2b: detect the 3 optical channels concurrently in the Worker pool (byte-identical
             // serial fallback when Worker is unavailable — the headless/gated path); analyze() then
             // reuses rec._preChannels for the consensus merge + HRV on the main thread.
             rec._preChannels = muse ? rec.ch.map((c) => DSP.detectChannel(c, rec.fs, MUSE_SIGN)) : await DSP.detectChannelsAsync(rec);
-            if (muse) rec.footHiHz = MUSE_FOOT_HI_HZ;
             r = DSP.analyze(rec, progress);
             if (muse) r.opticalDevice = 'Muse';
           } catch (e) {
@@ -29348,7 +29452,7 @@ const { PPGUI } = __require('ppgdex-render.js');
     if (d && d.valid && m.medianBeat) {
       $('medianBeatBody').innerHTML = UI.medianPulseChart(m.medianBeat, d);
       $('medianBeatStats').innerHTML =
-        `median of <b>${m.medianBeat.nUsed}</b> clean pulses · ${evBadge('Rise time')}rise <b>${d.riseTimeMs}</b> ms · ${d.dicroticNotchPresent ? 'notch <b>present</b>' : 'notch <b>absent</b>'}${d.augmentationIndexPct != null ? ` · ${evBadge('Augmentation index')}AI <b>${d.augmentationIndexPct}%</b>` : ''}`;
+        `median of <b>${m.medianBeat.nUsed}</b> clean pulses · ${d.riseTimeMs == null ? 'rise —' : evBadge('Rise time') + 'rise <b>' + d.riseTimeMs + '</b> ms'} · ${d.dicroticNotchPresent ? 'notch <b>present</b>' : 'notch <b>absent</b>'}${d.augmentationIndexPct != null ? ` · ${evBadge('Augmentation index')}AI <b>${d.augmentationIndexPct}%</b>` : ''}`;
     } else {
       $('medianBeatBody').innerHTML = `<div class="q-note" style="padding:24px 8px;text-align:center">Too few clean pulses for a stable median-beat template.</div>`;
       $('medianBeatStats').innerHTML = '';

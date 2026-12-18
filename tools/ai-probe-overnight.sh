@@ -39,6 +39,20 @@ case "$DEADLINE" in
     exit 2
     ;;
 esac
+# The same check for the two counts. A pass cap that is no number fails the loop test, so the sweep ran
+# no pass and the drafts came from an earlier night's journals. A cap of 0 does the same.
+case "$MAX_PASSES" in
+  '' | *[!0-9]* | 0)
+    echo "AI_PROBE_MAX_PASSES must be a whole number above 0, got: $MAX_PASSES" >&2
+    exit 2
+    ;;
+esac
+case "$LIMIT" in
+  '' | *[!0-9]*)
+    echo "AI_PROBE_LIMIT must be a whole number, got: $LIMIT" >&2
+    exit 2
+    ;;
+esac
 MIN_STEP=60                     # a step with less time than this does not start
 LOG_FILTER='tier [0-9] tried'   # per-input noise; the journal keeps everything
 
@@ -77,7 +91,49 @@ declare -A CANARY_REFUSED=()
 # Both arrays hold the draft. CANARY_UNEXAMINED only narrows the REASON the skip prints, so a reader
 # is never told the source moved when the real finding is that the crawl recorded no case.
 declare -A CANARY_UNEXAMINED=()
-prev_jlines=-1
+# What the LAST pass learned about each file: examined, refused, locked, unfinished or failed. The word
+# CONVERGED and the exit code both read these counts, never the progress counters alone, because a pass
+# that examined no file also adds no kill and runs no input (Shrike 764).
+declare -A PROBED=()
+count_probed() {
+  local f n=0
+  for f in "${!PROBED[@]}"; do [ "${PROBED[$f]}" = "$1" ] && n=$((n + 1)); done
+  echo "$n"
+}
+name_probed() {
+  local f
+  for f in "${FILES[@]}"; do [ "${PROBED[$f]:-}" = "$1" ] && printf ' %s' "$f"; done
+  echo
+}
+# journal_lines: the answers on disk, or `unreadable`. The probe writes its journals under the checkout
+# whatever --crawl-dir says, so a count of the crawl directory saw no change when the two differ.
+journal_lines() {
+  local js=() n
+  for j in "$W"/.mutation-crawl/*.ai-probe.jsonl; do [ -e "$j" ] && js+=("$j"); done
+  if [ "${#js[@]}" -eq 0 ]; then echo 0; return; fi
+  if n="$(set -o pipefail; cat -- "${js[@]}" | wc -l)"; then echo "$n"; else echo unreadable; fi
+}
+# say_stopped <passes> <why>: the fixed point in words. Only an examined file can converge.
+say_stopped() {
+  local ex
+  ex="$(count_probed examined)"
+  if [ "$ex" -eq 0 ]; then
+    echo "STOPPED after $1 pass(es) — NOT converged: the probe examined 0 of ${#FILES[@]} file(s)."
+  elif [ "$ex" -lt "${#FILES[@]}" ]; then
+    echo "STOPPED after $1 pass(es) — $ex of ${#FILES[@]} file(s) CONVERGED ($2); the others were not examined."
+  else
+    echo "CONVERGED after $1 pass(es) — $2."
+  fi
+}
+# A failed probe is red before any deferral, so a deadline cannot hide the same crash night after night.
+red_if_probe_failed() {
+  local n
+  n="$(count_probed failed)"
+  [ "$n" -eq 0 ] && return
+  echo "!! PROBE FAILED for $n of ${#FILES[@]} file(s):$(name_probed failed) — this run is RED"
+  exit 1
+}
+stopped=0
 while [ "$pass" -lt "$MAX_PASSES" ]; do
   pass=$((pass + 1))
   # Convergence is measured on the JOURNAL, not the pass tally. The per-file "N newly KILLABLE"
@@ -85,12 +141,7 @@ while [ "$pass" -lt "$MAX_PASSES" ]; do
   # reach 0 on a file with any seed-killable key — measured 2026-08-23: passes 4-8 identical at
   # 53 "new" kills, and the CONVERGED line below never printed; the driver always ran to
   # MAX_PASSES. A pass that appended nothing to any journal learned nothing, whatever it counted.
-  jlines=$(cat "$C"/*.ai-probe.jsonl 2>/dev/null | wc -l)
-  if [ "$jlines" -eq "$prev_jlines" ]; then
-    echo "CONVERGED after $((pass - 1)) pass(es) — journals unchanged across a full pass (fixed point)."
-    break
-  fi
-  prev_jlines=$jlines
+  jlines="$(journal_lines)"
   # rc 2 is the probe's CANARY refusal — the source moved since the crawl, so the recorded lines
   # no longer address this code. Keyed by file so the LAST pass's verdict is the one that stands.
   echo "########## PASS $pass  $(date '+%F %T') ##########"
@@ -114,7 +165,7 @@ while [ "$pass" -lt "$MAX_PASSES" ]; do
     if cut_by_deadline "$rc"; then time_up=1; break 2; fi
     # A canary refusal (exit 2), a lock refusal (exit 3), an unexamined file (exit 6) or a file with
     # nothing left to probe (exit 7) is a per-file verdict, not a driver error.
-    [ "$rc" -ne 0 ] && [ "$rc" -ne 2 ] && [ "$rc" -ne 3 ] && [ "$rc" -ne 6 ] && [ "$rc" -ne 7 ] && echo "!! $f exited $rc — journal retains everything answered so far"
+    [ "$rc" -ne 0 ] && [ "$rc" -ne 2 ] && [ "$rc" -ne 3 ] && [ "$rc" -ne 6 ] && [ "$rc" -ne 7 ] && [ "$rc" -ne 124 ] && echo "!! $f exited $rc — journal retains everything answered so far"
     # Exit 6 holds the draft for the same reason exit 2 does: the journal this file would draft from
     # is unproven or absent — a different cause, the same consequence. Since 2026-11-29 the probe also
     # leaves with 6 when its crawl, source or journal is absent, which it read as 0 before.
@@ -123,6 +174,17 @@ while [ "$pass" -lt "$MAX_PASSES" ]; do
     # kills that still deserve a draft. Exit 64 is an operator error, so it stays loud above.
     if [ "$rc" -eq 2 ] || [ "$rc" -eq 6 ]; then CANARY_REFUSED["$f"]=1; else unset 'CANARY_REFUSED[$f]'; fi
     if [ "$rc" -eq 6 ]; then CANARY_UNEXAMINED["$f"]=1; else unset 'CANARY_UNEXAMINED[$f]'; fi
+    case "$rc" in
+      0 | 7) PROBED["$f"]=examined ;;
+      2 | 6) PROBED["$f"]=refused ;;
+      3) PROBED["$f"]=locked ;;
+      124)
+        # The step's own cap, because the deadline left the loop above. The next pass resumes the file.
+        PROBED["$f"]=unfinished
+        echo "!! $f did not finish in $cap s — journal retains everything answered so far"
+        ;;
+      *) PROBED["$f"]=failed ;;
+    esac
     # Progress accounting from the summary line the tool always prints:
     #   "N newly KILLABLE of M (K already answered, T inputs run, ...)"
     line="$(printf '%s\n' "$out" | grep -oE '[0-9]+ newly KILLABLE of [0-9]+ \([0-9]+ already answered, [0-9]+ inputs run' | tail -1)"
@@ -135,12 +197,25 @@ while [ "$pass" -lt "$MAX_PASSES" ]; do
   done
   echo "── pass $pass: $pass_kills new kill(s), $pass_inputs input(s) run ──"
   node tools/mutation-ai-probe.mjs --status 2>&1
-  if [ "$pass_kills" -eq 0 ] && [ "$pass_inputs" -eq 0 ]; then
-    echo "CONVERGED after $pass pass(es) — nothing reachable has ladder room left."
+  echo "── pass $pass: $(count_probed examined) of ${#FILES[@]} file(s) examined, $(count_probed refused) refused, $(count_probed locked) locked, $(count_probed unfinished) unfinished, $(count_probed failed) failed ──"
+  now_jlines="$(journal_lines)"
+  # A file cut by its cap prints no summary line, so its zeros are not a measurement. The journal decides.
+  if [ "$pass_kills" -eq 0 ] && [ "$pass_inputs" -eq 0 ] && [ "$(count_probed unfinished)" -eq 0 ]; then
+    stopped=1
+    say_stopped "$pass" "nothing reachable has ladder room left"
+    break
+  fi
+  if [ "$now_jlines" = unreadable ]; then
+    echo "!! a probe journal cannot be read, so this pass cannot be compared with the one before it"
+  elif [ "$now_jlines" = "$jlines" ]; then
+    stopped=1
+    say_stopped "$pass" "journals unchanged across a full pass (fixed point)"
     break
   fi
 done
 
+red_if_probe_failed
+[ "$stopped" -eq 0 ] && [ "$pass" -ge "$MAX_PASSES" ] && echo "NOT CONVERGED — the pass cap of $MAX_PASSES came before a fixed point."
 if [ "$gpu_busy" -eq 1 ]; then
   echo "⏸ DEFERRED: a GPU job holds the card. No draft ran; the journals keep every answer, and the next run resumes."
   exit 4
@@ -217,6 +292,11 @@ if [ "$draft_fail" -gt 0 ]; then
   echo "!! DRAFTING FAILED for $draft_fail of ${#FILES[@]} file(s) — this run is RED"
   exit 1
 fi
+unfinished="$(count_probed unfinished)"
+if [ "$unfinished" -gt 0 ]; then
+  echo "⏸ DEFERRED: the probe did not finish $unfinished of ${#FILES[@]} file(s):$(name_probed unfinished). The journals keep every answer, and the next run resumes."
+  exit 4
+fi
 # After the failure check: a red draft stays red when the deadline also came.
 if [ "$time_up" -eq 1 ]; then
   echo "⏸ DEFERRED: the time budget is spent in the draft phase. $draft_done of ${#FILES[@]} file(s) drafted; the next run drafts them all again."
@@ -226,5 +306,10 @@ fi
 # file it could not examine; here it means the same for the whole fleet.
 if [ "$draft_done" -eq 0 ] && [ "$draft_skipped" -gt 0 ]; then
   echo "⏱ UNEXAMINED: 0 of ${#FILES[@]} file(s) drafted, because the probe proved nothing for any of them."
+  exit 6
+fi
+# A locked file belongs to another probe, so this run learned nothing about it.
+if [ "$(count_probed examined)" -eq 0 ]; then
+  echo "⏱ UNEXAMINED: the probe examined 0 of ${#FILES[@]} file(s), $(count_probed locked) of them locked by another probe."
   exit 6
 fi

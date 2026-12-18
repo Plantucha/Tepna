@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="65ab490b64d4" data-compute-hash="1c237895bbdd">
+<html lang="en" data-manifest-hash="4bcd677f8a37" data-compute-hash="9fc5e5523250">
 <head>
 <!--
   OxyDex.src.html — Tepna
@@ -10,7 +10,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/3g39Ffg8OfUi2gQaJ3yvyDzyqAjXVPoRmGOOBxl2JU=' 'sha256-/7+7OJAiCWKfNlndCdkT0/ZsVkjUgC5j8abcIem5GGw=' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-1i9TITHw/P7QFd/To3j1DpTHPgKyyK9bS+BNcL82DvA=' 'sha256-1nyibnEr/5RpuJUBiDOr5BCNFdLciCDGP1a/rdcQ3Eg=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-B4+TSPtldCcuKazr3rG84DwnG8eLYrgt476Lzo/CWnQ=' 'sha256-DB2rUHpYSL6pNpHZrFuoscRLgKmzumxswhKq6xlERwA=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-FZrUcBlzDRLwWVRNtN0kdvxEJdh+MUiozz1msQ3WnSM=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Lw3hx8XH4ERubGcyW3RrHWvRoHSXf8qmD1zmFroSFh4=' 'sha256-O5205CFfBRzljLbhWsfNAdJUc45phcl8FzXUdZRBSmE=' 'sha256-Qj5pf4gmB6ToAvuf8/gpZ2o1WiJq5PIQN3mGsNF5Phc=' 'sha256-TD1+Sgsuv4DYD4FapKAXlkrlvreuY+ZMQF4WrUucNo0=' 'sha256-TqKhBDSOa/Re2esbe/S4NDqDyNmkgiHDOd9pZ7ojb/o=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-eXotCo/mx8zeJj3Vtf19Fx0PDu7pZNvsRoPlwIOSwrE=' 'sha256-jfE1CrGX63nhiZ7VhJcMBPQa94yNNnheANJbSM8eLUA=' 'sha256-myKAorMEjU3reKGiR37Bw1XXL9TORRX2ro+hM/VAZVY=' 'sha256-oQiLC1wa+GtqAuVGvJtz16wTKv8iI2tIQvEUYhkAy08=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-skamLVQDgXyBbuhrrhxOwyP+P2j2av7+RNdu65Z3y2I=' 'sha256-vF+vpMQoNRQWcdgXhwbznCHKF3UqXw+Oqe5Ptn3xYb4=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ=' 'sha256-z9OjHF6Ppt7iIsMfxZSWc3WdPQ1vU4HezDbd1ODkkSM='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/7+7OJAiCWKfNlndCdkT0/ZsVkjUgC5j8abcIem5GGw=' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-1i9TITHw/P7QFd/To3j1DpTHPgKyyK9bS+BNcL82DvA=' 'sha256-1nyibnEr/5RpuJUBiDOr5BCNFdLciCDGP1a/rdcQ3Eg=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-8cP/r22NGOdJlUJ765BC9KgAuzS8h+BZyb0K05gy9/o=' 'sha256-B4+TSPtldCcuKazr3rG84DwnG8eLYrgt476Lzo/CWnQ=' 'sha256-DB2rUHpYSL6pNpHZrFuoscRLgKmzumxswhKq6xlERwA=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-Jr1cfd8xn3CBtJS7TsYlP1bCebdjd0RamlgI67xWGVM=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Lw3hx8XH4ERubGcyW3RrHWvRoHSXf8qmD1zmFroSFh4=' 'sha256-O5205CFfBRzljLbhWsfNAdJUc45phcl8FzXUdZRBSmE=' 'sha256-TD1+Sgsuv4DYD4FapKAXlkrlvreuY+ZMQF4WrUucNo0=' 'sha256-TqKhBDSOa/Re2esbe/S4NDqDyNmkgiHDOd9pZ7ojb/o=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-eXotCo/mx8zeJj3Vtf19Fx0PDu7pZNvsRoPlwIOSwrE=' 'sha256-jfE1CrGX63nhiZ7VhJcMBPQa94yNNnheANJbSM8eLUA=' 'sha256-myKAorMEjU3reKGiR37Bw1XXL9TORRX2ro+hM/VAZVY=' 'sha256-n3W4+kKbq9DuGUiRP/rrfPhs1XOOsx/42q+lA8enEMs=' 'sha256-oQiLC1wa+GtqAuVGvJtz16wTKv8iI2tIQvEUYhkAy08=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-skamLVQDgXyBbuhrrhxOwyP+P2j2av7+RNdu65Z3y2I=' 'sha256-vF+vpMQoNRQWcdgXhwbznCHKF3UqXw+Oqe5Ptn3xYb4=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ=' 'sha256-z9OjHF6Ppt7iIsMfxZSWc3WdPQ1vU4HezDbd1ODkkSM='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>OxyDex — Nocturnal Oximetry Analyzer · v3.11.1</title>
@@ -6725,6 +6725,23 @@ body.light .oxy-projcard { background:#fff; border-color:rgba(0,0,0,.07); }
     MOS_LONG: 15, // McGill OxiMetry ODI-4 grade thresholds
     QFLOOR: 50 // HRV consensus quality floor (%)
   });
+  /* ── EDGE-SETTLE FLOORS ────────────────────────────────────────────────────────────────────────────
+     Seconds that each sensor needs at the start and at the end of a session before its signal is
+     clean. Source: `briefs/EDGE-SETTLE-FLOOR-2026-10-18-BRIEF.md` §3 and §4.1 — the p95 settle time
+     over the 90 folded nights, read on 2026-10-20 with `tools/edge-settle.mjs`. Fixed, never fitted
+     per night: a cut that each night measures on its own signal lets the data choose the data.
+
+     `MIN_SPAN_SEC` is one 5-min epoch. A recording that keeps less than that after the floors keeps
+     its whole span and names the reason, because the floors were measured on whole nights.
+
+     OUTSIDE `K` ON PURPOSE. `KERNEL_HASH` covers `K`, and six of the nine nodes have no measured
+     floor. Each export that applies a floor prints the floor itself, so a drift is visible there. */
+  var EDGE_SETTLE = Object.freeze({
+    MIN_SPAN_SEC: 300,
+    ecg: Object.freeze({ sensor: 'polar-h10', startSec: 140, endSec: 210 }),
+    ppg: Object.freeze({ sensor: 'polar-verity-sense', startSec: 270, endSec: 260 }),
+    oxy: Object.freeze({ sensor: 'o2ring', startSec: 60, endSec: 50 })
+  });
   function fnv1a(s) {
     var h = 0x811c9dc5;
     for (var i = 0; i < s.length; i++) {
@@ -6735,7 +6752,7 @@ body.light .oxy-projcard { background:#fff; border-color:rgba(0,0,0,.07); }
   }
   var KERNEL_VERSION = '1.0.0';
   var KERNEL_HASH = fnv1a(KERNEL_VERSION + '|' + JSON.stringify(K));
-  g.DexKernel = { K: K, VERSION: KERNEL_VERSION, HASH: KERNEL_HASH, fnv1a: fnv1a };
+  g.DexKernel = { K: K, VERSION: KERNEL_VERSION, HASH: KERNEL_HASH, EDGE_SETTLE: EDGE_SETTLE, fnv1a: fnv1a };
 })(typeof window !== 'undefined' ? window : globalThis);
 </script>
 <script data-inline-src="dex-escape.js">/* ════ Tepna · shared HTML escaper (dex-escape.js) ─────────────────────────
@@ -16882,7 +16899,7 @@ if (window.OxyDex && window.OxyDex.setHooks) window.OxyDex.setHooks({ upVO2categ
               if (!window._csvParseErrors) window._csvParseErrors = [];
               window._csvParseErrors.push(escHTML(file.name) + ': binary decoded to ' + (_binRows ? _binRows.length : 0) + ' rows (need \u226560).');
             }
-            var _binNight = _binRows && _binRows.length >= 60 ? processNight(_binRows, file.name) : null;
+            var _binNight = _binRows && _binRows.length >= 60 ? processNight(_binRows, file.name, { settle: true }) : null;
             // FINISHED-WORK-IMPROVEMENTS §A 2a — a .bin/.dat night's timebase is the RING RTC (via the
             // 14-digit filename stamp); mark it so the drop-batch matcher below knows this is the
             // RTC-auditable population (a CSV night is host-stamped by the phone — attaching a
@@ -17076,7 +17093,7 @@ if (window.OxyDex && window.OxyDex.setHooks) window.OxyDex.setHooks({ upVO2categ
           for (var _sgi = 0; _sgi < _oxySegs.length; _sgi++) {
             var _seg = _oxySegs[_sgi];
             if (_seg && _seg.length >= 60) {
-              _oxyNights.push(processNight(_seg, file.name));
+              _oxyNights.push(processNight(_seg, file.name, { settle: true }));
             } else if (_seg && _seg.length) {
               if (!window._csvParseErrors) window._csvParseErrors = [];
               window._csvParseErrors.push(escHTML(file.name) + ': session ' + (_sgi + 1) + ' of ' + _oxySegs.length + ' holds ' + _seg.length + ' rows, under the 60-row floor \u2014 no night built.');
@@ -20013,6 +20030,78 @@ if (window.OxyDex && window.OxyDex.setHooks) window.OxyDex.setHooks({ upVO2categ
      pre-call array, keep your own copy; if you read `rows` after the call, you are reading the night as
      the detector saw it, which is the right population to pair with the verdicts (pb-operating-point
      does exactly that, and says so). */
+  /* ── THE EDGE-SETTLE FLOOR (EDGE-SETTLE-FLOOR-2026-10-18, items 2 and 3) ─────────────────────────
+     The ring still settles after `trimSensorWarmup` removed its frozen placeholder rows. A metric
+     reads the rows from `t0Ms + start floor` to `last stamp - end floor`. The floor applies on the
+     app road and on `compute`, through `params.settle`. A direct `processNight` call keeps every row:
+     the NSRR tools feed it a polysomnograph's SpO2, and no settle floor was measured on that sensor.
+
+     The caller's array is not cut. `firstRow` is the index of the first row a metric reads. */
+  /** @param {any[]} rows @param {any} t0Ms @returns {any} */
+  function oxySettlePlan(rows, t0Ms) {
+    var ES = DexKernel.EDGE_SETTLE,
+      F = ES.oxy,
+      n = rows.length,
+      endMs = null,
+      plan = { applied: false, reason: /** @type {string|null} */ (null), sensor: F.sensor, startFloorSec: F.startSec, endFloorSec: F.endSec };
+    for (var q = n - 1; q >= 0 && endMs == null; q--) if (rows[q] && rows[q].tMs != null && isFinite(rows[q].tMs)) endMs = rows[q].tMs;
+    plan.firstRow = 0;
+    plan.endRow = n;
+    plan.computeStartMs = t0Ms;
+    plan.computeEndMs = endMs;
+    if (t0Ms == null || !isFinite(t0Ms) || endMs == null) {
+      plan.reason = 'no-stamped-rows';
+      return plan;
+    }
+    var from = t0Ms + F.startSec * 1000,
+      to = endMs - F.endSec * 1000;
+    if (!(to - from >= ES.MIN_SPAN_SEC * 1000)) {
+      plan.reason = 'recording-shorter-than-floors';
+      return plan;
+    }
+    var a = 0,
+      b = n;
+    while (a < n && !(rows[a].tMs != null && rows[a].tMs >= from)) a++;
+    while (b > a && !(rows[b - 1].tMs != null && rows[b - 1].tMs <= to)) b--;
+    /* A hole can leave almost no rows between the floors. The night builder needs 60 rows. */
+    if (b - a < 60) {
+      plan.reason = 'too-few-rows-between-floors';
+      return plan;
+    }
+    plan.applied = true;
+    plan.firstRow = a;
+    plan.endRow = b;
+    plan.computeStartMs = from;
+    plan.computeEndMs = to;
+    return plan;
+  }
+
+  /* An exported event names its row in the RECORDING, so a consumer that lays it over the 1 Hz series
+     lands on the event. Two lists can share one event object, and each object moves once. */
+  function _oxyShiftEventRows(lists, by) {
+    var seen = new Set();
+    lists.forEach(function (list) {
+      (Array.isArray(list) ? list : []).forEach(function (ev) {
+        if (!ev || seen.has(ev)) return;
+        seen.add(ev);
+        ['startIdx', 'nadirIdx', 'endIdx', 'onset'].forEach(function (k) {
+          if (typeof ev[k] === 'number') ev[k] += by;
+        });
+      });
+    });
+  }
+
+  /** @param {any} night @returns {any} */
+  function oxySettleExportKeys(night) {
+    var p = night && night.settle;
+    if (!p) return {};
+    return {
+      computeStartMs: p.computeStartMs,
+      computeEndMs: p.computeEndMs,
+      edgeSettle: { applied: p.applied, reason: p.reason, sensor: p.sensor, startFloorSec: p.startFloorSec, endFloorSec: p.endFloorSec }
+    };
+  }
+
   function processNight(rows, fname, params) {
     /* THE ODI CRITERION INJECTION POINT (residue 2026-09-13-odi-threshold-has-no-injection-point).
        `params` is OPTIONAL and LAST, so every call written before it existed is unchanged — and with it
@@ -20029,10 +20118,10 @@ if (window.OxyDex && window.OxyDex.setHooks) window.OxyDex.setHooks({ upVO2categ
        criterion — so an override of 3 makes the two agree by arithmetic, which `odiCriterion` records. */
     var odiDrop = DexKernel.K.ODI_DROP;
     if (params != null) {
-      var _okKeys = { dropPct: 1 };
+      var _okKeys = { dropPct: 1, settle: 1 };
       for (var _k in params) {
         if (Object.prototype.hasOwnProperty.call(params, _k) && !_okKeys[_k]) {
-          throw new Error('processNight: unknown params key "' + _k + '" — the only override is dropPct');
+          throw new Error('processNight: unknown params key "' + _k + '" — the only keys are dropPct and settle');
         }
       }
       if (Object.prototype.hasOwnProperty.call(params, 'dropPct') && params.dropPct != null) {
@@ -20067,6 +20156,18 @@ if (window.OxyDex && window.OxyDex.setHooks) window.OxyDex.setHooks({ upVO2categ
     var _seamStamps = [];
     for (var _ssi = 0; _ssi < rows.length; _ssi++) _seamStamps.push(rows[_ssi] ? rows[_ssi].tMs : null);
     var _seamScan = seamScan(_seamStamps, { label: 'oxydex' });
+    /* The seam scan above and the absent-reading pass read the WHOLE recording. From here `rows` is
+       the settled span, and `_whole` is the recording, for the span facts and the 1 Hz series. */
+    var _whole = rows,
+      _settle = params != null && params.settle === true ? oxySettlePlan(rows, t0Ms) : null;
+    if (_settle && _settle.applied) {
+      rows = rows.slice(_settle.firstRow, _settle.endRow);
+      /* The parser hangs its own facts on the array (the dropped-row ledger, the source flags), and
+         `slice` copies the rows alone. */
+      Object.keys(_whole).forEach(function (k) {
+        if (!/^\d+$/.test(k)) /** @type {any} */ (rows)[k] = /** @type {any} */ (_whole)[k];
+      });
+    }
     var stats = computeStats(rows);
     /* The loop above nulled every such reading before `computeStats` ran, so the stats pass counted
        none of them and this count is the whole count. */
@@ -20434,6 +20535,15 @@ if (window.OxyDex && window.OxyDex.setHooks) window.OxyDex.setHooks({ upVO2categ
     var vo2est = computeVO2maxEstimate(rows, hrv, dfa, hrNadirT, UP.age);
     var bpProj = null; // BP projection REMOVED 2026-06-21 (external-review WP-A) — cuffless BP from oximetry is indefensible
     var karv = computeKarvonenZones(rows, hrv, vo2est, odi4, hypDose, sleepArch, stageProxy, UP.age);
+    /* §4.3 — the floor shortens what a metric reads, never what the device recorded. Every rate above
+       divided by the settled span, and these facts describe the recording. `n` goes with
+       `durationMin`: a consumer reads the sample interval as the one over the other. */
+    if (_settle && _settle.applied) {
+      var _wholeStats = computeStats(_whole);
+      ['durationMin', 'clockNonMonotonic', 'durationInflated', 'start', 'end', 'startTs', 'n', 'nSpo2'].forEach(function (k) {
+        /** @type {any} */ (stats)[k] = /** @type {any} */ (_wholeStats)[k];
+      });
+    }
     var night_obj = {
       date: date,
       t0Ms: t0Ms,
@@ -20450,7 +20560,7 @@ if (window.OxyDex && window.OxyDex.setHooks) window.OxyDex.setHooks({ upVO2categ
          `dex-export.js` — which is inlined into all 8 bundles and would serialise a fleet-wide
          re-verification for a label change. Measured: nothing reads `coverage.kind` today, so this
          buys honesty in the export for a human reader, not behaviour. */
-      coverage: _oxyLabelCoverage(oxyCoverage(rows, t0Ms), stats),
+      coverage: _oxyLabelCoverage(oxyCoverage(_whole, t0Ms), stats),
       fname: fname,
       stats: stats,
       spikes: spikes,
@@ -20585,7 +20695,7 @@ if (window.OxyDex && window.OxyDex.setHooks) window.OxyDex.setHooks({ upVO2categ
     if (_seamRefusals.length) night_obj.clockSeamRefusals = _seamRefusals;
     // The oximeter's primary signal at its recorded rate — see oxyBuildSpo2Series. Additive; null
     // when rows/t0Ms are absent, so a consumer can distinguish "no field" from "no usable SpO2".
-    night_obj.spo2Series = oxyBuildSpo2Series(rows, t0Ms, 'spo2');
+    night_obj.spo2Series = oxyBuildSpo2Series(_whole, t0Ms, 'spo2');
     /* THE THIRD CORNER'S HR, AT THE RATE IT WAS RECORDED (TRIO-ARTIFACT-GATE — the `ms;hr;c` corpus).
        The node exported pulse rate ONLY as 5-min `tchEpochs[].hr` medians — ~300 samples folded into
        one number. Measured on the committed trio corpus: 0 of 40 OxyDex exports carried any HR
@@ -20594,7 +20704,7 @@ if (window.OxyDex && window.OxyDex.setHooks) window.OxyDex.setHooks({ upVO2categ
        harder blocker than a missing confidence channel, and it was invisible because the epoch hat
        runs fine and produces plausible numbers from the same exports.
        Same 1 Hz uniform grid + explicit holes as spo2Series, from the same rows. */
-    night_obj.hrSeries = oxyBuildSpo2Series(rows, t0Ms, 'hr');
+    night_obj.hrSeries = oxyBuildSpo2Series(_whole, t0Ms, 'hr');
     // Asleep/Awake per 30-s epoch — see computeSleepWake. Additive; null under 1 h or without stamps.
     night_obj.sleepWake = computeSleepWake(rows, t0Ms);
     /* MEASUREMENT-PROVENANCE-ROADMAP §3 — the END of the measured window, from the last stamped row
@@ -20626,7 +20736,7 @@ if (window.OxyDex && window.OxyDex.setHooks) window.OxyDex.setHooks({ upVO2categ
         ? SignalFrame.computeContentId({
             signalType: 'spo2',
             kind: 'samples',
-            samples: rows.map(function (r) {
+            samples: _whole.map(function (r) {
               return r.spo2;
             }),
             t0Ms: t0Ms != null ? t0Ms : null,
@@ -20634,6 +20744,10 @@ if (window.OxyDex && window.OxyDex.setHooks) window.OxyDex.setHooks({ upVO2categ
           })
         : null;
     _oxyRecordedMin(night_obj);
+    if (_settle) {
+      night_obj.settle = _settle;
+      if (_settle.applied) _oxyShiftEventRows([desat && desat.events, desat && desat.eventsAll, _oscEpisodes], _settle.firstRow);
+    }
     return night_obj;
   }
 
@@ -26573,7 +26687,10 @@ if (window.OxyDex && window.OxyDex.setHooks) window.OxyDex.setHooks({ upVO2categ
     opts = opts || {};
     var stats = n && n.stats;
     if (!n || !stats) return null;
-    var t0 = n.t0Ms != null && isFinite(n.t0Ms) ? n.t0Ms : null;
+    /* The window names what the metric READ. With the settle floor applied it opens at the first
+       settled row, and `tEndMs` is already the last row the metrics read. */
+    var settled = n.settle && n.settle.applied ? n.settle : null;
+    var t0 = settled ? settled.computeStartMs : n.t0Ms != null && isFinite(n.t0Ms) ? n.t0Ms : null;
     var tEnd = n.tEndMs != null && isFinite(n.tEndMs) ? n.tEndMs : null;
     if (t0 == null || tEnd == null || tEnd <= t0) return null; // no placeable window → no block (never fabricate one)
     var code = opts.code && typeof opts.code === 'object' ? { manifestHash: opts.code.manifestHash, computeHash: opts.code.computeHash } : oxyBundleCodeIdentity();
@@ -26597,7 +26714,10 @@ if (window.OxyDex && window.OxyDex.setHooks) window.OxyDex.setHooks({ upVO2categ
           ? 'single device clock; the host offset is DECLARED on recording.rtcOffsetS, never applied (no second stamp per sample to spread against)'
           : 'single device clock — the O2Ring RTC is the only timebase on this input; no host stamp to measure spread against'
     };
-    var quality = { n: stats.n != null ? stats.n : null, durationMin: stats.durationMin != null ? stats.durationMin : null };
+    var quality = {
+      n: settled ? settled.endRow - settled.firstRow : stats.n != null ? stats.n : null,
+      durationMin: settled ? +((tEnd - t0) / 60000).toFixed(1) : stats.durationMin != null ? stats.durationMin : null
+    };
     var mk = function (metricId, value, basis) {
       if (value == null || typeof value !== 'number' || !isFinite(value)) return null; // unmeasured ⇒ no block
       var b = {
@@ -27156,7 +27276,7 @@ if (window.OxyDex && window.OxyDex.setHooks) window.OxyDex.setHooks({ upVO2categ
   function oxyComputeNight(input, fname) {
     var rows = _oxyRowsFromInput(input);
     if (!rows || rows.length < 1) return null;
-    return processNight(rows, fname || null);
+    return processNight(rows, fname || null, { settle: true });
   }
 
   // Public namespace — the headless surface the orchestrator + app both reach.
@@ -27189,6 +27309,7 @@ if (window.OxyDex && window.OxyDex.setHooks) window.OxyDex.setHooks({ upVO2categ
       recording: {
         source: 'spo2',
         startEpochMs: t0,
+        ...oxySettleExportKeys(night),
         offsetMin: opts.offsetMin != null ? opts.offsetMin : null,
         durationMin: night.stats ? night.stats.durationMin : null,
         beats: night.stats ? night.stats.n : null,
@@ -27286,6 +27407,7 @@ if (window.OxyDex && window.OxyDex.setHooks) window.OxyDex.setHooks({ upVO2categ
   // OXYDEX-HR-ARTIFACT-RUNAWAY-FIX Fix 2: expose the warm-up trim for the regression harness + any
   // headless caller that wants to pre-clean rows the way processNight does.
   OxyDex.trimSensorWarmup = trimSensorWarmup;
+  OxyDex.settleExportKeys = oxySettleExportKeys; // EDGE-SETTLE-FLOOR item 3 — one key set for compute and the app
   OxyDex.coverage = oxyCoverage; // INTEGRATOR-GAP-AWARE-OVERLAP part 2 — pure, so the segment derivation is gateable
   OxyDex.cleanArtifactHR = cleanArtifactHR; // exposed for the OXYDEX-HR-ARTIFACT-RUNAWAY-FIX regression gate
   OxyDex.computeGatedNadir = computeGatedNadir; // exposed for the OXYDEX-NADIR-HONESTY regression gate
@@ -28556,7 +28678,10 @@ function oxyClinicalSummary(review, nights) {
         var mean = cm != null && isFinite(cm) ? (+cm).toFixed(2) : m.value != null ? m.value : '—';
         var trendWord = m.trend && typeof m.trend === 'object' ? m.trend.label : typeof m.trend === 'string' ? m.trend : m.trendLabel;
         if (trendWord === '—') trendWord = null;
+        /* The stored grade comes first. An export that stores no grade takes the grade of this node's
+           registry for the same id. With neither, the card says so and prints no invented grade. */
         var badge = typeof window !== 'undefined' && window.MetricRegistry && m.evidence ? window.MetricRegistry.badge(m.evidence, '') : '';
+        if (!badge && mean !== '—') badge = evBadge(id, false) || '<span class="k-note">grade not stored</span> ';
         h +=
           '<div class="ocl-kpi"><div class="k-lab">' +
           badge +
@@ -30865,7 +30990,9 @@ function nightRowInner(n) {
   // ── Readiness pill ──
   var readScore = n.karv ? n.karv.readiness : n.stab ? n.stab.score : null;
   var readCls = n.karv ? n.karv.readinessColor : stabGradeClass(n.stab);
-  var readPill = readScore != null ? '<span class="nr-readiness-pill ' + stsCls(readCls) + '">💪 ' + readScore + '</span>' : '';
+  /* The pill prints one of two scores, so its disc is the grade of the score that it prints. */
+  var readBadge = typeof evBadge === 'function' ? evBadge(n.karv ? 'Recovery Readiness' : 'Sleep Stability') : '';
+  var readPill = readScore != null ? '<span class="nr-readiness-pill ' + stsCls(readCls) + '">' + readBadge + '💪 ' + readScore + '</span>' : '';
 
   /* ── LEFT: date + readiness ──
      The disc goes on the number and never on the em dash, because a badge beside `—` grades a value
@@ -37922,6 +38049,9 @@ function exportJSON() {
     },
     recording: {
       startEpochMs: _aT0 != null ? _aT0 : null,
+      // EDGE-SETTLE-FLOOR item 3 — the settled span is a fact of ONE night, so it follows the
+      // single-night rule `coverage` follows.
+      ...(nights.length === 1 ? OxyDex.settleExportKeys(nights[0]) : {}),
       offsetMin: _aF && _aF.offsetMin != null ? _aF.offsetMin : null,
       coverage: _aCov,
       timingSource: _aTS,

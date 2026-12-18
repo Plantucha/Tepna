@@ -4,6 +4,7 @@ that is the only honest source of manual intent."""
 from _edf_head import edf_head
 import asyncio
 import json
+import threading
 import os
 
 import pytest
@@ -192,6 +193,21 @@ def _loop(
         )
     )
     return calls
+
+
+def test_the_boot_seed_runs_off_the_loops_own_thread(tmp_path, monkeypatch):
+    """The seed reads the whole session journal, which grows with every poll. On the box it held the loop
+    for more than 500 ms at 6 daemon starts on 2026-12-16 and 2026-12-17."""
+    seen = []
+    real = capture._cpap_autostart_boot
+    monkeypatch.setattr(
+        capture, "_cpap_autostart_boot", lambda *a: (seen.append((threading.get_ident(), a)), real(*a))[1]
+    )
+    _in_therapy(tmp_path)
+    assert _loop(tmp_path, [True] * 8, [{"ok": True}], running_seq=[False, True]) == ["start"]
+    ((ident, (root, _now)),) = seen
+    assert root == str(tmp_path)
+    assert ident != threading.get_ident(), "the seed ran on the loop's own thread"
 
 
 def test_the_loop_starts_the_stream_at_the_first_sighting_and_only_once(tmp_path):

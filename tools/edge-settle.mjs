@@ -44,8 +44,9 @@
 // reason.
 //
 // The verdict asks one pre-stated question: does the 90th percentile of each sensor's settle, at
-// each edge, fit inside ONE 5-min analysis window (BUDGET_S)? That is the owner's "a window or two"
-// bound, turned into a test the corpus can fail.
+// each edge, stay inside the floor the nodes apply (`DexKernel.EDGE_SETTLE`) plus one bin? It runs
+// in `npm run check` as a tripwire. A device or a firmware that settles slower turns it red, and
+// the floors are then measured again (EDGE-SETTLE-FLOOR-2026-10-18 item 8).
 //
 //   node tools/edge-settle.mjs                 # report over the corpus (uploads/trio)
 //   node tools/edge-settle.mjs --nights        # plus one line per night
@@ -66,7 +67,11 @@ import { coverageIdentity, gitCommitOf, notANight, populationVerdict, ruleLine, 
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(__dirname, '..');
-const Verdict = createRequire(import.meta.url)('../verdict.js');
+const req = createRequire(import.meta.url);
+const Verdict = req('../verdict.js');
+/* The floors the nodes apply. Read from the table, so a moved floor moves this gate with it. */
+req('../kernel-constants.js');
+const FLOORS = globalThis.DexKernel.EDGE_SETTLE;
 
 export const BIN_S = 10;
 export const CLEAN_RUN_S = 60;
@@ -75,7 +80,11 @@ export const BEAT_CLEAN_SHARE = 0.8;
 export const CONF_MIN = 0.5;
 export const OXY_MIN_PER_BIN = 9;
 export const LATE_WEAR_S = 600;
-export const BUDGET_S = 300; // one 5-min analysis window
+/** The settle floor of one leg, in seconds, from the shared table. */
+export const floorOf = (key, edge) => FLOORS[key][edge === 'start' ? 'startSec' : 'endSec'];
+/* A floored export holds no beat inside the floor, so its settle reads the floor itself, or one bin
+   more when the floor ends inside a bin. The limit allows that one bin. */
+export const limitOf = (key, edge) => floorOf(key, edge) + BIN_S;
 export const MIN_NIGHTS = 20;
 
 export const SENSORS = [
@@ -220,7 +229,9 @@ export function summarize(nights) {
   return out;
 }
 
-/** Summary → one tepna.verdict/1. Pre-stated: p90 settle ≤ BUDGET_S at both edges of every sensor.
+/** Summary → one tepna.verdict/1. Pre-stated: p90 settle ≤ the leg's floor + one bin. Each floor
+    is the p95 of its population, so about 5 % of nights settle later by design. A p90 past the floor
+    says that more than 10 % do: a device or a firmware settles slower, and the floor is owed again.
     `excludedLegs` carries the legs this run refused to measure — one per (sensor row, edge) on a
     night the fold never folded — so `checked + excluded = eligible` still describes the whole tree
     and an unstamped night is counted rather than vanishing from the population. */
@@ -228,7 +239,7 @@ export function verdictOf(summary, evidence, at, excludedLegs = 0) {
   const legs = [];
   for (const { key } of SENSORS) for (const edge of ['start', 'end']) legs.push({ key, edge, ...summary[key][edge] });
   const powered = legs.filter((l) => l.settle.n >= MIN_NIGHTS);
-  const over = powered.filter((l) => l.settle.p90 > BUDGET_S);
+  const over = powered.filter((l) => l.settle.p90 > limitOf(l.key, l.edge));
   const eligible = legs.reduce((a, l) => a + l.eligible, 0) + excludedLegs;
   const checked = legs.reduce((a, l) => a + l.settle.n, 0);
   let status = 'PASS';
@@ -238,7 +249,7 @@ export function verdictOf(summary, evidence, at, excludedLegs = 0) {
     reason = 'no sensor export was found under the root';
   } else if (over.length) {
     status = 'FAIL';
-    reason = over.map((l) => `${l.key} ${l.edge} p90 ${l.settle.p90} s > ${BUDGET_S} s`).join('; ');
+    reason = over.map((l) => `${l.key} ${l.edge} p90 ${l.settle.p90} s > floor ${floorOf(l.key, l.edge)} s + one ${BIN_S} s bin; measure the floors again`).join('; ');
   } else if (powered.length < legs.length) {
     status = 'UNDERPOWERED';
     /* The cause rides beside the shortfall (Shrike 563-2): a leg short because a file could not be
@@ -259,9 +270,9 @@ export function verdictOf(summary, evidence, at, excludedLegs = 0) {
     gate: 'edge-settle',
     status,
     population: { checked, eligible, excluded: eligible - checked },
-    criterion: { name: 'edge_settle_p90_s', threshold: BUDGET_S, unit: 's', direction: 'lte' },
+    criterion: { name: 'edge_settle_p90_past_floor_s', threshold: BIN_S, unit: 's', direction: 'lte' },
     result: {
-      legs: legs.map((l) => ({ sensor: l.key, edge: l.edge, ...l.settle, lateWear: l.lateWear, neverClean: l.neverClean, noSeries: l.noSeries })),
+      legs: legs.map((l) => ({ sensor: l.key, edge: l.edge, floorS: floorOf(l.key, l.edge), ...l.settle, lateWear: l.lateWear, neverClean: l.neverClean, noSeries: l.noSeries })),
       excludedBy,
       common: summary.common,
       nights: summary.nights
@@ -344,12 +355,25 @@ function selftest() {
   const night = (st, en) => ({ rows: [{ sensor: 'ecg', startS: st, endS: en, startLate: st > LATE_WEAR_S, endLate: en > LATE_WEAR_S, settledStartMs: 0 }], common: {} });
   const sm = summarize([night(10, 0), night(700, 0), night(20, 900)]);
   eq([sm.ecg.start.settle.n, sm.ecg.start.lateWear, sm.ecg.end.lateWear], [2, 1, 1], 'late wear excluded and counted');
-  // the verdict: an empty corpus examined nothing; one leg over budget fails and is named
+  // the verdict: an empty corpus examined nothing; one leg past its floor fails and is named
   eq(verdictOf(summarize([]), ['x'], undefined).status, 'NOT_RUN', 'empty corpus');
   const many = Array.from({ length: MIN_NIGHTS }, (_, i) => night(i < 18 ? 0 : 400, 0));
   const v = verdictOf(summarize(many), ['x'], undefined);
-  eq([v.status, /ecg start p90 400/.test(v.reason)], ['FAIL', true], 'a leg over budget is named');
+  eq([v.status, /ecg start p90 400/.test(v.reason)], ['FAIL', true], 'a leg past its floor is named');
   eq(Verdict.validate(v).ok, true, 'the verdict validates');
+  /* The limit is each leg's OWN floor plus one bin. The two nights sets differ by one bin. */
+  const at = (key, st) => Array.from({ length: MIN_NIGHTS }, () => ({ rows: [{ sensor: key, startS: st, endS: 0, startLate: false, endLate: false }], common: {} }));
+  for (const { key } of SENSORS) {
+    const lim = limitOf(key, 'start');
+    eq(/p90/.test(verdictOf(summarize(at(key, lim)), ['x'], undefined).reason || ''), false, `${key}: a p90 at the limit is inside the floor`);
+    eq(new RegExp(`^${key} start p90 ${lim + BIN_S} `).test(verdictOf(summarize(at(key, lim + BIN_S)), ['x'], undefined).reason || ''), true, `${key}: one bin more is past the floor`);
+  }
+  /* An export the node already floored holds no beat in its edges, and it reads the floor itself. */
+  const F0 = floorOf('ecg', 'start'),
+    F1 = floorOf('ecg', 'end'),
+    cut = Array.from({ length: 3000 - F0 - F1 }, (_, i) => F0 + i + 0.5);
+  const floored = sensorRow(SENSORS[0], { recording: { startEpochMs: 0, durSec: 3000 }, timeseries: { rr: { tSec: cut, corrected: cut.map(() => 0), conf: cut.map(() => 1) } } });
+  eq([floored.startS, floored.endS], [F0, F1], 'a floored export reads the floor, so it stays inside the limit');
   /* The fold's stamp decides the population (residue 2026-10-20-edge-settle-floors-pool-fold-
      rejected-nights). Real directories, because the claim IS that the file on disk is read. */
   const tmp = mkdtempSync(join(tmpdir(), 'edge-settle-'));
@@ -389,7 +413,7 @@ function selftest() {
 }
 
 function sampleNights() {
-  // corpus-free: twenty synthetic three-sensor nights, settled inside the budget
+  // corpus-free: twenty synthetic three-sensor nights, settled inside the floors
   const exp = (t0Ms, durSec, dirtyS, key) =>
     key === 'oxy'
       ? {
@@ -464,7 +488,7 @@ function main(argv) {
   if (argv.includes('--json')) {
     console.log(
       JSON.stringify(
-        { constants: { BIN_S, CLEAN_RUN_S, BEAT_MIN_PER_BIN, BEAT_CLEAN_SHARE, CONF_MIN, OXY_MIN_PER_BIN, LATE_WEAR_S, BUDGET_S, MIN_NIGHTS }, nights, summary, verdict, population },
+        { constants: { BIN_S, CLEAN_RUN_S, BEAT_MIN_PER_BIN, BEAT_CLEAN_SHARE, CONF_MIN, OXY_MIN_PER_BIN, LATE_WEAR_S, FLOORS, MIN_NIGHTS }, nights, summary, verdict, population },
         null,
         2
       )

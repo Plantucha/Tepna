@@ -68,6 +68,7 @@ import { fileURLToPath } from 'node:url';
 import vm from 'node:vm';
 import { isCliEntry } from './argv-guard.mjs';
 import { exitFor } from './verdict-exit.mjs';
+import { writeRootOrDie } from './write-root.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(HERE, '..');
@@ -1184,6 +1185,9 @@ function main(argv) {
     console.error('no such rerun result: ' + rerunPath);
     return 2;
   }
+  /* The write reading (WRITE-ROOT-ADOPTION-2026-11-03 §3): the default pin is a tracked file, and
+     the digests in it describe the modules of this tree. */
+  writeRootOrDie(import.meta.url);
   const raw = JSON.parse(readFileSync(rerunPath, 'utf8'));
   /* `analysis-rerun` writes `{ tools: { <page>: { ms, err, result } } }` — keyed by the PAGE, which is
      why `CONFIG.page` is the lookup rather than a literal. The fallbacks are for a bare result global

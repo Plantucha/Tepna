@@ -51,8 +51,11 @@
  * prints `⏱ UNEXAMINED <tool>` and the gate exits 2 — it could not look — where exit 1 means it
  * looked and a drive failed.
  *
- * WHAT THIS DOES NOT CLAIM. The population is the 11 census tools that no test spawned on 2026-10-30,
- * and the other census tools stay out of scope here. `verify:flag-exit` holds the growth ratchet at
+ * WHAT THIS DOES NOT CLAIM. The population is 10 of the 11 census tools that no test spawned on
+ * 2026-10-30. `witness-baseline` left the census on 2026-12-17: its file read moved into a function, and
+ * its own self-test now spawns the real run, on a good, a partial and an unreadable state directory.
+ * `cgm-variability-check` joined it later and has its own recipe, so 11 tools are driven.
+ * The other census tools stay out of scope here. `verify:flag-exit` holds the growth ratchet at
  * zero, so a tool joining the census reds there rather than slipping past this driver unnoticed.
  *
  * USAGE
@@ -105,17 +108,6 @@ export function plantAcc(path, shiftMs) {
 function plantDir(dir, name) {
   const p = join(dir, name);
   mkdirSync(p, { recursive: true });
-  return p;
-}
-
-/** A one-file mutation-sweep state dir, which is what a directory-reader in that lane scans. The
-    survivor shape is the one `probesFrom` lifts a condition pair out of, so the drive plants state
-    rather than borrowing the shared lane's, whose contents move between sweeps. */
-export function plantSweepState(dir, name) {
-  const p = join(dir, name);
-  mkdirSync(p, { recursive: true });
-  const survivors = [{ line: 3, op: 'cmp', before: '  if (h < 0) return null;', after: '  if (h <= 0) return null;' }];
-  writeFileSync(join(p, 'planted.json'), `${JSON.stringify({ file: 'planted.js', survivors })}\n`);
   return p;
 }
 
@@ -218,14 +210,17 @@ export const RECIPES = [
     entersWhy: 'the branch tests for the ABSENCE of the flag, so a plain run enters it'
   },
   {
-    tool: 'tools/witness-baseline.mjs',
-    why: 'the risk is the probe loop over the state files; the whole set is 1939 probes at 73 ms each, measured 2026-10-30, so only a declared budget finishes inside the child cap',
-    plant: (d) => ({ dir: plantSweepState(d, 'sweeps') }),
-    argv: (_d, p) => ['--state-dir', p.dir, '--max-probes', '1'],
+    tool: 'tools/cgm-variability-check.mjs',
+    why: 'the risk is the vm realm that carries clock.js, built only after the export is found',
+    plant: (d) => {
+      const rows = ['time,glucose'];
+      for (let i = 0; i < 192; i++) rows.push(`${new Date(Date.UTC(2026, 4, 1) + i * 900000).toISOString().slice(0, 16)}+00:00,${70 + ((i * 7) % 60)}`);
+      return { csv: plantFile(d, 'planted-cgm.csv', `${rows.join('\n')}\n`) };
+    },
+    argv: (_d, p) => ['--csv', p.csv],
     code: 0,
-    marker: 'probes considered',
-    enters: (argv) => !argv.includes('--selftest'),
-    entersWhy: 'the risk sits in the main block, which the absence of `--selftest` opens; `--max-probes` then bounds the loop inside it'
+    marker: 'level vs variance, by daypart',
+    enters: null
   },
   {
     tool: 'tools/survivor-witness.mjs',
@@ -429,6 +424,11 @@ export function crossCheckoutVerdict(reason) {
 }
 
 /** No parser means the run examined nothing, so the object says so over an empty population (§∅). */
+/** THE SAMPLE DRIVES NOTHING. It ran the whole drive and exited 0 over a FAIL (Shrike 919 F1). */
+export function sampleVerdict() {
+  return { ...noParserVerdict(), reason: 'sample only — this invocation drove no recipe' };
+}
+
 export function noParserVerdict() {
   return {
     schema: 'tepna.verdict/1',
@@ -545,6 +545,16 @@ function selftest(parse = jsParse()) {
   ok('verdict.js accepts the NOT_RUN object', V.validate(noParserVerdict()).ok === true);
   ok('verdict.js accepts the cross-checkout refusal object', V.validate(crossCheckoutVerdict('two checkouts')).ok === true);
   ok('an absent parser emits NOT_RUN over an empty population', noParserVerdict().status === 'NOT_RUN' && noParserVerdict().population.eligible === 0);
+  ok('the sample is a NOT_RUN object over an empty population (919 F1)', V.validate(sampleVerdict()).ok === true && sampleVerdict().status === 'NOT_RUN' && sampleVerdict().population.checked === 0);
+  ok(
+    '…and the sample arm returns before the drive spawns a recipe',
+    (() => {
+      /* Split needles, so this leg's own text is never the match. */
+      const arm = selfSrc.indexOf("argv.includes('--verdict" + "-sample')) {");
+      const drive = selfSrc.indexOf('RECIPES.map((r) => ' + 'driveOne');
+      return arm > 0 && drive > 0 && arm < drive;
+    })()
+  );
 
   /* This driver holds its whole program in `main()`, so it never wears the shape it drives. */
   const self = flagExitShape(selfSrc, 'flag-exit-drive.mjs', parse);
@@ -593,6 +603,11 @@ function main() {
     process.exitCode = selftest(parse);
     return;
   }
+  if (argv.includes('--verdict-sample')) {
+    console.log(JSON.stringify(sampleVerdict()));
+    process.exitCode = 0;
+    return;
+  }
   if (!parse) {
     console.log(JSON.stringify(noParserVerdict()));
     process.exitCode = 2;
@@ -604,11 +619,6 @@ function main() {
   /* UNKNOWN is exit 2 — it could not look. A real drive failure is exit 1. `--json` reads the same
      map now; it gave 1 for UNKNOWN before (Shrike 490, extra). */
   const code = exitOf(v.status);
-  if (argv.includes('--verdict-sample')) {
-    console.log(JSON.stringify(v));
-    process.exitCode = 0;
-    return;
-  }
   if (argv.includes('--json')) {
     console.log(JSON.stringify({ results, undriven: UNDRIVEN, verdict: v }, null, 2));
     process.exitCode = code;

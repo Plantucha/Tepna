@@ -52,6 +52,10 @@
  *   node tools/pat-three-corner.mjs --dir <captures root> --verdict [--corner auto|chest|finger|ankle]
  *   node tools/pat-three-corner.mjs --verdict-sample     # the object over a PLANTED leg triple — reads no corpus
  *   node tools/pat-three-corner.mjs --selftest
+ *
+ * WRITE-ROOT READING (brief WRITE-ROOT-ADOPTION-2026-11-03 §3, `pending` row 2026-12-17). Only
+ * `--selftest` writes, and it writes under `os.tmpdir()`. No write lands in a checkout. The row stays
+ * pending, as the brief asks.
  */
 import fs from 'node:fs';
 import os from 'node:os';
@@ -63,10 +67,12 @@ import { fileURLToPath } from 'node:url';
 import { rPeakTimesOnAxis } from './pat-matchrate-strict.mjs';
 import { NIGHT_RE, coverageIdentity, notANight, populationVerdict, ruleLine, snapshotNights } from './corpus-scope-core.mjs';
 import { printVerdict, undeclaredVerdict } from './verdict-undeclared.mjs';
+import { artifactShare } from './pat-window-gates.mjs';
 import { readRunsSidecar, validityLine } from './trio-fold-validity.mjs';
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const DexBuild = createRequire(import.meta.url)(path.join(ROOT, 'tools', 'build-core.js'));
+const TCH = createRequire(import.meta.url)(path.join(ROOT, 'integrator-tch.js'));
 const argv = process.argv.slice(2);
 const arg = (k, d) => {
   const i = argv.indexOf(k);
@@ -166,18 +172,11 @@ const iqr = (a) => {
   return s[Math.floor(s.length * 0.75)] - s[Math.floor(s.length * 0.25)];
 };
 
-function artifactFrac(times) {
-  const rr = [];
-  for (let i = 1; i < times.length; i++) rr.push(times[i] - times[i - 1]);
-  if (rr.length < 10) return 1;
-  if (artifactClean) {
-    const c = artifactClean(rr);
-    return 1 - (c && c.clean ? c.clean.length : 0) / rr.length;
-  }
-  let bad = 0;
-  for (const v of rr) if (v < 300 || v > 2000) bad++;
-  return bad / rr.length;
-}
+/* The shared share, null where a train cannot be judged: the private copy read 0 on every window. */
+const cleanEnough = (w) => {
+  const share = artifactShare(w, artifactClean);
+  return share != null && share <= MAX_ARTIFACT;
+};
 function spanOf(file) {
   const sz = fs.statSync(file).size,
     fd = fs.openSync(file, 'r');
@@ -212,6 +211,11 @@ function spanOf(file) {
 const VALIDITY = {};
 const runsOf = (streamPath, stream) => readRunsSidecar(streamPath, stream, { tally: VALIDITY }).runsText;
 
+/* EDGE-SETTLE-FLOOR-2026-10-18 §4.2. Each corner states its own clean span: the recorded one less the
+   settle floors of its sensor. The finger pleth has no measured floor, so it keeps its first and last
+   beat. The floors cut the WINDOWS and not the detector input, so a beat keeps its instant. */
+const spanFrom = (r, plan, beats) => (plan && plan.applied ? { startMs: r.t0Ms + plan.startSec * 1000, endMs: r.t0Ms + plan.endSec * 1000 } : { startMs: beats[0], endMs: beats[beats.length - 1] });
+
 const beatsECG = (f) => {
   const runsText = runsOf(f, 'ECG');
   const txt = fs.readFileSync(f, 'utf8');
@@ -226,7 +230,8 @@ const beatsECG = (f) => {
      non-monotonic train is a wrong answer and never a noisy one, and it falls back per beat to the
      index form when a record carries no counter (row
      2026-09-26-pat-ecg-index-axis-is-not-the-h10-sample-clock). */
-  return Array.from(rPeakTimesOnAxis(r, Float64Array.from(i), { axis: ECG_AXIS }));
+  const beats = Array.from(rPeakTimesOnAxis(r, Float64Array.from(i), { axis: ECG_AXIS }));
+  return { beats, span: spanFrom(r, ECG.settlePlan(r), beats) };
 };
 const beatsPPG = (f) => {
   const runsText = runsOf(f, 'PPG');
@@ -234,7 +239,9 @@ const beatsPPG = (f) => {
   const r = runsText ? PPG.parsePPG(txt, { runsText }) : PPG.parsePPG(txt);
   if (!r) return null;
   const a = PPG.analyze(r);
-  return a && a.tt && a.tt.length > 100 ? a.tt.map((s) => r.t0Ms + s * 1000) : null;
+  if (!a || !a.tt || !(a.tt.length > 100)) return null;
+  const beats = a.tt.map((s) => r.t0Ms + s * 1000);
+  return { beats, span: spanFrom(r, PPG.settleRecord(r).settle, beats) };
 };
 
 /* WHICH THREE FILES ARE THE NIGHT. A folder can hold more than one recording per device (a
@@ -350,22 +357,26 @@ for (const n of nights) {
     console.log(`  ${n}  ⊘ missing a corner (ECG ${!!eF} · ring ${!!oF} · ankle ${!!vF})`);
     continue;
   }
-  let A = null,
-    B = null,
-    C = null;
+  let legA = null,
+    legB = null,
+    legC = null;
   try {
-    A = beatsECG(eF.f);
-    B = beatsPPG(oF.f);
-    C = beatsPPG(vF.f);
+    legA = beatsECG(eF.f);
+    legB = beatsPPG(oF.f);
+    legC = beatsPPG(vF.f);
   } catch {}
-  if (!A || !B || !C) {
-    console.log(`  ${n}  ⊘ a detector failed (ECG ${!!A} · ring ${!!B} · ankle ${!!C})`);
+  if (!legA || !legB || !legC) {
+    console.log(`  ${n}  ⊘ a detector failed (ECG ${!!legA} · ring ${!!legB} · ankle ${!!legC})`);
     continue;
   }
+  const A = legA.beats,
+    B = legB.beats,
+    C = legC.beats;
   const wm = WIN_MIN * 60000;
-  const t0 = Math.max(A[0], B[0], C[0]),
-    tE = Math.min(A[A.length - 1], B[B.length - 1], C[C.length - 1]);
-  if (!(tE > t0 + 2 * wm)) {
+  const common = TCH.commonWindow([legA.span, legB.span, legC.span]);
+  const t0 = common && common.startMs,
+    tE = common && common.endMs;
+  if (!common || !(tE > t0 + 2 * wm)) {
     console.log(`  ${n}  ⊘ three-way overlap under two windows`);
     continue;
   }
@@ -378,7 +389,7 @@ for (const n of nights) {
     const aw = A.filter((t) => t >= s && t < s + wm),
       bw = B.filter((t) => t >= s && t < s + wm),
       cw = C.filter((t) => t >= s && t < s + wm);
-    const okStream = (w) => w.length >= MIN_BEATS && w.length / WIN_MIN >= RATE_LO && w.length / WIN_MIN <= RATE_HI && artifactFrac(w) <= MAX_ARTIFACT;
+    const okStream = (w) => w.length >= MIN_BEATS && w.length / WIN_MIN >= RATE_LO && w.length / WIN_MIN <= RATE_HI && cleanEnough(w);
     if (!okStream(aw) || !okStream(bw) || !okStream(cw)) continue;
     const lAB = lagsOf(aw, bw, BAND.AB),
       lAC = lagsOf(aw, cw, BAND.AC),
@@ -665,6 +676,20 @@ function selftest() {
   ok('a single recording is unchanged', [lone.eF, lone.oF, lone.vF].map((x) => x.f).join() === 'ecg-early,ring-early,ank-early', JSON.stringify(lone));
   const apart = pickTrio([eEarly], [oLate], [vEarly]);
   ok('with NO overlapping combination the pick is still returned, for the overlap guard to refuse', !!(apart.eF && apart.oF && apart.vF), JSON.stringify(apart));
+  /* EDGE-SETTLE item 4 · the three corners share one window. The chest settles at 140 s and the ankle at
+     270 s; the finger has no measured floor, so its first beat stands. */
+  const T = 1e12,
+    rec = { t0Ms: T },
+    far = [T + 5000, T + 3600000];
+  const spans = [
+    spanFrom(rec, { applied: true, startSec: 140, endSec: 3390 }, far),
+    spanFrom({ t0Ms: T + 37000 }, { applied: true, startSec: 270, endSec: 3340 }, far),
+    spanFrom(rec, { applied: false, reason: 'sensor-floor-not-measured', startSec: 0, endSec: 3600 }, far)
+  ];
+  const cw = TCH.commonWindow(spans);
+  ok('the windows open when the last corner has settled', cw && cw.startMs - T === 307000, JSON.stringify(cw));
+  ok('…and close when the first corner stops being clean', cw && cw.endMs - T === 3377000, JSON.stringify(cw));
+  ok('CONTROL · a corner with no floor keeps its first and last beat', spans[2].startMs === far[0] && spans[2].endMs === far[1], JSON.stringify(spans[2]));
   const tie = pickTrio([sp('b', 0, 2), sp('a', 0, 2)], [sp('o', 0, 2)], [sp('v', 0, 2)]);
   ok('equal overlap AND span → the lexicographically first path, so the pick is deterministic', tie.eF.f === 'a', tie.eF.f);
   const miss = pickTrio([eEarly], [], [vEarly]);

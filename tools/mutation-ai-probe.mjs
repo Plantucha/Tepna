@@ -49,7 +49,7 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import vm from 'node:vm';
 import { loadRealm, isRealmArtefact } from './mutation-crawl.mjs';
 import { isCliEntry } from './argv-guard.mjs';
-import { EXIT_BUSY, EXIT_NO_SERVER, gpuState, unload, waitForGpu } from './gpu-gate.mjs';
+import { EXIT_BUSY, EXIT_NO_SERVER, gpuState, parseWaitMin, unload, waitForGpu } from './gpu-gate.mjs';
 import { boundedFetch } from './net-bound.mjs';
 
 /* A canary that EXAMINED NOTHING is not a canary that failed, and the driver has to tell them apart.
@@ -712,6 +712,16 @@ export function probePopulation(o) {
   return { selected: Math.max(0, sel), probed: Math.max(0, sel) - skipped, skippedByResume: skipped };
 }
 
+/** PURE. The kill counts, split by run (Shrike 902 F1). `found` starts with every KILL the journal
+    already holds, so `found.length` named the whole journal as `newlyKillable`, and a resumed run
+    that probed nothing published every earlier kill as new. ∅ An absent count gives null. */
+export function killTally(o) {
+  const total = o && o.total;
+  const prior = o && o.prior;
+  if (!Number.isInteger(total) || !Number.isInteger(prior) || prior < 0 || prior > total) return { newlyKillable: null, killableFromPreviousRuns: null, killableTotal: null };
+  return { newlyKillable: total - prior, killableFromPreviousRuns: prior, killableTotal: total };
+}
+
 /** PURE. Why the undecided cases are undecided, with a count for each cause. */
 export function undecidedCauses(can) {
   const n = (can.undecided || []).length;
@@ -1024,6 +1034,10 @@ function selftest() {
   ck('a fully resumed run probed NOTHING, and says so', probePopulation({ selected: 7, skipped: 7 }).probed, 0);
   ck('an absent count refuses with null, never a measured 0', probePopulation({ selected: 7 }).probed, null);
   ck('…and a non-numeric selection too', probePopulation(null).selected, null);
+  ck('902 F1 · a resumed run that found nothing new publishes 0 new kills, not the journal', killTally({ total: 5, prior: 5 }).newlyKillable, 0);
+  ck('902 F1 · …and names the earlier kills beside it', killTally({ total: 5, prior: 5 }).killableFromPreviousRuns, 5);
+  ck('902 F1 · a run that adds two kills to three publishes two new', killTally({ total: 5, prior: 3 }).newlyKillable, 2);
+  ck('902 F1 · an absent count refuses with null', killTally({ total: 5 }).newlyKillable, null);
   ck('the canary reports an undecided bucket, so the population can close', Array.isArray(canaryFor(proven, cSrc, mkRealm(cSrc), mkRealm, getf).undecided), true);
   {
     const c = canaryFor(proven, cSrc, mkRealm(cSrc), mkRealm, getf);
@@ -1157,11 +1171,11 @@ function selftest() {
         writeFileSync(join(N, f), '');
         writeFileSync(join(N, '.mutate-journal', f + '.jsonl'), '');
       }
-      const night = (probe) => {
+      const night = (probe, env = {}) => {
         writeFileSync(join(N, 'tools', 'mutation-ai-probe.mjs'), probe);
         return spawnSync('bash', [join(N, 'tools', 'ai-probe-overnight.sh')], {
           encoding: 'utf8',
-          env: { ...process.env, AI_PROBE_CRAWL: join(N, 'crawl'), AI_PROBE_DEADLINE: '0', AI_PROBE_MAX_PASSES: '1' }
+          env: { ...process.env, AI_PROBE_CRAWL: join(N, 'crawl'), AI_PROBE_DEADLINE: '0', AI_PROBE_MAX_PASSES: '1', ...env }
         });
       };
       const all = night("if (process.argv.includes('--file')) process.exit(6);");
@@ -1169,7 +1183,43 @@ function selftest() {
       ck('…and it says that no file was drafted', /UNEXAMINED: 0 of 2 file/.test(all.stdout), true);
       const some = night("if (process.argv.includes('a-dsp.js')) process.exit(6);");
       ck('one file skipped of two keeps exit 0, with the skip printed', [some.status, /1 file\(s\) SKIPPED/.test(some.stdout)], [0, true]);
-      ck('CONTROL · a night that drafts every file exits 0', night('').status, 0);
+      const clean = night('');
+      ck('CONTROL · a night that drafts every file exits 0', clean.status, 0);
+      /* Shrike 764. A pass that examined no file also adds no kill and runs no input, so the progress
+         counters alone cannot tell it from a fixed point. */
+      ck('a pass that examined every file says CONVERGED', /^CONVERGED after 1 pass/m.test(clean.stdout), true);
+      ck('…a pass that examined none does not', [/^CONVERGED/m.test(all.stdout), /NOT converged: the probe examined 0 of 2/.test(all.stdout)], [false, true]);
+      ck('…and a part pass names its part', /1 of 2 file\(s\) CONVERGED/.test(some.stdout), true);
+      const crash = night("if (process.argv.includes('a-dsp.js')) process.exit(1);");
+      ck('a probe that failed makes the night red and is named', [crash.status, /PROBE FAILED for 1 of 2 file\(s\): a-dsp\.js/.test(crash.stdout)], [1, true]);
+      const usage = night("if (process.argv.includes('--file')) process.exit(64);");
+      ck('an operator error in the probe is red too', usage.status, 1);
+      const cut = night("if (process.argv.includes('b-dsp.js')) process.exit(124);");
+      ck('a file cut by its own cap defers the night', [cut.status, /did not finish 1 of 2 file\(s\): b-dsp\.js/.test(cut.stdout)], [4, true]);
+      const held = night("if (process.argv.includes('--file')) process.exit(3);");
+      ck('a night where another probe holds every file examined nothing', [held.status, /2 of them locked/.test(held.stdout)], [6, true]);
+      const late = night("if (process.argv.includes('a-dsp.js')) process.exit(1); if (process.argv.includes('b-dsp.js')) process.exit(4);");
+      ck('a deferral does not hide a failed probe', late.status, 1);
+      ck('CONTROL · a held card alone still defers', night("if (process.argv.includes('--file')) process.exit(4);").status, 4);
+      for (const bad of ['abc', '0', '-1']) ck('a pass cap of ' + bad + ' is refused', night('', { AI_PROBE_MAX_PASSES: bad }).status, 2);
+      ck('a file limit that is no number is refused', night('', { AI_PROBE_LIMIT: 'abc' }).status, 2);
+      /* The fixed point reads the journals where the probe writes them. The crawl directory of this
+         scene is a different one, which is the case the old count could not see. */
+      const grow =
+        "const fs = require('fs'), p = '.mutation-crawl/a-dsp.js.ai-probe.jsonl', n = fs.existsSync(p) ? fs.readFileSync(p, 'utf8').split('\\n').length : 1;" +
+        "if (process.argv.includes('a-dsp.js')) { if (n < 3) fs.appendFileSync(p, 'x\\n'); console.log('1 newly KILLABLE of 1 (0 already answered, 1 inputs run, x)'); }";
+      mkdirSync(join(N, '.mutation-crawl'));
+      writeFileSync(join(N, 'tools', 'package.json'), '{}');
+      const grown = night("import { createRequire } from 'node:module'; const require = createRequire(import.meta.url);" + grow, { AI_PROBE_MAX_PASSES: '5' });
+      ck('the sweep goes on while a journal grows, then stops', /^CONVERGED after 3 pass\(es\) — journals unchanged/m.test(grown.stdout), true);
+      const slow = night("import('node:fs').then((fs) => { if (process.argv.includes('--file')) { fs.appendFileSync('.mutation-crawl/a-dsp.js.ai-probe.jsonl', 'x\\n'); process.exit(124); } });", {
+        AI_PROBE_MAX_PASSES: '3'
+      });
+      ck('a file cut by its cap that still adds answers gets its next pass', (slow.stdout.match(/^#+ PASS /gm) || []).length, 3);
+      const short = night(
+        "console.log('1 newly KILLABLE of 1 (0 already answered, 1 inputs run, x)'); import('node:fs').then((fs) => fs.appendFileSync('.mutation-crawl/a-dsp.js.ai-probe.jsonl', 'x\\n'));"
+      );
+      ck('a sweep that the pass cap ends says it did not converge', [/^NOT CONVERGED — the pass cap of 1/m.test(short.stdout), /^CONVERGED/m.test(short.stdout)], [true, false]);
     } finally {
       rmSync(N, { recursive: true, force: true });
     }
@@ -1356,7 +1406,12 @@ async function main() {
   let poolKills = 0;
   /* Two asks in a row with no answer end the run; one slow ask does not. */
   const ASK_FAIL_MAX = 2;
-  const GPU_WAIT_MIN = Number(opt('--gpu-wait-min', '45'));
+  /* Refused HERE: the `catch` around the gate below reads every throw as an unreachable server. */
+  const GPU_WAIT_MIN = parseWaitMin(opt('--gpu-wait-min', '45'));
+  if (GPU_WAIT_MIN === null) {
+    console.error(`mutation-ai-probe: --gpu-wait-min takes a number of minutes, got ${JSON.stringify(opt('--gpu-wait-min', '45'))}`);
+    process.exit(2);
+  }
   let gpuBusy = null;
   let askFails = 0;
   let serverDown = null;
@@ -1364,6 +1419,7 @@ async function main() {
   const t0 = Date.now();
   const found = [];
   for (const [, r0] of done) if (r0.v === 'KILL' && r0.hit) found.push(r0.hit);
+  const priorKills = found.length;
   let tried = 0,
     noProposal = 0,
     skipped = 0,
@@ -1605,7 +1661,7 @@ async function main() {
         noProposal,
         artefactSkips,
         undecidedSkips,
-        newlyKillable: found.length,
+        ...killTally({ total: found.length, prior: priorKills }),
         findings: [{ fn: 'ai-probe', callPath: file, status: 'PROBED', battery: 'ai', mutants: found }]
       },
       null,
@@ -1616,8 +1672,10 @@ async function main() {
   const mins = (Date.now() - t0) / 60000;
   log(
     '\n  ' +
-      found.length +
-      ' newly KILLABLE of ' +
+      (found.length - priorKills) +
+      ' newly KILLABLE (' +
+      priorKills +
+      ' from earlier runs) of ' +
       pick.length +
       ' (' +
       skipped +

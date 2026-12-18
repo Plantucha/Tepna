@@ -71,6 +71,10 @@
  *   >  0.70  -> CLOCK DOES NOT EXPLAIN  (the trend is physiological or something unnamed)
  *   observed slope ~ 0 -> UNDEFINED (no trend to attribute; reported, never forced into a band)
  *
+ * THREE STATES READ NO BAND. A rate its producer declined (a span under 40 min) is never spent. Two legs
+ * that both corrected their rate leave nothing to compare: TREND REMAINS. A clock step inside the
+ * fitted span refuses: one line through a step reports the step as a slope.
+ *
  * 🔴 MEASURE THE SLOPE UNCENSORED. The oracle's accepted set keeps only beats inside mode±halfWidth,
  * so a drifting lag is TRUNCATED: the slope is biased toward zero, and where the window is
  * mis-centred the surviving beats are selected against the drift direction, which can flip the
@@ -92,7 +96,8 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { isCliEntry } from './argv-guard.mjs';
 import { coverageIdentity, NIGHT_RE, notANight, populationVerdict, ruleLine, snapshotNights } from './corpus-scope-core.mjs';
-import { readRunsSidecar, validityLine } from './trio-fold-validity.mjs';
+import { clockSteps, stepsInside } from './pat-window-gates.mjs';
+import { readRunsSidecar, readSeamsSidecar, validityLine } from './trio-fold-validity.mjs';
 
 /* ── THE VALIDITY SIDECAR RIDES WITH THE STREAM ─────────────────────────────────────────────
    Row 2026-11-02-no-caller-hands-the-shared-pat-foot-extractor-its-sidecar: the foot extractor has
@@ -105,6 +110,8 @@ import { readRunsSidecar, validityLine } from './trio-fold-validity.mjs';
    before. */
 const VALIDITY = {};
 const runsOf = (streamPath, stream) => readRunsSidecar(streamPath, stream, { tally: VALIDITY }).runsText;
+const SEAM_VALIDITY = {};
+const seamsOf = (streamPath, stream) => readSeamsSidecar(streamPath, stream, { tally: SEAM_VALIDITY }).seamsText;
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 export const BAND_EXPLAINS = 0.3;
@@ -169,6 +176,10 @@ export function ppmContribution(hostAxis) {
       'hostAxis.applied missing — the emitting DSP must state whether the correction was applied. ' + 'Guessing it silently double-counts (absent→ppm) or silently discards (absent→0) a real drift.'
     );
   }
+  /* A RATE ITS OWN PRODUCER DECLINED IS NOT A RATE. ECGDex writes `applied: false` with the gate that
+     fired: under 40 min the ppm measures host-stamp jitter, never a crystal. Spending it here made a
+     short night read CLOCK DOES NOT EXPLAIN against a fabricated prediction. */
+  if (hostAxis.applied === false && hostAxis.reason) return { ppm: null, reason: 'rate declined by its producer — ' + hostAxis.reason };
   return { ppm: hostAxis.applied === true ? 0 : hostAxis.ppm, reason: null };
 }
 
@@ -177,9 +188,23 @@ export function effectivePpm(hostAxis) {
   return ppmContribution(hostAxis).ppm;
 }
 
-export function attribute(observedSlope, predictedSlope) {
+/* The rate's own qualification: how many anchors, over how long. A ppm never prints without them, and
+   an axis that does not say prints `?`, never 0. */
+export function ppmBasis(hostAxis) {
+  const n = Number.isFinite(hostAxis?.anchors) ? String(hostAxis.anchors) : '?';
+  const h = Number.isFinite(hostAxis?.spanMs) ? (hostAxis.spanMs / 3600000).toFixed(1) : '?';
+  return `${n}@${h}h`;
+}
+
+/* `corrected` is true when BOTH legs already divided their rate out. Then nothing is outstanding and
+   there is no prediction to compare: the band would read |obs - 0| / |obs| = 1 on every night and
+   print a comparison that never ran. `nSteps` counts the clock steps inside the fitted span; one line
+   through a step reports the step as a slope, so the night refuses. */
+export function attribute(observedSlope, predictedSlope, { corrected = false, nSteps = 0 } = {}) {
+  if (nSteps > 0) return { verdict: `REFUSED (clock-seam: ${nSteps} in the fitted span)`, frac: Number.NaN };
   if (!Number.isFinite(observedSlope) || Math.abs(observedSlope) < MIN_SLOPE_MS_PER_MS) return { verdict: 'UNDEFINED (no trend)', frac: Number.NaN };
   if (!Number.isFinite(predictedSlope)) return { verdict: 'UNDEFINED (no host reference)', frac: Number.NaN };
+  if (corrected) return { verdict: 'TREND REMAINS (both rates already corrected, nothing to compare)', frac: Number.NaN };
   const frac = Math.abs(observedSlope - predictedSlope) / Math.abs(observedSlope);
   if (frac <= BAND_EXPLAINS) return { verdict: 'CLOCK EXPLAINS', frac };
   if (frac <= BAND_PARTIAL) return { verdict: 'PARTIAL', frac };
@@ -241,6 +266,15 @@ function selftest() {
   /* effectivePpm stays a pure projection of the contribution: one source for number and reason. */
   ok(effectivePpm(realAx) === ppmContribution(realAx).ppm && effectivePpm(drawnAx) === ppmContribution(drawnAx).ppm, 'effectivePpm is exactly ppmContribution().ppm');
 
+  /* A declined rate, a corrected pair and a seam each refuse under their own name. */
+  const declined = { ok: true, ppm: 1208, applied: false, independent: true, reason: 'span 1500 s < 2400 s' };
+  ok(effectivePpm(declined) === null && /span 1500 s/.test(ppmContribution(declined).reason), 'a rate its producer declined is never spent, and its reason travels');
+  ok(ppmBasis({ anchors: 12, spanMs: 7200000 }) === '12@2.0h' && ppmBasis({}) === '?@?h', 'the basis names the anchors and the span, and an absent one never reads 0');
+  const corr = attribute(f.slope, 0, { corrected: true });
+  ok(corr.verdict.startsWith('TREND REMAINS') && Number.isNaN(corr.frac), 'two corrected legs leave no prediction, so no band is read');
+  ok(attribute(0, 0, { corrected: true }).verdict === 'UNDEFINED (no trend)', 'a flat lag stays UNDEFINED on a corrected pair');
+  ok(attribute(f.slope, ppmDiff * 1e-6, { nSteps: 1 }).verdict.startsWith('REFUSED (clock-seam'), 'a seam in the span refuses a slope that would have matched');
+
   /* THE IDENTITY, asserted so nobody re-derives the circular test: lag drift IS sum(ff) - sum(rr). */
   const R = [0, 900, 1800, 2700];
   const F = [310, 1215, 2122, 3031];
@@ -263,8 +297,14 @@ async function main() {
     console.log(JSON.stringify(verdictSample(), null, 2));
     return;
   }
-  const DIR = argv[argv.indexOf('--dir') + 1];
-  const ONLY = argv.includes('--only') ? new Set(argv[argv.indexOf('--only') + 1].split(',')) : null;
+  /* A flag with no value reads as absent: `indexOf` gives -1 for a missing flag, and -1 + 1 is argv[0]. */
+  const valueOf = (flag) => (argv.includes(flag) ? argv[argv.indexOf(flag) + 1] : undefined);
+  const DIR = valueOf('--dir');
+  if (argv.includes('--only') && !valueOf('--only')) {
+    console.error('--only needs a comma-separated list of nights');
+    process.exit(2);
+  }
+  const ONLY = argv.includes('--only') ? new Set(valueOf('--only').split(',')) : null;
   /* --ecg-axis: the ECG leg's timing. Default `linear` (t0 + i/fs, unchanged). The predicted slope
      below models only the host RATE difference, so a linear axis whose whole-file `fs` mixes the
      worn and off-body sample rates shows a trend this test attributes to "not the clock" — measured
@@ -278,13 +318,15 @@ async function main() {
     console.error('usage: node tools/pat-drift-attribution.mjs --selftest | --dir <root> [--only a,b] [--ecg-axis linear|counter|piecewise]');
     process.exit(2);
   }
-  const { getDsps, ecgRpeakTimes, axisOpts, ppgFootTimes } = await import(join(HERE, 'pat-matchrate-strict.mjs'));
+  const { getDsps, ecgRpeakTimes, axisOpts, ppgFootTimes, rPeakTimesOnAxis } = await import(join(HERE, 'pat-matchrate-strict.mjs'));
   const { oracleNight, pickPair } = await import(join(HERE, 'pat-window-oracle.mjs'));
   const { acceptedSeries } = await import(join(HERE, 'pat-residual-structure.mjs'));
   const { ECGDSP, PPGDSP } = getDsps();
   console.log(`ecg-axis ${ECG_AXIS}\n`);
   console.log(`bands on |obs-pred|/|obs|: <=${BAND_EXPLAINS} CLOCK EXPLAINS · <=${BAND_PARTIAL} PARTIAL · else CLOCK DOES NOT EXPLAIN\n`);
-  console.log('night         ppmECG  ppmPPG   predicted   censored      RAW    ratio  rawR2   verdict');
+  console.log('night         ppmECG  ppmPPG   predicted   censored      RAW  |o-p|/o  rawR2   anchors@span ECG PPG   verdict');
+  let seamsUnknown = 0;
+  let gapNights = 0;
   /* THE SCORED SET IS THE SNAPSHOT THIS RUN REPORTS, never a second walk. `NIGHT_RE` is the SHARED NIGHT
      RULE and goes to `snapshotNights`, which measures it over the same listing;
      `--only` is a SELECTION over that offer and stays here, named by the count it left unread. In
@@ -313,6 +355,9 @@ async function main() {
     let P;
     let eAx;
     let pAx;
+    let eClock;
+    let pClock;
+    let nGaps = 0;
     try {
       const eTxt = readFileSync(eF, 'utf8');
       const pTxt = readFileSync(pF, 'utf8');
@@ -323,8 +368,15 @@ async function main() {
       /* Straight from the parser — the wrappers above drop `hostAxis` (see header). These two reads
          take the SAME sidecar bytes the wrappers got, held in a const rather than read twice, so the
          tally counts each stream once and the two reads of one night cannot disagree about it. */
-      eAx = (eRuns ? ECGDSP.parseECG(eTxt, { runsText: eRuns }) : ECGDSP.parseECG(eTxt)).hostAxis;
-      pAx = (pRuns ? PPGDSP.parsePPG(pTxt, { runsText: pRuns }) : PPGDSP.parsePPG(pTxt)).hostAxis;
+      const eSeams = seamsOf(eF, 'ECG');
+      const pSeams = seamsOf(pF, 'PPG');
+      const eRec = ECGDSP.parseECG(eTxt, { runsText: eRuns, seamsText: eSeams });
+      const pRec = PPGDSP.parsePPG(pTxt, { runsText: pRuns, seamsText: pSeams });
+      eAx = eRec.hostAxis;
+      pAx = pRec.hostAxis;
+      eClock = clockSteps(eRec, { at: (i) => rPeakTimesOnAxis(eRec, [i], { axis: ECG_AXIS })[0] });
+      pClock = clockSteps(pRec, { at: (i) => pRec.t0Ms + pRec.relSec[i] * 1000 });
+      nGaps = (eRec.gaps || []).length;
     } catch {
       continue;
     }
@@ -378,10 +430,13 @@ async function main() {
     const pP = cP.ppm;
     const why = [cE.reason ? 'ECG ' + cE.reason : null, cP.reason ? 'PPG ' + cP.reason : null].filter(Boolean).join('; ');
     const pred = pE == null || pP == null ? Number.NaN : (pP - pE) * 1e-6;
-    const a = attribute(rawFit?.slope ?? Number.NaN, pred); // RAW arm decides
+    const nSteps = stepsInside([...eClock.steps, ...pClock.steps], orc.mid, orc.hi).length;
+    if (eClock.recorded == null || pClock.recorded == null) seamsUnknown++;
+    if (ECG_AXIS === 'linear' && nGaps) gapNights++;
+    const a = attribute(rawFit?.slope ?? Number.NaN, pred, { corrected: eAx?.applied === true && pAx?.applied === true, nSteps }); // RAW arm decides
     covered.push({ night: n, ok: true });
     console.log(
-      `${n}  ${(pE == null ? '-' : pE.toFixed(1)).padStart(7)} ${(pP == null ? '-' : pP.toFixed(1)).padStart(7)}  ${(Number.isFinite(pred) ? (pred * 1e6).toFixed(1) : '-').padStart(10)}  ${(fit ? (fit.slope * 1e6).toFixed(1) : '-').padStart(9)} ${(rawFit ? (rawFit.slope * 1e6).toFixed(1) : '-').padStart(8)}  ${(Number.isFinite(a.frac) ? a.frac.toFixed(2) : '-').padStart(6)}  ${(rawFit ? rawFit.r2.toFixed(2) : '-').padStart(5)}   ${a.verdict}${why ? '   [' + why + ']' : ''}`
+      `${n}  ${(pE == null ? '-' : pE.toFixed(1)).padStart(7)} ${(pP == null ? '-' : pP.toFixed(1)).padStart(7)}  ${(Number.isFinite(pred) ? (pred * 1e6).toFixed(1) : '-').padStart(10)}  ${(fit ? (fit.slope * 1e6).toFixed(1) : '-').padStart(9)} ${(rawFit ? (rawFit.slope * 1e6).toFixed(1) : '-').padStart(8)}  ${(Number.isFinite(a.frac) ? a.frac.toFixed(2) : '-').padStart(6)}  ${(rawFit ? rawFit.r2.toFixed(2) : '-').padStart(5)}   ${ppmBasis(eAx)} ${ppmBasis(pAx)}   ${a.verdict}${why ? '   [' + why + ']' : ''}`
     );
   }
   console.log('\n(ppm columns and predicted/observed slopes are in ppm, i.e. ms of lag per 1e6 ms elapsed)');
@@ -407,6 +462,10 @@ async function main() {
   console.log('POPULATION ' + JSON.stringify(population));
   const validity = validityLine(VALIDITY);
   if (validity) console.log('  ' + validity);
+  const seamValidity = validityLine(SEAM_VALIDITY);
+  if (seamValidity) console.log('  seam channel: ' + seamValidity);
+  if (seamsUnknown) console.log(`  ${seamsUnknown} scored night(s) hold a stream with no readable seam sidecar: recorded seams UNKNOWN there, parser resyncs still counted`);
+  if (gapNights) console.log(`  ${gapNights} scored night(s) hold an ECG dropout on the linear axis, which folds no dead time: read those slopes on --ecg-axis counter`);
 }
 
 /* One synthetic pair of snapshots, so the shape `verify:verdict-adoption` parses needs no corpus.
