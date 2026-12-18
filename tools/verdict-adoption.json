@@ -907,6 +907,18 @@
    },
    "note": "the CONSUMER the ADEV-curve residue said was owed before the curve shipped (2026-09-21-adev-curve-not-exported-by-either-node): it RE-DERIVES the published slope from the published curve (log-log OLS over exactly those points) and looks for a KNEE by fitting each half of the ladder. Criterion: the published slope must be the fit over the published curve within 1.96\u00b7slopeSE \u2014 FAIL names both numbers; a KNEE is SHORTFALL (the headline held, a named sub-population \u2014 one half of the ladder \u2014 did not), never FAIL; an export carrying no curve (pre-2026-09-22) is NOT_RUN, never a pass. 19 plants; the cmd is a scratch \u03c4\u207b\u00b9 ladder, corpus-free."
   },
+  "tools/af-screen-rhythm-study.mjs": {
+   "bin": "decides",
+   "status": "adopted",
+   "emits": {
+    "cmd": [
+     "node",
+     "tools/af-screen-rhythm-study.mjs",
+     "--verdict-sample"
+    ]
+   },
+   "note": "emits one tepna.verdict/1 for gate `af-screen-rhythm-study`: the count of pre-stated gates that the shipped AF screen of ECGDex missed against annotated rhythm on three open sets. The gates, the window classes and the statistics are fixed in `pre-statements/2026-12-17-af-screen-rhythm-study.md`, stamped before the one read. Population = records scored of records expected, so a partial set reads UNKNOWN and never PASS; no set named is NOT_RUN. The tool changes no code under test and writes no file. scope: internal."
+  },
   "tools/analysis-rerun.mjs": {
    "bin": "already-json",
    "status": "adopted",

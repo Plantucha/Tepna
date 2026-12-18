@@ -172599,6 +172599,37 @@
       }
     );
 
+    /* Finch · study 3 — the scoring tool of the AF screen study. The stamped pre-statement holds the SHA-256 of
+       the tool, so the tool does not change. Its --selftest holds the known answers of the scoring: this group
+       runs it, requires exit 0 and requires each named assertion to print as passed. */
+    group(
+      'Finch · AF screen study — the scoring tool proves its window cut, its gates and its verdict on known answers',
+      'tools · verdict · af-screen-rhythm-study · ecgdex-morph · known-answer',
+      function (T) {
+        var probe = env.probeToolArgv;
+        if (!probe) {
+          T.skip('the selftest leg', 'Node-lane only (spawns the tool)');
+          return;
+        }
+        var NAMES = [
+          'arm R known answer: 19 AF windows, all flagged',
+          'arm R known answer: 19 non-AF windows, none flagged',
+          'arm R planted error: with every window labelled normal, specificity reads 20 of 40',
+          'check: one changed window verdict is seen as a disagreement',
+          'windows: the ectopy share of the shipped rule reaches the window verdict',
+          'arm P: the window cut agrees with the published whole-record answer',
+          'gates: met gates over a partial set read UNKNOWN, never PASS',
+          'gates: nothing scored reads NOT_RUN',
+          'object: a missed gate is FAIL with exit 1 and counts 1'
+        ];
+        var r = probe('tools/af-screen-rhythm-study.mjs', ['--selftest'], { timeoutMs: 120000 });
+        T.eq('tools/af-screen-rhythm-study.mjs --selftest exits 0', r.status, 0);
+        for (var i = 0; i < NAMES.length; i++) {
+          T.ok('prints as passed: ' + NAMES[i], r.out.indexOf('✓ ' + NAMES[i]) >= 0);
+        }
+      }
+    );
+
     group('Shrike MUT render survivors — glucodex cadence note, day count and AGP name what they did not measure', 'glucodex-render · render-harness · known-answer · §∅', function (T) {
       var GU = env.GLUUI;
       if (!(GU && GU.cadNote && GU.durText && GU.agpChart)) {
