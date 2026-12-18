@@ -24,11 +24,14 @@
     node tools/dsp-review-qwen.mjs --file X.js        # one file (repeatable)
     node tools/dsp-review-qwen.mjs --report           # regenerate the markdown report only
     node tools/dsp-review-qwen.mjs --selftest
+  Exit: 0 every target was read and answered · 2 a target is absent, gave no function, or got no answer ·
+        3 the pipeline owns the box
   Output:
     .git/tepna-mutation/dsp-review/<file>.review.jsonl   (journal, resumable by function hash)
     .git/tepna-mutation/dsp-review/REVIEW-REPORT.md      (aggregated, per-run regenerated)
 */
-import { readFileSync, writeFileSync, appendFileSync, mkdirSync, existsSync, readdirSync } from 'node:fs';
+import { readFileSync, writeFileSync, appendFileSync, mkdirSync, mkdtempSync, rmSync, existsSync, readdirSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { addFinding } from './findings-ledger.mjs';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -45,9 +48,10 @@ const OLLAMA = 'http://127.0.0.1:11434';
 const _mi = process.argv.indexOf('--model');
 /* --model: the retired-lane verdicts are MODEL-VERSIONED (0/60 belongs to qwen3-coder:30b, the
    hardcoded default below). A re-audition under a different model MUST both override this AND use
-   --tag for a fresh journal namespace — otherwise resume-by-function-hash silently skips every
-   already-answered function and an empty run reads as "the new model found nothing". */
-const MODEL = _mi >= 0 && process.argv[_mi + 1] ? process.argv[_mi + 1] : 'qwen3-coder:30b';
+   --tag for a fresh journal namespace. The journal line names its model, and an answer from another
+   model is not a cached answer (`answeredKeys`). */
+const DEFAULT_MODEL = 'qwen3-coder:30b';
+const MODEL = _mi >= 0 && process.argv[_mi + 1] ? process.argv[_mi + 1] : DEFAULT_MODEL;
 const _ti = process.argv.indexOf('--tag');
 const TAG = _ti >= 0 && process.argv[_ti + 1] ? '-' + process.argv[_ti + 1] : '';
 const FLEET = [
@@ -80,6 +84,21 @@ function stateDir() {
   return d;
 }
 
+/* One file's line. `reviewed` counts the ANSWERED functions, and each part nobody read has its count. */
+export function fileLine(r) {
+  if (!r.fns) return `  ${r.file}: NOT REVIEWED — the chunker found no function to show the model (${r.code} code line(s), ${r.small} function(s) under 4 lines)`;
+  return (
+    `  ${r.file}: ${r.asked - r.unanswered} reviewed (+${r.skipped} cached), ${r.unanswered} unanswered → ${r.found} proposal(s)` +
+    `\n      ${r.covered} of ${r.code} code line(s) are in a function that the model is shown; ${r.small} function(s) under 4 lines and ${r.truncated} truncated one(s) are not read in full` +
+    (r.unreadable ? `\n      ⚠ ${r.unreadable} journal line(s) could not be parsed` : '')
+  );
+}
+
+/* The run's own exit: 0 only when every target was there, gave a function, and got an answer. */
+export function runExit({ missing, results }) {
+  return missing.length || !results.length || results.some((r) => r.unanswered || !r.fns) ? 2 : 0;
+}
+
 /* Pipeline detection — bracketed patterns so this process never matches itself (§4). */
 export function pipelineBusy(psOutput) {
   return /[m]utate\.mjs --file|[m]utation-crawl\.mjs|[m]utation-ai-probe\.mjs|[m]utation-suite\.mjs --draft/.test(psOutput);
@@ -99,7 +118,7 @@ function busyNow() {
 }
 
 /* Function chunker — top-level `function name(...)` blocks with balanced braces, capped. */
-export function chunkFunctions(src, maxLines = 160) {
+export function chunkFunctions(src, maxLines = 160, small = []) {
   const out = [];
   const re = /^ {0,4}(?:export )?(?:async )?function\s+([A-Za-z_$][\w$]*)/gm;
   let m;
@@ -121,7 +140,10 @@ export function chunkFunctions(src, maxLines = 160) {
     const text = src.slice(start, i);
     const startLine = src.slice(0, start).split('\n').length;
     const lines = text.split('\n').length;
-    if (lines < 4) continue; // trivial accessors: skip
+    if (lines < 4) {
+      small.push(m[1]); // trivial accessors: not reviewed, and counted
+      continue;
+    }
     if (lines > maxLines) {
       // review the head; note the cut honestly
       out.push({ name: m[1], startLine, lines, text: text.split('\n').slice(0, maxLines).join('\n') + '\n/* …TRUNCATED FOR REVIEW at ' + maxLines + ' of ' + lines + ' lines… */', truncated: true });
@@ -131,7 +153,7 @@ export function chunkFunctions(src, maxLines = 160) {
 }
 
 /* Python chunker for capture-host lenses: top-level def/class blocks by indentation. */
-export function chunkPyFunctions(src, maxLines = 160) {
+export function chunkPyFunctions(src, maxLines = 160, small = []) {
   const out = [];
   const lines = src.split('\n');
   let cur = null;
@@ -146,6 +168,7 @@ export function chunkPyFunctions(src, maxLines = 160) {
         text: body.length > maxLines ? body.slice(0, maxLines).join('\n') + '\n# …TRUNCATED FOR REVIEW at ' + maxLines + ' of ' + body.length + ' lines…' : body.join('\n'),
         truncated: body.length > maxLines
       });
+    else small.push(cur.name);
     cur = null;
   };
   for (let i = 0; i < lines.length; i++) {
@@ -157,6 +180,24 @@ export function chunkPyFunctions(src, maxLines = 160) {
   }
   flush(lines.length);
   return out;
+}
+
+/* WHAT THE MODEL WAS SHOWN. The chunker matches `function name(...)` (and a Python def or class) only,
+   so an arrow function, a class method and module-level code reach no prompt. A count of chunks cannot
+   show that, because the missing code is in no chunk (Shrike 782). Lines can: every non-blank line is
+   either in the text of a chunk or it is not, and a truncated chunk shows its head only. */
+export function coverage(src, fns, maxLines = 160) {
+  const lines = src.split('\n');
+  const shown = new Set();
+  for (const fn of fns) for (let i = 0; i < Math.min(fn.lines, maxLines); i++) shown.add(fn.startLine - 1 + i);
+  let code = 0,
+    covered = 0;
+  lines.forEach((l, i) => {
+    if (!l.trim()) return;
+    code++;
+    if (shown.has(i)) covered++;
+  });
+  return { code, covered };
 }
 
 /* NARROW LENSES (program §3, charter §3/§4/§7): one worker, one question. Findings from lens
@@ -301,34 +342,54 @@ export function fnKey(file, fn, mode = 'review') {
     .slice(0, 16);
 }
 
-function doneKeys(journalPath) {
+/* An ANSWER is a line the model answered. A request that failed (`err`) and a reply that held no JSON
+   array (`parseFailed`) are both questions still open, so the next run asks them again. Measured
+   2026-12-17 on the live journals: 236 of 2,166 function keys held no answer, and the old reader served
+   all 236 as cached.
+   A line from before 2026-12-17 names no model. It is the default model's unless the run has a --tag,
+   which is the namespace rule at the top of this file. */
+export function isAnswer(o) {
+  return !!o && !o.err && !o.parseFailed && Array.isArray(o.findings);
+}
+export function answeredKeys(text, model = DEFAULT_MODEL, tagged = false) {
   const done = new Set();
-  if (existsSync(journalPath))
-    for (const l of readFileSync(journalPath, 'utf8').split('\n')) {
-      if (!l) continue;
-      try {
-        done.add(JSON.parse(l).key);
-      } catch {}
+  let unreadable = 0;
+  for (const l of String(text).split('\n')) {
+    if (!l) continue;
+    let o;
+    try {
+      o = JSON.parse(l);
+    } catch {
+      unreadable++;
+      continue;
     }
-  return done;
+    const mine = o && (o.model ? o.model === model : tagged || model === DEFAULT_MODEL);
+    if (mine && isAnswer(o)) done.add(o.key);
+  }
+  return { done, unreadable };
 }
 
-async function reviewFile(file, dir, mode) {
-  const src = readFileSync(join(ROOT, file), 'utf8');
-  const fns = file.endsWith('.py') ? chunkPyFunctions(src) : chunkFunctions(src);
+/* The model, the context call, the yield check and the ledger are INJECTED, so the self-test runs this
+   loop with no model server, no subprocess and no write to the real ledger. */
+const LIVE = { root: ROOT, model: MODEL, ask: askQwen, ctx: docContext, busy: busyNow, add: addFinding };
+async function reviewFile(file, dir, mode, deps = LIVE) {
+  const src = readFileSync(join(deps.root, file), 'utf8');
+  const small = [];
+  const fns = file.endsWith('.py') ? chunkPyFunctions(src, 160, small) : chunkFunctions(src, 160, small);
   const suffix = (LENSES[mode] ? `.lens-${mode}` : mode === 'adversary' ? '.adversary' : '.review') + TAG + '.jsonl';
   const journal = join(dir, file.replace(/\//g, '__') + suffix);
-  const done = doneKeys(journal);
+  const { done, unreadable } = answeredKeys(existsSync(journal) ? readFileSync(journal, 'utf8') : '', deps.model, TAG !== '');
   let asked = 0,
     found = 0,
-    skipped = 0;
+    skipped = 0,
+    unanswered = 0;
   for (const fn of fns) {
     const key = fnKey(file, fn, mode);
     if (done.has(key)) {
       skipped++;
       continue;
     }
-    while (busyNow()) {
+    while (deps.busy()) {
       // pipeline preempts review
       process.stderr.write('  ⏸ pipeline busy — review yields for 120s\n');
       await new Promise((r) => setTimeout(r, 120000));
@@ -336,19 +397,30 @@ async function reviewFile(file, dir, mode) {
     let findings = null,
       err = null;
     try {
-      findings = parseFindings(await askQwen(buildPrompt(fn, file, mode, docContext(fn, file))));
+      findings = parseFindings(await deps.ask(buildPrompt(fn, file, mode, deps.ctx(fn, file))));
     } catch (e) {
       err = String(e).slice(0, 120);
     }
     appendFileSync(
       journal,
-      JSON.stringify({ key, mode, fn: fn.name, startLine: fn.startLine, lines: fn.lines, truncated: fn.truncated, at: 'run', findings: findings || [], parseFailed: findings === null && !err, err }) +
-        '\n'
+      JSON.stringify({
+        key,
+        mode,
+        model: deps.model,
+        fn: fn.name,
+        startLine: fn.startLine,
+        lines: fn.lines,
+        truncated: fn.truncated,
+        at: 'run',
+        findings: findings || [],
+        parseFailed: findings === null && !err,
+        err
+      }) + '\n'
     );
     for (const fi of findings || []) {
       try {
-        addFinding({
-          model: MODEL,
+        deps.add({
+          model: deps.model,
           lens: LENSES[mode] ? mode : `dsp-${mode}`,
           file,
           line: fi.line,
@@ -371,24 +443,34 @@ async function reviewFile(file, dir, mode) {
       }
     }
     asked++;
+    if (findings === null) unanswered++;
     found += (findings || []).length;
     process.stderr.write(`  [${asked}] ${fn.name} → ${findings === null ? (err ? 'ERR' : 'unparseable') : findings.length + ' finding(s)'}\n`);
   }
-  return { file, fns: fns.length, asked, skipped, found };
+  return { file, fns: fns.length, asked, skipped, found, unanswered, unreadable, small: small.length, truncated: fns.filter((f) => f.truncated).length, ...coverage(src, fns) };
 }
 
+/* A --tag sits between the mode and `.jsonl`, so a reader that wants `.review.jsonl` drops every tagged
+   journal. Measured 2026-12-17: 40 of 50 live journals carry a tag, and the report read none of them. */
+const JOURNAL_RE = /\.(review|adversary|lens-[\w-]+)(-[\w.:-]+)?\.jsonl$/;
 function report(dir) {
   const rows = [];
-  for (const f of readdirSync(dir).filter((x) => x.endsWith('.review.jsonl') || x.endsWith('.adversary.jsonl') || /\.lens-[\w-]+\.jsonl$/.test(x))) {
+  const open = new Map(); // journal + key → does any line of it hold an answer
+  let unreadable = 0;
+  const files = readdirSync(dir).filter((x) => JOURNAL_RE.test(x));
+  for (const f of files) {
     for (const l of readFileSync(join(dir, f), 'utf8').split('\n')) {
       if (!l) continue;
       let o;
       try {
         o = JSON.parse(l);
       } catch {
+        unreadable++;
         continue;
       }
-      for (const fi of o.findings || []) rows.push({ file: f.replace(/\.(review|adversary|lens-[\w-]+)\.jsonl$/, '').replace(/__/g, '/'), mode: o.mode || 'review', fn: o.fn, ...fi });
+      const id = f + '\0' + o.key;
+      open.set(id, open.get(id) || isAnswer(o));
+      for (const fi of o.findings || []) rows.push({ file: f.replace(JOURNAL_RE, '').replace(/__/g, '/'), mode: o.mode || 'review', fn: o.fn, ...fi });
     }
   }
   const order = { high: 0, medium: 1, low: 2 };
@@ -401,12 +483,15 @@ function report(dir) {
     md += `\n## Proposed fixes (model-written DRAFT CODE — coordinator triage required, never apply blind)\n`;
     for (const r of withFix) md += `\n### ${r.file}:${r.line} · ${r.fn} · ${r.kind} (${r.confidence})\n${r.claim}\n\n\`\`\`js\n${r.fix}\n\`\`\`\n`;
   }
+  const unanswered = [...open.values()].filter((v) => !v).length;
+  md += `\nRead ${files.length} journal(s) with ${open.size} function(s). ${unanswered} function(s) have no answer from the model, so this report says nothing about them.${unreadable ? ` ${unreadable} journal line(s) could not be parsed.` : ''}\n`;
   md += `\n${rows.length} proposal(s), ${withFix.length} with draft fixes · generated ${new Date().toISOString()}\n`;
   writeFileSync(join(dir, 'REVIEW-REPORT.md'), md);
-  return rows.length;
+  return { rows: rows.length, journals: files.length, functions: open.size, unanswered, unreadable };
 }
+const reportLine = (r) => `${r.rows} proposal(s) over ${r.functions} function(s) in ${r.journals} journal(s), ${r.unanswered} unanswered${r.unreadable ? `, ${r.unreadable} unreadable line(s)` : ''}`;
 
-function selftest() {
+async function selftest() {
   let ok = 0,
     fail = 0;
   const ck = (name, cond) => {
@@ -465,6 +550,81 @@ function selftest() {
     buildPrompt(fns[0], 'a.js', 'review', '\nREPO CONTEXT (injected marker)\n').includes('REPO CONTEXT (injected marker)')
   );
   ck('lens prompt is narrow', buildPrompt(fns[0], 'a.js', 'resource-leak').includes('ONE question only') && !buildPrompt(fns[0], 'a.js', 'resource-leak').includes('ADVERSARIAL'));
+  /* ── The journal loop, over a scratch tree and a scripted model (Shrike 782). ── */
+  const T = mkdtempSync(join(tmpdir(), 'dsp-review-'));
+  try {
+    const body = (n) => `function ${n}(a){\n let s=0;\n s+=a;\n return s;\n}\n`;
+    writeFileSync(join(T, 'two.js'), body('one') + body('two') + 'function tiny(){return 1;}\n');
+    writeFileSync(join(T, 'arrows.js'), 'export const f = (a) => {\n let s=0;\n s+=a;\n return s;\n};\n');
+    const J = join(T, 'journal');
+    mkdirSync(J);
+    const prompts = [];
+    const added = [];
+    const deps = (ask, model = DEFAULT_MODEL) => ({ root: T, model, ctx: () => '', busy: () => false, add: (f) => added.push(f), ask: async (q) => (prompts.push(q), ask(q)) });
+    const hit = '[{"line":2,"kind":"logic","claim":"x","scenario":"y","confidence":"low"}]';
+    const quiet = process.stderr.write;
+    const run = async (file, d) => {
+      prompts.length = 0;
+      process.stderr.write = () => true;
+      try {
+        return await reviewFile(file, J, 'review', d);
+      } finally {
+        process.stderr.write = quiet;
+      }
+    };
+    const down = deps(() => {
+      throw new Error('ollama HTTP 500');
+    });
+    const r1 = await run('two.js', down);
+    ck('a failed request is unanswered, not reviewed', r1.asked === 2 && r1.unanswered === 2 && r1.found === 0);
+    ck('…and the run exits 2', runExit({ missing: [], results: [r1] }) === 2);
+    ck('…and the file line says 0 reviewed', /: 0 reviewed \(\+0 cached\), 2 unanswered/.test(fileLine(r1)));
+    const rep1 = report(J);
+    ck('the report counts the open questions', rep1.functions === 2 && rep1.unanswered === 2 && /2 function\(s\) have no answer/.test(readFileSync(join(J, 'REVIEW-REPORT.md'), 'utf8')));
+    const r2 = await run(
+      'two.js',
+      deps((q) => (q.includes('FUNCTION: one') ? hit : 'I think this is fine'))
+    );
+    ck('the next run asks a failed function again', prompts.length === 2 && r2.skipped === 0);
+    ck('a reply with no array is unanswered too', r2.unanswered === 1 && r2.found === 1 && added.length === 1 && added[0].model === DEFAULT_MODEL);
+    const r3 = await run(
+      'two.js',
+      deps(() => '[]')
+    );
+    ck('an answered function is cached, the open one is asked', prompts.length === 1 && prompts[0].includes('FUNCTION: two') && r3.skipped === 1 && r3.unanswered === 0);
+    ck('CONTROL · a complete run exits 0', runExit({ missing: [], results: [r3] }) === 0);
+    const r4 = await run(
+      'two.js',
+      deps(() => '[]')
+    );
+    ck('an answer of no finding is an answer', prompts.length === 0 && r4.skipped === 2);
+    const rep2 = report(J);
+    ck('a later answer closes the question in the report', rep2.unanswered === 0 && rep2.functions === 2 && rep2.rows === 1);
+    const r5 = await run(
+      'two.js',
+      deps(() => '[]', 'other:7b')
+    );
+    ck("another model does not reuse this model's answers", prompts.length === 2 && r5.skipped === 0);
+    const r6 = await run(
+      'arrows.js',
+      deps(() => '[]')
+    );
+    ck('a file with no chunk is NOT REVIEWED, and exits 2', /NOT REVIEWED/.test(fileLine(r6)) && r6.code === 5 && r6.covered === 0 && runExit({ missing: [], results: [r6] }) === 2);
+    ck('the small function and the lines outside a chunk are counted', r4.small === 1 && r4.code === 11 && r4.covered === 10);
+    ck('an absent target exits 2', runExit({ missing: ['gone.js'], results: [r3] }) === 2 && runExit({ missing: [], results: [] }) === 2);
+    const line = (o) => JSON.stringify({ key: 'k', findings: [], ...o }) + '\n';
+    const has = (txt, m, tagged) => answeredKeys(txt, m, tagged).done.has('k');
+    ck('a line with no model is the default model’s, or its tag’s', has(line({})) && !has(line({}), 'other:7b') && has(line({}), 'other:7b', true));
+    ck('a journal line that does not parse is counted', answeredKeys(line({}) + '{"key":\n').unreadable === 1);
+    writeFileSync(join(J, 'two.js.adversary-alt.jsonl'), line({ mode: 'adversary', fn: 'one', findings: JSON.parse(hit) }) + 'torn\n');
+    const rep3 = report(J);
+    ck('the report reads a tagged journal under its source name', rep3.rows === 2 && rep3.unreadable === 1 && /\| two\.js:2 \| one \|/.test(readFileSync(join(J, 'REVIEW-REPORT.md'), 'utf8')));
+    const long = 'function big(a){\n' + ' a++;\n'.repeat(200) + '}\n';
+    const cov = coverage(long, chunkFunctions(long));
+    ck('a truncated function covers its head only', cov.code === 202 && cov.covered === 160);
+  } finally {
+    rmSync(T, { recursive: true, force: true });
+  }
   /* `selftest-all` parses `all (\d+) selftests passed` (tools/selftest-all.mjs:194). Without a line
      in that shape this tool reported "green (exit 0), but no parseable summary — cannot report an
      assertion count": a pass with no evidence of how much it checked, which is the shape that lets a
@@ -480,7 +640,7 @@ async function main() {
   if (argv.includes('--selftest')) return selftest();
   const dir = stateDir();
   if (argv.includes('--report')) {
-    console.log(report(dir) + ' proposals in REVIEW-REPORT.md');
+    console.log(reportLine(report(dir)) + ' → REVIEW-REPORT.md');
     return;
   }
   const files = [];
@@ -492,17 +652,25 @@ async function main() {
     console.error(`unknown lens ${lensId} — have: ${Object.keys(LENSES).join(' ')}`);
     process.exit(2);
   }
+  if (mi >= 0 && !['review', 'adversary'].includes(argv[mi + 1])) {
+    console.error(`unknown mode ${argv[mi + 1]} — have: review adversary (a lens is --lens <id>)`);
+    process.exit(2);
+  }
   const mode = lensId || (mi >= 0 && argv[mi + 1] === 'adversary' ? 'adversary' : 'review');
   if (argv.includes('--diff')) {
     // diff-scoped: files changed on origin/main in the last 24 h, filtered by the lens scope
     // (or by "is a repo js/py file" for review/adversary). Program §3 job 2.
     const changed = execFileSync('git', ['log', '--since=24 hours ago', '--name-only', '--pretty=format:', 'origin/main'], { cwd: ROOT, encoding: 'utf8' }).split('\n').filter(Boolean);
     const scope = LENSES[mode] ? LENSES[mode].scope : /\.(js|mjs|py)$/;
-    const uniq = [...new Set(changed)].filter((f) => scope.test(f) && existsSync(join(ROOT, f)));
+    const inScope = [...new Set(changed)].filter((f) => scope.test(f));
+    const uniq = inScope.filter((f) => existsSync(join(ROOT, f)));
+    // A deletion on main is the usual cause, so this is a count and not a refusal.
+    if (uniq.length < inScope.length)
+      console.log(`--diff: ${inScope.length - uniq.length} of ${inScope.length} changed file(s) are absent from this tree: ${inScope.filter((f) => !uniq.includes(f)).join(' ')}`);
     files.length = 0;
     files.push(...uniq);
     if (!files.length) {
-      console.log(`--diff: no changed files in scope for ${mode} in the last 24 h — nothing to do`);
+      console.log(`--diff: no changed file to read in scope for ${mode} in the last 24 h — nothing to do`);
       return;
     }
   } else if (lensId && !files.length) {
@@ -515,15 +683,23 @@ async function main() {
     process.exit(3);
   }
   console.log(`DSP ${argv.indexOf('--mode') >= 0 && argv[argv.indexOf('--mode') + 1] === 'adversary' ? 'ADVERSARY AUDIT' : 'REVIEW'} — ${targets.length} file(s), model ${MODEL}, journal in ${dir}`);
+  const missing = [];
+  const results = [];
   for (const f of targets) {
     if (!existsSync(join(ROOT, f))) {
       console.error('  missing: ' + f);
+      missing.push(f);
       continue;
     }
     const r = await reviewFile(f, dir, mode);
-    console.log(`  ${f}: ${r.asked} reviewed (+${r.skipped} cached) → ${r.found} proposal(s)`);
+    results.push(r);
+    console.log(fileLine(r));
   }
-  console.log(report(dir) + ' total proposal(s) → REVIEW-REPORT.md');
+  if (missing.length) console.error(`⏱ ${missing.length} of ${targets.length} target(s) are absent from the tree: ${missing.join(' ')}`);
+  const unanswered = results.reduce((s, r) => s + r.unanswered, 0);
+  if (unanswered) console.error(`⏱ ${unanswered} function(s) got no answer; the next run asks them again`);
+  console.log('all journals: ' + reportLine(report(dir)) + ' → REVIEW-REPORT.md');
+  process.exitCode = runExit({ missing, results });
 }
 /* The basename fallback that used to sit beside this is GONE: it answered "any program with my name",
    which makes an import act whenever the importer shares the basename. It existed for the symlink case,
