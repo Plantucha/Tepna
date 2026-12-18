@@ -1441,16 +1441,16 @@
       },
       "hrCrossCheck": {
         "oxyMeanHr": 58.1,
-        "ecgMeanHr": 58.5,
-        "deltaBpm": -0.4,
+        "ecgMeanHr": 58.3,
+        "deltaBpm": -0.2,
         "oxyFloor": 51,
         "ecgFloor": null
       },
       "realHRV": {
-        "rmssd": 38.8,
-        "sdnn": 52.8,
-        "pnn50": 26.8,
-        "meanHr": 58.5
+        "rmssd": 38.9,
+        "sdnn": 50.1,
+        "pnn50": 28.6,
+        "meanHr": 58.3
       },
       "ecgApnea": {
         "cvhrIndex": 2.1,

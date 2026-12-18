@@ -179,6 +179,7 @@ export const STEPS = [
   'verify:module-carriers',
   'verify:trio-cache',
   'verify:edge-settle',
+  'verify:ecg-night-pair',
   'verify:pr-compliance',
   'verify:verdict-adoption',
   'verify:write-root-adoption',
