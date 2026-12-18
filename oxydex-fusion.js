@@ -410,7 +410,9 @@ function oxyComputeFusion(n, ecg) {
   // ── metric 2: hypoxic dose per confirmed CVHR event (%·min / event) ──
   var hbTotal = n.hb && n.hb.total != null ? n.hb.total : null;
   var cvhrEv = ap && ap.cvhrEvents != null ? ap.cvhrEvents : null;
-  var doseDenom = confirmed > 0 ? confirmed : cvhrEv || 0;
+  // MSX-30 (Tern #17067) — an export with no `cvhrEvents` has no denominator: null, never a measured 0.
+  // The dose guard below reads `doseDenom > 0`, which is false for null as it is for 0.
+  var doseDenom = confirmed > 0 ? confirmed : cvhrEv;
   var doseBasis = confirmed > 0 ? 'confirmed desat' : cvhrEv ? 'ECG CVHR' : null;
   // DEEP-AUDIT-II §11.3 — the burden numerator is WHOLE-NIGHT while the event denominator
   // is ECG-window-only; dividing them inflates dose/event by 1/coverage (~3.7× on a
