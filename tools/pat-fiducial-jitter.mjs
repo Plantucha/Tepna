@@ -209,7 +209,9 @@ const runsOf = (streamPath, stream) => readRunsSidecar(streamPath, stream, { tal
 
 function selftest() {
   const fails = [];
+  let legs = 0;
   const ok = (c, m) => {
+    legs++;
     if (!c) fails.push(m);
   };
   ok(band(25) === 'MATERIAL', 'band 25 -> MATERIAL');
@@ -281,7 +283,6 @@ function selftest() {
     "verdict: the criterion is the tool's own gate (>= 1 stratum) and says FAIL/UNKNOWN are unreachable"
   );
   ok(material.result.strata[0].quantumMs === 10 && material.result.strata[0].pairs[0].samples === 2.5, "verdict: every SD carries its stratum's quantum (row 2026-09-05, fixed #2749)");
-  const legs = 15 + 6; // the fixed legs above plus the six verdict legs — COUNTED, not written down
   console.log(fails.length ? `SELFTEST FAIL (${fails.length})\n  ${fails.join('\n  ')}` : `SELFTEST PASS (${legs - fails.length}/${legs})`);
   return fails.length === 0;
 }
@@ -408,13 +409,23 @@ async function main() {
      was scaled by one wrong quantum, and the dominance verdict moved with which file happened to be
      read last. A fiducial SD is a number of SAMPLES wearing ms: it is comparable only within one fs,
      so the report is STRATIFIED by fs, each stratum carrying its own quantum beside its SD. */
-  const perFile = byFile.map(({ beats, fs }) => ({ fs, pw: pairwiseJitter(beats, fs) })).filter((x) => Object.keys(x.pw).length);
+  const perFile = byFile.map(({ beats, fs }) => ({ fs, beats: beats.length, pw: pairwiseJitter(beats, fs) })).filter((x) => Object.keys(x.pw).length);
+  /* THE HEADLINE COUNTS THE FILES AND BEATS BEHIND THE FIGURES. `all` also holds the beats of each
+     file that qualified for nothing, and `byFile` holds files with no reportable pair. */
+  const beatsUsed = perFile.reduce((s, x) => s + x.beats, 0);
+  if (!perFile.length) {
+    console.error(`no file holds 10 beats with one reportable family pair (${all.length} beats read) — refusing to report`);
+    console.log(JSON.stringify(pfjVerdict({ filesGiven: files.length, filesQualified: 0, beats: all.length, strata: [], tch: null })));
+    process.exit(2);
+  }
   /* stratum key = NOMINAL rate (nearest Hz): measured effFs differs by hundredths file to file and
      each of those is one quantum, not a different one */
   const strata = strataOf(perFile);
   const validity = validityLine(VALIDITY);
   if (validity) console.log(validity);
-  console.log(`beats ${all.length} across ${byFile.length} files · ${strata.length} sample-rate stratum/strata: ${strata.map((f) => f + ' Hz').join(', ')}`);
+  console.log(
+    `beats ${beatsUsed} across ${perFile.length} of ${files.length} files (${all.length - beatsUsed} beats sit in files that did not qualify) · ${strata.length} sample-rate stratum/strata: ${strata.map((f) => f + ' Hz').join(', ')}`
+  );
   if (strata.length > 1) console.log('⚠️  mixed sample rates — SDs are reported PER STRATUM and must not be compared across them (one sample differs between strata).');
   let pw = {};
   let tchFs = null;
@@ -434,7 +445,14 @@ async function main() {
       const means = inStratum.map((x) => x[k]?.meanMs).filter(Number.isFinite);
       if (!sds.length) continue;
       const betweenSd = means.length > 1 ? Math.sqrt(variance(means)) : Number.NaN;
-      pwS[k] = { sdMs: q(sds, 0.5), iqrMs: q(inStratum.map((x) => x[k]?.iqrMs).filter(Number.isFinite), 0.5), n: inStratum.length, betweenSd };
+      /* The files that REPORTED this pair, which can be fewer than the stratum holds. */
+      pwS[k] = {
+        sdMs: q(sds, 0.5),
+        iqrMs: q(inStratum.map((x) => x[k]?.iqrMs).filter(Number.isFinite), 0.5),
+        n: sds.length,
+        beats: inStratum.reduce((s, x) => s + (x[k] ? x[k].n : 0), 0),
+        betweenSd
+      };
     }
     console.log(
       `\nfs ≈ ${fsKey} Hz (median measured ${fsNum.toFixed(2)}) · one sample = ${(1000 / fsNum).toFixed(2)} ms · CLOCK-FREE beat-to-beat SD (ms), WITHIN file, median across ${inStratum.length} files:`
@@ -445,11 +463,20 @@ async function main() {
       fsMeasured: fsNum,
       quantumMs: 1000 / fsNum,
       files: inStratum.length,
-      pairs: rows.map(([k, v]) => ({ pair: k, sdMs: v.sdMs, samples: v.sdMs / (1000 / fsNum), iqrMs: v.iqrMs, betweenSdMs: Number.isFinite(v.betweenSd) ? v.betweenSd : null, band: band(v.sdMs) }))
+      pairs: rows.map(([k, v]) => ({
+        pair: k,
+        files: v.n,
+        beats: v.beats,
+        sdMs: v.sdMs,
+        samples: v.sdMs / (1000 / fsNum),
+        iqrMs: v.iqrMs,
+        betweenSdMs: Number.isFinite(v.betweenSd) ? v.betweenSd : null,
+        band: band(v.sdMs)
+      }))
     });
     for (const [k, v] of rows)
       console.log(
-        `   ${k.padEnd(22)} within-SD ${v.sdMs.toFixed(2).padStart(7)} (${(v.sdMs / (1000 / fsNum)).toFixed(2)} samples)  IQR ${v.iqrMs.toFixed(2).padStart(7)}  between-file SD ${Number.isFinite(v.betweenSd) ? v.betweenSd.toFixed(2).padStart(7) : '      -'}   ${band(v.sdMs)} @ ~${fsKey} Hz`
+        `   ${k.padEnd(22)} within-SD ${v.sdMs.toFixed(2).padStart(7)} (${(v.sdMs / (1000 / fsNum)).toFixed(2)} samples)  IQR ${v.iqrMs.toFixed(2).padStart(7)}  between-file SD ${Number.isFinite(v.betweenSd) ? v.betweenSd.toFixed(2).padStart(7) : '      -'}   ${band(v.sdMs)} @ ~${fsKey} Hz   ${v.n} file(s), ${v.beats} beats`
       );
     /* the TCH decomposition below runs on the LARGEST stratum only — a variance split across strata
        would mix two quanta into one number, which is the row's defect one layer up */
@@ -486,8 +513,8 @@ async function main() {
     JSON.stringify(
       pfjVerdict({
         filesGiven: files.length,
-        filesQualified: byFile.length,
-        beats: all.length,
+        filesQualified: perFile.length,
+        beats: beatsUsed,
         strata: strataOut,
         tch: { stratumFsHz: tchFs, files: tchN, triples, refused: triples.filter((x) => !x.ok).length }
       })

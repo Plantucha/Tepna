@@ -31,7 +31,7 @@
 import { readdirSync, readFileSync, existsSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { createRequire } from 'node:module';
-import { anklePair } from './pat-dip-index.mjs';
+import { anklePair, seamsOf } from './pat-dip-index.mjs';
 import { loadDsps, getDsps } from './pat-matchrate-strict.mjs';
 import { isCliEntry, positionalArgs, refuseUnknownArgvOrExit } from './argv-guard.mjs';
 import { notANight, populationVerdict, snapshotNights, coverageIdentity } from './corpus-scope-core.mjs';
@@ -90,6 +90,19 @@ function frac(events, onsets, delta, win) {
     if (onsets.some((o) => o >= lo && o <= hi)) hit++;
   }
   return hit / events.length;
+}
+
+/** The two counts behind a fraction. Several events can land on ONE dip, so the hit events and the
+ *  distinct hit dips are different numbers, and the fraction alone hides it. PURE. */
+function hitCounts(events, onsets, delta, win) {
+  let nHit = 0;
+  const dips = new Set();
+  for (const t of events) {
+    const inWin = onsets.filter((o) => o >= t + delta + win[0] && o <= t + delta + win[1]);
+    if (inWin.length) nHit++;
+    for (const o of inWin) dips.add(o);
+  }
+  return { nHit, nDips: dips.size };
 }
 
 function main() {
@@ -155,7 +168,8 @@ function main() {
     if (!(bestScore >= 0.75 && bestScore >= 3 * Math.max(bg, 0.05))) {
       rows.push({
         night,
-        skip: `CPAP clock unanchorable (best: ${(100 * bestScore).toFixed(0)} % of desats explained at δ ${(bestDelta / 60000).toFixed(1)} min vs background ${(100 * bg).toFixed(0)} %)`
+        nDesats: desats.length,
+        skip: `CPAP clock unanchorable (best: ${(100 * bestScore).toFixed(0)} % of ${desats.length} desats explained at δ ${(bestDelta / 60000).toFixed(1)} min vs background ${(100 * bg).toFixed(0)} %)`
       });
       continue;
     }
@@ -167,7 +181,8 @@ function main() {
     }
     const R = pair.ecg.rec.times,
       F = pair.ppg.rec.times;
-    const real = PATAlign.patDipEvents(R, F, { minDipMs: 10, minBeats: 4 });
+    const seams = seamsOf(pair);
+    const real = PATAlign.patDipEvents(R, F, { minDipMs: 10, minBeats: 4, ...(seams.tMs ? { seamsMs: seams.tMs } : {}) });
     if (!real.ok) {
       rows.push({ night, skip: 'dip detector refused: ' + real.reason });
       continue;
@@ -258,6 +273,7 @@ function main() {
       }
     }
     const katz = frac(coverable, onsets, bestDelta, DIP_WIN);
+    const hit = hitCounts(coverable, onsets, bestDelta, DIP_WIN);
     const katzQuiet = frac(coverable, quietOnsets, bestDelta, DIP_WIN);
     /* NULL = CIRCULAR SHIFTS OF THE DIP ONSETS within the covered span — not of the foot train. A
        foot shift destroys the R↔F alignment itself, so the surrogate night fails the readability
@@ -292,10 +308,15 @@ function main() {
       night,
       deltaMin: +(bestDelta / 60000).toFixed(1),
       anchorPct: +(100 * bestScore).toFixed(0),
+      nDesats: desats.length,
       nCpapEvents: events.length,
       nCoverable: coverable.length,
       nDips: real.nEvents,
       dipIdx: +real.dipIndexPerHr.toFixed(1),
+      nEventsHit: hit.nHit,
+      nDipsHit: hit.nDips,
+      seamsApplied: real.seams ? real.seams.applied : null,
+      seamsUnknown: seams.unknown,
       katzPct: +(100 * katz).toFixed(0),
       chanceKatzPct: chanceK.length ? +(100 * med(chanceK)).toFixed(0) : null,
       nQuiet,
@@ -340,16 +361,18 @@ function main() {
     return;
   }
   console.log('ΔPAT validation — CPAP clock anchored per night on desats; null = ' + K_SHIFT + ' circular shifts of the dip onsets\n');
-  console.log('night        δ(min)  anchor%  events(cov)  dips(quiet)  quietTime%  Katz%/chance  KatzQUIET%/chance');
+  console.log('night        δ(min)  anchor%(desats)  events(cov)  hit events/dips  dips(quiet)  quietTime%  Katz%/chance  KatzQUIET%/chance');
   for (const r of rows) {
     if (r.skip) {
       console.log(`${r.night}  ⊘ ${r.skip}`);
       continue;
     }
     console.log(
-      `${r.night}  ${String(r.deltaMin).padStart(6)}  ${String(r.anchorPct).padStart(6)}  ${String(r.nCpapEvents + '(' + r.nCoverable + ')').padStart(11)}  ${String(r.nDips + '(' + r.nQuiet + ')').padStart(11)}  ${String(r.quietSharePct == null ? '—' : r.quietSharePct).padStart(10)}  ${String(r.katzPct + '/' + (r.chanceKatzPct == null ? '—' : r.chanceKatzPct)).padStart(12)}  ${String(r.katzQuietPct + '/' + (r.chanceKatzQuietPct == null ? '—' : r.chanceKatzQuietPct)).padStart(17)}`
+      `${r.night}  ${String(r.deltaMin).padStart(6)}  ${String(r.anchorPct + '(' + r.nDesats + ')').padStart(15)}  ${String(r.nCpapEvents + '(' + r.nCoverable + ')').padStart(11)}  ${String(r.nEventsHit + '/' + r.nDipsHit).padStart(15)}  ${String(r.nDips + '(' + r.nQuiet + ')').padStart(11)}  ${String(r.quietSharePct == null ? '—' : r.quietSharePct).padStart(10)}  ${String(r.katzPct + '/' + (r.chanceKatzPct == null ? '—' : r.chanceKatzPct)).padStart(12)}  ${String(r.katzQuietPct + '/' + (r.chanceKatzQuietPct == null ? '—' : r.chanceKatzQuietPct)).padStart(17)}`
     );
   }
+  const seamBlind = rows.filter((r) => !r.skip && r.seamsApplied === false).length;
+  console.log(`\nclock seams: ${seamBlind} of ${scored} scored night(s) had no seam list, so their dip index can hold a seam.`);
   /* THE TRIPLE IS ABOUT MOVEMENT, NOT ABOUT COVERAGE, so the status is labelled as such. `checked`
      is the intersection of the two snapshots — nights that were there throughout — and reading it
      as "scored" would publish 97 scored nights for a run that scored none. */
@@ -391,4 +414,4 @@ const IS_CLI = isCliEntry(import.meta.url);
 if (IS_CLI && argv.includes('--verdict-sample')) {
   console.log(JSON.stringify(verdictSample(), null, 2));
 } else if (IS_CLI) main();
-export { main, verdictSample };
+export { main, verdictSample, hitCounts };

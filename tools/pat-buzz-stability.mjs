@@ -81,7 +81,10 @@ export function perEventSeries(sigA, sigB, cmds, { fs: fsr = 100, rMin = 0.3 } =
 
 /** OLS drift + noise decomposition of (t, offS) events. PURE. null when n < 3 — two points cannot
  *  separate a trend from scatter, and reporting one anyway would be a level dressed as a stability. */
-export function driftDecompose(events) {
+export function driftDecompose(unsorted) {
+  /* The caller types the commands in any order. The successive differences and the span read TIME
+     order, so an unsorted list gave a negative span and a wrong von Neumann ratio. */
+  const events = unsorted.slice().sort((a, b) => a.t - b.t);
   const n = events.length;
   if (n < 3) return null;
   const t0 = events[0].t;
@@ -95,10 +98,12 @@ export function driftDecompose(events) {
     sxx += (xs[i] - mx) ** 2;
     sxy += (xs[i] - mx) * (ys[i] - my);
   }
-  const slope = sxx > 0 ? sxy / sxx : 0; // s of offset per s of time
+  /* Every event at one instant gives no time base, so a slope is not measurable and is not 0. */
+  if (!(sxx > 0)) return null;
+  const slope = sxy / sxx; // s of offset per s of time
   const resid = ys.map((y, i) => y - (my + slope * (xs[i] - mx)));
   const residVar = resid.reduce((p, c) => p + c * c, 0) / (n - 2);
-  const slopeSE = sxx > 0 ? Math.sqrt(residVar / sxx) : null;
+  const slopeSE = Math.sqrt(residVar / sxx);
   const rawVar = ys.reduce((p, c) => p + (c - my) ** 2, 0) / (n - 1);
   // von Neumann ratio: successive squared diffs over variance — ≈2 white, ≪2 trending
   let ssd = 0;
@@ -108,7 +113,7 @@ export function driftDecompose(events) {
     n,
     spanS: xs[n - 1],
     slopeMsPerMin: slope * 1000 * 60,
-    slopeSEMsPerMin: slopeSE != null ? slopeSE * 1000 * 60 : null,
+    slopeSEMsPerMin: slopeSE * 1000 * 60,
     rawSdMs: Math.sqrt(rawVar) * 1000,
     residSdMs: Math.sqrt(residVar) * 1000,
     vonNeumann: vn
@@ -121,8 +126,10 @@ export function driftDecompose(events) {
  *  of pretending zero. PURE. */
 export function dipHeadroom(dec, { dipMs = 15, windowS = 60 } = {}) {
   if (!dec) return null;
-  const resolved = dec.slopeSEMsPerMin != null && Math.abs(dec.slopeMsPerMin) > 2 * dec.slopeSEMsPerMin;
-  const chargeMsPerMin = resolved ? Math.abs(dec.slopeMsPerMin) : Math.abs(dec.slopeMsPerMin) + 2 * (dec.slopeSEMsPerMin ?? 0);
+  /* With no SE there is no bound, and `?? 0` read that as the tightest bound of all. */
+  if (!Number.isFinite(dec.slopeSEMsPerMin)) return null;
+  const resolved = Math.abs(dec.slopeMsPerMin) > 2 * dec.slopeSEMsPerMin;
+  const chargeMsPerMin = resolved ? Math.abs(dec.slopeMsPerMin) : Math.abs(dec.slopeMsPerMin) + 2 * dec.slopeSEMsPerMin;
   const drift60 = chargeMsPerMin * (windowS / 60);
   const verdict = drift60 <= 5 ? 'CLEAN' : drift60 <= dipMs ? 'MARGINAL' : 'SWAMPED';
   return { drift60Ms: drift60, driftResolved: resolved, verdict, dipMs, windowS };
@@ -171,6 +178,14 @@ function selftest() {
     ]) === null
   );
   ok('headroom(null) → null', dipHeadroom(null) === null);
+  ok('a decomposition with no SE has no headroom, never CLEAN', dipHeadroom({ ...dw, slopeSEMsPerMin: null }) === null);
+  ok('commands at one instant give no drift', driftDecompose([0.1, 0.12, 0.09].map((offS) => ({ t: 5, offS }))) === null);
+  const shuffled = driftDecompose([ramp[7], ramp[0], ramp[9], ramp[3], ramp[1], ramp[5], ramp[2], ramp[8], ramp[4], ramp[6]]);
+  ok(
+    'the order of the typed commands does not move a figure',
+    shuffled.spanS === dr.spanS && Math.abs(shuffled.vonNeumann - dr.vonNeumann) < 1e-9 && Math.abs(shuffled.slopeMsPerMin - dr.slopeMsPerMin) < 1e-6,
+    `${shuffled.spanS} s, VN ${shuffled.vonNeumann}`
+  );
 
   // per-event series on synthetic streams: B lags A by a KNOWN per-event schedule; times kept
   const cmds = [10, 16, 18, 23, 26];
@@ -235,11 +250,11 @@ if (isCliEntry(import.meta.url)) {
   if (events.length) console.log(`  offsets (ms): ${events.map((e) => (e.offS * 1000).toFixed(0)).join(', ')}`);
   const dec = driftDecompose(events);
   if (!dec) {
-    console.log('  ✗ fewer than 3 usable events — drift and noise cannot be separated. Not a pass.');
+    console.log(`  ✗ ${events.length < 3 ? 'fewer than 3 usable events' : 'every usable event sits at one instant'} — drift and noise cannot be separated. Not a pass.`);
     process.exit(1);
   }
   console.log(`  span ${dec.spanS.toFixed(1)} s · raw SD ${dec.rawSdMs.toFixed(1)} ms`);
-  console.log(`  DRIFT  : ${dec.slopeMsPerMin.toFixed(1)} ± ${dec.slopeSEMsPerMin?.toFixed(1)} ms/min (von Neumann ${dec.vonNeumann?.toFixed(2)} — ≈2 white, ≪2 trend)`);
+  console.log(`  DRIFT  : ${dec.slopeMsPerMin.toFixed(1)} ± ${dec.slopeSEMsPerMin.toFixed(1)} ms/min (von Neumann ${dec.vonNeumann == null ? 'n/a' : dec.vonNeumann.toFixed(2)} — ≈2 white, ≪2 trend)`);
   console.log(`  NOISE  : ${dec.residSdMs.toFixed(1)} ms residual SD about the fit`);
   const h = dipHeadroom(dec);
   console.log(`  DIP HEADROOM (60 s window, 15 ms budget): drift charge ${h.drift60Ms.toFixed(1)} ms${h.driftResolved ? '' : ' (UNRESOLVED slope — charged at |slope|+2SE)'} → ${h.verdict}`);

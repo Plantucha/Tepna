@@ -6,7 +6,8 @@
  * pb-operating-point.mjs — what does OxyDex's periodic-breathing detector actually track?
  * ----------------------------------------------------------------------------
  * OXYDEX-PB-OVERCALL-2026-07-31 §4 asks for the emission threshold's derivation and an operating-point
- * sweep. This runs the sweep against a real corpus, driving the SHIPPED `processNight` — no reimplementation.
+ * sweep. THIS TOOL SWEEPS NOTHING: it runs the SHIPPED `processNight` once per night at its shipped
+ * constants, and it reports how the episode count relates to the oxygen level. No constant moves here.
  *
  * ⚠️ THE DETECTOR THIS TOOL WAS WRITTEN AGAINST NO LONGER EXISTS — re-derived 2026-08-17.
  * Everything below describes the PREDECESSOR, and is kept because this tool's whole output is a
@@ -58,7 +59,10 @@
  * MEASURED (37-night reference corpus, 2026-08-01): flagged on 36/37 nights (97 %), and the episode count
  * correlates r = 0.893 with the fraction of the night below 95 % and r = -0.821 with mean SpO2. It is
  * tracking mild hypoxemia burden, not periodicity — which is why the over-call cannot be tuned away:
- * raising OSC_FLAG_CROSSINGS only makes it a stricter hypoxemia threshold.
+ * raising OSC_FLAG_CROSSINGS only made it a stricter hypoxemia threshold. That constant no longer
+ * gates an episode.
+ *
+ * EXIT 0 when at least one night was scored · 2 when none was, or on a usage error.
  *
  * USAGE
  *   node tools/pb-operating-point.mjs <dir-with-O2Ring-csv>
@@ -223,38 +227,68 @@ if (!existsSync(dir) || !statSync(dir).isDirectory()) {
   console.error('  nothing was read and nothing was written.');
   process.exit(2);
 }
-const files = readdirSync(dir)
-  .filter((f) => /^O2Ring.*\.csv$/i.test(f))
+const CSV = readdirSync(dir)
+  .filter((f) => /\.csv$/i.test(f))
   .sort();
+const files = CSV.filter((f) => /^O2Ring.*\.csv$/i.test(f));
+const otherCsv = CSV.length - files.length;
 if (!files.length) {
-  console.error('no O2Ring *.csv in ' + dir);
+  console.error(`no O2Ring*.csv in ${dir} (${otherCsv} other .csv file(s) do not match the name rule)`);
   process.exit(2);
 }
 const ctx = realm();
 const rows = [];
+/* A night that gives no number is NAMED with its reason. One bad file ended the whole run before, and
+   a night with no readable sample printed a mean of null into the correlations below. */
+const excluded = [];
 
-console.log('night                     mean  %in[94,96]  %<95  PB episodes');
+console.log('night                     mean  %in[94,96]  %<95  blank%  PB episodes');
 for (const f of files) {
-  ctx.__csv = readFileSync(join(dir, f), 'utf8');
-  ctx.__name = f;
-  const o = JSON.parse(
-    vm.runInContext(
-      `(function(){ const B=window.OxyDex._bare;
+  let o;
+  try {
+    ctx.__csv = readFileSync(join(dir, f), 'utf8');
+    ctx.__name = f;
+    o = JSON.parse(
+      vm.runInContext(
+        `(function(){ const B=window.OxyDex._bare;
          const rows=B.parseCSV(__csv,{name:__name});
          const nt=B.processNight(rows,__name);
          /* rows is read AFTER processNight on purpose: it trims warm-up edges in place, so this
             distribution describes the same night the oscEpisodes below were counted on. */
          const v=rows.map(r=>r.spo2).filter(x=>x>=40&&x<=100);
+         if(!v.length) return JSON.stringify({ empty:true, nRows:rows.length });
          const mean=v.reduce((a,b)=>a+b,0)/v.length;
          return JSON.stringify({ mean:+mean.toFixed(1),
            near:+(100*v.filter(x=>x>=94&&x<=96).length/v.length).toFixed(0),
            below:+(100*v.filter(x=>x<95).length/v.length).toFixed(0),
-           eps:(nt.oscEpisodes||[]).length }); })()`,
-      ctx
-    )
-  );
+           nRows:rows.length, blank:+(100*(rows.length-v.length)/rows.length).toFixed(1),
+           eps:nt&&Array.isArray(nt.oscEpisodes)?nt.oscEpisodes.length:null }); })()`,
+        ctx
+      )
+    );
+  } catch (e) {
+    excluded.push(`${f}: ${String((e && e.message) || e).slice(0, 90)}`);
+    continue;
+  }
+  if (o.empty) {
+    excluded.push(`${f}: none of its ${o.nRows} row(s) holds a readable SpO₂`);
+    continue;
+  }
+  if (o.eps == null) {
+    excluded.push(`${f}: the detector published no episode list`);
+    continue;
+  }
   rows.push(o);
-  console.log(`${f.slice(0, 26).padEnd(26)} ${String(o.mean).padStart(5)} ${String(o.near + '%').padStart(9)} ${String(o.below + '%').padStart(6)} ${String(o.eps).padStart(8)}`);
+  console.log(
+    `${f.slice(0, 26).padEnd(26)} ${String(o.mean).padStart(5)} ${String(o.near + '%').padStart(9)} ${String(o.below + '%').padStart(6)} ${String(o.blank + '%').padStart(7)} ${String(o.eps).padStart(8)}`
+  );
+}
+
+console.log(`\npopulation: ${rows.length} of ${files.length} O2Ring file(s) scored · ${excluded.length} excluded · ${otherCsv} other .csv file(s) do not match the name rule`);
+for (const x of excluded) console.log(`  excluded ${x}`);
+if (!rows.length) {
+  console.error('no night was scored, so there is nothing to report.');
+  process.exit(2);
 }
 
 const flagged = rows.filter((r) => r.eps > 0).length;
@@ -269,11 +303,11 @@ const rMean = pearson(
 const near = rows.map((r) => r.near).sort((a, b) => a - b);
 
 console.log(`\nflagged on ${flagged}/${rows.length} nights (${((100 * flagged) / rows.length).toFixed(0)} %)`);
-console.log(`median time within ±1 % of the 95 % crossing level: ${near[Math.floor(near.length / 2)]} %`);
-console.log(`PB episodes vs %time below 95 %:  r = ${rBelow == null ? 'n/a' : rBelow.toFixed(3)}`);
-console.log(`PB episodes vs mean SpO₂:         r = ${rMean == null ? 'n/a' : rMean.toFixed(3)}`);
+console.log(`median time within ±1 % of the 95 % level: ${near[Math.floor(near.length / 2)]} %`);
+console.log(`PB episodes vs %time below 95 %:  r = ${rBelow == null ? 'n/a' : rBelow.toFixed(3)} (n = ${rows.length})`);
+console.log(`PB episodes vs mean SpO₂:         r = ${rMean == null ? 'n/a' : rMean.toFixed(3)} (n = ${rows.length})`);
 console.log(
-  `\nRead these together: a detector that fires on nearly every night, whose episode count tracks\n` +
-    `hypoxemia burden this closely, is measuring how long SpO₂ sat below an ABSOLUTE line — not whether\n` +
-    `breathing was periodic. Raising OSC_FLAG_CROSSINGS only makes it a stricter hypoxemia threshold.`
+  `\nThe shipped episodes come from the periodicity gate (detectSpO2Periodicity): cycle length, the number of\n` +
+    `cycles in a row and their regularity. A strong r here would say that the count still follows how long\n` +
+    `SpO₂ sat low. These are the shipped constants on one corpus. No threshold was swept.`
 );

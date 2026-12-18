@@ -333,7 +333,9 @@ function ecgRpeakTimes(text, runsTextOrOpts, optsThird) {
     tMsAt: rec.tMsAt,
     tMsCorrected: !!rec.tMsCorrected,
     independent: rec.hostAxis ? rec.hostAxis.independent : null,
-    maxStepMs: rec.hostAxis ? rec.hostAxis.maxStepMs : null
+    maxStepMs: rec.hostAxis ? rec.hostAxis.maxStepMs : null,
+    axisAnchors: rec.hostAxis && rec.hostAxis.anchors != null ? rec.hostAxis.anchors : null,
+    axisReason: rec.hostAxis && rec.hostAxis.reason ? rec.hostAxis.reason : null
   };
 }
 /* ── @port-from pat-feasibility-worker.js#ppgFootTimes ─────────────────────────────
@@ -919,7 +921,7 @@ function bestPair(dir) {
       const s = Math.max(e.rec.t0Ms, p.rec.t0Ms);
       const end = Math.min(e.rec.t0Ms + e.rec.durSec * 1000, p.rec.t0Ms + p.rec.durSec * 1000);
       const min = (end - s) / 60000;
-      if (min > (best?.overlapMin ?? 0)) best = { ecg: e.rec, ppg: p.rec, overlapMin: min };
+      if (min > (best?.overlapMin ?? 0)) best = { ecg: e.rec, ppg: p.rec, overlapMin: min, files: { ecg: e.f, ppg: p.f } };
     }
   return best && best.overlapMin >= MIN_OVERLAP_MIN ? best : best ? { ...best, tooShort: true } : null;
 }
