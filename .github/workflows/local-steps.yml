@@ -181,6 +181,9 @@ jobs:
       - name: verify:edge-settle
         if: ${{ !cancelled() }}
         run: npm run -s verify:edge-settle
+      - name: verify:ecg-night-pair
+        if: ${{ !cancelled() }}
+        run: npm run -s verify:ecg-night-pair
       - name: verify:write-root-adoption
         if: ${{ !cancelled() }}
         run: npm run -s verify:write-root-adoption
