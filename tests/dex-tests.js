@@ -172714,6 +172714,34 @@
       );
     });
 
+    /* Finch · study 1 — the scoring tool of the EEG night summary study. The stamped pre-statement holds the
+       SHA-256 of the tool, so the tool does not change. Its --selftest holds the known answers of the scoring:
+       this group runs it, requires exit 0 and requires each named assertion to print as passed. */
+    group('Finch · EEG night summary study — the scoring tool proves its summaries, its rule and its status on known answers', 'tools · verdict · eeg-night-summary-study · eegdex-dsp · known-answer', function (T) {
+      var probe = env.probeToolArgv;
+      if (!probe) {
+        T.skip('the selftest leg', 'Node-lane only (spawns the tool)');
+        return;
+      }
+      var NAMES = [
+        'shipped function: the keys of the tool are its 12 keys',
+        'known night: the 12 values equal the hand count',
+        'labels: a number in the reference refuses the night',
+        'alignment: a difference of 3 epochs refuses the night',
+        'masked arm: an epoch unscored on one side is unscored on both',
+        'statistics: the Wilson interval of 8 of 10 is 49.0 to 94.3',
+        'rule: a bias above half the margin does not agree',
+        'run: 60 epochs of sleep read as wake at onset give +30 min of latency and FAIL on that summary',
+        'status: one night with a failed check of the page values is UNKNOWN',
+        'report: no field of a pair but the set name reaches the text or the JSON'
+      ];
+      var r = probe('tools/eeg-night-summary-study.mjs', ['--selftest'], { timeoutMs: 120000 });
+      T.eq('tools/eeg-night-summary-study.mjs --selftest exits 0', r.status, 0);
+      for (var i = 0; i < NAMES.length; i++) {
+        T.ok('prints as passed: ' + NAMES[i], r.out.indexOf('✓ ' + NAMES[i]) >= 0);
+      }
+    });
+
     /* Tern batch 71 · GR-1 — a hole in the record is drawn as a hole (A1, A2, A3, A8). The AGP breaks its
        paths at an absent column and states each column's n; the scope draws a bridged cell thin, dashed
        and faint; the minimap shades each GAP_LONG run; the overlay lifts its pen at a gap and counts the
