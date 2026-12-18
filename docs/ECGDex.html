@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="155f6578f3fb" data-compute-hash="b3fe8cacfe97">
+<html lang="en" data-manifest-hash="d62682b7f9a6" data-compute-hash="88bd5f171bfc">
 <head>
 <!--
   ECGDex.src.html — Tepna
@@ -10,7 +10,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-1aHATEFR734fVdnpBOiaMwv05z90HuQA7xMPddtHJUw=' 'sha256-1nyibnEr/5RpuJUBiDOr5BCNFdLciCDGP1a/rdcQ3Eg=' 'sha256-45IZNhthqEYuwfu8VKrZM827nLilOhkLXpKeCdhUp2c=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-85B/vV+OKiIAzAlhlx+onbn7ysllNg56dYW0sCgVY7c=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-B4+TSPtldCcuKazr3rG84DwnG8eLYrgt476Lzo/CWnQ=' 'sha256-CNpp78qUzcPJ5zFokowDQyInnXu7KgmBjHNzZVXep78=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-KjDyVNBbRqsjHtxu4MT1v82PGBaZ71/wGZycGhv+6a8=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Qf/BSiHZRHySHJp9qQMLyzbiWkFuE0RCBBBhU5n6XYE=' 'sha256-UU+RDFofD8ZjFbA6CgGk7V9YArZw1lrhJIGMJLDRfAU=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-eXotCo/mx8zeJj3Vtf19Fx0PDu7pZNvsRoPlwIOSwrE=' 'sha256-gGk/yBv1IGg7+01r1Oa5uu8Tvqr6rkgUIW4jjjV4M90=' 'sha256-hv5eklUpe/yWDrOiAoMyoFzFCe4jIlUFvrE/2iDasYE=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-oa26DznUF57g470+p6/HC6ljm5mpsygfFc7AH1FAdcQ=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-pw9btR7TEf4XXAk0l0ghLDq13r/njpwI2wzrBPYK6Yw=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-skamLVQDgXyBbuhrrhxOwyP+P2j2av7+RNdu65Z3y2I=' 'sha256-toMpj5mwslAg7YjADr3OIggS+ox2G86L9NUxA9ZJj+U=' 'sha256-vF+vpMQoNRQWcdgXhwbznCHKF3UqXw+Oqe5Ptn3xYb4=' 'sha256-vZnBUZPXNs6PmCrWOd1xb0vG0nhKGvFIGdIrfzAG2iY=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ=' 'sha256-z9OjHF6Ppt7iIsMfxZSWc3WdPQ1vU4HezDbd1ODkkSM='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-1aHATEFR734fVdnpBOiaMwv05z90HuQA7xMPddtHJUw=' 'sha256-1nyibnEr/5RpuJUBiDOr5BCNFdLciCDGP1a/rdcQ3Eg=' 'sha256-45IZNhthqEYuwfu8VKrZM827nLilOhkLXpKeCdhUp2c=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-B4+TSPtldCcuKazr3rG84DwnG8eLYrgt476Lzo/CWnQ=' 'sha256-CNpp78qUzcPJ5zFokowDQyInnXu7KgmBjHNzZVXep78=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-KjDyVNBbRqsjHtxu4MT1v82PGBaZ71/wGZycGhv+6a8=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Qf/BSiHZRHySHJp9qQMLyzbiWkFuE0RCBBBhU5n6XYE=' 'sha256-UU+RDFofD8ZjFbA6CgGk7V9YArZw1lrhJIGMJLDRfAU=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-eXotCo/mx8zeJj3Vtf19Fx0PDu7pZNvsRoPlwIOSwrE=' 'sha256-gGk/yBv1IGg7+01r1Oa5uu8Tvqr6rkgUIW4jjjV4M90=' 'sha256-hv5eklUpe/yWDrOiAoMyoFzFCe4jIlUFvrE/2iDasYE=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-oa26DznUF57g470+p6/HC6ljm5mpsygfFc7AH1FAdcQ=' 'sha256-p15qsZEnQ+ukn4YeNFMMpgZfoFei6LEkijC7b+TUi5g=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-pw9btR7TEf4XXAk0l0ghLDq13r/njpwI2wzrBPYK6Yw=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-skamLVQDgXyBbuhrrhxOwyP+P2j2av7+RNdu65Z3y2I=' 'sha256-toMpj5mwslAg7YjADr3OIggS+ox2G86L9NUxA9ZJj+U=' 'sha256-vF+vpMQoNRQWcdgXhwbznCHKF3UqXw+Oqe5Ptn3xYb4=' 'sha256-vZnBUZPXNs6PmCrWOd1xb0vG0nhKGvFIGdIrfzAG2iY=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ=' 'sha256-z9OjHF6Ppt7iIsMfxZSWc3WdPQ1vU4HezDbd1ODkkSM='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>ECGDex — Raw ECG Analyzer · v3.11.1</title>
@@ -16873,8 +16873,12 @@ __exports.ECG_NET_FORMAT = ECG_NET_FORMAT; __exports.ECG_NET_EPOCH_S = ECG_NET_E
     return n ? +s.toFixed(1) : null;
   }
 
-  function epochEngine(nn, tt, winSec, sqiPerBeat, spansGap, seamSec, refusedOut, blankSec, sqiFloor) {
+  function epochEngine(nn, tt, winSec, sqiPerBeat, spansGap, seamSec, refusedOut, blankSec, sqiFloor, grid) {
     winSec = winSec || 300;
+    /* WHERE THE GRID OPENS (EDGE-SETTLE-FLOOR-2026-10-18 §4.2). LAST and optional: absent, the grid
+       opens at second 0. `endSec` is the common end of a fusion window, and no window runs past it. */
+    const _g0 = grid && Number.isFinite(grid.startSec) ? grid.startSec : 0;
+    const _gEnd = grid && Number.isFinite(grid.endSec) ? grid.endSec : Infinity;
     const N = nn.length,
       tEnd = tt[N - 1];
     const epochs = [];
@@ -16886,7 +16890,8 @@ __exports.ECG_NET_FORMAT = ECG_NET_FORMAT; __exports.ECG_NET_EPOCH_S = ECG_NET_E
        sidecar `_blanks` is empty, every comparison below is false, and the engine is byte-identical. */
     const _blanks = Array.isArray(blankSec) ? blankSec.filter((b) => b && Number.isFinite(b.t0) && Number.isFinite(b.t1) && b.t1 > b.t0) : [];
     let i = 0;
-    for (let w0 = 0; w0 <= tEnd; w0 += winSec) {
+    while (i < N && tt[i] < _g0) i++;
+    for (let w0 = _g0; w0 <= tEnd && w0 + winSec <= _gEnd; w0 += winSec) {
       const w1 = w0 + winSec,
         seg = [],
         segT = [],
@@ -16936,7 +16941,7 @@ __exports.ECG_NET_FORMAT = ECG_NET_FORMAT; __exports.ECG_NET_EPOCH_S = ECG_NET_E
            the harder statement about the same window. */
         if (refusedOut) {
           const reason = seamHere ? 'clock-seam' : blankHere ? 'blanking-run' : nAll === 0 ? 'no-beats' : seg.length < 20 ? 'too-few-beats' : 'low-sqi';
-          const row = { tMin: +(w0 / 60).toFixed(1), n: nAll, reason };
+          const row = { tMin: +(w0 / 60).toFixed(4), n: nAll, reason };
           // present only on the row it convicted, so every other refusal keeps its bytes
           if (reason === 'low-sqi') Object.assign(row, { sqi: epSqi });
           refusedOut.push(row);
@@ -16947,7 +16952,8 @@ __exports.ECG_NET_FORMAT = ECG_NET_FORMAT; __exports.ECG_NET_EPOCH_S = ECG_NET_E
         const m = mean(seg);
         const ls = lombScargle(seg, segT, 160);
         epochs.push({
-          tMin: +(w0 / 60).toFixed(1),
+          tMin: +(w0 / 60).toFixed(4),
+          startSec: w0,
           // RESPIRATORY-RATE VARIABILITY (REM-STAGING-REDESIGN §3) — `resp` below is one frequency for
           // the whole epoch and by construction says nothing about whether the breathing that produced
           // it was metronomic or ragged. See _respCv. Not yet consumed by the stager: the weighted-score
@@ -18533,14 +18539,26 @@ __exports.ECG_NET_FORMAT = ECG_NET_FORMAT; __exports.ECG_NET_EPOCH_S = ECG_NET_E
     });
   }
 
-  function analyzeSettled(rec, onProgress) {
+  /* THE 5-MIN GRID OPENS WHERE THE COMPUTE OPENS (§4.2). A node on its own opens it at its start floor.
+     A fusion run hands over one window for every leg (`{ startMs, endMs }`, floating ms), and the grid
+     then opens at that common start, whatever this recorder's own start was. */
+  function _settleGrid(rec, p, win) {
+    if (win && Number.isFinite(win.startMs) && rec.t0Ms != null)
+      return { startSec: (win.startMs - rec.t0Ms) / 1000, endSec: Number.isFinite(win.endMs) ? (win.endMs - rec.t0Ms) / 1000 : null, source: 'common-window' };
+    return { startSec: p && p.applied ? p.startSec : 0, endSec: null, source: 'own-start' };
+  }
+
+  function analyzeSettled(rec, onProgress, win) {
     const p = settlePlan(rec);
+    const epochGrid = _settleGrid(rec, p, win);
     if (!p || !p.applied) {
-      const whole = analyze(rec, onProgress);
+      const whole = analyze(Object.assign({}, rec, { epochGrid }), onProgress);
       whole.settle = p;
+      whole.epochGrid = epochGrid;
       return whole;
     }
-    const r = analyze(_settleSlice(rec, p), onProgress);
+    const r = analyze(Object.assign(_settleSlice(rec, p), { epochGrid }), onProgress);
+    r.epochGrid = epochGrid;
     /* Back onto the record's own sample index: the scope draws the raw trace, and the trace the floor
        left out stays visible beside the beats that were scored. */
     const up = (list) => list.map((v) => v + p.a);
@@ -18576,8 +18594,17 @@ __exports.ECG_NET_FORMAT = ECG_NET_FORMAT; __exports.ECG_NET_EPOCH_S = ECG_NET_E
     return {
       computeStartMs: at(p.startSec),
       computeEndMs: at(p.endSec),
-      edgeSettle: { applied: p.applied, reason: p.reason, sensor: p.sensor, startFloorSec: p.startFloorSec, endFloorSec: p.endFloorSec }
+      edgeSettle: { applied: p.applied, reason: p.reason, sensor: p.sensor, startFloorSec: p.startFloorSec, endFloorSec: p.endFloorSec },
+      epochGridStartMs: r.epochGrid ? at(r.epochGrid.startSec) : null,
+      epochGridSource: r.epochGrid ? r.epochGrid.source : null
     };
+  }
+
+  /* The floating ms at which an epoch opens. EXACT: `tMin` is rounded for display, and a fusion that
+     rebuilds the instant from it can put one leg on the other side of a rounding boundary. */
+  /** @param {any} r @param {any} e @returns {number|null} */
+  function ecgEpochMs(r, e) {
+    return r.t0Ms != null && Number.isFinite(e.startSec) ? Math.round(r.t0Ms + e.startSec * 1000) : null;
   }
 
   function analyze(rec, onProgress) {
@@ -19015,7 +19042,7 @@ __exports.ECG_NET_FORMAT = ECG_NET_FORMAT; __exports.ECG_NET_EPOCH_S = ECG_NET_E
 
     prog(72, '5-min epoch engine…');
     const epochsRefused = [];
-    const epochs = epochEngine(nn, tt, 300, nnSqi, nnSpansGap, _seamSec, epochsRefused, _blankSec, EC_SQI_FLOOR);
+    const epochs = epochEngine(nn, tt, 300, nnSqi, nnSpansGap, _seamSec, epochsRefused, _blankSec, EC_SQI_FLOOR, rec.epochGrid);
     if (zeroSpan) for (const e of epochs.splice(0)) epochsRefused.push({ tMin: e.tMin, n: e.n, reason: 'zero-span' });
     /* THE SIDECAR EFFECT ON THE EPOCH POPULATION — §6 asks every fact a sidecar changes to show its
        value before and after the sidecar applies. MEASURED FIRST, over one synthetic 20-minute 130 Hz
@@ -19037,7 +19064,7 @@ __exports.ECG_NET_FORMAT = ECG_NET_FORMAT; __exports.ECG_NET_EPOCH_S = ECG_NET_E
     let sidecarEpochEffect;
     if (_blankSec.length > 0 || _recSeamPlaced > 0) {
       const _refusedBefore = [];
-      const _epochsBefore = epochEngine(nn, tt, 300, nnSqi, nnSpansGap, _seamSecNode, _refusedBefore, [], EC_SQI_FLOOR);
+      const _epochsBefore = epochEngine(nn, tt, 300, nnSqi, nnSpansGap, _seamSecNode, _refusedBefore, [], EC_SQI_FLOOR, rec.epochGrid);
       /* THE WINDOWS THE SIDECARS TOOK, named by the window's own minute rather than by a difference of
          counts: a count cannot say WHICH window moved, and two refusals of different reasons can
          cancel inside one. */
@@ -22094,6 +22121,7 @@ __exports.ECG_NET_FORMAT = ECG_NET_FORMAT; __exports.ECG_NET_EPOCH_S = ECG_NET_E
         epochs: r.epochs.map((e) => {
           const o = {
             tMin: e.tMin,
+            tMs: ecgEpochMs(r, e),
             beats: e.n,
             /* The seconds those beats cover — see the node export's own projection (Tern batch
                121 A3). The two lists move together by the SHARED-SHAPE mandate. */
@@ -22908,8 +22936,9 @@ __exports.ECG_NET_FORMAT = ECG_NET_FORMAT; __exports.ECG_NET_EPOCH_S = ECG_NET_E
        exist only in this scope; `ECG_AXIS_MAX_STEP_MS` below is the pre-stated step bound this node
        already derived for its fs gate, reused rather than re-tuned. `spanMs` is handed over because
        the spine's own success object reports the span it measured the rate over. */
-    /* ONE GRID. `_SQ_EPOCH_SEC` is the same 300 s the epoch engine above walks and the HRV and staging
-       code already use, so the strip cannot drift onto a grid of its own (§6's last box). A test pins
+    /* ONE WINDOW LENGTH. `_SQ_EPOCH_SEC` is the same 300 s the epoch engine above walks and the HRV and
+       staging code already use. The strip describes the whole recording, so it opens at the first
+       sample; the epochs open at the settle floor or at a fusion window (EDGE-SETTLE-FLOOR §4.2). A test pins
        the two together over the committed fixtures. */
     var ecgDrift = _ecgDriftProfile(ecgAxisAnchors, ecgHostAx, t0Ms, ECG_AXIS_MAX_STEP_MS, _SQ_EPOCH_SEC);
     var ecgAxisApplied = false;
@@ -25004,7 +25033,7 @@ __exports.ECG_NET_FORMAT = ECG_NET_FORMAT; __exports.ECG_NET_EPOCH_S = ECG_NET_E
       night: night,
       nightReason: night ? null : refReason,
       windows: windows,
-      gridBasis: 'windows of ' + epochSec + ' s from the first sample, the same grid the HRV and staging epochs use',
+      gridBasis: 'windows of ' + epochSec + ' s from the first sample; the HRV and staging epochs have the same length and open at `recording.epochGridStartMs`',
       coverage: { firstAnchorRelMs: n ? pts[0].d : null, lastAnchorRelMs: n ? pts[n - 1].d : null, anchors: n },
       /* §∅ — AN EMPTY LIST IS A MEASURED ZERO ONLY WHERE THE WALK RAN. Under two anchors there is no
          adjacent gap to examine, so the list is `null` with its reason and `stepsExamined` says how
@@ -26169,6 +26198,7 @@ __exports.ECG_NET_FORMAT = ECG_NET_FORMAT; __exports.ECG_NET_EPOCH_S = ECG_NET_E
              from a committed export instead of only from a raw-corpus re-analysis. */
           return {
             tMin: e.tMin,
+            tMs: ecgEpochMs(r, e),
             hr: nz(e.hr),
             rmssd: nz(e.rmssd),
             sdnn: nz(e.sdnn),
@@ -26412,7 +26442,7 @@ __exports.ECG_NET_FORMAT = ECG_NET_FORMAT; __exports.ECG_NET_EPOCH_S = ECG_NET_E
     }
     if (_sourceTag(opts.source)) rec.source = opts.source;
     if (opts.offsetMin != null && rec.offsetMin == null) rec.offsetMin = opts.offsetMin;
-    var r = analyzeSettled(rec, null);
+    var r = analyzeSettled(rec, null, opts.epochWindow);
     if (r.offsetMin == null && rec.offsetMin != null) r.offsetMin = rec.offsetMin; // carry zone (analyze doesn't propagate it)
     return r;
   }
