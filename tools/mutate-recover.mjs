@@ -13,12 +13,13 @@
    (its own note at :1405 — importing it starts a multi-hour run), so nothing may import it. */
 import { readdirSync, readFileSync, writeFileSync, rmSync, rmdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { execFileSync } from 'node:child_process';
+import { boundedChild } from './child-bound.mjs';
 
 /* RECOVER FIRST, ALWAYS. A previous run killed mid-mutation leaves `<file>.mutate-backup` beside a
    mutated source. Restore it before doing anything, so the damage window closes on the next
    invocation instead of waiting to be noticed in a diff — or worse, committed. */
-export function recoverStale(ROOT) {
+const PRUNE_MS = 30000;
+export function recoverStale(ROOT, { child = boundedChild } = {}) {
   let out = [];
   const failed = [];
   const scan = (dir) => {
@@ -65,7 +66,11 @@ export function recoverStale(ROOT) {
       out.push(e.name + ' (orphaned worker tree)');
     }
     /* Cheap, touches no working tree, and clears registrations left by pre-2026-08-13 runs. */
-    execFileSync('git', ['worktree', 'prune'], { cwd: ROOT, stdio: 'ignore' });
+    /* With a bound: the recovery runs before any caller has a budget, so a git that waits on a lock
+       would hold the crawl with nothing to stop it (Shrike 797). The stale registrations it leaves are
+       harmless, so a breach is a warning and never a failed recovery. */
+    const pruned = child('git', ['worktree', 'prune'], { ms: PRUNE_MS, cwd: ROOT, label: 'git worktree prune' });
+    if (!pruned.ok) console.error('  ⚠ old worktree registrations not pruned: ' + pruned.reason);
   } catch {}
   try {
     scan(join(ROOT, 'tools'));
