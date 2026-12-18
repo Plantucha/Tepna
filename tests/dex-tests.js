@@ -124484,6 +124484,23 @@
         T.eq('OXF-1 · F3 · a stamp-less desat placed on the 1 Hz index is counted', idx.desIdxTimed, 1);
         T.eq('OXF-1 · F3 · …and the export carries the count beside the confirmed %', block(idx).confirmedApnea.indexTimed, 1);
         T.eq('OXF-1 · F3 CONTROL · a stamped night counts 0 index-timed desats', block(part).confirmedApnea.indexTimed, 0);
+        /* MSX-30 (Tern #17067) · no confirmed desat, so the denominator falls to the ECG CVHR count. An export
+           without that count publishes null; a count of 0 stays a measured 0. */
+        var withAp = function (ap) {
+          var e = ecg(NIGHT, []);
+          e.apnea = ap;
+          return G.oxyComputeFusion(nightAt([{ tMs: t0 + 1800000, depth: 6 }]), e);
+        };
+        var noCv = withAp({}),
+          zeroCv = withAp({ cvhrEvents: 0 }),
+          fourCv = withAp({ cvhrEvents: 4 });
+        T.eq('MSX-30 · no confirmed desat in all three nights', [noCv.confirmed, zeroCv.confirmed, fourCv.confirmed], [0, 0, 0]);
+        T.eq('MSX-30 · an export with no cvhrEvents has a null denominator', noCv.doseDenom, null);
+        T.eq('MSX-30 · …and the block publishes null, not a measured 0', block(noCv).doseDenominator, null);
+        T.eq('MSX-30 · …and no dose per event', noCv.dosePerEv, null);
+        T.eq('MSX-30 · CONTROL · cvhrEvents 0 publishes a measured 0', block(zeroCv).doseDenominator, 0);
+        T.eq('MSX-30 · CONTROL · …and the guard still gives no dose per event', zeroCv.dosePerEv, null);
+        T.eq('MSX-30 · CONTROL · cvhrEvents 4 is the denominator', block(fourCv).doseDenominator, 4);
       }
     });
 
