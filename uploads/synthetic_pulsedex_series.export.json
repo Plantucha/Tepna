@@ -63,7 +63,7 @@
             "p": null
           },
           "label": "insufficient",
-          "dirDisagree": false
+          "dirDisagree": null
         },
         "change": null,
         "baseline": {
@@ -119,7 +119,7 @@
             "p": null
           },
           "label": "insufficient",
-          "dirDisagree": false
+          "dirDisagree": null
         },
         "change": null,
         "baseline": {
@@ -175,7 +175,7 @@
             "p": null
           },
           "label": "insufficient",
-          "dirDisagree": false
+          "dirDisagree": null
         },
         "change": null,
         "baseline": {
@@ -225,7 +225,7 @@
             "p": null
           },
           "label": "insufficient",
-          "dirDisagree": false
+          "dirDisagree": null
         },
         "change": null,
         "baseline": {
@@ -281,7 +281,7 @@
             "p": null
           },
           "label": "insufficient",
-          "dirDisagree": false
+          "dirDisagree": null
         },
         "change": null,
         "baseline": {
@@ -331,7 +331,7 @@
             "p": null
           },
           "label": "insufficient",
-          "dirDisagree": false
+          "dirDisagree": null
         },
         "change": null,
         "baseline": {
@@ -381,7 +381,7 @@
             "p": null
           },
           "label": "insufficient",
-          "dirDisagree": false
+          "dirDisagree": null
         },
         "change": null,
         "baseline": {
@@ -437,7 +437,7 @@
             "p": null
           },
           "label": "insufficient",
-          "dirDisagree": false
+          "dirDisagree": null
         },
         "change": null,
         "baseline": {
@@ -493,7 +493,7 @@
             "p": null
           },
           "label": "insufficient",
-          "dirDisagree": false
+          "dirDisagree": null
         },
         "change": null,
         "baseline": {

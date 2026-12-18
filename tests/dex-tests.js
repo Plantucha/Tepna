@@ -131231,6 +131231,15 @@
         var agr = OX.crossNightBlock(agreePts).metrics.meanSpo2.trend;
         T.eq('§9.3 · a clean monotone decline is still "declining"', agr.label, 'declining');
         T.eq('§9.3 · …with no disagreement flagged (the flag is not always-on)', agr.dirDisagree, false);
+        /* ∅ (Shrike F266, envelope copy) · no comparison ran, so the envelope publishes null, never "agree".
+           Two nights give the engine no Mann-Kendall τ, and the engine writes trendDirDisagree null. */
+        var twoB = OX.crossNightBlock(agreePts.slice(0, 2));
+        var two = twoB && twoB.metrics && twoB.metrics.meanSpo2 && twoB.metrics.meanSpo2.trend;
+        T.ok('§9.3 ∅ · a two-night block forms', !!two, JSON.stringify(twoB && twoB.metrics && Object.keys(twoB.metrics)));
+        if (two) {
+          T.eq('§9.3 ∅ · …with no Mann-Kendall τ', two.mannKendall.tau, null);
+          T.eq('§9.3 ∅ · …and its direction comparison is absent, not a measured agreement', two.dirDisagree, null);
+        }
 
         /* …AND THE OTHER FOUR CLONES, WHICH THIS GROUP DID NOT REACH.
            §9 is explicitly about "the five `*-cross.js` clones", and the tau-direction fix landed in
