@@ -3025,13 +3025,19 @@ function renderProjectionCards(n) {
     html += '<div class="proj-main"><div class="proj-value proj-val-' + vc + '">' + v.vo2est + '</div><div class="proj-unit">ml/kg/min</div></div>';
     html += _vo2RangeHtml(v);
     html += '<div class="proj-waterfall">';
+    /* MSX-29 (Tern #17050) — the base and the two adjustments are terms of the vo2est formula, so
+       each row carries the vo2est grade. That grade is heuristic, the lowest rung, so no input of a
+       term (rmssd experimental, dfaAlpha1 emerging) can grade the term lower. */
     var hrRestSrc = UP.hrRestOverride && UP.hrRestOverride > 30 ? 'manual entry' : 'nocturnal p5';
     html += '<div class="proj-factor"><span>' + _oxyBadgeById('hrRest') + 'HR Rest (' + hrRestSrc + ')</span><span class="pf-val">' + v.hrRest + ' bpm</span></div>';
     html += '<div class="proj-factor"><span>' + _oxyBadgeById('hrMaxKpi') + 'HR Max (' + (v.hrMaxSource || 'Tanaka') + ')</span><span class="pf-val">' + v.hrMax + ' bpm</span></div>';
-    if (v.hrMax && v.hrRest) html += '<div class="proj-factor"><span>Base (15.3 × HRmax/HRrest)</span><span class="pf-val pf-neutral">' + +(15.3 * (v.hrMax / v.hrRest)).toFixed(1) + '</span></div>';
+    if (v.hrMax && v.hrRest)
+      html +=
+        '<div class="proj-factor"><span>' + _oxyBadgeById('vo2est') + 'Base (15.3 × HRmax/HRrest)</span><span class="pf-val pf-neutral">' + +(15.3 * (v.hrMax / v.hrRest)).toFixed(1) + '</span></div>';
     if (v.dfaAdj)
       html +=
         '<div class="proj-factor"><span>' +
+        _oxyBadgeById('vo2est') +
         (v.dfaNote || 'DFA adj') +
         '</span><span class="pf-val ' +
         (v.dfaAdj > 0 ? 'pf-pos' : 'pf-neg') +
@@ -3042,6 +3048,7 @@ function renderProjectionCards(n) {
     if (v.rmssdAdj)
       html +=
         '<div class="proj-factor"><span>' +
+        _oxyBadgeById('vo2est') +
         (v.rmssdNote || 'RMSSD adj') +
         '</span><span class="pf-val ' +
         (v.rmssdAdj > 0 ? 'pf-pos' : 'pf-neg') +

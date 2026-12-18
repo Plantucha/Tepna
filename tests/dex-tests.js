@@ -175345,6 +175345,28 @@
       T.ok('927 · …and it writes the series badge before the count', /^\s*'<div class="cite-note">'\s*\+\s*_oxyBadgeById\('stageNet'\)\s*\+\s*out\.scored/.test(tally[0] || ''), tally[0]);
     });
 
+    group('MSX-29 — each row of the VO₂ waterfall carries a badge', 'cohesion-badges · oxydex-render', function (T) {
+      var rnd = (env.sources || {})['oxydex-render.js'];
+      if (!rnd) {
+        T.ok('MSX-29 · the OxyDex render source reaches this lane', false);
+        return;
+      }
+      var fn = rnd.slice(rnd.indexOf('function renderProjectionCards('), rnd.indexOf('/* BP Projection card REMOVED')),
+        wf = fn.slice(fn.indexOf('proj-waterfall'), fn.indexOf('Estimated VO₂max')),
+        rows = wf.split('html +=').filter(function (st) {
+          return st.indexOf('proj-factor') > 0 && st.indexOf('proj-total') < 0;
+        });
+      /* HR Rest, HR Max, the base and the two adjustments; the total row is outside the count. */
+      T.eq('MSX-29 · the waterfall writes five factor rows before the total', rows.length, 5);
+      rows.forEach(function (st, i) {
+        T.ok('MSX-29 · factor row ' + (i + 1) + ' writes a registry badge first', /^\s*'<div class="proj-factor"><span>'\s*\+\s*_oxyBadgeById\('/.test(st), st.slice(0, 140));
+      });
+      var terms = rows.slice(2).filter(function (st) {
+        return st.indexOf("_oxyBadgeById('vo2est')") > 0;
+      });
+      T.eq('MSX-29 · the base and both adjustments take the vo2est grade from the registry', terms.length, 3);
+    });
+
     group(
       'API sweep B16 — four single-app rows read the parsed rows, an absent hour, an unmeasured clock and the nulled stages',
       'motiondex-dsp · hrvdex-dsp · dex-export · eegdex-dsp · absence',
