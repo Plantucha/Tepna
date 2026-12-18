@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="4bcd677f8a37" data-compute-hash="9fc5e5523250">
+<html lang="en" data-manifest-hash="b043a3b0f5a2" data-compute-hash="3c80da128956">
 <head>
 <!--
   OxyDex.src.html — Tepna
@@ -10,7 +10,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/7+7OJAiCWKfNlndCdkT0/ZsVkjUgC5j8abcIem5GGw=' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-1i9TITHw/P7QFd/To3j1DpTHPgKyyK9bS+BNcL82DvA=' 'sha256-1nyibnEr/5RpuJUBiDOr5BCNFdLciCDGP1a/rdcQ3Eg=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-8cP/r22NGOdJlUJ765BC9KgAuzS8h+BZyb0K05gy9/o=' 'sha256-B4+TSPtldCcuKazr3rG84DwnG8eLYrgt476Lzo/CWnQ=' 'sha256-DB2rUHpYSL6pNpHZrFuoscRLgKmzumxswhKq6xlERwA=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-Jr1cfd8xn3CBtJS7TsYlP1bCebdjd0RamlgI67xWGVM=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Lw3hx8XH4ERubGcyW3RrHWvRoHSXf8qmD1zmFroSFh4=' 'sha256-O5205CFfBRzljLbhWsfNAdJUc45phcl8FzXUdZRBSmE=' 'sha256-TD1+Sgsuv4DYD4FapKAXlkrlvreuY+ZMQF4WrUucNo0=' 'sha256-TqKhBDSOa/Re2esbe/S4NDqDyNmkgiHDOd9pZ7ojb/o=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-eXotCo/mx8zeJj3Vtf19Fx0PDu7pZNvsRoPlwIOSwrE=' 'sha256-jfE1CrGX63nhiZ7VhJcMBPQa94yNNnheANJbSM8eLUA=' 'sha256-myKAorMEjU3reKGiR37Bw1XXL9TORRX2ro+hM/VAZVY=' 'sha256-n3W4+kKbq9DuGUiRP/rrfPhs1XOOsx/42q+lA8enEMs=' 'sha256-oQiLC1wa+GtqAuVGvJtz16wTKv8iI2tIQvEUYhkAy08=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-skamLVQDgXyBbuhrrhxOwyP+P2j2av7+RNdu65Z3y2I=' 'sha256-vF+vpMQoNRQWcdgXhwbznCHKF3UqXw+Oqe5Ptn3xYb4=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ=' 'sha256-z9OjHF6Ppt7iIsMfxZSWc3WdPQ1vU4HezDbd1ODkkSM='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/7+7OJAiCWKfNlndCdkT0/ZsVkjUgC5j8abcIem5GGw=' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-1i9TITHw/P7QFd/To3j1DpTHPgKyyK9bS+BNcL82DvA=' 'sha256-1nyibnEr/5RpuJUBiDOr5BCNFdLciCDGP1a/rdcQ3Eg=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-B4+TSPtldCcuKazr3rG84DwnG8eLYrgt476Lzo/CWnQ=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-Jr1cfd8xn3CBtJS7TsYlP1bCebdjd0RamlgI67xWGVM=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Lw3hx8XH4ERubGcyW3RrHWvRoHSXf8qmD1zmFroSFh4=' 'sha256-O5205CFfBRzljLbhWsfNAdJUc45phcl8FzXUdZRBSmE=' 'sha256-TD1+Sgsuv4DYD4FapKAXlkrlvreuY+ZMQF4WrUucNo0=' 'sha256-TqKhBDSOa/Re2esbe/S4NDqDyNmkgiHDOd9pZ7ojb/o=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-aK3qYz+St+jY4+zkV0KF0PW3AUV4j3f/vrt1FnyPc20=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-eXotCo/mx8zeJj3Vtf19Fx0PDu7pZNvsRoPlwIOSwrE=' 'sha256-edyWUL6Pv4lZE7S5lU42eFU6ZEnVsID6U6+vAvNCJW4=' 'sha256-jfE1CrGX63nhiZ7VhJcMBPQa94yNNnheANJbSM8eLUA=' 'sha256-myKAorMEjU3reKGiR37Bw1XXL9TORRX2ro+hM/VAZVY=' 'sha256-n3W4+kKbq9DuGUiRP/rrfPhs1XOOsx/42q+lA8enEMs=' 'sha256-oQiLC1wa+GtqAuVGvJtz16wTKv8iI2tIQvEUYhkAy08=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-skamLVQDgXyBbuhrrhxOwyP+P2j2av7+RNdu65Z3y2I=' 'sha256-vF+vpMQoNRQWcdgXhwbznCHKF3UqXw+Oqe5Ptn3xYb4=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ=' 'sha256-z9OjHF6Ppt7iIsMfxZSWc3WdPQ1vU4HezDbd1ODkkSM='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>OxyDex — Nocturnal Oximetry Analyzer · v3.11.1</title>
@@ -20063,7 +20063,9 @@ if (window.OxyDex && window.OxyDex.setHooks) window.OxyDex.setHooks({ upVO2categ
     return {
       computeStartMs: p.computeStartMs,
       computeEndMs: p.computeEndMs,
-      edgeSettle: { applied: p.applied, reason: p.reason, sensor: p.sensor, startFloorSec: p.startFloorSec, endFloorSec: p.endFloorSec }
+      edgeSettle: { applied: p.applied, reason: p.reason, sensor: p.sensor, startFloorSec: p.startFloorSec, endFloorSec: p.endFloorSec },
+      epochGridStartMs: night.epochGrid ? night.epochGrid.startMs : null,
+      epochGridSource: night.epochGrid ? night.epochGrid.source : null
     };
   }
 
@@ -20083,10 +20085,10 @@ if (window.OxyDex && window.OxyDex.setHooks) window.OxyDex.setHooks({ upVO2categ
        criterion — so an override of 3 makes the two agree by arithmetic, which `odiCriterion` records. */
     var odiDrop = DexKernel.K.ODI_DROP;
     if (params != null) {
-      var _okKeys = { dropPct: 1, settle: 1 };
+      var _okKeys = { dropPct: 1, settle: 1, epochWindow: 1 };
       for (var _k in params) {
         if (Object.prototype.hasOwnProperty.call(params, _k) && !_okKeys[_k]) {
-          throw new Error('processNight: unknown params key "' + _k + '" — the only keys are dropPct and settle');
+          throw new Error('processNight: unknown params key "' + _k + '" — the only keys are dropPct, settle and epochWindow');
         }
       }
       if (Object.prototype.hasOwnProperty.call(params, 'dropPct') && params.dropPct != null) {
@@ -20618,7 +20620,15 @@ if (window.OxyDex && window.OxyDex.setHooks) window.OxyDex.setHooks({ upVO2categ
     // from the SAME cleaned 1 Hz rows every metric reads, keyed on tMin from t0Ms (matches ECG/PPG's
     // node-relative grid). Feeds the Integrator HR-hat 3rd corner + a 2nd per-epoch motion series for
     // the correlated-TCH ρ (only PpgDex had one). Additive; empty when rows/t0Ms are absent.
-    night_obj.tchEpochs = oxyBuildEpochSeries(rows, t0Ms);
+    /* A node on its own opens the grid at its start floor, and a fusion run hands over one window for
+       every leg (§4.2). */
+    var _win = params != null && params.epochWindow && Number.isFinite(params.epochWindow.startMs) ? params.epochWindow : null;
+    night_obj.epochGrid = {
+      startMs: _win ? _win.startMs : _settle && _settle.applied ? _settle.computeStartMs : t0Ms,
+      endMs: _win && Number.isFinite(_win.endMs) ? _win.endMs : null,
+      source: _win ? 'common-window' : 'own-start'
+    };
+    night_obj.tchEpochs = oxyBuildEpochSeries(rows, t0Ms, night_obj.epochGrid);
     /* THE SCAN SHIPS WHETHER OR NOT IT FOUND ANYTHING (§∅). A reader cannot tell "scanned, clean"
        from "no tripwire here" unless the clean case says so, so the summary is unconditional and
        moves every night's export bytes once — the detail lists are conditional, as `clockResyncs`
@@ -20646,7 +20656,7 @@ if (window.OxyDex && window.OxyDex.setHooks) window.OxyDex.setHooks({ upVO2categ
         var _keptEpochs = [];
         for (var _eI = 0; _eI < night_obj.tchEpochs.length; _eI++) {
           var _ep = night_obj.tchEpochs[_eI];
-          var _epStart = t0Ms + _ep.tMin * 60000;
+          var _epStart = _ep.tMs;
           var _epV = seamWindowVerdict(_seamScan, _epStart, _epStart + 300000);
           if (_epV.continuous === false) {
             _seamRefusals.push({ series: 'tchEpochs', tMin: _ep.tMin, reason: 'clock-seam', seams: _epV.seams.length });
@@ -27038,15 +27048,20 @@ if (window.OxyDex && window.OxyDex.setHooks) window.OxyDex.setHooks({ upVO2categ
   // coverage publishes `hr: null` with its `hrN` count beside it and KEEPS its motion; only a window
   // that held neither channel is dropped. PURE; [] when rows/t0Ms absent. The O2Ring's motion
   // column makes this the SECOND per-epoch motion series in the HR triplet → unblocks correlated-TCH ρ.
-  function oxyBuildEpochSeries(rows, t0Ms) {
+  /** @param {any[]} rows @param {any} t0Ms @param {any} [grid] @returns {any[]} */
+  function oxyBuildEpochSeries(rows, t0Ms, grid) {
     if (!rows || !rows.length || t0Ms == null) return [];
+    /* WHERE THE GRID OPENS (EDGE-SETTLE-FLOOR-2026-10-18 §4.2). LAST and optional: absent, the grid
+       opens at `t0Ms`. `endMs` is the common end of a fusion window, and no window runs past it. */
     var EP = 300000,
+      g0 = grid && Number.isFinite(grid.startMs) ? grid.startMs : t0Ms,
+      gEnd = grid && Number.isFinite(grid.endMs) ? grid.endMs : Infinity,
       bins = {}; // 5 min in ms
     for (var i = 0; i < rows.length; i++) {
       var r = rows[i];
       if (!r || r.tMs == null) continue;
-      var k = Math.floor((r.tMs - t0Ms) / EP);
-      if (k < 0) continue;
+      var k = Math.floor((r.tMs - g0) / EP);
+      if (k < 0 || g0 + (k + 1) * EP > gEnd) continue;
       var b = bins[k];
       if (!b) {
         b = { hr: [], mo: [] };
@@ -27115,7 +27130,14 @@ if (window.OxyDex && window.OxyDex.setHooks) window.OxyDex.setHooks({ upVO2categ
         /* `hrStat` — R5-HR-TRIPLET-FOLLOWUPS. This leg is the ODD ONE on statistic: ECGDex and
            PpgDex both publish 60000/mean(RR), this publishes the median of 1 Hz rates, and the two
            differ by 0.299 bpm on real RR — the size of the bias R5 attributed to the O2Ring itself. */
-        out.push({ tMin: k * 5, hr: hrCovered >= 60 && mh != null ? +mh.toFixed(1) : null, hrN: hrCovered, hrStat: 'mean-rate', motionIndex: mm != null ? +mm.toFixed(3) : null });
+        out.push({
+          tMin: +((g0 + k * EP - t0Ms) / 60000).toFixed(4),
+          tMs: g0 + k * EP,
+          hr: hrCovered >= 60 && mh != null ? +mh.toFixed(1) : null,
+          hrN: hrCovered,
+          hrStat: 'mean-rate',
+          motionIndex: mm != null ? +mm.toFixed(3) : null
+        });
       });
     return out;
   }
@@ -27238,10 +27260,10 @@ if (window.OxyDex && window.OxyDex.setHooks) window.OxyDex.setHooks({ upVO2categ
     }
     return block;
   }
-  function oxyComputeNight(input, fname) {
+  function oxyComputeNight(input, fname, epochWindow) {
     var rows = _oxyRowsFromInput(input);
     if (!rows || rows.length < 1) return null;
-    return processNight(rows, fname || null, { settle: true });
+    return processNight(rows, fname || null, { settle: true, epochWindow: epochWindow || null });
   }
 
   // Public namespace — the headless surface the orchestrator + app both reach.
@@ -27250,7 +27272,7 @@ if (window.OxyDex && window.OxyDex.setHooks) window.OxyDex.setHooks({ upVO2categ
   OxyDex.compute = function (input, opts) {
     opts = opts || {};
     var fname = opts.fname || (input && input.provenance && input.provenance.files && input.provenance.files[0]) || (input && input.fname) || null;
-    var night = oxyComputeNight(input, fname);
+    var night = oxyComputeNight(input, fname, opts.epochWindow);
     if (!night) return null;
     var kfmt = opts.kernel ? { version: opts.kernel.VERSION, hash: opts.kernel.HASH } : null;
     var el = oxyBuildNightElement(night, { provenance: opts.provenance !== undefined ? opts.provenance : null, kernel: kfmt, ecgFusion: null, ansAge: null, code: opts.code || null });
@@ -33092,12 +33114,13 @@ function oxyEcgForNight(n) {
 function _oxyStageAt(ecg, minFromStart) {
   var st = ecg && ecg.timeseries && ecg.timeseries.sleepStages;
   if (!st || !st.length || minFromStart == null || minFromStart < -2.5) return null;
-  var bin = Math.floor(minFromStart / 5) * 5,
-    exact = null,
+  /* The 5-min epoch that HOLDS the minute. The grid opens at the settle floor or at a fusion window,
+     so an epoch start is not a multiple of 5. */
+  var exact = null,
     nearest = null,
     na = Infinity;
   for (var i = 0; i < st.length; i++) {
-    if (st[i].tMin === bin) {
+    if (minFromStart >= st[i].tMin && minFromStart < st[i].tMin + 5) {
       exact = st[i].stage;
       break;
     }

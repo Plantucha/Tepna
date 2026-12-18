@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="66030d7a3cfd" data-compute-hash="4390ca49e707"><head>
+<html lang="en" data-manifest-hash="9095229c56f5" data-compute-hash="287caf33adb4"><head>
 <!--
   Integrator.src.html — Tepna
   Copyright 2026 Michal Planicka
@@ -9,7 +9,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'self' (NOT 'none') — this bundle fetches committed LOCAL sample files; 'self' still blocks every REMOTE origin. object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-4sn4Sqq6q0OCwTNDDeHkwCXHqiOcvaV/8WwxOI4V5Kw=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-99eY1jVSYPLpnQ+wz+f1BnoT8DwtH6EA0JwgxKWmpA0=' 'sha256-B4+TSPtldCcuKazr3rG84DwnG8eLYrgt476Lzo/CWnQ=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-cnTsRQeZrgWjJbBUGktFnskaVMI2DLLpI0uPm6/1d9o=' 'sha256-eXotCo/mx8zeJj3Vtf19Fx0PDu7pZNvsRoPlwIOSwrE=' 'sha256-fGkqo1InzXusfon2RDMp9a98flNCFaw3TSbxCC/xJUA=' 'sha256-kNfsrD7pPGGYnK78rgGMyIPE9KcgfIY1AabNhN2/BTk=' 'sha256-ktSH18HYZa3oS/S2BE7jKxmcGkiYMmBNmHwTR9ntN1w=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-tCmOx5BuiIc/mlre75NnTYPjjzm8hjTOHxs9iunPPCQ=' 'sha256-vF+vpMQoNRQWcdgXhwbznCHKF3UqXw+Oqe5Ptn3xYb4=' 'sha256-z9OjHF6Ppt7iIsMfxZSWc3WdPQ1vU4HezDbd1ODkkSM='; connect-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-4sn4Sqq6q0OCwTNDDeHkwCXHqiOcvaV/8WwxOI4V5Kw=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-99eY1jVSYPLpnQ+wz+f1BnoT8DwtH6EA0JwgxKWmpA0=' 'sha256-B4+TSPtldCcuKazr3rG84DwnG8eLYrgt476Lzo/CWnQ=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Lyf6+X4WYMs3xsLwLNxDVfF069ixgnWiwv5u29RuHPw=' 'sha256-eXotCo/mx8zeJj3Vtf19Fx0PDu7pZNvsRoPlwIOSwrE=' 'sha256-kNfsrD7pPGGYnK78rgGMyIPE9KcgfIY1AabNhN2/BTk=' 'sha256-ktSH18HYZa3oS/S2BE7jKxmcGkiYMmBNmHwTR9ntN1w=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-rjiHvEVvFl9ItHVh61soecZjDTyDPT/rlynkDndgJwQ=' 'sha256-uPpoeuMoDV6SJMqenaLET9DV9UL/77yUkbuokJrKl7M=' 'sha256-vF+vpMQoNRQWcdgXhwbznCHKF3UqXw+Oqe5Ptn3xYb4=' 'sha256-z9OjHF6Ppt7iIsMfxZSWc3WdPQ1vU4HezDbd1ODkkSM='; connect-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>Integrator · Fusion Layer · v3.11.1</title>
@@ -5827,6 +5827,47 @@ body.light .cov-grid td.cg-node{ background:#fff; }
   /* Align three arrays of {tMin (or opts.key), v} onto their COMMON keys, in
      ascending key order → { A:[…], B:[…], C:[…], keys:[…] } of plain numbers.
      Epoch grids from node exports (timeseries.epochs[].hr / .rmssd) feed straight in. */
+  /* ── ONE COMMON WINDOW FOR EVERY LEG (EDGE-SETTLE-FLOOR-2026-10-18 §4.2) ────────────────────────
+     Each leg is `{ startMs, endMs }`, with its own settle floors already taken off. The common start
+     is the LATEST start and the common end is the EARLIEST end. A leg that states no finite start or
+     end gives no window (`null`), and so does a set of legs with no time in common: an invented edge
+     would put one leg on a grid that nothing measured. */
+  function commonWindow(legs) {
+    if (!Array.isArray(legs) || !legs.length) return null;
+    var startMs = -Infinity,
+      endMs = Infinity,
+      grid = legs[0] && legs[0].gridSource === 'common-window' && _finite(legs[0].gridStartMs) ? legs[0].gridStartMs : null;
+    for (var i = 0; i < legs.length; i++) {
+      var l = legs[i];
+      if (!l || !_finite(l.startMs) || !_finite(l.endMs)) return null;
+      startMs = Math.max(startMs, l.startMs);
+      endMs = Math.min(endMs, l.endMs);
+      if (l.gridSource !== 'common-window' || l.gridStartMs !== grid) grid = null;
+    }
+    /* Legs that one fold computed on one grid already state the start. It comes from the session
+       windows, which stand some seconds from the first samples, so it is read and not derived twice. */
+    if (grid != null) startMs = grid;
+    return endMs > startMs ? { startMs: startMs, endMs: endMs } : null;
+  }
+
+  /* The epochs of one leg on the common grid: each keeps its value and takes the index of the nearest
+     5-min window that opens at `win.startMs`. An epoch that opens before the common start, or runs
+     past the common end, is not on the grid. `offsetSec` is how far this leg's own windows stand from
+     the common ones, and it is 0 when the leg was computed on them. It is null with no epoch held. */
+  function onCommonGrid(pts, win, epochMs) {
+    var ep = epochMs || 300000,
+      out = [],
+      off = null;
+    (pts || []).forEach(function (p) {
+      if (!p || !_finite(p.tMs) || p.tMs < win.startMs || p.tMs + ep > win.endMs) return;
+      var k = Math.round((p.tMs - win.startMs) / ep);
+      var d = (p.tMs - win.startMs - k * ep) / 1000;
+      if (off == null || Math.abs(d) > Math.abs(off)) off = d;
+      out.push(Object.assign({}, p, { gridMin: (k * ep) / 60000 }));
+    });
+    return { pts: out, offsetSec: off };
+  }
+
   function alignTriplet(objsA, objsB, objsC, opts) {
     opts = opts || {};
     var key = opts.key || 'tMin',
@@ -5950,6 +5991,8 @@ body.light .cov-grid td.cg-node{ background:#fff; }
   var API = {
     threeCorneredHat: threeCorneredHat,
     alignTriplet: alignTriplet,
+    commonWindow: commonWindow,
+    onCommonGrid: onCommonGrid,
     screenTriplet: screenTriplet,
     pearson: pearson,
     inverseVarianceWeights: inverseVarianceWeights,
@@ -8857,7 +8900,9 @@ function adaptEnvelopeNode(json, node, filename) {
         if (tMin == null || !isFinite(tMin)) return null;
         return {
           tMin: tMin,
-          tMs: t0Ms != null ? t0Ms + tMin * 60000 : null,
+          /* The node's own exact instant where it states one. `tMin` is rounded, and a rebuilt instant
+             can put one leg on the other side of a grid boundary. */
+          tMs: e.tMs != null && isFinite(e.tMs) ? e.tMs : t0Ms != null ? t0Ms + tMin * 60000 : null,
           rmssd: e.rmssd != null && isFinite(e.rmssd) ? e.rmssd : null,
           hr: e.hr != null && isFinite(e.hr) ? e.hr : null,
           /* This map is a WHITELIST — a key the node adds is dropped here unless named. `hrStat` says
@@ -8904,8 +8949,15 @@ function adaptEnvelopeNode(json, node, filename) {
     };
   }
   var _seamCh = _nodeSeamChannel(json);
+  /* The settled span and the grid the node computed on. Null on an export that predates the floor. */
+  var _jr = json.recording || {};
+  var _span =
+    Number.isFinite(_jr.computeStartMs) && Number.isFinite(_jr.computeEndMs)
+      ? { startMs: _jr.computeStartMs, endMs: _jr.computeEndMs, gridStartMs: Number.isFinite(_jr.epochGridStartMs) ? _jr.epochGridStartMs : null, gridSource: _jr.epochGridSource || null }
+      : null;
   var _envRecs = [
     {
+      computeSpan: _span,
       node: node,
       label: node + (t0Ms != null ? ' · ' + fmtDayShort(t0Ms) : ' · date unknown'),
       dateStr: t0Ms != null ? fmtDate(t0Ms) : null,
@@ -11446,8 +11498,37 @@ function _tchEngine() {
 // stamped in adaptEnvelopeNode); fall back to node-relative tMin only when t0Ms is unknown (tMs null).
 // Same-start nights are byte-identical: the same monotonic key-shift applies to every node, so the
 // alignTriplet intersection membership + order (hence every σ²/weight/level) is unchanged.
+// An epoch that `_gridView` put on a common window already states its index there (`gridMin`).
 function _epKey(e) {
+  if (e && e.gridMin != null) return e.gridMin;
   return e && e.tMs != null && isFinite(e.tMs) ? Math.round(e.tMs / 300000) * 5 : e ? e.tMin : null;
+}
+/* ONE GRID FOR THE THREE LEGS (EDGE-SETTLE-FLOOR-2026-10-18 §4.2). `TCH.commonWindow` gives the latest
+   settled start and the earliest settled end of the legs in hand. Each leg comes back as a view whose
+   epochs are the ones inside that window, keyed from its start. The records in hand are not changed.
+
+   An export holds 5-min values and no beats to cut again, so a leg computed on its own start keeps its
+   own windows, up to 150 s from the common ones. That is reduced alignment and not a discontinuity,
+   so the hat keeps the leg and states the offset (`gridOffsetSec`). A fold hands every node the common
+   window, and the offset is then 0. A leg that predates the settle floor states no computed span:
+   there is no window, and the absolute 5-min key below is used as before. */
+function _gridViews(TCH, legs) {
+  var win =
+    typeof TCH.commonWindow === 'function'
+      ? TCH.commonWindow(
+          legs.map(function (s) {
+            return s.computeSpan;
+          })
+        )
+      : null;
+  if (!win) return { win: null, legs: legs, offsetSec: null };
+  var off = [];
+  var views = legs.map(function (s) {
+    var g = TCH.onCommonGrid((s.series && s.series.hrvEpochs) || [], win);
+    off.push(g.offsetSec);
+    return Object.assign({}, s, { series: Object.assign({}, s.series, { hrvEpochs: g.pts }) });
+  });
+  return { win: win, legs: views, offsetSec: off };
 }
 function _rmssdPts(s) {
   return ((s.series && s.series.hrvEpochs) || [])
@@ -11704,8 +11785,9 @@ function _tchHat(like, ptsFn, metric) {
   for (var i = 0; i < ws.length; i++)
     for (var j = i + 1; j < ws.length; j++)
       for (var k = j + 1; k < ws.length; k++) {
-        var al = TCH.alignTriplet(ptsFn(ws[i]), ptsFn(ws[j]), ptsFn(ws[k]), { key: 'tMin', val: 'v' });
-        if (!best || al.keys.length > best.al.keys.length) best = { A: ws[i], B: ws[j], C: ws[k], al: al };
+        var gv = _gridViews(TCH, [ws[i], ws[j], ws[k]]);
+        var al = TCH.alignTriplet(ptsFn(gv.legs[0]), ptsFn(gv.legs[1]), ptsFn(gv.legs[2]), { key: 'tMin', val: 'v' });
+        if (!best || al.keys.length > best.al.keys.length) best = { A: gv.legs[0], B: gv.legs[1], C: gv.legs[2], al: al, grid: gv };
       }
   if (!best || best.al.keys.length < 12) return { ok: false, metric: metric, reason: metric + ' best triple overlap ' + (best ? best.al.keys.length : 0) + ' epochs < 12' };
   // Decorrelation quality gate (TRIO-METHODS-REUSE §Do 3): if one node's series decorrelates
@@ -11855,6 +11937,16 @@ function _tchHat(like, ptsFn, metric) {
     return !timingSourceIsTimed(s.timingSource);
   });
   r.pseudoReason = r.pseudo ? 'a corner declares no per-sample device timing — σ is a ranking, not a calibrated instability' : null;
+  /* Where the three grids open, and how far each leg's own windows stand from them. Both are null
+     when a leg states no computed span. */
+  r.commonWindow = best.grid.win;
+  r.gridOffsetSec = null;
+  if (best.grid.win) {
+    r.gridOffsetSec = {};
+    _cornerIds.forEach(function (id, i) {
+      r.gridOffsetSec[id] = best.grid.offsetSec[i];
+    });
+  }
   r.coMotion = {};
   // Same corner ids as the solve — a map keyed differently from sigma2 cannot be joined to it.
   [best.A, best.B, best.C].forEach(function (s, i) {
@@ -22313,7 +22405,27 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
       : b.rmssd && b.rmssd.weightedMean != null
         ? '<div class="tch-recon">Reconciled RMSSD <b class="mono">' + b.rmssd.weightedMean + ' ms</b> <span class="tch-recon-sub">' + reconciledSub(b.rmssd) + '</span></div>'
         : '';
-    return '<div class="tch-block">' + rows + '</div>' + wm + tchTauSpark(b, which);
+    return '<div class="tch-block">' + rows + '</div>' + wm + tchGridNote(t) + tchTauSpark(b, which);
+  }
+  /* Which sensors were compared on windows that do not open together. The hat pairs each sensor's
+     5-min window with the nearest common one, and a file computed on its own can stand up to 150 s
+     from it. Nothing to say when every sensor stands on the common grid, or states no grid. */
+  function tchGridNote(t) {
+    var off = t && t.gridOffsetSec;
+    if (!off) return '';
+    var far = Object.keys(off).filter(function (k) {
+      return off[k] != null && Math.abs(off[k]) >= 1;
+    });
+    if (!far.length) return '';
+    return (
+      '<div class="tch-recon tch-recon-sub">5-min windows do not open together: ' +
+      far
+        .map(function (k) {
+          return esc(k) + ' ' + (off[k] > 0 ? '+' : '\u2212') + Math.round(Math.abs(off[k])) + '\u2009s';
+        })
+        .join(', ') +
+      '</div>'
+    );
   }
   /* τ-curve sparkline — per-sensor Allan deviation vs averaging time (§3). One
      node-coloured polyline per sensor on a shared y-scale; lower = steadier at that
@@ -22525,7 +22637,7 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
     if (exb) exb.classList.toggle('show', recs.length > 0);
   }
 
-  window.IntegratorRender = { bindNav, showView, renderChips, renderAll, renderWarnings, tickGeom, pickTickAt, tipAnchor, hrvConsensusTone, hrvConsensusBig, reconciledSub };
+  window.IntegratorRender = { bindNav, showView, renderChips, renderAll, renderWarnings, tickGeom, pickTickAt, tipAnchor, hrvConsensusTone, hrvConsensusBig, reconciledSub, tchGridNote };
 })();
 </script>
 <script data-inline-src="integrator-app.js">/* ════════════════════════════════════════════════════════════════════════

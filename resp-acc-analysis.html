@@ -2444,7 +2444,9 @@ function adaptEnvelopeNode(json, node, filename) {
         if (tMin == null || !isFinite(tMin)) return null;
         return {
           tMin: tMin,
-          tMs: t0Ms != null ? t0Ms + tMin * 60000 : null,
+          /* The node's own exact instant where it states one. `tMin` is rounded, and a rebuilt instant
+             can put one leg on the other side of a grid boundary. */
+          tMs: e.tMs != null && isFinite(e.tMs) ? e.tMs : t0Ms != null ? t0Ms + tMin * 60000 : null,
           rmssd: e.rmssd != null && isFinite(e.rmssd) ? e.rmssd : null,
           hr: e.hr != null && isFinite(e.hr) ? e.hr : null,
           /* This map is a WHITELIST — a key the node adds is dropped here unless named. `hrStat` says
@@ -2491,8 +2493,15 @@ function adaptEnvelopeNode(json, node, filename) {
     };
   }
   var _seamCh = _nodeSeamChannel(json);
+  /* The settled span and the grid the node computed on. Null on an export that predates the floor. */
+  var _jr = json.recording || {};
+  var _span =
+    Number.isFinite(_jr.computeStartMs) && Number.isFinite(_jr.computeEndMs)
+      ? { startMs: _jr.computeStartMs, endMs: _jr.computeEndMs, gridStartMs: Number.isFinite(_jr.epochGridStartMs) ? _jr.epochGridStartMs : null, gridSource: _jr.epochGridSource || null }
+      : null;
   var _envRecs = [
     {
+      computeSpan: _span,
       node: node,
       label: node + (t0Ms != null ? ' · ' + fmtDayShort(t0Ms) : ' · date unknown'),
       dateStr: t0Ms != null ? fmtDate(t0Ms) : null,
@@ -5033,8 +5042,37 @@ function _tchEngine() {
 // stamped in adaptEnvelopeNode); fall back to node-relative tMin only when t0Ms is unknown (tMs null).
 // Same-start nights are byte-identical: the same monotonic key-shift applies to every node, so the
 // alignTriplet intersection membership + order (hence every σ²/weight/level) is unchanged.
+// An epoch that `_gridView` put on a common window already states its index there (`gridMin`).
 function _epKey(e) {
+  if (e && e.gridMin != null) return e.gridMin;
   return e && e.tMs != null && isFinite(e.tMs) ? Math.round(e.tMs / 300000) * 5 : e ? e.tMin : null;
+}
+/* ONE GRID FOR THE THREE LEGS (EDGE-SETTLE-FLOOR-2026-10-18 §4.2). `TCH.commonWindow` gives the latest
+   settled start and the earliest settled end of the legs in hand. Each leg comes back as a view whose
+   epochs are the ones inside that window, keyed from its start. The records in hand are not changed.
+
+   An export holds 5-min values and no beats to cut again, so a leg computed on its own start keeps its
+   own windows, up to 150 s from the common ones. That is reduced alignment and not a discontinuity,
+   so the hat keeps the leg and states the offset (`gridOffsetSec`). A fold hands every node the common
+   window, and the offset is then 0. A leg that predates the settle floor states no computed span:
+   there is no window, and the absolute 5-min key below is used as before. */
+function _gridViews(TCH, legs) {
+  var win =
+    typeof TCH.commonWindow === 'function'
+      ? TCH.commonWindow(
+          legs.map(function (s) {
+            return s.computeSpan;
+          })
+        )
+      : null;
+  if (!win) return { win: null, legs: legs, offsetSec: null };
+  var off = [];
+  var views = legs.map(function (s) {
+    var g = TCH.onCommonGrid((s.series && s.series.hrvEpochs) || [], win);
+    off.push(g.offsetSec);
+    return Object.assign({}, s, { series: Object.assign({}, s.series, { hrvEpochs: g.pts }) });
+  });
+  return { win: win, legs: views, offsetSec: off };
 }
 function _rmssdPts(s) {
   return ((s.series && s.series.hrvEpochs) || [])
@@ -5291,8 +5329,9 @@ function _tchHat(like, ptsFn, metric) {
   for (var i = 0; i < ws.length; i++)
     for (var j = i + 1; j < ws.length; j++)
       for (var k = j + 1; k < ws.length; k++) {
-        var al = TCH.alignTriplet(ptsFn(ws[i]), ptsFn(ws[j]), ptsFn(ws[k]), { key: 'tMin', val: 'v' });
-        if (!best || al.keys.length > best.al.keys.length) best = { A: ws[i], B: ws[j], C: ws[k], al: al };
+        var gv = _gridViews(TCH, [ws[i], ws[j], ws[k]]);
+        var al = TCH.alignTriplet(ptsFn(gv.legs[0]), ptsFn(gv.legs[1]), ptsFn(gv.legs[2]), { key: 'tMin', val: 'v' });
+        if (!best || al.keys.length > best.al.keys.length) best = { A: gv.legs[0], B: gv.legs[1], C: gv.legs[2], al: al, grid: gv };
       }
   if (!best || best.al.keys.length < 12) return { ok: false, metric: metric, reason: metric + ' best triple overlap ' + (best ? best.al.keys.length : 0) + ' epochs < 12' };
   // Decorrelation quality gate (TRIO-METHODS-REUSE §Do 3): if one node's series decorrelates
@@ -5442,6 +5481,16 @@ function _tchHat(like, ptsFn, metric) {
     return !timingSourceIsTimed(s.timingSource);
   });
   r.pseudoReason = r.pseudo ? 'a corner declares no per-sample device timing — σ is a ranking, not a calibrated instability' : null;
+  /* Where the three grids open, and how far each leg's own windows stand from them. Both are null
+     when a leg states no computed span. */
+  r.commonWindow = best.grid.win;
+  r.gridOffsetSec = null;
+  if (best.grid.win) {
+    r.gridOffsetSec = {};
+    _cornerIds.forEach(function (id, i) {
+      r.gridOffsetSec[id] = best.grid.offsetSec[i];
+    });
+  }
   r.coMotion = {};
   // Same corner ids as the solve — a map keyed differently from sigma2 cannot be joined to it.
   [best.A, best.B, best.C].forEach(function (s, i) {

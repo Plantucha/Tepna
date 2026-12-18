@@ -7204,7 +7204,9 @@ if (window.OxyDex && window.OxyDex.setHooks) window.OxyDex.setHooks({ upVO2categ
     return {
       computeStartMs: p.computeStartMs,
       computeEndMs: p.computeEndMs,
-      edgeSettle: { applied: p.applied, reason: p.reason, sensor: p.sensor, startFloorSec: p.startFloorSec, endFloorSec: p.endFloorSec }
+      edgeSettle: { applied: p.applied, reason: p.reason, sensor: p.sensor, startFloorSec: p.startFloorSec, endFloorSec: p.endFloorSec },
+      epochGridStartMs: night.epochGrid ? night.epochGrid.startMs : null,
+      epochGridSource: night.epochGrid ? night.epochGrid.source : null
     };
   }
 
@@ -7224,10 +7226,10 @@ if (window.OxyDex && window.OxyDex.setHooks) window.OxyDex.setHooks({ upVO2categ
        criterion — so an override of 3 makes the two agree by arithmetic, which `odiCriterion` records. */
     var odiDrop = DexKernel.K.ODI_DROP;
     if (params != null) {
-      var _okKeys = { dropPct: 1, settle: 1 };
+      var _okKeys = { dropPct: 1, settle: 1, epochWindow: 1 };
       for (var _k in params) {
         if (Object.prototype.hasOwnProperty.call(params, _k) && !_okKeys[_k]) {
-          throw new Error('processNight: unknown params key "' + _k + '" — the only keys are dropPct and settle');
+          throw new Error('processNight: unknown params key "' + _k + '" — the only keys are dropPct, settle and epochWindow');
         }
       }
       if (Object.prototype.hasOwnProperty.call(params, 'dropPct') && params.dropPct != null) {
@@ -7759,7 +7761,15 @@ if (window.OxyDex && window.OxyDex.setHooks) window.OxyDex.setHooks({ upVO2categ
     // from the SAME cleaned 1 Hz rows every metric reads, keyed on tMin from t0Ms (matches ECG/PPG's
     // node-relative grid). Feeds the Integrator HR-hat 3rd corner + a 2nd per-epoch motion series for
     // the correlated-TCH ρ (only PpgDex had one). Additive; empty when rows/t0Ms are absent.
-    night_obj.tchEpochs = oxyBuildEpochSeries(rows, t0Ms);
+    /* A node on its own opens the grid at its start floor, and a fusion run hands over one window for
+       every leg (§4.2). */
+    var _win = params != null && params.epochWindow && Number.isFinite(params.epochWindow.startMs) ? params.epochWindow : null;
+    night_obj.epochGrid = {
+      startMs: _win ? _win.startMs : _settle && _settle.applied ? _settle.computeStartMs : t0Ms,
+      endMs: _win && Number.isFinite(_win.endMs) ? _win.endMs : null,
+      source: _win ? 'common-window' : 'own-start'
+    };
+    night_obj.tchEpochs = oxyBuildEpochSeries(rows, t0Ms, night_obj.epochGrid);
     /* THE SCAN SHIPS WHETHER OR NOT IT FOUND ANYTHING (§∅). A reader cannot tell "scanned, clean"
        from "no tripwire here" unless the clean case says so, so the summary is unconditional and
        moves every night's export bytes once — the detail lists are conditional, as `clockResyncs`
@@ -7787,7 +7797,7 @@ if (window.OxyDex && window.OxyDex.setHooks) window.OxyDex.setHooks({ upVO2categ
         var _keptEpochs = [];
         for (var _eI = 0; _eI < night_obj.tchEpochs.length; _eI++) {
           var _ep = night_obj.tchEpochs[_eI];
-          var _epStart = t0Ms + _ep.tMin * 60000;
+          var _epStart = _ep.tMs;
           var _epV = seamWindowVerdict(_seamScan, _epStart, _epStart + 300000);
           if (_epV.continuous === false) {
             _seamRefusals.push({ series: 'tchEpochs', tMin: _ep.tMin, reason: 'clock-seam', seams: _epV.seams.length });
@@ -14179,15 +14189,20 @@ if (window.OxyDex && window.OxyDex.setHooks) window.OxyDex.setHooks({ upVO2categ
   // coverage publishes `hr: null` with its `hrN` count beside it and KEEPS its motion; only a window
   // that held neither channel is dropped. PURE; [] when rows/t0Ms absent. The O2Ring's motion
   // column makes this the SECOND per-epoch motion series in the HR triplet → unblocks correlated-TCH ρ.
-  function oxyBuildEpochSeries(rows, t0Ms) {
+  /** @param {any[]} rows @param {any} t0Ms @param {any} [grid] @returns {any[]} */
+  function oxyBuildEpochSeries(rows, t0Ms, grid) {
     if (!rows || !rows.length || t0Ms == null) return [];
+    /* WHERE THE GRID OPENS (EDGE-SETTLE-FLOOR-2026-10-18 §4.2). LAST and optional: absent, the grid
+       opens at `t0Ms`. `endMs` is the common end of a fusion window, and no window runs past it. */
     var EP = 300000,
+      g0 = grid && Number.isFinite(grid.startMs) ? grid.startMs : t0Ms,
+      gEnd = grid && Number.isFinite(grid.endMs) ? grid.endMs : Infinity,
       bins = {}; // 5 min in ms
     for (var i = 0; i < rows.length; i++) {
       var r = rows[i];
       if (!r || r.tMs == null) continue;
-      var k = Math.floor((r.tMs - t0Ms) / EP);
-      if (k < 0) continue;
+      var k = Math.floor((r.tMs - g0) / EP);
+      if (k < 0 || g0 + (k + 1) * EP > gEnd) continue;
       var b = bins[k];
       if (!b) {
         b = { hr: [], mo: [] };
@@ -14256,7 +14271,14 @@ if (window.OxyDex && window.OxyDex.setHooks) window.OxyDex.setHooks({ upVO2categ
         /* `hrStat` — R5-HR-TRIPLET-FOLLOWUPS. This leg is the ODD ONE on statistic: ECGDex and
            PpgDex both publish 60000/mean(RR), this publishes the median of 1 Hz rates, and the two
            differ by 0.299 bpm on real RR — the size of the bias R5 attributed to the O2Ring itself. */
-        out.push({ tMin: k * 5, hr: hrCovered >= 60 && mh != null ? +mh.toFixed(1) : null, hrN: hrCovered, hrStat: 'mean-rate', motionIndex: mm != null ? +mm.toFixed(3) : null });
+        out.push({
+          tMin: +((g0 + k * EP - t0Ms) / 60000).toFixed(4),
+          tMs: g0 + k * EP,
+          hr: hrCovered >= 60 && mh != null ? +mh.toFixed(1) : null,
+          hrN: hrCovered,
+          hrStat: 'mean-rate',
+          motionIndex: mm != null ? +mm.toFixed(3) : null
+        });
       });
     return out;
   }
@@ -14379,10 +14401,10 @@ if (window.OxyDex && window.OxyDex.setHooks) window.OxyDex.setHooks({ upVO2categ
     }
     return block;
   }
-  function oxyComputeNight(input, fname) {
+  function oxyComputeNight(input, fname, epochWindow) {
     var rows = _oxyRowsFromInput(input);
     if (!rows || rows.length < 1) return null;
-    return processNight(rows, fname || null, { settle: true });
+    return processNight(rows, fname || null, { settle: true, epochWindow: epochWindow || null });
   }
 
   // Public namespace — the headless surface the orchestrator + app both reach.
@@ -14391,7 +14413,7 @@ if (window.OxyDex && window.OxyDex.setHooks) window.OxyDex.setHooks({ upVO2categ
   OxyDex.compute = function (input, opts) {
     opts = opts || {};
     var fname = opts.fname || (input && input.provenance && input.provenance.files && input.provenance.files[0]) || (input && input.fname) || null;
-    var night = oxyComputeNight(input, fname);
+    var night = oxyComputeNight(input, fname, opts.epochWindow);
     if (!night) return null;
     var kfmt = opts.kernel ? { version: opts.kernel.VERSION, hash: opts.kernel.HASH } : null;
     var el = oxyBuildNightElement(night, { provenance: opts.provenance !== undefined ? opts.provenance : null, kernel: kfmt, ecgFusion: null, ansAge: null, code: opts.code || null });
