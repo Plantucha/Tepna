@@ -1,6 +1,8 @@
 #!/usr/bin/env node
 /**
  * tools/af-screen-rhythm-study.mjs — study 3 of briefs/DEX-EVIDENCE-STUDIES-2026-12-17-BRIEF.md
+ * Copyright 2026 Michal Planicka
+ * SPDX-License-Identifier: Apache-2.0
  *
  * DOES THE AF SCREEN OF ECGDex FLAG ATRIAL FIBRILLATION, AND ONLY THAT?
  *
@@ -265,7 +267,7 @@ export function scoreSeries(afScreen, series, spanOf, segs, whole) {
     const k = classes[c];
     /* The shipped rule reads every type that is not 'N' as ectopy. The table of types shows how much
        of each class the classifier typed 'S', 'V' or 'U' (a beat that it could not describe). */
-    for (let j = w.s; j < w.s + W; j++) k.beatTypes[types[j]] = (k.beatTypes[types[j]] || 0) + 1;
+    for (let j = w.s; j < w.s + W; j++) k.beatTypes[types[j]] = (k.beatTypes[types[j]] || 0) + 1; // absence-ok: a tally seeded at zero for a type not yet counted, never a measured value
     if (w.state === 'scored') {
       k.scored++;
       if (w.flagged) k.flagged++;
@@ -504,7 +506,7 @@ export function summarizeArm(rows) {
     const notScored = {};
     for (const c of ['AF', 'nonAF', 'AFL', 'mixed', 'unknown']) {
       const beatTypes = {};
-      for (const r of rs) for (const [t, v] of Object.entries(r.classes[c].beatTypes)) beatTypes[t] = (beatTypes[t] || 0) + v;
+      for (const r of rs) for (const [t, v] of Object.entries(r.classes[c].beatTypes)) beatTypes[t] = (beatTypes[t] || 0) + v; // absence-ok: a tally seeded at zero for a type not yet counted, never a measured value
       notScored[c] = {
         scored: tot(c, 'scored'),
         flagged: tot(c, 'flagged'),
@@ -670,7 +672,7 @@ function loadRecord(dir, id, set) {
     .split(/\s+/);
   const nsig = Number(first[1]);
   const fs = Number(String(first[2]).split('/')[0]);
-  const nsamp = Number(first[3]) || 0;
+  const nsamp = Number(first[3]) || 0; // absence-ok: 0 marks a header with no sample count; the reader below then takes the last beat as the end and publishes no zero
   const f = (ext) => join(dir, id + '.' + ext);
   const beatExt = set === 'afdb' ? (existsSync(f('qrsc')) ? 'qrsc' : 'qrs') : 'atr';
   const beats = readAnn(readFileSync(f(beatExt))).filter((a) => BEAT_CODES.has(a.code));
