@@ -315,6 +315,11 @@ function countFailingIters(b, failures) {
 /* The population counts fuzzed iterations, so the criterion counts them too (Tern batch 35 F9). */
 const ITER_CRITERION = { name: 'fuzzed_iterations_with_a_failing_assertion', threshold: 0, unit: 'iterations', direction: 'eq' };
 /** The per-target verdict, pure (no exit) so `--selftest` can validate every arm. */
+/** The P1 legs that threw, summed over their messages. A non-finite count adds nothing. */
+export function p1ThrewCount(b) {
+  return Object.values((b.stats && b.stats.p1Threw) || {}).reduce((n, c) => n + (Number.isFinite(c) ? c : 0), 0);
+}
+
 function makeTargetVerdict(b, s) {
   const plannedIters = b.seeds * b.iters;
   const complete = b.completed_seeds.length >= b.seeds;
@@ -324,8 +329,16 @@ function makeTargetVerdict(b, s) {
     status = 'NOT_RUN';
     reason = 'no iteration ran';
   } else if (b.failure_count === 0) {
-    status = complete ? 'PASS' : 'UNDERPOWERED';
-    reason = complete ? null : `${b.completed_seeds.length} of ${b.seeds} seeds run — clean so far, not the planned population`;
+    /* ∅ A THROWN P1 LEG EXAMINED NOTHING, so a clean count over it is no PASS. The throw rode in the
+       result and the prose, and the status and the exit code read green (Shrike 907 S2). */
+    const threw = p1ThrewCount(b);
+    status = complete && threw === 0 ? 'PASS' : 'UNDERPOWERED';
+    reason =
+      threw > 0
+        ? `${threw} P1 leg(s) threw and examined nothing (${Object.keys(b.stats.p1Threw).join('; ')}) — clean elsewhere, not a measured pass`
+        : complete
+          ? null
+          : `${b.completed_seeds.length} of ${b.seeds} seeds run — clean so far, not the planned population`;
   }
   const v = Verdict.make({
     gate: `null-fuzz-${TARGET}`,
@@ -1241,6 +1254,17 @@ if (has('selftest')) {
     const vCnt = makeTargetVerdict(bCnt, buildSummary(bCnt));
     vLegs.push(['the verdict result carries oneSided', ((vCnt.result || {}).oneSided || {})['gone (clean only)'] === 3, JSON.stringify((vCnt.result || {}).oneSided)]);
     vLegs.push(['…and p1Threw', ((vCnt.result || {}).p1Threw || {})['glucodex — boom'] === 1, JSON.stringify((vCnt.result || {}).p1Threw)]);
+    /* A COMPLETE, CLEAN RUN WITH A THROWN P1 LEG IS NOT A PASS (Shrike 907 S2). */
+    const bThrew = blankBundle();
+    bThrew.stats.iters_run = 2;
+    bThrew.failure_count = 0;
+    bThrew.completed_seeds = Array.from({ length: bThrew.seeds }, (_, i) => i);
+    const vClean = makeTargetVerdict(bThrew, buildSummary(bThrew));
+    vLegs.push(['CONTROL · a complete clean run with no throw is a PASS', vClean.status === 'PASS', vClean.status]);
+    bThrew.stats.p1Threw = { 'glucodex — boom': 2 };
+    const vThrew = makeTargetVerdict(bThrew, buildSummary(bThrew));
+    vLegs.push(['a complete clean run with a thrown P1 leg is UNDERPOWERED, not PASS', vThrew.status === 'UNDERPOWERED', vThrew.status]);
+    vLegs.push(['…and its reason names the throw', /2 P1 leg\(s\) threw/.test(vThrew.reason || ''), String(vThrew.reason)]);
     const rep = renderReport(bCnt, buildSummary(bCnt), vCnt, '');
     vLegs.push(['the prose report names the one-sided key', /One-sided, NOT compared/.test(rep) && rep.includes('gone (clean only) \u00d73'), 'absent from the report']);
     vLegs.push(['…and the thrown P1 leg', /P1 THREW/.test(rep) && rep.includes('glucodex \u2014 boom'), 'absent from the report']);

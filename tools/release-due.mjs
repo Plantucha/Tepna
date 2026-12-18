@@ -48,6 +48,12 @@
  * --foreground` in this process (45–90 min; the unit is oneshot with no start timeout) and the verdict
  * is the CHAIN's exit status, never the spawn's: "launched" is not "ran", and this tool no longer
  * says PASS for a launch alone.
+ *
+ * THE JUDGE READING (WRITE-ROOT-ADOPTION §6). The tool counts the commits since the last tag in the
+ * tree it resolves, and it starts the release chain of that tree. A run launched from another worktree
+ * would cut a release from a checkout that the operator did not stand in. Every mode that reads git now
+ * refuses that run with exit 2. The timer sets its working directory to its own checkout, so it passes.
+ * `--verdict-sample` and `--selftest` read no repository, so they keep their reach.
  */
 import { spawn, spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, openSync } from 'node:fs';
@@ -56,8 +62,9 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
 import { isCliEntry } from './argv-guard.mjs';
+import { judgeRootOrDie } from './write-root.mjs';
 
-const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
+let ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const require = createRequire(import.meta.url);
 
 export const RELEASE_MAX_DAYS = 7;
@@ -209,6 +216,8 @@ function main(argv) {
   const REPORT = argv.includes('--report');
   const ATTACHED = argv.includes('--foreground');
   const JSON_OUT = argv.includes('--json');
+  /* The verdict judges the checkout of the run, so a run from another checkout refuses here. */
+  ROOT = judgeRootOrDie(import.meta.url);
   const snap = snapshot();
   const d = decide(snap);
   let launched = null;

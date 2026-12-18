@@ -88,6 +88,11 @@
  * --post DEDUPES on the finding set, kept in `<git common dir>/tepna-mutation/unit-health.json`. A
  * job that stays failed posts once; a job that recovers posts its recovery once. Silence on the board
  * means "nothing changed", and the verdict says what is true now.
+ *
+ * WRITE-ROOT READING (brief WRITE-ROOT-ADOPTION-2026-11-03 §3, `pending` row 2026-12-17). The one
+ * write is the last finding set. `resolveStatePath` puts it in the state folder that all checkouts
+ * share, so a run from any checkout reads and writes one file. The row stays pending, as the brief
+ * asks.
  */
 import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';

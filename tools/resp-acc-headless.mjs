@@ -56,6 +56,10 @@
  * PNGs named exactly as the page's own download buttons name them, so a run reproduces the published
  * figures rather than a look-alike. Read straight off the live canvas via `toDataURL`; nothing is
  * re-plotted here, so there is no second drawing implementation to drift from the one on screen.
+ *
+ * THE WRITE READING (§3 of `WRITE-ROOT-ADOPTION-2026-11-03-BRIEF.md`). The two dated records land in
+ * `analysis/published-numbers`, which git tracks. Both records resolve that directory through
+ * `writeRootOrDie`, before the long compute. The figures go only to the path that `--figures` gives.
  * ═══════════════════════════════════════════════════════════════════════════════════════════ */
 import fs from 'node:fs';
 import os from 'node:os';
@@ -69,7 +73,7 @@ import { refuseUnknownArgvOrExit, isCliEntry } from './argv-guard.mjs';
 import { PRODUCER_COMMIT_NOTE } from './fold-generation.mjs';
 import { populationVerdict, snapshotEntries } from './corpus-scope-core.mjs';
 import { refuseForeignPage, serveRepo } from './repo-origin.mjs';
-import { judgeRootOrDie } from './write-root.mjs';
+import { judgeRootOrDie, writeRootOrDie } from './write-root.mjs';
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -320,6 +324,8 @@ let wrote = 0;
 let blank = 0;
 const fArg = process.argv.indexOf('--figures');
 const FIGDIR = fArg > 0 ? process.argv[fArg + 1] : null;
+/* The two records are tracked files, so a run from another checkout refuses before the long compute. */
+const RECORD_ROOT = FIGDIR ? writeRootOrDie(import.meta.url) : null;
 
 if (!DIR || !fs.existsSync(DIR)) {
   console.error('usage: node tools/resp-acc-headless.mjs <staged-dir> [--url http://host:port]   (no --url: serve this checkout on a free port)');
@@ -641,7 +647,7 @@ if (FIGDIR) {
       }
     }
   };
-  const recDir = path.join(REPO, 'analysis', 'published-numbers');
+  const recDir = path.join(RECORD_ROOT, 'analysis', 'published-numbers');
   fs.mkdirSync(recDir, { recursive: true });
   const recPath = path.join(recDir, `acc-resp-cohort-${day}.json`);
   fs.writeFileSync(recPath, `${JSON.stringify(record, null, 2)}\n`);

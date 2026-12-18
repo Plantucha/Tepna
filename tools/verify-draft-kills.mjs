@@ -21,11 +21,18 @@
 // UNPLANTABLE and never SURVIVED — a first-occurrence replace is how a plant silently mutates a
 // different function 2000 lines away, which happened while measuring this very defect. UNPLANTABLE and
 // UNPAIRED are counted separately: they are not failures and they are not passes.
-import { existsSync, readFileSync, readdirSync } from 'node:fs';
-import { join } from 'node:path';
+//
+// A KILL NEEDS TWO VALUES. The unmutated run must reproduce the value that the draft records, and the
+// mutated run must return a value that differs. A mutant that throws or runs out of time gave the
+// assertion nothing to compare, so it is THREW or TIMEOUT. A baseline that does not reproduce is
+// NOT_REPRODUCED: this realm is an imitation of the suite's, and a kill against a different baseline
+// says nothing about the suite.
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { basename, join } from 'node:path';
 import vm from 'node:vm';
 import { isCliEntry, refuseUnknownArgvOrExit } from './argv-guard.mjs';
-import { buildRealm, parseDrafts } from './verify-drafts.mjs';
+import { buildRealm, draftsDir, readDrafts, suiteSerializer, verifyDraft } from './verify-drafts.mjs';
 
 /* The journal packs `line | op | before | after` into one string with a NUL separator. Written as a
    char code so no control character ever appears in this source. */
@@ -117,32 +124,47 @@ export function pairDraft(d, journal) {
   return cands.length === 1 ? cands[0] : null;
 }
 
-const evalIn = (ctx, call, proj) => {
+/** → `{ ok: true, value }`, or `{ ok: false, v: 'THREW' | 'TIMEOUT', why }`. A failure is never a value. */
+export const evalIn = (ctx, call, proj, timeout = 5000) => {
   try {
-    return vm.runInContext('(function(){var out=' + call + ';return JSON.stringify(' + proj + ');})()', ctx, { timeout: 5000 });
+    const value = vm.runInContext('(function(){var out=' + call + ';return JSON.stringify(' + proj + ');})()', ctx, { timeout });
+    return { ok: true, value };
   } catch (e) {
-    return 'THREW:' + String(e && e.message).slice(0, 60);
+    return { ok: false, v: e && e.code === 'ERR_SCRIPT_EXECUTION_TIMEOUT' ? 'TIMEOUT' : 'THREW', why: String(e && e.message).slice(0, 80) };
   }
 };
 
-export function checkFile(root, dir, file, { log = console.log } = {}) {
+/* `realmOf({ readFile })` builds the realm, so a caller that holds the suite's loader can pass it. */
+const BUCKETS = ['KILLED', 'SURVIVED', 'THREW', 'TIMEOUT', 'NOT_REPRODUCED', 'UNPLANTABLE', 'UNPAIRED', 'UNPARSED'];
+export const tally = (rows) => Object.fromEntries(BUCKETS.map((b) => [b, rows.filter((r) => r.v === b).length]));
+const tallyText = (t) => BUCKETS.map((b) => b + ' ' + t[b]).join(' · ');
+
+export function checkFile(root, dir, file, { log = console.log, realmOf = (o) => buildRealm(root, o), ser = suiteSerializer(), timeout = 5000 } = {}) {
   const mod = file.replace(/\.drafts\.js$/, '');
-  const drafts = parseDrafts(readFileSync(join(dir, file), 'utf8'));
+  const { drafts, unparsed } = readDrafts(readFileSync(join(dir, file), 'utf8'));
   const journal = readJournal(dir, mod);
-  const base = buildRealm(root);
-  const res = { killed: 0, survived: 0, unplantable: 0, unpaired: 0, rows: [] };
+  const base = realmOf({});
+  const rows = unparsed.map((u) => ({ v: 'UNPARSED', call: u.mutant, why: u.reason }));
   for (const d of drafts) {
     const j = pairDraft(d, journal);
     if (!j) {
-      res.unpaired++;
-      res.rows.push({ v: 'UNPAIRED', call: d.call });
+      rows.push({ v: 'UNPAIRED', call: d.call });
       continue;
     }
-    const want = evalIn(base.ctx, d.call, d.projection);
+    const recorded = verifyDraft(base.ctx, ser, d);
+    if (recorded.bucket !== 'VERIFIED') {
+      rows.push({
+        v: 'NOT_REPRODUCED',
+        call: d.call,
+        why: 'the unmutated call gives ' + String(recorded.got ?? recorded.reason).slice(0, 60) + ', the draft records ' + String(d.expected).slice(0, 40)
+      });
+      continue;
+    }
+    const want = evalIn(base.ctx, d.call, d.projection, timeout);
     let planted = null;
     const rf = (p, enc) => {
       const t = readFileSync(p, enc);
-      if (!String(p).endsWith(mod)) return t;
+      if (basename(String(p)) !== mod) return t;
       const L = t.split('\n');
       const cur = L[j.line - 1] ?? '';
       /* 🔴 THE LINE NUMBER IS FROM PROBE TIME AND THE FILE MAY HAVE MOVED SINCE. Confirm the line
@@ -165,24 +187,26 @@ export function checkFile(root, dir, file, { log = console.log } = {}) {
       L[j.line - 1] = r.line;
       return L.join('\n');
     };
-    const got = evalIn(buildRealm(root, { readFile: rf }).ctx, d.call, d.projection);
+    const got = evalIn(realmOf({ readFile: rf }).ctx, d.call, d.projection, timeout);
     if (planted !== true) {
-      res.unplantable++;
-      res.rows.push({ v: 'UNPLANTABLE', call: d.call, why: planted || 'line absent' });
+      rows.push({ v: 'UNPLANTABLE', call: d.call, why: planted || 'line absent' });
       continue;
     }
-    const kills = got !== want;
-    if (kills) res.killed++;
-    else res.survived++;
-    res.rows.push({ v: kills ? 'KILLED' : 'SURVIVED', call: d.call, proj: d.projection, want, line: j.line, op: j.op });
+    const bad = !want.ok ? { v: 'NOT_REPRODUCED', why: 'the unmutated call: ' + want.why } : !got.ok ? got : null;
+    if (bad) {
+      rows.push({ v: bad.v, call: d.call, why: bad.why });
+      continue;
+    }
+    rows.push({ v: got.value !== want.value ? 'KILLED' : 'SURVIVED', call: d.call, proj: d.projection, want: want.value, line: j.line, op: j.op });
   }
-  for (const r of res.rows) {
+  for (const r of rows) {
     if (r.v === 'SURVIVED') log('  SURVIVED  ' + r.call + ' -> ' + r.proj + '  (line ' + r.line + ', ' + r.op + ')  both give ' + String(r.want).slice(0, 40));
-    else if (r.v === 'UNPLANTABLE') log('  UNPLANTABLE ' + r.call + ' - ' + r.why);
     else if (r.v === 'UNPAIRED') log('  UNPAIRED  ' + r.call + ' - no single journal record matches');
+    else if (r.v !== 'KILLED') log('  ' + r.v + ' ' + r.call + ' - ' + r.why);
   }
-  log(file + ': KILLED ' + res.killed + ' · SURVIVED ' + res.survived + ' · UNPLANTABLE ' + res.unplantable + ' · UNPAIRED ' + res.unpaired);
-  return res;
+  const counts = tally(rows);
+  log(file + ': ' + tallyText(counts));
+  return { counts, rows };
 }
 
 export function selftest() {
@@ -215,6 +239,44 @@ export function selftest() {
     { line: 9, op: 'cmp < → <=', beforePrefix: 'if (n < 2) return A', projection: 'out.x' }
   ];
   ok('an ambiguous journal match returns null (UNPAIRED), never the first', pairDraft({ mutant: 'cmp < → <=  @ if (n < 2) return A', projection: 'out.x' }, dup) === null);
+  /* END TO END, over one planted module. The realm is a stand-in that reads the module through the same
+     `readFile` override, so the plant, the two runs and the bucket are the shipped ones. */
+  const d0 = mkdtempSync(join(tmpdir(), 'verify-draft-kills-'));
+  try {
+    const src = [
+      'var M = {};',
+      'M.lim = function (n) { if (n < 2) return 7; return 8; };',
+      'M.boom = function (n) { if (n < 2) return n; throw new Error("planted"); };',
+      'M.spin = function (n) { while (!n) n = 1; return n; };'
+    ];
+    const rec = (line, op, before, projection) => JSON.stringify({ v: 'KEPT', k: [line, op, before, 'x'].join(SEP), projection });
+    const draft = (op, before, call, want) =>
+      '/* mutant: ' + op + '  @ ' + before + '\n   prose */\n  {\n    const out = ' + call + ';\n    T.eq("l", JSON.stringify(out), ' + JSON.stringify(JSON.stringify(want)) + ');\n  }\n';
+    const OP = 'cmp < → <=';
+    const drive = (line, call, want, op = OP) => {
+      const root = join(d0, 'r' + line + want + call.length);
+      mkdirSync(root);
+      writeFileSync(join(root, 'm.js'), src.join('\n'));
+      writeFileSync(join(root, 'm.js.draft-journal.jsonl'), rec(line, op, src[line - 1], 'out') + '\n');
+      writeFileSync(join(root, 'm.js.drafts.js'), draft(op, src[line - 1], call, want));
+      const realmOf = ({ readFile = readFileSync } = {}) => {
+        const ctx = vm.createContext({});
+        vm.runInContext(readFile(join(root, 'm.js'), 'utf8'), ctx);
+        return { ctx };
+      };
+      const r = checkFile(root, root, 'm.js.drafts.js', { log: () => {}, realmOf, timeout: 300 });
+      return r.rows.map((x) => x.v).join(',');
+    };
+    const is = (n, got, want) => ok(n + ' -> ' + want, got === want, got);
+    is('CONTROL: two values that differ', drive(2, 'M.lim(2)', 8), 'KILLED');
+    is('CONTROL: two equal values', drive(2, 'M.lim(1)', 7), 'SURVIVED');
+    is('a mutant that throws gave no value', drive(3, 'M.boom(1)', 1, 'num → 0'), 'THREW');
+    is('a mutant that never ends gave no value', drive(4, 'M.spin(1)', 1, 'negate: drop !'), 'TIMEOUT');
+    is('a baseline that gives another value than the draft records', drive(2, 'M.lim(5)', 99), 'NOT_REPRODUCED');
+    is('a baseline that throws', drive(2, 'M.none(5)', 8), 'NOT_REPRODUCED');
+  } finally {
+    rmSync(d0, { recursive: true, force: true });
+  }
   console.log(f === 0 ? '\n✓ all ' + p + ' selftests passed' : '\n✗ selftest - ' + p + ' passed, ' + f + ' failed');
   return f === 0 ? 0 : 1;
 }
@@ -230,25 +292,27 @@ const valueOf = (argv, k) => {
 export function main(argv = []) {
   if (argv.includes('--selftest')) return selftest();
   const root = process.cwd();
-  const dir = valueOf(argv, '--dir') || join(root, '.git', 'tepna-mutation');
+  const dir = valueOf(argv, '--dir') || draftsDir(root);
   const only = valueOf(argv, '--file');
+  if (!existsSync(dir)) {
+    console.error('✗ no drafts directory: ' + dir + ' — nothing was checked.');
+    return 2;
+  }
   let files = readdirSync(dir).filter((x) => x.endsWith('.drafts.js'));
   if (only) files = files.filter((x) => x.includes(only));
-  let k = 0;
-  let s = 0;
-  let u = 0;
-  let np = 0;
-  for (const f of files) {
-    const r = checkFile(root, dir, f);
-    k += r.killed;
-    s += r.survived;
-    u += r.unplantable;
-    np += r.unpaired;
+  const rows = files.flatMap((f) => checkFile(root, dir, f).rows);
+  if (!rows.length) {
+    console.error('✗ ' + files.length + ' drafts file(s)' + (only ? ' match ' + JSON.stringify(only) : '') + ' under ' + dir + ', and they hold no draft — nothing was checked.');
+    return 2;
   }
-  console.log('\nTOTAL  KILLED ' + k + ' · SURVIVED ' + s + ' · UNPLANTABLE ' + u + ' · UNPAIRED ' + np);
+  const t = tally(rows);
+  const decided = t.KILLED + t.SURVIVED;
+  console.log('\nTOTAL  ' + tallyText(t) + '  (' + decided + ' of ' + rows.length + ' decided)');
+  console.log('REALM  tool-local, APPROXIMATE: an imitation of the suite realm. NOT_REPRODUCED names a draft whose value it does not give.');
   console.log("SURVIVED = the drafted assertion does NOT kill its mutant; the header's guarantee does not hold for it.");
-  console.log('UNPLANTABLE/UNPAIRED are NOT passes: the check could not run, and says so rather than reporting green.');
-  return argv.includes('--strict') && s > 0 ? 1 : 0;
+  console.log('Every other count is NOT a pass: no two values were compared, and the row says why.');
+  if (!argv.includes('--strict')) return 0;
+  return t.SURVIVED > 0 ? 1 : decided ? 0 : 2;
 }
 
 if (isCliEntry(import.meta.url)) {

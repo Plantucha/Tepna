@@ -30,15 +30,18 @@
  * form an opinion at all — the difference between "we looked and found a real gap" and "we never
  * looked". Those two were previously indistinguishable in the output.
  *
+ * EXIT: 0 reported · 1 most survivors are invisible · 2 could not look (a sweep with no survivor list,
+ * a sweep of another file, an input that did not read, a battery with no family in the file).
+ *
  * USAGE
  *   node tools/probe-coverage.mjs --sweep <file.json> [--file <dsp.js>]
  *   node tools/probe-coverage.mjs --selftest
  * ══════════════════════════════════════════════════════════════════════════════════════════ */
 import { readFileSync } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
+import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { functionRange } from './probe-equivalence.mjs';
-import { isCliEntry } from './argv-guard.mjs';
+import { functionRange, parseSweep } from './probe-equivalence.mjs';
+import { refuseUnknownArgvOrExit, isCliEntry } from './argv-guard.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const argv = process.argv.slice(2);
@@ -48,6 +51,7 @@ const opt = (f, d) => {
   return i >= 0 && argv[i + 1] != null ? argv[i + 1] : d;
 };
 const IS_MAIN = isCliEntry(import.meta.url);
+if (IS_MAIN) refuseUnknownArgvOrExit(argv, { valued: ['--sweep', '--file'], boolean: ['--selftest'] }, { tool: 'probe-coverage' });
 
 /* The whole decision, pure so it can be known-answer tested without a sweep or a battery on disk.
    `ranges` is [{fn, start, end}]; `survivors` is [{line}]. A survivor is CLAIMABLE when some family's
@@ -65,19 +69,63 @@ export function coverage(survivors, ranges) {
     total,
     claimed: claimed.length,
     invisible: invisible.length,
-    pct: total ? Math.round((1000 * claimed.length) / total) / 10 : 0,
+    pct: total ? (100 * claimed.length) / total : null, // no survivor ⇒ no share, and full precision
     invisibleMutants: invisible
   };
+}
+
+/* The share for the console. A share above 0 never prints as 0, and one below 100 never as 100. */
+export function showPct(pct) {
+  if (pct === null) return 'no share, 0 survivors';
+  if (pct > 0 && pct < 0.1) return '<0.1 %';
+  if (pct < 100 && pct > 99.9) return '>99.9 %';
+  return `${Math.round(10 * pct) / 10} %`;
+}
+
+/* The survivor list of a sweep, or the reason there is none. A sweep that carries no list was not read
+   as a sweep of nothing. `file` picks the record when the sweep holds several files. */
+export function survivorsOf(sweep, file) {
+  if (!sweep || typeof sweep !== 'object') return { why: 'the sweep is not an object' };
+  let rec = sweep;
+  if (!Array.isArray(sweep.survivors) && Array.isArray(sweep.files)) {
+    rec = file ? sweep.files.find((f) => f && f.file === file) : sweep.files[0];
+    if (!rec && sweep.files.length === 1 && sweep.files[0] && !sweep.files[0].file) rec = sweep.files[0];
+    if (!rec) return { why: `the sweep holds no record of ${file || 'any file'}` };
+  }
+  const of = rec.file || sweep.file || null;
+  if (file && of && of !== file) return { why: `the sweep is of ${of}, not of ${file}` };
+  const list = Array.isArray(rec.survivors) ? rec.survivors : Array.isArray(rec.mutants) ? rec.mutants.filter((m) => m && m.status === 'survived') : null;
+  if (!list) {
+    const said = rec.error || sweep.error;
+    return { why: `the sweep holds no survivor list (no \`survivors\`, no \`files[].mutants\`)${said ? ` — it says: ${String(said).split('\n')[0].slice(0, 160)}` : ''}` };
+  }
+  const noLine = list.filter((m) => !(m && Number.isInteger(m.line) && m.line >= 1));
+  return { file: of, survivors: list.filter((m) => !noLine.includes(m)), noLine: noLine.length };
+}
+
+/* The range of each name, and the names that have none. An ambiguous name makes `functionRange` throw;
+   one such name must not end the report for the file. */
+export function resolveRanges(src, names) {
+  const ranges = [];
+  const unresolved = [];
+  for (const fn of names) {
+    let r = null;
+    let why = 'no such function';
+    try {
+      r = functionRange(src, fn);
+    } catch (e) {
+      why = /AMBIGUOUS/.test(String(e && e.message)) ? 'ambiguous' : String(e && e.message).slice(0, 80);
+    }
+    if (r) ranges.push({ fn, start: r.start, end: r.end });
+    else unresolved.push({ fn, why });
+  }
+  return { ranges, unresolved };
 }
 
 /* Attribute the invisible survivors to their INNERMOST enclosing function, so the report names what
    to write a family for rather than just counting the hole. */
 export function attribute(src, mutants, fnNames) {
-  const ranges = [];
-  for (const n of fnNames) {
-    const r = functionRange(src, n);
-    if (r) ranges.push({ fn: n, start: r.start, end: r.end });
-  }
+  const { ranges } = resolveRanges(src, fnNames);
   const out = new Map();
   for (const m of mutants) {
     const inside = ranges.filter((r) => m.line >= r.start && m.line <= r.end).sort((a, b) => a.end - a.start - (b.end - b.start));
@@ -116,7 +164,7 @@ if (IS_MAIN && has('--selftest')) {
   let c = coverage(S(5, 15, 25), [{ fn: 'a', start: 1, end: 10 }]);
   ok('a survivor inside a family range is claimed', c.claimed === 1, JSON.stringify({ claimed: c.claimed, invisible: c.invisible }));
   ok('…and the ones outside every range are INVISIBLE, not "unclassified"', c.invisible === 2);
-  ok('the percentage is of the whole survivor set', c.pct === 33.3, String(c.pct));
+  ok('the percentage is of the whole survivor set', c.pct === 100 / 3 && showPct(c.pct) === '33.3 %', String(c.pct));
 
   ok('NO ranges ⇒ nothing is claimable, and that is the headline case', coverage(S(1, 2, 3), []).invisible === 3);
   ok('a range covering everything claims everything', coverage(S(1, 2, 3), [{ fn: 'a', start: 1, end: 99 }]).invisible === 0);
@@ -129,7 +177,9 @@ if (IS_MAIN && has('--selftest')) {
   ok('overlapping ranges do not double-count a survivor', ov.claimed === 1 && ov.total === 1, JSON.stringify({ claimed: ov.claimed, total: ov.total }));
   ok('boundaries are INCLUSIVE at both ends', coverage(S(1, 10), [{ fn: 'a', start: 1, end: 10 }]).invisible === 0);
   ok('one past the end is outside', coverage(S(11), [{ fn: 'a', start: 1, end: 10 }]).invisible === 1);
-  ok('an empty survivor list is 0 %, not NaN', coverage([], [{ fn: 'a', start: 1, end: 3 }]).pct === 0);
+  ok('an empty survivor list has NO share — neither 0 % nor NaN', coverage([], [{ fn: 'a', start: 1, end: 3 }]).pct === null && showPct(null).startsWith('no share'));
+  ok('1 claimable of 3000 does not print as 0 %', showPct(100 / 3000) === '<0.1 %' && showPct(0) === '0 %', showPct(100 / 3000));
+  ok('2999 of 3000 does not print as 100 %', showPct((100 * 2999) / 3000) === '>99.9 %' && showPct(100) === '100 %', showPct((100 * 2999) / 3000));
   ok('null inputs do not throw', coverage(null, null).total === 0);
   /* A range that could not be resolved (functionRange returned null) must not silently claim
      everything — it is dropped by the caller, and a null entry here is inert. */
@@ -153,6 +203,31 @@ if (IS_MAIN && has('--selftest')) {
   );
   ok('a line in no function is attributed to (top level)', attribute(SRC, S(99), declaredFunctions(SRC))[0][0] === '(top level)');
 
+  /* The sweep reader: a list that is absent and a list that is empty are two facts. */
+  ok('no survivor list ⇒ a reason, never an empty list', /no survivor list/.test(survivorsOf({ file: 'x.js' }).why || ''), JSON.stringify(survivorsOf({ file: 'x.js' })));
+  ok('…and a sweep that refused its baseline gives its own reason', /it says: baseline FAILED$/.test(survivorsOf({ file: 'x.js', error: 'baseline FAILED\nmore' }).why || ''));
+  ok('CONTROL: an empty list is a list', survivorsOf({ file: 'x.js', survivors: [] }, 'x.js').survivors.length === 0);
+  ok('a survivors field that is a count is not a list', !!survivorsOf({ file: 'x.js', survivors: 4 }).why);
+  ok('a sweep of another file is refused by name', /of y\.js, not of x\.js/.test(survivorsOf({ file: 'y.js', survivors: [] }, 'x.js').why || ''));
+  const multi = {
+    files: [
+      { file: 'a.js', mutants: [{ line: 1, status: 'survived' }] },
+      {
+        file: 'b.js',
+        mutants: [
+          { line: 2, status: 'survived' },
+          { line: 3, status: 'killed' }
+        ]
+      }
+    ]
+  };
+  ok('--file picks its own record, and only its survivors', JSON.stringify(survivorsOf(multi, 'b.js').survivors.map((m) => m.line)) === '[2]', JSON.stringify(survivorsOf(multi, 'b.js')));
+  ok('…and a file the sweep does not hold is refused', /no record of c\.js/.test(survivorsOf(multi, 'c.js').why || ''));
+  const nl = survivorsOf({ survivors: [{ line: 5 }, { op: 'x' }] });
+  ok('a survivor with no line is counted apart, never as invisible', nl.survivors.length === 1 && nl.noLine === 1, JSON.stringify(nl));
+  const amb = resolveRanges('function d() { return 1; }\nfunction e() { return 2; }\nfunction d() { return 3; }', ['d', 'e', 'zz']);
+  ok('an ambiguous name is set aside and the rest resolve', amb.ranges.length === 1 && amb.unresolved.map((u) => u.why).join() === 'ambiguous,no such function', JSON.stringify(amb));
+
   console.log('\n' + (fail ? `✗ ${fail} failed, ${pass} passed` : `✓ all ${pass} selftests passed`));
   process.exit(fail ? 1 : 0);
 }
@@ -164,35 +239,51 @@ if (IS_MAIN && !has('--selftest')) {
     console.error('usage: node tools/probe-coverage.mjs --sweep <file.json> [--file <dsp.js>]');
     process.exit(2);
   }
-  const sweep = JSON.parse(readFileSync(sweepPath, 'utf8'));
-  const file = opt('--file', sweep.file || '');
-  if (!file) {
-    console.error('could not determine the DSP file — pass --file');
+  const cannot = (why) => {
+    console.error(`probe-coverage: ${why}`);
     process.exit(2);
+  };
+  const first = (e) => String(e && e.message).split('\n')[0];
+  let sweep;
+  try {
+    sweep = parseSweep(readFileSync(sweepPath, 'utf8'));
+  } catch (e) {
+    cannot(`could not read the sweep ${sweepPath} — ${first(e)}`);
   }
-  const survivors = sweep.survivors || ((sweep.files && sweep.files[0] && sweep.files[0].mutants) || []).filter((m) => m.status === 'survived');
-  const src = readFileSync(join(ROOT, file), 'utf8');
-  const battery = await import(join(ROOT, 'tools/probe-batteries', file.replace(/\.js$/, '') + '.mjs'));
-
-  const ranges = [];
-  const unresolved = [];
-  for (const f of battery.families) {
-    const r = functionRange(src, f.fn);
-    if (r) ranges.push({ fn: f.fn, start: r.start, end: r.end });
-    else unresolved.push(f.fn);
+  const read = survivorsOf(sweep, opt('--file', ''));
+  if (read.why) cannot(`${sweepPath}: ${read.why}`);
+  const file = opt('--file', read.file || '');
+  if (!file) cannot('could not determine the DSP file — pass --file');
+  let src;
+  let battery;
+  try {
+    src = readFileSync(join(ROOT, file), 'utf8');
+    battery = await import(join(ROOT, 'tools/probe-batteries', file.replace(/\.js$/, '') + '.mjs'));
+  } catch (e) {
+    cannot(`could not read ${file} and its battery — ${first(e)}`);
   }
+  const { ranges, unresolved } = resolveRanges(
+    src,
+    battery.families.map((f) => f.fn)
+  );
+  if (!ranges.length) cannot(`none of the ${battery.families.length} famil(ies) resolves to a function of ${file}, so nothing was examined`);
 
-  const c = coverage(survivors, ranges);
+  const c = coverage(read.survivors, ranges);
   console.log(`▸ ${file}  ${c.total} survivor(s) · ${battery.families.length} famil(ies), ${ranges.length} resolved`);
-  console.log(`  CLAIMABLE ${c.claimed} (${c.pct} %)   INVISIBLE ${c.invisible}`);
-  if (unresolved.length) console.log(`  ⚠ ${unresolved.length} family fn(s) do not resolve to a function in this file: ${unresolved.join(', ')}`);
+  console.log(`  CLAIMABLE ${c.claimed} (${showPct(c.pct)})   INVISIBLE ${c.invisible}`);
+  if (read.noLine) console.log(`  ⊘ ${read.noLine} survivor(s) name no line, so no range can hold them and they are in neither count`);
+  if (unresolved.length) console.log(`  ⚠ ${unresolved.length} family fn(s) have no single range in this file, so CLAIMABLE is a floor: ${unresolved.map((u) => `${u.fn} (${u.why})`).join(', ')}`);
   if (c.invisible) {
     console.log('  the invisible survivors, by enclosing function — each one is a family nobody wrote:');
-    for (const [fn, n] of attribute(src, c.invisibleMutants, declaredFunctions(src)).slice(0, 20)) console.log(`    ${String(n).padStart(4)}  ${fn}`);
+    const rows = attribute(src, c.invisibleMutants, declaredFunctions(src));
+    for (const [fn, n] of rows.slice(0, 20)) console.log(`    ${String(n).padStart(4)}  ${fn}`);
+    if (rows.length > 20) console.log(`    … ${rows.length - 20} more function(s) of ${rows.length}`);
+  } else if (!c.total) {
+    console.log('  the sweep lists no survivor with a line, so this run says nothing about the battery.');
   } else {
     console.log('  every survivor is inside some family — coverage is complete for this sweep.');
   }
   /* Non-zero exit when a MAJORITY is invisible: that is not a report, it is a defect in the battery,
      and it should be able to fail something. */
-  process.exit(c.total && c.invisible > c.claimed ? 1 : 0);
+  process.exit(c.invisible > c.claimed ? 1 : 0);
 }

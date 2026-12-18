@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="f7e824c0f45c" data-compute-hash="1f9f2803f901">
+<html lang="en" data-manifest-hash="155f6578f3fb" data-compute-hash="b3fe8cacfe97">
 <head>
 <!--
   ECGDex.src.html — Tepna
@@ -10,7 +10,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-1aHATEFR734fVdnpBOiaMwv05z90HuQA7xMPddtHJUw=' 'sha256-1nyibnEr/5RpuJUBiDOr5BCNFdLciCDGP1a/rdcQ3Eg=' 'sha256-45IZNhthqEYuwfu8VKrZM827nLilOhkLXpKeCdhUp2c=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-B4+TSPtldCcuKazr3rG84DwnG8eLYrgt476Lzo/CWnQ=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-Fc0A2JANuhkx/klEVXq92ON8QHesImA8BlQ68itghHY=' 'sha256-KjDyVNBbRqsjHtxu4MT1v82PGBaZ71/wGZycGhv+6a8=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Qf/BSiHZRHySHJp9qQMLyzbiWkFuE0RCBBBhU5n6XYE=' 'sha256-UU+RDFofD8ZjFbA6CgGk7V9YArZw1lrhJIGMJLDRfAU=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-eXotCo/mx8zeJj3Vtf19Fx0PDu7pZNvsRoPlwIOSwrE=' 'sha256-gGk/yBv1IGg7+01r1Oa5uu8Tvqr6rkgUIW4jjjV4M90=' 'sha256-hv5eklUpe/yWDrOiAoMyoFzFCe4jIlUFvrE/2iDasYE=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-oa26DznUF57g470+p6/HC6ljm5mpsygfFc7AH1FAdcQ=' 'sha256-pw9btR7TEf4XXAk0l0ghLDq13r/njpwI2wzrBPYK6Yw=' 'sha256-qGCkLCIaH8IWdHrRe/LmCcGb24d/FXkxEBb2a8CLi8w=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-skamLVQDgXyBbuhrrhxOwyP+P2j2av7+RNdu65Z3y2I=' 'sha256-toMpj5mwslAg7YjADr3OIggS+ox2G86L9NUxA9ZJj+U=' 'sha256-vF+vpMQoNRQWcdgXhwbznCHKF3UqXw+Oqe5Ptn3xYb4=' 'sha256-vZnBUZPXNs6PmCrWOd1xb0vG0nhKGvFIGdIrfzAG2iY=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ=' 'sha256-z9OjHF6Ppt7iIsMfxZSWc3WdPQ1vU4HezDbd1ODkkSM='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-1aHATEFR734fVdnpBOiaMwv05z90HuQA7xMPddtHJUw=' 'sha256-1nyibnEr/5RpuJUBiDOr5BCNFdLciCDGP1a/rdcQ3Eg=' 'sha256-45IZNhthqEYuwfu8VKrZM827nLilOhkLXpKeCdhUp2c=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-85B/vV+OKiIAzAlhlx+onbn7ysllNg56dYW0sCgVY7c=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-B4+TSPtldCcuKazr3rG84DwnG8eLYrgt476Lzo/CWnQ=' 'sha256-CNpp78qUzcPJ5zFokowDQyInnXu7KgmBjHNzZVXep78=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-KjDyVNBbRqsjHtxu4MT1v82PGBaZ71/wGZycGhv+6a8=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Qf/BSiHZRHySHJp9qQMLyzbiWkFuE0RCBBBhU5n6XYE=' 'sha256-UU+RDFofD8ZjFbA6CgGk7V9YArZw1lrhJIGMJLDRfAU=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-eXotCo/mx8zeJj3Vtf19Fx0PDu7pZNvsRoPlwIOSwrE=' 'sha256-gGk/yBv1IGg7+01r1Oa5uu8Tvqr6rkgUIW4jjjV4M90=' 'sha256-hv5eklUpe/yWDrOiAoMyoFzFCe4jIlUFvrE/2iDasYE=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-oa26DznUF57g470+p6/HC6ljm5mpsygfFc7AH1FAdcQ=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-pw9btR7TEf4XXAk0l0ghLDq13r/njpwI2wzrBPYK6Yw=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-skamLVQDgXyBbuhrrhxOwyP+P2j2av7+RNdu65Z3y2I=' 'sha256-toMpj5mwslAg7YjADr3OIggS+ox2G86L9NUxA9ZJj+U=' 'sha256-vF+vpMQoNRQWcdgXhwbznCHKF3UqXw+Oqe5Ptn3xYb4=' 'sha256-vZnBUZPXNs6PmCrWOd1xb0vG0nhKGvFIGdIrfzAG2iY=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ=' 'sha256-z9OjHF6Ppt7iIsMfxZSWc3WdPQ1vU4HezDbd1ODkkSM='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>ECGDex — Raw ECG Analyzer · v3.11.1</title>
@@ -3703,6 +3703,23 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
     MOS_LONG: 15, // McGill OxiMetry ODI-4 grade thresholds
     QFLOOR: 50 // HRV consensus quality floor (%)
   });
+  /* ── EDGE-SETTLE FLOORS ────────────────────────────────────────────────────────────────────────────
+     Seconds that each sensor needs at the start and at the end of a session before its signal is
+     clean. Source: `briefs/EDGE-SETTLE-FLOOR-2026-10-18-BRIEF.md` §3 and §4.1 — the p95 settle time
+     over the 90 folded nights, read on 2026-10-20 with `tools/edge-settle.mjs`. Fixed, never fitted
+     per night: a cut that each night measures on its own signal lets the data choose the data.
+
+     `MIN_SPAN_SEC` is one 5-min epoch. A recording that keeps less than that after the floors keeps
+     its whole span and names the reason, because the floors were measured on whole nights.
+
+     OUTSIDE `K` ON PURPOSE. `KERNEL_HASH` covers `K`, and six of the nine nodes have no measured
+     floor. Each export that applies a floor prints the floor itself, so a drift is visible there. */
+  var EDGE_SETTLE = Object.freeze({
+    MIN_SPAN_SEC: 300,
+    ecg: Object.freeze({ sensor: 'polar-h10', startSec: 140, endSec: 210 }),
+    ppg: Object.freeze({ sensor: 'polar-verity-sense', startSec: 270, endSec: 260 }),
+    oxy: Object.freeze({ sensor: 'o2ring', startSec: 60, endSec: 50 })
+  });
   function fnv1a(s) {
     var h = 0x811c9dc5;
     for (var i = 0; i < s.length; i++) {
@@ -3713,7 +3730,7 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
   }
   var KERNEL_VERSION = '1.0.0';
   var KERNEL_HASH = fnv1a(KERNEL_VERSION + '|' + JSON.stringify(K));
-  g.DexKernel = { K: K, VERSION: KERNEL_VERSION, HASH: KERNEL_HASH, fnv1a: fnv1a };
+  g.DexKernel = { K: K, VERSION: KERNEL_VERSION, HASH: KERNEL_HASH, EDGE_SETTLE: EDGE_SETTLE, fnv1a: fnv1a };
 })(typeof window !== 'undefined' ? window : globalThis);
 </script>
 <script data-inline-src="ganglior-provenance.js">/* ═════════════════════════════════════════════════════════════════
@@ -16177,6 +16194,36 @@ __exports.ECG_NET_FORMAT = ECG_NET_FORMAT; __exports.ECG_NET_EPOCH_S = ECG_NET_E
   const VHF_HI_HZ = 0.5;
   const LF_PEAK_NONE = 'no spectral power in the 0.04–0.15 Hz band, so it holds no peak';
   const HF_PEAK_NONE = 'no spectral power in the 0.15–0.4 Hz band, so it holds no peak';
+  /* MSX-20 §∅ — THE LARGEST BIN OF A BAND IS NOT YET A PEAK. A rhythm outside the band leaves power
+     inside it, and the search then published that leakage as the centre of a rhythm: a pure 0.45 Hz
+     series gave an HF peak and a breath rate. Two tests decide, over the grid already computed.
+     SLOPE: the neighbour bin just outside the band is higher, so the band only holds a shoulder.
+     LEAKAGE: a record of T seconds leaks at most 1/(π·Δf·T)² of a tone's power to a bin Δf away. The
+     bin must pass LEAK_MARGIN times that share of the strongest bin outside the band. The margin is
+     a node convention (twice the amplitude) and carries no citation. Second-order beat products are
+     not leakage, and this test does not claim them. */
+  const LEAK_MARGIN = 4;
+  /** @param {number[]} P power per bin @param {number} fLo first bin, Hz @param {number} df bin step, Hz
+      @param {number} lo band start @param {number} hi band end @param {number} spanS record span, s
+      @returns {string|null} why the band holds no peak, or null when it holds one */
+  function _bandPeakRefusal(P, fLo, df, lo, hi, spanS) {
+    let j = -1,
+      o = -1;
+    for (let k = 0; k < P.length; k++) {
+      const f = fLo + k * df;
+      if (f >= lo && f < hi) {
+        if (j < 0 || P[k] > P[j]) j = k;
+      } else if (o < 0 || P[k] > P[o]) o = k;
+    }
+    if (j < 0 || o < 0) return null;
+    const name = 'the ' + lo + '–' + hi + ' Hz band';
+    const below = j > 0 && fLo + (j - 1) * df < lo && P[j - 1] > P[j];
+    const above = j + 1 < P.length && fLo + (j + 1) * df >= hi && P[j + 1] > P[j];
+    if (below || above) return 'the power in ' + name + ' only rises toward a rhythm outside it, so the band holds no peak';
+    const cycles = Math.abs(j - o) * df * spanS;
+    if (cycles >= 1 && P[j] <= (LEAK_MARGIN * P[o]) / Math.pow(Math.PI * cycles, 2)) return 'the power in ' + name + ' is no more than a stronger rhythm outside it leaks, so the band holds no peak';
+    return null;
+  }
   const _vhfNyqReason = (fNyq) => 'the series Nyquist (' + fNyq.toFixed(3) + ' Hz) sits below the 0.5 Hz VHF edge, so the band is not whole';
   function _ecBandMs2(v) {
     return v > 0 && v < 1 ? +v.toPrecision(3) : Math.round(v);
@@ -16191,9 +16238,9 @@ __exports.ECG_NET_FORMAT = ECG_NET_FORMAT; __exports.ECG_NET_EPOCH_S = ECG_NET_E
       vh = pick('vhf');
     return {
       lfPeakHz: lp.length ? +median(lp).toFixed(4) : null,
-      lfPeakReason: lp.length ? null : 'no scored 5-min window held power in the 0.04–0.15 Hz band',
+      lfPeakReason: lp.length ? null : 'no scored 5-min window held a peak in the 0.04–0.15 Hz band',
       hfPeakHz: hp.length ? +median(hp).toFixed(4) : null,
-      hfPeakReason: hp.length ? null : 'no scored 5-min window held power in the 0.15–0.4 Hz band',
+      hfPeakReason: hp.length ? null : 'no scored 5-min window held a peak in the 0.15–0.4 Hz band',
       vhf: vh.length ? _ecBandMs2(median(vh)) : null,
       vhfReason: vh.length ? null : 'no scored 5-min window reached a 0.5 Hz Nyquist, so none holds the whole VHF band'
     };
@@ -16266,6 +16313,8 @@ __exports.ECG_NET_FORMAT = ECG_NET_FORMAT; __exports.ECG_NET_EPOCH_S = ECG_NET_E
       lfPeakF = 0,
       lfPeakP = 0,
       vhf = 0;
+    /** @type {number[]} */
+    const _pw = []; // MSX-20 — the power of every bin, for the peak tests
     for (let kf = 0; kf < nfFull; kf++) {
       const f = fLo + kf * df,
         w = 2 * Math.PI * f;
@@ -16304,6 +16353,7 @@ __exports.ECG_NET_FORMAT = ECG_NET_FORMAT; __exports.ECG_NET_EPOCH_S = ECG_NET_E
         dS = ct * ct * ssSum - 2 * ct * st * scSum + st * st * ccSum;
       const P = 0.5 * ((nC * nC) / (dC || 1) + (nS * nS) / (dS || 1));
       const e = P * df;
+      _pw.push(P);
       tpFull += e; // every evaluated bin — the Parseval denominator
       if (f >= fHi && f < VHF_HI_HZ) vhf += e; // MET-8e — VHF sits above the reported bands
       /* The REPORTED bands stay bounded by the Task-Force definitions. Note the `f < fHi` guard:
@@ -16330,6 +16380,8 @@ __exports.ECG_NET_FORMAT = ECG_NET_FORMAT; __exports.ECG_NET_EPOCH_S = ECG_NET_E
     const variance = x.reduce((s, v) => s + v * v, 0) / N,
       sc = tpFull > 0 ? variance / tpFull : 1;
     if (variance < RR_VAR_MIN_MS2) vlf = lf = hf = peakP = peakF = lfPeakP = lfPeakF = vhf = 0; // residue is not power
+    const _lfNo = lfPeakP > 0 ? _bandPeakRefusal(_pw, fLo, df, 0.04, 0.15, t[N - 1] - t[0]) : LF_PEAK_NONE,
+      _hfNo = peakP > 0 ? _bandPeakRefusal(_pw, fLo, df, 0.15, fHi, t[N - 1] - t[0]) : HF_PEAK_NONE;
     // DEEP-AUDIT §10: the sub-bands tile [fLo,fHi) exactly, so tp IS vlf+lf+hf. Round the bands FIRST and
     // define tp as their sum, so the Task-Force identity holds EXACTLY rather than to within rounding.
     const _v = _ecBandMs2(vlf * sc),
@@ -16340,7 +16392,7 @@ __exports.ECG_NET_FORMAT = ECG_NET_FORMAT; __exports.ECG_NET_EPOCH_S = ECG_NET_E
        above what the series can represent. That is true of the Task-Force definition itself and
        predates this fix, so the VALUE is deliberately left alone; the condition is merely made
        visible. Common on bradycardic and deep-sleep records — exactly where HF is most read. */
-    const _hfPk = peakP > 0 ? peakF : null; // MET-8e — a band with no power holds no peak, so the rounder never sees one
+    const _hfPk = _hfNo == null ? peakF : null; // MET-8e — a band with no power holds no peak, so the rounder never sees one
     return {
       tp: _v + _l + _h,
       vlf: _v,
@@ -16351,10 +16403,10 @@ __exports.ECG_NET_FORMAT = ECG_NET_FORMAT; __exports.ECG_NET_EPOCH_S = ECG_NET_E
          A ratio with no denominator is not a small ratio, it is no ratio. */
       lfhf: hf > 0 ? +(lf / hf).toFixed(3) : null,
       bandsAbsentReason: null,
-      lfPeakHz: lfPeakP > 0 ? +lfPeakF.toFixed(4) : null,
-      lfPeakReason: lfPeakP > 0 ? null : LF_PEAK_NONE,
+      lfPeakHz: _lfNo == null ? +lfPeakF.toFixed(4) : null,
+      lfPeakReason: _lfNo,
       hfPeakHz: _hfPk != null ? +_hfPk.toFixed(4) : null,
-      hfPeakReason: peakP > 0 ? null : HF_PEAK_NONE,
+      hfPeakReason: _hfNo,
       vhf: fNyq >= VHF_HI_HZ ? _ecBandMs2(vhf * sc) : null,
       vhfReason: fNyq >= VHF_HI_HZ ? null : _vhfNyqReason(fNyq),
       /* ∅ THE SAME REFUSAL ONE BRANCH ALONG. `peakF` holds 0 until a bin beats `peakP`, which
@@ -16362,8 +16414,8 @@ __exports.ECG_NET_FORMAT = ECG_NET_FORMAT; __exports.ECG_NET_EPOCH_S = ECG_NET_E
          record) left it at 0 and published `respRate: 0.0` br/min. A zero breath rate is not a
          measurement, and the arm above already refuses the sibling case with its own reason. The
          peak frequency itself cannot be 0 inside this band: the search starts at 0.15 Hz. */
-      respRate: peakP > 0 ? +(peakF * 60).toFixed(1) : null,
-      respRateReason: peakP > 0 ? null : 'no spectral peak in the 0.15–0.4 Hz band — respiration not recoverable from this RR series',
+      respRate: _hfNo == null ? +(peakF * 60).toFixed(1) : null,
+      respRateReason: _hfNo == null ? null : peakP > 0 ? _hfNo : 'no spectral peak in the 0.15–0.4 Hz band — respiration not recoverable from this RR series',
       hfAboveNyquist: fNyq < fHi,
       nyquistHz: +fNyq.toFixed(3)
     };
@@ -17039,12 +17091,13 @@ __exports.ECG_NET_FORMAT = ECG_NET_FORMAT; __exports.ECG_NET_EPOCH_S = ECG_NET_E
      Tier stays `experimental` — unchanged, because the tier was never resting on an AHI claim.
      Re-run: `node tools/ecg-apnea-correlate.mjs --cpap <cpap-corpus.json>` (the harness reproduces
      §9's four published correlations as controls on every run). */
-  function surgeEscalation(cvhrEvents, durSec) {
+  function surgeEscalation(cvhrEvents, durSec, startSec) {
+    const from = startSec > 0 ? startSec : 0; // the second the scored span opens on; a settled record opens past 0
     if (!cvhrEvents || cvhrEvents.length < 4 || durSec < 90 * 60) return null;
     const third = durSec / 3;
     const counts = [0, 0, 0];
     for (const e of cvhrEvents) {
-      const k = Math.min(2, Math.floor(e.sec / third));
+      const k = Math.min(2, Math.max(0, Math.floor((e.sec - from) / third)));
       counts[k]++;
     }
     const perHour = counts.map((c) => +(c / (third / 3600)).toFixed(1));
@@ -18375,9 +18428,128 @@ __exports.ECG_NET_FORMAT = ECG_NET_FORMAT; __exports.ECG_NET_EPOCH_S = ECG_NET_E
     return +((band / (band + other)) * 100).toFixed(1);
   }
 
+  /* ── THE EDGE-SETTLE FLOOR (EDGE-SETTLE-FLOOR-2026-10-18, items 2 and 3) ─────────────────────────
+     The electrode needs time to settle, so a metric reads `t0 + start floor` to `end − end floor`.
+
+     THE SAMPLES ARE CUT AND THE CLOCK IS NOT. `t0Ms` stays the first valid sample and every beat time
+     stays seconds from it, because each consumer rebuilds a beat as `startEpochMs + tSec`. The cut
+     runs before the band-pass, so an artefact inside the floor cannot reach a filter, a detector
+     threshold or a rail histogram.
+
+     AN OPT-IN ROAD. The app and `compute` call `analyzeSettled`. A tool that scores `analyze` against
+     a reference annotation, or over another recorder, has no measured floor and keeps the whole record.
+
+     Returns null when the record states no rate or no samples. `applied: false` carries its reason. */
+  function settlePlan(rec) {
+    const ES = typeof DexKernel !== 'undefined' && DexKernel.EDGE_SETTLE ? DexKernel.EDGE_SETTLE : null;
+    if (!ES || !rec || !rec.int16 || !rec.int16.length || !(rec.fs > 0)) return null;
+    const n = rec.int16.length,
+      fs = rec.fs,
+      F = ES.ecg;
+    const dev = typeof rec.devMsAt === 'function' && rec.devMsAt(0) != null ? rec.devMsAt : null;
+    const gaps = (rec.gaps || []).slice().sort((x, y) => x.idx - y.idx);
+    const secAt = (i) => {
+      const d = dev ? dev(i) : null;
+      if (d != null && isFinite(d)) return d / 1000;
+      let dead = 0;
+      for (const g of gaps) {
+        if (g.idx > i) break;
+        dead += Math.max(0, g.ms - 1000 / fs) / 1000;
+      }
+      return i / fs + dead;
+    };
+    const endSec = secAt(n - 1) + 1 / fs,
+      from = F.startSec,
+      to = endSec - F.endSec;
+    const base = { sensor: F.sensor, startFloorSec: F.startSec, endFloorSec: F.endSec };
+    if (!(to - from >= ES.MIN_SPAN_SEC)) return Object.assign(base, { applied: false, reason: 'recording-shorter-than-floors', startSec: 0, endSec, a: 0, b: n, baseSec: 0 });
+    const firstAt = (sec) => {
+      let lo = 0,
+        hi = n;
+      while (lo < hi) {
+        const mid = (lo + hi) >> 1;
+        if (secAt(mid) < sec) lo = mid + 1;
+        else hi = mid;
+      }
+      return lo;
+    };
+    const a = firstAt(from),
+      b = firstAt(to);
+    return Object.assign(base, { applied: true, reason: null, recordedDurSec: rec.durSec, startSec: from, endSec: to, a, b, baseSec: secAt(a) });
+  }
+
+  function _settleSlice(rec, p) {
+    const a = p.a,
+      b = p.b;
+    const shifted = (list) => (Array.isArray(list) ? list.filter((g) => g && g.idx > a && g.idx < b).map((g) => Object.assign({}, g, { idx: g.idx - a })) : list);
+    const spans = Array.isArray(rec.blankingSpans)
+      ? rec.blankingSpans.map((s) => Object.assign({}, s, { first: Math.max(s.first, a) - a, n: Math.min(s.first + s.n, b) - Math.max(s.first, a) })).filter((s) => s.n > 0)
+      : rec.blankingSpans;
+    return Object.assign({}, rec, {
+      int16: rec.int16.subarray ? rec.int16.subarray(a, b) : rec.int16.slice(a, b),
+      durSec: (b - a) / rec.fs,
+      gaps: shifted(rec.gaps),
+      clockResyncs: shifted(rec.clockResyncs),
+      blankingSpans: spans,
+      devMsAt: typeof rec.devMsAt === 'function' ? (i) => rec.devMsAt(i + a) : rec.devMsAt,
+      tMsAt: typeof rec.tMsAt === 'function' ? (i) => rec.tMsAt(i + a) : rec.tMsAt,
+      indexBaseSec: p.baseSec,
+      settleEdgeMs: typeof rec.tMsAt === 'function' ? { fromMs: rec.tMsAt(a), toMs: rec.tMsAt(b - 1), endMs: rec.tMsAt(rec.int16.length - 1) } : null
+    });
+  }
+
+  function analyzeSettled(rec, onProgress) {
+    const p = settlePlan(rec);
+    if (!p || !p.applied) {
+      const whole = analyze(rec, onProgress);
+      whole.settle = p;
+      return whole;
+    }
+    const r = analyze(_settleSlice(rec, p), onProgress);
+    /* Back onto the record's own sample index: the scope draws the raw trace, and the trace the floor
+       left out stays visible beside the beats that were scored. */
+    const up = (list) => list.map((v) => v + p.a);
+    r.int16 = rec.int16;
+    const bp = new /** @type {any} */ (r.bp).constructor(rec.int16.length);
+    bp.set(r.bp, p.a);
+    r.bp = bp;
+    r.peaks = up(r.peaks);
+    r.refIdx = up(r.refIdx);
+    r.peaksIdx = r.peaks;
+    r.refIdxFrac = r.refIdx;
+    r.flatSpans = r.flatSpans.map((s) => ({ t0: +(s.t0 + p.a / rec.fs).toFixed(3), t1: +(s.t1 + p.a / rec.fs).toFixed(3) }));
+    /* Facts about the FILE, not about the computed span, so they come from the whole record. */
+    r.coverage = ecgCoverage(rec);
+    if (r.clockResyncs !== undefined) r.clockResyncs = rec.clockResyncs;
+    if (r.gaps !== undefined) r.gaps = rec.gaps;
+    if (r.blankingSpans !== undefined) r.blankingSpans = rec.blankingSpans;
+    r.settle = p;
+    return r;
+  }
+
+  /* The second, from `t0Ms`, on which the beat axis of a result ends. `durSec` is active seconds. */
+  function axisEndSec(r) {
+    return r.durSec == null ? null : r.durSec + (r.settle && r.settle.applied ? r.settle.baseSec : 0);
+  }
+
+  /* The export side of item 3: where the compute started and stopped, and the floor that set it. */
+  /** @param {any} r @returns {any} */
+  function settleExportKeys(r) {
+    const p = r && r.settle;
+    if (!p) return {};
+    const at = (sec) => (r.t0Ms != null ? Math.round(r.t0Ms + sec * 1000) : null);
+    return {
+      computeStartMs: at(p.startSec),
+      computeEndMs: at(p.endSec),
+      edgeSettle: { applied: p.applied, reason: p.reason, sensor: p.sensor, startFloorSec: p.startFloorSec, endFloorSec: p.endFloorSec }
+    };
+  }
+
   function analyze(rec, onProgress) {
     const prog = onProgress || (() => {});
     const { int16, fs } = rec;
+    /* The record's second at which `int16[0]` stands. An uncut record opens at its own second 0. */
+    const _axisBaseSec = rec.indexBaseSec > 0 ? rec.indexBaseSec : 0;
     prog(8, 'Band-passing 5–15 Hz…');
     const bp = bandpass(int16, fs);
     prog(20, 'Pan-Tompkins R-peak detection…');
@@ -18421,6 +18593,8 @@ __exports.ECG_NET_FORMAT = ECG_NET_FORMAT; __exports.ECG_NET_EPOCH_S = ECG_NET_E
     // inter-beat interval span the gap, so the existing gap-aware coverage + NN gate see it. A monotonic
     // single pass (peaks are index-ordered). INERT when rec.gaps is empty — the clean-recording,
     // synthetic, and committed-fixture path is byte-identical.
+    /* A record cut at its edges (`_settleSlice`) starts its index at the cut, and its clock does not. */
+    if (beatAxis === 'index' && rec.indexBaseSec > 0) for (let k = 0; k < times.length; k++) times[k] += rec.indexBaseSec;
     if (beatAxis === 'index' && rec.gaps && rec.gaps.length) {
       const step = 1000 / fs;
       const g = rec.gaps.slice().sort((a, b) => a.idx - b.idx);
@@ -18594,7 +18768,7 @@ __exports.ECG_NET_FORMAT = ECG_NET_FORMAT; __exports.ECG_NET_EPOCH_S = ECG_NET_E
        Placed by the beat's own host-disciplined `tMsAt`, never by the sidecar's `at_rel_ms` or `idx`
        (see `parseEcgSeams` for why both are unusable). `recordedSeams` is absent unless a sidecar was
        ingested, so this loop is a no-op on every existing path and moves no epoch. */
-    const _rsPlaced = placeRecordedSeams(rec.recordedSeams, typeof rec.tMsAt === 'function' ? rec.tMsAt : null, nnPeak, tt, N);
+    const _rsPlaced = placeRecordedSeams(rec.recordedSeams, typeof rec.tMsAt === 'function' ? rec.tMsAt : null, nnPeak, tt, N, rec.settleEdgeMs);
     for (const _rsSec of _rsPlaced.seamSec) _seamSec.push(_rsSec);
     const _recSeamPlaced = _rsPlaced.placed,
       _recSeamUnplaced = _rsPlaced.unplaced;
@@ -18650,7 +18824,7 @@ __exports.ECG_NET_FORMAT = ECG_NET_FORMAT; __exports.ECG_NET_EPOCH_S = ECG_NET_E
         if (g.idx > sample) break;
         dead += Math.max(0, g.ms - _blankFoldStepMs) / 1000;
       }
-      return sample / fs + dead;
+      return _axisBaseSec + sample / fs + dead;
     }
     const _blankSec = [];
     if (rec && fs > 0 && Array.isArray(rec.blankingSpans)) {
@@ -18774,6 +18948,9 @@ __exports.ECG_NET_FORMAT = ECG_NET_FORMAT; __exports.ECG_NET_EPOCH_S = ECG_NET_E
        and `analyze` dropped it, so the three fields below carry it.
        ∅ `null`, never 0, where the parser published no length of its own. */
     const fileSpanSec = rec.durSec > 0 ? rec.durSec : null;
+    /* The second the beat axis ends on, from `t0Ms`. Motion is placed against the axis, and the axis of
+       a settled record opens at the start floor, so the active seconds alone end it too early. */
+    const _axisEndSec = durSec == null ? null : durSec + _axisBaseSec;
     /* The minutes the beats never reached. `Math.max` guards the one case that is not a lead-off: a
        stray beat after the parser's last sample would make the subtraction negative, and a negative
        edge is not a measurement. */
@@ -19107,7 +19284,8 @@ __exports.ECG_NET_FORMAT = ECG_NET_FORMAT; __exports.ECG_NET_EPOCH_S = ECG_NET_E
     const symDyn = symbolicDynamics(repSeg, repSplice);
     // MET-8d — multiscale entropy reads the gap-free whole record, split at each splice.
     const mse = multiscaleEntropy(_rrOnly, _rrSplice);
-    const ulfR = zeroSpan ? { ulf: null, spanH: null, bins: null, reason: 'zero-span' } : ulfPower(_rrOnly, _rrT); // MET-8f
+    // MET-8f. §∅ MSX-20 — a clock seam breaks the one continuous stretch this band needs, so it refuses.
+    const ulfR = zeroSpan || _seamSec.length ? { ulf: null, spanH: null, bins: null, reason: zeroSpan ? 'zero-span' : 'clock-seam' } : ulfPower(_rrOnly, _rrT);
     /* §∅ EC-7 — THE MASK ADDS A WAY TO BE UNMEASURABLE, SO IT ADDS A REASON TO SAY SO. Splitting at
        each cut can leave every stretch shorter than the statistic needs, and the two functions above
        then answer `null` exactly as they do for a short record. A reader cannot tell those apart from
@@ -19192,7 +19370,7 @@ __exports.ECG_NET_FORMAT = ECG_NET_FORMAT; __exports.ECG_NET_EPOCH_S = ECG_NET_E
     /* §∅ — the ACC placement is computed ONCE here as well, so the reason behind a refusal reaches the
        reader exactly once beside the four features it withdraws (`_accPlace`). The four producers
        each refuse on their own; this carries the WHY. */
-    const _accPl = rec.deviceACC && rec.accFs && _accRateSrc(rec.deviceACC) !== 'assumed' && rec.deviceACC.length >= rec.accFs * 30 ? _accPlace(rec.deviceACC, rec.t0Ms, durSec) : null;
+    const _accPl = rec.deviceACC && rec.accFs && _accRateSrc(rec.deviceACC) !== 'assumed' && rec.deviceACC.length >= rec.accFs * 30 ? _accPlace(rec.deviceACC, rec.t0Ms, _axisEndSec) : null;
     /* THE STAGE ANSWER, ONCE PER NIGHT (unit KL-4c-2). The span the beats cover sets the epoch count,
        never the file's nominal duration. `stages` is the 5 min series; the 30 s answer rides the
        result as `stageNet`. No network in the realm, or a night it refuses whole, leaves `stages`
@@ -19207,7 +19385,7 @@ __exports.ECG_NET_FORMAT = ECG_NET_FORMAT; __exports.ECG_NET_EPOCH_S = ECG_NET_E
     // computed once here and cached on the result so the UI/export reuse it (no 2nd pass).
     const _accEx =
       rec.deviceACC && rec.accFs && _accRateSrc(rec.deviceACC) !== 'assumed' && rec.deviceACC.length >= rec.accFs * 30 && accExtras
-        ? accExtras(rec.deviceACC, rec.accFs, rec.t0Ms, durSec, epochs, stages)
+        ? accExtras(rec.deviceACC, rec.accFs, rec.t0Ms, _axisEndSec, epochs, stages)
         : null;
     const modeInfo = classifyMode(durSec, rec.t0Ms, _accEx, longRec, fileSpanSec);
     const ambulatory = modeInfo.ambulatory;
@@ -19221,7 +19399,7 @@ __exports.ECG_NET_FORMAT = ECG_NET_FORMAT; __exports.ECG_NET_EPOCH_S = ECG_NET_E
     // is kept (heart rate IS valid for a walk); only the apnea interpretation is suppressed.
     const cvhr = ambulatory ? { index: null, events: [], hrSeries: cvhrRaw.hrSeries, resSeries: cvhrRaw.resSeries, M: cvhrRaw.M, suppressed: true, reason: null } : cvhrRaw;
     const hrvStab = longRec && !ambulatory ? hrvStability(epochs) : null; // Li/Kiyono 2026 (nocturnal-only)
-    const surgeEsc = longRec && !ambulatory ? surgeEscalation(cvhrRaw.events, durSec) : null;
+    const surgeEsc = longRec && !ambulatory ? surgeEscalation(cvhrRaw.events, durSec, rec.indexBaseSec) : null;
 
     // Cardiorespiratory coupling (EDR ⟷ RR) — RSA efficiency · CRC PLV · coupling strength.
     // Zero new sensors: EDR comes from the same ECG. Per-epoch PLV cross-references CVHR.
@@ -19312,7 +19490,7 @@ __exports.ECG_NET_FORMAT = ECG_NET_FORMAT; __exports.ECG_NET_EPOCH_S = ECG_NET_E
 
     prog(96, 'Ganglior events…');
     // per-epoch body position from companion ACC (mutates epochs → epoch.position; feeds event meta)
-    const epochPos = stampEpochPositions(epochs, rec.deviceACC, rec.accFs, rec.t0Ms, durSec, _accRateSrc(rec.deviceACC));
+    const epochPos = stampEpochPositions(epochs, rec.deviceACC, rec.accFs, rec.t0Ms, _axisEndSec, _accRateSrc(rec.deviceACC));
     // Clock Contract §2.6: thread the real anchor (or null) — NEVER fabricate now(). A stampless
     // recording yields events with t:null/tMs:null, matching the export's startEpochMs:null.
     const events = gangliorEvents(cvhr, ambulatory ? [] : stages, rec.t0Ms != null ? rec.t0Ms : null, sqi, times, epochPos, _accEx ? _accEx.movementOnsets : null);
@@ -21334,7 +21512,7 @@ __exports.ECG_NET_FORMAT = ECG_NET_FORMAT; __exports.ECG_NET_EPOCH_S = ECG_NET_E
     const p = r.profile || {};
     const round = (v, d = 2) => (v == null ? null : typeof v === 'number' ? +v.toFixed(d) : v);
     // ACC full-pipeline (reuse the render-time computation when present; else compute once)
-    const accEx = r._accEx || (r.deviceACC && r.deviceACC.length && accExtras ? accExtras(r.deviceACC, r.accFs, r.t0Ms, r.durSec, r.epochs, r.stages) : null);
+    const accEx = r._accEx || (r.deviceACC && r.deviceACC.length && accExtras ? accExtras(r.deviceACC, r.accFs, r.t0Ms, axisEndSec(r), r.epochs, r.stages) : null);
     // per-5-min RRacc (median of high-confidence 30-s epochs) for timeseries alignment
     const accRespAt = ecgAccRespAt(accEx, r.epochs);
     const _geom = baevskyGeom(r.hrvAbsentReason ? [] : r.nn); // ∅ a zero-span series holds no interval · Baevsky-SI inputs for the envelope (FOLLOWUP P4)
@@ -21395,6 +21573,7 @@ __exports.ECG_NET_FORMAT = ECG_NET_FORMAT; __exports.ECG_NET_EPOCH_S = ECG_NET_E
         /* ∅ A ZERO ANCHOR IS AN ANCHOR, never absence. The DSP reshape carries a 0 through now
            (`ecgdex-dsp.js:3831`), and this line nulled it again one layer later. */
         startEpochMs: r.t0Ms != null ? r.t0Ms : null,
+        ...settleExportKeys(r),
         beats: r.nBeats,
         epochs5min: r.epochs.length,
         longRecording: r.longRec,
@@ -23358,14 +23537,21 @@ __exports.ECG_NET_FORMAT = ECG_NET_FORMAT; __exports.ECG_NET_EPOCH_S = ECG_NET_E
        · a non-finite stamp                          → that row unplaced
        · a stamp after the last kept beat            → unplaced, NOT clamped to `tt[N-1]`
      The last one is the trap: clamping would refuse the final epoch over a seam that lies outside
-     every window, and an over-refusal reads exactly like a correct one. */
-  function placeRecordedSeams(recordedSeams, axisFn, nnPeak, tt, N) {
+     every window, and an over-refusal reads exactly like a correct one.
+
+     `edgeMs` is present on a record the edge-settle floor cut. A stamp the record holds outside the
+     cut is LOCATED, so it counts as placed, and it contributes no second: no scored window holds it. */
+  function placeRecordedSeams(recordedSeams, axisFn, nnPeak, tt, N, edgeMs) {
     var out = { seamSec: /** @type {number[]} */ ([]), placed: 0, unplaced: 0 };
     if (!Array.isArray(recordedSeams) || !recordedSeams.length) return out;
     for (var i = 0; i < recordedSeams.length; i++) {
       var tMs = recordedSeams[i] && recordedSeams[i].tMs;
       if (typeof axisFn !== 'function' || tMs == null || !isFinite(tMs) || !(N > 0)) {
         out.unplaced++;
+        continue;
+      }
+      if (edgeMs && (tMs <= edgeMs.fromMs || (tMs > edgeMs.toMs && tMs <= edgeMs.endMs))) {
+        out.placed++;
         continue;
       }
       var k = 0;
@@ -25510,6 +25696,7 @@ __exports.ECG_NET_FORMAT = ECG_NET_FORMAT; __exports.ECG_NET_EPOCH_S = ECG_NET_E
         source: 'ecg',
         contentId: _contentId,
         startEpochMs: r.t0Ms != null ? r.t0Ms : null,
+        ...settleExportKeys(r),
         // Declare the recording LENGTH so the Integrator can place a real window on this leg.
         // CAPTURE-HOST-INTEGRATOR-FOLD §2: without a duration key, integrator-dsp adaptEnvelopeNode
         // derives endMs from the LAST event only — so an EVENT-SPARSE ECG segment (e.g. a short clean
@@ -25517,7 +25704,7 @@ __exports.ECG_NET_FORMAT = ECG_NET_FORMAT; __exports.ECG_NET_EPOCH_S = ECG_NET_E
         // EXCLUDED from the fold's overlap intersection, dropping the strongest concurrent leg even
         // though its raw ECG genuinely overlapped the other nodes. `durSec` is the key the adapter
         // already honors generically (DEEP-AUDIT-II §7.6, added for MotionDex) — additive + back-compat.
-        durSec: r.durSec != null ? r.durSec : null,
+        durSec: r.settle && r.settle.applied ? r.settle.recordedDurSec : r.durSec != null ? r.durSec : null,
         // …and the CLOCK end alongside it (the duration-semantics ruling, option (c)). `durSec` is DATA
         // seconds here (`n / fs`), so `t0 + durSec` is NOT where the recording ends whenever the link
         // dropped — it lands short by exactly the dropout time. `integrator-dsp normalizeFile` already
@@ -26190,7 +26377,7 @@ __exports.ECG_NET_FORMAT = ECG_NET_FORMAT; __exports.ECG_NET_EPOCH_S = ECG_NET_E
     }
     if (_sourceTag(opts.source)) rec.source = opts.source;
     if (opts.offsetMin != null && rec.offsetMin == null) rec.offsetMin = opts.offsetMin;
-    var r = analyze(rec, null);
+    var r = analyzeSettled(rec, null);
     if (r.offsetMin == null && rec.offsetMin != null) r.offsetMin = rec.offsetMin; // carry zone (analyze doesn't propagate it)
     return r;
   }
@@ -26226,6 +26413,9 @@ __exports.ECG_NET_FORMAT = ECG_NET_FORMAT; __exports.ECG_NET_EPOCH_S = ECG_NET_E
   global.ECGDSP.epochEngine = epochEngine;
   global.ECGDSP.baevskyGeom = baevskyGeom; // FOLLOWUP-FINDINGS P4 — ONE source for both node-export builders (app buildV2 + orchestrate); pure, so the two are gateable against each other
   global.ECGDSP.compute = compute;
+  global.ECGDSP.axisEndSec = axisEndSec;
+  global.ECGDSP.analyzeSettled = analyzeSettled; // the app's road and `compute`'s road, one floor
+  global.ECGDSP.settlePlan = settlePlan;
   global.ECGDSP.computeResult = ecgComputeResult; // the `r` that `buildSummaryExport` reads — the fixture's only road to it
   global.ECGDSP.buildNodeExport = ecgBuildNodeExport;
   global.ECGDSP.buildSummaryExport = ecgBuildSummaryExport; // the app's old `buildV2`, headless and fixture-backed
@@ -31339,7 +31529,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
             });
             DEVICE_ACC._relBase = false;
           }
-          const ep = DSP.stampEpochPositions(RESULT.epochs, DEVICE_ACC, ACC_FS, RESULT.t0Ms, RESULT.durSec, DEVICE_ACC && DEVICE_ACC._accFsSource);
+          const ep = DSP.stampEpochPositions(RESULT.epochs, DEVICE_ACC, ACC_FS, RESULT.t0Ms, DSP.axisEndSec(RESULT), DEVICE_ACC && DEVICE_ACC._accFsSource);
           const posEntryAt = (sec) => {
             const m = sec / 60;
             for (const p of ep) {
@@ -31405,7 +31595,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
       setTimeout(() => {
         let r;
         try {
-          r = DSP.analyze(rec, progress);
+          r = DSP.analyzeSettled(rec, progress);
         } catch (err) {
           showErr(err.message || String(err));
           progress(0, '');
@@ -32460,7 +32650,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
   }
 
   function renderACCComparison(r) {
-    const a = DSP.accAnalyze(r.deviceACC, r.accFs, r.t0Ms, r.durSec, r.epochs, r.deviceACC && r.deviceACC._accFsSource);
+    const a = DSP.accAnalyze(r.deviceACC, r.accFs, r.t0Ms, DSP.axisEndSec(r), r.epochs, r.deviceACC && r.deviceACC._accFsSource);
     if (!a) {
       $('accCard').style.display = 'none';
       return;
@@ -32553,7 +32743,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
   //  posture/breathing/motion block. Tier-gated per the build brief.
   // ════════════════════════════════════════════════════════════════════════
   function accExtraCards(r) {
-    const ex = r._accEx || DSP.accExtras(r.deviceACC, r.accFs, r.t0Ms, r.durSec, r.epochs, r.stages);
+    const ex = r._accEx || DSP.accExtras(r.deviceACC, r.accFs, r.t0Ms, DSP.axisEndSec(r), r.epochs, r.stages);
     if (!ex) return '';
     r._accEx = ex; // cache for the JSON export (avoid a 2nd heavy pass over a large ACC)
     window.accRRacc = ex.rracc;

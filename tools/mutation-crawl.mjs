@@ -525,6 +525,26 @@ function runBattery(fn, bat, ctx) {
    lacks is reported as REALM-ARTEFACT. Co-loading the spine (above) removes most of these; this
    catches whatever the list misses, which matters because the list will always be one module behind
    the code. */
+/* Shrike 864 S1: A HANG PROVES NO BEHAVIOUR. `runBattery` turns a `vm` timeout into the row
+   `TIMEOUT:<ms> — did not terminate`, and a row-by-row compare then read that label as a
+   distinguishing output. So a mutant that never terminated entered the KILLABLE count, with the
+   timeout text as its "mutant" output, and no test can assert a hang. The first DECIDING difference
+   is the first one where neither side timed out. `hang` says that some input differed only by a
+   timeout, so a mutant with no deciding difference and a hang is UNDECIDED, never equivalent. PURE. */
+export const isTimeoutRow = (row) => typeof row === 'string' && row.startsWith('TIMEOUT:');
+export function firstDecidingDiff(baseRows, rows) {
+  let hang = false;
+  for (let z = 0; z < Math.max(rows.length, baseRows.length); z++) {
+    if (rows[z] === baseRows[z]) continue;
+    if (isTimeoutRow(rows[z]) || isTimeoutRow(baseRows[z])) {
+      hang = true;
+      continue;
+    }
+    return { idx: z, hang };
+  }
+  return { idx: -1, hang };
+}
+
 export function isRealmArtefact(origRow, mutRow, ctxHasIdent) {
   const m = /^"?THREW:(?:ReferenceError: )?([A-Za-z_$][\w$]*) is not defined/.exec(String(mutRow));
   if (!m) return null;
@@ -1235,12 +1255,7 @@ function probeFile(file, rec) {
         continue;
       }
       probed++;
-      let idx = -1;
-      for (let z = 0; z < Math.max(rows.length, baseRows.length); z++)
-        if (rows[z] !== baseRows[z]) {
-          idx = z;
-          break;
-        }
+      const { idx, hang } = firstDecidingDiff(baseRows, rows);
       const artefact = idx < 0 ? null : isRealmArtefact(baseRows[idx], rows[idx], (id) => id in base);
       if (artefact) {
         per.push({
@@ -1249,6 +1264,13 @@ function probeFile(file, rec) {
           status: 'REALM-ARTEFACT',
           missing: artefact,
           note: 'the mutant differs only by throwing on `' + artefact + '`, which this probe realm lacks — the suite co-loads it, so this is not a work item'
+        });
+      } else if (idx < 0 && hang) {
+        per.push({
+          line: m.line,
+          op: m.op,
+          status: 'UNDECIDED-TIMEOUT',
+          note: 'the mutant differs only by not terminating inside the probe timeout — no test can assert a hang, so this is neither a work item nor an equivalence'
         });
       } else if (idx < 0) {
         per.push({ line: m.line, op: m.op, status: 'no-distinguishing-input' });
@@ -1299,6 +1321,7 @@ function probeFile(file, rec) {
       callPath: path,
       killable: per.filter((p) => p.status === 'KILLABLE').length,
       realmArtefacts: per.filter((p) => p.status === 'REALM-ARTEFACT').length,
+      undecided: per.filter((p) => p.status === 'UNDECIDED-TIMEOUT').length,
       /* WHO ELSE REFERENCES THIS FUNCTION — reported, never acted on. The crawl ranks by COUNT, and
          count is not value: CPAPDex's two biggest clusters were `_synthEdfSet` (38 killable) and
          `_synthRaw` (11), which are SYNTHETIC FIXTURE GENERATORS — `cohort-gen.js` calls the first
@@ -1470,6 +1493,18 @@ function selftest() {
     mkdirSync(join(scratch, 'tools'), { recursive: true });
     mkdirSync(join(scratch, 'tools', 'stuck2.mjs'));
     writeFileSync(join(scratch, 'tools', 'stuck2.mjs.mutate-backup'), ORIGINAL);
+    /* The prune has a bound, and a prune that does not answer does not stop the restore (Shrike 797). */
+    writeFileSync(join(scratch, 'tools', 'late.mjs.mutate-backup'), 'export const late = 1;\n');
+    const pruneCalls = [];
+    const slowPrune = recoverStale(scratch, {
+      child: (cmd, args, o) => {
+        pruneCalls.push([cmd, args.join(' '), Number.isFinite(o.ms) && o.ms > 0]);
+        return { ok: false, reason: 'planted: no answer inside the bound' };
+      }
+    });
+    ck('the worktree prune carries a time bound', pruneCalls, [['git', 'worktree prune', true]]);
+    ck('…and a prune with no answer still lets the tools/ restore run', slowPrune.recovered.includes('tools/late.mjs'), true);
+    rmSync(join(scratch, 'tools', 'late.mjs'), { force: true });
     const stuck = recoverStale(scratch);
     ck('a restore that FAILED is returned by name', stuck.failed.map((x) => x.split(' ')[0]).sort(), ['stuck.js', 'tools/stuck2.mjs']);
     ck('…it is not counted as recovered', stuck.recovered.length, 0);
@@ -1568,6 +1603,17 @@ function selftest() {
     ck('a terminating function still returns its value', one('function(a){return a*2}', [21]), '42');
     ck('a throwing function still reports THREW', /THREW:boom/.test(String(one('function(){throw new Error("boom")}', []))), true);
     ck('an infinite loop reports TIMEOUT', /^"?TIMEOUT:/.test(String(one('function(){var t=0;while(true){t++;}return t;}', []))), true);
+    /* Shrike 864 S1 */
+    const T = 'TIMEOUT:2000ms — did not terminate';
+    ck('864 S1 · a mutant that differs only by a hang has no deciding difference', JSON.stringify(firstDecidingDiff(['1', '2'], ['1', T])), JSON.stringify({ idx: -1, hang: true }));
+    ck('864 S1 · …and a base-side hang is no deciding difference either', firstDecidingDiff([T, '2'], ['5', '2']).idx, -1);
+    ck('864 S1 CONTROL · a real difference after a hang still decides', JSON.stringify(firstDecidingDiff(['1', '2'], [T, '3'])), JSON.stringify({ idx: 1, hang: true }));
+    ck('864 S1 CONTROL · a plain difference decides with no hang', JSON.stringify(firstDecidingDiff(['1', '2'], ['1', '3'])), JSON.stringify({ idx: 1, hang: false }));
+    ck(
+      '864 S1 · probeFile routes a hang-only mutant to UNDECIDED, never KILLABLE',
+      /\} else if \(idx < 0 && hang\) \{\n\s+per\.push\(\{\n\s+line: m\.line,\n\s+op: m\.op,\n\s+status: 'UNDECIDED-TIMEOUT'/.test(readFileSync(fileURLToPath(import.meta.url), 'utf8')),
+      true
+    );
     ck('…including the `while (cond) ;` shape statement-deletion actually produces', /^"?TIMEOUT:/.test(String(one('function(t,prev){while(t<prev);return t;}', [0, 10]))), true);
   }
 

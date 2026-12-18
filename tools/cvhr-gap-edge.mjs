@@ -48,6 +48,11 @@
  *   node tools/cvhr-gap-edge.mjs              # the table on stderr, one tepna.verdict/1 on stdout
  *   node tools/cvhr-gap-edge.mjs --json       # the object alone
  *   node tools/cvhr-gap-edge.mjs --selftest   # the planter's own properties
+ *
+ * THE JUDGE READING (WRITE-ROOT-ADOPTION §6). The battery loads the two detectors from the tree it
+ * resolves. A run launched from another worktree compared the detectors of this checkout and reported
+ * parity for that one. The battery now refuses with exit 2. `--selftest` reads only planted records, so
+ * it keeps its reach.
  * ════════════════════════════════════════════════════════════════════════════════════════════════ */
 import { execSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
@@ -57,8 +62,9 @@ import { fileURLToPath } from 'node:url';
 import vm from 'node:vm';
 import { checkArgv, isCliEntry, refuseUnknownArgvOrExit } from './argv-guard.mjs';
 import { exitFor } from './verdict-exit.mjs';
+import { judgeRootOrDie } from './write-root.mjs';
 
-const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
+let ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const Verdict = createRequire(import.meta.url)(join(ROOT, 'verdict.js'));
 const argv = process.argv.slice(2);
 const has = (f) => argv.includes(f);
@@ -258,6 +264,8 @@ async function main() {
   if (has('--selftest')) return selftest() ? 1 : 0;
 
   /* ═════════════════════════════════════ THE BATTERY ═════════════════════════════════════════════ */
+  /* The verdict judges the checkout of the run, so a run from another checkout refuses here. */
+  ROOT = judgeRootOrDie(import.meta.url);
   const { P, E } = await realms();
   const rows = [];
   let parityMaxAbs = 0,

@@ -2535,8 +2535,12 @@
     return n ? +s.toFixed(1) : null;
   }
 
-  function epochEngine(nn, tt, winSec, sqiPerBeat, spansGap, seamSec, refusedOut, blankSec, sqiFloor) {
+  function epochEngine(nn, tt, winSec, sqiPerBeat, spansGap, seamSec, refusedOut, blankSec, sqiFloor, grid) {
     winSec = winSec || 300;
+    /* WHERE THE GRID OPENS (EDGE-SETTLE-FLOOR-2026-10-18 §4.2). LAST and optional: absent, the grid
+       opens at second 0. `endSec` is the common end of a fusion window, and no window runs past it. */
+    const _g0 = grid && Number.isFinite(grid.startSec) ? grid.startSec : 0;
+    const _gEnd = grid && Number.isFinite(grid.endSec) ? grid.endSec : Infinity;
     const N = nn.length,
       tEnd = tt[N - 1];
     const epochs = [];
@@ -2548,7 +2552,8 @@
        sidecar `_blanks` is empty, every comparison below is false, and the engine is byte-identical. */
     const _blanks = Array.isArray(blankSec) ? blankSec.filter((b) => b && Number.isFinite(b.t0) && Number.isFinite(b.t1) && b.t1 > b.t0) : [];
     let i = 0;
-    for (let w0 = 0; w0 <= tEnd; w0 += winSec) {
+    while (i < N && tt[i] < _g0) i++;
+    for (let w0 = _g0; w0 <= tEnd && w0 + winSec <= _gEnd; w0 += winSec) {
       const w1 = w0 + winSec,
         seg = [],
         segT = [],
@@ -2598,7 +2603,7 @@
            the harder statement about the same window. */
         if (refusedOut) {
           const reason = seamHere ? 'clock-seam' : blankHere ? 'blanking-run' : nAll === 0 ? 'no-beats' : seg.length < 20 ? 'too-few-beats' : 'low-sqi';
-          const row = { tMin: +(w0 / 60).toFixed(1), n: nAll, reason };
+          const row = { tMin: +(w0 / 60).toFixed(4), n: nAll, reason };
           // present only on the row it convicted, so every other refusal keeps its bytes
           if (reason === 'low-sqi') Object.assign(row, { sqi: epSqi });
           refusedOut.push(row);
@@ -2609,7 +2614,8 @@
         const m = mean(seg);
         const ls = lombScargle(seg, segT, 160);
         epochs.push({
-          tMin: +(w0 / 60).toFixed(1),
+          tMin: +(w0 / 60).toFixed(4),
+          startSec: w0,
           // RESPIRATORY-RATE VARIABILITY (REM-STAGING-REDESIGN §3) — `resp` below is one frequency for
           // the whole epoch and by construction says nothing about whether the breathing that produced
           // it was metronomic or ragged. See _respCv. Not yet consumed by the stager: the weighted-score
@@ -2788,12 +2794,13 @@
      Tier stays `experimental` — unchanged, because the tier was never resting on an AHI claim.
      Re-run: `node tools/ecg-apnea-correlate.mjs --cpap <cpap-corpus.json>` (the harness reproduces
      §9's four published correlations as controls on every run). */
-  function surgeEscalation(cvhrEvents, durSec) {
+  function surgeEscalation(cvhrEvents, durSec, startSec) {
+    const from = startSec > 0 ? startSec : 0; // the second the scored span opens on; a settled record opens past 0
     if (!cvhrEvents || cvhrEvents.length < 4 || durSec < 90 * 60) return null;
     const third = durSec / 3;
     const counts = [0, 0, 0];
     for (const e of cvhrEvents) {
-      const k = Math.min(2, Math.floor(e.sec / third));
+      const k = Math.min(2, Math.max(0, Math.floor((e.sec - from) / third)));
       counts[k]++;
     }
     const perHour = counts.map((c) => +(c / (third / 3600)).toFixed(1));
@@ -4124,9 +4131,149 @@
     return +((band / (band + other)) * 100).toFixed(1);
   }
 
+  /* ── THE EDGE-SETTLE FLOOR (EDGE-SETTLE-FLOOR-2026-10-18, items 2 and 3) ─────────────────────────
+     The electrode needs time to settle, so a metric reads `t0 + start floor` to `end − end floor`.
+
+     THE SAMPLES ARE CUT AND THE CLOCK IS NOT. `t0Ms` stays the first valid sample and every beat time
+     stays seconds from it, because each consumer rebuilds a beat as `startEpochMs + tSec`. The cut
+     runs before the band-pass, so an artefact inside the floor cannot reach a filter, a detector
+     threshold or a rail histogram.
+
+     AN OPT-IN ROAD. The app and `compute` call `analyzeSettled`. A tool that scores `analyze` against
+     a reference annotation, or over another recorder, has no measured floor and keeps the whole record.
+
+     Returns null when the record states no rate or no samples. `applied: false` carries its reason. */
+  function settlePlan(rec) {
+    const ES = typeof DexKernel !== 'undefined' && DexKernel.EDGE_SETTLE ? DexKernel.EDGE_SETTLE : null;
+    if (!ES || !rec || !rec.int16 || !rec.int16.length || !(rec.fs > 0)) return null;
+    const n = rec.int16.length,
+      fs = rec.fs,
+      F = ES.ecg;
+    const dev = typeof rec.devMsAt === 'function' && rec.devMsAt(0) != null ? rec.devMsAt : null;
+    const gaps = (rec.gaps || []).slice().sort((x, y) => x.idx - y.idx);
+    const secAt = (i) => {
+      const d = dev ? dev(i) : null;
+      if (d != null && isFinite(d)) return d / 1000;
+      let dead = 0;
+      for (const g of gaps) {
+        if (g.idx > i) break;
+        dead += Math.max(0, g.ms - 1000 / fs) / 1000;
+      }
+      return i / fs + dead;
+    };
+    const endSec = secAt(n - 1) + 1 / fs,
+      from = F.startSec,
+      to = endSec - F.endSec;
+    const base = { sensor: F.sensor, startFloorSec: F.startSec, endFloorSec: F.endSec };
+    if (!(to - from >= ES.MIN_SPAN_SEC)) return Object.assign(base, { applied: false, reason: 'recording-shorter-than-floors', startSec: 0, endSec, a: 0, b: n, baseSec: 0 });
+    const firstAt = (sec) => {
+      let lo = 0,
+        hi = n;
+      while (lo < hi) {
+        const mid = (lo + hi) >> 1;
+        if (secAt(mid) < sec) lo = mid + 1;
+        else hi = mid;
+      }
+      return lo;
+    };
+    const a = firstAt(from),
+      b = firstAt(to);
+    return Object.assign(base, { applied: true, reason: null, recordedDurSec: rec.durSec, startSec: from, endSec: to, a, b, baseSec: secAt(a) });
+  }
+
+  function _settleSlice(rec, p) {
+    const a = p.a,
+      b = p.b;
+    const shifted = (list) => (Array.isArray(list) ? list.filter((g) => g && g.idx > a && g.idx < b).map((g) => Object.assign({}, g, { idx: g.idx - a })) : list);
+    const spans = Array.isArray(rec.blankingSpans)
+      ? rec.blankingSpans.map((s) => Object.assign({}, s, { first: Math.max(s.first, a) - a, n: Math.min(s.first + s.n, b) - Math.max(s.first, a) })).filter((s) => s.n > 0)
+      : rec.blankingSpans;
+    return Object.assign({}, rec, {
+      int16: rec.int16.subarray ? rec.int16.subarray(a, b) : rec.int16.slice(a, b),
+      durSec: (b - a) / rec.fs,
+      gaps: shifted(rec.gaps),
+      clockResyncs: shifted(rec.clockResyncs),
+      blankingSpans: spans,
+      devMsAt: typeof rec.devMsAt === 'function' ? (i) => rec.devMsAt(i + a) : rec.devMsAt,
+      tMsAt: typeof rec.tMsAt === 'function' ? (i) => rec.tMsAt(i + a) : rec.tMsAt,
+      indexBaseSec: p.baseSec,
+      settleEdgeMs: typeof rec.tMsAt === 'function' ? { fromMs: rec.tMsAt(a), toMs: rec.tMsAt(b - 1), endMs: rec.tMsAt(rec.int16.length - 1) } : null
+    });
+  }
+
+  /* THE 5-MIN GRID OPENS WHERE THE COMPUTE OPENS (§4.2). A node on its own opens it at its start floor.
+     A fusion run hands over one window for every leg (`{ startMs, endMs }`, floating ms), and the grid
+     then opens at that common start, whatever this recorder's own start was. */
+  function _settleGrid(rec, p, win) {
+    if (win && Number.isFinite(win.startMs) && rec.t0Ms != null)
+      return { startSec: (win.startMs - rec.t0Ms) / 1000, endSec: Number.isFinite(win.endMs) ? (win.endMs - rec.t0Ms) / 1000 : null, source: 'common-window' };
+    return { startSec: p && p.applied ? p.startSec : 0, endSec: null, source: 'own-start' };
+  }
+
+  function analyzeSettled(rec, onProgress, win) {
+    const p = settlePlan(rec);
+    const epochGrid = _settleGrid(rec, p, win);
+    if (!p || !p.applied) {
+      const whole = analyze(Object.assign({}, rec, { epochGrid }), onProgress);
+      whole.settle = p;
+      whole.epochGrid = epochGrid;
+      return whole;
+    }
+    const r = analyze(Object.assign(_settleSlice(rec, p), { epochGrid }), onProgress);
+    r.epochGrid = epochGrid;
+    /* Back onto the record's own sample index: the scope draws the raw trace, and the trace the floor
+       left out stays visible beside the beats that were scored. */
+    const up = (list) => list.map((v) => v + p.a);
+    r.int16 = rec.int16;
+    const bp = new /** @type {any} */ (r.bp).constructor(rec.int16.length);
+    bp.set(r.bp, p.a);
+    r.bp = bp;
+    r.peaks = up(r.peaks);
+    r.refIdx = up(r.refIdx);
+    r.peaksIdx = r.peaks;
+    r.refIdxFrac = r.refIdx;
+    r.flatSpans = r.flatSpans.map((s) => ({ t0: +(s.t0 + p.a / rec.fs).toFixed(3), t1: +(s.t1 + p.a / rec.fs).toFixed(3) }));
+    /* Facts about the FILE, not about the computed span, so they come from the whole record. */
+    r.coverage = ecgCoverage(rec);
+    if (r.clockResyncs !== undefined) r.clockResyncs = rec.clockResyncs;
+    if (r.gaps !== undefined) r.gaps = rec.gaps;
+    if (r.blankingSpans !== undefined) r.blankingSpans = rec.blankingSpans;
+    r.settle = p;
+    return r;
+  }
+
+  /* The second, from `t0Ms`, on which the beat axis of a result ends. `durSec` is active seconds. */
+  function axisEndSec(r) {
+    return r.durSec == null ? null : r.durSec + (r.settle && r.settle.applied ? r.settle.baseSec : 0);
+  }
+
+  /* The export side of item 3: where the compute started and stopped, and the floor that set it. */
+  /** @param {any} r @returns {any} */
+  function settleExportKeys(r) {
+    const p = r && r.settle;
+    if (!p) return {};
+    const at = (sec) => (r.t0Ms != null ? Math.round(r.t0Ms + sec * 1000) : null);
+    return {
+      computeStartMs: at(p.startSec),
+      computeEndMs: at(p.endSec),
+      edgeSettle: { applied: p.applied, reason: p.reason, sensor: p.sensor, startFloorSec: p.startFloorSec, endFloorSec: p.endFloorSec },
+      epochGridStartMs: r.epochGrid ? at(r.epochGrid.startSec) : null,
+      epochGridSource: r.epochGrid ? r.epochGrid.source : null
+    };
+  }
+
+  /* The floating ms at which an epoch opens. EXACT: `tMin` is rounded for display, and a fusion that
+     rebuilds the instant from it can put one leg on the other side of a rounding boundary. */
+  /** @param {any} r @param {any} e @returns {number|null} */
+  function ecgEpochMs(r, e) {
+    return r.t0Ms != null && Number.isFinite(e.startSec) ? Math.round(r.t0Ms + e.startSec * 1000) : null;
+  }
+
   function analyze(rec, onProgress) {
     const prog = onProgress || (() => {});
     const { int16, fs } = rec;
+    /* The record's second at which `int16[0]` stands. An uncut record opens at its own second 0. */
+    const _axisBaseSec = rec.indexBaseSec > 0 ? rec.indexBaseSec : 0;
     prog(8, 'Band-passing 5–15 Hz…');
     const bp = bandpass(int16, fs);
     prog(20, 'Pan-Tompkins R-peak detection…');
@@ -4170,6 +4317,8 @@
     // inter-beat interval span the gap, so the existing gap-aware coverage + NN gate see it. A monotonic
     // single pass (peaks are index-ordered). INERT when rec.gaps is empty — the clean-recording,
     // synthetic, and committed-fixture path is byte-identical.
+    /* A record cut at its edges (`_settleSlice`) starts its index at the cut, and its clock does not. */
+    if (beatAxis === 'index' && rec.indexBaseSec > 0) for (let k = 0; k < times.length; k++) times[k] += rec.indexBaseSec;
     if (beatAxis === 'index' && rec.gaps && rec.gaps.length) {
       const step = 1000 / fs;
       const g = rec.gaps.slice().sort((a, b) => a.idx - b.idx);
@@ -4343,7 +4492,7 @@
        Placed by the beat's own host-disciplined `tMsAt`, never by the sidecar's `at_rel_ms` or `idx`
        (see `parseEcgSeams` for why both are unusable). `recordedSeams` is absent unless a sidecar was
        ingested, so this loop is a no-op on every existing path and moves no epoch. */
-    const _rsPlaced = placeRecordedSeams(rec.recordedSeams, typeof rec.tMsAt === 'function' ? rec.tMsAt : null, nnPeak, tt, N);
+    const _rsPlaced = placeRecordedSeams(rec.recordedSeams, typeof rec.tMsAt === 'function' ? rec.tMsAt : null, nnPeak, tt, N, rec.settleEdgeMs);
     for (const _rsSec of _rsPlaced.seamSec) _seamSec.push(_rsSec);
     const _recSeamPlaced = _rsPlaced.placed,
       _recSeamUnplaced = _rsPlaced.unplaced;
@@ -4399,7 +4548,7 @@
         if (g.idx > sample) break;
         dead += Math.max(0, g.ms - _blankFoldStepMs) / 1000;
       }
-      return sample / fs + dead;
+      return _axisBaseSec + sample / fs + dead;
     }
     const _blankSec = [];
     if (rec && fs > 0 && Array.isArray(rec.blankingSpans)) {
@@ -4523,6 +4672,9 @@
        and `analyze` dropped it, so the three fields below carry it.
        ∅ `null`, never 0, where the parser published no length of its own. */
     const fileSpanSec = rec.durSec > 0 ? rec.durSec : null;
+    /* The second the beat axis ends on, from `t0Ms`. Motion is placed against the axis, and the axis of
+       a settled record opens at the start floor, so the active seconds alone end it too early. */
+    const _axisEndSec = durSec == null ? null : durSec + _axisBaseSec;
     /* The minutes the beats never reached. `Math.max` guards the one case that is not a lead-off: a
        stray beat after the parser's last sample would make the subtraction negative, and a negative
        edge is not a measurement. */
@@ -4552,7 +4704,7 @@
 
     prog(72, '5-min epoch engine…');
     const epochsRefused = [];
-    const epochs = epochEngine(nn, tt, 300, nnSqi, nnSpansGap, _seamSec, epochsRefused, _blankSec, EC_SQI_FLOOR);
+    const epochs = epochEngine(nn, tt, 300, nnSqi, nnSpansGap, _seamSec, epochsRefused, _blankSec, EC_SQI_FLOOR, rec.epochGrid);
     if (zeroSpan) for (const e of epochs.splice(0)) epochsRefused.push({ tMin: e.tMin, n: e.n, reason: 'zero-span' });
     /* THE SIDECAR EFFECT ON THE EPOCH POPULATION — §6 asks every fact a sidecar changes to show its
        value before and after the sidecar applies. MEASURED FIRST, over one synthetic 20-minute 130 Hz
@@ -4574,7 +4726,7 @@
     let sidecarEpochEffect;
     if (_blankSec.length > 0 || _recSeamPlaced > 0) {
       const _refusedBefore = [];
-      const _epochsBefore = epochEngine(nn, tt, 300, nnSqi, nnSpansGap, _seamSecNode, _refusedBefore, [], EC_SQI_FLOOR);
+      const _epochsBefore = epochEngine(nn, tt, 300, nnSqi, nnSpansGap, _seamSecNode, _refusedBefore, [], EC_SQI_FLOOR, rec.epochGrid);
       /* THE WINDOWS THE SIDECARS TOOK, named by the window's own minute rather than by a difference of
          counts: a count cannot say WHICH window moved, and two refusals of different reasons can
          cancel inside one. */
@@ -4942,7 +5094,7 @@
     /* §∅ — the ACC placement is computed ONCE here as well, so the reason behind a refusal reaches the
        reader exactly once beside the four features it withdraws (`_accPlace`). The four producers
        each refuse on their own; this carries the WHY. */
-    const _accPl = rec.deviceACC && rec.accFs && _accRateSrc(rec.deviceACC) !== 'assumed' && rec.deviceACC.length >= rec.accFs * 30 ? _accPlace(rec.deviceACC, rec.t0Ms, durSec) : null;
+    const _accPl = rec.deviceACC && rec.accFs && _accRateSrc(rec.deviceACC) !== 'assumed' && rec.deviceACC.length >= rec.accFs * 30 ? _accPlace(rec.deviceACC, rec.t0Ms, _axisEndSec) : null;
     /* THE STAGE ANSWER, ONCE PER NIGHT (unit KL-4c-2). The span the beats cover sets the epoch count,
        never the file's nominal duration. `stages` is the 5 min series; the 30 s answer rides the
        result as `stageNet`. No network in the realm, or a night it refuses whole, leaves `stages`
@@ -4957,7 +5109,7 @@
     // computed once here and cached on the result so the UI/export reuse it (no 2nd pass).
     const _accEx =
       rec.deviceACC && rec.accFs && _accRateSrc(rec.deviceACC) !== 'assumed' && rec.deviceACC.length >= rec.accFs * 30 && accExtras
-        ? accExtras(rec.deviceACC, rec.accFs, rec.t0Ms, durSec, epochs, stages)
+        ? accExtras(rec.deviceACC, rec.accFs, rec.t0Ms, _axisEndSec, epochs, stages)
         : null;
     const modeInfo = classifyMode(durSec, rec.t0Ms, _accEx, longRec, fileSpanSec);
     const ambulatory = modeInfo.ambulatory;
@@ -4971,7 +5123,7 @@
     // is kept (heart rate IS valid for a walk); only the apnea interpretation is suppressed.
     const cvhr = ambulatory ? { index: null, events: [], hrSeries: cvhrRaw.hrSeries, resSeries: cvhrRaw.resSeries, M: cvhrRaw.M, suppressed: true, reason: null } : cvhrRaw;
     const hrvStab = longRec && !ambulatory ? hrvStability(epochs) : null; // Li/Kiyono 2026 (nocturnal-only)
-    const surgeEsc = longRec && !ambulatory ? surgeEscalation(cvhrRaw.events, durSec) : null;
+    const surgeEsc = longRec && !ambulatory ? surgeEscalation(cvhrRaw.events, durSec, rec.indexBaseSec) : null;
 
     // Cardiorespiratory coupling (EDR ⟷ RR) — RSA efficiency · CRC PLV · coupling strength.
     // Zero new sensors: EDR comes from the same ECG. Per-epoch PLV cross-references CVHR.
@@ -5062,7 +5214,7 @@
 
     prog(96, 'Ganglior events…');
     // per-epoch body position from companion ACC (mutates epochs → epoch.position; feeds event meta)
-    const epochPos = stampEpochPositions(epochs, rec.deviceACC, rec.accFs, rec.t0Ms, durSec, _accRateSrc(rec.deviceACC));
+    const epochPos = stampEpochPositions(epochs, rec.deviceACC, rec.accFs, rec.t0Ms, _axisEndSec, _accRateSrc(rec.deviceACC));
     // Clock Contract §2.6: thread the real anchor (or null) — NEVER fabricate now(). A stampless
     // recording yields events with t:null/tMs:null, matching the export's startEpochMs:null.
     const events = gangliorEvents(cvhr, ambulatory ? [] : stages, rec.t0Ms != null ? rec.t0Ms : null, sqi, times, epochPos, _accEx ? _accEx.movementOnsets : null);
@@ -7084,7 +7236,7 @@
     const p = r.profile || {};
     const round = (v, d = 2) => (v == null ? null : typeof v === 'number' ? +v.toFixed(d) : v);
     // ACC full-pipeline (reuse the render-time computation when present; else compute once)
-    const accEx = r._accEx || (r.deviceACC && r.deviceACC.length && accExtras ? accExtras(r.deviceACC, r.accFs, r.t0Ms, r.durSec, r.epochs, r.stages) : null);
+    const accEx = r._accEx || (r.deviceACC && r.deviceACC.length && accExtras ? accExtras(r.deviceACC, r.accFs, r.t0Ms, axisEndSec(r), r.epochs, r.stages) : null);
     // per-5-min RRacc (median of high-confidence 30-s epochs) for timeseries alignment
     const accRespAt = ecgAccRespAt(accEx, r.epochs);
     const _geom = baevskyGeom(r.hrvAbsentReason ? [] : r.nn); // ∅ a zero-span series holds no interval · Baevsky-SI inputs for the envelope (FOLLOWUP P4)
@@ -7145,6 +7297,7 @@
         /* ∅ A ZERO ANCHOR IS AN ANCHOR, never absence. The DSP reshape carries a 0 through now
            (`ecgdex-dsp.js:3831`), and this line nulled it again one layer later. */
         startEpochMs: r.t0Ms != null ? r.t0Ms : null,
+        ...settleExportKeys(r),
         beats: r.nBeats,
         epochs5min: r.epochs.length,
         longRecording: r.longRec,
@@ -7630,6 +7783,7 @@
         epochs: r.epochs.map((e) => {
           const o = {
             tMin: e.tMin,
+            tMs: ecgEpochMs(r, e),
             beats: e.n,
             /* The seconds those beats cover — see the node export's own projection (Tern batch
                121 A3). The two lists move together by the SHARED-SHAPE mandate. */
@@ -8444,8 +8598,9 @@
        exist only in this scope; `ECG_AXIS_MAX_STEP_MS` below is the pre-stated step bound this node
        already derived for its fs gate, reused rather than re-tuned. `spanMs` is handed over because
        the spine's own success object reports the span it measured the rate over. */
-    /* ONE GRID. `_SQ_EPOCH_SEC` is the same 300 s the epoch engine above walks and the HRV and staging
-       code already use, so the strip cannot drift onto a grid of its own (§6's last box). A test pins
+    /* ONE WINDOW LENGTH. `_SQ_EPOCH_SEC` is the same 300 s the epoch engine above walks and the HRV and
+       staging code already use. The strip describes the whole recording, so it opens at the first
+       sample; the epochs open at the settle floor or at a fusion window (EDGE-SETTLE-FLOOR §4.2). A test pins
        the two together over the committed fixtures. */
     var ecgDrift = _ecgDriftProfile(ecgAxisAnchors, ecgHostAx, t0Ms, ECG_AXIS_MAX_STEP_MS, _SQ_EPOCH_SEC);
     var ecgAxisApplied = false;
@@ -9108,14 +9263,21 @@
        · a non-finite stamp                          → that row unplaced
        · a stamp after the last kept beat            → unplaced, NOT clamped to `tt[N-1]`
      The last one is the trap: clamping would refuse the final epoch over a seam that lies outside
-     every window, and an over-refusal reads exactly like a correct one. */
-  function placeRecordedSeams(recordedSeams, axisFn, nnPeak, tt, N) {
+     every window, and an over-refusal reads exactly like a correct one.
+
+     `edgeMs` is present on a record the edge-settle floor cut. A stamp the record holds outside the
+     cut is LOCATED, so it counts as placed, and it contributes no second: no scored window holds it. */
+  function placeRecordedSeams(recordedSeams, axisFn, nnPeak, tt, N, edgeMs) {
     var out = { seamSec: /** @type {number[]} */ ([]), placed: 0, unplaced: 0 };
     if (!Array.isArray(recordedSeams) || !recordedSeams.length) return out;
     for (var i = 0; i < recordedSeams.length; i++) {
       var tMs = recordedSeams[i] && recordedSeams[i].tMs;
       if (typeof axisFn !== 'function' || tMs == null || !isFinite(tMs) || !(N > 0)) {
         out.unplaced++;
+        continue;
+      }
+      if (edgeMs && (tMs <= edgeMs.fromMs || (tMs > edgeMs.toMs && tMs <= edgeMs.endMs))) {
+        out.placed++;
         continue;
       }
       var k = 0;
@@ -10533,7 +10695,7 @@
       night: night,
       nightReason: night ? null : refReason,
       windows: windows,
-      gridBasis: 'windows of ' + epochSec + ' s from the first sample, the same grid the HRV and staging epochs use',
+      gridBasis: 'windows of ' + epochSec + ' s from the first sample; the HRV and staging epochs have the same length and open at `recording.epochGridStartMs`',
       coverage: { firstAnchorRelMs: n ? pts[0].d : null, lastAnchorRelMs: n ? pts[n - 1].d : null, anchors: n },
       /* §∅ — AN EMPTY LIST IS A MEASURED ZERO ONLY WHERE THE WALK RAN. Under two anchors there is no
          adjacent gap to examine, so the list is `null` with its reason and `stepsExamined` says how
@@ -11260,6 +11422,7 @@
         source: 'ecg',
         contentId: _contentId,
         startEpochMs: r.t0Ms != null ? r.t0Ms : null,
+        ...settleExportKeys(r),
         // Declare the recording LENGTH so the Integrator can place a real window on this leg.
         // CAPTURE-HOST-INTEGRATOR-FOLD §2: without a duration key, integrator-dsp adaptEnvelopeNode
         // derives endMs from the LAST event only — so an EVENT-SPARSE ECG segment (e.g. a short clean
@@ -11267,7 +11430,7 @@
         // EXCLUDED from the fold's overlap intersection, dropping the strongest concurrent leg even
         // though its raw ECG genuinely overlapped the other nodes. `durSec` is the key the adapter
         // already honors generically (DEEP-AUDIT-II §7.6, added for MotionDex) — additive + back-compat.
-        durSec: r.durSec != null ? r.durSec : null,
+        durSec: r.settle && r.settle.applied ? r.settle.recordedDurSec : r.durSec != null ? r.durSec : null,
         // …and the CLOCK end alongside it (the duration-semantics ruling, option (c)). `durSec` is DATA
         // seconds here (`n / fs`), so `t0 + durSec` is NOT where the recording ends whenever the link
         // dropped — it lands short by exactly the dropout time. `integrator-dsp normalizeFile` already
@@ -11697,6 +11860,7 @@
              from a committed export instead of only from a raw-corpus re-analysis. */
           return {
             tMin: e.tMin,
+            tMs: ecgEpochMs(r, e),
             hr: nz(e.hr),
             rmssd: nz(e.rmssd),
             sdnn: nz(e.sdnn),
@@ -11940,7 +12104,7 @@
     }
     if (_sourceTag(opts.source)) rec.source = opts.source;
     if (opts.offsetMin != null && rec.offsetMin == null) rec.offsetMin = opts.offsetMin;
-    var r = analyze(rec, null);
+    var r = analyzeSettled(rec, null, opts.epochWindow);
     if (r.offsetMin == null && rec.offsetMin != null) r.offsetMin = rec.offsetMin; // carry zone (analyze doesn't propagate it)
     return r;
   }
@@ -11976,6 +12140,9 @@
   global.ECGDSP.epochEngine = epochEngine;
   global.ECGDSP.baevskyGeom = baevskyGeom; // FOLLOWUP-FINDINGS P4 — ONE source for both node-export builders (app buildV2 + orchestrate); pure, so the two are gateable against each other
   global.ECGDSP.compute = compute;
+  global.ECGDSP.axisEndSec = axisEndSec;
+  global.ECGDSP.analyzeSettled = analyzeSettled; // the app's road and `compute`'s road, one floor
+  global.ECGDSP.settlePlan = settlePlan;
   global.ECGDSP.computeResult = ecgComputeResult; // the `r` that `buildSummaryExport` reads — the fixture's only road to it
   global.ECGDSP.buildNodeExport = ecgBuildNodeExport;
   global.ECGDSP.buildSummaryExport = ecgBuildSummaryExport; // the app's old `buildV2`, headless and fixture-backed

@@ -67,6 +67,10 @@
  * that file's own `unpackLsb`, so this inverse cannot drift away from the reader.
  *
  *   node tools/make-synthetic-raw-frames.mjs [outdir]      (default: uploads/)
+ *
+ * WRITE-ROOT READING (brief WRITE-ROOT-ADOPTION-2026-11-03 §3, `pending` row 2026-12-17). The
+ * output directory is the argument or `uploads`, and both resolve from the directory of the RUN. The
+ * root of this file only names the modules that it loads.
  * ════════════════════════════════════════════════════════════════════════════ */
 import fs from 'node:fs';
 import path from 'node:path';

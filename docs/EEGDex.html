@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="5a8bd44a9628" data-compute-hash="26d760e09c30">
+<html lang="en" data-manifest-hash="ee96ee6c266b" data-compute-hash="63823e898b4e">
 <head>
 <!--
   EEGDex.src.html — Tepna
@@ -12,7 +12,7 @@
 <!-- CSP: browser-enforces the no-network invariant. connect-src 'none' blocks every outbound request;
      script-src is STRICT ('self' + per-inline-script sha256, NO 'unsafe-inline'). EEGDex ships zero
      inline scripts (all init lives in eegdex-app.js), so the hash list is empty by construction. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-0GsYtNX2HCsVGgm88Fl8lAeh+KYDGJDH/3nmZTTne0A=' 'sha256-1qNgjyyIb67Ff5+G/lR45L7aG3QJBz7DqWMPiOuIWRw=' 'sha256-45IZNhthqEYuwfu8VKrZM827nLilOhkLXpKeCdhUp2c=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-B4+TSPtldCcuKazr3rG84DwnG8eLYrgt476Lzo/CWnQ=' 'sha256-DzJBg2nNwQg09mVCZABzM1Rgm0bGJUVcvPi/M4WwO6k=' 'sha256-EX4t63dvYon2sUG5thj35dMFRtgmpupOI6/sGU47ZWg=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-GMOcnpJQes/qG8GoSza2HUvQxiCn+iu8sCW8oVBEbEo=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-U80u+H4Z496CXKsor7wNVVBn/U9b4qm4aEGz4xepqgo=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-dylVbsIdt9zlUDhqhCff5XzXUuY7eunmq8Yr6nB9QyM=' 'sha256-eXotCo/mx8zeJj3Vtf19Fx0PDu7pZNvsRoPlwIOSwrE=' 'sha256-jvBrXg42at2U2oRisN4s6Acd3p0hdbDmTKIufTaWe/I=' 'sha256-siuGyTbzmwoBV3OA0SQ5qDCENPq6Bk+LHHvG4MxauiA=' 'sha256-u2FclugDFBGlNRnGtaklXjjf+ebDqZehpukrYWfaB/Q=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ=' 'sha256-yqCa6QorioJNTALVWghOuEcz8iheCFHQtG1jYSk1uwQ=' 'sha256-z9OjHF6Ppt7iIsMfxZSWc3WdPQ1vU4HezDbd1ODkkSM='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-0GsYtNX2HCsVGgm88Fl8lAeh+KYDGJDH/3nmZTTne0A=' 'sha256-1qNgjyyIb67Ff5+G/lR45L7aG3QJBz7DqWMPiOuIWRw=' 'sha256-45IZNhthqEYuwfu8VKrZM827nLilOhkLXpKeCdhUp2c=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-B4+TSPtldCcuKazr3rG84DwnG8eLYrgt476Lzo/CWnQ=' 'sha256-DzJBg2nNwQg09mVCZABzM1Rgm0bGJUVcvPi/M4WwO6k=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-GMOcnpJQes/qG8GoSza2HUvQxiCn+iu8sCW8oVBEbEo=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-U80u+H4Z496CXKsor7wNVVBn/U9b4qm4aEGz4xepqgo=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-dylVbsIdt9zlUDhqhCff5XzXUuY7eunmq8Yr6nB9QyM=' 'sha256-eXotCo/mx8zeJj3Vtf19Fx0PDu7pZNvsRoPlwIOSwrE=' 'sha256-kHaQGwyFut94hBvqlI6c9BUyXGSHLalMqwDbdi4DZpI=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-siuGyTbzmwoBV3OA0SQ5qDCENPq6Bk+LHHvG4MxauiA=' 'sha256-u2FclugDFBGlNRnGtaklXjjf+ebDqZehpukrYWfaB/Q=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ=' 'sha256-yqCa6QorioJNTALVWghOuEcz8iheCFHQtG1jYSk1uwQ=' 'sha256-ytBJK8FCwASVNoVEFFqniB4uMPxrUjgTAiHTG6sR4TM=' 'sha256-z9OjHF6Ppt7iIsMfxZSWc3WdPQ1vU4HezDbd1ODkkSM='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>EEGDex — Sleep EEG Analyzer · v3.11.1</title>
@@ -3132,6 +3132,23 @@ body.light .eb-div{background:rgba(0,0,0,.10)}
     MOS_LONG: 15, // McGill OxiMetry ODI-4 grade thresholds
     QFLOOR: 50 // HRV consensus quality floor (%)
   });
+  /* ── EDGE-SETTLE FLOORS ────────────────────────────────────────────────────────────────────────────
+     Seconds that each sensor needs at the start and at the end of a session before its signal is
+     clean. Source: `briefs/EDGE-SETTLE-FLOOR-2026-10-18-BRIEF.md` §3 and §4.1 — the p95 settle time
+     over the 90 folded nights, read on 2026-10-20 with `tools/edge-settle.mjs`. Fixed, never fitted
+     per night: a cut that each night measures on its own signal lets the data choose the data.
+
+     `MIN_SPAN_SEC` is one 5-min epoch. A recording that keeps less than that after the floors keeps
+     its whole span and names the reason, because the floors were measured on whole nights.
+
+     OUTSIDE `K` ON PURPOSE. `KERNEL_HASH` covers `K`, and six of the nine nodes have no measured
+     floor. Each export that applies a floor prints the floor itself, so a drift is visible there. */
+  var EDGE_SETTLE = Object.freeze({
+    MIN_SPAN_SEC: 300,
+    ecg: Object.freeze({ sensor: 'polar-h10', startSec: 140, endSec: 210 }),
+    ppg: Object.freeze({ sensor: 'polar-verity-sense', startSec: 270, endSec: 260 }),
+    oxy: Object.freeze({ sensor: 'o2ring', startSec: 60, endSec: 50 })
+  });
   function fnv1a(s) {
     var h = 0x811c9dc5;
     for (var i = 0; i < s.length; i++) {
@@ -3142,7 +3159,7 @@ body.light .eb-div{background:rgba(0,0,0,.10)}
   }
   var KERNEL_VERSION = '1.0.0';
   var KERNEL_HASH = fnv1a(KERNEL_VERSION + '|' + JSON.stringify(K));
-  g.DexKernel = { K: K, VERSION: KERNEL_VERSION, HASH: KERNEL_HASH, fnv1a: fnv1a };
+  g.DexKernel = { K: K, VERSION: KERNEL_VERSION, HASH: KERNEL_HASH, EDGE_SETTLE: EDGE_SETTLE, fnv1a: fnv1a };
 })(typeof window !== 'undefined' ? window : globalThis);
 </script>
 <script data-inline-src="ganglior-provenance.js">/* ═════════════════════════════════════════════════════════════════
@@ -15148,7 +15165,9 @@ global.EegRegistry = {
     if (!carrier.length) return { ok: false, reason: 'no-night', node: node, message: 'This EEGDex export carries no recording block and no sleep block, so there is no night to show.' };
     // the events, chronological by tMs on a COPY. An event with no stamp sorts LAST in arrival
     // order, which states the absence instead of reading it as 1970 (the CPAPDex comparator).
-    var events = Array.isArray(json.ganglior_events) ? json.ganglior_events.slice() : [];
+    // `eventsAbsent` says that the export holds no list, so a reader never prints a count of 0 for it.
+    var eventsAbsent = !Array.isArray(json.ganglior_events);
+    var events = eventsAbsent ? [] : json.ganglior_events.slice();
     events.sort(function (a, b) {
       var ka = a && typeof a.tMs === 'number' && isFinite(a.tMs) ? a.tMs : null;
       var kb = b && typeof b.tMs === 'number' && isFinite(b.tMs) ? b.tMs : null;
@@ -15163,6 +15182,7 @@ global.EegRegistry = {
       elements: carrier,
       view: eegReviewSummary(json),
       events: events,
+      eventsAbsent: eventsAbsent,
       provenance: (json.schema && json.schema.provenance) || null,
       generated: (json.schema && json.schema.generated) || null,
       derivedFrom: (json.schema && json.schema.derivedFrom) || null,
@@ -16858,7 +16878,7 @@ __exports.EEGDSP = window.EEGDSP;
   function reviewBannerHtml(review) {
     var p = (review && review.provenance) || null,
       made = p && (p.buildHash || p.manifestHash || p.build) ? String(p.buildHash || p.manifestHash || p.build) : null,
-      n = review && review.events ? review.events.length : 0;
+      n = review && Array.isArray(review.events) && !review.eventsAbsent ? review.events.length : null;
     return (
       '<span class="erb-tag"><span class="erb-dot"></span>Review mode</span><span>' +
       esc(
@@ -16870,9 +16890,10 @@ __exports.EEGDSP = window.EEGDSP;
       /* SLX-5 (reviewer item 945, S2) · THE COUNT CARRIES ITS DISC. The whole sentence was one escaped
          string, so no disc could sit on its one figure. The count is of stored stage changes, so it
          takes the grade of the hypnogram that made them. */
-      evBadge('Hypnogram') +
+      (n == null ? '' : evBadge('Hypnogram')) +
       ' ' +
-      esc(n + ' stage-change events are stored. The export carries no raw samples, so the figures over them are greyed below.') +
+      /* A list that the export does not carry is named. `0` is the count of a stored, empty list. */
+      esc((n == null ? 'The export carries no stage-change event list. ' : n + ' stage-change events are stored. ') + 'The export carries no raw samples, so the figures over them are greyed below.') +
       '</span>'
     );
   }

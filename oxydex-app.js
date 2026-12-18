@@ -196,6 +196,9 @@ function exportJSON() {
     },
     recording: {
       startEpochMs: _aT0 != null ? _aT0 : null,
+      // EDGE-SETTLE-FLOOR item 3 — the settled span is a fact of ONE night, so it follows the
+      // single-night rule `coverage` follows.
+      ...(nights.length === 1 ? OxyDex.settleExportKeys(nights[0]) : {}),
       offsetMin: _aF && _aF.offsetMin != null ? _aF.offsetMin : null,
       coverage: _aCov,
       timingSource: _aTS,

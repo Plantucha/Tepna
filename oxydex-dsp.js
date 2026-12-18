@@ -698,7 +698,7 @@
               if (!window._csvParseErrors) window._csvParseErrors = [];
               window._csvParseErrors.push(escHTML(file.name) + ': binary decoded to ' + (_binRows ? _binRows.length : 0) + ' rows (need \u226560).');
             }
-            var _binNight = _binRows && _binRows.length >= 60 ? processNight(_binRows, file.name) : null;
+            var _binNight = _binRows && _binRows.length >= 60 ? processNight(_binRows, file.name, { settle: true }) : null;
             // FINISHED-WORK-IMPROVEMENTS §A 2a — a .bin/.dat night's timebase is the RING RTC (via the
             // 14-digit filename stamp); mark it so the drop-batch matcher below knows this is the
             // RTC-auditable population (a CSV night is host-stamped by the phone — attaching a
@@ -892,7 +892,7 @@
           for (var _sgi = 0; _sgi < _oxySegs.length; _sgi++) {
             var _seg = _oxySegs[_sgi];
             if (_seg && _seg.length >= 60) {
-              _oxyNights.push(processNight(_seg, file.name));
+              _oxyNights.push(processNight(_seg, file.name, { settle: true }));
             } else if (_seg && _seg.length) {
               if (!window._csvParseErrors) window._csvParseErrors = [];
               window._csvParseErrors.push(escHTML(file.name) + ': session ' + (_sgi + 1) + ' of ' + _oxySegs.length + ' holds ' + _seg.length + ' rows, under the 60-row floor \u2014 no night built.');
@@ -3829,6 +3829,80 @@
      pre-call array, keep your own copy; if you read `rows` after the call, you are reading the night as
      the detector saw it, which is the right population to pair with the verdicts (pb-operating-point
      does exactly that, and says so). */
+  /* ── THE EDGE-SETTLE FLOOR (EDGE-SETTLE-FLOOR-2026-10-18, items 2 and 3) ─────────────────────────
+     The ring still settles after `trimSensorWarmup` removed its frozen placeholder rows. A metric
+     reads the rows from `t0Ms + start floor` to `last stamp - end floor`. The floor applies on the
+     app road and on `compute`, through `params.settle`. A direct `processNight` call keeps every row:
+     the NSRR tools feed it a polysomnograph's SpO2, and no settle floor was measured on that sensor.
+
+     The caller's array is not cut. `firstRow` is the index of the first row a metric reads. */
+  /** @param {any[]} rows @param {any} t0Ms @returns {any} */
+  function oxySettlePlan(rows, t0Ms) {
+    var ES = DexKernel.EDGE_SETTLE,
+      F = ES.oxy,
+      n = rows.length,
+      endMs = null,
+      plan = { applied: false, reason: /** @type {string|null} */ (null), sensor: F.sensor, startFloorSec: F.startSec, endFloorSec: F.endSec };
+    for (var q = n - 1; q >= 0 && endMs == null; q--) if (rows[q] && rows[q].tMs != null && isFinite(rows[q].tMs)) endMs = rows[q].tMs;
+    plan.firstRow = 0;
+    plan.endRow = n;
+    plan.computeStartMs = t0Ms;
+    plan.computeEndMs = endMs;
+    if (t0Ms == null || !isFinite(t0Ms) || endMs == null) {
+      plan.reason = 'no-stamped-rows';
+      return plan;
+    }
+    var from = t0Ms + F.startSec * 1000,
+      to = endMs - F.endSec * 1000;
+    if (!(to - from >= ES.MIN_SPAN_SEC * 1000)) {
+      plan.reason = 'recording-shorter-than-floors';
+      return plan;
+    }
+    var a = 0,
+      b = n;
+    while (a < n && !(rows[a].tMs != null && rows[a].tMs >= from)) a++;
+    while (b > a && !(rows[b - 1].tMs != null && rows[b - 1].tMs <= to)) b--;
+    /* A hole can leave almost no rows between the floors. The night builder needs 60 rows. */
+    if (b - a < 60) {
+      plan.reason = 'too-few-rows-between-floors';
+      return plan;
+    }
+    plan.applied = true;
+    plan.firstRow = a;
+    plan.endRow = b;
+    plan.computeStartMs = from;
+    plan.computeEndMs = to;
+    return plan;
+  }
+
+  /* An exported event names its row in the RECORDING, so a consumer that lays it over the 1 Hz series
+     lands on the event. Two lists can share one event object, and each object moves once. */
+  function _oxyShiftEventRows(lists, by) {
+    var seen = new Set();
+    lists.forEach(function (list) {
+      (Array.isArray(list) ? list : []).forEach(function (ev) {
+        if (!ev || seen.has(ev)) return;
+        seen.add(ev);
+        ['startIdx', 'nadirIdx', 'endIdx', 'onset'].forEach(function (k) {
+          if (typeof ev[k] === 'number') ev[k] += by;
+        });
+      });
+    });
+  }
+
+  /** @param {any} night @returns {any} */
+  function oxySettleExportKeys(night) {
+    var p = night && night.settle;
+    if (!p) return {};
+    return {
+      computeStartMs: p.computeStartMs,
+      computeEndMs: p.computeEndMs,
+      edgeSettle: { applied: p.applied, reason: p.reason, sensor: p.sensor, startFloorSec: p.startFloorSec, endFloorSec: p.endFloorSec },
+      epochGridStartMs: night.epochGrid ? night.epochGrid.startMs : null,
+      epochGridSource: night.epochGrid ? night.epochGrid.source : null
+    };
+  }
+
   function processNight(rows, fname, params) {
     /* THE ODI CRITERION INJECTION POINT (residue 2026-09-13-odi-threshold-has-no-injection-point).
        `params` is OPTIONAL and LAST, so every call written before it existed is unchanged — and with it
@@ -3845,10 +3919,10 @@
        criterion — so an override of 3 makes the two agree by arithmetic, which `odiCriterion` records. */
     var odiDrop = DexKernel.K.ODI_DROP;
     if (params != null) {
-      var _okKeys = { dropPct: 1 };
+      var _okKeys = { dropPct: 1, settle: 1, epochWindow: 1 };
       for (var _k in params) {
         if (Object.prototype.hasOwnProperty.call(params, _k) && !_okKeys[_k]) {
-          throw new Error('processNight: unknown params key "' + _k + '" — the only override is dropPct');
+          throw new Error('processNight: unknown params key "' + _k + '" — the only keys are dropPct, settle and epochWindow');
         }
       }
       if (Object.prototype.hasOwnProperty.call(params, 'dropPct') && params.dropPct != null) {
@@ -3883,6 +3957,18 @@
     var _seamStamps = [];
     for (var _ssi = 0; _ssi < rows.length; _ssi++) _seamStamps.push(rows[_ssi] ? rows[_ssi].tMs : null);
     var _seamScan = seamScan(_seamStamps, { label: 'oxydex' });
+    /* The seam scan above and the absent-reading pass read the WHOLE recording. From here `rows` is
+       the settled span, and `_whole` is the recording, for the span facts and the 1 Hz series. */
+    var _whole = rows,
+      _settle = params != null && params.settle === true ? oxySettlePlan(rows, t0Ms) : null;
+    if (_settle && _settle.applied) {
+      rows = rows.slice(_settle.firstRow, _settle.endRow);
+      /* The parser hangs its own facts on the array (the dropped-row ledger, the source flags), and
+         `slice` copies the rows alone. */
+      Object.keys(_whole).forEach(function (k) {
+        if (!/^\d+$/.test(k)) /** @type {any} */ (rows)[k] = /** @type {any} */ (_whole)[k];
+      });
+    }
     var stats = computeStats(rows);
     /* The loop above nulled every such reading before `computeStats` ran, so the stats pass counted
        none of them and this count is the whole count. */
@@ -4250,6 +4336,15 @@
     var vo2est = computeVO2maxEstimate(rows, hrv, dfa, hrNadirT, UP.age);
     var bpProj = null; // BP projection REMOVED 2026-06-21 (external-review WP-A) — cuffless BP from oximetry is indefensible
     var karv = computeKarvonenZones(rows, hrv, vo2est, odi4, hypDose, sleepArch, stageProxy, UP.age);
+    /* §4.3 — the floor shortens what a metric reads, never what the device recorded. Every rate above
+       divided by the settled span, and these facts describe the recording. `n` goes with
+       `durationMin`: a consumer reads the sample interval as the one over the other. */
+    if (_settle && _settle.applied) {
+      var _wholeStats = computeStats(_whole);
+      ['durationMin', 'clockNonMonotonic', 'durationInflated', 'start', 'end', 'startTs', 'n', 'nSpo2'].forEach(function (k) {
+        /** @type {any} */ (stats)[k] = /** @type {any} */ (_wholeStats)[k];
+      });
+    }
     var night_obj = {
       date: date,
       t0Ms: t0Ms,
@@ -4266,7 +4361,7 @@
          `dex-export.js` — which is inlined into all 8 bundles and would serialise a fleet-wide
          re-verification for a label change. Measured: nothing reads `coverage.kind` today, so this
          buys honesty in the export for a human reader, not behaviour. */
-      coverage: _oxyLabelCoverage(oxyCoverage(rows, t0Ms), stats),
+      coverage: _oxyLabelCoverage(oxyCoverage(_whole, t0Ms), stats),
       fname: fname,
       stats: stats,
       spikes: spikes,
@@ -4359,7 +4454,15 @@
     // from the SAME cleaned 1 Hz rows every metric reads, keyed on tMin from t0Ms (matches ECG/PPG's
     // node-relative grid). Feeds the Integrator HR-hat 3rd corner + a 2nd per-epoch motion series for
     // the correlated-TCH ρ (only PpgDex had one). Additive; empty when rows/t0Ms are absent.
-    night_obj.tchEpochs = oxyBuildEpochSeries(rows, t0Ms);
+    /* A node on its own opens the grid at its start floor, and a fusion run hands over one window for
+       every leg (§4.2). */
+    var _win = params != null && params.epochWindow && Number.isFinite(params.epochWindow.startMs) ? params.epochWindow : null;
+    night_obj.epochGrid = {
+      startMs: _win ? _win.startMs : _settle && _settle.applied ? _settle.computeStartMs : t0Ms,
+      endMs: _win && Number.isFinite(_win.endMs) ? _win.endMs : null,
+      source: _win ? 'common-window' : 'own-start'
+    };
+    night_obj.tchEpochs = oxyBuildEpochSeries(rows, t0Ms, night_obj.epochGrid);
     /* THE SCAN SHIPS WHETHER OR NOT IT FOUND ANYTHING (§∅). A reader cannot tell "scanned, clean"
        from "no tripwire here" unless the clean case says so, so the summary is unconditional and
        moves every night's export bytes once — the detail lists are conditional, as `clockResyncs`
@@ -4387,7 +4490,7 @@
         var _keptEpochs = [];
         for (var _eI = 0; _eI < night_obj.tchEpochs.length; _eI++) {
           var _ep = night_obj.tchEpochs[_eI];
-          var _epStart = t0Ms + _ep.tMin * 60000;
+          var _epStart = _ep.tMs;
           var _epV = seamWindowVerdict(_seamScan, _epStart, _epStart + 300000);
           if (_epV.continuous === false) {
             _seamRefusals.push({ series: 'tchEpochs', tMin: _ep.tMin, reason: 'clock-seam', seams: _epV.seams.length });
@@ -4401,7 +4504,7 @@
     if (_seamRefusals.length) night_obj.clockSeamRefusals = _seamRefusals;
     // The oximeter's primary signal at its recorded rate — see oxyBuildSpo2Series. Additive; null
     // when rows/t0Ms are absent, so a consumer can distinguish "no field" from "no usable SpO2".
-    night_obj.spo2Series = oxyBuildSpo2Series(rows, t0Ms, 'spo2');
+    night_obj.spo2Series = oxyBuildSpo2Series(_whole, t0Ms, 'spo2');
     /* THE THIRD CORNER'S HR, AT THE RATE IT WAS RECORDED (TRIO-ARTIFACT-GATE — the `ms;hr;c` corpus).
        The node exported pulse rate ONLY as 5-min `tchEpochs[].hr` medians — ~300 samples folded into
        one number. Measured on the committed trio corpus: 0 of 40 OxyDex exports carried any HR
@@ -4410,7 +4513,7 @@
        harder blocker than a missing confidence channel, and it was invisible because the epoch hat
        runs fine and produces plausible numbers from the same exports.
        Same 1 Hz uniform grid + explicit holes as spo2Series, from the same rows. */
-    night_obj.hrSeries = oxyBuildSpo2Series(rows, t0Ms, 'hr');
+    night_obj.hrSeries = oxyBuildSpo2Series(_whole, t0Ms, 'hr');
     // Asleep/Awake per 30-s epoch — see computeSleepWake. Additive; null under 1 h or without stamps.
     night_obj.sleepWake = computeSleepWake(rows, t0Ms);
     /* MEASUREMENT-PROVENANCE-ROADMAP §3 — the END of the measured window, from the last stamped row
@@ -4442,7 +4545,7 @@
         ? SignalFrame.computeContentId({
             signalType: 'spo2',
             kind: 'samples',
-            samples: rows.map(function (r) {
+            samples: _whole.map(function (r) {
               return r.spo2;
             }),
             t0Ms: t0Ms != null ? t0Ms : null,
@@ -4450,6 +4553,10 @@
           })
         : null;
     _oxyRecordedMin(night_obj);
+    if (_settle) {
+      night_obj.settle = _settle;
+      if (_settle.applied) _oxyShiftEventRows([desat && desat.events, desat && desat.eventsAll, _oscEpisodes], _settle.firstRow);
+    }
     return night_obj;
   }
 
@@ -10389,7 +10496,10 @@
     opts = opts || {};
     var stats = n && n.stats;
     if (!n || !stats) return null;
-    var t0 = n.t0Ms != null && isFinite(n.t0Ms) ? n.t0Ms : null;
+    /* The window names what the metric READ. With the settle floor applied it opens at the first
+       settled row, and `tEndMs` is already the last row the metrics read. */
+    var settled = n.settle && n.settle.applied ? n.settle : null;
+    var t0 = settled ? settled.computeStartMs : n.t0Ms != null && isFinite(n.t0Ms) ? n.t0Ms : null;
     var tEnd = n.tEndMs != null && isFinite(n.tEndMs) ? n.tEndMs : null;
     if (t0 == null || tEnd == null || tEnd <= t0) return null; // no placeable window → no block (never fabricate one)
     var code = opts.code && typeof opts.code === 'object' ? { manifestHash: opts.code.manifestHash, computeHash: opts.code.computeHash } : oxyBundleCodeIdentity();
@@ -10413,7 +10523,10 @@
           ? 'single device clock; the host offset is DECLARED on recording.rtcOffsetS, never applied (no second stamp per sample to spread against)'
           : 'single device clock — the O2Ring RTC is the only timebase on this input; no host stamp to measure spread against'
     };
-    var quality = { n: stats.n != null ? stats.n : null, durationMin: stats.durationMin != null ? stats.durationMin : null };
+    var quality = {
+      n: settled ? settled.endRow - settled.firstRow : stats.n != null ? stats.n : null,
+      durationMin: settled ? +((tEnd - t0) / 60000).toFixed(1) : stats.durationMin != null ? stats.durationMin : null
+    };
     var mk = function (metricId, value, basis) {
       if (value == null || typeof value !== 'number' || !isFinite(value)) return null; // unmeasured ⇒ no block
       var b = {
@@ -10769,15 +10882,20 @@
   // coverage publishes `hr: null` with its `hrN` count beside it and KEEPS its motion; only a window
   // that held neither channel is dropped. PURE; [] when rows/t0Ms absent. The O2Ring's motion
   // column makes this the SECOND per-epoch motion series in the HR triplet → unblocks correlated-TCH ρ.
-  function oxyBuildEpochSeries(rows, t0Ms) {
+  /** @param {any[]} rows @param {any} t0Ms @param {any} [grid] @returns {any[]} */
+  function oxyBuildEpochSeries(rows, t0Ms, grid) {
     if (!rows || !rows.length || t0Ms == null) return [];
+    /* WHERE THE GRID OPENS (EDGE-SETTLE-FLOOR-2026-10-18 §4.2). LAST and optional: absent, the grid
+       opens at `t0Ms`. `endMs` is the common end of a fusion window, and no window runs past it. */
     var EP = 300000,
+      g0 = grid && Number.isFinite(grid.startMs) ? grid.startMs : t0Ms,
+      gEnd = grid && Number.isFinite(grid.endMs) ? grid.endMs : Infinity,
       bins = {}; // 5 min in ms
     for (var i = 0; i < rows.length; i++) {
       var r = rows[i];
       if (!r || r.tMs == null) continue;
-      var k = Math.floor((r.tMs - t0Ms) / EP);
-      if (k < 0) continue;
+      var k = Math.floor((r.tMs - g0) / EP);
+      if (k < 0 || g0 + (k + 1) * EP > gEnd) continue;
       var b = bins[k];
       if (!b) {
         b = { hr: [], mo: [] };
@@ -10846,7 +10964,14 @@
         /* `hrStat` — R5-HR-TRIPLET-FOLLOWUPS. This leg is the ODD ONE on statistic: ECGDex and
            PpgDex both publish 60000/mean(RR), this publishes the median of 1 Hz rates, and the two
            differ by 0.299 bpm on real RR — the size of the bias R5 attributed to the O2Ring itself. */
-        out.push({ tMin: k * 5, hr: hrCovered >= 60 && mh != null ? +mh.toFixed(1) : null, hrN: hrCovered, hrStat: 'mean-rate', motionIndex: mm != null ? +mm.toFixed(3) : null });
+        out.push({
+          tMin: +((g0 + k * EP - t0Ms) / 60000).toFixed(4),
+          tMs: g0 + k * EP,
+          hr: hrCovered >= 60 && mh != null ? +mh.toFixed(1) : null,
+          hrN: hrCovered,
+          hrStat: 'mean-rate',
+          motionIndex: mm != null ? +mm.toFixed(3) : null
+        });
       });
     return out;
   }
@@ -10969,10 +11094,10 @@
     }
     return block;
   }
-  function oxyComputeNight(input, fname) {
+  function oxyComputeNight(input, fname, epochWindow) {
     var rows = _oxyRowsFromInput(input);
     if (!rows || rows.length < 1) return null;
-    return processNight(rows, fname || null);
+    return processNight(rows, fname || null, { settle: true, epochWindow: epochWindow || null });
   }
 
   // Public namespace — the headless surface the orchestrator + app both reach.
@@ -10981,7 +11106,7 @@
   OxyDex.compute = function (input, opts) {
     opts = opts || {};
     var fname = opts.fname || (input && input.provenance && input.provenance.files && input.provenance.files[0]) || (input && input.fname) || null;
-    var night = oxyComputeNight(input, fname);
+    var night = oxyComputeNight(input, fname, opts.epochWindow);
     if (!night) return null;
     var kfmt = opts.kernel ? { version: opts.kernel.VERSION, hash: opts.kernel.HASH } : null;
     var el = oxyBuildNightElement(night, { provenance: opts.provenance !== undefined ? opts.provenance : null, kernel: kfmt, ecgFusion: null, ansAge: null, code: opts.code || null });
@@ -11005,6 +11130,7 @@
       recording: {
         source: 'spo2',
         startEpochMs: t0,
+        ...oxySettleExportKeys(night),
         offsetMin: opts.offsetMin != null ? opts.offsetMin : null,
         durationMin: night.stats ? night.stats.durationMin : null,
         beats: night.stats ? night.stats.n : null,
@@ -11102,6 +11228,7 @@
   // OXYDEX-HR-ARTIFACT-RUNAWAY-FIX Fix 2: expose the warm-up trim for the regression harness + any
   // headless caller that wants to pre-clean rows the way processNight does.
   OxyDex.trimSensorWarmup = trimSensorWarmup;
+  OxyDex.settleExportKeys = oxySettleExportKeys; // EDGE-SETTLE-FLOOR item 3 — one key set for compute and the app
   OxyDex.coverage = oxyCoverage; // INTEGRATOR-GAP-AWARE-OVERLAP part 2 — pure, so the segment derivation is gateable
   OxyDex.cleanArtifactHR = cleanArtifactHR; // exposed for the OXYDEX-HR-ARTIFACT-RUNAWAY-FIX regression gate
   OxyDex.computeGatedNadir = computeGatedNadir; // exposed for the OXYDEX-NADIR-HONESTY regression gate

@@ -44,6 +44,16 @@
  *   node tools/respcv-lomb-share.mjs --json --write audits/RESPCV-LOMB-SHARE-2026-11-10.json
  *   node tools/respcv-lomb-share.mjs --runs 1
  *   node tools/respcv-lomb-share.mjs --selftest
+ *
+ * THE JUDGE READING (WRITE-ROOT-ADOPTION §6). The share belongs to the DSP file of the tree this file resolves.
+ * A run launched from another worktree timed the code of this checkout and published the share for that
+ * one. A measured run now refuses with exit 2.
+ * `--selftest` judges no tree, and `--child` runs inside the parent that this tool spawned, so both
+ * keep their reach.
+ *
+ * WRITE-ROOT READING (brief WRITE-ROOT-ADOPTION-2026-11-03 §3, `pending` row 2026-12-17). The
+ * judge refusal stands before the one write of a measured run, so `--write` lands in the checkout of
+ * the run. The other writes sit in the selftest, in a `mkdtemp` directory.
  * ═══════════════════════════════════════════════════════════════════════════════════════════ */
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -54,9 +64,10 @@ import vm from 'node:vm';
 import { isCliEntry, refuseUnknownArgvOrExit } from './argv-guard.mjs';
 import { gitCommitOf, populationVerdict, snapshotEntries } from './corpus-scope-core.mjs';
 import { corpusRoots, findNight, listCaptureFiles, median, realmShim, resolvedRootOf, scalarDigest, sharePct, spread } from './lomb-share-profile.mjs';
+import { judgeRootOrDie } from './write-root.mjs';
 
 const TOOL = 'tools/respcv-lomb-share.mjs';
-const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+let REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const req = createRequire(import.meta.url);
 const argv = process.argv.slice(2);
 const has = (f) => argv.includes(f);
@@ -424,6 +435,8 @@ function spawnChild(realm, nightPath) {
 }
 
 function main() {
+  /* The verdict judges the checkout of the run, so a run from another checkout refuses here. */
+  REPO = judgeRootOrDie(import.meta.url);
   const Verdict = req('../verdict.js');
   const runs = Math.max(1, Number(arg('--runs', DEFAULT_RUNS)) || DEFAULT_RUNS);
   /* A null commit owes a reason of its own, or `Verdict.validate` refuses the object and the run

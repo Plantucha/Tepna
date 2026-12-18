@@ -43,7 +43,11 @@
  * `analysis/tri_device_nights.json`, a TRACKED artifact that `CLAUDE.md` sources a CLAIM from and the
  * suite holds against its producer. A run launched from another worktree would write it into a tree no
  * PR of this unit carries. It resolves the write tree through `writeRootOrDie` at the write site.
- * `--check` and `--selftest` write nothing and keep their reach.
+ * `--selftest` reads no tree and keeps its reach.
+ *
+ * THE JUDGE READING (§6 of the same brief). `--check` and `--json` count the tracked folders of the tree
+ * this file resolves. A run launched from another worktree called the artifact current for a tree it never
+ * read. Each run except `--selftest` and `--help` now refuses with exit 2.
  */
 
 import { execFileSync } from 'node:child_process';
@@ -52,9 +56,9 @@ import { createRequire } from 'node:module';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { isCliEntry } from './argv-guard.mjs';
-import { writeRootOrDie } from './write-root.mjs';
+import { judgeRootOrDie, writeRootOrDie } from './write-root.mjs';
 
-const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+let ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const OUT_REL = 'analysis/tri_device_nights.json';
 const CORPUS_REL = 'uploads/trio';
 const Verdict = createRequire(import.meta.url)('../verdict.js');
@@ -436,6 +440,9 @@ function main() {
     return 0;
   }
   if (args.includes('--selftest')) return selftest() ? 0 : 1;
+
+  /* The verdict judges the checkout of the run, so a run from another checkout refuses here. */
+  ROOT = judgeRootOrDie(import.meta.url);
 
   const { c, v } = build();
   const abs = join(ROOT, OUT_REL);

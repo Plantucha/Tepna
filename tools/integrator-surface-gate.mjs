@@ -14,10 +14,13 @@
 
      card         rendered for a reader — so its own declared reader MUST read it
      export-only  carried on the node-export and deliberately not rendered
+     internal     computed by the fusion, carried on no export and read by no reader
+                  (depth 1 only)
 
-   The gate reds on exactly three things: a key with no declaration, a `card` key
-   that its reader does not READ, and an `export-only` key that any declared
-   reader does read. A `card` key whose only appearance is PROSE — a comment or a
+   The gate reds on a key with no declaration, a `card` key that its reader does
+   not READ, an `export-only` key that any declared reader does read, and an
+   `export-only` key that the slim export does not carry. An `internal` key reds
+   when the export carries it or a reader reads it. A `card` key whose only appearance is PROSE — a comment or a
    string — is the second of those, and the reason names it separately, because
    absence and prose are different repairs.
 
@@ -68,7 +71,7 @@ import { execFileSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
-import { isCliEntry } from './argv-guard.mjs';
+import { isCliEntry, refuseUnknownArgvOrExit } from './argv-guard.mjs';
 import { escapeRe } from './regex-escape-core.mjs';
 import { codeOnly, prepare } from './find-unwired-js.mjs';
 import { REASONS, WriteRootRefusal, judgeRoot, verdictRefusalReason } from './write-root.mjs';
@@ -86,6 +89,10 @@ export function declPath() {
   return join(ROOT, 'tools/integrator-surface.json');
 }
 export const SURFACES = ['card', 'export-only'];
+/* DEPTH 1 ALONE HAS A THIRD ANSWER (Shrike report 917, F1). `internal` says the fusion computes the
+   key and the slim export does not carry it. A nested subtree is read FROM the export, so the word
+   can mean nothing there. */
+export const TOP_SURFACES = [...SURFACES, 'internal'];
 
 /* 🔴 THE SLIM-EXPORT LITERAL IS A SECOND EXPORT ROUTE, AND THIS GATE READ ONLY THE FIRST. Until
    2026-11-12 the enumerator took the fusion return object plus every `_exp.<key>` ASSIGNMENT. The
@@ -111,6 +118,15 @@ export function exportLiteralKeys(dspText) {
     if (i > open && d <= 0) return keys;
   }
   return null;
+}
+
+/** The keys the slim export CARRIES: its literal's own, plus each `_exp.<key> =` assignment. A bare
+    read of `_exp.<key>` carries nothing. Null when the text holds no literal, because an unread
+    export is not an empty one. */
+export function carriedKeys(dspText) {
+  const lit = exportLiteralKeys(dspText);
+  if (!lit) return null;
+  return [...new Set([...lit, ...[...dspText.matchAll(/_exp\.([A-Za-z_][A-Za-z0-9_]*)\s*=(?!=)/g)].map((m) => m[1])])].sort();
 }
 
 /** The keys the fusion can emit: its return object's own properties, plus every `_exp.<key>`. */
@@ -2444,7 +2460,7 @@ export function evaluate(keys, surfaces, renderText, extra) {
   const realmOf = (k) => realms.find((r) => r.file === (readerFiles[k] || DEFAULT_REALM));
   const readIn = (r, k) => (r.isDefault ? reads(r.code, r.raw, k) : readsAnchored(r.code, r.raw, r.holder, k));
   const undeclared = keys.filter((k) => !surfaces[k]);
-  const badValue = keys.filter((k) => surfaces[k] && !SURFACES.includes(surfaces[k]));
+  const badValue = keys.filter((k) => surfaces[k] && !TOP_SURFACES.includes(surfaces[k]));
   const cardUnrendered = judged.filter((k) => surfaces[k] === 'card' && !readIn(realmOf(k), k));
   /* The subset whose reason is PROSE and not absence — the state nothing could see until today.
      🔴 IN A SECOND REALM THAT SPLITS INTO TWO STATES, AND ONLY ONE OF THEM IS PROSE. A key the app
@@ -2459,10 +2475,21 @@ export function evaluate(keys, surfaces, renderText, extra) {
      the repair differs — a render read means the declaration is wrong about rendering at all, and
      a second-realm read means it is wrong about WHICH file renders it. */
   const exportOnlyReadElsewhere = judged.filter((k) => surfaces[k] === 'export-only' && realms.some((r) => !r.isDefault && readIn(r, k)));
+  /* THE OTHER HALF OF BOTH DECLARATIONS (Shrike report 917, F1). `export-only` claims two things,
+     and only "no reader reads it" was tested, so three keys the export never carried passed as
+     carried. `carried` is null for a caller that hands none, and the result then says unchecked. */
+  const carried = (extra && extra.carried) || null;
+  const exportOnlyNotCarried = carried ? judged.filter((k) => surfaces[k] === 'export-only' && !carried.includes(k)) : [];
+  const internalCarried = carried ? judged.filter((k) => surfaces[k] === 'internal' && carried.includes(k)) : [];
+  const internalRead = judged.filter((k) => surfaces[k] === 'internal' && realms.some((r) => readIn(r, k)));
   const stale = Object.keys(surfaces).filter((k) => !keys.includes(k));
   return {
     undeclared,
     badValue,
+    carriedChecked: !!carried,
+    exportOnlyNotCarried,
+    internalCarried,
+    internalRead,
     cardUnrendered,
     cardProseOnly,
     cardUnanchored,
@@ -2474,7 +2501,16 @@ export function evaluate(keys, surfaces, renderText, extra) {
     cardByRealm: Object.fromEntries(realms.map((r) => [r.file, judged.filter((k) => surfaces[k] === 'card' && realmOf(k).file === r.file).length])),
     stale,
     blankedBy: by,
-    ok: !undeclared.length && !badValue.length && !cardUnrendered.length && !exportOnlyRead.length && !exportOnlyReadElsewhere.length && !badRealm.length
+    ok:
+      !undeclared.length &&
+      !badValue.length &&
+      !cardUnrendered.length &&
+      !exportOnlyRead.length &&
+      !exportOnlyReadElsewhere.length &&
+      !exportOnlyNotCarried.length &&
+      !internalCarried.length &&
+      !internalRead.length &&
+      !badRealm.length
   };
 }
 
@@ -2554,7 +2590,7 @@ function main() {
      reader-facing line from each. An absent block is UNEXAMINED, never the one-realm contract. */
   declaredRealmsOrDie(decl, declPath());
   const realms = realmsFrom(render, decl, loadRealm);
-  const r = evaluate(keys, decl.surfaces || {}, render, { realms, readerFiles: decl.readerFiles || {} });
+  const r = evaluate(keys, decl.surfaces || {}, render, { realms, readerFiles: decl.readerFiles || {}, carried: carriedKeys(dsp) });
 
   /* THE NESTED SUBTREES, one entry at a time. A declared subtree whose builder shape has moved
      REFUSES — the same fail-closed rule the slim-export literal already carries above. */
@@ -2712,6 +2748,8 @@ function main() {
   const nestedElementKeys = nested.reduce((t, n) => t + (n.elements || []).reduce((u, e) => u + e.keys.length, 0), 0);
   const nestedCard = nested.reduce((t, n) => t + n.keys.filter((k) => (decl.nested[n.subtree].surfaces || {})[k] === 'card').length, 0);
   const cards = keys.filter((k) => (decl.surfaces || {})[k] === 'card').length;
+  const exportOnly = keys.filter((k) => (decl.surfaces || {})[k] === 'export-only').length;
+  const internal = keys.filter((k) => (decl.surfaces || {})[k] === 'internal').length;
   /* 🔴 THE DEPTH-1 CENSUS, AND THE ONE ARM OF IT THAT REDS. Every top-level key with no `nested`
      entry lands here with its measured value form. The red covers exactly one case: an object
      literal that `inlineShape` reads and no `nested` entry declares. Everything else is REPORTED,
@@ -2814,7 +2852,11 @@ function main() {
       elementReadsUnjudged: nested.reduce((t, n) => t + (n.elemUnjudged || []).length, 0),
       elementReadsUnjudgedWhere: nested.flatMap((n) => (n.elemUnjudged || []).map((u) => `${u.prefix}.${u.arrayKey} at ${u.file}:${u.line}`)),
       card: cards,
-      exportOnly: keys.length - cards,
+      exportOnly,
+      internal,
+      exportOnlyNotCarried: r.exportOnlyNotCarried.length,
+      internalCarried: r.internalCarried.length,
+      internalRead: r.internalRead.length,
       undeclared: r.undeclared.length,
       cardUnrendered: r.cardUnrendered.length,
       cardProseOnly: r.cardProseOnly.length,
@@ -2865,7 +2907,7 @@ function main() {
         ? null
         : [
             r.undeclared.length ? r.undeclared.length + ' key(s) declare no surface: ' + r.undeclared.join(', ') : '',
-            r.badValue.length ? r.badValue.length + " key(s) declare something other than 'card' or 'export-only': " + r.badValue.join(', ') : '',
+            r.badValue.length ? r.badValue.length + " key(s) declare something other than 'card', 'export-only' or 'internal': " + r.badValue.join(', ') : '',
             r.cardUnrendered.length
               ? r.cardUnrendered.length +
                 " key(s) declare 'card' and their own declared reader does not read them: " +
@@ -2878,6 +2920,14 @@ function main() {
               ? r.cardUnanchored.length + ' of those are mentioned in their own realm but never read through its holder, so the mention is a comment or another object: ' + r.cardUnanchored.join(', ')
               : '',
             r.exportOnlyRead.length ? r.exportOnlyRead.length + " key(s) declare 'export-only' and integrator-render.js reads them: " + r.exportOnlyRead.join(', ') : '',
+            r.exportOnlyNotCarried.length
+              ? r.exportOnlyNotCarried.length +
+                " key(s) declare 'export-only' and the slim export does not carry them: " +
+                r.exportOnlyNotCarried.join(', ') +
+                " — carry the key, or declare it 'internal'"
+              : '',
+            r.internalCarried.length ? r.internalCarried.length + " key(s) declare 'internal' and the slim export carries them: " + r.internalCarried.join(', ') : '',
+            r.internalRead.length ? r.internalRead.length + " key(s) declare 'internal' and a declared reader reads them: " + r.internalRead.join(', ') : '',
             r.exportOnlyReadElsewhere.length
               ? r.exportOnlyReadElsewhere.length + " key(s) declare 'export-only' and a SECOND declared realm reads them through its holder: " + r.exportOnlyReadElsewhere.join(', ')
               : '',
@@ -2903,7 +2953,7 @@ function main() {
   }
   if (!JSON_ONLY)
     console.log(
-      `✓ ${keys.length} top-level Integrator key(s): ${cards} card · ${keys.length - cards} export-only · 0 undeclared · reads blanked by ${r.blankedBy}` +
+      `✓ ${keys.length} top-level Integrator key(s): ${cards} card · ${exportOnly} export-only · ${internal} internal · 0 undeclared · reads blanked by ${r.blankedBy}` +
         ` · ${r.realms.length} declared reader realm(s): ${r.realms.map((f) => f + '=' + r.cardByRealm[f] + ' card').join(' · ')}` +
         ` · depth 1 — a nested property is examined only inside a declared subtree (${nested.length} declared)`
     );
@@ -2958,6 +3008,8 @@ function main() {
 }
 
 const DIRECT = isCliEntry(import.meta.url);
+/* A mistyped flag ran the whole gate, printed text and exited 0 (Shrike report 917, F3). */
+if (DIRECT) refuseUnknownArgvOrExit(process.argv.slice(2), { boolean: ['--json', '--selftest', '--verdict-sample'] }, { tool: 'tools/integrator-surface-gate.mjs' });
 
 if (DIRECT && process.argv.includes('--verdict-sample')) {
   /* ONE SHAPE FOR BOTH RUNS THAT EXAMINE NOTHING. The sample and the cross-checkout refusal print
@@ -3016,7 +3068,20 @@ if (DIRECT && process.argv.includes('--selftest')) {
   ck('a text with no such literal returns null, not an empty list', exportLiteralKeys('var other = { a: 1 };'), null);
   ck('…and an UNTERMINATED literal returns null too — it fails closed', exportLiteralKeys('  var _exp = {\n    nu: 1,\n'), null);
   ck('the literal reader finds the keys at its own depth', exportLiteralKeys(EXPSRC), ['nu', 'schema', 'xi']);
-  ck('the surfaces are exactly two', SURFACES, ['card', 'export-only']);
+  ck('the surfaces are exactly two below depth 1', SURFACES, ['card', 'export-only']);
+  ck('…and depth 1 has a third', TOP_SURFACES, ['card', 'export-only', 'internal']);
+  /* ── WHAT THE EXPORT CARRIES (Shrike report 917, F1) ── */
+  const CSRC = ['  var _exp = {', '    lit: 1,', '    deep: { inner: 2 }', '  };', '  if (f.set) _exp.set = f.set;', '  if (_exp.seen === 1) go();'].join('\n');
+  ck('the carried keys are the literal and the assignments, never a read', carriedKeys(CSRC), ['deep', 'lit', 'set']);
+  ck('no export literal is an unread export, never an empty one', carriedKeys('var x = 1;'), null);
+  const cev = (k, s, render = 'var z = 1;') => evaluate([k], { [k]: s }, render, { carried: carriedKeys(CSRC) });
+  ck("🔴 an 'export-only' key the export does not carry reds", cev('seen', 'export-only').exportOnlyNotCarried, ['seen']);
+  ck('…and the result is not ok', cev('seen', 'export-only').ok, false);
+  ck('CONTROL: a carried one passes', cev('set', 'export-only').ok, true);
+  ck("an 'internal' key the export does not carry passes", cev('seen', 'internal').ok, true);
+  ck("🔴 an 'internal' key the export carries reds", [cev('lit', 'internal').internalCarried, cev('lit', 'internal').ok], [['lit'], false]);
+  ck("🔴 an 'internal' key the render reads reds", [evaluate(['alpha'], { alpha: 'internal' }, R).internalRead, evaluate(['alpha'], { alpha: 'internal' }, R).ok], [['alpha'], false]);
+  ck('a caller that hands no carried set is told so', evaluate(['alpha'], { alpha: 'card' }, R).carriedChecked, false);
   /* 🔴 A MENTION IS NOT A READ — the three states added 2026-11-11, each planted. */
   ck("🔴 a 'card' key whose only mention is a COMMENT reds", evaluate(['iota'], { iota: 'card' }, PROSE).cardUnrendered, ['iota']);
   ck('…and the reason names it as prose, not as absence', evaluate(['iota'], { iota: 'card' }, PROSE).cardProseOnly, ['iota']);

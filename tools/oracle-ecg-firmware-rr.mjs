@@ -277,6 +277,17 @@ export function coincidenceLag(aMs, bMs, tolMs = 150, rangeMs = 6000) {
 
 /* The whole time-pairing leg for one night. selfMs = ECGDex beat times (host ms), selfNN = the NN
    interval ending at each beat, dev = firmware rows. */
+/* Shrike 867 F1: THE SHARE COUNTS EVERY FIRMWARE BEAT ITS LABEL NAMES. A beat in an unanchored
+   window left before the coverage test, so the share divided by a train that had dropped the beats
+   the label claims to count, and the dropped beats could move a status. An unanchored beat is placed
+   for the coverage test alone, at the night's median latency. It is never paired there. PURE. */
+export function firmwareShare(paired, inCoverage, unanchoredInCoverage) {
+  /* ∅ An unanchored count that was never measured leaves the denominator unknown, so the share is null. */
+  if (!Number.isFinite(unanchoredInCoverage)) return null;
+  const den = inCoverage + unanchoredInCoverage;
+  return den > 0 ? (100 * paired) / den : null;
+}
+
 export function timePairing(selfMs, selfNN, dev, opts = {}) {
   const tol = opts.tolMs || 150;
   const fw = firmwareHostTimes(dev, opts.anchorWindow || 300);
@@ -332,9 +343,12 @@ export function timePairing(selfMs, selfNN, dev, opts = {}) {
   const fwIn = [];
   let outside = 0;
   let unanchored = 0;
+  let unanchoredIn = 0;
+  const lagMed = median(lags);
   for (let i = 0; i < fwT.length; i++) {
     if (!anchored[i]) {
       unanchored++;
+      if (inSpans(fw.timesMs[i] - lagMed, spans)) unanchoredIn++;
       continue;
     }
     if (inSpans(fwT[i], spans)) fwIn.push(i);
@@ -343,7 +357,7 @@ export function timePairing(selfMs, selfNN, dev, opts = {}) {
   const fwMs = fwIn.map((i) => fwT[i]);
   const P = pairByTime(Array.from(selfMs), fwMs, tol);
   const matchedSelfPct = selfMs.length ? (100 * P.pairs.length) / selfMs.length : null;
-  const matchedFwPct = fwMs.length ? (100 * P.pairs.length) / fwMs.length : null;
+  const matchedFwPct = firmwareShare(P.pairs.length, fwMs.length, unanchoredIn);
   const dts = P.pairs.map((p) => p[2]);
   // RR on CONSECUTIVELY matched pairs: self interval i (ending at beat i) vs firmware rr at the matched row
   const dRR = [];
@@ -369,6 +383,7 @@ export function timePairing(selfMs, selfNN, dev, opts = {}) {
     lagWindows: windows,
     unanchoredWindows,
     unanchoredBeats: unanchored,
+    unanchoredInCoverage: unanchoredIn,
     anchorJumps: fw.anchorJumps,
     nSelf: selfMs.length,
     nFirmware: fw.timesMs.length,
@@ -410,6 +425,12 @@ export function pairedRR(selfNN, devRR, align, opts = {}) {
   if (nDev < windows * 2 || selfNN.length < windows * 2) return null;
   const d = [];
   const offsets = [];
+  /* Shrike 867 S2: ONE DERIVED INTERVAL ENTERS THE DIFFERENCE SET ONCE. Each window picks its own
+     offset, so two windows with different offsets read the same self interval, and the LoA and the
+     pooled median then counted that match twice. `pairByTime` marks both sides for the time leg; the
+     index leg marks the self side here, keeps the first window's claim and counts what it refused. */
+  const used = new Set();
+  let reused = 0;
   const lo = align.stableWindowRange ? align.stableWindowRange[0] : 0;
   const hi = align.stableWindowRange ? align.stableWindowRange[1] : nWin - 1;
   for (let w = 0; w < nWin; w++) {
@@ -435,7 +456,13 @@ export function pairedRR(selfNN, devRR, align, opts = {}) {
     offsets.push(best);
     for (let i = a; i < b; i++) {
       const sv = selfNN[i + best];
-      if (Number.isFinite(sv) && Number.isFinite(devRR[i])) d.push(sv - devRR[i]);
+      if (!(Number.isFinite(sv) && Number.isFinite(devRR[i]))) continue;
+      if (used.has(i + best)) {
+        reused++;
+        continue;
+      }
+      used.add(i + best);
+      d.push(sv - devRR[i]);
     }
   }
   if (d.length < 2) return null;
@@ -450,7 +477,7 @@ export function pairedRR(selfNN, devRR, align, opts = {}) {
   const q = (pq) => sorted[Math.min(sorted.length - 1, Math.max(0, Math.floor(pq * (sorted.length - 1))))];
   let mx = 0;
   for (const v of abs) if (v > mx) mx = v;
-  return { n: d.length, medianAbsMs: median(abs), maxAbsMs: mx, biasMs: mean, loaMs: 1.96 * sd, empirical95Ms: (q(0.975) - q(0.025)) / 2, offsets };
+  return { n: d.length, medianAbsMs: median(abs), maxAbsMs: mx, biasMs: mean, loaMs: 1.96 * sd, empirical95Ms: (q(0.975) - q(0.025)) / 2, offsets, reusedSelfSkipped: reused };
 }
 
 /* §∅: the `_ECGRUNS.txt` sidecar beside the stream carries the blanking the samples cannot state —
@@ -908,6 +935,22 @@ function selftest() {
   ok(
     pr4 && pr4.loaMs > 50 && pr4.empirical95Ms < 1,
     'PLANT: one mispaired beat inflates 1.96·SD (' + fmt(pr4 && pr4.loaMs) + ' ms) and not the empirical width (' + fmt(pr4 && pr4.empirical95Ms, 2) + ')'
+  );
+  /* Shrike 867 S2: window 0 fits offset +30 and window 1 fits 0, so both read self 500..529. */
+  const selfO = new Array(dev.length + 30).fill(Number.NaN);
+  for (let i = 0; i < 500; i++) selfO[i + 30] = dev[i];
+  for (let i = 500; i < dev.length; i++) selfO[i] = dev[i];
+  const prO = pairedRR(selfO, dev, { offset: 0, medianAbsByWindow: [1, 1], stableWindowRange: null });
+  ok(prO && prO.offsets.join() === '30,0', `867 S2 · the plant fits two offsets (got ${prO && prO.offsets})`);
+  ok(prO && prO.n === dev.length - 30 && prO.reusedSelfSkipped === 30, `867 S2 · a self interval two windows read enters once (n ${prO && prO.n}, skipped ${prO && prO.reusedSelfSkipped})`);
+  ok(pr && pr.reusedSelfSkipped === 0, '867 S2 CONTROL · one offset across windows reuses nothing');
+  /* Shrike 867 F1 */
+  ok(firmwareShare(90, 100, 20) === 75, '867 F1 · unanchored beats inside coverage stay in the share denominator');
+  ok(firmwareShare(90, 100, 0) === 90 && firmwareShare(0, 0, 0) === null, '867 F1 CONTROL · no unanchored beat leaves the share as before, and an empty train is null');
+  ok(firmwareShare(90, 100, undefined) === null && firmwareShare(90, 100, null) === null, '867 F1 ∅ · an unmeasured unanchored count gives a null share, never the share over a smaller train');
+  ok(
+    /const matchedFwPct = firmwareShare\(P\.pairs\.length, fwMs\.length, unanchoredIn\);/.test(readFileSync(fileURLToPath(import.meta.url), 'utf8')),
+    '867 F1 · timePairing divides through firmwareShare'
   );
   ok(pairedRR(self, dev, null) === null && pairedRR([1], [1], { offset: 0 }) === null, 'no alignment or too few beats ⇒ null, not a number');
   // PLANT: a beat DELETED from self mid-night shifts every later pair by one. A global offset would

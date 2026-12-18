@@ -280,11 +280,12 @@ import { PPGUI } from './ppgdex-render.js';
           }
           let r;
           try {
+            if (muse) rec.footHiHz = MUSE_FOOT_HI_HZ;
+            rec = DSP.settleRecord(rec); // the edge-settle floor, before any channel is detected
             // §2b: detect the 3 optical channels concurrently in the Worker pool (byte-identical
             // serial fallback when Worker is unavailable — the headless/gated path); analyze() then
             // reuses rec._preChannels for the consensus merge + HRV on the main thread.
             rec._preChannels = muse ? rec.ch.map((c) => DSP.detectChannel(c, rec.fs, MUSE_SIGN)) : await DSP.detectChannelsAsync(rec);
-            if (muse) rec.footHiHz = MUSE_FOOT_HI_HZ;
             r = DSP.analyze(rec, progress);
             if (muse) r.opticalDevice = 'Muse';
           } catch (e) {

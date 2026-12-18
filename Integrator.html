@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="d63bad17fb1f" data-compute-hash="195e974a6db2"><head>
+<html lang="en" data-manifest-hash="66030d7a3cfd" data-compute-hash="4390ca49e707"><head>
 <!--
   Integrator.src.html — Tepna
   Copyright 2026 Michal Planicka
@@ -9,7 +9,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'self' (NOT 'none') — this bundle fetches committed LOCAL sample files; 'self' still blocks every REMOTE origin. object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-4sn4Sqq6q0OCwTNDDeHkwCXHqiOcvaV/8WwxOI4V5Kw=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-B4+TSPtldCcuKazr3rG84DwnG8eLYrgt476Lzo/CWnQ=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-FwyomNexHyBvO1c9csYuxnldcVaAOGIhGxAHw3Oncs4=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-cnTsRQeZrgWjJbBUGktFnskaVMI2DLLpI0uPm6/1d9o=' 'sha256-eXotCo/mx8zeJj3Vtf19Fx0PDu7pZNvsRoPlwIOSwrE=' 'sha256-fGkqo1InzXusfon2RDMp9a98flNCFaw3TSbxCC/xJUA=' 'sha256-kNfsrD7pPGGYnK78rgGMyIPE9KcgfIY1AabNhN2/BTk=' 'sha256-ktSH18HYZa3oS/S2BE7jKxmcGkiYMmBNmHwTR9ntN1w=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-tCmOx5BuiIc/mlre75NnTYPjjzm8hjTOHxs9iunPPCQ=' 'sha256-vF+vpMQoNRQWcdgXhwbznCHKF3UqXw+Oqe5Ptn3xYb4=' 'sha256-z9OjHF6Ppt7iIsMfxZSWc3WdPQ1vU4HezDbd1ODkkSM='; connect-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-4sn4Sqq6q0OCwTNDDeHkwCXHqiOcvaV/8WwxOI4V5Kw=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-99eY1jVSYPLpnQ+wz+f1BnoT8DwtH6EA0JwgxKWmpA0=' 'sha256-B4+TSPtldCcuKazr3rG84DwnG8eLYrgt476Lzo/CWnQ=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-cnTsRQeZrgWjJbBUGktFnskaVMI2DLLpI0uPm6/1d9o=' 'sha256-eXotCo/mx8zeJj3Vtf19Fx0PDu7pZNvsRoPlwIOSwrE=' 'sha256-fGkqo1InzXusfon2RDMp9a98flNCFaw3TSbxCC/xJUA=' 'sha256-kNfsrD7pPGGYnK78rgGMyIPE9KcgfIY1AabNhN2/BTk=' 'sha256-ktSH18HYZa3oS/S2BE7jKxmcGkiYMmBNmHwTR9ntN1w=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-tCmOx5BuiIc/mlre75NnTYPjjzm8hjTOHxs9iunPPCQ=' 'sha256-vF+vpMQoNRQWcdgXhwbznCHKF3UqXw+Oqe5Ptn3xYb4=' 'sha256-z9OjHF6Ppt7iIsMfxZSWc3WdPQ1vU4HezDbd1ODkkSM='; connect-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>Integrator · Fusion Layer · v3.11.1</title>
@@ -3235,6 +3235,23 @@ body.light .cov-grid td.cg-node{ background:#fff; }
     MOS_LONG: 15, // McGill OxiMetry ODI-4 grade thresholds
     QFLOOR: 50 // HRV consensus quality floor (%)
   });
+  /* ── EDGE-SETTLE FLOORS ────────────────────────────────────────────────────────────────────────────
+     Seconds that each sensor needs at the start and at the end of a session before its signal is
+     clean. Source: `briefs/EDGE-SETTLE-FLOOR-2026-10-18-BRIEF.md` §3 and §4.1 — the p95 settle time
+     over the 90 folded nights, read on 2026-10-20 with `tools/edge-settle.mjs`. Fixed, never fitted
+     per night: a cut that each night measures on its own signal lets the data choose the data.
+
+     `MIN_SPAN_SEC` is one 5-min epoch. A recording that keeps less than that after the floors keeps
+     its whole span and names the reason, because the floors were measured on whole nights.
+
+     OUTSIDE `K` ON PURPOSE. `KERNEL_HASH` covers `K`, and six of the nine nodes have no measured
+     floor. Each export that applies a floor prints the floor itself, so a drift is visible there. */
+  var EDGE_SETTLE = Object.freeze({
+    MIN_SPAN_SEC: 300,
+    ecg: Object.freeze({ sensor: 'polar-h10', startSec: 140, endSec: 210 }),
+    ppg: Object.freeze({ sensor: 'polar-verity-sense', startSec: 270, endSec: 260 }),
+    oxy: Object.freeze({ sensor: 'o2ring', startSec: 60, endSec: 50 })
+  });
   function fnv1a(s) {
     var h = 0x811c9dc5;
     for (var i = 0; i < s.length; i++) {
@@ -3245,7 +3262,7 @@ body.light .cov-grid td.cg-node{ background:#fff; }
   }
   var KERNEL_VERSION = '1.0.0';
   var KERNEL_HASH = fnv1a(KERNEL_VERSION + '|' + JSON.stringify(K));
-  g.DexKernel = { K: K, VERSION: KERNEL_VERSION, HASH: KERNEL_HASH, fnv1a: fnv1a };
+  g.DexKernel = { K: K, VERSION: KERNEL_VERSION, HASH: KERNEL_HASH, EDGE_SETTLE: EDGE_SETTLE, fnv1a: fnv1a };
 })(typeof window !== 'undefined' ? window : globalThis);
 </script>
 <script data-inline-src="dex-escape.js">/* ════ Tepna · shared HTML escaper (dex-escape.js) ─────────────────────────
@@ -19728,10 +19745,58 @@ window.IntegratorDSP = {
           w: own ? r.metricWeights[mid] : r.weight,
           weightAbsent: own ? ownAbsent : !!r.weightAbsent,
           lowQuality: r.lowQuality,
-          synthetic: !!r.synthetic
+          synthetic: !!r.synthetic,
+          /* MSX-14 (Shrike report 937) — the code that produced the value, or null when the envelope named none. */
+          engineVersion: r.engineVersion || null
         };
       })
       .sort(_byKey);
+  }
+  /* MSX-14 (Shrike report 937, S1) — how many readings of ONE cell each engine version produced.
+     The store bar names the versions of the whole store, so it cannot mark the cell where one node's
+     code changed mid-series. `unstated` counts the readings whose envelope named no version: it is
+     never folded into a named one, because the code behind them is unknown. */
+  function _engineCounts(ser) {
+    var by = {},
+      order = [],
+      unstated = 0;
+    (ser || []).forEach(function (p) {
+      var e = p.engineVersion;
+      if (!e) {
+        unstated++;
+        return;
+      }
+      if (!Object.prototype.hasOwnProperty.call(by, e)) {
+        by[e] = 0;
+        order.push(e);
+      }
+      by[e]++;
+    });
+    return {
+      versions: order.map(function (e) {
+        return { version: e, n: by[e] };
+      }),
+      unstated: unstated,
+      n: (ser || []).length
+    };
+  }
+  /* The foot chip for those counts. One stated version over every reading draws nothing, because the
+     cell then compares like with like. */
+  function _engineChip(ser) {
+    var c = _engineCounts(ser);
+    if (!c.n || (c.versions.length === 1 && !c.unstated)) return '';
+    var parts = c.versions.map(function (v) {
+      return v.version + ': ' + v.n;
+    });
+    if (c.unstated) parts.push('no version stored: ' + c.unstated);
+    var text = !c.versions.length ? 'engine version not stored' : c.versions.length === 1 ? 'engine version unknown for ' + c.unstated + ' of ' + c.n : c.versions.length + ' engine versions';
+    return (
+      '<span class="ltc-offaxis ltc-engine" title="' +
+      _esc('Readings per engine version, of ' + c.n + ': ' + parts.join(' · ') + '. The line and the delta can include a change in the code.') +
+      '">' +
+      _esc(text) +
+      '</span>'
+    );
   }
   /* DEEP-AUDIT-II §8.4 — the footer rendered the RECORDING COUNT with a `d` (days) suffix, so a
      12-recording series spanning 90 days read "over 12d". Always in the alarming direction: the same
@@ -19865,11 +19930,14 @@ window.IntegratorDSP = {
       idx[k] = { node: node, mid: mid, map: map };
     });
     var out = [];
+    /* MSX-14 (Shrike report 937, F2) — every cross-node pair tested, and why a pair left the list. */
+    var pairs = { tested: 0, tooFew: 0, flat: 0, minShared: minShared };
     for (var i = 0; i < keys.length; i++) {
       for (var j = i + 1; j < keys.length; j++) {
         var A = idx[keys[i]],
           B = idx[keys[j]];
         if (A.node === B.node) continue; // cross-NODE only
+        pairs.tested++;
         var xs = [],
           ys = [],
           dts = [],
@@ -19905,9 +19973,15 @@ window.IntegratorDSP = {
             if (A.map[dt].lq || B.map[dt].lq) nLow++;
           }
         }
-        if (xs.length < minShared) continue;
+        if (xs.length < minShared) {
+          pairs.tooFew++;
+          continue;
+        }
         var r = _pearson(xs, ys);
-        if (r == null) continue;
+        if (r == null) {
+          pairs.flat++;
+          continue;
+        }
         var dA = defOf(A.node, A.mid),
           dB = defOf(B.node, B.mid);
         out.push({
@@ -19945,7 +20019,16 @@ window.IntegratorDSP = {
     out.sort(function (a, b) {
       return Math.abs(b.r) - Math.abs(a.r);
     });
+    out.pairs = pairs; // beside the list, so every reader of the array is unchanged
     return out;
+  }
+  /* The population behind the couplings heading: the pairs tested, and the two ways one leaves. */
+  function _pairsLine(p) {
+    if (!p || !p.tested) return '';
+    var left = [];
+    if (p.tooFew) left.push(p.tooFew + ' share fewer than ' + p.minShared + ' dates');
+    if (p.flat) left.push(p.flat + ' hold a side that does not vary');
+    return '<p class="long-sub">' + p.tested + ' cross-node metric pair' + (p.tested === 1 ? '' : 's') + ' tested' + (left.length ? ' · ' + left.join(' · ') : '') + '.</p>';
   }
 
   function state(includeSynthetic) {
@@ -20029,7 +20112,8 @@ window.IntegratorDSP = {
      this file now reads instead. */
   function _nightsSince(nodeRows, lastPoint) {
     var res = _staleSince(nodeRows, lastPoint);
-    return res ? res.nights : 0;
+    /* An unplaceable last reading has no instant to count from, so the answer is absent, not 0. */
+    return res ? res.nights : null;
   }
 
   function _spark(vals, color, w, h, marks, breaks) {
@@ -20190,6 +20274,7 @@ window.IntegratorDSP = {
       if (cors.length > 8) html += '<p class="long-sub">Showing the 8 strongest of ' + cors.length + ' couplings.</p>';
       html += '<div class="cor-grid">' + cors.slice(0, 8).map(_corCard).join('') + '</div>';
     }
+    html += _pairsLine(cors.pairs);
     html += '</div>';
 
     // ── 3 · per-node metric trends (sparklines) ──
@@ -20310,6 +20395,7 @@ window.IntegratorDSP = {
           (offAxis
             ? '<span class="ltc-offaxis" title="' + _esc(offAxis + ' recording(s) carry a date the axis cannot place, so the delta leaves them out') + '">' + offAxis + ' off-axis</span>'
             : '') +
+          _engineChip(placed) +
           '</div></div>';
       });
     });
@@ -20537,6 +20623,9 @@ window.IntegratorDSP = {
     _sortKey: _sortKey, // §2.7 — pure, exposed so the out-of-range refusal is gateable
     _byKey: _byKey, // ∅ pure, exposed so the nulls-last order is gateable
     _deltaParts: _deltaParts, // IL-2 I1 — pure, exposed so the one-rounding arrow is gateable
+    _engineCounts: _engineCounts, // MSX-14 — pure, exposed so the per-cell engine count is gateable
+    _engineChip: _engineChip,
+    _pairsLine: _pairsLine,
     _nightsSince: _nightsSince, // IL-2 F2 — pure, exposed so the stale-reading count is gateable
     _staleSince: _staleSince, // IL-3 F1 — pure, exposed so the axis-counted staleness is gateable
     _dateSpanDays: _dateSpanDays, // IL-3 F2 — pure, exposed so the unstated span is gateable

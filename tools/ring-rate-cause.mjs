@@ -56,6 +56,10 @@
 //   node tools/ring-rate-cause.mjs --limit 5            # the first N eligible nights
 //   node tools/ring-rate-cause.mjs --verdict-sample     # the documented object, computed
 //   node tools/ring-rate-cause.mjs --selftest
+//
+// WRITE-ROOT READING (brief WRITE-ROOT-ADOPTION-2026-11-03 §3, `pending` row 2026-12-17). The run
+// writes only to the path that the caller gives to `--out`, and `--selftest` writes under
+// `os.tmpdir()`. No default lands in a checkout. The row stays pending, as the brief asks.
 import vm from 'node:vm';
 import { openSync, readSync, closeSync, readFileSync, writeFileSync, unlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
