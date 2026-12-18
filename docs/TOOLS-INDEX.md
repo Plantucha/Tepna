@@ -10,7 +10,7 @@ another name.
 ⚠️ This index helps by being SCANNABLE, not by matching your vocabulary. Read it end to end when
 you are about to build; a grep of it only finds the words its author happened to use.
 
-**403 tools** · 402 with a purpose line · **1 without**
+**405 tools** · 404 with a purpose line · **1 without**
 
 | tool | purpose |
 |---|---|
@@ -20,6 +20,7 @@ you are about to build; a grep of it only finds the words its author happened to
 | [`acc-select-compare.mjs`](../tools/acc-select-compare.mjs) | EXTERNAL-METHODS-SURVEY-FOLLOWUPS §2. Two tools pick a night's ACC fragments by different rules and disagree about which nights are alignable: |
 | [`acc-shared-movement.mjs`](../tools/acc-shared-movement.mjs) | EXTERNAL-METHODS-SURVEY §3's question, in our own units. §3: Brønd et al. |
 | [`adev-curve.mjs`](../tools/adev-curve.mjs) | READ THE ADEV CURVE A NODE EXPORT NOW CARRIES — the consumer residue `2026-09-21-adev-curve-not-exported-by-either-node` said the curve was owed before it was published: "an export-shape… |
+| [`af-screen-rhythm-study.mjs`](../tools/af-screen-rhythm-study.mjs) | DOES THE AF SCREEN OF ECGDex FLAG ATRIAL FIBRILLATION, AND ONLY THAT? |
 | [`analysis-rerun.mjs`](../tools/analysis-rerun.mjs) | RE-RUN THE SYNTHETIC ANALYSIS TOOLS HEADLESSLY AND CAPTURE THEIR RESULT OBJECTS. |
 | [`aperiodic-method-compare.mjs`](../tools/aperiodic-method-compare.mjs) | EXTERNAL-METHODS-SURVEY §2's measurement. The question: our aperiodic alignment failed with a correlation/argmax method, and Schranz et al. |
 | [`aperiodic-offset.mjs`](../tools/aperiodic-offset.mjs) | aperiodic-offset — target 1 of KNOWN-CLOCK-ADVERSARIAL-CAPTURE, finally testable. |
@@ -106,6 +107,7 @@ you are about to build; a grep of it only finds the words its author happened to
 | [`ecg-rate-transfer.mjs`](../tools/ecg-rate-transfer.mjs) | DOES PAN–TOMPKINS TRANSFER FROM 130 Hz TO 125 Hz? — experiment E3 of `briefs/SHHS-EXTERNAL-VALIDATION-2026-09-04-BRIEF.md`. |
 | [`ecg-template-xcorr-residual.mjs`](../tools/ecg-template-xcorr-residual.mjs) | THE ECG DETECTOR'S FIDUCIAL RESIDUAL, AGAINST TEMPLATE CROSS-CORRELATION — a producer for the figure `papers/ppg-ecg-hrv-validation.html` §2.1 carries from Draft v2 with none. |
 | [`edge-settle.mjs`](../tools/edge-settle.mjs) | where does each sensor's signal settle at the start and the end of a session, and where is the one window that every sensor covers with clean signal? |
+| [`eeg-night-summary-study.mjs`](../tools/eeg-night-summary-study.mjs) | DO THE NIGHT SUMMARIES OF EEGDex AGREE WITH THE SUMMARIES OF A LABORATORY SCORING? |
 | [`eegdex-selftest.mjs`](../tools/eegdex-selftest.mjs) | Assertions for `eegdex-dsp.js`, on PLANTED signals rather than the corpus — a staging engine that only demonstrates itself on real EEG cannot show WHY it is right, and a corpus test cannot… |
 | [`effort-typing-census.mjs`](../tools/effort-typing-census.mjs) | THE EVENT CENSUS BEHIND `papers/effort-typing-null.html`, AND THE GAP IT MEASURES. |
 | [`eqc-power.mjs`](../tools/eqc-power.mjs) | how many simultaneous epochs does Extended Quadruple Collocation need before it can say WHICH pair of sources shares error? |
