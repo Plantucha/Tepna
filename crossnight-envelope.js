@@ -344,7 +344,9 @@
         r2date: _safe(st.r2date),
         mannKendall: { tau: st.tau, p: st.p },
         label,
-        dirDisagree: !!st.trendDirDisagree
+        // ∅ — an engine publishes null when no comparison ran (n < 2, a null τ or a null slope); a `!!`
+        // read that null as "the two estimators agree". Only a boolean answer is an answer.
+        dirDisagree: typeof st.trendDirDisagree === 'boolean' ? st.trendDirDisagree : null
       },
       change,
       baseline: {
