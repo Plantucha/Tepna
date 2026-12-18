@@ -35284,6 +35284,17 @@
         '[26]'
       );
       T.eq('what the capture took up', h.absorbedSec, 1.5);
+      T.eq('…with no reason, because five readings measure a change', h.absorbedReason, null);
+      T.ok('…and the page states the measured step', /took up 1\.5 s of host steps/.test(C.hostTable({ host: h })), C.hostTable({ host: h }));
+      /* ONE READING IS NO STEP (MSX-31). The spread of one offset is 0 by arithmetic, and the page said
+         "no host step" over a value that nobody measured. */
+      var one = C.hostSummary(C.parseHostClock(hl.slice(0, 2).join('\n')), T0, T0 + 33 * MIN);
+      T.eq('one reading gives no step, and names why', JSON.stringify([one.n, one.absorbedSec, one.absorbedReason]), '[1,null,"one-reading"]');
+      var oneHtml = C.hostTable({ host: one });
+      T.ok('…the page names the one reading and its offset', /One reading in this night gives the host offset \(0\.0 s\)/.test(oneHtml), oneHtml);
+      T.ok('…and never says that the capture took up no host step', !/took up no host step/.test(oneHtml), oneHtml);
+      var noAb = C.hostSummary(C.parseHostClock('Phone timestamp;trust;reason\n' + iso(T0) + ';disciplined;why\n'), T0, T0 + 33 * MIN);
+      T.eq('a log with no offset column says so', JSON.stringify([noAb.absorbedSec, noAb.absorbedReason]), '[null,"no-reading"]');
       T.eq('a log of another night is not this night’s answer', C.hostSummary(C.parseHostClock(hl.join('\n')), T0 + 600 * MIN, T0 + 700 * MIN).reason, 'no-row-in-this-night');
 
       // ── the page ──

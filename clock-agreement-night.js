@@ -291,7 +291,8 @@
       .sort(function (x, y) {
         return x.tMs - y.tMs;
       });
-    if (!all.length) return { n: 0, reason: rows.length ? 'no-row-in-this-night' : 'no-host-clock-log', good: null, bad: [], unread: [], absorbedSec: null };
+    if (!all.length)
+      return { n: 0, reason: rows.length ? 'no-row-in-this-night' : 'no-host-clock-log', good: null, bad: [], unread: [], absorbedSec: null, absorbedReason: 'no-reading', absorbedReadings: [] };
     var bad = [],
       unread = [],
       good = 0,
@@ -311,7 +312,13 @@
       good: good,
       bad: bad,
       unread: unread,
-      absorbedSec: ab.length ? Math.max.apply(null, ab) - Math.min.apply(null, ab) : null
+      /* A STEP IS A CHANGE, SO IT NEEDS TWO READINGS. `capture_absorbed_sec` is the signed host offset of
+         one row, so the step is the spread of those offsets. With one reading the spread is 0 by
+         arithmetic, and the page then said that the capture took up no host step. That sentence came
+         from no measurement, so one reading gives null with its reason. */
+      absorbedSec: ab.length > 1 ? Math.max.apply(null, ab) - Math.min.apply(null, ab) : null,
+      absorbedReason: ab.length > 1 ? null : ab.length ? 'one-reading' : 'no-reading',
+      absorbedReadings: ab
     };
   }
 
@@ -696,7 +703,11 @@
     var html = '<p class="ca-note">' + badge('host') + ' ' + h.good + ' of ' + h.n + ' readings say that the host clock was disciplined by its time source.';
     html +=
       h.absorbedSec == null
-        ? ' The log does not say whether the capture took up a host step.'
+        ? h.absorbedReason === 'one-reading'
+          ? ' One reading in this night gives the host offset (' +
+            h.absorbedReadings[0].toFixed(1) +
+            ' s). A step is a change between two readings, so the log does not say whether the capture took up a host step.'
+          : ' The log does not say whether the capture took up a host step.'
         : h.absorbedSec
           ? ' The capture took up ' + h.absorbedSec.toFixed(1) + ' s of host steps in this night.'
           : ' The capture took up no host step.';
@@ -942,6 +953,7 @@
     parseArrival: parseArrival,
     parseHostClock: parseHostClock,
     hostSummary: hostSummary,
+    hostTable: hostTable,
     minuteBins: minuteBins,
     findSteps: findSteps,
     stream: stream,
