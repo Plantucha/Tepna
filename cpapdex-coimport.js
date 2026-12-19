@@ -356,6 +356,9 @@
   }
 
   /* ════════════════ AUTONOMIC CORROBORATION (ECGDex) ════════════════ */
+  function _num(v) {
+    return typeof v === 'number' && isFinite(v);
+  }
   function autonomicCorroboration(night) {
     var ecg = ecgForNight(night);
     if (!ecg) return null;
@@ -370,11 +373,22 @@
        so the refusal can never reach a card as a zero. */
     var endUnmeasured = ecg.endMs == null;
     // scored apneas (from all sessions) with absolute tMs that fall inside the ECG window
+    /* ∅ AN APNEA WITH NO TIME IS IN NO WINDOW. The sum here read an absent offset as 0, so an untimed
+       apnea sat at the session start and a surge there could corroborate it. The two refusal names
+       are those of `_stampAt` in `cpapdex-fusion.js`, for the same two absent terms. */
     var apneas = [];
+    var unplaced = 0,
+      unplacedReasons = {};
     (night.sessions || []).forEach(function (s) {
       (s.events || []).forEach(function (ev) {
         if (ev.type === 'RE') return; // AHI events only
-        var tMs = ev.tMs != null ? ev.tMs : s.t0Ms + (ev.timeSec || 0) * 1000;
+        var tMs = _num(ev.tMs) ? ev.tMs : _num(s.t0Ms) && _num(ev.timeSec) ? s.t0Ms + ev.timeSec * 1000 : null;
+        if (tMs == null) {
+          var why = _num(s.t0Ms) ? 'no-event-offset' : 'no-session-anchor';
+          unplaced++;
+          unplacedReasons[why] = (unplacedReasons[why] || 0) + 1; // absence-ok: tally — a reason not seen yet has counted no apnea
+          return;
+        }
         if (!endUnmeasured && ecg.t0Ms != null && tMs >= ecg.t0Ms - 60000 && tMs <= ecg.endMs + 60000) apneas.push(tMs);
       });
     });
@@ -416,7 +430,7 @@
     var screenRan = ecg.surgeScreenRan !== false;
     var corroboratedPct = endUnmeasured || !screenRan ? null : apneas.length ? +((matched / apneas.length) * 100).toFixed(0) : null;
     var plvDrop = ecg.plvBaseline != null && ecg.plvDuringSurges != null ? +(ecg.plvBaseline - ecg.plvDuringSurges).toFixed(3) : null;
-    return {
+    var out = {
       source: 'ECGDex',
       overlapPct: _overlapPct(_nightWindow(night), ecg),
       apneasInWindow: endUnmeasured ? null : apneas.length,
@@ -431,7 +445,13 @@
             ? 'the ECGDex autonomic-surge screen did not run, or the export does not state that it ran (' + ecg.surgeScreenReason + '), so a corroboration share has no numerator'
             : endUnmeasured
               ? 'the shared apnea window is not measurable, so no share can be rated over it'
-              : 'no device-scored apnea falls inside the shared window, so the share has no denominator',
+              : unplaced
+                ? 'no device-scored apnea with a time falls inside the shared window, and ' +
+                  unplaced +
+                  ' had no time (' +
+                  Object.keys(unplacedReasons).sort().join(', ') +
+                  '), so the share has no denominator'
+                : 'no device-scored apnea falls inside the shared window, so the share has no denominator',
       /* §∅ THE REASON IS WRITTEN WHERE THE ABSENCE IS MADE. `null` when the numbers above are
          published, so a key that is present can never come to mean "this failed". */
       apneasInWindowReason: endUnmeasured
@@ -459,6 +479,13 @@
       plvDrop: plvDrop,
       plvReason: plvDrop != null ? null : ecg.plvReason != null ? ecg.plvReason : null
     };
+    /* Present only when an apnea had no time, as `tMsReason` is in the fusion writer, so the bytes of
+       a fully timed night do not move. */
+    if (unplaced) {
+      out.apneasUnplaced = unplaced;
+      out.apneasUnplacedReasons = unplacedReasons;
+    }
+    return out;
   }
 
   /* combined cross-node summary for render + export (null if no peer paired). */

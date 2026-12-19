@@ -80697,6 +80697,54 @@
       CN.reset();
     });
 
+    group('CPAPDex co-import ∅ — an apnea with no offset has no place in the window', 'cpapdex-coimport · autonomicCorroboration', function (T) {
+      var CN = env.CpapCoimport;
+      if (!CN || typeof CN.autonomicCorroboration !== 'function') {
+        T.skip('CpapCoimport reachable', 'cpapdex-coimport.js not co-loaded into env');
+        return;
+      }
+      var T0 = Date.UTC(2026, 0, 10, 22, 0);
+      /* One surge sits 5 s after the session start, where the former sum put an untimed apnea. */
+      function run(events, t0Ms) {
+        CN.reset();
+        CN.ingest(
+          {
+            schema: { node: 'ECGDex' },
+            recording: { startEpochMs: T0, durationMin: 480 },
+            hrv: { time: { rmssd: 42, sdnn: 76, hr: 58 } },
+            apnea: {},
+            cardiorespiratory: {},
+            ganglior_events: [{ t: '22:00:05', tMs: T0 + 5000, impulse: 'autonomic_surge', node: 'ECGDex', conf: 0.8 }]
+          },
+          'ecg.json'
+        );
+        var out = CN.autonomicCorroboration({ t0Ms: T0, endMs: T0 + 8 * 3600000, sessions: [{ t0Ms: t0Ms, events: events }] });
+        CN.reset();
+        return out || {};
+      }
+      var absent = run([{ type: 'OA', timeSec: null }, { type: 'H' }], T0);
+      T.eq('∅ · an apnea with no offset is not counted in the window', absent.apneasInWindow, 0);
+      T.eq('∅ · …so a surge at the session start corroborates nothing', absent.matched, 0);
+      T.eq('∅ · …and no share is published', absent.corroboratedPct, null);
+      T.eq('∅ · the untimed apneas are counted', absent.apneasUnplaced, 2);
+      T.eq('∅ · …under the reason name of the fusion writer', JSON.stringify(absent.apneasUnplacedReasons), '{"no-event-offset":2}');
+      T.ok('∅ · the share reason names the absent time', /2 had no time \(no-event-offset\)/.test(absent.corroboratedPctReason || ''), absent.corroboratedPctReason);
+
+      var zero = run([{ type: 'OA', timeSec: 0 }], T0);
+      T.eq('control · a real offset of 0 is placed at the session start', zero.apneasInWindow, 1);
+      T.eq('control · …and the surge there corroborates it', zero.corroboratedPct, 100);
+      T.eq('control · …and a fully timed night carries no unplaced key', 'apneasUnplaced' in zero, false);
+
+      var mixed = run([{ type: 'OA', timeSec: 0 }, { type: 'OA' }], T0);
+      T.eq('mixed · the share is over the timed apnea alone', mixed.corroboratedPct, 100);
+      T.eq('mixed · …with the untimed one beside it', mixed.apneasUnplaced, 1);
+
+      var noAnchor = run([{ type: 'OA', timeSec: 0 }], null);
+      T.eq('∅ · an absent session anchor is refused under its own name', JSON.stringify(noAnchor.apneasUnplacedReasons), '{"no-session-anchor":1}');
+      var rera = run([{ type: 'RE' }], T0);
+      T.eq('control · an untimed RERA is outside the AHI, so it is not counted', 'apneasUnplaced' in rera, false);
+    });
+
     /* ════ CC-1 (F1–F4) — the co-import must read the node-export shape the fleet actually writes ════
        Every ECGDex and OxyDex export on main is `ganglior.node-export` 2.1. The importer read the 2.0
        summary shape only, so a real 2.1 file arrived as a long row of nulls and the card still said
