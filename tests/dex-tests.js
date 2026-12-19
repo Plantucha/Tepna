@@ -52959,7 +52959,7 @@
       var src = (env.sources || {})['glucodex-app.js'] || '';
       if (src) {
         var body = src.slice(src.indexOf('function renderAll('));
-        T.ok('the page prints why the sidecar ledger is empty', /sq\.sidecars\.length \? card \+ [^;]*_gesc\(sq\.sidecarsReason\)/.test(src));
+        T.eq('the page leaves the empty-ledger reason to the shared table', /sidecarsReason/.test(src), false);
         T.ok('the page draws the sensor before the key metrics', body.indexOf('renderSensor(r);') > 0 && body.indexOf('renderSensor(r);') < body.indexOf('renderKPI(r);'));
       } else T.skip('glucodex-app.js source unavailable');
       var page = (env.srcHtml || {})['GlucoDex.src.html'] || '';
@@ -63229,6 +63229,14 @@
         });
         var html = stub.sqTable(sq, null);
         T.ok('323 F1 behaviour · a stub hook still builds the table', /sq-stat/.test(html), html.slice(0, 160));
+        /* AN EMPTY SIDECAR LEDGER STATES ITS REASON under the heading, escaped, and once. */
+        var scNone = function (extra) {
+          var m = /<div class="q-note sq-sc-none">(.*?)<\/div>/.exec(stub.sqTable(Object.assign({}, sq, extra), null));
+          return m && m[1];
+        };
+        T.eq('the empty sidecar ledger prints the reason of its node', scNone({ sidecarsReason: 'no companion <here>' }), 'no companion &lt;here&gt;');
+        T.eq('…and an unstated reason is named as unstated', scNone({}), 'this node lists no sidecar and states no reason');
+        T.eq('…and a ledger with a row prints no such line', scNone({ sidecarsReason: 'unused', sidecars: [{ file: 'a_SEAMS.txt', state: 'read', reason: null }] }), null);
         T.ok('323 F1 behaviour · …and every number in it says no tier was stated', /ev-none[^>]*>tier not stated</.test(html), html.slice(0, 400));
         var real = S.makeTable({
           badge: function (id) {
