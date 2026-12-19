@@ -4,7 +4,7 @@
   SPDX-License-Identifier: Apache-2.0
 -->
 
-**Status:** IN-PROGRESS (the table of heart rate and breathing rate is BUILT, §7 gives the noise of each source over the box nights. The score against the CPAP rate has a stamped plan and has not run.) · **Created:** 2026-11-14
+**Status:** IN-PROGRESS (the table of heart rate and breathing rate is BUILT, §7 gives the noise of each source over the box nights. The stamped score against the CPAP rate ran once and gave SHORTFALL. The σ by motion state stays open.) · **Created:** 2026-11-14
 
 # Combinator — raw signals in, one table of quantities with σ out
 
@@ -123,5 +123,10 @@ nights pool into one hat. The interval resamples whole nights.
 - One night alone often gives the best source a negative variance. Such a night gets no combined value, because a
   table without its best source looks complete and reads worse.
 
-**What waits.** The score against the CPAP rate has a plan with time stamps. It runs once, and its figures stay
+**The score against the CPAP rate.** It ran once on 2026-12-19, from a plan with time stamps that stood before any
+score. The status is SHORTFALL, and the plan expected it. The criterion was a one-sided sign test, p of 0.05 or
+less: the combined rate errs less than the best single source on more nights than chance gives. The figures stay
 private.
+
+**What follows from it.** A breathing rate takes the chest acceleration where it exists. The combined rate does not
+go to a surface. The heart rate table has no outside reference yet, so its gain is a statement of the hat alone.
