@@ -3607,6 +3607,25 @@ function _o2SeamNote(n) {
   return '';
 }
 
+/* THE SHARED SIGNAL-QUALITY TABLE (SIGNAL-QUALITY-TABLE-2026-11-14 §7). The slab lives in
+   `sq-table.js`, which OxyDex.src.html loads before this module. Two dependencies are real, the badge
+   hook and the palette. `lineChart` is a NAMED REFUSAL: this node draws no drift panel, because its
+   drift is one rate per night and no profile. */
+function _oxySqNoLineChart() {
+  throw new Error('OxyDex wires no sqDriftPanels: this node holds one drift rate per night and no profile, so oxydex-render.js passes no lineChart');
+}
+var _oxySqUi = null;
+/* THE TABLE IS COMPUTED HERE FROM A LOCAL RICH BUILD, so the light export stays as it was. A night
+   that came back from an export holds no sample census, and the card then prints that reason. */
+function oxySqCard(n) {
+  if (typeof SQTable === 'undefined') throw new Error('sq-table.js is absent from this page, so the signal-quality table cannot be drawn');
+  if (!_oxySqUi) _oxySqUi = SQTable.makeTable({ badge: _oxyBadgeById, lineChart: _oxySqNoLineChart, colors: C });
+  var ecg = typeof oxyEcgForNight === 'function' ? oxyEcgForNight(n) : null;
+  var F = ecg && typeof oxyComputeFusion === 'function' ? oxyComputeFusion(n, ecg) : null;
+  var sq = window.OxyDex.signalQuality(n, { ecgFusion: F && typeof oxyEcgFusionBlock === 'function' ? oxyEcgFusionBlock(F) : null });
+  return '<div class="sec-label">Signal Quality</div><div class="oxy-sq">' + _oxySqUi.sqTable(sq, sq ? null : window.OxyDex.SQ_NO_CENSUS) + '</div>';
+}
+
 function nightDetail(n, idx) {
   var s = n.stats || {},
     html = '';
@@ -3625,6 +3644,14 @@ function nightDetail(n, idx) {
 
   // D17 — the recorded-seam channel, and the epochs it cost, stated above every figure below it.
   html += _o2SeamNote(n);
+
+  // The sensor facts stand before every result of the night (owner, 2026-11-14).
+  try {
+    html += oxySqCard(n);
+  } catch (_sqe) {
+    // ∅ a table that cannot be drawn says so; it never leaves a silent hole above the results.
+    html += '<div class="render-error-inline">⚠️ Signal-quality table error: ' + escHTML(_sqe.message) + '</div>';
+  }
 
   // ACQ-EVIDENCE-CONTRACT Phase C — read-only acquisition panel when a `.meta.json` envelope was paired.
   try {
