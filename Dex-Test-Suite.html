@@ -652,6 +652,7 @@ async function main(){
     // so the long-gap path had no committed coverage at all — which is how DEEP-AUDIT-2026-07-14 §1 shipped
     // "export-inert" while the real night's export had actually moved.
     ['glucodex_gap', 'synthetic_glucodex_lingo_gap.csv', 'synthetic_glucodex_gap_golden.node-export.json'],
+    ['glucodex_rich', 'synthetic_glucodex_lingo_gap.csv', 'synthetic_glucodex_rich_golden.node-export.json'],  // the RICH wear: signalQuality
     ['glucodex_clarity_low', 'synthetic_glucodex_clarity_low.csv', 'synthetic_glucodex_clarity_low_golden.node-export.json'],
     ['ecgdex_flat_edr', 'synthetic_ecgdex_flat_edr.txt', null],  // §1.10 degenerate-EDR twin (invariant, no golden)
     // EEGDex RAW-FRAME leg (2026-11-26) — the node's SECOND ingest, and the only committed input in

@@ -26,6 +26,108 @@
   'use strict';
 
   var GLU_REGISTRY = {
+    /* THE SHARED SIGNAL-QUALITY TABLE (SIGNAL-QUALITY-TABLE-2026-11-14 §7). The ids are the ones
+       `sq-table.js` names in `SQ_ROWS`. A fact this node cannot hold keeps the grade of the
+       measurement, with a null value and its named reason beside it (§∅). */
+    meanSQI: {
+      label: 'Node SQI',
+      emittedAt: 'signalQuality.channels.cgm.nodeSqi.value',
+      unit: '0–1',
+      goodDirection: 'up',
+      depth: 'advanced',
+      evidence: 'measured',
+      cite: 'Quality score of the whole stream — absent here, because this node publishes no composite score'
+    },
+    coverage: {
+      label: 'Coverage',
+      emittedAt: 'signalQuality.channels.cgm.coverage.value',
+      unit: '%',
+      goodDirection: 'up',
+      depth: 'advanced',
+      evidence: 'measured',
+      cite: 'Stamps with a reading against the readings the recorded envelope holds at its median interval — direct count'
+    },
+    sqEpochs: {
+      label: 'Epoch population',
+      emittedAt: 'signalQuality.channels.cgm.epochs.value',
+      unit: 'days',
+      goodDirection: 'up',
+      depth: 'advanced',
+      evidence: 'measured',
+      cite: 'Days that clear the reading floor of the day table — direct count'
+    },
+    sqTiming: {
+      label: 'Axis rate',
+      emittedAt: 'signalQuality.channels.cgm.timing.value',
+      unit: 'ppm',
+      goodDirection: 'down',
+      depth: 'advanced',
+      evidence: 'measured',
+      cite: 'Device rate against a host stamp — absent here, because a CGM export carries one clock'
+    },
+    sqDrift: {
+      label: 'Night drift',
+      emittedAt: 'signalQuality.channels.cgm.drift.value',
+      unit: 'ppm',
+      goodDirection: 'down',
+      depth: 'advanced',
+      evidence: 'measured',
+      cite: 'Rate walk over the night against a named reference — absent here, because one clock reaches this node'
+    },
+    sqReference: {
+      label: 'Reference Δ',
+      emittedAt: 'signalQuality.channels.cgm.reference.value',
+      unit: 'mg/dL',
+      goodDirection: 'down',
+      depth: 'advanced',
+      evidence: 'measured',
+      cite: 'Difference against a second instrument — absent here, because no fingerstick and no second sensor reaches this node'
+    },
+    sqFlatline: {
+      label: 'Flatline',
+      emittedAt: 'signalQuality.channels.cgm.flatline.value',
+      unit: '%',
+      goodDirection: 'down',
+      depth: 'advanced',
+      evidence: 'measured',
+      cite: 'Readings inside a run of one unchanged value that lasts two hours or more — direct count'
+    },
+    sqRail: {
+      label: 'Rail',
+      emittedAt: 'signalQuality.channels.cgm.rail.value',
+      unit: '%',
+      goodDirection: 'down',
+      depth: 'advanced',
+      evidence: 'measured',
+      cite: 'Readings clipped to the bound of the export, and rows the vendor wrote as Low or High — direct count'
+    },
+    sqSnr: {
+      label: 'In-band SNR',
+      emittedAt: 'signalQuality.channels.cgm.snr.value',
+      unit: 'ratio',
+      goodDirection: 'up',
+      depth: 'advanced',
+      evidence: 'measured',
+      cite: 'In-band against out-of-band power — absent here, because glucose carries no signal band'
+    },
+    sqMains: {
+      label: 'Mains ratio',
+      emittedAt: 'signalQuality.channels.cgm.mains.value',
+      unit: 'ratio to in-band power',
+      goodDirection: 'down',
+      depth: 'advanced',
+      evidence: 'measured',
+      cite: 'Mains-band against in-band power — absent here, because a reading in minutes cannot hold a mains line'
+    },
+    sqSidecarState: {
+      label: 'Sidecar state',
+      emittedAt: 'signalQuality.sidecarsReason',
+      unit: '',
+      goodDirection: 'neutral',
+      depth: 'advanced',
+      evidence: 'measured',
+      cite: 'Why this node reads no sidecar: the box records no glucose stream — direct read of the sidecar registry'
+    },
     /* ── MEASURED — raw glucose statistic / coverage / quality ─────────────── */
     mean: { label: 'Mean glucose', unit: 'mg/dL', goodDirection: 'down', depth: 'basic', evidence: 'measured', cite: 'Average sensor glucose — direct reading' },
     sd: { label: 'SD', unit: 'mg/dL', goodDirection: 'down', depth: 'advanced', evidence: 'measured', cite: 'Standard deviation of glucose — direct statistic' },
