@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="6a7d74da6e87" data-compute-hash="4134ac02cc53">
+<html lang="en" data-manifest-hash="8ad84fb52e2c" data-compute-hash="0ea55ed78424">
 <head>
 <!--
   ECGDex.src.html — Tepna
@@ -10,7 +10,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-1aHATEFR734fVdnpBOiaMwv05z90HuQA7xMPddtHJUw=' 'sha256-1nyibnEr/5RpuJUBiDOr5BCNFdLciCDGP1a/rdcQ3Eg=' 'sha256-45IZNhthqEYuwfu8VKrZM827nLilOhkLXpKeCdhUp2c=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-B4+TSPtldCcuKazr3rG84DwnG8eLYrgt476Lzo/CWnQ=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-KjDyVNBbRqsjHtxu4MT1v82PGBaZ71/wGZycGhv+6a8=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Qf/BSiHZRHySHJp9qQMLyzbiWkFuE0RCBBBhU5n6XYE=' 'sha256-UU+RDFofD8ZjFbA6CgGk7V9YArZw1lrhJIGMJLDRfAU=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-eXotCo/mx8zeJj3Vtf19Fx0PDu7pZNvsRoPlwIOSwrE=' 'sha256-fmHw31O8I5Vfy0YZyDRPj49++cUXqzaaWJQQGOmYUAU=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-lQL3mqZR+23U1AytzsLBC9QZz1zZuTH93K75PnfdrQQ=' 'sha256-oa26DznUF57g470+p6/HC6ljm5mpsygfFc7AH1FAdcQ=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-p2wHXAOBKJVygz9fF6+HwcGX7J4Lba0pGKq681cDuMY=' 'sha256-pw9btR7TEf4XXAk0l0ghLDq13r/njpwI2wzrBPYK6Yw=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-skamLVQDgXyBbuhrrhxOwyP+P2j2av7+RNdu65Z3y2I=' 'sha256-t74hkllEG5PY3qW77FLREwviz6DW4dvZiX5OItygNM8=' 'sha256-toMpj5mwslAg7YjADr3OIggS+ox2G86L9NUxA9ZJj+U=' 'sha256-vZnBUZPXNs6PmCrWOd1xb0vG0nhKGvFIGdIrfzAG2iY=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ=' 'sha256-wmSyCxqgPnZqLaxsKbKyUSXsxEEzc88+GEtglYzp0/s=' 'sha256-z9OjHF6Ppt7iIsMfxZSWc3WdPQ1vU4HezDbd1ODkkSM='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-1aHATEFR734fVdnpBOiaMwv05z90HuQA7xMPddtHJUw=' 'sha256-1nyibnEr/5RpuJUBiDOr5BCNFdLciCDGP1a/rdcQ3Eg=' 'sha256-3OA/+/gLj7gwu2F+w+4Hyt8ADfphM13Nn8KazuzsPfk=' 'sha256-45IZNhthqEYuwfu8VKrZM827nLilOhkLXpKeCdhUp2c=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-B4+TSPtldCcuKazr3rG84DwnG8eLYrgt476Lzo/CWnQ=' 'sha256-E4Ax2mMyxyNpwt+H+vWqPh70c9KnvrhMIamMDAsZZVM=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Qf/BSiHZRHySHJp9qQMLyzbiWkFuE0RCBBBhU5n6XYE=' 'sha256-UU+RDFofD8ZjFbA6CgGk7V9YArZw1lrhJIGMJLDRfAU=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-eXotCo/mx8zeJj3Vtf19Fx0PDu7pZNvsRoPlwIOSwrE=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-lQL3mqZR+23U1AytzsLBC9QZz1zZuTH93K75PnfdrQQ=' 'sha256-oa26DznUF57g470+p6/HC6ljm5mpsygfFc7AH1FAdcQ=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-p2wHXAOBKJVygz9fF6+HwcGX7J4Lba0pGKq681cDuMY=' 'sha256-pw9btR7TEf4XXAk0l0ghLDq13r/njpwI2wzrBPYK6Yw=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-skamLVQDgXyBbuhrrhxOwyP+P2j2av7+RNdu65Z3y2I=' 'sha256-toMpj5mwslAg7YjADr3OIggS+ox2G86L9NUxA9ZJj+U=' 'sha256-ucGeMitKWTq47wpi+YqIGF4lu750RufzpkAYWHutxRg=' 'sha256-vZnBUZPXNs6PmCrWOd1xb0vG0nhKGvFIGdIrfzAG2iY=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ=' 'sha256-wmSyCxqgPnZqLaxsKbKyUSXsxEEzc88+GEtglYzp0/s=' 'sha256-z9OjHF6Ppt7iIsMfxZSWc3WdPQ1vU4HezDbd1ODkkSM='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>ECGDex — Raw ECG Analyzer · v3.12.0</title>
@@ -8240,7 +8240,14 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
       evidence: 'emerging',
       cite: 'Heart-rate deceleration capacity (Bauer 2006) — vagal/mortality marker'
     },
-    respRate: { label: 'Resp Rate', unit: 'br/min', goodDirection: 'down', depth: 'advanced', evidence: 'emerging', cite: 'ECG-derived respiration (EDR) — surrogate, not a flow sensor' },
+    respRate: {
+      label: 'Resp Rate',
+      unit: 'br/min',
+      goodDirection: 'down',
+      depth: 'advanced',
+      evidence: 'emerging',
+      cite: 'Breathing peak of the heart-rate spectrum (respiratory sinus arrhythmia) — surrogate, not a flow sensor. `edrResp` is the other ECG route: R-peak amplitude'
+    },
     sd1sd2: { label: 'SD1/SD2', unit: '', goodDirection: 'up', depth: 'research', evidence: 'emerging', cite: 'Poincaré SD1/SD2 ratio — nonlinear short/long balance' },
     ellArea: {
       label: 'Ellipse area',
@@ -8283,7 +8290,7 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
       goodDirection: 'down',
       depth: 'advanced',
       evidence: 'experimental',
-      cite: 'Respiration from chest-axis accelerometer FFT (0.15–0.45 Hz) — device-dependent surrogate. Against EDR over 45 real nights: median r 0.07, MAE 2.5 br/min, LoA −4…+7.5 br/min (docs/ECGDEX-RRACC-EDR-AGREEMENT-2026-09-01.md) — not cross-validated by the ECG'
+      cite: 'Respiration from chest-axis accelerometer FFT (0.15–0.45 Hz) — device-dependent surrogate. Against the 5-min breathing peak of the heart-rate spectrum over 45 real nights: median r 0.07, MAE 2.5 br/min, LoA −4…+7.5 br/min (docs/ECGDEX-RRACC-EDR-AGREEMENT-2026-09-01.md) — not cross-validated by the ECG'
     },
     /* ── Device-HR cross-check card (ecgdex-app.js renderHRValidation) — tiers added 2026-12-02,
        Tern batch 68 A7. These two labels resolved to nothing, so the rows stayed bare (#6481). Each
@@ -8311,7 +8318,7 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
       goodDirection: 'up',
       depth: 'advanced',
       evidence: 'emerging',
-      cite: 'Bland–Altman agreement of ACC-respiration vs ECG-derived respiration. It is the AGREEMENT STATISTIC, not a verdict — and measured over 45 real nights the verdict is negative (median r 0.07, LoA −4…+7.5 br/min on a ~16 br/min mean; docs/ECGDEX-RRACC-EDR-AGREEMENT-2026-09-01.md). Read the number; it does not certify either signal'
+      cite: 'Bland–Altman agreement of ACC-respiration vs the breathing peak of the heart-rate spectrum in each 5-min epoch (`respRate`, not the R-peak amplitude rate `edrResp`). It is the AGREEMENT STATISTIC, not a verdict — and measured over 45 real nights the verdict is negative (median r 0.07, LoA −4…+7.5 br/min on a ~16 br/min mean; docs/ECGDEX-RRACC-EDR-AGREEMENT-2026-09-01.md). Read the number; it does not certify either signal'
     },
     /* 🔓 WAS FLAGGED DORMANT — AND THE FLAG WAS FALSE, the same way (see `rraccRate` above). This one
        is surfaced by `_accCardAgreement` ("Disagreement", ecgdex-app.js) AND reaches the node export as
@@ -8324,7 +8331,7 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
       goodDirection: 'down',
       depth: 'advanced',
       evidence: 'heuristic',
-      cite: 'Share of paired epochs with |RRacc − EDR| > 3 br/min — an internal rule-of-thumb threshold flag, not a validated agreement statistic (Pearson r / MAE / bias are the agreement stats)'
+      cite: 'Share of paired epochs with |RRacc − EDR| > 3 br/min, where EDR is the breathing peak of the heart-rate spectrum — an internal rule-of-thumb threshold flag, not a validated agreement statistic (Pearson r / MAE / bias are the agreement stats)'
     },
     /* THE ACC CARD'S POSTURE, registered so it can be badged (DEEP-AUDIT-VI F4). The card surfaces a
        named body position, a tilt angle and per-posture % pills — measurements reaching the eye, so
@@ -12679,13 +12686,12 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
  * declaration and `tools/port-parity.mjs` reads nothing about it. The pin is the
  * committed vector instead: `tests/vectors/ecgdex-stage-features.json` holds the
  * fitting code's own output over a seeded synthetic night, and the parity group
- * in `tests/dex-tests.js` holds all 57,120 cells against it. 272 of the 357
- * columns match cell for cell within 1e-6 relative and are absent in exactly
- * the 494 places the file is absent. The 85 windowed effort columns carry ONE
- * declared exception: the vector holds them under the old window rule, which
- * filled an absent sample with a 0, so on a night with absent belt they differ
- * by the 392 cells the current rule refuses and by the re-normalisation those
- * refusals move. The group holds them to the one affine map that is allowed.
+ * in `tests/dex-tests.js` holds all 57,120 cells against it. All 357 columns match
+ * cell for cell within 1e-6 relative, and they are absent in exactly the 2,142
+ * places the file is absent. The effort block refuses a window with one absent
+ * sample, where the published fitting code filled that sample with a 0. So the
+ * vector comes from the fitting code with that one rule changed, and the file
+ * carries the change itself in its field `source.fit_patch`.
  * Regenerating that vector from this port would compare the port with itself.
  *
  * ── WHAT THIS FILE IS NOT ────────────────────────────────────────────────────
@@ -32780,6 +32786,8 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
     }
     // breathing tie: ACC-derived resp vs ECG-derived (EDR / Lomb) respiration
     const edrResp = r.crc && r.crc.respFromEDR ? r.crc.respFromEDR : r.respRate || null;
+    /* ECGDex derives breathing in two ways, and "EDR" named both. The chip says which one it shows. */
+    const edrSource = r.crc && r.crc.respFromEDR ? 'R-peak amplitude' : 'heart-rate spectrum';
     const accResp = a.respConfident ? a.respRate : null;
     const dResp = edrResp != null && accResp != null ? +Math.abs(accResp - edrResp).toFixed(1) : null;
     const respPill =
@@ -32843,17 +32851,17 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
     </div>
     <div class="gang-summary">
       <div class="gang-pill">${evBadge('ACC breathing')}<b>ACC breathing ${accResp != null ? accResp + ' br/min' : '—'}</b>${accResp != null ? ' · axis ' + a.respAxis : ' (motion-limited)'}</div>
-      ${edrResp != null ? `<div class="gang-pill">${evBadge('ECG/EDR breathing')}ECG/EDR breathing <b>${edrResp}</b> br/min</div>` : ''}
+      ${edrResp != null ? `<div class="gang-pill">${evBadge('ECG/EDR breathing')}ECG/EDR breathing <b>${edrResp}</b> br/min · from the ${edrSource}</div>` : ''}
       ${dResp != null ? `<div class="gang-pill" style="border-color:${dResp < 2 ? UI.COLORS.green : dResp < 4 ? UI.COLORS.amber : UI.COLORS.red}">${evBadge('Δ br/min')}Δ ${dResp} br/min ${respPill}</div>` : ''}
     </div>
     ${motionChart}
     <div class="q-note" style="margin-top:8px"><b>Three ties to the ECG, no extra interpretation needed.</b>
       <b>Posture:</b> body position from the accelerometer gravity vector (tilt ${a.tiltDeg}° → ${a.posture}) — context the ECG can't give on its own (e.g. orthostatic vs supine HRV).
-      <b>${evBadge('RRacc–EDR Agreement')}Breathing:</b> respiration from chest-axis ACC movement vs the ECG-derived (EDR) respiration. ${
+      <b>${evBadge('RRacc–EDR Agreement')}Breathing:</b> respiration from chest-axis ACC movement vs the ECG-derived (EDR) respiration. In the 5-min epochs, EDR is the breathing peak of the heart-rate spectrum. ${
         ag
           ? `Across <b>${ag.n}</b> paired 5-min epochs the 95% limits of agreement are <b>${ag.loa[0]} … +${ag.loa[1]}</b> br/min (bias ${ag.meanDelta > 0 ? '+' : ''}${ag.meanDelta}), and <b>${ag.disagreeRate}%</b> of epochs differ by more than 3 br/min — so the two are a cross-CHECK, not a cross-validation of each other. Over 45 real nights this comparison does not establish agreement (median r 0.07, limits −4 … +7.5 br/min); read each rate on its own evidence badge.`
           : 'Too few paired epochs to state agreement — no agreement claim is made.'
-      }${dResp != null ? ` The whole-night means differ by ${dResp} br/min, which compares two averages and is not an agreement statistic.` : ''}
+      }${dResp != null ? ` The whole-night means differ by ${dResp} br/min, which compares two averages and is not an agreement statistic. That ECG mean comes from the ${edrSource}.` : ''}
       ${motionTie}
       <span style="opacity:.7">${r.source === 'synthetic' ? 'ACC here is synthetic ground truth. ' : ''}Posture labelling depends on sensor mounting; tilt angle is mount-independent. Informational.</span></div>` +
       extraCards;
@@ -33007,6 +33015,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
     }
     return `<section class="section-card" data-tier="secondary" id="accAgreementCard">
     <div class="section-card-title">${evBadge('RRacc vs EDR Agreement')}RRacc vs EDR Agreement</div>
+    <div class="q-note" style="margin-bottom:8px"><b>Source of EDR on this card:</b> the breathing peak of the heart-rate spectrum in each 5-min epoch (respiratory sinus arrhythmia). It is not the “EDR resp rate” of ECGDex, which comes from the R-peak amplitude.</div>
     ${body}
     <div class="q-note" style="margin-top:8px">Disagreement may reflect body-movement artifact in the ACC or ECG motion noise — cross-reference with the motion trace above. Bland–Altman: x = mean of the pair, y = RRacc − EDR; dashed lines = bias (blue) and ± 1.96 SD limits of agreement (grey). x = (RRacc + EDR)/2 and y = RRacc − EDR share EDR, so epochs with one RRacc value a sit on the line y = 2a − 2x. RRacc is the 30-s FFT peak refined between bins, so it is not held to the 1.875 br/min bin grid (8 Hz ÷ 256) and the cloud does not form those lines. Parallel lines of slope −2 here mean a quantised RRacc, not a physiological coupling. Across the night: the per-5-min RRacc (median of high-confidence 30-s epochs) and EDR; a gap is an epoch with no value, never bridged.</div>
   </section>`;
