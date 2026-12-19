@@ -136809,6 +136809,145 @@
       }
     });
 
+    /* ════ One misplaced R peak spoils two intervals — known answer ════
+     A peak 150 ms late makes one interval long and the next short. At 55 bpm both stay inside the 20 %
+     rule, so RMSSD keeps the error. Each leg plants a beat time and not an interval, so the pair comes
+     from the same arithmetic that a real misplaced peak follows. */
+    group('A misplaced R peak takes both its intervals out of the normal-to-normal series', 'WP-D', function (T) {
+      var D = env.ECGDSP;
+      T.ok('ECGDSP.longShortPairs exposed', D && typeof D.longShortPairs === 'function');
+      if (!D || typeof D.longShortPairs !== 'function') return;
+      var N = 80;
+      /* Beat times from intervals of 1100 ms with a small known variation, then one change to the times. */
+      var run = function (change, step, quality) {
+        var t = [0];
+        for (var i = 1; i < N; i++) t.push(t[i - 1] + (step ? step(i) : 1100 + (i % 2 ? 10 : -10)));
+        if (change) change(t);
+        var rr = t.map(function (x, k) {
+          return k ? x - t[k - 1] : 1100;
+        });
+        var sqi = t.map(function (_, k) {
+          return quality ? quality(k) : 0.9;
+        });
+        return D.buildNN(
+          t.map(function (x) {
+            return x / 1000;
+          }),
+          rr,
+          sqi
+        );
+      };
+      var marks = function (r) {
+        var out = [];
+        for (var k = 0; k < r.corrected.length; k++) if (r.corrected[k]) out.push(k);
+        return out.join(',');
+      };
+      var clean = run(null);
+      T.eq('a clean series keeps every interval', marks(clean) + '/' + clean.nLongShortCorrected, '/0');
+      var late = run(function (t) {
+        t[40] += 150;
+      });
+      T.eq('a peak 150 ms late marks both intervals', marks(late), '40,41');
+      T.eq('…and the count names the two', late.nLongShortCorrected, 2);
+      T.eq('…and neither counts as ectopy', late.nEctopyCorrected, 0);
+      T.ok('…and each takes the local median', Math.abs(late.nn[40] - 1100) <= 10 && Math.abs(late.nn[41] - 1100) <= 10, late.nn[40] + ' ' + late.nn[41]);
+      var early = run(function (t) {
+        t[40] -= 150;
+      });
+      T.eq('a peak 150 ms early does the same', marks(early), '40,41');
+      var small = run(function (t) {
+        t[40] += 40;
+      });
+      T.eq('a step of 40 ms, under 5 % of the median, stays', marks(small), '');
+      /* An extra peak 90 ms after a beat: the 90 ms part goes out on range, the 1010 ms part stays inside 20 %. */
+      var extra = run(function (t) {
+        t.splice(40, 0, t[39] + 90);
+        t.pop();
+      });
+      T.eq('an extra peak marks both parts of the interval it splits', marks(extra), '40,41');
+      T.eq('…and only the part that the first pass left in counts here', extra.nLongShortCorrected, 1);
+      /* A short part beside a GOOD interval, in a rhythm with a wide spread: 1100 alone lies nearer to the
+         median than 1100 + 190 does, so it is no part of a split. The spread makes `tol` 400 ms here. */
+      var beside = run(
+        function (t) {
+          for (var k = 40; k < t.length; k++) t[k] -= 910;
+        },
+        function (i) {
+          return i === 40 || i === 41 ? 1100 : 1100 + (i % 2 ? 90 : -90);
+        }
+      );
+      T.eq('a good interval beside a short one stays', marks(beside) + '/' + beside.nLongShortCorrected, '40/0');
+      /* One half over 20 %, its partner under: the first pass takes one, and the rule takes the other. */
+      var uneven = run(function (t) {
+        t[40] += 250;
+        for (var k = 41; k < t.length; k++) t[k] += 60;
+      });
+      T.eq('a pair with one half over the ectopy rule loses both halves', marks(uneven), '40,41');
+      T.eq('…one to each pass', uneven.nEctopyCorrected + '/' + uneven.nLongShortCorrected, '1/1');
+      /* The physiology that must survive. */
+      var alternans = run(null, function (i) {
+        return 1100 + (i % 2 ? 90 : -90);
+      });
+      T.eq('a sustained alternation is no misplaced peak', alternans.nLongShortCorrected, 0);
+      var breath = run(null, function (i) {
+        return 1100 + 120 * Math.sin((2 * Math.PI * i) / 4);
+      });
+      T.eq('a strong breathing rhythm of 4 beats keeps every interval', breath.nLongShortCorrected, 0);
+      var slower = run(null, function (i) {
+        return i < 40 ? 1100 : 950;
+      });
+      T.eq('a step in rate is no pair', slower.nLongShortCorrected, 0);
+      var lone = run(function (t) {
+        for (var k = 40; k < t.length; k++) t[k] += 150;
+      });
+      T.eq('one long interval with no short partner stays', marks(lone), '');
+      var hole = run(function (t) {
+        for (var k = 41; k < t.length; k++) t[k] += 74000;
+        t[40] += 150;
+      });
+      T.eq('a dropout beside the peak gives no pair, because its interval is an absence', hole.nLongShortCorrected, 0);
+      /* Too few neighbours to judge against: the rule stays silent and the series keeps the raw value. */
+      var lowQ = run(
+        function (t) {
+          t[40] += 150;
+        },
+        null,
+        function (k) {
+          return Math.abs(k - 40.5) > 1 && Math.abs(k - 40.5) < 4 ? 0.1 : 0.9;
+        }
+      );
+      T.eq('with 4 usable neighbours the rule stays silent', lowQ.nLongShortCorrected, 0);
+      /* Each condition alone, on the raw rule: 20 intervals of 1100 ms with a pair at 10 and 11. */
+      var rule = function (x, y, opt) {
+        opt = opt || {};
+        var rr = [],
+          bad = new Uint8Array(20),
+          gap = new Uint8Array(20);
+        for (var i = 0; i < 20; i++) rr.push(1100 + (opt.wave && i !== 9 && i !== 12 ? (i % 2 ? opt.wave : -opt.wave) : 0));
+        rr[10] = x;
+        rr[11] = y;
+        if (opt.before) rr[9] = opt.before;
+        if (opt.after) rr[12] = opt.after;
+        if (opt.bad) bad[opt.bad] = 1;
+        if (opt.gap) gap[opt.gap] = 1;
+        var m = D.longShortPairs(rr, bad, gap),
+          out = [];
+        for (var k = 0; k < 20; k++) if (m[k]) out.push(k);
+        return out.join(',');
+      };
+      T.eq('a pair of 100 ms each way is marked', rule(1200, 1000), '10,11');
+      T.eq('a pair of 40 ms each way is under the bar', rule(1140, 1060), '');
+      T.eq('a wide spread raises the bar above 100 ms', rule(1200, 1000, { wave: 60 }), '');
+      T.eq('two halves that do not cancel are no pair', rule(1300, 1020), '');
+      T.eq('an interval off the median before the pair refuses it', rule(1200, 1000, { before: 1160 }), '');
+      T.eq('…and so does one after the pair', rule(1200, 1000, { after: 1160 }), '');
+      [9, 10, 11, 12].forEach(function (g) {
+        T.eq('an absence at interval ' + g + ' refuses the pair', rule(1200, 1000, { gap: g }), '');
+      });
+      T.eq('two parts that add up to one interval are a split', rule(90, 1010, { bad: 10 }), '10,11');
+      T.eq('two parts that add up to less are none', rule(90, 800, { bad: 10 }), '');
+    });
+
     /* ════ Beat artifact / ectopy rejection — known-answer (WP-D audit) ════
      Drives the canonical NN cleaner (ECGDSP.buildNN — SQI gate + physiological
      range + Malik 20% local-median ectopy rule) with a clean 1000 ms RR series
