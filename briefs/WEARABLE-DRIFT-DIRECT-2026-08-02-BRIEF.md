@@ -495,3 +495,73 @@ Both scripts read box data only. Neither is a repo tool yet. Moving them into `t
 ```
 
 The ring RTC figure is in `result` for the record. It has no prior range, so the criterion does not judge it.
+
+### 9.5 · The stored record of the O2Ring does not run at the rate of its RTC (Heron, 2026-12-19)
+
+§9.2 gives a rate for the RTC only. The ring also stores one record per second in its own memory, with
+SpO₂, pulse and motion. That record carries no stamp per row. The heart rate of the H10 can still time it,
+because both devices see the same heart.
+
+**Method.** The ECG heart rate stands on the host clock through `parseECGLines`, whose axis followed the
+host stamps to 0.1 ppm on the 12 nights I checked. I averaged it over the last 8 s. For each window of 600 s I
+took the lag with the highest correlation against the stored pulse, and I kept a window at a correlation of 0.8
+or more. The rate is the Theil–Sen slope of the lag. A night needs 8 kept windows.
+
+**Population.** 111 stored records from the box corpus. 85 gave a rate. 11 had no ECG that overlaps 3 h,
+9 had fewer than 8 windows, and 6 had no clear lag.
+
+| quantity (a positive rate means the ring runs fast) | value |
+|---|---|
+| rate of the stored record, median over 85 nights | **−1.7 ppm** (95 % interval −7.5 to +4.5) |
+| the same over the 30 nights of 6 h or more (chosen after the result) | +0.9 ppm (−2.6 to +6.0) |
+| rate of the RTC on the 61 nights that also hold a clock log | **+23.8 ppm** (+18.5 to +27.8) |
+| stored record minus RTC, median of the 61 paired differences | **−26.8 ppm** (−40.3 to −11.0) |
+| two standard errors of one night, median | 35.9 ppm (p10 11.7, p90 187.7) |
+
+Each interval is a bootstrap over nights.
+
+**Controls.**
+
+- I stretched the ring axis by 100 ppm. The median rate moved by 100.0 ppm, and 65 of 85 nights moved by 95
+  to 105. The worst nights moved by much more or in the wrong direction, so one night alone can fail.
+- I paired each ring with the ECG of the night before. No night of 99 kept 8 windows, and the most was 1.
+- A ring that averages over beats, not seconds, would show a longer lag as the heart slows. I estimated that
+  delay from adjacent windows and removed it. The paired difference stayed at −28.2 ppm (−40.6 to −11.2).
+
+**What it says.** The ring does not time its stored record with the RTC, or it corrects the record to another
+clock. The median night keeps host time to a few ppm, which is less than 0.3 s over 8 h. So
+`tools/o2ring-dat-timefit.mjs` may place a stored session with one offset. This result gives no rate for the
+125 Hz optical stream.
+
+**What it does not do.** One night does not resolve the rate, so no per-night drift cell uses the H10
+(`SIGNAL-QUALITY-TABLE-2026-11-14-BRIEF` §7.10).
+
+### 9.6 · The +24 ppm of the RTC is not an artefact of the whole seconds (Heron, 2026-12-19)
+
+The RTC states whole seconds, and the box reads it at nearly the same point of the second all night. So I
+checked if the rate of §9.2 can come from the poll phase alone.
+
+**Method.** One read `k` at the host instant `h` confines the true offset to the band from `k − h` to
+`k − h + 1 s + allowance`. The allowance is the reply time, which the log does not hold, so I assumed
+0.25 s. A constant rate must pass through all bands of one stretch. That gives an interval of allowed rates
+with no fit. I set the bar before the run: a half-width of 12 ppm for one night.
+
+**Population.** 768 clock logs, 5 946 reads, 93 stretches of 4 h or more (median 6.3 h).
+
+| quantity | value |
+|---|---|
+| stretches that one constant rate can pass | 84 of 93 |
+| half-width of the allowed interval, median | 25.8 ppm (5 of 84 reach 12 ppm) |
+| stretches that allow +24 ppm | **82 of 84** |
+| stretches that allow 0 ppm | 43 of 84 |
+| Theil–Sen rate of the logged offset, median | +24.4 ppm |
+| the same from the poll phase alone, median | +0.5 ppm |
+| simulated stretches that hold the planted rate | 93 of 93 |
+
+- **§9.2 stands.** The poll phase gives no rate by itself, and 41 stretches exclude 0 ppm.
+- **One night does not meet the bar.** The bands narrow only when the reads land at different points of the
+  second. An allowance of 0.1 s gives a median of 17.6 ppm, and 0.5 s gives 39.9 ppm.
+- **Five stretches allow no constant rate at an allowance of 1 s.** They hold a step or a curve.
+
+The remedy is a read at a point of the second that moves, with its reply time in the log. In simulation it
+gives a half-width of 10 to 16 ppm over 6.3 h.

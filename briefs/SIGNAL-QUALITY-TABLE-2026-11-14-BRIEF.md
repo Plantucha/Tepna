@@ -4,7 +4,7 @@
   SPDX-License-Identifier: Apache-2.0
 -->
 
-**Status:** IN-PROGRESS (the ECGDex pilot, the §7.4 spine move and the PpgDex and EEGDex adoptions are COMPLETE; §7 rolls the table out to MotionDex, OxyDex, CPAPDex and GlucoDex) · **Created:** 2026-11-14
+**Status:** IN-PROGRESS (the ECGDex pilot, the §7.4 spine move and the adoptions of the other six nodes are COMPLETE. §7.10 closes the H10 reference with a negative result. The second-edge clock read of §3d is BUILT as one read at a moving point of the second, and the box has yet to show a night of it) · **Created:** 2026-11-14
 
 # Signal-quality table — every Dex shows its sensors before its results
 
@@ -127,15 +127,21 @@ the ring clock ran about 24 ppm fast against the host (`WEARABLE-DRIFT-DIRECT-20
   read per window cannot resolve drift inside the window. Only read pairs hours apart resolve a
   rate.
 - The real-time clock is not proven to share an oscillator with the 125 Hz sample stream. A rate
-  for one says nothing about the other until a measurement links them.
+  for one says nothing about the other until a measurement links them. The ring's 1 Hz stored record
+  does not run at the rate of the real-time clock (§7.10).
 
 Owner proposal, 2026-11-14: read the ring's clock at every window start. The proposal works if
 the box times the SECOND EDGE. The box polls the clock in a short burst until the seconds value
 changes, and it stamps that change on the host clock. The edge instant is good to about one BLE
 round trip, not 1 s. One edge per window then gives a sub-second anchor per window.
 
-This is capture-host work in Heron's lane, and a deploy to vigil stays owner-authorized. OxyDex does not
-read `_RTCLOG.csv` today, so the ledger shows it as `not-read` until the rollout reaches OxyDex.
+Built without the burst, 2026-12-19: the box sends one more clock read per 10 minutes at a point of the
+second that moves, and logs its round trip. The reads of one night then confine the rate together
+(`WEARABLE-DRIFT-DIRECT-2026-08-02-BRIEF.md` §9.6). Each row of it is a `phase` row in `_RTCLOG.csv`.
+A burst needs many frames per edge. This needs one.
+
+This is capture-host work in Heron's lane, and a deploy to vigil stays owner-authorized. OxyDex
+reads `_RTCLOG.csv` for the drift cell since 2026-12-19 (§7.6).
 
 A drift row reads `null` only when the night holds no reference at all, reason
 `no-time-reference`. A host column that is the device time rounded is not a reference
@@ -305,8 +311,11 @@ Assignee: decided on the agent board (`--kind decision`, 2026-11-14).
    reason, because this node builds no drift walk and measures no mains ratio. The §3d drift
    panels stay out for the same reason: the node computes no drift profile at all.
 2. MotionDex and OxyDex. OxyDex shows O2Ring drift against the host stamps on a box night, and
-   against the H10 when the night holds one (§3d).
-3. CPAPDex and GlucoDex, which do not carry `clock.js`, so their timing row reads `null`.
+   against the H10 when the night holds one (§3d). OxyDex is DONE for the host reference (§7.6,
+   2026-12-19). MotionDex is DONE (§7.7). The H10 gives no drift cell for
+   one night (§7.10).
+3. CPAPDex and GlucoDex, which do not carry `clock.js`, so their timing row reads `null`. GlucoDex is
+   DONE (§7.8), and CPAPDex is DONE (§7.9).
 4. The helper now lives in the spine module `sq-table.js` (DONE 2026-11-25). The move landed
    ahead of the adopter, because PpgDex holds no quality machinery yet. Its adoption is a unit
    of its own.
@@ -331,11 +340,79 @@ Assignee: decided on the agent board (`--kind decision`, 2026-11-14).
      `eegdex-render.js` passes no `lineChart` and the factory's refusal is a named throw.
    - EEGDex is the first adopter whose column names and units come out of a FILE rather than out
      of the repo, so `sq-table.js` now escapes both through `dex-escape.js`.
+6. OxyDex (DONE 2026-12-19). Each night panel draws the table above its
+   first result, and a rich export carries `signalQuality` on each night. Three columns: SpO₂,
+   pulse rate and motion.
+   - **The drift cell reads the ring clock log.** Each `read` row is one anchor for
+     `DexClock.hostAxis`, and the anchors start after the last clock set. With 21 reads or fewer
+     the axis median covers the whole series, so the cell is `failed` and gives the count. A night
+     whose reads hold one offset is `failed` too. The resolution of the log is its bound.
+   - Measured on the 20 newest ring clock logs of the box over 1 kB: 14 gave a rate and 6 refused.
+     The rates ran from 0.0 to -75.7 ppm. **On all 14 the uncertainty was larger than the rate**, so
+     the log bounds the drift and does not yet size it. The log states its offset to 0.1 s. The
+     second-edge read of §3d is what would size it. The box sets the clock once more at session
+     end, so a clock set with no read after it opens no new stretch.
+   - **A constant SpO₂ stretch is no fault by itself.** A healthy sleeper holds one value for more
+     than ten minutes. The flatline cell counts a stretch only when the pulse holds one value too,
+     and it counts the other plateaus beside the share.
+   - Rail, SNR and mains are `not-applicable`: 100 % is a legal SpO₂ value, and a derived number
+     has no signal band. A night from an export holds no samples, so the card prints that reason.
+
+7. MotionDex (DONE 2026-12-19). The table stands above the key metrics, and a rich export carries
+   `signalQuality`. Four columns: the armband accelerometer, the chest accelerometer, the gyroscope
+   and the magnetometer.
+   - **The rate cell reads `DexClock.hostAxis` on the two stamps of each row.** The older app files
+     in the corpus derive one stamp from the other, so the cell is `failed` there and says so.
+   - **The flatline cell counts a run of one second or more** in which x, y and z all hold one value.
+     A run on a single axis is no fault, because a still sensor repeats a value.
+   - Rail, reference, SNR and mains are `not-applicable`, each with its reason. No declared range of
+     an accelerometer stream reaches this node, and the armband and the chest move apart.
+   - A review session starts from an export and holds no samples, so the page prints that reason.
+8. GlucoDex (DONE 2026-12-19). The table stands above the key metrics, and a rich export carries
+   `signalQuality`. One column, the glucose sensor, describes the wear as the file held it.
+   - **A clock seam refuses the coverage cell.** When the stated zone offset changes inside the file,
+     the envelope is not one continuous stretch. A gap does not refuse it: the share carries the loss.
+   - **The flatline cell counts a run of one value that lasts two hours or more.** On one real 28-day
+     wear, the longest steady run was 80 minutes. One wear is a thin basis, so the cell prints its
+     limit. A reading at the bound of the export leaves this count, because the rail cell holds it.
+   - Six facts are `not-applicable`: the node score, the axis rate, the drift, the reference, SNR and
+     mains. One clock and one sensor reach this node, and glucose has no signal band.
+9. CPAPDex (DONE 2026-12-19). The table stands above the key metrics, and a rich export carries
+   `signalQuality`. Six columns describe the channels of the machine: the airflow, the mask pressure,
+   the delivered pressure, the leak, and the blood oxygen and pulse of the oximeter.
+   - **The coverage cell divides by the time the file declares.** A truncated file shows its loss. A
+     file that allows time between two records (`EDF+D`) refuses the share by name.
+   - **An oximeter that nobody wore reads a measured 0 %.** The machine wrote the channel and filled
+     it with a placeholder, so the channel is present and holds no reading.
+   - **The airflow and the mask pressure alone carry a flatline limit: 2 s and 5 s.** On 79 real
+     sessions of one machine, the longest steady runs were 0.8 s and 2.3 s. One machine and one user
+     is a thin basis, so the cell carries its limit. The other channels hold a legal constant value.
+   - The rail cell counts samples at the range that the file declares. The airflow alone counts the
+     lower bound, because 0 is a legal leak and a legal pressure.
+   - The node score is the seal score of the mask, and it stands on the leak column alone.
+   - The axis rate, the drift, the reference, SNR and mains are `not-applicable`, each with its reason.
+     The ledger names one sidecar, the clock offset of the machine.
+
+10. The H10 as a drift reference for the ring (MEASURED 2026-12-19, a negative result). §3d names
+    the heart rate of the H10 as the last reference for the ring. The method compares the 1 Hz pulse of the
+    ring's stored record with the ECG heart rate, window by window, and reads the drift of the lag.
+    - **The criterion came first.** The reference resolves a night when two standard errors of the
+      rate are 24 ppm or less, because the ring's real-time clock runs about 24 ppm fast. The median
+      over the nights had to pass.
+    - **It does not pass.** The median over 85 nights is 35.9 ppm, and 29 nights are at 24 ppm or less. So
+      the table takes no drift cell from the H10. The spread between nights also shows that the
+      standard error reads about 1.5 times too small.
+    - **The pooled rate is still useful.** The stored record keeps host time: −1.7 ppm, 95 % interval
+      −7.5 to +4.5. On the nights that hold a clock log, the ring's real-time clock does not. `WEARABLE-DRIFT-DIRECT-2026-08-02-BRIEF`
+      §9.5 holds the method, the controls and the paired comparison.
+    - **So the drift cell of OxyDex describes the ring's real-time clock.** It is no rate for the
+      grid of the SpO₂ samples.
 
 ## 8 · Open questions
 
 - Does the ring's real-time clock share an oscillator with its 125 Hz sample stream? The
-  second-edge read (§3d) can answer it, by comparing the two rates over one night.
+  second-edge read (§3d) can answer it, by comparing the two rates over one night. One part is
+  known: the 1 Hz stored record and the real-time clock run at different rates (§7.10).
 
 - Which band edges define in-band SNR for each channel type? The pilot states ECG edges before
   it measures, as a pre-stated criterion.

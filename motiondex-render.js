@@ -345,6 +345,7 @@
      first-load state. `mxKpiGrid` carries no `display:none` of its own, which is why the empty-state
      sentence still shows after this clear. */
   var MX_PANELS = [
+    ['mxSensorCard', 'mxSensor'],
     ['mxPositionCard', 'mxPosition'],
     ['mxEffortCard', 'mxEffort'],
     ['mxActivityCard', 'mxActivity'],
@@ -522,12 +523,46 @@
       kt.parentNode.insertBefore(ban, kt);
       if (document.body && document.body.classList) document.body.classList.add('motion-review');
     }
+    fillSensor(null);
     fill('mxKpiGrid', 'mxKPI', reviewKpiHtml(v));
     var cards = reviewCardsHtml(v);
     if (cards.position != null) fill('mxPositionCard', 'mxPosition', cards.position);
     if (cards.effort != null) fill('mxEffortCard', 'mxEffort', cards.effort);
     if (cards.activity != null) fill('mxActivityCard', 'mxActivity', cards.activity);
     fill('mxQualityCard', 'mxQuality', cards.quality);
+  }
+
+  /* THE SHARED SIGNAL-QUALITY TABLE (SIGNAL-QUALITY-TABLE-2026-11-14 §7). The slab lives in
+     `sq-table.js`, which MotionDex.src.html loads before this module. The badge hook is the one real
+     dependency. `lineChart` is a NAMED REFUSAL: this node holds one rate per stream and no profile. */
+  function sqBadge(id) {
+    if (!global.MotionRegistry || !global.MetricRegistry) return evBadge(id);
+    var e = global.MetricRegistry.entry(global.MotionRegistry.REGISTRY, id);
+    return global.MetricRegistry.badge(e.evidence, e.cite);
+  }
+  var _sqUi = null;
+  function sensorHtml(summary) {
+    if (typeof SQTable === 'undefined') throw new Error('sq-table.js is absent from this page, so the signal-quality table cannot be drawn');
+    if (!_sqUi)
+      _sqUi = SQTable.makeTable({
+        badge: sqBadge,
+        lineChart: function () {
+          throw new Error('MotionDex wires no drift panel: this node holds one rate per stream and no profile');
+        },
+        colors: {}
+      });
+    var sq = global.MOTIONDSP.signalQuality(summary);
+    return _sqUi.sqTable(sq, sq ? null : global.MOTIONDSP.SQ_NO_CENSUS);
+  }
+  function fillSensor(summary) {
+    var h;
+    try {
+      h = sensorHtml(summary);
+    } catch (e) {
+      // ∅ a table that cannot be drawn says so; it never leaves a silent hole above the results
+      h = '<div class="mx-empty">Signal-quality table error: ' + esc((e && e.message) || String(e)) + '</div>';
+    }
+    fill('mxSensorCard', 'mxSensor', h);
   }
 
   // renderSummary(summary) → paints every section of the shared scaffold
@@ -542,6 +577,9 @@
       act = summary.activity || {},
       eff = summary.effort || {},
       sqi = summary.sqi || {};
+
+    // The sensor facts stand before every result of the session (owner, 2026-11-14).
+    fillSensor(summary);
 
     // ── KPI grid ──
     var k = '';
@@ -634,7 +672,8 @@
     reviewCardsHtml: reviewCardsHtml,
     injectSelfIngestCSS: injectSelfIngestCSS,
     clearReviewChrome: clearReviewChrome,
-    hidePanels: hidePanels
+    hidePanels: hidePanels,
+    sensorHtml: sensorHtml
   };
 })(window);
 

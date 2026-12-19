@@ -103,6 +103,7 @@ function realm() {
     'signal-frame.js',
     'dex-export.js',
     'metric-registry.js',
+    'sq-table.js',
     'crossnight-envelope.js',
     'cpapdex-registry.js',
     'cpapdex-edf.js',
@@ -152,6 +153,23 @@ const FIXTURES = [
       const set = readSet(stamps);
       if (!set) return null;
       return ctx.CPAPDex.compute({ edfSets: [set] });
+    }
+  },
+  {
+    /* The RICH night. The signal-quality table exists under `opts.rich` alone, so no light fixture can
+       carry it. It shares its input with the EDF twin above, so the pair isolates what the flag adds. */
+    name: 'cpapdex_synthetic_edf_rich_golden.node-export.json',
+    newRecord: {
+      added: '2026-12-19',
+      note: 'SIGNAL-QUALITY-TABLE-2026-11-14 §7 — the first committed RICH CPAPDex night. It pins signalQuality: six columns of ten cells and a ledger of one companion. Shares its five EDF inputs with cpapdex_synthetic_edf_golden.node-export.json, so the pair isolates what opts.rich adds.',
+      inputs: KINDS.map((k) => `20260613_231433_${k}.edf`)
+    },
+    build: () => {
+      const stamps = {};
+      for (const k of KINDS) stamps[k] = `20260613_231433_${k}.edf`;
+      const set = readSet(stamps);
+      if (!set) return null;
+      return ctx.CPAPDex.compute({ edfSets: [set] }, { rich: true });
     }
   },
   {

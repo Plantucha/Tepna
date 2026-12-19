@@ -91,6 +91,7 @@ function realm() {
     'metric-registry.js',
     'motiondex-registry.js',
     'clock.js',
+    'sq-table.js',
     'crossnight-envelope.js',
     'motiondex-cross.js',
     'motiondex-dsp.js'
@@ -102,11 +103,11 @@ function realm() {
 const { MotionDex, MotionCross } = realm();
 
 /* buildNodeExport(compute({acc,chestAcc:same})) off a committed ACC input, or null when it is absent */
-const fromAcc = (file) => {
+const fromAcc = (file, opts) => {
   const p = path.join(CORPUS, file);
   if (!fs.existsSync(p)) return null;
   const t = fs.readFileSync(p, 'utf8');
-  return MotionDex.buildNodeExport(MotionDex.compute({ acc: t, chestAcc: t }));
+  return MotionDex.buildNodeExport(MotionDex.compute({ acc: t, chestAcc: t }), opts);
 };
 
 /* ACC texts → the multi-session SERIES envelope, through the SAME builder the app's JSON button
@@ -146,6 +147,17 @@ const FIXTURES = [
   {
     name: 'synthetic_motiondex_golden.node-export.json',
     build: () => fromAcc('synthetic_motiondex_acc.txt')
+  },
+  /* The RICH session. The signal-quality table exists under `opts.rich` alone, so no light fixture can
+     carry it. It shares its input with the fixture above, so the pair isolates what the flag adds. */
+  {
+    name: 'synthetic_motiondex_rich_golden.node-export.json',
+    build: () => fromAcc('synthetic_motiondex_acc.txt', { rich: true }),
+    newRecord: {
+      added: '2026-12-19',
+      inputs: ['synthetic_motiondex_acc.txt'],
+      note: 'SIGNAL-QUALITY-TABLE-2026-11-14 §7 — the first committed RICH MotionDex session. It pins signalQuality: four columns of ten cells and the 25-row sidecar ledger. Shares its input with synthetic_motiondex_golden.node-export.json, so the pair isolates what opts.rich adds.'
+    }
   },
   /* ── THE SERIES EXPORT ROAD (what the app's JSON button writes for ≥2 sessions) ───────────────
      Row `2026-11-24-four-nodes-summary-export-payload-has-no-known-answer`, the MotionDex slice.

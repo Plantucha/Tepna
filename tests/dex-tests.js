@@ -25850,10 +25850,12 @@
            rows and the three drift series are DECLARED there now, and a body that omits the file
            reads its own ids as unbound — the phantom this group's header warns about. */
         ecgdex: ['ecgdex-dsp.js', 'ecgdex-cross.js', 'ecgdex-app.js', 'ecgdex-render.js', 'sq-table.js'],
+        /* `sq-table.js` stays OUT of the GlucoDex body. It reads the `stability` of a clock axis, which is
+           not the GlucoDex stability score, and each table id here declares its own `emittedAt` path. */
         glucodex: ['glucodex-dsp.js'],
         hrvdex: ['hrvdex-dsp.js', 'hrvdex-app.js', 'hrvdex-profile.js'],
-        motiondex: ['motiondex-dsp.js'],
-        oxydex: ['oxydex-dsp.js', 'oxydex-cross.js'],
+        motiondex: ['motiondex-dsp.js', 'sq-table.js'],
+        oxydex: ['oxydex-dsp.js', 'oxydex-cross.js', 'sq-table.js'],
         /* `sq-table.js` joins the PpgDex body too, because `PpgDex.html` inlines it — read the
            carriers with `grep -l 'data-inline-src="sq-table.js"' *.html`. The ECGDex entry above
            named the file on 2026-11-25 and this one did not, so every id the table declares for
@@ -52358,6 +52360,994 @@
       } else T.skip('EEGDex.src.html source unavailable');
     });
 
+    /* ════ THE SHARED SIGNAL-QUALITY TABLE, FOURTH ADOPTER (SIGNAL-QUALITY-TABLE-2026-11-14 §7) ════
+       OxyDex is the first adopter that holds no waveform on its main road: its columns are numbers the
+       ring derived. So these legs hold the three rules a derived column needs. A constant SpO2 stretch
+       with a moving pulse is a resting sleeper and never a fault. A drift rate needs the ring clock
+       log, and a log too thin to give one says so. Every other fact names why it cannot exist. */
+    group('SIGNAL-QUALITY-TABLE unit 5 — OxyDex adopts the table: SpO₂, pulse and motion, with drift from the ring clock log', 'oxydex-dsp · §∅ · signalQuality', function (T) {
+      var O = env.OxyDex;
+      if (!O || !O.compute) {
+        T.skip('env.OxyDex available', 'oxydex-dsp.js is not executed by this lane');
+        return;
+      }
+      var FACTS = ['nodeSqi', 'coverage', 'epochs', 'timing', 'drift', 'reference', 'flatline', 'rail', 'snr', 'mains'];
+      var T0 = Date.UTC(2026, 5, 12, 23, 0, 0);
+      var two = function (v) {
+        return (v < 10 ? '0' : '') + v;
+      };
+      /* One row a second. `at(i)` returns [spo2, pulse, motion], or null for a second the ring skipped. */
+      function csv(n, at) {
+        var out = ['Time,Oxygen Level,Pulse Rate,Motion'];
+        for (var i = 0; i < n; i++) {
+          var r = at(i);
+          if (!r) continue;
+          var d = new Date(T0 + i * 1000);
+          out.push(
+            two(d.getUTCHours()) +
+              ':' +
+              two(d.getUTCMinutes()) +
+              ':' +
+              two(d.getUTCSeconds()) +
+              ' ' +
+              two(d.getUTCDate()) +
+              '/' +
+              two(d.getUTCMonth() + 1) +
+              '/' +
+              d.getUTCFullYear() +
+              ',' +
+              r.join(',')
+          );
+        }
+        return out.join('\n') + '\n';
+      }
+      var N = 7200;
+      var live = function (i) {
+        return [96 + ((i >> 5) % 2), 56 + ((i >> 2) % 5), i % 400 === 0 ? 3 : 0];
+      };
+      var text = csv(N, function (i) {
+        return i >= 3000 && i < 3720 ? null : live(i);
+      });
+      var rich = O.compute({ text: text }, { rich: true });
+      var light = O.compute({ text: text });
+      T.ok('the authored night computes', !!(rich && light));
+      if (!rich || !light) return;
+      var el = rich.nights ? rich.nights[0] : rich;
+      var elL = light.nights ? light.nights[0] : light;
+      var sq = el.signalQuality;
+      T.ok('a rich export carries the table', !!(sq && sq.channels), Object.keys(el).join(','));
+      T.ok('CONTROL · the light export carries no such key', !('signalQuality' in elL) && !('signalQualityReason' in elL));
+      if (!sq) return;
+      T.eq('three columns, in the order the recording carries them', Object.keys(sq.channels).join(','), 'spo2,pulse,motion');
+      var bad = [];
+      Object.keys(sq.channels).forEach(function (c) {
+        FACTS.forEach(function (f) {
+          var cell = sq.channels[c][f];
+          if (!cell || ['measured', 'failed', 'not-applicable'].indexOf(cell.state) < 0) bad.push(c + '.' + f + ' has no state');
+          else if ((cell.state === 'measured') !== (typeof cell.value === 'number' && isFinite(cell.value))) bad.push(c + '.' + f + ' state and value disagree');
+          else if (cell.state !== 'measured' && !cell.reason) bad.push(c + '.' + f + ' holds no reason');
+        });
+      });
+      T.eq('all 30 cells hold a state, and each absence holds a reason', bad.join(' | '), '');
+
+      // 1 · COVERAGE counts the skipped seconds against the envelope.
+      var cov = sq.channels.spo2.coverage;
+      T.eq('coverage reads the envelope at the median step', cov.expected, N);
+      T.approx('a 720 s hole costs a tenth of the coverage', cov.value, 90, 0.001);
+      var back = O.sqCensus([
+        { tMs: T0, spo2: 96, hr: 60, motion: 0 },
+        { tMs: T0 + 1000, spo2: 96, hr: 60, motion: 0 },
+        { tMs: T0 - 5000, spo2: 96, hr: 60, motion: 0 }
+      ]);
+      var sqBack = O.signalQuality({ sqCensus: back });
+      T.eq('a clock that runs backwards refuses the share', sqBack.channels.spo2.coverage.value, null);
+      T.ok('…by the name of the seam', /^clock-seam/.test(sqBack.channels.spo2.coverage.reason || ''), sqBack.channels.spo2.coverage.reason);
+      var rep = O.sqCensus([
+        { tMs: T0, spo2: 96, hr: 60, motion: 0 },
+        { tMs: T0, spo2: 96, hr: 60, motion: 0 },
+        { tMs: T0 + 1000, spo2: 96, hr: 60, motion: 0 }
+      ]);
+      T.eq('a repeated stamp adds no coverage', rep.channels.spo2.atStamp, 2);
+      var absent = O.signalQuality({
+        sqCensus: O.sqCensus([
+          { tMs: T0, spo2: null, hr: null, motion: null },
+          { tMs: T0 + 1000, spo2: null, hr: null, motion: null }
+        ])
+      });
+      T.eq('∅ · SpO₂ stamps with no reading measure 0 % coverage', absent.channels.spo2.coverage.value, 0);
+      T.eq(
+        '∅ · a column the recording does not hold is ten absences and no number',
+        FACTS.filter(function (f) {
+          return absent.channels.motion[f].state === 'not-applicable';
+        }).length,
+        10
+      );
+
+      // 2 · FLATLINE: the pulse decides what a constant SpO2 stretch is.
+      function flatOf(at) {
+        var rows = [];
+        for (var i = 0; i < 4000; i++) {
+          var r = at(i);
+          rows.push({ tMs: T0 + i * 1000, spo2: r[0], hr: r[1], motion: r[2] });
+        }
+        return O.signalQuality({ sqCensus: O.sqCensus(rows) }).channels;
+      }
+      var plateau = flatOf(function (i) {
+        return i < 1000 ? [96, 56 + (i % 5), 0] : live(i);
+      });
+      T.eq('a 1000 s SpO₂ plateau under a moving pulse is no flatline', plateau.spo2.flatline.value, 0);
+      T.eq('…and the cell still counts it', plateau.spo2.flatline.plateauSamples, 1000);
+      var dead = flatOf(function (i) {
+        return i < 1000 ? [96, 60, 0] : live(i);
+      });
+      T.eq('the same stretch under a frozen pulse is a quarter of the night', dead.spo2.flatline.value, 25);
+      T.eq('…and the pulse column reads the same stretch', dead.pulse.flatline.samples >= 1000, true);
+      var noPulse = flatOf(function (i) {
+        return i < 1000 ? [96, null, 0] : live(i);
+      });
+      T.eq('no pulse over the stretch leaves it undecided, so the share refuses', noPulse.spo2.flatline.state, 'failed');
+      T.ok('…and names the absent pulse', /^no-pulse/.test(noPulse.spo2.flatline.reason || ''), noPulse.spo2.flatline.reason);
+      T.eq('a resting ring reads motion 0, and that is no flatline', plateau.motion.flatline.value, 0);
+      var stuckMotion = flatOf(function (i) {
+        return [live(i)[0], live(i)[1], i < 1000 ? 7 : 0];
+      });
+      T.eq('an unbroken non-zero motion stretch is one', stuckMotion.motion.flatline.value, 25);
+
+      // 3 · DRIFT, from the ring clock log.
+      T.ok('with no log the drift cell refuses by name', sq.channels.spo2.drift.state === 'failed' && /no ring clock log/.test(sq.channels.spo2.drift.reason), sq.channels.spo2.drift.reason);
+      var nightOf = function () {
+        return { stats: { startTs: T0, durationMin: 480 } };
+      };
+      function log(n, stepMin, offAt) {
+        var out = [];
+        for (var i = 0; i < n; i++) out.push({ tMs: T0 + i * stepMin * 60000, event: 'read', offsetS: offAt(i, i * stepMin * 60) });
+        return out;
+      }
+      var tenth = function (v) {
+        return Math.round(v * 10) / 10;
+      };
+      var PLANT = 60; // ppm, the ring fast against the host
+      var d = O.rtcDrift(
+        nightOf(),
+        log(46, 10, function (i, s) {
+          return tenth(1.2 + s * PLANT * 1e-6);
+        })
+      );
+      T.ok('46 reads over 7.5 h recover a planted 60 ppm inside the resolution of the log', d.ppm != null && Math.abs(d.ppm + PLANT) <= 2 * d.resolutionPpm, JSON.stringify(d));
+      T.eq('…and the rate travels with its anchor count', d.anchors, 46);
+      var slow = O.rtcDrift(
+        nightOf(),
+        log(46, 10, function (i, s) {
+          return tenth(1.2 - s * PLANT * 1e-6);
+        })
+      );
+      T.ok('a fast ring reads negative and a slow ring reads positive, as the cell states', d.ppm < 0 && slow.ppm > 0, d.ppm + ' / ' + slow.ppm);
+      var held = O.rtcDrift(
+        nightOf(),
+        log(46, 10, function () {
+          return 1.2;
+        })
+      );
+      T.ok('∅ · one offset all night publishes no rate of 0', held.ppm === null && /^unresolved/.test(held.reason), JSON.stringify(held));
+      T.ok('…and states the bound it holds', held.resolutionPpm > 3 && held.resolutionPpm < 4, String(held.resolutionPpm));
+      var thin = O.rtcDrift(
+        nightOf(),
+        log(12, 40, function (i, s) {
+          return tenth(s * 200e-6);
+        })
+      );
+      T.ok('12 reads sit inside one median window, so no rate is published', thin.ppm === null && /^single-window/.test(thin.reason), JSON.stringify(thin));
+      var two1 = O.rtcDrift(
+        nightOf(),
+        log(2, 60, function () {
+          return 0;
+        })
+      );
+      T.ok('two reads are too few, and the count is stated', two1.ppm === null && /holds 2 read/.test(two1.reason), two1.reason);
+      var pushed = log(46, 10, function (i, s) {
+        return tenth(i < 10 ? 40 : s * PLANT * 1e-6);
+      });
+      pushed.push({ tMs: T0 + 95 * 60000, event: 'push', offsetS: null });
+      var dp = O.rtcDrift(nightOf(), pushed);
+      T.eq('a clock set ends the reads before it', dp.readsBeforeLastSet, 10);
+      T.ok('…so a 40 s correction is not read as a rate', dp.ppm != null && Math.abs(dp.ppm + PLANT) <= 2 * dp.resolutionPpm, JSON.stringify(dp));
+      var closed = log(46, 10, function (i, s) {
+        return tenth(1.2 + s * PLANT * 1e-6);
+      });
+      closed.push({ tMs: T0 + 455 * 60000, event: 'push', offsetS: null });
+      var dc = O.rtcDrift(nightOf(), closed);
+      T.ok('a clock set at the end of the session, with no read after it, keeps every read', dc.anchors === 46 && dc.readsBeforeLastSet === 0 && dc.ppm === d.ppm, JSON.stringify(dc));
+      var regular = O.rtcDrift(
+        nightOf(),
+        log(46, 10, function (i, s) {
+          return tenth(1.2 + s * 20e-6);
+        })
+      );
+      T.ok(
+        'steps that mostly hold one value cannot be told from a synthesised counter, so no rate is published',
+        regular.ppm === null && /^drawn-axis/.test(regular.reason) && regular.axis.deviceDrawn === true,
+        JSON.stringify(regular)
+      );
+      var axOf = function (drift) {
+        return O.attachHostAxis({ recording: {} }, { rtcDrift: drift }).recording.hostAxis;
+      };
+      var axOut = axOf(d);
+      T.ok(
+        'the export names the axis of the log, and says that no stamp moved',
+        axOut && axOut.applied === false && axOut.source === 'ring-clock-log' && axOut.ppm === d.ppm && axOut.anchors === 46 && axOut.deviceDrawn === false,
+        JSON.stringify(axOut)
+      );
+      T.ok('…a refused rate travels as null with its reason', axOf(regular).ppm === null && /^drawn-axis/.test(axOf(regular).ppmReason), JSON.stringify(axOf(regular)));
+      T.ok('…and a night with no log carries no such key', !('hostAxis' in O.attachHostAxis({ recording: {} }, {}).recording));
+      T.ok(
+        'the app exports the same block, for one night only',
+        /hostAxis: nights\.length === 1 \? OxyDex\.attachHostAxis\(/.test((env.sources && env.sources['oxydex-app.js']) || ''),
+        'the app is the only road on which a night meets its log'
+      );
+      var attached = { stats: { startTs: T0, durationMin: 480 }, sqCensus: dead && O.sqCensus([{ tMs: T0, spo2: 96, hr: 60, motion: 0 }]), _o2BinSource: true };
+      O._attachRtcVerification(
+        attached,
+        log(46, 10, function (i, s) {
+          return tenth(1.2 + s * PLANT * 1e-6);
+        })
+      );
+      var sqA = O.signalQuality(attached);
+      T.eq('the matched log reaches the drift cell of the table', sqA.channels.spo2.drift.value, attached.rtcDrift.ppm);
+      T.eq(
+        '…and the ledger reads its row as read',
+        sqA.sidecars.filter(function (r) {
+          return /_RTCLOG\.csv$/.test(r.file);
+        })[0].state,
+        'read'
+      );
+      T.ok('…and the two other columns state that one clock stamps all three', /^one-clock/.test(sqA.channels.pulse.drift.reason) && sqA.channels.motion.drift.state === 'not-applicable');
+
+      // 4 · REFERENCE: the paired ECG is the only second instrument.
+      T.ok('with no paired ECG the pulse reference refuses by name', sq.channels.pulse.reference.state === 'failed' && /^no-reference/.test(sq.channels.pulse.reference.reason));
+      var paired = O.signalQuality({ sqCensus: O.sqCensus([{ tMs: T0, spo2: 96, hr: 60, motion: 0 }]) }, { ecgFusion: { hrCrossCheck: { deltaBpm: -2.5, oxyMeanHr: 57.5, ecgMeanHr: 60 } } });
+      T.eq('with one, the cell holds the size of the difference', paired.channels.pulse.reference.value, 2.5);
+      T.eq('…and keeps its sign beside it', paired.channels.pulse.reference.signedDeltaBpm, -2.5);
+
+      // 5 · A NIGHT FROM AN EXPORT HOLDS NO SAMPLE.
+      T.eq('a night with no census has no table', O.signalQuality({ stats: {} }), null);
+      T.ok('…and the reason for it is a sentence', /^no-census/.test(O.SQ_NO_CENSUS));
+
+      // 5b · THE COMMITTED RICH NIGHT, re-run from its committed input.
+      var eqR = env.equiv && env.equiv.oxydex_rich,
+        eqG = env.equiv && env.equiv.oxydex_gap;
+      if (eqR && eqR.input && eqR.fixture) {
+        var again = O.compute({ text: eqR.input }, { rich: true }).nights[0];
+        T.eq('the committed rich night reproduces its table, byte for byte', JSON.stringify(again.signalQuality), JSON.stringify(eqR.fixture.signalQuality));
+        T.ok('CONTROL · that night is short of full coverage', eqR.fixture.signalQuality.channels.spo2.coverage.value > 0 && eqR.fixture.signalQuality.channels.spo2.coverage.value < 100);
+        if (eqG && eqG.fixture)
+          T.eq(
+            'the flag adds the table and no other key to a night',
+            Object.keys(eqR.fixture)
+              .filter(function (k) {
+                return !(k in eqG.fixture);
+              })
+              .join(','),
+            'signalQuality'
+          );
+        else T.skip('the light twin is reachable', 'not wired in this lane');
+      } else T.skip('the committed rich night is reachable (env.equiv.oxydex_rich)', 'COMMITTED — wire it in both runners');
+
+      // 6 · THE CARD, drawn through the real factory.
+      var S = typeof SQTable !== 'undefined' ? SQTable : env.SQTable;
+      if (S && env.OXY_REGISTRY && env.MetricRegistry) {
+        var ids = {};
+        var ui = S.makeTable({
+          badge: function (id) {
+            ids[id] = 1;
+            var e = env.MetricRegistry.entry(env.OXY_REGISTRY, id);
+            return env.MetricRegistry.badge(e.evidence, e.cite);
+          },
+          lineChart: function () {
+            throw new Error('no drift panel here');
+          },
+          colors: {}
+        });
+        var card = ui.sqTable(sqA, null);
+        T.ok('the card draws the SpO₂ tile with its drift', card.indexOf('oximetry:spo2') > 0 && /Night drift/.test(card));
+        T.eq(
+          'every id the card badges is a measured registry entry',
+          Object.keys(ids)
+            .filter(function (id) {
+              return !env.OXY_REGISTRY[id] || env.OXY_REGISTRY[id].evidence !== 'measured';
+            })
+            .join(','),
+          ''
+        );
+        T.ok('a review night draws the reason and no tile', ui.sqTable(null, O.SQ_NO_CENSUS).indexOf('no-census') > 0);
+      } else T.skip('the SQTable factory and the registry are available', 'this lane does not load them');
+      var src = (env.sources || {})['oxydex-render.js'] || '';
+      if (src)
+        T.ok('the night panel draws the table before the summary', src.indexOf('html += oxySqCard(n);') > 0 && src.indexOf('html += oxySqCard(n);') < src.indexOf('html += renderSmartSummary(n);'));
+      else T.skip('oxydex-render.js source unavailable');
+      var page = (env.srcHtml || {})['OxyDex.src.html'] || '';
+      if (page) T.ok('the page loads the spine before the module that resolves it', page.indexOf('src="sq-table.js"') > 0 && page.indexOf('src="sq-table.js"') < page.indexOf('src="oxydex-dsp.js"'));
+      else T.skip('OxyDex.src.html source unavailable');
+    });
+
+    group('SIGNAL-QUALITY-TABLE unit 6 — MotionDex adopts the table: two accelerometers, the gyroscope and the magnetometer', 'motiondex-dsp · §∅ · signalQuality', function (T) {
+      var M = env.MOTIONDSP;
+      if (!M || !M.compute) {
+        T.skip('env.MOTIONDSP available', 'motiondex-dsp.js is not executed by this lane');
+        return;
+      }
+      var FACTS = ['nodeSqi', 'coverage', 'epochs', 'timing', 'drift', 'reference', 'flatline', 'rail', 'snr', 'mains'];
+      var T0 = Date.UTC(2026, 5, 12, 23, 0, 0);
+      var HZ = 25;
+      /* `at(i)` returns [x, y, z] in g, or null for a sample the radio dropped. */
+      function rowsOf(n, at) {
+        var out = [];
+        for (var i = 0; i < n; i++) {
+          var v = at(i);
+          if (v) out.push({ tMs: T0 + (i * 1000) / HZ, tNs: null, x: v[0], y: v[1], z: v[2] });
+        }
+        out._unit = 'g';
+        return out;
+      }
+      var live = function (i) {
+        return [0.02 * Math.sin(i / 3), 0.03 * Math.cos(i / 5), 1 + 0.002 * (i % 7)];
+      };
+      var N = 600 * HZ;
+      var acc = rowsOf(N, function (i) {
+        return i >= 5000 && i < 6500 ? null : live(i);
+      });
+      var gyro = rowsOf(N, live);
+      var s = M.compute({ acc: acc, gyro: gyro });
+      var rich = M.buildNodeExport(s, { rich: true });
+      var light = M.buildNodeExport(s, {});
+      var sq = rich.signalQuality;
+      T.ok('a rich export carries the table', !!(sq && sq.channels), Object.keys(rich).join(','));
+      T.ok('CONTROL · the light export carries no such key', !('signalQuality' in light) && !('signalQualityReason' in light) && JSON.stringify(light).indexOf('sqCensus') < 0);
+      if (!sq) return;
+      T.eq('four columns, one for each stream this node can ingest', Object.keys(sq.channels).join(','), 'acc,chestAcc,gyro,mag');
+      var bad = [];
+      Object.keys(sq.channels).forEach(function (c) {
+        FACTS.forEach(function (f) {
+          var cell = sq.channels[c][f];
+          if (!cell || ['measured', 'failed', 'not-applicable'].indexOf(cell.state) < 0) bad.push(c + '.' + f + ' has no state');
+          else if ((cell.state === 'measured') !== (typeof cell.value === 'number' && isFinite(cell.value))) bad.push(c + '.' + f + ' state and value disagree');
+          else if (cell.state !== 'measured' && !cell.reason) bad.push(c + '.' + f + ' holds no reason');
+        });
+      });
+      T.eq('all 40 cells hold a state, and each absence holds a reason', bad.join(' | '), '');
+      T.eq(
+        '∅ · a stream that did not arrive is ten absences and no number',
+        FACTS.filter(function (f) {
+          return sq.channels.mag[f].state === 'not-applicable' && /^no-input/.test(sq.channels.mag[f].reason);
+        }).length,
+        10
+      );
+
+      // 1 · COVERAGE counts the dropped samples against the envelope, and a discontinuity refuses.
+      T.eq('coverage reads the envelope at the median step', sq.channels.acc.coverage.expected, N);
+      T.approx('1500 dropped samples of 15000 cost a tenth of the coverage', sq.channels.acc.coverage.value, 90, 0.001);
+      T.approx('CONTROL · the whole gyroscope stream covers its envelope', sq.channels.gyro.coverage.value, 100, 0.001);
+      function table(name, rows, walks) {
+        return M.signalQuality({ sqCensus: M.sqCensus([{ name: name, rows: rows }], walks || { activity: null, position: null }, T0) }).channels[name];
+      }
+      var stepped = rowsOf(N, live);
+      stepped._clockResyncs = [{ atSec: 10 }];
+      T.ok('a stepped device counter refuses the share by name', /^clock-seam/.test(table('acc', stepped).coverage.reason || ''), table('acc', stepped).coverage.reason);
+      var jumped = rowsOf(N, live);
+      jumped._recordedSeams = [{ tMs: T0 + 60000 }];
+      var jc = table('acc', jumped).coverage;
+      T.ok('a clock jump the box recorded inside the stream refuses it too', jc.value === null && jc.recordedSeams === 1 && /^clock-seam/.test(jc.reason), JSON.stringify(jc));
+      var outside = rowsOf(N, live);
+      outside._recordedSeams = [{ tMs: T0 + 9000000 }];
+      T.approx('CONTROL · a jump after the last sample refuses nothing', table('acc', outside).coverage.value, 100, 0.001);
+      var back = rowsOf(100, live);
+      back[60].tMs = T0 - 5000;
+      T.eq('stamps that run backwards refuse the share', table('gyro', back).coverage.value, null);
+      var twice = rowsOf(100, live);
+      twice.splice(40, 0, Object.assign({}, twice[40]));
+      T.eq('a repeated stamp adds no coverage', table('gyro', twice).coverage.stamps, 100);
+      T.ok('one sample has no envelope', /^too-short/.test(table('gyro', rowsOf(1, live)).coverage.reason || ''));
+
+      // 2 · FLATLINE: a second of one unchanged triple at the rate of the file.
+      function frozen(len) {
+        return table(
+          'acc',
+          rowsOf(1000, function (i) {
+            return i >= 100 && i < 100 + len ? [0.1, 0.2, 0.9] : live(i);
+          })
+        ).flatline;
+      }
+      T.eq('250 frozen samples of 1000 read 25 %', frozen(250).value, 25);
+      T.eq('a run of exactly one second counts', frozen(HZ).value, 2.5);
+      T.eq('…and one sample less counts nothing, as a measured 0', frozen(HZ - 1).value, 0);
+      T.eq(
+        'one frozen axis beside two live ones is no flatline of the stream',
+        table(
+          'acc',
+          rowsOf(1000, function (i) {
+            var v = live(i);
+            return [0, v[1], v[2]];
+          })
+        ).flatline.value,
+        0
+      );
+      T.ok('59 samples say nothing about a run', /^too-short/.test(table('gyro', rowsOf(59, live)).flatline.reason || ''));
+
+      // 3 · EPOCHS and the score follow the walk that read the stream.
+      T.eq('the epoch cell holds the covered windows of the movement walk', sq.channels.acc.epochs.value, s.activity.coveredEpochs);
+      T.eq('…out of the windows the walk made', sq.channels.acc.epochs.of, s.activity.epochs.length);
+      T.eq('the gyroscope feeds no walk, so the fact does not apply', sq.channels.gyro.epochs.state, 'not-applicable');
+      T.eq('the score cell is the score the export publishes', sq.channels.acc.nodeSqi.value, M.sqiExportPair ? M.sqiExportPair(s.sqiActivity).value : sq.channels.acc.nodeSqi.value);
+      var both = M.compute({ acc: rowsOf(N, live), chestAcc: rowsOf(N, live) });
+      var bq = M.signalQuality(both).channels;
+      T.eq('with both sensors the armband holds the movement walk', bq.acc.epochs.walk, 'movement');
+      T.eq('…and the strap holds the posture walk', bq.chestAcc.epochs.walk, 'posture');
+      T.eq('a jump log and a gap log move two cells of the movement column', bq.acc.sidecarEffect.changed.join(','), 'coverage,epochs');
+      T.eq('…and one cell of the posture column', bq.chestAcc.sidecarEffect.changed.join(','), 'coverage');
+
+      // 4 · TIMING: one clock is never a rate of 0 ppm.
+      function withAxis(ax) {
+        var r = rowsOf(200, live);
+        r._hostAxis = ax;
+        return table('acc', r).timing;
+      }
+      var good = { ok: true, independent: true, deviceDrawn: false, ppm: -14.5, n: 40, spanMs: 3600000, ppmEstimator: 'end-to-end-median' };
+      T.eq('an independent axis publishes its rate', withAxis(good).value, -14.5);
+      T.eq('…with its anchor count', withAxis(good).anchors, 40);
+      var one = withAxis(Object.assign({}, good, { independent: false, ppm: 0.01 }));
+      T.ok('∅ · one clock written twice publishes no rate', one.value === null && /^one-clock/.test(one.reason), JSON.stringify(one));
+      var ref = withAxis({ ok: false, reason: 'too-few-anchors', n: 2 });
+      T.ok('a refused axis names its own reason', ref.value === null && /too-few-anchors/.test(ref.reason), ref.reason);
+      T.ok('no axis at all is a refusal of its own', /^no-axis/.test(withAxis(undefined).reason));
+
+      // 5 · THE LEDGER, over the lanes this node reads.
+      function ledger(sum, file) {
+        return M.signalQuality(sum).sidecars.filter(function (r) {
+          return r.file === file;
+        })[0];
+      }
+      T.eq('no jump log beside a capture-box file reads as absent', ledger(Object.assign({}, s, { fname: 'Tepna_Sense_20260612_230000_ACC.txt' }), '_ACCSEAMS.txt').state === 'read', false);
+      var withLog = M.compute({ acc: rowsOf(N, live), accSeams: [] });
+      T.ok('the row of each lane holds a known state', ['read', 'absent', 'not-read', 'not-applicable'].indexOf(ledger(withLog, '_ACCSEAMS.txt').state) >= 0);
+      var read = M.signalQuality({
+        sqCensus: M.sqCensus(
+          [{ name: 'acc', rows: Object.assign(rowsOf(100, live), { _seamsSidecar: { rows: [], examined: 99 }, _runsSidecar: { comparable: true } }) }],
+          { activity: 'acc', position: 'acc' },
+          T0
+        )
+      }).sidecars;
+      T.eq(
+        'a jump log and a gap log that were read say so',
+        read
+          .filter(function (r) {
+            return r.state === 'read';
+          })
+          .map(function (r) {
+            return r.file;
+          })
+          .join(','),
+        '_ACCRUNS.txt,_ACCSEAMS.txt'
+      );
+      var foreign = M.signalQuality({
+        sqCensus: M.sqCensus([{ name: 'acc', rows: Object.assign(rowsOf(100, live), { _seamsSidecar: { rows: [], streamKnown: false, stream: 'ppg' } }) }], { activity: 'acc', position: 'acc' }, T0)
+      }).sidecars.filter(function (r) {
+        return r.file === '_ACCSEAMS.txt';
+      })[0];
+      T.ok('a jump log of another stream was refused, and the row says why', foreign.state === 'not-read' && /seam-foreign-stream/.test(foreign.reason), JSON.stringify(foreign));
+      T.eq('with no accelerometer the two lanes do not apply', ledger(M.compute({ gyro: gyro }), '_ACCRUNS.txt').state, 'not-applicable');
+
+      // 6 · A SESSION FROM AN EXPORT HOLDS NO SAMPLE.
+      T.eq('a session with no census has no table', M.signalQuality({ durSec: 600 }), null);
+      var noCensus = M.buildNodeExport(Object.assign({}, s, { sqCensus: undefined }), { rich: true });
+      T.ok('…and its rich export says why', noCensus.signalQuality === null && /^no-census/.test(noCensus.signalQualityReason || ''), noCensus.signalQualityReason);
+
+      // 6b · THE COMMITTED RICH SESSION, re-run from its committed input.
+      var eqR = env.equiv && env.equiv.motiondex_rich,
+        eqL = env.equiv && env.equiv.motiondex;
+      if (eqR && eqR.input && eqR.fixture) {
+        var again = M.buildNodeExport(M.compute({ acc: eqR.input, chestAcc: eqR.input }), { rich: true });
+        T.eq('the committed rich session reproduces its table, byte for byte', JSON.stringify(again.signalQuality), JSON.stringify(eqR.fixture.signalQuality));
+        if (eqL && eqL.fixture)
+          T.eq(
+            'the flag adds the table and no other key to a session',
+            Object.keys(eqR.fixture)
+              .filter(function (k) {
+                return !(k in eqL.fixture);
+              })
+              .join(','),
+            'signalQuality'
+          );
+        else T.skip('the light twin is reachable', 'not wired in this lane');
+      } else T.skip('the committed rich session is reachable (env.equiv.motiondex_rich)', 'COMMITTED — wire it in both runners');
+
+      // 7 · THE CARD, drawn through the real factory.
+      var S = typeof SQTable !== 'undefined' ? SQTable : env.SQTable;
+      var REG = env.MotionRegistry && env.MotionRegistry.REGISTRY;
+      if (S && REG && env.MetricRegistry) {
+        var ids = {};
+        var ui = S.makeTable({
+          badge: function (id) {
+            ids[id] = 1;
+            var e = env.MetricRegistry.entry(REG, id);
+            return env.MetricRegistry.badge(e.evidence, e.cite);
+          },
+          lineChart: function () {
+            throw new Error('no drift panel here');
+          },
+          colors: {}
+        });
+        var card = ui.sqTable(sq, null);
+        T.ok('the card draws the armband tile and the gyroscope tile', card.indexOf('motion:acc') > 0 && card.indexOf('motion:gyro') > 0);
+        T.eq(
+          'every id the card badges is a measured registry entry',
+          Object.keys(ids)
+            .filter(function (id) {
+              return !REG[id] || REG[id].evidence !== 'measured';
+            })
+            .join(','),
+          ''
+        );
+        T.ok('a review session draws the reason and no tile', ui.sqTable(null, M.SQ_NO_CENSUS).indexOf('no-census') > 0);
+      } else T.skip('the SQTable factory and the registry are available', 'this lane does not load them');
+      var src = (env.sources || {})['motiondex-render.js'] || '';
+      if (src) {
+        var body = src.slice(src.indexOf('function renderSummary('));
+        T.ok('the page draws the sensors before the key metrics', body.indexOf('fillSensor(summary);') > 0 && body.indexOf('fillSensor(summary);') < body.indexOf('grid.innerHTML = k;'));
+      } else T.skip('motiondex-render.js source unavailable');
+      var page = (env.srcHtml || {})['MotionDex.src.html'] || '';
+      if (page) {
+        T.ok('the page loads the spine before the module that resolves it', page.indexOf('src="sq-table.js"') > 0 && page.indexOf('src="sq-table.js"') < page.indexOf('src="motiondex-dsp.js"'));
+        T.ok('the sensor card stands above the key metrics', page.indexOf('id="mxSensorCard"') > 0 && page.indexOf('id="mxSensorCard"') < page.indexOf('id="mxKpiGrid"'));
+      } else T.skip('MotionDex.src.html source unavailable');
+    });
+
+    group('SIGNAL-QUALITY-TABLE unit 7 — GlucoDex adopts the table: one glucose stream', 'glucodex-dsp · §∅ · signalQuality', function (T) {
+      var G = env.GLUDSP;
+      if (!G || !G.signalQuality) {
+        T.skip('env.GLUDSP available', 'glucodex-dsp.js is not executed by this lane');
+        return;
+      }
+      var FACTS = ['nodeSqi', 'coverage', 'epochs', 'timing', 'drift', 'reference', 'flatline', 'rail', 'snr', 'mains'];
+      var T0 = Date.UTC(2026, 5, 12, 0, 0, 0);
+      /* `at(i)` returns mg/dL, or null for a reading the sensor did not write. */
+      function frameOf(n, at, stepMin) {
+        var f = { tMs: [], vMgdl: [], unit: 'mg/dL', t0Ms: T0 };
+        for (var i = 0; i < n; i++) {
+          var v = at(i);
+          if (v == null) continue;
+          f.tMs.push(T0 + i * (stepMin || 5) * 60000);
+          f.vMgdl.push(v);
+        }
+        return f;
+      }
+      // neighbours always differ, so a live trace holds no run at all
+      var live = function (i) {
+        return 110 + Math.round(25 * Math.sin(i / 20)) + (i % 2 ? 2 : 0);
+      };
+      var clean = { detected: false, floor: { saturated: false }, ceiling: { saturated: false } };
+      function cells(frame, cad, clamp, more) {
+        return G.signalQuality(Object.assign({ daily: [], sqCensus: G.sqCensus(frame, cad === undefined ? 5 : cad, clamp || clean) }, more || {})).channels.cgm;
+      }
+
+      var N = 5 * 288;
+      var f = frameOf(N, function (i) {
+        return i >= 600 && i < 744 ? null : live(i);
+      });
+      var r = G.analyze(f, null, {});
+      var sq = G.signalQuality(r);
+      var bad = [];
+      FACTS.forEach(function (k) {
+        var c = sq.channels.cgm[k];
+        if (!c || ['measured', 'failed', 'not-applicable'].indexOf(c.state) < 0) bad.push(k + ' has no state');
+        else if ((c.state === 'measured') !== (typeof c.value === 'number' && isFinite(c.value))) bad.push(k + ' state and value disagree');
+        else if (c.state !== 'measured' && !c.reason) bad.push(k + ' holds no reason');
+      });
+      T.eq('one column', Object.keys(sq.channels).join(','), 'cgm');
+      T.eq('all ten cells hold a state, and each absence holds a reason', bad.join(' | '), '');
+      T.ok('the sidecar ledger is empty and says why', sq.sidecars.length === 0 && /no glucose stream/.test(sq.sidecarsReason));
+
+      // 1 · COVERAGE, over the readings as the file held them.
+      T.eq('the envelope holds one reading for each interval', sq.channels.cgm.coverage.expected, N);
+      T.approx('144 absent readings of 1440 cost a tenth of the coverage', sq.channels.cgm.coverage.value, 90, 0.001);
+      T.approx('CONTROL · a whole wear covers its envelope', cells(frameOf(N, live)).coverage.value, 100, 0.001);
+      var low = frameOf(100, function (i) {
+        return i >= 40 && i < 50 ? null : live(i);
+      });
+      low.censored = [];
+      for (var q = 40; q < 50; q++) low.censored.push({ tMs: T0 + q * 300000, side: q < 46 ? 'low' : 'high' });
+      var lc = cells(low);
+      T.approx('a Low or High row is a reading: the sensor was on and it reported', lc.coverage.value, 100, 0.001);
+      var twice = frameOf(100, live);
+      twice.tMs.splice(40, 0, twice.tMs[40]);
+      twice.vMgdl.splice(40, 0, twice.vMgdl[40]);
+      T.eq('a repeated stamp adds no coverage', cells(twice).coverage.stamps, 100);
+      var seam = cells(frameOf(N, live), 5, clean, { clockSeams: [{ tMs: T0, stepMin: -60 }] }).coverage;
+      T.ok('a change of the stated zone offset refuses the share by name', seam.value === null && /^clock-seam/.test(seam.reason) && seam.seams === 1, JSON.stringify(seam));
+      T.approx('CONTROL · a parser that looked and found no seam keeps it', cells(frameOf(N, live), 5, clean, { clockSeams: [] }).coverage.value, 100, 0.001);
+      T.ok('an unmeasured interval refuses the share', /^cadence-unmeasured/.test(cells(frameOf(N, live), null).coverage.reason || ''));
+
+      // 2 · FLATLINE: one unchanged value for two hours.
+      function stuck(len, value, clamp) {
+        return cells(
+          frameOf(1000, function (i) {
+            return i >= 100 && i < 100 + len ? value || 101 : live(i) + 200;
+          }),
+          5,
+          clamp
+        ).flatline;
+      }
+      T.eq('50 stuck readings of 1000 read 5 %', stuck(50).value, 5);
+      T.eq('a run of exactly two hours counts', stuck(25).value, 2.5);
+      T.eq('…and one reading less counts nothing, as a measured 0', stuck(24).value, 0);
+      T.eq('…with the length of the longest steady run beside it', stuck(24).longestSteadyMin, 115);
+      var broken = frameOf(1000, function (i) {
+        return i >= 100 && i < 140 ? (i >= 118 && i < 122 ? null : 101) : live(i) + 200;
+      });
+      T.eq('a hole the cleaner refuses to bridge ends a run', cells(broken).flatline.runs, 0);
+      var rail = { detected: true, floor: { saturated: true, count: 50, value: 55 }, ceiling: { saturated: false } };
+      T.eq('a long low at a saturated floor is a rail and no stuck sensor', stuck(50, 55, rail).value, 0);
+      T.eq('CONTROL · the same run with no rail is a stuck sensor', stuck(50, 55).value, 5);
+      T.eq('30 min between readings still fits the limit', cells(frameOf(100, live, 30), 30).flatline.value, 0);
+      T.ok('…and 31 min does not', /^cadence-too-coarse/.test(cells(frameOf(100, live, 31), 31).flatline.reason || ''));
+      T.ok('an unmeasured interval gives a run no length', /^cadence-unmeasured/.test(cells(frameOf(100, live), null).flatline.reason || ''));
+
+      // 3 · RAIL: the clipped readings and the rows the vendor wrote as Low or High.
+      T.eq('a clip test that found no pile-up is a measured 0', cells(frameOf(100, live)).rail.value, 0);
+      T.eq('…and the cell says no producer looked for censored rows', cells(frameOf(100, live)).rail.censoredChecked, false);
+      T.ok('ten censored rows of 100 read 10 %', lc.rail.value === 10 && lc.rail.censoredLow === 6 && lc.rail.censoredHigh === 4 && lc.rail.censoredChecked, JSON.stringify(lc.rail));
+      var railed = cells(
+        frameOf(1000, function (i) {
+          return i < 50 ? 55 : live(i);
+        }),
+        5,
+        rail
+      ).rail;
+      T.ok('50 clipped readings of 1000 read 5 %, and the floor is named', railed.value === 5 && railed.atFloor === 50 && railed.floorMgdl === 55, JSON.stringify(railed));
+      var un = cells(frameOf(100, live), 5, { detected: null, reason: 'too-few-readings' }).rail;
+      T.ok('∅ · a record the clip test could not judge is no 0', un.value === null && /^too-few-readings/.test(un.reason), JSON.stringify(un));
+
+      // 4 · EPOCHS: the kept days, with the refused ones beside them.
+      T.eq('the epoch cell holds the kept days', sq.channels.cgm.epochs.value, r.daily.length);
+      T.eq('…and the count of refused days', sq.channels.cgm.epochs.refused, r.dailyRefused.count);
+      T.ok('one clock holds no rate', sq.channels.cgm.timing.state === 'not-applicable' && /^one-clock/.test(sq.channels.cgm.timing.reason));
+
+      // 5 · A SESSION FROM AN EXPORT HOLDS NO READING CENSUS.
+      T.eq('a session with no census has no table', G.signalQuality({ daily: [] }), null);
+      T.eq('a frame with no reading has no census', G.sqCensus({ tMs: [], vMgdl: [] }, 5, clean), null);
+      var GD = env.GlucoDex;
+      if (GD && GD.buildNodeExport) {
+        var light = GD.buildNodeExport(r, {});
+        T.ok('CONTROL · the light export carries no such key', !('signalQuality' in light) && !('signalQualityReason' in light) && JSON.stringify(light).indexOf('sqCensus') < 0);
+        T.ok('the rich export carries the table and no reason', !!GD.buildNodeExport(r, { rich: true }).signalQuality && !('signalQualityReason' in GD.buildNodeExport(r, { rich: true })));
+        var none = GD.buildNodeExport(Object.assign({}, r, { sqCensus: undefined }), { rich: true });
+        T.ok('…and a session with no census says why', none.signalQuality === null && /^no-census/.test(none.signalQualityReason || ''), none.signalQualityReason);
+        T.ok('the summary export carries no census', JSON.stringify(GD.buildSummaryExport(r, {})).indexOf('sqCensus') < 0);
+      } else T.skip('env.GlucoDex available', 'the export builder is not executed by this lane');
+
+      // 6 · THE COMMITTED RICH WEAR, re-run from its committed input.
+      var eqR = env.equiv && env.equiv.glucodex_rich,
+        eqL = env.equiv && env.equiv.glucodex_gap;
+      if (GD && eqR && eqR.input && eqR.fixture) {
+        var again = GD.compute({ text: eqR.input }, { rich: true });
+        T.eq('the committed rich wear reproduces its table, byte for byte', JSON.stringify(again.signalQuality), JSON.stringify(eqR.fixture.signalQuality));
+        T.ok('…and its 14 h hole shows in the coverage', eqR.fixture.signalQuality.channels.cgm.coverage.value < 100, eqR.fixture.signalQuality.channels.cgm.coverage.value);
+        if (eqL && eqL.fixture)
+          T.eq(
+            'the flag adds the table and no other key to a wear',
+            Object.keys(eqR.fixture)
+              .filter(function (k) {
+                return !(k in eqL.fixture);
+              })
+              .join(','),
+            'signalQuality'
+          );
+        else T.skip('the light twin is reachable', 'not wired in this lane');
+      } else T.skip('the committed rich wear is reachable (env.equiv.glucodex_rich)', 'COMMITTED — wire it in both runners');
+
+      // 7 · THE CARD, drawn through the real factory, and the page that holds it.
+      var S = typeof SQTable !== 'undefined' ? SQTable : env.SQTable;
+      var REG = env.GlucoRegistry && env.GlucoRegistry.REGISTRY;
+      if (S && REG && env.MetricRegistry) {
+        var ids = {};
+        var ui = S.makeTable({
+          badge: function (id) {
+            ids[id] = 1;
+            var e = env.MetricRegistry.entry(REG, id);
+            return env.MetricRegistry.badge(e.evidence, e.cite);
+          },
+          lineChart: function () {
+            throw new Error('no drift panel here');
+          },
+          colors: {}
+        });
+        T.ok('the card draws the glucose tile', ui.sqTable(sq, null).indexOf('glucose:cgm') > 0);
+        T.eq(
+          'every id the card badges is a measured registry entry',
+          Object.keys(ids)
+            .filter(function (id) {
+              return !REG[id] || REG[id].evidence !== 'measured';
+            })
+            .join(','),
+          ''
+        );
+        T.ok('a review session draws the reason and no tile', ui.sqTable(null, G.SQ_NO_CENSUS).indexOf('no-census') > 0);
+      } else T.skip('the SQTable factory and the registry are available', 'this lane does not load them');
+      var src = (env.sources || {})['glucodex-app.js'] || '';
+      if (src) {
+        var body = src.slice(src.indexOf('function renderAll('));
+        T.eq('the page leaves the empty-ledger reason to the shared table', /sidecarsReason/.test(src), false);
+        T.ok('the page draws the sensor before the key metrics', body.indexOf('renderSensor(r);') > 0 && body.indexOf('renderSensor(r);') < body.indexOf('renderKPI(r);'));
+      } else T.skip('glucodex-app.js source unavailable');
+      var page = (env.srcHtml || {})['GlucoDex.src.html'] || '';
+      if (page) {
+        T.ok('the page loads the spine before the module that resolves it', page.indexOf('src="sq-table.js"') > 0 && page.indexOf('src="sq-table.js"') < page.indexOf('src="glucodex-dsp.js"'));
+        T.ok('the sensor card stands above the key metrics', page.indexOf('id="sensorCard"') > 0 && page.indexOf('id="sensorCard"') < page.indexOf('id="kpiGrid"'));
+      } else T.skip('GlucoDex.src.html source unavailable');
+    });
+
+    group('SIGNAL-QUALITY-TABLE unit 8 — CPAPDex adopts the table: the channels of the machine', 'cpapdex-dsp · §∅ · signalQuality', function (T) {
+      var D = env.CpapDsp;
+      if (!D || !D.signalQuality) {
+        T.skip('env.CpapDsp available', 'cpapdex-dsp.js is not executed by this lane');
+        return;
+      }
+      var FACTS = ['nodeSqi', 'coverage', 'epochs', 'timing', 'drift', 'reference', 'flatline', 'rail', 'snr', 'mains'];
+      var CH = ['flow', 'maskPressure', 'pressure', 'leak', 'spo2', 'pulse'];
+      /* One channel as `readEDF` hands it over. `more` overrides a field, so one leg moves one fact. */
+      function sig(n, fn, fs, more) {
+        var a = new Float32Array(n);
+        for (var i = 0; i < n; i++) a[i] = fn(i);
+        return Object.assign({ data: a, fs: fs, dim: 'L/min', calibrated: true, _scale: 0.5, physMin: -120, physMax: 120 }, more || {});
+      }
+      function rec(signals, secs, more) {
+        return Object.assign({ signals: signals, recordsRead: secs / 10, numRecords: secs / 10, recDurSec: 10 }, more || {});
+      }
+      function nightOf(sets, secs, more) {
+        return Object.assign(
+          {
+            sessions: sets.map(function (s) {
+              return { _pool: { sq: D.sqCensus(s, secs) } };
+            })
+          },
+          more || {}
+        );
+      }
+      function cells(sets, secs, more) {
+        return D.signalQuality(nightOf(sets, secs, more)).channels;
+      }
+      // neighbours always differ, so a live trace holds no run at all
+      var live = function (i) {
+        return 20 * Math.sin(i / 20) + (i % 2 ? 1 : 0);
+      };
+      function flowSet(fn, secs, sMore, rMore) {
+        return { BRP: rec({ 'Flow.40ms': sig(secs * 25, fn, 25, sMore) }, secs, rMore) };
+      }
+
+      // 0 · THE SHAPE, over the decoded synthetic set.
+      var sq = D.signalQuality(nightOf([D._synthEdfSet({ oxi: true })], 600));
+      var bad = [];
+      CH.forEach(function (ch) {
+        FACTS.forEach(function (k) {
+          var c = sq.channels[ch] && sq.channels[ch][k];
+          if (!c || ['measured', 'failed', 'not-applicable'].indexOf(c.state) < 0) bad.push(ch + '.' + k + ' has no state');
+          else if ((c.state === 'measured') !== (typeof c.value === 'number' && isFinite(c.value))) bad.push(ch + '.' + k + ' state and value disagree');
+          else if (c.state !== 'measured' && !/^[a-z-]+: /.test(c.reason || '')) bad.push(ch + '.' + k + ' holds no named reason');
+          // the caption of a cell is prose; a code identifier inside it is a leaked edit
+          if (c && /\bU\.|undefined|null|NaN/.test((c.reason || '') + (c.unit || ''))) bad.push(ch + '.' + k + ' prints code');
+        });
+      });
+      T.eq('one column for each channel of the machine', Object.keys(sq.channels).join(','), CH.join(','));
+      T.eq('all sixty cells hold a state, and each absence holds a named reason', bad.join(' | '), '');
+      var noOxi = cells([flowSet(live, 100)], 100);
+      T.ok(
+        'a channel no file carries keeps its column, with the reason in all ten cells',
+        FACTS.every(function (k) {
+          return noOxi.spo2[k].state === 'not-applicable' && /^no-input/.test(noOxi.spo2[k].reason);
+        }) && /^no-input/.test(noOxi.spo2.inputNote)
+      );
+
+      // 1 · COVERAGE: the readings against the time the file DECLARES.
+      T.approx('CONTROL · a whole file covers its envelope', noOxi.flow.coverage.value, 100, 1e-6);
+      var cut = cells([flowSet(live, 100, null, { numRecords: 20 })], 200).flow.coverage;
+      T.ok('a truncated file reads half of the time its header declares', Math.abs(cut.value - 50) < 1e-6 && cut.heldSec === 100 && cut.ofSec === 200, JSON.stringify(cut));
+      var two = cells([flowSet(live, 100), { PLD: rec({ 'Leak.2s': sig(50, live, 0.5) }, 100) }], 100).flow;
+      T.ok(
+        'a session with no airflow file adds its time and no reading',
+        Math.abs(two.coverage.value - 50) < 1e-6 && two.coverage.sessionsWithLane === 1 && two.epochs.value === 1 && two.epochs.of === 2,
+        JSON.stringify(two.coverage)
+      );
+      var seam = cells([flowSet(live, 100, null, { continuity: 'D' })], 100).flow.coverage;
+      T.ok('a file that allows time between two records refuses the share by name', seam.value === null && /^record-seam/.test(seam.reason), JSON.stringify(seam));
+      T.approx('CONTROL · a file that states continuous records keeps it', cells([flowSet(live, 100, null, { continuity: 'C' })], 100).flow.coverage.value, 100, 1e-6);
+      T.ok('an unstated sample rate refuses the share', /^rate-unstated/.test(cells([flowSet(live, 100, { fs: null })], 100).flow.coverage.reason || ''));
+      function oxi(fn) {
+        return cells([{ SA2: rec({ 'SpO2.1s': sig(100, fn, 1, { physMin: -1, physMax: 100 }) }, 100) }], 100).spo2.coverage;
+      }
+      var off = oxi(function () {
+        return -1;
+      });
+      T.ok('an oximeter nobody wore is a measured 0 and no absent channel', off.value === 0 && off.state === 'measured', JSON.stringify(off));
+      T.approx(
+        'CONTROL · 25 placeholder samples of 100 cost a quarter',
+        oxi(function (i) {
+          return i < 25 ? -1 : 95 + (i % 2);
+        }).value,
+        75,
+        1e-6
+      );
+
+      // 2 · FLATLINE: 2 s of one unchanged airflow value, at 25 samples each second.
+      function stuck(len) {
+        return cells(
+          [
+            flowSet(function (i) {
+              return i >= 500 && i < 500 + len ? 60 : live(i);
+            }, 100)
+          ],
+          100
+        ).flow.flatline;
+      }
+      T.approx('250 stuck samples of 2500 read 10 %', stuck(250).value, 10, 1e-9);
+      T.ok('a run of exactly two seconds counts', stuck(50).runs === 1 && stuck(50).samples === 50, JSON.stringify(stuck(50)));
+      T.eq('…and one sample less counts nothing, as a measured 0', stuck(49).value, 0);
+      T.eq('…with the length of the longest steady run beside it', stuck(49).longestSteadySec, 1.96);
+      var tail = cells(
+        [
+          flowSet(function (i) {
+            return i >= 2400 ? 60 : live(i);
+          }, 100)
+        ],
+        100
+      ).flow.flatline;
+      T.eq('a run that reaches the end of the file counts', tail.samples, 100);
+      var halves = cells(
+        [
+          flowSet(function (i) {
+            return i >= 2470 ? 60 : live(i);
+          }, 100),
+          flowSet(function (i) {
+            return i < 30 ? 60 : live(i);
+          }, 100)
+        ],
+        100
+      ).flow.flatline;
+      T.eq('a run never crosses from one session into the next', halves.runs, 0);
+      var leakFlat = cells(
+        [
+          {
+            PLD: rec(
+              {
+                'Leak.2s': sig(
+                  50,
+                  function () {
+                    return 0;
+                  },
+                  0.5
+                )
+              },
+              100
+            )
+          }
+        ],
+        100
+      ).leak;
+      T.ok('a constant leak of 0 is a sealed mask and no stuck sensor', leakFlat.flatline.state === 'not-applicable' && /^no-limit/.test(leakFlat.flatline.reason));
+
+      // 3 · RAIL: the bound the header declares, within half a digital step.
+      function railed(key, name, v, more) {
+        var s = {};
+        s[name] = sig(
+          2500,
+          function (i) {
+            return i < 25 ? v : live(i);
+          },
+          25,
+          more
+        );
+        return cells([key === 'leak' ? { PLD: rec(s, 100) } : { BRP: rec(s, 100) }], 100)[key].rail;
+      }
+      var hi = railed('flow', 'Flow.40ms', 120),
+        lo = railed('flow', 'Flow.40ms', -120);
+      T.ok('25 samples of 2500 at the top read 1 %', hi.value === 1 && hi.atTop === 25 && hi.atBottom === 0 && hi.top === 120, JSON.stringify(hi));
+      T.ok('the airflow has a lower bound too', lo.value === 1 && lo.atBottom === 25 && lo.bottom === -120, JSON.stringify(lo));
+      T.eq('CONTROL · one digital step below the bound is no clip', railed('flow', 'Flow.40ms', 119.5).value, 0);
+      var leakLo = railed('leak', 'Leak.2s', 0, { physMin: 0, physMax: 120 });
+      T.ok('a leak at its lower bound is a reading and no clip', leakLo.value === 0 && leakLo.atBottom === null && leakLo.bottom === null, JSON.stringify(leakLo));
+      T.ok('∅ · a file that declares no range is no 0', /^bound-unstated/.test(railed('flow', 'Flow.40ms', 120, { physMax: null }).reason || ''));
+      T.ok('an oximeter at 100 % is a legal reading', sq.channels.spo2.rail.state === 'not-applicable' && /^no-bound/.test(sq.channels.spo2.rail.reason));
+
+      // 4 · THE SCORE stands on the leak channel alone, over the sessions that measured it.
+      var scored = nightOf([D._synthEdfSet({}), D._synthEdfSet({}), D._synthEdfSet({})], 600);
+      scored.sessions[0].sqi = 0.5;
+      scored.sessions[1].sqi = 1;
+      scored.sessions[2].sqi = null;
+      var sc = D.signalQuality(scored).channels;
+      T.ok(
+        'the seal score is the mean of the assessed sessions',
+        sc.leak.nodeSqi.value === 0.75 && sc.leak.nodeSqi.assessedSessions === 2 && sc.leak.nodeSqi.sessions === 3,
+        JSON.stringify(sc.leak.nodeSqi)
+      );
+      T.ok('…and no other channel borrows it', sc.flow.nodeSqi.state === 'not-applicable' && /^no-score/.test(sc.flow.nodeSqi.reason));
+      T.ok('∅ · no assessed session is a named failure and no 0', sq.channels.leak.nodeSqi.state === 'failed' && sq.channels.leak.nodeSqi.value === null);
+
+      // 5 · THE LEDGER of the one companion this node reads.
+      function ledger(al) {
+        return D.signalQuality(nightOf([flowSet(live, 100)], 100, { clockAlignment: al })).sidecars[0];
+      }
+      T.eq('a night with no clock companion says so', ledger(undefined).state, 'absent');
+      T.eq('a companion that placed the night reads as read', ledger({ source: 'cpap-clock-companion', shiftMs: 1000 }).state, 'read');
+      T.ok('a companion whose window misses the night is told apart from none', /covers no session/.test(ledger({ source: null, reason: 'no-companion-covers-session' }).reason || ''));
+
+      // 6 · A NIGHT FROM AN EXPORT HOLDS NO SAMPLE CENSUS.
+      T.eq('a night with no census has no table', D.signalQuality({ sessions: [{ _pool: {} }, {}] }), null);
+      T.eq('…and no session at all has none either', D.signalQuality({ sessions: [] }), null);
+      var X = env.CPAPDex;
+      var eqR = env.equiv && env.equiv.cpapdex_edf_rich,
+        eqL = env.equiv && env.equiv.cpapdex_edf;
+      if (X && env.CpapEdf && eqR && eqR.input && eqR.fixture) {
+        var read = function () {
+          var s = {};
+          ['BRP', 'PLD', 'SA2', 'EVE', 'CSL'].forEach(function (k) {
+            if (eqR.input[k]) s[k] = env.CpapEdf.readEDF(eqR.input[k]);
+          });
+          return { edfSets: [s] };
+        };
+        T.eq('the committed rich night reproduces its table, byte for byte', JSON.stringify(X.compute(read(), { rich: true }).signalQuality), JSON.stringify(eqR.fixture.signalQuality));
+        T.ok('CONTROL · the light export carries no such key', JSON.stringify(X.compute(read())).indexOf('signalQuality') < 0);
+        var q = eqR.fixture.signalQuality.channels;
+        T.ok('…the fixture holds a measured airflow column and an absent mask-pressure column', q.flow.coverage.value === 100 && q.maskPressure.coverage.state === 'not-applicable');
+        if (eqL && eqL.fixture)
+          T.eq(
+            'the flag adds the table and no other key to a night',
+            Object.keys(eqR.fixture)
+              .filter(function (k) {
+                return !(k in eqL.fixture);
+              })
+              .join(','),
+            'signalQuality'
+          );
+        else T.skip('the light twin is reachable', 'not wired in this lane');
+      } else T.skip('the committed rich night is reachable (env.equiv.cpapdex_edf_rich)', 'COMMITTED — wire it in both runners');
+
+      // 7 · THE CARD, drawn through the real factory, and the page that holds it.
+      var S = typeof SQTable !== 'undefined' ? SQTable : env.SQTable;
+      var REG = env.CpapRegistry && env.CpapRegistry.REGISTRY;
+      if (S && REG && env.MetricRegistry) {
+        var ids = {};
+        var ui = S.makeTable({
+          badge: function (id) {
+            ids[id] = 1;
+            var e = env.MetricRegistry.entry(REG, id);
+            return env.MetricRegistry.badge(e.evidence, e.cite);
+          },
+          lineChart: function () {
+            throw new Error('no drift panel here');
+          },
+          colors: {}
+        });
+        var html = ui.sqTable(sq, null);
+        T.ok('the card draws the airflow and the leak', html.indexOf('airflow:flow') > 0 && html.indexOf('airflow:leak') > 0);
+        T.ok('…and the ledger row of the clock companion', html.indexOf('Tepna_CPAPCLOCK.json') > 0);
+        T.eq(
+          'every id the card badges is a measured registry entry',
+          Object.keys(ids)
+            .filter(function (id) {
+              return !REG[id] || REG[id].evidence !== 'measured';
+            })
+            .join(','),
+          ''
+        );
+        T.ok('a review night draws the reason and no tile', ui.sqTable(null, D.SQ_NO_CENSUS).indexOf('no-census') > 0);
+      } else T.skip('the SQTable factory and the registry are available', 'this lane does not load them');
+      var src = (env.sources || {})['cpapdex-render.js'] || '';
+      if (src) {
+        var body = src.slice(src.indexOf('function renderNight('));
+        T.ok('the page draws the sensors before the key metrics', body.indexOf('sensorCard(night)') > 0 && body.indexOf('sensorCard(night)') < body.indexOf('renderKPIs(night)'), body.slice(0, 400));
+      } else T.skip('cpapdex-render.js source unavailable');
+      var page = (env.srcHtml || {})['CPAPDex.src.html'] || '';
+      if (page) T.ok('the page loads the spine before the module that resolves it', page.indexOf('src="sq-table.js"') > 0 && page.indexOf('src="sq-table.js"') < page.indexOf('src="cpapdex-dsp.js"'));
+      else T.skip('CPAPDex.src.html source unavailable');
+    });
+
     /* A COLUMN NAME OUT OF A FILE IS AN INJECTION SITE. The table interpolates the channel label and
        the physical unit into markup, and EEGDex reads both out of an EDF header, so a file names
        them. These legs hold the escape in `sq-table.js` itself, because that is where the
@@ -62354,6 +63344,14 @@
         });
         var html = stub.sqTable(sq, null);
         T.ok('323 F1 behaviour · a stub hook still builds the table', /sq-stat/.test(html), html.slice(0, 160));
+        /* AN EMPTY SIDECAR LEDGER STATES ITS REASON under the heading, escaped, and once. */
+        var scNone = function (extra) {
+          var m = /<div class="q-note sq-sc-none">(.*?)<\/div>/.exec(stub.sqTable(Object.assign({}, sq, extra), null));
+          return m && m[1];
+        };
+        T.eq('the empty sidecar ledger prints the reason of its node', scNone({ sidecarsReason: 'no companion <here>' }), 'no companion &lt;here&gt;');
+        T.eq('…and an unstated reason is named as unstated', scNone({}), 'this node lists no sidecar and states no reason');
+        T.eq('…and a ledger with a row prints no such line', scNone({ sidecarsReason: 'unused', sidecars: [{ file: 'a_SEAMS.txt', state: 'read', reason: null }] }), null);
         T.ok('323 F1 behaviour · …and every number in it says no tier was stated', /ev-none[^>]*>tier not stated</.test(html), html.slice(0, 400));
         var real = S.makeTable({
           badge: function (id) {
@@ -147771,6 +148769,7 @@
         ['oxydex', 'OxyDex_2026-06-13_1056_summary.json'],
         ['oxydex_0439', 'OxyDex_2026-06-25_0439_summary.json'],
         ['oxydex_synth', 'synthetic_oxydex_golden.node-export.json'],
+        ['oxydex_rich', 'synthetic_oxydex_rich_golden.node-export.json'],
         ['oxydex_stored', 'OxyDex_2026-09-19_2245_stored_summary.json']
       ];
       /* THE ENVELOPE HOP, PINNED ON COMMITTED BYTES (residue 2026-09-21-measurement-envelope-hop-
@@ -147779,7 +148778,7 @@
          the DSP joined. Both directions asserted, so a regression that nulls the join reds here and a
          fixture that fabricates a ref where no envelope exists reds too. The committed fixture is a repo
          artifact, so this runs in CI without the corpus; the equiv leg re-derives it locally. */
-      var ENVELOPE = { oxydex: null, oxydex_0439: null, oxydex_synth: null, oxydex_stored: '20260919224526' };
+      var ENVELOPE = { oxydex: null, oxydex_0439: null, oxydex_synth: null, oxydex_rich: null, oxydex_stored: '20260919224526' };
       var seen = 0;
       CASES.forEach(function (c) {
         var rec = eq[c[0]];

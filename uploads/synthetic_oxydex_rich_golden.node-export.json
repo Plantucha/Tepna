@@ -1,0 +1,1876 @@
+{
+  "date": "2026-06-12",
+  "t0Ms": 1781305216000,
+  "clockSeamScan": {
+    "scanned": true,
+    "reason": null,
+    "n": 7199,
+    "stamps": 7200,
+    "skipped": 0,
+    "seams": 0,
+    "dropouts": 0,
+    "reorders": 0,
+    "unsettled": 0,
+    "medianMs": 1000,
+    "madMs": 0,
+    "barMs": 1300,
+    "cadenceMs": 1000,
+    "dominantShare": 1,
+    "forwardBlindShare": 0.1,
+    "forwardDecidable": true
+  },
+  "rowsDropped": {
+    "total": 0,
+    "short": 0,
+    "unreadable": 0,
+    "outOfRange": 0,
+    "stamp": 0
+  },
+  "coverage": {
+    "kind": "sparse",
+    "spanSec": 7199,
+    "segments": [
+      {
+        "startMs": 1781305216000,
+        "durSec": 3599
+      },
+      {
+        "startMs": 1781310616000,
+        "durSec": 1799
+      }
+    ],
+    "recordedSec": 5398,
+    "nWithDuration": 2,
+    "n": 2,
+    "source": "sensor-dropout"
+  },
+  "signalQuality": {
+    "epochSec": 300,
+    "channels": {
+      "spo2": {
+        "stream": "oximetry:spo2",
+        "scopeNote": "This column describes the SpO₂ value the ring states each second, over the whole recording and before the settle cut.",
+        "inputNote": null,
+        "nodeSqi": {
+          "value": null,
+          "unit": "mean quality score, 0 to 1",
+          "reason": "no-score: the ring states no quality value beside its readings, and this node scores none",
+          "state": "not-applicable"
+        },
+        "coverage": {
+          "value": 75,
+          "unit": "% of the recorded envelope with a reading",
+          "reason": null,
+          "samples": 5400,
+          "rows": 7200,
+          "expected": 7200,
+          "stepSec": 1,
+          "spanMs": 7199000,
+          "state": "measured"
+        },
+        "epochs": {
+          "value": null,
+          "unit": "windows",
+          "reason": "no-walk: the five-minute walk of this node reads pulse and motion, and it places no SpO₂ window",
+          "state": "not-applicable"
+        },
+        "timing": {
+          "value": null,
+          "unit": "ppm of the device rate against the host axis",
+          "reason": "one-clock: every row of a ring night carries the ring’s own stamp and no host stamp, so no rate exists per sample — the night drift reads the ring clock log instead",
+          "state": "not-applicable"
+        },
+        "drift": {
+          "value": null,
+          "unit": "ppm of the night rate against a named reference",
+          "reason": "no-time-reference: no ring clock log reached this node with this night, so nothing holds the ring clock against a second one",
+          "reference": null,
+          "sign": "positive means the ring clock runs slow against the host",
+          "anchors": null,
+          "spanMs": null,
+          "resolutionPpm": null,
+          "ppmEstimator": null,
+          "ppmUncertainty": null,
+          "readsBeforeLastSet": null,
+          "state": "failed"
+        },
+        "reference": {
+          "value": null,
+          "unit": "% SpO₂ against a second oximeter",
+          "reason": "no-reference: no second oximeter reaches this node, and the waveform trend is the same sensor read again",
+          "state": "not-applicable"
+        },
+        "flatline": {
+          "value": 0,
+          "unit": "% of samples in a run where SpO₂ and pulse both hold one value",
+          "reason": null,
+          "runs": 0,
+          "samples": 0,
+          "of": 5400,
+          "runLimitSamples": 600,
+          "plateauRuns": 4,
+          "plateauSamples": 3758,
+          "state": "measured"
+        },
+        "rail": {
+          "value": null,
+          "unit": "samples at the rail",
+          "reason": "legal-ceiling: 100 % is a legal SpO₂ reading, so a sample at the top of the scale is no clip",
+          "state": "not-applicable"
+        },
+        "snr": {
+          "value": null,
+          "unit": "ratio of in-band to out-of-band power",
+          "reason": "no-waveform: this channel is one derived number a second, so it has no signal band and no mains band",
+          "state": "not-applicable"
+        },
+        "mains": {
+          "value": null,
+          "unit": "ratio of mains-band to in-band power",
+          "reason": "no-waveform: this channel is one derived number a second, so it has no signal band and no mains band",
+          "state": "not-applicable"
+        },
+        "sidecarEffect": {
+          "changed": [
+            "drift"
+          ],
+          "unchanged": [
+            "nodeSqi",
+            "coverage",
+            "epochs",
+            "timing",
+            "reference",
+            "flatline",
+            "rail",
+            "snr",
+            "mains"
+          ],
+          "how": "the drift cell is computed from the rows of the ring clock log and from nothing else, and no other cell reads a sidecar",
+          "population": "the call graph of this table, read cell by cell; the claim is structural and no run was diffed",
+          "measuredOn": null
+        }
+      },
+      "pulse": {
+        "stream": "oximetry:pulse",
+        "scopeNote": "This column describes the pulse rate the ring states each second, after this node removes the readings its artifact rule names.",
+        "inputNote": null,
+        "nodeSqi": {
+          "value": null,
+          "unit": "mean quality score, 0 to 1",
+          "reason": "no-score: the ring states no quality value beside its readings, and this node scores none",
+          "state": "not-applicable"
+        },
+        "coverage": {
+          "value": 75,
+          "unit": "% of the recorded envelope with a reading",
+          "reason": null,
+          "samples": 5400,
+          "rows": 7200,
+          "expected": 7200,
+          "stepSec": 1,
+          "spanMs": 7199000,
+          "state": "measured"
+        },
+        "epochs": {
+          "value": 19,
+          "unit": "windows",
+          "reason": null,
+          "of": 24,
+          "splitBySeam": 0,
+          "state": "measured"
+        },
+        "timing": {
+          "value": null,
+          "unit": "ppm of the device rate against the host axis",
+          "reason": "one-clock: every row of a ring night carries the ring’s own stamp and no host stamp, so no rate exists per sample — the night drift reads the ring clock log instead",
+          "state": "not-applicable"
+        },
+        "drift": {
+          "value": null,
+          "unit": "ppm of the night rate against a named reference",
+          "reason": "one-clock: one ring clock stamps all three columns, so its drift is stated once, on the SpO₂ column",
+          "state": "not-applicable"
+        },
+        "reference": {
+          "value": null,
+          "unit": "bpm between the mean pulse rate and the mean ECG heart rate",
+          "reason": "no-reference: no paired ECG night reached this node, so no second instrument holds this rate",
+          "signedDeltaBpm": null,
+          "ringMeanBpm": null,
+          "ecgMeanBpm": null,
+          "state": "failed"
+        },
+        "flatline": {
+          "value": 38.03703703703704,
+          "unit": "% of samples in a run of equal pulse readings",
+          "reason": null,
+          "runs": 39,
+          "samples": 2054,
+          "of": 5400,
+          "runLimitSamples": 30,
+          "state": "measured"
+        },
+        "rail": {
+          "value": null,
+          "unit": "samples at the rail",
+          "reason": "no-range: the ring declares no full-scale range for its pulse rate, so no rail is known",
+          "state": "not-applicable"
+        },
+        "snr": {
+          "value": null,
+          "unit": "ratio of in-band to out-of-band power",
+          "reason": "no-waveform: this channel is one derived number a second, so it has no signal band and no mains band",
+          "state": "not-applicable"
+        },
+        "mains": {
+          "value": null,
+          "unit": "ratio of mains-band to in-band power",
+          "reason": "no-waveform: this channel is one derived number a second, so it has no signal band and no mains band",
+          "state": "not-applicable"
+        },
+        "sidecarEffect": {
+          "changed": [],
+          "unchanged": [
+            "nodeSqi",
+            "coverage",
+            "epochs",
+            "timing",
+            "drift",
+            "reference",
+            "flatline",
+            "rail",
+            "snr",
+            "mains"
+          ],
+          "how": "no cell of this column reads a sidecar, so its value before and after one is the same number",
+          "population": "the call graph of this table, read cell by cell; the claim is structural and no run was diffed",
+          "measuredOn": null
+        }
+      },
+      "motion": {
+        "stream": "oximetry:motion",
+        "scopeNote": "This column describes the motion count the ring states each second. The count has no declared unit.",
+        "inputNote": null,
+        "nodeSqi": {
+          "value": null,
+          "unit": "mean quality score, 0 to 1",
+          "reason": "no-score: the ring states no quality value beside its readings, and this node scores none",
+          "state": "not-applicable"
+        },
+        "coverage": {
+          "value": 100,
+          "unit": "% of the recorded envelope with a reading",
+          "reason": null,
+          "samples": 7200,
+          "rows": 7200,
+          "expected": 7200,
+          "stepSec": 1,
+          "spanMs": 7199000,
+          "state": "measured"
+        },
+        "epochs": {
+          "value": 24,
+          "unit": "windows",
+          "reason": null,
+          "of": 24,
+          "splitBySeam": 0,
+          "state": "measured"
+        },
+        "timing": {
+          "value": null,
+          "unit": "ppm of the device rate against the host axis",
+          "reason": "one-clock: every row of a ring night carries the ring’s own stamp and no host stamp, so no rate exists per sample — the night drift reads the ring clock log instead",
+          "state": "not-applicable"
+        },
+        "drift": {
+          "value": null,
+          "unit": "ppm of the night rate against a named reference",
+          "reason": "one-clock: one ring clock stamps all three columns, so its drift is stated once, on the SpO₂ column",
+          "state": "not-applicable"
+        },
+        "reference": {
+          "value": null,
+          "unit": "difference against a second instrument",
+          "reason": "no-reference: no second motion sensor is held against this column",
+          "state": "not-applicable"
+        },
+        "flatline": {
+          "value": 0,
+          "unit": "% of samples in an unbroken non-zero stretch",
+          "reason": null,
+          "runs": 0,
+          "samples": 0,
+          "of": 7200,
+          "runLimitSamples": 600,
+          "state": "measured"
+        },
+        "rail": {
+          "value": null,
+          "unit": "samples at the rail",
+          "reason": "no-range: the ring declares no full-scale range for its motion count, so no rail is known",
+          "state": "not-applicable"
+        },
+        "snr": {
+          "value": null,
+          "unit": "ratio of in-band to out-of-band power",
+          "reason": "no-waveform: this channel is one derived number a second, so it has no signal band and no mains band",
+          "state": "not-applicable"
+        },
+        "mains": {
+          "value": null,
+          "unit": "ratio of mains-band to in-band power",
+          "reason": "no-waveform: this channel is one derived number a second, so it has no signal band and no mains band",
+          "state": "not-applicable"
+        },
+        "sidecarEffect": {
+          "changed": [],
+          "unchanged": [
+            "nodeSqi",
+            "coverage",
+            "epochs",
+            "timing",
+            "drift",
+            "reference",
+            "flatline",
+            "rail",
+            "snr",
+            "mains"
+          ],
+          "how": "no cell of this column reads a sidecar, so its value before and after one is the same number",
+          "population": "the call graph of this table, read cell by cell; the claim is structural and no run was diffed",
+          "measuredOn": null
+        }
+      }
+    },
+    "sidecars": [
+      {
+        "key": "PPGRUNS",
+        "file": "_PPGRUNS.txt",
+        "label": "Signal gaps — optical",
+        "state": "not-applicable",
+        "reason": "the box writes it beside a chest or armband stream, which this node does not ingest"
+      },
+      {
+        "key": "PPGSEAMS",
+        "file": "_PPGSEAMS.txt",
+        "label": "Clock jumps — optical",
+        "state": "not-applicable",
+        "reason": "the box writes it beside a chest or armband stream, which this node does not ingest"
+      },
+      {
+        "key": "ACCRUNS",
+        "file": "_ACCRUNS.txt",
+        "label": "Signal gaps — motion",
+        "state": "not-applicable",
+        "reason": "the box writes it beside a chest or armband stream, which this node does not ingest"
+      },
+      {
+        "key": "PPG2WRUNS",
+        "file": "_PPG2WRUNS.txt",
+        "label": "Signal gaps — optical, 2nd stream",
+        "state": "not-read",
+        "reason": "the waveform card of this node reads it beside the two-wavelength stream, and no cell of this table does"
+      },
+      {
+        "key": "ACCRAWRUNS",
+        "file": "_ACCRAWRUNS.txt",
+        "label": "Signal gaps — motion, raw stream",
+        "state": "not-applicable",
+        "reason": "the box writes it beside a chest or armband stream, which this node does not ingest"
+      },
+      {
+        "key": "ACCSEAMS",
+        "file": "_ACCSEAMS.txt",
+        "label": "Clock jumps — motion",
+        "state": "not-applicable",
+        "reason": "the box writes it beside a chest or armband stream, which this node does not ingest"
+      },
+      {
+        "key": "ECGRUNS",
+        "file": "_ECGRUNS.txt",
+        "label": "Signal gaps — ECG",
+        "state": "not-applicable",
+        "reason": "the box writes it beside a chest or armband stream, which this node does not ingest"
+      },
+      {
+        "key": "ECGSEAMS",
+        "file": "_ECGSEAMS.txt",
+        "label": "Clock jumps — ECG",
+        "state": "not-applicable",
+        "reason": "the box writes it beside a chest or armband stream, which this node does not ingest"
+      },
+      {
+        "key": "HRSEAMS",
+        "file": "_HRSEAMS.txt",
+        "label": "Clock jumps — heart rate",
+        "state": "not-applicable",
+        "reason": "the box writes it beside a chest or armband stream, which this node does not ingest"
+      },
+      {
+        "key": "PPISEAMS",
+        "file": "_PPISEAMS.txt",
+        "label": "Clock jumps — beat intervals",
+        "state": "not-applicable",
+        "reason": "the box writes it beside a chest or armband stream, which this node does not ingest"
+      },
+      {
+        "key": "RADIOCLOCK",
+        "file": "_RADIOCLOCK.csv",
+        "label": "Radio clock log",
+        "state": "not-read",
+        "reason": "a log of the radio clock, which binds to no stream, and no reader stands here"
+      },
+      {
+        "key": "LINK",
+        "file": "_LINK.csv",
+        "label": "Bluetooth link log",
+        "state": "not-read",
+        "reason": "one file per night, which binds to no stream, and no reader stands here"
+      },
+      {
+        "key": "RTCLOG",
+        "file": "_RTCLOG.csv",
+        "label": "Ring clock log",
+        "state": "not-read",
+        "reason": "the reader runs for a ring-format file, and this night arrived in another format"
+      },
+      {
+        "key": "OXYFRAME",
+        "file": "_OXYFRAME.txt",
+        "label": "Ring contact log",
+        "state": "not-read",
+        "reason": "the box writes the finger-contact flag of each ring frame here, and this node has no reader for it"
+      },
+      {
+        "key": "CLOCK",
+        "file": "_CLOCK.csv",
+        "label": "Host clock log",
+        "state": "not-read",
+        "reason": "a journal of what disciplined the host clock, which binds to no stream, and no reader stands here"
+      },
+      {
+        "key": "PMDARRIVAL",
+        "file": "_PMDARRIVAL.csv",
+        "label": "Packet arrival log",
+        "state": "not-applicable",
+        "reason": "the box writes it beside a chest or armband stream, which this node does not ingest"
+      },
+      {
+        "key": "CLOCKSYNC",
+        "file": "CLOCKSYNC.csv",
+        "label": "Device clock sync log",
+        "state": "not-read",
+        "reason": "a log of each clock-sync event and its skew, and no reader stands here"
+      },
+      {
+        "key": "PMDNEG",
+        "file": "PMDNEG.csv",
+        "label": "Stream rate agreement log",
+        "state": "not-applicable",
+        "reason": "the box writes it beside a chest or armband stream, which this node does not ingest"
+      },
+      {
+        "key": "STARTS",
+        "file": "STARTS.csv",
+        "label": "Daemon start log",
+        "state": "not-read",
+        "reason": "a journal of each daemon start, which binds to no stream, and no reader stands here"
+      },
+      {
+        "key": "WORN",
+        "file": "WORN.csv",
+        "label": "Wear state log",
+        "state": "not-read",
+        "reason": "a journal of the wear state of each device, which binds to no stream, and no reader stands here"
+      },
+      {
+        "key": "WEDGEFIRE",
+        "file": "WEDGEFIRE.csv",
+        "label": "Device wedge log",
+        "state": "not-read",
+        "reason": "a journal of each device the box found wedged, which binds to no stream, and no reader stands here"
+      },
+      {
+        "key": "ADAPTERHCI",
+        "file": "ADAPTERHCI.csv",
+        "label": "Radio health log",
+        "state": "not-read",
+        "reason": "a health report for each radio, which binds to no stream, and no reader stands here"
+      },
+      {
+        "key": "OXYLIFE",
+        "file": "OXYLIFE.csv",
+        "label": "Ring lifecycle log",
+        "state": "not-read",
+        "reason": "the ring writes this lifecycle journal, and this node has no reader for it"
+      },
+      {
+        "key": "SESSIONDETECT",
+        "file": "SESSIONDETECT.csv",
+        "label": "CPAP session detector log",
+        "state": "not-applicable",
+        "reason": "the CPAP shadow runner writes it, and this node ingests no CPAP stream"
+      },
+      {
+        "key": "AS11CLOCK",
+        "file": "AS11CLOCK.csv",
+        "label": "CPAP device clock log",
+        "state": "not-applicable",
+        "reason": "the CPAP clock discipline writes it, and this node ingests no CPAP stream"
+      }
+    ]
+  },
+  "contentId": "ea977f346c28",
+  "file": null,
+  "provenance": null,
+  "kernel": null,
+  "stats": {
+    "durationMin": 120,
+    "start": "23:00:16",
+    "end": "01:00:15",
+    "meanSpo2": 96.4,
+    "minSpo2": 88,
+    "maxSpo2": 97,
+    "spo2Std": 2.54,
+    "t95pct": 2.8,
+    "t90pct": 1.5,
+    "spo2MeasuredSec": 5290,
+    "meanHr": 58.1,
+    "minHr": 50,
+    "maxHr": 66,
+    "meanPi": null,
+    "piFrames": 0,
+    "motionPct": 0.1,
+    "n": 7200,
+    "nSpo2": 5400,
+    "startTs": 1781305216000,
+    "artifactHrCleaned": 0,
+    "artifactSpikesRemoved": 0,
+    "minSpo2Raw": 64,
+    "nadirArtifactExcluded": 40,
+    "motionOverlap": {
+      "reason": null,
+      "below90N": 81,
+      "below90MovingN": 0,
+      "below90MotionAbsentN": 0,
+      "below90MovingPct": 0,
+      "nadirMoving": false
+    },
+    "spo2RunLongestSamples": 1140,
+    "spo2RunLongestSec": 1139,
+    "spo2RunPulseFrozen": false,
+    "spo2RunPulseSamples": 1140,
+    "recordedMin": 90
+  },
+  "summary": {
+    "ranked": [
+      {
+        "key": "hbRate",
+        "label": "Hypoxic Burden",
+        "value": 14.5,
+        "displayVal": "14.5%-min/hr",
+        "score": 10,
+        "sev": "r",
+        "cat": null
+      },
+      {
+        "key": "sbii",
+        "label": "SBII",
+        "value": 65.296,
+        "displayVal": "65.296 %²·min/hr",
+        "score": 10,
+        "sev": "r",
+        "cat": "spo2"
+      },
+      {
+        "key": "hypLoad",
+        "label": "Hypoxic Load",
+        "value": 7.944,
+        "displayVal": 7.944,
+        "score": 9,
+        "sev": "r",
+        "cat": null
+      },
+      {
+        "key": "wtdsi",
+        "label": "WtDSI",
+        "value": 9.542,
+        "displayVal": 9.542,
+        "score": 9,
+        "sev": "r",
+        "cat": "spo2"
+      },
+      {
+        "key": "recIdx",
+        "label": "Recovery Idx",
+        "value": 0.334,
+        "displayVal": 0.334,
+        "score": 8,
+        "sev": "r",
+        "cat": null
+      },
+      {
+        "key": "minSpo2",
+        "label": "Min SpO₂",
+        "value": 88,
+        "displayVal": "88%",
+        "score": 5,
+        "sev": "w",
+        "cat": "spo2"
+      },
+      {
+        "key": "nsi",
+        "label": "NSI",
+        "value": 47,
+        "displayVal": 47,
+        "score": 5,
+        "sev": "w",
+        "cat": "hr"
+      },
+      {
+        "key": "oxyCrash",
+        "label": "OxyCrash/hr",
+        "value": 2.5,
+        "displayVal": "2.5/hr",
+        "score": 3,
+        "sev": "w",
+        "cat": null
+      },
+      {
+        "key": "ahiLapatA2a",
+        "label": "AHI Estimate",
+        "value": 5,
+        "displayVal": 5,
+        "score": 3,
+        "sev": "w",
+        "cat": null
+      },
+      {
+        "key": "desSev",
+        "label": "DesSev",
+        "value": 7.96,
+        "displayVal": "7.96%-min/hr",
+        "score": 3,
+        "sev": "w",
+        "cat": "spo2"
+      },
+      {
+        "key": "t95",
+        "label": "T95%",
+        "value": 2.8,
+        "displayVal": "2.8%",
+        "score": 2,
+        "sev": "g",
+        "cat": "spo2"
+      },
+      {
+        "key": "odi4",
+        "label": "ODI-4/hr",
+        "value": 2,
+        "displayVal": "2/hr",
+        "score": 2,
+        "sev": "g",
+        "cat": "spo2"
+      },
+      {
+        "key": "worst10",
+        "label": "Worst 10min SpO₂",
+        "value": 94.29,
+        "displayVal": "94.29%",
+        "score": 2,
+        "sev": "g",
+        "cat": null
+      },
+      {
+        "key": "aai",
+        "label": "AAI",
+        "value": 1.5,
+        "displayVal": 1.5,
+        "score": 2,
+        "sev": "g",
+        "cat": null
+      },
+      {
+        "key": "ct94",
+        "label": "CT<94%",
+        "value": 2.67,
+        "displayVal": "2.67%",
+        "score": 1,
+        "sev": "g",
+        "cat": null
+      },
+      {
+        "key": "meanSpo2",
+        "label": "Mean SpO₂",
+        "value": 96.4,
+        "displayVal": "96.4%",
+        "score": 0,
+        "sev": "g",
+        "cat": "spo2"
+      },
+      {
+        "key": "odi3",
+        "label": "ODI-3/hr",
+        "value": 2,
+        "displayVal": "2/hr",
+        "score": 0,
+        "sev": "g",
+        "cat": "spo2"
+      },
+      {
+        "key": "odi1",
+        "label": "ODI-1/hr",
+        "value": 3.4,
+        "displayVal": "3.4/hr",
+        "score": 0,
+        "sev": "g",
+        "cat": "spo2"
+      },
+      {
+        "key": "pbEp",
+        "label": "PB Episodes",
+        "value": 0,
+        "displayVal": "0 eps",
+        "score": 0,
+        "sev": "g",
+        "cat": null
+      },
+      {
+        "key": "cdi",
+        "label": "CDI/hr",
+        "value": 0.25,
+        "displayVal": "0.25/hr",
+        "score": 0,
+        "sev": "g",
+        "cat": "spo2"
+      },
+      {
+        "key": "waso",
+        "label": "WASO",
+        "value": 0.1,
+        "displayVal": "0.1m",
+        "score": 0,
+        "sev": "g",
+        "cat": "sleep"
+      },
+      {
+        "key": "sol",
+        "label": "Sleep Onset",
+        "value": 0,
+        "displayVal": "0m",
+        "score": 0,
+        "sev": "g",
+        "cat": "sleep"
+      },
+      {
+        "key": "spi",
+        "label": "Sleep Pressure",
+        "value": 0.04,
+        "displayVal": 0.04,
+        "score": 0,
+        "sev": "g",
+        "cat": null
+      },
+      {
+        "key": "ssi",
+        "label": "Symp Surge",
+        "value": 0.06,
+        "displayVal": 0.06,
+        "score": 0,
+        "sev": "g",
+        "cat": null
+      },
+      {
+        "key": "hrnDip",
+        "label": "Noct HR Dip",
+        "value": 12.2,
+        "displayVal": "12.2%",
+        "score": 0,
+        "sev": "g",
+        "cat": "hr"
+      },
+      {
+        "key": "pred3p",
+        "label": "pRED-3p",
+        "value": 2.08,
+        "displayVal": "2.08%",
+        "score": 0,
+        "sev": "g",
+        "cat": "spo2"
+      }
+    ],
+    "top5": [
+      {
+        "key": "hbRate",
+        "label": "Hypoxic Burden",
+        "value": 14.5,
+        "displayVal": "14.5%-min/hr",
+        "score": 10,
+        "sev": "r",
+        "cat": null
+      },
+      {
+        "key": "sbii",
+        "label": "SBII",
+        "value": 65.296,
+        "displayVal": "65.296 %²·min/hr",
+        "score": 10,
+        "sev": "r",
+        "cat": "spo2"
+      },
+      {
+        "key": "hypLoad",
+        "label": "Hypoxic Load",
+        "value": 7.944,
+        "displayVal": 7.944,
+        "score": 9,
+        "sev": "r",
+        "cat": null
+      },
+      {
+        "key": "wtdsi",
+        "label": "WtDSI",
+        "value": 9.542,
+        "displayVal": 9.542,
+        "score": 9,
+        "sev": "r",
+        "cat": "spo2"
+      },
+      {
+        "key": "recIdx",
+        "label": "Recovery Idx",
+        "value": 0.334,
+        "displayVal": 0.334,
+        "score": 8,
+        "sev": "r",
+        "cat": null
+      }
+    ],
+    "impression": "Moderate burden: HB rate 14.5 %-min/hr, SBII 65.296 %²·min/hr.",
+    "impressionCites": [
+      "Hypoxic Burden",
+      "SBII"
+    ],
+    "overallScore": 9
+  },
+  "odi4": {
+    "rate": 2,
+    "count": 3,
+    "artifactExcluded": 1
+  },
+  "odi3": {
+    "rate": 2,
+    "count": 3
+  },
+  "hrv": {
+    "hrSdnnProxy": 4.19,
+    "hrSdnn": 4.19,
+    "pnn3": 0,
+    "hrFloor": 51,
+    "hrSlope": -0.72,
+    "rsaProxy": 0.182,
+    "rmssd": 0.2,
+    "sdsd": 0.2,
+    "sdsdReason": null,
+    "maxHr": 66,
+    "n": 5285,
+    "hrPairs": 5279
+  },
+  "hypoxicBurden": {
+    "total": 21.3,
+    "rate": 14.5,
+    "measuredSec": 5290
+  },
+  "measurement": {
+    "meanSpo2": {
+      "metricId": "meanSpo2",
+      "value": 96.4,
+      "window": {
+        "startTMs": 1781305276000,
+        "endTMs": 1781312365000,
+        "clockDomain": "device",
+        "timingSource": "device",
+        "spreadMs": null,
+        "spreadReason": "single device clock — the O2Ring RTC is the only timebase on this input; no host stamp to measure spread against"
+      },
+      "sourceChannel": "O2Ring:spo2",
+      "code": {
+        "manifestHash": "e7574dae3fe3",
+        "computeHash": "76f7cea08241"
+      },
+      "evidence": {
+        "envelopeRef": null,
+        "inputHash": "ea977f346c28",
+        "envelopeReason": "no acquisition envelope for this input (CSV / legacy path — the envelope joins on the .dat session_id)"
+      },
+      "basis": "measured",
+      "quality": {
+        "n": 7090,
+        "durationMin": 118.2
+      },
+      "uncertainty": null,
+      "uncertaintyReason": "not estimated — this node carries no uncertainty model for whole-night oximetry summaries"
+    },
+    "t90": {
+      "metricId": "t90",
+      "value": 1.5,
+      "window": {
+        "startTMs": 1781305276000,
+        "endTMs": 1781312365000,
+        "clockDomain": "device",
+        "timingSource": "device",
+        "spreadMs": null,
+        "spreadReason": "single device clock — the O2Ring RTC is the only timebase on this input; no host stamp to measure spread against"
+      },
+      "sourceChannel": "O2Ring:spo2",
+      "code": {
+        "manifestHash": "e7574dae3fe3",
+        "computeHash": "76f7cea08241"
+      },
+      "evidence": {
+        "envelopeRef": null,
+        "inputHash": "ea977f346c28",
+        "envelopeReason": "no acquisition envelope for this input (CSV / legacy path — the envelope joins on the .dat session_id)"
+      },
+      "basis": "measured",
+      "quality": {
+        "n": 7090,
+        "durationMin": 118.2
+      },
+      "uncertainty": null,
+      "uncertaintyReason": "not estimated — this node carries no uncertainty model for whole-night oximetry summaries"
+    },
+    "odi4": {
+      "metricId": "odi4",
+      "value": 2,
+      "window": {
+        "startTMs": 1781305276000,
+        "endTMs": 1781312365000,
+        "clockDomain": "device",
+        "timingSource": "device",
+        "spreadMs": null,
+        "spreadReason": "single device clock — the O2Ring RTC is the only timebase on this input; no host stamp to measure spread against"
+      },
+      "sourceChannel": "O2Ring:spo2",
+      "code": {
+        "manifestHash": "e7574dae3fe3",
+        "computeHash": "76f7cea08241"
+      },
+      "evidence": {
+        "envelopeRef": null,
+        "inputHash": "ea977f346c28",
+        "envelopeReason": "no acquisition envelope for this input (CSV / legacy path — the envelope joins on the .dat session_id)"
+      },
+      "basis": "derived",
+      "quality": {
+        "n": 7090,
+        "durationMin": 118.2
+      },
+      "uncertainty": null,
+      "uncertaintyReason": "not estimated — this node carries no uncertainty model for whole-night oximetry summaries"
+    },
+    "hypoxicBurden": {
+      "metricId": "hypoxicBurden",
+      "value": 14.5,
+      "window": {
+        "startTMs": 1781305276000,
+        "endTMs": 1781312365000,
+        "clockDomain": "device",
+        "timingSource": "device",
+        "spreadMs": null,
+        "spreadReason": "single device clock — the O2Ring RTC is the only timebase on this input; no host stamp to measure spread against"
+      },
+      "sourceChannel": "O2Ring:spo2",
+      "code": {
+        "manifestHash": "e7574dae3fe3",
+        "computeHash": "76f7cea08241"
+      },
+      "evidence": {
+        "envelopeRef": null,
+        "inputHash": "ea977f346c28",
+        "envelopeReason": "no acquisition envelope for this input (CSV / legacy path — the envelope joins on the .dat session_id)"
+      },
+      "basis": "derived",
+      "quality": {
+        "n": 7090,
+        "durationMin": 118.2
+      },
+      "uncertainty": null,
+      "uncertaintyReason": "not estimated — this node carries no uncertainty model for whole-night oximetry summaries"
+    }
+  },
+  "motionProfile": {
+    "motionPct": 0.1,
+    "arousalIndex": 0,
+    "restlessWindows": 0,
+    "totalWindows": 4,
+    "windows": [
+      {
+        "start": "23:01",
+        "motionPct": 0.1,
+        "samples": 1800,
+        "read": 1800
+      },
+      {
+        "start": "23:31",
+        "motionPct": 0.1,
+        "samples": 1800,
+        "read": 1800
+      },
+      {
+        "start": "00:01",
+        "motionPct": 0.1,
+        "samples": 1800,
+        "read": 1800
+      },
+      {
+        "start": "00:31",
+        "motionPct": 0.1,
+        "samples": 1690,
+        "read": 1690
+      }
+    ]
+  },
+  "sleepQuality": {
+    "sleepEff": 99.9,
+    "wasoWindows": 0,
+    "wasoPct": 0,
+    "posShifts": 0
+  },
+  "desatProfile": {
+    "deltaIndex": 0.264,
+    "spo2CoV": 2.63,
+    "tAucWeighted": 4241,
+    "auc90Total": 13.2,
+    "auc90Rate": 8.98,
+    "nadir": {
+      "count": 3,
+      "recoveredCount": 3,
+      "meanDepth": 8.7,
+      "meanDuration": 34,
+      "meanRecovery": 3
+    },
+    "events": [
+      {
+        "depth": 9,
+        "duration": 36,
+        "recovery": 3,
+        "startIdx": 1505,
+        "nadirIdx": 1517,
+        "endIdx": 1541,
+        "nadir": 88,
+        "recoverySlope": 3,
+        "onset": 1505,
+        "artifact": false,
+        "fallRate": 1,
+        "pulseValid": 1,
+        "tMs": 1781306733000,
+        "startTMs": 1781306721000,
+        "endTMs": 1781306757000
+      },
+      {
+        "depth": 8,
+        "duration": 32,
+        "recovery": 4,
+        "startIdx": 3207,
+        "nadirIdx": 3216,
+        "endIdx": 3239,
+        "nadir": 89,
+        "recoverySlope": 2,
+        "onset": 3207,
+        "artifact": false,
+        "fallRate": 1,
+        "pulseValid": 1,
+        "tMs": 1781308432000,
+        "startTMs": 1781308423000,
+        "endTMs": 1781308455000
+      },
+      {
+        "depth": 9,
+        "duration": 34,
+        "recovery": 3,
+        "startIdx": 6306,
+        "nadirIdx": 6321,
+        "endIdx": 6340,
+        "nadir": 88,
+        "recoverySlope": 3,
+        "onset": 6306,
+        "artifact": false,
+        "fallRate": 1,
+        "pulseValid": 1,
+        "tMs": 1781311537000,
+        "startTMs": 1781311522000,
+        "endTMs": 1781311556000
+      }
+    ],
+    "eventsAll": [
+      {
+        "depth": 33,
+        "duration": 39,
+        "recovery": 0,
+        "startIdx": 1201,
+        "nadirIdx": 1210,
+        "endIdx": 1240,
+        "nadir": 64,
+        "recoverySlope": null,
+        "onset": 1201,
+        "artifact": true,
+        "reason": "nonphysiologic-kinetics",
+        "sqi": 0.2,
+        "fallRate": 4,
+        "pulseValid": 1,
+        "tMs": 1781306426000,
+        "startTMs": 1781306417000,
+        "endTMs": 1781306456000
+      },
+      {
+        "depth": 9,
+        "duration": 36,
+        "recovery": 3,
+        "startIdx": 1505,
+        "nadirIdx": 1517,
+        "endIdx": 1541,
+        "nadir": 88,
+        "recoverySlope": 3,
+        "onset": 1505,
+        "artifact": false,
+        "fallRate": 1,
+        "pulseValid": 1,
+        "tMs": 1781306733000,
+        "startTMs": 1781306721000,
+        "endTMs": 1781306757000
+      },
+      {
+        "depth": 8,
+        "duration": 32,
+        "recovery": 4,
+        "startIdx": 3207,
+        "nadirIdx": 3216,
+        "endIdx": 3239,
+        "nadir": 89,
+        "recoverySlope": 2,
+        "onset": 3207,
+        "artifact": false,
+        "fallRate": 1,
+        "pulseValid": 1,
+        "tMs": 1781308432000,
+        "startTMs": 1781308423000,
+        "endTMs": 1781308455000
+      },
+      {
+        "depth": 9,
+        "duration": 34,
+        "recovery": 3,
+        "startIdx": 6306,
+        "nadirIdx": 6321,
+        "endIdx": 6340,
+        "nadir": 88,
+        "recoverySlope": 3,
+        "onset": 6306,
+        "artifact": false,
+        "fallRate": 1,
+        "pulseValid": 1,
+        "tMs": 1781311537000,
+        "startTMs": 1781311522000,
+        "endTMs": 1781311556000
+      }
+    ],
+    "artifactCount": 1,
+    "dip3Rate": 2
+  },
+  "hrProfile": {
+    "circadianScore": 0.18,
+    "decCapacity": 0.16,
+    "apEn": 0.6754,
+    "bradyCount": 0,
+    "tachyCount": 0,
+    "hrCoveredN": 5285,
+    "hrSpanN": 7085
+  },
+  "crossSignal": {
+    "autoArousalIdx": 1.5,
+    "crcIdx": 0.289,
+    "divergeCount": 0,
+    "divergePct": null,
+    "divergePctReason": "no oscillation episode",
+    "hrRecovery": null
+  },
+  "spo2Advanced": {
+    "wtdsi": 9.542,
+    "spo2IQR": 1,
+    "condMeanBelow94": 84.94,
+    "condPctBelow94": 2.7,
+    "condPctN": 5290,
+    "nadirBins": {
+      "above91": 0,
+      "b90_91": 0,
+      "b88_89": 3,
+      "b85_87": 0,
+      "below85": 1
+    }
+  },
+  "hrAdvanced": {
+    "rmssd": 0.2,
+    "hrIQR": 6,
+    "meanHRpb": null,
+    "meanHRnonPb": 58.2,
+    "hrPbContrast": null,
+    "hrPairs": 5279
+  },
+  "composite": {
+    "couplingScore": 0,
+    "sfi": 0,
+    "nsi": 47,
+    "nsiComponents": 4
+  },
+  "sbii": {
+    "sbii": 65.296,
+    "sbiiQ": "Q5(high)"
+  },
+  "pred3p": {
+    "pred3p": 2.08,
+    "pred3pQ": "Q1(low)"
+  },
+  "desSev": {
+    "desSev": 7.96,
+    "desSevReason": null,
+    "desSevCoveredSec": 102,
+    "desSevAbsentSec": 0
+  },
+  "ctPrecise": {
+    "ct90s": 81,
+    "ct89s": 51,
+    "ct88s": 35,
+    "ct85s": 33,
+    "ct80s": 29,
+    "ct90m": 1.4,
+    "ct89m": 0.8,
+    "ct88m": 0.6,
+    "ct85m": 0.6,
+    "ct90n": 81,
+    "ct89n": 51,
+    "ct88n": 35,
+    "ct85n": 33,
+    "ct80n": 29,
+    "ctSource": "stamps",
+    "ctCadenceMs": 1000,
+    "ctCoveredSec": 5290,
+    "ctUncoveredSec": 1800,
+    "ctAbsentSec": 1800
+  },
+  "sleepStability": {
+    "score": 59,
+    "grade": "Poor",
+    "components": {
+      "spo2Stab": 0,
+      "hrFloor": 100,
+      "motion": 100,
+      "pb": 100,
+      "hypoxicBurden": 3,
+      "t95": 86
+    }
+  },
+  "artifact": {
+    "hrSamplesCleaned": 0,
+    "clockSpikesRemoved": 0
+  },
+  "hr_spikes": {
+    "count": 0,
+    "events": [],
+    "periodicity": null
+  },
+  "oscillations": {
+    "episodeCount": 0,
+    "peakCrossings": 0,
+    "totalCrossings": 0,
+    "first": null,
+    "last": null
+  },
+  "flags": [
+    "T90_ELEVATED",
+    "SPO2_CRITICAL_DIP",
+    "ODI4_BORDERLINE",
+    "HRV_LOW_pNN3(0%)",
+    "SPO2_NADIR_GATED(64→88)",
+    "WTDSI_ELEVATED(9.542)",
+    "SBII_Q5(65.296)"
+  ],
+  "newMetrics": {
+    "spo2Drift": {
+      "driftSlope": 0.0244,
+      "driftPerHr": 0.293,
+      "driftR2": 0.046,
+      "driftWindows": 17,
+      "driftWindowsPossible": 23,
+      "driftLabel": "Stable"
+    },
+    "odi2": {
+      "odi2Count": 4,
+      "odi2Rate": 2.03
+    },
+    "odiMeanBaseline": {
+      "criterion": "trailing mean of the measured SpO2 in the last 120 s, frozen at onset; a run at or below baseline - drop lasting 10 to 120 s",
+      "measuredHours": 1.47,
+      "odi3MeanBlCount": 4,
+      "odi3MeanBl": 2.7,
+      "odi4MeanBlCount": 4,
+      "odi4MeanBl": 2.7,
+      "cutByGap3": 0,
+      "cutByGap4": 0,
+      "overMax3": 0,
+      "overMax4": 0,
+      "reason": null
+    },
+    "spo2Overshoot": {
+      "overshootMean": 2.29,
+      "overshootCount": 4,
+      "overshootLabel": "Elevated (CS pattern)"
+    },
+    "spo2Ac1": {
+      "ac1": 0.996,
+      "ac1Label": "Sustained (hypoventilation)",
+      "basis": "wholeRecord",
+      "nMeasured": 5290,
+      "nTotal": 7090,
+      "nPairs": 5288
+    },
+    "hrFreqBands": {
+      "hrBandsN": 3600,
+      "hrBandsTotal": 5400,
+      "hrLfPow": 0.1,
+      "hrHfPow": 0,
+      "hrLfHf": null,
+      "hrLfHfLabel": "N/A",
+      "basis": "medianOf30minWindows",
+      "windowsUsed": 3
+    },
+    "respRate": {
+      "respRateBpm": null,
+      "respRateLabel": null,
+      "reason": "proxy-uninformative"
+    },
+    "hrAsymmetry": {
+      "hrAccelAsym": 1,
+      "meanUpBpm": 1,
+      "meanDownBpm": 1,
+      "hrAsymLabel": "Symmetric"
+    },
+    "hrQuartiles": null,
+    "spo2HRLag": {
+      "crossCorrLag": 60,
+      "crossCorrPeak": 0.058,
+      "crossCorrLabel": "Delayed lag",
+      "basis": "medianOf30minWindows",
+      "windowsUsed": 2
+    },
+    "spikeDecay": null,
+    "spikeUndershoot": null,
+    "spikeRiseRate": null,
+    "dataGaps": {
+      "gapCount": 0,
+      "maxGapSec": 0,
+      "gapPct": 0,
+      "gapLabel": "Clean"
+    },
+    "hrFlatlines": {
+      "flatlineCount": 38,
+      "maxFlatlineSec": 79,
+      "flatlineLabel": "Frequent (firmware artifact)",
+      "nMeasured": 5290,
+      "nTotal": 7090
+    },
+    "spo2Ceiling": {
+      "ceilingRuns": 0,
+      "maxCeilingSec": 0,
+      "ceilingPct": 0,
+      "ceilingLabel": "None"
+    },
+    "odri": {
+      "odri": 0.588,
+      "odriLabel": "Low (mixed/OA)"
+    },
+    "spo2Pct": {
+      "spo2P5": 96,
+      "spo2P10": 96,
+      "spo2P25": 96,
+      "spo2P75": 97,
+      "spo2P90": 97,
+      "spo2IQR": 1
+    },
+    "spo2PctReason": null,
+    "spo2Shape": {
+      "spo2Mean": 96.37,
+      "spo2SD": 2.54,
+      "spo2Skew": -10.22,
+      "spo2Kurt": 122.2,
+      "spo2ExcessKurt": 119.2,
+      "spo2SkewLabel": "Left-skewed (hypox burden)",
+      "spo2KurtLabel": "Leptokurtic (heavy tails/events)",
+      "nMeasured": 5290,
+      "nTotal": 7090
+    },
+    "hrCV": {
+      "hrCV": 7.21,
+      "hrCVmean": 58.1,
+      "hrCVsd": 4.19,
+      "hrCVlabel": "Moderate",
+      "nMeasured": 5290,
+      "nTotal": 7090
+    },
+    "hypDose": {
+      "hd94": 1278,
+      "hd90": 794,
+      "hd88": 662,
+      "hd94PerHr": 869.7,
+      "desatAUC": 1559,
+      "hd94Label": "High (>200/hr)",
+      "nMeasured": 5290,
+      "nTotal": 7090
+    },
+    "t88t85": {
+      "t88Sec": 35,
+      "t88Min": 0.6,
+      "t88Pct": 0.66,
+      "t85Sec": 33,
+      "t85Min": 0.6,
+      "t85Pct": 0.62,
+      "t88Label": "Present",
+      "nMeasured": 5290,
+      "nTotal": 7090
+    },
+    "lcsp": {
+      "lcspSec": 2699,
+      "lcspMin": 45,
+      "lcspStartMin": 44,
+      "lcspLabel": "Moderate"
+    },
+    "poincare": {
+      "sd1": 0.14,
+      "sd2": 5.92,
+      "sd1sd2Ratio": 0.024,
+      "sd1Label": "Low (1Hz proxy)",
+      "sd2Label": "Normal (1Hz proxy)",
+      "nMeasured": 5285,
+      "nTotal": 7090
+    },
+    "o2hrEff": {
+      "o2hrEff": 0.09,
+      "o2hrEffMin": 0,
+      "o2hrEffMax": 0.17,
+      "o2hrEffN": 3,
+      "o2hrEffLabel": "Blunted arousal response"
+    },
+    "condSpo2": {
+      "spo2StillMean": 96.37,
+      "spo2MovingMean": 96.8,
+      "spo2MotionDelta": -0.43,
+      "stillPct": 99.9,
+      "nStillMeasured": 5285,
+      "nStillTotal": 7085,
+      "nMovingMeasured": 5,
+      "nMovingTotal": 5,
+      "motionArtifactLabel": "No significant difference"
+    },
+    "nadirTrend": null,
+    "iei": {
+      "ieiMeanSec": 2366.5,
+      "ieiSDsec": 700.5,
+      "ieiCV": 0.3,
+      "ieiLabel": "Moderate variability",
+      "ieiN": 2,
+      "ieiDurationAbsent": 0
+    },
+    "recovCV": null,
+    "hrNadirT": {
+      "hrNadirMinFromStart": 61,
+      "hrNadirFrac": 0.51,
+      "hrNadirSmoothed": 53.2,
+      "hrNadirLabel": "Mid-night (normal)",
+      "hrCoveredN": 5290,
+      "hrSpanN": 7090
+    },
+    "spo2NadirT": {
+      "spo2NadirMinFromStart": 104,
+      "spo2NadirFrac": 0.88,
+      "spo2NadirValue": 88,
+      "spo2NadirLabel": "Late-night worst (REM-predominant)"
+    },
+    "rmssdArc": {
+      "rmssdArcWindows": [
+        0.2,
+        0.2,
+        null
+      ],
+      "rmssdArcSlope": 0,
+      "rmssdArcR2": 0,
+      "rmssdFirstHalf": 0.2,
+      "rmssdLastHalf": 0.2,
+      "rmssdArcDelta": 0,
+      "rmssdArcLabel": "Flat"
+    },
+    "spk50Rec": null,
+    "stageProxy": {
+      "remProxySec": 3120,
+      "remProxyMin": 52,
+      "remProxyPct": 44,
+      "nremDeepSec": 240,
+      "nremDeepMin": 4,
+      "nremDeepPct": 3.4,
+      "plausible": false,
+      "plausibilityNote": "REM proxy implausible (44% of the recording; physiological ≈20–25%) — the HR-stability estimator over-fires on quiet sleep. Not a high-REM night; treat as unreliable.",
+      "remProxyLabel": "Implausible — estimator unreliable",
+      "nremDeepLabel": "Low deep sleep estimate",
+      "hrCoveredN": 5290,
+      "hrSpanN": 7090,
+      "classifiedWindows": 42,
+      "offeredWindows": 58,
+      "motionAbsentWindows": 0,
+      "hrSparseWindows": 16
+    },
+    "vo2est": {
+      "vo2est": 50.9,
+      "vo2Low": 40.1,
+      "vo2High": 61.7,
+      "vo2Category": "Unknown",
+      "vo2Pct": "—",
+      "vo2Conf": 100,
+      "hrRest": 51,
+      "hrMax": 174,
+      "hrMaxSource": "Age formula (Tanaka 2001)",
+      "see": 10.8,
+      "dfaAdj": 0,
+      "dfaNote": "DFA α1 computed on SpO₂ (not HR) — SpO₂ DFA is always >1.0 at short scales; HR-DFA sedentary thresholds do not apply. Adjustment disabled.",
+      "rmssdAdj": -1.3,
+      "rmssdNote": "RMSSD 0.2bpm (1Hz proxy) → adj -1.3",
+      "formula": "Uth-Sørensen 2004 (VO2max = 15.3 × HRmax/HRrest)",
+      "label": "Top-25% for age 49",
+      "ageAssumed": false,
+      "disclaimer": "Surrogate estimate ±10.8 ml/kg/min — a band this app sets itself, not a figure from Uth 2004, which reports an SEE of 2.7–4.7 ml/kg/min in 46 well-trained men. Trend tracking only."
+    },
+    "bpProj": null,
+    "karv": {
+      "hrRest": 51,
+      "hrMax": 174,
+      "hrr": 123,
+      "zones": {
+        "z1": {
+          "low": 113,
+          "high": 125,
+          "name": "Z1 Recovery",
+          "color": "#56d364",
+          "purpose": "Active recovery, easy walk/swim"
+        },
+        "z2": {
+          "low": 125,
+          "high": 137,
+          "name": "Z2 Aerobic Base",
+          "color": "#79c0ff",
+          "purpose": "Fat oxidation, base fitness, Zone 2 training"
+        },
+        "z3": {
+          "low": 137,
+          "high": 149,
+          "name": "Z3 Tempo",
+          "color": "#ffa657",
+          "purpose": "Aerobic capacity building, moderate effort"
+        },
+        "z4": {
+          "low": 149,
+          "high": 162,
+          "name": "Z4 Threshold",
+          "color": "#d29922",
+          "purpose": "Lactate threshold, race pace"
+        },
+        "z5": {
+          "low": 162,
+          "high": 174,
+          "name": "Z5 VO₂max",
+          "color": "#f85149",
+          "purpose": "Peak VO₂max, high-intensity intervals"
+        }
+      },
+      "allZones": [
+        {
+          "low": 113,
+          "high": 125,
+          "name": "Z1 Recovery",
+          "color": "#56d364",
+          "purpose": "Active recovery, easy walk/swim"
+        },
+        {
+          "low": 125,
+          "high": 137,
+          "name": "Z2 Aerobic Base",
+          "color": "#79c0ff",
+          "purpose": "Fat oxidation, base fitness, Zone 2 training"
+        },
+        {
+          "low": 137,
+          "high": 149,
+          "name": "Z3 Tempo",
+          "color": "#ffa657",
+          "purpose": "Aerobic capacity building, moderate effort"
+        },
+        {
+          "low": 149,
+          "high": 162,
+          "name": "Z4 Threshold",
+          "color": "#d29922",
+          "purpose": "Lactate threshold, race pace"
+        },
+        {
+          "low": 162,
+          "high": 174,
+          "name": "Z5 VO₂max",
+          "color": "#f85149",
+          "purpose": "Peak VO₂max, high-intensity intervals"
+        }
+      ],
+      "readiness": 39,
+      "readinessBasis": {
+        "scored": [
+          "rmssd",
+          "spo2",
+          "sleep",
+          "hrFloor",
+          "hrSlope"
+        ],
+        "weightPresent": 100,
+        "weightTotal": 100
+      },
+      "readinessTier": "Rest Day",
+      "readinessColor": "bad",
+      "recZones": [
+        {
+          "low": 113,
+          "high": 125,
+          "name": "Z1 Recovery",
+          "color": "#56d364",
+          "purpose": "Active recovery, easy walk/swim"
+        }
+      ],
+      "trainingNote": "Rest or active recovery walk only. Training will deepen deficit.",
+      "scores": {
+        "rmssd": 4,
+        "spo2": 7,
+        "sleep": 6,
+        "sleepMax": 20,
+        "hrFloor": 12,
+        "hrSlope": 10
+      },
+      "mafHR": 121,
+      "mafAdj": "-10 (recovery deficit)",
+      "lthr": 153,
+      "lthrNote": "Zone 4 top ≈ LTHR. Confirm with field test (30-min max effort, avg last 20 min).",
+      "ageUsed": 49,
+      "ageAssumed": false,
+      "method": "Karvonen HRR (ACSM 2022) · Tanaka HRmax · MAF 180-formula"
+    }
+  },
+  "research": {
+    "tIdx": {
+      "80": {
+        "secs": 29,
+        "pct": 0.55,
+        "measured": 5290
+      },
+      "85": {
+        "secs": 33,
+        "pct": 0.62,
+        "measured": 5290
+      },
+      "88": {
+        "secs": 35,
+        "pct": 0.66,
+        "measured": 5290
+      },
+      "89": {
+        "secs": 51,
+        "pct": 0.96,
+        "measured": 5290
+      },
+      "90": {
+        "secs": 81,
+        "pct": 1.53,
+        "measured": 5290
+      },
+      "91": {
+        "secs": 101,
+        "pct": 1.91,
+        "measured": 5290
+      },
+      "92": {
+        "secs": 115,
+        "pct": 2.17,
+        "measured": 5290
+      },
+      "93": {
+        "secs": 127,
+        "pct": 2.4,
+        "measured": 5290
+      },
+      "94": {
+        "secs": 141,
+        "pct": 2.67,
+        "measured": 5290
+      },
+      "95": {
+        "secs": 149,
+        "pct": 2.82,
+        "measured": 5290
+      }
+    },
+    "period": null,
+    "ct94": {
+      "ct94Sec": 141,
+      "ct94Pct": 2.67
+    },
+    "slopes": {
+      "modl": 85.46,
+      "meanDipSlope": -1.476,
+      "meanRecSlope": 0.493,
+      "meanRecSlopeN": 4,
+      "clusteringIdx": 0.25,
+      "firstHalfNadirs": 3,
+      "lastHalfNadirs": 1
+    },
+    "pbMet": {
+      "pbCycleLen": null,
+      "pbCycleLenSD": null,
+      "pbAmplitude": null,
+      "pbLoad": null,
+      "pbFirstThirdRatio": null,
+      "pbEarlyCount": 0,
+      "pbLateCount": 0
+    },
+    "sleepArch": {
+      "wasoMin": 0.1,
+      "solMin": 0,
+      "ultradianCycles": 0,
+      "ultradianValleys": 1
+    },
+    "odi1": {
+      "odi1Rate": 3.4,
+      "odi1Total": 5
+    },
+    "mos": {
+      "mos": 2,
+      "mosLabel": "Borderline"
+    },
+    "ahiEst": {
+      "ahiODI4": 2.2,
+      "ahiKulkas": 5.6,
+      "odi3uRate": 2.7,
+      "ahiLapatA2a": 4.986848273322557,
+      "ahiLapatMeasuredHr": 1.47
+    },
+    "extras": {
+      "spo2Range": 9,
+      "tir9499": 97.3,
+      "meanSpo2Early": 96.37,
+      "meanSpo2Late": 96.37,
+      "hrRange": 16,
+      "meanHrEarly": 58.1,
+      "meanHrLate": 58.1,
+      "motionBursts": 0,
+      "longestCleanRun": 27.6,
+      "nadirDensity": 1.52,
+      "t95BurdenScore": 12.92,
+      "odi41ratio": 0.588
+    },
+    "rolling": {
+      "worst10minSpo2": 94.29,
+      "worst30minT95": 8.6,
+      "spo2StableWindows": 14,
+      "cdi": 0.25,
+      "postDipHrResponse": -0.3,
+      "hrDecelRuns": 0,
+      "spo2HrDecouplingPct": 50,
+      "intraNightNSI": [
+        11,
+        9
+      ]
+    },
+    "patScore": {
+      "csScore": 0,
+      "csLabel": "0/3 indicators",
+      "uarsScore": 0,
+      "uarsLabel": "0/3 indicators"
+    },
+    "dfa": {
+      "alpha1": 2.046,
+      "dfaLabel": "SpO₂ DFA (α1=2.046) — HR-DFA thresholds do not apply to SpO₂ signal"
+    },
+    "fft": {
+      "peakFreqHz": null,
+      "peakCycSec": null,
+      "snr": null,
+      "threshold": null,
+      "bins": 0,
+      "bandBinsN": null,
+      "strided": false,
+      "rhoLag1": null,
+      "rhoBg": null,
+      "coveredN": 5290,
+      "spanN": 7090,
+      "absentRunMaxN": 1800,
+      "detected": false,
+      "reason": "absence-run"
+    },
+    "hrEnt": {
+      "sampEn": 0.6237,
+      "sampEnLabel": "Normal"
+    },
+    "ssi": {
+      "ssi": 0.06,
+      "ssiLabel": "Low",
+      "ssiBasis": 1
+    },
+    "circHR": {
+      "circAmplitude": 1.16,
+      "circNadirHour": 0.8
+    },
+    "spo2Ent": {
+      "spo2SampEn": 0.0198,
+      "spo2EnLabel": "Low(periodic)"
+    },
+    "hypLoad": {
+      "hypoxicLoad": 7.944,
+      "hlLabel": "High",
+      "hlReason": null,
+      "hl_nadirCount": 3,
+      "hl_meanDepth": 8.7,
+      "hl_meanDurSec": 37
+    },
+    "vagal": {
+      "vagalIndex": 0,
+      "vagalLabel": "Low"
+    },
+    "recIdx": {
+      "recoveryIndex": 0.334,
+      "riLabel": "Slow"
+    },
+    "sleepP": {
+      "spi": 0.04,
+      "spiLabel": "Low"
+    },
+    "breathI": {
+      "biCV": 67,
+      "biLabel": "Irregular"
+    },
+    "oxyCrash": {
+      "oxyCrashCount": 5,
+      "oxyCrashRate": 2.5
+    },
+    "hrnDip": {
+      "hrnDip": 12.2,
+      "hrnDipLabel": "Good (intra-night)"
+    },
+    "desatAsym": {
+      "desatAsym": 2.994,
+      "asymLabel": "Abrupt (obstructive)"
+    }
+  },
+  "ecgFusion": null,
+  "ansAge": null
+}

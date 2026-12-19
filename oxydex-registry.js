@@ -1092,6 +1092,108 @@
       evidence: 'experimental',
       cite: 'Total envelope crossings over the oscillation episodes — the same internal oscillation family as oscIndex and oscPeakCrossings, and no better established'
     },
+    /* ── THE SIGNAL-QUALITY TABLE (SIGNAL-QUALITY-TABLE-2026-11-14 §7) ────────────────────────────────
+       The ids are the ones `sq-table.js` names in `SQ_ROWS`. A fact this node cannot hold keeps the
+       grade of the measurement, with a null value and its named reason beside it (§∅). */
+    meanSQI: {
+      label: 'Node SQI',
+      emittedAt: 'signalQuality.channels.spo2.nodeSqi.value',
+      unit: '0–1',
+      goodDirection: 'up',
+      depth: 'advanced',
+      evidence: 'measured',
+      cite: 'Mean quality score of the channel — absent here, because the ring states none, and the cell names that'
+    },
+    coverage: {
+      label: 'Coverage',
+      emittedAt: 'signalQuality.channels.spo2.coverage.value',
+      unit: '%',
+      goodDirection: 'up',
+      depth: 'advanced',
+      evidence: 'measured',
+      cite: 'Stamps with a reading against the instants the recorded envelope holds at its median step — direct count'
+    },
+    sqEpochs: {
+      label: 'Epoch population',
+      emittedAt: 'signalQuality.channels.pulse.epochs.value',
+      unit: 'windows',
+      goodDirection: 'up',
+      depth: 'advanced',
+      evidence: 'measured',
+      cite: 'Five-minute windows that hold a value for this channel — direct count'
+    },
+    sqTiming: {
+      label: 'Axis rate',
+      emittedAt: 'signalQuality.channels.spo2.timing.value',
+      unit: 'ppm',
+      goodDirection: 'down',
+      depth: 'advanced',
+      evidence: 'measured',
+      cite: 'Device rate against a host stamp in the same row — absent here, because a ring row carries one clock'
+    },
+    sqDrift: {
+      label: 'Night drift',
+      emittedAt: 'signalQuality.channels.spo2.drift.value',
+      unit: 'ppm',
+      goodDirection: 'down',
+      depth: 'advanced',
+      evidence: 'measured',
+      cite: 'Ring clock rate against the host clock, from the reads of the ring clock log through DexClock.hostAxis (Clock Contract §7)'
+    },
+    sqReference: {
+      label: 'Reference Δ',
+      emittedAt: 'signalQuality.channels.pulse.reference.value',
+      unit: 'bpm',
+      goodDirection: 'down',
+      depth: 'advanced',
+      evidence: 'measured',
+      cite: 'Mean pulse rate against the mean ECG heart rate of the paired night — direct difference'
+    },
+    sqFlatline: {
+      label: 'Flatline share',
+      emittedAt: 'signalQuality.channels.spo2.flatline.value',
+      unit: '% of samples',
+      goodDirection: 'down',
+      depth: 'advanced',
+      evidence: 'measured',
+      cite: 'Share of the readings inside a run that the fault rule of this node names — direct census'
+    },
+    sqRail: {
+      label: 'Rail census',
+      emittedAt: 'signalQuality.channels.spo2.rail.value',
+      unit: 'samples at the rail',
+      goodDirection: 'down',
+      depth: 'advanced',
+      evidence: 'measured',
+      cite: 'Samples at a declared full-scale bound — absent here, because no column declares one'
+    },
+    sqSnr: {
+      label: 'In-band SNR',
+      emittedAt: 'signalQuality.channels.spo2.snr.value',
+      unit: 'ratio',
+      goodDirection: 'up',
+      depth: 'advanced',
+      evidence: 'measured',
+      cite: 'In-band against out-of-band power — absent here, because a derived value has no signal band'
+    },
+    sqMains: {
+      label: 'Mains ratio',
+      emittedAt: 'signalQuality.channels.spo2.mains.value',
+      unit: 'ratio to in-band power',
+      goodDirection: 'down',
+      depth: 'advanced',
+      evidence: 'measured',
+      cite: 'Mains-band against in-band power — absent here, because a derived value has no mains band'
+    },
+    sqSidecarState: {
+      label: 'Sidecar state',
+      emittedAt: 'signalQuality.sidecars.0.state',
+      unit: '',
+      goodDirection: 'neutral',
+      depth: 'advanced',
+      evidence: 'measured',
+      cite: 'Whether this sidecar was read, and why when it was not — direct read'
+    },
     sampleRate: {
       label: 'Sample rate',
       unit: 'Hz',

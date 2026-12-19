@@ -2352,9 +2352,296 @@
         leakReason: metrics.leakReason,
         /* ∅ Tern batch 172 F1 — the pressure LANE fault, which an empty pooled slice cannot answer:
            a lane of cells with no number reads the same as a mask that never came on. */
-        pressureLaneNoFinite: pressureLaneUnusable
+        pressureLaneNoFinite: pressureLaneUnusable,
+        // SIGNAL-QUALITY-TABLE-2026-11-14 §7 — read by `cpapSignalQuality` alone, so no light export carries it.
+        sq: cpSqCensus(set, durSec)
       }
     };
+  }
+
+  /* ════════════════════════════════════════════════════════════════════════
+   SIGNAL QUALITY — the shared table's seventh adopter
+   (SIGNAL-QUALITY-TABLE-2026-11-14 §7)
+   ════════════════════════════════════════════════════════════════════════ */
+  /* THE SPINE, RESOLVED AT CALL TIME, as `ppgdex-dsp.js` does it: a module-scope alias would oblige
+     every realm that merely LOADS this file to carry `sq-table.js`, and only a rich export and the
+     page ask for the table. A realm without the file throws here, by name. */
+  function _sqSpine() {
+    var S = typeof SQTable !== 'undefined' ? SQTable : undefined;
+    if (!S) throw new Error('sq-table.js is absent from this realm, so no signal-quality fact can be computed here (SIGNAL-QUALITY-TABLE-2026-11-14 §7.4)');
+    return S;
+  }
+  function _sqCell(value, unit, reason, extra) {
+    return _sqSpine().sqCell(value, unit, reason, extra);
+  }
+
+  /* THE FLATLINE LIMITS, one for each lane that has a right one. Basis, measured 2026-12-19 on 79
+     real sessions of one AirSense 11 (37.8 M flow samples, zeros included): the longest run of one
+     unchanged value was 0.8 s in the flow and 2.3 s in the mask pressure. Each limit is about twice
+     the longest run seen. One machine and one user is a thin basis, so the cell prints its limit and
+     the longest run beside the share.
+     The set pressure and the leak carry NO limit, because a constant lane is a legal one there: the
+     same sessions held one set pressure for up to 2,400 s, and 81 % of the leak samples read 0. */
+  var CP_SQ_LANES = [
+    { key: 'flow', set: 'BRP', names: ['Flow'], stream: 'airflow:flow', what: 'mask airflow', flatSec: 2, rail: 'both' },
+    { key: 'maskPressure', set: 'BRP', names: ['Press', 'MaskPress'], stream: 'pressure:mask', what: 'mask pressure, sampled with the airflow', flatSec: 5, rail: 'high' },
+    { key: 'pressure', set: 'PLD', names: ['Press', 'MaskPress'], stream: 'pressure:delivered', what: 'delivered pressure', flatSec: null, rail: 'high' },
+    { key: 'leak', set: 'PLD', names: ['Leak'], stream: 'airflow:leak', what: 'mask leak', flatSec: null, rail: 'high' },
+    { key: 'spo2', set: 'SA2', names: ['SpO2'], stream: 'oximetry:spo2', what: 'blood oxygen of the oximeter on the machine', flatSec: null, rail: null },
+    { key: 'pulse', set: 'SA2', names: ['Pulse'], stream: 'oximetry:pulse', what: 'pulse rate of the oximeter on the machine', flatSec: null, rail: null }
+  ];
+  /* ONE PASS OVER THE SAMPLES AS THE FILE HELD THEM, for each lane of one session. It counts and it
+     changes nothing. The raw lanes live in `buildSessionFromEdf` alone, so the counts travel on the
+     pool and the night adds them up.
+
+     `heldSec` is the time that carried a reading: a finite sample, and for the two oximeter lanes a
+     reading inside the range this node accepts. The machine writes −1 while no oximeter is plugged
+     in, so that lane exists, runs for the whole session and holds no reading at all.
+
+     `declaredSec` is the record count the header declares, so a file the power loss cut short covers
+     less than its envelope. A count of −1 declares nothing, and the records read stand in for it. */
+  function cpSqCensus(set, sessionSec) {
+    var lanes = {};
+    CP_SQ_LANES.forEach(function (L) {
+      var rec = set && set[L.set],
+        ch = null;
+      for (var i = 0; i < L.names.length && !ch; i++) ch = chan(rec, L.names[i]);
+      var data = ch && ch.data;
+      if (!data || !data.length) {
+        lanes[L.key] = null;
+        return;
+      }
+      var fs = ch.fs > 0 && isFinite(ch.fs) ? ch.fs : null;
+      var nRec = rec.numRecords > 0 ? Math.max(rec.numRecords, rec.recordsRead || 0) : rec.recordsRead; // absence-ok: the larger of two counts, and an absent one cannot be it
+      var half = ch._scale != null && isFinite(ch._scale) ? Math.abs(ch._scale) / 2 : null;
+      var top = half != null && ch.physMax != null && isFinite(ch.physMax) ? ch.physMax - half : null;
+      var bottom = half != null && ch.physMin != null && isFinite(ch.physMin) ? ch.physMin + half : null;
+      var valid =
+        L.key === 'spo2'
+          ? _spo2Valid
+          : L.key === 'pulse'
+            ? function (v) {
+                return isFinite(v) && v >= SELFGATE.PULSE_MIN && v <= SELFGATE.PULSE_MAX;
+              }
+            : isFinite;
+      var c = /** @type {any} */ ({ samples: data.length, finite: 0, held: 0, atTop: 0, atBottom: 0, flatSamples: 0, flatRuns: 0, longestSteadySec: null });
+      var need = L.flatSec != null && fs != null ? L.flatSec * fs : null;
+      var run = 0,
+        longest = 0;
+      for (var j = 0; j <= data.length; j++) {
+        var v = j < data.length ? data[j] : NaN;
+        if (run && v === data[j - 1]) run++;
+        else {
+          if (run > longest) longest = run;
+          if (need != null && run >= need) {
+            c.flatRuns++;
+            c.flatSamples += run;
+          }
+          run = isFinite(v) ? 1 : 0;
+        }
+        if (!isFinite(v)) continue;
+        c.finite++;
+        if (valid(v)) c.held++;
+        if (top != null && v >= top) c.atTop++;
+        if (bottom != null && v <= bottom) c.atBottom++;
+      }
+      c.fs = fs;
+      c.longestSteadySec = fs != null && c.finite ? longest / fs : null;
+      c.heldSec = fs != null ? c.held / fs : null;
+      c.declaredSec = rec.recDurSec > 0 && isFinite(rec.recDurSec) && nRec > 0 ? nRec * rec.recDurSec : null;
+      c.top = top != null ? ch.physMax : null;
+      c.bottom = bottom != null ? ch.physMin : null;
+      c.dim = ch.dim || null;
+      // `EDF+D` lets time pass between two records, and the record count cannot see how much
+      c.discontinuous = rec.continuity === 'D';
+      lanes[L.key] = c;
+    });
+    return { sessionSec: sessionSec != null && isFinite(sessionSec) ? sessionSec : null, lanes: lanes };
+  }
+
+  /* A NIGHT THAT CAME BACK FROM AN EXPORT HOLDS NO SAMPLE CENSUS, so no cell exists for it. The caller
+     gets `null` and prints this sentence, never a table of invented absences. */
+  var CPAP_SQ_NO_CENSUS = 'no-census: this night carries no sample census, because it came from an export and not from the files of the machine';
+
+  /* §3b — THE ONE COMPANION THIS NODE READS. The box also keeps two therapy logs, and the box alone
+     reads them: what they settle reaches this node inside the clock companion. */
+  var CP_SQ_SIDECARS = [{ key: 'CPAPCLOCK', file: 'Tepna_CPAPCLOCK.json', label: 'Clock offset of the machine', lane: 'clock' }];
+  var _CP_SQ_LANES_READ = {
+    clock: function (r) {
+      var al = r.clockAlignment;
+      if (al && al.source) return { state: 'read', reason: null };
+      return {
+        state: 'absent',
+        reason:
+          al && al.reason === 'no-companion-covers-session'
+            ? 'a clock companion reached this node and its window covers no session of this night, so the times stay on the clock of the machine'
+            : 'no clock companion reached this node with this night, so the times stay on the clock of the machine'
+      };
+    }
+  };
+
+  /* ── THE TEN FACTS OF EACH CHANNEL (§3) ───────────────────────────────────────────────────────────
+     Each cell that holds no number names its reason and its state (board #9467): `failed` draws with
+     the reason, and `not-applicable` is a fact that cannot exist here. */
+  function cpapSignalQuality(night) {
+    var ses = ((night && night.sessions) || [])
+      .map(function (s) {
+        return s && s._pool && s._pool.sq;
+      })
+      .filter(Boolean);
+    if (!ses.length) return null;
+    var NA = { state: 'not-applicable' };
+    var U = {
+      nodeSqi: 'quality score of the whole channel, 0 to 1',
+      coverage: '% of the recorded sessions with a reading',
+      epochs: 'sessions',
+      timing: 'ppm of the device rate against the host axis',
+      drift: 'ppm of the night rate against a named reference',
+      reference: 'difference against a second instrument',
+      flatline: '% of samples in a run of one unchanged value',
+      rail: '% of samples at the bound the file declares',
+      snr: 'ratio of in-band to out-of-band power',
+      mains: 'ratio of mains-band to in-band power'
+    };
+    var FACTS = Object.keys(U);
+    function sum(list, k) {
+      return list.reduce(function (a, c) {
+        return a + c[k];
+      }, 0);
+    }
+    function coverage(L, cs) {
+      var held = 0,
+        of = 0,
+        why = null;
+      ses.forEach(function (q) {
+        var c = q.lanes[L.key];
+        if (c && c.discontinuous) why = why || 'record-seam: a file of this night allows time between two records, so its envelope is not one continuous stretch';
+        else if (c ? c.heldSec == null || c.declaredSec == null : q.sessionSec == null)
+          why = why || 'rate-unstated: a file of this night states no sample rate or no record length, so its samples span no known time';
+        if (why) return;
+        // a session without the lane adds its time to the envelope and no reading to the count
+        held += c ? c.heldSec : 0; // absence-ok: an absent lane held no reading, and its envelope still counts
+        of += c ? c.declaredSec : q.sessionSec;
+      });
+      return _sqCell(why || !(of > 0) ? NaN : Math.min(100, (100 * held) / of), U.coverage, why || 'empty-envelope: the sessions of this night declare no recorded time', {
+        heldSec: why ? null : +held.toFixed(1),
+        ofSec: why ? null : +of.toFixed(1),
+        sessionsWithLane: cs.length,
+        sessions: ses.length
+      });
+    }
+    function flatline(L, cs) {
+      if (L.flatSec == null)
+        return _sqCell(
+          NaN,
+          U.flatline,
+          L.set === 'SA2'
+            ? 'no-limit: an oximeter reading steps by one whole unit, and no corpus here gives the longest steady run of a worn one'
+            : 'no-limit: a constant value is a legal one on this channel, so a long run says nothing about the sensor',
+          NA
+        );
+      var unrated = cs.some(function (c) {
+        return c.fs == null;
+      });
+      var n = sum(cs, 'finite');
+      var longest = cs.reduce(function (a, c) {
+        return c.longestSteadySec != null && c.longestSteadySec > a ? c.longestSteadySec : a;
+      }, 0);
+      return _sqCell(
+        unrated || !n ? NaN : (100 * sum(cs, 'flatSamples')) / n,
+        U.flatline,
+        unrated ? 'rate-unstated: a file of this night states no sample rate, so a run has no length' : 'no-finite-sample: this channel holds no number',
+        {
+          runs: sum(cs, 'flatRuns'),
+          samples: sum(cs, 'flatSamples'),
+          of: n,
+          runLimitSec: L.flatSec,
+          longestSteadySec: unrated || !n ? null : +longest.toFixed(2)
+        }
+      );
+    }
+    function rail(L, cs) {
+      if (!L.rail) return _sqCell(NaN, U.rail, 'no-bound: the upper bound of this channel is a legal reading, so a sample on it is no clip', NA);
+      var unbound = cs.some(function (c) {
+        return c.top == null || (L.rail === 'both' && c.bottom == null);
+      });
+      var n = sum(cs, 'finite'),
+        hi = sum(cs, 'atTop'),
+        lo = L.rail === 'both' ? sum(cs, 'atBottom') : null;
+      return _sqCell(
+        unbound || !n ? NaN : (100 * (hi + (lo || 0))) / n, // absence-ok: a one-sided channel has no lower count to add
+        U.rail,
+        unbound ? 'bound-unstated: a file of this night declares no physical range for this channel' : 'no-finite-sample: this channel holds no number',
+        // a lower bound of 0 is a legal reading on a pressure and a leak, so only the flow counts one
+        { atTop: hi, atBottom: lo, top: cs[0].top, bottom: L.rail === 'both' ? cs[0].bottom : null, dim: cs[0].dim, of: n }
+      );
+    }
+    function leakScore() {
+      var sc = (night.sessions || [])
+        .map(function (s) {
+          return s && s.sqi;
+        })
+        .filter(function (v) {
+          return v != null && isFinite(v);
+        });
+      // the same mean over ASSESSED sessions that `quality.sqi` of the export publishes
+      return _sqCell(
+        sc.length
+          ? sc.reduce(function (a, b) {
+              return a + b;
+            }, 0) / sc.length
+          : NaN,
+        'seal score of the mask, 0 to 1',
+        'no-score: no session of this night measured its leak while the mask was on',
+        { assessedSessions: sc.length, sessions: ses.length }
+      );
+    }
+    function column(L) {
+      var cs = ses
+        .map(function (q) {
+          return q.lanes[L.key];
+        })
+        .filter(Boolean);
+      var absent = 'no-input: no file of this night carries the channel of the ' + L.what;
+      var out = {
+        stream: L.stream,
+        scopeNote: cs.length ? 'This column describes the ' + L.what + ', over every session of the night. The time between two sessions counts nowhere.' : null,
+        inputNote: cs.length ? null : absent
+      };
+      FACTS.forEach(function (k) {
+        out[k] = _sqCell(NaN, U[k], absent, NA);
+      });
+      if (cs.length) {
+        out.nodeSqi = L.key === 'leak' ? leakScore() : _sqCell(NaN, U.nodeSqi, 'no-score: the one score of this node judges the seal of the mask, and it stands on the leak channel', NA);
+        out.coverage = coverage(L, cs);
+        out.epochs = _sqCell(cs.length, U.epochs, null, { of: ses.length });
+        out.timing = _sqCell(NaN, U.timing, 'one-clock: each file of the machine carries one start time and a fixed rate, and the clock companion states an offset and no rate', NA);
+        out.drift = _sqCell(NaN, U.drift, 'no-walk: one clock reaches this node, so no rate can walk against another', NA);
+        out.reference = _sqCell(NaN, U.reference, 'no-reference: no second instrument measures this channel inside the files of this night', NA);
+        out.flatline = flatline(L, cs);
+        out.rail = rail(L, cs);
+        out.snr = _sqCell(NaN, U.snr, 'not-measured: this node computes no in-band ratio for a therapy channel', NA);
+        out.mains = _sqCell(NaN, U.mains, 'not-measured: the fastest channel holds 25 samples per second, so no mains line fits under half that rate', NA);
+      }
+      out.sidecarEffect = {
+        changed: [],
+        unchanged: FACTS.slice(),
+        how: 'the clock companion moves the place of the night on the time axis, and no cell of this table reads a place',
+        population: 'the one companion this node reads, `' + CPAP_CLOCK_FILENAME + '`',
+        measuredOn: null
+      };
+      return out;
+    }
+    // No fixed grid: every cell is one number over the sessions of the night, and the epoch row counts them.
+    var out = { epochSec: null, channels: {} };
+    CP_SQ_LANES.forEach(function (L) {
+      out.channels[L.key] = column(L);
+    });
+    var row = { clockAlignment: night.clockAlignment || null, captureOrigin: null };
+    out.sidecars = CP_SQ_SIDECARS.map(function (s) {
+      return _sqSpine().sqLedgerRow(s, row, _CP_SQ_LANES_READ);
+    });
+    return out;
   }
 
   /* Night-level pooled metrics over all sessions' mask-on samples + total therapy
@@ -3577,7 +3864,7 @@
     // Unifier/OverDex export is byte-identical to the app's (brief §1B parity).
     var build = root && root.CpapFusion && root.CpapFusion.cpapBuildExport;
     if (typeof build !== 'function') throw new Error('CPAPDex.compute: CpapFusion.cpapBuildExport unavailable — co-load cpapdex-fusion.js in this realm (it carries the shared node-export builder)');
-    return build(night);
+    return build(night, opts);
   }
 
   /* ── STR.edf DAILY SUMMARY (CPAPDEX-STR-SUMMARY-INGEST-2026-08-21) ───────────────────────────────
@@ -4056,6 +4343,9 @@
     CPAP_CLOCK_SCHEMA: CPAP_CLOCK_SCHEMA,
     csrPbCrossCheck: csrPbCrossCheck,
     nightMetrics: nightMetrics,
+    signalQuality: cpapSignalQuality,
+    sqCensus: cpSqCensus,
+    SQ_NO_CENSUS: CPAP_SQ_NO_CENSUS,
     compute: compute,
     _nightFromInput: _nightFromInput,
     SELFGATE: SELFGATE,

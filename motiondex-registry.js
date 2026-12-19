@@ -26,6 +26,108 @@
   'use strict';
 
   var MOTION_REGISTRY = {
+    /* THE SHARED SIGNAL-QUALITY TABLE (SIGNAL-QUALITY-TABLE-2026-11-14 §7). The ids are the ones
+       `sq-table.js` names in `SQ_ROWS`. A fact this node cannot hold keeps the grade of the
+       measurement, with a null value and its named reason beside it (§∅). */
+    meanSQI: {
+      label: 'Node SQI',
+      emittedAt: 'signalQuality.channels.acc.nodeSqi.value',
+      unit: '0–1',
+      goodDirection: 'up',
+      depth: 'advanced',
+      evidence: 'measured',
+      cite: 'Quality score this node gives an accelerometer stream as a whole: coverage, gravity, spikes and continuity'
+    },
+    coverage: {
+      label: 'Coverage',
+      emittedAt: 'signalQuality.channels.acc.coverage.value',
+      unit: '%',
+      goodDirection: 'up',
+      depth: 'advanced',
+      evidence: 'measured',
+      cite: 'Stamps with a sample against the instants the recorded envelope holds at its median step — direct count'
+    },
+    sqEpochs: {
+      label: 'Epoch population',
+      emittedAt: 'signalQuality.channels.acc.epochs.value',
+      unit: 'windows',
+      goodDirection: 'up',
+      depth: 'advanced',
+      evidence: 'measured',
+      cite: 'Windows of the movement or posture walk that hold enough samples — direct count'
+    },
+    sqTiming: {
+      label: 'Axis rate',
+      emittedAt: 'signalQuality.channels.acc.timing.value',
+      unit: 'ppm',
+      goodDirection: 'down',
+      depth: 'advanced',
+      evidence: 'measured',
+      cite: 'Device rate against the host stamp of the same row, through DexClock.hostAxis (Clock Contract §7)'
+    },
+    sqDrift: {
+      label: 'Night drift',
+      emittedAt: 'signalQuality.channels.acc.drift.value',
+      unit: 'ppm',
+      goodDirection: 'down',
+      depth: 'advanced',
+      evidence: 'measured',
+      cite: 'Rate walk over the night against a named reference — absent here, because this node builds no walk'
+    },
+    sqReference: {
+      label: 'Reference Δ',
+      emittedAt: 'signalQuality.channels.acc.reference.value',
+      unit: '',
+      goodDirection: 'down',
+      depth: 'advanced',
+      evidence: 'measured',
+      cite: 'Difference against a second instrument — absent here, because no second sensor sits at the same place'
+    },
+    sqFlatline: {
+      label: 'Flatline',
+      emittedAt: 'signalQuality.channels.acc.flatline.value',
+      unit: '%',
+      goodDirection: 'down',
+      depth: 'advanced',
+      evidence: 'measured',
+      cite: 'Samples inside a run of one unchanged x, y and z that lasts a second or more — direct count'
+    },
+    sqRail: {
+      label: 'Rail',
+      emittedAt: 'signalQuality.channels.acc.rail.value',
+      unit: 'samples',
+      goodDirection: 'down',
+      depth: 'advanced',
+      evidence: 'measured',
+      cite: 'Samples at the full-scale limit of the converter — absent here, because no declared range reaches this node'
+    },
+    sqSnr: {
+      label: 'In-band SNR',
+      emittedAt: 'signalQuality.channels.acc.snr.value',
+      unit: 'ratio',
+      goodDirection: 'up',
+      depth: 'advanced',
+      evidence: 'measured',
+      cite: 'In-band against out-of-band power — absent here, because this node computes no such ratio'
+    },
+    sqMains: {
+      label: 'Mains ratio',
+      emittedAt: 'signalQuality.channels.acc.mains.value',
+      unit: 'ratio to in-band power',
+      goodDirection: 'down',
+      depth: 'advanced',
+      evidence: 'measured',
+      cite: 'Mains-band against in-band power — absent here, because this node computes no such ratio'
+    },
+    sqSidecarState: {
+      label: 'Sidecar state',
+      emittedAt: 'signalQuality.sidecars.0.state',
+      unit: '',
+      goodDirection: 'neutral',
+      depth: 'advanced',
+      evidence: 'measured',
+      cite: 'Whether this sidecar was read, and why when it was not — direct read'
+    },
     /* ── MEASURED — frame-invariant direct statistics / coverage / quality ─── */
     /* ⚠️ NOT DORMANT — I MARKED IT DORMANT AND THE HONESTY GATE REFUTED ME (2026-10-10).
        `motiondex-render.js:175` renders `row('Activity counts', num(act.totalCounts, 1), 'Σ dynamic g')`
