@@ -180,39 +180,38 @@ go through one statistic. A beat that an engine replaced takes no part.
 the ring share an error, and three sources with one shared error have no unique solution. The shared part cannot be
 negative, so the pairs still give limits: an upper one for each source, and a lower one for the two pulse sources.
 
-| 22 of 24 nights, 1458 windows | error of RMSSD | ratio to the ECG | error of SDNN | ratio to the ECG |
+| 22 of 24 nights, 1519 windows | error of RMSSD | ratio to the ECG | error of SDNN | ratio to the ECG |
 |---|---|---|---|---|
-| H10 ECG | up to 19 % [16, 21] | 1 | up to 13 % [11, 14] | 1 |
-| Verity pulse | 4 to 20 % [17, 22] | 0.93 [0.89, 0.96] | 8 to 15 % [13, 17] | 1.00 [0.98, 1.02] |
-| ring pulse | 17 to 26 % [23, 28] | 1.17 [1.11, 1.22] | 14 to 19 % [16, 21] | 1.03 [1.00, 1.05] |
+| H10 ECG | up to 12 % [10, 13] | 1 | up to 12 % [10, 14] | 1 |
+| Verity pulse | 3 to 12 % [10, 14] | 1.01 [0.99, 1.03] | 7 to 14 % [12, 16] | 1.02 [1.00, 1.03] |
+| ring pulse | 18 to 22 % [19, 24] | 1.27 [1.22, 1.33] | 15 to 19 % [17, 22] | 1.04 [1.02, 1.05] |
 
 The brackets hold the 95 % interval of the upper limit or of the ratio, over whole nights drawn again. Still and
-moved windows give the same picture: each limit stays within 3 points, and the intervals overlap.
+moved windows give the same picture: each limit stays within 4 points, and the intervals overlap.
 
-**A few windows carry the spread.** The table gives each pair, each night less its own median.
+**The first run found a fault in the detector.** The ECG detector put single R peaks off by about 100 ms, so one
+interval read long and the next read short. PR 8261 takes such a pair out of the normal-to-normal series. PR 8266
+repairs the search that put the peak there. The table gives each pair before and after the two changes, each night
+less its own median.
 
-| pair | RMSSD spread | robust spread | more than 0.3 low | more than 0.3 high |
+| pair, RMSSD | spread, before → after | robust spread | more than 0.3 low | more than 0.3 high |
 |---|---|---|---|---|
-| Verity less ECG | 21 % | 9 % | 13 % | 1 % |
-| ring less ECG | 26 % | 18 % | 12 % | 9 % |
-| ring less Verity | 18 % | 12 % | 2 % | 7 % |
+| Verity less ECG | 21 → 13 % | 9 → 4 % | 13 → 5 % | 1 → 1 % |
+| ring less ECG | 26 → 22 % | 18 → 15 % | 12 → 5 % | 9 → 8 % |
+| ring less Verity | 18 → 19 % | 12 → 12 % | 2 → 2 % | 7 → 7 % |
 
-In 185 windows the ECG RMSSD reads more than 0.3 above the Verity, and in 133 of them it also does so above the ring.
-A look at the beats of six nights points
-to one cause. The ECG detector puts a single R peak off by about 100 ms, so one interval reads long and the next reads short.
-The pulse beats on both sides stay regular. This happens on 0.7 % of the paired beats, and ECGDex flags 29 %
-of those as replaced. RMSSD squares each step, so two or three such beats change a window.
+The two pairs with the ECG moved, and the pair without it did not. So the error sat in the ECG beats. Before, the
+upper limit of the ECG was 19 %, and the Verity read 7 % low.
+
+In 70 of 1519 windows the ECG RMSSD still reads more than 0.3 above the Verity, and in 48 of them also above the
+ring. Before, the counts were 185 and 133 of 1458.
 
 **What it says**
-- SDNN agrees between all three sources within 3 % on average. RMSSD does not: the ring reads 17 % high and the
-  Verity 7 % low.
-- The ECG is not the best source in every window. Its upper limit holds these displaced peaks.
-- The ring carries the largest error of the three for both statistics.
+- The ECG and the Verity agree on RMSSD within 1 % on average, and on SDNN within 2 %.
+- The ring reads RMSSD 27 % high and SDNN 4 % high. It carries the largest error of the three for both.
+- The ECG is not the best source in every window, because some displaced peaks stay.
 
 **Limits**
 - One person gives all nights, and a night counts only with 24 common windows.
-- The look at the beats used a script outside the repository. It matched beats by time, and it counted a beat when its
-  delay left the delay of both neighbours by more than 40 ms.
-- The cause of a displaced peak stays open. The signal near those peaks holds swings as large as an R peak, at the
-  wrong place and at the expected one.
+- The two changes of the detector came from a look at some of these nights. The test of PR 8266 used other nights.
 - PAT and events, the other parts of phase 3, stay open.
