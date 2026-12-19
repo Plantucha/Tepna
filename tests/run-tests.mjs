@@ -1727,6 +1727,10 @@ function readEquiv() {
     rec.fixtureFile = 'cpapdex_synthetic_edf_golden.node-export.json';
     if (rec.input !== undefined || rec.fixture !== undefined) out.cpapdex_edf = rec;
 
+    // The RICH night over the same five files: the pair isolates what `opts.rich` adds (signalQuality).
+    const richP = join(ROOT, 'uploads', 'cpapdex_synthetic_edf_rich_golden.node-export.json');
+    if (complete && existsSync(richP)) out.cpapdex_edf_rich = { input: inp, fixture: JSON.parse(readFileSync(richP, 'utf8')), fixtureFile: 'cpapdex_synthetic_edf_rich_golden.node-export.json' };
+
     /* FOLLOWUPS §1.9 — the MASK-OFF twin: a 20-min set whose mask is on for only the first 10 min.
        Input only, no golden: the assertion is an INVARIANT (a breaths/min is divided by the MEASURED
        window, not the recording length), and the real corpus cannot express it — mask-on was 1.000 on

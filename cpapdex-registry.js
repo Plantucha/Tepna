@@ -44,6 +44,108 @@
   'use strict';
 
   var CPAP_REGISTRY = {
+    /* THE SHARED SIGNAL-QUALITY TABLE (SIGNAL-QUALITY-TABLE-2026-11-14 §7). The ids are the ones
+       `sq-table.js` names in `SQ_ROWS`. A fact this node cannot hold keeps the grade of the
+       measurement, with a null value and its named reason beside it (§∅). */
+    meanSQI: {
+      label: 'Node SQI',
+      emittedAt: 'signalQuality.channels.leak.nodeSqi.value',
+      unit: '0–1',
+      goodDirection: 'up',
+      depth: 'advanced',
+      evidence: 'measured',
+      cite: 'Seal score of the mask over the assessed sessions — 1 minus the share of mask-on leak samples over 24 L/min'
+    },
+    coverage: {
+      label: 'Coverage',
+      emittedAt: 'signalQuality.channels.flow.coverage.value',
+      unit: '%',
+      goodDirection: 'up',
+      depth: 'advanced',
+      evidence: 'measured',
+      cite: 'Time with a reading against the time the session files declare — direct count'
+    },
+    sqEpochs: {
+      label: 'Epoch population',
+      emittedAt: 'signalQuality.channels.flow.epochs.value',
+      unit: 'sessions',
+      goodDirection: 'up',
+      depth: 'advanced',
+      evidence: 'measured',
+      cite: 'Sessions of the night whose files carry the channel — direct count'
+    },
+    sqTiming: {
+      label: 'Axis rate',
+      emittedAt: 'signalQuality.channels.flow.timing.value',
+      unit: 'ppm',
+      goodDirection: 'down',
+      depth: 'advanced',
+      evidence: 'measured',
+      cite: 'Device rate against a host stamp — absent here, because the files of the machine carry one clock'
+    },
+    sqDrift: {
+      label: 'Night drift',
+      emittedAt: 'signalQuality.channels.flow.drift.value',
+      unit: 'ppm',
+      goodDirection: 'down',
+      depth: 'advanced',
+      evidence: 'measured',
+      cite: 'Rate walk over the night against a named reference — absent here, because one clock reaches this node'
+    },
+    sqReference: {
+      label: 'Reference Δ',
+      emittedAt: 'signalQuality.channels.flow.reference.value',
+      unit: 'unit of the channel',
+      goodDirection: 'down',
+      depth: 'advanced',
+      evidence: 'measured',
+      cite: 'Difference against a second instrument — absent here, because no second instrument measures these channels'
+    },
+    sqFlatline: {
+      label: 'Flatline',
+      emittedAt: 'signalQuality.channels.flow.flatline.value',
+      unit: '%',
+      goodDirection: 'down',
+      depth: 'advanced',
+      evidence: 'measured',
+      cite: 'Samples inside a run of one unchanged value longer than the limit of the channel — direct count'
+    },
+    sqRail: {
+      label: 'Rail',
+      emittedAt: 'signalQuality.channels.flow.rail.value',
+      unit: '%',
+      goodDirection: 'down',
+      depth: 'advanced',
+      evidence: 'measured',
+      cite: 'Samples at the physical bound the file declares — direct count'
+    },
+    sqSnr: {
+      label: 'In-band SNR',
+      emittedAt: 'signalQuality.channels.flow.snr.value',
+      unit: 'ratio',
+      goodDirection: 'up',
+      depth: 'advanced',
+      evidence: 'measured',
+      cite: 'In-band against out-of-band power — absent here, because this node computes no such ratio'
+    },
+    sqMains: {
+      label: 'Mains ratio',
+      emittedAt: 'signalQuality.channels.flow.mains.value',
+      unit: 'ratio to in-band power',
+      goodDirection: 'down',
+      depth: 'advanced',
+      evidence: 'measured',
+      cite: 'Mains-band against in-band power — absent here, because 25 samples per second cannot hold a mains line'
+    },
+    sqSidecarState: {
+      label: 'Sidecar state',
+      emittedAt: 'signalQuality.sidecars.0.state',
+      unit: '',
+      goodDirection: 'neutral',
+      depth: 'advanced',
+      evidence: 'measured',
+      cite: 'Whether the clock companion of the night reached this node — direct read'
+    },
     /* ── DEVICE SUMMARY (STR.edf — device-declared / device-scored, not waveform-derived) ── */
     deviceMode: {
       label: 'Device Mode',
