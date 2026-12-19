@@ -39,6 +39,9 @@
  *       over 20 units or more, against a control that moves RR in a circle;
  *   C · between units the median delay follows the median RR: rank correlation, p < 0.01 by permutation.
  *
+ * THE HOURS (board entry 17389) apply the rule of `PAT-NO-VALID-ANCHOR` §10: a night passes when most
+ * of its hours hold an IQR of 60 ms or less. A foot 37 beats later is the control, and it must fail.
+ *
  * WHAT IT DOES NOT SAY. The floor holds the shortest delay of each device, which is not zero. The
  * difference of the two floors is a constant inside every delay here. So a CHANGE between nights is a
  * reading, and the absolute level carries an offset that nobody has measured.
@@ -86,6 +89,12 @@ const HALF_MAX_MS = 10;
 const P_MAX = 0.01;
 const MIN_HEART_UNITS = 20;
 const MIN_BINS = 12;
+/* The hour rule of `PAT-NO-VALID-ANCHOR` §10, and its own population bar (board entry 17389). */
+const HOUR_MS = 3600e3;
+const HOUR_MIN_BEATS = 600;
+const HOUR_MAX_IQR_MS = 60;
+const MIN_HOUR_NIGHTS = 20;
+const CONTROL_BEATS = 37;
 /* A beat pair far from the delay of its unit is a missed or an extra beat, not a delay. */
 const PAIR_BAND_MS = 150;
 const RR_LO_MS = 400;
@@ -138,6 +147,32 @@ export function beatDelay(r, f) {
   const margin = scan[1].madMs / scan[0].madMs;
   if (!(margin >= MARGIN_MIN)) return { ok: false, reason: 'no beat shift stands clear of the next one' };
   return { ok: true, reason: null, ...scan[0], margin };
+}
+
+/* The clock hours of one unit: [hour, beats, IQR of the delay, the same IQR against a foot 37 beats
+   later]. No beat is dropped for its value, so a missed foot widens the spread as it must. */
+export function hourSpreads(r, f, unit) {
+  const hours = new Map();
+  for (let i = 0, j = 0; i < r.length; i++) {
+    while (j < f.length && f[j] < r[i]) j++;
+    const at = j + unit.shift;
+    if (at < 0 || at >= f.length) continue;
+    const h = Math.floor(r[i] / HOUR_MS);
+    if (!hours.has(h)) hours.set(h, { d: [], c: [] });
+    hours.get(h).d.push(f[at] - r[i]);
+    if (at + CONTROL_BEATS < f.length) hours.get(h).c.push(f[at + CONTROL_BEATS] - r[i]);
+  }
+  return [...hours].filter(([, b]) => b.d.length >= HOUR_MIN_BEATS).map(([h, b]) => [h, b.d.length, iqr(b.d), b.c.length >= HOUR_MIN_BEATS ? iqr(b.c) : null]);
+}
+
+function iqr(a) {
+  const v = a.slice().sort((x, y) => x - y),
+    q = (p) => {
+      const k = p * (v.length - 1),
+        lo = Math.floor(k);
+      return v[lo] + (v[Math.min(lo + 1, v.length - 1)] - v[lo]) * (k - lo);
+    };
+  return q(0.75) - q(0.25);
 }
 
 /* The 5-min bins of one unit: [bin, median delay, median RR, beats]. */
@@ -229,6 +264,67 @@ export function bootstrapMadGain(units, n = BOOT_N) {
   for (let b = 0; b < n; b++) out.push(gain(units.map(() => units[Math.floor(rnd() * units.length)])));
   out.sort((x, y) => x - y);
   return { gainMs: gain(units), loMs: out[Math.floor(0.025 * n)], hiMs: out[Math.ceil(0.975 * n) - 1], resamples: n };
+}
+
+/* ── THE HOURS ───────────────────────────────────────────────────────────────────────────────────
+   A night passes when more than half of its hours hold a spread of 60 ms or less. The corpus passes
+   when the lower 95 % Wilson bound of the share of passing nights is above one half. */
+function wilsonLower(k, n) {
+  const z = 1.959964,
+    p = k / n,
+    c = 1 + (z * z) / n;
+  return (p + (z * z) / (2 * n) - z * Math.sqrt((p * (1 - p)) / n + (z * z) / (4 * n * n))) / c;
+}
+export function judgeHours(units, { evidence = [TOOL], at = undefined } = {}) {
+  const nights = new Map();
+  for (const u of units) {
+    if (!nights.has(u.night)) nights.set(u.night, []);
+    if (u.floor && u.floor.ok && Array.isArray(u.hours)) nights.get(u.night).push(...u.hours);
+  }
+  const used = [...nights.values()].filter((h) => h.length);
+  const count = (col) => {
+    const held = used.map((h) => h.map((x) => x[col]).filter((x) => x !== null)).filter((h) => h.length);
+    const all = held.flat();
+    return {
+      nights: held.length,
+      passing: held.filter((h) => h.filter((x) => x <= HOUR_MAX_IQR_MS).length > h.length / 2).length,
+      hours: all.length,
+      passingHours: all.filter((x) => x <= HOUR_MAX_IQR_MS).length,
+      medianIqrMs: all.length ? median(all) : null
+    };
+  };
+  let status, reason, result;
+  if (!used.length) {
+    status = 'NOT_RUN';
+    reason = `no unit holds an hour of ${HOUR_MIN_BEATS} beats`;
+    result = null;
+  } else {
+    const floor = count(2),
+      control = count(3),
+      lower = wilsonLower(floor.passing, floor.nights);
+    result = { shareLower95: lower, ...floor, control };
+    const controlFails = control.nights > 0 && wilsonLower(control.passing, control.nights) <= 0.5;
+    status = used.length < MIN_HOUR_NIGHTS ? 'UNDERPOWERED' : !controlFails ? 'UNKNOWN' : lower > 0.5 ? 'PASS' : 'FAIL';
+    reason =
+      status === 'PASS'
+        ? null
+        : status === 'UNDERPOWERED'
+          ? `${used.length} night(s) against a floor of ${MIN_HOUR_NIGHTS}`
+          : status === 'UNKNOWN'
+            ? `the control pairing passes the rule too (${control.passing} of ${control.nights} nights), so the rule separates nothing here`
+            : `${floor.passing} of ${floor.nights} nights pass, so the lower 95 % bound of the share is ${lower.toFixed(2)}`;
+  }
+  return makeVerdict({
+    gate: 'pat-floor-delay-hours',
+    status,
+    population: { checked: used.length, eligible: nights.size, excluded: nights.size - used.length },
+    criterion: { name: 'share_of_nights_passing_lower95', threshold: 0.5, unit: 'share', direction: 'gte' },
+    result,
+    evidence,
+    reason,
+    tool: TOOL,
+    at
+  });
 }
 
 /* ── THE HEART ───────────────────────────────────────────────────────────────────────────────────
@@ -458,6 +554,7 @@ export function nightUnits(base, night) {
             counterMs: p.at(lo / 1000) - e.at(lo / 1000),
             floor,
             first: beatDelay(first(e, es, r), first(p, ps, f)),
+            hours: floor.ok ? hourSpreads(rf, ff, floor) : [],
             bins: floor.ok ? delayBins(rf, ff, floor, lo) : []
           });
         }
@@ -567,6 +664,20 @@ export function selftest() {
     { shift: 0, delayMs: 300 }
   );
   ok(bin.length === 3 && near(bin[0][1], 300, 1e-6) && bin.reduce((a, b) => a + b[3], 0) === 898, 'the bins hold the delay, and one false foot leaves them');
+  const rnd = seeded(7);
+  let clock = 0;
+  const heart = Array.from({ length: 9000 }, () => (clock += 900 + 200 * rnd()));
+  const spread = hourSpreads(
+    heart,
+    heart.map((x) => x + 300 + 20 * rnd()),
+    { shift: 0, delayMs: 310 }
+  );
+  ok(spread.length === 3 && spread.every((h) => h[2] < 15 && h[3] > 60), 'an hour reads the spread of the delay, and a foot 37 beats later spreads past the limit');
+  const nightsOf = (n, iqrMs, controlMs) => Array.from({ length: n }, (_, k) => ({ night: `n${k}`, floor: { ok: true }, hours: [0, 1, 2].map((h) => [h, 900, iqrMs, controlMs]) }));
+  ok(judgeHours(nightsOf(24, 15, 400)).status === 'PASS', 'nights of tight hours pass the hour rule');
+  ok(judgeHours(nightsOf(24, 90, 400)).status === 'FAIL', 'nights of wide hours fail it');
+  ok(judgeHours(nightsOf(24, 15, 20)).status === 'UNKNOWN', 'a control that passes too leaves no verdict');
+  ok(judgeHours(nightsOf(5, 15, 400)).status === 'UNDERPOWERED' && judgeHours([]).status === 'NOT_RUN', 'five nights decide nothing, and no night is not a pass');
   const col = deviceColumn('Phone timestamp;sensor timestamp [ns];x\na;1000000;1\na;;1\na;3000000;1\n');
   ok(col.length === 3 && col[0] === 1 && Number.isNaN(col[1]) && col[2] === 3, 'a blank device cell is absent and keeps its row');
   ok(deviceTimes([0.5, 2], col).length === 1, 'a beat beside a blank stamp leaves the train');
@@ -610,7 +721,8 @@ if (IS_CLI) {
     }
     const verdict = judgeUnits(units, { refused: refused.length, evidence: [TOOL, SAVED || DIR] });
     const heart = judgeHeart(units, { evidence: [TOOL, SAVED || DIR] });
-    if (JSON_OUT) console.log(JSON.stringify({ units, refused, population, verdict, heart }));
+    const hours = judgeHours(units, { evidence: [TOOL, SAVED || DIR] });
+    if (JSON_OUT) console.log(JSON.stringify({ units, refused, population, verdict, heart, hours }));
     else {
       const r = verdict.result;
       console.log(`${units.length} unit(s); ${refused.length} night(s) gave none`);
@@ -627,6 +739,7 @@ if (IS_CLI) {
       if (population) console.log(ruleLine(population));
       printVerdict(verdict);
       for (const v of Object.values(heart)) printVerdict(v);
+      printVerdict(hours);
     }
     process.exitCode = verdict.status === 'PASS' ? 0 : verdict.status === 'FAIL' ? 1 : 2;
   }

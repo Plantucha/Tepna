@@ -5,7 +5,7 @@
   Licensed under the Apache License, Version 2.0. See LICENSE and NOTICE at the
   project root, or http://www.apache.org/licenses/LICENSE-2.0
 -->
-**Status:** IN-PROGRESS (the floor map is BUILT and it holds. §5d measures the delay from R peak to pulse foot over the archive, and it holds between nights. One item stays open: `radio-clock.js` publishes the floor band of §5d, and the first nights after 2026-12-20 judge it. §5a to §5c hold the earlier measurements.) · **Created:** 2026-11-03
+**Status:** IN-PROGRESS (the floor map is BUILT and it holds. §5d measures the delay from R peak to pulse foot over the archive, and it holds between nights. §5f adds the hour rule, and it holds there too. One item stays open: `radio-clock.js` publishes the floor band of §5d, and the first nights after 2026-12-20 judge it. §5a to §5c hold the earlier measurements.) · **Created:** 2026-11-03
 
 # The radio delay has a floor, and the band reads its tail
 
@@ -416,6 +416,25 @@ the two offsets live in two frames.
   time and a change in the artery look the same here.
 - The foot detector reads the shape of the pulse. A shape that changes with heart rate can move the foot.
 - Both series come from the same sleeper and the same two devices. The result says nothing about blood pressure.
+
+### 5f · Hour by hour, the delay meets the rule that the beat-free anchor failed (2026-12-19, Heron)
+
+Board entry 17389 held this rule before the run. It is the rule of `PAT-NO-VALID-ANCHOR` §10: a night
+passes when most of its hours hold an IQR of 60 ms or less. An hour needs 600 beats, and the tool drops
+no outlier beat. PASS needs a lower 95 % Wilson bound above 0.5 over 20 nights or more.
+
+| foot | nights that pass | hours at 60 ms or less | median IQR of an hour |
+|---|---|---|---|
+| the foot of the beat | **46 of 46** (lower bound 0.92) | 364 of 364 | 11.3 ms |
+| control: the foot 37 beats later | 0 of 46 | 0 of 364 | 1810 ms |
+
+- **What places the streams:** the radio floor alone. No beat enters the two floor lines.
+- **What the beats do decide:** which whole beat a foot belongs to. The tool picks it by spread, so the
+  steady hours prove a steady delay and not the beat number.
+- **The comparison with §10 is loose.** Its 38 nights are 25 phone nights and 13 box nights. These 46 are
+  box nights with a radio sidecar. The phone tree holds no sidecar, so this rule cannot run there.
+- **The level stays open.** §10 also asks for a plausible level. The delay here holds the difference of
+  the two device floors, and nobody has measured that constant. This is no absolute PAT.
 
 ### Acceptance
 

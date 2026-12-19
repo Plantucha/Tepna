@@ -10,4 +10,6 @@ Over 46 nights of one sleeper, the delay from R peak to pulse foot moved by a me
 
 The delay follows the RR interval inside a night in 41 of 47 connection pairs, and it follows RR between nights too.
 
+Inside the night, all 364 hours held an IQR of 60 ms or less. A control that pairs each beat with a foot 37 beats later met that limit in no hour.
+
 `tools/pat-floor-offset.mjs` now reads `UNKNOWN` when it compares its floor offset with the beat offset of `tools/pat-host-offset.mjs`. The two offsets use different frames.
