@@ -473,6 +473,21 @@
      "since": "2026-12-17",
      "wrapper": "judgeRootOrDie",
      "reading": "--check and --json count the tracked folders of the tree it resolves, so a cross-checkout run would call the artifact current for a tree it never read; the selftest keeps its reach"
+    },
+    "tools/measurement-walk.mjs": {
+     "since": "2026-12-19",
+     "wrapper": "judgeRootOrDie",
+     "reading": "it re-derives each hop from the fixtures, bundles and provenance ledgers of the tree it resolves, so a cross-checkout run would give a verdict per fixture of a tree the caller never named; the selftest keeps its reach"
+    },
+    "tools/reanchor-equivalence.mjs": {
+     "since": "2026-12-19",
+     "wrapper": "judgeRootOrDie",
+     "reading": "a report-only run publishes a verdict on the tracked equivalence ledger and the sources it names, so a cross-checkout run would call the anchors of another tree current; --selftest and --verdict-sample keep their reach"
+    },
+    "tools/xerj-bench.mjs": {
+     "since": "2026-12-19",
+     "wrapper": "judgeRootOrDie",
+     "reading": "the bench and --refusal score the doc-search code and the query sets of the tree it resolves, so a cross-checkout run would score another work-unit's search; --verdict-sample examines nothing and keeps its reach"
     }
    },
    "exempt": {
@@ -492,7 +507,8 @@
     "tools/verdict-emit.mjs": "The shared helper `gitShort` asks `git rev-parse --short HEAD` at the tool root and stamps `producedBy.commit` for every verdict an adopter emits.",
     "tools/verdict-undeclared.mjs": "The helper `headCommit` asks `git rev-parse --short HEAD` at the tool root and feeds `producedBy.commit`, which names the code that produced the verdict.",
     "tools/xerj-load.mjs": "The inline stamp inside `verdictOf` asks `git rev-parse --short HEAD` at the tool root and feeds `producedBy.commit`, with a named reason when git refuses.",
-    "tools/h10-session-rate.mjs": "The constant `COMMIT` asks `git rev-parse --short HEAD` at the tool root and feeds `producedBy.commit`. The other child is its own CLI inside the selftest. It judges the records of a corpus and loads no code from a tree."
+    "tools/h10-session-rate.mjs": "The constant `COMMIT` asks `git rev-parse --short HEAD` at the tool root and feeds `producedBy.commit`. The other child is its own CLI inside the selftest. It judges the records of a corpus and loads no code from a tree.",
+    "tools/ppg-autogain-e2.mjs": "The only Git child asks `git rev-parse --short HEAD` at the tool root and feeds `producedBy.commit`. The verdict judges the recordings under the `--dir` that the caller names."
    },
    "pending": [
     "tools/board.mjs",
@@ -500,17 +516,13 @@
     "tools/defect-bench.mjs",
     "tools/extreme-mutate.mjs",
     "tools/measurement-emitter-perf-oxydex.mjs",
-    "tools/measurement-walk.mjs",
     "tools/mutate.mjs",
     "tools/mutation-crawl.mjs",
     "tools/mutation-suite.mjs",
-    "tools/ppg-autogain-e2.mjs",
     "tools/qwen-lead-check.mjs",
-    "tools/reanchor-equivalence.mjs",
     "tools/rebase-safe.mjs",
     "tools/trio-batch.mjs",
-    "tools/unit-health.mjs",
-    "tools/xerj-bench.mjs"
+    "tools/unit-health.mjs"
    ]
   }
  }
