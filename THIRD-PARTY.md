@@ -560,3 +560,17 @@ this section adds no licence to the set above.
 
 **The notice travels with the bundle.** The footer of `ECGDex.html` names the network, the release,
 the licence with its link, the paper and the change.
+
+## The Busit rule in ECGDex
+
+`ecgdex-morph.js` holds the rule and the settings of Busit, for the screen for atrial fibrillation (AF)
+of ECGDex. Busit is a separate project of the same author. It holds unchanged files of Tepna in its
+folder `vendor/`, so each project names the other.
+
+| artefact | source | identifier and version | licence | what this project did |
+|---|---|---|---|---|
+| `AF_RULE` and the window code in `ecgdex-morph.js` | Busit, the settings file `rule-2.json` and the formulas of `busit2.mjs` | Planicka 2026, release `v0.1.1`; <https://github.com/Plantucha/busit> | Apache-2.0 in both, © 2026 Michal Planicka | It wrote the rule into the app, with the same settings. One difference: a record with no feature in any window reads `insufficient`, and the frozen tool reads `no-af` |
+
+**The release.** Planicka M. (2026). *Busit: a screen for atrial fibrillation from the beat intervals of
+one ECG lead*, version 0.1.1. Software. Its `ATTRIBUTION.md` names the ECG sets of the fit and of the
+blind read, and the papers behind the method. This repository holds no signal of those sets.
