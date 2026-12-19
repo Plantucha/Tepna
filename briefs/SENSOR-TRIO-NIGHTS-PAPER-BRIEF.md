@@ -730,7 +730,7 @@ The derivation holds to floating point. **The prediction it makes, however, is f
 > ### ⚠️ RE-DERIVED 2026-12-19 — the same 127 nights, re-folded under closure `ef892d8fc912aacf`
 > The night set did not change, so this block compares one-to-one with the 2026-11-26 block. The re-fold carries
 > the node changes merged since #5962, the last of them #8236 (OxyDex nulls a pulse rate that the ring doubled).
-> Nights: CLAIM tch6NightsUsed = 127 FROM analysis/published-numbers/tch-pooled-hat-2026-12-19.json#claims/nightsUsed.
+> The estimators read CLAIM tch6NightsUsed = 127 FROM analysis/published-numbers/tch-pooled-hat-2026-12-19.json#claims/nightsUsed nights.
 > Pooled seconds: CLAIM tch6PooledSeconds = 2218216 FROM analysis/published-numbers/tch-pooled-hat-2026-12-19.json#claims/pooledSeconds (was 2,268,258).
 >
 > | corner | σ²_pooled − σ²_weighted | ½(B_AB + B_AC − B_BC) | \|Δ\| |

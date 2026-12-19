@@ -48982,7 +48982,8 @@
       );
       T.ok('…over a population that is not empty', (era.population || {}).checked > 0, 'checked: ' + (era.population || {}).checked);
       T.eq('checked + excluded = eligible', era.population.checked + era.population.excluded, era.population.eligible);
-      T.eq('the population IS the export count it judges', era.population.checked, ex.total);
+      /* The criterion counts NIGHTS, so the population does too (#6573); the exports stay in `result`. */
+      T.eq('the population IS the night count the criterion judges', era.population.checked, r.nights);
 
       // ── THE COUNT IS ITS OWN PARTS, both ways round ───────────────────────────────────────────
       T.eq('recorded + unrecorded = the total exports', ex.recorded + ex.unrecorded, ex.total);

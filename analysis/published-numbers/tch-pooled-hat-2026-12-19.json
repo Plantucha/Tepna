@@ -261,7 +261,7 @@
      },
      {
       "key": "night.2026-07-23",
-      "share": 7.487384137369615e-05,
+      "share": 0.00007487384137369615,
       "delta": -0.000141937163120609
      },
      {
@@ -316,8 +316,8 @@
      },
      {
       "key": "night.2026-08-05",
-      "share": 2.27270823371346e-05,
-      "delta": 4.308337242697746e-05
+      "share": 0.0000227270823371346,
+      "delta": 0.00004308337242697746
      },
      {
       "key": "night.2026-08-06",
@@ -1492,7 +1492,7 @@
      },
      {
       "key": "night.2026-07-09",
-      "share": 8.745816895508468e-05,
+      "share": 0.00008745816895508468,
       "delta": -0.00021213154086119346
      },
      {
@@ -1827,8 +1827,8 @@
      },
      {
       "key": "night.2026-09-27",
-      "share": 7.616059592425239e-06,
-      "delta": -1.8472905114919058e-05
+      "share": 0.000007616059592425239,
+      "delta": -0.000018472905114919058
      },
      {
       "key": "night.2026-09-28",
@@ -2033,17 +2033,28 @@
  "corpus": {
   "root": "uploads/trio",
   "resolvable": true,
-  "dataDigest": "e8fdefc58fb9",
+  "dataDigest": "327fda600f90",
   "treeDigest": "48849e6364ab",
-  "dataFiles": 689,
-  "foldGeneration": "44c1e027687a",
-  "scopedToNightsRead": 127,
-  "nights": 127,
+  "dataFiles": 796,
+  "foldGeneration": null,
+  "scopedToNightsRead": null,
+  "nights": 185,
   "stamped": 127,
-  "unstamped": 0,
+  "unstamped": 58,
   "codeDigests": [
    "ef892d8fc912aacf"
   ],
-  "note": "dataDigest = sha256[0:12] over path\\0sha12(bytes) of every git-tracked file under uploads/trio that is not a .trio-stamp, scoped to the nights read; treeDigest = the same recipe over EVERY git-tracked file under uploads/trio, unscoped and stamps included, which is the inputsDigest the TABLE-PROVENANCE gate recomputes; foldGeneration covers the night set and each night's .trio-stamp codeDigest, so an unstamped night contributes its name and no generation. Re-resolve both with tools/fold-generation.mjs"
+  "note": "dataDigest = sha256[0:12] over path\\0sha12(bytes) of every git-tracked file under uploads/trio that is not a .trio-stamp, scoped to the nights read; treeDigest = the same recipe over EVERY git-tracked file under uploads/trio, unscoped and stamps included, which is the inputsDigest the TABLE-PROVENANCE gate recomputes; foldGeneration covers the night set and each night's .trio-stamp codeDigest, so an unstamped night contributes its name and no generation. Re-resolve both with tools/fold-generation.mjs",
+  "foldGenerationAtCut": "bb8b5d56f155",
+  "foldGenerationReason": "the record names no nights, so no generation describes the population it read; foldGenerationAtCut covers all 185 night(s) under uploads/trio at the cut",
+  "recovered": {
+   "commit": "1cbdc1901",
+   "namedCommit": "1cbdc1901",
+   "matchedNamedCommit": true,
+   "verifiedBy": "the record's own inputs.digest reproduces over this tree: sha256[0:12] over path\\0sha12(bytes) of all 923 tracked file(s) under uploads/trio reads 48849e6364ab",
+   "note": "the identity above comes from the commit the record names",
+   "by": "tools/fold-generation.mjs",
+   "at": "2026-12-19"
+  }
  }
 }
