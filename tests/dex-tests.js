@@ -11387,7 +11387,7 @@
       T.eq('a ramp of 9 BPM/s to twice the rate is nulled whole, ramps included', O.nullDoubledPulse(hit), burst.length);
       T.eq('the nulled samples are exactly the burst', hrs(hit).indexOf(null) + ':' + hrs(hit).lastIndexOf(null), '200:' + (199 + burst.length));
       T.eq('the samples beside it keep the measured rate', [hit[199].hr, hit[200 + burst.length].hr].join(','), '52,52');
-      T.ok('each nulled sample says why', hit[200].hrArtifact === true && hit[199].hrArtifact === undefined, '');
+      T.eq('each nulled sample names its reason', [hit[199].hrWithheld, hit[200].hrWithheld].join(','), ',pulse-doubled');
       const kept = function (name, rows) {
         const was = JSON.stringify(rows);
         T.eq(name + ' — nothing nulled', O.nullDoubledPulse(rows), 0);
@@ -11408,6 +11408,28 @@
       const holed = night(burst);
       holed[212].hr = null;
       T.eq('a hole inside the burst is stepped over and not counted', O.nullDoubledPulse(holed), burst.length - 1);
+      // End to end: the export says which seconds it withheld and why, and the burst is no arousal.
+      const t0 = Date.UTC(2026, 7, 12, 22, 0, 0);
+      const p2 = (v) => String(v).padStart(2, '0');
+      const csv = function (shape) {
+        const lines = ['Time,Oxygen Level,Pulse Rate,Motion'];
+        for (let s = 0; s < 14400; s++) {
+          const d = new Date(t0 + s * 1000);
+          const v = s >= 5400 && s < 5400 + shape.length ? shape[s - 5400] : 52;
+          lines.push(p2(d.getUTCHours()) + ':' + p2(d.getUTCMinutes()) + ':' + p2(d.getUTCSeconds()) + ' 12/08/2026,97,' + v + ',0');
+        }
+        return lines.join('\n').replace(/^(0[0-3]:\d\d:\d\d) 12\/08/gm, '$1 13/08');
+      };
+      const X = [env.OxyDex, env.OxyDSP].find((c) => c && typeof c.compute === 'function');
+      const run = (shape, name) => X.compute({ text: csv(shape), filename: name });
+      {
+        const hr = run(burst, 'o2ring_doubled.csv').timeseries.hr;
+        T.eq('the export names the span it withheld', JSON.stringify(hr.withheld), JSON.stringify([{ reason: 'pulse-doubled', startMs: t0 + 5400000, endMs: t0 + (5400 + burst.length - 1) * 1000, n: burst.length }]));
+        T.eq('the series is null there and measured beside it', [hr.values[5399], hr.values[5400], hr.values[5400 + burst.length]].map(String).join(','), '52,null,52');
+        T.ok('a night with no burst carries no withheld field', !('withheld' in run([], 'o2ring_clean.csv').timeseries.hr), '');
+      }
+      T.eq('the burst is not listed as an arousal', run(burst, 'o2ring_doubled.csv').nights[0].hr_spikes.events.length, 0);
+      T.eq('CONTROL the same peak through a 7 BPM/s climb is listed', run(ramp(104, 7, 25), 'o2ring_real.csv').nights[0].hr_spikes.events.length, 1);
     });
 
     /* ════ 1a-ter · A DRAWN AXIS DECLARES ITSELF (WEARABLE-HOST-AXIS-FOLLOWUPS §F1) ════

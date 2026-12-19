@@ -16,3 +16,5 @@ Measured on 156 nights, main against this change:
 - In the August period, the spikes fall from 81 to 36. Those near a clock hour fall from 55 to 12.
 - In the affected five-minute epochs with an ECG, the mean error falls from 2.09 to 0.46 BPM (52 epochs).
 - The cost is 10 removed spikes away from a clock hour. The ECG shows that at least one of them was real.
+
+The export names each withheld span in `timeseries.hr.withheld`, with the reason `pulse-doubled`.

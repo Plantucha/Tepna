@@ -1491,11 +1491,31 @@
         if (!_has(rows[k].hr)) continue;
         rows[k].hr = null;
         rows[k].hrArtifact = true;
+        rows[k].hrWithheld = 'pulse-doubled';
         nulled++;
       }
       resume = to;
     }
     return nulled;
+  }
+
+  /* One entry per run of adjacent rows withheld for one reason. */
+  function oxyWithheldSpans(rows) {
+    const out = [];
+    let open = null;
+    for (const r of rows) {
+      if (!r.hrWithheld) {
+        open = null;
+        continue;
+      }
+      if (!open || open.reason !== r.hrWithheld) {
+        open = { reason: r.hrWithheld, startMs: r.tMs, endMs: r.tMs, n: 0 };
+        out.push(open);
+      }
+      open.endMs = r.tMs;
+      open.n++;
+    }
+    return out;
   }
 
   // Post-spike-detection clock filter: removes spikes whose timestamp falls within
@@ -4608,6 +4628,9 @@
        runs fine and produces plausible numbers from the same exports.
        Same 1 Hz uniform grid + explicit holes as spo2Series, from the same rows. */
     night_obj.hrSeries = oxyBuildSpo2Series(_whole, t0Ms, 'hr');
+    /* This node withheld these samples; the ring did report them. Present only when it happened. */
+    const _withheld = oxyWithheldSpans(_whole);
+    if (_withheld.length) night_obj.hrWithheld = _withheld;
     // Asleep/Awake per 30-s epoch — see computeSleepWake. Additive; null under 1 h or without stamps.
     night_obj.sleepWake = computeSleepWake(rows, t0Ms);
     /* MEASUREMENT-PROVENANCE-ROADMAP §3 — the END of the measured window, from the last stamped row
@@ -11190,6 +11213,11 @@
         n: n.hrSeries.length,
         values: n.hrSeries
       };
+      if (n.hrWithheld) {
+        block.hr.withheld = n.hrWithheld;
+        block.hr.withheldDoc =
+          'Spans where the device DID report a rate and this node set it to null, each with its reason. pulse-doubled = the ring counted each beat twice. startMs/endMs are the first and last sample (floating ms).';
+      }
     }
     return block;
   }
