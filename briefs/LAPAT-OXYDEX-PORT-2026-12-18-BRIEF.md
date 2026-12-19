@@ -3,7 +3,7 @@ Copyright 2026 Michal Planicka
 SPDX-License-Identifier: Apache-2.0
 -->
 
-**Status:** IN-PROGRESS (2026-12-18: all code items are BUILT. The re-pin passed on 1249 of 1249 series. Kestrel compared the constants and let them in, board #17253. The review of Finch is open) · **Created:** 2026-12-18
+**Status:** IN-PROGRESS (2026-12-18: all code items are BUILT. The re-pin passed, board #17252. Kestrel compared the constants and let them in, board #17253. The review of Finch is open) · **Created:** 2026-12-18
 
 # Lapat's apnoea estimate as a new OxyDex export field
 
@@ -63,7 +63,7 @@ apply to it.
       requires. The two never go out in conflict.
   **Note, 2026-12-18 (Kestrel, board #17253):** the two estimates do not show side by side. The night chip, the
   summary, the report line and the guide read `ahiLapatA2a`. `ahiODI4` stays in the export only.
-- [ ] **Gates.** One bundle rebuilds (`OxyDex.html`). Run the re-bundle checklist, then `verify-fixtures.mjs`.
+- [x] **Gates.** One bundle rebuilds (`OxyDex.html`). Run the re-bundle checklist, then `verify-fixtures.mjs`.
 
 ## 4 · Roles
 
