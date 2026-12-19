@@ -5,6 +5,8 @@ SPDX-License-Identifier: Apache-2.0
 
 **Status:** DONE — 2026-12-19 (PR #8188 merged as `61dc1e663`. Finch approved it, board #17306. Kestrel ran the fixture check after the merge and it passed, board #17323) · **Created:** 2026-12-18
 
+VERIFIED-BY tests/dex-tests.js#OxyDex ODI-3 family inherits the artifact self-gate (DEEP-AUDIT FINDING 1)
+
 # Lapat's apnoea estimate as a new OxyDex export field
 
 **Owner decision, 2026-12-17:** bring the published Lapat estimate into Tepna. Kestrel posted the plan as
