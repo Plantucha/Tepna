@@ -149,6 +149,7 @@ uploads/*
 !uploads/synthetic_hrvdex_golden.node-export.json
 !uploads/synthetic_glucodex_golden.node-export.json
 !uploads/synthetic_glucodex_gap_golden.node-export.json
+!uploads/synthetic_glucodex_rich_golden.node-export.json
 !uploads/synthetic_glucodex_clarity_low_golden.node-export.json
 !uploads/synthetic_ppgdex_golden.node-export.json
 # …and its FRAGMENTED sibling (INTEGRATOR-GAP-AWARE-OVERLAP-FOLLOWUPS §2.2) — the golden for the
