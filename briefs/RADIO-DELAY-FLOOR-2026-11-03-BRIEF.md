@@ -5,7 +5,7 @@
   Licensed under the Apache License, Version 2.0. See LICENSE and NOTICE at the
   project root, or http://www.apache.org/licenses/LICENSE-2.0
 -->
-**Status:** IN-PROGRESS (the floor map is BUILT and it holds. §5d measures the delay from R peak to pulse foot over the archive, and it holds between nights. §5f adds the hour rule, and it holds there too. §5g shows that the index axis of the ECG loses it. §5h puts the floor band of §5d into `radio-clock.js`. One item stays open: the first nights from 2026-12-20 on judge that band. §5a to §5c hold the earlier measurements.) · **Created:** 2026-11-03
+**Status:** IN-PROGRESS (the floor map is BUILT and it holds. §5d measures the delay from R peak to pulse foot over the archive, and it holds between nights. §5f adds the hour rule, which it meets, and §5g shows that the index axis of the ECG loses it. §5h puts the floor band of §5d into `radio-clock.js`. One item stays open: the first nights from 2026-12-20 on judge that band. §5a to §5c hold the earlier measurements.) · **Created:** 2026-11-03
 
 # The radio delay has a floor, and the band reads its tail
 
