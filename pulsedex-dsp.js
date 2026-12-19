@@ -402,6 +402,75 @@
     }
     return { pairs, straddling, corrected: made ? corrected : null };
   };
+  /* MSX-32 — THE BEATS OF A REFUSED RUN LEAVE THE WHOLE-RECORD METRICS, AND THE SHARE DECIDES. The owner
+     ruling of 2026-09-17 refuses a discontinuity and annotates reduced coverage. One run of 11 beats in
+     100 000 is reduced coverage, and it refused the whole record. So the runs go out, the pair across
+     each cut is a break, and the share travels beside the metrics. Above the bound the record still
+     refuses as `ectopic-run`, because the beats that stay are then contaminated too. Measured
+     2026-12-19 on the 18 records of nsrdb against the normal-beat pairs of its annotations: 8 refused
+     records lose at most 0.6 % and read rMSSD at -21 % to +28 %. 3 lose 11.4 % to 40.9 % and still
+     read +30 % to +45 %, with 9 % to 22 % of the beats that stay also flagged. The bound sits in that
+     gap. 3 % is near its geometric middle (2.6 %), and every bound from 0.6 % to 11.4 % gives the same result
+     on these records. No other data set has tested it. */
+  const PD_RUN_EXCLUDE_MAX_SHARE = 0.03;
+  /* The rows that read the cut series. On a long record the composites read window medians, which never
+     held a run window, so they carry no share. */
+  const PD_CUT_ROWS = 'SDNN|rMSSD|pNN50|NN50|CV|SD1|SD2|SD1/SD2|Ellipse Area|Tri Index|TINN|Decel Cap|Accel Cap|PIP|IALS|PSS|PAS'.split('|');
+  const PD_WHOLE_ON_SHORT =
+    'ln(rMSSD)|Baevsky SI|Stress est|HRV Score|Energy est|Focus est|Coherence|ANS SNS|ANS PSNS|SNS bal|PSNS bal|EFC Readiness|Cardiac CRS|ABS|Stress-Focus|Focus Effic|PNS Effic|OTR|VO₂ adj|VO₂max Est|Stress|Energy|SDNN Z|Recov Index'.split(
+      '|'
+    );
+  /** The excluded share, for the note beside one published value. Empty when the value read every beat. */
+  const pdCutNote = (r, label) =>
+    r && !r.hrvReason && r.beatsExcluded > 0 && r.ectopicRuns && (PD_CUT_ROWS.includes(label) || (!r.longRec && PD_WHOLE_ON_SHORT.includes(label)))
+      ? ' · ' + r.ectopicRuns.runSharePct + ' % of beats left out'
+      : '';
+  /** @param {number[]} a @param {Uint8Array|boolean[]|null} brk @param {{i0:number,i1:number}[]|null|undefined} runs
+   *  @returns {{vals:number[], brk:any, keep:number[]|null, excludedBeats:number, excludedShare:number, refuses:boolean}}
+   *  `keep` lists the kept positions of `a`, and is null when nothing left the series. */
+  const pdExcludeRuns = (a, brk, runs) => {
+    const n = a.length,
+      drop = new Uint8Array(n);
+    let nx = 0;
+    for (const r of runs || [])
+      for (let i = r.i0; i <= r.i1; i++)
+        if (!drop[i]) {
+          drop[i] = 1;
+          nx++;
+        }
+    const share = n ? nx / n : 0;
+    const refuses = share > PD_RUN_EXCLUDE_MAX_SHARE || (nx > 0 && n - nx < 10);
+    if (!nx || refuses) return { vals: a, brk, keep: null, excludedBeats: 0, excludedShare: share, refuses };
+    const vals = [],
+      keep = [],
+      cut = new Uint8Array(n - nx);
+    let pend = false;
+    for (let i = 0; i < n; i++) {
+      pend = pend || !!(brk && brk[i]);
+      if (drop[i]) {
+        pend = true;
+        continue;
+      }
+      if (pend && vals.length) cut[vals.length] = 1;
+      vals.push(a[i]);
+      keep.push(i);
+      pend = false;
+    }
+    return { vals, brk: cut, keep, excludedBeats: nx, excludedShare: share, refuses };
+  };
+  /** The exclusion as both roads publish it beside the longest run. */
+  const pdEctopicRuns = (cleanR, ex, refuses) =>
+    cleanR.runMax > 0
+      ? {
+          maxBeats: cleanR.runMax,
+          medianWindowBeats: cleanR.medWinBeats,
+          refuses,
+          runs: cleanR.refusedRuns.length,
+          excludedBeats: ex.excludedBeats,
+          runSharePct: +(ex.excludedShare * 100).toFixed(2),
+          limitPct: PD_RUN_EXCLUDE_MAX_SHARE * 100
+        }
+      : null;
   /** PLB-1 · the mask of the intervals whose value the CLEANER wrote. Read from the pre-clean
    *  `vals` against the cleaner's own output, so a FLAG that moved no value is not counted — the
    *  same distinction `nReplaced` draws one layer down. null when either side is absent: then no
@@ -823,25 +892,30 @@
   }
 
   // Heart Rate Fragmentation (Costa & Goldberger 2017): PIP, IALS, PSS, PAS
-  function fragmentation(a) {
+  function fragmentation(a, brk) {
     const N = a.length;
     if (N < 4) return null;
-    const d = [];
-    for (let i = 1; i < N; i++) d.push(a[i] - a[i - 1]);
+    const d = [],
+      cuts = new Set(); // MSX-32 — the increments that open a new stretch after a cut
+    for (let i = 1; i < N; i++) {
+      if (brk && brk[i]) cuts.add(d.length);
+      else d.push(a[i] - a[i - 1]);
+    }
+    if (!d.length) return null;
     // sign of each increment; carry previous sign across zero-differences
     const s = d.map((v) => (v > 0 ? 1 : v < 0 ? -1 : 0));
     for (let i = 0; i < s.length; i++) {
-      if (s[i] === 0) s[i] = i > 0 ? s[i - 1] : 1;
+      if (s[i] === 0) s[i] = i > 0 && !cuts.has(i) ? s[i - 1] : 1;
     }
     // inflection points: sign change between consecutive increments
     let ip = 0;
-    for (let i = 1; i < s.length; i++) if (s[i] !== s[i - 1]) ip++;
+    for (let i = 1; i < s.length; i++) if (s[i] !== s[i - 1] && !cuts.has(i)) ip++;
     const PIP = (ip / N) * 100;
     // run lengths of constant acceleration sign (= acceleration/deceleration segments)
     const runs = [];
     let len = 1;
     for (let i = 1; i < s.length; i++) {
-      if (s[i] === s[i - 1]) len++;
+      if (s[i] === s[i - 1] && !cuts.has(i)) len++;
       else {
         runs.push(len);
         len = 1;
@@ -876,7 +950,7 @@
 
   // Deceleration / Acceleration Capacity via Phase-Rectified Signal Averaging (Bauer 2006)
   // sign=+1 → deceleration (RR lengthening anchors), sign=-1 → acceleration
-  function prsaCapacity(a, sign) {
+  function prsaCapacity(a, sign, brk) {
     const N = a.length,
       L = 2;
     const win = [];
@@ -884,6 +958,7 @@
       const isAnchor = sign > 0 ? a[i] > a[i - 1] : a[i] < a[i - 1];
       if (!isAnchor) continue;
       if (Math.abs(a[i] - a[i - 1]) / a[i - 1] > 0.05) continue; // artifact guard (>5% jump)
+      if (brk && (brk[i - 1] || brk[i] || brk[i + 1] || brk[i + 2])) continue; // MSX-32 — the window [i-2, i+2] holds a cut
       win.push(a.slice(i - L, i + L + 1)); // [-2,-1,0,+1,+2]
     }
     if (win.length < 3) return null;
@@ -3011,7 +3086,12 @@
     /* PLB-1 (253 O1) — the mask of the values the CLEANER wrote. `artifactClean` keeps the length,
        so it indexes `a` one for one, exactly as the boundary's mask does. */
     const _made = _pdMadeMask(f.vals, cleanR);
-    const _pairs = _pdPairs(a, _brk, _made);
+    /* MSX-32 — `a` keeps every beat for the rate and the clock. The variability metrics read `_hv`,
+       which is `a` itself on a record with no refused run. */
+    const _runEx = pdExcludeRuns(a, _brk, cleanR.refusedRuns);
+    const _hv = _runEx.vals,
+      _hb = _runEx.brk;
+    const _pairs = _pdPairs(_hv, _hb, _made && _runEx.keep ? Uint8Array.from(_runEx.keep, (i) => _made[i]) : _made);
 
     /* ── ENVELOPE vs DATA (NODE-EXPORT-DURATION-SEMANTICS-FOLLOWUPS-II §1) ──────────────────────
        `beatTimes` has two branches: with timestamps it returns a wall SPAN, without them it cumulates
@@ -3067,7 +3147,7 @@
        (Tern batch 69 A1). */
     /* 142 F1 — the tripwire and the refusal, both read from the CLEANED series the metrics use. */
     const _pdFlat = _pdFlatRunStats(a);
-    const _drop = pdDropVerdict(a, f.tsMs, f, { runRefuses: cleanR.runRefuses, zeroVariance: _pdZeroVariance(a) });
+    const _drop = pdDropVerdict(a, f.tsMs, f, { runRefuses: _runEx.refuses, zeroVariance: _pdZeroVariance(_hv) });
     const _pdZeroVar = _drop.zeroVariance === true;
     const _recordSplit = _drop.recordSplit;
     /* …AND THE SEAMS THE BOX RECORDED AT ARRIVAL, which the interval-vs-stamp cross-check above
@@ -3081,8 +3161,8 @@
        run as long as the median pool leaves its centre beat no clean neighbour, so every beat of the
        run is replaced by the run's own median. The whole-record variability metrics then describe a
        series this file manufactured, not one the heart beat (§∅). No second pass over `flags` can
-       repair it, because no clean neighbour exists to draw from. So the family refuses, under its
-       own name, with the run and the pool width published beside it. */
+       repair it, because no clean neighbour exists to draw from. So the beats of the run leave the
+       family (`pdExcludeRuns`), and above its share bound the family refuses under its own name. */
     const _ectopicRun = _drop.ectopicRun;
     /* ONE refusal, THREE reasons. A proven step keeps `clock-seam`; an undecidable hole and a
        contaminated correction each get their own name, so a reader never reads an attribution out of
@@ -3095,19 +3175,19 @@
        the same split PpgDex makes, where `_clockSeam` nulls the CVHR index with `reason:'clock-seam'`
        and leaves the rest of the record alone. */
     const meanRR = mean(a),
-      sdnn = _pdRefuses ? null : std(a),
-      rm = _pdRefuses ? null : rmssd(a, _brk),
-      pn = _pdRefuses ? null : pnn50(a, _brk),
-      pn20 = _pdRefuses ? null : pnn20(a, _brk),
-      hra = _pdRefuses ? null : hraIndices(a, _brk);
+      sdnn = _pdRefuses ? null : std(_hv),
+      rm = _pdRefuses ? null : rmssd(_hv, _hb),
+      pn = _pdRefuses ? null : pnn50(_hv, _hb),
+      pn20 = _pdRefuses ? null : pnn20(_hv, _hb),
+      hra = _pdRefuses ? null : hraIndices(_hv, _hb);
     const hr = +(60000 / meanRR).toFixed(1);
 
     let win = null,
       dispRm = rm,
       dispSd = sdnn,
       dispPn = pn,
-      repSeg = a,
-      repBrk = _brk,
+      repSeg = _hv,
+      repBrk = _hb,
       repTMin = null,
       winSpec = null;
     /* THE TRIPWIRE RUNS ON THE STAMPS THE FRAME CARRIES, every input path included. A bare interval
@@ -3220,14 +3300,19 @@
       }
     }
 
-    const ls = lombScargle(longRec ? repSeg : a);
+    const ls = lombScargle(longRec ? repSeg : _hv);
     /* 198 S2 — THE SPECTRUM REFUSES WITH THE TIME-DOMAIN FAMILY. `_pdRefuses` nulled `rmssd`,
        `sdnn` and `pnn50` and left `tp`, `vlf`, `lf`, `hf` and `lfhf` published with no reason beside
        them, so a record refused for a clock seam or an ectopic run still shipped a frequency block a
        reader would read as measured. The spectrum is drawn from the same intervals the time-domain
        family refused, so one refusal governs both, and the export carries `hrvReason` on the block
        (`frequency.reason`). This is the half of B1 that PR #6719 left published. */
-    const sp = _pdRefuses
+    /* MSX-32 — A CUT SERIES HAS NO WHOLE-RECORD SPECTRUM. `lombScargle` builds its time axis from the
+       sum of the intervals, so a removed run would move every later beat. The window road drops the
+       windows that a run touches and keeps its spectrum. With no window road the bands refuse. */
+    const _specRefuses = _pdRefuses || (!!_runEx.keep && !winSpec);
+    const _specReason = _pdRefuses ? _drop.reason : _specRefuses ? 'ectopic-run' : null;
+    const sp = _specRefuses
       ? { tp: null, hf: null, lf: null, vlf: null, windows: null, basis: null, spanSec: null }
       : winSpec
         ? { tp: winSpec.tp, hf: winSpec.hf, lf: winSpec.lf, vlf: winSpec.vlf, windows: winSpec.windows, basis: 'window-median', spanSec: winSpec.spanSec }
@@ -3271,15 +3356,15 @@
       energy = _hrvRefused ? null : energyEst(cSd, cRm),
       focus = _hrvRefused ? null : focusEst(cSd, cRm),
       coh = _hrvRefused ? null : cohEst(cRm, cSd);
-    const sdsdv = sdsd(a, _brk); // §8: SD1/SD2 spread is SDSD (÷N−1), not rMSSD — unified with ECGDex/PpgDex
+    const sdsdv = sdsd(_hv, _hb); // §8: SD1/SD2 spread is SDSD (÷N−1), not rMSSD — unified with ECGDex/PpgDex
     /* MET-8c — symbolic dynamics reads the representative window and its own removal mask. A refused
        record refuses it only where that window IS the whole record, the rule DFA and SampEn follow on
        the app road. The refusal then carries the record's own reason. */
-    const symDyn = _pdRefuses && repSeg === a ? { p0V: null, p1V: null, p2LV: null, p2UV: null, words: null, reason: _drop.reason } : symbolicDynamics(repSeg, repBrk);
+    const symDyn = _pdRefuses && repSeg === _hv ? { p0V: null, p1V: null, p2LV: null, p2UV: null, words: null, reason: _drop.reason } : symbolicDynamics(repSeg, repBrk);
     /* MET-8d — multiscale entropy reads the whole record, split at each removed member. A refused
        record refuses it, and the refusal carries the record's own reason. */
-    const mse = _pdRefuses ? { curve: null, ci: null, n: null, reason: _drop.reason } : multiscaleEntropy(a, _brk);
-    const ulfR = _pdRefuses ? { ulf: null, spanH: null, bins: null, reason: _drop.reason } : ulfPower(a, times); // MET-8f
+    const mse = _pdRefuses ? { curve: null, ci: null, n: null, reason: _drop.reason } : multiscaleEntropy(_hv, _hb);
+    const ulfR = _pdRefuses ? { ulf: null, spanH: null, bins: null, reason: _drop.reason } : ulfPower(_hv, _runEx.keep ? _runEx.keep.map((i) => times[i]) : times); // MET-8f
     /* ∅ The Poincare pair refuses with the trio above. `sd2(null, r)` reads
        `Math.sqrt(Math.max(0, 2*s*s - r*r/2))`, and `null * null === 0`, so an unguarded refusal
        publishes SD2 = 0 beside a real SD1 — a pair no ellipse can hold, because SD2 never sits under
@@ -3295,7 +3380,7 @@
     const _lnRm = lnR(cRm);
     const lnrm = _lnRm == null ? null : +_lnRm.toFixed(3);
     // 198 S2 — the ratio is drawn from the same spectrum, so it refuses with the bands above.
-    const lfhfv = _pdRefuses ? null : winSpec ? winSpec.lfhf : ls.lfhf;
+    const lfhfv = _specRefuses ? null : winSpec ? winSpec.lfhf : ls.lfhf;
 
     // EXPORT-IDENTITY §2.1 / -FOLLOWUPS §1: deterministic, identity-free recording handle.
     // If the input was already a SignalFrame the adapter stamped its contentId (toSignalFrame);
@@ -3393,7 +3478,10 @@
       /* THE RUN, AND WHETHER IT REFUSED — the shape `clockGaps` already uses. A run under the pool
          width is the ordinary night: the metrics are published and `artifactPct` carries the cost.
          `medianWindowBeats` travels so a reader sees which bound judged the run. */
-      ectopicRuns: cleanR.runMax > 0 ? { maxBeats: cleanR.runMax, medianWindowBeats: cleanR.medWinBeats, refuses: _ectopicRun } : null,
+      ectopicRuns: pdEctopicRuns(cleanR, _runEx, _ectopicRun),
+      /* MSX-32 — the count of beats the variability family did not read. 0 is measured. */
+      beatsExcluded: _runEx.excludedBeats,
+      freqReason: _specReason,
       /* THIS BLOCK IS THE CROSS-CHECK'S OWN, keyed on its own count — a recorded seam publishes in
          `seamState` below, and `n: 0` here beside `hrvReason: 'clock-seam'` would read as a
          disagreement nobody measured. One verdict, two instruments, two blocks of evidence. */
@@ -3455,14 +3543,14 @@
       portaIndex: hra ? hra.porta : null,
       hraOffLine: hra ? hra.offLine : null,
       hraReason: hra && !hra.offLine ? HRA_NO_OFFLINE_REASON : null,
-      sd2Base: sd2v == null ? null : 'whole-record-artifacts-replaced',
+      sd2Base: sd2v == null ? null : _runEx.keep ? 'whole-record-runs-excluded' : 'whole-record-artifacts-replaced',
       symDyn0V: symDyn.p0V,
       symDyn1V: symDyn.p1V,
       symDyn2LV: symDyn.p2LV,
       symDyn2UV: symDyn.p2UV,
       symDynWords: symDyn.words,
       symDynReason: symDyn.reason,
-      symDynWindow: repSeg === a ? 'whole-record' : 'representative-5min',
+      symDynWindow: repSeg === _hv ? 'whole-record' : 'representative-5min',
       symDynWindowTMin: repTMin,
       mseCI: mse.ci,
       mseCurve: mse.curve,
@@ -3475,12 +3563,12 @@
       ulfReason: ulfR.reason,
       /* MET-8e — the band peaks and VHF come off the spectrum the bands came off, and a refused
          record carries its own reason. */
-      lfPeakHz: _pdRefuses ? null : (_pk.lfPeakHz ?? null),
-      lfPeakReason: _pdRefuses ? _drop.reason : _pk.lfPeakHz != null ? null : _pk.lfPeakReason || null,
-      hfPeakHz: _pdRefuses ? null : (_pk.hfPeakHz ?? null),
-      hfPeakReason: _pdRefuses ? _drop.reason : _pk.hfPeakHz != null ? null : _pk.hfPeakReason || null,
-      vhf: _pdRefuses ? null : (_pk.vhf ?? null),
-      vhfReason: _pdRefuses ? _drop.reason : _pk.vhf != null ? null : _pk.vhfReason || null,
+      lfPeakHz: _specRefuses ? null : (_pk.lfPeakHz ?? null),
+      lfPeakReason: _specRefuses ? _specReason : _pk.lfPeakHz != null ? null : _pk.lfPeakReason || null,
+      hfPeakHz: _specRefuses ? null : (_pk.hfPeakHz ?? null),
+      hfPeakReason: _specRefuses ? _specReason : _pk.hfPeakHz != null ? null : _pk.hfPeakReason || null,
+      vhf: _specRefuses ? null : (_pk.vhf ?? null),
+      vhfReason: _specRefuses ? _specReason : _pk.vhf != null ? null : _pk.vhfReason || null,
       lnrmssd: lnrm,
       lfhf: lfhfv
     };
@@ -3788,6 +3876,8 @@
           pairs: r.pairs ?? null,
           pairsStraddling: r.pairsStraddling ?? null,
           nRemoved: r.nRemoved ?? null,
+          // MSX-32 — the beats of refused runs that `rmssd`, `sdnn` and the pair counts left out.
+          beatsExcluded: r.beatsExcluded ?? null,
           epochs: Array.isArray(r.windows) ? r.windows.length : null,
           units: 'ms',
           windowNote:
@@ -3803,7 +3893,7 @@
           windows: r.specWindows ?? null,
           basis: r.specBasis ?? null,
           spanSec: r.specSpanSec ?? null,
-          reason: r.hrvReason ?? null,
+          reason: r.freqReason ?? r.hrvReason ?? null,
           lfPeakHz: r.lfPeakHz ?? null,
           hfPeakHz: r.hfPeakHz ?? null,
           vhf: r.vhf ?? null,
@@ -4066,6 +4156,10 @@
     pdSeamVerdict,
     pdClockCross,
     pdDropVerdict,
+    pdExcludeRuns,
+    pdEctopicRuns,
+    PD_RUN_EXCLUDE_MAX_SHARE,
+    pdCutNote,
     _pdFlatRunStats, // 142 F1 — identical-neighbour runs, counted by run length
     _pdZeroVariance,
     _pdBandMs2, // 179 S2 — one band rounder, so the app and the DSP publish the same ms2

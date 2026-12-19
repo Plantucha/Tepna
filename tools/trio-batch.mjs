@@ -124,7 +124,7 @@ import { fitDatToSpo2Csv, readDat, readSpo2Csv, timefitDisagrees } from './o2rin
 import { buildRecord, appendFold, LEDGER_NAME } from './fold-provenance.mjs';
 import { populationVerdict, ruleLine, snapshotNights } from './corpus-scope-core.mjs';
 import { readRunsSidecar, validityLine } from './trio-fold-validity.mjs';
-import { mergeEcg, mergePpg } from './trio-fold-merge.mjs';
+import { mergeEcg, mergePpg, sessionsLeftOutBlock } from './trio-fold-merge.mjs';
 import { readLinesBounded } from './read-lines-bounded.mjs';
 
 const __filename = fileURLToPath(import.meta.url); // re-spawned as the child (see DISPATCH)
@@ -5357,7 +5357,21 @@ for (const p of work) {
     try {
       // STREAMED, not slurped — see readLinesBounded. `map` runs one file at a time, so peak is
       // one chunk plus the compact Int16Array the parser accumulates, not the whole text.
-      const rec = mergeEcg(p.ecg.map((f) => ECGDex.parseECGLines(readLinesBounded(f.full), { runsText: readRuns(f.full, 'ECG') })));
+      const rec = mergeEcg(
+        p.ecg.map((f) => ECGDex.parseECGLines(readLinesBounded(f.full), { runsText: readRuns(f.full, 'ECG') })),
+        { leaveOutOddRate: true }
+      );
+      const leftOut = rec && rec.sessionsLeftOut;
+      if (leftOut) {
+        /* A result line, because the dispatching parent drops a child's plain warnings. */
+        const lo = sessionsLeftOutBlock(rec).sessionsLeftOut;
+        console.log(`    · ${p.key}: ECG — ${lo.sessions.length} session(s) LEFT OUT (${lo.reason}), ${lo.leftOutHours} h; ${lo.coveredHours} h folded on one time base`);
+        /* The planner admitted the night on EVERY session. The kept ones must still meet its bound. */
+        const keptIv = rec.sessionsKept.map((r) => [r.t0Ms, r.t0Ms + r.durSec * 1000]);
+        const kept3 = [p.ppg, p.oxy].filter((l) => l && l.length).reduce((acc, l) => ivIntersect(acc, recIv(l)), mergeIv(keptIv));
+        const keptH = ivSpan(kept3) / 3600e3;
+        if (keptH < MIN_OVERLAP) throw new Error(`ecg-kept-overlap-short: the sessions on one time base overlap the other legs for ${keptH.toFixed(2)} h < ${MIN_OVERLAP} h`);
+      }
       if (p.accH10 && p.accH10.length) {
         /* ALL concurrent ACC sessions, laid on ONE UNIFORM GRID with the silence between them padded.
            `[0]` was wrong (the earliest session is often a settling fragment: 2026-07-27 had 7 sessions
@@ -5428,6 +5442,9 @@ for (const p of work) {
         }
       }
       const ex = ECGDex.compute(rec, { ...COMMON, epochWindow, source: 'polar-h10-ecg' });
+      if (leftOut) {
+        ex.recording.timing = { ...ex.recording.timing, ...sessionsLeftOutBlock(rec) };
+      }
       const h = hoursOf(ex);
       if (!KEEP_DAYTIME && h != null && h < MIN_HOURS) console.log(`    ⊘ ECGDex  ${h.toFixed(1)} h < --min-hours ${MIN_HOURS} (daytime/short) — skipped`);
       else row.nodes.push(writeExport(dir, 'ECGDex', p.key, ex));

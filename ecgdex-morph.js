@@ -10,8 +10,8 @@
        single lead ≠ 12-lead, honestly flagged)
      · per-beat classification N / PVC(V) / PAC(S) → counts · burden · couplets ·
        runs(VT flag) · bigeminy · longest run   (Tier 1 — solid)
-     · AF screen from RR irregularity (Shannon entropy of ΔRR + CV) — SCREEN ONLY,
-       P-wave weak at 130 Hz   (Tier 2)
+     · AF screen from RR irregularity (Shannon entropy of ΔRR + CV, with the ectopic
+       intervals out, over neighbour windows) — SCREEN ONLY, P-wave weak at 130 Hz   (Tier 2)
    Exposes window.ECGMorph.  Pure functions; no UI.
    ════════════════════════════════════════════════════════════════════════ */
 (function (global) {
@@ -826,9 +826,105 @@
   }
 
   // ════════════════════════════════════════════════════════════════════════
-  //  AF SCREEN — RR-irregularity. Shannon entropy of ΔRR distribution + CV of RR
-  //  over rolling 30-beat windows (normal beats). SCREEN ONLY (P-wave weak @130 Hz).
+  //  AF SCREEN — RR irregularity with the ectopic intervals taken out, read over
+  //  neighbour windows of 32 intervals. SCREEN ONLY (P-wave weak @130 Hz).
   // ════════════════════════════════════════════════════════════════════════
+  /* The rule and its five constants are frozen. A stamped pre-statement fixed the family of rules before
+     the fit, and one blind read on a set with rhythm annotations met all four stated gates. A change
+     here makes a different rule, and that rule needs a new test set (PROVENANCE: house composite).
+       clean   an early beat changes the interval before it and the one after it, so interval j is out
+               when beat j or beat j-1 is typed S or V. A `U` beat is not described, and that is no
+               evidence of ectopy, so it stays in.
+       context each feature is the mean over 5 windows with this one in the centre. The context stops
+               at a window that holds a dropout.
+       flag    mean CV above 0.08, and mean ΔRR entropy above 0.74.
+       share   no flag when V beats are half or more of the KNOWN beats. Fewer than 8 known beats give
+               no share, and an absent share does not stop a flag. */
+  const AF_W = 32;
+  const AF_RULE = Object.freeze({ context: 5, cv: 0.08, entropy: 0.74, vShare: 0.5, minChanges: 12, minKnown: 8, minUsable: 20 });
+
+  /* The CV and the ΔRR entropy of one window after the clean step, or null below 12 interval changes.
+     A change counts only between two kept intervals that are neighbours in time. */
+  function afFeatures(rr, usable, types, s) {
+    const ectopic = (j) => j >= 0 && (types[j] === 'S' || types[j] === 'V');
+    const kept = [];
+    for (let j = s; j < s + AF_W; j++) if (usable(j) && !ectopic(j) && !ectopic(j - 1)) kept.push(j);
+    const bins = {};
+    let changes = 0;
+    for (let i = 1; i < kept.length; i++) {
+      if (kept[i] !== kept[i - 1] + 1) continue;
+      const b = Math.round((rr[kept[i]] - rr[kept[i - 1]]) / 25);
+      bins[b] = (bins[b] || 0) + 1; // absence-ok: the first count of a histogram bin starts at 0
+      changes++;
+    }
+    if (changes < AF_RULE.minChanges) return null;
+    const x = kept.map((j) => rr[j]);
+    // `changes >= 12` above, so both helpers measure something
+    const m = /** @type {number} */ (mean(x)),
+      sd = /** @type {number} */ (std(x));
+    let H = 0;
+    Object.values(bins).forEach((c) => {
+      const p = c / changes;
+      H -= p * Math.log(p);
+    });
+    return { cv: sd / m, entropy: H / Math.log(changes) };
+  }
+
+  /* One entry per 32-interval window: `state` is `scored`, `gap` (a dropout runs through it) or `sparse`
+     (fewer than 20 usable beats). `own` holds the features of the window, `context` the means that the
+     rule reads, and either is null when it has no measured part. */
+  function afWindows(rr, sqi, types, spansGap) {
+    const n = rr.length,
+      wins = [];
+    if (n < AF_W + 2) return wins;
+    const usable = (j) => sqi[j] >= 0.4 && rr[j] >= 300 && rr[j] <= 2000;
+    for (let s = 0; s + AF_W <= n; s += AF_W) {
+      let gap = false,
+        used = 0,
+        known = 0,
+        v = 0;
+      for (let j = s; j < s + AF_W; j++) {
+        if (spansGap && spansGap[j]) gap = true;
+        if (!usable(j)) continue;
+        used++;
+        if (types[j] !== 'U') known++;
+        if (types[j] === 'V') v++;
+      }
+      wins.push({
+        s,
+        state: gap ? 'gap' : used < AF_RULE.minUsable ? 'sparse' : 'scored',
+        own: gap ? null : afFeatures(rr, usable, types, s),
+        context: null,
+        vShare: known < AF_RULE.minKnown ? null : v / known,
+        flagged: false
+      });
+    }
+    const half = (AF_RULE.context - 1) / 2;
+    wins.forEach((w, i) => {
+      if (w.state !== 'scored') return;
+      let cv = 0,
+        entropy = 0,
+        read = 0;
+      const add = (o) => {
+        if (!o) return;
+        cv += o.cv;
+        entropy += o.entropy;
+        read++;
+      };
+      add(w.own);
+      for (const d of [-1, 1])
+        for (let k = 1; k <= half; k++) {
+          const near = wins[i + d * k];
+          if (!near || near.state === 'gap') break;
+          add(near.own);
+        }
+      if (!read) return;
+      w.context = { cv: cv / read, entropy: entropy / read };
+      w.flagged = w.context.cv > AF_RULE.cv && w.context.entropy > AF_RULE.entropy && (w.vShare == null || w.vShare < AF_RULE.vShare);
+    });
+    return wins;
+  }
+
   /* §∅ — `spansGap` is the kept-frame mask `buildNN` already builds: 1 where interval k straddles a
      >GAP_S dropout, and rr-aligned, so `spansGap[j]` describes `rr[j]`. A 32-beat window that holds
      one of those intervals is not one continuous stretch of signal, and the owner ruling of
@@ -837,66 +933,13 @@
      for. `detectCVHR` and `epochEngine` already take the same mask. It is OPTIONAL and LAST, so an
      existing caller keeps working (§🧪); without it this function scores every window, as before. */
   function afScreen(rr, sqi, types, spansGap) {
-    // use windows of 30 beats; flag windows that are irregularly irregular but NOT just ectopy
-    const W = 32,
-      n = rr.length;
-    /* §∅ — the metrics are null here too, for the same reason: this path has scored nothing, and a
-       0 % that a consumer prints is a claim about windows that do not exist. */
-    if (n < W + 2) return { suspiciousPct: null, irregIndex: null, verdict: 'insufficient', shannon: null, windowsSpanningGap: spansGap ? 0 : null };
-    let flagged = 0,
-      total = 0,
-      shAcc = 0,
-      cvAcc = 0,
-      spanning = 0;
-    for (let s = 0; s + W <= n; s += W) {
-      /* The refusal comes before the beats are read: one gap-straddling interval disqualifies the
-         whole window, and the count below is what lets a reader tell a sparse record from a
-         broken one. */
-      let _spans = false;
-      if (spansGap)
-        for (let j = s; j < s + W; j++)
-          if (spansGap[j]) {
-            _spans = true;
-            break;
-          }
-      if (_spans) {
-        spanning++;
-        continue;
-      }
-      const seg = [],
-        ect = [];
-      for (let j = s; j < s + W; j++) {
-        if (sqi[j] >= 0.4 && rr[j] >= 300 && rr[j] <= 2000) {
-          seg.push(rr[j]);
-          ect.push(types[j]);
-        }
-      }
-      if (seg.length < 20) continue;
-      total++;
-      // `seg.length >= 20` at the guard above, so both helpers measure something
-      const m = /** @type {number} */ (mean(seg)),
-        sd = /** @type {number} */ (std(seg)),
-        cv = sd / m;
-      // Shannon entropy of ΔRR binned at 25 ms (normalized 0..1; AF → high)
-      const bins = {};
-      for (let i = 1; i < seg.length; i++) {
-        const b = Math.round((seg[i] - seg[i - 1]) / 25);
-        bins[b] = (bins[b] || 0) + 1;
-      }
-      const tot = seg.length - 1;
-      let H = 0;
-      Object.values(bins).forEach((c) => {
-        const p = c / tot;
-        H -= p * Math.log(p);
-      });
-      const Hn = H / Math.log(tot);
-      // ectopy fraction — high ectopy can mimic irregularity; discount it
-      const ectFrac = ect.filter((t) => t !== 'N').length / ect.length;
-      shAcc += Hn;
-      cvAcc += cv;
-      // AF-suspicious: high CV AND high entropy AND not explained by sparse ectopy
-      if (cv > 0.13 && Hn > 0.72 && ectFrac < 0.25) flagged++;
-    }
+    const wins = afWindows(rr, sqi, types, spansGap);
+    const scored = wins.filter((w) => w.state === 'scored'),
+      read = scored.filter((w) => w.context);
+    const windowsSpanningGap = spansGap ? wins.filter((w) => w.state === 'gap').length : null;
+    /* A scored window with no feature in its whole context is not flagged, and it stays in the
+       denominator, as in the blind read. The count travels beside the share. */
+    const windowsNoFeature = scored.length ? scored.length - read.length : null;
     /* §∅ — A SCREEN THAT NEVER RAN IS NOT A NEGATIVE SCREEN. `total` counts the windows that had
        enough usable beats to score; when it is 0 — every window too sparse or too noisy — the three
        metrics fell to 0, `suspiciousPct >= 8` was false, and the function published **'no-af'**: a
@@ -908,15 +951,16 @@
        precondition handled twice, differently.
        The metrics go null with it. `0 % irregular` is a measurement claim about windows that were
        never scored, and `suspiciousPct` is rendered directly into the UI. */
-    if (!total) return { suspiciousPct: null, irregIndex: null, shannon: null, verdict: 'insufficient', windowsSpanningGap: spansGap ? spanning : null };
-    const suspiciousPct = +((flagged / total) * 100).toFixed(1);
-    const shannon = +(shAcc / total).toFixed(3);
-    const irregIndex = +(cvAcc / total).toFixed(3);
+    /* The same holds when windows had usable beats and no context gave a feature: nothing was read. */
+    if (!read.length) return { suspiciousPct: null, irregIndex: null, shannon: null, verdict: 'insufficient', windowsSpanningGap, windowsNoFeature };
+    const suspiciousPct = +((scored.filter((w) => w.flagged).length / scored.length) * 100).toFixed(1);
+    // the two printed statistics are the means of what the rule read
+    const avg = (k) => +(/** @type {number} */ (mean(read.map((w) => w.context[k]))).toFixed(3));
     let verdict;
     if (suspiciousPct >= 30) verdict = 'possible-af';
     else if (suspiciousPct >= 8) verdict = 'occasional-irregular';
     else verdict = 'no-af';
-    return { suspiciousPct, irregIndex, shannon, verdict, windowsSpanningGap: spansGap ? spanning : null };
+    return { suspiciousPct, irregIndex: avg('cv'), shannon: avg('entropy'), verdict, windowsSpanningGap, windowsNoFeature };
   }
 
   // ════════════════════════════════════════════════════════════════════════
@@ -951,5 +995,5 @@
     return { ...cls, medianBeat: mb, delin: del, af, qtcTrend: qtcTr, qtcTrendRefused: _qtcRefused, blankSpansSeen: _blank.length, twa };
   }
 
-  global.ECGMorph = { analyze, classifyBeats, medianBeat, medianBeatFrom, delineate, afScreen, qtcTrend, tWaveAlternans };
+  global.ECGMorph = { analyze, classifyBeats, medianBeat, medianBeatFrom, delineate, afScreen, afWindows, qtcTrend, tWaveAlternans };
 })(window);

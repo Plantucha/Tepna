@@ -4392,6 +4392,8 @@
         for (var i = 0; i < q; i++) v.push(1000 + (i % 5) * 20 - 40);
         return v;
       };
+      /* MSX-32 — the bound is a SHARE of the record (3 %). 20 beats of 600 are 3.33 %, so this record still
+         refuses. The twin below, 20 beats of 1200 (1.67 %), publishes with the share beside it. */
       var pClean = P.pdComputeResult({ intervals: varied(600) }),
         pRun = P.pdComputeResult({ intervals: alt(600, 300, 20) });
       T.eq('control: the varying base flags no beat, so the control refuses nothing of its own', P.artifactClean(varied(600)).nArt, 0);
@@ -4441,14 +4443,112 @@
            the MEDIAN over 300 s windows, and nothing drops the run's own windows, so they still
            compute while the whole-record family refuses. The annotation is what carries the run to a
            reader of a composite. See the `cRm` note in `pulsedex-dsp.js`. */
-      var longRec = flat(7200);
-      for (var m = 0; m < 20; m++) longRec[3000 + m] = m % 2 ? 1300 : 700;
+      var longRec = varied(7200);
+      for (var m = 0; m < 300; m++) longRec[3000 + m] = m % 2 ? 1300 : 700;
       var pLong = P.pdComputeResult({ intervals: longRec });
       T.eq('a long record still refuses the whole-record rmssd', pLong && pLong.rmssd, null);
       T.eq('a long record still names the run', pLong && pLong.hrvReason, 'ectopic-run');
       T.ok('a long record still annotates the run beside its composites', pLong && pLong.ectopicRuns && pLong.ectopicRuns.refuses === true, JSON.stringify(pLong && pLong.ectopicRuns));
 
       T.ok('the seamed record still annotates the run it found', seamed && seamed.ectopicRuns && seamed.ectopicRuns.refuses === true, JSON.stringify(seamed && seamed.ectopicRuns));
+    });
+
+    /* MSX-32 — REDUCED COVERAGE ANNOTATES (owner ruling 2026-09-17). One run of 11 beats refused a record of
+       100 000. The beats of the run leave the whole-record family, the pair across the cut is a break, and
+       the share stands beside the metrics. Above 3 % the record refuses, as the group above pins. */
+    group('PulseDex §∅ — a short flag run leaves the HRV family and annotates it (MSX-32)', 'pulsedex-dsp · pulsedex-render · absence · ectopic-run', function (T) {
+      var P = (env.PulseDex && env.PulseDex._bare) || null;
+      if (!P || typeof P.pdExcludeRuns !== 'function' || typeof P.pdComputeResult !== 'function') {
+        T.skip('PulseDex._bare.pdExcludeRuns and pdComputeResult exposed', 'PulseDex not co-loaded in this runner');
+        return;
+      }
+      var J = JSON.stringify;
+      var seq = function (n) {
+        var v = [];
+        for (var i = 0; i < n; i++) v.push(i);
+        return v;
+      };
+      // ── the cut itself
+      var a = seq(1000),
+        none = P.pdExcludeRuns(a, null, []);
+      T.ok('CONTROL · no run returns the series itself, with no mask of its own', none.vals === a && none.keep === null && none.brk === null && none.excludedBeats === 0, J(none.excludedBeats));
+      var ex = P.pdExcludeRuns(a, null, [{ i0: 100, i1: 110 }]);
+      T.eq('the 11 beats of the run leave, and no other beat does', J([ex.excludedBeats, ex.vals.length, ex.vals[99], ex.vals[100]]), '[11,989,99,111]');
+      var cutAt = function (b) {
+        var o = [];
+        for (var i = 0; i < b.length; i++) if (b[i]) o.push(i);
+        return J(o);
+      };
+      T.eq('the pair across the cut is the only break', cutAt(ex.brk), '[100]');
+      T.eq('a run at the head leaves no break, because no beat stands before it', cutAt(P.pdExcludeRuns(a, null, [{ i0: 0, i1: 10 }]).brk), '[]');
+      var old = new Uint8Array(1000);
+      old[105] = 1;
+      old[500] = 1;
+      T.eq('a break inside the run moves to the cut, and a break outside it keeps its pair', cutAt(P.pdExcludeRuns(a, old, [{ i0: 100, i1: 110 }]).brk), '[100,489]');
+      T.eq('exactly 3 % publishes', P.pdExcludeRuns(a, null, [{ i0: 100, i1: 129 }]).refuses, false);
+      var over = P.pdExcludeRuns(a, null, [{ i0: 100, i1: 130 }]);
+      T.ok('one beat above 3 % refuses, and the series stays whole', over.refuses === true && over.vals === a && over.excludedBeats === 0, J([over.refuses, over.excludedBeats]));
+
+      // ── the shipped compute road. The base varies, and the run replaces beats of it.
+      var base = function (n) {
+        var v = [];
+        for (var i = 0; i < n; i++) v.push(1000 + (i % 5) * 20 - 40);
+        return v;
+      };
+      var plant = function (n, at, L) {
+        var v = base(n);
+        for (var j = 0; j < L; j++) v[at + j] = j % 2 ? 1300 : 700;
+        return v;
+      };
+      var clean = P.pdComputeResult({ intervals: base(1200) }),
+        r = P.pdComputeResult({ intervals: plant(1200, 600, 20) });
+      T.eq('a 20-beat run in 1200 beats refuses nothing', r.hrvReason, null);
+      T.ok(
+        'the share and the count stand beside the metrics',
+        r.beatsExcluded >= 20 && r.beatsExcluded <= 22 && r.ectopicRuns.refuses === false && r.ectopicRuns.limitPct === 3,
+        J([r.beatsExcluded, r.ectopicRuns])
+      );
+      T.ok(
+        'the metrics read as the record without the run, within 2 %',
+        Math.abs(r.rmssd / clean.rmssd - 1) < 0.02 && Math.abs(r.sdnn / clean.sdnn - 1) < 0.02,
+        J({ rmssd: [r.rmssd, clean.rmssd], sdnn: [r.sdnn, clean.sdnn] })
+      );
+      T.eq('CONTROL · a record with no run states a measured 0', clean.beatsExcluded, 0);
+      T.eq('a cut series with no window road names why its spectrum is absent', r.freqReason, 'ectopic-run');
+      T.ok('…and its spectrum is absent', r.lfhf === null && r.lf === null && clean.lf !== null, J([r.lfhf, r.lf, clean.lf]));
+      var long = P.pdComputeResult({ intervals: plant(7200, 3000, 20) });
+      T.ok('a long record publishes the family', long.hrvReason === null && long.rmssd !== null && long.beatsExcluded >= 20, J([long.hrvReason, long.rmssd, long.beatsExcluded]));
+      T.ok('…and the window road keeps its spectrum', long.freqReason === null && long.lfhf !== null, J([long.freqReason, long.lfhf]));
+
+      // ── the order-dependent rows read no pair across a cut
+      var zig = [1, 2, 3, 4, 14, 13, 12, 11],
+        cut = [0, 0, 0, 0, 1, 0, 0, 0];
+      T.ok('the fragmentation index counts no turn across the cut', P.fragmentation(zig, cut).pip === 0 && P.fragmentation(zig).pip > 0, J([P.fragmentation(zig, cut), P.fragmentation(zig)]));
+
+      // ── the note beside one value
+      var rec = { hrvReason: null, beatsExcluded: 20, ectopicRuns: { runSharePct: 1.67 }, longRec: false };
+      var with_ = function (o) {
+        return Object.assign({}, rec, o);
+      };
+      T.eq('a value that read the cut series states the share', P.pdCutNote(rec, 'rMSSD'), ' · 1.67 % of beats left out');
+      T.eq('a composite of a short record states it too', P.pdCutNote(rec, 'Stress est'), ' · 1.67 % of beats left out');
+      T.eq('…and a composite of a long record reads window medians, so it states nothing', P.pdCutNote(with_({ longRec: true }), 'Stress est'), '');
+      T.eq('the mean rate reads every beat, so it states nothing', P.pdCutNote(rec, 'Mean RR'), '');
+      T.eq('a refused record has no value to annotate', P.pdCutNote(with_({ hrvReason: 'ectopic-run' }), 'rMSSD'), '');
+      T.eq('a record with no cut states nothing', P.pdCutNote(with_({ beatsExcluded: 0 }), 'rMSSD'), '');
+      var src = env.sources || {};
+      if (src['pulsedex-render.js'] && src['pulsedex-overview.js'] && src['pulsedex-app.js']) {
+        T.ok(
+          'the table and the KPI tiles print the note',
+          /pdCutNote\(r, row\[0\]\)/.test(src['pulsedex-render.js']) && /_kcut\(k\.l\)/.test(src['pulsedex-overview.js']),
+          'a surface publishes a cut value without its share'
+        );
+        T.ok(
+          'the app road cuts the runs with the same body',
+          /const _runEx = pdExcludeRuns\(a, _brk, clean\.refusedRuns\)/.test(src['pulsedex-app.js']),
+          'the app road still refuses or keeps its own cut'
+        );
+      } else T.skip('the PulseDex road sources', 'sources not provided in this runner');
     });
 
     /* PU-2 · the beats that reached a published window, summed. A window drop is invisible in any
@@ -7223,7 +7323,7 @@
       );
       T.ok(
         'the whole-record trio refuses on that read',
-        /sdnn = _pdRefuses \? null : std\(a\)/.test(app) && /rm = _pdRefuses \? null : rmssd\(a(, _brk)?\)/.test(app) && /pn = _pdRefuses \? null : pnn50\(a(, _brk)?\)/.test(app),
+        /sdnn = _pdRefuses \? null : std\(_hv\)/.test(app) && /rm = _pdRefuses \? null : rmssd\(_hv, _hb\)/.test(app) && /pn = _pdRefuses \? null : pnn50\(_hv, _hb\)/.test(app),
         'one of sdnn / rmssd / pnn50 still publishes over a seam'
       );
       /* PU-1 widened this parity. The export road now names THREE reasons — `clock-seam`,
@@ -7244,8 +7344,8 @@
       );
       T.ok(
         'the ectopic-run refusal is wired on BOTH roads, not only the export one',
-        /runRefuses: clean\.runRefuses/.test(app) &&
-          /runRefuses: cleanR\.runRefuses/.test(dsp) &&
+        /runRefuses: _runEx\.refuses/.test(app) &&
+          /runRefuses: _runEx\.refuses/.test(dsp) &&
           /_ectopicRun = _drop\.ectopicRun/.test(app) &&
           /_ectopicRun = _drop\.ectopicRun/.test(dsp) &&
           /ectopicRun = !!opts\.runRefuses/.test(dsp) &&
@@ -7426,9 +7526,9 @@
       // ── A3 · the research rows, split on what the window pass published
       T.ok(
         'the whole-series research rows refuse with the record',
-        /const frag = \(!_pdRefuses && fragmentation\(a\)\) \|\|/.test(app) &&
-          /const dc = _pdRefuses \? null : prsaCapacity\(a, \+1\)/.test(app) &&
-          /triIdx = _pdRefuses \? null : triangularIndex\(a\)/.test(app),
+        /const frag = \(!_pdRefuses && fragmentation\(_hv, _cut\)\) \|\|/.test(app) &&
+          /const dc = _pdRefuses \? null : prsaCapacity\(_hv, \+1, _cut\)/.test(app) &&
+          /triIdx = _pdRefuses \? null : triangularIndex\(_hv\)/.test(app),
         'a fragmentation index, a PRSA capacity or the triangular index still reads across the seam'
       );
       /* RX-1 · THE LEG PINS THE REFUSAL GATE, NEVER THE ARITY. 142 F3 gave `dfaAlpha1` an optional
@@ -7439,7 +7539,7 @@
       T.ok(
         'the two window-scale rows refuse only when the representative window IS the whole record',
         /const _repIsWindow = !!\(longRec && win && win\.wins\.length >= 3\)/.test(app) &&
-          /const _repRefused = _pdRefuses && !_repIsWindow/.test(app) &&
+          /const _repRefused = \(_pdRefuses \|\| !!_runEx\.keep\) && !_repIsWindow/.test(app) &&
           /dfa1 = _repRefused \? null : dfaAlpha1\(repSeg[,)]/.test(app) &&
           /sampen = _repRefused \? null : sampEn\(repSeg/.test(app),
         'DFA α1 and SampEn either refuse over a published window or publish over the whole refused record'
@@ -7595,7 +7695,7 @@
           T.ok('A7 · …and says the figures refused rather than measured low', /refused/i.test(nSeam) && /not low/.test(nSeam), JSON.stringify(nSeam).slice(0, 200));
           T.ok('A7 · the clock reasons explain themselves as a record of two stretches', /one continuous stretch/.test(nSeam), JSON.stringify(nSeam).slice(0, 240));
           var nRun = note({ hrvReason: 'ectopic-run' });
-          T.ok('A7 · a run refusal takes its OWN sentence, never the seam one', /artifact window/.test(nRun) && !/continuous stretch/.test(nRun), JSON.stringify(nRun).slice(0, 240));
+          T.ok('A7 · a run refusal takes its OWN sentence, never the seam one', /runs of flagged beats/i.test(nRun) && !/continuous stretch/.test(nRun), JSON.stringify(nRun).slice(0, 240));
           T.eq('A7 · an export written before the key existed gets no note, because this layer infers nothing', note({ durationMin: 30 }), '');
           T.eq('A7 · and neither does an absent recording', note(null), '');
           T.ok('A7 · the token reaches the markup escaped, never as live tags', note({ hrvReason: '<b>x</b>' }).indexOf('<b>x</b>') < 0, JSON.stringify(note({ hrvReason: '<b>x</b>' })).slice(0, 160));
@@ -7716,7 +7816,7 @@
       var ect = card({ durationMin: 30, beats: 2000, spanMin: 30, coveragePct: 97, hrvReason: 'ectopic-run' }, NULLS, {});
       T.ok(
         'the ectopic token takes its own sentence, never the clock one',
-        kpiCell(ect, 'rMSSD').indexOf('clean neighbour to correct from') > 0 && kpiCell(ect, 'rMSSD').indexOf('continuous stretch') < 0,
+        kpiCell(ect, 'rMSSD').indexOf('hold too much of the record') > 0 && kpiCell(ect, 'rMSSD').indexOf('continuous stretch') < 0,
         kpiCell(ect, 'rMSSD')
       );
       var unknown = card({ durationMin: 30, beats: 2000, spanMin: 30, coveragePct: 97, hrvReason: 'a-token-from-later' }, NULLS, {});
@@ -8336,7 +8436,8 @@
            touches and the composites read the median over the rest. This change must not reach it. */
         var runRec = new Array(7200);
         for (var m = 0; m < 7200; m++) runRec[m] = 900;
-        for (var q = 0; q < 20; q++) runRec[3000 + q] = q % 2 ? 1300 : 700;
+        // MSX-32 — 300 of 7200 beats (4.2 %), above the 3 % share bound, so the record still refuses.
+        for (var q = 0; q < 300; q++) runRec[3000 + q] = q % 2 ? 1300 : 700;
         var pRun = P.pdComputeResult({ intervals: runRec });
         T.eq('control · an ectopic run still names itself, and still refuses the whole-record rmssd', JSON.stringify([pRun.hrvReason, pRun.rmssd]), '["ectopic-run",null]');
         /* `lnRMSSD` refuses on this fixture for a different reason: the base is a 900 ms train, so
@@ -54035,6 +54136,28 @@
       }
     });
 
+    group('EEGDex names the span of a record that is longer than one night', 'eegdex · render · residue 2026-12-18', function (T) {
+      var U = env.EEGUI;
+      if (!U || !U.longRecordNote) {
+        T.skip('a day-long record prints its span', 'env.EEGUI.longRecordNote is not wired in this lane');
+        return;
+      }
+      var card = function (hours) {
+        return U.archHtml({ nEpochs: hours * 120, epochSec: 30, architecture: { wasoMin: 318.3 }, architectureAbsence: {} });
+      };
+      T.ok('a 20 h record prints its span above the figures', /^<p class="chart-note">\u26a0 This record covers 20\.0 h/.test(card(20)), card(20).slice(0, 200));
+      T.ok('…and the note calls its 12 h limit a page rule', /page rule, not a validated limit/.test(card(20)), card(20).slice(0, 400));
+      T.ok('…and the WASO figure stays beside the note', /318\.3 min/.test(card(20)), card(20));
+      T.ok('an 8 h night prints no such note', !/This record covers/.test(card(8)), card(8).slice(0, 200));
+      T.eq('12 h exactly prints no note', U.longRecordNote({ nEpochs: 1440, epochSec: 30 }), '');
+      T.ok('one epoch past 12 h prints it', /covers 12\.0 h/.test(U.longRecordNote({ nEpochs: 1441, epochSec: 30 })), U.longRecordNote({ nEpochs: 1441, epochSec: 30 }));
+      T.eq('an absent epoch count prints no span', [U.longRecordNote(null), U.longRecordNote({}), U.longRecordNote({ nEpochs: null })].join('|'), '||');
+      /* Every reason the architecture can give has words on the page, so no row prints a raw key. */
+      var why = { latencySleepMin: 'record-began-asleep', latencyRemMin: 'onset-unobserved', TST: 'unknown-stage-name' };
+      var html = U.archHtml({ architecture: {}, architectureAbsence: why });
+      T.ok('the three latency and stage-name reasons print in words', !/record-began-asleep|onset-unobserved|unknown-stage-name/.test(html), html.slice(0, 600));
+    });
+
     group('EEGDex spindle detection meets its pre-stated criterion on the planted overnight', 'eegdex · spindles · pre-stated', function (T) {
       var D = env.EEGDSP;
       if (!D) {
@@ -66901,6 +67024,130 @@
       var few = M.afScreen(rr.slice(0, 10), sqiGood.slice(0, 10), types.slice(0, 10));
       T.eq('too few beats overall still says insufficient', few.verdict, 'insufficient');
       T.eq('…with the metrics null there too', few.suspiciousPct, null);
+    });
+
+    /* The AF rule after the study. Each leg states one property of the frozen rule on made-up intervals,
+       with no rate on a real record. `irregular` draws RR from 450 to 1150 ms with a fixed generator. */
+    group('ECGDex — the AF rule takes ectopic intervals out and reads neighbour windows', 'ecgdex-morph · af-screen · rule', function (T) {
+      var M = env.ECGMorph;
+      if (!M || typeof M.afScreen !== 'function' || typeof M.afWindows !== 'function') {
+        T.skip('ECGMorph.afScreen + afWindows available', 'not loaded');
+        return;
+      }
+      var W = 32,
+        seed = 7;
+      var rnd = function () {
+        seed = (seed * 1103515245 + 12345) % 2147483648;
+        return seed / 2147483648;
+      };
+      var fill = function (n, v) {
+        return Array.from(
+          { length: n },
+          typeof v === 'function'
+            ? v
+            : function () {
+                return v;
+              }
+        );
+      };
+      var irregular = function () {
+        return 450 + Math.floor(rnd() * 700);
+      };
+      var N = W * 10,
+        wild = fill(N, irregular),
+        calm = fill(N, 1000),
+        good = fill(N, 1),
+        normal = fill(N, 'N');
+      var flags = function (w) {
+        return w
+          .map(function (x) {
+            return x.flagged ? 1 : 0;
+          })
+          .join('');
+      };
+
+      T.eq('CONTROL · ten irregular windows are all flagged', flags(M.afWindows(wild, good, normal)), '1111111111');
+      T.eq('CONTROL · ten steady windows are not', flags(M.afWindows(calm, good, normal)), '0000000000');
+
+      /* residue 2026-12-17-afscreen-reads-an-undescribed-beat-as-ectopy */
+      var undescribed = normal.map(function (t, i) {
+        return i % 2 ? 'U' : t;
+      });
+      T.eq('a `U` beat is no evidence of ectopy: half the beats undescribed change nothing', JSON.stringify(M.afScreen(wild, good, undescribed)), JSON.stringify(M.afScreen(wild, good, normal)));
+      T.eq(
+        'and with every beat undescribed the share is absent and stops no flag',
+        [M.afWindows(wild, good, fill(N, 'U'))[0].vShare, M.afScreen(wild, good, fill(N, 'U')).verdict],
+        [null, 'possible-af']
+      );
+
+      /* The clean step: a steady rhythm with one early beat in six, each with its pause. */
+      var pacRR = calm.map(function (v, i) {
+        return i % 6 === 3 ? 600 : i % 6 === 4 ? 1400 : v;
+      });
+      var pacTy = normal.map(function (t, i) {
+        return i % 6 === 3 ? 'S' : t;
+      });
+      var typed = M.afWindows(pacRR, good, pacTy)[4],
+        untyped = M.afWindows(pacRR, good, normal)[4];
+      T.eq('an early beat takes out the interval before it and the one after it, so the rest is steady', [typed.own.cv, typed.own.entropy], [0, 0]);
+      T.ok('ANTI-VACUITY · the same intervals with no early beat typed are not steady', untyped.own.cv > 0.08, 'cv ' + untyped.own.cv);
+
+      /* A level that steps only where an early beat sits: the step is between two kept intervals that are
+         not neighbours in time, so it is no interval change. */
+      var stepRR = calm.map(function (v, i) {
+        return Math.floor((i + 4) / 8) % 2 ? 1200 : 1000;
+      });
+      var stepTy = normal.map(function (t, i) {
+        return i % 8 === 3 ? 'S' : t;
+      });
+      T.eq('a step across a removed early beat is no interval change', M.afWindows(stepRR, good, stepTy)[4].own.entropy, 0);
+      T.ok('ANTI-VACUITY · with no early beat typed the same step is one', M.afWindows(stepRR, good, normal)[4].own.entropy > 0);
+
+      /* The share limit, and where it sits. */
+      var vEvery = function (k) {
+        return normal.map(function (t, i) {
+          return i % W < k ? 'V' : t;
+        });
+      };
+      var at16 = M.afWindows(wild, good, vEvery(16))[4],
+        at15 = M.afWindows(wild, good, vEvery(15))[4];
+      T.eq('V beats at half of the known beats stop the flag', [at16.vShare, at16.flagged], [0.5, false]);
+      T.eq('and one V beat fewer does not', [at15.vShare < 0.5, at15.flagged], [true, true]);
+      T.ok('ANTI-VACUITY · the features of the stopped window are over both limits', at16.context.cv > 0.08 && at16.context.entropy > 0.74, JSON.stringify(at16.context));
+
+      /* The context: a mean over five windows that never reaches across a dropout. */
+      var half = calm.slice(0, W * 5).concat(wild.slice(0, W * 5));
+      var joined = M.afWindows(half, good, normal);
+      T.eq('the first irregular windows still hold steady neighbours in their mean', flags(joined), '0000000111');
+      var gap = fill(N, 0);
+      gap[W * 5 + 3] = 1;
+      var cut = M.afWindows(half, good, normal, gap);
+      T.eq('a window over a dropout is refused and the windows behind it do not read the steady side', [cut[5].state, flags(cut)], ['gap', '0000001111']);
+      T.eq('a refused window has no feature of its own', [cut[5].own, cut[5].context], [null, null]);
+
+      /* §∅ — usable beats, and nothing left to read after the clean step. */
+      var allS = M.afScreen(wild, good, fill(N, 'S'));
+      T.eq('when no window keeps an interval the verdict is insufficient, never `no-af`', [allS.verdict, allS.suspiciousPct, allS.irregIndex, allS.shannon], ['insufficient', null, null, null]);
+      T.eq('and the count says how many windows gave no feature', allS.windowsNoFeature, 10);
+      T.eq('CONTROL · a readable record counts none', M.afScreen(wild, good, normal).windowsNoFeature, 0);
+
+      /* The limits that the blind read judged. A change here is a different rule, and owes a new test set. */
+      var src = String((env.sources || {})['ecgdex-morph.js'] || '');
+      if (!src) T.skip('ecgdex-morph.js source available', 'not loaded');
+      else T.ok('the constants of the frozen rule have not moved', src.indexOf('Object.freeze({ context: 5, cv: 0.08, entropy: 0.74, vShare: 0.5, minChanges: 12, minKnown: 8, minUsable: 20 })') >= 0);
+
+      /* The two limits stand on the card, on the tile and in the export. */
+      var app = String((env.sources || {})['ecgdex-app.js'] || ''),
+        dsp = String((env.sources || {})['ecgdex-dsp.js'] || '');
+      if (!app || !dsp) T.skip('ecgdex-app.js + ecgdex-dsp.js sources available', 'not loaded');
+      else {
+        T.ok('the card states both limits', app.indexOf('its false-alarm rate on healthy people is not measured') >= 0 && app.indexOf('does not name most records with little') >= 0);
+        T.ok('a clear tile says that it does not exclude AF', app.indexOf("'no-af': ' · does not exclude AF'") >= 0);
+        T.ok(
+          'the export note states both limits',
+          dsp.indexOf('its false-alarm rate on people without fibrillation is not measured') >= 0 && dsp.indexOf('`no-af` does not exclude fibrillation') >= 0
+        );
+      }
     });
 
     group('ECGDex parseECG reshape carries every field the timing resolver publishes', 'ecgdex-dsp · timing-reshape · export-boundary', function (T) {
@@ -98681,7 +98928,9 @@
         rShort = pdComputeResult(rec(alt(7200, 400, 10)));
       T.eq('the result lists the dropped window', JSON.stringify(rRun && rRun.ectopicRunWindows), JSON.stringify([{ tMin: 5, reason: 'ectopic-run', beats: 300, runBeats: 11 }]));
       T.eq('the result publishes the 23 other windows and not the window at minute 5', has5(rRun), '0/23');
-      T.eq('the record refusal stands beside the list, under the same token', rRun && rRun.hrvReason, 'ectopic-run');
+      /* MSX-32 — 11 beats of 7200 are 0.15 %, so the record annotates the run and no longer refuses for it. The
+         window that holds the run stays refused. `zero-variance` comes from the flat base of this fixture. */
+      T.eq('the record annotates the run beside the list', JSON.stringify(rRun && [rRun.ectopicRuns.refuses, rRun.beatsExcluded, rRun.hrvReason]), '[false,11,"zero-variance"]');
       T.ok('a clean record publishes null, not an empty list', !!rClean && rClean.ectopicRunWindows === null);
       T.eq('a clean record publishes each of its 24 windows', has5(rClean), '1/24');
       T.ok('a 10-beat run keeps its window, because the cleaner corrects it from clean neighbours', !!rShort && rShort.ectopicRunWindows === null && has5(rShort) === '1/24');
@@ -132770,6 +133019,16 @@
         var hsrc = (env.sources || {})['hrvdex-render.js'] || '';
         if (hsrc) T.ok('HRV hero · the recovery-debt chip leads with the recovDebt disc', /readiness-zone-chip \$\{c\}">\$\{evBadge\('Recov Debt'\)\}Recovery debt/.test(hsrc));
         else T.skip('hrvdex-render.js source reaches this lane', 'env.sources carries no hrvdex-render.js');
+        if (hsrc) {
+          T.ok('HRV hero · the momentum chip leads with its disc', /readiness-zone-chip \$\{c\}">\$\{evBadge\('HRV Momentum'\)\}\$\{a\} \$\{t\}/.test(hsrc));
+          /* `fallback` is off, so a label that names no metric returns no disc and reds here. */
+          if (env.HrvRegistry)
+            T.ok(
+              'HRV hero · the momentum label resolves to a graded disc',
+              /ev/.test(env.HrvRegistry.badgeForLabel('HRV Momentum', false) || ''),
+              env.HrvRegistry.badgeForLabel('HRV Momentum', false)
+            );
+        }
 
         /* Two more sites write straight into the DOM, so their legs read the source too. */
         var psrc = (env.sources || {})['pulsedex-render.js'] || '';
@@ -132965,7 +133224,7 @@
             var _ect = _note({ hrvReason: 'ectopic-run' });
             T.ok('PU-1 · an ectopic-run refusal names its own token too', _ect.indexOf('ectopic-run') >= 0, JSON.stringify(_ect).slice(0, 160));
             T.ok('PU-1 · …and does NOT explain itself as a clock seam', !/clock seam|continuous stretch/i.test(_ect), JSON.stringify(_ect).slice(0, 200));
-            T.ok('PU-1 · …and names the pool that could not correct the run', /artifact window/i.test(_ect), JSON.stringify(_ect).slice(0, 200));
+            T.ok('PU-1 · …and names the runs that could not be corrected', /runs of flagged beats that the cleaner could not correct/i.test(_ect), JSON.stringify(_ect).slice(0, 200));
             T.ok('PU-1 · …while a clock reason still carries the continuity sentence', /continuous stretch/i.test(_ref), JSON.stringify(_ref).slice(0, 200));
             /* THREE STATES. A sidecar the box wrote and this node could not place is UNKNOWN; a
                MEASURED zero and a stream with no sidecar at all both stay silent, deliberately. */
@@ -161859,13 +162118,13 @@
       T.eq('CONTROL · a bare pill is seen', bare('<div class="gang-pill">x ${a.b}</div>').length, 1);
       T.eq('CONTROL · a badged pill is not', bare('<div class="gang-pill">${evBadge(\'PIP\')}x ${a.b}</div>').length, 0);
       [
-        ['RR irregularity', 'afIrregularity'],
-        ['ΔRR entropy', 'afEntropy'],
-        ['T-wave alternans', 'twaUv']
+        ['RR irregularity', 'afIrregularity', 'emerging'],
+        ['ΔRR entropy', 'afEntropy', 'emerging'],
+        ['T-wave alternans', 'twaUv', 'experimental']
       ].forEach(function (c) {
         T.eq(c[0] + ' resolves to its own entry', E.idForLabel(c[0]), c[1]);
-        T.ok(c[0] + ' · the pill asks for that id, and the id carries the grade', src.indexOf("evBadge('" + c[1] + "')") >= 0 && /ev-experimental/.test(E.badgeForLabel(c[1], false)));
-        T.ok(c[0] + ' carries the experimental grade', /ev-experimental/.test(E.badgeForLabel(c[0], false)), E.badgeForLabel(c[0], false));
+        T.ok(c[0] + ' · the pill asks for that id, and the id carries the grade', src.indexOf("evBadge('" + c[1] + "')") >= 0 && E.badgeForLabel(c[1], false).indexOf('ev-' + c[2]) >= 0);
+        T.ok(c[0] + ' carries the ' + c[2] + ' grade', E.badgeForLabel(c[0], false).indexOf('ev-' + c[2]) >= 0, E.badgeForLabel(c[0], false));
       });
     });
 
@@ -163322,9 +163581,13 @@
         T.skip('the PulseDex app and render sources', 'sources not provided in this runner');
       } else {
         T.ok('PulseDex app · DFA α2 takes the refusal DFA α1 takes', /const dfa2 = _repRefused \? null : dfaAlpha2\(repSeg, _dfa2Basis\)/.test(app), 'no guarded dfaAlpha2 call');
-        T.ok('PulseDex app · a refused window lends DFA α2 the record reason', /const _dfa2Basis = _repRefused \? \{ reason: _drop\.reason \} : \{\}/.test(app), 'no borrowed reason');
+        T.ok(
+          'PulseDex app · a refused window lends DFA α2 the record reason',
+          /const _dfa2Basis = _repRefused \? \{ reason: _repReason \} : \{\}/.test(app) && /const _repReason = _drop\.reason \|\| 'ectopic-run'/.test(app),
+          'no borrowed reason'
+        );
         T.ok('PulseDex app · the result carries the DFA α2 reason', /dfa2Reason: _dfa2Basis\.reason/.test(app), 'no dfa2Reason key');
-        T.ok('PulseDex app · TINN takes the record refusal', /const tinnMs = _pdRefuses \? null : tinn\(a\)/.test(app), 'no guarded tinn call');
+        T.ok('PulseDex app · TINN takes the record refusal', /const tinnMs = _pdRefuses \? null : tinn\(_hv\)/.test(app), 'no guarded tinn call');
         T.ok('PulseDex render · a DFA α2 row and a TINN row', rnd.indexOf("'DFA α2'") >= 0 && rnd.indexOf("['TINN',") >= 0, 'rows absent');
         T.ok('PulseDex render · the absent DFA α2 prints its reason', /r\.dfa2Reason \|\| 'no basis recorded'/.test(rnd), 'no reason in the note');
         T.ok(
@@ -170648,7 +170911,9 @@
             if (!r || !Array.isArray(r.windows)) return null;
             var ref = Array.isArray(r.clockSeamWindows) ? r.clockSeamWindows.length : 0;
             return { rows: [], published: r.windows.length, refused: ref, total: r.windows.length + ref, byReason: ref ? { 'clock-seam': ref } : {} };
-          }
+          },
+          // MSX-32 — the real note function, so the row legs below read the shipped text.
+          pdCutNote: (env.PulseDex && env.PulseDex._bare && env.PulseDex._bare.pdCutNote) || null
         };
         try {
           /* `pdTrendCaption` escapes each reason token it names, so this realm needs the one
@@ -170694,6 +170959,12 @@
           };
           var SHORT = { mode: 'morning', durMin: 0.9, longRec: false, artifactPct: 1, sdnn: 55, rmssd: 40, pnn50: 20, hr: 81 };
           var LONG = Object.assign({}, SHORT, { durMin: 8 });
+          if (typeof pbare.pdCutNote === 'function') {
+            var CUT = Object.assign({}, LONG, { hrvReason: null, beatsExcluded: 11, ectopicRuns: { runSharePct: 1.1 } });
+            T.ok('pulsedex MSX-32 · the rMSSD row states the share of beats it did not read', / · 1\.1 % of beats left out$/.test(rowIn(CUT, 'rMSSD')[5]), JSON.stringify(rowIn(CUT, 'rMSSD')));
+            T.ok('pulsedex MSX-32 · …and the HR row, which reads every beat, states none', !/left out/.test(rowIn(CUT, 'HR')[5]), JSON.stringify(rowIn(CUT, 'HR')));
+            T.ok('pulsedex MSX-32 · …and an absent value carries no share', !/left out/.test(rowIn(Object.assign({}, CUT, { rmssd: null }), 'rMSSD')[5]), 'a share stands beside an absent value');
+          } else T.skip('pulsedex MSX-32 · the share note on the table row', 'PulseDex not co-loaded in this runner');
           var _sdShort = rowIn(SHORT, 'SDNN'),
             _rmShort = rowIn(SHORT, 'rMSSD'),
             _hrShort = rowIn(SHORT, 'HR'),
@@ -172887,9 +173158,9 @@
           return;
         }
         var NAMES = [
-          'arm R known answer: 19 AF windows, all flagged',
+          'arm R known answer: 19 AF windows, 18 flagged; the first one has two steady neighbours',
           'arm R known answer: 19 non-AF windows, none flagged',
-          'arm R planted error: with every window labelled normal, specificity reads 20 of 40',
+          'arm R planted error: with every window labelled normal, 18 of 40 windows are false alarms',
           'check: one changed window verdict is seen as a disagreement',
           'windows: the ectopy share of the shipped rule reaches the window verdict',
           'arm P: the window cut agrees with the published whole-record answer',

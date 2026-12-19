@@ -16,8 +16,9 @@
      validated    : established DERIVED HRV/repolarisation — rMSSD, SDNN, ln rMSSD, QTc, SD1, SD2,
                     pNN20, SDSD
      emerging     : published, device-dependent — DFA α1, CVHR index, decel. capacity,
-                    EDR resp rate, SD1/SD2, CR coupling, LF/HF
-     experimental : ECGDex composites — AF screen, HRV stability, RSA efficiency
+                    EDR resp rate, SD1/SD2, CR coupling, LF/HF; and the AF screen, which met
+                    its stated gates in one blind read on a public annotated set
+     experimental : ECGDex composites — HRV stability, RSA efficiency
    Load AFTER metric-registry.js, BEFORE ecgdex-render.js.
    ════════════════════════════════════════════════════════════════════════ */
 (function (global) {
@@ -298,7 +299,14 @@
     },
 
     /* ── EXPERIMENTAL — plausible ECGDex composite, not externally validated ── */
-    afScreen: { label: 'AF Screen', unit: '', goodDirection: 'down', depth: 'advanced', evidence: 'experimental', cite: 'Atrial-fibrillation irregularity screen — directional only, not diagnostic' },
+    afScreen: {
+      label: 'AF Screen',
+      unit: '',
+      goodDirection: 'down',
+      depth: 'advanced',
+      evidence: 'emerging',
+      cite: 'Atrial-fibrillation irregularity screen, not diagnostic. House rule that met its stated gates in one blind read on a public set with rhythm annotations. False alarms on people without fibrillation are not measured, and most records with little fibrillation are not named'
+    },
     /* The two statistics that the AF screen votes on, and the alternans figure, each print on the
        morphology card. Both statistics carry the tier of the screen that they feed. */
     afIrregularity: {
@@ -306,16 +314,16 @@
       unit: '',
       goodDirection: 'down',
       depth: 'advanced',
-      evidence: 'experimental',
-      cite: 'Mean coefficient of variation of RR over 32-beat windows — an input of the AF screen, not diagnostic'
+      evidence: 'emerging',
+      cite: 'Mean coefficient of variation of RR, with the ectopic intervals out, over five neighbour windows of 32 beats — an input of the AF screen, not diagnostic'
     },
     afEntropy: {
       label: 'ΔRR entropy',
       unit: '',
       goodDirection: 'down',
       depth: 'advanced',
-      evidence: 'experimental',
-      cite: 'Mean normalised Shannon entropy of ΔRR in 25 ms bins over 32-beat windows — an input of the AF screen, not diagnostic'
+      evidence: 'emerging',
+      cite: 'Mean normalised Shannon entropy of ΔRR in 25 ms bins, with the ectopic intervals out, over five neighbour windows of 32 beats — an input of the AF screen, not diagnostic'
     },
     twaUv: {
       label: 'T-wave alternans',
