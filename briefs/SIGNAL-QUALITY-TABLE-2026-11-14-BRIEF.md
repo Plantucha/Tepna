@@ -4,7 +4,7 @@
   SPDX-License-Identifier: Apache-2.0
 -->
 
-**Status:** IN-PROGRESS (the ECGDex pilot, the §7.4 spine move and the PpgDex, EEGDex and OxyDex adoptions are COMPLETE; §7 rolls the table out to MotionDex, CPAPDex and GlucoDex, and the H10 drift reference of OxyDex stays open) · **Created:** 2026-11-14
+**Status:** IN-PROGRESS (the ECGDex pilot, the §7.4 spine move and the PpgDex, EEGDex, OxyDex and MotionDex adoptions are COMPLETE; §7 rolls the table out to CPAPDex and GlucoDex, and the H10 drift reference of OxyDex stays open) · **Created:** 2026-11-14
 
 # Signal-quality table — every Dex shows its sensors before its results
 
@@ -349,6 +349,17 @@ Assignee: decided on the agent board (`--kind decision`, 2026-11-14).
      and it counts the other plateaus beside the share.
    - Rail, SNR and mains are `not-applicable`: 100 % is a legal SpO₂ value, and a derived number
      has no signal band. A night from an export holds no samples, so the card prints that reason.
+
+7. MotionDex (DONE 2026-12-19). The table stands above the key metrics, and a rich export carries
+   `signalQuality`. Four columns: the armband accelerometer, the chest accelerometer, the gyroscope
+   and the magnetometer.
+   - **The rate cell reads `DexClock.hostAxis` on the two stamps of each row.** The older app files
+     in the corpus derive one stamp from the other, so the cell is `failed` there and says so.
+   - **The flatline cell counts a run of one second or more** in which x, y and z all hold one value.
+     A run on a single axis is no fault, because a still sensor repeats a value.
+   - Rail, reference, SNR and mains are `not-applicable`, each with its reason. No declared range of
+     an accelerometer stream reaches this node, and the armband and the chest move apart.
+   - A review session starts from an export and holds no samples, so the page prints that reason.
 
 ## 8 · Open questions
 

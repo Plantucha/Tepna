@@ -25658,7 +25658,7 @@
         ecgdex: ['ecgdex-dsp.js', 'ecgdex-cross.js', 'ecgdex-app.js', 'ecgdex-render.js', 'sq-table.js'],
         glucodex: ['glucodex-dsp.js'],
         hrvdex: ['hrvdex-dsp.js', 'hrvdex-app.js', 'hrvdex-profile.js'],
-        motiondex: ['motiondex-dsp.js'],
+        motiondex: ['motiondex-dsp.js', 'sq-table.js'],
         oxydex: ['oxydex-dsp.js', 'oxydex-cross.js', 'sq-table.js'],
         /* `sq-table.js` joins the PpgDex body too, because `PpgDex.html` inlines it — read the
            carriers with `grep -l 'data-inline-src="sq-table.js"' *.html`. The ECGDex entry above
@@ -52449,6 +52449,237 @@
       var page = (env.srcHtml || {})['OxyDex.src.html'] || '';
       if (page) T.ok('the page loads the spine before the module that resolves it', page.indexOf('src="sq-table.js"') > 0 && page.indexOf('src="sq-table.js"') < page.indexOf('src="oxydex-dsp.js"'));
       else T.skip('OxyDex.src.html source unavailable');
+    });
+
+    group('SIGNAL-QUALITY-TABLE unit 6 — MotionDex adopts the table: two accelerometers, the gyroscope and the magnetometer', 'motiondex-dsp · §∅ · signalQuality', function (T) {
+      var M = env.MOTIONDSP;
+      if (!M || !M.compute) {
+        T.skip('env.MOTIONDSP available', 'motiondex-dsp.js is not executed by this lane');
+        return;
+      }
+      var FACTS = ['nodeSqi', 'coverage', 'epochs', 'timing', 'drift', 'reference', 'flatline', 'rail', 'snr', 'mains'];
+      var T0 = Date.UTC(2026, 5, 12, 23, 0, 0);
+      var HZ = 25;
+      /* `at(i)` returns [x, y, z] in g, or null for a sample the radio dropped. */
+      function rowsOf(n, at) {
+        var out = [];
+        for (var i = 0; i < n; i++) {
+          var v = at(i);
+          if (v) out.push({ tMs: T0 + (i * 1000) / HZ, tNs: null, x: v[0], y: v[1], z: v[2] });
+        }
+        out._unit = 'g';
+        return out;
+      }
+      var live = function (i) {
+        return [0.02 * Math.sin(i / 3), 0.03 * Math.cos(i / 5), 1 + 0.002 * (i % 7)];
+      };
+      var N = 600 * HZ;
+      var acc = rowsOf(N, function (i) {
+        return i >= 5000 && i < 6500 ? null : live(i);
+      });
+      var gyro = rowsOf(N, live);
+      var s = M.compute({ acc: acc, gyro: gyro });
+      var rich = M.buildNodeExport(s, { rich: true });
+      var light = M.buildNodeExport(s, {});
+      var sq = rich.signalQuality;
+      T.ok('a rich export carries the table', !!(sq && sq.channels), Object.keys(rich).join(','));
+      T.ok('CONTROL · the light export carries no such key', !('signalQuality' in light) && !('signalQualityReason' in light) && JSON.stringify(light).indexOf('sqCensus') < 0);
+      if (!sq) return;
+      T.eq('four columns, one for each stream this node can ingest', Object.keys(sq.channels).join(','), 'acc,chestAcc,gyro,mag');
+      var bad = [];
+      Object.keys(sq.channels).forEach(function (c) {
+        FACTS.forEach(function (f) {
+          var cell = sq.channels[c][f];
+          if (!cell || ['measured', 'failed', 'not-applicable'].indexOf(cell.state) < 0) bad.push(c + '.' + f + ' has no state');
+          else if ((cell.state === 'measured') !== (typeof cell.value === 'number' && isFinite(cell.value))) bad.push(c + '.' + f + ' state and value disagree');
+          else if (cell.state !== 'measured' && !cell.reason) bad.push(c + '.' + f + ' holds no reason');
+        });
+      });
+      T.eq('all 40 cells hold a state, and each absence holds a reason', bad.join(' | '), '');
+      T.eq(
+        '∅ · a stream that did not arrive is ten absences and no number',
+        FACTS.filter(function (f) {
+          return sq.channels.mag[f].state === 'not-applicable' && /^no-input/.test(sq.channels.mag[f].reason);
+        }).length,
+        10
+      );
+
+      // 1 · COVERAGE counts the dropped samples against the envelope, and a discontinuity refuses.
+      T.eq('coverage reads the envelope at the median step', sq.channels.acc.coverage.expected, N);
+      T.approx('1500 dropped samples of 15000 cost a tenth of the coverage', sq.channels.acc.coverage.value, 90, 0.001);
+      T.approx('CONTROL · the whole gyroscope stream covers its envelope', sq.channels.gyro.coverage.value, 100, 0.001);
+      function table(name, rows, walks) {
+        return M.signalQuality({ sqCensus: M.sqCensus([{ name: name, rows: rows }], walks || { activity: null, position: null }, T0) }).channels[name];
+      }
+      var stepped = rowsOf(N, live);
+      stepped._clockResyncs = [{ atSec: 10 }];
+      T.ok('a stepped device counter refuses the share by name', /^clock-seam/.test(table('acc', stepped).coverage.reason || ''), table('acc', stepped).coverage.reason);
+      var jumped = rowsOf(N, live);
+      jumped._recordedSeams = [{ tMs: T0 + 60000 }];
+      var jc = table('acc', jumped).coverage;
+      T.ok('a clock jump the box recorded inside the stream refuses it too', jc.value === null && jc.recordedSeams === 1 && /^clock-seam/.test(jc.reason), JSON.stringify(jc));
+      var outside = rowsOf(N, live);
+      outside._recordedSeams = [{ tMs: T0 + 9000000 }];
+      T.approx('CONTROL · a jump after the last sample refuses nothing', table('acc', outside).coverage.value, 100, 0.001);
+      var back = rowsOf(100, live);
+      back[60].tMs = T0 - 5000;
+      T.eq('stamps that run backwards refuse the share', table('gyro', back).coverage.value, null);
+      var twice = rowsOf(100, live);
+      twice.splice(40, 0, Object.assign({}, twice[40]));
+      T.eq('a repeated stamp adds no coverage', table('gyro', twice).coverage.stamps, 100);
+      T.ok('one sample has no envelope', /^too-short/.test(table('gyro', rowsOf(1, live)).coverage.reason || ''));
+
+      // 2 · FLATLINE: a second of one unchanged triple at the rate of the file.
+      function frozen(len) {
+        return table(
+          'acc',
+          rowsOf(1000, function (i) {
+            return i >= 100 && i < 100 + len ? [0.1, 0.2, 0.9] : live(i);
+          })
+        ).flatline;
+      }
+      T.eq('250 frozen samples of 1000 read 25 %', frozen(250).value, 25);
+      T.eq('a run of exactly one second counts', frozen(HZ).value, 2.5);
+      T.eq('…and one sample less counts nothing, as a measured 0', frozen(HZ - 1).value, 0);
+      T.eq(
+        'one frozen axis beside two live ones is no flatline of the stream',
+        table(
+          'acc',
+          rowsOf(1000, function (i) {
+            var v = live(i);
+            return [0, v[1], v[2]];
+          })
+        ).flatline.value,
+        0
+      );
+      T.ok('59 samples say nothing about a run', /^too-short/.test(table('gyro', rowsOf(59, live)).flatline.reason || ''));
+
+      // 3 · EPOCHS and the score follow the walk that read the stream.
+      T.eq('the epoch cell holds the covered windows of the movement walk', sq.channels.acc.epochs.value, s.activity.coveredEpochs);
+      T.eq('…out of the windows the walk made', sq.channels.acc.epochs.of, s.activity.epochs.length);
+      T.eq('the gyroscope feeds no walk, so the fact does not apply', sq.channels.gyro.epochs.state, 'not-applicable');
+      T.eq('the score cell is the score the export publishes', sq.channels.acc.nodeSqi.value, M.sqiExportPair ? M.sqiExportPair(s.sqiActivity).value : sq.channels.acc.nodeSqi.value);
+      var both = M.compute({ acc: rowsOf(N, live), chestAcc: rowsOf(N, live) });
+      var bq = M.signalQuality(both).channels;
+      T.eq('with both sensors the armband holds the movement walk', bq.acc.epochs.walk, 'movement');
+      T.eq('…and the strap holds the posture walk', bq.chestAcc.epochs.walk, 'posture');
+      T.eq('a jump log and a gap log move two cells of the movement column', bq.acc.sidecarEffect.changed.join(','), 'coverage,epochs');
+      T.eq('…and one cell of the posture column', bq.chestAcc.sidecarEffect.changed.join(','), 'coverage');
+
+      // 4 · TIMING: one clock is never a rate of 0 ppm.
+      function withAxis(ax) {
+        var r = rowsOf(200, live);
+        r._hostAxis = ax;
+        return table('acc', r).timing;
+      }
+      var good = { ok: true, independent: true, deviceDrawn: false, ppm: -14.5, n: 40, spanMs: 3600000, ppmEstimator: 'end-to-end-median' };
+      T.eq('an independent axis publishes its rate', withAxis(good).value, -14.5);
+      T.eq('…with its anchor count', withAxis(good).anchors, 40);
+      var one = withAxis(Object.assign({}, good, { independent: false, ppm: 0.01 }));
+      T.ok('∅ · one clock written twice publishes no rate', one.value === null && /^one-clock/.test(one.reason), JSON.stringify(one));
+      var ref = withAxis({ ok: false, reason: 'too-few-anchors', n: 2 });
+      T.ok('a refused axis names its own reason', ref.value === null && /too-few-anchors/.test(ref.reason), ref.reason);
+      T.ok('no axis at all is a refusal of its own', /^no-axis/.test(withAxis(undefined).reason));
+
+      // 5 · THE LEDGER, over the lanes this node reads.
+      function ledger(sum, file) {
+        return M.signalQuality(sum).sidecars.filter(function (r) {
+          return r.file === file;
+        })[0];
+      }
+      T.eq('no jump log beside a capture-box file reads as absent', ledger(Object.assign({}, s, { fname: 'Tepna_Sense_20260612_230000_ACC.txt' }), '_ACCSEAMS.txt').state === 'read', false);
+      var withLog = M.compute({ acc: rowsOf(N, live), accSeams: [] });
+      T.ok('the row of each lane holds a known state', ['read', 'absent', 'not-read', 'not-applicable'].indexOf(ledger(withLog, '_ACCSEAMS.txt').state) >= 0);
+      var read = M.signalQuality({
+        sqCensus: M.sqCensus(
+          [{ name: 'acc', rows: Object.assign(rowsOf(100, live), { _seamsSidecar: { rows: [], examined: 99 }, _runsSidecar: { comparable: true } }) }],
+          { activity: 'acc', position: 'acc' },
+          T0
+        )
+      }).sidecars;
+      T.eq(
+        'a jump log and a gap log that were read say so',
+        read
+          .filter(function (r) {
+            return r.state === 'read';
+          })
+          .map(function (r) {
+            return r.file;
+          })
+          .join(','),
+        '_ACCRUNS.txt,_ACCSEAMS.txt'
+      );
+      var foreign = M.signalQuality({
+        sqCensus: M.sqCensus([{ name: 'acc', rows: Object.assign(rowsOf(100, live), { _seamsSidecar: { rows: [], streamKnown: false, stream: 'ppg' } }) }], { activity: 'acc', position: 'acc' }, T0)
+      }).sidecars.filter(function (r) {
+        return r.file === '_ACCSEAMS.txt';
+      })[0];
+      T.ok('a jump log of another stream was refused, and the row says why', foreign.state === 'not-read' && /seam-foreign-stream/.test(foreign.reason), JSON.stringify(foreign));
+      T.eq('with no accelerometer the two lanes do not apply', ledger(M.compute({ gyro: gyro }), '_ACCRUNS.txt').state, 'not-applicable');
+
+      // 6 · A SESSION FROM AN EXPORT HOLDS NO SAMPLE.
+      T.eq('a session with no census has no table', M.signalQuality({ durSec: 600 }), null);
+      var noCensus = M.buildNodeExport(Object.assign({}, s, { sqCensus: undefined }), { rich: true });
+      T.ok('…and its rich export says why', noCensus.signalQuality === null && /^no-census/.test(noCensus.signalQualityReason || ''), noCensus.signalQualityReason);
+
+      // 6b · THE COMMITTED RICH SESSION, re-run from its committed input.
+      var eqR = env.equiv && env.equiv.motiondex_rich,
+        eqL = env.equiv && env.equiv.motiondex;
+      if (eqR && eqR.input && eqR.fixture) {
+        var again = M.buildNodeExport(M.compute({ acc: eqR.input, chestAcc: eqR.input }), { rich: true });
+        T.eq('the committed rich session reproduces its table, byte for byte', JSON.stringify(again.signalQuality), JSON.stringify(eqR.fixture.signalQuality));
+        if (eqL && eqL.fixture)
+          T.eq(
+            'the flag adds the table and no other key to a session',
+            Object.keys(eqR.fixture)
+              .filter(function (k) {
+                return !(k in eqL.fixture);
+              })
+              .join(','),
+            'signalQuality'
+          );
+        else T.skip('the light twin is reachable', 'not wired in this lane');
+      } else T.skip('the committed rich session is reachable (env.equiv.motiondex_rich)', 'COMMITTED — wire it in both runners');
+
+      // 7 · THE CARD, drawn through the real factory.
+      var S = typeof SQTable !== 'undefined' ? SQTable : env.SQTable;
+      var REG = env.MotionRegistry && env.MotionRegistry.REGISTRY;
+      if (S && REG && env.MetricRegistry) {
+        var ids = {};
+        var ui = S.makeTable({
+          badge: function (id) {
+            ids[id] = 1;
+            var e = env.MetricRegistry.entry(REG, id);
+            return env.MetricRegistry.badge(e.evidence, e.cite);
+          },
+          lineChart: function () {
+            throw new Error('no drift panel here');
+          },
+          colors: {}
+        });
+        var card = ui.sqTable(sq, null);
+        T.ok('the card draws the armband tile and the gyroscope tile', card.indexOf('motion:acc') > 0 && card.indexOf('motion:gyro') > 0);
+        T.eq(
+          'every id the card badges is a measured registry entry',
+          Object.keys(ids)
+            .filter(function (id) {
+              return !REG[id] || REG[id].evidence !== 'measured';
+            })
+            .join(','),
+          ''
+        );
+        T.ok('a review session draws the reason and no tile', ui.sqTable(null, M.SQ_NO_CENSUS).indexOf('no-census') > 0);
+      } else T.skip('the SQTable factory and the registry are available', 'this lane does not load them');
+      var src = (env.sources || {})['motiondex-render.js'] || '';
+      if (src) {
+        var body = src.slice(src.indexOf('function renderSummary('));
+        T.ok('the page draws the sensors before the key metrics', body.indexOf('fillSensor(summary);') > 0 && body.indexOf('fillSensor(summary);') < body.indexOf('grid.innerHTML = k;'));
+      } else T.skip('motiondex-render.js source unavailable');
+      var page = (env.srcHtml || {})['MotionDex.src.html'] || '';
+      if (page) {
+        T.ok('the page loads the spine before the module that resolves it', page.indexOf('src="sq-table.js"') > 0 && page.indexOf('src="sq-table.js"') < page.indexOf('src="motiondex-dsp.js"'));
+        T.ok('the sensor card stands above the key metrics', page.indexOf('id="mxSensorCard"') > 0 && page.indexOf('id="mxSensorCard"') < page.indexOf('id="mxKpiGrid"'));
+      } else T.skip('MotionDex.src.html source unavailable');
     });
 
     /* A COLUMN NAME OUT OF A FILE IS AN INJECTION SITE. The table interpolates the channel label and

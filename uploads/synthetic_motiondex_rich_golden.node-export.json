@@ -1,0 +1,819 @@
+{
+  "kernel": {
+    "version": "1.0.0",
+    "hash": "118ebed5"
+  },
+  "schema": {
+    "name": "ganglior.node-export",
+    "version": "2.0",
+    "node": "MotionDex",
+    "nodeVersion": "1.0",
+    "bus": "ganglior"
+  },
+  "recording": {
+    "startEpochMs": 1781128800000,
+    "durSec": 120,
+    "timing": {
+      "timingSource": "none",
+      "independent": false,
+      "anchors": 32,
+      "spanMs": 119230.7677,
+      "ppm": null,
+      "spanPpm": null,
+      "ppmEstimator": null,
+      "ppmUncertainty": null,
+      "resyncs": 0,
+      "seams": 0,
+      "rate": null,
+      "rateRaw": null,
+      "rateApplied": null,
+      "fsSource": null,
+      "reason": "device axis is DRAWN — 70.97 % of inter-sample deltas share one value (≥ 67 %); this column is a synthesised counter, not a clock, so there is no second timebase to discipline against; host ≡ device — residual spread 0.92 ms ≤ 2 ms (one stamp quantum); this host column is not an independent clock"
+    },
+    "hostAxis": {
+      "ok": true,
+      "applied": false,
+      "stream": "acc",
+      "anchors": 32,
+      "anchorsDroppedPreResync": null,
+      "ppm": null,
+      "spanPpm": null,
+      "ppmReason": "device axis is DRAWN — 70.97 % of inter-sample deltas share one value (≥ 67 %); this column is a synthesised counter, not a clock, so there is no second timebase to discipline against",
+      "drawnColumn": {
+        "ppm": -0.9409523922553402,
+        "spanPpm": -6.438774276186211
+      },
+      "spanMs": 119230.7677,
+      "maxStepMs": 0.07660000000032596,
+      "independent": false,
+      "spreadMs": 0.9239999999990687,
+      "deviceDrawn": true,
+      "drawnShare": 0.7096774193548387,
+      "timingSource": "none",
+      "stability": null,
+      "reason": null,
+      "resyncs": null
+    },
+    "validity": {
+      "seams": null,
+      "seamsExamined": null,
+      "seamsPlaced": null,
+      "seamsUnplaced": null,
+      "seamsBoundMs": null,
+      "seamsStream": "acc",
+      "seamsDeviceAxis": null,
+      "seamsReason": "no-seam-sidecar"
+    }
+  },
+  "motion": {
+    "streams": {
+      "acc": 3120,
+      "gyro": 0,
+      "mag": 0,
+      "chestAcc": 3120
+    },
+    "ingest": {
+      "acc": {
+        "implausible": 0,
+        "unmapped": 0,
+        "unmappedReason": null,
+        "short": 0,
+        "blankX": 0
+      },
+      "gyro": null,
+      "mag": null,
+      "chestAcc": {
+        "implausible": 0,
+        "unmapped": 0,
+        "unmappedReason": null,
+        "short": 0,
+        "blankX": 0
+      }
+    },
+    "supineFrac": 1,
+    "dwellFrac": {
+      "supine": 1,
+      "prone": 0,
+      "left": 0,
+      "right": 0,
+      "upright": 0,
+      "unknown": 0
+    },
+    "dwellCoveredEpochs": 4,
+    "dwellLowCoverageEpochs": 0,
+    "dwellCoveredFrac": 1,
+    "dwellFracReason": null,
+    "coveredFrac": 1,
+    "immobileFrac": 1,
+    "immobileFracReason": null,
+    "movementIndex": 0,
+    "meanEnmoG": 0.007678413123656542,
+    "madG": 0.013674461243882696,
+    "p95EnmoG": 0.024330973625183105,
+    "meanAccG": 1.0012804668301192,
+    "accelStatsReason": null,
+    "nonwearFrac": null,
+    "nonwearBlocksJudged": 0,
+    "nonwearReason": "span-below-block",
+    "interdailyStability": null,
+    "intradailyVariability": null,
+    "isIvReason": "span-below-24h",
+    "l5EnmoG": null,
+    "m10EnmoG": null,
+    "relativeAmplitude": null,
+    "l5M10Reason": "span-below-24h",
+    "cosinorMesorG": null,
+    "cosinorAmplitudeG": null,
+    "cosinorAcrophaseMin": null,
+    "cosinorRhythmFrac": null,
+    "cosinorReason": "span-below-24h",
+    "activitySeries": [
+      {
+        "tMs": 1781128800000,
+        "count": 0,
+        "moving": false,
+        "reason": null
+      },
+      {
+        "tMs": 1781128830000,
+        "count": 0,
+        "moving": false,
+        "reason": null
+      },
+      {
+        "tMs": 1781128860000,
+        "count": 0,
+        "moving": false,
+        "reason": null
+      },
+      {
+        "tMs": 1781128890000,
+        "count": 0,
+        "moving": false,
+        "reason": null
+      }
+    ],
+    "activityCadenceSec": 30,
+    "lowCoverageEpochs": 0,
+    "blankedEpochs": null,
+    "blankedEpochsReason": "no-runs-sidecar",
+    "constantMagnitudeEpochs": 0,
+    "respRateBrpm": 15.1,
+    "respRateMethod": "acc-spectral-viterbi",
+    "respRateReason": null,
+    "effortSeries": [
+      {
+        "tMs": 1781128800000,
+        "amp": 0.0109,
+        "present": true
+      },
+      {
+        "tMs": 1781128810000,
+        "amp": 0.0106,
+        "present": true
+      },
+      {
+        "tMs": 1781128820000,
+        "amp": 0.0105,
+        "present": true
+      },
+      {
+        "tMs": 1781128830000,
+        "amp": 0.0108,
+        "present": true
+      },
+      {
+        "tMs": 1781128840000,
+        "amp": 0.0106,
+        "present": true
+      },
+      {
+        "tMs": 1781128850000,
+        "amp": 0.0107,
+        "present": true
+      },
+      {
+        "tMs": 1781128860000,
+        "amp": 0.0107,
+        "present": true
+      },
+      {
+        "tMs": 1781128870000,
+        "amp": 0.0107,
+        "present": true
+      },
+      {
+        "tMs": 1781128880000,
+        "amp": 0.0105,
+        "present": true
+      },
+      {
+        "tMs": 1781128890000,
+        "amp": 0.0106,
+        "present": true
+      },
+      {
+        "tMs": 1781128900000,
+        "amp": 0.0108,
+        "present": true
+      },
+      {
+        "tMs": 1781128910000,
+        "amp": 0.0072,
+        "present": true
+      }
+    ],
+    "effortCadenceSec": 10,
+    "effortFloorG": 0.004,
+    "sqi": 0.97,
+    "sqiReason": null,
+    "sqiActivity": 0.97,
+    "sqiActivityReason": null
+  },
+  "ganglior_events": [
+    {
+      "t": "22:00:00",
+      "tMs": 1781128800000,
+      "impulse": "posture_change",
+      "node": "MotionDex",
+      "conf": 0.97,
+      "meta": {
+        "position": "supine"
+      }
+    }
+  ],
+  "signalQuality": {
+    "epochSec": 30,
+    "channels": {
+      "acc": {
+        "stream": "motion:acc",
+        "scopeNote": "This column describes the armband accelerometer, over the whole recording.",
+        "inputNote": null,
+        "nodeSqi": {
+          "value": 0.97,
+          "unit": "quality score of the whole stream, 0 to 1",
+          "reason": null,
+          "flags": [],
+          "state": "measured"
+        },
+        "coverage": {
+          "value": 100,
+          "unit": "% of the recorded envelope with a sample",
+          "reason": null,
+          "samples": 3120,
+          "stamps": 3120,
+          "expected": 3120,
+          "stepSec": 0.03846159999999088,
+          "spanSec": 119.961537,
+          "resyncs": 0,
+          "recordedSeams": 0,
+          "state": "measured"
+        },
+        "epochs": {
+          "value": 4,
+          "unit": "windows",
+          "reason": null,
+          "walk": "movement",
+          "of": 4,
+          "windowSec": 30,
+          "lowCoverage": 0,
+          "blanked": null,
+          "state": "measured"
+        },
+        "timing": {
+          "value": null,
+          "unit": "ppm of the device rate against the host axis",
+          "reason": "device axis is DRAWN — 70.97 % of inter-sample deltas share one value (≥ 67 %); this column is a synthesised counter, not a clock, so there is no second timebase to discipline against",
+          "independent": false,
+          "deviceDrawn": true,
+          "timingSource": "none",
+          "anchors": 32,
+          "anchorsDroppedPreResync": null,
+          "spanMs": 119230.7677,
+          "spreadMs": 0.9239999999990687,
+          "ppmEstimator": "end-to-end-median",
+          "ppmUncertainty": null,
+          "applied": false,
+          "state": "failed"
+        },
+        "drift": {
+          "value": null,
+          "unit": "ppm of the night rate against a named reference",
+          "reason": "no-walk: this node builds no rate walk over the night — the axis rate beside it is the figure for the whole record",
+          "state": "not-applicable"
+        },
+        "reference": {
+          "value": null,
+          "unit": "difference against a second instrument",
+          "reason": "no-reference: the armband and the chest strap move apart, so neither holds the other to a number",
+          "state": "not-applicable"
+        },
+        "flatline": {
+          "value": 0,
+          "unit": "% of samples in a run of one unchanged x, y and z",
+          "reason": null,
+          "runs": 0,
+          "samples": 0,
+          "of": 3120,
+          "runLimitSamples": 26,
+          "runLimitSec": 1,
+          "stuckAxes": [],
+          "state": "measured"
+        },
+        "rail": {
+          "value": null,
+          "unit": "samples at the rail",
+          "reason": "no-range: a rail is the full-scale limit of the converter, and no declared range for this stream reaches this node",
+          "state": "not-applicable"
+        },
+        "snr": {
+          "value": null,
+          "unit": "ratio of in-band to out-of-band power",
+          "reason": "not-measured: this node computes no in-band ratio for a motion stream",
+          "state": "not-applicable"
+        },
+        "mains": {
+          "value": null,
+          "unit": "ratio of mains-band to in-band power",
+          "reason": "not-measured: this node computes no mains ratio for a motion stream",
+          "state": "not-applicable"
+        },
+        "sidecarEffect": {
+          "changed": [
+            "coverage",
+            "epochs"
+          ],
+          "unchanged": [
+            "nodeSqi",
+            "timing",
+            "drift",
+            "reference",
+            "flatline",
+            "rail",
+            "snr",
+            "mains"
+          ],
+          "how": "a clock jump from the jump log refuses the coverage share, and a held-value run from the gap log refuses the movement window that holds it; no other cell reads a sidecar",
+          "population": "the call graph of this table, read cell by cell; the claim is structural and no run was diffed",
+          "measuredOn": null
+        }
+      },
+      "chestAcc": {
+        "stream": "motion:chest",
+        "scopeNote": "This column describes the chest-strap accelerometer, over the whole recording.",
+        "inputNote": null,
+        "nodeSqi": {
+          "value": 0.97,
+          "unit": "quality score of the whole stream, 0 to 1",
+          "reason": null,
+          "flags": [],
+          "state": "measured"
+        },
+        "coverage": {
+          "value": 100,
+          "unit": "% of the recorded envelope with a sample",
+          "reason": null,
+          "samples": 3120,
+          "stamps": 3120,
+          "expected": 3120,
+          "stepSec": 0.03846159999999088,
+          "spanSec": 119.961537,
+          "resyncs": 0,
+          "recordedSeams": 0,
+          "state": "measured"
+        },
+        "epochs": {
+          "value": 4,
+          "unit": "windows",
+          "reason": null,
+          "walk": "posture",
+          "of": 4,
+          "windowSec": 30,
+          "lowCoverage": 0,
+          "blanked": null,
+          "state": "measured"
+        },
+        "timing": {
+          "value": null,
+          "unit": "ppm of the device rate against the host axis",
+          "reason": "device axis is DRAWN — 70.97 % of inter-sample deltas share one value (≥ 67 %); this column is a synthesised counter, not a clock, so there is no second timebase to discipline against",
+          "independent": false,
+          "deviceDrawn": true,
+          "timingSource": "none",
+          "anchors": 32,
+          "anchorsDroppedPreResync": null,
+          "spanMs": 119230.7677,
+          "spreadMs": 0.9239999999990687,
+          "ppmEstimator": "end-to-end-median",
+          "ppmUncertainty": null,
+          "applied": false,
+          "state": "failed"
+        },
+        "drift": {
+          "value": null,
+          "unit": "ppm of the night rate against a named reference",
+          "reason": "no-walk: this node builds no rate walk over the night — the axis rate beside it is the figure for the whole record",
+          "state": "not-applicable"
+        },
+        "reference": {
+          "value": null,
+          "unit": "difference against a second instrument",
+          "reason": "no-reference: the armband and the chest strap move apart, so neither holds the other to a number",
+          "state": "not-applicable"
+        },
+        "flatline": {
+          "value": 0,
+          "unit": "% of samples in a run of one unchanged x, y and z",
+          "reason": null,
+          "runs": 0,
+          "samples": 0,
+          "of": 3120,
+          "runLimitSamples": 26,
+          "runLimitSec": 1,
+          "stuckAxes": [],
+          "state": "measured"
+        },
+        "rail": {
+          "value": null,
+          "unit": "samples at the rail",
+          "reason": "no-range: a rail is the full-scale limit of the converter, and no declared range for this stream reaches this node",
+          "state": "not-applicable"
+        },
+        "snr": {
+          "value": null,
+          "unit": "ratio of in-band to out-of-band power",
+          "reason": "not-measured: this node computes no in-band ratio for a motion stream",
+          "state": "not-applicable"
+        },
+        "mains": {
+          "value": null,
+          "unit": "ratio of mains-band to in-band power",
+          "reason": "not-measured: this node computes no mains ratio for a motion stream",
+          "state": "not-applicable"
+        },
+        "sidecarEffect": {
+          "changed": [
+            "coverage"
+          ],
+          "unchanged": [
+            "nodeSqi",
+            "epochs",
+            "timing",
+            "drift",
+            "reference",
+            "flatline",
+            "rail",
+            "snr",
+            "mains"
+          ],
+          "how": "a clock jump from the jump log refuses the coverage share; no other cell reads a sidecar",
+          "population": "the call graph of this table, read cell by cell; the claim is structural and no run was diffed",
+          "measuredOn": null
+        }
+      },
+      "gyro": {
+        "stream": "motion:gyro",
+        "scopeNote": null,
+        "inputNote": "no-input: no gyroscope stream reached this node with this recording",
+        "nodeSqi": {
+          "value": null,
+          "unit": "quality score of the whole stream, 0 to 1",
+          "reason": "no-input: no gyroscope stream reached this node with this recording",
+          "state": "not-applicable"
+        },
+        "coverage": {
+          "value": null,
+          "unit": "% of the recorded envelope with a sample",
+          "reason": "no-input: no gyroscope stream reached this node with this recording",
+          "state": "not-applicable"
+        },
+        "epochs": {
+          "value": null,
+          "unit": "windows",
+          "reason": "no-input: no gyroscope stream reached this node with this recording",
+          "state": "not-applicable"
+        },
+        "timing": {
+          "value": null,
+          "unit": "ppm of the device rate against the host axis",
+          "reason": "no-input: no gyroscope stream reached this node with this recording",
+          "state": "not-applicable"
+        },
+        "drift": {
+          "value": null,
+          "unit": "ppm of the night rate against a named reference",
+          "reason": "no-input: no gyroscope stream reached this node with this recording",
+          "state": "not-applicable"
+        },
+        "reference": {
+          "value": null,
+          "unit": "difference against a second instrument",
+          "reason": "no-input: no gyroscope stream reached this node with this recording",
+          "state": "not-applicable"
+        },
+        "flatline": {
+          "value": null,
+          "unit": "% of samples",
+          "reason": "no-input: no gyroscope stream reached this node with this recording",
+          "state": "not-applicable"
+        },
+        "rail": {
+          "value": null,
+          "unit": "samples at the rail",
+          "reason": "no-input: no gyroscope stream reached this node with this recording",
+          "state": "not-applicable"
+        },
+        "snr": {
+          "value": null,
+          "unit": "ratio of in-band to out-of-band power",
+          "reason": "no-input: no gyroscope stream reached this node with this recording",
+          "state": "not-applicable"
+        },
+        "mains": {
+          "value": null,
+          "unit": "ratio of mains-band to in-band power",
+          "reason": "no-input: no gyroscope stream reached this node with this recording",
+          "state": "not-applicable"
+        },
+        "sidecarEffect": {
+          "changed": [],
+          "unchanged": [
+            "nodeSqi",
+            "coverage",
+            "epochs",
+            "timing",
+            "drift",
+            "reference",
+            "flatline",
+            "rail",
+            "snr",
+            "mains"
+          ],
+          "how": "no cell of this column reads a sidecar, so its value before and after one is the same number",
+          "population": "the call graph of this table, read cell by cell; the claim is structural and no run was diffed",
+          "measuredOn": null
+        }
+      },
+      "mag": {
+        "stream": "motion:mag",
+        "scopeNote": null,
+        "inputNote": "no-input: no magnetometer stream reached this node with this recording",
+        "nodeSqi": {
+          "value": null,
+          "unit": "quality score of the whole stream, 0 to 1",
+          "reason": "no-input: no magnetometer stream reached this node with this recording",
+          "state": "not-applicable"
+        },
+        "coverage": {
+          "value": null,
+          "unit": "% of the recorded envelope with a sample",
+          "reason": "no-input: no magnetometer stream reached this node with this recording",
+          "state": "not-applicable"
+        },
+        "epochs": {
+          "value": null,
+          "unit": "windows",
+          "reason": "no-input: no magnetometer stream reached this node with this recording",
+          "state": "not-applicable"
+        },
+        "timing": {
+          "value": null,
+          "unit": "ppm of the device rate against the host axis",
+          "reason": "no-input: no magnetometer stream reached this node with this recording",
+          "state": "not-applicable"
+        },
+        "drift": {
+          "value": null,
+          "unit": "ppm of the night rate against a named reference",
+          "reason": "no-input: no magnetometer stream reached this node with this recording",
+          "state": "not-applicable"
+        },
+        "reference": {
+          "value": null,
+          "unit": "difference against a second instrument",
+          "reason": "no-input: no magnetometer stream reached this node with this recording",
+          "state": "not-applicable"
+        },
+        "flatline": {
+          "value": null,
+          "unit": "% of samples",
+          "reason": "no-input: no magnetometer stream reached this node with this recording",
+          "state": "not-applicable"
+        },
+        "rail": {
+          "value": null,
+          "unit": "samples at the rail",
+          "reason": "no-input: no magnetometer stream reached this node with this recording",
+          "state": "not-applicable"
+        },
+        "snr": {
+          "value": null,
+          "unit": "ratio of in-band to out-of-band power",
+          "reason": "no-input: no magnetometer stream reached this node with this recording",
+          "state": "not-applicable"
+        },
+        "mains": {
+          "value": null,
+          "unit": "ratio of mains-band to in-band power",
+          "reason": "no-input: no magnetometer stream reached this node with this recording",
+          "state": "not-applicable"
+        },
+        "sidecarEffect": {
+          "changed": [],
+          "unchanged": [
+            "nodeSqi",
+            "coverage",
+            "epochs",
+            "timing",
+            "drift",
+            "reference",
+            "flatline",
+            "rail",
+            "snr",
+            "mains"
+          ],
+          "how": "no cell of this column reads a sidecar, so its value before and after one is the same number",
+          "population": "the call graph of this table, read cell by cell; the claim is structural and no run was diffed",
+          "measuredOn": null
+        }
+      }
+    },
+    "sidecars": [
+      {
+        "key": "PPGRUNS",
+        "file": "_PPGRUNS.txt",
+        "label": "Signal gaps — optical",
+        "state": "not-applicable",
+        "reason": "the box writes it beside an optical stream, which this node does not ingest"
+      },
+      {
+        "key": "PPGSEAMS",
+        "file": "_PPGSEAMS.txt",
+        "label": "Clock jumps — optical",
+        "state": "not-applicable",
+        "reason": "the box writes it beside an optical stream, which this node does not ingest"
+      },
+      {
+        "key": "ACCRUNS",
+        "file": "_ACCRUNS.txt",
+        "label": "Signal gaps — motion",
+        "state": "absent",
+        "reason": "no `_ACCRUNS.txt` reached this node, and this recording’s origin is unknown (no filename reached this node, so the recording’s origin is unknown — not assumed to be either writer), so whether a writer should have produced one is unknown as well"
+      },
+      {
+        "key": "PPG2WRUNS",
+        "file": "_PPG2WRUNS.txt",
+        "label": "Signal gaps — optical, 2nd stream",
+        "state": "not-applicable",
+        "reason": "the box writes it beside an optical stream, which this node does not ingest"
+      },
+      {
+        "key": "ACCRAWRUNS",
+        "file": "_ACCRAWRUNS.txt",
+        "label": "Signal gaps — motion, raw stream",
+        "state": "not-applicable",
+        "reason": "the box writes it for the ring, whose streams this node does not ingest"
+      },
+      {
+        "key": "ACCSEAMS",
+        "file": "_ACCSEAMS.txt",
+        "label": "Clock jumps — motion",
+        "state": "absent",
+        "reason": "no `_ACCSEAMS.txt` reached this node, and this recording’s origin is unknown (no filename reached this node, so the recording’s origin is unknown — not assumed to be either writer), so whether a writer should have produced one is unknown as well"
+      },
+      {
+        "key": "ECGRUNS",
+        "file": "_ECGRUNS.txt",
+        "label": "Signal gaps — ECG",
+        "state": "not-applicable",
+        "reason": "the box writes it beside an ECG stream, which this node does not ingest"
+      },
+      {
+        "key": "ECGSEAMS",
+        "file": "_ECGSEAMS.txt",
+        "label": "Clock jumps — ECG",
+        "state": "not-applicable",
+        "reason": "the box writes it beside an ECG stream, which this node does not ingest"
+      },
+      {
+        "key": "HRSEAMS",
+        "file": "_HRSEAMS.txt",
+        "label": "Clock jumps — heart rate",
+        "state": "not-applicable",
+        "reason": "it describes a heart-rate stream, which this node does not ingest"
+      },
+      {
+        "key": "PPISEAMS",
+        "file": "_PPISEAMS.txt",
+        "label": "Clock jumps — beat intervals",
+        "state": "not-applicable",
+        "reason": "it describes a beat-interval stream, which this node does not ingest"
+      },
+      {
+        "key": "RADIOCLOCK",
+        "file": "_RADIOCLOCK.csv",
+        "label": "Radio clock log",
+        "state": "not-read",
+        "reason": "a log of the radio clock, which binds to no stream, and no reader stands here"
+      },
+      {
+        "key": "LINK",
+        "file": "_LINK.csv",
+        "label": "Bluetooth link log",
+        "state": "not-read",
+        "reason": "one file per night, which binds to no stream, and no reader stands here"
+      },
+      {
+        "key": "RTCLOG",
+        "file": "_RTCLOG.csv",
+        "label": "Ring clock log",
+        "state": "not-applicable",
+        "reason": "the box writes it for the ring, whose streams this node does not ingest"
+      },
+      {
+        "key": "OXYFRAME",
+        "file": "_OXYFRAME.txt",
+        "label": "Ring contact log",
+        "state": "not-applicable",
+        "reason": "the box writes it for the ring, whose streams this node does not ingest"
+      },
+      {
+        "key": "CLOCK",
+        "file": "_CLOCK.csv",
+        "label": "Host clock log",
+        "state": "not-read",
+        "reason": "a journal of what disciplined the host clock, which binds to no stream, and no reader stands here"
+      },
+      {
+        "key": "PMDARRIVAL",
+        "file": "_PMDARRIVAL.csv",
+        "label": "Packet arrival log",
+        "state": "not-read",
+        "reason": "the box logs the arrival of each packet of these streams here, and no reader stands here"
+      },
+      {
+        "key": "CLOCKSYNC",
+        "file": "CLOCKSYNC.csv",
+        "label": "Device clock sync log",
+        "state": "not-read",
+        "reason": "a log of each clock-sync event and its skew, and no reader stands here"
+      },
+      {
+        "key": "PMDNEG",
+        "file": "PMDNEG.csv",
+        "label": "Stream rate agreement log",
+        "state": "not-read",
+        "reason": "the box logs the rate each stream agreed to here, and no reader stands here"
+      },
+      {
+        "key": "STARTS",
+        "file": "STARTS.csv",
+        "label": "Daemon start log",
+        "state": "not-read",
+        "reason": "a journal of each daemon start, which binds to no stream, and no reader stands here"
+      },
+      {
+        "key": "WORN",
+        "file": "WORN.csv",
+        "label": "Wear state log",
+        "state": "not-read",
+        "reason": "a journal of the wear state of each device, which binds to no stream, and no reader stands here"
+      },
+      {
+        "key": "WEDGEFIRE",
+        "file": "WEDGEFIRE.csv",
+        "label": "Device wedge log",
+        "state": "not-read",
+        "reason": "a journal of each device the box found wedged, which binds to no stream, and no reader stands here"
+      },
+      {
+        "key": "ADAPTERHCI",
+        "file": "ADAPTERHCI.csv",
+        "label": "Radio health log",
+        "state": "not-read",
+        "reason": "a health report for each radio, which binds to no stream, and no reader stands here"
+      },
+      {
+        "key": "OXYLIFE",
+        "file": "OXYLIFE.csv",
+        "label": "Ring lifecycle log",
+        "state": "not-applicable",
+        "reason": "the box writes it for the ring, whose streams this node does not ingest"
+      },
+      {
+        "key": "SESSIONDETECT",
+        "file": "SESSIONDETECT.csv",
+        "label": "CPAP session detector log",
+        "state": "not-applicable",
+        "reason": "the CPAP shadow runner writes it, and this node ingests no CPAP stream"
+      },
+      {
+        "key": "AS11CLOCK",
+        "file": "AS11CLOCK.csv",
+        "label": "CPAP device clock log",
+        "state": "not-applicable",
+        "reason": "the CPAP clock discipline writes it, and this node ingests no CPAP stream"
+      }
+    ]
+  }
+}
