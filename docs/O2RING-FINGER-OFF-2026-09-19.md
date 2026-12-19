@@ -84,6 +84,11 @@ a live signal at ch0 ≈ −388,849 … −361,701 (p2p 27,148, longest run 2). 
 kind table was the evidenced answer, and D5 removed the table.
 
 ## D · Bracketing of every ring 100-run ≥ T_STUCK in the corpus — the D5 basis
+
+**Correction, 2026-12-19.** The first bucket below says "= worn", and that word is wrong for the runs of 411 and 3,968
+samples. The ring reports no finger in both. `briefs/O2RING-RAW-DUAL-WAVELENGTH-FOLLOWUPS-2026-08-05-BRIEF.md` §8.6
+holds the evidence. The D5 ruling stands: the sidecar names nothing.
+
 164 runs, 140 files, **55 census ring-nights** (57 night dirs; 56 with ring PPG; 50 carry ≥ 1 such run). Window 375 samples
 (3 s) each side; "pulsatile" = ≥ 2 `156` markers and ≥ 20 distinct values.
 

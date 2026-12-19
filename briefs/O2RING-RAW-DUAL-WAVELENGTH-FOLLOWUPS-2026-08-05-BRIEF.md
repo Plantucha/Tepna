@@ -2,7 +2,7 @@
 Copyright 2026 Michal Planicka
 SPDX-License-Identifier: Apache-2.0
 -->
-**Status:** PROPOSED (2026-09-24: §8 writes the 2026-09-06 vendor answer on stuck values into a brief (prior art, not a new finding) and adds a PRE-REGISTERED capture design, NOT RUN, whose retrospective arm (§8.5) is the next step · parked 2026-09-02 — this is the protocol-TRUTH record and it survives alongside its parent, which owns the BUILD questions; do not retire either (they overlap only on the upstream contribution). The shipped signed-read defect is fixed (340166f5) and the stream is captured nightly (`ppg2wr` at `capture.py:3520`, `nightqc.ppg2w_contact`). Open: **§7.2 wavelength identity** needs an optical stimulus the lab cannot supply (§5's catch-22) — the named cheapest route is the ring WORN on a daylight walk with capture running; ✅ **§7.3 MEASURED 2026-09-05 (Heron, box read-only, 7 worn sessions):** on `0x04` the isolated `156` is ONE ROW PER BEAT (ratio 0.986–0.996 on every long night, modal row gap = 125 × 60/PR + 1, PERIODIC refuted) — §2.1's 1.22 was a 403 s fragment; the `0x03` 1.96 half and ~~**§7.4's 112.9-vs-125 Hz**~~ **§7.4 MEASURED 2026-09-06 (Wren): 125.058 Hz over 119.7 s, the 125.000 ADC to 0.05 % — the 112.9 does not reproduce, and marker subtraction makes it WORSE on this stream (124.444), opposite to `0x05`. `0x03` is now captured nightly as the opt-in `pletha` stream (#2282).** The `0x03` marker half is answered with it (0.534/s against 62.0 bpm, ~0.5 per beat, not 1.96). **Owner:** owner (daylight walk) ~~/ Heron (§7.4 probe, needs the ring worn outside a capture night)~~ (superseded 2026-09-06 — see the "§7.4 MEASURED 2026-09-06" clause) · **Next step:** the daylight walk — it is the only one needing weather. ⚠ **TRIAGED 2026-09-06 (Finch, offline, no device; verified on main 2026-09-09, Kestrel): §7.1's rate discrepancy is ALREADY RESOLVED IN CODE and this brief never recorded it.** #1596 (`a2ab5a7f`) measured **282,402 of 284,420 buffers pinned at the 102-record reply cap across 39 real files** — the device fills faster than a 1 Hz drain empties it, so the nightly ~100 Hz is `CAP × poll rate` and not a property of the stream, and the excess was being silently lost. The second mid-cycle drain fixed the loss. §7.1's *'153 × ⅔ = 102'* note is therefore a numerical coincidence rather than the mechanism, and `~153 Hz` is the origin-forced estimator's bias against a 7.9-record intercept (`oxyii.parse_rt_ppg` records 125.7 Hz by least squares over 35 unsaturated replies — consistent with the 125.000 ADC). ~~What is left is not a puzzle but a measurement nobody takes → residue `2026-09-06-ppg2w-fill-rate-unmeasured`~~ (superseded 2026-09-19 — see the later clause) · ⚠ **RE-VERIFIED 2026-09-19 (Wren, box + tree):** landed in the surface I checked since 09-09 (subjects /ppg2w|dual|wavelength|fill.rate|0x05|pletha/): #2433 (2026-09-12) measured the ppg2w FILL rate for the first time (~200 Hz) and residue `2026-09-06-ppg2w-fill-rate-unmeasured` is closed `fixed #2433`; #2436 (09-13) records that the 200 Hz was already written down and two briefs disagreed. §7.2 (wavelength identity, daylight walk) has no landing and is the only open item. BOX: `ppg2w` still captured nightly (2026-09-17: 4,451,693 rows). Corpus note from the 2026-09-18 census (56 nights): the ppg2w channels produce ZERO constant runs ≥ 5 at any threshold — values in the ~10^6 range never repeat — so the §∅ run-length sidecar is inert on this stream by construction; the ring's 0 / 199 / 100 populations live on `0x03` `channel 0` only) · **Residue:** 2026-09-06-ppg2w-fill-rate-unmeasured · **Created:** 2026-08-05 · **RE-VERIFIED 2026-11-04 (Osprey), tree-only: unchanged, and the CHEAPEST open item needs no device.** §7.2 (wavelength identity) still waits on the owner's daylight walk, which weather gates. §8.5's retrospective arm is still NOT RUN, and it reads two sessions already on the box from 2026-09-19 — it costs no hardware time and may settle the S1 decision, leaving S5 as the only segment worth a session. No commit since 2026-09-24 touches `ppg2w` on the capture side.
+**Status:** PROPOSED (2026-12-19: the retrospective arm of §8.5 ran, and §8.6 holds its result: the S1 decision is OPTICAL; §7.2 and segment S5 stay open · 2026-09-24: §8 writes the 2026-09-06 vendor answer on stuck values into a brief (prior art, not a new finding) and adds a PRE-REGISTERED capture design, whose capture is NOT RUN · parked 2026-09-02 — this is the protocol-TRUTH record and it survives alongside its parent, which owns the BUILD questions; do not retire either (they overlap only on the upstream contribution). The shipped signed-read defect is fixed (340166f5) and the stream is captured nightly (`ppg2wr` at `capture.py:3520`, `nightqc.ppg2w_contact`). Open: **§7.2 wavelength identity** needs an optical stimulus the lab cannot supply (§5's catch-22) — the named cheapest route is the ring WORN on a daylight walk with capture running; ✅ **§7.3 MEASURED 2026-09-05 (Heron, box read-only, 7 worn sessions):** on `0x04` the isolated `156` is ONE ROW PER BEAT (ratio 0.986–0.996 on every long night, modal row gap = 125 × 60/PR + 1, PERIODIC refuted) — §2.1's 1.22 was a 403 s fragment; the `0x03` 1.96 half and ~~**§7.4's 112.9-vs-125 Hz**~~ **§7.4 MEASURED 2026-09-06 (Wren): 125.058 Hz over 119.7 s, the 125.000 ADC to 0.05 % — the 112.9 does not reproduce, and marker subtraction makes it WORSE on this stream (124.444), opposite to `0x05`. `0x03` is now captured nightly as the opt-in `pletha` stream (#2282).** The `0x03` marker half is answered with it (0.534/s against 62.0 bpm, ~0.5 per beat, not 1.96). **Owner:** owner (daylight walk) ~~/ Heron (§7.4 probe, needs the ring worn outside a capture night)~~ (superseded 2026-09-06 — see the "§7.4 MEASURED 2026-09-06" clause) · **Next step:** the daylight walk — it is the only one needing weather. ⚠ **TRIAGED 2026-09-06 (Finch, offline, no device; verified on main 2026-09-09, Kestrel): §7.1's rate discrepancy is ALREADY RESOLVED IN CODE and this brief never recorded it.** #1596 (`a2ab5a7f`) measured **282,402 of 284,420 buffers pinned at the 102-record reply cap across 39 real files** — the device fills faster than a 1 Hz drain empties it, so the nightly ~100 Hz is `CAP × poll rate` and not a property of the stream, and the excess was being silently lost. The second mid-cycle drain fixed the loss. §7.1's *'153 × ⅔ = 102'* note is therefore a numerical coincidence rather than the mechanism, and `~153 Hz` is the origin-forced estimator's bias against a 7.9-record intercept (`oxyii.parse_rt_ppg` records 125.7 Hz by least squares over 35 unsaturated replies — consistent with the 125.000 ADC). ~~What is left is not a puzzle but a measurement nobody takes → residue `2026-09-06-ppg2w-fill-rate-unmeasured`~~ (superseded 2026-09-19 — see the later clause) · ⚠ **RE-VERIFIED 2026-09-19 (Wren, box + tree):** landed in the surface I checked since 09-09 (subjects /ppg2w|dual|wavelength|fill.rate|0x05|pletha/): #2433 (2026-09-12) measured the ppg2w FILL rate for the first time (~200 Hz) and residue `2026-09-06-ppg2w-fill-rate-unmeasured` is closed `fixed #2433`; #2436 (09-13) records that the 200 Hz was already written down and two briefs disagreed. §7.2 (wavelength identity, daylight walk) has no landing and is the only open item. BOX: `ppg2w` still captured nightly (2026-09-17: 4,451,693 rows). Corpus note from the 2026-09-18 census (56 nights): the ppg2w channels produce ZERO constant runs ≥ 5 at any threshold — values in the ~10^6 range never repeat — so the §∅ run-length sidecar is inert on this stream by construction (REFUTED 2026-12-19, §8.6: the flashlight segment holds both channels at zero, and the sidecar wrote the row); the ring's 0 / 199 / 100 populations live on `0x03` `channel 0` only) · **Residue:** 2026-09-06-ppg2w-fill-rate-unmeasured · **Created:** 2026-08-05 · **RE-VERIFIED 2026-11-04 (Osprey), tree-only: unchanged, and the CHEAPEST open item needs no device.** §7.2 (wavelength identity) still waits on the owner's daylight walk, which weather gates. §8.5's retrospective arm is still NOT RUN, and it reads two sessions already on the box from 2026-09-19 — it costs no hardware time and may settle the S1 decision, leaving S5 as the only segment worth a session. No commit since 2026-09-24 touches `ppg2w` on the capture side.
 
 > **TRIAGED 2026-09-01 — one open question, and it is a MEASUREMENT question.** §1's defect (signed channels read unsigned) is stated; §2 CONFIRMED `rows − markers = 124.91 Hz`, independently reproducing the 125.000 ADC, and §2.1a's 2026-08-20 update REFUTES the 100 Hz reading — the delivered rate is the **cap**, not the device. §3 is WITHDRAWN (again) — 'AC/DC is ten times too large' does not hold. §4 identifies `0x03` as the real waveform, a different stream from `0x05`. **§2.1 is the sole open item: the marker rate is not the heart rate**, and settling it needs device time rather than code.
 
@@ -448,3 +448,54 @@ either. Scoring §8.4's S1, S3 and S6 rows against those files using the 09-19 m
 hardware time. A new capture is needed only for what they cannot answer: S5 (no light), and the tap
 anchors (the 09-19 marks were typed in chat, not tapped). **If the retrospective arm settles the S1
 decision, S5 is the only segment left worth a session.**
+
+### 8.6 · The retrospective arm ran (2026-12-19, Heron): the light sensor loses the signal
+
+The rule went on the board before any corpus window was read (entry #17473). One window was read before
+that: the flashlight segment. The tool is `tools/ring-flat-optics.mjs`. The segment times of the evening
+were not in the tree. Each segment was found again by its row of the 09-19 table, and all six rows
+match with no difference.
+
+**The 2026-09-19 segments against §8.4:**
+
+| seg | prediction | result |
+|---|---|---|
+| S1 `_PPG` | one run at 100 of 200 samples or more | **held**: 672 samples |
+| S1 `PPG2W` | one channel pinned near a rail | **held**: both channels at exactly 0 for 1,148 and 1,139 rows |
+| S1 `sensorState` | 1 | **failed**: 0 in five of the six replies |
+| S3 `_PPG` | runs up to about 100 samples, no row | **held**: 99 samples |
+| S3 `PPG2W` | a reduced pulse, no constant run of 5 | **held** for the run (longest 2). The beat repeats in 1 of 10 windows of 5 s |
+| S3 `sensorState` | 1 | **held** |
+| S6 `PPG2W` | no pulse, no run of 200 | **held**: longest run 2. Channel 0 sits near 3,490,000 and channel 1 near 140 |
+| S6 `ACCRAW` | one run of 200 or more | **failed**: the longest run is 19 |
+| S6 `sensorState` | 0 | **held** |
+
+**The S1 decision is OPTICAL.** The raw channels hold zero while the pleth holds 100. A flat 100 under a
+strong light is a true loss of measurement, and `PPG2W` cannot give it back. Pinning shows only there.
+In the other evening segments no raw value repeats for more than 2 rows.
+
+**The corpus.** 708 sessions of 134 nights hold both streams. They hold 15 flat runs of 200 samples or
+more with a varied signal on both sides:
+
+| what the ring reports in the run | runs | length | raw channels |
+|---|---|---|---|
+| no finger | 1 | 5.4 s | both held at 0 (the flashlight) |
+| no finger | 9 | 1.8 s in one, 3.3 to 44.3 s in eight | the level of an empty ring in 7 |
+| a finger | 4 | 1.8 to 2.7 s | a live signal at the worn level |
+| a finger | 1 | 1.6 s | the level of an empty ring |
+
+- **No run over 2.8 s carries a finger.** §8.1 calls the runs of 411 and 3,968 samples worn, because the
+  signal varies on both sides. The ring reports no finger in both. A varied signal on both sides does not
+  show that the ring was worn inside the run.
+- **`sensorState` answers for the long runs.** Two raw states stand behind its 0. Channel 0 near its top
+  with channel 1 near zero is an empty ring. Both channels at zero is a strong light.
+- **The four short runs are the only candidates for the software cause.** The raw channels stay lit and
+  move, and the ring reports a finger. They last under 3 s, so no beat test can read them. This brief
+  attaches no mechanism to them.
+
+**The verdict of the tool is UNKNOWN, as the posted rule asks.** The pulse test reads a pulse in 85.3 % of
+6,068 worn windows, over its bar of 80 %. It also reads one in 6.5 % of 627 finger-off windows, and the
+bar is 5 %. The test found a pulse in none of the four runs that it could read. The finger column and
+the raw level came after the posted rule, so they are descriptive.
+
+**What stays open:** S5, the ring in the dark, and the wavelength identity of §7.2.
