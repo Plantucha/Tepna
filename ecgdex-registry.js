@@ -546,14 +546,23 @@
        fail, and the constant still beats the estimator.
        NOTE the sibling `respRate` (line 54) is a DIFFERENT estimator (per-epoch median, not
        whole-record autocorrelation) and is NOT adjudicated by this measurement; it keeps its grade
-       until measured on its own. */
+       until measured on its own.
+       🟢 RE-TIERED 2026-12-19, `experimental` → `emerging`, by the grade rule of a stamped
+       pre-statement (`pre-statements/2026-12-19-breathing-rate-study.md` + `.result.md`): one run over
+       the PhysioNet 2018 challenge set against two effort belts. 813 of the 956 recordings with a belt
+       rate had an answer (85.0 %). Bias +0.63 br/min, 83.4 % within 2 br/min, MAE **1.28** against
+       **2.19** for the best constant, rank correlation 0.78. All five gates passed.
+       ⚠️ The 23-night miss above still stands. It asks whether the rate follows ONE person from night
+       to night, where the truth hardly moves, and there a constant is better. The new study compares
+       PEOPLE. So `emerging` covers the level of a person, not a change between nights. The ECG of
+       the study is from a clinic, not from a chest strap. */
     edrResp: {
       label: 'EDR resp rate',
       unit: 'br/min',
       goodDirection: 'down',
       depth: 'advanced',
-      evidence: 'experimental',
-      cite: 'Respiration from R-peak amplitude modulation (EDR) — surrogate; re-tiered 2026-09-02 against CPAP RespRate on 23 nights (MAE 1.82, LoA width 9.41; a constant 15 scores MAE 0.77)'
+      evidence: 'emerging',
+      cite: 'Respiration from R-peak amplitude modulation (EDR) — surrogate. Against two effort belts on 813 clinic recordings: MAE 1.28 br/min (best constant 2.19), 83.4 % within 2. It separates people, not the nights of one person: on 23 CPAP nights of one person it scored MAE 1.82 and a constant 15 scored 0.77'
     },
 
     /* CPC high-frequency coupling (Thomas 2005). ONLY HFC is registered, and the reason is the

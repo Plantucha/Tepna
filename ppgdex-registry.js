@@ -554,8 +554,10 @@
     /* MET-2 (owner order 2026-12-12, board #15054) · the respiration rate this node already exported
        at `hrv.frequency.respRate` with no registry id, so no consumer could badge it. `experimental`:
        the estimator is the HF peak of the pulse-interval spectrum, the same method as ECGDex's
-       `respRate`, and no run has held it against a flow or belt reference on any PPG site. `neutral`:
-       a breathing rate has no better direction. A null names its cause in `respRateReason`. */
+       `respRate`. Held against two effort belts on 2026-12-19 (81 finger-clip recordings of iSLEEPS,
+       `pre-statements/2026-12-19-breathing-rate-study.result.md`): bias −1.19 br/min, 79.0 % within 2.
+       It missed two of five gates (bias, and the share within 2), so the grade stays `experimental`.
+       No run has tested an arm or wrist site. `neutral`: a breathing rate has no better direction. A null names its cause in `respRateReason`. */
     respRate: {
       label: 'Resp Rate',
       emittedAt: 'hrv.frequency.respRate',
@@ -563,7 +565,7 @@
       goodDirection: 'neutral',
       depth: 'advanced',
       evidence: 'experimental',
-      cite: 'Respiration rate as the HF peak of the whole-record pulse-interval spectrum (RSA, Lomb–Scargle) — same method as ECGDex respRate; not measured against a flow or belt reference on any PPG site'
+      cite: 'Respiration rate as the HF peak of the whole-record pulse-interval spectrum (RSA, Lomb–Scargle) — same method as ECGDex respRate. Against two effort belts on 81 finger-clip recordings it read 1.19 br/min too low on average, with 79.0 % within 2; no other PPG site was tested'
     },
     /* PPGV — the variability of the pulse AMPLITUDE, not of the interval. `experimental`: the source
        validated finger PPG in a clinical cohort, and no site this node reads is in it. `neutral`:
