@@ -187,6 +187,19 @@ export function committedUploadPath(repo, rel) {
   return there !== here && fs.existsSync(there) ? there : null;
 }
 
+/* ── A TRACKED TREE, AND ALWAYS A PATH ─────────────────────────────────────────────────────────
+   Git tracks every file of `uploads/trio`, so a gate over the folds judges the copy of THIS checkout.
+   `corpusPath` sent it to the primary checkout: #8259 replaced the folds of 127 nights, the local gate
+   read the old ones and passed, and the same step failed in CI on the same commit.
+
+   The rule is `committedUploadPath`, and one thing differs. When no tree holds the path, this returns
+   the place where the corpus search looked, so the refusal of the caller can name it.
+   ⚠ NOT FOR A RAW RECORDING, and `DEX_UPLOADS` does not hide a local copy from it. To point a tool at
+   another tree, use the root flag of that tool. ── */
+export function trackedUploadPath(repo, rel) {
+  return committedUploadPath(repo, rel) ?? corpusPath(repo, rel);
+}
+
 /* ── THE CHECKOUT YOU ARE STANDING IN IS NOT THE CHECKOUT THE CORPUS IS IN
    (FIXTURE-CORPUS-REACHABILITY-2026-08-09 §1/§2). CLAUDE.md §👥.1 mandates a worktree for any DSP
    change; CLAUDE.md §🔏 mandates a `verify-fixtures` re-run for that same change. Those two mandates

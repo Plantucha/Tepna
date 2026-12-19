@@ -43,7 +43,7 @@ import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { isCliEntry, refuseUnknownArgvOrExit } from './argv-guard.mjs';
 import { populationVerdict, producedByOf, snapshotNights } from './corpus-scope-core.mjs';
-import { corpusPath } from './regen-goldens-core.mjs';
+import { trackedUploadPath } from './regen-goldens-core.mjs';
 import { exitFor } from './verdict-exit.mjs';
 import { writeRootOrDie } from './write-root.mjs';
 
@@ -92,9 +92,10 @@ export function digestOf(files, readBytes) {
 /* `trackedFiles` lists from git and this reads from disk, so the two disagree in a checkout whose
    `uploads/` is absent: the listing holds 923 trio paths and every read throws ENOENT. A caller that
    names its OWN tree (the selftests, over a temp corpus) is read against exactly that tree; only the
-   checkout's own tree resolves through the corpus search. */
+   checkout's own tree resolves further, and there the copy in this checkout wins: the folds are
+   tracked, so a branch that replaces them is judged on its own bytes. */
 export function readerFor({ cwd = ROOT, commit = null } = {}) {
-  const abs = (f) => (cwd === ROOT ? corpusPath(ROOT, f) : join(cwd, f));
+  const abs = (f) => (cwd === ROOT ? trackedUploadPath(ROOT, f) : join(cwd, f));
   return (f) => (commit ? execFileSync('git', ['show', `${commit}:${f}`], { cwd, maxBuffer: 1 << 28 }) : readFileSync(abs(f)));
 }
 
@@ -1607,7 +1608,7 @@ function selftest() {
    148 has described neither. `populationVerdict` makes that an emitted statement rather than a
    silent average — the rule `tools/corpus-reads.mjs` enforces over every corpus enumerator. */
 function withPopulation(root, fn) {
-  const abs = corpusPath(ROOT, root);
+  const abs = trackedUploadPath(ROOT, root);
   const before = snapshotNights(abs);
   const value = fn();
   const after = snapshotNights(abs);
