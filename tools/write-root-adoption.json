@@ -229,6 +229,11 @@
      "since": "2026-12-19",
      "wrapper": "writeRootOrDie",
      "reading": "`--out` and `--js` join their path under the tool's own root and the two files are tracked, so a run by full path from another checkout wrote the record and its twin there; a run with neither flag prints the record and keeps its reach"
+    },
+    "tools/mutation-excused-rate.mjs": {
+     "since": "2026-12-19",
+     "wrapper": "writeRootOrDie",
+     "reading": "`--collect` writes the tracked record under the tool's own root and a relative `--out` joins the same root; an absolute `--out` names its own tree, and the offline verdict and `--selftest` keep their reach"
     }
    },
    "exempt": {
@@ -288,7 +293,6 @@
     "tools/mutate-ledger-merge.mjs",
     "tools/mutation-adoption-delta.mjs",
     "tools/mutation-crawl.mjs",
-    "tools/mutation-excused-rate.mjs",
     "tools/name-lease.mjs",
     "tools/nsrr-ahi-refit.mjs",
     "tools/nsrr-criterion-sweep.mjs",
