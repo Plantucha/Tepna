@@ -386,7 +386,7 @@
         if (tMs == null) {
           var why = _num(s.t0Ms) ? 'no-event-offset' : 'no-session-anchor';
           unplaced++;
-          unplacedReasons[why] = (unplacedReasons[why] || 0) + 1;
+          unplacedReasons[why] = (unplacedReasons[why] || 0) + 1; // absence-ok: tally — a reason not seen yet has counted no apnea
           return;
         }
         if (!endUnmeasured && ecg.t0Ms != null && tMs >= ecg.t0Ms - 60000 && tMs <= ecg.endMs + 60000) apneas.push(tMs);
