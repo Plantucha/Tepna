@@ -141579,6 +141579,7 @@
         'o2ring-finger-roundtrip.mjs',
         'o2ring-finger-validate-batch.mjs',
         'pat-ecg-axis-residual.mjs',
+        'pat-host-offset.mjs',
         'pat-per-led.mjs',
         'ppg-bridge-hrv-validate.mjs',
         'ppg-foot-consensus-e1.mjs',
