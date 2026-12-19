@@ -194,6 +194,16 @@
      "since": "2026-12-19",
      "wrapper": "writeRootOrDie",
      "reading": "a relative --write path resolved from the root of the tool, so a cross-checkout run wrote its record there"
+    },
+    "tools/regen-goldens-core.mjs": {
+     "since": "2026-12-19",
+     "wrapper": "writeRootOrDie",
+     "reading": "`runRegen` rewrites tracked fixtures and provenance fragments for every node recipe, so a cross-checkout run would move another work-unit's goldens; `--check` resolves through `judgeRootOrDie`, and `--list-owned` writes nothing and keeps its reach"
+    },
+    "tools/regen-goldens.mjs": {
+     "since": "2026-12-19",
+     "wrapper": "writeRootOrDie",
+     "reading": "`--all` starts every node recipe, and each recipe rewrites tracked fixtures, so the run refuses once before the first one starts"
     }
    },
    "exempt": {
@@ -276,7 +286,6 @@
     "tools/qwen-lead-check.mjs",
     "tools/qwen-mypy-fix.mjs",
     "tools/rebase-safe.mjs",
-    "tools/regen-goldens-core.mjs",
     "tools/release-land.mjs",
     "tools/residue-citations.mjs",
     "tools/respcv-lomb-share.mjs",
@@ -502,6 +511,16 @@
      "since": "2026-12-19",
      "wrapper": "judgeRootOrDie",
      "reading": "the verdict measures the engine and the committed nights of the checkout it sits in, so a cross-checkout run would measure another work-unit's engine; --selftest and the child arms keep their reach"
+    },
+    "tools/regen-goldens-core.mjs": {
+     "since": "2026-12-19",
+     "wrapper": "judgeRootOrDie",
+     "reading": "`--check` says whether the tracked fixtures of its checkout moved, so a cross-checkout run would call another work-unit's goldens current; `--list-owned` judges nothing and keeps its reach"
+    },
+    "tools/regen-goldens.mjs": {
+     "since": "2026-12-19",
+     "wrapper": "judgeRootOrDie",
+     "reading": "`--all --check` sums the checks of every node recipe in its checkout, so a cross-checkout run would report ten nodes that did not answer; `--selftest` keeps its reach"
     }
    },
    "exempt": {
