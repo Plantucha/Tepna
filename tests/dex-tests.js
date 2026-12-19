@@ -66769,6 +66769,130 @@
       T.eq('…with the metrics null there too', few.suspiciousPct, null);
     });
 
+    /* The AF rule after the study. Each leg states one property of the frozen rule on made-up intervals,
+       with no rate on a real record. `irregular` draws RR from 450 to 1150 ms with a fixed generator. */
+    group('ECGDex — the AF rule takes ectopic intervals out and reads neighbour windows', 'ecgdex-morph · af-screen · rule', function (T) {
+      var M = env.ECGMorph;
+      if (!M || typeof M.afScreen !== 'function' || typeof M.afWindows !== 'function') {
+        T.skip('ECGMorph.afScreen + afWindows available', 'not loaded');
+        return;
+      }
+      var W = 32,
+        seed = 7;
+      var rnd = function () {
+        seed = (seed * 1103515245 + 12345) % 2147483648;
+        return seed / 2147483648;
+      };
+      var fill = function (n, v) {
+        return Array.from(
+          { length: n },
+          typeof v === 'function'
+            ? v
+            : function () {
+                return v;
+              }
+        );
+      };
+      var irregular = function () {
+        return 450 + Math.floor(rnd() * 700);
+      };
+      var N = W * 10,
+        wild = fill(N, irregular),
+        calm = fill(N, 1000),
+        good = fill(N, 1),
+        normal = fill(N, 'N');
+      var flags = function (w) {
+        return w
+          .map(function (x) {
+            return x.flagged ? 1 : 0;
+          })
+          .join('');
+      };
+
+      T.eq('CONTROL · ten irregular windows are all flagged', flags(M.afWindows(wild, good, normal)), '1111111111');
+      T.eq('CONTROL · ten steady windows are not', flags(M.afWindows(calm, good, normal)), '0000000000');
+
+      /* residue 2026-12-17-afscreen-reads-an-undescribed-beat-as-ectopy */
+      var undescribed = normal.map(function (t, i) {
+        return i % 2 ? 'U' : t;
+      });
+      T.eq('a `U` beat is no evidence of ectopy: half the beats undescribed change nothing', JSON.stringify(M.afScreen(wild, good, undescribed)), JSON.stringify(M.afScreen(wild, good, normal)));
+      T.eq(
+        'and with every beat undescribed the share is absent and stops no flag',
+        [M.afWindows(wild, good, fill(N, 'U'))[0].vShare, M.afScreen(wild, good, fill(N, 'U')).verdict],
+        [null, 'possible-af']
+      );
+
+      /* The clean step: a steady rhythm with one early beat in six, each with its pause. */
+      var pacRR = calm.map(function (v, i) {
+        return i % 6 === 3 ? 600 : i % 6 === 4 ? 1400 : v;
+      });
+      var pacTy = normal.map(function (t, i) {
+        return i % 6 === 3 ? 'S' : t;
+      });
+      var typed = M.afWindows(pacRR, good, pacTy)[4],
+        untyped = M.afWindows(pacRR, good, normal)[4];
+      T.eq('an early beat takes out the interval before it and the one after it, so the rest is steady', [typed.own.cv, typed.own.entropy], [0, 0]);
+      T.ok('ANTI-VACUITY · the same intervals with no early beat typed are not steady', untyped.own.cv > 0.08, 'cv ' + untyped.own.cv);
+
+      /* A level that steps only where an early beat sits: the step is between two kept intervals that are
+         not neighbours in time, so it is no interval change. */
+      var stepRR = calm.map(function (v, i) {
+        return Math.floor((i + 4) / 8) % 2 ? 1200 : 1000;
+      });
+      var stepTy = normal.map(function (t, i) {
+        return i % 8 === 3 ? 'S' : t;
+      });
+      T.eq('a step across a removed early beat is no interval change', M.afWindows(stepRR, good, stepTy)[4].own.entropy, 0);
+      T.ok('ANTI-VACUITY · with no early beat typed the same step is one', M.afWindows(stepRR, good, normal)[4].own.entropy > 0);
+
+      /* The share limit, and where it sits. */
+      var vEvery = function (k) {
+        return normal.map(function (t, i) {
+          return i % W < k ? 'V' : t;
+        });
+      };
+      var at16 = M.afWindows(wild, good, vEvery(16))[4],
+        at15 = M.afWindows(wild, good, vEvery(15))[4];
+      T.eq('V beats at half of the known beats stop the flag', [at16.vShare, at16.flagged], [0.5, false]);
+      T.eq('and one V beat fewer does not', [at15.vShare < 0.5, at15.flagged], [true, true]);
+      T.ok('ANTI-VACUITY · the features of the stopped window are over both limits', at16.context.cv > 0.08 && at16.context.entropy > 0.74, JSON.stringify(at16.context));
+
+      /* The context: a mean over five windows that never reaches across a dropout. */
+      var half = calm.slice(0, W * 5).concat(wild.slice(0, W * 5));
+      var joined = M.afWindows(half, good, normal);
+      T.eq('the first irregular windows still hold steady neighbours in their mean', flags(joined), '0000000111');
+      var gap = fill(N, 0);
+      gap[W * 5 + 3] = 1;
+      var cut = M.afWindows(half, good, normal, gap);
+      T.eq('a window over a dropout is refused and the windows behind it do not read the steady side', [cut[5].state, flags(cut)], ['gap', '0000001111']);
+      T.eq('a refused window has no feature of its own', [cut[5].own, cut[5].context], [null, null]);
+
+      /* §∅ — usable beats, and nothing left to read after the clean step. */
+      var allS = M.afScreen(wild, good, fill(N, 'S'));
+      T.eq('when no window keeps an interval the verdict is insufficient, never `no-af`', [allS.verdict, allS.suspiciousPct, allS.irregIndex, allS.shannon], ['insufficient', null, null, null]);
+      T.eq('and the count says how many windows gave no feature', allS.windowsNoFeature, 10);
+      T.eq('CONTROL · a readable record counts none', M.afScreen(wild, good, normal).windowsNoFeature, 0);
+
+      /* The limits that the blind read judged. A change here is a different rule, and owes a new test set. */
+      var src = String((env.sources || {})['ecgdex-morph.js'] || '');
+      if (!src) T.skip('ecgdex-morph.js source available', 'not loaded');
+      else T.ok('the constants of the frozen rule have not moved', src.indexOf('Object.freeze({ context: 5, cv: 0.08, entropy: 0.74, vShare: 0.5, minChanges: 12, minKnown: 8, minUsable: 20 })') >= 0);
+
+      /* The two limits stand on the card, on the tile and in the export. */
+      var app = String((env.sources || {})['ecgdex-app.js'] || ''),
+        dsp = String((env.sources || {})['ecgdex-dsp.js'] || '');
+      if (!app || !dsp) T.skip('ecgdex-app.js + ecgdex-dsp.js sources available', 'not loaded');
+      else {
+        T.ok('the card states both limits', app.indexOf('its false-alarm rate on healthy people is not measured') >= 0 && app.indexOf('does not name most records with little') >= 0);
+        T.ok('a clear tile says that it does not exclude AF', app.indexOf("'no-af': ' · does not exclude AF'") >= 0);
+        T.ok(
+          'the export note states both limits',
+          dsp.indexOf('its false-alarm rate on people without fibrillation is not measured') >= 0 && dsp.indexOf('`no-af` does not exclude fibrillation') >= 0
+        );
+      }
+    });
+
     group('ECGDex parseECG reshape carries every field the timing resolver publishes', 'ecgdex-dsp · timing-reshape · export-boundary', function (T) {
       /* `parseECG` does not return `ecgTimingResolve`'s object — it copies a FIXED LIST of keys out of
          it. A field added to the resolver is therefore INERT until it is named again in that literal,
@@ -161725,13 +161849,13 @@
       T.eq('CONTROL · a bare pill is seen', bare('<div class="gang-pill">x ${a.b}</div>').length, 1);
       T.eq('CONTROL · a badged pill is not', bare('<div class="gang-pill">${evBadge(\'PIP\')}x ${a.b}</div>').length, 0);
       [
-        ['RR irregularity', 'afIrregularity'],
-        ['ΔRR entropy', 'afEntropy'],
-        ['T-wave alternans', 'twaUv']
+        ['RR irregularity', 'afIrregularity', 'emerging'],
+        ['ΔRR entropy', 'afEntropy', 'emerging'],
+        ['T-wave alternans', 'twaUv', 'experimental']
       ].forEach(function (c) {
         T.eq(c[0] + ' resolves to its own entry', E.idForLabel(c[0]), c[1]);
-        T.ok(c[0] + ' · the pill asks for that id, and the id carries the grade', src.indexOf("evBadge('" + c[1] + "')") >= 0 && /ev-experimental/.test(E.badgeForLabel(c[1], false)));
-        T.ok(c[0] + ' carries the experimental grade', /ev-experimental/.test(E.badgeForLabel(c[0], false)), E.badgeForLabel(c[0], false));
+        T.ok(c[0] + ' · the pill asks for that id, and the id carries the grade', src.indexOf("evBadge('" + c[1] + "')") >= 0 && E.badgeForLabel(c[1], false).indexOf('ev-' + c[2]) >= 0);
+        T.ok(c[0] + ' carries the ' + c[2] + ' grade', E.badgeForLabel(c[0], false).indexOf('ev-' + c[2]) >= 0, E.badgeForLabel(c[0], false));
       });
     });
 
@@ -172753,9 +172877,9 @@
           return;
         }
         var NAMES = [
-          'arm R known answer: 19 AF windows, all flagged',
+          'arm R known answer: 19 AF windows, 18 flagged; the first one has two steady neighbours',
           'arm R known answer: 19 non-AF windows, none flagged',
-          'arm R planted error: with every window labelled normal, specificity reads 20 of 40',
+          'arm R planted error: with every window labelled normal, 18 of 40 windows are false alarms',
           'check: one changed window verdict is seen as a disagreement',
           'windows: the ectopy share of the shipped rule reaches the window verdict',
           'arm P: the window cut agrees with the published whole-record answer',

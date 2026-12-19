@@ -24,10 +24,10 @@
  *          runs. This arm tests what the page shows.
  *
  * WHAT THIS TOOL MUST NOT DO
- *   1 · IT MUST NOT COPY THE RULE. Each 32-beat window goes to the shipped `afScreen` twice in a
- *       row (64 beats). The shipped function then scores two equal windows, so its answer is 0 %,
- *       100 % or `insufficient`. That is the verdict of the window. No threshold of the rule is in
- *       this file.
+ *   1 · IT MUST NOT COPY THE RULE. The verdict of each window comes from `ECGMorph.afWindows`, the
+ *       function that the shipped `afScreen` reads. No threshold of the rule is in this file. Until
+ *       2026-12-19 the tool fed each window twice to `afScreen`. The rule now reads neighbour
+ *       windows, so one window alone has no verdict.
  *   2 · IT MUST NOT TRUST ITS OWN WINDOW CUT. The flagged share over all windows of a record must
  *       equal the `suspiciousPct` that the shipped function gives for the whole record. A record
  *       that fails this check makes the result UNKNOWN.
@@ -198,44 +198,23 @@ export function recordClass(b) {
 }
 
 /* ── the verdict of each window, from the shipped function ─────────────────────────────────── */
-export function windowVerdicts(afScreen, rr, sqi, types, spansGap) {
-  const out = [];
-  const n = rr.length;
-  if (n < W + 2) return out; // the shipped guard: a record this short is `insufficient` as a whole
-  const twice = (x, s) => {
-    const a = Array.prototype.slice.call(x, s, s + W);
-    return a.concat(a);
-  };
-  for (let s = 0; s + W <= n; s += W) {
-    const r = afScreen(twice(rr, s), twice(sqi, s), twice(types, s), spansGap ? twice(spansGap, s) : undefined);
-    if (r.verdict === 'insufficient') {
-      out.push({
-        s,
-        state: spansGap && r.windowsSpanningGap === 2 ? 'gap' : 'sparse',
-        flagged: false,
-        cv: null,
-        hn: null
-      });
-      continue;
-    }
-    if (r.suspiciousPct !== 0 && r.suspiciousPct !== 100) throw new Error('two equal windows gave ' + r.suspiciousPct + ' %: the shipped screen is no longer a rule of one window');
-    out.push({
-      s,
-      state: 'scored',
-      flagged: r.suspiciousPct === 100,
-      cv: r.irregIndex,
-      hn: r.shannon
-    });
-  }
-  return out;
+export function windowVerdicts(morph, rr, sqi, types, spansGap) {
+  return morph.afWindows(rr, sqi, types, spansGap || undefined).map((w) => ({
+    s: w.s,
+    state: w.state,
+    flagged: w.flagged,
+    cv: w.context ? w.context.cv : null,
+    hn: w.context ? w.context.entropy : null
+  }));
 }
 
 /** The whole-record answer of the shipped function, and the check that the window cut agrees with it. */
-export function wholeCheck(afScreen, rr, sqi, types, spansGap, wins, whole) {
-  const w = whole || afScreen(rr, sqi, types, spansGap || undefined);
+export function wholeCheck(morph, rr, sqi, types, spansGap, wins, whole) {
+  const w = whole || morph.afScreen(rr, sqi, types, spansGap || undefined);
   const scored = wins.filter((x) => x.state === 'scored');
   const flagged = scored.filter((x) => x.flagged).length;
-  const expect = scored.length ? +((flagged / scored.length) * 100).toFixed(1) : null;
+  // the shipped function gives no share when no scored window gave a feature
+  const expect = scored.some((x) => x.cv != null) ? +((flagged / scored.length) * 100).toFixed(1) : null;
   const gaps = wins.filter((x) => x.state === 'gap').length;
   const consistent = w.suspiciousPct === expect && (spansGap ? w.windowsSpanningGap === gaps : true);
   return { whole: w, consistent };
@@ -255,10 +234,10 @@ const emptyClasses = () => {
 };
 
 /** Score one interval series. `spanOf(s)` gives the sample span of the window that starts at interval `s`. */
-export function scoreSeries(afScreen, series, spanOf, segs, whole) {
+export function scoreSeries(morph, series, spanOf, segs, whole) {
   const { rr, sqi, types, spansGap } = series;
-  const wins = windowVerdicts(afScreen, rr, sqi, types, spansGap);
-  const chk = wholeCheck(afScreen, rr, sqi, types, spansGap, wins, whole);
+  const wins = windowVerdicts(morph, rr, sqi, types, spansGap);
+  const chk = wholeCheck(morph, rr, sqi, types, spansGap, wins, whole);
   const classes = emptyClasses();
   const points = []; // [class, cv, hn] of each scored window in a pure class
   for (const w of wins) {
@@ -313,7 +292,7 @@ export function makeStudyRealm() {
   vm.runInContext(DexBuild.classicify(readFileSync(p, 'utf8')), ctx, {
     filename: 'ecgdex-morph.js'
   });
-  if (!ctx.ECGMorph || typeof ctx.ECGMorph.afScreen !== 'function') throw new Error(TOOL + ': ECGMorph.afScreen did not load');
+  if (!ctx.ECGMorph || typeof ctx.ECGMorph.afScreen !== 'function' || typeof ctx.ECGMorph.afWindows !== 'function') throw new Error(TOOL + ': ECGMorph.afScreen or ECGMorph.afWindows did not load');
   return ctx;
 }
 
@@ -715,7 +694,7 @@ function rowOf(rec, sc) {
 function runStudy(dirs, { smoke = 0, log = () => {} } = {}) {
   const ctx = makeStudyRealm();
   const box = installCapture(ctx);
-  const afScreen = ctx.ECGMorph.afScreen;
+  const morph = ctx.ECGMorph;
   const rows = { R1: [], R2: [], P: [] };
   const refused = [];
   const found = {};
@@ -731,14 +710,14 @@ function runStudy(dirs, { smoke = 0, log = () => {} } = {}) {
           rows.R1.push(
             rowOf(
               rec,
-              scoreSeries(afScreen, referenceSeries(rec.beats, rec.fs, false), (s) => referenceSpan(rec.beats, s), rec.segs)
+              scoreSeries(morph, referenceSeries(rec.beats, rec.fs, false), (s) => referenceSpan(rec.beats, s), rec.segs)
             )
           );
           if (set !== 'afdb')
             rows.R2.push(
               rowOf(
                 rec,
-                scoreSeries(afScreen, referenceSeries(rec.beats, rec.fs, true), (s) => referenceSpan(rec.beats, s), rec.segs)
+                scoreSeries(morph, referenceSeries(rec.beats, rec.fs, true), (s) => referenceSpan(rec.beats, s), rec.segs)
               )
             );
         } else
@@ -763,7 +742,7 @@ function runStudy(dirs, { smoke = 0, log = () => {} } = {}) {
         continue;
       }
       const cap = run.cap;
-      const sc = scoreSeries(afScreen, cap, (s) => pipelineSpan(cap.refIdx, s), rec.segs, cap.af);
+      const sc = scoreSeries(morph, cap, (s) => pipelineSpan(cap.refIdx, s), rec.segs, cap.af);
       rows.P.push(rowOf(rec, sc));
       log(
         set +
@@ -930,38 +909,39 @@ function selftest() {
 
   // 3 · window verdicts come from the shipped function
   const ctx = makeStudyRealm();
-  const afScreen = ctx.ECGMorph.afScreen;
+  const morph = ctx.ECGMorph;
   const rnd = mulberry32(7);
   const steady = () => 1000;
   const wild = () => 450 + Math.floor(rnd() * 700);
   const mk = (n, f) => Array.from({ length: n }, f);
-  const rrA = mk(W * 3, steady).concat(mk(W * 3, wild));
+  // the rule reads a mean over five windows, so the first two irregular windows still hold steady neighbours
+  const rrA = mk(W * 10, steady).concat(mk(W * 10, wild));
   const ones = new Array(rrA.length).fill(1);
   const allN = new Array(rrA.length).fill('N');
-  const wv = windowVerdicts(afScreen, rrA, ones, allN, null);
-  ok('windows: six windows, the steady three are not flagged', wv.length === 6 && wv.slice(0, 3).every((w) => w.state === 'scored' && !w.flagged));
+  const wv = windowVerdicts(morph, rrA, ones, allN, null);
+  ok('windows: twenty windows, the steady ten are not flagged', wv.length === 20 && wv.slice(0, 10).every((w) => w.state === 'scored' && !w.flagged));
   ok(
-    'windows: the three irregular windows are flagged by the shipped rule',
-    wv.slice(3).every((w) => w.state === 'scored' && w.flagged),
-    JSON.stringify(wv.slice(3))
+    'windows: the two irregular windows beside the change are not flagged, and the next eight are',
+    wv.slice(10, 12).every((w) => !w.flagged) && wv.slice(12).every((w) => w.state === 'scored' && w.flagged),
+    JSON.stringify(wv.slice(10))
   );
-  const chkA = wholeCheck(afScreen, rrA, ones, allN, null, wv);
-  ok('check: the window cut gives the whole-record answer of the shipped function (50 %)', chkA.consistent && chkA.whole.suspiciousPct === 50);
-  const bad = wv.map((w, i) => (i === 3 ? { ...w, flagged: false } : w));
-  ok('check: one changed window verdict is seen as a disagreement', wholeCheck(afScreen, rrA, ones, allN, null, bad).consistent === false);
+  const chkA = wholeCheck(morph, rrA, ones, allN, null, wv);
+  ok('check: the window cut gives the whole-record answer of the shipped function (40 %)', chkA.consistent && chkA.whole.suspiciousPct === 40);
+  const bad = wv.map((w, i) => (i === 15 ? { ...w, flagged: false } : w));
+  ok('check: one changed window verdict is seen as a disagreement', wholeCheck(morph, rrA, ones, allN, null, bad).consistent === false);
   const lowQ = ones.map((v, i) => (i < W ? 0 : v));
-  ok('windows: a window of low-quality beats is `sparse`, not a clean window', windowVerdicts(afScreen, rrA, lowQ, allN, null)[0].state === 'sparse');
+  ok('windows: a window of low-quality beats is `sparse`, not a clean window', windowVerdicts(morph, rrA, lowQ, allN, null)[0].state === 'sparse');
   const gapMask = ones.map((v, i) => (i === W + 3 ? 1 : 0));
-  const wg = windowVerdicts(afScreen, rrA, ones, allN, gapMask);
-  ok('windows: a window with a gap interval is `gap`', wg[1].state === 'gap' && wg[0].state === 'scored' && wholeCheck(afScreen, rrA, ones, allN, gapMask, wg).consistent);
-  const ect = allN.map((t, i) => (i >= W * 3 && i % 2 ? 'V' : t));
+  const wg = windowVerdicts(morph, rrA, ones, allN, gapMask);
+  ok('windows: a window with a gap interval is `gap`', wg[1].state === 'gap' && wg[0].state === 'scored' && wholeCheck(morph, rrA, ones, allN, gapMask, wg).consistent);
+  const ect = allN.map((t, i) => (i >= W * 10 && i % 2 ? 'V' : t));
   ok(
     'windows: the ectopy share of the shipped rule reaches the window verdict',
-    windowVerdicts(afScreen, rrA, ones, ect, null)
-      .slice(3)
+    windowVerdicts(morph, rrA, ones, ect, null)
+      .slice(10)
       .every((w) => w.state === 'scored' && !w.flagged)
   );
-  ok('windows: a series shorter than the shipped guard has no window', windowVerdicts(afScreen, mk(W + 1, steady), ones, allN, null).length === 0);
+  ok('windows: a series shorter than the shipped guard has no window', windowVerdicts(morph, mk(W + 1, steady), ones, allN, null).length === 0);
 
   // 4 · the known answer of arm R: 20 steady windows under (N, 20 irregular windows under (AFIB
   const fs = 250;
@@ -979,12 +959,12 @@ function selftest() {
   ];
   const ser4 = referenceSeries(beats, fs, false);
   ok('arm R: the intervals come back in milliseconds', ser4.rr.length === W * 40 && ser4.rr[0] === 1000);
-  const sc4 = scoreSeries(afScreen, ser4, (s) => referenceSpan(beats, s), segs4);
+  const sc4 = scoreSeries(morph, ser4, (s) => referenceSpan(beats, s), segs4);
   ok('arm R known answer: 19 non-AF windows, none flagged', sc4.classes.nonAF.scored === 19 && sc4.classes.nonAF.flagged === 0, JSON.stringify(sc4.classes.nonAF));
-  ok('arm R known answer: 19 AF windows, all flagged', sc4.classes.AF.scored === 19 && sc4.classes.AF.flagged === 19, JSON.stringify(sc4.classes.AF));
+  ok('arm R known answer: 19 AF windows, 18 flagged; the first one has two steady neighbours', sc4.classes.AF.scored === 19 && sc4.classes.AF.flagged === 18, JSON.stringify(sc4.classes.AF));
   ok('arm R known answer: the two windows at the rhythm change are mixed and in no rate', sc4.classes.mixed.scored === 2 && sc4.classes.unknown.scored === 0 && sc4.consistent);
-  const planted = scoreSeries(afScreen, ser4, (s) => referenceSpan(beats, s), [{ from: 0, to: beats[beats.length - 1].sample + 1, label: '(N' }]);
-  ok('arm R planted error: with every window labelled normal, specificity reads 20 of 40', planted.classes.nonAF.scored === 40 && planted.classes.nonAF.flagged === 20);
+  const planted = scoreSeries(morph, ser4, (s) => referenceSpan(beats, s), [{ from: 0, to: beats[beats.length - 1].sample + 1, label: '(N' }]);
+  ok('arm R planted error: with every window labelled normal, 18 of 40 windows are false alarms', planted.classes.nonAF.scored === 40 && planted.classes.nonAF.flagged === 18);
   const typed = referenceSeries(
     [
       { sample: 0, code: 1 },
@@ -1062,7 +1042,7 @@ function selftest() {
       { from: 0, to: change7, label: '(N' },
       { from: change7, to: sig.length, label: '(AFIB' }
     ];
-    const sc7 = scoreSeries(afScreen, cap, (s) => pipelineSpan(cap.refIdx, s), segs7, cap.af);
+    const sc7 = scoreSeries(morph, cap, (s) => pipelineSpan(cap.refIdx, s), segs7, cap.af);
     ok('arm P: the window cut agrees with the published whole-record answer', sc7.consistent, JSON.stringify(cap.af));
     const nTypes = (c) => Object.values(sc7.classes[c].beatTypes).reduce((p, q) => p + q, 0);
     const nWins = (c) => sc7.classes[c].scored + sc7.classes[c].sparse + sc7.classes[c].gap;
