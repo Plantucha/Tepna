@@ -32,7 +32,7 @@
       "kernel-constants.js": "a76d3b2e9397",
       "clock.js": "14cfe2fde372",
       "clock-seam.js": "2f0de1c7c5c7",
-      "pulsedex-dsp.js": "8e5bab26a8e2"
+      "pulsedex-dsp.js": "5cccaaa6f24d"
     }
   },
   "yield": {
@@ -949,11 +949,18 @@
       "old": "d39e3f8d31c6",
       "new": "0f88d284cadf",
       "reason": "LAPAT-OXYDEX-PORT: the published Lapat coefficients enter, and the night summary ranks ahiLapatA2a in place of ahiODI4. No other existing field changes. The paper-scale rerun holds 233 tx / 239 flat, so the counts did not move."
+    },
+    {
+      "date": "2026-12-19",
+      "file": "pulsedex-dsp.js",
+      "old": "8e5bab26a8e2",
+      "new": "5cccaaa6f24d",
+      "reason": "MSX-32: a short run of flagged beats leaves the whole-record HRV, and the excluded share stands beside it. The paper-scale rerun holds 233 tx / 239 flat, so the counts did not move."
     }
   ],
-  "measuredAt": "2026-12-19T04:45:32.179Z",
+  "measuredAt": "2026-12-19T06:51:45.969Z",
   "producedBy": {
     "tool": "tools/treatment-response-yield-pin.mjs",
-    "commit": "cb7173699"
+    "commit": "4711bfd54"
   }
 }

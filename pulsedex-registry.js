@@ -45,6 +45,14 @@
     nBeats: { label: 'N (beats)', unit: 'beats', goodDirection: 'up', depth: 'advanced', evidence: 'measured', cite: 'Sample size after cleaning — direct' },
     coverage: { label: 'Coverage', unit: '%', goodDirection: 'up', depth: 'basic', evidence: 'measured', cite: 'RR-sum vs wall-clock capture — direct' },
     artifacts: { label: 'Artifacts', unit: '%', goodDirection: 'down', depth: 'basic', evidence: 'measured', cite: '% beats corrected — direct quality stat' },
+    beatsExcluded: {
+      label: 'Beats left out',
+      unit: '%',
+      goodDirection: 'down',
+      depth: 'basic',
+      evidence: 'measured',
+      cite: 'Beats of flagged runs that the cleaner could not correct, as a share of the record. At or below 3 % the HRV publishes without them, and above 3 % it refuses. The limit comes from 18 records of one data set (nsrdb), and no other data tested it. Below it the rMSSD error was −21 % to +28 %, near the −29 % to +0.4 % of the records with no such run'
+    },
 
     /* ── VALIDATED — established RR-based HRV (Task Force 1996 & co.) ───────── */
     sdnn: { label: 'SDNN', unit: 'ms', goodDirection: 'up', depth: 'advanced', evidence: 'validated', cite: 'SDNN — overall HRV (Task Force 1996)' },
@@ -366,6 +374,7 @@
     'n (beats)': 'nBeats',
     coverage: 'coverage',
     artifacts: 'artifacts',
+    'beats left out': 'beatsExcluded',
     sdnn: 'sdnn',
     'sdnn (med)': 'sdnn',
     rmssd: 'rmssd',

@@ -12,7 +12,7 @@
 // ESM-MIGRATION Phase 4: explicit DSP-helper imports — destructured from the namespace's
 // _bare surface (the app shell sets __DEX_NAMESPACED__, so the bare-global spray no longer
 // runs on this page; every DSP helper this module uses is named here, import-style).
-const { fmtClock, vo2Adj, altitudeVO2, lineChartSVG, pdTrendSeries, triIdxGrade } = window.PulseDex._bare;
+const { fmtClock, vo2Adj, altitudeVO2, lineChartSVG, pdTrendSeries, triIdxGrade, pdCutNote } = window.PulseDex._bare;
 
 // ── evidence badge hook (System-Cohesion) — resolves a badge from a rendered
 // label via PulseRegistry (pulsedex-registry.js). Zero-touch; safe no-op if the
@@ -108,7 +108,7 @@ function seamContextNote(r) {
       ? 'A record carrying a clock seam is not one continuous stretch of signal, so an average over it would span two.'
       : _zeroVar
         ? 'Every interval in this reading is the same number, so the record carries no beat-to-beat variability to summarise, and a 0 would read as a measurement of a heart rather than of the file.'
-        : 'One run of flagged beats filled the artifact window, so no beat in that run had a clean neighbour to be corrected from, and a whole-record average would read the run as real variability.';
+        : 'Runs of flagged beats that the cleaner could not correct hold too much of this record, so an average over the rest would still read them as real variability.';
     parts.push(
       (_clockSeam ? '⏱' : '∅') + ' <b>Whole-record HRV refused</b> — <code>' + escapeHTML(String(r.hrvReason)) + '</code>. The figures below that read “—” are absent for that reason, not low. ' + _why
     );
@@ -124,6 +124,24 @@ function seamContextNote(r) {
             ? 'DFA α1 and SampEn stay: they read the representative 5-min window, which the window pass published.'
             : 'DFA α1 and SampEn refuse too, because no 5-min window was adopted and the representative window IS the whole record.')
       );
+  }
+  /* MSX-32 — REDUCED COVERAGE ANNOTATES. The figures publish over the beats outside the runs, and the line
+     states how many beats they did not read. */
+  if (!r.hrvReason && r.beatsExcluded > 0 && r.ectopicRuns) {
+    const _er = r.ectopicRuns;
+    parts.push(
+      '∅ <b>' +
+        evBadge('Beats left out') +
+        r.beatsExcluded +
+        ' beat' +
+        (r.beatsExcluded === 1 ? '' : 's') +
+        ' left out of the whole-record HRV</b> (' +
+        _er.runSharePct +
+        ' %). The cleaner could not correct ' +
+        (_er.runs === 1 ? '1 run' : _er.runs + ' runs') +
+        ' of flagged beats, so the figures below read the other beats.' +
+        (r.freqReason ? ' The spectrum, DFA and SampEn need one unbroken stretch, so they refuse — <code>' + escapeHTML(String(r.freqReason)) + '</code>.' : '')
+    );
   }
   /* A9 — a measured zero, named. The scale's endpoint is not a reading about the heart. */
   if (r.scoreReason)
@@ -518,6 +536,8 @@ function renderTable(r) {
       row[4] = 'neutral';
       row[5] = row[5] + ' · needs ≥5 min';
     }
+  // MSX-32 — the excluded share stands beside each value that did not read every beat.
+  for (const row of rows) if (row[1] != null && row[1] !== '—') row[5] += pdCutNote(r, row[0]);
   window.__summaryRows = rows; // structured source for the tidy CSV export (not a DOM scrape)
   const body = document.getElementById('tblBody');
   body.innerHTML = rows
@@ -795,7 +815,7 @@ function pulseReviewTimeline(events, t0Ms) {
    tell a refusal from a reading the device never took. The export now carries `recording.hrvReason`,
    and this note says what that token means. The sentence MUST match the token, the same split the
    live banner takes: the two clock reasons refuse because the record is not one continuous stretch,
-   and `ectopic-run` refuses because one run of flagged beats could not be corrected. An export
+   and `ectopic-run` refuses because uncorrectable runs of flagged beats hold too much of the record. An export
    written before the key existed carries `undefined` and gets no note — this layer never infers a
    reason the writer did not state. */
 function pulseReviewRefusal(rec) {
@@ -810,7 +830,7 @@ function pulseReviewRefusal(rec) {
     '</code>. The figures that read “—” on this card are absent for that reason, not low. ' +
     (clockSeam
       ? 'A record carrying a clock seam is not one continuous stretch of signal, so an average over it would span two.'
-      : 'One run of flagged beats filled the artifact window, so no beat in that run had a clean neighbour to be corrected from.') +
+      : 'Runs of flagged beats that the cleaner could not correct hold too much of this record.') +
     '</div>'
   );
 }
@@ -836,7 +856,7 @@ function pulseReviewView(review) {
   var ABS_WHY = {
     'clock-seam': 'A record that carries a clock seam is not one continuous stretch of signal.',
     'clock-gap': 'A record that carries a clock gap is not one continuous stretch of signal.',
-    'ectopic-run': 'One run of flagged beats filled the artifact window, so no beat in it had a clean neighbour to correct from.'
+    'ectopic-run': 'Runs of flagged beats that the cleaner could not correct hold too much of the record.'
   };
   var hrvWhy = rec.hrvReason
     ? 'Absent — the whole-record HRV refused with ' + rec.hrvReason + '. ' + (ABS_WHY[rec.hrvReason] || 'The export names that reason and no sentence here explains it.')
