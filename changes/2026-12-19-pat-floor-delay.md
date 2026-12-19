@@ -1,0 +1,11 @@
+---
+bump: minor
+type: added
+brief: RADIO-DELAY-FLOOR-2026-11-03-BRIEF.md
+---
+
+Add `tools/pat-floor-delay.mjs`. It puts H10 R peaks and Verity pulse feet on one host clock through the radio delay floor of each device.
+
+Over 46 nights of one sleeper, the delay from R peak to pulse foot moved by a median of 8 ms between nights. The offset between the two device counters moved by 2593 ms over the same nights.
+
+`tools/pat-floor-offset.mjs` now reads `UNKNOWN` when it compares its floor offset with the beat offset of `tools/pat-host-offset.mjs`. The two offsets use different frames.
