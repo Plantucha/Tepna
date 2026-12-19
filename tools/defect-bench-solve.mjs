@@ -6,6 +6,10 @@
 //
 // Mode: file-localised. The solver is handed the definitions the row's own text names,
 // inside the files the fix touched, so a score measures PATCH WRITING, not localisation.
+//
+// THE JUDGE READING (§6 of `WRITE-ROOT-ADOPTION-2026-11-03-BRIEF.md`). The verdict scores a model on the
+// closed rows that the benchmark names, and `--repo` and `--bench` name that subject. The default is the
+// checkout of this file on purpose, so the directory of the caller cannot pick it. It keeps its reach.
 
 import { execFileSync, execSync, spawnSync } from 'node:child_process';
 import fs from 'node:fs';

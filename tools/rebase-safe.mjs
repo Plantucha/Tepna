@@ -116,7 +116,11 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
    `heldGoldens()` still reads the SCRIPT's checkout, and that is safe by construction here: both fail
    CLOSED, returning `null` or an empty set, and `classify` answers `source` on a null set — which
    stops a rebase rather than resolving one. Destructive work lives in `main()`, and `main()` asks
-   first. */
+   first.
+
+   THE JUDGE READING (§6 of `WRITE-ROOT-ADOPTION-2026-11-03-BRIEF.md`). This guard came before the shared
+   wrapper, and its exit 4 sets the refusal apart from the other exits of this tool. So it keeps its own
+   guard. From a directory in no checkout, the path that the caller typed names the one tree in reach. */
 function refuseForeignCheckout() {
   let cwdTop = null;
   try {
