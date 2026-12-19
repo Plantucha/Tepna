@@ -90407,7 +90407,10 @@
         'the measured thresholds moved with the fix'
       );
       T.eq('no night surface reads the superseded ODI-4 estimate', (_cflat.match(/ahiEst\.ahiODI4/g) || []).length, 0);
-      T.ok('the AHI chip names both limits of the estimate', /high in the mild bands, and low at 30 per hour or more/.test(_cflat));
+      T.ok(
+        'the AHI chip names the three limits of the estimate',
+        /3 %-or-arousal index, so it reads high against a 4 % index\. It also reads high in the mild bands, and low at 30 per hour or more/.test(_cflat)
+      );
       T.ok('…and a night under 2 h measured says so', /lapatHr != null && lapatHr < 2 \?/.test(_cflat));
       /* ── §∅ · R-11 · A NIGHT ROW AND A CARD MUST NOT GRADE A NULL ────────────────────────────────
          Hunt-record R-11 named three readings in the night rows. The population its producers reach

@@ -179,7 +179,7 @@
       goodDirection: 'down',
       depth: 'advanced',
       evidence: 'emerging',
-      cite: 'Planicka 2026, Lapat 0.2.1, doi:10.5281/zenodo.25362340 — max(0, expm1(c0 + c1·log1p(odi3uRate))). Reads high in the mild bands and low at 30 per hour or more. Fitted and tested on clinic oximeters, not on a ring'
+      cite: 'Planicka 2026, Lapat 0.2.1, doi:10.5281/zenodo.25362340 — max(0, expm1(c0 + c1·log1p(odi3uRate))). Estimates the 3 %-or-arousal index, and reads high against a 4 % index. Reads high in the mild bands and low at 30 per hour or more. Fitted and tested on clinic oximeters, not on a ring'
     },
     cvhrIndex: { label: 'CVHR index', unit: '/hr', goodDirection: 'down', depth: 'advanced', evidence: 'emerging', cite: 'Cyclical-variation-of-HR index (Hayano)' },
     sleepEff: { label: 'Sleep Eff', unit: '%', goodDirection: 'up', depth: 'advanced', evidence: 'emerging', cite: 'Motion-derived sleep efficiency — actigraphy proxy, not EEG' },
