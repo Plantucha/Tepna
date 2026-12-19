@@ -51,7 +51,7 @@ import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import vm from 'node:vm';
 import { dissentStampOf, dissentTallyLine, refpickOf, refpickTallyLine, signsOf } from './consensus-dissent-core.mjs';
-import { legacyMatchRate, strictMatchRate, circShift, rawLags } from './pat-matchrate-strict.mjs';
+import { legacyMatchRate, strictMatchRate, circShift, rawLags, rPeakTimesOnAxis } from './pat-matchrate-strict.mjs';
 import { isCliEntry } from './argv-guard.mjs';
 import { exitFor } from './verdict-exit.mjs';
 import { populationVerdict, ruleLine, snapshotNights } from './corpus-scope-core.mjs';
@@ -223,12 +223,21 @@ const runsOf = (streamPath, stream) => readRunsSidecar(streamPath, stream, { tal
 
 /* `runsText` is OPTIONAL and LAST per §🧪, the shape `ppgFootTimes` already ships in this family, so
    a caller that hands over none gets the record these helpers have always returned. */
-function ecgBeats(text, runsText) {
+function ecgBeats(text, runsText, opts) {
   const rec = runsText ? ECGDSP.parseECG(text, { runsText }) : ECGDSP.parseECG(text);
   if (rec.t0Ms == null) throw new Error('ECG file carried no phone timestamp.');
   const bp = ECGDSP.bandpass(rec.int16, rec.fs);
   const peaks = ECGDSP.detectPeaks(rec.int16, bp, rec.fs);
-  return { t0Ms: rec.t0Ms, fs: rec.fs, durSec: rec.durSec, idx: peaks };
+  const out = { t0Ms: rec.t0Ms, fs: rec.fs, durSec: rec.durSec, n: rec.int16.length, idx: peaks };
+  if (opts && opts.axisGap) {
+    /* AXIS, DECLARED 2026-12-19 for row 2026-09-26-pat-ecg-index-axis-is-not-the-h10-sample-clock.
+       BOTH axes are pinned here, because the difference between them IS the output: how far the index
+       axis (`t0 + i/fs`) stands from the counter axis at each beat, in ms. */
+    const pos = Float64Array.from(peaks),
+      counter = rPeakTimesOnAxis(rec, pos, { axis: 'counter' });
+    out.axisGap = rPeakTimesOnAxis(rec, pos, { axis: 'linear' }).map((t, i) => t - counter[i]);
+  }
+  return out;
 }
 function ppgFeet(text, runsText) {
   const rec = runsText ? PPGDSP.parsePPG(text, { runsText }) : PPGDSP.parsePPG(text);
@@ -266,7 +275,7 @@ function ppgFeet(text, runsText) {
   const cons = PPGDSP.consensusBeats(per, refIdx, rec.fs);
   const pts = TIMING_POINT === 'peak' ? cons.peaks : cons.feet;
   if (!pts) throw new Error('consensusBeats exposed no `' + TIMING_POINT + '` series');
-  return { t0Ms: rec.t0Ms, fs: rec.fs, durSec: rec.durSec, idx: pts, polarity, polaritySigns, refpick };
+  return { t0Ms: rec.t0Ms, fs: rec.fs, durSec: rec.durSec, n: rec.ch[0].length, idx: pts, polarity, polaritySigns, refpick };
 }
 /* idx -> host-axis ms. `idx/fs` IS the device's own clock by construction (that is what makes the
    axis drawn), so it is also the right argument to `correctionAt`. */
@@ -488,7 +497,7 @@ function stepAnnotations(rows, windowMin) {
 
 const DIR_SAMPLE = '/srv/data/tepna-corpus/smoketest-captures';
 
-export { cellMs, flagProblems, hostAnchors, loadDsps, hostCorrector, toHostAxis, scoreWindow, scanOffsets, stepAnnotations, verdictSample };
+export { cellMs, ecgBeats, flagProblems, hostAnchors, loadDsps, hostCorrector, ppgFeet, runsOf, toHostAxis, scoreWindow, scanOffsets, stepAnnotations, verdictSample };
 
 const IS_CLI = isCliEntry(import.meta.url);
 if (IS_CLI && process.argv.includes('--verdict-sample')) {
