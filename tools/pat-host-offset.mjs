@@ -228,7 +228,7 @@ function ecgBeats(text, runsText) {
   if (rec.t0Ms == null) throw new Error('ECG file carried no phone timestamp.');
   const bp = ECGDSP.bandpass(rec.int16, rec.fs);
   const peaks = ECGDSP.detectPeaks(rec.int16, bp, rec.fs);
-  return { t0Ms: rec.t0Ms, fs: rec.fs, durSec: rec.durSec, idx: peaks };
+  return { t0Ms: rec.t0Ms, fs: rec.fs, durSec: rec.durSec, n: rec.int16.length, idx: peaks };
 }
 function ppgFeet(text, runsText) {
   const rec = runsText ? PPGDSP.parsePPG(text, { runsText }) : PPGDSP.parsePPG(text);
@@ -266,7 +266,7 @@ function ppgFeet(text, runsText) {
   const cons = PPGDSP.consensusBeats(per, refIdx, rec.fs);
   const pts = TIMING_POINT === 'peak' ? cons.peaks : cons.feet;
   if (!pts) throw new Error('consensusBeats exposed no `' + TIMING_POINT + '` series');
-  return { t0Ms: rec.t0Ms, fs: rec.fs, durSec: rec.durSec, idx: pts, polarity, polaritySigns, refpick };
+  return { t0Ms: rec.t0Ms, fs: rec.fs, durSec: rec.durSec, n: rec.ch[0].length, idx: pts, polarity, polaritySigns, refpick };
 }
 /* idx -> host-axis ms. `idx/fs` IS the device's own clock by construction (that is what makes the
    axis drawn), so it is also the right argument to `correctionAt`. */
@@ -488,7 +488,7 @@ function stepAnnotations(rows, windowMin) {
 
 const DIR_SAMPLE = '/srv/data/tepna-corpus/smoketest-captures';
 
-export { cellMs, flagProblems, hostAnchors, loadDsps, hostCorrector, toHostAxis, scoreWindow, scanOffsets, stepAnnotations, verdictSample };
+export { cellMs, ecgBeats, flagProblems, hostAnchors, loadDsps, hostCorrector, ppgFeet, runsOf, toHostAxis, scoreWindow, scanOffsets, stepAnnotations, verdictSample };
 
 const IS_CLI = isCliEntry(import.meta.url);
 if (IS_CLI && process.argv.includes('--verdict-sample')) {

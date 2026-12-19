@@ -49,6 +49,11 @@
  * measurement. Above it the floor sharpens a term it cannot predict and §5 earns no band. Fewer
  * than four pairs reads UNDERPOWERED and never PASS — one pair agreeing is one coin landing heads.
  *
+ * ⚠ THE CORPUS RUN NO LONGER DECIDES THAT CLAIM (2026-12-19). The floor offset is a difference of two
+ * device counters. The beat offset of `pat-host-offset` starts each stream at its first host stamp, and
+ * the counters cancel out of it. The two live in two frames, so a run over captures reads UNKNOWN.
+ * `tools/pat-floor-delay.mjs` puts the beats themselves on the floor axis and decides the claim.
+ *
  * PRIVACY. The sidecar's `device` column and every sidecar FILENAME carry a BLE address. This tool
  * groups rows by that column and never prints it, never prints a sidecar filename, and labels a
  * device by the role its `meas` column names plus an ordinal. A night is keyed by its date.
@@ -499,7 +504,10 @@ export function agreementPairs(nights, beats) {
   return { pairs, excluded, nights: { union: all.length, withFloorOffset: fm.size, withBeatOffset: bm.size, withBoth: withBoth.length, seamUnmarked } };
 }
 
-export function agreementVerdict({ pairs, excluded, nights = null }, { tool = 'tools/pat-floor-offset.mjs', evidence = ['tools/pat-floor-offset.mjs'], at = undefined, commit = undefined } = {}) {
+export function agreementVerdict(
+  { pairs, excluded, nights = null },
+  { tool = 'tools/pat-floor-offset.mjs', evidence = ['tools/pat-floor-offset.mjs'], at = undefined, commit = undefined, mixedFrames = false } = {}
+) {
   /* THE GUARD IS HERE AS WELL AS AT THE SOURCE, because this function is exported and a caller that
      builds its own pair list must not be able to put an absent disagreement into the median. */
   const usable = pairs.filter((p) => Number.isFinite(p.disagreementMs));
@@ -516,6 +524,12 @@ export function agreementVerdict({ pairs, excluded, nights = null }, { tool = 't
   } else if (usable.length < MIN_PAIRS) {
     status = 'UNDERPOWERED';
     reason = `${usable.length} pair(s) against a floor of ${MIN_PAIRS}; the median disagreement reads ${med.toFixed(1)} ms and decides nothing`;
+  } else if (mixedFrames) {
+    /* TWO FRAMES, SO NO VERDICT. `floorMs` is a difference of two device counters. The beat offset of
+       `pat-host-offset` starts each stream at its first HOST stamp, so the counters cancel out of it.
+       The disagreement then holds the move of the counters, which the floor never claimed to lack. */
+    status = 'UNKNOWN';
+    reason = `the median disagreement reads ${med.toFixed(1)} ms, and it compares a difference of device counters with an offset between two first host stamps, so it cannot judge the floor; tools/pat-floor-delay.mjs does`;
   } else if (med <= DISAGREE_MAX_MS) {
     status = 'PASS';
     reason = null;
@@ -586,17 +600,22 @@ export function seamSummary(perFile, keys) {
   };
 }
 
+/* A CONNECTION CROSSES MIDNIGHT AND THE SIDECAR DOES NOT. The box starts a new sidecar each civil
+   day, so a night that begins at 23:00 leaves one hour in its own folder and the rest in the next
+   one. `dir` is one folder or a list of them, and the list is how a caller joins the two. */
 export function nightReport(dir) {
-  const files = readdirSync(dir)
-    .filter((f) => f.includes('RADIOCLOCK'))
-    .sort();
+  const files = [].concat(dir).flatMap((d) =>
+    readdirSync(d)
+      .filter((f) => f.includes('RADIOCLOCK'))
+      .sort()
+      .map((f) => join(d, f))
+  );
   const keys = new Map();
   let rows = 0,
     used = 0,
     read = 0;
   const perFile = [];
-  for (const f of files) {
-    const p = join(dir, f);
+  for (const p of files) {
     if (!statSync(p).isFile()) continue;
     read++;
     const folder = makeFolder();
@@ -906,6 +925,8 @@ export function selftest() {
     excluded: []
   });
   ok(bad.status === 'FAIL', `four disagreeing pairs read FAIL (got ${bad.status})`);
+  const crossed = agreementVerdict({ pairs: [1, 2, 3, 4].map((d, i) => ({ pair: `p${i}`, disagreementMs: d })), excluded: [] }, { mixedFrames: true });
+  ok(crossed.status === 'UNKNOWN' && crossed.reason.includes('pat-floor-delay'), `offsets from two frames decide nothing, however well they agree (got ${crossed.status})`);
 
   /* 11 — ANTI-CLAIM: the population arithmetic the contract requires */
   const mixed = agreementPairs(
@@ -1117,7 +1138,7 @@ if (IS_CLI && process.argv.includes('--selftest')) {
   }
   const beats = BEATS ? readBeats(BEATS) : [];
   const agreement = agreementPairs(floors, beats);
-  const verdict = agreementVerdict(agreement, { evidence: ['tools/pat-floor-offset.mjs', DIR, ...(BEATS ? [BEATS] : [])] });
+  const verdict = agreementVerdict(agreement, { evidence: ['tools/pat-floor-offset.mjs', DIR, ...(BEATS ? [BEATS] : [])], mixedFrames: true });
   const population = populationVerdict(popBefore, snapshotNights(base), { tool: 'tools/pat-floor-offset.mjs', evidence: ['tools/pat-floor-offset.mjs'] });
   if (JSON_OUT) {
     console.log(JSON.stringify({ dir: DIR, nights: rows, floors, beats, agreement, verdict, population }, null, 2));

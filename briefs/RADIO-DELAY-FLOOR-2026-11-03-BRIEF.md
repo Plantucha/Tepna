@@ -5,7 +5,7 @@
   Licensed under the Apache License, Version 2.0. See LICENSE and NOTICE at the
   project root, or http://www.apache.org/licenses/LICENSE-2.0
 -->
-**Status:** PROPOSED (core BUILT, remainder corpus-blocked — verified 2026-11-03: `anchorFloor` ships and eleven suite legs pass. The rig holds no sidecar, so the box owes §5. **RE-TRIAGED 2026-11-04 (Heron, box read-only; rule 0: "solid night cowear probe stage lab O2Ring presence trigger radio delay floor vigil coexistence brief status"): §5'S PRECONDITION IS MET ON THE BOX, so the arm is SCHEDULABLE and no longer corpus-blocked.** `/srv/tepna/captures` holds fourteen `*RADIOCLOCK*` sidecars over four nights, the last of them 2026-11-03 — where this brief's own §5 expected six. **CORRECTED 2026-11-04 (Heron, rig measurement): THE RIG HOLDS ELEVEN OF THEM TOO, so the arm needs no box session.** `find uploads/` returns nothing because `uploads/vigil-archive` is a symlink to the NAS, and `find -L` finds eleven sidecars over the first three of those nights, each one older than this brief. `docs/CORPUS-LOCATIONS.md` already names that path canonical for a rig reader. My earlier sentence that the rig holds none repeated a symlink-blind find, and this withdraws it. No `*PAT*` file exists beside them, so PAT still comes from the beat path at analysis time. What §5 now owes is the analysis itself, which a box session can run read-only, and the second box still waits on §5 earning a band. **MEASURED 2026-11-04 (Heron, §5a): the floor's own anchor is the BLE controller clock, and moving the map onto the host stamp holds each device's rate across nights, so only the beat half of §5 stays owed.** **MEASURED 2026-11-04 (Heron, §5b): THE BEAT HALF RAN.** `tools/pat-floor-offset.mjs` ships the method. The floor map halves the between-nights spread. The agreement test reads UNDERPOWERED at one night pair. The band decision waits on three more pairs. The same run found a DST fall-back in the archive. The sidecar's civil stamp rewinds an hour where the sample streams stay monotonic.) · **Created:** 2026-11-03
+**Status:** IN-PROGRESS (the floor map is BUILT and it holds. §5d measures the delay from R peak to pulse foot over the archive, and it holds between nights. One item stays open: `radio-clock.js` publishes the floor band of §5d, and the first nights after 2026-12-20 judge it. §5a to §5c hold the earlier measurements.) · **Created:** 2026-11-03
 
 # The radio delay has a floor, and the band reads its tail
 
@@ -335,6 +335,59 @@ alone. It is NOT enough for a join: that session's sample stamps sit in the pre-
 reader pairing the two files by civil label misaligns the post-seam tail by one hour. Treat that one
 night's sample stamps as EDT labels, and take the pairing from the device counters.
 
+### 5d · Decided 2026-12-19 (Heron): on the floor axis the delay from R peak to pulse foot is steady between nights
+
+**The delay moves by a median of 8 ms between nights. The device counters moved by 2593 ms over the
+same nights.** The archive now holds 46 nights with a radio sidecar, an H10 ECG and a Verity PPG.
+
+**§5b asked the wrong pair of numbers.** Its floor offset is a difference of two device counters. Its
+beat offset comes from `pat-host-offset`, which starts each stream at its first host stamp, so the
+counters cancel out of it. The two numbers live in two frames. Their agreement could not judge the
+floor, and a larger corpus could not repair that. `pat-floor-offset --beats` now reads `UNKNOWN` over
+captures and names this reason.
+
+**A second fault sat beside it.** The box starts a new sidecar each civil day, and a night crosses
+midnight. A reader of one folder gets the hours of two different nights. The new tool joins the folder
+of the next day.
+
+**The new test puts the beats themselves on the floor axis.** `tools/pat-floor-delay.mjs` maps each R
+peak and each foot through the floor line of its own stream, and reads foot minus R. It chooses the
+beat that fits by spread alone, and it never looks at the delay to choose. Board entry 17380 held both
+criteria before the run.
+
+| figure, pooled over 47 connection pairs, 46 nights, 327 h | floor axis | first-stamp axis |
+|---|---|---|
+| median absolute difference between pairs | **8.0 ms** | — |
+| median delay, R to foot | 311.6 ms | — |
+| range of the delay | 291 to 335 ms | 324 to 647 ms |
+| MAD between units (45 units with both axes) | 5.8 ms | 39.0 ms |
+| MAD between beats inside one unit, median | 7.7 ms | — |
+
+- **Criterion 1 passes:** 8.0 ms against the 90 ms limit, over 47 units against a floor of 4.
+- **Criterion 2 passes:** the floor axis narrows the MAD by 33.2 ms (95 % 12.4 to 49.2).
+- **No unit left the count.** Each of the 47 resolved its beat, with a median margin of 5.8 over the
+  next best beat against a limit of 1.3.
+- **The delay does not follow the counters:** r = -0.03 between the counter offset and the delay. The
+  counter offset itself ran from -694 to +1899 ms.
+
+So the floor turns the offset of each connection into a figure that PAT can use. That offset is the
+blocker `PAT-PACKET-ARRIVAL` §1 names, and its target was about 10 ms.
+
+**What this does not say:**
+
+- The level of 312 ms holds an unknown constant. Each device has a shortest delay above zero, and the
+  difference of the two sits inside every figure here. So a change between nights means something, and the level
+  does not.
+- One sleeper, one pair of devices and one capture box gave all of it.
+- A steady delay is not yet a vascular measure. Nobody has compared its 8 ms with heart rate, posture
+  or blood pressure.
+
+**The band this earns.** The band of `radio-clock.js` reads the tail of the delay, so it rejects an axis
+that this test shows is good. A floor band can stand beside it. I pre-state its rule here, for nights
+from 2026-12-20 on: a stream is fit for a beat comparison between nights when its floor line spans
+30 min or more and its MAD is 10 ms or less. Over this archive the largest line MAD was 7.2 ms, so no
+night here can test the rejection side.
+
 ### Acceptance
 
 - [x] The floor of the published residual reads as a statistic beside the band, never as a band input.
@@ -347,6 +400,8 @@ night's sample stamps as EDT labels, and take the pairing from the device counte
       `tools/pat-floor-offset.mjs` runs it over the eleven archived sidecars of three nights. The
       spread reads 1122 ms against the 2188 ms it would replace, so the map halves it and leaves no
       constant. The agreement test against the beat path reads UNDERPOWERED at one night pair.**
-- [ ] A band decision, if §5 earns one, with the threshold pre-stated before the data that judges it.
-      **Still open: §5b's criterion was pre-stated on 2026-11-04 before the data existed, and the
-      verdict reads UNDERPOWERED, so §5 has earned no band. Three more night pairs decide it.**
+- [x] A band decision, if §5 earns one, with the threshold pre-stated before the data that judges it.
+      **MET 2026-12-19 (§5d): the floor earns a band. Its rule is a line of 30 min or more with a MAD of
+      10 ms or less, pre-stated for nights from 2026-12-20 on.**
+- [ ] `radio-clock.js` publishes that floor band beside the tail band, and the first nights after
+      2026-12-20 judge it.
