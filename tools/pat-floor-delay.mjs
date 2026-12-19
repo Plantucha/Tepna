@@ -32,6 +32,13 @@
  *   1 · the median absolute difference between all pairs of units is 90 ms or less, over 4 units or more;
  *   2 · the floor axis has the smaller MAD between units, and the 95 % bootstrap interval excludes 0.
  *
+ * THE HEART, in the same run. Three more criteria stood on the board (entry 17382) before their run.
+ * Each unit is cut in 5-min bins, and a bin holds the median delay and the median RR:
+ *   A · the delay of the second half of a unit differs from the first half by a median of 10 ms or less;
+ *   B · inside a unit the delay follows RR: a two-sided sign test over the rank correlations, p < 0.01
+ *       over 20 units or more, against a control that moves RR in a circle;
+ *   C · between units the median delay follows the median RR: rank correlation, p < 0.01 by permutation.
+ *
  * WHAT IT DOES NOT SAY. The floor holds the shortest delay of each device, which is not zero. The
  * difference of the two floors is a constant inside every delay here. So a CHANGE between nights is a
  * reading, and the absolute level carries an offset that nobody has measured.
@@ -72,6 +79,18 @@ const BOOT_N = 4000;
 /* A capture under this size holds a few minutes, so it cannot give a unit. */
 const MIN_FILE_B = 3e6;
 
+/* The pre-stated criteria of the heart half. */
+const BIN_MS = 300e3;
+const BIN_MIN_BEATS = 100;
+const HALF_MAX_MS = 10;
+const P_MAX = 0.01;
+const MIN_HEART_UNITS = 20;
+const MIN_BINS = 12;
+/* A beat pair far from the delay of its unit is a missed or an extra beat, not a delay. */
+const PAIR_BAND_MS = 150;
+const RR_LO_MS = 400;
+const RR_HI_MS = 2000;
+
 const median = (a) => {
   if (!a.length) return null;
   const s = Float64Array.from(a).sort();
@@ -82,6 +101,17 @@ const mad = (a) => {
   const m = median(a);
   return m === null ? null : median(Array.from(a, (x) => Math.abs(x - m)));
 };
+
+/* A fixed seed, so one set of units always gives one interval and one p. */
+function seeded(seed) {
+  let a = seed;
+  return () => {
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
 
 /* ── ONE PAIR OF BEAT TRAINS ─────────────────────────────────────────────────────────────────────
    Both trains are ascending ms on one axis. The answer is the delay at the beat shift whose spread is
@@ -108,6 +138,24 @@ export function beatDelay(r, f) {
   const margin = scan[1].madMs / scan[0].madMs;
   if (!(margin >= MARGIN_MIN)) return { ok: false, reason: 'no beat shift stands clear of the next one' };
   return { ok: true, reason: null, ...scan[0], margin };
+}
+
+/* The 5-min bins of one unit: [bin, median delay, median RR, beats]. */
+export function delayBins(r, f, unit, t0 = r[0]) {
+  const bins = new Map();
+  for (let i = 1, j = 0; i < r.length; i++) {
+    while (j < f.length && f[j] < r[i]) j++;
+    const at = j + unit.shift;
+    if (at < 0 || at >= f.length) continue;
+    const d = f[at] - r[i],
+      rr = r[i] - r[i - 1];
+    if (Math.abs(d - unit.delayMs) > PAIR_BAND_MS || rr < RR_LO_MS || rr > RR_HI_MS) continue;
+    const w = Math.floor((r[i] - t0) / BIN_MS);
+    if (!bins.has(w)) bins.set(w, { d: [], rr: [] });
+    bins.get(w).d.push(d);
+    bins.get(w).rr.push(rr);
+  }
+  return [...bins].filter(([, b]) => b.d.length >= BIN_MIN_BEATS).map(([w, b]) => [w, median(b.d), median(b.rr), b.d.length]);
 }
 
 /* ── THE AXIS ────────────────────────────────────────────────────────────────────────────────────
@@ -176,17 +224,147 @@ export function judgeUnits(units, { refused = 0, evidence = [TOOL], at = undefin
    units always gives one interval. */
 export function bootstrapMadGain(units, n = BOOT_N) {
   const gain = (s) => mad(s.map((u) => u.first.delayMs)) - mad(s.map((u) => u.floor.delayMs));
-  let a = 0x9e3779b9;
-  const rnd = () => {
-    a = (a + 0x6d2b79f5) | 0;
-    let t = Math.imul(a ^ (a >>> 15), 1 | a);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
+  const rnd = seeded(0x9e3779b9);
   const out = [];
   for (let b = 0; b < n; b++) out.push(gain(units.map(() => units[Math.floor(rnd() * units.length)])));
   out.sort((x, y) => x - y);
   return { gainMs: gain(units), loMs: out[Math.floor(0.025 * n)], hiMs: out[Math.ceil(0.975 * n) - 1], resamples: n };
+}
+
+/* ── THE HEART ───────────────────────────────────────────────────────────────────────────────────
+   `units` carry `bins` from `delayBins`. Each of the three claims gets its own verdict. */
+function rankOf(a) {
+  const o = a.map((v, i) => [v, i]).sort((x, y) => x[0] - y[0]);
+  const r = new Array(a.length);
+  for (let i = 0; i < o.length; ) {
+    let j = i;
+    while (j < o.length && o[j][0] === o[i][0]) j++;
+    for (let k = i; k < j; k++) r[o[k][1]] = (i + j - 1) / 2;
+    i = j;
+  }
+  return r;
+}
+export function rankCorrelation(x, y) {
+  const a = rankOf(x),
+    b = rankOf(y),
+    m = (a.length - 1) / 2;
+  let ab = 0,
+    aa = 0,
+    bb = 0;
+  for (let i = 0; i < a.length; i++) {
+    ab += (a[i] - m) * (b[i] - m);
+    aa += (a[i] - m) ** 2;
+    bb += (b[i] - m) ** 2;
+  }
+  return aa > 0 && bb > 0 ? ab / Math.sqrt(aa * bb) : null;
+}
+/* The exact two-sided binomial p of k heads in n fair tosses. */
+export function signP(k, n) {
+  let c = Math.exp(-n * Math.LN2),
+    p = 0;
+  for (let i = 0; i <= n; i++) {
+    if (Math.abs(i - n / 2) >= Math.abs(k - n / 2) - 1e-9) p += c;
+    c = (c * (n - i)) / (i + 1);
+  }
+  return Math.min(1, p);
+}
+export function judgeHeart(units, { evidence = [TOOL], at = undefined } = {}) {
+  const held = units.filter((u) => u.floor && u.floor.ok && Array.isArray(u.bins));
+  const build = (gate, criterion, used, decide) => {
+    let status, reason, result;
+    if (!used.length) {
+      status = 'NOT_RUN';
+      reason = 'no unit holds enough 5-min bins';
+      result = null;
+    } else {
+      result = decide();
+      status = used.length < MIN_HEART_UNITS ? 'UNDERPOWERED' : result.pass ? 'PASS' : 'FAIL';
+      reason = status === 'PASS' ? null : status === 'FAIL' ? 'the statistic misses the pre-stated limit' : `${used.length} unit(s) against a floor of ${MIN_HEART_UNITS}`;
+      delete result.pass;
+    }
+    return makeVerdict({
+      gate,
+      status,
+      population: { checked: used.length, eligible: units.length, excluded: units.length - used.length },
+      criterion,
+      result,
+      evidence,
+      reason,
+      tool: TOOL,
+      ...(at ? { at } : {})
+    });
+  };
+  const halves = held.filter((u) => u.bins.length >= MIN_BINS / 2);
+  const A = build('pat-floor-delay-halves', { name: 'half_to_half_median_abs_difference', threshold: HALF_MAX_MS, unit: 'ms', direction: 'lte' }, halves, () => {
+    const d = halves.map((u) => {
+      const v = u.bins.map((b) => b[1]),
+        m = v.length >> 1;
+      return median(v.slice(m)) - median(v.slice(0, m));
+    });
+    const med = median(d.map(Math.abs));
+    return { medianAbsMs: med, medianSignedMs: median(d), pass: med <= HALF_MAX_MS };
+  });
+  const long = held
+    .filter((u) => u.bins.length >= MIN_BINS)
+    .map((u) => ({ d: u.bins.map((b) => b[1]), rr: u.bins.map((b) => b[2]) }))
+    .map((u) => ({ ...u, rho: rankCorrelation(u.d, u.rr) }))
+    .filter((u) => u.rho !== null);
+  const B = build('pat-floor-delay-follows-rr-inside', { name: 'sign_test_p', threshold: P_MAX, unit: 'p', direction: 'lte' }, long, () => {
+    const positive = long.filter((u) => u.rho > 0).length;
+    const med = median(long.map((u) => u.rho));
+    const rnd = seeded(12345);
+    const null_ = [];
+    for (let k = 0; k < 200; k++)
+      null_.push(
+        median(
+          long.map((u) => {
+            const n = u.rr.length,
+              lag = 3 + Math.floor(rnd() * (n - 6));
+            return rankCorrelation(
+              u.d,
+              u.rr.map((_, i) => u.rr[(i + lag) % n])
+            );
+          })
+        )
+      );
+    null_.sort((x, y) => x - y);
+    const slopes = long.flatMap((u) => {
+      const q = [];
+      for (let i = 0; i < u.d.length; i++) for (let j = i + 1; j < u.d.length; j++) if (Math.abs(u.rr[j] - u.rr[i]) > 20) q.push(((u.d[j] - u.d[i]) / (u.rr[j] - u.rr[i])) * 100);
+      return q.length ? [median(q)] : [];
+    });
+    const p = signP(positive, long.length);
+    const beyond = null_.filter((x) => Math.abs(x) >= Math.abs(med)).length;
+    return {
+      p,
+      positive,
+      medianRho: med,
+      controlLo: null_[4],
+      controlHi: null_[195],
+      controlBeyond: beyond,
+      controlDraws: null_.length,
+      msPer100msRr: median(slopes),
+      pass: p <= P_MAX && beyond / null_.length <= P_MAX
+    };
+  });
+  const level = held.filter((u) => u.bins.length);
+  const C = build('pat-floor-delay-follows-rr-between', { name: 'permutation_p', threshold: P_MAX, unit: 'p', direction: 'lte' }, level, () => {
+    const x = level.map((u) => median(u.bins.map((b) => b[2]))),
+      y = level.map((u) => u.floor.delayMs),
+      rho = rankCorrelation(x, y),
+      rnd = seeded(54321);
+    let c = 0;
+    for (let k = 0; k < 10000; k++) {
+      for (let i = y.length - 1; i > 0; i--) {
+        const j = Math.floor(rnd() * (i + 1));
+        [y[i], y[j]] = [y[j], y[i]];
+      }
+      if (Math.abs(rankCorrelation(x, y)) >= Math.abs(rho)) c++;
+    }
+    const p = (c + 1) / 10001;
+    return { p, rho, permutations: 10000, pass: rho !== null && p <= P_MAX };
+  });
+  return { halves: A, inside: B, between: C };
 }
 
 /* ── THE CAPTURE ─────────────────────────────────────────────────────────────────────────────────
@@ -271,15 +449,16 @@ export function nightUnits(base, night) {
             f = inside(p, ps);
           if (r.length < MIN_BEATS || f.length < MIN_BEATS) continue;
           const first = (line, s, b) => b.map((x) => onFirstStamp(line, x[1], s.dev0, s.t0Ms));
+          const rf = r.map((x) => x[0]),
+            ff = f.map((x) => x[0]),
+            floor = beatDelay(rf, ff);
           units.push({
             night,
             overlapH: (hi - lo) / 3600e3,
             counterMs: p.at(lo / 1000) - e.at(lo / 1000),
-            floor: beatDelay(
-              r.map((x) => x[0]),
-              f.map((x) => x[0])
-            ),
-            first: beatDelay(first(e, es, r), first(p, ps, f))
+            floor,
+            first: beatDelay(first(e, es, r), first(p, ps, f)),
+            bins: floor.ok ? delayBins(rf, ff, floor, lo) : []
           });
         }
     }
@@ -365,6 +544,29 @@ export function selftest() {
   const same = Array.from({ length: 6 }, (_, k) => plant({ delayMs: 300 + 5 * k, counterE: 0, counterP: 0, stampE: 0, stampP: 0 }));
   ok(judgeUnits(same).status === 'FAIL' && judgeUnits(same).reason.includes('not steadier'), 'a floor axis no steadier than the control fails criterion 2');
   ok(judgeUnits(sampleUnits(), { refused: 2 }).population.eligible === 10, 'a refused night stays in the population');
+  /* The heart half: a delay that follows RR, and one that does not. */
+  const heartUnit = (k, gain) => {
+    const bins = Array.from({ length: 40 }, (_, i) => {
+      const rr = 1000 + 90 * Math.sin(i / 3 + k) + 40 * Math.sin(i * i + k);
+      return [i, 300 + gain * (rr - 1000) + 6 * Math.sin(i * 7.3 + k * 1.7), rr, 250];
+    });
+    return { floor: { ok: true, delayMs: median(bins.map((b) => b[1])) + gain * 400 * Math.sin(k) }, bins: bins.map((b) => [b[0], b[1], b[2] + 400 * Math.sin(k), b[3]]) };
+  };
+  const follows = judgeHeart(Array.from({ length: 24 }, (_, k) => heartUnit(k, 0.07)));
+  ok(follows.inside.status === 'PASS' && near(follows.inside.result.msPer100msRr, 7, 1), 'a delay that follows RR passes, and its slope returns');
+  ok(follows.between.status === 'PASS' && follows.halves.status === 'PASS', 'the level between units follows RR, and the halves agree');
+  const flat = judgeHeart(Array.from({ length: 24 }, (_, k) => heartUnit(k, 0)));
+  ok(flat.inside.status === 'FAIL' && flat.between.status === 'FAIL', 'a delay that ignores RR fails both claims');
+  ok(judgeHeart(Array.from({ length: 5 }, (_, k) => heartUnit(k, 0.07))).inside.status === 'UNDERPOWERED', 'five units decide nothing about the heart');
+  ok(judgeHeart([{ floor: { ok: true, delayMs: 1 } }]).inside.status === 'NOT_RUN', 'a unit without bins is not examined');
+  ok(near(signP(5, 5), 0.0625, 1e-12) && near(signP(2, 4), 1, 1e-12), 'the sign test is exact');
+  const beats = Array.from({ length: 900 }, (_, i) => i * 1000 + 100 * Math.sin(i / 5));
+  const bin = delayBins(
+    beats,
+    beats.map((x, i) => x + 300 + (i === 10 ? 400 : 0)),
+    { shift: 0, delayMs: 300 }
+  );
+  ok(bin.length === 3 && near(bin[0][1], 300, 1e-6) && bin.reduce((a, b) => a + b[3], 0) === 898, 'the bins hold the delay, and one false foot leaves them');
   const col = deviceColumn('Phone timestamp;sensor timestamp [ns];x\na;1000000;1\na;;1\na;3000000;1\n');
   ok(col.length === 3 && col[0] === 1 && Number.isNaN(col[1]) && col[2] === 3, 'a blank device cell is absent and keeps its row');
   ok(deviceTimes([0.5, 2], col).length === 1, 'a beat beside a blank stamp leaves the train');
@@ -407,7 +609,8 @@ if (IS_CLI) {
       population = populationVerdict(before, snapshotNights(base), { tool: TOOL, evidence: [TOOL] });
     }
     const verdict = judgeUnits(units, { refused: refused.length, evidence: [TOOL, SAVED || DIR] });
-    if (JSON_OUT) console.log(JSON.stringify({ units, refused, population, verdict }));
+    const heart = judgeHeart(units, { evidence: [TOOL, SAVED || DIR] });
+    if (JSON_OUT) console.log(JSON.stringify({ units, refused, population, verdict, heart }));
     else {
       const r = verdict.result;
       console.log(`${units.length} unit(s); ${refused.length} night(s) gave none`);
@@ -423,6 +626,7 @@ if (IS_CLI) {
       }
       if (population) console.log(ruleLine(population));
       printVerdict(verdict);
+      for (const v of Object.values(heart)) printVerdict(v);
     }
     process.exitCode = verdict.status === 'PASS' ? 0 : verdict.status === 'FAIL' ? 1 : 2;
   }
