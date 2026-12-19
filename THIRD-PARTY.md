@@ -575,3 +575,9 @@ folder `vendor/`, so each project names the other.
 one ECG lead*, version 0.1.1. Software. Zenodo.
 <https://doi.org/10.5281/zenodo.25418382>. Its `ATTRIBUTION.md` names the ECG sets of the fit and of the
 blind read, and the papers behind the method. This repository holds no signal of those sets.
+
+**The false-alarm study.** `pre-statements/2026-12-19-busit-false-alarm-study.result.md` gives counts from
+three open sets, and this repository holds no signal of them. ECGDex prints one share, from the set
+Autonomic Aging 1.0.0 (ODbL 1.0). Its paper: Schumann A, Bär KJ. (2022). *Autonomic aging – A dataset to
+quantify changes of cardiovascular autonomic function during healthy aging.* Scientific Data 9:95.
+doi:10.1038/s41597-022-01202-y. The plan of the study names the two other sets.

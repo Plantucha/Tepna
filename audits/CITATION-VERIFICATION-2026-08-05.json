@@ -1151,6 +1151,12 @@
       "container": "Frontiers in Public Health",
       "verifiedOn": "2026-12-13",
       "resolver": "api.crossref.org (author-time, by hand for ecgdex-dsp.js, pulsedex-dsp.js and both registries, unit MET-8f)"
+    },
+    "10.1038/s41597-022-01202-y": {
+      "firstAuthor": "Schumann",
+      "year": "2022",
+      "container": "Scientific Data",
+      "verifiedOn": "2026-12-19"
     }
   },
   "_aliasPolicy": "authorAliases: additional spellings that are CORRECT for this DOI. Needed because a Crossref surname can be a corporate name, a differently-spaced surname, or absent entirely; without them a correct citation reds and the noise buries a real finding (CITATION-ATTRIBUTION-FOLLOWUPS §3, constraint 1). EVERY entry carrying authorAliases MUST also carry aliasSource, because the two kinds are not the same evidential class: \"crossref-variant\" = the alias is a spelling or short form of the author Crossref actually recorded, so the check still rests on Crossref; \"from-paper\" = Crossref carries NO author for this record and the name was read off the paper itself, which is mildly circular (the citation being checked supplied the answer) and is therefore marked rather than hidden. Gate-enforced by tests/dex-tests.js group citation-ledger.",

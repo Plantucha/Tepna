@@ -7663,7 +7663,7 @@
               /* Windows with enough usable beats that still gave no feature: no two neighbour intervals
                  were left after the ectopic ones came out. They are in the denominator, unflagged. */
               windowsNoFeature: r.morph.af.windowsNoFeature == null ? null : r.morph.af.windowsNoFeature,
-              note: 'RR-irregularity screen only — P-wave weak at 130 Hz. The rule takes the ectopic intervals out and reads five neighbour windows. Two limits: its false-alarm rate on people without fibrillation is not measured, and it does not name most records that hold little fibrillation. `no-af` does not exclude fibrillation.'
+              note: 'RR-irregularity screen only — P-wave weak at 130 Hz. The rule takes the ectopic intervals out and reads five neighbour windows. Two limits: in short recordings at rest it read `possible-af` for 6.07 % of 1121 people without known fibrillation (95 % interval 4.74 to 7.63 %, ages 18 to 92; not measured over a night), and it does not name most records that hold little fibrillation. `no-af` does not exclude fibrillation.'
             }
           }
         : null,
