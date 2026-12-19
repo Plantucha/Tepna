@@ -1424,7 +1424,7 @@
     "ECGDex stage answer — the minutes, the 5 min series and the named absence come from the network answer": 109,
     "a refused epoch emits no stage transition, and the device-RR corrector invents no interval (B-F1)": 1,
     "ECGDex synthetic oracle — REM is atonic, and says so (§4a/§4b)": 5488,
-    "ECGDex stage formula — the 357 feature columns match the fit, cell for cell outside the window rule": 3076,
+    "ECGDex stage formula — the 357 feature columns match the fit, cell for cell": 3076,
     "ECGDex stage policy and chest effort — the ruling is read, the formula path is gone, and absence stays absent": 121,
     "ECGDex + PulseDex MET-8a — pNN20, SDSD and the series SD2 is drawn over": 314,
     "ECGDex + PulseDex MET-8b — DFA α2 and TINN, each null with a named reason": 207,

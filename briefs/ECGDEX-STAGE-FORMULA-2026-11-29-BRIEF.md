@@ -42,29 +42,33 @@ ceiling, and `ecgdex-dsp.js` keeps its own header statement of it.
 `ecgdex-stage-features.js` is a port of the code that FIT the coefficients. It invents nothing, and
 its own header says why a change to any constant there is a silent error rather than a failing test.
 
-The parity group `ECGDex stage formula — the 357 feature columns match the fit, cell for cell outside
-the window rule` holds the port to the fitting code's own output over a seeded synthetic night:
+The parity group `ECGDex stage formula — the 357 feature columns match the fit, cell for cell` holds the port to the fitting code's own output over a seeded synthetic night:
 
 | what the group holds | measured |
 |---|---|
 | cells compared | 57,120 (160 epochs × 357 columns) |
-| columns held cell for cell | **272** of 357; the 85 the effort window rule governs are the one declared exception |
-| finite cells of those 272, worst relative difference | 43,026 cells, **4.965e-9** (floor 1e-6) |
-| cells the fit calls absent, matched exactly | **494** of those 272 columns, and no other cell absent |
-| the 85 the rule governs | the fit calls **1,120** absent; the current rule refuses **392** more, and calls no absent cell measured |
-| the 16 base effort columns a night can measure | each reproduces the fit to **1e-5** of its own spread, one affine map aside |
+| columns held cell for cell | all **357** |
+| finite cells, worst relative difference | 54,978 cells, **4.965e-9** (floor 1e-6) |
+| cells the fit calls absent, matched exactly | **2,142**, and no other cell absent |
 | the five never-measured coupling columns | 341 to 345, **0 of 800 cells measured** |
 | an R amplitude multiplied by 3.7 | the same row, **exactly** |
 | an effort series multiplied by 3.7 | the same row, worst **4.966e-5** |
 
-**The declared exception, 2026-12-09.** The vector holds the effort columns under the block's OLD
-window rule, which accepted a window up to half absent and replaced each absent sample with a 0. The
-block now refuses such a window (residue row
-`2026-12-06-ecgdex-effort-block-fills-absent-samples-with-zero`). @finch measured the fit nights under
-both rules and found the tables byte-equal, with no cell becoming absent (board #14523); the blind set
-is equal under both rules by code read (#14524). So the coefficients still read the numbers they were
-fitted on, and only this synthetic night — which plants 100 s of absent belt — can show the
-difference.
+**The exception of 2026-12-09 is gone, 2026-12-19.** The effort block refuses a window with one absent
+sample (residue row `2026-12-06-ecgdex-effort-block-fills-absent-samples-with-zero`). The published
+fitting code accepted a window up to half absent, and it replaced each absent sample with a 0. For ten
+days the vector held the old rule, and the group excused the effort columns.
+
+The vector now comes from
+the fitting code with the new rule in it. That change is two lines, and the vector carries it in its
+field `source.fit_patch`. Without the two lines, the same code gives the previous table cell for cell.
+
+The coefficients did not move. @finch measured the fit nights under both rules and found the tables
+byte-equal (board #14523), and the blind set is equal by code read (#14524). Only this synthetic night
+plants an absent belt, 100 s of it, so only this night can show the difference.
+
+The field `expected` left the file with this change. It held the answers of two formula files that left
+the repository on 2026-12-10. Those answers read the old effort columns, and no test read them.
 
 The test group carries its own copy of the generator, and it proves that copy against the
 vector's own `generator_check` **before** the blocks run: 4,915 beats, 4,797 usable, 120,000 effort
