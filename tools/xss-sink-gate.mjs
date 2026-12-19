@@ -250,6 +250,12 @@ export const ALLOW = [
       "the one sink helper (_sqSet) for the signal-quality table card. The builder is sqTable in sq-table.js through ppgdex-render.js, and it interpolates only repo constants \u2014 the \u00a73 fact labels, the sidecar ledger's own file names and labels, the pre-stated reason strings \u2014 plus numbers through _sqNum and SVG from lineChart. No dropped filename and no other user string reaches the builder, and the only raw markup is evBadge() output, which is MetricRegistry.badge() over a registry key."
   },
   {
+    file: 'glucodex-app.js',
+    match: "$('sensorCard').innerHTML = h",
+    reason:
+      'the signal-quality table card. Three values reach `h`. The first is sqTable in sq-table.js, over the cells that glucoSignalQuality (glucodex-dsp.js) builds: every label, unit, scope note and reason there is a string literal of the repo, each value is a number, and no filename and no vendor string enters it. The second is the ledger reason, a literal that goes through _gesc. The third is the message of a thrown error, which also goes through _gesc. The only raw markup is MetricRegistry.badge() over a registry key.'
+  },
+  {
     file: 'eegdex-app.js',
     match: 'el.innerHTML = html',
     reason:
