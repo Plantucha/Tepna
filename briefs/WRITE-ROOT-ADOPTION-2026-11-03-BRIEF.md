@@ -292,7 +292,11 @@ three tests held the path in this repo's own words. So each of the 49 remaining 
       second one adopts in the write arm too. `defect-bench-solve` names its subject with `--repo`, and `rebase-safe`
       keeps its own guard, so both are exempt. The judge arm reads 39 adopted, 4 pending and 24 exempt. The four
       pending names are the mutation tools: `extreme-mutate`, `mutate`, `mutation-crawl` and `mutation-suite`.
-- [ ] Every gate judging an artifact of the run's work-unit calls `judgeRootOrDie`.
+      PROGRESS 2026-12-19, the mutation tools (Osprey): those four adopt. In the write arm `extreme-mutate`, `mutate`,
+      `mutation-suite` and `mutation-draft-py` adopt too. The judge arm reads 43 adopted, 0 pending and 24 exempt.
+      The write arm reads 41 adopted, 71 pending and 26 exempt.
+- [x] Every gate judging an artifact of the run's work-unit calls `judgeRootOrDie`.
+      Done 2026-12-19: no candidate of the judge arm waits for a reading. Each one adopts or is exempt by name.
 - [x] `tools/run-check.mjs` carries its reading, because it runs the whole gate in the tree it resolves.
       Done 2026-11-05: it resolves through `judgeRoot` inside the CLI block and refuses a disagreement with exit 2.
 - [x] A gate names the adopted judge set, so a new gate joins it deliberately rather than by habit.
