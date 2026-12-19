@@ -3256,6 +3256,18 @@
    },
    "note": "row 2026-10-29-the-implied-single-segment-publishes-a-rate-with-no-floor-applied, under owner order #2161: the owner ruled the ring carries a crystal and cannot drift past single-digit ppm, so the census's 50 impossible nights hold an acquisition or a processing error instead. This decomposes each published rate into five pre-stated causes and names the dominant one per fragment and per night. spanPpm = (hostSpan - devSpan)/devSpan, and hostSpan - devSpan = (n-1)(stepTrue - stepNom) + G - J*stepNom + jitter, so the terms are drawn-constant-error, undelivered-samples, device-counted-skips, host-stamp-jitter and end-window-median. Pre-stated criterion: no rated fragment publishes a rate outside the node's own two floors, threshold 0 fragments; the floors are read out of ppgdex-dsp.js and clock.js at run time, and a floor this tool cannot read exits 2 rather than scoring it zero. Population = folded ring nights with raw fragments here, the census's own enumerator reused, with an unreadable fragment named and counted apart. It calls the real DexClock.hostAxis and the real DexClock.parseTimestamp, so the arithmetic is the node's; the control is that it reproduces the census's worst single-axis ppm for 2026-07-25 to all 15 digits. The cmd builds two synthetic fragments in memory and takes the FAIL branch, so the object validates where no corpus is mounted."
   },
+  "tools/combinator.mjs": {
+   "bin": "decides",
+   "status": "adopted",
+   "emits": {
+    "cmd": [
+     "node",
+     "tools/combinator.mjs",
+     "--verdict-sample"
+    ]
+   },
+   "note": "COMBINATOR-2026-11-14 phase 1. `--night` emits one object per quantity with two or more sources: every source with a window must get a standard deviation, threshold 0 sources without one. Two sources alone are NOT_APPLICABLE, because no hat splits one pair. `--study` emits the pre-stated sign test over the nights: the combination, with weights from the OTHER nights and without the CPAP rate, must lie closer to the CPAP rate than the best single source does. `--verdict-sample` reads no night, so it reports NOT_RUN over 0."
+  },
   "tools/robustness-rerun-ab.mjs": {
    "bin": "decides",
    "status": "adopted",
