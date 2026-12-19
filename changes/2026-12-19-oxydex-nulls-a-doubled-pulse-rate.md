@@ -1,6 +1,6 @@
 ---
 bump: patch
-type: fix
+type: fixed
 brief: O2RING-HOURLY-HR-ARTIFACT-2026-08-02-BRIEF.md
 ---
 **OxyDex no longer lists a doubled O2Ring pulse rate as a heart-rate spike.**
