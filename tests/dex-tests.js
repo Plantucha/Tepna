@@ -25738,7 +25738,7 @@
         glucodex: ['glucodex-dsp.js'],
         hrvdex: ['hrvdex-dsp.js', 'hrvdex-app.js', 'hrvdex-profile.js'],
         motiondex: ['motiondex-dsp.js'],
-        oxydex: ['oxydex-dsp.js', 'oxydex-cross.js'],
+        oxydex: ['oxydex-dsp.js', 'oxydex-cross.js', 'sq-table.js'],
         /* `sq-table.js` joins the PpgDex body too, because `PpgDex.html` inlines it — read the
            carriers with `grep -l 'data-inline-src="sq-table.js"' *.html`. The ECGDex entry above
            named the file on 2026-11-25 and this one did not, so every id the table declares for
@@ -52241,6 +52241,262 @@
           iDsp = hsrc.indexOf('eegdex-dsp.js');
         T.ok('the page loads the spine BEFORE the dsp that resolves it', iSq > 0 && iDsp > 0 && iSq < iDsp, 'sq-table.js at ' + iSq + ', eegdex-dsp.js at ' + iDsp);
       } else T.skip('EEGDex.src.html source unavailable');
+    });
+
+    /* ════ THE SHARED SIGNAL-QUALITY TABLE, FOURTH ADOPTER (SIGNAL-QUALITY-TABLE-2026-11-14 §7) ════
+       OxyDex is the first adopter that holds no waveform on its main road: its columns are numbers the
+       ring derived. So these legs hold the three rules a derived column needs. A constant SpO2 stretch
+       with a moving pulse is a resting sleeper and never a fault. A drift rate needs the ring clock
+       log, and a log too thin to give one says so. Every other fact names why it cannot exist. */
+    group('SIGNAL-QUALITY-TABLE unit 5 — OxyDex adopts the table: SpO₂, pulse and motion, with drift from the ring clock log', 'oxydex-dsp · §∅ · signalQuality', function (T) {
+      var O = env.OxyDex;
+      if (!O || !O.compute) {
+        T.skip('env.OxyDex available', 'oxydex-dsp.js is not executed by this lane');
+        return;
+      }
+      var FACTS = ['nodeSqi', 'coverage', 'epochs', 'timing', 'drift', 'reference', 'flatline', 'rail', 'snr', 'mains'];
+      var T0 = Date.UTC(2026, 5, 12, 23, 0, 0);
+      var two = function (v) {
+        return (v < 10 ? '0' : '') + v;
+      };
+      /* One row a second. `at(i)` returns [spo2, pulse, motion], or null for a second the ring skipped. */
+      function csv(n, at) {
+        var out = ['Time,Oxygen Level,Pulse Rate,Motion'];
+        for (var i = 0; i < n; i++) {
+          var r = at(i);
+          if (!r) continue;
+          var d = new Date(T0 + i * 1000);
+          out.push(
+            two(d.getUTCHours()) +
+              ':' +
+              two(d.getUTCMinutes()) +
+              ':' +
+              two(d.getUTCSeconds()) +
+              ' ' +
+              two(d.getUTCDate()) +
+              '/' +
+              two(d.getUTCMonth() + 1) +
+              '/' +
+              d.getUTCFullYear() +
+              ',' +
+              r.join(',')
+          );
+        }
+        return out.join('\n') + '\n';
+      }
+      var N = 7200;
+      var live = function (i) {
+        return [96 + ((i >> 5) % 2), 56 + ((i >> 2) % 5), i % 400 === 0 ? 3 : 0];
+      };
+      var text = csv(N, function (i) {
+        return i >= 3000 && i < 3720 ? null : live(i);
+      });
+      var rich = O.compute({ text: text }, { rich: true });
+      var light = O.compute({ text: text });
+      T.ok('the authored night computes', !!(rich && light));
+      if (!rich || !light) return;
+      var el = rich.nights ? rich.nights[0] : rich;
+      var elL = light.nights ? light.nights[0] : light;
+      var sq = el.signalQuality;
+      T.ok('a rich export carries the table', !!(sq && sq.channels), Object.keys(el).join(','));
+      T.ok('CONTROL · the light export carries no such key', !('signalQuality' in elL) && !('signalQualityReason' in elL));
+      if (!sq) return;
+      T.eq('three columns, in the order the recording carries them', Object.keys(sq.channels).join(','), 'spo2,pulse,motion');
+      var bad = [];
+      Object.keys(sq.channels).forEach(function (c) {
+        FACTS.forEach(function (f) {
+          var cell = sq.channels[c][f];
+          if (!cell || ['measured', 'failed', 'not-applicable'].indexOf(cell.state) < 0) bad.push(c + '.' + f + ' has no state');
+          else if ((cell.state === 'measured') !== (typeof cell.value === 'number' && isFinite(cell.value))) bad.push(c + '.' + f + ' state and value disagree');
+          else if (cell.state !== 'measured' && !cell.reason) bad.push(c + '.' + f + ' holds no reason');
+        });
+      });
+      T.eq('all 30 cells hold a state, and each absence holds a reason', bad.join(' | '), '');
+
+      // 1 · COVERAGE counts the skipped seconds against the envelope.
+      var cov = sq.channels.spo2.coverage;
+      T.eq('coverage reads the envelope at the median step', cov.expected, N);
+      T.approx('a 720 s hole costs a tenth of the coverage', cov.value, 90, 0.001);
+      var back = O.sqCensus([
+        { tMs: T0, spo2: 96, hr: 60, motion: 0 },
+        { tMs: T0 + 1000, spo2: 96, hr: 60, motion: 0 },
+        { tMs: T0 - 5000, spo2: 96, hr: 60, motion: 0 }
+      ]);
+      var sqBack = O.signalQuality({ sqCensus: back });
+      T.eq('a clock that runs backwards refuses the share', sqBack.channels.spo2.coverage.value, null);
+      T.ok('…by the name of the seam', /^clock-seam/.test(sqBack.channels.spo2.coverage.reason || ''), sqBack.channels.spo2.coverage.reason);
+      var rep = O.sqCensus([
+        { tMs: T0, spo2: 96, hr: 60, motion: 0 },
+        { tMs: T0, spo2: 96, hr: 60, motion: 0 },
+        { tMs: T0 + 1000, spo2: 96, hr: 60, motion: 0 }
+      ]);
+      T.eq('a repeated stamp adds no coverage', rep.channels.spo2.atStamp, 2);
+      var absent = O.signalQuality({
+        sqCensus: O.sqCensus([
+          { tMs: T0, spo2: null, hr: null, motion: null },
+          { tMs: T0 + 1000, spo2: null, hr: null, motion: null }
+        ])
+      });
+      T.eq('∅ · SpO₂ stamps with no reading measure 0 % coverage', absent.channels.spo2.coverage.value, 0);
+      T.eq(
+        '∅ · a column the recording does not hold is ten absences and no number',
+        FACTS.filter(function (f) {
+          return absent.channels.motion[f].state === 'not-applicable';
+        }).length,
+        10
+      );
+
+      // 2 · FLATLINE: the pulse decides what a constant SpO2 stretch is.
+      function flatOf(at) {
+        var rows = [];
+        for (var i = 0; i < 4000; i++) {
+          var r = at(i);
+          rows.push({ tMs: T0 + i * 1000, spo2: r[0], hr: r[1], motion: r[2] });
+        }
+        return O.signalQuality({ sqCensus: O.sqCensus(rows) }).channels;
+      }
+      var plateau = flatOf(function (i) {
+        return i < 1000 ? [96, 56 + (i % 5), 0] : live(i);
+      });
+      T.eq('a 1000 s SpO₂ plateau under a moving pulse is no flatline', plateau.spo2.flatline.value, 0);
+      T.eq('…and the cell still counts it', plateau.spo2.flatline.plateauSamples, 1000);
+      var dead = flatOf(function (i) {
+        return i < 1000 ? [96, 60, 0] : live(i);
+      });
+      T.eq('the same stretch under a frozen pulse is a quarter of the night', dead.spo2.flatline.value, 25);
+      T.eq('…and the pulse column reads the same stretch', dead.pulse.flatline.samples >= 1000, true);
+      var noPulse = flatOf(function (i) {
+        return i < 1000 ? [96, null, 0] : live(i);
+      });
+      T.eq('no pulse over the stretch leaves it undecided, so the share refuses', noPulse.spo2.flatline.state, 'failed');
+      T.ok('…and names the absent pulse', /^no-pulse/.test(noPulse.spo2.flatline.reason || ''), noPulse.spo2.flatline.reason);
+      T.eq('a resting ring reads motion 0, and that is no flatline', plateau.motion.flatline.value, 0);
+      var stuckMotion = flatOf(function (i) {
+        return [live(i)[0], live(i)[1], i < 1000 ? 7 : 0];
+      });
+      T.eq('an unbroken non-zero motion stretch is one', stuckMotion.motion.flatline.value, 25);
+
+      // 3 · DRIFT, from the ring clock log.
+      T.ok('with no log the drift cell refuses by name', sq.channels.spo2.drift.state === 'failed' && /no ring clock log/.test(sq.channels.spo2.drift.reason), sq.channels.spo2.drift.reason);
+      var nightOf = function () {
+        return { stats: { startTs: T0, durationMin: 480 } };
+      };
+      function log(n, stepMin, offAt) {
+        var out = [];
+        for (var i = 0; i < n; i++) out.push({ tMs: T0 + i * stepMin * 60000, event: 'read', offsetS: offAt(i, i * stepMin * 60) });
+        return out;
+      }
+      var tenth = function (v) {
+        return Math.round(v * 10) / 10;
+      };
+      var PLANT = 60; // ppm, the ring fast against the host
+      var d = O.rtcDrift(
+        nightOf(),
+        log(46, 10, function (i, s) {
+          return tenth(1.2 + s * PLANT * 1e-6);
+        })
+      );
+      T.ok('46 reads over 7.5 h recover a planted 60 ppm inside the resolution of the log', d.ppm != null && Math.abs(d.ppm + PLANT) <= 2 * d.resolutionPpm, JSON.stringify(d));
+      T.eq('…and the rate travels with its anchor count', d.anchors, 46);
+      var slow = O.rtcDrift(
+        nightOf(),
+        log(46, 10, function (i, s) {
+          return tenth(1.2 - s * PLANT * 1e-6);
+        })
+      );
+      T.ok('a fast ring reads negative and a slow ring reads positive, as the cell states', d.ppm < 0 && slow.ppm > 0, d.ppm + ' / ' + slow.ppm);
+      var held = O.rtcDrift(
+        nightOf(),
+        log(46, 10, function () {
+          return 1.2;
+        })
+      );
+      T.ok('∅ · one offset all night publishes no rate of 0', held.ppm === null && /^unresolved/.test(held.reason), JSON.stringify(held));
+      T.ok('…and states the bound it holds', held.resolutionPpm > 3 && held.resolutionPpm < 4, String(held.resolutionPpm));
+      var thin = O.rtcDrift(
+        nightOf(),
+        log(12, 40, function (i, s) {
+          return tenth(s * 200e-6);
+        })
+      );
+      T.ok('12 reads sit inside one median window, so no rate is published', thin.ppm === null && /^single-window/.test(thin.reason), JSON.stringify(thin));
+      var two1 = O.rtcDrift(
+        nightOf(),
+        log(2, 60, function () {
+          return 0;
+        })
+      );
+      T.ok('two reads are too few, and the count is stated', two1.ppm === null && /holds 2 read/.test(two1.reason), two1.reason);
+      var pushed = log(46, 10, function (i, s) {
+        return tenth(i < 10 ? 40 : s * PLANT * 1e-6);
+      });
+      pushed.push({ tMs: T0 + 95 * 60000, event: 'push', offsetS: null });
+      var dp = O.rtcDrift(nightOf(), pushed);
+      T.eq('a clock set ends the reads before it', dp.readsBeforeLastSet, 10);
+      T.ok('…so a 40 s correction is not read as a rate', dp.ppm != null && Math.abs(dp.ppm + PLANT) <= 2 * dp.resolutionPpm, JSON.stringify(dp));
+      var attached = { stats: { startTs: T0, durationMin: 480 }, sqCensus: dead && O.sqCensus([{ tMs: T0, spo2: 96, hr: 60, motion: 0 }]), _o2BinSource: true };
+      O._attachRtcVerification(
+        attached,
+        log(46, 10, function (i, s) {
+          return tenth(1.2 + s * PLANT * 1e-6);
+        })
+      );
+      var sqA = O.signalQuality(attached);
+      T.eq('the matched log reaches the drift cell of the table', sqA.channels.spo2.drift.value, attached.rtcDrift.ppm);
+      T.eq(
+        '…and the ledger reads its row as read',
+        sqA.sidecars.filter(function (r) {
+          return /_RTCLOG\.csv$/.test(r.file);
+        })[0].state,
+        'read'
+      );
+      T.ok('…and the two other columns state that one clock stamps all three', /^one-clock/.test(sqA.channels.pulse.drift.reason) && sqA.channels.motion.drift.state === 'not-applicable');
+
+      // 4 · REFERENCE: the paired ECG is the only second instrument.
+      T.ok('with no paired ECG the pulse reference refuses by name', sq.channels.pulse.reference.state === 'failed' && /^no-reference/.test(sq.channels.pulse.reference.reason));
+      var paired = O.signalQuality({ sqCensus: O.sqCensus([{ tMs: T0, spo2: 96, hr: 60, motion: 0 }]) }, { ecgFusion: { hrCrossCheck: { deltaBpm: -2.5, oxyMeanHr: 57.5, ecgMeanHr: 60 } } });
+      T.eq('with one, the cell holds the size of the difference', paired.channels.pulse.reference.value, 2.5);
+      T.eq('…and keeps its sign beside it', paired.channels.pulse.reference.signedDeltaBpm, -2.5);
+
+      // 5 · A NIGHT FROM AN EXPORT HOLDS NO SAMPLE.
+      T.eq('a night with no census has no table', O.signalQuality({ stats: {} }), null);
+      T.ok('…and the reason for it is a sentence', /^no-census/.test(O.SQ_NO_CENSUS));
+
+      // 6 · THE CARD, drawn through the real factory.
+      var S = typeof SQTable !== 'undefined' ? SQTable : env.SQTable;
+      if (S && env.OXY_REGISTRY && env.MetricRegistry) {
+        var ids = {};
+        var ui = S.makeTable({
+          badge: function (id) {
+            ids[id] = 1;
+            var e = env.MetricRegistry.entry(env.OXY_REGISTRY, id);
+            return env.MetricRegistry.badge(e.evidence, e.cite);
+          },
+          lineChart: function () {
+            throw new Error('no drift panel here');
+          },
+          colors: {}
+        });
+        var card = ui.sqTable(sqA, null);
+        T.ok('the card draws the SpO₂ tile with its drift', card.indexOf('oximetry:spo2') > 0 && /Night drift/.test(card));
+        T.eq(
+          'every id the card badges is a measured registry entry',
+          Object.keys(ids)
+            .filter(function (id) {
+              return !env.OXY_REGISTRY[id] || env.OXY_REGISTRY[id].evidence !== 'measured';
+            })
+            .join(','),
+          ''
+        );
+        T.ok('a review night draws the reason and no tile', ui.sqTable(null, O.SQ_NO_CENSUS).indexOf('no-census') > 0);
+      } else T.skip('the SQTable factory and the registry are available', 'this lane does not load them');
+      var src = (env.sources || {})['oxydex-render.js'] || '';
+      if (src)
+        T.ok('the night panel draws the table before the summary', src.indexOf('html += oxySqCard(n);') > 0 && src.indexOf('html += oxySqCard(n);') < src.indexOf('html += renderSmartSummary(n);'));
+      else T.skip('oxydex-render.js source unavailable');
+      var page = (env.srcHtml || {})['OxyDex.src.html'] || '';
+      if (page) T.ok('the page loads the spine before the module that resolves it', page.indexOf('src="sq-table.js"') > 0 && page.indexOf('src="sq-table.js"') < page.indexOf('src="oxydex-dsp.js"'));
+      else T.skip('OxyDex.src.html source unavailable');
     });
 
     /* A COLUMN NAME OUT OF A FILE IS AN INJECTION SITE. The table interpolates the channel label and

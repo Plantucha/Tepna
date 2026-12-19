@@ -631,7 +631,11 @@ export function nodeLedgerFindings(root, registry = REGISTRY, ledger = NODE_LEDG
 }
 
 /** The node sidecar ledgers this gate holds against the registry. */
-export const NODE_LEDGERS = [{ file: 'ecgdex-dsp.js', anchor: 'var _ECG_SIDECAR_LEDGER = [' }];
+export const NODE_LEDGERS = [
+  { file: 'ecgdex-dsp.js', anchor: 'var _ECG_SIDECAR_LEDGER = [' },
+  { file: 'ppgdex-dsp.js', anchor: 'var _PPG_SIDECAR_LEDGER = [' },
+  { file: 'oxydex-dsp.js', anchor: 'var _OXY_SIDECAR_LEDGER = [' }
+];
 
 /* ── THE CHECKS ────────────────────────────────────────────────────────────────────────────────── */
 
