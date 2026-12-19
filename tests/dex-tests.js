@@ -167403,11 +167403,11 @@
         var out = NS.activityEnvelope([-1, 0, 1], [2, 3, 4], [5, 6, 7], 0);
         T.eq('IntegratorDSP.activityEnvelope([-1,0,1],[2,3,4],[5,6,7],0) → out[0]', JSON.stringify(out[0]), '@undef');
       }
-      /* mutant: cmp > → >=  @ var hz = spo2.hz != null && isFinite(spo2.hz) && spo2.hz > 0 ? spo2.hz : 1;
-         qwen PROPERTY (MODEL-WRITTEN provenance, not a reviewed claim): The function correctly returns the start time of the first onset when desaturation events are detected, but in */
+      /* A rate of 0 places no onset. This leg pinned a stamp on a 1 Hz grid that nobody measured (residue
+         2026-12-18-desat-onsets-read-a-bad-rate-as-one-hertz). */
       {
         var out = NS.desatOnsetsFromSeries({ values: [99, 98, 97], t0Ms: 500, hz: 0 }, { windowSec: 0.5, dropPct: 1 });
-        T.eq('IntegratorDSP.desatOnsetsFromSeries({"values":[99,98,97],"t0Ms":500,"h → out[0]', JSON.stringify(out[0]), '500');
+        T.eq('IntegratorDSP.desatOnsetsFromSeries({"values":[99,98,97],"t0Ms":500,"h → out[0]', JSON.stringify(out[0]), '@undef');
       }
     });
 
@@ -174677,6 +174677,17 @@
       T.eq('a series that declares no rate carries hz null, never the nominal 1 Hz', noHz.series.spo2.hz, null);
       T.eq('…its samples are still carried', noHz.series.spo2.values.length, vals.length);
       T.eq('…and no onset is placed on a grid with no rate', I.desatOnsetsFromSeries(noHz.series.spo2, {}).length, 0);
+      /* A direct caller does not pass through the adapter, so the function refuses each bad rate itself. */
+      [0, -1, NaN, Infinity, -Infinity, null, undefined, '1'].forEach(function (bad) {
+        /* One steep fall: a rate read as 0 or as infinite still finds it, so the refusal alone gives no onset. */
+        var direct = { values: [99, 98, 90, 90], t0Ms: t0, hz: bad };
+        T.eq('a direct caller with a rate of ' + String(bad) + ' (' + typeof bad + ') gets no onset', I.desatOnsetsFromSeries(direct, {}).length, 0);
+      });
+      T.eq(
+        'CONTROL · the same samples with a rate of 2 place the onset on that grid',
+        JSON.stringify(I.desatOnsetsFromSeries({ values: dec.series.spo2.values, t0Ms: t0, hz: 2 }, {})),
+        JSON.stringify([t0 + 29500])
+      );
       T.eq('a declared rate of 0 is no rate either', A(mk({ hz: 0, values: vals }), 'OxyDex', 'f.json')[0].series.spo2.hz, null);
       T.eq('a non-finite declared rate is no rate either', A(mk({ hz: Number.NaN, values: vals }), 'OxyDex', 'f.json')[0].series.spo2.hz, null);
       T.eq('a direct caller with no rate gets no onset', I.desatOnsetsFromSeries({ t0Ms: t0, values: vals }, {}).length, 0);

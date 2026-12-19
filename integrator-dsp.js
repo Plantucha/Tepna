@@ -6610,8 +6610,9 @@ function desatOnsetsFromSeries(spo2, opts) {
   var winSec = opts.windowSec != null ? opts.windowSec : 30;
   var out = [];
   if (!spo2 || !Array.isArray(spo2.values) || spo2.t0Ms == null) return out;
-  if (spo2.hz == null) return out; // ∅ no declared rate ⇒ no instant can be placed on the grid
-  var hz = spo2.hz != null && isFinite(spo2.hz) && spo2.hz > 0 ? spo2.hz : 1;
+  // ∅ No usable rate ⇒ no instant can be placed on the grid. A rate of 0, below 0 or not finite is no rate, and never 1 Hz.
+  var hz = spo2.hz;
+  if (typeof hz !== 'number' || !isFinite(hz) || !(hz > 0)) return out;
   var v = spo2.values,
     W = Math.max(1, Math.round(winSec * hz));
   for (var i = 0; i + 1 < v.length; i++) {
