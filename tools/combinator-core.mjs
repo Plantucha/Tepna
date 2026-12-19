@@ -337,7 +337,7 @@ export function plant(sigmas, { n = 4000, seed = 7, shared = null, bias = {} } =
   for (let i = 0; i < n; i++) {
     truth += 0.5 * g();
     const common = shared ? shared.sigma * g() : 0;
-    for (const s of Object.keys(sigmas)) out[s][i] = truth + (bias[s] || 0) + sigmas[s] * g() + (shared && shared.of.includes(s) ? common : 0);
+    for (const s of Object.keys(sigmas)) out[s][i] = truth + (Object.hasOwn(bias, s) ? bias[s] : 0) + sigmas[s] * g() + (shared && shared.of.includes(s) ? common : 0);
   }
   return out;
 }

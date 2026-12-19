@@ -37,11 +37,14 @@ import vm from 'node:vm';
 import { allanPairs, combine, cornerHat, glsWeights, pairKey, pairLag, plant, poolPairs, seeded, selftestCore, signTestUpper, solveHat } from './combinator-core.mjs';
 import { readRunsSidecar } from './trio-fold-validity.mjs';
 import { isCliEntry } from './argv-guard.mjs';
+import { populationVerdict, snapshotEntries, snapshotNights } from './corpus-scope-core.mjs';
 
 const TOOL = 'tools/combinator.mjs';
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const require = createRequire(import.meta.url);
 const V = require('../verdict.js');
+/* The date and time of a file name have one reader, which also checks each component. */
+const { fileStamp } = require('../clock.js');
 
 export const WIN_MS = 300000;
 export const MIN_COVER = 0.8;
@@ -118,10 +121,8 @@ function put(table, source, w, value, cover) {
 
 /* ── the readers ───────────────────────────────────────────────────────────────────────────────── */
 const tally = {};
-const withRuns = (file, stream) => {
-  const t = readRunsSidecar(file, stream, { tally }).runsText;
-  return t ? { runsText: t } : undefined;
-};
+/** The bytes of the sidecar that names the held samples, or null when no such file reads. */
+const runsOf = (file, stream) => readRunsSidecar(file, stream, { tally }).runsText;
 
 function fromBeats(R, table, names, t0Ms, { tt, nn, nnCorrected }, amplitudeOf) {
   const tMs = Array.from(tt, (s) => t0Ms + s * 1000);
@@ -138,7 +139,7 @@ function fromBeats(R, table, names, t0Ms, { tt, nn, nnCorrected }, amplitudeOf) 
 }
 
 function readEcg(R, table, file) {
-  const r = R.ECGDSP.parseECG(readFileSync(file, 'utf8'), withRuns(file, 'ECG'));
+  const r = R.ECGDSP.parseECG(readFileSync(file, 'utf8'), { runsText: runsOf(file, 'ECG') });
   if (!r || !r.int16 || !finite(r.t0Ms)) return 'no-ecg-clock';
   const a = R.ECGDSP.analyze(r);
   if (!a || !a.nn || a.nn.length < 60) return 'no-beats';
@@ -159,7 +160,7 @@ function readEcg(R, table, file) {
 }
 
 function readPpg(R, table, file, who) {
-  const r = R.PPGDSP.parsePPG(readFileSync(file, 'utf8'), withRuns(file, 'PPG'));
+  const r = R.PPGDSP.parsePPG(readFileSync(file, 'utf8'), { runsText: runsOf(file, 'PPG') });
   if (!r || !finite(r.t0Ms)) return 'no-ppg-clock';
   const a = R.PPGDSP.analyze(r);
   if (!a || !a.tt || a.tt.length < 60) return 'no-beats';
@@ -180,7 +181,7 @@ export function windowMedians(series, hopMs) {
 }
 
 function readAcc(R, table, file) {
-  const rows = R.MOTIONDSP.parseSensorXYZ(readFileSync(file, 'utf8'), withRuns(file, 'ACC'));
+  const rows = R.MOTIONDSP.parseSensorXYZ(readFileSync(file, 'utf8'), { runsText: runsOf(file, 'ACC') });
   if (!rows || rows.length < 400 || !finite(rows[0].tMs)) return { why: 'no-acc-clock', rows: null };
   const q = R.MOTIONDSP.respiratoryRate(rows, rows[0].tMs, rows.unit);
   if (!q || !q.hasData) return { why: (q && q.reason) || 'no-rate', rows };
@@ -206,7 +207,7 @@ export function cpapWindows(data, fs, startMs, offsetSec) {
 }
 
 /* ── which files are the night ─────────────────────────────────────────────────────────────────── */
-const STAMP = /_(\d{8})_?(\d{6})_(ECG|PPG|ACC)\.txt$/;
+const STREAM = /_(ECG|PPG|ACC)\.txt$/;
 const KIND = [
   [/H10/, 'ECG', 'ecg'],
   [/H10/, 'ACC', 'acc'],
@@ -214,19 +215,17 @@ const KIND = [
   [/O2Ring/i, 'PPG', 'ring']
 ];
 /** The night of a recording is the date twelve hours before it starts. */
-export function nightOf(day, time) {
-  const ms = Date.UTC(+day.slice(0, 4), +day.slice(4, 6) - 1, +day.slice(6, 8), +time.slice(0, 2), +time.slice(2, 4)) - 43200000;
-  return new Date(ms).toISOString().slice(0, 10).replace(/-/g, '');
-}
+export const nightOf = (tMs) => new Date(tMs - 43200000).toISOString().slice(0, 10).replace(/-/g, '');
 export function nightsOf(files) {
   const out = {};
   for (const f of files) {
-    const m = STAMP.exec(f);
-    if (!m) continue;
+    const m = STREAM.exec(f),
+      at = m ? fileStamp(f) : null;
+    if (!at) continue;
     const base = f.slice(f.lastIndexOf('/') + 1),
-      k = KIND.find(([re, s]) => s === m[3] && re.test(base));
+      k = KIND.find(([re, s]) => s === m[1] && re.test(base));
     if (!k) continue;
-    const night = nightOf(m[1], m[2]);
+    const night = nightOf(at.tMs);
     if (!out[night]) out[night] = { ecg: [], acc: [], verity: [], ring: [] };
     out[night][k[2]].push(f);
   }
@@ -378,7 +377,7 @@ export function poolNights(tables, key, { boot = 400 } = {}) {
     for (const s of names) if (draws[s].length >= boot / 2) interval[s] = [0.025, 0.975].map((p) => draws[s].sort((x, y) => x - y)[Math.floor(p * (draws[s].length - 1))]);
   }
   const usable = hat.ok && !hat.negative.length ? names : [];
-  return { key, unit: q.unit, nights: nights.length, windows: nights.reduce((t, n) => t + (n.hat.n || 0), 0), names, hat, interval, weights: usable.length ? glsWeights(hat, names) : null };
+  return { key, unit: q.unit, nights: nights.length, windows: nights.reduce((t, n) => t + n.hat.n, 0), names, hat, interval, weights: usable.length ? glsWeights(hat, names) : null };
 }
 
 /* ── the study: does the combination beat the best single source? ──────────────────────────────── */
@@ -486,7 +485,7 @@ export function studyVerdict(rows, eligible, { commit = null, commitReason = nul
 
 /** The σ claim of one quantity of one night. */
 export function sigmaVerdict(q, { commit = null, commitReason = null } = {}) {
-  const n = q.hat.n || 0,
+  const n = q.hat.n,
     nul = q.hat.ok ? q.names.filter((s) => !finite(q.hat.variance[s])) : [];
   const status = !q.count || !n ? 'NOT_RUN' : !q.hat.ok ? (q.hat.reason === 'too-few-windows' ? 'UNDERPOWERED' : 'NOT_APPLICABLE') : nul.length ? 'SHORTFALL' : 'PASS';
   const v = V.make({
@@ -518,7 +517,7 @@ const headCommit = () => {
 const f2 = (x, d = 2) => (finite(x) ? x.toFixed(d) : 'null');
 
 function printQuantity(q) {
-  console.log('\n' + q.key + ' (' + q.unit + ') · ' + q.count + ' windows of 5 minutes, ' + (q.hat.n || 0) + ' hold every source');
+  console.log('\n' + q.key + ' (' + q.unit + ') · ' + q.count + ' windows of 5 minutes, ' + q.hat.n + ' hold every source');
   for (const s of QUANTITIES[q.key].sources) {
     if (!(s in q.counts)) continue;
     const va = q.hat.ok ? q.hat.variance[s] : null,
@@ -568,13 +567,27 @@ function printLags(q) {
   if (out.length) console.log('  lag ' + out.join(' · '));
 }
 
-function allFiles(dir) {
-  const out = [];
-  for (const f of readdirSync(dir, { withFileTypes: true })) {
-    if (f.isDirectory() && /^\d{4}-\d{2}-\d{2}$/.test(f.name)) out.push(...list(join(dir, f.name)));
-    else if (!f.isDirectory()) out.push(join(dir, f.name));
-  }
-  return out;
+/** The files of a directory: those that lie in it, then those of each night folder. */
+export function allFiles(dir) {
+  const loose = readdirSync(dir, { withFileTypes: true }).filter((f) => !f.isDirectory());
+  return [...loose.map((f) => join(dir, f.name)), ...snapshotNights(dir).nights.flatMap((night) => list(join(dir, night)))];
+}
+
+/**
+ * The recordings of a directory by night, with the population that the run can name. `close` lists the
+ * directory again after the work: a file that arrives during a long run changes the population.
+ */
+function corpus(dir) {
+  const rule = { list: allFiles, unit: 'capture files' },
+    before = snapshotEntries(dir, rule);
+  if (!before.ok) throw new Error(TOOL + ': ' + before.reason);
+  return {
+    groups: nightsOf(before.members),
+    close: () => {
+      const p = populationVerdict(before, snapshotEntries(dir, rule), { tool: TOOL, evidence: [TOOL] });
+      console.log('population: ' + before.n + ' files listed · ' + p.status + (p.status === 'PASS' ? '' : ' · the list moved during the run'));
+    }
+  };
 }
 
 /** The CPAP corner of each night, placed by the drift line that the night locks agree on. */
@@ -602,7 +615,7 @@ export function placeCpap(A, nights) {
 }
 
 function runNight(R, o) {
-  const groups = nightsOf(allFiles(o.dir)),
+  const { groups, close } = corpus(o.dir),
     size = (d) =>
       Object.values(groups[d])
         .flat()
@@ -624,6 +637,7 @@ function runNight(R, o) {
   }
   console.log('\noxygenSaturation · σ null · single-source');
   console.log('validity sidecars: ' + JSON.stringify(tally));
+  close();
   return 0;
 }
 
@@ -643,7 +657,7 @@ function readMany(R, groups, todo, o) {
 }
 
 function runPool(R, o) {
-  const groups = nightsOf(allFiles(o.dir)),
+  const { groups, close } = corpus(o.dir),
     todo = Object.keys(groups)
       .sort()
       .filter((d) => (!o.from || d >= o.from) && (!o.to || d <= o.to) && ['ecg', 'acc', 'verity', 'ring'].every((k) => groups[d][k].length)),
@@ -671,11 +685,12 @@ function runPool(R, o) {
     if (finite(p.hat.misfit)) console.log('  misfit ' + f2(100 * p.hat.misfit, 0) + ' % of the mean pair variance');
     for (const [k, c] of Object.entries(p.hat.covariance || {})) console.log('  shared variance of ' + k.replace('|', ' and ') + ': ' + f2(c));
   }
+  close();
   return 0;
 }
 
 function runStudy(R, o) {
-  const groups = nightsOf(allFiles(o.dir)),
+  const { groups, close } = corpus(o.dir),
     todo = Object.keys(groups)
       .sort()
       .filter((d) => groups[d].ecg.length && groups[d].acc.length && cpapSets(o.cpap, d).length),
@@ -728,6 +743,7 @@ function runStudy(R, o) {
       ' %'
   );
   const v = studyVerdict(rows, judged.length, { commit: headCommit() });
+  close();
   console.log(JSON.stringify(v));
   return v.status === 'PASS' || v.status === 'NOT_RUN' ? 0 : v.status === 'SHORTFALL' ? 1 : 2;
 }
@@ -745,15 +761,16 @@ function selftest() {
   };
   selftestCore(ok);
 
-  ok('a night that starts after midnight keeps the evening date', nightOf('20260102', '003000') === '20260101' && nightOf('20260101', '224500') === '20260101');
+  ok('a night that starts after midnight keeps the evening date', nightOf(Date.UTC(2026, 0, 2, 0, 30)) === '20260101' && nightOf(Date.UTC(2026, 0, 1, 22, 45)) === '20260101');
   const g = nightsOf([
     '/x/Polar_H10_AAAAAAAA_20260101_230000_ECG.txt',
     '/x/Polar_Sense_AAAAAAAA_20260102_001000_PPG.txt',
     '/x/Wellue_O2Ring-S_AA_20260101230000_PPG.txt',
-    '/x/Polar_Sense_AAAAAAAA_20260101_230000_ACC.txt'
+    '/x/Polar_Sense_AAAAAAAA_20260101_230000_ACC.txt',
+    '/x/Polar_H10_AAAAAAAA_20260101_256100_ECG.txt'
   ]);
   ok(
-    'each stream finds its place and the wrist acceleration is no chest source',
+    'each stream finds its place, the wrist acceleration is no chest source, and an impossible time names no night',
     Object.keys(g).length === 1 && g['20260101'].ecg.length === 1 && g['20260101'].verity.length === 1 && g['20260101'].ring.length === 1 && g['20260101'].acc.length === 0,
     g
   );
