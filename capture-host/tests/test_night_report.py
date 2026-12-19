@@ -10,7 +10,9 @@
 
 import json
 
+import cpap_edf_writer
 import night_report as nr
+import pytest
 from _srcscan import module_source
 
 REAL_DEVICES = [
@@ -513,6 +515,7 @@ def test_the_whole_file_of_a_night_with_readings_and_of_a_night_with_none(tmp_pa
     clock = nr.clock_lines(summary)
     foot = [
         "cpap firmware: unknown",
+        "cpap edf rail: no clamp file",
         "",
         "Every field above is a reading or the word `unknown`. A missing input is never a 0 —",
         "a night nobody watched must not read like a night that went well.",
@@ -533,7 +536,9 @@ def test_the_whole_file_of_a_night_with_readings_and_of_a_night_with_none(tmp_pa
         *foot,
     ]
     assert r["ring_hours"] is not None
-    bare = nr.render({"line": "L", "cpap_firmware": "cpap firmware: unknown"}).split("\n")
+    bare = nr.render(
+        {"line": "L", "cpap_firmware": "cpap firmware: unknown", "cpap_clamp": "cpap edf rail: no clamp file"}
+    ).split("\n")
     names = ("night", "restarts", "ring_hours", "spans", "held", "back_check", "sniffer", "coverage")
     assert bare == ["L", "", *(f"{n:<12} unknown" for n in names), *foot]
 
@@ -542,3 +547,43 @@ def test_a_version_file_with_a_broken_byte_still_gives_its_other_rows(tmp_path):
     (tmp_path / nr.as11_version.FILENAME).write_bytes(b"\xff\xfe broken\n")
     r = nr.read_night(str(tmp_path), "2026-12-13")
     assert r["cpap_firmware"] == "cpap firmware: unknown"
+
+
+# ── THE CPAP SAMPLES THAT SIT AT THE RAIL ─────────────────────────────────────────────────────────────
+def _clamp_line(root):
+    rows = nr.render(nr.read_night(str(root), "2026-12-10")).splitlines()
+    return [r for r in rows if r.startswith("cpap edf rail: ")]
+
+
+def test_the_report_adds_up_the_clamped_samples_of_the_night(tmp_path):
+    folder = tmp_path / "cpap-ble" / "DATALOG" / "20261210"
+    assert _clamp_line(tmp_path) == ["cpap edf rail: no clamp file"]
+    folder.mkdir(parents=True)
+    head = "channel;clamped samples;samples\n"
+    (folder / "a_BRP_CLAMP.txt").write_text(head + "flow;3;9000\npressure;0;9000\n")
+    (folder / "b_BRP_CLAMP.txt").write_text(head + "flow;4;500\npressure;2;500\n")
+    (folder / "b_BRP.edf").write_text("not a sidecar")
+    assert _clamp_line(tmp_path) == ["cpap edf rail: 7 flow and 2 pressure sample(s) clamped"]
+
+
+@pytest.mark.parametrize("body", ["flow;3", "flow;x;9000", "leak;3;9000"])
+def test_a_clamp_file_with_a_strange_row_is_unknown(tmp_path, body):
+    folder = tmp_path / "cpap-ble" / "DATALOG" / "20261210"
+    folder.mkdir(parents=True)
+    (folder / "a_BRP_CLAMP.txt").write_text("channel;clamped samples;samples\n" + body + "\n")
+    assert _clamp_line(tmp_path) == ["cpap edf rail: unknown"]
+
+
+def test_a_clamp_file_that_cannot_be_read_is_unknown(tmp_path):
+    (tmp_path / "cpap-ble" / "DATALOG" / "20261210" / "a_BRP_CLAMP.txt").mkdir(parents=True)
+    assert _clamp_line(tmp_path) == ["cpap edf rail: unknown"]
+
+
+def test_the_report_reads_the_file_that_the_sink_writes(tmp_path):
+    text = []
+    sink = cpap_edf_writer.EdfSink(str(tmp_path / "x"), "S", flow_scale_verified=True)
+    sink.clamped_flow, sink.clamped_press, sink._final = 5, 1, "a_BRP.edf"
+    sink._store = lambda data, path: text.append((path, data.decode()))
+    sink._write_clamp_sidecar()
+    assert text[0][0] == "a_BRP_CLAMP.txt"
+    assert nr.clamp_line([text[0][1]]) == "cpap edf rail: 5 flow and 1 pressure sample(s) clamped"

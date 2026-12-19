@@ -108,6 +108,9 @@ class EdfSink:
         # night on the shared event loop (residue 2026-12-07-edf-part-rewrite-recrcs-every-record-on-
         # the-loop). The cost is one copy of the record bytes in memory, 2.6 MB for such a night.
         self._record_cache: dict[int, bytes] = {}
+        # Samples outside the range the EDF declares, written as the rail value (`cpap_edf.brp_clamped`).
+        self.clamped_flow = 0
+        self.clamped_press = 0
         self.unpaired_batches = 0  # batches carrying one channel only, skipped to keep flow/pressure aligned
         self._interval_ms = _CARD_INTERVAL_MS
         self._interval_checked = False  # the device's own interval, taken from the first batch that states it
@@ -171,10 +174,24 @@ class EdfSink:
                 self.unpaired_batches,
             )
             return
-        flow_dig, press_dig = cpap_edf.brp_to_digital((self._flow_to_lps(v) for v in flow), press)
+        flow_lps = [self._flow_to_lps(v) for v in flow]
+        flow_dig, press_dig = cpap_edf.brp_to_digital(flow_lps, press)
+        self._count_clamped(*cpap_edf.brp_clamped(flow_lps, press))
         self._flow_dig.extend(flow_dig)
         self._press_dig.extend(press_dig)
         self._flush()
+
+    def _count_clamped(self, flow, press):
+        """Add one batch to the clamp counts, and log the first batch that clamps. `close` gives the total."""
+        if (flow or press) and not (self.clamped_flow or self.clamped_press):
+            _log.warning(
+                "CPAP EDF sink: a batch holds %d flow and %d pressure sample(s) outside the EDF range — the "
+                "file carries the rail value for each; the raw record keeps the true one",
+                flow,
+                press,
+            )
+        self.clamped_flow += flow
+        self.clamped_press += press
 
     def close(self):
         """Session ended (after the pump DRAINED any late batch). Write the final EDF and promote the
@@ -189,6 +206,26 @@ class EdfSink:
         self.settle()
         self._write(self._part)
         os.replace(self._part, self._final)
+        self._write_clamp_sidecar()
+
+    def _write_clamp_sidecar(self):
+        """State the clamped samples beside the file, because the file cannot (`cpap_edf.brp_clamped`). A
+        session that clamped nothing writes no sidecar."""
+        if not (self.clamped_flow or self.clamped_press):
+            return
+        of = len(self._flow_dig)
+        _log.warning(
+            "CPAP EDF sink: %d flow and %d pressure of %d sample(s) sit at the EDF rail, not at their true value",
+            self.clamped_flow,
+            self.clamped_press,
+            of,
+        )
+        text = (
+            "channel;clamped samples;samples\n"
+            f"flow;{self.clamped_flow};{of}\n"
+            f"pressure;{self.clamped_press};{len(self._press_dig)}\n"
+        )
+        self._store(text.encode(), self._final.removesuffix(".edf") + "_CLAMP.txt")
 
     # ── paths + writing ──────────────────────────────────────────────────────────────────────────────
     def _set_start(self, start_iso):
