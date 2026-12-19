@@ -11604,3 +11604,162 @@ def test_an_unarmed_probe_says_nothing_and_leaves_the_globals_off(monkeypatch, c
         capture._pmd_probe_configure({"pmd_probe": {"path": None}})
     assert capture._PMD_PROBE is None, "a config that names no path disarms a stale global"
     assert "PMD frame probe" not in caplog.text
+
+
+# ── the moving-phase clock read: where the ring's second turns over ──────────────────────────────────
+def test_oxyii_phase_due_sits_half_an_interval_after_the_periodic_read():
+    due = capture.oxyii_phase_due
+    assert due(None, None, 1e9, 600.0) is False, "no periodic read yet: nothing to sit between"
+    assert due(0.0, None, 299.0, 600.0) is False
+    assert due(0.0, None, 300.0, 600.0) is True, "the first one is owed at half the interval"
+    assert due(600.0, 300.0, 899.0, 600.0) is False, "599 s since the last one"
+    assert due(600.0, 300.0, 900.0, 600.0) is True
+    assert due(600.0, 300.0, 1300.0, 600.0) is True, "an overdue read stays owed"
+    assert due(1200.0, 300.0, 1300.0, 600.0) is False, "overdue, but the periodic read has just gone out"
+
+
+def test_oxyii_sleep_to_sends_the_phase_read_on_the_way_and_keeps_the_mark(monkeypatch):
+    clock = _stepping_clock(monkeypatch, start=10.0)
+    slept, sent = [], []
+
+    async def fake_sleep(secs):
+        slept.append(secs)
+        clock["t"] += secs
+
+    async def send():
+        sent.append(clock["t"])
+        clock["t"] += 0.125  # the write costs time, and the mark must absorb it
+
+    monkeypatch.setattr(capture.asyncio, "sleep", fake_sleep)
+    assert _run(capture.oxyii_sleep_to(11.0, None, send)) is None
+    assert (slept, sent, clock["t"]) == ([1.0], [], 11.0), "no phase read: one sleep to the mark"
+    slept.clear()
+    assert _run(capture.oxyii_sleep_to(12.0, 12.0, send)) == 12.0, "at or past the mark it stays owed"
+    assert (slept, sent) == ([1.0], [])
+    slept.clear()
+    assert _run(capture.oxyii_sleep_to(13.0, 12.25, send)) is None
+    assert (slept, sent, clock["t"]) == ([0.25, 0.625], [12.25], 13.0)
+    slept.clear()
+    assert _run(capture.oxyii_sleep_to(12.5, 12.0, send)) is None, "both instants have passed"
+    assert (slept, sent) == ([0.0, 0.0], [12.25, 13.0]), "a late mark sleeps zero, never a negative time"
+
+
+def _phase_session(tmp_path, monkeypatch, *, every, seconds, streams=("spo2",), rtt=0.0625, on_phase=None):
+    """One ring session on simulated time. The ring runs 0.3 s ahead of the host. Returns the sidecar
+    rows, the send instants of the vitals polls and the send instants of each GET_INFO.
+
+    With `every` the periodic read and the phase read alternate, so the odd GET_INFOs are phase reads.
+    `on_phase(n, frame)` may replace the reply to the n-th of them, return None for silence, or raise."""
+    capture._OXYII_PAUSE.clear()
+    capture._RECOVER.clear()
+    capture._OXYII_RTC_AT.clear()
+    capture._OXYII_CFG_PENDING.clear()
+    capture._OXYII_LAST_RTC_OFF.clear()
+    monkeypatch.setattr(capture, "_OXYII_INFO_EVERY_S", every)
+    clock = _stepping_clock(monkeypatch, start=128.0)
+    base = _dt.datetime(2026, 8, 19, 21, 50, 0)
+    monkeypatch.setattr(capture, "_now", lambda: base + _dt.timedelta(seconds=clock["t"] - 128.0))
+    c = FakeGattClient()
+    rest = _o2_ring_responder(c, {"brightness": 0, "motor": 60})
+    lives, infos = [], []
+
+    def on(data):
+        if data[1] == oxyii.OP_LIVE:
+            lives.append(clock["t"])
+        if data[1] != oxyii.OP_GET_INFO:
+            rest(data)
+            return
+        infos.append(clock["t"])
+        ring = capture._now() + _dt.timedelta(seconds=0.3)
+        frame = _o2_info_reply(mi=ring.minute, s=ring.second)
+        if len(infos) % 2 == 0:
+            if on_phase is not None:
+                frame = on_phase(len(infos) // 2, frame)
+            clock["t"] += rtt
+        if frame is not None:
+            c.notify(0, frame)
+
+    async def fake_sleep(secs):
+        # A dyadic grid, so every difference of two instants is exact.
+        clock["t"] = round((clock["t"] + secs) * 1024) / 1024
+        if clock["t"] >= 128.0 + seconds:
+            capture._STOP.set()
+
+    c.on_live = on
+    _inject_connect_scan(monkeypatch, c)
+    monkeypatch.setattr(capture.asyncio, "sleep", fake_sleep)
+    _run(capture.run_oxyii(_o2dev(streams=list(streams)), str(tmp_path)))
+    return _rtclog_rows(tmp_path), lives, infos
+
+
+@pytest.mark.parametrize("streams", [("spo2",), ("spo2", "ppg2w")])
+def test_run_oxyii_reads_the_ring_clock_at_a_phase_that_moves(tmp_path, monkeypatch, streams):
+    """Whole seconds narrow an offset only where the reads land at different points of the second. The
+    phase reads must move by the golden step, each row must hold the true offset inside its own band,
+    and the vitals polls must stay exactly one period apart."""
+    rows, lives, infos = _phase_session(tmp_path, monkeypatch, every=4.5, seconds=20, streams=streams)
+    sends = infos[1::2]
+    assert len(sends) >= 3, infos
+    at = [t - max(p for p in lives if p <= t) for t in sends]
+    assert at[:3] == pytest.approx([0.0, 0.618, 0.236], abs=0.002)
+    gaps = [b - a for a, b in zip(lives, lives[1:])]
+    assert gaps == pytest.approx([1.0] * len(gaps), abs=0.002), "the read uses idle time only"
+    phase = [r for r in rows if r[1] == "phase"]
+    assert len(phase) == len(sends)
+    for r in phase:
+        off = float(r[2])
+        assert off <= 0.3 < off + 1.0 + 0.0625, f"the true offset leaves the band of {r}"
+        assert r[3:] == ["", "", "", "", "62"], "the measured round trip in ms, and no battery claim"
+    heard = [t - 128.0 + 0.0625 for t in sends]
+    assert [r[2] for r in phase] == [str(round(int(t + 0.3) - t, 3)) for t in heard], "to 1 ms, at the reply"
+    assert len({r[2] for r in phase}) == len(phase), "three phases give three different offsets"
+    reads = [r for r in rows if r[1] == "read"]
+    assert len(reads) == len(infos) - len(sends)
+    assert all(r[7] == "" for r in reads), "a periodic read measures no round trip"
+
+
+def test_run_oxyii_a_phase_reply_is_evidence_for_the_sidecar_and_nothing_else(tmp_path, monkeypatch):
+    """The periodic read owns STATUS, the sync stamp and the reset detector. A phase reply 40 s off must
+    reach its row and move none of them."""
+    rows, _lives, _infos = _phase_session(
+        tmp_path, monkeypatch, every=4.5, seconds=7, on_phase=lambda _n, _f: _o2_info_reply(mi=51, s=0)
+    )
+    assert [r[1] for r in rows].count("phase") == 1
+    assert float(next(r for r in rows if r[1] == "phase")[2]) > 40
+    assert "reset-suspect" not in [r[1] for r in rows]
+    assert abs(capture.STATUS["devices"]["Ring"]["ring_rtc_offset_s"]) <= 1.0
+
+
+@pytest.mark.parametrize("rtt,event", [(2.0, "phase"), (2.0625, "read")])
+def test_run_oxyii_a_late_reply_is_an_ordinary_read(tmp_path, monkeypatch, rtt, event):
+    """Past `_OXYII_PHASE_REPLY_S` nothing says which request the reply answers, so it claims no round trip."""
+    rows, _lives, infos = _phase_session(tmp_path, monkeypatch, every=4.5, seconds=6, rtt=rtt)
+    assert len(infos) == 2, infos
+    got = [r for r in rows if r[1] in ("read", "phase")]
+    assert [r[1] for r in got] == ["read", event]
+    assert got[1][7] == ("2000" if event == "phase" else "")
+
+
+def test_run_oxyii_a_phase_reply_with_no_clock_leaves_the_offset_blank(tmp_path, monkeypatch):
+    rows, _lives, _infos = _phase_session(
+        tmp_path, monkeypatch, every=4.5, seconds=7, on_phase=lambda _n, _f: _o2_info_reply(y=0, mo=0, d=0)
+    )
+    (row,) = [r for r in rows if r[1] == "phase"]
+    assert row[2:] == ["", "", "", "", "", "62"], "an unset ring clock is absence, never an offset of 0"
+
+
+def test_run_oxyii_a_phase_send_that_fails_costs_only_its_own_row(tmp_path, monkeypatch, caplog):
+    """The periodic read follows 1 s later, inside the reply window. It must stay a `read`: a failed send
+    left its instant behind would turn it into a phase row with a false round trip."""
+    import logging
+
+    caplog.set_level(logging.DEBUG, logger="tepna-capture")
+
+    def boom(_n, _f):
+        raise OSError("link busy")
+
+    rows, lives, infos = _phase_session(tmp_path, monkeypatch, every=2.0, seconds=8, on_phase=boom)
+    assert len(infos) >= 4 and len(lives) >= 4, "the session goes on after the failure"
+    assert [r[1] for r in rows if r[1] in ("read", "phase")] == ["read"] * len(infos[::2])
+    hits = [r.getMessage() for r in caplog.records if "phase read failed" in r.getMessage()]
+    assert len(hits) == len(infos[1::2]) and "Ring" in hits[0] and "link busy" in hits[0], hits

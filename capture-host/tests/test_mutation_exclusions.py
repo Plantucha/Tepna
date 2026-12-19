@@ -755,7 +755,12 @@ def test_the_covered_function_count_is_MEASURED_from_the_ast_not_quoted():
     # 379 → 380 on 2026-12-19 (board #17388): `drop_clock` counts the not-worn grace from the start of a
     # link until that link has judged. tests/test_drop_clock_per_link.py judges it directly and through
     # `run_polar`. +1, the whole delta. `moduleFunctionsAtDeclaration` stays where it is, per the note above.
-    assert n == 380, f"capture.py now defines {n} functions — update the declaration's note deliberately"
+    # 380 → 383 on 2026-12-19 (the moving-phase ring clock read): the PURE `oxyii_phase_due`, the helper
+    # `oxyii_sleep_to` that sends the read inside a cycle's idle time, and `_send_phase`, a closure beside
+    # `_rtc_sync` in `run_oxyii`. tests/test_capture_runners.py judges the first two directly and the third
+    # through the runner, with 13 hand plants, because no mutation run covers this module. +3, the whole
+    # delta. `moduleFunctionsAtDeclaration` stays where it is, per the note above.
+    assert n == 383, f"capture.py now defines {n} functions — update the declaration's note deliberately"
 
 
 def test_count_functions_counts_nested_and_methods_and_refuses_nothing():

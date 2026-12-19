@@ -762,6 +762,40 @@ def queue_ring_config(addr: str, field: str, value: int) -> None:
     _OXYII_CFG_PENDING[addr] = (field, int(value))
 
 
+# ── THE PHASE READ: where the ring's second turns over ───────────────────────────────────────────────
+# GET_INFO states WHOLE seconds, so one read only says that the ring's offset lies inside a band one
+# second wide. Many reads narrow that band, but only where they land at different points of the second.
+# The periodic read cannot: it opens a poll cycle, the cycle is 1.000 s, so every read of a night sits
+# at nearly the same point (measured 2026-12-19 over 93 stretches of 4 h or more: the rate bound one
+# night allows has a median half-width of 26 ppm, under an ASSUMED 0.25 s reply allowance).
+# So one further GET_INFO per _OXYII_INFO_EVERY_S goes out at a point that moves each time, and its row
+# carries the MEASURED time from request to reply. The ring read its clock inside that interval, so
+# the band is exact: [offset, offset + 1 s + rtt). The simulated half-width is 10-16 ppm over 6.3 h.
+# Brief: SIGNAL-QUALITY-TABLE-2026-11-14 §3d (the owner's second-edge proposal, without the burst).
+_OXYII_PHASE_STEP = 0.6180339887498949  # golden-ratio conjugate: any run of reads covers the second evenly
+_OXYII_PHASE_REPLY_S = 2.0  # a reply later than this is not matched to the phase read
+
+
+def oxyii_phase_due(last_info: "float | None", last_phase: "float | None", now: float, every: float) -> bool:
+    """PURE. Is the moving-phase GET_INFO due? It sits half an interval after the periodic one, so the
+    two replies never stand in the same exchange. Before the first periodic read it is never due."""
+    if last_info is None or now - last_info < every / 2:
+        return False
+    return last_phase is None or now - last_phase >= every
+
+
+async def oxyii_sleep_to(mark: float, phase_at: "float | None", send_phase: Callable[[], Any]) -> "float | None":
+    """Sleep until `mark` (monotonic). When the phase read falls before it, send that on the way.
+    Returns the phase instant still owed, or None. The mark does not move: the poll cadence is the
+    vitals' and this read only uses the idle time inside the cycle."""
+    if phase_at is not None and phase_at < mark:
+        await asyncio.sleep(max(0.0, phase_at - _time.monotonic()))
+        await send_phase()
+        phase_at = None
+    await asyncio.sleep(max(0.0, mark - _time.monotonic()))
+    return phase_at
+
+
 def ring_clock_offset_s(rtc: dict, host: _dt.datetime) -> float:
     """Seconds the ring's RTC reads AHEAD of the host's local civil clock. Both sides are naive local
     wall time (the ring stores set_time_frame's fields verbatim), so this is component arithmetic —
@@ -6829,6 +6863,7 @@ class _OxyiiLink:
     _auth_payload: list[bytes | None]
     _auth_unknown: list[bool]
     _cfg_expect: list[tuple[str, int] | None]
+    _phase_sent: list[float | None]
 
 
 def _oxyii_nonlive_frame(cx: _OxyiiLink, r) -> bool:
@@ -6853,6 +6888,16 @@ def _oxyii_nonlive_frame(cx: _OxyiiLink, r) -> bool:
         _auth_payload[0] = r[1]
     if r and r[0] == oxyii.OP_GET_INFO:
         _info = oxyii.parse_get_info(r[1])
+        # THE PHASE READ'S REPLY. It writes its own row and judges nothing: the reset detector, the
+        # sync stamp and the published offset stay on the periodic read, whose point in the second is
+        # steady. A reply that comes too late to be this one falls through and is an ordinary read.
+        _sent, cx._phase_sent[0] = cx._phase_sent[0], None
+        _rtt = None if _sent is None else _time.monotonic() - _sent
+        if _rtt is not None and _rtt <= _OXYII_PHASE_REPLY_S:
+            _prtc = _info.get("rtc") if _info else None
+            _poff = round(ring_clock_offset_s(_prtc, device_clock_now()), 3) if _prtc else None
+            rtcwr.write(_now(), "phase", rtc_offset_s=_poff, rtt_ms=round(_rtt * 1000))
+            return True
         # IDENTITY (VIGIL-BLUETOOTH-ADVERSARIAL-AUDIT §6.2 Mitigation C). The same reply
         # carries the WIRE serial and firmware, and until 2026-09-05 both were parsed and
         # dropped here — the daemon's only post-connect identity check read a value nobody
@@ -7992,6 +8037,9 @@ async def run_oxyii(dev: dict, root: str):
                 # so each reconnect republishes a fresh ring-vs-host offset (and after a 0xC0 push the
                 # next session shows whether it landed).
                 _info_last: list[float | None] = [None]
+                _phase_sent: list[float | None] = [None]  # monotonic send instant of an unanswered phase read
+                _phase_last: float | None = None
+                _phase_n = 0
                 # Declared HERE beside `_info_last` and not inside the poll loop, for the reason the
                 # writer list in this function already records: a name bound only on one path is the
                 # unbound-local bug. `None` means "no vitals poll yet this episode", so the first cycle
@@ -8039,6 +8087,7 @@ async def run_oxyii(dev: dict, root: str):
                     _auth_payload=_auth_payload,
                     _auth_unknown=_auth_unknown,
                     _cfg_expect=_cfg_expect,
+                    _phase_sent=_phase_sent,
                 )
 
                 def on_data(_s, d):
@@ -8231,6 +8280,18 @@ async def run_oxyii(dev: dict, root: str):
                     )
                     await asyncio.sleep(0.4)
 
+                async def _send_phase() -> None:
+                    # Stamped BEFORE the write: the interval must hold the ring's read whatever the
+                    # D-Bus round trip costs. Optional traffic, so a failure costs this one row.
+                    _phase_sent[0] = _time.monotonic()
+                    try:
+                        await asyncio.wait_for(
+                            client.write_gatt_char(wch, oxyii.info_frame(), response=False), _PMD_CTRL_TIMEOUT_S
+                        )
+                    except Exception as e:
+                        _phase_sent[0] = None
+                        log.debug("%s: phase read failed (%r) — vitals unaffected", name, e)
+
                 _why = oxyii_rtc_due(_OXYII_RTC_AT.get(addr), _now(), False, _OXYII_RTC_RESYNC_SEC)
                 if _why:
                     await _rtc_sync(_why)
@@ -8382,17 +8443,20 @@ async def run_oxyii(dev: dict, root: str):
                     # DEADLINES, not fixed sleeps: each sleep is the time LEFT until the mark, so the cycle's own
                     # work does not lengthen the period (see oxyii_next_cycle). Same number of sleeps per cycle as
                     # before — one, or two with the mid-cycle raw drain — at the same marks.
+                    _phase_at = None
+                    if oxyii_phase_due(_info_last[0], _phase_last, _time.monotonic(), _OXYII_INFO_EVERY_S):
+                        _phase_last = _time.monotonic()
+                        _phase_at = _cyc + (_phase_n * _OXYII_PHASE_STEP) % 1.0  # a point of the SECOND
+                        _phase_n += 1
                     if ppg2wr:
-                        await asyncio.sleep(max(0.0, _cyc + 0.5 * _OXYII_POLL_PERIOD_S - _time.monotonic()))
+                        _phase_at = await oxyii_sleep_to(_cyc + 0.5 * _OXYII_POLL_PERIOD_S, _phase_at, _send_phase)
                         try:
                             await asyncio.wait_for(
                                 client.write_gatt_char(wch, oxyii.rt_ppg_frame(), response=False), _PMD_CTRL_TIMEOUT_S
                             )
                         except Exception as e:
                             log.debug("%s: mid-cycle raw IR/RED poll failed (%r) — vitals unaffected", name, e)
-                        await asyncio.sleep(max(0.0, _cyc + _OXYII_POLL_PERIOD_S - _time.monotonic()))
-                    else:
-                        await asyncio.sleep(max(0.0, _cyc + _OXYII_POLL_PERIOD_S - _time.monotonic()))
+                    await oxyii_sleep_to(_cyc + _OXYII_POLL_PERIOD_S, _phase_at, _send_phase)
                     _cyc = oxyii_next_cycle(_cyc, _time.monotonic())
                     # Same stall guard as the Polar path: a ring that holds its link but stops answering
                     # (auth/setup never accepted, every frame failing CRC, a handler raising inside
