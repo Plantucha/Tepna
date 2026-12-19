@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="2a0e0f2a33d2" data-compute-hash="e9821ce7418e">
+<html lang="en" data-manifest-hash="b41dd73750e6" data-compute-hash="e9821ce7418e">
 <head>
 <!--
   EEGDex.src.html — Tepna
@@ -12,7 +12,7 @@
 <!-- CSP: browser-enforces the no-network invariant. connect-src 'none' blocks every outbound request;
      script-src is STRICT ('self' + per-inline-script sha256, NO 'unsafe-inline'). EEGDex ships zero
      inline scripts (all init lives in eegdex-app.js), so the hash list is empty by construction. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-0GsYtNX2HCsVGgm88Fl8lAeh+KYDGJDH/3nmZTTne0A=' 'sha256-1qNgjyyIb67Ff5+G/lR45L7aG3QJBz7DqWMPiOuIWRw=' 'sha256-45IZNhthqEYuwfu8VKrZM827nLilOhkLXpKeCdhUp2c=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-9vZ8IVJPc7ziyGH/Z2xXZnwRycDnQcpgq0Z8BKsSRsI=' 'sha256-B4+TSPtldCcuKazr3rG84DwnG8eLYrgt476Lzo/CWnQ=' 'sha256-DzJBg2nNwQg09mVCZABzM1Rgm0bGJUVcvPi/M4WwO6k=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-GMOcnpJQes/qG8GoSza2HUvQxiCn+iu8sCW8oVBEbEo=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-R/9v2WxHoiEkmDDxFfgHFJC0LtRTbOcvM1rWiUL0jpw=' 'sha256-U80u+H4Z496CXKsor7wNVVBn/U9b4qm4aEGz4xepqgo=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-dylVbsIdt9zlUDhqhCff5XzXUuY7eunmq8Yr6nB9QyM=' 'sha256-eXotCo/mx8zeJj3Vtf19Fx0PDu7pZNvsRoPlwIOSwrE=' 'sha256-kHaQGwyFut94hBvqlI6c9BUyXGSHLalMqwDbdi4DZpI=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-u2FclugDFBGlNRnGtaklXjjf+ebDqZehpukrYWfaB/Q=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ=' 'sha256-yqCa6QorioJNTALVWghOuEcz8iheCFHQtG1jYSk1uwQ=' 'sha256-z9OjHF6Ppt7iIsMfxZSWc3WdPQ1vU4HezDbd1ODkkSM='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-0GsYtNX2HCsVGgm88Fl8lAeh+KYDGJDH/3nmZTTne0A=' 'sha256-1qNgjyyIb67Ff5+G/lR45L7aG3QJBz7DqWMPiOuIWRw=' 'sha256-45IZNhthqEYuwfu8VKrZM827nLilOhkLXpKeCdhUp2c=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-9vZ8IVJPc7ziyGH/Z2xXZnwRycDnQcpgq0Z8BKsSRsI=' 'sha256-B4+TSPtldCcuKazr3rG84DwnG8eLYrgt476Lzo/CWnQ=' 'sha256-DzJBg2nNwQg09mVCZABzM1Rgm0bGJUVcvPi/M4WwO6k=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-GMOcnpJQes/qG8GoSza2HUvQxiCn+iu8sCW8oVBEbEo=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-R/9v2WxHoiEkmDDxFfgHFJC0LtRTbOcvM1rWiUL0jpw=' 'sha256-Shs6t5fj2VAvX8pkqFikLe18PSf3qwe6GWkIXY/PecA=' 'sha256-U80u+H4Z496CXKsor7wNVVBn/U9b4qm4aEGz4xepqgo=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-dylVbsIdt9zlUDhqhCff5XzXUuY7eunmq8Yr6nB9QyM=' 'sha256-eXotCo/mx8zeJj3Vtf19Fx0PDu7pZNvsRoPlwIOSwrE=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-u2FclugDFBGlNRnGtaklXjjf+ebDqZehpukrYWfaB/Q=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ=' 'sha256-yqCa6QorioJNTALVWghOuEcz8iheCFHQtG1jYSk1uwQ=' 'sha256-z9OjHF6Ppt7iIsMfxZSWc3WdPQ1vU4HezDbd1ODkkSM='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>EEGDex — Sleep EEG Analyzer · v3.12.0</title>
@@ -15502,6 +15502,9 @@ __exports.EEGDSP = window.EEGDSP;
     'no-sleep-onset': 'sleep never began in this recording',
     'no-rem-epoch': 'no epoch was scored REM',
     'under-two-scored-epochs': 'under two scored epochs, so no transition exists',
+    'record-began-asleep': 'the first scored epoch is already sleep, so nothing measured how long sleep took to begin',
+    'onset-unobserved': 'REM is the first sleep seen, after epochs that nobody scored, so the true onset is unknown',
+    'unknown-stage-name': 'the stage model gave a name that this page does not know, so no figure is computed',
     'scored-minority-of-record': 'the unscored epochs outnumber the scored ones, so a share over the scored epochs describes the minority of the record'
   };
 
@@ -15523,6 +15526,26 @@ __exports.EEGDSP = window.EEGDSP;
     ['Shifts', 'stageShifts', 0, ''],
     ['REM Per', 'remPeriods', 0, '']
   ];
+
+  /* A RECORD LONGER THAN ONE NIGHT SAYS SO (residue 2026-12-18-eegdex-day-long-record-read-as-one-night).
+     The architecture reads the whole record as ONE sleep period. On a day-long record the wake of the
+     day then counts as wake after sleep onset, and a nap sets the sleep latency. The record is one
+     continuous stretch, so the 2026-09-17 ruling applies: the figures stay and the page names the span.
+
+     12 h IS A PAGE RULE, half a civil day. Nothing fitted or validated it, and it is no clinical limit. It only
+     decides when the note prints, and no figure on the page depends on it. */
+  var ONE_NIGHT_MAX_H = 12;
+
+  function longRecordNote(summary) {
+    if (!summary || summary.nEpochs == null || !isFinite(summary.nEpochs)) return '';
+    var h = (summary.nEpochs * (summary.epochSec || 30)) / 3600;
+    if (!(h > ONE_NIGHT_MAX_H)) return '';
+    return (
+      '<p class="chart-note">\u26a0 This record covers ' +
+      num(h, 1) +
+      ' h, and this page reads it as one night. Wake during the day counts as WASO and lowers SE, and a nap can set SOL and REM Lat. Cut the record to the night before you read these figures. The 12 h limit for this note is a page rule, not a validated limit.</p>'
+    );
+  }
 
   function num(v, d) {
     return v == null || !isFinite(v) ? '—' : (+v).toFixed(d == null ? 1 : d);
@@ -15943,6 +15966,7 @@ __exports.EEGDSP = window.EEGDSP;
       i,
       e,
       why;
+    out = longRecordNote(summary);
     for (i = 0; i < ARCH_ROWS.length; i++) {
       e = ARCH_ROWS[i];
       if (a[e[1]] == null) {
@@ -16835,7 +16859,7 @@ __exports.EEGDSP = window.EEGDSP;
     var title = $('egKPI');
     if (title) title.style.display = '';
     var sn = synthNote(summary);
-    fill('egHypnoCard', 'egHypno', sn + hypnoHtml(summary, truth));
+    fill('egHypnoCard', 'egHypno', sn + longRecordNote(summary) + hypnoHtml(summary, truth));
     fill('egArchCard', 'egArch', sn + archHtml(summary));
     fill('egBandsCard', 'egBands', sn + bandHtml(summary));
     /* THE FIVE FIGURES, each one carrying the same `synthNote` as the tables above. A chart over the
@@ -16993,7 +17017,7 @@ __exports.EEGDSP = window.EEGDSP;
     if (grid) setHTML(grid, k);
     if (anchor) anchor.style.display = '';
     var sn = synthNote(v);
-    fill('egHypnoCard', 'egHypno', sn + hypnoHtml(v, null));
+    fill('egHypnoCard', 'egHypno', sn + longRecordNote(v) + hypnoHtml(v, null));
     fill('egArchCard', 'egArch', sn + archHtml(v));
     fill('egBandsCard', 'egBands', sn + bandHtml(v));
     fill('egAbsenceCard', 'egAbsence', sn + absenceHtml(v));
@@ -17048,6 +17072,7 @@ __exports.EEGDSP = window.EEGDSP;
     hypPer: hypPer,
     hypModal: hypModal,
     archHtml: archHtml,
+    longRecordNote: longRecordNote,
     bandHtml: bandHtml,
     qualityHtml: qualityHtml,
     sqTable: sqTable,
