@@ -369,7 +369,7 @@
      `read` row is one anchor: the host stamp and the ring-minus-host offset, so the ring's own clock
      at that instant is the sum of the two. The rate comes from `DexClock.hostAxis` and from nowhere
      else (Clock Contract §7). A `push` sets the ring's clock and a `reset-suspect` marks a clock that
-     stepped, so the anchors start after the LAST of either inside the recording.
+     stepped, so the anchors start after the LAST of either that a read follows.
 
      TWO REFUSALS ARE PRE-STATED HERE, before any rate was computed. `single-window`: with 21 anchors or
      fewer the axis median covers the whole series and its rate under-reads by a known factor, so no
@@ -390,7 +390,8 @@
       resolutionPpm: null,
       ppmEstimator: null,
       ppmUncertainty: null,
-      readsBeforeLastSet: 0
+      readsBeforeLastSet: 0,
+      axis: null
     };
     var st = night && night.stats;
     var t0 = st ? st.startTs : null,
@@ -407,12 +408,20 @@
       .sort(function (a, b) {
         return a.tMs - b.tMs;
       });
-    var reads = [];
+    /* A set that no read follows opens no stretch. The box sets the clock once more when the session
+       ends, and that last `push` must not discard the reads of the whole night. */
+    var reads = [],
+      setPending = false;
     inside.forEach(function (e) {
-      if (e.event === 'push' || e.event === 'reset-suspect') {
-        out.readsBeforeLastSet += reads.length;
-        reads = [];
-      } else if (e.event === 'read' && e.offsetS != null) reads.push(e);
+      if (e.event === 'push' || e.event === 'reset-suspect') setPending = true;
+      else if (e.event === 'read' && e.offsetS != null) {
+        if (setPending) {
+          out.readsBeforeLastSet += reads.length;
+          reads = [];
+          setPending = false;
+        }
+        reads.push(e);
+      }
     });
     out.anchors = reads.length;
     if (reads.length < 3) {
@@ -437,10 +446,19 @@
       return out;
     }
     out.ppmEstimator = ax.ppmEstimator || null;
+    out.axis = {
+      ok: ax.ok === true,
+      independent: ax.independent == null ? null : ax.independent,
+      deviceDrawn: ax.deviceDrawn == null ? null : ax.deviceDrawn,
+      spreadMs: ax.spreadMs == null ? null : ax.spreadMs,
+      stability: ax.stability || null
+    };
     if (!ax.ok) out.reason = ax.reason || 'the host axis refused and named no reason';
     else if (ax.independent === false)
       out.reason = 'unresolved: the ' + reads.length + ' reads hold one offset to the 0.1 s the log states, so the rate is bounded by the resolution beside it and is not measured';
     else if (ax.ppmEstimator !== 'end-to-end-median') out.reason = 'single-window: ' + reads.length + ' reads sit inside one window of the axis median, and a rate read there is low by a known factor';
+    else if (ax.deviceDrawn === true)
+      out.reason = 'drawn-axis: most steps between the reads hold one value, so the ring column cannot be told from a synthesised counter and its rate is not published';
     else {
       out.ppm = ax.ppm;
       out.ppmUncertainty = ax.stability && ax.stability.ppmUncertainty != null ? ax.stability.ppmUncertainty : null;
@@ -11610,6 +11628,30 @@
     }
     return block;
   }
+  /* THE AXIS OF THE RING CLOCK LOG, in the field set ECGDex established. One builder for the app's export
+     and for `OxyDex.compute`: only the app holds a night with a log attached. It is written only when
+     three or more reads built an axis, so a night without the log keeps its export bytes. `applied` is
+     false by construction: the log declares a rate, and no stamp of the night moves. */
+  function oxyAttachHostAxis(out, night) {
+    var d = night && night.rtcDrift && night.rtcDrift.axis ? night.rtcDrift : null;
+    if (d)
+      out.recording.hostAxis = {
+        ok: d.axis.ok,
+        applied: false,
+        source: 'ring-clock-log',
+        anchors: d.anchors,
+        ppm: d.ppm,
+        ppmReason: d.reason,
+        ppmEstimator: d.ppmEstimator,
+        independent: d.axis.independent,
+        deviceDrawn: d.axis.deviceDrawn,
+        spreadMs: d.axis.spreadMs,
+        spanMs: d.spanMs,
+        stability: d.axis.stability
+      };
+    return out;
+  }
+
   function oxyComputeNight(input, fname, epochWindow) {
     var rows = _oxyRowsFromInput(input);
     if (!rows || rows.length < 1) return null;
@@ -11705,6 +11747,7 @@
        on this one road that reading is wrong, and the key names which. Conditional like the four
        above, so a night decoded without a sidecar keeps its export bytes. */
     if (night.rtcSidecarReason) _out.recording.rtcSidecarReason = night.rtcSidecarReason;
+    oxyAttachHostAxis(_out, night);
     /* ── WHETHER A SEAM SIDECAR WAS READ AT ALL — UNCONDITIONALLY ────────────────────────────
        Owner ruling 2026-11-05 (board #3569), re-stated as D17 on 2026-11-06: a recording with no
        seam sidecar reads seam status UNKNOWN, never seam-free, and an export silent about the
@@ -11739,6 +11782,7 @@
   OxyDex.SQ_NO_CENSUS = OXY_SQ_NO_CENSUS;
   OxyDex.sqCensus = oxySqCensus;
   OxyDex.rtcDrift = _oxyRtcDrift;
+  OxyDex.attachHostAxis = oxyAttachHostAxis;
   OxyDex.buildMeasurementBlocks = oxyBuildMeasurementBlocks;
   OxyDex.bundleCodeIdentity = oxyBundleCodeIdentity;
   OxyDex.buildGangliorEvents = oxyBuildGangliorEvents;
