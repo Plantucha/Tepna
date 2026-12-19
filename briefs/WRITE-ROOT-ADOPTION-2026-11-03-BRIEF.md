@@ -156,6 +156,11 @@ it as agreement.
       write arm reads 26 adopted, 40 pending and 13 exempt. The `write-targets` control reads PASS at
       23 checked of 26 eligible, with 0 contradictions.
 - [ ] Every writer of a tracked work-unit artifact calls `writeRootOrDie`.
+      PROGRESS 2026-12-19 (Heron): the golden regenerators adopt. Ten node recipes rewrite tracked fixtures and
+      provenance fragments, and §1's grep never listed them, because the write sits in `regen-goldens-core`. The
+      guard sits in its `runRegen`, so each recipe inherits it. `regen-goldens --all` refuses once, before the first
+      recipe. The write arm reads 38 adopted, 75 pending and 26 exempt. A write that a tool reaches through an
+      import stays outside the grep, so the count is a floor.
 - [x] A gate names the adopted set, so a new writing tool joins it deliberately rather than by habit.
       Done 2026-11-11: `tools/write-root-adoption.mjs --check` reads every `tools/*.mjs` against §1's grep and
       reds a candidate that sits in no row of `tools/write-root-adoption.json`, with both remedies on the line.
