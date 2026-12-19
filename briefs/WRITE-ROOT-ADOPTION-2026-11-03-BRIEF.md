@@ -159,8 +159,10 @@ it as agreement.
       PROGRESS 2026-12-19 (Heron): the fixture regenerators adopt. Ten node recipes rewrite tracked fixtures and
       provenance fragments, and §1's grep never listed them, because the write sits in `regen-goldens-core`. The
       guard sits in its `runRegen`, so each recipe inherits it. `regen-goldens --all` refuses once, before the first
-      recipe. The write arm reads 38 adopted, 75 pending and 26 exempt. A write that a tool reaches through an
-      import stays outside the grep, so the count is a floor.
+      recipe. The write arm reads 39 adopted, 74 pending and 26 exempt. A write that a tool reaches through an
+      import stays outside the grep, so the count is a floor. The `write-targets` control read FAIL on main, with
+      7 false contradictions over guards that are statements. It now reads such a guard and reads PASS at 36
+      checked of 39 eligible, with 0 contradictions.
 - [x] A gate names the adopted set, so a new writing tool joins it deliberately rather than by habit.
       Done 2026-11-11: `tools/write-root-adoption.mjs --check` reads every `tools/*.mjs` against §1's grep and
       reds a candidate that sits in no row of `tools/write-root-adoption.json`, with both remedies on the line.
