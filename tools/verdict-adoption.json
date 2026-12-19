@@ -1103,6 +1103,18 @@
    },
    "note": "a peak read off a memory trace is a claim about that trace's WINDOW, and the tool now decides which: PASS the span reaches saturation (the peak is the cap) \u00b7 SHORTFALL past the onset only (a lower bound) \u00b7 UNDERPOWERED short of the 665 s at which this tool's own 2026-09-15 traces first saw the startup step \u00b7 UNKNOWN a restart inside the trace or no elapsed_s. Residue 2026-09-22-startup-transient-refutation-underpowered: a ten-minute trace was read as \"no startup transient\" and that window ends before the step. `--verdict-sample` emits that exact trace, corpus-free; the selftest validates it against verdict.js."
   },
+  "tools/breathing-rate-study.mjs": {
+   "bin": "decides",
+   "status": "adopted",
+   "emits": {
+    "cmd": [
+     "node",
+     "tools/breathing-rate-study.mjs",
+     "--verdict-sample"
+    ]
+   },
+   "note": "emits one tepna.verdict/1 for gate `breathing-rate-study`: the count of pre-stated gates that the shipped breathing rates of ECGDex and PpgDex miss against two effort belts on two open sets. The method is in `pre-statements/2026-12-19-breathing-rate-study.md`; the tool opens no record before that text holds its stamps. Population = records scored of records expected, so a partial set reads UNKNOWN and never PASS. The sample reads made-up numbers. The tool changes no code under test and writes no file. scope: internal."
+  },
   "tools/brief-gaps.mjs": {
    "bin": "decides",
    "status": "adopted",

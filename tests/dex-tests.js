@@ -163053,7 +163053,7 @@
        the fitting code's own output over a seeded synthetic night (no recording of any person is
        involved — the generator is reproduced below), and regenerating it from this port would
        compare the port with itself. */
-    group('ECGDex stage formula — the 357 feature columns match the fit, cell for cell outside the window rule', 'ecgdex · stage-formula · parity · absence', function (T) {
+    group('ECGDex stage formula — the 357 feature columns match the fit, cell for cell', 'ecgdex · stage-formula · parity · absence', function (T) {
       T.ok('env.ECGFEAT is published by the lane', !!env.ECGFEAT, 'ecgdex-stage-features.js did not load — both loaders report that as a console line only');
       var V = (env.stageVectors || {})['ecgdex-stage-features'];
       T.ok('the committed parity vector was read', !!(V && V.features && V.names), 'tests/vectors/ecgdex-stage-features.json absent or unparsed');
@@ -163179,30 +163179,15 @@
          `null` and a measured 0 as `0`, so this comparison reads finiteness and never truthiness.
          The vector's cells were written through a 32-bit float at 9 digits, which is why the floor is
          1e-6 relative rather than 1e-9. */
-      /* ONE DECLARED EXCEPTION, AND IT IS A COLUMN SET AND NOT A TOLERANCE. The vector holds the
-         fit's cells under the effort block's OLD window rule, which accepted a window up to half
-         absent and replaced each absent sample with a 0. The block now refuses such a window
-         (row `2026-12-06-ecgdex-effort-block-fills-absent-samples-with-zero`), so on THIS night —
-         which plants 100 s of absent belt from 3900 s — the 85 windowed effort columns cannot
-         reproduce the vector cell for cell, and the per-night median and IQR of each one moves with
-         them. @finch measured the real fit nights under both rules and found the tables byte-equal
-         with no cell becoming absent (board #14523), and the blind set equal by code read (#14524),
-         so the coefficients still read the numbers they were fitted on.
-         The exception costs this group nothing it can keep: the other 272 columns stay cell for
-         cell, the absence of the 85 is proven to move only where the new rule refuses a window, and
-         the 16 measurable base columns are held against the fit up to the ONE affine map the
-         re-normalisation is allowed to be — which a wrong constant or a reordered operation could
-         not pass. */
-      /* The 10-min drop window now follows the same rule (Shrike 2026-12-05 F1, MSX-23): it refuses
-         a window with one absent sample, where it used to publish a half-real window and count each
-         absent sample as not low. That adds the 2 drop columns and their 8 context columns, so the
-         rule governs 95 columns. The fit's vector holds no absent cell in those 10, so the 494 and the
-         1,120 below do not move; the 136 cells the drop rule refuses on this night are new absences. */
-      var RULE_COL = /^resp\.(.+@(150|300)s|drops@10m|drop\.frac@10m)($|@±\d+ep$|-ctx30$)/;
-      var ruled = V.names.map(function (nm) {
-        return RULE_COL.test(nm);
-      });
-      var nRuled = ruled.filter(Boolean).length;
+      /* THE WINDOW RULE IS IN THE VECTOR. The effort block refuses a window with one absent sample,
+         where the published fitting code filled that sample with a 0. This night plants 100 s of
+         absent belt from 3900 s, so the two rules give different cells. The vector therefore comes
+         from the fitting code WITH that rule: `source.fit_patch` in the file is the whole change, two
+         lines, and the published code without it reproduces the previous table cell for cell. The
+         comparison has no exception: all 357 columns, cell for cell. @finch measured the real fit
+         nights under both rules and found the tables byte-equal (board #14523), so the coefficients
+         still read the numbers they were fitted on. */
+      var RULE_COL = /^resp\.(.+@(150|300)s|drops@10m|drop\.frac@10m)$/;
       var absentGot = 0,
         absentWant = 0,
         disagree = [],
@@ -163210,10 +163195,8 @@
         worst = 0,
         worstAt = '',
         compared = 0,
-        rAbsentGot = 0,
-        rAbsentWant = 0,
-        rNewlyAbsent = [],
-        flipped = [],
+        baseRefused = 0,
+        uncaused = [],
         e,
         j;
       for (e = 0; e < n; e++)
@@ -163222,15 +163205,15 @@
             w = V.features[e][j],
             gAbsent = !isFinite(g),
             wAbsent = w === null;
-          if (!gAbsent && wAbsent && flipped.length < 4) flipped.push(V.names[j] + ' epoch ' + e);
-          if (ruled[j]) {
-            if (gAbsent) rAbsentGot++;
-            if (wAbsent) rAbsentWant++;
-            if (gAbsent && !wAbsent) rNewlyAbsent.push([V.names[j], e]);
-            continue;
-          }
           if (gAbsent) absentGot++;
           if (wAbsent) absentWant++;
+          /* THE CAUSE OF AN ABSENCE, read off the coverage record and not off the count. */
+          if (RULE_COL.test(V.names[j]) && V.names[j] !== 'resp.coh.nn@300s') {
+            var cw = V.names[j].indexOf('@150s') > 0 ? 150 : V.names[j].indexOf('@10m') > 0 ? 600 : 300,
+              refused = isFinite(got.coverage.resp.absentFrac[cw][e]);
+            if (refused) baseRefused++;
+            if (refused && !wAbsent && uncaused.length < 4) uncaused.push(V.names[j] + ' epoch ' + e);
+          }
           if (gAbsent !== wAbsent) {
             if (disagree.length < 4) disagree.push(V.names[j] + ' epoch ' + e + ': port ' + g + ', fit ' + w);
             continue;
@@ -163244,80 +163227,16 @@
             worstAt = V.names[j] + ' epoch ' + e + ': port ' + g + ', fit ' + w;
           }
         }
-      T.eq('the window rule governs 95 of the 357 columns, and the other 262 are held cell for cell', nRuled, 95);
-      T.eq('every cell the fit calls absent is absent here too in those 262, and no other', disagree.join(' · '), '');
-      T.eq('…and their absence count is the fit’s own', absentGot, absentWant);
-      T.eq('…which is the 494 cells of the committed vector they hold', absentWant, 494);
-      T.ok('all 262 columns of all 160 epochs agree within 1e-6 relative', worst <= 1e-6, 'worst ' + worst.toExponential(3) + ' at ' + worstAt);
+      T.eq('every cell the fit calls absent is absent here too, and no other', disagree.join(' · '), '');
+      T.eq('…and the two absence counts are equal', absentGot, absentWant);
+      T.eq('…at the 2,142 cells of the committed vector', absentWant, 2142);
+      T.ok('all 357 columns of all 160 epochs agree within 1e-6 relative', worst <= 1e-6, 'worst ' + worst.toExponential(3) + ' at ' + worstAt);
+      T.ok('ANTI-VACUITY · the comparison examined all 54,978 finite cells, and a measured 0 among them', compared === 54978 && zero > 0, 'compared ' + compared + ', measured zeros ' + zero);
       T.ok(
-        'ANTI-VACUITY · the comparison examined the finite cells, and a measured 0 among them',
-        compared === n * (357 - nRuled) - absentWant && compared > 41000 && zero > 0,
-        'compared ' + compared + ' of ' + n * (357 - nRuled) + ', measured zeros ' + zero
+        '§∅ · each window the coverage record refuses is absent in the fit’s table as well',
+        baseRefused > 0 && uncaused.length === 0,
+        baseRefused + ' refused base cells, uncaused ' + uncaused.join(' · ')
       );
-
-      /* ── THE EXCEPTION, COUNTED AND CAUSED ──────────────────────────────────────────────────── */
-      T.eq('the 1,614 absent cells of the committed vector are 494 outside the rule and 1,120 inside it', absentWant + rAbsentWant, 1614);
-      T.eq('§∅ · the new rule refuses 528 more cells, every one of them in a column it governs', rNewlyAbsent.length, 528);
-      T.eq('§∅ · …and the port calls no cell measured that the fit calls absent, in any column', flipped.join(' · '), '');
-      T.eq('…so the port’s own absence count is the 2,142 those two make', absentGot + rAbsentGot, 2142);
-      /* THE CAUSE, NOT THE COUNT. Every base column the rule newly refuses is refused at an epoch
-         the coverage record reports as a refused window — so the absence came from the rule and not
-         from a formula that stopped answering. */
-      var baseNew = 0,
-        uncaused = [];
-      for (var q = 0; q < rNewlyAbsent.length; q++) {
-        var cn = rNewlyAbsent[q][0],
-          ce = rNewlyAbsent[q][1];
-        if (/@±\d+ep$|-ctx30$/.test(cn)) continue; // a context cell: absent only when its whole reach is
-        baseNew++;
-        var cw = cn.indexOf('@150s') > 0 ? 150 : cn.indexOf('@10m') > 0 ? 600 : 300;
-        if (!isFinite(got.coverage.resp.absentFrac[cw][ce])) uncaused.push(cn + ' epoch ' + ce);
-      }
-      T.ok('every base column the rule newly refuses is refused where the coverage record says so', baseNew > 0 && uncaused.length === 0, baseNew + ' base cells, uncaused ' + uncaused.join(' · '));
-
-      /* ── AND THE 16 MEASURABLE BASE COLUMNS STILL REPRODUCE THE FIT, UP TO ONE AFFINE MAP ───── */
-      var affine = [],
-        affineCols = 0;
-      for (j = 0; j < V.names.length; j++) {
-        var nm = V.names[j];
-        if (!/^resp\..+@(150|300)s$/.test(nm)) continue;
-        var wsec = nm.indexOf('@150s') > 0 ? 150 : 300,
-          ab = got.coverage.resp.absentFrac[wsec],
-          xs = [],
-          ys = [];
-        for (e = 0; e < n; e++) {
-          if (isFinite(ab[e])) continue; // the rule refused this window: there is nothing to compare
-          var gv = got.X[e * got.k + j],
-            wv = V.features[e][j];
-          if (!isFinite(gv) || wv === null) continue;
-          xs.push(wv);
-          ys.push(gv);
-        }
-        if (xs.length < 10) continue; // `resp.coh.nn@300s` is absent on every night, by design
-        affineCols++;
-        var mx = 0,
-          my = 0;
-        for (e = 0; e < xs.length; e++) {
-          mx += xs[e] / xs.length;
-          my += ys[e] / ys.length;
-        }
-        var sxx = 0,
-          sxy = 0,
-          syy = 0;
-        for (e = 0; e < xs.length; e++) {
-          sxx += (xs[e] - mx) * (xs[e] - mx);
-          sxy += (xs[e] - mx) * (ys[e] - my);
-          syy += (ys[e] - my) * (ys[e] - my);
-        }
-        var aa = sxx ? sxy / sxx : 0,
-          bb = my - aa * mx,
-          sd = Math.sqrt(syy / ys.length) || 1,
-          res = 0;
-        for (e = 0; e < xs.length; e++) res = Math.max(res, Math.abs(ys[e] - (aa * xs[e] + bb)));
-        if (res / sd > 1e-5) affine.push(nm + ' resid/sd ' + (res / sd).toExponential(2) + ' over ' + xs.length + ' epochs');
-      }
-      T.eq('the 16 base effort columns a night can measure are all held', affineCols, 16);
-      T.eq('…and each one reproduces the fit to 1e-5 of its own spread, re-normalisation aside', affine.join(' · '), '');
 
       /* THE FIVE COLUMNS THAT ARE NEVER MEASURED. The fit's effort cache was built without the beat
          series, so `resp.coh.nn@300s` and its four context columns were absent on every fit night.
@@ -173304,6 +173223,41 @@
         ];
         var r = probe('tools/af-screen-rhythm-study.mjs', ['--selftest'], { timeoutMs: 120000 });
         T.eq('tools/af-screen-rhythm-study.mjs --selftest exits 0', r.status, 0);
+        for (var i = 0; i < NAMES.length; i++) {
+          T.ok('prints as passed: ' + NAMES[i], r.out.indexOf('✓ ' + NAMES[i]) >= 0);
+        }
+      }
+    );
+
+    /* Magpie · study 2 — the scoring tool of the breathing-rate study. The signals of the self-test are made up.
+       This group runs it, requires exit 0 and requires each named assertion to print as passed. */
+    group(
+      'Magpie · breathing-rate study — the scoring tool proves its belt reference, its gates and its stamp rule on known answers',
+      'tools · verdict · breathing-rate-study · ecgdex-dsp · ppgdex-dsp · known-answer',
+      function (T) {
+        var probe = env.probeToolArgv;
+        if (!probe) {
+          T.skip('the selftest leg', 'Node-lane only (spawns the tool)');
+          return;
+        }
+        var NAMES = [
+          'two belts at 18 /min give 18 /min',
+          'belts at 12 and 18 /min are refused as belts-disagree',
+          'two equal noise belts give no rate, so equal belts alone do not pass',
+          'a deep breath after each shallow breath is refused as half-rate-power',
+          'three minutes with absent samples refuse the window',
+          'bias, error and counts match a hand calculation',
+          'a constant has a small error and still misses C and R',
+          'a study under 60 records is UNDERPOWERED',
+          'belts that answer on under half of the records give UNKNOWN',
+          'a partial set is UNKNOWN, also when each gate passes',
+          'no stamp, no data: the tool refuses',
+          'the shipped ECG path reads 18 /min within 1.5',
+          'the shipped pulse path reads 18 /min within 0.5',
+          'a signal with an absent sample is refused and is not a zero'
+        ];
+        var r = probe('tools/breathing-rate-study.mjs', ['--selftest'], { timeoutMs: 120000 });
+        T.eq('tools/breathing-rate-study.mjs --selftest exits 0', r.status, 0);
         for (var i = 0; i < NAMES.length; i++) {
           T.ok('prints as passed: ' + NAMES[i], r.out.indexOf('✓ ' + NAMES[i]) >= 0);
         }

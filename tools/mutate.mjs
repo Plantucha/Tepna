@@ -3148,11 +3148,6 @@ export function diffVerdict(results, meta) {
           (surv.length > 5 ? ', …' : '')
       })
     };
-  if (!tested)
-    return {
-      code: 0,
-      verdict: mk('NOT_APPLICABLE', { ...pop, result: null, reason: lines + ' changed line(s) in ' + ok.length + ' file(s) carry no mutable operator — nothing to gate, not a pass over nothing' })
-    };
   /* ∅ A FILE NOBODY MEASURED IS NOT A PASS, AND `verdictObject` REFUSES A PASS THAT CARRIES A
      CAVEAT — measured here: `Error: PASS carries reason: null`. So the caveat decides the status,
      which is what the contract intends. UNKNOWN is the tool's own word for an unmeasured mutant one
@@ -3200,6 +3195,13 @@ export function diffVerdict(results, meta) {
             .sort()
             .join('; ')
       })
+    };
+  /* ORDER: after both unmeasured arms. `!tested` is also true when the one file with operators was
+     never measured, and then "nothing to gate" was said of a diff that had something to gate. */
+  if (!tested)
+    return {
+      code: 0,
+      verdict: mk('NOT_APPLICABLE', { ...pop, result: null, reason: lines + ' changed line(s) in ' + ok.length + ' file(s) carry no mutable operator — nothing to gate, not a pass over nothing' })
     };
   return { code: 0, verdict: mk('PASS', { ...pop, reason: null }) };
 }
@@ -3605,6 +3607,15 @@ function selftest() {
   const UNM = diffVerdict([BR_OK, UNTAGGED], {});
   ck('🔴 an untagged file makes the run UNKNOWN, never PASS', UNM.verdict.status, 'UNKNOWN');
   ck('…and the exit code agrees with the status', UNM.code, 3);
+  /* …INCLUDING BESIDE A FILE THAT HAS NOTHING TO MUTATE. `!tested` came first, so one operator-free
+     file turned an unmeasured one into "nothing to gate", exit 0. */
+  const NO_OPS = { file: 'clock.js', tested: 0, invalid: 0, killed: 0, survivors: [], voided: false, touchedLines: 2 };
+  const NA_UNT = diffVerdict([NO_OPS, UNTAGGED], {});
+  const NA_REF = diffVerdict([NO_OPS, BR_REF], {});
+  ck('🔴 an unmeasured file beside an operator-free one is UNKNOWN, never NOT_APPLICABLE', NA_UNT.verdict.status + ' ' + NA_UNT.code, 'UNKNOWN 3');
+  ck('…and the reason names the file nobody measured', /ecgdex-dsp\.js/.test(NA_UNT.verdict.reason), true);
+  ck('🔴 …and so is a file that refused its baseline', NA_REF.verdict.status + ' ' + NA_REF.code, 'UNKNOWN 3');
+  ck('control · an operator-free file on its own stays NOT_APPLICABLE, exit 0', [diffVerdict([NO_OPS], {})].map((v) => v.verdict.status + ' ' + v.code)[0], 'NOT_APPLICABLE 0');
   ck('…and the reason counts the files nobody measured', /1 file\(s\) were NOT measured/.test(UNM.verdict.reason || ''), true);
   ck('…and names the path, because a status word carries none', (UNM.verdict.reason || '').includes('ecgdex-dsp.js'), true);
   ck("…and carries the tool's own reason, so the reader can act on it", /NO GROUPS tagged/.test(UNM.verdict.reason || ''), true);
