@@ -90,17 +90,6 @@ var KIND = null,
 function kern() {
   return self.DexKernel ? { hash: DexKernel.HASH, version: DexKernel.VERSION } : null;
 }
-function firstFinite(o) {
-  if (o == null) return null;
-  if (typeof o === 'number' && isFinite(o)) return o;
-  if (typeof o === 'object') {
-    for (var k in o) {
-      var v = firstFinite(o[k]);
-      if (v != null) return v;
-    }
-  }
-  return null;
-}
 
 var SCRIPTS = {
   oxy: ['synth-gen.js', 'cohort-gen.js', 'kernel-constants.js', 'clock.js', 'clock-seam.js', 'dex-escape.js', 'oxydex-util.js', 'oxydex-profile.js', 'oxydex-dsp.js'],
@@ -207,7 +196,8 @@ function runOxy(p) {
     score.nights.push({
       t0Ms: night.t0Ms,
       odi: night.odi4 ? night.odi4.rate : null,
-      estAHI: firstFinite(night.ahiEst),
+      // By name: the ODI-4 bias study reads this surrogate, and `ahiEst` holds more than one estimate.
+      estAHI: night.ahiEst && night.ahiEst.ahiODI4 != null ? night.ahiEst.ahiODI4 : null,
       minSpo2: st.minSpo2,
       durationMin: st.durationMin,
       nDesat: (det.tMs || []).length + det.nUndated, // detections, placed or not
