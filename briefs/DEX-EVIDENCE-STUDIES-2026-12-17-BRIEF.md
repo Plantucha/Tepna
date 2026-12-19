@@ -3,7 +3,7 @@ Copyright 2026 Michal Planicka
 SPDX-License-Identifier: Apache-2.0
 -->
 
-**Status:** IN-PROGRESS — 2026-12-17 · **Created:** 2026-12-17
+**Status:** IN-PROGRESS — 2026-12-19 · **Created:** 2026-12-17
 
 # The evidence studies that the Dex metrics need most
 
@@ -121,7 +121,10 @@ lower depth, or removal.
 2. Study 3: pre-statement, stamp, tool with its known-answer test, run, report.
 3. Study 1: pre-statement, stamp, tool with its known-answer test, hand-off to the coordinator.
 4. Each grade proposal as its own pull request.
-5. Study 2, after the owner confirms the rank.
+5. Study 2, after the owner confirms the rank. **Read on 2026-12-19.** `edrResp` of ECGDex met all
+   five gates, so its rule proposes `emerging`. The PpgDex `respRate` missed two gates and stays
+   `experimental`. `rraccRate`, `edrAgreement` and `edrDisagree` have no open set. The result is
+   `pre-statements/2026-12-19-breathing-rate-study.result.md`.
 
 ## Acceptance
 
