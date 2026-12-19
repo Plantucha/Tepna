@@ -7660,7 +7660,10 @@
               /* The denominator fact a reloaded export cannot otherwise reach: windows the screen
                  refused because a dropout ran through them. `null` means the mask never arrived. */
               windowsSpanningGap: r.morph.af.windowsSpanningGap == null ? null : r.morph.af.windowsSpanningGap,
-              note: 'RR-irregularity screen only — P-wave weak at 130 Hz'
+              /* Windows with enough usable beats that still gave no feature: no two neighbour intervals
+                 were left after the ectopic ones came out. They are in the denominator, unflagged. */
+              windowsNoFeature: r.morph.af.windowsNoFeature == null ? null : r.morph.af.windowsNoFeature,
+              note: 'RR-irregularity screen only — P-wave weak at 130 Hz. The rule takes the ectopic intervals out and reads five neighbour windows. Two limits: its false-alarm rate on people without fibrillation is not measured, and it does not name most records that hold little fibrillation. `no-af` does not exclude fibrillation.'
             }
           }
         : null,
