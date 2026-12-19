@@ -89599,7 +89599,7 @@
           oxyCrash: { oxyCrashRate: 0 },
           hb: { rate: 0.1 },
           hypLoad: { hypoxicLoad: 0 },
-          ahiEst: { ahiODI4: 1 },
+          ahiEst: { ahiODI4: 1, ahiLapatA2a: 1 },
           sleepArch: { wasoMin: 1, solMin: 1 },
           motSleep: { wasoPct: 1, sleepEff: 99 },
           sleepP: { spi: 0 },
@@ -89813,8 +89813,8 @@
           ]
         ],
         [
-          'ahiEst',
-          'ahiEst.ahiODI4',
+          'ahiLapatA2a',
+          'ahiEst.ahiLapatA2a',
           [
             [4.9, 0],
             [5, 3],
@@ -90366,22 +90366,22 @@
          `nrChip` prints the VALUE it is handed, so a null rendered the literal text `null`, and the
          CLASS came from a comparison against that same null: the AHI chip read `null < 5` TRUE and
          landed the reassuring GREEN band, while the DFA chip read both of its comparisons FALSE and
-         landed the ALARM band. Each field has exactly ONE producer null path — `ahiODI4` when ODI-4
+         landed the ALARM band. Each field has a producer null path — the Lapat estimate when its term
          stays absent, `alpha1` on a degenerate fit — and in both the CONTAINER still exists, so
          `if (n.ahiEst)` and `if (n.dfa)` cannot stand in for the guard.
          KEYED TO THE FIELD, never to a count: the sibling chips (SSI, CDI, HypLoad, RecIdx,
          OxyCrash) are exempt because their containers go null as a WHOLE on the self-ingest path,
          which the `if` already catches. A field-level null inside a present container is the shape
-         this scan exists for. The other consumers of `ahiODI4` are already safe —
+         this scan exists for. The other consumers of the estimate are already safe —
          `computeSmartSummary`'s own `push` drops a null value — so the night row was the one
          surface that graded it. */
       var _cflat = R.replace(/\s+/g, ' ');
-      var CHIP_FIELDS = ['ahiODI4', 'alpha1'];
+      var CHIP_FIELDS = ['\\blapatAhi', '\\.alpha1'];
       var gradedChips = [];
       var chipSeen = 0;
       lines.forEach(function (ln, i) {
         CHIP_FIELDS.forEach(function (f) {
-          if (!new RegExp('\\.' + f + '\\s*(>=|<=|>|<)').test(ln)) return;
+          if (!new RegExp(f + '\\s*(>=|<=|>|<)').test(ln)) return;
           chipSeen++;
           if (/!=\s*null|!==\s*null|==\s*null|===\s*null|\?\?/.test(ln)) return;
           gradedChips.push(i + 1 + ': ' + ln.trim().slice(0, 72));
@@ -90391,17 +90391,24 @@
       T.eq('no night-row chip computes a class from a REFUSED research metric', gradedChips, []);
       T.ok(
         '…and each refused chip shows the em-dash, never the literal text null',
-        /n\.ahiEst\.ahiODI4 != null \? n\.ahiEst\.ahiODI4 : '—'/.test(_cflat) && /n\.dfa\.alpha1 != null \? n\.dfa\.alpha1 : '—'/.test(_cflat),
+        /lapatAhi != null \? lapatAhi : '—'/.test(_cflat) && /n\.dfa\.alpha1 != null \? n\.dfa\.alpha1 : '—'/.test(_cflat),
         'a chip still hands nrChip the raw nullable value'
       );
-      T.ok('…and NAMES the refusal it draws, so the em-dash is not mute', /refused · odi4-absent/.test(_cflat) && /refused · degenerate-fit/.test(_cflat), 'a refused chip draws no reason');
+      T.ok(
+        '…and NAMES the refusal it draws, so the em-dash is not mute',
+        /'refused · ' \+ \(n\.ahiEst\.ahiLapatA2aReason \|\| /.test(_cflat) && /refused · degenerate-fit/.test(_cflat),
+        'a refused chip draws no reason'
+      );
       T.eq('…because `null > 0.85` is FALSE, so DFA would have read the ALARM band', null > 0.85, false);
       T.eq('…and `null > 0.6` is FALSE too, so no comparison can rescue it', null > 0.6, false);
       T.ok(
         'CONTROL · a MEASURED value still grades on the published thresholds',
-        /n\.ahiEst\.ahiODI4 < 5 \? 'g' : n\.ahiEst\.ahiODI4 < 15 \? 'w' : 'r'/.test(_cflat) && /n\.dfa\.alpha1 > 0\.85 \? 'g' : n\.dfa\.alpha1 > 0\.6 \? 'w' : 'r'/.test(_cflat),
+        /lapatAhi < 5 \? 'g' : lapatAhi < 15 \? 'w' : 'r'/.test(_cflat) && /n\.dfa\.alpha1 > 0\.85 \? 'g' : n\.dfa\.alpha1 > 0\.6 \? 'w' : 'r'/.test(_cflat),
         'the measured thresholds moved with the fix'
       );
+      T.eq('no night surface reads the superseded ODI-4 estimate', (_cflat.match(/ahiEst\.ahiODI4/g) || []).length, 0);
+      T.ok('the AHI chip names both limits of the estimate', /high in the mild bands, and low at 30 per hour or more/.test(_cflat));
+      T.ok('…and a night under 2 h measured says so', /lapatHr != null && lapatHr < 2 \?/.test(_cflat));
       /* ── §∅ · R-11 · A NIGHT ROW AND A CARD MUST NOT GRADE A NULL ────────────────────────────────
          Hunt-record R-11 named three readings in the night rows. The population its producers reach
          is 17 guard points over five surfaces of this one file, because every one of them returns a
@@ -92713,8 +92720,30 @@
       var lapNight = OB.processNight(lapRows(), 'lapat-term.csv');
       T.eq('processNight publishes the UNGATED 3 % rate: 4 real + 3 artifact events in one hour', lapNight.ahiEst.odi3uRate, N_REAL + N_ART);
       T.eq('CONTROL · the exported odi3 of the same night stays gated', lapNight.odi3.rate, N_REAL);
-      T.eq('the estimate is null until the coefficients enter', lapNight.ahiEst.ahiLapatA2a, null);
-      T.eq('and it says why', lapNight.ahiEst.ahiLapatA2aReason, 'coefficients-absent');
+      T.eq('processNight applies the shipped pair to that term', lapNight.ahiEst.ahiLapatA2a, lapatFn(N_REAL + N_ART).ahi);
+      T.eq('a value carries no refusal reason', 'ahiLapatA2aReason' in lapNight.ahiEst, false);
+      T.eq('the measured span travels beside the value', lapNight.ahiEst.ahiLapatMeasuredHr, 1);
+      /* The night summary grades and prints the successor only. */
+      var lapRank = OB.computeSmartSummary(lapNight).ranked.filter(function (m) {
+        return m.label === 'AHI Estimate';
+      });
+      T.eq(
+        'the summary ranks ONE AHI estimate, the Lapat value with one decimal',
+        lapRank.map(function (m) {
+          return [m.key, m.value];
+        }),
+        [['ahiLapatA2a', +lapNight.ahiEst.ahiLapatA2a.toFixed(1)]]
+      );
+      /* An import recomputes from the stored TERM. An older line carries the gated ODI-3 only, so it
+         refuses; the gated rate never stands in for the term. */
+      var lapLine = function (research) {
+        return OB.parseJSONL(JSON.stringify({ date: '2026-01-01', stats: { durationMin: 60 }, odi3: { rate: 9 }, odi4: { rate: 5 }, research: research }))[0].ahiEst;
+      };
+      var lapIn = lapLine({ ahiEst: { odi3uRate: 7, ahiLapatMeasuredHr: 1 } });
+      T.eq('an import gives the estimate of its stored term', [lapIn.odi3uRate, lapIn.ahiLapatA2a, lapIn.ahiLapatMeasuredHr], [7, lapatFn(7).ahi, 1]);
+      var lapOld = lapLine(undefined);
+      T.eq('an older line without the term refuses with the named reason', [lapOld.ahiLapatA2a, lapOld.ahiLapatA2aReason], [null, 'odi3-absent']);
+      T.ok('the all-fields table leaves the superseded estimate out', /key === 'ahiEst' && f === 'ahiODI4'\) return;/.test((env.sources || {})['oxydex-fusion.js'] || ''));
       var lapBlank = OB.processNight(
         lapRows().map(function (r) {
           r.spo2 = null;
@@ -92759,7 +92788,7 @@
         );
         T.eq(c.name + ' · the term equals est.py', night.ahiEst.odi3uRate, c.expected.odi3u_rate);
         T.eq(c.name + ' · CONTROL · the gated rate equals est.py', night.odi3.rate, c.expected.odi3_rate_gated);
-        T.eq(c.name + ' · the estimate equals fit.py, bit for bit', lapatFn(night.ahiEst.odi3uRate, par.object.coef).ahi, c.expected.ahiLapatA2a);
+        T.eq(c.name + ' · the estimate equals fit.py, bit for bit', night.ahiEst.ahiLapatA2a, c.expected.ahiLapatA2a);
       });
     });
 

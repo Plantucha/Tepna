@@ -249,10 +249,10 @@
           "cat": "spo2"
         },
         {
-          "key": "ahiEst",
+          "key": "ahiLapatA2a",
           "label": "AHI Estimate",
-          "value": 2.2,
-          "displayVal": 2.2,
+          "value": 4,
+          "displayVal": 4,
           "score": 0,
           "sev": "g",
           "cat": null
@@ -407,8 +407,8 @@
         },
         "sourceChannel": "O2Ring:spo2",
         "code": {
-          "manifestHash": "21e06c4ddba0",
-          "computeHash": "989704902dd4"
+          "manifestHash": "0b75ad3acf08",
+          "computeHash": "dcca90484447"
         },
         "evidence": {
           "envelopeRef": null,
@@ -436,8 +436,8 @@
         },
         "sourceChannel": "O2Ring:spo2",
         "code": {
-          "manifestHash": "21e06c4ddba0",
-          "computeHash": "989704902dd4"
+          "manifestHash": "0b75ad3acf08",
+          "computeHash": "dcca90484447"
         },
         "evidence": {
           "envelopeRef": null,
@@ -465,8 +465,8 @@
         },
         "sourceChannel": "O2Ring:spo2",
         "code": {
-          "manifestHash": "21e06c4ddba0",
-          "computeHash": "989704902dd4"
+          "manifestHash": "0b75ad3acf08",
+          "computeHash": "dcca90484447"
         },
         "evidence": {
           "envelopeRef": null,
@@ -494,8 +494,8 @@
         },
         "sourceChannel": "O2Ring:spo2",
         "code": {
-          "manifestHash": "21e06c4ddba0",
-          "computeHash": "989704902dd4"
+          "manifestHash": "0b75ad3acf08",
+          "computeHash": "dcca90484447"
         },
         "evidence": {
           "envelopeRef": null,
@@ -1298,8 +1298,8 @@
         "ahiODI4": 2.2,
         "ahiKulkas": 5.4,
         "odi3uRate": 2,
-        "ahiLapatA2a": null,
-        "ahiLapatA2aReason": "coefficients-absent"
+        "ahiLapatA2a": 3.9819486341368906,
+        "ahiLapatMeasuredHr": 1.97
       },
       "extras": {
         "spo2Range": 9,

@@ -367,7 +367,7 @@ files then, and it answers for the net now.
 
 | artefact | source | identifier and version | licence | what this project did |
 |---|---|---|---|---|
-| `tests/vectors/lapat-a2a-parity.json` | Lapat, formula file `apnoea/objects/A2a.json`, and the values of `est.py` and `fit.py` | release `v0.2.1`; doi:10.5281/zenodo.25362340 | CC BY 4.0 in the release, © 2026 Michal Planicka; Apache-2.0 in this repository, from the same author | It holds the two coefficients without a change, as test input. The five series are made up, and no recording is in the file |
+| `tests/vectors/lapat-a2a-parity.json` | Lapat, formula file `apnoea/objects/A2a.json`, and the values of `est.py` and `fit.py` | Planicka 2026, release `v0.2.1`; doi:10.5281/zenodo.25362340 | CC BY 4.0 in the release, © 2026 Michal Planicka; Apache-2.0 in this repository, from the same author | It holds the two coefficients without a change, as test input. The five series are made up, and no recording is in the file |
 
 **The release.** Planicka M. (2026). *Lapat: apnoea severity from one-hertz oximetry. Open-data fit, blind
 test*, version 0.2.1. Zenodo, software. doi:10.5281/zenodo.25362340.

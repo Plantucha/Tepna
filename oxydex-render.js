@@ -2905,22 +2905,26 @@ function nightRowInner(n) {
     );
   if (n.recIdx) chipsArr.push(nrChip('RecIdx', n.recIdx.recoveryIndex, n.recIdx.recoveryIndex > 1.5 ? 'g' : n.recIdx.recoveryIndex > 0.8 ? 'w' : 'r'));
   if (n.oxyCrash) chipsArr.push(nrChip('OxyCrash', n.oxyCrash.oxyCrashRate + '/h', n.oxyCrash.oxyCrashRate < 2 ? 'g' : n.oxyCrash.oxyCrashRate < 5 ? 'w' : 'r'));
-  /* §∅: `null < 5` is TRUE, so a REFUSED AHI estimate painted the reassuring GREEN band and
-     printed the literal text `null` — the same chip a MEASURED 0 renders. `computeAHIestimates`
-     sets `ahiODI4` to null when ODI-4 stays absent, which is its one null path, and it always
-     returns the object, so `if (n.ahiEst)` cannot stand in for the guard. The em-dash carries
-     the absent input by name. The sibling consumers are already safe: `computeSmartSummary`'s
-     own `push` drops a null value, so neither the severity driver nor the lead text can grade
-     this absence — the night row was the one consumer that did. */
-  if (n.ahiEst)
+  /* The chip prints the Lapat estimate (oxydex-dsp.js, `computeLapatA2a`), and never `ahiODI4`.
+     §∅: `null < 5` is TRUE, so a REFUSED estimate would paint the reassuring GREEN band and print the
+     literal text `null`. The container exists on every night, so `if (n.ahiEst)` cannot stand in for the
+     guard. The em-dash carries the reason that the estimator gives. The title names the two limits of
+     the formula, and it names the span of a night that has less measured signal than the formula assumes. */
+  if (n.ahiEst) {
+    var lapatAhi = n.ahiEst.ahiLapatA2a != null ? +n.ahiEst.ahiLapatA2a.toFixed(1) : null;
+    var lapatHr = n.ahiEst.ahiLapatMeasuredHr;
     chipsArr.push(
       nrChip(
         'AHI',
-        n.ahiEst.ahiODI4 != null ? n.ahiEst.ahiODI4 : '—',
-        n.ahiEst.ahiODI4 == null ? '' : n.ahiEst.ahiODI4 < 5 ? 'g' : n.ahiEst.ahiODI4 < 15 ? 'w' : 'r',
-        n.ahiEst.ahiODI4 == null ? 'refused · odi4-absent' : ''
+        lapatAhi != null ? lapatAhi : '—',
+        lapatAhi == null ? '' : lapatAhi < 5 ? 'g' : lapatAhi < 15 ? 'w' : 'r',
+        lapatAhi == null
+          ? 'refused · ' + (n.ahiEst.ahiLapatA2aReason || 'no reason given')
+          : 'Estimate from the 3 % dip rate (Lapat). It reads high in the mild bands, and low at 30 per hour or more.' +
+              (lapatHr != null && lapatHr < 2 ? ' This night has ' + lapatHr + ' h of measured signal. The formula assumes at least 2 h.' : '')
       )
     );
+  }
   // flags (always show — status-coded, short)
   var flagChips = (n.flags || [])
     .map(function (f) {

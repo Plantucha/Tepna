@@ -878,7 +878,7 @@ body.light .ev-measured { border-color:var(--surface); }
   <p class="md">Events per hour where SpO&#x2082; drops &#x2265;&#x202F;N% from a 5-minute rolling baseline and recovers. A rolling baseline (rather than a fixed threshold) compensates for individual differences in baseline SpO&#x2082; and slow overnight drifts. The suffix (1, 2, 3, or 4) is the minimum drop depth in percentage points.</p>
   <div class="fb"><div class="fl">Formula</div><div class="ft">ODI-N = (events where SpO&#x2082; drops &#x2265;&#x202F;N% from rolling baseline) / recording_hours</div><div class="fn">Baseline = mean SpO&#x2082; over preceding 5 min (300-sample O(n) sliding window). Event ends when SpO&#x2082; returns to within 1% of baseline or 120&#x202F;s elapses. Min event: 10&#x202F;s. Refractory: 10&#x202F;s after recovery.</div></div>
   <div class="nt-wrap"><table class="nt"><tr><th>ODI-4 (events/hr)</th><th>Classification</th><th>AHI correlation</th></tr>
-  <tr class="ok"><td>&lt;&#x202F;5</td><td class="nr">Normal</td><td>AHI likely &lt;&#x202F;5 (ODI-4 &#xD7; 1.1 proxy)</td></tr>
+  <tr class="ok"><td>&lt;&#x202F;5</td><td class="nr">Normal</td><td>AHI likely &lt;&#x202F;5</td></tr>
   <tr class="wn"><td>5&#x202F;&#x2013;&#x202F;14.9</td><td class="nr">Mild</td><td>Corresponds to mild OSA range</td></tr>
   <tr class="bd"><td>&#x2265;&#x202F;15</td><td class="nr">Moderate&#x2013;Severe</td><td>Corresponds to moderate&#x2013;severe OSA range (app uses a single &#x2265;&#x202F;15 band; oxydex-render.js:2137)</td></tr></table></div>
   <div class="co co-w" style="margin-top:12px"><span class="co-ic">&#x26A0;&#xFE0F;</span><div><strong>Severe-night caveat.</strong> ODI-4 still modestly <strong>under-counts</strong> AHI on clinically severe nights &#x2014; dense back-to-back desaturations sag the 5-minute rolling baseline and hide later events. The v22.36 ceiling-baseline detector removed most of the bias (severe-night mean bias &#x2212;30.6&#x202F;&#x2192;&#x202F;&#x2212;15.7 ev/h), but a residual through-origin relation of <strong>truth-AHI &#x2248; 1.4&#xD7;&#x202F;ODI-4</strong> remains. Read a <em>low</em> ODI-4 on an otherwise clinically severe night with care.</div></div>
@@ -1202,14 +1202,15 @@ body.light .ev-measured { border-color:var(--surface); }
   </div>
   <div class="nt-wrap"><table class="nt"><tr><th>OxyCrash rate (/hr)</th><th>Grade</th></tr><tr class="ok"><td>< 2</td><td class="nr">Normal</td></tr><tr class="wn"><td>2 &#x2013; 8</td><td class="nr">Mildly elevated</td></tr><tr class="bd"><td>8 &#x2013; 20</td><td class="nr">Significant rapid desaturation</td></tr><tr class="cr"><td>> 20</td><td class="nr">Severe &#x2014; markedly elevated for this metric</td></tr></table><div class="no-norm-note">These cut-points are internal to OxyDex and have <strong>no published equivalent</strong> &#x2014; OxyCrash is a heuristic built on a 5&#x202F;pp/30&#x202F;s rule of our own choosing, not a scored clinical index. Read the bands <strong>relative to your own nights</strong>, not as diagnostic thresholds.</div></div>
 <span class="ev-corner ev-experimental" title="Experimental — derived from other metrics or uses approximation"></span></div>
-<div class="mc" data-tier="secondary" data-id="ahiEst">
+<div class="mc" data-tier="secondary" data-id="ahiLapatA2a">
   <div class="mh">
-    <div class="mi"><span class="ma">AHI Estimate</span><span class="mf">Proxy AHI from ODI-4</span></div>
+    <div class="mi"><span class="ma">AHI Estimate</span><span class="mf">Lapat A2a, from the 3&#x202F;% dip rate</span></div>
     <span class="mt ta">Advanced</span>
   </div>
-  <p class="md">Epidemiological AHI approximation derived from ODI-4 using the regression coefficient from Azarbarzin et al. 2021 (AHI &#x2248; ODI-4 &times; 1.1). This is a population-level proxy, not an individual measurement. A confirmed AHI requires attended or validated home polysomnography.</p>
-  <div class="fb"><div class="fl">Formula</div><div class="ft">ahiEst = ODI-4 rate &times; 1.1</div>
-  <div class="fn">Uncertainty &plusmn;5 events/hr at the individual level. Overestimates AHI in CS/central-dominant patterns (ODI events without arousal). Use as a screening flag only.</div>
+  <p class="md">An estimate of the apnoea-hypopnoea index from the count of all 3&#x202F;% desaturations per measured hour, with no artifact gate. The formula is the arm A2a of Lapat 0.2.1 (Planicka 2026, doi:10.5281/zenodo.25362340). It was fitted on 405 open sleep-laboratory recordings and read once on 14,388 restricted ones. A confirmed AHI requires attended or validated home polysomnography.</p>
+  <div class="fb"><div class="fl">Formula</div><div class="ft">ahiLapatA2a = max(0, exp(0.6433 + 0.8761 &times; ln(1 + d3)) &#x2212; 1)&#x000A;d3 = all 3&#x202F;% events per measured hour, ungated</div>
+  <div class="fn"><strong>Two limits.</strong> It reads <strong>high in the mild bands</strong>: the published bias is +4.83 per hour with a reference under 5, and +3.41 from 5 to under 15. It reads <strong>low at 30 per hour or more</strong>, with a bias of &#x2212;8.35. The fit and the test used clinic oximeters on adults, so no published figure covers a ring oximeter. The formula assumes at least 2&#x202F;h of measured oximetry. Use it as a screening flag only.</div>
+  <div class="fn">The older estimate, ODI-4 &times; 1.1, stays in the export for one release as <code>ahiODI4</code>. It reads low, and no page shows it.</div>
   </div>
   <div class="nt-wrap"><table class="nt"><tr><th>AHI Estimate</th><th>OSA Grade</th></tr><tr class="ok"><td>< 5</td><td class="nr">No OSA</td></tr><tr class="wn"><td>5 &#x2013; 15</td><td class="nr">Mild</td></tr><tr class="bd"><td>15 &#x2013; 30</td><td class="nr">Moderate</td></tr><tr class="cr"><td>> 30</td><td class="nr">Severe</td></tr></table></div>
 <span class="ev-corner ev-emerging" title="Emerging — derived from other metrics or uses approximation"></span></div>

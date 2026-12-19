@@ -1955,23 +1955,28 @@
      AHI = max(0, expm1(c0 + c1 · log1p(odi3uRate))). The term counts ALL 3 % events per measured hour,
      with no artifact gate. The exported `odi3` is the GATED count, so it is a different number, and the
      published coefficients do not apply to it.
-     THE COEFFICIENTS ARE NOT HERE YET. They wait for the comparison with the ODI-4 refit above and for
-     the known answers (briefs/LAPAT-OXYDEX-PORT-2026-12-18-BRIEF.md §3). Until then the estimate is null
-     with the reason `coefficients-absent`, and never a number from a stand-in pair (§∅).
-     `coef` is `[c0, c1]`. The value has no rounding, as in the published code. */
-  var LAPAT_A2A_COEF = /** @type {number[] | null} */ (null);
+     Formula object `apnoea/objects/A2a.json`, hash 66af900b1abc17cf…, `coef_hex` 0x1.495cc11383285p-1 and
+     0x1.c095151507081p-1. JavaScript has no hex float literal, so the decimal pair stands here, and a
+     test proves that the two pairs are the same doubles. `coef` is a parameter for that test.
+     The value has no rounding, as in the published code. A surface rounds it.
+     LIMITS (Lapat model card): it reads high in the mild bands, and low at 30 per hour or more. The fit
+     and the test used clinic oximeters on adults, so no published figure covers a ring. The formula
+     assumes at least 2 h of measured oximetry; a shorter night keeps its value and shows its span (§∅). */
+  var LAPAT_A2A_COEF = [0.6432857834166305, 0.8761374080818457];
 
   function computeLapatA2a(odi3uRate, coef) {
+    var c = coef === undefined ? LAPAT_A2A_COEF : coef;
     if (odi3uRate == null || !isFinite(odi3uRate)) return { ahi: null, reason: 'odi3-absent' };
-    if (!coef || coef.length !== 2 || !isFinite(coef[0]) || !isFinite(coef[1])) return { ahi: null, reason: 'coefficients-absent' };
-    return { ahi: Math.max(0, Math.expm1(coef[0] + coef[1] * Math.log1p(odi3uRate))), reason: null };
+    if (!c || c.length !== 2 || !isFinite(c[0]) || !isFinite(c[1])) return { ahi: null, reason: 'coefficients-absent' };
+    return { ahi: Math.max(0, Math.expm1(c[0] + c[1] * Math.log1p(odi3uRate))), reason: null };
   }
 
-  /* The three Lapat members of `ahiEst`, in one place for the night path and the summary import. */
-  function attachLapatA2a(ahiEst, odi3uRate) {
-    var lapat = computeLapatA2a(odi3uRate, LAPAT_A2A_COEF);
+  /* The Lapat members of `ahiEst`, in one place for the night path and the summary import. */
+  function attachLapatA2a(ahiEst, odi3uRate, measuredHr) {
+    var lapat = computeLapatA2a(odi3uRate);
     ahiEst.odi3uRate = odi3uRate == null ? null : odi3uRate;
     ahiEst.ahiLapatA2a = lapat.ahi;
+    ahiEst.ahiLapatMeasuredHr = measuredHr == null ? null : measuredHr;
     if (lapat.reason) ahiEst.ahiLapatA2aReason = lapat.reason;
     return ahiEst;
   }
@@ -3571,7 +3576,12 @@
       push('hypLoad', 'Hypoxic Load', n.hypLoad.hypoxicLoad, n.hypLoad.hypoxicLoad < 0.5 ? 0 : n.hypLoad.hypoxicLoad < 2 ? 2 : n.hypLoad.hypoxicLoad < 5 ? 5 : 9, n.hypLoad.hypoxicLoad);
 
     // ── AHI estimate ──
-    if (n.ahiEst) push('ahiEst', 'AHI Estimate', n.ahiEst.ahiODI4, n.ahiEst.ahiODI4 < 5 ? 0 : n.ahiEst.ahiODI4 < 15 ? 3 : n.ahiEst.ahiODI4 < 30 ? 6 : 9, n.ahiEst.ahiODI4);
+    /* The Lapat estimate, not `ahiODI4`: the two must not read as two answers to one question. The grade
+       reads the rounded value, so the band and the printed number cannot disagree at an edge. */
+    if (n.ahiEst && n.ahiEst.ahiLapatA2a != null) {
+      var lapatAhi = +n.ahiEst.ahiLapatA2a.toFixed(1);
+      push('ahiLapatA2a', 'AHI Estimate', lapatAhi, lapatAhi < 5 ? 0 : lapatAhi < 15 ? 3 : lapatAhi < 30 ? 6 : 9, lapatAhi);
+    }
 
     // ── Sleep quality ──
     if (n.sleepArch) {
@@ -3769,8 +3779,8 @@
       oxyCrash: function () {
         return n.oxyCrash ? 'OxyCrash ' + n.oxyCrash.oxyCrashRate + '/hr' : 'OxyCrash unavailable';
       },
-      ahiEst: function () {
-        return n.ahiEst ? 'AHI est. ' + n.ahiEst.ahiODI4 : 'AHI unavailable';
+      ahiLapatA2a: function () {
+        return n.ahiEst && n.ahiEst.ahiLapatA2a != null ? 'AHI est. ' + n.ahiEst.ahiLapatA2a.toFixed(1) : 'AHI unavailable';
       },
       cs: function () {
         /* Read "CS pattern probable (Likely)" before the fix — a likelihood asserted twice, from a
@@ -4231,7 +4241,7 @@
     var t95Pct = stats && stats.t95pct != null ? stats.t95pct : null;
     var ct90Sec = ctPrec && ctPrec.ct90s != null ? ctPrec.ct90s : null;
     var mos = computeMOS(odi4Rate, ct90Sec);
-    var ahiEst = attachLapatA2a(computeAHIestimates(odi4Rate, odi3Rate, desSevRate, t95Pct), odi3u.rate);
+    var ahiEst = attachLapatA2a(computeAHIestimates(odi4Rate, odi3Rate, desSevRate, t95Pct), odi3u.rate, +(_measuredN / 3600).toFixed(2));
     var flags = buildFlags(stats, spikes, period, osc, odi4, odi3, hrv, motion, stab, hrProf, cross, spo2Adv, comp, sbii, pred3p);
     // v20.3: 20 new metrics
     var extras = computeNightExtras(rows, stats, desat, odi1, odi4, hb);
@@ -10282,8 +10292,10 @@
               var dsev = obj.desSev && obj.desSev.desSev != null ? obj.desSev.desSev : null;
               var t95 = obj.stats && obj.stats.t95pct != null ? obj.stats.t95pct : null;
               /* A summary line carries the gated ODI-3 only. The ungated term cannot come from it. */
-              var o3u = obj.ahiEst && typeof obj.ahiEst.odi3uRate === 'number' ? obj.ahiEst.odi3uRate : null;
-              return attachLapatA2a(computeAHIestimates(o4r, o3r, dsev, t95), o3u);
+              var est = obj.ahiEst || (obj.research && obj.research.ahiEst) || {};
+              var o3u = typeof est.odi3uRate === 'number' ? est.odi3uRate : null;
+              var hrs = typeof est.ahiLapatMeasuredHr === 'number' ? est.ahiLapatMeasuredHr : null;
+              return attachLapatA2a(computeAHIestimates(o4r, o3r, dsev, t95), o3u, hrs);
             } catch (_e) {
               return null;
             }

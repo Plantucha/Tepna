@@ -161,6 +161,15 @@
         "cat": null
       },
       {
+        "key": "ahiLapatA2a",
+        "label": "AHI Estimate",
+        "value": 5,
+        "displayVal": 5,
+        "score": 3,
+        "sev": "w",
+        "cat": null
+      },
+      {
         "key": "desSev",
         "label": "DesSev",
         "value": 7.96,
@@ -258,15 +267,6 @@
         "score": 0,
         "sev": "g",
         "cat": "spo2"
-      },
-      {
-        "key": "ahiEst",
-        "label": "AHI Estimate",
-        "value": 2.2,
-        "displayVal": 2.2,
-        "score": 0,
-        "sev": "g",
-        "cat": null
       },
       {
         "key": "waso",
@@ -419,8 +419,8 @@
       },
       "sourceChannel": "O2Ring:spo2",
       "code": {
-        "manifestHash": "21e06c4ddba0",
-        "computeHash": "989704902dd4"
+        "manifestHash": "0b75ad3acf08",
+        "computeHash": "dcca90484447"
       },
       "evidence": {
         "envelopeRef": null,
@@ -448,8 +448,8 @@
       },
       "sourceChannel": "O2Ring:spo2",
       "code": {
-        "manifestHash": "21e06c4ddba0",
-        "computeHash": "989704902dd4"
+        "manifestHash": "0b75ad3acf08",
+        "computeHash": "dcca90484447"
       },
       "evidence": {
         "envelopeRef": null,
@@ -477,8 +477,8 @@
       },
       "sourceChannel": "O2Ring:spo2",
       "code": {
-        "manifestHash": "21e06c4ddba0",
-        "computeHash": "989704902dd4"
+        "manifestHash": "0b75ad3acf08",
+        "computeHash": "dcca90484447"
       },
       "evidence": {
         "envelopeRef": null,
@@ -506,8 +506,8 @@
       },
       "sourceChannel": "O2Ring:spo2",
       "code": {
-        "manifestHash": "21e06c4ddba0",
-        "computeHash": "989704902dd4"
+        "manifestHash": "0b75ad3acf08",
+        "computeHash": "dcca90484447"
       },
       "evidence": {
         "envelopeRef": null,
@@ -1283,8 +1283,8 @@
       "ahiODI4": 2.2,
       "ahiKulkas": 5.6,
       "odi3uRate": 2.7,
-      "ahiLapatA2a": null,
-      "ahiLapatA2aReason": "coefficients-absent"
+      "ahiLapatA2a": 4.986848273322557,
+      "ahiLapatMeasuredHr": 1.47
     },
     "extras": {
       "spo2Range": 9,
