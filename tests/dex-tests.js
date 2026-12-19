@@ -49508,7 +49508,10 @@
       var reHdr = /^\s*"([a-z0-9]+)":/gm;
       if (headers) for (const m of headers[1].matchAll(reHdr)) emitted[m[1].toUpperCase() + '.txt'] = 'StreamWriter.HEADERS';
       var reF = /_([A-Z0-9]+)\.(csv|txt|dat)"/g;
-      [cap, pull].forEach(function (t) {
+      /* The CPAP EDF sink names its clamp sidecar itself, beside the `.edf` it ends. */
+      var edf = code('capture-host/cpap_edf_writer.py');
+      T.ok('the CPAP EDF sink is in scope as a writer', edf.length > 0, 'its sidecar tags are lost from the emitted set without it');
+      [cap, pull, edf].forEach(function (t) {
         for (const m of t.matchAll(reF)) emitted[m[1] + '.' + m[2]] = 'f-string sidecar';
       });
       /* ── THE SIDECAR FAMILY IS DERIVED BY RULE, SO THE EMITTED SET MUST BE TOO ─────────────────
