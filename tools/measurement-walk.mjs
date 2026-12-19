@@ -225,9 +225,10 @@ export function walk(art) {
   }
   const b = m.odi4 || m[Object.keys(m)[0]];
   // window — re-read from the input, not from the fixture's own t0Ms. The window names what the metric
-  // READ, so it opens after the settle floor where the engine applied one.
+  // READ, so it opens after the settle floor where the engine applied one. Each producer of `recomputed`
+  // states its floor, and 0 says that the engine applied none. An unstated floor fails the hop.
   if (art.recomputed) {
-    const opensAt = art.recomputed.t0Ms + (art.recomputed.startFloorMs || 0);
+    const opensAt = art.recomputed.t0Ms + art.recomputed.startFloorMs;
     push(
       'window',
       b.window && b.window.startTMs === opensAt && b.window.endTMs === art.recomputed.tEndMs,
@@ -377,6 +378,7 @@ async function gather(fx, ctx) {
           contentId: rb.evidence && rb.evidence.inputHash,
           t0Ms: rb.window && rb.window.startTMs,
           tEndMs: rb.window && rb.window.endTMs,
+          startFloorMs: 0, // the block's own window start is `t0Ms` here, so no floor is added to it
           values: { hr: t.wholeRecordHR, rmssd: t.wholeRecordRMSSD, sdnn: t.wholeRecordSDNN }
         };
     } else {
@@ -474,7 +476,7 @@ async function selftest() {
       ledgerRec: { inputHashes: { 'in.csv': '0123456789abcdef' }, outputHash: 'fedcba9876543210' },
       inputSha16: '0123456789abcdef',
       outputSha16: 'fedcba9876543210',
-      recomputed: { contentId: 'c0ffee000000', t0Ms: 1000, tEndMs: 5000 }
+      recomputed: { contentId: 'c0ffee000000', t0Ms: 1000, tEndMs: 5000, startFloorMs: 0 }
     };
   };
   const fails = [];
@@ -518,6 +520,9 @@ async function selftest() {
   check('a window that opens after the settle floor walks back', !failsOn(walk(a), 'window'));
   a.recomputed.startFloorMs = 0;
   check('PLANT a window cut at its start with no floor → window ✗', failsOn(walk(a), 'window'));
+  a = mk();
+  delete a.recomputed.startFloorMs;
+  check('PLANT a producer that states no floor → window ✗', failsOn(walk(a), 'window'));
   a = mk();
   a.inputSha16 = '0000000000000000';
   check('PLANT raw bytes changed under the ledger → raw.inputHash ✗', failsOn(walk(a), 'raw.inputHash'));
@@ -667,7 +672,7 @@ async function selftest() {
       inputSha16: '0123456789abcdef',
       inputSha16ByFile: { 'in.txt': '0123456789abcdef' },
       outputSha16: 'fedcba9876543210',
-      recomputed: { contentId: 'c0ffee000000', t0Ms: 1000, tEndMs: 5000, values: { hr: 59.6, rmssd: 35.9, sdnn: 28.2 } }
+      recomputed: { contentId: 'c0ffee000000', t0Ms: 1000, tEndMs: 5000, startFloorMs: 0, values: { hr: 59.6, rmssd: 35.9, sdnn: 28.2 } }
     };
   };
   const ecgLight = walk(mkEcg(false)),
