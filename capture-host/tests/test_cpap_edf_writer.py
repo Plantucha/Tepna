@@ -768,3 +768,68 @@ def test_the_temporary_file_sits_beside_its_target(tmp_path, monkeypatch):
     sink = W.EdfSink(str(tmp_path / "x"), SERIAL, flow_scale_verified=True)
     _feed(sink, _at(40, 1500))
     assert moved[0] == (sink._part + ".tmp", sink._part)
+
+
+# ── SAMPLES THE EDF RANGE HOLDS BACK ──────────────────────────────────────────────────────────────────
+# Flow is declared -2.00..3.00 L/s in steps of 0.002, pressure 0..40 cmH2O in steps of 0.02.
+def _sidecar(sink):
+    return sink.path.removesuffix(".edf") + "_CLAMP.txt"
+
+
+@pytest.mark.parametrize(
+    ("flow", "press", "want"),
+    [
+        ([-2.0, 3.0], [0.0, 40.0], (0, 0)),  # a true value at the rail
+        ([-2.0009, 3.0009], [-0.009, 40.009], (0, 0)),  # rounds onto the rail
+        ([-2.0011, 0.0], [0.0, 0.0], (1, 0)),
+        ([0.0, 3.0011], [0.0, 0.0], (1, 0)),
+        ([0.0, 0.0], [-0.011, 1.0], (0, 1)),
+        ([0.0, 0.0], [1.0, 40.011], (0, 1)),
+        ([9.0, -9.0, 9.0], [-5.0, 99.0], (3, 2)),
+    ],
+)
+def test_a_clamped_sample_is_one_that_the_range_holds_back(flow, press, want):
+    assert W.cpap_edf.brp_clamped(flow, press) == want
+
+
+def test_a_session_states_its_clamped_samples_in_the_log_and_beside_the_file(tmp_path, caplog):
+    sink = W.EdfSink(str(tmp_path), SERIAL, flow_scale_verified=True)
+    with caplog.at_level(logging.WARNING, logger="tepna.cpap"):
+        _feed(sink, _batch("2026-08-23T22:15:03", [0.1] * 25, [5.0] * 25))
+        assert (sink.clamped_flow, sink.clamped_press) == (0, 0)
+        _feed(sink, _batch("2026-08-23T22:15:03", [0.1] * 23 + [3.5, 4.0], [5.0] * 24 + [-0.5]))
+        _feed(sink, _batch("2026-08-23T22:15:03", [0.1] * 24 + [3.5], [-0.5] * 3 + [5.0] * 22))
+        sink.close()
+    assert (sink.clamped_flow, sink.clamped_press) == (3, 4)
+    with open(_sidecar(sink)) as fh:
+        assert fh.read() == "channel;clamped samples;samples\nflow;3;75\npressure;4;75\n"
+    said = [r.getMessage() for r in caplog.records if "EDF ra" in r.getMessage()]
+    assert said == [
+        "CPAP EDF sink: a batch holds 2 flow and 1 pressure sample(s) outside the EDF range — the file carries "
+        "the rail value for each; the raw record keeps the true one",
+        "CPAP EDF sink: 3 flow and 4 pressure of 75 sample(s) sit at the EDF rail, not at their true value",
+    ]
+
+
+@pytest.mark.parametrize(("flow", "press"), [(3.5, 5.0), (0.1, -0.5)])
+def test_one_clamped_channel_is_enough_for_the_sidecar_and_one_warning(tmp_path, caplog, flow, press):
+    sink = W.EdfSink(str(tmp_path), SERIAL, flow_scale_verified=True)
+    with caplog.at_level(logging.WARNING, logger="tepna.cpap"):
+        _run(sink, 3, flow=flow, press=press)
+    assert os.path.exists(_sidecar(sink))
+    assert sum("a batch holds" in r.getMessage() for r in caplog.records) == 1
+
+
+def test_a_session_that_clamps_nothing_writes_no_sidecar_and_logs_nothing(tmp_path, caplog):
+    sink = W.EdfSink(str(tmp_path), SERIAL, flow_scale_verified=True)
+    with caplog.at_level(logging.WARNING, logger="tepna.cpap"):
+        _run(sink, 3)
+    assert os.path.exists(sink.path) and not os.path.exists(_sidecar(sink))
+    assert not [r for r in caplog.records if "EDF ra" in r.getMessage()]
+
+
+def test_the_count_reads_the_SCALED_flow_not_the_raw_unit(tmp_path):
+    """60 L/min is 1 L/s, which the range holds. A count over the raw unit would call it clamped."""
+    sink = W.EdfSink(str(tmp_path), SERIAL, flow_scale_verified=True, flow_to_lps=lambda v: v / 60.0)
+    _run(sink, 2, flow=60.0)
+    assert (sink.clamped_flow, sink.clamped_press) == (0, 0)

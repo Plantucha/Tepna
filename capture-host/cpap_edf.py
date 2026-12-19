@@ -368,10 +368,14 @@ _EMPTY80 = " " * 80
 _RES32 = " " * 32
 
 
+def _unclamped(value: float, pmin: float, pmax: float, dmin: int, dmax: int) -> int:
+    """Physical → digital, before the range of the channel holds it."""
+    return round((value - pmin) * (dmax - dmin) / (pmax - pmin) + dmin)
+
+
 def _digital(value: float, pmin: float, pmax: float, dmin: int, dmax: int) -> int:
     """Physical → digital int16, clamped to [dmin, dmax]. Inverse of the EDF read scaling."""
-    d = round((value - pmin) * (dmax - dmin) / (pmax - pmin) + dmin)
-    return max(dmin, min(dmax, d))
+    return max(dmin, min(dmax, _unclamped(value, pmin, pmax, dmin, dmax)))
 
 
 def _spec_scale(spec):
@@ -450,6 +454,20 @@ def brp_to_digital(flow_lps, press_cmh2o):
     flow_scale = _spec_scale(_BRP_SPECS[0])
     press_scale = _spec_scale(_BRP_SPECS[1])
     return [_digital(v, *flow_scale) for v in flow_lps], [_digital(v, *press_scale) for v in press_cmh2o]
+
+
+def brp_clamped(flow_lps, press_cmh2o):
+    """How many samples of each channel the EDF range holds back, as (flow, pressure).
+
+    EDF requires each digital value inside the declared range, so `_digital` clamps. The byte it writes is
+    then the same byte a true value AT the rail gives, and no reader of the file can separate the two. The
+    count is the only trace of the difference. A value that ROUNDS onto the rail is not clamped."""
+
+    def count(values, spec):
+        scale = _spec_scale(spec)
+        return sum(not scale[2] <= _unclamped(v, *scale) <= scale[3] for v in values)
+
+    return count(flow_lps, _BRP_SPECS[0]), count(press_cmh2o, _BRP_SPECS[1])
 
 
 def rate_label(label, interval_ms):
