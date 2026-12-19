@@ -707,7 +707,7 @@ The derivation holds to floating point. **The prediction it makes, however, is f
 > | h10 | CLAIM tch5LhsH10 = 0.009877134 FROM analysis/published-numbers/tch-pooled-hat-2026-11-26.json#claims/lhsH10 | CLAIM tch5GapH10 = 0.009877134 FROM analysis/published-numbers/tch-pooled-hat-2026-11-26.json#claims/gapH10 | 8.0e-17 |
 > | verity | CLAIM tch5LhsVerity = 0.000042802 FROM analysis/published-numbers/tch-pooled-hat-2026-11-26.json#claims/lhsVerity | CLAIM tch5GapVerity = 0.000042802 FROM analysis/published-numbers/tch-pooled-hat-2026-11-26.json#claims/gapVerity | 6.8e-16 |
 > | o2 | CLAIM tch5LhsO2 = 0.02112691 FROM analysis/published-numbers/tch-pooled-hat-2026-11-26.json#claims/lhsO2 | CLAIM tch5GapO2 = 0.02112691 FROM analysis/published-numbers/tch-pooled-hat-2026-11-26.json#claims/gapO2 | 2.0e-15 |
-> <!-- TABLE-PROVENANCE producer=tools/tch-pooled-hat.mjs invocation="--dir uploads/trio --json" inputs=uploads/trio inputsDigest=5e41f0632a36 foldGeneration=f5fe08e31ab2 generated=2026-11-26 output=c10c55504fae -->
+> <!-- TABLE-PROVENANCE producer=tools/tch-pooled-hat.mjs invocation="--dir uploads/trio --json" inputs=5e41f0632a36 foldGeneration=f5fe08e31ab2 generated=2026-11-26 output=c10c55504fae -->
 >
 > **2026-11-26, second re-fold.** The OxyDex IEI fix (#5962) moved the fold closure to `252c85071f0cd2d7`, and a re-fold rewrote every export. The tool re-cut this table over the same 127 nights. Every number above is bit-identical. Only the tracked-input digest moved, from `e7d2f87042dc` to `5e41f0632a36`, so the stamp carries the new digest.
 >
@@ -721,6 +721,41 @@ The derivation holds to floating point. **The prediction it makes, however, is f
 >
 > The producer was re-run and the record cut; no digest was hand-edited.
 > `tch-pooled-hat-2026-11-26.json` supersedes the 10-12 record as that one superseded 10-03.
+>
+> ⚠️ **2026-12-19: this stamp was DEMOTED from clearable to recorded-only** — `inputs=uploads/trio
+> inputsDigest=5e41f0632a36` became `inputs=5e41f0632a36`. The
+> 2026-12-19 re-fold rewrote the 127 stamped nights under `uploads/trio`, so the corpus of this table is no longer
+> in the tree. The table text is untouched; `output` did not move. The clearable stamp moves to the block below.
+>
+> ### ⚠️ RE-DERIVED 2026-12-19 — the same 127 nights, re-folded under closure `ef892d8fc912aacf`
+> The night set did not change, so this block compares one-to-one with the 2026-11-26 block. The re-fold carries
+> the node changes merged since #5962, the last of them #8236 (OxyDex nulls a pulse rate that the ring doubled).
+> Nights: CLAIM tch6NightsUsed = 127 FROM analysis/published-numbers/tch-pooled-hat-2026-12-19.json#claims/nightsUsed.
+> Pooled seconds: CLAIM tch6PooledSeconds = 2218216 FROM analysis/published-numbers/tch-pooled-hat-2026-12-19.json#claims/pooledSeconds (was 2,268,258).
+>
+> | corner | σ²_pooled − σ²_weighted | ½(B_AB + B_AC − B_BC) | \|Δ\| |
+> |---|---|---|---|
+> | h10 | CLAIM tch6LhsH10 = 0.011023956 FROM analysis/published-numbers/tch-pooled-hat-2026-12-19.json#claims/lhsH10 | CLAIM tch6GapH10 = 0.011023956 FROM analysis/published-numbers/tch-pooled-hat-2026-12-19.json#claims/gapH10 | 4.5e-16 |
+> | verity | CLAIM tch6LhsVerity = -0.000924123 FROM analysis/published-numbers/tch-pooled-hat-2026-12-19.json#claims/lhsVerity | CLAIM tch6GapVerity = -0.000924123 FROM analysis/published-numbers/tch-pooled-hat-2026-12-19.json#claims/gapVerity | 4.4e-16 |
+> | o2 | CLAIM tch6LhsO2 = 0.022461114 FROM analysis/published-numbers/tch-pooled-hat-2026-12-19.json#claims/lhsO2 | CLAIM tch6GapO2 = 0.022461114 FROM analysis/published-numbers/tch-pooled-hat-2026-12-19.json#claims/gapO2 | 1.6e-15 |
+> <!-- TABLE-PROVENANCE producer=tools/tch-pooled-hat.mjs invocation="--dir uploads/trio --json" inputs=uploads/trio inputsDigest=48849e6364ab foldGeneration=44c1e027687a generated=2026-12-19 output=566a97651478 -->
+>
+> **What moved.** The table gives σ in bpm.
+>
+> | corner | median over nights, before → after | pooled seconds, before → after |
+> |---|---|---|
+> | h10 | 0.722 → 0.769 | 1.288 → 1.284 |
+> | verity | 0.839 → 0.835 | 1.154 → 1.120 |
+> | o2 | 3.280 → 3.219 | 3.347 → 3.215 |
+>
+> The between-night shares (B/within) are **0.349 / 0.280 / 0.186 %**, against 0.333 / 0.242 / 0.169 %. They stay far
+> below the 525 % that §10 needs, so the refutation in §11 holds.
+>
+> **What this block does NOT claim.** Many node changes stand between the two folds. This block does not split the
+> movement between them, and it does not credit #8236 with it. The median of the H10 rises while its pooled value
+> falls. The cause is not established here.
+>
+> `tch-pooled-hat-2026-12-19.json` supersedes the 11-26 record.
 >
 ### ❌ B is 0.1 % — the mechanism I pre-registered does NOT explain the spread
 

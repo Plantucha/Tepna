@@ -4,8 +4,8 @@
   "status": "PASS",
   "scope": "internal",
   "population": {
-    "checked": 566,
-    "eligible": 566,
+    "checked": 185,
+    "eligible": 185,
     "excluded": 0
   },
   "criterion": {
@@ -470,7 +470,7 @@
       "path": "provenance/trio-fold.json",
       "ok": true,
       "reason": null,
-      "folds": 3,
+      "folds": 5,
       "nights": 132
     },
     "proxy": {
@@ -543,7 +543,7 @@
   "reason": null,
   "producedBy": {
     "tool": "tools/fold-generation.mjs",
-    "commit": "af66d481"
+    "commit": "1cbdc190"
   },
-  "at": "2026-11-26T18:19:55Z"
+  "at": "2026-12-19T20:22:39Z"
 }
