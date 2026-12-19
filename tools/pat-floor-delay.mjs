@@ -50,7 +50,7 @@
  *
  * WHAT IT DOES NOT SAY. The floor holds the shortest delay of each device, which is not zero. The
  * difference of the two floors is a constant inside every delay here. So a CHANGE between nights is a
- * reading, and the absolute level carries an offset that nobody has measured.
+ * reading, and the absolute level is not. `tools/pat-movement-level.mjs` measures that constant.
  *
  * PRIVACY. The default print holds pooled figures only. `--json` adds one row per unit, and those rows
  * are per-night values that stay off the public repo. No device name and no file name is printed.

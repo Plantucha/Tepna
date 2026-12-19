@@ -5,7 +5,7 @@
   Licensed under the Apache License, Version 2.0. See LICENSE and NOTICE at the
   project root, or http://www.apache.org/licenses/LICENSE-2.0
 -->
-**Status:** IN-PROGRESS (the floor map is BUILT and it holds. §5d measures the delay from R peak to pulse foot over the archive, and it holds between nights. §5f adds the hour rule, which it meets, and §5g shows that the index axis of the ECG loses it. §5h puts the floor band of §5d into `radio-clock.js`. One item stays open: the first nights from 2026-12-20 on judge that band. §5a to §5c hold the earlier measurements.) · **Created:** 2026-11-03
+**Status:** IN-PROGRESS (the floor map is BUILT and it holds. §5d measures the delay from R peak to pulse foot over the archive, and it holds between nights. §5f adds the hour rule, which it meets, and §5g shows that the index axis of the ECG loses it. §5h puts the floor band into `radio-clock.js`, and §5i measures the absolute level from shared movement. One item stays open: the first nights from 2026-12-20 on judge that band. §5a to §5c hold the earlier measurements.) · **Created:** 2026-11-03
 
 # The radio delay has a floor, and the band reads its tail
 
@@ -433,8 +433,8 @@ no outlier beat. PASS needs a lower 95 % Wilson bound above 0.5 over 20 nights o
   steady hours prove a steady delay and not the beat number.
 - **The comparison with §10 is loose.** Its 38 nights are 25 phone nights and 13 box nights. These 46 are
   box nights with a radio sidecar. The phone tree holds no sidecar, so this rule cannot run there.
-- **The level stays open.** §10 also asks for a plausible level. The delay here holds the difference of
-  the two device floors, and nobody has measured that constant. This is no absolute PAT.
+- **The level needs §5i.** §10 also asks for a plausible level. The delay here holds the difference of
+  the two device floors, and §5i measures that constant.
 
 ### 5g · The index axis of the ECG loses the delay that the counter axis holds (2026-12-19, Heron)
 
@@ -485,6 +485,44 @@ what a line over 10 ms does to the delay.
 
 `tools/pat-floor-delay.mjs` carries the judge. The board held its criterion on 2026-12-19 (entry 17447),
 before the first of its nights. The judge prints the spread of the unfit units and does not judge it.
+
+### 5i · Movement that both devices record gives the absolute level (2026-12-19, Heron)
+
+The delay of §5d holds one unknown constant: the difference K of the two device floors. Each device stamps
+its accelerometer, its ECG and its PPG on one counter. So each floor line also carries the movement of
+its own device, and the lag between the chest movement and the arm movement is K. No beat enters K.
+
+`tools/pat-movement-level.mjs` measures it. Three nights tuned the method, and the judged run leaves them
+out. The board held five criteria before anyone read a result of the judged nights (entry 17451).
+
+| criterion | limit | measured |
+|---|---|---|
+| half width of the 95 % interval of K | 25 ms | 6.9 ms |
+| peak of the mean correlation, against an arm moved by 60 s | higher | 0.356 against 0.011 |
+| K when the arm leads, against K when the chest leads | 25 ms apart | −8.8 ms against −11.9 ms |
+| K in a wider and in a narrower band | 25 ms apart | −2.2 ms and −6.6 ms |
+| the pulse delay minus K | 100 to 400 ms, one beat shift | 322.7 ms |
+
+- **K is −11.9 ms**, with a 95 % interval from −19.1 to −5.4 ms, over 4547 movements of 43 nights.
+- **The level is 322.7 ms**, from 316.1 to 329.9 ms. It is 310.8 ms on the floor axis, minus K.
+- **The beat number is now settled.** §5f chose the beat by its spread. At the true level, the next foot
+  falls outside the possible range on either side.
+- **K shows no movement between nights that this method can see.** Single units scatter by 12.9 ms (MAD),
+  and two halves of one unit differ by 27.5 ms.
+
+**What the level contains.** It runs from the R peak that `ECGDSP` marks to the foot that `PPGDSP` marks.
+Three terms stay inside it, and this run cannot separate them:
+
+- the time from chest movement to arm movement, if one part of the body always moves first;
+- a filter delay that differs between two sensors of one device;
+- the marking delay of the two detectors.
+
+**Two builds of the method agree inside the interval.** The scout script that met the criteria first gave
+K = −14.8 ms. The tool starts its search for the next movement at another second, so it keeps other
+movements. It gives −11.9 ms, and this table holds the figures of the tool.
+
+⚠️ **One movement places nothing, and one night places K to about 20 ms.** The figure is a pooled one. A
+night keeps its steady floor delay, and the pooled K then gives its level.
 
 ### Acceptance
 
