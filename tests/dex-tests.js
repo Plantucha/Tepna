@@ -9841,6 +9841,121 @@
       );
     });
 
+    group('radio-clock floor band — a steady floor reads fit beside a tail band that refuses', 'clock · radio-clock · floor-band', function (T) {
+      var DR = env.DexRadio || (typeof DexRadio !== 'undefined' ? DexRadio : null);
+      if (!DR || typeof DR.floorBand !== 'function') {
+        T.ok('DexRadio.floorBand is reachable', false, 'radio-clock.js is not loaded — this group cannot run and must not read as a pass');
+        return;
+      }
+      /* One frame each second. The host stamp is the device stamp, plus a level, plus a rate, plus a
+         one-sided delay of 0 to 400 ms. `wobble(w)` moves the floor of window `w`. */
+      function plant(minutes, o) {
+        o = o || {};
+        var seed = 4099;
+        var out = [];
+        for (var i = 0; i < minutes * 60; i++) {
+          seed = (seed * 75 + 74) % 65537;
+          var rx = 1.8e12 + i * 1000;
+          var wait = i % 10 === 0 ? 0 : (seed / 65537) * 400;
+          var rate = ((o.rate == null ? 72 : o.rate) * i) / 3600;
+          var lift = o.wobble ? o.wobble(Math.floor(i / 300)) : 0;
+          out.push({ devMs: rx - (5000 + rate + wait + lift) + (seed % 5) / 64, hostMs: rx - 1.7e12 + (seed % 900), rxMs: rx, seg: o.seg ? o.seg(i) : null, conn: 1 });
+        }
+        return out;
+      }
+      var steady = plant(120);
+      var b = DR.floorBand(steady);
+      T.ok(
+        'a floor with a steady rate is fit, and its line returns the planted 72 ms/h',
+        b.fit === true && b.reason === null && b.lines.length === 1 && Math.abs(b.lines[0].rateMsPerH - 72) < 1 && b.lines[0].madMs < 1 && b.fitSpanMin === 115 && b.windows === 24,
+        JSON.stringify(b)
+      );
+      var ax = DR.radioAxis(steady);
+      T.ok(
+        '\uD83D\uDD34 the tail band REJECTS the same stream, and the floor band rides on that answer',
+        ax.band === 'rejected' && ax.floorBand.fit === true,
+        JSON.stringify({ band: ax.band, reason: ax.reason })
+      );
+      T.ok('the tail verdict mints nothing from a fit floor', ax.timingSource === null && ax.ok === false);
+
+      var rough = DR.floorBand(
+        plant(120, {
+          wobble: function (w) {
+            return (w * 37) % 80;
+          }
+        })
+      );
+      T.ok(
+        'a floor that wanders by tens of ms is not fit, and the reason names the scatter',
+        rough.fit === false && /scatters by/.test(rough.reason) && rough.lines[0].madMs > 10,
+        JSON.stringify(rough)
+      );
+      var brief = DR.floorBand(plant(30));
+      T.ok('a line of 25 min is not fit, and the reason names the span', brief.fit === false && brief.lines[0].spanMin === 25 && /spans 25 min/.test(brief.reason), JSON.stringify(brief));
+      T.ok('a line of 30 min is fit', DR.floorBand(plant(35)).fit === true);
+      T.ok(
+        'both limits belong to the fit side, and an absent figure is never fit',
+        DR.bandReason(30, 10) === null && DR.bandReason(29.9, 1) !== null && DR.bandReason(60, 10.01) !== null && DR.bandReason(null, 1) !== null && DR.bandReason(60, null) !== null
+      );
+
+      var holed = DR.floorBand(
+        steady.filter(function (a, i) {
+          return i < 3000 || i >= 4200;
+        })
+      );
+      T.ok('an empty window starts a new line, and the span of the hole is not counted', holed.lines.length === 2 && holed.fit === true && holed.fitSpanMin < 100, JSON.stringify(holed));
+      var resync = DR.floorBand(
+        plant(120, {
+          seg: function (i) {
+            return i < 3600 ? 1 : 2;
+          },
+          wobble: function (w) {
+            return w < 12 ? 0 : 90000;
+          }
+        })
+      );
+      T.ok(
+        'a counter that restarts at a link establishment leaves two fit lines, and neither one carries the step',
+        resync.fit === true &&
+          resync.lines.length === 2 &&
+          resync.lines[0].seg === 1 &&
+          resync.lines[1].seg === 2 &&
+          resync.lines.every(function (l) {
+            return l.fit && Math.abs(l.rateMsPerH - 72) < 2;
+          }),
+        JSON.stringify(resync)
+      );
+      var corrupt = DR.floorBand(plant(120, { rate: 90000 }));
+      T.ok(
+        'a rate that no crystal has refuses by name and publishes no scatter',
+        corrupt.fit === false && /implausible floor rate/.test(corrupt.reason) && corrupt.lines[0].madMs === null,
+        JSON.stringify(corrupt)
+      );
+
+      var blank = DR.floorBand(
+        steady.map(function (a) {
+          return { devMs: a.devMs, hostMs: a.hostMs, rxMs: null };
+        })
+      );
+      T.ok(
+        '∅ a stream with no host receive stamp is not judged: `fit` is null and each anchor is counted',
+        blank.fit === null && blank.n === 0 && blank.dropped === 7200 && blank.fitSpanMin === null && /no anchor carries/.test(blank.reason),
+        JSON.stringify(blank)
+      );
+      T.ok('∅ a stream with no anchor says so', DR.floorBand([]).fit === null && DR.floorBand(null).reason === 'the stream carries no anchor');
+      T.ok('∅ a drawn device column is not judged', DR.floorBand(steady, { deviceDrawn: true }).fit === null && /DRAWN/.test(DR.floorBand(steady, { deviceDrawn: true }).reason));
+      T.ok('the band rides on the answer with no spine', DR.radioAxis(steady, { hostAxis: null }).floorBand.fit === true);
+
+      var head = 'Phone timestamp;device;meas;last_sensor_ns;conn_handle;event_counter;anchor_us;vs_rx_ns;acl_rx_ns';
+      var parsed = DR.parseRadioClock(head + '\nx;D;0;1000000;7;1;5000;;9000000\nx;D;0;2000000;7;2;6000;;\n');
+      var an = parsed.ok ? parsed.streams['D|0'].anchors : [];
+      T.ok(
+        'the parser carries the host receive stamp and the connection, and a blank stamp stays null',
+        an.length === 2 && an[0].rxMs === 9 && an[0].conn === 7 && an[1].rxMs === null,
+        JSON.stringify(an)
+      );
+    });
+
     group('∅ radio-clock floor — the residual a curve could not read, and the window count it left', 'clock · radio-clock · floor-absence', function (T) {
       var DR = env.DexRadio || (typeof DexRadio !== 'undefined' ? DexRadio : null);
       if (!DR || typeof DR.anchorFloor !== 'function' || typeof DR.anchorStep !== 'function') {
@@ -141582,6 +141697,7 @@
         'o2ring-finger-roundtrip.mjs',
         'o2ring-finger-validate-batch.mjs',
         'pat-ecg-axis-residual.mjs',
+        'pat-host-offset.mjs',
         'pat-per-led.mjs',
         'ppg-bridge-hrv-validate.mjs',
         'ppg-foot-consensus-e1.mjs',

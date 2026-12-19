@@ -11,6 +11,8 @@
  * the device stamp of the frame that arrived in that event. This module reads
  * that file and answers ONE question: does the controller clock discipline the
  * device axis well enough to carry `timingSource:'radio'`?
+ * Beside it `floorBand` answers a second one and mints nothing: do the fastest
+ * frames of each window hold a line, so that beats compare between nights?
  *
  * THE BANDS ARE PRE-STATED, in that brief, before anyone measured them:
  * under 2 ms the anchors replace the host stamps and the node may publish
@@ -175,6 +177,25 @@
      comparable with the row's. */
   var CK_RADIO_FLOOR_WIN_MS = 300000;
 
+  /* THE FLOOR LINE AND ITS BAND. The line is a Theil-Sen fit through the window
+     minima of `host receive - device`, and `tools/pat-floor-offset.mjs` reads
+     these same constants, so the archive and this reader use one method.
+     - A pair of windows must stand 20 min apart, because a short baseline divides
+       floor noise by a small number and calls the result a rate.
+     - Three windows are the fewest that can disagree with a line.
+     - 2000 ms/h is 556 ppm. A crystal drifts tens of ppm, so the bound names a
+       corrupt counter (one archived device reads 1e11 ms/h). It refuses and
+       clamps nothing.
+     THE BAND RULE WAS PRE-STATED on 2026-12-19 for nights from 2026-12-20 on
+     (RADIO-DELAY-FLOOR-2026-11-03-BRIEF §5d): a stream is fit for a comparison of
+     beats between nights when a line spans 30 min or more and scatters by 10 ms
+     or less. */
+  var CK_RADIO_LINE_PAIR_GAP_S = 1200;
+  var CK_RADIO_LINE_MIN_WINDOWS = 3;
+  var CK_RADIO_LINE_RATE_BOUND_MS_PER_H = 2000;
+  var CK_RADIO_BAND_SPAN_MIN = 30;
+  var CK_RADIO_BAND_MAD_MS = 10;
+
   /* The sidecar's declared columns (§3 of the brief). Read BY NAME from the
      file's own header line — never by position. A sibling reader compared a
      literal against column 1 while the box wrote a different vocabulary there,
@@ -280,7 +301,10 @@
          both are `null`. NEVER 0: `anchor_epoch` counts this device's link establishments from 1,
          so a 0 here would claim a segment no link ever opened. */
       var seg = RC_SEAM_COLUMN in ix ? _num(f[ix[RC_SEAM_COLUMN]]) : null;
-      st.anchors.push({ devMs: devNs / 1e6, hostMs: anchorUs / 1e3, seg: seg });
+      /* `rxMs` is the HOST clock on the same row, and the floor line reads it. `hostMs` above is the
+         controller counter, whose own walk against the host reached 92 ms of scatter on one archived
+         night. A blank cell stays `null`. */
+      st.anchors.push({ devMs: devNs / 1e6, hostMs: anchorUs / 1e3, seg: seg, rxMs: acl == null ? null : acl / 1e6, conn: _num(f[ix.conn_handle]) });
       st.hostRx.push(vs != null ? vs : acl);
     }
 
@@ -751,13 +775,13 @@
     return 'rejected';
   }
 
-  /* radioAxis(anchors, opts) → the band verdict for ONE device stream.
+  /* tailVerdict(anchors, opts) → the band verdict for ONE device stream.
      Delegates the whole axis to `DexClock.hostAxis`: the width-21 running
      median, the three-anchor floor, the plausibility bound and the HALF-IQR
      jitter estimator all live there, and a second copy would drift from them.
      The estimator choice is load-bearing — MAD read 1.2 ms against a 5.5 ms
      plant, because delivery jitter is bimodal (clock.js, measured 2026-08-23). */
-  function radioAxis(anchors, opts) {
+  function tailVerdict(anchors, opts) {
     opts = opts || {};
     /* The holes are a property of the SEQUENCE, so they are read before any
        refusal and published on every answer this function gives. A caller that
@@ -950,6 +974,188 @@
     };
   }
 
+  /* The same mean-of-two median as `DexClock._ckMedian`, kept here because the
+     floor line must answer when `clock.js` is absent. */
+  function _median(xs) {
+    if (!xs.length) return null;
+    var v = xs.slice().sort(function (x, y) {
+      return x - y;
+    });
+    var m = v.length >> 1;
+    return v.length % 2 ? v[m] : (v[m - 1] + v[m]) / 2;
+  }
+
+  /* theilSen(pts, minGapS) → { slopeMsPerS, interceptMs, pairs, madMs } or null.
+     `pts` is [[seconds, ms], …] in time order. The slope is the median of the
+     pairwise slopes, so one stalled window does not pull it. */
+  function theilSen(pts, minGapS) {
+    var gap = minGapS == null ? CK_RADIO_LINE_PAIR_GAP_S : minGapS;
+    var sl = [];
+    for (var i = 0; i < pts.length; i++) {
+      for (var j = i + 1; j < pts.length; j++) {
+        var dx = pts[j][0] - pts[i][0];
+        if (dx >= gap) sl.push((pts[j][1] - pts[i][1]) / dx);
+      }
+    }
+    var m = _median(sl);
+    if (m == null) return null;
+    var b = _median(
+      pts.map(function (p) {
+        return p[1] - m * p[0];
+      })
+    );
+    var resid = pts.map(function (p) {
+      return p[1] - (m * p[0] + b);
+    });
+    var mid = _median(resid);
+    var mad = _median(
+      resid.map(function (r) {
+        return Math.abs(r - mid);
+      })
+    );
+    return { slopeMsPerS: m, interceptMs: b, pairs: sl.length, madMs: mad };
+  }
+
+  /* floorLine(pts) → one line over one unbroken run of windows, or a refusal by
+     name. Each figure of a refused line is `null`, because no line gave it. */
+  function floorLine(pts) {
+    function refuse(reason) {
+      return { ok: false, reason: reason, windows: pts.length, slopeMsPerS: null, interceptMs: null, rateMsPerH: null, madMs: null, pairs: null, t0S: null, t1S: null };
+    }
+    if (pts.length < CK_RADIO_LINE_MIN_WINDOWS) return refuse('only ' + pts.length + ' floor window(s), need ' + CK_RADIO_LINE_MIN_WINDOWS);
+    var fit = theilSen(pts);
+    if (!fit) return refuse('no window pair straddles ' + CK_RADIO_LINE_PAIR_GAP_S + ' s');
+    var rate = fit.slopeMsPerS * 3600;
+    if (!(Math.abs(rate) <= CK_RADIO_LINE_RATE_BOUND_MS_PER_H)) return refuse('implausible floor rate ' + rate.toFixed(0) + ' ms/h (bound +-' + CK_RADIO_LINE_RATE_BOUND_MS_PER_H + ')');
+    return {
+      ok: true,
+      reason: null,
+      windows: pts.length,
+      slopeMsPerS: fit.slopeMsPerS,
+      interceptMs: fit.interceptMs,
+      rateMsPerH: rate,
+      madMs: fit.madMs,
+      pairs: fit.pairs,
+      t0S: pts[0][0],
+      t1S: pts[pts.length - 1][0]
+    };
+  }
+
+  /* floorRuns(wins) splits [[windowIndex, floorMs], …] at each EMPTY window. No
+     fit crosses time that nothing observed. */
+  function floorRuns(wins) {
+    var ws = wins.slice().sort(function (a, b) {
+      return a[0] - b[0];
+    });
+    var runs = [];
+    var cur = [];
+    for (var i = 0; i < ws.length; i++) {
+      if (i && ws[i][0] - ws[i - 1][0] > 1) {
+        runs.push(cur);
+        cur = [];
+      }
+      cur.push(ws[i]);
+    }
+    if (cur.length) runs.push(cur);
+    return runs;
+  }
+
+  /* bandReason(spanMin, madMs) → `null` for a line that is fit, or the reason that
+     it is not. One predicate for this reader and for the judge of the nights. */
+  function bandReason(spanMin, madMs) {
+    if (spanMin == null || madMs == null || !isFinite(spanMin) || !isFinite(madMs)) return 'the line carries no span or no scatter';
+    if (spanMin < CK_RADIO_BAND_SPAN_MIN) return 'the line spans ' + spanMin.toFixed(0) + ' min, under ' + CK_RADIO_BAND_SPAN_MIN + ' min';
+    if (madMs > CK_RADIO_BAND_MAD_MS) return 'the floor scatters by ' + madMs.toFixed(1) + ' ms about its line, over ' + CK_RADIO_BAND_MAD_MS + ' ms';
+    return null;
+  }
+
+  /* floorBand(anchors, opts) → is the delay floor of this stream steady enough to
+     compare beats between nights?
+     IT ANSWERS ANOTHER QUESTION THAN `classify`. The tail band asks whether the
+     controller anchors are a second clock. This one asks whether the fastest
+     frames of each window hold a line. So it stands beside the tail band, it moves
+     no tail band, and it answers on a stream that the tail band rejects.
+     `fit` has three values: `null` says that no window formed, so nothing was
+     judged. Each line carries its own span, scatter and reason. */
+  function floorBand(anchors, opts) {
+    var list = anchors || [];
+    var out = {
+      fit: /** @type {boolean | null} */ (null),
+      reason: /** @type {string | null} */ (null),
+      lines: /** @type {any[]} */ ([]),
+      fitSpanMin: /** @type {number | null} */ (null),
+      windows: 0,
+      n: 0,
+      dropped: 0,
+      winMs: CK_RADIO_FLOOR_WIN_MS,
+      needSpanMin: CK_RADIO_BAND_SPAN_MIN,
+      needMadMs: CK_RADIO_BAND_MAD_MS
+    };
+    if (opts && opts.deviceDrawn === true) {
+      out.reason = 'the device column is DRAWN, so its distance from the host stamp is not a delay';
+      return out;
+    }
+    /* One group for each connection and link establishment, in order of first
+       appearance: a fit never joins two links. */
+    var groups = [];
+    var at = Object.create(null);
+    for (var i = 0; i < list.length; i++) {
+      var a = list[i];
+      if (!a || a.rxMs == null || a.devMs == null || !isFinite(a.rxMs) || !isFinite(a.devMs)) {
+        out.dropped++;
+        continue;
+      }
+      out.n++;
+      var key = (a.conn == null ? '' : a.conn) + '|' + (a.seg == null ? '' : a.seg);
+      var g = at[key];
+      if (!g) {
+        g = at[key] = { seg: a.seg == null ? null : a.seg, mins: Object.create(null) };
+        groups.push(g);
+      }
+      var w = Math.floor(a.rxMs / CK_RADIO_FLOOR_WIN_MS);
+      var d = a.rxMs - a.devMs;
+      if (!(w in g.mins) || d < g.mins[w]) g.mins[w] = d;
+    }
+    if (out.n === 0) {
+      out.reason = list.length ? 'no anchor carries a host receive stamp beside its device stamp' : 'the stream carries no anchor';
+      return out;
+    }
+    var winS = CK_RADIO_FLOOR_WIN_MS / 1000;
+    var span = 0;
+    groups.forEach(function (gr) {
+      var wins = Object.keys(gr.mins).map(function (k) {
+        return [Number(k), gr.mins[k]];
+      });
+      out.windows += wins.length;
+      floorRuns(wins).forEach(function (run) {
+        var ln = floorLine(
+          run.map(function (p) {
+            return [(p[0] + 0.5) * winS, p[1]];
+          })
+        );
+        var spanMin = ln.ok ? (ln.t1S - ln.t0S) / 60 : null;
+        var why = ln.ok ? bandReason(spanMin, ln.madMs) : ln.reason;
+        if (why == null) span += spanMin;
+        out.lines.push({ seg: gr.seg, windows: ln.windows, spanMin: spanMin, rateMsPerH: ln.rateMsPerH, madMs: ln.madMs, fit: why == null, reason: why });
+      });
+    });
+    out.fit = span > 0;
+    out.fitSpanMin = span;
+    if (!out.fit) {
+      out.reason = out.lines.length === 1 ? out.lines[0].reason : 'none of the ' + out.lines.length + ' lines is fit; each line names its reason';
+    }
+    return out;
+  }
+
+  /* radioAxis(anchors, opts) → the tail verdict with the floor band beside it.
+     The floor band rides on EVERY answer, a refusal included: the spine refuses
+     most archived streams, and their floor can still hold a line. */
+  function radioAxis(anchors, opts) {
+    var tail = /** @type {any} */ (tailVerdict(anchors, opts));
+    tail.floorBand = floorBand(anchors, { deviceDrawn: tail.deviceDrawn });
+    return tail;
+  }
+
   var API = {
     CK_RADIO_BEST_MS: CK_RADIO_BEST_MS,
     CK_RADIO_AID_MS: CK_RADIO_AID_MS,
@@ -957,6 +1163,11 @@
     CK_RADIO_STEP_OVER_SPAN: CK_RADIO_STEP_OVER_SPAN,
     CK_RADIO_GAP_MS: CK_RADIO_GAP_MS,
     CK_RADIO_FLOOR_WIN_MS: CK_RADIO_FLOOR_WIN_MS,
+    CK_RADIO_LINE_PAIR_GAP_S: CK_RADIO_LINE_PAIR_GAP_S,
+    CK_RADIO_LINE_MIN_WINDOWS: CK_RADIO_LINE_MIN_WINDOWS,
+    CK_RADIO_LINE_RATE_BOUND_MS_PER_H: CK_RADIO_LINE_RATE_BOUND_MS_PER_H,
+    CK_RADIO_BAND_SPAN_MIN: CK_RADIO_BAND_SPAN_MIN,
+    CK_RADIO_BAND_MAD_MS: CK_RADIO_BAND_MAD_MS,
     RC_COLUMNS: RC_COLUMNS,
     RC_SEAM_COLUMN: RC_SEAM_COLUMN,
     parseRadioClock: parseRadioClock,
@@ -965,6 +1176,11 @@
     anchorGaps: anchorGaps,
     anchorSeams: anchorSeams,
     anchorFloor: anchorFloor,
+    theilSen: theilSen,
+    floorLine: floorLine,
+    floorRuns: floorRuns,
+    bandReason: bandReason,
+    floorBand: floorBand,
     classify: classify
   };
   /* The IIFE argument is typed as a union by the gate, so the attach is cast
