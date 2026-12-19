@@ -206,19 +206,26 @@ export function motionWindows(epochs) {
   );
 }
 
-function readAcc(R, table, file) {
-  const rows = R.MOTIONDSP.parseSensorXYZ(readFileSync(file, 'utf8'), { runsText: runsOf(file, 'ACC') });
-  if (!rows || rows.length < 400 || !finite(rows[0].tMs)) return { why: 'no-acc-clock', rows: null };
-  const act = R.MOTIONDSP.actigraphy(rows, rows[0].tMs, (rows[rows.length - 1].tMs - rows[0].tMs) / 1000, rows.unit);
+/**
+ * The chest acceleration of one file: its breathing rate and the motion state of each window. The parser
+ * names the unit on `_unit`. Without a unit the actigraphy refuses, so a refusal travels out with its reason.
+ */
+export function readAccText(R, table, text, runsText = null) {
+  const rows = R.MOTIONDSP.parseSensorXYZ(text, { runsText });
+  if (!rows || rows.length < 400 || !finite(rows[0].tMs)) return { why: 'no-acc-clock', noMotion: null, rows: null };
+  const act = R.MOTIONDSP.actigraphy(rows, rows[0].tMs, (rows[rows.length - 1].tMs - rows[0].tMs) / 1000, rows._unit),
+    noMotion = act && act.hasData ? null : 'no motion state: ' + ((act && act.reason) || 'no-data');
   if (!table.motion) table.motion = {};
   for (const [w, o] of motionWindows(act && act.epochs)) if (!has(table.motion, w) || table.motion[w].cover < o.cover) table.motion[w] = o;
-  const q = R.MOTIONDSP.respiratoryRate(rows, rows[0].tMs, rows.unit);
-  if (!q || !q.hasData) return { why: (q && q.reason) || 'no-rate', rows };
+  const q = R.MOTIONDSP.respiratoryRate(rows, rows[0].tMs, rows._unit);
+  if (!q || !q.hasData) return { why: (q && q.reason) || 'no-rate', noMotion, rows };
   const hop = q.series.length > 1 ? median(q.series.slice(1).map((e, i) => e.tMs - q.series[i].tMs)) : null;
-  if (!(hop > 0)) return { why: 'no-hop', rows };
+  if (!(hop > 0)) return { why: 'no-hop', noMotion, rows };
   for (const [w, o] of windowMedians(q.series, hop)) put(table, 'chest-acc', w, o.value, o.cover);
-  return { why: null, rows };
+  return { why: null, noMotion, rows };
 }
+
+export const readAcc = (R, table, file) => readAccText(R, table, readFileSync(file, 'utf8'), runsOf(file, 'ACC'));
 
 /** The device rate, on the host clock. A rate of 0 is the mask off or no breath, so it covers nothing. */
 export function cpapWindows(data, fs, startMs, offsetSec) {
@@ -296,7 +303,8 @@ export function readNight(R, files, { cpapDir = null, night, smallest = 200000 }
   let lock = null,
     flows = null;
   each('acc', (f) => {
-    const { why, rows } = readAcc(R, table, f);
+    const { why, noMotion, rows } = readAcc(R, table, f);
+    if (noMotion) reasons.push({ kind: 'acc', why: noMotion });
     if (!cpapDir || !rows) return why;
     if (!flows) flows = cpapSets(cpapDir, night).map((s) => readCpap(A, s));
     const rc = A.respChannel(rows);
@@ -660,7 +668,7 @@ export function allFiles(dir) {
  * The recordings of a directory by night, with the population that the run can name. `close` lists the
  * directory again after the work: a file that arrives during a long run changes the population.
  */
-function corpus(dir) {
+export function corpus(dir) {
   const rule = { list: allFiles, unit: 'capture files' },
     before = snapshotEntries(dir, rule);
   if (!before.ok) throw new Error(TOOL + ': ' + before.reason);
@@ -984,6 +992,34 @@ function selftest() {
       'breathingRate'
     ).reason === 'too-few-nights-with-both-states' && motionContrast([made(3, even)], 'breathingRate').nights === 0
   );
+
+  /* Through the shipped engine: 20 minutes of a chest at 14 breaths, with one minute of hard movement. */
+  const stamp = (ms) => new Date(ms).toISOString().slice(0, 23),
+    t0 = 100 * WIN_MS,
+    lines = ['Phone timestamp;sensor timestamp [ns];X [mg];Y [mg];Z [mg]'],
+    rnd = seeded(5);
+  for (let i = 0; i < 20 * 60 * 25; i++) {
+    const sec = i / 25,
+      shake = sec >= 420 && sec < 480 ? 600 * (rnd() - 0.5) : 0,
+      at = t0 + i * 40 + (i % 3);
+    lines.push(
+      [
+        stamp(at),
+        String(BigInt(i) * 40000000n + 7n),
+        Math.round(30 * Math.sin((2 * Math.PI * 14 * sec) / 60) + 4 * rnd() + shake),
+        Math.round(20 + 4 * rnd() + shake),
+        Math.round(1000 + 4 * rnd())
+      ].join(';')
+    );
+  }
+  const at = {},
+    got = readAccText(makeRealm(), at, lines.join('\n'));
+  ok('a chest file gives each window its motion state', got.noMotion === null && at.motion[100].moved === false && at.motion[101].moved === true && at.motion[102].moved === false, [
+    got.why,
+    got.noMotion,
+    at.motion
+  ]);
+  ok('the same file gives the breathing rate', got.why === null && Math.abs(at['chest-acc'][102].v - 14) < 1, [got.why, at['chest-acc']]);
 
   const row = (c, s) => ({ ok: true, combined: { sd: c }, single: { sd: s }, constant: 2 });
   const many = (a, b) => [...Array(a).fill(row(0.8, 1)), ...Array(b).fill(row(1.2, 1))];
