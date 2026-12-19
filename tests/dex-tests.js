@@ -21847,7 +21847,7 @@
         }
         return v;
       })();
-      function mk(node, noiseStd, seed, span) {
+      function mk(node, noiseStd, seed, span, scrubDropped) {
         var nz = normals(seed, NE),
           eps = [];
         for (var i = 0; i < NE; i++) {
@@ -21860,7 +21860,7 @@
         ).toFixed(1);
         return A(
           {
-            schema: { node: node },
+            schema: scrubDropped ? { node: node, scrubDropped: scrubDropped } : { node: node },
             recording: Object.assign(
               { startEpochMs: t0, durationMin: 240 },
               span ? { computeStartMs: span.grid, computeEndMs: t0 + 4 * 3600000, epochGridStartMs: span.grid, epochGridSource: span.source } : {}
@@ -21902,11 +21902,22 @@
         })
       );
       T.eq('legs of one fold stand on one grid', JSON.stringify([foldHat.commonWindow && foldHat.commonWindow.startMs - t0, foldHat.gridOffsetSec]), '[270000,{"ECGDex":0,"HRVDex":0,"PpgDex":0}]');
+      var lostCons = FC([mk('ECGDex', 2, 11, null, ['recording.computeStartMs', 'recording.computeEndMs']), mk('HRVDex', 5, 22), mk('PpgDex', 14, 33)], 1000);
+      var lostHat = (lostCons && lostCons.blocks && lostCons.blocks[0] && lostCons.blocks[0].tch) || {};
+      T.eq(
+        'the hat states why it has no common window',
+        JSON.stringify([ownHat.commonWindowReason, blk.tch && blk.tch.commonWindowReason, lostHat.commonWindowReason]),
+        '[null,"leg-states-no-window","window-lost-in-scrub"]'
+      );
       var GN = env.IntegratorRender && env.IntegratorRender.tchGridNote;
       if (GN) {
         var note = GN(ownHat);
         T.ok('the card names the sensors that stand off the grid, and only those', /ECGDex \u2212130/.test(note) && /HRVDex \+90/.test(note) && !/PpgDex/.test(note), note);
-        T.eq('…and says nothing for one fold or for a hat with no window', GN(foldHat) + GN(blk.tch), '');
+        T.eq('…and says nothing for one fold', GN(foldHat), '');
+        /* #8135 wrote the window and the export scrub deleted it from every fold, and this card said
+           nothing (2026-12-19). A hat with no window now gives the reason. */
+        T.ok('a hat with no window gives the reason', /No common window for the sensors/.test(GN(blk.tch)) && !/window-lost|leg-states/.test(GN(blk.tch)), GN(blk.tch));
+        T.ok('…and a window that the scrub deleted reads differently', GN(lostHat) !== GN(blk.tch) && /No common window for the sensors/.test(GN(lostHat)), GN(lostHat));
       } else T.skip('the hat card note is reachable', 'integrator-render.js is not wired in this lane');
       if (blk.tch && blk.tch.ok) {
         T.eq('TCH names noisiest node (PpgDex) as culprit', blk.tch.culprit, 'PpgDex');
@@ -105476,6 +105487,28 @@
             { startMs: 5, endMs: 9 }
           ]),
           null
+        );
+        var span = { startMs: 1, endMs: 9 };
+        T.eq(
+          'FUSION · each state with no common window has its own reason',
+          JSON.stringify([
+            TCH.commonWindowReason([span, span]),
+            TCH.commonWindowReason([]),
+            TCH.commonWindowReason([span, null], [false, true]),
+            TCH.commonWindowReason([span, null], [false, false]),
+            TCH.commonWindowReason([span, { startMs: 9, endMs: 12 }])
+          ]),
+          '[null,"no-leg","window-lost-in-scrub","leg-states-no-window","no-overlap"]'
+        );
+        T.eq(
+          'FUSION · the scrub list of an export says whether its window was deleted',
+          JSON.stringify([
+            TCH.windowLostInScrub({ schema: { scrubDropped: ['signalQuality', 'recording.computeEndMs'] } }),
+            TCH.windowLostInScrub({ schema: { scrubDropped: ['signalQuality'] } }),
+            TCH.windowLostInScrub({ schema: {} }),
+            TCH.windowLostInScrub(null)
+          ]),
+          '[true,false,false,false]'
         );
       }
     );

@@ -136,7 +136,8 @@ function runNight(night, labels) {
     // The hat is only a THREE-cornered hat if all three corners are timed; see loadNight.
     method: night.pseudo ? 'pseudo-three-cornered-hat' : 'three-cornered-hat',
     evidence: night.pseudo ? 'heuristic' : null,
-    axisProvenance: night.prov
+    axisProvenance: night.prov,
+    windowReason: night.windowReason || null
   };
   /* BEFORE the overlap verdict — an incomplete night has no overlap to report, and saying so in
      overlap's words sends the reader to the wrong place (see classifyCompleteness). */
@@ -427,13 +428,20 @@ function readNightDir(dir) {
     prov[node] = _ts;
     if (_ts !== 'device' && _ts !== 'device+host') pseudo = true;
     const eps = (j.timeseries && j.timeseries.epochs) || (j.series && j.series.epochs) || [];
-    epochsOf[node] = { eps, span: computeSpanOf(j) };
+    epochsOf[node] = { eps, span: computeSpanOf(j), lost: TCH.windowLostInScrub(j) };
   }
   /* ONE GRID FOR THE LEGS PRESENT (EDGE-SETTLE-FLOOR-2026-10-18 §4.2), by the Integrator's own rule.
      A leg folded before the settle floor states no computed span. The night then has no common window
      and keeps the key it always had. */
   const present = Object.keys(epochsOf);
-  const win = TCH.commonWindow(present.map((n) => epochsOf[n].span));
+  const spans = present.map((n) => epochsOf[n].span);
+  const win = TCH.commonWindow(spans);
+  const windowReason = present.length
+    ? TCH.commonWindowReason(
+        spans,
+        present.map((n) => epochsOf[n].lost)
+      )
+    : null;
   for (const node of present) {
     const hr = [],
       mo = [];
@@ -450,7 +458,7 @@ function readNightDir(dir) {
   /* Read, not inferred: the fold's own completion stamp. `.trio-stamp` is deliberately NOT `*.json`
      (see `trio-batch.mjs`'s STAMP comment) precisely so the glob above cannot see it — which is why
      it has to be asked for by name. */
-  return { label: dir.split('/').pop(), series, motion, marker, code: foldCodeOf(dir), prov, pseudo, hasStamp: existsSync(join(dir, '.trio-stamp')) };
+  return { label: dir.split('/').pop(), series, motion, marker, code: foldCodeOf(dir), prov, pseudo, windowReason, hasStamp: existsSync(join(dir, '.trio-stamp')) };
 }
 /* THE FILENAME PREFIX DECIDES FIRST, because a SITE export carries its parent's `schema.node`.
    `trio-batch` writes `PpgDexFinger_<night>` and `PpgDexForehead_<night>` beside `PpgDex_<night>`, and
@@ -549,6 +557,18 @@ function spreadLine(s) {
    the corners) is excluded, and the count and the night names are printed on the same line as the
    number they change, because a filter the reader cannot see is not an improvement over a wrong
    denominator. */
+/** The nights whose legs were compared with no common window, by reason, or '' when there is none (§∅).
+    Silence here hid a scrub that deleted the window from every folded night until 2026-12-19. */
+export function noWindowLine(rows) {
+  const nights = rows.filter((x) => !x.notANight);
+  const by = {};
+  for (const x of nights) if (x.windowReason) by[x.windowReason] = (by[x.windowReason] || 0) + 1;
+  const keys = Object.keys(by).sort();
+  if (!keys.length) return '';
+  return (
+    'NO COMMON WINDOW on ' + keys.reduce((a, k) => a + by[k], 0) + ' of ' + nights.length + ' night(s): ' + keys.map((k) => k + ' ' + by[k]).join(', ') + ' — their legs are paired by clock time alone'
+  );
+}
 function distributionHeading(nSolved, rows) {
   /* A DIRECTORY THAT WAS NEVER A NIGHT LEAVES BOTH COUNTS AND ITS OWN CLAUSE. Before this it joined
      the incomplete nights, so `logs` and `.cache` read as folds that never finished and the one
@@ -749,6 +769,7 @@ function report(rows, { json } = {}) {
   const corpusVerdict = TchCorpus.corpusVerdict(split);
   const corpusLine = TchCorpus.corpusLine(split);
   if (corpusLine) console.log('\n' + corpusLine);
+  if (noWindowLine(rows)) console.log('\n  ' + noWindowLine(rows));
   console.log('\n  ' + distributionHeading(solved.length, rows));
   if (degenerate.length) {
     console.log(
@@ -851,6 +872,16 @@ function verify(rows, corpus, nested) {
   const _ps = classifyCompleteness(['ECGDex', 'PpgDex'], _L, true);
   ok('completeness · a STAMPED night missing a corner is still incomplete, but is not blamed on the stamp', /missing OxyDex/.test(_ps || '') && !/trio-stamp/.test(_ps || ''), String(_ps));
   ok('completeness · an empty directory names all three, not none', /missing ECGDex\+PpgDex\+OxyDex/.test(classifyCompleteness([], _L, false) || ''), String(classifyCompleteness([], _L, false)));
+
+  /* ── A NIGHT WITH NO COMMON WINDOW IS NAMED (2026-12-19) ── */
+  const _w = [
+    { label: 'a', windowReason: 'window-lost-in-scrub' },
+    { label: 'b', windowReason: 'leg-states-no-window' },
+    { label: 'c', windowReason: null },
+    { label: 'logs', notANight: true }
+  ];
+  ok('window · each reason is counted over the nights', /^NO COMMON WINDOW on 2 of 3 night\(s\): leg-states-no-window 1, window-lost-in-scrub 1 /.test(noWindowLine(_w)), noWindowLine(_w));
+  ok('window · CONTROL · a root where each night has its window prints nothing', noWindowLine([{ label: 'c', windowReason: null }]) === '', noWindowLine([{ label: 'c', windowReason: null }]));
 
   /* ── THE DENOMINATOR (residue `2026-09-12-partial-fold-reads-as-zero-overlap`). The sibling fix
      taught the per-night line to stop blaming overlap; the yield still counted an unfolded night,

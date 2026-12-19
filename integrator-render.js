@@ -1643,8 +1643,15 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
   }
   /* Which sensors were compared on windows that do not open together. The hat pairs each sensor's
      5-min window with the nearest common one, and a file computed on its own can stand up to 150 s
-     from it. Nothing to say when every sensor stands on the common grid, or states no grid. */
+     from it. Nothing to say when every sensor stands on the common grid. A night with no common window
+     says so with its reason: the 5-min values are then paired by clock time alone. */
+  var TCH_NO_WINDOW = {
+    'window-lost-in-scrub': 'the export lost its computed window when it was shared. Export the night again.',
+    'leg-states-no-window': 'a sensor file states no computed window. The 5-min values are paired by clock time.',
+    'no-overlap': 'the computed windows share no time.'
+  };
   function tchGridNote(t) {
+    if (t && t.commonWindowReason) return '<div class="tch-recon tch-recon-sub">No common window for the sensors: ' + esc(TCH_NO_WINDOW[t.commonWindowReason] || t.commonWindowReason) + '</div>';
     var off = t && t.gridOffsetSec;
     if (!off) return '';
     var far = Object.keys(off).filter(function (k) {

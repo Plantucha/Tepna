@@ -98,8 +98,14 @@ The floors come from the same nights that the hat analyses. This is acceptable f
 - [x] 5. A test plants an artefact at the start of each sensor. Each metric must not change with and without the artefact. *(Amended 2026-12-17. The item asked for 200 s on every sensor, and 200 s runs past the 140 s ECG floor and the 60 s O2Ring floor. The test plants 200 s on PPG and fills the floor on ECG and O2Ring, 139 s and 59 s. A control plants the same artefact past each floor, and the metrics move.)*
 - [x] 6. A test plants three legs with different starts. All three epoch grids must start at the same `tMs`.
 - [x] 7. Its `tools/regen-<node>-goldens.mjs` regenerates each moved fixture. `tools/verify-fixtures.mjs` re-verifies the corpus fixtures.
-- [x] 8. `tools/edge-settle.mjs` runs in `npm run check` as a tripwire. A new device or firmware that settles slower turns its verdict red. The next unit then measures the floors again.
+- [x] 8. `tools/edge-settle.mjs` runs in `npm run check` as a tripwire. A new device or firmware that settles slower turns its verdict red. The next unit then measures the floors again. *(2026-12-19. The floors made the check blind. It measured the settle time on exports that the floor already cut, so it measured the delay after the floor. The fold now measures the settle time on the whole record, before the cut, and writes it as `recording.edgeSettle.measured`. The check judges that number. A cut export without that number gives `NOT_APPLICABLE`, reason `floor-applied`, and never a `PASS`.)*
 - [x] 9. `npm run check` exits 0. `Dex-Test-Suite.html?full` is all green.
+
+**Correction, 2026-12-19.** The folds of items 3 and 4 did not hold the window. `export-schema.js` did not list `computeStartMs`, `computeEndMs`, `edgeSettle`, `epochGridStartMs` and `epochGridSource`, so the export scrub removed them from every fold. The floors and the common grid stayed, because the nodes apply them before the export. No reader of a fold built a common window, and no reader said so.
+
+The list now holds the five keys. `tests/trio-fold-export-tests.mjs` folds a planted night of each node and fails on a key that the scrub removes with no stated reason.
+
+The sigma of 18 nights fell by about half after items 2 and 4. A board note gave the common window as the cause. The cause is the common grid, because those 18 folds held no window.
 
 VERIFIED-BY tests/dex-tests.js#EDGE-SETTLE · no metric reads the settling edge, and the time base does not move
 
