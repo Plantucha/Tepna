@@ -3174,7 +3174,18 @@
       activity: activity,
       effort: effort,
       sqi: sqi,
-      sqiActivity: sqiActivity
+      sqiActivity: sqiActivity,
+      // SIGNAL-QUALITY-TABLE-2026-11-14 §7 — read by `motionSignalQuality` alone, so no light export carries it.
+      sqCensus: mdSqCensus(
+        [
+          { name: 'acc', rows: acc },
+          { name: 'chestAcc', rows: chest },
+          { name: 'gyro', rows: gyro },
+          { name: 'mag', rows: mag }
+        ],
+        { activity: _actiName, position: posSrc ? (posSrc === acc ? 'acc' : 'chestAcc') : null },
+        t0Ms
+      )
     };
     return summary;
   }
@@ -3394,6 +3405,339 @@
       '.' +
       p2(d.getUTCMilliseconds(), 3)
     );
+  }
+
+  // ═══ SIGNAL QUALITY — the shared table's fifth adopter (SIGNAL-QUALITY-TABLE-2026-11-14 §7) ══════
+  /* THE SPINE, RESOLVED AT CALL TIME, as `ppgdex-dsp.js` does it: a module-scope alias would oblige
+     every realm that merely LOADS this file to carry `sq-table.js`, and only a rich export and the
+     page ask for the table. A realm without the file throws here, by name. */
+  function _sqSpine() {
+    var S = typeof SQTable !== 'undefined' ? SQTable : undefined;
+    if (!S) throw new Error('sq-table.js is absent from this realm, so no signal-quality fact can be computed here (SIGNAL-QUALITY-TABLE-2026-11-14 §7.4)');
+    return S;
+  }
+  function _sqCell(value, unit, reason, extra) {
+    return _sqSpine().sqCell(value, unit, reason, extra);
+  }
+
+  /* ONE PASS OVER ONE STREAM. It counts and it changes nothing.
+
+     · COVERAGE is stamps with a sample against the instants the envelope holds at the median step. A
+       stamp counts once, so a repeated row adds no coverage. Three things break the envelope and each
+       refuses the share (owner ruling 2026-09-17: a discontinuity refuses): a device counter that
+       stepped, a clock jump the box recorded inside the stream, and stamps that run backwards.
+     · FLATLINE is the rule `ecgdex-dsp.js` states for its motion companion: a run of IDENTICAL
+       triples at least one second long at the rate of this file. One repeated triple is ordinary at
+       rest, and a second of them is a frozen sensor or a repeated radio frame. */
+  var MD_SQ_FLAT_SEC = 1;
+  function mdSqStream(rows, t0Ms) {
+    if (!rows || !rows.length) return null;
+    var base = streamBaseMs(rows),
+      n = rows.length,
+      steps = new Float64Array(n),
+      nSteps = 0,
+      stamps = 0,
+      first = null,
+      prev = null,
+      backwards = false,
+      i;
+    for (i = 0; i < n; i++) {
+      var t = relSecOf(rows[i], t0Ms, base);
+      if (t == null || !isFinite(t)) continue;
+      if (prev === null) {
+        first = t;
+        stamps = 1;
+      } else if (t > prev) {
+        steps[nSteps++] = t - prev;
+        stamps++;
+      } else if (t < prev) backwards = true;
+      prev = t;
+    }
+    var sorted = steps.subarray(0, nSteps).sort();
+    var stepSec = nSteps ? sorted[nSteps >> 1] : null;
+    var flatMin = stepSec ? Math.max(2, Math.ceil(MD_SQ_FLAT_SEC / stepSec - 1e-6)) : null;
+    var flatSamples = 0,
+      flatRuns = 0,
+      run = 1;
+    if (flatMin != null)
+      for (i = 1; i <= n; i++) {
+        var a = rows[i - 1],
+          b = i < n ? rows[i] : null;
+        if (b && b.x === a.x && b.y === a.y && b.z === a.z) {
+          run++;
+          continue;
+        }
+        if (run >= flatMin) {
+          flatRuns++;
+          flatSamples += run;
+        }
+        run = 1;
+      }
+    var at = placeRecordedAccSeams(rows._recordedSeams, rows, t0Ms, base);
+    var seam = _mdSeamState(rows, at.placed, at.unplaced, null);
+    return {
+      samples: n,
+      stamps: stamps,
+      stepSec: stepSec,
+      spanSec: first != null && !backwards ? prev - first : null,
+      expected: stepSec && !backwards ? Math.round((prev - first) / stepSec) + 1 : null,
+      backwards: backwards,
+      resyncs: rows._clockResyncs ? rows._clockResyncs.length : 0, // absence-ok: the parser hangs the list only when it found a step, so no list is a count of none
+      recordedSeams: at.placed,
+      flatSamples: flatSamples,
+      flatRuns: flatRuns,
+      flatMinSamples: flatMin,
+      stuckAxes: stuckAxes(rows),
+      axis: rows._hostAxis || null,
+      runsReason: _mdRunsSidecarState(rows).reason,
+      seamsReason: seam.reason
+    };
+  }
+  /* `walks` names the stream each epoch walk ran over, because a wrist-and-chest drop runs the two
+     walks over two sensors and a column must not borrow the count of the other one. */
+  function mdSqCensus(streams, walks, t0Ms) {
+    var out = { walks: walks, streams: {} };
+    streams.forEach(function (s) {
+      out.streams[s.name] = mdSqStream(s.rows, t0Ms);
+    });
+    return out;
+  }
+
+  /* THE TWO LANES THIS TABLE READS (§3b), each over the accelerometers that arrived. One read sidecar
+     makes the row `read`, and the columns themselves say which stream it changed. */
+  function _mdAccLane(field, file, tail, ok) {
+    return function (s, h) {
+      var q = s && s.sqCensus ? s.sqCensus.streams : {};
+      var accs = [q.acc, q.chestAcc].filter(Boolean);
+      if (!accs.length) return { state: 'not-applicable', reason: 'this recording holds no accelerometer stream, so no motion sidecar can apply to it' };
+      var why = null;
+      for (var i = 0; i < accs.length; i++) {
+        var r = accs[i][field];
+        if (r === null || ok[r]) return { state: 'read', reason: null };
+        if (r !== 'no-runs-sidecar' && r !== 'no-seam-sidecar') why = r;
+      }
+      if (why) return { state: 'not-read', reason: why + ': the file arrived beside the stream, and the reader refused it' };
+      if (h.vendor) return { state: 'not-applicable', reason: h.naWhy(file) };
+      return { state: 'absent', reason: h.absentWhy(file, tail) };
+    };
+  }
+  var _MOTION_LANES = {
+    accRuns: _mdAccLane('runsReason', '_ACCRUNS.txt', 'the held-value runs of the motion stream are unknown', {}),
+    accSeams: _mdAccLane('seamsReason', '_ACCSEAMS.txt', 'the clock jumps of the motion stream are unknown, and unknown is not none', { 'seams-unplaced-on-axis': 1 })
+  };
+
+  /* THE SIDECAR LEDGER'S ROWS. The names are a projection of the registry in
+     `tools/sidecar-census.mjs`, and the `sidecar-census` gate reds when this list drops one. */
+  var _MD_NO_OPTICAL = 'the box writes it beside an optical stream, which this node does not ingest';
+  var _MD_NO_ECG = 'the box writes it beside an ECG stream, which this node does not ingest';
+  var _MD_NO_RING = 'the box writes it for the ring, whose streams this node does not ingest';
+  var _MD_NIGHT_LOG = 'which binds to no stream, and no reader stands here';
+  var _MOTION_SIDECAR_LEDGER = [
+    { key: 'PPGRUNS', file: '_PPGRUNS.txt', label: 'Signal gaps — optical', state: 'not-applicable', reason: _MD_NO_OPTICAL },
+    { key: 'PPGSEAMS', file: '_PPGSEAMS.txt', label: 'Clock jumps — optical', state: 'not-applicable', reason: _MD_NO_OPTICAL },
+    { key: 'ACCRUNS', file: '_ACCRUNS.txt', label: 'Signal gaps — motion', lane: 'accRuns' },
+    { key: 'PPG2WRUNS', file: '_PPG2WRUNS.txt', label: 'Signal gaps — optical, 2nd stream', state: 'not-applicable', reason: _MD_NO_OPTICAL },
+    { key: 'ACCRAWRUNS', file: '_ACCRAWRUNS.txt', label: 'Signal gaps — motion, raw stream', state: 'not-applicable', reason: _MD_NO_RING },
+    { key: 'ACCSEAMS', file: '_ACCSEAMS.txt', label: 'Clock jumps — motion', lane: 'accSeams' },
+    { key: 'ECGRUNS', file: '_ECGRUNS.txt', label: 'Signal gaps — ECG', state: 'not-applicable', reason: _MD_NO_ECG },
+    { key: 'ECGSEAMS', file: '_ECGSEAMS.txt', label: 'Clock jumps — ECG', state: 'not-applicable', reason: _MD_NO_ECG },
+    { key: 'HRSEAMS', file: '_HRSEAMS.txt', label: 'Clock jumps — heart rate', state: 'not-applicable', reason: 'it describes a heart-rate stream, which this node does not ingest' },
+    { key: 'PPISEAMS', file: '_PPISEAMS.txt', label: 'Clock jumps — beat intervals', state: 'not-applicable', reason: 'it describes a beat-interval stream, which this node does not ingest' },
+    { key: 'RADIOCLOCK', file: '_RADIOCLOCK.csv', label: 'Radio clock log', state: 'not-read', reason: 'a log of the radio clock, ' + _MD_NIGHT_LOG },
+    { key: 'LINK', file: '_LINK.csv', label: 'Bluetooth link log', state: 'not-read', reason: 'one file per night, ' + _MD_NIGHT_LOG },
+    { key: 'RTCLOG', file: '_RTCLOG.csv', label: 'Ring clock log', state: 'not-applicable', reason: _MD_NO_RING },
+    { key: 'OXYFRAME', file: '_OXYFRAME.txt', label: 'Ring contact log', state: 'not-applicable', reason: _MD_NO_RING },
+    { key: 'CLOCK', file: '_CLOCK.csv', label: 'Host clock log', state: 'not-read', reason: 'a journal of what disciplined the host clock, ' + _MD_NIGHT_LOG },
+    { key: 'PMDARRIVAL', file: '_PMDARRIVAL.csv', label: 'Packet arrival log', state: 'not-read', reason: 'the box logs the arrival of each packet of these streams here, and no reader stands here' },
+    { key: 'CLOCKSYNC', file: 'CLOCKSYNC.csv', label: 'Device clock sync log', state: 'not-read', reason: 'a log of each clock-sync event and its skew, and no reader stands here' },
+    { key: 'PMDNEG', file: 'PMDNEG.csv', label: 'Stream rate agreement log', state: 'not-read', reason: 'the box logs the rate each stream agreed to here, and no reader stands here' },
+    { key: 'STARTS', file: 'STARTS.csv', label: 'Daemon start log', state: 'not-read', reason: 'a journal of each daemon start, ' + _MD_NIGHT_LOG },
+    { key: 'WORN', file: 'WORN.csv', label: 'Wear state log', state: 'not-read', reason: 'a journal of the wear state of each device, ' + _MD_NIGHT_LOG },
+    { key: 'WEDGEFIRE', file: 'WEDGEFIRE.csv', label: 'Device wedge log', state: 'not-read', reason: 'a journal of each device the box found wedged, ' + _MD_NIGHT_LOG },
+    { key: 'ADAPTERHCI', file: 'ADAPTERHCI.csv', label: 'Radio health log', state: 'not-read', reason: 'a health report for each radio, ' + _MD_NIGHT_LOG },
+    { key: 'OXYLIFE', file: 'OXYLIFE.csv', label: 'Ring lifecycle log', state: 'not-applicable', reason: _MD_NO_RING },
+    { key: 'SESSIONDETECT', file: 'SESSIONDETECT.csv', label: 'CPAP session detector log', state: 'not-applicable', reason: 'the CPAP shadow runner writes it, and this node ingests no CPAP stream' },
+    { key: 'AS11CLOCK', file: 'AS11CLOCK.csv', label: 'CPAP device clock log', state: 'not-applicable', reason: 'the CPAP clock discipline writes it, and this node ingests no CPAP stream' }
+  ];
+
+  /* A SESSION THAT CAME BACK FROM AN EXPORT HOLDS NO SAMPLE, so no cell of the table exists for it.
+     The caller gets `null` and prints this sentence, never a table of invented absences. */
+  var MOTION_SQ_NO_CENSUS = 'no-census: this session carries no sample census, because it came from an export and not from a recording';
+
+  /* ── THE TEN FACTS, PER STREAM (§3) ──────────────────────────────────────────────────────────────
+     Four columns, one for each stream this node can ingest. Each cell that holds no number names its
+     reason and its state (owner ruling 2026-11-27, board #9467): `failed` draws with the reason, and
+     `not-applicable` is a fact that cannot exist here. */
+  function motionSignalQuality(s) {
+    var q = s && s.sqCensus;
+    if (!q) return null;
+    var NA = { state: 'not-applicable' };
+    var FACTS = ['nodeSqi', 'coverage', 'epochs', 'timing', 'drift', 'reference', 'flatline', 'rail', 'snr', 'mains'];
+    var U = {
+      nodeSqi: 'quality score of the whole stream, 0 to 1',
+      coverage: '% of the recorded envelope with a sample',
+      epochs: 'windows',
+      timing: 'ppm of the device rate against the host axis',
+      drift: 'ppm of the night rate against a named reference',
+      reference: 'difference against a second instrument',
+      flatline: '% of samples',
+      rail: 'samples at the rail',
+      snr: 'ratio of in-band to out-of-band power',
+      mains: 'ratio of mains-band to in-band power'
+    };
+    var NO_DRIFT = 'no-walk: this node builds no rate walk over the night — the axis rate beside it is the figure for the whole record';
+    var NO_RAIL = 'no-range: a rail is the full-scale limit of the converter, and no declared range for this stream reaches this node';
+
+    function sqiCell(name) {
+      if (name === 'gyro' || name === 'mag') return _sqCell(NaN, U.nodeSqi, 'no-score: this node scores its accelerometer streams alone', NA);
+      var mine = q.walks.activity === name ? s.sqiActivity : q.walks.position === name ? s.sqi : null;
+      if (!mine) return _sqCell(NaN, U.nodeSqi, 'no-score: neither walk of this node ran over this stream, so no score describes it');
+      var pair = sqiExportPair(mine);
+      return _sqCell(pair.value == null ? NaN : pair.value, U.nodeSqi, pair.reason + ': the score of this node refused over this stream', { flags: mine.flags || [] });
+    }
+    function coverageCell(c) {
+      var seam = c.resyncs > 0 || c.recordedSeams > 0 || c.backwards;
+      var ok = !seam && c.expected != null && c.expected > 1;
+      return _sqCell(
+        ok ? Math.min(100, (100 * c.stamps) / c.expected) : NaN,
+        U.coverage,
+        seam
+          ? 'clock-seam: ' +
+              (c.resyncs > 0
+                ? 'the device counter of this stream stepped ' + c.resyncs + ' time(s)'
+                : c.recordedSeams > 0
+                  ? 'the box recorded ' + c.recordedSeams + ' clock jump(s) inside this stream'
+                  : 'the stamps of this stream run backwards') +
+              ', so its envelope is not one continuous stretch'
+          : 'too-short: this stream holds fewer than two stamps, so it has no envelope',
+        { samples: c.samples, stamps: c.stamps, expected: c.expected, stepSec: c.stepSec, spanSec: c.spanSec, resyncs: c.resyncs, recordedSeams: c.recordedSeams }
+      );
+    }
+    function epochCell(name) {
+      if (name === 'gyro' || name === 'mag') return _sqCell(NaN, U.epochs, 'no-walk: the epoch walks of this node read the accelerometer streams alone', NA);
+      var act = q.walks.activity === name ? s.activity : null,
+        pos = !act && q.walks.position === name ? s.position : null,
+        w = act || pos;
+      if (!w) return _sqCell(NaN, U.epochs, 'no-walk: neither walk of this node ran over this stream');
+      return _sqCell(w.hasData ? w.coveredEpochs : NaN, U.epochs, (w.reason || 'no-epoch') + ': the epoch walk refused this stream', {
+        walk: act ? 'movement' : 'posture',
+        of: !w.hasData ? null : act ? act.epochs.length : pos.epochs,
+        windowSec: w.hasData ? w.epochSec : null,
+        lowCoverage: w.hasData ? w.lowCoverageEpochs : null,
+        blanked: act && act.hasData && act.blankedEpochs != null ? act.blankedEpochs : null
+      });
+    }
+    function timingCell(c) {
+      var ax = c.axis,
+        rate = _mdPubRate(ax),
+        one = ax && ax.ok === true && ax.independent === false;
+      var why = !ax
+        ? 'no-axis: the rows of this stream reached this node with no host axis'
+        : ax.ok !== true
+          ? 'refused: ' + (ax.reason || 'the host axis named no reason')
+          : rate.ppmReason
+            ? rate.ppmReason
+            : 'one-clock: the host column of this file was derived from the device counter, so the two columns are one clock and hold no rate';
+      return _sqCell(one || rate.ppm == null ? NaN : rate.ppm, U.timing, why, {
+        independent: ax && ax.independent != null ? ax.independent : null,
+        deviceDrawn: ax && ax.deviceDrawn != null ? ax.deviceDrawn : null,
+        timingSource: ax ? ax.timingSource || null : null,
+        anchors: ax && ax.n != null ? ax.n : null,
+        anchorsDroppedPreResync: ax && ax.anchorsDroppedPreResync != null ? ax.anchorsDroppedPreResync : null,
+        spanMs: ax && ax.spanMs != null ? ax.spanMs : null,
+        spreadMs: ax && ax.spreadMs != null ? ax.spreadMs : null,
+        ppmEstimator: ax ? ax.ppmEstimator || null : null,
+        ppmUncertainty: ax && ax.deviceDrawn !== true && ax.stability && ax.stability.ppmUncertainty != null ? ax.stability.ppmUncertainty : null,
+        applied: ax ? ax.applied === true : null
+      });
+    }
+    function flatCell(c) {
+      var short = c.flatMinSamples == null || c.samples < MD_STUCK_MIN_SAMPLES;
+      return _sqCell(
+        short ? NaN : (100 * c.flatSamples) / c.samples,
+        '% of samples in a run of one unchanged x, y and z',
+        c.flatMinSamples == null
+          ? 'no-rate: no two stamps of this stream differ, so a run has no length'
+          : 'too-short: ' + c.samples + ' samples, and a constant run says nothing under ' + MD_STUCK_MIN_SAMPLES,
+        { runs: c.flatRuns, samples: c.flatSamples, of: c.samples, runLimitSamples: c.flatMinSamples, runLimitSec: MD_SQ_FLAT_SEC, stuckAxes: c.stuckAxes }
+      );
+    }
+    /* WHICH CELLS A SIDECAR MOVES, read off the code above: a clock jump the box recorded refuses the
+       coverage share, and a blanking run refuses a movement epoch. The posture walk reads neither. */
+    function effect(name) {
+      var changed = name !== 'acc' && name !== 'chestAcc' ? [] : q.walks.activity === name ? ['coverage', 'epochs'] : ['coverage'];
+      return {
+        changed: changed,
+        unchanged: FACTS.filter(function (k) {
+          return changed.indexOf(k) < 0;
+        }),
+        how: changed.length
+          ? 'a clock jump from the jump log refuses the coverage share' +
+            (changed.length > 1 ? ', and a held-value run from the gap log refuses the movement window that holds it' : '') +
+            '; no other cell reads a sidecar'
+          : 'no cell of this column reads a sidecar, so its value before and after one is the same number',
+        population: 'the call graph of this table, read cell by cell; the claim is structural and no run was diffed',
+        measuredOn: null
+      };
+    }
+    function column(name, stream, scope, absent) {
+      var c = q.streams[name];
+      var out = { stream: stream, scopeNote: c ? scope : null, inputNote: c ? null : absent };
+      FACTS.forEach(function (k) {
+        out[k] = _sqCell(NaN, U[k], absent, NA);
+      });
+      if (c) {
+        var mag = name === 'mag',
+          gyro = name === 'gyro';
+        out.nodeSqi = sqiCell(name);
+        out.coverage = coverageCell(c);
+        out.epochs = epochCell(name);
+        out.timing = timingCell(c);
+        out.drift = _sqCell(NaN, U.drift, NO_DRIFT, NA);
+        out.reference = _sqCell(
+          NaN,
+          U.reference,
+          'no-reference: ' + (mag || gyro ? 'one sensor of this kind reaches this node' : 'the armband and the chest strap move apart, so neither holds the other to a number'),
+          NA
+        );
+        out.flatline = flatCell(c);
+        out.rail = _sqCell(NaN, U.rail, NO_RAIL, NA);
+        out.snr = _sqCell(NaN, U.snr, 'not-measured: this node computes no in-band ratio for a motion stream', NA);
+        out.mains = _sqCell(NaN, U.mains, 'not-measured: this node computes no mains ratio for a motion stream', NA);
+      }
+      out.sidecarEffect = effect(name);
+      return out;
+    }
+    var out = { epochSec: 30, channels: {} };
+    out.channels.acc = column(
+      'acc',
+      'motion:acc',
+      'This column describes the armband accelerometer, over the whole recording.',
+      'no-input: no armband accelerometer stream reached this node with this recording'
+    );
+    out.channels.chestAcc = column(
+      'chestAcc',
+      'motion:chest',
+      'This column describes the chest-strap accelerometer, over the whole recording.',
+      'no-input: no chest accelerometer stream reached this node with this recording'
+    );
+    out.channels.gyro = column(
+      'gyro',
+      'motion:gyro',
+      'This column describes the gyroscope, over the whole recording. No metric of this node reads it.',
+      'no-input: no gyroscope stream reached this node with this recording'
+    );
+    out.channels.mag = column(
+      'mag',
+      'motion:mag',
+      'This column describes the magnetometer, over the whole recording. No metric of this node reads it.',
+      'no-input: no magnetometer stream reached this node with this recording'
+    );
+    var row = Object.assign({}, s, { captureOrigin: _sqSpine().sqCaptureOrigin(s.fname || '') });
+    out.sidecars = _MOTION_SIDECAR_LEDGER.map(function (r) {
+      return _sqSpine().sqLedgerRow(r, row, _MOTION_LANES);
+    });
+    return out;
   }
 
   // ════════════════════════════════════════════════════════════════════════
@@ -3630,6 +3974,11 @@
        of `seam-foreign-stream` cannot tell WHICH companion arrived, and the count it would have
        inferred belongs to another stream (∅). */
     if (seamAnn.sidecarStream != null) out.recording.validity.seamsSidecarStream = seamAnn.sidecarStream;
+    // RICH ONLY: a caller that does not ask gets the same bytes as before the key existed.
+    if (opts.rich) {
+      out.signalQuality = motionSignalQuality(summary);
+      if (!out.signalQuality) out.signalQualityReason = MOTION_SQ_NO_CENSUS;
+    }
     return out;
   }
 
@@ -3887,6 +4236,9 @@
        not disagree about its name; aliased rather than renamed so both spellings keep working. */
     genSynthetic: genSyntheticACC,
     buildNodeExport: buildNodeExport,
+    signalQuality: motionSignalQuality,
+    sqCensus: mdSqCensus,
+    SQ_NO_CENSUS: MOTION_SQ_NO_CENSUS,
     buildSeriesExport: motionBuildSeriesExport, // the app's old multi-session wrapper, headless and fixture-backed
     parseMuseMotion: parseMuseMotion,
     parseMuseMotionRuns: parseMuseMotionRuns,
@@ -3898,6 +4250,9 @@
     parseMuseMotion: parseMuseMotion,
     genSynthetic: genSyntheticACC,
     buildNodeExport: buildNodeExport,
+    signalQuality: motionSignalQuality,
+    sqCensus: mdSqCensus,
+    SQ_NO_CENSUS: MOTION_SQ_NO_CENSUS,
     buildSeriesExport: motionBuildSeriesExport,
     _build: buildNodeExport
   };
