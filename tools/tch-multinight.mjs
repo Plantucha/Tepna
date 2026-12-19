@@ -562,7 +562,7 @@ function spreadLine(s) {
 export function noWindowLine(rows) {
   const nights = rows.filter((x) => !x.notANight);
   const by = {};
-  for (const x of nights) if (x.windowReason) by[x.windowReason] = (by[x.windowReason] || 0) + 1;
+  for (const x of nights) if (x.windowReason) by[x.windowReason] = (by[x.windowReason] ?? 0) + 1;
   const keys = Object.keys(by).sort();
   if (!keys.length) return '';
   return (
