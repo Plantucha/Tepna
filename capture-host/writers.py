@@ -3188,12 +3188,18 @@ def host_zone_name(localtime_link: str = _LOCALTIME_LINK, zone_file: str = _ZONE
 
 PMDNEG_NAME = "PMDNEG.csv"
 # WHAT THE DEVICE AGREED TO, in the night it agreed to it. Columns, in order:
-#   Phone timestamp · device · address · stream · requested_hz · offered_hz · chosen_hz · ack · how
+#   Phone timestamp · device · address · stream · requested_hz · offered_hz · chosen_hz · ack · how ·
+#   device_factor · start_params
 # `offered_hz` is the device's OWN menu, comma-joined; `none` when the device reported a settings
 # block with no rate list (a real answer — `build_start` then sends no rate TLV and the vendor default
 # stands); BLANK when no settings were read at all. Those are different facts and the file keeps them
 # apart. `requested_hz` is blank when the config asks for nothing, never 0.
-_PMDNEG_HEADER = "Phone timestamp;device;address;stream;requested_hz;offered_hz;chosen_hz;ack;how\n"
+# `device_factor` is the raw-to-physical factor the device stated in its START reply, blank when it stated
+# none; `start_params` is that reply's settings blocks in hex, so a wrong reading of them can be redone.
+# The two joined at the END: every reader takes columns by position.
+_PMDNEG_HEADER = (
+    "Phone timestamp;device;address;stream;requested_hz;offered_hz;chosen_hz;ack;how;device_factor;start_params\n"
+)
 CLOCKSYNC_NAME = "CLOCKSYNC.csv"
 _CLOCKSYNC_HEADER = "Phone timestamp;device;address;event;skew_sec;detail\n"
 
@@ -3457,6 +3463,8 @@ def append_pmd_negotiation(
     chosen: int | None,
     ack: str,
     how: str,
+    device_factor: float | None = None,
+    start_params: bytes = b"",
 ) -> bool:
     """Append ONE PMD START negotiation to the night's own `PMDNEG.csv` sidecar.
 
@@ -3503,6 +3511,8 @@ def append_pmd_negotiation(
                         "" if chosen is None else str(int(chosen)),
                         str(ack or "").replace(";", ",").replace("\n", " "),
                         str(how or "").replace(";", ",").replace("\n", " "),
+                        "" if device_factor is None else f"{device_factor:.9g}",
+                        start_params.hex(),
                     )
                 )
                 + "\n"

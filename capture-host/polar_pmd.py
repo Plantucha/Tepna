@@ -32,7 +32,7 @@
 #    few frames raw and diff against PSL output before relying on a night.
 
 from __future__ import annotations
-import struct, datetime as _dt
+import math, struct, datetime as _dt
 from collections.abc import Mapping
 from dataclasses import dataclass
 
@@ -161,6 +161,10 @@ def parse_features(value: bytes) -> set[int]:
 
 # PMD setting ids — the same axes Polar Sensor Logger exposes in its per-stream dialog.
 SETTING_NAME = {0x00: "rate_hz", 0x01: "resolution_bits", 0x02: "range", 0x04: "channels"}
+SETTING_FACTOR = 0x05
+# Value widths that are not the default u16, per the vendor SDK (`PmdSetting.typeToFieldSize`, read
+# 2026-12-18): RANGE_MILLIUNIT and FACTOR carry 4 bytes, CHANNELS carries 1.
+_SETTING_WIDTH = {0x03: 4, 0x04: 1, SETTING_FACTOR: 4}
 
 
 def tlv_settings(buf: bytes, start: int, accept=None) -> "list[tuple[int, list[int]]]":
@@ -181,7 +185,7 @@ def tlv_settings(buf: bytes, start: int, accept=None) -> "list[tuple[int, list[i
         if accept is not None and not accept(sid, count):
             break
         i += 2
-        width = 2 if sid != 0x04 else 1
+        width = _SETTING_WIDTH.get(sid, 2)
         vals: list[int] = []
         for _v in range(count):
             if i + width > len(buf):
@@ -614,6 +618,27 @@ def start_for_reply(meas: int, reply: bytes | None) -> tuple[bytes | None, str]:
     if not settings:
         return built, "fixed table: the device answered with no settings menu"
     return built, "negotiated from the settings the device answered"
+
+
+def start_reply_factor(reply: bytes) -> float | None:
+    """The raw-to-physical factor the DEVICE states in its START reply, or None when it states none.
+
+    The device answers a START with `[0xF0, op, meas, status, more]` and then settings blocks, and the
+    vendor SDK reads block 0x05 of that reply as an IEEE-754 float. It multiplies every raw gyro and
+    magnetometer count by that float (`PmdSetting.updateSelectedFromStartResponse`, `GyrData`, read
+    2026-12-18). This daemon read the status byte and dropped the rest, then derived its own factor as
+    range / 2^(bits-1). Row `2026-12-09-no-polar-range-over-2-to-the-15-explains-the-vendor-gyro-step`
+    measured a vendor step that no such quotient gives.
+
+    ∅ None covers a refused START, a reply with no block, a block cut short and a value that is not a
+    usable factor. None of them is 1.0, which is the SDK's own fallback and a fabricated scale here."""
+    if len(reply) < 5 or reply[0] != 0xF0 or reply[1] != _OP_START or reply[3] != 0x00:
+        return None
+    for sid, vals in tlv_settings(reply, 5):
+        if sid == SETTING_FACTOR and vals:
+            factor = float(struct.unpack("<f", struct.pack("<I", vals[0]))[0])
+            return factor if math.isfinite(factor) and factor > 0 else None
+    return None
 
 
 def axis_scale_source(meas: int, settings: dict[int, list[int]] | None = None) -> tuple[float, str]:
