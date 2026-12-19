@@ -3055,6 +3055,26 @@ def worn_record_trigger(prev, worn, why, now_mono, every_s):
     return None
 
 
+def drop_clock(worn_since: float | None, link_start: float, judged_here: bool) -> float | None:
+    """PURE. The instant the not-worn grace counts from on THIS link, or None when nothing says not-worn.
+
+    `_WORN_SINCE` outlives a link on purpose: a strap that is still off the body is dropped again at the
+    first not-worn verdict of the next probe, not after a second full grace. But the old clock is a
+    verdict about the PAST. Until the current link has judged (`judged_here`), the device may be back on
+    the body, so the grace counts from the start of the link.
+
+    Measured (board #17388): a Verity Sense came off and went back on hours later. The clock was then
+    hours old, so each new link ended 1 to 2 s after START. Its first verdict needs
+    about 4 s of PPG and the pulse verdict about 74 s, so no link ever lived to say "worn", and the
+    armband lost the night over 221 links. A strap with a contact bit judges in its first HR frame, so
+    its probe stays short.
+
+    A link that never judges still ends: the grace runs from its start."""
+    if worn_since is None:
+        return None
+    return worn_since if judged_here else max(worn_since, link_start)
+
+
 def should_drop_not_worn(worn_since, now, grace, pull_in_flight: bool = False, can_charge: bool | None = True) -> bool:
     """PURE: has a strap been continuously not-worn long enough to drop for power? False when the feature
     is off (grace<=0), the strap is worn/unknown (worn_since None), or the grace has not yet elapsed.
@@ -4655,6 +4675,10 @@ async def run_polar(dev: dict, root: str):
                 _ecg_lv: collections.deque = collections.deque(maxlen=_ECG_OFFBODY_BLOCKS)
                 _AMB_WINDOW = 220
                 _has_contact_bit = False
+                # Has THIS link published a not-worn verdict? The power drop reads it through `drop_clock`,
+                # because a not-worn clock of an older link says nothing about the body now.
+                _judged_here = False
+                _link_start = _time.monotonic()
                 # When the battery level last CHANGED. A full cell cannot rise, so at 100 % the
                 # rising-charge rule in `_read_batt` is blind, and flatness is the only OBSERVATION
                 # left there. It is not a substitute signal: it fits a dock and a fresh cell equally,
@@ -4684,6 +4708,8 @@ async def run_polar(dev: dict, root: str):
                     `None` also CLEARS any running not-worn clock: a grace period started under one
                     detector must not keep counting once that detector has stopped speaking, or a
                     device gets dropped on evidence nothing is still asserting."""
+                    nonlocal _judged_here
+                    _judged_here = worn is False
                     _set(name, worn=worn, worn_why=why, last_error=None if worn is not False else why)
                     if worn is not False:
                         _WORN_SINCE.pop(addr, None)
@@ -5830,7 +5856,7 @@ async def run_polar(dev: dict, root: str):
                         )
                         break
                     if should_drop_not_worn(
-                        _WORN_SINCE.get(addr),
+                        drop_clock(_WORN_SINCE.get(addr), _link_start, _judged_here),
                         _time.monotonic(),
                         _DROP_NOT_WORN_SEC,
                         pull_in_flight=_OXYII_PAUSE.is_set(),
@@ -5945,9 +5971,9 @@ async def run_polar(dev: dict, root: str):
                 await _retry_sleep(name, _STALL_RECONNECT_S, "stalled", attempt)
             elif drop_for_power:
                 # Dropped on purpose to save battery. Sleep the recheck interval, then reconnect: if it is
-                # worn again the session resumes; if not, on_hr reports not-worn immediately (contact is in
-                # every HR frame) and _WORN_SINCE is already old, so the live loop drops it again at once —
-                # a short probe, not a full grace period.
+                # worn again the session resumes. If not, the first not-worn verdict of the new link ends it,
+                # because _WORN_SINCE is already old. A contact bit gives that verdict in the first HR frame,
+                # and an optical verdict needs a PPG window, so the link waits for it (`drop_clock`).
                 await _retry_sleep(name, _NOT_WORN_RECHECK_S, "not_worn", attempt)
             else:
                 attempt += 1
