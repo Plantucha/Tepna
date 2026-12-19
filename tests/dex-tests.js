@@ -4489,6 +4489,34 @@
       var over = P.pdExcludeRuns(a, null, [{ i0: 100, i1: 130 }]);
       T.ok('one beat above 3 % refuses, and the series stays whole', over.refuses === true && over.vals === a && over.excludedBeats === 0, J([over.refuses, over.excludedBeats]));
 
+      /* The ten-beat floor of the cut binds only after a cut. A short series with no run is refused by the
+         compute road under its own name, and never as an ectopic run. */
+      var five = P.pdExcludeRuns(seq(5), null, []);
+      T.eq('a series under ten beats with no run is no ectopic-run refusal', J([five.refuses, five.excludedShare]), '[false,0]');
+
+      // ── the two readers that skip a cut, each on a series whose answer is known by hand
+      if (typeof P.fragmentation === 'function' && typeof P.prsaCapacity === 'function') {
+        T.eq('a flat step inside a fall carries the fall, so it is no inflection', P.fragmentation([1000, 990, 990, 980, 970], null).pip, 0);
+        var atCut = new Uint8Array(6);
+        atCut[2] = 1; // the increments are −10 | cut | 0, −10, −10
+        T.eq('a flat step that opens a stretch after a cut carries nothing across it', P.fragmentation([1000, 990, 990, 990, 980, 970], atCut).pip, 16.7);
+        // Four +10 steps and one +40 step at beat 25. Each step holds, so one step of h gives h/2.
+        var steps = [];
+        for (var si = 0; si < 60; si++) steps.push(1000);
+        [5, 15, 35, 45].forEach(function (p) {
+          for (var q = p; q < p + 4; q++) steps[q] = 1010;
+        });
+        for (var q2 = 25; q2 < 29; q2++) steps[q2] = 1040;
+        var capAt = function (c) {
+          var b = new Uint8Array(60);
+          if (c != null) b[c] = 1;
+          return P.prsaCapacity(steps, 1, b);
+        };
+        T.eq('a mask with no cut keeps all five anchors', J([capAt(null), P.prsaCapacity(steps, 1, null)]), '[8,8]');
+        T.eq('a cut in any of the four pairs of the window takes the anchor out', J([24, 25, 26, 27].map(capAt)), '[5,5,5,5]');
+        T.eq('a cut one pair outside the window on either side leaves it in', J([23, 28].map(capAt)), '[8,8]');
+      } else T.skip('PulseDex._bare.fragmentation and prsaCapacity exposed', 'not exposed in this runner');
+
       // ── the shipped compute road. The base varies, and the run replaces beats of it.
       var base = function (n) {
         var v = [];
@@ -4503,6 +4531,7 @@
       var clean = P.pdComputeResult({ intervals: base(1200) }),
         r = P.pdComputeResult({ intervals: plant(1200, 600, 20) });
       T.eq('a 20-beat run in 1200 beats refuses nothing', r.hrvReason, null);
+      T.eq('the published share is the excluded beats over all beats, in percent', r.ectopicRuns && r.ectopicRuns.runSharePct, +((r.beatsExcluded / 1200) * 100).toFixed(2));
       T.ok(
         'the share and the count stand beside the metrics',
         r.beatsExcluded >= 20 && r.beatsExcluded <= 22 && r.ectopicRuns.refuses === false && r.ectopicRuns.limitPct === 3,
@@ -4577,6 +4606,92 @@
        THE SECOND DEFECT in the same line: `tEnd` read `t[N - 1]` outright, so a night whose LAST
        stamp was absent gave `w0 <= NaN` on the first iteration and published ZERO windows. The fix
        scans back for the last finite stamp, which is why `lastAbsent` below pins 96 and not 0. */
+    group('PulseDex §∅ — a record with no band peak publishes the reason (MSX-32 mutants)', 'pulsedex-dsp · absence · spectral', function (T) {
+      var P = (env.PulseDex && env.PulseDex._bare) || null;
+      if (!P || typeof P.pdComputeResult !== 'function') {
+        T.skip('PulseDex._bare.pdComputeResult exposed', 'PulseDex not co-loaded in this runner');
+        return;
+      }
+      var tone = function (hz) {
+        var rr = [],
+          s = 0;
+        while (s < 290) {
+          var v = 900 + 12 * Math.sin(2 * Math.PI * hz * s);
+          rr.push(v);
+          s += v / 1000;
+        }
+        return P.pdComputeResult({ intervals: rr });
+      };
+      var hi = tone(0.45),
+        lo = tone(0.02);
+      T.eq('CONTROL · neither record refuses its spectrum', [hi.hrvReason, lo.hrvReason].join('|'), '|');
+      T.ok('a rhythm above the HF band gives no HF peak, and the record says why', hi.hfPeakHz === null && /0\.15–0\.4 Hz band/.test(hi.hfPeakReason || ''), hi.hfPeakHz + ' / ' + hi.hfPeakReason);
+      T.ok('a rhythm below the LF band gives no LF peak, and the record says why', lo.lfPeakHz === null && /0\.04–0\.15 Hz band/.test(lo.lfPeakReason || ''), lo.lfPeakHz + ' / ' + lo.lfPeakReason);
+    });
+
+    /* THE APP ROAD OF THE SAME RULE, EVALUATED. The compute body of the page runs against a DOM, so its
+       wiring was pinned as text and six mutants of it survived (#8193). Each leg below lifts ONE shipped
+       expression out of the source and runs it over its whole truth table. */
+    group('PulseDex §∅ — the page decides the cut series as the export road does (MSX-32)', 'pulsedex-app · absence · ectopic-run', function (T) {
+      var app = (env.sources || {})['pulsedex-app.js'] || '';
+      if (!app.trim()) {
+        T.skip('the PulseDex app source', 'sources not provided in this runner');
+        return;
+      }
+      var J = JSON.stringify;
+      var lift = function (name, args) {
+        var m = app.match(new RegExp('\\n  const ' + name + ' = ([^\\n]+);\\n'));
+        T.ok('the page declares ' + name + ' on one line', !!m, 'the expression moved, so the legs below examine nothing');
+        return m ? new Function(args, 'return (' + m[1] + ');') : null;
+      };
+      var B = [false, true];
+
+      var spec = lift('_specRefuses', '_pdRefuses, _runEx, winSpec');
+      if (spec) {
+        var got = [];
+        B.forEach(function (refused) {
+          B.forEach(function (cut) {
+            B.forEach(function (win) {
+              got.push(+spec(refused, { keep: cut ? [0, 1] : null }, win ? {} : null));
+            });
+          });
+        });
+        // refused×cut×window, in that order. A whole record with no window road still publishes.
+        T.eq('the spectrum refuses on a refused record, or on a cut series with no window road', got.join(''), '00101111');
+      }
+
+      var reason = lift('_repReason', '_drop');
+      if (reason) {
+        T.eq('a refused record keeps its own reason', reason({ reason: 'clock-seam' }), 'clock-seam');
+        T.eq('a cut record that publishes names the cut', reason({ reason: null }), 'ectopic-run');
+      }
+
+      var span = lift('triIdxSpanMin', '_hv');
+      if (span) {
+        T.eq('the span of the triangular index is in minutes of the kept beats', span([60000, 30000, 30000]), 2);
+        T.eq('and no beat is no span, never zero', span([]), null);
+      }
+
+      var pairs = lift('_pairs', '_pdPairs, _hv, _hb, _made, _runEx');
+      if (pairs) {
+        var mask = function (made, keep) {
+          var m = pairs(
+            function (v, b, x) {
+              return x;
+            },
+            [],
+            null,
+            made,
+            { keep: keep }
+          );
+          return m == null ? m : Array.from(m);
+        };
+        T.eq('the made-value mask follows the kept beats', J(mask(Uint8Array.of(0, 1, 0, 1), [0, 1, 3])), '[0,1,1]');
+        T.eq('it stays whole when nothing left the series', J(mask(Uint8Array.of(0, 1, 0, 1), null)), '[0,1,0,1]');
+        T.eq('and a cut series with no made value has no mask', mask(null, [0, 1]), null);
+      }
+    });
+
     group('PulseDex §∅ — one absent stamp reduces coverage and must not end the epoch grid (PU-2)', 'pulsedex-dsp · absence · clock', function (T) {
       var P = (env.PulseDex && env.PulseDex._bare) || null;
       if (!P || typeof P.windowAnalysis !== 'function' || typeof P.pdComputeResult !== 'function' || typeof P.beatTimes !== 'function') {
@@ -167403,11 +167518,11 @@
         var out = NS.activityEnvelope([-1, 0, 1], [2, 3, 4], [5, 6, 7], 0);
         T.eq('IntegratorDSP.activityEnvelope([-1,0,1],[2,3,4],[5,6,7],0) → out[0]', JSON.stringify(out[0]), '@undef');
       }
-      /* mutant: cmp > → >=  @ var hz = spo2.hz != null && isFinite(spo2.hz) && spo2.hz > 0 ? spo2.hz : 1;
-         qwen PROPERTY (MODEL-WRITTEN provenance, not a reviewed claim): The function correctly returns the start time of the first onset when desaturation events are detected, but in */
+      /* A rate of 0 places no onset. This leg pinned a stamp on a 1 Hz grid that nobody measured (residue
+         2026-12-18-desat-onsets-read-a-bad-rate-as-one-hertz). */
       {
         var out = NS.desatOnsetsFromSeries({ values: [99, 98, 97], t0Ms: 500, hz: 0 }, { windowSec: 0.5, dropPct: 1 });
-        T.eq('IntegratorDSP.desatOnsetsFromSeries({"values":[99,98,97],"t0Ms":500,"h → out[0]', JSON.stringify(out[0]), '500');
+        T.eq('IntegratorDSP.desatOnsetsFromSeries({"values":[99,98,97],"t0Ms":500,"h → out[0]', JSON.stringify(out[0]), '@undef');
       }
     });
 
@@ -174677,6 +174792,17 @@
       T.eq('a series that declares no rate carries hz null, never the nominal 1 Hz', noHz.series.spo2.hz, null);
       T.eq('…its samples are still carried', noHz.series.spo2.values.length, vals.length);
       T.eq('…and no onset is placed on a grid with no rate', I.desatOnsetsFromSeries(noHz.series.spo2, {}).length, 0);
+      /* A direct caller does not pass through the adapter, so the function refuses each bad rate itself. */
+      [0, -1, NaN, Infinity, -Infinity, null, undefined, '1'].forEach(function (bad) {
+        /* One steep fall: a rate read as 0 or as infinite still finds it, so the refusal alone gives no onset. */
+        var direct = { values: [99, 98, 90, 90], t0Ms: t0, hz: bad };
+        T.eq('a direct caller with a rate of ' + String(bad) + ' (' + typeof bad + ') gets no onset', I.desatOnsetsFromSeries(direct, {}).length, 0);
+      });
+      T.eq(
+        'CONTROL · the same samples with a rate of 2 place the onset on that grid',
+        JSON.stringify(I.desatOnsetsFromSeries({ values: dec.series.spo2.values, t0Ms: t0, hz: 2 }, {})),
+        JSON.stringify([t0 + 29500])
+      );
       T.eq('a declared rate of 0 is no rate either', A(mk({ hz: 0, values: vals }), 'OxyDex', 'f.json')[0].series.spo2.hz, null);
       T.eq('a non-finite declared rate is no rate either', A(mk({ hz: Number.NaN, values: vals }), 'OxyDex', 'f.json')[0].series.spo2.hz, null);
       T.eq('a direct caller with no rate gets no onset', I.desatOnsetsFromSeries({ t0Ms: t0, values: vals }, {}).length, 0);

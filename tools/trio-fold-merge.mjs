@@ -15,6 +15,7 @@
    from `opts.warn`, which lets a test read the warnings a merge emits instead of the console. */
 
 import { mergeClockResyncs, mergeOffsetSegments } from './trio-fold-clock.mjs';
+import { ivIntersect, ivSpan, mergeIv } from './trio-anchor.mjs';
 import { mergeBlankingSpans, mergePinnedSpans } from './trio-fold-validity.mjs';
 
 /* ── MERGING SESSIONS, AND WHY IT IS DONE ON PARSED RECORDS ────────────────────────────────
@@ -47,6 +48,13 @@ export function splitEcgByRate(recs) {
 }
 const ecgSessionSpan = (r) => ({ t0Ms: r.t0Ms, durSec: +(r.int16.length / r.fs).toFixed(1), fs: r.fs });
 const hoursOfSpans = (l) => +(l.reduce((s, r) => s + r.durSec, 0) / 3600).toFixed(2);
+
+/** Hours on which the KEPT sessions overlap every other leg. `legs` holds one merged interval list per leg
+ *  (`mergeIv`), in floating ms. A leg the night does not have is not passed, so it cannot empty the answer. */
+export function keptOverlapHours(sessionsKept, legs) {
+  const kept = mergeIv(sessionsKept.map((r) => [r.t0Ms, r.t0Ms + r.durSec * 1000]));
+  return ivSpan(legs.reduce((acc, l) => ivIntersect(acc, l), kept)) / 3600e3;
+}
 
 /** What the export says about the sessions `mergeEcg` left out, for `recording.timing`; `null` when none was. */
 export function sessionsLeftOutBlock(rec) {
