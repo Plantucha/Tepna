@@ -234,6 +234,11 @@
      "since": "2026-12-19",
      "wrapper": "writeRootOrDie",
      "reading": "`--collect` writes the tracked record under the tool's own root and a relative `--out` joins the same root; an absolute `--out` names its own tree, and the offline verdict and `--selftest` keep their reach"
+    },
+    "tools/probe-equivalence.mjs": {
+     "since": "2026-12-19",
+     "wrapper": "writeRootOrDie",
+     "reading": "`--emit` adds entries to the tracked ledger `tools/mutate-equivalence.json` under the tool's own root, so a run by full path from another checkout edited that tree; a run without the flag only prints and keeps its reach"
     }
    },
    "exempt": {
@@ -306,7 +311,6 @@
     "tools/ppg-foot-residual-sweep.mjs",
     "tools/ppi-jitter-vs-ecg.mjs",
     "tools/pre-statement-stamp.mjs",
-    "tools/probe-equivalence.mjs",
     "tools/qwen-agent.mjs",
     "tools/qwen-lead-check.mjs",
     "tools/qwen-mypy-fix.mjs",
@@ -565,6 +569,11 @@
      "since": "2026-12-19",
      "wrapper": "judgeRootOrDie",
      "reading": "`--all --check` sums the checks of every node recipe in its checkout, so a cross-checkout run would report ten nodes that did not answer; `--selftest` keeps its reach"
+    },
+    "tools/stmt-delete.mjs": {
+     "since": "2026-12-19",
+     "wrapper": "judgeRootOrDie",
+     "reading": "the workers score hard-link copies of the checkout the tool lives in, so a cross-checkout run would score a source the caller never changed; --selftest keeps its reach"
     }
    },
    "exempt": {

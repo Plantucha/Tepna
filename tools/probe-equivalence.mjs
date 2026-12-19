@@ -106,6 +106,7 @@ import vm from 'node:vm';
 import { gitShort, makeVerdict } from './verdict-emit.mjs';
 import { isCliEntry } from './argv-guard.mjs';
 import { exitFor } from './verdict-exit.mjs';
+import { writeRootOrDie } from './write-root.mjs';
 import { escapeRe } from './regex-escape-core.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -846,6 +847,9 @@ async function main() {
     console.error('       node tools/probe-equivalence.mjs --selftest');
     process.exit(2);
   }
+  /* `--emit` writes the tracked equivalence ledger beside this tool, so a run from another checkout
+     would edit the ledger of a tree that the caller never named. It refuses here, before the probe. */
+  if (EMIT) writeRootOrDie(import.meta.url);
 
   const batteryPath = join(ROOT, 'tools/probe-batteries', FILE.replace(/\.js$/, '') + '.mjs');
   if (!existsSync(batteryPath)) {

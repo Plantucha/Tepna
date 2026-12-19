@@ -23,6 +23,10 @@
  * THE JUDGE READING (§6 of `WRITE-ROOT-ADOPTION-2026-11-03-BRIEF.md`). The page reports on one named
  * checkout, `TEPNA_REPO` or the home checkout, and it reads `origin/main` there. The directory of the caller
  * never picks that tree, and the page names no verdict about the caller's work. So this tool keeps its reach.
+ *
+ * WRITE-ROOT READING (brief WRITE-ROOT-ADOPTION-2026-11-03 §3, `pending` row 2026-12-19). The page and
+ * its JSON go to `TEPNA_BOARD_DIR` or to the data folder in the home directory. No write lands in a
+ * checkout. The row stays pending, as the brief asks.
  */
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';

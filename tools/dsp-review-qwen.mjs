@@ -29,6 +29,11 @@
   Output:
     .git/tepna-mutation/dsp-review/<file>.review.jsonl   (journal, resumable by function hash)
     .git/tepna-mutation/dsp-review/REVIEW-REPORT.md      (aggregated, per-run regenerated)
+
+  WRITE-ROOT READING (brief WRITE-ROOT-ADOPTION-2026-11-03 §3, `pending` row 2026-12-19). The journal
+  and the report go to the mutation state folder, which the worktrees of one clone share. Only a machine
+  with no such folder falls back to the untracked `.dsp-review` beside this tool. The row stays pending,
+  as the brief asks.
 */
 import { readFileSync, writeFileSync, appendFileSync, mkdirSync, mkdtempSync, rmSync, existsSync, readdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
