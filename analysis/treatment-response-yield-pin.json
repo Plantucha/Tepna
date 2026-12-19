@@ -24,7 +24,7 @@
       "dex-escape.js": "f0d38619047a",
       "oxydex-util.js": "9b2280a2b304",
       "oxydex-profile.js": "f5eb30997e7c",
-      "oxydex-dsp.js": "d39e3f8d31c6"
+      "oxydex-dsp.js": "0f88d284cadf"
     },
     "pulse": {
       "synth-gen.js": "fe16031df86b",
@@ -942,11 +942,18 @@
       "old": "15003a7408a3",
       "new": "d39e3f8d31c6",
       "reason": "LAPAT-OXYDEX-PORT: ahiEst gets the ungated 3 % rate and a null Lapat estimate. No existing field changes. The paper-scale rerun holds 233 tx / 239 flat, so the counts did not move."
+    },
+    {
+      "date": "2026-12-19",
+      "file": "oxydex-dsp.js",
+      "old": "d39e3f8d31c6",
+      "new": "0f88d284cadf",
+      "reason": "LAPAT-OXYDEX-PORT: the published Lapat coefficients enter, and the night summary ranks ahiLapatA2a in place of ahiODI4. No other existing field changes. The paper-scale rerun holds 233 tx / 239 flat, so the counts did not move."
     }
   ],
-  "measuredAt": "2026-12-19T03:58:44.891Z",
+  "measuredAt": "2026-12-19T04:45:32.179Z",
   "producedBy": {
     "tool": "tools/treatment-response-yield-pin.mjs",
-    "commit": "69cc660b0"
+    "commit": "cb7173699"
   }
 }
