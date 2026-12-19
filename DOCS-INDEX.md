@@ -103,7 +103,7 @@ first — this index maps the ~60 *markdown* docs; the block below surfaces the 
 | [`MULTI-SENSOR-DERIVATIONS-2026-07-16-BRIEF.md`](briefs/MULTI-SENSOR-DERIVATIONS-2026-07-16-BRIEF.md) | **Scoping/agenda** | Brief *(DONE 2026-07-17)* |
 | [`BATTERY-VS-SIGNAL-QUALITY-2026-11-29-BRIEF.md`](briefs/BATTERY-VS-SIGNAL-QUALITY-2026-11-29-BRIEF.md) | **Does battery percent change signal quality? The pre-state, then the run** | Brief *(DONE 2026-11-29)* |
 | [`SIGNAL-QUALITY-TABLE-2026-11-14-BRIEF.md`](briefs/SIGNAL-QUALITY-TABLE-2026-11-14-BRIEF.md) | **Per-channel sensor quality table on every Dex; ECGDex pilot** | Brief *(IN-PROGRESS 2026-11-14)* |
-| [`COMBINATOR-2026-11-14-BRIEF.md`](briefs/COMBINATOR-2026-11-14-BRIEF.md) | **Raw-signal combination with per-window σ; consumes the signal-quality table** | Brief *(PROPOSED 2026-11-14)* |
+| [`COMBINATOR-2026-11-14-BRIEF.md`](briefs/COMBINATOR-2026-11-14-BRIEF.md) | **Raw-signal combination with per-window σ; consumes the signal-quality table** | Brief *(IN-PROGRESS 2026-12-19)* |
 | [`MULTI-SENSOR-DERIVATIONS-FOLLOWUPS-2026-07-18-BRIEF.md`](briefs/MULTI-SENSOR-DERIVATIONS-FOLLOWUPS-2026-07-18-BRIEF.md) | **What executing four fusions (§1.1·§1.2·§2.2·§2.4) surfaced.** | Brief *(IN-PROGRESS 2026-09-05)* |
 | [`WRIST-STAGER-AGREEMENT-2026-11-29-BRIEF.md`](briefs/WRIST-STAGER-AGREEMENT-2026-11-29-BRIEF.md) | **Should PpgDex publish sleep stages, and under which motion treatment?** Chest-vs-wrist concordance over 127 trio nights; 0 of 10,084 wrist epochs reach the stager's absolute motion gates. | Brief *(DONE 2026-11-29)* |
 | [`MOTIONDEX-BUILD-2026-07-17-BRIEF.md`](briefs/MOTIONDEX-BUILD-2026-07-17-BRIEF.md) | **Build brief for MotionDex — the fleet's motion / IMU node.** | Brief *(DONE 2026-07-18)* |
