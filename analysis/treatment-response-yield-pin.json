@@ -32,7 +32,7 @@
       "kernel-constants.js": "a76d3b2e9397",
       "clock.js": "14cfe2fde372",
       "clock-seam.js": "2f0de1c7c5c7",
-      "pulsedex-dsp.js": "8e5bab26a8e2"
+      "pulsedex-dsp.js": "5cccaaa6f24d"
     }
   },
   "yield": {
@@ -935,11 +935,18 @@
       "old": "a03f10a6bd59",
       "new": "15003a7408a3",
       "reason": "EDGE-SETTLE-FLOOR items 4 and 6: the 5-min grid opens at the settled start, and processNight takes an optional common window. The cohort worker passes neither. The paper-scale rerun holds 233 tx / 239 flat, so the counts did not move."
+    },
+    {
+      "date": "2026-12-19",
+      "file": "pulsedex-dsp.js",
+      "old": "8e5bab26a8e2",
+      "new": "5cccaaa6f24d",
+      "reason": "MSX-32: a short run of flagged beats leaves the whole-record HRV, and the excluded share stands beside it. The paper-scale rerun holds 233 tx / 239 flat, so the counts did not move."
     }
   ],
-  "measuredAt": "2026-12-17T21:35:57.822Z",
+  "measuredAt": "2026-12-19T06:08:54.842Z",
   "producedBy": {
     "tool": "tools/treatment-response-yield-pin.mjs",
-    "commit": "f7d374282"
+    "commit": "612fbd925"
   }
 }
