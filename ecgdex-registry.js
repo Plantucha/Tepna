@@ -186,7 +186,14 @@
       evidence: 'emerging',
       cite: 'Heart-rate deceleration capacity (Bauer 2006) — vagal/mortality marker'
     },
-    respRate: { label: 'Resp Rate', unit: 'br/min', goodDirection: 'down', depth: 'advanced', evidence: 'emerging', cite: 'ECG-derived respiration (EDR) — surrogate, not a flow sensor' },
+    respRate: {
+      label: 'Resp Rate',
+      unit: 'br/min',
+      goodDirection: 'down',
+      depth: 'advanced',
+      evidence: 'emerging',
+      cite: 'Breathing peak of the heart-rate spectrum (respiratory sinus arrhythmia) — surrogate, not a flow sensor. `edrResp` is the other ECG route: R-peak amplitude'
+    },
     sd1sd2: { label: 'SD1/SD2', unit: '', goodDirection: 'up', depth: 'research', evidence: 'emerging', cite: 'Poincaré SD1/SD2 ratio — nonlinear short/long balance' },
     ellArea: {
       label: 'Ellipse area',
@@ -229,7 +236,7 @@
       goodDirection: 'down',
       depth: 'advanced',
       evidence: 'experimental',
-      cite: 'Respiration from chest-axis accelerometer FFT (0.15–0.45 Hz) — device-dependent surrogate. Against EDR over 45 real nights: median r 0.07, MAE 2.5 br/min, LoA −4…+7.5 br/min (docs/ECGDEX-RRACC-EDR-AGREEMENT-2026-09-01.md) — not cross-validated by the ECG'
+      cite: 'Respiration from chest-axis accelerometer FFT (0.15–0.45 Hz) — device-dependent surrogate. Against the 5-min breathing peak of the heart-rate spectrum over 45 real nights: median r 0.07, MAE 2.5 br/min, LoA −4…+7.5 br/min (docs/ECGDEX-RRACC-EDR-AGREEMENT-2026-09-01.md) — not cross-validated by the ECG'
     },
     /* ── Device-HR cross-check card (ecgdex-app.js renderHRValidation) — tiers added 2026-12-02,
        Tern batch 68 A7. These two labels resolved to nothing, so the rows stayed bare (#6481). Each
@@ -257,7 +264,7 @@
       goodDirection: 'up',
       depth: 'advanced',
       evidence: 'emerging',
-      cite: 'Bland–Altman agreement of ACC-respiration vs ECG-derived respiration. It is the AGREEMENT STATISTIC, not a verdict — and measured over 45 real nights the verdict is negative (median r 0.07, LoA −4…+7.5 br/min on a ~16 br/min mean; docs/ECGDEX-RRACC-EDR-AGREEMENT-2026-09-01.md). Read the number; it does not certify either signal'
+      cite: 'Bland–Altman agreement of ACC-respiration vs the breathing peak of the heart-rate spectrum in each 5-min epoch (`respRate`, not the R-peak amplitude rate `edrResp`). It is the AGREEMENT STATISTIC, not a verdict — and measured over 45 real nights the verdict is negative (median r 0.07, LoA −4…+7.5 br/min on a ~16 br/min mean; docs/ECGDEX-RRACC-EDR-AGREEMENT-2026-09-01.md). Read the number; it does not certify either signal'
     },
     /* 🔓 WAS FLAGGED DORMANT — AND THE FLAG WAS FALSE, the same way (see `rraccRate` above). This one
        is surfaced by `_accCardAgreement` ("Disagreement", ecgdex-app.js) AND reaches the node export as
@@ -270,7 +277,7 @@
       goodDirection: 'down',
       depth: 'advanced',
       evidence: 'heuristic',
-      cite: 'Share of paired epochs with |RRacc − EDR| > 3 br/min — an internal rule-of-thumb threshold flag, not a validated agreement statistic (Pearson r / MAE / bias are the agreement stats)'
+      cite: 'Share of paired epochs with |RRacc − EDR| > 3 br/min, where EDR is the breathing peak of the heart-rate spectrum — an internal rule-of-thumb threshold flag, not a validated agreement statistic (Pearson r / MAE / bias are the agreement stats)'
     },
     /* THE ACC CARD'S POSTURE, registered so it can be badged (DEEP-AUDIT-VI F4). The card surfaces a
        named body position, a tilt angle and per-posture % pills — measurements reaching the eye, so

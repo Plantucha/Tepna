@@ -49,6 +49,18 @@
       "identifier": "10.5281/zenodo.24862625",
       "scheme": "doi",
       "resource_type": "publication-preprint"
+    },
+    {
+      "relation": "isRequiredBy",
+      "identifier": "https://github.com/Plantucha/busit",
+      "scheme": "url",
+      "resource_type": "software"
+    },
+    {
+      "relation": "isReferencedBy",
+      "identifier": "10.5281/zenodo.25344371",
+      "scheme": "doi",
+      "resource_type": "software"
     }
   ]
 }

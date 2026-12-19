@@ -1613,6 +1613,8 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
     }
     // breathing tie: ACC-derived resp vs ECG-derived (EDR / Lomb) respiration
     const edrResp = r.crc && r.crc.respFromEDR ? r.crc.respFromEDR : r.respRate || null;
+    /* ECGDex derives breathing in two ways, and "EDR" named both. The chip says which one it shows. */
+    const edrSource = r.crc && r.crc.respFromEDR ? 'R-peak amplitude' : 'heart-rate spectrum';
     const accResp = a.respConfident ? a.respRate : null;
     const dResp = edrResp != null && accResp != null ? +Math.abs(accResp - edrResp).toFixed(1) : null;
     const respPill =
@@ -1676,17 +1678,17 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
     </div>
     <div class="gang-summary">
       <div class="gang-pill">${evBadge('ACC breathing')}<b>ACC breathing ${accResp != null ? accResp + ' br/min' : '—'}</b>${accResp != null ? ' · axis ' + a.respAxis : ' (motion-limited)'}</div>
-      ${edrResp != null ? `<div class="gang-pill">${evBadge('ECG/EDR breathing')}ECG/EDR breathing <b>${edrResp}</b> br/min</div>` : ''}
+      ${edrResp != null ? `<div class="gang-pill">${evBadge('ECG/EDR breathing')}ECG/EDR breathing <b>${edrResp}</b> br/min · from the ${edrSource}</div>` : ''}
       ${dResp != null ? `<div class="gang-pill" style="border-color:${dResp < 2 ? UI.COLORS.green : dResp < 4 ? UI.COLORS.amber : UI.COLORS.red}">${evBadge('Δ br/min')}Δ ${dResp} br/min ${respPill}</div>` : ''}
     </div>
     ${motionChart}
     <div class="q-note" style="margin-top:8px"><b>Three ties to the ECG, no extra interpretation needed.</b>
       <b>Posture:</b> body position from the accelerometer gravity vector (tilt ${a.tiltDeg}° → ${a.posture}) — context the ECG can't give on its own (e.g. orthostatic vs supine HRV).
-      <b>${evBadge('RRacc–EDR Agreement')}Breathing:</b> respiration from chest-axis ACC movement vs the ECG-derived (EDR) respiration. ${
+      <b>${evBadge('RRacc–EDR Agreement')}Breathing:</b> respiration from chest-axis ACC movement vs the ECG-derived (EDR) respiration. In the 5-min epochs, EDR is the breathing peak of the heart-rate spectrum. ${
         ag
           ? `Across <b>${ag.n}</b> paired 5-min epochs the 95% limits of agreement are <b>${ag.loa[0]} … +${ag.loa[1]}</b> br/min (bias ${ag.meanDelta > 0 ? '+' : ''}${ag.meanDelta}), and <b>${ag.disagreeRate}%</b> of epochs differ by more than 3 br/min — so the two are a cross-CHECK, not a cross-validation of each other. Over 45 real nights this comparison does not establish agreement (median r 0.07, limits −4 … +7.5 br/min); read each rate on its own evidence badge.`
           : 'Too few paired epochs to state agreement — no agreement claim is made.'
-      }${dResp != null ? ` The whole-night means differ by ${dResp} br/min, which compares two averages and is not an agreement statistic.` : ''}
+      }${dResp != null ? ` The whole-night means differ by ${dResp} br/min, which compares two averages and is not an agreement statistic. That ECG mean comes from the ${edrSource}.` : ''}
       ${motionTie}
       <span style="opacity:.7">${r.source === 'synthetic' ? 'ACC here is synthetic ground truth. ' : ''}Posture labelling depends on sensor mounting; tilt angle is mount-independent. Informational.</span></div>` +
       extraCards;
@@ -1840,6 +1842,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
     }
     return `<section class="section-card" data-tier="secondary" id="accAgreementCard">
     <div class="section-card-title">${evBadge('RRacc vs EDR Agreement')}RRacc vs EDR Agreement</div>
+    <div class="q-note" style="margin-bottom:8px"><b>Source of EDR on this card:</b> the breathing peak of the heart-rate spectrum in each 5-min epoch (respiratory sinus arrhythmia). It is not the “EDR resp rate” of ECGDex, which comes from the R-peak amplitude.</div>
     ${body}
     <div class="q-note" style="margin-top:8px">Disagreement may reflect body-movement artifact in the ACC or ECG motion noise — cross-reference with the motion trace above. Bland–Altman: x = mean of the pair, y = RRacc − EDR; dashed lines = bias (blue) and ± 1.96 SD limits of agreement (grey). x = (RRacc + EDR)/2 and y = RRacc − EDR share EDR, so epochs with one RRacc value a sit on the line y = 2a − 2x. RRacc is the 30-s FFT peak refined between bins, so it is not held to the 1.875 br/min bin grid (8 Hz ÷ 256) and the cloud does not form those lines. Parallel lines of slope −2 here mean a quantised RRacc, not a physiological coupling. Across the night: the per-5-min RRacc (median of high-confidence 30-s epochs) and EDR; a gap is an epoch with no value, never bridged.</div>
   </section>`;

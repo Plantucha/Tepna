@@ -11,6 +11,10 @@
 5-min epochs differing by more than 3 br/min. This is a legitimate outcome, not a deferral: it is what
 the grade now rests on, and the registry cite points here.
 
+**Note of 2026-12-19: the source of EDR in this table.** The agreement block reads `epochs[].resp`. That
+is the breathing peak of the heart-rate spectrum in each 5-min epoch (`respRate`). It is not `edrResp`,
+which comes from the R-peak amplitude. No figure here changes.
+
 ## 1 - Why this exists
 
 `rraccRate` carried `evidence: 'emerging'` and a `dormant: true` flag asserting it reached "no export

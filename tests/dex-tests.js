@@ -37408,6 +37408,25 @@
       T.ok('…and the dateless entry is named', /1 entr\(ies\) carry no night date/.test(TC.corpusVerdict(dateless).why));
       T.eq('a solved set of one version over a two-version directory says so (F1)', [TC.corpusVerdict(oneSide).state, TC.corpusVerdict(oneSide).mixedDirectory], ['homogeneous', true]);
       T.eq('…and a one-version directory does not', TC.corpusVerdict(homo).mixedDirectory, false);
+
+      // ── the fold's code digest: one host-axis generation can hold two code versions ──
+      var C = function (night, code, solved) {
+        var n = N(night, 'device+host', solved);
+        n.code = code;
+        return n;
+      };
+      var twoFolds = TC.cohortSplit([C('2026-06-10', 'aaaa', true), C('2026-06-11', 'aaaa', true), C('2026-08-01', 'bbbb', true)]);
+      T.eq('two digests in disjoint date ranges ⇒ confounded', TC.corpusVerdict(twoFolds).state, 'confounded');
+      T.ok('…with each digest and its solved count named', /code aaaa 2 \(2 solved\), post-host-axis · code bbbb 1 \(1 solved\)/.test(TC.corpusVerdict(twoFolds).why));
+      T.eq('two interleaved digests ⇒ mixed', TC.corpusVerdict(TC.cohortSplit([C('2026-06-10', 'aaaa'), C('2026-06-11', 'bbbb'), C('2026-06-12', 'aaaa')])).state, 'mixed');
+      T.eq('one digest ⇒ homogeneous', TC.corpusVerdict(TC.cohortSplit([C('2026-06-10', 'aaaa', true), C('2026-06-11', 'aaaa', true)])).state, 'homogeneous');
+      T.eq('a second digest that solved no night enters no median', TC.corpusVerdict(TC.cohortSplit([C('2026-06-10', 'aaaa', true), C('2026-08-01', 'bbbb', false)])).state, 'homogeneous');
+      T.eq('a night with no readable digest is not the version beside it', TC.corpusVerdict(TC.cohortSplit([C('2026-06-10', 'aaaa', true), C('2026-06-11', null, true)])).quotable, false);
+      T.eq('…and a dropped field beside stamped nights reads the same', TC.corpusVerdict(TC.cohortSplit([C('2026-06-10', 'aaaa', true), N('2026-06-11', 'device+host', true)])).quotable, false);
+      var unstamped = TC.corpusVerdict(TC.cohortSplit([C('2026-06-10', null, true), C('2026-06-11', null, true)]));
+      T.eq('all nights unrecorded ⇒ refused, not one version', unstamped.state, 'unreadable');
+      T.ok('…and the refusal names the digest', /no night in the median carries a readable fold code digest/.test(unstamped.why));
+      T.eq('…also when a recorded cohort solved nothing', TC.corpusVerdict(TC.cohortSplit([C('2026-06-10', null, true), C('2026-06-11', 'aaaa', false)])).state, 'unreadable');
       T.ok('an empty corpus prints a line that says so (F2)', /EMPTY — no nights were read/.test(TC.corpusLine(null) || ''));
     });
 
@@ -154096,6 +154115,12 @@
       if (app) {
         var accFn = app.slice(app.indexOf('function renderACCComparison'), app.indexOf('function accExtraCards'));
         T.ok('ANTI-VACUITY · renderACCComparison was located in the source', accFn.length > 500, accFn.length + ' chars');
+        T.ok(
+          'the strip names the source of the ECG rate that it shows',
+          accFn.indexOf('br/min · from the ${edrSource}') > 0 && accFn.indexOf("respFromEDR ? 'R-peak amplitude' : 'heart-rate spectrum'") > 0
+        );
+        var agFn = app.slice(app.indexOf('function _accCardAgreement'), app.indexOf('function _accCardAgreement') + 12000);
+        T.ok('the agreement card names the heart-rate spectrum as its EDR', agFn.indexOf('Source of EDR on this card:</b> the breathing peak of the heart-rate spectrum') > 0);
         ['ACC breathing', 'ECG/EDR breathing', 'Δ br/min', 'Body position'].forEach(function (lbl) {
           T.ok("renderACCComparison badges '" + lbl + "'", accFn.indexOf("evBadge('" + lbl + "')") >= 0, 'no evBadge call for this chip — the number reaches the eye unbadged');
         });
@@ -154121,6 +154146,12 @@
         'edrAgreement no longer calls itself a cross-validation — it is the statistic, and the answer was negative',
         !/a cross-validation of two surrogate/.test(REG.edrAgreement.cite) && /does not establish agreement|verdict is negative/.test(REG.edrAgreement.cite)
       );
+      /* Two ECG routes carry the word EDR. The agreement reads `epochs[].resp`, the heart-rate spectrum. */
+      T.ok(
+        'edrAgreement names its ECG source and the route that it does not use',
+        /heart-rate spectrum/.test(REG.edrAgreement.cite) && /not the R-peak amplitude rate `edrResp`/.test(REG.edrAgreement.cite)
+      );
+      T.ok('respRate names the heart-rate spectrum, and edrResp does not', /heart-rate spectrum/.test(REG.respRate.cite) && !/heart-rate spectrum/.test(REG.edrResp.cite));
       T.eq('accPosture is registered `experimental`, inheriting MotionDex supineFrac’s reasoning', REG.accPosture.evidence, 'experimental');
       T.ok('…citing the uncalibrated device frame rather than a validation it does not have', /UNCALIBRATED/.test(REG.accPosture.cite) && /MotionDex supineFrac/.test(REG.accPosture.cite));
       T.eq('edrDisagree keeps `heuristic` — the 27 % median is consistent with a rule-of-thumb flag', REG.edrDisagree.evidence, 'heuristic');
