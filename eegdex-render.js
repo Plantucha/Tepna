@@ -65,6 +65,9 @@
     'no-sleep-onset': 'sleep never began in this recording',
     'no-rem-epoch': 'no epoch was scored REM',
     'under-two-scored-epochs': 'under two scored epochs, so no transition exists',
+    'record-began-asleep': 'the first scored epoch is already sleep, so nothing measured how long sleep took to begin',
+    'onset-unobserved': 'REM is the first sleep seen, after epochs that nobody scored, so the true onset is unknown',
+    'unknown-stage-name': 'the stage model gave a name that this page does not know, so no figure is computed',
     'scored-minority-of-record': 'the unscored epochs outnumber the scored ones, so a share over the scored epochs describes the minority of the record'
   };
 
@@ -86,6 +89,26 @@
     ['Shifts', 'stageShifts', 0, ''],
     ['REM Per', 'remPeriods', 0, '']
   ];
+
+  /* A RECORD LONGER THAN ONE NIGHT SAYS SO (residue 2026-12-18-eegdex-day-long-record-read-as-one-night).
+     The architecture reads the whole record as ONE sleep period. On a day-long record the wake of the
+     day then counts as wake after sleep onset, and a nap sets the sleep latency. The record is one
+     continuous stretch, so the 2026-09-17 ruling applies: the figures stay and the page names the span.
+
+     12 h IS A PAGE RULE, half a civil day. Nothing fitted or validated it, and it is no clinical limit. It only
+     decides when the note prints, and no figure on the page depends on it. */
+  var ONE_NIGHT_MAX_H = 12;
+
+  function longRecordNote(summary) {
+    if (!summary || summary.nEpochs == null || !isFinite(summary.nEpochs)) return '';
+    var h = (summary.nEpochs * (summary.epochSec || 30)) / 3600;
+    if (!(h > ONE_NIGHT_MAX_H)) return '';
+    return (
+      '<p class="chart-note">\u26a0 This record covers ' +
+      num(h, 1) +
+      ' h, and this page reads it as one night. Wake during the day counts as WASO and lowers SE, and a nap can set SOL and REM Lat. Cut the record to the night before you read these figures. The 12 h limit for this note is a page rule, not a validated limit.</p>'
+    );
+  }
 
   function num(v, d) {
     return v == null || !isFinite(v) ? '—' : (+v).toFixed(d == null ? 1 : d);
@@ -506,6 +529,7 @@
       i,
       e,
       why;
+    out = longRecordNote(summary);
     for (i = 0; i < ARCH_ROWS.length; i++) {
       e = ARCH_ROWS[i];
       if (a[e[1]] == null) {
@@ -1398,7 +1422,7 @@
     var title = $('egKPI');
     if (title) title.style.display = '';
     var sn = synthNote(summary);
-    fill('egHypnoCard', 'egHypno', sn + hypnoHtml(summary, truth));
+    fill('egHypnoCard', 'egHypno', sn + longRecordNote(summary) + hypnoHtml(summary, truth));
     fill('egArchCard', 'egArch', sn + archHtml(summary));
     fill('egBandsCard', 'egBands', sn + bandHtml(summary));
     /* THE FIVE FIGURES, each one carrying the same `synthNote` as the tables above. A chart over the
@@ -1556,7 +1580,7 @@
     if (grid) setHTML(grid, k);
     if (anchor) anchor.style.display = '';
     var sn = synthNote(v);
-    fill('egHypnoCard', 'egHypno', sn + hypnoHtml(v, null));
+    fill('egHypnoCard', 'egHypno', sn + longRecordNote(v) + hypnoHtml(v, null));
     fill('egArchCard', 'egArch', sn + archHtml(v));
     fill('egBandsCard', 'egBands', sn + bandHtml(v));
     fill('egAbsenceCard', 'egAbsence', sn + absenceHtml(v));
@@ -1611,6 +1635,7 @@
     hypPer: hypPer,
     hypModal: hypModal,
     archHtml: archHtml,
+    longRecordNote: longRecordNote,
     bandHtml: bandHtml,
     qualityHtml: qualityHtml,
     sqTable: sqTable,
