@@ -90,28 +90,29 @@ reads raw streams. This brief depends on `SIGNAL-QUALITY-TABLE-2026-11-14-BRIEF.
 
 The population is the archive from 2026-11-25 to 2026-12-18: each night with H10 ECG, H10 acceleration, Verity
 pulse and ring pulse. That gives 24 nights, and none of them holds CPAP data. The pair differences of all
-nights pool into one hat. The interval resamples whole nights.
+nights pool into one hat. The interval resamples whole nights. The figures come from the R-peak detector of PR 8266.
+The earlier detector gave each σ of these two tables within 0.10 of the value here.
 
 | heart rate, 22 nights | σ, bpm | 95 % interval | weight |
 |---|---|---|---|
-| H10 ECG | 0.16 | 0.12 to 0.19 | 0.63 |
-| Verity pulse | 0.24 | 0.20 to 0.27 | 0.29 |
-| ring pulse | 0.47 | 0.28 to 0.67 | 0.07 |
+| H10 ECG | 0.15 | 0.08 to 0.20 | 0.66 |
+| Verity pulse | 0.24 | 0.20 to 0.28 | 0.27 |
+| ring pulse | 0.49 | 0.29 to 0.70 | 0.06 |
 | combined | 0.13 | | |
 
 | breathing rate, 24 nights | σ, breaths per minute | 95 % interval | weight |
 |---|---|---|---|
-| chest acceleration | 0.81 | 0.38 to 1.08 | 0.81 |
-| Verity beat timing | 2.56 | 2.31 to 2.74 | 0.05 |
-| ring beat timing | 2.84 | 2.65 to 2.99 | 0.05 |
-| ECG amplitude | 2.96 | 2.66 to 3.29 | 0.06 |
-| ECG beat timing | 2.99 | 2.73 to 3.22 | 0.03 |
-| combined | 0.73 | | |
+| chest acceleration | 0.83 | 0.58 to 1.04 | 0.80 |
+| Verity beat timing | 2.59 | 2.33 to 2.79 | 0.05 |
+| ring beat timing | 2.85 | 2.65 to 3.03 | 0.05 |
+| ECG beat timing | 2.90 | 2.69 to 3.05 | 0.03 |
+| ECG amplitude | 2.96 | 2.65 to 3.24 | 0.06 |
+| combined | 0.75 | | |
 
 **What it says**
 - For heart rate the ECG is the best source, and each other source adds a little.
 - For breathing rate the chest acceleration carries the answer. The other four err by three to four times as much.
-- The combination states 0.73 against 0.81 for the chest acceleration alone. That gain is smaller than the interval.
+- The combination states 0.75 against 0.83 for the chest acceleration alone. That gain is smaller than the interval.
 
 **Limits**
 - The hat sees errors only where two sources differ. An error that all sources share stays invisible, so each σ is
@@ -125,8 +126,8 @@ nights pool into one hat. The interval resamples whole nights.
 
 **The score against the CPAP rate.** It ran once on 2026-12-19, from a plan with time stamps that stood before any
 score. The status is SHORTFALL, and the plan expected it. The criterion was a one-sided sign test, p of 0.05 or
-less: the combined rate errs less than the best single source on more nights than chance gives. The figures stay
-private.
+less: the combined rate errs less than the best single source on more nights than chance gives. It
+read the beats of the earlier detector. The figures stay private.
 
 **What follows from it.** A breathing rate takes the chest acceleration where it exists. The combined rate does not
 go to a surface. The heart rate table has no outside reference yet, so its gain is a statement of the hat alone.
@@ -137,28 +138,28 @@ The population is the same 24 box nights. MotionDex gives each 30 s epoch of the
 one moving epoch makes a window of 5 minutes `moved`. A night counts when both states hold 24 windows or more.
 The interval belongs to the difference of the two variances, and it resamples whole nights.
 
-| heart rate, 6 nights | σ still, bpm | σ moved, bpm | variance, moved less still | 95 % interval |
+| heart rate, 8 nights | σ still, bpm | σ moved, bpm | variance, moved less still | 95 % interval |
 |---|---|---|---|---|
-| H10 ECG | 0.05 | 0.19 | 0.03 | 0.01 to 0.06 |
-| Verity pulse | 0.08 | 0.33 | 0.10 | 0.06 to 0.14 |
-| ring pulse | 0.23 | 0.38 | 0.09 | 0.00 to 0.19 |
+| H10 ECG | 0.14 | 0.22 | 0.03 | -0.01 to 0.06 |
+| Verity pulse | 0.03 | 0.31 | 0.10 | 0.07 to 0.12 |
+| ring pulse | 0.54 | 0.59 | 0.06 | -0.03 to 0.19 |
 
 | breathing rate, 8 nights | σ still, breaths per minute | σ moved | variance, moved less still | 95 % interval |
 |---|---|---|---|---|
-| chest acceleration | 1.30 | 0.87 | -0.94 | -2.55 to 0.37 |
-| ECG beat timing | 2.67 | 3.18 | 2.98 | 1.03 to 5.30 |
-| ECG amplitude | 1.98 | 3.14 | 5.94 | 2.44 to 9.38 |
-| Verity beat timing | 2.58 | 2.79 | 1.14 | -1.36 to 3.65 |
-| ring beat timing | 2.62 | 3.20 | 3.35 | 1.62 to 5.79 |
+| chest acceleration | 1.11 | 0.87 | -0.48 | -2.05 to 0.62 |
+| ECG beat timing | 2.74 | 3.26 | 3.11 | 1.31 to 4.71 |
+| ECG amplitude | 2.24 | 3.28 | 5.75 | 3.07 to 8.87 |
+| Verity beat timing | 2.82 | 2.94 | 0.71 | -1.83 to 3.59 |
+| ring beat timing | 2.61 | 3.34 | 4.37 | 2.45 to 6.67 |
 
 **What it says**
-- For heart rate the ECG and the Verity err more when the sleeper moves. The interval of the ring starts at 0.00,
-  so the ring stays undecided.
+- For heart rate the Verity errs more when the sleeper moves. The intervals of the ECG and the ring hold 0, so the
+  data does not decide these two. With the earlier detector, 6 nights counted and the ECG interval stayed above 0.
 - For breathing rate three of the five sources err more in movement: both ECG sources and the ring.
 - The data does not decide the chest acceleration or the Verity beat timing, because each interval holds 0.
 
 **Limits**
-- Most nights drop out, because few nights hold 24 windows of each state. Six and eight nights of one person make
+- Most nights drop out, because few nights hold 24 windows of each state. Eight nights of one person make
   a small sample.
 - The motion state comes from the same sensor as the chest breathing rate. So that row is not independent of the
   split.
