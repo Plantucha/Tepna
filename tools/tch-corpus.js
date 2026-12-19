@@ -58,10 +58,22 @@
     return marker === null ? 'pre-host-axis' : 'post-host-axis';
   }
 
+  /* The marker dates ONE code change. The fold stamp names the code closure that wrote the night, so two
+     folds on the same side of the host-axis change are still two versions. Measured 2026-12-19: 33 nights
+     of one digest and 132 of another, OxyDex sigma 1.10 against 0.34, read as one version.
+     A caller that reads stamps passes `code` on every night: the digest, or null when the night has no
+     readable digest. `null` is its own cohort: an unrecorded version is not the version beside it. */
+  function codeCohortOf(base, code) {
+    return base + (code == null ? CODE_UNRECORDED : ' \u00b7 code ' + code);
+  }
+  var CODE_UNRECORDED = ' \u00b7 code unrecorded';
+
   /**
    * Split nights into producing-code cohorts.
    *
-   * @param nights [{ night:'YYYY-MM-DD', marker, solved? }]
+   * @param nights [{ night:'YYYY-MM-DD', marker, solved?, code? }]
+   *        code = the fold's code digest, null = no readable digest. When one night carries the field,
+   *        each cohort is split by it, and a night without the field counts as unrecorded.
    *        marker = the tri-state cohortOf input · solved = whether the night contributed a σ solution
    *        (optional; when any night carries it, the mixed/confounded verdict fires only when two
    *        cohorts BOTH contribute solutions — an unsolved cohort cannot confound a median it never
@@ -87,7 +99,9 @@
     var dateless = 0;
     var cohorted = 0;
     var any = false;
+    var hasCodeInfo = false;
     var i, c, n;
+    for (i = 0; i < nights.length; i++) if (nights[i] && nights[i].code !== undefined) hasCodeInfo = true;
     for (i = 0; i < nights.length; i++) {
       n = nights[i];
       if (!n || !n.night) {
@@ -104,6 +118,7 @@
         continue;
       }
       if (c === 'post-host-axis') markersSeen++;
+      if (hasCodeInfo) c = codeCohortOf(c, n.code);
       if (!cohorts[c]) cohorts[c] = [];
       cohorts[c].push(n.night);
       cohorted++;
@@ -146,6 +161,7 @@
       solvedUncohorted: solvedUncohorted,
       solvedByCohort: solvedByCohort,
       hasSolvedInfo: hasSolvedInfo,
+      hasCodeInfo: hasCodeInfo,
       solvedUnknown: hasSolvedInfo ? solvedUnknown : 0,
       dateless: dateless,
       cohorted: cohorted,
@@ -194,6 +210,12 @@
     /* WXT-12 (Shrike 840 S3): an entry with no night date is in `total` and in no cohort, so the count
        of cohorted nights is `cohorted`, never `total - uncohorted`. The dateless entries are named. */
     if (split.dateless > 0) uncNote += ' (' + split.dateless + ' entr(ies) carry no night date and are counted in no cohort)';
+    /* One cohort of unrecorded code is not one version: nothing says that its nights share a digest. */
+    var inMedian = names.filter(function (c) {
+      return !split.hasSolvedInfo || (split.solvedByCohort[c] || 0) > 0; // absence-ok: the split counts every solved === true night, so a cohort with no key solved none
+    });
+    if (split.hasCodeInfo && inMedian.length === 1 && inMedian[0].slice(-CODE_UNRECORDED.length) === CODE_UNRECORDED)
+      return { state: 'unreadable', quotable: false, why: 'no night in the median carries a readable fold code digest, so nothing shows that one code version wrote them' + uncNote };
     if (split.homogeneous) return { state: 'homogeneous', quotable: true, mixedDirectory: false, why: 'all ' + split.cohorted + ' cohorted night(s) from one producing code version' + uncNote };
     /* ── THE BANNER NEEDS TWO COHORTS IN THE MEDIAN, NOT TWO COHORTS IN THE DIRECTORY ───────────
        A mixed corpus is refused because the median moves with the mix — but a cohort whose nights

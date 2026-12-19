@@ -38,8 +38,9 @@
  *   node tools/tch-multinight.mjs --json             # machine-readable rows
  * ════════════════════════════════════════════════════════════════════════ */
 
-import { readFileSync, existsSync, readdirSync } from 'node:fs';
+import { readFileSync, existsSync, readdirSync, mkdtempSync, writeFileSync, rmSync } from 'node:fs';
 import { join, dirname } from 'node:path';
+import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
 import { printVerdict, undeclaredVerdict, verdictSample } from './verdict-undeclared.mjs';
@@ -131,6 +132,7 @@ function runNight(night, labels) {
     label: night.label,
     n: al.keys.length,
     marker: night.marker,
+    code: night.code,
     // The hat is only a THREE-cornered hat if all three corners are timed; see loadNight.
     method: night.pseudo ? 'pseudo-three-cornered-hat' : 'three-cornered-hat',
     evidence: night.pseudo ? 'heuristic' : null,
@@ -362,6 +364,22 @@ function scoredSnapshot(snap, notNights) {
   return { ...snap, n: nights.length, nights, digest: digestNights(nights), admittedNonNight: (snap.admittedNonNight || []).filter((x) => !notNights.has(x)) };
 }
 
+/* The fold's code digest, from its completion stamp. `null` when there is no stamp, when the stamp does
+   not parse, or when it carries no digest: TchCorpus then puts the night in an unrecorded cohort. */
+function foldCodeOf(dir) {
+  try {
+    const d = JSON.parse(readFileSync(join(dir, '.trio-stamp'), 'utf8')).codeDigest;
+    return typeof d === 'string' && d ? d : null;
+  } catch {
+    return null;
+  }
+}
+
+/* The corpus split over the rows a run scored, so the report and `--selftest` use one wiring. */
+function splitOf(rows, solvedSet) {
+  return TchCorpus.cohortSplit(rows.map((x) => ({ night: x.label, marker: x.marker, code: x.code, solved: solvedSet.has(x.label) })));
+}
+
 function readNightDir(dir) {
   const files = readdirSync(dir).filter((f) => /\.json$/i.test(f));
   const epochsOf = {},
@@ -432,7 +450,7 @@ function readNightDir(dir) {
   /* Read, not inferred: the fold's own completion stamp. `.trio-stamp` is deliberately NOT `*.json`
      (see `trio-batch.mjs`'s STAMP comment) precisely so the glob above cannot see it — which is why
      it has to be asked for by name. */
-  return { label: dir.split('/').pop(), series, motion, marker, prov, pseudo, hasStamp: existsSync(join(dir, '.trio-stamp')) };
+  return { label: dir.split('/').pop(), series, motion, marker, code: foldCodeOf(dir), prov, pseudo, hasStamp: existsSync(join(dir, '.trio-stamp')) };
 }
 /* THE FILENAME PREFIX DECIDES FIRST, because a SITE export carries its parent's `schema.node`.
    `trio-batch` writes `PpgDexFinger_<night>` and `PpgDexForehead_<night>` beside `PpgDex_<night>`, and
@@ -727,7 +745,7 @@ function report(rows, { json } = {}) {
      and reason printed on the same line as the number they change. Removing them silently would be
      the mirror-image defect — a filter the reader cannot see. */
   const foldable = rows.filter((x) => !x.incomplete && !x.notANight);
-  const split = TchCorpus.cohortSplit(foldable.map((x) => ({ night: x.label, marker: x.marker, solved: solvedSet.has(x.label) })));
+  const split = splitOf(foldable, solvedSet);
   const corpusVerdict = TchCorpus.corpusVerdict(split);
   const corpusLine = TchCorpus.corpusLine(split);
   if (corpusLine) console.log('\n' + corpusLine);
@@ -762,17 +780,18 @@ function report(rows, { json } = {}) {
      no mix to price (corpusVerdict already named it). */
   if (split && (corpusVerdict.state === 'mixed' || corpusVerdict.state === 'confounded')) {
     console.log('\n    per-cohort medians (classic) — the mix is worth this much:');
+    const cohortWidth = Math.max(15, ...Object.keys(split.cohorts).map((c) => c.length));
     Object.keys(split.cohorts)
       .sort()
       .forEach((c) => {
         const set = new Set(split.cohorts[c]);
         const sub = solved.filter((x) => set.has(x.label));
         if (!sub.length) {
-          console.log('      ' + c.padEnd(15) + ' n=  0   (no night in this cohort produced a solution)');
+          console.log('      ' + c.padEnd(cohortWidth) + ' n=  0   (no night in this cohort produced a solution)');
           return;
         }
         console.log(
-          '      ' + c.padEnd(15) + ' n=' + String(sub.length).padStart(3) + '   ' + LABELS.map((L) => L + ' ' + fmt(median(sub.map((x) => x.sigmaClassic && x.sigmaClassic[L])))).join('  ')
+          '      ' + c.padEnd(cohortWidth) + ' n=' + String(sub.length).padStart(3) + '   ' + LABELS.map((L) => L + ' ' + fmt(median(sub.map((x) => x.sigmaClassic && x.sigmaClassic[L])))).join('  ')
         );
       });
   }
@@ -1161,6 +1180,26 @@ function main() {
     name: '713 S3 · a --dir run that solved no night exits 2, and one that solved nights exits 0',
     pass: dirExit(verdictOf([], ['<empty>'])) === 2 && dirExit(verdictOf(rows, ['<synthetic>'])) === 0
   });
+  /* Two folds, one host-axis generation. Real directories, so the stamp reader and the row both answer. */
+  const twoFolds = mkdtempSync(join(tmpdir(), 'tch-two-folds-'));
+  try {
+    const stamps = { '2026-07-01': '{"codeDigest":"aaaa"}', '2026-08-01': '{"codeDigest":"bbbb"}', '2026-08-02': '{', '2026-08-03': null, '2026-08-04': '{"codeDigest":""}' };
+    const read = Object.entries(stamps).map(([label, stamp]) => {
+      const dir = mkdtempSync(join(twoFolds, 'n'));
+      writeFileSync(join(dir, 'PpgDex_' + label + '.node-export.json'), JSON.stringify({ schema: { node: 'PpgDex' }, quality: { timingSource: 'host' } }));
+      if (stamp != null) writeFileSync(join(dir, '.trio-stamp'), stamp);
+      return runNight({ ...readNightDir(dir), label }, LABELS);
+    });
+    checks.push({
+      name: 'a night carries the code digest of its fold stamp, and null when no digest is readable',
+      pass: JSON.stringify(read.map((x) => x.code)) === '["aaaa","bbbb",null,null,null]',
+      detail: JSON.stringify(read.map((x) => x.code))
+    });
+    const solved = (n) => TchCorpus.corpusVerdict(splitOf(read.slice(0, n), new Set(read.slice(0, n).map((x) => x.label)))).state;
+    checks.push({ name: 'two folds of one host-axis generation are not one code version', pass: solved(2) === 'confounded' && solved(1) === 'homogeneous', detail: solved(2) + ' / ' + solved(1) });
+  } finally {
+    rmSync(twoFolds, { recursive: true, force: true });
+  }
   /* 713 · the night label never fuses with the epoch count, which `tch-degeneracy-stats.mjs` parses */
   checks.push({
     name: '713 · a 10-character date label keeps a space before the epoch count',
