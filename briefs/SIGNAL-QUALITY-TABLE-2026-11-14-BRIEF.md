@@ -339,10 +339,11 @@ Assignee: decided on the agent board (`--kind decision`, 2026-11-14).
      `DexClock.hostAxis`, and the anchors start after the last clock set. With 21 reads or fewer
      the axis median covers the whole series, so the cell is `failed` and gives the count. A night
      whose reads hold one offset is `failed` too. The resolution of the log is its bound.
-   - Measured on the 14 newest ring clock logs of the box over 1 kB: 9 gave a rate and 5 refused.
-     The rates ran from 0.0 to -75.7 ppm. **On all 9 the uncertainty was larger than the rate**, so
+   - Measured on the 20 newest ring clock logs of the box over 1 kB: 14 gave a rate and 6 refused.
+     The rates ran from 0.0 to -75.7 ppm. **On all 14 the uncertainty was larger than the rate**, so
      the log bounds the drift and does not yet size it. The log states its offset to 0.1 s. The
-     second-edge read of §3d is what would size it.
+     second-edge read of §3d is what would size it. The box sets the clock once more at session
+     end, so a clock set with no read after it opens no new stretch.
    - **A constant SpO₂ stretch is no fault by itself.** A healthy sleeper holds one value for more
      than ten minutes. The flatline cell counts a stretch only when the pulse holds one value too,
      and it counts the other plateaus beside the share.
