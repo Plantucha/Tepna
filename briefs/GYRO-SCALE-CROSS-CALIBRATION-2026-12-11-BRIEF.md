@@ -108,8 +108,33 @@ one axis, and that axis stands near perpendicular to gravity. The hand rests bet
 - The slope statistic of section 2 decides the winner, over that one session.
 - Report the session noise floor beside each ratio, as section 2 demands.
 
+### 3.2 · The device states a factor, and the daemon dropped it
+
+**The vendor SDK does not derive its gyro factor.** It reads the factor from the device's START reply,
+as settings block `0x05`, an IEEE-754 float of four bytes. Then it multiplies each raw count by that
+float. The source is `PmdSetting.updateSelectedFromStartResponse` and `GyrData` in the public
+`polar-ble-sdk` repository at `191a7ad9e8`, read on 2026-12-18. Our daemon read the status byte of that
+reply and dropped the blocks after it.
+
+**This names a candidate cause for the vendor step, and no measurement supports it yet.** A float from
+the device explains a step that no range divided by 2^15 gives. No stored START reply for a gyro stream
+exists on the rig or on the box, so nobody has read that float.
+
+**The daemon now records the float.** Each START writes `device_factor` and `start_params` to
+`PMDNEG.csv`, and the log line names both factors. The decoder still applies `range / 2^(bits-1)`.
+
+**One gyro START answers the question, with no hand rotation.** Read `device_factor` on that row.
+
+- A value of 0.0085695 at the same range confirms the vendor step, and our rule is wrong there.
+- A value equal to `range / 2^15` confirms our rule, and the vendor step needs another cause.
+- A blank value leaves section 3.1 as the only route.
+
+The box does not stream gyro today, so this START waits for the owner to add the stream.
+
 ## 4 · Acceptance
 
 - [x] The oracle lands with a selftest, a registered verdict and the bar of section 2.
 - [x] Section 3 reports the per-class medians with their eligible and excluded counts.
+- [x] The daemon records the factor that the device states at each START (section 3.2).
+- [ ] One gyro START on the box gives that factor a value.
 - [ ] The owner reads the winner before anybody changes `axis_scale`.

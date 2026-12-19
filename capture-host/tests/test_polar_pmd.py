@@ -1513,3 +1513,44 @@ def test_ppi_beats_keep_the_frame_stamp_and_arrival_even_with_a_previous_frame()
     payload = bytes([60, 0xE8, 0x03, 5, 0, 0x02]) * 3
     _, s = pmd.decode_frame(_pmd_header(pmd.PPI, _STEP_LAST, 0x00) + payload, _STEP_ARR, prev_last_ns=_STEP_LAST - 3)
     assert [(x.sensor_ns, x.phone) for x in s] == [(_STEP_LAST, _STEP_ARR)] * 3
+
+
+# ── the factor the device states in its START reply ───────────────────────────────────────────────
+_FACTOR = bytes([0x05, 0x01]) + struct.pack("<f", 0.0085695)
+
+
+def _start_reply(tail, op=0x02, status=0x00, marker=0xF0):
+    return bytes([marker, op, pmd.GYRO, status, 0x00]) + tail
+
+
+def test_start_reply_factor_reads_the_float_the_device_states():
+    assert pmd.start_reply_factor(_start_reply(_FACTOR)) == pytest.approx(0.0085695, rel=1e-6)
+
+
+def test_start_reply_factor_walks_over_the_blocks_before_it_at_their_own_widths():
+    """A milliunit range (0x03) carries four bytes and a channel count one. A walker that reads either as
+    two lands inside the next block and loses the factor."""
+    before = bytes([0x00, 0x01, 52, 0x00, 0x03, 0x01, 1, 2, 3, 4, 0x04, 0x01, 3])
+    assert pmd.start_reply_factor(_start_reply(before + _FACTOR)) == pytest.approx(0.0085695, rel=1e-6)
+
+
+@pytest.mark.parametrize(
+    "reply",
+    [
+        b"",
+        _start_reply(b"")[:4],
+        _start_reply(b""),
+        _start_reply(bytes([0x00, 0x01, 52, 0x00])),
+        _start_reply(_FACTOR[:-1]),
+        _start_reply(bytes([0x05, 0x00])),
+        _start_reply(_FACTOR, status=0x0D),
+        _start_reply(_FACTOR, op=0x01),
+        _start_reply(_FACTOR, marker=0x01),
+        _start_reply(bytes([0x05, 0x01]) + struct.pack("<f", 0.0)),
+        _start_reply(bytes([0x05, 0x01]) + struct.pack("<f", -1.0)),
+        _start_reply(bytes([0x05, 0x01]) + struct.pack("<f", float("inf"))),
+        _start_reply(bytes([0x05, 0x01]) + struct.pack("<f", float("nan"))),
+    ],
+)
+def test_start_reply_factor_is_NONE_and_never_one_when_the_device_states_no_usable_factor(reply):
+    assert pmd.start_reply_factor(reply) is None
