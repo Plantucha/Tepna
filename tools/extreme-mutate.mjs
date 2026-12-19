@@ -58,6 +58,7 @@ import { createRequire } from 'node:module';
 import { stripNonCode } from './probe-equivalence.mjs';
 import { FIXTURE as XMT_FIXTURE, groundTruthVerdict } from './xmt-ground-truth.mjs';
 import { isCliEntry } from './argv-guard.mjs';
+import { judgeRootOrDie, writeRootOrDie } from './write-root.mjs';
 import { verdictFromExit } from './mutate.mjs';
 import { exitFor } from './verdict-exit.mjs';
 
@@ -583,6 +584,11 @@ if (IS_MAIN && has('--selftest')) {
 
 // ── run ─────────────────────────────────────────────────────────────────────────────────────
 if (IS_MAIN && !has('--selftest')) {
+  /* THE TWO ROOT READINGS (§3 and §6 of `WRITE-ROOT-ADOPTION-2026-11-03-BRIEF.md`). A run scores the
+     source and the baseline of one checkout, and it writes the tracked canary and baseline files there.
+     A run launched from another worktree would pass or move a tree nobody asked about, so it refuses
+     with exit 2. `--selftest` and `--verdict-sample` judge no tree and keep their reach. */
+  judgeRootOrDie(import.meta.url);
   const file = opt('--file', '');
   const group = opt('--group', '');
   const resumePathA = process.argv.includes('--resume')
@@ -1073,7 +1079,7 @@ if (IS_MAIN && !has('--selftest')) {
     if (firstNoticed) {
       canaries[file] = firstNoticed.fn;
       try {
-        writeFileSync(CANARY_FILE, JSON.stringify(canaries, null, 2) + '\n');
+        writeFileSync(join(writeRootOrDie(import.meta.url), 'tools/extreme-canaries.json'), JSON.stringify(canaries, null, 2) + '\n');
         process.stderr.write(`  learned canary for ${file}: ${firstNoticed.fn} — the next run is guarded\n`);
       } catch (_) {}
     }
@@ -1200,7 +1206,7 @@ if (IS_MAIN && !has('--selftest')) {
       baseline = JSON.parse(readFileSync(BFILE, 'utf8'));
     } catch (_) {}
     baseline[file] = R.now;
-    writeFileSync(BFILE, JSON.stringify(baseline, null, 2) + '\n');
+    writeFileSync(join(writeRootOrDie(import.meta.url), 'tools/pseudo-tested-baseline.json'), JSON.stringify(baseline, null, 2) + '\n');
     console.log(`  baseline written for ${file}: ${pseudo.length} pseudo-tested function(s)`);
     process.exit(0);
   }
