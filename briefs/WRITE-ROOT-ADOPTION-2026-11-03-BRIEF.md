@@ -167,8 +167,9 @@ it as agreement.
       of the tool, so a run by full path wrote two tracked files into another checkout. `mutation-excused-rate`
       adopts for the same reason: `--collect` wrote its tracked record there. Sixteen tools keep their
       write, and each header states why: the caller names the path, or Git tracks nothing at the target. They stay
-      in `pending`, because a name leaves that list only when it adopts. The write arm reads 41 adopted, 72 pending
-      and 26 exempt. The other mutation and model-drafting tools still owe a reading.
+      in `pending`, because a name leaves that list only when it adopts. PR 8218 adopted four mutation tools on the same day.
+      The write arm then reads 45 adopted, 68 pending and 26 exempt. The `write-targets` control reads PASS at
+      42 checked of 45 eligible. The other mutation and model-drafting tools still owe a reading.
 - [x] A gate names the adopted set, so a new writing tool joins it deliberately rather than by habit.
       Done 2026-11-11: `tools/write-root-adoption.mjs --check` reads every `tools/*.mjs` against §1's grep and
       reds a candidate that sits in no row of `tools/write-root-adoption.json`, with both remedies on the line.
