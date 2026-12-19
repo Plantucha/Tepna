@@ -58,6 +58,8 @@ const {
   lombScargle,
   mergeMultipart,
   parseRRInput,
+  pdExcludeRuns,
+  pdEctopicRuns,
   pdDropVerdict, // Tern batch 69 A1 — ONE verdict for both roads: the distribution scan, the two-clock cross-check and the box's clock-seam sidecar
   _pdFlatRunStats, // 142 F1 — one detector for both roads, so the two cannot disagree on a flat night
   _pdZeroVariance,
@@ -769,7 +771,13 @@ function calculate() {
   /* PLB-1 (253 O1) — the values the CLEANER wrote, so the pair census of this road counts a pair
      over a manufactured value exactly as the export road does. */
   const _made = _pdMadeMask(parsed.vals, clean);
-  const _pairs = _pdPairs(a, _brk, _made);
+  /* MSX-32 — the beats of a refused run leave the variability family, by the body the export road uses.
+     `_hv` is `a` itself on a record with no refused run. `_cut` marks the cuts only where one exists. */
+  const _runEx = pdExcludeRuns(a, _brk, clean.refusedRuns);
+  const _hv = _runEx.vals,
+    _hb = _runEx.brk,
+    _cut = _runEx.keep ? _hb : null;
+  const _pairs = _pdPairs(_hv, _hb, _made && _runEx.keep ? Uint8Array.from(_runEx.keep, (i) => _made[i]) : _made);
   const N = a.length;
   if (N < 10) {
     showErr('Fewer than 10 usable RR values found.');
@@ -822,7 +830,7 @@ function calculate() {
      A record whose intervals are all one value refuses the variability family under `zero-variance`,
      and the run-length tally travels whether or not it refused. */
   const _pdFlat = _pdFlatRunStats(a);
-  const _drop = pdDropVerdict(a, parsed.tsMs, parsed, { runRefuses: clean.runRefuses, zeroVariance: _pdZeroVariance(a) });
+  const _drop = pdDropVerdict(a, parsed.tsMs, parsed, { runRefuses: _runEx.refuses, zeroVariance: _pdZeroVariance(_hv) });
   const _pdZeroVar = _drop.zeroVariance === true;
   const _pdSeam = _drop.seam;
   /* Tern batch 57 B1 and batch 69 A1 — the SAME refusal `pulsedex-dsp.js` makes, from the SAME
@@ -834,10 +842,10 @@ function calculate() {
 
   // ── whole-record metrics ──
   const meanRR = mean(a),
-    sdnn = _pdRefuses ? null : std(a),
-    rm = _pdRefuses ? null : rmssd(a, _brk),
-    pn = _pdRefuses ? null : pnn50(a, _brk),
-    nn50 = nn50c(a, _brk);
+    sdnn = _pdRefuses ? null : std(_hv),
+    rm = _pdRefuses ? null : rmssd(_hv, _hb),
+    pn = _pdRefuses ? null : pnn50(_hv, _hb),
+    nn50 = nn50c(_hv, _hb);
   const hr = +(60000 / meanRR).toFixed(1),
     cv = sdnn == null ? null : +((sdnn / meanRR) * 100).toFixed(2);
   const mx = +mxdmn(a).toFixed(1),
@@ -848,7 +856,7 @@ function calculate() {
   let win = null,
     sdann = null,
     sdnnIdx = null,
-    repSeg = a,
+    repSeg = _hv,
     winSpec = null;
   let dispRm = rm,
     dispSd = sdnn,
@@ -963,17 +971,21 @@ function calculate() {
   // ── spectrum via Lomb–Scargle (the single source of truth — a real, detrended PSD,
   //    not the rmssd² heuristic). Long recs use the MEDIAN of per-window spectra;
   //    short recs use the whole segment. Whole-night variance kept as VLF/ULF context. ──
-  const ls = lombScargle(longRec ? repSeg : a);
+  const ls = lombScargle(longRec ? repSeg : _hv);
   /* 198 S2 — the spectrum refuses with the time-domain family, on this road too. It is drawn from
      the intervals that family refused, so publishing a band beside a named refusal says the node
      measured something it did not. */
-  const sp = _pdRefuses
+  /* MSX-32 — a cut series has no whole-record spectrum, because `lombScargle` sums the intervals into its
+     time axis. The window road keeps its spectrum. The export road carries the same two lines. */
+  const _specRefuses = _pdRefuses || (!!_runEx.keep && !winSpec);
+  const _specReason = _pdRefuses ? _drop.reason : _specRefuses ? 'ectopic-run' : null;
+  const sp = _specRefuses
     ? { tp: null, hf: null, lf: null, vlf: null, windows: null, basis: null, spanSec: null }
     : winSpec
       ? { tp: winSpec.tp, hf: winSpec.hf, lf: winSpec.lf, vlf: winSpec.vlf, windows: winSpec.windows, basis: 'window-median', spanSec: winSpec.spanSec }
       : { tp: ls.tp, hf: ls.hf, lf: ls.lf, vlf: ls.vlf, windows: ls.tp == null ? 0 : 1, basis: 'whole-record', spanSec: ls.spanSec };
   const ans = ansBalance(sp.hf, sp.lf);
-  const respRate = winSpec ? winSpec.respRate : ls.respRate;
+  const respRate = winSpec ? winSpec.respRate : _runEx.keep ? null : ls.respRate;
   // The crude whole-night variance split (rmssd²-proxy) that fed the "VLF (night)"/"Total Pwr (night)"
   // display rows was REMOVED 2026-06-30 (DEEP-AUDIT-FIXES §1); Lomb–Scargle (ls) is the only PSD source.
   const cMeanRR = longRec ? dispMeanRR : meanRR;
@@ -984,7 +996,7 @@ function calculate() {
     cPn = longRec ? dispPn : pn,
     cHr = longRec ? dispHr : hr;
   // representative geometric values for the comparable export line + the (short-term) Baevsky SI
-  const gSeg = longRec ? repSeg : a;
+  const gSeg = longRec ? repSeg : _hv;
   const cMx = +mxdmn(gSeg).toFixed(1),
     cMo = modeV(gSeg),
     cAmo = +amo50(gSeg, cMo).toFixed(1);
@@ -1030,7 +1042,7 @@ function calculate() {
   const _lnRm = lnR(cRm);
   const lnrm = _lnRm == null ? null : +_lnRm.toFixed(3);
   // 198 S2 — and the ratio with them.
-  const lfhfv = _pdRefuses ? null : winSpec ? winSpec.lfhf : ls.lfhf;
+  const lfhfv = _specRefuses ? null : winSpec ? winSpec.lfhf : ls.lfhf;
   /* ∅ N1-35: `nu` answers null over a zero denominator, and `.toFixed` on null throws, so the
      denominator is read ONCE here and the pair refuses together. `hf + lf === 0` says neither band
      carried power, so neither band has a normalized share — the render row prints an em-dash. */
@@ -1102,26 +1114,28 @@ altitude factor then sat at 1 without saying whether a height was entered at all
      2026-09-17 split: a per-window figure over an unrefused window stays. `researchReason` carries
      the name to the banner, which lists the rows that survived. */
   const _repIsWindow = !!(longRec && win && win.wins.length >= 3);
-  const _repRefused = _pdRefuses && !_repIsWindow;
+  /* MSX-32 — DFA and sample entropy read the ORDER of the beats, so a cut series refuses them too. */
+  const _repRefused = (_pdRefuses || !!_runEx.keep) && !_repIsWindow;
+  const _repReason = _drop.reason || 'ectopic-run';
   /* `_dfa1Basis` is the out-object `dfaAlpha1` fills (142 F3). It carries the beat count, the number
      of box widths that gave a point, the four-box rule, and a reason when the answer is null. A page
      that prints an absent alpha can then say WHY it is absent. A refused representative window never
      calls `dfaAlpha1`, so the basis borrows the RECORD's own reason rather than minting a token no
      surface explains. The A3 banner above already names that reason. */
-  const _dfa1Basis = _repRefused ? { reason: _drop.reason } : {};
+  const _dfa1Basis = _repRefused ? { reason: _repReason } : {};
   const dfa1 = _repRefused ? null : dfaAlpha1(repSeg, _dfa1Basis); // on representative window (caps cost)
   /* MET-8b — α2 reads the same window under the same refusal, and its basis names its own cause. */
-  const _dfa2Basis = _repRefused ? { reason: _drop.reason } : {};
+  const _dfa2Basis = _repRefused ? { reason: _repReason } : {};
   const dfa2 = _repRefused ? null : dfaAlpha2(repSeg, _dfa2Basis);
   const sampen = _repRefused ? null : sampEn(repSeg, 2, 0.2 * std(repSeg)); // r scaled to the analyzed window
-  const frag = (!_pdRefuses && fragmentation(a)) || { pip: null, ials: null, pss: null, pas: null };
-  const dc = _pdRefuses ? null : prsaCapacity(a, +1),
-    ac = _pdRefuses ? null : prsaCapacity(a, -1),
-    triIdx = _pdRefuses ? null : triangularIndex(a);
-  const tinnMs = _pdRefuses ? null : tinn(a);
+  const frag = (!_pdRefuses && fragmentation(_hv, _cut)) || { pip: null, ials: null, pss: null, pas: null };
+  const dc = _pdRefuses ? null : prsaCapacity(_hv, +1, _cut),
+    ac = _pdRefuses ? null : prsaCapacity(_hv, -1, _cut),
+    triIdx = _pdRefuses ? null : triangularIndex(_hv);
+  const tinnMs = _pdRefuses ? null : tinn(_hv);
   // Span of the beats triIdx was actually computed over — the norm's precondition is about how many
   // intervals went in, so this measures the analysed series, not the file's wall-clock length.
-  const triIdxSpanMin = a.length ? a.reduce((s, v) => s + v, 0) / 60000 : null;
+  const triIdxSpanMin = _hv.length ? _hv.reduce((s, v) => s + v, 0) / 60000 : null;
   const triIdxNorm = triIdxNormApplies(triIdxSpanMin);
   const health = Math.max(0, Math.round(100 - clean.pct * 2)); // integrity from artifact load
   const pb = longRec ? periodicBreathingIndex(a) : null; // high-altitude periodic-breathing signature
@@ -1206,7 +1220,9 @@ altitude factor then sat at 1 without saying whether a height was entered at all
             refuses: _drop.recordSplit
           }
         : null,
-    ectopicRuns: clean.runMax > 0 ? { maxBeats: clean.runMax, medianWindowBeats: clean.medWinBeats, refuses: _ectopicRun } : null,
+    ectopicRuns: pdEctopicRuns(clean, _runEx, _ectopicRun),
+    beatsExcluded: _runEx.excludedBeats, // MSX-32 — 0 is measured
+    freqReason: _specReason,
     N,
     meanRR: +meanRR.toFixed(1),
     hr,

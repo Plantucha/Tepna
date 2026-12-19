@@ -8,7 +8,7 @@
 // ESM-MIGRATION Phase 4: explicit DSP-helper imports — destructured from the namespace's
 // _bare surface (the app shell sets __DEX_NAMESPACED__, so the bare-global spray no longer
 // runs on this page; every DSP helper this module uses is named here, import-style).
-const { parseTimestamp, triIdxGrade } = window.PulseDex._bare;
+const { parseTimestamp, triIdxGrade, pdCutNote } = window.PulseDex._bare;
 // This surface spells the OK band 'good'; the shared owner returns the fleet 'ok'. Adapt the
 // vocabulary here rather than re-deriving the cut-points, so there is still exactly one decision.
 const _triCls = (g) => (g === 'ok' ? 'good' : g);
@@ -233,7 +233,7 @@ function renderHeroPx(r) {
        line names the token and claims nothing about the record. */
     tier =
       r.hrvReason === 'ectopic-run'
-        ? 'Not scored · a run of flagged beats filled the artifact window'
+        ? 'Not scored · runs of flagged beats hold too much of the recording'
         : r.hrvReason === 'zero-variance'
           ? 'Not scored · every interval in this reading is the same number'
           : r.hrvReason === 'clock-seam' || r.hrvReason === 'record-discontinuous'
@@ -389,7 +389,7 @@ function renderHrvBenchPx(r) {
     st('Mean HR', hr != null && !isNaN(hr) ? Math.round(hr) : null, 'bpm', 'good') +
     st('Tri Index', tri, '', _triCls(triIdxGrade(tri, r.triIdxSpanMin))) +
     `</div>` +
-    `<div class="proj-subline" style="margin-top:auto;opacity:.8">Validated time-domain HRV — RMSSD · SDNN · pNN50 (Task Force 1996). The reference-grade autonomic summary for this reading.</div>` +
+    `<div class="proj-subline" style="margin-top:auto;opacity:.8">Validated time-domain HRV — RMSSD · SDNN · pNN50 (Task Force 1996). The reference-grade autonomic summary for this reading.${pdCutNote(r, 'Tri Index') && (r.longRec ? ' Tri Index' : ' HRV') + pdCutNote(r, 'Tri Index')}</div>` +
     `</div>`;
 }
 
@@ -616,6 +616,8 @@ function renderKpiGridPx(r) {
   const D = (cur, key, inv) => (Number.isFinite(cur) && prev && Number.isFinite(prev[key]) ? { d: cur - prev[key], inv: !!inv } : null);
   /* ∅ `_kc`, `_kd` and `_kn` live at module scope — one grader pair and one formatter. */
   const _kpn = r.longRec ? r.dispPn : r.pnn50;
+  // MSX-32 — on a long record these three tiles print window medians, and those read no run window.
+  const _kcut = (l) => (r.longRec && (l === 'SDNN' || l === 'rMSSD' || l === 'pNN50') ? '' : pdCutNote(r, l));
   const K = [
     { l: 'HRV Score', v: r.hrv, s: 'vs prev', c: _kc(r.hrv, 45, 33), delta: D(r.hrv, 'hrv') },
     { l: 'SDNN', v: _kn(r.dispSd), s: 'ms · 5-min', c: _kc(r.dispSd, 50, 35), delta: D(r.dispSd, 'sdnn'), u: 'ms' },
@@ -656,7 +658,7 @@ function renderKpiGridPx(r) {
     }
     const col = k.c === 'good' ? 'green' : k.c === 'warn' ? 'yellow' : k.c === 'bad' ? 'red' : 'blue';
     const val = k.v === undefined || k.v === null || k.v === '' || k.v === 'NaN' || (typeof k.v === 'number' && isNaN(k.v)) ? '—' : k.v;
-    return `<div class="kpi ${k.c}"><div class="kpi-label">${evBadge(k.l)}${k.l}</div><div class="kpi-val" style="color:var(--${col})">${val}</div>${dH}<div class="kpi-sub">${k.s}</div></div>`;
+    return `<div class="kpi ${k.c}"><div class="kpi-label">${evBadge(k.l)}${k.l}</div><div class="kpi-val" style="color:var(--${col})">${val}</div>${dH}<div class="kpi-sub">${k.s}${val === '—' ? '' : _kcut(k.l)}</div></div>`;
   }).join('');
   g.classList.add('show');
   document.getElementById('slKPI').style.display = 'flex';
