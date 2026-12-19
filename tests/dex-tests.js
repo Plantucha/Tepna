@@ -11357,6 +11357,59 @@
       T.eq('the same arousal mid-hour is kept too — position never decides', realMidHour.count, 1, 'kept ' + realMidHour.count);
     });
 
+    /* The second form of the same fault: the ring's rate DOUBLES through a ramp of ~9 BPM/s, under both
+       one-sample bars, so OxyDex listed it as an arousal. Nulled by shape, never by clock position. */
+    group('a doubled pulse rate is nulled, and its near misses are kept', 'oxydex · o2ring-hourly-artifact', function (T) {
+      const O = [env.OxyDex && env.OxyDex._bare, env.OxyDex, env.OxyDSP].find((c) => c && typeof c.nullDoubledPulse === 'function');
+      if (!O) {
+        T.ok('nullDoubledPulse is reachable', false, 'not loaded — this group must not read as a pass');
+        return;
+      }
+      const night = function (shape, opt) {
+        const o = opt || {};
+        const rows = [];
+        for (let i = 0; i < 400; i++) rows.push({ hr: 52, motion: 0 });
+        shape.forEach(function (v, k) {
+          rows[200 + k].hr = v;
+          if (o.motion !== undefined) rows[200 + k].motion = o.motion;
+        });
+        if (o.level) for (let i = 200 + shape.length; i < 400; i++) rows[i].hr = o.level;
+        return rows;
+      };
+      const ramp = (peak, step, hold) => {
+        const up = [];
+        for (let v = 52 + step; v < peak; v += step) up.push(v);
+        return up.concat(new Array(hold).fill(peak), up.slice().reverse());
+      };
+      const hrs = (rows) => rows.map((r) => r.hr);
+      const burst = ramp(104, 9, 25);
+      const hit = night(burst);
+      T.eq('a ramp of 9 BPM/s to twice the rate is nulled whole, ramps included', O.nullDoubledPulse(hit), burst.length);
+      T.eq('the nulled samples are exactly the burst', hrs(hit).indexOf(null) + ':' + hrs(hit).lastIndexOf(null), '200:' + (199 + burst.length));
+      T.eq('the samples beside it keep the measured rate', [hit[199].hr, hit[200 + burst.length].hr].join(','), '52,52');
+      T.ok('each nulled sample says why', hit[200].hrArtifact === true && hit[199].hrArtifact === undefined, '');
+      const kept = function (name, rows) {
+        const was = JSON.stringify(rows);
+        T.eq(name + ' — nothing nulled', O.nullDoubledPulse(rows), 0);
+        T.eq(name + ' — no sample touched', JSON.stringify(rows), was);
+      };
+      kept('a climb of 7 BPM/s, the fastest genuine arousal measured', night(ramp(104, 7, 25)));
+      kept('a peak of 1.48x', night([61, 70, 77, 77, 77, 77, 77, 70, 61]));
+      kept('a peak above 2.3x', night(ramp(124, 9, 25)));
+      kept('a finger that moved', night(burst, { motion: 4 }));
+      kept('a file that carries no motion', night(burst, { motion: null }));
+      kept('a rate that stays up', night(burst, { level: 70 }));
+      kept('an excursion longer than 90 s', night(ramp(104, 9, 90)));
+      const open = night(burst);
+      open.length = 215;
+      kept('a recording that ends inside the excursion', open);
+      const early = night(burst);
+      kept('fewer than 30 samples before it to set the rate', early.slice(175));
+      const holed = night(burst);
+      holed[212].hr = null;
+      T.eq('a hole inside the burst is stepped over and not counted', O.nullDoubledPulse(holed), burst.length - 1);
+    });
+
     /* ════ 1a-ter · A DRAWN AXIS DECLARES ITSELF (WEARABLE-HOST-AXIS-FOLLOWUPS §F1) ════
        An O2Ring session up to 2026-07-27 reports `sample_index × 7,953,045 ns` — a constant increment
        standing in for an assumed 125.738 Hz — so the column carries NO timing information and must not
