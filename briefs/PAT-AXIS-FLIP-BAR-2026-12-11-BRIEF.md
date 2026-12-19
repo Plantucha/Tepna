@@ -3,7 +3,7 @@ Copyright 2026 Michal Planicka
 SPDX-License-Identifier: Apache-2.0
 -->
 
-**Status:** PROPOSED · **Created:** 2026-12-11
+**Status:** DONE — 2026-12-19 · **Created:** 2026-12-11
 
 # The axis-flip bar must name the admissibility class it judges
 
@@ -84,6 +84,11 @@ the run. `RADIO-DELAY-FLOOR-2026-11-03-BRIEF.md` §5g has the table.
 
 ## 4 · Who decides
 
+**The owner ruled on 2026-12-19: flip the tools.** Board entry 17505 carries the answer. `pat-hrv-windows`,
+`pat-window-scaling`, `pat-literature-spec`, `pat-three-corner` and `pat-drift-attribution` now start on
+`counter`. `beat-correspondence` keeps `linear`, because the ruling does not name it. The text below is the
+question as it stood.
+
 The `ecgRpeakTimes` default belongs to the owner, and so does the ruling this brief serves. A session
 delivers the bar and the fresh run. The owner then flips the default or holds it.
 
@@ -97,5 +102,9 @@ refresh, then put the two verdicts to the owner.
 
 ## 5 · Done when
 
-- [ ] A fresh both-arm run reads the §2 bar, and each arm emits its own verdict.
-- [ ] The owner rules on the `ecgRpeakTimes` default.
+- [x] Withdrawn 2026-12-19: a fresh both-arm run against the §2 bar. The owner ruled on the run of §3a, so the
+      §2 bar has no decision left to make. Nobody ran it.
+- [x] The owner rules on the `ecgRpeakTimes` default. The shared function took `counter` with PR 4783, and the
+      five tools follow now.
+
+VERIFIED-BY tests/dex-tests.js#each of the five front doors starts on the counter axis
