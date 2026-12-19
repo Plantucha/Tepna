@@ -4,7 +4,7 @@
   SPDX-License-Identifier: Apache-2.0
 -->
 
-**Status:** IN-PROGRESS (the table of heart rate and breathing rate is BUILT, §7 gives the noise of each source over the box nights. The stamped score against the CPAP rate ran once and gave SHORTFALL. The σ by motion state stays open.) · **Created:** 2026-11-14
+**Status:** IN-PROGRESS (the table of heart rate and breathing rate is BUILT, §7 gives the noise of each source over the box nights. The stamped score against the CPAP rate ran once and gave SHORTFALL. §8 gives the noise by motion state. The later phases stay open.) · **Created:** 2026-11-14
 
 # Combinator — raw signals in, one table of quantities with σ out
 
@@ -76,7 +76,7 @@ reads raw streams. This brief depends on `SIGNAL-QUALITY-TABLE-2026-11-14-BRIEF.
 - [x] Phase 0: the signal-quality table exists on ECGDex and PpgDex.
 - [x] Phase 1: HR and breathing rate, three-corner and N-corner hat, quantity table for one night.
       `tools/combinator.mjs --night`, 2026-12-19.
-- [ ] Phase 2: the same over the tri-device corpus, with σ by motion state.
+- [x] Phase 2: the same over the tri-device nights of the box, with σ by motion state. §7 and §8, 2026-12-19.
 - [ ] Phase 3: PAT, HRV and events.
 - [ ] Phase 4: the EEG corner, after EEGDex ships.
 
@@ -130,3 +130,41 @@ private.
 
 **What follows from it.** A breathing rate takes the chest acceleration where it exists. The combined rate does not
 go to a surface. The heart rate table has no outside reference yet, so its gain is a statement of the hat alone.
+
+## 8 · The noise of each source by motion (2026-12-19, Heron)
+
+The population is the same 24 box nights. MotionDex gives each 30 s epoch of the chest acceleration a state, and
+one moving epoch makes a window of 5 minutes `moved`. A night counts when both states hold 24 windows or more.
+The interval belongs to the difference of the two variances, and it resamples whole nights.
+
+| heart rate, 6 nights | σ still, bpm | σ moved, bpm | variance, moved less still | 95 % interval |
+|---|---|---|---|---|
+| H10 ECG | 0.05 | 0.19 | 0.03 | 0.01 to 0.06 |
+| Verity pulse | 0.08 | 0.33 | 0.10 | 0.06 to 0.14 |
+| ring pulse | 0.23 | 0.38 | 0.09 | 0.00 to 0.19 |
+
+| breathing rate, 8 nights | σ still, breaths per minute | σ moved | variance, moved less still | 95 % interval |
+|---|---|---|---|---|
+| chest acceleration | 1.30 | 0.87 | -0.94 | -2.55 to 0.37 |
+| ECG beat timing | 2.67 | 3.18 | 2.98 | 1.03 to 5.30 |
+| ECG amplitude | 1.98 | 3.14 | 5.94 | 2.44 to 9.38 |
+| Verity beat timing | 2.58 | 2.79 | 1.14 | -1.36 to 3.65 |
+| ring beat timing | 2.62 | 3.20 | 3.35 | 1.62 to 5.79 |
+
+**What it says**
+- For heart rate the ECG and the Verity err more when the sleeper moves. The interval of the ring starts at 0.00,
+  so the ring stays undecided.
+- For breathing rate three of the five sources err more in movement: both ECG sources and the ring.
+- The data does not decide the chest acceleration or the Verity beat timing, because each interval holds 0.
+
+**Limits**
+- Most nights drop out, because few nights hold 24 windows of each state. Six and eight nights of one person make
+  a small sample.
+- The motion state comes from the same sensor as the chest breathing rate. So that row is not independent of the
+  split.
+- A source that errs more in movement could earn a weight per state. No code does that yet, and these counts are
+  too small to set such weights.
+
+**A fault on the way.** The first run gave no motion state on any night. The tool read the unit of the
+acceleration from a field that the parser does not write, and it dropped the reason of the refusal. The tool now
+reads the right field and prints the reason. The breathing rates of all 24 nights stayed byte-identical.
