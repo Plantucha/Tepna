@@ -184,6 +184,9 @@
      epoch row carries `flatShare` so a reader sees the share the counted runs held. */
   var EEG_FLAT_RUN_SEC = 0.5;
   var EEG_RAIL_RUN_SEC = 0.1;
+  /* The EDF reader keeps samples as float32, and a header bound is a double. The two can differ in the
+     seventh digit, so a comparison with a bound allows this relative rounding. */
+  var RAIL_ROUND = 1e-6;
   /* ONE COUNT (Tern batch 138 F1, EG-5). An electrode that keeps its least significant bit writes
      samples that differ by one count, so an exact-equality test counted no run and a dead epoch
      staged `wake`. The count is the record's own smallest non-zero step between two finite
@@ -192,7 +195,11 @@
      spread stays within one count either side of a centre (max − min ≤ 2 counts). A spread, not a
      chain of neighbours: a chain admits a 1-count-per-sample ramp, which is signal. A rail run is
      a sample within one count of the declared bound. A constant record has no step, so its count
-     is 0 and the test is exact equality. */
+     is 0 and the test is exact equality.
+
+     AT THE BOUND, NEVER PAST IT (residue 2026-12-18-eegdex-msl-nights-mostly-unscored). A clipped
+     sample stops at the bound. A sample past the bound shows that the bound did not limit it, so it is
+     signal. `railRangeOf` below decides which bound is the rail of the channel. */
   var _countCache = typeof WeakMap === 'function' ? new WeakMap() : null;
   function countOf(sig) {
     if (!sig || typeof sig !== 'object') return 0;
@@ -229,6 +236,7 @@
       run = 1,
       railRun = 0,
       q = countOf(sig),
+      railTol = railable ? railTolOf(q, lo, hi) : 0,
       span = 2 * q,
       rMin = NaN,
       rMax = NaN,
@@ -265,7 +273,7 @@
         run = 1;
         if (i > from) rMin = rMax = ok ? v : NaN; // at `from` the span keeps the look-behind
       }
-      if (railable && ok && (v <= lo + q || v >= hi - q)) railRun++;
+      if (railable && ok && (Math.abs(v - lo) <= railTol || Math.abs(v - hi) <= railTol)) railRun++;
       else {
         if (railRun >= railLimit) {
           railSamples += railRun;
@@ -296,7 +304,30 @@
   function _rangeOf(lo, hi) {
     return typeof lo === 'number' && isFinite(lo) && typeof hi === 'number' && isFinite(hi) && hi > lo ? { lo: lo, hi: hi } : null;
   }
-  /* The two shares one epoch row carries. `railShare` is null when no range was declared, never 0. */
+  /* WHICH BOUND IS THE RAIL OF THIS CHANNEL. A header declares a physical range, and two kinds of
+     writer use that field. One gives the limit of the converter, and no sample goes past it. The other
+     gives a scale only: one public set declares -50 to 50 µV over samples that reach 1758 µV. The
+     samples answer the question. One sample more than a count past the bound proves that the bound is
+     not a limit. The rail is then the end of the stored int16 sample (`storedMin`, `storedMax`), which
+     no sample can pass, so a true clip there still counts. A road that gives no stored range keeps
+     `lo` and `hi` null: no rail is known, and the census says so. The limit of 1.5 counts stands
+     between one count and two, so float rounding cannot move a sample across it. */
+  function railRangeOf(sig, frame) {
+    var d = _rangeOf(frame.physMin, frame.physMax);
+    if (!d || !sig) return null;
+    var q = countOf(sig),
+      slack = railTolOf(1.5 * q, d.lo, d.hi),
+      past = 0;
+    for (var i = 0; i < sig.length; i++) if (sig[i] < d.lo - slack || sig[i] > d.hi + slack) past++;
+    if (!past) return { lo: d.lo, hi: d.hi, tol: railTolOf(q, d.lo, d.hi), basis: 'declared', declared: d, pastDeclared: 0 };
+    var s = _rangeOf(frame.storedMin, frame.storedMax);
+    return { lo: s ? s.lo : null, hi: s ? s.hi : null, tol: s ? railTolOf(q, s.lo, s.hi) : null, basis: s ? 'stored-full-scale' : 'declared-range-is-not-a-limit', declared: d, pastDeclared: past };
+  }
+  /* How far from its bound a rail sample can sit: one count, and the rounding of a float32. */
+  function railTolOf(q, lo, hi) {
+    return q + RAIL_ROUND * Math.max(Math.abs(lo), Math.abs(hi));
+  }
+  /* The two shares one epoch row carries. `railShare` is null when no rail is known, never 0. */
   function epochRunShares(sig, from, to, fs, range) {
     if (!sig || !(fs > 0) || !(to > from)) return { flatShare: null, railShare: null };
     var rc = runCensus(sig, from, to, fs, range ? range.lo : null, range ? range.hi : null);
@@ -1872,6 +1903,9 @@
          them: a clip is a sample AT A DECLARED BOUND, never a sample that looks loud. */
       physMin: ch.physMin == null ? null : ch.physMin,
       physMax: ch.physMax == null ? null : ch.physMax,
+      /* The ends of the stored sample, for a header whose declared range is a scale (`railRangeOf`). */
+      storedMin: ch.storedMin == null ? null : ch.storedMin,
+      storedMax: ch.storedMax == null ? null : ch.storedMax,
       truncated: edf.truncated === true,
       /* THE RECORD COUNTS BESIDE THE FLAG (Tern batch 52 C4). `numRecords` is the count the header
          declares (or the count the file size gives when the header says -1), and `recordsRead` is
@@ -2264,7 +2298,7 @@
     /* §🔒.7 — the two placement fields travel to `analyze`, which owns the epoch arithmetic. A
        frame that carries neither (the EDF road, a synthetic frame, a serialised frame) reaches the
        same `analyze` and publishes `tMsBasis: 'device-index'` with its reason. */
-    var range = _rangeOf(frame.physMin, frame.physMax);
+    var range = railRangeOf(sig, frame);
     /* The seam list travels with the two placement fields, because it is the same kind of fact: the
        frame reader measured it, and only `analyze` can spend it. A frame with no `frames` block
        carries none, and `epochClockSeam` then refuses nothing. */
@@ -2842,14 +2876,16 @@
     frame = frame || {};
     var n = sig ? sig.length : 0;
     if (!n || !(fs > 0)) return null;
-    var lo = typeof frame.physMin === 'number' && isFinite(frame.physMin) ? frame.physMin : null,
-      hi = typeof frame.physMax === 'number' && isFinite(frame.physMax) ? frame.physMax : null;
     /* THE RAIL NEEDS A RANGE THE FILE DECLARED, and an EDF header is the only road that carries one
        (`cpapdex-edf.js` reads `physMin`/`physMax` per signal). The raw Muse frame road declares
        none, so the rail is `not-applicable` there under the ACC-rail rule of board #9467 item 4 —
-       never a zero, which would read as a channel that never clipped. */
-    var railable = lo != null && hi != null && hi > lo;
-    var rc = runCensus(sig, 0, n, fs, railable ? lo : null, railable ? hi : null),
+       never a zero, which would read as a channel that never clipped. `railRangeOf` gives the bound
+       that the epochs are read against, so the census and the walk count one rail. */
+    var range = railRangeOf(sig, frame),
+      lo = range ? range.lo : null,
+      hi = range ? range.hi : null,
+      railable = lo != null;
+    var rc = runCensus(sig, 0, n, fs, lo, hi),
       finite = rc.finite,
       flatSamples = rc.flatSamples,
       flatRuns = rc.flatRuns,
@@ -2870,7 +2906,11 @@
       railReason: railable && finite === 0 ? 'no-finite-sample' : null,
       railRuns: railable ? railRuns : null,
       railRunSec: EEG_RAIL_RUN_SEC,
-      railBound: railable ? { physMin: lo, physMax: hi, unit: frame.unit || null } : null
+      railBound: railable ? { physMin: lo, physMax: hi, unit: frame.unit || null } : null,
+      /* Which bound that is, and the fact that decided it: the count of samples past the declared range. */
+      railBasis: range ? range.basis : null,
+      railDeclared: range ? { physMin: range.declared.lo, physMax: range.declared.hi, unit: frame.unit || null } : null,
+      railPastDeclared: range ? range.pastDeclared : null
     };
   }
 
@@ -2903,6 +2943,9 @@
     'not-measured: this node runs no mains census, so the share of power at the mains line is uncomputed — the rate does see the line, which is why this reads as uncomputed and not as unreachable';
   var EEG_NO_RAIL_RANGE =
     'no-declared-range: no full-scale range reaches this node on this road, and a rail census without a declared bound would count a loud sample as a clip (the ACC-rail rule, board #9467 item 4)';
+
+  var EEG_DECLARED_IS_SCALE =
+    'declared-range-is-not-a-limit: samples of this channel go past the declared range, so that range is a scale and not a rail, and this road gives no stored full scale to count a clip against';
 
   /* ONE COLUMN PER CHANNEL THE INPUT CARRIES, and the facts on the one this node ANALYSED.
      §🎫/§∅ both push the same way here: a column for every label is the honest census of what the
@@ -2990,12 +3033,20 @@
            road declares no range, so the same cell is `not-applicable` with the sentence above. */
         rail:
           q && q.railable
-            ? _sqCell(q.railPct, '% of samples at the declared rail', q.railReason ? q.railReason : 'no-census: the declared range reached this node and no sample census ran', {
-                runs: q.railRuns,
-                runLimitSec: q.railRunSec,
-                bound: q.railBound
-              })
-            : _sqCell(NaN, '% of samples at the declared rail', EEG_NO_RAIL_RANGE, EEG_NA),
+            ? _sqCell(
+                q.railPct,
+                q.railBasis === 'declared' ? '% of samples at the declared rail' : '% of samples at the stored full scale',
+                q.railReason ? q.railReason : 'no-census: the declared range reached this node and no sample census ran',
+                {
+                  runs: q.railRuns,
+                  runLimitSec: q.railRunSec,
+                  bound: q.railBound,
+                  basis: q.railBasis,
+                  declared: q.railDeclared,
+                  pastDeclared: q.railPastDeclared
+                }
+              )
+            : _sqCell(NaN, '% of samples at the declared rail', q && q.railDeclared ? EEG_DECLARED_IS_SCALE : EEG_NO_RAIL_RANGE, EEG_NA),
         snr: _sqCell(NaN, 'ratio of in-band to out-of-band power', EEG_NO_SNR, EEG_NA),
         mains: _sqCell(NaN, 'ratio of mains-band to in-band power', EEG_NO_MAINS, EEG_NA),
         sidecarEffect: {
@@ -3498,6 +3549,7 @@
     genOvernight: genOvernight,
     nightPlan: nightPlan,
     epochAbsence: epochAbsence,
+    railRangeOf: railRangeOf,
     sleepArchitecture: sleepArchitecture,
     stageBands: stageBands,
     epochRunShares: epochRunShares,

@@ -499,7 +499,12 @@ function exportCSV() {
       lines.push('', 'McGILL OxiMetry Score (MOS)', '  MOS (0-4),' + n.mos.mos, '  MOS Label,' + n.mos.mosLabel);
     }
     if (n.ahiEst) {
-      lines.push('', 'AHI ESTIMATES (Derived)', '  AHI est. ODI4x1.1 (internal calibration),' + n.ahiEst.ahiODI4, '  AHI est. internal linear model,' + n.ahiEst.ahiKulkas);
+      lines.push(
+        '',
+        'AHI ESTIMATES (Derived)',
+        '  AHI est. Lapat A2a (3 % dip rate),' + (n.ahiEst.ahiLapatA2a != null ? n.ahiEst.ahiLapatA2a.toFixed(1) : 'refused: ' + (n.ahiEst.ahiLapatA2aReason || 'no reason given')),
+        '  AHI est. internal linear model,' + n.ahiEst.ahiKulkas
+      );
     }
     if (n.extras) {
       var ex = n.extras;

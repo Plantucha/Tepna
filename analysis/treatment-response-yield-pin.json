@@ -24,7 +24,7 @@
       "dex-escape.js": "f0d38619047a",
       "oxydex-util.js": "9b2280a2b304",
       "oxydex-profile.js": "f5eb30997e7c",
-      "oxydex-dsp.js": "15003a7408a3"
+      "oxydex-dsp.js": "0f88d284cadf"
     },
     "pulse": {
       "synth-gen.js": "fe16031df86b",
@@ -32,7 +32,7 @@
       "kernel-constants.js": "a76d3b2e9397",
       "clock.js": "14cfe2fde372",
       "clock-seam.js": "2f0de1c7c5c7",
-      "pulsedex-dsp.js": "8e5bab26a8e2"
+      "pulsedex-dsp.js": "5cccaaa6f24d"
     }
   },
   "yield": {
@@ -935,11 +935,32 @@
       "old": "a03f10a6bd59",
       "new": "15003a7408a3",
       "reason": "EDGE-SETTLE-FLOOR items 4 and 6: the 5-min grid opens at the settled start, and processNight takes an optional common window. The cohort worker passes neither. The paper-scale rerun holds 233 tx / 239 flat, so the counts did not move."
+    },
+    {
+      "date": "2026-12-19",
+      "file": "oxydex-dsp.js",
+      "old": "15003a7408a3",
+      "new": "d39e3f8d31c6",
+      "reason": "LAPAT-OXYDEX-PORT: ahiEst gets the ungated 3 % rate and a null Lapat estimate. No existing field changes. The paper-scale rerun holds 233 tx / 239 flat, so the counts did not move."
+    },
+    {
+      "date": "2026-12-19",
+      "file": "oxydex-dsp.js",
+      "old": "d39e3f8d31c6",
+      "new": "0f88d284cadf",
+      "reason": "LAPAT-OXYDEX-PORT: the published Lapat coefficients enter, and the night summary ranks ahiLapatA2a in place of ahiODI4. No other existing field changes. The paper-scale rerun holds 233 tx / 239 flat, so the counts did not move."
+    },
+    {
+      "date": "2026-12-19",
+      "file": "pulsedex-dsp.js",
+      "old": "8e5bab26a8e2",
+      "new": "5cccaaa6f24d",
+      "reason": "MSX-32: a short run of flagged beats leaves the whole-record HRV, and the excluded share stands beside it. The paper-scale rerun holds 233 tx / 239 flat, so the counts did not move."
     }
   ],
-  "measuredAt": "2026-12-17T21:35:57.822Z",
+  "measuredAt": "2026-12-19T06:51:45.969Z",
   "producedBy": {
     "tool": "tools/treatment-response-yield-pin.mjs",
-    "commit": "f7d374282"
+    "commit": "4711bfd54"
   }
 }

@@ -1049,6 +1049,10 @@ function buildFullMetricsTable(n) {
       Object.keys(obj).forEach(function (f) {
         var v = obj[f];
         if (v == null || v === '') return;
+        /* `ahiODI4` stays in the export for one release. Its successor `ahiLapatA2a` is the one AHI
+           estimate from a dip rate that a reader sees, and it prints with one decimal here. */
+        if (key === 'ahiEst' && f === 'ahiODI4') return;
+        if (key === 'ahiEst' && f === 'ahiLapatA2a') v = +v.toFixed(1);
         if (typeof v === 'object') {
           try {
             v = Array.isArray(v) ? v.slice(0, 12).join(' / ') : _oxyFlatObj(v);

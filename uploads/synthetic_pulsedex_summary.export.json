@@ -69,6 +69,8 @@
   "nRemoved": 0,
   "hrvReason": null,
   "ectopicRuns": null,
+  "beatsExcluded": 0,
+  "freqReason": null,
   "clockSeams": null,
   "clockGaps": null,
   "seamState": {

@@ -163,7 +163,23 @@
       goodDirection: 'down',
       depth: 'advanced',
       evidence: 'emerging',
-      cite: 'AHI estimate = ODI-4 × 1.1 (oxydex-dsp.js computeAHIestimates) — an OXIMETRY surrogate, not PSG and NOT CVHR-derived; CVHR is the separate cvhrIndex entry'
+      cite: 'SUPERSEDED by ahiLapatA2a, and it READS LOW. AHI estimate = ODI-4 × 1.1 (oxydex-dsp.js computeAHIestimates) — an OXIMETRY surrogate, not PSG and NOT CVHR-derived; CVHR is the separate cvhrIndex entry'
+    },
+    odi3uRate: {
+      label: 'ODI-3 ungated',
+      unit: '/hr',
+      goodDirection: 'down',
+      depth: 'research',
+      evidence: 'experimental',
+      cite: 'All 3 % desaturation events per measured hour, with NO artifact gate — the input term of the Lapat A2a estimate, and not the gated ODI-3'
+    },
+    ahiLapatA2a: {
+      label: 'AHI est (Lapat A2a)',
+      unit: '/hr',
+      goodDirection: 'down',
+      depth: 'advanced',
+      evidence: 'emerging',
+      cite: 'Planicka 2026, Lapat 0.2.1, doi:10.5281/zenodo.25362340 — max(0, expm1(c0 + c1·log1p(odi3uRate))). Estimates the 3 %-or-arousal index, and reads high against a 4 % index. Reads high in the mild bands and low at 30 per hour or more. Fitted and tested on clinic oximeters, not on a ring'
     },
     cvhrIndex: { label: 'CVHR index', unit: '/hr', goodDirection: 'down', depth: 'advanced', evidence: 'emerging', cite: 'Cyclical-variation-of-HR index (Hayano)' },
     sleepEff: { label: 'Sleep Eff', unit: '%', goodDirection: 'up', depth: 'advanced', evidence: 'emerging', cite: 'Motion-derived sleep efficiency — actigraphy proxy, not EEG' },
@@ -1311,7 +1327,8 @@
     'hr-var': 'hrVarSd',
     hrsl: 'hrSlope',
     sleepeff: 'sleepEff',
-    ahi: 'ahiEst'
+    ahi: 'ahiLapatA2a',
+    'ahi estimate': 'ahiLapatA2a'
   };
 
   function _norm(s) {

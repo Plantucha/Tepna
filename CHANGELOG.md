@@ -30,6 +30,117 @@ changesets.)
 
 ---
 
+## [3.12.0] — 2026-12-19
+
+### Added
+- The box now records the software version of the CPAP, two times a day, in `SESSIONDETECT.version.csv`. The night report names the version, and it names a change on the night that the change can affect. The file holds no serial number. (`CPAP-AS11-BLE-WIRE-NOW-2026-09-07-BRIEF.md`)
+- Add a *Clocks* column to the Nights view. It opens a report that compares each device clock with the capture-host and shows where a clock stepped. (`FUSION-REPORTS-2026-10-11-BRIEF.md`)
+- Write the CPAP archive EDF files after each pull, so a night without a card needs no command. (`CPAP-AS11-BLE-WIRE-NOW-2026-09-07-BRIEF.md`)
+- Write the CPAP machine's archived flow, pressure and leak as EDF files that CPAPDex opens. (`CPAP-AS11-BLE-WIRE-NOW-2026-09-07-BRIEF.md`)
+- The monitor now offers three rates for the live CPAP stream: 25 Hz, 6.25 Hz and 0.5 Hz. The choice applies to one start. The EDF header states the rate of its samples, where it stated 25 Hz before at every rate. At 0.5 Hz the box writes no EDF and gives the reason, because flow at that rate does not show each breath. (`CPAP-AS11-BLE-WIRE-NOW-2026-09-07-BRIEF.md`)
+- Decode the flow, pressure and leak that the CPAP machine archives, and score them against its card. (`CPAP-AS11-BLE-WIRE-NOW-2026-09-07-BRIEF.md`)
+- Add `storage.prune_seals`, off by default. It deletes an old sealed night from the box after the archive proves that it holds the same bytes. The value `report` names those seals and deletes nothing. The low-disk alert now advises a smaller `keep_nights`, because a larger one frees no space. (`VIGIL-OFFLOAD-AND-RETENTION-2026-07-20-BRIEF.md`)
+- Add `tools/af-screen-rhythm-study.mjs`, which scores the AF screen of ECGDex against annotated rhythm on three open sets under a stamped pre-statement.
+- Add `tools/eeg-night-summary-study.mjs`, which scores the EEGDex night summaries against a laboratory stage series under a stamped pre-statement.
+- `doc-search` prints up to three repo files after the five answers, so a question that outside reports fill still names the file. The five answers and their order do not change.
+
+### Changed
+- The absence-survey ledger closes 18 rows that main already fixed: GlucoDex, MotionDex, OxyDex, CPAPDex, the shared profile and the shared ingest. The open count drops from 76 to 58. No app code changes.
+- Take the owner's hardware addresses and the CPAP serial out of `capture-host/`. The probes and `unwedge.sh` now ask for the ring's address.
+- Fusion now compares each sensor over the same 5-min windows. The windows open when the last sensor has settled, and no window runs past the time at which the first sensor stops being clean. Before this change each sensor counted its windows from its own first sample. (`EDGE-SETTLE-FLOOR-2026-10-18-BRIEF.md`)
+- ECGDex, PpgDex and OxyDex no longer score the minutes in which a sensor settles. Each node leaves out a fixed time at the start and at the end of a recording. The floors are 140/210 s for ECG, 270/260 s for wrist PPG and 60/50 s for the O2Ring. The export names the computed span and the floor, and it keeps the recorded span. A recording with less than 300 s between the two floors keeps its whole span, and the export says why. Metrics on a longer recording can move. (`EDGE-SETTLE-FLOOR-2026-10-18-BRIEF.md`)
+- The briefs, three audit files, one analysis file and one suite test name invented device addresses, not real ones.
+
+### Fixed
+- Pin seven capture-host faults that the tests let through, and make the checkverdict docstring agree with its exit-0 rule.
+- Start the live CPAP stream again when its link drops during therapy. The night-ended alert now waits until therapy ends.
+- Make five capture-host tests fail on the defect they name. `mutate_swallow.py` now refuses a run that read nothing.
+- One failed read of the Database Hash no longer erases the stored hash of a device. The capture daemon keeps the record when the table is the same, and it logs no false change. (`GATT-HANDLE-MAP-2026-09-17-BRIEF.md`)
+- The ECGDex 10-min amplitude-drop window now refuses a window that holds one absent sample, as the
+- CPAPDex and ECGDex say what failed when a file does not load (MSX-24, MSX-27). The CPAPDex demo names a demo file that did not load, with its reason. When the simulator found no scored event, the demo status says that it placed one desat each 20 minutes. The live comparator says when the browser refused the live file. The ECGDex RR, HR and ACC device readers name an unreadable file.
+- OxyDex shows a gap, not a 0, for a night that carries no data for a metric (MSX-25). The T88 and T85 seconds and minutes are null when the night has no measured SpO2 second. A re-imported export with no HR spike block keeps that absence in the night view, the CSV and the next export. The multi-night charts for HR spikes, oscillation windows, motion and autonomic arousal skip such a night. The T88 Time and HR Spikes tiles no longer show the good colour over an absent value.
+- The NSRR `findSignal` fallback now walks the label names in their order of trust, and a name of two
+- An OxyDex JSONL file that loads some nights now names the lines that did not load. One parse
+- Refuse a night key whose month does not have that day, and pin nine CPAP test gaps.
+- Withhold a reply from an encrypted O2Ring session when its length cannot come from AES. The USB pull now refuses instead of writing those bytes to the file.
+- Read an audit directory that lists no seal as unavailable, so an empty mountpoint never passes the seal audit.
+- The capture box no longer writes a new seal for an old night each time a deploy re-judges it. The seal now compares captured files, and a box record counts by its presence. The signed close time is the newest captured file, not a later verdict. (`CAPTURE-NIGHT-SEAL-2026-09-21-BRIEF.md`)
+- Name the size of the sealed-night outbox in the storage report and in the low-disk alert. Copy the seals to an rsync mirror, and leave the patient card on the box. (`VIGIL-OFFLOAD-AND-RETENTION-2026-07-20-BRIEF.md`)
+- Make the web-origin fix and the ring unwedge script exit non-zero and name the step when a step fails.
+- The cohort worker no longer writes an empty event list for PulseDex, because it never runs that detector. The Integrator now reads the channel as absent, with no count.
+- The cohort worker no longer assumes a 1-second step for a night whose duration OxyDex refuses. That night now publishes no desaturation times, and it states the reason and the count. The cohort regression page shows the reason instead of a recall of 0.
+- A scored sleep block with no duration no longer counts as 30 seconds of sleep. The sleep time and the scored AHI are then absent, with the reason `stage-duration-absent`.
+- The pulse-arrival dip index says when no sensor-connection list reached it. A beat with no other beat in its baseline window has no deviation. It no longer counts as a perfect beat in the noise floor.
+- The analysis pages no longer print an R² of 0 when the response never varies. They no longer print a beat recall of 0 % for an arm with no beats. Each value is now null, and the page prints a dash or "no beats".
+- The respiration analysis page refuses what its data cannot give. Three clock locks on one day fit no drift rate, and a single night gets no leave-one-out bias. An EDF channel with no readable calibration publishes no signal. An accelerometer with no known unit gives no movement channel.
+- The respiration agreement figure no longer prints a slope, a correlation or a skill of 0 when the data cannot give one. The value is now null, and the caption names it as not identifiable or not measurable.
+- Three mutation tools now name the population behind their numbers.
+- Five checks no longer report a pass over a thing that they did not read. A runner reads a child with no status, or an unknown one, as UNKNOWN. The name check excludes a file that it cannot open, and it refuses an empty file list. The timestamp bench compares its table rows with the page totals. The child-death probe does not count a timed-out case as a death. The export check exits 2 when it finds no export, and a truncated export fails.
+- `corpus-census --write` refuses a run from another checkout, so the manifest lands where the PR can carry it. (`WRITE-ROOT-ADOPTION-2026-11-03-BRIEF.md`)
+- Two pieces of CPAP disk work no longer hold the capture loop. The auto-start seed reads the session journal in a worker thread. The live EDF file writes its crash-safe copy to disk in a worker thread as well. The finished file holds the same bytes as before.
+- CPAPDex no longer shows the Cheyne-Stokes minutes of the device as a percent. The `CSR` field of
+- A stuck task or a stuck worker thread no longer holds the capture daemon until systemd kills it. The daemon names what is stuck and exits within 15 s. (`CAPTURE-HOST-RESOURCE-ORCHESTRATION-AUDIT-2026-09-05-BRIEF.md`)
+- `verify-fixtures` writes no stamp after a suite that died, that printed no summary, or that counted more failures than the one it excuses. `verify-draft-kills` counts a kill only when both runs gave a value and the real code gives the recorded one. `verify-drafts` counts a block that it cannot parse. `witness-baseline` names an unreadable state file, prints the age of the state, and exits 2 when it read only a part. It left the flag census, because its file read now sits in a function, so `flag-exit-drive` drops its recipe.
+- Run the check of the synthetic ECG pair in the full gate, and regenerate the pair after the settled-start change.
+- ECGDex shows an evidence badge on each pill that prints a metric. Before, 16 pills printed a number with no badge. They are the AF screen, the T-wave alternans, the breathing coupling, the HRV stability and the ACC breathing pills. The RR irregularity, the ΔRR entropy and the T-wave alternans now have their own experimental grade.
+- The ECGDex export gives a null count of clock resyncs and seams when no scan of the device clock ran. Before, it gave 0, which reads as a scan that found none. The trio fold keeps the same rule when one part of a night has no scan.
+- Some numbers showed an `experimental` evidence disc only because the registry held no entry for their label. The GlucoDex readiness card did this to `In Range` and `Below Range`, but the registry grades both `validated`. They now show that grade.
+- Four mutation tools count what they examined. The key reader finds coroutines and methods, which read as deleted before, and refuses a key that it cannot split. The work list matches an excuse on the ledger's full key and subtracts only the excuses that matched. The job summary refuses a PASS that its own counts contradict and names output that it could not parse. The reach tool puts a survivor with no line in neither bucket, and exits 2 when the coverage report answers for no file.
+- Four tools refuse what they did not read. The GPU gate refuses a loaded model with no placement, a job registry that it cannot read and a wait that is not a number. The guarantee census gives no survivor count for a file with no mutation data. The block-precision tool pools only nights that clear the chance control, prints the nights it skipped, and exits 2 when it pooled none. The apnea harness takes its p from Student's t and prints no p for a perfect fit.
+- The GlucoDex clip check no longer calls a record clean when it could not judge it. Under 20 readings,
+- The GlucoDex glucose and ECG fusion no longer scores an unmeasured dawn rise as 0. The glycemic
+- Two unattended tools now report what their model did not answer.
+- The Integrator's trend card says "unit not declared" for a metric whose export named no unit. Before, it printed a bare number, the same as for a metric with no dimension.
+- Six gates refuse a run from another checkout, so a PASS names the tree that the run judged. (`WRITE-ROOT-ADOPTION-2026-11-03-BRIEF.md`)
+- Four measurement tools refuse a run from another checkout, and the adoption gate counts a root that a wrapper replaces. (`WRITE-ROOT-ADOPTION-2026-11-03-BRIEF.md`)
+- The release timer tool and three more gates refuse a run from another checkout. (`WRITE-ROOT-ADOPTION-2026-11-03-BRIEF.md`)
+- Seven ledger and census tools no longer pass over input that they did not read. The ledger merge keeps the other side's header edits and loosely padded rows. The closure check reports a key on a line that the walker cannot read. The citation check counts dotfiles and unit files. Each tool names what it could not examine and exits 2.
+- Six analysis tools now exit with the code of their own verdict. The cohort fit, the gap-edge battery, the ECG rate-transfer study and the PhysioNet differential exit 1 on a FAIL. The open-AHI derivation and the three-corner PAT study exit 2 when their corpus directory is absent.
+- Five checking tools no longer report success over something they did not read. The fixture verifier needs the suite's own summary line before it stamps. The reader export refuses a registry that withholds nothing. An absent survivor ledger, an absent transcript folder and a `--range` with no value each refuse with exit 2.
+- A mutation crawl that measured no target now exits 2, and it counts a file that is already VOID as voided. The judge scan refuses an empty `--only`, and the brief-header gate refuses an empty `--base`. The flag-exit scan names the files it could not read in its `--json` report.
+- Three analysis tools no longer report success over something they did not examine. The literature-spec tool exits 2 when it refuses the budget. The overnight probe driver exits 6 when the probe skipped every file. The mutation probe files a promise, or a value that JSON refuses, as undecided instead of as identical output.
+- Five tools no longer report a clean result over something they did not read. The queue report exits 2 when the run pool did not read. The live-page audit gives SHORTFALL when it could not read a page. The fixture regenerator exits 2 for a node that could not look, in write mode too. The measurement walk refuses an unknown fixture name, and an absent fixture exits 2. The search requests now have a time limit of 30 s.
+- `mutation-suite --draft`, `--cluster` and `--inventory` exit 2 when the input is absent or the local model does not answer. A model that stops part way through a draft run no longer loses the drafts that the run kept. `memory-supersession` exits 2 when it examined no lead.
+- Nine analysis tools exit with the code of the verdict that they print: 1 for a FAIL, and 2 for a run that examined nothing. The Deep-sleep falsifier reports an unmeasured CPAP axis as `null`, not as an axis with no range.
+- Six study tools no longer exit 0 after a run that gave no result. The score pool counts the records that contributed, not the rows with no error. The PAT window oracle and the channel-combination study exit with the code of their verdict. The within-night PPG probe exits 2 when no pair gives an estimate. The firmware RR oracle and two PPG studies name each directory that they could not read.
+- Fourteen study and mutation tools name an input that they could not read or score. Eleven of them now exit 2 in place of 0. `mutate.mjs` refuses to start over a leftover mutant that it could not restore, and it keeps the backup when a restore fails.
+- OverDex names no node for a file that no node reads. A bed heart-rate file and a sleep-stage file no longer read as PulseDex input. A sealed night that the browser could not read now says "not read". Before, the page reported it as a file that is not a seal.
+- Nine PAT, pulse and breathing tools state the files, beats and nights behind each figure.
+- Four analysis tools apply the gates that they print (Shrike 822, 828, 831).
+- The `pin-coverage` selftest writes to a temporary folder, so `npm run check` no longer destroys the checkpoint of a run that stopped. (`WRITE-ROOT-ADOPTION-2026-11-03-BRIEF.md`)
+- The profile panel showed `Male` as the selected sex for a person who never answered. The choice had no chip, and its caption read the same as an entered value. A man could not confirm it, because a list sends no event for the option already shown.
+- **Seven numbers without an evidence badge now have one, and three absent values no longer print as a number.**
+- A rhythm outside a band leaks power into it. ECGDex and PulseDex no longer report that power as a band peak or a breath rate. ECGDex reports no ULF power across a clock seam. GlucoDex keys each refused CONGA reason by its export field name.
+- Three mutation probes name what they did not run. The reach probe records a family whose probe throws, keeps its functions out of the battery gap and exits 2. It also counts named arrow functions, and one ambiguous name no longer ends the report. The coverage probe refuses a sweep with no survivor list, which read as complete coverage before. The child-death probe counts a disk case only when the disk caused its death.
+- An Integrator trend cell now names the engine versions behind its readings, with a count for each. The couplings section states how many metric pairs it tested and why pairs left the list. The Integrator surface gate now fails when a key declares `export-only` and the export does not carry it. `corpus-reads` reads `tools/` once, counts nested directories, and names a tool that it cannot read.
+- The trio night page no longer reads an unreadable blocker flag, an implausible optical rate or an ungraded second as good. The interval file's columns are now found by name, and each refused source gives its reason.
+- Four fixture and record writers refuse a run from another checkout, and the adoption gate counts a root with the name `REPO`. (`WRITE-ROOT-ADOPTION-2026-11-03-BRIEF.md`)
+- The bundle builder and five record writers refuse a run from another checkout. The adoption gate also finds a root that a tool builds in two steps. (`WRITE-ROOT-ADOPTION-2026-11-03-BRIEF.md`)
+- The Zenodo record of each release now links the author's ORCID profile.
+- Report no host step from one reading on the clock-agreement page, and name the one reading instead.
+- The cross-night export publishes a null `trend.dirDisagree` when no direction comparison ran. Before, it published `false`, which reads as an agreement of the two trend estimators.
+- The Integrator reads the start of an OxyDex night the same way on its two import paths. A text start no
+- The OxyDex VO₂ card shows a badge on its base row and on its two adjustment rows. Each row takes the grade of the VO₂max estimate from the registry.
+- The OxyDex ECG fusion block publishes a null dose denominator when the ECG export has no CVHR count. Before, it published a measured 0.
+- Six analysis tools stop reporting a decision that they did not make (Shrike 864, 867, 869, 871, 872 and 873).
+- Eight analysis tools stop reporting a decision that they did not make (Shrike 884, 890, 896, 897, 898, 899, 902 and 904).
+- Four analysis tools stop reporting a decision that they did not make (Shrike 907, 912, 915 and 919).
+- Two capture-host tests stop passing over a population that they did not read (Shrike 952).
+- Five tools no longer report a result over data that they did not examine. `tools/pat-mask-census.mjs` compared a held leg with a held leg after the mask became the default on 2026-12-11, so it could not see a move. It now names both legs, and it refuses a pair that does not differ. `tools/killcheck.mjs` stops when it cannot unlink a worker file, and it exits 2 when it checked no mutant.
+- `tools/mutation-crawl.mjs` now hashes only the test groups that judge the file, and the code that those groups share. It hashed all of `tests/dex-tests.js` before. Each suite edit made each file sweep cold, and the nightly budget ran out after the first targets. The hash covers the whole suite when the suite does not split, or when its group list disagrees with the text. It also does so when no group names the file. Each file sweeps cold one time after this change.
+- Three tools state what they did not examine (Shrike reports 500, 502 and 509). `tools/assertion-strength.mjs` no longer lists a string position against 0 as a numeric bound. It prints the number of `T.ok` calls that span more than one line, and it exits 2 when a model call fails. `tools/beat-capture-recapture.mjs` gives no table when the sources share no stretch of time, or when too few beat pairs give a pulse arrival time. That time read 0 ms before.
+- Each CPAP spool ledger row now names the real AS11 serial, or `null` when no source names it. Before, every row read `"AS11-01"`. Each pull also writes a host-authored run id as its session, in place of an empty string. The daemon reads the serial on each pull, so a serial that a later harvest writes reaches the next pull. A caller of `spool_pull_cycle` that passes no identity writes `null` for both fields.
+- The CPAP stream-minutes reader and the clock companion refuse an EDF whose body is shorter than its header count. The stream-minutes reader skips the writer's temporary file. A failed BRP rewrite removes its temporary file and tries again on the next batch. `rec_to_psl` puts the start stamp in its default file name, and its report says that the host column holds the device clock.
+- The 31-night stitch now publishes its manifest, sidecars, key and verdict by rename. A failed run removes the verdict from the run before.
+- The loss audit now adds the witnessed seams between fragments inside the worn window to the worn span. The worn loss already counted those seams, so a short worn span with a long seam published a lost fraction above 1.
+- The CPAP connect records a GATT table only when the table holds the RX and TX characteristics. A partial walk goes to the log and stays out of the map. A moved table with an unread Database Hash keeps a `hash_unread` flag. `expected()` refuses that record, so the `None` hash of a unit that publishes no hash does not match it. The flag stays through a reload of the store. The GATT snapshot on the web monitor shows the flag.
+- `tools/mask-h10-offset-bar.mjs` names each candidate export that did not stat, read or parse, also when another candidate of that night pairs. The verdict counts those exports, and a PASS over one reads SHORTFALL. A file that does not stat leaves the size ranking with its name, and no longer ranks as size 0. Each night counts the validity sidecar state of each stream it read, and the verdict and the CLI publish the sum.
+
+### Security
+- Write the patient card to a folder of its own, away from the sealed nights that its key opens. Name a card that an older version left beside the seals. (`CAPTURE-NIGHT-SEAL-2026-09-21-BRIEF.md`)
+
+---
+
 ## [3.11.1] — 2026-12-16
 
 ### Changed
@@ -5924,7 +6035,8 @@ and establishes the release-governance layer over it.
 - **The shared test suite** (`Dex-Test-Suite.html` + `tests/dex-tests.js`) and the build/provenance
   manifests.
 
-[Unreleased]: https://github.com/Plantucha/Tepna/compare/v3.11.1...HEAD
+[Unreleased]: https://github.com/Plantucha/Tepna/compare/v3.12.0...HEAD
+[3.12.0]: https://github.com/Plantucha/Tepna/compare/v3.11.1...v3.12.0
 [3.11.1]: https://github.com/Plantucha/Tepna/compare/v3.11.0...v3.11.1
 [3.11.0]: https://github.com/Plantucha/Tepna/compare/v3.10.0...v3.11.0
 [3.10.0]: https://github.com/Plantucha/Tepna/compare/v3.9.0...v3.10.0
