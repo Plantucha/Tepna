@@ -403,6 +403,20 @@ export const REGISTRY = [
     ]
   },
   {
+    tag: 'CLAMP',
+    writer: { file: 'capture-host/cpap_edf_writer.py', anchor: 'def _write_clamp_sidecar(' },
+    readers: [
+      {
+        kind: 'box',
+        file: 'capture-host/night_report.py',
+        anchor: 'def _read_clamps(',
+        onAbsent: 'the report says that the night has no clamp file',
+        test: 'capture-host/tests/test_night_report.py::test_the_report_adds_up_the_clamped_samples_of_the_night'
+      }
+    ],
+    note: 'counts per channel of one CPAP session, not a stream of the bedside ledger'
+  },
+  {
     tag: 'WORN',
     rows: [{ name: 'WORN', file: 'WORN.csv', label: 'Wear state log' }],
     writer: { file: 'capture-host/writers.py', anchor: 'WORN_NAME = ' },
