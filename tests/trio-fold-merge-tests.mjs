@@ -107,6 +107,31 @@ eq(
 throws(() => mergeEcg([ecg(0, 1300), { int16: new Int16Array(1300), fs: 130.2, t0Ms: 20_000 }], sink()), /disagree on fs/, 'fragments disagreeing on fs by more than 0.05 Hz refuse to merge');
 eq(mergeEcg([ecg(0, 1300), { int16: new Int16Array(1300), fs: 130.04, t0Ms: 20_000 }], sink()).fs, FS, 'and 0.04 Hz apart still merges');
 
+/* THE FOLD'S ROAD: keep the sessions on the longest one's time base, and NAME the others. The limit is the
+   same one. A left-out session leaves no samples and no gap behind, so nothing stands for it in the record. */
+const lo = sink();
+const odd3 = [ecg(0, 650, { fs: 130.2 }), ecg(20_000, 2600), ecg(60_000, 1300, { fs: 130.03 })];
+const part = mergeEcg(odd3, { warn: lo.warn, leaveOutOddRate: true });
+eq(part.int16.length, 3900, 'the longest session and the one that agrees with it are both kept');
+eq(part.fs, FS, 'on the longest session’s rate');
+eq(part.t0Ms, 20_000, 'and the record starts where the first KEPT session starts');
+same(part.sessionsLeftOut, [{ t0Ms: 0, durSec: 5, fs: 130.2 }], 'the odd session is named with its start, length and rate');
+eq(lo.lines.filter((l) => /1 of 3 session\(s\) left out/.test(l)).length, 1, 'and the fold says so once');
+const hour = FS * 3600;
+const block = Fold.sessionsLeftOutBlock(mergeEcg([ecg(0, hour * 2), ecg(8_000_000, hour, { fs: 130.2 })], { ...sink(), leaveOutOddRate: true }));
+eq(block.sessionsLeftOut.coveredHours, 2, 'the export block carries the hours that were folded');
+eq(block.sessionsLeftOut.leftOutHours, 1, 'and the hours that were not');
+eq(block.sessionsLeftOut.reason, 'fs-disagrees', 'and the reason');
+same(
+  block.sessionsLeftOut.sessions.map((s) => s.sampleRateHz),
+  [130.2],
+  'and the rate of each session left out'
+);
+const agree = mergeEcg([ecg(0, 1300), ecg(20_000, 1300, { fs: 130.04 })], { ...sink(), leaveOutOddRate: true });
+ok(!('sessionsLeftOut' in agree), 'sessions that agree merge as before, with no annotation');
+eq(Fold.sessionsLeftOutBlock(agree), null, 'so the export gains no block');
+eq(mergeEcg([], { ...sink(), leaveOutOddRate: true }), null, 'no session is still no record');
+
 /* A NEGATIVE boundary is a tripwire, not a repair: the merged timeline is longer than reality and
    there is no honest single-scalar fix, so it is counted and NAMED rather than dropped silently. */
 const sk = sink();
@@ -264,7 +289,9 @@ for (const [name, s] of [
     ok(!localDef(s, k), `${name} does not re-derive ${k} locally`);
   }
 }
-ok(/mergeEcg\(p\.ecg\.map\(/.test(tb), 'the fold still merges its ECG fragments');
+ok(/mergeEcg\(\s*p\.ecg\.map\(/.test(tb), 'the fold still merges its ECG fragments');
+ok(/\{ leaveOutOddRate: true \}/.test(tb) && /sessionsLeftOutBlock\(rec\)/.test(tb), 'it keeps the longest time base, and the export names what was left out');
+ok(/keptH < MIN_OVERLAP\) throw new Error\(`ecg-kept-overlap-short/.test(tb), 'and it refuses with a named reason when the kept sessions miss the overlap floor');
 ok(/mergePpg\(p\.ppg\.map\(/.test(tb), 'the fold still merges its PPG fragments');
 
 /* The sigma-window tool's own two rows: no text join of a night's parts, and no parser of its own.
