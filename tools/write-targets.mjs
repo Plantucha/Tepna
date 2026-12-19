@@ -27,6 +27,12 @@
  * plain: the control is a human reading rather than an executable probe, so it catches a scan that
  * reads the wrong path and cannot catch two readers making one mistake.
  *
+ * TWO SHAPES ADOPT, AND THE CONTROL READS BOTH. One builds the path from the wrapper's value. The other
+ * calls the wrapper as a statement and throws the value away: `writeRootOrDie(import.meta.url);`. That
+ * call ends the run unless the caller's checkout IS the tool's own checkout, so an `own-root` path after
+ * it lands in the caller's tree. The class of such a site stays `own-root`, because the class states how
+ * the path is built. `refusals` names the line of the guard, and the control reads it.
+ *
  * ABSTENTION IS NOT AGREEMENT. `undecidable` carries a named reason and is counted apart. A site
  * whose path is a bare identifier gets ONE hop through its own declaration and then abstains. Read
  * the undecidable column first.
@@ -51,6 +57,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { escapeRe } from './regex-escape-core.mjs';
 import { isCliEntry, refuseUnknownArgvOrExit } from './argv-guard.mjs';
+import { maskNonCode } from './argv-reads.mjs';
 import { bareSource } from './verdict-adoption.mjs';
 import { makeVerdict } from './verdict-emit.mjs';
 
@@ -567,6 +574,30 @@ export function otherMutators(bare) {
   return OTHER_MUTATORS.filter((n) => new RegExp(`\\b${n}\\s*\\(`).test(bare));
 }
 
+/**
+ * The lines where a wrapper runs and its value builds no path, so the tool REFUSES and writes nothing.
+ *
+ * A refusal is a statement, or one arm of a conditional: `FIGDIR ? writeRootOrDie(import.meta.url) : null`.
+ * The character before the call decides. A declaration `const ROOT = writeRootOrDie(…)` has `=` there and
+ * belongs to `guardedRoots`. The source arrives with its strings blanked, because a message that quotes
+ * the call refuses nothing.
+ *
+ * THE LIMIT IS THE BRANCH, as it is for `guardedRoots`. This reader is file-scoped: it does not show that
+ * the guard runs before each write, or on the same branch. The row's `reading` states that. PURE.
+ */
+export function refusalLines(blank) {
+  const out = [];
+  const re = /\b(?:writeRoot|writeRootOrDie|judgeRoot|judgeRootOrDie)\s*\(\s*import\.meta\.url/g;
+  for (const m of blank.matchAll(re)) {
+    const before = blank
+      .slice(0, m.index)
+      .replace(/\bawait\s*$/, '')
+      .trimEnd();
+    if (before === '' || /[;{})?]$/.test(before) || /\belse$/.test(before)) out.push(blank.slice(0, m.index).split('\n').length);
+  }
+  return out;
+}
+
 /** One tool's class, every site under it, and the mutators this scan never looked at. PURE. */
 export function classifyTool(text) {
   const bare = bareSource(text, false);
@@ -578,7 +609,7 @@ export function classifyTool(text) {
   const sites = writeSites(bare).map((s) => ({ ...s, ...classifySite(s.arg, ctx) }));
   const present = new Set(sites.map((s) => s.cls));
   const cls = TOOL_CLASSES.find((c) => present.has(c)) || 'no-site';
-  return { cls, sites, roots: [...roots], guarded: [...guarded], defaulted: [...defaulted], otherMutators: otherMutators(bare) };
+  return { cls, sites, roots: [...roots], guarded: [...guarded], defaulted: [...defaulted], refusals: refusalLines(maskNonCode(text)), otherMutators: otherMutators(bare) };
 }
 
 /* ── population and control ──────────────────────────────────────────────────────────────────────── */
@@ -616,14 +647,22 @@ export function readingPaths(reading) {
  * so the path arm abstains alone and the structure arm still decides.
  */
 export function control(res, reading) {
+  const refuses = (res.refusals || []).length > 0;
   const unguarded = res.sites.filter((x) => x.cls === 'own-root');
-  if (unguarded.length)
+  if (unguarded.length && !refuses)
     return {
       structure: 'contradicts',
       path: 'abstains',
       why: `the row declares an adoption and line ${unguarded[0].line} still builds its path from the tool's own root`
     };
-  const guarded = res.sites.filter((x) => x.cls === 'guarded');
+  /* After a refusal the tool's own root IS the caller's checkout, so its own-root sites are guarded. */
+  const guarded = res.sites.filter((x) => x.cls === 'guarded' || (refuses && x.cls === 'own-root'));
+  if (!guarded.length && refuses)
+    return {
+      structure: 'agrees',
+      path: 'abstains',
+      why: `the tool refuses at line ${res.refusals[0]} and this scan resolved no path under its root, so the path arm compared nothing`
+    };
   if (!guarded.length) {
     const resolved = res.sites.filter((x) => x.cls !== 'undecidable');
     if (resolved.length)
@@ -784,6 +823,7 @@ export const PLANT = {
   'no-site.mjs': "const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');\ncreateWriteStream(join(ROOT, 'x.log')).end(body);\n",
   'commented.mjs': "const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');\n// writeFileSync(join(ROOT, 'x.json'), body);\n",
   'guarded-inline.mjs': "const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');\nwriteFileSync(join(writeRootOrDie(import.meta.url), 'DOCS-INDEX.md'), text);\n",
+  'refusal-own-root.mjs': "const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');\nif (pin) {\n  writeRootOrDie(import.meta.url);\n  writeFileSync(join(ROOT, 'audits/X.json'), body);\n}\n",
   'guarded-reassigned.mjs':
     "const SELF_ROOT = dirname(fileURLToPath(import.meta.url));\nlet ROOT = SELF_ROOT;\nconst p = (...a) => join(ROOT, ...a);\nROOT = writeRootOrDie(import.meta.url);\nwriteFileSync(p('CHANGELOG.md'), body);\n",
   'content-root.mjs': "const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');\nconst lines = readFileSync(join(ROOT, 'a.md'), 'utf8').split('\\n');\nwriteFileSync(lines[0], body);\n",
@@ -907,6 +947,20 @@ function selftest() {
   ok(contradiction(classifyTool(PLANT['own-root.mjs']), 'it writes `audits/X.json`') !== null, 'an adopted row whose site still reads own-root is a contradiction');
   ok(contradiction(classifyTool(PLANT['caller-argv.mjs']), 'it writes `audits/X.json`') !== null, 'an adopted row with no guarded site is a contradiction');
   ok(contradiction(classifyTool(PLANT['guarded-inline.mjs']), 'it rewrites the served index') === null, 'a reading quoting no path contradicts nothing by itself');
+
+  /* A REFUSAL IS AN ADOPTION. The guard is a statement, so no path carries it and the class stays own-root. */
+  const ref = classifyTool(PLANT['refusal-own-root.mjs']);
+  ok(ref.cls === 'own-root' && ref.refusals.join() === '3', `a guard statement names its line and moves no class (got ${ref.cls}, ${ref.refusals.join()})`);
+  const cRef = control(ref, 'it writes `audits/X.json`');
+  ok(cRef.structure === 'agrees' && cRef.path === 'agrees', 'an own-root path after a refusal agrees, and the path arm reads its literal');
+  ok(contradiction(ref, 'it writes `audits/OTHER.json`') !== null, 'and a path the reading does not name still contradicts');
+  const cRefOut = control(classifyTool(`if (pin) writeRootOrDie(import.meta.url);\n${PLANT['outside-repo.mjs']}`), 'it writes `audits/X.json`');
+  ok(cRefOut.structure === 'agrees' && cRefOut.path === 'abstains' && /refuses at line 1/.test(cRefOut.why), 'a refusal with no root path agrees by its guard and compares no path');
+  ok(refusalLines('const R = dir ? writeRootOrDie(import.meta.url) : null;\n').length === 1, 'one arm of a conditional is a refusal');
+  ok(refusalLines('const ROOT = writeRootOrDie(import.meta.url);\n').length === 0, 'a declaration that takes the value is no refusal');
+  ok(refusalLines('const ROOT =\n  writeRootOrDie(import.meta.url);\n').length === 0, 'and a line break inside the declaration makes it none');
+  ok(classifyTool("const M = 'a; writeRootOrDie(import.meta.url)';\n").refusals.length === 0, 'a string that quotes the call refuses nothing');
+  ok(classifyTool('// writeRootOrDie(import.meta.url);\n').refusals.length === 0, 'and a comment refuses nothing');
 
   /* THE TWO ARMS REPORT SEPARATELY, so the weak one cannot answer for the strong one. */
   const cNoPath = control(classifyTool(PLANT['guarded-inline.mjs']), 'it rewrites the served index');
