@@ -3,7 +3,9 @@ Copyright 2026 Michal Planicka
 SPDX-License-Identifier: Apache-2.0
 -->
 
-**Status:** IN-PROGRESS (2026-12-18: all code items are BUILT. The re-pin passed, board #17252. Kestrel compared the constants and let them in, board #17253. The review of Finch is open) · **Created:** 2026-12-18
+**Status:** DONE — 2026-12-19 (PR #8188 merged as `61dc1e663`. Finch approved it, board #17306. Kestrel ran the fixture check after the merge and it passed, board #17323) · **Created:** 2026-12-18
+
+VERIFIED-BY tests/dex-tests.js#OxyDex ODI-3 family inherits the artifact self-gate (DEEP-AUDIT FINDING 1)
 
 # Lapat's apnoea estimate as a new OxyDex export field
 

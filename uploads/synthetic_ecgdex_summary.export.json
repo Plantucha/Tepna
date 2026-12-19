@@ -278,7 +278,8 @@
       "flaggedWindowsPct": 0,
       "deltaRREntropy": 0.4,
       "windowsSpanningGap": 0,
-      "note": "RR-irregularity screen only — P-wave weak at 130 Hz"
+      "windowsNoFeature": 0,
+      "note": "RR-irregularity screen only — P-wave weak at 130 Hz. The rule takes the ectopic intervals out and reads five neighbour windows. Two limits: its false-alarm rate on people without fibrillation is not measured, and it does not name most records that hold little fibrillation. `no-af` does not exclude fibrillation."
     }
   },
   "sleep": null,
