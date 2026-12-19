@@ -712,6 +712,9 @@ async function main(){
     }
     const edfFix = await fetchJSON('uploads/cpapdex_synthetic_edf_golden.node-export.json');
     setEquiv('cpapdex_edf', bufs, edfFix, 'cpapdex_synthetic_edf_golden.node-export.json');
+    // the RICH night over the same five files: signalQuality
+    const edfRich = await fetchJSON('uploads/cpapdex_synthetic_edf_rich_golden.node-export.json');
+    setEquiv('cpapdex_edf_rich', bufs, edfRich, 'cpapdex_synthetic_edf_rich_golden.node-export.json');
     // FOLLOWUPS §1.9 — the MASK-OFF twin (BRP + PLD only), input with NO golden: the assertion is an
     // INVARIANT (a breaths/min is divided by the MEASURED window). Wired in BOTH lanes deliberately —
     // wiring only tests/run-tests.mjs is what turned this group red in browser-gates while the Node

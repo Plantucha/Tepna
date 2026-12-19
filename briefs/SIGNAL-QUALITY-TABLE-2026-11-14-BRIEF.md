@@ -4,7 +4,7 @@
   SPDX-License-Identifier: Apache-2.0
 -->
 
-**Status:** IN-PROGRESS (the ECGDex pilot, the §7.4 spine move and the PpgDex, EEGDex, OxyDex, MotionDex and GlucoDex adoptions are COMPLETE; §7 rolls the table out to CPAPDex, and the H10 drift reference of OxyDex stays open) · **Created:** 2026-11-14
+**Status:** IN-PROGRESS (the ECGDex pilot, the §7.4 spine move and the PpgDex, EEGDex, OxyDex, MotionDex, GlucoDex and CPAPDex adoptions are COMPLETE; the H10 drift reference of OxyDex stays open) · **Created:** 2026-11-14
 
 # Signal-quality table — every Dex shows its sensors before its results
 
@@ -308,7 +308,7 @@ Assignee: decided on the agent board (`--kind decision`, 2026-11-14).
    against the H10 when the night holds one (§3d). OxyDex is DONE for the host reference (§7.6,
    2026-12-19). MotionDex is DONE (§7.7). The H10 reference stays open.
 3. CPAPDex and GlucoDex, which do not carry `clock.js`, so their timing row reads `null`. GlucoDex is
-   DONE (§7.8). CPAPDex stays open.
+   DONE (§7.8), and CPAPDex is DONE (§7.9).
 4. The helper now lives in the spine module `sq-table.js` (DONE 2026-11-25). The move landed
    ahead of the adopter, because PpgDex holds no quality machinery yet. Its adoption is a unit
    of its own.
@@ -370,6 +370,21 @@ Assignee: decided on the agent board (`--kind decision`, 2026-11-14).
      limit. A reading at the bound of the export leaves this count, because the rail cell holds it.
    - Six facts are `not-applicable`: the node score, the axis rate, the drift, the reference, SNR and
      mains. One clock and one sensor reach this node, and glucose has no signal band.
+9. CPAPDex (DONE 2026-12-19). The table stands above the key metrics, and a rich export carries
+   `signalQuality`. Six columns describe the channels of the machine: the airflow, the mask pressure,
+   the delivered pressure, the leak, and the blood oxygen and pulse of the oximeter.
+   - **The coverage cell divides by the time the file declares.** A truncated file shows its loss. A
+     file that allows time between two records (`EDF+D`) refuses the share by name.
+   - **An oximeter that nobody wore reads a measured 0 %.** The machine wrote the channel and filled
+     it with a placeholder, so the channel is present and holds no reading.
+   - **The airflow and the mask pressure alone carry a flatline limit: 2 s and 5 s.** On 79 real
+     sessions of one machine, the longest steady runs were 0.8 s and 2.3 s. One machine and one user
+     is a thin basis, so the cell carries its limit. The other channels hold a legal constant value.
+   - The rail cell counts samples at the range that the file declares. The airflow alone counts the
+     lower bound, because 0 is a legal leak and a legal pressure.
+   - The node score is the seal score of the mask, and it stands on the leak column alone.
+   - The axis rate, the drift, the reference, SNR and mains are `not-applicable`, each with its reason.
+     The ledger names one sidecar, the clock offset of the machine.
 
 ## 8 · Open questions
 
