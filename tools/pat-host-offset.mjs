@@ -51,7 +51,7 @@ import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import vm from 'node:vm';
 import { dissentStampOf, dissentTallyLine, refpickOf, refpickTallyLine, signsOf } from './consensus-dissent-core.mjs';
-import { legacyMatchRate, strictMatchRate, circShift, rawLags } from './pat-matchrate-strict.mjs';
+import { legacyMatchRate, strictMatchRate, circShift, rawLags, rPeakTimesOnAxis } from './pat-matchrate-strict.mjs';
 import { isCliEntry } from './argv-guard.mjs';
 import { exitFor } from './verdict-exit.mjs';
 import { populationVerdict, ruleLine, snapshotNights } from './corpus-scope-core.mjs';
@@ -223,12 +223,19 @@ const runsOf = (streamPath, stream) => readRunsSidecar(streamPath, stream, { tal
 
 /* `runsText` is OPTIONAL and LAST per §🧪, the shape `ppgFootTimes` already ships in this family, so
    a caller that hands over none gets the record these helpers have always returned. */
-function ecgBeats(text, runsText) {
+function ecgBeats(text, runsText, opts) {
   const rec = runsText ? ECGDSP.parseECG(text, { runsText }) : ECGDSP.parseECG(text);
   if (rec.t0Ms == null) throw new Error('ECG file carried no phone timestamp.');
   const bp = ECGDSP.bandpass(rec.int16, rec.fs);
   const peaks = ECGDSP.detectPeaks(rec.int16, bp, rec.fs);
-  return { t0Ms: rec.t0Ms, fs: rec.fs, durSec: rec.durSec, n: rec.int16.length, idx: peaks };
+  const out = { t0Ms: rec.t0Ms, fs: rec.fs, durSec: rec.durSec, n: rec.int16.length, idx: peaks };
+  if (opts && opts.axisGap) {
+    /* How far the index axis (`t0 + i/fs`) stands from the counter axis at each beat, in ms. */
+    const pos = Float64Array.from(peaks),
+      counter = rPeakTimesOnAxis(rec, pos, { axis: 'counter' });
+    out.axisGap = rPeakTimesOnAxis(rec, pos, { axis: 'linear' }).map((t, i) => t - counter[i]);
+  }
+  return out;
 }
 function ppgFeet(text, runsText) {
   const rec = runsText ? PPGDSP.parsePPG(text, { runsText }) : PPGDSP.parsePPG(text);

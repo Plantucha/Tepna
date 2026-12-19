@@ -5,7 +5,7 @@
   Licensed under the Apache License, Version 2.0. See LICENSE and NOTICE at the
   project root, or http://www.apache.org/licenses/LICENSE-2.0
 -->
-**Status:** IN-PROGRESS (the floor map is BUILT and it holds. §5d measures the delay from R peak to pulse foot over the archive, and it holds between nights. §5f adds the hour rule, and it holds there too. One item stays open: `radio-clock.js` publishes the floor band of §5d, and the first nights after 2026-12-20 judge it. §5a to §5c hold the earlier measurements.) · **Created:** 2026-11-03
+**Status:** IN-PROGRESS (the floor map is BUILT and it holds. §5d measures the delay from R peak to pulse foot over the archive, and it holds between nights. §5f adds the hour rule, and it holds there too. §5g shows that the index axis of the ECG loses it. One item stays open: `radio-clock.js` publishes the floor band of §5d, and the first nights after 2026-12-20 judge it. §5a to §5c hold the earlier measurements.) · **Created:** 2026-11-03
 
 # The radio delay has a floor, and the band reads its tail
 
@@ -435,6 +435,31 @@ no outlier beat. PASS needs a lower 95 % Wilson bound above 0.5 over 20 nights o
   box nights with a radio sidecar. The phone tree holds no sidecar, so this rule cannot run there.
 - **The level stays open.** §10 also asks for a plausible level. The delay here holds the difference of
   the two device floors, and nobody has measured that constant. This is no absolute PAT.
+
+### 5g · The index axis of the ECG loses the delay that the counter axis holds (2026-12-19, Heron)
+
+Five PAT tools still start on `--ecg-axis linear`. That axis times an R peak as `t0 + i/fs`, with one rate
+for the whole file. Board entries 17428 and 17430 held two criteria before the run. Both arms take the
+same peaks and the same feet, and both stand on the floor axis.
+
+| over 46 nights, 364 h | index axis | counter axis |
+|---|---|---|
+| nights that pass the hour rule of §5f | 6 | 46 |
+| nights where no beat shift stands clear | 35 | 0 |
+| hours at an IQR of 60 ms or less | 121 | 364 |
+| median IQR of an hour | 91.1 ms | 11.3 ms |
+
+- **Criterion 1, paired by night: PASS.** The index axis widens the median hour IQR by 81 ms, and the
+  95 % interval runs from 58 to 99 ms. It is wider on each of the 46 nights.
+- **Criterion 2: PASS.** The counter axis passes on 46 nights and the index axis on 6.
+- **The size of the error:** inside one night the index time walks away from the counter by a median of
+  554 ms, and by 1799 ms at most.
+
+**What it means for older figures.** A PAT figure from a box night on the index axis carries this walk. A
+night that failed there did not show that the delay is unsteady. This run covers no phone night.
+
+**What stays with the owner:** the default of those five tools. `PAT-AXIS-FLIP-BAR-2026-12-11-BRIEF.md`
+carries the recommendation.
 
 ### Acceptance
 

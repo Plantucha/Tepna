@@ -70,13 +70,30 @@ Night 08-17 falls to NO RECOVERY on the counter arm, because its own shifted nul
 **This read voids the old comparison, and it does not clear the re-stated bar.** The bar postdates the
 data, so only a fresh run can report a status against it.
 
+## 3a · A second bar, on 46 nights that no arm had judged (2026-12-19, Heron)
+
+The six frozen nights cannot give a fresh read, because §3 already saw them. The radio floor axis gives 46
+box nights, and it needs no beat to place a stream. Board entries 17428 and 17430 held the criteria before
+the run. `RADIO-DELAY-FLOOR-2026-11-03-BRIEF.md` §5g has the table.
+
+- `counter` holds the delay on 46 of 46 nights, and `linear` on 6.
+- Paired by night, `linear` widens the hour IQR by 81 ms (95 % interval 58 to 99).
+- No night reads better on `linear`.
+
+**This is not the bar of §2.** That bar reads narrowSD over the frozen nights, and nobody has run it fresh.
+
 ## 4 · Who decides
 
 The `ecgRpeakTimes` default belongs to the owner, and so does the ruling this brief serves. A session
 delivers the bar and the fresh run. The owner then flips the default or holds it.
 
-**Recommendation:** run both arms once against §2 on the next frozen-night refresh. Then put the two
-verdicts to the owner.
+**Recommendation, 2026-12-19: flip the five tools that still start on `linear` to `counter`.** They are
+`pat-hrv-windows`, `pat-window-scaling`, `pat-literature-spec`, `pat-three-corner` and
+`pat-drift-attribution`. The shared `rPeakTimesOnAxis` already takes `counter` when nobody names an axis.
+`--ecg-axis linear` stays, so each published figure can still run again. §3a carries the evidence.
+
+**The earlier recommendation**, from 2026-12-11: run both arms once against §2 on the next frozen-night
+refresh, then put the two verdicts to the owner.
 
 ## 5 · Done when
 
