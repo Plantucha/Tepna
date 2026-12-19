@@ -241,6 +241,9 @@ jobs:
       - name: test:trio-fold-validity
         if: ${{ !cancelled() }}
         run: npm run -s test:trio-fold-validity
+      - name: test:trio-fold-export
+        if: ${{ !cancelled() }}
+        run: npm run -s test:trio-fold-export
       - name: test:corpus-tools-mutant-pins
         if: ${{ !cancelled() }}
         run: npm run -s test:corpus-tools-mutant-pins
