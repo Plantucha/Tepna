@@ -122,6 +122,14 @@ export function promoteNotes(hits, notes, n = MEMORY_PROMOTE) {
   return { hits: out, displaced };
 }
 
+/** The best `n` repo files of `list` that `hits` does not already show. They print after the answers and take
+    no slot, so a question that outside reports fill still names the file. A path outside the repo never enters. */
+export const REPO_SLOTS = 3;
+export function repoLane(list, hits, n = REPO_SLOTS) {
+  const shown = new Set((hits || []).map((h) => h.path));
+  return (list || []).filter((h) => !String(h.path ?? '').startsWith('ext:') && !shown.has(h.path)).slice(0, n);
+}
+
 /** The best `n` notes of `list` that `hits` does not already show. Order is kept. */
 export function memoryLane(list, hits, n = MEMORY_SLOTS) {
   const shown = new Set((hits || []).map((h) => h.path));
@@ -503,6 +511,7 @@ export async function hybridSearch({
   superseded = true,
   memorySlots = MEMORY_SLOTS,
   promote = MEMORY_PROMOTE,
+  repoSlots = REPO_SLOTS,
   readFn = readCorpusFile,
   timeoutMs = REQUEST_TIMEOUT_MS
 }) {
@@ -549,7 +558,7 @@ export async function hybridSearch({
     const live = superseded ? deferSuperseded(notes, notes.length, { readFn }) : { hits: notes, supersededHeld: 0 };
     const p = promoteNotes(c.hits, live.hits, Math.min(promote, memorySlots, hybrid ? topK : 0));
     const lane = memoryLane(live.hits, p.hits, memorySlots - p.displaced.length);
-    return { ...c, ...p, notes: lane, supersededHeld: d.supersededHeld, supersededBy: d.supersededBy, supersededUnreadable: d.unreadable };
+    return { ...c, ...p, notes: lane, repo: repoLane(d.hits, p.hits, repoSlots), supersededHeld: d.supersededHeld, supersededBy: d.supersededBy, supersededUnreadable: d.unreadable };
   };
   const { top: lex, notes: lexNotes } = await ask(null);
   notes = lexNotes;
@@ -844,6 +853,21 @@ export async function selftest() {
   ok(render(on, 'q').includes('2 board post(s) held below the share cap'), 'the reader is told the posts exist and how to see them');
   ok(!render(off, 'q').includes('held below the share cap'), 'CONTROL: nothing is said when the cap held nothing back');
 
+  /* ── THE REPO LANE: files that the five answers do not show ── */
+  const outboxHit = 'ext:shrike-outbox/r1.md';
+  const laneHits = [outboxHit, ...[...'abcdefghij'].map((c) => `briefs/${c}.md`), 'ext:shrike-outbox/r2.md'];
+  const repoRun = await hybridSearch({ query: 'q', fetchFn: boardFake(laneHits), embedFn: emb });
+  ok(
+    repoRun.repo.length === REPO_SLOTS && repoRun.repo.every((h) => h.path.startsWith('briefs/') && !repoRun.hits.some((x) => x.path === h.path)),
+    'the repo lane holds repo files that the five do not show'
+  );
+  ok(render(repoRun, 'q').includes('repo files, best outside') && render(repoRun, 'q').includes(repoRun.repo[2].path), 'the reader sees the repo lane');
+  const bare = await hybridSearch({ query: 'q', fetchFn: boardFake(laneHits), embedFn: emb, repoSlots: 0 });
+  ok(
+    bare.repo.length === 0 && joinPaths(bare.hits) === joinPaths(repoRun.hits) && !render(bare, 'q').includes('repo files, best outside'),
+    'CONTROL: the lane changes no answer, and an empty lane prints nothing'
+  );
+
   /* ── A REPLACED POST DOES NOT RANK LIKE A CURRENT ONE (row
      `2026-10-28-a-superseded-post-is-marked-but-not-de-ranked`) ── */
   const header = (id, by) => `# Board #${id}\n\n- thread: 7\n- author: a\n${by ? `- superseded-by: #${by}\n` : ''}\n body text\n`;
@@ -1030,6 +1054,14 @@ export function render(out, query, { brief = false } = {}) {
     lines.push(`  ${h.score.toFixed(3)}  ${h.path}${h.where}`);
     if (brief) continue;
     lines.push(`        ${capPassage(h.text)}`);
+    lines.push('');
+  }
+  if (out.repo?.length) {
+    lines.push('  repo files, best outside the list above:');
+    for (const h of out.repo) {
+      lines.push(`  ${h.score.toFixed(3)}  ${h.path}${h.where}`);
+      if (!brief) lines.push(`        ${capPassage(h.text, MEMORY_PASSAGE_CHARS)}`);
+    }
     lines.push('');
   }
   if (out.displaced?.length) {
