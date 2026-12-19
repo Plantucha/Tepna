@@ -4,7 +4,7 @@
   SPDX-License-Identifier: Apache-2.0
 -->
 
-**Status:** IN-PROGRESS (the table of heart rate and breathing rate is BUILT, §7 gives the noise of each source over the box nights. The stamped score against the CPAP rate ran once and gave SHORTFALL. §8 gives the noise by motion state. The later phases stay open.) · **Created:** 2026-11-14
+**Status:** IN-PROGRESS (the table of heart rate and breathing rate is BUILT, §7 gives the noise of each source over the box nights. The stamped score against the CPAP rate ran once and gave SHORTFALL. §8 gives the noise by motion state. §9 gives limits for heart-rate variability. The later phases stay open.) · **Created:** 2026-11-14
 
 # Combinator — raw signals in, one table of quantities with σ out
 
@@ -77,7 +77,7 @@ reads raw streams. This brief depends on `SIGNAL-QUALITY-TABLE-2026-11-14-BRIEF.
 - [x] Phase 1: HR and breathing rate, three-corner and N-corner hat, quantity table for one night.
       `tools/combinator.mjs --night`, 2026-12-19.
 - [x] Phase 2: the same over the tri-device nights of the box, with σ by motion state. §7 and §8, 2026-12-19.
-- [ ] Phase 3: PAT, HRV and events.
+- [ ] Phase 3: PAT, HRV and events. HRV is built, §9, 2026-12-19. PAT and events stay open.
 - [ ] Phase 4: the EEG corner, after EEGDex ships.
 
 ## 6 · Questions that phase 1 answered
@@ -169,3 +169,49 @@ The interval belongs to the difference of the two variances, and it resamples wh
 **A fault on the way.** The first run gave no motion state on any night. The tool read the unit of the
 acceleration from a field that the parser does not write, and it dropped the reason of the refusal. The tool now
 reads the right field and prints the reason. The breathing rates of all 24 nights stayed byte-identical.
+
+## 9 · Heart-rate variability: limits and no σ (2026-12-19, Heron)
+
+The tool gives RMSSD and SDNN per window of 5 minutes from the ECG, the Verity and the ring. Each value is a natural
+logarithm, so an error reads as a share of the value. The beats come from the shipped engines, and all three sources
+go through one statistic. A beat that an engine replaced takes no part.
+
+**Why no σ.** A pulse wave varies in its travel time, and both pulse sources carry that variation. So the Verity and
+the ring share an error, and three sources with one shared error have no unique solution. The shared part cannot be
+negative, so the pairs still give limits: an upper one for each source, and a lower one for the two pulse sources.
+
+| 22 of 24 nights, 1458 windows | error of RMSSD | ratio to the ECG | error of SDNN | ratio to the ECG |
+|---|---|---|---|---|
+| H10 ECG | up to 19 % [16, 21] | 1 | up to 13 % [11, 14] | 1 |
+| Verity pulse | 4 to 20 % [17, 22] | 0.93 [0.89, 0.96] | 8 to 15 % [13, 17] | 1.00 [0.98, 1.02] |
+| ring pulse | 17 to 26 % [23, 28] | 1.17 [1.11, 1.22] | 14 to 19 % [16, 21] | 1.03 [1.00, 1.05] |
+
+The brackets hold the 95 % interval of the upper limit or of the ratio, over whole nights drawn again. Still and
+moved windows give the same picture: each limit stays within 3 points, and the intervals overlap.
+
+**A few windows carry the spread.** The table gives each pair, each night less its own median.
+
+| pair | RMSSD spread | robust spread | more than 0.3 low | more than 0.3 high |
+|---|---|---|---|---|
+| Verity less ECG | 21 % | 9 % | 13 % | 1 % |
+| ring less ECG | 26 % | 18 % | 12 % | 9 % |
+| ring less Verity | 18 % | 12 % | 2 % | 7 % |
+
+In about one window of eight the ECG reads far above both pulse sources. A look at the beats of six nights points
+to one cause. The ECG detector puts a single R peak off by about 100 ms, so one interval reads long and the next reads short.
+The pulse beats on both sides stay regular. This happens on 0.7 % of the paired beats, and ECGDex flags 29 %
+of those as replaced. RMSSD squares each step, so two or three such beats change a window.
+
+**What it says**
+- SDNN agrees between all three sources within 3 % on average. RMSSD does not: the ring reads 17 % high and the
+  Verity 7 % low.
+- The ECG is not the best source in every window. Its upper limit holds these displaced peaks.
+- The ring carries the largest error of the three for both statistics.
+
+**Limits**
+- One person gives all nights, and a night counts only with 24 common windows.
+- The look at the beats used a script outside the repository. It matched beats by time, and it counted a beat when its
+  delay left the delay of both neighbours by more than 40 ms.
+- The cause of a displaced peak stays open. The signal near those peaks holds swings as large as an R peak, at the
+  wrong place and at the expected one.
+- PAT and events, the other parts of phase 3, stay open.

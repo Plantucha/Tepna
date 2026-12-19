@@ -5,7 +5,7 @@
  * SPDX-License-Identifier: Apache-2.0
  *
  * THE COMBINATOR: raw signals of one night in, one table of quantities with σ out.
- * Brief: briefs/COMBINATOR-2026-11-14-BRIEF.md, phases 1 and 2. The mathematics is in
+ * Brief: briefs/COMBINATOR-2026-11-14-BRIEF.md, phases 1 and 2, and the variability of phase 3. The mathematics is in
  * `tools/combinator-core.mjs`; this file reads the raw streams through the shipped DSP engines.
  *
  *   node tools/combinator.mjs --night DIR [--date YYYYMMDD] [--cpap DIR] [--offset SEC]
@@ -21,6 +21,11 @@
  * The RSA of two beat series reads one modulation of one heart, so their errors share a cause: each such
  * pair is DECLARED, and its equation leaves the hat. SpO₂ has one source, so its σ is null, `single-source`.
  *
+ * Heart-rate variability: the RMSSD and the SDNN of the same three beat series, as natural logarithms,
+ * because their errors grow with the value. Both pulse sensors see the travel time of the pulse vary, and the
+ * ECG does not. So the two pulse sources share an error, three sources hold no spare equation, and no σ
+ * exists. The tool gives LIMITS in place of σ (`cornerLimits`), and the ECG stays the measured corner.
+ *
  * THE CPAP CLOCK. This tool holds no offset estimator (CPAP-CLOCK-CONSUMER §6). `--study` takes the lock of
  * `RespAccAnalysis.recoverOffset` per night and the drift line of `fitDrift` over the nights. A night whose
  * lock leaves that line gets no CPAP corner, with the reason `offset-off-drift-line`.
@@ -34,7 +39,7 @@ import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import vm from 'node:vm';
-import { allanPairs, combine, cornerHat, glsWeights, pairKey, pairLag, plant, poolPairs, seeded, selftestCore, signTestUpper, solveHat } from './combinator-core.mjs';
+import { allanPairs, combine, cornerHat, cornerLimits, glsWeights, pairKey, pairLag, plant, poolPairs, seeded, selftestCore, signTestUpper, solveHat } from './combinator-core.mjs';
 import { readRunsSidecar } from './trio-fold-validity.mjs';
 import { isCliEntry } from './argv-guard.mjs';
 import { populationVerdict, snapshotEntries, snapshotNights } from './corpus-scope-core.mjs';
@@ -56,8 +61,13 @@ const LOCK_MIN_R = 0.4;
 /* The epoch of the MotionDex actigraphy. */
 const EPOCH_MS = 30000;
 const has = (o, k) => Object.hasOwn(o, k);
-/** Two quantities, the sources of each, and the pairs whose errors share a cause. */
+/** The quantities, the sources of each, and the pairs whose errors share a cause. A quantity with a `corner`
+    has no σ: its sources get limits against that corner. */
 const RSA = ['ecg-rsa', 'verity-rsa', 'ring-rsa'];
+const variability = (stat) => {
+  const of = (who) => who + '-' + stat;
+  return { unit: 'ln ms', sources: ['ecg', 'verity', 'ring'].map(of), reference: of('ecg'), corner: of('ecg'), declared: [pairKey(of('verity'), of('ring'))] };
+};
 export const QUANTITIES = {
   heartRate: { unit: 'bpm', sources: ['ecg', 'verity', 'ring'], reference: 'ecg', declared: [] },
   breathingRate: {
@@ -65,7 +75,9 @@ export const QUANTITIES = {
     sources: ['cpap', 'chest-acc', 'ecg-rsa', 'ecg-amplitude', 'verity-rsa', 'ring-rsa'],
     reference: 'chest-acc',
     declared: [pairKey(RSA[0], RSA[1]), pairKey(RSA[0], RSA[2]), pairKey(RSA[1], RSA[2])]
-  }
+  },
+  rmssd: variability('rmssd'),
+  sdnn: variability('sdnn')
 };
 
 const finite = (x) => typeof x === 'number' && Number.isFinite(x);
@@ -97,17 +109,20 @@ export const windowSpan = (aMs, zMs) => ({ first: Math.floor(aMs / WIN_MS), coun
  * The beats of each window. A beat belongs to the window of its time, and it covers its own interval. Two
  * kinds of interval cover nothing: one that the engine `replaced` with a local median, because that value is
  * an interpolation, and one that does not match its own time step, because a removed beat or a gap is in it.
- * @returns {Map<number, {from: number, to: number, cover: number, kept: number[]}>}
+ * `omit` marks those intervals, one flag per beat of the window, for a statistic that needs neighbours.
+ * @returns {Map<number, {from: number, to: number, cover: number, kept: number[], omit: boolean[]}>}
  */
 export function beatWindows(tMs, nn, replaced = null) {
   const out = new Map();
   for (let i = 0; i < tMs.length; i++) {
     const w = Math.floor(tMs[i] / WIN_MS);
-    const o = out.get(w) || { from: i, to: i, cover: 0, kept: [] };
+    const o = out.get(w) || { from: i, to: i, cover: 0, kept: [], omit: [] };
     out.set(w, o);
     o.to = i + 1;
     const step = i ? tMs[i] - tMs[i - 1] : nn[i];
-    if (!finite(nn[i]) || step >= 1.5 * nn[i] || (replaced && replaced[i])) continue;
+    const gone = !finite(nn[i]) || step >= 1.5 * nn[i] || !!(replaced && replaced[i]);
+    o.omit.push(gone);
+    if (gone) continue;
     o.cover += nn[i] / WIN_MS;
     o.kept.push(nn[i]);
   }
@@ -135,6 +150,9 @@ function fromBeats(R, table, names, t0Ms, { tt, nn, nnCorrected }, amplitudeOf) 
     if (o.kept.length < 60) continue;
     put(table, names.rate, w, 60000 / (o.kept.reduce((a, b) => a + b, 0) / o.kept.length), o.cover);
     if (o.cover < MIN_COVER) continue;
+    /* One function gives the statistics of every source, so a difference lies in the beats alone. */
+    const td = R.PPGDSP.timeDomain(seg, null, o.omit);
+    if (td) for (const stat of ['rmssd', 'sdnn']) put(table, names.rate + '-' + stat, w, td[stat] > 0 ? Math.log(td[stat]) : null, o.cover);
     const ls = R.ECGDSP.lombScargle(seg, times);
     put(table, names.rsa, w, ls ? ls.respRate : null, o.cover);
     if (amplitudeOf) put(table, 'ecg-amplitude', w, amplitudeOf(seg, times, o), o.cover);
@@ -417,6 +435,104 @@ export function poolNights(tables, key, { boot = 400 } = {}) {
   return { key, unit: q.unit, nights: nights.length, windows: nights.reduce((t, n) => t + n.hat.n, 0), names, hat, interval, weights: usable.length ? glsWeights(hat, names) : null };
 }
 
+/**
+ * The limits of a quantity without a σ, over many nights: each state of movement on its own. The ratio is the
+ * geometric mean of a source over the corner. Every interval resamples whole nights.
+ */
+export function poolLimits(tables, key, { boot = 1000, minNights = 5 } = {}) {
+  const q = QUANTITIES[key],
+    others = q.sources.filter((s) => s !== q.corner),
+    side = (pick) => tables.map((t) => quantity(pick(t), key, { boot: 0 })).filter((n) => q.sources.every((s) => n.names.includes(s)) && Object.keys(n.hat.pairs).length === 3),
+    of = (set) => {
+      const pairs = poolPairs(set.map((n) => n.hat.pairs)),
+        limits = cornerLimits(pairs, q.sources, q.corner),
+        bias = {};
+      for (const s of others) {
+        const b = set.map((n) => n.hat.pairs[pairKey(s, q.corner)]).map((p) => (p.a === s ? p.bias : -p.bias));
+        bias[s] = b.reduce((a, x) => a + x, 0) / b.length;
+      }
+      return { limits, bias };
+    },
+    out = {};
+  for (const [state, pick] of [
+    ['all', (t) => t],
+    ['still', (t) => inState(t, false)],
+    ['moved', (t) => inState(t, true)]
+  ]) {
+    const set = side(pick),
+      base = { nights: set.length, windows: set.reduce((t, n) => t + n.hat.n, 0) };
+    if (set.length < minNights) {
+      out[state] = { ...base, ok: false, reason: 'too-few-nights', rows: {} };
+      continue;
+    }
+    const got = of(set),
+      rnd = seeded(1),
+      draws = Array.from({ length: boot }, () => of(set.map(() => set[Math.floor(rnd() * set.length)]))),
+      span = (f) => {
+        const d = draws
+          .map(f)
+          .filter(finite)
+          .sort((x, y) => x - y);
+        return d.length >= 0.95 * boot ? [d[Math.floor(0.025 * (d.length - 1))], d[Math.floor(0.975 * (d.length - 1))]] : null;
+      };
+    out[state] = {
+      ...base,
+      ok: true,
+      reason: null,
+      rows: Object.fromEntries(
+        q.sources.map((s) => [
+          s,
+          {
+            ...got.limits[s],
+            upperInterval: span((d) => d.limits[s].upper),
+            ratio: s === q.corner ? null : Math.exp(got.bias[s]),
+            ratioInterval: s === q.corner ? null : span((d) => Math.exp(d.bias[s]))
+          }
+        ])
+      )
+    };
+  }
+  return { key, unit: q.unit, corner: q.corner, states: out };
+}
+
+/**
+ * How a pair of sources spreads over the windows, each night less its own median. A few large windows can carry
+ * a standard deviation, so a robust spread (1.4826 times the median distance) and the share of windows more than
+ * `far` away stand beside it. Only a night that holds all sources in `minWindows` windows counts.
+ */
+export function pairTails(tables, key, { far = 0.3, minWindows = 24 } = {}) {
+  const q = QUANTITIES[key],
+    d = {};
+  for (const t of tables) {
+    const at = Object.keys(t[q.corner] || {}).filter((w) => q.sources.every((s) => has(t[s] || {}, w) && finite(t[s][w].v)));
+    if (at.length < minWindows) continue;
+    for (let i = 0; i < q.sources.length; i++)
+      for (let j = i + 1; j < q.sources.length; j++) {
+        const [a, b] = [q.sources[j], q.sources[i]],
+          x = at.map((w) => t[a][w].v - t[b][w].v),
+          m = median(x),
+          k = a + ' less ' + b;
+        if (!has(d, k)) d[k] = [];
+        d[k].push(...x.map((v) => v - m));
+      }
+  }
+  return Object.fromEntries(
+    Object.entries(d).map(([k, x]) => [
+      k,
+      {
+        n: x.length,
+        sd: Math.sqrt(x.reduce((t, v) => t + v * v, 0) / x.length),
+        robust: 1.4826 * median(x.map(Math.abs)),
+        low: x.filter((v) => v < -far).length / x.length,
+        high: x.filter((v) => v > far).length / x.length
+      }
+    ])
+  );
+}
+
+/** A date as the night groups spell it: 8 digits. Another spelling sorts below or above every night in silence. */
+const isDay = (x) => typeof x === 'string' && x.length === 8 && [...x].every((c) => c >= '0' && c <= '9');
+
 /* ── σ by motion state. PURE ───────────────────────────────────────────────────────────────────── */
 
 /** The windows of one state. A window whose state nobody measured belongs to neither. */
@@ -581,7 +697,7 @@ export function sigmaVerdict(q, { commit = null, commitReason = null } = {}) {
     nul = q.hat.ok ? q.names.filter((s) => !finite(q.hat.variance[s])) : [];
   const status = !q.count || !n ? 'NOT_RUN' : !q.hat.ok ? (q.hat.reason === 'too-few-windows' ? 'UNDERPOWERED' : 'NOT_APPLICABLE') : nul.length ? 'SHORTFALL' : 'PASS';
   const v = V.make({
-    gate: 'combinator-sigma-' + (q.key === 'heartRate' ? 'heart-rate' : 'breathing-rate'),
+    gate: 'combinator-sigma-' + { heartRate: 'heart-rate', breathingRate: 'breathing-rate', rmssd: 'rmssd', sdnn: 'sdnn' }[q.key],
     tool: TOOL,
     status,
     scope: 'internal',
@@ -626,6 +742,7 @@ function printQuantity(q) {
         (why ? ' · ' + why : '')
     );
   }
+  if (QUANTITIES[q.key].corner) printLimits(QUANTITIES[q.key].sources.every((s) => q.names.includes(s)) ? cornerLimits(q.hat.pairs, q.names, q.reference) : null, q.reference);
   if (!q.hat.ok) return;
   const got = q.combined.filter((c) => c.value !== null),
     by = {};
@@ -645,6 +762,46 @@ function printQuantity(q) {
       (q.declared.length ? ' · declared pairs: ' + q.declared.join(', ').replace(/\|/g, ' with ') : '')
   );
   for (const t of sigmaByTime(q)) console.log('  Allan ' + String(t.minutes).padStart(2) + ' min (' + t.n + '): ' + (t.reason || q.names.map((s) => s + ' ' + f2(t.sigma[s])).join(' · ')));
+}
+
+const percent = (x) => (finite(x) ? f2(100 * x, 0) + ' %' : 'null');
+/** The limits of one night. An error in ln is a share of the value, so it prints as a percentage. */
+function printLimits(limits, corner) {
+  if (!limits) {
+    console.log('  limits: null · a source is absent');
+    return;
+  }
+  for (const [s, l] of Object.entries(limits)) console.log('  ' + s.padEnd(14) + ' error from ' + percent(l.lower) + ' to ' + percent(l.upper) + (s === corner ? ' · the measured corner' : ''));
+}
+function printPoolLimits(p, total) {
+  for (const [state, o] of Object.entries(p.states)) {
+    console.log(
+      (state === 'all' ? '\n' + p.key + ' (' + p.unit + ', limits and no σ) · ' : '  ' + state + ' · ') +
+        o.nights +
+        ' of ' +
+        total +
+        ' nights, ' +
+        o.windows +
+        ' windows of 5 minutes' +
+        (o.ok ? '' : ' · ' + o.reason)
+    );
+    for (const [s, r] of Object.entries(o.rows))
+      console.log(
+        '    ' +
+          s.padEnd(14) +
+          'error from ' +
+          percent(r.lower) +
+          ' to ' +
+          percent(r.upper) +
+          (r.upperInterval ? ' [' + r.upperInterval.map(percent).join(', ') + ']' : '') +
+          (r.ratio === null ? ' · the measured corner' : ' · ratio to the corner ' + f2(r.ratio) + ' [' + r.ratioInterval.map((x) => f2(x)).join(', ') + ']')
+      );
+  }
+}
+
+function printPairTails(tails) {
+  for (const [k, r] of Object.entries(tails))
+    console.log('    ' + k + ' · ' + r.n + ' windows · spread ' + percent(r.sd) + ', robust ' + percent(r.robust) + ' · more than 0.3 low ' + percent(r.low) + ', high ' + percent(r.high));
 }
 
 /** The lag of each heart-rate pair, in windows. A σ over streams that are out of step reads the lag. */
@@ -754,6 +911,22 @@ function runPool(R, o) {
       .filter((d) => (!o.from || d >= o.from) && (!o.to || d <= o.to) && ['ecg', 'acc', 'verity', 'ring'].every((k) => groups[d][k].length)),
     nights = readMany(R, groups, todo, o);
   for (const key of Object.keys(QUANTITIES)) {
+    if (QUANTITIES[key].corner) {
+      printPoolLimits(
+        poolLimits(
+          nights.map((n) => n.table),
+          key
+        ),
+        todo.length
+      );
+      printPairTails(
+        pairTails(
+          nights.map((n) => n.table),
+          key
+        )
+      );
+      continue;
+    }
     const p = poolNights(
       nights.map((n) => n.table),
       key
@@ -993,6 +1166,64 @@ function selftest() {
     ).reason === 'too-few-nights-with-both-states' && motionContrast([made(3, even)], 'breathingRate').nights === 0
   );
 
+  /* Variability: 5 sleepers, two pulse sources that share an error, and one that reads 20 % high. */
+  const ln = (seed, moreOf) => {
+      const p = plant({ 'ecg-rmssd': 0.2, 'verity-rmssd': 0.4, 'ring-rmssd': 0.6 }, { n: 400, seed, shared: { of: ['verity-rmssd', 'ring-rmssd'], sigma: 0.4 } }),
+        tab = toTable(Object.fromEntries(Object.entries(p).map(([s, v]) => [s, v.map((x) => 3.5 + (x - 60) / 4 + (s === 'ring-rmssd' ? Math.log(1.2) : 0))])));
+      tab.motion = Object.fromEntries(Array.from({ length: 400 }, (_, w) => [w, { moved: w >= moreOf, cover: 1 }]));
+      return tab;
+    },
+    vl = poolLimits(
+      [41, 42, 43, 44, 45].map((k) => ln(k, 200)),
+      'rmssd',
+      { boot: 100 }
+    ),
+    va = vl.states.all.rows;
+  ok(
+    'the limits of the variability hold the planted errors',
+    vl.states.all.ok && va['verity-rmssd'].lower < Math.hypot(0.1, 0.1) && va['verity-rmssd'].upper > Math.hypot(0.1, 0.1) && va['ecg-rmssd'].upper > 0.05,
+    va
+  );
+  ok('a source that reads 20 % high shows it as a ratio, with the sign', Math.abs(va['ring-rmssd'].ratio - 1.2) < 0.02 && va['ring-rmssd'].ratioInterval[0] > 1.1, va['ring-rmssd']);
+  ok('each state of movement has its own windows', vl.states.still.windows === 1000 && vl.states.moved.windows === 1000 && vl.states.moved.ok, vl.states.still);
+  ok(
+    'four nights give no limit',
+    poolLimits(
+      [41, 42, 43, 44].map((k) => ln(k, 200)),
+      'rmssd',
+      { boot: 10 }
+    ).states.all.reason === 'too-few-nights'
+  );
+  /* Four quiet windows in five, and one in five where the corner reads 0.5 above both others. */
+  const jumpy = Object.fromEntries(
+      [
+        ['ecg-rmssd', (w) => (w % 5 === 0 ? 0.5 : 0) + (w % 2 ? 0.02 : -0.02)],
+        ['verity-rmssd', () => 0],
+        ['ring-rmssd', () => 0.1]
+      ].map(([s, f]) => [s, Object.fromEntries(Array.from({ length: 100 }, (_, w) => [w, { v: 3.4 + f(w), cover: 1 }]))])
+    ),
+    jt = pairTails([jumpy], 'rmssd')['verity-rmssd less ecg-rmssd'],
+    jq = pairTails([jumpy], 'rmssd')['ring-rmssd less verity-rmssd'];
+  ok('a few large windows carry the spread and not the robust one', jt.n === 100 && jt.low === 0.2 && jt.high === 0 && jt.sd > 0.2 && jt.robust < 0.07, jt);
+  ok('a constant offset between two sources is no spread', jq.sd < 1e-9 && jq.low === 0, jq);
+  ok('a night with too few common windows has no tails', Object.keys(pairTails([jumpy], 'rmssd', { minWindows: 101 })).length === 0);
+  ok('a date with dashes is no night key', isDay('20260102') && !isDay('2026-01-02') && !isDay('2026010'));
+  const nv = quantity(ln(41, 200), 'rmssd', { boot: 0 });
+  ok(
+    'one night of variability states no σ, and the verdict says why',
+    sigmaVerdict(nv).status === 'NOT_APPLICABLE' && sigmaVerdict(nv).reason === 'not-identifiable' && nv.combined.length === 0,
+    nv.hat.reason
+  );
+
+  /* Three beat trains through the shipped statistic: a known alternation, and one replaced beat in each 50. */
+  const alt = Array.from({ length: 299 }, (_, i) => (i % 2 ? 1020 : 980)),
+    tt = [];
+  for (const x of alt) tt.push((tt.length ? tt[tt.length - 1] : 0) + x / 1000);
+  const bt = {},
+    RR = makeRealm();
+  fromBeats(RR, bt, { rate: 'ecg', rsa: 'ecg-rsa' }, 0, { tt, nn: alt.map((x, i) => (i % 50 === 25 ? 1500 : x)), nnCorrected: alt.map((_, i) => i % 50 === 25) }, null);
+  ok('an alternation of 40 ms gives an RMSSD of 40, and a replaced beat moves nothing', Math.abs(Math.exp(bt['ecg-rmssd'][0].v) - 40) < 0.2 && Math.abs(Math.exp(bt['ecg-sdnn'][0].v) - 20) < 0.3, bt);
+
   /* Through the shipped engine: 20 minutes of a chest at 14 breaths, with one minute of hard movement. */
   const stamp = (ms) => new Date(ms).toISOString().slice(0, 23),
     t0 = 100 * WIN_MS,
@@ -1064,6 +1295,11 @@ export function main(argv) {
       console.error(TOOL + ': a directory that the command names does not exist');
       return 2;
     }
+  const odd = ['--from', '--to', '--date'].find((f) => a[f] !== undefined && !isDay(a[f]));
+  if (odd) {
+    console.error(TOOL + ': ' + odd + ' needs a date of 8 digits, year then month then day. Another form would match no night');
+    return 2;
+  }
   if (a['--study'] && !a['--cpap']) {
     console.error(TOOL + ': --study needs --cpap DIR');
     return 2;

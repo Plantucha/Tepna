@@ -317,6 +317,33 @@ export function poolPairs(nights) {
   return Object.fromEntries(Object.entries(out).map(([k, o]) => [k, { a: o.a, b: o.b, n: o.n, nights: o.nights, variance: o.sum / o.df }]));
 }
 
+/**
+ * The limits of each error when the sources beside the corner share a cause, so that no σ exists.
+ *
+ * Let the corner err with variance c, two others with a and b, and let the shared part be g ≥ 0. The corner
+ * shares nothing with them. Then V_ca = c + a and V_cb = c + b, so a pair with the corner is an UPPER limit
+ * for both of its members. The plain three-corner solve reads c + g, a - g and b - g: an upper limit for the
+ * corner and a lower one for each other source. A lower limit that reads negative says nothing, so it is null.
+ * @returns {Record<string, {lower: number|null, upper: number|null}>} standard deviations
+ */
+export function cornerLimits(pairs, names, corner) {
+  const others = names.filter((s) => s !== corner);
+  if (others.length !== 2 || !names.includes(corner)) throw new Error('cornerLimits: one corner and two others, got ' + names.join(', '));
+  const [a, b] = others,
+    v = (x, y) => (pairs[pairKey(x, y)] ? pairs[pairKey(x, y)].variance : null),
+    ca = v(corner, a),
+    cb = v(corner, b),
+    ab = v(a, b),
+    root = (x) => (finite(x) && x >= 0 ? Math.sqrt(x) : null),
+    all = [ca, cb, ab].every(finite),
+    plain = (x, y, z) => (all ? (x + y - z) / 2 : null);
+  return {
+    [corner]: { lower: null, upper: all ? root(Math.min(plain(ca, cb, ab), ca, cb)) : null },
+    [a]: { lower: root(plain(ca, ab, cb)), upper: root(ca) },
+    [b]: { lower: root(plain(cb, ab, ca)), upper: root(cb) }
+  };
+}
+
 /** The share of fair coins that give at least `wins` heads in `n` throws. */
 export function signTestUpper(wins, n) {
   if (!(n > 0)) return null;
@@ -353,6 +380,15 @@ export function selftestCore(ok) {
   ok('three corners give back three planted errors', h3.ok && near(sg(h3, 'a'), 1, 0.1) && near(sg(h3, 'b'), 2, 0.1) && near(sg(h3, 'c'), 3, 0.1), h3.variance);
   ok('three corners leave no spare equation, so no misfit is stated', h3.spare === 0 && h3.misfit === null);
   ok('a planted bias is read by the pair and moves no error', near(Math.abs(h3.pairs['a|b'].bias), 5, 0.05), h3.pairs['a|b']);
+
+  const pl = cornerHat(plant({ a: 1, b: 1.5, c: 2 }, { shared: { of: ['b', 'c'], sigma: 1 } }), ['a', 'b', 'c'], { boot: 0, declared: ['b|c'] }),
+    lim = cornerLimits(pl.pairs, ['a', 'b', 'c'], 'a'),
+    holds = (l, x) => l.lower < x && x < l.upper;
+  ok('with a shared error the limits hold each planted error and no σ exists', !pl.ok && lim.a.upper > 1 && lim.a.lower === null && holds(lim.b, Math.sqrt(3.25)) && holds(lim.c, Math.sqrt(5)), lim);
+  ok('the corner limit reads its own error and the shared part', near(lim.a.upper, Math.SQRT2, 0.06), lim.a);
+  const far = cornerLimits({ 'a|b': { variance: 1 }, 'a|c': { variance: 9 }, 'b|c': { variance: 1 } }, ['a', 'b', 'c'], 'a');
+  ok('a lower limit that reads negative says nothing', far.b.lower === null && far.b.upper === 1 && far.a.upper === 1, far);
+  ok('a pair that nobody measured gives no limit', cornerLimits({ 'a|b': { variance: 1 } }, ['a', 'b', 'c'], 'a').c.upper === null);
 
   const p4 = plant({ a: 1, b: 1, c: 2, d: 2 }, { shared: { of: ['a', 'b'], sigma: 2 } }),
     blind = cornerHat(p4, ['a', 'b', 'c', 'd'], { boot: 0 }),
