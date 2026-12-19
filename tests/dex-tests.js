@@ -54136,6 +54136,28 @@
       }
     });
 
+    group('EEGDex names the span of a record that is longer than one night', 'eegdex · render · residue 2026-12-18', function (T) {
+      var U = env.EEGUI;
+      if (!U || !U.longRecordNote) {
+        T.skip('a day-long record prints its span', 'env.EEGUI.longRecordNote is not wired in this lane');
+        return;
+      }
+      var card = function (hours) {
+        return U.archHtml({ nEpochs: hours * 120, epochSec: 30, architecture: { wasoMin: 318.3 }, architectureAbsence: {} });
+      };
+      T.ok('a 20 h record prints its span above the figures', /^<p class="chart-note">\u26a0 This record covers 20\.0 h/.test(card(20)), card(20).slice(0, 200));
+      T.ok('…and the note calls its 12 h limit a page rule', /page rule, not a validated limit/.test(card(20)), card(20).slice(0, 400));
+      T.ok('…and the WASO figure stays beside the note', /318\.3 min/.test(card(20)), card(20));
+      T.ok('an 8 h night prints no such note', !/This record covers/.test(card(8)), card(8).slice(0, 200));
+      T.eq('12 h exactly prints no note', U.longRecordNote({ nEpochs: 1440, epochSec: 30 }), '');
+      T.ok('one epoch past 12 h prints it', /covers 12\.0 h/.test(U.longRecordNote({ nEpochs: 1441, epochSec: 30 })), U.longRecordNote({ nEpochs: 1441, epochSec: 30 }));
+      T.eq('an absent epoch count prints no span', [U.longRecordNote(null), U.longRecordNote({}), U.longRecordNote({ nEpochs: null })].join('|'), '||');
+      /* Every reason the architecture can give has words on the page, so no row prints a raw key. */
+      var why = { latencySleepMin: 'record-began-asleep', latencyRemMin: 'onset-unobserved', TST: 'unknown-stage-name' };
+      var html = U.archHtml({ architecture: {}, architectureAbsence: why });
+      T.ok('the three latency and stage-name reasons print in words', !/record-began-asleep|onset-unobserved|unknown-stage-name/.test(html), html.slice(0, 600));
+    });
+
     group('EEGDex spindle detection meets its pre-stated criterion on the planted overnight', 'eegdex · spindles · pre-stated', function (T) {
       var D = env.EEGDSP;
       if (!D) {
