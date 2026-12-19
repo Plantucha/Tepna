@@ -154017,6 +154017,12 @@
       if (app) {
         var accFn = app.slice(app.indexOf('function renderACCComparison'), app.indexOf('function accExtraCards'));
         T.ok('ANTI-VACUITY · renderACCComparison was located in the source', accFn.length > 500, accFn.length + ' chars');
+        T.ok(
+          'the strip names the source of the ECG rate that it shows',
+          accFn.indexOf('br/min · from the ${edrSource}') > 0 && accFn.indexOf("respFromEDR ? 'R-peak amplitude' : 'heart-rate spectrum'") > 0
+        );
+        var agFn = app.slice(app.indexOf('function _accCardAgreement'), app.indexOf('function _accCardAgreement') + 12000);
+        T.ok('the agreement card names the heart-rate spectrum as its EDR', agFn.indexOf('Source of EDR on this card:</b> the breathing peak of the heart-rate spectrum') > 0);
         ['ACC breathing', 'ECG/EDR breathing', 'Δ br/min', 'Body position'].forEach(function (lbl) {
           T.ok("renderACCComparison badges '" + lbl + "'", accFn.indexOf("evBadge('" + lbl + "')") >= 0, 'no evBadge call for this chip — the number reaches the eye unbadged');
         });
@@ -154042,6 +154048,12 @@
         'edrAgreement no longer calls itself a cross-validation — it is the statistic, and the answer was negative',
         !/a cross-validation of two surrogate/.test(REG.edrAgreement.cite) && /does not establish agreement|verdict is negative/.test(REG.edrAgreement.cite)
       );
+      /* Two ECG routes carry the word EDR. The agreement reads `epochs[].resp`, the heart-rate spectrum. */
+      T.ok(
+        'edrAgreement names its ECG source and the route that it does not use',
+        /heart-rate spectrum/.test(REG.edrAgreement.cite) && /not the R-peak amplitude rate `edrResp`/.test(REG.edrAgreement.cite)
+      );
+      T.ok('respRate names the heart-rate spectrum, and edrResp does not', /heart-rate spectrum/.test(REG.respRate.cite) && !/heart-rate spectrum/.test(REG.edrResp.cite));
       T.eq('accPosture is registered `experimental`, inheriting MotionDex supineFrac’s reasoning', REG.accPosture.evidence, 'experimental');
       T.ok('…citing the uncalibrated device frame rather than a validation it does not have', /UNCALIBRATED/.test(REG.accPosture.cite) && /MotionDex supineFrac/.test(REG.accPosture.cite));
       T.eq('edrDisagree keeps `heuristic` — the 27 % median is consistent with a rule-of-thumb flag', REG.edrDisagree.evidence, 'heuristic');
