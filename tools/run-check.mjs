@@ -146,6 +146,7 @@ export const STEPS = [
   'test:fold-provenance',
   'test:trio-fold-clock',
   'test:trio-fold-validity',
+  'test:trio-fold-export',
   'test:trio-fold-merge',
   'test:trio-fold-flush',
   'test:read-lines-bounded',

@@ -533,6 +533,23 @@
     return endMs > startMs ? { startMs: startMs, endMs: endMs } : null;
   }
 
+  /* WHY THERE IS NO COMMON WINDOW (§∅). `commonWindow` gives null for three states that need three
+     different repairs, and a consumer that shows none of them hides a lost window: on 2026-12-19 the
+     export scrub deleted the window from all 127 folded nights, and two consumers said nothing. `lost[i]`
+     is true when the export of leg i names the window in its own `schema.scrubDropped`. Null with a window. */
+  function commonWindowReason(legs, lost) {
+    if (commonWindow(legs)) return null;
+    if (!Array.isArray(legs) || !legs.length) return 'no-leg';
+    for (var i = 0; i < legs.length; i++) if (lost && lost[i]) return 'window-lost-in-scrub';
+    for (var j = 0; j < legs.length; j++) if (!legs[j] || !_finite(legs[j].startMs) || !_finite(legs[j].endMs)) return 'leg-states-no-window';
+    return 'no-overlap';
+  }
+  /* True when the scrub deleted the computed span of this export. */
+  function windowLostInScrub(exp) {
+    var d = exp && exp.schema && exp.schema.scrubDropped;
+    return Array.isArray(d) && (d.indexOf('recording.computeStartMs') >= 0 || d.indexOf('recording.computeEndMs') >= 0);
+  }
+
   /* The epochs of one leg on the common grid: each keeps its value and takes the index of the nearest
      5-min window that opens at `win.startMs`. An epoch that opens before the common start, or runs
      past the common end, is not on the grid. `offsetSec` is how far this leg's own windows stand from
@@ -675,6 +692,8 @@
     threeCorneredHat: threeCorneredHat,
     alignTriplet: alignTriplet,
     commonWindow: commonWindow,
+    commonWindowReason: commonWindowReason,
+    windowLostInScrub: windowLostInScrub,
     onCommonGrid: onCommonGrid,
     screenTriplet: screenTriplet,
     pearson: pearson,

@@ -111,6 +111,9 @@
       'recording',
       'kernel',
       'measurement',
+      /* Why the node published no `measurement` (§∅): an authored text of `ppgdex-dsp.js` with two
+         counts in it. The refold of 2026-12-19 dropped it on 11 ring exports. */
+      'measurementReason',
       'measurements',
       'reserved',
       'quality',
@@ -192,6 +195,8 @@
       'channel',
       'site',
       'siteSource',
+      /* A null `site` with no reason reads as a lost value (§∅). The text is an authored constant. */
+      'siteReason',
       'timingSource',
       'hostAxis',
       /* THE SHARED TIMING BLOCK, THE VALIDITY BLOCK AND THE SEAM SUMMARY (declared 2026-11-09).
@@ -253,7 +258,24 @@
          removed: `total` plus one counter per reason. So the block holds no path, no serial and no
          wall clock, and it meets the criterion the 2026-11-09 comment states. A scrub that strips
          it publishes "nothing dropped" over a file that lost rows, and §∅ names that a defect. */
-      'rowsDropped'
+      'rowsDropped',
+      /* THE COMPUTED SPAN (declared 2026-12-19). ECGDex, PpgDex and OxyDex leave out the minutes in
+         which a sensor settles (#8135), and these five keys are the only place that says so. Measured
+         over the 127 nights of the refold of 2026-12-19: `tools/trio-batch.mjs` writes through this
+         scrub, and all 127 nights lost all five keys on all three nodes. The Integrator and
+         `tools/tch-multinight.mjs` then found no common window and said nothing.
+         Two of the keys are wall-clock instants of the class of `startEpochMs`, which is declared, and
+         the grid start is a third. `epochGridSource` is an enum. `edgeSettle` holds a flag, an authored
+         reason, two floors in seconds and the sensor MODEL, never a serial. */
+      'computeStartMs',
+      'computeEndMs',
+      'edgeSettle',
+      'epochGridStartMs',
+      'epochGridSource',
+      /* THE DEVICE-COUNTER RE-ANCHORS (declared 2026-12-19). The same refold dropped the key on 13 ECGDex
+         and 11 ring exports. Every leaf is a number: a sample index, a step, a delta and an offset in ms.
+         A reader who loses it takes two fused device epochs for one. */
+      'clockResyncs'
     ],
     /* A per-element block is a small envelope: its own schema/recording/provenance recurse, and
        its metric bags are listed by name. `file` is NOT here — `nights[].file` carried the upload
@@ -342,7 +364,11 @@
          a single-night export kept its claim and every multi-night one lost it. It names no
          device: `segments[].startMs` is the floating wall-clock instant that the declared `t0Ms`
          and `recording.startEpochMs` already state. */
-      'coverage'
+      'coverage',
+      /* The epochs a clock seam refused, per night: `{ series, tMin, reason, seams }`, two counts and two
+         enums. Without it a refused epoch reads as one the ring never recorded (§∅). Measured on the refold
+         of 2026-12-19: 1 of 127 nights carries it, and the scrub dropped it there. */
+      'clockSeamRefusals'
     ],
     elementSchema: ['name', 'version', 'node', 'nodeVersion', 'generated', 'doc', 'units', 'provenance', 'scrubbed', 'scrubDropped'],
     elementRecording: [
@@ -373,7 +399,14 @@
          block is the same content per night. */
       'timing',
       'validity',
-      'clockSeamScan'
+      'clockSeamScan',
+      /* …and the computed span with its re-anchors, the twins of the `recording` keys declared 2026-12-19. */
+      'computeStartMs',
+      'computeEndMs',
+      'edgeSettle',
+      'epochGridStartMs',
+      'epochGridSource',
+      'clockResyncs'
     ]
   };
 

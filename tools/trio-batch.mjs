@@ -124,6 +124,7 @@ import { fitDatToSpo2Csv, readDat, readSpo2Csv, timefitDisagrees } from './o2rin
 import { buildRecord, appendFold, LEDGER_NAME } from './fold-provenance.mjs';
 import { populationVerdict, ruleLine, snapshotNights } from './corpus-scope-core.mjs';
 import { readRunsSidecar, validityLine } from './trio-fold-validity.mjs';
+import { stateUncutSettle, unreviewedDrops } from './trio-fold-export.mjs';
 import { keptOverlapHours, mergeEcg, mergePpg, sessionsLeftOutBlock } from './trio-fold-merge.mjs';
 import { readLinesBounded } from './read-lines-bounded.mjs';
 
@@ -4541,6 +4542,11 @@ function bindExports(dir, files) {
 }
 const writeExport = (dir, node, key, ex) => {
   const scrubbed = dexScrubExport(ex);
+  const lost = unreviewedDrops(scrubbed);
+  if (lost.length)
+    console.log(
+      `    ⚠ ${node.padEnd(7)} the scrub dropped ${lost.length} key(s) that nobody decided to drop: ${lost.join(', ')} — declare each in export-schema.js, or give its reason in tools/trio-fold-export.mjs`
+    );
   const f = join(dir, `${node}_${key}.node-export.json`);
   writeFileSync(f, JSON.stringify(scrubbed, null, 2) + '\n');
   if (NIGHT_WROTE) NIGHT_WROTE.push(basename(f));
@@ -5446,7 +5452,10 @@ for (const p of work) {
       }
       const h = hoursOf(ex);
       if (!KEEP_DAYTIME && h != null && h < MIN_HOURS) console.log(`    ⊘ ECGDex  ${h.toFixed(1)} h < --min-hours ${MIN_HOURS} (daytime/short) — skipped`);
-      else row.nodes.push(writeExport(dir, 'ECGDex', p.key, ex));
+      else {
+        stateUncutSettle('ecg', ex, () => ctx.ECGDSP.analyze(rec, null));
+        row.nodes.push(writeExport(dir, 'ECGDex', p.key, ex));
+      }
     } catch (e) {
       console.log(`    ✗ ECGDex  ${e.message}`);
     }
@@ -5499,7 +5508,10 @@ for (const p of work) {
       const ex = PpgDex.compute(rec, { ...COMMON, epochWindow, source: 'polar-sense-ppg' });
       const h = hoursOf(ex);
       if (!KEEP_DAYTIME && h != null && h < MIN_HOURS) console.log(`    ⊘ PpgDex  ${h.toFixed(1)} h < --min-hours ${MIN_HOURS} (daytime/short) — skipped`);
-      else row.nodes.push(writeExport(dir, 'PpgDex', p.key, ex));
+      else {
+        stateUncutSettle('ppg', ex, () => PPGDSP.analyze(rec, null));
+        row.nodes.push(writeExport(dir, 'PpgDex', p.key, ex));
+      }
     } catch (e) {
       console.log(`    ✗ PpgDex  ${e.message}`);
     }
@@ -5617,7 +5629,10 @@ for (const p of work) {
       const ex = OxyDex.compute({ text, fileMeta: { name: p.oxy[0].name } }, { ...COMMON, epochWindow, source: isDat ? 'o2ring-dat' : 'o2ring-csv' });
       const h = hoursOf(ex);
       if (!KEEP_DAYTIME && h != null && h < MIN_HOURS) console.log(`    ⊘ OxyDex  ${h.toFixed(1)} h < --min-hours ${MIN_HOURS} (daytime/short) — skipped`);
-      else row.nodes.push(writeExport(dir, 'OxyDex', p.key, ex));
+      else {
+        stateUncutSettle('oxy', ex);
+        row.nodes.push(writeExport(dir, 'OxyDex', p.key, ex));
+      }
     } catch (e) {
       console.log(`    ✗ OxyDex  ${e.message}`);
     }
