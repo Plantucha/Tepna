@@ -72,7 +72,7 @@ REAUDITED = (
 # here as a number with its source, before any night is judged by it — a threshold derived from the data
 # it judges is UNKNOWN by the verdict contract, not a bar.
 THRESHOLD: float = 0.01
-CRITERION = {
+CRITERION: dict = {
     "name": "worn_but_not_recorded_fraction",
     "threshold": THRESHOLD,
     "unit": "fraction",
@@ -1622,6 +1622,20 @@ def inside_worn_s(gaps, start: _dt.datetime | None, end: _dt.datetime | None) ->
     return sum(max(0.0, g - after_worn_end_s([(at, g)], end) - before_worn_start_s([(at, g)], start)) for at, g in gaps)
 
 
+def worn_by_cause(detail, recs, start: _dt.datetime | None, end: _dt.datetime | None) -> dict[str, float]:
+    """Worn minutes lost per cause: the witnessed gaps, each cut to the worn window, largest cause first.
+
+    A cause whose gaps all sit outside the wear is left out, because it lost no worn minute. The values keep
+    three decimals, so their sum agrees with `worn_lost_min` inside that field's own rounding."""
+    inside = [
+        (r["at"], inside_worn_s([(r["at"], r["s"])], start, end), r["cause"])
+        for r, w in zip(detail, recs)
+        if w.get("witness") != "unwitnessed"
+    ]
+    out = by_cause_of([g for g in inside if g[1] > 0])
+    return {k: round(v, 3) for k, v in sorted(out.items(), key=lambda kv: -kv[1])}
+
+
 def _file_stem(name: str) -> str:
     """The file-set stem of a capture file name: the name without its last `_KIND.ext` part. A wear file
     (`_SPO2.csv`, `_ECG.txt`, `_PPG.txt`) and the primary stream of one session share it."""
@@ -2830,6 +2844,9 @@ def audit_night(
             "delayed_min": round(sum(g for _, g, _ in delays) / 60.0, 1),
             "worn_evidence": worn,
             "worn_lost_min": round(lost - after - before, 1) if worn else (0.0 if worn is False else None),
+            # the same minutes per CAUSE, so the verdict can say what its fraction is made of. `by_cause`
+            # cannot: it covers the gaps outside the wear and the ones no witness could judge.
+            "worn_by_cause": worn_by_cause(detail, recs, start, end) if worn else None,
             # the gap minutes after the worn end, kept out of `worn_lost_min` and named here
             "after_worn_end_min": round(after, 1),
             # the gap minutes before the worn start, kept out of `worn_lost_min` and named here
@@ -3001,6 +3018,13 @@ def night_verdict(audit: dict, *, night_dir: str, commit: str | None = None) -> 
             tool=TOOL,
             commit=commit,
         )
+    # WHICH DEVICE AND WHICH CAUSE (VERDICT-CONTRIBUTIONS-2026-10-04 §2), as a field a machine reads. With no
+    # fraction there is nothing to take apart, so the block is absent.
+    block = (
+        None
+        if frac is None
+        else _verdict.decomposition(CRITERION["name"], CRITERION["unit"], loss_terms(devs, worn_span, excluded_reasons))
+    )
     if absent and not (frac is not None and frac > THRESHOLD):
         # A clear FAIL below outranks this (a failure is not hidden behind an unknown). Otherwise neither
         # PASS nor NOT_APPLICABLE can be said over a population with an expected device missing.
@@ -3010,6 +3034,7 @@ def night_verdict(audit: dict, *, night_dir: str, commit: str | None = None) -> 
             population=pop,
             criterion=CRITERION,
             result=result,
+            contributions=block,
             evidence=evidence,
             reason=f"night absent: expected device(s) left no primary file — {', '.join(absent)}; "
             f"the {len(checked)} that recorded cannot speak for them",
@@ -3026,6 +3051,7 @@ def night_verdict(audit: dict, *, night_dir: str, commit: str | None = None) -> 
             population=pop,
             criterion=CRITERION,
             result=result,
+            contributions=block,
             evidence=evidence,
             reason="unreadable primary stream(s) — "
             + ", ".join(unreadable)
@@ -3062,6 +3088,7 @@ def night_verdict(audit: dict, *, night_dir: str, commit: str | None = None) -> 
             population=pop,
             criterion=CRITERION,
             result=result,
+            contributions=block,
             evidence=evidence,
             reason=None,
             tool=TOOL,
@@ -3074,12 +3101,40 @@ def night_verdict(audit: dict, *, night_dir: str, commit: str | None = None) -> 
         population=pop,
         criterion=CRITERION,
         result=result,
+        contributions=block,
         evidence=evidence,
         reason=f"{frac:.1%} of the worn span unrecorded (bar {THRESHOLD:.1%}); worst {worst[0]}: "
         f"{worst[1]['lost_min']} min, top cause {next(iter(worst[1]['by_cause']), 'none')}",
         tool=TOOL,
         commit=commit,
     )
+
+
+#: Excluded devices that are NOT inputs of the fraction. An optional device nobody wore and a device
+#: witnessed as not worn lost no worn minute; the other exclusions are a loss nobody could measure.
+NOT_AN_INPUT = "no-primary-file"
+
+
+def loss_terms(devs: dict, worn_span: float, excluded_reasons: dict) -> list:
+    """What each device, and each cause on it, adds to `worn_but_not_recorded_fraction`, for `contributions`.
+
+    Each delta is that cause's worn minutes over the NIGHT's worn span, so the deltas sum to the fraction.
+    A device that lost nothing is one input of 0. An expected device that left no file, could not be read, or
+    has no worn evidence or worn span is one input of UNKNOWN size with that reason (§∅). An audit older than
+    `worn_by_cause` gives one term per device."""
+    terms: list[tuple[str, float | None, str | None]] = []
+    for name, dev in devs.items():
+        why = excluded_reasons.get(name)
+        if why is not None:
+            if why != NOT_AN_INPUT and dev.get("worn_evidence") is not False:
+                terms.append((name, None, why))
+            continue
+        causes = dev.get("worn_by_cause")
+        if causes:
+            terms += [(f"{name} · {c}", m / worn_span, None) for c, m in causes.items()]
+        else:
+            terms.append((name, dev["worn_lost_min"] / worn_span, None))
+    return terms
 
 
 def write_night(
@@ -3199,6 +3254,27 @@ SAMPLE_HOLE = (200, 320)  # half-open, strictly inside the span: exactly the 2.0
 SAMPLE_PLANTED_S = 199  # the drop line lands on the last RECORDED second before the hole opens
 SAMPLE_PLANTED_CAUSE = "daemon:not-worn drop"
 SAMPLE_HR_BPM = 62  # one HR row is what makes the span WORN; the value itself decides nothing
+
+
+def contributions_sample() -> dict:
+    """The object the adoption gate reads for this verdict's `contributions` block: a PLANTED audit of two
+    worn devices, judged by the real `night_verdict`. `sample_object` holds one device and one cause, and a
+    figure with one input carries no block."""
+
+    def dev(lost: float, causes: dict) -> dict:
+        return {
+            "file": "SAMPLE.txt",
+            "fragments": 1,
+            "lost_min": lost,
+            "by_cause": causes,
+            "worn_evidence": True,
+            "worn_lost_min": lost,
+            "worn_by_cause": causes,
+            "worn_span_min": 400.0,
+        }
+
+    audit = {"devices": {"Ring": dev(0.0, {}), "Strap": dev(12.0, {"link:disconnected": 9.0, "unattributed": 3.0})}}
+    return night_verdict(audit, night_dir=SAMPLE_NIGHT)
 
 
 def sample_night(night: str) -> tuple[list[dict], dict]:

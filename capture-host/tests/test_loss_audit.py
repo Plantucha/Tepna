@@ -5935,3 +5935,117 @@ def test_an_UNWITNESSED_ring_seam_joins_neither_the_loss_nor_the_span(tmp_path):
     assert dev["boundary_gaps"] == 1 and [g["witness"] for g in dev["gaps"]] == ["unwitnessed"], dev["gaps"]
     assert dev["unwitnessed_min"] == 10.0 and dev["lost_min"] == 0.0, dev
     assert dev["worn_seam_min"] == 0.0, dev
+
+
+# ── `contributions`: which device and which cause (VERDICT-CONTRIBUTIONS-2026-10-04 §2) ──────────────
+def _worn_dev(lost, causes, **kw):
+    return {
+        "file": "x.txt",
+        "fragments": 1,
+        "lost_min": lost,
+        "by_cause": causes,
+        "worn_evidence": True,
+        "worn_lost_min": lost,
+        "worn_by_cause": causes,
+        "worn_span_min": 400.0,
+        **kw,
+    }
+
+
+def _judge(devs):
+    v = loss_audit.night_verdict({"devices": devs}, night_dir="/n", commit="abc1234")
+    assert js_validate(v)["ok"], js_validate(v)["errors"]
+    return v
+
+
+def test_the_fraction_is_taken_apart_by_device_and_cause():
+    v = _judge({"Ring": _worn_dev(0.0, {}), "Strap": _worn_dev(12.0, {"link:lost": 9.0, "unattributed": 3.0})})
+    assert v["status"] == "FAIL"
+    assert v["contributions"] == {
+        "of": "worn_but_not_recorded_fraction",
+        "unit": "fraction",
+        "method": "decomposition",
+        "inputs": [
+            {"key": "Ring", "share": 0.0, "delta": 0.0},
+            {"key": "Strap · link:lost", "share": 0.75, "delta": 9.0 / 800.0},
+            {"key": "Strap · unattributed", "share": 0.25, "delta": 3.0 / 800.0},
+        ],
+        "dominant": "Strap · link:lost",
+    }
+    total = sum(i["delta"] for i in v["contributions"]["inputs"])
+    assert total == pytest.approx(v["result"]["worn_but_not_recorded_fraction"])
+
+
+def test_an_audit_older_than_the_worn_causes_gives_one_term_per_device():
+    old = _worn_dev(2.0, {"unattributed": 2.0})
+    del old["worn_by_cause"]
+    v = _judge({"Ring": _worn_dev(0.0, {}), "Strap": old})
+    assert v["status"] == "PASS" and v["contributions"]["dominant"] == "Strap"
+    assert v["contributions"]["inputs"][1]["delta"] == 2.0 / 800.0
+
+
+def test_a_device_nobody_could_measure_is_an_unknown_input_and_an_unexpected_one_is_none():
+    unread = {"file": "y.txt", "unreadable": True}
+    devs = {
+        "Ring": _worn_dev(0.0, {}),
+        "Arm": _worn_dev(None, {}, worn_evidence=None, lost_min=5.0),
+        "Desk": _worn_dev(0.0, {}, worn_evidence=False),
+        "Band": {"file": None, "night_absent": False},
+        "Strap": {"file": None, "night_absent": True},
+        "Old": unread,
+    }
+    v = _judge(devs)
+    assert v["status"] == "UNKNOWN" and v["contributions"]["dominant"] is None
+    got = {i["key"]: (i["delta"], i.get("reason")) for i in v["contributions"]["inputs"]}
+    assert got == {
+        "Ring": (0.0, None),
+        "Arm": (None, "no-worn-evidence"),
+        "Strap": (None, "night-absent"),
+        "Old": (None, "unreadable-primary"),
+    }
+
+
+def test_an_unreadable_night_and_a_passing_night_both_carry_the_block_and_a_night_with_no_fraction_none():
+    two = {"Ring": _worn_dev(0.0, {}), "Strap": _worn_dev(0.0, {})}
+    assert _judge(two)["contributions"]["dominant"] is None
+    unreadable = _judge({**two, "Old": {"file": "y.txt"}})
+    assert unreadable["reason"].startswith("unreadable") and len(unreadable["contributions"]["inputs"]) == 3
+    assert "contributions" not in _judge({"Ring": _worn_dev(0.0, {}, worn_evidence=None)})
+
+
+def test_worn_by_cause_keeps_the_witnessed_minutes_inside_the_wear_largest_first():
+    t = dt.datetime(2026, 9, 20, 23, 0, 0)
+    at = [t + dt.timedelta(minutes=m) for m in (0, 60, 120, 180, 300)]
+    causes = ["early", "a", "b", "a", "late"]
+    detail = [{"at": a, "s": s, "cause": c} for a, s, c in zip(at, (60, 60, 90, 61, 60), causes)]
+    recs = [{}, {"witness": "silence"}, {}, {"witness": "unwitnessed"}, {}]
+    start, end = t + dt.timedelta(minutes=30), t + dt.timedelta(minutes=240)
+    got = loss_audit.worn_by_cause(detail, recs, start, end)
+    assert list(got.items()) == [("b", 1.5), ("a", 1.0)]
+    assert loss_audit.worn_by_cause(detail[3:4], recs[:1], None, None) == {"a": 1.017}
+    one = [{"at": t, "s": 1.0, "cause": "a"}]
+    assert loss_audit.worn_by_cause(one, [{}], None, None) == {"a": 0.017}, "a 1 s gap inside the wear counts"
+
+
+def test_the_audit_publishes_the_worn_causes_and_their_sum_is_the_worn_loss(tmp_path):
+    d = _night(tmp_path, holes=((100, 500),))
+    dev = loss_audit.audit_night(d, DEV, journal=lambda *a: [])["devices"]["Polar H10 0284"]
+    assert dev["worn_evidence"] is True and dev["worn_lost_min"] == 6.7
+    assert dev["worn_by_cause"] == {"unattributed": 6.683}
+
+
+def test_a_device_with_no_worn_evidence_publishes_no_worn_causes(tmp_path, monkeypatch):
+    monkeypatch.setattr(loss_audit, "_has_worn_evidence", lambda *a: None)
+    d = _night(tmp_path, holes=((100, 500),))
+    assert loss_audit.audit_night(d, DEV, journal=lambda *a: [])["devices"]["Polar H10 0284"]["worn_by_cause"] is None
+
+
+def test_the_contributions_sample_is_a_real_verdict_with_a_dominant_cause():
+    v = loss_audit.contributions_sample()
+    assert js_validate(v)["ok"] and v["status"] == "FAIL"
+    assert v["contributions"]["dominant"] == "Strap · link:disconnected"
+    assert [(i["key"], i["share"]) for i in v["contributions"]["inputs"]] == [
+        ("Ring", 0.0),
+        ("Strap · link:disconnected", 0.75),
+        ("Strap · unattributed", 0.25),
+    ]

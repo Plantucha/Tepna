@@ -68,6 +68,7 @@ def test_a_real_night_is_re_emitted_from_its_summary_and_a_missing_summary_exits
     assert (
         capsys.readouterr().err.strip()
         == "usage: night_verdicts.py <captures_root> <night> | --sample <out_dir> | --sample-json <gate>"
+        " | --contributions-sample"
     )
     (d / "QC-SUMMARY.json").write_text("[1, 2]")
     assert night_verdicts.main([str(root), "2026-09-08"]) == 2 and "not an object" in capsys.readouterr().err
@@ -161,3 +162,9 @@ def test_sample_json_solid_night_passes_four_terms_and_names_the_one_it_waits_fo
         # and nothing was excluded from the band: a clean night states that too, rather than omitting it
         "restart_gaps": None,
     }
+
+
+def test_the_contributions_sample_prints_the_loss_verdict_alone(capsys):
+    assert night_verdicts.main(["--contributions-sample"]) == 0
+    o = json.loads(capsys.readouterr().out)
+    assert o["gate"] == "night-loss" and o["contributions"]["dominant"] == "Strap · link:disconnected"

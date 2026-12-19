@@ -1478,3 +1478,50 @@ def test_A_VERDICT_THAT_WILL_NOT_PARSE_RANKS_WITH_THE_UNDECIDED_NIGHTS(tmp_path)
         d.mkdir(parents=True)
         (d / sn.VERDICT_NAME).write_text(body)
     assert sn.rejudge_order(str(captures), ["2026-09-17", "2026-09-18"]) == ["2026-09-17", "2026-09-18"]
+
+
+# ── `contributions`: which band on which device (VERDICT-CONTRIBUTIONS-2026-10-04 §2) ────────────────
+NO_BIND = {"status": "NOT_APPLICABLE", "reason": "no ring"}
+
+
+def test_a_failing_night_names_the_band_and_the_device_that_decided_it():
+    v = _night({"H10": {"bands": {"continuity": _fail("stall"), "clocks": OK}}, "Ring": {"bands": {"clocks": OK}}})
+    assert v["contributions"] == {
+        "of": "failing",
+        "unit": "failing band decisions",
+        "method": "decomposition",
+        "inputs": [
+            {"key": "H10 · continuity", "share": 1.0, "delta": 1},
+            {"key": "H10 · clocks", "share": 0.0, "delta": 0},
+            {"key": "Ring · clocks", "share": 0.0, "delta": 0},
+        ],
+        "dominant": "H10 · continuity",
+    }
+    assert sum(i["delta"] for i in v["contributions"]["inputs"]) == v["result"]["failing"]
+
+
+def test_an_undecided_band_is_an_unknown_input_with_its_reason_and_no_share_survives():
+    v = _night({"H10": {"bands": {"continuity": _fail(), "clocks": _unk("no offset")}}, "Ring": {"bands": {"x": OK}}})
+    b = v["contributions"]
+    assert b["inputs"][1] == {"key": "H10 · clocks", "share": None, "delta": None, "reason": "no offset"}
+    assert [i["share"] for i in b["inputs"]] == [None] * 3 and b["dominant"] is None
+    bare = sn.band_terms({"H10": {"bands": {"clocks": {"status": "UNKNOWN"}}}})
+    assert bare == [("H10 · clocks", None, "undecided")]
+
+
+def test_a_band_that_does_not_bind_is_no_input_and_a_device_with_none_is_one_unknown():
+    terms = sn.band_terms({"H10": {"bands": {"a": NO_BIND, "b": OK}}, "Ring": {"bands": {"a": NO_BIND}}, "Arm": {}})
+    none = "no band binds on this device"
+    assert terms == [("H10 · b", 0, None), ("Ring", None, none), ("Arm", None, none)]
+
+
+def test_the_block_rides_every_settled_result_and_no_other_verdict():
+    two = {"H10": {"bands": {"a": OK, "b": OK}}}
+    assert _night(two)["status"] == "PASS" and "contributions" in _night(two)
+    assert "contributions" in _night({"H10": {"bands": {"a": OK, "b": _unk()}}})
+    assert "contributions" not in _night(two, settled=False)
+    assert "contributions" not in _night({"H10": {"bands": {"a": OK}}}), "one input has nothing to attribute"
+    unresolved = sn.compose(
+        night="2026-09-20", settled=True, devices=two, evidence=EV, commit=SHA, at=AT, scope={"ok": False}
+    )
+    assert unresolved["status"] == "UNKNOWN" and "contributions" in unresolved

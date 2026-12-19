@@ -6,6 +6,7 @@ able to carry a pass about nothing."""
 
 import json
 import os
+import re
 
 import pytest
 
@@ -315,3 +316,138 @@ def test_a_withdrawal_that_CANNOT_be_written_still_lets_the_verdict_through(tmp_
     entry = verdict.withdraw(_published(tmp_path, _ok(status="FAIL", reason="r")), str(blocked), _ok(), reason="r")
     assert entry["recorded"] is False and entry["record_error"]
     assert entry["withdrawn"]["status"] == "FAIL", "the entry still says what was withdrawn"
+
+
+# ── the optional `contributions` block (VERDICT-CONTRIBUTIONS-2026-10-04 §1) ────────────────────────
+def _block(**kw):
+    b = verdict.decomposition("n", "count", [("a", 3, None), ("b", -1, None), ("c", 0, None)])
+    b.update(kw)
+    return b
+
+
+def test_a_decomposition_shares_the_magnitudes_and_names_the_largest():
+    b = _block()
+    assert b == {
+        "of": "n",
+        "unit": "count",
+        "method": "decomposition",
+        "inputs": [
+            {"key": "a", "share": 0.75, "delta": 3},
+            {"key": "b", "share": 0.25, "delta": -1},
+            {"key": "c", "share": 0.0, "delta": 0},
+        ],
+        "dominant": "a",
+    }
+    o = _ok(contributions=b)
+    assert o["contributions"] == b
+    v = js_validate(o)
+    assert v["ok"] and "contributions" in v["checked"], v
+
+
+def test_one_input_has_no_block_and_the_key_is_then_absent():
+    assert verdict.decomposition("n", "count", [("a", 3, None)]) is None
+    assert verdict.decomposition("n", "count", []) is None
+    assert "contributions" not in _ok()
+
+
+def test_a_null_block_reads_as_absent_in_both_halves():
+    o = {**_ok(), "contributions": None}
+    verdict.validate(o)
+    v = js_validate(o)
+    assert v["ok"] and "contributions" not in v["checked"]
+
+
+def test_one_unknown_input_makes_every_share_and_the_dominant_null():
+    b = verdict.decomposition("n", "count", [("a", 3, None), ("b", None, "not read")])
+    assert b["inputs"] == [
+        {"key": "a", "share": None, "delta": 3},
+        {"key": "b", "share": None, "delta": None, "reason": "not read"},
+    ]
+    assert b["dominant"] is None
+    assert js_validate(_ok(contributions=b))["ok"]
+
+
+def test_all_zero_inputs_have_no_share_because_zero_over_zero_is_not_zero():
+    b = verdict.decomposition("n", "count", [("a", 0, None), ("b", 0, None)])
+    assert [i["share"] for i in b["inputs"]] == [None, None] and b["dominant"] is None
+    assert js_validate(_ok(contributions=b))["ok"]
+
+
+def test_either_of_two_equal_largest_inputs_may_be_the_dominant_one():
+    b = verdict.decomposition("n", "count", [("a", 1, None), ("b", -1, None), ("c", 0, None)])
+    assert b["dominant"] == "a"
+    for key, ok in (("a", True), ("b", True), ("c", False)):
+        o = {**_ok(), "contributions": {**b, "dominant": key}}
+        assert js_validate(o)["ok"] is ok
+        if ok:
+            verdict.validate(o)
+        else:
+            with pytest.raises(ValueError, match="largest"):
+                verdict.validate(o)
+
+
+def _inputs(**first):
+    return [{"key": "a", "share": 0.75, "delta": 3, **first}, {"key": "b", "share": 0.25, "delta": -1}]
+
+
+NULL_A = {"key": "a", "share": None, "delta": None, "reason": "not read"}
+
+
+@pytest.mark.parametrize(
+    "bad, why",
+    [
+        ([], "or absent"),
+        ({k: v for k, v in _block().items() if k != "dominant"}, "or absent"),
+        (_block(of=""), "contributions.of"),
+        (_block(of=3), "contributions.of"),
+        (_block(unit=None), "contributions.unit"),
+        (_block(method="guess"), "method 'guess'"),
+        (_block(inputs="ab"), "at least 2"),
+        (_block(inputs=_inputs()[:1]), "at least 2"),
+        (_block(inputs=["a", "b"]), "must be {key, share, delta}"),
+        (_block(inputs=[{"key": "a", "delta": 3}, _inputs()[1]]), "must be {key, share, delta}"),
+        (_block(inputs=_inputs(key="")), "distinct"),
+        (_block(inputs=_inputs(key=7)), "distinct"),
+        (_block(inputs=_inputs(key="b")), "distinct"),
+        (_block(inputs=_inputs(share=None, delta=None)), "no reason"),
+        (_block(inputs=_inputs(share=None, delta=None, reason="")), "no reason"),
+        (_block(inputs=_inputs(delta="3")), "finite number"),
+        (_block(inputs=_inputs(delta=True)), "finite number"),
+        (_block(inputs=[NULL_A, _inputs()[1]], dominant=None), "makes every share"),
+        (_block(inputs=[NULL_A, {"key": "b", "share": None, "delta": -1}], dominant="b"), "makes every share"),
+        (_block(inputs=_inputs(share=0.7)), "share must be"),
+        (_block(inputs=_inputs(share=None)), "share must be"),
+        (_block(inputs=_inputs(share="0.75")), "share must be"),
+        (_block(inputs=_inputs(), dominant="b"), "largest"),
+        (_block(inputs=_inputs(), dominant=None), "largest"),
+    ],
+)
+def test_a_malformed_block_is_refused_by_both_halves(bad, why):
+    o = {**_ok(), "contributions": bad}
+    with pytest.raises(ValueError, match=re.escape(why)):
+        verdict.validate(o)
+    assert not js_validate(o)["ok"], bad
+
+
+def test_a_non_finite_delta_and_a_boolean_share_are_refused():
+    """Not in the table above: JSON has no NaN, so `verdict.js` cannot be shown one."""
+    with pytest.raises(ValueError, match="finite number"):
+        verdict.validate({**_ok(), "contributions": _block(inputs=_inputs(delta=float("inf")))})
+    with pytest.raises(ValueError, match="share must be"):
+        verdict.validate(
+            {
+                **_ok(),
+                "contributions": _block(
+                    inputs=[{"key": "a", "share": True, "delta": 3}, {"key": "b", "share": 0.0, "delta": 0}]
+                ),
+            }
+        )
+
+
+def test_a_share_may_sit_one_tolerance_off_and_no_further():
+    assert verdict.SHARE_TOL == 1e-9
+    verdict.validate({**_ok(), "contributions": _block(inputs=_inputs(share=0.75 + 5e-10))})
+    on_the_bar = [*_inputs(), {"key": "c", "share": 1e-9, "delta": 0}]
+    verdict.validate({**_ok(), "contributions": _block(inputs=on_the_bar)})
+    with pytest.raises(ValueError, match="share must be"):
+        verdict.validate({**_ok(), "contributions": _block(inputs=_inputs(share=0.75 + 5e-9))})

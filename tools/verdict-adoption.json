@@ -20,14 +20,29 @@
    "SOLID-NIGHT night verdict": {
     "file": "capture-host/solid_night.py",
     "method": "decomposition",
-    "status": "pending",
-    "since": "2026-10-12"
+    "status": "adopted",
+    "since": "2026-12-19",
+    "emits": {
+     "cmd": [
+      "python3",
+      "capture-host/night_verdicts.py",
+      "--sample-json",
+      "solid-night"
+     ]
+    }
    },
    "LOSS verdict `worn_not_recorded_fraction`": {
     "file": "capture-host/loss_audit.py",
     "method": "decomposition",
-    "status": "pending",
-    "since": "2026-10-12"
+    "status": "adopted",
+    "since": "2026-12-19",
+    "emits": {
+     "cmd": [
+      "python3",
+      "capture-host/night_verdicts.py",
+      "--contributions-sample"
+     ]
+    }
    },
    "trio pooled hat \u00a711 (`tch-pooled-hat-*.json`)": {
     "file": "tools/tch-pooled-hat.mjs",

@@ -122,6 +122,11 @@ def main(argv: list[str]) -> int:
             return 2
         print(json.dumps(obj, indent=1))
         return 0
+    if argv == ["--contributions-sample"]:  # the loss verdict over two devices, so its block exists
+        import loss_audit
+
+        print(json.dumps(loss_audit.contributions_sample(), indent=1))
+        return 0
     if len(argv) == 2 and argv[0] == "--sample":
         out = argv[1]
         os.makedirs(out, exist_ok=True)
@@ -132,7 +137,8 @@ def main(argv: list[str]) -> int:
         return 0
     if len(argv) != 2:
         print(
-            "usage: night_verdicts.py <captures_root> <night> | --sample <out_dir> | --sample-json <gate>",
+            "usage: night_verdicts.py <captures_root> <night> | --sample <out_dir> | --sample-json <gate>"
+            " | --contributions-sample",
             file=_sys.stderr,
         )
         return 2
