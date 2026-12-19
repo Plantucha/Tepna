@@ -63,6 +63,7 @@
  *   node tools/pat-floor-delay.mjs --verdict-sample
  */
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 import { isCliEntry, refuseUnknownArgvOrExit } from './argv-guard.mjs';
@@ -73,6 +74,10 @@ import { makeVerdict, printVerdict } from './verdict-emit.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const TOOL = 'tools/pat-floor-delay.mjs';
+/* The band rule has one implementation, beside the band that `radioAxis` publishes. */
+const RADIO = createRequire(import.meta.url)(join(ROOT, 'radio-clock.js'));
+/* The first night that the band rule may judge. The archive that set the rule ends before it. */
+const BAND_FROM = '2026-12-20';
 /* The device counter's epoch (2000-01-01T00:00:00Z) in ms. */
 const EPOCH2000_MS = 946684800000;
 const MIN_OVERLAP_MS = 30 * 60e3;
@@ -337,6 +342,66 @@ export function judgeHours(units, { evidence = [TOOL], at = undefined } = {}) {
    One night gives one pair: the median hour IQR on the index axis and on the counter axis. An arm that
    finds no beat shift fails criterion 2 on that night. Criterion 1 then reads the index axis at the shift
    of the counter axis, which names the same beat (board entry 17428 and its amendment). */
+/* ── THE FLOOR BAND ON NIGHTS THAT IT HAS NOT SEEN ───────────────────────────────────────────────
+   The fleet board holds this criterion from 2026-12-19, before the first of these nights. A unit is
+   fit when both of its lines are fit. A fit unit that gives no delay counts against the band: when
+   such units outnumber the others, the spread of the rest decides nothing. */
+export function judgeBand(units, { from = BAND_FROM, evidence = [TOOL], at = undefined } = {}) {
+  const scope = units.filter((u) => u.night >= from && u.lines);
+  const isFit = (u) => ['ecg', 'ppg'].every((r) => u.lines[r] && RADIO.bandReason(u.lines[r].spanMin, u.lines[r].madMs) === null);
+  const fit = scope.filter(isFit),
+    unfit = scope.filter((u) => !isFit(u)),
+    good = fit.filter((u) => u.floor?.ok),
+    silent = fit.length - good.length,
+    unfitGood = unfit.filter((u) => u.floor?.ok);
+  const spreadOf = (list) => {
+    const pairs = [];
+    for (let i = 0; i < list.length; i++) for (let j = i + 1; j < list.length; j++) pairs.push(Math.abs(list[i].floor.delayMs - list[j].floor.delayMs));
+    return median(pairs);
+  };
+  const spread = spreadOf(good);
+  let status, reason;
+  if (!good.length) {
+    status = 'NOT_RUN';
+    reason = `no fit unit from ${from} on gave a delay, so nothing was examined (${scope.length} unit(s) in that range)`;
+  } else if (silent > good.length) {
+    status = 'UNKNOWN';
+    reason = `${silent} fit unit(s) gave no delay against ${good.length} that did, so the rest do not speak for the band`;
+  } else if (good.length < MIN_UNITS) {
+    status = 'UNDERPOWERED';
+    reason = `${good.length} fit unit(s) with a delay against a floor of ${MIN_UNITS}`;
+  } else if (spread > SPREAD_MAX_MS) {
+    status = 'FAIL';
+    reason = `the delay moves by ${spread.toFixed(1)} ms between fit units, over the ${SPREAD_MAX_MS} ms limit`;
+  } else {
+    status = 'PASS';
+    reason = null;
+  }
+  return makeVerdict({
+    gate: 'pat-floor-band',
+    status,
+    population: { checked: good.length, eligible: scope.length, excluded: scope.length - good.length },
+    criterion: { name: 'between_fit_unit_delay_median_abs_difference', threshold: SPREAD_MAX_MS, unit: 'ms', direction: 'lte' },
+    result:
+      status === 'NOT_RUN'
+        ? null
+        : {
+            from,
+            medianAbsDifferenceMs: spread,
+            fitUnits: fit.length,
+            fitUnitsWithoutDelay: silent,
+            unfitUnits: unfit.length,
+            unfitUnitsWithDelay: unfitGood.length,
+            /* Printed and never judged: what an unfit line does to the delay has no criterion yet. */
+            unfitMedianAbsDifferenceMs: unfitGood.length >= MIN_UNITS ? spreadOf(unfitGood) : null
+          },
+    evidence,
+    reason,
+    tool: TOOL,
+    at
+  });
+}
+
 export function judgeAxis(units, { evidence = [TOOL], at = undefined } = {}) {
   const nights = new Map();
   for (const u of units) {
@@ -625,6 +690,7 @@ export function nightUnits(base, night) {
           units.push({
             night,
             overlapH: (hi - lo) / 3600e3,
+            lines: { ecg: { spanMin: e.spanH * 60, madMs: e.madMs }, ppg: { spanMin: p.spanH * 60, madMs: p.madMs } },
             counterMs: p.at(lo / 1000) - e.at(lo / 1000),
             floor,
             first: beatDelay(first(e, es, r), first(p, ps, f)),
@@ -776,6 +842,25 @@ export function selftest() {
   ok(deviceTimes([0.5, 2], col).length === 1, 'a beat beside a blank stamp leaves the train');
   ok(deviceColumn('a;b\n1;2\n') === null, 'a file without the counter column refuses');
   ok(nextDay('2026-12-31') === '2027-01-01', 'the next folder crosses a year');
+  /* the floor band on nights after the rule */
+  const bandUnit = (k, o = {}) => ({
+    night: o.night ?? `2026-12-${20 + k}`,
+    floor: o.silent ? { ok: false } : { ok: true, delayMs: o.delayMs ?? 300 + k },
+    lines: { ecg: { spanMin: 400, madMs: 1 }, ppg: { spanMin: o.spanMin ?? 400, madMs: o.madMs ?? 3 } }
+  });
+  const bandOf = (list) => judgeBand(list, { at: '2026-12-19T00:00:00Z' });
+  const six = (o) => Array.from({ length: 6 }, (_, k) => bandUnit(k, typeof o === 'function' ? o(k) : o));
+  ok(bandOf(six()).status === 'PASS', 'six fit units with one delay pass the band');
+  ok(bandOf(six((k) => ({ delayMs: 300 + 200 * k }))).status === 'FAIL', 'a delay that moves by 200 ms from unit to unit fails the band');
+  ok(bandOf(six({ night: '2026-12-19' })).status === 'NOT_RUN', 'a night from before the rule is not judged');
+  ok(bandOf(six().slice(0, 3)).status === 'UNDERPOWERED', 'three fit units are too few');
+  const mixed = bandOf([...six(), ...six((k) => ({ madMs: 40, delayMs: 300 + 200 * k }))]);
+  ok(
+    mixed.status === 'PASS' && mixed.result.unfitUnits === 6 && mixed.result.unfitMedianAbsDifferenceMs > 90 && mixed.population.excluded === 6,
+    'an unfit unit leaves the spread of the fit ones alone, and the verdict counts it'
+  );
+  ok(bandOf(six({ spanMin: 20 })).status === 'NOT_RUN', 'a line of 20 min makes its unit unfit');
+  ok(bandOf([...six().slice(0, 4), ...six({ silent: true })]).status === 'UNKNOWN', 'a band whose fit units mostly refuse a delay is not passed on the rest');
   console.log(`all ${n} selftests passed`);
   return n;
 }
@@ -816,7 +901,8 @@ if (IS_CLI) {
     const heart = judgeHeart(units, { evidence: [TOOL, SAVED || DIR] });
     const hours = judgeHours(units, { evidence: [TOOL, SAVED || DIR] });
     const axis = judgeAxis(units, { evidence: [TOOL, SAVED || DIR] });
-    if (JSON_OUT) console.log(JSON.stringify({ units, refused, population, verdict, heart, hours, axis }));
+    const band = judgeBand(units, { evidence: [TOOL, SAVED || DIR] });
+    if (JSON_OUT) console.log(JSON.stringify({ units, refused, population, verdict, heart, hours, axis, band }));
     else {
       const r = verdict.result;
       console.log(`${units.length} unit(s); ${refused.length} night(s) gave none`);
@@ -835,6 +921,7 @@ if (IS_CLI) {
       for (const v of Object.values(heart)) printVerdict(v);
       printVerdict(hours);
       printVerdict(axis);
+      printVerdict(band);
     }
     process.exitCode = verdict.status === 'PASS' ? 0 : verdict.status === 'FAIL' ? 1 : 2;
   }

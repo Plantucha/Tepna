@@ -66,6 +66,7 @@
  *   node tools/pat-floor-offset.mjs --verdict-sample
  */
 import { closeSync, existsSync, openSync, readFileSync, readSync, readdirSync, statSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 import { isCliEntry } from './argv-guard.mjs';
@@ -73,22 +74,17 @@ import { populationVerdict, ruleLine, snapshotNights } from './corpus-scope-core
 import { makeVerdict, printVerdict } from './verdict-emit.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
+/* THE FLOOR LINE HAS ONE IMPLEMENTATION, in `radio-clock.js`, where the floor band reads it. */
+const RADIO = createRequire(import.meta.url)(join(ROOT, 'radio-clock.js'));
 
 /* ── THE CONSTANTS ARE THE METHOD, so each one carries what fixes it ───────────────────────────── */
 /* The device counter's epoch (2000-01-01T00:00:00Z) in ms, so the two clocks subtract. */
 const EPOCH2000_MS = 946684800000;
 /* The floor window. 300 s holds ~4000 packets at 130 Hz, enough that a minimum is a floor and not a
    single lucky arrival, and short enough that 8 h gives ~96 points to fit. */
-const WIN_S = 300;
-/* Theil-Sen pairs must straddle 20 min. A short baseline divides MAD-sized floor noise by a small
-   number and reports a rate that is noise. */
-const MIN_PAIR_GAP_S = 1200;
-/* Three floor points is the fewest that can disagree with a line at all. */
-const MIN_WINDOWS = 3;
-/* A refusal bound, not a clamp, and NOT a vendor allowlist. A crystal drifts tens of ppm; 2000 ms/h
-   is 556 ppm. One device in the archive reads 1e11 ms/h, so the bound names it rather than an OUI —
-   an OUI is the first half of a BLE address and belongs in no tracked file. */
-const RATE_BOUND_MS_PER_H = 2000;
+const WIN_S = RADIO.CK_RADIO_FLOOR_WIN_MS / 1000;
+/* The pair gap, the fewest windows and the rate bound sit in `radio-clock.js` (`CK_RADIO_LINE_*`)
+   beside the fit that reads them, with the reason for each. */
 /* A pair of lines needs a real overlap before an offset between them means anything. */
 const MIN_OVERLAP_S = 3600;
 /* THE PRE-STATED CRITERION (fleet board 2026-11-04, before the deciding data existed). */
@@ -291,22 +287,7 @@ export function floorWindows(lines) {
 /* ── THEIL-SEN over the floor points ─────────────────────────────────────────────────────────────
    The median of the pairwise slopes, then the median intercept. A least-squares fit would be pulled
    by the one window whose floor is a stall rather than a path. */
-export function theilSen(pts, minGapS = MIN_PAIR_GAP_S) {
-  const sl = [];
-  for (let i = 0; i < pts.length; i++) {
-    for (let j = i + 1; j < pts.length; j++) {
-      const dx = pts[j][0] - pts[i][0];
-      if (dx >= minGapS) sl.push((pts[j][1] - pts[i][1]) / dx);
-    }
-  }
-  if (!sl.length) return null;
-  const m = median(sl);
-  const b = median(pts.map(([x, y]) => y - m * x));
-  const resid = pts.map(([x, y]) => y - (m * x + b));
-  const medR = median(resid);
-  const mad = median(resid.map((r) => Math.abs(r - medR)));
-  return { slopeMsPerS: m, interceptMs: b, pairs: sl.length, madMs: mad };
-}
+export const theilSen = RADIO.theilSen;
 
 /* ── A FIT NEVER INTERPOLATES ACROSS UNOBSERVED TIME ─────────────────────────────────────────────
    `windowRuns(rec)` splits a key's floor windows at every EMPTY window and returns one array of
@@ -327,22 +308,9 @@ export function theilSen(pts, minGapS = MIN_PAIR_GAP_S) {
 
    SO A HOLE MAKES A NEW LINE, which is this tool's own idiom for a reconnect: the key already splits
    on `conn_handle` rather than carrying a step inside one line. Each run then meets the same floors —
-   `MIN_WINDOWS`, `MIN_PAIR_GAP_S`, `RATE_BOUND_MS_PER_H` — so a run too short to fit refuses by name
+   the `CK_RADIO_LINE_*` limits of `radio-clock.js` — so a run too short to fit refuses by name
    instead of borrowing a baseline from the other side of the hole. */
-export function windowRuns(rec) {
-  const ws = [...((rec && rec.wins) || new Map()).entries()].sort((a, b) => a[0] - b[0]);
-  const runs = [];
-  let cur = [];
-  for (let i = 0; i < ws.length; i++) {
-    if (i && ws[i][0] - ws[i - 1][0] > 1) {
-      runs.push(cur);
-      cur = [];
-    }
-    cur.push(ws[i]);
-  }
-  if (cur.length) runs.push(cur);
-  return runs;
-}
+export const windowRuns = (rec) => RADIO.floorRuns([...((rec && rec.wins) || new Map()).entries()]);
 
 /* Every line a key yields, one per continuous run, each carrying what the key held around it. An
    empty key still yields one NAMED refusal: a key that folded no window must not vanish from both
@@ -371,22 +339,19 @@ export function floorLine(rec) {
   if (runs.length > 1) return { ...base0, ok: false, reason: `${runs.length - 1} hole(s) in the floor windows — fit each run with floorLines()` };
   const pts = [...rec.wins.entries()].map(([w, d]) => [(w + 0.5) * WIN_S, d]).sort((a, b) => a[0] - b[0]);
   const base = { role: rec.role, conn: rec.conn, windows: pts.length };
-  if (pts.length < MIN_WINDOWS) return { ...base, ok: false, reason: `only ${pts.length} floor window(s), need ${MIN_WINDOWS}` };
-  const fit = theilSen(pts);
-  if (!fit) return { ...base, ok: false, reason: `no window pair straddles ${MIN_PAIR_GAP_S} s` };
-  const rateMsPerH = fit.slopeMsPerS * 3600;
-  if (Math.abs(rateMsPerH) > RATE_BOUND_MS_PER_H) return { ...base, ok: false, reason: `implausible floor rate ${rateMsPerH.toFixed(0)} ms/h (bound +-${RATE_BOUND_MS_PER_H})` };
+  const ln = RADIO.floorLine(pts);
+  if (!ln.ok) return { ...base, ok: false, reason: ln.reason };
   return {
     ...base,
     ok: true,
     reason: null,
-    rateMsPerH,
-    madMs: fit.madMs,
-    pairs: fit.pairs,
-    t0S: pts[0][0],
-    t1S: pts[pts.length - 1][0],
-    spanH: (pts[pts.length - 1][0] - pts[0][0]) / 3600,
-    at: (tS) => fit.slopeMsPerS * tS + fit.interceptMs
+    rateMsPerH: ln.rateMsPerH,
+    madMs: ln.madMs,
+    pairs: ln.pairs,
+    t0S: ln.t0S,
+    t1S: ln.t1S,
+    spanH: (ln.t1S - ln.t0S) / 3600,
+    at: (tS) => ln.slopeMsPerS * tS + ln.interceptMs
   };
 }
 

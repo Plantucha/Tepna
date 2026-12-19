@@ -5,7 +5,7 @@
   Licensed under the Apache License, Version 2.0. See LICENSE and NOTICE at the
   project root, or http://www.apache.org/licenses/LICENSE-2.0
 -->
-**Status:** IN-PROGRESS (the floor map is BUILT and it holds. §5d measures the delay from R peak to pulse foot over the archive, and it holds between nights. §5f adds the hour rule, and it holds there too. §5g shows that the index axis of the ECG loses it. One item stays open: `radio-clock.js` publishes the floor band of §5d, and the first nights after 2026-12-20 judge it. §5a to §5c hold the earlier measurements.) · **Created:** 2026-11-03
+**Status:** IN-PROGRESS (the floor map is BUILT and it holds. §5d measures the delay from R peak to pulse foot over the archive, and it holds between nights. §5f adds the hour rule, and it holds there too. §5g shows that the index axis of the ECG loses it. §5h puts the floor band of §5d into `radio-clock.js`. One item stays open: the first nights from 2026-12-20 on judge that band. §5a to §5c hold the earlier measurements.) · **Created:** 2026-11-03
 
 # The radio delay has a floor, and the band reads its tail
 
@@ -461,6 +461,31 @@ night that failed there did not show that the delay is unsteady. This run covers
 **What stays with the owner:** the default of those five tools. `PAT-AXIS-FLIP-BAR-2026-12-11-BRIEF.md`
 carries the recommendation.
 
+### 5h · The floor band stands in `radio-clock.js` (2026-12-19, Heron)
+
+`DexRadio.radioAxis` now gives `floorBand` beside the tail band, on every answer. The band reads the host
+receive stamp of each row minus its device stamp. That is the axis pair of §5a, and no controller
+counter enters it.
+
+**The two bands answer two questions.** The tail band asks if the controller anchors are a second clock.
+The floor band asks if the fastest frames of each window hold a line. Over the archive of 49 nights, the
+tail band rejects 55 of the 106 ECG and PPG streams. The floor of 46 of those 55 is fit.
+
+| over 49 archived nights | streams | floor is fit | tail band rejects |
+|---|---|---|---|
+| H10 ECG | 53 | 49 | 5 |
+| Verity PPG | 53 | 48 | 50 |
+
+**One fit, one place.** `tools/pat-floor-offset.mjs` now reads the fit, its limits and its split at an
+empty window from the module. Its report is byte-identical on all 49 nights before and after that move.
+
+⚠️ **The scatter limit has rejected nothing yet.** The archive gives 180 lines, and 175 of them are fit.
+The other 5 are shorter than 30 min. So this archive shows that fit lines work, and it cannot show
+what a line over 10 ms does to the delay.
+
+`tools/pat-floor-delay.mjs` carries the judge. The board held its criterion on 2026-12-19 (entry 17447),
+before the first of its nights. The judge prints the spread of the unfit units and does not judge it.
+
 ### Acceptance
 
 - [x] The floor of the published residual reads as a statistic beside the band, never as a band input.
@@ -476,5 +501,6 @@ carries the recommendation.
 - [x] A band decision, if §5 earns one, with the threshold pre-stated before the data that judges it.
       **MET 2026-12-19 (§5d): the floor earns a band. Its rule is a line of 30 min or more with a MAD of
       10 ms or less, pre-stated for nights from 2026-12-20 on.**
-- [ ] `radio-clock.js` publishes that floor band beside the tail band, and the first nights after
-      2026-12-20 judge it.
+- [x] `radio-clock.js` publishes that floor band beside the tail band. **MET 2026-12-19 (§5h).**
+- [ ] The first nights from 2026-12-20 on judge that band: `tools/pat-floor-delay.mjs` prints the
+      verdict `pat-floor-band`, and it needs four fit units.
