@@ -3,18 +3,18 @@
   "tolBpm": 15,
   "quality": {
     "tolBpm": 3,
-    "flagged": 1,
-    "compared": 97,
-    "flaggedPct": 1
+    "flagged": 0,
+    "compared": 94,
+    "flaggedPct": 0
   },
   "nodes": [
     "PpgDex",
     "ECGDex",
     "OxyDex"
   ],
-  "compared": 97,
-  "adjudicable": 95,
-  "droppedFragments": 1,
+  "compared": 94,
+  "adjudicable": 94,
+  "droppedFragments": 0,
   "flagged": 0,
   "flaggedPct": 0,
   "fault": {

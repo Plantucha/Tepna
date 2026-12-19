@@ -9,12 +9,17 @@
     "node": "OxyDex",
     "nodeVersion": "1.0",
     "multiNight": false,
-    "generated": "2026-11-26T18:12:38.492Z",
+    "generated": "2026-12-19T17:34:51.173Z",
     "provenance": null,
     "doc": "OxyDex single-night SpO₂/oximetry summary computed headless from a SignalFrame(spo2). Emits ganglior_events[] (desat_event from desatProfile + periodic_breathing from oscillation episodes); OxyDex infers respiration from an SpO₂ proxy, not airflow. tMs = floating wall-clock ms (UTC getters); null = unknown, never fabricated.",
     "scrubbed": true,
     "scrubDropped": [
-      "nights[].file"
+      "nights[].file",
+      "recording.computeEndMs",
+      "recording.computeStartMs",
+      "recording.edgeSettle",
+      "recording.epochGridSource",
+      "recording.epochGridStartMs"
     ]
   },
   "recording": {
@@ -38,6 +43,7 @@
       "rate": null,
       "rateRaw": null,
       "rateApplied": null,
+      "fsSource": null,
       "reason": "no host stamp column on this input, so there is no second clock to discipline the device rate against; this node does not look for device-clock resyncs, so that count is unknown rather than zero"
     },
     "validity": {
@@ -51,58 +57,20 @@
   },
   "ganglior_events": [
     {
-      "t": "20:42:56",
-      "tMs": 1793824976000,
-      "impulse": "desat_event",
-      "node": "OxyDex",
-      "conf": 0.7,
-      "evidenceRef": null,
-      "inputHash": null,
-      "meta": {
-        "depth": 5,
-        "duration": 13,
-        "recovery": 30,
-        "nadir": 92,
-        "onsetTMs": 1793824970000,
-        "endTMs": 1793824983000,
-        "hasGap": null,
-        "missingSec": null
-      }
-    },
-    {
-      "t": "20:43:12",
-      "tMs": 1793824992000,
-      "impulse": "desat_event",
-      "node": "OxyDex",
-      "conf": 0.66,
-      "evidenceRef": null,
-      "inputHash": null,
-      "meta": {
-        "depth": 4,
-        "duration": 14,
-        "recovery": 7,
-        "nadir": 93,
-        "onsetTMs": 1793824992000,
-        "endTMs": 1793825006000,
-        "hasGap": null,
-        "missingSec": null
-      }
-    },
-    {
       "t": "20:44:31",
       "tMs": 1793825071000,
       "impulse": "desat_event",
       "node": "OxyDex",
-      "conf": 0.83,
+      "conf": 0.78,
       "evidenceRef": null,
       "inputHash": null,
       "meta": {
-        "depth": 8,
-        "duration": 16,
+        "depth": 7,
+        "duration": 14,
         "recovery": 2,
         "nadir": 89,
-        "onsetTMs": 1793825063000,
-        "endTMs": 1793825079000,
+        "onsetTMs": 1793825064000,
+        "endTMs": 1793825078000,
         "hasGap": null,
         "missingSec": null
       }
@@ -181,655 +149,732 @@
     "doc": "5-min epochs — cross-node feed for three-cornered-hat: hr = mean pulse-HR (bpm) or null when under 60 covered samples, hrN = the covered sample count, motionIndex = mean O2Ring motion count. HR-hat 3rd corner (ECG+PPG+Oxy) + a 2nd per-epoch motion series for the correlated-TCH ρ. `epochs` is ABSENT, with `epochsReason` naming why, when no window of the night held either channel.",
     "epochs": [
       {
-        "tMin": 0,
-        "hr": 64,
-        "hrN": 300,
-        "hrStat": "mean-rate",
-        "motionIndex": 0.007
-      },
-      {
-        "tMin": 5,
-        "hr": 61.1,
+        "tMin": 6.0667,
+        "tMs": 1793825123000,
+        "hr": 60.5,
         "hrN": 300,
         "hrStat": "mean-rate",
         "motionIndex": 0
       },
       {
-        "tMin": 10,
+        "tMin": 11.0667,
+        "tMs": 1793825423000,
         "hr": 59.1,
         "hrN": 300,
         "hrStat": "mean-rate",
         "motionIndex": 0
       },
       {
-        "tMin": 15,
-        "hr": 59.3,
+        "tMin": 16.0667,
+        "tMs": 1793825723000,
+        "hr": 59.5,
         "hrN": 300,
         "hrStat": "mean-rate",
         "motionIndex": 0
       },
       {
-        "tMin": 20,
-        "hr": 59.8,
+        "tMin": 21.0667,
+        "tMs": 1793826023000,
+        "hr": 59.9,
         "hrN": 300,
         "hrStat": "mean-rate",
         "motionIndex": 0
       },
       {
-        "tMin": 25,
+        "tMin": 26.0667,
+        "tMs": 1793826323000,
         "hr": 60.2,
         "hrN": 300,
         "hrStat": "mean-rate",
         "motionIndex": 0
       },
       {
-        "tMin": 30,
+        "tMin": 31.0667,
+        "tMs": 1793826623000,
         "hr": 60,
         "hrN": 300,
         "hrStat": "mean-rate",
         "motionIndex": 0
       },
       {
-        "tMin": 35,
-        "hr": 60.7,
+        "tMin": 36.0667,
+        "tMs": 1793826923000,
+        "hr": 60.9,
         "hrN": 299,
         "hrStat": "mean-rate",
         "motionIndex": 0
       },
       {
-        "tMin": 40,
-        "hr": 61.2,
+        "tMin": 41.0667,
+        "tMs": 1793827223000,
+        "hr": 61.3,
         "hrN": 300,
         "hrStat": "mean-rate",
         "motionIndex": 0
       },
       {
-        "tMin": 45,
-        "hr": 61.8,
+        "tMin": 46.0667,
+        "tMs": 1793827523000,
+        "hr": 62,
         "hrN": 300,
         "hrStat": "mean-rate",
         "motionIndex": 0
       },
       {
-        "tMin": 50,
-        "hr": 62.5,
-        "hrN": 300,
-        "hrStat": "mean-rate",
-        "motionIndex": 0
-      },
-      {
-        "tMin": 55,
+        "tMin": 51.0667,
+        "tMs": 1793827823000,
         "hr": 62.4,
         "hrN": 300,
         "hrStat": "mean-rate",
         "motionIndex": 0
       },
       {
-        "tMin": 60,
-        "hr": 63.8,
-        "hrN": 299,
-        "hrStat": "mean-rate",
-        "motionIndex": 0
-      },
-      {
-        "tMin": 65,
-        "hr": 64.9,
-        "hrN": 300,
-        "hrStat": "mean-rate",
-        "motionIndex": 0
-      },
-      {
-        "tMin": 70,
-        "hr": 63.9,
-        "hrN": 300,
-        "hrStat": "mean-rate",
-        "motionIndex": 0
-      },
-      {
-        "tMin": 75,
-        "hr": 64.8,
-        "hrN": 300,
-        "hrStat": "mean-rate",
-        "motionIndex": 0.02
-      },
-      {
-        "tMin": 80,
-        "hr": 62.3,
-        "hrN": 299,
-        "hrStat": "mean-rate",
-        "motionIndex": 0
-      },
-      {
-        "tMin": 85,
-        "hr": 62.6,
-        "hrN": 300,
-        "hrStat": "mean-rate",
-        "motionIndex": 0
-      },
-      {
-        "tMin": 90,
-        "hr": 62.9,
-        "hrN": 300,
-        "hrStat": "mean-rate",
-        "motionIndex": 0
-      },
-      {
-        "tMin": 95,
+        "tMin": 56.0667,
+        "tMs": 1793828123000,
         "hr": 62.8,
         "hrN": 300,
         "hrStat": "mean-rate",
         "motionIndex": 0
       },
       {
-        "tMin": 100,
-        "hr": 63.5,
-        "hrN": 300,
-        "hrStat": "mean-rate",
-        "motionIndex": 0
-      },
-      {
-        "tMin": 105,
-        "hr": 64.2,
-        "hrN": 300,
-        "hrStat": "mean-rate",
-        "motionIndex": 0
-      },
-      {
-        "tMin": 110,
-        "hr": 64.1,
-        "hrN": 300,
-        "hrStat": "mean-rate",
-        "motionIndex": 0
-      },
-      {
-        "tMin": 115,
-        "hr": 65.3,
-        "hrN": 300,
-        "hrStat": "mean-rate",
-        "motionIndex": 0
-      },
-      {
-        "tMin": 120,
-        "hr": 65.7,
-        "hrN": 300,
-        "hrStat": "mean-rate",
-        "motionIndex": 0
-      },
-      {
-        "tMin": 125,
-        "hr": 64.6,
-        "hrN": 300,
-        "hrStat": "mean-rate",
-        "motionIndex": 0
-      },
-      {
-        "tMin": 130,
-        "hr": 65.2,
-        "hrN": 300,
-        "hrStat": "mean-rate",
-        "motionIndex": 0
-      },
-      {
-        "tMin": 135,
-        "hr": 64.2,
+        "tMin": 61.0667,
+        "tMs": 1793828423000,
+        "hr": 63.9,
         "hrN": 299,
         "hrStat": "mean-rate",
         "motionIndex": 0
       },
       {
-        "tMin": 140,
-        "hr": 66.1,
+        "tMin": 66.0667,
+        "tMs": 1793828723000,
+        "hr": 65,
+        "hrN": 300,
+        "hrStat": "mean-rate",
+        "motionIndex": 0
+      },
+      {
+        "tMin": 71.0667,
+        "tMs": 1793829023000,
+        "hr": 63.7,
+        "hrN": 300,
+        "hrStat": "mean-rate",
+        "motionIndex": 0
+      },
+      {
+        "tMin": 76.0667,
+        "tMs": 1793829323000,
+        "hr": 64.8,
+        "hrN": 300,
+        "hrStat": "mean-rate",
+        "motionIndex": 0.02
+      },
+      {
+        "tMin": 81.0667,
+        "tMs": 1793829623000,
+        "hr": 62.1,
+        "hrN": 299,
+        "hrStat": "mean-rate",
+        "motionIndex": 0
+      },
+      {
+        "tMin": 86.0667,
+        "tMs": 1793829923000,
+        "hr": 62.7,
+        "hrN": 300,
+        "hrStat": "mean-rate",
+        "motionIndex": 0
+      },
+      {
+        "tMin": 91.0667,
+        "tMs": 1793830223000,
+        "hr": 62.9,
+        "hrN": 300,
+        "hrStat": "mean-rate",
+        "motionIndex": 0
+      },
+      {
+        "tMin": 96.0667,
+        "tMs": 1793830523000,
+        "hr": 62.9,
+        "hrN": 300,
+        "hrStat": "mean-rate",
+        "motionIndex": 0
+      },
+      {
+        "tMin": 101.0667,
+        "tMs": 1793830823000,
+        "hr": 63.6,
+        "hrN": 300,
+        "hrStat": "mean-rate",
+        "motionIndex": 0
+      },
+      {
+        "tMin": 106.0667,
+        "tMs": 1793831123000,
+        "hr": 64.2,
+        "hrN": 300,
+        "hrStat": "mean-rate",
+        "motionIndex": 0
+      },
+      {
+        "tMin": 111.0667,
+        "tMs": 1793831423000,
+        "hr": 64.2,
+        "hrN": 300,
+        "hrStat": "mean-rate",
+        "motionIndex": 0
+      },
+      {
+        "tMin": 116.0667,
+        "tMs": 1793831723000,
+        "hr": 65.6,
+        "hrN": 300,
+        "hrStat": "mean-rate",
+        "motionIndex": 0
+      },
+      {
+        "tMin": 121.0667,
+        "tMs": 1793832023000,
+        "hr": 65.5,
+        "hrN": 300,
+        "hrStat": "mean-rate",
+        "motionIndex": 0
+      },
+      {
+        "tMin": 126.0667,
+        "tMs": 1793832323000,
+        "hr": 65,
+        "hrN": 300,
+        "hrStat": "mean-rate",
+        "motionIndex": 0
+      },
+      {
+        "tMin": 131.0667,
+        "tMs": 1793832623000,
+        "hr": 64.7,
+        "hrN": 300,
+        "hrStat": "mean-rate",
+        "motionIndex": 0
+      },
+      {
+        "tMin": 136.0667,
+        "tMs": 1793832923000,
+        "hr": 64.4,
+        "hrN": 299,
+        "hrStat": "mean-rate",
+        "motionIndex": 0
+      },
+      {
+        "tMin": 141.0667,
+        "tMs": 1793833223000,
+        "hr": 65.8,
         "hrN": 300,
         "hrStat": "mean-rate",
         "motionIndex": 0.03
       },
       {
-        "tMin": 145,
-        "hr": 64,
+        "tMin": 146.0667,
+        "tMs": 1793833523000,
+        "hr": 64.2,
         "hrN": 300,
         "hrStat": "mean-rate",
         "motionIndex": 0
       },
       {
-        "tMin": 150,
-        "hr": 66.3,
+        "tMin": 151.0667,
+        "tMs": 1793833823000,
+        "hr": 66.9,
         "hrN": 300,
         "hrStat": "mean-rate",
         "motionIndex": 0
       },
       {
-        "tMin": 155,
-        "hr": 70.1,
+        "tMin": 156.0667,
+        "tMs": 1793834123000,
+        "hr": 70.7,
         "hrN": 300,
         "hrStat": "mean-rate",
         "motionIndex": 0
       },
       {
-        "tMin": 160,
-        "hr": 70.2,
-        "hrN": 300,
-        "hrStat": "mean-rate",
-        "motionIndex": 0
-      },
-      {
-        "tMin": 165,
-        "hr": 70.8,
-        "hrN": 300,
-        "hrStat": "mean-rate",
-        "motionIndex": 0
-      },
-      {
-        "tMin": 170,
-        "hr": 71.9,
-        "hrN": 300,
-        "hrStat": "mean-rate",
-        "motionIndex": 0
-      },
-      {
-        "tMin": 175,
-        "hr": 71.4,
-        "hrN": 300,
-        "hrStat": "mean-rate",
-        "motionIndex": 0
-      },
-      {
-        "tMin": 180,
-        "hr": 72.5,
-        "hrN": 300,
-        "hrStat": "mean-rate",
-        "motionIndex": 0
-      },
-      {
-        "tMin": 185,
-        "hr": 71.2,
-        "hrN": 300,
-        "hrStat": "mean-rate",
-        "motionIndex": 0.007
-      },
-      {
-        "tMin": 190,
-        "hr": 71.1,
-        "hrN": 300,
-        "hrStat": "mean-rate",
-        "motionIndex": 0
-      },
-      {
-        "tMin": 195,
-        "hr": 70.3,
-        "hrN": 300,
-        "hrStat": "mean-rate",
-        "motionIndex": 0
-      },
-      {
-        "tMin": 200,
-        "hr": 68.9,
-        "hrN": 300,
-        "hrStat": "mean-rate",
-        "motionIndex": 0
-      },
-      {
-        "tMin": 205,
-        "hr": 69.4,
-        "hrN": 300,
-        "hrStat": "mean-rate",
-        "motionIndex": 0
-      },
-      {
-        "tMin": 210,
-        "hr": 69.2,
-        "hrN": 300,
-        "hrStat": "mean-rate",
-        "motionIndex": 0
-      },
-      {
-        "tMin": 215,
-        "hr": 68.8,
-        "hrN": 300,
-        "hrStat": "mean-rate",
-        "motionIndex": 0
-      },
-      {
-        "tMin": 220,
+        "tMin": 161.0667,
+        "tMs": 1793834423000,
         "hr": 69.9,
-        "hrN": 299,
-        "hrStat": "mean-rate",
-        "motionIndex": 0.01
-      },
-      {
-        "tMin": 225,
-        "hr": 68.3,
         "hrN": 300,
         "hrStat": "mean-rate",
         "motionIndex": 0
       },
       {
-        "tMin": 230,
-        "hr": 68,
-        "hrN": 300,
-        "hrStat": "mean-rate",
-        "motionIndex": 0
-      },
-      {
-        "tMin": 235,
-        "hr": 69.1,
-        "hrN": 300,
-        "hrStat": "mean-rate",
-        "motionIndex": 0.14
-      },
-      {
-        "tMin": 240,
-        "hr": 67.4,
-        "hrN": 300,
-        "hrStat": "mean-rate",
-        "motionIndex": 0
-      },
-      {
-        "tMin": 245,
-        "hr": 69.2,
-        "hrN": 300,
-        "hrStat": "mean-rate",
-        "motionIndex": 0.003
-      },
-      {
-        "tMin": 250,
-        "hr": 67.8,
-        "hrN": 300,
-        "hrStat": "mean-rate",
-        "motionIndex": 0
-      },
-      {
-        "tMin": 255,
-        "hr": 69,
-        "hrN": 299,
-        "hrStat": "mean-rate",
-        "motionIndex": 0.408
-      },
-      {
-        "tMin": 260,
-        "hr": 70.3,
-        "hrN": 300,
-        "hrStat": "mean-rate",
-        "motionIndex": 0
-      },
-      {
-        "tMin": 265,
-        "hr": 68.7,
-        "hrN": 300,
-        "hrStat": "mean-rate",
-        "motionIndex": 0
-      },
-      {
-        "tMin": 270,
-        "hr": 68.9,
-        "hrN": 300,
-        "hrStat": "mean-rate",
-        "motionIndex": 0
-      },
-      {
-        "tMin": 275,
-        "hr": 69.5,
-        "hrN": 300,
-        "hrStat": "mean-rate",
-        "motionIndex": 0.01
-      },
-      {
-        "tMin": 280,
-        "hr": 69.8,
-        "hrN": 300,
-        "hrStat": "mean-rate",
-        "motionIndex": 0
-      },
-      {
-        "tMin": 285,
-        "hr": 68.4,
-        "hrN": 300,
-        "hrStat": "mean-rate",
-        "motionIndex": 0.003
-      },
-      {
-        "tMin": 290,
-        "hr": 68.5,
-        "hrN": 300,
-        "hrStat": "mean-rate",
-        "motionIndex": 0.007
-      },
-      {
-        "tMin": 295,
-        "hr": 68.7,
-        "hrN": 300,
-        "hrStat": "mean-rate",
-        "motionIndex": 0
-      },
-      {
-        "tMin": 300,
-        "hr": 71.3,
-        "hrN": 300,
-        "hrStat": "mean-rate",
-        "motionIndex": 0
-      },
-      {
-        "tMin": 305,
-        "hr": 71.9,
-        "hrN": 300,
-        "hrStat": "mean-rate",
-        "motionIndex": 0
-      },
-      {
-        "tMin": 310,
-        "hr": 76.9,
-        "hrN": 300,
-        "hrStat": "mean-rate",
-        "motionIndex": 0
-      },
-      {
-        "tMin": 315,
-        "hr": 73.8,
-        "hrN": 300,
-        "hrStat": "mean-rate",
-        "motionIndex": 0
-      },
-      {
-        "tMin": 320,
-        "hr": 74.2,
-        "hrN": 300,
-        "hrStat": "mean-rate",
-        "motionIndex": 0.07
-      },
-      {
-        "tMin": 325,
-        "hr": 74.1,
-        "hrN": 300,
-        "hrStat": "mean-rate",
-        "motionIndex": 0.047
-      },
-      {
-        "tMin": 330,
+        "tMin": 166.0667,
+        "tMs": 1793834723000,
         "hr": 72,
         "hrN": 300,
         "hrStat": "mean-rate",
         "motionIndex": 0
       },
       {
-        "tMin": 335,
-        "hr": 71.4,
+        "tMin": 171.0667,
+        "tMs": 1793835023000,
+        "hr": 70.9,
         "hrN": 300,
         "hrStat": "mean-rate",
         "motionIndex": 0
       },
       {
-        "tMin": 340,
-        "hr": 71.6,
+        "tMin": 176.0667,
+        "tMs": 1793835323000,
+        "hr": 71.9,
         "hrN": 300,
         "hrStat": "mean-rate",
         "motionIndex": 0
       },
       {
-        "tMin": 345,
-        "hr": 72.9,
+        "tMin": 181.0667,
+        "tMs": 1793835623000,
+        "hr": 72.2,
         "hrN": 300,
         "hrStat": "mean-rate",
         "motionIndex": 0
       },
       {
-        "tMin": 350,
-        "hr": 72.9,
-        "hrN": 300,
-        "hrStat": "mean-rate",
-        "motionIndex": 0
-      },
-      {
-        "tMin": 355,
-        "hr": 71.6,
-        "hrN": 300,
-        "hrStat": "mean-rate",
-        "motionIndex": 0.017
-      },
-      {
-        "tMin": 360,
-        "hr": 70.4,
-        "hrN": 300,
-        "hrStat": "mean-rate",
-        "motionIndex": 0
-      },
-      {
-        "tMin": 365,
+        "tMin": 186.0667,
+        "tMs": 1793835923000,
         "hr": 71,
-        "hrN": 300,
-        "hrStat": "mean-rate",
-        "motionIndex": 0.057
-      },
-      {
-        "tMin": 370,
-        "hr": 70.4,
         "hrN": 300,
         "hrStat": "mean-rate",
         "motionIndex": 0.007
       },
       {
-        "tMin": 375,
-        "hr": 68.9,
+        "tMin": 191.0667,
+        "tMs": 1793836223000,
+        "hr": 71.1,
         "hrN": 300,
         "hrStat": "mean-rate",
         "motionIndex": 0
       },
       {
-        "tMin": 380,
-        "hr": 68.2,
+        "tMin": 196.0667,
+        "tMs": 1793836523000,
+        "hr": 70,
         "hrN": 300,
         "hrStat": "mean-rate",
         "motionIndex": 0
       },
       {
-        "tMin": 385,
-        "hr": 68.5,
+        "tMin": 201.0667,
+        "tMs": 1793836823000,
+        "hr": 69,
         "hrN": 300,
         "hrStat": "mean-rate",
         "motionIndex": 0
       },
       {
-        "tMin": 390,
-        "hr": 66.9,
+        "tMin": 206.0667,
+        "tMs": 1793837123000,
+        "hr": 69.4,
         "hrN": 300,
+        "hrStat": "mean-rate",
+        "motionIndex": 0
+      },
+      {
+        "tMin": 211.0667,
+        "tMs": 1793837423000,
+        "hr": 69.2,
+        "hrN": 300,
+        "hrStat": "mean-rate",
+        "motionIndex": 0
+      },
+      {
+        "tMin": 216.0667,
+        "tMs": 1793837723000,
+        "hr": 68.8,
+        "hrN": 300,
+        "hrStat": "mean-rate",
+        "motionIndex": 0
+      },
+      {
+        "tMin": 221.0667,
+        "tMs": 1793838023000,
+        "hr": 69.8,
+        "hrN": 299,
         "hrStat": "mean-rate",
         "motionIndex": 0.01
       },
       {
-        "tMin": 395,
-        "hr": 65.9,
+        "tMin": 226.0667,
+        "tMs": 1793838323000,
+        "hr": 68.3,
         "hrN": 300,
         "hrStat": "mean-rate",
         "motionIndex": 0
       },
       {
-        "tMin": 400,
+        "tMin": 231.0667,
+        "tMs": 1793838623000,
+        "hr": 68.6,
+        "hrN": 300,
+        "hrStat": "mean-rate",
+        "motionIndex": 0.14
+      },
+      {
+        "tMin": 236.0667,
+        "tMs": 1793838923000,
+        "hr": 68.3,
+        "hrN": 300,
+        "hrStat": "mean-rate",
+        "motionIndex": 0
+      },
+      {
+        "tMin": 241.0667,
+        "tMs": 1793839223000,
+        "hr": 67.5,
+        "hrN": 300,
+        "hrStat": "mean-rate",
+        "motionIndex": 0.003
+      },
+      {
+        "tMin": 246.0667,
+        "tMs": 1793839523000,
+        "hr": 69.1,
+        "hrN": 300,
+        "hrStat": "mean-rate",
+        "motionIndex": 0
+      },
+      {
+        "tMin": 251.0667,
+        "tMs": 1793839823000,
         "hr": 68.1,
         "hrN": 300,
         "hrStat": "mean-rate",
         "motionIndex": 0
       },
       {
-        "tMin": 405,
-        "hr": 68.6,
-        "hrN": 300,
-        "hrStat": "mean-rate",
-        "motionIndex": 0
-      },
-      {
-        "tMin": 410,
-        "hr": 71,
+        "tMin": 256.0667,
+        "tMs": 1793840123000,
+        "hr": 70,
         "hrN": 299,
         "hrStat": "mean-rate",
-        "motionIndex": 0
+        "motionIndex": 0.408
       },
       {
-        "tMin": 415,
-        "hr": 71.4,
+        "tMin": 261.0667,
+        "tMs": 1793840423000,
+        "hr": 69.1,
         "hrN": 300,
         "hrStat": "mean-rate",
         "motionIndex": 0
       },
       {
-        "tMin": 420,
-        "hr": 72.2,
+        "tMin": 266.0667,
+        "tMs": 1793840723000,
+        "hr": 68.9,
         "hrN": 300,
         "hrStat": "mean-rate",
         "motionIndex": 0
       },
       {
-        "tMin": 425,
-        "hr": 71.3,
+        "tMin": 271.0667,
+        "tMs": 1793841023000,
+        "hr": 69,
         "hrN": 300,
         "hrStat": "mean-rate",
         "motionIndex": 0
       },
       {
-        "tMin": 430,
-        "hr": 77,
+        "tMin": 276.0667,
+        "tMs": 1793841323000,
+        "hr": 70.5,
         "hrN": 300,
-        "hrStat": "mean-rate",
-        "motionIndex": 0.07
-      },
-      {
-        "tMin": 435,
-        "hr": 75.8,
-        "hrN": 300,
-        "hrStat": "mean-rate",
-        "motionIndex": 0.037
-      },
-      {
-        "tMin": 440,
-        "hr": 72.8,
-        "hrN": 299,
         "hrStat": "mean-rate",
         "motionIndex": 0.01
       },
       {
-        "tMin": 445,
+        "tMin": 281.0667,
+        "tMs": 1793841623000,
+        "hr": 68.3,
+        "hrN": 300,
+        "hrStat": "mean-rate",
+        "motionIndex": 0
+      },
+      {
+        "tMin": 286.0667,
+        "tMs": 1793841923000,
+        "hr": 68,
+        "hrN": 300,
+        "hrStat": "mean-rate",
+        "motionIndex": 0.003
+      },
+      {
+        "tMin": 291.0667,
+        "tMs": 1793842223000,
+        "hr": 69.3,
+        "hrN": 300,
+        "hrStat": "mean-rate",
+        "motionIndex": 0.007
+      },
+      {
+        "tMin": 296.0667,
+        "tMs": 1793842523000,
+        "hr": 68.7,
+        "hrN": 300,
+        "hrStat": "mean-rate",
+        "motionIndex": 0
+      },
+      {
+        "tMin": 301.0667,
+        "tMs": 1793842823000,
+        "hr": 72.3,
+        "hrN": 300,
+        "hrStat": "mean-rate",
+        "motionIndex": 0
+      },
+      {
+        "tMin": 306.0667,
+        "tMs": 1793843123000,
         "hr": 72.1,
         "hrN": 300,
         "hrStat": "mean-rate",
         "motionIndex": 0
       },
       {
-        "tMin": 450,
-        "hr": 72.2,
+        "tMin": 311.0667,
+        "tMs": 1793843423000,
+        "hr": 77.8,
         "hrN": 300,
         "hrStat": "mean-rate",
         "motionIndex": 0
       },
       {
-        "tMin": 455,
+        "tMin": 316.0667,
+        "tMs": 1793843723000,
+        "hr": 72.1,
+        "hrN": 300,
+        "hrStat": "mean-rate",
+        "motionIndex": 0
+      },
+      {
+        "tMin": 321.0667,
+        "tMs": 1793844023000,
+        "hr": 74.6,
+        "hrN": 300,
+        "hrStat": "mean-rate",
+        "motionIndex": 0.07
+      },
+      {
+        "tMin": 326.0667,
+        "tMs": 1793844323000,
+        "hr": 74,
+        "hrN": 300,
+        "hrStat": "mean-rate",
+        "motionIndex": 0.047
+      },
+      {
+        "tMin": 331.0667,
+        "tMs": 1793844623000,
+        "hr": 71.9,
+        "hrN": 300,
+        "hrStat": "mean-rate",
+        "motionIndex": 0
+      },
+      {
+        "tMin": 336.0667,
+        "tMs": 1793844923000,
+        "hr": 71.2,
+        "hrN": 300,
+        "hrStat": "mean-rate",
+        "motionIndex": 0
+      },
+      {
+        "tMin": 341.0667,
+        "tMs": 1793845223000,
+        "hr": 71.8,
+        "hrN": 300,
+        "hrStat": "mean-rate",
+        "motionIndex": 0
+      },
+      {
+        "tMin": 346.0667,
+        "tMs": 1793845523000,
+        "hr": 72.6,
+        "hrN": 300,
+        "hrStat": "mean-rate",
+        "motionIndex": 0
+      },
+      {
+        "tMin": 351.0667,
+        "tMs": 1793845823000,
+        "hr": 73.2,
+        "hrN": 300,
+        "hrStat": "mean-rate",
+        "motionIndex": 0
+      },
+      {
+        "tMin": 356.0667,
+        "tMs": 1793846123000,
+        "hr": 71.3,
+        "hrN": 300,
+        "hrStat": "mean-rate",
+        "motionIndex": 0.017
+      },
+      {
+        "tMin": 361.0667,
+        "tMs": 1793846423000,
+        "hr": 70.3,
+        "hrN": 300,
+        "hrStat": "mean-rate",
+        "motionIndex": 0
+      },
+      {
+        "tMin": 366.0667,
+        "tMs": 1793846723000,
         "hr": 70.8,
         "hrN": 300,
         "hrStat": "mean-rate",
-        "motionIndex": 0.09
+        "motionIndex": 0.057
       },
       {
-        "tMin": 460,
-        "hr": 68.5,
-        "hrN": 194,
+        "tMin": 371.0667,
+        "tMs": 1793847023000,
+        "hr": 70.4,
+        "hrN": 300,
         "hrStat": "mean-rate",
-        "motionIndex": 0.067
+        "motionIndex": 0.007
+      },
+      {
+        "tMin": 376.0667,
+        "tMs": 1793847323000,
+        "hr": 68.9,
+        "hrN": 300,
+        "hrStat": "mean-rate",
+        "motionIndex": 0
+      },
+      {
+        "tMin": 381.0667,
+        "tMs": 1793847623000,
+        "hr": 68,
+        "hrN": 300,
+        "hrStat": "mean-rate",
+        "motionIndex": 0
+      },
+      {
+        "tMin": 386.0667,
+        "tMs": 1793847923000,
+        "hr": 68.4,
+        "hrN": 300,
+        "hrStat": "mean-rate",
+        "motionIndex": 0
+      },
+      {
+        "tMin": 391.0667,
+        "tMs": 1793848223000,
+        "hr": 66.4,
+        "hrN": 300,
+        "hrStat": "mean-rate",
+        "motionIndex": 0.01
+      },
+      {
+        "tMin": 396.0667,
+        "tMs": 1793848523000,
+        "hr": 66.1,
+        "hrN": 300,
+        "hrStat": "mean-rate",
+        "motionIndex": 0
+      },
+      {
+        "tMin": 401.0667,
+        "tMs": 1793848823000,
+        "hr": 68.2,
+        "hrN": 300,
+        "hrStat": "mean-rate",
+        "motionIndex": 0
+      },
+      {
+        "tMin": 406.0667,
+        "tMs": 1793849123000,
+        "hr": 69.1,
+        "hrN": 299,
+        "hrStat": "mean-rate",
+        "motionIndex": 0
+      },
+      {
+        "tMin": 411.0667,
+        "tMs": 1793849423000,
+        "hr": 71.4,
+        "hrN": 300,
+        "hrStat": "mean-rate",
+        "motionIndex": 0
+      },
+      {
+        "tMin": 416.0667,
+        "tMs": 1793849723000,
+        "hr": 71.2,
+        "hrN": 300,
+        "hrStat": "mean-rate",
+        "motionIndex": 0
+      },
+      {
+        "tMin": 421.0667,
+        "tMs": 1793850023000,
+        "hr": 72,
+        "hrN": 300,
+        "hrStat": "mean-rate",
+        "motionIndex": 0
+      },
+      {
+        "tMin": 426.0667,
+        "tMs": 1793850323000,
+        "hr": 71.5,
+        "hrN": 300,
+        "hrStat": "mean-rate",
+        "motionIndex": 0
+      },
+      {
+        "tMin": 431.0667,
+        "tMs": 1793850623000,
+        "hr": 78.6,
+        "hrN": 300,
+        "hrStat": "mean-rate",
+        "motionIndex": 0.087
+      },
+      {
+        "tMin": 436.0667,
+        "tMs": 1793850923000,
+        "hr": 75.6,
+        "hrN": 299,
+        "hrStat": "mean-rate",
+        "motionIndex": 0.023
+      },
+      {
+        "tMin": 441.0667,
+        "tMs": 1793851223000,
+        "hr": 71.8,
+        "hrN": 300,
+        "hrStat": "mean-rate",
+        "motionIndex": 0.007
+      },
+      {
+        "tMin": 446.0667,
+        "tMs": 1793851523000,
+        "hr": 72.4,
+        "hrN": 300,
+        "hrStat": "mean-rate",
+        "motionIndex": 0
+      },
+      {
+        "tMin": 451.0667,
+        "tMs": 1793851823000,
+        "hr": 71.9,
+        "hrN": 300,
+        "hrStat": "mean-rate",
+        "motionIndex": 0.017
+      },
+      {
+        "tMin": 456.0667,
+        "tMs": 1793852123000,
+        "hr": 70,
+        "hrN": 300,
+        "hrStat": "mean-rate",
+        "motionIndex": 0.073
       }
     ],
     "spo2": {
@@ -56443,6 +56488,8 @@
         "scanned": true,
         "reason": null,
         "n": 27785,
+        "stamps": 27786,
+        "skipped": 0,
         "seams": 0,
         "dropouts": 8,
         "reorders": 0,
@@ -56476,8 +56523,9 @@
         "minSpo2": 89,
         "maxSpo2": 98,
         "spo2Std": 0.74,
-        "t95pct": 6.9,
+        "t95pct": 7,
         "t90pct": 0,
+        "spo2MeasuredSec": 27676,
         "meanHr": 68,
         "minHr": 57,
         "maxHr": 102,
@@ -56488,15 +56536,27 @@
         "nSpo2": 27786,
         "startTs": 1793824759000,
         "artifactHrCleaned": 0,
-        "artifactSpikesRemoved": 0
+        "artifactSpikesRemoved": 0,
+        "motionOverlap": {
+          "reason": null,
+          "below90N": 5,
+          "below90MovingN": 0,
+          "below90MotionAbsentN": 0,
+          "below90MovingPct": 0,
+          "nadirMoving": false
+        },
+        "spo2RunLongestSamples": 1168,
+        "spo2RunLongestSec": 1167,
+        "spo2RunPulseFrozen": false,
+        "spo2RunPulseSamples": 1168
       },
       "summary": {
         "ranked": [
           {
             "key": "odi1",
             "label": "ODI-1/hr",
-            "value": 54.8,
-            "displayVal": "54.8/hr",
+            "value": 55.4,
+            "displayVal": "55.4/hr",
             "score": 8,
             "sev": "r",
             "cat": "spo2"
@@ -56504,8 +56564,8 @@
           {
             "key": "recIdx",
             "label": "Recovery Idx",
-            "value": 0.149,
-            "displayVal": 0.149,
+            "value": 0.161,
+            "displayVal": 0.161,
             "score": 8,
             "sev": "r",
             "cat": null
@@ -56531,8 +56591,8 @@
           {
             "key": "hypLoad",
             "label": "Hypoxic Load",
-            "value": 2.65,
-            "displayVal": 2.65,
+            "value": 2.422,
+            "displayVal": 2.422,
             "score": 5,
             "sev": "w",
             "cat": null
@@ -56540,8 +56600,8 @@
           {
             "key": "nsi",
             "label": "NSI",
-            "value": 42,
-            "displayVal": 42,
+            "value": 41,
+            "displayVal": 41,
             "score": 5,
             "sev": "w",
             "cat": "hr"
@@ -56549,20 +56609,20 @@
           {
             "key": "t95",
             "label": "T95%",
-            "value": 6.9,
-            "displayVal": "6.9%",
+            "value": 7,
+            "displayVal": "7%",
             "score": 4,
             "sev": "w",
             "cat": "spo2"
           },
           {
-            "key": "sbii",
-            "label": "SBII",
-            "value": 6.526,
-            "displayVal": "6.526 %²·min/hr",
-            "score": 4,
-            "sev": "g",
-            "cat": "spo2"
+            "key": "ahiLapatA2a",
+            "label": "AHI Estimate",
+            "value": 5,
+            "displayVal": 5,
+            "score": 3,
+            "sev": "w",
+            "cat": null
           },
           {
             "key": "worst10",
@@ -56583,15 +56643,6 @@
             "cat": null
           },
           {
-            "key": "aai",
-            "label": "AAI",
-            "value": 1,
-            "displayVal": 1,
-            "score": 2,
-            "sev": "g",
-            "cat": null
-          },
-          {
             "key": "meanSpo2",
             "label": "Mean SpO₂",
             "value": 95.6,
@@ -56603,8 +56654,8 @@
           {
             "key": "ct94",
             "label": "CT<94%",
-            "value": 1.41,
-            "displayVal": "1.41%",
+            "value": 1.42,
+            "displayVal": "1.42%",
             "score": 1,
             "sev": "g",
             "cat": null
@@ -56619,10 +56670,19 @@
             "cat": null
           },
           {
+            "key": "sbii",
+            "label": "SBII",
+            "value": 4.629,
+            "displayVal": "4.629 %²·min/hr",
+            "score": 1,
+            "sev": "g",
+            "cat": "spo2"
+          },
+          {
             "key": "odi4",
             "label": "ODI-4/hr",
-            "value": 0.8,
-            "displayVal": "0.8/hr",
+            "value": 0.5,
+            "displayVal": "0.5/hr",
             "score": 0,
             "sev": "g",
             "cat": "spo2"
@@ -56639,8 +56699,8 @@
           {
             "key": "cdi",
             "label": "CDI/hr",
-            "value": 0.71,
-            "displayVal": "0.71/hr",
+            "value": 0.72,
+            "displayVal": "0.72/hr",
             "score": 0,
             "sev": "g",
             "cat": "spo2"
@@ -56655,19 +56715,10 @@
             "cat": null
           },
           {
-            "key": "ahiEst",
-            "label": "AHI Estimate",
-            "value": 0.9,
-            "displayVal": 0.9,
-            "score": 0,
-            "sev": "g",
-            "cat": null
-          },
-          {
             "key": "waso",
             "label": "WASO",
-            "value": 1.5,
-            "displayVal": "1.5m",
+            "value": 1.4,
+            "displayVal": "1.4m",
             "score": 0,
             "sev": "g",
             "cat": "sleep"
@@ -56684,8 +56735,8 @@
           {
             "key": "spi",
             "label": "Sleep Pressure",
-            "value": 1.5,
-            "displayVal": 1.5,
+            "value": 1.31,
+            "displayVal": 1.31,
             "score": 0,
             "sev": "g",
             "cat": null
@@ -56693,8 +56744,17 @@
           {
             "key": "ssi",
             "label": "Symp Surge",
-            "value": 0.168,
-            "displayVal": 0.168,
+            "value": 0.148,
+            "displayVal": 0.148,
+            "score": 0,
+            "sev": "g",
+            "cat": null
+          },
+          {
+            "key": "aai",
+            "label": "AAI",
+            "value": 0.8,
+            "displayVal": 0.8,
             "score": 0,
             "sev": "g",
             "cat": null
@@ -56711,8 +56771,8 @@
           {
             "key": "pred3p",
             "label": "pRED-3p",
-            "value": 1.81,
-            "displayVal": "1.81%",
+            "value": 1.73,
+            "displayVal": "1.73%",
             "score": 0,
             "sev": "g",
             "cat": "spo2"
@@ -56720,8 +56780,8 @@
           {
             "key": "desSev",
             "label": "DesSev",
-            "value": 0.85,
-            "displayVal": "0.85%-min/hr",
+            "value": 0.56,
+            "displayVal": "0.56%-min/hr",
             "score": 0,
             "sev": "g",
             "cat": "spo2"
@@ -56729,8 +56789,8 @@
           {
             "key": "wtdsi",
             "label": "WtDSI",
-            "value": 0.137,
-            "displayVal": 0.137,
+            "value": 0.101,
+            "displayVal": 0.101,
             "score": 0,
             "sev": "g",
             "cat": "spo2"
@@ -56740,8 +56800,8 @@
           {
             "key": "odi1",
             "label": "ODI-1/hr",
-            "value": 54.8,
-            "displayVal": "54.8/hr",
+            "value": 55.4,
+            "displayVal": "55.4/hr",
             "score": 8,
             "sev": "r",
             "cat": "spo2"
@@ -56749,8 +56809,8 @@
           {
             "key": "recIdx",
             "label": "Recovery Idx",
-            "value": 0.149,
-            "displayVal": 0.149,
+            "value": 0.161,
+            "displayVal": 0.161,
             "score": 8,
             "sev": "r",
             "cat": null
@@ -56776,48 +56836,55 @@
           {
             "key": "hypLoad",
             "label": "Hypoxic Load",
-            "value": 2.65,
-            "displayVal": 2.65,
+            "value": 2.422,
+            "displayVal": 2.422,
             "score": 5,
             "sev": "w",
             "cat": null
           }
         ],
-        "impression": "Mild disruption: ODI-1/hr 54.8/hr, impaired SpO₂ recovery (idx 0.149); CS pattern indicators 2/3 — screening signal, no periodicity test.",
+        "impression": "Clean night: ODI-1/hr 55.4/hr, impaired SpO₂ recovery (idx 0.161); CS pattern indicators 2/3 — screening signal, no periodicity test.",
+        "impressionCites": [
+          "ODI-1/hr",
+          "Recovery Idx",
+          "CS Score"
+        ],
         "overallScore": 6
       },
       "odi4": {
-        "rate": 0.8,
-        "count": 6
+        "rate": 0.5,
+        "count": 4
       },
       "odi3": {
         "rate": 2.6,
         "count": 20
       },
       "hrv": {
-        "hrSdnnProxy": 4.95,
-        "hrSdnn": 4.95,
+        "hrSdnnProxy": 4.96,
+        "hrSdnn": 4.96,
         "pnn3": 0.4,
         "hrFloor": 60,
-        "hrSlope": 1.48,
-        "rsaProxy": 0.363,
+        "hrSlope": 1.49,
+        "rsaProxy": 0.365,
         "rmssd": 0.58,
+        "sdsd": 0.58,
+        "sdsdReason": null,
         "maxHr": 102,
-        "n": 27698,
-        "hrPairs": 27626
+        "n": 27593,
+        "hrPairs": 27523
       },
       "hypoxicBurden": {
         "total": 8.6,
         "rate": 1.1,
-        "measuredSec": 27786
+        "measuredSec": 27676
       },
       "measurement": {
         "meanSpo2": {
           "metricId": "meanSpo2",
           "value": 95.6,
           "window": {
-            "startTMs": 1793824759000,
-            "endTMs": 1793852552000,
+            "startTMs": 1793824819000,
+            "endTMs": 1793852502000,
             "clockDomain": "device",
             "timingSource": "device",
             "spreadMs": null,
@@ -56833,8 +56900,8 @@
           },
           "basis": "measured",
           "quality": {
-            "n": 27786,
-            "durationMin": 463.2
+            "n": 27676,
+            "durationMin": 461.4
           },
           "uncertainty": null,
           "uncertaintyReason": "not estimated — this node carries no uncertainty model for whole-night oximetry summaries",
@@ -56844,8 +56911,8 @@
           "metricId": "t90",
           "value": 0,
           "window": {
-            "startTMs": 1793824759000,
-            "endTMs": 1793852552000,
+            "startTMs": 1793824819000,
+            "endTMs": 1793852502000,
             "clockDomain": "device",
             "timingSource": "device",
             "spreadMs": null,
@@ -56861,8 +56928,8 @@
           },
           "basis": "measured",
           "quality": {
-            "n": 27786,
-            "durationMin": 463.2
+            "n": 27676,
+            "durationMin": 461.4
           },
           "uncertainty": null,
           "uncertaintyReason": "not estimated — this node carries no uncertainty model for whole-night oximetry summaries",
@@ -56870,10 +56937,10 @@
         },
         "odi4": {
           "metricId": "odi4",
-          "value": 0.8,
+          "value": 0.5,
           "window": {
-            "startTMs": 1793824759000,
-            "endTMs": 1793852552000,
+            "startTMs": 1793824819000,
+            "endTMs": 1793852502000,
             "clockDomain": "device",
             "timingSource": "device",
             "spreadMs": null,
@@ -56889,8 +56956,8 @@
           },
           "basis": "derived",
           "quality": {
-            "n": 27786,
-            "durationMin": 463.2
+            "n": 27676,
+            "durationMin": 461.4
           },
           "uncertainty": null,
           "uncertaintyReason": "not estimated — this node carries no uncertainty model for whole-night oximetry summaries",
@@ -56900,8 +56967,8 @@
           "metricId": "hypoxicBurden",
           "value": 1.1,
           "window": {
-            "startTMs": 1793824759000,
-            "endTMs": 1793852552000,
+            "startTMs": 1793824819000,
+            "endTMs": 1793852502000,
             "clockDomain": "device",
             "timingSource": "device",
             "spreadMs": null,
@@ -56917,8 +56984,8 @@
           },
           "basis": "derived",
           "quality": {
-            "n": 27786,
-            "durationMin": 463.2
+            "n": 27676,
+            "durationMin": 461.4
           },
           "uncertainty": null,
           "uncertaintyReason": "not estimated — this node carries no uncertainty model for whole-night oximetry summaries",
@@ -56932,84 +56999,100 @@
         "totalWindows": 16,
         "windows": [
           {
-            "start": "20:39",
+            "start": "20:40",
             "motionPct": 0.1,
-            "samples": 1800
+            "samples": 1800,
+            "read": 1800
           },
           {
-            "start": "21:09",
+            "start": "21:10",
             "motionPct": 0,
-            "samples": 1800
+            "samples": 1800,
+            "read": 1800
           },
           {
-            "start": "21:39",
+            "start": "21:40",
             "motionPct": 0.2,
-            "samples": 1800
+            "samples": 1800,
+            "read": 1800
           },
           {
-            "start": "22:09",
+            "start": "22:10",
             "motionPct": 0,
-            "samples": 1800
+            "samples": 1800,
+            "read": 1800
           },
           {
-            "start": "22:39",
+            "start": "22:40",
             "motionPct": 0.2,
-            "samples": 1800
+            "samples": 1800,
+            "read": 1800
           },
           {
-            "start": "23:09",
+            "start": "23:10",
             "motionPct": 0,
-            "samples": 1800
+            "samples": 1800,
+            "read": 1800
           },
           {
-            "start": "23:39",
+            "start": "23:40",
             "motionPct": 0.1,
-            "samples": 1800
+            "samples": 1800,
+            "read": 1800
           },
           {
-            "start": "00:09",
+            "start": "00:10",
             "motionPct": 0.4,
-            "samples": 1800
+            "samples": 1800,
+            "read": 1800
           },
           {
-            "start": "00:39",
+            "start": "00:40",
             "motionPct": 0.6,
-            "samples": 1800
+            "samples": 1800,
+            "read": 1800
           },
           {
-            "start": "01:09",
+            "start": "01:10",
             "motionPct": 0.3,
-            "samples": 1800
+            "samples": 1800,
+            "read": 1800
           },
           {
-            "start": "01:39",
+            "start": "01:40",
             "motionPct": 0.6,
-            "samples": 1800
+            "samples": 1800,
+            "read": 1800
           },
           {
-            "start": "02:09",
+            "start": "02:10",
             "motionPct": 0.1,
-            "samples": 1800
+            "samples": 1800,
+            "read": 1800
           },
           {
-            "start": "02:39",
+            "start": "02:40",
             "motionPct": 0.3,
-            "samples": 1800
+            "samples": 1800,
+            "read": 1800
           },
           {
-            "start": "03:09",
+            "start": "03:10",
             "motionPct": 0.2,
-            "samples": 1800
+            "samples": 1800,
+            "read": 1800
           },
           {
-            "start": "03:39",
+            "start": "03:40",
             "motionPct": 0.9,
-            "samples": 1800
+            "samples": 1800,
+            "read": 1800
           },
           {
-            "start": "04:09",
-            "motionPct": 1.9,
-            "samples": 786
+            "start": "04:10",
+            "motionPct": 1.5,
+            "samples": 676,
+            "read": 676
           }
         ]
       },
@@ -57020,69 +57103,35 @@
         "posShifts": 0
       },
       "desatProfile": {
-        "deltaIndex": 0.375,
+        "deltaIndex": 0.376,
         "spo2CoV": 0.78,
         "tAucWeighted": 3151,
         "auc90Total": 0.1,
         "auc90Rate": 0.01,
         "nadir": {
-          "count": 6,
-          "recoveredCount": 6,
-          "meanDepth": 6,
-          "meanDuration": 13,
-          "meanRecovery": 8
+          "count": 4,
+          "recoveredCount": 4,
+          "meanDepth": 6.5,
+          "meanDuration": 12,
+          "meanRecovery": 3
         },
         "events": [
           {
-            "depth": 5,
-            "duration": 13,
-            "recovery": 30,
-            "startIdx": 211,
-            "nadirIdx": 217,
-            "endIdx": 224,
-            "nadir": 92,
-            "recoverySlope": 0.167,
-            "onset": 211,
-            "artifact": false,
-            "fallRate": 1,
-            "pulseValid": 1,
-            "tMs": 1793824976000,
-            "startTMs": 1793824970000,
-            "endTMs": 1793824983000
-          },
-          {
-            "depth": 4,
+            "depth": 7,
             "duration": 14,
-            "recovery": 7,
-            "startIdx": 233,
-            "nadirIdx": 233,
-            "endIdx": 247,
-            "nadir": 93,
-            "recoverySlope": 0.571,
-            "onset": 233,
-            "artifact": false,
-            "fallRate": 1,
-            "pulseValid": 1,
-            "tMs": 1793824992000,
-            "startTMs": 1793824992000,
-            "endTMs": 1793825006000
-          },
-          {
-            "depth": 8,
-            "duration": 16,
             "recovery": 2,
-            "startIdx": 304,
+            "startIdx": 305,
             "nadirIdx": 312,
-            "endIdx": 320,
+            "endIdx": 319,
             "nadir": 89,
-            "recoverySlope": 4,
-            "onset": 304,
+            "recoverySlope": 3.5,
+            "onset": 305,
             "artifact": false,
             "fallRate": 1,
             "pulseValid": 1,
             "tMs": 1793825071000,
-            "startTMs": 1793825063000,
-            "endTMs": 1793825079000
+            "startTMs": 1793825064000,
+            "endTMs": 1793825078000
           },
           {
             "depth": 8,
@@ -57138,55 +57187,21 @@
         ],
         "eventsAll": [
           {
-            "depth": 5,
-            "duration": 13,
-            "recovery": 30,
-            "startIdx": 211,
-            "nadirIdx": 217,
-            "endIdx": 224,
-            "nadir": 92,
-            "recoverySlope": 0.167,
-            "onset": 211,
-            "artifact": false,
-            "fallRate": 1,
-            "pulseValid": 1,
-            "tMs": 1793824976000,
-            "startTMs": 1793824970000,
-            "endTMs": 1793824983000
-          },
-          {
-            "depth": 4,
+            "depth": 7,
             "duration": 14,
-            "recovery": 7,
-            "startIdx": 233,
-            "nadirIdx": 233,
-            "endIdx": 247,
-            "nadir": 93,
-            "recoverySlope": 0.571,
-            "onset": 233,
-            "artifact": false,
-            "fallRate": 1,
-            "pulseValid": 1,
-            "tMs": 1793824992000,
-            "startTMs": 1793824992000,
-            "endTMs": 1793825006000
-          },
-          {
-            "depth": 8,
-            "duration": 16,
             "recovery": 2,
-            "startIdx": 304,
+            "startIdx": 305,
             "nadirIdx": 312,
-            "endIdx": 320,
+            "endIdx": 319,
             "nadir": 89,
-            "recoverySlope": 4,
-            "onset": 304,
+            "recoverySlope": 3.5,
+            "onset": 305,
             "artifact": false,
             "fallRate": 1,
             "pulseValid": 1,
             "tMs": 1793825071000,
-            "startTMs": 1793825063000,
-            "endTMs": 1793825079000
+            "startTMs": 1793825064000,
+            "endTMs": 1793825078000
           },
           {
             "depth": 8,
@@ -57241,32 +57256,32 @@
           }
         ],
         "artifactCount": 0,
-        "dip3Rate": 7.5
+        "dip3Rate": 7.4
       },
       "hrProfile": {
-        "circadianScore": 10.9,
+        "circadianScore": 10.87,
         "decCapacity": 3.85,
-        "apEn": 0.8955,
+        "apEn": 0.9637,
         "bradyCount": 0,
         "tachyCount": 0,
-        "hrCoveredN": 27698,
-        "hrSpanN": 27698
+        "hrCoveredN": 27593,
+        "hrSpanN": 27593
       },
       "crossSignal": {
-        "autoArousalIdx": 1,
-        "crcIdx": -0.116,
+        "autoArousalIdx": 0.8,
+        "crcIdx": -0.114,
         "divergeCount": 0,
         "divergePct": 0,
         "hrRecovery": null
       },
       "spo2Advanced": {
-        "wtdsi": 0.137,
+        "wtdsi": 0.101,
         "spo2IQR": 1,
         "condMeanBelow94": 92.69,
         "condPctBelow94": 1.4,
-        "condPctN": 27786,
+        "condPctN": 27676,
         "nadirBins": {
-          "above91": 6,
+          "above91": 4,
           "b90_91": 1,
           "b88_89": 2,
           "b85_87": 0,
@@ -57276,29 +57291,29 @@
       "hrAdvanced": {
         "rmssd": 0.58,
         "hrIQR": 7,
-        "meanHRpb": 69.6,
-        "meanHRnonPb": 67.4,
-        "hrPbContrast": 2.2,
-        "hrPairs": 27626
+        "meanHRpb": 69.1,
+        "meanHRnonPb": 67.6,
+        "hrPbContrast": 1.5,
+        "hrPairs": 27523
       },
       "composite": {
-        "couplingScore": 33,
+        "couplingScore": 50,
         "sfi": 0.3,
-        "nsi": 42,
+        "nsi": 41,
         "nsiComponents": 4
       },
       "sbii": {
-        "sbii": 6.526,
-        "sbiiQ": "Q3"
+        "sbii": 4.629,
+        "sbiiQ": "Q2"
       },
       "pred3p": {
-        "pred3p": 1.81,
+        "pred3p": 1.73,
         "pred3pQ": "Q1(low)"
       },
       "desSev": {
-        "desSev": 0.85,
+        "desSev": 0.56,
         "desSevReason": null,
-        "desSevCoveredSec": 77,
+        "desSevCoveredSec": 48,
         "desSevAbsentSec": 0
       },
       "ctPrecise": {
@@ -57318,8 +57333,9 @@
         "ct80n": 0,
         "ctSource": "stamps",
         "ctCadenceMs": 1000,
-        "ctCoveredSec": 27794,
-        "ctUncoveredSec": 0
+        "ctCoveredSec": 27684,
+        "ctUncoveredSec": 0,
+        "ctAbsentSec": 0
       },
       "sleepStability": {
         "score": 84,
@@ -57330,7 +57346,7 @@
           "motion": 94,
           "pb": 95,
           "hypoxicBurden": 93,
-          "t95": 66
+          "t95": 65
         }
       },
       "artifact": {
@@ -57371,8 +57387,8 @@
       ],
       "newMetrics": {
         "spo2Drift": {
-          "driftSlope": -0.0001,
-          "driftPerHr": -0.001,
+          "driftSlope": 0.0002,
+          "driftPerHr": 0.002,
           "driftR2": 0,
           "driftWindows": 92,
           "driftWindowsPossible": 92,
@@ -57380,7 +57396,20 @@
         },
         "odi2": {
           "odi2Count": 39,
-          "odi2Rate": 5.05
+          "odi2Rate": 5.07
+        },
+        "odiMeanBaseline": {
+          "criterion": "trailing mean of the measured SpO2 in the last 120 s, frozen at onset; a run at or below baseline - drop lasting 10 to 120 s",
+          "measuredHours": 7.69,
+          "odi3MeanBlCount": 1,
+          "odi3MeanBl": 0.1,
+          "odi4MeanBlCount": 0,
+          "odi4MeanBl": 0,
+          "cutByGap3": 0,
+          "cutByGap4": 0,
+          "overMax3": 0,
+          "overMax4": 0,
+          "reason": null
         },
         "spo2Overshoot": {
           "overshootMean": 0.29,
@@ -57388,19 +57417,19 @@
           "overshootLabel": "Normal"
         },
         "spo2Ac1": {
-          "ac1": 0.951,
-          "ac1Label": "Sustained (hypoventilation)",
+          "ac1": 0.95,
+          "ac1Label": "Persistent",
           "basis": "wholeRecord",
-          "nMeasured": 27786,
-          "nTotal": 27786,
-          "nPairs": 27785
+          "nMeasured": 27676,
+          "nTotal": 27676,
+          "nPairs": 27675
         },
         "hrFreqBands": {
           "hrBandsN": 27000,
           "hrBandsTotal": 27000,
-          "hrLfPow": 6.1,
+          "hrLfPow": 5.5,
           "hrHfPow": 0.1,
-          "hrLfHf": 57,
+          "hrLfHf": 55,
           "hrLfHfLabel": "Not resolvable — band ratio outside physiology at 1 Hz",
           "basis": "medianOf30minWindows",
           "windowsUsed": 15
@@ -57418,18 +57447,18 @@
         },
         "hrQuartiles": {
           "hrQ1": 62.3,
-          "hrQ2": 68.5,
+          "hrQ2": 68.6,
           "hrQ3": 70.5,
           "hrQ4": 70.8,
           "hrArc": 8.2,
           "remReemergence": false,
           "hrArcLabel": "Rising (arousal)",
-          "hrCoveredN": 27786,
-          "hrSpanN": 27786
+          "hrCoveredN": 27676,
+          "hrSpanN": 27676
         },
         "spo2HRLag": {
           "crossCorrLag": 48,
-          "crossCorrPeak": 0.115,
+          "crossCorrPeak": 0.104,
           "crossCorrLabel": "Delayed lag",
           "basis": "medianOf30minWindows",
           "windowsUsed": 15
@@ -57450,8 +57479,8 @@
           "flatlineCount": 7,
           "maxFlatlineSec": 37,
           "flatlineLabel": "Frequent (firmware artifact)",
-          "nMeasured": 27786,
-          "nTotal": 27786
+          "nMeasured": 27676,
+          "nTotal": 27676
         },
         "spo2Ceiling": {
           "ceilingRuns": 0,
@@ -57471,34 +57500,35 @@
           "spo2P90": 96,
           "spo2IQR": 1
         },
+        "spo2PctReason": null,
         "spo2Shape": {
           "spo2Mean": 95.57,
           "spo2SD": 0.74,
-          "spo2Skew": -1.265,
-          "spo2Kurt": 7.288,
-          "spo2ExcessKurt": 4.288,
+          "spo2Skew": -1.279,
+          "spo2Kurt": 7.329,
+          "spo2ExcessKurt": 4.329,
           "spo2SkewLabel": "Left-skewed (hypox burden)",
           "spo2KurtLabel": "Leptokurtic (heavy tails/events)",
-          "nMeasured": 27786,
-          "nTotal": 27786
+          "nMeasured": 27676,
+          "nTotal": 27676
         },
         "hrCV": {
           "hrCV": 7.3,
           "hrCVmean": 68,
           "hrCVsd": 4.97,
           "hrCVlabel": "Moderate",
-          "nMeasured": 27786,
-          "nTotal": 27786
+          "nMeasured": 27676,
+          "nTotal": 27676
         },
         "hypDose": {
           "hd94": 516,
           "hd90": 5,
           "hd88": 0,
-          "hd94PerHr": 66.9,
-          "desatAUC": 2270,
+          "hd94PerHr": 67.1,
+          "desatAUC": 2211,
           "hd94Label": "Moderate",
-          "nMeasured": 27786,
-          "nTotal": 27786
+          "nMeasured": 27676,
+          "nTotal": 27676
         },
         "t88t85": {
           "t88Sec": 0,
@@ -57508,73 +57538,73 @@
           "t85Min": 0,
           "t85Pct": 0,
           "t88Label": "None",
-          "nMeasured": 27786,
-          "nTotal": 27786
+          "nMeasured": 27676,
+          "nTotal": 27676
         },
         "lcsp": {
           "lcspSec": 4353,
           "lcspMin": 72.5,
-          "lcspStartMin": 4,
+          "lcspStartMin": 3,
           "lcspLabel": "Moderate"
         },
         "poincare": {
           "sd1": 0.42,
-          "sd2": 6.99,
+          "sd2": 7,
           "sd1sd2Ratio": 0.06,
           "sd1Label": "Normal (1Hz proxy)",
           "sd2Label": "Normal (1Hz proxy)",
-          "nMeasured": 27698,
-          "nTotal": 27786
+          "nMeasured": 27593,
+          "nTotal": 27676
         },
         "o2hrEff": {
-          "o2hrEff": 0.15,
+          "o2hrEff": 0.01,
           "o2hrEffMin": 0,
-          "o2hrEffMax": 0.67,
-          "o2hrEffN": 6,
+          "o2hrEffMax": 0.03,
+          "o2hrEffN": 4,
           "o2hrEffLabel": "Blunted arousal response"
         },
         "condSpo2": {
           "spo2StillMean": 95.57,
-          "spo2MovingMean": 95.51,
-          "spo2MotionDelta": 0.06,
+          "spo2MovingMean": 95.48,
+          "spo2MotionDelta": 0.09,
           "stillPct": 99.7,
-          "nStillMeasured": 27698,
-          "nStillTotal": 27698,
-          "nMovingMeasured": 88,
-          "nMovingTotal": 88,
+          "nStillMeasured": 27593,
+          "nStillTotal": 27593,
+          "nMovingMeasured": 83,
+          "nMovingTotal": 83,
           "motionArtifactLabel": "No significant difference"
         },
         "nadirTrend": {
-          "nadirTrendSlope": -0.1714,
-          "nadirTrendR2": 0.037,
-          "nadirTrendN": 6,
+          "nadirTrendSlope": 1.1,
+          "nadirTrendR2": 0.896,
+          "nadirTrendN": 4,
           "nadirTrendLabel": "No clear trend",
           "nadirTrendGate": "n<8"
         },
         "iei": {
-          "ieiMeanSec": 3895.6,
-          "ieiSDsec": 7736.7,
-          "ieiCV": 1.99,
+          "ieiMeanSec": 6471,
+          "ieiSDsec": 9121,
+          "ieiCV": 1.41,
           "ieiLabel": "Highly variable (OA/mixed)",
-          "ieiN": 5,
+          "ieiN": 3,
           "ieiDurationAbsent": 0
         },
         "recovCV": {
-          "recovSlopeMean": 2.742,
-          "recovSlopeSD": 2.731,
-          "recovSlopeCV": 0.996,
+          "recovSlopeMean": 3.804,
+          "recovSlopeSD": 2.641,
+          "recovSlopeCV": 0.694,
           "recovSlopeCVlabel": "High variability (inconsistent arousal)"
         },
         "hrNadirT": {
-          "hrNadirMinFromStart": 15,
+          "hrNadirMinFromStart": 14,
           "hrNadirFrac": 0.03,
           "hrNadirSmoothed": 59.2,
           "hrNadirLabel": "Early nadir (good alignment)",
-          "hrCoveredN": 27786,
-          "hrSpanN": 27786
+          "hrCoveredN": 27676,
+          "hrSpanN": 27676
         },
         "spo2NadirT": {
-          "spo2NadirMinFromStart": 328,
+          "spo2NadirMinFromStart": 327,
           "spo2NadirFrac": 0.71,
           "spo2NadirValue": 89,
           "spo2NadirLabel": "Late-night worst (REM-predominant)"
@@ -57591,29 +57621,29 @@
             0.6,
             0.6,
             0.6,
-            0.6,
             0.7,
             0.7,
+            0.7,
             0.6,
-            0.7
+            0.8
           ],
-          "rmssdArcSlope": 0.0204,
-          "rmssdArcR2": 0.853,
+          "rmssdArcSlope": 0.0239,
+          "rmssdArcR2": 0.847,
           "rmssdFirstHalf": 0.5,
-          "rmssdLastHalf": 0.6,
-          "rmssdArcDelta": 0.1,
+          "rmssdLastHalf": 0.7,
+          "rmssdArcDelta": 0.2,
           "rmssdArcLabel": "Flat"
         },
         "spk50Rec": null,
         "stageProxy": {
-          "remProxySec": 16800,
-          "remProxyMin": 280,
-          "remProxyPct": 60.5,
-          "nremDeepSec": 2760,
-          "nremDeepMin": 46,
-          "nremDeepPct": 9.9,
+          "remProxySec": 16440,
+          "remProxyMin": 274,
+          "remProxyPct": 59.4,
+          "nremDeepSec": 2640,
+          "nremDeepMin": 44,
+          "nremDeepPct": 9.5,
           "plausible": false,
-          "plausibilityNote": "REM proxy implausible (60.5% of the recording; physiological ≈20–25%) — the HR-stability estimator over-fires on quiet sleep. Not a high-REM night; treat as unreliable.",
+          "plausibilityNote": "REM proxy implausible (59.4% of the recording; physiological ≈20–25%) — the HR-stability estimator over-fires on quiet sleep. Not a high-REM night; treat as unreliable.",
           "remProxyLabel": "Implausible — estimator unreliable",
           "nremDeepLabel": "Moderate"
         },
@@ -57635,7 +57665,7 @@
           "formula": "Uth-Sørensen 2004 (VO2max = 15.3 × HRmax/HRrest)",
           "label": "Top-25% for age 49 (assumed)",
           "ageAssumed": true,
-          "disclaimer": "Surrogate estimate ±10.8 ml/kg/min SEE (general pop.) · ±5.4 for trained athletes. Trend tracking only."
+          "disclaimer": "Surrogate estimate ±10.8 ml/kg/min — a band this app sets itself, not a figure from Uth 2004, which reports an SEE of 2.7–4.7 ml/kg/min in 46 well-trained men. Trend tracking only."
         },
         "bpProj": null,
         "karv": {
@@ -57769,115 +57799,118 @@
           "80": {
             "secs": 0,
             "pct": 0,
-            "measured": 27786
+            "measured": 27676
           },
           "85": {
             "secs": 0,
             "pct": 0,
-            "measured": 27786
+            "measured": 27676
           },
           "88": {
             "secs": 0,
             "pct": 0,
-            "measured": 27786
+            "measured": 27676
           },
           "89": {
             "secs": 0,
             "pct": 0,
-            "measured": 27786
+            "measured": 27676
           },
           "90": {
             "secs": 5,
             "pct": 0.02,
-            "measured": 27786
+            "measured": 27676
           },
           "91": {
             "secs": 13,
             "pct": 0.05,
-            "measured": 27786
+            "measured": 27676
           },
           "92": {
             "secs": 30,
             "pct": 0.11,
-            "measured": 27786
+            "measured": 27676
           },
           "93": {
             "secs": 75,
             "pct": 0.27,
-            "measured": 27786
+            "measured": 27676
           },
           "94": {
             "secs": 393,
-            "pct": 1.41,
-            "measured": 27786
+            "pct": 1.42,
+            "measured": 27676
           },
           "95": {
             "secs": 1925,
-            "pct": 6.93,
-            "measured": 27786
+            "pct": 6.96,
+            "measured": 27676
           }
         },
         "period": null,
         "ct94": {
           "ct94Sec": 393,
-          "ct94Pct": 1.41
+          "ct94Pct": 1.42
         },
         "slopes": {
-          "modl": 92.53,
-          "meanDipSlope": -2.537,
-          "meanRecSlope": 0.377,
-          "meanRecSlopeN": 9,
-          "clusteringIdx": 0.67,
-          "firstHalfNadirs": 3,
+          "modl": 92.29,
+          "meanDipSlope": -2.571,
+          "meanRecSlope": 0.414,
+          "meanRecSlopeN": 7,
+          "clusteringIdx": 0.86,
+          "firstHalfNadirs": 1,
           "lastHalfNadirs": 6
         },
         "pbMet": {
-          "pbCycleLen": 82.7,
-          "pbCycleLenSD": 45.2,
-          "pbAmplitude": 3,
-          "pbLoad": 0.536,
-          "pbFirstThirdRatio": 0.09,
-          "pbEarlyCount": 3,
-          "pbLateCount": 30
+          "pbCycleLen": 70.2,
+          "pbCycleLenSD": 47.5,
+          "pbAmplitude": 3.42,
+          "pbLoad": 0.52,
+          "pbFirstThirdRatio": 0,
+          "pbEarlyCount": 0,
+          "pbLateCount": 49
         },
         "sleepArch": {
-          "wasoMin": 1.5,
+          "wasoMin": 1.4,
           "solMin": 0,
-          "ultradianCycles": 7,
-          "ultradianValleys": 8
+          "ultradianCycles": 6,
+          "ultradianValleys": 7
         },
         "odi1": {
-          "odi1Rate": 54.8,
-          "odi1Total": 423
+          "odi1Rate": 55.4,
+          "odi1Total": 426
         },
         "mos": {
           "mos": 1,
           "mosLabel": "Normal"
         },
         "ahiEst": {
-          "ahiODI4": 0.9,
-          "ahiKulkas": 2.4
+          "ahiODI4": 0.6,
+          "ahiKulkas": 2.3,
+          "odi3uRate": 2.7,
+          "ahiLapatA2a": 4.986848273322557,
+          "ahiLapatMeasuredHr": 7.69
         },
         "extras": {
           "spo2Range": 9,
           "tir9499": 98.6,
-          "meanSpo2Early": 95.64,
+          "meanSpo2Early": 95.63,
           "meanSpo2Late": 95.75,
           "hrRange": 45,
           "meanHrEarly": 62.4,
-          "meanHrLate": 70.8,
-          "motionBursts": 6,
+          "meanHrLate": 70.9,
+          "motionBursts": 5,
           "longestCleanRun": 19.5,
-          "nadirDensity": 0.78,
-          "t95BurdenScore": 20.23,
-          "odi41ratio": 0.015
+          "nadirDensity": 0.52,
+          "t95BurdenScore": 20.53,
+          "odi41ratio": 0.009
         },
         "rolling": {
           "worst10minSpo2": 94.46,
           "worst30minT95": 28.7,
-          "spo2StableWindows": 87,
-          "cdi": 0.71,
-          "postDipHrResponse": 0.6,
+          "spo2StableWindows": 88,
+          "cdi": 0.72,
+          "postDipHrResponse": 0.3,
           "hrDecelRuns": 0,
           "spo2HrDecouplingPct": 45.8,
           "intraNightNSI": [
@@ -57893,64 +57926,64 @@
           "uarsLabel": "0/3 indicators"
         },
         "dfa": {
-          "alpha1": 1.612,
-          "dfaLabel": "SpO₂ DFA (α1=1.612) — HR-DFA thresholds do not apply to SpO₂ signal"
+          "alpha1": 1.623,
+          "dfaLabel": "SpO₂ DFA (α1=1.623) — HR-DFA thresholds do not apply to SpO₂ signal"
         },
         "fft": {
           "peakFreqHz": null,
           "peakCycSec": null,
-          "snr": 17.3,
-          "threshold": 22.22,
-          "bins": 1251,
-          "bandBinsN": 1251,
+          "snr": 18.28,
+          "threshold": 22.21,
+          "bins": 1245,
+          "bandBinsN": 1245,
           "strided": false,
-          "rhoLag1": 0.9506,
-          "rhoBg": 0.9463,
-          "coveredN": 27786,
-          "spanN": 27786,
+          "rhoLag1": 0.9502,
+          "rhoBg": 0.946,
+          "coveredN": 27676,
+          "spanN": 27676,
           "absentRunMaxN": 0,
           "detected": false,
           "reason": null
         },
         "hrEnt": {
-          "sampEn": 0.8939,
-          "sampEnLabel": "Normal"
+          "sampEn": 1.9085,
+          "sampEnLabel": "High (irregular)"
         },
         "ssi": {
-          "ssi": 0.168,
+          "ssi": 0.148,
           "ssiLabel": "Low",
           "ssiBasis": 1
         },
         "circHR": {
-          "circAmplitude": 4.04,
+          "circAmplitude": 4.02,
           "circNadirHour": 1.3
         },
         "spo2Ent": {
-          "spo2SampEn": 0.4795,
+          "spo2SampEn": 0.4824,
           "spo2EnLabel": "Normal"
         },
         "hypLoad": {
-          "hypoxicLoad": 2.65,
+          "hypoxicLoad": 2.422,
           "hlLabel": "Moderate",
           "hlReason": null,
           "hl_nadirCount": 20,
-          "hl_meanDepth": 4.4,
-          "hl_meanDurSec": 14
+          "hl_meanDepth": 4.3,
+          "hl_meanDurSec": 13
         },
         "vagal": {
           "vagalIndex": 0.0201,
           "vagalLabel": "Moderate"
         },
         "recIdx": {
-          "recoveryIndex": 0.149,
+          "recoveryIndex": 0.161,
           "riLabel": "Slow"
         },
         "sleepP": {
-          "spi": 1.5,
+          "spi": 1.31,
           "spiLabel": "Low"
         },
         "breathI": {
-          "biCV": 190.5,
+          "biCV": 158.3,
           "biLabel": "Irregular"
         },
         "oxyCrash": {
@@ -57962,7 +57995,7 @@
           "hrnDipLabel": "Good (intra-night)"
         },
         "desatAsym": {
-          "desatAsym": 6.729,
+          "desatAsym": 6.21,
           "asymLabel": "Abrupt (obstructive)"
         }
       },

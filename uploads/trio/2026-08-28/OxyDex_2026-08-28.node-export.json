@@ -9,12 +9,17 @@
     "node": "OxyDex",
     "nodeVersion": "1.0",
     "multiNight": false,
-    "generated": "2026-11-26T17:33:28.510Z",
+    "generated": "2026-12-19T18:41:55.462Z",
     "provenance": null,
     "doc": "OxyDex single-night SpO₂/oximetry summary computed headless from a SignalFrame(spo2). Emits ganglior_events[] (desat_event from desatProfile + periodic_breathing from oscillation episodes); OxyDex infers respiration from an SpO₂ proxy, not airflow. tMs = floating wall-clock ms (UTC getters); null = unknown, never fabricated.",
     "scrubbed": true,
     "scrubDropped": [
-      "nights[].file"
+      "nights[].file",
+      "recording.computeEndMs",
+      "recording.computeStartMs",
+      "recording.edgeSettle",
+      "recording.epochGridSource",
+      "recording.epochGridStartMs"
     ]
   },
   "recording": {
@@ -38,6 +43,7 @@
       "rate": null,
       "rateRaw": null,
       "rateApplied": null,
+      "fsSource": null,
       "reason": "no host stamp column on this input, so there is no second clock to discipline the device rate against; this node does not look for device-clock resyncs, so that count is unknown rather than zero"
     },
     "coverage": {
@@ -4117,583 +4123,650 @@
     "doc": "5-min epochs — cross-node feed for three-cornered-hat: hr = mean pulse-HR (bpm) or null when under 60 covered samples, hrN = the covered sample count, motionIndex = mean O2Ring motion count. HR-hat 3rd corner (ECG+PPG+Oxy) + a 2nd per-epoch motion series for the correlated-TCH ρ. `epochs` is ABSENT, with `epochsReason` naming why, when no window of the night held either channel.",
     "epochs": [
       {
-        "tMin": 0,
-        "hr": 61.9,
-        "hrN": 219,
+        "tMin": 4.1833,
+        "tMs": 1787959618000,
+        "hr": 54.2,
+        "hrN": 291,
         "hrStat": "mean-rate",
-        "motionIndex": 0.123
+        "motionIndex": 0.155
       },
       {
-        "tMin": 5,
-        "hr": 53.8,
-        "hrN": 290,
+        "tMin": 9.1833,
+        "tMs": 1787959918000,
+        "hr": 52.9,
+        "hrN": 296,
         "hrStat": "mean-rate",
-        "motionIndex": 0.11
+        "motionIndex": 0.074
       },
       {
-        "tMin": 10,
-        "hr": 52.6,
+        "tMin": 14.1833,
+        "tMs": 1787960218000,
+        "hr": 50.8,
         "hrN": 297,
         "hrStat": "mean-rate",
-        "motionIndex": 0.03
+        "motionIndex": 0.003
       },
       {
-        "tMin": 15,
+        "tMin": 19.1833,
+        "tMs": 1787960518000,
         "hr": 50.6,
         "hrN": 298,
         "hrStat": "mean-rate",
         "motionIndex": 0
       },
       {
-        "tMin": 20,
-        "hr": 50.8,
-        "hrN": 296,
+        "tMin": 24.1833,
+        "tMs": 1787960818000,
+        "hr": 51.2,
+        "hrN": 294,
         "hrStat": "mean-rate",
         "motionIndex": 0
       },
       {
-        "tMin": 25,
-        "hr": 51.1,
-        "hrN": 296,
+        "tMin": 29.1833,
+        "tMs": 1787961118000,
+        "hr": 49.8,
+        "hrN": 298,
         "hrStat": "mean-rate",
-        "motionIndex": 0
+        "motionIndex": 0.017
       },
       {
-        "tMin": 30,
-        "hr": 50.2,
+        "tMin": 34.1833,
+        "tMs": 1787961418000,
+        "hr": 52.2,
         "hrN": 297,
         "hrStat": "mean-rate",
-        "motionIndex": 0.051
+        "motionIndex": 0.044
       },
       {
-        "tMin": 35,
-        "hr": 51.9,
-        "hrN": 297,
-        "hrStat": "mean-rate",
-        "motionIndex": 0.01
-      },
-      {
-        "tMin": 40,
-        "hr": 50.1,
-        "hrN": 271,
+        "tMin": 39.1833,
+        "tMs": 1787961718000,
+        "hr": 49.7,
+        "hrN": 270,
         "hrStat": "mean-rate",
         "motionIndex": 0.026
       },
       {
-        "tMin": 45,
-        "hr": 49.4,
-        "hrN": 297,
+        "tMin": 44.1833,
+        "tMs": 1787962018000,
+        "hr": 50.3,
+        "hrN": 298,
         "hrStat": "mean-rate",
         "motionIndex": 0.02
       },
       {
-        "tMin": 50,
-        "hr": 47.5,
-        "hrN": 295,
-        "hrStat": "mean-rate",
-        "motionIndex": 0
-      },
-      {
-        "tMin": 55,
-        "hr": 46.9,
-        "hrN": 295,
-        "hrStat": "mean-rate",
-        "motionIndex": 0
-      },
-      {
-        "tMin": 60,
-        "hr": 47.8,
-        "hrN": 299,
-        "hrStat": "mean-rate",
-        "motionIndex": 0
-      },
-      {
-        "tMin": 65,
-        "hr": 49.1,
-        "hrN": 297,
-        "hrStat": "mean-rate",
-        "motionIndex": 0
-      },
-      {
-        "tMin": 70,
-        "hr": 47.2,
-        "hrN": 292,
-        "hrStat": "mean-rate",
-        "motionIndex": 0
-      },
-      {
-        "tMin": 75,
-        "hr": 47.6,
+        "tMin": 49.1833,
+        "tMs": 1787962318000,
+        "hr": 47,
         "hrN": 296,
         "hrStat": "mean-rate",
         "motionIndex": 0
       },
       {
-        "tMin": 80,
-        "hr": 47.4,
+        "tMin": 54.1833,
+        "tMs": 1787962618000,
+        "hr": 47.3,
+        "hrN": 296,
+        "hrStat": "mean-rate",
+        "motionIndex": 0
+      },
+      {
+        "tMin": 59.1833,
+        "tMs": 1787962918000,
+        "hr": 47.7,
+        "hrN": 296,
+        "hrStat": "mean-rate",
+        "motionIndex": 0
+      },
+      {
+        "tMin": 64.1833,
+        "tMs": 1787963218000,
+        "hr": 48.9,
         "hrN": 298,
         "hrStat": "mean-rate",
         "motionIndex": 0
       },
       {
-        "tMin": 85,
-        "hr": 48.3,
-        "hrN": 296,
+        "tMin": 69.1833,
+        "tMs": 1787963518000,
+        "hr": 47.6,
+        "hrN": 291,
         "hrStat": "mean-rate",
         "motionIndex": 0
       },
       {
-        "tMin": 90,
-        "hr": 51.7,
+        "tMin": 74.1833,
+        "tMs": 1787963818000,
+        "hr": 47.7,
         "hrN": 297,
         "hrStat": "mean-rate",
         "motionIndex": 0
       },
       {
-        "tMin": 95,
-        "hr": 57.6,
+        "tMin": 79.1833,
+        "tMs": 1787964118000,
+        "hr": 47.4,
         "hrN": 297,
         "hrStat": "mean-rate",
         "motionIndex": 0
       },
       {
-        "tMin": 100,
-        "hr": 56.6,
+        "tMin": 84.1833,
+        "tMs": 1787964418000,
+        "hr": 47.8,
         "hrN": 296,
         "hrStat": "mean-rate",
         "motionIndex": 0
       },
       {
-        "tMin": 105,
-        "hr": 55.8,
+        "tMin": 89.1833,
+        "tMs": 1787964718000,
+        "hr": 51.5,
+        "hrN": 298,
+        "hrStat": "mean-rate",
+        "motionIndex": 0
+      },
+      {
+        "tMin": 94.1833,
+        "tMs": 1787965018000,
+        "hr": 56.9,
         "hrN": 296,
         "hrStat": "mean-rate",
         "motionIndex": 0
       },
       {
-        "tMin": 110,
-        "hr": 65.1,
-        "hrN": 297,
-        "hrStat": "mean-rate",
-        "motionIndex": 0
-      },
-      {
-        "tMin": 115,
+        "tMin": 99.1833,
+        "tMs": 1787965318000,
         "hr": 56.8,
         "hrN": 297,
         "hrStat": "mean-rate",
         "motionIndex": 0
       },
       {
-        "tMin": 120,
+        "tMin": 104.1833,
+        "tMs": 1787965618000,
         "hr": 54.3,
-        "hrN": 295,
+        "hrN": 294,
         "hrStat": "mean-rate",
         "motionIndex": 0
       },
       {
-        "tMin": 125,
-        "hr": 52.4,
+        "tMin": 109.1833,
+        "tMs": 1787965918000,
+        "hr": 64,
+        "hrN": 299,
+        "hrStat": "mean-rate",
+        "motionIndex": 0
+      },
+      {
+        "tMin": 114.1833,
+        "tMs": 1787966218000,
+        "hr": 59.4,
+        "hrN": 296,
+        "hrStat": "mean-rate",
+        "motionIndex": 0
+      },
+      {
+        "tMin": 119.1833,
+        "tMs": 1787966518000,
+        "hr": 54,
+        "hrN": 296,
+        "hrStat": "mean-rate",
+        "motionIndex": 0
+      },
+      {
+        "tMin": 124.1833,
+        "tMs": 1787966818000,
+        "hr": 53.2,
         "hrN": 296,
         "hrStat": "mean-rate",
         "motionIndex": 0.007
       },
       {
-        "tMin": 130,
+        "tMin": 129.1833,
+        "tMs": 1787967118000,
         "hr": 50.4,
-        "hrN": 297,
-        "hrStat": "mean-rate",
-        "motionIndex": 0
-      },
-      {
-        "tMin": 135,
-        "hr": 53,
         "hrN": 296,
         "hrStat": "mean-rate",
         "motionIndex": 0
       },
       {
-        "tMin": 140,
-        "hr": 49.9,
-        "hrN": 183,
+        "tMin": 134.1833,
+        "tMs": 1787967418000,
+        "hr": 53.1,
+        "hrN": 297,
         "hrStat": "mean-rate",
         "motionIndex": 0
       },
       {
-        "tMin": 145,
+        "tMin": 139.1833,
+        "tMs": 1787967718000,
+        "hr": 50,
+        "hrN": 214,
+        "hrStat": "mean-rate",
+        "motionIndex": 0
+      },
+      {
+        "tMin": 144.1833,
+        "tMs": 1787968018000,
         "hr": 50.1,
-        "hrN": 117,
+        "hrN": 91,
         "hrStat": "mean-rate",
         "motionIndex": 0
       },
       {
-        "tMin": 150,
-        "hr": 51.5,
-        "hrN": 174,
-        "hrStat": "mean-rate",
-        "motionIndex": 0
-      },
-      {
-        "tMin": 155,
-        "hr": 52.2,
-        "hrN": 123,
-        "hrStat": "mean-rate",
-        "motionIndex": 0
-      },
-      {
-        "tMin": 160,
+        "tMin": 149.1833,
+        "tMs": 1787968318000,
         "hr": 50.9,
-        "hrN": 188,
+        "hrN": 207,
         "hrStat": "mean-rate",
         "motionIndex": 0
       },
       {
-        "tMin": 165,
-        "hr": 52.6,
-        "hrN": 126,
+        "tMin": 154.1833,
+        "tMs": 1787968618000,
+        "hr": 53.3,
+        "hrN": 104,
         "hrStat": "mean-rate",
         "motionIndex": 0
       },
       {
-        "tMin": 170,
-        "hr": 54.4,
-        "hrN": 142,
-        "hrStat": "mean-rate",
-        "motionIndex": 0
-      },
-      {
-        "tMin": 175,
-        "hr": 53.9,
-        "hrN": 72,
-        "hrStat": "mean-rate",
-        "motionIndex": 0
-      },
-      {
-        "tMin": 180,
-        "hr": 54.1,
-        "hrN": 122,
-        "hrStat": "mean-rate",
-        "motionIndex": 0
-      },
-      {
-        "tMin": 185,
-        "hr": 51.4,
-        "hrN": 126,
-        "hrStat": "mean-rate",
-        "motionIndex": 0
-      },
-      {
-        "tMin": 190,
-        "hr": 52.4,
-        "hrN": 129,
-        "hrStat": "mean-rate",
-        "motionIndex": 0
-      },
-      {
-        "tMin": 195,
-        "hr": 55.9,
-        "hrN": 156,
-        "hrStat": "mean-rate",
-        "motionIndex": 0
-      },
-      {
-        "tMin": 200,
-        "hr": 53.2,
-        "hrN": 181,
-        "hrStat": "mean-rate",
-        "motionIndex": 0
-      },
-      {
-        "tMin": 205,
-        "hr": 55.1,
-        "hrN": 147,
-        "hrStat": "mean-rate",
-        "motionIndex": 0
-      },
-      {
-        "tMin": 210,
-        "hr": 57,
-        "hrN": 151,
-        "hrStat": "mean-rate",
-        "motionIndex": 0
-      },
-      {
-        "tMin": 215,
-        "hr": 55.5,
-        "hrN": 221,
-        "hrStat": "mean-rate",
-        "motionIndex": 0
-      },
-      {
-        "tMin": 220,
-        "hr": 54.3,
-        "hrN": 229,
-        "hrStat": "mean-rate",
-        "motionIndex": 0
-      },
-      {
-        "tMin": 225,
-        "hr": 56.5,
-        "hrN": 201,
-        "hrStat": "mean-rate",
-        "motionIndex": 0
-      },
-      {
-        "tMin": 230,
-        "hr": 56.8,
-        "hrN": 114,
-        "hrStat": "mean-rate",
-        "motionIndex": 0
-      },
-      {
-        "tMin": 235,
-        "hr": 56.3,
-        "hrN": 194,
-        "hrStat": "mean-rate",
-        "motionIndex": 0
-      },
-      {
-        "tMin": 240,
-        "hr": 56.5,
+        "tMin": 159.1833,
+        "tMs": 1787968918000,
+        "hr": 49.4,
         "hrN": 167,
         "hrStat": "mean-rate",
         "motionIndex": 0
       },
       {
-        "tMin": 245,
-        "hr": 56.5,
-        "hrN": 151,
+        "tMin": 164.1833,
+        "tMs": 1787969218000,
+        "hr": 53.1,
+        "hrN": 176,
         "hrStat": "mean-rate",
         "motionIndex": 0
       },
       {
-        "tMin": 250,
-        "hr": 57.6,
+        "tMin": 169.1833,
+        "tMs": 1787969518000,
+        "hr": 55,
+        "hrN": 108,
+        "hrStat": "mean-rate",
+        "motionIndex": 0
+      },
+      {
+        "tMin": 174.1833,
+        "tMs": 1787969818000,
+        "hr": 54.2,
+        "hrN": 89,
+        "hrStat": "mean-rate",
+        "motionIndex": 0
+      },
+      {
+        "tMin": 179.1833,
+        "tMs": 1787970118000,
+        "hr": 54.6,
+        "hrN": 99,
+        "hrStat": "mean-rate",
+        "motionIndex": 0
+      },
+      {
+        "tMin": 184.1833,
+        "tMs": 1787970418000,
+        "hr": 51.3,
+        "hrN": 159,
+        "hrStat": "mean-rate",
+        "motionIndex": 0
+      },
+      {
+        "tMin": 189.1833,
+        "tMs": 1787970718000,
+        "hr": 52,
+        "hrN": 117,
+        "hrStat": "mean-rate",
+        "motionIndex": 0
+      },
+      {
+        "tMin": 194.1833,
+        "tMs": 1787971018000,
+        "hr": 55.9,
+        "hrN": 148,
+        "hrStat": "mean-rate",
+        "motionIndex": 0
+      },
+      {
+        "tMin": 199.1833,
+        "tMs": 1787971318000,
+        "hr": 53.7,
+        "hrN": 186,
+        "hrStat": "mean-rate",
+        "motionIndex": 0
+      },
+      {
+        "tMin": 204.1833,
+        "tMs": 1787971618000,
+        "hr": 54.4,
         "hrN": 141,
         "hrStat": "mean-rate",
         "motionIndex": 0
       },
       {
-        "tMin": 255,
-        "hr": 61.2,
-        "hrN": 133,
+        "tMin": 209.1833,
+        "tMs": 1787971918000,
+        "hr": 57.2,
+        "hrN": 153,
         "hrStat": "mean-rate",
         "motionIndex": 0
       },
       {
-        "tMin": 260,
-        "hr": 63.5,
+        "tMin": 214.1833,
+        "tMs": 1787972218000,
+        "hr": 55.3,
+        "hrN": 204,
+        "hrStat": "mean-rate",
+        "motionIndex": 0
+      },
+      {
+        "tMin": 219.1833,
+        "tMs": 1787972518000,
+        "hr": 54.4,
+        "hrN": 236,
+        "hrStat": "mean-rate",
+        "motionIndex": 0
+      },
+      {
+        "tMin": 224.1833,
+        "tMs": 1787972818000,
+        "hr": 56.5,
+        "hrN": 196,
+        "hrStat": "mean-rate",
+        "motionIndex": 0
+      },
+      {
+        "tMin": 229.1833,
+        "tMs": 1787973118000,
+        "hr": 56.6,
+        "hrN": 135,
+        "hrStat": "mean-rate",
+        "motionIndex": 0
+      },
+      {
+        "tMin": 234.1833,
+        "tMs": 1787973418000,
+        "hr": 56.9,
+        "hrN": 185,
+        "hrStat": "mean-rate",
+        "motionIndex": 0
+      },
+      {
+        "tMin": 239.1833,
+        "tMs": 1787973718000,
+        "hr": 56,
         "hrN": 171,
         "hrStat": "mean-rate",
         "motionIndex": 0
       },
       {
-        "tMin": 265,
-        "hr": 58.6,
-        "hrN": 174,
+        "tMin": 244.1833,
+        "tMs": 1787974018000,
+        "hr": 55.8,
+        "hrN": 154,
         "hrStat": "mean-rate",
         "motionIndex": 0
       },
       {
-        "tMin": 270,
-        "hr": 56.5,
+        "tMin": 249.1833,
+        "tMs": 1787974318000,
+        "hr": 57.3,
+        "hrN": 136,
+        "hrStat": "mean-rate",
+        "motionIndex": 0
+      },
+      {
+        "tMin": 254.1833,
+        "tMs": 1787974618000,
+        "hr": 61.5,
+        "hrN": 142,
+        "hrStat": "mean-rate",
+        "motionIndex": 0
+      },
+      {
+        "tMin": 259.1833,
+        "tMs": 1787974918000,
+        "hr": 63.3,
+        "hrN": 148,
+        "hrStat": "mean-rate",
+        "motionIndex": 0
+      },
+      {
+        "tMin": 264.1833,
+        "tMs": 1787975218000,
+        "hr": 59.8,
+        "hrN": 185,
+        "hrStat": "mean-rate",
+        "motionIndex": 0
+      },
+      {
+        "tMin": 269.1833,
+        "tMs": 1787975518000,
+        "hr": 56.4,
         "hrN": 138,
         "hrStat": "mean-rate",
         "motionIndex": 0
       },
       {
-        "tMin": 275,
+        "tMin": 274.1833,
+        "tMs": 1787975818000,
         "hr": 58.2,
         "hrN": 197,
         "hrStat": "mean-rate",
         "motionIndex": 0
       },
       {
-        "tMin": 280,
-        "hr": 57.8,
-        "hrN": 162,
+        "tMin": 279.1833,
+        "tMs": 1787976118000,
+        "hr": 57.6,
+        "hrN": 192,
         "hrStat": "mean-rate",
         "motionIndex": 0
       },
       {
-        "tMin": 285,
-        "hr": 55.4,
-        "hrN": 164,
-        "hrStat": "mean-rate",
-        "motionIndex": 0
-      },
-      {
-        "tMin": 290,
-        "hr": 56.4,
-        "hrN": 167,
-        "hrStat": "mean-rate",
-        "motionIndex": 0
-      },
-      {
-        "tMin": 295,
-        "hr": 55,
-        "hrN": 172,
-        "hrStat": "mean-rate",
-        "motionIndex": 0
-      },
-      {
-        "tMin": 300,
-        "hr": 56.1,
-        "hrN": 131,
-        "hrStat": "mean-rate",
-        "motionIndex": 0
-      },
-      {
-        "tMin": 305,
-        "hr": 55.3,
-        "hrN": 142,
-        "hrStat": "mean-rate",
-        "motionIndex": 0
-      },
-      {
-        "tMin": 310,
-        "hr": 57.2,
-        "hrN": 136,
-        "hrStat": "mean-rate",
-        "motionIndex": 0
-      },
-      {
-        "tMin": 315,
-        "hr": 56.8,
-        "hrN": 148,
-        "hrStat": "mean-rate",
-        "motionIndex": 0
-      },
-      {
-        "tMin": 320,
-        "hr": 57.5,
-        "hrN": 139,
-        "hrStat": "mean-rate",
-        "motionIndex": 0
-      },
-      {
-        "tMin": 325,
-        "hr": 58.2,
-        "hrN": 152,
-        "hrStat": "mean-rate",
-        "motionIndex": 0
-      },
-      {
-        "tMin": 330,
-        "hr": 57.7,
-        "hrN": 130,
-        "hrStat": "mean-rate",
-        "motionIndex": 0
-      },
-      {
-        "tMin": 335,
-        "hr": 59.6,
+        "tMin": 284.1833,
+        "tMs": 1787976418000,
+        "hr": 55.2,
         "hrN": 140,
         "hrStat": "mean-rate",
         "motionIndex": 0
       },
       {
-        "tMin": 340,
-        "hr": 58.4,
-        "hrN": 95,
+        "tMin": 289.1833,
+        "tMs": 1787976718000,
+        "hr": 56.2,
+        "hrN": 162,
         "hrStat": "mean-rate",
         "motionIndex": 0
       },
       {
-        "tMin": 345,
-        "hr": 58.7,
-        "hrN": 117,
+        "tMin": 294.1833,
+        "tMs": 1787977018000,
+        "hr": 55.6,
+        "hrN": 181,
         "hrStat": "mean-rate",
         "motionIndex": 0
       },
       {
-        "tMin": 350,
-        "hr": 61.2,
-        "hrN": 142,
+        "tMin": 299.1833,
+        "tMs": 1787977318000,
+        "hr": 55.8,
+        "hrN": 144,
         "hrStat": "mean-rate",
         "motionIndex": 0
       },
       {
-        "tMin": 355,
-        "hr": 61.7,
+        "tMin": 304.1833,
+        "tMs": 1787977618000,
+        "hr": 54.7,
+        "hrN": 124,
+        "hrStat": "mean-rate",
+        "motionIndex": 0
+      },
+      {
+        "tMin": 309.1833,
+        "tMs": 1787977918000,
+        "hr": 57.2,
+        "hrN": 131,
+        "hrStat": "mean-rate",
+        "motionIndex": 0
+      },
+      {
+        "tMin": 314.1833,
+        "tMs": 1787978218000,
+        "hr": 57.5,
         "hrN": 157,
         "hrStat": "mean-rate",
         "motionIndex": 0
       },
       {
-        "tMin": 360,
-        "hr": 62.7,
-        "hrN": 141,
-        "hrStat": "mean-rate",
-        "motionIndex": 0
-      },
-      {
-        "tMin": 365,
-        "hr": 55.1,
-        "hrN": 113,
-        "hrStat": "mean-rate",
-        "motionIndex": 0
-      },
-      {
-        "tMin": 370,
-        "hr": 59,
-        "hrN": 177,
-        "hrStat": "mean-rate",
-        "motionIndex": 0
-      },
-      {
-        "tMin": 375,
-        "hr": 58.2,
-        "hrN": 129,
-        "hrStat": "mean-rate",
-        "motionIndex": 0
-      },
-      {
-        "tMin": 380,
+        "tMin": 319.1833,
+        "tMs": 1787978518000,
         "hr": 56.9,
-        "hrN": 122,
+        "hrN": 145,
         "hrStat": "mean-rate",
         "motionIndex": 0
       },
       {
-        "tMin": 385,
-        "hr": 55.2,
-        "hrN": 97,
-        "hrStat": "mean-rate",
-        "motionIndex": 0
-      },
-      {
-        "tMin": 390,
-        "hr": 55.3,
-        "hrN": 122,
-        "hrStat": "mean-rate",
-        "motionIndex": 0
-      },
-      {
-        "tMin": 395,
-        "hr": 58.7,
-        "hrN": 123,
-        "hrStat": "mean-rate",
-        "motionIndex": 0
-      },
-      {
-        "tMin": 400,
-        "hr": 56.8,
+        "tMin": 324.1833,
+        "tMs": 1787978818000,
+        "hr": 58.2,
         "hrN": 163,
         "hrStat": "mean-rate",
         "motionIndex": 0
       },
       {
-        "tMin": 405,
-        "hr": 55.9,
+        "tMin": 329.1833,
+        "tMs": 1787979118000,
+        "hr": 57.5,
+        "hrN": 124,
+        "hrStat": "mean-rate",
+        "motionIndex": 0
+      },
+      {
+        "tMin": 334.1833,
+        "tMs": 1787979418000,
+        "hr": 59.7,
+        "hrN": 132,
+        "hrStat": "mean-rate",
+        "motionIndex": 0
+      },
+      {
+        "tMin": 339.1833,
+        "tMs": 1787979718000,
+        "hr": 58.5,
+        "hrN": 107,
+        "hrStat": "mean-rate",
+        "motionIndex": 0
+      },
+      {
+        "tMin": 344.1833,
+        "tMs": 1787980018000,
+        "hr": 58.5,
         "hrN": 96,
         "hrStat": "mean-rate",
         "motionIndex": 0
       },
       {
-        "tMin": 410,
-        "hr": null,
-        "hrN": 45,
+        "tMin": 349.1833,
+        "tMs": 1787980318000,
+        "hr": 60.8,
+        "hrN": 135,
+        "hrStat": "mean-rate",
+        "motionIndex": 0
+      },
+      {
+        "tMin": 354.1833,
+        "tMs": 1787980618000,
+        "hr": 62.4,
+        "hrN": 160,
+        "hrStat": "mean-rate",
+        "motionIndex": 0
+      },
+      {
+        "tMin": 359.1833,
+        "tMs": 1787980918000,
+        "hr": 63,
+        "hrN": 143,
+        "hrStat": "mean-rate",
+        "motionIndex": 0
+      },
+      {
+        "tMin": 364.1833,
+        "tMs": 1787981218000,
+        "hr": 55.6,
+        "hrN": 108,
+        "hrStat": "mean-rate",
+        "motionIndex": 0
+      },
+      {
+        "tMin": 369.1833,
+        "tMs": 1787981518000,
+        "hr": 58.2,
+        "hrN": 181,
+        "hrStat": "mean-rate",
+        "motionIndex": 0
+      },
+      {
+        "tMin": 374.1833,
+        "tMs": 1787981818000,
+        "hr": 58.8,
+        "hrN": 133,
+        "hrStat": "mean-rate",
+        "motionIndex": 0
+      },
+      {
+        "tMin": 379.1833,
+        "tMs": 1787982118000,
+        "hr": 57,
+        "hrN": 137,
+        "hrStat": "mean-rate",
+        "motionIndex": 0
+      },
+      {
+        "tMin": 384.1833,
+        "tMs": 1787982418000,
+        "hr": 55.4,
+        "hrN": 92,
+        "hrStat": "mean-rate",
+        "motionIndex": 0
+      },
+      {
+        "tMin": 389.1833,
+        "tMs": 1787982718000,
+        "hr": 55,
+        "hrN": 122,
+        "hrStat": "mean-rate",
+        "motionIndex": 0
+      },
+      {
+        "tMin": 394.1833,
+        "tMs": 1787983018000,
+        "hr": 58.1,
+        "hrN": 124,
+        "hrStat": "mean-rate",
+        "motionIndex": 0
+      },
+      {
+        "tMin": 399.1833,
+        "tMs": 1787983318000,
+        "hr": 57.5,
+        "hrN": 149,
+        "hrStat": "mean-rate",
+        "motionIndex": 0
+      },
+      {
+        "tMin": 404.1833,
+        "tMs": 1787983618000,
+        "hr": 55.6,
+        "hrN": 106,
         "hrStat": "mean-rate",
         "motionIndex": 0
       }
@@ -54119,6 +54192,8 @@
         "scanned": true,
         "reason": null,
         "n": 16179,
+        "stamps": 16180,
+        "skipped": 0,
         "seams": 0,
         "dropouts": 3214,
         "reorders": 0,
@@ -54138,6 +54213,3992 @@
         "outOfRange": 0,
         "stamp": 0
       },
+      "coverage": {
+        "kind": "sparse",
+        "spanSec": 24698,
+        "segments": [
+          {
+            "startMs": 1787959367000,
+            "durSec": 6
+          },
+          {
+            "startMs": 1787959435000,
+            "durSec": 14
+          },
+          {
+            "startMs": 1787959468000,
+            "durSec": 428
+          },
+          {
+            "startMs": 1787959904000,
+            "durSec": 29
+          },
+          {
+            "startMs": 1787959937000,
+            "durSec": 374
+          },
+          {
+            "startMs": 1787960314000,
+            "durSec": 322
+          },
+          {
+            "startMs": 1787960639000,
+            "durSec": 329
+          },
+          {
+            "startMs": 1787960971000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787960977000,
+            "durSec": 3
+          },
+          {
+            "startMs": 1787960983000,
+            "durSec": 308
+          },
+          {
+            "startMs": 1787961294000,
+            "durSec": 338
+          },
+          {
+            "startMs": 1787961635000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787961639000,
+            "durSec": 312
+          },
+          {
+            "startMs": 1787961978000,
+            "durSec": 304
+          },
+          {
+            "startMs": 1787962285000,
+            "durSec": 3
+          },
+          {
+            "startMs": 1787962291000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787962295000,
+            "durSec": 5
+          },
+          {
+            "startMs": 1787962303000,
+            "durSec": 307
+          },
+          {
+            "startMs": 1787962613000,
+            "durSec": 3
+          },
+          {
+            "startMs": 1787962619000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787962623000,
+            "durSec": 319
+          },
+          {
+            "startMs": 1787962945000,
+            "durSec": 12
+          },
+          {
+            "startMs": 1787962960000,
+            "durSec": 3
+          },
+          {
+            "startMs": 1787962966000,
+            "durSec": 303
+          },
+          {
+            "startMs": 1787963272000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787963277000,
+            "durSec": 16
+          },
+          {
+            "startMs": 1787963296000,
+            "durSec": 310
+          },
+          {
+            "startMs": 1787963616000,
+            "durSec": 331
+          },
+          {
+            "startMs": 1787963950000,
+            "durSec": 309
+          },
+          {
+            "startMs": 1787964262000,
+            "durSec": 5
+          },
+          {
+            "startMs": 1787964273000,
+            "durSec": 5
+          },
+          {
+            "startMs": 1787964281000,
+            "durSec": 4
+          },
+          {
+            "startMs": 1787964288000,
+            "durSec": 640
+          },
+          {
+            "startMs": 1787964934000,
+            "durSec": 314
+          },
+          {
+            "startMs": 1787965254000,
+            "durSec": 6
+          },
+          {
+            "startMs": 1787965263000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787965268000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787965272000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787965277000,
+            "durSec": 301
+          },
+          {
+            "startMs": 1787965581000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787965585000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787965589000,
+            "durSec": 319
+          },
+          {
+            "startMs": 1787965914000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787965918000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787965922000,
+            "durSec": 329
+          },
+          {
+            "startMs": 1787966254000,
+            "durSec": 6
+          },
+          {
+            "startMs": 1787966263000,
+            "durSec": 307
+          },
+          {
+            "startMs": 1787966573000,
+            "durSec": 9
+          },
+          {
+            "startMs": 1787966585000,
+            "durSec": 4
+          },
+          {
+            "startMs": 1787966592000,
+            "durSec": 3
+          },
+          {
+            "startMs": 1787966598000,
+            "durSec": 326
+          },
+          {
+            "startMs": 1787966927000,
+            "durSec": 310
+          },
+          {
+            "startMs": 1787967240000,
+            "durSec": 5
+          },
+          {
+            "startMs": 1787967248000,
+            "durSec": 320
+          },
+          {
+            "startMs": 1787967574000,
+            "durSec": 320
+          },
+          {
+            "startMs": 1787967897000,
+            "durSec": 12
+          },
+          {
+            "startMs": 1787967912000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787967947000,
+            "durSec": 3
+          },
+          {
+            "startMs": 1787968013000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787968018000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787968069000,
+            "durSec": 4
+          },
+          {
+            "startMs": 1787968076000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787968135000,
+            "durSec": 3
+          },
+          {
+            "startMs": 1787968158000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787968170000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787968174000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787968268000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787968302000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787968327000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787968334000,
+            "durSec": 6
+          },
+          {
+            "startMs": 1787968358000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787968362000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787968366000,
+            "durSec": 3
+          },
+          {
+            "startMs": 1787968408000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787968417000,
+            "durSec": 3
+          },
+          {
+            "startMs": 1787968430000,
+            "durSec": 3
+          },
+          {
+            "startMs": 1787968444000,
+            "durSec": 3
+          },
+          {
+            "startMs": 1787968453000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787968458000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787968469000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787968483000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787968496000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787968500000,
+            "durSec": 5
+          },
+          {
+            "startMs": 1787968509000,
+            "durSec": 4
+          },
+          {
+            "startMs": 1787968527000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787968532000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787968537000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787968562000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787968599000,
+            "durSec": 7
+          },
+          {
+            "startMs": 1787968660000,
+            "durSec": 5
+          },
+          {
+            "startMs": 1787968678000,
+            "durSec": 3
+          },
+          {
+            "startMs": 1787968713000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787968724000,
+            "durSec": 6
+          },
+          {
+            "startMs": 1787968804000,
+            "durSec": 4
+          },
+          {
+            "startMs": 1787968821000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787968832000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787968837000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787968952000,
+            "durSec": 4
+          },
+          {
+            "startMs": 1787968961000,
+            "durSec": 3
+          },
+          {
+            "startMs": 1787968967000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787968997000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787969001000,
+            "durSec": 5
+          },
+          {
+            "startMs": 1787969035000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787969040000,
+            "durSec": 3
+          },
+          {
+            "startMs": 1787969067000,
+            "durSec": 7
+          },
+          {
+            "startMs": 1787969082000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787969088000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787969095000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787969110000,
+            "durSec": 3
+          },
+          {
+            "startMs": 1787969116000,
+            "durSec": 3
+          },
+          {
+            "startMs": 1787969148000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787969156000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787969177000,
+            "durSec": 6
+          },
+          {
+            "startMs": 1787969189000,
+            "durSec": 3
+          },
+          {
+            "startMs": 1787969210000,
+            "durSec": 4
+          },
+          {
+            "startMs": 1787969220000,
+            "durSec": 3
+          },
+          {
+            "startMs": 1787969230000,
+            "durSec": 3
+          },
+          {
+            "startMs": 1787969238000,
+            "durSec": 4
+          },
+          {
+            "startMs": 1787969245000,
+            "durSec": 3
+          },
+          {
+            "startMs": 1787969255000,
+            "durSec": 3
+          },
+          {
+            "startMs": 1787969262000,
+            "durSec": 5
+          },
+          {
+            "startMs": 1787969290000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787969295000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787969300000,
+            "durSec": 6
+          },
+          {
+            "startMs": 1787969311000,
+            "durSec": 3
+          },
+          {
+            "startMs": 1787969317000,
+            "durSec": 3
+          },
+          {
+            "startMs": 1787969324000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787969338000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787969353000,
+            "durSec": 5
+          },
+          {
+            "startMs": 1787969361000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787969366000,
+            "durSec": 3
+          },
+          {
+            "startMs": 1787969393000,
+            "durSec": 3
+          },
+          {
+            "startMs": 1787969402000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787969452000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787969477000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787969484000,
+            "durSec": 3
+          },
+          {
+            "startMs": 1787969592000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787969609000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787969650000,
+            "durSec": 3
+          },
+          {
+            "startMs": 1787969658000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787969667000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787969678000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787969708000,
+            "durSec": 4
+          },
+          {
+            "startMs": 1787969715000,
+            "durSec": 3
+          },
+          {
+            "startMs": 1787969721000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787969725000,
+            "durSec": 3
+          },
+          {
+            "startMs": 1787969788000,
+            "durSec": 13
+          },
+          {
+            "startMs": 1787969825000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787969831000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787969836000,
+            "durSec": 3
+          },
+          {
+            "startMs": 1787969842000,
+            "durSec": 4
+          },
+          {
+            "startMs": 1787969884000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787970002000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787970010000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787970039000,
+            "durSec": 3
+          },
+          {
+            "startMs": 1787970046000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787970123000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787970132000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787970184000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787970212000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787970250000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787970255000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787970259000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787970327000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787970335000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787970342000,
+            "durSec": 3
+          },
+          {
+            "startMs": 1787970377000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787970408000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787970422000,
+            "durSec": 9
+          },
+          {
+            "startMs": 1787970438000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787970449000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787970455000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787970481000,
+            "durSec": 3
+          },
+          {
+            "startMs": 1787970487000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787970495000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787970500000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787970504000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787970508000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787970533000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787970543000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787970554000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787970580000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787970590000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787970594000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787970599000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787970634000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787970640000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787970672000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787970682000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787970688000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787970763000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787970767000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787970775000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787970781000,
+            "durSec": 4
+          },
+          {
+            "startMs": 1787970788000,
+            "durSec": 3
+          },
+          {
+            "startMs": 1787970805000,
+            "durSec": 6
+          },
+          {
+            "startMs": 1787970815000,
+            "durSec": 6
+          },
+          {
+            "startMs": 1787970855000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787970993000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787970999000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787971007000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787971016000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787971051000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787971058000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787971065000,
+            "durSec": 3
+          },
+          {
+            "startMs": 1787971076000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787971107000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787971112000,
+            "durSec": 6
+          },
+          {
+            "startMs": 1787971151000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787971157000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787971162000,
+            "durSec": 5
+          },
+          {
+            "startMs": 1787971170000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787971176000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787971236000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787971255000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787971261000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787971272000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787971276000,
+            "durSec": 3
+          },
+          {
+            "startMs": 1787971284000,
+            "durSec": 4
+          },
+          {
+            "startMs": 1787971294000,
+            "durSec": 4
+          },
+          {
+            "startMs": 1787971321000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787971328000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787971349000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787971356000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787971362000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787971369000,
+            "durSec": 9
+          },
+          {
+            "startMs": 1787971411000,
+            "durSec": 3
+          },
+          {
+            "startMs": 1787971418000,
+            "durSec": 3
+          },
+          {
+            "startMs": 1787971429000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787971434000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787971439000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787971444000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787971449000,
+            "durSec": 3
+          },
+          {
+            "startMs": 1787971455000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787971464000,
+            "durSec": 4
+          },
+          {
+            "startMs": 1787971472000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787971476000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787971511000,
+            "durSec": 3
+          },
+          {
+            "startMs": 1787971522000,
+            "durSec": 3
+          },
+          {
+            "startMs": 1787971528000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787971587000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787971601000,
+            "durSec": 3
+          },
+          {
+            "startMs": 1787971630000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787971661000,
+            "durSec": 4
+          },
+          {
+            "startMs": 1787971673000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787971698000,
+            "durSec": 7
+          },
+          {
+            "startMs": 1787971710000,
+            "durSec": 3
+          },
+          {
+            "startMs": 1787971718000,
+            "durSec": 3
+          },
+          {
+            "startMs": 1787971724000,
+            "durSec": 6
+          },
+          {
+            "startMs": 1787971804000,
+            "durSec": 3
+          },
+          {
+            "startMs": 1787971810000,
+            "durSec": 10
+          },
+          {
+            "startMs": 1787971824000,
+            "durSec": 7
+          },
+          {
+            "startMs": 1787971834000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787971855000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787971860000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787971895000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787971900000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787971923000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787971928000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787971940000,
+            "durSec": 4
+          },
+          {
+            "startMs": 1787971947000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787972014000,
+            "durSec": 9
+          },
+          {
+            "startMs": 1787972054000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787972064000,
+            "durSec": 3
+          },
+          {
+            "startMs": 1787972091000,
+            "durSec": 5
+          },
+          {
+            "startMs": 1787972099000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787972105000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787972110000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787972116000,
+            "durSec": 3
+          },
+          {
+            "startMs": 1787972126000,
+            "durSec": 4
+          },
+          {
+            "startMs": 1787972133000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787972138000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787972143000,
+            "durSec": 3
+          },
+          {
+            "startMs": 1787972151000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787972155000,
+            "durSec": 4
+          },
+          {
+            "startMs": 1787972163000,
+            "durSec": 3
+          },
+          {
+            "startMs": 1787972245000,
+            "durSec": 3
+          },
+          {
+            "startMs": 1787972253000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787972265000,
+            "durSec": 6
+          },
+          {
+            "startMs": 1787972298000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787972306000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787972316000,
+            "durSec": 6
+          },
+          {
+            "startMs": 1787972353000,
+            "durSec": 5
+          },
+          {
+            "startMs": 1787972373000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787972380000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787972385000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787972389000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787972422000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787972426000,
+            "durSec": 3
+          },
+          {
+            "startMs": 1787972433000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787972437000,
+            "durSec": 6
+          },
+          {
+            "startMs": 1787972447000,
+            "durSec": 7
+          },
+          {
+            "startMs": 1787972457000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787972470000,
+            "durSec": 3
+          },
+          {
+            "startMs": 1787972476000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787972481000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787972485000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787972490000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787972496000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787972503000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787972508000,
+            "durSec": 7
+          },
+          {
+            "startMs": 1787972524000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787972536000,
+            "durSec": 4
+          },
+          {
+            "startMs": 1787972544000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787972549000,
+            "durSec": 3
+          },
+          {
+            "startMs": 1787972571000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787972576000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787972588000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787972593000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787972597000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787972604000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787972630000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787972655000,
+            "durSec": 3
+          },
+          {
+            "startMs": 1787972665000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787972673000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787972681000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787972687000,
+            "durSec": 5
+          },
+          {
+            "startMs": 1787972697000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787972707000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787972712000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787972722000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787972727000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787972739000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787972749000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787972757000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787972762000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787972773000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787972779000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787972785000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787972794000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787972814000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787972840000,
+            "durSec": 7
+          },
+          {
+            "startMs": 1787972863000,
+            "durSec": 3
+          },
+          {
+            "startMs": 1787972869000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787972941000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787972952000,
+            "durSec": 3
+          },
+          {
+            "startMs": 1787972965000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787972970000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787972977000,
+            "durSec": 7
+          },
+          {
+            "startMs": 1787972990000,
+            "durSec": 3
+          },
+          {
+            "startMs": 1787972996000,
+            "durSec": 6
+          },
+          {
+            "startMs": 1787973030000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787973035000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787973041000,
+            "durSec": 3
+          },
+          {
+            "startMs": 1787973078000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787973084000,
+            "durSec": 5
+          },
+          {
+            "startMs": 1787973092000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787973098000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787973106000,
+            "durSec": 3
+          },
+          {
+            "startMs": 1787973112000,
+            "durSec": 6
+          },
+          {
+            "startMs": 1787973125000,
+            "durSec": 4
+          },
+          {
+            "startMs": 1787973135000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787973141000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787973147000,
+            "durSec": 6
+          },
+          {
+            "startMs": 1787973157000,
+            "durSec": 4
+          },
+          {
+            "startMs": 1787973188000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787973193000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787973202000,
+            "durSec": 3
+          },
+          {
+            "startMs": 1787973208000,
+            "durSec": 3
+          },
+          {
+            "startMs": 1787973214000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787973241000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787973249000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787973257000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787973262000,
+            "durSec": 4
+          },
+          {
+            "startMs": 1787973269000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787973360000,
+            "durSec": 6
+          },
+          {
+            "startMs": 1787973384000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787973391000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787973396000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787973401000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787973432000,
+            "durSec": 4
+          },
+          {
+            "startMs": 1787973439000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787973467000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787973474000,
+            "durSec": 3
+          },
+          {
+            "startMs": 1787973488000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787973494000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787973500000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787973505000,
+            "durSec": 3
+          },
+          {
+            "startMs": 1787973512000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787973517000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787973524000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787973545000,
+            "durSec": 4
+          },
+          {
+            "startMs": 1787973577000,
+            "durSec": 3
+          },
+          {
+            "startMs": 1787973584000,
+            "durSec": 3
+          },
+          {
+            "startMs": 1787973591000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787973605000,
+            "durSec": 4
+          },
+          {
+            "startMs": 1787973612000,
+            "durSec": 5
+          },
+          {
+            "startMs": 1787973620000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787973653000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787973658000,
+            "durSec": 3
+          },
+          {
+            "startMs": 1787973664000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787973670000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787973674000,
+            "durSec": 3
+          },
+          {
+            "startMs": 1787973681000,
+            "durSec": 3
+          },
+          {
+            "startMs": 1787973706000,
+            "durSec": 3
+          },
+          {
+            "startMs": 1787973716000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787973743000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787973749000,
+            "durSec": 3
+          },
+          {
+            "startMs": 1787973757000,
+            "durSec": 6
+          },
+          {
+            "startMs": 1787973793000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787973798000,
+            "durSec": 3
+          },
+          {
+            "startMs": 1787973804000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787973826000,
+            "durSec": 3
+          },
+          {
+            "startMs": 1787973874000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787973885000,
+            "durSec": 3
+          },
+          {
+            "startMs": 1787973917000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787973921000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787973926000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787973940000,
+            "durSec": 4
+          },
+          {
+            "startMs": 1787973948000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787973953000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787973960000,
+            "durSec": 5
+          },
+          {
+            "startMs": 1787973968000,
+            "durSec": 3
+          },
+          {
+            "startMs": 1787973977000,
+            "durSec": 7
+          },
+          {
+            "startMs": 1787974007000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787974040000,
+            "durSec": 3
+          },
+          {
+            "startMs": 1787974047000,
+            "durSec": 5
+          },
+          {
+            "startMs": 1787974055000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787974060000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787974084000,
+            "durSec": 3
+          },
+          {
+            "startMs": 1787974090000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787974121000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787974127000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787974132000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787974158000,
+            "durSec": 4
+          },
+          {
+            "startMs": 1787974168000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787974172000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787974176000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787974227000,
+            "durSec": 7
+          },
+          {
+            "startMs": 1787974238000,
+            "durSec": 5
+          },
+          {
+            "startMs": 1787974246000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787974283000,
+            "durSec": 6
+          },
+          {
+            "startMs": 1787974294000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787974301000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787974334000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787974346000,
+            "durSec": 3
+          },
+          {
+            "startMs": 1787974353000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787974378000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787974382000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787974423000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787974429000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787974455000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787974460000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787974548000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787974554000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787974561000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787974565000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787974595000,
+            "durSec": 5
+          },
+          {
+            "startMs": 1787974605000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787974610000,
+            "durSec": 4
+          },
+          {
+            "startMs": 1787974628000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787974657000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787974662000,
+            "durSec": 3
+          },
+          {
+            "startMs": 1787974668000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787974674000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787974730000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787974737000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787974745000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787974749000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787974779000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787974788000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787974815000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787974824000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787974828000,
+            "durSec": 3
+          },
+          {
+            "startMs": 1787974840000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787974849000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787974904000,
+            "durSec": 3
+          },
+          {
+            "startMs": 1787974911000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787974942000,
+            "durSec": 12
+          },
+          {
+            "startMs": 1787974977000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787974983000,
+            "durSec": 3
+          },
+          {
+            "startMs": 1787974990000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787974994000,
+            "durSec": 3
+          },
+          {
+            "startMs": 1787975028000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787975033000,
+            "durSec": 3
+          },
+          {
+            "startMs": 1787975045000,
+            "durSec": 6
+          },
+          {
+            "startMs": 1787975075000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787975079000,
+            "durSec": 3
+          },
+          {
+            "startMs": 1787975085000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787975113000,
+            "durSec": 5
+          },
+          {
+            "startMs": 1787975123000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787975156000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787975167000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787975172000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787975181000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787975188000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787975226000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787975237000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787975245000,
+            "durSec": 3
+          },
+          {
+            "startMs": 1787975256000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787975261000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787975303000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787975319000,
+            "durSec": 3
+          },
+          {
+            "startMs": 1787975325000,
+            "durSec": 3
+          },
+          {
+            "startMs": 1787975332000,
+            "durSec": 3
+          },
+          {
+            "startMs": 1787975339000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787975345000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787975371000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787975377000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787975384000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787975413000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787975419000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787975423000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787975448000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787975455000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787975460000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787975465000,
+            "durSec": 6
+          },
+          {
+            "startMs": 1787975475000,
+            "durSec": 4
+          },
+          {
+            "startMs": 1787975482000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787975487000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787975537000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787975545000,
+            "durSec": 3
+          },
+          {
+            "startMs": 1787975555000,
+            "durSec": 3
+          },
+          {
+            "startMs": 1787975581000,
+            "durSec": 3
+          },
+          {
+            "startMs": 1787975615000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787975653000,
+            "durSec": 3
+          },
+          {
+            "startMs": 1787975661000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787975691000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787975696000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787975714000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787975719000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787975724000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787975779000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787975787000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787975792000,
+            "durSec": 4
+          },
+          {
+            "startMs": 1787975821000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787975825000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787975857000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787975862000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787975868000,
+            "durSec": 3
+          },
+          {
+            "startMs": 1787975874000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787975904000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787975909000,
+            "durSec": 4
+          },
+          {
+            "startMs": 1787975918000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787975927000,
+            "durSec": 4
+          },
+          {
+            "startMs": 1787975948000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787975955000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787975959000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787975964000,
+            "durSec": 4
+          },
+          {
+            "startMs": 1787975991000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787975998000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787976006000,
+            "durSec": 3
+          },
+          {
+            "startMs": 1787976013000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787976018000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787976023000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787976027000,
+            "durSec": 3
+          },
+          {
+            "startMs": 1787976055000,
+            "durSec": 3
+          },
+          {
+            "startMs": 1787976062000,
+            "durSec": 7
+          },
+          {
+            "startMs": 1787976077000,
+            "durSec": 3
+          },
+          {
+            "startMs": 1787976087000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787976092000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787976100000,
+            "durSec": 3
+          },
+          {
+            "startMs": 1787976109000,
+            "durSec": 3
+          },
+          {
+            "startMs": 1787976143000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787976147000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787976153000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787976157000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787976163000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787976179000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787976184000,
+            "durSec": 3
+          },
+          {
+            "startMs": 1787976194000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787976199000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787976205000,
+            "durSec": 7
+          },
+          {
+            "startMs": 1787976220000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787976225000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787976230000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787976238000,
+            "durSec": 3
+          },
+          {
+            "startMs": 1787976245000,
+            "durSec": 3
+          },
+          {
+            "startMs": 1787976252000,
+            "durSec": 3
+          },
+          {
+            "startMs": 1787976262000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787976267000,
+            "durSec": 13
+          },
+          {
+            "startMs": 1787976285000,
+            "durSec": 10
+          },
+          {
+            "startMs": 1787976298000,
+            "durSec": 13
+          },
+          {
+            "startMs": 1787976314000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787976319000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787976325000,
+            "durSec": 5
+          },
+          {
+            "startMs": 1787976334000,
+            "durSec": 3
+          },
+          {
+            "startMs": 1787976477000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787976486000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787976501000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787976514000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787976519000,
+            "durSec": 4
+          },
+          {
+            "startMs": 1787976539000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787976546000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787976553000,
+            "durSec": 3
+          },
+          {
+            "startMs": 1787976579000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787976585000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787976594000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787976599000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787976604000,
+            "durSec": 7
+          },
+          {
+            "startMs": 1787976614000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787976663000,
+            "durSec": 4
+          },
+          {
+            "startMs": 1787976679000,
+            "durSec": 7
+          },
+          {
+            "startMs": 1787976691000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787976697000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787976701000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787976728000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787976739000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787976768000,
+            "durSec": 13
+          },
+          {
+            "startMs": 1787976809000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787976815000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787976820000,
+            "durSec": 6
+          },
+          {
+            "startMs": 1787976830000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787976887000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787976891000,
+            "durSec": 3
+          },
+          {
+            "startMs": 1787976904000,
+            "durSec": 3
+          },
+          {
+            "startMs": 1787976910000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787976916000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787976921000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787976928000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787976934000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787976938000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787976964000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787976972000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787976980000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787976989000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787976995000,
+            "durSec": 6
+          },
+          {
+            "startMs": 1787977021000,
+            "durSec": 10
+          },
+          {
+            "startMs": 1787977044000,
+            "durSec": 7
+          },
+          {
+            "startMs": 1787977068000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787977078000,
+            "durSec": 3
+          },
+          {
+            "startMs": 1787977085000,
+            "durSec": 7
+          },
+          {
+            "startMs": 1787977095000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787977123000,
+            "durSec": 4
+          },
+          {
+            "startMs": 1787977131000,
+            "durSec": 3
+          },
+          {
+            "startMs": 1787977137000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787977142000,
+            "durSec": 7
+          },
+          {
+            "startMs": 1787977152000,
+            "durSec": 5
+          },
+          {
+            "startMs": 1787977181000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787977185000,
+            "durSec": 3
+          },
+          {
+            "startMs": 1787977194000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787977218000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787977223000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787977227000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787977252000,
+            "durSec": 4
+          },
+          {
+            "startMs": 1787977259000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787977266000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787977271000,
+            "durSec": 5
+          },
+          {
+            "startMs": 1787977279000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787977303000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787977308000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787977313000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787977351000,
+            "durSec": 5
+          },
+          {
+            "startMs": 1787977360000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787977385000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787977390000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787977395000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787977423000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787977428000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787977436000,
+            "durSec": 3
+          },
+          {
+            "startMs": 1787977442000,
+            "durSec": 7
+          },
+          {
+            "startMs": 1787977474000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787977479000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787977487000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787977491000,
+            "durSec": 6
+          },
+          {
+            "startMs": 1787977501000,
+            "durSec": 4
+          },
+          {
+            "startMs": 1787977566000,
+            "durSec": 5
+          },
+          {
+            "startMs": 1787977578000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787977585000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787977609000,
+            "durSec": 3
+          },
+          {
+            "startMs": 1787977615000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787977645000,
+            "durSec": 3
+          },
+          {
+            "startMs": 1787977673000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787977714000,
+            "durSec": 5
+          },
+          {
+            "startMs": 1787977722000,
+            "durSec": 3
+          },
+          {
+            "startMs": 1787977745000,
+            "durSec": 5
+          },
+          {
+            "startMs": 1787977756000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787977787000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787977792000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787977859000,
+            "durSec": 3
+          },
+          {
+            "startMs": 1787977867000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787977875000,
+            "durSec": 5
+          },
+          {
+            "startMs": 1787977904000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787977926000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787977961000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787977977000,
+            "durSec": 3
+          },
+          {
+            "startMs": 1787977983000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787977988000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787978022000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787978029000,
+            "durSec": 3
+          },
+          {
+            "startMs": 1787978036000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787978087000,
+            "durSec": 3
+          },
+          {
+            "startMs": 1787978097000,
+            "durSec": 3
+          },
+          {
+            "startMs": 1787978103000,
+            "durSec": 3
+          },
+          {
+            "startMs": 1787978128000,
+            "durSec": 3
+          },
+          {
+            "startMs": 1787978136000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787978142000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787978192000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787978227000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787978255000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787978262000,
+            "durSec": 4
+          },
+          {
+            "startMs": 1787978270000,
+            "durSec": 3
+          },
+          {
+            "startMs": 1787978278000,
+            "durSec": 6
+          },
+          {
+            "startMs": 1787978289000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787978317000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787978323000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787978333000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787978338000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787978343000,
+            "durSec": 3
+          },
+          {
+            "startMs": 1787978385000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787978389000,
+            "durSec": 4
+          },
+          {
+            "startMs": 1787978420000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787978425000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787978429000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787978458000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787978462000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787978469000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787978501000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787978511000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787978517000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787978522000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787978549000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787978554000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787978592000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787978602000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787978610000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787978615000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787978624000,
+            "durSec": 3
+          },
+          {
+            "startMs": 1787978662000,
+            "durSec": 4
+          },
+          {
+            "startMs": 1787978679000,
+            "durSec": 3
+          },
+          {
+            "startMs": 1787978706000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787978714000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787978734000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787978743000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787978765000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787978771000,
+            "durSec": 3
+          },
+          {
+            "startMs": 1787978777000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787978861000,
+            "durSec": 3
+          },
+          {
+            "startMs": 1787978868000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787978875000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787978887000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787978922000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787978936000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787978943000,
+            "durSec": 3
+          },
+          {
+            "startMs": 1787978972000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787978977000,
+            "durSec": 3
+          },
+          {
+            "startMs": 1787978988000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787978994000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787979019000,
+            "durSec": 3
+          },
+          {
+            "startMs": 1787979026000,
+            "durSec": 3
+          },
+          {
+            "startMs": 1787979034000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787979075000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787979087000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787979094000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787979098000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787979103000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787979109000,
+            "durSec": 4
+          },
+          {
+            "startMs": 1787979172000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787979176000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787979180000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787979211000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787979215000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787979249000,
+            "durSec": 3
+          },
+          {
+            "startMs": 1787979255000,
+            "durSec": 3
+          },
+          {
+            "startMs": 1787979262000,
+            "durSec": 4
+          },
+          {
+            "startMs": 1787979270000,
+            "durSec": 3
+          },
+          {
+            "startMs": 1787979276000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787979308000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787979316000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787979360000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787979370000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787979375000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787979412000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787979468000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787979477000,
+            "durSec": 5
+          },
+          {
+            "startMs": 1787979489000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787979497000,
+            "durSec": 4
+          },
+          {
+            "startMs": 1787979504000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787979551000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787979557000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787979565000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787979572000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787979577000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787979605000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787979674000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787979681000,
+            "durSec": 3
+          },
+          {
+            "startMs": 1787979695000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787979702000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787979734000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787979741000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787979882000,
+            "durSec": 3
+          },
+          {
+            "startMs": 1787979888000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787979926000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787979940000,
+            "durSec": 3
+          },
+          {
+            "startMs": 1787979975000,
+            "durSec": 3
+          },
+          {
+            "startMs": 1787980016000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787980068000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787980077000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787980081000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787980160000,
+            "durSec": 3
+          },
+          {
+            "startMs": 1787980166000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787980191000,
+            "durSec": 3
+          },
+          {
+            "startMs": 1787980201000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787980210000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787980244000,
+            "durSec": 3
+          },
+          {
+            "startMs": 1787980336000,
+            "durSec": 3
+          },
+          {
+            "startMs": 1787980342000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787980350000,
+            "durSec": 4
+          },
+          {
+            "startMs": 1787980357000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787980383000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787980389000,
+            "durSec": 3
+          },
+          {
+            "startMs": 1787980399000,
+            "durSec": 4
+          },
+          {
+            "startMs": 1787980409000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787980442000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787980484000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787980489000,
+            "durSec": 3
+          },
+          {
+            "startMs": 1787980518000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787980523000,
+            "durSec": 3
+          },
+          {
+            "startMs": 1787980548000,
+            "durSec": 8
+          },
+          {
+            "startMs": 1787980585000,
+            "durSec": 3
+          },
+          {
+            "startMs": 1787980601000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787980635000,
+            "durSec": 3
+          },
+          {
+            "startMs": 1787980646000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787980666000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787980710000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787980718000,
+            "durSec": 3
+          },
+          {
+            "startMs": 1787980750000,
+            "durSec": 4
+          },
+          {
+            "startMs": 1787980763000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787980768000,
+            "durSec": 4
+          },
+          {
+            "startMs": 1787980777000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787980818000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787980842000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787980846000,
+            "durSec": 3
+          },
+          {
+            "startMs": 1787980853000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787980859000,
+            "durSec": 3
+          },
+          {
+            "startMs": 1787980867000,
+            "durSec": 4
+          },
+          {
+            "startMs": 1787980902000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787980907000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787980911000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787980919000,
+            "durSec": 5
+          },
+          {
+            "startMs": 1787980927000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787980938000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787980942000,
+            "durSec": 6
+          },
+          {
+            "startMs": 1787980970000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787980984000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787981014000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787981021000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787981046000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787981052000,
+            "durSec": 3
+          },
+          {
+            "startMs": 1787981149000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787981158000,
+            "durSec": 6
+          },
+          {
+            "startMs": 1787981191000,
+            "durSec": 3
+          },
+          {
+            "startMs": 1787981211000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787981215000,
+            "durSec": 3
+          },
+          {
+            "startMs": 1787981221000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787981246000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787981250000,
+            "durSec": 3
+          },
+          {
+            "startMs": 1787981258000,
+            "durSec": 4
+          },
+          {
+            "startMs": 1787981268000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787981280000,
+            "durSec": 5
+          },
+          {
+            "startMs": 1787981313000,
+            "durSec": 3
+          },
+          {
+            "startMs": 1787981322000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787981332000,
+            "durSec": 7
+          },
+          {
+            "startMs": 1787981343000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787981348000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787981485000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787981491000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787981519000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787981525000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787981529000,
+            "durSec": 3
+          },
+          {
+            "startMs": 1787981537000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787981545000,
+            "durSec": 3
+          },
+          {
+            "startMs": 1787981575000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787981588000,
+            "durSec": 3
+          },
+          {
+            "startMs": 1787981594000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787981600000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787981608000,
+            "durSec": 3
+          },
+          {
+            "startMs": 1787981614000,
+            "durSec": 3
+          },
+          {
+            "startMs": 1787981646000,
+            "durSec": 3
+          },
+          {
+            "startMs": 1787981654000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787981663000,
+            "durSec": 3
+          },
+          {
+            "startMs": 1787981670000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787981674000,
+            "durSec": 6
+          },
+          {
+            "startMs": 1787981685000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787981722000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787981728000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787981732000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787981762000,
+            "durSec": 5
+          },
+          {
+            "startMs": 1787981805000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787981811000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787981819000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787981831000,
+            "durSec": 4
+          },
+          {
+            "startMs": 1787981843000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787981868000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787981872000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787981880000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787981884000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787981889000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787981912000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787981919000,
+            "durSec": 5
+          },
+          {
+            "startMs": 1787981957000,
+            "durSec": 4
+          },
+          {
+            "startMs": 1787981987000,
+            "durSec": 4
+          },
+          {
+            "startMs": 1787982012000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787982021000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787982033000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787982037000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787982136000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787982153000,
+            "durSec": 7
+          },
+          {
+            "startMs": 1787982168000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787982198000,
+            "durSec": 3
+          },
+          {
+            "startMs": 1787982227000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787982232000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787982237000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787982273000,
+            "durSec": 6
+          },
+          {
+            "startMs": 1787982304000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787982308000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787982315000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787982356000,
+            "durSec": 3
+          },
+          {
+            "startMs": 1787982362000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787982392000,
+            "durSec": 3
+          },
+          {
+            "startMs": 1787982398000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787982460000,
+            "durSec": 5
+          },
+          {
+            "startMs": 1787982495000,
+            "durSec": 6
+          },
+          {
+            "startMs": 1787982505000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787982534000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787982621000,
+            "durSec": 3
+          },
+          {
+            "startMs": 1787982630000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787982657000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787982693000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787982697000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787982730000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787982736000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787982799000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787982811000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787982817000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787982821000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787982851000,
+            "durSec": 3
+          },
+          {
+            "startMs": 1787982861000,
+            "durSec": 3
+          },
+          {
+            "startMs": 1787982868000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787982872000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787982900000,
+            "durSec": 4
+          },
+          {
+            "startMs": 1787982909000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787982933000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787982940000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787982951000,
+            "durSec": 3
+          },
+          {
+            "startMs": 1787983001000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787983007000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787983032000,
+            "durSec": 4
+          },
+          {
+            "startMs": 1787983041000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787983133000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787983137000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787983169000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787983174000,
+            "durSec": 3
+          },
+          {
+            "startMs": 1787983187000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787983191000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787983197000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787983202000,
+            "durSec": 4
+          },
+          {
+            "startMs": 1787983210000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787983276000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787983284000,
+            "durSec": 6
+          },
+          {
+            "startMs": 1787983293000,
+            "durSec": 5
+          },
+          {
+            "startMs": 1787983302000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787983343000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787983351000,
+            "durSec": 3
+          },
+          {
+            "startMs": 1787983377000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787983383000,
+            "durSec": 3
+          },
+          {
+            "startMs": 1787983389000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787983398000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787983465000,
+            "durSec": 7
+          },
+          {
+            "startMs": 1787983497000,
+            "durSec": 4
+          },
+          {
+            "startMs": 1787983507000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787983532000,
+            "durSec": 3
+          },
+          {
+            "startMs": 1787983542000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787983547000,
+            "durSec": 4
+          },
+          {
+            "startMs": 1787983557000,
+            "durSec": 3
+          },
+          {
+            "startMs": 1787983567000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787983571000,
+            "durSec": 3
+          },
+          {
+            "startMs": 1787983578000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787983602000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787983608000,
+            "durSec": 3
+          },
+          {
+            "startMs": 1787983616000,
+            "durSec": 5
+          },
+          {
+            "startMs": 1787983626000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787983647000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787983654000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787983659000,
+            "durSec": 6
+          },
+          {
+            "startMs": 1787983688000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787983693000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787983698000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787983722000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787983729000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787983734000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787983781000,
+            "durSec": 3
+          },
+          {
+            "startMs": 1787983787000,
+            "durSec": 4
+          },
+          {
+            "startMs": 1787983878000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787983884000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787983910000,
+            "durSec": 3
+          },
+          {
+            "startMs": 1787983918000,
+            "durSec": 2
+          },
+          {
+            "startMs": 1787983944000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787983948000,
+            "durSec": 3
+          },
+          {
+            "startMs": 1787984009000,
+            "durSec": 4
+          },
+          {
+            "startMs": 1787984022000,
+            "durSec": 1
+          },
+          {
+            "startMs": 1787984028000,
+            "durSec": 3
+          },
+          {
+            "startMs": 1787984056000,
+            "durSec": 4
+          },
+          {
+            "startMs": 1787984063000,
+            "durSec": 2
+          }
+        ],
+        "recordedSec": 10516,
+        "nWithDuration": 994,
+        "n": 994,
+        "source": "sensor-dropout"
+      },
       "contentId": null,
       "provenance": null,
       "kernel": {
@@ -54151,9 +58212,10 @@
         "meanSpo2": 96.2,
         "minSpo2": 89,
         "maxSpo2": 99,
-        "spo2Std": 1.31,
-        "t95pct": 7.7,
-        "t90pct": 0.2,
+        "spo2Std": 1.25,
+        "t95pct": 7.6,
+        "t90pct": 0.1,
+        "spo2MeasuredSec": 16142,
         "meanHr": 54.1,
         "minHr": 43,
         "maxHr": 93,
@@ -54165,16 +58227,29 @@
         "startTs": 1787959367000,
         "artifactHrCleaned": 59,
         "artifactSpikesRemoved": 0,
-        "minSpo2Raw": 79,
-        "nadirArtifactExcluded": 120
+        "minSpo2Raw": 82,
+        "nadirArtifactExcluded": 98,
+        "motionOverlap": {
+          "reason": null,
+          "below90N": 24,
+          "below90MovingN": 0,
+          "below90MotionAbsentN": 0,
+          "below90MovingPct": 0,
+          "nadirMoving": false
+        },
+        "spo2RunLongestSamples": 205,
+        "spo2RunLongestSec": 405,
+        "spo2RunPulseFrozen": false,
+        "spo2RunPulseSamples": 205,
+        "recordedMin": 175.3
       },
       "summary": {
         "ranked": [
           {
             "key": "odi1",
             "label": "ODI-1/hr",
-            "value": 42.9,
-            "displayVal": "42.9/hr",
+            "value": 43.3,
+            "displayVal": "43.3/hr",
             "score": 8,
             "sev": "r",
             "cat": "spo2"
@@ -54182,18 +58257,9 @@
           {
             "key": "recIdx",
             "label": "Recovery Idx",
-            "value": 0.063,
-            "displayVal": 0.063,
+            "value": 0.066,
+            "displayVal": 0.066,
             "score": 8,
-            "sev": "r",
-            "cat": null
-          },
-          {
-            "key": "hbRate",
-            "label": "Hypoxic Burden",
-            "value": 5,
-            "displayVal": "5%-min/hr",
-            "score": 7,
             "sev": "r",
             "cat": null
           },
@@ -54207,10 +58273,19 @@
             "cat": "spo2"
           },
           {
+            "key": "hbRate",
+            "label": "Hypoxic Burden",
+            "value": 4.6,
+            "displayVal": "4.6%-min/hr",
+            "score": 5,
+            "sev": "w",
+            "cat": null
+          },
+          {
             "key": "hypLoad",
             "label": "Hypoxic Load",
-            "value": 4.784,
-            "displayVal": 4.784,
+            "value": 4.984,
+            "displayVal": 4.984,
             "score": 5,
             "sev": "w",
             "cat": null
@@ -54218,8 +58293,8 @@
           {
             "key": "nsi",
             "label": "NSI",
-            "value": 51,
-            "displayVal": 51,
+            "value": 47,
+            "displayVal": 47,
             "score": 5,
             "sev": "w",
             "cat": "hr"
@@ -54227,8 +58302,8 @@
           {
             "key": "t95",
             "label": "T95%",
-            "value": 7.7,
-            "displayVal": "7.7%",
+            "value": 7.6,
+            "displayVal": "7.6%",
             "score": 4,
             "sev": "w",
             "cat": "spo2"
@@ -54236,11 +58311,20 @@
           {
             "key": "sbii",
             "label": "SBII",
-            "value": 6.538,
-            "displayVal": "6.538 %²·min/hr",
+            "value": 6.57,
+            "displayVal": "6.57 %²·min/hr",
             "score": 4,
             "sev": "g",
             "cat": "spo2"
+          },
+          {
+            "key": "ahiLapatA2a",
+            "label": "AHI Estimate",
+            "value": 5.8,
+            "displayVal": 5.8,
+            "score": 3,
+            "sev": "w",
+            "cat": null
           },
           {
             "key": "cs",
@@ -54254,8 +58338,8 @@
           {
             "key": "worst10",
             "label": "Worst 10min SpO₂",
-            "value": 93.48,
-            "displayVal": "93.48%",
+            "value": 93.47,
+            "displayVal": "93.47%",
             "score": 2,
             "sev": "g",
             "cat": null
@@ -54263,8 +58347,8 @@
           {
             "key": "ct94",
             "label": "CT<94%",
-            "value": 4.33,
-            "displayVal": "4.33%",
+            "value": 4.2,
+            "displayVal": "4.2%",
             "score": 1,
             "sev": "g",
             "cat": null
@@ -54290,8 +58374,8 @@
           {
             "key": "odi3",
             "label": "ODI-3/hr",
-            "value": 2.4,
-            "displayVal": "2.4/hr",
+            "value": 2.5,
+            "displayVal": "2.5/hr",
             "score": 0,
             "sev": "g",
             "cat": "spo2"
@@ -54319,15 +58403,6 @@
             "label": "OxyCrash/hr",
             "value": 0.4,
             "displayVal": "0.4/hr",
-            "score": 0,
-            "sev": "g",
-            "cat": null
-          },
-          {
-            "key": "ahiEst",
-            "label": "AHI Estimate",
-            "value": 1,
-            "displayVal": 1,
             "score": 0,
             "sev": "g",
             "cat": null
@@ -54362,8 +58437,8 @@
           {
             "key": "ssi",
             "label": "Symp Surge",
-            "value": 0.129,
-            "displayVal": 0.129,
+            "value": 0.133,
+            "displayVal": 0.133,
             "score": 0,
             "sev": "g",
             "cat": null
@@ -54407,8 +58482,8 @@
           {
             "key": "wtdsi",
             "label": "WtDSI",
-            "value": 0.557,
-            "displayVal": 0.557,
+            "value": 0.543,
+            "displayVal": 0.543,
             "score": 0,
             "sev": "g",
             "cat": "spo2"
@@ -54418,8 +58493,8 @@
           {
             "key": "odi1",
             "label": "ODI-1/hr",
-            "value": 42.9,
-            "displayVal": "42.9/hr",
+            "value": 43.3,
+            "displayVal": "43.3/hr",
             "score": 8,
             "sev": "r",
             "cat": "spo2"
@@ -54427,18 +58502,9 @@
           {
             "key": "recIdx",
             "label": "Recovery Idx",
-            "value": 0.063,
-            "displayVal": 0.063,
+            "value": 0.066,
+            "displayVal": 0.066,
             "score": 8,
-            "sev": "r",
-            "cat": null
-          },
-          {
-            "key": "hbRate",
-            "label": "Hypoxic Burden",
-            "value": 5,
-            "displayVal": "5%-min/hr",
-            "score": 7,
             "sev": "r",
             "cat": null
           },
@@ -54452,50 +58518,66 @@
             "cat": "spo2"
           },
           {
+            "key": "hbRate",
+            "label": "Hypoxic Burden",
+            "value": 4.6,
+            "displayVal": "4.6%-min/hr",
+            "score": 5,
+            "sev": "w",
+            "cat": null
+          },
+          {
             "key": "hypLoad",
             "label": "Hypoxic Load",
-            "value": 4.784,
-            "displayVal": 4.784,
+            "value": 4.984,
+            "displayVal": 4.984,
             "score": 5,
             "sev": "w",
             "cat": null
           }
         ],
-        "impression": "Clean night: ODI-1/hr 42.9/hr, impaired SpO₂ recovery (idx 0.063).",
-        "overallScore": 7
+        "impression": "Clean night: ODI-1/hr 43.3/hr, impaired SpO₂ recovery (idx 0.066).",
+        "impressionCites": [
+          "ODI-1/hr",
+          "Recovery Idx"
+        ],
+        "overallScore": 6
       },
       "odi4": {
         "rate": 0.9,
-        "count": 4
+        "count": 4,
+        "artifactExcluded": 3
       },
       "odi3": {
-        "rate": 2.4,
+        "rate": 2.5,
         "count": 11
       },
       "hrv": {
-        "hrSdnnProxy": 5.28,
-        "hrSdnn": 5.28,
+        "hrSdnnProxy": 5.27,
+        "hrSdnn": 5.27,
         "pnn3": 0.5,
         "hrFloor": 47,
-        "hrSlope": 1.37,
-        "rsaProxy": 0.352,
+        "hrSlope": 1.38,
+        "rsaProxy": 0.342,
         "rmssd": 0.61,
+        "sdsd": 0.61,
+        "sdsdReason": null,
         "maxHr": 93,
-        "n": 16083,
-        "hrPairs": 8358
+        "n": 16045,
+        "hrPairs": 8346
       },
       "hypoxicBurden": {
-        "total": 22.6,
-        "rate": 5,
-        "measuredSec": 16180
+        "total": 20.6,
+        "rate": 4.6,
+        "measuredSec": 16142
       },
       "measurement": {
         "meanSpo2": {
           "metricId": "meanSpo2",
           "value": 96.2,
           "window": {
-            "startTMs": 1787959367000,
-            "endTMs": 1787984065000,
+            "startTMs": 1787959427000,
+            "endTMs": 1787984013000,
             "clockDomain": "device",
             "timingSource": "device",
             "spreadMs": null,
@@ -54511,8 +58593,8 @@
           },
           "basis": "measured",
           "quality": {
-            "n": 16180,
-            "durationMin": 411.6
+            "n": 16142,
+            "durationMin": 409.8
           },
           "uncertainty": null,
           "uncertaintyReason": "not estimated — this node carries no uncertainty model for whole-night oximetry summaries",
@@ -54520,10 +58602,10 @@
         },
         "t90": {
           "metricId": "t90",
-          "value": 0.2,
+          "value": 0.1,
           "window": {
-            "startTMs": 1787959367000,
-            "endTMs": 1787984065000,
+            "startTMs": 1787959427000,
+            "endTMs": 1787984013000,
             "clockDomain": "device",
             "timingSource": "device",
             "spreadMs": null,
@@ -54539,8 +58621,8 @@
           },
           "basis": "measured",
           "quality": {
-            "n": 16180,
-            "durationMin": 411.6
+            "n": 16142,
+            "durationMin": 409.8
           },
           "uncertainty": null,
           "uncertaintyReason": "not estimated — this node carries no uncertainty model for whole-night oximetry summaries",
@@ -54550,8 +58632,8 @@
           "metricId": "odi4",
           "value": 0.9,
           "window": {
-            "startTMs": 1787959367000,
-            "endTMs": 1787984065000,
+            "startTMs": 1787959427000,
+            "endTMs": 1787984013000,
             "clockDomain": "device",
             "timingSource": "device",
             "spreadMs": null,
@@ -54567,8 +58649,8 @@
           },
           "basis": "derived",
           "quality": {
-            "n": 16180,
-            "durationMin": 411.6
+            "n": 16142,
+            "durationMin": 409.8
           },
           "uncertainty": null,
           "uncertaintyReason": "not estimated — this node carries no uncertainty model for whole-night oximetry summaries",
@@ -54576,10 +58658,10 @@
         },
         "hypoxicBurden": {
           "metricId": "hypoxicBurden",
-          "value": 5,
+          "value": 4.6,
           "window": {
-            "startTMs": 1787959367000,
-            "endTMs": 1787984065000,
+            "startTMs": 1787959427000,
+            "endTMs": 1787984013000,
             "clockDomain": "device",
             "timingSource": "device",
             "spreadMs": null,
@@ -54595,8 +58677,8 @@
           },
           "basis": "derived",
           "quality": {
-            "n": 16180,
-            "durationMin": 411.6
+            "n": 16142,
+            "durationMin": 409.8
           },
           "uncertainty": null,
           "uncertaintyReason": "not estimated — this node carries no uncertainty model for whole-night oximetry summaries",
@@ -54610,49 +58692,58 @@
         "totalWindows": 9,
         "windows": [
           {
-            "start": "23:22",
+            "start": "23:23",
             "motionPct": 1.2,
-            "samples": 1800
+            "samples": 1800,
+            "read": 1800
           },
           {
             "start": "23:54",
             "motionPct": 0.9,
-            "samples": 1800
+            "samples": 1800,
+            "read": 1800
           },
           {
             "start": "00:25",
             "motionPct": 0,
-            "samples": 1800
+            "samples": 1800,
+            "read": 1800
           },
           {
             "start": "00:55",
             "motionPct": 0,
-            "samples": 1800
+            "samples": 1800,
+            "read": 1800
           },
           {
             "start": "01:26",
             "motionPct": 0.1,
-            "samples": 1800
+            "samples": 1800,
+            "read": 1800
           },
           {
             "start": "02:08",
             "motionPct": 0,
-            "samples": 1800
+            "samples": 1800,
+            "read": 1800
           },
           {
-            "start": "03:08",
+            "start": "03:09",
             "motionPct": 0,
-            "samples": 1800
+            "samples": 1800,
+            "read": 1800
           },
           {
             "start": "04:03",
             "motionPct": 0,
-            "samples": 1800
+            "samples": 1800,
+            "read": 1800
           },
           {
             "start": "05:05",
             "motionPct": 0,
-            "samples": 1780
+            "samples": 1742,
+            "read": 1742
           }
         ]
       },
@@ -54663,11 +58754,11 @@
         "posShifts": 0
       },
       "desatProfile": {
-        "deltaIndex": 0.358,
-        "spo2CoV": 1.36,
-        "tAucWeighted": 5334,
-        "auc90Total": 3.4,
-        "auc90Rate": 0.76,
+        "deltaIndex": 0.351,
+        "spo2CoV": 1.3,
+        "tAucWeighted": 4736,
+        "auc90Total": 2.1,
+        "auc90Rate": 0.47,
         "nadir": {
           "count": 4,
           "recoveredCount": 3,
@@ -54870,54 +58961,36 @@
             "tMs": 1787983871000,
             "startTMs": 1787983871000,
             "endTMs": 1787983907000
-          },
-          {
-            "depth": 4,
-            "duration": 15,
-            "recovery": null,
-            "startIdx": 16165,
-            "nadirIdx": 16165,
-            "endIdx": 16179,
-            "nadir": 93,
-            "recoverySlope": null,
-            "onset": 16165,
-            "artifact": true,
-            "reason": "nonphysiologic-kinetics",
-            "sqi": 0.2,
-            "fallRate": 2,
-            "pulseValid": 1,
-            "tMs": 1787984053000,
-            "startTMs": 1787984053000,
-            "endTMs": 1787984065000
           }
         ],
-        "artifactCount": 4,
+        "artifactCount": 3,
         "dip3Rate": 6
       },
       "hrProfile": {
-        "circadianScore": 6.78,
-        "decCapacity": 0.68,
-        "apEn": 1.1058,
+        "circadianScore": 6.83,
+        "decCapacity": 0.66,
+        "apEn": 1.1288,
         "bradyCount": 0,
         "tachyCount": 0,
-        "hrCoveredN": 16083,
-        "hrSpanN": 16083
+        "hrCoveredN": 16045,
+        "hrSpanN": 16045
       },
       "crossSignal": {
         "autoArousalIdx": 0.7,
-        "crcIdx": -0.237,
+        "crcIdx": -0.23,
         "divergeCount": 0,
-        "divergePct": 0,
+        "divergePct": null,
+        "divergePctReason": "no oscillation episode",
         "hrRecovery": null
       },
       "spo2Advanced": {
-        "wtdsi": 0.557,
+        "wtdsi": 0.543,
         "spo2IQR": 1,
-        "condMeanBelow94": 92.06,
-        "condPctBelow94": 4.3,
-        "condPctN": 16180,
+        "condMeanBelow94": 92.17,
+        "condPctBelow94": 4.2,
+        "condPctN": 16142,
         "nadirBins": {
-          "above91": 5,
+          "above91": 4,
           "b90_91": 4,
           "b88_89": 0,
           "b85_87": 0,
@@ -54927,19 +59000,19 @@
       "hrAdvanced": {
         "rmssd": 0.61,
         "hrIQR": 7,
-        "meanHRpb": 55.5,
-        "meanHRnonPb": 54,
-        "hrPbContrast": 1.5,
-        "hrPairs": 8358
+        "meanHRpb": 57.2,
+        "meanHRnonPb": 53.8,
+        "hrPbContrast": 3.4,
+        "hrPairs": 8346
       },
       "composite": {
         "couplingScore": 25,
         "sfi": 0.1,
-        "nsi": 51,
+        "nsi": 47,
         "nsiComponents": 4
       },
       "sbii": {
-        "sbii": 6.538,
+        "sbii": 6.57,
         "sbiiQ": "Q3"
       },
       "pred3p": {
@@ -54953,34 +59026,35 @@
         "desSevAbsentSec": 0
       },
       "ctPrecise": {
-        "ct90s": 33,
-        "ct89s": 24,
-        "ct88s": 24,
-        "ct85s": 24,
-        "ct80s": 8,
-        "ct90m": 0.6,
-        "ct89m": 0.4,
-        "ct88m": 0.4,
-        "ct85m": 0.4,
-        "ct90n": 31,
-        "ct89n": 22,
-        "ct88n": 22,
-        "ct85n": 22,
-        "ct80n": 7,
+        "ct90s": 25,
+        "ct89s": 16,
+        "ct88s": 16,
+        "ct85s": 16,
+        "ct80s": 0,
+        "ct90m": 0.4,
+        "ct89m": 0.3,
+        "ct88m": 0.3,
+        "ct85m": 0.3,
+        "ct90n": 24,
+        "ct89n": 15,
+        "ct88n": 15,
+        "ct85n": 15,
+        "ct80n": 0,
         "ctSource": "stamps",
         "ctCadenceMs": 1000,
-        "ctCoveredSec": 14861,
-        "ctUncoveredSec": 9838
+        "ctCoveredSec": 14831,
+        "ctUncoveredSec": 9748,
+        "ctAbsentSec": 0
       },
       "sleepStability": {
-        "score": 77,
+        "score": 78,
         "grade": "Fair",
         "components": {
-          "spo2Stab": 46,
+          "spo2Stab": 50,
           "hrFloor": 100,
           "motion": 100,
           "pb": 100,
-          "hypoxicBurden": 67,
+          "hypoxicBurden": 69,
           "t95": 62
         }
       },
@@ -55011,20 +59085,33 @@
       },
       "flags": [
         "HR_ARTIFACT_CLEANED(59)",
-        "SPO2_NADIR_GATED(79→89)"
+        "SPO2_NADIR_GATED(82→89)"
       ],
       "newMetrics": {
         "spo2Drift": {
-          "driftSlope": -0.0188,
-          "driftPerHr": -0.226,
-          "driftR2": 0.101,
+          "driftSlope": -0.0196,
+          "driftPerHr": -0.235,
+          "driftR2": 0.114,
           "driftWindows": 53,
           "driftWindowsPossible": 53,
           "driftLabel": "Stable"
         },
         "odi2": {
-          "odi2Count": 33,
-          "odi2Rate": 7.34
+          "odi2Count": 32,
+          "odi2Rate": 7.14
+        },
+        "odiMeanBaseline": {
+          "criterion": "trailing mean of the measured SpO2 in the last 120 s, frozen at onset; a run at or below baseline - drop lasting 10 to 120 s",
+          "measuredHours": 4.48,
+          "odi3MeanBlCount": 2,
+          "odi3MeanBl": 0.4,
+          "odi4MeanBlCount": 1,
+          "odi4MeanBl": 0.2,
+          "cutByGap3": 0,
+          "cutByGap4": 0,
+          "overMax3": 0,
+          "overMax4": 0,
+          "reason": null
         },
         "spo2Overshoot": {
           "overshootMean": 0.51,
@@ -55035,17 +59122,17 @@
           "ac1": 0.973,
           "ac1Label": "Sustained (hypoventilation)",
           "basis": "wholeRecord",
-          "nMeasured": 16180,
-          "nTotal": 16180,
-          "nPairs": 16179
+          "nMeasured": 16142,
+          "nTotal": 16142,
+          "nPairs": 16141
         },
         "hrFreqBands": {
           "hrBandsN": 14400,
           "hrBandsTotal": 14400,
-          "hrLfPow": 4.8,
+          "hrLfPow": 4.3,
           "hrHfPow": 0.3,
-          "hrLfHf": 12.73,
-          "hrLfHfLabel": "Not resolvable — band ratio outside physiology at 1 Hz",
+          "hrLfHf": 9.07,
+          "hrLfHfLabel": "SNS dominant",
           "basis": "medianOf30minWindows",
           "windowsUsed": 8
         },
@@ -55061,19 +59148,19 @@
           "hrAsymLabel": "Symmetric"
         },
         "hrQuartiles": {
-          "hrQ1": 50.8,
+          "hrQ1": 50.7,
           "hrQ2": 53.2,
           "hrQ3": 54.8,
           "hrQ4": 57.6,
-          "hrArc": 4,
+          "hrArc": 4.1,
           "remReemergence": true,
           "hrArcLabel": "Rising (arousal)",
-          "hrCoveredN": 16180,
-          "hrSpanN": 16180
+          "hrCoveredN": 16142,
+          "hrSpanN": 16142
         },
         "spo2HRLag": {
-          "crossCorrLag": 46,
-          "crossCorrPeak": 0.099,
+          "crossCorrLag": 38,
+          "crossCorrPeak": 0.1,
           "crossCorrLabel": "Delayed lag",
           "basis": "medianOf30minWindows",
           "windowsUsed": 8
@@ -55085,17 +59172,17 @@
           "spikeRiseLabel": "Moderate"
         },
         "dataGaps": {
-          "gapCount": 2172,
+          "gapCount": 2165,
           "maxGapSec": 133,
-          "gapPct": 57.4,
+          "gapPct": 57.3,
           "gapLabel": "Significant gap (>2min)"
         },
         "hrFlatlines": {
-          "flatlineCount": 29,
+          "flatlineCount": 28,
           "maxFlatlineSec": 59,
           "flatlineLabel": "Frequent (firmware artifact)",
-          "nMeasured": 16180,
-          "nTotal": 16180
+          "nMeasured": 16142,
+          "nTotal": 16142
         },
         "spo2Ceiling": {
           "ceilingRuns": 1,
@@ -55104,7 +59191,7 @@
           "ceilingLabel": "Occasional"
         },
         "odri": {
-          "odri": 0.056,
+          "odri": 0.058,
           "odriLabel": "Low (mixed/OA)"
         },
         "spo2Pct": {
@@ -55115,60 +59202,61 @@
           "spo2P90": 97,
           "spo2IQR": 1
         },
+        "spo2PctReason": null,
         "spo2Shape": {
-          "spo2Mean": 96.16,
-          "spo2SD": 1.31,
-          "spo2Skew": -3.293,
-          "spo2Kurt": 30.548,
-          "spo2ExcessKurt": 27.548,
+          "spo2Mean": 96.18,
+          "spo2SD": 1.25,
+          "spo2Skew": -2.632,
+          "spo2Kurt": 20.904,
+          "spo2ExcessKurt": 17.904,
           "spo2SkewLabel": "Left-skewed (hypox burden)",
           "spo2KurtLabel": "Leptokurtic (heavy tails/events)",
-          "nMeasured": 16180,
-          "nTotal": 16180
+          "nMeasured": 16142,
+          "nTotal": 16142
         },
         "hrCV": {
-          "hrCV": 9.79,
+          "hrCV": 9.77,
           "hrCVmean": 54.1,
-          "hrCVsd": 5.3,
+          "hrCVsd": 5.29,
           "hrCVlabel": "Moderate",
-          "nMeasured": 16180,
-          "nTotal": 16180
+          "nMeasured": 16142,
+          "nTotal": 16142
         },
         "hypDose": {
-          "hd94": 1359,
-          "hd90": 206,
-          "hd88": 153,
-          "hd94PerHr": 302.4,
-          "desatAUC": 2284,
+          "hd94": 1239,
+          "hd90": 129,
+          "hd88": 90,
+          "hd94PerHr": 276.3,
+          "desatAUC": 2244,
           "hd94Label": "High (>200/hr)",
-          "nMeasured": 16180,
-          "nTotal": 16180
+          "nMeasured": 16142,
+          "nTotal": 16142
         },
         "t88t85": {
-          "t88Sec": 22,
-          "t88Min": 0.4,
-          "t88Pct": 0.14,
-          "t85Sec": 22,
-          "t85Min": 0.4,
-          "t85Pct": 0.14,
+          "t88Sec": 15,
+          "t88Min": 0.3,
+          "t88Pct": 0.09,
+          "t85Sec": 15,
+          "t85Min": 0.3,
+          "t85Pct": 0.09,
           "t88Label": "Present",
-          "nMeasured": 16180,
-          "nTotal": 16180
+          "nMeasured": 16142,
+          "nTotal": 16142
         },
         "lcsp": {
-          "lcspSec": 8734,
-          "lcspMin": 145.6,
+          "lcspSec": 8703,
+          "lcspMin": 145.1,
           "lcspStartMin": 124,
           "lcspLabel": "Good (≥90min)"
         },
         "poincare": {
           "sd1": 0.63,
-          "sd2": 7.47,
+          "sd2": 7.46,
           "sd1sd2Ratio": 0.084,
           "sd1Label": "Normal (1Hz proxy)",
           "sd2Label": "Normal (1Hz proxy)",
-          "nMeasured": 16142,
-          "nTotal": 16180
+          "nMeasured": 16104,
+          "nTotal": 16142
         },
         "o2hrEff": {
           "o2hrEff": 0.22,
@@ -55178,12 +59266,12 @@
           "o2hrEffLabel": "Blunted arousal response"
         },
         "condSpo2": {
-          "spo2StillMean": 96.16,
+          "spo2StillMean": 96.17,
           "spo2MovingMean": 96.42,
-          "spo2MotionDelta": -0.26,
+          "spo2MotionDelta": -0.25,
           "stillPct": 99.8,
-          "nStillMeasured": 16142,
-          "nStillTotal": 16142,
+          "nStillMeasured": 16104,
+          "nStillTotal": 16104,
           "nMovingMeasured": 38,
           "nMovingTotal": 38,
           "motionArtifactLabel": "No significant difference"
@@ -55209,8 +59297,8 @@
           "hrNadirFrac": 0.19,
           "hrNadirSmoothed": 47.2,
           "hrNadirLabel": "Early nadir (good alignment)",
-          "hrCoveredN": 16180,
-          "hrSpanN": 16180
+          "hrCoveredN": 16142,
+          "hrSpanN": 16142
         },
         "spo2NadirT": {
           "spo2NadirMinFromStart": 159,
@@ -55238,14 +59326,14 @@
         },
         "spk50Rec": null,
         "stageProxy": {
-          "remProxySec": 8400,
-          "remProxyMin": 140,
-          "remProxyPct": 51.9,
+          "remProxySec": 8520,
+          "remProxyMin": 142,
+          "remProxyPct": 52.8,
           "nremDeepSec": 2040,
           "nremDeepMin": 34,
           "nremDeepPct": 12.6,
           "plausible": false,
-          "plausibilityNote": "REM proxy implausible (51.9% of the recording; physiological ≈20–25%) — the HR-stability estimator over-fires on quiet sleep. Not a high-REM night; treat as unreliable.",
+          "plausibilityNote": "REM proxy implausible (52.8% of the recording; physiological ≈20–25%) — the HR-stability estimator over-fires on quiet sleep. Not a high-REM night; treat as unreliable.",
           "remProxyLabel": "Implausible — estimator unreliable",
           "nremDeepLabel": "Moderate"
         },
@@ -55267,7 +59355,7 @@
           "formula": "Uth-Sørensen 2004 (VO2max = 15.3 × HRmax/HRrest)",
           "label": "Top-25% for age 49 (assumed)",
           "ageAssumed": true,
-          "disclaimer": "Surrogate estimate ±10.8 ml/kg/min SEE (general pop.) · ±5.4 for trained athletes. Trend tracking only."
+          "disclaimer": "Surrogate estimate ±10.8 ml/kg/min — a band this app sets itself, not a figure from Uth 2004, which reports an SEE of 2.7–4.7 ml/kg/min in 46 well-trained men. Trend tracking only."
         },
         "bpProj": null,
         "karv": {
@@ -55392,69 +59480,69 @@
       "research": {
         "tIdx": {
           "80": {
-            "secs": 7,
-            "pct": 0.04,
-            "measured": 16180
+            "secs": 0,
+            "pct": 0,
+            "measured": 16142
           },
           "85": {
-            "secs": 22,
-            "pct": 0.14,
-            "measured": 16180
+            "secs": 15,
+            "pct": 0.09,
+            "measured": 16142
           },
           "88": {
-            "secs": 22,
-            "pct": 0.14,
-            "measured": 16180
+            "secs": 15,
+            "pct": 0.09,
+            "measured": 16142
           },
           "89": {
-            "secs": 22,
-            "pct": 0.14,
-            "measured": 16180
+            "secs": 15,
+            "pct": 0.09,
+            "measured": 16142
           },
           "90": {
-            "secs": 31,
-            "pct": 0.19,
-            "measured": 16180
+            "secs": 24,
+            "pct": 0.15,
+            "measured": 16142
           },
           "91": {
-            "secs": 56,
-            "pct": 0.35,
-            "measured": 16180
+            "secs": 49,
+            "pct": 0.3,
+            "measured": 16142
           },
           "92": {
-            "secs": 131,
-            "pct": 0.81,
-            "measured": 16180
+            "secs": 124,
+            "pct": 0.77,
+            "measured": 16142
           },
           "93": {
-            "secs": 266,
-            "pct": 1.64,
-            "measured": 16180
+            "secs": 259,
+            "pct": 1.6,
+            "measured": 16142
           },
           "94": {
-            "secs": 700,
-            "pct": 4.33,
-            "measured": 16180
+            "secs": 678,
+            "pct": 4.2,
+            "measured": 16142
           },
           "95": {
-            "secs": 1245,
-            "pct": 7.69,
-            "measured": 16180
+            "secs": 1223,
+            "pct": 7.58,
+            "measured": 16142
           }
         },
         "period": null,
         "ct94": {
-          "ct94Sec": 700,
-          "ct94Pct": 4.33
+          "ct94Sec": 678,
+          "ct94Pct": 4.2
         },
         "slopes": {
-          "modl": 92.87,
-          "meanDipSlope": -3.039,
+          "modl": 92.86,
+          "meanDipSlope": -2.918,
           "meanRecSlope": 0.192,
           "meanRecSlopeN": 8,
-          "clusteringIdx": 0.89,
+          "clusteringIdx": 0.88,
           "firstHalfNadirs": 1,
-          "lastHalfNadirs": 8
+          "lastHalfNadirs": 7
         },
         "pbMet": {
           "pbCycleLen": null,
@@ -55472,8 +59560,8 @@
           "ultradianValleys": 4
         },
         "odi1": {
-          "odi1Rate": 42.9,
-          "odi1Total": 193
+          "odi1Rate": 43.3,
+          "odi1Total": 194
         },
         "mos": {
           "mos": 1,
@@ -55481,30 +59569,33 @@
         },
         "ahiEst": {
           "ahiODI4": 1,
-          "ahiKulkas": 3
+          "ahiKulkas": 3.1,
+          "odi3uRate": 3.3,
+          "ahiLapatA2a": 5.829373685010491,
+          "ahiLapatMeasuredHr": 4.48
         },
         "extras": {
           "spo2Range": 10,
-          "tir9499": 95.7,
-          "meanSpo2Early": 96.59,
-          "meanSpo2Late": 95.61,
+          "tir9499": 95.8,
+          "meanSpo2Early": 96.61,
+          "meanSpo2Late": 95.63,
           "hrRange": 50,
           "meanHrEarly": 51.9,
           "meanHrLate": 56.9,
           "motionBursts": 2,
           "longestCleanRun": 16.1,
           "nadirDensity": 0.89,
-          "t95BurdenScore": 36.61,
+          "t95BurdenScore": 34.49,
           "odi41ratio": 0.021
         },
         "rolling": {
-          "worst10minSpo2": 93.48,
+          "worst10minSpo2": 93.47,
           "worst30minT95": 51.4,
           "spo2StableWindows": 45,
           "cdi": 0.56,
-          "postDipHrResponse": 0.3,
+          "postDipHrResponse": 0.4,
           "hrDecelRuns": 0,
-          "spo2HrDecouplingPct": 53.5,
+          "spo2HrDecouplingPct": 52.9,
           "intraNightNSI": [
             10,
             24,
@@ -55518,44 +59609,44 @@
           "uarsLabel": "0/3 indicators"
         },
         "dfa": {
-          "alpha1": 1.709,
-          "dfaLabel": "SpO₂ DFA (α1=1.709) — HR-DFA thresholds do not apply to SpO₂ signal"
+          "alpha1": 1.73,
+          "dfaLabel": "SpO₂ DFA (α1=1.73) — HR-DFA thresholds do not apply to SpO₂ signal"
         },
         "fft": {
           "peakFreqHz": null,
           "peakCycSec": null,
-          "snr": 7.23,
-          "threshold": 21.04,
-          "bins": 729,
-          "bandBinsN": 729,
+          "snr": 16.08,
+          "threshold": 21.03,
+          "bins": 727,
+          "bandBinsN": 727,
           "strided": false,
-          "rhoLag1": 0.9727,
-          "rhoBg": 0.9749,
-          "coveredN": 16180,
-          "spanN": 16180,
+          "rhoLag1": 0.9726,
+          "rhoBg": 0.9751,
+          "coveredN": 16142,
+          "spanN": 16142,
           "absentRunMaxN": 0,
           "detected": false,
           "reason": null
         },
         "hrEnt": {
-          "sampEn": 0.9422,
+          "sampEn": 0.9685,
           "sampEnLabel": "Normal"
         },
         "ssi": {
-          "ssi": 0.129,
+          "ssi": 0.133,
           "ssiLabel": "Low",
           "ssiBasis": 1
         },
         "circHR": {
-          "circAmplitude": 3.78,
+          "circAmplitude": 3.77,
           "circNadirHour": 1.2
         },
         "spo2Ent": {
-          "spo2SampEn": 0.6973,
+          "spo2SampEn": 0.694,
           "spo2EnLabel": "Normal"
         },
         "hypLoad": {
-          "hypoxicLoad": 4.784,
+          "hypoxicLoad": 4.984,
           "hlLabel": "Moderate",
           "hlReason": null,
           "hl_nadirCount": 11,
@@ -55567,7 +59658,7 @@
           "vagalLabel": "Moderate"
         },
         "recIdx": {
-          "recoveryIndex": 0.063,
+          "recoveryIndex": 0.066,
           "riLabel": "Slow"
         },
         "sleepP": {
@@ -55575,7 +59666,7 @@
           "spiLabel": "Low"
         },
         "breathI": {
-          "biCV": 133.3,
+          "biCV": 120.7,
           "biLabel": "Irregular"
         },
         "oxyCrash": {
@@ -55587,7 +59678,7 @@
           "hrnDipLabel": "Good (intra-night)"
         },
         "desatAsym": {
-          "desatAsym": 15.828,
+          "desatAsym": 15.198,
           "asymLabel": "Abrupt (obstructive)"
         }
       },

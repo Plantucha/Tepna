@@ -40,15 +40,14 @@
     {
       "device": "Wellue O2Ring-S",
       "anchors": 27940,
-      "ok": false,
-      "reason": "implausible host/device rate -1003902 ppm (bound ±50000) — columns are probably not host+device",
-      "independent": null,
-      "spreadMs": null,
-      "ppm": -1003902.1,
-      "maxStepMs": null,
-      "plausibleCrystal": false,
-      "deviceDrawn": null,
-      "drawnShare": null,
+      "ok": true,
+      "independent": true,
+      "spreadMs": 28866190,
+      "ppm": 84.1,
+      "maxStepMs": 27733090,
+      "plausibleCrystal": true,
+      "deviceDrawn": true,
+      "drawnShare": 0.984,
       "offsetMs": 1788555562251,
       "offsetMadMs": 468,
       "t0DevMs": 1000,
@@ -57,7 +56,10 @@
     }
   ],
   "ringClock": {
-    "files": 58,
+    "refused": null,
+    "filesMatched": 58,
+    "filesRead": 58,
+    "rowsSeen": 406,
     "reads": 50,
     "pushes": 66,
     "resets": 4,
@@ -65,9 +67,11 @@
     "firstOffsetS": -0.1,
     "lastOffsetS": -0.4,
     "driftS": -0.3,
+    "driftSReason": null,
     "firstReadMs": 1788554318128,
     "lastReadMs": 1788590638422,
     "spanH": 10.1,
+    "spanHReason": null,
     "rows": [
       {
         "tMs": 1788554317531,
@@ -954,6 +958,7 @@
     "reportedOffsetS": -0.4,
     "deltaS": 0.4,
     "driftAllowanceS": 0.3,
+    "driftAllowanceReason": null,
     "disagrees": false
   }
 }

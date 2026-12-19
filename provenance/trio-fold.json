@@ -5752,6 +5752,2334 @@
         }
       ],
       "nightCount": 132
+    },
+    {
+      "schema": "tepna.fold-provenance/1",
+      "at": "2026-12-19T18:29:01.118Z",
+      "codeDigest": "ef892d8fc912aacf",
+      "stoppedBy": null,
+      "fileSetDigest": "7366d14bd35de518",
+      "fileCount": 2994,
+      "srcRoots": [
+        {
+          "root": "/srv/data/tepna-corpus",
+          "mount": {
+            "target": "/mnt/nas/tepna-corpus",
+            "fstype": "nfs4",
+            "source": "<host>:/mnt/Storage10TB/tepna-corpus"
+          }
+        }
+      ],
+      "nights": [
+        {
+          "key": "2026-06-10",
+          "inputsDigest": "5591bc7339eed27a",
+          "codeDigest": "ef892d8fc912aacf",
+          "nodes": [
+            "ECGDex",
+            "OxyDex",
+            "PpgDex"
+          ],
+          "ok": true,
+          "plannedNodes": [
+            "ECGDex",
+            "OxyDex",
+            "PpgDex"
+          ],
+          "exports": 3,
+          "notOkReason": null
+        },
+        {
+          "key": "2026-06-11",
+          "inputsDigest": "060d971edda053f9",
+          "codeDigest": "ef892d8fc912aacf",
+          "nodes": [
+            "ECGDex",
+            "OxyDex",
+            "PpgDex"
+          ],
+          "ok": true,
+          "plannedNodes": [
+            "ECGDex",
+            "OxyDex",
+            "PpgDex"
+          ],
+          "exports": 3,
+          "notOkReason": null
+        },
+        {
+          "key": "2026-06-12",
+          "inputsDigest": "6deaaf872c8d0124",
+          "codeDigest": "ef892d8fc912aacf",
+          "nodes": [
+            "ECGDex",
+            "OxyDex",
+            "PpgDex"
+          ],
+          "ok": true,
+          "plannedNodes": [
+            "ECGDex",
+            "OxyDex",
+            "PpgDex"
+          ],
+          "exports": 3,
+          "notOkReason": null
+        },
+        {
+          "key": "2026-06-14",
+          "inputsDigest": "7f71b03d61cd9465",
+          "codeDigest": "ef892d8fc912aacf",
+          "nodes": [
+            "ECGDex",
+            "OxyDex",
+            "PpgDex"
+          ],
+          "ok": true,
+          "plannedNodes": [
+            "ECGDex",
+            "OxyDex",
+            "PpgDex"
+          ],
+          "exports": 3,
+          "notOkReason": null
+        },
+        {
+          "key": "2026-06-15",
+          "inputsDigest": "20b0abe6c1475bd5",
+          "codeDigest": "ef892d8fc912aacf",
+          "nodes": [
+            "ECGDex",
+            "OxyDex",
+            "PpgDex"
+          ],
+          "ok": true,
+          "plannedNodes": [
+            "ECGDex",
+            "OxyDex",
+            "PpgDex"
+          ],
+          "exports": 3,
+          "notOkReason": null
+        },
+        {
+          "key": "2026-06-16",
+          "inputsDigest": "05faf4f55da4f6fd",
+          "codeDigest": "ef892d8fc912aacf",
+          "nodes": [
+            "ECGDex",
+            "OxyDex",
+            "PpgDex"
+          ],
+          "ok": true,
+          "plannedNodes": [
+            "ECGDex",
+            "OxyDex",
+            "PpgDex"
+          ],
+          "exports": 3,
+          "notOkReason": null
+        },
+        {
+          "key": "2026-06-20",
+          "inputsDigest": "fe18fc64b0f985ef",
+          "codeDigest": "ef892d8fc912aacf",
+          "nodes": [
+            "ECGDex",
+            "OxyDex",
+            "PpgDex"
+          ],
+          "ok": true,
+          "plannedNodes": [
+            "ECGDex",
+            "OxyDex",
+            "PpgDex"
+          ],
+          "exports": 3,
+          "notOkReason": null
+        },
+        {
+          "key": "2026-06-24",
+          "inputsDigest": "4747949d758b7dd0",
+          "codeDigest": "ef892d8fc912aacf",
+          "nodes": [
+            "ECGDex",
+            "OxyDex",
+            "PpgDex"
+          ],
+          "ok": true,
+          "plannedNodes": [
+            "ECGDex",
+            "OxyDex",
+            "PpgDex"
+          ],
+          "exports": 3,
+          "notOkReason": null
+        },
+        {
+          "key": "2026-06-25",
+          "inputsDigest": "0b9d508291aaaaf9",
+          "codeDigest": "ef892d8fc912aacf",
+          "nodes": [
+            "ECGDex",
+            "OxyDex",
+            "PpgDex"
+          ],
+          "ok": true,
+          "plannedNodes": [
+            "ECGDex",
+            "OxyDex",
+            "PpgDex"
+          ],
+          "exports": 3,
+          "notOkReason": null
+        },
+        {
+          "key": "2026-06-27",
+          "inputsDigest": "1043881af07c1eaa",
+          "codeDigest": "ef892d8fc912aacf",
+          "nodes": [
+            "ECGDex",
+            "OxyDex",
+            "PpgDex"
+          ],
+          "ok": true,
+          "plannedNodes": [
+            "ECGDex",
+            "OxyDex",
+            "PpgDex"
+          ],
+          "exports": 3,
+          "notOkReason": null
+        },
+        {
+          "key": "2026-06-28",
+          "inputsDigest": "7653a5bd12770c52",
+          "codeDigest": "ef892d8fc912aacf",
+          "nodes": [
+            "ECGDex",
+            "OxyDex",
+            "PpgDex"
+          ],
+          "ok": true,
+          "plannedNodes": [
+            "ECGDex",
+            "OxyDex",
+            "PpgDex"
+          ],
+          "exports": 3,
+          "notOkReason": null
+        },
+        {
+          "key": "2026-06-29",
+          "inputsDigest": "1fbba1db6b0110ac",
+          "codeDigest": "ef892d8fc912aacf",
+          "nodes": [
+            "ECGDex",
+            "OxyDex",
+            "PpgDex"
+          ],
+          "ok": true,
+          "plannedNodes": [
+            "ECGDex",
+            "OxyDex",
+            "PpgDex"
+          ],
+          "exports": 3,
+          "notOkReason": null
+        },
+        {
+          "key": "2026-06-30",
+          "inputsDigest": "5f1377de353ef865",
+          "codeDigest": "ef892d8fc912aacf",
+          "nodes": [
+            "ECGDex",
+            "OxyDex",
+            "PpgDex"
+          ],
+          "ok": true,
+          "plannedNodes": [
+            "ECGDex",
+            "OxyDex",
+            "PpgDex"
+          ],
+          "exports": 3,
+          "notOkReason": null
+        },
+        {
+          "key": "2026-07-01",
+          "inputsDigest": "5dcb04b1047374d0",
+          "codeDigest": "ef892d8fc912aacf",
+          "nodes": [
+            "ECGDex",
+            "OxyDex",
+            "PpgDex"
+          ],
+          "ok": true,
+          "plannedNodes": [
+            "ECGDex",
+            "OxyDex",
+            "PpgDex"
+          ],
+          "exports": 3,
+          "notOkReason": null
+        },
+        {
+          "key": "2026-07-02",
+          "inputsDigest": "93018359e958229f",
+          "codeDigest": "ef892d8fc912aacf",
+          "nodes": [
+            "ECGDex",
+            "OxyDex",
+            "PpgDex"
+          ],
+          "ok": true,
+          "plannedNodes": [
+            "ECGDex",
+            "OxyDex",
+            "PpgDex"
+          ],
+          "exports": 3,
+          "notOkReason": null
+        },
+        {
+          "key": "2026-07-04",
+          "inputsDigest": "b6539eaf893fe153",
+          "codeDigest": "ef892d8fc912aacf",
+          "nodes": [
+            "ECGDex",
+            "OxyDex",
+            "PpgDex"
+          ],
+          "ok": true,
+          "plannedNodes": [
+            "ECGDex",
+            "OxyDex",
+            "PpgDex"
+          ],
+          "exports": 3,
+          "notOkReason": null
+        },
+        {
+          "key": "2026-07-05",
+          "inputsDigest": "798bc44f6523363a",
+          "codeDigest": "ef892d8fc912aacf",
+          "nodes": [
+            "ECGDex",
+            "OxyDex",
+            "PpgDex"
+          ],
+          "ok": true,
+          "plannedNodes": [
+            "ECGDex",
+            "OxyDex",
+            "PpgDex"
+          ],
+          "exports": 3,
+          "notOkReason": null
+        },
+        {
+          "key": "2026-07-06",
+          "inputsDigest": "d3769e9326510d86",
+          "codeDigest": "ef892d8fc912aacf",
+          "nodes": [
+            "ECGDex",
+            "OxyDex",
+            "PpgDex"
+          ],
+          "ok": true,
+          "plannedNodes": [
+            "ECGDex",
+            "OxyDex",
+            "PpgDex"
+          ],
+          "exports": 3,
+          "notOkReason": null
+        },
+        {
+          "key": "2026-07-07",
+          "inputsDigest": "5ca4ad033ef522af",
+          "codeDigest": "ef892d8fc912aacf",
+          "nodes": [
+            "ECGDex",
+            "OxyDex",
+            "PpgDex"
+          ],
+          "ok": true,
+          "plannedNodes": [
+            "ECGDex",
+            "OxyDex",
+            "PpgDex"
+          ],
+          "exports": 3,
+          "notOkReason": null
+        },
+        {
+          "key": "2026-07-08",
+          "inputsDigest": "fb653e1c59a4aed0",
+          "codeDigest": "ef892d8fc912aacf",
+          "nodes": [
+            "ECGDex",
+            "OxyDex",
+            "PpgDex"
+          ],
+          "ok": true,
+          "plannedNodes": [
+            "ECGDex",
+            "OxyDex",
+            "PpgDex"
+          ],
+          "exports": 3,
+          "notOkReason": null
+        },
+        {
+          "key": "2026-07-09",
+          "inputsDigest": "a0200fc4a6f8d788",
+          "codeDigest": "ef892d8fc912aacf",
+          "nodes": [
+            "ECGDex",
+            "OxyDex",
+            "PpgDex"
+          ],
+          "ok": true,
+          "plannedNodes": [
+            "ECGDex",
+            "OxyDex",
+            "PpgDex"
+          ],
+          "exports": 3,
+          "notOkReason": null
+        },
+        {
+          "key": "2026-07-11",
+          "inputsDigest": "d582f4745e028e4a",
+          "codeDigest": "ef892d8fc912aacf",
+          "nodes": [
+            "ECGDex",
+            "OxyDex",
+            "PpgDex"
+          ],
+          "ok": true,
+          "plannedNodes": [
+            "ECGDex",
+            "OxyDex",
+            "PpgDex"
+          ],
+          "exports": 3,
+          "notOkReason": null
+        },
+        {
+          "key": "2026-07-12",
+          "inputsDigest": "030d7b44101d774f",
+          "codeDigest": "ef892d8fc912aacf",
+          "nodes": [
+            "ECGDex",
+            "OxyDex",
+            "PpgDex"
+          ],
+          "ok": true,
+          "plannedNodes": [
+            "ECGDex",
+            "OxyDex",
+            "PpgDex"
+          ],
+          "exports": 3,
+          "notOkReason": null
+        },
+        {
+          "key": "2026-07-13",
+          "inputsDigest": "beca40a992ba56dd",
+          "codeDigest": "ef892d8fc912aacf",
+          "nodes": [
+            "ECGDex",
+            "OxyDex",
+            "PpgDex"
+          ],
+          "ok": true,
+          "plannedNodes": [
+            "ECGDex",
+            "OxyDex",
+            "PpgDex"
+          ],
+          "exports": 3,
+          "notOkReason": null
+        },
+        {
+          "key": "2026-07-16",
+          "inputsDigest": "7af8b9266aa75484",
+          "codeDigest": "ef892d8fc912aacf",
+          "nodes": [
+            "ECGDex",
+            "OxyDex",
+            "PpgDex"
+          ],
+          "ok": true,
+          "plannedNodes": [
+            "ECGDex",
+            "OxyDex",
+            "PpgDex"
+          ],
+          "exports": 3,
+          "notOkReason": null
+        },
+        {
+          "key": "2026-07-17",
+          "inputsDigest": "6d0284dcfcacedea",
+          "codeDigest": "ef892d8fc912aacf",
+          "nodes": [
+            "ECGDex",
+            "OxyDex",
+            "PpgDex"
+          ],
+          "ok": true,
+          "plannedNodes": [
+            "ECGDex",
+            "OxyDex",
+            "PpgDex"
+          ],
+          "exports": 3,
+          "notOkReason": null
+        },
+        {
+          "key": "2026-07-18",
+          "inputsDigest": "0f53c5a9c59b8a84",
+          "codeDigest": "ef892d8fc912aacf",
+          "nodes": [
+            "ECGDex",
+            "OxyDex",
+            "PpgDex"
+          ],
+          "ok": true,
+          "plannedNodes": [
+            "ECGDex",
+            "OxyDex",
+            "PpgDex"
+          ],
+          "exports": 3,
+          "notOkReason": null
+        },
+        {
+          "key": "2026-07-19",
+          "inputsDigest": "f2bff4bd40a1d3a8",
+          "codeDigest": "ef892d8fc912aacf",
+          "nodes": [
+            "ECGDex",
+            "OxyDex",
+            "PpgDex"
+          ],
+          "ok": true,
+          "plannedNodes": [
+            "ECGDex",
+            "OxyDex",
+            "PpgDex"
+          ],
+          "exports": 3,
+          "notOkReason": null
+        },
+        {
+          "key": "2026-07-20",
+          "inputsDigest": "5c060e7d032e0c79",
+          "codeDigest": "ef892d8fc912aacf",
+          "nodes": [
+            "ECGDex",
+            "OxyDex",
+            "PpgDex"
+          ],
+          "ok": true,
+          "plannedNodes": [
+            "ECGDex",
+            "OxyDex",
+            "PpgDex"
+          ],
+          "exports": 3,
+          "notOkReason": null
+        },
+        {
+          "key": "2026-07-21",
+          "inputsDigest": "8aa291ff04d85cde",
+          "codeDigest": "ef892d8fc912aacf",
+          "nodes": [
+            "ECGDex",
+            "OxyDex",
+            "PpgDex"
+          ],
+          "ok": true,
+          "plannedNodes": [
+            "ECGDex",
+            "OxyDex",
+            "PpgDex"
+          ],
+          "exports": 3,
+          "notOkReason": null
+        },
+        {
+          "key": "2026-07-22",
+          "inputsDigest": "5f33163999991e32",
+          "codeDigest": "ef892d8fc912aacf",
+          "nodes": [
+            "ECGDex",
+            "OxyDex",
+            "PpgDex"
+          ],
+          "ok": true,
+          "plannedNodes": [
+            "ECGDex",
+            "OxyDex",
+            "PpgDex"
+          ],
+          "exports": 3,
+          "notOkReason": null
+        },
+        {
+          "key": "2026-07-23",
+          "inputsDigest": "99047c5d492625ac",
+          "codeDigest": "ef892d8fc912aacf",
+          "nodes": [
+            "ECGDex",
+            "OxyDex",
+            "PpgDex"
+          ],
+          "ok": true,
+          "plannedNodes": [
+            "ECGDex",
+            "OxyDex",
+            "PpgDex"
+          ],
+          "exports": 3,
+          "notOkReason": null
+        },
+        {
+          "key": "2026-07-24",
+          "inputsDigest": "fdc4b090110a9ed9",
+          "codeDigest": "ef892d8fc912aacf",
+          "nodes": [
+            "ECGDex",
+            "OxyDex",
+            "PpgDex"
+          ],
+          "ok": true,
+          "plannedNodes": [
+            "ECGDex",
+            "OxyDex",
+            "PpgDex"
+          ],
+          "exports": 3,
+          "notOkReason": null
+        }
+      ],
+      "nightCount": 33
+    },
+    {
+      "schema": "tepna.fold-provenance/1",
+      "at": "2026-12-19T19:03:13.418Z",
+      "codeDigest": "ef892d8fc912aacf",
+      "stoppedBy": null,
+      "fileSetDigest": "cb223a96150567f1",
+      "fileCount": 2132,
+      "srcRoots": [
+        {
+          "root": "/mnt/nas/vigil-archive/captures",
+          "mount": {
+            "target": "/mnt/nas/vigil-archive",
+            "fstype": "nfs4",
+            "source": "<host>:/mnt/Storage10TB/vigil-archive"
+          }
+        }
+      ],
+      "nights": [
+        {
+          "key": "2026-07-25",
+          "inputsDigest": "f6b83cca111531e0",
+          "codeDigest": "ef892d8fc912aacf",
+          "nodes": [
+            "ECGDex",
+            "OxyDex",
+            "PpgDex"
+          ],
+          "ok": true,
+          "plannedNodes": [
+            "ECGDex",
+            "OxyDex",
+            "PpgDex"
+          ],
+          "exports": 3,
+          "notOkReason": null
+        },
+        {
+          "key": "2026-07-26",
+          "inputsDigest": "e52dd6692dce2cf4",
+          "codeDigest": "ef892d8fc912aacf",
+          "nodes": [
+            "ECGDex",
+            "OxyDex",
+            "PpgDex"
+          ],
+          "ok": true,
+          "plannedNodes": [
+            "ECGDex",
+            "OxyDex",
+            "PpgDex"
+          ],
+          "exports": 3,
+          "notOkReason": null
+        },
+        {
+          "key": "2026-07-27",
+          "inputsDigest": "2243374cc9c0adb0",
+          "codeDigest": "ef892d8fc912aacf",
+          "nodes": [
+            "ECGDex",
+            "OxyDex",
+            "PpgDex"
+          ],
+          "ok": true,
+          "plannedNodes": [
+            "ECGDex",
+            "OxyDex",
+            "PpgDex"
+          ],
+          "exports": 3,
+          "notOkReason": null
+        },
+        {
+          "key": "2026-07-28",
+          "inputsDigest": "8b36be44c3c4a7b6",
+          "codeDigest": "ef892d8fc912aacf",
+          "nodes": [
+            "ECGDex",
+            "OxyDex",
+            "PpgDex"
+          ],
+          "ok": true,
+          "plannedNodes": [
+            "ECGDex",
+            "OxyDex",
+            "PpgDex"
+          ],
+          "exports": 3,
+          "notOkReason": null
+        },
+        {
+          "key": "2026-07-29",
+          "inputsDigest": "7f7a2c83ac3133a8",
+          "codeDigest": "ef892d8fc912aacf",
+          "nodes": [
+            "ECGDex",
+            "OxyDex",
+            "PpgDex"
+          ],
+          "ok": true,
+          "plannedNodes": [
+            "ECGDex",
+            "OxyDex",
+            "PpgDex"
+          ],
+          "exports": 3,
+          "notOkReason": null
+        },
+        {
+          "key": "2026-07-30",
+          "inputsDigest": "702d3f8c579c1cba",
+          "codeDigest": "ef892d8fc912aacf",
+          "nodes": [
+            "ECGDex",
+            "OxyDex",
+            "PpgDex"
+          ],
+          "ok": true,
+          "plannedNodes": [
+            "ECGDex",
+            "OxyDex",
+            "PpgDex"
+          ],
+          "exports": 3,
+          "notOkReason": null
+        },
+        {
+          "key": "2026-08-01",
+          "inputsDigest": "11f5a78f5b7ce3cc",
+          "codeDigest": "ef892d8fc912aacf",
+          "nodes": [
+            "ECGDex",
+            "OxyDex",
+            "PpgDex"
+          ],
+          "ok": true,
+          "plannedNodes": [
+            "ECGDex",
+            "OxyDex",
+            "PpgDex"
+          ],
+          "exports": 3,
+          "notOkReason": null
+        },
+        {
+          "key": "2026-08-02",
+          "inputsDigest": "ef43ffd0f5656eac",
+          "codeDigest": "ef892d8fc912aacf",
+          "nodes": [
+            "ECGDex",
+            "OxyDex",
+            "PpgDex"
+          ],
+          "ok": true,
+          "plannedNodes": [
+            "ECGDex",
+            "OxyDex",
+            "PpgDex"
+          ],
+          "exports": 3,
+          "notOkReason": null
+        },
+        {
+          "key": "2026-08-03",
+          "inputsDigest": "6913f1f1468d98e8",
+          "codeDigest": "ef892d8fc912aacf",
+          "nodes": [
+            "ECGDex",
+            "OxyDex",
+            "PpgDex"
+          ],
+          "ok": true,
+          "plannedNodes": [
+            "ECGDex",
+            "OxyDex",
+            "PpgDex"
+          ],
+          "exports": 3,
+          "notOkReason": null
+        },
+        {
+          "key": "2026-08-05",
+          "inputsDigest": "596d02e5173cea9d",
+          "codeDigest": "ef892d8fc912aacf",
+          "nodes": [
+            "ECGDex",
+            "OxyDex",
+            "PpgDex"
+          ],
+          "ok": true,
+          "plannedNodes": [
+            "ECGDex",
+            "OxyDex",
+            "PpgDex"
+          ],
+          "exports": 3,
+          "notOkReason": null
+        },
+        {
+          "key": "2026-08-06",
+          "inputsDigest": "d2374ab3c7b62478",
+          "codeDigest": "ef892d8fc912aacf",
+          "nodes": [
+            "ECGDex",
+            "OxyDex",
+            "PpgDex"
+          ],
+          "ok": true,
+          "plannedNodes": [
+            "ECGDex",
+            "OxyDex",
+            "PpgDex"
+          ],
+          "exports": 3,
+          "notOkReason": null
+        },
+        {
+          "key": "2026-08-07",
+          "inputsDigest": "69f5083347d30430",
+          "codeDigest": "ef892d8fc912aacf",
+          "nodes": [
+            "ECGDex",
+            "OxyDex",
+            "PpgDex"
+          ],
+          "ok": true,
+          "plannedNodes": [
+            "ECGDex",
+            "OxyDex",
+            "PpgDex"
+          ],
+          "exports": 3,
+          "notOkReason": null
+        },
+        {
+          "key": "2026-08-08",
+          "inputsDigest": "a900f963e4165ad4",
+          "codeDigest": "ef892d8fc912aacf",
+          "nodes": [
+            "ECGDex",
+            "OxyDex",
+            "PpgDex"
+          ],
+          "ok": true,
+          "plannedNodes": [
+            "ECGDex",
+            "OxyDex",
+            "PpgDex"
+          ],
+          "exports": 3,
+          "notOkReason": null
+        },
+        {
+          "key": "2026-08-09",
+          "inputsDigest": "4eafcaa39eaeb6b2",
+          "codeDigest": "ef892d8fc912aacf",
+          "nodes": [
+            "ECGDex",
+            "OxyDex",
+            "PpgDex"
+          ],
+          "ok": true,
+          "plannedNodes": [
+            "ECGDex",
+            "OxyDex",
+            "PpgDex"
+          ],
+          "exports": 3,
+          "notOkReason": null
+        },
+        {
+          "key": "2026-08-10",
+          "inputsDigest": "fbde41f495d59ddf",
+          "codeDigest": "ef892d8fc912aacf",
+          "nodes": [
+            "ECGDex",
+            "OxyDex",
+            "PpgDex"
+          ],
+          "ok": true,
+          "plannedNodes": [
+            "ECGDex",
+            "OxyDex",
+            "PpgDex"
+          ],
+          "exports": 3,
+          "notOkReason": null
+        },
+        {
+          "key": "2026-08-11",
+          "inputsDigest": "d956bc71be0de1e9",
+          "codeDigest": "ef892d8fc912aacf",
+          "nodes": [
+            "ECGDex",
+            "OxyDex",
+            "PpgDex"
+          ],
+          "ok": true,
+          "plannedNodes": [
+            "ECGDex",
+            "OxyDex",
+            "PpgDex"
+          ],
+          "exports": 3,
+          "notOkReason": null
+        },
+        {
+          "key": "2026-08-12",
+          "inputsDigest": "b10aec235a777706",
+          "codeDigest": "ef892d8fc912aacf",
+          "nodes": [
+            "ECGDex",
+            "OxyDex",
+            "PpgDex"
+          ],
+          "ok": true,
+          "plannedNodes": [
+            "ECGDex",
+            "OxyDex",
+            "PpgDex"
+          ],
+          "exports": 3,
+          "notOkReason": null
+        },
+        {
+          "key": "2026-08-13",
+          "inputsDigest": "d05c46c5a218b9a4",
+          "codeDigest": "ef892d8fc912aacf",
+          "nodes": [
+            "ECGDex",
+            "OxyDex",
+            "PpgDex"
+          ],
+          "ok": true,
+          "plannedNodes": [
+            "ECGDex",
+            "OxyDex",
+            "PpgDex"
+          ],
+          "exports": 3,
+          "notOkReason": null
+        },
+        {
+          "key": "2026-08-14",
+          "inputsDigest": "d7128bc82a7c3f33",
+          "codeDigest": "ef892d8fc912aacf",
+          "nodes": [
+            "ECGDex",
+            "OxyDex",
+            "PpgDex"
+          ],
+          "ok": true,
+          "plannedNodes": [
+            "ECGDex",
+            "OxyDex",
+            "PpgDex"
+          ],
+          "exports": 3,
+          "notOkReason": null
+        },
+        {
+          "key": "2026-08-15",
+          "inputsDigest": "77fd9b99bee8e68d",
+          "codeDigest": "ef892d8fc912aacf",
+          "nodes": [
+            "ECGDex",
+            "OxyDex",
+            "PpgDex"
+          ],
+          "ok": true,
+          "plannedNodes": [
+            "ECGDex",
+            "OxyDex",
+            "PpgDex"
+          ],
+          "exports": 3,
+          "notOkReason": null
+        },
+        {
+          "key": "2026-08-16",
+          "inputsDigest": "45081bf26fa7947a",
+          "codeDigest": "ef892d8fc912aacf",
+          "nodes": [
+            "ECGDex",
+            "OxyDex",
+            "PpgDex"
+          ],
+          "ok": true,
+          "plannedNodes": [
+            "ECGDex",
+            "OxyDex",
+            "PpgDex"
+          ],
+          "exports": 3,
+          "notOkReason": null
+        },
+        {
+          "key": "2026-08-17",
+          "inputsDigest": "b51349ec8ed5296e",
+          "codeDigest": "ef892d8fc912aacf",
+          "nodes": [
+            "ECGDex",
+            "OxyDex",
+            "PpgDex"
+          ],
+          "ok": true,
+          "plannedNodes": [
+            "ECGDex",
+            "OxyDex",
+            "PpgDex"
+          ],
+          "exports": 3,
+          "notOkReason": null
+        },
+        {
+          "key": "2026-08-18",
+          "inputsDigest": "8b44dcf822235548",
+          "codeDigest": "ef892d8fc912aacf",
+          "nodes": [
+            "ECGDex",
+            "OxyDex",
+            "PpgDex"
+          ],
+          "ok": true,
+          "plannedNodes": [
+            "ECGDex",
+            "OxyDex",
+            "PpgDex"
+          ],
+          "exports": 3,
+          "notOkReason": null
+        },
+        {
+          "key": "2026-08-19",
+          "inputsDigest": "7e735f45e57f5806",
+          "codeDigest": "ef892d8fc912aacf",
+          "nodes": [
+            "ECGDex",
+            "OxyDex",
+            "PpgDex"
+          ],
+          "ok": true,
+          "plannedNodes": [
+            "ECGDex",
+            "OxyDex",
+            "PpgDex"
+          ],
+          "exports": 3,
+          "notOkReason": null
+        },
+        {
+          "key": "2026-08-20",
+          "inputsDigest": "88d182b3910e8c15",
+          "codeDigest": "ef892d8fc912aacf",
+          "nodes": [
+            "ECGDex",
+            "OxyDex",
+            "PpgDex"
+          ],
+          "ok": true,
+          "plannedNodes": [
+            "ECGDex",
+            "OxyDex",
+            "PpgDex"
+          ],
+          "exports": 3,
+          "notOkReason": null
+        },
+        {
+          "key": "2026-08-21",
+          "inputsDigest": "358a9f5539daf3ec",
+          "codeDigest": "ef892d8fc912aacf",
+          "nodes": [
+            "ECGDex",
+            "OxyDex",
+            "PpgDex"
+          ],
+          "ok": true,
+          "plannedNodes": [
+            "ECGDex",
+            "OxyDex",
+            "PpgDex"
+          ],
+          "exports": 3,
+          "notOkReason": null
+        },
+        {
+          "key": "2026-08-23",
+          "inputsDigest": "0d7c06d2dfbb03c9",
+          "codeDigest": "ef892d8fc912aacf",
+          "nodes": [
+            "ECGDex",
+            "OxyDex",
+            "PpgDex"
+          ],
+          "ok": true,
+          "plannedNodes": [
+            "ECGDex",
+            "OxyDex",
+            "PpgDex"
+          ],
+          "exports": 3,
+          "notOkReason": null
+        },
+        {
+          "key": "2026-08-24",
+          "inputsDigest": "bec82a86a2751895",
+          "codeDigest": "ef892d8fc912aacf",
+          "nodes": [
+            "ECGDex",
+            "OxyDex",
+            "PpgDex"
+          ],
+          "ok": true,
+          "plannedNodes": [
+            "ECGDex",
+            "OxyDex",
+            "PpgDex"
+          ],
+          "exports": 3,
+          "notOkReason": null
+        },
+        {
+          "key": "2026-08-25",
+          "inputsDigest": "fedad7b99fac1cae",
+          "codeDigest": "ef892d8fc912aacf",
+          "nodes": [
+            "ECGDex",
+            "OxyDex",
+            "PpgDex"
+          ],
+          "ok": true,
+          "plannedNodes": [
+            "ECGDex",
+            "OxyDex",
+            "PpgDex"
+          ],
+          "exports": 3,
+          "notOkReason": null
+        },
+        {
+          "key": "2026-08-26",
+          "inputsDigest": "11208132d311302e",
+          "codeDigest": "ef892d8fc912aacf",
+          "nodes": [
+            "ECGDex",
+            "OxyDex",
+            "PpgDex"
+          ],
+          "ok": true,
+          "plannedNodes": [
+            "ECGDex",
+            "OxyDex",
+            "PpgDex"
+          ],
+          "exports": 3,
+          "notOkReason": null
+        },
+        {
+          "key": "2026-08-27",
+          "inputsDigest": "a80e8baa504cf33f",
+          "codeDigest": "ef892d8fc912aacf",
+          "nodes": [
+            "ECGDex",
+            "OxyDex",
+            "PpgDex"
+          ],
+          "ok": true,
+          "plannedNodes": [
+            "ECGDex",
+            "OxyDex",
+            "PpgDex"
+          ],
+          "exports": 3,
+          "notOkReason": null
+        },
+        {
+          "key": "2026-08-28",
+          "inputsDigest": "76daf4a6fb37b030",
+          "codeDigest": "ef892d8fc912aacf",
+          "nodes": [
+            "ECGDex",
+            "OxyDex",
+            "PpgDex"
+          ],
+          "ok": true,
+          "plannedNodes": [
+            "ECGDex",
+            "OxyDex",
+            "PpgDex"
+          ],
+          "exports": 3,
+          "notOkReason": null
+        },
+        {
+          "key": "2026-08-31",
+          "inputsDigest": "01d172ab3317a3b0",
+          "codeDigest": "ef892d8fc912aacf",
+          "nodes": [
+            "ECGDex",
+            "OxyDex",
+            "PpgDex"
+          ],
+          "ok": true,
+          "plannedNodes": [
+            "ECGDex",
+            "OxyDex",
+            "PpgDex"
+          ],
+          "exports": 3,
+          "notOkReason": null
+        },
+        {
+          "key": "2026-09-03",
+          "inputsDigest": "4ba63e5c19c99dca",
+          "codeDigest": "ef892d8fc912aacf",
+          "nodes": [
+            "ECGDex",
+            "OxyDex",
+            "PpgDex"
+          ],
+          "ok": true,
+          "plannedNodes": [
+            "ECGDex",
+            "OxyDex",
+            "PpgDex"
+          ],
+          "exports": 3,
+          "notOkReason": null
+        },
+        {
+          "key": "2026-09-04",
+          "inputsDigest": "85f6ab268bf65f0f",
+          "codeDigest": "ef892d8fc912aacf",
+          "nodes": [
+            "ECGDex",
+            "OxyDex",
+            "PpgDex"
+          ],
+          "ok": true,
+          "plannedNodes": [
+            "ECGDex",
+            "OxyDex",
+            "PpgDex"
+          ],
+          "exports": 3,
+          "notOkReason": null
+        },
+        {
+          "key": "2026-09-05",
+          "inputsDigest": "f8c4c7d672ff92ab",
+          "codeDigest": "ef892d8fc912aacf",
+          "nodes": [
+            "ECGDex",
+            "OxyDex",
+            "PpgDex"
+          ],
+          "ok": true,
+          "plannedNodes": [
+            "ECGDex",
+            "OxyDex",
+            "PpgDex"
+          ],
+          "exports": 3,
+          "notOkReason": null
+        },
+        {
+          "key": "2026-09-06",
+          "inputsDigest": "9c681fac0c14a2c8",
+          "codeDigest": "ef892d8fc912aacf",
+          "nodes": [
+            "ECGDex",
+            "OxyDex",
+            "PpgDex"
+          ],
+          "ok": true,
+          "plannedNodes": [
+            "ECGDex",
+            "OxyDex",
+            "PpgDex"
+          ],
+          "exports": 3,
+          "notOkReason": null
+        },
+        {
+          "key": "2026-09-07",
+          "inputsDigest": "dcd3ab9c0dd293f7",
+          "codeDigest": "ef892d8fc912aacf",
+          "nodes": [
+            "ECGDex",
+            "OxyDex",
+            "PpgDex"
+          ],
+          "ok": true,
+          "plannedNodes": [
+            "ECGDex",
+            "OxyDex",
+            "PpgDex"
+          ],
+          "exports": 3,
+          "notOkReason": null
+        },
+        {
+          "key": "2026-09-08",
+          "inputsDigest": "98215e029b2f9d72",
+          "codeDigest": "ef892d8fc912aacf",
+          "nodes": [
+            "ECGDex",
+            "OxyDex",
+            "PpgDex"
+          ],
+          "ok": true,
+          "plannedNodes": [
+            "ECGDex",
+            "OxyDex",
+            "PpgDex"
+          ],
+          "exports": 3,
+          "notOkReason": null
+        },
+        {
+          "key": "2026-09-09",
+          "inputsDigest": "d70d174e5cb3fbb1",
+          "codeDigest": "ef892d8fc912aacf",
+          "nodes": [
+            "ECGDex",
+            "OxyDex",
+            "PpgDex"
+          ],
+          "ok": true,
+          "plannedNodes": [
+            "ECGDex",
+            "OxyDex",
+            "PpgDex"
+          ],
+          "exports": 3,
+          "notOkReason": null
+        },
+        {
+          "key": "2026-09-10",
+          "inputsDigest": "e5e17f5d78cf81ef",
+          "codeDigest": "ef892d8fc912aacf",
+          "nodes": [
+            "ECGDex",
+            "OxyDex",
+            "PpgDex"
+          ],
+          "ok": true,
+          "plannedNodes": [
+            "ECGDex",
+            "OxyDex",
+            "PpgDex"
+          ],
+          "exports": 3,
+          "notOkReason": null
+        },
+        {
+          "key": "2026-09-12",
+          "inputsDigest": "8255f74e6843ac6d",
+          "codeDigest": "ef892d8fc912aacf",
+          "nodes": [
+            "ECGDex",
+            "OxyDex",
+            "PpgDex"
+          ],
+          "ok": true,
+          "plannedNodes": [
+            "ECGDex",
+            "OxyDex",
+            "PpgDex"
+          ],
+          "exports": 3,
+          "notOkReason": null
+        },
+        {
+          "key": "2026-09-13",
+          "inputsDigest": "3d0ab0798e375d1d",
+          "codeDigest": "ef892d8fc912aacf",
+          "nodes": [
+            "ECGDex",
+            "OxyDex",
+            "PpgDex"
+          ],
+          "ok": true,
+          "plannedNodes": [
+            "ECGDex",
+            "OxyDex",
+            "PpgDex"
+          ],
+          "exports": 3,
+          "notOkReason": null
+        },
+        {
+          "key": "2026-09-14",
+          "inputsDigest": "13dc4e294c937907",
+          "codeDigest": "ef892d8fc912aacf",
+          "nodes": [
+            "ECGDex",
+            "OxyDex",
+            "PpgDex"
+          ],
+          "ok": true,
+          "plannedNodes": [
+            "ECGDex",
+            "OxyDex",
+            "PpgDex"
+          ],
+          "exports": 3,
+          "notOkReason": null
+        },
+        {
+          "key": "2026-09-15",
+          "inputsDigest": "02f0f77122a3b04e",
+          "codeDigest": "ef892d8fc912aacf",
+          "nodes": [
+            "ECGDex",
+            "OxyDex",
+            "PpgDex"
+          ],
+          "ok": true,
+          "plannedNodes": [
+            "ECGDex",
+            "OxyDex",
+            "PpgDex"
+          ],
+          "exports": 3,
+          "notOkReason": null
+        },
+        {
+          "key": "2026-09-16",
+          "inputsDigest": "1b83d099f3edcb20",
+          "codeDigest": "ef892d8fc912aacf",
+          "nodes": [
+            "ECGDex",
+            "OxyDex",
+            "PpgDex"
+          ],
+          "ok": true,
+          "plannedNodes": [
+            "ECGDex",
+            "OxyDex",
+            "PpgDex"
+          ],
+          "exports": 3,
+          "notOkReason": null
+        },
+        {
+          "key": "2026-09-17",
+          "inputsDigest": "63ad5c0e701094c2",
+          "codeDigest": "ef892d8fc912aacf",
+          "nodes": [
+            "ECGDex",
+            "OxyDex",
+            "PpgDex"
+          ],
+          "ok": true,
+          "plannedNodes": [
+            "ECGDex",
+            "OxyDex",
+            "PpgDex"
+          ],
+          "exports": 3,
+          "notOkReason": null
+        },
+        {
+          "key": "2026-09-20",
+          "inputsDigest": "732428f12a644f65",
+          "codeDigest": "ef892d8fc912aacf",
+          "nodes": [
+            "ECGDex",
+            "OxyDex",
+            "PpgDex"
+          ],
+          "ok": true,
+          "plannedNodes": [
+            "ECGDex",
+            "OxyDex",
+            "PpgDex"
+          ],
+          "exports": 3,
+          "notOkReason": null
+        },
+        {
+          "key": "2026-09-21",
+          "inputsDigest": "5266758ef4ab4889",
+          "codeDigest": "ef892d8fc912aacf",
+          "nodes": [
+            "ECGDex",
+            "OxyDex",
+            "PpgDex"
+          ],
+          "ok": true,
+          "plannedNodes": [
+            "ECGDex",
+            "OxyDex",
+            "PpgDex"
+          ],
+          "exports": 3,
+          "notOkReason": null
+        },
+        {
+          "key": "2026-09-22",
+          "inputsDigest": "1bb95be1bebc1b3d",
+          "codeDigest": "ef892d8fc912aacf",
+          "nodes": [
+            "ECGDex",
+            "OxyDex",
+            "PpgDex"
+          ],
+          "ok": true,
+          "plannedNodes": [
+            "ECGDex",
+            "OxyDex",
+            "PpgDex"
+          ],
+          "exports": 3,
+          "notOkReason": null
+        },
+        {
+          "key": "2026-09-23",
+          "inputsDigest": "7f8218dc69a75b7d",
+          "codeDigest": "ef892d8fc912aacf",
+          "nodes": [
+            "ECGDex",
+            "OxyDex",
+            "PpgDex"
+          ],
+          "ok": true,
+          "plannedNodes": [
+            "ECGDex",
+            "OxyDex",
+            "PpgDex"
+          ],
+          "exports": 3,
+          "notOkReason": null
+        },
+        {
+          "key": "2026-09-24",
+          "inputsDigest": "728a04c9d2ff12a6",
+          "codeDigest": "ef892d8fc912aacf",
+          "nodes": [
+            "ECGDex",
+            "OxyDex",
+            "PpgDex"
+          ],
+          "ok": true,
+          "plannedNodes": [
+            "ECGDex",
+            "OxyDex",
+            "PpgDex"
+          ],
+          "exports": 3,
+          "notOkReason": null
+        },
+        {
+          "key": "2026-09-25",
+          "inputsDigest": "a2d3c23572ca5f29",
+          "codeDigest": "ef892d8fc912aacf",
+          "nodes": [
+            "ECGDex",
+            "OxyDex",
+            "PpgDex"
+          ],
+          "ok": true,
+          "plannedNodes": [
+            "ECGDex",
+            "OxyDex",
+            "PpgDex"
+          ],
+          "exports": 3,
+          "notOkReason": null
+        },
+        {
+          "key": "2026-09-26",
+          "inputsDigest": "8ea391cea6a375f8",
+          "codeDigest": "ef892d8fc912aacf",
+          "nodes": [
+            "ECGDex",
+            "OxyDex",
+            "PpgDex"
+          ],
+          "ok": true,
+          "plannedNodes": [
+            "ECGDex",
+            "OxyDex",
+            "PpgDex"
+          ],
+          "exports": 3,
+          "notOkReason": null
+        },
+        {
+          "key": "2026-09-27",
+          "inputsDigest": "4651597d1a18843d",
+          "codeDigest": "ef892d8fc912aacf",
+          "nodes": [
+            "ECGDex",
+            "OxyDex",
+            "PpgDex"
+          ],
+          "ok": true,
+          "plannedNodes": [
+            "ECGDex",
+            "OxyDex",
+            "PpgDex"
+          ],
+          "exports": 3,
+          "notOkReason": null
+        },
+        {
+          "key": "2026-09-28",
+          "inputsDigest": "a00f0f4c2d10515d",
+          "codeDigest": "ef892d8fc912aacf",
+          "nodes": [
+            "ECGDex",
+            "OxyDex",
+            "PpgDex"
+          ],
+          "ok": true,
+          "plannedNodes": [
+            "ECGDex",
+            "OxyDex",
+            "PpgDex"
+          ],
+          "exports": 3,
+          "notOkReason": null
+        },
+        {
+          "key": "2026-09-30",
+          "inputsDigest": "d5070be360e7cac3",
+          "codeDigest": "ef892d8fc912aacf",
+          "nodes": [
+            "ECGDex",
+            "OxyDex",
+            "PpgDex"
+          ],
+          "ok": true,
+          "plannedNodes": [
+            "ECGDex",
+            "OxyDex",
+            "PpgDex"
+          ],
+          "exports": 3,
+          "notOkReason": null
+        },
+        {
+          "key": "2026-10-01",
+          "inputsDigest": "5791f6ad3803e745",
+          "codeDigest": "ef892d8fc912aacf",
+          "nodes": [
+            "ECGDex",
+            "OxyDex",
+            "PpgDex"
+          ],
+          "ok": true,
+          "plannedNodes": [
+            "ECGDex",
+            "OxyDex",
+            "PpgDex"
+          ],
+          "exports": 3,
+          "notOkReason": null
+        },
+        {
+          "key": "2026-10-02",
+          "inputsDigest": "b6c94a372c0c74d0",
+          "codeDigest": "ef892d8fc912aacf",
+          "nodes": [
+            "ECGDex",
+            "OxyDex",
+            "PpgDex"
+          ],
+          "ok": true,
+          "plannedNodes": [
+            "ECGDex",
+            "OxyDex",
+            "PpgDex"
+          ],
+          "exports": 3,
+          "notOkReason": null
+        },
+        {
+          "key": "2026-10-03",
+          "inputsDigest": "5524199aeb5807c0",
+          "codeDigest": "ef892d8fc912aacf",
+          "nodes": [
+            "ECGDex",
+            "OxyDex",
+            "PpgDex"
+          ],
+          "ok": true,
+          "plannedNodes": [
+            "ECGDex",
+            "OxyDex",
+            "PpgDex"
+          ],
+          "exports": 3,
+          "notOkReason": null
+        },
+        {
+          "key": "2026-10-04",
+          "inputsDigest": "e6fce3808202c413",
+          "codeDigest": "ef892d8fc912aacf",
+          "nodes": [
+            "ECGDex",
+            "OxyDex",
+            "PpgDex"
+          ],
+          "ok": true,
+          "plannedNodes": [
+            "ECGDex",
+            "OxyDex",
+            "PpgDex"
+          ],
+          "exports": 3,
+          "notOkReason": null
+        },
+        {
+          "key": "2026-10-05",
+          "inputsDigest": "281fc74ed57a1474",
+          "codeDigest": "ef892d8fc912aacf",
+          "nodes": [
+            "ECGDex",
+            "OxyDex",
+            "PpgDex"
+          ],
+          "ok": true,
+          "plannedNodes": [
+            "ECGDex",
+            "OxyDex",
+            "PpgDex"
+          ],
+          "exports": 3,
+          "notOkReason": null
+        },
+        {
+          "key": "2026-10-06",
+          "inputsDigest": "fe8632ba9805678d",
+          "codeDigest": "ef892d8fc912aacf",
+          "nodes": [
+            "ECGDex",
+            "OxyDex",
+            "PpgDex"
+          ],
+          "ok": true,
+          "plannedNodes": [
+            "ECGDex",
+            "OxyDex",
+            "PpgDex"
+          ],
+          "exports": 3,
+          "notOkReason": null
+        },
+        {
+          "key": "2026-10-07",
+          "inputsDigest": "1a73c6298695b327",
+          "codeDigest": "ef892d8fc912aacf",
+          "nodes": [
+            "ECGDex",
+            "OxyDex",
+            "PpgDex"
+          ],
+          "ok": true,
+          "plannedNodes": [
+            "ECGDex",
+            "OxyDex",
+            "PpgDex"
+          ],
+          "exports": 3,
+          "notOkReason": null
+        },
+        {
+          "key": "2026-10-08",
+          "inputsDigest": "778ca0bdb30215eb",
+          "codeDigest": "ef892d8fc912aacf",
+          "nodes": [
+            "ECGDex",
+            "OxyDex",
+            "PpgDex"
+          ],
+          "ok": true,
+          "plannedNodes": [
+            "ECGDex",
+            "OxyDex",
+            "PpgDex"
+          ],
+          "exports": 3,
+          "notOkReason": null
+        },
+        {
+          "key": "2026-10-09",
+          "inputsDigest": "4b88fef1095cdb76",
+          "codeDigest": "ef892d8fc912aacf",
+          "nodes": [
+            "ECGDex",
+            "OxyDex",
+            "PpgDex"
+          ],
+          "ok": true,
+          "plannedNodes": [
+            "ECGDex",
+            "OxyDex",
+            "PpgDex"
+          ],
+          "exports": 3,
+          "notOkReason": null
+        },
+        {
+          "key": "2026-10-10",
+          "inputsDigest": "1c1eab39d0704a13",
+          "codeDigest": "ef892d8fc912aacf",
+          "nodes": [
+            "ECGDex",
+            "OxyDex",
+            "PpgDex"
+          ],
+          "ok": true,
+          "plannedNodes": [
+            "ECGDex",
+            "OxyDex",
+            "PpgDex"
+          ],
+          "exports": 3,
+          "notOkReason": null
+        },
+        {
+          "key": "2026-10-11",
+          "inputsDigest": "f554ad2cdade86ca",
+          "codeDigest": "ef892d8fc912aacf",
+          "nodes": [
+            "ECGDex",
+            "OxyDex",
+            "PpgDex"
+          ],
+          "ok": true,
+          "plannedNodes": [
+            "ECGDex",
+            "OxyDex",
+            "PpgDex"
+          ],
+          "exports": 3,
+          "notOkReason": null
+        },
+        {
+          "key": "2026-10-12",
+          "inputsDigest": "dfe0415bc71a375c",
+          "codeDigest": "ef892d8fc912aacf",
+          "nodes": [
+            "ECGDex",
+            "OxyDex",
+            "PpgDex"
+          ],
+          "ok": true,
+          "plannedNodes": [
+            "ECGDex",
+            "OxyDex",
+            "PpgDex"
+          ],
+          "exports": 3,
+          "notOkReason": null
+        },
+        {
+          "key": "2026-10-13",
+          "inputsDigest": "997a36942459c3ba",
+          "codeDigest": "ef892d8fc912aacf",
+          "nodes": [
+            "ECGDex",
+            "OxyDex",
+            "PpgDex"
+          ],
+          "ok": true,
+          "plannedNodes": [
+            "ECGDex",
+            "OxyDex",
+            "PpgDex"
+          ],
+          "exports": 3,
+          "notOkReason": null
+        },
+        {
+          "key": "2026-10-14",
+          "inputsDigest": "406fb3d2372f8e29",
+          "codeDigest": "ef892d8fc912aacf",
+          "nodes": [
+            "ECGDex",
+            "OxyDex",
+            "PpgDex"
+          ],
+          "ok": true,
+          "plannedNodes": [
+            "ECGDex",
+            "OxyDex",
+            "PpgDex"
+          ],
+          "exports": 3,
+          "notOkReason": null
+        },
+        {
+          "key": "2026-10-15",
+          "inputsDigest": "c6408294b3b1d8c5",
+          "codeDigest": "ef892d8fc912aacf",
+          "nodes": [
+            "ECGDex",
+            "OxyDex",
+            "PpgDex"
+          ],
+          "ok": true,
+          "plannedNodes": [
+            "ECGDex",
+            "OxyDex",
+            "PpgDex"
+          ],
+          "exports": 3,
+          "notOkReason": null
+        },
+        {
+          "key": "2026-10-16",
+          "inputsDigest": "6afb58acb500d55b",
+          "codeDigest": "ef892d8fc912aacf",
+          "nodes": [
+            "ECGDex",
+            "OxyDex",
+            "PpgDex"
+          ],
+          "ok": true,
+          "plannedNodes": [
+            "ECGDex",
+            "OxyDex",
+            "PpgDex"
+          ],
+          "exports": 3,
+          "notOkReason": null
+        },
+        {
+          "key": "2026-10-17",
+          "inputsDigest": "f3c960d06045cb42",
+          "codeDigest": "ef892d8fc912aacf",
+          "nodes": [
+            "ECGDex",
+            "OxyDex",
+            "PpgDex"
+          ],
+          "ok": true,
+          "plannedNodes": [
+            "ECGDex",
+            "OxyDex",
+            "PpgDex"
+          ],
+          "exports": 3,
+          "notOkReason": null
+        },
+        {
+          "key": "2026-10-18",
+          "inputsDigest": "d5f5b781db203764",
+          "codeDigest": "ef892d8fc912aacf",
+          "nodes": [
+            "ECGDex",
+            "OxyDex",
+            "PpgDex"
+          ],
+          "ok": true,
+          "plannedNodes": [
+            "ECGDex",
+            "OxyDex",
+            "PpgDex"
+          ],
+          "exports": 3,
+          "notOkReason": null
+        },
+        {
+          "key": "2026-10-19",
+          "inputsDigest": "f7dcc75ee19f8e76",
+          "codeDigest": "ef892d8fc912aacf",
+          "nodes": [
+            "ECGDex",
+            "OxyDex",
+            "PpgDex"
+          ],
+          "ok": true,
+          "plannedNodes": [
+            "ECGDex",
+            "OxyDex",
+            "PpgDex"
+          ],
+          "exports": 3,
+          "notOkReason": null
+        },
+        {
+          "key": "2026-10-20",
+          "inputsDigest": "cc0b45d7c2e06b75",
+          "codeDigest": "ef892d8fc912aacf",
+          "nodes": [
+            "ECGDex",
+            "OxyDex",
+            "PpgDex"
+          ],
+          "ok": true,
+          "plannedNodes": [
+            "ECGDex",
+            "OxyDex",
+            "PpgDex"
+          ],
+          "exports": 3,
+          "notOkReason": null
+        },
+        {
+          "key": "2026-10-21",
+          "inputsDigest": "328851265a15ad53",
+          "codeDigest": "ef892d8fc912aacf",
+          "nodes": [
+            "ECGDex",
+            "OxyDex",
+            "PpgDex"
+          ],
+          "ok": true,
+          "plannedNodes": [
+            "ECGDex",
+            "OxyDex",
+            "PpgDex"
+          ],
+          "exports": 3,
+          "notOkReason": null
+        },
+        {
+          "key": "2026-10-22",
+          "inputsDigest": "ab598ca428aa4ae4",
+          "codeDigest": "ef892d8fc912aacf",
+          "nodes": [
+            "ECGDex",
+            "OxyDex",
+            "PpgDex"
+          ],
+          "ok": true,
+          "plannedNodes": [
+            "ECGDex",
+            "OxyDex",
+            "PpgDex"
+          ],
+          "exports": 3,
+          "notOkReason": null
+        },
+        {
+          "key": "2026-10-24",
+          "inputsDigest": "55f1e12598d09f61",
+          "codeDigest": "ef892d8fc912aacf",
+          "nodes": [
+            "ECGDex",
+            "OxyDex",
+            "PpgDex"
+          ],
+          "ok": true,
+          "plannedNodes": [
+            "ECGDex",
+            "OxyDex",
+            "PpgDex"
+          ],
+          "exports": 3,
+          "notOkReason": null
+        },
+        {
+          "key": "2026-10-25",
+          "inputsDigest": "446339321ec1b84a",
+          "codeDigest": "ef892d8fc912aacf",
+          "nodes": [
+            "ECGDex",
+            "OxyDex",
+            "PpgDex"
+          ],
+          "ok": true,
+          "plannedNodes": [
+            "ECGDex",
+            "OxyDex",
+            "PpgDex"
+          ],
+          "exports": 3,
+          "notOkReason": null
+        },
+        {
+          "key": "2026-10-26",
+          "inputsDigest": "2a7f31b249474ab4",
+          "codeDigest": "ef892d8fc912aacf",
+          "nodes": [
+            "ECGDex",
+            "OxyDex",
+            "PpgDex"
+          ],
+          "ok": true,
+          "plannedNodes": [
+            "ECGDex",
+            "OxyDex",
+            "PpgDex"
+          ],
+          "exports": 3,
+          "notOkReason": null
+        },
+        {
+          "key": "2026-10-27",
+          "inputsDigest": "8ad313b3fe89f94e",
+          "codeDigest": "ef892d8fc912aacf",
+          "nodes": [
+            "ECGDex",
+            "OxyDex",
+            "PpgDex"
+          ],
+          "ok": true,
+          "plannedNodes": [
+            "ECGDex",
+            "OxyDex",
+            "PpgDex"
+          ],
+          "exports": 3,
+          "notOkReason": null
+        },
+        {
+          "key": "2026-10-28",
+          "inputsDigest": "411a3051f0ceacc6",
+          "codeDigest": "ef892d8fc912aacf",
+          "nodes": [
+            "ECGDex",
+            "OxyDex",
+            "PpgDex"
+          ],
+          "ok": true,
+          "plannedNodes": [
+            "ECGDex",
+            "OxyDex",
+            "PpgDex"
+          ],
+          "exports": 3,
+          "notOkReason": null
+        },
+        {
+          "key": "2026-10-30",
+          "inputsDigest": "eade53890a5d01e3",
+          "codeDigest": "ef892d8fc912aacf",
+          "nodes": [
+            "ECGDex",
+            "OxyDex",
+            "PpgDex"
+          ],
+          "ok": true,
+          "plannedNodes": [
+            "ECGDex",
+            "OxyDex",
+            "PpgDex"
+          ],
+          "exports": 3,
+          "notOkReason": null
+        },
+        {
+          "key": "2026-10-31",
+          "inputsDigest": "09b50df984f3c64e",
+          "codeDigest": "ef892d8fc912aacf",
+          "nodes": [
+            "ECGDex",
+            "OxyDex",
+            "PpgDex"
+          ],
+          "ok": true,
+          "plannedNodes": [
+            "ECGDex",
+            "OxyDex",
+            "PpgDex"
+          ],
+          "exports": 3,
+          "notOkReason": null
+        },
+        {
+          "key": "2026-11-01",
+          "inputsDigest": "f28de484cbd064ca",
+          "codeDigest": "ef892d8fc912aacf",
+          "nodes": [
+            "ECGDex",
+            "OxyDex",
+            "PpgDex"
+          ],
+          "ok": true,
+          "plannedNodes": [
+            "ECGDex",
+            "OxyDex",
+            "PpgDex"
+          ],
+          "exports": 3,
+          "notOkReason": null
+        },
+        {
+          "key": "2026-11-02",
+          "inputsDigest": "2696499ecf4d8fd0",
+          "codeDigest": "ef892d8fc912aacf",
+          "nodes": [
+            "ECGDex",
+            "OxyDex",
+            "PpgDex"
+          ],
+          "ok": true,
+          "plannedNodes": [
+            "ECGDex",
+            "OxyDex",
+            "PpgDex"
+          ],
+          "exports": 3,
+          "notOkReason": null
+        },
+        {
+          "key": "2026-11-03",
+          "inputsDigest": "81eb339c1a4e4422",
+          "codeDigest": "ef892d8fc912aacf",
+          "nodes": [
+            "ECGDex",
+            "OxyDex",
+            "PpgDex"
+          ],
+          "ok": true,
+          "plannedNodes": [
+            "ECGDex",
+            "OxyDex",
+            "PpgDex"
+          ],
+          "exports": 3,
+          "notOkReason": null
+        },
+        {
+          "key": "2026-11-04",
+          "inputsDigest": "6bc0818068cf54d3",
+          "codeDigest": "ef892d8fc912aacf",
+          "nodes": [
+            "ECGDex",
+            "OxyDex",
+            "PpgDex"
+          ],
+          "ok": true,
+          "plannedNodes": [
+            "ECGDex",
+            "OxyDex",
+            "PpgDex"
+          ],
+          "exports": 3,
+          "notOkReason": null
+        },
+        {
+          "key": "2026-11-05",
+          "inputsDigest": "ce938160fa69b2ad",
+          "codeDigest": "ef892d8fc912aacf",
+          "nodes": [
+            "ECGDex",
+            "OxyDex",
+            "PpgDex"
+          ],
+          "ok": true,
+          "plannedNodes": [
+            "ECGDex",
+            "OxyDex",
+            "PpgDex"
+          ],
+          "exports": 3,
+          "notOkReason": null
+        },
+        {
+          "key": "2026-11-06",
+          "inputsDigest": "caae3cc801596cac",
+          "codeDigest": "ef892d8fc912aacf",
+          "nodes": [
+            "ECGDex",
+            "OxyDex",
+            "PpgDex"
+          ],
+          "ok": true,
+          "plannedNodes": [
+            "ECGDex",
+            "OxyDex",
+            "PpgDex"
+          ],
+          "exports": 3,
+          "notOkReason": null
+        },
+        {
+          "key": "2026-11-07",
+          "inputsDigest": "a2ee0cda8b51290d",
+          "codeDigest": "ef892d8fc912aacf",
+          "nodes": [
+            "ECGDex",
+            "OxyDex",
+            "PpgDex"
+          ],
+          "ok": true,
+          "plannedNodes": [
+            "ECGDex",
+            "OxyDex",
+            "PpgDex"
+          ],
+          "exports": 3,
+          "notOkReason": null
+        },
+        {
+          "key": "2026-11-08",
+          "inputsDigest": "ba1a488552da0bf9",
+          "codeDigest": "ef892d8fc912aacf",
+          "nodes": [
+            "ECGDex",
+            "OxyDex",
+            "PpgDex"
+          ],
+          "ok": true,
+          "plannedNodes": [
+            "ECGDex",
+            "OxyDex",
+            "PpgDex"
+          ],
+          "exports": 3,
+          "notOkReason": null
+        }
+      ],
+      "nightCount": 94
     }
   ]
 }

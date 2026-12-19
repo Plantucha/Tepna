@@ -3,20 +3,20 @@
   "tolBpm": 15,
   "quality": {
     "tolBpm": 3,
-    "flagged": 5,
-    "compared": 69,
-    "flaggedPct": 7.2
+    "flagged": 3,
+    "compared": 46,
+    "flaggedPct": 6.5
   },
   "nodes": [
     "PpgDex",
     "ECGDex",
     "OxyDex"
   ],
-  "compared": 69,
-  "adjudicable": 59,
+  "compared": 46,
+  "adjudicable": 39,
   "droppedFragments": 0,
   "flagged": 1,
-  "flaggedPct": 1.4,
+  "flaggedPct": 2.2,
   "fault": {
     "PpgDex": 1,
     "ECGDex": 0,
@@ -24,23 +24,23 @@
   },
   "epochs": [
     {
-      "tMs": 1787283534272,
+      "tMs": 1787283680997,
       "sources": [
         {
           "node": "PpgDex",
-          "hr": 53
+          "hr": 60
         },
         {
           "node": "ECGDex",
-          "hr": 74.4
+          "hr": 76.1
         },
         {
           "node": "OxyDex",
-          "hr": 78.1
+          "hr": 76.6
         }
       ],
-      "median": 74.4,
-      "spreadBpm": 25.1,
+      "median": 76.1,
+      "spreadBpm": 16.6,
       "adjudicated": true,
       "outlier": "PpgDex"
     }

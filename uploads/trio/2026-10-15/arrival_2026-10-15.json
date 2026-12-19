@@ -1,7 +1,7 @@
 {
   "night": "2026-10-15",
   "packets": 228821,
-  "files": 8,
+  "files": 7,
   "devices": [
     {
       "device": "Polar H10 02849638",
@@ -42,9 +42,9 @@
       "anchors": 21621,
       "ok": true,
       "independent": true,
-      "spreadMs": 3003,
+      "spreadMs": 2648,
       "ppm": 92.3,
-      "maxStepMs": 1058,
+      "maxStepMs": 1959,
       "plausibleCrystal": true,
       "deviceDrawn": true,
       "drawnShare": 0.997,
@@ -56,7 +56,10 @@
     }
   ],
   "ringClock": {
-    "files": 3,
+    "refused": null,
+    "filesMatched": 3,
+    "filesRead": 3,
+    "rowsSeen": 163,
     "reads": 38,
     "pushes": 1,
     "resets": 0,
@@ -64,9 +67,11 @@
     "firstOffsetS": -2.6,
     "lastOffsetS": -1.1,
     "driftS": 1.5,
+    "driftSReason": null,
     "firstReadMs": 1792102936611,
     "lastReadMs": 1792124720084,
     "spanH": 6.1,
+    "spanHReason": null,
     "rows": [
       {
         "tMs": 1792102936611,
@@ -468,6 +473,7 @@
     "reportedOffsetS": -1.1,
     "deltaS": 24.1,
     "driftAllowanceS": 1.5,
+    "driftAllowanceReason": null,
     "disagrees": true
   }
 }
