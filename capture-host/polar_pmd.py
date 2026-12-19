@@ -632,7 +632,8 @@ def start_reply_factor(reply: bytes) -> float | None:
 
     ∅ None covers a refused START, a reply with no block, a block cut short and a value that is not a
     usable factor. None of them is 1.0, which is the SDK's own fallback and a fabricated scale here."""
-    if len(reply) < 5 or reply[0] != 0xF0 or reply[1] != _OP_START or reply[3] != 0x00:
+    # Slices, so a reply too short to hold a field fails the comparison and needs no length test.
+    if reply[:2] != bytes([0xF0, _OP_START]) or reply[3:4] != b"\x00":
         return None
     for sid, vals in tlv_settings(reply, 5):
         if sid == SETTING_FACTOR and vals:
