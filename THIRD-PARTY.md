@@ -569,8 +569,9 @@ folder `vendor/`, so each project names the other.
 
 | artefact | source | identifier and version | licence | what this project did |
 |---|---|---|---|---|
-| `AF_RULE` and the window code in `ecgdex-morph.js` | Busit, the settings file `rule-2.json` and the formulas of `busit2.mjs` | Planicka 2026, release `v0.1.1`; <https://github.com/Plantucha/busit> | Apache-2.0 in both, © 2026 Michal Planicka | It wrote the rule into the app, with the same settings. One difference: a record with no feature in any window reads `insufficient`, and the frozen tool reads `no-af` |
+| `AF_RULE` and the window code in `ecgdex-morph.js` | Busit, the settings file `rule-2.json` and the formulas of `busit2.mjs` | Planicka 2026, release `v0.1.1`, DOI `10.5281/zenodo.25418382`; <https://github.com/Plantucha/busit> | Apache-2.0 in both, © 2026 Michal Planicka | It wrote the rule into the app, with the same settings. One difference: a record with no feature in any window reads `insufficient`, and the frozen tool reads `no-af` |
 
 **The release.** Planicka M. (2026). *Busit: a screen for atrial fibrillation from the beat intervals of
-one ECG lead*, version 0.1.1. Software. Its `ATTRIBUTION.md` names the ECG sets of the fit and of the
+one ECG lead*, version 0.1.1. Software. Zenodo.
+<https://doi.org/10.5281/zenodo.25418382>. Its `ATTRIBUTION.md` names the ECG sets of the fit and of the
 blind read, and the papers behind the method. This repository holds no signal of those sets.
