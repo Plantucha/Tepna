@@ -31,6 +31,11 @@
  * ground-truth file a reader must then open, which is 0 when the printed passage already came from
  * that file and is long enough to read). Their sum is the headline. A higher number for hybrid would
  * be a measurement, not a failure.
+ *
+ * THE JUDGE READING (§6 of `WRITE-ROOT-ADOPTION-2026-11-03-BRIEF.md`). The bench scores the
+ * `tools/doc-search.mjs` and the query sets of the checkout this file resolves. A run launched from
+ * another worktree scored the search code of a tree the caller never named. `--refusal` and the bench
+ * now refuse with exit 2. `--verdict-sample` examines nothing and keeps its reach.
  */
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, statSync } from 'node:fs';
@@ -39,10 +44,10 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { isCliEntry } from './argv-guard.mjs';
 import { boundedFetch } from './net-bound.mjs';
-import { writeRootOrDie } from './write-root.mjs';
+import { judgeRootOrDie, writeRootOrDie } from './write-root.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
-const ROOT = join(HERE, '..');
+let ROOT = join(HERE, '..');
 const Verdict = createRequire(import.meta.url)(join(ROOT, 'verdict.js'));
 export const QUERY_SET = join(ROOT, 'audits', 'XERJ-BENCH-QUERIES.json');
 export const REFUSAL_SET = join(ROOT, 'audits', 'XERJ-REFUSAL-QUERIES.json');
@@ -289,6 +294,7 @@ async function main() {
     process.exit(0);
   }
   if (argv.includes('--refusal')) {
+    ROOT = judgeRootOrDie(import.meta.url);
     const xq = await import('./xerj-query.mjs');
     const pos = JSON.parse(readFileSync(QUERY_SET, 'utf8'));
     const neg = JSON.parse(readFileSync(REFUSAL_SET, 'utf8')).queries;
@@ -356,6 +362,8 @@ async function main() {
     process.exit(set.length ? 0 : 1);
   }
   const asJson = argv.includes('--json');
+  /* The verdict scores the search code of the run's own checkout, so another checkout refuses here. */
+  ROOT = judgeRootOrDie(import.meta.url);
   if (!existsSync(QUERY_SET)) {
     process.stderr.write(`xerj-bench: no query set at ${QUERY_SET} — run --harvest first.\n`);
     process.exit(2);
