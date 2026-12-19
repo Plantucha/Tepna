@@ -1039,6 +1039,13 @@
       "year": "2024",
       "container": "Biomedicines"
     },
+    "10.5281/zenodo.25418382": {
+      "firstAuthor": "Planicka",
+      "year": "2026",
+      "container": "Zenodo (software, Busit release v0.1.1)",
+      "verifiedOn": "2026-12-19",
+      "resolver": "zenodo.org/api/records (author-time, by hand for THIRD-PARTY.md; creator Planicka, Michal; published 2026-12-19)"
+    },
     "10.5281/zenodo.25362340": {
       "firstAuthor": "Planicka",
       "year": "2026",
