@@ -38,6 +38,7 @@ The search counts every line it holds back and names the reason.
 
 The fused order and the reranker order, fused again, rank the hits. The printed score is the fused one.
 Up to two memory notes print after the five hits. They take no slot from a repo file.
+Up to three repo files print after the five hits, under `repo files, best outside the list above:`. Read them when outside reports fill the five.
 
 ## Read a refusal
 
