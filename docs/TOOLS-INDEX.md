@@ -10,7 +10,7 @@ another name.
 ⚠️ This index helps by being SCANNABLE, not by matching your vocabulary. Read it end to end when
 you are about to build; a grep of it only finds the words its author happened to use.
 
-**405 tools** · 404 with a purpose line · **1 without**
+**406 tools** · 405 with a purpose line · **1 without**
 
 | tool | purpose |
 |---|---|
@@ -43,6 +43,7 @@ you are about to build; a grep of it only finds the words its author happened to
 | [`board-share.mjs`](../tools/board-share.mjs) | measure how much of Rule 0's top five the agent board takes, so the cap the owner deferred can be ordered on a reading rather than on a worry. |
 | [`board.mjs`](../tools/board.mjs) | THE FLEET BOARD — one static page that answers "what is happening and what is wrong". |
 | [`box-sample.mjs`](../tools/box-sample.mjs) | periodic resource sampler for a remote capture host. Answers OPERATIONAL-MATURITY-ROADMAP §13 ("measure rather than guess": BLE connection count, CPU, RAM, disk, load) by SAMPLING over… |
+| [`breathing-rate-study.mjs`](../tools/breathing-rate-study.mjs) | DOES A BREATHING RATE THAT WE DERIVE FROM ECG OR PULSE AGREE WITH TWO EFFORT BELTS? |
 | [`brief-gaps.mjs`](../tools/brief-gaps.mjs) | a text-network gap detector over the briefs node tools/brief-gaps.mjs # ranked reading list + verdict node tools/brief-gaps.mjs --json # the verdict alone node tools/brief-gaps.mjs… |
 | [`brief-header-claims.mjs`](../tools/brief-header-claims.mjs) | A TRIAGE STAMP IS EVIDENCE-SHAPED, AND NOTHING CHECKED THAT ITS NUMBERS WERE READ. |
 | [`brief-verified-by.mjs`](../tools/brief-verified-by.mjs) | A NEW DONE STAMP NAMES THE TEST THAT PROVES IT — the requirement half of BRIEF-TEST-LINKS (briefs/BRIEF-TEST-LINKS-2026-12-04-BRIEF.md). |
