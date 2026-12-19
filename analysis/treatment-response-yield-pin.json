@@ -958,9 +958,9 @@
       "reason": "MSX-32: a short run of flagged beats leaves the whole-record HRV, and the excluded share stands beside it. The paper-scale rerun holds 233 tx / 239 flat, so the counts did not move."
     }
   ],
-  "measuredAt": "2026-12-19T04:45:32.179Z",
+  "measuredAt": "2026-12-19T06:51:45.969Z",
   "producedBy": {
     "tool": "tools/treatment-response-yield-pin.mjs",
-    "commit": "cb7173699"
+    "commit": "4711bfd54"
   }
 }
