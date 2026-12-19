@@ -535,3 +535,33 @@ clock. The median night keeps host time to a few ppm, which is less than 0.3 s o
 
 **What it does not do.** One night does not resolve the rate, so no per-night drift cell uses the H10
 (`SIGNAL-QUALITY-TABLE-2026-11-14-BRIEF` §7.10).
+
+### 9.6 · The +24 ppm of the RTC is not an artefact of the whole seconds (Heron, 2026-12-19)
+
+The RTC states whole seconds, and the box reads it at nearly the same point of the second all night. So I
+checked if the rate of §9.2 can come from the poll phase alone.
+
+**Method.** One read `k` at the host instant `h` confines the true offset to the band from `k − h` to
+`k − h + 1 s + allowance`. The allowance is the reply time, which the log does not hold, so I assumed
+0.25 s. A constant rate must pass through all bands of one stretch. That gives an interval of allowed rates
+with no fit. I set the bar before the run: a half-width of 12 ppm for one night.
+
+**Population.** 768 clock logs, 5 946 reads, 93 stretches of 4 h or more (median 6.3 h).
+
+| quantity | value |
+|---|---|
+| stretches that one constant rate can pass | 84 of 93 |
+| half-width of the allowed interval, median | 25.8 ppm (5 of 84 reach 12 ppm) |
+| stretches that allow +24 ppm | **82 of 84** |
+| stretches that allow 0 ppm | 43 of 84 |
+| Theil–Sen rate of the logged offset, median | +24.4 ppm |
+| the same from the poll phase alone, median | +0.5 ppm |
+| simulated stretches that hold the planted rate | 93 of 93 |
+
+- **§9.2 stands.** The poll phase gives no rate by itself, and 41 stretches exclude 0 ppm.
+- **One night does not meet the bar.** The bands narrow only when the reads land at different points of the
+  second. An allowance of 0.1 s gives a median of 17.6 ppm, and 0.5 s gives 39.9 ppm.
+- **Five stretches allow no constant rate at an allowance of 1 s.** They hold a step or a curve.
+
+The remedy is a read at a point of the second that moves, with its reply time in the log. In simulation it
+gives a half-width of 10 to 16 ppm over 6.3 h.

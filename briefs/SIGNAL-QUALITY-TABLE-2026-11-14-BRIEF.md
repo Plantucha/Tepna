@@ -135,6 +135,11 @@ the box times the SECOND EDGE. The box polls the clock in a short burst until th
 changes, and it stamps that change on the host clock. The edge instant is good to about one BLE
 round trip, not 1 s. One edge per window then gives a sub-second anchor per window.
 
+Built without the burst, 2026-12-19: the box sends one more clock read per 10 minutes at a point of the
+second that moves, and logs its round trip. The reads of one night then confine the rate together
+(`WEARABLE-DRIFT-DIRECT-2026-08-02-BRIEF.md` §9.6). Each row of it is a `phase` row in `_RTCLOG.csv`.
+A burst needs many frames per edge. This needs one.
+
 This is capture-host work in Heron's lane, and a deploy to vigil stays owner-authorized. OxyDex
 reads `_RTCLOG.csv` for the drift cell since 2026-12-19 (§7.6).
 
