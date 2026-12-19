@@ -35,6 +35,10 @@
  *   --ppg-keep-hz  ROW-KEEPING decimation of the PPG to a coarser grid (a row is kept iff its sensor timestamp
  *                  advanced ≥ 1/hz since the last kept row; nothing is resampled or invented)
  *   node tools/gap-s-sweep.mjs --selftest
+ *
+ * THE WRITE READING (§3 of `WRITE-ROOT-ADOPTION-2026-11-03-BRIEF.md`). The results go to the path that `--out`
+ * names. The default is `.cache/gap-s-sweep.json` beside this tool, and Git ignores it. No run writes
+ * a tracked file by default, so the tool takes no guard.
  * ═══════════════════════════════════════════════════════════════════════════════════════════
  */
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
