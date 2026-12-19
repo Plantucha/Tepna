@@ -79,6 +79,11 @@
  *     --check-markers    walk --src for `.superseded` markers, run the production resolver against the pair each
  *                        marker itself names, print one tepna.verdict/1 and exit — plans no night, writes nothing
  *
+ * THE JUDGE READING (§6 of `WRITE-ROOT-ADOPTION-2026-11-03-BRIEF.md`). The verdict judges the nights under
+ * `--src`, which the caller names, with the compute modules beside this file. The one Git child asks for the
+ * commit of those modules. The fold service of the capture box runs this file by its full path, and a refusal
+ * there would stop the nightly fold. So this tool keeps its reach.
+ *
  * PARALLELISM + MEMORY. Nights run as CHILD PROCESSES, pool-capped. The cap is PROBED, not assumed:
  * a night peaks at ~0.9 GB (a ~330 MB PPG text held while it parses into Float32 channels, plus a
  * ~180 MB ECG), so on a small machine RAM binds before CPU does. The tool takes min(cores−1, free
