@@ -197,7 +197,8 @@ moved windows give the same picture: each limit stays within 3 points, and the i
 | ring less ECG | 26 % | 18 % | 12 % | 9 % |
 | ring less Verity | 18 % | 12 % | 2 % | 7 % |
 
-In about one window of eight the ECG reads far above both pulse sources. A look at the beats of six nights points
+In 185 windows the ECG RMSSD reads more than 0.3 above the Verity, and in 133 of them it also does so above the ring.
+A look at the beats of six nights points
 to one cause. The ECG detector puts a single R peak off by about 100 ms, so one interval reads long and the next reads short.
 The pulse beats on both sides stay regular. This happens on 0.7 % of the paired beats, and ECGDex flags 29 %
 of those as replaced. RMSSD squares each step, so two or three such beats change a window.
