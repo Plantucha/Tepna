@@ -854,7 +854,7 @@
     for (let i = 1; i < kept.length; i++) {
       if (kept[i] !== kept[i - 1] + 1) continue;
       const b = Math.round((rr[kept[i]] - rr[kept[i - 1]]) / 25);
-      bins[b] = (bins[b] || 0) + 1;
+      bins[b] = (bins[b] || 0) + 1; // absence-ok: the first count of a histogram bin starts at 0
       changes++;
     }
     if (changes < AF_RULE.minChanges) return null;
