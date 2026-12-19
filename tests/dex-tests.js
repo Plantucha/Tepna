@@ -49881,10 +49881,10 @@
       }, 16);
       p += ns * 80; // transducer
       each(o.dim == null ? 'uV' : o.dim, 8);
-      each('-32768', 8); // physical minimum
-      each('32767', 8); // physical maximum
-      each('-32768', 8); // digital minimum
-      each('32767', 8); // digital maximum
+      each(o.physMin == null ? '-32768' : o.physMin, 8); // physical minimum
+      each(o.physMax == null ? '32767' : o.physMax, 8); // physical maximum
+      each(o.digMin == null ? '-32768' : o.digMin, 8); // digital minimum
+      each(o.digMax == null ? '32767' : o.digMax, 8); // digital maximum
       p += ns * 80; // prefiltering
       /* `blankSpr` leaves this field all spaces, which is the one header defect the reader refuses
          by THROWING rather than by returning — see the no-sample-rate leg below. */
@@ -49896,7 +49896,7 @@
       for (r = 0; r < records; r++) {
         for (j = 0; j < ns; j++) {
           for (k = r * spr; k < (r + 1) * spr; k++) {
-            dv.setInt16(q, ((k % 101) - 50) * 7, true);
+            dv.setInt16(q, o.countOf ? o.countOf(k) : ((k % 101) - 50) * 7, true);
             q += 2;
           }
         }
@@ -51410,6 +51410,140 @@
       T.eq('…and the rail span is not a rail run then; its 10 s at one value is a flat run', nr.hypnogram[4].absentReason, 'flat-run');
       T.eq('epochAbsence names a whole flat epoch flat-signal, as before', D.epochAbsence(new Float64Array(step), 0, step, fs), 'flat-signal');
       T.eq('epochBands refuses the epoch with the flat span', D.epochBands(x, 3 * step, 4 * step, fs), null);
+    });
+    group('An EEGDex header range that the samples go past is a scale, and the rail is the stored full scale', 'eegdex · epoch · rail · declared-range · census', function (T) {
+      var D = env.EEGDSP;
+      if (!D || !env.CpapEdf) {
+        T.skip('env.EEGDSP and env.CpapEdf available', 'this lane does not execute them');
+        return;
+      }
+      /* Residue 2026-12-18-eegdex-msl-nights-mostly-unscored. One public set declares -50 to 50 µV over
+         digital -932 to 932, and its samples reach the int16 ends at about 1758 µV. Six epochs of a
+         +/-150 µV rhythm go past that range in each cycle. Epoch 4 can hold a clip at a stored end. */
+      var fs = 100,
+        step = D.EPOCH_SEC * fs,
+        per = 50 / 932,
+        seed = 11,
+        noise = [],
+        j;
+      for (j = 0; j < 6 * step; j++) {
+        seed = (seed * 1103515245 + 12345) % 2147483648;
+        noise.push(Math.round((seed / 2147483648 - 0.5) * 40));
+      }
+      var eeg = function (k) {
+        return Math.round((110 * Math.sin((2 * Math.PI * 2.3 * k) / fs) + 40 * Math.sin((2 * Math.PI * 10 * k) / fs)) / per) + noise[k];
+      };
+      /* 0.3 s at the bound: over the 0.1 s rail limit and under the 0.5 s flat limit, so the flat rule
+         cannot answer for the rail rule. */
+      var clipped = function (count) {
+        return function (k) {
+          return k >= 4 * step + 500 && k < 4 * step + 530 ? count : eeg(k);
+        };
+      };
+      var read = function (o, edit) {
+        var f = D.ingestEDF(buildEegEdfBytes(Object.assign({ records: 180, physMin: '-50', physMax: '50', digMin: '-932', digMax: '932' }, o)));
+        if (edit) edit(f);
+        var res = D.compute(f);
+        return {
+          frame: f,
+          why: res.hypnogram.map(function (row) {
+            return row.absentReason;
+          }),
+          share: res.hypnogram.map(function (row) {
+            return row.railShare;
+          }),
+          q: res.sqCensus,
+          rail: D.buildNodeExport(res, { rich: true }).signalQuality
+        };
+      };
+      var railed = function (x) {
+        return x.why.map(function (w) {
+          return w === 'rail-run' ? 1 : 0;
+        });
+      };
+
+      var a = read({ countOf: eeg });
+      T.ok(
+        'the reader gives the ends of the stored sample in physical units',
+        Math.abs(a.frame.storedMin - -32768 * per) < 1e-6 && Math.abs(a.frame.storedMax - 32767 * per) < 1e-6,
+        a.frame.storedMin + ' … ' + a.frame.storedMax
+      );
+      T.ok('ANTI-VACUITY · the rhythm goes past the declared range', a.q.railPastDeclared > 0.3 * a.q.samples, String(a.q.railPastDeclared));
+      T.eq('normal signal past a narrow declared range is no rail run, in any epoch', JSON.stringify(railed(a)), '[0,0,0,0,0,0]');
+      T.eq('…and no epoch carries a rail share over 0', JSON.stringify(a.share), '[0,0,0,0,0,0]');
+      T.eq(
+        '…and the spectrum of each epoch exists',
+        D.compute(a.frame).spectra.series.filter(function (x) {
+          return x.rel;
+        }).length,
+        6
+      );
+      T.eq('the census names the bound it used', a.q.railBasis, 'stored-full-scale');
+      T.eq('…and keeps the declared range beside it', JSON.stringify(a.q.railDeclared), JSON.stringify({ physMin: -50, physMax: 50, unit: 'uV' }));
+
+      [32767, -32768].forEach(function (end) {
+        var c = read({ countOf: clipped(end) });
+        T.eq('∅ a 0.3 s clip at the stored end ' + end + ' refuses its epoch and no other', JSON.stringify(railed(c)), '[0,0,0,0,1,0]');
+        T.eq('…and the census counts that one run', c.q.railRuns, 1);
+      });
+      T.eq('0.3 s at the declared bound of such a channel is signal', JSON.stringify(railed(read({ countOf: clipped(932) }))), '[0,0,0,0,0,0]');
+
+      /* A direct caller can give the raw declared range, so the run counter itself keeps the rule. */
+      var raw = new Float64Array(step);
+      for (j = 0; j < step; j++) raw[j] = j >= 500 && j < 530 ? 60 + (j % 5) : 20 * Math.sin(j / 3);
+      T.eq('a run past the bound is no rail run for a direct caller', D.epochAbsence(raw, 0, step, fs, { lo: -50, hi: 50 }), 'no-spectrum');
+      for (j = 500; j < 530; j++) raw[j] = j % 2 ? 50 : -50;
+      T.eq('…and a run at the two bounds is', D.epochAbsence(raw, 0, step, fs, { lo: -50, hi: 50 }), 'rail-run');
+
+      /* A frame with no stored range (a serialised frame) knows no rail at all, and it says so. */
+      var n = read({ countOf: eeg }, function (f) {
+        f.storedMin = f.storedMax = null;
+      });
+      T.eq('∅ with no stored range the rail share is null, never 0', JSON.stringify(n.share), '[null,null,null,null,null,null]');
+      T.eq(
+        '…the census counts no rail and names the reason',
+        JSON.stringify([n.q.railable, n.q.railPct, n.q.railRuns, n.q.railBound, n.q.railBasis]),
+        JSON.stringify([false, null, null, null, 'declared-range-is-not-a-limit'])
+      );
+
+      /* CONTROL · a range that limits the samples stays the rail. Declared -200 to 200 µV over the same counts per µV. */
+      var lim = { physMin: '-200', physMax: '200', digMin: '-3728', digMax: '3728' };
+      var ok = read(Object.assign({ countOf: clipped(3728) }, lim));
+      T.eq('CONTROL · a clip at a declared bound that no sample passes refuses its epoch', JSON.stringify(railed(ok)), '[0,0,0,0,1,0]');
+      T.eq('…and the declared range is the basis', JSON.stringify([ok.q.railBasis, ok.q.railPastDeclared, ok.q.railBound.physMax]), '["declared",0,200]');
+      T.eq('a clip one count past the bound does not turn the range into a scale', read(Object.assign({ countOf: clipped(3729) }, lim)).q.railBasis, 'declared');
+      T.eq('…a clip two counts past the bound does', read(Object.assign({ countOf: clipped(3730) }, lim)).q.railBasis, 'stored-full-scale');
+      T.eq(
+        '…at the lower bound too',
+        JSON.stringify(
+          [-3729, -3730].map(function (c) {
+            return read(Object.assign({ countOf: clipped(c) }, lim)).q.railBasis;
+          })
+        ),
+        '["declared","stored-full-scale"]'
+      );
+      /* A bound that float32 cannot hold: 187.3 reads back as 187.30000305. The constant record has a count of 0. */
+      var f3 = read({
+        physMin: '-187.3',
+        physMax: '187.3',
+        digMin: '-2047',
+        digMax: '2047',
+        countOf: function () {
+          return 2047;
+        }
+      });
+      T.eq('a record that sits on a bound float32 rounds is at the declared rail', JSON.stringify([f3.q.railBasis, f3.q.railPct]), '["declared",100]');
+
+      var cell = function (x) {
+        return JSON.stringify(x.rail);
+      };
+      T.ok(
+        'the quality cell states the stored full scale as its bound',
+        cell(a).indexOf('% of samples at the stored full scale') > 0 && cell(a).indexOf('"basis":"stored-full-scale"') > 0,
+        cell(a).slice(0, 300)
+      );
+      T.ok('…a declared rail keeps its own words', cell(ok).indexOf('% of samples at the declared rail') > 0 && cell(ok).indexOf('stored full scale') < 0, cell(ok).slice(0, 300));
+      T.ok('…and a channel with no known rail gives the reason in place of a share', cell(n).indexOf('declared-range-is-not-a-limit') > 0, cell(n).slice(0, 300));
     });
     group('An EEGDex electrode that keeps its least significant bit counts as a run, and its epoch refuses (EG-5)', 'eegdex · epoch · one-count run', function (T) {
       var D = env.EEGDSP;
