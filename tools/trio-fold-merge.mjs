@@ -30,9 +30,54 @@ import { mergeBlankingSpans, mergePinnedSpans } from './trio-fold-validity.mjs';
      PPG carries per-sample `relSec`, so a later session's samples simply land at their true
      offset from the first session's t0 and the hole appears as a jump in relSec.
    A merge that closed those holes instead would be inventing signal. */
+/** The widest rate difference between two ECG sessions that one merged axis can hold. 0.05 Hz = 385 ppm. */
+export const ECG_FS_MERGE_HZ = 0.05;
+/* TWO TIME BASES ARE NOT ONE, AND THE NIGHT IS STILL A NIGHT. Residue `2026-10-20-h10-session-fs-moves-
+   hundreds-of-ppm-between-sessions` measured that the H10 device counter itself moves between sessions, so the
+   limit is correct and stays. Five nights met it and lost the whole ECG leg. The owner ruling of 2026-09-17
+   annotates reduced coverage, so the caller can keep the longest session with every session whose rate agrees
+   with it, and `sessionsLeftOut` names the others. A left-out session is absent: no gap and no sample stands
+   for it inside the record.
+   @returns {{ kept: any[], leftOut: { t0Ms: number, durSec: number, fs: number }[] }} */
+export function splitEcgByRate(recs) {
+  if (!recs.length) return { kept: [], leftOut: [] };
+  const fs = recs.reduce((a, b) => (b.int16.length > a.int16.length ? b : a), recs[0]).fs;
+  const odd = (r) => Math.abs((r.fs || fs) - fs) > ECG_FS_MERGE_HZ;
+  return { kept: recs.filter((r) => !odd(r)), leftOut: recs.filter(odd).map(ecgSessionSpan) };
+}
+const ecgSessionSpan = (r) => ({ t0Ms: r.t0Ms, durSec: +(r.int16.length / r.fs).toFixed(1), fs: r.fs });
+const hoursOfSpans = (l) => +(l.reduce((s, r) => s + r.durSec, 0) / 3600).toFixed(2);
+
+/** What the export says about the sessions `mergeEcg` left out, for `recording.timing`; `null` when none was. */
+export function sessionsLeftOutBlock(rec) {
+  const out = rec && rec.sessionsLeftOut;
+  if (!out || !out.length) return null;
+  return {
+    sessionsLeftOut: {
+      reason: 'fs-disagrees',
+      limitHz: ECG_FS_MERGE_HZ,
+      coveredHours: hoursOfSpans(rec.sessionsKept),
+      leftOutHours: hoursOfSpans(out),
+      sessions: out.map((s) => ({ startEpochMs: s.t0Ms, durationSec: s.durSec, sampleRateHz: s.fs }))
+    }
+  };
+}
+
+/** `opts.leaveOutOddRate` keeps the sessions on the longest one's time base and names the rest. Without it
+ *  a rate disagreement throws, so a caller that cannot publish the annotation never loses a session in silence. */
 export function mergeEcg(recs, opts) {
   const warn = (opts && opts.warn) || console.warn;
   recs = recs.filter((r) => r && r.int16 && r.int16.length && r.t0Ms != null).sort((a, b) => a.t0Ms - b.t0Ms);
+  if (opts && opts.leaveOutOddRate) {
+    const { kept, leftOut } = splitEcgByRate(recs);
+    if (leftOut.length) {
+      const sessionsKept = kept.map(ecgSessionSpan);
+      warn(
+        `  ⚠ ECG merge: ${leftOut.length} of ${recs.length} session(s) left out, ${hoursOfSpans(leftOut)} h beside ${hoursOfSpans(sessionsKept)} h kept — their rate is more than ${ECG_FS_MERGE_HZ} Hz from the longest session's`
+      );
+      return { ...mergeEcg(kept, { warn }), sessionsKept, sessionsLeftOut: leftOut };
+    }
+  }
   if (recs.length <= 1) return recs[0] || null;
   /* The LONGEST fragment's fs, not the first one's. Both are `130 Hz + host-axis correction`, but the
      correction is only applied to fragments that clear ECGDex's span gate (40 min), so `recs[0]` is
@@ -47,7 +92,7 @@ export function mergeEcg(recs, opts) {
      corpus is 52 ppm. It was loose enough to admit a 133.2 Hz fragment (an ungated host-axis rate off
      a 62 s stub — the defect this bound could not see, fixed at source in `ecgdex-dsp.js`) while still
      being tight enough to THROW on it, so a good night failed to fold for the wrong reason. */
-  const odd = recs.find((r) => Math.abs((r.fs || fs) - fs) > 0.05);
+  const odd = recs.find((r) => Math.abs((r.fs || fs) - fs) > ECG_FS_MERGE_HZ);
   if (odd) throw new Error(`ECG sessions disagree on fs (${fs} vs ${odd.fs}) — refusing to merge`);
   let n = 0;
   for (const r of recs) n += r.int16.length;
