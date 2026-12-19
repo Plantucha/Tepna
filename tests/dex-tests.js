@@ -37329,6 +37329,25 @@
       T.ok('…and the dateless entry is named', /1 entr\(ies\) carry no night date/.test(TC.corpusVerdict(dateless).why));
       T.eq('a solved set of one version over a two-version directory says so (F1)', [TC.corpusVerdict(oneSide).state, TC.corpusVerdict(oneSide).mixedDirectory], ['homogeneous', true]);
       T.eq('…and a one-version directory does not', TC.corpusVerdict(homo).mixedDirectory, false);
+
+      // ── the fold's code digest: one host-axis generation can hold two code versions ──
+      var C = function (night, code, solved) {
+        var n = N(night, 'device+host', solved);
+        n.code = code;
+        return n;
+      };
+      var twoFolds = TC.cohortSplit([C('2026-06-10', 'aaaa', true), C('2026-06-11', 'aaaa', true), C('2026-08-01', 'bbbb', true)]);
+      T.eq('two digests in disjoint date ranges ⇒ confounded', TC.corpusVerdict(twoFolds).state, 'confounded');
+      T.ok('…with each digest and its solved count named', /code aaaa 2 \(2 solved\), post-host-axis · code bbbb 1 \(1 solved\)/.test(TC.corpusVerdict(twoFolds).why));
+      T.eq('two interleaved digests ⇒ mixed', TC.corpusVerdict(TC.cohortSplit([C('2026-06-10', 'aaaa'), C('2026-06-11', 'bbbb'), C('2026-06-12', 'aaaa')])).state, 'mixed');
+      T.eq('one digest ⇒ homogeneous', TC.corpusVerdict(TC.cohortSplit([C('2026-06-10', 'aaaa', true), C('2026-06-11', 'aaaa', true)])).state, 'homogeneous');
+      T.eq('a second digest that solved no night enters no median', TC.corpusVerdict(TC.cohortSplit([C('2026-06-10', 'aaaa', true), C('2026-08-01', 'bbbb', false)])).state, 'homogeneous');
+      T.eq('a night with no readable digest is not the version beside it', TC.corpusVerdict(TC.cohortSplit([C('2026-06-10', 'aaaa', true), C('2026-06-11', null, true)])).quotable, false);
+      T.eq('…and a dropped field beside stamped nights reads the same', TC.corpusVerdict(TC.cohortSplit([C('2026-06-10', 'aaaa', true), N('2026-06-11', 'device+host', true)])).quotable, false);
+      var unstamped = TC.corpusVerdict(TC.cohortSplit([C('2026-06-10', null, true), C('2026-06-11', null, true)]));
+      T.eq('all nights unrecorded ⇒ refused, not one version', unstamped.state, 'unreadable');
+      T.ok('…and the refusal names the digest', /no night in the median carries a readable fold code digest/.test(unstamped.why));
+      T.eq('…also when a recorded cohort solved nothing', TC.corpusVerdict(TC.cohortSplit([C('2026-06-10', null, true), C('2026-06-11', 'aaaa', false)])).state, 'unreadable');
       T.ok('an empty corpus prints a line that says so (F2)', /EMPTY — no nights were read/.test(TC.corpusLine(null) || ''));
     });
 
