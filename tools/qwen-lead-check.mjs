@@ -31,6 +31,7 @@
  * WRITE-ROOT READING (briefs/WRITE-ROOT-ADOPTION-2026-11-03-BRIEF.md §3, both arms): `--out` writes the
  * path the caller names, never a tracked artifact. The judge reads git objects (the lead's ref and
  * origin/main) with `cwd: ROOT`; those objects are the same from every checkout of this repo.
+ * So the caller's directory cannot change a kept lead, and this tool keeps its reach.
  *
  * USAGE
  *   node tools/qwen-lead-check.mjs <leads.jsonl> [--out kept.jsonl]   # one tepna.verdict/1 object on stdout
