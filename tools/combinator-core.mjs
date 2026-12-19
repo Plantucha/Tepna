@@ -137,7 +137,9 @@ export function solveHat(pairs, names, declared = []) {
      declared shares an error. With no spare equation the fit is exact and says nothing. */
   const spare = used.length - N,
     rss = used.reduce((t, k) => t + (pairs[k].variance - s[idx[pairs[k].a]] - s[idx[pairs[k].b]]) ** 2, 0);
-  return { ok: true, reason: null, variance, covariance, negative, spare, misfit: spare > 0 && scale > 0 ? Math.sqrt(rss / used.length) / scale : null };
+  /* `raw` keeps the sign of each solution. A contrast of two hats needs it, and a σ never does. */
+  const raw = Object.fromEntries(names.map((name, i) => [name, s[i]]));
+  return { ok: true, reason: null, variance, raw, covariance, negative, spare, misfit: spare > 0 && scale > 0 ? Math.sqrt(rss / used.length) / scale : null };
 }
 
 export const seeded = (a) => () => {
