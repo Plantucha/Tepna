@@ -204,7 +204,8 @@ function exportJSON() {
       timingSource: _aTS,
       rtcOffsetS: _aRTC,
       rtcVerifiedAtMs: _aRTCAt,
-      rtcResetSuspect: _aRTCReset
+      rtcResetSuspect: _aRTCReset,
+      hostAxis: nights.length === 1 ? OxyDex.attachHostAxis({ recording: {} }, nights[0]).recording.hostAxis : undefined
     },
     ganglior_events: _events,
     // INTEGRATOR-THREE-CORNERED-HAT §2 — top-level per-epoch HR+motion feed (single-night only,

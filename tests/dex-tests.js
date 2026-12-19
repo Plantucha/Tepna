@@ -52333,6 +52333,39 @@
       var dp = O.rtcDrift(nightOf(), pushed);
       T.eq('a clock set ends the reads before it', dp.readsBeforeLastSet, 10);
       T.ok('…so a 40 s correction is not read as a rate', dp.ppm != null && Math.abs(dp.ppm + PLANT) <= 2 * dp.resolutionPpm, JSON.stringify(dp));
+      var closed = log(46, 10, function (i, s) {
+        return tenth(1.2 + s * PLANT * 1e-6);
+      });
+      closed.push({ tMs: T0 + 455 * 60000, event: 'push', offsetS: null });
+      var dc = O.rtcDrift(nightOf(), closed);
+      T.ok('a clock set at the end of the session, with no read after it, keeps every read', dc.anchors === 46 && dc.readsBeforeLastSet === 0 && dc.ppm === d.ppm, JSON.stringify(dc));
+      var regular = O.rtcDrift(
+        nightOf(),
+        log(46, 10, function (i, s) {
+          return tenth(1.2 + s * 20e-6);
+        })
+      );
+      T.ok(
+        'steps that mostly hold one value cannot be told from a synthesised counter, so no rate is published',
+        regular.ppm === null && /^drawn-axis/.test(regular.reason) && regular.axis.deviceDrawn === true,
+        JSON.stringify(regular)
+      );
+      var axOf = function (drift) {
+        return O.attachHostAxis({ recording: {} }, { rtcDrift: drift }).recording.hostAxis;
+      };
+      var axOut = axOf(d);
+      T.ok(
+        'the export names the axis of the log, and says that no stamp moved',
+        axOut && axOut.applied === false && axOut.source === 'ring-clock-log' && axOut.ppm === d.ppm && axOut.anchors === 46 && axOut.deviceDrawn === false,
+        JSON.stringify(axOut)
+      );
+      T.ok('…a refused rate travels as null with its reason', axOf(regular).ppm === null && /^drawn-axis/.test(axOf(regular).ppmReason), JSON.stringify(axOf(regular)));
+      T.ok('…and a night with no log carries no such key', !('hostAxis' in O.attachHostAxis({ recording: {} }, {}).recording));
+      T.ok(
+        'the app exports the same block, for one night only',
+        /hostAxis: nights\.length === 1 \? OxyDex\.attachHostAxis\(/.test((env.sources && env.sources['oxydex-app.js']) || ''),
+        'the app is the only road on which a night meets its log'
+      );
       var attached = { stats: { startTs: T0, durationMin: 480 }, sqCensus: dead && O.sqCensus([{ tMs: T0, spo2: 96, hr: 60, motion: 0 }]), _o2BinSource: true };
       O._attachRtcVerification(
         attached,
