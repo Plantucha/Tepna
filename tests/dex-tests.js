@@ -173291,6 +173291,41 @@
       }
     );
 
+    /* Magpie · study 2 — the scoring tool of the breathing-rate study. The signals of the self-test are made up.
+       This group runs it, requires exit 0 and requires each named assertion to print as passed. */
+    group(
+      'Magpie · breathing-rate study — the scoring tool proves its belt reference, its gates and its stamp rule on known answers',
+      'tools · verdict · breathing-rate-study · ecgdex-dsp · ppgdex-dsp · known-answer',
+      function (T) {
+        var probe = env.probeToolArgv;
+        if (!probe) {
+          T.skip('the selftest leg', 'Node-lane only (spawns the tool)');
+          return;
+        }
+        var NAMES = [
+          'two belts at 18 /min give 18 /min',
+          'belts at 12 and 18 /min are refused as belts-disagree',
+          'two equal noise belts give no rate, so equal belts alone do not pass',
+          'a deep breath after each shallow breath is refused as half-rate-power',
+          'three minutes with absent samples refuse the window',
+          'bias, error and counts match a hand calculation',
+          'a constant has a small error and still misses C and R',
+          'a study under 60 records is UNDERPOWERED',
+          'belts that answer on under half of the records give UNKNOWN',
+          'a partial set is UNKNOWN, also when each gate passes',
+          'no stamp, no data: the tool refuses',
+          'the shipped ECG path reads 18 /min within 1.5',
+          'the shipped pulse path reads 18 /min within 0.5',
+          'a signal with an absent sample is refused and is not a zero'
+        ];
+        var r = probe('tools/breathing-rate-study.mjs', ['--selftest'], { timeoutMs: 120000 });
+        T.eq('tools/breathing-rate-study.mjs --selftest exits 0', r.status, 0);
+        for (var i = 0; i < NAMES.length; i++) {
+          T.ok('prints as passed: ' + NAMES[i], r.out.indexOf('✓ ' + NAMES[i]) >= 0);
+        }
+      }
+    );
+
     group('Shrike MUT render survivors — glucodex cadence note, day count and AGP name what they did not measure', 'glucodex-render · render-harness · known-answer · §∅', function (T) {
       var GU = env.GLUUI;
       if (!(GU && GU.cadNote && GU.durText && GU.agpChart)) {
