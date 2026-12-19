@@ -311,8 +311,8 @@
       unit: '',
       goodDirection: 'down',
       depth: 'advanced',
-      evidence: 'emerging',
-      cite: 'Atrial-fibrillation irregularity screen, not diagnostic. House rule that met its stated gates in one blind read on a public set with rhythm annotations. It missed its false-alarm gate: 6.07 % of 1121 people of 18 to 92 years without known fibrillation read as possible AF in short recordings at rest (upper limit 7.37 %, gate 2 %; data Schumann & Bär 2022). Most records with little fibrillation are not named'
+      evidence: 'experimental',
+      cite: 'Atrial-fibrillation irregularity screen, not diagnostic. House rule that met its stated gates in one blind read on a public set with rhythm annotations. It then missed its false-alarm gate, so the grade is experimental: 6.07 % of 1121 people of 18 to 92 years without known fibrillation read as possible AF in short recordings at rest (upper limit 7.37 %, gate 2 %; data Schumann & Bär 2022). Most records with little fibrillation are not named'
     },
     /* The two statistics that the AF screen votes on, and the alternans figure, each print on the
        morphology card. Both statistics carry the tier of the screen that they feed. */
@@ -321,7 +321,7 @@
       unit: '',
       goodDirection: 'down',
       depth: 'advanced',
-      evidence: 'emerging',
+      evidence: 'experimental',
       cite: 'Mean coefficient of variation of RR, with the ectopic intervals out, over five neighbour windows of 32 beats — an input of the AF screen, not diagnostic'
     },
     afEntropy: {
@@ -329,7 +329,7 @@
       unit: '',
       goodDirection: 'down',
       depth: 'advanced',
-      evidence: 'emerging',
+      evidence: 'experimental',
       cite: 'Mean normalised Shannon entropy of ΔRR in 25 ms bins, with the ectopic intervals out, over five neighbour windows of 32 beats — an input of the AF screen, not diagnostic'
     },
     twaUv: {

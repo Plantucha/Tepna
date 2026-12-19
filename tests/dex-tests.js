@@ -163466,8 +163466,8 @@
       T.eq('CONTROL · a bare pill is seen', bare('<div class="gang-pill">x ${a.b}</div>').length, 1);
       T.eq('CONTROL · a badged pill is not', bare('<div class="gang-pill">${evBadge(\'PIP\')}x ${a.b}</div>').length, 0);
       [
-        ['RR irregularity', 'afIrregularity', 'emerging'],
-        ['ΔRR entropy', 'afEntropy', 'emerging'],
+        ['RR irregularity', 'afIrregularity', 'experimental'],
+        ['ΔRR entropy', 'afEntropy', 'experimental'],
         ['T-wave alternans', 'twaUv', 'experimental']
       ].forEach(function (c) {
         T.eq(c[0] + ' resolves to its own entry', E.idForLabel(c[0]), c[1]);
