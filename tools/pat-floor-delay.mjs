@@ -42,6 +42,12 @@
  * THE HOURS (board entry 17389) apply the rule of `PAT-NO-VALID-ANCHOR` §10: a night passes when most
  * of its hours hold an IQR of 60 ms or less. A foot 37 beats later is the control, and it must fail.
  *
+ * THE ECG AXIS (board entry 17428). Five PAT tools still time an R peak as `t0 + i/fs`. This run puts that
+ * time beside the counter time, on the same floor, over the same peaks and feet. Two criteria stood on
+ * the board before the run, over 20 nights or more:
+ *   1 · paired by night, the index axis widens the median hour IQR, with a 95 % interval above 0;
+ *   2 · the counter axis passes the hour rule on at least as many nights.
+ *
  * WHAT IT DOES NOT SAY. The floor holds the shortest delay of each device, which is not zero. The
  * difference of the two floors is a constant inside every delay here. So a CHANGE between nights is a
  * reading, and the absolute level carries an offset that nobody has measured.
@@ -327,6 +333,74 @@ export function judgeHours(units, { evidence = [TOOL], at = undefined } = {}) {
   });
 }
 
+/* ── THE ECG AXIS ────────────────────────────────────────────────────────────────────────────────
+   One night gives one pair: the median hour IQR on the index axis and on the counter axis. An arm that
+   finds no beat shift fails criterion 2 on that night. Criterion 1 then reads the index axis at the shift
+   of the counter axis, which names the same beat (board entry 17428 and its amendment). */
+export function judgeAxis(units, { evidence = [TOOL], at = undefined } = {}) {
+  const nights = new Map();
+  for (const u of units) {
+    if (!u.index || !u.floor) continue;
+    if (!nights.has(u.night)) nights.set(u.night, { counter: [], index: [], gap: [] });
+    const n = nights.get(u.night);
+    if (u.floor.ok) n.counter.push(...u.hours.map((h) => h[2]));
+    n.index.push(...u.indexHours.map((h) => h[2]));
+    if (!u.index.ok) n.indexSilent = true;
+    if (!u.floor.ok) n.counterSilent = true;
+    n.gap.push(u.gapMs[1] - u.gapMs[0]);
+  }
+  const all = [...nights.values()],
+    used = all.filter((n) => n.counter.length || n.index.length),
+    passes = (h) => h.length > 0 && h.filter((x) => x <= HOUR_MAX_IQR_MS).length > h.length / 2,
+    paired = used.filter((n) => n.counter.length && n.index.length);
+  let status, reason, result;
+  if (!used.length) {
+    status = 'NOT_RUN';
+    reason = 'no night holds an hour on either axis';
+    result = null;
+  } else {
+    const diff = paired.map((n) => median(n.index) - median(n.counter)),
+      rnd = seeded(0x51ed270b),
+      draws = diff.length ? Array.from({ length: BOOT_N }, () => median(diff.map(() => diff[Math.floor(rnd() * diff.length)]))).sort((a, b) => a - b) : [];
+    const gain = draws.length ? { medianMs: median(diff), loMs: draws[Math.floor(0.025 * BOOT_N)], hiMs: draws[Math.floor(0.975 * BOOT_N)] } : null;
+    const of = (arm) => {
+      const hours = used.flatMap((n) => n[arm]);
+      return { passing: used.filter((n) => !n[arm + 'Silent'] && passes(n[arm])).length, silent: used.filter((n) => n[arm + 'Silent']).length, hours: hours.length, medianIqrMs: median(hours) };
+    };
+    result = {
+      nights: used.length,
+      paired: paired.length,
+      gain,
+      counter: of('counter'),
+      index: of('index'),
+      medianGapSpanMs: median(used.flatMap((n) => n.gap)),
+      maxGapSpanMs: Math.max(...used.flatMap((n) => n.gap))
+    };
+    const wider = gain !== null && gain.loMs > 0,
+      holds = result.counter.passing >= result.index.passing;
+    status = paired.length < MIN_HOUR_NIGHTS ? 'UNDERPOWERED' : wider && holds ? 'PASS' : 'FAIL';
+    reason =
+      status === 'PASS'
+        ? null
+        : status === 'UNDERPOWERED'
+          ? `${paired.length} paired night(s) against a floor of ${MIN_HOUR_NIGHTS}`
+          : !wider
+            ? `the index axis does not widen the hour: the lower bound reads ${gain.loMs.toFixed(1)} ms`
+            : `the counter axis passes ${result.counter.passing} nights and the index axis ${result.index.passing}`;
+  }
+  return makeVerdict({
+    gate: 'pat-floor-delay-ecg-axis',
+    status,
+    population: { checked: used.length, eligible: all.length, excluded: all.length - used.length },
+    criterion: { name: 'index_minus_counter_hour_iqr_lower95', threshold: 0, unit: 'ms', direction: 'gte' },
+    result,
+    evidence,
+    reason,
+    tool: TOOL,
+    at
+  });
+}
+
 /* ── THE HEART ───────────────────────────────────────────────────────────────────────────────────
    `units` carry `bins` from `delayBins`. Each of the three claims gets its own verdict. */
 function rankOf(a) {
@@ -487,26 +561,24 @@ export function deviceColumn(txt) {
 }
 
 /* A beat falls between two samples, so its device time is interpolated between their stamps. */
+const deviceAt = (x, dev) => {
+  const i = Math.floor(x);
+  return i + 1 < dev.length ? dev[i] + (x - i) * (dev[i + 1] - dev[i]) : dev[i];
+};
 export function deviceTimes(idx, dev) {
-  const out = [];
-  for (const x of idx) {
-    const i = Math.floor(x);
-    const v = i + 1 < dev.length ? dev[i] + (x - i) * (dev[i + 1] - dev[i]) : dev[i];
-    if (Number.isFinite(v)) out.push(v);
-  }
-  return out;
+  return Array.from(idx, (x) => deviceAt(x, dev)).filter(Number.isFinite);
 }
 
 function loadStream(path, role) {
   const txt = readFileSync(path, 'utf8');
   const dev = deviceColumn(txt);
   if (!dev || !dev.length) return { ok: false, reason: 'no device counter column' };
-  const rec = role === 'ecg' ? ecgBeats(txt, runsOf(path, 'ecg')) : ppgFeet(txt, runsOf(path, 'ppg'));
+  const rec = role === 'ecg' ? ecgBeats(txt, runsOf(path, 'ecg'), { axisGap: true }) : ppgFeet(txt, runsOf(path, 'ppg'));
   /* The beat index counts parsed samples and the stamp counts rows. A parser that dropped a row
      breaks the pair, and every later beat would carry the stamp of another sample. */
   if (rec.n !== dev.length) return { ok: false, reason: `the parser kept ${rec.n} samples of ${dev.length} rows` };
   if (!Number.isFinite(dev[0])) return { ok: false, reason: 'the first row carries no device counter' };
-  return { ok: true, t0Ms: rec.t0Ms, dev0: dev[0], beats: deviceTimes(rec.idx, dev) };
+  return { ok: true, t0Ms: rec.t0Ms, dev0: dev[0], beats: deviceTimes(rec.idx, dev), gap: rec.axisGap ? rec.axisGap.filter((_, i) => Number.isFinite(deviceAt(rec.idx[i], dev))) : null };
 }
 
 const nextDay = (night) => new Date(Date.UTC(+night.slice(0, 4), +night.slice(5, 7) - 1, +night.slice(8, 10) + 1)).toISOString().slice(0, 10);
@@ -538,7 +610,7 @@ export function nightUnits(base, night) {
       const lo = Math.max(e.t0S, p.t0S) * 1000,
         hi = Math.min(e.t1S, p.t1S) * 1000;
       if (hi - lo < MIN_OVERLAP_MS) continue;
-      const inside = (line, s) => s.beats.map((d) => [onFloor(line, d), d]).filter((x) => x[0] >= lo && x[0] < hi);
+      const inside = (line, s) => s.beats.map((d, i) => [onFloor(line, d), d, s.gap ? s.gap[i] : null]).filter((x) => x[0] >= lo && x[0] < hi);
       for (const es of E)
         for (const ps of P) {
           const r = inside(e, es),
@@ -548,6 +620,8 @@ export function nightUnits(base, night) {
           const rf = r.map((x) => x[0]),
             ff = f.map((x) => x[0]),
             floor = beatDelay(rf, ff);
+          const ri = r.map((x) => x[0] + x[2]),
+            index = beatDelay(ri, ff);
           units.push({
             night,
             overlapH: (hi - lo) / 3600e3,
@@ -555,6 +629,9 @@ export function nightUnits(base, night) {
             floor,
             first: beatDelay(first(e, es, r), first(p, ps, f)),
             hours: floor.ok ? hourSpreads(rf, ff, floor) : [],
+            index,
+            indexHours: index.ok || floor.ok ? hourSpreads(ri, ff, index.ok ? index : floor) : [],
+            gapMs: r.reduce((a, x) => [Math.min(a[0], x[2]), Math.max(a[1], x[2])], [Infinity, -Infinity]),
             bins: floor.ok ? delayBins(rf, ff, floor, lo) : []
           });
         }
@@ -678,6 +755,22 @@ export function selftest() {
   ok(judgeHours(nightsOf(24, 90, 400)).status === 'FAIL', 'nights of wide hours fail it');
   ok(judgeHours(nightsOf(24, 15, 20)).status === 'UNKNOWN', 'a control that passes too leaves no verdict');
   ok(judgeHours(nightsOf(5, 15, 400)).status === 'UNDERPOWERED' && judgeHours([]).status === 'NOT_RUN', 'five nights decide nothing, and no night is not a pass');
+  /* One heart, one steady delay, and an index axis that walks `walkMs` each hour. */
+  const axisNight = (k, walkMs) => {
+    const index = heart.map((x) => x + (walkMs * x) / HOUR_MS),
+      feet = heart.map((x) => x + 300 + 20 * rnd()),
+      a = beatDelay(heart, feet),
+      b = beatDelay(index, feet);
+    return { night: `n${k}`, floor: a, hours: a.ok ? hourSpreads(heart, feet, a) : [], index: b, indexHours: hourSpreads(index, feet, b.ok ? b : a), gapMs: [0, walkMs] };
+  };
+  const walked = judgeAxis(Array.from({ length: 22 }, (_, k) => axisNight(k, 90)));
+  ok(walked.status === 'PASS' && near(walked.result.gain.medianMs, 35, 8) && walked.result.index.silent === 22, 'an index axis that walks 90 ms an hour widens the hour, and no shift stands clear');
+  ok(walked.result.counter.passing === 22, 'the counter axis holds on every planted night');
+  const still = judgeAxis(Array.from({ length: 22 }, (_, k) => axisNight(k, 0)));
+  ok(still.status === 'FAIL' && still.reason.includes('does not widen'), 'two equal axes give no reason to prefer one');
+  const lost = judgeAxis([...Array.from({ length: 21 }, (_, k) => axisNight(k, 90)), { ...axisNight(21, 90), index: { ok: false }, indexHours: [] }]);
+  ok(lost.result.paired === 21 && lost.result.index.silent === 22 && lost.population.checked === 22, 'a night without an index hour stays in the count and leaves the pair');
+  ok(judgeAxis([]).status === 'NOT_RUN' && judgeAxis([axisNight(0, 90)]).status === 'UNDERPOWERED', 'one night decides nothing about the axis');
   const col = deviceColumn('Phone timestamp;sensor timestamp [ns];x\na;1000000;1\na;;1\na;3000000;1\n');
   ok(col.length === 3 && col[0] === 1 && Number.isNaN(col[1]) && col[2] === 3, 'a blank device cell is absent and keeps its row');
   ok(deviceTimes([0.5, 2], col).length === 1, 'a beat beside a blank stamp leaves the train');
@@ -722,7 +815,8 @@ if (IS_CLI) {
     const verdict = judgeUnits(units, { refused: refused.length, evidence: [TOOL, SAVED || DIR] });
     const heart = judgeHeart(units, { evidence: [TOOL, SAVED || DIR] });
     const hours = judgeHours(units, { evidence: [TOOL, SAVED || DIR] });
-    if (JSON_OUT) console.log(JSON.stringify({ units, refused, population, verdict, heart, hours }));
+    const axis = judgeAxis(units, { evidence: [TOOL, SAVED || DIR] });
+    if (JSON_OUT) console.log(JSON.stringify({ units, refused, population, verdict, heart, hours, axis }));
     else {
       const r = verdict.result;
       console.log(`${units.length} unit(s); ${refused.length} night(s) gave none`);
@@ -740,6 +834,7 @@ if (IS_CLI) {
       printVerdict(verdict);
       for (const v of Object.values(heart)) printVerdict(v);
       printVerdict(hours);
+      printVerdict(axis);
     }
     process.exitCode = verdict.status === 'PASS' ? 0 : verdict.status === 'FAIL' ? 1 : 2;
   }
