@@ -376,6 +376,10 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
     if (nd && typeof nd.total === 'number' && isFinite(nd.total) && nd.total > 0) {
       out += ' <span class="chip-warn">· ' + nd.total + ' undated' + (nd.perFile ? ' in this file' : '') + '</span>';
     }
+    var nn = r && r.nEventsNoNight;
+    if (nn && typeof nn.total === 'number' && isFinite(nn.total) && nn.total > 0) {
+      out += ' <span class="chip-warn">· ' + nn.total + ' in no night' + (nn.perFile ? ' in this file' : '') + '</span>';
+    }
     var u = r && r.summary && r.summary.undatedEvents;
     if (typeof u === 'number' && isFinite(u) && u > 0) {
       out += ' <span class="chip-warn">· ' + u + ' undated</span>';

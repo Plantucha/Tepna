@@ -137146,6 +137146,44 @@
       T.eq('F3 · a top-level startEpochMs places the envelope event', top[0].events.length === 1 && top[0].events[0].tMs, t0 + HR / 2);
       var none = recsOf(NF({ schema: { node: 'OxyDex' }, ganglior_events: evs, nights: [{ t0Ms: t0, stats: { durationMin: 480, n: 960 } }] }, 'OxyDex_2026-06-13_2204_summary.json'));
       T.ok('F3 · CONTROL · with no anchor anywhere the event is not stamped from nothing', none[0].events.length === 0 || none[0].events[0].tMs !== t0 + HR / 2, JSON.stringify(none[0].events.length));
+      // F1, the window half · a text `t0Ms` must not hide the night's numeric start from the event buckets.
+      var twoNights = function (first, at) {
+        var out = NF(
+          {
+            schema: { node: 'OxyDex' },
+            recording: { startEpochMs: t0 },
+            ganglior_events: [{ tMs: at == null ? t0 + HR / 2 : at, impulse: 'desat_event', node: 'OxyDex', conf: 0.8 }],
+            nights: [first, { t0Ms: t0 + 24 * HR, stats: { durationMin: 480, n: 960 } }]
+          },
+          'OxyDex_2026-06-13_2205_summary.json'
+        );
+        var rs = recsOf(out);
+        return {
+          n: rs
+            .map(function (r) {
+              return r.events.length;
+            })
+            .join(),
+          lost: rs[0].nEventsNoNight,
+          warn: (out.warnings || []).filter(function (w) {
+            return /no-night/.test(w);
+          }).length
+        };
+      };
+      var TXT = '2026-06-13T22:00:00'; // a text that is not a number, so each compare with it is false
+      var viaT0 = twoNights({ t0Ms: TXT, stats: { t0Ms: t0, durationMin: 480, n: 960 } });
+      T.eq('F1 · a text t0Ms with a numeric stats.t0Ms keeps the event in its night', viaT0.n, '1,0');
+      T.eq('F1 · a text t0Ms with a numeric stats.startTs keeps the event in its night', twoNights({ t0Ms: TXT, stats: { startTs: t0, durationMin: 480, n: 960 } }).n, '1,0');
+      T.eq('F1 · …and the file counts 0 events with no night', viaT0.lost && viaT0.lost.total, 0);
+      T.eq('F1 · …and gives no warning', viaT0.warn, 0);
+      T.eq('F1 · CONTROL · a numeric t0Ms keeps the event in its night', twoNights({ t0Ms: t0, stats: { durationMin: 480, n: 960 } }).n, '1,0');
+      [TXT, String(t0)].forEach(function (bad) {
+        var gone = twoNights({ t0Ms: bad, stats: { durationMin: 480, n: 960 } });
+        T.eq('F1 · a night with no numeric start takes no event (' + bad + ')', gone.n, '0,0');
+        T.eq('F1 · …and the file counts that event, with the reason (' + bad + ')', gone.lost && gone.lost.total + ' ' + gone.lost.reason, '1 no-night');
+        T.eq('F1 · …and gives one warning for the file (' + bad + ')', gone.warn, 1);
+      });
+      T.eq('F1 · an event before the first night is counted too', twoNights({ t0Ms: t0, stats: { durationMin: 480, n: 960 } }, t0 - HR).lost.total, 1);
       // F4 · a non-numeric minute offset is no sample, so it never becomes a NaN position stamp.
       var ecg = recsOf(
         NF(
