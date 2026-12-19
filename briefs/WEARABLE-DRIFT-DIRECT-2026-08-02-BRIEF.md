@@ -495,3 +495,43 @@ Both scripts read box data only. Neither is a repo tool yet. Moving them into `t
 ```
 
 The ring RTC figure is in `result` for the record. It has no prior range, so the criterion does not judge it.
+
+### 9.5 · The stored record of the O2Ring does not run at the rate of its RTC (Heron, 2026-12-19)
+
+§9.2 gives a rate for the RTC only. The ring also stores one record per second in its own memory, with
+SpO₂, pulse and motion. That record carries no stamp per row. The heart rate of the H10 can still time it,
+because both devices see the same heart.
+
+**Method.** The ECG heart rate stands on the host clock through `parseECGLines`, whose axis followed the
+host stamps to 0.1 ppm on the 12 nights I checked. I averaged it over the last 8 s. For each window of 600 s I
+took the lag with the highest correlation against the stored pulse, and I kept a window at a correlation of 0.8
+or more. The rate is the Theil–Sen slope of the lag. A night needs 8 kept windows.
+
+**Population.** 111 stored records from the box corpus. 85 gave a rate. 11 had no ECG that overlaps 3 h,
+9 had fewer than 8 windows, and 6 had no clear lag.
+
+| quantity (a positive rate means the ring runs fast) | value |
+|---|---|
+| rate of the stored record, median over 85 nights | **−1.7 ppm** (95 % interval −7.5 to +4.5) |
+| the same over the 30 nights of 6 h or more (chosen after the result) | +0.9 ppm (−2.6 to +6.0) |
+| rate of the RTC on the 61 nights that also hold a clock log | **+23.8 ppm** (+18.5 to +27.8) |
+| stored record minus RTC, median of the 61 paired differences | **−26.8 ppm** (−40.3 to −11.0) |
+| two standard errors of one night, median | 35.9 ppm (p10 11.7, p90 187.7) |
+
+Each interval is a bootstrap over nights.
+
+**Controls.**
+
+- I stretched the ring axis by 100 ppm. The median rate moved by 100.0 ppm, and 65 of 85 nights moved by 95
+  to 105. The worst nights moved by much more or in the wrong direction, so one night alone can fail.
+- I paired each ring with the ECG of the night before. No night of 99 kept 8 windows, and the most was 1.
+- A ring that averages over beats, not seconds, would show a longer lag as the heart slows. I estimated that
+  delay from adjacent windows and removed it. The paired difference stayed at −28.2 ppm (−40.6 to −11.2).
+
+**What it says.** The ring does not time its stored record with the RTC, or it corrects the record to another
+clock. The median night keeps host time to a few ppm, which is less than 0.3 s over 8 h. So
+`tools/o2ring-dat-timefit.mjs` may place a stored session with one offset. This result gives no rate for the
+125 Hz optical stream.
+
+**What it does not do.** One night does not resolve the rate, so no per-night drift cell uses the H10
+(`SIGNAL-QUALITY-TABLE-2026-11-14-BRIEF` §7.10).

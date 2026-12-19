@@ -4,7 +4,7 @@
   SPDX-License-Identifier: Apache-2.0
 -->
 
-**Status:** IN-PROGRESS (the ECGDex pilot, the §7.4 spine move and the PpgDex, EEGDex, OxyDex, MotionDex, GlucoDex and CPAPDex adoptions are COMPLETE; the H10 drift reference of OxyDex stays open) · **Created:** 2026-11-14
+**Status:** IN-PROGRESS (the ECGDex pilot, the §7.4 spine move and the adoptions of the other six nodes are COMPLETE. §7.10 closes the H10 reference with a negative result. The second-edge clock read of §3d stays open) · **Created:** 2026-11-14
 
 # Signal-quality table — every Dex shows its sensors before its results
 
@@ -127,7 +127,8 @@ the ring clock ran about 24 ppm fast against the host (`WEARABLE-DRIFT-DIRECT-20
   read per window cannot resolve drift inside the window. Only read pairs hours apart resolve a
   rate.
 - The real-time clock is not proven to share an oscillator with the 125 Hz sample stream. A rate
-  for one says nothing about the other until a measurement links them.
+  for one says nothing about the other until a measurement links them. The ring's 1 Hz stored record
+  does not run at the rate of the real-time clock (§7.10).
 
 Owner proposal, 2026-11-14: read the ring's clock at every window start. The proposal works if
 the box times the SECOND EDGE. The box polls the clock in a short burst until the seconds value
@@ -306,7 +307,8 @@ Assignee: decided on the agent board (`--kind decision`, 2026-11-14).
    panels stay out for the same reason: the node computes no drift profile at all.
 2. MotionDex and OxyDex. OxyDex shows O2Ring drift against the host stamps on a box night, and
    against the H10 when the night holds one (§3d). OxyDex is DONE for the host reference (§7.6,
-   2026-12-19). MotionDex is DONE (§7.7). The H10 reference stays open.
+   2026-12-19). MotionDex is DONE (§7.7). The H10 gives no drift cell for
+   one night (§7.10).
 3. CPAPDex and GlucoDex, which do not carry `clock.js`, so their timing row reads `null`. GlucoDex is
    DONE (§7.8), and CPAPDex is DONE (§7.9).
 4. The helper now lives in the spine module `sq-table.js` (DONE 2026-11-25). The move landed
@@ -333,7 +335,7 @@ Assignee: decided on the agent board (`--kind decision`, 2026-11-14).
      `eegdex-render.js` passes no `lineChart` and the factory's refusal is a named throw.
    - EEGDex is the first adopter whose column names and units come out of a FILE rather than out
      of the repo, so `sq-table.js` now escapes both through `dex-escape.js`.
-6. OxyDex (DONE 2026-12-19, except the H10 reference). Each night panel draws the table above its
+6. OxyDex (DONE 2026-12-19). Each night panel draws the table above its
    first result, and a rich export carries `signalQuality` on each night. Three columns: SpO₂,
    pulse rate and motion.
    - **The drift cell reads the ring clock log.** Each `read` row is one anchor for
@@ -386,10 +388,26 @@ Assignee: decided on the agent board (`--kind decision`, 2026-11-14).
    - The axis rate, the drift, the reference, SNR and mains are `not-applicable`, each with its reason.
      The ledger names one sidecar, the clock offset of the machine.
 
+10. The H10 as a drift reference for the ring (MEASURED 2026-12-19, a negative result). §3d names
+    the heart rate of the H10 as the last reference for the ring. The method compares the 1 Hz pulse of the
+    ring's stored record with the ECG heart rate, window by window, and reads the drift of the lag.
+    - **The criterion came first.** The reference resolves a night when two standard errors of the
+      rate are 24 ppm or less, because the ring's real-time clock runs about 24 ppm fast. The median
+      over the nights had to pass.
+    - **It does not pass.** The median over 85 nights is 35.9 ppm, and 29 nights are at 24 ppm or less. So
+      the table takes no drift cell from the H10. The spread between nights also shows that the
+      standard error reads about 1.5 times too small.
+    - **The pooled rate is still useful.** The stored record keeps host time: −1.7 ppm, 95 % interval
+      −7.5 to +4.5. On the nights that hold a clock log, the ring's real-time clock does not. `WEARABLE-DRIFT-DIRECT-2026-08-02-BRIEF`
+      §9.5 holds the method, the controls and the paired comparison.
+    - **So the drift cell of OxyDex describes the ring's real-time clock.** It is no rate for the
+      grid of the SpO₂ samples.
+
 ## 8 · Open questions
 
 - Does the ring's real-time clock share an oscillator with its 125 Hz sample stream? The
-  second-edge read (§3d) can answer it, by comparing the two rates over one night.
+  second-edge read (§3d) can answer it, by comparing the two rates over one night. One part is
+  known: the 1 Hz stored record and the real-time clock run at different rates (§7.10).
 
 - Which band edges define in-band SNR for each channel type? The pilot states ECG edges before
   it measures, as a pre-stated criterion.
