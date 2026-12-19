@@ -46,7 +46,18 @@ def test_first_append_writes_the_header_then_one_row_and_a_second_does_not_repea
     assert ok2
     lines = open(path, encoding="utf-8").read().splitlines()
     assert len(lines) == 3 and lines[0].startswith("Phone timestamp;device;address;stream")
-    assert lines[1].split(";")[3:] == ["ppg", "176", "28,44,55,135,176", "176", "ok", "negotiated"]
+    assert lines[1].split(";")[3:] == ["ppg", "176", "28,44,55,135,176", "176", "ok", "negotiated", "", ""]
+
+
+def test_the_factor_the_device_stated_lands_at_the_END_beside_the_bytes_it_came_from(tmp_path):
+    """Every reader takes the columns by position, so a new one joins after `how`. An unstated factor is
+    blank, never 1 (§∅)."""
+    _row(tmp_path, device_factor=0.0085695, start_params=b"\x05\x01")
+    path = _row(tmp_path)[1]
+    head, stated, silent = (ln.split(";") for ln in open(path, encoding="utf-8").read().splitlines())
+    assert head[8:] == ["how", "device_factor", "start_params"]
+    assert stated[8:] == ["negotiated", "0.0085695", "0501"]
+    assert silent[8:] == ["negotiated", "", ""]
 
 
 def test_an_absent_request_is_BLANK_and_an_empty_menu_is_NOT_the_same_as_no_menu(tmp_path):
@@ -70,7 +81,7 @@ def test_a_refused_start_is_recorded_too(tmp_path):
 def test_semicolons_and_newlines_cannot_break_the_row_shape(tmp_path):
     _row(tmp_path, ack="weird;status\nline", how="neg;otiated")
     line = open(_row(tmp_path)[1], encoding="utf-8").read().splitlines()[1]
-    assert len(line.split(";")) == 9 and "weird,status line" in line
+    assert len(line.split(";")) == 11 and "weird,status line" in line
 
 
 def test_no_root_means_no_row_and_no_error():
@@ -115,7 +126,7 @@ def _drive(tmp_path, monkeypatch, status):
 
 def test_a_started_negotiation_lands_a_row_naming_the_stream_and_the_ack(tmp_path, monkeypatch):
     rows = _drive(tmp_path, monkeypatch, 0x00)
-    assert rows and all(len(r) == 9 for r in rows)
+    assert rows and all(len(r) == 11 for r in rows)
     ecg = [r for r in rows if r[3] == "ecg"]
     assert ecg and ecg[0][7] == "ok" and ecg[0][6].isdigit(), "the rate the daemon will back-time with"
 

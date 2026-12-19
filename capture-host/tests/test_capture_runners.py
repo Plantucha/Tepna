@@ -2054,6 +2054,9 @@ class FlexPolarClient(FakePolarClient):
     PMD_DATA is subscribed, plus optional battery level, a raising feature/battery read, and a spurious
     extra control indication — the levers the deep on_pmd / negotiation branches need."""
 
+    # {meas: the `more` byte and the settings blocks that follow the status of a START reply}.
+    start_params: dict[int, bytes] = {}
+
     def __init__(
         self,
         data_frames=None,
@@ -2116,7 +2119,7 @@ class FlexPolarClient(FakePolarClient):
         if op == 0x01:
             resp = bytes([0xF0, 0x01, meas, 0x00, 0x00, 0x00, 0x01]) + (130).to_bytes(2, "little")
         elif op == 0x02:
-            resp = bytes([0xF0, 0x02, meas, self.start_status])
+            resp = bytes([0xF0, 0x02, meas, self.start_status]) + self.start_params.get(meas, b"")
         else:
             resp = bytes([0xF0, op, meas, 0x00])
         self._ctrl_writes += 1
@@ -2146,6 +2149,28 @@ def test_run_polar_writes_every_measurement_stream(tmp_path, monkeypatch):
     caps = tmp_path / "captures"
     for ext in ("ECG", "ACC", "PPG", "GYRO", "MAG", "PPI"):
         assert list(caps.rglob(f"*_{ext}.txt")), f"a {ext} file must be written"
+
+
+def test_run_polar_records_the_FACTOR_the_device_states_and_does_not_apply_it(tmp_path, monkeypatch, caplog):
+    """The device states its own raw-to-physical factor in the START reply. The night's sidecar keeps it
+    beside the bytes it came from, the log names it, and the written samples still carry range / 2^15."""
+    _polar_common(monkeypatch)
+    c = FlexPolarClient(data_frames=[_gyro_frame()], start_status=0x00)
+    blocks = bytes([0x05, 0x01]) + struct.pack("<f", 0.0085695)
+    c.start_params = {pmd.GYRO: b"\x00" + blocks}
+    _inject_connect(monkeypatch, c)
+    _stop_after(monkeypatch, 1)
+    with caplog.at_level(logging.INFO):
+        _run(capture.run_polar(_pdev(streams=["acc", "gyro"]), str(tmp_path)))
+    (neg,) = (tmp_path / "captures").rglob("PMDNEG.csv")
+    rows = {r[3]: r[9:] for r in (ln.split(";") for ln in neg.read_text().splitlines()[1:])}
+    assert rows == {"acc": ["", ""], "gyro": ["0.00856950041", blocks.hex()]}
+    said = {m.split(" raw-to-physical")[0].split()[-1]: m for m in caplog.messages if "raw-to-physical" in m}
+    assert said["gyro"].endswith("; the device states 0.0085695 per LSB, which is not applied")
+    assert said["acc"].endswith("; the device states no factor")
+    (gyro,) = (tmp_path / "captures").rglob("*_GYRO.txt")
+    xyz = [float(v) for v in gyro.read_text().splitlines()[-1].split(";")[-3:]]
+    assert xyz == pytest.approx([n * 2000 / 32768 for n in (1, 2, 3)], abs=1e-4)
 
 
 def test_run_polar_skips_a_frame_with_no_writer(tmp_path, monkeypatch):

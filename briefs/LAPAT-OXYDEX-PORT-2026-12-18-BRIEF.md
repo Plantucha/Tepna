@@ -3,7 +3,7 @@ Copyright 2026 Michal Planicka
 SPDX-License-Identifier: Apache-2.0
 -->
 
-**Status:** PROPOSED (deferred 2026-12-18 — the build starts after the weekly usage reset on 2026-12-19) · **Created:** 2026-12-18
+**Status:** IN-PROGRESS (2026-12-18: all code items are BUILT. The re-pin passed, board #17252. Kestrel compared the constants and let them in, board #17253. The review of Finch is open) · **Created:** 2026-12-18
 
 # Lapat's apnoea estimate as a new OxyDex export field
 
@@ -42,24 +42,28 @@ apply to it.
 
 ## 3 · Acceptance
 
-- [ ] **Field.** `oxydex-dsp.js` exports a new field `ahiLapatA2a` beside `ahiODI4` in `ahiEst`. It is
+- [x] **Field.** `oxydex-dsp.js` exports a new field `ahiLapatA2a` beside `ahiODI4` in `ahiEst`. It is
       `null` when the term is `null`, with the reason `odi3-absent`.
-- [ ] **Term.** The ungated 3 % count comes from the ONE shared detector. No second detector enters OxyDex.
-- [ ] **Constants.** Magpie copies the two constants from `coef_hex` as hex float literals, with the object hash
+- [x] **Term.** The ungated 3 % count comes from the ONE shared detector. No second detector enters OxyDex.
+- [x] **Constants.** Magpie copies the two constants from `coef_hex` as hex float literals, with the object hash
       and the DOI in the comment above them.
-- [ ] **Parity test.** Finch supplies made-up SpO₂ and pulse series with the expected `odi3u_rate` and the
+- [x] **Parity test.** Finch supplies made-up SpO₂ and pulse series with the expected `odi3u_rate` and the
       expected estimate from `est.py`. A test in `tests/dex-tests.js` asserts both values. No recording data
       enters the repo.
-- [ ] **Re-pin.** Finch runs Lapat's equality check against the current `oxydex-dsp.js` and reports the
+  **Note, 2026-12-18:** JavaScript has no hex float literal. The coefficients enter as the decimal pair of
+  `coef` in the same object, and the test asserts that the pair gives the same doubles as `coef_hex`.
+- [x] **Re-pin.** Finch runs Lapat's equality check against the current `oxydex-dsp.js` and reports the
       result. A difference stops the build until Finch and Magpie name its cause.
-- [ ] **Registry and badge.** `oxydex-registry.js` gets an entry with its evidence tier and the Lapat DOI. The
+- [x] **Registry and badge.** `oxydex-registry.js` gets an entry with its evidence tier and the Lapat DOI. The
       card and the export carry `MetricRegistry.badge()`. The tier is the registry's call, not this brief's.
-- [ ] **Old field.** `ahiODI4` stays for one release. Its registry entry names `ahiLapatA2a` as its successor.
-- [ ] **Citation.** The Lapat DOI enters the citation ledger (skill `cite-literature`).
-- [ ] **Constant comparison.** Before the release, Kestrel compares the Lapat constants with Tepna's ODI-4
+- [x] **Old field.** `ahiODI4` stays for one release. Its registry entry names `ahiLapatA2a` as its successor.
+- [x] **Citation.** The Lapat DOI enters the citation ledger (skill `cite-literature`).
+- [x] **Constant comparison.** Before the release, Kestrel compares the Lapat constants with Tepna's ODI-4
       refit (`oxydex-dsp.js`, the comment beside `computeAHIestimates`), as rule 8.8 of the Lapat study text
       requires. The two never go out in conflict.
-- [ ] **Gates.** One bundle rebuilds (`OxyDex.html`). Run the re-bundle checklist, then `verify-fixtures.mjs`.
+  **Note, 2026-12-18 (Kestrel, board #17253):** the two estimates do not show side by side. The night chip, the
+  summary, the report line and the guide read `ahiLapatA2a`. `ahiODI4` stays in the export only.
+- [x] **Gates.** One bundle rebuilds (`OxyDex.html`). Run the re-bundle checklist, then `verify-fixtures.mjs`.
 
 ## 4 · Roles
 
