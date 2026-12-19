@@ -4489,6 +4489,11 @@
       var over = P.pdExcludeRuns(a, null, [{ i0: 100, i1: 130 }]);
       T.ok('one beat above 3 % refuses, and the series stays whole', over.refuses === true && over.vals === a && over.excludedBeats === 0, J([over.refuses, over.excludedBeats]));
 
+      /* The ten-beat floor of the cut binds only after a cut. A short series with no run is refused by the
+         compute road under its own name, and never as an ectopic run. */
+      var five = P.pdExcludeRuns(seq(5), null, []);
+      T.eq('a series under ten beats with no run is no ectopic-run refusal', J([five.refuses, five.excludedShare]), '[false,0]');
+
       // ── the shipped compute road. The base varies, and the run replaces beats of it.
       var base = function (n) {
         var v = [];
@@ -4577,6 +4582,69 @@
        THE SECOND DEFECT in the same line: `tEnd` read `t[N - 1]` outright, so a night whose LAST
        stamp was absent gave `w0 <= NaN` on the first iteration and published ZERO windows. The fix
        scans back for the last finite stamp, which is why `lastAbsent` below pins 96 and not 0. */
+    /* THE APP ROAD OF THE SAME RULE, EVALUATED. The compute body of the page runs against a DOM, so its
+       wiring was pinned as text and six mutants of it survived (#8193). Each leg below lifts ONE shipped
+       expression out of the source and runs it over its whole truth table. */
+    group('PulseDex §∅ — the page decides the cut series as the export road does (MSX-32)', 'pulsedex-app · absence · ectopic-run', function (T) {
+      var app = (env.sources || {})['pulsedex-app.js'] || '';
+      if (!app.trim()) {
+        T.skip('the PulseDex app source', 'sources not provided in this runner');
+        return;
+      }
+      var J = JSON.stringify;
+      var lift = function (name, args) {
+        var m = app.match(new RegExp('\\n  const ' + name + ' = ([^\\n]+);\\n'));
+        T.ok('the page declares ' + name + ' on one line', !!m, 'the expression moved, so the legs below examine nothing');
+        return m ? new Function(args, 'return (' + m[1] + ');') : null;
+      };
+      var B = [false, true];
+
+      var spec = lift('_specRefuses', '_pdRefuses, _runEx, winSpec');
+      if (spec) {
+        var got = [];
+        B.forEach(function (refused) {
+          B.forEach(function (cut) {
+            B.forEach(function (win) {
+              got.push(+spec(refused, { keep: cut ? [0, 1] : null }, win ? {} : null));
+            });
+          });
+        });
+        // refused×cut×window, in that order. A whole record with no window road still publishes.
+        T.eq('the spectrum refuses on a refused record, or on a cut series with no window road', got.join(''), '00101111');
+      }
+
+      var reason = lift('_repReason', '_drop');
+      if (reason) {
+        T.eq('a refused record keeps its own reason', reason({ reason: 'clock-seam' }), 'clock-seam');
+        T.eq('a cut record that publishes names the cut', reason({ reason: null }), 'ectopic-run');
+      }
+
+      var span = lift('triIdxSpanMin', '_hv');
+      if (span) {
+        T.eq('the span of the triangular index is in minutes of the kept beats', span([60000, 30000, 30000]), 2);
+        T.eq('and no beat is no span, never zero', span([]), null);
+      }
+
+      var pairs = lift('_pairs', '_pdPairs, _hv, _hb, _made, _runEx');
+      if (pairs) {
+        var mask = function (made, keep) {
+          var m = pairs(
+            function (v, b, x) {
+              return x;
+            },
+            [],
+            null,
+            made,
+            { keep: keep }
+          );
+          return m == null ? m : Array.from(m);
+        };
+        T.eq('the made-value mask follows the kept beats', J(mask(Uint8Array.of(0, 1, 0, 1), [0, 1, 3])), '[0,1,1]');
+        T.eq('it stays whole when nothing left the series', J(mask(Uint8Array.of(0, 1, 0, 1), null)), '[0,1,0,1]');
+        T.eq('and a cut series with no made value has no mask', mask(null, [0, 1]), null);
+      }
+    });
+
     group('PulseDex §∅ — one absent stamp reduces coverage and must not end the epoch grid (PU-2)', 'pulsedex-dsp · absence · clock', function (T) {
       var P = (env.PulseDex && env.PulseDex._bare) || null;
       if (!P || typeof P.windowAnalysis !== 'function' || typeof P.pdComputeResult !== 'function' || typeof P.beatTimes !== 'function') {
