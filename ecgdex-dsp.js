@@ -945,13 +945,16 @@
   }
 
   // derivative → square → moving-window integrate (Pan-Tompkins front end)
+  /* The integration window of the Pan–Tompkins feature, and the slack at each end of the R search. */
+  const EC_PT_WIN_SEC = 0.1;
+  const EC_PT_EDGE_SEC = 0.01;
   function ptFeature(bp, fs) {
     const N = bp.length;
     const d = new Float32Array(N);
     for (let i = 2; i < N - 2; i++) d[i] = 2 * bp[i + 1] + bp[i + 2] - bp[i - 2] - 2 * bp[i - 1];
     const sq = new Float32Array(N);
     for (let i = 0; i < N; i++) sq[i] = d[i] * d[i];
-    const win = Math.max(1, Math.round(0.1 * fs)); // ~100 ms integration window
+    const win = Math.max(1, Math.round(EC_PT_WIN_SEC * fs));
     const integ = new Float32Array(N);
     let acc = 0;
     for (let i = 0; i < N; i++) {
@@ -1010,7 +1013,8 @@
       NPKI = 0.1 * init,
       THRI = NPKI + 0.25 * (SPKI - NPKI);
     const peaks = [];
-    let last = -refractory;
+    let last = -refractory,
+      before = SPKI; // the signal level before the last peak updated it
     // STALL-RECOVERY (ECGDEX-FOLLOWUPS-II §1). SPKI only updates when a peak FIRES, so a
     // single supra-physiologic IN-BAND transient — a multi-kµV electrode-settling/motion
     // artifact, ~20–30× a real QRS in the SQUARED integrate — can park SPKI (hence THRI)
@@ -1033,22 +1037,36 @@
     // fires when no beat was detected within a 2.5 s window — precisely the stuck-threshold case,
     // whether that stall is mid-record or an opening-transient lead-in.
     const idleLimit = Math.round(2.5 * fs);
+    /* THE R PEAK LIES BEFORE THE INTEGRATE PEAK. `ptFeature` sums the 100 ms that END at its sample, so
+       its peak comes up to one window late. The search runs from that window plus 10 ms before the peak to
+       10 ms after it. It ran 70 ms to each side, and an R peak further back than that fell outside it. */
+    const back = Math.round((EC_PT_WIN_SEC + EC_PT_EDGE_SEC) * fs),
+      ahead = Math.round(EC_PT_EDGE_SEC * fs);
+    const localR = (c) => {
+      let bi = c,
+        bv = -Infinity;
+      for (let j = Math.max(0, c - back); j <= Math.min(N - 1, c + ahead); j++) {
+        if (int16[j] > bv) {
+          bv = int16[j];
+          bi = j;
+        }
+      }
+      return bi;
+    };
     for (let i = 1; i < N - 1; i++) {
       if (integ[i] > integ[i - 1] && integ[i] >= integ[i + 1] && integ[i] > THRI) {
         if (i - last > refractory) {
-          // localise the true R on the original signal within ±70 ms of the integrate peak
-          const w = Math.round(0.07 * fs);
-          let bi = i,
-            bv = -Infinity;
-          for (let j = Math.max(0, i - w); j <= Math.min(N - 1, i + w); j++) {
-            if (int16[j] > bv) {
-              bv = int16[j];
-              bi = j;
-            }
-          }
-          peaks.push(bi);
+          peaks.push(localR(i));
           last = i;
+          before = SPKI;
           SPKI = 0.125 * integ[i] + 0.875 * SPKI;
+        } else if (integ[i] > integ[last]) {
+          /* A LARGER PEAK INSIDE THE REFRACTORY TIME IS THE BEAT, and the one before it was a bump. The
+             first crossing used to win, so a small noise bump up to 200 ms before a QRS took its place.
+             One beat updates the signal level ONCE: the update of the bump goes out with the bump. */
+          peaks[peaks.length - 1] = localR(i);
+          last = i;
+          SPKI = 0.125 * integ[i] + 0.875 * before;
         } else {
           NPKI = 0.125 * integ[i] + 0.875 * NPKI;
         }
