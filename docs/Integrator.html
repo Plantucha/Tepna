@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="31a42bc3c423" data-compute-hash="7fe6ead7d3b8"><head>
+<html lang="en" data-manifest-hash="03e4d76b9d77" data-compute-hash="4ff475011f94"><head>
 <!--
   Integrator.src.html — Tepna
   Copyright 2026 Michal Planicka
@@ -9,7 +9,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'self' (NOT 'none') — this bundle fetches committed LOCAL sample files; 'self' still blocks every REMOTE origin. object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-4sn4Sqq6q0OCwTNDDeHkwCXHqiOcvaV/8WwxOI4V5Kw=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-99eY1jVSYPLpnQ+wz+f1BnoT8DwtH6EA0JwgxKWmpA0=' 'sha256-B4+TSPtldCcuKazr3rG84DwnG8eLYrgt476Lzo/CWnQ=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Lyf6+X4WYMs3xsLwLNxDVfF069ixgnWiwv5u29RuHPw=' 'sha256-eXotCo/mx8zeJj3Vtf19Fx0PDu7pZNvsRoPlwIOSwrE=' 'sha256-kNfsrD7pPGGYnK78rgGMyIPE9KcgfIY1AabNhN2/BTk=' 'sha256-ktSH18HYZa3oS/S2BE7jKxmcGkiYMmBNmHwTR9ntN1w=' 'sha256-lQL3mqZR+23U1AytzsLBC9QZz1zZuTH93K75PnfdrQQ=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-rjiHvEVvFl9ItHVh61soecZjDTyDPT/rlynkDndgJwQ=' 'sha256-uPpoeuMoDV6SJMqenaLET9DV9UL/77yUkbuokJrKl7M=' 'sha256-z9OjHF6Ppt7iIsMfxZSWc3WdPQ1vU4HezDbd1ODkkSM='; connect-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-4sn4Sqq6q0OCwTNDDeHkwCXHqiOcvaV/8WwxOI4V5Kw=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-99eY1jVSYPLpnQ+wz+f1BnoT8DwtH6EA0JwgxKWmpA0=' 'sha256-B4+TSPtldCcuKazr3rG84DwnG8eLYrgt476Lzo/CWnQ=' 'sha256-DwAQTc98TC915XLk+m118Mo7lIZ7+8Cg6Bgq1knJzf8=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Lyf6+X4WYMs3xsLwLNxDVfF069ixgnWiwv5u29RuHPw=' 'sha256-PtGVpcrRMs+Ft9uHYq30bLqW/mNP9H1dnkAHdmUF6zs=' 'sha256-eXotCo/mx8zeJj3Vtf19Fx0PDu7pZNvsRoPlwIOSwrE=' 'sha256-kNfsrD7pPGGYnK78rgGMyIPE9KcgfIY1AabNhN2/BTk=' 'sha256-ktSH18HYZa3oS/S2BE7jKxmcGkiYMmBNmHwTR9ntN1w=' 'sha256-lQL3mqZR+23U1AytzsLBC9QZz1zZuTH93K75PnfdrQQ=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-z9OjHF6Ppt7iIsMfxZSWc3WdPQ1vU4HezDbd1ODkkSM='; connect-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>Integrator · Fusion Layer · v3.11.1</title>
@@ -9347,15 +9347,21 @@ function adaptOxyDex(json, filename) {
   var _topDropped = _topEnv ? _topEnv.nDropped : null;
   var _topNoAnchor = _topEnv ? _topEnv.nNoAnchor : null; // IZ-1: the file-level `no-date-anchor` refusals
   var _eventBuckets = null;
+  var _topNoNight = null; // the stamped top-level events that no night's window or start can take
   if (_topEvents) {
     var _wins = nights.map(function (nn) {
-      var s = nn && nn.t0Ms != null ? nn.t0Ms : nn && nn.stats && nn.stats.t0Ms != null ? nn.stats.t0Ms : nn && nn.stats ? nn.stats.startTs : null;
+      /* IJ-1 F1, the window half — the same finite chain as the per-night path below, so the two paths
+         agree on a night's start. A text start failed every compare, and no bucket took the event. */
+      var s = _finAnchor(nn && nn.t0Ms);
+      if (s == null) s = _finAnchor(nn && nn.stats && nn.stats.t0Ms);
+      if (s == null) s = _finAnchor(nn && nn.stats && nn.stats.startTs);
       var dm = nn && nn.stats && nn.stats.durationMin != null ? nn.stats.durationMin * 60000 : null;
       return { s: s, e: s != null && dm != null ? s + dm : null };
     });
     _eventBuckets = nights.map(function () {
       return [];
     });
+    _topNoNight = 0;
     _topEvents.forEach(function (e) {
       if (e.tMs == null) return;
       var best = -1,
@@ -9380,6 +9386,7 @@ function adaptOxyDex(json, filename) {
         }
       }
       if (best >= 0) _eventBuckets[best].push(e);
+      else _topNoNight++;
     });
   }
   var recs = [];
@@ -9603,6 +9610,9 @@ function adaptOxyDex(json, filename) {
       nEventsDropped: _nDropped != null ? { total: _nDropped, reason: 'no-stamp' } : _topDropped != null ? { total: _topDropped, reason: 'no-stamp', perFile: true } : null,
       // IZ-1 — the same two paths, the other refusal: a `t`-only row beside a start no one declared.
       nEventsUndated: _nNoAnchor != null ? { total: _nNoAnchor, reason: 'no-date-anchor' } : _topNoAnchor != null ? { total: _topNoAnchor, reason: 'no-date-anchor', perFile: true } : null,
+      /* The third refusal: a stamped event that starts before every night with a measured start. It
+         counts the FILE, as `_topDropped` does. `null` says that this path buckets no events. */
+      nEventsNoNight: _topNoNight != null ? { total: _topNoNight, reason: 'no-night', perFile: true } : null,
       raw: n,
       _src: filename
     });
@@ -9661,6 +9671,19 @@ function _dropWarnings(recs, filename) {
           ' on no day (no-date-anchor)'
       ]
     : [];
+  var noNight = _dropTotal(recs, 'nEventsNoNight');
+  if (noNight)
+    undLine.push(
+      '"' +
+        (filename || 'file') +
+        '" — ' +
+        noNight +
+        ' stamped event' +
+        (noNight === 1 ? '' : 's') +
+        ' matched no night with a measured start, so the fusion never saw ' +
+        (noNight === 1 ? 'it' : 'them') +
+        ' (no-night)'
+    );
   if (!tot) return undLine;
   return undLine.concat([
     '"' + (filename || 'file') + '" — ' + tot + ' event' + (tot === 1 ? '' : 's') + ' carried no usable stamp, so the fusion never saw ' + (tot === 1 ? 'it' : 'them') + ' (no-stamp)'
@@ -21147,6 +21170,10 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
     var nd = r && r.nEventsUndated;
     if (nd && typeof nd.total === 'number' && isFinite(nd.total) && nd.total > 0) {
       out += ' <span class="chip-warn">· ' + nd.total + ' undated' + (nd.perFile ? ' in this file' : '') + '</span>';
+    }
+    var nn = r && r.nEventsNoNight;
+    if (nn && typeof nn.total === 'number' && isFinite(nn.total) && nn.total > 0) {
+      out += ' <span class="chip-warn">· ' + nn.total + ' in no night' + (nn.perFile ? ' in this file' : '') + '</span>';
     }
     var u = r && r.summary && r.summary.undatedEvents;
     if (typeof u === 'number' && isFinite(u) && u > 0) {
