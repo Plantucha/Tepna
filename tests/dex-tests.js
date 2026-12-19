@@ -68470,11 +68470,16 @@
         dsp = String((env.sources || {})['ecgdex-dsp.js'] || '');
       if (!app || !dsp) T.skip('ecgdex-app.js + ecgdex-dsp.js sources available', 'not loaded');
       else {
-        T.ok('the card states both limits', app.indexOf('its false-alarm rate on healthy people is not measured') >= 0 && app.indexOf('does not name most records with little') >= 0);
+        T.ok(
+          'the card states both limits',
+          app.indexOf('it read Flag for 6.07 % of 1121 people') >= 0 && app.indexOf('over a whole night') >= 0 && app.indexOf('does not name most records with little') >= 0
+        );
+        T.ok('no surface still calls the false-alarm rate unmeasured', !/false-alarm rate (on [a-z ]+ is )?not measured/.test(app + dsp));
+        T.ok('a flag and a watch tile each state their own share', app.indexOf("'possible-af': ' · about 6 of 100") >= 0 && app.indexOf("'occasional-irregular': ' · about 4 of 100") >= 0);
         T.ok('a clear tile says that it does not exclude AF', app.indexOf("'no-af': ' · does not exclude AF'") >= 0);
         T.ok(
           'the export note states both limits',
-          dsp.indexOf('its false-alarm rate on people without fibrillation is not measured') >= 0 && dsp.indexOf('`no-af` does not exclude fibrillation') >= 0
+          dsp.indexOf('it read `possible-af` for 6.07 % of 1121 people without known fibrillation') >= 0 && dsp.indexOf('`no-af` does not exclude fibrillation') >= 0
         );
       }
     });

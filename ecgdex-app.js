@@ -752,7 +752,11 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
         sub:
           (r.morph.af.suspiciousPct != null ? r.morph.af.suspiciousPct + '% irregular' : 'not screened') +
           (r.morph.af.windowsSpanningGap ? ' · ' + r.morph.af.windowsSpanningGap + ' window(s) over a dropout' : '') +
-          ({ 'no-af': ' · does not exclude AF', 'occasional-irregular': ' · false-alarm rate not measured', 'possible-af': ' · false-alarm rate not measured' }[af] || ''),
+          ({
+            'no-af': ' · does not exclude AF',
+            'occasional-irregular': ' · about 4 of 100 people without known AF also read Watch',
+            'possible-af': ' · about 6 of 100 people without known AF also read Flag'
+          }[af] || ''),
         s: { 'no-af': 'ok', 'occasional-irregular': 'warn', 'possible-af': 'bad', insufficient: 'neutral' }[af]
       });
     }
@@ -1232,7 +1236,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
       <div class="gang-pill">${evBadge('afEntropy')}ΔRR entropy ${af.shannon != null ? af.shannon : '—'}</div>
       <div class="gang-pill">${evBadge('AF screen')}${af.suspiciousPct != null ? af.suspiciousPct + '% windows flagged' : 'not screened'}${af.windowsSpanningGap ? ' · ' + af.windowsSpanningGap + ' refused over a dropout' : ''}${af.windowsNoFeature ? ' · ' + af.windowsNoFeature + ' with no readable interval change' : ''}</div>
     </div>
-    <div class="q-note" style="margin-top:10px"><b>Directional, not diagnostic.</b> A single lead at 130 Hz resolves QRS/QT/PR/ST as <b>within-subject overnight trends</b>, not 12-lead clinical measurements. AF screen is RR-irregularity-based — P-wave morphology is weak at this rate, so it screens only and never diagnoses. <b>Two limits of the AF screen.</b> Its test set held almost no record without fibrillation, so its false-alarm rate on healthy people is not measured. It finds records with much fibrillation and does not name most records with little, so a clear screen does not exclude AF.</div>`;
+    <div class="q-note" style="margin-top:10px"><b>Directional, not diagnostic.</b> A single lead at 130 Hz resolves QRS/QT/PR/ST as <b>within-subject overnight trends</b>, not 12-lead clinical measurements. AF screen is RR-irregularity-based — P-wave morphology is weak at this rate, so it screens only and never diagnoses. <b>Two limits of the AF screen.</b> It gives many false alarms: in short recordings at rest, it read Flag for 6.07 % of 1121 people of 18 to 92 years without known AF (95 % interval 4.74 to 7.63 %), and its plan permitted an upper limit of 2 %. Nobody has measured that share over a whole night. Where AF is rare, most flags are false. It finds records with much fibrillation and does not name most records with little, so a clear screen does not exclude AF.</div>`;
     $('morphSection').style.display = 'block';
     _chartCardBadge('medianBeatBody', 'QRS duration');
     _chartCardBadge('ectopyBody', 'PVC burden');
@@ -2198,7 +2202,10 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
               'Clear',
               { 'no-af': 'ok', 'occasional-irregular': 'warn', 'possible-af': 'bad', insufficient: 'neutral' }[r.morph.af.verdict],
               r.morph.af.suspiciousPct != null
-                ? r.morph.af.suspiciousPct + '% windows irregular · ΔRR entropy ' + r.morph.af.shannon + ' · screen only, a clear result does not exclude AF, false-alarm rate not measured'
+                ? r.morph.af.suspiciousPct +
+                  '% windows irregular · ΔRR entropy ' +
+                  r.morph.af.shannon +
+                  ' · screen only, a clear result does not exclude AF, and about 6 of 100 people without known AF read Flag in a short recording at rest'
                 : 'no window gave enough readable beats to screen'
             ]
           ]
