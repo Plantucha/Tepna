@@ -24,7 +24,7 @@
       "dex-escape.js": "f0d38619047a",
       "oxydex-util.js": "9b2280a2b304",
       "oxydex-profile.js": "f5eb30997e7c",
-      "oxydex-dsp.js": "15003a7408a3"
+      "oxydex-dsp.js": "d39e3f8d31c6"
     },
     "pulse": {
       "synth-gen.js": "fe16031df86b",
@@ -935,11 +935,18 @@
       "old": "a03f10a6bd59",
       "new": "15003a7408a3",
       "reason": "EDGE-SETTLE-FLOOR items 4 and 6: the 5-min grid opens at the settled start, and processNight takes an optional common window. The cohort worker passes neither. The paper-scale rerun holds 233 tx / 239 flat, so the counts did not move."
+    },
+    {
+      "date": "2026-12-19",
+      "file": "oxydex-dsp.js",
+      "old": "15003a7408a3",
+      "new": "d39e3f8d31c6",
+      "reason": "LAPAT-OXYDEX-PORT: ahiEst gets the ungated 3 % rate and a null Lapat estimate. No existing field changes. The paper-scale rerun holds 233 tx / 239 flat, so the counts did not move."
     }
   ],
-  "measuredAt": "2026-12-17T21:35:57.822Z",
+  "measuredAt": "2026-12-19T03:58:44.891Z",
   "producedBy": {
     "tool": "tools/treatment-response-yield-pin.mjs",
-    "commit": "f7d374282"
+    "commit": "69cc660b0"
   }
 }
