@@ -52361,6 +52361,26 @@
       T.eq('a night with no census has no table', O.signalQuality({ stats: {} }), null);
       T.ok('…and the reason for it is a sentence', /^no-census/.test(O.SQ_NO_CENSUS));
 
+      // 5b · THE COMMITTED RICH NIGHT, re-run from its committed input.
+      var eqR = env.equiv && env.equiv.oxydex_rich,
+        eqG = env.equiv && env.equiv.oxydex_gap;
+      if (eqR && eqR.input && eqR.fixture) {
+        var again = O.compute({ text: eqR.input }, { rich: true }).nights[0];
+        T.eq('the committed rich night reproduces its table, byte for byte', JSON.stringify(again.signalQuality), JSON.stringify(eqR.fixture.signalQuality));
+        T.ok('CONTROL · that night is short of full coverage', eqR.fixture.signalQuality.channels.spo2.coverage.value > 0 && eqR.fixture.signalQuality.channels.spo2.coverage.value < 100);
+        if (eqG && eqG.fixture)
+          T.eq(
+            'the flag adds the table and no other key to a night',
+            Object.keys(eqR.fixture)
+              .filter(function (k) {
+                return !(k in eqG.fixture);
+              })
+              .join(','),
+            'signalQuality'
+          );
+        else T.skip('the light twin is reachable', 'not wired in this lane');
+      } else T.skip('the committed rich night is reachable (env.equiv.oxydex_rich)', 'COMMITTED — wire it in both runners');
+
       // 6 · THE CARD, drawn through the real factory.
       var S = typeof SQTable !== 'undefined' ? SQTable : env.SQTable;
       if (S && env.OXY_REGISTRY && env.MetricRegistry) {
@@ -147810,6 +147830,7 @@
         ['oxydex', 'OxyDex_2026-06-13_1056_summary.json'],
         ['oxydex_0439', 'OxyDex_2026-06-25_0439_summary.json'],
         ['oxydex_synth', 'synthetic_oxydex_golden.node-export.json'],
+        ['oxydex_rich', 'synthetic_oxydex_rich_golden.node-export.json'],
         ['oxydex_stored', 'OxyDex_2026-09-19_2245_stored_summary.json']
       ];
       /* THE ENVELOPE HOP, PINNED ON COMMITTED BYTES (residue 2026-09-21-measurement-envelope-hop-
@@ -147818,7 +147839,7 @@
          the DSP joined. Both directions asserted, so a regression that nulls the join reds here and a
          fixture that fabricates a ref where no envelope exists reds too. The committed fixture is a repo
          artifact, so this runs in CI without the corpus; the equiv leg re-derives it locally. */
-      var ENVELOPE = { oxydex: null, oxydex_0439: null, oxydex_synth: null, oxydex_stored: '20260919224526' };
+      var ENVELOPE = { oxydex: null, oxydex_0439: null, oxydex_synth: null, oxydex_rich: null, oxydex_stored: '20260919224526' };
       var seen = 0;
       CASES.forEach(function (c) {
         var rec = eq[c[0]];

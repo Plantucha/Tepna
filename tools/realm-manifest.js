@@ -37,13 +37,15 @@ var OXY_REALM = Object.freeze([
   'oxydex-cross.js',
   'clock.js',
   'clock-seam.js',
+  // the signal-quality spine: a rich OxyDex export resolves it at call time and throws without it
+  'sq-table.js',
   'oxydex-profile.js',
   'oxydex-dsp.js'
 ]);
 
 /* The lean OxyDex DSP realm — only what `OxyDex._bare.processNight` needs (export-staleness and the
    PB operating-point study recompute per-night metrics and load nothing else). */
-var OXY_DSP_REALM = Object.freeze(['dex-escape.js', 'kernel-constants.js', 'clock.js', 'clock-seam.js', 'oxydex-util.js', 'oxydex-profile.js', 'oxydex-dsp.js']);
+var OXY_DSP_REALM = Object.freeze(['dex-escape.js', 'kernel-constants.js', 'clock.js', 'clock-seam.js', 'sq-table.js', 'oxydex-util.js', 'oxydex-profile.js', 'oxydex-dsp.js']);
 
 /* The ECGDex leg — registry before the DSP, morph after (the order regen-ecgdex-goldens co-loads).
    sq-table.js RIDES THE LEG (Shrike 555). The export builder reads `SQTable` at the call and throws
@@ -56,7 +58,14 @@ var ECG_LEG = Object.freeze(['sq-table.js', 'ecgdex-registry.js', 'ecgdex-dsp.js
 var ECG_REALM = Object.freeze(['kernel-constants.js', 'clock.js', 'signal-frame.js', 'dex-export.js', 'metric-registry.js'].concat(ECG_LEG));
 
 /* The OxyDex realm with the ECGDex leg loaded on top (measurement-walk walks both nodes). */
-var OXY_ECG_REALM = Object.freeze(OXY_REALM.concat(ECG_LEG));
+// Both legs resolve the signal-quality spine, so the union keeps its first entry.
+var OXY_ECG_REALM = Object.freeze(
+  OXY_REALM.concat(
+    ECG_LEG.filter(function (f) {
+      return OXY_REALM.indexOf(f) < 0;
+    })
+  )
+);
 
 /* The OxyDex realm with the FUSION module on top. The regenerator needs it: `oxyEcgFusionBlock`
    maps the node-export's ecgFusion block, and the app is not loadable headless (residue
