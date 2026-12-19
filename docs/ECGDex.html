@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="eade983e21f9" data-compute-hash="34e0722f541e">
+<html lang="en" data-manifest-hash="6a7d74da6e87" data-compute-hash="4134ac02cc53">
 <head>
 <!--
   ECGDex.src.html — Tepna
@@ -10,7 +10,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-1aHATEFR734fVdnpBOiaMwv05z90HuQA7xMPddtHJUw=' 'sha256-1nyibnEr/5RpuJUBiDOr5BCNFdLciCDGP1a/rdcQ3Eg=' 'sha256-45IZNhthqEYuwfu8VKrZM827nLilOhkLXpKeCdhUp2c=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-B4+TSPtldCcuKazr3rG84DwnG8eLYrgt476Lzo/CWnQ=' 'sha256-CNpp78qUzcPJ5zFokowDQyInnXu7KgmBjHNzZVXep78=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-KjDyVNBbRqsjHtxu4MT1v82PGBaZ71/wGZycGhv+6a8=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Qf/BSiHZRHySHJp9qQMLyzbiWkFuE0RCBBBhU5n6XYE=' 'sha256-UU+RDFofD8ZjFbA6CgGk7V9YArZw1lrhJIGMJLDRfAU=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-eXotCo/mx8zeJj3Vtf19Fx0PDu7pZNvsRoPlwIOSwrE=' 'sha256-gGk/yBv1IGg7+01r1Oa5uu8Tvqr6rkgUIW4jjjV4M90=' 'sha256-hv5eklUpe/yWDrOiAoMyoFzFCe4jIlUFvrE/2iDasYE=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-lQL3mqZR+23U1AytzsLBC9QZz1zZuTH93K75PnfdrQQ=' 'sha256-oa26DznUF57g470+p6/HC6ljm5mpsygfFc7AH1FAdcQ=' 'sha256-p15qsZEnQ+ukn4YeNFMMpgZfoFei6LEkijC7b+TUi5g=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-pw9btR7TEf4XXAk0l0ghLDq13r/njpwI2wzrBPYK6Yw=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-skamLVQDgXyBbuhrrhxOwyP+P2j2av7+RNdu65Z3y2I=' 'sha256-toMpj5mwslAg7YjADr3OIggS+ox2G86L9NUxA9ZJj+U=' 'sha256-vZnBUZPXNs6PmCrWOd1xb0vG0nhKGvFIGdIrfzAG2iY=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ=' 'sha256-z9OjHF6Ppt7iIsMfxZSWc3WdPQ1vU4HezDbd1ODkkSM='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-1aHATEFR734fVdnpBOiaMwv05z90HuQA7xMPddtHJUw=' 'sha256-1nyibnEr/5RpuJUBiDOr5BCNFdLciCDGP1a/rdcQ3Eg=' 'sha256-45IZNhthqEYuwfu8VKrZM827nLilOhkLXpKeCdhUp2c=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-B4+TSPtldCcuKazr3rG84DwnG8eLYrgt476Lzo/CWnQ=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-KjDyVNBbRqsjHtxu4MT1v82PGBaZ71/wGZycGhv+6a8=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Qf/BSiHZRHySHJp9qQMLyzbiWkFuE0RCBBBhU5n6XYE=' 'sha256-UU+RDFofD8ZjFbA6CgGk7V9YArZw1lrhJIGMJLDRfAU=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-eXotCo/mx8zeJj3Vtf19Fx0PDu7pZNvsRoPlwIOSwrE=' 'sha256-fmHw31O8I5Vfy0YZyDRPj49++cUXqzaaWJQQGOmYUAU=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-lQL3mqZR+23U1AytzsLBC9QZz1zZuTH93K75PnfdrQQ=' 'sha256-oa26DznUF57g470+p6/HC6ljm5mpsygfFc7AH1FAdcQ=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-p2wHXAOBKJVygz9fF6+HwcGX7J4Lba0pGKq681cDuMY=' 'sha256-pw9btR7TEf4XXAk0l0ghLDq13r/njpwI2wzrBPYK6Yw=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-skamLVQDgXyBbuhrrhxOwyP+P2j2av7+RNdu65Z3y2I=' 'sha256-t74hkllEG5PY3qW77FLREwviz6DW4dvZiX5OItygNM8=' 'sha256-toMpj5mwslAg7YjADr3OIggS+ox2G86L9NUxA9ZJj+U=' 'sha256-vZnBUZPXNs6PmCrWOd1xb0vG0nhKGvFIGdIrfzAG2iY=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ=' 'sha256-wmSyCxqgPnZqLaxsKbKyUSXsxEEzc88+GEtglYzp0/s=' 'sha256-z9OjHF6Ppt7iIsMfxZSWc3WdPQ1vU4HezDbd1ODkkSM='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>ECGDex — Raw ECG Analyzer · v3.12.0</title>
@@ -8070,8 +8070,9 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
      validated    : established DERIVED HRV/repolarisation — rMSSD, SDNN, ln rMSSD, QTc, SD1, SD2,
                     pNN20, SDSD
      emerging     : published, device-dependent — DFA α1, CVHR index, decel. capacity,
-                    EDR resp rate, SD1/SD2, CR coupling, LF/HF
-     experimental : ECGDex composites — AF screen, HRV stability, RSA efficiency
+                    EDR resp rate, SD1/SD2, CR coupling, LF/HF; and the AF screen, which met
+                    its stated gates in one blind read on a public annotated set
+     experimental : ECGDex composites — HRV stability, RSA efficiency
    Load AFTER metric-registry.js, BEFORE ecgdex-render.js.
    ════════════════════════════════════════════════════════════════════════ */
 (function (global) {
@@ -8352,7 +8353,14 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
     },
 
     /* ── EXPERIMENTAL — plausible ECGDex composite, not externally validated ── */
-    afScreen: { label: 'AF Screen', unit: '', goodDirection: 'down', depth: 'advanced', evidence: 'experimental', cite: 'Atrial-fibrillation irregularity screen — directional only, not diagnostic' },
+    afScreen: {
+      label: 'AF Screen',
+      unit: '',
+      goodDirection: 'down',
+      depth: 'advanced',
+      evidence: 'emerging',
+      cite: 'Atrial-fibrillation irregularity screen, not diagnostic. House rule that met its stated gates in one blind read on a public set with rhythm annotations. False alarms on people without fibrillation are not measured, and most records with little fibrillation are not named'
+    },
     /* The two statistics that the AF screen votes on, and the alternans figure, each print on the
        morphology card. Both statistics carry the tier of the screen that they feed. */
     afIrregularity: {
@@ -8360,16 +8368,16 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
       unit: '',
       goodDirection: 'down',
       depth: 'advanced',
-      evidence: 'experimental',
-      cite: 'Mean coefficient of variation of RR over 32-beat windows — an input of the AF screen, not diagnostic'
+      evidence: 'emerging',
+      cite: 'Mean coefficient of variation of RR, with the ectopic intervals out, over five neighbour windows of 32 beats — an input of the AF screen, not diagnostic'
     },
     afEntropy: {
       label: 'ΔRR entropy',
       unit: '',
       goodDirection: 'down',
       depth: 'advanced',
-      evidence: 'experimental',
-      cite: 'Mean normalised Shannon entropy of ΔRR in 25 ms bins over 32-beat windows — an input of the AF screen, not diagnostic'
+      evidence: 'emerging',
+      cite: 'Mean normalised Shannon entropy of ΔRR in 25 ms bins, with the ectopic intervals out, over five neighbour windows of 32 beats — an input of the AF screen, not diagnostic'
     },
     twaUv: {
       label: 'T-wave alternans',
@@ -21998,7 +22006,10 @@ __exports.ECG_NET_FORMAT = ECG_NET_FORMAT; __exports.ECG_NET_EPOCH_S = ECG_NET_E
               /* The denominator fact a reloaded export cannot otherwise reach: windows the screen
                  refused because a dropout ran through them. `null` means the mask never arrived. */
               windowsSpanningGap: r.morph.af.windowsSpanningGap == null ? null : r.morph.af.windowsSpanningGap,
-              note: 'RR-irregularity screen only — P-wave weak at 130 Hz'
+              /* Windows with enough usable beats that still gave no feature: no two neighbour intervals
+                 were left after the ectopic ones came out. They are in the denominator, unflagged. */
+              windowsNoFeature: r.morph.af.windowsNoFeature == null ? null : r.morph.af.windowsNoFeature,
+              note: 'RR-irregularity screen only — P-wave weak at 130 Hz. The rule takes the ectopic intervals out and reads five neighbour windows. Two limits: its false-alarm rate on people without fibrillation is not measured, and it does not name most records that hold little fibrillation. `no-af` does not exclude fibrillation.'
             }
           }
         : null,
@@ -27769,8 +27780,8 @@ __exports.SCHEMA = SCHEMA; __exports.STAGE_NAMES = STAGE_NAMES; __exports.VIEWER
        single lead ≠ 12-lead, honestly flagged)
      · per-beat classification N / PVC(V) / PAC(S) → counts · burden · couplets ·
        runs(VT flag) · bigeminy · longest run   (Tier 1 — solid)
-     · AF screen from RR irregularity (Shannon entropy of ΔRR + CV) — SCREEN ONLY,
-       P-wave weak at 130 Hz   (Tier 2)
+     · AF screen from RR irregularity (Shannon entropy of ΔRR + CV, with the ectopic
+       intervals out, over neighbour windows) — SCREEN ONLY, P-wave weak at 130 Hz   (Tier 2)
    Exposes window.ECGMorph.  Pure functions; no UI.
    ════════════════════════════════════════════════════════════════════════ */
 (function (global) {
@@ -28585,9 +28596,105 @@ __exports.SCHEMA = SCHEMA; __exports.STAGE_NAMES = STAGE_NAMES; __exports.VIEWER
   }
 
   // ════════════════════════════════════════════════════════════════════════
-  //  AF SCREEN — RR-irregularity. Shannon entropy of ΔRR distribution + CV of RR
-  //  over rolling 30-beat windows (normal beats). SCREEN ONLY (P-wave weak @130 Hz).
+  //  AF SCREEN — RR irregularity with the ectopic intervals taken out, read over
+  //  neighbour windows of 32 intervals. SCREEN ONLY (P-wave weak @130 Hz).
   // ════════════════════════════════════════════════════════════════════════
+  /* The rule and its five constants are frozen. A stamped pre-statement fixed the family of rules before
+     the fit, and one blind read on a set with rhythm annotations met all four stated gates. A change
+     here makes a different rule, and that rule needs a new test set (PROVENANCE: house composite).
+       clean   an early beat changes the interval before it and the one after it, so interval j is out
+               when beat j or beat j-1 is typed S or V. A `U` beat is not described, and that is no
+               evidence of ectopy, so it stays in.
+       context each feature is the mean over 5 windows with this one in the centre. The context stops
+               at a window that holds a dropout.
+       flag    mean CV above 0.08, and mean ΔRR entropy above 0.74.
+       share   no flag when V beats are half or more of the KNOWN beats. Fewer than 8 known beats give
+               no share, and an absent share does not stop a flag. */
+  const AF_W = 32;
+  const AF_RULE = Object.freeze({ context: 5, cv: 0.08, entropy: 0.74, vShare: 0.5, minChanges: 12, minKnown: 8, minUsable: 20 });
+
+  /* The CV and the ΔRR entropy of one window after the clean step, or null below 12 interval changes.
+     A change counts only between two kept intervals that are neighbours in time. */
+  function afFeatures(rr, usable, types, s) {
+    const ectopic = (j) => j >= 0 && (types[j] === 'S' || types[j] === 'V');
+    const kept = [];
+    for (let j = s; j < s + AF_W; j++) if (usable(j) && !ectopic(j) && !ectopic(j - 1)) kept.push(j);
+    const bins = {};
+    let changes = 0;
+    for (let i = 1; i < kept.length; i++) {
+      if (kept[i] !== kept[i - 1] + 1) continue;
+      const b = Math.round((rr[kept[i]] - rr[kept[i - 1]]) / 25);
+      bins[b] = (bins[b] || 0) + 1; // absence-ok: the first count of a histogram bin starts at 0
+      changes++;
+    }
+    if (changes < AF_RULE.minChanges) return null;
+    const x = kept.map((j) => rr[j]);
+    // `changes >= 12` above, so both helpers measure something
+    const m = /** @type {number} */ (mean(x)),
+      sd = /** @type {number} */ (std(x));
+    let H = 0;
+    Object.values(bins).forEach((c) => {
+      const p = c / changes;
+      H -= p * Math.log(p);
+    });
+    return { cv: sd / m, entropy: H / Math.log(changes) };
+  }
+
+  /* One entry per 32-interval window: `state` is `scored`, `gap` (a dropout runs through it) or `sparse`
+     (fewer than 20 usable beats). `own` holds the features of the window, `context` the means that the
+     rule reads, and either is null when it has no measured part. */
+  function afWindows(rr, sqi, types, spansGap) {
+    const n = rr.length,
+      wins = [];
+    if (n < AF_W + 2) return wins;
+    const usable = (j) => sqi[j] >= 0.4 && rr[j] >= 300 && rr[j] <= 2000;
+    for (let s = 0; s + AF_W <= n; s += AF_W) {
+      let gap = false,
+        used = 0,
+        known = 0,
+        v = 0;
+      for (let j = s; j < s + AF_W; j++) {
+        if (spansGap && spansGap[j]) gap = true;
+        if (!usable(j)) continue;
+        used++;
+        if (types[j] !== 'U') known++;
+        if (types[j] === 'V') v++;
+      }
+      wins.push({
+        s,
+        state: gap ? 'gap' : used < AF_RULE.minUsable ? 'sparse' : 'scored',
+        own: gap ? null : afFeatures(rr, usable, types, s),
+        context: null,
+        vShare: known < AF_RULE.minKnown ? null : v / known,
+        flagged: false
+      });
+    }
+    const half = (AF_RULE.context - 1) / 2;
+    wins.forEach((w, i) => {
+      if (w.state !== 'scored') return;
+      let cv = 0,
+        entropy = 0,
+        read = 0;
+      const add = (o) => {
+        if (!o) return;
+        cv += o.cv;
+        entropy += o.entropy;
+        read++;
+      };
+      add(w.own);
+      for (const d of [-1, 1])
+        for (let k = 1; k <= half; k++) {
+          const near = wins[i + d * k];
+          if (!near || near.state === 'gap') break;
+          add(near.own);
+        }
+      if (!read) return;
+      w.context = { cv: cv / read, entropy: entropy / read };
+      w.flagged = w.context.cv > AF_RULE.cv && w.context.entropy > AF_RULE.entropy && (w.vShare == null || w.vShare < AF_RULE.vShare);
+    });
+    return wins;
+  }
+
   /* §∅ — `spansGap` is the kept-frame mask `buildNN` already builds: 1 where interval k straddles a
      >GAP_S dropout, and rr-aligned, so `spansGap[j]` describes `rr[j]`. A 32-beat window that holds
      one of those intervals is not one continuous stretch of signal, and the owner ruling of
@@ -28596,66 +28703,13 @@ __exports.SCHEMA = SCHEMA; __exports.STAGE_NAMES = STAGE_NAMES; __exports.VIEWER
      for. `detectCVHR` and `epochEngine` already take the same mask. It is OPTIONAL and LAST, so an
      existing caller keeps working (§🧪); without it this function scores every window, as before. */
   function afScreen(rr, sqi, types, spansGap) {
-    // use windows of 30 beats; flag windows that are irregularly irregular but NOT just ectopy
-    const W = 32,
-      n = rr.length;
-    /* §∅ — the metrics are null here too, for the same reason: this path has scored nothing, and a
-       0 % that a consumer prints is a claim about windows that do not exist. */
-    if (n < W + 2) return { suspiciousPct: null, irregIndex: null, verdict: 'insufficient', shannon: null, windowsSpanningGap: spansGap ? 0 : null };
-    let flagged = 0,
-      total = 0,
-      shAcc = 0,
-      cvAcc = 0,
-      spanning = 0;
-    for (let s = 0; s + W <= n; s += W) {
-      /* The refusal comes before the beats are read: one gap-straddling interval disqualifies the
-         whole window, and the count below is what lets a reader tell a sparse record from a
-         broken one. */
-      let _spans = false;
-      if (spansGap)
-        for (let j = s; j < s + W; j++)
-          if (spansGap[j]) {
-            _spans = true;
-            break;
-          }
-      if (_spans) {
-        spanning++;
-        continue;
-      }
-      const seg = [],
-        ect = [];
-      for (let j = s; j < s + W; j++) {
-        if (sqi[j] >= 0.4 && rr[j] >= 300 && rr[j] <= 2000) {
-          seg.push(rr[j]);
-          ect.push(types[j]);
-        }
-      }
-      if (seg.length < 20) continue;
-      total++;
-      // `seg.length >= 20` at the guard above, so both helpers measure something
-      const m = /** @type {number} */ (mean(seg)),
-        sd = /** @type {number} */ (std(seg)),
-        cv = sd / m;
-      // Shannon entropy of ΔRR binned at 25 ms (normalized 0..1; AF → high)
-      const bins = {};
-      for (let i = 1; i < seg.length; i++) {
-        const b = Math.round((seg[i] - seg[i - 1]) / 25);
-        bins[b] = (bins[b] || 0) + 1;
-      }
-      const tot = seg.length - 1;
-      let H = 0;
-      Object.values(bins).forEach((c) => {
-        const p = c / tot;
-        H -= p * Math.log(p);
-      });
-      const Hn = H / Math.log(tot);
-      // ectopy fraction — high ectopy can mimic irregularity; discount it
-      const ectFrac = ect.filter((t) => t !== 'N').length / ect.length;
-      shAcc += Hn;
-      cvAcc += cv;
-      // AF-suspicious: high CV AND high entropy AND not explained by sparse ectopy
-      if (cv > 0.13 && Hn > 0.72 && ectFrac < 0.25) flagged++;
-    }
+    const wins = afWindows(rr, sqi, types, spansGap);
+    const scored = wins.filter((w) => w.state === 'scored'),
+      read = scored.filter((w) => w.context);
+    const windowsSpanningGap = spansGap ? wins.filter((w) => w.state === 'gap').length : null;
+    /* A scored window with no feature in its whole context is not flagged, and it stays in the
+       denominator, as in the blind read. The count travels beside the share. */
+    const windowsNoFeature = scored.length ? scored.length - read.length : null;
     /* §∅ — A SCREEN THAT NEVER RAN IS NOT A NEGATIVE SCREEN. `total` counts the windows that had
        enough usable beats to score; when it is 0 — every window too sparse or too noisy — the three
        metrics fell to 0, `suspiciousPct >= 8` was false, and the function published **'no-af'**: a
@@ -28667,15 +28721,16 @@ __exports.SCHEMA = SCHEMA; __exports.STAGE_NAMES = STAGE_NAMES; __exports.VIEWER
        precondition handled twice, differently.
        The metrics go null with it. `0 % irregular` is a measurement claim about windows that were
        never scored, and `suspiciousPct` is rendered directly into the UI. */
-    if (!total) return { suspiciousPct: null, irregIndex: null, shannon: null, verdict: 'insufficient', windowsSpanningGap: spansGap ? spanning : null };
-    const suspiciousPct = +((flagged / total) * 100).toFixed(1);
-    const shannon = +(shAcc / total).toFixed(3);
-    const irregIndex = +(cvAcc / total).toFixed(3);
+    /* The same holds when windows had usable beats and no context gave a feature: nothing was read. */
+    if (!read.length) return { suspiciousPct: null, irregIndex: null, shannon: null, verdict: 'insufficient', windowsSpanningGap, windowsNoFeature };
+    const suspiciousPct = +((scored.filter((w) => w.flagged).length / scored.length) * 100).toFixed(1);
+    // the two printed statistics are the means of what the rule read
+    const avg = (k) => +(/** @type {number} */ (mean(read.map((w) => w.context[k]))).toFixed(3));
     let verdict;
     if (suspiciousPct >= 30) verdict = 'possible-af';
     else if (suspiciousPct >= 8) verdict = 'occasional-irregular';
     else verdict = 'no-af';
-    return { suspiciousPct, irregIndex, shannon, verdict, windowsSpanningGap: spansGap ? spanning : null };
+    return { suspiciousPct, irregIndex: avg('cv'), shannon: avg('entropy'), verdict, windowsSpanningGap, windowsNoFeature };
   }
 
   // ════════════════════════════════════════════════════════════════════════
@@ -28710,7 +28765,7 @@ __exports.SCHEMA = SCHEMA; __exports.STAGE_NAMES = STAGE_NAMES; __exports.VIEWER
     return { ...cls, medianBeat: mb, delin: del, af, qtcTrend: qtcTr, qtcTrendRefused: _qtcRefused, blankSpansSeen: _blank.length, twa };
   }
 
-  global.ECGMorph = { analyze, classifyBeats, medianBeat, medianBeatFrom, delineate, afScreen, qtcTrend, tWaveAlternans };
+  global.ECGMorph = { analyze, classifyBeats, medianBeat, medianBeatFrom, delineate, afScreen, afWindows, qtcTrend, tWaveAlternans };
 })(window);
 </script>
 <script data-inline-src="ecgdex-profile.js">/* ════════════════════════════════════════════════════════════════════════
@@ -31863,7 +31918,8 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
            screen through the dropouts" are not the same sentence. */
         sub:
           (r.morph.af.suspiciousPct != null ? r.morph.af.suspiciousPct + '% irregular' : 'not screened') +
-          (r.morph.af.windowsSpanningGap ? ' · ' + r.morph.af.windowsSpanningGap + ' window(s) over a dropout' : ''),
+          (r.morph.af.windowsSpanningGap ? ' · ' + r.morph.af.windowsSpanningGap + ' window(s) over a dropout' : '') +
+          ({ 'no-af': ' · does not exclude AF', 'occasional-irregular': ' · false-alarm rate not measured', 'possible-af': ' · false-alarm rate not measured' }[af] || ''),
         s: { 'no-af': 'ok', 'occasional-irregular': 'warn', 'possible-af': 'bad', insufficient: 'neutral' }[af]
       });
     }
@@ -32341,9 +32397,9 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
       <div class="gang-pill" style="border-color:var(--${afColor === 'ok' ? 'green' : afColor === 'warn' ? 'amber' : afColor === 'bad' ? 'red' : 'blue'});color:var(--${afColor === 'ok' ? 'green' : afColor === 'warn' ? 'amber' : afColor === 'bad' ? 'red' : 'blue'})">${evBadge('AF screen')}<b>AF screen:</b> ${afLabel}</div>
       <div class="gang-pill">${evBadge('afIrregularity')}irregularity ${af.irregIndex != null ? af.irregIndex : '—'}</div>
       <div class="gang-pill">${evBadge('afEntropy')}ΔRR entropy ${af.shannon != null ? af.shannon : '—'}</div>
-      <div class="gang-pill">${evBadge('AF screen')}${af.suspiciousPct != null ? af.suspiciousPct + '% windows flagged' : 'not screened'}${af.windowsSpanningGap ? ' · ' + af.windowsSpanningGap + ' refused over a dropout' : ''}</div>
+      <div class="gang-pill">${evBadge('AF screen')}${af.suspiciousPct != null ? af.suspiciousPct + '% windows flagged' : 'not screened'}${af.windowsSpanningGap ? ' · ' + af.windowsSpanningGap + ' refused over a dropout' : ''}${af.windowsNoFeature ? ' · ' + af.windowsNoFeature + ' with no readable interval change' : ''}</div>
     </div>
-    <div class="q-note" style="margin-top:10px"><b>Directional, not diagnostic.</b> A single lead at 130 Hz resolves QRS/QT/PR/ST as <b>within-subject overnight trends</b>, not 12-lead clinical measurements. AF screen is RR-irregularity-based — P-wave morphology is weak at this rate, so it screens only and never diagnoses.</div>`;
+    <div class="q-note" style="margin-top:10px"><b>Directional, not diagnostic.</b> A single lead at 130 Hz resolves QRS/QT/PR/ST as <b>within-subject overnight trends</b>, not 12-lead clinical measurements. AF screen is RR-irregularity-based — P-wave morphology is weak at this rate, so it screens only and never diagnoses. <b>Two limits of the AF screen.</b> Its test set held almost no record without fibrillation, so its false-alarm rate on healthy people is not measured. It finds records with much fibrillation and does not name most records with little, so a clear screen does not exclude AF.</div>`;
     $('morphSection').style.display = 'block';
     _chartCardBadge('medianBeatBody', 'QRS duration');
     _chartCardBadge('ectopyBody', 'PVC burden');
@@ -33306,8 +33362,8 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
               'Clear',
               { 'no-af': 'ok', 'occasional-irregular': 'warn', 'possible-af': 'bad', insufficient: 'neutral' }[r.morph.af.verdict],
               r.morph.af.suspiciousPct != null
-                ? r.morph.af.suspiciousPct + '% windows irregular · ΔRR entropy ' + r.morph.af.shannon + ' · screen only'
-                : 'no window carried enough usable beats to screen'
+                ? r.morph.af.suspiciousPct + '% windows irregular · ΔRR entropy ' + r.morph.af.shannon + ' · screen only, a clear result does not exclude AF, false-alarm rate not measured'
+                : 'no window gave enough readable beats to screen'
             ]
           ]
         : []),

@@ -762,6 +762,40 @@ def queue_ring_config(addr: str, field: str, value: int) -> None:
     _OXYII_CFG_PENDING[addr] = (field, int(value))
 
 
+# ── THE PHASE READ: where the ring's second turns over ───────────────────────────────────────────────
+# GET_INFO states WHOLE seconds, so one read only says that the ring's offset lies inside a band one
+# second wide. Many reads narrow that band, but only where they land at different points of the second.
+# The periodic read cannot: it opens a poll cycle, the cycle is 1.000 s, so every read of a night sits
+# at nearly the same point (measured 2026-12-19 over 93 stretches of 4 h or more: the rate bound one
+# night allows has a median half-width of 26 ppm, under an ASSUMED 0.25 s reply allowance).
+# So one further GET_INFO per _OXYII_INFO_EVERY_S goes out at a point that moves each time, and its row
+# carries the MEASURED time from request to reply. The ring read its clock inside that interval, so
+# the band is exact: [offset, offset + 1 s + rtt). The simulated half-width is 10-16 ppm over 6.3 h.
+# Brief: SIGNAL-QUALITY-TABLE-2026-11-14 §3d (the owner's second-edge proposal, without the burst).
+_OXYII_PHASE_STEP = 0.6180339887498949  # golden-ratio conjugate: any run of reads covers the second evenly
+_OXYII_PHASE_REPLY_S = 2.0  # a reply later than this is not matched to the phase read
+
+
+def oxyii_phase_due(last_info: "float | None", last_phase: "float | None", now: float, every: float) -> bool:
+    """PURE. Is the moving-phase GET_INFO due? It sits half an interval after the periodic one, so the
+    two replies never stand in the same exchange. Before the first periodic read it is never due."""
+    if last_info is None or now - last_info < every / 2:
+        return False
+    return last_phase is None or now - last_phase >= every
+
+
+async def oxyii_sleep_to(mark: float, phase_at: "float | None", send_phase: Callable[[], Any]) -> "float | None":
+    """Sleep until `mark` (monotonic). When the phase read falls before it, send that on the way.
+    Returns the phase instant still owed, or None. The mark does not move: the poll cadence is the
+    vitals' and this read only uses the idle time inside the cycle."""
+    if phase_at is not None and phase_at < mark:
+        await asyncio.sleep(max(0.0, phase_at - _time.monotonic()))
+        await send_phase()
+        phase_at = None
+    await asyncio.sleep(max(0.0, mark - _time.monotonic()))
+    return phase_at
+
+
 def ring_clock_offset_s(rtc: dict, host: _dt.datetime) -> float:
     """Seconds the ring's RTC reads AHEAD of the host's local civil clock. Both sides are naive local
     wall time (the ring stores set_time_frame's fields verbatim), so this is component arithmetic —
@@ -3055,6 +3089,26 @@ def worn_record_trigger(prev, worn, why, now_mono, every_s):
     return None
 
 
+def drop_clock(worn_since: float | None, link_start: float, judged_here: bool) -> float | None:
+    """PURE. The instant the not-worn grace counts from on THIS link, or None when nothing says not-worn.
+
+    `_WORN_SINCE` outlives a link on purpose: a strap that is still off the body is dropped again at the
+    first not-worn verdict of the next probe, not after a second full grace. But the old clock is a
+    verdict about the PAST. Until the current link has judged (`judged_here`), the device may be back on
+    the body, so the grace counts from the start of the link.
+
+    Measured (board #17388): a Verity Sense came off and went back on hours later. The clock was then
+    hours old, so each new link ended 1 to 2 s after START. Its first verdict needs
+    about 4 s of PPG and the pulse verdict about 74 s, so no link ever lived to say "worn", and the
+    armband lost the night over 221 links. A strap with a contact bit judges in its first HR frame, so
+    its probe stays short.
+
+    A link that never judges still ends: the grace runs from its start."""
+    if worn_since is None:
+        return None
+    return worn_since if judged_here else max(worn_since, link_start)
+
+
 def should_drop_not_worn(worn_since, now, grace, pull_in_flight: bool = False, can_charge: bool | None = True) -> bool:
     """PURE: has a strap been continuously not-worn long enough to drop for power? False when the feature
     is off (grace<=0), the strap is worn/unknown (worn_since None), or the grace has not yet elapsed.
@@ -4655,6 +4709,10 @@ async def run_polar(dev: dict, root: str):
                 _ecg_lv: collections.deque = collections.deque(maxlen=_ECG_OFFBODY_BLOCKS)
                 _AMB_WINDOW = 220
                 _has_contact_bit = False
+                # Has THIS link published a not-worn verdict? The power drop reads it through `drop_clock`,
+                # because a not-worn clock of an older link says nothing about the body now.
+                _judged_here = False
+                _link_start = _time.monotonic()
                 # When the battery level last CHANGED. A full cell cannot rise, so at 100 % the
                 # rising-charge rule in `_read_batt` is blind, and flatness is the only OBSERVATION
                 # left there. It is not a substitute signal: it fits a dock and a fresh cell equally,
@@ -4684,6 +4742,8 @@ async def run_polar(dev: dict, root: str):
                     `None` also CLEARS any running not-worn clock: a grace period started under one
                     detector must not keep counting once that detector has stopped speaking, or a
                     device gets dropped on evidence nothing is still asserting."""
+                    nonlocal _judged_here
+                    _judged_here = worn is False
                     _set(name, worn=worn, worn_why=why, last_error=None if worn is not False else why)
                     if worn is not False:
                         _WORN_SINCE.pop(addr, None)
@@ -5830,7 +5890,7 @@ async def run_polar(dev: dict, root: str):
                         )
                         break
                     if should_drop_not_worn(
-                        _WORN_SINCE.get(addr),
+                        drop_clock(_WORN_SINCE.get(addr), _link_start, _judged_here),
                         _time.monotonic(),
                         _DROP_NOT_WORN_SEC,
                         pull_in_flight=_OXYII_PAUSE.is_set(),
@@ -5945,9 +6005,9 @@ async def run_polar(dev: dict, root: str):
                 await _retry_sleep(name, _STALL_RECONNECT_S, "stalled", attempt)
             elif drop_for_power:
                 # Dropped on purpose to save battery. Sleep the recheck interval, then reconnect: if it is
-                # worn again the session resumes; if not, on_hr reports not-worn immediately (contact is in
-                # every HR frame) and _WORN_SINCE is already old, so the live loop drops it again at once —
-                # a short probe, not a full grace period.
+                # worn again the session resumes. If not, the first not-worn verdict of the new link ends it,
+                # because _WORN_SINCE is already old. A contact bit gives that verdict in the first HR frame,
+                # and an optical verdict needs a PPG window, so the link waits for it (`drop_clock`).
                 await _retry_sleep(name, _NOT_WORN_RECHECK_S, "not_worn", attempt)
             else:
                 attempt += 1
@@ -6803,6 +6863,7 @@ class _OxyiiLink:
     _auth_payload: list[bytes | None]
     _auth_unknown: list[bool]
     _cfg_expect: list[tuple[str, int] | None]
+    _phase_sent: list[float | None]
 
 
 def _oxyii_nonlive_frame(cx: _OxyiiLink, r) -> bool:
@@ -6827,6 +6888,16 @@ def _oxyii_nonlive_frame(cx: _OxyiiLink, r) -> bool:
         _auth_payload[0] = r[1]
     if r and r[0] == oxyii.OP_GET_INFO:
         _info = oxyii.parse_get_info(r[1])
+        # THE PHASE READ'S REPLY. It writes its own row and judges nothing: the reset detector, the
+        # sync stamp and the published offset stay on the periodic read, whose point in the second is
+        # steady. A reply that comes too late to be this one falls through and is an ordinary read.
+        _sent, cx._phase_sent[0] = cx._phase_sent[0], None
+        _rtt = None if _sent is None else _time.monotonic() - _sent
+        if _rtt is not None and _rtt <= _OXYII_PHASE_REPLY_S:
+            _prtc = _info.get("rtc") if _info else None
+            _poff = round(ring_clock_offset_s(_prtc, device_clock_now()), 3) if _prtc else None
+            rtcwr.write(_now(), "phase", rtc_offset_s=_poff, rtt_ms=round(_rtt * 1000))
+            return True
         # IDENTITY (VIGIL-BLUETOOTH-ADVERSARIAL-AUDIT §6.2 Mitigation C). The same reply
         # carries the WIRE serial and firmware, and until 2026-09-05 both were parsed and
         # dropped here — the daemon's only post-connect identity check read a value nobody
@@ -7966,6 +8037,9 @@ async def run_oxyii(dev: dict, root: str):
                 # so each reconnect republishes a fresh ring-vs-host offset (and after a 0xC0 push the
                 # next session shows whether it landed).
                 _info_last: list[float | None] = [None]
+                _phase_sent: list[float | None] = [None]  # monotonic send instant of an unanswered phase read
+                _phase_last: float | None = None
+                _phase_n = 0
                 # Declared HERE beside `_info_last` and not inside the poll loop, for the reason the
                 # writer list in this function already records: a name bound only on one path is the
                 # unbound-local bug. `None` means "no vitals poll yet this episode", so the first cycle
@@ -8013,6 +8087,7 @@ async def run_oxyii(dev: dict, root: str):
                     _auth_payload=_auth_payload,
                     _auth_unknown=_auth_unknown,
                     _cfg_expect=_cfg_expect,
+                    _phase_sent=_phase_sent,
                 )
 
                 def on_data(_s, d):
@@ -8205,6 +8280,18 @@ async def run_oxyii(dev: dict, root: str):
                     )
                     await asyncio.sleep(0.4)
 
+                async def _send_phase() -> None:
+                    # Stamped BEFORE the write: the interval must hold the ring's read whatever the
+                    # D-Bus round trip costs. Optional traffic, so a failure costs this one row.
+                    _phase_sent[0] = _time.monotonic()
+                    try:
+                        await asyncio.wait_for(
+                            client.write_gatt_char(wch, oxyii.info_frame(), response=False), _PMD_CTRL_TIMEOUT_S
+                        )
+                    except Exception as e:
+                        _phase_sent[0] = None
+                        log.debug("%s: phase read failed (%r) — vitals unaffected", name, e)
+
                 _why = oxyii_rtc_due(_OXYII_RTC_AT.get(addr), _now(), False, _OXYII_RTC_RESYNC_SEC)
                 if _why:
                     await _rtc_sync(_why)
@@ -8356,17 +8443,20 @@ async def run_oxyii(dev: dict, root: str):
                     # DEADLINES, not fixed sleeps: each sleep is the time LEFT until the mark, so the cycle's own
                     # work does not lengthen the period (see oxyii_next_cycle). Same number of sleeps per cycle as
                     # before — one, or two with the mid-cycle raw drain — at the same marks.
+                    _phase_at = None
+                    if oxyii_phase_due(_info_last[0], _phase_last, _time.monotonic(), _OXYII_INFO_EVERY_S):
+                        _phase_last = _time.monotonic()
+                        _phase_at = _cyc + (_phase_n * _OXYII_PHASE_STEP) % 1.0  # a point of the SECOND
+                        _phase_n += 1
                     if ppg2wr:
-                        await asyncio.sleep(max(0.0, _cyc + 0.5 * _OXYII_POLL_PERIOD_S - _time.monotonic()))
+                        _phase_at = await oxyii_sleep_to(_cyc + 0.5 * _OXYII_POLL_PERIOD_S, _phase_at, _send_phase)
                         try:
                             await asyncio.wait_for(
                                 client.write_gatt_char(wch, oxyii.rt_ppg_frame(), response=False), _PMD_CTRL_TIMEOUT_S
                             )
                         except Exception as e:
                             log.debug("%s: mid-cycle raw IR/RED poll failed (%r) — vitals unaffected", name, e)
-                        await asyncio.sleep(max(0.0, _cyc + _OXYII_POLL_PERIOD_S - _time.monotonic()))
-                    else:
-                        await asyncio.sleep(max(0.0, _cyc + _OXYII_POLL_PERIOD_S - _time.monotonic()))
+                    await oxyii_sleep_to(_cyc + _OXYII_POLL_PERIOD_S, _phase_at, _send_phase)
                     _cyc = oxyii_next_cycle(_cyc, _time.monotonic())
                     # Same stall guard as the Polar path: a ring that holds its link but stops answering
                     # (auth/setup never accepted, every frame failing CRC, a handler raising inside

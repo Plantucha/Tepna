@@ -59,6 +59,7 @@ import { checkArgv, isCliEntry, refuseUnknownArgvOrExit } from './argv-guard.mjs
 import { draftableShape, functionSpan, locate, publishedFieldOnLine, splitKey, whyAbsent } from './mutation-key-core.mjs';
 import { classify } from './js-lex.mjs';
 import { boundedFetch } from './net-bound.mjs';
+import { writeRootOrDie } from './write-root.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const CH = join(ROOT, 'capture-host');
@@ -1202,6 +1203,10 @@ async function main() {
     );
     return;
   }
+  /* THE WRITE READING (§3 of `WRITE-ROOT-ADOPTION-2026-11-03-BRIEF.md`). A kept draft is appended to a
+     tracked test file of the capture host. The checkout is resolved before the model hours are spent,
+     so a run launched from another worktree refuses with exit 2 at the start. */
+  writeRootOrDie(import.meta.url);
   const dry = has('--dry-run');
   const candFile = opt('--candidate', '');
   if (!dry) {

@@ -3540,12 +3540,15 @@ class RingClockLogWriter:
     an RTC RESET (battery event) silently ruins a stored .dat's timebase. All three need the history,
     not the latest value. One row per event:
 
-        Phone timestamp;event;rtc_offset_s;battery_state;battery_level;battery_raw2;battery_raw3
+        Phone timestamp;event;rtc_offset_s;battery_state;battery_level;battery_raw2;battery_raw3;rtt_ms
 
     `event`: read (periodic readback) · push (0xC0 sent — offset column blank; the NEXT read is its
     verification) · reset-suspect (offset jumped > threshold between reads: a battery event, flagged
     the moment it is seen instead of when a .dat fit fails) · battery (0xE4 poll; battery_raw2 is the
-    ANALOG voltage-like byte mapped 2026-08-19 — logged raw because logging IS its characterisation).
+    ANALOG voltage-like byte mapped 2026-08-19 — logged raw because logging IS its characterisation)
+    · phase (a second GET_INFO at a moving point of the second, 2026-12-19). A `phase` row states its offset
+    to 1 ms and fills `rtt_ms`, the time from request to reply. The ring's true offset at that stamp lies
+    in [rtc_offset_s, rtc_offset_s + 1 + rtt_ms/1000). `rtt_ms` is blank on every other event.
 
     Same disciplines as LinkLogWriter: a SIDECAR, never a column in a vendor layout; TELEMETRY, never a
     ganglior export metric; blanks, never fabricated zeros."""
@@ -3564,7 +3567,9 @@ class RingClockLogWriter:
         self.resumed = _resumed
         self._fh = open(path, "a" if _resumed else "w", buffering=1 << 16, newline="\n")
         if not _resumed:
-            self._fh.write("Phone timestamp;event;rtc_offset_s;battery_state;battery_level;battery_raw2;battery_raw3\n")
+            self._fh.write(
+                "Phone timestamp;event;rtc_offset_s;battery_state;battery_level;battery_raw2;battery_raw3;rtt_ms\n"
+            )
         self.rows = 0
         self._flush_interval = flush_interval
         self._fsync = fsync
@@ -3579,6 +3584,7 @@ class RingClockLogWriter:
         battery_level=None,
         battery_raw2=None,
         battery_raw3=None,
+        rtt_ms=None,
     ) -> None:
         def _f(v):
             return "" if v is None else str(v)
@@ -3586,7 +3592,7 @@ class RingClockLogWriter:
         landed = self._health.put(
             self._fh,
             f"{_phone_ts(when)};{event};{_f(rtc_offset_s)};{_f(battery_state)};"
-            f"{_f(battery_level)};{_f(battery_raw2)};{_f(battery_raw3)}\n",
+            f"{_f(battery_level)};{_f(battery_raw2)};{_f(battery_raw3)};{_f(rtt_ms)}\n",
         )
         if landed:
             self.rows += 1
