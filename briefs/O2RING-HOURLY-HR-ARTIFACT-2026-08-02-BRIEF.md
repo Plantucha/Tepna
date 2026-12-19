@@ -88,3 +88,16 @@ ever produced, and rejects nothing on that control.
       restoring it), so it is evidence rather than a gate that has never fired.
 - [x] 4929/4929 assertions, zero skips · typecheck · biome · all three drift guards clean · no export
       byte moved (diagnostics stay inside the detector, so committed fixtures reproduce exactly).
+
+## 7 · Correction, 2026-12-19: the fault did not end on 2026-05-27
+
+§1 counts one-sample jumps of 15 BPM or more. A second form of the fault has a slower ramp, so that count
+cannot see it.
+
+- It ran from 2026-08-06 to 2026-08-29. The burst at 01:00 occurs on 24 of 24 nights.
+- It uses the same hours as in May: 01:00, 02:00, 03:00 and 04:00.
+- The rate ramps at about 9 BPM in each second and holds near two times the true rate for 8 to 45 s.
+- The raw finger PPG of the same ring keeps the true rate through it (5 nights read).
+- The claim "firmware fix shipped" is not supported. The reason for the start and the stop is unknown.
+
+`nullDoubledPulse` in `oxydex-dsp.js` removes it by shape. §3 stays correct for the form in May only.
