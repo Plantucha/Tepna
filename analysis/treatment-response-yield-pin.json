@@ -24,7 +24,7 @@
       "dex-escape.js": "f0d38619047a",
       "oxydex-util.js": "9b2280a2b304",
       "oxydex-profile.js": "f5eb30997e7c",
-      "oxydex-dsp.js": "0f88d284cadf"
+      "oxydex-dsp.js": "9192d385bb83"
     },
     "pulse": {
       "synth-gen.js": "fe16031df86b",
@@ -956,11 +956,18 @@
       "old": "8e5bab26a8e2",
       "new": "5cccaaa6f24d",
       "reason": "MSX-32: a short run of flagged beats leaves the whole-record HRV, and the excluded share stands beside it. The paper-scale rerun holds 233 tx / 239 flat, so the counts did not move."
+    },
+    {
+      "date": "2026-12-19",
+      "file": "oxydex-dsp.js",
+      "old": "0f88d284cadf",
+      "new": "9192d385bb83",
+      "reason": "Doubled O2Ring pulse rate: a still-finger burst at 1.5 to 2.3 times the rate before it becomes null, and the export names the span. The paper-scale rerun holds 233 tx / 239 flat, so the counts did not move."
     }
   ],
-  "measuredAt": "2026-12-19T06:51:45.969Z",
+  "measuredAt": "2026-12-19T13:29:33.536Z",
   "producedBy": {
     "tool": "tools/treatment-response-yield-pin.mjs",
-    "commit": "4711bfd54"
+    "commit": "424b64789"
   }
 }

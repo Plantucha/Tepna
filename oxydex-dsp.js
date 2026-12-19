@@ -139,6 +139,14 @@
     // never a kernel constant; no other device/node exhibits it.
     HR_ARTIFACT_JUMP: 20, // node-local: BPM jump in 1 sample — always artifact (physiologically impossible)
     HR_ARTIFACT_JUMP_SOFT: 15, // node-local: BPM jump in 1 sample within ±2min of a clock hour — clock-aligned O2Ring artifact
+    /* The ring's own rate doubles for some seconds (nullDoubledPulse below). Bounds measured over 180
+       days of raw O2Ring files, shape only: of 143 still-finger bursts at a clock hour in the two fault
+       periods these keep 109; in every other month they match 4 events. 8 sits one above the fastest
+       genuine arousal this device reported (7 BPM/s, O2RING-HOURLY-HR-ARTIFACT-2026-08-02 §5). */
+    HR_DOUBLED_MIN_RISE: 8, // BPM per 1 s sample
+    HR_DOUBLED_MIN_RATIO: 1.5, // peak / the rate before it; the ring smooths, so a short doubling peaks below 2
+    HR_DOUBLED_MAX_RATIO: 2.3,
+    HR_DOUBLED_MAX_SEC: 90, // a longer excursion is not this fault
     HR_ARTIFACT_MAX_RUN_SEC: 60, // node-local: cap (seconds, ≈samples at O2Ring's ~1 Hz) on how long
     // cleanArtifactHR keeps clamping toward one anchor before giving up on
     // it — see cleanArtifactHR below (OXYDEX-HR-ARTIFACT-RUNAWAY-FIX). A
@@ -1441,6 +1449,73 @@
       }
     }
     return cleaned;
+  }
+
+  /* The ring counts each beat twice for 8 to 45 s: the rate ramps up, holds near 2x, and ramps back, with
+     the finger still. The ramp is under cleanArtifactHR's one-sample bars, so both filters passed it and
+     detectSpikes listed it as an arousal (61 of 95 spikes over 22 nights, 2026-08-06 to 08-29).
+     The raw finger PPG of the same ring keeps the true rate through it, so the rate was never measured:
+     the samples become null, not the baseline. Clock position is not read: a real arousal near an hour
+     must survive. Motion must be PRESENT and zero; a file with no motion column cannot show a still
+     finger, so nothing is nulled there. Returns the count of samples nulled. */
+  function nullDoubledPulse(rows) {
+    const n = rows.length;
+    const med = (v) => v.slice().sort((x, y) => x - y)[v.length >> 1];
+    const present = (lo, hi) => {
+      const out = [];
+      for (let k = Math.max(0, lo); k < Math.min(n, hi); k++) if (_has(rows[k].hr)) out.push(rows[k].hr);
+      return out;
+    };
+    let nulled = 0;
+    let resume = 1;
+    for (let i = 1; i < n; i++) {
+      if (i < resume || !_has(rows[i].hr) || !_has(rows[i - 1].hr)) continue;
+      if (rows[i].hr - rows[i - 1].hr < CFG.HR_DOUBLED_MIN_RISE) continue;
+      const before = present(i - 60, i - 10);
+      if (before.length < 30) continue;
+      const base = med(before);
+      const settled = base * 1.1;
+      let from = i;
+      while (from > 0 && i - from < 30 && _has(rows[from - 1].hr) && rows[from - 1].hr > settled) from--;
+      let to = i;
+      while (to < n && to - from <= CFG.HR_DOUBLED_MAX_SEC && (!_has(rows[to].hr) || rows[to].hr > settled)) to++;
+      if (to >= n || to - from > CFG.HR_DOUBLED_MAX_SEC) continue; // no observed return
+      const ratio = Math.max(...present(from, to)) / base;
+      if (ratio < CFG.HR_DOUBLED_MIN_RATIO || ratio > CFG.HR_DOUBLED_MAX_RATIO) continue;
+      let still = true;
+      for (let k = from; k < to; k++) if (rows[k].motion !== 0) still = false;
+      if (!still) continue;
+      const after = present(to, to + 20);
+      if (after.length < 10 || med(after) > base * 1.12) continue;
+      for (let k = from; k < to; k++) {
+        if (!_has(rows[k].hr)) continue;
+        rows[k].hr = null;
+        rows[k].hrArtifact = true;
+        rows[k].hrWithheld = 'pulse-doubled';
+        nulled++;
+      }
+      resume = to;
+    }
+    return nulled;
+  }
+
+  /* One entry per run of adjacent rows withheld for one reason. */
+  function oxyWithheldSpans(rows) {
+    const out = [];
+    let open = null;
+    for (const r of rows) {
+      if (!r.hrWithheld) {
+        open = null;
+        continue;
+      }
+      if (!open || open.reason !== r.hrWithheld) {
+        open = { reason: r.hrWithheld, startMs: r.tMs, endMs: r.tMs, n: 0 };
+        out.push(open);
+      }
+      open.endMs = r.tMs;
+      open.n++;
+    }
+    return out;
   }
 
   // Post-spike-detection clock filter: removes spikes whose timestamp falls within
@@ -3970,6 +4045,7 @@
     var _odiOverridden = odiDrop !== DexKernel.K.ODI_DROP;
     var warmupTrim = trimSensorWarmup(rows); // FIRST — drop device warm-up/cool-down placeholder edge rows (OXYDEX-HR-ARTIFACT-RUNAWAY-FIX Fix 2)
     var artifactsCleaned = cleanArtifactHR(rows); // then clean HR before any analysis
+    const pulseDoubled = nullDoubledPulse(rows); // the slower-ramped doubling the line above cannot see
     var date = rows.length ? fmtDate(rows[0].t) : 'Unknown';
     var t0Ms = rows.length ? rows[0].tMs : null; // CLOCK-UNIFY per-recording anchor
     /* THE TRIPWIRE RUNS ON EVERY NIGHT, not on suspicion — a step is only visible against the file's
@@ -4009,6 +4085,7 @@
        none of them and this count is the whole count. */
     if (_oorSpo2In > 0) stats.spo2OutOfRange = _oorSpo2In;
     stats.artifactHrCleaned = artifactsCleaned;
+    if (pulseDoubled > 0) stats.artifactHrDoubled = pulseDoubled; // present only when it fired, like the trim counts below
     // EXPORT-INVARIANCE (OXYDEX-HR-ARTIFACT-RUNAWAY-FIX Fix 2): attach the trim counts ONLY when a trim
     // actually fired. `stats` is serialized WHOLESALE into the export (oxyBuildNightElement: stats:n.stats),
     // so an always-present `sensorWarmupTrimmed:0` would move EVERY night's export bytes — including the
@@ -4551,6 +4628,9 @@
        runs fine and produces plausible numbers from the same exports.
        Same 1 Hz uniform grid + explicit holes as spo2Series, from the same rows. */
     night_obj.hrSeries = oxyBuildSpo2Series(_whole, t0Ms, 'hr');
+    /* This node withheld these samples; the ring did report them. Present only when it happened. */
+    const _withheld = oxyWithheldSpans(_whole);
+    if (_withheld.length) night_obj.hrWithheld = _withheld;
     // Asleep/Awake per 30-s epoch — see computeSleepWake. Additive; null under 1 h or without stamps.
     night_obj.sleepWake = computeSleepWake(rows, t0Ms);
     /* MEASUREMENT-PROVENANCE-ROADMAP §3 — the END of the measured window, from the last stamped row
@@ -5663,6 +5743,7 @@
       if (hrv.hrFloor > 65) f.push({ code: 'HRV_FLOOR_HIGH(' + hrv.hrFloor + ')', sev: 'info' });
     }
     if (stats.artifactHrCleaned > 0) f.push({ code: 'HR_ARTIFACT_CLEANED(' + stats.artifactHrCleaned + ')', sev: 'info' });
+    if (stats.artifactHrDoubled > 0) f.push({ code: 'HR_DOUBLED_REMOVED(' + stats.artifactHrDoubled + ')', sev: 'info' });
     if (stats.artifactSpikesRemoved > 0) f.push({ code: 'CLOCK_SPIKES_REMOVED(' + stats.artifactSpikesRemoved + ')', sev: 'info' });
     if (stats.sensorWarmupTrimmed > 0) f.push({ code: 'SENSOR_WARMUP_TRIMMED(' + stats.sensorWarmupTrimmed + ')', sev: 'info' });
     if (stats.sensorCooldownTrimmed > 0) f.push({ code: 'SENSOR_COOLDOWN_TRIMMED(' + stats.sensorCooldownTrimmed + ')', sev: 'info' });
@@ -11132,6 +11213,11 @@
         n: n.hrSeries.length,
         values: n.hrSeries
       };
+      if (n.hrWithheld) {
+        block.hr.withheld = n.hrWithheld;
+        block.hr.withheldDoc =
+          'Spans where the device DID report a rate and this node set it to null, each with its reason. pulse-doubled = the ring counted each beat twice. startMs/endMs are the first and last sample (floating ms).';
+      }
     }
     return block;
   }
@@ -11949,6 +12035,7 @@
     parseCSV,
     parseTime,
     cleanArtifactHR,
+    nullDoubledPulse,
     trimSensorWarmup,
     filterArtifactSpikes,
     computeCT94,
