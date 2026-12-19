@@ -4494,6 +4494,29 @@
       var five = P.pdExcludeRuns(seq(5), null, []);
       T.eq('a series under ten beats with no run is no ectopic-run refusal', J([five.refuses, five.excludedShare]), '[false,0]');
 
+      // ── the two readers that skip a cut, each on a series whose answer is known by hand
+      if (typeof P.fragmentation === 'function' && typeof P.prsaCapacity === 'function') {
+        T.eq('a flat step inside a fall carries the fall, so it is no inflection', P.fragmentation([1000, 990, 990, 980, 970], null).pip, 0);
+        var atCut = new Uint8Array(6);
+        atCut[2] = 1; // the increments are −10 | cut | 0, −10, −10
+        T.eq('a flat step that opens a stretch after a cut carries nothing across it', P.fragmentation([1000, 990, 990, 990, 980, 970], atCut).pip, 16.7);
+        // Four +10 steps and one +40 step at beat 25. Each step holds, so one step of h gives h/2.
+        var steps = [];
+        for (var si = 0; si < 60; si++) steps.push(1000);
+        [5, 15, 35, 45].forEach(function (p) {
+          for (var q = p; q < p + 4; q++) steps[q] = 1010;
+        });
+        for (var q2 = 25; q2 < 29; q2++) steps[q2] = 1040;
+        var capAt = function (c) {
+          var b = new Uint8Array(60);
+          if (c != null) b[c] = 1;
+          return P.prsaCapacity(steps, 1, b);
+        };
+        T.eq('a mask with no cut keeps all five anchors', J([capAt(null), P.prsaCapacity(steps, 1, null)]), '[8,8]');
+        T.eq('a cut in any of the four pairs of the window takes the anchor out', J([24, 25, 26, 27].map(capAt)), '[5,5,5,5]');
+        T.eq('a cut one pair outside the window on either side leaves it in', J([23, 28].map(capAt)), '[8,8]');
+      } else T.skip('PulseDex._bare.fragmentation and prsaCapacity exposed', 'not exposed in this runner');
+
       // ── the shipped compute road. The base varies, and the run replaces beats of it.
       var base = function (n) {
         var v = [];
@@ -4508,6 +4531,7 @@
       var clean = P.pdComputeResult({ intervals: base(1200) }),
         r = P.pdComputeResult({ intervals: plant(1200, 600, 20) });
       T.eq('a 20-beat run in 1200 beats refuses nothing', r.hrvReason, null);
+      T.eq('the published share is the excluded beats over all beats, in percent', r.ectopicRuns && r.ectopicRuns.runSharePct, +((r.beatsExcluded / 1200) * 100).toFixed(2));
       T.ok(
         'the share and the count stand beside the metrics',
         r.beatsExcluded >= 20 && r.beatsExcluded <= 22 && r.ectopicRuns.refuses === false && r.ectopicRuns.limitPct === 3,
@@ -4582,6 +4606,29 @@
        THE SECOND DEFECT in the same line: `tEnd` read `t[N - 1]` outright, so a night whose LAST
        stamp was absent gave `w0 <= NaN` on the first iteration and published ZERO windows. The fix
        scans back for the last finite stamp, which is why `lastAbsent` below pins 96 and not 0. */
+    group('PulseDex §∅ — a record with no band peak publishes the reason (MSX-32 mutants)', 'pulsedex-dsp · absence · spectral', function (T) {
+      var P = (env.PulseDex && env.PulseDex._bare) || null;
+      if (!P || typeof P.pdComputeResult !== 'function') {
+        T.skip('PulseDex._bare.pdComputeResult exposed', 'PulseDex not co-loaded in this runner');
+        return;
+      }
+      var tone = function (hz) {
+        var rr = [],
+          s = 0;
+        while (s < 290) {
+          var v = 900 + 12 * Math.sin(2 * Math.PI * hz * s);
+          rr.push(v);
+          s += v / 1000;
+        }
+        return P.pdComputeResult({ intervals: rr });
+      };
+      var hi = tone(0.45),
+        lo = tone(0.02);
+      T.eq('CONTROL · neither record refuses its spectrum', [hi.hrvReason, lo.hrvReason].join('|'), '|');
+      T.ok('a rhythm above the HF band gives no HF peak, and the record says why', hi.hfPeakHz === null && /0\.15–0\.4 Hz band/.test(hi.hfPeakReason || ''), hi.hfPeakHz + ' / ' + hi.hfPeakReason);
+      T.ok('a rhythm below the LF band gives no LF peak, and the record says why', lo.lfPeakHz === null && /0\.04–0\.15 Hz band/.test(lo.lfPeakReason || ''), lo.lfPeakHz + ' / ' + lo.lfPeakReason);
+    });
+
     /* THE APP ROAD OF THE SAME RULE, EVALUATED. The compute body of the page runs against a DOM, so its
        wiring was pinned as text and six mutants of it survived (#8193). Each leg below lifts ONE shipped
        expression out of the source and runs it over its whole truth table. */
