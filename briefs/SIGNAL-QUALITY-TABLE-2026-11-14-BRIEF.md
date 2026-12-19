@@ -4,7 +4,7 @@
   SPDX-License-Identifier: Apache-2.0
 -->
 
-**Status:** IN-PROGRESS (the ECGDex pilot, the §7.4 spine move and the adoptions of the other six nodes are COMPLETE. §7.10 closes the H10 reference with a negative result. The second-edge clock read of §3d stays open) · **Created:** 2026-11-14
+**Status:** IN-PROGRESS (the ECGDex pilot, the §7.4 spine move and the adoptions of the other six nodes are COMPLETE. §7.10 closes the H10 reference with a negative result. The second-edge clock read of §3d is BUILT as one read at a moving point of the second, and the box has yet to show a night of it) · **Created:** 2026-11-14
 
 # Signal-quality table — every Dex shows its sensors before its results
 
