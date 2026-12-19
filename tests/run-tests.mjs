@@ -1639,6 +1639,8 @@ function readEquiv() {
   // buildNodeExport(compute({acc,chestAcc})) ≡ the committed golden. pairCommitted (repo artifact,
   // resolved against ROOT/uploads) so a DEX_UPLOADS real-corpus override cannot hide it.
   pairCommitted('motiondex', 'synthetic_motiondex_acc.txt', 'synthetic_motiondex_golden.node-export.json');
+  // The RICH session over the same input: the pair isolates what `opts.rich` adds (signalQuality).
+  pairCommitted('motiondex_rich', 'synthetic_motiondex_acc.txt', 'synthetic_motiondex_rich_golden.node-export.json');
   // ADVERSARIAL GlucoDex twin — a COMMITTED 14 h sensor-change gap (FIXTURE-VERIFICATION-GATE-2026-07-14 §4).
   // The clean twin above trips NO FLAG.GAP_LONG, so nothing committed exercised the long-gap path — which is
   // exactly how DEEP-AUDIT-2026-07-14 §1 came back byte-identical on it, shipped as "export-inert", and left
