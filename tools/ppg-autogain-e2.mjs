@@ -98,6 +98,10 @@
  *   node tools/ppg-autogain-e2.mjs --dir <captures> [--ac-quiet] [--max-nights 40] [--min-mb 20] [--json]
  *   node tools/ppg-autogain-e2.mjs --json          # no corpus: one NOT_RUN verdict object
  *   node tools/ppg-autogain-e2.mjs --selftest
+ *
+ * THE JUDGE READING (§6 of `WRITE-ROOT-ADOPTION-2026-11-03-BRIEF.md`). The verdict judges the recordings
+ * under `--dir`, which the caller names, with the PPG modules that sit beside this file. The one Git child
+ * asks for the commit of those modules, and it must ask their own checkout. So this tool keeps its reach.
  * ════════════════════════════════════════════════════════════════════════════════════════════════ */
 import vm from 'node:vm';
 import { execSync, spawnSync } from 'node:child_process';

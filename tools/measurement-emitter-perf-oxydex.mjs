@@ -50,9 +50,12 @@
  *   node tools/measurement-emitter-perf-oxydex.mjs --json --prior audits/MEASUREMENT-EMITTER-PERF-OXYDEX-2026-10-12.json
  *   node tools/measurement-emitter-perf-oxydex.mjs --selftest
  *
- * WRITE-ROOT READING (brief WRITE-ROOT-ADOPTION-2026-11-03 §3, `pending` row 2026-12-17). The run
- * writes only to the path that the caller gives to `--write`. A RELATIVE path resolves from the root
- * of this file, so a run from another worktree writes here. That exposure stays open.
+ * WRITE-ROOT READING (brief WRITE-ROOT-ADOPTION-2026-11-03 §3). The run writes only to the path that
+ * the caller gives to `--write`. A relative path resolves from the write tree of `writeRootOrDie`.
+ *
+ * THE JUDGE READING (§6 of the same brief). The verdict measures the engine and the committed nights of
+ * the checkout this file sits in. A run from another worktree measured an engine the caller never named.
+ * It now refuses with exit 2. `--selftest` and the child arms keep their reach.
  * ═══════════════════════════════════════════════════════════════════════════════════════════ */
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -60,6 +63,7 @@ import { createRequire } from 'node:module';
 import path from 'node:path';
 import vm from 'node:vm';
 import { fileURLToPath } from 'node:url';
+import { judgeRootOrDie, writeRootOrDie } from './write-root.mjs';
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const req = createRequire(import.meta.url);
@@ -357,6 +361,7 @@ async function main() {
   if (has('--adapter')) return adapterChild(arg('--adapter'));
   if (has('--emitter')) return emitterChild(arg('--emitter'));
   if (has('--selftest')) return selftest();
+  judgeRootOrDie(import.meta.url); // the header's judge reading
   let commit = null;
   try {
     commit = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: REPO, encoding: 'utf8' }).trim();
@@ -439,7 +444,7 @@ async function main() {
     process.exit(2);
   }
   const out = JSON.stringify(v, null, 1) + '\n';
-  if (arg('--write')) fs.writeFileSync(path.resolve(REPO, arg('--write')), out);
+  if (arg('--write')) fs.writeFileSync(path.resolve(writeRootOrDie(import.meta.url), arg('--write')), out);
   if (has('--json')) process.stdout.write(out);
   else console.log(`${v.status} · worst runtime delta ${v.result ? v.result.worstRuntimeDeltaPct + ' %' : 'n/a'}${v.reason ? ' · ' + v.reason : ''}`);
   process.exit(v.status === 'FAIL' ? 1 : v.status === 'NOT_RUN' ? 2 : 0);

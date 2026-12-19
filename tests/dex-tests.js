@@ -170180,7 +170180,7 @@
         ["from './write-root.mjs'", 'from ' + JSON.stringify(fileUrl(P.join(root, 'tools', 'write-root.mjs')))],
         ["from './verdict-exit.mjs'", 'from ' + JSON.stringify(fileUrl(P.join(root, 'tools', 'verdict-exit.mjs')))],
         ["('../verdict.js')", '(' + JSON.stringify(P.join(root, 'verdict.js')) + ')'],
-        ["const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');", 'const ROOT = ' + JSON.stringify(root) + ';']
+        ["let ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');", 'let ROOT = ' + JSON.stringify(root) + ';']
       ];
       var mutant = src;
       edits.forEach(function (e) {

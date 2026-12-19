@@ -19,6 +19,10 @@
  * WHAT IT IS NOT: it is not a gate, it does not decide anything, and it emits no tepna.verdict — it
  * reports what other tools decided. The one judgement it makes is which banner to raise, and those
  * rules are pure functions with planted cases (`--selftest`).
+ *
+ * THE JUDGE READING (§6 of `WRITE-ROOT-ADOPTION-2026-11-03-BRIEF.md`). The page reports on one named
+ * checkout, `TEPNA_REPO` or the home checkout, and it reads `origin/main` there. The directory of the caller
+ * never picks that tree, and the page names no verdict about the caller's work. So this tool keeps its reach.
  */
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';

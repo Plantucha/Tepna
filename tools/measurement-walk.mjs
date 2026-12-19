@@ -17,7 +17,9 @@
  *                ECGDex: the light export carries the number NOWHERE else, so the block is checked
  *                against a RECOMPUTE of the committed input (hrv.time.wholeRecord{HR,RMSSD,SDNN}); the
  *                rich export's own hrv.time copy is a second leg (`value.echo`)
- *   window       startTMs = t0Ms, endTMs = the input's last stamped row, re-read from the input
+ *   window       startTMs = the input's first stamp plus the settle floor the kernel states, endTMs = the
+ *                last row a metric reads, both re-read from the input. A recording too short for the
+ *                floors opens at its first stamp
  *   channel      sourceChannel is device:stream
  *   code         code.manifestHash / code.computeHash ≡ the SHIPPED node bundle (OxyDex.html / ECGDex.html),
  *                by manifest-gate.js's projection, and manifestHash ≡ provenance/<Node>.json (GATE-A)
@@ -37,6 +39,11 @@
  *   node tools/measurement-walk.mjs --fixture <name.json> # one
  *   node tools/measurement-walk.mjs --json                # machine-readable
  *   node tools/measurement-walk.mjs --selftest            # the plants: a wrong value / hash / contentId is CAUGHT
+ *
+ * THE JUDGE READING (§6 of `WRITE-ROOT-ADOPTION-2026-11-03-BRIEF.md`). The walk judges the fixtures, the
+ * bundles and the `provenance/` ledgers of the checkout this file resolves. A run launched from another
+ * worktree gave a verdict per fixture of a tree it never named. Each run except `--selftest` now refuses
+ * with exit 2.
  * ═══════════════════════════════════════════════════════════════════════════════════════════ */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -46,8 +53,9 @@ import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { exitForAll } from './verdict-exit.mjs';
 import { resolveCorpus } from './regen-goldens-core.mjs';
+import { judgeRootOrDie } from './write-root.mjs';
 
-const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+let REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const UP = path.join(REPO, 'uploads');
 const argv = process.argv.slice(2);
 const has = (f) => argv.includes(f);
@@ -216,12 +224,15 @@ export function walk(art) {
     push('basis', ['measured', 'derived', 'estimated'].includes(b.basis), b.basis, id);
   }
   const b = m.odi4 || m[Object.keys(m)[0]];
-  // window — re-read from the input, not from the fixture's own t0Ms
+  // window — re-read from the input, not from the fixture's own t0Ms. The window names what the metric
+  // READ, so it opens after the settle floor where the engine applied one. Each producer of `recomputed`
+  // states its floor, and 0 says that the engine applied none. An unstated floor fails the hop.
   if (art.recomputed) {
+    const opensAt = art.recomputed.t0Ms + art.recomputed.startFloorMs;
     push(
       'window',
-      b.window && b.window.startTMs === art.recomputed.t0Ms && b.window.endTMs === art.recomputed.tEndMs,
-      `${b.window && b.window.startTMs}→${b.window && b.window.endTMs} ≡ input ${art.recomputed.t0Ms}→${art.recomputed.tEndMs}`
+      b.window && b.window.startTMs === opensAt && b.window.endTMs === art.recomputed.tEndMs,
+      `${b.window && b.window.startTMs}→${b.window && b.window.endTMs} ≡ input ${art.recomputed.t0Ms}${art.recomputed.startFloorMs ? ` + floor ${art.recomputed.startFloorMs}` : ''}→${art.recomputed.tEndMs}`
     );
     push(
       'inputHash',
@@ -367,13 +378,17 @@ async function gather(fx, ctx) {
           contentId: rb.evidence && rb.evidence.inputHash,
           t0Ms: rb.window && rb.window.startTMs,
           tEndMs: rb.window && rb.window.endTMs,
+          startFloorMs: 0, // the block's own window start is `t0Ms` here, so no floor is added to it
           values: { hr: t.wholeRecordHR, rmssd: t.wholeRecordRMSSD, sdnn: t.wholeRecordSDNN }
         };
     } else {
       // A stored .dat decodes through the SAME function the app's drop path uses; a CSV is text.
       const text = /\.dat$/i.test(fx.input) ? ctx.OxyDex.decodeO2RingBinToCSV(new Uint8Array(bytes), fx.input, null) : bytes.toString('utf8');
       const night = ctx.OxyDex.computeNight({ text }, fx.input);
-      if (night) recomputed = { contentId: night.contentId, t0Ms: night.t0Ms, tEndMs: night.tEndMs };
+      /* The floor comes from the kernel, not from the engine's own `computeStartMs`: that field is the
+         value under test, and a copy of it would agree with any window. */
+      const startFloorMs = night && night.settle && night.settle.applied ? ctx.DexKernel.EDGE_SETTLE.oxy.startSec * 1000 : 0;
+      if (night) recomputed = { contentId: night.contentId, t0Ms: night.t0Ms, tEndMs: night.tEndMs, startFloorMs };
     }
   }
   // The acquisition envelope, read from disk so the hop is DERIVED: session_id (the join key) and the
@@ -435,7 +450,7 @@ export function fixtureRefusal(argvList, names) {
   return (v && !v.startsWith('--') ? `no fixture has the name ${v}` : '--fixture needs a name') + `. The names are:\n  ${names.join('\n  ')}`;
 }
 
-function selftest() {
+async function selftest() {
   const mk = () => {
     const code = { manifestHash: 'aaaaaaaaaaaa', computeHash: 'bbbbbbbbbbbb' };
     const block = (id, value, basis) => ({
@@ -461,7 +476,7 @@ function selftest() {
       ledgerRec: { inputHashes: { 'in.csv': '0123456789abcdef' }, outputHash: 'fedcba9876543210' },
       inputSha16: '0123456789abcdef',
       outputSha16: 'fedcba9876543210',
-      recomputed: { contentId: 'c0ffee000000', t0Ms: 1000, tEndMs: 5000 }
+      recomputed: { contentId: 'c0ffee000000', t0Ms: 1000, tEndMs: 5000, startFloorMs: 0 }
     };
   };
   const fails = [];
@@ -498,6 +513,16 @@ function selftest() {
   a = mk();
   a.recomputed.tEndMs = 6000;
   check('PLANT window edge off the input → window ✗', failsOn(walk(a), 'window'));
+  a = mk();
+  a.recomputed.startFloorMs = 500;
+  check('PLANT a settle floor the window ignores → window ✗', failsOn(walk(a), 'window'));
+  for (const id of Object.keys(a.fixtureEl.measurement)) a.fixtureEl.measurement[id].window.startTMs = 1500;
+  check('a window that opens after the settle floor walks back', !failsOn(walk(a), 'window'));
+  a.recomputed.startFloorMs = 0;
+  check('PLANT a window cut at its start with no floor → window ✗', failsOn(walk(a), 'window'));
+  a = mk();
+  delete a.recomputed.startFloorMs;
+  check('PLANT a producer that states no floor → window ✗', failsOn(walk(a), 'window'));
   a = mk();
   a.inputSha16 = '0000000000000000';
   check('PLANT raw bytes changed under the ledger → raw.inputHash ✗', failsOn(walk(a), 'raw.inputHash'));
@@ -647,7 +672,7 @@ function selftest() {
       inputSha16: '0123456789abcdef',
       inputSha16ByFile: { 'in.txt': '0123456789abcdef' },
       outputSha16: 'fedcba9876543210',
-      recomputed: { contentId: 'c0ffee000000', t0Ms: 1000, tEndMs: 5000, values: { hr: 59.6, rmssd: 35.9, sdnn: 28.2 } }
+      recomputed: { contentId: 'c0ffee000000', t0Ms: 1000, tEndMs: 5000, startFloorMs: 0, values: { hr: 59.6, rmssd: 35.9, sdnn: 28.2 } }
     };
   };
   const ecgLight = walk(mkEcg(false)),
@@ -730,6 +755,18 @@ function selftest() {
   check('RUN no verdict at all exits 2', runSummary([]).exit === 2);
   check('RUN a broken hop outranks an absent fixture', runSummary([failV, noHop]).exit === 1 && /^✗ 1 hop/.test(runSummary([failV, noHop]).line));
   check('CONTROL a clean run exits 0 with ✓', runSummary([okV]).exit === 0 && /^✓ 1 hop/.test(runSummary([okV]).line));
+  /* THE REAL WINDOW, over the two committed synthetic inputs. No gate read the exit of a real walk, and the
+     settle floor moved the OxyDex window two days before anybody saw this hop fail. Only the `window` hop is
+     asserted: the `code` hops need a built bundle, and a pull request carries none. */
+  const ctx = realm();
+  for (const name of ['synthetic_oxydex_golden.node-export.json', 'synthetic_ecgdex_golden.node-export.json']) {
+    const art = await gather(
+      FIXTURES.find((f) => f.name === name),
+      ctx
+    );
+    const win = art ? walk(art).find((x) => x.hop === 'window') : null;
+    check(`REAL ${name} → its window walks back to the committed input`, !!win && win.ok === true);
+  }
   check('FIXTURE an unknown name is refused', /no fixture has the name q/.test(fixtureRefusal(['--fixture', 'q'], ['a'])));
   check('FIXTURE a flag with no name is refused', /needs a name/.test(fixtureRefusal(['--fixture'], ['a'])) && /needs a name/.test(fixtureRefusal(['--fixture', '--json'], ['a'])));
   check('CONTROL a known name, and no flag, are accepted', fixtureRefusal(['--fixture', 'a'], ['a']) === null && fixtureRefusal([], ['a']) === null);
@@ -751,6 +788,8 @@ async function main() {
     console.error('measurement-walk: ' + refused);
     process.exit(2);
   }
+  /* The verdicts judge the checkout of the run, so a run from another checkout refuses here. */
+  REPO = judgeRootOrDie(import.meta.url);
   const only = arg('--fixture');
   const ctx = realm();
   const report = [];
