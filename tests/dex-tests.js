@@ -92690,6 +92690,40 @@
       sgFn(perfEv, perfPulse, perfSpo2);
       T.ok('a pulse=0 gentle desat is self-gated as an artifact', !!perfEv.artifact);
       T.eq('and its reason is perfusion-collapse', perfEv.reason, 'perfusion-collapse');
+
+      /* ── THE LAPAT TERM AND FORMULA (briefs/LAPAT-OXYDEX-PORT-2026-12-18-BRIEF.md) ──
+         The published coefficients belong to the UNGATED count, so the two counts must stay apart on a
+         night that carries artifacts. The coefficient pairs below are made up for the arithmetic. */
+      var lapatFn = OB && OB.computeLapatA2a;
+      T.ok('computeLapatA2a exposed', typeof lapatFn === 'function');
+      if (typeof lapatFn !== 'function') return;
+      T.approx('the pair [0, 1] returns the term itself: expm1(log1p(x)) = x', lapatFn(7, [0, 1]).ahi, 7, 1e-9);
+      T.approx('the pair [ln 2, 1] returns 2(1 + x) - 1', lapatFn(7, [Math.LN2, 1]).ahi, 15, 1e-9);
+      T.eq('a negative result clamps to 0', lapatFn(0, [-1, 1]).ahi, 0);
+      T.eq('an absent term refuses by name', JSON.stringify(lapatFn(null, [0, 1])), '{"ahi":null,"reason":"odi3-absent"}');
+      T.eq('absent coefficients refuse by name', JSON.stringify(lapatFn(7, null)), '{"ahi":null,"reason":"coefficients-absent"}');
+      T.eq('a pair with a hole refuses too', lapatFn(7, [0, NaN]).reason, 'coefficients-absent');
+      // `processNight` reads `t` as a Date, and this group's helper writes it as a number.
+      var lapRows = function () {
+        return mkNight(true).map(function (r) {
+          r.t = new Date(+r.t);
+          return r;
+        });
+      };
+      var lapNight = OB.processNight(lapRows(), 'lapat-term.csv');
+      T.eq('processNight publishes the UNGATED 3 % rate: 4 real + 3 artifact events in one hour', lapNight.ahiEst.odi3uRate, N_REAL + N_ART);
+      T.eq('CONTROL · the exported odi3 of the same night stays gated', lapNight.odi3.rate, N_REAL);
+      T.eq('the estimate is null until the coefficients enter', lapNight.ahiEst.ahiLapatA2a, null);
+      T.eq('and it says why', lapNight.ahiEst.ahiLapatA2aReason, 'coefficients-absent');
+      var lapBlank = OB.processNight(
+        lapRows().map(function (r) {
+          r.spo2 = null;
+          return r;
+        }),
+        'lapat-blank.csv'
+      );
+      T.eq('a night with no SpO2 publishes a null term, never 0', lapBlank.ahiEst && lapBlank.ahiEst.odi3uRate, null);
+      T.eq('and names the absent term', lapBlank.ahiEst && lapBlank.ahiEst.ahiLapatA2aReason, 'odi3-absent');
     });
 
     /* DEEP-AUDIT FINDING 6 (fabricates-absence) — the Sleep Pressure Index inverted. computeSleepArch

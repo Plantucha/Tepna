@@ -1039,6 +1039,13 @@
       "year": "2024",
       "container": "Biomedicines"
     },
+    "10.5281/zenodo.25362340": {
+      "firstAuthor": "Planicka",
+      "year": "2026",
+      "container": "Zenodo (software, Lapat release v0.2.1)",
+      "verifiedOn": "2026-12-18",
+      "resolver": "zenodo.org/api/records (author-time, by hand for oxydex-dsp.js and oxydex-registry.js; creator Planicka, Michal; published 2026-12-17)"
+    },
     "10.5281/zenodo.24862630": {
       "firstAuthor": "Planicka",
       "year": "2026",

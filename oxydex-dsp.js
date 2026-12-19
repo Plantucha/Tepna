@@ -1951,6 +1951,31 @@
     return { ahiODI4: ahiODI4, ahiKulkas: ahiKulkas };
   }
 
+  /* ── The Lapat estimate, arm A2a (Planicka 2026, Lapat 0.2.1, doi:10.5281/zenodo.25362340) ───────
+     AHI = max(0, expm1(c0 + c1 · log1p(odi3uRate))). The term counts ALL 3 % events per measured hour,
+     with no artifact gate. The exported `odi3` is the GATED count, so it is a different number, and the
+     published coefficients do not apply to it.
+     THE COEFFICIENTS ARE NOT HERE YET. They wait for the comparison with the ODI-4 refit above and for
+     the known answers (briefs/LAPAT-OXYDEX-PORT-2026-12-18-BRIEF.md §3). Until then the estimate is null
+     with the reason `coefficients-absent`, and never a number from a stand-in pair (§∅).
+     `coef` is `[c0, c1]`. The value has no rounding, as in the published code. */
+  var LAPAT_A2A_COEF = /** @type {number[] | null} */ (null);
+
+  function computeLapatA2a(odi3uRate, coef) {
+    if (odi3uRate == null || !isFinite(odi3uRate)) return { ahi: null, reason: 'odi3-absent' };
+    if (!coef || coef.length !== 2 || !isFinite(coef[0]) || !isFinite(coef[1])) return { ahi: null, reason: 'coefficients-absent' };
+    return { ahi: Math.max(0, Math.expm1(coef[0] + coef[1] * Math.log1p(odi3uRate))), reason: null };
+  }
+
+  /* The three Lapat members of `ahiEst`, in one place for the night path and the summary import. */
+  function attachLapatA2a(ahiEst, odi3uRate) {
+    var lapat = computeLapatA2a(odi3uRate, LAPAT_A2A_COEF);
+    ahiEst.odi3uRate = odi3uRate == null ? null : odi3uRate;
+    ahiEst.ahiLapatA2a = lapat.ahi;
+    if (lapat.reason) ahiEst.ahiLapatA2aReason = lapat.reason;
+    return ahiEst;
+  }
+
   // ═══════════════════════════════════════════════════════════════
   // v20.3: TIER 1 — Night Extras (12 simple metrics)
   // ═══════════════════════════════════════════════════════════════
@@ -4029,6 +4054,8 @@
     var _spo2Census = _spo2RunCensus(rows);
     var odi4 = detectODI(spo2s, odiDrop, _measuredN, blArr);
     var odi3 = detectODI(spo2s, 3, _measuredN, blArr, pulseSeries);
+    // The Lapat term: the same detector and the same ceiling, with no pulse series and so no gate.
+    var odi3u = detectODI(spo2s, 3, _measuredN, blArr);
     var hb = computeHypoxicBurden(rows);
     /* NO MOTION READING ANYWHERE ⇒ THE MOTION FAMILY IS ABSENT, NOT ZERO (DA-V §2.3 F15).
        The parse boundary now yields `null` for a device that wrote no Motion column at all. That is
@@ -4204,7 +4231,7 @@
     var t95Pct = stats && stats.t95pct != null ? stats.t95pct : null;
     var ct90Sec = ctPrec && ctPrec.ct90s != null ? ctPrec.ct90s : null;
     var mos = computeMOS(odi4Rate, ct90Sec);
-    var ahiEst = computeAHIestimates(odi4Rate, odi3Rate, desSevRate, t95Pct);
+    var ahiEst = attachLapatA2a(computeAHIestimates(odi4Rate, odi3Rate, desSevRate, t95Pct), odi3u.rate);
     var flags = buildFlags(stats, spikes, period, osc, odi4, odi3, hrv, motion, stab, hrProf, cross, spo2Adv, comp, sbii, pred3p);
     // v20.3: 20 new metrics
     var extras = computeNightExtras(rows, stats, desat, odi1, odi4, hb);
@@ -10254,7 +10281,9 @@
                  drops its term from the Kulkas estimate and under-reports AHI. */
               var dsev = obj.desSev && obj.desSev.desSev != null ? obj.desSev.desSev : null;
               var t95 = obj.stats && obj.stats.t95pct != null ? obj.stats.t95pct : null;
-              return computeAHIestimates(o4r, o3r, dsev, t95);
+              /* A summary line carries the gated ODI-3 only. The ungated term cannot come from it. */
+              var o3u = obj.ahiEst && typeof obj.ahiEst.odi3uRate === 'number' ? obj.ahiEst.odi3uRate : null;
+              return attachLapatA2a(computeAHIestimates(o4r, o3r, dsev, t95), o3u);
             } catch (_e) {
               return null;
             }
@@ -11917,6 +11946,7 @@
     computeODI1,
     computeMOS,
     computeAHIestimates,
+    computeLapatA2a,
     computeNightExtras,
     computeRollingMetrics,
     computePatternScores,
