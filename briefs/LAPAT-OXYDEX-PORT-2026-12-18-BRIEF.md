@@ -3,7 +3,7 @@ Copyright 2026 Michal Planicka
 SPDX-License-Identifier: Apache-2.0
 -->
 
-**Status:** IN-PROGRESS (2026-12-18: the term, the formula and a null field are BUILT. The two coefficients wait for the known answers of Finch and the constant comparison of Kestrel) · **Created:** 2026-12-18
+**Status:** IN-PROGRESS (2026-12-18: the term, the formula, the parity test and a null field are BUILT. The re-pin passed on 1249 of 1249 series. The two coefficients wait for the constant comparison of Kestrel) · **Created:** 2026-12-18
 
 # Lapat's apnoea estimate as a new OxyDex export field
 
@@ -47,12 +47,12 @@ apply to it.
 - [x] **Term.** The ungated 3 % count comes from the ONE shared detector. No second detector enters OxyDex.
 - [ ] **Constants.** Magpie copies the two constants from `coef_hex` as hex float literals, with the object hash
       and the DOI in the comment above them.
-- [ ] **Parity test.** Finch supplies made-up SpO₂ and pulse series with the expected `odi3u_rate` and the
+- [x] **Parity test.** Finch supplies made-up SpO₂ and pulse series with the expected `odi3u_rate` and the
       expected estimate from `est.py`. A test in `tests/dex-tests.js` asserts both values. No recording data
       enters the repo.
   **Note, 2026-12-18:** JavaScript has no hex float literal. The coefficients enter as the decimal pair of
   `coef` in the same object, and the test asserts that the pair gives the same doubles as `coef_hex`.
-- [ ] **Re-pin.** Finch runs Lapat's equality check against the current `oxydex-dsp.js` and reports the
+- [x] **Re-pin.** Finch runs Lapat's equality check against the current `oxydex-dsp.js` and reports the
       result. A difference stops the build until Finch and Magpie name its cause.
 - [ ] **Registry and badge.** `oxydex-registry.js` gets an entry with its evidence tier and the Lapat DOI. The
       card and the export carry `MetricRegistry.badge()`. The tier is the registry's call, not this brief's.

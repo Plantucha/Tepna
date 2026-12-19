@@ -92724,6 +92724,43 @@
       );
       T.eq('a night with no SpO2 publishes a null term, never 0', lapBlank.ahiEst && lapBlank.ahiEst.odi3uRate, null);
       T.eq('and names the absent term', lapBlank.ahiEst && lapBlank.ahiEst.ahiLapatA2aReason, 'odi3-absent');
+
+      /* ── PARITY WITH THE PUBLISHED PYTHON CODE ── `tests/vectors/lapat-a2a-parity.json` holds made-up
+         series with the term and the estimate from Lapat 0.2.1 (`est.py`, `fit.py`). This repo never
+         writes that file: values from this port would compare the port with itself. The coefficients
+         in it are the published ones, as test input only. */
+      var par = (env.stageVectors || {})['lapat-a2a-parity'];
+      if (!par) {
+        T.ok('the Lapat parity vectors reached this runner', false, 'tests/vectors/lapat-a2a-parity.json');
+        return;
+      }
+      T.eq('the vectors name the published object', par.object.hash.slice(0, 8), '66af900b');
+      /* `coef_hex` is the exact double. JavaScript has no hex float literal, so the pair is rebuilt from
+         its 52 fraction bits, and the decimal pair must be the same double. */
+      var fromHex = function (h) {
+        var m = /^0x1\.([0-9a-f]{13})p([+-]\d+)$/.exec(h);
+        return m ? (1 + parseInt(m[1], 16) / Math.pow(2, 52)) * Math.pow(2, +m[2]) : null;
+      };
+      T.eq('the decimal coefficients are the same doubles as coef_hex', par.object.coef, par.object.coef_hex.map(fromHex));
+      T.eq(
+        'all five series arrived',
+        par.series.map(function (c) {
+          return c.name;
+        }),
+        ['clean', 'artifact', 'gap', 'short', 'flat']
+      );
+      par.series.forEach(function (c) {
+        var night = OB.processNight(
+          c.spo2.map(function (v, k) {
+            // A saturation outside 50..100 is absent, as the OxyDex parser and Lapat `prepare` both read it.
+            return { t: new Date(_T0 + k * 1000), spo2: v != null && v >= 50 && v <= 100 ? v : null, hr: c.pulse[k], motion: 0 };
+          }),
+          'lapat-' + c.name + '.csv'
+        );
+        T.eq(c.name + ' · the term equals est.py', night.ahiEst.odi3uRate, c.expected.odi3u_rate);
+        T.eq(c.name + ' · CONTROL · the gated rate equals est.py', night.odi3.rate, c.expected.odi3_rate_gated);
+        T.eq(c.name + ' · the estimate equals fit.py, bit for bit', lapatFn(night.ahiEst.odi3uRate, par.object.coef).ahi, c.expected.ahiLapatA2a);
+      });
     });
 
     /* DEEP-AUDIT FINDING 6 (fabricates-absence) — the Sleep Pressure Index inverted. computeSleepArch
