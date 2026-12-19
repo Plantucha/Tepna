@@ -16,6 +16,7 @@
  *   node tools/regen-goldens.mjs --all --check             # every node, ONE combined summary
  * ═══════════════════════════════════════════════════════════════════════════════════════════ */
 import { isCliEntry } from './argv-guard.mjs';
+import { judgeRootOrDie, writeRootOrDie } from './write-root.mjs';
 
 const NODES = {
   CPAPDex: './regen-cpap-goldens.mjs',
@@ -123,6 +124,22 @@ if (process.argv.includes('--selftest') && isCliEntry(import.meta.url)) {
   T('an examined population of zero exits 2', allSkipped.code === 2);
   T('the note names the absent fixtures', /3 no committed fixture/.test(allSkipped.note || ''));
 
+  /* The guard sits in `runRegen`, so one recipe stands for all of them. The run uses `--check`, because
+     a planted fault in the guard must not let this leg rewrite a fixture. */
+  {
+    const { spawnSync } = await import('node:child_process');
+    const { tmpdir } = await import('node:os');
+    const { fileURLToPath } = await import('node:url');
+    const recipe = fileURLToPath(new URL(NODES.HRVDex, import.meta.url));
+    const run = (flag) => spawnSync(process.execPath, [recipe, flag], { cwd: tmpdir(), encoding: 'utf8', timeout: 60000 });
+    const away = run('--check');
+    T('a check from outside the checkout of the recipe exits 2', away.status === 2);
+    T('the refusal of that check says REFUSED', /REFUSED/.test(away.stderr || ''));
+    const all = spawnSync(process.execPath, [fileURLToPath(import.meta.url), '--all', '--check'], { cwd: tmpdir(), encoding: 'utf8', timeout: 60000 });
+    T('an --all check from outside the checkout exits 2', all.status === 2);
+    T('--list-owned still answers from outside the checkout', run('--list-owned').status === 0);
+  }
+
   /* Coercion. A field the caller never set is zero; a field holding `null` or a string is a broken
      producer, and the mapping refuses on it rather than reporting a clean set. */
   T('an unset count field reads as zero', call({ check: true, unchanged: 6, threw: undefined }).code === 0);
@@ -198,6 +215,10 @@ if (process.argv.includes('--selftest') && isCliEntry(import.meta.url)) {
      into its own realm and several define the same globals, so sharing a process would let one node's
      modules answer another node's regeneration — silently, and in the tool whose job is to be the
      trustworthy way to move an output byte. */
+  /* One refusal for the whole run. Each recipe refuses too, and ten of those read as ten nodes that did
+     not report. The readings are in the header of `regen-goldens-core.mjs`. */
+  if (process.argv.includes('--check')) judgeRootOrDie(import.meta.url);
+  else writeRootOrDie(import.meta.url);
   const { spawnSync } = await import('node:child_process');
   const { fleetExitCode, parseRegenSummary } = await import('./regen-goldens-core.mjs');
   const path = await import('node:path');
