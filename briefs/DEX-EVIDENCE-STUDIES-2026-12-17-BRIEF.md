@@ -118,7 +118,10 @@ lower depth, or removal.
 ## The order
 
 1. This brief.
-2. Study 3: pre-statement, stamp, tool with its known-answer test, run, report.
+2. Study 3: pre-statement, stamp, tool with its known-answer test, run, report. **Read on 2026-12-17
+   and again on 2026-12-19.** The shipped rule failed the first study, and the Busit rule replaced it.
+   The Busit rule then failed its false-alarm study. So `afScreen` went back to `experimental`. The
+   result is `pre-statements/2026-12-19-busit-false-alarm-study.result.md`.
 3. Study 1: pre-statement, stamp, tool with its known-answer test, hand-off to the coordinator.
 4. Each grade proposal as its own pull request.
 5. Study 2, after the owner confirms the rank. **Read on 2026-12-19.** `edrResp` of ECGDex met all
