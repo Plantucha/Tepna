@@ -13,6 +13,11 @@
  *   node tools/unit-health.mjs --post        # also post to board thread 7 when the finding set CHANGED
  *   node tools/unit-health.mjs --selftest    # the pure rules below
  *
+ * THE JUDGE READING (§6 of `WRITE-ROOT-ADOPTION-2026-11-03-BRIEF.md`). The verdict judges the timers of the
+ * host and the primary checkout, which Git names from any worktree. The other Git calls compare this file's
+ * own copy with `origin/main`, so a stale judge names itself. The service runs this file by its full path
+ * from no checkout, and a refusal there would stop the dead-man's switch. So this tool keeps its reach.
+ *
  * ⚠️ PRIMARY DEV MACHINE ONLY. It reads `systemctl --user`, so CI and a fresh clone get NOT_RUN (exit 2),
  * never a PASS over nothing.
  *

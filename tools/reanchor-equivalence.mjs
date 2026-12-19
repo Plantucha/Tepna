@@ -80,10 +80,14 @@
  * THE WRITE READING (§3 of `WRITE-ROOT-ADOPTION-2026-11-03-BRIEF.md`). `--write` is the only form
  * that rewrites `tools/mutate-equivalence.json`, a TRACKED ledger the equivalence gate holds against
  * the source. A run launched from another worktree would rewrite the shared root's ledger and leave
- * this checkout unchanged, so the writing form resolves the write tree through `writeRootOrDie`. A
- * report-only run reads that ledger and keeps its own reach. The `--prune-list` and `--settle-list`
- * paths arrive in the caller's own argv, and each probe list sits under `tmpdir()`, so neither one
- * reaches a checkout.
+ * this checkout unchanged, so the writing form resolves the write tree through `writeRootOrDie`. The
+ * `--prune-list` and `--settle-list` paths arrive in the caller's own argv, and each probe list sits
+ * under `tmpdir()`, so neither one reaches a checkout.
+ *
+ * THE JUDGE READING (§6 of the same brief). A report-only run writes nothing, and it still publishes a
+ * verdict on the ledger and the sources of the tree this file resolves. Launched from another worktree,
+ * it called the anchors of that other tree current. Each run except `--selftest` and
+ * `--verdict-sample` now refuses with exit 2.
  * ══════════════════════════════════════════════════════════════════════════════════════════ */
 import { execFileSync } from 'node:child_process';
 import { closeSync, openSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs';
@@ -93,9 +97,9 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { isCliEntry } from './argv-guard.mjs';
 import { functionRange } from './probe-equivalence.mjs';
-import { writeRootOrDie } from './write-root.mjs';
+import { judgeRootOrDie, writeRootOrDie } from './write-root.mjs';
 
-const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
+let ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const argv = process.argv.slice(2);
 const has = (f) => argv.includes(f);
 const opt = (f, d) => {
@@ -1648,10 +1652,11 @@ if (IS_MAIN && has('--verdict-sample')) {
 }
 
 if (IS_MAIN && !has('--selftest')) {
-  /* The header's WRITE READING: `--write` rewrites the tracked ledger, so it resolves the write tree
-     and refuses two disagreeing checkouts. A report-only run reads it and keeps its own reach. */
+  /* The header's two readings: each form judges the ledger of the run's own checkout, and `--write`
+     rewrites it too. Both wrappers refuse two disagreeing checkouts. */
   let ledgerRoot = ROOT;
   if (has('--write')) ledgerRoot = writeRootOrDie(import.meta.url);
+  ROOT = judgeRootOrDie(import.meta.url);
   const LEDGER = join(ledgerRoot, 'tools/mutate-equivalence.json');
   const doc = JSON.parse(readFileSync(LEDGER, 'utf8'));
   const only = opt('--file', '');

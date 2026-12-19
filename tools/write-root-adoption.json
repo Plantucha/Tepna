@@ -189,6 +189,11 @@
      "since": "2026-12-17",
      "wrapper": "writeRootOrDie",
      "reading": "--harvest rewrites the tracked query set in audits/; the bench modes write nothing and keep their reach"
+    },
+    "tools/measurement-emitter-perf-oxydex.mjs": {
+     "since": "2026-12-19",
+     "wrapper": "writeRootOrDie",
+     "reading": "a relative --write path resolved from the root of the tool, so a cross-checkout run wrote its record there"
     }
    },
    "exempt": {
@@ -246,7 +251,6 @@
     "tools/make-synthetic-raw-frames.mjs",
     "tools/mask-foot-paired-bar.mjs",
     "tools/mask-h10-offset-bar.mjs",
-    "tools/measurement-emitter-perf-oxydex.mjs",
     "tools/mutate-ledger-merge.mjs",
     "tools/mutate.mjs",
     "tools/mutation-adoption-delta.mjs",
@@ -302,7 +306,7 @@
    "enumeratedWith": "the brief §6.2 grep: a verdict, `fileURLToPath(import.meta.url)`, and that root as a child `cwd`",
    "adoptedMeans": "the tool calls judgeRoot or judgeRootOrDie where the judge happens",
    "pendingMeans": "the tool matches the shape and owes one reading in its own header (brief §6.4). A name leaves this list only by adopting, or with the file.",
-   "exemptMeans": "the tool spawns no child that judges a tree. Its only child asks `git rev-parse` for a commit stamp, which names the code that produced the verdict and is right in the checkout of the tool itself. Each row carries the sentence that says why, and a mute row reds.",
+   "exemptMeans": "the directory of the caller cannot point the verdict at a wrong tree. Either the only child asks `git rev-parse` for a commit stamp, which names the code that produced the verdict and is right in the checkout of the tool itself. Or the tool judges a target that its options, its host or the shared Git objects name. Each row carries the sentence that says why, and a mute row reds.",
    "adopted": {
     "tools/resp-acc-headless.mjs": {
      "since": "2026-12-09",
@@ -473,6 +477,31 @@
      "since": "2026-12-17",
      "wrapper": "judgeRootOrDie",
      "reading": "--check and --json count the tracked folders of the tree it resolves, so a cross-checkout run would call the artifact current for a tree it never read; the selftest keeps its reach"
+    },
+    "tools/measurement-walk.mjs": {
+     "since": "2026-12-19",
+     "wrapper": "judgeRootOrDie",
+     "reading": "it re-derives each hop from the fixtures, bundles and provenance ledgers of the tree it resolves, so a cross-checkout run would give a verdict per fixture of a tree the caller never named; the selftest keeps its reach"
+    },
+    "tools/reanchor-equivalence.mjs": {
+     "since": "2026-12-19",
+     "wrapper": "judgeRootOrDie",
+     "reading": "a report-only run publishes a verdict on the tracked equivalence ledger and the sources it names, so a cross-checkout run would call the anchors of another tree current; --selftest and --verdict-sample keep their reach"
+    },
+    "tools/xerj-bench.mjs": {
+     "since": "2026-12-19",
+     "wrapper": "judgeRootOrDie",
+     "reading": "the bench and --refusal score the doc-search code and the query sets of the tree it resolves, so a cross-checkout run would score another work-unit's search; --verdict-sample examines nothing and keeps its reach"
+    },
+    "tools/defect-bench.mjs": {
+     "since": "2026-12-19",
+     "wrapper": "judgeRootOrDie",
+     "reading": "a build reads the residue rows and the history of the tree it resolves, so a cross-checkout run would publish a set built from another work-unit; --selftest and --verdict-sample keep their reach"
+    },
+    "tools/measurement-emitter-perf-oxydex.mjs": {
+     "since": "2026-12-19",
+     "wrapper": "judgeRootOrDie",
+     "reading": "the verdict measures the engine and the committed nights of the checkout it sits in, so a cross-checkout run would measure another work-unit's engine; --selftest and the child arms keep their reach"
     }
    },
    "exempt": {
@@ -492,25 +521,20 @@
     "tools/verdict-emit.mjs": "The shared helper `gitShort` asks `git rev-parse --short HEAD` at the tool root and stamps `producedBy.commit` for every verdict an adopter emits.",
     "tools/verdict-undeclared.mjs": "The helper `headCommit` asks `git rev-parse --short HEAD` at the tool root and feeds `producedBy.commit`, which names the code that produced the verdict.",
     "tools/xerj-load.mjs": "The inline stamp inside `verdictOf` asks `git rev-parse --short HEAD` at the tool root and feeds `producedBy.commit`, with a named reason when git refuses.",
-    "tools/h10-session-rate.mjs": "The constant `COMMIT` asks `git rev-parse --short HEAD` at the tool root and feeds `producedBy.commit`. The other child is its own CLI inside the selftest. It judges the records of a corpus and loads no code from a tree."
+    "tools/h10-session-rate.mjs": "The constant `COMMIT` asks `git rev-parse --short HEAD` at the tool root and feeds `producedBy.commit`. The other child is its own CLI inside the selftest. It judges the records of a corpus and loads no code from a tree.",
+    "tools/ppg-autogain-e2.mjs": "The only Git child asks `git rev-parse --short HEAD` at the tool root and feeds `producedBy.commit`. The verdict judges the recordings under the `--dir` that the caller names.",
+    "tools/board.mjs": "The page reports on the one checkout that `TEPNA_REPO` or the home directory names, and it reads `origin/main` there. The directory of the caller never picks that tree.",
+    "tools/qwen-lead-check.mjs": "The judge reads Git objects, the ref of the lead and `origin/main`. Each checkout of this repository holds the same objects, so the directory of the caller cannot change the answer.",
+    "tools/trio-batch.mjs": "The only Git child asks `git rev-parse --short HEAD` at the tool root and stamps the commit. The verdict judges the nights under the `--src` that the caller names.",
+    "tools/unit-health.mjs": "The verdict judges the timers of the host and the primary checkout, which Git names from any worktree. The other Git calls compare the copy of the tool itself with `origin/main`.",
+    "tools/defect-bench-solve.mjs": "The `--repo` and `--bench` options name the subject, and the default is the checkout of the tool itself on purpose. The directory of the caller cannot pick it.",
+    "tools/rebase-safe.mjs": "Its own guard `refuseForeignCheckout` refuses two disagreeing checkouts with exit 4 before `main` does any work. It came before the shared wrapper and keeps its own exit code."
    },
    "pending": [
-    "tools/board.mjs",
-    "tools/defect-bench-solve.mjs",
-    "tools/defect-bench.mjs",
     "tools/extreme-mutate.mjs",
-    "tools/measurement-emitter-perf-oxydex.mjs",
-    "tools/measurement-walk.mjs",
     "tools/mutate.mjs",
     "tools/mutation-crawl.mjs",
-    "tools/mutation-suite.mjs",
-    "tools/ppg-autogain-e2.mjs",
-    "tools/qwen-lead-check.mjs",
-    "tools/reanchor-equivalence.mjs",
-    "tools/rebase-safe.mjs",
-    "tools/trio-batch.mjs",
-    "tools/unit-health.mjs",
-    "tools/xerj-bench.mjs"
+    "tools/mutation-suite.mjs"
    ]
   }
  }
