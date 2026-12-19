@@ -11424,7 +11424,11 @@
       const run = (shape, name) => X.compute({ text: csv(shape), filename: name });
       {
         const hr = run(burst, 'o2ring_doubled.csv').timeseries.hr;
-        T.eq('the export names the span it withheld', JSON.stringify(hr.withheld), JSON.stringify([{ reason: 'pulse-doubled', startMs: t0 + 5400000, endMs: t0 + (5400 + burst.length - 1) * 1000, n: burst.length }]));
+        T.eq(
+          'the export names the span it withheld',
+          JSON.stringify(hr.withheld),
+          JSON.stringify([{ reason: 'pulse-doubled', startMs: t0 + 5400000, endMs: t0 + (5400 + burst.length - 1) * 1000, n: burst.length }])
+        );
         T.eq('the series is null there and measured beside it', [hr.values[5399], hr.values[5400], hr.values[5400 + burst.length]].map(String).join(','), '52,null,52');
         T.ok('a night with no burst carries no withheld field', !('withheld' in run([], 'o2ring_clean.csv').timeseries.hr), '');
       }
