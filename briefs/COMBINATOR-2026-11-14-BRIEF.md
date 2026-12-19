@@ -4,7 +4,7 @@
   SPDX-License-Identifier: Apache-2.0
 -->
 
-**Status:** PROPOSED (deferred 2026-11-14 — blocked on SIGNAL-QUALITY-TABLE pilot) · **Created:** 2026-11-14
+**Status:** IN-PROGRESS (the table of heart rate and breathing rate is BUILT, §7 gives the noise of each source over the box nights. The score against the CPAP rate has a stamped plan and has not run.) · **Created:** 2026-11-14
 
 # Combinator — raw signals in, one table of quantities with σ out
 
@@ -73,13 +73,55 @@ reads raw streams. This brief depends on `SIGNAL-QUALITY-TABLE-2026-11-14-BRIEF.
 
 ## 5 · Phases
 
-- [ ] Phase 0: the signal-quality table exists on ECGDex and PpgDex.
-- [ ] Phase 1: HR and breathing rate, three-corner and N-corner hat, quantity table for one night.
+- [x] Phase 0: the signal-quality table exists on ECGDex and PpgDex.
+- [x] Phase 1: HR and breathing rate, three-corner and N-corner hat, quantity table for one night.
+      `tools/combinator.mjs --night`, 2026-12-19.
 - [ ] Phase 2: the same over the tri-device corpus, with σ by motion state.
 - [ ] Phase 3: PAT, HRV and events.
 - [ ] Phase 4: the EEG corner, after EEGDex ships.
 
-## 6 · Open questions
+## 6 · Questions that phase 1 answered
 
-- Is the Combinator a page, a tool, or both? A tool first keeps it off the bundle spine.
-- Which grid does the per-window σ use? It must match the signal-quality table's strip.
+- **A page or a tool?** A tool, `tools/combinator.mjs`. It stays off the bundle spine.
+- **Which grid?** Five minutes of the wall clock, the epoch of the signal-quality table. A source gives a value
+  only when it covers 80 % of the window.
+
+## 7 · The noise of each source over the box nights (2026-12-19, Heron)
+
+The population is the archive from 2026-11-25 to 2026-12-18: each night with H10 ECG, H10 acceleration, Verity
+pulse and ring pulse. That gives 24 nights, and none of them holds CPAP data. The pair differences of all
+nights pool into one hat. The interval resamples whole nights.
+
+| heart rate, 22 nights | σ, bpm | 95 % interval | weight |
+|---|---|---|---|
+| H10 ECG | 0.16 | 0.12 to 0.19 | 0.63 |
+| Verity pulse | 0.24 | 0.20 to 0.27 | 0.29 |
+| ring pulse | 0.47 | 0.28 to 0.67 | 0.07 |
+| combined | 0.13 | | |
+
+| breathing rate, 24 nights | σ, breaths per minute | 95 % interval | weight |
+|---|---|---|---|
+| chest acceleration | 0.81 | 0.38 to 1.08 | 0.81 |
+| Verity beat timing | 2.56 | 2.31 to 2.74 | 0.05 |
+| ring beat timing | 2.84 | 2.65 to 2.99 | 0.05 |
+| ECG amplitude | 2.96 | 2.66 to 3.29 | 0.06 |
+| ECG beat timing | 2.99 | 2.73 to 3.22 | 0.03 |
+| combined | 0.73 | | |
+
+**What it says**
+- For heart rate the ECG is the best source, and each other source adds a little.
+- For breathing rate the chest acceleration carries the answer. The other four err by three to four times as much.
+- The combination states 0.73 against 0.81 for the chest acceleration alone. That gain is smaller than the interval.
+
+**Limits**
+- The hat sees errors only where two sources differ. An error that all sources share stays invisible, so each σ is
+  a lower limit. Every source here reads the same body, and no outside reference enters.
+- The hat declares each pair of beat-timing sources, because they read one modulation of one heart. It does not
+  declare the ECG amplitude.
+- Two of the 24 nights gave no pair difference for heart rate.
+- One person wore one device of each kind.
+- One night alone often gives the best source a negative variance. Such a night gets no combined value, because a
+  table without its best source looks complete and reads worse.
+
+**What waits.** The score against the CPAP rate has a plan with time stamps. It runs once, and its figures stay
+private.
