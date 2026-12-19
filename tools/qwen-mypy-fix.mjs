@@ -29,6 +29,10 @@
 //
 // The model proposes; `mypy --strict-equality` delta and the full `capture-host/check.sh` verify.
 // The local model is never in the verification path — it cannot judge its own output.
+//
+// WRITE-ROOT READING (brief WRITE-ROOT-ADOPTION-2026-11-03 §3, `pending` row 2026-12-19). The one write
+// is the proposal journal. It goes to the mutation state folder, which the worktrees of one clone
+// share, and git does not track it. The row stays pending, as the brief asks.
 
 import { appendFileSync, existsSync, readFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';

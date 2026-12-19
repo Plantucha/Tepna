@@ -35,6 +35,10 @@
  *   node tools/survivor-witness.mjs --minutes 15
  *   node tools/survivor-witness.mjs --minutes 60 --resume    # continues, does not restart
  *   node tools/survivor-witness.mjs --state-dir <dir>       # reads AND writes that dir, nothing shared
+ *
+ * WRITE-ROOT READING (brief WRITE-ROOT-ADOPTION-2026-11-03 §3, `pending` row 2026-12-19). The witnesses
+ * and the resume ledger go to the mutation state folder, which the worktrees of one clone share, or to
+ * `--state-dir`. Git tracks neither. The row stays pending, as the brief asks.
  */
 import { appendFileSync, existsSync, mkdirSync, readFileSync, readdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';

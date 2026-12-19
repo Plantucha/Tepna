@@ -10,6 +10,11 @@
 // THE JUDGE READING (§6 of `WRITE-ROOT-ADOPTION-2026-11-03-BRIEF.md`). The verdict scores a model on the
 // closed rows that the benchmark names, and `--repo` and `--bench` name that subject. The default is the
 // checkout of this file on purpose, so the directory of the caller cannot pick it. It keeps its reach.
+//
+// WRITE-ROOT READING (brief WRITE-ROOT-ADOPTION-2026-11-03 §3, `pending` row 2026-12-19). A run writes
+// the patches and the test files into a temporary extract of the parent commit. The rows and the
+// summary go to the path that `--out` names. No default lands in a checkout. The row stays pending, as
+// the brief asks.
 
 import { execFileSync, execSync, spawnSync } from 'node:child_process';
 import fs from 'node:fs';

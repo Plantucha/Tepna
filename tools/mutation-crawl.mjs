@@ -49,6 +49,11 @@
  *   · a sweep interrupted mid-flight resumes from `mutate.mjs`'s journal.
  * If either hash has moved, the cache and the journal are refused and the sweep runs cold, saying
  * which input changed. The per-file ceiling is whatever remains of `--max-hours`, not a constant.
+ *
+ * WRITE-ROOT READING (brief WRITE-ROOT-ADOPTION-2026-11-03 §3, `pending` row 2026-12-19). The default
+ * results folder is the untracked `.mutation-crawl` beside this tool, and `--out` moves it.
+ * `judgeRootOrDie` stands before the first write, so a crawl launched from another checkout exits 2.
+ * The row stays pending, as the brief asks.
  */
 import { readFileSync, writeFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, renameSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
