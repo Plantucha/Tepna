@@ -189,6 +189,11 @@
      "since": "2026-12-17",
      "wrapper": "writeRootOrDie",
      "reading": "--harvest rewrites the tracked query set in audits/; the bench modes write nothing and keep their reach"
+    },
+    "tools/measurement-emitter-perf-oxydex.mjs": {
+     "since": "2026-12-19",
+     "wrapper": "writeRootOrDie",
+     "reading": "a relative --write path resolved from the root of the tool, so a cross-checkout run wrote its record there"
     }
    },
    "exempt": {
@@ -246,7 +251,6 @@
     "tools/make-synthetic-raw-frames.mjs",
     "tools/mask-foot-paired-bar.mjs",
     "tools/mask-h10-offset-bar.mjs",
-    "tools/measurement-emitter-perf-oxydex.mjs",
     "tools/mutate-ledger-merge.mjs",
     "tools/mutate.mjs",
     "tools/mutation-adoption-delta.mjs",
@@ -488,6 +492,16 @@
      "since": "2026-12-19",
      "wrapper": "judgeRootOrDie",
      "reading": "the bench and --refusal score the doc-search code and the query sets of the tree it resolves, so a cross-checkout run would score another work-unit's search; --verdict-sample examines nothing and keeps its reach"
+    },
+    "tools/defect-bench.mjs": {
+     "since": "2026-12-19",
+     "wrapper": "judgeRootOrDie",
+     "reading": "a build reads the residue rows and the history of the tree it resolves, so a cross-checkout run would publish a set built from another work-unit; --selftest and --verdict-sample keep their reach"
+    },
+    "tools/measurement-emitter-perf-oxydex.mjs": {
+     "since": "2026-12-19",
+     "wrapper": "judgeRootOrDie",
+     "reading": "the verdict measures the engine and the committed nights of the checkout it sits in, so a cross-checkout run would measure another work-unit's engine; --selftest and the child arms keep their reach"
     }
    },
    "exempt": {
@@ -512,17 +526,15 @@
     "tools/board.mjs": "The page reports on the one checkout that `TEPNA_REPO` or the home directory names, and it reads `origin/main` there. The directory of the caller never picks that tree.",
     "tools/qwen-lead-check.mjs": "The judge reads Git objects, the ref of the lead and `origin/main`. Each checkout of this repository holds the same objects, so the directory of the caller cannot change the answer.",
     "tools/trio-batch.mjs": "The only Git child asks `git rev-parse --short HEAD` at the tool root and stamps the commit. The verdict judges the nights under the `--src` that the caller names.",
-    "tools/unit-health.mjs": "The verdict judges the timers of the host and the primary checkout, which Git names from any worktree. The other Git calls compare the copy of the tool itself with `origin/main`."
+    "tools/unit-health.mjs": "The verdict judges the timers of the host and the primary checkout, which Git names from any worktree. The other Git calls compare the copy of the tool itself with `origin/main`.",
+    "tools/defect-bench-solve.mjs": "The `--repo` and `--bench` options name the subject, and the default is the checkout of the tool itself on purpose. The directory of the caller cannot pick it.",
+    "tools/rebase-safe.mjs": "Its own guard `refuseForeignCheckout` refuses two disagreeing checkouts with exit 4 before `main` does any work. It came before the shared wrapper and keeps its own exit code."
    },
    "pending": [
-    "tools/defect-bench-solve.mjs",
-    "tools/defect-bench.mjs",
     "tools/extreme-mutate.mjs",
-    "tools/measurement-emitter-perf-oxydex.mjs",
     "tools/mutate.mjs",
     "tools/mutation-crawl.mjs",
-    "tools/mutation-suite.mjs",
-    "tools/rebase-safe.mjs"
+    "tools/mutation-suite.mjs"
    ]
   }
  }

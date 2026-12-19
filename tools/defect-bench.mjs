@@ -80,8 +80,13 @@
    ── THE WRITE READING (§3 of `WRITE-ROOT-ADOPTION-2026-11-03-BRIEF.md`) ──────────────────────────
    A build writes the tracked benchmark `audits/DEFECT-BENCHMARK.json`, which `defect-bench-solve` and
    `residue-citations` read. A run launched from another worktree would write the set into a tree no
-   PR of this unit carries. It resolves the write tree through `writeRootOrDie` at the write site; the
-   prior set it reads keeps its own reach.
+   PR of this unit carries. It resolves the write tree through `writeRootOrDie` at the write site.
+
+   ── THE JUDGE READING (§6 of the same brief) ─────────────────────────────────────────────────────
+   A build reads the residue rows and the history of the tree it resolves, and its verdict speaks for
+   both. The write refusal came after the proof sweep, so a run from another worktree paid for the sweep
+   first. The build now refuses with exit 2 before it reads a row. `--selftest` and `--verdict-sample`
+   examine no tree and keep their reach.
    ════════════════════════════════════════════════════════════════════════ */
 import { readFileSync, writeFileSync, existsSync, mkdtempSync, rmSync, mkdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -98,11 +103,11 @@ import { createRequire } from 'node:module';
    rows carried that escape. */
 import { splitRowCells } from './residue-ids.mjs';
 import { isCliEntry } from './argv-guard.mjs';
-import { writeRootOrDie } from './write-root.mjs';
+import { judgeRootOrDie, writeRootOrDie } from './write-root.mjs';
 import { exitFor } from './verdict-exit.mjs';
 
 const Verdict = createRequire(import.meta.url)('../verdict.js');
-const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
+let ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const OUT_DEFAULT = 'audits/DEFECT-BENCHMARK.json';
 const SCHEMA = 'tepna.defect-bench/1';
 const SPLIT_RULE = 'sha256(key)[0:8] as int — even → dev, odd → heldout';
@@ -416,6 +421,8 @@ export function proofStanding(proof, commit, oid) {
 
 /* ── 4 · THE BUILD ───────────────────────────────────────────────────────────────────────────────── */
 function build() {
+  /* The header's judge reading: the rows and the history are those of the run's own checkout. */
+  ROOT = judgeRootOrDie(import.meta.url);
   const outPath = join(ROOT, opt('--out', OUT_DEFAULT));
   const proveN = Number(opt('--prove', '0')) || 0;
   const residue = readFileSync(join(ROOT, 'briefs/RESIDUE.md'), 'utf8');

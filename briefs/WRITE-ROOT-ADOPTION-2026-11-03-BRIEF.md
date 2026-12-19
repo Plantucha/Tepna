@@ -288,6 +288,10 @@ three tests held the path in this repo's own words. So each of the 49 remaining 
       PROGRESS 2026-12-19, second batch (Heron): `board`, `qwen-lead-check`, `trio-batch` and `unit-health` keep their
       reach, and each header says why. Their options, their host or the shared Git objects name the target, so the
       directory of the caller cannot pick a wrong tree. The judge arm reads 37 adopted, 8 pending and 22 exempt.
+      PROGRESS 2026-12-19, third batch (Heron): `defect-bench` and `measurement-emitter-perf-oxydex` adopt, and the
+      second one adopts in the write arm too. `defect-bench-solve` names its subject with `--repo`, and `rebase-safe`
+      keeps its own guard, so both are exempt. The judge arm reads 39 adopted, 4 pending and 24 exempt. The four
+      pending names are the mutation tools: `extreme-mutate`, `mutate`, `mutation-crawl` and `mutation-suite`.
 - [ ] Every gate judging an artifact of the run's work-unit calls `judgeRootOrDie`.
 - [x] `tools/run-check.mjs` carries its reading, because it runs the whole gate in the tree it resolves.
       Done 2026-11-05: it resolves through `judgeRoot` inside the CLI block and refuses a disagreement with exit 2.
