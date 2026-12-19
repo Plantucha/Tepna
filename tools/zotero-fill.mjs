@@ -34,6 +34,10 @@
  * present; excluded = DOIs that could not be resolved or written, each with its reason; PASS only when
  * excluded is 0, else SHORTFALL naming them. `--dry-run` reads the library but writes nothing and
  * reports NOT_RUN. `--verdict-sample` enumerates nothing.
+ *
+ * THE WRITE READING (§3 of `WRITE-ROOT-ADOPTION-2026-11-03-BRIEF.md`). The Crossref cache goes to the literature
+ * directory, which `TEPNA_LITERATURE_DIR` names and which lies outside the repository. No run writes
+ * a tracked file, so the tool takes no guard.
  */
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';

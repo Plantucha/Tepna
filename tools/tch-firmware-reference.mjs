@@ -86,6 +86,10 @@
  *   node tools/tch-firmware-reference.mjs --dir <captures root> [--night 2026-09-25]… [--ledger f.jsonl] [--json]
  *   node tools/tch-firmware-reference.mjs --dir <root> --axis wall --ledger wall.jsonl --json
  *   node tools/tch-firmware-reference.mjs --dir <root> --solid auto | --solid <file|2026-09-28,2026-09-30>
+ *
+ * THE WRITE READING (§3 of `WRITE-ROOT-ADOPTION-2026-11-03-BRIEF.md`). `--ledger` names the one file that a run
+ * writes, and that path resolves in the directory of the run. With no `--ledger` it writes no file. The
+ * selftest writes to temporary directories. The caller names the tree, so the tool takes no guard.
  * ═══════════════════════════════════════════════════════════════════════════════════════════════ */
 import fs from 'node:fs';
 import os from 'node:os';

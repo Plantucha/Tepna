@@ -224,6 +224,11 @@
      "since": "2026-12-19",
      "wrapper": "writeRootOrDie",
      "reading": "`--all` starts every node recipe, and each recipe rewrites tracked fixtures, so the run refuses once before the first one starts"
+    },
+    "tools/tch-reference-record.mjs": {
+     "since": "2026-12-19",
+     "wrapper": "writeRootOrDie",
+     "reading": "`--out` and `--js` join their path under the tool's own root and the two files are tracked, so a run by full path from another checkout wrote the record and its twin there; a run with neither flag prints the record and keeps its reach"
     }
    },
    "exempt": {
@@ -317,7 +322,6 @@
     "tools/stmt-delete.mjs",
     "tools/survivor-witness.mjs",
     "tools/tch-firmware-reference.mjs",
-    "tools/tch-reference-record.mjs",
     "tools/tch-reference-validation.mjs",
     "tools/treatment-response-recut.mjs",
     "tools/unit-health.mjs",

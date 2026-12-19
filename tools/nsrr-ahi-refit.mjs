@@ -38,6 +38,10 @@
  *
  * The output file carries AGGREGATES ONLY — no record identifier reaches it, because this repository
  * is public and the NSRR DAUA §5 forbids any excerpt of the Data.
+ *
+ * THE WRITE READING (§3 of `WRITE-ROOT-ADOPTION-2026-11-03-BRIEF.md`). It writes one file, at the path that
+ * `--out` names, and that path resolves in the directory of the run. With no `--out` it writes no
+ * file. The caller names the tree, so the tool takes no guard.
  */
 
 import fs from 'node:fs';

@@ -48,6 +48,10 @@
  *   node tools/sigma-corpus-headless.mjs --corpus /srv/data/tepna-corpus --concurrency 2
  *   node tools/sigma-corpus-headless.mjs --index-only     # population only, no hat
  *   node tools/sigma-corpus-headless.mjs --nights 4       # smoke run over the first N
+ *
+ * THE WRITE READING (§3 of `WRITE-ROOT-ADOPTION-2026-11-03-BRIEF.md`). It writes the files that `--out`,
+ * `--list-out` and `--record` name, and each path resolves in the directory of the run. A run with none
+ * of the three writes no file. The caller names the tree, so the tool takes no guard.
  * ════════════════════════════════════════════════════════════════════════ */
 
 import { createHash } from 'node:crypto';
