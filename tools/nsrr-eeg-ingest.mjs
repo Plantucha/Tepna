@@ -176,21 +176,29 @@ export function eegLabels(labels) {
 
 /* A clip is a sample AT A DECLARED BOUND. Without both bounds there is no rail, so the share is
    `null` — §∅: not measured is not zero. The comparison is on the physical value the reader already
-   scaled, and `>=`/`<=` rather than `===`, because the digital-to-physical affine can land a rail
-   sample a float epsilon past its bound. */
-export function railCensus(samples, physMin, physMax) {
+   scaled, with a tolerance rather than `===`, because the digital-to-physical affine can land a rail
+   sample a float epsilon past its bound.
+
+   A SAMPLE PAST THE BOUND IS SIGNAL AND NO CLIP. Some headers give the range as a scale only. `rail` is
+   the answer of `EEGDSP.railRangeOf` over the whole channel: the bound that is a limit for these
+   samples, and the tolerance of the engine. The page and this tool then count one rail. With no `rail`
+   the declared pair is read, and no record count stands behind it. */
+export function railCensus(samples, physMin, physMax, rail) {
   const n = samples ? samples.length : 0;
   if (!n) return { nonFinite: 0, nonFiniteShare: null, atRail: null, railShare: null };
   let nonFinite = 0,
     atRail = 0;
-  const haveRails = physMin != null && physMax != null && isFinite(physMin) && isFinite(physMax) && physMax > physMin;
+  const lo = rail ? rail.lo : physMin;
+  const hi = rail ? rail.hi : physMax;
+  const haveRails = lo != null && hi != null && isFinite(lo) && isFinite(hi) && hi > lo;
+  const tol = rail ? rail.tol : haveRails ? 1e-6 * Math.max(Math.abs(lo), Math.abs(hi)) : 0;
   for (let i = 0; i < n; i++) {
     const x = samples[i];
     if (!isFinite(x)) {
       nonFinite++;
       continue;
     }
-    if (haveRails && (x <= physMin || x >= physMax)) atRail++;
+    if (haveRails && (Math.abs(x - lo) <= tol || Math.abs(x - hi) <= tol)) atRail++;
   }
   return {
     nonFinite,
@@ -238,7 +246,8 @@ export function poolScoreRecord(ctx, rec) {
   const res = ctx.EEGDSP.ingestEDF(toArrayBuffer(bytes), {});
   const ex = exactness(res, hdr);
   const lab = eegLabels((res && res.channels) || (hdr && hdr.signals ? Object.keys(hdr.signals) : []));
-  const q = res && res.ok ? railCensus(res.samples, res.physMin, res.physMax) : { nonFinite: 0, nonFiniteShare: null, atRail: null, railShare: null };
+  const rail = res && res.ok ? ctx.EEGDSP.railRangeOf(res.samples, res) : null;
+  const q = res && res.ok ? railCensus(res.samples, res.physMin, res.physMax, rail) : { nonFinite: 0, nonFiniteShare: null, atRail: null, railShare: null };
   return {
     id: rec.id,
     exact: ex.exact,
@@ -253,7 +262,8 @@ export function poolScoreRecord(ctx, rec) {
     t0Parsed: !!(res && res.t0Ms != null),
     offsetMin: res && res.ok ? res.offsetMin : null,
     nonFiniteShare: q.nonFiniteShare,
-    railShare: q.railShare
+    railShare: q.railShare,
+    railBasis: rail ? rail.basis : null
   };
 }
 
@@ -306,6 +316,8 @@ export function liveStat(rows) {
     det.push('analysable hours per record, median: ' + median(all.map((r) => r.hours)));
     det.push('non-finite samples, median share: ' + median(all.map((r) => r.nonFiniteShare)) + ' %   at a declared rail, median share: ' + median(all.map((r) => r.railShare)) + ' %');
     const noRail = all.filter((r) => r.railShare == null).length;
+    const scaled = all.filter((r) => r.railBasis && r.railBasis !== 'declared').length;
+    if (scaled) det.push('records whose samples go past the declared range, so that range is a scale: ' + scaled + ' of ' + all.length);
     if (noRail) det.push(noRail + ' record(s) declare no physical bounds, so their rail share is null and not 0');
   }
   if (threw.length) det.push('THREW rather than refusing by name: ' + threw.length + ' record(s) — the ingest contract forbids this');
@@ -445,6 +457,15 @@ function selftest() {
   const r1 = railCensus(new Float64Array([0, 10, 125, -125, 5]), -125, 125);
   A('rail: samples AT a declared bound are counted', r1.atRail === 2);
   A('rail: a declared-rail share is a share of all samples', r1.railShare === +((100 * 2) / 5).toFixed(6));
+  const past = railCensus(new Float64Array([60, -70, 120, 10, -5]), -50, 50);
+  A('rail: a sample past a declared bound is signal, not a rail sample', past.atRail === 0 && past.railShare === 0);
+  const scale = { physMin: -50, physMax: 50, storedMin: -1758, storedMax: 1757 };
+  const loud = new Float64Array([60, -70, 120, 1757, -5, -5.5]);
+  const eng = ctx.EEGDSP.railRangeOf(loud, scale);
+  A('rail: the engine answers the stored full scale for a range its samples go past', eng.basis === 'stored-full-scale');
+  A('rail: …and a clip at that full scale is counted', railCensus(loud, -50, 50, eng).atRail === 1);
+  const none = ctx.EEGDSP.railRangeOf(loud, { physMin: -50, physMax: 50 });
+  A('rail: …and with no stored range the share is null, never 0 (§∅)', railCensus(loud, -50, 50, none).railShare === null);
   const r2 = railCensus(new Float64Array([0, 1, 2]), null, null);
   A('rail: NO declared bounds ⇒ railShare null, never 0 (§∅)', r2.railShare === null && r2.atRail === null);
   const r3 = railCensus(new Float64Array([0, NaN, 1, NaN]), -1, 1);

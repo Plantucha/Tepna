@@ -394,6 +394,11 @@
         dim: dims[s2],
         physMin: physMin[s2],
         physMax: physMax[s2],
+        /* THE ENDS OF THE STORED SAMPLE, in physical units. An EDF sample is an int16, so no sample can
+           lie past these two values. The declared range can be narrower than the samples: some writers
+           give it as a scale. `null` when the channel has no calibration. */
+        storedMin: _cal ? (-32768 - digMin[s2]) * ((physMax[s2] - physMin[s2]) / _dr) + physMin[s2] : null,
+        storedMax: _cal ? (32767 - digMin[s2]) * ((physMax[s2] - physMin[s2]) / _dr) + physMin[s2] : null,
         _spr: spr,
         _w: 0
       };
