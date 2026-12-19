@@ -4318,6 +4318,40 @@ def _write_ppg(night, name, values, header="Phone timestamp;sensor timestamp [ns
     return p
 
 
+def test_the_back_check_reads_BOTH_folders_of_a_night_that_crosses_midnight(tmp_path):
+    """The ring opens its main file in the evening and a fragment in the morning. The poller judges the
+    folder of the morning and writes the reports into the folder of the evening. The scan read one
+    folder and the verdict counted the other, so from 2026-11-04 no file was in both sets."""
+    from datetime import datetime as _dt
+
+    import verdict
+
+    evening = str(tmp_path / "2026-07-21")
+    morning = str(tmp_path / "2026-07-22")
+    os.makedirs(evening)
+    os.makedirs(morning)
+    clipped = _baseline() + _RAMP_DOWN + [0] * 30 + _RAMP_UP + _baseline()
+    main, rest, sitting = (
+        f"Wellue_O2Ring-S_X_{t}_PPG.txt" for t in ("20260721233000", "20260722001500", "20260721090000")
+    )
+    for folder, name, start, length in (
+        (evening, main, "20260721233000", 1800),
+        (morning, rest, "20260722001500", 1500),
+        (evening, sitting, "20260721090000", 60),  # a daytime sitting is no part of the night
+    ):
+        _utime(_write_ppg(folder, name, clipped), _dt.strptime(start, "%Y%m%d%H%M%S").timestamp() + length)
+
+    s = _summarize(morning, [])
+    assert s["searched_dirs"] == ["2026-07-22", "2026-07-21"]
+    assert s["class_b_files"] == [main, rest]
+    assert [b["file"] for b in s["class_b"]] == [main, rest]
+
+    o = nightqc.backcheck_verdict(evening, s)  # the folder the poller writes the reports into
+    verdict.validate(o)
+    assert o["population"] == {"checked": 2, "eligible": 2, "excluded": 0}
+    assert o["status"] == "FAIL" and o["result"]["clip_regions"] == 2
+
+
 def test_class_b_quality_scans_a_night_and_reaches_the_seam(tmp_path):
     """The production path: the per-night back-check finds the capture, runs the detector, and the
     rows reach the sidecar seam. Without this the detector would be reachable only from tests."""

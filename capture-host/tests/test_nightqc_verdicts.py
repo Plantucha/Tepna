@@ -122,6 +122,20 @@ def _night(tmp_path, names):
     return str(d)
 
 
+def test_backcheck_counts_the_files_the_SUMMARY_names_and_not_the_folder(tmp_path):
+    """The reports of a night stand in the evening's folder, and the summary can name files of the next."""
+    d = _night(tmp_path, ["Wellue_O2Ring-S_S8AW_20260919_PPG.txt"])
+    block = {"file": "Wellue_O2Ring-S_S8AW_20260920_PPG.txt", "clips": {"ppg": 0}, "held": None}
+    other = "Polar_H10_0284_20260920_ECG.txt"
+    o = nightqc.backcheck_verdict(d, {"class_b": [block], "class_b_files": [block["file"], other]})
+    verdict.validate(o)
+    assert o["status"] == "PASS" and o["population"] == {"checked": 1, "eligible": 2, "excluded": 1}
+    # No class-B file in the judged night is NOT_RUN, whatever the folder holds.
+    assert nightqc.backcheck_verdict(d, {"class_b": [], "class_b_files": []})["status"] == "NOT_RUN"
+    # A summary from before the field falls back to the folder, and a block from elsewhere does not count.
+    assert nightqc.backcheck_verdict(d, {"class_b": [block]})["status"] == "UNKNOWN"
+
+
 def test_backcheck_pass_over_every_class_b_file(tmp_path):
     d = _night(
         tmp_path,

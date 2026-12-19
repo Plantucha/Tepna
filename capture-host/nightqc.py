@@ -4589,6 +4589,8 @@ def summarize(night_dir: str, devices: list[dict], wear: dict | None = None, wri
                 "datfit": datfit,
             }
         )
+    # The class-B files of the JUDGED NIGHT, from each pooled folder (`current` holds its sessions).
+    _class_b_files = sorted(f["file"] for f in current if f["stream"] in _CLASS_B_TAGS)
     return attach_wear(
         {
             "night": os.path.basename(night_dir.rstrip("/")),
@@ -4693,7 +4695,10 @@ def summarize(night_dir: str, devices: list[dict], wear: dict | None = None, wri
             # Reported, never folded into `ok`: a clipped stretch is a defect of the SIGNAL, not of the
             # capture, and conflating them would make a good recording read as a capture failure — the
             # same separation `arrival` above is kept out of `ok` for.
-            "class_b": class_b_quality(night_dir),
+            # THE POPULATION OF THE BACK-CHECK, published because its verdict lands in another folder: the
+            # reports go to the evening's folder, and `night_dir` is the folder with the newest data.
+            "class_b_files": _class_b_files,
+            "class_b": class_b_quality(*searched, only=_class_b_files),
             # OBSERVABILITY (residue 2026-09-10-daemon-restarts-are-idle-gated): the night's daemon
             # starts and how many fell inside a capture — `scanned` is passed so the night is not walked
             # a second time for it.
@@ -5000,16 +5005,24 @@ def backcheck_verdict(night_dir: str, summary: dict) -> dict:
     ⚠️ THE POPULATION IS THE NEW INFORMATION. `class_b_quality` SKIPS a file it cannot judge — unreadable,
     no waveform column in its header, under the minimum run — with `continue`, so a night in which every
     PPG file was skipped produced an empty list, which `night_report.back_check` read as "0 spans, ok".
-    Here eligible = every PPG/PPG2W/ECG capture in the directory, checked = those with a block, and
+    Here eligible = every PPG/PPG2W/ECG capture of the judged night, checked = those with a block, and
     excluded = the difference — so a clean verdict about files nobody examined cannot be written:
     eligible > 0 with checked == 0 is UNKNOWN, and a night with no class-B file at all is NOT_RUN.
+
+    🔴 THE SUMMARY NAMES THE FILES, NOT `night_dir`. The verdict goes to the evening's folder, and the summary
+    can describe the files of the folder after it. Measured 2026-12-19 over the archive: the two sets
+    had no file in common on 45 nights running, so each verdict read UNKNOWN over a night that the scan
+    had examined. A summary written before `class_b_files` still reads the directory.
     """
     import verdict as _v
 
     ev = [_TOOL, os.path.join(night_dir, _SUMMARY_NAME)]
     try:
-        names = sorted(os.listdir(night_dir)) if os.path.isdir(night_dir) else []
-        eligible_files = [n for n in names if (parse_capture_name(n) or ("", ""))[0] in _CLASS_B_TAGS]
+        named = summary.get("class_b_files")
+        if not isinstance(named, list):
+            names = sorted(os.listdir(night_dir)) if os.path.isdir(night_dir) else []
+            named = [n for n in names if (parse_capture_name(n) or ("", ""))[0] in _CLASS_B_TAGS]
+        eligible_files = named
         blocks = [b for b in (summary.get("class_b") or []) if isinstance(b, dict)]
         checked = sum(1 for b in blocks if b.get("file") in eligible_files)
         pop = {"checked": checked, "eligible": len(eligible_files), "excluded": len(eligible_files) - checked}
@@ -5208,8 +5221,13 @@ def _waveform_columns(header: str) -> tuple:
     return tuple((i, n) for i, n in enumerate(names) if n and n not in _NON_WAVEFORM_COLUMNS)
 
 
-def class_b_quality(night_dir: str, *, emit=None) -> list:
+def class_b_quality(*night_dirs: str, only=None, emit=None) -> list:
     """One class-B block per PPG/ECG capture in the night — the END-OF-NIGHT back-check.
+
+    A night that crosses midnight has files in two folders, so this takes each folder `summarize` pooled.
+    `only` names the files of the judged night; without it, each class-B file of the folders counts.
+    Until 2026-12-19 the scan read one folder. The night's main files stand in the evening's folder and
+    the scan read the morning's, so it saw the fragments of the morning alone.
 
     Empty list when nothing was captured: nothing to report is not the same as everything healthy, so
     the key holds sessions rather than a verdict, exactly as `ppg2w_contact_quality` does.
@@ -5228,9 +5246,10 @@ def class_b_quality(night_dir: str, *, emit=None) -> list:
     warning — absent, not clean.
     """
     out = []
-    for name in sorted(os.listdir(night_dir) if os.path.isdir(night_dir) else []):
+    found = sorted((name, d) for d in night_dirs if os.path.isdir(d) for name in os.listdir(d))
+    for name, night_dir in found:
         parsed = parse_capture_name(name)
-        if parsed is None or parsed[0] not in _CLASS_B_TAGS:
+        if parsed is None or parsed[0] not in _CLASS_B_TAGS or (only is not None and name not in only):
             continue
         tag = parsed[0]
         # ONE ARRAY PER CHANNEL, NOT ONE TUPLE PER ROW. `array('q')` holds a sample in 8 bytes; the
