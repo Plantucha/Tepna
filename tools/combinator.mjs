@@ -53,6 +53,9 @@ export const MIN_NIGHTS = 12;
 /** The tolerance of one night lock against the drift line, in seconds: the rule of `onDriftModel`. */
 const LOCK_TOL_S = 5;
 const LOCK_MIN_R = 0.4;
+/* The epoch of the MotionDex actigraphy. */
+const EPOCH_MS = 30000;
+const has = (o, k) => Object.hasOwn(o, k);
 /** Two quantities, the sources of each, and the pairs whose errors share a cause. */
 const RSA = ['ecg-rsa', 'verity-rsa', 'ring-rsa'];
 export const QUANTITIES = {
@@ -180,9 +183,35 @@ export function windowMedians(series, hopMs) {
   return new Map([...by].map(([w, v]) => [w, { value: median(v), cover: Math.min(1, (v.length * hopMs) / WIN_MS) }]));
 }
 
+/**
+ * The state of each window, from the 30 s epochs of the MotionDex actigraphy. One moving epoch makes the
+ * window `moved`. A window is `still` only when the epochs that were measured cover enough of it.
+ * @returns {Map<number, {moved: boolean|null, cover: number}>}
+ */
+export function motionWindows(epochs) {
+  const by = new Map();
+  for (const e of epochs || []) {
+    if (!e || !finite(e.tStartMs) || typeof e.moving !== 'boolean') continue;
+    const w = Math.floor(e.tStartMs / WIN_MS),
+      o = by.get(w) || { n: 0, moved: false };
+    o.n++;
+    o.moved = o.moved || e.moving;
+    by.set(w, o);
+  }
+  return new Map(
+    [...by].map(([w, o]) => {
+      const cover = Math.min(1, (o.n * EPOCH_MS) / WIN_MS);
+      return [w, { moved: cover >= MIN_COVER ? o.moved : null, cover }];
+    })
+  );
+}
+
 function readAcc(R, table, file) {
   const rows = R.MOTIONDSP.parseSensorXYZ(readFileSync(file, 'utf8'), { runsText: runsOf(file, 'ACC') });
   if (!rows || rows.length < 400 || !finite(rows[0].tMs)) return { why: 'no-acc-clock', rows: null };
+  const act = R.MOTIONDSP.actigraphy(rows, rows[0].tMs, (rows[rows.length - 1].tMs - rows[0].tMs) / 1000, rows.unit);
+  if (!table.motion) table.motion = {};
+  for (const [w, o] of motionWindows(act && act.epochs)) if (!has(table.motion, w) || table.motion[w].cover < o.cover) table.motion[w] = o;
   const q = R.MOTIONDSP.respiratoryRate(rows, rows[0].tMs, rows.unit);
   if (!q || !q.hasData) return { why: (q && q.reason) || 'no-rate', rows };
   const hop = q.series.length > 1 ? median(q.series.slice(1).map((e, i) => e.tMs - q.series[i].tMs)) : null;
@@ -380,6 +409,61 @@ export function poolNights(tables, key, { boot = 400 } = {}) {
   return { key, unit: q.unit, nights: nights.length, windows: nights.reduce((t, n) => t + n.hat.n, 0), names, hat, interval, weights: usable.length ? glsWeights(hat, names) : null };
 }
 
+/* ── σ by motion state. PURE ───────────────────────────────────────────────────────────────────── */
+
+/** The windows of one state. A window whose state nobody measured belongs to neither. */
+export function inState(table, moved) {
+  const m = table.motion || {};
+  return Object.fromEntries(
+    Object.entries(table)
+      .filter(([s]) => s !== 'motion')
+      .map(([s, by]) => [s, Object.fromEntries(Object.entries(by).filter(([w]) => has(m, w) && m[w].moved === moved))])
+  );
+}
+
+/**
+ * The error variance of each source in moved windows less the one in still windows. A night counts when
+ * BOTH states give it a hat, so one set of nights and of sleepers stands on each side. The interval
+ * resamples whole nights, and each draw takes both states of a night together. The difference is of
+ * variances and not of σ, because a small variance can read negative.
+ */
+export function motionContrast(tables, key, { boot = 1000 } = {}) {
+  const q = QUANTITIES[key],
+    sides = [false, true].map((m) => tables.map((t) => quantity(inState(t, m), key, { boot: 0 }))),
+    has3 = (n) => n.names.length >= 3 && Object.values(n.hat.pairs).some((p) => finite(p.variance)),
+    both = tables.map((_, i) => i).filter((i) => has3(sides[0][i]) && has3(sides[1][i])),
+    names = q.sources.filter((s) => both.length && both.filter((i) => sides.every((x) => x[i].names.includes(s))).length >= both.length / 2),
+    keys = names.flatMap((a, i) => names.slice(i + 1).map((b) => pairKey(a, b))),
+    declared = q.declared.filter((k) => keys.includes(k)),
+    solve = (side, set) => {
+      const all = poolPairs(set.map((i) => side[i].hat.pairs));
+      if (keys.some((k) => !all[k])) return null;
+      const h = solveHat(Object.fromEntries(keys.map((k) => [k, all[k]])), names, declared);
+      return h.ok ? h.raw : null;
+    },
+    windows = sides.map((side) => both.reduce((t, i) => t + side[i].hat.n, 0)),
+    base = { key, unit: q.unit, nights: both.length, windows: { still: windows[0], moved: windows[1] }, names };
+  if (both.length < 5 || names.length < 3) return { ...base, ok: false, reason: 'too-few-nights-with-both-states', rows: {} };
+  const still = solve(sides[0], both),
+    moved = solve(sides[1], both);
+  if (!still || !moved) return { ...base, ok: false, reason: 'a-state-gives-no-hat', rows: {} };
+  const rnd = seeded(1),
+    draws = Object.fromEntries(names.map((s) => [s, []]));
+  for (let b = 0; b < boot; b++) {
+    const set = both.map(() => both[Math.floor(rnd() * both.length)]),
+      a = solve(sides[0], set),
+      c = solve(sides[1], set);
+    if (a && c) for (const s of names) draws[s].push(c[s] - a[s]);
+  }
+  const rows = {};
+  for (const s of names) {
+    const d = draws[s].sort((x, y) => x - y),
+      at = (p) => d[Math.floor(p * (d.length - 1))];
+    rows[s] = { still: still[s], moved: moved[s], difference: moved[s] - still[s], interval: d.length >= boot / 2 ? [at(0.025), at(0.975)] : null };
+  }
+  return { ...base, ok: true, reason: null, rows };
+}
+
 /* ── the study: does the combination beat the best single source? ──────────────────────────────── */
 const spread = (d) => {
   const m = d.reduce((a, b) => a + b, 0) / d.length;
@@ -554,7 +638,6 @@ function printQuantity(q) {
   );
   for (const t of sigmaByTime(q)) console.log('  Allan ' + String(t.minutes).padStart(2) + ' min (' + t.n + '): ' + (t.reason || q.names.map((s) => s + ' ' + f2(t.sigma[s])).join(' · ')));
 }
-const has = (o, k) => Object.hasOwn(o, k);
 
 /** The lag of each heart-rate pair, in windows. A σ over streams that are out of step reads the lag. */
 function printLags(q) {
@@ -684,9 +767,32 @@ function runPool(R, o) {
     if (p.weights) console.log('  combined      σ ' + f2(p.weights.sigma));
     if (finite(p.hat.misfit)) console.log('  misfit ' + f2(100 * p.hat.misfit, 0) + ' % of the mean pair variance');
     for (const [k, c] of Object.entries(p.hat.covariance || {})) console.log('  shared variance of ' + k.replace('|', ' and ') + ': ' + f2(c));
+    printContrast(
+      motionContrast(
+        nights.map((n) => n.table),
+        key
+      )
+    );
   }
   close();
   return 0;
+}
+
+const root = (v) => (v < 0 ? 'null (negative variance)' : f2(Math.sqrt(v)));
+function printContrast(m) {
+  console.log('  by motion state · ' + m.nights + ' nights with both states · still ' + m.windows.still + ' windows, moved ' + m.windows.moved + (m.ok ? '' : ' · ' + m.reason));
+  for (const [s, o] of Object.entries(m.rows))
+    console.log(
+      '    ' +
+        s.padEnd(14) +
+        'σ still ' +
+        root(o.still) +
+        ' · moved ' +
+        root(o.moved) +
+        ' · variance difference ' +
+        f2(o.difference) +
+        (o.interval ? ' [' + f2(o.interval[0]) + ', ' + f2(o.interval[1]) + ']' : '')
+    );
 }
 
 function runStudy(R, o) {
@@ -840,6 +946,44 @@ function selftest() {
     [pn.hat.variance, pn.interval]
   );
   ok('no night gives no σ', poolNights([], 'heartRate').hat.reason === 'no-night');
+
+  const epochs = (w, n, at) => Array.from({ length: n }, (_, i) => ({ tStartMs: w * WIN_MS + i * EPOCH_MS, moving: i === at }));
+  const mw = motionWindows([...epochs(0, 10, 4), ...epochs(1, 10, -1), ...epochs(2, 7, -1), ...epochs(3, 7, 2), { tStartMs: 4 * WIN_MS, moving: null }]);
+  ok('one moving epoch makes the window moved, and ten still ones make it still', mw.get(0).moved === true && mw.get(1).moved === false, [...mw]);
+  ok('a window that the epochs cover too little has no state, with or without a movement', mw.get(2).moved === null && mw.get(3).moved === null && !mw.has(4), [...mw]);
+
+  /* The second half of each night moves, and the chest errs three times as much there. */
+  const loud = { ...even, 'chest-acc': 3 };
+  const halves = (seed, after) => {
+    const a = made(seed, even),
+      b = made(seed + 500, after),
+      tab = { motion: {} };
+    for (const s of Object.keys(a)) tab[s] = Object.fromEntries(Object.keys(a[s]).map((w) => [w, (+w < 200 ? a : b)[s][w]]));
+    for (let w = 0; w < 400; w++) tab.motion[w] = { moved: w === 0 ? null : w >= 200, cover: 1 };
+    return tab;
+  };
+  const five = [31, 32, 33, 34, 35],
+    mc = motionContrast(
+      five.map((k) => halves(k, loud)),
+      'breathingRate',
+      { boot: 200 }
+    ),
+    chest = mc.ok ? mc.rows['chest-acc'] : null;
+  ok('a window without a state belongs to neither side', mc.windows.still === 5 * 199 && mc.windows.moved === 5 * 200, mc.windows);
+  ok('a source that errs more in movement shows it', mc.ok && chest.interval[0] > 0 && Math.abs(Math.sqrt(chest.moved) - 0.75) < 0.1 && Math.abs(Math.sqrt(chest.still) - 0.25) < 0.05, mc.rows);
+  const level = motionContrast(
+    five.map((k) => halves(k, even)),
+    'breathingRate',
+    { boot: 200 }
+  );
+  ok('a source that errs the same in both states shows no difference', level.ok && level.rows['chest-acc'].interval[0] < 0 && level.rows['chest-acc'].interval[1] > 0, level.rows);
+  ok(
+    'four nights are too few for a contrast, and a table without a motion channel gives none',
+    motionContrast(
+      five.slice(0, 4).map((k) => halves(k, loud)),
+      'breathingRate'
+    ).reason === 'too-few-nights-with-both-states' && motionContrast([made(3, even)], 'breathingRate').nights === 0
+  );
 
   const row = (c, s) => ({ ok: true, combined: { sd: c }, single: { sd: s }, constant: 2 });
   const many = (a, b) => [...Array(a).fill(row(0.8, 1)), ...Array(b).fill(row(1.2, 1))];
