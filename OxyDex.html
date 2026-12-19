@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="48d9956aea54" data-compute-hash="c2fd338fe92f">
+<html lang="en" data-manifest-hash="af5fd3d182cc" data-compute-hash="98a23e0a9eaf">
 <head>
 <!--
   OxyDex.src.html — Tepna
@@ -10,7 +10,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/7+7OJAiCWKfNlndCdkT0/ZsVkjUgC5j8abcIem5GGw=' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-1i9TITHw/P7QFd/To3j1DpTHPgKyyK9bS+BNcL82DvA=' 'sha256-1nyibnEr/5RpuJUBiDOr5BCNFdLciCDGP1a/rdcQ3Eg=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-B4+TSPtldCcuKazr3rG84DwnG8eLYrgt476Lzo/CWnQ=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Lw3hx8XH4ERubGcyW3RrHWvRoHSXf8qmD1zmFroSFh4=' 'sha256-O5205CFfBRzljLbhWsfNAdJUc45phcl8FzXUdZRBSmE=' 'sha256-TD1+Sgsuv4DYD4FapKAXlkrlvreuY+ZMQF4WrUucNo0=' 'sha256-TqKhBDSOa/Re2esbe/S4NDqDyNmkgiHDOd9pZ7ojb/o=' 'sha256-TvfDXIi0sTG/I4So2stn4MrPIOlqy8L0VIJKvm7KGDE=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-cnr0E4/lmcJrmmK5d8h4B8zKJhieDzsFFNLza/6LTMY=' 'sha256-eXotCo/mx8zeJj3Vtf19Fx0PDu7pZNvsRoPlwIOSwrE=' 'sha256-edyWUL6Pv4lZE7S5lU42eFU6ZEnVsID6U6+vAvNCJW4=' 'sha256-jfE1CrGX63nhiZ7VhJcMBPQa94yNNnheANJbSM8eLUA=' 'sha256-lQL3mqZR+23U1AytzsLBC9QZz1zZuTH93K75PnfdrQQ=' 'sha256-myKAorMEjU3reKGiR37Bw1XXL9TORRX2ro+hM/VAZVY=' 'sha256-n3W4+kKbq9DuGUiRP/rrfPhs1XOOsx/42q+lA8enEMs=' 'sha256-oQiLC1wa+GtqAuVGvJtz16wTKv8iI2tIQvEUYhkAy08=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-skamLVQDgXyBbuhrrhxOwyP+P2j2av7+RNdu65Z3y2I=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ=' 'sha256-z9OjHF6Ppt7iIsMfxZSWc3WdPQ1vU4HezDbd1ODkkSM='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/7+7OJAiCWKfNlndCdkT0/ZsVkjUgC5j8abcIem5GGw=' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-1i9TITHw/P7QFd/To3j1DpTHPgKyyK9bS+BNcL82DvA=' 'sha256-1nyibnEr/5RpuJUBiDOr5BCNFdLciCDGP1a/rdcQ3Eg=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-B4+TSPtldCcuKazr3rG84DwnG8eLYrgt476Lzo/CWnQ=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Lw3hx8XH4ERubGcyW3RrHWvRoHSXf8qmD1zmFroSFh4=' 'sha256-O5205CFfBRzljLbhWsfNAdJUc45phcl8FzXUdZRBSmE=' 'sha256-TqKhBDSOa/Re2esbe/S4NDqDyNmkgiHDOd9pZ7ojb/o=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-W8IwjB49P7yeCCtpPn78X6x/gwbgVuZ9ZhP1s/bARpo=' 'sha256-XiiBz9FYaftIB+06jZ62B6A6lxryThTA75Ej0JU1QQU=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-eXotCo/mx8zeJj3Vtf19Fx0PDu7pZNvsRoPlwIOSwrE=' 'sha256-guT4LNgQStldFo23V5RskNUcpNRDEqg+Poym41A6Itg=' 'sha256-jfE1CrGX63nhiZ7VhJcMBPQa94yNNnheANJbSM8eLUA=' 'sha256-lQL3mqZR+23U1AytzsLBC9QZz1zZuTH93K75PnfdrQQ=' 'sha256-myKAorMEjU3reKGiR37Bw1XXL9TORRX2ro+hM/VAZVY=' 'sha256-oQiLC1wa+GtqAuVGvJtz16wTKv8iI2tIQvEUYhkAy08=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-pyKw9+1jP8AYHwoaqYvrymRVOA5m7LqhtNqopBS4cSI=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-skamLVQDgXyBbuhrrhxOwyP+P2j2av7+RNdu65Z3y2I=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ=' 'sha256-xby4H4smcqke1tZLvMQ6v9oP2rUxbtxdR4bO2Q3sGkk=' 'sha256-z9OjHF6Ppt7iIsMfxZSWc3WdPQ1vU4HezDbd1ODkkSM='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>OxyDex — Nocturnal Oximetry Analyzer · v3.12.0</title>
@@ -11910,7 +11910,23 @@ function computeCeilingBaselineArr(spo2, WIN, pct) {
       goodDirection: 'down',
       depth: 'advanced',
       evidence: 'emerging',
-      cite: 'AHI estimate = ODI-4 × 1.1 (oxydex-dsp.js computeAHIestimates) — an OXIMETRY surrogate, not PSG and NOT CVHR-derived; CVHR is the separate cvhrIndex entry'
+      cite: 'SUPERSEDED by ahiLapatA2a, and it READS LOW. AHI estimate = ODI-4 × 1.1 (oxydex-dsp.js computeAHIestimates) — an OXIMETRY surrogate, not PSG and NOT CVHR-derived; CVHR is the separate cvhrIndex entry'
+    },
+    odi3uRate: {
+      label: 'ODI-3 ungated',
+      unit: '/hr',
+      goodDirection: 'down',
+      depth: 'research',
+      evidence: 'experimental',
+      cite: 'All 3 % desaturation events per measured hour, with NO artifact gate — the input term of the Lapat A2a estimate, and not the gated ODI-3'
+    },
+    ahiLapatA2a: {
+      label: 'AHI est (Lapat A2a)',
+      unit: '/hr',
+      goodDirection: 'down',
+      depth: 'advanced',
+      evidence: 'emerging',
+      cite: 'Planicka 2026, Lapat 0.2.1, doi:10.5281/zenodo.25362340 — max(0, expm1(c0 + c1·log1p(odi3uRate))). Estimates the 3 %-or-arousal index, and reads high against a 4 % index. Reads high in the mild bands and low at 30 per hour or more. Fitted and tested on clinic oximeters, not on a ring'
     },
     cvhrIndex: { label: 'CVHR index', unit: '/hr', goodDirection: 'down', depth: 'advanced', evidence: 'emerging', cite: 'Cyclical-variation-of-HR index (Hayano)' },
     sleepEff: { label: 'Sleep Eff', unit: '%', goodDirection: 'up', depth: 'advanced', evidence: 'emerging', cite: 'Motion-derived sleep efficiency — actigraphy proxy, not EEG' },
@@ -13058,7 +13074,8 @@ function computeCeilingBaselineArr(spo2, WIN, pct) {
     'hr-var': 'hrVarSd',
     hrsl: 'hrSlope',
     sleepeff: 'sleepEff',
-    ahi: 'ahiEst'
+    ahi: 'ahiLapatA2a',
+    'ahi estimate': 'ahiLapatA2a'
   };
 
   function _norm(s) {
@@ -18119,6 +18136,36 @@ if (window.OxyDex && window.OxyDex.setHooks) window.OxyDex.setHooks({ upVO2categ
     return { ahiODI4: ahiODI4, ahiKulkas: ahiKulkas };
   }
 
+  /* ── The Lapat estimate, arm A2a (Planicka 2026, Lapat 0.2.1, doi:10.5281/zenodo.25362340) ───────
+     AHI = max(0, expm1(c0 + c1 · log1p(odi3uRate))). The term counts ALL 3 % events per measured hour,
+     with no artifact gate. The exported `odi3` is the GATED count, so it is a different number, and the
+     published coefficients do not apply to it.
+     Formula object `apnoea/objects/A2a.json`, hash 66af900b1abc17cf…, `coef_hex` 0x1.495cc11383285p-1 and
+     0x1.c095151507081p-1. JavaScript has no hex float literal, so the decimal pair stands here, and a
+     test proves that the two pairs are the same doubles. `coef` is a parameter for that test.
+     The value has no rounding, as in the published code. A surface rounds it.
+     LIMITS (Lapat model card): it reads high in the mild bands, and low at 30 per hour or more. The fit
+     and the test used clinic oximeters on adults, so no published figure covers a ring. The formula
+     assumes at least 2 h of measured oximetry; a shorter night keeps its value and shows its span (§∅). */
+  var LAPAT_A2A_COEF = [0.6432857834166305, 0.8761374080818457];
+
+  function computeLapatA2a(odi3uRate, coef) {
+    var c = coef === undefined ? LAPAT_A2A_COEF : coef;
+    if (odi3uRate == null || !isFinite(odi3uRate)) return { ahi: null, reason: 'odi3-absent' };
+    if (!c || c.length !== 2 || !isFinite(c[0]) || !isFinite(c[1])) return { ahi: null, reason: 'coefficients-absent' };
+    return { ahi: Math.max(0, Math.expm1(c[0] + c[1] * Math.log1p(odi3uRate))), reason: null };
+  }
+
+  /* The Lapat members of `ahiEst`, in one place for the night path and the summary import. */
+  function attachLapatA2a(ahiEst, odi3uRate, measuredHr) {
+    var lapat = computeLapatA2a(odi3uRate);
+    ahiEst.odi3uRate = odi3uRate == null ? null : odi3uRate;
+    ahiEst.ahiLapatA2a = lapat.ahi;
+    ahiEst.ahiLapatMeasuredHr = measuredHr == null ? null : measuredHr;
+    if (lapat.reason) ahiEst.ahiLapatA2aReason = lapat.reason;
+    return ahiEst;
+  }
+
   // ═══════════════════════════════════════════════════════════════
   // v20.3: TIER 1 — Night Extras (12 simple metrics)
   // ═══════════════════════════════════════════════════════════════
@@ -19714,7 +19761,12 @@ if (window.OxyDex && window.OxyDex.setHooks) window.OxyDex.setHooks({ upVO2categ
       push('hypLoad', 'Hypoxic Load', n.hypLoad.hypoxicLoad, n.hypLoad.hypoxicLoad < 0.5 ? 0 : n.hypLoad.hypoxicLoad < 2 ? 2 : n.hypLoad.hypoxicLoad < 5 ? 5 : 9, n.hypLoad.hypoxicLoad);
 
     // ── AHI estimate ──
-    if (n.ahiEst) push('ahiEst', 'AHI Estimate', n.ahiEst.ahiODI4, n.ahiEst.ahiODI4 < 5 ? 0 : n.ahiEst.ahiODI4 < 15 ? 3 : n.ahiEst.ahiODI4 < 30 ? 6 : 9, n.ahiEst.ahiODI4);
+    /* The Lapat estimate, not `ahiODI4`: the two must not read as two answers to one question. The grade
+       reads the rounded value, so the band and the printed number cannot disagree at an edge. */
+    if (n.ahiEst && n.ahiEst.ahiLapatA2a != null) {
+      var lapatAhi = +n.ahiEst.ahiLapatA2a.toFixed(1);
+      push('ahiLapatA2a', 'AHI Estimate', lapatAhi, lapatAhi < 5 ? 0 : lapatAhi < 15 ? 3 : lapatAhi < 30 ? 6 : 9, lapatAhi);
+    }
 
     // ── Sleep quality ──
     if (n.sleepArch) {
@@ -19912,8 +19964,8 @@ if (window.OxyDex && window.OxyDex.setHooks) window.OxyDex.setHooks({ upVO2categ
       oxyCrash: function () {
         return n.oxyCrash ? 'OxyCrash ' + n.oxyCrash.oxyCrashRate + '/hr' : 'OxyCrash unavailable';
       },
-      ahiEst: function () {
-        return n.ahiEst ? 'AHI est. ' + n.ahiEst.ahiODI4 : 'AHI unavailable';
+      ahiLapatA2a: function () {
+        return n.ahiEst && n.ahiEst.ahiLapatA2a != null ? 'AHI est. ' + n.ahiEst.ahiLapatA2a.toFixed(1) : 'AHI unavailable';
       },
       cs: function () {
         /* Read "CS pattern probable (Likely)" before the fix — a likelihood asserted twice, from a
@@ -20197,6 +20249,8 @@ if (window.OxyDex && window.OxyDex.setHooks) window.OxyDex.setHooks({ upVO2categ
     var _spo2Census = _spo2RunCensus(rows);
     var odi4 = detectODI(spo2s, odiDrop, _measuredN, blArr);
     var odi3 = detectODI(spo2s, 3, _measuredN, blArr, pulseSeries);
+    // The Lapat term: the same detector and the same ceiling, with no pulse series and so no gate.
+    var odi3u = detectODI(spo2s, 3, _measuredN, blArr);
     var hb = computeHypoxicBurden(rows);
     /* NO MOTION READING ANYWHERE ⇒ THE MOTION FAMILY IS ABSENT, NOT ZERO (DA-V §2.3 F15).
        The parse boundary now yields `null` for a device that wrote no Motion column at all. That is
@@ -20372,7 +20426,7 @@ if (window.OxyDex && window.OxyDex.setHooks) window.OxyDex.setHooks({ upVO2categ
     var t95Pct = stats && stats.t95pct != null ? stats.t95pct : null;
     var ct90Sec = ctPrec && ctPrec.ct90s != null ? ctPrec.ct90s : null;
     var mos = computeMOS(odi4Rate, ct90Sec);
-    var ahiEst = computeAHIestimates(odi4Rate, odi3Rate, desSevRate, t95Pct);
+    var ahiEst = attachLapatA2a(computeAHIestimates(odi4Rate, odi3Rate, desSevRate, t95Pct), odi3u.rate, +(_measuredN / 3600).toFixed(2));
     var flags = buildFlags(stats, spikes, period, osc, odi4, odi3, hrv, motion, stab, hrProf, cross, spo2Adv, comp, sbii, pred3p);
     // v20.3: 20 new metrics
     var extras = computeNightExtras(rows, stats, desat, odi1, odi4, hb);
@@ -26422,7 +26476,11 @@ if (window.OxyDex && window.OxyDex.setHooks) window.OxyDex.setHooks({ upVO2categ
                  drops its term from the Kulkas estimate and under-reports AHI. */
               var dsev = obj.desSev && obj.desSev.desSev != null ? obj.desSev.desSev : null;
               var t95 = obj.stats && obj.stats.t95pct != null ? obj.stats.t95pct : null;
-              return computeAHIestimates(o4r, o3r, dsev, t95);
+              /* A summary line carries the gated ODI-3 only. The ungated term cannot come from it. */
+              var est = obj.ahiEst || (obj.research && obj.research.ahiEst) || {};
+              var o3u = typeof est.odi3uRate === 'number' ? est.odi3uRate : null;
+              var hrs = typeof est.ahiLapatMeasuredHr === 'number' ? est.ahiLapatMeasuredHr : null;
+              return attachLapatA2a(computeAHIestimates(o4r, o3r, dsev, t95), o3u, hrs);
             } catch (_e) {
               return null;
             }
@@ -28085,6 +28143,7 @@ if (window.OxyDex && window.OxyDex.setHooks) window.OxyDex.setHooks({ upVO2categ
     computeODI1,
     computeMOS,
     computeAHIestimates,
+    computeLapatA2a,
     computeNightExtras,
     computeRollingMetrics,
     computePatternScores,
@@ -31142,22 +31201,26 @@ function nightRowInner(n) {
     );
   if (n.recIdx) chipsArr.push(nrChip('RecIdx', n.recIdx.recoveryIndex, n.recIdx.recoveryIndex > 1.5 ? 'g' : n.recIdx.recoveryIndex > 0.8 ? 'w' : 'r'));
   if (n.oxyCrash) chipsArr.push(nrChip('OxyCrash', n.oxyCrash.oxyCrashRate + '/h', n.oxyCrash.oxyCrashRate < 2 ? 'g' : n.oxyCrash.oxyCrashRate < 5 ? 'w' : 'r'));
-  /* §∅: `null < 5` is TRUE, so a REFUSED AHI estimate painted the reassuring GREEN band and
-     printed the literal text `null` — the same chip a MEASURED 0 renders. `computeAHIestimates`
-     sets `ahiODI4` to null when ODI-4 stays absent, which is its one null path, and it always
-     returns the object, so `if (n.ahiEst)` cannot stand in for the guard. The em-dash carries
-     the absent input by name. The sibling consumers are already safe: `computeSmartSummary`'s
-     own `push` drops a null value, so neither the severity driver nor the lead text can grade
-     this absence — the night row was the one consumer that did. */
-  if (n.ahiEst)
+  /* The chip prints the Lapat estimate (oxydex-dsp.js, `computeLapatA2a`), and never `ahiODI4`.
+     §∅: `null < 5` is TRUE, so a REFUSED estimate would paint the reassuring GREEN band and print the
+     literal text `null`. The container exists on every night, so `if (n.ahiEst)` cannot stand in for the
+     guard. The em-dash carries the reason that the estimator gives. The title names the two limits of
+     the formula, and it names the span of a night that has less measured signal than the formula assumes. */
+  if (n.ahiEst) {
+    var lapatAhi = n.ahiEst.ahiLapatA2a != null ? +n.ahiEst.ahiLapatA2a.toFixed(1) : null;
+    var lapatHr = n.ahiEst.ahiLapatMeasuredHr;
     chipsArr.push(
       nrChip(
         'AHI',
-        n.ahiEst.ahiODI4 != null ? n.ahiEst.ahiODI4 : '—',
-        n.ahiEst.ahiODI4 == null ? '' : n.ahiEst.ahiODI4 < 5 ? 'g' : n.ahiEst.ahiODI4 < 15 ? 'w' : 'r',
-        n.ahiEst.ahiODI4 == null ? 'refused · odi4-absent' : ''
+        lapatAhi != null ? lapatAhi : '—',
+        lapatAhi == null ? '' : lapatAhi < 5 ? 'g' : lapatAhi < 15 ? 'w' : 'r',
+        lapatAhi == null
+          ? 'refused · ' + (n.ahiEst.ahiLapatA2aReason || 'no reason given')
+          : 'Estimate from the 3 % dip rate (Lapat). It estimates the 3 %-or-arousal index, so it reads high against a 4 % index. It also reads high in the mild bands, and low at 30 per hour or more.' +
+              (lapatHr != null && lapatHr < 2 ? ' This night has ' + lapatHr + ' h of measured signal. The formula assumes at least 2 h.' : '')
       )
     );
+  }
   // flags (always show — status-coded, short)
   var flagChips = (n.flags || [])
     .map(function (f) {
@@ -34028,6 +34091,10 @@ function buildFullMetricsTable(n) {
       Object.keys(obj).forEach(function (f) {
         var v = obj[f];
         if (v == null || v === '') return;
+        /* `ahiODI4` stays in the export for one release. Its successor `ahiLapatA2a` is the one AHI
+           estimate from a dip rate that a reader sees, and it prints with one decimal here. */
+        if (key === 'ahiEst' && f === 'ahiODI4') return;
+        if (key === 'ahiEst' && f === 'ahiLapatA2a') v = +v.toFixed(1);
         if (typeof v === 'object') {
           try {
             v = Array.isArray(v) ? v.slice(0, 12).join(' / ') : _oxyFlatObj(v);
@@ -38351,7 +38418,12 @@ function exportCSV() {
       lines.push('', 'McGILL OxiMetry Score (MOS)', '  MOS (0-4),' + n.mos.mos, '  MOS Label,' + n.mos.mosLabel);
     }
     if (n.ahiEst) {
-      lines.push('', 'AHI ESTIMATES (Derived)', '  AHI est. ODI4x1.1 (internal calibration),' + n.ahiEst.ahiODI4, '  AHI est. internal linear model,' + n.ahiEst.ahiKulkas);
+      lines.push(
+        '',
+        'AHI ESTIMATES (Derived)',
+        '  AHI est. Lapat A2a (3 % dip rate),' + (n.ahiEst.ahiLapatA2a != null ? n.ahiEst.ahiLapatA2a.toFixed(1) : 'refused: ' + (n.ahiEst.ahiLapatA2aReason || 'no reason given')),
+        '  AHI est. internal linear model,' + n.ahiEst.ahiKulkas
+      );
     }
     if (n.extras) {
       var ex = n.extras;
