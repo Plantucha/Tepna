@@ -944,13 +944,15 @@ def test_ring_clock_log_header_and_blank_discipline(tmp_path):
         battery_raw2=242,
         battery_raw3=16,
     )
+    w.write(dt.datetime(2026, 8, 20, 5, 5, 0), "phase", rtc_offset_s=0.271, rtt_ms=64)
     w.close()
     lines = (tmp_path / "x_RTCLOG.csv").read_text().splitlines()
-    assert lines[0] == "Phone timestamp;event;rtc_offset_s;battery_state;battery_level;battery_raw2;battery_raw3"
-    assert lines[1].endswith(";push;;;;;"), lines[1]
-    assert ";read;0.3;;;;" in lines[2]
-    assert ";battery;;0;100;242;16" in lines[3]
-    assert w.rows == 3
+    assert lines[0] == "Phone timestamp;event;rtc_offset_s;battery_state;battery_level;battery_raw2;battery_raw3;rtt_ms"
+    assert lines[1].endswith(";push;;;;;;"), lines[1]
+    assert lines[2].endswith(";read;0.3;;;;;"), "a read that measured no round trip leaves the column blank"
+    assert lines[3].endswith(";battery;;0;100;242;16;"), lines[3]
+    assert lines[4].endswith(";phase;0.271;;;;;64"), lines[4]
+    assert w.rows == 4
 
 
 def test_ring_clock_log_close_is_guarded(tmp_path):
@@ -1052,7 +1054,7 @@ def test_ring_clock_log_resume_boundaries(tmp_path):
     assert w.resumed is True
     w.write(dt.datetime(2026, 12, 11, 21, 12, 33), "read", rtc_offset_s=-2.9)
     w.close()
-    assert one.read_text() == "\n2026-12-11T21:12:33.000;read;-2.9;;;;\n"
+    assert one.read_text() == "\n2026-12-11T21:12:33.000;read;-2.9;;;;;\n"
 
 
 # ── OxyLifeLogWriter (OxyII G4 lifecycle sidecar) ───────────────────────────────────────────────────
