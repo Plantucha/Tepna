@@ -25735,6 +25735,8 @@
            rows and the three drift series are DECLARED there now, and a body that omits the file
            reads its own ids as unbound — the phantom this group's header warns about. */
         ecgdex: ['ecgdex-dsp.js', 'ecgdex-cross.js', 'ecgdex-app.js', 'ecgdex-render.js', 'sq-table.js'],
+        /* `sq-table.js` stays OUT of the GlucoDex body. It reads the `stability` of a clock axis, which is
+           not the GlucoDex stability score, and each table id here declares its own `emittedAt` path. */
         glucodex: ['glucodex-dsp.js'],
         hrvdex: ['hrvdex-dsp.js', 'hrvdex-app.js', 'hrvdex-profile.js'],
         motiondex: ['motiondex-dsp.js', 'sq-table.js'],
@@ -52781,6 +52783,190 @@
         T.ok('the page loads the spine before the module that resolves it', page.indexOf('src="sq-table.js"') > 0 && page.indexOf('src="sq-table.js"') < page.indexOf('src="motiondex-dsp.js"'));
         T.ok('the sensor card stands above the key metrics', page.indexOf('id="mxSensorCard"') > 0 && page.indexOf('id="mxSensorCard"') < page.indexOf('id="mxKpiGrid"'));
       } else T.skip('MotionDex.src.html source unavailable');
+    });
+
+    group('SIGNAL-QUALITY-TABLE unit 7 — GlucoDex adopts the table: one glucose stream', 'glucodex-dsp · §∅ · signalQuality', function (T) {
+      var G = env.GLUDSP;
+      if (!G || !G.signalQuality) {
+        T.skip('env.GLUDSP available', 'glucodex-dsp.js is not executed by this lane');
+        return;
+      }
+      var FACTS = ['nodeSqi', 'coverage', 'epochs', 'timing', 'drift', 'reference', 'flatline', 'rail', 'snr', 'mains'];
+      var T0 = Date.UTC(2026, 5, 12, 0, 0, 0);
+      /* `at(i)` returns mg/dL, or null for a reading the sensor did not write. */
+      function frameOf(n, at, stepMin) {
+        var f = { tMs: [], vMgdl: [], unit: 'mg/dL', t0Ms: T0 };
+        for (var i = 0; i < n; i++) {
+          var v = at(i);
+          if (v == null) continue;
+          f.tMs.push(T0 + i * (stepMin || 5) * 60000);
+          f.vMgdl.push(v);
+        }
+        return f;
+      }
+      // neighbours always differ, so a live trace holds no run at all
+      var live = function (i) {
+        return 110 + Math.round(25 * Math.sin(i / 20)) + (i % 2 ? 2 : 0);
+      };
+      var clean = { detected: false, floor: { saturated: false }, ceiling: { saturated: false } };
+      function cells(frame, cad, clamp, more) {
+        return G.signalQuality(Object.assign({ daily: [], sqCensus: G.sqCensus(frame, cad === undefined ? 5 : cad, clamp || clean) }, more || {})).channels.cgm;
+      }
+
+      var N = 5 * 288;
+      var f = frameOf(N, function (i) {
+        return i >= 600 && i < 744 ? null : live(i);
+      });
+      var r = G.analyze(f, null, {});
+      var sq = G.signalQuality(r);
+      var bad = [];
+      FACTS.forEach(function (k) {
+        var c = sq.channels.cgm[k];
+        if (!c || ['measured', 'failed', 'not-applicable'].indexOf(c.state) < 0) bad.push(k + ' has no state');
+        else if ((c.state === 'measured') !== (typeof c.value === 'number' && isFinite(c.value))) bad.push(k + ' state and value disagree');
+        else if (c.state !== 'measured' && !c.reason) bad.push(k + ' holds no reason');
+      });
+      T.eq('one column', Object.keys(sq.channels).join(','), 'cgm');
+      T.eq('all ten cells hold a state, and each absence holds a reason', bad.join(' | '), '');
+      T.ok('the sidecar ledger is empty and says why', sq.sidecars.length === 0 && /no glucose stream/.test(sq.sidecarsReason));
+
+      // 1 · COVERAGE, over the readings as the file held them.
+      T.eq('the envelope holds one reading for each interval', sq.channels.cgm.coverage.expected, N);
+      T.approx('144 absent readings of 1440 cost a tenth of the coverage', sq.channels.cgm.coverage.value, 90, 0.001);
+      T.approx('CONTROL · a whole wear covers its envelope', cells(frameOf(N, live)).coverage.value, 100, 0.001);
+      var low = frameOf(100, function (i) {
+        return i >= 40 && i < 50 ? null : live(i);
+      });
+      low.censored = [];
+      for (var q = 40; q < 50; q++) low.censored.push({ tMs: T0 + q * 300000, side: q < 46 ? 'low' : 'high' });
+      var lc = cells(low);
+      T.approx('a Low or High row is a reading: the sensor was on and it reported', lc.coverage.value, 100, 0.001);
+      var twice = frameOf(100, live);
+      twice.tMs.splice(40, 0, twice.tMs[40]);
+      twice.vMgdl.splice(40, 0, twice.vMgdl[40]);
+      T.eq('a repeated stamp adds no coverage', cells(twice).coverage.stamps, 100);
+      var seam = cells(frameOf(N, live), 5, clean, { clockSeams: [{ tMs: T0, stepMin: -60 }] }).coverage;
+      T.ok('a change of the stated zone offset refuses the share by name', seam.value === null && /^clock-seam/.test(seam.reason) && seam.seams === 1, JSON.stringify(seam));
+      T.approx('CONTROL · a parser that looked and found no seam keeps it', cells(frameOf(N, live), 5, clean, { clockSeams: [] }).coverage.value, 100, 0.001);
+      T.ok('an unmeasured interval refuses the share', /^cadence-unmeasured/.test(cells(frameOf(N, live), null).coverage.reason || ''));
+
+      // 2 · FLATLINE: one unchanged value for two hours.
+      function stuck(len, value, clamp) {
+        return cells(
+          frameOf(1000, function (i) {
+            return i >= 100 && i < 100 + len ? value || 101 : live(i) + 200;
+          }),
+          5,
+          clamp
+        ).flatline;
+      }
+      T.eq('50 stuck readings of 1000 read 5 %', stuck(50).value, 5);
+      T.eq('a run of exactly two hours counts', stuck(25).value, 2.5);
+      T.eq('…and one reading less counts nothing, as a measured 0', stuck(24).value, 0);
+      T.eq('…with the length of the longest steady run beside it', stuck(24).longestSteadyMin, 115);
+      var broken = frameOf(1000, function (i) {
+        return i >= 100 && i < 140 ? (i >= 118 && i < 122 ? null : 101) : live(i) + 200;
+      });
+      T.eq('a hole the cleaner refuses to bridge ends a run', cells(broken).flatline.runs, 0);
+      var rail = { detected: true, floor: { saturated: true, count: 50, value: 55 }, ceiling: { saturated: false } };
+      T.eq('a long low at a saturated floor is a rail and no stuck sensor', stuck(50, 55, rail).value, 0);
+      T.eq('CONTROL · the same run with no rail is a stuck sensor', stuck(50, 55).value, 5);
+      T.eq('30 min between readings still fits the limit', cells(frameOf(100, live, 30), 30).flatline.value, 0);
+      T.ok('…and 31 min does not', /^cadence-too-coarse/.test(cells(frameOf(100, live, 31), 31).flatline.reason || ''));
+      T.ok('an unmeasured interval gives a run no length', /^cadence-unmeasured/.test(cells(frameOf(100, live), null).flatline.reason || ''));
+
+      // 3 · RAIL: the clipped readings and the rows the vendor wrote as Low or High.
+      T.eq('a clip test that found no pile-up is a measured 0', cells(frameOf(100, live)).rail.value, 0);
+      T.eq('…and the cell says no producer looked for censored rows', cells(frameOf(100, live)).rail.censoredChecked, false);
+      T.ok('ten censored rows of 100 read 10 %', lc.rail.value === 10 && lc.rail.censoredLow === 6 && lc.rail.censoredHigh === 4 && lc.rail.censoredChecked, JSON.stringify(lc.rail));
+      var railed = cells(
+        frameOf(1000, function (i) {
+          return i < 50 ? 55 : live(i);
+        }),
+        5,
+        rail
+      ).rail;
+      T.ok('50 clipped readings of 1000 read 5 %, and the floor is named', railed.value === 5 && railed.atFloor === 50 && railed.floorMgdl === 55, JSON.stringify(railed));
+      var un = cells(frameOf(100, live), 5, { detected: null, reason: 'too-few-readings' }).rail;
+      T.ok('∅ · a record the clip test could not judge is no 0', un.value === null && /^too-few-readings/.test(un.reason), JSON.stringify(un));
+
+      // 4 · EPOCHS: the kept days, with the refused ones beside them.
+      T.eq('the epoch cell holds the kept days', sq.channels.cgm.epochs.value, r.daily.length);
+      T.eq('…and the count of refused days', sq.channels.cgm.epochs.refused, r.dailyRefused.count);
+      T.ok('one clock holds no rate', sq.channels.cgm.timing.state === 'not-applicable' && /^one-clock/.test(sq.channels.cgm.timing.reason));
+
+      // 5 · A SESSION FROM AN EXPORT HOLDS NO READING CENSUS.
+      T.eq('a session with no census has no table', G.signalQuality({ daily: [] }), null);
+      T.eq('a frame with no reading has no census', G.sqCensus({ tMs: [], vMgdl: [] }, 5, clean), null);
+      var GD = env.GlucoDex;
+      if (GD && GD.buildNodeExport) {
+        var light = GD.buildNodeExport(r, {});
+        T.ok('CONTROL · the light export carries no such key', !('signalQuality' in light) && !('signalQualityReason' in light) && JSON.stringify(light).indexOf('sqCensus') < 0);
+        T.ok('the rich export carries the table and no reason', !!GD.buildNodeExport(r, { rich: true }).signalQuality && !('signalQualityReason' in GD.buildNodeExport(r, { rich: true })));
+        var none = GD.buildNodeExport(Object.assign({}, r, { sqCensus: undefined }), { rich: true });
+        T.ok('…and a session with no census says why', none.signalQuality === null && /^no-census/.test(none.signalQualityReason || ''), none.signalQualityReason);
+        T.ok('the summary export carries no census', JSON.stringify(GD.buildSummaryExport(r, {})).indexOf('sqCensus') < 0);
+      } else T.skip('env.GlucoDex available', 'the export builder is not executed by this lane');
+
+      // 6 · THE COMMITTED RICH WEAR, re-run from its committed input.
+      var eqR = env.equiv && env.equiv.glucodex_rich,
+        eqL = env.equiv && env.equiv.glucodex_gap;
+      if (GD && eqR && eqR.input && eqR.fixture) {
+        var again = GD.compute({ text: eqR.input }, { rich: true });
+        T.eq('the committed rich wear reproduces its table, byte for byte', JSON.stringify(again.signalQuality), JSON.stringify(eqR.fixture.signalQuality));
+        T.ok('…and its 14 h hole shows in the coverage', eqR.fixture.signalQuality.channels.cgm.coverage.value < 100, eqR.fixture.signalQuality.channels.cgm.coverage.value);
+        if (eqL && eqL.fixture)
+          T.eq(
+            'the flag adds the table and no other key to a wear',
+            Object.keys(eqR.fixture)
+              .filter(function (k) {
+                return !(k in eqL.fixture);
+              })
+              .join(','),
+            'signalQuality'
+          );
+        else T.skip('the light twin is reachable', 'not wired in this lane');
+      } else T.skip('the committed rich wear is reachable (env.equiv.glucodex_rich)', 'COMMITTED — wire it in both runners');
+
+      // 7 · THE CARD, drawn through the real factory, and the page that holds it.
+      var S = typeof SQTable !== 'undefined' ? SQTable : env.SQTable;
+      var REG = env.GlucoRegistry && env.GlucoRegistry.REGISTRY;
+      if (S && REG && env.MetricRegistry) {
+        var ids = {};
+        var ui = S.makeTable({
+          badge: function (id) {
+            ids[id] = 1;
+            var e = env.MetricRegistry.entry(REG, id);
+            return env.MetricRegistry.badge(e.evidence, e.cite);
+          },
+          lineChart: function () {
+            throw new Error('no drift panel here');
+          },
+          colors: {}
+        });
+        T.ok('the card draws the glucose tile', ui.sqTable(sq, null).indexOf('glucose:cgm') > 0);
+        T.eq(
+          'every id the card badges is a measured registry entry',
+          Object.keys(ids)
+            .filter(function (id) {
+              return !REG[id] || REG[id].evidence !== 'measured';
+            })
+            .join(','),
+          ''
+        );
+        T.ok('a review session draws the reason and no tile', ui.sqTable(null, G.SQ_NO_CENSUS).indexOf('no-census') > 0);
+      } else T.skip('the SQTable factory and the registry are available', 'this lane does not load them');
+      var src = (env.sources || {})['glucodex-app.js'] || '';
+      if (src) {
+        var body = src.slice(src.indexOf('function renderAll('));
+        T.ok('the page prints why the sidecar ledger is empty', /sq\.sidecars\.length \? card \+ [^;]*_gesc\(sq\.sidecarsReason\)/.test(src));
+        T.ok('the page draws the sensor before the key metrics', body.indexOf('renderSensor(r);') > 0 && body.indexOf('renderSensor(r);') < body.indexOf('renderKPI(r);'));
+      } else T.skip('glucodex-app.js source unavailable');
+      var page = (env.srcHtml || {})['GlucoDex.src.html'] || '';
+      if (page) {
+        T.ok('the page loads the spine before the module that resolves it', page.indexOf('src="sq-table.js"') > 0 && page.indexOf('src="sq-table.js"') < page.indexOf('src="glucodex-dsp.js"'));
+        T.ok('the sensor card stands above the key metrics', page.indexOf('id="sensorCard"') > 0 && page.indexOf('id="sensorCard"') < page.indexOf('id="kpiGrid"'));
+      } else T.skip('GlucoDex.src.html source unavailable');
     });
 
     /* A COLUMN NAME OUT OF A FILE IS AN INJECTION SITE. The table interpolates the channel label and

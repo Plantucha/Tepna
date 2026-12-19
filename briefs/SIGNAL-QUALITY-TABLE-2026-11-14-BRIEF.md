@@ -4,7 +4,7 @@
   SPDX-License-Identifier: Apache-2.0
 -->
 
-**Status:** IN-PROGRESS (the ECGDex pilot, the §7.4 spine move and the PpgDex, EEGDex, OxyDex and MotionDex adoptions are COMPLETE; §7 rolls the table out to CPAPDex and GlucoDex, and the H10 drift reference of OxyDex stays open) · **Created:** 2026-11-14
+**Status:** IN-PROGRESS (the ECGDex pilot, the §7.4 spine move and the PpgDex, EEGDex, OxyDex, MotionDex and GlucoDex adoptions are COMPLETE; §7 rolls the table out to CPAPDex, and the H10 drift reference of OxyDex stays open) · **Created:** 2026-11-14
 
 # Signal-quality table — every Dex shows its sensors before its results
 
@@ -306,8 +306,9 @@ Assignee: decided on the agent board (`--kind decision`, 2026-11-14).
    panels stay out for the same reason: the node computes no drift profile at all.
 2. MotionDex and OxyDex. OxyDex shows O2Ring drift against the host stamps on a box night, and
    against the H10 when the night holds one (§3d). OxyDex is DONE for the host reference (§7.6,
-   2026-12-19). MotionDex and the H10 reference stay open.
-3. CPAPDex and GlucoDex, which do not carry `clock.js`, so their timing row reads `null`.
+   2026-12-19). MotionDex is DONE (§7.7). The H10 reference stays open.
+3. CPAPDex and GlucoDex, which do not carry `clock.js`, so their timing row reads `null`. GlucoDex is
+   DONE (§7.8). CPAPDex stays open.
 4. The helper now lives in the spine module `sq-table.js` (DONE 2026-11-25). The move landed
    ahead of the adopter, because PpgDex holds no quality machinery yet. Its adoption is a unit
    of its own.
@@ -360,6 +361,15 @@ Assignee: decided on the agent board (`--kind decision`, 2026-11-14).
    - Rail, reference, SNR and mains are `not-applicable`, each with its reason. No declared range of
      an accelerometer stream reaches this node, and the armband and the chest move apart.
    - A review session starts from an export and holds no samples, so the page prints that reason.
+8. GlucoDex (DONE 2026-12-19). The table stands above the key metrics, and a rich export carries
+   `signalQuality`. One column, the glucose sensor, describes the wear as the file held it.
+   - **A clock seam refuses the coverage cell.** When the stated zone offset changes inside the file,
+     the envelope is not one continuous stretch. A gap does not refuse it: the share carries the loss.
+   - **The flatline cell counts a run of one value that lasts two hours or more.** On one real 28-day
+     wear, the longest steady run was 80 minutes. One wear is a thin basis, so the cell prints its
+     limit. A reading at the bound of the export leaves this count, because the rail cell holds it.
+   - Six facts are `not-applicable`: the node score, the axis rate, the drift, the reference, SNR and
+     mains. One clock and one sensor reach this node, and glucose has no signal band.
 
 ## 8 · Open questions
 
