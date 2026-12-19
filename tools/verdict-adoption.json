@@ -2466,6 +2466,18 @@
    },
    "note": "it holds TWO populations of different units and publishes one object for each: the O2Ring CSV FILES leg 1 scores directly under the uploads root, and the NIGHT DIRECTORIES legs 3 and 2 score under uploads/trio. No arithmetic relates the two sets, so neither count may stand for the run. The sample carries the file unit this tool added; the night half publishes the shared nights_added_or_removed criterion. A half that enumerated nothing, or scored nothing over a root that offered something, exits 2 rather than 0 (row 2026-10-28-oxy-hr-bias-holds-a-file-population-and-a-night-population-at-once)"
   },
+  "tools/pat-movement-level.mjs": {
+   "bin": "already-json",
+   "status": "adopted",
+   "emits": {
+    "cmd": [
+     "node",
+     "tools/pat-movement-level.mjs",
+     "--verdict-sample"
+    ]
+   },
+   "note": "RADIO-DELAY-FLOOR \u00a75i. It decides one question over the captures: what constant does the difference of the two radio delay floors put into the pulse delay? Movement that both accelerometers record gives it. Five criteria stood on the fleet board (entry 17451): a 95 % interval with a half width of 25 ms or less, a control that fails, agreement when the arm leads and in two other bands, and a possible level at one beat shift. `--verdict-sample` decides over three synthetic nights, which is UNDERPOWERED, and its evidence names the sample function."
+  },
   "tools/record-rerun-compare.mjs": {
    "bin": "decides",
    "status": "adopted",
@@ -2618,6 +2630,18 @@
     ]
    },
    "note": "it publishes the NIGHT POPULATION its figures were taken over: `populationVerdict` over a snapshot taken before the per-night walk and one taken after, so a corpus that moves mid-run reads as SHORTFALL rather than as a table nobody re-read. `--verdict-sample` prints the object over a synthetic two-night snapshot, so the gate validates it without the corpus. It entered the population on 2026-10-25, when the enumerator stopped keying membership on a literal decision word and started reading a publication (row 2026-10-22-the-adoption-population-is-keyed-on-a-literal-word-anywhere-in-the-file). The word it prints is `population.status`, computed at run time, so no literal PASS or SHORTFALL ever appears in the source and the old grep could not see it."
+  },
+  "tools/pat-floor-delay.mjs": {
+   "bin": "already-json",
+   "status": "adopted",
+   "emits": {
+    "cmd": [
+     "node",
+     "tools/pat-floor-delay.mjs",
+     "--verdict-sample"
+    ]
+   },
+   "note": "RADIO-DELAY-FLOOR \u00a75d. It decides one question over the captures: is the delay from the R peak to the PPG foot steady between nights when each stream stands on the host clock through its own radio delay floor? Two criteria stood on the fleet board (entry 17380) before the run. The median absolute difference between units is 90 ms or less over four units or more, and the floor axis is steadier than the first-stamp axis with a bootstrap interval that excludes 0. `--verdict-sample` decides over eight synthetic units, and its evidence names the sample function."
   },
   "tools/pat-floor-offset.mjs": {
    "bin": "already-json",
