@@ -1,0 +1,33 @@
+# SPDX-FileCopyrightText: Copyright 2026 Michal Planicka
+# SPDX-License-Identifier: Apache-2.0
+#
+# Tepna — which nightly figure changed last night? (tools/differentiator.mjs,
+# briefs/NIGHTLY-CHANGE-DETECTION-2026-10-04-BRIEF.md). It reads the published verdict files of the
+# archive, prints one line per figure that moved, and writes ONE tepna.verdict/1 object.
+#
+# The object holds figures of one night, so it lives OUTSIDE every repo checkout. The unit reads both
+# paths from an EnvironmentFile that the owner writes.
+#
+# INSTALL (the machine that holds the archive only):
+#   git -C ~/Tepna worktree add ~/wt-differentiator-timer --detach origin/main   # the timer's OWN checkout
+#   mkdir -p ~/.config/tepna
+#   printf 'DIFF_DIR=<archive captures root>\nDIFF_VERDICT=<dir outside any repo>/differentiator-verdict.json\n' > ~/.config/tepna/differentiator.env
+#   cp tools/systemd/tepna-differentiator.{service,timer} ~/.config/systemd/user/
+#   systemctl --user daemon-reload && systemctl --user enable --now tepna-differentiator.timer
+#
+# The morning lines: journalctl --user -u tepna-differentiator -n 20
+[Unit]
+Description=Tepna — names each nightly figure that changed last night
+Documentation=https://github.com/Plantucha/Tepna/blob/main/briefs/NIGHTLY-CHANGE-DETECTION-2026-10-04-BRIEF.md
+
+[Service]
+Type=oneshot
+WorkingDirectory=%h/wt-differentiator-timer
+EnvironmentFile=%h/.config/tepna/differentiator.env
+ExecStartPre=/usr/bin/git fetch -q origin main
+ExecStartPre=/usr/bin/git checkout -q --detach origin/main
+# The unit names YESTERDAY, and not the newest folder: at this hour the folder of today can exist with no
+# verdict in it, and a pull that stopped must read as an unknown night. `%%` is a literal `%` in a unit.
+# A run that could not look (exit 2) publishes nothing, so the previous object stays and its own `at`
+# shows its age. A move is an answer (UNKNOWN in the object), so it does not fail the unit.
+ExecStart=/bin/sh -c '[ -n "$DIFF_DIR" ] && [ -n "$DIFF_VERDICT" ] || { echo "differentiator.env incomplete (DIFF_DIR / DIFF_VERDICT)"; exit 2; }; N=$(date -d yesterday +%%F); node tools/differentiator.mjs --dir "$DIFF_DIR" --night "$N" --json > "$DIFF_VERDICT.tmp"; r=$?; if [ "$r" -ne 0 ] || [ ! -s "$DIFF_VERDICT.tmp" ]; then rm -f "$DIFF_VERDICT.tmp"; echo "differentiator exited $r with no object to publish"; [ "$r" -ne 0 ] && exit "$r"; exit 1; fi; mv "$DIFF_VERDICT.tmp" "$DIFF_VERDICT"; node tools/differentiator.mjs --dir "$DIFF_DIR" --night "$N"'
