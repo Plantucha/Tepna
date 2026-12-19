@@ -305,11 +305,12 @@ async function main() {
     process.exit(2);
   }
   const ONLY = argv.includes('--only') ? new Set(valueOf('--only').split(',')) : null;
-  /* --ecg-axis: the ECG leg's timing. Default `linear` (t0 + i/fs, unchanged). The predicted slope
-     below models only the host RATE difference, so a linear axis whose whole-file `fs` mixes the
-     worn and off-body sample rates shows a trend this test attributes to "not the clock" — measured
-     2026-09-26 at 68 ppm on 2026-09-25. `counter` removes that term (pat-matchrate-strict.mjs). */
-  const ECG_AXIS = argv.includes('--ecg-axis') ? argv[argv.indexOf('--ecg-axis') + 1] : 'linear';
+  /* --ecg-axis: the ECG leg's timing. Default `counter`, the H10's own sample counter, since 2026-12-19
+     (owner ruling). The predicted slope below models only the host RATE difference. A `linear` axis takes
+     one whole-file `fs`, which mixes the worn and off-body sample rates, so it shows a trend that this
+     test attributes to "not the clock": 68 ppm on 2026-09-25, measured 2026-09-26. `--ecg-axis linear`
+     reproduces a number from before that date. */
+  const ECG_AXIS = argv.includes('--ecg-axis') ? argv[argv.indexOf('--ecg-axis') + 1] : 'counter';
   if (!['linear', 'counter', 'piecewise'].includes(ECG_AXIS)) {
     console.error('--ecg-axis must be linear|counter|piecewise');
     process.exit(2);

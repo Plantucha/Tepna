@@ -142883,7 +142883,7 @@
         ''
       );
       /* PAT-THREE-CORNER, CONVERTED ON 2026-11-13. Its own `--ecg-axis` flag now reaches the one
-         shared function, and its default stays `linear`, so no number it published moves. */
+         shared function. */
       T.eq(
         'pat-three-corner routes its own --ecg-axis through the shared function',
         ['pat-three-corner.mjs']
@@ -142898,11 +142898,23 @@
         /rPeakTimesOnAxis\([^;]*\{ axis: ECG_AXIS \}\)/.test(TT['tools/pat-three-corner.mjs'] || ''),
         'the switch, routed'
       );
+      /* THE FIVE FRONT DOORS OPEN ON THE COUNTER (owner ruling, 2026-12-19). Over 46 nights the index
+         axis walked from the counter by a median of 554 ms inside a night
+         (RADIO-DELAY-FLOOR-2026-11-03 §5g). `beat-correspondence.mjs` keeps `linear`: the ruling names
+         five tools, and it is not one of them. */
+      var COUNTER_DOORS = ['pat-hrv-windows', 'pat-window-scaling', 'pat-literature-spec', 'pat-three-corner', 'pat-drift-attribution'];
+      var DOOR_RE = /(?:arg\('--ecg-axis', |argv\.indexOf\('--ecg-axis'\) \+ 1\] : )'(\w+)'/;
       T.eq(
-        'and it keeps the historical linear default, so no published number moves',
-        /ECG_AXIS = arg\('--ecg-axis', 'linear'\)/.test(TT['tools/pat-three-corner.mjs'] || '') ? '' : 'default moved',
-        ''
+        'each of the five front doors starts on the counter axis',
+        COUNTER_DOORS.map(function (t) {
+          var m = DOOR_RE.exec(TT['tools/' + t + '.mjs'] || '');
+          return t + ' ' + (m ? m[1] : 'no default read');
+        }).join(', '),
+        COUNTER_DOORS.map(function (t) {
+          return t + ' counter';
+        }).join(', ')
       );
+      T.eq('PLANT · the reader of a front door sees a linear default', (DOOR_RE.exec("const A = arg('--ecg-axis', 'linear');") || [])[1], 'linear');
       /* THE FOUR PPG-SIDE READERS, CONVERTED ON 2026-11-13. Each asks for `linear`, so every number
          the deep-dive brief quotes from them stands, and the axis is now requestable in one place.
          The comment beside each call says it, and the comment may NOT quote the index form itself:
