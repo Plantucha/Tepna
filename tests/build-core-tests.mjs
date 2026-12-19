@@ -26,9 +26,10 @@ import { createRequire } from 'node:module';
 import { webcrypto } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
-import { committedUploadPath, corpusPath } from '../tools/regen-goldens-core.mjs';
+import { committedUploadPath, corpusPath, trackedUploadPath } from '../tools/regen-goldens-core.mjs';
 import { mkdirSync, mkdtempSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
+import { spawnSync } from 'node:child_process';
 
 if (!globalThis.crypto) globalThis.crypto = webcrypto; // manifest-gate.js async sha256 needs subtle
 
@@ -271,6 +272,29 @@ async function main() {
         'corpusPath: the override REPLACES a live local root, so an empty one is still a sound absence control'
       );
       ok(corpusPath(join(tmp, 'tree'), join('tools', 'x.mjs')) === join(tmp, 'tree', 'tools', 'x.mjs'), 'corpusPath: a path outside uploads/ is returned untouched');
+      /* `trackedUploadPath` is the resolver of the folds. It takes the local copy as its sibling does,
+         and it never returns null: with no copy at all it names the place where the search looked. */
+      ok(trackedUploadPath(join(tmp, 'tree'), 'uploads/sub') === join(tmp, 'tree', 'uploads/sub'), 'trackedUploadPath: the folder of this checkout WINS over the override');
+      ok(trackedUploadPath(join(tmp, 'no-such-tree'), 'uploads/sub') === join(tmp, 'decoy', 'sub'), 'trackedUploadPath: a folder this checkout does NOT hold is found where the corpus is');
+      ok(
+        trackedUploadPath(join(tmp, 'no-such-tree'), 'uploads/gone') === join(tmp, 'decoy', 'gone'),
+        'trackedUploadPath: a folder NO tree holds is named in the corpus, so the caller can refuse it by path'
+      );
+      /* THE CALL SITES. A correct helper that a gate does not call leaves the gate on the other tree
+         (row 2026-12-19-a-worktree-gate-judges-the-folds-of-the-primary), so each gate runs here
+         against a decoy that holds no fold. Where this checkout has the folds, they must read them. */
+      if (existsSync(join(ROOT, 'uploads', 'trio'))) {
+        const { readerFor, trackedFiles, TRIO } = await import('../tools/fold-generation.mjs');
+        const one = trackedFiles(TRIO)?.data.find((f) => f.endsWith('.json'));
+        ok(!!one, 'fold-generation lists a tracked fold, so the leg below reads a real one');
+        ok(!!one && readerFor()(one).equals(readFileSync(join(ROOT, one))), 'fold-generation reads the fold of THIS checkout, not of the corpus override');
+        const run = spawnSync(process.execPath, [join(ROOT, 'tools', 'edge-settle.mjs')], { cwd: ROOT, encoding: 'utf8', maxBuffer: 1 << 28, env: process.env });
+        ok(
+          String(run.stdout).includes(`nights in ${join(ROOT, 'uploads', 'trio')}\n`),
+          'edge-settle walks the folds of THIS checkout, not of the corpus override',
+          `exit ${run.status} ${String(run.stderr).slice(0, 200)}`
+        );
+      }
     } finally {
       if (saved === undefined) delete process.env.DEX_UPLOADS;
       else process.env.DEX_UPLOADS = saved;
