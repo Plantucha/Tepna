@@ -4,7 +4,7 @@
   SPDX-License-Identifier: Apache-2.0
 -->
 
-**Status:** IN-PROGRESS (the ECGDex pilot, the §7.4 spine move and the PpgDex and EEGDex adoptions are COMPLETE; §7 rolls the table out to MotionDex, OxyDex, CPAPDex and GlucoDex) · **Created:** 2026-11-14
+**Status:** IN-PROGRESS (the ECGDex pilot, the §7.4 spine move and the PpgDex, EEGDex and OxyDex adoptions are COMPLETE; §7 rolls the table out to MotionDex, CPAPDex and GlucoDex, and the H10 drift reference of OxyDex stays open) · **Created:** 2026-11-14
 
 # Signal-quality table — every Dex shows its sensors before its results
 
@@ -134,8 +134,8 @@ the box times the SECOND EDGE. The box polls the clock in a short burst until th
 changes, and it stamps that change on the host clock. The edge instant is good to about one BLE
 round trip, not 1 s. One edge per window then gives a sub-second anchor per window.
 
-This is capture-host work in Heron's lane, and a deploy to vigil stays owner-authorized. OxyDex does not
-read `_RTCLOG.csv` today, so the ledger shows it as `not-read` until the rollout reaches OxyDex.
+This is capture-host work in Heron's lane, and a deploy to vigil stays owner-authorized. OxyDex
+reads `_RTCLOG.csv` for the drift cell since 2026-12-19 (§7.6).
 
 A drift row reads `null` only when the night holds no reference at all, reason
 `no-time-reference`. A host column that is the device time rounded is not a reference
@@ -305,7 +305,8 @@ Assignee: decided on the agent board (`--kind decision`, 2026-11-14).
    reason, because this node builds no drift walk and measures no mains ratio. The §3d drift
    panels stay out for the same reason: the node computes no drift profile at all.
 2. MotionDex and OxyDex. OxyDex shows O2Ring drift against the host stamps on a box night, and
-   against the H10 when the night holds one (§3d).
+   against the H10 when the night holds one (§3d). OxyDex is DONE for the host reference (§7.6,
+   2026-12-19). MotionDex and the H10 reference stay open.
 3. CPAPDex and GlucoDex, which do not carry `clock.js`, so their timing row reads `null`.
 4. The helper now lives in the spine module `sq-table.js` (DONE 2026-11-25). The move landed
    ahead of the adopter, because PpgDex holds no quality machinery yet. Its adoption is a unit
@@ -331,6 +332,22 @@ Assignee: decided on the agent board (`--kind decision`, 2026-11-14).
      `eegdex-render.js` passes no `lineChart` and the factory's refusal is a named throw.
    - EEGDex is the first adopter whose column names and units come out of a FILE rather than out
      of the repo, so `sq-table.js` now escapes both through `dex-escape.js`.
+6. OxyDex (DONE 2026-12-19, except the H10 reference). Each night panel draws the table above its
+   first result, and a rich export carries `signalQuality` on each night. Three columns: SpO₂,
+   pulse rate and motion.
+   - **The drift cell reads the ring clock log.** Each `read` row is one anchor for
+     `DexClock.hostAxis`, and the anchors start after the last clock set. With 21 reads or fewer
+     the axis median covers the whole series, so the cell is `failed` and gives the count. A night
+     whose reads hold one offset is `failed` too. The resolution of the log is its bound.
+   - Measured on the 14 newest ring clock logs of the box over 1 kB: 9 gave a rate and 5 refused.
+     The rates ran from 0.0 to -75.7 ppm. **On all 9 the uncertainty was larger than the rate**, so
+     the log bounds the drift and does not yet size it. The log states its offset to 0.1 s. The
+     second-edge read of §3d is what would size it.
+   - **A constant SpO₂ stretch is no fault by itself.** A healthy sleeper holds one value for more
+     than ten minutes. The flatline cell counts a stretch only when the pulse holds one value too,
+     and it counts the other plateaus beside the share.
+   - Rail, SNR and mains are `not-applicable`: 100 % is a legal SpO₂ value, and a derived number
+     has no signal band. A night from an export holds no samples, so the card prints that reason.
 
 ## 8 · Open questions
 
