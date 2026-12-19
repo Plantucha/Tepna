@@ -119,7 +119,7 @@ import { fitDatToSpo2Csv, readDat, readSpo2Csv, timefitDisagrees } from './o2rin
 import { buildRecord, appendFold, LEDGER_NAME } from './fold-provenance.mjs';
 import { populationVerdict, ruleLine, snapshotNights } from './corpus-scope-core.mjs';
 import { readRunsSidecar, validityLine } from './trio-fold-validity.mjs';
-import { mergeEcg, mergePpg, sessionsLeftOutBlock } from './trio-fold-merge.mjs';
+import { keptOverlapHours, mergeEcg, mergePpg, sessionsLeftOutBlock } from './trio-fold-merge.mjs';
 import { readLinesBounded } from './read-lines-bounded.mjs';
 
 const __filename = fileURLToPath(import.meta.url); // re-spawned as the child (see DISPATCH)
@@ -5362,9 +5362,8 @@ for (const p of work) {
         const lo = sessionsLeftOutBlock(rec).sessionsLeftOut;
         console.log(`    · ${p.key}: ECG — ${lo.sessions.length} session(s) LEFT OUT (${lo.reason}), ${lo.leftOutHours} h; ${lo.coveredHours} h folded on one time base`);
         /* The planner admitted the night on EVERY session. The kept ones must still meet its bound. */
-        const keptIv = rec.sessionsKept.map((r) => [r.t0Ms, r.t0Ms + r.durSec * 1000]);
-        const kept3 = [p.ppg, p.oxy].filter((l) => l && l.length).reduce((acc, l) => ivIntersect(acc, recIv(l)), mergeIv(keptIv));
-        const keptH = ivSpan(kept3) / 3600e3;
+        const legs = [p.ppg, p.oxy].filter((l) => l && l.length).map(recIv);
+        const keptH = keptOverlapHours(rec.sessionsKept, legs);
         if (keptH < MIN_OVERLAP) throw new Error(`ecg-kept-overlap-short: the sessions on one time base overlap the other legs for ${keptH.toFixed(2)} h < ${MIN_OVERLAP} h`);
       }
       if (p.accH10 && p.accH10.length) {

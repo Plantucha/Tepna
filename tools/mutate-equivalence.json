@@ -5304,6 +5304,28 @@
     "probe": "mutate.mjs --only over the groups tagged pulsedex-dsp (27 group(s))"
    },
    "fn": "triangularIndex"
+  },
+  {
+   "line": 442,
+   "op": "cmp < → <=",
+   "before": "const refuses = share > PD_RUN_EXCLUDE_MAX_SHARE || (nx > 0 && n - nx < 10);",
+   "after": "const refuses = share > PD_RUN_EXCLUDE_MAX_SHARE || (nx > 0 && n - nx <= 10);",
+   "class": "equivalent",
+   "why": "In pdExcludeRuns. EQUIVALENT by proof over the whole input space. The clause is read only when the first one is false, that is when nx / n <= 0.03 (PD_RUN_EXCLUDE_MAX_SHARE), and it needs nx >= 1. The two together give n >= 34 and n - nx >= 33, so n - nx is never 10 or less and every bound from 0 to 33 gives the same `refuses`. The clause is kept as the floor for the day the share limit is raised; at a limit above 0.09 it can decide, and this entry then has to go.",
+   "probe": "Hand plant on 2026-12-19: the covering groups (`--group=MSX-32`) stay green under this mutant and red under each of the 8 other survivors of that run.",
+   "brief": "MSX-32, the survivors of #8193",
+   "fn": "pdExcludeRuns"
+  },
+  {
+   "line": 442,
+   "op": "num → 0",
+   "before": "const refuses = share > PD_RUN_EXCLUDE_MAX_SHARE || (nx > 0 && n - nx < 10);",
+   "after": "const refuses = share > PD_RUN_EXCLUDE_MAX_SHARE || (nx > 0 && n - nx < 0);",
+   "class": "equivalent",
+   "why": "In pdExcludeRuns. EQUIVALENT by proof over the whole input space. The clause is read only when the first one is false, that is when nx / n <= 0.03 (PD_RUN_EXCLUDE_MAX_SHARE), and it needs nx >= 1. The two together give n >= 34 and n - nx >= 33, so n - nx is never 10 or less and every bound from 0 to 33 gives the same `refuses`. The clause is kept as the floor for the day the share limit is raised; at a limit above 0.09 it can decide, and this entry then has to go.",
+   "probe": "Hand plant on 2026-12-19: the covering groups (`--group=MSX-32`) stay green under this mutant and red under each of the 8 other survivors of that run.",
+   "brief": "MSX-32, the survivors of #8193",
+   "fn": "pdExcludeRuns"
   }
  ],
  "glucodex-dsp.js": [

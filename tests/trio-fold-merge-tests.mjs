@@ -132,6 +132,19 @@ ok(!('sessionsLeftOut' in agree), 'sessions that agree merge as before, with no 
 eq(Fold.sessionsLeftOutBlock(agree), null, 'so the export gains no block');
 eq(mergeEcg([], { ...sink(), leaveOutOddRate: true }), null, 'no session is still no record');
 
+/* The floor reads the KEPT sessions against the other legs, so the arithmetic is tested by value. */
+const H = 3600e3;
+const kept2 = [
+  { t0Ms: 0, durSec: 2 * 3600, fs: FS },
+  { t0Ms: 3 * H, durSec: 3600, fs: FS }
+];
+eq(Fold.keptOverlapHours(kept2, [[[0, 10 * H]], [[0, 10 * H]]]), 3, 'both kept sessions count, and the hole between them does not');
+eq(Fold.keptOverlapHours(kept2, [[[1.5 * H, 10 * H]], [[0, 3.25 * H]]]), 0.75, 'each leg cuts the overlap, so this night falls under a 1 h floor');
+eq(Fold.keptOverlapHours(kept2, [[[H, 10 * H]], [[0, 2 * H]]]), 1, 'and an overlap of exactly 1 h is on the floor, not under it');
+eq(Fold.keptOverlapHours(kept2, [[[0, H]], [[3 * H, 4 * H]]]), 0, 'legs that never meet give no hours');
+eq(Fold.keptOverlapHours(kept2, [[[0, 10 * H]]]), 3, 'a leg the night does not have cuts nothing');
+eq(mergeEcg(odd3, { warn: () => {}, leaveOutOddRate: true }).sessionsKept.length, 2, 'the merge names the kept sessions the floor reads');
+
 /* A NEGATIVE boundary is a tripwire, not a repair: the merged timeline is longer than reality and
    there is no honest single-scalar fix, so it is counted and NAMED rather than dropped silently. */
 const sk = sink();
@@ -291,6 +304,7 @@ for (const [name, s] of [
 }
 ok(/mergeEcg\(\s*p\.ecg\.map\(/.test(tb), 'the fold still merges its ECG fragments');
 ok(/\{ leaveOutOddRate: true \}/.test(tb) && /sessionsLeftOutBlock\(rec\)/.test(tb), 'it keeps the longest time base, and the export names what was left out');
+ok(/const keptH = keptOverlapHours\(rec\.sessionsKept, legs\)/.test(tb), 'the fold reads the floor off that function');
 ok(/keptH < MIN_OVERLAP\) throw new Error\(`ecg-kept-overlap-short/.test(tb), 'and it refuses with a named reason when the kept sessions miss the overlap floor');
 ok(/mergePpg\(p\.ppg\.map\(/.test(tb), 'the fold still merges its PPG fragments');
 
