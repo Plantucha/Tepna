@@ -123,7 +123,8 @@ Four points differ from §1 and §2:
 
 A state that lasts is no new move, but it is no silence either. The tool prints it as `STANDS`. The first replay
 showed one: `BACKCHECK` has read UNKNOWN on each night for more than a month, because its check examined
-nothing.
+nothing. That was a real fault: the check read the morning folder, and the verdict counted the evening folder.
+Its fix has its own pull request.
 
 Companion: `VERDICT-CONTRIBUTIONS-2026-10-04-BRIEF.md` — **Attribution**, reading one (a fused figure says which input it is made of).
 
