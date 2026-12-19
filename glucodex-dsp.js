@@ -2744,6 +2744,8 @@
       // B3 — the warm-up block the pass tested, and whether a producer declared it or the default ran
       warmupWindow: c.warmupWindow,
       clampSat,
+      // SIGNAL-QUALITY-TABLE-2026-11-14 §7 — read by `glucoSignalQuality` alone, so no light export carries it.
+      sqCensus: gdSqCensus(frame, c.cadence, clampSat),
       tier: t.tier,
       tierLabel: t.label,
       tierMsg: t.msg,
@@ -3655,8 +3657,189 @@
     return out;
   }
 
+  // ═══ SIGNAL QUALITY — the shared table's sixth adopter (SIGNAL-QUALITY-TABLE-2026-11-14 §7) ══════
+  /* THE SPINE, RESOLVED AT CALL TIME, as `ppgdex-dsp.js` does it: a module-scope alias would oblige
+     every realm that merely LOADS this file to carry `sq-table.js`, and only a rich export and the
+     page ask for the table. A realm without the file throws here, by name. */
+  function _sqSpine() {
+    const S = typeof SQTable !== 'undefined' ? SQTable : undefined;
+    if (!S) throw new Error('sq-table.js is absent from this realm, so no signal-quality fact can be computed here (SIGNAL-QUALITY-TABLE-2026-11-14 §7.4)');
+    return S;
+  }
+  function _sqCell(value, unit, reason, extra) {
+    return _sqSpine().sqCell(value, unit, reason, extra);
+  }
+
+  /* ONE PASS OVER THE READINGS AS THE FILE HELD THEM. It counts and it changes nothing.
+
+     It reads the RAW frame and not the cleaned grid, for a reason the grid itself creates: the warm-up
+     pass overwrites the gap flag of a cell it suppresses, so a hole inside a warm-up hour is invisible
+     there. A stamp counts once, and a censored `Low` / `High` row counts as a reading: the sensor was
+     on and it reported.
+
+     · FLATLINE is a run of ONE unchanged value that lasts `GD_SQ_FLAT_MIN`. Basis, measured
+       2026-12-19 on one real 28-day wear of 8,094 readings at 5 min: the longest steady run was 16
+       readings, 80 min between its ends, and the number of runs fell by about half for each reading
+       more. Two hours is past the last one seen. One wear and one sensor model is a thin basis, so
+       the cell prints its limit beside the share.
+     · A READING AT A SATURATED RAIL LEAVES THE FLATLINE COUNT. A long low clipped to the bound of the
+       export is one unchanged value by construction, and the rail cell already counts it.
+     · A cadence that fits fewer than `GD_SQ_FLAT_STEPS` steps into the limit cannot tell a stuck
+       sensor from two equal readings, so the cell refuses there. */
+  const GD_SQ_FLAT_MIN = 120;
+  const GD_SQ_FLAT_STEPS = 4;
+  function gdSqCensus(frame, cadence, clampSat) {
+    const T = frame && Array.isArray(frame.tMs) ? frame.tMs : null;
+    const V = frame && Array.isArray(frame.vMgdl) ? frame.vMgdl : null;
+    if (!T || !V || !T.length) return null;
+    const cens = Array.isArray(frame.censored) ? frame.censored : null;
+    const all = (cens ? T.concat(cens.map((q) => q.tMs)) : T.slice()).sort((a, b) => a - b);
+    let stamps = 1;
+    for (let i = 1; i < all.length; i++) if (all[i] !== all[i - 1]) stamps++;
+    const spanMin = (all[all.length - 1] - all[0]) / 60000;
+    const cad = cadence != null && cadence > 0 ? cadence : null;
+
+    const cs = clampSat || {};
+    let lo = Infinity,
+      hi = -Infinity;
+    for (let i = 0; i < V.length; i++) {
+      if (V[i] < lo) lo = V[i];
+      if (V[i] > hi) hi = V[i];
+    }
+    const loSat = !!(cs.floor && cs.floor.saturated),
+      hiSat = !!(cs.ceiling && cs.ceiling.saturated);
+    // the same half-unit window `detectClampSaturation` counts a reading at its bound with
+    const onRail = (v) => (loSat && v - lo < 0.5) || (hiSat && hi - v < 0.5);
+
+    const flatJudged = cad != null && cad * GD_SQ_FLAT_STEPS <= GD_SQ_FLAT_MIN;
+    const gapMin = cad == null ? 0 : Math.max(cad * 2.5, cad + 3); // the hole `clean` refuses to bridge; no run is read without a cadence
+    let flatReadings = 0,
+      flatRuns = 0,
+      longestMin = 0,
+      from = 0;
+    if (flatJudged)
+      for (let i = 1; i <= T.length; i++) {
+        if (i < T.length && V[i] === V[i - 1] && (T[i] - T[i - 1]) / 60000 <= gapMin) continue;
+        const dur = (T[i - 1] - T[from]) / 60000;
+        if (!onRail(V[from])) {
+          if (dur > longestMin) longestMin = dur;
+          if (dur >= GD_SQ_FLAT_MIN) {
+            flatRuns++;
+            flatReadings += i - from;
+          }
+        }
+        from = i;
+      }
+    return {
+      readings: T.length,
+      censoredLow: cens ? cens.filter((q) => q.side === 'low').length : null,
+      censoredHigh: cens ? cens.filter((q) => q.side !== 'low').length : null,
+      stamps: stamps,
+      spanMin: spanMin,
+      cadenceMin: cad,
+      expected: cad == null ? null : Math.round(spanMin / cad) + 1,
+      flatJudged: flatJudged,
+      flatReadings: flatReadings,
+      flatRuns: flatRuns,
+      longestSteadyMin: flatJudged ? Math.round(longestMin) : null,
+      // `detected: null` is a record the clip test could not judge, and it carries the reason
+      railReason: cs.detected == null ? cs.reason || 'clip-test-not-run' : null,
+      railFloor: cs.detected == null ? null : loSat ? cs.floor.count : 0,
+      railCeiling: cs.detected == null ? null : hiSat ? cs.ceiling.count : 0,
+      floorMgdl: loSat ? cs.floor.value : null,
+      ceilingMgdl: hiSat ? cs.ceiling.value : null
+    };
+  }
+
+  /* A SESSION THAT CAME BACK FROM AN EXPORT HOLDS NO READING CENSUS, so no cell exists for it. The
+     caller gets `null` and prints this sentence, never a table of invented absences. */
+  const GLUCO_SQ_NO_CENSUS = 'no-census: this session carries no reading census, because it came from an export and not from a recording';
+
+  /* ── THE TEN FACTS OF THE ONE STREAM THIS NODE READS (§3) ─────────────────────────────────────────
+     Each cell that holds no number names its reason and its state (board #9467): `failed` draws with
+     the reason, and `not-applicable` is a fact that cannot exist here. */
+  function glucoSignalQuality(r) {
+    const q = r && r.sqCensus;
+    if (!q) return null;
+    const NA = { state: 'not-applicable' };
+    const FACTS = ['nodeSqi', 'coverage', 'epochs', 'timing', 'drift', 'reference', 'flatline', 'rail', 'snr', 'mains'];
+    const seams = Array.isArray(r.clockSeams) ? r.clockSeams.length : null;
+    const daily = Array.isArray(r.daily) ? r.daily.length : null;
+    const refused = r.dailyRefused && r.dailyRefused.count != null ? r.dailyRefused.count : null;
+    const nAll = q.readings + (q.censoredLow || 0) + (q.censoredHigh || 0); // absence-ok: the total is of the rows this frame holds, and `censoredChecked` below says whether a producer looked for censored ones
+    const out = { epochSec: 86400, channels: {} };
+    const covOk = !(seams > 0) && q.expected != null && q.expected > 1;
+    out.channels.cgm = {
+      stream: 'glucose:cgm',
+      scopeNote: 'This column describes the readings as the file held them, over the whole wear, warm-up included.',
+      inputNote: null,
+      nodeSqi: _sqCell(
+        NaN,
+        'quality score of the whole stream, 0 to 1',
+        'no-score: this node publishes no score of the stream itself; the data confidence of the page is read off the share of active time',
+        NA
+      ),
+      coverage: _sqCell(
+        covOk ? Math.min(100, (100 * q.stamps) / q.expected) : NaN,
+        '% of the recorded envelope with a reading',
+        seams > 0
+          ? 'clock-seam: the stated zone offset of this file changes ' + seams + ' time(s), so its envelope is not one continuous stretch'
+          : 'cadence-unmeasured: no reading interval was measured, so the envelope holds no known number of readings',
+        { readings: nAll, stamps: q.stamps, expected: q.expected, cadenceMin: q.cadenceMin, spanMin: q.spanMin, seams: seams }
+      ),
+      epochs: _sqCell(daily == null ? NaN : daily, 'days', 'no-walk: this session holds no day table', { refused: refused }),
+      timing: _sqCell(
+        NaN,
+        'ppm of the device rate against the host axis',
+        'one-clock: a CGM export carries the stamp of the sensor and no host column, so there is no second clock to hold its rate against',
+        NA
+      ),
+      drift: _sqCell(NaN, 'ppm of the night rate against a named reference', 'no-walk: one clock reaches this node, so no rate can walk against another', NA),
+      reference: _sqCell(NaN, 'mg/dL against a second instrument', 'no-reference: no fingerstick and no second sensor reaches this node', NA),
+      flatline: _sqCell(
+        q.flatJudged ? (100 * q.flatReadings) / q.readings : NaN,
+        '% of readings in a run of one unchanged value',
+        q.cadenceMin == null
+          ? 'cadence-unmeasured: no reading interval was measured, so a run has no length'
+          : 'cadence-too-coarse: one reading in ' + q.cadenceMin + ' min puts too few readings inside the ' + GD_SQ_FLAT_MIN + ' min limit',
+        { runs: q.flatRuns, readings: q.flatReadings, of: q.readings, runLimitMin: GD_SQ_FLAT_MIN, longestSteadyMin: q.longestSteadyMin }
+      ),
+      rail: _sqCell(
+        q.railReason ? NaN : (100 * (q.railFloor + q.railCeiling + (q.censoredLow || 0) + (q.censoredHigh || 0))) / nAll, // absence-ok: `censoredChecked` beside the value says whether a producer looked for censored rows
+        '% of readings at or past the sensor range',
+        q.railReason + ': the clip test could not judge this record',
+        {
+          atFloor: q.railFloor,
+          atCeiling: q.railCeiling,
+          floorMgdl: q.floorMgdl,
+          ceilingMgdl: q.ceilingMgdl,
+          censoredLow: q.censoredLow,
+          censoredHigh: q.censoredHigh,
+          censoredChecked: q.censoredLow != null,
+          of: nAll
+        }
+      ),
+      snr: _sqCell(NaN, 'ratio of in-band to out-of-band power', 'not-measured: glucose carries no signal band, so there is no in-band power to hold against the rest', NA),
+      mains: _sqCell(NaN, 'ratio of mains-band to in-band power', 'not-measured: one reading in minutes cannot hold a mains line', NA),
+      sidecarEffect: {
+        changed: [],
+        unchanged: FACTS.slice(),
+        how: 'no sidecar reaches this node, so the value of every cell before and after one is the same number',
+        population: 'the sidecar registry of `tools/sidecar-census.mjs`, read row by row: no row names a glucose stream',
+        measuredOn: null
+      }
+    };
+    /* §3b — AN EMPTY LEDGER, AND THE REASON IT IS EMPTY. A glucose file comes from a vendor app, and
+       the box writes no companion for it, so there is none to read and none to miss. */
+    out.sidecars = [];
+    out.sidecarsReason = 'The capture box records no glucose stream, so this node reads no sidecar and misses none.';
+    return out;
+  }
+
   function glucoBuildNodeExport(r, opts) {
     opts = opts || {};
+    // RICH ONLY: a caller that does not ask gets the same bytes as before the key existed.
+    const _sq = opts.rich ? glucoSignalQuality(r) : null;
     // CLAMP-SATURATION HONESTY (GLUCODEX-FOLLOWUPS §2). When the CGM export clipped at the floor (Abbott
     // Lingo 55 mg/dL, etc.) the nocturnal_hypo events fired off that clip floor may be clip ARTIFACTS, not
     // true hypos — surface the clamp fact on `recording.clamp` AND stamp those events `meta.clampFloor:true`
@@ -3936,6 +4119,7 @@
       /* §∅ — reduced coverage annotates (owner ruling 2026-09-17). The envelope above sees only the
          days that passed `perDay`'s floor; this names each day it refused, with its count and reason. */
       crossNightRefused: r.dailyRefused || null,
+      ...(opts.rich ? { signalQuality: _sq, ...(_sq ? {} : { signalQualityReason: GLUCO_SQ_NO_CENSUS }) } : {}),
       ganglior_events: events,
       reserved: { doc: 'Awaiting other fleet nodes; null until available.' }
     };
@@ -4064,7 +4248,10 @@
     // Clock Contract §6 — the SELF-INGEST event order, read by the review view in glucodex-app.js so
     // the two surfaces cannot drift. `_evSortKeyMs` is the key the §∅ regression group drives directly.
     sortEventsByClock: _gluSortEvents,
-    _evSortKeyMs: _gluEvSortKey
+    _evSortKeyMs: _gluEvSortKey,
+    signalQuality: glucoSignalQuality,
+    sqCensus: gdSqCensus,
+    SQ_NO_CENSUS: GLUCO_SQ_NO_CENSUS
   };
   // ONE namespaced global (brief §1A). GlucoDex leaks nothing bare (whole DSP is in
   // this IIFE) → no __DEX_NAMESPACED__ suppression gate needed; this is an explicit
@@ -4160,6 +4347,7 @@
 
   global.GlucoDex = global.GlucoDex || { compute, parseCSV, analyze, genSynthetic, buildNodeExport: glucoBuildNodeExport, _build: glucoBuildNodeExport };
   global.GlucoDex.buildSummaryExport = glucoBuildSummaryExport; // the ⬇ JSON payload, headless
+  global.GlucoDex.signalQuality = glucoSignalQuality; // the shared table of §7, for the page and a node runner
   global.GlucoDex.computeResult = glucoComputeResult; // the session object, before either export
   global.GlucoDex.loadOwnExport = glucoLoadOwnExport; // SELF-INGEST reload (review-mode clinical view)
   // scrub-for-sharing → the SHARED dexScrubExport (D1); lazy delegate, co-load order irrelevant.

@@ -1,0 +1,978 @@
+{
+  "kernel": {
+    "version": "1.0.0",
+    "hash": "118ebed5"
+  },
+  "schema": {
+    "name": "ganglior.node-export",
+    "version": "2.0",
+    "node": "CPAPDex",
+    "nodeVersion": "1.0",
+    "generated": "2026-12-19T08:52:09.704Z",
+    "provenance": null,
+    "doc": "Single-signal PAP-therapy analyzer export. All metrics computed in-browser from the AirSense EDF set only (nothing leaves the device). Device-scored EVE/CSL events are the top apnea tier. SA2 oximetry is a self-gated QC lane — artifact desats are excluded and never emitted. null = not present/computed at this quality. Event `t` is wall-clock HH:MM:SS (no date); `tMs` is absolute floating ms.",
+    "units": {
+      "pressure": "cmH2O",
+      "leak": "L/min",
+      "ahi": "/hr",
+      "odi": "/hr",
+      "respRate": "/min",
+      "tidVol": "L",
+      "minVent": "L/min",
+      "spo2": "%",
+      "pulse": "bpm",
+      "time": "min",
+      "conf": "0..1",
+      "sqi": "0..1"
+    }
+  },
+  "recording": {
+    "source": "ResMed AirSense 11 (EDF set)",
+    "contentId": "26c487828f52",
+    "startEpochMs": 1781392473000,
+    "clockAlignment": {
+      "rung": "none",
+      "rungLevel": 4,
+      "offsetSec": null,
+      "zoneShiftMin": null,
+      "shiftMs": null,
+      "source": null,
+      "night": null,
+      "anchors": null,
+      "spanS": null,
+      "measuredAtMs": null,
+      "hostSync": null,
+      "reason": "no-companion"
+    },
+    "durSec": 9000,
+    "dateAnchorMs": 1781308800000,
+    "offsetMin": null,
+    "therapyHours": 2.5,
+    "sessionCount": 1,
+    "sessions": [
+      {
+        "idx": 0,
+        "startEpochMs": 1781392473000,
+        "durMin": 150,
+        "usageHours": 2.483,
+        "mode": "APAP",
+        "truncated": false,
+        "recordsRead": 150,
+        "numRecords": 150,
+        "nEventsUnplaced": 0,
+        "oximeter": "connected"
+      }
+    ],
+    "offMaskGaps": [],
+    "timing": {
+      "timingSource": "device-only",
+      "independent": false,
+      "anchors": null,
+      "spanMs": null,
+      "ppm": null,
+      "spanPpm": null,
+      "ppmEstimator": null,
+      "ppmUncertainty": null,
+      "resyncs": null,
+      "seams": null,
+      "rate": null,
+      "rateRaw": null,
+      "rateApplied": null,
+      "fsSource": null,
+      "reason": "no host stamp column on this input, so there is no second clock to discipline the device rate against; this node looks for neither device-clock resyncs nor axis seams, so both counts are unknown rather than zero"
+    }
+  },
+  "metrics": {
+    "usageHours": 2.483,
+    "maskOnLatency": 1,
+    "residualAHI": 4.03,
+    "obstructiveIndex": 0.4,
+    "centralIndex": 2.42,
+    "hypopneaIndex": 1.21,
+    "eveObservedHours": 2.483,
+    "eveObservedSessions": 1,
+    "nEventsOffMaskOn": 0,
+    "nEventsOffMaskOnSessions": 1,
+    "residualAHIReason": null,
+    "reraIndex": null,
+    "reraIndexReason": "rera-capability-unwitnessed",
+    "reraIndexSource": null,
+    "periodicBreathingPct": 2.01,
+    "periodicBreathingPctReason": null,
+    "periodicBreathingPctReasonSet": null,
+    "pbMaskOnHours": 2.483,
+    "pbSecOffMaskOn": 0,
+    "pbMaskOnSessions": 1,
+    "pbObservedHours": 2.5,
+    "pbObservedSessions": 1,
+    "pbScoredSec": 180,
+    "medianPressure": 9.33,
+    "p95Pressure": 10.38,
+    "pressureRange": 1.2,
+    "pressureObservedSessions": 1,
+    "maskOnReason": null,
+    "mode": null,
+    "pressureEnvIqr": 1.08,
+    "eprDelta": 3,
+    "epap95": 7.38,
+    "medianLeak": 1.5,
+    "p95Leak": 25.27,
+    "leakObservedSessions": 1,
+    "leakMaskOnHours": 2.483,
+    "leakMaskOnHoursReason": null,
+    "leakMaskOnHoursReasonSet": null,
+    "leakMaskOnSessions": 1,
+    "leakReason": null,
+    "leakReasonSet": null,
+    "maxLeak": 27.5,
+    "largeLeakPct": 6.38,
+    "leakCV": 142.5,
+    "respRateMedian": 16.4,
+    "respRateRange": 2,
+    "tidVolMedian": 0.36,
+    "minVentMedian": 5.73,
+    "minVentStability": 11.2,
+    "flowLimMean": 0.007,
+    "flowLimitedPct": 0,
+    "flowLimObservedSessions": 1,
+    "flowLimReason": null,
+    "flowLimReasonSet": null,
+    "snorePct": 0,
+    "snoreObservedSessions": 1,
+    "snoreReason": null,
+    "snoreReasonSet": null,
+    "snorePressureCorr": 0.15,
+    "snorePressureCorrReason": null,
+    "breathCount": 2520,
+    "breathRate": 16.9,
+    "breathMaskOnSec": 8940,
+    "breathRateUnpairedSessions": 0,
+    "breathRateReason": null,
+    "breathRateReasonSet": null,
+    "ieRatio": 1
+  },
+  "crossMetrics": {
+    "ahi": 4.03,
+    "odi": 1.6,
+    "t90": 0.87,
+    "oximetryAvailable": true,
+    "concordance": "ahi-led",
+    "concordanceNote": "AHI exceeds ODI — events without deep desats (central / brief / well-oxygenated)",
+    "leakImpact": "leak-ok",
+    "leakNote": "leak within validity threshold — AHI is trustworthy",
+    "largeLeakPct": 6.38
+  },
+  "oximetry": [
+    {
+      "session": 0,
+      "available": true,
+      "reason": null,
+      "coverage": 1,
+      "odi": 1.6,
+      "t90Pct": 0.87,
+      "spo2Nadir": 87.10459899902344,
+      "spo2Mean": 96.4,
+      "desatCount": 4,
+      "artifactCount": 0,
+      "pulseLane": "present",
+      "selfGate": "active"
+    }
+  ],
+  "quality": {
+    "sqi": 0.936,
+    "sqiSessions": 1,
+    "sqiBasis": "leak-quality (1 − largeLeakFraction) — R7 separate from conf; mean over ASSESSED sessions only",
+    "lowUsage": false,
+    "truncatedSessions": 0
+  },
+  "signalQuality": {
+    "epochSec": null,
+    "channels": {
+      "flow": {
+        "stream": "airflow:flow",
+        "scopeNote": "This column describes the mask airflow, over every session of the night. The time between two sessions counts nowhere.",
+        "inputNote": null,
+        "nodeSqi": {
+          "value": null,
+          "unit": "quality score of the whole channel, 0 to 1",
+          "reason": "no-score: the one score of this node judges the seal of the mask, and it stands on the leak channel",
+          "state": "not-applicable"
+        },
+        "coverage": {
+          "value": 100,
+          "unit": "% of the recorded sessions with a reading",
+          "reason": null,
+          "heldSec": 9000,
+          "ofSec": 9000,
+          "sessionsWithLane": 1,
+          "sessions": 1,
+          "state": "measured"
+        },
+        "epochs": {
+          "value": 1,
+          "unit": "sessions",
+          "reason": null,
+          "of": 1,
+          "state": "measured"
+        },
+        "timing": {
+          "value": null,
+          "unit": "ppm of the device rate against the host axis",
+          "reason": "one-clock: each file of the machine carries one start time and a fixed rate, and the clock companion states an offset and no rate",
+          "state": "not-applicable"
+        },
+        "drift": {
+          "value": null,
+          "unit": "ppm of the night rate against a named reference",
+          "reason": "no-walk: one clock reaches this node, so no rate can walk against another",
+          "state": "not-applicable"
+        },
+        "reference": {
+          "value": null,
+          "unit": "difference against a second instrument",
+          "reason": "no-reference: no second instrument measures this channel inside the files of this night",
+          "state": "not-applicable"
+        },
+        "flatline": {
+          "value": 0.6666666666666666,
+          "unit": "% of samples in a run of one unchanged value",
+          "reason": null,
+          "runs": 1,
+          "samples": 1500,
+          "of": 225000,
+          "runLimitSec": 2,
+          "longestSteadySec": 60,
+          "state": "measured"
+        },
+        "rail": {
+          "value": 0,
+          "unit": "% of samples at the bound the file declares",
+          "reason": null,
+          "atTop": 0,
+          "atBottom": 0,
+          "top": 120,
+          "bottom": -120,
+          "dim": "L/min",
+          "of": 225000,
+          "state": "measured"
+        },
+        "snr": {
+          "value": null,
+          "unit": "ratio of in-band to out-of-band power",
+          "reason": "not-measured: this node computes no in-band ratio for a therapy channel",
+          "state": "not-applicable"
+        },
+        "mains": {
+          "value": null,
+          "unit": "ratio of mains-band to in-band power",
+          "reason": "not-measured: the fastest channel holds 25 samples per second, so no mains line fits under half that rate",
+          "state": "not-applicable"
+        },
+        "sidecarEffect": {
+          "changed": [],
+          "unchanged": [
+            "nodeSqi",
+            "coverage",
+            "epochs",
+            "timing",
+            "drift",
+            "reference",
+            "flatline",
+            "rail",
+            "snr",
+            "mains"
+          ],
+          "how": "the clock companion moves the place of the night on the time axis, and no cell of this table reads a place",
+          "population": "the one companion this node reads, `Tepna_CPAPCLOCK.json`",
+          "measuredOn": null
+        }
+      },
+      "maskPressure": {
+        "stream": "pressure:mask",
+        "scopeNote": null,
+        "inputNote": "no-input: no file of this night carries the channel of the mask pressure, sampled with the airflow",
+        "nodeSqi": {
+          "value": null,
+          "unit": "quality score of the whole channel, 0 to 1",
+          "reason": "no-input: no file of this night carries the channel of the mask pressure, sampled with the airflow",
+          "state": "not-applicable"
+        },
+        "coverage": {
+          "value": null,
+          "unit": "% of the recorded sessions with a reading",
+          "reason": "no-input: no file of this night carries the channel of the mask pressure, sampled with the airflow",
+          "state": "not-applicable"
+        },
+        "epochs": {
+          "value": null,
+          "unit": "sessions",
+          "reason": "no-input: no file of this night carries the channel of the mask pressure, sampled with the airflow",
+          "state": "not-applicable"
+        },
+        "timing": {
+          "value": null,
+          "unit": "ppm of the device rate against the host axis",
+          "reason": "no-input: no file of this night carries the channel of the mask pressure, sampled with the airflow",
+          "state": "not-applicable"
+        },
+        "drift": {
+          "value": null,
+          "unit": "ppm of the night rate against a named reference",
+          "reason": "no-input: no file of this night carries the channel of the mask pressure, sampled with the airflow",
+          "state": "not-applicable"
+        },
+        "reference": {
+          "value": null,
+          "unit": "difference against a second instrument",
+          "reason": "no-input: no file of this night carries the channel of the mask pressure, sampled with the airflow",
+          "state": "not-applicable"
+        },
+        "flatline": {
+          "value": null,
+          "unit": "% of samples in a run of one unchanged value",
+          "reason": "no-input: no file of this night carries the channel of the mask pressure, sampled with the airflow",
+          "state": "not-applicable"
+        },
+        "rail": {
+          "value": null,
+          "unit": "% of samples at the bound the file declares",
+          "reason": "no-input: no file of this night carries the channel of the mask pressure, sampled with the airflow",
+          "state": "not-applicable"
+        },
+        "snr": {
+          "value": null,
+          "unit": "ratio of in-band to out-of-band power",
+          "reason": "no-input: no file of this night carries the channel of the mask pressure, sampled with the airflow",
+          "state": "not-applicable"
+        },
+        "mains": {
+          "value": null,
+          "unit": "ratio of mains-band to in-band power",
+          "reason": "no-input: no file of this night carries the channel of the mask pressure, sampled with the airflow",
+          "state": "not-applicable"
+        },
+        "sidecarEffect": {
+          "changed": [],
+          "unchanged": [
+            "nodeSqi",
+            "coverage",
+            "epochs",
+            "timing",
+            "drift",
+            "reference",
+            "flatline",
+            "rail",
+            "snr",
+            "mains"
+          ],
+          "how": "the clock companion moves the place of the night on the time axis, and no cell of this table reads a place",
+          "population": "the one companion this node reads, `Tepna_CPAPCLOCK.json`",
+          "measuredOn": null
+        }
+      },
+      "pressure": {
+        "stream": "pressure:delivered",
+        "scopeNote": "This column describes the delivered pressure, over every session of the night. The time between two sessions counts nowhere.",
+        "inputNote": null,
+        "nodeSqi": {
+          "value": null,
+          "unit": "quality score of the whole channel, 0 to 1",
+          "reason": "no-score: the one score of this node judges the seal of the mask, and it stands on the leak channel",
+          "state": "not-applicable"
+        },
+        "coverage": {
+          "value": 100,
+          "unit": "% of the recorded sessions with a reading",
+          "reason": null,
+          "heldSec": 9000,
+          "ofSec": 9000,
+          "sessionsWithLane": 1,
+          "sessions": 1,
+          "state": "measured"
+        },
+        "epochs": {
+          "value": 1,
+          "unit": "sessions",
+          "reason": null,
+          "of": 1,
+          "state": "measured"
+        },
+        "timing": {
+          "value": null,
+          "unit": "ppm of the device rate against the host axis",
+          "reason": "one-clock: each file of the machine carries one start time and a fixed rate, and the clock companion states an offset and no rate",
+          "state": "not-applicable"
+        },
+        "drift": {
+          "value": null,
+          "unit": "ppm of the night rate against a named reference",
+          "reason": "no-walk: one clock reaches this node, so no rate can walk against another",
+          "state": "not-applicable"
+        },
+        "reference": {
+          "value": null,
+          "unit": "difference against a second instrument",
+          "reason": "no-reference: no second instrument measures this channel inside the files of this night",
+          "state": "not-applicable"
+        },
+        "flatline": {
+          "value": null,
+          "unit": "% of samples in a run of one unchanged value",
+          "reason": "no-limit: a constant value is a legal one on this channel, so a long run says nothing about the sensor",
+          "state": "not-applicable"
+        },
+        "rail": {
+          "value": 0,
+          "unit": "% of samples at the bound the file declares",
+          "reason": null,
+          "atTop": 0,
+          "atBottom": null,
+          "top": 30,
+          "bottom": null,
+          "dim": "cmH2O",
+          "of": 4500,
+          "state": "measured"
+        },
+        "snr": {
+          "value": null,
+          "unit": "ratio of in-band to out-of-band power",
+          "reason": "not-measured: this node computes no in-band ratio for a therapy channel",
+          "state": "not-applicable"
+        },
+        "mains": {
+          "value": null,
+          "unit": "ratio of mains-band to in-band power",
+          "reason": "not-measured: the fastest channel holds 25 samples per second, so no mains line fits under half that rate",
+          "state": "not-applicable"
+        },
+        "sidecarEffect": {
+          "changed": [],
+          "unchanged": [
+            "nodeSqi",
+            "coverage",
+            "epochs",
+            "timing",
+            "drift",
+            "reference",
+            "flatline",
+            "rail",
+            "snr",
+            "mains"
+          ],
+          "how": "the clock companion moves the place of the night on the time axis, and no cell of this table reads a place",
+          "population": "the one companion this node reads, `Tepna_CPAPCLOCK.json`",
+          "measuredOn": null
+        }
+      },
+      "leak": {
+        "stream": "airflow:leak",
+        "scopeNote": "This column describes the mask leak, over every session of the night. The time between two sessions counts nowhere.",
+        "inputNote": null,
+        "nodeSqi": {
+          "value": 0.9362,
+          "unit": "seal score of the mask, 0 to 1",
+          "reason": null,
+          "assessedSessions": 1,
+          "sessions": 1,
+          "state": "measured"
+        },
+        "coverage": {
+          "value": 100,
+          "unit": "% of the recorded sessions with a reading",
+          "reason": null,
+          "heldSec": 9000,
+          "ofSec": 9000,
+          "sessionsWithLane": 1,
+          "sessions": 1,
+          "state": "measured"
+        },
+        "epochs": {
+          "value": 1,
+          "unit": "sessions",
+          "reason": null,
+          "of": 1,
+          "state": "measured"
+        },
+        "timing": {
+          "value": null,
+          "unit": "ppm of the device rate against the host axis",
+          "reason": "one-clock: each file of the machine carries one start time and a fixed rate, and the clock companion states an offset and no rate",
+          "state": "not-applicable"
+        },
+        "drift": {
+          "value": null,
+          "unit": "ppm of the night rate against a named reference",
+          "reason": "no-walk: one clock reaches this node, so no rate can walk against another",
+          "state": "not-applicable"
+        },
+        "reference": {
+          "value": null,
+          "unit": "difference against a second instrument",
+          "reason": "no-reference: no second instrument measures this channel inside the files of this night",
+          "state": "not-applicable"
+        },
+        "flatline": {
+          "value": null,
+          "unit": "% of samples in a run of one unchanged value",
+          "reason": "no-limit: a constant value is a legal one on this channel, so a long run says nothing about the sensor",
+          "state": "not-applicable"
+        },
+        "rail": {
+          "value": 0,
+          "unit": "% of samples at the bound the file declares",
+          "reason": null,
+          "atTop": 0,
+          "atBottom": null,
+          "top": 120,
+          "bottom": null,
+          "dim": "L/min",
+          "of": 4500,
+          "state": "measured"
+        },
+        "snr": {
+          "value": null,
+          "unit": "ratio of in-band to out-of-band power",
+          "reason": "not-measured: this node computes no in-band ratio for a therapy channel",
+          "state": "not-applicable"
+        },
+        "mains": {
+          "value": null,
+          "unit": "ratio of mains-band to in-band power",
+          "reason": "not-measured: the fastest channel holds 25 samples per second, so no mains line fits under half that rate",
+          "state": "not-applicable"
+        },
+        "sidecarEffect": {
+          "changed": [],
+          "unchanged": [
+            "nodeSqi",
+            "coverage",
+            "epochs",
+            "timing",
+            "drift",
+            "reference",
+            "flatline",
+            "rail",
+            "snr",
+            "mains"
+          ],
+          "how": "the clock companion moves the place of the night on the time axis, and no cell of this table reads a place",
+          "population": "the one companion this node reads, `Tepna_CPAPCLOCK.json`",
+          "measuredOn": null
+        }
+      },
+      "spo2": {
+        "stream": "oximetry:spo2",
+        "scopeNote": "This column describes the blood oxygen of the oximeter on the machine, over every session of the night. The time between two sessions counts nowhere.",
+        "inputNote": null,
+        "nodeSqi": {
+          "value": null,
+          "unit": "quality score of the whole channel, 0 to 1",
+          "reason": "no-score: the one score of this node judges the seal of the mask, and it stands on the leak channel",
+          "state": "not-applicable"
+        },
+        "coverage": {
+          "value": 100,
+          "unit": "% of the recorded sessions with a reading",
+          "reason": null,
+          "heldSec": 9000,
+          "ofSec": 9000,
+          "sessionsWithLane": 1,
+          "sessions": 1,
+          "state": "measured"
+        },
+        "epochs": {
+          "value": 1,
+          "unit": "sessions",
+          "reason": null,
+          "of": 1,
+          "state": "measured"
+        },
+        "timing": {
+          "value": null,
+          "unit": "ppm of the device rate against the host axis",
+          "reason": "one-clock: each file of the machine carries one start time and a fixed rate, and the clock companion states an offset and no rate",
+          "state": "not-applicable"
+        },
+        "drift": {
+          "value": null,
+          "unit": "ppm of the night rate against a named reference",
+          "reason": "no-walk: one clock reaches this node, so no rate can walk against another",
+          "state": "not-applicable"
+        },
+        "reference": {
+          "value": null,
+          "unit": "difference against a second instrument",
+          "reason": "no-reference: no second instrument measures this channel inside the files of this night",
+          "state": "not-applicable"
+        },
+        "flatline": {
+          "value": null,
+          "unit": "% of samples in a run of one unchanged value",
+          "reason": "no-limit: an oximeter reading steps by one whole unit, and no corpus here gives the longest steady run of a worn one",
+          "state": "not-applicable"
+        },
+        "rail": {
+          "value": null,
+          "unit": "% of samples at the bound the file declares",
+          "reason": "no-bound: the upper bound of this channel is a legal reading, so a sample on it is no clip",
+          "state": "not-applicable"
+        },
+        "snr": {
+          "value": null,
+          "unit": "ratio of in-band to out-of-band power",
+          "reason": "not-measured: this node computes no in-band ratio for a therapy channel",
+          "state": "not-applicable"
+        },
+        "mains": {
+          "value": null,
+          "unit": "ratio of mains-band to in-band power",
+          "reason": "not-measured: the fastest channel holds 25 samples per second, so no mains line fits under half that rate",
+          "state": "not-applicable"
+        },
+        "sidecarEffect": {
+          "changed": [],
+          "unchanged": [
+            "nodeSqi",
+            "coverage",
+            "epochs",
+            "timing",
+            "drift",
+            "reference",
+            "flatline",
+            "rail",
+            "snr",
+            "mains"
+          ],
+          "how": "the clock companion moves the place of the night on the time axis, and no cell of this table reads a place",
+          "population": "the one companion this node reads, `Tepna_CPAPCLOCK.json`",
+          "measuredOn": null
+        }
+      },
+      "pulse": {
+        "stream": "oximetry:pulse",
+        "scopeNote": "This column describes the pulse rate of the oximeter on the machine, over every session of the night. The time between two sessions counts nowhere.",
+        "inputNote": null,
+        "nodeSqi": {
+          "value": null,
+          "unit": "quality score of the whole channel, 0 to 1",
+          "reason": "no-score: the one score of this node judges the seal of the mask, and it stands on the leak channel",
+          "state": "not-applicable"
+        },
+        "coverage": {
+          "value": 100,
+          "unit": "% of the recorded sessions with a reading",
+          "reason": null,
+          "heldSec": 9000,
+          "ofSec": 9000,
+          "sessionsWithLane": 1,
+          "sessions": 1,
+          "state": "measured"
+        },
+        "epochs": {
+          "value": 1,
+          "unit": "sessions",
+          "reason": null,
+          "of": 1,
+          "state": "measured"
+        },
+        "timing": {
+          "value": null,
+          "unit": "ppm of the device rate against the host axis",
+          "reason": "one-clock: each file of the machine carries one start time and a fixed rate, and the clock companion states an offset and no rate",
+          "state": "not-applicable"
+        },
+        "drift": {
+          "value": null,
+          "unit": "ppm of the night rate against a named reference",
+          "reason": "no-walk: one clock reaches this node, so no rate can walk against another",
+          "state": "not-applicable"
+        },
+        "reference": {
+          "value": null,
+          "unit": "difference against a second instrument",
+          "reason": "no-reference: no second instrument measures this channel inside the files of this night",
+          "state": "not-applicable"
+        },
+        "flatline": {
+          "value": null,
+          "unit": "% of samples in a run of one unchanged value",
+          "reason": "no-limit: an oximeter reading steps by one whole unit, and no corpus here gives the longest steady run of a worn one",
+          "state": "not-applicable"
+        },
+        "rail": {
+          "value": null,
+          "unit": "% of samples at the bound the file declares",
+          "reason": "no-bound: the upper bound of this channel is a legal reading, so a sample on it is no clip",
+          "state": "not-applicable"
+        },
+        "snr": {
+          "value": null,
+          "unit": "ratio of in-band to out-of-band power",
+          "reason": "not-measured: this node computes no in-band ratio for a therapy channel",
+          "state": "not-applicable"
+        },
+        "mains": {
+          "value": null,
+          "unit": "ratio of mains-band to in-band power",
+          "reason": "not-measured: the fastest channel holds 25 samples per second, so no mains line fits under half that rate",
+          "state": "not-applicable"
+        },
+        "sidecarEffect": {
+          "changed": [],
+          "unchanged": [
+            "nodeSqi",
+            "coverage",
+            "epochs",
+            "timing",
+            "drift",
+            "reference",
+            "flatline",
+            "rail",
+            "snr",
+            "mains"
+          ],
+          "how": "the clock companion moves the place of the night on the time axis, and no cell of this table reads a place",
+          "population": "the one companion this node reads, `Tepna_CPAPCLOCK.json`",
+          "measuredOn": null
+        }
+      }
+    },
+    "sidecars": [
+      {
+        "key": "CPAPCLOCK",
+        "file": "Tepna_CPAPCLOCK.json",
+        "label": "Clock offset of the machine",
+        "state": "absent",
+        "reason": "no clock companion reached this node with this night, so the times stay on the clock of the machine"
+      }
+    ]
+  },
+  "ganglior_events": [
+    {
+      "t": "23:14:33",
+      "tMs": 1781392473000,
+      "impulse": "periodic_breathing",
+      "node": "CPAPDex",
+      "conf": 0.8,
+      "sqi": 0.94,
+      "meta": {
+        "totalSec": 180,
+        "pct": 2.01,
+        "source": "device-scored"
+      }
+    },
+    {
+      "t": "23:14:33",
+      "tMs": 1781392473000,
+      "impulse": "large_leak",
+      "node": "CPAPDex",
+      "conf": 0.36,
+      "sqi": 0.94,
+      "meta": {
+        "pctNight": 6.38,
+        "p95Lpm": 25.27,
+        "maxLpm": 27.5,
+        "thresholdLpm": 24,
+        "source": "leak-channel"
+      }
+    },
+    {
+      "t": "23:21:33",
+      "tMs": 1781392893000,
+      "impulse": "apnea",
+      "node": "CPAPDex",
+      "conf": 0.95,
+      "sqi": 0.94,
+      "meta": {
+        "class": "central",
+        "durSec": 14,
+        "source": "device-scored"
+      }
+    },
+    {
+      "t": "23:33:43",
+      "tMs": 1781393623000,
+      "impulse": "apnea",
+      "node": "CPAPDex",
+      "conf": 0.95,
+      "sqi": 0.94,
+      "meta": {
+        "class": "central",
+        "durSec": 16,
+        "source": "device-scored"
+      }
+    },
+    {
+      "t": "23:44:53",
+      "tMs": 1781394293000,
+      "impulse": "desat_event",
+      "node": "CPAPDex",
+      "conf": 0.95,
+      "sqi": 0.94,
+      "meta": {
+        "depthPct": 9.1,
+        "durSec": 31,
+        "nadir": 87.30907440185547,
+        "source": "sa2-oximeter",
+        "selfGated": false
+      }
+    },
+    {
+      "t": "23:48:03",
+      "tMs": 1781394483000,
+      "impulse": "hypopnea",
+      "node": "CPAPDex",
+      "conf": 0.74,
+      "sqi": 0.94,
+      "meta": {
+        "class": "hypopnea",
+        "durSec": 12,
+        "source": "device-scored"
+      }
+    },
+    {
+      "t": "00:02:33",
+      "tMs": 1781395353000,
+      "impulse": "apnea",
+      "node": "CPAPDex",
+      "conf": 0.96,
+      "sqi": 0.94,
+      "meta": {
+        "class": "central",
+        "durSec": 18,
+        "source": "device-scored"
+      }
+    },
+    {
+      "t": "00:14:53",
+      "tMs": 1781396093000,
+      "impulse": "desat_event",
+      "node": "CPAPDex",
+      "conf": 0.95,
+      "sqi": 0.94,
+      "meta": {
+        "depthPct": 9,
+        "durSec": 31,
+        "nadir": 87.82635498046875,
+        "source": "sa2-oximeter",
+        "selfGated": false
+      }
+    },
+    {
+      "t": "00:15:13",
+      "tMs": 1781396113000,
+      "impulse": "apnea",
+      "node": "CPAPDex",
+      "conf": 0.92,
+      "sqi": 0.94,
+      "meta": {
+        "class": "obstructive",
+        "durSec": 21,
+        "source": "device-scored"
+      }
+    },
+    {
+      "t": "00:29:33",
+      "tMs": 1781396973000,
+      "impulse": "apnea",
+      "node": "CPAPDex",
+      "conf": 0.94,
+      "sqi": 0.94,
+      "meta": {
+        "class": "central",
+        "durSec": 13,
+        "source": "device-scored"
+      }
+    },
+    {
+      "t": "00:41:33",
+      "tMs": 1781397693000,
+      "impulse": "hypopnea",
+      "node": "CPAPDex",
+      "conf": 0.75,
+      "sqi": 0.94,
+      "meta": {
+        "class": "hypopnea",
+        "durSec": 15,
+        "source": "device-scored"
+      }
+    },
+    {
+      "t": "00:44:53",
+      "tMs": 1781397893000,
+      "impulse": "desat_event",
+      "node": "CPAPDex",
+      "conf": 0.95,
+      "sqi": 0.94,
+      "meta": {
+        "depthPct": 9.1,
+        "durSec": 31,
+        "nadir": 87.10459899902344,
+        "source": "sa2-oximeter",
+        "selfGated": false
+      }
+    },
+    {
+      "t": "00:56:13",
+      "tMs": 1781398573000,
+      "impulse": "apnea",
+      "node": "CPAPDex",
+      "conf": 0.96,
+      "sqi": 0.94,
+      "meta": {
+        "class": "central",
+        "durSec": 17,
+        "source": "device-scored"
+      }
+    },
+    {
+      "t": "01:11:23",
+      "tMs": 1781399483000,
+      "impulse": "apnea",
+      "node": "CPAPDex",
+      "conf": 0.94,
+      "sqi": 0.94,
+      "meta": {
+        "class": "central",
+        "durSec": 11,
+        "source": "device-scored"
+      }
+    },
+    {
+      "t": "01:14:53",
+      "tMs": 1781399693000,
+      "impulse": "desat_event",
+      "node": "CPAPDex",
+      "conf": 0.95,
+      "sqi": 0.94,
+      "meta": {
+        "depthPct": 9,
+        "durSec": 31,
+        "nadir": 87.88128662109375,
+        "source": "sa2-oximeter",
+        "selfGated": false
+      }
+    },
+    {
+      "t": "01:26:13",
+      "tMs": 1781400373000,
+      "impulse": "hypopnea",
+      "node": "CPAPDex",
+      "conf": 0.76,
+      "sqi": 0.94,
+      "meta": {
+        "class": "hypopnea",
+        "durSec": 19,
+        "source": "device-scored"
+      }
+    }
+  ],
+  "crossNode": null,
+  "reserved": {
+    "doc": "Slots awaiting Integrator fusion; null until paired.",
+    "ahiOdiConcordance": "ahi-led",
+    "oximetrySource": "CPAPDex-SA2 (peer of O2Ring)",
+    "apneaAuthority": "device-scored (top tier)"
+  },
+  "fmtVersion": "CpapDsp"
+}

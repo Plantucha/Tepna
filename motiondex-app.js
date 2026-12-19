@@ -209,6 +209,8 @@ import { MOTIONUI } from './motiondex-render.js';
         return;
       }
       RESULT = MOTIONDSP.compute(input);
+      // The name says whether the capture box or a vendor app wrote the file, which the sidecar ledger reads.
+      if (RESULT && names.length) RESULT.fname = names[0];
       keepSession(RESULT);
       MOTIONUI.renderSummary(RESULT);
       setStatus(names.length + ' of ' + files.length + ' file(s): ' + names.join(', ') + asideNote + sessionNote());
@@ -334,14 +336,14 @@ import { MOTIONUI } from './motiondex-render.js';
         RESULT = null;
         SESSIONS = {};
         _mxSeq = 0;
-        ['mxKpiGrid', 'mxPositionCard', 'mxEffortCard', 'mxActivityCard', 'mxQualityCard'].forEach(function (id) {
+        ['mxKpiGrid', 'mxSensorCard', 'mxPositionCard', 'mxEffortCard', 'mxActivityCard', 'mxQualityCard'].forEach(function (id) {
           var el = $(id);
           if (el) {
             el.innerHTML = '';
             if (id !== 'mxKpiGrid') el.style.display = 'none';
           }
         });
-        ['mxKPI', 'mxPosition', 'mxEffort', 'mxActivity', 'mxQuality'].forEach(function (id) {
+        ['mxKPI', 'mxSensor', 'mxPosition', 'mxEffort', 'mxActivity', 'mxQuality'].forEach(function (id) {
           var el = $(id);
           if (el) el.style.display = 'none';
         });

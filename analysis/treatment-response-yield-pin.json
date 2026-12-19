@@ -24,7 +24,7 @@
       "dex-escape.js": "f0d38619047a",
       "oxydex-util.js": "9b2280a2b304",
       "oxydex-profile.js": "f5eb30997e7c",
-      "oxydex-dsp.js": "9192d385bb83"
+      "oxydex-dsp.js": "7522e3056928"
     },
     "pulse": {
       "synth-gen.js": "fe16031df86b",
@@ -963,11 +963,18 @@
       "old": "0f88d284cadf",
       "new": "9192d385bb83",
       "reason": "Doubled O2Ring pulse rate: a still-finger burst at 1.5 to 2.3 times the rate before it becomes null, and the export names the span. The paper-scale rerun holds 233 tx / 239 flat, so the counts did not move."
+    },
+    {
+      "date": "2026-12-19",
+      "file": "oxydex-dsp.js",
+      "old": "9192d385bb83",
+      "new": "7522e3056928",
+      "reason": "OxyDex adopts the signal-quality table (SIGNAL-QUALITY-TABLE-2026-11-14 section 7), and its export carries the rate of the ring clock. The census reads the night and changes no figure. The paper-scale rerun holds 233 tx / 239 flat, so the counts did not move."
     }
   ],
-  "measuredAt": "2026-12-19T13:29:33.536Z",
+  "measuredAt": "2026-12-19T14:47:04.493Z",
   "producedBy": {
     "tool": "tools/treatment-response-yield-pin.mjs",
-    "commit": "424b64789"
+    "commit": "0da08520f"
   }
 }

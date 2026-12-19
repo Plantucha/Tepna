@@ -62,6 +62,7 @@ uploads/*
 !uploads/20260613_231433_EVE.edf
 !uploads/20260613_231433_CSL.edf
 !uploads/cpapdex_synthetic_edf_golden.node-export.json
+!uploads/cpapdex_synthetic_edf_rich_golden.node-export.json
 !uploads/cpapdex_synthetic_clock_golden.node-export.json
 # EEGDex BINARY-EDF equivalence leg + GATE B record (2026-11-15). The .edf is SYNTHETIC
 # (tools/make-synthetic-eeg-edf.mjs) — genuine EDF bytes written around EEGDSP.genSynthetic's own
@@ -149,6 +150,7 @@ uploads/*
 !uploads/synthetic_hrvdex_golden.node-export.json
 !uploads/synthetic_glucodex_golden.node-export.json
 !uploads/synthetic_glucodex_gap_golden.node-export.json
+!uploads/synthetic_glucodex_rich_golden.node-export.json
 !uploads/synthetic_glucodex_clarity_low_golden.node-export.json
 !uploads/synthetic_ppgdex_golden.node-export.json
 # …and its FRAGMENTED sibling (INTEGRATOR-GAP-AWARE-OVERLAP-FOLLOWUPS §2.2) — the golden for the
@@ -164,8 +166,10 @@ uploads/*
 !uploads/synthetic_ecgdex_golden.node-export.json
 !uploads/synthetic_ecgdex_gapped_golden.node-export.json
 !uploads/synthetic_ecgdex_rich_golden.node-export.json
+!uploads/synthetic_oxydex_rich_golden.node-export.json
 !uploads/synthetic_motiondex_acc.txt
 !uploads/synthetic_motiondex_golden.node-export.json
+!uploads/synthetic_motiondex_rich_golden.node-export.json
 !uploads/integrator_tch_golden.node-export.json
 # DEEP-AUDIT-VI-FOLLOWUPS §4.3 — the apnea chance-null twins. Synthetic (inputs rebuilt in-code by
 # tests/apnea-null-twins.js), so no privacy bar; committed because a fixture nothing can express is

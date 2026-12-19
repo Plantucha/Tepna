@@ -466,6 +466,7 @@ import './glucodex-profile.js';
 
     if (window.GLUProfile) window.GLUProfile.render(r); // personalises r + hero (before KPI/table use it)
     renderContext(r);
+    renderSensor(r); // the sensor facts stand before every result (owner, 2026-11-14)
     renderKPI(r);
     renderQuality(r);
     renderSessions(r);
@@ -536,6 +537,38 @@ import './glucodex-profile.js';
       <div class="ctx-conf ${tierColor}">${r.tierMsg}</div>
     </div>${notes}${calibNote}`;
     $('ctxBanner').style.display = 'flex';
+  }
+
+  /* THE SHARED SIGNAL-QUALITY TABLE (SIGNAL-QUALITY-TABLE-2026-11-14 §7). The slab lives in
+     `sq-table.js`, which GlucoDex.src.html loads before this module. `lineChart` is a NAMED REFUSAL:
+     one clock reaches this node, so there is no rate profile to draw. */
+  let _sqUi = null;
+  function sensorHtml(r) {
+    if (typeof SQTable === 'undefined') throw new Error('sq-table.js is absent from this page, so the signal-quality table cannot be drawn');
+    if (!_sqUi)
+      _sqUi = SQTable.makeTable({
+        badge: (id) => {
+          const e = window.MetricRegistry.entry(window.GlucoRegistry.REGISTRY, id);
+          return window.MetricRegistry.badge(e.evidence, e.cite);
+        },
+        lineChart: () => {
+          throw new Error('GlucoDex wires no drift panel: one clock reaches this node and no rate profile');
+        },
+        colors: {}
+      });
+    const sq = window.GLUDSP.signalQuality(r);
+    return _sqUi.sqTable(sq, sq ? null : window.GLUDSP.SQ_NO_CENSUS);
+  }
+  function renderSensor(r) {
+    let h;
+    try {
+      h = sensorHtml(r);
+    } catch (e) {
+      // ∅ a table that cannot be drawn says so; it never leaves a silent hole above the results
+      h = '<div class="q-note">Signal-quality table error: ' + _gesc((e && e.message) || String(e)) + '</div>';
+    }
+    $('sensorCard').innerHTML = h;
+    $('sensorSection').style.display = 'block';
   }
 
   function renderKPI(r) {
@@ -1911,7 +1944,7 @@ import './glucodex-profile.js';
     RESULT = null;
     ECGJSON = null;
     FUSION = null;
-    ['scopeSection', 'qualitySection', 'agpSection', 'variSection', 'patternsSection', 'ppgrSection', 'dailySection', 'gangSection'].forEach((id) => {
+    ['scopeSection', 'sensorSection', 'qualitySection', 'agpSection', 'variSection', 'patternsSection', 'ppgrSection', 'dailySection', 'gangSection'].forEach((id) => {
       const e = $(id);
       if (e) e.style.display = 'none';
     });
@@ -2192,12 +2225,25 @@ import './glucodex-profile.js';
       },
       { rootMargin: '-18% 0px -72% 0px', threshold: [0, 0.25, 0.5, 1] }
     );
-    ['sec-input', 'heroTop', 'scopeSection', 'sec-profile', 'slKPI', 'qualitySection', 'agpSection', 'variSection', 'patternsSection', 'dailySection', 'fusionCard', 'gangSection', 'slTbl'].forEach(
-      (id) => {
-        const e = $(id);
-        if (e) spy.observe(e);
-      }
-    );
+    [
+      'sec-input',
+      'heroTop',
+      'scopeSection',
+      'sec-profile',
+      'sensorSection',
+      'slKPI',
+      'qualitySection',
+      'agpSection',
+      'variSection',
+      'patternsSection',
+      'dailySection',
+      'fusionCard',
+      'gangSection',
+      'slTbl'
+    ].forEach((id) => {
+      const e = $(id);
+      if (e) spy.observe(e);
+    });
     if (navItems[0]) navItems[0].classList.add('active');
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);

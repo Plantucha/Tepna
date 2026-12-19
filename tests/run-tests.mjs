@@ -1582,6 +1582,8 @@ function readEquiv() {
      seconds, and why #3408's `null < 90` regression in the CT counters passed every gate. The
      `oxydex_odibasis` pairing stays as it was: other groups reference it by that key. */
   pair('oxydex_gap', 'synthetic_oxydex_o2ring_gap.csv', 'synthetic_oxydex_gap_golden.node-export.json');
+  // The RICH night over the same input: the pair isolates what `opts.rich` adds (signalQuality).
+  pairCommitted('oxydex_rich', 'synthetic_oxydex_o2ring_gap.csv', 'synthetic_oxydex_rich_golden.node-export.json');
   /* ADVERSARIAL twins (DEEP-AUDIT-2026-07-11 §1/§8/§9) — input only, NO golden. The point is not to pin
      bytes but to assert INVARIANTS the clean inputs cannot express: an MDY file must compute IDENTICALLY
      to its DMY twin; a dropped-row night must place every event on its OWN parsed stamp; a long night's
@@ -1637,6 +1639,8 @@ function readEquiv() {
   // buildNodeExport(compute({acc,chestAcc})) ≡ the committed golden. pairCommitted (repo artifact,
   // resolved against ROOT/uploads) so a DEX_UPLOADS real-corpus override cannot hide it.
   pairCommitted('motiondex', 'synthetic_motiondex_acc.txt', 'synthetic_motiondex_golden.node-export.json');
+  // The RICH session over the same input: the pair isolates what `opts.rich` adds (signalQuality).
+  pairCommitted('motiondex_rich', 'synthetic_motiondex_acc.txt', 'synthetic_motiondex_rich_golden.node-export.json');
   // ADVERSARIAL GlucoDex twin — a COMMITTED 14 h sensor-change gap (FIXTURE-VERIFICATION-GATE-2026-07-14 §4).
   // The clean twin above trips NO FLAG.GAP_LONG, so nothing committed exercised the long-gap path — which is
   // exactly how DEEP-AUDIT-2026-07-14 §1 came back byte-identical on it, shipped as "export-inert", and left
@@ -1644,6 +1648,8 @@ function readEquiv() {
   // resolves against ROOT/uploads and cannot be hidden by a DEX_UPLOADS override aimed at a real corpus —
   // same reasoning as the OxyDex adversarial twins.
   pairCommitted('glucodex_gap', 'synthetic_glucodex_lingo_gap.csv', 'synthetic_glucodex_gap_golden.node-export.json');
+  // The RICH wear over the same input: the pair isolates what `opts.rich` adds (signalQuality).
+  pairCommitted('glucodex_rich', 'synthetic_glucodex_lingo_gap.csv', 'synthetic_glucodex_rich_golden.node-export.json');
   // DEEP-AUDIT-VI F6 — the Clarity COLUMN-PICK twin: a serial Index counter + "Low" cells. One Low
   // cell used to flip the glucose pick to the Index column (headline metrics on ROW NUMBERS).
   pairCommitted('glucodex_clarity_low', 'synthetic_glucodex_clarity_low.csv', 'synthetic_glucodex_clarity_low_golden.node-export.json');
@@ -1720,6 +1726,10 @@ function readEquiv() {
     }
     rec.fixtureFile = 'cpapdex_synthetic_edf_golden.node-export.json';
     if (rec.input !== undefined || rec.fixture !== undefined) out.cpapdex_edf = rec;
+
+    // The RICH night over the same five files: the pair isolates what `opts.rich` adds (signalQuality).
+    const richP = join(ROOT, 'uploads', 'cpapdex_synthetic_edf_rich_golden.node-export.json');
+    if (complete && existsSync(richP)) out.cpapdex_edf_rich = { input: inp, fixture: JSON.parse(readFileSync(richP, 'utf8')), fixtureFile: 'cpapdex_synthetic_edf_rich_golden.node-export.json' };
 
     /* FOLLOWUPS §1.9 — the MASK-OFF twin: a 20-min set whose mask is on for only the first 10 min.
        Input only, no golden: the assertion is an INVARIANT (a breaths/min is divided by the MEASURED
