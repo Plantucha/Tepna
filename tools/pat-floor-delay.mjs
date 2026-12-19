@@ -821,7 +821,7 @@ if (IS_CLI) {
       const r = verdict.result;
       console.log(`${units.length} unit(s); ${refused.length} night(s) gave none`);
       const why = new Map();
-      for (const x of refused) why.set(x.reason, (why.get(x.reason) || 0) + 1);
+      for (const x of refused) why.set(x.reason, why.has(x.reason) ? why.get(x.reason) + 1 : 1);
       for (const [k, c] of why) console.log(`  ${c} × ${k}`);
       if (r) {
         console.log(`delay on the floor axis: median ${r.delayMedianMs.toFixed(1)} ms, MAD between units ${r.delayMadMs.toFixed(1)} ms, MAD inside a unit ${r.withinUnitMadMs.toFixed(1)} ms`);

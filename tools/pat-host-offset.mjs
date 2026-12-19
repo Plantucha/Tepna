@@ -230,7 +230,9 @@ function ecgBeats(text, runsText, opts) {
   const peaks = ECGDSP.detectPeaks(rec.int16, bp, rec.fs);
   const out = { t0Ms: rec.t0Ms, fs: rec.fs, durSec: rec.durSec, n: rec.int16.length, idx: peaks };
   if (opts && opts.axisGap) {
-    /* How far the index axis (`t0 + i/fs`) stands from the counter axis at each beat, in ms. */
+    /* AXIS, DECLARED 2026-12-19 for row 2026-09-26-pat-ecg-index-axis-is-not-the-h10-sample-clock.
+       BOTH axes are pinned here, because the difference between them IS the output: how far the index
+       axis (`t0 + i/fs`) stands from the counter axis at each beat, in ms. */
     const pos = Float64Array.from(peaks),
       counter = rPeakTimesOnAxis(rec, pos, { axis: 'counter' });
     out.axisGap = rPeakTimesOnAxis(rec, pos, { axis: 'linear' }).map((t, i) => t - counter[i]);
