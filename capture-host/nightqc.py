@@ -5031,7 +5031,7 @@ def backcheck_verdict(night_dir: str, summary: dict) -> dict:
         for b in blocks:
             raw = b.get("clips")
             got: dict = raw if isinstance(raw, dict) else {}
-            c = sum(int(v) for v in got.values() if isinstance(v, int) and not isinstance(v, bool) and v > 0)
+            c = sum(max(v, 0) for v in got.values() if type(v) is int)  # a bool is an int to isinstance
             h = b.get("held") is not None
             per_file[str(b.get("file"))] = {"clip_regions": c, "held": h}
             clips += c
@@ -5257,7 +5257,6 @@ def class_b_quality(*night_dirs: str, only=None, emit=None) -> list:
         # PPG2W of vigil's 2026-09-21 night, inside the daemon that holds every BLE link). The rows
         # are the same rows and `class_b_runs(columns=…)` computes the same verdict from them — see
         # its note, and `test_class_b_runs_columns_equals_records`.
-        chans: list = []
         columns: tuple = ()
         width = 0
         try:
@@ -5265,10 +5264,11 @@ def class_b_quality(*night_dirs: str, only=None, emit=None) -> list:
                 for line in fh:
                     if not line.startswith("#"):  # `# timebase=…` precedes the header on box files
                         columns = _waveform_columns(line)
-                        width = len(line.rstrip("\n").split(";"))
+                        width = len(line.split(";"))
                         break
+                chans = [_array("q") for _ in columns]
                 for line in fh:
-                    parts = line.rstrip("\n").split(";")
+                    parts = line.split(";")  # `float` takes the line end of a last column
                     if len(parts) != width:
                         continue
                     try:
@@ -5278,8 +5278,6 @@ def class_b_quality(*night_dirs: str, only=None, emit=None) -> list:
                         # mid-file header is a real rotation artifact; the spans are
                         # built from the rows that parsed, and `_CLIP_MIN_RUN` plus the
                         # rail qualification refuse a verdict built from too few
-                    if not chans:
-                        chans = [_array("q") for _ in cols]
                     for ch, v in zip(chans, cols):
                         ch.append(v)
         except OSError:

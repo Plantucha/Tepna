@@ -136,6 +136,31 @@ def test_backcheck_counts_the_files_the_SUMMARY_names_and_not_the_folder(tmp_pat
     assert nightqc.backcheck_verdict(d, {"class_b": [block]})["status"] == "UNKNOWN"
 
 
+def test_backcheck_names_its_evidence_and_counts_only_whole_positive_clip_regions(tmp_path):
+    """A clip count that is no whole positive number adds nothing, and it does not end the verdict."""
+    d = _night(tmp_path, [])
+    names = [f"Polar_H10_0284_2026092{i}_ECG.txt" for i in range(4)]
+    odd = {"file": names[0], "clips": {"a": -3, "b": True, "c": 2.5, "d": 0}, "held": None}
+    absent = {"file": names[1], "clips": None, "held": None}
+    o = nightqc.backcheck_verdict(d, {"class_b": [odd, absent], "class_b_files": names})
+    verdict.validate(o)
+    assert o["status"] == "PASS" and o["result"]["clip_regions"] == 0, o
+    assert o["evidence"] == ["capture-host/nightqc.py", os.path.join(d, nightqc._SUMMARY_NAME)]
+    # Two held streams and one clipped file without a hold: each one is counted and named on its own.
+    clipped = {"file": names[1], "clips": {"a": 2, "b": 1}, "held": None}
+    held = [{"file": n, "clips": {"a": 0}, "held": {"value": 7}} for n in names[2:]]
+    o = nightqc.backcheck_verdict(d, {"class_b": [odd, clipped, *held], "class_b_files": names})
+    verdict.validate(o)
+    assert o["status"] == "FAIL" and o["result"]["clip_regions"] == 3 and o["result"]["held_streams"] == 2
+    assert o["reason"] == (
+        "3 clipped region(s) and 2 held stream(s) over 4 file(s): "
+        f"{names[1]}: 3 clip region(s); {names[2]}: 0 clip region(s), held; {names[3]}: 0 clip region(s), held"
+    )
+    # UNKNOWN keeps what the foreign blocks held, so a reader can see that the sets do not meet.
+    o = nightqc.backcheck_verdict(d, {"class_b": [clipped], "class_b_files": names[2:]})
+    assert o["status"] == "UNKNOWN" and o["result"]["clip_regions"] == 3, o
+
+
 def test_backcheck_pass_over_every_class_b_file(tmp_path):
     d = _night(
         tmp_path,

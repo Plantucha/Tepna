@@ -4532,6 +4532,14 @@ def test_class_b_quality_names_the_file_in_both_ABSENT_warnings(tmp_path, monkey
     assert rec.exc_info and rec.exc_info[0] is OSError, "the traceback travels with the warning"
 
 
+def test_class_b_quality_reads_a_signal_below_zero(tmp_path):
+    """An optical or ECG sample is signed, so a column that holds no negative number would end the scan."""
+    rail = _baseline() + _RAMP_DOWN + [0] * 30 + _RAMP_UP + _baseline()
+    _write_ppg(str(tmp_path), "Wellue_O2Ring-S_X_20260905045318_PPG.txt", [v - 500 for v in rail])
+    (block,) = nightqc.class_b_quality(str(tmp_path))
+    assert block["clips"] == {"ppg": 1}, block
+
+
 def test_class_b_quality_skips_torn_rows_and_survives_an_unreadable_file(tmp_path, monkeypatch):
     """A torn row is expected at a live file's tail; an unreadable file is ABSENT, not clean."""
     night = str(tmp_path)
