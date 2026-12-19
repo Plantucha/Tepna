@@ -194,6 +194,26 @@
      "since": "2026-12-19",
      "wrapper": "writeRootOrDie",
      "reading": "a relative --write path resolved from the root of the tool, so a cross-checkout run wrote its record there"
+    },
+    "tools/extreme-mutate.mjs": {
+     "since": "2026-12-19",
+     "wrapper": "writeRootOrDie",
+     "reading": "a run learns a canary into the tracked tools/extreme-canaries.json, and --write-baseline rewrites the tracked tools/pseudo-tested-baseline.json"
+    },
+    "tools/mutate.mjs": {
+     "since": "2026-12-19",
+     "wrapper": "writeRootOrDie",
+     "reading": "the first kill of an unguarded file is learned into the tracked tools/mutate-canaries.json"
+    },
+    "tools/mutation-suite.mjs": {
+     "since": "2026-12-19",
+     "wrapper": "writeRootOrDie",
+     "reading": "--inventory rewrites the tracked docs/MUTATION-INVENTORY.md"
+    },
+    "tools/mutation-draft-py.mjs": {
+     "since": "2026-12-19",
+     "wrapper": "writeRootOrDie",
+     "reading": "a kept draft is appended to the tracked capture-host/tests/test_nightqc_mutation_drafts.py; the refusal comes before the model runs"
     }
    },
    "exempt": {
@@ -239,7 +259,6 @@
     "tools/doc-search.mjs",
     "tools/dsp-review-qwen.mjs",
     "tools/estate-drift.mjs",
-    "tools/extreme-mutate.mjs",
     "tools/findings-ledger.mjs",
     "tools/gap-s-sweep.mjs",
     "tools/geometry-scan.mjs",
@@ -252,12 +271,9 @@
     "tools/mask-foot-paired-bar.mjs",
     "tools/mask-h10-offset-bar.mjs",
     "tools/mutate-ledger-merge.mjs",
-    "tools/mutate.mjs",
     "tools/mutation-adoption-delta.mjs",
     "tools/mutation-crawl.mjs",
-    "tools/mutation-draft-py.mjs",
     "tools/mutation-excused-rate.mjs",
-    "tools/mutation-suite.mjs",
     "tools/name-lease.mjs",
     "tools/nsrr-ahi-refit.mjs",
     "tools/nsrr-criterion-sweep.mjs",
@@ -502,6 +518,26 @@
      "since": "2026-12-19",
      "wrapper": "judgeRootOrDie",
      "reading": "the verdict measures the engine and the committed nights of the checkout it sits in, so a cross-checkout run would measure another work-unit's engine; --selftest and the child arms keep their reach"
+    },
+    "tools/extreme-mutate.mjs": {
+     "since": "2026-12-19",
+     "wrapper": "judgeRootOrDie",
+     "reading": "a run scores the functions of one source file against the tracked baseline, so a cross-checkout run would pass a file the caller never changed; --selftest and --verdict-sample keep their reach"
+    },
+    "tools/mutate.mjs": {
+     "since": "2026-12-19",
+     "wrapper": "judgeRootOrDie",
+     "reading": "a run judges the diff and the sources of the tree it resolves and restores leftover mutants there, so a cross-checkout run would score another work-unit; --selftest and --verdict-sample keep their reach"
+    },
+    "tools/mutation-crawl.mjs": {
+     "since": "2026-12-19",
+     "wrapper": "judgeRootOrDie",
+     "reading": "a crawl restores leftovers in one tree and publishes a verdict on its sources; --selftest and --status keep their reach"
+    },
+    "tools/mutation-suite.mjs": {
+     "since": "2026-12-19",
+     "wrapper": "judgeRootOrDie",
+     "reading": "a sweep, a map and a draft describe the sources of one tree; --selftest, --verdict-sample, --status and --kill keep their reach"
     }
    },
    "exempt": {
@@ -530,12 +566,7 @@
     "tools/defect-bench-solve.mjs": "The `--repo` and `--bench` options name the subject, and the default is the checkout of the tool itself on purpose. The directory of the caller cannot pick it.",
     "tools/rebase-safe.mjs": "Its own guard `refuseForeignCheckout` refuses two disagreeing checkouts with exit 4 before `main` does any work. It came before the shared wrapper and keeps its own exit code."
    },
-   "pending": [
-    "tools/extreme-mutate.mjs",
-    "tools/mutate.mjs",
-    "tools/mutation-crawl.mjs",
-    "tools/mutation-suite.mjs"
-   ]
+   "pending": []
   }
  }
 }

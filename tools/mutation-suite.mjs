@@ -54,6 +54,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { createRequire } from 'node:module';
 import { buildIdentity, mapCandidates, resolveMapPath, stateDirs, verifyFor } from './mutation-map.mjs';
 import { isCliEntry } from './argv-guard.mjs';
+import { judgeRootOrDie, writeRootOrDie } from './write-root.mjs';
 import { collapseHome } from './home-paths.mjs';
 import { boundedFetch } from './net-bound.mjs';
 import { exitFor } from './verdict-exit.mjs';
@@ -1326,7 +1327,7 @@ function cmdInventory() {
     /* An inventory of nothing must not be written as if it were an inventory of zero survivors. */
     return refuse('no journals in this checkout — refusing to write an inventory that would read as "nothing survives"');
   }
-  const dest = join(ROOT, 'docs', 'MUTATION-INVENTORY.md');
+  const dest = join(writeRootOrDie(import.meta.url), 'docs', 'MUTATION-INVENTORY.md');
   mkdirSync(dirname(dest), { recursive: true });
   /* Every ledger key that no survivor claimed. Counted against the keys actually indexed, so a
      duplicate (line, op) pair is not double-counted. */
@@ -2752,6 +2753,12 @@ if (INVOKED_DIRECTLY) {
     log('`node tools/mutation-suite.mjs --help` lists what it accepts.');
     process.exit(2);
   }
+  /* THE TWO ROOT READINGS (§3 and §6 of `WRITE-ROOT-ADOPTION-2026-11-03-BRIEF.md`). A sweep, a map, a
+     draft and the tracked inventory all describe the sources of one checkout, so a run launched from
+     another worktree refuses with exit 2. `--selftest` and `--verdict-sample` examine no tree, and
+     `--status` and `--kill` read the state of a suite that is already running, so those four keep
+     their reach. */
+  if (!['--selftest', '--verdict-sample', '--status', '--kill'].some(has)) judgeRootOrDie(import.meta.url);
   if (has('--selftest')) process.exit(selftest());
   else if (has('--verdict-sample')) console.log(JSON.stringify(verdictSample()));
   else if (has('--kill')) cmdKill();

@@ -59,6 +59,7 @@ import { createHash } from 'node:crypto';
 import { recoverStale, pendingBackups } from './mutate-recover.mjs';
 import vm from 'node:vm';
 import { isCliEntry } from './argv-guard.mjs';
+import { judgeRootOrDie } from './write-root.mjs';
 import { escapeRe } from './regex-escape-core.mjs';
 import { classify, CLS_CODE, CLS_COMMENT } from './js-lex.mjs';
 
@@ -2154,6 +2155,10 @@ async function main() {
     statusReport();
     process.exit(0);
   }
+  /* THE JUDGE READING (§6 of `WRITE-ROOT-ADOPTION-2026-11-03-BRIEF.md`). A crawl restores leftovers in
+     one checkout and publishes a verdict on its sources, so a run launched from another worktree
+     refuses with exit 2. `--selftest` examines no tree, and `--status` only reads a checkpoint. */
+  judgeRootOrDie(import.meta.url);
 
   if (!has('--allow-behind')) refuseUnlessCrawlable();
   else {

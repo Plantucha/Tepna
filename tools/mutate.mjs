@@ -98,6 +98,12 @@
  * mutated in the working tree with all four handlers registered. The guarantee is therefore an
  * on-disk `<file>.mutate-backup` that exists for the whole window, plus `recoverStale()` at startup
  * which restores any leftover before doing anything else and says so.
+ *
+ * THE TWO ROOT READINGS (§3 and §6 of `WRITE-ROOT-ADOPTION-2026-11-03-BRIEF.md`). A run judges the
+ * sources and the diff of one checkout, restores a leftover there and learns a canary into the tracked
+ * `tools/mutate-canaries.json`. Launched from another worktree it would score a tree nobody asked
+ * about, so it resolves its checkout before the recovery and refuses two that disagree with exit 2.
+ * `--selftest` and `--verdict-sample` examine no tree and keep their reach.
  */
 import { readFileSync, writeFileSync, appendFileSync, existsSync, rmSync, readdirSync, mkdirSync, symlinkSync, mkdtempSync, statSync } from 'node:fs';
 import { cpus, tmpdir } from 'node:os';
@@ -109,6 +115,7 @@ import { pendingBackups, recoverStale } from './mutate-recover.mjs';
 import { memFold, memMiB, newMemAcc, newPoolAcc, poolFold, readProcMem } from './proc-mem-core.mjs';
 import { isCliEntry } from './argv-guard.mjs'; // the ONE CLI-entry predicate, symlink-safe
 import { createHash } from 'node:crypto';
+import { judgeRootOrDie, writeRootOrDie } from './write-root.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const argv = process.argv.slice(2);
@@ -1946,7 +1953,7 @@ function saveCanary(file, mu, killerList) {
     if (mu == null || mu.line == null || !mu.op || mu.before == null) return;
     const all = loadCanaries();
     all[file] = { line: mu.line, op: mu.op, before: mu.before, after: mu.after, killers: (killerList || []).slice(0, 3) };
-    writeFileSync(CANARY_FILE, serializeCanaries(all));
+    writeFileSync(join(writeRootOrDie(import.meta.url), 'tools', 'mutate-canaries.json'), serializeCanaries(all));
   } catch {}
 }
 /* Match a stored canary back onto a freshly enumerated mutant. Matched on (line, op, before) rather
@@ -4590,6 +4597,8 @@ let DIFF_OUT_OF_SCOPE = null;
    the caller’s tree and then exited 2 on `nothing to mutate`. The predicate is the shared one in
    `tools/argv-guard.mjs`, which matches the entry as written or realpath’d. */
 if (IS_MAIN) {
+  /* The header's root readings, before `recoverStale` writes into the tree. */
+  if (!has('--selftest') && !has('--verdict-sample')) judgeRootOrDie(import.meta.url);
   for (const sg of ['SIGINT', 'SIGTERM', 'SIGHUP', 'SIGQUIT'])
     process.on(sg, () => {
       restoreAll(sg);
