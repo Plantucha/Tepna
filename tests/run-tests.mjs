@@ -1582,6 +1582,8 @@ function readEquiv() {
      seconds, and why #3408's `null < 90` regression in the CT counters passed every gate. The
      `oxydex_odibasis` pairing stays as it was: other groups reference it by that key. */
   pair('oxydex_gap', 'synthetic_oxydex_o2ring_gap.csv', 'synthetic_oxydex_gap_golden.node-export.json');
+  // The RICH night over the same input: the pair isolates what `opts.rich` adds (signalQuality).
+  pairCommitted('oxydex_rich', 'synthetic_oxydex_o2ring_gap.csv', 'synthetic_oxydex_rich_golden.node-export.json');
   /* ADVERSARIAL twins (DEEP-AUDIT-2026-07-11 §1/§8/§9) — input only, NO golden. The point is not to pin
      bytes but to assert INVARIANTS the clean inputs cannot express: an MDY file must compute IDENTICALLY
      to its DMY twin; a dropped-row night must place every event on its OWN parsed stamp; a long night's

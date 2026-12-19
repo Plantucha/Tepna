@@ -108,6 +108,19 @@
         "synthetic_oxydex_o2ring.csv": "da85cd313b67f666",
         "synthetic_ecg_night.node-export.json": "6d8354bd33623fd5"
       }
+    },
+    "synthetic_oxydex_rich_golden.node-export.json": {
+      "bundle": "OxyDex.html",
+      "manifestHash": "8c79eb9aa386",
+      "added": "2026-12-19",
+      "note": "SIGNAL-QUALITY-TABLE-2026-11-14 §7 — the first committed RICH OxyDex night. It pins signalQuality: three columns of ten cells and the 25-row sidecar ledger. Shares its input with synthetic_oxydex_gap_golden.node-export.json, so the pair isolates what opts.rich adds. The input carries 1800 absent seconds of 7200, so coverage and the epoch population are short of full here.",
+      "inputs": [
+        "synthetic_oxydex_o2ring_gap.csv"
+      ],
+      "outputHash": "38358514db0c452b",
+      "inputHashes": {
+        "synthetic_oxydex_o2ring_gap.csv": "965605c85e83d333"
+      }
     }
   }
 }

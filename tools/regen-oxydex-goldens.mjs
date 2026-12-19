@@ -129,10 +129,10 @@ const CODE = await bundleCode();
 
 /* O2Ring CSV → compute() → nights[0], or null when the input is absent (gitignored recording).
    `wrap` reproduces the fixture's existing container: [night] for the summaries, night for the twin. */
-const fromCSV = (file, wrap) => {
+const fromCSV = (file, wrap, opts) => {
   const p = path.join(CORPUS, file);
   if (!fs.existsSync(p)) return null;
-  const res = OxyDex.compute({ text: fs.readFileSync(p, 'utf8') }, { code: CODE });
+  const res = OxyDex.compute({ text: fs.readFileSync(p, 'utf8') }, Object.assign({ code: CODE }, opts || {}));
   const night = res && res.nights && res.nights[0];
   if (!night) return null;
   return wrap ? [night] : night;
@@ -213,6 +213,18 @@ const FIXTURES = [
       added: '2026-10-11',
       inputs: ['synthetic_oxydex_o2ring_gap.csv'],
       note: "The first OxyDex golden over an input with ABSENT seconds (1800 of 7200 carry the device's no-reading marker). Minted with the fix for the #3408 regression it would have caught: unguarded `v < 90` / `hr < 40` counted every absent second as time below the threshold and as bradycardia. Pins the absence path — coverage, the CT counters, the ODI denominator and the measured-vs-row counts — on a committed input."
+    }
+  },
+  /* The RICH night. The signal-quality table and its sidecar ledger exist under `opts.rich` alone, so
+     no light fixture can carry them. It shares its input with the gap golden above, so the pair isolates
+     exactly what the flag adds. */
+  {
+    name: 'synthetic_oxydex_rich_golden.node-export.json',
+    build: () => fromCSV('synthetic_oxydex_o2ring_gap.csv', false, { rich: true }),
+    newRecord: {
+      added: '2026-12-19',
+      inputs: ['synthetic_oxydex_o2ring_gap.csv'],
+      note: 'SIGNAL-QUALITY-TABLE-2026-11-14 §7 — the first committed RICH OxyDex night. It pins signalQuality: three columns of ten cells and the 25-row sidecar ledger. Shares its input with synthetic_oxydex_gap_golden.node-export.json, so the pair isolates what opts.rich adds. The input carries 1800 absent seconds of 7200, so coverage and the epoch population are short of full here.'
     }
   },
   {
