@@ -20,13 +20,12 @@
  * declaration and `tools/port-parity.mjs` reads nothing about it. The pin is the
  * committed vector instead: `tests/vectors/ecgdex-stage-features.json` holds the
  * fitting code's own output over a seeded synthetic night, and the parity group
- * in `tests/dex-tests.js` holds all 57,120 cells against it. 272 of the 357
- * columns match cell for cell within 1e-6 relative and are absent in exactly
- * the 494 places the file is absent. The 85 windowed effort columns carry ONE
- * declared exception: the vector holds them under the old window rule, which
- * filled an absent sample with a 0, so on a night with absent belt they differ
- * by the 392 cells the current rule refuses and by the re-normalisation those
- * refusals move. The group holds them to the one affine map that is allowed.
+ * in `tests/dex-tests.js` holds all 57,120 cells against it. All 357 columns match
+ * cell for cell within 1e-6 relative, and they are absent in exactly the 2,142
+ * places the file is absent. The effort block refuses a window with one absent
+ * sample, where the published fitting code filled that sample with a 0. So the
+ * vector comes from the fitting code with that one rule changed, and the file
+ * carries the change itself in its field `source.fit_patch`.
  * Regenerating that vector from this port would compare the port with itself.
  *
  * ── WHAT THIS FILE IS NOT ────────────────────────────────────────────────────
