@@ -2391,6 +2391,35 @@
         "RESIDUE.md"
       ],
       "notes": ""
+    },
+    {
+      "version": "3.12.0",
+      "date": "2026-12-19",
+      "bump": "minor",
+      "name": "",
+      "manifestHashes": {
+        "ECGDex": "eade983e21f9",
+        "OxyDex": "48d9956aea54",
+        "PulseDex": "9cd92983823f",
+        "GlucoDex": "cf8e33c18e7b",
+        "PpgDex": "d1b188073b82",
+        "HRVDex": "791577158822",
+        "CPAPDex": "6b10f4025fdb",
+        "Integrator": "03e4d76b9d77",
+        "MotionDex": "10e8be83bccb",
+        "EEGDex": "ee96ee6c266b"
+      },
+      "briefs": [
+        "GATT-HANDLE-MAP-2026-09-17-BRIEF.md",
+        "CAPTURE-NIGHT-SEAL-2026-09-21-BRIEF.md",
+        "VIGIL-OFFLOAD-AND-RETENTION-2026-07-20-BRIEF.md",
+        "CPAP-AS11-BLE-WIRE-NOW-2026-09-07-BRIEF.md",
+        "FUSION-REPORTS-2026-10-11-BRIEF.md",
+        "WRITE-ROOT-ADOPTION-2026-11-03-BRIEF.md",
+        "CAPTURE-HOST-RESOURCE-ORCHESTRATION-AUDIT-2026-09-05-BRIEF.md",
+        "EDGE-SETTLE-FLOOR-2026-10-18-BRIEF.md"
+      ],
+      "notes": ""
     }
   ]
 }
