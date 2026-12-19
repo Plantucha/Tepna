@@ -10,7 +10,7 @@ another name.
 ⚠️ This index helps by being SCANNABLE, not by matching your vocabulary. Read it end to end when
 you are about to build; a grep of it only finds the words its author happened to use.
 
-**406 tools** · 405 with a purpose line · **1 without**
+**408 tools** · 407 with a purpose line · **1 without**
 
 | tool | purpose |
 |---|---|
@@ -238,6 +238,7 @@ you are about to build; a grep of it only finds the words its author happened to
 | [`pat-fiducial-jitter.mjs`](../tools/pat-fiducial-jitter.mjs) | PAT-ROOT-CAUSE-FORENSICS §7, rescoped. §7 asks: "even with a PERFECT clock, how much uncertainty does the foot introduce?" Every prior attempt answered a different question, and two… |
 | [`pat-fiducial.mjs`](../tools/pat-fiducial.mjs) | HALF-AMPLITUDE pulse fiducial, for EXTERNAL-METHODS-SURVEY §1. |
 | [`pat-finger-coupler.mjs`](../tools/pat-finger-coupler.mjs) | DOES THE O2RING FINGER PPG COUPLE TO H10 ECG? — the leg `pat-matchrate-strict.mjs` cannot run. |
+| [`pat-floor-delay.mjs`](../tools/pat-floor-delay.mjs) | RADIO-DELAY-FLOOR §5d: the delay from the R peak to the PPG foot, with each stream on the host clock through its own radio delay floor. |
 | [`pat-floor-offset.mjs`](../tools/pat-floor-offset.mjs) | RADIO-DELAY-FLOOR §5, the beat half: does the floor-mapped radio delay EXPLAIN the inter-device offset PAT has to carry, or does it only sharpen a term it cannot predict? |
 | [`pat-host-offset.mjs`](../tools/pat-host-offset.mjs) | PAT-UNDER-PERBLOCK-ALIGNMENT §3e.4, the shipped form of the scout. |
 | [`pat-hrv-windows.mjs`](../tools/pat-hrv-windows.mjs) | PAT THE WAY HRV IS DONE — 5-minute windows, artifact segments discarded, report the DISTRIBUTION. |
@@ -245,6 +246,7 @@ you are about to build; a grep of it only finds the words its author happened to
 | [`pat-mask-census.mjs`](../tools/pat-mask-census.mjs) | HOW FAR WOULD THE PAT FOOT SET MOVE IF THE O2RING BEAT MARKERS WERE HELD OVER FIRST? |
 | [`pat-matchrate-strict.mjs`](../tools/pat-matchrate-strict.mjs) | PAT-UNDER-PERBLOCK-ALIGNMENT §4, open item 1: "A stricter `matchRate` whose chance floor is not 60 %. |
 | [`pat-mode-posture.mjs`](../tools/pat-mode-posture.mjs) | does the PAT lag mode follow the BODY or the CLOCK-ON-THE-WALL? |
+| [`pat-movement-level.mjs`](../tools/pat-movement-level.mjs) | THE ABSOLUTE LEVEL OF THE PULSE DELAY, FROM MOVEMENT THAT BOTH DEVICES RECORD. |
 | [`pat-per-led.mjs`](../tools/pat-per-led.mjs) | EACH LED AS AN INDEPENDENT DETECTOR — and a three-cornered hat that measures FIDUCIAL JITTER directly. |
 | [`pat-pinned-move.mjs`](../tools/pat-pinned-move.mjs) | HOW FAR WOULD THE PAT FOOT SET MOVE IF THE PINNED-SPAN REFUSAL STOPPED WAITING FOR A SIDECAR? |
 | [`pat-ppg-ppg-control.mjs`](../tools/pat-ppg-ppg-control.mjs) | THE POSITIVE CONTROL THE PAT WORK NEVER HAD — O2Ring FINGER pulse vs Verity pulse. |

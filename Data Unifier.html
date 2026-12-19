@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="b1e093ae5e42" data-compute-hash="a4503645b47f"><head>
+<html lang="en" data-manifest-hash="159b4b6f40c2" data-compute-hash="f3aa5664d4f6"><head>
 <!--
   Data Unifier.html — Tepna
   Copyright 2026 Michal Planicka
@@ -14,7 +14,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/5js0a+/f5T24SeFo9YhAr0flRTF+/e+HRvMDFMY690=' 'sha256-/VJg0iL4BTIOQo1MBGNaCyjASkthShp7aMZCanB9k3A=' 'sha256-3NW+eLW4psJlC9Wyk27mgUNxiCtbVWZbNw3hq2jFh5Y=' 'sha256-45IZNhthqEYuwfu8VKrZM827nLilOhkLXpKeCdhUp2c=' 'sha256-4dUGyMiZVkRtg6/AHU8KBtVB8zvHWy8K10WfwqiHGbY=' 'sha256-4qiFQh/qcisyNmuSnSobamjCLjDB5nVue7ZYIhT1MWU=' 'sha256-7eOLTKNARcrK1ojdj7BPu3j1pK2izwr2edFoF+tS7Pk=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-8Z3ATe9a+7f0pvB12sdr3Gd4mjs7+rbhr7PbAPsTKZo=' 'sha256-9vZ8IVJPc7ziyGH/Z2xXZnwRycDnQcpgq0Z8BKsSRsI=' 'sha256-AD3FPEnNbPrelMQNPFm3CuL/hTQRCaoke4RbMAlDc6o=' 'sha256-CowoDxROSD4KxBUU2U/3Y6W5u1ikcTrYmhr1LuLRO64=' 'sha256-FDdxSKCvTxPrdo7cIHwmlEEkISbncd0qlfhpj6FrQlU=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-FmQG5rH/4/Ng1cQg1DRo/+6Xk1rX2bKZ4DfwcE1kPek=' 'sha256-G73E908mGzZSzGnycAfYtgzAkAHMoWN+0fdZLpQ+vSE=' 'sha256-Gk9PRJu1FgPlwykASvY1SbMj85cp+pa9BWf58pFy4Oc=' 'sha256-IF5hIovyksgvyA5bkHai7Pnjb2Z+8l41i/qwhB8Z1KQ=' 'sha256-IkoMy5gaSZB78svoNIZIL2ktLgpZKVC/niY+oBHTILk=' 'sha256-K5FreR/1Ce5iCQc2Ugq9iH01YvwD80DyX1hOrlzIoCc=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Lw3hx8XH4ERubGcyW3RrHWvRoHSXf8qmD1zmFroSFh4=' 'sha256-NHGXfs1PJPrwErl+0NgAukWM50xt6EQ7WGJk2uSZn0s=' 'sha256-QmsZAVYpP7wGfRqrAKOQ0ktaO7CsXiHLR0ldB4Yu8pA=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-VPLmbXRWx0tuTXmvLND4BCLRWPvBtel33EATR8PrCLk=' 'sha256-Vw+keQVH2mftoqR/Qq5Qp0jN4YTpRnHVT46QCICi3/o=' 'sha256-XYx/BU84rglS/xEz6LNaWctrDjpSHK4L4jXyWNHeY+c=' 'sha256-XiiBz9FYaftIB+06jZ62B6A6lxryThTA75Ej0JU1QQU=' 'sha256-biiHe0emfmUwcQd5Pyue/Fau47ELBDIFcEj5LYEobr8=' 'sha256-e8170odGJFoMGeKcTjWRUs5iHkAOyFMpt6z2GWfyQ/w=' 'sha256-hXojRWhrR5VCe7U9e/JAHX4fDSXjwbbv/CICNRMSNKU=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-lQL3mqZR+23U1AytzsLBC9QZz1zZuTH93K75PnfdrQQ=' 'sha256-myKAorMEjU3reKGiR37Bw1XXL9TORRX2ro+hM/VAZVY=' 'sha256-oW9mtGDZBcr1TXp/ISeJPyv2cLR2LoQFfJRAso5CpkI=' 'sha256-oXE1mMweKqxud9x1EhispRYth47x2sGgD8ROL2A11R8=' 'sha256-oj9z5dApDIpbuAfdLjO/RXRtWID2WRvcqSyJQK3BAfY=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-pAHB5y5Ayw/9ZxhcPou24Zc4PD02oxioHjIo8s7BiJE=' 'sha256-q5GJLlDxZx1ls779jIdfHXfaehbeTpAda+57VLFGp1w=' 'sha256-sWeKeAk4J4gCR31G762Bg+S9lR/7AKS39tMKredH8xI=' 'sha256-t6v83BuP53QflWP+sgPmocUqQ2WysmAxCaPT69nHo8E=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ=' 'sha256-wmSyCxqgPnZqLaxsKbKyUSXsxEEzc88+GEtglYzp0/s=' 'sha256-xAEpbwn8xdwr5fnkm+D3Uiz0nIk2JSCYYQuAv20J3kM='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/5js0a+/f5T24SeFo9YhAr0flRTF+/e+HRvMDFMY690=' 'sha256-/VJg0iL4BTIOQo1MBGNaCyjASkthShp7aMZCanB9k3A=' 'sha256-3NW+eLW4psJlC9Wyk27mgUNxiCtbVWZbNw3hq2jFh5Y=' 'sha256-4dUGyMiZVkRtg6/AHU8KBtVB8zvHWy8K10WfwqiHGbY=' 'sha256-4qiFQh/qcisyNmuSnSobamjCLjDB5nVue7ZYIhT1MWU=' 'sha256-7eOLTKNARcrK1ojdj7BPu3j1pK2izwr2edFoF+tS7Pk=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-8Z3ATe9a+7f0pvB12sdr3Gd4mjs7+rbhr7PbAPsTKZo=' 'sha256-9vZ8IVJPc7ziyGH/Z2xXZnwRycDnQcpgq0Z8BKsSRsI=' 'sha256-AD3FPEnNbPrelMQNPFm3CuL/hTQRCaoke4RbMAlDc6o=' 'sha256-DrFbe368AVZjUH7VWNCdW00jHnvEZBjbcOWgG3naDWs=' 'sha256-FDdxSKCvTxPrdo7cIHwmlEEkISbncd0qlfhpj6FrQlU=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-FmQG5rH/4/Ng1cQg1DRo/+6Xk1rX2bKZ4DfwcE1kPek=' 'sha256-G73E908mGzZSzGnycAfYtgzAkAHMoWN+0fdZLpQ+vSE=' 'sha256-Gk9PRJu1FgPlwykASvY1SbMj85cp+pa9BWf58pFy4Oc=' 'sha256-H0mLfMsqm9eZMsAm/o29JXIpK/nAjOKRO+LOeoocnPc=' 'sha256-IF5hIovyksgvyA5bkHai7Pnjb2Z+8l41i/qwhB8Z1KQ=' 'sha256-IkoMy5gaSZB78svoNIZIL2ktLgpZKVC/niY+oBHTILk=' 'sha256-K5FreR/1Ce5iCQc2Ugq9iH01YvwD80DyX1hOrlzIoCc=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Lw3hx8XH4ERubGcyW3RrHWvRoHSXf8qmD1zmFroSFh4=' 'sha256-NHGXfs1PJPrwErl+0NgAukWM50xt6EQ7WGJk2uSZn0s=' 'sha256-QmsZAVYpP7wGfRqrAKOQ0ktaO7CsXiHLR0ldB4Yu8pA=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-VPLmbXRWx0tuTXmvLND4BCLRWPvBtel33EATR8PrCLk=' 'sha256-Vw+keQVH2mftoqR/Qq5Qp0jN4YTpRnHVT46QCICi3/o=' 'sha256-XYx/BU84rglS/xEz6LNaWctrDjpSHK4L4jXyWNHeY+c=' 'sha256-biiHe0emfmUwcQd5Pyue/Fau47ELBDIFcEj5LYEobr8=' 'sha256-dNYhf7ePXdHDbxY90NMcJUQo+mnCVELFNro5qzLt5YU=' 'sha256-e8170odGJFoMGeKcTjWRUs5iHkAOyFMpt6z2GWfyQ/w=' 'sha256-hXojRWhrR5VCe7U9e/JAHX4fDSXjwbbv/CICNRMSNKU=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-lQL3mqZR+23U1AytzsLBC9QZz1zZuTH93K75PnfdrQQ=' 'sha256-mmhzxK2QjtcioHjN/ipumnPrI/JVwcdmYOUDMtNUs3U=' 'sha256-myKAorMEjU3reKGiR37Bw1XXL9TORRX2ro+hM/VAZVY=' 'sha256-oW9mtGDZBcr1TXp/ISeJPyv2cLR2LoQFfJRAso5CpkI=' 'sha256-oXE1mMweKqxud9x1EhispRYth47x2sGgD8ROL2A11R8=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-pAHB5y5Ayw/9ZxhcPou24Zc4PD02oxioHjIo8s7BiJE=' 'sha256-q5GJLlDxZx1ls779jIdfHXfaehbeTpAda+57VLFGp1w=' 'sha256-qmdND8qD+fXLt+nhhDUKnfbaKM02fC0a2IilieU3+C8=' 'sha256-sqk6zW65+/Vp6xz9TnTm+SgZQ7mjsM/8AMm41pLXNVQ=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ=' 'sha256-wmSyCxqgPnZqLaxsKbKyUSXsxEEzc88+GEtglYzp0/s=' 'sha256-xAEpbwn8xdwr5fnkm+D3Uiz0nIk2JSCYYQuAv20J3kM='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Data Unifier — Tepna universal ingest front-door</title>
 <style data-inline-src="inline:style:0">
@@ -6645,7 +6645,9 @@ function computeCeilingBaselineArr(spo2, WIN, pct) {
         'Validity sidecars <span class="mini-sub">' +
         scCensus +
         '</span></div>' +
-        scBlock +
+        /* AN EMPTY LEDGER SAYS WHY IT IS EMPTY. A node whose recorder writes no companion publishes
+           `sidecarsReason`, and the heading over nothing read as a list that failed to load. */
+        (sc.length ? scBlock : '<div class="q-note sq-sc-none">' + _sqEsc(sq.sidecarsReason || 'this node lists no sidecar and states no reason') + '</div>') +
         '<div class="q-note" style="margin-top:8px">Every value on these tiles is the byte the node export carries. A <b>—</b> is a measurement that was attempted and did not land, ' +
         'and the note above names the reason against that fact and that channel. A fact that cannot exist on a channel draws no tile at all, and its channel\u2019s scope card counts it with the cause; ' +
         'the export still carries every one of them, with <code>null</code>, its reason and its state, so a machine reader loses nothing the panel drops. ' +
@@ -7553,6 +7555,14 @@ function computeCeilingBaselineArr(spo2, WIN, pct) {
     // never a kernel constant; no other device/node exhibits it.
     HR_ARTIFACT_JUMP: 20, // node-local: BPM jump in 1 sample — always artifact (physiologically impossible)
     HR_ARTIFACT_JUMP_SOFT: 15, // node-local: BPM jump in 1 sample within ±2min of a clock hour — clock-aligned O2Ring artifact
+    /* The ring's own rate doubles for some seconds (nullDoubledPulse below). Bounds measured over 180
+       days of raw O2Ring files, shape only: of 143 still-finger bursts at a clock hour in the two fault
+       periods these keep 109; in every other month they match 4 events. 8 sits one above the fastest
+       genuine arousal this device reported (7 BPM/s, O2RING-HOURLY-HR-ARTIFACT-2026-08-02 §5). */
+    HR_DOUBLED_MIN_RISE: 8, // BPM per 1 s sample
+    HR_DOUBLED_MIN_RATIO: 1.5, // peak / the rate before it; the ring smooths, so a short doubling peaks below 2
+    HR_DOUBLED_MAX_RATIO: 2.3,
+    HR_DOUBLED_MAX_SEC: 90, // a longer excursion is not this fault
     HR_ARTIFACT_MAX_RUN_SEC: 60, // node-local: cap (seconds, ≈samples at O2Ring's ~1 Hz) on how long
     // cleanArtifactHR keeps clamping toward one anchor before giving up on
     // it — see cleanArtifactHR below (OXYDEX-HR-ARTIFACT-RUNAWAY-FIX). A
@@ -7779,6 +7789,107 @@ function computeCeilingBaselineArr(spo2, WIN, pct) {
     }
     return out;
   }
+  /* THE RING'S RATE AGAINST THE HOST, FROM ITS CLOCK LOG (SIGNAL-QUALITY-TABLE-2026-11-14 §3d). Each
+     `read` row is one anchor: the host stamp and the ring-minus-host offset, so the ring's own clock
+     at that instant is the sum of the two. The rate comes from `DexClock.hostAxis` and from nowhere
+     else (Clock Contract §7). A `push` sets the ring's clock and a `reset-suspect` marks a clock that
+     stepped, so the anchors start after the LAST of either that a read follows.
+
+     TWO REFUSALS ARE PRE-STATED HERE, before any rate was computed. `single-window`: with 21 anchors or
+     fewer the axis median covers the whole series and its rate under-reads by a known factor, so no
+     rate is published. `unresolved`: the log states its offset to 0.1 s, so a night whose offsets
+     hold one value bounds the rate and does not measure it. Both keep the read count and the span.
+     THE SIGN is the one `hostAxis` gives: positive means the host gained on the ring, so the ring
+     runs slow.
+     It DECLARES. No stamp of the night moves. */
+  var OXY_RTC_OFFSET_STEP_S = 0.1;
+  function _oxyRtcDrift(night, log) {
+    /** @type {any} */
+    var out = {
+      ppm: null,
+      reason: null,
+      reference: 'host clock, read through the ring clock log',
+      anchors: 0,
+      spanMs: null,
+      resolutionPpm: null,
+      ppmEstimator: null,
+      ppmUncertainty: null,
+      readsBeforeLastSet: 0,
+      axis: null
+    };
+    var st = night && night.stats;
+    var t0 = st ? st.startTs : null,
+      dur = st ? st.durationMin : null;
+    if (typeof t0 !== 'number' || !isFinite(t0) || typeof dur !== 'number' || !isFinite(dur)) {
+      out.reason = 'no-span: this night states no recorded span, so no clock read can be placed inside it';
+      return out;
+    }
+    var t1 = t0 + dur * 60000;
+    var inside = (log || [])
+      .filter(function (e) {
+        return e && e.tMs >= t0 && e.tMs <= t1;
+      })
+      .sort(function (a, b) {
+        return a.tMs - b.tMs;
+      });
+    /* A set that no read follows opens no stretch. The box sets the clock once more when the session
+       ends, and that last `push` must not discard the reads of the whole night. */
+    var reads = [],
+      setPending = false;
+    inside.forEach(function (e) {
+      if (e.event === 'push' || e.event === 'reset-suspect') setPending = true;
+      else if (e.event === 'read' && e.offsetS != null) {
+        if (setPending) {
+          out.readsBeforeLastSet += reads.length;
+          reads = [];
+          setPending = false;
+        }
+        reads.push(e);
+      }
+    });
+    out.anchors = reads.length;
+    if (reads.length < 3) {
+      out.reason = 'too-few-reads: the ring clock log holds ' + reads.length + ' read(s) inside this recording after its last clock set, and a rate needs three';
+      return out;
+    }
+    var h0 = reads[0].tMs,
+      o0 = reads[0].offsetS;
+    out.spanMs = reads[reads.length - 1].tMs - h0;
+    if (out.spanMs > 0) out.resolutionPpm = (OXY_RTC_OFFSET_STEP_S / (out.spanMs / 1000)) * 1e6;
+    var ax =
+      typeof DexClock !== 'undefined' && DexClock && DexClock.hostAxis
+        ? DexClock.hostAxis(
+            reads.map(function (e) {
+              var h = e.tMs - h0;
+              return { devMs: h + (e.offsetS - o0) * 1000, hostMs: h };
+            })
+          )
+        : null;
+    if (!ax) {
+      out.reason = 'no-axis: the clock module is absent from this realm, so no rate was computed';
+      return out;
+    }
+    out.ppmEstimator = ax.ppmEstimator || null;
+    out.axis = {
+      ok: ax.ok === true,
+      independent: ax.independent == null ? null : ax.independent,
+      deviceDrawn: ax.deviceDrawn == null ? null : ax.deviceDrawn,
+      spreadMs: ax.spreadMs == null ? null : ax.spreadMs,
+      stability: ax.stability || null
+    };
+    if (!ax.ok) out.reason = ax.reason || 'the host axis refused and named no reason';
+    else if (ax.independent === false)
+      out.reason = 'unresolved: the ' + reads.length + ' reads hold one offset to the 0.1 s the log states, so the rate is bounded by the resolution beside it and is not measured';
+    else if (ax.ppmEstimator !== 'end-to-end-median') out.reason = 'single-window: ' + reads.length + ' reads sit inside one window of the axis median, and a rate read there is low by a known factor';
+    else if (ax.deviceDrawn === true)
+      out.reason = 'drawn-axis: most steps between the reads hold one value, so the ring column cannot be told from a synthesised counter and its rate is not published';
+    else {
+      out.ppm = ax.ppm;
+      out.ppmUncertainty = ax.stability && ax.stability.ppmUncertainty != null ? ax.stability.ppmUncertainty : null;
+    }
+    return out;
+  }
+
   /* MATCH a decoded night against the sidecar rows and DECLARE — never CORRECT — its RTC verdict.
      Contract:
        reset-suspect inside the night's span ⇒ `rtcResetSuspect=true` + verification BLOCKED (a reset's
@@ -7790,6 +7901,7 @@ function computeCeilingBaselineArr(spo2, WIN, pct) {
          to the same night decoded without a sidecar). */
   function _o2AttachRtcVerification(night, log) {
     if (!night || !night.stats || !isFinite(night.stats.startTs) || !log || !log.length) return;
+    night.rtcDrift = _oxyRtcDrift(night, log);
     var t0 = night.stats.startTs;
     /* API sweep F009 — the global isFinite reads null as 0, so a refused duration shrank the reset
        window to one instant. A refused span has no end, so the reset test reads every row after t0. */
@@ -8855,6 +8967,73 @@ function computeCeilingBaselineArr(spo2, WIN, pct) {
       }
     }
     return cleaned;
+  }
+
+  /* The ring counts each beat twice for 8 to 45 s: the rate ramps up, holds near 2x, and ramps back, with
+     the finger still. The ramp is under cleanArtifactHR's one-sample bars, so both filters passed it and
+     detectSpikes listed it as an arousal (61 of 95 spikes over 22 nights, 2026-08-06 to 08-29).
+     The raw finger PPG of the same ring keeps the true rate through it, so the rate was never measured:
+     the samples become null, not the baseline. Clock position is not read: a real arousal near an hour
+     must survive. Motion must be PRESENT and zero; a file with no motion column cannot show a still
+     finger, so nothing is nulled there. Returns the count of samples nulled. */
+  function nullDoubledPulse(rows) {
+    const n = rows.length;
+    const med = (v) => v.slice().sort((x, y) => x - y)[v.length >> 1];
+    const present = (lo, hi) => {
+      const out = [];
+      for (let k = Math.max(0, lo); k < Math.min(n, hi); k++) if (_has(rows[k].hr)) out.push(rows[k].hr);
+      return out;
+    };
+    let nulled = 0;
+    let resume = 1;
+    for (let i = 1; i < n; i++) {
+      if (i < resume || !_has(rows[i].hr) || !_has(rows[i - 1].hr)) continue;
+      if (rows[i].hr - rows[i - 1].hr < CFG.HR_DOUBLED_MIN_RISE) continue;
+      const before = present(i - 60, i - 10);
+      if (before.length < 30) continue;
+      const base = med(before);
+      const settled = base * 1.1;
+      let from = i;
+      while (from > 0 && i - from < 30 && _has(rows[from - 1].hr) && rows[from - 1].hr > settled) from--;
+      let to = i;
+      while (to < n && to - from <= CFG.HR_DOUBLED_MAX_SEC && (!_has(rows[to].hr) || rows[to].hr > settled)) to++;
+      if (to >= n || to - from > CFG.HR_DOUBLED_MAX_SEC) continue; // no observed return
+      const ratio = Math.max(...present(from, to)) / base;
+      if (ratio < CFG.HR_DOUBLED_MIN_RATIO || ratio > CFG.HR_DOUBLED_MAX_RATIO) continue;
+      let still = true;
+      for (let k = from; k < to; k++) if (rows[k].motion !== 0) still = false;
+      if (!still) continue;
+      const after = present(to, to + 20);
+      if (after.length < 10 || med(after) > base * 1.12) continue;
+      for (let k = from; k < to; k++) {
+        if (!_has(rows[k].hr)) continue;
+        rows[k].hr = null;
+        rows[k].hrArtifact = true;
+        rows[k].hrWithheld = 'pulse-doubled';
+        nulled++;
+      }
+      resume = to;
+    }
+    return nulled;
+  }
+
+  /* One entry per run of adjacent rows withheld for one reason. */
+  function oxyWithheldSpans(rows) {
+    const out = [];
+    let open = null;
+    for (const r of rows) {
+      if (!r.hrWithheld) {
+        open = null;
+        continue;
+      }
+      if (!open || open.reason !== r.hrWithheld) {
+        open = { reason: r.hrWithheld, startMs: r.tMs, endMs: r.tMs, n: 0 };
+        out.push(open);
+      }
+      open.endMs = r.tMs;
+      open.n++;
+    }
+    return out;
   }
 
   // Post-spike-detection clock filter: removes spikes whose timestamp falls within
@@ -11384,6 +11563,7 @@ function computeCeilingBaselineArr(spo2, WIN, pct) {
     var _odiOverridden = odiDrop !== DexKernel.K.ODI_DROP;
     var warmupTrim = trimSensorWarmup(rows); // FIRST — drop device warm-up/cool-down placeholder edge rows (OXYDEX-HR-ARTIFACT-RUNAWAY-FIX Fix 2)
     var artifactsCleaned = cleanArtifactHR(rows); // then clean HR before any analysis
+    const pulseDoubled = nullDoubledPulse(rows); // the slower-ramped doubling the line above cannot see
     var date = rows.length ? fmtDate(rows[0].t) : 'Unknown';
     var t0Ms = rows.length ? rows[0].tMs : null; // CLOCK-UNIFY per-recording anchor
     /* THE TRIPWIRE RUNS ON EVERY NIGHT, not on suspicion — a step is only visible against the file's
@@ -11423,6 +11603,7 @@ function computeCeilingBaselineArr(spo2, WIN, pct) {
        none of them and this count is the whole count. */
     if (_oorSpo2In > 0) stats.spo2OutOfRange = _oorSpo2In;
     stats.artifactHrCleaned = artifactsCleaned;
+    if (pulseDoubled > 0) stats.artifactHrDoubled = pulseDoubled; // present only when it fired, like the trim counts below
     // EXPORT-INVARIANCE (OXYDEX-HR-ARTIFACT-RUNAWAY-FIX Fix 2): attach the trim counts ONLY when a trim
     // actually fired. `stats` is serialized WHOLESALE into the export (oxyBuildNightElement: stats:n.stats),
     // so an always-present `sensorWarmupTrimmed:0` would move EVERY night's export bytes — including the
@@ -11919,6 +12100,8 @@ function computeCeilingBaselineArr(spo2, WIN, pct) {
        moves every night's export bytes once — the detail lists are conditional, as `clockResyncs`
        already is in ECGDex. */
     night_obj.clockSeamScan = seamSummary(_seamScan);
+    // SIGNAL-QUALITY-TABLE-2026-11-14 §7 — read by `oxySignalQuality` alone, so no light export carries it.
+    night_obj.sqCensus = oxySqCensus(_whole);
     /* THE DROP COUNT TRAVELS THE SAME WAY, for the same reason: a night that lost rows published the
        same shape as a night that lost none (row `2026-11-25-three-parsers-drop-rows-without-a-count`).
        `parseCSV` rides the count on the array it returns, and `rows` here IS that array, so the count
@@ -11965,6 +12148,9 @@ function computeCeilingBaselineArr(spo2, WIN, pct) {
        runs fine and produces plausible numbers from the same exports.
        Same 1 Hz uniform grid + explicit holes as spo2Series, from the same rows. */
     night_obj.hrSeries = oxyBuildSpo2Series(_whole, t0Ms, 'hr');
+    /* This node withheld these samples; the ring did report them. Present only when it happened. */
+    const _withheld = oxyWithheldSpans(_whole);
+    if (_withheld.length) night_obj.hrWithheld = _withheld;
     // Asleep/Awake per 30-s epoch — see computeSleepWake. Additive; null under 1 h or without stamps.
     night_obj.sleepWake = computeSleepWake(rows, t0Ms);
     /* MEASUREMENT-PROVENANCE-ROADMAP §3 — the END of the measured window, from the last stamped row
@@ -13077,6 +13263,7 @@ function computeCeilingBaselineArr(spo2, WIN, pct) {
       if (hrv.hrFloor > 65) f.push({ code: 'HRV_FLOOR_HIGH(' + hrv.hrFloor + ')', sev: 'info' });
     }
     if (stats.artifactHrCleaned > 0) f.push({ code: 'HR_ARTIFACT_CLEANED(' + stats.artifactHrCleaned + ')', sev: 'info' });
+    if (stats.artifactHrDoubled > 0) f.push({ code: 'HR_DOUBLED_REMOVED(' + stats.artifactHrDoubled + ')', sev: 'info' });
     if (stats.artifactSpikesRemoved > 0) f.push({ code: 'CLOCK_SPIKES_REMOVED(' + stats.artifactSpikesRemoved + ')', sev: 'info' });
     if (stats.sensorWarmupTrimmed > 0) f.push({ code: 'SENSOR_WARMUP_TRIMMED(' + stats.sensorWarmupTrimmed + ')', sev: 'info' });
     if (stats.sensorCooldownTrimmed > 0) f.push({ code: 'SENSOR_COOLDOWN_TRIMMED(' + stats.sensorCooldownTrimmed + ')', sev: 'info' });
@@ -13293,6 +13480,138 @@ function computeCeilingBaselineArr(spo2, WIN, pct) {
       pulseSamplesOverRun: pulseSeen,
       pulseFrozenOverRun: pulseFrozen,
       stuck: best >= bar && pulseFrozen === true
+    };
+  }
+
+  /* THE SAMPLE CENSUS OF THE SIGNAL-QUALITY TABLE (SIGNAL-QUALITY-TABLE-2026-11-14 §7), one pass over
+     the WHOLE recording, before the settle cut. It counts and it changes nothing.
+
+     · COVERAGE is readings against the instants the envelope holds at the median step. A stamp counts
+       once, so a repeated row adds no coverage. A clock that runs backwards gives the envelope no
+       length, so the share refuses (owner ruling 2026-09-17: a discontinuity refuses).
+     · FLATLINE applies the fault rule this node already states for each channel. Pulse: a run of 30
+       equal readings (`computeHRFlatlines`). SpO2: a run at the `_spo2RunCensus` bar over which the
+       pulse holds one value too, because a healthy sleeper holds one SpO2 value for longer than that
+       bar (126 such runs in the corpus that comment measures). A plateau with a moving pulse is
+       counted beside the share and never in it. Motion: an unbroken NON-ZERO stretch at the
+       `_motionColumnStuck` bar, because a resting ring reads 0. */
+  var OXY_SQ_PULSE_RUN = 30;
+  function oxySqCensus(rows) {
+    var KEYS = ['spo2', 'hr', 'motion'];
+    var n = rows ? rows.length : 0;
+    var steps = [],
+      prevT = null,
+      firstT = null,
+      lastT = null,
+      stamps = 0,
+      backwards = false,
+      i;
+    var fin = function (v) {
+      return typeof v === 'number' && isFinite(v);
+    };
+    var ch = {};
+    KEYS.forEach(function (k) {
+      ch[k] = { samples: 0, atStamp: 0, flatSamples: 0, flatRuns: 0, plateauSamples: 0, plateauRuns: 0, undecidedRuns: 0, bar: null };
+    });
+    var seenAt = { spo2: null, hr: null, motion: null };
+    for (i = 0; i < n; i++) {
+      var r = rows[i];
+      var t = r && fin(r.tMs) ? r.tMs : null;
+      if (t != null) {
+        if (firstT == null) firstT = t;
+        if (prevT != null) {
+          if (t < prevT) backwards = true;
+          else if (t > prevT) {
+            steps.push(t - prevT);
+            stamps++;
+          }
+        } else stamps++;
+        prevT = t;
+        lastT = t;
+      }
+      for (var ki = 0; ki < 3; ki++) {
+        var key = KEYS[ki];
+        if (!r || !fin(r[key])) continue;
+        ch[key].samples++;
+        if (t != null && seenAt[key] !== t) {
+          ch[key].atStamp++;
+          seenAt[key] = t;
+        }
+      }
+    }
+    steps.sort(function (a, b) {
+      return a - b;
+    });
+    var stepMs = steps.length ? steps[steps.length >> 1] : null;
+    var expected = stepMs && !backwards ? Math.round((lastT - firstT) / stepMs) + 1 : null;
+    var run = { s: -1, v: null };
+    /* One closed run of equal SpO2 or pulse readings, rows `a` to `b`. */
+    function closeEqual(key, a, b) {
+      var len = b - a + 1;
+      if (a < 0 || len < ch[key].bar) return;
+      if (key === 'hr') {
+        ch.hr.flatRuns++;
+        ch.hr.flatSamples += len;
+        return;
+      }
+      var first = null,
+        seen = 0,
+        moved = false;
+      for (var j = a; j <= b; j++) {
+        var h = rows[j].hr;
+        if (!fin(h)) continue;
+        seen++;
+        if (first === null) first = h;
+        else if (h !== first) moved = true;
+      }
+      if (seen < 2) ch.spo2.undecidedRuns++;
+      else if (moved) {
+        ch.spo2.plateauRuns++;
+        ch.spo2.plateauSamples += len;
+      } else {
+        ch.spo2.flatRuns++;
+        ch.spo2.flatSamples += len;
+      }
+    }
+    ch.hr.bar = OXY_SQ_PULSE_RUN;
+    ch.spo2.bar = Math.min(SPO2_STUCK_RUN_SAMPLES, Math.ceil(SPO2_STUCK_RUN_FRAC * ch.spo2.samples));
+    ch.motion.bar = Math.min(MOTION_STUCK_RUN_SAMPLES, Math.ceil(MOTION_STUCK_RUN_FRAC * ch.motion.samples));
+    ['spo2', 'hr'].forEach(function (key) {
+      run.s = -1;
+      run.v = null;
+      for (i = 0; i < n; i++) {
+        var v = rows[i] ? rows[i][key] : null;
+        if (run.s >= 0 && v === run.v) continue;
+        if (run.s >= 0) closeEqual(key, run.s, i - 1);
+        run.s = fin(v) ? i : -1;
+        run.v = fin(v) ? v : null;
+      }
+      if (run.s >= 0) closeEqual(key, run.s, n - 1);
+    });
+    var mo = 0;
+    function closeMotion() {
+      if (mo > 0 && mo >= ch.motion.bar) {
+        ch.motion.flatRuns++;
+        ch.motion.flatSamples += mo;
+      }
+      mo = 0;
+    }
+    for (i = 0; i < n; i++) {
+      var m = rows[i] ? rows[i].motion : null;
+      if (!fin(m)) continue; // an unread cell bridges, as it does in `_motionColumnStuck`
+      if (m === 0) closeMotion();
+      else mo++;
+    }
+    closeMotion();
+    return {
+      rows: n,
+      stamps: stamps,
+      stepSec: stepMs ? stepMs / 1000 : null,
+      expected: expected,
+      spanMs: firstT != null && !backwards ? lastT - firstT : null,
+      backwards: backwards,
+      minSamples: SPO2_STUCK_MIN_SAMPLES,
+      channels: ch
     };
   }
 
@@ -18017,6 +18336,260 @@ function computeCeilingBaselineArr(spo2, WIN, pct) {
     return any ? out : null;
   }
 
+  // ═══ SIGNAL QUALITY — the shared table's fourth adopter (SIGNAL-QUALITY-TABLE-2026-11-14 §7) ═════
+  /* THE SPINE, RESOLVED AT CALL TIME, as `ppgdex-dsp.js` does it: a module-scope alias would oblige
+     every realm that merely LOADS this file to carry `sq-table.js`, and only a rich export and the
+     night panel ask for the table. A realm without the file throws here, by name. */
+  function _sqSpine() {
+    var S = typeof SQTable !== 'undefined' ? SQTable : undefined;
+    if (!S) throw new Error('sq-table.js is absent from this realm, so no signal-quality fact can be computed here (SIGNAL-QUALITY-TABLE-2026-11-14 §7.4)');
+    return S;
+  }
+  function _sqCell(value, unit, reason, extra) {
+    return _sqSpine().sqCell(value, unit, reason, extra);
+  }
+
+  /* THE ONE LANE THIS TABLE READS (§3b). The ring clock log reaches a night through
+     `_o2AttachRtcVerification`, which runs for a ring-format file alone. */
+  var _OXY_LANES = {
+    rtcLog: function (n, h) {
+      if (n && (n.timingSource || n.rtcResetSuspect || (n.rtcDrift && n.rtcDrift.anchors > 0))) return { state: 'read', reason: null };
+      if (n && n.rtcDrift) return { state: 'not-read', reason: 'the reader ran and placed no row: the log that arrived holds no clock read inside or near this night' };
+      if (n && n.rtcSidecarReason) return { state: 'not-read', reason: n.rtcSidecarReason };
+      if (n && n._o2BinSource !== true) return { state: 'not-read', reason: 'the reader runs for a ring-format file, and this night arrived in another format' };
+      return { state: 'absent', reason: h.absentWhy('_RTCLOG.csv', 'the drift of the ring clock over this night is unknown') };
+    }
+  };
+
+  /* THE SIDECAR LEDGER'S ROWS. The names are a projection of the registry in
+     `tools/sidecar-census.mjs`, and the `sidecar-census` gate reds when this list drops one. */
+  var _OXY_NO_POLAR = 'the box writes it beside a chest or armband stream, which this node does not ingest';
+  var _OXY_NIGHT_LOG = 'which binds to no stream, and no reader stands here';
+  var _OXY_SIDECAR_LEDGER = [
+    { key: 'PPGRUNS', file: '_PPGRUNS.txt', label: 'Signal gaps — optical', state: 'not-applicable', reason: _OXY_NO_POLAR },
+    { key: 'PPGSEAMS', file: '_PPGSEAMS.txt', label: 'Clock jumps — optical', state: 'not-applicable', reason: _OXY_NO_POLAR },
+    { key: 'ACCRUNS', file: '_ACCRUNS.txt', label: 'Signal gaps — motion', state: 'not-applicable', reason: _OXY_NO_POLAR },
+    {
+      key: 'PPG2WRUNS',
+      file: '_PPG2WRUNS.txt',
+      label: 'Signal gaps — optical, 2nd stream',
+      state: 'not-read',
+      reason: 'the waveform card of this node reads it beside the two-wavelength stream, and no cell of this table does'
+    },
+    { key: 'ACCRAWRUNS', file: '_ACCRAWRUNS.txt', label: 'Signal gaps — motion, raw stream', state: 'not-applicable', reason: _OXY_NO_POLAR },
+    { key: 'ACCSEAMS', file: '_ACCSEAMS.txt', label: 'Clock jumps — motion', state: 'not-applicable', reason: _OXY_NO_POLAR },
+    { key: 'ECGRUNS', file: '_ECGRUNS.txt', label: 'Signal gaps — ECG', state: 'not-applicable', reason: _OXY_NO_POLAR },
+    { key: 'ECGSEAMS', file: '_ECGSEAMS.txt', label: 'Clock jumps — ECG', state: 'not-applicable', reason: _OXY_NO_POLAR },
+    { key: 'HRSEAMS', file: '_HRSEAMS.txt', label: 'Clock jumps — heart rate', state: 'not-applicable', reason: _OXY_NO_POLAR },
+    { key: 'PPISEAMS', file: '_PPISEAMS.txt', label: 'Clock jumps — beat intervals', state: 'not-applicable', reason: _OXY_NO_POLAR },
+    { key: 'RADIOCLOCK', file: '_RADIOCLOCK.csv', label: 'Radio clock log', state: 'not-read', reason: 'a log of the radio clock, ' + _OXY_NIGHT_LOG },
+    { key: 'LINK', file: '_LINK.csv', label: 'Bluetooth link log', state: 'not-read', reason: 'one file per night, ' + _OXY_NIGHT_LOG },
+    { key: 'RTCLOG', file: '_RTCLOG.csv', label: 'Ring clock log', lane: 'rtcLog' },
+    {
+      key: 'OXYFRAME',
+      file: '_OXYFRAME.txt',
+      label: 'Ring contact log',
+      state: 'not-read',
+      reason: 'the box writes the finger-contact flag of each ring frame here, and this node has no reader for it'
+    },
+    { key: 'CLOCK', file: '_CLOCK.csv', label: 'Host clock log', state: 'not-read', reason: 'a journal of what disciplined the host clock, ' + _OXY_NIGHT_LOG },
+    { key: 'PMDARRIVAL', file: '_PMDARRIVAL.csv', label: 'Packet arrival log', state: 'not-applicable', reason: _OXY_NO_POLAR },
+    { key: 'CLOCKSYNC', file: 'CLOCKSYNC.csv', label: 'Device clock sync log', state: 'not-read', reason: 'a log of each clock-sync event and its skew, and no reader stands here' },
+    { key: 'PMDNEG', file: 'PMDNEG.csv', label: 'Stream rate agreement log', state: 'not-applicable', reason: _OXY_NO_POLAR },
+    { key: 'STARTS', file: 'STARTS.csv', label: 'Daemon start log', state: 'not-read', reason: 'a journal of each daemon start, ' + _OXY_NIGHT_LOG },
+    { key: 'WORN', file: 'WORN.csv', label: 'Wear state log', state: 'not-read', reason: 'a journal of the wear state of each device, ' + _OXY_NIGHT_LOG },
+    { key: 'WEDGEFIRE', file: 'WEDGEFIRE.csv', label: 'Device wedge log', state: 'not-read', reason: 'a journal of each device the box found wedged, ' + _OXY_NIGHT_LOG },
+    { key: 'ADAPTERHCI', file: 'ADAPTERHCI.csv', label: 'Radio health log', state: 'not-read', reason: 'a health report for each radio, ' + _OXY_NIGHT_LOG },
+    { key: 'OXYLIFE', file: 'OXYLIFE.csv', label: 'Ring lifecycle log', state: 'not-read', reason: 'the ring writes this lifecycle journal, and this node has no reader for it' },
+    { key: 'SESSIONDETECT', file: 'SESSIONDETECT.csv', label: 'CPAP session detector log', state: 'not-applicable', reason: 'the CPAP shadow runner writes it, and this node ingests no CPAP stream' },
+    { key: 'AS11CLOCK', file: 'AS11CLOCK.csv', label: 'CPAP device clock log', state: 'not-applicable', reason: 'the CPAP clock discipline writes it, and this node ingests no CPAP stream' }
+  ];
+
+  /* A NIGHT THAT CAME BACK FROM AN EXPORT HOLDS NO SAMPLE, so no cell of the table exists for it. The
+     caller gets `null` and prints this sentence, never a table of invented absences. */
+  var OXY_SQ_NO_CENSUS = 'no-census: this night carries no sample census, because it came from an export and not from a recording';
+
+  /* ── THE TEN FACTS, PER CHANNEL (§3) ─────────────────────────────────────────────────────────────
+     Three channels: SpO2, pulse rate and motion, the three columns a ring night carries. Each cell
+     that holds no number names its reason and its state (owner ruling 2026-11-27, board #9467):
+     `failed` draws with the reason, and `not-applicable` is a fact that cannot exist here. */
+  function oxySignalQuality(n, opts) {
+    opts = opts || {};
+    var q = n && n.sqCensus;
+    if (!q) return null;
+    var NA = { state: 'not-applicable' };
+    var U = {
+      sqi: 'mean quality score, 0 to 1',
+      cov: '% of the recorded envelope with a reading',
+      timing: 'ppm of the device rate against the host axis',
+      drift: 'ppm of the night rate against a named reference',
+      snr: 'ratio of in-band to out-of-band power',
+      mains: 'ratio of mains-band to in-band power',
+      rail: 'samples at the rail'
+    };
+    var NO_SQI = 'no-score: the ring states no quality value beside its readings, and this node scores none';
+    var NO_TIMING = 'one-clock: every row of a ring night carries the ring’s own stamp and no host stamp, so no rate exists per sample — the night drift reads the ring clock log instead';
+    var NO_SPECTRUM = 'no-waveform: this channel is one derived number a second, so it has no signal band and no mains band';
+    var wins = Array.isArray(n.tchEpochs) ? n.tchEpochs : null;
+    var split = Array.isArray(n.clockSeamRefusals) ? n.clockSeamRefusals.length : 0; // absence-ok: the night writes the list only when a seam refused a window, so no list is a count of none
+
+    function coverage(c) {
+      var ok = q.expected != null && q.expected > 1;
+      return _sqCell(
+        ok ? Math.min(100, (100 * c.atStamp) / q.expected) : NaN,
+        U.cov,
+        q.backwards
+          ? 'clock-seam: the stamps of this recording run backwards, so its envelope has no length to take a share of'
+          : 'too-short: this recording holds fewer than two stamps, so it has no envelope',
+        { samples: c.samples, rows: q.rows, expected: q.expected, stepSec: q.stepSec, spanMs: q.spanMs }
+      );
+    }
+    function epochs(field) {
+      var held = wins
+        ? wins.filter(function (w) {
+            return w && typeof w[field] === 'number' && isFinite(w[field]);
+          }).length
+        : NaN;
+      return _sqCell(held, 'windows', 'no-walk: this night holds no five-minute window series', { of: wins ? wins.length : null, splitBySeam: split });
+    }
+    function flat(c, unit, extra) {
+      var tooShort = c.samples < q.minSamples;
+      var undecided = !tooShort && c.undecidedRuns > 0;
+      return _sqCell(
+        tooShort || undecided ? NaN : (100 * c.flatSamples) / c.samples,
+        unit,
+        tooShort
+          ? 'too-short: ' + c.samples + ' readings, and a constant run says nothing under ' + q.minSamples
+          : 'no-pulse: ' + c.undecidedRuns + ' long constant run(s) hold no pulse reading, so a resting sleeper and a dead sensor cannot be told apart',
+        Object.assign({ runs: c.flatRuns, samples: c.flatSamples, of: c.samples, runLimitSamples: c.bar }, extra || {})
+      );
+    }
+    function rail(why) {
+      return _sqCell(NaN, U.rail, why, NA);
+    }
+    function column(stream, scope, cells) {
+      return Object.assign({ stream: stream, scopeNote: scope, inputNote: null }, cells);
+    }
+    /* A COLUMN THE RECORDING DOES NOT HOLD is ten absences with one cause. */
+    function noInput(stream, why) {
+      var out = { stream: stream, scopeNote: null, inputNote: why };
+      [
+        ['nodeSqi', U.sqi],
+        ['coverage', U.cov],
+        ['epochs', 'windows'],
+        ['timing', U.timing],
+        ['drift', U.drift],
+        ['reference', 'difference against a second instrument'],
+        ['flatline', '% of samples'],
+        ['rail', U.rail],
+        ['snr', U.snr],
+        ['mains', U.mains]
+      ].forEach(function (f) {
+        out[f[0]] = _sqCell(NaN, f[1], why, NA);
+      });
+      out.sidecarEffect = effect([]);
+      return out;
+    }
+    function effect(changed) {
+      return {
+        changed: changed,
+        unchanged: ['nodeSqi', 'coverage', 'epochs', 'timing', 'drift', 'reference', 'flatline', 'rail', 'snr', 'mains'].filter(function (k) {
+          return changed.indexOf(k) < 0;
+        }),
+        how: changed.length
+          ? 'the drift cell is computed from the rows of the ring clock log and from nothing else, and no other cell reads a sidecar'
+          : 'no cell of this column reads a sidecar, so its value before and after one is the same number',
+        population: 'the call graph of this table, read cell by cell; the claim is structural and no run was diffed',
+        measuredOn: null
+      };
+    }
+
+    var d = n.rtcDrift || null;
+    var drift = _sqCell(
+      d && typeof d.ppm === 'number' ? d.ppm : NaN,
+      U.drift,
+      d ? d.reason : n.rtcSidecarReason || 'no-time-reference: no ring clock log reached this node with this night, so nothing holds the ring clock against a second one',
+      {
+        reference: d ? d.reference : null,
+        sign: 'positive means the ring clock runs slow against the host',
+        anchors: d ? d.anchors : null,
+        spanMs: d ? d.spanMs : null,
+        resolutionPpm: d ? d.resolutionPpm : null,
+        ppmEstimator: d ? d.ppmEstimator : null,
+        ppmUncertainty: d ? d.ppmUncertainty : null,
+        readsBeforeLastSet: d ? d.readsBeforeLastSet : null
+      }
+    );
+    var ONE_CLOCK = 'one-clock: one ring clock stamps all three columns, so its drift is stated once, on the SpO₂ column';
+
+    var x = opts.ecgFusion && opts.ecgFusion.hrCrossCheck ? opts.ecgFusion.hrCrossCheck : null;
+    var dBpm = x && typeof x.deltaBpm === 'number' && isFinite(x.deltaBpm) ? x.deltaBpm : null;
+    var out = { epochSec: 300, channels: {} };
+    out.channels.spo2 = column('oximetry:spo2', 'This column describes the SpO₂ value the ring states each second, over the whole recording and before the settle cut.', {
+      nodeSqi: _sqCell(NaN, U.sqi, NO_SQI, NA),
+      coverage: coverage(q.channels.spo2),
+      epochs: _sqCell(NaN, 'windows', 'no-walk: the five-minute walk of this node reads pulse and motion, and it places no SpO₂ window', NA),
+      timing: _sqCell(NaN, U.timing, NO_TIMING, NA),
+      drift: drift,
+      reference: _sqCell(NaN, '% SpO₂ against a second oximeter', 'no-reference: no second oximeter reaches this node, and the waveform trend is the same sensor read again', NA),
+      flatline: flat(q.channels.spo2, '% of samples in a run where SpO₂ and pulse both hold one value', {
+        plateauRuns: q.channels.spo2.plateauRuns,
+        plateauSamples: q.channels.spo2.plateauSamples
+      }),
+      rail: rail('legal-ceiling: 100 % is a legal SpO₂ reading, so a sample at the top of the scale is no clip'),
+      snr: _sqCell(NaN, U.snr, NO_SPECTRUM, NA),
+      mains: _sqCell(NaN, U.mains, NO_SPECTRUM, NA),
+      sidecarEffect: effect(['drift'])
+    });
+    out.channels.pulse = q.channels.hr.samples
+      ? column('oximetry:pulse', 'This column describes the pulse rate the ring states each second, after this node removes the readings its artifact rule names.', {
+          nodeSqi: _sqCell(NaN, U.sqi, NO_SQI, NA),
+          coverage: coverage(q.channels.hr),
+          epochs: epochs('hr'),
+          timing: _sqCell(NaN, U.timing, NO_TIMING, NA),
+          drift: _sqCell(NaN, U.drift, ONE_CLOCK, NA),
+          reference: _sqCell(
+            dBpm != null ? Math.abs(dBpm) : NaN,
+            'bpm between the mean pulse rate and the mean ECG heart rate',
+            x
+              ? 'no-mean: the paired ECG night reached this node and one of the two mean rates is absent'
+              : 'no-reference: no paired ECG night reached this node, so no second instrument holds this rate',
+            { signedDeltaBpm: dBpm, ringMeanBpm: x ? x.oxyMeanHr : null, ecgMeanBpm: x ? x.ecgMeanHr : null }
+          ),
+          flatline: flat(q.channels.hr, '% of samples in a run of equal pulse readings'),
+          rail: rail('no-range: the ring declares no full-scale range for its pulse rate, so no rail is known'),
+          snr: _sqCell(NaN, U.snr, NO_SPECTRUM, NA),
+          mains: _sqCell(NaN, U.mains, NO_SPECTRUM, NA),
+          sidecarEffect: effect([])
+        })
+      : noInput('oximetry:pulse', 'no-input: this recording holds no pulse reading');
+    out.channels.motion = q.channels.motion.samples
+      ? column('oximetry:motion', 'This column describes the motion count the ring states each second. The count has no declared unit.', {
+          nodeSqi: _sqCell(NaN, U.sqi, NO_SQI, NA),
+          coverage: coverage(q.channels.motion),
+          epochs: epochs('motionIndex'),
+          timing: _sqCell(NaN, U.timing, NO_TIMING, NA),
+          drift: _sqCell(NaN, U.drift, ONE_CLOCK, NA),
+          reference: _sqCell(NaN, 'difference against a second instrument', 'no-reference: no second motion sensor is held against this column', NA),
+          flatline: flat(q.channels.motion, '% of samples in an unbroken non-zero stretch'),
+          rail: rail('no-range: the ring declares no full-scale range for its motion count, so no rail is known'),
+          snr: _sqCell(NaN, U.snr, NO_SPECTRUM, NA),
+          mains: _sqCell(NaN, U.mains, NO_SPECTRUM, NA),
+          sidecarEffect: effect([])
+        })
+      : noInput('oximetry:motion', 'no-input: this recording holds no motion reading');
+    var rr = Object.assign({}, n, { captureOrigin: _sqSpine().sqCaptureOrigin(n.fname || '') });
+    out.sidecars = _OXY_SIDECAR_LEDGER.map(function (row) {
+      return _sqSpine().sqLedgerRow(row, rr, _OXY_LANES);
+    });
+    return out;
+  }
+
+  function _oxySqKeys(n, ecgFusion) {
+    var sq = oxySignalQuality(n, { ecgFusion: ecgFusion });
+    return sq ? { signalQuality: sq } : { signalQuality: null, signalQualityReason: OXY_SQ_NO_CENSUS };
+  }
+
   // Per-night node-export ELEMENT — the single source of the export shape, shared
   // by oxydex-app.js exportJSON AND OxyDex.compute. opts: { provenance, kernel,
   // ecgFusion, ansAge, code }. compute() passes ecgFusion/ansAge = null (no paired ECG).
@@ -18045,6 +18618,9 @@ function computeCeilingBaselineArr(spo2, WIN, pct) {
          recording. Written only when the night declares one, so a contiguous night's export bytes do
          not move, and `null` is never spelled as a full-coverage number. */
       ...(n.coverage ? { coverage: n.coverage } : {}),
+      /* RICH ONLY, and per night for the reason `coverage` is: a quality claim describes ONE recording.
+         A caller that does not ask gets the same bytes as before the key existed. */
+      ...(opts.rich ? _oxySqKeys(n, _ecgFusion) : {}),
       ...(n.sessionSplit ? { sessionSplit: n.sessionSplit } : {}),
       ...(n.startSource ? { startSource: n.startSource } : {}),
       ...(Array.isArray(n.clockSeams) && n.clockSeams.length ? { clockSeams: n.clockSeams } : {}),
@@ -18546,9 +19122,38 @@ function computeCeilingBaselineArr(spo2, WIN, pct) {
         n: n.hrSeries.length,
         values: n.hrSeries
       };
+      if (n.hrWithheld) {
+        block.hr.withheld = n.hrWithheld;
+        block.hr.withheldDoc =
+          'Spans where the device DID report a rate and this node set it to null, each with its reason. pulse-doubled = the ring counted each beat twice. startMs/endMs are the first and last sample (floating ms).';
+      }
     }
     return block;
   }
+  /* THE AXIS OF THE RING CLOCK LOG, in the field set ECGDex established. One builder for the app's export
+     and for `OxyDex.compute`: only the app holds a night with a log attached. It is written only when
+     three or more reads built an axis, so a night without the log keeps its export bytes. `applied` is
+     false by construction: the log declares a rate, and no stamp of the night moves. */
+  function oxyAttachHostAxis(out, night) {
+    var d = night && night.rtcDrift && night.rtcDrift.axis ? night.rtcDrift : null;
+    if (d)
+      out.recording.hostAxis = {
+        ok: d.axis.ok,
+        applied: false,
+        source: 'ring-clock-log',
+        anchors: d.anchors,
+        ppm: d.ppm,
+        ppmReason: d.reason,
+        ppmEstimator: d.ppmEstimator,
+        independent: d.axis.independent,
+        deviceDrawn: d.axis.deviceDrawn,
+        spreadMs: d.axis.spreadMs,
+        spanMs: d.spanMs,
+        stability: d.axis.stability
+      };
+    return out;
+  }
+
   function oxyComputeNight(input, fname, epochWindow) {
     var rows = _oxyRowsFromInput(input);
     if (!rows || rows.length < 1) return null;
@@ -18564,7 +19169,14 @@ function computeCeilingBaselineArr(spo2, WIN, pct) {
     var night = oxyComputeNight(input, fname, opts.epochWindow);
     if (!night) return null;
     var kfmt = opts.kernel ? { version: opts.kernel.VERSION, hash: opts.kernel.HASH } : null;
-    var el = oxyBuildNightElement(night, { provenance: opts.provenance !== undefined ? opts.provenance : null, kernel: kfmt, ecgFusion: null, ansAge: null, code: opts.code || null });
+    var el = oxyBuildNightElement(night, {
+      provenance: opts.provenance !== undefined ? opts.provenance : null,
+      kernel: kfmt,
+      ecgFusion: null,
+      ansAge: null,
+      code: opts.code || null,
+      rich: opts.rich === true
+    });
     var t0 = night.t0Ms != null ? night.t0Ms : null;
     var schema = {
       name: 'ganglior.node-export',
@@ -18637,6 +19249,7 @@ function computeCeilingBaselineArr(spo2, WIN, pct) {
        on this one road that reading is wrong, and the key names which. Conditional like the four
        above, so a night decoded without a sidecar keeps its export bytes. */
     if (night.rtcSidecarReason) _out.recording.rtcSidecarReason = night.rtcSidecarReason;
+    oxyAttachHostAxis(_out, night);
     /* ── WHETHER A SEAM SIDECAR WAS READ AT ALL — UNCONDITIONALLY ────────────────────────────
        Owner ruling 2026-11-05 (board #3569), re-stated as D17 on 2026-11-06: a recording with no
        seam sidecar reads seam status UNKNOWN, never seam-free, and an export silent about the
@@ -18667,6 +19280,11 @@ function computeCeilingBaselineArr(spo2, WIN, pct) {
   };
   OxyDex.computeNight = oxyComputeNight;
   OxyDex.buildNightElement = oxyBuildNightElement;
+  OxyDex.signalQuality = oxySignalQuality;
+  OxyDex.SQ_NO_CENSUS = OXY_SQ_NO_CENSUS;
+  OxyDex.sqCensus = oxySqCensus;
+  OxyDex.rtcDrift = _oxyRtcDrift;
+  OxyDex.attachHostAxis = oxyAttachHostAxis;
   OxyDex.buildMeasurementBlocks = oxyBuildMeasurementBlocks;
   OxyDex.bundleCodeIdentity = oxyBundleCodeIdentity;
   OxyDex.buildGangliorEvents = oxyBuildGangliorEvents;
@@ -19363,6 +19981,7 @@ function computeCeilingBaselineArr(spo2, WIN, pct) {
     parseCSV,
     parseTime,
     cleanArtifactHR,
+    nullDoubledPulse,
     trimSensorWarmup,
     filterArtifactSpikes,
     computeCT94,
@@ -30974,6 +31593,8 @@ __exports.PulseDex = window.PulseDex;
       // B3 — the warm-up block the pass tested, and whether a producer declared it or the default ran
       warmupWindow: c.warmupWindow,
       clampSat,
+      // SIGNAL-QUALITY-TABLE-2026-11-14 §7 — read by `glucoSignalQuality` alone, so no light export carries it.
+      sqCensus: gdSqCensus(frame, c.cadence, clampSat),
       tier: t.tier,
       tierLabel: t.label,
       tierMsg: t.msg,
@@ -31885,8 +32506,189 @@ __exports.PulseDex = window.PulseDex;
     return out;
   }
 
+  // ═══ SIGNAL QUALITY — the shared table's sixth adopter (SIGNAL-QUALITY-TABLE-2026-11-14 §7) ══════
+  /* THE SPINE, RESOLVED AT CALL TIME, as `ppgdex-dsp.js` does it: a module-scope alias would oblige
+     every realm that merely LOADS this file to carry `sq-table.js`, and only a rich export and the
+     page ask for the table. A realm without the file throws here, by name. */
+  function _sqSpine() {
+    const S = typeof SQTable !== 'undefined' ? SQTable : undefined;
+    if (!S) throw new Error('sq-table.js is absent from this realm, so no signal-quality fact can be computed here (SIGNAL-QUALITY-TABLE-2026-11-14 §7.4)');
+    return S;
+  }
+  function _sqCell(value, unit, reason, extra) {
+    return _sqSpine().sqCell(value, unit, reason, extra);
+  }
+
+  /* ONE PASS OVER THE READINGS AS THE FILE HELD THEM. It counts and it changes nothing.
+
+     It reads the RAW frame and not the cleaned grid, for a reason the grid itself creates: the warm-up
+     pass overwrites the gap flag of a cell it suppresses, so a hole inside a warm-up hour is invisible
+     there. A stamp counts once, and a censored `Low` / `High` row counts as a reading: the sensor was
+     on and it reported.
+
+     · FLATLINE is a run of ONE unchanged value that lasts `GD_SQ_FLAT_MIN`. Basis, measured
+       2026-12-19 on one real 28-day wear of 8,094 readings at 5 min: the longest steady run was 16
+       readings, 80 min between its ends, and the number of runs fell by about half for each reading
+       more. Two hours is past the last one seen. One wear and one sensor model is a thin basis, so
+       the cell prints its limit beside the share.
+     · A READING AT A SATURATED RAIL LEAVES THE FLATLINE COUNT. A long low clipped to the bound of the
+       export is one unchanged value by construction, and the rail cell already counts it.
+     · A cadence that fits fewer than `GD_SQ_FLAT_STEPS` steps into the limit cannot tell a stuck
+       sensor from two equal readings, so the cell refuses there. */
+  const GD_SQ_FLAT_MIN = 120;
+  const GD_SQ_FLAT_STEPS = 4;
+  function gdSqCensus(frame, cadence, clampSat) {
+    const T = frame && Array.isArray(frame.tMs) ? frame.tMs : null;
+    const V = frame && Array.isArray(frame.vMgdl) ? frame.vMgdl : null;
+    if (!T || !V || !T.length) return null;
+    const cens = Array.isArray(frame.censored) ? frame.censored : null;
+    const all = (cens ? T.concat(cens.map((q) => q.tMs)) : T.slice()).sort((a, b) => a - b);
+    let stamps = 1;
+    for (let i = 1; i < all.length; i++) if (all[i] !== all[i - 1]) stamps++;
+    const spanMin = (all[all.length - 1] - all[0]) / 60000;
+    const cad = cadence != null && cadence > 0 ? cadence : null;
+
+    const cs = clampSat || {};
+    let lo = Infinity,
+      hi = -Infinity;
+    for (let i = 0; i < V.length; i++) {
+      if (V[i] < lo) lo = V[i];
+      if (V[i] > hi) hi = V[i];
+    }
+    const loSat = !!(cs.floor && cs.floor.saturated),
+      hiSat = !!(cs.ceiling && cs.ceiling.saturated);
+    // the same half-unit window `detectClampSaturation` counts a reading at its bound with
+    const onRail = (v) => (loSat && v - lo < 0.5) || (hiSat && hi - v < 0.5);
+
+    const flatJudged = cad != null && cad * GD_SQ_FLAT_STEPS <= GD_SQ_FLAT_MIN;
+    const gapMin = cad == null ? 0 : Math.max(cad * 2.5, cad + 3); // the hole `clean` refuses to bridge; no run is read without a cadence
+    let flatReadings = 0,
+      flatRuns = 0,
+      longestMin = 0,
+      from = 0;
+    if (flatJudged)
+      for (let i = 1; i <= T.length; i++) {
+        if (i < T.length && V[i] === V[i - 1] && (T[i] - T[i - 1]) / 60000 <= gapMin) continue;
+        const dur = (T[i - 1] - T[from]) / 60000;
+        if (!onRail(V[from])) {
+          if (dur > longestMin) longestMin = dur;
+          if (dur >= GD_SQ_FLAT_MIN) {
+            flatRuns++;
+            flatReadings += i - from;
+          }
+        }
+        from = i;
+      }
+    return {
+      readings: T.length,
+      censoredLow: cens ? cens.filter((q) => q.side === 'low').length : null,
+      censoredHigh: cens ? cens.filter((q) => q.side !== 'low').length : null,
+      stamps: stamps,
+      spanMin: spanMin,
+      cadenceMin: cad,
+      expected: cad == null ? null : Math.round(spanMin / cad) + 1,
+      flatJudged: flatJudged,
+      flatReadings: flatReadings,
+      flatRuns: flatRuns,
+      longestSteadyMin: flatJudged ? Math.round(longestMin) : null,
+      // `detected: null` is a record the clip test could not judge, and it carries the reason
+      railReason: cs.detected == null ? cs.reason || 'clip-test-not-run' : null,
+      railFloor: cs.detected == null ? null : loSat ? cs.floor.count : 0,
+      railCeiling: cs.detected == null ? null : hiSat ? cs.ceiling.count : 0,
+      floorMgdl: loSat ? cs.floor.value : null,
+      ceilingMgdl: hiSat ? cs.ceiling.value : null
+    };
+  }
+
+  /* A SESSION THAT CAME BACK FROM AN EXPORT HOLDS NO READING CENSUS, so no cell exists for it. The
+     caller gets `null` and prints this sentence, never a table of invented absences. */
+  const GLUCO_SQ_NO_CENSUS = 'no-census: this session carries no reading census, because it came from an export and not from a recording';
+
+  /* ── THE TEN FACTS OF THE ONE STREAM THIS NODE READS (§3) ─────────────────────────────────────────
+     Each cell that holds no number names its reason and its state (board #9467): `failed` draws with
+     the reason, and `not-applicable` is a fact that cannot exist here. */
+  function glucoSignalQuality(r) {
+    const q = r && r.sqCensus;
+    if (!q) return null;
+    const NA = { state: 'not-applicable' };
+    const FACTS = ['nodeSqi', 'coverage', 'epochs', 'timing', 'drift', 'reference', 'flatline', 'rail', 'snr', 'mains'];
+    const seams = Array.isArray(r.clockSeams) ? r.clockSeams.length : null;
+    const daily = Array.isArray(r.daily) ? r.daily.length : null;
+    const refused = r.dailyRefused && r.dailyRefused.count != null ? r.dailyRefused.count : null;
+    const nAll = q.readings + (q.censoredLow || 0) + (q.censoredHigh || 0); // absence-ok: the total is of the rows this frame holds, and `censoredChecked` below says whether a producer looked for censored ones
+    const out = { epochSec: 86400, channels: {} };
+    const covOk = !(seams > 0) && q.expected != null && q.expected > 1;
+    out.channels.cgm = {
+      stream: 'glucose:cgm',
+      scopeNote: 'This column describes the readings as the file held them, over the whole wear, warm-up included.',
+      inputNote: null,
+      nodeSqi: _sqCell(
+        NaN,
+        'quality score of the whole stream, 0 to 1',
+        'no-score: this node publishes no score of the stream itself; the data confidence of the page is read off the share of active time',
+        NA
+      ),
+      coverage: _sqCell(
+        covOk ? Math.min(100, (100 * q.stamps) / q.expected) : NaN,
+        '% of the recorded envelope with a reading',
+        seams > 0
+          ? 'clock-seam: the stated zone offset of this file changes ' + seams + ' time(s), so its envelope is not one continuous stretch'
+          : 'cadence-unmeasured: no reading interval was measured, so the envelope holds no known number of readings',
+        { readings: nAll, stamps: q.stamps, expected: q.expected, cadenceMin: q.cadenceMin, spanMin: q.spanMin, seams: seams }
+      ),
+      epochs: _sqCell(daily == null ? NaN : daily, 'days', 'no-walk: this session holds no day table', { refused: refused }),
+      timing: _sqCell(
+        NaN,
+        'ppm of the device rate against the host axis',
+        'one-clock: a CGM export carries the stamp of the sensor and no host column, so there is no second clock to hold its rate against',
+        NA
+      ),
+      drift: _sqCell(NaN, 'ppm of the night rate against a named reference', 'no-walk: one clock reaches this node, so no rate can walk against another', NA),
+      reference: _sqCell(NaN, 'mg/dL against a second instrument', 'no-reference: no fingerstick and no second sensor reaches this node', NA),
+      flatline: _sqCell(
+        q.flatJudged ? (100 * q.flatReadings) / q.readings : NaN,
+        '% of readings in a run of one unchanged value',
+        q.cadenceMin == null
+          ? 'cadence-unmeasured: no reading interval was measured, so a run has no length'
+          : 'cadence-too-coarse: one reading in ' + q.cadenceMin + ' min puts too few readings inside the ' + GD_SQ_FLAT_MIN + ' min limit',
+        { runs: q.flatRuns, readings: q.flatReadings, of: q.readings, runLimitMin: GD_SQ_FLAT_MIN, longestSteadyMin: q.longestSteadyMin }
+      ),
+      rail: _sqCell(
+        q.railReason ? NaN : (100 * (q.railFloor + q.railCeiling + (q.censoredLow || 0) + (q.censoredHigh || 0))) / nAll, // absence-ok: `censoredChecked` beside the value says whether a producer looked for censored rows
+        '% of readings at or past the sensor range',
+        q.railReason + ': the clip test could not judge this record',
+        {
+          atFloor: q.railFloor,
+          atCeiling: q.railCeiling,
+          floorMgdl: q.floorMgdl,
+          ceilingMgdl: q.ceilingMgdl,
+          censoredLow: q.censoredLow,
+          censoredHigh: q.censoredHigh,
+          censoredChecked: q.censoredLow != null,
+          of: nAll
+        }
+      ),
+      snr: _sqCell(NaN, 'ratio of in-band to out-of-band power', 'not-measured: glucose carries no signal band, so there is no in-band power to hold against the rest', NA),
+      mains: _sqCell(NaN, 'ratio of mains-band to in-band power', 'not-measured: one reading in minutes cannot hold a mains line', NA),
+      sidecarEffect: {
+        changed: [],
+        unchanged: FACTS.slice(),
+        how: 'no sidecar reaches this node, so the value of every cell before and after one is the same number',
+        population: 'the sidecar registry of `tools/sidecar-census.mjs`, read row by row: no row names a glucose stream',
+        measuredOn: null
+      }
+    };
+    /* §3b — AN EMPTY LEDGER, AND THE REASON IT IS EMPTY. A glucose file comes from a vendor app, and
+       the box writes no companion for it, so there is none to read and none to miss. */
+    out.sidecars = [];
+    out.sidecarsReason = 'The capture box records no glucose stream, so this node reads no sidecar and misses none.';
+    return out;
+  }
+
   function glucoBuildNodeExport(r, opts) {
     opts = opts || {};
+    // RICH ONLY: a caller that does not ask gets the same bytes as before the key existed.
+    const _sq = opts.rich ? glucoSignalQuality(r) : null;
     // CLAMP-SATURATION HONESTY (GLUCODEX-FOLLOWUPS §2). When the CGM export clipped at the floor (Abbott
     // Lingo 55 mg/dL, etc.) the nocturnal_hypo events fired off that clip floor may be clip ARTIFACTS, not
     // true hypos — surface the clamp fact on `recording.clamp` AND stamp those events `meta.clampFloor:true`
@@ -32166,6 +32968,7 @@ __exports.PulseDex = window.PulseDex;
       /* §∅ — reduced coverage annotates (owner ruling 2026-09-17). The envelope above sees only the
          days that passed `perDay`'s floor; this names each day it refused, with its count and reason. */
       crossNightRefused: r.dailyRefused || null,
+      ...(opts.rich ? { signalQuality: _sq, ...(_sq ? {} : { signalQualityReason: GLUCO_SQ_NO_CENSUS }) } : {}),
       ganglior_events: events,
       reserved: { doc: 'Awaiting other fleet nodes; null until available.' }
     };
@@ -32294,7 +33097,10 @@ __exports.PulseDex = window.PulseDex;
     // Clock Contract §6 — the SELF-INGEST event order, read by the review view in glucodex-app.js so
     // the two surfaces cannot drift. `_evSortKeyMs` is the key the §∅ regression group drives directly.
     sortEventsByClock: _gluSortEvents,
-    _evSortKeyMs: _gluEvSortKey
+    _evSortKeyMs: _gluEvSortKey,
+    signalQuality: glucoSignalQuality,
+    sqCensus: gdSqCensus,
+    SQ_NO_CENSUS: GLUCO_SQ_NO_CENSUS
   };
   // ONE namespaced global (brief §1A). GlucoDex leaks nothing bare (whole DSP is in
   // this IIFE) → no __DEX_NAMESPACED__ suppression gate needed; this is an explicit
@@ -32390,6 +33196,7 @@ __exports.PulseDex = window.PulseDex;
 
   global.GlucoDex = global.GlucoDex || { compute, parseCSV, analyze, genSynthetic, buildNodeExport: glucoBuildNodeExport, _build: glucoBuildNodeExport };
   global.GlucoDex.buildSummaryExport = glucoBuildSummaryExport; // the ⬇ JSON payload, headless
+  global.GlucoDex.signalQuality = glucoSignalQuality; // the shared table of §7, for the page and a node runner
   global.GlucoDex.computeResult = glucoComputeResult; // the session object, before either export
   global.GlucoDex.loadOwnExport = glucoLoadOwnExport; // SELF-INGEST reload (review-mode clinical view)
   // scrub-for-sharing → the SHARED dexScrubExport (D1); lazy delegate, co-load order irrelevant.
@@ -59973,7 +60780,18 @@ __exports.ECGDex = window.ECGDex;
       activity: activity,
       effort: effort,
       sqi: sqi,
-      sqiActivity: sqiActivity
+      sqiActivity: sqiActivity,
+      // SIGNAL-QUALITY-TABLE-2026-11-14 §7 — read by `motionSignalQuality` alone, so no light export carries it.
+      sqCensus: mdSqCensus(
+        [
+          { name: 'acc', rows: acc },
+          { name: 'chestAcc', rows: chest },
+          { name: 'gyro', rows: gyro },
+          { name: 'mag', rows: mag }
+        ],
+        { activity: _actiName, position: posSrc ? (posSrc === acc ? 'acc' : 'chestAcc') : null },
+        t0Ms
+      )
     };
     return summary;
   }
@@ -60193,6 +61011,339 @@ __exports.ECGDex = window.ECGDex;
       '.' +
       p2(d.getUTCMilliseconds(), 3)
     );
+  }
+
+  // ═══ SIGNAL QUALITY — the shared table's fifth adopter (SIGNAL-QUALITY-TABLE-2026-11-14 §7) ══════
+  /* THE SPINE, RESOLVED AT CALL TIME, as `ppgdex-dsp.js` does it: a module-scope alias would oblige
+     every realm that merely LOADS this file to carry `sq-table.js`, and only a rich export and the
+     page ask for the table. A realm without the file throws here, by name. */
+  function _sqSpine() {
+    var S = typeof SQTable !== 'undefined' ? SQTable : undefined;
+    if (!S) throw new Error('sq-table.js is absent from this realm, so no signal-quality fact can be computed here (SIGNAL-QUALITY-TABLE-2026-11-14 §7.4)');
+    return S;
+  }
+  function _sqCell(value, unit, reason, extra) {
+    return _sqSpine().sqCell(value, unit, reason, extra);
+  }
+
+  /* ONE PASS OVER ONE STREAM. It counts and it changes nothing.
+
+     · COVERAGE is stamps with a sample against the instants the envelope holds at the median step. A
+       stamp counts once, so a repeated row adds no coverage. Three things break the envelope and each
+       refuses the share (owner ruling 2026-09-17: a discontinuity refuses): a device counter that
+       stepped, a clock jump the box recorded inside the stream, and stamps that run backwards.
+     · FLATLINE is the rule `ecgdex-dsp.js` states for its motion companion: a run of IDENTICAL
+       triples at least one second long at the rate of this file. One repeated triple is ordinary at
+       rest, and a second of them is a frozen sensor or a repeated radio frame. */
+  var MD_SQ_FLAT_SEC = 1;
+  function mdSqStream(rows, t0Ms) {
+    if (!rows || !rows.length) return null;
+    var base = streamBaseMs(rows),
+      n = rows.length,
+      steps = new Float64Array(n),
+      nSteps = 0,
+      stamps = 0,
+      first = null,
+      prev = null,
+      backwards = false,
+      i;
+    for (i = 0; i < n; i++) {
+      var t = relSecOf(rows[i], t0Ms, base);
+      if (t == null || !isFinite(t)) continue;
+      if (prev === null) {
+        first = t;
+        stamps = 1;
+      } else if (t > prev) {
+        steps[nSteps++] = t - prev;
+        stamps++;
+      } else if (t < prev) backwards = true;
+      prev = t;
+    }
+    var sorted = steps.subarray(0, nSteps).sort();
+    var stepSec = nSteps ? sorted[nSteps >> 1] : null;
+    var flatMin = stepSec ? Math.max(2, Math.ceil(MD_SQ_FLAT_SEC / stepSec - 1e-6)) : null;
+    var flatSamples = 0,
+      flatRuns = 0,
+      run = 1;
+    if (flatMin != null)
+      for (i = 1; i <= n; i++) {
+        var a = rows[i - 1],
+          b = i < n ? rows[i] : null;
+        if (b && b.x === a.x && b.y === a.y && b.z === a.z) {
+          run++;
+          continue;
+        }
+        if (run >= flatMin) {
+          flatRuns++;
+          flatSamples += run;
+        }
+        run = 1;
+      }
+    var at = placeRecordedAccSeams(rows._recordedSeams, rows, t0Ms, base);
+    var seam = _mdSeamState(rows, at.placed, at.unplaced, null);
+    return {
+      samples: n,
+      stamps: stamps,
+      stepSec: stepSec,
+      spanSec: first != null && !backwards ? prev - first : null,
+      expected: stepSec && !backwards ? Math.round((prev - first) / stepSec) + 1 : null,
+      backwards: backwards,
+      resyncs: rows._clockResyncs ? rows._clockResyncs.length : 0, // absence-ok: the parser hangs the list only when it found a step, so no list is a count of none
+      recordedSeams: at.placed,
+      flatSamples: flatSamples,
+      flatRuns: flatRuns,
+      flatMinSamples: flatMin,
+      stuckAxes: stuckAxes(rows),
+      axis: rows._hostAxis || null,
+      runsReason: _mdRunsSidecarState(rows).reason,
+      seamsReason: seam.reason
+    };
+  }
+  /* `walks` names the stream each epoch walk ran over, because a wrist-and-chest drop runs the two
+     walks over two sensors and a column must not borrow the count of the other one. */
+  function mdSqCensus(streams, walks, t0Ms) {
+    var out = { walks: walks, streams: {} };
+    streams.forEach(function (s) {
+      out.streams[s.name] = mdSqStream(s.rows, t0Ms);
+    });
+    return out;
+  }
+
+  /* THE TWO LANES THIS TABLE READS (§3b), each over the accelerometers that arrived. One read sidecar
+     makes the row `read`, and the columns themselves say which stream it changed. */
+  function _mdAccLane(field, file, tail, ok) {
+    return function (s, h) {
+      var q = s && s.sqCensus ? s.sqCensus.streams : {};
+      var accs = [q.acc, q.chestAcc].filter(Boolean);
+      if (!accs.length) return { state: 'not-applicable', reason: 'this recording holds no accelerometer stream, so no motion sidecar can apply to it' };
+      var why = null;
+      for (var i = 0; i < accs.length; i++) {
+        var r = accs[i][field];
+        if (r === null || ok[r]) return { state: 'read', reason: null };
+        if (r !== 'no-runs-sidecar' && r !== 'no-seam-sidecar') why = r;
+      }
+      if (why) return { state: 'not-read', reason: why + ': the file arrived beside the stream, and the reader refused it' };
+      if (h.vendor) return { state: 'not-applicable', reason: h.naWhy(file) };
+      return { state: 'absent', reason: h.absentWhy(file, tail) };
+    };
+  }
+  var _MOTION_LANES = {
+    accRuns: _mdAccLane('runsReason', '_ACCRUNS.txt', 'the held-value runs of the motion stream are unknown', {}),
+    accSeams: _mdAccLane('seamsReason', '_ACCSEAMS.txt', 'the clock jumps of the motion stream are unknown, and unknown is not none', { 'seams-unplaced-on-axis': 1 })
+  };
+
+  /* THE SIDECAR LEDGER'S ROWS. The names are a projection of the registry in
+     `tools/sidecar-census.mjs`, and the `sidecar-census` gate reds when this list drops one. */
+  var _MD_NO_OPTICAL = 'the box writes it beside an optical stream, which this node does not ingest';
+  var _MD_NO_ECG = 'the box writes it beside an ECG stream, which this node does not ingest';
+  var _MD_NO_RING = 'the box writes it for the ring, whose streams this node does not ingest';
+  var _MD_NIGHT_LOG = 'which binds to no stream, and no reader stands here';
+  var _MOTION_SIDECAR_LEDGER = [
+    { key: 'PPGRUNS', file: '_PPGRUNS.txt', label: 'Signal gaps — optical', state: 'not-applicable', reason: _MD_NO_OPTICAL },
+    { key: 'PPGSEAMS', file: '_PPGSEAMS.txt', label: 'Clock jumps — optical', state: 'not-applicable', reason: _MD_NO_OPTICAL },
+    { key: 'ACCRUNS', file: '_ACCRUNS.txt', label: 'Signal gaps — motion', lane: 'accRuns' },
+    { key: 'PPG2WRUNS', file: '_PPG2WRUNS.txt', label: 'Signal gaps — optical, 2nd stream', state: 'not-applicable', reason: _MD_NO_OPTICAL },
+    { key: 'ACCRAWRUNS', file: '_ACCRAWRUNS.txt', label: 'Signal gaps — motion, raw stream', state: 'not-applicable', reason: _MD_NO_RING },
+    { key: 'ACCSEAMS', file: '_ACCSEAMS.txt', label: 'Clock jumps — motion', lane: 'accSeams' },
+    { key: 'ECGRUNS', file: '_ECGRUNS.txt', label: 'Signal gaps — ECG', state: 'not-applicable', reason: _MD_NO_ECG },
+    { key: 'ECGSEAMS', file: '_ECGSEAMS.txt', label: 'Clock jumps — ECG', state: 'not-applicable', reason: _MD_NO_ECG },
+    { key: 'HRSEAMS', file: '_HRSEAMS.txt', label: 'Clock jumps — heart rate', state: 'not-applicable', reason: 'it describes a heart-rate stream, which this node does not ingest' },
+    { key: 'PPISEAMS', file: '_PPISEAMS.txt', label: 'Clock jumps — beat intervals', state: 'not-applicable', reason: 'it describes a beat-interval stream, which this node does not ingest' },
+    { key: 'RADIOCLOCK', file: '_RADIOCLOCK.csv', label: 'Radio clock log', state: 'not-read', reason: 'a log of the radio clock, ' + _MD_NIGHT_LOG },
+    { key: 'LINK', file: '_LINK.csv', label: 'Bluetooth link log', state: 'not-read', reason: 'one file per night, ' + _MD_NIGHT_LOG },
+    { key: 'RTCLOG', file: '_RTCLOG.csv', label: 'Ring clock log', state: 'not-applicable', reason: _MD_NO_RING },
+    { key: 'OXYFRAME', file: '_OXYFRAME.txt', label: 'Ring contact log', state: 'not-applicable', reason: _MD_NO_RING },
+    { key: 'CLOCK', file: '_CLOCK.csv', label: 'Host clock log', state: 'not-read', reason: 'a journal of what disciplined the host clock, ' + _MD_NIGHT_LOG },
+    { key: 'PMDARRIVAL', file: '_PMDARRIVAL.csv', label: 'Packet arrival log', state: 'not-read', reason: 'the box logs the arrival of each packet of these streams here, and no reader stands here' },
+    { key: 'CLOCKSYNC', file: 'CLOCKSYNC.csv', label: 'Device clock sync log', state: 'not-read', reason: 'a log of each clock-sync event and its skew, and no reader stands here' },
+    { key: 'PMDNEG', file: 'PMDNEG.csv', label: 'Stream rate agreement log', state: 'not-read', reason: 'the box logs the rate each stream agreed to here, and no reader stands here' },
+    { key: 'STARTS', file: 'STARTS.csv', label: 'Daemon start log', state: 'not-read', reason: 'a journal of each daemon start, ' + _MD_NIGHT_LOG },
+    { key: 'WORN', file: 'WORN.csv', label: 'Wear state log', state: 'not-read', reason: 'a journal of the wear state of each device, ' + _MD_NIGHT_LOG },
+    { key: 'WEDGEFIRE', file: 'WEDGEFIRE.csv', label: 'Device wedge log', state: 'not-read', reason: 'a journal of each device the box found wedged, ' + _MD_NIGHT_LOG },
+    { key: 'ADAPTERHCI', file: 'ADAPTERHCI.csv', label: 'Radio health log', state: 'not-read', reason: 'a health report for each radio, ' + _MD_NIGHT_LOG },
+    { key: 'OXYLIFE', file: 'OXYLIFE.csv', label: 'Ring lifecycle log', state: 'not-applicable', reason: _MD_NO_RING },
+    { key: 'SESSIONDETECT', file: 'SESSIONDETECT.csv', label: 'CPAP session detector log', state: 'not-applicable', reason: 'the CPAP shadow runner writes it, and this node ingests no CPAP stream' },
+    { key: 'AS11CLOCK', file: 'AS11CLOCK.csv', label: 'CPAP device clock log', state: 'not-applicable', reason: 'the CPAP clock discipline writes it, and this node ingests no CPAP stream' }
+  ];
+
+  /* A SESSION THAT CAME BACK FROM AN EXPORT HOLDS NO SAMPLE, so no cell of the table exists for it.
+     The caller gets `null` and prints this sentence, never a table of invented absences. */
+  var MOTION_SQ_NO_CENSUS = 'no-census: this session carries no sample census, because it came from an export and not from a recording';
+
+  /* ── THE TEN FACTS, PER STREAM (§3) ──────────────────────────────────────────────────────────────
+     Four columns, one for each stream this node can ingest. Each cell that holds no number names its
+     reason and its state (owner ruling 2026-11-27, board #9467): `failed` draws with the reason, and
+     `not-applicable` is a fact that cannot exist here. */
+  function motionSignalQuality(s) {
+    var q = s && s.sqCensus;
+    if (!q) return null;
+    var NA = { state: 'not-applicable' };
+    var FACTS = ['nodeSqi', 'coverage', 'epochs', 'timing', 'drift', 'reference', 'flatline', 'rail', 'snr', 'mains'];
+    var U = {
+      nodeSqi: 'quality score of the whole stream, 0 to 1',
+      coverage: '% of the recorded envelope with a sample',
+      epochs: 'windows',
+      timing: 'ppm of the device rate against the host axis',
+      drift: 'ppm of the night rate against a named reference',
+      reference: 'difference against a second instrument',
+      flatline: '% of samples',
+      rail: 'samples at the rail',
+      snr: 'ratio of in-band to out-of-band power',
+      mains: 'ratio of mains-band to in-band power'
+    };
+    var NO_DRIFT = 'no-walk: this node builds no rate walk over the night — the axis rate beside it is the figure for the whole record';
+    var NO_RAIL = 'no-range: a rail is the full-scale limit of the converter, and no declared range for this stream reaches this node';
+
+    function sqiCell(name) {
+      if (name === 'gyro' || name === 'mag') return _sqCell(NaN, U.nodeSqi, 'no-score: this node scores its accelerometer streams alone', NA);
+      var mine = q.walks.activity === name ? s.sqiActivity : q.walks.position === name ? s.sqi : null;
+      if (!mine) return _sqCell(NaN, U.nodeSqi, 'no-score: neither walk of this node ran over this stream, so no score describes it');
+      var pair = sqiExportPair(mine);
+      return _sqCell(pair.value == null ? NaN : pair.value, U.nodeSqi, pair.reason + ': the score of this node refused over this stream', { flags: mine.flags || [] });
+    }
+    function coverageCell(c) {
+      var seam = c.resyncs > 0 || c.recordedSeams > 0 || c.backwards;
+      var ok = !seam && c.expected != null && c.expected > 1;
+      return _sqCell(
+        ok ? Math.min(100, (100 * c.stamps) / c.expected) : NaN,
+        U.coverage,
+        seam
+          ? 'clock-seam: ' +
+              (c.resyncs > 0
+                ? 'the device counter of this stream stepped ' + c.resyncs + ' time(s)'
+                : c.recordedSeams > 0
+                  ? 'the box recorded ' + c.recordedSeams + ' clock jump(s) inside this stream'
+                  : 'the stamps of this stream run backwards') +
+              ', so its envelope is not one continuous stretch'
+          : 'too-short: this stream holds fewer than two stamps, so it has no envelope',
+        { samples: c.samples, stamps: c.stamps, expected: c.expected, stepSec: c.stepSec, spanSec: c.spanSec, resyncs: c.resyncs, recordedSeams: c.recordedSeams }
+      );
+    }
+    function epochCell(name) {
+      if (name === 'gyro' || name === 'mag') return _sqCell(NaN, U.epochs, 'no-walk: the epoch walks of this node read the accelerometer streams alone', NA);
+      var act = q.walks.activity === name ? s.activity : null,
+        pos = !act && q.walks.position === name ? s.position : null,
+        w = act || pos;
+      if (!w) return _sqCell(NaN, U.epochs, 'no-walk: neither walk of this node ran over this stream');
+      return _sqCell(w.hasData ? w.coveredEpochs : NaN, U.epochs, (w.reason || 'no-epoch') + ': the epoch walk refused this stream', {
+        walk: act ? 'movement' : 'posture',
+        of: !w.hasData ? null : act ? act.epochs.length : pos.epochs,
+        windowSec: w.hasData ? w.epochSec : null,
+        lowCoverage: w.hasData ? w.lowCoverageEpochs : null,
+        blanked: act && act.hasData && act.blankedEpochs != null ? act.blankedEpochs : null
+      });
+    }
+    function timingCell(c) {
+      var ax = c.axis,
+        rate = _mdPubRate(ax),
+        one = ax && ax.ok === true && ax.independent === false;
+      var why = !ax
+        ? 'no-axis: the rows of this stream reached this node with no host axis'
+        : ax.ok !== true
+          ? 'refused: ' + (ax.reason || 'the host axis named no reason')
+          : rate.ppmReason
+            ? rate.ppmReason
+            : 'one-clock: the host column of this file was derived from the device counter, so the two columns are one clock and hold no rate';
+      return _sqCell(one || rate.ppm == null ? NaN : rate.ppm, U.timing, why, {
+        independent: ax && ax.independent != null ? ax.independent : null,
+        deviceDrawn: ax && ax.deviceDrawn != null ? ax.deviceDrawn : null,
+        timingSource: ax ? ax.timingSource || null : null,
+        anchors: ax && ax.n != null ? ax.n : null,
+        anchorsDroppedPreResync: ax && ax.anchorsDroppedPreResync != null ? ax.anchorsDroppedPreResync : null,
+        spanMs: ax && ax.spanMs != null ? ax.spanMs : null,
+        spreadMs: ax && ax.spreadMs != null ? ax.spreadMs : null,
+        ppmEstimator: ax ? ax.ppmEstimator || null : null,
+        ppmUncertainty: ax && ax.deviceDrawn !== true && ax.stability && ax.stability.ppmUncertainty != null ? ax.stability.ppmUncertainty : null,
+        applied: ax ? ax.applied === true : null
+      });
+    }
+    function flatCell(c) {
+      var short = c.flatMinSamples == null || c.samples < MD_STUCK_MIN_SAMPLES;
+      return _sqCell(
+        short ? NaN : (100 * c.flatSamples) / c.samples,
+        '% of samples in a run of one unchanged x, y and z',
+        c.flatMinSamples == null
+          ? 'no-rate: no two stamps of this stream differ, so a run has no length'
+          : 'too-short: ' + c.samples + ' samples, and a constant run says nothing under ' + MD_STUCK_MIN_SAMPLES,
+        { runs: c.flatRuns, samples: c.flatSamples, of: c.samples, runLimitSamples: c.flatMinSamples, runLimitSec: MD_SQ_FLAT_SEC, stuckAxes: c.stuckAxes }
+      );
+    }
+    /* WHICH CELLS A SIDECAR MOVES, read off the code above: a clock jump the box recorded refuses the
+       coverage share, and a blanking run refuses a movement epoch. The posture walk reads neither. */
+    function effect(name) {
+      var changed = name !== 'acc' && name !== 'chestAcc' ? [] : q.walks.activity === name ? ['coverage', 'epochs'] : ['coverage'];
+      return {
+        changed: changed,
+        unchanged: FACTS.filter(function (k) {
+          return changed.indexOf(k) < 0;
+        }),
+        how: changed.length
+          ? 'a clock jump from the jump log refuses the coverage share' +
+            (changed.length > 1 ? ', and a held-value run from the gap log refuses the movement window that holds it' : '') +
+            '; no other cell reads a sidecar'
+          : 'no cell of this column reads a sidecar, so its value before and after one is the same number',
+        population: 'the call graph of this table, read cell by cell; the claim is structural and no run was diffed',
+        measuredOn: null
+      };
+    }
+    function column(name, stream, scope, absent) {
+      var c = q.streams[name];
+      var out = { stream: stream, scopeNote: c ? scope : null, inputNote: c ? null : absent };
+      FACTS.forEach(function (k) {
+        out[k] = _sqCell(NaN, U[k], absent, NA);
+      });
+      if (c) {
+        var mag = name === 'mag',
+          gyro = name === 'gyro';
+        out.nodeSqi = sqiCell(name);
+        out.coverage = coverageCell(c);
+        out.epochs = epochCell(name);
+        out.timing = timingCell(c);
+        out.drift = _sqCell(NaN, U.drift, NO_DRIFT, NA);
+        out.reference = _sqCell(
+          NaN,
+          U.reference,
+          'no-reference: ' + (mag || gyro ? 'one sensor of this kind reaches this node' : 'the armband and the chest strap move apart, so neither holds the other to a number'),
+          NA
+        );
+        out.flatline = flatCell(c);
+        out.rail = _sqCell(NaN, U.rail, NO_RAIL, NA);
+        out.snr = _sqCell(NaN, U.snr, 'not-measured: this node computes no in-band ratio for a motion stream', NA);
+        out.mains = _sqCell(NaN, U.mains, 'not-measured: this node computes no mains ratio for a motion stream', NA);
+      }
+      out.sidecarEffect = effect(name);
+      return out;
+    }
+    var out = { epochSec: 30, channels: {} };
+    out.channels.acc = column(
+      'acc',
+      'motion:acc',
+      'This column describes the armband accelerometer, over the whole recording.',
+      'no-input: no armband accelerometer stream reached this node with this recording'
+    );
+    out.channels.chestAcc = column(
+      'chestAcc',
+      'motion:chest',
+      'This column describes the chest-strap accelerometer, over the whole recording.',
+      'no-input: no chest accelerometer stream reached this node with this recording'
+    );
+    out.channels.gyro = column(
+      'gyro',
+      'motion:gyro',
+      'This column describes the gyroscope, over the whole recording. No metric of this node reads it.',
+      'no-input: no gyroscope stream reached this node with this recording'
+    );
+    out.channels.mag = column(
+      'mag',
+      'motion:mag',
+      'This column describes the magnetometer, over the whole recording. No metric of this node reads it.',
+      'no-input: no magnetometer stream reached this node with this recording'
+    );
+    var row = Object.assign({}, s, { captureOrigin: _sqSpine().sqCaptureOrigin(s.fname || '') });
+    out.sidecars = _MOTION_SIDECAR_LEDGER.map(function (r) {
+      return _sqSpine().sqLedgerRow(r, row, _MOTION_LANES);
+    });
+    return out;
   }
 
   // ════════════════════════════════════════════════════════════════════════
@@ -60429,6 +61580,11 @@ __exports.ECGDex = window.ECGDex;
        of `seam-foreign-stream` cannot tell WHICH companion arrived, and the count it would have
        inferred belongs to another stream (∅). */
     if (seamAnn.sidecarStream != null) out.recording.validity.seamsSidecarStream = seamAnn.sidecarStream;
+    // RICH ONLY: a caller that does not ask gets the same bytes as before the key existed.
+    if (opts.rich) {
+      out.signalQuality = motionSignalQuality(summary);
+      if (!out.signalQuality) out.signalQualityReason = MOTION_SQ_NO_CENSUS;
+    }
     return out;
   }
 
@@ -60686,6 +61842,9 @@ __exports.ECGDex = window.ECGDex;
        not disagree about its name; aliased rather than renamed so both spellings keep working. */
     genSynthetic: genSyntheticACC,
     buildNodeExport: buildNodeExport,
+    signalQuality: motionSignalQuality,
+    sqCensus: mdSqCensus,
+    SQ_NO_CENSUS: MOTION_SQ_NO_CENSUS,
     buildSeriesExport: motionBuildSeriesExport, // the app's old multi-session wrapper, headless and fixture-backed
     parseMuseMotion: parseMuseMotion,
     parseMuseMotionRuns: parseMuseMotionRuns,
@@ -60697,6 +61856,9 @@ __exports.ECGDex = window.ECGDex;
     parseMuseMotion: parseMuseMotion,
     genSynthetic: genSyntheticACC,
     buildNodeExport: buildNodeExport,
+    signalQuality: motionSignalQuality,
+    sqCensus: mdSqCensus,
+    SQ_NO_CENSUS: MOTION_SQ_NO_CENSUS,
     buildSeriesExport: motionBuildSeriesExport,
     _build: buildNodeExport
   };
@@ -63826,9 +64988,296 @@ __exports.MotionDex = window.MotionDex;
         leakReason: metrics.leakReason,
         /* ∅ Tern batch 172 F1 — the pressure LANE fault, which an empty pooled slice cannot answer:
            a lane of cells with no number reads the same as a mask that never came on. */
-        pressureLaneNoFinite: pressureLaneUnusable
+        pressureLaneNoFinite: pressureLaneUnusable,
+        // SIGNAL-QUALITY-TABLE-2026-11-14 §7 — read by `cpapSignalQuality` alone, so no light export carries it.
+        sq: cpSqCensus(set, durSec)
       }
     };
+  }
+
+  /* ════════════════════════════════════════════════════════════════════════
+   SIGNAL QUALITY — the shared table's seventh adopter
+   (SIGNAL-QUALITY-TABLE-2026-11-14 §7)
+   ════════════════════════════════════════════════════════════════════════ */
+  /* THE SPINE, RESOLVED AT CALL TIME, as `ppgdex-dsp.js` does it: a module-scope alias would oblige
+     every realm that merely LOADS this file to carry `sq-table.js`, and only a rich export and the
+     page ask for the table. A realm without the file throws here, by name. */
+  function _sqSpine() {
+    var S = typeof SQTable !== 'undefined' ? SQTable : undefined;
+    if (!S) throw new Error('sq-table.js is absent from this realm, so no signal-quality fact can be computed here (SIGNAL-QUALITY-TABLE-2026-11-14 §7.4)');
+    return S;
+  }
+  function _sqCell(value, unit, reason, extra) {
+    return _sqSpine().sqCell(value, unit, reason, extra);
+  }
+
+  /* THE FLATLINE LIMITS, one for each lane that has a right one. Basis, measured 2026-12-19 on 79
+     real sessions of one AirSense 11 (37.8 M flow samples, zeros included): the longest run of one
+     unchanged value was 0.8 s in the flow and 2.3 s in the mask pressure. Each limit is about twice
+     the longest run seen. One machine and one user is a thin basis, so the cell prints its limit and
+     the longest run beside the share.
+     The set pressure and the leak carry NO limit, because a constant lane is a legal one there: the
+     same sessions held one set pressure for up to 2,400 s, and 81 % of the leak samples read 0. */
+  var CP_SQ_LANES = [
+    { key: 'flow', set: 'BRP', names: ['Flow'], stream: 'airflow:flow', what: 'mask airflow', flatSec: 2, rail: 'both' },
+    { key: 'maskPressure', set: 'BRP', names: ['Press', 'MaskPress'], stream: 'pressure:mask', what: 'mask pressure, sampled with the airflow', flatSec: 5, rail: 'high' },
+    { key: 'pressure', set: 'PLD', names: ['Press', 'MaskPress'], stream: 'pressure:delivered', what: 'delivered pressure', flatSec: null, rail: 'high' },
+    { key: 'leak', set: 'PLD', names: ['Leak'], stream: 'airflow:leak', what: 'mask leak', flatSec: null, rail: 'high' },
+    { key: 'spo2', set: 'SA2', names: ['SpO2'], stream: 'oximetry:spo2', what: 'blood oxygen of the oximeter on the machine', flatSec: null, rail: null },
+    { key: 'pulse', set: 'SA2', names: ['Pulse'], stream: 'oximetry:pulse', what: 'pulse rate of the oximeter on the machine', flatSec: null, rail: null }
+  ];
+  /* ONE PASS OVER THE SAMPLES AS THE FILE HELD THEM, for each lane of one session. It counts and it
+     changes nothing. The raw lanes live in `buildSessionFromEdf` alone, so the counts travel on the
+     pool and the night adds them up.
+
+     `heldSec` is the time that carried a reading: a finite sample, and for the two oximeter lanes a
+     reading inside the range this node accepts. The machine writes −1 while no oximeter is plugged
+     in, so that lane exists, runs for the whole session and holds no reading at all.
+
+     `declaredSec` is the record count the header declares, so a file the power loss cut short covers
+     less than its envelope. A count of −1 declares nothing, and the records read stand in for it. */
+  function cpSqCensus(set, sessionSec) {
+    var lanes = {};
+    CP_SQ_LANES.forEach(function (L) {
+      var rec = set && set[L.set],
+        ch = null;
+      for (var i = 0; i < L.names.length && !ch; i++) ch = chan(rec, L.names[i]);
+      var data = ch && ch.data;
+      if (!data || !data.length) {
+        lanes[L.key] = null;
+        return;
+      }
+      var fs = ch.fs > 0 && isFinite(ch.fs) ? ch.fs : null;
+      var nRec = rec.numRecords > 0 ? Math.max(rec.numRecords, rec.recordsRead || 0) : rec.recordsRead; // absence-ok: the larger of two counts, and an absent one cannot be it
+      var half = ch._scale != null && isFinite(ch._scale) ? Math.abs(ch._scale) / 2 : null;
+      var top = half != null && ch.physMax != null && isFinite(ch.physMax) ? ch.physMax - half : null;
+      var bottom = half != null && ch.physMin != null && isFinite(ch.physMin) ? ch.physMin + half : null;
+      var valid =
+        L.key === 'spo2'
+          ? _spo2Valid
+          : L.key === 'pulse'
+            ? function (v) {
+                return isFinite(v) && v >= SELFGATE.PULSE_MIN && v <= SELFGATE.PULSE_MAX;
+              }
+            : isFinite;
+      var c = /** @type {any} */ ({ samples: data.length, finite: 0, held: 0, atTop: 0, atBottom: 0, flatSamples: 0, flatRuns: 0, longestSteadySec: null });
+      var need = L.flatSec != null && fs != null ? L.flatSec * fs : null;
+      var run = 0,
+        longest = 0;
+      for (var j = 0; j <= data.length; j++) {
+        var v = j < data.length ? data[j] : NaN;
+        if (run && v === data[j - 1]) run++;
+        else {
+          if (run > longest) longest = run;
+          if (need != null && run >= need) {
+            c.flatRuns++;
+            c.flatSamples += run;
+          }
+          run = isFinite(v) ? 1 : 0;
+        }
+        if (!isFinite(v)) continue;
+        c.finite++;
+        if (valid(v)) c.held++;
+        if (top != null && v >= top) c.atTop++;
+        if (bottom != null && v <= bottom) c.atBottom++;
+      }
+      c.fs = fs;
+      c.longestSteadySec = fs != null && c.finite ? longest / fs : null;
+      c.heldSec = fs != null ? c.held / fs : null;
+      c.declaredSec = rec.recDurSec > 0 && isFinite(rec.recDurSec) && nRec > 0 ? nRec * rec.recDurSec : null;
+      c.top = top != null ? ch.physMax : null;
+      c.bottom = bottom != null ? ch.physMin : null;
+      c.dim = ch.dim || null;
+      // `EDF+D` lets time pass between two records, and the record count cannot see how much
+      c.discontinuous = rec.continuity === 'D';
+      lanes[L.key] = c;
+    });
+    return { sessionSec: sessionSec != null && isFinite(sessionSec) ? sessionSec : null, lanes: lanes };
+  }
+
+  /* A NIGHT THAT CAME BACK FROM AN EXPORT HOLDS NO SAMPLE CENSUS, so no cell exists for it. The caller
+     gets `null` and prints this sentence, never a table of invented absences. */
+  var CPAP_SQ_NO_CENSUS = 'no-census: this night carries no sample census, because it came from an export and not from the files of the machine';
+
+  /* §3b — THE ONE COMPANION THIS NODE READS. The box also keeps two therapy logs, and the box alone
+     reads them: what they settle reaches this node inside the clock companion. */
+  var CP_SQ_SIDECARS = [{ key: 'CPAPCLOCK', file: 'Tepna_CPAPCLOCK.json', label: 'Clock offset of the machine', lane: 'clock' }];
+  var _CP_SQ_LANES_READ = {
+    clock: function (r) {
+      var al = r.clockAlignment;
+      if (al && al.source) return { state: 'read', reason: null };
+      return {
+        state: 'absent',
+        reason:
+          al && al.reason === 'no-companion-covers-session'
+            ? 'a clock companion reached this node and its window covers no session of this night, so the times stay on the clock of the machine'
+            : 'no clock companion reached this node with this night, so the times stay on the clock of the machine'
+      };
+    }
+  };
+
+  /* ── THE TEN FACTS OF EACH CHANNEL (§3) ───────────────────────────────────────────────────────────
+     Each cell that holds no number names its reason and its state (board #9467): `failed` draws with
+     the reason, and `not-applicable` is a fact that cannot exist here. */
+  function cpapSignalQuality(night) {
+    var ses = ((night && night.sessions) || [])
+      .map(function (s) {
+        return s && s._pool && s._pool.sq;
+      })
+      .filter(Boolean);
+    if (!ses.length) return null;
+    var NA = { state: 'not-applicable' };
+    var U = {
+      nodeSqi: 'quality score of the whole channel, 0 to 1',
+      coverage: '% of the recorded sessions with a reading',
+      epochs: 'sessions',
+      timing: 'ppm of the device rate against the host axis',
+      drift: 'ppm of the night rate against a named reference',
+      reference: 'difference against a second instrument',
+      flatline: '% of samples in a run of one unchanged value',
+      rail: '% of samples at the bound the file declares',
+      snr: 'ratio of in-band to out-of-band power',
+      mains: 'ratio of mains-band to in-band power'
+    };
+    var FACTS = Object.keys(U);
+    function sum(list, k) {
+      return list.reduce(function (a, c) {
+        return a + c[k];
+      }, 0);
+    }
+    function coverage(L, cs) {
+      var held = 0,
+        of = 0,
+        why = null;
+      ses.forEach(function (q) {
+        var c = q.lanes[L.key];
+        if (c && c.discontinuous) why = why || 'record-seam: a file of this night allows time between two records, so its envelope is not one continuous stretch';
+        else if (c ? c.heldSec == null || c.declaredSec == null : q.sessionSec == null)
+          why = why || 'rate-unstated: a file of this night states no sample rate or no record length, so its samples span no known time';
+        if (why) return;
+        // a session without the lane adds its time to the envelope and no reading to the count
+        held += c ? c.heldSec : 0; // absence-ok: an absent lane held no reading, and its envelope still counts
+        of += c ? c.declaredSec : q.sessionSec;
+      });
+      return _sqCell(why || !(of > 0) ? NaN : Math.min(100, (100 * held) / of), U.coverage, why || 'empty-envelope: the sessions of this night declare no recorded time', {
+        heldSec: why ? null : +held.toFixed(1),
+        ofSec: why ? null : +of.toFixed(1),
+        sessionsWithLane: cs.length,
+        sessions: ses.length
+      });
+    }
+    function flatline(L, cs) {
+      if (L.flatSec == null)
+        return _sqCell(
+          NaN,
+          U.flatline,
+          L.set === 'SA2'
+            ? 'no-limit: an oximeter reading steps by one whole unit, and no corpus here gives the longest steady run of a worn one'
+            : 'no-limit: a constant value is a legal one on this channel, so a long run says nothing about the sensor',
+          NA
+        );
+      var unrated = cs.some(function (c) {
+        return c.fs == null;
+      });
+      var n = sum(cs, 'finite');
+      var longest = cs.reduce(function (a, c) {
+        return c.longestSteadySec != null && c.longestSteadySec > a ? c.longestSteadySec : a;
+      }, 0);
+      return _sqCell(
+        unrated || !n ? NaN : (100 * sum(cs, 'flatSamples')) / n,
+        U.flatline,
+        unrated ? 'rate-unstated: a file of this night states no sample rate, so a run has no length' : 'no-finite-sample: this channel holds no number',
+        {
+          runs: sum(cs, 'flatRuns'),
+          samples: sum(cs, 'flatSamples'),
+          of: n,
+          runLimitSec: L.flatSec,
+          longestSteadySec: unrated || !n ? null : +longest.toFixed(2)
+        }
+      );
+    }
+    function rail(L, cs) {
+      if (!L.rail) return _sqCell(NaN, U.rail, 'no-bound: the upper bound of this channel is a legal reading, so a sample on it is no clip', NA);
+      var unbound = cs.some(function (c) {
+        return c.top == null || (L.rail === 'both' && c.bottom == null);
+      });
+      var n = sum(cs, 'finite'),
+        hi = sum(cs, 'atTop'),
+        lo = L.rail === 'both' ? sum(cs, 'atBottom') : null;
+      return _sqCell(
+        unbound || !n ? NaN : (100 * (hi + (lo || 0))) / n, // absence-ok: a one-sided channel has no lower count to add
+        U.rail,
+        unbound ? 'bound-unstated: a file of this night declares no physical range for this channel' : 'no-finite-sample: this channel holds no number',
+        // a lower bound of 0 is a legal reading on a pressure and a leak, so only the flow counts one
+        { atTop: hi, atBottom: lo, top: cs[0].top, bottom: L.rail === 'both' ? cs[0].bottom : null, dim: cs[0].dim, of: n }
+      );
+    }
+    function leakScore() {
+      var sc = (night.sessions || [])
+        .map(function (s) {
+          return s && s.sqi;
+        })
+        .filter(function (v) {
+          return v != null && isFinite(v);
+        });
+      // the same mean over ASSESSED sessions that `quality.sqi` of the export publishes
+      return _sqCell(
+        sc.length
+          ? sc.reduce(function (a, b) {
+              return a + b;
+            }, 0) / sc.length
+          : NaN,
+        'seal score of the mask, 0 to 1',
+        'no-score: no session of this night measured its leak while the mask was on',
+        { assessedSessions: sc.length, sessions: ses.length }
+      );
+    }
+    function column(L) {
+      var cs = ses
+        .map(function (q) {
+          return q.lanes[L.key];
+        })
+        .filter(Boolean);
+      var absent = 'no-input: no file of this night carries the channel of the ' + L.what;
+      var out = {
+        stream: L.stream,
+        scopeNote: cs.length ? 'This column describes the ' + L.what + ', over every session of the night. The time between two sessions counts nowhere.' : null,
+        inputNote: cs.length ? null : absent
+      };
+      FACTS.forEach(function (k) {
+        out[k] = _sqCell(NaN, U[k], absent, NA);
+      });
+      if (cs.length) {
+        out.nodeSqi = L.key === 'leak' ? leakScore() : _sqCell(NaN, U.nodeSqi, 'no-score: the one score of this node judges the seal of the mask, and it stands on the leak channel', NA);
+        out.coverage = coverage(L, cs);
+        out.epochs = _sqCell(cs.length, U.epochs, null, { of: ses.length });
+        out.timing = _sqCell(NaN, U.timing, 'one-clock: each file of the machine carries one start time and a fixed rate, and the clock companion states an offset and no rate', NA);
+        out.drift = _sqCell(NaN, U.drift, 'no-walk: one clock reaches this node, so no rate can walk against another', NA);
+        out.reference = _sqCell(NaN, U.reference, 'no-reference: no second instrument measures this channel inside the files of this night', NA);
+        out.flatline = flatline(L, cs);
+        out.rail = rail(L, cs);
+        out.snr = _sqCell(NaN, U.snr, 'not-measured: this node computes no in-band ratio for a therapy channel', NA);
+        out.mains = _sqCell(NaN, U.mains, 'not-measured: the fastest channel holds 25 samples per second, so no mains line fits under half that rate', NA);
+      }
+      out.sidecarEffect = {
+        changed: [],
+        unchanged: FACTS.slice(),
+        how: 'the clock companion moves the place of the night on the time axis, and no cell of this table reads a place',
+        population: 'the one companion this node reads, `' + CPAP_CLOCK_FILENAME + '`',
+        measuredOn: null
+      };
+      return out;
+    }
+    // No fixed grid: every cell is one number over the sessions of the night, and the epoch row counts them.
+    var out = { epochSec: null, channels: {} };
+    CP_SQ_LANES.forEach(function (L) {
+      out.channels[L.key] = column(L);
+    });
+    var row = { clockAlignment: night.clockAlignment || null, captureOrigin: null };
+    out.sidecars = CP_SQ_SIDECARS.map(function (s) {
+      return _sqSpine().sqLedgerRow(s, row, _CP_SQ_LANES_READ);
+    });
+    return out;
   }
 
   /* Night-level pooled metrics over all sessions' mask-on samples + total therapy
@@ -65051,7 +66500,7 @@ __exports.MotionDex = window.MotionDex;
     // Unifier/OverDex export is byte-identical to the app's (brief §1B parity).
     var build = root && root.CpapFusion && root.CpapFusion.cpapBuildExport;
     if (typeof build !== 'function') throw new Error('CPAPDex.compute: CpapFusion.cpapBuildExport unavailable — co-load cpapdex-fusion.js in this realm (it carries the shared node-export builder)');
-    return build(night);
+    return build(night, opts);
   }
 
   /* ── STR.edf DAILY SUMMARY (CPAPDEX-STR-SUMMARY-INGEST-2026-08-21) ───────────────────────────────
@@ -65530,6 +66979,9 @@ __exports.MotionDex = window.MotionDex;
     CPAP_CLOCK_SCHEMA: CPAP_CLOCK_SCHEMA,
     csrPbCrossCheck: csrPbCrossCheck,
     nightMetrics: nightMetrics,
+    signalQuality: cpapSignalQuality,
+    sqCensus: cpSqCensus,
+    SQ_NO_CENSUS: CPAP_SQ_NO_CENSUS,
     compute: compute,
     _nightFromInput: _nightFromInput,
     SELFGATE: SELFGATE,
@@ -65904,8 +67356,11 @@ __exports.CPAPDex = window.CPAPDex;
     }).length;
   }
 
-  function cpapBuildExport(night) {
+  function cpapBuildExport(night, opts) {
     if (!night) return null;
+    // RICH ONLY: a caller that does not ask gets the same bytes as before the key existed.
+    var rich = !!(opts && opts.rich);
+    var sq = rich ? global.CpapDsp.signalQuality(night) : null;
     var events = cpapEvents(night);
     var cross = cpapCrossMetrics(night);
     var D = global.CpapDsp;
@@ -66062,6 +67517,7 @@ __exports.CPAPDex = window.CPAPDex;
           return s.truncated;
         }).length
       },
+      ...(rich ? { signalQuality: sq, ...(sq ? {} : { signalQualityReason: global.CpapDsp.SQ_NO_CENSUS }) } : {}),
       ganglior_events: events,
       crossNode: global.CpapCoimport
         ? (function () {
