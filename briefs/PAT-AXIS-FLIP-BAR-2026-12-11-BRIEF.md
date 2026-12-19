@@ -107,4 +107,4 @@ refresh, then put the two verdicts to the owner.
 - [x] The owner rules on the `ecgRpeakTimes` default. The shared function took `counter` with PR 4783, and the
       five tools follow now.
 
-VERIFIED-BY tests/dex-tests.js#each of the five front doors starts on the counter axis
+VERIFIED-BY tests/dex-tests.js#PAT ECG axis — how many tools still time R peaks on a private whole-file fs
