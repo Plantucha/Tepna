@@ -1570,12 +1570,38 @@ import { CpapDsp } from './cpapdex-dsp.js';
     );
   }
 
+  /* THE SHARED SIGNAL-QUALITY TABLE (SIGNAL-QUALITY-TABLE-2026-11-14 §7). The slab lives in
+     `sq-table.js`, which CPAPDex.src.html loads before this module. `lineChart` is a NAMED REFUSAL:
+     one clock reaches this node, so there is no rate profile to draw. */
+  var _sqUi = null;
+  function sensorCard(night) {
+    var h;
+    try {
+      if (typeof SQTable === 'undefined') throw new Error('sq-table.js is absent from this page, so the signal-quality table cannot be drawn');
+      if (!_sqUi)
+        _sqUi = SQTable.makeTable({
+          badge: evBadge,
+          lineChart: function () {
+            throw new Error('CPAPDex wires no drift panel: one clock reaches this node and no rate profile');
+          },
+          colors: {}
+        });
+      var sq = global.CpapDsp.signalQuality(night);
+      h = _sqUi.sqTable(sq, sq ? null : global.CpapDsp.SQ_NO_CENSUS);
+    } catch (e) {
+      // ∅ a table that cannot be drawn says so; it never leaves a silent hole above the results
+      h = '<div class="q-note">Signal-quality table error: ' + esc((e && e.message) || String(e)) + '</div>';
+    }
+    return '<div class="card" id="sensorCard">' + cardHead('Sensors', 'signal quality of each channel of the machine, before the key metrics') + h + '</div>';
+  }
+
   function renderNight(night) {
     if (!night) return '';
     var warn = global.CpapRegistry && global.CpapRegistry.WARNING ? '<div class="cpap-warning">⚠ ' + esc(global.CpapRegistry.WARNING) + '</div>' : '';
     return (
       '' +
       heroCard(night) +
+      sensorCard(night) +
       '<div class="kpi-grid">' +
       renderKPIs(night) +
       '</div>' +

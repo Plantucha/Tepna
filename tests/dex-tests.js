@@ -52868,6 +52868,270 @@
       } else T.skip('GlucoDex.src.html source unavailable');
     });
 
+    group('SIGNAL-QUALITY-TABLE unit 8 — CPAPDex adopts the table: the channels of the machine', 'cpapdex-dsp · §∅ · signalQuality', function (T) {
+      var D = env.CpapDsp;
+      if (!D || !D.signalQuality) {
+        T.skip('env.CpapDsp available', 'cpapdex-dsp.js is not executed by this lane');
+        return;
+      }
+      var FACTS = ['nodeSqi', 'coverage', 'epochs', 'timing', 'drift', 'reference', 'flatline', 'rail', 'snr', 'mains'];
+      var CH = ['flow', 'maskPressure', 'pressure', 'leak', 'spo2', 'pulse'];
+      /* One channel as `readEDF` hands it over. `more` overrides a field, so one leg moves one fact. */
+      function sig(n, fn, fs, more) {
+        var a = new Float32Array(n);
+        for (var i = 0; i < n; i++) a[i] = fn(i);
+        return Object.assign({ data: a, fs: fs, dim: 'L/min', calibrated: true, _scale: 0.5, physMin: -120, physMax: 120 }, more || {});
+      }
+      function rec(signals, secs, more) {
+        return Object.assign({ signals: signals, recordsRead: secs / 10, numRecords: secs / 10, recDurSec: 10 }, more || {});
+      }
+      function nightOf(sets, secs, more) {
+        return Object.assign(
+          {
+            sessions: sets.map(function (s) {
+              return { _pool: { sq: D.sqCensus(s, secs) } };
+            })
+          },
+          more || {}
+        );
+      }
+      function cells(sets, secs, more) {
+        return D.signalQuality(nightOf(sets, secs, more)).channels;
+      }
+      // neighbours always differ, so a live trace holds no run at all
+      var live = function (i) {
+        return 20 * Math.sin(i / 20) + (i % 2 ? 1 : 0);
+      };
+      function flowSet(fn, secs, sMore, rMore) {
+        return { BRP: rec({ 'Flow.40ms': sig(secs * 25, fn, 25, sMore) }, secs, rMore) };
+      }
+
+      // 0 · THE SHAPE, over the decoded synthetic set.
+      var sq = D.signalQuality(nightOf([D._synthEdfSet({ oxi: true })], 600));
+      var bad = [];
+      CH.forEach(function (ch) {
+        FACTS.forEach(function (k) {
+          var c = sq.channels[ch] && sq.channels[ch][k];
+          if (!c || ['measured', 'failed', 'not-applicable'].indexOf(c.state) < 0) bad.push(ch + '.' + k + ' has no state');
+          else if ((c.state === 'measured') !== (typeof c.value === 'number' && isFinite(c.value))) bad.push(ch + '.' + k + ' state and value disagree');
+          else if (c.state !== 'measured' && !/^[a-z-]+: /.test(c.reason || '')) bad.push(ch + '.' + k + ' holds no named reason');
+          // the caption of a cell is prose; a code identifier inside it is a leaked edit
+          if (c && /\bU\.|undefined|null|NaN/.test((c.reason || '') + (c.unit || ''))) bad.push(ch + '.' + k + ' prints code');
+        });
+      });
+      T.eq('one column for each channel of the machine', Object.keys(sq.channels).join(','), CH.join(','));
+      T.eq('all sixty cells hold a state, and each absence holds a named reason', bad.join(' | '), '');
+      var noOxi = cells([flowSet(live, 100)], 100);
+      T.ok(
+        'a channel no file carries keeps its column, with the reason in all ten cells',
+        FACTS.every(function (k) {
+          return noOxi.spo2[k].state === 'not-applicable' && /^no-input/.test(noOxi.spo2[k].reason);
+        }) && /^no-input/.test(noOxi.spo2.inputNote)
+      );
+
+      // 1 · COVERAGE: the readings against the time the file DECLARES.
+      T.approx('CONTROL · a whole file covers its envelope', noOxi.flow.coverage.value, 100, 1e-6);
+      var cut = cells([flowSet(live, 100, null, { numRecords: 20 })], 200).flow.coverage;
+      T.ok('a truncated file reads half of the time its header declares', Math.abs(cut.value - 50) < 1e-6 && cut.heldSec === 100 && cut.ofSec === 200, JSON.stringify(cut));
+      var two = cells([flowSet(live, 100), { PLD: rec({ 'Leak.2s': sig(50, live, 0.5) }, 100) }], 100).flow;
+      T.ok(
+        'a session with no airflow file adds its time and no reading',
+        Math.abs(two.coverage.value - 50) < 1e-6 && two.coverage.sessionsWithLane === 1 && two.epochs.value === 1 && two.epochs.of === 2,
+        JSON.stringify(two.coverage)
+      );
+      var seam = cells([flowSet(live, 100, null, { continuity: 'D' })], 100).flow.coverage;
+      T.ok('a file that allows time between two records refuses the share by name', seam.value === null && /^record-seam/.test(seam.reason), JSON.stringify(seam));
+      T.approx('CONTROL · a file that states continuous records keeps it', cells([flowSet(live, 100, null, { continuity: 'C' })], 100).flow.coverage.value, 100, 1e-6);
+      T.ok('an unstated sample rate refuses the share', /^rate-unstated/.test(cells([flowSet(live, 100, { fs: null })], 100).flow.coverage.reason || ''));
+      function oxi(fn) {
+        return cells([{ SA2: rec({ 'SpO2.1s': sig(100, fn, 1, { physMin: -1, physMax: 100 }) }, 100) }], 100).spo2.coverage;
+      }
+      var off = oxi(function () {
+        return -1;
+      });
+      T.ok('an oximeter nobody wore is a measured 0 and no absent channel', off.value === 0 && off.state === 'measured', JSON.stringify(off));
+      T.approx(
+        'CONTROL · 25 placeholder samples of 100 cost a quarter',
+        oxi(function (i) {
+          return i < 25 ? -1 : 95 + (i % 2);
+        }).value,
+        75,
+        1e-6
+      );
+
+      // 2 · FLATLINE: 2 s of one unchanged airflow value, at 25 samples each second.
+      function stuck(len) {
+        return cells(
+          [
+            flowSet(function (i) {
+              return i >= 500 && i < 500 + len ? 60 : live(i);
+            }, 100)
+          ],
+          100
+        ).flow.flatline;
+      }
+      T.approx('250 stuck samples of 2500 read 10 %', stuck(250).value, 10, 1e-9);
+      T.ok('a run of exactly two seconds counts', stuck(50).runs === 1 && stuck(50).samples === 50, JSON.stringify(stuck(50)));
+      T.eq('…and one sample less counts nothing, as a measured 0', stuck(49).value, 0);
+      T.eq('…with the length of the longest steady run beside it', stuck(49).longestSteadySec, 1.96);
+      var tail = cells(
+        [
+          flowSet(function (i) {
+            return i >= 2400 ? 60 : live(i);
+          }, 100)
+        ],
+        100
+      ).flow.flatline;
+      T.eq('a run that reaches the end of the file counts', tail.samples, 100);
+      var halves = cells(
+        [
+          flowSet(function (i) {
+            return i >= 2470 ? 60 : live(i);
+          }, 100),
+          flowSet(function (i) {
+            return i < 30 ? 60 : live(i);
+          }, 100)
+        ],
+        100
+      ).flow.flatline;
+      T.eq('a run never crosses from one session into the next', halves.runs, 0);
+      var leakFlat = cells(
+        [
+          {
+            PLD: rec(
+              {
+                'Leak.2s': sig(
+                  50,
+                  function () {
+                    return 0;
+                  },
+                  0.5
+                )
+              },
+              100
+            )
+          }
+        ],
+        100
+      ).leak;
+      T.ok('a constant leak of 0 is a sealed mask and no stuck sensor', leakFlat.flatline.state === 'not-applicable' && /^no-limit/.test(leakFlat.flatline.reason));
+
+      // 3 · RAIL: the bound the header declares, within half a digital step.
+      function railed(key, name, v, more) {
+        var s = {};
+        s[name] = sig(
+          2500,
+          function (i) {
+            return i < 25 ? v : live(i);
+          },
+          25,
+          more
+        );
+        return cells([key === 'leak' ? { PLD: rec(s, 100) } : { BRP: rec(s, 100) }], 100)[key].rail;
+      }
+      var hi = railed('flow', 'Flow.40ms', 120),
+        lo = railed('flow', 'Flow.40ms', -120);
+      T.ok('25 samples of 2500 at the top read 1 %', hi.value === 1 && hi.atTop === 25 && hi.atBottom === 0 && hi.top === 120, JSON.stringify(hi));
+      T.ok('the airflow has a lower bound too', lo.value === 1 && lo.atBottom === 25 && lo.bottom === -120, JSON.stringify(lo));
+      T.eq('CONTROL · one digital step below the bound is no clip', railed('flow', 'Flow.40ms', 119.5).value, 0);
+      var leakLo = railed('leak', 'Leak.2s', 0, { physMin: 0, physMax: 120 });
+      T.ok('a leak at its lower bound is a reading and no clip', leakLo.value === 0 && leakLo.atBottom === null && leakLo.bottom === null, JSON.stringify(leakLo));
+      T.ok('∅ · a file that declares no range is no 0', /^bound-unstated/.test(railed('flow', 'Flow.40ms', 120, { physMax: null }).reason || ''));
+      T.ok('an oximeter at 100 % is a legal reading', sq.channels.spo2.rail.state === 'not-applicable' && /^no-bound/.test(sq.channels.spo2.rail.reason));
+
+      // 4 · THE SCORE stands on the leak channel alone, over the sessions that measured it.
+      var scored = nightOf([D._synthEdfSet({}), D._synthEdfSet({}), D._synthEdfSet({})], 600);
+      scored.sessions[0].sqi = 0.5;
+      scored.sessions[1].sqi = 1;
+      scored.sessions[2].sqi = null;
+      var sc = D.signalQuality(scored).channels;
+      T.ok(
+        'the seal score is the mean of the assessed sessions',
+        sc.leak.nodeSqi.value === 0.75 && sc.leak.nodeSqi.assessedSessions === 2 && sc.leak.nodeSqi.sessions === 3,
+        JSON.stringify(sc.leak.nodeSqi)
+      );
+      T.ok('…and no other channel borrows it', sc.flow.nodeSqi.state === 'not-applicable' && /^no-score/.test(sc.flow.nodeSqi.reason));
+      T.ok('∅ · no assessed session is a named failure and no 0', sq.channels.leak.nodeSqi.state === 'failed' && sq.channels.leak.nodeSqi.value === null);
+
+      // 5 · THE LEDGER of the one companion this node reads.
+      function ledger(al) {
+        return D.signalQuality(nightOf([flowSet(live, 100)], 100, { clockAlignment: al })).sidecars[0];
+      }
+      T.eq('a night with no clock companion says so', ledger(undefined).state, 'absent');
+      T.eq('a companion that placed the night reads as read', ledger({ source: 'cpap-clock-companion', shiftMs: 1000 }).state, 'read');
+      T.ok('a companion whose window misses the night is told apart from none', /covers no session/.test(ledger({ source: null, reason: 'no-companion-covers-session' }).reason || ''));
+
+      // 6 · A NIGHT FROM AN EXPORT HOLDS NO SAMPLE CENSUS.
+      T.eq('a night with no census has no table', D.signalQuality({ sessions: [{ _pool: {} }, {}] }), null);
+      T.eq('…and no session at all has none either', D.signalQuality({ sessions: [] }), null);
+      var X = env.CPAPDex;
+      var eqR = env.equiv && env.equiv.cpapdex_edf_rich,
+        eqL = env.equiv && env.equiv.cpapdex_edf;
+      if (X && env.CpapEdf && eqR && eqR.input && eqR.fixture) {
+        var read = function () {
+          var s = {};
+          ['BRP', 'PLD', 'SA2', 'EVE', 'CSL'].forEach(function (k) {
+            if (eqR.input[k]) s[k] = env.CpapEdf.readEDF(eqR.input[k]);
+          });
+          return { edfSets: [s] };
+        };
+        T.eq('the committed rich night reproduces its table, byte for byte', JSON.stringify(X.compute(read(), { rich: true }).signalQuality), JSON.stringify(eqR.fixture.signalQuality));
+        T.ok('CONTROL · the light export carries no such key', JSON.stringify(X.compute(read())).indexOf('signalQuality') < 0);
+        var q = eqR.fixture.signalQuality.channels;
+        T.ok('…the fixture holds a measured airflow column and an absent mask-pressure column', q.flow.coverage.value === 100 && q.maskPressure.coverage.state === 'not-applicable');
+        if (eqL && eqL.fixture)
+          T.eq(
+            'the flag adds the table and no other key to a night',
+            Object.keys(eqR.fixture)
+              .filter(function (k) {
+                return !(k in eqL.fixture);
+              })
+              .join(','),
+            'signalQuality'
+          );
+        else T.skip('the light twin is reachable', 'not wired in this lane');
+      } else T.skip('the committed rich night is reachable (env.equiv.cpapdex_edf_rich)', 'COMMITTED — wire it in both runners');
+
+      // 7 · THE CARD, drawn through the real factory, and the page that holds it.
+      var S = typeof SQTable !== 'undefined' ? SQTable : env.SQTable;
+      var REG = env.CpapRegistry && env.CpapRegistry.REGISTRY;
+      if (S && REG && env.MetricRegistry) {
+        var ids = {};
+        var ui = S.makeTable({
+          badge: function (id) {
+            ids[id] = 1;
+            var e = env.MetricRegistry.entry(REG, id);
+            return env.MetricRegistry.badge(e.evidence, e.cite);
+          },
+          lineChart: function () {
+            throw new Error('no drift panel here');
+          },
+          colors: {}
+        });
+        var html = ui.sqTable(sq, null);
+        T.ok('the card draws the airflow and the leak', html.indexOf('airflow:flow') > 0 && html.indexOf('airflow:leak') > 0);
+        T.ok('…and the ledger row of the clock companion', html.indexOf('Tepna_CPAPCLOCK.json') > 0);
+        T.eq(
+          'every id the card badges is a measured registry entry',
+          Object.keys(ids)
+            .filter(function (id) {
+              return !REG[id] || REG[id].evidence !== 'measured';
+            })
+            .join(','),
+          ''
+        );
+        T.ok('a review night draws the reason and no tile', ui.sqTable(null, D.SQ_NO_CENSUS).indexOf('no-census') > 0);
+      } else T.skip('the SQTable factory and the registry are available', 'this lane does not load them');
+      var src = (env.sources || {})['cpapdex-render.js'] || '';
+      if (src) {
+        var body = src.slice(src.indexOf('function renderNight('));
+        T.ok('the page draws the sensors before the key metrics', body.indexOf('sensorCard(night)') > 0 && body.indexOf('sensorCard(night)') < body.indexOf('renderKPIs(night)'), body.slice(0, 400));
+      } else T.skip('cpapdex-render.js source unavailable');
+      var page = (env.srcHtml || {})['CPAPDex.src.html'] || '';
+      if (page) T.ok('the page loads the spine before the module that resolves it', page.indexOf('src="sq-table.js"') > 0 && page.indexOf('src="sq-table.js"') < page.indexOf('src="cpapdex-dsp.js"'));
+      else T.skip('CPAPDex.src.html source unavailable');
+    });
+
     /* A COLUMN NAME OUT OF A FILE IS AN INJECTION SITE. The table interpolates the channel label and
        the physical unit into markup, and EEGDex reads both out of an EDF header, so a file names
        them. These legs hold the escape in `sq-table.js` itself, because that is where the

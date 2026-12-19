@@ -338,8 +338,11 @@
     }).length;
   }
 
-  function cpapBuildExport(night) {
+  function cpapBuildExport(night, opts) {
     if (!night) return null;
+    // RICH ONLY: a caller that does not ask gets the same bytes as before the key existed.
+    var rich = !!(opts && opts.rich);
+    var sq = rich ? global.CpapDsp.signalQuality(night) : null;
     var events = cpapEvents(night);
     var cross = cpapCrossMetrics(night);
     var D = global.CpapDsp;
@@ -496,6 +499,7 @@
           return s.truncated;
         }).length
       },
+      ...(rich ? { signalQuality: sq, ...(sq ? {} : { signalQualityReason: global.CpapDsp.SQ_NO_CENSUS }) } : {}),
       ganglior_events: events,
       crossNode: global.CpapCoimport
         ? (function () {
