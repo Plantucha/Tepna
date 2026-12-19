@@ -379,14 +379,43 @@ blocker `PAT-PACKET-ARRIVAL` §1 names, and its target was about 10 ms.
   difference of the two sits inside every figure here. So a change between nights means something, and the level
   does not.
 - One sleeper, one pair of devices and one capture box gave all of it.
-- A steady delay is not yet a vascular measure. Nobody has compared its 8 ms with heart rate, posture
-  or blood pressure.
+- A steady delay is not yet a vascular measure. §5e compares it with the RR interval. Nobody has
+  compared it with posture or blood pressure.
 
 **The band this earns.** The band of `radio-clock.js` reads the tail of the delay, so it rejects an axis
 that this test shows is good. A floor band can stand beside it. I pre-state its rule here, for nights
 from 2026-12-20 on: a stream is fit for a beat comparison between nights when its floor line spans
 30 min or more and its MAD is 10 ms or less. Over this archive the largest line MAD was 7.2 ms, so no
 night here can test the rejection side.
+
+### 5e · The delay follows the heart, inside a night and between nights (2026-12-19, Heron)
+
+Board entry 17382 held three criteria before the run. The same tool reads them, over the same 47
+connection pairs. It cuts each pair in 5-min bins of 100 beats or more. A bin holds the median delay
+and the median RR interval, and the corpus gives 3923 bins.
+
+| claim | figure | limit | verdict |
+|---|---|---|---|
+| A · the delay holds inside a night, second half against first half | median absolute difference 6.9 ms | 10 ms | PASS |
+| B · inside a pair the delay follows RR | positive in 41 of 47 pairs, median rho 0.34, p = 1.8e-7 | p < 0.01 | PASS |
+| C · between pairs the delay follows RR | rho 0.52, p = 0.0002 by permutation | p < 0.01 | PASS |
+
+- **A against the older axis:** `PAT-RELATIVE-REFRAME` measured 43.8 ms for the same statistic. The
+  signed median here is -0.8 ms, so the halves show no common drift.
+- **The slope of B:** the delay grows by 7.2 ms for each 100 ms of RR (quartiles 4.4 to 10.6).
+- **The control of B:** the RR series moves in a circle by a random lag. The median rho then stays
+  between -0.15 and 0.09 in 200 draws, and no draw reaches 0.34.
+
+**The old test of §5b, over the larger corpus, reads 263.8 ms against its limit of 90 ms.** It used 820
+of 1081 night pairs, and the other 261 hold no usable offset. That figure judges nothing. §5d says why:
+the two offsets live in two frames.
+
+**What §5e does not say:**
+
+- The delay starts at the R peak, so it holds the time before the heart ejects blood. A change of that
+  time and a change in the artery look the same here.
+- The foot detector reads the shape of the pulse. A shape that changes with heart rate can move the foot.
+- Both series come from the same sleeper and the same two devices. The result says nothing about blood pressure.
 
 ### Acceptance
 
