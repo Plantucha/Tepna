@@ -391,7 +391,7 @@ function renderHero(r, prev) {
     const c = mom > 0 ? 'ok' : mom > -0.01 ? 'warn' : 'bad';
     const a = mom > 0 ? '↗' : mom > -0.01 ? '→' : '↘';
     const t = mom > 0 ? 'HRV trending up' : mom > -0.01 ? 'HRV holding steady' : 'HRV trending down';
-    chips += `<div class="readiness-zone-chip ${c}">${a} ${t}${hrvCountNote(r.d_hrv_momentum_n, 'day', 14)}</div>`;
+    chips += `<div class="readiness-zone-chip ${c}">${evBadge('HRV Momentum')}${a} ${t}${hrvCountNote(r.d_hrv_momentum_n, 'day', 14)}</div>`;
   }
   const debt = num(r.d_recovery_debt);
   if (debt != null) {
