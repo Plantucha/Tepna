@@ -557,9 +557,7 @@ import './glucodex-profile.js';
         colors: {}
       });
     const sq = window.GLUDSP.signalQuality(r);
-    const card = _sqUi.sqTable(sq, sq ? null : window.GLUDSP.SQ_NO_CENSUS);
-    // ∅ an empty ledger draws its heading alone, so the reason it is empty goes beneath it
-    return sq && !sq.sidecars.length ? card + '<div class="q-note">' + _gesc(sq.sidecarsReason) + '</div>' : card;
+    return _sqUi.sqTable(sq, sq ? null : window.GLUDSP.SQ_NO_CENSUS);
   }
   function renderSensor(r) {
     let h;

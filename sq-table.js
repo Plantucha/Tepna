@@ -807,7 +807,9 @@
         'Validity sidecars <span class="mini-sub">' +
         scCensus +
         '</span></div>' +
-        scBlock +
+        /* AN EMPTY LEDGER SAYS WHY IT IS EMPTY. A node whose recorder writes no companion publishes
+           `sidecarsReason`, and the heading over nothing read as a list that failed to load. */
+        (sc.length ? scBlock : '<div class="q-note sq-sc-none">' + _sqEsc(sq.sidecarsReason || 'this node lists no sidecar and states no reason') + '</div>') +
         '<div class="q-note" style="margin-top:8px">Every value on these tiles is the byte the node export carries. A <b>—</b> is a measurement that was attempted and did not land, ' +
         'and the note above names the reason against that fact and that channel. A fact that cannot exist on a channel draws no tile at all, and its channel\u2019s scope card counts it with the cause; ' +
         'the export still carries every one of them, with <code>null</code>, its reason and its state, so a machine reader loses nothing the panel drops. ' +
