@@ -132997,6 +132997,16 @@
         var hsrc = (env.sources || {})['hrvdex-render.js'] || '';
         if (hsrc) T.ok('HRV hero · the recovery-debt chip leads with the recovDebt disc', /readiness-zone-chip \$\{c\}">\$\{evBadge\('Recov Debt'\)\}Recovery debt/.test(hsrc));
         else T.skip('hrvdex-render.js source reaches this lane', 'env.sources carries no hrvdex-render.js');
+        if (hsrc) {
+          T.ok('HRV hero · the momentum chip leads with its disc', /readiness-zone-chip \$\{c\}">\$\{evBadge\('HRV Momentum'\)\}\$\{a\} \$\{t\}/.test(hsrc));
+          /* `fallback` is off, so a label that names no metric returns no disc and reds here. */
+          if (env.HrvRegistry)
+            T.ok(
+              'HRV hero · the momentum label resolves to a graded disc',
+              /ev/.test(env.HrvRegistry.badgeForLabel('HRV Momentum', false) || ''),
+              env.HrvRegistry.badgeForLabel('HRV Momentum', false)
+            );
+        }
 
         /* Two more sites write straight into the DOM, so their legs read the source too. */
         var psrc = (env.sources || {})['pulsedex-render.js'] || '';
