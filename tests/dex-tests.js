@@ -136948,6 +136948,83 @@
       T.eq('two parts that add up to less are none', rule(90, 800, { bad: 10 }), '');
     });
 
+    /* ════ The R search follows the integration window — known answer ════
+     The Pan–Tompkins feature sums the 100 ms that END at its sample, so its peak comes late. A search of
+     70 ms to each side lost an R peak that a wide, notched complex follows. And the first crossing held the
+     200 ms refractory time, so a noise bump before a QRS took the place of the beat. */
+    group('ECGDex R search — a late feature peak and a bump before the beat both give the true R', 'ecgdex-dsp', function (T) {
+      var D = env.ECGDSP,
+        fs = 250,
+        BEATS = 60;
+      /* Gaussian waves: [offset ms, height µV, width ms] for each beat, one beat per 1000 ms. */
+      var signal = function (waves) {
+        var x = new Int16Array(fs * (BEATS + 1)),
+          at = [];
+        for (var b = 0; b < BEATS; b++) {
+          var c = Math.round((b + 0.5) * fs);
+          at.push(c);
+          waves(b).forEach(function (w) {
+            var m = c + (w[0] * fs) / 1000,
+              sd = (w[2] * fs) / 1000;
+            for (var i = Math.max(0, Math.floor(m - 5 * sd)); i <= Math.min(x.length - 1, m + 5 * sd); i++) x[i] += Math.round(w[1] * Math.exp(-((i - m) * (i - m)) / (2 * sd * sd)));
+          });
+        }
+        return { x: x, at: at };
+      };
+      /* How many beats have a peak within 20 ms, and how many peaks stand elsewhere. */
+      var score = function (waves) {
+        var s = signal(waves),
+          pk = Array.from(D.detectPeaks(s.x, D.bandpass(s.x, fs), fs));
+        var hit = s.at.filter(function (c) {
+          return pk.some(function (p) {
+            return Math.abs(p - c) <= 0.02 * fs;
+          });
+        }).length;
+        return hit + ' of ' + BEATS + ', elsewhere ' + (pk.length - hit);
+      };
+      var R = [0, 1000, 10];
+      T.eq(
+        'a plain beat is found at its R peak',
+        score(function () {
+          return [R];
+        }),
+        '60 of 60, elsewhere 0'
+      );
+      T.eq(
+        'a steep wave 80 ms after the R peak does not take it out of the search',
+        score(function () {
+          return [R, [60, -700, 10], [85, 700, 10]];
+        }),
+        '60 of 60, elsewhere 0'
+      );
+      T.eq(
+        'a small bump 150 ms before every fifth beat does not take its place',
+        score(function (b) {
+          return b % 5 === 3 ? [R, [-150, 700, 10]] : [R];
+        }),
+        '60 of 60, elsewhere 0'
+      );
+      /* A bump before EVERY beat, and a weak wave 480 ms after every tenth beat. With one update per beat
+         the threshold stands above that wave. An update for the bump too pulls the level down, and the
+         three weak waves come in. */
+      T.eq(
+        'a replaced peak updates the signal level once, so a rare weak wave stays out',
+        score(function (b) {
+          var waves = [R, [-150, 650, 10]];
+          if (b > 20 && b % 10 === 0) waves.push([480, 490, 10]);
+          return waves;
+        }),
+        '60 of 60, elsewhere 0'
+      );
+      T.eq(
+        'a taller slow wave 130 ms after the R peak stays out of the search',
+        score(function () {
+          return [R, [130, 1200, 40]];
+        }),
+        '60 of 60, elsewhere 0'
+      );
+    });
+
     /* ════ Beat artifact / ectopy rejection — known-answer (WP-D audit) ════
      Drives the canonical NN cleaner (ECGDSP.buildNN — SQI gate + physiological
      range + Malik 20% local-median ectopy rule) with a clean 1000 ms RR series
