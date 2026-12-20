@@ -37,6 +37,10 @@
  *
  *   node tools/odi4-shhs-recut.mjs --results <pool results.json> [--out analysis/published-numbers/<name>.json]
  *   node tools/odi4-shhs-recut.mjs --selftest
+ *
+ * THE WRITE READING (§3 of `WRITE-ROOT-ADOPTION-2026-11-03-BRIEF.md`). It writes one file, at the path that
+ * `--out` names, and that path resolves in the directory of the run. With no `--out` it writes no
+ * file. The caller names the tree, so the tool takes no guard.
  * ═══════════════════════════════════════════════════════════════════════════════════════════
  */
 import { execFileSync } from 'node:child_process';

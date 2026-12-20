@@ -74,6 +74,11 @@
  *   node tools/stmt-delete.mjs --file clock.js --group clock
  *   node tools/stmt-delete.mjs --file ecgdex-dsp.js --group ecgdex-dsp --jobs 12 --json
  *   node tools/stmt-delete.mjs --selftest
+ *
+ * WRITE-ROOT READING (brief WRITE-ROOT-ADOPTION-2026-11-03 §3, `pending` row 2026-12-19). Each worker
+ * edits a hard-link copy of the checkout under `.stmtdel-` beside it, and it unlinks the file first, so
+ * no write lands in a checkout. The copy decides which source the score describes. So the run takes the
+ * judge arm instead, and `judgeRootOrDie` refuses a run from another checkout.
  * ══════════════════════════════════════════════════════════════════════════════════════════ */
 import vm from 'node:vm';
 import { stripNonCode } from './probe-equivalence.mjs';
@@ -81,6 +86,7 @@ import { ResumeLedger, etaSeconds, fingerprint, fmtDuration, progressLine } from
 import { createRequire } from 'node:module';
 import { gitShort } from './verdict-emit.mjs';
 import { isCliEntry } from './argv-guard.mjs';
+import { judgeRootOrDie } from './write-root.mjs';
 import { FIXTURE as XMT_FIXTURE, groundTruthVerdict } from './xmt-ground-truth.mjs';
 const Verdict = createRequire(import.meta.url)('../verdict.js');
 
@@ -1010,6 +1016,9 @@ if (IS_MAIN && !process.argv.includes('--selftest')) {
     console.error('  SDL is experimental and costs one suite run per statement, so it is pointed deliberately.');
     process.exit(2);
   }
+  /* The copies that the workers score come from the checkout this tool lives in. A run by full path
+     from another checkout would score a source that the caller never changed, so it refuses here. */
+  judgeRootOrDie(import.meta.url);
   const os = await import('node:os');
   const jobs = Math.max(1, Number(opt('--jobs', String(Math.max(1, os.cpus().length - 2)))) || 1);
   const out = await runLevelB(file, group, jobs, covPath, resumePath);

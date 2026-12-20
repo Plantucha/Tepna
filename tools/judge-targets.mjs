@@ -26,6 +26,12 @@
  * plain: the control cannot catch a tool that adopted the wrapper and judges the wrong tree for a
  * reason this scan never looks at, and it says nothing about the pending rows, which claim nothing.
  *
+ * TWO SHAPES ADOPT, AND THE CONTROL READS BOTH. One builds the child's `cwd` from the wrapper's value.
+ * The other calls the wrapper as a statement: `judgeRootOrDie(import.meta.url);`. That call ends the run
+ * unless the caller's checkout IS the tool's own checkout, so `cwd: ROOT` after it names the caller's
+ * tree. The class of such a site does not move. `refusals` names the line of the guard. The read covers
+ * the file, so it does not show that the guard runs before each child; the `reading` of the row says that.
+ *
  * ABSTENTION IS NOT AGREEMENT. `undecidable` carries a named reason and is counted apart, and an
  * adopted row that abstains is EXCLUDED from the control rather than read as agreement.
  * A STAMP IS NOT A JUDGEMENT EITHER (Shrike 446, 2026-12-08). A row whose every child call asks only
@@ -57,12 +63,13 @@ import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { isCliEntry, refuseUnknownArgvOrExit } from './argv-guard.mjs';
+import { maskNonCode } from './argv-reads.mjs';
 import { escapeRe } from './regex-escape-core.mjs';
 import { bareSource } from './verdict-adoption.mjs';
 import { makeVerdict } from './verdict-emit.mjs';
 import { exitFor } from './verdict-exit.mjs';
 import { WriteRootRefusal, judgeRoot, verdictRefusalReason } from './write-root.mjs';
-import { callArgs, declarations, defaultedRoots, direct, functions, guardedRoots, pathDerived, rootNames, splitTopArgs } from './write-targets.mjs';
+import { callArgs, declarations, defaultedRoots, direct, functions, guardedRoots, pathDerived, refusalLines, rootNames, splitTopArgs } from './write-targets.mjs';
 
 const MANIFEST = 'tools/write-root-adoption.json';
 const GATE = 'judge-targets';
@@ -375,6 +382,14 @@ export function litBlanked(text, names = CALLS) {
     .join('\n');
 }
 
+/** The lines of a JUDGE guard whose value builds no path. A write guard may stand on a write branch only, so it
+ *  answers nothing about the tree that a child judges. PURE. */
+export function judgeRefusals(text) {
+  const blank = maskNonCode(text);
+  const lines = blank.split('\n');
+  return refusalLines(blank).filter((n) => /\bjudgeRoot(?:OrDie)?\s*\(/.test(lines[n - 1]));
+}
+
 export function classifyTool(text) {
   const bare = litBlanked(bareSource(text, false));
   const roots = rootsWithFileChain(bare);
@@ -384,7 +399,7 @@ export function classifyTool(text) {
   const sites = childSites(bare).map((s) => ({ call: s.call, line: s.line, ...classifySite(s, ctx) }));
   const present = new Set(sites.map((s) => s.cls));
   const cls = TOOL_CLASSES.find((c) => present.has(c)) || 'no-site';
-  return { cls, sites, roots: [...roots], guarded: [...guarded], defaulted: [...defaulted] };
+  return { cls, sites, roots: [...roots], guarded: [...guarded], defaulted: [...defaulted], refusals: judgeRefusals(text) };
 }
 
 /* ── the population and the control ──────────────────────────────────────────────────────────────── */
@@ -416,10 +431,12 @@ export function scan(root) {
 
 /**
  * The one direction the control reads: an adopted row claims a wrapper decides the tree it judges, so
- * a PROVEN unguarded own-root child cwd contradicts it. PURE.
+ * a PROVEN unguarded own-root child cwd contradicts it. After a judge refusal the tool's own root IS the
+ * caller's checkout, so no site of that tool contradicts. PURE.
  */
 export function contradiction(tool) {
   if (tool.cls !== 'work-unit' && tool.cls !== 'tracked-tree') return null;
+  if ((tool.refusals || []).length > 0) return null;
   const s = tool.sites.find((x) => x.cls === tool.cls);
   return `its adopted row claims a wrapper decides the tree, and line ${s.line} still hands \`${s.cwd}\` to a child that asks for the ${s.ask === 'work-unit' ? 'work unit' : 'tracked tree'}`;
 }
@@ -660,6 +677,12 @@ function selftest() {
   ok(contradiction(classifyTool(PLANT['inherits.mjs'])) === null, 'an adopted tool whose child inherits the run tree agrees');
   ok(contradiction(classifyTool(PLANT['work-unit.mjs'])) !== null, 'an adopted tool still passing its own root contradicts its row');
   ok(/line 2 still hands `ROOT`/.test(contradiction(classifyTool(PLANT['work-unit.mjs']))), 'and the contradiction names the line and the expression');
+  /* Two parts, because `write-root-adoption.mjs` reads a call inside a string as an adoption of this file. */
+  const GUARD_ON_A_WRITE_BRANCH = 'if (pin) writeRoot' + 'OrDie(import.meta.url);\n';
+  const refused = classifyTool('judgeRootOrDie(import.meta.url);\n' + PLANT['work-unit.mjs']);
+  ok(refused.cls === 'work-unit' && refused.refusals.join() === '1' && contradiction(refused) === null, 'a judge guard that is a statement moves no class and answers the contradiction');
+  ok(contradiction(classifyTool(GUARD_ON_A_WRITE_BRANCH + PLANT['work-unit.mjs'])) !== null, 'a write guard answers nothing about the judged tree');
+  ok(contradiction(classifyTool('// judgeRootOrDie(import.meta.url);\n' + PLANT['work-unit.mjs'])) !== null, 'and a guard in a comment refuses nothing');
 
   /* THE VERDICT ARITHMETIC. */
   const rows = [

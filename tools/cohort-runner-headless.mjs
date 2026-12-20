@@ -58,6 +58,10 @@
  * Usage:
  *   node tools/cohort-runner-headless.mjs --out <file.json> [--n 20000] [--lane fast]
  *        [--engine workers] [--jobs 8] [--deadline-min 180] [--resume] [--label TEXT]
+ *
+ * THE WRITE READING (§3 of `WRITE-ROOT-ADOPTION-2026-11-03-BRIEF.md`). It writes one file, at the path that
+ * `--out` names, and that path resolves in the directory of the run. With no `--out` it writes no
+ * file. The caller names the tree, so the tool takes no guard.
  * ════════════════════════════════════════════════════════════════════════ */
 
 import { writeFileSync } from 'node:fs';

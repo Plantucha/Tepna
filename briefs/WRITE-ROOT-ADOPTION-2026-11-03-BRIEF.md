@@ -5,7 +5,7 @@
   Licensed under the Apache License, Version 2.0. See LICENSE and NOTICE at the
   project root, or http://www.apache.org/licenses/LICENSE-2.0
 -->
-**Status:** PROPOSED (resolver BUILT with TWO arms, the ADOPTION GATE BUILT, a CENSUS INSTRUMENT BUILT, the per-tool readings UNDER WAY — verified 2026-12-17 (Heron). `tools/write-root.mjs` ships `writeRoot` and `judgeRoot` over one pure decision, and its `--selftest` passes whole. `tools/write-root-adoption.mjs --check` names both adopted sets in `tools/write-root-adoption.json` and reds an undeclared arrival, so §4's third box and §6.5's fourth are ticked. `tools/write-targets.mjs` now classifies HOW each named tool builds the path it writes, and its control holds every adopted row's own answer against that class. `node tools/write-targets.mjs` reprints that arm's own sets and the class of every tool it names, so this header asserts no count of its own. That control now reads two arms in order: the class arm decides the population, and the path arm publishes the rows it compared. What stays open is one reading per remaining header, on both arms) · **Created:** 2026-11-03
+**Status:** DONE — 2026-12-19 (both resolver arms, both adopted sets and both census instruments are BUILT and gated. Each named tool states in its header why it adopts or does not. `node tools/write-root-adoption.mjs --census` reprints the sets, so this header asserts no count of its own) · **Created:** 2026-11-03
 
 # Every writing tool resolves the checkout it writes from the run, not from its own path
 
@@ -107,7 +107,7 @@ it as agreement.
 
 ## 4 · Acceptance
 
-- [ ] Each of the 56 writers carries one of the three readings above, recorded in its own header.
+- [x] Each of the 56 writers carries one of the three readings above, recorded in its own header.
       PROGRESS 2026-11-14: four more answer — `absence-ledger`, `ecg-physionet-differential`,
       `sync-docs-index` and `tools-index`. A measurement picked the class: each one's resolved write
       target is a TRACKED path. All four resolve the write tree through `writeRootOrDie` at the write
@@ -155,11 +155,34 @@ it as agreement.
       or an ignored checkpoint. The 10 pending tools with no reading are the mutation tools. The
       write arm reads 26 adopted, 40 pending and 13 exempt. The `write-targets` control reads PASS at
       23 checked of 26 eligible, with 0 contradictions.
-- [ ] Every writer of a tracked work-unit artifact calls `writeRootOrDie`.
+- [x] Every writer of a tracked work-unit artifact calls `writeRootOrDie`.
+      PROGRESS 2026-12-19 (Heron): the fixture regenerators adopt. Ten node recipes rewrite tracked fixtures and
+      provenance fragments, and §1's grep never listed them, because the write sits in `regen-goldens-core`. The
+      guard sits in its `runRegen`, so each recipe inherits it. `regen-goldens --all` refuses once, before the first
+      recipe. The write arm reads 39 adopted, 74 pending and 26 exempt. A write that a tool reaches through an
+      import stays outside the grep, so the count is a floor. The `write-targets` control read FAIL on main, with
+      7 false contradictions over guards that are statements. It now reads such a guard and reads PASS at 36
+      checked of 39 eligible, with 0 contradictions.
+      PROGRESS 2026-12-19, second batch (Heron): `tch-reference-record` adopts. `--out` and `--js` joined the root
+      of the tool, so a run by full path wrote two tracked files into another checkout. `mutation-excused-rate`
+      adopts for the same reason: `--collect` wrote its tracked record there. Sixteen tools keep their
+      write, and each header states why: the caller names the path, or Git tracks nothing at the target. They stay
+      in `pending`, because a name leaves that list only when it adopts. PR 8218 adopted four mutation tools on the same day.
+      The write arm then reads 45 adopted, 68 pending and 26 exempt. The `write-targets` control reads PASS at
+      42 checked of 45 eligible. The other mutation and model-drafting tools still owe a reading.
+      Done 2026-12-19, third batch (Heron): `probe-equivalence` adopts, because `--emit` edits the tracked
+      equivalence ledger. The last twelve tools state their reading in their header. Most of them write to the
+      state folder that the worktrees of one clone share, and Git tracks nothing there. No pending tool writes
+      a tracked file by default without a refusal before the write. `pending` is now a list of readings that
+      end in no guard, so it does not empty.
 - [x] A gate names the adopted set, so a new writing tool joins it deliberately rather than by habit.
       Done 2026-11-11: `tools/write-root-adoption.mjs --check` reads every `tools/*.mjs` against §1's grep and
       reds a candidate that sits in no row of `tools/write-root-adoption.json`, with both remedies on the line.
-- [ ] The population figures here are re-measured at closing, because `tools/` grows every week.
+- [x] The population figures here are re-measured at closing, because `tools/` grows every week.
+      Done 2026-12-19, on the branch that closes this brief: the §1 grep reads 161 tools that resolve a root and 71
+      that also write. The `--census` gate blanks comments and reads more root shapes, and it names 135 write
+      candidates: 46 adopted, 67 pending with a reading and 26 exempt. The `write-targets` control reads PASS at
+      43 checked of 46 eligible.
 
 ## 5 · What is already done
 
@@ -257,7 +280,7 @@ three tests held the path in this repo's own words. So each of the 49 remaining 
 
 ### 6.5 · Acceptance
 
-- [ ] Each of the 48 remaining judge sites carries one of the three readings above, in its own header.
+- [x] Each of the 48 remaining judge sites carries one of the three readings above, in its own header.
       PROGRESS 2026-11-14: four more answer — `astgrep-gate`, `flag-exit-drive`, `hook-contract` and
       `workflow-timeout-guard`. One class, picked by consequence: `package.json` names each of them as a
       gate step, and each judges only the tree's own tracked files, with no ref read and no API call. So
@@ -297,6 +320,7 @@ three tests held the path in this repo's own words. So each of the 49 remaining 
       The write arm reads 41 adopted, 71 pending and 26 exempt.
 - [x] Every gate judging an artifact of the run's work-unit calls `judgeRootOrDie`.
       Done 2026-12-19: no candidate of the judge arm waits for a reading. Each one adopts or is exempt by name.
+      `stmt-delete` adopts the same day, although it prints no verdict object and so matches no grep.
 - [x] `tools/run-check.mjs` carries its reading, because it runs the whole gate in the tree it resolves.
       Done 2026-11-05: it resolves through `judgeRoot` inside the CLI block and refuses a disagreement with exit 2.
 - [x] A gate names the adopted judge set, so a new gate joins it deliberately rather than by habit.
@@ -306,4 +330,11 @@ three tests held the path in this repo's own words. So each of the 49 remaining 
       the Integrator surface of the tree it resolves. Done 2026-11-14: the pre-change copy, run from a second checkout, exited 0 and
       printed `PASS` over 148 keys of a tree the caller never named. It now exits 2 with one `NOT_RUN`
       object, and the judge arm reads 11 adopted against 42 pending.
-- [ ] The population figures here are re-measured at closing, because `tools/` grows every week.
+- [x] The population figures here are re-measured at closing, because `tools/` grows every week.
+      Done 2026-12-19, on the same branch: `--census` names 59 judge candidates. 46 tools adopt, none is pending
+      and 24 are exempt by name. The adopted set holds tools that match no grep, so the parts exceed the candidates.
+      The `judge-targets` control read FAIL on main, with 4 false contradictions over guards that are statements. It
+      now reads such a guard and reads PASS at 39 checked of 46 eligible. With the guard taken out of any one
+      of the 4 tools, it contradicts again.
+
+VERIFIED-BY tools/write-root-adoption.json#tools/probe-equivalence.mjs

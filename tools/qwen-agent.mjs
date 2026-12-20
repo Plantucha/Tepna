@@ -20,6 +20,10 @@
     node tools/qwen-agent.mjs --max-rounds 12 "task ..."
     node tools/qwen-agent.mjs --selftest
   Output: .git/tepna-mutation/qwen-agent/<timestamp>-<slug>.md
+
+  WRITE-ROOT READING (brief WRITE-ROOT-ADOPTION-2026-11-03 §3, `pending` row 2026-12-19). The one write
+  is the brief of the model. It goes to the mutation state folder of the primary checkout, which git
+  does not track. The row stays pending, as the brief asks.
 */
 import { readFileSync, writeFileSync, mkdirSync, existsSync, readdirSync, statSync } from 'node:fs';
 import { join, dirname, resolve, sep } from 'node:path';

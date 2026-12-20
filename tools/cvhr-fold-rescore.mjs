@@ -39,6 +39,10 @@
  *   node tools/cvhr-fold-rescore.mjs --control-only   # phase 1 alone: ~1 s, no scoring
  *   node tools/cvhr-fold-rescore.mjs --verdict-sample   # the population object ALONE, corpus-free
  *   node tools/cvhr-fold-rescore.mjs --selftest
+ *
+ * THE WRITE READING (§3 of `WRITE-ROOT-ADOPTION-2026-11-03-BRIEF.md`). The results go to the path that `--out`
+ * names. The default is `.cache/cvhr-fold-rescore.json` beside this tool, and Git ignores it. No run
+ * writes a tracked file by default, so the tool takes no guard.
  * ═══════════════════════════════════════════════════════════════════════════════════════════
  */
 import { closeSync, existsSync, mkdirSync, mkdtempSync, openSync, readFileSync, readSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';

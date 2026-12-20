@@ -36,6 +36,10 @@
 // ABSENT is the same argument at a different scale, and on a PARTIAL after-sweep it is the LARGE
 // class: a mutant the after-sweep never reached is not a survivor either. The delta over a partial
 // sweep is therefore a LOWER BOUND over the mutants actually judged, and must be quoted that way.
+//
+// WRITE-ROOT READING (brief WRITE-ROOT-ADOPTION-2026-11-03 §3, `pending` row 2026-12-19). `--write`
+// edits the drafts file and the metrics ledger in the mutation state folder, which the worktrees of one
+// clone share. Git tracks neither. The row stays pending, as the brief asks.
 
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';

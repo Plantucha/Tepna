@@ -63,6 +63,10 @@
  * child it spawns asks `git rev-parse` for a commit stamp at the tool root, and that stamp names the code
  * which produced the verdict, so it is right in the checkout of the tool itself. The judge-root wrapper is
  * not owed here, and `tools/write-root-adoption.json` carries the row under `arms.judge.exempt`.
+ *
+ * WRITE-ROOT READING (brief WRITE-ROOT-ADOPTION-2026-11-03 §3, `pending` row 2026-12-19). The one write
+ * is the last finding set, under `--post`. `resolveStatePath` puts it in the state folder that the
+ * worktrees of one clone share. The row stays pending, as the brief asks.
  */
 import { execFile, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';

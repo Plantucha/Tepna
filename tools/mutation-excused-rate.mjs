@@ -32,6 +32,11 @@
  *   node tools/mutation-excused-rate.mjs --verdict        # the same, for the adoption gate's `emits.cmd`
  *   node tools/mutation-excused-rate.mjs --collect [--limit N] [--out <path>]   # network: re-measure
  *   node tools/mutation-excused-rate.mjs --selftest       # the pure rules, pinned
+ *
+ * THE WRITE READING (§3 of `WRITE-ROOT-ADOPTION-2026-11-03-BRIEF.md`). `--collect` writes the tracked record
+ * under the root of this tool, and a relative `--out` joins the same root. A run by full path from
+ * another checkout replaced the record there. Such a run now refuses with exit 2 before it asks the
+ * network. An absolute `--out` names its own tree and keeps its reach, and so does each offline run.
  */
 import fs from 'node:fs';
 import os from 'node:os';
@@ -40,6 +45,7 @@ import { createRequire } from 'node:module';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { isCliEntry, refuseUnknownArgvOrExit } from './argv-guard.mjs';
+import { writeRootOrDie } from './write-root.mjs';
 
 const require = createRequire(import.meta.url);
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -651,9 +657,11 @@ if (isCliEntry(import.meta.url)) {
       const i = argv.indexOf(flag);
       return i >= 0 ? argv[i + 1] : null;
     };
+    const outPath = val('--out') || RECORD;
+    if (!path.isAbsolute(outPath)) writeRootOrDie(import.meta.url);
     collect({
       limit: val('--limit') ? Math.max(1, Number(val('--limit')) || DEFAULT_LIMIT) : DEFAULT_LIMIT,
-      outPath: val('--out') || RECORD,
+      outPath,
       cacheDir: val('--cache'),
       fromCache: val('--from-cache')
     });
