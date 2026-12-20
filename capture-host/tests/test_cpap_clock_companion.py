@@ -616,6 +616,10 @@ def test_host_zone_of_reads_the_nights_OWN_capture_folder(tmp_path, monkeypatch)
     zone, why = C.host_zone_of(str(caps), NIGHT)
     assert why == "stated" and C._zone_min_at(_fl("2026-11-28T01:00:00"), zone) == 540
     assert C.host_zone_of(str(caps), "20261129") == (None, "no-sidecar")
+    # a date folder with no start in it was written by the daemon of the 27th
+    (caps / "2026-11-29").mkdir()
+    zone, why = C.host_zone_of(str(caps), "20261129")
+    assert why == "carried" and C._zone_min_at(_fl("2026-11-30T01:00:00"), zone) == 540
     assert C.host_zone_of(str(caps), "STR") == (None, "no-night-folder")
 
 
@@ -1010,6 +1014,40 @@ def test_a_grown_night_with_an_open_window_keeps_its_old_companion(tmp_path):
     assert open(path).read() == before
 
 
+def test_a_companion_that_found_no_start_record_is_written_again_once_the_night_names_a_zone(tmp_path, monkeypatch):
+    """2026-12-18: the daemon ran all day, so the companion said `no-sidecar` and no reader could use it."""
+    monkeypatch.delenv("TEPNA_CAPTURE_TZ", raising=False)
+    dest, clock, caps, jrnl = _box(tmp_path, zone=None)
+    path = os.path.join(dest, "DATALOG", NIGHT, C.FILENAME)
+    assert C.write_companions(dest, clock, caps, jrnl) == 1
+    first = json.loads(open(path).read())
+    assert (first["hostZoneSource"], first["hostZoneStated"]) == ("no-sidecar", False)
+    assert C.write_companions(dest, clock, caps, jrnl) == 0, "the night still names no zone"
+    folder = f"{NIGHT[:4]}-{NIGHT[4:6]}-{NIGHT[6:]}"
+    os.makedirs(os.path.join(caps, folder))
+    before = os.path.join(caps, "2026-11-01")
+    os.makedirs(before)
+    with open(os.path.join(before, writers.STARTS_NAME), "w", encoding="utf-8") as fh:
+        fh.write(writers._STARTS_HEADER + "2026-11-01 21:00:00.000;1;abc123;no;hci0;32400;Asia/Tokyo\n")
+    assert C.write_companions(dest, clock, caps, jrnl) == 1
+    doc = json.loads(open(path).read())
+    assert (doc["hostZoneSource"], doc["hostZoneStated"], doc["edfFiles"]) == ("carried", True, first["edfFiles"])
+    assert C.write_companions(dest, clock, caps, jrnl) == 0, "a companion with a zone is current"
+
+
+def test_only_the_no_sidecar_word_asks_the_night_for_its_zone(tmp_path, monkeypatch):
+    """A companion that another reason refused keeps its bytes, and its night is not read again."""
+    asked = []
+    monkeypatch.setattr(C, "host_zone_of", lambda caps, night: asked.append((caps, night)) or ("a zone", "carried"))
+    for i, source in enumerate(("stated", "zone-changed", None)):
+        nd, names = _companion_with(tmp_path / str(i), json.dumps({"edfFiles": 2, "hostZoneSource": source}))
+        assert C._companion_current(nd, names, "caps") is True, source
+    assert asked == []
+    nd, names = _companion_with(tmp_path / "n", json.dumps({"edfFiles": 2, "hostZoneSource": "no-sidecar"}))
+    assert C._companion_current(nd, names, "caps") is False
+    assert asked == [("caps", NIGHT)]
+
+
 def test_a_new_file_that_is_no_stamped_EDF_does_not_rewrite(tmp_path, monkeypatch):
     dest, clock, caps, jrnl = _box(tmp_path)
     assert C.write_companions(dest, clock, caps, jrnl) == 1
@@ -1029,18 +1067,18 @@ def _companion_with(tmp_path, text):
 
 def test_a_companion_with_a_lower_count_is_not_current(tmp_path):
     nd, names = _companion_with(tmp_path, json.dumps({"edfFiles": 1}))
-    assert C._companion_current(nd, names) is False
+    assert C._companion_current(nd, names, "no-captures") is False
 
 
 def test_a_companion_with_an_equal_count_is_current(tmp_path):
     nd, names = _companion_with(tmp_path, json.dumps({"edfFiles": 2}))
-    assert C._companion_current(nd, names) is True
+    assert C._companion_current(nd, names, "no-captures") is True
 
 
 def test_a_companion_this_code_cannot_read_is_left_alone(tmp_path):
     for i, text in enumerate(("{torn", "[1, 2]", json.dumps({"edfFiles": "2"}), json.dumps({"edfFiles": True}), "{}")):
         nd, names = _companion_with(tmp_path / str(i), text)
-        assert C._companion_current(nd, names) is True, text
+        assert C._companion_current(nd, names, "no-captures") is True, text
 
 
 def test_an_unreadable_companion_is_left_alone(tmp_path, monkeypatch):
@@ -1053,13 +1091,13 @@ def test_an_unreadable_companion_is_left_alone(tmp_path, monkeypatch):
         return real(p, *a, **k)
 
     monkeypatch.setattr("builtins.open", boom)
-    assert C._companion_current(nd, names) is True
+    assert C._companion_current(nd, names, "no-captures") is True
 
 
 def test_a_folder_with_no_companion_is_not_current(tmp_path):
     dest, clock, caps, jrnl = _box(tmp_path)
     nd = os.path.join(dest, "DATALOG", NIGHT)
-    assert C._companion_current(nd, os.listdir(nd)) is False
+    assert C._companion_current(nd, os.listdir(nd), "no-captures") is False
 
 
 def test_the_companion_is_read_as_utf8_and_never_in_the_host_locale(tmp_path, monkeypatch):
@@ -1072,7 +1110,7 @@ def test_the_companion_is_read_as_utf8_and_never_in_the_host_locale(tmp_path, mo
         return real(path, *a, **k)
 
     monkeypatch.setattr(C, "open", spy, raising=False)
-    assert C._companion_current(nd, names) is True
+    assert C._companion_current(nd, names, "no-captures") is True
     assert seen == ["utf-8"]
 
 

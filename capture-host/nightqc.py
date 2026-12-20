@@ -18,6 +18,7 @@ import json
 import cmath
 import math
 import os
+import re
 import time as _time
 import logging
 import subprocess
@@ -1248,10 +1249,13 @@ def file_span_sec(path: str) -> float | None:
     return None
 
 
-ZONE_REASONS = ("stated", "configured", "absent", "no-sidecar", "zone-changed", "zone-unloadable")
+#: A capture folder is named for its own local date.
+_DATE_FOLDER = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")
+
+ZONE_REASONS = ("stated", "carried", "configured", "absent", "no-sidecar", "zone-changed", "zone-unloadable")
 #: The two reasons that REFUSE. A consumer that cannot resolve the fold in the night's own frame
 #: must not resolve it in its own: the answer would read as a measurement of this night. The other
-#: four reasons hand back a usable zone, or an absence the caller already reports (§∅).
+#: five reasons hand back a usable zone, or an absence the caller already reports (§∅).
 ZONE_REFUSALS = ("zone-changed", "zone-unloadable")
 
 #: Every `arrival_quality` field below reads the HOST axis, so a night whose zone refuses has
@@ -1270,6 +1274,37 @@ _ZONE_REFUSED_HOST_FIELDS = (
 )
 
 
+def _start_zone_names(night_dir: str) -> list[str] | None:
+    """The zone name of each daemon start in `STARTS.csv`, in file order. None when no file opens.
+
+    A row older than the column, or a torn one, names no zone and reads as ""."""
+    try:
+        with open(os.path.join(night_dir, writers.STARTS_NAME), encoding="utf-8", errors="replace") as fh:
+            rows = fh.read().splitlines()[1:]
+    except OSError:
+        return None
+    cells = [line.split(";") for line in rows]
+    return [c[6].strip() if len(c) > 6 else "" for c in cells]
+
+
+def _carried_zone_name(night_dir: str) -> str:
+    """The zone of the daemon that was already running when this folder opened, or "".
+
+    Each daemon start appends a row to the folder of its own date, so a date folder WITHOUT the file
+    saw no start: the daemon of the last start before it wrote every stamp in it. Only that last row
+    answers. When it names no zone the answer is an absence, never an older row's name.
+
+    A folder that is not there was not written, so it gets no zone either."""
+    parent, name = os.path.split(os.path.abspath(night_dir))
+    if not _DATE_FOLDER.fullmatch(name) or not os.path.isdir(night_dir):
+        return ""
+    for day in sorted((d for d in os.listdir(parent) if _DATE_FOLDER.fullmatch(d) and d < name), reverse=True):
+        names = _start_zone_names(os.path.join(parent, day))
+        if names:
+            return names[-1]
+    return ""
+
+
 def night_zone(night_dir: str) -> tuple[ZoneInfo | None, str]:
     """`(zone, reason)` — the zone that WROTE this night's stamps, from the night's own `STARTS.csv`.
 
@@ -1280,6 +1315,10 @@ def night_zone(night_dir: str) -> tuple[ZoneInfo | None, str]:
 
     Precedence, and the reasons it reports:
       · `stated` — one zone name in the sidecar. It wins over every configuration.
+      · `carried` — the folder has no sidecar because no daemon started on that date, and the last
+        start before it names the zone. The same daemon wrote both folders. 2026-12-18 was such a
+        day, and its CPAP clock companion then refused under `host-zone-unstated`. One case stays
+        open: a zone set from the settings page while the daemon runs appends no start row.
       · `configured` — the sidecar names none, and `TEPNA_CAPTURE_TZ` does. The deployment answers
         for a night that predates the column.
       · `absent` / `no-sidecar` — nothing names a zone, so the answer is `None` (§∅). The caller
@@ -1300,26 +1339,16 @@ def night_zone(night_dir: str) -> tuple[ZoneInfo | None, str]:
         cfg = capture_zone()
         return (cfg, "configured") if cfg is not None else (None, why)
 
-    path = os.path.join(night_dir, writers.STARTS_NAME)
-    try:
-        with open(path, encoding="utf-8", errors="replace") as fh:
-            rows = fh.read().splitlines()[1:]
-    except OSError:
-        return _configured("no-sidecar")
-    names = []
-    for line in rows:
-        cells = line.split(";")
-        if len(cells) < 7:
-            continue  # a row older than the column, or a torn one: it names no zone
-        name = cells[6].strip()
-        if name and name not in names:
-            names.append(name)
+    rows, why = _start_zone_names(night_dir), "stated"
+    if rows is None:
+        rows, why = [_carried_zone_name(night_dir)], "carried"
+    names = list(dict.fromkeys(n for n in rows if n))
     if not names:
-        return _configured("absent")
+        return _configured("no-sidecar" if why == "carried" else "absent")
     if len(names) > 1:
         return None, "zone-changed"
     try:
-        return ZoneInfo(names[0]), "stated"
+        return ZoneInfo(names[0]), why
     except (KeyError, OSError, ValueError):
         # Every loader failure reads the same here — an unknown key, a short tzdata, an unreadable
         # file. The night still stated a zone, and this machine cannot resolve it.
