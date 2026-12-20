@@ -688,7 +688,7 @@
     var d = [],
       i;
     for (i = 0; i < pred.length; i++) {
-      if (isFinite(pred[i]) && isFinite(ref[i])) d.push(pred[i] - ref[i]);
+      if (isFinite(num(pred[i])) && isFinite(num(ref[i]))) d.push(num(pred[i]) - num(ref[i]));
     }
     if (d.length < 10) return null;
     var n = d.length,
@@ -727,9 +727,9 @@
       ys = [],
       i;
     for (i = 0; i < a.length; i++) {
-      if (isFinite(a[i]) && isFinite(b[i])) {
-        xs.push(a[i]);
-        ys.push(b[i]);
+      if (isFinite(num(a[i])) && isFinite(num(b[i]))) {
+        xs.push(num(a[i]));
+        ys.push(num(b[i]));
       }
     }
     if (xs.length < 4) return NaN;
@@ -769,7 +769,7 @@
       var pool = [];
       for (var k = 0; k < K; k++) pool.push(perNight[Math.floor(rnd() * K)]);
       var v = stat(pool);
-      if (isFinite(v)) vals.push(v);
+      if (isFinite(num(v))) vals.push(num(v));
     }
     if (vals.length < 20) return null;
     vals.sort(function (x, y) {
@@ -790,8 +790,8 @@
       for (var j = 0; j < perNight.length; j++) {
         if (j === i) continue;
         for (var k = 0; k < perNight[j].pred.length; k++) {
-          var p = perNight[j].pred[k],
-            r = perNight[j].ref[k];
+          var p = num(perNight[j].pred[k]),
+            r = num(perNight[j].ref[k]);
           if (isFinite(p) && isFinite(r)) pool.push(p - r);
         }
       }
@@ -801,7 +801,7 @@
       }
       var b = median(pool);
       var pred2 = [];
-      for (var m = 0; m < perNight[i].pred.length; m++) pred2.push(perNight[i].pred[m] - b);
+      for (var m = 0; m < perNight[i].pred.length; m++) pred2.push(num(perNight[i].pred[m]) - b); // §∅: `null - b` is -b, a rate nobody measured
       out.push({ name: perNight[i].name, pred: pred2, ref: perNight[i].ref, conf: perNight[i].conf, bias: b });
     }
     out.refused = refused;
@@ -820,9 +820,9 @@
     for (var i = 0; i < perNight.length; i++) {
       var cf = perNight[i].conf || [];
       for (var k = 0; k < perNight[i].pred.length; k++) {
-        var p = perNight[i].pred[k],
-          r = perNight[i].ref[k],
-          c = cf[k];
+        var p = num(perNight[i].pred[k]),
+          r = num(perNight[i].ref[k]),
+          c = num(cf[k]);
         if (!isFinite(p) || !isFinite(r)) continue;
         if (!isFinite(c)) {
           nUnranked++;

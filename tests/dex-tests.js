@@ -148115,6 +148115,37 @@
       var tp = read('sensor-trio-power-analysis.js');
       if (!tp) T.skip('sensor-trio-power-analysis.js readable', 'no source in this realm');
       else {
+        /* #17900: the CSV named 1.0 bpm, which the table never computes, and left out 0.25 and 0.15. */
+        var rowsOf = fnFrom(tp, '  function minNRows(targets, keys, dev, table) {', 'minNRows', [], []);
+        T.ok('min-N CSV · the minNRows anchor is extractable', !!rowsOf);
+        var tgLine = /const TARGETS = (\[[^\]]*\]);/.exec(tp);
+        T.ok('min-N CSV · TARGETS is readable', !!tgLine);
+        if (rowsOf && tgLine) {
+          var tgs = JSON.parse(tgLine[1]);
+          var perTarget = function (first) {
+            var o = {};
+            tgs.forEach(function (t, i) {
+              o[t] = i === 0 ? first : null;
+            });
+            return o;
+          };
+          var csvRows = rowsOf(tgs, ['a'], { a: { sigmaRest: 1.5, sigmaDyn: 2 } }, { dynamic: { a: perTarget(3) }, resting: { a: perTarget(1) } });
+          T.eq(
+            'min-N CSV · the header names each target of TARGETS, and no other',
+            csvRows[0].slice(3),
+            tgs
+              .map(function (t) {
+                return 'dyn_to_' + t;
+              })
+              .concat(
+                tgs.map(function (t) {
+                  return 'rest_to_' + t;
+                })
+              )
+          );
+          T.eq('min-N CSV · a target no N reached is named, never an empty cell', csvRows[1].join(','), 'a,1.5,2.00,3,not-reached,not-reached,1,not-reached,not-reached');
+          T.eq('min-N CSV · exportCsv writes these rows', tp.split('rows.push(...minNRows(TARGETS, DKEYS, DEV, RESULT.minN));').length - 1, 1);
+        }
         var rowOf = fnFrom(tp, '  function realRowOf(r) {', 'realRowOf', [], []);
         T.ok('SGA-1 · the realRowOf anchor is extractable', !!rowOf);
         if (rowOf) {
@@ -159641,6 +159672,52 @@
       T.ok('…called by the O2Ring CSV map', /_dmyLock\(L\)/.test(src), 'bpmMap does not lock the order before reading rows');
       T.ok('…and by the row-stamp scanner', /const dmy = _dmyLock\(lines\)/.test(src), '_rowTMs keeps its own copy of the decision');
       T.ok('…and bpmMap passes it down per row', /parseTimestamp\(cc\[0\], opts\)/.test(src), 'bpmMap still calls the parser without the locked order');
+    });
+
+    /* #17900: `isFinite(null)` is true, so a bare test read an epoch with no rate as 0 br/min. Each helper
+       gets the same clean pairs with and without null epochs, and the answer must not move. */
+    group('resp-acc: an epoch with no rate leaves the pair, it is never 0 br/min', 'resp-acc-analysis · absence is null', function (T) {
+      var R = env.RespAccAnalysis;
+      if (
+        !(R && typeof R.agreement === 'function' && typeof R.pearson === 'function' && typeof R.looBias === 'function' && typeof R.coverageCurve === 'function' && typeof R.bootstrapCI === 'function')
+      ) {
+        T.ok('RespAccAnalysis pair helpers available', false, 'resp-acc-analysis.js not wired into this lane — add it to BOTH runners');
+        return;
+      }
+      var ref = [12, 13, 14, 15, 16, 17, 18, 12, 13, 14, 15, 16];
+      var pred = ref.map(function (v, i) {
+        return v + 1 + (i % 2);
+      });
+      var conf = ref.map(function (v, i) {
+        return i + 1;
+      });
+      var pred0 = pred.concat([null, 14]),
+        ref0 = ref.concat([15, null]),
+        conf0 = conf.concat([20, 21]);
+      T.eq('agreement · two null epochs change nothing', R.agreement(pred0, ref0), R.agreement(pred, ref));
+      T.eq('agreement · the clean pairs do give an answer', R.agreement(pred, ref) !== null, true);
+      T.eq('pearson · two null epochs change nothing', R.pearson(pred0, ref0), R.pearson(pred, ref));
+      var night = function (nm, p, r, c) {
+        return { name: nm, pred: p, ref: r, conf: c };
+      };
+      var loo = R.looBias([night('a', pred0, ref0, conf0), night('b', [null, null, 13], [12, 12, 12], [1, 1, 1])]);
+      T.eq('looBias · the pool of the other night holds its one real pair', loo[0].bias, 1);
+      T.eq('looBias · a null epoch stays absent after the correction, never minus the bias', isFinite(loo[0].pred[12]), false);
+      T.eq('looBias · control: a real epoch is corrected', loo[0].pred[0], pred[0] - 1);
+      T.eq('coverageCurve · two null epochs change nothing', R.coverageCurve([night('a', pred0, ref0, conf0)], [1]), R.coverageCurve([night('a', pred, ref, conf)], [1]));
+      var cNull = R.coverageCurve([night('a', pred.concat([40]), ref.concat([12]), conf.concat([null]))], [1]);
+      T.eq('coverageCurve · a null confidence is not ranked as 0, and the row counts it', [cNull[0].unrankedEpochs, cNull[0].confMin], [1, 1]);
+      T.eq(
+        'bootstrapCI · a statistic that refuses on every draw gives no interval',
+        R.bootstrapCI(
+          [1, 2],
+          function () {
+            return null;
+          },
+          50
+        ),
+        null
+      );
     });
 
     /* ════ THE FIGURE LAYER'S ARITHMETIC — Bland–Altman, gated because it is PUBLISHED ═════════════
