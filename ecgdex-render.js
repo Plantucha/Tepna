@@ -829,10 +829,10 @@ window.evBadge = evBadge;
     return `<svg viewBox="0 0 ${W} ${H}" role="img" style="width:100%;height:auto">
     <line x1="${P.l}" y1="${sy(B).toFixed(1)}" x2="${W - P.r}" y2="${sy(B).toFixed(1)}" stroke="${C.axis}" stroke-dasharray="2 4"/>
     <text x="${P.l - 6}" y="${(sy(B) + 3).toFixed(1)}" fill="${C.dim}" font-size="8.5" text-anchor="end" font-family="IBM Plex Mono,monospace">0µV</text>
-    ${m.pPresent !== false ? vline(m.Pon, C.purple, 'P', true) + dot(m.Ppk, C.purple) : ''}
+    ${del.pr != null ? vline(m.Pon, C.purple, 'P', true) : ''}${del.pPresent ? dot(m.Ppk, C.purple) : ''}
     ${vline(m.Qon, C.blue, 'Q')}
     ${vline(m.Joff, C.blue, 'J')}
-    ${vline(m.Tend, C.amber, 'Tend', true)}
+    ${del.qt != null ? vline(m.Tend, C.amber, 'Tend', true) : ''}
     ${dot(m.R, C.teal)}${dot(m.Tpk, C.amber)}
     <path d="${path}" fill="none" stroke="${C.teal}" stroke-width="1.8" stroke-linejoin="round"/>
     ${del.pr != null ? span(m.Pon, m.Qon, C.purple, 'PR ' + del.pr + 'ms', 14) : ''}
