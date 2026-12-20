@@ -129,7 +129,8 @@ fi
 
 # ── what delays the sensor packets, over the last 14 night folders ───────────────────────────────
 # The monitor draws it from one small file (`/api/timing`). Each folder costs a few seconds, so a folder is
-# read once, and again when a packet file is newer than its answer (a recording can pass the 10:00 fold).
+# read once, and again when a packet file is newer than its answer (a recording can pass the 10:00 fold) or
+# when the tool is newer (an update of the tool changes what an answer holds).
 # The journal of the capture service names the work of the box. Its window runs to the noon after the night.
 # A box whose journal this account cannot read gets no file, so the next day tries again.
 TIMING="${TEPNA_FOLD_TIMING:-$(dirname "$OUT")/timing}"
@@ -145,7 +146,7 @@ if [ -f "$ROOT/tools/timing-disruptors.mjs" ]; then
   for path in "${days[@]:$((${#days[@]} > 14 ? ${#days[@]} - 14 : 0))}"; do
     day="${path##*/}"
     answer="$TIMING/nights/$day.json"
-    if [ -f "$answer" ]; then
+    if [ "$answer" -nt "$ROOT/tools/timing-disruptors.mjs" ]; then
       newer=(-newer "$answer")
     else
       newer=()

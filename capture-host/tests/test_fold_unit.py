@@ -666,6 +666,16 @@ def test_a_folder_is_read_once_and_again_when_a_packet_file_is_newer(tmp_path):
     assert _asked(tmp_path) == (["2026-12-31"], 1)
 
 
+def test_a_newer_tool_reads_each_folder_again(tmp_path):
+    env = _timed(tmp_path, ["2026-12-30", "2026-12-31"])
+    _run(tmp_path, **env)
+    _asked(tmp_path)
+    ahead = (tmp_path / "timing" / "nights" / "2026-12-31.json").stat().st_mtime + 60
+    os.utime(env["TEPNA_FOLD_ROOT"] / "tools" / TIMING_TOOL, (ahead, ahead))
+    _run(tmp_path, **env)
+    assert _asked(tmp_path) == (["2026-12-30", "2026-12-31"], 1)
+
+
 def test_the_timing_takes_the_last_14_folders_and_skips_one_without_packets(tmp_path):
     nights = [f"2026-12-{d:02d}" for d in range(1, 17)]
     env = _timed(tmp_path, nights)

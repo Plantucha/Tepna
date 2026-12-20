@@ -1987,25 +1987,32 @@ function nTmAnswer(k){
 function nTmSay(t){
   const v=t.verdict, out=t.kinds.filter(k=>k.standsOut).sort((a,b)=>b.extraShare-a.extraShare);
   if(v.status==='NOT_RUN'||v.status==='UNKNOWN') return `No answer: ${v.reason}.`;
-  if(!out.length) return 'No kind of work stands out beside the late packets.';
-  return `${out.length} kind${out.length===1?'':'s'} of work stand${out.length===1?'s':''} out. The largest share is ${(100*out[0].extraShare).toFixed(1)} % of the late seconds (${out[0].label[0].toLowerCase()+out[0].label.slice(1)}).`;
+  if(!out.length) return 'Nothing stands out beside the late packets.';
+  return `${out.length} row${out.length===1?'':'s'} of the table stand${out.length===1?'s':''} out. The largest share is ${(100*out[0].extraShare).toFixed(1)} % of the late seconds (${out[0].label[0].toLowerCase()+out[0].label.slice(1)}).`;
 }
 function nTmStrip(l, t){
   const W=520, L=42, R=6, T=2, H=13, B=18, n=t.rows.length, [from,to]=t.hours, u=(W-L-R)/(to-from), w=+(u*t.binSeconds/3600).toFixed(2);
-  const lev = v => l.steps.filter(s=>v>=s).length, hh = h => { const m=Math.round(h*60)%1440; return `${String(Math.floor(m/60)).padStart(2,'0')}:${String(m%60).padStart(2,'0')}`; };
+  /* A low signal is the bad end, so its steps go down and its strip gets darker downwards. */
+  const past = (v,s) => l.low ? v<=s : v>=s, lev = v => l.steps.filter(s=>past(v,s)).length, hh = h => { const m=Math.round(h*60)%1440; return `${String(Math.floor(m/60)).padStart(2,'0')}:${String(m%60).padStart(2,'0')}`; };
   const d=['','','','',''], rows=[];
   t.rows.forEach((k,i)=>{
     const y=T+i*H, bins=k.lanes[l.dev];
     let worst=null;
-    bins.forEach(b=>{ d[lev(b[1])] += `M${(L+u*(b[0]-from)).toFixed(1)} ${y}h${w}v${H-2}h-${w}z`; if(!worst||b[1]>worst[1]) worst=b; });
-    const say = bins.length ? `${k.night}: slowest place ${worst[1]} ${l.unit} at ${hh(worst[0])}, ${bins.length} places of ${t.binSeconds/60} min` : `${k.night}: no data`;
+    bins.forEach(b=>{ d[lev(b[1])] += `M${(L+u*(b[0]-from)).toFixed(1)} ${y}h${w}v${H-2}h-${w}z`; if(!worst||(b[1]!==worst[1]&&past(b[1],worst[1]))) worst=b; });
+    const say = bins.length ? `${k.night}: ${l.low?'weakest':'slowest'} place ${worst[1]} ${l.unit} at ${hh(worst[0])}, ${bins.length} places of ${t.binSeconds/60} min` : `${k.night}: no data`;
     rows.push(`<text x="${L-6}" y="${y+H-4}" text-anchor="end">${esc(k.night.slice(5))}</text><rect class="hit" x="${L}" y="${y-1}" width="${W-L-R}" height="${H}"><title>${esc(say)}</title></rect>`);
   });
   let ticks='';
   for(let h=Math.ceil(from/3)*3; h<=to; h+=3){ const x=(L+u*(h-from)).toFixed(1); ticks+=`<line class="ax" x1="${x}" x2="${x}" y1="${T}" y2="${T+n*H}"/><text x="${x}" y="${T+n*H+13}" text-anchor="middle">${String(h%24).padStart(2,'0')}</text>`; }
-  const span = i => i===0 ? `under ${l.steps[0]} ${l.unit}` : i===4 ? `${l.steps[3]} ${l.unit} or more` : `${l.steps[i-1]}–${l.steps[i]}`;
+  const span = i => i===0 ? `${l.low?'above':'under'} ${l.steps[0]} ${l.unit}` : i===4 ? `${l.steps[3]} ${l.unit} or ${l.low?'less':'more'}` : `${l.steps[i-1]}${l.low?' to ':'–'}${l.steps[i]}`;
   return `<section><h3><span class="ev ev-measured" title="measured"></span>${esc(l.name)}</h3><svg viewBox="0 0 ${W} ${T+n*H+B}" role="img" aria-label="${esc(l.name)}, one row per night">${ticks}${d.map((p,i)=>p?`<path class="l${i}" d="${p}"/>`:'').join('')}${rows.join('')}</svg>`
     + `<div class="key">${[0,1,2,3,4].map(i=>`<span><svg viewBox="0 0 12 12" aria-hidden="true"><rect class="l${i}" width="12" height="12"/></svg>${esc(span(i))}</span>`).join('')}</div></section>`;
+}
+function nTmPairs(t){
+  const r2 = v => `${v<0?'−':''}${Math.abs(v).toFixed(2)}`;
+  return `<table><tr><th>Signal and delay</th><th>Answer</th><th>Rank correlation</th><th>By chance</th><th>Minutes</th></tr>`
+    + t.pairs.map(p=>`<tr class="${p.together?'on':''}"><td><span class="ev ev-${esc(t.evidence)}" title="${esc(t.evidence)}"></span>${esc(p.name)}</td><td>${esc(p.r==null?`Not judged: ${p.reason}`:p.together?'A weaker signal goes with more delay':'No clear link')}</td><td>${p.r==null?'—':r2(p.r)}</td><td>${p.r==null?'—':`${r2(p.chance[0])} to ${r2(p.chance[1])}`}</td><td>${p.minutes}</td></tr>`).join('')
+    + '</table>';
 }
 function nTmHtml(t, err){
   const head='<div class="section-title">What delays the sensor packets</div>';
@@ -2014,10 +2021,11 @@ function nTmHtml(t, err){
   const rows=[...t.kinds].sort((a,b)=>rank(a)-rank(b)||(b.extraShare==null?-1:b.extraShare)-(a.extraShare==null?-1:a.extraShare));
   return head
     + `<p class="nwhy">${esc(nTmSay(t))} The table covers ${t.nights.length} night folder${t.nights.length===1?'':'s'} and ${Math.round(t.liveSeconds/3600)} h with sensor data.</p>`
-    + `<div class="ntm"><div class="tw"><table><tr><th>What the box did</th><th>Answer</th><th>Share of all late seconds</th><th>Late seconds beside it</th><th>By chance</th><th>Times</th></tr>`
+    + `<div class="ntm"><div class="tw"><table><tr><th>What happened</th><th>Answer</th><th>Share of all late seconds</th><th>Late seconds beside it</th><th>By chance</th><th>Times</th></tr>`
     + rows.map(k=>`<tr class="${k.standsOut?'on':k.control?'ctl':''}"><td><span class="ev ev-${esc(t.evidence)}" title="${esc(t.evidence)}"></span>${esc(k.label)}${k.control?' (the control)':''}</td><td>${esc(nTmAnswer(k))}</td><td>${k.extraShare==null?'—':k.extraShare<=0?'none':`${(100*k.extraShare).toFixed(1)} %`}</td><td>${k.standsOut==null?'—':k.nearLate}</td><td>${k.chance==null?'—':Math.round(k.chance)}</td><td>${k.events}</td></tr>`).join('')
-    + `</table></div><p class="nwhy">A packet is late when it is among the slowest ${100*r.lateShare} % of its stream. Beside means from ${r.beforeS} s before the work to ${r.afterS} s after it. Chance moves the same work around the same nights, ${r.turns.toLocaleString('en-US')} times. The share is the part above chance. Company is not cause.</p>`
-    + `<p class="nwhy">Each strip shows one night per row. A sensor strip gives the delay that 95 % of the packets stay under, for each ${t.binSeconds/60} min. An empty place has no data.</p>`
+    + `</table></div><p class="nwhy">A packet is late when it is among the slowest ${100*r.lateShare} % of its stream. Beside means from ${r.beforeS} s before the work to ${r.afterS} s after it. Chance moves the same work around the same nights, ${r.turns.toLocaleString('en-US')} times. The share is the part above chance. A signal is weak in the weakest ${100*r.weakShare} % of the minutes of that sensor, and there the late seconds of that sensor count. Company is not cause.</p>`
+    + `<div class="tw">${nTmPairs(t)}</div><p class="nwhy">This table compares the signal with the delay, minute by minute. A value below zero means more delay in the minutes with a weaker signal. By chance means the middle 95 % of the ${r.turns.toLocaleString('en-US')} turns.</p>`
+    + `<p class="nwhy">Each strip shows one night per row. A sensor strip gives the delay that 95 % of the packets stay under, for each ${t.binSeconds/60} min. A signal strip gives the middle reading, and a stronger color means a weaker signal. An empty place has no data.</p>`
     + `<div class="lanes">${t.lanes.map(l=>nTmStrip(l,t)).join('')}</div></div>`;
 }
 let NIGHT_TIMING=null;

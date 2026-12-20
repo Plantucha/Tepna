@@ -14,6 +14,7 @@
  *   packets   `*_PMDARRIVAL.csv` of the chest strap, the armband and the ring: two clocks on each packet
  *   clock     `Tepna_*_CLOCK.csv`: the jitter of the box's own clock
  *   journal   the log of the capture service, as `journalctl -o short-unix` prints it
+ *   signal    `Tepna_*_LINK.csv`: the radio signal of each sensor, about six readings a minute
  *
  * THE RULES. Nobody tunes them to the archive.
  *   late      The delay of a packet is its host stamp less its device stamp, above the lowest such
@@ -24,6 +25,10 @@
  *             events keep their own rhythm and lose their link to the packets.
  *   answer    A kind stands out when at most 1 of 1,000 turns reaches its count of late seconds, and the
  *             count is 1.5 times the mean of the turns or more. It needs 30 events.
+ *   weak      A minute has a weak signal when its middle reading is in the lowest tenth of that sensor in that
+ *             folder. The late seconds of the same sensor count, and the weak minutes turn as the events do.
+ *   pair      The rank correlation of the signal and of the delay that 95 % of the packets stay under, minute
+ *             by minute. They go together when at most 1 of 1,000 turns is as low, and it is -0.1 or lower.
  *
  * COMPANY IS NOT CAUSE. A log line of the program waits behind a busy program too, so a harmless line can
  * follow a delay. The memory line of each minute is in the table as the control: it disturbs nothing.
@@ -78,10 +83,17 @@ export const KINDS = [
 ];
 
 const STREAMS = [
-  { dev: 'h10', name: 'Chest strap', re: /^Polar_H10_.*_PMDARRIVAL\.csv$/ },
-  { dev: 'verity', name: 'Armband', re: /^Polar_VeritySense_.*_PMDARRIVAL\.csv$/ },
-  { dev: 'o2ring', name: 'Ring', re: /^Wellue_O2Ring.*_PMDARRIVAL\.csv$/ }
+  { dev: 'h10', name: 'Chest strap', re: /^Polar_H10_.*_PMDARRIVAL\.csv$/, link: /^Polar H10\b/ },
+  { dev: 'verity', name: 'Armband', re: /^Polar_VeritySense_.*_PMDARRIVAL\.csv$/, link: /^Polar (Verity )?Sense\b/ },
+  { dev: 'o2ring', name: 'Ring', re: /^Wellue_O2Ring.*_PMDARRIVAL\.csv$/, link: /^Wellue O2Ring/ }
 ];
+/** The rows of the table: the work of the box, then the signal of each sensor. */
+const ROWS = [...KINDS, ...STREAMS.map((s) => ({ key: `signal-${s.dev}`, label: `${s.name}: the signal is weak` }))];
+const WEAK_SHARE = 0.1;
+export const MIN_R = 0.1;
+export const MIN_MINUTES = 300;
+/** The pair of signal and delay, from 10 minutes before to 10 minutes after. */
+const LAG = 10;
 
 const round = (v, d) => (v === null ? null : +v.toFixed(d));
 /** Nearest-rank percentile of a sorted array. An empty array has none. */
@@ -199,13 +211,70 @@ export function nearCount({ live, late, events, turns = TURNS, seed = 1 }) {
   return { events: used, nearLate: used ? count(0) : 0, covered: cover.reduce((a, b) => a + b, 0), draws };
 }
 
+/** Ranks from 0, with the mean rank for equal values, less the mean of all. */
+function ranks(values) {
+  const order = values.map((_, i) => i).sort((a, b) => values[a] - values[b]);
+  const out = new Float64Array(values.length);
+  for (let i = 0; i < order.length; ) {
+    let j = i;
+    while (j + 1 < order.length && values[order[j + 1]] === values[order[i]]) j++;
+    for (let k = i; k <= j; k++) out[order[k]] = (i + j) / 2 - (values.length - 1) / 2;
+    i = j + 1;
+  }
+  return out;
+}
+
+/**
+ * The radio signal of one sensor beside its own late packets. `delays` maps a minute to the packet delays in it,
+ * `late` holds the late seconds of this sensor, and `signal` maps a minute to its middle reading in dBm.
+ */
+export function signalOf({ delays, late, signal, turns = TURNS, seed = 1 }) {
+  const minutes = [...delays.keys()].filter((m) => signal.has(m)).sort((a, b) => a - b),
+    n = minutes.length;
+  if (n < 6 * LAG) return { minutes: n, events: 0, nearLate: 0, draws: [], lags: null, rDraws: [] };
+  const dbm = minutes.map((m) => signal.get(m)),
+    slow = minutes.map((m) =>
+      at(
+        delays.get(m).sort((a, b) => a - b),
+        0.95
+      )
+    );
+  const bar = at(
+    [...dbm].sort((a, b) => a - b),
+    WEAK_SHARE
+  );
+  const weak = dbm.map((v) => (v <= bar ? 1 : 0)),
+    index = new Map(minutes.map((m, i) => [m, i])),
+    count = new Uint32Array(n);
+  for (const s of late) if (index.has(Math.floor(s / 60))) count[index.get(Math.floor(s / 60))]++;
+  const x = ranks(dbm),
+    y = ranks(slow);
+  const norm = Math.sqrt(x.reduce((s, v) => s + v * v, 0) * y.reduce((s, v) => s + v * v, 0));
+  const near = (shift) => count.reduce((s, c, i) => s + (c ? c * weak[(i + shift) % n] : 0), 0);
+  /* The delay `lag` minutes after the signal. A signal or a delay with one value has no correlation. */
+  const r = (lag) => (norm > 0 ? x.reduce((s, v, i) => s + v * y[(i + lag + n) % n], 0) / norm : null);
+  const edge = Math.min(3 * LAG, Math.floor(n / 4)),
+    rnd = source(seed),
+    shifts = Array.from({ length: turns }, () => edge + Math.floor(rnd() * (n - 2 * edge)));
+  const paired = norm > 0;
+  return {
+    minutes: n,
+    events: weak.reduce((a, b) => a + b, 0),
+    nearLate: near(0),
+    draws: shifts.map(near),
+    lags: paired ? Array.from({ length: 2 * LAG + 1 }, (_, i) => round(r(i - LAG), 4)) : null,
+    rDraws: paired ? shifts.map((k) => round(r(k), 4)) : []
+  };
+}
+
 /** One night folder, already in memory. `files` are packet files, `clocks` the rows of the box's clock. */
-export function nightOf({ night, files, clocks, journal }) {
+export function nightOf({ night, files, clocks, journal, links = [] }) {
   const liveSet = new Set(),
     lateSet = new Set(),
     lanes = {},
     streams = [];
-  const bins = new Map();
+  const bins = new Map(),
+    own = new Map();
   for (const f of files) {
     const got = delaysOf(f.text);
     for (const [meas, s] of Object.entries(got.streams)) {
@@ -223,10 +292,18 @@ export function nightOf({ night, files, clocks, journal }) {
         worstMs: round(sorted[sorted.length - 1], 0),
         stepPackets: s.step
       });
+      if (!own.has(f.dev)) own.set(f.dev, { delays: new Map(), late: new Set() });
+      const mine = own.get(f.dev);
       s.t.forEach((t, i) => {
-        const sec = Math.floor(t / 1000);
+        const sec = Math.floor(t / 1000),
+          minute = Math.floor(t / MINUTE);
         liveSet.add(sec);
-        if (s.delay[i] > bar) lateSet.add(sec);
+        if (!mine.delays.has(minute)) mine.delays.set(minute, []);
+        mine.delays.get(minute).push(s.delay[i]);
+        if (s.delay[i] > bar) {
+          lateSet.add(sec);
+          mine.late.add(sec);
+        }
         const b = Math.floor(sec / BIN_S),
           key = `${f.dev} ${b}`;
         if (!bins.has(key)) bins.set(key, []);
@@ -266,6 +343,31 @@ export function nightOf({ night, files, clocks, journal }) {
         1
       )
     ]);
+  const signals = {};
+  for (const [dev, mine] of own) {
+    const inside = links.filter((l) => l.dev === dev && l.dbm !== null),
+      of = (span) => {
+        const held = new Map();
+        for (const l of inside) {
+          const b = Math.floor(l.t / span);
+          if (!held.has(b)) held.set(b, []);
+          held.get(b).push(l.dbm);
+        }
+        return new Map(
+          [...held].map(([b, list]) => [
+            b,
+            at(
+              list.sort((x, y) => x - y),
+              0.5
+            )
+          ])
+        );
+      };
+    signals[dev] = signalOf({ ...mine, signal: of(MINUTE), seed: [...`${night} ${dev}`].reduce((h, c) => Math.imul(h ^ c.charCodeAt(0), 16777619), 2166136261) });
+    const places = new Set(lanes[dev].map(([t]) => t));
+    const lane = [...of(BIN_S * 1000)].map(([b, v]) => [b * BIN_S * 1000, v]).filter(([t]) => places.has(t));
+    if (lane.length) lanes[`signal-${dev}`] = lane;
+  }
   for (const lane of Object.values(lanes)) lane.sort((x, y) => x[0] - y[0]);
   /* A second with no packet between two live ones stays in the recorded time: that is what a hold looks like. */
   const secs = [...liveSet].sort((a, b) => a - b),
@@ -276,11 +378,14 @@ export function nightOf({ night, files, clocks, journal }) {
   });
   const late = [...lateSet].sort((a, b) => a - b);
   const seen = classify(journal);
-  const base = { schema: 'tepna.timing-night/1', night, streams, lanes, liveSeconds: live.length, lateSeconds: late.length, journalLines: seen.read };
+  const base = { schema: 'tepna.timing-night/2', night, streams, lanes, signals, liveSeconds: live.length, lateSeconds: late.length, journalLines: seen.read };
   if (!streams.length) return { ...base, kinds: null, reason: `no stream of this folder holds ${MIN_PACKETS} packets` };
   if (!seen.read) return { ...base, kinds: null, reason: 'the journal gave no line for this folder' };
   const seed = [...night].reduce((h, c) => Math.imul(h ^ c.charCodeAt(0), 16777619), 2166136261);
-  const kinds = KINDS.map((k, i) => ({ key: k.key, ...nearCount({ live, late, events: seen.events[k.key], seed: seed + i }) }));
+  const kinds = [
+    ...KINDS.map((k, i) => ({ key: k.key, ...nearCount({ live, late, events: seen.events[k.key], seed: seed + i }) })),
+    ...Object.entries(signals).map(([dev, s]) => ({ key: `signal-${dev}`, events: s.events, nearLate: s.nearLate, draws: s.draws }))
+  ];
   return { ...base, kinds, reason: null };
 }
 
@@ -295,7 +400,14 @@ const STEPS = [0.5, 0.8, 0.95, 0.99];
  * clock of the box takes no part outside them.
  */
 export function scalesOf(folders) {
-  const meta = [...STREAMS.map((s) => ({ dev: s.dev, name: s.name, unit: 'ms' })), HOST_LANE];
+  /* A low signal is the bad end, so the steps of a signal lane go down. */
+  const meta = [
+    ...STREAMS.flatMap((s) => [
+      { dev: s.dev, name: `${s.name}: the delay`, unit: 'ms' },
+      { dev: `signal-${s.dev}`, name: `${s.name}: the signal`, unit: 'dBm', low: true }
+    ]),
+    HOST_LANE
+  ];
   const places = folders.flatMap((f) =>
     meta.flatMap((l) =>
       (f.lanes[l.dev] ?? []).map(([t, value]) => {
@@ -320,7 +432,7 @@ export function scalesOf(folders) {
         .sort((a, b) => a - b)
     }))
     .filter((l) => l.values.length)
-    .map(({ values, ...l }) => ({ ...l, steps: STEPS.map((q) => Math.round(at(values, q))) }));
+    .map(({ values, ...l }) => ({ ...l, steps: STEPS.map((q) => Math.round(at(values, l.low ? 1 - q : q))) }));
   const rows = days.map((day) => ({
     night: new Date(day).toISOString().slice(0, 10),
     lanes: Object.fromEntries(lanes.map((l) => [l.dev, shown.filter((p) => p.dev === l.dev && p.day === day).map((p) => [round(p.hour, 3), p.value])]))
@@ -333,7 +445,7 @@ export function poolOf(nights, { producedAt = null } = {}) {
   const used = nights.filter((n) => n.kinds);
   const lateSeconds = used.reduce((s, n) => s + n.lateSeconds, 0),
     liveSeconds = used.reduce((s, n) => s + n.liveSeconds, 0);
-  const kinds = KINDS.map((k) => {
+  const kinds = ROWS.map((k) => {
     const rows = used.map((n) => n.kinds.find((x) => x.key === k.key)).filter((r) => r && r.draws.length);
     const events = rows.reduce((s, r) => s + r.events, 0),
       near = rows.reduce((s, r) => s + r.nearLate, 0);
@@ -346,7 +458,7 @@ export function poolOf(nights, { producedAt = null } = {}) {
         p: null,
         extraShare: null,
         standsOut: null,
-        reason: events ? `${events} event(s), and ${MIN_EVENTS} are the minimum` : 'none while a sensor sent data'
+        reason: events ? `${events} event(s), and ${MIN_EVENTS} are the minimum` : k.re ? 'none while a sensor sent data' : 'no night has enough minutes with a signal reading'
       };
     const draws = Array.from({ length: TURNS }, (_, i) => rows.reduce((s, r) => s + r.draws[i], 0));
     const chance = draws.reduce((s, v) => s + v, 0) / TURNS;
@@ -364,34 +476,58 @@ export function poolOf(nights, { producedAt = null } = {}) {
       reason: null
     };
   });
+  const pairs = STREAMS.map((s) => {
+    const rows = used.map((n) => n.signals?.[s.dev]).filter((r) => r?.lags),
+      minutes = rows.reduce((a, r) => a + r.minutes, 0),
+      mean = (pick) => rows.reduce((a, r) => a + r.minutes * pick(r), 0) / minutes;
+    const row = { dev: s.dev, name: s.name, nights: rows.length, minutes };
+    if (minutes < MIN_MINUTES)
+      return { ...row, r: null, chance: null, p: null, together: null, strongest: null, reason: `${minutes} minute(s) with a signal and packets, and ${MIN_MINUTES} are the minimum` };
+    const lags = Array.from({ length: 2 * LAG + 1 }, (_, i) => mean((r) => r.lags[i])),
+      draws = Array.from({ length: TURNS }, (_, i) => mean((r) => r.rDraws[i])).sort((a, b) => a - b);
+    const r = lags[LAG],
+      reach = draws.filter((v) => v <= r).length,
+      low = lags.indexOf(Math.min(...lags));
+    return {
+      ...row,
+      r: round(r, 3),
+      /* 95 % of the turns lie between these two. */
+      chance: [round(at(draws, 0.025), 3), round(at(draws, 0.975), 3)],
+      p: round((reach + 1) / (TURNS + 1), 4),
+      together: reach <= 1 && r <= -MIN_R,
+      strongest: { minutesAfter: low - LAG, r: round(lags[low], 3) },
+      reason: null
+    };
+  });
   const checked = kinds.filter((k) => k.standsOut !== null).length,
     control = kinds.find((k) => k.control);
   const out = kinds.filter((k) => k.standsOut);
   const status = !checked ? 'NOT_RUN' : control.standsOut ? 'UNKNOWN' : checked < kinds.length ? 'SHORTFALL' : 'PASS';
   const reason = {
-    NOT_RUN: 'no kind of work has enough events over the nights on record',
+    NOT_RUN: 'no row of the table has enough events over the nights on record',
     UNKNOWN: 'the control line stands out too, so this table cannot tell work from chance',
-    SHORTFALL: `${kinds.length - checked} of ${kinds.length} kinds of work have too few events to judge`
+    SHORTFALL: `${kinds.length - checked} of ${kinds.length} rows have too few events to judge`
   }[status];
   const verdict = makeVerdict({
     gate: 'timing-disruptors',
     tool: TOOL,
     status,
     scope: 'internal',
-    population: { eligible: kinds.length, checked, excluded: kinds.length - checked, unit: 'kinds of work' },
-    criterion: { name: 'events of one kind of work inside the recorded time', direction: 'gte', threshold: MIN_EVENTS, unit: 'events' },
+    population: { eligible: kinds.length, checked, excluded: kinds.length - checked, unit: 'rows of the table' },
+    criterion: { name: 'events of one row inside the recorded time', direction: 'gte', threshold: MIN_EVENTS, unit: 'events' },
     result: checked ? { value: Math.min(...kinds.filter((k) => k.standsOut !== null).map((k) => k.events)), unit: 'events' } : null,
-    evidence: [`${used.length} night folder(s) with packets and a journal, of ${nights.length}`, out.length ? `stands out: ${out.map((k) => k.key).join(', ')}` : 'no kind of work stands out'],
+    evidence: [`${used.length} night folder(s) with packets and a journal, of ${nights.length}`, out.length ? `stands out: ${out.map((k) => k.key).join(', ')}` : 'no row stands out'],
     ...(reason ? { reason } : {}),
     ...(producedAt ? { at: producedAt } : {})
   });
   return {
-    schema: 'tepna.timing/1',
+    schema: 'tepna.timing/2',
     verdict,
-    rules: { lateShare: LATE_SHARE, beforeS: BEFORE_S, afterS: AFTER_S, turns: TURNS, minEvents: MIN_EVENTS, minLift: MIN_LIFT },
+    rules: { lateShare: LATE_SHARE, beforeS: BEFORE_S, afterS: AFTER_S, turns: TURNS, minEvents: MIN_EVENTS, minLift: MIN_LIFT, weakShare: WEAK_SHARE, minR: MIN_R },
     lateSeconds,
     liveSeconds,
     kinds,
+    pairs,
     binSeconds: BIN_S,
     evidence: 'experimental',
     ...scalesOf(nights),
@@ -412,6 +548,23 @@ export function clockRows(text) {
     .filter((r) => r.t !== null);
 }
 
+/** The rows of the box's link files: one reading of the signal of one sensor. No link, or no reading, is null. */
+export function linkRows(text) {
+  const lines = text.split('\n').filter((l) => !l.startsWith('#')),
+    head = (lines[0] ?? '').trim().split(';');
+  const [iD, iC, iR] = ['device', 'connected', 'rssi_dbm'].map((h) => head.indexOf(h));
+  if (iD < 0 || iC < 0 || iR < 0) return [];
+  return lines
+    .slice(1)
+    .map((l) => l.split(';'))
+    .map((c) => ({
+      t: wallMs(c[0] ?? ''),
+      dev: STREAMS.find((s) => s.link.test(c[iD] ?? ''))?.dev ?? null,
+      dbm: c[iC] === '1' && /^-\d+$/.test(c[iR] ?? '') ? Number(c[iR]) : null
+    }))
+    .filter((r) => r.t !== null && r.dev !== null);
+}
+
 async function linesOf(path) {
   const out = [];
   const input = path === '-' ? process.stdin : createReadStream(path);
@@ -427,6 +580,9 @@ export function lastNightFiles(dir) {
     .slice(-POOL_NIGHTS);
 }
 
+/** The date one day later, as `YYYY-MM-DD`. */
+export const dayAfter = (night) => new Date(wallMs(`${night}T00:00:00`) + DAY).toISOString().slice(0, 10);
+
 export function readNight(captures, night) {
   const dir = join(captures, night),
     names = readdirSync(dir).sort();
@@ -436,13 +592,23 @@ export function readNight(captures, night) {
     if (s) files.push({ dev: s.dev, name: s.name, text: readFileSync(join(dir, name), 'latin1') });
   }
   const clocks = names.filter((n) => /^Tepna_\d+_CLOCK\.csv$/.test(n)).flatMap((n) => clockRows(readFileSync(join(dir, n), 'utf8')));
-  return { files, clocks };
+  /* A packet file runs on past midnight, and a link file ends there. The next folder holds the rest of it. */
+  const links = [night, dayAfter(night)]
+    .map((d) => join(captures, d))
+    .filter((d) => existsSync(d))
+    .flatMap((d) =>
+      readdirSync(d)
+        .filter((n) => /^Tepna_\d+_LINK\.csv$/.test(n))
+        .sort()
+        .flatMap((n) => linkRows(readFileSync(join(d, n), 'utf8')))
+    );
+  return { files, clocks, links };
 }
 
 /* ── planted night ────────────────────────────────────────────────────────────────────────────── */
 
 /** Three hours of one strap: two packets a second, and a hold of 0.6 s at each planted event. */
-export function plantedNight({ night = '2026-01-05', seed = 7, hold = true, hours = 3, step = false } = {}) {
+export function plantedNight({ night = '2026-01-05', seed = 7, hold = true, hours = 3, step = false, radio = false } = {}) {
   const rnd = source(seed),
     t0 = wallMs(`${night}T22:00:00.000`),
     stamp = (t) => new Date(t).toISOString().slice(0, 23),
@@ -453,12 +619,22 @@ export function plantedNight({ night = '2026-01-05', seed = 7, hold = true, hour
   for (let s = 40; s < seconds; s += 150 + Math.floor(rnd() * 100)) holds.push(s);
   for (let s = 90; s < seconds; s += 120 + Math.floor(rnd() * 150)) quiet.push(s);
   for (let s = 7; s < seconds; s += 60) minutes.push(s);
+  /* One weak stretch of 2 to 4 minutes in each half hour, and the signal wanders by itself in between. */
+  const weak = [];
+  for (let s = 400; s < seconds; s += 1500 + Math.floor(rnd() * 600)) weak.push([s, s + 120 + Math.floor(rnd() * 120)]);
+  const isWeak = (s) => weak.some(([a, b]) => s >= a && s < b);
+  const links = [];
+  for (let s = 5, level = 0; s < seconds; s += 10) {
+    level = 0.9 * level + 3 * (rnd() - 0.5);
+    links.push({ t: t0 + s * 1000, dev: 'h10', dbm: Math.round((isWeak(s) ? -80 : -50) + level) });
+  }
   const rows = ['Phone timestamp;device;meas;first_sensor_ns;last_sensor_ns;n_samples;first_sample_idx'];
   for (let i = 0; i < seconds * 2; i++) {
     const dev = i * 500,
       s = dev / 1000,
       inHold = hold && holds.some((h) => s >= h && s < h + 0.6);
-    const late = inHold ? 300 + 300 * rnd() : 40 * rnd() + (rnd() < 0.004 ? 90 : 0);
+    const wait = radio && isWeak(s) ? 60 * rnd() + (rnd() < 0.2 ? 400 * rnd() : 0) : 0;
+    const late = (inHold ? 300 + 300 * rnd() : 40 * rnd() + (rnd() < 0.004 ? 90 : 0)) + wait;
     const jump = step && s > seconds / 2 ? 5000 : 0;
     rows.push(`${stamp(t0 + dev + late)};a strap;ecg;;${Math.round(1e6 * (1e9 + dev + jump))};73;`);
   }
@@ -475,7 +651,7 @@ export function plantedNight({ night = '2026-01-05', seed = 7, hold = true, hour
     .sort((a, b) => a[0] - b[0])
     .map(([s, text]) => line(s, text));
   const clocks = minutes.filter((_, i) => i % 2 === 0).map((s) => ({ t: t0 + s * 1000, jitterUs: 20 }));
-  return { night, files: [{ dev: 'h10', name: 'Chest strap', text: rows.join('\n') }], clocks, journal, count: { holds: holds.length, quiet: quiet.length } };
+  return { night, files: [{ dev: 'h10', name: 'Chest strap', text: rows.join('\n') }], clocks, journal, links, count: { holds: holds.length, quiet: quiet.length } };
 }
 
 function selftest() {
@@ -525,13 +701,41 @@ function selftest() {
   ok(kind(pool, 'cpap-link').standsOut === false && kind(pool, 'control').standsOut === false, 'planted harmless events and the control do not');
   ok(kind(pool, 'hold-cpap').extraShare > 0.3 && kind(pool, 'hold-cpap').extraShare <= 1, 'the share of late seconds above chance lies between 0 and 1');
   ok(kind(pool, 'disk').lift === null && kind(pool, 'disk').standsOut === null && /none while/.test(kind(pool, 'disk').reason), 'a kind with no event gives no figure');
-  ok(pool.verdict.status === 'SHORTFALL' && pool.verdict.population.checked === 3, 'kinds with too few events make the verdict fall short');
+  ok(pool.verdict.status === 'SHORTFALL' && pool.verdict.population.checked === 4, 'kinds with too few events make the verdict fall short');
 
   const calm = poolOf([1, 2, 3, 4].map((i) => nightOf(plantedNight({ night: `2026-01-1${i}`, seed: 20 + i, hold: false }))));
   ok(
     calm.kinds.every((k) => k.standsOut !== true),
     'with no planted hold no kind stands out'
   );
+  const strap = (p) => ({ row: kind(p, 'signal-h10'), pair: p.pairs.find((x) => x.dev === 'h10') });
+  const radio = strap(poolOf([1, 2, 3, 4].map((i) => nightOf(plantedNight({ night: `2026-01-1${i}`, seed: 20 + i, hold: false, radio: true })))));
+  ok(radio.row.standsOut === true && radio.row.lift > 3, 'packets that wait in weak minutes make the signal stand out');
+  ok(radio.pair.together === true && radio.pair.r < radio.pair.chance[0] && radio.pair.strongest.minutesAfter === 0, 'the signal and the delay go together in the same minute');
+  const still = strap(calm);
+  ok(still.row.standsOut === false && still.pair.together === false && still.pair.minutes === 720, 'a weak signal with no waiting packet does not stand out');
+  ok(kind(calm, 'signal-verity').standsOut === null && /minutes with a signal/.test(kind(calm, 'signal-verity').reason), 'a sensor with no night gives no figure');
+  ok(/0 minute/.test(calm.pairs.find((x) => x.dev === 'o2ring').reason), 'a pair with too few minutes says so');
+  const lag = signalOf({
+    delays: new Map(Array.from({ length: 200 }, (_, i) => [i, [((i - 3) * 37) % 101]])),
+    late: new Set(),
+    signal: new Map(Array.from({ length: 200 }, (_, i) => [i, -((i * 37) % 101)]))
+  });
+  ok(lag.lags.indexOf(Math.min(...lag.lags)) === 13 && lag.lags[13] < -0.9, 'a delay 3 minutes after the signal shows at lag 3');
+  const one = signalOf({ delays: new Map(Array.from({ length: 99 }, (_, i) => [i, [i]])), late: new Set(), signal: new Map(Array.from({ length: 99 }, (_, i) => [i, -50])) });
+  ok(one.lags === null && one.rDraws.length === 0, 'a signal with one value has no correlation');
+  const link = linkRows(
+    [
+      '# adapter=x',
+      'Phone timestamp;device;connected;rssi_dbm;battery_pct',
+      '2026-01-05T22:00:00.000;Polar H10 X;1;-61;90',
+      '2026-01-05T22:00:10.000;Polar Sense X;0;;',
+      '2026-01-05T22:00:20.000;Muse X;1;-40;'
+    ].join('\n')
+  );
+  ok(link.length === 2 && link[0].dbm === -61 && link[0].dev === 'h10' && link[1].dbm === null, 'a reading with no link is null, and a device with no lane is out');
+  ok(dayAfter('2026-12-31') === '2027-01-01', 'the rest of a night sits in the folder of the next day');
+  ok(linkRows('a;b\n1;2').length === 0, 'a link file with other columns gives no row');
   const jump = nightOf(plantedNight({ step: true }));
   ok(jump.streams[0].stepPackets > 0 && jump.streams[0].worstMs < 1000, 'a step of the device clock is no delay');
   ok(JSON.stringify(nightOf(plantedNight())) === JSON.stringify(night), 'the same folder gives the same answer');
@@ -556,6 +760,8 @@ function selftest() {
     'the clock of the box keeps the hours of the sensors alone'
   );
   ok(scale.lanes.length === 2 && scale.lanes[0].steps.join() === '51,81,96,100', 'a lane takes its scale from all its places, and a lane without places is out');
+  const low = scalesOf([{ lanes: { h10: run(midnight, 100, 1), 'signal-h10': run(midnight, 100, -100) } }]).lanes.find((l) => l.low);
+  ok(low.unit === 'dBm' && low.steps.every((v, i) => !i || v < low.steps[i - 1]), 'the steps of a signal lane go down');
   ok(scalesOf([]).hours === null && scalesOf([{ lanes: { host: run(midnight, 9, 1) } }]).rows.length === 0, 'without sensor data there is no row');
   console.log(`timing-disruptors: all ${n} selftests passed`);
 }

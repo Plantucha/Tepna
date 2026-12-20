@@ -2,7 +2,7 @@
 Copyright 2026 Michal Planicka
 SPDX-License-Identifier: Apache-2.0
 -->
-**Status:** IN-PROGRESS (verified 2026-12-17: the clock agreement report of §2a is BUILT, and a night click opens it as the *Clocks* column of the *Fused & derived* tab. On 2026-12-19 the heart response of §2b is BUILT for the scored events, as the *Event response* column, and §7 gives the measured reason for no CPAP ↔ SpO₂ column. On 2026-12-20 the mask leak report is BUILT as the *Mask leak* column, and §7 gives the measured reason for no body position column. On the same day the breathing-rate check of §2a is BUILT as the *Breathing rate* column, and §7 gives the reason for no apnea typing column. The *Trends* tab of §2b is BUILT too, and so is the week view of §2c with its disruptor table. The history of the time server, the signal-strength lane and the pairs of continuous signals in §2c are not built. Triage of 2026-11-04 (Magpie): no other §2a producer has a link from `capture-host/monitor.html`) · **Created:** 2026-10-11 · **Owner ask:** 2026-10-11 ("any ideas what other reports to put in fused and derived? what else can be calculated?", then "Fusion reports: i like it, write it up") · **Surface:** the Nights view's *Fused & derived* tab (proposal relayed 2026-10-11)
+**Status:** IN-PROGRESS (verified 2026-12-17: the clock agreement report of §2a is BUILT, and a night click opens it as the *Clocks* column of the *Fused & derived* tab. On 2026-12-19 the heart response of §2b is BUILT for the scored events, as the *Event response* column, and §7 gives the measured reason for no CPAP ↔ SpO₂ column. On 2026-12-20 the mask leak report is BUILT as the *Mask leak* column, and §7 gives the measured reason for no body position column. On the same day the breathing-rate check of §2a is BUILT as the *Breathing rate* column, and §7 gives the reason for no apnea typing column. The *Trends* tab of §2b is BUILT too, and so is the week view of §2c with its disruptor table. The signal of each sensor and its pair with the packet delay (§2c) are BUILT on the same day. The history of the time server is not built. Triage of 2026-11-04 (Magpie): no other §2a producer has a link from `capture-host/monitor.html`) · **Created:** 2026-10-11 · **Owner ask:** 2026-10-11 ("any ideas what other reports to put in fused and derived? what else can be calculated?", then "Fusion reports: i like it, write it up") · **Surface:** the Nights view's *Fused & derived* tab (proposal relayed 2026-10-11)
 
 # Fusion reports — what the box's recordings can answer together
 
@@ -48,7 +48,7 @@ Rule 0, run on rig with the bge-m3 index on 2026-10-11:
 
 The owner pointed at the GPS time server's own 7-day graphs (a CenterClick NTP250, its `/graphs-7` page): temperature, PLL frequency, memory, CPU, NTP packets, NTP jitter, GPS SNR, satellites. They asked for the same view on our side, for one night and for a week. The aim is to see whether time coupling moves with the things that disturb it.
 
-It **grows the clock-agreement report of §2a** into one report with a night view and a week view. **2026-12-17:** the night view of the clocks is built (§2a). **2026-12-20:** the week view and the disruptor table followed, in the *Trends* tab (§7). The history of the NTP250, the signal-strength lane and the continuous pairs are not built.
+It **grows the clock-agreement report of §2a** into one report with a night view and a week view. **2026-12-17:** the night view of the clocks is built (§2a). **2026-12-20:** the week view and the disruptor table followed, in the *Trends* tab (§7). The signal strips and the pair of signal and delay followed on the same day. The history of the NTP250 is not built, so the pair of temperature and PLL frequency waits for it.
 
 **Already recorded per night** (measured on vigil, 2026-10-10 folder):
 
@@ -259,7 +259,33 @@ Bold means that the kind stands out. The percentage is its share of all late sec
 
 - The CPAP step held the program 1,403 times in the first 4 nights and 102 times in the later 10. Its effect went with it.
 - In the later nights, all the kinds that stand out explain under 2 % of the late seconds.
-- The other 98 % have no name here. The radio is the first candidate, and the signal-strength lane can test it.
+- The radio is the first candidate for the other 98 %. The next section tests it.
 - Copies to the archive, the CPAP connection and an open monitor page show no effect.
 - Wi-Fi changes and program starts have no answer: none happened while a sensor sent data.
 - A log line can wait behind a busy program too. So the table shows company, not cause.
+
+**A weak signal keeps company with late packets (2026-12-20).** The same card shows the radio signal of each sensor,
+from the link files. A minute is weak when its middle reading is in the lowest tenth of that sensor in that folder.
+The late seconds of the same sensor count. The weak minutes turn round the night as the events do.
+
+| the signal is weak | 4 nights, 33.9 h | 10 nights, 70.9 h |
+|---|---|---|
+| chest strap | **1.84 ×**, 7.2 % | **1.78 ×**, 6.5 % |
+| Verity | **3.70 ×**, 6.4 % | **2.92 ×**, 4.0 % |
+| ring | 1.47 ×, 0.7 % | 1.90 ×, 1.2 % |
+
+The second table compares the signal with the delay, minute by minute. The delay is the one that 95 % of the packets
+stay under. The middle 95 % of the turns lie between −0.12 and 0.21 in each case.
+
+| rank correlation of signal and delay | 4 nights | 10 nights |
+|---|---|---|
+| chest strap | **−0.54** | **−0.41** |
+| Verity | **−0.38** | **−0.39** |
+| ring | **−0.36** | **−0.41** |
+
+- All six values lie far outside chance. The link is strongest in the same minute, or one minute later.
+- A weak signal holds about 11 % of the late seconds above chance. No work of the computer holds as much over 14 nights.
+- So the place of the radio and of the sleeper is the first thing to test. Work on the program comes after it.
+- The rules came before the archive. The first run read the link files of one folder only, and they end at midnight.
+  The second run reads the next folder too. The first run had the same signs, over a third of the minutes.
+- This is company, not cause: a turn in bed can change the signal and the delay together.
