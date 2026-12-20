@@ -244,6 +244,11 @@ LEDGER = os.path.join(str(HERE), "tools", "mutate-equivalence.json")
 # newline=None and the dropped newline write `\n` on POSIX, three buffering sizes never hold more than
 # one row, and `or True` only changes the mode on a file `_resumed` already appends to. Five more
 # survivors die to new tests (fsync default, the logged path, the 0- and 1-byte resume, the interval).
+# 2026-12-20 (the loss verdict names its inputs): loss_audit.py 19 -> 18, and the file held 26. Eight
+# entries left it. Five covered code that is gone (a dead branch, a condition that the period implies, two
+# roundings of whole seconds). Three excused `round(advance, 1)` because the ring's counter is an integer,
+# but `witness_judges` also subtracts the frame stamps, which carry milliseconds. A frame 0.28 s late kills
+# all three.
 RATCHET = {
     "acq_evidence_cpap.py": 1,
     "acq_evidence_o2ring.py": 1,
@@ -288,7 +293,7 @@ RATCHET = {
     # runs, so `>` and `>=` agree over the whole reachable space. Probed over 27930 call
     # sequences, 0 differing. Its two counters ARE killable, and each has an accumulation test.
     "localstamp.py": 2,
-    "loss_audit.py": 19,
+    "loss_audit.py": 18,
     "mmeta.py": 9,
     "motiondex-dsp.js": 100,
     # muse_athena.py is NEW at 1 on 2026-11-29 (#6194): the gravity check compares `abs(norm - 1.0)`
