@@ -38,7 +38,8 @@ import capture
 # answer. Kept at 125.738 so the slew is exercised across a realistic seed→true gap.
 FS = 125.738
 NS_STEP = int(1e9 / FS)
-GAP_MIN_S = 0.040
+GAP_MIN_S = 0.5
+REPLY = 126  # samples in one reply of the ring at its 1 s poll
 
 
 def _grid(frames, gap_min_s=GAP_MIN_S, fs=FS):
@@ -77,12 +78,12 @@ def test_clean_link_inserts_no_gap_and_stays_contiguous():
 def test_lost_frame_inserts_a_gap_of_the_right_size():
     """The exact failure measured in the field: a frame goes missing and the survivors used to
     be laid down contiguously across the hole."""
-    fr = _steady(10)
+    fr = _steady(10, nps=REPLY)
     # drop frame 5 entirely: frame 6 arrives one frame-duration late relative to its samples
     del fr[5]
     ns, gaps, lost = _grid(fr)
     assert gaps == 1, "a dropped frame must produce exactly one gap"
-    assert 20 <= lost <= 22, f"a 21-sample frame lost => ~21 samples of skipped time, got {lost}"
+    assert REPLY - 1 <= lost <= REPLY + 1, f"a {REPLY}-sample reply lost => that much skipped time, got {lost}"
     jumps = [b - a for a, b in zip(ns, ns[1:]) if b - a != NS_STEP]
     assert len(jumps) == 1
     assert abs(jumps[0] - (lost + 1) * NS_STEP) < NS_STEP, "the gap must span the lost duration"
@@ -98,7 +99,8 @@ def test_arrival_jitter_below_threshold_mints_no_phantom_gap():
         fr.append((t0 + _dt.timedelta(seconds=(i + 1) * 21 / FS + j), 21))
     ns, gaps, lost = _grid(fr)
     assert gaps == 0, f"jitter up to 29 ms must not mint a gap, got {gaps}"
-    assert {b - a for a, b in zip(ns, ns[1:])} == {NS_STEP}
+    # the pull toward the host clock may bend the step, and it stays under 0.1 % for a jitter this small
+    assert all(abs(b - a - NS_STEP) < NS_STEP * 0.001 for a, b in zip(ns, ns[1:]))
 
 
 def test_never_rewinds_on_an_early_frame():
@@ -127,23 +129,23 @@ def test_zero_loss_stream_with_jitter_tail_does_not_inflate_the_grid():
     """THE regression this file previously could not see (VIGIL-PPG-GRID-AUDIT §1).
 
     Every frame carries every sample at exactly nominal rate — zero loss BY CONSTRUCTION — and only
-    the ARRIVAL time jitters, with a realistic tail ABOVE the 40 ms threshold. Under the old
+    the ARRIVAL time jitters, with a tail ABOVE the threshold. Under the old
     frame-to-frame comparison the one-sided advance banked each positive excursion and discarded the
     negative ones, inflating a lossless stream by +3.2 % and minting 1264 phantom gaps.
 
-    The jitter must be GAUSSIAN, not a bounded waveform: it is the TAIL past the threshold that gets
-    banked, so a jitter model whose peak sits below 40 ms exercises nothing and would reproduce this
-    file's original blind spot. Seeded for reproducibility — deterministic, not seed-dependent.
+    The jitter must have a TAIL past the threshold, because only that tail gets banked. A model whose peak
+    sits below the threshold exercises nothing and would reproduce this file's original blind spot. So
+    one reply in 200 comes 0.7 s late here. Seeded for reproducibility — deterministic, not seed-dependent.
     """
     import random
 
     rnd = random.Random(20260725)
     t0 = _dt.datetime(2026, 7, 25, 2, 0, 0)
-    nps, n = 8, 4000
+    nps, n = REPLY, 4000
     fr = []
     for i in range(n):
         # sd 16.4 ms — the arrival jitter capture.py's own comment measured on a real overnight.
-        j = rnd.gauss(0, 0.0164)
+        j = rnd.gauss(0, 0.0164) + (0.7 if i % 200 == 100 else 0.0)
         fr.append((t0 + _dt.timedelta(seconds=(i + 1) * nps / FS + j), nps))
     assert (
         max(abs(j) for j in [(f[0] - t0).total_seconds() - (i + 1) * nps / FS for i, f in enumerate(fr)]) > GAP_MIN_S
@@ -177,18 +179,127 @@ def test_slow_clock_drift_corrects_toward_the_host_clock_without_overshooting():
 
 
 def test_gap_threshold_sits_between_measured_jitter_and_measured_loss():
-    """Guards the constant itself against being retuned by taste. Field measurement over 119 min:
-    frame-anchor jitter sd 16.4 ms, p95 |step| 29 ms; genuine losses median 49 ms, p90 96 ms."""
-    assert GAP_MIN_S > 0.029, "threshold must sit above the p95 arrival jitter"
-    assert GAP_MIN_S < 0.049, "threshold must sit below the median real loss"
+    """Guards the constant itself against being retuned by taste. Measured over 62 nights, 2026-12-20: the
+    99.9th percentile of the reply jitter is near 0.25 s, and one reply carries about 1 s of samples."""
+    assert capture.O2PPG_GAP_MIN_S == GAP_MIN_S
+    assert GAP_MIN_S > 0.25, "threshold must sit above the tail of the reply jitter"
+    assert GAP_MIN_S < REPLY / FS, "threshold must sit below one lost reply"
 
 
-def test_capture_module_exposes_the_threshold_and_default_matches():
-    import importlib
+# ── the column stays on the host clock when the row rate moves (2026-12-20) ─────────────────────
+def _worst_offset(frames, g):
+    """The largest distance in s between the host clock and the last sample of each reply."""
+    t0, worst = None, 0.0
+    for arr, nps in frames:
+        ns = g.frame(arr, nps)
+        t0 = t0 or arr - _dt.timedelta(seconds=(ns[-1] - ns[0]) / 1e9)
+        worst = max(worst, abs((arr - t0).total_seconds() - ns[-1] / 1e9))
+    return worst
 
-    cap = importlib.import_module("capture")
-    assert hasattr(cap, "O2PPG_GAP_MIN_S")
-    assert abs(cap.O2PPG_GAP_MIN_S - GAP_MIN_S) < 1e-9
+
+def _two_rates(first, then, hours=2.0, lost_s=0.0):
+    """`hours` at the row rate `first`, then 30 min at `then`, with `lost_s` without a sample at the end."""
+    at, fr = 0.0, []
+    for rate, dur in ((first, hours * 3600), (then, 1800.0)):
+        for _ in range(int(dur * rate / REPLY)):
+            at += REPLY / rate
+            fr.append((at, REPLY))
+    for _ in range(60):
+        at += REPLY / then
+        fr.append((at + lost_s, REPLY))
+    t0 = _dt.datetime(2026, 12, 20, 1, 0, 0)
+    return [(t0 + _dt.timedelta(seconds=a), n) for a, n in fr]
+
+
+def test_a_new_row_rate_does_not_move_the_hours_before_it():
+    """THE defect of 2026-12-20. The grid compared `elapsed / step` with its index, so a step that moved
+    by 0.4 % moved the target of the two hours before it by 29 s. A faster rate invented that gap, and a
+    slower rate let the grid write the next 29 s of loss back-to-back."""
+    for first, then in ((125.2, 125.7), (125.7, 125.2)):
+        g = capture.O2PpgGrid()
+        assert _worst_offset(_two_rates(first, then), g) < 0.5, (first, then)
+        assert (g.gaps, g.lost) == (0, 0), "no reply was lost, so no gap is honest"
+
+
+def test_a_real_loss_is_a_gap_at_its_length_after_the_rate_went_down():
+    """The half that loses data silently: the rate falls, and then the ring loses 5 s."""
+    g = capture.O2PpgGrid()
+    assert _worst_offset(_two_rates(125.7, 125.2, lost_s=5.0), g) < 0.5
+    assert g.gaps == 1
+    assert abs(g.lost * g.step_s - 5.0) < 0.5
+
+
+def test_the_grid_returns_to_the_clock_after_one_late_reply():
+    """A reply 0.7 s late passes the threshold and opens a gap. Nothing was lost, so the grid then stands
+    ahead, and the one-sided gap rule cannot take that back. The step takes it back."""
+    fr = _steady(1200, nps=REPLY)
+    fr[100] = (fr[100][0] + _dt.timedelta(seconds=0.7), REPLY)
+    g = capture.O2PpgGrid(fs=FS)
+    ahead = []
+    for arr, nps in fr:
+        ns = g.frame(arr, nps)
+        ahead.append(ns[-1] / 1e9 - (arr - fr[0][0]).total_seconds() - (REPLY - 1) / FS)
+    assert g.gaps == 1
+    assert 0.6 < ahead[101] < 0.8, "the late reply put the grid ahead"
+    assert abs(ahead[-1]) < 0.02, "and 18 min later it is back on the clock"
+
+
+def test_the_pull_toward_the_clock_is_bounded():
+    """10 s ahead (the host clock stepped back) must not bend a beat interval by more than 0.5 %."""
+    g = capture.O2PpgGrid(fs=125.0)
+    for _ in range(50):
+        g._track(-10.0)
+    assert abs(g.step_s - 0.008 * 0.995) < 1e-12
+    for _ in range(50):
+        g._track(10.0)
+    assert abs(g.step_s - 0.008 * 1.005) < 1e-12
+    g._track(0.3)
+    g._track(0.3)
+    assert abs(g.step_s - 0.008 * 1.005) < 1e-12, "0.3 s over 60 s is the same 0.5 %"
+    for _ in range(50):
+        g._track(0.06)
+    assert abs(g.step_s - 0.008 * 1.001) < 1e-12, "0.06 s over 60 s is 0.1 %"
+
+
+def test_the_step_moves_at_most_two_tenths_of_a_percent_for_each_reply():
+    g = capture.O2PpgGrid(fs=125.0)
+    g.rate_step_s = 0.0082
+    g._track(0.0)
+    assert abs(g.step_s - 0.008 * 1.002) < 1e-12
+    g.rate_step_s = 0.0078
+    g._track(0.0)
+    assert abs(g.step_s - 0.008 * 1.002 * 0.998) < 1e-12
+
+
+def test_the_rate_needs_thirty_seconds_and_then_forgets():
+    g = capture.O2PpgGrid(fs=125.0)
+    g._measure(29.9, 3737)
+    assert g.fs == 125.0, "29.9 s of replies do not move the rate"
+    g._measure(0.3, 39)
+    assert abs(g.fs - (3737 * (1 - 0.3 / 300) + 39) / (29.9 * (1 - 0.3 / 300) + 0.3)) < 1e-9
+    for _ in range(3000):
+        g._measure(1.0, 126)
+    assert abs(g.fs - 126.0) < 0.001, "after 50 min the first replies weigh nothing"
+
+
+def test_a_host_clock_that_steps_back_does_not_blow_up_the_rate():
+    g = capture.O2PpgGrid(fs=125.0)
+    for _ in range(600):
+        g._measure(1.0, 125)
+    kept = g.est_n
+    g._measure(-2.0, 125)
+    assert g.est_n == kept + 125, "a negative interval forgets nothing and multiplies nothing"
+    assert 125.0 < g.fs < 127.0
+
+
+def test_the_reply_that_opens_after_a_gap_adds_nothing_to_the_rate():
+    """Its interval holds the lost time, so it would read as a slow ring."""
+    g = capture.O2PpgGrid(fs=125.0)
+    t0 = _dt.datetime(2026, 12, 20, 1, 0, 0)
+    for at in (1.0, 2.0, 9.0):
+        g.frame(t0 + _dt.timedelta(seconds=at), 125)
+    assert g.gaps == 1 and g.lost == 750
+    assert (round(g.est_s, 9), g.est_n) == (1.0, 125.0)
 
 
 # ── the ring runs FASTER than configured (CAPTURE-HOST-DEEP-AUDIT §A3) ─────────────────────────
@@ -270,8 +381,8 @@ def test_a_lossy_link_does_not_drag_the_rate_estimate():
     fr = []
     for i in range(3000):
         if i % 200 == 100:
-            continue  # drop a whole frame every ~33 s: genuine, repeated loss
-        fr.append((t0 + _dt.timedelta(seconds=(i + 1) * 21 / true_fs), 21))
+            continue  # drop a whole reply every ~200 s: genuine, repeated loss
+        fr.append((t0 + _dt.timedelta(seconds=(i + 1) * REPLY / true_fs), REPLY))
     ns, gaps, lost = _grid(fr, fs=FS)
     assert gaps >= 10, "the dropped frames must still be seen as real loss"
     assert all(b > a for a, b in zip(ns, ns[1:]))
@@ -287,6 +398,30 @@ def test_the_rate_estimate_cannot_claim_an_absurd_rate():
     for i in range(3000):  # a "ring" at 200 Hz — far outside anything real
         g.frame(t0 + _dt.timedelta(seconds=(i + 1) * 21 / 200.0), 21)
     assert g.fs <= FS * 1.05 + 1e-9, f"estimate escaped the band: {g.fs:.3f} Hz"
+
+
+def test_the_band_holds_on_the_slow_side_too():
+    """A poll that returns half a reply each second reads as a ring at half its rate."""
+    g = capture.O2PpgGrid(fs=125.0)
+    for _ in range(600):
+        g._measure(1.0, 62)
+    assert abs(g.fs - 125.0 * 0.95) < 1e-9, g.fs
+
+
+def test_the_rate_moves_at_exactly_thirty_seconds():
+    g = capture.O2PpgGrid(fs=125.0)
+    g._measure(30.0, 3720)
+    assert abs(g.fs - 124.0) < 1e-9, g.fs
+
+
+def test_a_reply_exactly_at_the_threshold_opens_no_gap():
+    """64 rows/s makes each instant exact, so the second reply stands behind by 0.5 s and no rounding."""
+    t0 = _dt.datetime(2026, 12, 20, 1, 0, 0)
+    at = [t0 + _dt.timedelta(seconds=s) for s in (1.0, 2.5)]
+    ns, gaps, _lost = _grid([(a, 64) for a in at], gap_min_s=0.5, fs=64.0)
+    assert (gaps, ns[64] - ns[63]) == (0, 15_625_000)
+    at[1] += _dt.timedelta(microseconds=1)
+    assert _grid([(a, 64) for a in at], gap_min_s=0.5, fs=64.0)[1] == 1
 
 
 def test_the_step_shrinks_without_ever_rewinding_the_ns_column():
