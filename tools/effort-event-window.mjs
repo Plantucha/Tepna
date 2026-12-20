@@ -24,8 +24,10 @@
  * above in AFTER, the printed headline is an artifact of the window. The intervals come from 1,000
  * draws of whole nights.
  *
- * THE CLOCK is the per-night companion of the card (`Tepna_CPAPCLOCK.json`). A night without an offset
- * is left out with that reason, because this machine ran tens of minutes off in 2026.
+ * THE CLOCK is the per-night companion of the card (`Tepna_CPAPCLOCK.json`), read by the aligner that
+ * CPAPDex ships. It has two terms: the offset of the machine, and the difference of the two time zones,
+ * because the card keeps summer time and the recorder does not. A night that states no offset or no host
+ * zone is left out with that reason.
  *
  *   node tools/effort-event-window.mjs --captures <dir> [--out <record.json>]
  *   node tools/effort-event-window.mjs --selftest
@@ -71,8 +73,9 @@ function realm() {
   if (!REALM) {
     const ctx = vm.createContext({ console });
     ctx.window = ctx;
-    for (const f of ['clock.js', 'cpapdex-edf.js']) vm.runInContext(readFileSync(join(ROOT, f), 'utf8'), ctx, { filename: f });
-    REALM = { edf: vm.runInContext('window.CpapEdf', ctx), parse: vm.runInContext('DexClock.parseTimestamp', ctx) };
+    const load = (f) => vm.runInContext(readFileSync(join(ROOT, f), 'utf8').replace(/^export .*$/gm, ''), ctx, { filename: f });
+    ['clock.js', 'cpapdex-edf.js', 'cpapdex-dsp.js'].forEach(load);
+    REALM = { edf: vm.runInContext('window.CpapEdf', ctx), cpap: vm.runInContext('window.CpapDsp', ctx), parse: vm.runInContext('DexClock.parseTimestamp', ctx) };
   }
   return REALM;
 }
@@ -366,27 +369,47 @@ export function recordOf(verdict, population) {
   };
 }
 
-/** The scored apneas of one card folder, on the host clock. `{ refused }` when the clock is unknown. */
-export function cardEvents(dir, read) {
-  const path = join(dir, 'Tepna_CPAPCLOCK.json');
-  if (!existsSync(path)) return { refused: 'no clock companion' };
-  const { offsetSec } = JSON.parse(readFileSync(path, 'utf8'));
-  if (!Number.isFinite(offsetSec)) return { refused: 'the clock companion states no offset' };
-  const events = [];
-  for (const f of readdirSync(dir).filter((x) => /_EVE\.edf$/.test(x)))
-    for (const a of read(join(dir, f))) {
-      const m = /^(central|obstructive) apnea/i.exec(a.class || '');
-      if (m && Number.isFinite(a.tMs)) events.push({ cls: m[1].toLowerCase(), tMs: a.tMs - offsetSec * 1000, durSec: a.durSec });
-    }
-  return { events };
+/**
+ * The scored apneas of one card folder, on the host clock. `{ refused }` when the clock is unknown.
+ *
+ * The shift is `CpapDsp.clockAlignment`, the reader that CPAPDex ships. It carries TWO terms, the offset
+ * of the machine and the zone of the host. The card keeps one zone all year and the host does not, so a
+ * reader that subtracts the offset alone puts each event of the winter one hour off.
+ */
+export function hostEvents(raw, recordings) {
+  const { cpap } = realm();
+  const companion = cpap.parseClockCompanion(raw);
+  if (!companion) return { refused: 'the clock companion is malformed' };
+  if (companion.offsetSec === null) return { refused: 'the clock companion states no offset' };
+  const events = [],
+    why = [];
+  for (const { startMs, annotations } of recordings) {
+    const apneas = annotations.map((a) => ({ a, m: /^(central|obstructive) apnea/i.exec(a.class || '') })).filter(({ a, m }) => m && Number.isFinite(a.tMs));
+    if (!apneas.length) continue;
+    const { shiftMs, reason } = cpap.clockAlignment([companion], startMs);
+    if (shiftMs === null) why.push(reason);
+    else for (const { a, m } of apneas) events.push({ cls: m[1].toLowerCase(), tMs: a.tMs + shiftMs, durSec: a.durSec });
+  }
+  return !events.length && why.length ? { refused: 'the clock companion places no event: ' + why[0] } : { events };
 }
 
-const readAnnotations = (path) => {
+function cardEvents(dir) {
+  const path = join(dir, 'Tepna_CPAPCLOCK.json');
+  if (!existsSync(path)) return { refused: 'no clock companion' };
+  const eve = readdirSync(dir).filter((x) => /_EVE\.edf$/.test(x));
+  return hostEvents(
+    JSON.parse(readFileSync(path, 'utf8')),
+    eve.map((f) => readEve(join(dir, f)))
+  );
+}
+
+const readEve = (path) => {
   const b = readFileSync(path);
   try {
-    return realm().edf.readEDF(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)).annotations || [];
+    const rec = realm().edf.readEDF(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength));
+    return { startMs: rec.clock ? rec.clock.t0Ms : null, annotations: rec.annotations || [] };
   } catch {
-    return []; // an EVE file that nobody can read holds no event; the card keeps a header-only file for some nights
+    return { startMs: null, annotations: [] }; // an EVE file that nobody can read holds no event; the card keeps a header-only file for some nights
   }
 };
 
@@ -461,6 +484,16 @@ function selftest() {
   const mix = judge(pool(nightRows([e0, { ...e0, durSec: null }], one.efforts, 0), few)).population;
   ok(mix.checked === 1 && mix.excluded === 1 && mix.eligible === 2, 'a refused event stays in the population');
 
+  const start = Date.UTC(2026, 10, 20, 23),
+    apnea = { class: 'Central Apnea', tMs: start + 3600000, durSec: 12 },
+    note = (o) => ({ schema: 'tepna.cpap-clock/1', windowDeviceEpochS: [start / 1000 + 14400 - 600, start / 1000 + 14400 + 600], deviceZoneMin: -240, hostZoneMin: -240, offsetSec: 1200, ...o }),
+    place = (o, recs = [{ startMs: start, annotations: [apnea] }]) => hostEvents(note(o), recs);
+  ok(place({}).events[0].tMs === start + 3600000 - 1200000, 'the offset of the machine moves an event back');
+  ok(place({ hostZoneMin: -300 }).events[0].tMs === start - 1200000, 'the zone of the host moves it one hour more');
+  ok(/host-zone-unstated/.test(place({ hostZoneMin: null, hostZoneReason: 'host-zone-unstated' }).refused), 'a host zone that nobody stated refuses the night by name');
+  ok(/states no offset/.test(place({ offsetSec: null }).refused) && /malformed/.test(place({ deviceZoneMin: null }).refused), 'an absent offset and a broken companion have their own reasons');
+  ok(place({}, [{ startMs: null, annotations: [] }]).events.length === 0, 'a file without an event refuses nothing');
+
   const clock = rowClock();
   ok(clock('2026-01-01T23:00:01.250') === T0 + 1250 && clock('2026-01-01T23:00:59.999') === T0 + 59999, 'a row stamp reads to the millisecond');
   ok(clock('2026-01-02T00:00:00.000') === T0 + 3600000, 'the clock follows the day');
@@ -516,7 +549,7 @@ function main(argv) {
       leave('no chest motion file');
       continue;
     }
-    const got = existsSync(card) ? cardEvents(card, readAnnotations) : { refused: 'no card folder' };
+    const got = existsSync(card) ? cardEvents(card) : { refused: 'no card folder' };
     if (got.refused) {
       leave(got.refused);
       continue;
