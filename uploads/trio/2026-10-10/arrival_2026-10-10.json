@@ -42,7 +42,7 @@
       "device": "Wellue O2Ring-S",
       "anchors": 36244,
       "ok": false,
-      "reason": "implausible host/device rate -1000445 ppm (bound ±50000) — columns are probably not host+device",
+      "reason": "device epoch change of 36005046 ms at device stamp 617000, where the host advanced -35996046 ms — without that one step the rate reads 29 ppm, inside ±50000, so the columns ARE host+device and the axis carries a resync",
       "independent": null,
       "spreadMs": null,
       "ppm": -1000444.5,
@@ -58,7 +58,10 @@
     }
   ],
   "ringClock": {
-    "files": 2,
+    "refused": null,
+    "filesMatched": 2,
+    "filesRead": 2,
+    "rowsSeen": 245,
     "reads": 65,
     "pushes": 4,
     "resets": 0,
@@ -66,9 +69,11 @@
     "firstOffsetS": 0,
     "lastOffsetS": -0.5,
     "driftS": -0.5,
+    "driftSReason": null,
     "firstReadMs": 1791665330035,
     "lastReadMs": 1791702036494,
     "spanH": 10.2,
+    "spanHReason": null,
     "rows": [
       {
         "tMs": 1791665329514,
@@ -755,6 +760,7 @@
     "reportedOffsetS": -0.5,
     "deltaS": 175.5,
     "driftAllowanceS": 0.5,
+    "driftAllowanceReason": null,
     "disagrees": true
   }
 }

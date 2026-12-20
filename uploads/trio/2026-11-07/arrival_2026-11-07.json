@@ -1,7 +1,7 @@
 {
   "night": "2026-11-07",
   "packets": 267105,
-  "files": 42,
+  "files": 45,
   "devices": [
     {
       "device": "Polar H10 02849638",
@@ -45,10 +45,10 @@
       "independent": true,
       "spreadMs": 2184,
       "ppm": 90.1,
-      "maxStepMs": 980,
+      "maxStepMs": 981,
       "plausibleCrystal": true,
       "deviceDrawn": true,
-      "drawnShare": 0.901,
+      "drawnShare": 0.945,
       "offsetMs": 1794093416359,
       "offsetMadMs": 16,
       "t0DevMs": 89000,
@@ -57,7 +57,10 @@
     }
   ],
   "ringClock": {
-    "files": 9,
+    "refused": null,
+    "filesMatched": 9,
+    "filesRead": 9,
+    "rowsSeen": 313,
     "reads": 37,
     "pushes": 2,
     "resets": 0,
@@ -65,9 +68,11 @@
     "firstOffsetS": -1.5,
     "lastOffsetS": -0.4,
     "driftS": 1.1,
+    "driftSReason": null,
     "firstReadMs": 1794093504531,
     "lastReadMs": 1794115120435,
     "spanH": 6,
+    "spanHReason": null,
     "rows": [
       {
         "tMs": 1794093503906,
@@ -450,5 +455,21 @@
         "offsetS": null
       }
     ]
+  },
+  "datTimefit": {
+    "converged": true,
+    "attempts": 2,
+    "lagS": 87,
+    "datStartHostMs": 1794093417000,
+    "spo2LagS": 87,
+    "pulseLagS": 87,
+    "pulseErr": 0.001,
+    "dat": "Wellue_O2Ring-S_20261107231657_STORED.dat",
+    "csv": "Wellue_O2Ring-S_S8AW2100_20261107231821_SPO2.csv",
+    "reportedOffsetS": -0.4,
+    "deltaS": 87.4,
+    "driftAllowanceS": 1.1,
+    "driftAllowanceReason": null,
+    "disagrees": true
   }
 }

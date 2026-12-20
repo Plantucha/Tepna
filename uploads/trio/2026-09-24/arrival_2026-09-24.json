@@ -1,25 +1,25 @@
 {
   "night": "2026-09-24",
-  "packets": 267962,
+  "packets": 263274,
   "files": 15,
   "devices": [
     {
       "device": "Polar H10 02849638",
-      "anchors": 199253,
+      "anchors": 194565,
       "ok": false,
       "reason": "device epoch change of 244000151817 ms at device stamp 843616889941.4689, where the host advanced 21133 ms — without that one step the rate reads 0 ppm, inside ±50000, so the columns ARE host+device and the axis carries a resync",
       "independent": null,
       "spreadMs": null,
-      "ppm": -999889.8,
+      "ppm": -999892.4,
       "maxStepMs": null,
       "plausibleCrystal": false,
       "deviceDrawn": null,
       "drawnShare": null,
-      "offsetMs": 946670399831,
-      "offsetMadMs": 149,
+      "offsetMs": 946670399837.7,
+      "offsetMadMs": 145.7,
       "t0DevMs": 599616143740,
       "t0HostMs": 1790286695770,
-      "spanSec": 26885
+      "spanSec": 26255
     },
     {
       "device": "Polar Sense 0C301E3F",
@@ -44,11 +44,11 @@
       "ok": true,
       "independent": true,
       "spreadMs": 10978,
-      "ppm": 210.4,
-      "maxStepMs": 1021,
+      "ppm": 209.7,
+      "maxStepMs": 2028,
       "plausibleCrystal": false,
       "deviceDrawn": true,
-      "drawnShare": 0.952,
+      "drawnShare": 0.955,
       "offsetMs": 1790286613835,
       "offsetMadMs": 401,
       "t0DevMs": 104000,
@@ -57,7 +57,10 @@
     }
   ],
   "ringClock": {
-    "files": 2,
+    "refused": null,
+    "filesMatched": 2,
+    "filesRead": 2,
+    "rowsSeen": 118,
     "reads": 41,
     "pushes": 2,
     "resets": 0,
@@ -65,9 +68,11 @@
     "firstOffsetS": 0,
     "lastOffsetS": -0.4,
     "driftS": -0.4,
+    "driftSReason": null,
     "firstReadMs": 1790286713004,
     "lastReadMs": 1790309822406,
     "spanH": 6.4,
+    "spanHReason": null,
     "rows": [
       {
         "tMs": 1790286712380,
@@ -504,6 +509,7 @@
     "reportedOffsetS": -0.4,
     "deltaS": 1052.4,
     "driftAllowanceS": 0.4,
+    "driftAllowanceReason": null,
     "disagrees": true
   }
 }

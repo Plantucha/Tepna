@@ -43,12 +43,12 @@
       "anchors": 25322,
       "ok": true,
       "independent": true,
-      "spreadMs": 3290,
+      "spreadMs": 3130,
       "ppm": 118.7,
-      "maxStepMs": 1057,
+      "maxStepMs": 1961,
       "plausibleCrystal": true,
       "deviceDrawn": true,
-      "drawnShare": 0.899,
+      "drawnShare": 0.942,
       "offsetMs": 1794172411787,
       "offsetMadMs": 12,
       "t0DevMs": 1000,
@@ -57,7 +57,10 @@
     }
   ],
   "ringClock": {
-    "files": 2,
+    "refused": null,
+    "filesMatched": 2,
+    "filesRead": 2,
+    "rowsSeen": 116,
     "reads": 43,
     "pushes": 2,
     "resets": 0,
@@ -65,9 +68,11 @@
     "firstOffsetS": 0.1,
     "lastOffsetS": 0.1,
     "driftS": 0,
+    "driftSReason": null,
     "firstReadMs": 1794172394858,
     "lastReadMs": 1794197618877,
     "spanH": 7,
+    "spanHReason": null,
     "rows": [
       {
         "tMs": 1794172394339,
@@ -510,5 +515,21 @@
         "offsetS": null
       }
     ]
+  },
+  "datTimefit": {
+    "converged": true,
+    "attempts": 1,
+    "lagS": -2,
+    "datStartHostMs": 1794172411000,
+    "spo2LagS": -2,
+    "pulseLagS": -2,
+    "pulseErr": 0.048,
+    "dat": "Wellue_O2Ring-S_20261108211333_STORED.dat",
+    "csv": "Wellue_O2Ring-S_S8AW2100_20261108211312_SPO2.csv",
+    "reportedOffsetS": 0.1,
+    "deltaS": -2.1,
+    "driftAllowanceS": 0,
+    "driftAllowanceReason": null,
+    "disagrees": true
   }
 }

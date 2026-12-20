@@ -4,7 +4,7 @@
   "quality": {
     "tolBpm": 3,
     "flagged": 0,
-    "compared": 88,
+    "compared": 85,
     "flaggedPct": 0
   },
   "nodes": [
@@ -12,9 +12,9 @@
     "ECGDex",
     "OxyDex"
   ],
-  "compared": 88,
-  "adjudicable": 87,
-  "droppedFragments": 1,
+  "compared": 85,
+  "adjudicable": 85,
+  "droppedFragments": 0,
   "flagged": 0,
   "flaggedPct": 0,
   "fault": {
