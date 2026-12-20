@@ -400,6 +400,30 @@ def test_the_rate_estimate_cannot_claim_an_absurd_rate():
     assert g.fs <= FS * 1.05 + 1e-9, f"estimate escaped the band: {g.fs:.3f} Hz"
 
 
+def test_the_band_holds_on_the_slow_side_too():
+    """A poll that returns half a reply each second reads as a ring at half its rate."""
+    g = capture.O2PpgGrid(fs=125.0)
+    for _ in range(600):
+        g._measure(1.0, 62)
+    assert abs(g.fs - 125.0 * 0.95) < 1e-9, g.fs
+
+
+def test_the_rate_moves_at_exactly_thirty_seconds():
+    g = capture.O2PpgGrid(fs=125.0)
+    g._measure(30.0, 3720)
+    assert abs(g.fs - 124.0) < 1e-9, g.fs
+
+
+def test_a_reply_exactly_at_the_threshold_opens_no_gap():
+    """64 rows/s makes each instant exact, so the second reply stands behind by 0.5 s and no rounding."""
+    t0 = _dt.datetime(2026, 12, 20, 1, 0, 0)
+    at = [t0 + _dt.timedelta(seconds=s) for s in (1.0, 2.5)]
+    ns, gaps, _lost = _grid([(a, 64) for a in at], gap_min_s=0.5, fs=64.0)
+    assert (gaps, ns[64] - ns[63]) == (0, 15_625_000)
+    at[1] += _dt.timedelta(microseconds=1)
+    assert _grid([(a, 64) for a in at], gap_min_s=0.5, fs=64.0)[1] == 1
+
+
 def test_the_step_shrinks_without_ever_rewinding_the_ns_column():
     """The emitted ns is ACCUMULATED, never `idx * step`. Recomputing it from a shrinking step would
     move samples already written and emit a non-monotonic column, which every parser depends on not
