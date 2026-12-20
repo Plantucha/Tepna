@@ -1598,6 +1598,8 @@
     var aLo = new Float64Array(nE).fill(Infinity),
       aHi = new Float64Array(nE).fill(-Infinity);
     var MOVE_G = 0.02; // ~20 mg dynamic threshold
+    var prevS = null,
+      nBack = 0; // rows that step back in time
     /* MET-3 · THE THREE RAW-MAGNITUDE STATISTICS other actigraphy tools publish, over the SAME covered
        epochs as `movementIndex`, so each one shares its denominator and its refusals.
          ENMO  = max(0, |a| − 1 g), per sample (van Hees et al. 2013, PLoS ONE 8:e61691,
@@ -1639,7 +1641,10 @@
       bkHi = new Float64Array(3 * Math.max(1, nB)).fill(-Infinity);
     for (i = 0; i < accRows.length; i++) {
       var s = relSecOf(accRows[i], t0Ms, baseMs);
-      if (s == null || s < 0) continue;
+      if (s == null) continue;
+      if (prevS != null && s < prevS) nBack++;
+      prevS = s;
+      if (s < 0) continue;
       var idx = Math.min(nE - 1, Math.floor(s / epoch));
       seen[idx]++;
       var wi = Math.min(nW - 1, Math.floor(s / MAD_WIN_SEC));
@@ -1768,7 +1773,8 @@
       covSamples += seen[e];
       enmoTot += enmoSum[e];
       magTot += magSum[e];
-      var moving = counts[e] > 1.0; // counts are Σ dynamic-g in the 30 s epoch
+      counts[e] *= (ACT_REF_HZ * epoch) / seen[e];
+      var moving = counts[e] > 1.0; // Σ dynamic-g of a full 30 s epoch at ACT_REF_HZ
       if (!moving) immobile++;
       total += counts[e];
       epochs.push({ tStartMs: tEp, count: counts[e], moving: moving });
@@ -1830,6 +1836,9 @@
         p95Enmo = lo + 1 < nCov ? sorted[lo] + (rk - lo) * (sorted[lo + 1] - sorted[lo]) : sorted[lo];
       }
     }
+    /* ∅ A file with its rows out of time order reads a false rate from the steps that run forward, so every
+       epoch fails the coverage floor. `no-covered-epoch` then hides the cause, so the reason names it. */
+    var noCoverReason = nBack >= ACT_DISORDER_SHARE * accRows.length ? 'rows-out-of-time-order' : 'no-covered-epoch';
     return {
       hasData: true,
       epochSec: epoch,
@@ -1839,7 +1848,7 @@
       /* ∅ a Σ over NO covered epoch is absent, not 0: `Activity counts 0.0` read as a measured still
          night. The `bodyPosition` posture: null with a named reason. */
       totalCounts: covered ? total : null,
-      totalCountsReason: covered ? null : 'no-covered-epoch',
+      totalCountsReason: covered ? null : noCoverReason,
       lowCoverageEpochs: nLowCovEpochs,
       constantMagnitudeEpochs: nConstEpochs,
       /* ── §∅ REFUSE-VS-ANNOTATE (CLAUDE.md §∅, owner ruling 2026-09-17) ──────────────────────
@@ -1880,7 +1889,7 @@
       madG: madWins ? madTot / madWins : null,
       madWindows: madWins,
       p95EnmoG: p95Enmo,
-      accelStatsReason: covSamples ? null : 'no-covered-epoch',
+      accelStatsReason: covSamples ? null : noCoverReason,
       /* MET-7a · the share of judged 30 min blocks that the van Hees criterion calls non-wear. The
          counts beside it name the population and which arm fired. */
       nonwearFrac: nwReason ? null : nwBlocks / nwJudged,
@@ -2173,6 +2182,14 @@
   var RR_GAP_NATIVE_PERIODS = 4,
     RR_MIN_WIN_COVERAGE = 0.8,
     ACT_MIN_EPOCH_COVERAGE = RR_MIN_WIN_COVERAGE;
+  /* An epoch count is a sum over samples, so it follows the sample rate: the same night at half the rate
+     read half the movement, and fewer epochs passed the `moving` limit of 1.0. Each count is now the mean
+     over the epoch's own rows, stated at this rate for a full epoch. A 50 Hz recording keeps its numbers,
+     and the limit keeps its meaning. */
+  var ACT_REF_HZ = 50;
+  /* A share of backward steps at or above this names the row order as the cause when no epoch is covered.
+     A clock step moves one row; a shuffled file moves many. */
+  var ACT_DISORDER_SHARE = 0.01;
   var RR_FS = 5.0; // Hz — analysis rate after decimation
   var RR_BAND_LO = 0.13,
     RR_BAND_HI = 0.5; // respiratory band-pass (Hz)

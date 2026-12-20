@@ -5829,25 +5829,25 @@
         'actigraphy counts just above 1.0 are moving, just below are not',
         [
           M.actigraphy(
-            mk(10, function (i) {
-              return acc(T0 + i * 333, 0, 0, 0);
+            mk(1500, function (i) {
+              return acc(T0 + i * 20, i % 2 ? 1005 : 1000, 0, 0);
             }).map(function (r, i) {
-              if (i === 8) r.x = 1500;
+              if (i === 750) r.x = 2500;
               return r;
             }),
             T0,
-            3,
+            30,
             'mg'
           ).epochs[0].moving,
           M.actigraphy(
-            mk(10, function (i) {
-              return acc(T0 + i * 333, 0, 0, 0);
+            mk(1500, function (i) {
+              return acc(T0 + i * 20, i % 2 ? 1005 : 1000, 0, 0);
             }).map(function (r, i) {
-              if (i === 8) r.x = 600;
+              if (i === 750) r.x = 1600;
               return r;
             }),
             T0,
-            3,
+            30,
             'mg'
           ).epochs[0].moving
         ].join(','),
@@ -5866,6 +5866,33 @@
       T.eq('and it leaves the covered set and is counted', [gA.coveredEpochs, gA.lowCoverageEpochs].join(','), '1,1');
       T.eq('the intact epoch beside it is still scored', gA.epochs[0].count !== null && gA.epochs[0].moving !== null, true);
       T.eq('CONTROL · the intact stream covers both epochs', M.actigraphy(dense, T0, 60, 'mg').coveredEpochs, 2);
+      /* #18011 item 2 — A COUNT IS A SUM OVER SAMPLES, so it followed the sample rate: the same movement at
+         half the rate read half the index. Each count is now stated at one reference rate, 50 Hz. */
+      var swing = function (hz) {
+        return mk(60 * hz, function (i) {
+          return acc(T0 + (i * 1000) / hz, 1000 + 300 * Math.sin((2 * Math.PI * 3 * i) / hz), 0, 0);
+        });
+      };
+      var r100 = M.actigraphy(swing(100), T0, 60, 'mg'),
+        r50 = M.actigraphy(swing(50), T0, 60, 'mg'),
+        r25 = M.actigraphy(swing(25), T0, 60, 'mg');
+      T.ok('the swing is real movement, so the two lines below compare something', r50.movementIndex > 100, 'index=' + r50.movementIndex);
+      T.ok('the movement index does not follow the sample rate (100 against 50 Hz)', Math.abs(r100.movementIndex / r50.movementIndex - 1) < 0.05, r100.movementIndex + ' vs ' + r50.movementIndex);
+      T.ok('the movement index does not follow the sample rate (25 against 50 Hz)', Math.abs(r25.movementIndex / r50.movementIndex - 1) < 0.05, r25.movementIndex + ' vs ' + r50.movementIndex);
+      T.ok('the total follows the index, so it keeps the same rate rule', Math.abs(r100.totalCounts / r50.totalCounts - 1) < 0.05, r100.totalCounts + ' vs ' + r50.totalCounts);
+      /* #18011 item 4 — ROWS OUT OF TIME ORDER. The rate comes from the steps that run forward. Here the
+         pairs of rows run backward and each pair steps 1 ms forward, so the rate reads 1000 Hz and no epoch is covered. The reason names the row order, not the coverage. */
+      var shuffled = mk(3000, function (i) {
+        return acc(T0 + (1499 - (i >> 1)) * 40 + (i & 1), i % 2 ? 1300 : 900, 0, 0);
+      });
+      var sh = M.actigraphy(shuffled, T0, 60, 'mg');
+      T.eq(
+        'a file with its rows out of order names the row order as the reason',
+        [sh.totalCounts, sh.totalCountsReason, sh.accelStatsReason].join(','),
+        ',rows-out-of-time-order,rows-out-of-time-order'
+      );
+      var farOff = M.actigraphy(swing(50), T0 + 999999999, 60, 'mg');
+      T.eq('CONTROL · rows in order with no covered epoch keep the coverage reason', farOff.totalCountsReason, 'no-covered-epoch');
       T.eq('a last epoch is judged against its own shorter span', M.actigraphy(dense.slice(0, 450), T0, 45, 'mg').coveredEpochs, 2);
       var none = M.actigraphy(
         mk(200, function (i) {
@@ -13228,7 +13255,7 @@
       var smoothRows = [];
       for (i = 0; i < 30; i++) smoothRows.push({ tMs: t0 + i * 1000, x: i % 2 ? 2000 : 1000, y: 0, z: 0 });
       var sm = M.actigraphy(smoothRows, t0, 30, 'mg');
-      T.ok('window floor · 1 Hz keeps the 3-sample window: Σ dynamic-g = 0.5 + 28 × 2/3 = 19.1667', Math.abs(sm.totalCounts - 19.1667) < 1e-4, 'total ' + sm.totalCounts);
+      T.ok('window floor · 1 Hz keeps the 3-sample window: Σ dynamic-g = 0.5 + 28 × 2/3 = 19.1667, stated at 50 Hz', Math.abs(sm.totalCounts / 50 - 19.1667) < 1e-4, 'total ' + sm.totalCounts);
     });
 
     group('round-2 survivors · PpgDex pin-rail scan budget and the offset-slope scale', 'ppgdex-dsp · round2-kill-legs', function (T) {
