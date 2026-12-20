@@ -395,7 +395,7 @@ body.light .mob-drawer-panel{background:#FFFFFF}
 <span class="ev-corner ev-measured" title="Measured &#x2014; Count of nocturnal &lt;70 mg/dL episodes &#x2014; direct detection"></span></div>
 <div class="mc" data-tier="research">
   <div class="mh"><div class="mi"><span class="ma">Excursions</span><span class="mf">Excursion Count</span></div><span class="mt tr">Research</span></div>
-  <p class="md">Number of slope-detected glucose excursions exceeding one SD &#x2014; the raw count feeding MAGE.</p><div class="fb"><div class="fl">Formula</div><div class="ft">count of peaks/troughs with amplitude &gt; 1 SD</div></div><div class="no-norm-note">Relative &#x2014; compare across recordings; lower indicates fewer large swings.</div>
+  <p class="md">Number of fast, sustained glucose rises that the slope detector finds. MAGE does not use this count.</p><div class="fb"><div class="fl">Formula</div><div class="ft">count of rises &#x2265; 45 mg/dL at &#x2265; 1 mg/dL per min</div></div><div class="no-norm-note">Relative &#x2014; compare across recordings; lower indicates fewer large swings.</div>
 <span class="ev-corner ev-measured" title="Measured &#x2014; Slope-detected excursion count &#x2014; direct"></span></div>
 </div>
 <a href="#quick-jump" class="sec-back">&#x2191; back to index</a>
@@ -464,7 +464,7 @@ body.light .mob-drawer-panel{background:#FFFFFF}
 <div class="mg">
 <div class="mc" data-tier="secondary">
   <div class="mh"><div class="mi"><span class="ma">MAGE</span><span class="mf">Mean Amplitude of Glycemic Excursions</span></div><span class="mt ta">Advanced</span></div>
-  <p class="md">Average size of glucose swings exceeding one SD &#x2014; the classic variability index, sensitive to large meal/treatment excursions.</p><div class="fb"><div class="fl">Formula</div><div class="ft">MAGE = mean amplitude of excursions &gt; 1 SD</div></div><div class="no-norm-note">Relative &#x2014; lower is steadier; commonly &lt;&#x202F;60 mg/dL indicates low variability.</div>
+  <p class="md">Average size of glucose swings exceeding one SD &#x2014; the classic variability index, sensitive to large meal/treatment excursions.</p><div class="fb"><div class="fl">Formula</div><div class="ft">MAGE = mean amplitude of excursions &gt; 1 SD &#xB7; a turn counts only after a reversal &gt; 1 SD</div></div><div class="no-norm-note">Relative &#x2014; lower is steadier; commonly &lt;&#x202F;60 mg/dL indicates low variability.</div>
 <span class="ev-corner ev-validated" title="Validated &#x2014; Mean amplitude of glycemic excursions (Service 1970)"></span></div>
 <div class="mc" data-tier="research">
   <div class="mh"><div class="mi"><span class="ma">MODD</span><span class="mf">Mean of Daily Differences</span></div><span class="mt tr">Research</span></div>

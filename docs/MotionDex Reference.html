@@ -388,8 +388,8 @@ body.light .mob-drawer-panel{background:#FFFFFF}
 <div class="mg">
 <div class="mc" data-tier="secondary">
   <div class="mh"><div class="mi"><span class="ma">Activity counts</span><span class="mf">Total Dynamic Acceleration</span></div><span class="mt ta">Advanced</span></div>
-  <p class="md">The night&#x2019;s total movement, summed over covered epochs &#x2014; the raw actigraphic volume the other two actigraphy metrics normalise.</p><div class="fb"><div class="fl">Formula</div><div class="ft">epoch count = &#x3A3; dyn over the 30 s epoch,  dyn = |mag &#x2212; gravity baseline|
-samples with dyn &#x2264; 0.02 g contribute 0;  totalCounts = &#x3A3; epoch counts (covered epochs)</div></div><div class="no-norm-note">Direct statistic &#x2014; no published clinical cut-point; compare across your own nights and devices with care (the sum scales with the measured sampling rate).</div>
+  <p class="md">The night&#x2019;s total movement, summed over covered epochs &#x2014; the raw actigraphic volume the other two actigraphy metrics normalise.</p><div class="fb"><div class="fl">Formula</div><div class="ft">epoch count = (&#x3A3; dyn / rows in the epoch) &#xD7; 50 Hz &#xD7; 30 s,  dyn = |mag &#x2212; gravity baseline|
+samples with dyn &#x2264; 0.02 g contribute 0;  totalCounts = &#x3A3; epoch counts (covered epochs)</div></div><div class="no-norm-note">Direct statistic &#x2014; no published clinical cut-point; compare across your own nights and devices with care. Every count is stated at 50 Hz, so the sampling rate does not change it. If no epoch is covered, the reason is &#x201C;no-covered-epoch&#x201D;, or &#x201C;rows-out-of-time-order&#x201D; when the rows of the file run backward in time.</div>
 <span class="ev-corner ev-measured" title="Measured &#x2014; Activity counts &#x2014; &#x3A3; de-gravitated acceleration over the night; direct actigraphic statistic"></span></div>
 <div class="mc">
   <div class="mh"><div class="mi"><span class="ma">Movement index</span><span class="mf">Mean Per-Epoch Activity</span></div><span class="mt tc">Core</span></div>
