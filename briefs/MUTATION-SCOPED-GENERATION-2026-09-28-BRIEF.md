@@ -4,14 +4,14 @@
   SPDX-License-Identifier: Apache-2.0
 -->
 
-**Status:** PROPOSED (triaged 2026-11-04: not built — `mutate_diff.py` still generates the whole module and filters afterwards through `changed_lines`, with no generation post-pass and no known-answer test for one) · **Created:** 2026-09-28 ·
+**Status:** DONE — 2026-12-20 (built as a filter on the generator, `capture-host/tools/mutmut_scoped.py`; see the Built section) · **Created:** 2026-09-28 ·
 **Residue:** 2026-09-28-mutmut-generation-cannot-be-scoped-to-the-diff
 
 # A diff-scoped gate should not generate 20,021 mutants to run 242
 
-**SIZED ON PAPER, NOT BUILT.** This is owner option (f) from the 2026-09-28 `mutation (diff-scoped)`
+**BUILT 2026-12-20; the measured section is below.** The text from here to that section is the 2026-09-28 design, unchanged. This is owner option (f) from the 2026-09-28 `mutation (diff-scoped)`
 decision. We wrote it up so the owner can judge the cost and the one real risk before anyone spends a day on it.
-Nothing here has been implemented. Every number below was measured while diagnosing #3202 and #3208; the
+Every number in the design was measured while diagnosing #3202 and #3208; the
 design is a proposal and we mark it as such throughout.
 
 ## The measurement that motivates it
@@ -97,6 +97,67 @@ the module under test**, so shrinking its contents changes the artifact the verd
    hash alone; a scratch generated under one SCOPE is not reusable for another, so the key has to include
    the scope or the second run silently reuses the first run's reduction.
 
+## Built 2026-12-20 — measured
+
+The filter sits one step earlier than the proposal. `capture-host/tools/mutmut_scoped.py` starts `mutmut`
+and filters `create_mutations`, the function that lists the mutants of a file. The trampoline writer of
+`mutmut` then sees only the functions in scope, and it writes every other function as its source has it.
+Nothing rewrites a generated file, so no pattern has to match the generated text.
+
+One function of `capture.py` on the rig (24 cores), `x_alert_poller`, with every test file that names the module:
+
+| | whole module | scoped |
+|---|---|---|
+| mutants generated | 27,598 in 312 functions | **964** in 1 function |
+| generated file | 562 MB (2026-09-28, at 20,021 mutants) | **33 MB** |
+| generation | not finished after 9,356 s in CI (2026-09-28) | **54 s** |
+| the pass that times each test | not reached | 160 s |
+| mutants with a verdict | 0 | **964 of 964** (747 killed, 217 survived) |
+| memory of all processes of the run | 8.8 GB for one process that imports the module (2026-09-28) | **1.7 GB** at the peak |
+| whole run, with the clean run of 387 s | no verdict | **1,278 s** |
+
+The function has grown since 2026-09-28, from 242 mutants to 964. The memory figure is the sum of the
+proportional set sizes, sampled each 15 s, so a shorter peak can be higher.
+
+What holds each condition of this brief:
+
+- **Numbering.** A mutant keeps its number, because `mutmut` counts per function. A test generates a small
+  module with and without a scope and compares the text of each mutant.
+- **Control.** A test runs the same module both ways and compares the verdict of each mutant. It uses a small
+  module, because a whole run of `capture.py` does not finish.
+- **Reduction.** The gate reads the generated file back. A function outside the scope that holds a mutant
+  refuses the run, and so does a scoped function with no mutant.
+- **Scratch key.** The scratch directory name holds a digest of the scope.
+- **An upgrade of `mutmut`.** The driver refuses when an internal that it uses has moved. The two tests that
+  use the real `mutmut` skip where it is not installed, and the ordinary CI test jobs do not install it.
+
+Two faults in the tests hid behind the generation. One fixture check compared a registry with the scratch
+tree, which holds extra files. Six scans of the real tree cost 1,538 s of a 1,569 s suite over the generated
+file, so they now skip when `capture.py` or `webmon.py` holds mutants.
+
+**What stays open.** The exclusions of `capture.py` and `webmon.py` in
+`capture-host/tools/mutate-exclusions.json` are still in force. Their removal is a separate change, with the
+cost of the largest functions measured first. In `capture.py`, 290 of 312 functions hold 250 mutants or
+fewer, and `run_polar` holds 2,500. In `webmon.py`, `make_app` holds 5,067 of 5,403, so a scope gains little there.
+
+**The changed lines of an excluded module (2026-12-20).** A whole run of `capture.py` still does not fit the
+gate. The lines that a pull request changes do fit. `capture-host/tools/mutate_lines.py` mutates those lines alone,
+and it uses the line filter of `mutmut` itself. It runs in its own CI job, which does not block a merge.
+
+The first run took the changed lines of seven recent commits to `capture.py` on the rig (24 cores, with other
+work beside it). Those commits hold 157 live lines in 17 functions. The run judged 272 mutants in 1,503 s,
+and 535 s of that was the first clean run. The suite killed 253 and left 19, and it left none undecided.
+
+The 19 survivors divide like this:
+
+- Three change only the text of a message.
+- Nine were real gaps. Tests now kill them: the arguments and the time limit of the phase read, its short
+  reply, the instant of the second raw poll, and the link and address of a GATT table.
+- Five came from one test that the mutation run left out. The reason had ended on 2026-09-27, when that test
+  stopped reading a coroutine frame. The exclusion is gone, and the test kills all five.
+- Two change nothing. Division by the phase step of 0.618… gives the same point of the second as multiplication. A
+  poll period of 1.0 s gives the same half as a factor and as a divisor.
+
 ## Acceptance
 
 - The gate generates and decides `x_alert_poller`'s 242 mutants; it does not generate the other 19,779.
@@ -134,3 +195,10 @@ the module under test**, so shrinking its contents changes the artifact the verd
 3. **What happens to the committed size record?** `tools/mutation-sizes.json` uses the key
    `(module, source hash)`. Under scoped generation the size depends on the SCOPE too, so either the key
    grows a scope component or the record stops describing what will be generated.
+
+**Answers, 2026-12-20.** 1: the option was not measured, because the scope alone makes the gate finish.
+2: the filter lives here, in a driver of its own, and `mutmut` stays unpatched. 3: a scoped run does not write or
+read a size record; its size reads as unknown.
+
+VERIFIED-BY capture-host/tests/test_mutation_scope.py#test_a_scoped_run_gives_each_mutant_the_verdict_of_a_whole_run
+VERIFIED-BY capture-host/tests/test_mutation_scope.py#test_a_scoped_generation_writes_the_same_mutants_for_its_functions_and_no_others

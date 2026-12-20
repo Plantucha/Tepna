@@ -125,11 +125,11 @@ DESELECTED_TESTS: dict[str, str | None] = {
     # file's OTHER git tests clone their own repo into a tmpdir and are fine anywhere; only this one
     # asks about the tree it is running in. Asserts a file mode, so it kills no mutant: None.
     "tests/test_vigil_update.py::test_a_unit_that_directly_execs_a_repo_script_requires_the_exec_bit": None,
-    # reads `coro.cr_frame.f_locals` to prove a documented config key is threaded into the call. Under
-    # mutation the coroutine is mutmut's dispatch trampoline, whose frame locals are not the real
-    # function's, so the lookup raises KeyError. Unlike the two above this DOES exercise capture.py
-    # behaviour, so the cost is real and gets reported.
-    "tests/test_cpap_spool_wire.py::test_every_documented_spool_pull_key_is_actually_READ": "capture.py",
+    # holds the fixture registry equal to the files under `tests/`. The scratch stager puts each repo-root
+    # read beside the suite as well (`tests/../..`-shaped reads resolve there), so the scratch's `tests/`
+    # holds `dex-tests.js`, which the registry rightly does not list. It compares two file lists, so it
+    # kills no mutant: None. Measured 2026-12-20: it stopped the stats pass of `capture.py` on its own.
+    "tests/test_fixture_provenance.py::test_the_registry_EQUALS_the_tree": None,
 }
 
 
