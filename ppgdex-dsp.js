@@ -435,6 +435,13 @@
      filtering data — which is why it is keyed on the documented marker rule and not on the value 156
      appearing anywhere. */
   const PIN_MIN_RUN = 5; // samples; below the 10-40 damage band, above nothing legitimate at an extreme
+  /* A HELD RUN — one value for this many samples, at ANY value. The ring holds its idle value (100)
+     when it finds no pulse, and 100 is the middle of its range, so the rail rule above cannot see it.
+     200 is the cut the capture writer ships for this stream (`writers.py` `T_STUCK`). Measured over
+     the archive to 2026-12-18 (`tools/stuck-run-lengths.mjs --stream ring-ppg`, 848 files with
+     samples, 485 M samples): every run of 200 or longer sits at 99, 100 or 101, or at the ceiling,
+     and the longest run at any other value is 191. The Verity holds no value for more than 72. */
+  const PIN_HELD_RUN = 200;
   const PIN_RAIL_SCAN_VALUES = 8; // occupied values scanned inward from the edge (capture-host _RAIL_SCAN_VALUES)
   const PIN_RAIL_GAP_MAX = 4; // the scan stops at a value gap wider than this (_RAIL_GAP_MAX)
   const PIN_RAIL_SPIKE_MIN = 5; // a rail out-counts its nearest occupied neighbour by this (_RAIL_SPIKE_MIN)
@@ -770,7 +777,24 @@
       }
       i = Math.max(j, i + 1);
     }
-    return { spans, lo, hi, railLo, railHi, loQualifies, hiQualifies, eightBit, annotations: ann };
+    /* `held` stays beside `spans` and never joins it: the spans are the RAIL census, and the sidecar
+       cross-check and the export both count them as that. */
+    return { spans, held: heldRuns(x, railHi), lo, hi, railLo, railHi, loQualifies, hiQualifies, eightBit, annotations: ann };
+  }
+
+  /* The runs of one value that are too long for a pulse, wherever the value sits. `ceiling` is the
+     qualified top rail or null: a run there is a measurement at its bound (owner, 2026-09-18), so it
+     is not reported here. */
+  function heldRuns(x, ceiling) {
+    const out = [];
+    const n = x.length;
+    let first = 0;
+    for (let i = 1; i <= n; i++) {
+      if (i < n && x[i] === x[first]) continue;
+      if (i - first >= PIN_HELD_RUN && !(ceiling != null && x[first] >= ceiling)) out.push({ first, n: i - first, value: x[first] });
+      first = i;
+    }
+    return out;
   }
 
   /* ── PG-4 · THE ENVELOPE SHARE IS A TIME SHARE, AND ITS DENOMINATOR IS THE RECORD ────────────
@@ -822,19 +846,32 @@
         if (sn.end !== 'lo' || !(sn.n > 0) || !Number.isFinite(sn.first)) continue;
         iv.push([sn.first, Math.min(n - 1, sn.first + sn.n - 1)]);
       }
+      /* A CHANNEL THAT HOLDS ONE VALUE MEASURED NO PULSE THERE, at whatever value it holds. The ring
+         idles at 100, the middle of its range, so a record whose second half was idle read a full
+         envelope while the same record at 0 read half of one. */
+      for (const h of sp.held || []) iv.push([h.first, Math.min(n - 1, h.first + h.n - 1)]);
       iv.sort((a, b) => a[0] - b[0]);
+      /* ONE UNION PER CHANNEL. A run held at the floor is a rail span AND a held run, so the two
+         lists overlap, and a sum over both would charge the same sample twice. */
+      /** @type {Array<[number, number]>} */
+      const own = [];
+      for (const v of iv) {
+        const last = own.length ? own[own.length - 1] : null;
+        if (last && v[0] <= last[1]) last[1] = Math.max(last[1], v[1]);
+        else own.push([v[0], v[1]]);
+      }
       if (acc == null) {
-        acc = iv;
+        acc = own;
       } else {
         /** @type {Array<[number, number]>} */
         const out = [];
         let i = 0,
           j = 0;
-        while (i < acc.length && j < iv.length) {
-          const lo = Math.max(acc[i][0], iv[j][0]),
-            hi = Math.min(acc[i][1], iv[j][1]);
+        while (i < acc.length && j < own.length) {
+          const lo = Math.max(acc[i][0], own[j][0]),
+            hi = Math.min(acc[i][1], own[j][1]);
           if (lo <= hi) out.push([lo, hi]);
-          if (acc[i][1] < iv[j][1]) i++;
+          if (acc[i][1] < own[j][1]) i++;
           else j++;
         }
         acc = out;
@@ -11170,8 +11207,8 @@
              shape of the enabling step.
 
              NO THRESHOLD IS CHOSEN either: this re-labels what the shipped `PIN_MIN_RUN = 5` rail
-             detector already finds. The value-agnostic run-length rule needs a threshold, that
-             threshold is deferred to the same capture, and it is a separate unit. */
+             detector already finds. The value-agnostic rule has its cut (`PIN_HELD_RUN`), and the
+             envelope share reads it; this field stays the RAIL census its name states. */
           var lost = 0,
             absent = 0,
             saturated = 0;

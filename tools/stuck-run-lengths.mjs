@@ -65,7 +65,7 @@
 //
 // Usage:
 //   node tools/stuck-run-lengths.mjs --selftest
-//   node tools/stuck-run-lengths.mjs --dir <captures root> --stream verity-ppg|verity-acc|h10-acc|ppg2w
+//   node tools/stuck-run-lengths.mjs --dir <captures root> --stream ring-ppg|verity-ppg|verity-acc|h10-acc|ppg2w
 import { createReadStream } from 'node:fs';
 import { createInterface } from 'node:readline';
 import { gitShort, makeVerdict } from './verdict-emit.mjs';
@@ -264,6 +264,29 @@ async function selftest() {
       'a FAIL reason names the failing channel and its reading, not "{}"'
     );
   }
+  {
+    /* An idle value held far past the cut, and a live value that rests just below it. */
+    const byValue = new Map();
+    const hist = new Map();
+    for (const [value, len, times] of [
+      ['100', 5000, 2],
+      ['100', 30, 4],
+      ['199', 200, 1],
+      ['98', 199, 1],
+      ['104', 60, 9]
+    ])
+      for (let i = 0; i < times; i++) close(hist, byValue, value, len);
+    const got = valuesAtCut(byValue);
+    ok(JSON.stringify(got.atCut.map((x) => [x.value, x.runs, x.max])) === '[["100",2,5000],["199",1,200]]', 'valuesAtCut counts only the runs at or past the cut, and the cut itself counts');
+    ok(got.longest?.value === '98' && got.longest?.len === 199, 'the longest run below the cut is named with its value');
+    const none = valuesAtCut(new Map());
+    ok(none.atCut.length === 0 && none.longest === null, 'no tracked run ⇒ no longest run, never a zero');
+  }
+  {
+    const name = 'Wellue_O2Ring-S_0000_20260101000000_PPG.txt';
+    ok(STREAMS['ring-ppg'].glob.test(name) && !STREAMS['verity-ppg'].glob.test(name), 'the ring stream takes the ring file and the Verity stream does not');
+    ok(!STREAMS['ring-ppg'].glob.test(name.replace('_PPG', '_PPG2W')), 'the ring stream leaves the raw two-wave file to ppg2w');
+  }
   if (fails.length) {
     console.log(fails.map((f) => '  ✗ ' + f).join('\n'));
     console.log(`SELFTEST FAIL (${fails.length} of ${ran})`);
@@ -277,6 +300,7 @@ async function selftest() {
    constant value in ONE channel — a 3-LED plateau is per-LED, not a vector equality). `fs` is the
    rate MEASURED from the corpus, not the declared table, and is used only to report seconds. */
 export const STREAMS = {
+  'ring-ppg': { glob: /O2Ring.*_PPG\.txt$/, cols: [2], names: ['ch0'], fs: 127.76, writerKey: 'ppg1' },
   'verity-ppg': { glob: /Polar_.*Sense.*_PPG\.txt$/, cols: [2, 3, 4], names: ['ch0', 'ch1', 'ch2'], fs: 55.13, writerKey: 'ppg' },
   'verity-acc': { glob: /Polar_.*Sense.*_ACC\.txt$/, cols: [2, 3, 4], names: ['x', 'y', 'z'], fs: 51.68, writerKey: 'acc' },
   'h10-acc': { glob: /Polar_H10_.*_ACC\.txt$/, cols: [2, 3, 4], names: ['x', 'y', 'z'], fs: 51.68, writerKey: 'acc' },
@@ -347,6 +371,25 @@ export function dropTopModalValues(hist, longByValue, k) {
     }
   }
   return { hist: out, excluded: top.length };
+}
+
+/** WHICH VALUES does a cut find? A length histogram cannot say it, and the two answers differ in
+    kind: a device that holds its idle value is not a live signal that rests for a moment. Nothing is
+    keyed on a value here. The data name the values, and the report states them with their counts.
+      atCut    every value with a run of `tStuck` or longer, with the number of such runs
+      longest  the longest run at any value that never reaches the cut — the room below the cut
+    `longest` is null when no such run was tracked (see LONG_RUN_FLOOR), never 0. */
+export function valuesAtCut(longByValue, tStuck = T_STUCK) {
+  const atCut = [];
+  let longest = null;
+  for (const [value, h] of longByValue) {
+    const lens = [...h.keys()];
+    const max = lens.reduce((a, b) => Math.max(a, b), 0);
+    if (max >= tStuck) atCut.push({ value, runs: lens.filter((l) => l >= tStuck).reduce((n, l) => n + h.get(l), 0), max });
+    else if (longest === null || max > longest.len) longest = { value, len: max };
+  }
+  atCut.sort((a, b) => b.runs - a.runs || b.max - a.max);
+  return { atCut, longest };
 }
 
 /* ── THE CONTRACT VERDICT ──────────────────────────────────────────────────────────────────────
@@ -491,19 +534,23 @@ async function main() {
   const rows = [];
   for (let c = 0; c < spec.cols.length; c++) {
     const dropped = dropTopModalValues(hists[c], longByValue[c], 3);
+    const values = valuesAtCut(longByValue[c]);
     for (const [label, h] of [
       ['all-runs', hists[c]],
       [`top${dropped.excluded}-values-excluded`, dropped.hist]
     ]) {
       const v = verdictOf(h, counts[c]);
       const sec = (n) => (n == null ? 'n/a' : (n / spec.fs).toFixed(2) + ' s');
-      rows.push({ channel: spec.names[c], report: label, ...v });
+      rows.push({ channel: spec.names[c], report: label, ...v, ...(label === 'all-runs' ? { values } : {}) });
       console.log(
         `  ${spec.names[c]}/${label.padEnd(17)} samples=${counts[c].toLocaleString().padStart(12)} ladder p50/p90/p99/p99.9/p99.99=${[v.ladder.p50, v.ladder.p90, v.ladder.p99, v.ladder.p999, v.ladder.p9999].join('/')} (p99.99 ${sec(v.P)})` +
           `  N=${String(v.N).padStart(6)}  gap=${v.gap ? `[${v.gap.a},${v.gap.b}] ${v.gap.ratio.toFixed(2)}x` : 'none'}  → ${v.status}`
       );
       if (v.reason) console.log(`      ${v.reason}`);
     }
+    const at = values.atCut.map((x) => `${x.value}: ${x.runs} (longest ${x.max})`).join(' · ') || 'none';
+    const room = values.longest ? `${values.longest.len} samples at ${values.longest.value}` : `none of ${LONG_RUN_FLOOR} samples or longer`;
+    console.log(`  ${spec.names[c]} values with a run of ${T_STUCK} or longer: ${at}\n  ${spec.names[c]} longest run at any other value: ${room}`);
   }
   console.log('\nJSON ' + JSON.stringify({ stream: name, fs: spec.fs, files: files.length, population, tStuck: T_STUCK, rows }));
   console.log('VERDICT ' + JSON.stringify(runVerdict(rows, { commit: gitShort(), evidence: [dir, `stream=${name}`] })));
