@@ -283,7 +283,7 @@ const SOURCE_FILES = ['tools/trio-batch.mjs','tools/pat-host-offset.mjs','tools/
     reported `hh,vv,oo,h10Source,o2Source` dead on sensor-trio-worker.js. `qrs-equiv-analysis.js` was the
     sharp one — it is EVAL'd further down this file for behaviour but was never registered as a SOURCE, so
     its text was unreadable while its code ran. */
- 'qrs-yield-analysis.js','qrs-equiv-analysis.js','sigma-no-reference-analysis.js','sensor-trio-night.js','clock-agreement-night.js','event-response-night.js','codegen/generated/tch-reference-record.js','sensor-trio-power-analysis.js','sensor-trio-gpu.js',
+ 'qrs-yield-analysis.js','qrs-equiv-analysis.js','sigma-no-reference-analysis.js','sensor-trio-night.js','clock-agreement-night.js','night-windows.js','event-response-night.js','mask-leak-night.js','codegen/generated/tch-reference-record.js','sensor-trio-power-analysis.js','sensor-trio-gpu.js',
  /* analysis-stats.js, readable as TEXT and deliberately NOT script-loaded here. The Node lane
     co-loads this kernel (run-tests.mjs) and this lane does not, so a group binding
     `env.AnalysisStats` could only skip here — the one remedy the notes above reject. The SOURCE

@@ -110,11 +110,16 @@ DERIVED: dict[str, tuple[str, ...]] = {
     "Clocks": ("*_PMDARRIVAL.csv",),
     # the heart rate around each scored breathing event (`event-response-night.js`) — see `DERIVED_CPAP` too
     "Event response": ("Polar_H10_*_RR.txt",),
+    # the SpO2 during each stretch of high mask leak (`mask-leak-night.js`) — see `DERIVED_CPAP` too
+    "Mask leak": ("Wellue_O2Ring-S_*_SPO2.csv",),
 }
 # WHAT A DERIVED TOOL ALSO NEEDS FROM THE CARD, as file-name ends. The card's tree is keyed by date and not by
 # session, so these files are read from the CPAPDex cell. The clock file is a requirement and not a courtesy:
-# without it the page cannot place an event on the heartbeats, and it refuses the night.
-DERIVED_CPAP: dict[str, tuple[str, ...]] = {"Event response": ("_EVE.edf", "Tepna_CPAPCLOCK.json")}
+# without it the page cannot place an event or a leak on the other signal, and it refuses the night.
+DERIVED_CPAP: dict[str, tuple[str, ...]] = {
+    "Event response": ("_EVE.edf", "Tepna_CPAPCLOCK.json"),
+    "Mask leak": ("_PLD.edf", "Tepna_CPAPCLOCK.json"),
+}
 COLUMNS = tuple(NODES) + tuple(DERIVED)
 # EVERY device's PACKET-ARRIVAL sidecar (writers.PmdArrivalLogWriter). Not an analyzer's ingest, so not a
 # node's file list — a per-night field of its own that the monitor's PAT click hands over: PAT Feasibility's

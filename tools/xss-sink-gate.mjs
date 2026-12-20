@@ -220,10 +220,16 @@ function escaperSets(escapers) {
    FAILS the gate rather than sitting there. */
 export const ALLOW = [
   {
+    file: 'mask-leak-night.js',
+    match: 'doc.getElementById(id).innerHTML = html',
+    reason:
+      'the one sink helper (put) of the mask leak page. Each builder that feeds it (tiles, stretchTable, clockNote, reading, chart, none) passes its text through esc(), which `night-windows.js` declares. The other terms are literal markup, colour constants, badge() over a static grade, clock(), and numbers from toFixed.'
+  },
+  {
     file: 'event-response-night.js',
     match: 'doc.getElementById(id).innerHTML = html',
     reason:
-      'the one sink helper (put) of the event response page. Each builder that feeds it (tiles, classTable, eventTable, clockNote, reading, chart, none) passes the text of a file through esc(), which this file declares. The other terms are literal markup, colour constants, badge() over a static grade, and numbers from toFixed.'
+      'the one sink helper (put) of the event response page. Each builder that feeds it (tiles, classTable, eventTable, clockNote, reading, chart, none) passes the text of a file through esc(), which `night-windows.js` declares. The other terms are literal markup, colour constants, badge() over a static grade, and numbers from toFixed.'
   },
   {
     file: 'clock-agreement-night.js',

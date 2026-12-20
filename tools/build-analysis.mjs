@@ -102,6 +102,8 @@ const TOOLS = [
   'clock-agreement-night.html',
   /* the monitor's "Event response" click: the heart rate around each scored breathing event of one night */
   'event-response-night.html',
+  /* the monitor's "Mask leak" click: the SpO2 during each stretch of high mask leak of one night */
+  'mask-leak-night.html',
   'hrv-confound-analysis.html',
   'nights-icc-analysis.html',
   'odi-bias-analysis.html',
