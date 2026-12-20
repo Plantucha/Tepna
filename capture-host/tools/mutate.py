@@ -90,14 +90,20 @@ from typing import Any
 HERE = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(HERE))
 from mutation_diff import (  # noqa: E402  (after the sys.path fix above)
+    SCOPED_DRIVER,
+    SCOPED_SIZE_UNKNOWN,
     SCRATCH_OWNER_FILE,
     available_bytes_from_meminfo,
     memory_refusal,
+    mutmut_run_argv,
     owner_record,
     proc_start_ticks,
     prune_scratches,
     refresh_scratch,
     resolve_interpreter,
+    scope_violation,
+    scoped_function_of_glob,
+    scratch_name,
     stage_capture_host_view,
     stage_root_reads,
     staged_root_reads,
@@ -397,6 +403,7 @@ def run_one(
     reuse: bool = True,
     clean: tuple[float, bool] | None = None,
     timeout_multiplier: float = TIMEOUT_MULTIPLIER,
+    scope: "frozenset[str] | None" = None,
 ) -> dict:
     """`only` is a mutant-name glob, `tests_override` a hand-picked selection.
 
@@ -502,7 +509,10 @@ def run_one(
     import hashlib
 
     src_hash = hashlib.sha256((HERE / module).read_bytes()).hexdigest()[:12]
-    reusable = Path(tempfile.gettempdir()) / f"mut-{module[:-3]}-{src_hash}"
+    # The SCOPE is part of the key: a scratch generated for one set of functions holds no mutant of
+    # another, and a run that reused it would find nothing and have to call that a clean function.
+    reusable = Path(tempfile.gettempdir()) / scratch_name(module, src_hash, scope)
+    plan["generation_scope"] = sorted(scope) if scope else None
     # Every OTHER module is copied verbatim (imports must resolve) but only `module` is mutated.
     # ⚠️ THE COPY MUST CONTAIN EVERYTHING A TEST READS FROM DISK, not just what Python imports — and
     # enumerating that by hand is a losing game. Two baselines died proving it: test_radio_deafness
@@ -677,7 +687,9 @@ def run_one(
     try:
         _mutants_bytes = _mutants_file.stat().st_size
     except OSError:
-        # Not generated yet. Fall back to what THIS module generated last time — a REMEMBERED
+        # Not generated yet. A SCOPED generation has no committed size: the record below measures the
+        # whole module, so it would refuse a run over bytes this run never writes.
+        # Otherwise fall back to what THIS module generated last time — a REMEMBERED
         # measurement, never a guess from the source. ONE place remembers: the COMMITTED record, which
         # is also the only one CI ever has, because every CI run is a fresh scratch. Without it each
         # capture.py PR spends its whole generation budget rediscovering that capture.py generates
@@ -692,8 +704,10 @@ def run_one(
             _sizes_text = (HERE / "tools" / SIZES_FILE).read_text(encoding="utf-8")
         except OSError:
             _sizes_text = ""
-        _mutants_bytes, _size_basis = remembered_mutants_size(
-            _sizes_text, installed_generator(), module, src_hash, SIZES_FILE
+        _mutants_bytes, _size_basis = (
+            (0, SCOPED_SIZE_UNKNOWN)
+            if scope
+            else remembered_mutants_size(_sizes_text, installed_generator(), module, src_hash, SIZES_FILE)
         )
     try:
         with open("/proc/meminfo", encoding="utf-8") as _fh:
@@ -743,7 +757,7 @@ def run_one(
     # `--max-children` rather than mutmut's default of `os.cpu_count()`: the worker count is a MEMORY
     # decision, and it bounds GENERATION too (`create_mutants` uses the same pool).
     proc = subprocess.Popen(
-        [str(VENV_PY), "-m", "mutmut", "run", "--max-children", str(_workers), only or f"{stem}.*"],
+        mutmut_run_argv(str(VENV_PY), HERE / "tools" / SCOPED_DRIVER, scope, _workers, only or f"{stem}.*"),
         cwd=work,
         stdout=subprocess.PIPE,
         stderr=subprocess.STDOUT,
@@ -911,6 +925,15 @@ def run_one(
         out["mutants_bytes"] = _mutants_file.stat().st_size
     except OSError:
         pass  # deliberate: an absent generated file is an absent size, which the record names as absence
+    # THE REDUCTION IS READ BACK, never assumed. `_gen_done` is the condition because a file cut off
+    # mid-write breaks no promise about its scope: the generation refusal below already names that run.
+    if scope and _gen_done:
+        try:
+            _why_scope = scope_violation(_mutants_file.read_text(encoding="utf-8"), scope)
+        except OSError as exc:
+            _why_scope = f"the generated file could not be read back: {exc}"
+        if _why_scope:
+            out["error"] = f"scoped generation broke its promise — {_why_scope}"
     if res_timed_out:
         # Ordered BEFORE the generation reason only in the record, not in priority: the two cannot both
         # be true (a run killed in generation never reaches this pass), and the gate reads whichever is
@@ -940,6 +963,12 @@ def main(argv=None) -> int:
     ap.add_argument("modules", nargs="*", help="module names, with or without .py")
     ap.add_argument("--list", action="store_true", help="list mutatable modules and their test files")
     ap.add_argument("--only", default=None, help="mutant-name glob, e.g. 'capture.x__now__*'")
+    ap.add_argument(
+        "--scoped",
+        action="store_true",
+        help="generate mutants for the one function --only names, and for no other (needs --only "
+        "'<module>.<function>__mutmut_*'; a wildcard inside the function name is refused)",
+    )
     ap.add_argument("--tests", default=None, help="comma-separated test files, overriding the heuristic")
     ap.add_argument(
         "--timeout",
@@ -1011,6 +1040,18 @@ def main(argv=None) -> int:
         if _refusal:
             print(f"refusing to record: {_refusal}", file=sys.stderr, flush=True)
             return 2
+    scope = None
+    if a.scoped:
+        fn = scoped_function_of_glob(a.only)
+        if fn is None or a.record_sizes or a.record_prework:
+            print(
+                "refusing --scoped: it needs --only '<module>.<function>__mutmut_*' with no wildcard in "
+                "the function name, and neither --record-* flag (those records measure a whole module)",
+                file=sys.stderr,
+                flush=True,
+            )
+            return 2
+        scope = frozenset({fn})
     records: list[dict[str, Any]] = []
     for m in targets:
         print(f"\n=== {m} ===", flush=True)
@@ -1022,6 +1063,7 @@ def main(argv=None) -> int:
             estimate_only=a.estimate,
             reuse=not a.no_reuse,
             tests_override=[x.strip() for x in a.tests.split(",")] if a.tests else None,
+            scope=scope,
         )
         records.append(r)
         if a.record_sizes:

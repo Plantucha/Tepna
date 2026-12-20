@@ -785,7 +785,8 @@ def main(argv=None) -> int:
             print(f"    ▸ {g}: mutating…  [{_left}s of the gate budget left]", flush=True)
             # WALL BOUND: what is left of the gate budget is this invocation's cap. A cap that is hit
             # comes back with partial counts behind `timed_out`, and the gate refuses on it below.
-            r = mut.run_one(module, only=g, clean=_clean, timeout=max(1, _left))
+            # ONE generation per module, over every function in scope: each glob then finds its scratch.
+            r = mut.run_one(module, only=g, clean=_clean, timeout=max(1, _left), scope=frozenset(stems))
             _secs = time.monotonic() - _t0
             if r.get("refused_memory"):
                 _refused_memory.append(f"{g}: {r['refused_memory']}")
@@ -852,6 +853,7 @@ def main(argv=None) -> int:
                         clean=_clean,
                         timeout=max(1, _left2),
                         timeout_multiplier=mut.WIDE_TIMEOUT_MULTIPLIER,
+                        scope=frozenset(stems),
                     )
                     _dead = (
                         r2.get("error")
@@ -1075,7 +1077,7 @@ def main(argv=None) -> int:
                             _exit_by_key[k] = _ecbk.get(full)
                             _mutant_of_key[k] = full
                             _exit_by_pair[(k, full)] = _ecbk.get(full)
-                            _work_of_mutant[full] = (module, work, _tests, _clean)
+                            _work_of_mutant[full] = (module, work, _tests, _clean, frozenset(stems))
                 except OSError:
                     pass  # no mutants file ⇒ nothing to enumerate, stay silent
             # EVERY line mutmut prints here is a mutant it did NOT kill (results() skips `killed`).
@@ -1404,7 +1406,7 @@ def main(argv=None) -> int:
     for _k, _name in sorted(
         p for p in _detected_pairs if claim_covers(p[0], _work_of_mutant.get(p[1], (None,))[0], _claimed_pairs)
     ):
-        _mod, _wk, _tst, _cln = _work_of_mutant.get(_name, (None, None, None, None))
+        _mod, _wk, _tst, _cln, _scp = _work_of_mutant.get(_name, (None, None, None, None, None))
         if not _name or _wk is None:
             _uncorroborated.append((_k, "the mutant could not be located for an isolated re-run"))
             continue
@@ -1451,7 +1453,7 @@ def main(argv=None) -> int:
         if _k in not_required_keys:
             continue  # excluded on purpose — a different state, handled by `claimed_not_required`
         _name = _mutant_of_key.get(_k)
-        _mod, _wk, _tst, _cln = _work_of_mutant.get(_name, (None, None, None, None))
+        _mod, _wk, _tst, _cln, _scp = _work_of_mutant.get(_name, (None, None, None, None, None))
         if not _name or _wk is None:
             _unchecked_after_isolation.append((_k, "the mutant could not be located for an isolated run"))
             continue
@@ -1463,7 +1465,7 @@ def main(argv=None) -> int:
             continue
         print(f"  ↻ a recorded claim has no result — running {_name} alone to settle it", flush=True)
         try:
-            mut.run_one(_mod, only=_name, tests_override=_tst, clean=_cln, reuse=True)
+            mut.run_one(_mod, only=_name, tests_override=_tst, clean=_cln, reuse=True, scope=_scp)
             _ec = (
                 json.loads((_wk / "mutants" / (Path(_mod).name + ".meta")).read_text(encoding="utf-8"))
                 .get("exit_code_by_key", {})
