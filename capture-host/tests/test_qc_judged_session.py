@@ -454,6 +454,31 @@ def _an_empty_session_TRAILS_the_night(tmp_path, late_rows=0):
     return d
 
 
+def test_an_EMPTY_window_publishes_no_session_end_and_no_early_stop(tmp_path):
+    """No judged session recorded a row, so the night has no span. The device still has a last write and
+    the window still has an end, and neither may reach the reader as a finding. `span` must be None
+    here, because both fields below test it with `is not None` and not by truthiness."""
+    r = _summarize(_an_empty_session_joins_the_night(tmp_path, judged_rows=0), _DEV_ATTRIBUTED)
+    assert r["span_reason"] == "no joined session recorded a readable row", r["span_reason"]
+    dev = r["devices"][0]
+    assert dev["device_end"] is not None, "the fixture gives this device a last write"
+    assert dev["session_end"] is None, dev["session_end"]
+    assert dev["stopped_early_s"] is None, dev["stopped_early_s"]
+
+
+def test_an_UNKNOWN_writer_offset_publishes_no_session_end_and_no_early_stop(tmp_path):
+    """The stamps have no instant frame, so the end of the session is floating and the last write of the
+    device is absolute. Their difference measures the zone, not an early stop, so both stay null."""
+    night = _an_empty_session_TRAILS_the_night(tmp_path)
+    unknown = {**nightqc.declared_offset(0.0), "offset_sec": None, "reason": "no writer offset recovered"}
+    r = nightqc.summarize(night, _DEV_ATTRIBUTED, None, writer_offset=unknown)
+    assert r["span_reason"] == "no writer offset recovered", r["span_reason"]
+    dev = r["devices"][0]
+    assert dev["device_end"] is not None, "the fixture gives this device a last write"
+    assert dev["session_end"] is None, dev["session_end"]
+    assert dev["stopped_early_s"] is None, dev["stopped_early_s"]
+
+
 def test_an_empty_TRAILING_session_is_NOT_an_EARLY_STOP_for_the_device(tmp_path):
     """The H10 wrote its last row at 02:40 and the judged window ends at 04:15. Every second between the
     two is a hole — 80 min of gap, then 15 min of empty session — so the honest figure is 0.

@@ -3138,7 +3138,7 @@
       "class": "no-distinguishing-input",
       "key": "- span = None | + span = \"\"",
       "probe": "tests/test_nightqc.py::test_a_night_with_no_data_reports_no_judged_session_rather_than_a_fabricated_one — the only path where the initial value survives; asserts span_sec is None and every coverage value unset.",
-      "why": "`span` is reassigned from the judged session whenever there IS data, so the initial value is observable only on a night with no capture files. On that path it is read in exactly two places, both behind a truthiness guard — `round(span) if span else None` and `if hz and span` — and \"\" and None are both falsy, so every output is byte-identical. Not a missing test: no input can separate them."
+      "why": "`span` is reassigned from the judged session whenever there IS data, so the initial value is observable only on a night with no capture files. On that path it is read in exactly two places, both behind a truthiness guard — `round(span) if span else None` and `if hz and span` — and \"\" and None are both falsy, so every output is byte-identical. Not a missing test: no input can separate them. THIS CLAIM IS FOR THE INITIAL VALUE ONLY. The same text occurs at two refusing branches (unknown writer offset, and a window that recorded nothing), where `span is not None` guards `session_end` and `stopped_early_s`. There the mutant is KILLED by tests/test_qc_judged_session.py::test_an_UNKNOWN_writer_offset_publishes_no_session_end_and_no_early_stop and ::test_an_EMPTY_window_publishes_no_session_end_and_no_early_stop (2026-12-20)."
     },
     {
       "class": "untestable-by-design",
