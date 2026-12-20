@@ -63,6 +63,26 @@ def test_the_scratch_name_carries_the_scope():
     assert {n[4:].rsplit("-", 1)[0] for n in (whole, one, two)} == {"capture"}
 
 
+def test_the_scratch_name_carries_the_lines():
+    """The same scope over other lines holds other mutants, so their scratches are two."""
+    scope = frozenset({"x_a"})
+    names = {M.scratch_name("capture.py", "abc123", scope, at) for at in (None, {3}, {4}, {3, 4})}
+    assert len(names) == 4
+    assert M.scratch_name("capture.py", "abc123", scope, {4, 3}) in names  # the order of a set is no key
+    assert {n[4:].rsplit("-", 1)[0] for n in names} == {"capture"}
+
+
+def test_line_ranges_go_to_the_driver_and_come_back():
+    for lines, text in (({9, 3, 4, 5}, "3-5,9"), ({7}, "7"), ({1, 3}, "1,3"), (set(), "")):
+        assert M.line_ranges(lines) == text
+        if lines:
+            assert _driver().lines_of_ranges(text) == lines
+
+
+def test_the_command_line_carries_the_lines_beside_the_scope():
+    assert M.mutmut_run_argv("py", "d", {"x_a"}, 1, "g", {4, 3})[:6] == ["py", "d", "--scope", "x_a", "--lines", "3-4"]
+
+
 def test_the_command_line_goes_through_the_driver_only_under_a_scope():
     assert M.mutmut_run_argv("py", "/t/mutmut_scoped.py", None, 3, "m.x_a__mutmut_*") == [
         "py",
@@ -114,6 +134,13 @@ def test_the_driver_refuses_an_empty_scope(capsys):
     """An empty scope would otherwise generate nothing, and a run over nothing looks fast and clean."""
     assert _driver().main(["--scope", ",", "--", "run", "g"]) == 2
     assert capsys.readouterr().err == "mutmut-scoped: REFUSING — the scope is empty\n"
+
+
+@pytest.mark.parametrize("text", ["", "x", "5-3", "1,5-3", "3,,4", "3-"])
+def test_the_driver_refuses_a_line_scope_it_cannot_read(text, capsys):
+    """An unread line scope must not fall back to the whole function, which is a wider run."""
+    assert _driver().main(["--scope", "x_a", "--lines", text, "--", "run", "g"]) == 2
+    assert capsys.readouterr().err == "mutmut-scoped: REFUSING — the line scope names no line\n"
 
 
 def _fake_mutmut(monkeypatch, **generator):
@@ -187,16 +214,39 @@ def test_the_filter_keeps_the_scoped_functions_and_passes_the_rest_of_the_answer
     assert module is held["module"] and held["args"] == ("m.py", "src", {1})
     assert [k.n for k in kept] == [0, 4, 5]
     assert rest == [{"ignored class"}, {"ignored function"}]
+    # A line scope takes the place of the caller's own lines, wherever the caller wrote them.
+    fm.create_mutations = create
+    assert mod.install(frozenset({"x_f"}), frozenset({7, 8})) is None
+    for call in (lambda: fm.create_mutations("m.py", "src", {1}), lambda: fm.create_mutations("m.py", code="src")):
+        _, kept, *_ = call()
+        assert held["args"] == ("m.py", "src", {7, 8}) and [k.n for k in kept] == [0, 4]
+
+
+def test_the_driver_refuses_a_generator_with_no_line_filter(monkeypatch):
+    def create(filename, code):
+        raise AssertionError("never called")
+
+    _, fm = _fake_mutmut(monkeypatch, create_mutations=create, mangle_function_name=_mangle)
+    mod = _driver()
+    monkeypatch.setattr(mod.multiprocessing, "get_start_method", lambda: "fork")
+    assert "its line filter moved" in mod.install(frozenset({"x_a"}), frozenset({1}))
+    assert fm.create_mutations is create
 
 
 def test_the_driver_hands_mutmut_its_own_arguments_after_the_filter_is_in(monkeypatch):
     seen = []
     mod = _driver()
-    monkeypatch.setattr(mod, "install", lambda scope: seen.append(scope))
+    monkeypatch.setattr(mod, "install", lambda *at: seen.append(at))
     fake = types.SimpleNamespace(cli=lambda args, prog_name: seen.append((args, prog_name)))
     monkeypatch.setitem(sys.modules, "mutmut.__main__", fake)
     assert mod.main(["--scope", "x_b,x_a", "--", "run", "--max-children", "2", "g"]) == 0
-    assert seen == [frozenset({"x_a", "x_b"}), (["run", "--max-children", "2", "g"], "mutmut")]
+    assert mod.main(["--scope", "x_a", "--lines", "3-4,9", "--", "run"]) == 0
+    assert seen == [
+        (frozenset({"x_a", "x_b"}), None),
+        (["run", "--max-children", "2", "g"], "mutmut"),
+        (frozenset({"x_a"}), frozenset({3, 4, 9})),
+        (["run"], "mutmut"),
+    ]
 
 
 MODULE = (
@@ -279,6 +329,25 @@ def _verdicts(root, argv):
     assert meta.exists(), (r.stdout + r.stderr)[-1200:]
     codes = json.loads(meta.read_text())["exit_code_by_key"]
     return {k: v for k, v in codes.items() if "x_f__mutmut_" in k}, codes
+
+
+def test_a_line_run_holds_the_mutants_of_its_lines_with_the_same_verdicts(tmp_path):
+    """The known answer for `--lines`. mutmut numbers the mutants again in a smaller set, so this compares
+    what each mutant SAYS and how it ended, and not its name."""
+    pytest.importorskip("mutmut")
+    tail = ["--", "run", "--max-children", "1", "m.x_f__mutmut_*"]
+    driver = [sys.executable, str(DRIVER), "--scope", "x_f"]
+    whole, _ = _verdicts(tmp_path / "whole", [*driver, *tail])
+    at = MODULE.splitlines().index("    if a > 2:") + 1
+    part, _ = _verdicts(tmp_path / "part", [*driver, "--lines", str(at), *tail])
+
+    def said(root, codes):
+        d = _defs((root / "mutants" / "m.py").read_text())
+        return sorted((d[n.split(".", 1)[1]].split("\n", 1)[1], code) for n, code in codes.items())
+
+    a, b = said(tmp_path / "whole", whole), said(tmp_path / "part", part)
+    assert 0 < len(b) < len(a)
+    assert [x for x in b if x not in a] == []
 
 
 def test_a_scoped_run_gives_each_mutant_the_verdict_of_a_whole_run(tmp_path):

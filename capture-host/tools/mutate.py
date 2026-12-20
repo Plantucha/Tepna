@@ -404,6 +404,7 @@ def run_one(
     clean: tuple[float, bool] | None = None,
     timeout_multiplier: float = TIMEOUT_MULTIPLIER,
     scope: "frozenset[str] | None" = None,
+    lines: "frozenset[int] | None" = None,
 ) -> dict:
     """`only` is a mutant-name glob or a tuple of them, `tests_override` a hand-picked selection.
 
@@ -511,8 +512,9 @@ def run_one(
     src_hash = hashlib.sha256((HERE / module).read_bytes()).hexdigest()[:12]
     # The SCOPE is part of the key: a scratch generated for one set of functions holds no mutant of
     # another, and a run that reused it would find nothing and have to call that a clean function.
-    reusable = Path(tempfile.gettempdir()) / scratch_name(module, src_hash, scope)
+    reusable = Path(tempfile.gettempdir()) / scratch_name(module, src_hash, scope, lines)
     plan["generation_scope"] = sorted(scope) if scope else None
+    plan["generation_lines"] = sorted(lines) if lines else None
     # Every OTHER module is copied verbatim (imports must resolve) but only `module` is mutated.
     # ⚠️ THE COPY MUST CONTAIN EVERYTHING A TEST READS FROM DISK, not just what Python imports — and
     # enumerating that by hand is a losing game. Two baselines died proving it: test_radio_deafness
@@ -757,7 +759,7 @@ def run_one(
     # `--max-children` rather than mutmut's default of `os.cpu_count()`: the worker count is a MEMORY
     # decision, and it bounds GENERATION too (`create_mutants` uses the same pool).
     proc = subprocess.Popen(
-        mutmut_run_argv(str(VENV_PY), HERE / "tools" / SCOPED_DRIVER, scope, _workers, only or f"{stem}.*"),
+        mutmut_run_argv(str(VENV_PY), HERE / "tools" / SCOPED_DRIVER, scope, _workers, only or f"{stem}.*", lines),
         cwd=work,
         stdout=subprocess.PIPE,
         stderr=subprocess.STDOUT,

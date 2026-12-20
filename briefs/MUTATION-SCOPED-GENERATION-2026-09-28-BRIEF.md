@@ -140,6 +140,24 @@ file, so they now skip when `capture.py` or `webmon.py` holds mutants.
 cost of the largest functions measured first. In `capture.py`, 290 of 312 functions hold 250 mutants or
 fewer, and `run_polar` holds 2,500. In `webmon.py`, `make_app` holds 5,067 of 5,403, so a scope gains little there.
 
+**The changed lines of an excluded module (2026-12-20).** A whole run of `capture.py` still does not fit the
+gate. The lines that a pull request changes do fit. `capture-host/tools/mutate_lines.py` mutates those lines alone,
+and it uses the line filter of `mutmut` itself. It runs in its own CI job, which does not block a merge.
+
+The first run took the changed lines of seven recent commits to `capture.py` on the rig (24 cores, with other
+work beside it). Those commits hold 157 live lines in 17 functions. The run judged 272 mutants in 1,503 s,
+and 535 s of that was the first clean run. The suite killed 253 and left 19, and it left none undecided.
+
+The 19 survivors divide like this:
+
+- Three change only the text of a message.
+- Nine were real gaps. Tests now kill them: the arguments and the time limit of the phase read, its short
+  reply, the instant of the second raw poll, and the link and address of a GATT table.
+- Five came from one test that the mutation run left out. The reason had ended on 2026-09-27, when that test
+  stopped reading a coroutine frame. The exclusion is gone, and the test kills all five.
+- Two change nothing. Division by the phase step of 0.618… gives the same point of the second as multiplication. A
+  poll period of 1.0 s gives the same half as a factor and as a divisor.
+
 ## Acceptance
 
 - The gate generates and decides `x_alert_poller`'s 242 mutants; it does not generate the other 19,779.

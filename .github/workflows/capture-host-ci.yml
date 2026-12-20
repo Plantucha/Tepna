@@ -655,6 +655,48 @@ jobs:
           path: capture-host/mutation-diff.json
           if-no-files-found: ignore
 
+  # ── THE CHANGED LINES OF THE DECLARED MODULES (advisory) ────────────────────────────────────────
+  # The gate above declares capture.py and webmon.py as too large to judge, and answers NOT_APPLICABLE
+  # for them. This job mutates only the lines of those two files that the PR changes. It is a job of its
+  # own, because the suite that covers capture.py runs three times here and the required context must not
+  # wait for it. A survivor exits 0; a run that could not look exits 2 and turns this job red alone.
+  # A queue branch holds the same lines as its PR, so it is not measured again.
+  mutation-lines:
+    needs: [reuse, changes]
+    if: ${{ !cancelled() && needs.changes.result != 'failure' && needs.reuse.outputs.reused != 'true' && needs.changes.outputs.relevant == 'true' && github.event_name == 'pull_request' && !startsWith(github.head_ref, 'mergify/') }}
+    runs-on: ubuntu-latest
+    name: mutation of changed lines (advisory)
+    # Not measured on a runner yet. The tool refuses at its own 6000 s budget; this cap sits above it. On
+    # the rig (24 cores) 272 mutants took 1503 s in all, 2026-12-20.
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0            # the diff is read against the merge base
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.13'    # the interpreter of `mutation-diff`, for the same generator
+      - name: Install tooling + runtime deps
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements-dev.txt -r requirements.txt   # the tool list of the venvs, stated once
+      - name: Mutate the changed lines of capture.py and webmon.py
+        run: |
+          mkdir -p .venv/bin && ln -sf "$(command -v python)" .venv/bin/python
+          SC="$(python -c 'import shutil;print(shutil.which("shellcheck") or "")')"
+          if [ -n "$SC" ]; then ln -sf "$(readlink -f "$SC")" .venv/bin/shellcheck; fi
+          python tools/mutate_lines.py \
+            --base "origin/${{ github.event.pull_request.base.ref }}" \
+            --budget 6000 \
+            --json mutation-lines.json
+      - name: Upload the verdict
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: mutation-lines
+          path: capture-host/mutation-lines.json
+          if-no-files-found: ignore
+
   # ── SUPPLY-CHAIN GATES (advisory) ───────────────────────────────────────────────────────────────
   # Two questions with different failure modes, deliberately not merged into one job:
   #   · dependency-review — what does this PR ADD to the dependency graph?

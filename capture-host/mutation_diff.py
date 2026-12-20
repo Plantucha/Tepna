@@ -2349,22 +2349,40 @@ def scoped_function_of_glob(glob: "str | None") -> "str | None":
     return m.group(1) if m else None
 
 
-def scratch_name(module: str, src_hash: str, scope=None) -> str:
+def scratch_name(module: str, src_hash: str, scope=None, lines=None) -> str:
     """The reusable scratch's directory name: the module, its source hash, and the generation SCOPE.
 
     A scratch generated for one scope holds no mutant of any other function. Keyed on the source alone,
     the next run over another function would reuse it, find nothing under its glob, and report that. The
-    tag joins with a DOT: `mutate_triage.rank_all` takes the module off before the last hyphen."""
+    tag joins with a DOT: `mutate_triage.rank_all` takes the module off before the last hyphen.
+
+    A LINE scope is a second tag, for the same reason one level down: that scratch holds no mutant of the
+    other lines of its own functions, so a function run must never find it."""
     tag = f".s{hashlib.sha256(' '.join(sorted(scope)).encode()).hexdigest()[:8]}" if scope else ""
+    if lines:
+        tag += f".l{hashlib.sha256(line_ranges(lines).encode()).hexdigest()[:8]}"
     return f"mut-{module[:-3]}-{src_hash}{tag}"
 
 
-def mutmut_run_argv(python: str, driver, scope, workers: int, names) -> list[str]:
+def line_ranges(lines) -> str:
+    """Line numbers in the shape the scoped driver takes: `3-5,9`. The inverse is `lines_of_ranges` there."""
+    out: list[list[int]] = []
+    for n in sorted(set(lines)):
+        if out and n == out[-1][1] + 1:
+            out[-1][1] = n
+        else:
+            out.append([n, n])
+    return ",".join(str(a) if a == b else f"{a}-{b}" for a, b in out)
+
+
+def mutmut_run_argv(python: str, driver, scope, workers: int, names, lines=None) -> list[str]:
     """The `mutmut run` command line, through the scoped driver when there is a scope.
 
     `names` is one mutant glob or a sequence of them. mutmut takes any number, and it pays its fixed
-    passes once per command line and not once per name."""
-    head = [python, str(driver), "--scope", ",".join(sorted(scope)), "--"] if scope else [python, "-m", "mutmut"]
+    passes once per command line and not once per name. `lines` narrows the scope to those source lines,
+    and it needs the scope: the driver is the one program that can hold it."""
+    at = ["--lines", line_ranges(lines)] if lines else []
+    head = [python, str(driver), "--scope", ",".join(sorted(scope)), *at, "--"] if scope else [python, "-m", "mutmut"]
     return [*head, "run", "--max-children", str(workers), *([names] if isinstance(names, str) else names)]
 
 

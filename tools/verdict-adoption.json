@@ -444,6 +444,10 @@
    "bin": "test",
    "status": "exempt"
   },
+  "capture-host/tests/test_mutate_lines.py": {
+   "bin": "test",
+   "status": "exempt"
+  },
   "capture-host/tests/test_mutation_diff.py": {
    "bin": "test",
    "status": "exempt"
@@ -656,6 +660,18 @@
     "cmd": [
      "python3",
      "capture-host/tools/mutate_diff.py",
+     "--verdict-sample"
+    ]
+   }
+  },
+  "capture-host/tools/mutate_lines.py": {
+   "bin": "decides",
+   "status": "adopted",
+   "note": "the changed lines of a module that mutate-exclusions.json declares (capture.py, webmon.py), which mutate_diff answers NOT_APPLICABLE for. ADVISORY \u2014 PASS no survivor on the changed lines \u00b7 SHORTFALL survivors, exit 0 \u00b7 NOT_APPLICABLE no declared module changed or the lines hold 0 mutants \u00b7 UNKNOWN a module could not be read or a mutant ended with no decision, exit 2",
+   "emits": {
+    "cmd": [
+     "python3",
+     "capture-host/tools/mutate_lines.py",
      "--verdict-sample"
     ]
    }
