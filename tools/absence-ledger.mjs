@@ -1752,8 +1752,74 @@ export const SEEDS = [
   }
 ];
 
+/* ── THE PLANTS. One entry says that someone put the old source back at a repaired row and ran the
+ *    tests (Kestrel #17802). Keyed by survey line, as the seeds are. `by` names the assertion that
+ *    failed on a value. A green says that no value leg guarded the repair, so it also names in `guard`
+ *    the leg written for it, which fails on the same plant.
+ *    A row whose note already names its plant has no entry here. ───────────────── */
+export const PLANT_RESULTS = ['red', 'green', 'cannot-plant'];
+export const PLANTS = {
+  /* PLANTS-BEGIN */
+  'capture-host/allan.py:655': { on: '2026-12-20', result: 'red', by: 'test_the_bound_is_keyed_on_the_NAME_TABLE_not_a_literal_range' },
+  'capture-host/night_report.py:129': { on: '2026-12-20', result: 'red', by: 'test_an_EMPTY_back_check_is_UNKNOWN_because_an_empty_list_examined_NOTHING' },
+  'capture-host/polar_psftp.py:736': { on: '2026-12-20', result: 'red', by: 'test_PLANT_a_TRUNCATED_listing_refuses_the_ok_verdict' },
+  'capture-host/probe_verity_survey.py:335': { on: '2026-12-20', result: 'red', by: 'test_PLANT_a_silent_status_read_does_not_CONFIRM_the_stop' },
+  'capture-host/probe_verity_survey.py:587': { on: '2026-12-20', result: 'red', by: 'test_PLANT_left_clean_is_not_claimed_from_a_silent_re_read' },
+  'capture-host/sealbox.py:280': { on: '2026-12-20', result: 'red', by: 'test_PLANT_a_night_whose_files_vanish_before_the_seal_REFUSES' },
+  'dex-profile.js:1010': { on: '2026-12-20', result: 'red', by: 'an UNMEASURED elevation does not read as sea level' },
+  'ecgdex-app.js:1611': { on: '2026-12-20', result: 'green', by: 'only a leg that reads the source text failed', guard: 'ABS-2: the Welltory row of an undated recording has an empty Date cell' },
+  'ecgdex-app.js:1643': { on: '2026-12-20', result: 'green', by: 'only a leg that reads the source text failed', guard: 'ABS-2: each RR row of an undated recording has an empty stamp' },
+  'ecgdex-morph.js:136': { on: '2026-12-20', result: 'red', by: 'the 8 unclassifiable beats and the 2 unreached edges are their own state' },
+  'ecgdex-morph.js:656': { on: '2026-12-20', result: 'red', by: 'no window had enough usable beats: INSUFFICIENT, not no-af' },
+  'glucodex-app.js:1069': { on: '2026-12-20', result: 'red', by: 'every unusable tMin is dropped, so none reaches the correlation (6, want 0)' },
+  'glucodex-app.js:1120': { on: '2026-12-20', result: 'red', by: 'with no MAGE and no dawn, the score is the CV term alone (0.392, want 0.6)' },
+  'glucodex-dsp.js:447': { on: '2026-12-20', result: 'red', by: 'a record with no delta under 4 h measures no cadence (5, want null)' },
+  'glucodex-dsp.js:920': { on: '2026-12-20', result: 'red', by: 'a level shift hidden inside the gap does not change observed variability (1, want 0.7)' },
+  'hrvdex-dsp.js:879': { on: '2026-12-20', result: 'red', by: 'a week with NO subjective Stress refuses' },
+  'hrvdex-dsp.js:909': { on: '2026-12-20', result: 'red', by: 'a window with no pair has a null count (1, want null)' },
+  'hrvdex-dsp.js:1074': { on: '2026-12-20', result: 'red', by: 'CAMQ with no parasympathetic indicator is null' },
+  'integrator-dsp.js:1089': { on: '2026-12-20', result: 'red', by: 'an uncounted night publishes no desaturation' },
+  'motiondex-dsp.js:1274': { on: '2026-12-20', result: 'red', by: 'an undetermined unit refuses body position, with the reason named' },
+  'nsrr-adapter.js:182': { on: '2026-12-20', result: 'red', by: 'every adapted row carries motion null' },
+  'oxydex-dsp.js:1355': { on: '2026-12-20', result: 'red', by: 'a 59-sample recording refuses in ODI-1' },
+  'oxydex-dsp.js:2353': { on: '2026-12-20', result: 'red', by: 'computeHRNoctDip(1,1) refuses' },
+  'oxydex-dsp.js:3211': { on: '2026-12-20', result: 'red', by: 'T80 counts no absent second as below 80 (40, want 0)' },
+  'oxydex-dsp.js:3866': { on: '2026-12-20', result: 'red', by: 'nothing measured: the burden refuses' },
+  'oxydex-dsp.js:4194': { on: '2026-12-20', result: 'red', by: 'compute() against the committed synthetic gap export (recoverySlope 0, want null)' },
+  'oxydex-dsp.js:4724': { on: '2026-12-20', result: 'red', by: 'no component at all: NSI refuses (0, want null)' },
+  'oxydex-dsp.js:6718': { on: '2026-12-20', result: 'red', by: 'odi4 and odi3 are null when absent' },
+  'oxydex-dsp.js:6726': { on: '2026-12-20', result: 'green', by: 'no leg failed', guard: 'ABS-2: each of the six hrv fields is null when the block omits it' },
+  'oxydex-dsp.js:6899': { on: '2026-12-20', result: 'green', by: 'only a leg that reads the source text failed', guard: 'ABS-2: no ODI-4, no ODI-3 or no T95 gives no AHI estimate' },
+  'oxydex-render.js:1100': { on: '2026-12-20', result: 'green', by: 'only a leg that reads the source text failed', guard: 'ABS-2: the ODI-4 chart draws a gap on a night without the block' },
+  'oxydex-render.js:1249': { on: '2026-12-20', result: 'green', by: 'only a leg that reads the source text failed', guard: 'ABS-2: the Hypoxic Burden chart draws a gap on a night without the block' },
+  'oxydex-render.js:1270': { on: '2026-12-20', result: 'green', by: 'only a leg that reads the source text failed', guard: 'ABS-2: the Stability chart draws a gap on a night without the block' },
+  'oxydex-render.js:1389': { on: '2026-12-20', result: 'green', by: 'only a leg that reads the source text failed', guard: 'ABS-2: the Sleep Eff chart draws a gap on a night without the block' },
+  'oxydex-render.js:1400': { on: '2026-12-20', result: 'green', by: 'only a leg that reads the source text failed', guard: 'ABS-2: the 7-day mean leaves out a night with no mean (72, want 96)' },
+  'oxydex-render.js:1476': { on: '2026-12-20', result: 'green', by: 'only a leg that reads the source text failed', guard: 'ABS-2: the NSI chart draws a gap on a night without the block' },
+  'oxydex-render.js:1560': { on: '2026-12-20', result: 'green', by: 'only a leg that reads the source text failed', guard: 'ABS-2: the SBII chart draws a gap on a night without the block' },
+  'oxydex-render.js:1588': { on: '2026-12-20', result: 'green', by: 'only a leg that reads the source text failed', guard: 'ABS-2: the pRED-3p chart draws a gap on a night without the block' },
+  'oxydex-render.js:1746': { on: '2026-12-20', result: 'green', by: 'no leg failed', guard: 'ABS-2: the poor-night share counts scored nights only' },
+  'oxydex-render.js:2030': { on: '2026-12-20', result: 'green', by: 'only a leg that reads the source text failed', guard: 'ABS-2: a night with no duration prints no 0h 00m' },
+  'oxydex-render.js:3315': { on: '2026-12-20', result: 'green', by: 'no leg failed', guard: 'ABS-2: a condemned motion column prints the em-dash, the reason and no grade' },
+  'ppgdex-app.js:1002': { on: '2026-12-20', result: 'red', by: 'a gate with no beats refuses the rate (0, want null)' },
+  'ppgdex-dsp.js:6193': { on: '2026-12-20', result: 'red', by: 'a frame carrying NO fs REFUSES (the plant computed)' },
+  'ppgdex-dsp.js:6203': { on: '2026-12-20', result: 'red', by: 'relSec alone, with durSec still to derive, refuses (the plant computed)' },
+  'qrs-equiv-analysis.js:302': { on: '2026-12-20', result: 'green', by: 'no leg failed', guard: 'ABS-2: no ECG comparison or no optical comparison gives no jitter figure' }
+  /* PLANTS-END */
+};
+
+/** Why a plant record is unusable, or null. A red with no named assertion is a claim and not a record. */
+export function plantProblem(p) {
+  if (!p || typeof p !== 'object') return 'not an object';
+  if (!PLANT_RESULTS.includes(p.result)) return `result ${JSON.stringify(p.result)} is not one of ${PLANT_RESULTS.join(', ')}`;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(p.on || '')) return 'no date';
+  if (typeof p.by !== 'string' || !p.by.trim()) return p.result === 'red' ? 'a red that names no assertion' : 'no reason';
+  if (p.result === 'green' && (typeof p.guard !== 'string' || !p.guard.trim())) return 'a green that names no leg written for it';
+  return null;
+}
+
 /** Build the ledger from the survey plus the seeds. Pure given both. */
-export function build(survey, seeds = SEEDS) {
+export function build(survey, seeds = SEEDS, plants = seeds === SEEDS ? PLANTS : {}) {
   const keyed = keyAll(survey.confirmed);
   const byAt = new Map(keyed.map((k) => [`${k.finding.file}:${k.finding.line}`, k]));
   const missing = seeds.filter((s) => !byAt.has(s.at)).map((s) => s.at);
@@ -1774,6 +1840,12 @@ export function build(survey, seeds = SEEDS) {
       `${collided.length} slot(s) carry more than one seed: ${collided.join(', ')} — the later seed would overwrite the earlier hand-read. Give the second reading its own \`half\` tag, or merge the two into one seed whose note carries both reads.`
     );
   }
+  const fixedAt = new Set(seeds.filter((s) => s.state === 'fixed' && s.half === undefined).map((s) => s.at));
+  for (const [at, p] of Object.entries(plants)) {
+    if (!fixedAt.has(at)) throw new Error(`plant at ${at} names no repaired row`);
+    const why = plantProblem(p);
+    if (why) throw new Error(`plant at ${at}: ${why}`);
+  }
   const seedByKey = new Map(seeds.filter((s) => s.half === undefined).map((s) => [byAt.get(s.at).key, s]));
   const entries = keyed.map(({ key, occurrence, finding }) => {
     const s = seedByKey.get(key);
@@ -1789,6 +1861,8 @@ export function build(survey, seeds = SEEDS) {
     };
     if (s?.reason) row.reason = s.reason;
     if (s?.note) row.note = s.note;
+    const plant = plants[`${finding.file}:${finding.line}`];
+    if (plant) row.plant = { on: plant.on, result: plant.result, by: plant.by, ...(plant.guard ? { guard: plant.guard } : {}) };
     return row;
   });
   /* THE HALVES, each a second row at a position whose recorded line holds two statements. A half
@@ -1985,6 +2059,25 @@ export function selftest() {
     collisionRefused = /more than one seed/.test(String(e && e.message));
   }
   ok(collisionRefused, 'two seeds at one position refuse by name');
+  /* 7p · A PLANT RECORD REACHES ITS ROW, and an unusable one refuses. */
+  ok(built.entries.filter((e) => e.plant).length === Object.keys(PLANTS).length, `every plant reached a row (${Object.keys(PLANTS).length})`);
+  const fixedSeed = SEEDS.find((x) => x.state === 'fixed' && x.half === undefined);
+  const openSeed = { at: fixedSeed.at, state: 'open' };
+  const plantRefusal = (sd, pl) => {
+    try {
+      build(survey, [sd], { [sd.at]: pl });
+      return null;
+    } catch (e) {
+      return String(e && e.message);
+    }
+  };
+  const good = { on: '2026-12-20', result: 'red', by: 'a leg' };
+  ok(plantRefusal(fixedSeed, good) === null, 'a complete plant record builds');
+  ok(/names no repaired row/.test(plantRefusal(openSeed, good) || ''), 'a plant at an open row refuses');
+  ok(/names no assertion/.test(plantRefusal(fixedSeed, { ...good, by: '' }) || ''), 'a red that names no assertion refuses');
+  ok(/is not one of/.test(plantRefusal(fixedSeed, { ...good, result: 'passed' }) || ''), 'an unknown result refuses');
+  ok(/no leg written for it/.test(plantRefusal(fixedSeed, { ...good, result: 'green' }) || ''), 'a green that names no new leg refuses');
+  ok(plantRefusal(fixedSeed, { ...good, result: 'green', guard: 'a new leg' }) === null, 'a green that names its new leg builds');
   /* 7c · A HALF TAG IS THE SANCTIONED SECOND ROW (fleet decision 2026-12-07, board #13759). The two
    *      positions whose recorded line collapses two statements each carry one, and the open count
    *      rose from 80 to 82 when they got rows. These legs state the shape, never the number. */

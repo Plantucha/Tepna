@@ -92632,6 +92632,179 @@
       T.eq('…and says so in the denominator', none.measuredSec, 0);
     });
 
+    /* ABS-2 (ABSENCE-SURVEY-2026-09-22 §7) — the survey repaired these OxyDex render sites, and only legs
+       that read the SOURCE TEXT guarded them. This group runs the shipped `renderAll` and
+       `renderSmartSummary` in an isolated realm and reads the values that reach a chart or a card. */
+    group('ABS-2 · OxyDex render — an absent night is a gap, by value', 'oxydex-render · absence', function (T) {
+      var src = String((env.sources || {})['oxydex-render.js'] || '');
+      T.ok('ANTI-VACUITY · oxydex-render.js reaches this lane as text', src.length > 100000, src.length + ' chars');
+      if (!src) return;
+      var el = function () {
+        return { appendChild: function () {}, setAttribute: function () {}, addEventListener: function () {}, classList: { add: function () {}, remove: function () {} }, style: {} };
+      };
+      var none = function () {
+        return null;
+      };
+      var doc = { head: el(), documentElement: el(), body: el(), getElementById: none, querySelector: none, createElement: el, addEventListener: function () {}, dispatchEvent: function () {} };
+      doc.querySelectorAll = function () {
+        return [];
+      };
+      var str = function (v) {
+        return String(v == null ? '' : v);
+      };
+      var sunk = {},
+        drawn = {};
+      var deps = {
+        window: { OxyDex: { _bare: { linReg: none, fmtDate: str, fmtTime: str, shortDate: str }, setHooks: function () {} } },
+        document: doc,
+        escHTML: str,
+        sanitizeFname: str,
+        smoothVals: function (v) {
+          return v.slice();
+        },
+        upSpo2Adj: function () {
+          return 0;
+        },
+        safeStyle: function () {},
+        setIfPresent: function (id, _prop, html) {
+          sunk[id] = html;
+        },
+        DexClock: {
+          sortEventsByClock: function (a) {
+            return a.slice();
+          }
+        },
+        allNights: {},
+        _gcWin: 999,
+        _gcWindow: 0,
+        _gcSmooth: 0,
+        _lineChartCache: {},
+        // stands in for the two chart builders, and keeps the series that the page hands to them
+        _draw: function (series) {
+          series.forEach(function (s) {
+            drawn[s.label] = s.values;
+          });
+          return '';
+        }
+      };
+      var names = Object.keys(deps);
+      var M = new Function(names.join(','), src + '\nlineChart = _draw; barChart = _draw;\nreturn { renderAll: renderAll, renderSmartSummary: renderSmartSummary, nightDetail: nightDetail };').apply(
+        null,
+        names.map(function (k) {
+          return deps[k];
+        })
+      );
+      var night = function (date, more) {
+        return Object.assign({ date: date, flags: [], stats: { durationMin: 400, meanSpo2: 96, minSpo2: 91 } }, more);
+      };
+      var full = function (score) {
+        return { odi4: { rate: 3 }, hb: { rate: 5 }, stab: { score: score }, motSleep: { sleepEff: 90 }, comp: { nsi: 20 }, sbii: { sbii: 1.5 }, pred3p: { pred3p: 4 } };
+      };
+      // newest first on the page: 11-04 (no mean SpO₂, no blocks) · 11-03 full · 11-02 no blocks · 11-01 full
+      [night('2026-11-01', full(40)), night('2026-11-02', {}), night('2026-11-03', full(80)), night('2026-11-04', { stats: { durationMin: 400, meanSpo2: null, minSpo2: null } })].forEach(
+        function (n) {
+          deps.allNights[n.date] = n;
+        }
+      );
+      M.renderAll();
+      var page = sunk.results || '';
+      // the night panels below this anchor need modules that this realm leaves out; the charts sit above it
+      var top = page.slice(0, page.indexOf('id="sec-nights"'));
+      T.ok('ANTI-VACUITY · the page was written and no chart section threw', top.length > 5000 && !/crash|render-error/.test(top), top.length + ' chars');
+      [
+        ['ODI-4', 3],
+        ['Hypoxic Burden', 5],
+        ['Sleep Eff', 90],
+        ['NSI', 20],
+        ['SBII', 1.5],
+        ['pRED-3p', 4]
+      ].forEach(function (c) {
+        T.eq('the ' + c[0] + ' chart draws a gap on a night without the block', JSON.stringify(drawn[c[0]]), JSON.stringify([null, c[1], null, c[1]]));
+      });
+      T.eq('the Stability chart draws a gap on a night without the block', JSON.stringify(drawn.Stability), '[null,80,null,40]');
+      T.eq('the 7-day mean SpO₂ leaves out a night with no mean', JSON.stringify(drawn['7d SpO₂']), '[96,96,96,96]');
+      var after = function (html, label) {
+        var at = html.indexOf(label);
+        return at < 0 ? 'ABSENT' : html.slice(at, at + 400);
+      };
+      var poor = after(page, 'Poor Nights (&lt;50)') === 'ABSENT' ? after(page, 'Poor Nights (<50)') : after(page, 'Poor Nights (&lt;50)');
+      T.ok('the poor-night share counts scored nights only', />50%</.test(poor) && poor.indexOf('1 of 2 scored') > 0, poor);
+
+      var sum = function (min) {
+        return M.renderSmartSummary(night('2026-11-01', { stats: { durationMin: min, meanSpo2: 96 }, summary: { overallScore: null, impression: '', top5: [] } }));
+      };
+      T.ok('CONTROL · a duration of 400 min prints 6h 40m', sum(400).indexOf('6h 40m') > 0);
+      T.ok('a night with no duration prints no 0h 00m', sum(null).indexOf('0h 00m') < 0 && sum(undefined).indexOf('NaN') < 0, after(sum(null), 'Duration'));
+
+      var mot = function (pct) {
+        var h = M.nightDetail(
+          night('2026-11-01', { stats: { durationMin: 400, meanSpo2: 96, motionPct: pct, motionColumnAbsent: true }, motion: { restlessWindows: 0, totalWindows: 12 }, spikes: [] }),
+          0
+        );
+        var at = h.indexOf('>Motion %<');
+        return at < 0 ? 'ABSENT' : h.slice(Math.max(0, at - 160), h.indexOf('m-unit', at) + 60);
+      };
+      T.ok('CONTROL · a measured motion share of 0 % prints and grades good', /good[^>]*>0%</.test(mot(0)), mot(0));
+      T.ok('a condemned motion column prints the em-dash, the reason and no grade', /—/.test(mot(null)) && /no motion column in this file/.test(mot(null)) && !/null%|good/.test(mot(null)), mot(null));
+    });
+
+    /* ABS-2 — the PAT-jitter figure of the QRS study. Its two statements are cut from the shipped source, and
+       they run on the answers of the real Bland-Altman function, which refuses under three pairs. */
+    group('ABS-2 · QRS study — no jitter figure without both comparisons', 'qrs-equiv-analysis · absence', function (T) {
+      var src = String((env.sources || {})['qrs-equiv-analysis.js'] || '');
+      var QE = env.QrsEquiv;
+      var sd = (src.match(/\n {4}var patSD = [^\n]+\n/) || [''])[0],
+        out = (src.match(/\n {4}RESULT\.patJitterSdMs = [^\n]+\n/) || [''])[0];
+      T.ok('ANTI-VACUITY · both statements were cut, and the real function is here', sd.length > 20 && out.length > 20 && !!QE, sd.length + ' / ' + out.length);
+      if (!sd || !out || !QE) return;
+      var jitter = function (ecgPulse, ppgPulse) {
+        var R = {};
+        new Function('baEP', 'baPP', 'RESULT', sd + out)(ecgPulse, ppgPulse, R);
+        return R.patJitterSdMs;
+      };
+      var tight = QE.ba([10, 21, 30, 41], [10, 20, 30, 40]),
+        wide = QE.ba([10, 29, 30, 49], [10, 20, 30, 40]),
+        refused = QE.ba([10, 20], [10, 20]);
+      T.ok('CONTROL · the Bland-Altman function refuses two pairs', refused == null, JSON.stringify(refused));
+      T.ok('CONTROL · a wider optical spread gives a positive figure', jitter(tight, wide) > 1, jitter(tight, wide));
+      T.eq('CONTROL · a measured spread that is not wider stays 0', jitter(wide, tight), 0);
+      T.eq('no ECG comparison gives no figure, not 0', jitter(refused, wide), null);
+      T.eq('no optical comparison gives no figure, not 0', jitter(tight, refused), null);
+    });
+
+    /* ABS-2 — the two ECGDex exports. The app module binds the DOM, so each function is cut from the shipped
+       source and run on a recording with no start time. */
+    group('ABS-2 · ECGDex exports — a recording with no start time has an empty stamp', 'ecgdex-app · absence', function (T) {
+      var src = String((env.sources || {})['ecgdex-app.js'] || '');
+      var cut = function (name) {
+        var m = src.match(new RegExp('\\n  function ' + name + '\\([^]*?\\n  }\\n'));
+        return m ? m[0] : '';
+      };
+      var row = cut('_welltoryRowFor'),
+        rr = cut('exportRR');
+      T.ok('ANTI-VACUITY · both exports were cut from ecgdex-app.js', row.length > 200 && rr.length > 200, row.length + ' / ' + rr.length);
+      if (!row || !rr) return;
+      var rowFor = new Function('_baevskyGeom', row + 'return _welltoryRowFor;')(function () {
+        return { mode: 1000, amo50: 40, mxDMn: 0.2 };
+      });
+      var t0 = Date.UTC(2026, 10, 1, 22, 30, 5);
+      T.eq('CONTROL · a dated recording writes its wall-clock stamp', rowFor({ t0Ms: t0, nn: [] })[0], '2026-11-01 22:30:05');
+      T.eq('the Welltory row of an undated recording has an empty Date cell', rowFor({ t0Ms: null, nn: [] })[0], '');
+      var rrText = function (t0Ms) {
+        var got = null;
+        new Function('RESULT', 'dl', 'showOK', rr + 'exportRR();')(
+          { t0Ms: t0Ms, nn: [1000, 990], tt: [1, 2] },
+          function (text) {
+            got = text;
+          },
+          function () {}
+        );
+        return got.split('\n').slice(1).join(' | ');
+      };
+      T.eq('CONTROL · a dated recording stamps each RR row', rrText(t0), '2026-11-01T22:30:06.000;1000 | 2026-11-01T22:30:07.000;990');
+      T.eq('each RR row of an undated recording has an empty stamp', rrText(null), ';1000 | ;990');
+    });
+
     /* ════ MUTATION-KILL · the REAL survivors of the 2026-11-30 OxyDex render sweep ═══════════════
        Fifteen mutants were hand-planted in `oxydex-render.js` on the families the full ABSENCE read
        left open — the clinical summary's reassurance and flag severity, the event timeline and its
@@ -93472,6 +93645,26 @@
          expectation was the bug, in a group named "tells ABSENT from ZERO". */
       T.eq('…odi4 is NULL when absent — a synthesised zero rate reads as a good night', mn && mn.odi4, null);
       T.eq('…odi3 is NULL when absent, for the same reason', mn && mn.odi3, null);
+      /* ABS-2 — a plant of `|| 0` on each of these fields left the suite green. An HRV block that omits a
+         proxy must give null for it, and the neighbour that the block carries must keep its value. */
+      var hb = one({ date: '2026-06-12', stats: S, hrv: { hrMean: 58, pnn3: 0 } }).hrv;
+      ['hrFloor', 'hrSlope', 'rsaProxy', 'rmssd', 'maxHr'].forEach(function (k) {
+        T.eq('ABS-2 · hrv.' + k + ' is null when the block omits it', hb[k], null);
+      });
+      T.eq('ABS-2 · CONTROL · a measured pnn3 of 0 stays 0', hb.pnn3, 0);
+      T.eq('ABS-2 · hrv.pnn3 is null when the block omits it', one({ date: '2026-06-12', stats: S, hrv: { hrMean: 58 } }).hrv.pnn3, null);
+      /* The two AHI estimates are computed again on import. Each refuses on the term it lacks. */
+      var ahiOf = function (drop) {
+        var r = { date: '2026-06-12', stats: JSON.parse(JSON.stringify(S)), odi4: { rate: 10, count: 70 }, odi3: { rate: 14, count: 98 }, desSev: { desSev: 5 } };
+        if (drop === 't95pct') delete r.stats.t95pct;
+        else if (drop) delete r[drop];
+        return one(r).ahiEst;
+      };
+      T.eq('ABS-2 · CONTROL · ODI-4 of 10 gives the 1.1 estimate', ahiOf(null).ahiODI4, 11);
+      T.ok('ABS-2 · CONTROL · the linear estimate is a number with its three terms', ahiOf(null).ahiKulkas > 0, JSON.stringify(ahiOf(null)));
+      T.eq('ABS-2 · no ODI-4 gives no ODI-4 estimate, not 0', ahiOf('odi4').ahiODI4, null);
+      T.eq('ABS-2 · no ODI-3 gives no linear estimate', ahiOf('odi3').ahiKulkas, null);
+      T.eq('ABS-2 · no T95 gives no linear estimate', ahiOf('t95pct').ahiKulkas, null);
       T.eq('…and the stats block still round-trips in full', mn && mn.stats.meanSpo2, 94.3);
       T.eq('…minHr too', mn && mn.stats.minHr, 44);
       T.eq('…and t0Ms still comes from stats.startTs', mn && mn.t0Ms, 1780356420000);
