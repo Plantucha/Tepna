@@ -2485,6 +2485,30 @@
    "status": "exempt",
    "reason": "a re-cut AGGREGATOR, not a gate: it computes the paper's Table 3/4 statistics from a pool run into a tepna.published-number-record/1 (analysis/published-numbers/odi4-shhs-*.json) whose values the table-provenance gate compares as sourced CLAIMs; its only verdict word is the selftest printer's FAIL"
   },
+  "tools/oracle-beat-statistics.mjs": {
+   "bin": "already-json",
+   "status": "adopted",
+   "emits": {
+    "cmd": [
+     "node",
+     "tools/oracle-beat-statistics.mjs",
+     "--verdict-sample"
+    ]
+   },
+   "note": "PHYSIONET-SOFTWARE-ORACLES rows 3 and 4. It decides one question over public beat annotations: do the heart-rate fragmentation and sample entropy of PulseDex, ECGDex and PpgDex equal a separate reading of the two papers (Costa 2017; Richman & Moorman 2000)? The rule is equality to the last printed digit on every record, over three records or more. `scope: internal`: the reference is a second reading of the definitions in this repository, and not the program of the authors. `--verdict-sample` decides over planted series, and its evidence names the sample function."
+  },
+  "tools/oracle-ecg-model.mjs": {
+   "bin": "already-json",
+   "status": "adopted",
+   "emits": {
+    "cmd": [
+     "node",
+     "tools/oracle-ecg-model.mjs",
+     "--verdict-sample"
+    ]
+   },
+   "note": "PHYSIONET-SOFTWARE-ORACLES row 5. It decides one question over a grid of modelled ECG records (McSharry 2003): do ECGDex and PulseDex give back the beats, the spread, the LF/HF ratio and the breathing rate that went in? The limits are constants of the tool, and the repository held them in a commit before the first run of the grid. `scope: internal`: the model is a second reading of the published equations, and not the program of the authors. `--verdict-sample` decides over one short record with nodes that answer the truth, so it is UNDERPOWERED."
+  },
   "tools/oracle-ecg-firmware-rr.mjs": {
    "bin": "already-json",
    "status": "adopted",

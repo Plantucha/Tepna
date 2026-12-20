@@ -891,60 +891,61 @@
     return +(-Math.log(A / B)).toFixed(3);
   }
 
-  // Heart Rate Fragmentation (Costa & Goldberger 2017): PIP, IALS, PSS, PAS
+  /* Heart Rate Fragmentation: PIP, IALS, PSS, PAS (Costa, Davis & Goldberger 2017, Front Physiol 8:255,
+     doi:10.3389/fphys.2017.00255). Every index follows the paper's own definition:
+       · an inflection point is a beat where the increment changes its sign, or changes TO or FROM ZERO.
+         A level step therefore breaks a run. It does not inherit the sign of the step before it;
+       · a segment is a run of increments that are all above zero or all below zero, so a level step
+         belongs to no segment;
+       · IALS is 1 / the mean segment length;
+       · PSS is the complement of the share of intervals in segments of three or more.
+     Two level steps in a row hold no change, so the beat between them is no inflection point.
+     `tools/oracle-beat-statistics.mjs` holds these figures against a separate reading of the paper. */
   function fragmentation(a, brk) {
     const N = a.length;
     if (N < 4) return null;
-    const d = [],
+    const s = [],
       cuts = new Set(); // MSX-32 — the increments that open a new stretch after a cut
     for (let i = 1; i < N; i++) {
-      if (brk && brk[i]) cuts.add(d.length);
-      else d.push(a[i] - a[i - 1]);
+      if (brk && brk[i]) cuts.add(s.length);
+      else s.push(Math.sign(a[i] - a[i - 1]));
     }
-    if (!d.length) return null;
-    // sign of each increment; carry previous sign across zero-differences
-    const s = d.map((v) => (v > 0 ? 1 : v < 0 ? -1 : 0));
-    for (let i = 0; i < s.length; i++) {
-      if (s[i] === 0) s[i] = i > 0 && !cuts.has(i) ? s[i - 1] : 1;
-    }
-    // inflection points: sign change between consecutive increments
-    let ip = 0;
-    for (let i = 1; i < s.length; i++) if (s[i] !== s[i - 1] && !cuts.has(i)) ip++;
-    const PIP = (ip / N) * 100;
-    // run lengths of constant acceleration sign (= acceleration/deceleration segments)
+    if (!s.length) return null;
+    // Runs of one sign. A run of level steps is kept, with g = 0, because it ends an alternation.
     const runs = [];
-    let len = 1;
-    for (let i = 1; i < s.length; i++) {
-      if (s[i] === s[i - 1] && !cuts.has(i)) len++;
+    let ip = 0;
+    s.forEach((g, i) => {
+      const cut = cuts.has(i);
+      if (i > 0 && !cut && g === s[i - 1]) runs[runs.length - 1].len++;
       else {
-        runs.push(len);
-        len = 1;
+        if (i > 0 && !cut) ip++;
+        runs.push({ g, len: 1 });
       }
-    }
-    runs.push(len);
-    const nSeg = runs.length;
-    const IALS = nSeg / N; // inverse average segment length (segments per NN)
-    let tot = 0,
-      shortNN = 0,
+    });
+    let segs = 0,
+      segNN = 0,
+      longNN = 0,
       pasNN = 0,
       altRun = 0;
-    runs.forEach((L) => {
-      tot += L;
-      if (L < 3) shortNN += L;
-    });
-    for (let i = 0; i < runs.length; i++) {
-      if (runs[i] === 1) altRun++;
+    runs.forEach((r) => {
+      if (r.g !== 0) {
+        segs++;
+        segNN += r.len;
+        if (r.len >= 3) longNN += r.len;
+      }
+      if (r.g !== 0 && r.len === 1) altRun++;
       else {
         if (altRun >= 4) pasNN += altRun;
         altRun = 0;
       }
-    }
+    });
     if (altRun >= 4) pasNN += altRun;
+    // ∅ a series that never rises and never falls has no segment, so its segment indices are unknown.
     return {
-      pip: +PIP.toFixed(1),
-      ials: +IALS.toFixed(3),
-      pss: +((shortNN / tot) * 100).toFixed(1),
-      pas: +((pasNN / tot) * 100).toFixed(1)
+      pip: +((ip / N) * 100).toFixed(1),
+      ials: segs ? +(segs / segNN).toFixed(3) : null,
+      pss: segs ? +((1 - longNN / s.length) * 100).toFixed(1) : null,
+      pas: segs ? +((pasNN / s.length) * 100).toFixed(1) : null
     };
   }
 

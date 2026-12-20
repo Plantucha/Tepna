@@ -32,7 +32,7 @@
       "kernel-constants.js": "a76d3b2e9397",
       "clock.js": "14cfe2fde372",
       "clock-seam.js": "2f0de1c7c5c7",
-      "pulsedex-dsp.js": "5cccaaa6f24d"
+      "pulsedex-dsp.js": "aec2ee2b17dd"
     }
   },
   "yield": {
@@ -970,6 +970,13 @@
       "old": "9192d385bb83",
       "new": "7522e3056928",
       "reason": "OxyDex adopts the signal-quality table (SIGNAL-QUALITY-TABLE-2026-11-14 section 7), and its export carries the rate of the ring clock. The census reads the night and changes no figure. The paper-scale rerun holds 233 tx / 239 flat, so the counts did not move."
+    },
+    {
+      "date": "2026-12-20",
+      "file": "pulsedex-dsp.js",
+      "old": "5cccaaa6f24d",
+      "new": "aec2ee2b17dd",
+      "reason": "Fragmentation follows its paper (PHYSIONET-SOFTWARE-ORACLES section 4): a level step breaks a run. rMSSD does not change. The paper-scale rerun holds 233 tx / 239 flat, so the counts did not move."
     }
   ],
   "measuredAt": "2026-12-19T14:47:04.493Z",
