@@ -108,7 +108,13 @@ DERIVED: dict[str, tuple[str, ...]] = {
     # `*_PMDARRIVAL.csv` holds the host stamp and the device stamp of each packet. One log is enough to
     # compare one device with the host. The page itself says that a pair needs two.
     "Clocks": ("*_PMDARRIVAL.csv",),
+    # the heart rate around each scored breathing event (`event-response-night.js`) — see `DERIVED_CPAP` too
+    "Event response": ("Polar_H10_*_RR.txt",),
 }
+# WHAT A DERIVED TOOL ALSO NEEDS FROM THE CARD, as file-name ends. The card's tree is keyed by date and not by
+# session, so these files are read from the CPAPDex cell. The clock file is a requirement and not a courtesy:
+# without it the page cannot place an event on the heartbeats, and it refuses the night.
+DERIVED_CPAP: dict[str, tuple[str, ...]] = {"Event response": ("_EVE.edf", "Tepna_CPAPCLOCK.json")}
 COLUMNS = tuple(NODES) + tuple(DERIVED)
 # EVERY device's PACKET-ARRIVAL sidecar (writers.PmdArrivalLogWriter). Not an analyzer's ingest, so not a
 # node's file list — a per-night field of its own that the monitor's PAT click hands over: PAT Feasibility's
@@ -1071,7 +1077,10 @@ def night_entry(
     # judging the wrong recording. A test caught it. One enumeration rule, applied at every site that
     # enumerates, or the row is assembled from two different definitions of "this night".
     for tool, required in DERIVED.items():
-        out[tool] = all(_recording_files(night_dir, p, scope, stamps) for p in required)
+        card = (out.get("CPAPDex") or {"files": []})["files"]
+        out[tool] = all(_recording_files(night_dir, p, scope, stamps) for p in required) and all(
+            any(f.endswith(end) for f in card) for end in DERIVED_CPAP.get(tool, ())
+        )
     out["arrival"] = sorted(
         os.path.relpath(f, root) for p in ARRIVAL for f in _recording_files(night_dir, p, scope, stamps)
     )

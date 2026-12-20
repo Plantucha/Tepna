@@ -3390,3 +3390,24 @@ def test_a_folder_that_names_no_band_gives_every_host_clock_log(tmp_path):
         "Tepna_20260919010000_CLOCK.csv",
         "Tepna_20260920010000_CLOCK.csv",
     ]
+
+
+def test_the_event_response_column_needs_the_beats_and_both_files_of_the_card(tmp_path):
+    """The page places each scored event on the heartbeats, so it needs the event file AND the clock file beside
+    it. Three nights that lack one input each read False, and a click that cannot answer gets no link."""
+    root = str(tmp_path / "captures")
+    day = os.path.join(root, "2026-09-19")
+    card = os.path.join(root, "cpap", "DATALOG", "20260919")
+    beats = os.path.join(day, "Polar_H10_SN01_20260919220000_RR.txt")
+    _w(os.path.join(day, "Polar_H10_SN01_20260919220000_ECG.txt"), "Phone timestamp;v\n")
+    _w(os.path.join(card, "20260919_220000_EVE.edf"), "x")
+    _w(os.path.join(card, "Tepna_CPAPCLOCK.json"), "{}")
+    assert ni.night_entry(root, day)["Event response"] is False  # no heartbeats
+    _w(beats, "Phone timestamp;RR-interval [ms]\n")
+    row = ni.night_entry(root, day)
+    assert row["Event response"] is True, row["CPAPDex"]
+    os.remove(os.path.join(card, "Tepna_CPAPCLOCK.json"))
+    assert ni.night_entry(root, day)["Event response"] is False  # no clock
+    _w(os.path.join(card, "Tepna_CPAPCLOCK.json"), "{}")
+    os.rename(os.path.join(card, "20260919_220000_EVE.edf"), os.path.join(card, "20260919_220000_PLD.edf"))
+    assert ni.night_entry(root, day)["Event response"] is False  # no scored events

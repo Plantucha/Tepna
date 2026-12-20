@@ -422,7 +422,7 @@ def test_the_batch_tools_get_their_process_button_pressed_and_the_selector_is_re
     # the Integrator column opens OverDex, whose Run & fuse waits for the files to be read. The clock page
     # runs when its files arrive and has no button, so a route for it would press nothing.
     assert "Clocks" in derived_keys
-    assert set(run) == (set(derived_keys) - {"Clocks"}) | {"Integrator"}, (sorted(run), derived_keys)
+    assert set(run) == (set(derived_keys) - {"Clocks", "Event response"}) | {"Integrator"}, (sorted(run), derived_keys)
     assert "btn.click();" in html and "Process pressed" in html and "found no eligible night" in html
     root = os.path.dirname(here)
     _skip_without_root_pages(root, apps, run)
@@ -556,7 +556,12 @@ def test_every_derived_tool_hands_over_files_rather_than_a_boolean(tmp_path):
         "Time,SpO2,PR\n22:00:00 19/09/2026,97,58\n23:00:00 19/09/2026,96,57\n"
     )
     (d / "Polar_H10_SN01_20260919220000_PMDARRIVAL.csv").write_text("Phone timestamp;meas;last_sensor_ns\n")
+    (d / "Polar_H10_SN01_20260919220000_RR.txt").write_text(ROWS)
     root = str(tmp_path)
+    card = tmp_path / "cpap" / "DATALOG" / "20260919"
+    card.mkdir(parents=True)
+    for f in ("20260919_220000_EVE.edf", "Tepna_CPAPCLOCK.json"):
+        (card / f).write_text("{}")
     row = ni.night_entry(root, str(d))
 
     here = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -2188,3 +2193,50 @@ def test_the_clocks_click_hands_over_the_packet_logs_and_the_boxs_clock_log(tmp_
     cell = html[html.index("function nFusCell") :]
     assert "if(f.need) return" in cell[: cell.index("\nfunction ")]
     assert "node:'Clocks', need:'packet arrival log'" in html
+
+
+def test_the_event_response_click_hands_over_the_beats_the_events_and_the_clock_and_no_flow(tmp_path):
+    """EXECUTED over the index's own row. The card's tree is keyed by date and its clock file has no session
+    stamp, so a click that passes a recording must still carry both. A flow file is the large one, and the page
+    does not read it."""
+    import json
+    import shutil
+    import subprocess
+
+    import pytest
+
+    import nights_index as ni
+
+    node = shutil.which("node")
+    if not node:  # pragma: no cover - ubuntu-latest always has node; a dev box might not
+        pytest.skip("node is not installed")
+    d = _night(tmp_path)
+    root = d.parent
+    (d / "Polar_H10_SN01_20260919220000_RR.txt").write_text(ROWS)
+    card = root / "cpap" / "DATALOG" / "20260919"
+    card.mkdir(parents=True)
+    for f in ("20260919_220000_EVE.edf", "20260919_220000_BRP.edf", "Tepna_CPAPCLOCK.json"):
+        (card / f).write_text("{}")
+    row = ni.night_entry(str(root), str(d))
+    assert row["Event response"] is True, row["CPAPDex"]
+    here = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    html = open(os.path.join(here, "monitor.html"), encoding="utf-8").read()
+    prog = (
+        "const NIGHT_DERIVED = ['3 corner hat','PAT','PAT fused','Clocks','Event response'];\n"
+        + _NDEV
+        + "\n"
+        + _extract_fn(html, "nodeFileList", "\nasync function openNight")
+        + "\nconst n = "
+        + json.dumps(row)
+        + ";\nconst bare = {night: n.night, 'Event response': true};\n"
+        + "console.log(JSON.stringify([nightFiles(n, 'Event response').files,"
+        + " nightFiles(n, 'Event response', n.recordings[0]).files, nightFiles(bare, 'Event response').files]));\n"
+    )
+    out = subprocess.run([node, "-e", prog], capture_output=True, text=True, timeout=60)
+    assert out.returncode == 0, out.stderr
+    whole, one, none = json.loads(out.stdout)
+    want = ["20260919_220000_EVE.edf", "Polar_H10_SN01_20260919220000_RR.txt", "Tepna_CPAPCLOCK.json"]
+    assert sorted(os.path.basename(f) for f in whole) == want, whole
+    assert sorted(one) == sorted(whole), one
+    assert none == []
+    assert "node:'Event response', need:'H10 beats with CPAP events and clock'" in html
