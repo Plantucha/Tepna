@@ -10,7 +10,7 @@ another name.
 ⚠️ This index helps by being SCANNABLE, not by matching your vocabulary. Read it end to end when
 you are about to build; a grep of it only finds the words its author happened to use.
 
-**408 tools** · 407 with a purpose line · **1 without**
+**411 tools** · 410 with a purpose line · **1 without**
 
 | tool | purpose |
 |---|---|
@@ -107,6 +107,7 @@ you are about to build; a grep of it only finds the words its author happened to
 | [`ecg-physionet-differential.mjs`](../tools/ecg-physionet-differential.mjs) | SCORE THE SHIPPED QRS DETECTOR AGAINST INDEPENDENTLY ANNOTATED BEATS. |
 | [`ecg-rate-transfer.mjs`](../tools/ecg-rate-transfer.mjs) | DOES PAN–TOMPKINS TRANSFER FROM 130 Hz TO 125 Hz? — experiment E3 of `briefs/SHHS-EXTERNAL-VALIDATION-2026-09-04-BRIEF.md`. |
 | [`ecg-template-xcorr-residual.mjs`](../tools/ecg-template-xcorr-residual.mjs) | THE ECG DETECTOR'S FIDUCIAL RESIDUAL, AGAINST TEMPLATE CROSS-CORRELATION — a producer for the figure `papers/ppg-ecg-hrv-validation.html` §2.1 carries from Draft v2 with none. |
+| [`edge-settle-core.mjs`](../tools/edge-settle-core.mjs) | the settle rule itself, with no input and no output. Two callers need ONE rule. |
 | [`edge-settle.mjs`](../tools/edge-settle.mjs) | where does each sensor's signal settle at the start and the end of a session, and where is the one window that every sensor covers with clean signal? |
 | [`eeg-night-summary-study.mjs`](../tools/eeg-night-summary-study.mjs) | DO THE NIGHT SUMMARIES OF EEGDex AGREE WITH THE SUMMARIES OF A LABORATORY SCORING? |
 | [`eegdex-selftest.mjs`](../tools/eegdex-selftest.mjs) | Assertions for `eegdex-dsp.js`, on PLANTED signals rather than the corpus — a staging engine that only demonstrates itself on real EEG cannot show WHY it is right, and a corpus test cannot… |
@@ -335,6 +336,7 @@ you are about to build; a grep of it only finds the words its author happened to
 | [`rho-overlap-power.mjs`](../tools/rho-overlap-power.mjs) | HOW MUCH OVERLAP DOES rho NEED? — measured, so a minimum-n rule can be DERIVED or REFUSED. |
 | [`ring-offset-census.mjs`](../tools/ring-offset-census.mjs) | THE RING'S OFFSET STEPS, COUNTED OVER THE CORPUS INSTEAD OF FIVE NIGHTS. |
 | [`ring-rate-cause.mjs`](../tools/ring-rate-cause.mjs) | WHY THE RING QUOTES A RATE NO CRYSTAL CAN HOLD, DECOMPOSED PER FRAGMENT. |
+| [`ring-stall-census.mjs`](../tools/ring-stall-census.mjs) | DOES A FREEZE OF THE CAPTURE DAEMON STILL REACH THE WORN RING, AND WHAT DOES IT COST? |
 | [`robustness-rerun-ab.mjs`](../tools/robustness-rerun-ab.mjs) | judge the robustness-benchmark A/B against ONE pre-stated prediction: `cohort-gen/2.0` moves the severe stratum and nothing else. |
 | [`run-check.mjs`](../tools/run-check.mjs) | `npm run check` used to be a 16-step `&&` chain. That is fine when a step fails on its merits and useless when one fails for an unrelated reason: the shell stops, npm prints the failure,… |
 | [`run-progress.mjs`](../tools/run-progress.mjs) | SHARED PROGRESS, ETA AND RESUME FOR THE MULTI-HOUR TOOLS Every long-runner here had the same two holes, and both cost real time: |
@@ -388,6 +390,7 @@ you are about to build; a grep of it only finds the words its author happened to
 | [`trio-cache-audit.mjs`](../tools/trio-cache-audit.mjs) | THE TRIO FOLD CACHE, AUDITED AS A GATE. `tools/trio-batch.mjs` writes one `.trio-stamp` per folded night, and `--skip-existing` trusts that stamp as the record that the night's exports are… |
 | [`trio-eligible-nights.mjs`](../tools/trio-eligible-nights.mjs) | THE TRIO-ELIGIBLE NIGHT POPULATION, PRODUCED FROM THE COMMITTED TREE. |
 | [`trio-fold-clock.mjs`](../tools/trio-fold-clock.mjs) | A FOLDED NIGHT KEEPS THE CLOCK ANNOTATIONS OF ITS FRAGMENTS `mergePpg` in `tools/trio-batch.mjs` builds a fresh record, and it carried neither `offsetSegments` nor `clockResyncs`. |
+| [`trio-fold-export.mjs`](../tools/trio-fold-export.mjs) | two things the fold states about an export before it writes the file. |
 | [`trio-fold-merge.mjs`](../tools/trio-fold-merge.mjs) | A NIGHT'S FRAGMENTS MERGE ON PARSED RECORDS, AND EVERY TOOL OWES THE SAME MERGE |
 | [`trio-fold-validity.mjs`](../tools/trio-fold-validity.mjs) | A FOLDED NIGHT KEEPS THE VALIDITY OF ITS FRAGMENTS The box writes a `…RUNS.txt` validity sidecar beside each raw stream: `_ECGRUNS.txt` beside the H10 `_ECG.txt`, `_PPGRUNS.txt` beside the… |
 | [`trio-power-headless.mjs`](../tools/trio-power-headless.mjs) | run the sensor-trio power sweep headlessly, ON THE GPU. WHY. |

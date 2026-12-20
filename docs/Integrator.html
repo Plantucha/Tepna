@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="c7609b0c6733" data-compute-hash="5ffbdc9584a8"><head>
+<html lang="en" data-manifest-hash="e6a9e218a568" data-compute-hash="56d9ea0aa2ec"><head>
 <!--
   Integrator.src.html — Tepna
   Copyright 2026 Michal Planicka
@@ -9,7 +9,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'self' (NOT 'none') — this bundle fetches committed LOCAL sample files; 'self' still blocks every REMOTE origin. object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-4sn4Sqq6q0OCwTNDDeHkwCXHqiOcvaV/8WwxOI4V5Kw=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-99eY1jVSYPLpnQ+wz+f1BnoT8DwtH6EA0JwgxKWmpA0=' 'sha256-B4+TSPtldCcuKazr3rG84DwnG8eLYrgt476Lzo/CWnQ=' 'sha256-DwAQTc98TC915XLk+m118Mo7lIZ7+8Cg6Bgq1knJzf8=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-LQreTIyoYOkO5gU95DhItfK/jgxn9eAEulIVVODUDX0=' 'sha256-Lyf6+X4WYMs3xsLwLNxDVfF069ixgnWiwv5u29RuHPw=' 'sha256-eXotCo/mx8zeJj3Vtf19Fx0PDu7pZNvsRoPlwIOSwrE=' 'sha256-kNfsrD7pPGGYnK78rgGMyIPE9KcgfIY1AabNhN2/BTk=' 'sha256-ktSH18HYZa3oS/S2BE7jKxmcGkiYMmBNmHwTR9ntN1w=' 'sha256-lQL3mqZR+23U1AytzsLBC9QZz1zZuTH93K75PnfdrQQ=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-z9OjHF6Ppt7iIsMfxZSWc3WdPQ1vU4HezDbd1ODkkSM='; connect-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-4sn4Sqq6q0OCwTNDDeHkwCXHqiOcvaV/8WwxOI4V5Kw=' 'sha256-5cxlMd7eVvHUvvxwcSPRTF/Ch5ga2TSym2p734ylWW0=' 'sha256-5iF2rvdoK2istqKi+MCBsufFgjWSjSu+dvUcFAmXpDE=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-99eY1jVSYPLpnQ+wz+f1BnoT8DwtH6EA0JwgxKWmpA0=' 'sha256-A2IXJGqG/lHPpSWkVFYOhAVdQLpxtrhIzDDNelWXv18=' 'sha256-B4+TSPtldCcuKazr3rG84DwnG8eLYrgt476Lzo/CWnQ=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-gBL/KDi8bugztm96NhwhjQS7rj3kNJGgizgjC7VFIy4=' 'sha256-kNfsrD7pPGGYnK78rgGMyIPE9KcgfIY1AabNhN2/BTk=' 'sha256-ktSH18HYZa3oS/S2BE7jKxmcGkiYMmBNmHwTR9ntN1w=' 'sha256-lQL3mqZR+23U1AytzsLBC9QZz1zZuTH93K75PnfdrQQ=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-z9OjHF6Ppt7iIsMfxZSWc3WdPQ1vU4HezDbd1ODkkSM='; connect-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>Integrator · Fusion Layer · v3.12.0</title>
@@ -3728,6 +3728,9 @@ body.light .cov-grid td.cg-node{ background:#fff; }
       'recording',
       'kernel',
       'measurement',
+      /* Why the node published no `measurement` (§∅): an authored text of `ppgdex-dsp.js` with two
+         counts in it. The refold of 2026-12-19 dropped it on 11 ring exports. */
+      'measurementReason',
       'measurements',
       'reserved',
       'quality',
@@ -3809,6 +3812,8 @@ body.light .cov-grid td.cg-node{ background:#fff; }
       'channel',
       'site',
       'siteSource',
+      /* A null `site` with no reason reads as a lost value (§∅). The text is an authored constant. */
+      'siteReason',
       'timingSource',
       'hostAxis',
       /* THE SHARED TIMING BLOCK, THE VALIDITY BLOCK AND THE SEAM SUMMARY (declared 2026-11-09).
@@ -3870,7 +3875,24 @@ body.light .cov-grid td.cg-node{ background:#fff; }
          removed: `total` plus one counter per reason. So the block holds no path, no serial and no
          wall clock, and it meets the criterion the 2026-11-09 comment states. A scrub that strips
          it publishes "nothing dropped" over a file that lost rows, and §∅ names that a defect. */
-      'rowsDropped'
+      'rowsDropped',
+      /* THE COMPUTED SPAN (declared 2026-12-19). ECGDex, PpgDex and OxyDex leave out the minutes in
+         which a sensor settles (#8135), and these five keys are the only place that says so. Measured
+         over the 127 nights of the refold of 2026-12-19: `tools/trio-batch.mjs` writes through this
+         scrub, and all 127 nights lost all five keys on all three nodes. The Integrator and
+         `tools/tch-multinight.mjs` then found no common window and said nothing.
+         Two of the keys are wall-clock instants of the class of `startEpochMs`, which is declared, and
+         the grid start is a third. `epochGridSource` is an enum. `edgeSettle` holds a flag, an authored
+         reason, two floors in seconds and the sensor MODEL, never a serial. */
+      'computeStartMs',
+      'computeEndMs',
+      'edgeSettle',
+      'epochGridStartMs',
+      'epochGridSource',
+      /* THE DEVICE-COUNTER RE-ANCHORS (declared 2026-12-19). The same refold dropped the key on 13 ECGDex
+         and 11 ring exports. Every leaf is a number: a sample index, a step, a delta and an offset in ms.
+         A reader who loses it takes two fused device epochs for one. */
+      'clockResyncs'
     ],
     /* A per-element block is a small envelope: its own schema/recording/provenance recurse, and
        its metric bags are listed by name. `file` is NOT here — `nights[].file` carried the upload
@@ -3959,7 +3981,11 @@ body.light .cov-grid td.cg-node{ background:#fff; }
          a single-night export kept its claim and every multi-night one lost it. It names no
          device: `segments[].startMs` is the floating wall-clock instant that the declared `t0Ms`
          and `recording.startEpochMs` already state. */
-      'coverage'
+      'coverage',
+      /* The epochs a clock seam refused, per night: `{ series, tMin, reason, seams }`, two counts and two
+         enums. Without it a refused epoch reads as one the ring never recorded (§∅). Measured on the refold
+         of 2026-12-19: 1 of 127 nights carries it, and the scrub dropped it there. */
+      'clockSeamRefusals'
     ],
     elementSchema: ['name', 'version', 'node', 'nodeVersion', 'generated', 'doc', 'units', 'provenance', 'scrubbed', 'scrubDropped'],
     elementRecording: [
@@ -3990,7 +4016,14 @@ body.light .cov-grid td.cg-node{ background:#fff; }
          block is the same content per night. */
       'timing',
       'validity',
-      'clockSeamScan'
+      'clockSeamScan',
+      /* …and the computed span with its re-anchors, the twins of the `recording` keys declared 2026-12-19. */
+      'computeStartMs',
+      'computeEndMs',
+      'edgeSettle',
+      'epochGridStartMs',
+      'epochGridSource',
+      'clockResyncs'
     ]
   };
 
@@ -5850,6 +5883,23 @@ body.light .cov-grid td.cg-node{ background:#fff; }
     return endMs > startMs ? { startMs: startMs, endMs: endMs } : null;
   }
 
+  /* WHY THERE IS NO COMMON WINDOW (§∅). `commonWindow` gives null for three states that need three
+     different repairs, and a consumer that shows none of them hides a lost window: on 2026-12-19 the
+     export scrub deleted the window from all 127 folded nights, and two consumers said nothing. `lost[i]`
+     is true when the export of leg i names the window in its own `schema.scrubDropped`. Null with a window. */
+  function commonWindowReason(legs, lost) {
+    if (commonWindow(legs)) return null;
+    if (!Array.isArray(legs) || !legs.length) return 'no-leg';
+    for (var i = 0; i < legs.length; i++) if (lost && lost[i]) return 'window-lost-in-scrub';
+    for (var j = 0; j < legs.length; j++) if (!legs[j] || !_finite(legs[j].startMs) || !_finite(legs[j].endMs)) return 'leg-states-no-window';
+    return 'no-overlap';
+  }
+  /* True when the scrub deleted the computed span of this export. */
+  function windowLostInScrub(exp) {
+    var d = exp && exp.schema && exp.schema.scrubDropped;
+    return Array.isArray(d) && (d.indexOf('recording.computeStartMs') >= 0 || d.indexOf('recording.computeEndMs') >= 0);
+  }
+
   /* The epochs of one leg on the common grid: each keeps its value and takes the index of the nearest
      5-min window that opens at `win.startMs`. An epoch that opens before the common start, or runs
      past the common end, is not on the grid. `offsetSec` is how far this leg's own windows stand from
@@ -5992,6 +6042,8 @@ body.light .cov-grid td.cg-node{ background:#fff; }
     threeCorneredHat: threeCorneredHat,
     alignTriplet: alignTriplet,
     commonWindow: commonWindow,
+    commonWindowReason: commonWindowReason,
+    windowLostInScrub: windowLostInScrub,
     onCommonGrid: onCommonGrid,
     screenTriplet: screenTriplet,
     pearson: pearson,
@@ -8955,9 +9007,13 @@ function adaptEnvelopeNode(json, node, filename) {
     Number.isFinite(_jr.computeStartMs) && Number.isFinite(_jr.computeEndMs)
       ? { startMs: _jr.computeStartMs, endMs: _jr.computeEndMs, gridStartMs: Number.isFinite(_jr.epochGridStartMs) ? _jr.epochGridStartMs : null, gridSource: _jr.epochGridSource || null }
       : null;
+  var _tchMod = _span ? null : _tchEngine();
+  var _spanLost = !!(_tchMod && _tchMod.windowLostInScrub(json));
   var _envRecs = [
     {
       computeSpan: _span,
+      /* Present only on an export whose scrub deleted the span: a lost window is not an old export. */
+      computeSpanLost: _spanLost || undefined,
       node: node,
       label: node + (t0Ms != null ? ' · ' + fmtDayShort(t0Ms) : ' · date unknown'),
       dateStr: t0Ms != null ? fmtDate(t0Ms) : null,
@@ -11536,22 +11592,23 @@ function _epKey(e) {
    window, and the offset is then 0. A leg that predates the settle floor states no computed span:
    there is no window, and the absolute 5-min key below is used as before. */
 function _gridViews(TCH, legs) {
-  var win =
-    typeof TCH.commonWindow === 'function'
-      ? TCH.commonWindow(
-          legs.map(function (s) {
-            return s.computeSpan;
-          })
-        )
-      : null;
-  if (!win) return { win: null, legs: legs, offsetSec: null };
+  var spans = legs.map(function (s) {
+    return s.computeSpan;
+  });
+  var win = TCH.commonWindow(spans);
+  if (!win) {
+    var lost = legs.map(function (s) {
+      return s.computeSpanLost === true;
+    });
+    return { win: null, reason: TCH.commonWindowReason(spans, lost), legs: legs, offsetSec: null };
+  }
   var off = [];
   var views = legs.map(function (s) {
     var g = TCH.onCommonGrid((s.series && s.series.hrvEpochs) || [], win);
     off.push(g.offsetSec);
     return Object.assign({}, s, { series: Object.assign({}, s.series, { hrvEpochs: g.pts }) });
   });
-  return { win: win, legs: views, offsetSec: off };
+  return { win: win, reason: null, legs: views, offsetSec: off };
 }
 function _rmssdPts(s) {
   return ((s.series && s.series.hrvEpochs) || [])
@@ -11961,8 +12018,9 @@ function _tchHat(like, ptsFn, metric) {
   });
   r.pseudoReason = r.pseudo ? 'a corner declares no per-sample device timing — σ is a ranking, not a calibrated instability' : null;
   /* Where the three grids open, and how far each leg's own windows stand from them. Both are null
-     when a leg states no computed span. */
+     when a leg states no computed span, and `commonWindowReason` then says why. */
   r.commonWindow = best.grid.win;
+  r.commonWindowReason = best.grid.reason;
   r.gridOffsetSec = null;
   if (best.grid.win) {
     r.gridOffsetSec = {};
@@ -22439,8 +22497,15 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
   }
   /* Which sensors were compared on windows that do not open together. The hat pairs each sensor's
      5-min window with the nearest common one, and a file computed on its own can stand up to 150 s
-     from it. Nothing to say when every sensor stands on the common grid, or states no grid. */
+     from it. Nothing to say when every sensor stands on the common grid. A night with no common window
+     says so with its reason: the 5-min values are then paired by clock time alone. */
+  var TCH_NO_WINDOW = {
+    'window-lost-in-scrub': 'the export lost its computed window when it was shared. Export the night again.',
+    'leg-states-no-window': 'a sensor file states no computed window. The 5-min values are paired by clock time.',
+    'no-overlap': 'the computed windows share no time.'
+  };
   function tchGridNote(t) {
+    if (t && t.commonWindowReason) return '<div class="tch-recon tch-recon-sub">No common window for the sensors: ' + esc(TCH_NO_WINDOW[t.commonWindowReason] || t.commonWindowReason) + '</div>';
     var off = t && t.gridOffsetSec;
     if (!off) return '';
     var far = Object.keys(off).filter(function (k) {

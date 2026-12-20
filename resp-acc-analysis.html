@@ -2499,9 +2499,13 @@ function adaptEnvelopeNode(json, node, filename) {
     Number.isFinite(_jr.computeStartMs) && Number.isFinite(_jr.computeEndMs)
       ? { startMs: _jr.computeStartMs, endMs: _jr.computeEndMs, gridStartMs: Number.isFinite(_jr.epochGridStartMs) ? _jr.epochGridStartMs : null, gridSource: _jr.epochGridSource || null }
       : null;
+  var _tchMod = _span ? null : _tchEngine();
+  var _spanLost = !!(_tchMod && _tchMod.windowLostInScrub(json));
   var _envRecs = [
     {
       computeSpan: _span,
+      /* Present only on an export whose scrub deleted the span: a lost window is not an old export. */
+      computeSpanLost: _spanLost || undefined,
       node: node,
       label: node + (t0Ms != null ? ' · ' + fmtDayShort(t0Ms) : ' · date unknown'),
       dateStr: t0Ms != null ? fmtDate(t0Ms) : null,
@@ -5080,22 +5084,23 @@ function _epKey(e) {
    window, and the offset is then 0. A leg that predates the settle floor states no computed span:
    there is no window, and the absolute 5-min key below is used as before. */
 function _gridViews(TCH, legs) {
-  var win =
-    typeof TCH.commonWindow === 'function'
-      ? TCH.commonWindow(
-          legs.map(function (s) {
-            return s.computeSpan;
-          })
-        )
-      : null;
-  if (!win) return { win: null, legs: legs, offsetSec: null };
+  var spans = legs.map(function (s) {
+    return s.computeSpan;
+  });
+  var win = TCH.commonWindow(spans);
+  if (!win) {
+    var lost = legs.map(function (s) {
+      return s.computeSpanLost === true;
+    });
+    return { win: null, reason: TCH.commonWindowReason(spans, lost), legs: legs, offsetSec: null };
+  }
   var off = [];
   var views = legs.map(function (s) {
     var g = TCH.onCommonGrid((s.series && s.series.hrvEpochs) || [], win);
     off.push(g.offsetSec);
     return Object.assign({}, s, { series: Object.assign({}, s.series, { hrvEpochs: g.pts }) });
   });
-  return { win: win, legs: views, offsetSec: off };
+  return { win: win, reason: null, legs: views, offsetSec: off };
 }
 function _rmssdPts(s) {
   return ((s.series && s.series.hrvEpochs) || [])
@@ -5505,8 +5510,9 @@ function _tchHat(like, ptsFn, metric) {
   });
   r.pseudoReason = r.pseudo ? 'a corner declares no per-sample device timing — σ is a ranking, not a calibrated instability' : null;
   /* Where the three grids open, and how far each leg's own windows stand from them. Both are null
-     when a leg states no computed span. */
+     when a leg states no computed span, and `commonWindowReason` then says why. */
   r.commonWindow = best.grid.win;
+  r.commonWindowReason = best.grid.reason;
   r.gridOffsetSec = null;
   if (best.grid.win) {
     r.gridOffsetSec = {};
