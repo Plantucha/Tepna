@@ -228,8 +228,14 @@ exit {adoption_rc}
     # is the other one — a checkout carrying no registry, which one worktree on the capture box really
     # is (measured 2026-11-05: a full tree from 2026-09-07, node 22 present, no registry file).
     env["NODE"] = str(binn / ("node" if node_present else "node-is-not-installed-here"))
-    if adoption_root is not None:
-        env["ADOPTION_ROOT"] = str(adoption_root)
+    # The registry is scripted too. Without it this read `..`, so the tests passed only where the rest of
+    # the repository stands beside capture-host, and a mutation scratch holds capture-host alone.
+    if adoption_root is None:
+        adoption_root = tmp_path / "registry-root"
+        (adoption_root / "tools").mkdir(parents=True, exist_ok=True)
+        for name in ("verdict-adoption.mjs", "verdict-adoption.json"):
+            (adoption_root / "tools" / name).write_text("", encoding="utf-8")
+    env["ADOPTION_ROOT"] = str(adoption_root)
     return env, log
 
 
