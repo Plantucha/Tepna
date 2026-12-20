@@ -11740,12 +11740,54 @@ def test_run_oxyii_a_late_reply_is_an_ordinary_read(tmp_path, monkeypatch, rtt, 
     assert got[1][7] == ("2000" if event == "phase" else "")
 
 
-def test_run_oxyii_a_phase_reply_with_no_clock_leaves_the_offset_blank(tmp_path, monkeypatch):
-    rows, _lives, _infos = _phase_session(
-        tmp_path, monkeypatch, every=4.5, seconds=7, on_phase=lambda _n, _f: _o2_info_reply(y=0, mo=0, d=0)
-    )
+@pytest.mark.parametrize(
+    "reply",
+    [_o2_info_reply(y=0, mo=0, d=0), oxyii.encode(oxyii.OP_GET_INFO, b"\x00" * 4)],
+    ids=["unset-clock", "short-reply"],
+)
+def test_run_oxyii_a_phase_reply_with_no_clock_leaves_the_offset_blank(tmp_path, monkeypatch, reply):
+    rows, _lives, _infos = _phase_session(tmp_path, monkeypatch, every=4.5, seconds=7, on_phase=lambda _n, _f: reply)
     (row,) = [r for r in rows if r[1] == "phase"]
     assert row[2:] == ["", "", "", "", "", "62"], "an unset ring clock is absence, never an offset of 0"
+
+
+def _spied_writes(monkeypatch):
+    """Every GATT write as `(instant, opcode, characteristic, response, time limit)`."""
+    sent, limit = [], [None]
+    real_wait, real_write = asyncio.wait_for, FakeGattClient.write_gatt_char
+
+    async def wait_for(aw, timeout):
+        limit[0] = timeout
+        try:
+            return await real_wait(aw, timeout)
+        finally:
+            limit[0] = None
+
+    async def write(self, char, data, response="not given"):
+        sent.append((capture._time.monotonic(), data[1], getattr(char, "uuid", char), response, limit[0]))
+        await real_write(self, char, data)
+
+    monkeypatch.setattr(capture.asyncio, "wait_for", wait_for)
+    monkeypatch.setattr(FakeGattClient, "write_gatt_char", write)
+    return sent
+
+
+def test_run_oxyii_the_phase_read_is_a_bounded_write_without_response(tmp_path, monkeypatch):
+    """A phase read that waits without limit, or that asks for a write response, holds the vitals poll."""
+    sent = _spied_writes(monkeypatch)
+    _rows, _lives, infos = _phase_session(tmp_path, monkeypatch, every=4.5, seconds=12)
+    phase = [w for w in sent if w[1] == oxyii.OP_GET_INFO][1::2]
+    assert len(phase) == len(infos[1::2]) >= 2, infos
+    assert {w[2:] for w in phase} == {(oxyii.OXYII_WRITE, False, capture._PMD_CTRL_TIMEOUT_S)}
+
+
+def test_run_oxyii_the_second_raw_poll_goes_out_in_the_middle_of_the_cycle(tmp_path, monkeypatch):
+    """Two raw polls at the start of a cycle drain nothing the second time: the buffer fills between them."""
+    sent = _spied_writes(monkeypatch)
+    _rows, lives, _infos = _phase_session(tmp_path, monkeypatch, every=600.0, seconds=6, streams=("spo2", "ppg2w"))
+    raw = [w[0] for w in sent if w[1] == oxyii.OP_RT_PPG]
+    after = [[round(t - a, 3) for t in raw if a <= t < b] for a, b in zip(lives, lives[1:])]
+    assert len(after) >= 3 and after == [[0.0, 0.5]] * len(after), after
 
 
 def test_run_oxyii_a_phase_send_that_fails_costs_only_its_own_row(tmp_path, monkeypatch, caplog):

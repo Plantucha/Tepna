@@ -176,15 +176,14 @@ def test_a_None_scope_reports_nowhere():
 def test_the_live_entries_are_pinned_with_their_reasons():
     """Pins the real exclusions, so deleting one is a deliberate act rather than an accident. The two
     are here because they cannot be made mutation-safe by routing through `_srcscan`: two shell out to
-    git against the tree they run in (the scratch tree is a copy, not a repo), one compares a registry
-    with the files under `tests/` (the scratch holds staged root reads there), and one reads a
-    coroutine's frame locals (under mutation that frame is mutmut's dispatch trampoline). A source scan
+    git against the tree they run in (the scratch tree is a copy, not a repo), and one compares a registry
+    with the files under `tests/` (the scratch holds staged root reads there). A test that reads a
+    coroutine's frame left the table once it patched the module attributes instead. A source scan
     is NOT in this table — `module_source()` handles those without losing the test."""
     assert S.DESELECTED_TESTS == {
         "tests/test_check_script.py::test_check_sh_is_executable_and_shebanged": None,
         "tests/test_vigil_update.py::test_a_unit_that_directly_execs_a_repo_script_requires_the_exec_bit": None,
         "tests/test_fixture_provenance.py::test_the_registry_EQUALS_the_tree": None,
-        "tests/test_cpap_spool_wire.py::test_every_documented_spool_pull_key_is_actually_READ": "capture.py",
     }
     assert sum(v is None for v in S.DESELECTED_TESTS.values()) == 3, (
         "the free ones assert a committed FILE MODE or a LIST OF FILES; a mutated function breaks neither"

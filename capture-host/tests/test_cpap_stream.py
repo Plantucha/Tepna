@@ -3463,8 +3463,8 @@ def test_the_CPAP_connect_records_only_a_tree_that_holds_RX_and_TX(monkeypatch):
     monkeypatch.setattr(bleak, "BleakClient", _FakeBleak)
     seen = {}
 
-    async def _spy(_client, _addr, **kw):
-        seen.update(kw)
+    async def _spy(client, addr, **kw):
+        seen.update(kw, client=client, addr=addr)
         return ""
 
     monkeypatch.setattr(capture, "_gatt_record_table", _spy)
@@ -3474,6 +3474,8 @@ def test_the_CPAP_connect_records_only_a_tree_that_holds_RX_and_TX(monkeypatch):
         await disconnect()
 
     _run(go())
+    assert seen.pop("client") is _FakeBleak.instances[-1], "the table comes from the link that is open"
+    assert seen.pop("addr") == "AA:BB:CC:DD:E0:29", "the snapshot is filed under the unit it came from"
     assert seen == {"need": (_GATT_RX_UUID, _GATT_TX_UUID)}, seen
 
 
