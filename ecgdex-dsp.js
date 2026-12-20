@@ -7672,34 +7672,32 @@
               couplets: r.morph.couplets,
               ventricularRunsGE3: r.morph.runsGE3,
               bigeminyCycles: r.morph.bigeminyCycles,
-              medianQRSWidthMs: r.morph.medW
+              // onset to end on the median beat, the same number as `intervals.qrsDur`
+              medianQRSWidthMs: r.morph.delin && r.morph.delin.valid ? r.morph.delin.qrsDur : null,
+              // the beat-typing yardstick: one lobe of the BAND-PASSED beat, about half of a QRS duration
+              typingLobeWidthMs: r.morph.medW
             },
             intervals: r.morph.delin.valid
               ? (function () {
-                  var dq = r.morph.delin.qrsDur,
-                    mw = r.morph.medW,
-                    sat = !!r.morph.delin.qrsSaturated;
+                  var dq = r.morph.delin.qrsDur;
                   var qt = r.morph.qtcTrend || [];
-                  var nSat = qt.filter(function (w) {
-                    return w.qrsSaturated;
+                  // a window with no confirmed QRS edge never reaches the trend, so count it where it refused
+                  var nSat = (r.morph.qtcTrendRefused || []).filter(function (w) {
+                    return w.reason === 'qrs-edge-not-found';
                   }).length;
-                  var satFrac = qt.length ? +(nSat / qt.length).toFixed(2) : null;
-                  // Canonical QRS width = the validated beat-template energy median (== ectopy.medianQRSWidthMs).
-                  // Delineation value kept for transparency; if it disagrees (>15 ms) or saturated, the template
-                  // value is authoritative — never publish two different QRS widths (was 123 vs 62).
-                  var reconciled = sat || (dq != null && mw != null && Math.abs(dq - mw) > 15);
+                  var satFrac = qt.length + nSat ? +(nSat / (qt.length + nSat)).toFixed(2) : null;
                   var sampleMs = +(1000 / (r.fs || 130)).toFixed(2);
                   return {
-                    qrsDur: mw != null ? mw : dq,
+                    qrsDur: dq,
                     qrsDurDelineated: dq,
-                    qrsDurSaturated: sat,
+                    qrsDurSaturated: !!r.morph.delin.qrsSaturated,
                     qrsSaturatedWindowFraction: satFrac,
-                    qrsDurMethod: 'beat-template energy median' + (reconciled ? ' (delineation disagreed/saturated → template authoritative)' : ' (delineation agrees)'),
+                    qrsDurMethod: 'median beat, onset to end: a 30 ms stretch with no slope above 5 % of the steepest',
                     qt: r.morph.delin.qt,
                     qtcBazett: r.morph.delin.qtcBazett,
                     qtcFridericia: r.morph.delin.qtcFrid,
                     // Why the three above read null: 't-wave-absent', 't-end-saturated',
-                    // 'qrs-implausible' or 'no-median-beat'. Null when they stand.
+                    // 'qrs-edge-not-found', 'qrs-implausible' or 'no-median-beat'. Null when they stand.
                     qtWithheldReason: r.morph.delin.qtReason,
                     tWaveResolved: r.morph.delin.tPresent,
                     // The beats the median template was built from: a QT off 8 beats reads like one off 808 otherwise.
@@ -7720,7 +7718,13 @@
                       ' ms) uncertainty. Clinical QT analysis wants ≥250 Hz; treat as a within-subject directional trend, single lead ≠ 12-lead.'
                   };
                 })()
-              : { withheld: true, reason: 'no valid median beat (insufficient clean aligned normal beats)' },
+              : {
+                  withheld: true,
+                  reason:
+                    r.morph.delin.qtReason === 'qrs-edge-not-found'
+                      ? 'qrs-edge-not-found (no quiet stretch marks the QRS onset or its end)'
+                      : 'no valid median beat (insufficient clean aligned normal beats)'
+                },
             qtcTrend: r.morph.qtcTrend ? r.morph.qtcTrend : null,
             /* ∅ F2 — a window the blanking runs took is a NAMED absence, so it rides beside the
                trend rather than leaving a hole the note below has to explain in prose. The key
