@@ -1548,7 +1548,7 @@ function stSyncFields(){
 // opens the analyzer with the night's files loaded — see openNight below for how, and for why it
 // needs the monitor to be served from the same origin as the apps (vigil.local through Caddy).
 const NIGHT_COLS = ["ECGDex","OxyDex","PPGDex","PulseDex","CPAPDex","MotionDex","GlucoDex","HRVDex","EEGDex","Integrator"];
-const NIGHT_DERIVED = ["3 corner hat","PAT","PAT fused","Clocks","Event response","Mask leak"];
+const NIGHT_DERIVED = ["3 corner hat","PAT","PAT fused","Clocks","Event response","Mask leak","Breathing rate"];
 // The KEY is the index's (nights_index DERIVED) and is load-bearing in NIGHT_APP/NIGHT_INPUT/NIGHT_RUN and in
 // the tests' equalities, so a column that needs a clearer name gets a LABEL here rather than a rename.
 // "PAT fused" understates what the entry opens: the page renders the PAT lag classic-beside-fused AND the
@@ -1558,7 +1558,7 @@ const NIGHT_DERIVED_LABEL = {"PAT fused": ["Classic vs fused", "PAT + 3-corner h
 const NIGHT_CAPTURE_ORDER = ["ECGDex","HRVDex","PulseDex","PPGDex","MotionDex","OxyDex","CPAPDex","GlucoDex","EEGDex","Integrator"];
 const NIGHT_APP = {ECGDex:"ECGDex.html", OxyDex:"OxyDex.html", PPGDex:"PpgDex.html", PulseDex:"PulseDex.html", CPAPDex:"CPAPDex.html",
   MotionDex:"MotionDex.html", GlucoDex:"GlucoDex.html", HRVDex:"HRVDex.html", EEGDex:"EEGDex.html", Integrator:"OverDex.html",
-  "3 corner hat":"sensor-trio-night.html", PAT:"PAT Feasibility.html", "PAT fused":"PAT Classic vs Fused.html", Clocks:"clock-agreement-night.html", "Event response":"event-response-night.html", "Mask leak":"mask-leak-night.html"};
+  "3 corner hat":"sensor-trio-night.html", PAT:"PAT Feasibility.html", "PAT fused":"PAT Classic vs Fused.html", Clocks:"clock-agreement-night.html", "Event response":"event-response-night.html", "Mask leak":"mask-leak-night.html", "Breathing rate":"breathing-rate-night.html"};
 // Which file input in each app takes which files. ECGDex splits its inputs by stream; every other app
 // takes everything through one `multiple` input.
 // Every loadable node names the input its night goes to. A node without a route REFUSES rather than
@@ -1568,7 +1568,7 @@ const NIGHT_APP = {ECGDex:"ECGDex.html", OxyDex:"OxyDex.html", PPGDex:"PpgDex.ht
 // against the app's own source, so an app renaming its input reds the gate instead of the click.
 const NIGHT_INPUT = {ECGDex:[["_ECG.txt","#ecgInput"],["_ACC.txt","#accInput"],["_RR.txt","#rrInput"],["_HR.txt","#hrInput"]],
   OxyDex:"#fileInput", PPGDex:"#fileInput", PulseDex:"#rawInput", CPAPDex:"#fileInput", MotionDex:"#mxInput", EEGDex:"#egInput",
-  Integrator:"#files", "3 corner hat":"#fileInput", PAT:"#fileInput", "PAT fused":"#fileInput", Clocks:"#fileInput", "Event response":"#fileInput", "Mask leak":"#fileInput"};
+  Integrator:"#files", "3 corner hat":"#fileInput", PAT:"#fileInput", "PAT fused":"#fileInput", Clocks:"#fileInput", "Event response":"#fileInput", "Mask leak":"#fileInput", "Breathing rate":"#fileInput"};
 // The two batch tools index the files and then WAIT for their Process button — the six analyzers process
 // on load. The owner's ask is "load and process without other clicking", so openNight presses that button
 // once the tool enables it (both enable it synchronously inside their change handler when a night is
@@ -1578,8 +1578,8 @@ const NIGHT_INPUT = {ECGDex:[["_ECG.txt","#ecgInput"],["_ACC.txt","#accInput"],[
 // holds raw captures only. OverDex routes the raw files, runs each analyzer and fuses the exports with the
 // Integrator's engine (IntegratorDSP). Its Run & fuse stays disabled until it has read the files, and a
 // night's raw ECG and PPG take longer to read than a batch tool takes to index, so its wait is longer.
-// The clock, event and leak pages have no button: they read small files and draw as soon as these arrive, so they
-// have no entry.
+// The clock, event, leak and breathing pages have no button: they draw as soon as their files arrive, so they have no
+// entry.
 const NIGHT_RUN = {Integrator:"#runBtn", "3 corner hat":"#procBtn", PAT:"#run", "PAT fused":"#run"};
 const NIGHT_RUN_WAIT = {Integrator: 1800};   // ticks of 100 ms; every other tool keeps 100
 const NIGHT_RUN_LATE = {Integrator: 'OverDex did not finish reading them in 3 min'};
@@ -1628,6 +1628,7 @@ const NIGHT_FUSED = [
   {name:'PAT fused',    sub:'classic beside fused',       node:'PAT fused', view:'pat', needs:['h10','verity','ringppg'], sites:'sites', stitch:'pat_fused'},
   {name:'Event response', sub:'heart rate at each CPAP event', node:'Event response', need:'H10 beats with CPAP events and clock'},
   {name:'Mask leak', sub:'SpO₂ during high leak', node:'Mask leak', need:'ring SpO₂ with CPAP leak and clock'},
+  {name:'Breathing rate', sub:'chest strap vs CPAP flow', node:'Breathing rate', need:'H10 chest motion with CPAP flow and clock'},
   /* Last, because it answers a question ABOUT the columns before it: each of them joins two device clocks.
      It names no device in `needs`, because any device that logs its packets is enough. */
   {name:'Clocks',       sub:'did the devices agree',      node:'Clocks', need:'packet arrival log'},
@@ -2085,6 +2086,10 @@ function nightFiles(n, node, rec, dev){
     ...nodeFileList(n,'CPAPDex').filter(f=>/(_EVE\.edf|Tepna_CPAPCLOCK\.json)$/.test(f))], reason: null };
   if(node==='Mask leak') return { files: [...nodeFileList(n,'OxyDex',rec).filter(f=>/Wellue_O2Ring-S_.*_SPO2\.csv$/.test(f)),
     ...nodeFileList(n,'CPAPDex').filter(f=>/(_PLD\.edf|Tepna_CPAPCLOCK\.json)$/.test(f))], reason: null };
+  // the strap's blank spans and clock steps travel with it, because the page must not read a blank as breathing
+  if(node==='Breathing rate') return { files: [...nodeFileList(n,'MotionDex',rec).filter(f=>/Polar_H10_.*_ACC\.txt$/.test(f)),
+    ...SIDE(n).filter(f=>/Polar_H10_.*_ACC(RUNS|SEAMS)\.txt$/.test(f)),
+    ...nodeFileList(n,'CPAPDex').filter(f=>/(_BRP\.edf|Tepna_CPAPCLOCK\.json)$/.test(f))], reason: null };
   const v = n && n[node];
   if(Array.isArray(v && v.files)){
     /* A LIST THAT HOLDS SOMETHING THAT IS NOT A PATH IS A WRONG SHAPE, NOT AN EMPTY NIGHT. Filtering

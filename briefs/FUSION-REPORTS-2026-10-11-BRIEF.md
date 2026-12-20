@@ -2,7 +2,7 @@
 Copyright 2026 Michal Planicka
 SPDX-License-Identifier: Apache-2.0
 -->
-**Status:** IN-PROGRESS (verified 2026-12-17: the clock agreement report of §2a is BUILT, and a night click opens it as the *Clocks* column of the *Fused & derived* tab. On 2026-12-19 the heart response of §2b is BUILT for the scored events, as the *Event response* column, and §7 gives the measured reason for no CPAP ↔ SpO₂ column. On 2026-12-20 the mask leak report is BUILT as the *Mask leak* column, and §7 gives the measured reason for no body position column. The other reports of §2 and the rest of §2c are not built. Triage of 2026-11-04 (Magpie): no other §2a producer has a link from `capture-host/monitor.html`) · **Created:** 2026-10-11 · **Owner ask:** 2026-10-11 ("any ideas what other reports to put in fused and derived? what else can be calculated?", then "Fusion reports: i like it, write it up") · **Surface:** the Nights view's *Fused & derived* tab (proposal relayed 2026-10-11)
+**Status:** IN-PROGRESS (verified 2026-12-17: the clock agreement report of §2a is BUILT, and a night click opens it as the *Clocks* column of the *Fused & derived* tab. On 2026-12-19 the heart response of §2b is BUILT for the scored events, as the *Event response* column, and §7 gives the measured reason for no CPAP ↔ SpO₂ column. On 2026-12-20 the mask leak report is BUILT as the *Mask leak* column, and §7 gives the measured reason for no body position column. On the same day the breathing-rate check of §2a is BUILT as the *Breathing rate* column. The other reports of §2 and the rest of §2c are not built. Triage of 2026-11-04 (Magpie): no other §2a producer has a link from `capture-host/monitor.html`) · **Created:** 2026-10-11 · **Owner ask:** 2026-10-11 ("any ideas what other reports to put in fused and derived? what else can be calculated?", then "Fusion reports: i like it, write it up") · **Surface:** the Nights view's *Fused & derived* tab (proposal relayed 2026-10-11)
 
 # Fusion reports — what the box's recordings can answer together
 
@@ -32,7 +32,7 @@ Rule 0, run on rig with the bge-m3 index on 2026-10-11:
 |---|---|---|---|---|
 | **Apnea typing** | H10 or Verity motion (MotionDex effort) + AirSense events | Is each CPAP-scored event obstructive (effort continues) or central (no effort)? | Integrator fusion, `APNEA-TYPING-FUSION-2026-07-18` (DONE): MotionDex's per-epoch effort series ingested by the Integrator | A column of its own; today it is one card inside the Integrator, which does not open in the browser (its fold runs on rig, `CAPTURE-HOST-INTEGRATOR-FOLD-2026-07-24`) |
 | **CPAP ↔ SpO₂ coupling** | AirSense events + O2Ring desaturations | Do the ring's desaturations coincide with the CPAP's events more often than chance? | `tools/cpap-oxy-couple.mjs`: event↔event match with a circular time-shift null (±5–15 min), reported as lift; primitive `event-coupling.js` (`EVENT-COUPLING-2026-07-13`, REFERENCE) | **Not built, and one night cannot answer it** (measured 2026-12-19, §7): no archived night holds enough of both event types for its own chance level. The pooled CLI stays the report |
-| **Breathing-rate check** | H10 chest ACC + AirSense flow | Does the chest strap's breathing rate agree with the CPAP's flow? | `resp-acc-analysis.html` ("Chest-ACC respiratory rate vs CPAP flow"); ECG-derived respiration in ECGDex (`ECGDEX-EDR-RESP-ACCURACY-2026-07-31`, DONE, with a known 8–12/min band left open) | A per-night route: the page takes a night's files from the Nights click the way the trio and PAT pages do |
+| **Breathing-rate check** | H10 chest ACC + AirSense flow | Does the chest strap's breathing rate agree with the CPAP's flow? | `resp-acc-analysis.html` ("Chest-ACC respiratory rate vs CPAP flow"); ECG-derived respiration in ECGDex (`ECGDEX-EDR-RESP-ACCURACY-2026-07-31`, DONE, with a known 8–12/min band left open) | **Built 2026-12-20**: `breathing-rate-night.html`, the *Breathing rate* column (§7) |
 | **Clock agreement** | any two or more devices' CLOCK sidecars | Did the devices' clocks agree all night, and where did one step? | `DexClock.hostAxis` (Clock Contract §7), `CROSS-DEVICE-DRIFT-AND-CLOSURE-2026-08-01` (DONE: drift is measured and bounded by the host axis); every night folder carries `Tepna_*_CLOCK.csv` | **Built 2026-12-17:** `clock-agreement-night.html`, which the *Clocks* column opens. It reads the packet arrival logs (each row pairs a device stamp with a host stamp) and the host clock logs. It reads a change of the offset between two devices, and not the offset itself, because each connection has its own link delay |
 
 ### 2b · Computable, not yet joined
@@ -170,6 +170,26 @@ CPAP night, and 33 nights gave an answer over 180 stretches and 16.8 h.
 - Of the other nights, 234 have no clock that places the card and 41 have no long leak. Another 32 have too little
   leak under the ring, and 1 has too few places to compare with.
 - One subject on CPAP, on a machine that holds its pressure against a leak. A larger leak can act otherwise.
+
+**Breathing-rate check (2026-12-20).** The code held the rule before the page read its first night. The strap must be
+closer to the flow than at most 1 in 40 other times of the same night. It must also be 2 br/min or less apart on
+average, over 120 windows or more. The page module read each archived CPAP night, and 102 nights gave an answer over
+77,785 windows of 60 s. The windows start 30 s apart.
+
+| per night, 102 nights | median (10 to 90 %) |
+|---|---|
+| strap from flow, mean distance | 0.94 br/min (0.76 to 1.25) |
+| the same strap moved to other times of that night | 1.73 br/min (1.48 to 2.09) |
+| two ways to count the same flow | 0.68 br/min (0.58 to 0.87) |
+| strap minus flow, mean | −0.68 br/min (−0.99 to −0.48) |
+| windows within 2 br/min | 90 % (85 to 93 %) |
+
+- The strap passes on each of the 102 nights. The largest mean distance of one night is 1.65 br/min.
+- The strap reads low on each night. `papers/acc-respiratory-rate.html` reports the same sign for its scored nights.
+- Of the 342 nights, 233 have no clock that places the card, and 4 have no common time. One has no strap file, 1 has a
+  clock step and 1 is too short.
+- In the 102 nights, 3,745 windows have no strap data and 1,834 give no clear rate. The figures do not include them.
+- One subject on CPAP. Nothing here speaks for a sleeper with no mask.
 
 **Events by body position (2026-12-20).** The same kind of rule asked for 20 nights with two postures, and 1 of 101
 nights has them. The chest strap reads 603.7 h supine and 7.1 h upright with the mask on. It reads no lateral and no

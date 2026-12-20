@@ -220,6 +220,12 @@ function escaperSets(escapers) {
    FAILS the gate rather than sitting there. */
 export const ALLOW = [
   {
+    file: 'breathing-rate-night.js',
+    match: 'doc.getElementById(id).innerHTML = html',
+    reason:
+      'the one sink helper (put) of the breathing rate page. Each builder that feeds it (tiles, hourTable, clockNote, reading, chart, legend, none) passes text through esc(), which `night-windows.js` declares. No builder prints a file name. The other terms are literal markup, colour constants, badge() over a static grade, and numbers.'
+  },
+  {
     file: 'mask-leak-night.js',
     match: 'doc.getElementById(id).innerHTML = html',
     reason:

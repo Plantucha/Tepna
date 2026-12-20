@@ -8,7 +8,8 @@
  * NOTICE files at the project root, or http://www.apache.org/licenses/LICENSE-2.0
  *
  * WHAT A SIGNAL DOES AROUND THE STRETCHES OF ONE NIGHT — the parts that each such night page shares
- * (briefs/FUSION-REPORTS-2026-10-11-BRIEF.md §2b and §3): the event response page and the mask leak page.
+ * (briefs/FUSION-REPORTS-2026-10-11-BRIEF.md §2b and §3): the event response page, the mask leak page and
+ * the breathing rate page.
  *
  * CHANCE IS THE SAME NIGHT. A page takes the stretches of one night, with their spacing and their lengths, and moves
  * the whole set round the record by SHIFTS equal steps. Each step gives the change that the signal shows at a place
@@ -249,7 +250,9 @@
 
   /* ── the files of a page ───────────────────────────────────────────────────────────────────────── */
   /* Reads each file that `role(name)` names, in order. `take[role]` gets the content and the name: an `.edf` file as
-     bytes, and each other file as text. A file that fails is named in the result and stops nothing. */
+     bytes, and each other file as text. A role whose function carries `pieces = true` gets the file itself, because a
+     night of chest acceleration is too long for one string. A file that fails is named in the result and stops
+     nothing. */
   function readAll(files, role, take, words) {
     var left = [],
       read = 0;
@@ -259,10 +262,12 @@
       if (!k) return;
       chain = chain
         .then(function () {
-          return /\.edf$/i.test(f.name) ? f.arrayBuffer() : f.text();
+          return take[k].pieces ? f : /\.edf$/i.test(f.name) ? f.arrayBuffer() : f.text();
         })
         .then(function (body) {
-          take[k](body, f.name);
+          return take[k](body, f.name);
+        })
+        .then(function () {
           read++;
         })
         .catch(function (e) {
@@ -272,6 +277,36 @@
     return chain.then(function () {
       return read + ' files read' + (left.length ? ' · not readable: ' + left.join(' · ') : '');
     });
+  }
+  /* One channel of the night on the clock of the capture-host → `{ runs, clock, found }`. One run is one file. A second
+     copy of a file starts at the same stamp, and the longer copy counts. `found` counts the files that hold the
+     channel, so a page can tell "no file" from "no clock". */
+  function machineRuns(recs, companions, channel) {
+    var seen = {},
+      out = { runs: [], clock: null, found: 0 };
+    recs
+      .map(function (rec) {
+        return { rec: rec, ch: root.CpapDsp.chan(rec, channel) };
+      })
+      .filter(function (f) {
+        return f.ch && f.ch.data.length;
+      })
+      .sort(function (x, y) {
+        return y.ch.data.length - x.ch.data.length;
+      })
+      .forEach(function (f) {
+        var t0 = f.rec.clock ? f.rec.clock.t0Ms : null,
+          al = root.CpapDsp.clockAlignment(companions, t0);
+        out.found++;
+        if (!out.clock || out.clock.shiftMs === null) out.clock = al;
+        if (al.shiftMs === null || seen[t0]) return;
+        seen[t0] = true;
+        out.runs.push({ t0: t0 + al.shiftMs, ch: f.ch });
+      });
+    out.runs.sort(function (x, y) {
+      return x.t0 - y.t0;
+    });
+    return out;
   }
   // the clock file of the CPAP machine, or an error that `readAll` reports
   function clockFile(body, name) {
@@ -317,6 +352,7 @@
     clockNote: clockNote,
     chart: chart,
     readAll: readAll,
+    machineRuns: machineRuns,
     clockFile: clockFile,
     onFiles: onFiles
   };

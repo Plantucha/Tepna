@@ -1,5 +1,6 @@
 /* night-windows.css — Tepna · Copyright 2026 Michal Planicka · SPDX-License-Identifier: Apache-2.0
-   The parts that the night pages of `night-windows.js` share: the event response page and the mask leak page. */
+   The parts that the night pages of `night-windows.js` share: the event response page, the mask leak
+   page and the breathing rate page. */
 .nw-head { display: flex; flex-wrap: wrap; gap: 8px 20px; align-items: baseline; padding: 18px 0 6px; }
 .nw-head h1 { margin: 0; font-size: 22px; color: var(--fn-text); }
 .nw-tag, .nw-status { font-size: 12.5px; color: var(--fn-text2); }

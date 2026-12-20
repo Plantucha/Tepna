@@ -1015,6 +1015,7 @@ function readSources() {
     'night-windows.js',
     'event-response-night.js',
     'mask-leak-night.js',
+    'breathing-rate-night.js',
     /* THE ONLY PYTHON IN THIS LIST, and it is here because one rule has three implementations in two
        languages. `allan.py classify`, `clock.js CK_ALLAN_NOISE` and `ppgdex-dsp.js ALLAN_NOISE` all
        name a power-law noise type from an ADEV slope, and NOTHING compared them — the same shape as
@@ -2586,6 +2587,7 @@ const NON_BUNDLE_CSP_NONE = [
   'clock-agreement-night.html',
   'event-response-night.html',
   'mask-leak-night.html',
+  'breathing-rate-night.html',
   'treatment-response-analysis.html',
   'sigma-no-reference-analysis.html',
   'qrs-equiv-analysis.html',

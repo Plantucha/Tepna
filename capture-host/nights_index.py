@@ -112,6 +112,8 @@ DERIVED: dict[str, tuple[str, ...]] = {
     "Event response": ("Polar_H10_*_RR.txt",),
     # the SpO2 during each stretch of high mask leak (`mask-leak-night.js`) — see `DERIVED_CPAP` too
     "Mask leak": ("Wellue_O2Ring-S_*_SPO2.csv",),
+    # the breathing rate of the chest strap beside the flow (`breathing-rate-night.js`) — see `DERIVED_CPAP` too
+    "Breathing rate": ("Polar_H10_*_ACC.txt",),
 }
 # WHAT A DERIVED TOOL ALSO NEEDS FROM THE CARD, as file-name ends. The card's tree is keyed by date and not by
 # session, so these files are read from the CPAPDex cell. The clock file is a requirement and not a courtesy:
@@ -119,6 +121,7 @@ DERIVED: dict[str, tuple[str, ...]] = {
 DERIVED_CPAP: dict[str, tuple[str, ...]] = {
     "Event response": ("_EVE.edf", "Tepna_CPAPCLOCK.json"),
     "Mask leak": ("_PLD.edf", "Tepna_CPAPCLOCK.json"),
+    "Breathing rate": ("_BRP.edf", "Tepna_CPAPCLOCK.json"),
 }
 COLUMNS = tuple(NODES) + tuple(DERIVED)
 # EVERY device's PACKET-ARRIVAL sidecar (writers.PmdArrivalLogWriter). Not an analyzer's ingest, so not a

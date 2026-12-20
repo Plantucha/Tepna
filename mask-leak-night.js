@@ -76,41 +76,17 @@
     return out;
   }
 
-  /* The leak of the night on the clock of the capture-host → `{ runs, clock, reason }`. One run is one file. A second
-     copy of a file starts at the same stamp, and the longer copy counts. */
+  /* The leak of the night in L/min on the clock of the capture-host → `{ runs, clock, reason }`. */
   function leakRuns(recs, companions) {
-    var out = { runs: [], clock: null, reason: null },
-      seen = {},
-      found = [];
-    recs.forEach(function (rec) {
-      var ch = root.CpapDsp.chan(rec, 'Leak');
-      if (ch && ch.data.length) found.push({ rec: rec, ch: ch });
-    });
-    if (!found.length) {
-      out.reason = 'no-leak-file';
-      return out;
-    }
-    found.sort(function (x, y) {
-      return y.ch.data.length - x.ch.data.length;
-    });
-    found.forEach(function (f) {
-      var t0 = f.rec.clock ? f.rec.clock.t0Ms : null,
-        al = root.CpapDsp.clockAlignment(companions, t0),
-        lpm = root.CpapDsp.leakToLpm(f.ch);
-      if (!out.clock || out.clock.shiftMs === null) out.clock = al;
-      if (al.shiftMs === null || lpm === null || !f.ch.fs) {
-        out.reason = al.shiftMs === null ? 'no-cpap-clock' : 'no-leak-unit';
-        return;
-      }
-      if (seen[t0]) return;
-      seen[t0] = true;
-      out.runs.push({ t0: t0 + al.shiftMs, step: 1 / f.ch.fs, lpm: lpm });
-    });
-    if (out.runs.length) out.reason = null;
-    out.runs.sort(function (x, y) {
-      return x.t0 - y.t0;
-    });
-    return out;
+    var got = N.machineRuns(recs, companions, 'Leak');
+    var runs = got.runs
+      .filter(function (r) {
+        return r.ch.fs && root.CpapDsp.leakToLpm(r.ch) !== null;
+      })
+      .map(function (r) {
+        return { t0: r.t0, step: 1 / r.ch.fs, lpm: root.CpapDsp.leakToLpm(r.ch) };
+      });
+    return { runs: runs, clock: got.clock, reason: runs.length ? null : !got.found ? 'no-leak-file' : !got.runs.length ? 'no-cpap-clock' : 'no-leak-unit' };
   }
   // one run → its stretches, in seconds from the start of the run; an absent sample ends a stretch
   function stretchesOf(run) {

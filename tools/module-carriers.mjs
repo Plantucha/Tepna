@@ -46,12 +46,12 @@ export const BROAD_SURFACES = new Set(['Data Unifier.html', 'Dex-Test-Suite.html
 /* EACH LINE STATES WHAT THE MODULE IS AND WHO READS IT OUTSIDE ITS NODE. Measured 2026-11-10 over the
    58 pages in the tree. The outside reader is named here as prose; the gate reports the live set. */
 export const DECLARED = {
-  'cpapdex-dsp.js': 'the CPAP clock reader and the event list; the event response page and the mask leak page read it outside CPAPDex',
+  'cpapdex-dsp.js': 'the CPAP clock reader and the event list; the event response, mask leak and breathing rate pages read it outside CPAPDex',
   'cpapdex-edf.js': 'the EDF/EDF+ binary reader, the only one in the suite; the ODI bias analysis page reads it outside CPAPDex',
   'glucodex-dsp.js': 'the CGM ingest and glycemic metric engine; the cohort harness runs it outside GlucoDex',
   'hrvdex-chart.js': 'the dependency-free canvas chart engine; the sensor trio night page draws with it outside HRVDex',
   'integrator-dsp.js': 'the Ganglior fusion layer; the cohort runner and the respiratory-ACC analysis fuse with it',
-  'motiondex-dsp.js': 'the IMU ingest and motion metric engine; the respiratory-ACC analysis reads it outside MotionDex',
+  'motiondex-dsp.js': 'the IMU ingest and motion metric engine; the respiratory-ACC analysis and the breathing rate page read it outside MotionDex',
   'oxydex-dsp.js': 'the SpO2 analysis engine; the cohort harness and the ODI bias analysis run it outside OxyDex',
   'oxydex-profile.js': 'the profile store and every personalization formula; the same two analysis pages read it',
   'oxydex-util.js': 'the null-safe export and CSV helpers loaded first; the same two analysis pages read them',

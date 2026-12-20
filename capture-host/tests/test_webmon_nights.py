@@ -422,7 +422,9 @@ def test_the_batch_tools_get_their_process_button_pressed_and_the_selector_is_re
     # the Integrator column opens OverDex, whose Run & fuse waits for the files to be read. The clock page
     # runs when its files arrive and has no button, so a route for it would press nothing.
     assert "Clocks" in derived_keys
-    assert set(run) == (set(derived_keys) - {"Clocks", "Event response", "Mask leak"}) | {"Integrator"}, (
+    assert set(run) == (set(derived_keys) - {"Clocks", "Event response", "Mask leak", "Breathing rate"}) | {
+        "Integrator"
+    }, (
         sorted(run),
         derived_keys,
     )
@@ -563,7 +565,7 @@ def test_every_derived_tool_hands_over_files_rather_than_a_boolean(tmp_path):
     root = str(tmp_path)
     card = tmp_path / "cpap" / "DATALOG" / "20260919"
     card.mkdir(parents=True)
-    for f in ("20260919_220000_EVE.edf", "20260919_220000_PLD.edf", "Tepna_CPAPCLOCK.json"):
+    for f in ("20260919_220000_EVE.edf", "20260919_220000_PLD.edf", "20260919_220000_BRP.edf", "Tepna_CPAPCLOCK.json"):
         (card / f).write_text("{}")
     row = ni.night_entry(root, str(d))
 
@@ -2293,3 +2295,60 @@ def test_the_mask_leak_click_hands_over_the_ring_the_leak_and_the_clock_and_no_f
     assert sorted(one) == sorted(whole), one
     assert none == []
     assert "node:'Mask leak', need:'ring SpO₂ with CPAP leak and clock'" in html
+
+
+def test_the_breathing_rate_click_hands_over_the_strap_its_validity_the_flow_and_the_clock(tmp_path):
+    """EXECUTED over the index's own row. The blank spans of the strap travel with it, because a blank that arrives
+    alone reads as a chest at rest. The same click carries no leak file and no file of another device."""
+    import json
+    import shutil
+    import subprocess
+
+    import pytest
+
+    import nights_index as ni
+
+    node = shutil.which("node")
+    if not node:  # pragma: no cover - ubuntu-latest always has node; a dev box might not
+        pytest.skip("node is not installed")
+    d = tmp_path / "captures" / "2026-09-19"
+    d.mkdir(parents=True)
+    (d / "Polar_H10_SN01_20260919220000_ECG.txt").write_text(ROWS)
+    root = d.parent
+    for tag in ("ACCRUNS", "ACCSEAMS", "ECGRUNS"):
+        (d / f"Polar_H10_SN01_20260919220000_{tag}.txt").write_text("# stream\n")
+    (d / "Polar_H10_SN01_20260919220000_ACC.txt").write_text(ROWS)
+    (d / "Polar_VeritySense_SN03_20260919220000_ACC.txt").write_text(ROWS)
+    card = root / "cpap" / "DATALOG" / "20260919"
+    card.mkdir(parents=True)
+    for f in ("20260919_220000_PLD.edf", "20260919_220000_BRP.edf", "Tepna_CPAPCLOCK.json"):
+        (card / f).write_text("{}")
+    row = ni.night_entry(str(root), str(d))
+    assert row["Breathing rate"] is True, row["CPAPDex"]
+    here = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    html = open(os.path.join(here, "monitor.html"), encoding="utf-8").read()
+    prog = (
+        "const NIGHT_DERIVED = ['3 corner hat','PAT','PAT fused','Clocks','Event response','Breathing rate'];\n"
+        + _NDEV
+        + "\n"
+        + _extract_fn(html, "nodeFileList", "\nasync function openNight")
+        + "\nconst n = "
+        + json.dumps(row)
+        + ";\nconst bare = {night: n.night, 'Breathing rate': true};\n"
+        + "console.log(JSON.stringify([nightFiles(n, 'Breathing rate').files,"
+        + " nightFiles(n, 'Breathing rate', n.recordings[0]).files, nightFiles(bare, 'Breathing rate').files]));\n"
+    )
+    out = subprocess.run([node, "-e", prog], capture_output=True, text=True, timeout=60)
+    assert out.returncode == 0, out.stderr
+    whole, one, none = json.loads(out.stdout)
+    want = [
+        "20260919_220000_BRP.edf",
+        "Polar_H10_SN01_20260919220000_ACC.txt",
+        "Polar_H10_SN01_20260919220000_ACCRUNS.txt",
+        "Polar_H10_SN01_20260919220000_ACCSEAMS.txt",
+        "Tepna_CPAPCLOCK.json",
+    ]
+    assert sorted(os.path.basename(f) for f in whole) == want, whole
+    assert sorted(one) == sorted(whole), one
+    assert none == []
+    assert "node:'Breathing rate', need:'H10 chest motion with CPAP flow and clock'" in html
