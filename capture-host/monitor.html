@@ -389,6 +389,26 @@ table.clksrc tr.ref td{color:var(--teal, #3de0d0);}
 .ev-experimental{background:transparent;box-shadow:0 0 0 1.5px var(--ev-ink) inset;}
 .ev-heuristic{background:transparent;border:1.5px dashed var(--ev-ink);width:12px;height:12px;}
 
+/* ── Trends across the nights: one small chart per figure, each on its own scale ── */
+.ntr{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:var(--sp-4);margin-top:var(--sp-4);}
+.ntr section{min-width:0;border-top:1px solid var(--border);padding-top:12px;}
+.ntr h3{font-size:13px;font-weight:600;margin:0 0 4px;color:var(--text2);}
+.ntr .now{font-size:26px;font-weight:700;line-height:1.15;}
+.ntr .now small{font-size:13px;font-weight:500;color:var(--text2);}
+.ntr p{font-size:12.5px;color:var(--text2);margin:4px 0 8px;}
+.ntr svg{display:block;width:100%;height:auto;}
+.ntr text{font:11px/1 var(--n-mono);fill:var(--text4);}
+.ntr .rng{stroke:var(--border2);stroke-width:6;stroke-linecap:round;}
+.ntr .ln{fill:none;stroke:var(--teal);stroke-width:2;stroke-linejoin:round;}
+.ntr .pt{fill:var(--teal);stroke:var(--surface);stroke-width:2;}
+.ntr .ax{stroke:var(--border);}
+.ntr .hit{fill:transparent;}
+.ntr .hit:hover{fill:var(--text4);fill-opacity:.14;}
+.ntr details{font-size:12px;color:var(--text2);margin-top:6px;}
+.ntr summary{cursor:pointer;}
+.ntr table{border-collapse:collapse;font-variant-numeric:tabular-nums;margin-top:6px;}
+.ntr td,.ntr th{padding:2px 12px 2px 0;text-align:right;font-weight:400;}
+.ntr td:first-child,.ntr th:first-child{text-align:left;}
 /* ── Nights ────────────────────────────────────────────────────────────────
    One index (/api/nights), two tabs: DEVICES and FUSED & DERIVED. Above each table, the last 31
    nights at a glance — one square per row per night, the box's SOLID-NIGHT verdict first. Below,
@@ -1035,14 +1055,16 @@ tr.nflash td{animation:nflash 1.4s ease-out;}
       <div class="ntabs" role="tablist" aria-label="Nights views">
         <button type="button" role="tab" id="ntab-dev" data-ntab="dev" aria-selected="true">Devices</button>
         <button type="button" role="tab" id="ntab-fus" data-ntab="fus" aria-selected="false">Fused &amp; derived</button>
+        <button type="button" role="tab" id="ntab-trd" data-ntab="trd" aria-selected="false">Trends</button>
       </div>
-      <div class="card">
+      <div class="card" id="nightsTrends" hidden></div>
+      <div class="card" data-nrows>
         <div class="section-title">Last 31 nights at a glance</div>
         <p class="nwhy" id="nightsOvWhy"></p>
         <div class="nov"><div class="novg" id="nightsOverview"></div></div>
         <div class="nlegend" id="nightsLegend"></div>
       </div>
-      <div class="card">
+      <div class="card" data-nrows>
         <div class="section-title" id="nightsTitle">Every night</div>
         <p class="nwhy" id="nightsWhy"></p>
         <div class="nights-wrap"><table class="nights" id="nightsTable"></table></div>
@@ -1881,6 +1903,70 @@ function nDrawer(n){
     return `<div><b>${esc(d.name)}${v&&nHas(n,d.k)?' · '+esc(nHrs(v.hours)):''}</b><br>${facts}<div class="nchips">${chips}</div></div>`;
   }).join('');
 }
+/* ── TRENDS ACROSS THE NIGHTS. `tools/night-trends.mjs` decides every figure here and writes the file after
+   the daily fold; this half draws it and computes nothing. ∅ A figure without a value says why. ── */
+const nTrFmt = (v, u) => v==null ? '—' : `${v.toFixed(u==='/h'?1:0)} ${u}`;
+function nTrSay(f){
+  const c = f.recent, span = 'last 28 days against the 28 days before';
+  if(c.moved==null) return `No comparison of the ${span}: ${c.reason}.`;
+  const was = `${nTrFmt(c.before, f.unit)} before (${c.nBefore} nights), ${nTrFmt(c.after, f.unit)} now (${c.nAfter} nights).`;
+  return (c.moved ? 'Changed. ' : 'No clear change. ') + was + (c.moved && c.codeChanged ? ' The analysis code changed too.' : '');
+}
+function nTrChart(f){
+  const W=360, H=130, L=34, R=8, T=10, B=22, w=f.weeks, has=w.filter(k=>k.value!=null);
+  if(!has.length) return '';
+  const solid = f.key==='solid';   // a share has no low and high night to draw
+  const lo = solid ? 0 : Math.min(0, ...has.map(k=>k.low)), most = solid ? 100 : Math.max(...has.map(k=>k.high));
+  // One far night would press every week onto the floor, so the scale stops at four times the highest week and the page says so.
+  const roof = solid ? 100 : 4*Math.max(...has.map(k=>k.value)), cut = roof>0 && most>roof, top = cut ? roof : most, hi = top>lo ? top : lo+1;
+  const step = (W-L-R)/w.length, x = i => +(L+step*(i+.5)).toFixed(1), y = v => +(T+(H-T-B)*(1-(v-lo)/(hi-lo))).toFixed(1);
+  let d='', pen=false;
+  w.forEach((k,i)=>{ if(k.value==null){ pen=false; return; } d += `${pen?'L':'M'}${x(i)} ${y(k.value)}`; pen=true; });
+  const tip = k => `week of ${k.week}: ` + (k.value==null ? 'no night' : `${nTrFmt(k.value, f.unit)}, ${k.n} night${k.n===1?'':'s'}` + (solid ? '' : `, lowest ${nTrFmt(k.low, f.unit)}, highest ${nTrFmt(k.high, f.unit)}`));
+  return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(f.label)}, week by week">`
+    + [lo, hi].map(v=>`<line class="ax" x1="${L}" x2="${W-R}" y1="${y(v)}" y2="${y(v)}"/><text x="${L-5}" y="${y(v)+4}" text-anchor="end">${f.unit==='/h'?v.toFixed(1):Math.round(v)}</text>`).join('')
+    + (solid ? '' : w.map((k,i)=>k.value==null?'':`<line class="rng" x1="${x(i)}" x2="${x(i)}" y1="${y(k.low)}" y2="${y(Math.min(k.high, hi))}"/>`).join(''))
+    + `<path class="ln" d="${d}"/>` + w.map((k,i)=>k.value==null?'':`<circle class="pt" cx="${x(i)}" cy="${y(k.value)}" r="4"/>`).join('')
+    + `<text x="${L}" y="${H-5}">${esc(w[0].week.slice(5))}</text><text x="${W-R}" y="${H-5}" text-anchor="end">${esc(w[w.length-1].week.slice(5))}</text>`
+    + w.map((k,i)=>`<rect class="hit" x="${(L+step*i).toFixed(1)}" y="${T}" width="${step.toFixed(1)}" height="${H-T-B}"><title>${esc(tip(k))}</title></rect>`).join('') + '</svg>'
+    + (cut ? `<p>The scale stops at ${esc(nTrFmt(hi, f.unit))}. The highest night reads ${esc(nTrFmt(most, f.unit))}.</p>` : '');
+}
+function nTrSettings(t){
+  const c = t.cpap;
+  if(c.changes==null) return `CPAP settings: ${c.reason}.`;
+  if(!c.changes.length) return `No CPAP setting changed over the ${c.days} days of the card, so there is no change to compare.`;
+  return 'CPAP settings changed. ' + c.changes.map(k=>`${k.date} (${k.keys.join(', ')}): ` + t.figures.map(f=>{
+    const g=k.figures[f.key];
+    return `${f.label.toLowerCase()} ${g.moved==null ? `not compared, ${g.reason}` : `${nTrFmt(g.before, f.unit)} before, ${nTrFmt(g.after, f.unit)} after, ${g.moved?'changed':'no clear change'}`}`;
+  }).join('; ')+'.').join(' ');
+}
+function nTrHtml(t, err){
+  if(!t) return `<div class="section-title">Trends across the nights</div><p class="nwhy">${esc(err ? `No trends to show: ${err}.` : 'reading the trends…')}</p>`;
+  return `<div class="section-title">Trends across the nights</div>`
+    + `<p class="nwhy">Each point is one week: the median night, or the share of solid nights. The bar behind it runs from the lowest to the highest night. A night under ${t.rules.minHours} h is left out. A changed figure names no cause.</p>`
+    + `<div class="ntr">` + t.figures.map(f=>{
+      const last = f.recent.after!=null ? f.recent.after : null, gone = Object.entries(f.leftOut).map(([k,n])=>`${n} ${k}`).join(', ');
+      return `<section><h3><span class="ev ev-${esc(f.evidence)}" title="${esc(f.evidence)}"></span>${esc(f.label)}</h3>`
+        + `<div class="now">${esc(nTrFmt(last, f.unit))} <small>${last==null?'':'last 28 days'}</small></div><p>${esc(nTrSay(f))}</p>${nTrChart(f)}`
+        + `<details><summary>${f.nights} night${f.nights===1?'':'s'} from ${esc(f.source)}${f.last?`, last ${esc(f.last)}`:''}</summary>${gone?`<p>Left out: ${esc(gone)}.</p>`:''}`
+        + `<table><tr><th>Week of</th><th>Nights</th><th>${esc(f.unit)}</th></tr>${f.weeks.map(k=>`<tr><td>${esc(k.week)}</td><td>${k.n}</td><td>${k.value==null?'—':f.unit==='/h'?k.value.toFixed(1):Math.round(k.value)}</td></tr>`).join('')}</table></details></section>`;
+    }).join('') + `</div><p class="nwhy">${esc(nTrSettings(t))}</p>`;
+}
+let NIGHT_TRENDS=null;
+async function loadTrends(){
+  const box=$('#nightsTrends');
+  if(!NIGHT_TRENDS) box.innerHTML=nTrHtml(null);
+  let err=null;
+  try{ const r=await fetch('/api/trends'), j=await r.json(); if(j.error) err=j.error; else NIGHT_TRENDS=j; }
+  catch(e){ err=String(e && e.message || e); }
+  box.innerHTML=nTrHtml(NIGHT_TRENDS, err);
+}
+function nTabs(){
+  const trd = NIGHTS_TAB==='trd';
+  document.querySelectorAll('[data-ntab]').forEach(b=>b.setAttribute('aria-selected', String(b.dataset.ntab===NIGHTS_TAB)));
+  document.querySelectorAll('[data-nrows]').forEach(c=>{ c.hidden=trd; });
+  $('#nightsTrends').hidden=!trd;
+}
 function renderNights(){
   // "no nights on disk" is a claim about the disk, so only an index that was READ may make it. An index the
   // page could not read says so, and keeps saying so: the toast that carried it fades after 9 s.
@@ -1888,7 +1974,8 @@ function renderNights(){
     $('#nightsTable').innerHTML=`<tbody><tr><td class="nwhy">${esc(why)}</td></tr></tbody>`; $('#nightsOverview').innerHTML=''; return; }
   const rows=[...NIGHTS].reverse(), recent=rows.slice(0,31), older=rows.slice(31);
   $('#navNightsN').style.display=''; $('#navNightsN').textContent=rows.length;
-  document.querySelectorAll('[data-ntab]').forEach(b=>b.setAttribute('aria-selected', String(b.dataset.ntab===NIGHTS_TAB)));
+  nTabs();
+  if(NIGHTS_TAB==='trd') return;
   const dev = NIGHTS_TAB==='dev', cols = dev ? NIGHT_DEVICES : NIGHT_FUSED;
   const sqCls = (n, c) => nIsErr(n) ? 'unk' : dev ? nCls(n, c) : c.dev ? nCls(n, nFusDev(c)) : (c.off || c.rec ? (n[c.node] ? 'rec' : 'none') : (n[c.node]===true ? 'ok' : 'none'));
   // overview strip: oldest → newest, left to right; the solid-night row first
@@ -2237,7 +2324,7 @@ async function openNight(key, node, view, dev){
   nToast(loaded+' — Process pressed, running in the new tab');
 }
 function nightsClick(e){
-  const tab=e.target.closest('[data-ntab]'); if(tab){ NIGHTS_TAB=tab.dataset.ntab; renderNights(); return; }
+  const tab=e.target.closest('[data-ntab]'); if(tab){ NIGHTS_TAB=tab.dataset.ntab; nTabs(); if(NIGHTS_TAB==='trd') loadTrends(); else renderNights(); return; }
   const mg=e.target.closest('[data-nmg]'); if(mg){ const m=mg.dataset.nmg; NIGHTS_OPEN_MONTHS.has(m)?NIGHTS_OPEN_MONTHS.delete(m):NIGHTS_OPEN_MONTHS.add(m); renderNights(); return; }
   const go=e.target.closest('[data-go]'); if(go){ const r=document.getElementById('nrow-'+go.dataset.go); if(!r) return;
     r.scrollIntoView({behavior: matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth', block:'center'});

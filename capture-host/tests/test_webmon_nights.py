@@ -105,6 +105,23 @@ def test_api_nights_reports_an_indexing_failure_instead_of_a_bare_500(tmp_path, 
     assert status == 500 and j["error"] == "RuntimeError: disk gone"
 
 
+def test_api_trends_serves_the_file_of_the_fold_and_says_when_there_is_none(tmp_path):
+    app, *_ = _mk(tmp_path)
+    folds = tmp_path / "trio"
+
+    async def go(c):
+        absent = await c.get("/api/trends")
+        a = (absent.status, await absent.json())
+        folds.mkdir(exist_ok=True)
+        (folds / "TRENDS.json").write_text('{"schema": "tepna.night-trends/1"}')
+        there = await c.get("/api/trends")
+        return a, (there.status, there.headers["Cache-Control"], await there.json())
+
+    absent, there = _serve(app, go)
+    assert absent == (404, {"error": "the daily fold has not written the trends yet"})
+    assert there == (200, "no-cache, must-revalidate", {"schema": "tepna.night-trends/1"})
+
+
 def test_the_monitor_carries_ONE_nights_page_and_the_load_hook():
     """Ledger and Capture were two pages of the same rows (2026-09-20); the owner folded them into one
     (2026-09-21) once each cell carried fragments + coverage as well as size / span."""

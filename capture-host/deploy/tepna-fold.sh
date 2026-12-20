@@ -101,13 +101,29 @@ fi
 # on 2026-12-02 the 10:09 run reached 4 of 58 planned nights and exited 3, split by this box's own
 # hourly updater. `tepna-update.sh` now reads this marker and holds the pull while a fold runs.
 #
-# The `exec` below keeps this PID, so the marker names the node process itself. Nothing removes it at
-# the end, which is why the reader requires a live PID and a young marker rather than the file alone.
+# The subshell below writes its own PID and then `exec`s the fold, so the marker names the node process
+# itself. Nothing removes it at the end, which is why the reader requires a live PID and a young marker rather than the file alone.
 # An unwritable marker warns and folds anyway: the fold's own code-split guard is the backstop, and a
 # box that cannot write here must still fold.
 RUN_MARK="${TEPNA_FOLD_RUN_MARK:-/srv/tepna/.tepna-fold-running}"
-printf '%s\n' "$$" > "$RUN_MARK" 2>/dev/null \
-  || say "could not publish the run marker at $RUN_MARK — a deploy may split this fold"
-
 say "folding $SRC -> $OUT"
-exec "$NODE" "$ROOT/tools/trio-batch.mjs" --src "$SRC" --out "$OUT" --skip-existing "${deadline[@]}"
+rc=0
+(
+  printf '%s\n' "$BASHPID" > "$RUN_MARK" 2>/dev/null \
+    || say "could not publish the run marker at $RUN_MARK — a deploy may split this fold"
+  exec "$NODE" "$ROOT/tools/trio-batch.mjs" --src "$SRC" --out "$OUT" --skip-existing "${deadline[@]}"
+) || rc=$?
+
+# ── the weekly trends, from the exports that the fold left ───────────────────────────────────────
+# The monitor's Trends tab reads this one small file (`/api/trends`). A fold that stopped at its deadline
+# leaves whole nights, so the trends run after it too. The trends never change the exit status of the
+# fold: a failed trend step says so here, and the file of the day before stays in place with its own date.
+if [ -f "$ROOT/tools/night-trends.mjs" ]; then
+  # Into a side file first, so a step that dies part-way leaves the last good file alone.
+  { "$NODE" "$ROOT/tools/night-trends.mjs" --captures "$SRC" --folds "$OUT" > "$OUT/TRENDS.json.part" \
+      && mv -f "$OUT/TRENDS.json.part" "$OUT/TRENDS.json"; } \
+    || say "the weekly trends did not run — the file of the last good run stays"
+else
+  say "no trends tool at $ROOT/tools/night-trends.mjs — the Trends tab keeps its last file"
+fi
+exit "$rc"

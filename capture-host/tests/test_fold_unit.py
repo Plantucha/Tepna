@@ -13,6 +13,7 @@ The one invariant worth naming twice: the fold's `OOMScoreAdjust` and the captur
 decision, not two settings. A test on either alone would pass while the pair was broken.
 """
 
+import json
 import os
 import re
 import stat
@@ -523,7 +524,8 @@ def _pid_node(tmp_path):
 
 def test_the_run_marker_names_the_FOLDING_process_itself(tmp_path):
     """Not the wrapper's parent, and not a number nobody can check: the marker must equal the PID the
-    fold itself reports. The `exec` is what makes those one number, and a reader checks `/proc`."""
+    fold itself reports. The `exec` is what makes those one number, and a reader checks `/proc`.
+    The trends step runs after the fold under a PID of its own, so this tree has no trends tool."""
     env = _tree(tmp_path)
     env["TEPNA_FOLD_NODE"] = str(_pid_node(tmp_path))
     env["PID_OUT"] = tmp_path / "node.pid"
@@ -543,3 +545,57 @@ def test_an_unwritable_run_marker_warns_and_FOLDS_ANYWAY(tmp_path):
     assert r.returncode == 0, r.stderr
     assert "could not publish the run marker" in r.stdout
     assert (tmp_path / "argv.txt").exists(), "warned about the marker and never folded"
+
+
+# ── THE WEEKLY TRENDS run after the fold, and they never speak for it ────────────────────────────────
+def _trend_node(tmp_path, *, fold_rc=0, trend_rc=0):
+    """A stub runtime that logs each tool it runs, in order, and leaves with the status it was given."""
+    stub = tmp_path / "trend-node"
+    stub.write_text(
+        '#!/bin/sh\necho \'{"from": "stub"}\'\n'
+        f'printf "%s\\n" "$*" >> "{tmp_path}/calls.txt"\n'
+        f'case "$1" in *night-trends.mjs) exit {trend_rc} ;; *) exit {fold_rc} ;; esac\n'
+    )
+    stub.chmod(0o755)
+    return stub
+
+
+def _with_trends(tmp_path, **rc):
+    env = _tree(tmp_path)
+    (env["TEPNA_FOLD_ROOT"] / "tools" / "night-trends.mjs").write_text("// stub\n")
+    env["TEPNA_FOLD_NODE"] = str(_trend_node(tmp_path, **rc))
+    return env
+
+
+def test_the_trends_run_AFTER_the_fold_over_the_same_folders(tmp_path):
+    env = _with_trends(tmp_path)
+    r = _run(tmp_path, **env)
+    assert r.returncode == 0, r.stderr
+    fold, trends = (tmp_path / "calls.txt").read_text().splitlines()
+    assert "trio-batch.mjs" in fold
+    out = env["TEPNA_FOLD_OUT"]
+    assert trends.split(" ", 1)[1] == f"--captures {env['TEPNA_FOLD_SRC']} --folds {out}"
+    assert json.loads((out / "TRENDS.json").read_text()) == {"from": "stub"}
+    assert not (out / "TRENDS.json.part").exists()
+
+
+def test_a_fold_that_stopped_early_still_gives_its_trends_and_keeps_its_status(tmp_path):
+    r = _run(tmp_path, **_with_trends(tmp_path, fold_rc=3))
+    assert r.returncode == 3
+    assert len((tmp_path / "calls.txt").read_text().splitlines()) == 2
+
+
+def test_a_failed_trend_step_says_so_keeps_the_last_file_and_never_fails_the_fold(tmp_path):
+    env = _with_trends(tmp_path, trend_rc=1)
+    env["TEPNA_FOLD_OUT"].mkdir(exist_ok=True)
+    (env["TEPNA_FOLD_OUT"] / "TRENDS.json").write_text('"yesterday"')
+    r = _run(tmp_path, **env)
+    assert r.returncode == 0
+    assert (env["TEPNA_FOLD_OUT"] / "TRENDS.json").read_text() == '"yesterday"'
+    assert "the weekly trends did not run" in r.stdout
+
+
+def test_a_tree_without_the_trends_tool_folds_and_names_the_absence(tmp_path):
+    r = _run(tmp_path, **_tree(tmp_path))
+    assert r.returncode == 0
+    assert "no trends tool at" in r.stdout

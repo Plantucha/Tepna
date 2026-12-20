@@ -2112,6 +2112,14 @@ def make_app(
             {"nights": rows, "columns": list(_nights.COLUMNS), "root": root, "pending": _nights.pending_count(rows)}
         )
 
+    async def trends_get(_req):
+        """The weekly trends across the nights. The daily fold writes the file (`deploy/tepna-fold.sh`), so
+        a box that never folded has none, and this says so rather than an empty chart."""
+        path = os.path.join(cfg.get("root", "/srv/tepna"), "trio", "TRENDS.json")
+        if not os.path.isfile(path):
+            return web.json_response({"error": "the daily fold has not written the trends yet"}, status=404)
+        return web.FileResponse(path, headers={"Cache-Control": "no-cache, must-revalidate"})
+
     async def timeline_get(req):
         night = req.query.get("night") or ""
         try:
@@ -2596,6 +2604,7 @@ def make_app(
             web.get("/api/timeline", timeline_get),
             web.get("/api/battery", battery_get),
             web.get("/api/nights", nights_get),
+            web.get("/api/trends", trends_get),
             web.get("/api/probe-night", probe_night_get),
             web.post("/api/probe-night", probe_night_post),
             web.get("/api/seal/card", seal_card_get),

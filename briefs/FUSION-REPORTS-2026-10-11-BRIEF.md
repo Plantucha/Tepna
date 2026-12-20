@@ -2,7 +2,7 @@
 Copyright 2026 Michal Planicka
 SPDX-License-Identifier: Apache-2.0
 -->
-**Status:** IN-PROGRESS (verified 2026-12-17: the clock agreement report of §2a is BUILT, and a night click opens it as the *Clocks* column of the *Fused & derived* tab. On 2026-12-19 the heart response of §2b is BUILT for the scored events, as the *Event response* column, and §7 gives the measured reason for no CPAP ↔ SpO₂ column. On 2026-12-20 the mask leak report is BUILT as the *Mask leak* column, and §7 gives the measured reason for no body position column. On the same day the breathing-rate check of §2a is BUILT as the *Breathing rate* column, and §7 gives the reason for no apnea typing column. The other reports of §2 and the rest of §2c are not built. Triage of 2026-11-04 (Magpie): no other §2a producer has a link from `capture-host/monitor.html`) · **Created:** 2026-10-11 · **Owner ask:** 2026-10-11 ("any ideas what other reports to put in fused and derived? what else can be calculated?", then "Fusion reports: i like it, write it up") · **Surface:** the Nights view's *Fused & derived* tab (proposal relayed 2026-10-11)
+**Status:** IN-PROGRESS (verified 2026-12-17: the clock agreement report of §2a is BUILT, and a night click opens it as the *Clocks* column of the *Fused & derived* tab. On 2026-12-19 the heart response of §2b is BUILT for the scored events, as the *Event response* column, and §7 gives the measured reason for no CPAP ↔ SpO₂ column. On 2026-12-20 the mask leak report is BUILT as the *Mask leak* column, and §7 gives the measured reason for no body position column. On the same day the breathing-rate check of §2a is BUILT as the *Breathing rate* column, and §7 gives the reason for no apnea typing column. The *Trends* tab of §2b is BUILT too. The rest of §2c is not built. Triage of 2026-11-04 (Magpie): no other §2a producer has a link from `capture-host/monitor.html`) · **Created:** 2026-10-11 · **Owner ask:** 2026-10-11 ("any ideas what other reports to put in fused and derived? what else can be calculated?", then "Fusion reports: i like it, write it up") · **Surface:** the Nights view's *Fused & derived* tab (proposal relayed 2026-10-11)
 
 # Fusion reports — what the box's recordings can answer together
 
@@ -42,7 +42,7 @@ Rule 0, run on rig with the bge-m3 index on 2026-10-11:
 | **Events by body position** | H10 chest ACC (posture) + AirSense events + O2Ring desaturations | Events per hour supine vs lateral vs prone. Is the apnea positional? | MotionDex body position (gravity-vector decomposition: supine / lateral / prone / upright, `motiondex-dsp.js`) | **Not built, measured 2026-12-20 (§7):** the archive holds one posture and almost no time in another, so no night can compare two |
 | **Heart response per event** | H10 (RR) + AirSense events or O2Ring desaturations | For each event: how far heart rate rose, and how deep SpO₂ fell after it, i.e. how hard each event hits rather than how many there were | `event-coupling.js` windows; ECGDex RR; OxyDex desaturation detection | **Built 2026-12-19 for the scored events:** `event-response-night.html`, which the *Event response* column opens. The events keep their spacing and move round the night for the null. The archive shows the rise BEFORE the event and not after it (§7). Not built: how deep SpO₂ falls after each event |
 | **Mask leak vs oxygen** | AirSense leak (EDF) + O2Ring SpO₂ | Does SpO₂ fall during high-leak stretches? | CPAPDex reads leak; OxyDex SpO₂ | **Built 2026-12-20:** `mask-leak-night.html`, which the *Mask leak* column opens. Each stretch is compared with the 5 min on each side, and the whole set moves round the night for the null. Both control the time of night |
-| **Across nights** | many nights | Trends: solid-night rate, events per hour, ODI, HRV week over week; change after a CPAP setting change | `treatment-response-analysis.html` (change-point method, validated on planted data); `sensor-trio-power-analysis.html` | A third tab on the Nights view, fed by the per-night exports, not a per-night column |
+| **Across nights** | many nights | Trends: solid-night rate, events per hour, ODI, HRV week over week; change after a CPAP setting change | `treatment-response-analysis.html` (change-point method, validated on planted data); `sensor-trio-power-analysis.html` | **Built 2026-12-20** as the *Trends* tab of the Nights view, fed by the per-night exports (§7) |
 
 ### 2c · Timing and disruptors (owner ask, 2026-10-11)
 
@@ -127,7 +127,7 @@ A collector must sample it. Vigil's own chrony history needs no collector: `CLOC
 2. (**Apnea typing** and **CPAP ↔ SpO₂ coupling** stood here until 2026-12-20; §7 says why they get no column.)
 3. **Heart response per event** (built 2026-12-19) and **mask leak vs oxygen** (built 2026-12-20), both in §7.
    (**Events by body position** stood here until 2026-12-20; §7 says why it gets no column.)
-4. **Across nights**, once at least two of the above emit per-night verdicts it can trend.
+4. **Across nights** (built 2026-12-20, §7). The disruptor overlays and the week view of §2c remain.
 
 ## 6 · Done when
 
@@ -213,3 +213,19 @@ prone hour.
 **CPAP ↔ SpO₂ coupling.** `event-coupling.js` refuses a night below 3 hits expected by chance. Of 143 nights with
 both event types, none reaches 3 in a window of 30, 60 or 90 s. The median night expects 0.01 to 0.05. A column with
 that report gives a refusal each night, so the report stays a pooled one.
+
+**Trends across the nights (2026-12-20).** The *Trends* tab of the Nights view shows four figures, week by week:
+solid nights, breathing events, ODI-4 and rMSSD. `tools/night-trends.mjs` runs after the daily fold and writes one
+small file. The page draws that file and computes nothing.
+
+- The tool compares the last 28 days with the 28 days before, by rank-sum. Each side needs 10 nights.
+- Nights in a row are alike. So the test shrinks its statistic by the lag-1 correlation of the ranks.
+- The limit is 0.05 / 4. Over 6,000 simulated quiet pairs, 1.0 % gave a false change for independent nights. For a
+  lag-1 correlation of 0.3, 0.5 and 0.7 the share was 1.9 %, 2.1 % and 2.4 %.
+- The same simulation found a step of 1.5 SD in 99 % of independent pairs. At a correlation of 0.3, 0.5 and 0.7 it
+  found 86 %, 60 % and 32 %. So a quiet figure is no proof of a steady sleeper.
+- Two folds can come from two versions of the analysis code. The tab says so when a changed figure has that.
+
+On the archive all four figures have a comparison: 78, 139, 76 and 75 nights. One figure changed, and the analysis
+code changed in the same weeks. The card holds 143 days with one set of CPAP settings. So the "change after a CPAP
+setting change" half is built and tested on planted days, and it waits for a first real change.
