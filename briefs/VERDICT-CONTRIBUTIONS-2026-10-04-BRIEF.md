@@ -4,7 +4,7 @@
   SPDX-License-Identifier: Apache-2.0
 -->
 
-**Status:** DONE — 2026-12-19 · ✅ **THE CAPTURE-HOST FIGURES ARE BUILT 2026-12-19 (Heron):** the SOLID-NIGHT verdict and the LOSS verdict publish the block, so every §2 figure is `adopted`. Every §5 box is met. · ⚠️ **RE-STAMP 2026-11-09 (Kestrel, census at board #5079, each claim checked on origin/main):** The prose that says all five figures sit at `pending` is out of date. `tools/verdict-adoption.json` marks three figures `adopted`: the hat per-site σ (2026-10-12), the trio pooled hat (2026-10-12) and the Integrator fused sleep summary (2026-11-04). Two stay `pending`: the SOLID-NIGHT verdict and the LOSS verdict. · · ⚠️ **API-LANE TRIAGE 2026-11-04 — RE-VERIFIED BY MAGPIE, NOT TAKEN ON ITS WORD.** §5.1's box ticks: the contributions group re-ran green here, the validator ships in `verdict.js`, and the contract section is in place. The rest stay open, since three figures of the five publish the block and the recorded night still waits on a reader. · ⚠️ **INTEGRATOR FIGURE BUILT 2026-11-04 (Magpie)** — the fused apnea index publishes the block, and its answer is ∅ on a two-node bus by construction. · ⚠️ **HAT PAGE HALF BUILT 2026-11-04 (Magpie)** — the UNDERPOWERED card now names the dominant leg; §5's second box stays open for its SOLID morning-verdict half. · **Created:** 2026-10-04 · **Residue:** 2026-10-12-hat-contribution-row-names-a-solve-with-no-closed-form
+**Status:** IN-PROGRESS — 2026-10-12 · ⚠️ **RE-STAMP 2026-11-09 (Kestrel, census at board #5079, each claim checked on origin/main):** The prose that says all five figures sit at `pending` is out of date. `tools/verdict-adoption.json` marks three figures `adopted`: the hat per-site σ (2026-10-12), the trio pooled hat (2026-10-12) and the Integrator fused sleep summary (2026-11-04). Two stay `pending`: the SOLID-NIGHT verdict and the LOSS verdict. · · ⚠️ **API-LANE TRIAGE 2026-11-04 — RE-VERIFIED BY MAGPIE, NOT TAKEN ON ITS WORD.** §5.1's box ticks: the contributions group re-ran green here, the validator ships in `verdict.js`, and the contract section is in place. The rest stay open, since three figures of the five publish the block and the recorded night still waits on a reader. · ⚠️ **INTEGRATOR FIGURE BUILT 2026-11-04 (Magpie)** — the fused apnea index publishes the block, and its answer is ∅ on a two-node bus by construction. · ⚠️ **HAT PAGE HALF BUILT 2026-11-04 (Magpie)** — the UNDERPOWERED card now names the dominant leg; §5's second box stays open for its SOLID morning-verdict half. · **Created:** 2026-10-04 · **Residue:** 2026-10-12-hat-contribution-row-names-a-solve-with-no-closed-form
 
 # Attribution — every fused number says which input moved it (the `contributions` block; the "derivator", reading one)
 
@@ -21,8 +21,9 @@ the gate reads that object, and `validate()` must report `contributions` among t
 EXAMINED — a valid object whose validator never looked at the block is a pass over something never
 read.
 
-The five figures are built (2026-12-19). The three JS ones came first, and the two capture-host ones
-came last. §5 names the night that met the final acceptance item.
+The five figures themselves are not built. The two capture-host ones go to the box session, and the
+three JS ones follow the accepted order: the hat, then the trio pooled hat after the re-fold lands,
+then the Integrator. The final acceptance item needs a recorded night.
 
 Two rules reach further than §1 spells out, both written down in the contract doc: a `share` holds
 the computed ratio rather than a display rounding, and one unknown `delta` nulls every share and
@@ -123,15 +124,11 @@ a figure in this table without the block and a block whose shares do not sum to 
       `verdict.js:67`, the `checked[]` push and call at `verdict.js:241`, and the contract section at
       `docs/VERDICT-CONTRACT.md:72` onward. #3504 shipped it as a MINOR changeset, released in the
       `CHANGELOG.md` entry for that version.
-- [x] The five figures in §2 publish it; `verify:verdict-adoption` reds a §2 figure without it.
-      ✅ **met 2026-12-19 (Heron).** `capture-host/verdict.py decomposition` builds the block, and the Python
-      validator refuses what `verdict.js` refuses.
-      - **SOLID-NIGHT:** each band on each scored device is one input. A PASS adds 0 and a FAIL adds 1. An
-        UNKNOWN band is `null` with its own reason. A band that does not bind is no input.
-      - **LOSS:** each worn cause on each device is one input, in worn minutes over the worn span of the night.
-        The audit now publishes `worn_by_cause`, because `by_cause` also holds the gaps outside the wear.
-      - An expected device that left no file, or has no worn evidence, is `null` with that reason. An optional
-        device that left no file is no input.
+- [ ] The five figures in §2 publish it; `verify:verdict-adoption` reds a §2 figure without it.
+      ✅ **THE SOLID-NIGHT FIGURE IS THE FOURTH, 2026-12-20 (Heron).** `capture-host/verdict.py decomposition`
+      builds the block, and the Python validator refuses what `verdict.js` refuses. Each band on each scored
+      device is one input. A PASS adds 0 and a FAIL adds 1. An UNKNOWN band is `null` with its own reason. A band
+      that does not bind is no input. The LOSS figure stays `pending`; its change follows in a PR of its own.
       ⚠️ **THREE OF THE FIVE 2026-11-04 (Magpie).** The trio pooled hat publishes the block by
       leave-one-out over nights, and its row is `adopted` with `emits`, so the gate RUNS
       `node tools/tch-pooled-hat.mjs --contributions-sample` and reads the block rather than taking
@@ -177,10 +174,8 @@ a figure in this table without the block and a block whose shares do not sum to 
       ⚠️ **What this block does NOT claim, on this figure either:** Σ|delta| is `3.25` against a figure
       of `5` on that twin, so the leave-one-out set is not a decomposition, and the suite asserts the
       gap rather than leaving a reader to assume it closes.
-- [x] The hat page names the dominant leg on the UNDERPOWERED card; the SOLID morning verdict names the
+- [ ] The hat page names the dominant leg on the UNDERPOWERED card; the SOLID morning verdict names the
   deciding band and device in its first line.
-      ✅ **SOLID half met 2026-12-19 (Heron):** the `reason` of a FAIL or an UNKNOWN night starts with the device and
-      the band (`<device> — <band>: <why>`), and `contributions.dominant` carries the same pair as a field.
       ⚠️ **HALF MET 2026-11-04 (Magpie) — the box stays open for the SOLID half, which is capture-host.**
       The hat half is built: `pat-feasibility-worker.js threeHat` publishes a `contributions` block per
       corner, and `pat-feasibility.js domClause` appends the dominant leg to the UNDERPOWERED card. On the
@@ -194,19 +189,10 @@ a figure in this table without the block and a block whose shares do not sum to 
       discriminate the entry point. `_patRobustVar` IS (IQR/1.349)², and the suite's `leg()` repeats each
       window's value on every beat, so all three call forms summed to the same corner with a delta of
       exactly zero. A source assertion is the only thing pinning the entry point.
-- [x] One recorded night where the block answered "which input" without a bird reading code — cited here.
-      ✅ **met 2026-12-19 (Heron).** The new code judged the recorded nights of the archive again:
-      - The archive holds 3 FAIL nights of the SOLID-NIGHT gate. On 2 of them, `dominant` names one device and the
-        band `continuity`, over 14 inputs. On the third, one band of the same device is `null`, so `dominant` is `null`.
-      - The newest UNKNOWN night lists 3 `null` inputs. All 3 are bands of the Verity, and each carries its reason.
-      - The LOSS verdict of that same night reads PASS. Its block shows the Verity as `null`, with the reason
-        `no-worn-evidence`. The status alone does not show that the fraction left one device out.
+- [ ] One recorded night where the block answered "which input" without a bird reading code — cited here.
 
 Companion: `NIGHTLY-CHANGE-DETECTION-2026-10-04-BRIEF.md` — **Differentiator**, reading two of the same ruling (the time derivative).
 
 **Names (owner, 2026-10-04):** this reading is **Attribution** — a contract block, not a component, so it carries no proper
 name beyond the field. The pair with the fusion layer is Integrator ↔ **Differentiator**; "derivator" is the owner's word for
 the pair and stays in both briefs so a search for it lands here.
-
-VERIFIED-BY capture-host/tests/test_loss_audit.py#test_the_fraction_is_taken_apart_by_device_and_cause
-VERIFIED-BY capture-host/tests/test_solid_night.py#test_a_failing_night_names_the_band_and_the_device_that_decided_it

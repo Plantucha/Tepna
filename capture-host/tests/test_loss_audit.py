@@ -1852,13 +1852,12 @@ _OXY_HDR = (
 )
 
 
-def _oxyframe(d, start, secs, *, stall_at=None, stall_s=0, freeze=False, dur0=0, late_s=0.0):
+def _oxyframe(d, start, secs, *, stall_at=None, stall_s=0, freeze=False, dur0=0):
     """An `OXYFRAME.txt` for a ring session: one frame per second carrying `duration_s`.
 
     `stall_at`/`stall_s` cut the frames out for that window, as an event-loop stall does. `freeze` keeps
     the counter at its pre-stall value when delivery resumes — the ring produced NOTHING across the
-    stall — where the default resumes at the value continuous production would have reached. `late_s`
-    moves the stamp of each frame after the stall, as a slower delivery does.
+    stall — where the default resumes at the value continuous production would have reached.
     """
     stamp = start.strftime("%Y%m%d%H%M%S")
     with open(d / f"Wellue_O2Ring-S_S8AW2100_{stamp}_OXYFRAME.txt", "w") as fh:
@@ -1867,8 +1866,7 @@ def _oxyframe(d, start, secs, *, stall_at=None, stall_s=0, freeze=False, dur0=0,
             if stall_at is not None and stall_at <= sec < stall_at + stall_s:
                 continue
             dur = dur0 + (min(sec, stall_at) if (freeze and stall_at is not None and sec >= stall_at) else sec)
-            late = late_s if stall_at is not None and sec >= stall_at else 0.0
-            t = (start + dt.timedelta(seconds=sec + late)).isoformat(timespec="milliseconds")
+            t = (start + dt.timedelta(seconds=sec)).isoformat(timespec="milliseconds")
             fh.write(f"{t};{dur};25.5;0;97;58;1;80;0;0;126;1;0;0;0;2\n")
 
 
@@ -1906,16 +1904,6 @@ def test_PLANT_a_ring_stall_the_signal_counter_advanced_across_is_UNDELIVERED(tm
     assert dev["gaps"][0]["witness_advance_s"] == 13.0, dev["gaps"]
     assert dev["delayed_min"] == 0.0, dev["delayed_min"]  # the witness moves nothing into `delays`
     assert dev["unwitnessed_min"] == 0.0, dev
-
-
-def test_the_witness_advance_is_published_to_ONE_decimal(tmp_path):
-    """The frame stamps carry milliseconds, so the advance does too. Frames that come 0.28 s later after
-    the stall give 13 - 0.28 = 12.72 s: 12.7 at one decimal, 13 as an integer, 12.72 at two."""
-    d = _ring_stall_night(tmp_path, witness="absent")
-    night = tmp_path / "captures" / "2026-09-22"
-    _oxyframe(night, dt.datetime(2026, 9, 22, 22, 39, 24), 300, stall_at=100, stall_s=12, late_s=0.28)
-    dev = loss_audit.audit_night(d, RING_DEV, journal=lambda *a: [])["devices"]["Ring"]
-    assert [(g["witness"], g["witness_advance_s"]) for g in dev["gaps"]] == [("undelivered", 12.7)], dev["gaps"]
 
 
 def test_no_reported_gap_can_fit_the_rings_replay_ceiling(tmp_path):
@@ -2282,10 +2270,10 @@ def test_TWO_boundary_gaps_are_counted_as_two(tmp_path):
 
 
 def test_a_gap_and_a_delay_are_published_AS_WHOLE_SECONDS(tmp_path):
-    """Neither list is rounded, because both can only ever hold whole seconds — `nights_index.parse_stamp` is
+    """Both lists are rounded, and both can only ever hold whole seconds — `nights_index.parse_stamp` is
     SECOND precision by design (its sibling `parse_host_stamp` is the one that keeps sub-second digits
     "for readers that measure with them"). So a 6.01 s host jump between rows 8 ms apart still reports a
-    7.0 s gap. A rounding of these two fields had no observable effect, so the code carries none.
+    7.0 s gap, and the rounding of these two fields is unobservable by construction rather than untested.
     Pinned here because the next reader will otherwise try, as I did, to plant a fractional one."""
     p = tmp_path / "captures" / "2026-09-20"
     p.mkdir(parents=True)
@@ -5257,7 +5245,6 @@ def test_A_GAP_AFTER_THE_WORN_END_IS_NOT_WORN_LOSS(tmp_path):
     assert v["wear"]["worn_end"]["at"] == "2026-09-23T23:06:09" and v["wear"]["worn_end"]["reason"] == "doff"
     assert v["lost_min"] == 1.0 and [g["at"] for g in v["gaps"]] == ["2026-09-23T23:06:09"]
     assert v["worn_lost_min"] == 0.0 and v["after_worn_end_min"] == 1.0
-    assert v["worn_by_cause"] == {}, "the one gap starts at the worn end, so no cause has a worn minute"
     assert v["span_min"] == 12.8 and v["worn_span_min"] == 6.2, "the unworn file adds no worn span"
     r = loss_audit.night_verdict(a, night_dir=str(d))["result"]
     assert r["worn_lost_min"] == 0.0 and r["worn_span_min"] == 6.2 and r["worn_but_not_recorded_fraction"] == 0.0
@@ -5283,7 +5270,6 @@ def test_A_GAP_BEFORE_THE_WORN_START_IS_NOT_WORN_LOSS(tmp_path):
     assert [g["boundary"] for g in v["gaps"]] == [True], v["gaps"]
     assert [g["s"] for g in v["gaps"]] == [631.0], v["gaps"]
     assert v["lost_min"] == v["before_worn_start_min"] == 10.5 and v["worn_lost_min"] == 0.0, v
-    assert v["worn_by_cause"] == {}, "the one gap ends at the worn start, so no cause has a worn minute"
     assert v["worn_span_min"] < v["span_min"], "the desk file adds no worn span"
     r = loss_audit.night_verdict(a, night_dir=str(d))["result"]
     assert r["worn_lost_min"] == 0.0 and r["worn_but_not_recorded_fraction"] == 0.0, r
@@ -5949,137 +5935,3 @@ def test_an_UNWITNESSED_ring_seam_joins_neither_the_loss_nor_the_span(tmp_path):
     assert dev["boundary_gaps"] == 1 and [g["witness"] for g in dev["gaps"]] == ["unwitnessed"], dev["gaps"]
     assert dev["unwitnessed_min"] == 10.0 and dev["lost_min"] == 0.0, dev
     assert dev["worn_seam_min"] == 0.0, dev
-
-
-# ── `contributions`: which device and which cause (VERDICT-CONTRIBUTIONS-2026-10-04 §2) ──────────────
-def _worn_dev(lost, causes, **kw):
-    return {
-        "file": "x.txt",
-        "fragments": 1,
-        "lost_min": lost,
-        "by_cause": causes,
-        "worn_evidence": True,
-        "worn_lost_min": lost,
-        "worn_by_cause": causes,
-        "worn_span_min": 400.0,
-        **kw,
-    }
-
-
-def _judge(devs):
-    v = loss_audit.night_verdict({"devices": devs}, night_dir="/n", commit="abc1234")
-    assert js_validate(v)["ok"], js_validate(v)["errors"]
-    return v
-
-
-def test_the_fraction_is_taken_apart_by_device_and_cause():
-    v = _judge({"Ring": _worn_dev(0.0, {}), "Strap": _worn_dev(12.0, {"link:lost": 9.0, "unattributed": 3.0})})
-    assert v["status"] == "FAIL"
-    assert v["contributions"] == {
-        "of": "worn_but_not_recorded_fraction",
-        "unit": "fraction",
-        "method": "decomposition",
-        "inputs": [
-            {"key": "Ring", "share": 0.0, "delta": 0.0},
-            {"key": "Strap · link:lost", "share": 0.75, "delta": 9.0 / 800.0},
-            {"key": "Strap · unattributed", "share": 0.25, "delta": 3.0 / 800.0},
-        ],
-        "dominant": "Strap · link:lost",
-    }
-    total = sum(i["delta"] for i in v["contributions"]["inputs"])
-    assert total == pytest.approx(v["result"]["worn_but_not_recorded_fraction"])
-
-
-def test_an_audit_older_than_the_worn_causes_gives_one_term_per_device():
-    old = _worn_dev(2.0, {"unattributed": 2.0})
-    del old["worn_by_cause"]
-    v = _judge({"Ring": _worn_dev(0.0, {}), "Strap": old})
-    assert v["status"] == "PASS" and v["contributions"]["dominant"] == "Strap"
-    assert v["contributions"]["inputs"][1]["delta"] == 2.0 / 800.0
-
-
-def test_a_device_nobody_could_measure_is_an_unknown_input_and_an_unexpected_one_is_none():
-    unread = {"file": "y.txt", "unreadable": True}
-    devs = {
-        "Ring": _worn_dev(0.0, {}),
-        "Arm": _worn_dev(None, {}, worn_evidence=None, lost_min=5.0),
-        "Desk": _worn_dev(0.0, {}, worn_evidence=False),
-        "Band": {"file": None, "night_absent": False},
-        "Strap": {"file": None, "night_absent": True},
-        "Old": unread,
-    }
-    v = _judge(devs)
-    assert v["status"] == "UNKNOWN" and v["contributions"]["dominant"] is None
-    got = {i["key"]: (i["delta"], i.get("reason")) for i in v["contributions"]["inputs"]}
-    assert got == {
-        "Ring": (0.0, None),
-        "Arm": (None, "no-worn-evidence"),
-        "Strap": (None, "night-absent"),
-        "Old": (None, "unreadable-primary"),
-    }
-
-
-def test_an_unreadable_night_and_a_passing_night_both_carry_the_block_and_a_night_with_no_fraction_none():
-    two = {"Ring": _worn_dev(0.0, {}), "Strap": _worn_dev(0.0, {})}
-    assert _judge(two)["contributions"]["dominant"] is None
-    unreadable = _judge({**two, "Old": {"file": "y.txt"}})
-    assert unreadable["reason"].startswith("unreadable") and len(unreadable["contributions"]["inputs"]) == 3
-    assert "contributions" not in _judge({"Ring": _worn_dev(0.0, {}, worn_evidence=None)})
-
-
-def test_worn_by_cause_keeps_the_witnessed_minutes_inside_the_wear_largest_first():
-    t = dt.datetime(2026, 9, 20, 23, 0, 0)
-    at = [t + dt.timedelta(minutes=m) for m in (0, 60, 120, 180, 300)]
-    causes = ["early", "a", "b", "a", "late"]
-    detail = [{"at": a, "s": s, "cause": c} for a, s, c in zip(at, (60, 60, 90, 61, 60), causes)]
-    recs = [{}, {"witness": "silence"}, {}, {"witness": "unwitnessed"}, {}]
-    start, end = t + dt.timedelta(minutes=30), t + dt.timedelta(minutes=240)
-    got = loss_audit.worn_by_cause(detail, recs, start, end)
-    assert list(got.items()) == [("b", 1.5), ("a", 1.0)]
-    assert loss_audit.worn_by_cause(detail[3:4], recs[:1], None, None) == {"a": 1.017}
-    one = [{"at": t, "s": 1.0, "cause": "a"}]
-    assert loss_audit.worn_by_cause(one, [{}], None, None) == {"a": 0.017}, "a 1 s gap inside the wear counts"
-
-
-def test_the_audit_publishes_the_worn_causes_and_their_sum_is_the_worn_loss(tmp_path):
-    d = _night(tmp_path, holes=((100, 500),))
-    dev = loss_audit.audit_night(d, DEV, journal=lambda *a: [])["devices"]["Polar H10 0284"]
-    assert dev["worn_evidence"] is True and dev["worn_lost_min"] == 6.7
-    assert dev["worn_by_cause"] == {"unattributed": 6.683}
-
-
-def test_a_device_with_no_worn_evidence_publishes_no_worn_causes(tmp_path, monkeypatch):
-    monkeypatch.setattr(loss_audit, "_has_worn_evidence", lambda *a: None)
-    d = _night(tmp_path, holes=((100, 500),))
-    assert loss_audit.audit_night(d, DEV, journal=lambda *a: [])["devices"]["Polar H10 0284"]["worn_by_cause"] is None
-
-
-def test_a_measured_loss_term_carries_no_reason_with_and_without_causes():
-    devs = {"New": {"worn_by_cause": {"link": 4.0}, "worn_lost_min": 4.0}, "Old": {"worn_lost_min": 10.0}}
-    assert loss_audit.loss_terms(devs, 400.0, {}) == [("New · link", 0.01, None), ("Old", 0.025, None)]
-
-
-def test_a_night_with_no_fraction_publishes_no_contributions():
-    """Two inputs of unknown size and no figure: one strap with no worn evidence, one file nobody could read.
-    There is nothing to take apart, so the block is absent and not a list of nulls."""
-    worn = {"file": loss_audit.SAMPLE_BASE, "fragments": 1, "lost_min": 0.0, "by_cause": {}, "worn_evidence": None}
-    devs = {"Ring": worn, "Strap": {"file": loss_audit.SAMPLE_BASE}}
-    v = loss_audit.night_verdict({"devices": devs}, night_dir=loss_audit.SAMPLE_NIGHT)
-    assert v["status"] == "UNKNOWN" and v["result"]["worn_but_not_recorded_fraction"] is None
-    assert len(v["result"]["excluded_reasons"]) == 2 and "contributions" not in v
-
-
-def test_the_contributions_sample_is_a_real_verdict_with_a_dominant_cause():
-    v = loss_audit.contributions_sample()
-    assert js_validate(v)["ok"] and v["status"] == "FAIL"
-    assert v["contributions"]["dominant"] == "Strap · link:disconnected"
-    assert v["result"]["worn_span_min"] == 800.0 and v["result"]["worn_but_not_recorded_fraction"] == 0.015
-    assert v["result"]["by_device"] == {
-        "Ring": {"lost_min": 0.0, "fragments": 1, "top_cause": None},
-        "Strap": {"lost_min": 12.0, "fragments": 1, "top_cause": "link:disconnected"},
-    }
-    assert [(i["key"], i["share"]) for i in v["contributions"]["inputs"]] == [
-        ("Ring", 0.0),
-        ("Strap · link:disconnected", 0.75),
-        ("Strap · unattributed", 0.25),
-    ]

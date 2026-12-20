@@ -34,15 +34,8 @@
    "LOSS verdict `worn_not_recorded_fraction`": {
     "file": "capture-host/loss_audit.py",
     "method": "decomposition",
-    "status": "adopted",
-    "since": "2026-12-19",
-    "emits": {
-     "cmd": [
-      "python3",
-      "capture-host/night_verdicts.py",
-      "--contributions-sample"
-     ]
-    }
+    "status": "pending",
+    "since": "2026-10-12"
    },
    "trio pooled hat \u00a711 (`tch-pooled-hat-*.json`)": {
     "file": "tools/tch-pooled-hat.mjs",
