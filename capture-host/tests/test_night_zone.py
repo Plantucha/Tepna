@@ -216,6 +216,15 @@ def test_only_a_DATE_FOLDER_THAT_EXISTS_takes_a_carried_zone(tmp_path, monkeypat
     assert nightqc.night_zone(os.path.join(root, "2026-12-18")) == (None, "no-sidecar")
 
 
+def test_the_carried_name_comes_from_an_EARLIER_folder_never_from_the_night_itself(tmp_path, monkeypatch):
+    """The daemon that was running when the folder opened started on an earlier date. A start inside the
+    night is the night's own statement, and `night_zone` reads that one first."""
+    root = _captures(tmp_path, monkeypatch, d17=[_row(NY)], d18=[_row(TOKYO)])
+    night = os.path.join(root, "2026-12-18")
+    assert nightqc._carried_zone_name(night) == NY
+    assert nightqc.night_zone(night) == (ZoneInfo(TOKYO), "stated")
+
+
 def test_a_CARRIED_name_this_machine_cannot_load_refuses_as_a_stated_one_does(tmp_path, monkeypatch):
     root = _captures(tmp_path, monkeypatch, d17=[_row("Mars/Olympus")], d18=None)
     assert nightqc.night_zone(os.path.join(root, "2026-12-18")) == (None, "zone-unloadable")
