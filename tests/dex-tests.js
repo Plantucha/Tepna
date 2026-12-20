@@ -4496,7 +4496,7 @@
 
       // ── the two readers that skip a cut, each on a series whose answer is known by hand
       if (typeof P.fragmentation === 'function' && typeof P.prsaCapacity === 'function') {
-        T.eq('a flat step inside a fall carries the fall, so it is no inflection', P.fragmentation([1000, 990, 990, 980, 970], null).pip, 0);
+        T.eq('a level step inside a fall is a change to zero and a change from zero, so it is 2 inflections of 5 beats', P.fragmentation([1000, 990, 990, 980, 970], null).pip, 40);
         var atCut = new Uint8Array(6);
         atCut[2] = 1; // the increments are −10 | cut | 0, −10, −10
         T.eq('a flat step that opens a stretch after a cut carries nothing across it', P.fragmentation([1000, 990, 990, 990, 980, 970], atCut).pip, 16.7);
@@ -16988,7 +16988,7 @@
         ).value,
         P.sampEnSegmented(dup, [[0, 1000]], 2, tolD).value
       );
-      T.eq('…and splicing those same two copies into one run reads 1.95 instead of 2.22', P.sampEnSegmented(dup, [[0, 2000]], 2, tolD).value, 1.95);
+      T.eq('…and splicing those same two copies into one run reads 1.94 instead of 2.22', P.sampEnSegmented(dup, [[0, 2000]], 2, tolD).value, 1.94);
 
       /* THE DIRECTION, with the mechanism visible. Twenty level-stepped blocks: a template that
          straddles a cut matches nothing, the lost m+1 matches shrink A against B, and −ln(A/B) rises.
@@ -17003,7 +17003,7 @@
         runs.push([a0, st.length]);
       }
       var tolS = 0.2 * sdOf(st);
-      T.eq('pooled over the runs the blocks read 1.92', P.sampEnSegmented(st, runs, 2, tolS).value, 1.92);
+      T.eq('pooled over the runs the blocks read 1.9', P.sampEnSegmented(st, runs, 2, tolS).value, 1.9);
       T.eq('…and spliced they read 2.03 — higher, which is the corpus direction', P.sampEnSegmented(st, [[0, st.length]], 2, tolS).value, 2.03);
 
       /* α1 has no consistent sign across the corpus, because a real drop rarely lands on a level
@@ -26652,21 +26652,85 @@
       }
       if (typeof fr === 'function') {
         /* Perfectly alternating: 6 deltas, every sign differs from the last ⇒ 6 inversion points
-           counted over i=1..5 = 5, PIP = 5/7 = 71.4 %. Six runs of length 1 ⇒ IALS = 6/7 = 0.857,
-           and every run is shorter than 3 ⇒ PSS = 100 %. */
+           counted over i=1..5 = 5, PIP = 5/7 = 71.4 %. Six segments hold one interval each, so the mean
+           length is 1 and IALS = 1. No segment holds three ⇒ PSS = 100 %. */
         var alt = fr([800, 810, 800, 810, 800, 810, 800]);
         T.eq('alternating NN · PIP = 5/7 = 71.4 %', (alt || {}).pip, 71.4);
-        T.eq('alternating NN · IALS = 6 runs / 7 NN = 0.857', (alt || {}).ials, 0.857);
+        T.eq('alternating NN · 6 segments of one interval ⇒ IALS = 1', (alt || {}).ials, 1);
         T.eq('alternating NN · every run is short ⇒ PSS = 100 %', (alt || {}).pss, 100);
         /* Monotone up then down: two runs of length THREE. The short-run threshold is `L < 3`, so
            a run of exactly 3 must NOT count — PSS = 0. This is the pair that pins the bound;
            the alternating case above cannot, since every run there is length 1. */
         var mono = fr([800, 810, 820, 830, 820, 810, 800]);
         T.eq('one turning point · PIP = 1/7 = 14.3 %', (mono || {}).pip, 14.3);
-        T.eq('…two runs over 7 NN ⇒ IALS = 0.286', (mono || {}).ials, 0.286);
+        T.eq('…two segments of three intervals ⇒ IALS = 1/3 = 0.333', (mono || {}).ials, 0.333);
         T.eq('…a run of EXACTLY 3 is not short ⇒ PSS = 0 %', (mono || {}).pss, 0);
         T.eq('fewer than 4 NN ⇒ null, never a fabricated fragmentation', fr([800, 810, 800]), null);
       }
+    });
+
+    /* The three nodes hold one definition each from a paper, and each had drifted from it. The series here
+       are short enough to count by hand. `tools/oracle-beat-statistics.mjs` makes the same comparison over
+       whole public records. */
+    group('beat statistics by their papers — a level step breaks a run, and SampEn counts N−m templates', 'pulsedex-dsp · ecgdex-dsp · ppgdex-dsp · known-answer', function (T) {
+      var P = (env.PulseDex && env.PulseDex._bare) || {},
+        E = env.ECGDSP || {},
+        G = env.PPGDSP || {};
+      if (!(typeof P.fragmentation === 'function' && typeof E.fragmentation === 'function' && typeof G.sampEnSegmented === 'function')) {
+        T.skip('PulseDex, ECGDex and PpgDex are co-loaded', 'one of the three is absent in this runner');
+        return;
+      }
+      var J = JSON.stringify;
+      /* Increments + 0 + − − − : the sign changes 3 times over 7 beats. Three segments hold 1, 1 and 3
+         intervals, so the mean is 5/3 and IALS is 0.6. The long one holds 3 of the 6 increments. */
+      var step = [800, 810, 810, 820, 810, 800, 790];
+      var p = P.fragmentation(step),
+        e = E.fragmentation(step);
+      T.eq('PulseDex · three changes over 7 beats, and the level step belongs to no segment', J([p.pip, p.ials, p.pss]), '[42.9,0.6,50]');
+      T.eq('ECGDex reads the same series the same way', J([e.pip, e.ials, e.pss]), '[42.9,0.6,50]');
+      /* Two level steps in a row are one run of zeros: one change to zero and one change from zero. */
+      var twice = [800, 810, 810, 810, 820];
+      T.eq('two level steps in a row are two inflections, never three', J([P.fragmentation(twice).pip, E.fragmentation(twice).pip]), '[40,40]');
+      T.eq('∅ ECGDex · a flat series has no segment, so its segment figures are null', J(E.fragmentation([800, 800, 800, 800, 800])), '{"pip":0,"ials":null,"pss":null}');
+      /* Four alternations, a level step, four alternations: neither side reaches across the level step. */
+      var split = [800, 810, 800, 810, 800, 800, 810, 800, 810, 800],
+        joined = [800, 810, 800, 810, 800, 810, 800];
+      T.eq('PAS · two alternation stretches of four stand on both sides of a level step', P.fragmentation(split).pas, 88.9);
+      T.eq('…and a stretch of three is no alternation segment', P.fragmentation([800, 810, 800, 810, 810, 820, 830]).pas, 0);
+      T.eq('CONTROL · six alternations in a row are one segment', P.fragmentation(joined).pas, 100);
+
+      /* SAMPLE ENTROPY · the reference below walks the first N−m templates at both lengths, as Richman &
+         Moorman 2000 state it, with no sort and no prune. The series is short, so one template more or
+         less moves the second decimal. */
+      var ref = function (x, m, tol) {
+        var A = 0,
+          B = 0;
+        for (var i = 0; i < x.length - m; i++)
+          for (var j = i + 1; j < x.length - m; j++) {
+            var hit = true;
+            for (var k = 0; k < m && hit; k++) hit = Math.abs(x[i + k] - x[j + k]) <= tol;
+            if (!hit) continue;
+            B++;
+            if (Math.abs(x[i + m] - x[j + m]) <= tol) A++;
+          }
+        return +(-Math.log(A / B)).toFixed(2);
+      };
+      var bad = [],
+        moved = 0;
+      for (var s = 1; s <= 12; s++) {
+        var r = s * 7919,
+          x = [];
+        for (var n = 0; n < 60 + s; n++) {
+          r = (r * 1103515245 + 12345) % 2147483648;
+          x.push(800 + Math.round((r / 2147483648) * 8) * 10);
+        }
+        var want = ref(x, 2, 20),
+          got = G.sampEnSegmented(x, [[0, x.length]], 2, 20);
+        if (!got || got.value !== want) bad.push([s, got && got.value, want]);
+        if (ref(x.slice(0, -1), 2, 20) !== want) moved++;
+      }
+      T.eq('PpgDex · twelve short series read the reference to the last digit', J(bad), '[]');
+      T.ok('ANTI-VACUITY · one beat fewer moves the figure in most of them, so a wrong bound shows', moved >= 6, moved + ' of 12');
     });
 
     group('ECGDex ACC placement — an alignment is measured or it is absent (∅)', 'ecgdex-dsp · acc · placement · fabricated-absence', function (T) {
@@ -65645,13 +65709,13 @@
       T.eq('a single turning point ⇒ PIP 20 %', turn && turn.pip, 20);
       T.eq('…and only the deceleration segment is short-run, so pas is 0', turn && turn.pas, 0);
 
-      /* MONOTONIC and FLAT must both give zero inflections — and they reach it by DIFFERENT paths:
-         monotonic has all-positive signs, flat has all-ZERO differences whose sign is carried from
-         the previous one (and the first zero seeds to +1). A mutant that drops the carry turns the
-         flat case into noise while leaving the monotonic case intact, so both are needed. */
+      /* MONOTONIC and FLAT both give zero inflections, and they part on the segment figures. A rise is
+         ONE segment of three intervals. A flat series holds no acceleration and no deceleration segment
+         (Costa 2017), so a mean segment length does not exist and the three figures are null (∅). */
       T.eq('a monotonically rising series has no inflections', F([1000, 1010, 1020, 1030]).pip, 0);
-      T.eq('…and a perfectly flat one does not either — the zero-difference sign is carried', F([1000, 1000, 1000, 1000]).pip, 0);
-      T.eq('…the two agree on every index, not merely on PIP', JSON.stringify(F([1000, 1010, 1020, 1030])), JSON.stringify(F([1000, 1000, 1000, 1000])));
+      T.eq('…and a perfectly flat one does not either, because no increment changes', F([1000, 1000, 1000, 1000]).pip, 0);
+      T.eq('…the rise is one segment of three intervals', JSON.stringify(F([1000, 1010, 1020, 1030])), '{"pip":0,"ials":0.333,"pss":0,"pas":0}');
+      T.eq('∅ …and the flat series has no segment, so its segment figures are null', JSON.stringify(F([1000, 1000, 1000, 1000])), '{"pip":0,"ials":null,"pss":null,"pas":null}');
 
       /* THE N < 4 FLOOR, from both sides. */
       T.eq('three beats is too few to have an inflection', F([1000, 1010, 1000]), null);
@@ -65999,9 +66063,9 @@
       T.eq('B.sampEn(ramp,2,1) → "0" (pins the MAXN decimation bound: MAXN=0 would truncate the series)', JSON.stringify(out), '0');
       T.eq('B.sampEn(ramp,2,1) is NOT null (pins the A===0/B===0 refusal: === → !== makes a valid series refuse)', JSON.stringify(out !== null), 'true');
       var _frag = B.fragmentation([1, 1, 2, 3]);
-      T.eq('B.fragmentation([1,1,2,3]).pip → "0" (sign-change counting: v<0 vs v<=0 miscounts a flat step)', JSON.stringify(_frag.pip), '0');
-      T.eq('B.fragmentation([1,1,2,3]).ials → "0.25" (pins the i<s.length loop bound)', JSON.stringify(_frag.ials), '0.25');
-      T.eq('B.fragmentation([1,1,2,3]).pss → "0" (pins the L<3 short-segment rule; <= would report 100 % short)', JSON.stringify(_frag.pss), '0');
+      T.eq('B.fragmentation([1,1,2,3]).pip → "25" (the change FROM zero is an inflection: 1 of 4 beats)', JSON.stringify(_frag.pip), '25');
+      T.eq('B.fragmentation([1,1,2,3]).ials → "0.5" (one segment of two intervals; the level step belongs to none)', JSON.stringify(_frag.ials), '0.5');
+      T.eq('B.fragmentation([1,1,2,3]).pss → "100" (no segment holds three intervals)', JSON.stringify(_frag.pss), '100');
       out = B.prsaCapacity([1, 1, 1, 1, 1, 1, 1, 1, 1, 1], 1);
       T.eq('B.prsaCapacity(flat series) → null (no anchor exists in a flat series — dropping the !isAnchor guard fabricates one)', JSON.stringify(out === null), 'true');
       out = B.beatTimes([1, 2, 3], [1000, 2000, 3000]);

@@ -186,16 +186,16 @@
       },
       "decelCapacity": 14.32,
       "accelCapacity": -21.29,
-      "fragmentationPIP": 43.3,
-      "fragmentationIALS": 0.45,
+      "fragmentationPIP": 45,
+      "fragmentationIALS": 0.466,
       "fragmentationPSS": 69.5,
       "thresholds": {
-        "fragmentationPIPflagPct": 55,
+        "fragmentationPIPflagPct": null,
         "decelCapacityLowMs": 4.5,
         "decelCapacityNote": "DC<4.5 ms = elevated all-cause mortality marker (PRSA, Bauer 2006)",
-        "pipNote": "PIP>55% = fragmented (Costa 2017)",
-        "ialsNote": "inverse avg run length — higher=more fragmented",
-        "pssNote": "% NN in short (<3-beat) segments"
+        "pipNote": "no published cut-off. Medians over 24 h of a 200 Hz ECG: healthy 55.4, coronary disease 65.4 (Costa 2017). The figure rises when the R-peak times are coarser",
+        "ialsNote": "1 / mean segment length — higher=more fragmented",
+        "pssNote": "% NN outside segments of three or more intervals"
       }
     }
   },

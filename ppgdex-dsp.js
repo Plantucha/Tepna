@@ -5555,50 +5555,40 @@
          possible partners of i a CONTIGUOUS run, so the scan can `break` at the first j beyond tol —
          every pair skipped provably fails. On a physiological interval series with tol = 0.2·SD the
          overwhelming majority of pairs fail exactly there, which is where the speedup comes from.
-     (2) ONE PASS FOR BOTH. A pair matching at m+1 necessarily matches at m, and m+1's index range is a
-         subset of m's, so A is counted as a refinement of B instead of walking every pair a second time.
+     (2) ONE PASS FOR BOTH. A pair matching at m+1 necessarily matches at m, and both lengths read the
+         same templates, so A is counted as a refinement of B instead of walking every pair a second time.
 
-     The single index valid for B but not for A (N−m−1) is counted in its own small pass, which is why
-     the ranges below are not off by one. `off` and `N` confine every template to ONE run. */
+     THE POPULATION IS THE SAME FOR BOTH. Richman & Moorman 2000 (doi:10.1152/ajpheart.2000.278.6.H2039)
+     take the first N−m templates at each length, because each of them has a follower at m. The former
+     counts here were N−m for B and N−m−1 for A, so a short run read a little too high.
+     `tools/oracle-beat-statistics.mjs` holds the figure against a separate count. `off` and `N` confine
+     every template to ONE run. */
   function countPairsIn(nn, off, N, m, tol) {
-    const nA = N - m - 1, // valid indices for phi(m+1)
-      nB = N - m;
+    const n = N - m;
     let A = 0,
       B = 0;
-    if (nA > 0) {
-      const ord = new Array(nA);
-      for (let i = 0; i < nA; i++) ord[i] = i;
-      ord.sort(function (x, y) {
-        return nn[off + x] - nn[off + y];
-      });
-      for (let a = 0; a < nA; a++) {
-        const i = ord[a];
-        for (let b = a + 1; b < nA; b++) {
-          const j = ord[b];
-          if (nn[off + j] - nn[off + i] > tol) break; // ordered ⇒ every later j is further still
-          let ok = true;
-          for (let k = 1; k < m; k++) {
-            if (Math.abs(nn[off + i + k] - nn[off + j + k]) > tol) {
-              ok = false;
-              break;
-            }
+    if (n < 2) return { A: A, B: B };
+    const ord = new Array(n);
+    for (let i = 0; i < n; i++) ord[i] = i;
+    ord.sort(function (x, y) {
+      return nn[off + x] - nn[off + y];
+    });
+    for (let a = 0; a < n; a++) {
+      const i = ord[a];
+      for (let b = a + 1; b < n; b++) {
+        const j = ord[b];
+        if (nn[off + j] - nn[off + i] > tol) break; // ordered ⇒ every later j is further still
+        let ok = true;
+        for (let k = 1; k < m; k++) {
+          if (Math.abs(nn[off + i + k] - nn[off + j + k]) > tol) {
+            ok = false;
+            break;
           }
-          if (!ok) continue;
-          B++;
-          if (Math.abs(nn[off + i + m] - nn[off + j + m]) <= tol) A++;
         }
+        if (!ok) continue;
+        B++;
+        if (Math.abs(nn[off + i + m] - nn[off + j + m]) <= tol) A++;
       }
-    }
-    const t = nB - 1; // the index B has and A does not
-    for (let j = 0; j < t; j++) {
-      let ok = true;
-      for (let k = 0; k < m; k++) {
-        if (Math.abs(nn[off + t + k] - nn[off + j + k]) > tol) {
-          ok = false;
-          break;
-        }
-      }
-      if (ok) B++;
     }
     return { A: A, B: B };
   }
