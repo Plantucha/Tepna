@@ -46,7 +46,7 @@ NO_VERDICT = "no solid-night verdict was written for this settled night"
 #: is the one that may be absent: a band writes it only when it narrowed the span it judged. `worn_end`
 #: is absent too, unless §3.3's sibling clause set the device's worn end (A8).
 DEVICE_EXTRAS = ("cowear", "pre_cowear", "restart_gaps", "coverage", "worn_end")
-CRITERION = {
+CRITERION: dict = {
     "name": "failing band decisions across the night's scored devices (SOLID-NIGHT §3.4)",
     "threshold": 0,
     "unit": "failing band decisions",
@@ -90,6 +90,25 @@ def device_outcome(bands: dict) -> tuple[str, list[str]]:
     if unknowns:
         return "UNKNOWN", unknowns
     return "PASS", []
+
+
+def band_terms(scored: dict) -> list[tuple[str, int | None, str | None]]:
+    """What each band on each device adds to the count of failing band decisions, for `contributions`.
+
+    A PASS adds 0, a FAIL adds 1, and an UNKNOWN band adds an UNKNOWN amount with the band's own reason
+    (§∅): it can still turn out to be a failure. A NOT_APPLICABLE band is no input, because it was never a
+    question about this device. A device with no band that binds is one input of unknown size."""
+    terms: list[tuple[str, int | None, str | None]] = []
+    for name, dev in scored.items():
+        bands = {b: d for b, d in (dev.get("bands") or {}).items() if d["status"] != "NOT_APPLICABLE"}
+        if not bands:
+            terms.append((name, None, "no band binds on this device"))
+        for band, d in bands.items():
+            if d["status"] == "UNKNOWN":
+                terms.append((f"{name} · {band}", None, d.get("reason") or "undecided"))
+            else:
+                terms.append((f"{name} · {band}", int(d["status"] == "FAIL"), None))
+    return terms
 
 
 def compose(
@@ -141,6 +160,10 @@ def compose(
     }
     if scope is not None:
         result["scope"] = scope
+    # WHICH BAND ON WHICH DEVICE, as a field a machine reads (VERDICT-CONTRIBUTIONS-2026-10-04 §2). It
+    # rides only with a settled night's `result`: an unsettled night has no count to take apart, and a
+    # NOT_APPLICABLE night publishes none.
+    block = _v.decomposition("failing", CRITERION["unit"], band_terms(scored))
     common: dict[str, Any] = {
         "gate": GATE,
         "population": {"checked": len(scored), "eligible": len(devices), "excluded": len(na)},
@@ -181,23 +204,27 @@ def compose(
             return _v.make(
                 status="UNKNOWN",
                 result=result,
+                contributions=block,
                 reason=str(scope.get("reason") or "the recording scope did not state whether it resolved"),
                 **common,
             )
     if not devices:
         return _v.make(
-            status="UNKNOWN", result=result, reason="no expected device is declared for this night", **common
+            status="UNKNOWN",
+            result=result,
+            reason="no expected device is declared for this night",
+            **common,
         )
     if failing:
         why = "; ".join(f"{n} — {r}" for n, rs in failing.items() for r in rs)
-        return _v.make(status="FAIL", result=result, reason=why, **common)
+        return _v.make(status="FAIL", result=result, contributions=block, reason=why, **common)
     if unknown:
         why = "; ".join(f"{n} — {r}" for n, rs in unknown.items() for r in rs)
-        return _v.make(status="UNKNOWN", result=result, reason=why, **common)
+        return _v.make(status="UNKNOWN", result=result, contributions=block, reason=why, **common)
     if not scored:
         why = "nobody wore anything: " + "; ".join(f"{n} — {r}" for n, r in result["not_applicable"].items())
         return _v.make(status="NOT_APPLICABLE", result=None, reason=why, **common)
-    return _v.make(status="PASS", result=result, reason=None, **common)
+    return _v.make(status="PASS", result=result, contributions=block, reason=None, **common)
 
 
 def consecutive(nights: list[tuple[str, str, str | None]]) -> dict:
