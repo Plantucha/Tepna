@@ -34,6 +34,9 @@ def test_sample_writes_two_well_formed_objects_without_a_corpus(tmp_path, capsys
     assert bc["gate"] == "night-backcheck" and bc["status"] == "PASS" and bc["population"]["checked"] == 1
     printed = capsys.readouterr().out.strip().split("\n")
     assert printed == [str(out / "QC-VERDICT.json"), str(out / "BACKCHECK-VERDICT.json")]
+    (out / "Wellue_O2Ring-S_S8AW_sample_PPG.txt").write_text("x")
+    assert night_verdicts.main(["--sample", str(out)]) == 0, "a second run over the same folder is legal"
+    assert (out / "Wellue_O2Ring-S_S8AW_sample_PPG.txt").read_text() == "x", "and it keeps the file that stands there"
 
 
 def test_a_real_night_is_re_emitted_from_its_summary_and_a_missing_summary_exits_2(tmp_path, capsys):
@@ -144,7 +147,9 @@ def test_sample_json_night_loss_FAILS_the_owner_s_bar_with_the_number(capsys):
 def test_sample_json_solid_night_passes_four_terms_and_names_the_one_it_waits_for(capsys):
     """The adoption gate's corpus-free object: a clean synthetic H10 night through the REAL suppliers."""
     assert night_verdicts.main(["--sample-json", "solid-night"]) == 0
-    o = json.loads(capsys.readouterr().out)
+    text = capsys.readouterr().out
+    o = json.loads(text)
+    assert text == json.dumps(o, indent=1) + "\n"
     verdict.validate(o)
     assert js_validate(o)["ok"] and o["gate"] == "solid-night" and o["status"] == "PASS"
     # A5 IS BUILT, and this is what changed: the sample's axis is a realistic (jittered) device column

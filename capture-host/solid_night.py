@@ -212,7 +212,6 @@ def compose(
         return _v.make(
             status="UNKNOWN",
             result=result,
-            contributions=block,
             reason="no expected device is declared for this night",
             **common,
         )

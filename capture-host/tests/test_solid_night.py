@@ -94,6 +94,13 @@ def test_no_fail_but_an_undecided_band_is_unknown():
     assert v["result"]["devices"]["H10"]["status"] == "PASS"
 
 
+def test_each_reason_of_a_night_stands_between_semicolons():
+    failing = _night({"H10": {"bands": {"a": _fail("stall")}}, "Ring": {"bands": {"b": _fail("gap")}}})
+    assert failing["status"] == "FAIL" and failing["reason"] == "H10 — a: stall; Ring — b: gap"
+    unknown = _night({"H10": {"bands": {"a": _unk("no file")}}, "Ring": {"bands": {"b": _unk("no clock")}}})
+    assert unknown["status"] == "UNKNOWN" and unknown["reason"] == "H10 — a: no file; Ring — b: no clock"
+
+
 def test_every_scored_device_passing_is_a_pass_with_no_reason():
     v = _night({"H10": {"bands": {"validity": OK}}, "ring": {"bands": {"validity": OK}}})
     assert v["status"] == "PASS" and v["reason"] is None
@@ -116,7 +123,7 @@ def test_nobody_wearing_anything_is_not_applicable_with_null_result():
     )
     assert v["status"] == "NOT_APPLICABLE" and v["result"] is None
     assert v["population"] == {"checked": 0, "eligible": 2, "excluded": 2}
-    assert "nobody wore anything" in v["reason"] and "H10 — sibling on hci0" in v["reason"]
+    assert v["reason"] == "nobody wore anything: H10 — sibling on hci0; ring — finger-in"
 
 
 def test_an_unstated_witness_is_not_a_witness():

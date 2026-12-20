@@ -1162,7 +1162,13 @@ def test_the_REFUSAL_names_every_candidate_it_read(tmp_path):
     whether the resolver had looked at the primary checkout at all."""
     env, _ = _sandbox(tmp_path, ruff_mod=False)
     env["DEX_PYTHON"] = env.pop("PYTHON")  # the same stub, reached by the named override
-    p = subprocess.run([CHECK], env=env, capture_output=True, text=True, timeout=120)
+    # A tree with no `.venv` of its own. The mutation job links one into the real tree, and that one
+    # comes before the override, so the search ends there and never reads the stub.
+    tree = tmp_path / "tree"
+    tree.mkdir()
+    for name in ("check.sh", "checkverdict.py"):
+        (tree / name).symlink_to(os.path.join(HERE, name))
+    p = subprocess.run([str(tree / "check.sh")], env=env, capture_output=True, text=True, timeout=120)
     assert p.returncode == 2, p.stdout + p.stderr
     assert "candidates read:" in p.stdout
     assert env["DEX_PYTHON"] in p.stdout, "the refusal hid the candidate it chose"

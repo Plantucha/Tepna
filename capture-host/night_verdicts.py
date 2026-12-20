@@ -131,7 +131,7 @@ def main(argv: list[str]) -> int:
         out = argv[1]
         os.makedirs(out, exist_ok=True)
         # the sample night holds the one class-B file its summary names, so the back-check is a PASS over 1
-        open(os.path.join(out, "Wellue_O2Ring-S_S8AW_sample_PPG.txt"), "a", encoding="utf-8").close()
+        open(os.path.join(out, "Wellue_O2Ring-S_S8AW_sample_PPG.txt"), "ab").close()
         for p in emit(out, SAMPLE_SUMMARY, SAMPLE_DEVICES):
             print(p)
         return 0
@@ -145,7 +145,7 @@ def main(argv: list[str]) -> int:
     root, night = argv
     night_dir = os.path.join(root, night)
     try:
-        with open(os.path.join(night_dir, nightqc._SUMMARY_NAME), encoding="utf-8") as fh:
+        with open(os.path.join(night_dir, nightqc._SUMMARY_NAME), "rb") as fh:  # JSON bytes name their own encoding
             summary = json.load(fh)
     except (OSError, ValueError) as exc:
         print(f"night_verdicts: no readable {nightqc._SUMMARY_NAME} in {night_dir} ({exc!r})", file=_sys.stderr)

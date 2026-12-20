@@ -5245,6 +5245,7 @@ def test_A_GAP_AFTER_THE_WORN_END_IS_NOT_WORN_LOSS(tmp_path):
     assert v["wear"]["worn_end"]["at"] == "2026-09-23T23:06:09" and v["wear"]["worn_end"]["reason"] == "doff"
     assert v["lost_min"] == 1.0 and [g["at"] for g in v["gaps"]] == ["2026-09-23T23:06:09"]
     assert v["worn_lost_min"] == 0.0 and v["after_worn_end_min"] == 1.0
+    assert v["worn_by_cause"] == {}, "the one gap starts at the worn end, so no cause has a worn minute"
     assert v["span_min"] == 12.8 and v["worn_span_min"] == 6.2, "the unworn file adds no worn span"
     r = loss_audit.night_verdict(a, night_dir=str(d))["result"]
     assert r["worn_lost_min"] == 0.0 and r["worn_span_min"] == 6.2 and r["worn_but_not_recorded_fraction"] == 0.0
@@ -5270,6 +5271,7 @@ def test_A_GAP_BEFORE_THE_WORN_START_IS_NOT_WORN_LOSS(tmp_path):
     assert [g["boundary"] for g in v["gaps"]] == [True], v["gaps"]
     assert [g["s"] for g in v["gaps"]] == [631.0], v["gaps"]
     assert v["lost_min"] == v["before_worn_start_min"] == 10.5 and v["worn_lost_min"] == 0.0, v
+    assert v["worn_by_cause"] == {}, "the one gap ends at the worn start, so no cause has a worn minute"
     assert v["worn_span_min"] < v["span_min"], "the desk file adds no worn span"
     r = loss_audit.night_verdict(a, night_dir=str(d))["result"]
     assert r["worn_lost_min"] == 0.0 and r["worn_but_not_recorded_fraction"] == 0.0, r
@@ -6059,6 +6061,7 @@ def test_the_contributions_sample_is_a_real_verdict_with_a_dominant_cause():
     v = loss_audit.contributions_sample()
     assert js_validate(v)["ok"] and v["status"] == "FAIL"
     assert v["contributions"]["dominant"] == "Strap · link:disconnected"
+    assert v["result"]["worn_span_min"] == 800.0 and v["result"]["worn_but_not_recorded_fraction"] == 0.015
     assert v["result"]["by_device"] == {
         "Ring": {"lost_min": 0.0, "fragments": 1, "top_cause": None},
         "Strap": {"lost_min": 12.0, "fragments": 1, "top_cause": "link:disconnected"},
