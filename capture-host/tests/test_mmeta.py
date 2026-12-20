@@ -717,3 +717,28 @@ def test_the_meta_is_read_as_UTF8_REGARDLESS_OF_THE_HOST_LOCALE(tmp_path):
         pytest.skip(f"this host forces UTF-8 even under LC_ALL=C ({lines[:1]}) — the condition was not reached")
     assert run.returncode == 0, f"reading the meta must not depend on the locale:\n{run.stderr[-600:]}"
     assert json.loads(lines[1]) == {"helper": "read_exit_codes", "present": True, "parsed": True, "keys": 1}
+
+
+def test_mutant_seconds_sums_one_function_and_refuses_an_absent_record(tmp_path):
+    """One run carries a whole module, so a function's cost is its own mutants' test time. A meta that
+    records none is None: a 0 would read as a function that cost nothing."""
+    meta = tmp_path / "m.py.meta"
+
+    def seconds(durations, glob="m.x_f__mutmut_*"):
+        meta.write_text(json.dumps({"durations_by_key": durations}), encoding="utf-8")
+        return mmeta.mutant_seconds(meta, glob)
+
+    mixed = {"m.x_f__mutmut_1": 1.5, "m.x_f__mutmut_2": 2.0, "m.x_f__mutmut_3": None, "m.x_g__mutmut_1": 40.0}
+    assert seconds(mixed) == 3.5
+    assert seconds(mixed, "m.x_g__mutmut_*") == 40.0
+    assert seconds({"m.x_f__mutmut_1": 0.0}) == 0.0  # measured, and fast
+    assert seconds({"m.x_f__mutmut_1": None}) is None
+    assert seconds({"m.x_g__mutmut_1": 4.0}) is None
+    assert seconds({}) is None
+    assert seconds(None) is None
+    assert seconds({"m.x_f__mutmut_1": "slow"}) is None
+    meta.write_text("{}", encoding="utf-8")
+    assert mmeta.mutant_seconds(meta, "m.x_f__mutmut_*") is None
+    meta.write_text("{", encoding="utf-8")
+    assert mmeta.mutant_seconds(meta, "m.x_f__mutmut_*") is None
+    assert mmeta.mutant_seconds(tmp_path / "absent.meta", "m.x_f__mutmut_*") is None
