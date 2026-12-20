@@ -297,7 +297,10 @@ function main() {
       producerCommitNote: PRODUCER_COMMIT_NOTE,
       invocation: `node ${TOOL} --dir uploads/trio --reps ${reps} --seed ${seed} --record <this file>`,
       generated: new Date().toISOString().slice(0, 10),
-      inputs: { digest: before.digest || null, note: 'the digest of the NAMES of the offered nights (tools/corpus-scope-core.mjs); it does not move when a night is folded again, so corpus.dataDigest is the field that identifies the bytes' },
+      inputs: {
+        digest: before.digest || null,
+        note: 'the digest of the NAMES of the offered nights (tools/corpus-scope-core.mjs); it does not move when a night is folded again, so corpus.dataDigest is the field that identifies the bytes'
+      },
       corpus,
       publishedIn: 'papers/sigma-no-reference.html (version 3)',
       deterministic: 'a seeded generator draws the nights; one corpus and one seed give one record',
