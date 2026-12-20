@@ -505,23 +505,29 @@ def _clock_logs(captures_dir: str, night: str) -> list[str]:
     return texts
 
 
-def _companion_current(night_dir: str, names) -> bool:
-    """Does the night folder hold a companion that counts every stamped EDF in it? CC2 (Tern batch 33).
+def _companion_current(night_dir: str, names, captures_dir: str) -> bool:
+    """Does the night folder hold a companion that a new run would only repeat? CC2 (Tern batch 33).
 
     A harvest that copied part of a night wrote a companion with a short window, and no later run
     revised it. A folder that now holds more stamped EDFs than the companion's `edfFiles` needs a new
     one. A companion this code cannot read, or one with no integer count, is left alone: it is no
-    evidence of a short window."""
+    evidence of a short window.
+
+    A companion that found no start record (`no-sidecar`) is old as soon as the night names a zone. It
+    was written before `night_zone` could read the daemon that was already running."""
     path = os.path.join(night_dir, FILENAME)
     if FILENAME not in names:
         return False
     try:
         with open(path, encoding="utf-8") as fh:
-            count = json.load(fh).get("edfFiles")
+            doc = json.load(fh)
+        count, source = doc.get("edfFiles"), doc.get("hostZoneSource")
     except (OSError, ValueError, AttributeError):
         return True
     if not isinstance(count, int) or isinstance(count, bool):
         return True
+    if source == "no-sidecar" and host_zone_of(captures_dir, os.path.basename(night_dir))[0] is not None:
+        return False
     return len(edf_device_starts(names)) <= count
 
 
@@ -529,7 +535,8 @@ def write_companions(dest_root: str, clock_csv_path: str, captures_dir: str, jou
     """Write the companion into each card night folder that needs one. Returns the count written.
 
     All I/O. A night needs one when it holds none, or when it now holds more stamped EDFs than its
-    companion counts (CC2): a part-copied night closed its window too early. Any other night that holds
+    companion counts (CC2): a part-copied night closed its window too early. It also needs one when its
+    companion found no start record and the night now names a zone. Any other night that holds
     a companion is left alone, because a rerun would produce the same bytes. A night whose window is
     still open is skipped and written by a later harvest; a stale companion stays until then."""
     datalog = os.path.join(dest_root, "DATALOG")
@@ -546,7 +553,7 @@ def write_companions(dest_root: str, clock_csv_path: str, captures_dir: str, jou
             names = os.listdir(nd)
         except OSError:  # an unlistable night gets no file, so a consumer falls back (#9603 rung 3)
             continue
-        if not _companion_current(nd, names):
+        if not _companion_current(nd, names, captures_dir):
             todo.append((n, names))
     if not todo:
         return 0

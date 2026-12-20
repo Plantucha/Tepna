@@ -23,6 +23,7 @@ from zoneinfo import ZoneInfo
 
 NY = "America/New_York"
 TOKYO = "Asia/Tokyo"
+UTC = "UTC"
 ZONEINFO = "/usr/share/zoneinfo"
 
 
@@ -139,6 +140,85 @@ def test_NO_SIDECAR_and_no_configuration_name_NO_zone(tmp_path, monkeypatch):
     """∅ Absence is null. A night with no sidecar did not record UTC, it did not say."""
     monkeypatch.delenv("TEPNA_CAPTURE_TZ", raising=False)
     assert nightqc.night_zone(str(tmp_path / "no-such-night")) == (None, "no-sidecar")
+
+
+# ── a date on which no daemon started ─────────────────────────────────────────
+
+
+def _row(zone: str) -> str:
+    return f"2026-12-17T16:03:00.000;1;abc;no;hci0;-18000;{zone}"
+
+
+def _captures(tmp_path, monkeypatch, **nights: list[str] | None) -> str:
+    """A captures folder: `d17=[rows]` is a night with a sidecar, `d18=None` a night without one."""
+    monkeypatch.delenv("TEPNA_CAPTURE_TZ", raising=False)
+    for key, rows in nights.items():
+        when = dt.datetime(2026, 12, int(key[1:]), 21, 0, 0)
+        if rows is None:
+            os.makedirs(writers.night_dir(str(tmp_path), when), exist_ok=True)
+        else:
+            _starts(str(tmp_path), when, rows)
+    return os.path.join(str(tmp_path), "captures")
+
+
+def test_a_night_WITHOUT_A_START_takes_the_zone_of_the_daemon_that_was_RUNNING(tmp_path, monkeypatch):
+    """2026-12-18: the daemon ran all day, so the folder got no `STARTS.csv` and the night no zone. The
+    LAST start before it wrote the stamps, across a second day without one, and a LATER start did not."""
+    root = _captures(
+        tmp_path, monkeypatch, d15=[_row(UTC)], d17=[_row(UTC), _row(NY)], d18=None, d19=None, d20=[_row(TOKYO)]
+    )
+    for day in ("2026-12-18", "2026-12-19"):
+        zone, why = nightqc.night_zone(os.path.join(root, day))
+        assert (str(zone), why) == (NY, "carried")
+    # a trailing separator and a relative path name the same folder
+    monkeypatch.chdir(root)
+    for spelled in ("2026-12-18", "2026-12-18/", os.path.join(root, "2026-12-18", "")):
+        assert nightqc.night_zone(spelled)[1] == "carried"
+
+
+def test_a_CARRIED_zone_beats_the_configured_one_and_a_stated_one_beats_both(tmp_path, monkeypatch):
+    root = _captures(tmp_path, monkeypatch, d17=[_row(NY)], d18=None, d19=[_row(TOKYO)])
+    monkeypatch.setenv("TEPNA_CAPTURE_TZ", UTC)
+    assert [(str(z), w) for z, w in (nightqc.night_zone(os.path.join(root, f"2026-12-{d}")) for d in (18, 19))] == [
+        (NY, "carried"),
+        (TOKYO, "stated"),
+    ]
+
+
+def test_the_LAST_start_answers_alone_and_an_OLDER_name_never_stands_in(tmp_path, monkeypatch):
+    """∅ The running daemon named no zone, so the night has none. An earlier daemon is not a witness."""
+    root = _captures(tmp_path, monkeypatch, d16=[_row(NY)], d17=[_row(NY), _row(" ")], d18=None)
+    assert nightqc.night_zone(os.path.join(root, "2026-12-18")) == (None, "no-sidecar")
+    old = "2026-12-17T16:03:00.000;1;abc;no;hci0"
+    _starts(str(tmp_path), dt.datetime(2026, 12, 17, 21), [_row(NY), old])
+    assert nightqc.night_zone(os.path.join(root, "2026-12-18")) == (None, "no-sidecar")
+
+
+def test_a_sidecar_with_a_HEADER_ALONE_is_no_start_and_the_search_goes_on(tmp_path, monkeypatch):
+    root = _captures(tmp_path, monkeypatch, d16=[_row(NY)], d17=[], d18=None)
+    zone, why = nightqc.night_zone(os.path.join(root, "2026-12-18"))
+    assert (str(zone), why) == (NY, "carried")
+
+
+def test_only_a_DATE_FOLDER_THAT_EXISTS_takes_a_carried_zone(tmp_path, monkeypatch):
+    """No folder means that the box wrote nothing that day. A folder that is not a date has no order."""
+    root = _captures(tmp_path, monkeypatch, d17=[_row(NY)])
+    for name in ("2026-12-18", "cpap", "2026-12-18-copy"):
+        assert nightqc.night_zone(os.path.join(root, name)) == (None, "no-sidecar")
+    for name in ("cpap", "2026-12-18-copy"):
+        os.makedirs(os.path.join(root, name))
+        assert nightqc.night_zone(os.path.join(root, name)) == (None, "no-sidecar")
+    # and a neighbour that is not a date never answers for one that is
+    _starts(str(tmp_path), dt.datetime(2026, 12, 17, 21), [])
+    os.makedirs(os.path.join(root, "2026-12-18"))
+    with open(os.path.join(root, "2026-12-18-copy", writers.STARTS_NAME), "w", encoding="utf-8") as fh:
+        fh.write(writers._STARTS_HEADER + _row(NY) + "\n")
+    assert nightqc.night_zone(os.path.join(root, "2026-12-18")) == (None, "no-sidecar")
+
+
+def test_a_CARRIED_name_this_machine_cannot_load_refuses_as_a_stated_one_does(tmp_path, monkeypatch):
+    root = _captures(tmp_path, monkeypatch, d17=[_row("Mars/Olympus")], d18=None)
+    assert nightqc.night_zone(os.path.join(root, "2026-12-18")) == (None, "zone-unloadable")
     monkeypatch.setenv("TEPNA_CAPTURE_TZ", NY)
     zone, why = nightqc.night_zone(str(tmp_path / "no-such-night"))
     assert (str(zone), why) == (NY, "configured")
