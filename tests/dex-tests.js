@@ -23524,6 +23524,76 @@
       T.eq('control: an all-clean record leaves only the 2 unreached edges unassessed', JSON.stringify({ u: rc.beatsUnassessed, a: rc.beatsAssessed }), JSON.stringify({ u: 2, a: allBeats - 2 }));
       T.ok('control: …and it still finds the ectopy — the refusal did not blunt the detector', rc.nPVC >= detected, 'nPVC ' + rc.nPVC);
     });
+    /* ── THE QRS DURATION IS THE WHOLE COMPLEX, NEVER ONE LOBE OF IT. Two old rules read one lobe: the
+       baseline walk stopped at the steep R-to-S crossing, and a per-beat width of the filtered
+       signal then replaced each walk that disagreed. The beats are made up and the width is known. */
+    group('ECGDex QRS duration — made-up complexes of a known width', 'ecgdex-morph · QRS onset and end', function (T) {
+      var M = env.ECGMorph || (env.ECGDex && env.ECGDex.ECGMorph);
+      if (!M || typeof M.delineate !== 'function') {
+        T.skip('ECGMorph.delineate exposed', 'ECGMorph not co-loaded in this runner');
+        return;
+      }
+      var fs = 130,
+        pre = Math.round(0.32 * fs),
+        post = Math.round(0.46 * fs),
+        L = pre + post + 1,
+        step = 1000 / fs;
+      var SHAPES = {
+        R: function (u) {
+          return Math.pow(Math.sin(Math.PI * u), 2);
+        },
+        RS: function (u) {
+          return Math.sin(2 * Math.PI * u) * Math.sin(Math.PI * u);
+        },
+        qRS: function (u) {
+          return u < 0.2 ? -0.15 * Math.sin((Math.PI * u) / 0.2) : u < 0.65 ? Math.sin((Math.PI * (u - 0.2)) / 0.45) : -0.35 * Math.sin((Math.PI * (u - 0.65)) / 0.35);
+        }
+      };
+      // the peak of the complex lands on `pre`, and a T wave stands 280 ms after the peak
+      var beat = function (shape, width, lift, medW) {
+        var f = SHAPES[shape],
+          top = 0;
+        for (var q = 0; q <= 1; q += 0.001) if (Math.abs(f(q)) > Math.abs(f(top)) + 1e-9) top = q;
+        var b = [];
+        for (var i = 0; i < L; i++) {
+          var t = (i - pre) * step,
+            u = t / width + top;
+          b.push((u > 0 && u < 1 ? 1000 * f(u) : 0) + 200 * Math.exp(-Math.pow((t - 280) / 45, 2) / 2) + (u >= 1 ? lift : 0));
+        }
+        return { beat: b, pre: pre, post: post, L: L, fs: fs, nUsed: 100, medRR: 1000, valid: true, medW: medW };
+      };
+      Object.keys(SHAPES).forEach(function (shape) {
+        var got = [60, 80, 100, 120, 140, 160].map(function (w) {
+          return M.delineate(beat(shape, w, 0)).qrsDur;
+        });
+        T.ok(
+          shape + ': each width from 60 to 160 ms reads within 2 samples of its own value',
+          got.every(function (g, i) {
+            return g != null && Math.abs(g - (60 + 20 * i)) <= 2 * step;
+          }),
+          got.join(' ')
+        );
+      });
+      var d = M.delineate(beat('RS', 140, 0, 62));
+      T.ok('a width of one lobe on the block cannot replace the measured one', d.qrsDur >= 120, 'qrsDur ' + d.qrsDur);
+      var flat = M.delineate(beat('qRS', 100, 0)),
+        lifted = M.delineate(beat('qRS', 100, 150));
+      T.ok('an ST level off the baseline leaves the width in place', lifted.valid && Math.abs(lifted.qrsDur - flat.qrsDur) <= 2 * step + 1, flat.qrsDur + ' against ' + lifted.qrsDur);
+      T.ok(
+        'QT starts at the onset of the complex, not inside it',
+        flat.marks.Qon <= pre - Math.round(0.035 * fs) && flat.qt === Math.round((flat.marks.Tend - flat.marks.Qon) * step),
+        'Qon ' + (flat.marks.Qon - pre) + ' samples, QT ' + flat.qt
+      );
+      // no quiet stretch on either side: a saw that never stops
+      var saw = beat('R', 80, 0);
+      for (var i = 0; i < L; i++) saw.beat[i] += i === pre ? 0 : 400 * ((Math.floor(i / 3) % 2) * 2 - 1);
+      var no = M.delineate(saw);
+      T.eq(
+        'with no quiet stretch there is no width and no QT, and the reason is named',
+        JSON.stringify([no.valid, no.qrsDur, no.qt, no.qrsSaturated, no.qtReason]),
+        JSON.stringify([false, null, null, true, 'qrs-edge-not-found'])
+      );
+    });
     /* ── AN ELECTRODE STEP BETWEEN TWO NORMAL BEATS IS NOT AN EARLY BEAT. The detector reports a third
        beat there. `classifyBeats` typed the step 'V' and the on-time beat after it 'S', so a night of
        steps read as a night of ectopy. The signal is made up, and each case states its own answer. */
@@ -125686,7 +125756,7 @@
           _dNorm.valid === true && _dNorm.qtSaturated === false && _dNorm.qt != null && _dNorm.qtcBazett != null,
           'qt=' + _dNorm.qt + ' qtc=' + _dNorm.qtcBazett + ' sat=' + _dNorm.qtSaturated
         );
-        T.approx('ecgdex-morph · that in-window QT is the real interval ms(Tend−Qon), ≈377 ms', _dNorm.qt, 377, 2);
+        T.approx('ecgdex-morph · that in-window QT is the real interval ms(Tend−Qon), ≈385 ms', _dNorm.qt, 385, 2);
         T.ok('ecgdex-morph · a window-edge-pinned T-end is FLAGGED qtSaturated', _dLong.qtSaturated === true, 'qtSaturated=' + _dLong.qtSaturated);
         T.ok(
           'ecgdex-morph · and its QT/QTc are WITHHELD, not reported at the edge',
@@ -125700,14 +125770,15 @@
         );
         /* The ceiling signature: two beats with materially different true repolarisation both
            pin to the same edge, so the pre-fix export could not distinguish them. Had either
-           been reported, both would have read the identical ms(edge−Qon) ≈ 500 ms. */
+           been reported, both would have read the identical ms(edge−Qon) ≈ 508 ms. `Qon` is sample p − 6, the last
+           flat sample of the shape above, so each interval starts at the true onset. */
         var _edgeQt = Math.round(((_QL - 1 - _dLong.marks.Qon) / _QFS) * 1000);
         T.ok(
           'ecgdex-morph · a LONGER true QT pins to the identical edge (a ceiling, not a measurement)',
           _dLonger.qtSaturated === true && _dLonger.marks.Tend === _dLong.marks.Tend,
           'Tend long=' + _dLong.marks.Tend + ' longer=' + _dLonger.marks.Tend
         );
-        T.approx('ecgdex-morph · the suppressed edge value is ms(edge−Qon) ≈ 500 ms — plausible, and pure artifact', _edgeQt, 500, 3);
+        T.approx('ecgdex-morph · the suppressed edge value is ms(edge−Qon) ≈ 508 ms — plausible, and pure artifact', _edgeQt, 508, 3);
       } else T.ok('ecgdex-morph · delineate() exposed for the QT window-edge gate', false, 'EM.delineate missing');
 
       /* #34 (TEST-AUDIT-FINDINGS) — the CPAP kernel's sample SD uses Bessel's correction (÷ n−1), NOT ÷ n.
@@ -125795,10 +125866,11 @@
       T.ok('a walk that never finds baseline is FLAGGED prSaturated', dCase.prSaturated === true, 'prSaturated=' + dCase.prSaturated);
       T.eq('and its PR is WITHHELD, not published at the window edge', dCase.pr, null, 'pr=' + dCase.pr);
       /* What the old code published, recomputed from the marks it still records: the edge is a
-         function of the search window's width, so the value is 231 ms for ANY beat of this shape,
-         while the control below reads 131 ms. A fixed number is the tell, as with the QT ceiling. */
+         function of the search window's width, so the value is 200 ms for ANY beat of this shape,
+         while the control below reads 123 ms. The step at the end of this P stretch is as steep as
+         a QRS, so the onset sits on the step. A fixed number is the tell, as with the QT ceiling. */
       var edgePr = Math.round(((dCase.marks.Qon - (PS + 1)) / FS) * 1000);
-      T.approx('…the value that WAS published is ms(Qon − edge) ≈ 231 ms — in-band, and pure artifact', edgePr, 231, 1);
+      T.approx('…the value that WAS published is ms(Qon − edge) ≈ 200 ms — in-band, and pure artifact', edgePr, 200, 1);
 
       /* CONTROL — the guard must not blanket-null PR. A P that returns to baseline keeps its
          interval, and that interval is the real ms(Qon − Pon), not a window width. */
@@ -125807,7 +125879,7 @@
         dHump.prSaturated === false && dHump.pr != null && dHump.pPresent === true,
         'sat=' + dHump.prSaturated + ' pr=' + dHump.pr + ' pPresent=' + dHump.pPresent
       );
-      T.approx('control · and that PR is the real interval ms(Qon − Pon) ≈ 131 ms', dHump.pr, 131, 1);
+      T.approx('control · and that PR is the real interval ms(Qon − Pon) ≈ 123 ms', dHump.pr, 123, 1);
       T.eq('control · its onset sits INSIDE the window, not on its edge', dHump.marks.Pon, 20, 'Pon=' + dHump.marks.Pon + ' · edge=' + (PS + 1));
 
       /* CONTROL — no P at all is ABSENT, not saturated. The flag names a refused measurement;

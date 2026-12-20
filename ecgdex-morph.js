@@ -522,7 +522,9 @@
   //  (rising QTc as glucose falls = the beat-level hypoglycemia⟷repolarisation link).
   //  Tier 3 — within-subject TREND, single lead ≠ 12-lead.
   // ════════════════════════════════════════════════════════════════════════
-  function qtcTrend(int16, fs, refIdx, rr, sqi, types, winMin, medW, opts) {
+  /* `_retired` held the per-beat `medW`, which `delineate` no longer takes. The place stays, so that
+     `opts` keeps its position for each caller. */
+  function qtcTrend(int16, fs, refIdx, rr, sqi, types, winMin, _retired, opts) {
     const _blank = _blankSpans(opts && opts.blankSpans);
     const _refused = opts && Array.isArray(opts.refused) ? opts.refused : [];
     winMin = winMin || 15;
@@ -552,8 +554,9 @@
           continue;
         }
         const mb = medianBeatFrom(int16, fs, refIdx, rr, sqi, types, idxs, _blank);
-        if (medW != null) mb.medW = medW;
         const d = delineate(mb);
+        // a window whose QRS edge no quiet stretch confirms has no QT start: name it, do not drop it
+        if (d.qtReason === 'qrs-edge-not-found') _refused.push({ tMin: +(w0 / 60).toFixed(1), nBeats: mb.nUsed, reason: d.qtReason });
         if (d.valid && d.qtcBazett != null) {
           out.push({ tMin: +(w0 / 60).toFixed(1), qtc: d.qtcBazett, qtcFridericia: d.qtcFrid, qt: d.qt, qrsDur: d.qrsDur, qrsSaturated: !!d.qrsSaturated, nBeats: mb.nUsed });
         }
@@ -678,59 +681,51 @@
     const B = /** @type {number} */ (mean(beat.slice(0, Math.max(1, Math.round(0.05 * fs))))); // baseline (early window)
     const Ramp = beat[R] - B;
     const qrsPk = Math.abs(Ramp);
-    const thr = 0.08 * qrsPk;
-
-    // QRS onset/offset via RETURN-TO-BASELINE (not "outermost departure in a fixed
-    // window"). The old ±60 ms (8-sample) window pegged every wide-ish beat at its
-    // boundary → 16 samples = 123 ms @130 Hz (a hard ceiling). Search ±120 ms so a
-    // genuinely wide QRS (to ~180 ms) is measurable, and stop at the sustained return
-    // to baseline so the wider window doesn't bleed into the P-wave / ST-T.
+    /* THE QRS EDGES ARE THE FIRST QUIET STRETCH ON EACH SIDE OF THE COMPLEX, READ FROM THE SLOPE.
+       Two older rules stood here, and both read ONE LOBE. The walk stopped at two samples near the
+       baseline, and a steep zero crossing between R and S gives two such samples at 130 Hz. A walk
+       that disagreed was then anchored onto the per-beat `medW` of `classifyBeats`. That number is
+       the width of one lobe of the BAND-PASSED beat, about half of the true width, and QT started
+       from the same late onset. A complex is steep from its onset to its end, across each crossing
+       and each turn, so an edge is a stretch of 30 ms in which no slope reaches 5 % of the
+       steepest one. The slope holds no baseline, so an ST shift cannot move an edge.
+       On made-up complexes of 60 to 160 ms at 130 Hz, the width reads within 2 samples. */
     const qWin = Math.round(0.12 * fs);
-    const SUS = 2; // consecutive baseline samples confirm a return
-    var Qon = Math.max(1, R - qWin),
+    const hold = Math.max(1, Math.round(0.03 * fs));
+    const nearR = Math.round(0.06 * fs);
+    /** @param {number} i */
+    const slope = (i) => (i < 1 || i > beat.length - 2 ? 0 : Math.abs(beat[i + 1] - beat[i - 1]) / 2);
+    let steepest = 0;
+    for (let i = R - nearR; i <= R + nearR; i++) steepest = Math.max(steepest, slope(i));
+    const quiet = 0.05 * steepest;
+    /** @param {number} i @param {number} dir */
+    const holds = (i, dir) => {
+      for (let j = 0; j < hold; j++) if (slope(i + dir * j) >= quiet) return false;
+      return true;
+    };
+    let Qon = Math.max(1, R - qWin),
       qHit = false;
-    {
-      var run = 0;
-      for (var i = R - 1; i >= Math.max(1, R - qWin); i--) {
-        if (Math.abs(beat[i] - B) <= thr) {
-          if (++run >= SUS) {
-            Qon = Math.min(R, i + SUS);
-            qHit = true;
-            break;
-          }
-        } else run = 0;
+    for (let i = R - 1; i >= Math.max(hold, R - qWin); i--) {
+      if (holds(i, -1)) {
+        Qon = i + 1; // the slope at `i` spans `i + 1`, so the complex starts there
+        qHit = true;
+        break;
       }
     }
-    var Joff = Math.min(beat.length - 2, R + qWin),
+    let Joff = Math.min(beat.length - 2, R + qWin),
       jHit = false;
-    {
-      var run2 = 0;
-      for (var i2 = R + 1; i2 <= Math.min(beat.length - 2, R + qWin); i2++) {
-        if (Math.abs(beat[i2] - B) <= thr) {
-          if (++run2 >= SUS) {
-            Joff = Math.max(R, i2 - SUS);
-            jHit = true;
-            break;
-          }
-        } else run2 = 0;
+    for (let i = R + 1; i <= Math.min(beat.length - 1 - hold, R + qWin); i++) {
+      if (holds(i, 1)) {
+        Joff = i - 1;
+        jHit = true;
+        break;
       }
     }
-    const qrsSaturated = !qHit || !jHit; // boundary reached without a clean baseline return
-    // The raw return-to-baseline search is reliable on clean synthetic beats but on
-    // real median beats the ST segment often never drops within `thr` of baseline
-    // inside the window → the offset saturates at the edge, over-stating QRS AND
-    // pushing the J-point (hence the T-search/QT) late. When that happens — or when
-    // the delineated width wildly disagrees with the validated energy-median `medW`
-    // — anchor Q/J to medW (QRS ≈40% before R, 60% after) so QRS, the J-point, and
-    // the downstream QT all stay physiological. medW is the cross-checked truth.
-    var medW = mb.medW != null && isFinite(mb.medW) ? mb.medW : null;
-    if (medW && (qrsSaturated || Math.abs(ms(Joff - Qon) - medW) > 30)) {
-      Qon = Math.max(1, R - Math.round(((medW * 0.4) / 1000) * fs));
-      Joff = Math.min(beat.length - 2, R + Math.round(((medW * 0.6) / 1000) * fs));
-    }
+    // An edge that no stretch confirms is the edge of the WINDOW, so neither width nor QT has a start.
+    const qrsSaturated = !qHit || !jHit;
     const qrsDur = ms(Joff - Qon);
-    if (qrsDur < 20 || qrsDur > 220) {
-      // degenerate (flat) or implausible → withhold all intervals
+    if (qrsSaturated || qrsDur < 20 || qrsDur > 220) {
+      // an edge not found, degenerate (flat) or implausible → withhold all intervals
       return {
         valid: false,
         baseline: +B.toFixed(0),
@@ -738,7 +733,7 @@
         qrsSaturated: qrsSaturated,
         qtSaturated: null, // never assessed — we withhold before reaching T-end delineation
         tPresent: null, // never assessed — the T window is never searched
-        qtReason: 'qrs-implausible',
+        qtReason: qrsSaturated ? 'qrs-edge-not-found' : 'qrs-implausible',
         prSaturated: null, // never assessed — we withhold before reaching the P window
         qt: null,
         qtcBazett: null,
@@ -1036,13 +1031,12 @@
     const _qtcRefused = [];
     const cls = classifyBeats(int16, bp, fs, refIdx, rrArr, sqi, _blank);
     const mb = medianBeat(int16, fs, refIdx, rrArr, sqi, cls.types, _blank);
-    mb.medW = cls.medW; // validated energy-median QRS width → delineate anchor
     const del = delineate(mb);
     const af = afScreen(rrArr, sqi, cls.types, spansGap);
     let qtcTr = null,
       twa = null;
     try {
-      qtcTr = qtcTrend(int16, fs, refIdx, rrArr, sqi, cls.types, 15, cls.medW, { blankSpans: _blank, refused: _qtcRefused });
+      qtcTr = qtcTrend(int16, fs, refIdx, rrArr, sqi, cls.types, 15, null, { blankSpans: _blank, refused: _qtcRefused });
     } catch {
       qtcTr = null;
     }
