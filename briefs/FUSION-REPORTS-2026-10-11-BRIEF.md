@@ -289,3 +289,5 @@ stay under. The middle 95 % of the turns lie between −0.12 and 0.21 in each ca
 - The rules came before the archive. The first run read the link files of one folder only, and they end at midnight.
   The second run reads the next folder too. The first run had the same signs, over a third of the minutes.
 - This is company, not cause: a turn in bed can change the signal and the delay together.
+- The signal reading exists only while a link holds. It cannot see a lost link, as the brief
+  `VIGIL-COEXISTENCE-AND-RANGE-2026-07-26` measured. The row "a sensor connects" covers that case.
