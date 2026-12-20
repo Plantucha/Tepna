@@ -100,6 +100,8 @@ const TOOLS = [
   /* the monitor's "Clocks" click lands here: one night's device clocks against the host. No worker — it
      reads the arrival logs on the page, one file at a time. */
   'clock-agreement-night.html',
+  /* the monitor's "Event response" click: the heart rate around each scored breathing event of one night */
+  'event-response-night.html',
   'hrv-confound-analysis.html',
   'nights-icc-analysis.html',
   'odi-bias-analysis.html',
