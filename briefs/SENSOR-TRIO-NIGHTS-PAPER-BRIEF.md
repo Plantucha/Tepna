@@ -727,28 +727,28 @@ The derivation holds to floating point. **The prediction it makes, however, is f
 > 2026-12-19 re-fold rewrote the 127 stamped nights under `uploads/trio`, so the corpus of this table is no longer
 > in the tree. The table text is untouched; `output` did not move. The clearable stamp moves to the block below.
 >
-> ### ⚠️ RE-DERIVED 2026-12-19 — the same 127 nights, re-folded under closure `ef892d8fc912aacf`
+> ### ⚠️ RE-DERIVED 2026-12-19 — the same 127 nights, re-folded under closure `834ffa3acc4cb7bb`
 > The night set did not change, so this block compares one-to-one with the 2026-11-26 block. The re-fold carries
-> the node changes merged since #5962, the last of them #8236 (OxyDex nulls a pulse rate that the ring doubled).
+> the node changes merged since #5962, the last of them #8266 (ECGDex searches the whole detector window for the R peak).
 > The estimators read CLAIM tch6NightsUsed = 127 FROM analysis/published-numbers/tch-pooled-hat-2026-12-19.json#claims/nightsUsed nights.
-> Pooled seconds: CLAIM tch6PooledSeconds = 2218216 FROM analysis/published-numbers/tch-pooled-hat-2026-12-19.json#claims/pooledSeconds (was 2,268,258).
+> Pooled seconds: CLAIM tch6PooledSeconds = 2223836 FROM analysis/published-numbers/tch-pooled-hat-2026-12-19.json#claims/pooledSeconds (was 2,268,258).
 >
 > | corner | σ²_pooled − σ²_weighted | ½(B_AB + B_AC − B_BC) | \|Δ\| |
 > |---|---|---|---|
-> | h10 | CLAIM tch6LhsH10 = 0.011023956 FROM analysis/published-numbers/tch-pooled-hat-2026-12-19.json#claims/lhsH10 | CLAIM tch6GapH10 = 0.011023956 FROM analysis/published-numbers/tch-pooled-hat-2026-12-19.json#claims/gapH10 | 4.5e-16 |
-> | verity | CLAIM tch6LhsVerity = -0.000924123 FROM analysis/published-numbers/tch-pooled-hat-2026-12-19.json#claims/lhsVerity | CLAIM tch6GapVerity = -0.000924123 FROM analysis/published-numbers/tch-pooled-hat-2026-12-19.json#claims/gapVerity | 4.4e-16 |
-> | o2 | CLAIM tch6LhsO2 = 0.022461114 FROM analysis/published-numbers/tch-pooled-hat-2026-12-19.json#claims/lhsO2 | CLAIM tch6GapO2 = 0.022461114 FROM analysis/published-numbers/tch-pooled-hat-2026-12-19.json#claims/gapO2 | 1.6e-15 |
-> <!-- TABLE-PROVENANCE producer=tools/tch-pooled-hat.mjs invocation="--dir uploads/trio --json" inputs=uploads/trio inputsDigest=48849e6364ab foldGeneration=44c1e027687a generated=2026-12-19 output=566a97651478 -->
+> | h10 | CLAIM tch6LhsH10 = 0.007387952 FROM analysis/published-numbers/tch-pooled-hat-2026-12-19.json#claims/lhsH10 | CLAIM tch6GapH10 = 0.007387952 FROM analysis/published-numbers/tch-pooled-hat-2026-12-19.json#claims/gapH10 | 6.9e-16 |
+> | verity | CLAIM tch6LhsVerity = -0.00119662 FROM analysis/published-numbers/tch-pooled-hat-2026-12-19.json#claims/lhsVerity | CLAIM tch6GapVerity = -0.00119662 FROM analysis/published-numbers/tch-pooled-hat-2026-12-19.json#claims/gapVerity | 1.2e-15 |
+> | o2 | CLAIM tch6LhsO2 = 0.022162301 FROM analysis/published-numbers/tch-pooled-hat-2026-12-19.json#claims/lhsO2 | CLAIM tch6GapO2 = 0.022162301 FROM analysis/published-numbers/tch-pooled-hat-2026-12-19.json#claims/gapO2 | 2.4e-17 |
+> <!-- TABLE-PROVENANCE producer=tools/tch-pooled-hat.mjs invocation="--dir uploads/trio --json" inputs=uploads/trio inputsDigest=18bba590d37c foldGeneration=958e0988a8bf generated=2026-12-19 output=a3c8677f5dbc -->
 >
 > **What moved.** The table gives σ in bpm.
 >
 > | corner | median over nights, before → after | pooled seconds, before → after |
 > |---|---|---|
-> | h10 | 0.722 → 0.769 | 1.288 → 1.284 |
-> | verity | 0.839 → 0.835 | 1.154 → 1.120 |
-> | o2 | 3.280 → 3.219 | 3.347 → 3.215 |
+> | h10 | 0.722 → 0.739 | 1.288 → 1.278 |
+> | verity | 0.839 → 0.837 | 1.154 → 1.116 |
+> | o2 | 3.280 → 3.230 | 3.347 → 3.237 |
 >
-> The between-night shares (B/within) are **0.349 / 0.280 / 0.186 %**, against 0.333 / 0.242 / 0.169 %. They stay far
+> The between-night shares (B/within) are **0.216 / 0.245 / 0.179 %**, against 0.333 / 0.242 / 0.169 %. They stay far
 > below the 525 % that §10 needs, so the refutation in §11 holds.
 >
 > **What this block does NOT claim.** Many node changes stand between the two folds. This block does not split the
