@@ -107,6 +107,22 @@ The list now holds the five keys. `tests/trio-fold-export-tests.mjs` folds a pla
 
 The sigma of 18 nights fell by about half after items 2 and 4. A board note gave the common window as the cause. The cause is the common grid, because those 18 folds held no window.
 
+**Measured again, 2026-12-19: the floors stay.** The first minutes after a floor are less clean than the middle of the night. The floors came from a clean run of 60 s, so a longer run can ask for a higher floor. This measurement tests that.
+
+The rule came before the run. A higher floor is worth it only when the extra cut removes at least as many unclean bins as clean ones. The data are the 127 stamped nights that main held before the floors, with the bins of `tools/edge-settle-core.mjs`.
+
+| sensor and edge | extra cut | unclean share of the cut | middle of the night | unclean removed per night | clean lost per night |
+|---|---|---|---|---|---|
+| ECG start | 140 to 320 s | 7.0 % | 4.4 % | 13 s | 167 s |
+| ECG end | 210 to 690 s | 13.3 % | 4.4 % | 64 s | 416 s |
+| PPG start | 270 to 540 s | 15.9 % | 4.0 % | 43 s | 227 s |
+| PPG end | 260 to 990 s | 14.8 % | 4.0 % | 108 s | 622 s |
+
+- The stretch after a floor is less clean, as the row said. No extra cut comes near the bar of 50 %.
+- A longer run does not measure the settle time. With a run of 1200 s the ECG start reads 2160 s at the 95th percentile. That number counts a movement at any hour, and not the sensor that settles.
+- The ring stays at its floors too. Its extra cuts hold 6.5 % unclean bins or less, and the middle of its night holds 7.1 %.
+- **Not measured:** the change of RMSSD or SDNN under a higher floor.
+
 VERIFIED-BY tests/dex-tests.js#EDGE-SETTLE · no metric reads the settling edge, and the time base does not move
 
 ## 6 · Open
