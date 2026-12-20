@@ -48256,7 +48256,7 @@
         ''
       );
       var unimported = PRD.files.filter(function (f) {
-        return f.text.indexOf('PRODUCER_COMMIT_NOTE } from') < 0;
+        return !/import \{[^}]*\bPRODUCER_COMMIT_NOTE\b[^}]*\} from '\.\/fold-generation\.mjs'/.test(f.text);
       });
       T.eq(
         'the note is imported, so no producer can drift from the owner module',

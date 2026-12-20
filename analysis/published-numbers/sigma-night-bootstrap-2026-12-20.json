@@ -1,0 +1,163 @@
+{
+  "schema": "tepna.published-number-record/1",
+  "producer": "tools/sigma-night-bootstrap.mjs",
+  "producerCommit": "62c53327c07ac3a7680990b4ce14cfe3225992fd",
+  "producerCommitNote": "the branch commit HEAD sat at when this tool ran, and a weak pointer two ways: a squash merge replaces it, so resolve this record through publishedIn and the pull request that carried it rather than expecting this sha on main; and a named commit is a hypothesis about the inputs and never proof, so only a digest that reproduces over a tree identifies this cut",
+  "invocation": "node tools/sigma-night-bootstrap.mjs --dir uploads/trio --reps 2000 --seed 1 --record <this file>",
+  "generated": "2026-12-20",
+  "inputs": {
+    "digest": "349b757e215b",
+    "note": "the digest of the NAMES of the offered nights (tools/corpus-scope-core.mjs); it does not move when a night is folded again, so corpus.dataDigest is the field that identifies the bytes"
+  },
+  "corpus": {
+    "root": "uploads/trio",
+    "resolvable": true,
+    "dataDigest": "76e0ee601af7",
+    "treeDigest": "eb32ad837dd0",
+    "dataFiles": 689,
+    "foldGeneration": "958e0988a8bf",
+    "scopedToNightsRead": 127,
+    "nights": 127,
+    "stamped": 127,
+    "unstamped": 0,
+    "codeDigests": [
+      "834ffa3acc4cb7bb"
+    ],
+    "note": "dataDigest = sha256[0:12] over path\\0sha12(bytes) of every git-tracked file under uploads/trio that is not a .trio-stamp, scoped to the nights read; treeDigest = the same recipe over EVERY git-tracked file under uploads/trio, unscoped and stamps included, which is the inputsDigest the TABLE-PROVENANCE gate recomputes; foldGeneration covers the night set and each night's .trio-stamp codeDigest, so an unstamped night contributes its name and no generation. Re-resolve both with tools/fold-generation.mjs"
+  },
+  "publishedIn": "papers/sigma-no-reference.html (version 3)",
+  "deterministic": "a seeded generator draws the nights; one corpus and one seed give one record",
+  "population": {
+    "unit": "one trio night that the unweighted hat solves",
+    "offered": 185,
+    "used": 127,
+    "movement": "PASS"
+  },
+  "criteria": {
+    "statedBefore": "board entry #12929 and handoffs/sv3-sigma-v3.md, before the first run",
+    "minSolvedNights": 115,
+    "interval": "the 2.5 % bound of the pooled variance is above zero"
+  },
+  "claims": {
+    "nightsOffered": 185,
+    "nightsUsed": 127,
+    "pooledSeconds": 2223836,
+    "reps": 2000,
+    "minSolvedNights": 115,
+    "nightSecondsQ1": 15007,
+    "nightSecondsMedian": 17286,
+    "nightSecondsQ3": 21106,
+    "pooledSigmaH10": 1.278,
+    "pooledSigmaLoH10": 1.068,
+    "pooledSigmaHiH10": 1.483,
+    "medianSigmaH10": 0.739,
+    "medianSigmaLoH10": 0.679,
+    "medianSigmaHiH10": 0.89,
+    "solvedNightsH10": 122,
+    "negativeNightsH10": 5,
+    "nonPositiveReplicatesH10": 0,
+    "pooledSigmaVerity": 1.116,
+    "pooledSigmaLoVerity": 0.971,
+    "pooledSigmaHiVerity": 1.274,
+    "medianSigmaVerity": 0.837,
+    "medianSigmaLoVerity": 0.763,
+    "medianSigmaHiVerity": 0.897,
+    "solvedNightsVerity": 126,
+    "negativeNightsVerity": 1,
+    "nonPositiveReplicatesVerity": 0,
+    "pooledSigmaO2": 3.237,
+    "pooledSigmaLoO2": 3.149,
+    "pooledSigmaHiO2": 3.334,
+    "medianSigmaO2": 3.23,
+    "medianSigmaLoO2": 3.139,
+    "medianSigmaHiO2": 3.308,
+    "solvedNightsO2": 127,
+    "negativeNightsO2": 0,
+    "nonPositiveReplicatesO2": 0
+  },
+  "verdict": {
+    "schema": "tepna.verdict/1",
+    "gate": "sigma-night-bootstrap",
+    "status": "PASS",
+    "scope": "internal",
+    "population": {
+      "checked": 127,
+      "eligible": 185,
+      "excluded": 58
+    },
+    "criterion": {
+      "name": "min_solved_nights_per_corner",
+      "threshold": 115,
+      "unit": "nights",
+      "direction": "gte"
+    },
+    "result": {
+      "corners": {
+        "h10": {
+          "solvedNights": 122,
+          "negativeNights": 5,
+          "pooledVariance": 1.6334092034007481,
+          "pooledSigma": 1.278,
+          "pooledSigmaLo": 1.068,
+          "pooledSigmaHi": 1.483,
+          "weightedSigma": 1.275,
+          "medianSigma": 0.739,
+          "medianSigmaLo": 0.679,
+          "medianSigmaHi": 0.89,
+          "nonPositiveReplicates": 0,
+          "enoughNights": true,
+          "aboveZero": true,
+          "published": true
+        },
+        "verity": {
+          "solvedNights": 126,
+          "negativeNights": 1,
+          "pooledVariance": 1.2445658824906758,
+          "pooledSigma": 1.116,
+          "pooledSigmaLo": 0.971,
+          "pooledSigmaHi": 1.274,
+          "weightedSigma": 1.116,
+          "medianSigma": 0.837,
+          "medianSigmaLo": 0.763,
+          "medianSigmaHi": 0.897,
+          "nonPositiveReplicates": 0,
+          "enoughNights": true,
+          "aboveZero": true,
+          "published": true
+        },
+        "o2": {
+          "solvedNights": 127,
+          "negativeNights": 0,
+          "pooledVariance": 10.47901295280745,
+          "pooledSigma": 3.237,
+          "pooledSigmaLo": 3.149,
+          "pooledSigmaHi": 3.334,
+          "weightedSigma": 3.234,
+          "medianSigma": 3.23,
+          "medianSigmaLo": 3.139,
+          "medianSigmaHi": 3.308,
+          "nonPositiveReplicates": 0,
+          "enoughNights": true,
+          "aboveZero": true,
+          "published": true
+        }
+      },
+      "reps": 2000,
+      "seed": 1,
+      "pooledSeconds": 2223836,
+      "secondCriterion": "the 2.5 % bound of the pooled variance over night resamples is above zero"
+    },
+    "evidence": [
+      "tools/sigma-night-bootstrap.mjs",
+      "tools/tch-pooled-hat.mjs",
+      "tools/tch-fused-corpus.mjs"
+    ],
+    "reason": null,
+    "producedBy": {
+      "tool": "tools/sigma-night-bootstrap.mjs",
+      "commit": "62c53327c07ac3a7680990b4ce14cfe3225992fd"
+    },
+    "at": "2026-12-20T03:31:17Z"
+  },
+  "supersedes": "analysis/published-numbers/sigma-night-bootstrap-2026-12-05.json (the same 127 nights; the 2026-12-19 re-fold rewrote every one of them)"
+}

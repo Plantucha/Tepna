@@ -45,7 +45,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { isCliEntry } from './argv-guard.mjs';
 import { gitCommitOf, populationVerdict, snapshotNights } from './corpus-scope-core.mjs';
-import { PRODUCER_COMMIT_NOTE } from './fold-generation.mjs';
+import { PRODUCER_COMMIT_NOTE, corpusBlock, corpusIdentity, repoRelative } from './fold-generation.mjs';
 import { solveNight } from './tch-fused-corpus.mjs';
 import { estimators } from './tch-pooled-hat.mjs';
 import { writeRootOrDie } from './write-root.mjs';
@@ -233,7 +233,7 @@ function main() {
   const rows = [];
   for (const night of before.nights || []) {
     const r = solveNight(dir, night);
-    if (!r.skip && r.pairs) rows.push({ pairs: r.pairs }); // the moments alone: the series is not kept
+    if (!r.skip && r.pairs) rows.push({ night, pairs: r.pairs }); // the moments alone: the series is not kept
   }
   const at = gitCommitOf();
   const population = populationVerdict(before, snapshotNights(dir), { commit: at.commit, commitReason: at.reason, tool: TOOL, evidence: [TOOL, 'tools/corpus-scope-core.mjs'] });
@@ -284,6 +284,12 @@ function main() {
         [`nonPositiveReplicates${K}`]: c.nonPositiveReplicates
       });
     }
+    /* The bytes of THIS cut. The re-fold of 2026-12-19 moved every sigma and left `inputs.digest` as it
+       was, because that digest reads the night names alone. Same block as `tch-pooled-hat.mjs`. */
+    const root = repoRelative(dir);
+    const corpus = root
+      ? corpusBlock(corpusIdentity(root, { nights: rows.map((r) => r.night) }))
+      : { root: null, resolvable: false, reason: 'the corpus is outside this checkout, so git cannot identify it', dataDigest: null, treeDigest: null, foldGeneration: null };
     const record = {
       schema: 'tepna.published-number-record/1',
       producer: TOOL,
@@ -291,7 +297,11 @@ function main() {
       producerCommitNote: PRODUCER_COMMIT_NOTE,
       invocation: `node ${TOOL} --dir uploads/trio --reps ${reps} --seed ${seed} --record <this file>`,
       generated: new Date().toISOString().slice(0, 10),
-      inputs: { digest: before.digest || null, note: 'the digest of the night snapshot that tools/corpus-scope-core.mjs takes over the tracked trio folds under uploads/trio' },
+      inputs: {
+        digest: before.digest || null,
+        note: 'the digest of the NAMES of the offered nights (tools/corpus-scope-core.mjs); it does not move when a night is folded again, so corpus.dataDigest is the field that identifies the bytes'
+      },
+      corpus,
       publishedIn: 'papers/sigma-no-reference.html (version 3)',
       deterministic: 'a seeded generator draws the nights; one corpus and one seed give one record',
       population: { unit: 'one trio night that the unweighted hat solves', offered: before.n, used: res.nights, movement: population.status },
