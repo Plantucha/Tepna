@@ -76553,6 +76553,14 @@
 
       T.eq('mage with no excursion above 1 SD is null, not the SD itself', JSON.stringify(G._mage([100, 101, 100, 101, 100, 101], 30)), 'null');
       T.eq('mage with qualifying excursions still reads them', G._mage([100, 160, 100, 160, 100], 30), 60);
+      // A turn needs a reversal above 1 SD. The old rule took every sign change as a turn, so a wobble of
+      // 1 mg/dL cut a swing of 90 into pieces and the mean read low.
+      T.eq('mage: a wobble under 1 SD does not cut a swing', G._mage([100, 130, 129, 160, 190, 160, 161, 100], 30), 90);
+      T.eq('mage: the same swing with no wobble reads the same', G._mage([100, 130, 160, 190, 160, 100], 30), 90);
+      T.eq('mage: a reversal of exactly 1 SD is not a turn', G._mage([100, 160, 130, 190, 100], 30), 90);
+      T.eq('mage: a reversal just above 1 SD is a turn', G._mage([100, 160, 129, 190, 100], 30), 61);
+      T.eq('mage: the first turn is the first extreme, not the first sample', G._mage([110, 120, 80, 81, 140], 30), 50);
+      T.eq('mage: an upside-down series reads the same', G._mage([190, 160, 161, 130, 100, 130, 129, 190], 30), 90);
 
       var r0 = G._bgRisk([]);
       T.eq('bgRisk over zero readings has no LBGI', JSON.stringify(r0.lbgi), 'null');
