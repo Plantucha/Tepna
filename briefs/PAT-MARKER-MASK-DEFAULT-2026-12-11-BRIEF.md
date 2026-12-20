@@ -1,5 +1,5 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
-**Status:** IN-PROGRESS — 2026-12-11 (decision #14808 flipped the default; the row closes when the walker closure PR lands) · **Created:** 2026-12-11
+**Status:** DONE — 2026-12-19 · **Created:** 2026-12-11
 
 # The marker mask default — a movement bar cannot decide a correctness question
 
@@ -234,7 +234,7 @@ the provenance run of section 3.
 - [x] Section 3's bar lands before any census run that re-asks the default.
 - [x] The run reports the offset IQR per night and per leg, with `null` under 500 pairs.
 - [x] Section 4 answers under CLAUDE.md section 7, as decision #14808, and section 6 lands it.
-- [ ] Row `2026-12-01-the-pat-marker-mask-is-opt-in-after-the-full-census-failed` closes on that answer.
+- [x] Row `2026-12-01-the-pat-marker-mask-is-opt-in-after-the-full-census-failed` closes on that answer.
 - [x] Section 3.3's paired bar lands, and it reads the corpus.
 
 ## 6 · The answer, and what it changes
@@ -264,3 +264,5 @@ two legs as before. Any caller that studies the marker rows themselves asks for 
 held legs, and it could not see a move. On one sample of 24 recordings it judged 0 of 5 past the bar.
 The corrected tool names both legs and judged 4 of 5 on the same sample. The census of 2026-12-01 ran
 before the flip, so its result stands.
+
+VERIFIED-BY tests/dex-tests.js#PAT worker — both legs EXECUTE at sub-sample positions on the measured axis
