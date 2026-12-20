@@ -385,7 +385,7 @@
       evidence: 'experimental',
       cite: 'Ventricular depolarisation width on the median beat; no test against expert marks yet'
     },
-    qt: { label: 'QT', unit: 'ms', goodDirection: 'down', depth: 'advanced', evidence: 'experimental', cite: 'Q-onset → T-end (tangent) on the median beat; no test against expert marks yet' },
+    qt: { label: 'QT', unit: 'ms', goodDirection: 'down', depth: 'advanced', evidence: 'experimental', cite: 'Q-onset → T-end (slope) on the median beat; no test against expert marks yet' },
     pr: { label: 'PR interval', unit: 'ms', goodDirection: 'down', depth: 'research', evidence: 'experimental', cite: 'P-onset → QRS-onset on the median beat; no test against expert marks yet' },
     stLevel: { label: 'ST level', unit: 'µV', goodDirection: 'up', depth: 'research', evidence: 'experimental', cite: 'ST deviation at J+60 ms vs baseline; no test against expert marks yet' },
     Ramp: { label: 'R amplitude', unit: 'µV', goodDirection: 'up', depth: 'research', evidence: 'measured', cite: 'Median-beat R height — direct' },

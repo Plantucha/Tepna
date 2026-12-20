@@ -1148,7 +1148,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
      refusal prints the same cause. A reason this table does not know prints its own key. */
   const QT_WHY = {
     't-wave-absent': 'no T wave cleared the beat noise and the QRS share',
-    't-end-saturated': 'the T-end tangent reached its window edge',
+    't-end-saturated': 'no T end before the window edge',
     'qrs-edge-not-found': 'no quiet stretch marks the QRS onset or its end',
     'qrs-implausible': 'the QRS width was implausible, so the T window went unsearched',
     'no-median-beat': 'no median beat was built'
@@ -1200,7 +1200,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
     const intervalsRows = delinOK
       ? `
       ${cell('QRS duration', d.qrsDur, 'ms', '&lt;110', qrsSev, 'Ventricular depolarisation width' + qrsSatNote(d))}
-      ${cell('QT', d.qt, 'ms', '—', 'neutral', 'Q-onset → T-end (tangent)' + qtWhyNote(d))}
+      ${cell('QT', d.qt, 'ms', '—', 'neutral', 'Q-onset → T-end (slope)' + qtWhyNote(d))}
       ${cell('QTc (Bazett)', d.qtcBazett, 'ms', '&lt;450 M / &lt;460 F', qtcSev, 'Rate-corrected QT' + qtWhyNote(d))}
       ${cell('QTc (Fridericia)', d.qtcFrid, 'ms', '&lt;450', !delinOK || d.qtcFrid == null ? 'neutral' : d.qtcFrid > 460 ? 'warn' : 'ok', 'Less rate-biased' + qtWhyNote(d))}
       ${cell('PR', d.pr, 'ms', '120–200', prSev, d.pPresent ? 'P-onset → QRS-onset' : 'P-wave not resolved @130 Hz')}
@@ -2173,7 +2173,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
             ...(D.valid
               ? [
                   ['QRS duration', D.qrsDur, 'ms', '<110', D.qrsDur > 120 ? 'bad' : D.qrsDur > 110 ? 'warn' : 'ok', 'Ventricular depolarisation width' + qrsSatNote(D)],
-                  ['QT', D.qt, 'ms', '—', 'neutral', 'Q-onset → T-end (tangent)' + qtWhyNote(D)],
+                  ['QT', D.qt, 'ms', '—', 'neutral', 'Q-onset → T-end (slope)' + qtWhyNote(D)],
                   [
                     'QTc (Bazett)',
                     D.qtcBazett == null ? '—' : D.qtcBazett,

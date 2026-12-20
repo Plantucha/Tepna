@@ -94,7 +94,7 @@
          fraction of the window's OWN peak, so a window the band-pass flattened (a dead lead, a
          rail-saturated stretch, a padded tail) made `thr` 0 and `Math.abs(bp[j]) >= 0` true for every
          sample, zeros included: `lo` walked to `s`, `hi` to `e`, and `qrsW[k]` became the whole span —
-         184.6 ms at 130 Hz. That number sits INSIDE the 30-200 ms plausibility band, so `medW`
+         184.6 ms at 130 Hz. That number sits INSIDE the 10-200 ms plausibility band, so `medW`
          published 185 ms as a measured median over every beat of such a record, and the export
          promoted it to the canonical `qrsDur`. A widened QRS is the conduction-delay reading, so the
          one number invented here was the clinically meaningful one. The beat is refused instead:
@@ -102,7 +102,7 @@
          when nothing measured — the same shape as `qrsSaturated` and `qtSaturated` in `delineate`. */
       if (!(pk > 0)) continue;
       /* ∅ A1 — the beat's own search window meets a run the box did not measure, so no width can be
-         read from it. `qrsW[k]` keeps its 0, which the 30-200 ms filter below already rejects, and
+         read from it. `qrsW[k]` keeps its 0, which the 10-200 ms filter below already rejects, and
          `beatsBlanked` publishes the population that refusal costs. */
       if (_runHit(_blank, s, e - s + 1)) {
         nBlanked++;
@@ -121,12 +121,17 @@
       }
       qrsW[k] = ((hi - lo) / fs) * 1000;
     }
-    /* §∅ — A WIDTH NO BEAT PRODUCED IS NOT 0 ms. The 30-200 ms filter can reject every beat (a flat
+    /* §∅ — A WIDTH NO BEAT PRODUCED IS NOT 0 ms. The 10-200 ms filter can reject every beat (a flat
        or saturated stretch), and `median([])` answered 0 before A2. That 0 propagated three ways: the
        template filter below excluded every beat because `qrsW[k] > 0` holds, `wide` read TRUE for
        every beat, and the return published `medW: 0` as a measured QRS width. The app renders it in
        prose and in `medianQRSWidthMs`. `widthsPlausible` publishes what the median rests on. */
-    const wPlausible = Array.from(qrsW).filter((w) => w > 30 && w < 200);
+    /* The floor is 10 ms, and it was 30. The 5-15 Hz filter draws one lobe of a sharp normal complex
+       in about 28 ms over a quarter of its peak, and the walk above loses up to one sample at each side.
+       So a normal beat can read 23 ms at 130 Hz. The old floor then refused every beat of the person:
+       no beat type, no template, and no QT, PR or QRS width. A width under 10 ms means that the mark
+       does not sit on the lobe at all. */
+    const wPlausible = Array.from(qrsW).filter((w) => w > 10 && w < 200);
     const medW = wPlausible.length ? median(wPlausible) : null;
 
     // normal template (raw, baseline-removed) from beats with rr≈median & high SQI & normal width
@@ -703,11 +708,45 @@
       for (let j = 0; j < hold; j++) if (slope(i + dir * j) >= quiet) return false;
       return true;
     };
+    /* The slope of a line through the samples at most 16 ms away. One sample of noise cannot move it, so
+       a wave edge is read from this slope and not from one difference. Null outside the beat. */
+    const half = Math.max(1, Math.round(0.016 * fs));
+    const tilt = (i) => {
+      if (i - half < 0 || i + half >= beat.length) return null;
+      let num = 0,
+        den = 0;
+      for (let k = -half; k <= half; k++) {
+        num += k * beat[i + k];
+        den += k * k;
+      }
+      return num / den;
+    };
+    /* The edge of a P or T wave: go from its peak in the direction `dir` to the steepest fall, then on
+       to the first sample whose slope is under `share` of that fall. An edge that does not occur before
+       the limit is null, and never the limit itself. */
+    const waveEdge = (pk, sign, dir, reach, share) => {
+      let fall = 0,
+        at = pk;
+      for (let i = pk, n = 0; n <= reach; i += dir, n++) {
+        const s = tilt(i);
+        if (s == null) break;
+        if (-s * dir * sign > fall) {
+          fall = -s * dir * sign;
+          at = i;
+        }
+      }
+      if (!(fall > 0)) return null;
+      for (let i = at; ; i += dir) {
+        const s = tilt(i);
+        if (s == null) return null;
+        if (-s * dir * sign < share * fall) return i;
+      }
+    };
     let Qon = Math.max(1, R - qWin),
       qHit = false;
     for (let i = R - 1; i >= Math.max(hold, R - qWin); i--) {
       if (holds(i, -1)) {
-        Qon = i + 1; // the slope at `i` spans `i + 1`, so the complex starts there
+        Qon = i; // the last sample that still belongs to the quiet stretch
         qHit = true;
         break;
       }
@@ -716,7 +755,7 @@
       jHit = false;
     for (let i = R + 1; i <= Math.min(beat.length - 1 - hold, R + qWin); i++) {
       if (holds(i, 1)) {
-        Joff = i - 1;
+        Joff = i; // the first sample of the quiet stretch
         jHit = true;
         break;
       }
@@ -748,8 +787,9 @@
       };
     }
 
-    // T-wave — search [J+40ms, J+400ms]; peak = max |dev|
-    const ts = Math.min(beat.length - 2, Joff + Math.round(0.04 * fs)),
+    /* T-wave — search [J+80ms, J+400ms]; peak = max |dev|. The search began at J+40 ms, and an ST
+       segment that still bends there was then taken as the T peak. */
+    const ts = Math.min(beat.length - 2, Joff + Math.round(0.08 * fs)),
       te = Math.min(beat.length - 2, Joff + Math.round(0.4 * fs));
     let Tpk = ts,
       Tdev = 0;
@@ -764,7 +804,7 @@
     /* ∅ — THE T SEARCH ALWAYS RETURNS A PEAK, SO A FLAT ST-T PUBLISHED A QT.
        The loop above takes the largest absolute deviation from baseline inside a fixed window, so a
        dead or saturated repolarisation stretch still yields a `Tpk` and a `Tamp` of a few µV.
-       `qtSaturated` asks three questions about the TANGENT and none about the WAVE, so a median beat
+       `qtSaturated` asks about the END of the wave and never about the WAVE itself, so a median beat
        with no T wave published a QT and a Bazett QTc, and the tile graded it `ok` under 450 ms.
        The P path beside this one already carries the test this one lacked: `pPresent` holds the
        amplitude against a floor and against a share of the QRS peak. T gets the same two halves.
@@ -777,81 +817,63 @@
     for (let i = 0; i < _bN; i++) _bVar += (beat[i] - B) * (beat[i] - B);
     const bNoise = Math.sqrt(_bVar / Math.max(1, _bN));
     const tPresent = Math.abs(Tamp) > 3 * bNoise && Math.abs(Tamp) > 0.04 * qrsPk;
-    // T-end via tangent method: steepest slope after Tpk, extrapolate to baseline
-    let Tend = Tpk,
-      steep = 0,
-      steepAt = Tpk;
-    for (let i = Tpk; i < Math.min(beat.length - 2, Tpk + Math.round(0.2 * fs)); i++) {
-      const sl = beat[i + 1] - beat[i];
-      if (Math.sign(sl) !== Math.sign(Tamp) && Math.abs(sl) > Math.abs(steep)) {
-        steep = sl;
-        steepAt = i;
+    /* T END. The rule was the tangent at the steepest point of the fall. A tangent ends before the foot
+       of the wave, and one sample of noise makes it steeper, so it read short. The end is now the point
+       where the slope has died down to a fifth of the steepest fall (`waveEdge`).
+       A T wave can have two parts of opposite sign. The end of the first part is not the end of the
+       wave. A second part counts when it peaks within 140 ms, stands above 30 % of the first part, and
+       clears the same noise floor that `tPresent` uses.
+       An end that no sample confirms is null, so QT can never read the window edge. */
+    const tReach = Math.round(0.2 * fs);
+    const tSign = Tamp < 0 ? -1 : 1;
+    let tEnd = Tpk >= te ? null : waveEdge(Tpk, tSign, 1, tReach, 0.2);
+    if (tEnd != null) {
+      const last = Math.min(beat.length - 2, tEnd + Math.round(0.14 * fs));
+      let next = -1,
+        dev = Math.max(0.3 * Math.abs(Tamp), 3 * bNoise);
+      for (let i = tEnd; i <= last; i++) {
+        const d = -(beat[i] - B) * tSign;
+        if (d > dev) {
+          dev = d;
+          next = i;
+        }
       }
+      if (next > 0 && next < last) tEnd = waveEdge(next, -tSign, 1, tReach, 0.2);
     }
-    // T-end saturation — the QT sibling of `qrsSaturated`. The tangent extrapolation can
-    // land past the end of the median-beat window, in which case the clamp below silently
-    // returns the WINDOW EDGE and `qt` becomes a function of window length, not of
-    // repolarisation. It reads as a plausible interval (~490 ms) and lands on the wrong
-    // side of a clinical threshold, which is worse than reporting nothing. Unlike QRS
-    // there is no cross-checked truth (no `medW` for T-end) to re-anchor onto, so the
-    // honest move is to withhold — the same treatment `pr` already gets when P is absent.
-    const _tEdge = beat.length - 1;
-    let _tRaw = null;
-    if (steep !== 0) {
-      _tRaw = steepAt + (B - beat[steepAt]) / steep;
-      Tend = Math.max(Tpk, Math.min(_tEdge, _tRaw));
-    }
-    const qtSaturated =
-      steep === 0 || // no repolarisation downslope inside the search window at all
-      _tRaw >= _tEdge || // tangent extrapolates past the window → clamped to the edge
-      Tpk >= te; // T peak itself sits on the truncated search boundary
+    const qtSaturated = tEnd == null; // no T end before the edge of the window
     // One named reason for every withheld QT, so each explaining surface prints the same cause.
     const qtReason = qtSaturated ? 't-end-saturated' : tPresent ? null : 't-wave-absent';
-    const qt = ms(Tend - Qon);
+    const qt = tEnd == null ? null : ms(tEnd - Qon);
     const rrS = mb.medRR / 1000;
-    const qtcB = rrS > 0 ? qt / Math.sqrt(rrS) : null; // Bazett
-    const qtcF = rrS > 0 ? qt / Math.cbrt(rrS) : null; // Fridericia
+    const qtcB = qt != null && rrS > 0 ? qt / Math.sqrt(rrS) : null; // Bazett
+    const qtcF = qt != null && rrS > 0 ? qt / Math.cbrt(rrS) : null; // Fridericia
 
-    // P-wave — search [R-280ms, R-70ms]; peak = max |dev|
+    /* P-wave — search [R-280ms, QRS start - 20ms]; peak = max distance from the chord between the two
+       ends of that window. The distance from the early baseline made a slow drift before the complex
+       the "P peak", and a fixed right end let a wide complex lend its own start to the P wave. */
     const ps = Math.max(1, R - Math.round(0.28 * fs)),
-      pe = Math.max(2, R - Math.round(0.07 * fs));
+      pe = Math.max(ps + 1, Qon - Math.round(0.02 * fs));
+    const chord = (i) => beat[ps] + ((beat[pe] - beat[ps]) * (i - ps)) / (pe - ps);
     let Ppk = ps,
       Pdev = 0;
     for (let i = ps; i <= pe; i++) {
-      const d = Math.abs(beat[i] - B);
+      const d = Math.abs(beat[i] - chord(i));
       if (d > Pdev) {
         Pdev = d;
         Ppk = i;
       }
     }
-    const Pamp = beat[Ppk] - B;
-    // P onset — walk left from Ppk to baseline
-    let Pon = Ppk,
-      prHit = false; // did the walk actually FIND a baseline sample?
-    for (let i = Ppk; i > ps; i--) {
-      if (Math.abs(beat[i] - B) < 0.25 * Math.abs(Pamp)) {
-        Pon = i;
-        prHit = true;
-        break;
-      }
-      Pon = i;
-    }
-    const pr = ms(Qon - Pon);
+    const Pamp = beat[Ppk] - chord(Ppk);
+    // P start: the same edge rule as the T end, to the left, at 30 % of the steepest rise.
+    // A peak on the left end of the window is a slope that enters it, so it has no start here.
+    const pOn = Ppk <= ps + half ? null : waveEdge(Ppk, Pamp < 0 ? -1 : 1, -1, Ppk - ps + Math.round(0.04 * fs), 0.3);
+    const pr = pOn == null ? null : ms(Qon - pOn);
+
     const pPresent = Math.abs(Pamp) > 18 && Math.abs(Pamp) > 0.04 * qrsPk; // P detectable?
-    /* ∅ — THE ONSET WALK HAS NO "NOT FOUND" STATE, SO ITS LAST ASSIGNMENT IS THE WINDOW EDGE.
-       When no sample between `ps` and `Ppk` comes within a quarter of the P amplitude, the loop
-       ends with `Pon = ps + 1` — the left EDGE of the P search window (`ps = R − 0.28·fs`) — and
-       `pr` is then the distance from that edge to the QRS onset, ~231 ms at 130 Hz, which passes
-       every downstream plausibility band because it IS in the plausible range. `pPresent` tests
-       the P WAVE'S HEIGHT, not whether its onset was delineated, so a noisy or drifting pre-QRS
-       stretch that produces one tall deflection published an edge-pinned PR beside `pPresent:
-       true`. This is the defect the same function already fixed twice for its neighbours —
-       `qrsSaturated` withholds the QRS width when its return-to-baseline walk hits the boundary,
-       `qtSaturated` withholds QT when the tangent clamps to the edge — and both travel on the
-       block so a reader sees the refusal. PR gets the same flag and the same withholding; the
-       flag is `false` when no P was present at all, because then there is no measurement to
-       refuse and `pPresent: false` already says so. */
-    const prSaturated = pPresent && !prHit;
+    /* ∅ — a P start that no sample confirms is null, and never the edge of the search window: that edge
+       gives a PR of about 231 ms, which looks real. `pPresent` tests the height of the wave only. The
+       flag is false when no P is there, because then there is no start to refuse. */
+    const prSaturated = pPresent && pOn == null;
 
     // ST level at J+60 ms (µV vs baseline)
     const stI = Math.min(beat.length - 1, Joff + Math.round(0.06 * fs));
@@ -875,7 +897,7 @@
       Tamp: +Tamp.toFixed(0),
       Pamp: +Pamp.toFixed(0),
       pPresent,
-      marks: { Pon, Ppk, Qon, R, Joff, Tpk, Tend, B }
+      marks: { Pon: pOn, Ppk, Qon, R, Joff, Tpk, Tend: tEnd, B } // an edge that was not found is null
     };
   }
 
