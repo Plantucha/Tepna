@@ -29,6 +29,7 @@ from __future__ import annotations
 
 import datetime as _dt
 import json
+import math
 import os
 import re
 
@@ -38,6 +39,9 @@ SCHEMA = "tepna.verdict/1"
 STATUSES = ("PASS", "FAIL", "SHORTFALL", "UNDERPOWERED", "NOT_RUN", "NOT_APPLICABLE", "UNKNOWN")
 DIRECTIONS = ("lte", "gte", "eq", "within")
 SCOPES = ("internal", "publishable")
+CONTRIBUTION_METHODS = ("leave-one-out", "analytic", "decomposition")
+#: How far a share may sit from |delta| / sum of |delta| — `verdict.js SHARE_TOL`.
+SHARE_TOL = 1e-9
 _SHA = re.compile(r"^[0-9a-f]{7,40}$")
 NO_GIT_REASON = "the tree this ran in is not a git checkout (build_id.probe found no sha)"
 
@@ -66,9 +70,13 @@ def make(
     tool: str,
     commit: str | None = None,
     at: str | None = None,
+    contributions: dict | None = None,
 ) -> dict:
     """Build a `tepna.verdict/1` object and validate it. Raises ValueError on a malformed one — a gate
-    that cannot state its verdict in the shape has not stated it."""
+    that cannot state its verdict in the shape has not stated it.
+
+    `contributions` is the contract's one OPTIONAL block (`decomposition` builds it). With `None` the key
+    does not exist, so a gate that attributes nothing writes the bytes it wrote before."""
     obj = {
         "schema": SCHEMA,
         "gate": gate,
@@ -82,8 +90,43 @@ def make(
         "at": at or _dt.datetime.now(_dt.timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z"),
         "scope": "internal",
     }
+    if contributions is not None:
+        obj["contributions"] = contributions
     validate(obj)
     return obj
+
+
+def _shares(deltas: list) -> list:
+    """|delta| / sum of |delta| per input. ONE UNKNOWN TERM MAKES EVERY SHARE NULL (§∅): the sum is
+    unknown with it, and a share over the terms that did run would manufacture a denominator. All-zero
+    deltas do the same, because 0/0 is not 0."""
+    if any(d is None for d in deltas):
+        return [None] * len(deltas)
+    total = sum(abs(d) for d in deltas)
+    return [abs(d) / total if total else None for d in deltas]
+
+
+def decomposition(of: str, unit: str, terms: list) -> dict | None:
+    """The `contributions` block of a figure that is a SUM or a COUNT (VERDICT-CONTRIBUTIONS-2026-10-04 §1).
+
+    `terms` is `(key, delta, reason)` per input, in the order a reader sees them. `delta` is the input's own
+    term in the figure's unit, or `None` with the reason it is unknown. Fewer than two terms return `None`:
+    there is nothing to attribute. The first of equal largest terms is `dominant`."""
+    if len(terms) < 2:
+        return None
+    shares = _shares([d for _k, d, _why in terms])
+    inputs = [
+        {"key": k, "share": s, "delta": d} if d is not None else {"key": k, "share": s, "delta": d, "reason": why}
+        for (k, d, why), s in zip(terms, shares)
+    ]
+    known = None not in shares
+    return {
+        "of": of,
+        "unit": unit,
+        "method": "decomposition",
+        "inputs": inputs,
+        "dominant": max(inputs, key=lambda i: i["share"])["key"] if known else None,
+    }
 
 
 def _produced_by(tool: str, commit: str | None) -> dict:
@@ -184,9 +227,48 @@ def validate(obj: dict) -> None:
     at = obj.get("at")
     if not isinstance(at, str) or not at.endswith("Z"):
         raise ValueError("at must be a UTC instant ending in Z")
-    _dt.datetime.fromisoformat(at.replace("Z", "+00:00"))
+    _dt.datetime.fromisoformat(at)
     if obj.get("scope") not in SCOPES:
         raise ValueError(f"scope must be one of {SCOPES}")
+    if obj.get("contributions") is not None:
+        _validate_contributions(obj["contributions"])
+
+
+def _validate_contributions(c) -> None:
+    """The rules of `verdict.js _contributions`: shape, distinct keys, a reason beside every null, and
+    shares and `dominant` that FOLLOW from the deltas instead of standing beside them."""
+    if not isinstance(c, dict) or not set(c) >= {"of", "unit", "method", "inputs", "dominant"}:
+        raise ValueError("contributions must be {of, unit, method, inputs, dominant}, or absent")
+    if not isinstance(c["of"], str) or not c["of"] or not isinstance(c["unit"], str):
+        raise ValueError("contributions.of must be a non-empty string and contributions.unit a string")
+    if c["method"] not in CONTRIBUTION_METHODS:
+        raise ValueError(f"contributions.method {c['method']!r} is not one of {CONTRIBUTION_METHODS}")
+    inputs = c["inputs"]
+    if not isinstance(inputs, list) or len(inputs) < 2:
+        raise ValueError("contributions.inputs needs at least 2 inputs: one input has nothing to attribute")
+    if not all(isinstance(i, dict) and {"key", "share", "delta"} <= set(i) for i in inputs):
+        raise ValueError("every contributions input must be {key, share, delta}")
+    keys = [i["key"] for i in inputs]
+    if not all(isinstance(k, str) and k for k in keys) or len(set(keys)) != len(keys):
+        raise ValueError("contributions input keys must be distinct non-empty strings")
+    for i in inputs:
+        d = i["delta"]
+        if d is None:
+            if not isinstance(i.get("reason"), str) or not i["reason"]:
+                raise ValueError(f"contributions input {i['key']!r} carries delta: null with no reason")
+        elif not isinstance(d, (int, float)) or isinstance(d, bool) or not math.isfinite(d):
+            raise ValueError(f"contributions input {i['key']!r}: delta must be a finite number, or null with a reason")
+    want = _shares([i["delta"] for i in inputs])
+    if None in want:
+        if c["dominant"] is not None or any(i["share"] is not None for i in inputs):
+            raise ValueError("contributions: an unknown or all-zero total makes every share and `dominant` null")
+        return
+    for i, w in zip(inputs, want):
+        s = i["share"]
+        if not isinstance(s, (int, float)) or isinstance(s, bool) or not abs(s - w) <= SHARE_TOL:
+            raise ValueError(f"contributions input {i['key']!r}: share must be |delta| / sum of |delta| ({w})")
+    if c["dominant"] not in [k for k, w in zip(keys, want) if w == max(want)]:
+        raise ValueError("contributions.dominant must be the key with the largest |delta|")
 
 
 def write(path: str, obj: dict) -> None:

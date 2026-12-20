@@ -125,6 +125,10 @@ a figure in this table without the block and a block whose shares do not sum to 
       `docs/VERDICT-CONTRACT.md:72` onward. #3504 shipped it as a MINOR changeset, released in the
       `CHANGELOG.md` entry for that version.
 - [ ] The five figures in §2 publish it; `verify:verdict-adoption` reds a §2 figure without it.
+      ✅ **THE SOLID-NIGHT FIGURE IS THE FOURTH, 2026-12-20 (Heron).** `capture-host/verdict.py decomposition`
+      builds the block, and the Python validator refuses what `verdict.js` refuses. Each band on each scored
+      device is one input. A PASS adds 0 and a FAIL adds 1. An UNKNOWN band is `null` with its own reason. A band
+      that does not bind is no input. The LOSS figure stays `pending`; its change follows in a PR of its own.
       ⚠️ **THREE OF THE FIVE 2026-11-04 (Magpie).** The trio pooled hat publishes the block by
       leave-one-out over nights, and its row is `adopted` with `emits`, so the gate RUNS
       `node tools/tch-pooled-hat.mjs --contributions-sample` and reads the block rather than taking
