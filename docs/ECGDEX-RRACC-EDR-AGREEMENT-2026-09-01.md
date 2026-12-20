@@ -1,5 +1,5 @@
 <!-- SPDX: Copyright 2026 Michal Planicka · SPDX-License-Identifier: Apache-2.0 -->
-**Status:** REFERENCE (living validation note) · **Created:** 2026-09-01 · **last-verified:** 2026-09-01
+**Status:** REFERENCE (living validation note) · **Created:** 2026-09-01 · **last-verified:** 2026-12-19
 · **Executes:** `briefs/DEEP-AUDIT-VI-2026-09-01-BRIEF.md` F4 (the tier the badge would have asserted)
 · **Apparatus:** the shipped `ECGDSP.accExtras` agreement block, driven over the real corpus
 
@@ -14,6 +14,10 @@ the grade now rests on, and the registry cite points here.
 **Note of 2026-12-19: the source of EDR in this table.** The agreement block reads `epochs[].resp`. That
 is the breathing peak of the heart-rate spectrum in each 5-min epoch (`respRate`). It is not `edrResp`,
 which comes from the R-peak amplitude. No figure here changes.
+
+**Second note of 2026-12-19: the grade is now `heuristic`.** The owner lowered it after a later check
+against a reference rate. In that check a constant rate came closer to the reference than `rraccRate`
+did. The table below compares two surrogates, so it could not show that. No figure here changes.
 
 ## 1 - Why this exists
 

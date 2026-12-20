@@ -155607,7 +155607,7 @@
         T.ok('…and it still says the whole-night Δ is not an agreement statistic', /not an agreement statistic/.test(accFn));
       } else T.skip('ecgdex-app.js source in env.sources', 'not available in this runner');
       // ── the grade the badge now carries ──
-      T.eq('rraccRate is `experimental` — the 45-night measurement, not the inherited `emerging`', REG.rraccRate.evidence, 'experimental');
+      T.eq('rraccRate is `heuristic` — the owner lowered it on 2026-12-19', REG.rraccRate.evidence, 'heuristic');
       T.ok('…and its cite carries the measurement + a link to the re-checkable table', /median r 0\.07/.test(REG.rraccRate.cite) && /ECGDEX-RRACC-EDR-AGREEMENT-2026-09-01/.test(REG.rraccRate.cite));
       T.ok('the two false `dormant` flags are gone (both metrics have shipped since the initial commit)', REG.rraccRate.dormant !== true && REG.edrDisagree.dormant !== true);
       T.ok(
