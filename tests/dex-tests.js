@@ -35962,9 +35962,10 @@
        from a stated heart rate, with events at stated host times. The card's stamps are then made from those times
        with a machine offset and another time zone, so a reader that drops either term misses the planted change. */
     group('Event response — a planted change of heart rate comes back as planted', 'clock · cpap · analysis · known-answer · §∅', function (T) {
-      var src = (env.sources || {})['event-response-night.js'];
-      if (src == null) {
-        T.ok('event-response-night.js is wired into this lane', false, 'absent from env.sources, so nothing here would run');
+      var src = (env.sources || {})['event-response-night.js'],
+        shared = (env.sources || {})['night-windows.js'];
+      if (src == null || shared == null) {
+        T.ok('event-response-night.js and night-windows.js are wired into this lane', false, 'absent from env.sources, so nothing here would run');
         return;
       }
       if (!env.CpapDsp) {
@@ -35990,7 +35991,7 @@
           }
         }
       };
-      new Function('self', 'document', 'module', src)(realm, doc, undefined);
+      new Function('self', 'document', 'module', shared + '\n' + src)(realm, doc, undefined);
       var R = realm.EventResponseNight;
       var SEC = 1000,
         MIN = 60 * SEC,
@@ -36111,12 +36112,24 @@
         '[["Central Apnea",12,12,false],["Obstructive Apnea",4,4,true]]'
       );
 
+      var broken = R.analyse(
+        [rec()],
+        [companion()],
+        beats(10).filter(function (b) {
+          return STARTS.some(function (m) {
+            return b.tMs > T0 + (m - 1.6) * MIN && b.tMs < T0 + (m + 1.4) * MIN;
+          });
+        })
+      );
+      refuses('too few other placements', broken, 'too-few-comparisons');
+
       // ── the verdict: one valid object for each kind of night ──
       [
         ['a night with the change', up, 'PASS', [16, 16, 0]],
         ['a night with none', flat, 'FAIL', [16, 16, 0]],
         ['a gap takes its events out of the count', hole, 'PASS', [14, 16, 2]],
         ['a night with four events', R.analyse([rec(null, STARTS.slice(0, 4))], [companion()], beats(10)), 'UNDERPOWERED', [4, 4, 0]],
+        ['beats near the events alone leave no other place to compare', broken, 'UNDERPOWERED', [16, 16, 0]],
         ['a night with no clock', R.analyse([rec()], [], beats(10)), 'NOT_RUN', [0, 16, 16]],
         ['no files at all', R.analyse([], [], []), 'NOT_RUN', [0, 0, 0]]
       ].forEach(function (c) {
@@ -36134,6 +36147,615 @@
       T.ok('no figure is NaN or undefined', !/NaN|undefined|Infinity/.test(els.tiles.innerHTML + els.chart.innerHTML + els.types.innerHTML + els.events.innerHTML), '');
       R.render(doc, R.analyse([rec()], [], beats(10)));
       T.ok('a night with no clock says so and draws no chart', /clock of the CPAP machine is not known/.test(els.tiles.innerHTML) && els.cChart.hidden === true, els.tiles.innerHTML);
+    });
+
+    /* ════ THE MASK LEAK PAGE — what SpO2 does during high leak (briefs/FUSION-REPORTS-2026-10-11-BRIEF.md §2b) ════
+       `mask-leak-night.js` feeds the monitor's Mask leak column. Each night below is a leak channel in L/s and a ring
+       file, both built from stated host times. The card's stamp is made from that time with a machine offset and
+       another time zone, so a reader that drops either term misses the planted fall. */
+    group('Mask leak — a planted fall of SpO2 comes back as planted', 'clock · cpap · oximetry · analysis · known-answer · §∅', function (T) {
+      var src = (env.sources || {})['mask-leak-night.js'],
+        shared = (env.sources || {})['night-windows.js'];
+      if (src == null || shared == null) {
+        T.ok('mask-leak-night.js and night-windows.js are wired into this lane', false, 'absent from env.sources, so nothing here would run');
+        return;
+      }
+      if (!env.CpapDsp) {
+        T.skip('CpapDsp.clockAlignment', 'CPAPDex not co-loaded in this runner');
+        return;
+      }
+      var els = {};
+      var doc = {
+        getElementById: function (id) {
+          if (id === 'fileInput') return null;
+          return els[id] || (els[id] = { innerHTML: '', textContent: '', hidden: false, clientWidth: 360 });
+        }
+      };
+      var realm = {
+        DexClock: env.DexClock,
+        CpapDsp: env.CpapDsp,
+        CpapEdf: env.CpapEdf,
+        Verdict: env.Verdict,
+        MetricRegistry: {
+          badge: function (tier) {
+            return '<i class="ev">' + tier + '</i>';
+          }
+        }
+      };
+      new Function('self', 'document', 'module', shared + '\n' + src)(realm, doc, undefined);
+      var R = realm.MaskLeakNight;
+      var SEC = 1000,
+        MIN = 60 * SEC,
+        T0 = Date.UTC(2026, 0, 10, 22, 0, 0),
+        HOURS = 6,
+        DEVICE_ZONE = -240,
+        HOST_ZONE = -300,
+        OFFSET = 1290;
+      var SHIFT = (HOST_ZONE - DEVICE_ZONE) * MIN - OFFSET * SEC;
+      function companion() {
+        var t0 = (T0 - SHIFT - DEVICE_ZONE * MIN) / SEC;
+        return env.CpapDsp.parseClockCompanion(
+          { schema: 'tepna.cpap-clock/1', night: '2026-01-10', offsetSec: OFFSET, deviceZoneMin: DEVICE_ZONE, hostZoneMin: HOST_ZONE, windowDeviceEpochS: [t0 - 43200, t0 + 43200], anchors: 9 },
+          'Tepna_CPAPCLOCK.json'
+        );
+      }
+      // [start, length] of each stretch in minutes from T0, with uneven spacing
+      var LEAKS = [
+        [22, 3],
+        [47, 4],
+        [81, 2.5],
+        [118, 3],
+        [139, 5],
+        [190, 2],
+        [233, 4],
+        [301, 3]
+      ];
+      function inLeak(list, sec) {
+        return list.some(function (x) {
+          return sec >= x[0] * 60 && sec < (x[0] + x[1]) * 60;
+        });
+      }
+      // 30 L/min in each stretch and 6 beside it, stored in L/s every 2 s
+      function rec(list, dim) {
+        var d = new Float32Array(HOURS * 1800);
+        for (var i = 0; i < d.length; i++) d[i] = inLeak(list || LEAKS, i * 2) ? 0.5 : 0.1;
+        return { clock: { t0Ms: T0 - SHIFT }, signals: { 'Leak.2s': { data: d, fs: 0.5, dim: dim === undefined ? 'L/s' : dim } } };
+      }
+      // SpO2 of 95 % with a slow wander of 0.4; `by` is added in each stretch, 20 s late as at a finger
+      function ring(by, skip, list) {
+        var out = ['Time,Oxygen Level,Pulse Rate,Motion'];
+        for (var s = -600; s < HOURS * 3600; s++) {
+          if (skip && skip(s)) continue;
+          var d = new Date(T0 + s * SEC).toISOString();
+          var v = 95 + 0.4 * Math.sin(s / 1100) + (inLeak(list || LEAKS, s - 20) ? by : 0);
+          out.push(d.slice(11, 19) + ' ' + d.slice(8, 10) + '/' + d.slice(5, 7) + '/' + d.slice(0, 4) + ',' + v.toFixed(2) + ',60,0');
+        }
+        return R.parseOxygen(out.join('\n'));
+      }
+      function near(a, b, tol) {
+        return a !== null && Math.abs(a - b) <= tol;
+      }
+
+      // ── which files, and the values of one ──
+      T.eq('the leak file', R.classify('cpap/DATALOG/20260110/20260110_220000_PLD.edf'), 'leak');
+      T.eq('the clock file', R.classify('cpap/DATALOG/20260110/Tepna_CPAPCLOCK.json'), 'clock');
+      T.eq('the SpO2 of the ring', R.classify('2026-01-10/Wellue_O2Ring-S_SN02_20260110220000_SPO2.csv'), 'oxygen');
+      T.eq('the ring file that lists gaps is none of them', R.classify('Wellue_O2Ring-S_SN02_20260110220000_SPO2RUNS.csv'), null);
+      T.eq(
+        'a code for "no value", an empty cell and a row with no stamp give nothing',
+        JSON.stringify(R.parseOxygen('Time,Oxygen Level,Pulse Rate,Motion\n22:00:10 10/01/2026,96,60,0\n22:00:11 10/01/2026,0,0,0\n22:00:12 10/01/2026,255,0,0\n22:00:13 10/01/2026,,,\n,97,60,0\n')),
+        JSON.stringify([{ tMs: T0 + 10 * SEC, v: 96 }])
+      );
+
+      // ── what is a stretch ──
+      function spans(lpm) {
+        return JSON.stringify(
+          R.stretchesOf({ t0: 0, step: 2, lpm: lpm }).map(function (x) {
+            return [x.from, x.to, x.top];
+          })
+        );
+      }
+      function leak(parts) {
+        return parts.reduce(function (a, p) {
+          return a.concat(new Array(p[1]).fill(p[0]));
+        }, []);
+      }
+      T.eq(
+        '60 s above the limit is a stretch',
+        spans(
+          leak([
+            [5, 10],
+            [30, 30],
+            [5, 10]
+          ])
+        ),
+        '[[20,80,30]]'
+      );
+      T.eq(
+        '58 s is not',
+        spans(
+          leak([
+            [5, 10],
+            [30, 29],
+            [5, 10]
+          ])
+        ),
+        '[]'
+      );
+      T.eq('a leak at the limit is not above it', spans(leak([[24, 60]])), '[]');
+      T.eq(
+        'a gap of 8 s joins two parts',
+        spans(
+          leak([
+            [30, 20],
+            [5, 4],
+            [40, 20]
+          ])
+        ),
+        '[[0,88,40]]'
+      );
+      T.eq(
+        'a gap of 10 s does not',
+        spans(
+          leak([
+            [30, 30],
+            [5, 5],
+            [40, 30]
+          ])
+        ),
+        '[[0,60,30],[70,130,40]]'
+      );
+      T.eq(
+        'an absent sample ends a stretch',
+        spans(
+          leak([
+            [30, 30],
+            [-1, 1],
+            [40, 30]
+          ])
+        ),
+        '[[0,60,30],[62,122,40]]'
+      );
+
+      // ── the planted fall ──
+      var down = R.analyse([rec()], [companion()], ring(-2));
+      T.eq('each stretch is found at its own host time', JSON.stringify(down.stretches.map(pickStart)), JSON.stringify(LEAKS.map(planted)));
+      function pickStart(x) {
+        return [x.startMs, x.to - x.from];
+      }
+      function planted(x) {
+        return [T0 + x[0] * MIN, x[1] * 60];
+      }
+      T.ok('a fall of 2 points comes back as 2 points', down.change && near(down.change.value, -2, 0.12), JSON.stringify(down.change));
+      T.ok('and it is above chance', down.change && down.change.resolved === true && down.change.p <= 0.025, JSON.stringify(down.change));
+      T.ok('the other placements stay near zero', down.change && near(down.change.chance, 0, 0.2), JSON.stringify(down.change));
+      T.ok('the profile falls inside the stretch and not before it', near(down.profile.own[9], 0, 0.2) && down.profile.own[12] < -1.5, JSON.stringify(down.profile.own));
+      var flat = R.analyse([rec()], [companion()], ring(0));
+      T.ok('a night with no fall shows none', flat.change && flat.change.resolved === false && near(flat.change.value, 0, 0.15), JSON.stringify(flat.change));
+      var apart = env.CpapDsp.parseClockCompanion(
+        { schema: 'tepna.cpap-clock/1', night: '2026-01-10', offsetSec: 0, deviceZoneMin: HOST_ZONE, hostZoneMin: HOST_ZONE, windowDeviceEpochS: [T0 / SEC - 86400, T0 / SEC + 86400], anchors: 9 },
+        'Tepna_CPAPCLOCK.json'
+      );
+      var wrong = R.analyse([rec()], [apart], ring(-2));
+      T.ok('a clock without the two terms loses the fall, so both terms count', wrong.change === null || Math.abs(wrong.change.value) < 1, JSON.stringify(wrong.change));
+
+      // ── the seconds that do not count ──
+      var PAIR = [
+        [22, 3],
+        [26, 3],
+        [60, 3],
+        [120, 5]
+      ];
+      var close = R.analyse([rec(PAIR)], [companion()], ring(-2, null, PAIR));
+      T.ok(
+        'the fall in a stretch does not lower the level beside its neighbour',
+        close.stretches.length === 4 && near(close.stretches[0].by, -2, 0.15) && near(close.stretches[1].by, -2, 0.15),
+        JSON.stringify(close.stretches.slice(0, 2))
+      );
+      var hole = R.analyse(
+        [rec()],
+        [companion()],
+        ring(-2, function (s) {
+          return s >= 47 * 60 && s < 51 * 60;
+        })
+      );
+      T.eq('a stretch that the ring does not cover is left out with the reason', JSON.stringify([hole.used.length, hole.excluded]), '[7,{"oxygen-does-not-fill-the-windows":1}]');
+      T.eq('and it has no figure', JSON.stringify([hole.stretches[1].by === undefined, hole.stretches[1].inside === undefined]), '[true,true]');
+      T.eq('a second copy of the card adds none', R.analyse([rec(), rec()], [companion()], ring(-2)).stretches.length, LEAKS.length);
+
+      // ── refusals, each under its own name and with no figure ──
+      function refuses(name, r, reason) {
+        T.eq(name, JSON.stringify([r.reason, r.change]), JSON.stringify([reason, null]));
+      }
+      var noLeak = { clock: { t0Ms: T0 - SHIFT }, signals: {} };
+      var short = R.analyse([rec(LEAKS.slice(0, 2))], [companion()], ring(-2));
+      var broken = R.analyse(
+        [rec()],
+        [companion()],
+        ring(-2, function (s) {
+          return !LEAKS.some(function (x) {
+            return s > x[0] * 60 - 60 && s < (x[0] + x[1]) * 60 + 80;
+          });
+        })
+      );
+      refuses('no leak channel', R.analyse([noLeak], [companion()], ring(-2)), 'no-leak-file');
+      refuses('no clock file', R.analyse([rec()], [], ring(-2)), 'no-cpap-clock');
+      refuses('a leak with no unit', R.analyse([rec(null, '')], [companion()], ring(-2)), 'no-leak-unit');
+      refuses('a night with no long leak', R.analyse([rec([])], [companion()], ring(-2)), 'no-long-leak');
+      refuses('no ring', R.analyse([rec()], [companion()], []), 'no-oxygen');
+      refuses('two stretches are too few', short, 'too-little-leak-with-oxygen');
+      refuses('too few other placements', broken, 'too-few-comparisons');
+
+      // ── the verdict: one valid object for each kind of night ──
+      [
+        ['a night with the fall', down, 'PASS', [8, 8, 0]],
+        ['a night with none', flat, 'FAIL', [8, 8, 0]],
+        ['a stretch with no SpO2 leaves the count', hole, 'PASS', [7, 8, 1]],
+        ['a night with two stretches', short, 'UNDERPOWERED', [2, 2, 0]],
+        ['SpO2 near the stretches alone leaves no other place to compare', broken, 'UNDERPOWERED', [8, 8, 0]],
+        ['a night with no ring', R.analyse([rec()], [companion()], []), 'NOT_RUN', [0, 8, 8]],
+        ['no files at all', R.analyse([], [], []), 'NOT_RUN', [0, 0, 0]]
+      ].forEach(function (c) {
+        var v = R.verdictOf(c[1]);
+        var ok = env.Verdict.validate(v);
+        T.eq(c[0] + ' gives ' + c[2], JSON.stringify([v.status, v.population.checked, v.population.eligible, v.population.excluded]), JSON.stringify([c[2]].concat(c[3])));
+        T.ok('and the object is valid', ok.ok === true, JSON.stringify(ok.errors));
+      });
+
+      // ── the page ──
+      R.render(doc, down);
+      T.ok('the tiles carry the change and its grade', /experimental/.test(els.tiles.innerHTML) && /−(2\.0|1\.9)\d points/.test(els.tiles.innerHTML), els.tiles.innerHTML.slice(0, 600));
+      T.ok('the text names the direction', /lower during high leak/.test(els.reading.innerHTML), els.reading.innerHTML);
+      T.ok('the chart is drawn at the width of its container', /viewBox="0 0 360 260"/.test(els.chart.innerHTML), els.chart.innerHTML.slice(0, 120));
+      T.ok('no figure is NaN or undefined', !/NaN|undefined|Infinity/.test(els.tiles.innerHTML + els.chart.innerHTML + els.stretches.innerHTML), '');
+      R.render(doc, R.analyse([rec()], [], ring(-2)));
+      T.ok('a night with no clock says so and draws no chart', /clock of the CPAP machine is not known/.test(els.tiles.innerHTML) && els.cChart.hidden === true, els.tiles.innerHTML);
+      R.render(doc, short);
+      T.ok('a night with too little leak shows its stretches and its count', /This night has 2, and/.test(els.tiles.innerHTML) && els.cStretches.hidden === false, els.tiles.innerHTML);
+    });
+
+    /* ════ THE BREATHING RATE PAGE — the chest strap beside the CPAP flow (briefs/FUSION-REPORTS-2026-10-11-BRIEF.md §2a) ════
+       `breathing-rate-night.js` feeds the monitor's Breathing rate column. Each night below is a flow channel and a
+       chest that breathe at stated rates. The card's stamp is made from the host time with a machine offset and another
+       time zone, so a reader that drops either term compares the strap with another part of the night. */
+    group('Breathing rate — two sensors with a planted rate agree as planted', 'clock · cpap · motion · analysis · known-answer · §∅', function (T) {
+      var src = (env.sources || {})['breathing-rate-night.js'],
+        shared = (env.sources || {})['night-windows.js'],
+        engine = (env.sources || {})['resp-acc-analysis.js'];
+      if (src == null || shared == null || engine == null) {
+        T.ok('the page module, night-windows.js and resp-acc-analysis.js are wired into this lane', false, 'absent from env.sources, so nothing here would run');
+        return;
+      }
+      if (!env.CpapDsp || !env.MOTIONDSP) {
+        T.skip('CpapDsp.clockAlignment and MOTIONDSP.respiratoryRate', 'CPAPDex or MotionDex not co-loaded in this runner');
+        return;
+      }
+      var els = {};
+      var doc = {
+        getElementById: function (id) {
+          if (id === 'fileInput') return null;
+          return els[id] || (els[id] = { innerHTML: '', textContent: '', hidden: false, clientWidth: 360 });
+        }
+      };
+      var realm = {
+        DexClock: env.DexClock,
+        CpapDsp: env.CpapDsp,
+        CpapEdf: env.CpapEdf,
+        MOTIONDSP: env.MOTIONDSP,
+        Verdict: env.Verdict,
+        MetricRegistry: {
+          badge: function (tier) {
+            return '<i class="ev">' + tier + '</i>';
+          }
+        }
+      };
+      new Function('window', engine)(realm);
+      new Function('self', 'document', 'module', shared + '\n' + src)(realm, doc, undefined);
+      var R = realm.BreathingRateNight;
+      var SEC = 1000,
+        MIN = 60 * SEC,
+        T0 = Date.UTC(2026, 0, 10, 22, 0, 0),
+        HOURS = 4,
+        FS = 25,
+        DEVICE_ZONE = -240,
+        HOST_ZONE = -300,
+        OFFSET = 1290;
+      var SHIFT = (HOST_ZONE - DEVICE_ZONE) * MIN - OFFSET * SEC;
+      function companion(offset) {
+        var t0 = (T0 - SHIFT - DEVICE_ZONE * MIN) / SEC;
+        return env.CpapDsp.parseClockCompanion(
+          {
+            schema: 'tepna.cpap-clock/1',
+            night: '2026-01-10',
+            offsetSec: offset === undefined ? OFFSET : offset,
+            deviceZoneMin: DEVICE_ZONE,
+            hostZoneMin: HOST_ZONE,
+            windowDeviceEpochS: [t0 - 43200, t0 + 43200],
+            anchors: 9
+          },
+          'Tepna_CPAPCLOCK.json'
+        );
+      }
+      // 15 breaths a minute, and a wave of 3 each 45 minutes; `steady` holds it at 15
+      function wave(sec) {
+        return 15 + 3 * Math.sin((2 * Math.PI * sec) / 2700);
+      }
+      function steady() {
+        return 15;
+      }
+      // the breaths since T0, as a running sum of the rate
+      function phase(rate, hours) {
+        var p = new Float64Array(hours * 3600 * FS),
+          sum = 0;
+        for (var i = 0; i < p.length; i++) {
+          p[i] = sum;
+          sum += (2 * Math.PI * rate(i / FS)) / 60 / FS;
+        }
+        return p;
+      }
+      var WAVE = phase(wave, HOURS),
+        STEADY = phase(steady, HOURS);
+      function flow(p, hush) {
+        var d = new Float32Array(p.length);
+        for (var i = 0; i < d.length; i++) d[i] = hush && hush(i / FS) ? -0.01 : 0.4 * Math.sin(p[i]);
+        return { clock: { t0Ms: T0 - SHIFT }, signals: { 'Flow.40ms': { data: d, fs: FS, dim: 'L/s' } } };
+      }
+      function strap(p, gone) {
+        var rows = [];
+        for (var i = 0; i < p.length; i++) if (!gone || !gone(i / FS)) rows.push({ tMs: T0 + (i / FS) * SEC, x: -200 + 12 * Math.sin(p[i] + 0.7), y: 10 + 3 * Math.sin(p[i]), z: -980 });
+        return { rows: rows, back: false };
+      }
+      function near(a, b, tol) {
+        return a !== null && Math.abs(a - b) <= tol;
+      }
+
+      // ── which files ──
+      T.eq('the flow file', R.classify('cpap/DATALOG/20260110/20260110_220000_BRP.edf'), 'flow');
+      T.eq('the leak file is none of them', R.classify('20260110_220000_PLD.edf'), null);
+      T.eq('the movement of the chest', R.classify('2026-01-10/Polar_H10_SN01_20260110220000_ACC.txt'), 'chest');
+      T.eq('the movement of the wrist is none of them', R.classify('Polar_VeritySense_SN02_20260110220000_ACC.txt'), null);
+      T.eq(
+        'the files about validity come before the strap',
+        R.inOrder([{ name: 'Polar_H10_A_1_ACC.txt' }, { name: 'Polar_H10_A_1_ACCSEAMS.txt' }, { name: 'Polar_H10_A_1_ACCRUNS.txt' }, { name: 'x_BRP.edf' }])
+          .map(function (f) {
+            return R.classify(f.name);
+          })
+          .join(' '),
+        'flow blanks seams chest'
+      );
+      T.eq('a seam file with a header alone names no step', R.seamCount('# stream=acc rule=clock-seam\nphone_ts;idx;device_step_ms\n# final stream=acc seams=0\n'), 0);
+      T.eq('and each row below it is one', R.seamCount('# stream=acc\nphone_ts;idx\n2026-01-10T22:00:00.000;5;9\n2026-01-10T23:00:00.000;7;9\n'), 2);
+
+      // ── the averaged rows ──
+      function fast(n, from) {
+        var rows = [];
+        for (var i = 0; i < n; i++) rows.push({ tMs: (from || 0) + i * 5, x: i, y: 1, z: 2 });
+        return rows;
+      }
+      function thin(parts) {
+        var t = R.thinner();
+        parts.forEach(function (p) {
+          t.add(p);
+        });
+        return t.end();
+      }
+      T.eq(
+        '8 rows of 5 ms make one row of their mean',
+        JSON.stringify(thin([fast(16)])),
+        JSON.stringify({
+          rows: [
+            { tMs: 17.5, x: 3.5, y: 1, z: 2 },
+            { tMs: 57.5, x: 11.5, y: 1, z: 2 }
+          ],
+          back: false
+        })
+      );
+      T.eq('two pieces give the same rows as one', JSON.stringify(thin([fast(1000).slice(0, 333), fast(1000).slice(333)])), JSON.stringify(thin([fast(1000)])));
+      T.eq(
+        'rows at 25 a second stay as they are',
+        thin([
+          [0, 40, 80, 120].map(function (t) {
+            return { tMs: t, x: 1, y: 1, z: 1 };
+          })
+        ]).rows.length,
+        4
+      );
+      var holed = thin([fast(80).concat(fast(80, 10000))]).rows;
+      T.ok(
+        'no average reaches across a hole',
+        holed.every(function (r) {
+          return r.tMs < 400 || r.tMs >= 10000;
+        }) && holed.length === 20,
+        JSON.stringify(holed.length)
+      );
+      var blank = fast(400);
+      blank._blankSpans = [
+        { t0Ms: 1500, t1Ms: 1600 },
+        { t0Ms: 400, t1Ms: 800 },
+        { t0Ms: 500, t1Ms: 600 }
+      ];
+      var left = thin([blank]).rows.map(function (r) {
+        return r.tMs;
+      });
+      T.ok(
+        'a blank span leaves no row',
+        left.length > 30 &&
+          left.every(function (t) {
+            return t < 400 || (t > 800 && t < 1500) || t > 1600;
+          }),
+        JSON.stringify(left)
+      );
+      T.eq('a stamp 6 s back marks two clocks', thin([fast(100, 60000).concat(fast(100, 54000))]).back, true);
+      T.eq('a stamp 1 s back does not', thin([fast(100, 60000).concat(fast(100, 59400))]).back, false);
+
+      // ── a file in pieces ──
+      function file(text) {
+        return {
+          size: text.length,
+          slice: function (a, b) {
+            return {
+              text: function () {
+                return {
+                  then: function (f) {
+                    return f(text.slice(a, b));
+                  }
+                };
+              }
+            };
+          }
+        };
+      }
+      var lines = ['Phone timestamp;sensor timestamp [ns];X [mg];Y [mg];Z [mg]'];
+      for (var q = 0; q < 2000; q++) lines.push(new Date(T0 + q * 5).toISOString().slice(0, 23) + ';' + (600000000000000000n + BigInt(q) * 5000000n) + ';' + (q % 50) + ';10;-980');
+      var body = lines.join('\n') + '\n';
+      var once = R.readChest(file(body), undefined, 1e9);
+      T.ok('a file of 10 s gives 250 rows', once.rows.length === 250 && once.rows[0].tMs === T0 + 17.5, JSON.stringify([once.rows.length, once.rows[0]]));
+      T.eq('pieces that end inside a line give the same rows', JSON.stringify(R.readChest(file(body), undefined, 7001)), JSON.stringify(once));
+      T.eq('and so does a file with no last line end', JSON.stringify(R.readChest(file(body.trimEnd()), undefined, 7001)), JSON.stringify(once));
+
+      // ── the planted night ──
+      var own = R.analyse([flow(WAVE)], [companion()], [strap(WAVE)], 0);
+      T.ok(
+        'both sensors give the planted rate, and the strap comes within half a breath of it',
+        own.agree && own.agree.mae < 0.5 && near(own.agree.bias, 0, 0.3),
+        JSON.stringify([own.reason, own.agree])
+      );
+      T.ok(
+        'each window holds the rate of its own minute',
+        own.used.every(function (w) {
+          return near(w.flow, wave((w.tMs - T0) / SEC + 30), 0.3);
+        }),
+        JSON.stringify(own.used.slice(0, 3))
+      );
+      T.ok(
+        'the strap is closer than at any other time of the night',
+        own.change && own.change.resolved === true && own.change.value < own.change.chance && own.change.chance > 1.5,
+        JSON.stringify(own.change)
+      );
+      var wrong = R.analyse([flow(WAVE)], [companion(OFFSET + 1350)], [strap(WAVE)], 0);
+      T.ok('a clock 22.5 min off puts the strap on the opposite half of the wave', wrong.agree && wrong.agree.mae > 2, JSON.stringify(wrong.agree));
+      var same = R.analyse([flow(STEADY)], [companion()], [strap(STEADY)], 0);
+      T.ok('a night at one rate is close and still proves nothing', same.agree.mae < 0.5 && same.change.resolved === false, JSON.stringify([same.agree, same.change]));
+      // the strap follows each rise and fall, and goes three times as far
+      function swing(size) {
+        return phase(function (s) {
+          return 14 + size * Math.sin((2 * Math.PI * s) / 2700);
+        }, HOURS);
+      }
+      var over = R.analyse([flow(swing(2))], [companion()], [strap(swing(6))], 0);
+      T.ok(
+        'a strap that swings three times as far follows, and is 2.5 apart',
+        near(over.agree.mae, 2.55, 0.3) && over.change.resolved && over.change.value < over.change.chance,
+        JSON.stringify([over.agree, over.change])
+      );
+
+      // ── the windows that do not count ──
+      var part = R.analyse(
+        [
+          flow(WAVE, function (s) {
+            return s >= 3600 && s < 4200;
+          })
+        ],
+        [companion()],
+        [
+          strap(WAVE, function (s) {
+            return s >= 7200 && s < 7800;
+          })
+        ],
+        0
+      );
+      T.ok(
+        '10 min with no airflow leave about 20 windows out',
+        part.excluded['the-flow-holds-too-few-breaths'] >= 17 && part.excluded['the-flow-holds-too-few-breaths'] <= 21,
+        JSON.stringify(part.excluded)
+      );
+      T.ok(
+        'and 10 min with no strap do the same under their own name',
+        part.excluded['the-strap-did-not-record'] >= 17 && part.excluded['the-strap-did-not-record'] <= 21,
+        JSON.stringify(part.excluded)
+      );
+      T.ok('the rest still agrees', part.agree.mae < 0.6, JSON.stringify(part.agree));
+      T.eq('a second copy of the card adds no window', R.analyse([flow(WAVE), flow(WAVE)], [companion()], [strap(WAVE)], 0).eligible, own.eligible);
+
+      // ── refusals, each under its own name and with no figure ──
+      var brief = phase(wave, 1 / 2);
+      var short = R.analyse([flow(brief)], [companion()], [strap(brief)], 0);
+      [
+        ['no flow file', R.analyse([], [companion()], [strap(brief)], 0), 'no-flow-file'],
+        ['no clock file', R.analyse([flow(brief)], [], [strap(brief)], 0), 'no-cpap-clock'],
+        ['no strap', R.analyse([flow(brief)], [companion()], [], 0), 'no-strap-file'],
+        ['a step in the seam file', R.analyse([flow(brief)], [companion()], [strap(brief)], 1), 'clock-seam'],
+        ['a stamp that went back', R.analyse([flow(brief)], [companion()], [{ rows: strap(brief).rows, back: true }], 0), 'clock-seam'],
+        [
+          'a strap of another day',
+          R.analyse(
+            [flow(brief)],
+            [companion()],
+            [
+              {
+                rows: strap(brief).rows.map(function (r) {
+                  return { tMs: r.tMs + 86400000, x: r.x, y: r.y, z: r.z };
+                }),
+                back: false
+              }
+            ],
+            0
+          ),
+          'no-shared-time'
+        ],
+        [
+          'a strap on a table',
+          R.analyse(
+            [flow(brief)],
+            [companion()],
+            [
+              {
+                rows: strap(brief).rows.map(function (r) {
+                  return { tMs: r.tMs, x: 0, y: 0, z: -1000 };
+                }),
+                back: false
+              }
+            ],
+            0
+          ),
+          'strap-still'
+        ],
+        ['half an hour', short, 'too-few-windows']
+      ].forEach(function (c) {
+        T.eq(c[0] + ' → ' + c[2], JSON.stringify([c[1].reason, c[1].agree, c[1].change]), JSON.stringify([c[2], null, null]));
+        R.render(doc, c[1]);
+        T.ok(c[0] + ': the page gives the reason in words', els.tiles.innerHTML.length > 60 && !/undefined|NaN|null/.test(els.tiles.innerHTML), els.tiles.innerHTML);
+      });
+
+      // ── the verdict: one valid object for each kind of night ──
+      [
+        ['a strap that follows', own, 'PASS', /^$/],
+        ['a night at one rate', same, 'FAIL', /more closely than chance/],
+        ['a strap that swings too far', over, 'FAIL', /above the limit/],
+        ['half an hour', short, 'UNDERPOWERED', /at least 120 windows/],
+        ['no strap', R.analyse([flow(brief)], [companion()], [], 0), 'NOT_RUN', /no chest acceleration/]
+      ].forEach(function (c) {
+        var v = R.verdictOf(c[1]);
+        T.eq('the verdict of ' + c[0], v.status, c[2]);
+        T.ok(c[0] + ': its reason', c[3].test(v.reason || ''), String(v.reason));
+        T.ok(c[0] + ': the counts add up', v.population.checked + v.population.excluded === v.population.eligible, JSON.stringify(v.population));
+      });
+
+      // ── the page ──
+      R.render(doc, own);
+      T.ok('the page shows the distance and the chance beside it', /br\/min apart/.test(els.tiles.innerHTML) && /closer than chance: /.test(els.tiles.innerHTML), els.tiles.innerHTML);
+      T.ok(
+        'both lines are drawn, each with its badge in the legend',
+        (els.chart.innerHTML.match(/<path /g) || []).length === 2 && (els.chartBadge.innerHTML.match(/class="ev"/g) || []).length === 2,
+        els.chartBadge.innerHTML
+      );
+      T.ok('no figure is NaN or undefined', !/NaN|undefined|Infinity/.test(els.tiles.innerHTML + els.chart.innerHTML + els.hours.innerHTML), '');
+      T.eq('one row for each hour', (els.hours.innerHTML.match(/<tr><td>/g) || []).length, HOURS);
+      R.render(doc, part);
+      T.ok('a hole breaks both lines', (els.chart.innerHTML.match(/M\d/g) || []).length >= 4, '');
+      T.ok('and the page names what it left out', /the strap did not record/.test(els.tiles.innerHTML) && /under 4 breaths/.test(els.tiles.innerHTML), els.tiles.innerHTML);
+      R.render(doc, same);
+      T.ok('a steady night says that a close mean proves nothing', /A close mean alone proves nothing/.test(els.reading.innerHTML), els.reading.innerHTML);
     });
 
     /* ════ THE CLOCK PAGE — one night's device clocks against the host, EXECUTED on planted nights ════════

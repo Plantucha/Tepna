@@ -13,6 +13,7 @@ The one invariant worth naming twice: the fold's `OOMScoreAdjust` and the captur
 decision, not two settings. A test on either alone would pass while the pair was broken.
 """
 
+import json
 import os
 import re
 import stat
@@ -523,7 +524,8 @@ def _pid_node(tmp_path):
 
 def test_the_run_marker_names_the_FOLDING_process_itself(tmp_path):
     """Not the wrapper's parent, and not a number nobody can check: the marker must equal the PID the
-    fold itself reports. The `exec` is what makes those one number, and a reader checks `/proc`."""
+    fold itself reports. The `exec` is what makes those one number, and a reader checks `/proc`.
+    The trends step runs after the fold under a PID of its own, so this tree has no trends tool."""
     env = _tree(tmp_path)
     env["TEPNA_FOLD_NODE"] = str(_pid_node(tmp_path))
     env["PID_OUT"] = tmp_path / "node.pid"
@@ -543,3 +545,180 @@ def test_an_unwritable_run_marker_warns_and_FOLDS_ANYWAY(tmp_path):
     assert r.returncode == 0, r.stderr
     assert "could not publish the run marker" in r.stdout
     assert (tmp_path / "argv.txt").exists(), "warned about the marker and never folded"
+
+
+# ── THE WEEKLY TRENDS run after the fold, and they never speak for it ────────────────────────────────
+# In parts, because the scratch census reads a root file name beside a path join as a read of that file.
+TRENDS_TOOL = "night-" + "trends.mjs"
+
+
+def _trend_node(tmp_path, *, fold_rc=0, trend_rc=0):
+    """A stub runtime that logs each tool it runs, in order, and leaves with the status it was given."""
+    stub = tmp_path / "trend-node"
+    stub.write_text(
+        '#!/bin/sh\necho \'{"from": "stub"}\'\n'
+        f'printf "%s\\n" "$*" >> "{tmp_path}/calls.txt"\n'
+        f'case "$1" in *night-trends.mjs) exit {trend_rc} ;; *) exit {fold_rc} ;; esac\n'
+    )
+    stub.chmod(0o755)
+    return stub
+
+
+def _with_trends(tmp_path, **rc):
+    env = _tree(tmp_path)
+    (env["TEPNA_FOLD_ROOT"] / "tools" / TRENDS_TOOL).write_text("// stub\n")
+    env["TEPNA_FOLD_NODE"] = str(_trend_node(tmp_path, **rc))
+    return env
+
+
+def test_the_trends_run_AFTER_the_fold_over_the_same_folders(tmp_path):
+    env = _with_trends(tmp_path)
+    r = _run(tmp_path, **env)
+    assert r.returncode == 0, r.stderr
+    fold, trends = (tmp_path / "calls.txt").read_text().splitlines()
+    assert "trio-batch.mjs" in fold
+    out = env["TEPNA_FOLD_OUT"]
+    assert trends.split(" ", 1)[1] == f"--captures {env['TEPNA_FOLD_SRC']} --folds {out}"
+    assert json.loads((out / "TRENDS.json").read_text()) == {"from": "stub"}
+    assert not (out / "TRENDS.json.part").exists()
+
+
+def test_a_fold_that_stopped_early_still_gives_its_trends_and_keeps_its_status(tmp_path):
+    r = _run(tmp_path, **_with_trends(tmp_path, fold_rc=3))
+    assert r.returncode == 3
+    assert len((tmp_path / "calls.txt").read_text().splitlines()) == 2
+
+
+def test_a_failed_trend_step_says_so_keeps_the_last_file_and_never_fails_the_fold(tmp_path):
+    env = _with_trends(tmp_path, trend_rc=1)
+    env["TEPNA_FOLD_OUT"].mkdir(exist_ok=True)
+    (env["TEPNA_FOLD_OUT"] / "TRENDS.json").write_text('"yesterday"')
+    r = _run(tmp_path, **env)
+    assert r.returncode == 0
+    assert (env["TEPNA_FOLD_OUT"] / "TRENDS.json").read_text() == '"yesterday"'
+    assert "the weekly trends did not run" in r.stdout
+
+
+def test_a_tree_without_the_trends_tool_folds_and_names_the_absence(tmp_path):
+    r = _run(tmp_path, **_tree(tmp_path))
+    assert r.returncode == 0
+    assert "no trends tool at" in r.stdout
+
+
+# ── THE TIMING TABLE reads each folder once, after the fold, and it never speaks for the fold ─────────
+TIMING_TOOL = "timing-" + "disruptors.mjs"  # in parts, for the same reason as TRENDS_TOOL
+
+
+def _timed(tmp_path, nights, *, night_rc=0, pool_rc=0, journal_rc=0):
+    """A tree with the timing tool, some folders with one packet file each, and a journal that answers."""
+    env = _tree(tmp_path)
+    (env["TEPNA_FOLD_ROOT"] / "tools" / TIMING_TOOL).write_text("// stub\n")
+    for n in nights:
+        (env["TEPNA_FOLD_SRC"] / n).mkdir()
+        (env["TEPNA_FOLD_SRC"] / n / "Strap_PMDARRIVAL.csv").write_text("x\n")
+    stub = tmp_path / "timing-node"
+    stub.write_text(
+        f'#!/bin/sh\nprintf "%s\\n" "$*" >> "{tmp_path}/calls.txt"\n'
+        f'case "$*" in *--night*) cat; exit {night_rc} ;; *--pool*) echo \'"pool"\'; exit {pool_rc} ;; esac\n'
+    )
+    stub.chmod(0o755)
+    bins = tmp_path / "bin"
+    bins.mkdir()
+    journal = bins / "journalctl"
+    journal.write_text(f'#!/bin/sh\nprintf \'"%s"\' "$*"\nexit {journal_rc}\n')
+    journal.chmod(0o755)
+    env["TEPNA_FOLD_NODE"] = str(stub)
+    env["PATH"] = f"{bins}:{os.environ['PATH']}"
+    return env
+
+
+def _asked(tmp_path):
+    """The nights the tool was asked for since the last look, and how often it pooled."""
+    calls = (tmp_path / "calls.txt").read_text().splitlines()
+    (tmp_path / "calls.txt").write_text("")
+    return [c.split("--night ")[1].split()[0] for c in calls if "--night" in c], sum("--pool" in c for c in calls)
+
+
+def test_the_timing_reads_the_journal_of_each_night_to_the_next_noon_and_then_pools(tmp_path):
+    env = _timed(tmp_path, ["2026-12-31"])
+    r = _run(tmp_path, **env)
+    assert r.returncode == 0, r.stderr
+    assert _asked(tmp_path) == (["2026-12-31"], 1)
+    timing = tmp_path / "timing"
+    assert json.loads((timing / "nights" / "2026-12-31.json").read_text()) == (
+        "-u tepna-capture -o short-unix --no-hostname --no-pager "
+        "--since 2026-12-31 00:00:00 --until 2027-01-01 12:00:00"
+    )
+    assert json.loads((timing / "TIMING.json").read_text()) == "pool"
+    assert not list(timing.rglob("*.part"))
+
+
+def test_a_folder_is_read_once_and_again_when_a_packet_file_is_newer(tmp_path):
+    env = _timed(tmp_path, ["2026-12-30", "2026-12-31"])
+    _run(tmp_path, **env)
+    assert _asked(tmp_path) == (["2026-12-30", "2026-12-31"], 1)
+    _run(tmp_path, **env)
+    assert _asked(tmp_path) == ([], 1)
+    late = env["TEPNA_FOLD_SRC"] / "2026-12-31" / "Strap_PMDARRIVAL.csv"
+    ahead = (tmp_path / "timing" / "nights" / "2026-12-31.json").stat().st_mtime + 60
+    os.utime(late, (ahead, ahead))
+    _run(tmp_path, **env)
+    assert _asked(tmp_path) == (["2026-12-31"], 1)
+
+
+def test_a_newer_tool_reads_each_folder_again(tmp_path):
+    env = _timed(tmp_path, ["2026-12-30", "2026-12-31"])
+    _run(tmp_path, **env)
+    _asked(tmp_path)
+    ahead = (tmp_path / "timing" / "nights" / "2026-12-31.json").stat().st_mtime + 60
+    os.utime(env["TEPNA_FOLD_ROOT"] / "tools" / TIMING_TOOL, (ahead, ahead))
+    _run(tmp_path, **env)
+    assert _asked(tmp_path) == (["2026-12-30", "2026-12-31"], 1)
+
+
+def test_the_timing_takes_the_last_14_folders_and_skips_one_without_packets(tmp_path):
+    nights = [f"2026-12-{d:02d}" for d in range(1, 17)]
+    env = _timed(tmp_path, nights)
+    (env["TEPNA_FOLD_SRC"] / "2026-12-10" / "Strap_PMDARRIVAL.csv").unlink()
+    _run(tmp_path, **env)
+    assert _asked(tmp_path) == ([n for n in nights[2:] if n != "2026-12-10"], 1)
+
+
+def test_captures_without_a_night_folder_ask_for_no_night(tmp_path):
+    r = _run(tmp_path, **_timed(tmp_path, []))
+    assert r.returncode == 0
+    assert _asked(tmp_path) == ([], 1)
+
+
+@pytest.mark.parametrize("broken", [{"night_rc": 1}, {"journal_rc": 1}])
+def test_a_night_without_an_answer_is_said_and_stays_open_for_the_next_run(tmp_path, broken):
+    env = _timed(tmp_path, ["2026-12-31"], **broken)
+    r = _run(tmp_path, **env)
+    assert r.returncode == 0
+    assert "no timing answer for 2026-12-31" in r.stdout
+    assert not (tmp_path / "timing" / "nights" / "2026-12-31.json").exists()
+
+
+def test_a_failed_pool_keeps_the_last_table(tmp_path):
+    env = _timed(tmp_path, ["2026-12-31"], pool_rc=1)
+    (tmp_path / "timing").mkdir()
+    (tmp_path / "timing" / "TIMING.json").write_text('"yesterday"')
+    r = _run(tmp_path, **env)
+    assert r.returncode == 0
+    assert "the timing table did not run" in r.stdout
+    assert (tmp_path / "timing" / "TIMING.json").read_text() == '"yesterday"'
+
+
+def test_a_timing_folder_that_cannot_be_made_never_fails_the_fold(tmp_path):
+    env = _timed(tmp_path, ["2026-12-31"])
+    (tmp_path / "timing").write_text("a file stands where the folder goes\n")
+    r = _run(tmp_path, **env)
+    assert r.returncode == 0
+    assert "could not make" in r.stdout
+
+
+def test_a_tree_without_the_timing_tool_folds_and_names_the_absence(tmp_path):
+    r = _run(tmp_path, **_tree(tmp_path))
+    assert r.returncode == 0
+    assert "no timing tool at" in r.stdout
+    assert not (tmp_path / "timing").exists()

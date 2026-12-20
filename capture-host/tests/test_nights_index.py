@@ -3411,3 +3411,46 @@ def test_the_event_response_column_needs_the_beats_and_both_files_of_the_card(tm
     _w(os.path.join(card, "Tepna_CPAPCLOCK.json"), "{}")
     os.rename(os.path.join(card, "20260919_220000_EVE.edf"), os.path.join(card, "20260919_220000_PLD.edf"))
     assert ni.night_entry(root, day)["Event response"] is False  # no scored events
+
+
+def test_the_mask_leak_column_needs_the_ring_and_both_files_of_the_card(tmp_path):
+    """The page places each stretch of high leak on the SpO2 of the ring, so it needs the leak file AND the clock
+    file beside it. Three nights that lack one input each read False."""
+    root = str(tmp_path / "captures")
+    day = os.path.join(root, "2026-09-19")
+    card = os.path.join(root, "cpap", "DATALOG", "20260919")
+    _w(os.path.join(day, "Polar_H10_SN01_20260919220000_ECG.txt"), "Phone timestamp;v\n")
+    _w(os.path.join(card, "20260919_220000_PLD.edf"), "x")
+    _w(os.path.join(card, "Tepna_CPAPCLOCK.json"), "{}")
+    assert ni.night_entry(root, day)["Mask leak"] is False  # no ring
+    _w(os.path.join(day, "Wellue_O2Ring-S_SN02_20260919220000_SPO2.csv"), "Time,Oxygen Level,Pulse Rate,Motion\n")
+    row = ni.night_entry(root, day)
+    assert row["Mask leak"] is True, row["CPAPDex"]
+    assert row["Event response"] is False  # the two columns do not answer for each other
+    os.remove(os.path.join(card, "Tepna_CPAPCLOCK.json"))
+    assert ni.night_entry(root, day)["Mask leak"] is False  # no clock
+    _w(os.path.join(card, "Tepna_CPAPCLOCK.json"), "{}")
+    os.rename(os.path.join(card, "20260919_220000_PLD.edf"), os.path.join(card, "20260919_220000_EVE.edf"))
+    assert ni.night_entry(root, day)["Mask leak"] is False  # no leak file
+
+
+def test_the_breathing_rate_column_needs_the_strap_and_both_files_of_the_card(tmp_path):
+    """The page puts the chest movement of the H10 beside the flow, so it needs the flow file AND the clock file beside
+    it. The wrist sensor also writes an `_ACC.txt`, and that one does not count."""
+    root = str(tmp_path / "captures")
+    day = os.path.join(root, "2026-09-19")
+    card = os.path.join(root, "cpap", "DATALOG", "20260919")
+    _w(os.path.join(day, "Polar_H10_SN01_20260919220000_ECG.txt"), "Phone timestamp;v\n")
+    _w(os.path.join(day, "Polar_VeritySense_SN03_20260919220000_ACC.txt"), "Phone timestamp;v\n")
+    _w(os.path.join(card, "20260919_220000_BRP.edf"), "x")
+    _w(os.path.join(card, "Tepna_CPAPCLOCK.json"), "{}")
+    assert ni.night_entry(root, day)["Breathing rate"] is False  # the strap stored no chest movement
+    _w(os.path.join(day, "Polar_H10_SN01_20260919220000_ACC.txt"), "Phone timestamp;v\n")
+    row = ni.night_entry(root, day)
+    assert row["Breathing rate"] is True, row["CPAPDex"]
+    assert row["Mask leak"] is False  # the two columns do not answer for each other
+    os.remove(os.path.join(card, "Tepna_CPAPCLOCK.json"))
+    assert ni.night_entry(root, day)["Breathing rate"] is False  # no clock
+    _w(os.path.join(card, "Tepna_CPAPCLOCK.json"), "{}")
+    os.rename(os.path.join(card, "20260919_220000_BRP.edf"), os.path.join(card, "20260919_220000_PLD.edf"))
+    assert ni.night_entry(root, day)["Breathing rate"] is False  # no flow file

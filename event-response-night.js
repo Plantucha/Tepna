@@ -39,9 +39,6 @@
   var BIN = 5 * SEC;
   var TAIL = 60 * SEC;
   var PARTS = 3; // the event itself is drawn in thirds, because events differ in length
-  var SHIFTS = 80;
-  var MIN_SHIFTS = 40; // below this no change could reach 1 in 40
-  var ALPHA = 0.025;
   var MIN_EVENTS = 5;
   var RR_LO = 300;
   var RR_HI = 2000;
@@ -50,24 +47,16 @@
   var FILL_HI = 1.6;
   var SCORED = ['Central Apnea', 'Obstructive Apnea', 'Mixed Apnea', 'Apnea', 'Hypopnea', 'RERA'];
 
-  function mean(a) {
-    return a.length
-      ? a.reduce(function (s, v) {
-          return s + v;
-        }, 0) / a.length
-      : null;
-  }
-  function sorted(a) {
-    return a.slice().sort(function (x, y) {
-      return x - y;
-    });
-  }
-  function quantile(a, q) {
-    return a.length ? sorted(a)[Math.round(q * (a.length - 1))] : null;
-  }
-  function known(v) {
-    return v !== null;
-  }
+  var N = root.NightWindows;
+  var mean = N.mean,
+    has = N.has,
+    pick = N.pick,
+    esc = N.esc,
+    clock = N.clock,
+    cell = N.cell,
+    row = N.row,
+    table = N.table,
+    none = N.none;
 
   /* ── files ─────────────────────────────────────────────────────────────────────────────────────── */
   function classify(name) {
@@ -203,10 +192,9 @@
 
   // every event at one shift round the record → the two mean changes and the mean profile
   function pass(s, events, shift) {
-    var span = s.t1 - s.t0;
     var got = [];
     events.forEach(function (e) {
-      var a = s.t0 + ((((e.startMs - s.t0 + shift) % span) + span) % span),
+      var a = N.wrap(e.startMs + shift, s.t0, s.t1 - s.t0),
         b = a + (e.endMs - e.startMs);
       var r = around(s, a, b);
       if (r) got.push({ r: r, p: profile(s, a, b, r.ref) });
@@ -223,40 +211,31 @@
           return g.r.afterBy;
         })
       ),
-      profile: BINS.map(function (_, i) {
-        return mean(
-          got
-            .map(function (g) {
-              return g.p[i];
-            })
-            .filter(known)
-        );
-      })
+      profile: N.meanProfile(got.map(pick('p')), BINS.length)
     };
   }
 
-  /* The observed change against the same events moved round the record. `needBpm` is the distance from the chance
-     mean that a change has to exceed to be resolved, so a night that shows nothing says what it could have shown. */
   function against(value, moved) {
-    var mid = mean(moved);
-    var far = sorted(
-      moved.map(function (v) {
-        return Math.abs(v - mid);
-      })
-    ).reverse();
-    var d = Math.abs(value - mid);
-    var p =
-      (1 +
-        far.filter(function (x) {
-          return x >= d;
-        }).length) /
-      (1 + far.length);
-    return { bpm: value, chanceBpm: mid, p: p, resolved: p <= ALPHA, needBpm: far[Math.floor(ALPHA * (1 + far.length)) - 1], shifts: far.length };
+    var c = N.against(value, moved);
+    return { bpm: c.value, chanceBpm: c.chance, p: c.p, resolved: c.resolved, needBpm: c.need, shifts: c.shifts };
   }
 
   /* ── the night ─────────────────────────────────────────────────────────────────────────────────── */
   function blank(reason, clock, events, s) {
-    return { reason: reason, clock: clock, events: events, used: [], excluded: {}, byClass: [], lead: null, after: null, profile: null, t0Ms: s ? s.t0 : null, t1Ms: s ? s.t1 : null };
+    return {
+      reason: reason,
+      clock: clock,
+      events: events,
+      used: [],
+      excluded: {},
+      byClass: [],
+      lead: null,
+      after: null,
+      profile: null,
+      placements: null,
+      t0Ms: s ? s.t0 : null,
+      t1Ms: s ? s.t1 : null
+    };
   }
   function analyse(recs, companions, beats) {
     var seen = {},
@@ -313,44 +292,23 @@
       out.reason = 'under-' + MIN_EVENTS + '-events';
       return out;
     }
-    var own = pass(s, out.used, 0),
-      moved = [];
-    for (var k = 1; k <= SHIFTS; k++) {
-      var m = pass(s, out.used, ((s.t1 - s.t0) * k) / (SHIFTS + 1));
-      if (m.n >= MIN_EVENTS && 2 * m.n >= out.used.length) moved.push(m);
-    }
+    var own = pass(s, out.used, 0);
+    var moved = N.placements(s.t1 - s.t0, out.used.length, MIN_EVENTS, function (shift) {
+      return pass(s, out.used, shift);
+    });
+    out.placements = moved.length;
     out.profile = {
       own: own.profile,
-      lo: band(moved, 0.05),
-      hi: band(moved, 0.95)
+      lo: N.band(moved.map(pick('profile')), BINS.length, 0.05),
+      hi: N.band(moved.map(pick('profile')), BINS.length, 0.95)
     };
-    if (moved.length < MIN_SHIFTS) {
+    if (moved.length < N.MIN_SHIFTS) {
       out.reason = 'too-few-comparisons';
       return out;
     }
     out.lead = against(own.lead, moved.map(pick('lead')));
     out.after = against(own.after, moved.map(pick('after')));
     return out;
-  }
-  function has(o, k) {
-    return Object.prototype.hasOwnProperty.call(o, k);
-  }
-  function pick(k) {
-    return function (o) {
-      return o[k];
-    };
-  }
-  function band(moved, q) {
-    return BINS.map(function (_, i) {
-      return quantile(
-        moved
-          .map(function (m) {
-            return m.profile[i];
-          })
-          .filter(known),
-        q
-      );
-    });
   }
 
   /* One verdict for the night (briefs/FUSION-REPORTS-2026-10-11-BRIEF.md §3), so that a report across nights can read
@@ -362,17 +320,17 @@
     };
     var few = r.reason === 'under-' + MIN_EVENTS + '-events' || r.reason === 'too-few-comparisons';
     var best = r.lead ? Math.min(r.lead.p, r.after.p) : null;
-    var pass = best !== null && best <= ALPHA;
+    var pass = best !== null && best <= N.ALPHA;
     var used = r.lead || few ? r.used.length : 0;
     return root.Verdict.make({
       gate: 'event-response-night',
       status: pass ? 'PASS' : r.lead ? 'FAIL' : few ? 'UNDERPOWERED' : 'NOT_RUN',
       scope: 'internal',
       population: { checked: used, eligible: r.events.length, excluded: r.events.length - used },
-      criterion: { name: 'share_of_other_placements_that_go_as_far', threshold: ALPHA, unit: 'share', direction: 'lte' },
+      criterion: { name: 'share_of_other_placements_that_go_as_far', threshold: N.ALPHA, unit: 'share', direction: 'lte' },
       result: r.lead ? { bestP: best, beforeStart: part(r.lead), beforeToAfter: part(r.after) } : null,
       evidence: ['event-response-night.js', 'event file, clock file and heartbeats of the night'],
-      reason: pass ? null : r.lead ? 'no change of heart rate is above chance in this night' : WHY[r.reason],
+      reason: pass ? null : r.lead ? 'no change of heart rate is above chance in this night' : why(r),
       producedBy: { tool: 'event-response-night.js', commit: null, commitReason: 'a page in a browser has no checkout' }
     });
   }
@@ -388,8 +346,7 @@
     'no-event-file': 'None of these files is an event file of the CPAP card (…_EVE.edf).',
     'no-scored-event': 'The CPAP scored no breathing event in this night, so there is nothing to look at.',
     'no-cpap-clock': 'The clock of the CPAP machine is not known for this night, so an event cannot be placed on the heartbeats.',
-    'no-beats': 'There are no heartbeats from the chest strap in these files (Polar_H10_…_RR.txt).',
-    'too-few-comparisons': 'The record is too short or too broken to compare the events with other times of this night.'
+    'no-beats': 'There are no heartbeats from the chest strap in these files (Polar_H10_…_RR.txt).'
   };
   WHY['under-' + MIN_EVENTS + '-events'] = 'Fewer than ' + MIN_EVENTS + ' events have heartbeats around them, and a mean over so few says nothing about the night.';
   var EVENT_WHY = {
@@ -397,50 +354,14 @@
     'no-duration': 'the card gives no length',
     'beats-do-not-fill-the-windows': 'the heartbeats have a gap here'
   };
-  function esc(x) {
-    return String(x).replace(/[&<>"']/g, function (c) {
-      return '&#' + c.charCodeAt(0) + ';';
-    });
+  function why(r) {
+    if (r.reason === 'too-few-comparisons') return N.fewPlacements(r.placements);
+    if (r.reason === 'under-' + MIN_EVENTS + '-events') return WHY[r.reason] + ' This night has ' + r.used.length + '.';
+    return WHY[r.reason];
   }
-  function badge(k) {
-    return root.MetricRegistry ? root.MetricRegistry.badge(EV[k][0], EV[k][1]) : '';
-  }
-  function two(n) {
-    return (n < 10 ? '0' : '') + n;
-  }
-  function clock(tMs) {
-    var d = new Date(tMs);
-    return two(d.getUTCHours()) + ':' + two(d.getUTCMinutes()) + ':' + two(d.getUTCSeconds());
-  }
-  function day(tMs) {
-    return new Date(tMs).toISOString().slice(0, 10);
-  }
+  var badge = N.badgeOf(EV);
   function signed(x) {
-    var t = Math.abs(x).toFixed(1);
-    return (t === '0.0' ? '' : x > 0 ? '+' : '−') + t;
-  }
-  function cell(v, f) {
-    return v === null || v === undefined ? '—' : f(v);
-  }
-  function row(cells, tag) {
-    return (
-      '<tr>' +
-      cells
-        .map(function (c) {
-          return '<' + (tag || 'td') + '>' + c + '</' + (tag || 'td') + '>';
-        })
-        .join('') +
-      '</tr>'
-    );
-  }
-  function table(head, rows) {
-    return '<div class="er-scroll"><table class="er-table"><thead>' + row(head, 'th') + '</thead><tbody>' + rows.join('') + '</tbody></table></div>';
-  }
-  function none(text) {
-    return '<p class="fn-empty">' + esc(text) + '</p>';
-  }
-  function tile(k, name, value, sub) {
-    return '<div class="fn-card er-tile"><div class="er-k">' + (k ? badge(k) + ' ' : '') + esc(name) + '</div><div class="er-v">' + esc(value) + '</div><div class="er-s">' + esc(sub) + '</div></div>';
+    return N.signed(x, 1);
   }
   function verdict(c) {
     return c.resolved
@@ -449,12 +370,17 @@
   }
   function tiles(r) {
     var left = r.events.length - r.used.length;
-    var html = tile('event', 'Events used', r.used.length + ' of ' + r.events.length, left ? left + ' left out, with the reason in the list below' : 'each scored event has heartbeats around it');
-    if (!r.lead) return html + '<div class="fn-card er-tile">' + none(WHY[r.reason]) + '</div>';
+    var html = N.tile(
+      badge('event'),
+      'Events used',
+      r.used.length + ' of ' + r.events.length,
+      left ? left + ' left out, with the reason in the list below' : 'each scored event has heartbeats around it'
+    );
+    if (!r.lead) return html + '<div class="fn-card nw-tile">' + none(why(r)) + '</div>';
     return (
       html +
-      tile('change', 'In the 15 s before an event', signed(r.lead.bpm) + ' bpm', verdict(r.lead)) +
-      tile('change', 'From before to after an event', signed(r.after.bpm) + ' bpm', verdict(r.after))
+      N.tile(badge('change'), 'In the 15 s before an event', signed(r.lead.bpm) + ' bpm', verdict(r.lead)) +
+      N.tile(badge('change'), 'From before to after an event', signed(r.after.bpm) + ' bpm', verdict(r.after))
     );
   }
   function reading(r) {
@@ -464,104 +390,43 @@
     if (r.after.resolved) out.push('After an event the heart rate is ' + (r.after.bpm > 0 ? 'higher' : 'lower') + ' than just before it.');
     if (!out.length) out.push('This night shows no change of heart rate that chance cannot give.');
     if (r.lead.resolved && r.lead.bpm > 0) out.push('A rise before an event can come from an arousal, a movement or a deep breath. The heart rate alone does not say which.');
-    return '<p class="er-note">' + esc(out.join(' ')) + '</p>';
+    return '<p class="nw-note">' + esc(out.join(' ')) + '</p>';
   }
 
-  /* Drawn at the width of its container, so that the labels keep their size on a phone. Each bin has the same
-     width. The bins before and after are 5 s, and the event is drawn in thirds of its own length. */
+  // the bins before and after are 5 s, and the event is drawn in thirds of its own length
   function chart(r, width) {
-    var W = Math.max(320, Math.min(1180, Math.round(width || 1180))),
-      H = W < 700 ? 260 : 340,
-      L = 52,
-      R = 14,
-      T = 26,
-      B = 34;
-    var p = r.profile;
-    var vals = p.own.concat(p.lo, p.hi).filter(known);
-    var lo = Math.min.apply(null, vals.concat(-1)) - 0.5,
-      hi = Math.max.apply(null, vals.concat(1)) + 0.5;
-    var w = (W - L - R) / BINS.length;
-    var x = function (i) {
-      return L + w * i;
-    };
-    var y = function (v) {
-      return T + ((H - T - B) * (hi - v)) / (hi - lo);
-    };
-    var i0 = REF_FROM / BIN,
-      i1 = i0 + PARTS;
-    var o = ['<svg class="fn-chart" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="Mean heart rate around the scored events, as a change from the level before them">'];
-    o.push(
-      '<rect x="' +
-        x(i0).toFixed(1) +
-        '" y="' +
-        T +
-        '" width="' +
-        (w * PARTS).toFixed(1) +
-        '" height="' +
-        (H - T - B) +
-        '" fill="#FFB84D" opacity=".14"><title>the event, in thirds of its length</title></rect>'
+    var from = REF_FROM / BIN,
+      to = from + PARTS;
+    return N.chart(
+      {
+        own: r.profile.own,
+        lo: r.profile.lo,
+        hi: r.profile.hi,
+        from: from,
+        to: to,
+        ticks: [
+          [0, '−90 s'],
+          [6, '−60'],
+          [12, '−30'],
+          [to + 6, '+30'],
+          [to + 12, '+60 s']
+        ],
+        least: 1,
+        pad: 0.5,
+        label: 'event',
+        aria: 'Mean heart rate around the scored events, as a change from the level before them',
+        inside: 'the event, in thirds of its length',
+        line: 'mean over ' + r.used.length + ' events'
+      },
+      width
     );
-    o.push('<text class="fn-tick" x="' + x(i0 + PARTS / 2).toFixed(1) + '" y="' + (T - 9) + '" text-anchor="middle">event</text>');
-    var st = hi - lo > 16 ? 5 : hi - lo > 7 ? 2 : 1;
-    for (var v = Math.ceil(lo / st) * st; v <= hi; v += st)
-      o.push(
-        '<line class="' +
-          (v === 0 ? 'fn-axis' : 'fn-grid') +
-          '" x1="' +
-          L +
-          '" x2="' +
-          (W - R) +
-          '" y1="' +
-          y(v).toFixed(1) +
-          '" y2="' +
-          y(v).toFixed(1) +
-          '"/><text class="fn-tick" x="' +
-          (L - 6) +
-          '" y="' +
-          (y(v) + 3.5).toFixed(1) +
-          '" text-anchor="end">' +
-          (v > 0 ? '+' : v < 0 ? '−' : '') +
-          Math.abs(v) +
-          '</text>'
-      );
-    [
-      [0, '−90 s'],
-      [6, '−60'],
-      [12, '−30'],
-      [i1 + 6, '+30'],
-      [i1 + 12, '+60 s']
-    ].forEach(function (k) {
-      o.push('<text class="fn-tick" x="' + x(k[0]).toFixed(1) + '" y="' + (H - 12) + '" text-anchor="' + (k[0] === 0 ? 'start' : k[0] === BINS.length ? 'end' : 'middle') + '">' + k[1] + '</text>');
-    });
-    BINS.forEach(function (_, i) {
-      if (p.lo[i] === null || p.hi[i] === null) return;
-      o.push(
-        '<rect x="' +
-          x(i).toFixed(1) +
-          '" y="' +
-          y(p.hi[i]).toFixed(1) +
-          '" width="' +
-          w.toFixed(1) +
-          '" height="' +
-          (y(p.lo[i]) - y(p.hi[i])).toFixed(1) +
-          '" fill="#9FB0C3" opacity=".22"><title>chance: 9 of 10 other placements lie in here</title></rect>'
-      );
-    });
-    var d = '',
-      on = false;
-    p.own.forEach(function (val, i) {
-      if (val !== null) d += (on ? 'L' : 'M') + (x(i) + w / 2).toFixed(1) + ' ' + y(val).toFixed(1);
-      on = val !== null;
-    });
-    o.push('<path d="' + d + '" fill="none" stroke="#3DE0D0" stroke-width="2"><title>mean over ' + r.used.length + ' events</title></path></svg>');
-    return o.join('');
   }
 
   function classTable(r) {
     return table(
       ['type', 'scored', 'used', badge('change') + ' before the start (bpm)', badge('change') + ' before to after (bpm)'],
       r.byClass.map(function (c) {
-        var few = '<span class="er-why">fewer than ' + MIN_EVENTS + '</span>';
+        var few = '<span class="nw-why">fewer than ' + MIN_EVENTS + '</span>';
         return row([esc(c.cls), String(c.scored), String(c.used), c.leadBpm === null ? few : signed(c.leadBpm), c.afterBpm === null ? few : signed(c.afterBpm)]);
       })
     );
@@ -584,32 +449,12 @@
             cell(e.ref, f),
             cell(e.lead, f),
             cell(e.after, f),
-            e.reason ? '<span class="er-why">' + esc(EVENT_WHY[e.reason]) + '</span>' : ''
+            e.reason ? '<span class="nw-why">' + esc(EVENT_WHY[e.reason]) + '</span>' : ''
           ]);
         })
       ) + (r.events.length > ROWS ? none(r.events.length - ROWS + ' more events are not listed. The figures above use them.') : '')
     );
   }
-  function clockNote(c) {
-    if (!c) return '';
-    if (c.shiftMs === null) return '<p class="er-note">' + esc('Reason in the clock file: ' + c.reason) + '</p>';
-    var min = Math.abs(c.offsetSec / 60).toFixed(1);
-    return (
-      '<p class="er-note">' +
-      badge('event') +
-      ' ' +
-      esc(
-        'The clock of the CPAP machine was ' +
-          min +
-          ' min ' +
-          (c.offsetSec < 0 ? 'behind' : 'ahead') +
-          (c.zoneShiftMin ? ', and it keeps a different time zone from the capture-host (' + c.zoneShiftMin + ' min)' : '') +
-          '. Each time here is on the clock of the capture-host.'
-      ) +
-      '</p>'
-    );
-  }
-
   function render(doc, r) {
     var put = function (id, html) {
       doc.getElementById(id).innerHTML = html;
@@ -619,14 +464,14 @@
     };
     show('result', true);
     doc.getElementById('verdict').textContent = JSON.stringify(verdictOf(r), null, 1);
-    put('tiles', r.used.length ? tiles(r) : '<div class="fn-card">' + none(WHY[r.reason]) + clockNote(r.clock) + '</div>');
+    put('tiles', r.used.length ? tiles(r) : '<div class="fn-card">' + none(why(r)) + N.clockNote(r.clock, badge('event')) + '</div>');
     show('cChart', !!r.profile);
     show('cTypes', r.byClass.length > 0);
     show('cEvents', r.byClass.length > 0);
-    if (r.t0Ms !== null) doc.getElementById('nightTag').textContent = day(r.t0Ms) + ', heartbeats ' + clock(r.t0Ms) + ' to ' + clock(r.t1Ms);
+    if (r.t0Ms !== null) doc.getElementById('nightTag').textContent = N.day(r.t0Ms) + ', heartbeats ' + clock(r.t0Ms) + ' to ' + clock(r.t1Ms);
     if (r.byClass.length) {
       put('types', classTable(r));
-      put('events', eventTable(r) + clockNote(r.clock));
+      put('events', eventTable(r) + N.clockNote(r.clock, badge('event')));
     }
     if (!r.profile) return;
     put('reading', reading(r));
@@ -635,50 +480,32 @@
   }
 
   function run(doc, files) {
-    var say = function (t) {
-      doc.getElementById('status').textContent = t;
-    };
     var recs = [],
       companions = [],
-      beats = [],
-      left = [],
-      read = 0;
-    var chain = Promise.resolve();
-    files.forEach(function (f) {
-      var role = classify(f.name);
-      if (!role) return;
-      chain = chain
-        .then(function () {
-          return role === 'events' ? f.arrayBuffer() : f.text();
-        })
-        .then(function (body) {
-          if (role === 'beats') beats = beats.concat(parseBeats(body).beats);
-          else if (role === 'events') recs.push(root.CpapEdf.readEDF(body));
-          else {
-            var c = root.CpapDsp.parseClockCompanion(JSON.parse(body), f.name);
-            if (!c) throw new Error('not a clock file');
-            companions.push(c);
-          }
-          read++;
-        })
-        .catch(function (e) {
-          left.push({ events: 'an event file', clock: 'the clock file', beats: 'a heartbeat file' }[role] + ' (' + (e && e.message) + ')');
-        });
-    });
-    return chain.then(function () {
+      beats = [];
+    return N.readAll(
+      files,
+      classify,
+      {
+        events: function (body) {
+          recs.push(root.CpapEdf.readEDF(body));
+        },
+        clock: function (body, name) {
+          companions.push(N.clockFile(body, name));
+        },
+        beats: function (body) {
+          beats = beats.concat(parseBeats(body).beats);
+        }
+      },
+      { events: 'an event file', clock: 'the clock file', beats: 'a heartbeat file' }
+    ).then(function (said) {
       var r = analyse(recs, companions, beats);
       render(doc, r);
-      say(read + ' files read' + (left.length ? ' · not readable: ' + left.join(' · ') : ''));
+      doc.getElementById('status').textContent = said;
       return r;
     });
   }
-
-  if (typeof document !== 'undefined' && document.getElementById && document.getElementById('fileInput')) {
-    document.getElementById('fileInput').addEventListener('change', function (e) {
-      var files = Array.from(e.target.files || []);
-      if (files.length) run(document, files);
-    });
-  }
+  N.onFiles(run);
 
   var api = {
     MIN_EVENTS: MIN_EVENTS,

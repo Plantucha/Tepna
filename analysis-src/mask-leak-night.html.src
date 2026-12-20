@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<!-- mask-leak-night.html — Tepna · Copyright 2026 Michal Planicka · SPDX-License-Identifier: Apache-2.0
+     One night's mask leak and oxygen — the landing page for the monitor's "Mask leak" click.
+     tools/build-analysis.mjs inlines the stylesheets and scripts. Edit this file and
+     mask-leak-night.js, then run the bundler again. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>This night's mask leaks — what did the oxygen do?</title>
+<link rel="stylesheet" href="ans-design.css">
+<link rel="stylesheet" href="fused-night.css">
+<link rel="stylesheet" href="night-windows.css">
+</head>
+<body class="fn-page">
+<noscript>
+  <div style="max-width:640px;margin:40px auto;padding:24px;line-height:1.55;color:#e6edf6">
+    <h1>This night's mask leaks</h1>
+    <p>This page needs JavaScript. It reads the mask leak and the SpO₂ of one night in your browser: no upload, no account.</p>
+  </div>
+</noscript>
+<div class="wrap">
+  <div class="nw-head">
+    <h1>What did the oxygen do during high leak?</h1>
+    <span class="nw-tag" id="nightTag">no night loaded</span>
+    <span class="nw-status" id="status" role="status"></span>
+  </div>
+  <p class="nw-lede">The CPAP machine stores the mask leak, and the ring stores SpO₂. This page takes each stretch above 24 L/min that lasts a minute or more, and compares the SpO₂ inside it with the 5 min on each side. It then compares the result with the <b>same stretches moved to other times of the same night</b>, so a change that any part of the night gives does not count.</p>
+  <p class="nw-drop">The monitor's <b>Mask leak</b> click loads a night here. <label><input id="fileInput" type="file" multiple><span>Or choose files</span></label>: the night's <code>…_PLD.edf</code>, <code>Tepna_CPAPCLOCK.json</code> and <code>Wellue_O2Ring-S_…_SPO2.csv</code>.</p>
+  <div id="result" hidden>
+    <div class="nw-tiles" id="tiles"></div>
+    <div class="fn-grid">
+      <section class="fn-card fn-wide" id="cChart"><h4>SpO₂ around high leak</h4><div class="nw-note" id="chartBadge"></div><div id="chart"></div><p class="nw-note">The line is the mean of this night's stretches. The grey band holds 9 of 10 other placements of them. The finger follows the lung by about 20 s, so a change shows late.</p><div id="reading"></div></section>
+      <section class="fn-card fn-wide" id="cStretches"><h4>Each stretch</h4><div id="stretches"></div></section>
+    </div>
+    <details class="nw-note"><summary>The verdict of this night, for other tools</summary><pre class="nw-scroll" id="verdict"></pre></details>
+  </div>
+  <p class="nw-foot">SpO₂ counts only while the CPAP machine recorded. Personal self-quantification, not a medical device. Nothing leaves this computer. Apache-2.0</p>
+</div>
+<script src="entrance-guard.js"></script>
+<script src="clock.js"></script>
+<script src="metric-registry.js"></script>
+<script src="verdict.js"></script>
+<script src="cpapdex-edf.js"></script>
+<script src="cpapdex-dsp.js"></script>
+<script src="night-windows.js"></script>
+<script src="mask-leak-night.js"></script>
+</body>
+</html>
