@@ -2,7 +2,7 @@
 Copyright 2026 Michal Planicka
 SPDX-License-Identifier: Apache-2.0
 -->
-**Status:** IN-PROGRESS (verified 2026-12-17: the clock agreement report of §2a is BUILT, and a night click opens it as the *Clocks* column of the *Fused & derived* tab. The other reports of §2 and the rest of §2c are not built. Triage of 2026-11-04 (Magpie): no other §2a producer has a link from `capture-host/monitor.html`) · **Created:** 2026-10-11 · **Owner ask:** 2026-10-11 ("any ideas what other reports to put in fused and derived? what else can be calculated?", then "Fusion reports: i like it, write it up") · **Surface:** the Nights view's *Fused & derived* tab (proposal relayed 2026-10-11)
+**Status:** IN-PROGRESS (verified 2026-12-17: the clock agreement report of §2a is BUILT, and a night click opens it as the *Clocks* column of the *Fused & derived* tab. On 2026-12-19 the heart response of §2b is BUILT for the scored events, as the *Event response* column, and §7 gives the measured reason for no CPAP ↔ SpO₂ column. The other reports of §2 and the rest of §2c are not built. Triage of 2026-11-04 (Magpie): no other §2a producer has a link from `capture-host/monitor.html`) · **Created:** 2026-10-11 · **Owner ask:** 2026-10-11 ("any ideas what other reports to put in fused and derived? what else can be calculated?", then "Fusion reports: i like it, write it up") · **Surface:** the Nights view's *Fused & derived* tab (proposal relayed 2026-10-11)
 
 # Fusion reports — what the box's recordings can answer together
 
@@ -31,7 +31,7 @@ Rule 0, run on rig with the bge-m3 index on 2026-10-11:
 | report | inputs | question | what exists | missing |
 |---|---|---|---|---|
 | **Apnea typing** | H10 or Verity motion (MotionDex effort) + AirSense events | Is each CPAP-scored event obstructive (effort continues) or central (no effort)? | Integrator fusion, `APNEA-TYPING-FUSION-2026-07-18` (DONE): MotionDex's per-epoch effort series ingested by the Integrator | A column of its own; today it is one card inside the Integrator, which does not open in the browser (its fold runs on rig, `CAPTURE-HOST-INTEGRATOR-FOLD-2026-07-24`) |
-| **CPAP ↔ SpO₂ coupling** | AirSense events + O2Ring desaturations | Do the ring's desaturations coincide with the CPAP's events more often than chance? | `tools/cpap-oxy-couple.mjs`: event↔event match with a circular time-shift null (±5–15 min), reported as lift; primitive `event-coupling.js` (`EVENT-COUPLING-2026-07-13`, REFERENCE) | A browser page or a box-side run per night; it is a Node CLI over a corpus today |
+| **CPAP ↔ SpO₂ coupling** | AirSense events + O2Ring desaturations | Do the ring's desaturations coincide with the CPAP's events more often than chance? | `tools/cpap-oxy-couple.mjs`: event↔event match with a circular time-shift null (±5–15 min), reported as lift; primitive `event-coupling.js` (`EVENT-COUPLING-2026-07-13`, REFERENCE) | **Not built, and one night cannot answer it** (measured 2026-12-19, §7): no archived night holds enough of both event types for its own chance level. The pooled CLI stays the report |
 | **Breathing-rate check** | H10 chest ACC + AirSense flow | Does the chest strap's breathing rate agree with the CPAP's flow? | `resp-acc-analysis.html` ("Chest-ACC respiratory rate vs CPAP flow"); ECG-derived respiration in ECGDex (`ECGDEX-EDR-RESP-ACCURACY-2026-07-31`, DONE, with a known 8–12/min band left open) | A per-night route: the page takes a night's files from the Nights click the way the trio and PAT pages do |
 | **Clock agreement** | any two or more devices' CLOCK sidecars | Did the devices' clocks agree all night, and where did one step? | `DexClock.hostAxis` (Clock Contract §7), `CROSS-DEVICE-DRIFT-AND-CLOSURE-2026-08-01` (DONE: drift is measured and bounded by the host axis); every night folder carries `Tepna_*_CLOCK.csv` | **Built 2026-12-17:** `clock-agreement-night.html`, which the *Clocks* column opens. It reads the packet arrival logs (each row pairs a device stamp with a host stamp) and the host clock logs. It reads a change of the offset between two devices, and not the offset itself, because each connection has its own link delay |
 
@@ -40,7 +40,7 @@ Rule 0, run on rig with the bge-m3 index on 2026-10-11:
 | report | inputs | question | piece that exists | missing |
 |---|---|---|---|---|
 | **Events by body position** | H10 chest ACC (posture) + AirSense events + O2Ring desaturations | Events per hour supine vs lateral vs prone. Is the apnea positional? | MotionDex body position (gravity-vector decomposition: supine / lateral / prone / upright, `motiondex-dsp.js`) | The join: each event placed on the posture timeline; time-in-position as the denominator |
-| **Heart response per event** | H10 (RR) + AirSense events or O2Ring desaturations | For each event: how far heart rate rose, and how deep SpO₂ fell after it, i.e. how hard each event hits rather than how many there were | `event-coupling.js` windows; ECGDex RR; OxyDex desaturation detection | Event-triggered windows around each event, with a shuffled-onset null so a heart-rate rise that happens anyway is not credited to the event |
+| **Heart response per event** | H10 (RR) + AirSense events or O2Ring desaturations | For each event: how far heart rate rose, and how deep SpO₂ fell after it, i.e. how hard each event hits rather than how many there were | `event-coupling.js` windows; ECGDex RR; OxyDex desaturation detection | **Built 2026-12-19 for the scored events:** `event-response-night.html`, which the *Event response* column opens. The events keep their spacing and move round the night for the null. The archive shows the rise BEFORE the event and not after it (§7). Not built: how deep SpO₂ falls after each event |
 | **Mask leak vs oxygen** | AirSense leak (EDF) + O2Ring SpO₂ | Does SpO₂ fall during high-leak stretches? | CPAPDex reads leak; OxyDex SpO₂ | The join and its null (leak and desaturation both cluster late in the night, so time-of-night must be controlled) |
 | **Across nights** | many nights | Trends: solid-night rate, events per hour, ODI, HRV week over week; change after a CPAP setting change | `treatment-response-analysis.html` (change-point method, validated on planted data); `sensor-trio-power-analysis.html` | A third tab on the Nights view, fed by the per-night exports, not a per-night column |
 
@@ -124,9 +124,9 @@ A collector must sample it. Vigil's own chrony history needs no collector: `CLOC
 ## 5 · Order
 
 1. **Timing and disruptors (§2c)**, which includes clock agreement, because every other report's honesty depends on it. Its passive-collector A/B (§2c requirement 2) runs before anything else in this brief.
-2. **Apnea typing** and **CPAP ↔ SpO₂ coupling**: built and validated, so only the route to a night is absent.
+2. **Apnea typing**: built, so only the route to a night is absent. (**CPAP ↔ SpO₂ coupling** stood here until 2026-12-19; §7 says why it gets no column.)
 3. **Events by body position**: the most useful new join, with the posture half already shipped.
-4. **Heart response per event**, then **mask leak vs oxygen**.
+4. **Heart response per event** (built 2026-12-19, §7), then **mask leak vs oxygen**.
 5. **Across nights**, once at least two of the above emit per-night verdicts it can trend.
 
 ## 6 · Done when
@@ -136,3 +136,25 @@ This brief is DONE when each report in §2 is one of:
 - moved to `briefs/RESIDUE.md` with the measured reason it cannot be built.
 
 No report counts as done because its column renders. The click must load the night and run the analysis.
+
+## 7 · What the archive said (2026-12-19)
+
+**Heart response per event.** The module of the page read each archived CPAP night, and 75 nights gave an answer
+over 882 events (856 central apneas). Of the other nights, 234 have no clock file and 26 have under 5 usable events.
+Another 4 have no heartbeats, and 2 have too few places to compare with.
+
+| change of mean heart rate | nights above chance | median (10 to 90 %) | smallest change a night resolves, median |
+|---|---|---|---|
+| 15 s before the start, over 90 to 30 s before it | 56 of 75, each one up | +6.0 bpm (1.4 to 12.4) | 3.4 bpm |
+| 15 s after the end, over the 15 s before the start | 64 of 75, each one down | −8.2 bpm (−14.6 to −3.7) | 3.8 bpm |
+
+- The question of §2b asked how far heart rate rises after an event. On this corpus it does not rise.
+- It peaks in the 10 s before the start. By the end of the event it is below its earlier level.
+- A rise before a central apnea agrees with an arousal, a movement or a deep breath that comes first. The heart
+  rate alone does not separate the three.
+- The windows came from the pooled profile of the same archive. This is a description, not a blind test.
+- One subject on CPAP, and 25 obstructive apneas in all: nothing here speaks for them.
+
+**CPAP ↔ SpO₂ coupling.** `event-coupling.js` refuses a night below 3 hits expected by chance. Of 143 nights with
+both event types, none reaches 3 in a window of 30, 60 or 90 s. The median night expects 0.01 to 0.05. A column with
+that report gives a refusal each night, so the report stays a pooled one.

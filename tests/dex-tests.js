@@ -35532,6 +35532,185 @@
        only `refusals.push` in the file is the one inside it. Verified by mutation, not assumed —
        deleting the `!nightSaidSomething` block reds assertion 2; re-introducing a bare
        `refusals.push` at any exit reds assertion 1. */
+    /* ════ THE EVENT RESPONSE PAGE — the heart rate around each scored event, EXECUTED on planted nights ════
+       `event-response-night.js` feeds the monitor's Event response column. Each night below is a beat series built
+       from a stated heart rate, with events at stated host times. The card's stamps are then made from those times
+       with a machine offset and another time zone, so a reader that drops either term misses the planted change. */
+    group('Event response — a planted change of heart rate comes back as planted', 'clock · cpap · analysis · known-answer · §∅', function (T) {
+      var src = (env.sources || {})['event-response-night.js'];
+      if (src == null) {
+        T.ok('event-response-night.js is wired into this lane', false, 'absent from env.sources, so nothing here would run');
+        return;
+      }
+      if (!env.CpapDsp) {
+        T.skip('CpapDsp.clockAlignment', 'CPAPDex not co-loaded in this runner');
+        return;
+      }
+      var els = {};
+      var doc = {
+        getElementById: function (id) {
+          // the page boots from its file input; this stub has none, so only the calls below run it
+          if (id === 'fileInput') return null;
+          return els[id] || (els[id] = { innerHTML: '', textContent: '', hidden: false, clientWidth: 360 });
+        }
+      };
+      var realm = {
+        DexClock: env.DexClock,
+        CpapDsp: env.CpapDsp,
+        CpapEdf: env.CpapEdf,
+        Verdict: env.Verdict,
+        MetricRegistry: {
+          badge: function (tier) {
+            return '<i class="ev">' + tier + '</i>';
+          }
+        }
+      };
+      new Function('self', 'document', 'module', src)(realm, doc, undefined);
+      var R = realm.EventResponseNight;
+      var SEC = 1000,
+        MIN = 60 * SEC,
+        T0 = Date.UTC(2026, 0, 10, 22, 0, 0),
+        HOURS = 6;
+      var DEVICE_ZONE = -240,
+        HOST_ZONE = -300,
+        OFFSET = 1290; // the machine's clock is 21.5 min ahead, and it keeps a zone one hour east of the host's
+      var SHIFT = (HOST_ZONE - DEVICE_ZONE) * MIN - OFFSET * SEC;
+      function companion(over) {
+        var t0 = (T0 - SHIFT - DEVICE_ZONE * MIN) / SEC;
+        var o = { schema: 'tepna.cpap-clock/1', night: '2026-01-10', offsetSec: OFFSET, deviceZoneMin: DEVICE_ZONE, hostZoneMin: HOST_ZONE, windowDeviceEpochS: [t0 - 43200, t0 + 43200], anchors: 9 };
+        Object.keys(over || {}).forEach(function (k) {
+          o[k] = over[k];
+        });
+        return env.CpapDsp.parseClockCompanion(o, 'Tepna_CPAPCLOCK.json');
+      }
+      // start of each event in minutes from T0; the spacing is uneven, so no shift of the set lands on itself
+      var STARTS = [21, 34.5, 52, 61, 83.5, 97, 121, 139.5, 162, 188, 201.5, 229, 247, 271.5, 290, 318];
+      var DUR = 20;
+      function rec(cls, starts) {
+        return {
+          clock: { t0Ms: T0 - SHIFT },
+          annotations: (starts || STARTS).map(function (m) {
+            return { class: cls || 'Central Apnea', tMs: T0 + m * MIN + DUR * SEC - SHIFT, durSec: DUR };
+          })
+        };
+      }
+      // 60 bpm with a slow wander of 2 bpm; `by` is added from 15 s before each start to the end of the event
+      function beats(by, hole) {
+        var out = [],
+          t = T0;
+        while (t < T0 + HOURS * 60 * MIN) {
+          var bpm = 60 + 2 * Math.sin((t - T0) / (17 * MIN));
+          for (var i = 0; i < STARTS.length; i++) {
+            var rel = t - T0 - STARTS[i] * MIN;
+            if (rel >= -15 * SEC && rel < DUR * SEC) bpm += by;
+          }
+          t += 60000 / bpm;
+          if (!hole || t < hole[0] || t > hole[1]) out.push({ tMs: t, rr: 60000 / bpm });
+        }
+        return out;
+      }
+      function near(a, b, tol) {
+        return a !== null && Math.abs(a - b) <= tol;
+      }
+
+      // ── which files, and the beats of one ──
+      T.eq('the event file', R.classify('cpap/DATALOG/20260110/20260110_220000_EVE.edf'), 'events');
+      T.eq('the clock file', R.classify('cpap/DATALOG/20260110/Tepna_CPAPCLOCK.json'), 'clock');
+      T.eq('the beats of the chest strap', R.classify('2026-01-10/Polar_H10_SN01_20260110220000_RR.txt'), 'beats');
+      T.eq('a flow file is none of them', R.classify('20260110_220000_BRP.edf'), null);
+      var got = R.parseBeats('Phone timestamp;RR-interval [ms]\n2026-01-10T22:00:10.000;1000\n2026-01-10T22:00:12.000;900\n2026-01-10T22:00:12.000;1100\n2026-01-10T22:00:14.000;5000\n');
+      T.eq(
+        'two beats of one packet get two times, the last at the stamp',
+        JSON.stringify(
+          got.beats.map(function (b) {
+            return (b.tMs - T0) / SEC;
+          })
+        ),
+        '[10,12,10.9]'
+      );
+      T.eq('an interval of 5 s is no heartbeat, and it is counted', got.outOfRange, 1);
+
+      // ── the clock: both terms, and the stamp as the end of the event ──
+      var one = R.eventsOf(rec(), [companion()]).events[0];
+      T.eq('the event starts at the planted host time', one.startMs, T0 + STARTS[0] * MIN);
+      T.eq('the stamp is its end', one.endMs, T0 + STARTS[0] * MIN + DUR * SEC);
+
+      // ── a planted rise of 10 bpm before and during each event ──
+      // The tolerance is one beat: an interval that starts before the change keeps the old length, at most 1 s of 15 s.
+      var up = R.analyse([rec()], [companion()], beats(10));
+      T.eq('each event is used', up.used.length, STARTS.length);
+      T.ok('the rise before the start comes back', near(up.lead.bpm, 10, 0.7), JSON.stringify(up.lead));
+      T.ok('and the fall after the end', near(up.after.bpm, -10, 0.7), JSON.stringify(up.after));
+      T.eq('both are more than chance', JSON.stringify([up.lead.resolved, up.after.resolved]), '[true,true]');
+      T.ok('the chart bin before the start shows it', near(up.profile.own[17], 10, 1.5), String(up.profile.own[17]));
+      T.ok('the chart bin 60 s before does not', near(up.profile.own[5], 0, 1), String(up.profile.own[5]));
+      var down = R.analyse([rec()], [companion()], beats(-8));
+      T.ok('a planted fall comes back with its sign', near(down.lead.bpm, -8, 0.7) && down.lead.resolved, JSON.stringify(down.lead));
+
+      // ── the control: the same events on a heart that does nothing ──
+      var flat = R.analyse([rec()], [companion()], beats(0));
+      T.eq('a night with no change resolves none', JSON.stringify([flat.lead.resolved, flat.after.resolved]), '[false,false]');
+      T.ok('and it says what it could have resolved', flat.lead.needBpm > 0 && flat.lead.needBpm < 2, String(flat.lead.needBpm));
+
+      // ── a wrong clock loses the planted change, so the test above did read the zone ──
+      var hourOff = R.analyse([rec()], [companion({ hostZoneMin: DEVICE_ZONE })], beats(10));
+      T.ok('one hour off reads no such rise', hourOff.lead !== null && Math.abs(hourOff.lead.bpm) < 5, JSON.stringify(hourOff.lead));
+
+      // ── refusals, each under its own name and with no figure ──
+      function refuses(name, r, reason) {
+        T.eq(name, JSON.stringify([r.reason, r.lead, r.after]), JSON.stringify([reason, null, null]));
+      }
+      refuses('no event file', R.analyse([], [companion()], beats(10)), 'no-event-file');
+      refuses('a card with no scored event', R.analyse([rec('Recording starts')], [companion()], beats(10)), 'no-scored-event');
+      refuses('no clock file', R.analyse([rec()], [], beats(10)), 'no-cpap-clock');
+      refuses('a clock file whose host zone is not known', R.analyse([rec()], [companion({ hostZoneMin: null, hostZoneReason: 'host-zone-unstated' })], beats(10)), 'no-cpap-clock');
+      refuses('no beats', R.analyse([rec()], [companion()], []), 'no-beats');
+      refuses('four events are too few', R.analyse([rec(null, STARTS.slice(0, 4))], [companion()], beats(10)), 'under-5-events');
+
+      // ── a gap in the beats removes the events it touches, and no other ──
+      var hole = R.analyse([rec()], [companion()], beats(10, [T0 + 82 * MIN, T0 + 100 * MIN]));
+      T.eq('the two events in the gap are left out with the reason', JSON.stringify(hole.excluded), '{"beats-do-not-fill-the-windows":2}');
+      T.eq('and have no rate', JSON.stringify([hole.events[4].lead, hole.events[4].ref]), '[null,null]');
+      T.ok('the others still answer', hole.used.length === STARTS.length - 2 && near(hole.lead.bpm, 10, 0.7), JSON.stringify(hole.lead));
+
+      // ── two copies of the card are one night; two types are two rows ──
+      T.eq('a second copy of the events adds none', R.analyse([rec(), rec()], [companion()], beats(10)).events.length, STARTS.length);
+      var mixed = R.analyse([rec(null, STARTS.slice(0, 12)), rec('Obstructive Apnea', STARTS.slice(12))], [companion()], beats(10));
+      T.eq(
+        'each type has its own count, and a type with under 5 events has no mean',
+        JSON.stringify(
+          mixed.byClass.map(function (c) {
+            return [c.cls, c.scored, c.used, c.leadBpm === null];
+          })
+        ),
+        '[["Central Apnea",12,12,false],["Obstructive Apnea",4,4,true]]'
+      );
+
+      // ── the verdict: one valid object for each kind of night ──
+      [
+        ['a night with the change', up, 'PASS', [16, 16, 0]],
+        ['a night with none', flat, 'FAIL', [16, 16, 0]],
+        ['a gap takes its events out of the count', hole, 'PASS', [14, 16, 2]],
+        ['a night with four events', R.analyse([rec(null, STARTS.slice(0, 4))], [companion()], beats(10)), 'UNDERPOWERED', [4, 4, 0]],
+        ['a night with no clock', R.analyse([rec()], [], beats(10)), 'NOT_RUN', [0, 16, 16]],
+        ['no files at all', R.analyse([], [], []), 'NOT_RUN', [0, 0, 0]]
+      ].forEach(function (c) {
+        var v = R.verdictOf(c[1]);
+        var ok = env.Verdict.validate(v);
+        T.eq(c[0] + ' gives ' + c[2], JSON.stringify([v.status, v.population.checked, v.population.eligible, v.population.excluded]), JSON.stringify([c[2]].concat(c[3])));
+        T.ok('and the object is valid', ok.ok === true, JSON.stringify(ok.errors));
+      });
+
+      // ── the page ──
+      R.render(doc, up);
+      T.ok('the tiles carry the change and its grade', /experimental/.test(els.tiles.innerHTML) && /\+10\.\d bpm|\+9\.\d bpm/.test(els.tiles.innerHTML), els.tiles.innerHTML.slice(0, 400));
+      T.ok('the reading names the direction', /rises before an event/.test(els.reading.innerHTML), els.reading.innerHTML);
+      T.ok('the chart is drawn at the width of its container', /viewBox="0 0 360 260"/.test(els.chart.innerHTML), els.chart.innerHTML.slice(0, 120));
+      T.ok('no figure is NaN or undefined', !/NaN|undefined|Infinity/.test(els.tiles.innerHTML + els.chart.innerHTML + els.types.innerHTML + els.events.innerHTML), '');
+      R.render(doc, R.analyse([rec()], [], beats(10)));
+      T.ok('a night with no clock says so and draws no chart', /clock of the CPAP machine is not known/.test(els.tiles.innerHTML) && els.cChart.hidden === true, els.tiles.innerHTML);
+    });
+
     /* ════ THE CLOCK PAGE — one night's device clocks against the host, EXECUTED on planted nights ════════
        `clock-agreement-night.js` feeds the monitor's Clocks column. Each night below is built from a known
        rate, a known step and a known gap, as the two files the capture host writes, so every assertion holds
