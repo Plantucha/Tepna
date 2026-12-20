@@ -858,6 +858,7 @@ def main(argv=None) -> int:
         # The wall time belongs to the RUN and every function shares it. A function's own cost is the test
         # time that mutmut recorded for its mutants, printed on its success line.
         _secs = time.monotonic() - _t0
+        print(f"    {module}: the run took {_secs:.0f}s", flush=True)
         for g in globs:
             _attempted += 1
             if r.get("refused_memory"):

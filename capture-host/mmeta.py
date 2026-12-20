@@ -129,7 +129,7 @@ def mutant_seconds(meta_path: Path, glob: str) -> "float | None":
     meta holds a duration per mutant, and the sum is what separates a slow function from a wide one."""
     try:
         durations = json.loads(Path(meta_path).read_bytes())["durations_by_key"]
-        mine = [v for k, v in durations.items() if v is not None and k.startswith(glob.rstrip("*"))]
+        mine = [v for k, v in durations.items() if v is not None and k.startswith(glob.removesuffix("*"))]
         return sum(mine) if mine else None
     except (OSError, ValueError, KeyError, TypeError, AttributeError):
         return None
