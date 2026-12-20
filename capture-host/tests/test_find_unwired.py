@@ -24,9 +24,25 @@ from _srcscan import module_source  # noqa: E402
 
 import find_unwired  # noqa: E402
 
+# The modules whose mutmut-generated form makes a scan of the real tree take minutes. MEASURED 2026-12-20
+# over `capture.py` with the 964 mutants of ONE function (33 MB of text): six scans of the real tree cost
+# 1538 s of a 1569 s suite, inside the pass that mutmut runs in one process before its first mutant.
+_HEAVY_WHEN_GENERATED = ("capture.py", "webmon.py")
+
 
 @pytest.fixture(scope="session")
-def tree_scan():
+def authored_tree():
+    """Skip a scan of the REAL tree when a heavy module holds mutants.
+
+    No kill is lost. The tool reads text and imports none of these modules, and the text is the same for
+    every mutant of a run: mutmut selects a mutant through the environment, not through the file. Any other
+    generated module (`verdict.py`, say) leaves these tests in force, because the tool does import that one."""
+    for name in _HEAVY_WHEN_GENERATED:
+        module_source(name)
+
+
+@pytest.fixture(scope="session")
+def tree_scan(authored_tree):
     """ONE `find_unwired.scan()` of the unmodified tree, shared by every test that asks the real tree a
     question about itself.
 
@@ -76,7 +92,7 @@ def test_a_CALLBACK_REFERENCE_counts_as_wired(tree_scan):
     assert "unarchived_nights" not in dead, "same, in the disk-guard loop"
 
 
-def test_the_report_is_ADVISORY_and_always_exits_zero():
+def test_the_report_is_ADVISORY_and_always_exits_zero(authored_tree):
     """A hard gate here fails on every declarative constant and CLI entry point, and a gate people
     silence is worse than no gate — the same failure one level up from the one this finds."""
     assert find_unwired.main([]) == 0
@@ -170,7 +186,7 @@ def test_the_scanner_does_NOT_count_its_own_allowlist_as_usage(tree_scan):
     assert "is_offline_cmd" in allowed and "oxy_is_finalized" in allowed
 
 
-def test_every_allowlisted_function_still_appears_in_the_report(capsys):
+def test_every_allowlisted_function_still_appears_in_the_report(authored_tree, capsys):
     """The count line must separate the two populations, so a growing allowlist is visible rather than
     quietly shrinking the finding list."""
     find_unwired.main([])
@@ -208,7 +224,7 @@ def test_check_mode_PASSES_when_everything_is_wired_or_explained(tmp_path, monke
     assert "0 unexplained" in capsys.readouterr().out
 
 
-def test_a_BARE_run_still_exits_zero_so_it_can_be_read_without_gating():
+def test_a_BARE_run_still_exits_zero_so_it_can_be_read_without_gating(authored_tree):
     """The report stays usable as a report. Only `--check` enforces."""
     assert find_unwired.main([]) == 0
 
@@ -527,7 +543,7 @@ def test_THE_KNOWN_SUBJECTS_ARE_EXPLAINED_NOT_SILENT(tree_scan):
         assert rows[mod]["allowed"], f"{mod} is unexplained"
 
 
-def test_AN_UNEXPLAINED_MODULE_ACTUALLY_REDS_CHECK():
+def test_AN_UNEXPLAINED_MODULE_ACTUALLY_REDS_CHECK(authored_tree):
     """⚠️ THE FIRST VERSION OF SCAN 6 REPORTED WITHOUT GATING.
 
     It printed its findings and `--check` still exited 0, because `main()`'s verdict summed the other
