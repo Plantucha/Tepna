@@ -242,7 +242,13 @@ export function pool(rows, { draws = DRAWS } = {}) {
   const kept = rows.filter((r) => !r.refused),
     refused = {};
   for (const r of rows) if (r.refused) refused[r.refused] = Object.hasOwn(refused, r.refused) ? refused[r.refused] + 1 : 1;
-  const byNight = [...Map.groupBy(kept, (r) => r.night).values()];
+  // A loop and not `Map.groupBy`: CI runs Node 20, and that method came with Node 21.
+  const nights = new Map();
+  for (const r of kept) {
+    if (!nights.has(r.night)) nights.set(r.night, []);
+    nights.get(r.night).push(r);
+  }
+  const byNight = [...nights.values()];
   let seed = 7;
   const rnd = () => {
     seed = (seed * 16807) % 2147483647;
