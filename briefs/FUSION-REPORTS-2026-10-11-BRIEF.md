@@ -171,8 +171,8 @@ CPAP night, and 33 nights gave an answer over 180 stretches and 16.8 h.
   leak under the ring, and 1 has too few places to compare with.
 - One subject on CPAP, on a machine that holds its pressure against a leak. A larger leak can act otherwise.
 
-**Breathing-rate check (2026-12-20).** The code held the rule before the page read its first night. The strap must be
-closer to the flow than at most 1 in 40 other times of the same night. It must also be 2 br/min or less apart on
+**Breathing-rate check (2026-12-20).** The code held the rule before the page read its first night. At most
+1 in 40 other times of the same night can be as close as the strap. The strap must also be 2 br/min or less apart on
 average, over 120 windows or more. The page module read each archived CPAP night, and 102 nights gave an answer over
 77,785 windows of 60 s. The windows start 30 s apart.
 
