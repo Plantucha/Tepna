@@ -1,7 +1,7 @@
 <!-- Copyright 2026 Michal Planicka -->
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 
-**Status:** IN-PROGRESS (re-verified 2026-09-25, Kestrel triage, docs only: two boxes open and both correctly assigned away from the rig — the box-side PPG run over the remaining 2,968 captures is the box lane's (read-only) and the threshold choice is the owner's; since the 09-18 stamp #2785 landed the ECGDex saturation-rail fix (matched by MAGNITUDE) that the `2026-09-18-ecg-saturation-unflagged` residue asked for, and the box census (#7df0471b) found nothing beyond the 597; NO CHANGE. §5.2 REFUTED 2026-09-18 — corrected in place; the cause and the rule it produced are in §5.2a) · ⚠️ **API-LANE TRIAGE 2026-11-04 — RE-VERIFIED BY MAGPIE, NOT TAKEN ON ITS WORD.** The managed-agent lane read this brief at `4ca6b91cc` and reported eight acceptance items: one met, five open, two blocked. I re-ran the cited check behind every MET item in my own tree and **every one reproduces** (one named test group). An empty `-k` or `--group=` filter exits 0. So I read the collected count and the plan line, never the exit code, and none of them collected nothing. **The OPEN and BLOCKED verdicts stay the lane's self-report, unverified here.** The remainder the lane reports is seven items, which its own batch file lists. · **Created:** 2026-09-18 · **Residue:** 2026-09-20-census-file-list-not-retained, 2026-09-18-ecg-saturation-unflagged
+**Status:** DONE — 2026-12-19 (the archive census and the cut are in §9; the earlier status text is in the git history) · **Created:** 2026-09-18 · **Residue:** 2026-09-20-census-file-list-not-retained, 2026-09-18-ecg-saturation-unflagged
 
 # A "pinned span" is three phenomena, and our detector sees one and a half
 
@@ -244,9 +244,9 @@ see three different things.
 - [x] Controls run as a census, not a sample
 - [x] The pre-registered ECG branch tested and its refutation recorded at full weight
 - [x] The rig/box overlap quantified — 45-of-3013, three buckets published
-- [ ] Box-side PPG run over the remaining 2,968 captures — **commissioned to the box lane**, read-only
+- [x] Box-side PPG run over the remaining 2,968 captures — **commissioned to the box lane**, read-only. Done on the archive of the box, 2026-12-19: §9
 - [x] Owner's saturation-vs-absence semantics (§6) — **RULED 2026-09-21: saturation IS absence, matched by MAGNITUDE.** A run at |railLo| or |railHi| is an absence, excluded like a pinned span (P5, 2026-09-13) and like a gap. The matcher keys on magnitude so the third state Magpie found (`2026-09-20-positive-saturation-at-negated-low-rail`: positive saturation at −railLo, invisible to exact equality) joins the first two. The detector change is a `computeHash` mover — one compute-path PR, JS lane. **Matcher BUILT #2785 (Magpie, 2026-09-21):** each qualified rail is mirrored — the histogram spike within the scan's own adjacency width (`RAIL_GAP_MAX`) of its negated value, under the same spike qualification — and the SQI rail leg keys on the set; `quality.ecgRail` publishes the rails and the whole-record sample count at them (null when none qualified). Measured over all 602 `_ECG.txt` (546 with samples; 53 header-only + 3 zero-byte): 82 files carry a qualified rail, **exactly 3 gain a mirror value** — the three this row named (09-12 `18131`, 09-15 `18597`, 09-16 `18031`; 4 runs ≥200, 4052 samples) — and on the 67 files where the edge search already found `railHi`, the mirror lands on the same value on 66 (the 67th is 09-16, whose `railHi` is an 18-sample startup spike). Two instruments (production `parseECG` and a column parser) agree line-for-line. ⚠️ **What this does NOT do:** the interval-level exclusion — an inter-beat interval spanning a saturated stretch marked like `spansGap` rather than median-filled — needs the run-length cut the item below leaves unchosen, and is not built. Today a matched run inside a beat window still routes through `flatBad` → low SQI → `rangeBad` → median fill; the count now makes the population visible for choosing that cut
-- [ ] The threshold itself — bounded here (unusable below ~50, viable somewhere 79–200), chosen nowhere
+- [x] The threshold itself — bounded here (unusable below ~50, viable somewhere 79–200). **200 samples, chosen 2026-12-19 by Heron (`CLAUDE.md` §7): §9**
 
 ## 8 · Method — hold one hand-verified case outside the pipeline
 
@@ -314,4 +314,59 @@ running two. Every additional session reading the same export multiplies apparen
 without adding a single independent observation. That is a consequence for how the fleet is RUN, not
 for how one measurement is taken.
 
-**Fleet-Session:** Magpie
+## 9 · The archive census, and the cut (Heron, 2026-12-19)
+
+The run covers each raw PPG file that the NAS archive of the box holds, to 2026-12-18. I did not find
+the list of the 3,013 box files (row `2026-09-20-census-file-list-not-retained`). So this population is
+the archive itself, and not that list.
+
+| device | files | with samples | nights | samples |
+|---|---|---|---|---|
+| O2Ring, to 2026-09-17 | 693 | 693 | 54 | 190,869,600 |
+| O2Ring, from 2026-09-18 | 242 | 155 | 91 | 293,697,833 |
+| Verity (three channels), to 2026-09-17 | 1,494 | 1,494 | 53 | 398,611,602 |
+| Verity (three channels), from 2026-09-18 | 325 | 146 | 88 | 421,219,533 |
+
+A file with no samples is a header alone. No read was short, and no row failed to parse.
+
+**Where the long runs sit.** This counts runs of one value on the ring, over all 145 nights:
+
+| value | runs of 200 samples or longer | longest run |
+|---|---|---|
+| 100, the idle value | 366 | 32,404 |
+| 99 or 101, one count from it | 37 | 495 |
+| the ceiling, 199 or 200 | 3 | 258 |
+| the floor, 0 | 0 | 185 |
+| every other value | 0 | 191, at 98 |
+
+- The long runs occur on almost every night, as §5.2 found.
+- Below 97 and above 102 the longest run is 101 samples.
+- The Verity never holds a value away from its ceiling for more than 4 samples. Its longest run at the ceiling is 72.
+
+**The cut is 200 samples.** The capture writer ships that number already (`T_STUCK`). On this archive it
+finds the idle state and three ceiling runs, and nothing else. A cut of 150 adds runs at 98, and a cut
+of 79 adds live values. This cut belongs to the optical streams. The ECG has its own cut in `writers.py`.
+
+**What the cut does not do.** Length alone does not separate the two states, and the tool says so: its
+verdict is `UNKNOWN` (`NO GAP`). At or within one count of the idle value, 5,334 more runs hold for 50 to
+199 samples. The cut leaves them out, and this census cannot tell which of them are idle. So the cut takes
+no live value on this archive, and it misses short idle holds.
+
+**One consumer was wrong.** `PpgDex` read its coverage from the rail census alone, so an idle ring
+counted as covered. A planted record that idles for its second half read 100 %. It now reads 50 %, the
+same as a record held at 0.
+
+| ring files | files | with a held run | median share held | largest share held |
+|---|---|---|---|---|
+| 1 h or longer | 169 | 147 | 0.23 % | 4.4 % |
+| 10 min to 1 h | 70 | 22 | 0 % | 29 % |
+| shorter, and not constant throughout | 525 | 40 | 0 % | 99 % |
+
+A run at the ceiling still costs no coverage, as the owner ruled on 2026-09-18.
+
+The figures come from `node tools/stuck-run-lengths.mjs --dir <archive> --stream ring-ppg` and
+`--stream verity-ppg`. The shares come from a script that is not in the repository.
+
+**Fleet-Session:** Magpie · §9 Heron
+
+VERIFIED-BY tests/dex-tests.js#PpgDex coverage is a TIME share, and a lost record names the capture (PG-4)
