@@ -295,6 +295,10 @@ Cheyne-Stokes · PeriodicBreathing**. These are the device's OWN scored events. 
 **internally only** — they drive the residual-AHI / central-apnea-index trend metrics (`cpapdex-cross.js`)
 and, on the demo path, place the synthetic SA2 desaturations (`cpapdex-app.js`) so ODI tracks the device AHI.
 
+> **Out of date, noted 2026-12-19.** CPAPDex now emits `apnea`, `hypopnea` and `rera` on the bus, with
+> `meta.class` and `meta.durSec` (`cpapdex-fusion.js` `_impulseFor`). The two paragraphs below describe the
+> state of 2026-07-13.
+
 They are **NOT emitted as `ganglior_events[].impulse`**: CPAPDex's bus emissions are `desat_event`,
 `large_leak`, and `periodic_breathing` (`cpapdex-fusion.js` `cpapEvents`). So `apnea` / `hypopnea` / `rera`
 are **not** cross-node impulse names and carry no canonicalization in §1 — they are device-internal classes,
