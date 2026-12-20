@@ -18,6 +18,7 @@ from pathlib import Path
 
 import mutation_diff as M
 import pytest
+import re
 
 HERE = Path(__file__).resolve().parent.parent
 DRIVER = HERE / "tools" / "mutmut_scoped.py"
@@ -77,6 +78,12 @@ def test_line_ranges_go_to_the_driver_and_come_back():
         assert M.line_ranges(lines) == text
         if lines:
             assert _driver().lines_of_ranges(text) == lines
+
+
+def test_the_line_tag_stands_beside_the_scope_tag_and_has_its_length():
+    """A line tag that REPLACED the scope tag would let two functions with the same line numbers share."""
+    name = M.scratch_name("capture.py", "abc123", frozenset({"x_a"}), {3, 4})
+    assert re.fullmatch(r"mut-capture-abc123\.s9067dcf2\.l[0-9a-f]{8}", name), name
 
 
 def test_the_command_line_carries_the_lines_beside_the_scope():
