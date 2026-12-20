@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="e6a9e218a568" data-compute-hash="56d9ea0aa2ec"><head>
+<html lang="en" data-manifest-hash="e819357020ce" data-compute-hash="b96b1b33b60b"><head>
 <!--
   Integrator.src.html — Tepna
   Copyright 2026 Michal Planicka
@@ -9,7 +9,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'self' (NOT 'none') — this bundle fetches committed LOCAL sample files; 'self' still blocks every REMOTE origin. object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-4sn4Sqq6q0OCwTNDDeHkwCXHqiOcvaV/8WwxOI4V5Kw=' 'sha256-5cxlMd7eVvHUvvxwcSPRTF/Ch5ga2TSym2p734ylWW0=' 'sha256-5iF2rvdoK2istqKi+MCBsufFgjWSjSu+dvUcFAmXpDE=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-99eY1jVSYPLpnQ+wz+f1BnoT8DwtH6EA0JwgxKWmpA0=' 'sha256-A2IXJGqG/lHPpSWkVFYOhAVdQLpxtrhIzDDNelWXv18=' 'sha256-B4+TSPtldCcuKazr3rG84DwnG8eLYrgt476Lzo/CWnQ=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-gBL/KDi8bugztm96NhwhjQS7rj3kNJGgizgjC7VFIy4=' 'sha256-kNfsrD7pPGGYnK78rgGMyIPE9KcgfIY1AabNhN2/BTk=' 'sha256-ktSH18HYZa3oS/S2BE7jKxmcGkiYMmBNmHwTR9ntN1w=' 'sha256-lQL3mqZR+23U1AytzsLBC9QZz1zZuTH93K75PnfdrQQ=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-z9OjHF6Ppt7iIsMfxZSWc3WdPQ1vU4HezDbd1ODkkSM='; connect-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-4sn4Sqq6q0OCwTNDDeHkwCXHqiOcvaV/8WwxOI4V5Kw=' 'sha256-5cxlMd7eVvHUvvxwcSPRTF/Ch5ga2TSym2p734ylWW0=' 'sha256-5iF2rvdoK2istqKi+MCBsufFgjWSjSu+dvUcFAmXpDE=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-99eY1jVSYPLpnQ+wz+f1BnoT8DwtH6EA0JwgxKWmpA0=' 'sha256-B4+TSPtldCcuKazr3rG84DwnG8eLYrgt476Lzo/CWnQ=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-gBL/KDi8bugztm96NhwhjQS7rj3kNJGgizgjC7VFIy4=' 'sha256-kNfsrD7pPGGYnK78rgGMyIPE9KcgfIY1AabNhN2/BTk=' 'sha256-ktSH18HYZa3oS/S2BE7jKxmcGkiYMmBNmHwTR9ntN1w=' 'sha256-lQL3mqZR+23U1AytzsLBC9QZz1zZuTH93K75PnfdrQQ=' 'sha256-ngt1OOreml1RdJTleLnBVnUR65lhvom8zplqDNWYjMk=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-z9OjHF6Ppt7iIsMfxZSWc3WdPQ1vU4HezDbd1ODkkSM='; connect-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>Integrator · Fusion Layer · v3.12.0</title>
@@ -10258,31 +10258,31 @@ function corroborateDesat(desat, hrNodesLive) {
 /* ── APNEA TYPING — TYPE WITHDRAWN (INTEGRATOR-APNEA-TYPING-REVIEW-2026-07-22 §4, option 1) ──────
    APNEA-TYPING-FUSION-2026-07-18 §1.1 typed each desaturation OBSTRUCTIVE vs CENTRAL from MotionDex's
    chest-ACC effort series (effort present ⇒ obstructive, flat ⇒ central). The PLUMBING was sound — it
-   abstained on missing coverage and never guessed. **The FEATURE does not carry the information the
-   rule assumed**, and 26 nights / 172 h of H10 chest ACC against device-scored AASM events measured it:
+   abstained on missing coverage and never guessed. **The FEATURE does not separate the two classes.**
 
-     effort during CENTRAL apnea, vs that night's own baseline ... 0.99×  — not absent, NORMAL
-     effort during OBSTRUCTIVE apnea .............................. 1.72×
-     best achievable discrimination (relative, early-70% window) .. AUC 0.691 (p = 0.0002)
-     central apneas below HALF baseline ........................... 16.5%   (one RIP belt gets 84%)
+   CORRECTED 2026-12-19. The first run (July 2026) read the chest for the seconds AFTER each event,
+   because the stamp of a device-scored event is its END (`tools/event-stamp-side.mjs`). Its headline,
+   effort at 0.99× of the night level in central apneas, describes that later stretch. In the event
+   itself (`tools/effort-event-window.mjs`, 94 nights, 921 central and 35 obstructive apneas):
 
-   An ABSOLUTE floor (`amp >= EFFORT_FLOOR_G`, 0.004 g) therefore reads effort "present" through
-   83.5–95.4% of central apneas ⇒ they typed OBSTRUCTIVE. On a corpus whose residual events are
-   overwhelmingly central (370 vs 31) the rule was wrong for the DOMINANT class, silently.
+     effort during CENTRAL apnea, vs that night's own level ...... 0.23×  (0.21–0.24), it FALLS
+     effort during OBSTRUCTIVE apnea ............................. 0.33×  (0.24–0.56), it falls too
+     the same two, vs the 30 s before the event .................. 0.12× and 0.20× (0.10–0.33)
+     separation of the two, vs the night level ................... AUC 0.69 (0.58–0.81)
+     separation of the two, vs the 30 s before the event ......... AUC 0.64 (0.55–0.74)
 
-   Three facts forbid simply re-tuning the constant: (1) 0.004 g is Ryser 2022's PEAK threshold on a
-   3-axis vector magnitude at 50 Hz, applied here to the RMS of one differently-filtered axis — net
-   0.2×–3× and rate-dependent; (2) an absolute gate is the wrong SHAPE regardless of value, since AASM
-   defines apnea relative to the patient's own recent baseline and tilt amplitude is posture- and
-   coupling-dependent; (3) the mechanism is unexplained — the obvious candidate (PAP mechanically
-   driving the chest) was tested against MaskPress.2s and FAILS, effort is NEGATIVELY associated with
-   pressure (Spearman ρ = −0.174, p = 0.0008, n = 367).
+   So the chest does follow a central apnea, and the typing rule still fails: effort falls in both classes,
+   against either baseline, and the two separate weakly on 35 obstructive events. Two facts about the old rule
+   stand on their own: (1) 0.004 g is Ryser 2022's PEAK threshold on a 3-axis vector magnitude at 50 Hz,
+   applied here to the RMS of one differently-filtered axis — net 0.2×–3× and rate-dependent; (2) an
+   absolute gate is the wrong SHAPE regardless of value, since AASM defines apnea relative to the
+   patient's own recent baseline and tilt amplitude is posture- and coupling-dependent.
 
-   So we ABSTAIN rather than re-base: even done well, option 2's relative measure tops out at AUC ≈ 0.69,
-   below clinical utility. This matches the published asymmetry (Nassi 2022: one effort channel recovers
-   84% of central but only 51% of obstructive — thoracoabdominal paradox is unobservable with a single
-   sensor) and the most recent chest-accelerometer AHI system's own limitation: it "is not capable of
-   distinguishing obstructive from central apnea events" (Schipper 2026, Front Sleep).
+   So we ABSTAIN rather than re-base. This matches the published asymmetry (Nassi 2022: one effort
+   channel recovers 84% of central but only 51% of obstructive — thoracoabdominal paradox is
+   unobservable with a single sensor) and the most recent chest-accelerometer AHI system's own
+   limitation: it "is not capable of distinguishing obstructive from central apnea events"
+   (Schipper 2026, Front Sleep).
 
    WHAT REMAINS. The effort series is a real signal and MotionDex keeps emitting it unchanged; this
    function keeps walking it to report COVERAGE — how many desats the chest ACC actually witnessed —
@@ -10344,7 +10344,7 @@ function typeApneaByEffort(recs) {
     typed: 0,
     typingWithdrawn: true,
     withdrawnReason:
-      'effort amplitude does not separate central from obstructive: central-apnea effort is 0.99x that night’s own baseline (26 nights / 172 h vs device-scored AASM), so an absolute floor typed 83.5-95.4% of centrals as obstructive; best achievable AUC 0.691. INTEGRATOR-APNEA-TYPING-REVIEW-2026-07-22 §4 option 1.',
+      'effort amplitude does not separate central from obstructive apnea: over 94 nights of device-scored apneas the chest effort falls in both (0.23x the night’s own level in central, 0.33x in obstructive), and the best separation is weak (AUC 0.69, interval 0.58-0.81, 35 obstructive events). INTEGRATOR-APNEA-TYPING-REVIEW-2026-07-22 §8.',
     underpowered: true,
     usable: false
   };
