@@ -12,13 +12,15 @@
 
    Evidence taxonomy (brief §3, ECGDex assignments):
      measured     : raw sensor / direct beat statistics — Mean HR, step count, coverage,
-                    % analyzable, beat-correction %, signal-quality index, ectopy count
-     validated    : established DERIVED HRV/repolarisation — rMSSD, SDNN, ln rMSSD, QTc, SD1, SD2,
+                    % analyzable, beat-correction %, signal-quality index
+     validated    : established DERIVED HRV — rMSSD, SDNN, ln rMSSD, SD1, SD2,
                     pNN20, SDSD
      emerging     : published, device-dependent — DFA α1, CVHR index, decel. capacity,
                     EDR resp rate, SD1/SD2, CR coupling, LF/HF; and the AF screen, which met
                     its stated gates in one blind read on a public annotated set
-     experimental : ECGDex composites — HRV stability, RSA efficiency
+     experimental : ECGDex composites — HRV stability, RSA efficiency; the beat types and their
+                    counts (PVC, PAC, couplets, runs, bigeminy), and the intervals (PR, QRS, QT,
+                    QTc, ST level), which no test holds against expert marks yet
    Load AFTER metric-registry.js, BEFORE ecgdex-render.js.
    ════════════════════════════════════════════════════════════════════════ */
 (function (global) {
@@ -29,7 +31,7 @@
     rmssd: { label: 'rMSSD', unit: 'ms', goodDirection: 'up', depth: 'advanced', evidence: 'validated', cite: 'RMSSD — short-term parasympathetic HRV (Task Force 1996)' },
     sdnn: { label: 'SDNN', unit: 'ms', goodDirection: 'up', depth: 'advanced', evidence: 'validated', cite: 'SDNN — overall HRV over the analysis window (Task Force 1996)' },
     lnRMSSD: { label: 'ln rMSSD', unit: '', goodDirection: 'up', depth: 'advanced', evidence: 'validated', cite: 'Log-RMSSD — readiness-friendly parasympathetic HRV scale' },
-    qtc: { label: 'QTc', unit: 'ms', goodDirection: 'down', depth: 'advanced', evidence: 'validated', cite: 'Rate-corrected QT (Bazett) — ventricular repolarisation marker' },
+    qtc: { label: 'QTc', unit: 'ms', goodDirection: 'down', depth: 'advanced', evidence: 'experimental', cite: 'Rate-corrected QT (Bazett); the QT under it has no test against expert marks yet' },
     sd1: { label: 'SD1', unit: 'ms', goodDirection: 'up', depth: 'research', evidence: 'validated', cite: 'Poincaré SD1 — short-term HRV (≈ RMSSD/√2)' },
     sd2: {
       label: 'SD2',
@@ -47,7 +49,14 @@
     coverage: { label: 'Coverage', unit: '%', goodDirection: 'up', depth: 'advanced', evidence: 'measured', cite: 'On-body recording coverage — direct' },
     correctionRate: { label: 'Correction', unit: '%', goodDirection: 'down', depth: 'advanced', evidence: 'measured', cite: 'Beats corrected during cleaning — direct quality statistic' },
     meanSQI: { label: 'Mean SQI', unit: '', goodDirection: 'up', depth: 'advanced', evidence: 'measured', cite: 'Mean signal-quality index — direct per-beat quality' },
-    ectopy: { label: 'Ectopy', unit: '', goodDirection: 'down', depth: 'advanced', evidence: 'measured', cite: 'Detected ectopic-beat count (PVC + PAC) — direct classification' },
+    ectopy: {
+      label: 'Ectopy',
+      unit: '',
+      goodDirection: 'down',
+      depth: 'advanced',
+      evidence: 'experimental',
+      cite: 'Ectopic beats that the classifier marks (PVC + PAC); it misses most PVCs against expert labels'
+    },
     /* ── SIGNAL-QUALITY TABLE (SIGNAL-QUALITY-TABLE-2026-11-14 §6) ─────────────────────────────
        Each row of the per-channel table is one metric, so each needs its own grade: a new surface
        inherits nothing. Every one is `measured` — a census of the captured samples or a rate read
@@ -368,17 +377,45 @@
     maxRR: { label: 'Max RR', unit: 'ms', goodDirection: 'up', depth: 'research', evidence: 'measured', cite: 'Longest NN (post-clean) — direct' },
     nn50: { label: 'NN50', unit: 'count', goodDirection: 'up', depth: 'research', evidence: 'measured', cite: 'Pairs with |ΔNN| > 50 ms — direct count' },
     cv: { label: 'CV', unit: '%', goodDirection: 'up', depth: 'research', evidence: 'measured', cite: 'Coefficient of variation (SDNN/MeanRR) — direct ratio' },
-    qrsDur: { label: 'QRS duration', unit: 'ms', goodDirection: 'down', depth: 'advanced', evidence: 'measured', cite: 'Ventricular depolarisation width — direct from median beat' },
-    qt: { label: 'QT', unit: 'ms', goodDirection: 'down', depth: 'advanced', evidence: 'measured', cite: 'Q-onset → T-end (tangent) — direct from median beat' },
-    pr: { label: 'PR interval', unit: 'ms', goodDirection: 'down', depth: 'research', evidence: 'measured', cite: 'P-onset → QRS-onset — direct from median beat' },
-    stLevel: { label: 'ST level', unit: 'µV', goodDirection: 'up', depth: 'research', evidence: 'measured', cite: 'ST deviation at J+60 ms vs baseline — direct' },
+    qrsDur: {
+      label: 'QRS duration',
+      unit: 'ms',
+      goodDirection: 'down',
+      depth: 'advanced',
+      evidence: 'experimental',
+      cite: 'Ventricular depolarisation width on the median beat; no test against expert marks yet'
+    },
+    qt: { label: 'QT', unit: 'ms', goodDirection: 'down', depth: 'advanced', evidence: 'experimental', cite: 'Q-onset → T-end (tangent) on the median beat; no test against expert marks yet' },
+    pr: { label: 'PR interval', unit: 'ms', goodDirection: 'down', depth: 'research', evidence: 'experimental', cite: 'P-onset → QRS-onset on the median beat; no test against expert marks yet' },
+    stLevel: { label: 'ST level', unit: 'µV', goodDirection: 'up', depth: 'research', evidence: 'experimental', cite: 'ST deviation at J+60 ms vs baseline; no test against expert marks yet' },
     Ramp: { label: 'R amplitude', unit: 'µV', goodDirection: 'up', depth: 'research', evidence: 'measured', cite: 'Median-beat R height — direct' },
     Tamp: { label: 'T amplitude', unit: 'µV', goodDirection: 'up', depth: 'research', evidence: 'measured', cite: 'Median-beat T height — direct' },
-    pvc: { label: 'PVCs (V)', unit: 'beats', goodDirection: 'down', depth: 'advanced', evidence: 'measured', cite: 'Ventricular ectopic count — direct beat classification' },
-    pac: { label: 'PACs (S)', unit: 'beats', goodDirection: 'down', depth: 'advanced', evidence: 'measured', cite: 'Supraventricular ectopic count — direct beat classification' },
-    couplets: { label: 'Couplets', unit: 'count', goodDirection: 'down', depth: 'research', evidence: 'measured', cite: 'Consecutive PVC pairs — direct count' },
-    runsGE3: { label: 'Ventr. runs ≥3', unit: 'count', goodDirection: 'down', depth: 'research', evidence: 'measured', cite: '≥3 consecutive PVCs (NSVT flag) — direct count' },
-    bigeminyCycles: { label: 'Bigeminy', unit: 'cycles', goodDirection: 'down', depth: 'research', evidence: 'measured', cite: 'N-V alternation cycles — direct count' },
+    pvc: {
+      label: 'PVCs (V)',
+      unit: 'beats',
+      goodDirection: 'down',
+      depth: 'advanced',
+      evidence: 'experimental',
+      cite: 'Beats that the classifier marks ventricular; it misses most PVCs against expert labels'
+    },
+    pac: { label: 'PACs (S)', unit: 'beats', goodDirection: 'down', depth: 'advanced', evidence: 'experimental', cite: 'Beats that the classifier marks supraventricular; many real PVCs land here' },
+    couplets: { label: 'Couplets', unit: 'count', goodDirection: 'down', depth: 'research', evidence: 'experimental', cite: 'Consecutive pairs of marked PVCs; a missed PVC breaks the pair' },
+    runsGE3: {
+      label: 'Ventr. runs ≥3',
+      unit: 'count',
+      goodDirection: 'down',
+      depth: 'research',
+      evidence: 'experimental',
+      cite: '≥3 consecutive marked PVCs (NSVT flag); a missed PVC breaks the run'
+    },
+    bigeminyCycles: {
+      label: 'Bigeminy',
+      unit: 'cycles',
+      goodDirection: 'down',
+      depth: 'research',
+      evidence: 'experimental',
+      cite: 'N-V alternation cycles over marked PVCs; a missed PVC breaks the cycle'
+    },
     cvhrEvents: { label: 'CVHR events', unit: 'count', goodDirection: 'down', depth: 'advanced', evidence: 'measured', cite: 'Autonomic-surge events emitted — direct count' },
 
     /* ── VALIDATED — established time/frequency/geometric HRV & repolarisation  */
@@ -473,7 +510,14 @@
       evidence: 'emerging',
       cite: 'Multiscale entropy complexity index — sum of the NN sample entropy over scales 1 to 5 (Costa 2002, Phys Rev Lett, doi:10.1103/PhysRevLett.89.068102; Costa 2005, Phys Rev E, doi:10.1103/PhysRevE.71.021906)'
     },
-    qtcFrid: { label: 'QTc (Fridericia)', unit: 'ms', goodDirection: 'down', depth: 'advanced', evidence: 'validated', cite: 'Fridericia rate-corrected QT — less rate-biased than Bazett' },
+    qtcFrid: {
+      label: 'QTc (Fridericia)',
+      unit: 'ms',
+      goodDirection: 'down',
+      depth: 'advanced',
+      evidence: 'experimental',
+      cite: 'Fridericia rate-corrected QT, less rate-biased than Bazett; the QT under it has no test against expert marks yet'
+    },
     hf: {
       label: 'HF power',
       unit: 'ms²',

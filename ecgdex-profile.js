@@ -5,7 +5,7 @@
    ────────────────────────────────────────────────────────────────────────
    The same user-profile + hero system as PulseDex, tuned for ECGDex:
      · ANS Readiness hero (HRV score + subscores + age-relative note)
-     · Validated HRV bench (RMSSD/SDNN/SD1/SD2/pNN50/QTc) in the secondary hero slot
+     · Validated HRV bench (RMSSD/SDNN/SD1/SD2/pNN50), with the experimental QTc, in the secondary hero slot
      · Apnea-risk readout from the CVHR index (overnight)
      · VO₂max (Uth–Sørensen, HRV-adjusted, altitude-corrected) + body-comp
    Why a profile? HRV / resting-HR / VO₂ norms are age- & sex-dependent —
@@ -553,7 +553,7 @@
       st('pNN50', pn, '%', pn >= 15 ? 'good' : pn >= 3 ? 'warn' : 'bad') +
       st('QTc', qtc, 'ms', qtc == null ? 'neutral' : qtc > 470 ? 'bad' : qtc > 450 ? 'warn' : 'good') +
       `</div>` +
-      `<div class="proj-subline" style="margin-top:auto;opacity:.8">Validated HRV bench — RMSSD · SDNN · Poincaré SD1/SD2 · pNN50 · QTc (Task Force 1996; Bazett). The reference-grade autonomic summary.</div>` +
+      `<div class="proj-subline" style="margin-top:auto;opacity:.8">Validated HRV bench — RMSSD · SDNN · Poincaré SD1/SD2 · pNN50 (Task Force 1996). QTc (Bazett) stands beside it as an experimental value: no test holds its QT against expert marks yet.</div>` +
       `</div>`;
   }
 

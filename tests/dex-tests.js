@@ -135041,9 +135041,9 @@
         );
 
         var mbc = EU.medianBeatChart({ beat: [0, 10, 50, 200, -30, 0, 20, 60, 10, 0] }, { marks: { B: 0, Pon: 1, Ppk: 2, Qon: 3, R: 3, Joff: 4, Tpk: 6, Tend: 7 }, pr: 160, qrsDur: 96, qt: 380 });
-        T.eq('median beat · the PR span is keyed with its disc', discBefore(mbc, 'PR interval'), 'measured');
-        T.eq('median beat · the QRS span is keyed with its disc', discBefore(mbc, 'QRS duration'), 'measured');
-        T.eq('median beat · the QT span is keyed with its disc', discBefore(mbc, 'QT</span>'), 'measured');
+        T.eq('median beat · the PR span is keyed with its disc', discBefore(mbc, 'PR interval'), 'experimental');
+        T.eq('median beat · the QRS span is keyed with its disc', discBefore(mbc, 'QRS duration'), 'experimental');
+        T.eq('median beat · the QT span is keyed with its disc', discBefore(mbc, 'QT</span>'), 'experimental');
         var mbNoP = EU.medianBeatChart({ beat: [0, 10, 50, 200, -30, 0, 20, 60, 10, 0] }, { marks: { B: 0, Pon: 1, Ppk: 2, Qon: 3, R: 3, Joff: 4, Tpk: 6, Tend: 7 }, pr: null, qrsDur: 96, qt: 380 });
         T.ok('median beat · an absent PR draws no PR key (nothing to grade)', mbNoP.indexOf('PR interval') < 0);
 
@@ -164357,7 +164357,13 @@
       if (E && typeof E.idForLabel === 'function') {
         // the opposite failure: a card UNDER-grading a metric the registry already grades measured
         T.eq('§6.5 · ECGDex "PVC burden" resolves to the ectopy entry', E.idForLabel('PVC burden'), 'ectopy');
-        T.eq('§6.5 · …and inherits its MEASURED grade instead of minting experimental', tierOf(E, 'PVC burden'), 'measured');
+        /* The entry is `experimental` on purpose since the labelled read of the beat types, so the grade
+           can no longer tell a resolved label from a minted one. The id above and the cite do. */
+        T.ok('§6.5 · …and the entry carries its own cite, so the grade is not the minted one', /misses most PVCs/.test(E.REGISTRY.ectopy.cite), E.REGISTRY.ectopy.cite);
+        ['ectopy', 'pvc', 'pac', 'couplets', 'runsGE3', 'bigeminyCycles', 'qt', 'qtc', 'qtcFrid', 'pr', 'qrsDur', 'stLevel'].forEach(function (id) {
+          T.eq('ECGDex ' + id + ' is experimental until a test against expert marks raises it', (E.REGISTRY[id] || {}).evidence, 'experimental');
+        });
+        T.eq('CONTROL · the raw counts under them stay measured', E.REGISTRY.nBeats.evidence, 'measured');
       }
     });
 
