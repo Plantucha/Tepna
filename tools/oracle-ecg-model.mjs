@@ -394,7 +394,7 @@ function selftest() {
     real.rows.filter((r) => ['meanRR', 'sdnn', 'rmssd'].includes(r.key)).every((r) => r.ok),
     'both nodes hold the time-domain figures'
   );
-  console.log(`oracle-ecg-model selftest: ${n} assertions, all pass`);
+  console.log(`oracle-ecg-model selftest: ${n} assertions passed`);
 }
 
 function main(argv) {
