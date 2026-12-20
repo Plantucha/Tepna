@@ -808,7 +808,10 @@ def test_the_shape_guard_changed_no_answer_for_a_well_formed_night(tmp_path):
         pytest.skip("origin/main:capture-host/monitor.html is not fetchable here")
 
     html = open(os.path.join(here, "monitor.html"), encoding="utf-8").read()
-    derived = _monitor_derived_keys(html)
+    # A tool that this change adds has no earlier answer to hold it against, so only the shared tools compare.
+    before = _monitor_derived_keys(old.stdout)
+    derived = [k for k in _monitor_derived_keys(html) if k in before]
+    assert derived, (before, "no derived tool is in both versions, so nothing would compare")
 
     d = _night(tmp_path)
     (d / "Polar_H10_02849638_20260919220000_HR.txt").write_text(ROWS)
