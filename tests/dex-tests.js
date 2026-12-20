@@ -23718,7 +23718,10 @@
     /* ── A NARROW COMPLEX IS A REAL COMPLEX. The width that types a beat is the width of ONE lobe of the
        filtered signal. A floor of 30 ms refused every beat of a person whose complex is sharp: no beat
        got a type, no averaged beat was built, and QRS, PR and QT were all absent. */
-    group('ECGDex beat typing — a sharp complex gets a type and an averaged beat', 'ecgdex-morph · width floor', function (T) {
+    /* ── TWO FLOORS. A lobe under 30 ms gets no beat type, because short lobes of noise made normal
+       beats read as wide (about five times more false PVCs on healthy records). The averaged beat reads
+       the types of the 10 ms floor, so a sharp complex still gets its QRS and QT. */
+    group('ECGDex beat typing — a sharp complex gets no type, but it gets an averaged beat', 'ecgdex-morph · width floor', function (T) {
       var M = env.ECGMorph || (env.ECGDex && env.ECGDex.ECGMorph);
       if (!M || typeof M.classifyBeats !== 'function' || typeof M.medianBeat !== 'function') {
         T.skip('ECGMorph.classifyBeats exposed', 'ECGMorph not co-loaded in this runner');
@@ -23744,16 +23747,25 @@
         }
       }
       var c = M.classifyBeats(raw, bp, fs, refIdx, rr, sqi);
-      T.ok('the lobe of this beat is under 30 ms, so the old floor refused it', c.medW != null && c.medW > 10 && c.medW < 30, 'medW ' + c.medW);
-      T.eq('every beat with two neighbours gets the type normal', c.types.slice(1, n - 1).join(''), new Array(n - 1).join('N'));
-      var d = M.delineate(M.medianBeat(raw, fs, refIdx, rr, sqi, c.types));
-      T.ok('and the averaged beat gives a QRS duration and a QT', d.valid && d.qrsDur != null && d.qt != null, JSON.stringify([d.valid, d.qrsDur, d.qt]));
+      T.eq('the beat types refuse a lobe under 30 ms: no width', c.medW, null);
+      T.eq('…so no beat gets the type normal', c.types.indexOf('N'), -1);
+      var c10 = M.classifyBeats(raw, bp, fs, refIdx, rr, sqi, undefined, 10);
+      T.ok('the floor of 10 ms reads the lobe', c10.medW != null && c10.medW > 10 && c10.medW < 30, 'medW ' + c10.medW);
+      T.eq('…and every beat with two neighbours is normal there', c10.types.slice(1, n - 1).join(''), new Array(n - 1).join('N'));
+      var a = M.analyze(raw, bp, fs, refIdx, rr, sqi, []);
+      T.eq('analyze publishes the types of the 30 ms floor', a.types.indexOf('N'), -1);
+      T.ok(
+        '…and its averaged beat gives a QRS duration and a QT',
+        a.delin && a.delin.valid && a.delin.qrsDur != null && a.delin.qt != null,
+        JSON.stringify(a.delin && [a.delin.valid, a.delin.qrsDur, a.delin.qt])
+      );
       // one sample wide is a spike of the electronics, and it still gets no width
       var spike = new Float64Array(N);
       refIdx.forEach(function (i) {
         spike[i] = 900;
       });
       T.eq('a spike of one sample has no plausible width', M.classifyBeats(raw, spike, fs, refIdx, rr, sqi).medW, null);
+      T.eq('…not under the floor of 10 ms either', M.classifyBeats(raw, spike, fs, refIdx, rr, sqi, undefined, 10).medW, null);
     });
     /* ── AN ELECTRODE STEP BETWEEN TWO NORMAL BEATS IS NOT AN EARLY BEAT. The detector reports a third
        beat there. `classifyBeats` typed the step 'V' and the on-time beat after it 'S', so a night of
@@ -150054,35 +150066,19 @@
          `pvc` of 0 over 0 assessed beats states that the classifier looked and found none, which is
          the claim this very plant disproves, so `nPVC` is null now and `mk` emits no block for it.
          The control is the committed equiv fixture below, where 274 beats WERE assessed. */
-      /* RECONCILED AGAIN 2026-12-20. The width floor is 10 ms now, so the 23 ms lobe of this input is a
-         width and 58 of its 60 beats get a type. Both burden blocks are back, and they rest on a real
-         denominator. The refusal keeps its plant: a smooth 1 Hz wave on the same clock columns has
-         peaks and a rate, and no beat of it can be judged. */
-      var IDS = ['ectopy', 'hr', 'pvc', 'rmssd', 'sdnn'];
-      T.eq('exactly the five recording-level metrics this input can measure, keyed by registry id', Object.keys(m).sort().join(','), IDS.slice().sort().join(','));
-      T.ok('the burden rests on the 58 beats with two neighbours', !!m.ectopy && m.ectopy.value === 0 && m.ectopy.quality.n === 58, JSON.stringify(m.ectopy && m.ectopy.quality));
-      var wave = input
-        .split('\n')
-        .map(function (line, i) {
-          var c = line.split(';');
-          if (!i || c.length < 4) return line;
-          c[3] = String(Math.round(800 * Math.sin((2 * Math.PI * i) / 130)));
-          return c.join(';');
-        })
-        .join('\n');
-      var mw = ED.compute({ text: wave }, { code: CODE, rich: true }).measurement || {};
-      T.ok('the wave still has a rate, so the record as a whole is not refused', !!mw.hr, Object.keys(mw).join(','));
-      var _mo = (typeof ED.analyze === 'function' && typeof ED.parseECG === 'function' ? ED.analyze(ED.parseECG(wave), null).morph : null) || {};
+      var IDS = ['hr', 'rmssd', 'sdnn'];
+      T.eq('exactly the three recording-level metrics this input can measure, keyed by registry id', Object.keys(m).sort().join(','), IDS.slice().sort().join(','));
+      var _mo = (typeof ED.analyze === 'function' && typeof ED.parseECG === 'function' ? ED.analyze(ED.parseECG(input), null).morph : null) || {};
       T.ok(
         'the burden AND the count are ABSENT, because the classifier judged no beat',
-        !('ectopy' in mw) && !('pvc' in mw),
+        !('ectopy' in m) && !('pvc' in m),
         JSON.stringify({
           assessed: _mo.beatsAssessed,
           unassessed: _mo.beatsUnassessed,
           medW: _mo.medW,
           widthsPlausible: _mo.widthsPlausible,
           corrMeasured: _mo.corrMeasured,
-          pvcQualityN: mw.pvc && mw.pvc.quality ? mw.pvc.quality.n : 'no block'
+          pvcQualityN: m.pvc && m.pvc.quality ? m.pvc.quality.n : 'no block'
         })
       );
       T.ok(
@@ -150101,7 +150097,8 @@
         T.eq(id + ' · sourceChannel is the capture name', b.sourceChannel, 'H10:ecg');
       });
       /* THE BURDEN'S ENVELOPE, kept on a record that HAS a burden. The committed equiv fixture is a
-         repo artifact (its H10 input is gitignored), so this leg runs in CI without the corpus. */
+         repo artifact (its H10 input is gitignored), so this leg runs in CI without the corpus. It
+         holds the one block the computed road above can no longer exercise. */
       var _eqFx = eq.ecgdex && eq.ecgdex.fixture;
       var _eqM = _eqFx && (Array.isArray(_eqFx) ? _eqFx[0] : _eqFx).measurement;
       if (!_eqM) {
@@ -150660,9 +150657,9 @@
            a denominator of 0. The adapter contract is unchanged — the emitter carries one block
            fewer. The burden's own envelope is asserted in the emitter group, over the committed
            equiv fixture. */
-        /* RECONCILED 2026-12-20: the 10 ms width floor lets 58 of the 60 beats of this input get a type,
-           so the emitter carries five blocks. The count is what the emitter publishes, not a target. */
-        T.eq('every block the emitter carries is consumed and RESOLVED — an invented metricId would show here', M.resolved + '/' + M.unresolved, '5/0');
+        /* RECONCILED 2026-12-04 by EQ-1: this synthetic input assesses no beat, so the emitter
+           carries three blocks and no `pvc`. The count is what the emitter publishes, not a target. */
+        T.eq('every block the emitter carries is consumed and RESOLVED — an invented metricId would show here', M.resolved + '/' + M.unresolved, '3/0');
         T.eq('summary.rmssd (the consensus axis) ≡ the rmssd block value — the scalar walks back', rec.summary.rmssd, M.blocks.rmssd.value);
         T.eq('summary.sdnn ≡ the sdnn block value', rec.summary.sdnn, M.blocks.sdnn.value);
         T.eq('the ref carries the input join (= recording.contentId)', M.blocks.rmssd.evidence.inputHash, rec.contentId);
@@ -150670,7 +150667,7 @@
         var card = BE(r.recs, RF(r.recs, {})).nodes[0];
         T.ok(
           'fusion export node card carries the consumed refs',
-          !!card && !!card.measurements && card.measurements.resolved === 5,
+          !!card && !!card.measurements && card.measurements.resolved === 3,
           card ? JSON.stringify(card.measurements && { resolved: card.measurements.resolved }) : 'no card'
         );
         // the LIGHT export: no hrv block → no scalars to disagree with; the block's own legs still resolve
@@ -150678,8 +150675,8 @@
         var rl = NF(JSON.parse(JSON.stringify(light)), 'ecg-light.json');
         var recL = rl && rl.recs && rl.recs[0];
         T.ok(
-          'the LIGHT export also adapts with its blocks resolved 5/0',
-          !!recL && !!recL.measurements && recL.measurements.resolved === 5 && recL.measurements.unresolved === 0,
+          'the LIGHT export also adapts with its blocks resolved 3/0',
+          !!recL && !!recL.measurements && recL.measurements.resolved === 3 && recL.measurements.unresolved === 0,
           recL && recL.measurements ? JSON.stringify(recL.measurements.blocks.rmssd) : 'no measurements'
         );
         // legacy tolerance
@@ -150694,8 +150691,8 @@
         p1.measurement.rmssd.evidence.inputHash = 'deadbeef0000';
         var m1 = NF(p1, 'ecg-p1.json').recs[0].measurements;
         T.ok(
-          'PLANT · inputHash ≠ recording.contentId → rmssd unresolved naming the contentId, the other four resolved',
-          m1.blocks.rmssd.provenance === 'unresolved' && /different input/.test(m1.blocks.rmssd.unresolvedReason) && m1.resolved === 4,
+          'PLANT · inputHash ≠ recording.contentId → rmssd unresolved naming the contentId, the other two resolved',
+          m1.blocks.rmssd.provenance === 'unresolved' && /different input/.test(m1.blocks.rmssd.unresolvedReason) && m1.resolved === 2,
           m1.blocks.rmssd.unresolvedReason
         );
         var p2 = JSON.parse(JSON.stringify(rich));
