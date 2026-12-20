@@ -52,7 +52,12 @@
    "occurrence": 0,
    "surveyLine": 655,
    "state": "fixed",
-   "note": "the [-2,+2] clamp is gone and the docstring now states why it was wrong; verified by reading the file 2026-09-29"
+   "note": "the [-2,+2] clamp is gone and the docstring now states why it was wrong; verified by reading the file 2026-09-29",
+   "plant": {
+    "on": "2026-12-20",
+    "result": "red",
+    "by": "test_the_bound_is_keyed_on_the_NAME_TABLE_not_a_literal_range"
+   }
   },
   {
    "key": "7ddec5309f42",
@@ -92,7 +97,12 @@
    "occurrence": 0,
    "surveyLine": 129,
    "state": "fixed",
-   "note": "fixed #2971 (4b5b0c3e): back_check returns UNKNOWN when no class-B block was examined, never ok over an empty population. Re-read 2026-10-05 (Wren)"
+   "note": "fixed #2971 (4b5b0c3e): back_check returns UNKNOWN when no class-B block was examined, never ok over an empty population. Re-read 2026-10-05 (Wren)",
+   "plant": {
+    "on": "2026-12-20",
+    "result": "red",
+    "by": "test_an_EMPTY_back_check_is_UNKNOWN_because_an_empty_list_examined_NOTHING"
+   }
   },
   {
    "key": "c82b7dbaf55f",
@@ -122,7 +132,12 @@
    "occurrence": 0,
    "surveyLine": 736,
    "state": "fixed",
-   "note": "fixed #2955 (0349d73e): manifest ok now also requires unenumerated == 0 (truncated + unreadable dirs), with the count published beside it. Re-read 2026-10-04 (Wren)"
+   "note": "fixed #2955 (0349d73e): manifest ok now also requires unenumerated == 0 (truncated + unreadable dirs), with the count published beside it. Re-read 2026-10-04 (Wren)",
+   "plant": {
+    "on": "2026-12-20",
+    "result": "red",
+    "by": "test_PLANT_a_TRUNCATED_listing_refuses_the_ok_verdict"
+   }
   },
   {
    "key": "7214c8dc2397",
@@ -152,7 +167,12 @@
    "occurrence": 0,
    "surveyLine": 335,
    "state": "fixed",
-   "note": "fixed #3042 (13c2e96a): stopped_confirmed_by_device is None when the AFTER status read was not answered. Re-read 2026-10-05 (Wren)"
+   "note": "fixed #3042 (13c2e96a): stopped_confirmed_by_device is None when the AFTER status read was not answered. Re-read 2026-10-05 (Wren)",
+   "plant": {
+    "on": "2026-12-20",
+    "result": "red",
+    "by": "test_PLANT_a_silent_status_read_does_not_CONFIRM_the_stop"
+   }
   },
   {
    "key": "6fa2b2dbfb01",
@@ -162,7 +182,12 @@
    "occurrence": 0,
    "surveyLine": 587,
    "state": "fixed",
-   "note": "fixed #3042 (13c2e96a): was_active / still_active are None when the BEFORE status read was not answered, and `_status_or_unanswered` returns that answered flag beside the parsed status. Re-read 2026-10-05 (Wren), re-read 2026-12-07 (Magpie). The second half of this position carries its own row, tagged `settings-send-unanswered`."
+   "note": "fixed #3042 (13c2e96a): was_active / still_active are None when the BEFORE status read was not answered, and `_status_or_unanswered` returns that answered flag beside the parsed status. Re-read 2026-10-05 (Wren), re-read 2026-12-07 (Magpie). The second half of this position carries its own row, tagged `settings-send-unanswered`.",
+   "plant": {
+    "on": "2026-12-20",
+    "result": "red",
+    "by": "test_PLANT_left_clean_is_not_claimed_from_a_silent_re_read"
+   }
   },
   {
    "key": "176fd0f4a762",
@@ -172,7 +197,12 @@
    "occurrence": 0,
    "surveyLine": 280,
    "state": "fixed",
-   "note": "`max(..., default=<now>)` replaced by an explicit list plus \"if nothing is left the answer is absence, not now\""
+   "note": "`max(..., default=<now>)` replaced by an explicit list plus \"if nothing is left the answer is absence, not now\"",
+   "plant": {
+    "on": "2026-12-20",
+    "result": "red",
+    "by": "test_PLANT_a_night_whose_files_vanish_before_the_seal_REFUSES"
+   }
   },
   {
    "key": "0f384659734f",
@@ -252,7 +282,12 @@
    "occurrence": 0,
    "surveyLine": 1010,
    "state": "fixed",
-   "note": "BOOKKEEPING. Already fixed on main and hand-read 2026-12-17 by Magpie against origin/main 006c522dc. The elevation caption has three states. A null elevation reads `not set`, and a measured 0 m reads as measured. `popDefaults` keeps the null. Read by content, never by a snippet match."
+   "note": "BOOKKEEPING. Already fixed on main and hand-read 2026-12-17 by Magpie against origin/main 006c522dc. The elevation caption has three states. A null elevation reads `not set`, and a measured 0 m reads as measured. `popDefaults` keeps the null. Read by content, never by a snippet match.",
+   "plant": {
+    "on": "2026-12-20",
+    "result": "red",
+    "by": "an UNMEASURED elevation does not read as sea level"
+   }
   },
   {
    "key": "4c61aaf812a5",
@@ -262,7 +297,13 @@
    "occurrence": 0,
    "surveyLine": 1611,
    "state": "fixed",
-   "note": "hand-read 2026-11-24 (Heron): already fixed on main. `_welltoryRowFor` writes an EMPTY Date cell over an absent `t0Ms`, and its own comment states why 0 is not a refusal. The 1970-01-01 stamp the survey read is gone, and `num()` already emitted the empty string for every absent number beside it. Not credited to this PR."
+   "note": "hand-read 2026-11-24 (Heron): already fixed on main. `_welltoryRowFor` writes an EMPTY Date cell over an absent `t0Ms`, and its own comment states why 0 is not a refusal. The 1970-01-01 stamp the survey read is gone, and `num()` already emitted the empty string for every absent number beside it. Not credited to this PR.",
+   "plant": {
+    "on": "2026-12-20",
+    "result": "green",
+    "by": "only a leg that reads the source text failed",
+    "guard": "ABS-2: the Welltory row of an undated recording has an empty Date cell"
+   }
   },
   {
    "key": "418837ab4af6",
@@ -272,7 +313,13 @@
    "occurrence": 0,
    "surveyLine": 1643,
    "state": "fixed",
-   "note": "hand-read 2026-11-24 (Heron): already fixed on main. `exportRR` writes an EMPTY Phone timestamp over an absent `t0Ms`, which is the shape the PulseDex handoff parser reads, so the filename no longer contradicts the rows inside it. Not credited to this PR."
+   "note": "hand-read 2026-11-24 (Heron): already fixed on main. `exportRR` writes an EMPTY Phone timestamp over an absent `t0Ms`, which is the shape the PulseDex handoff parser reads, so the filename no longer contradicts the rows inside it. Not credited to this PR.",
+   "plant": {
+    "on": "2026-12-20",
+    "result": "green",
+    "by": "only a leg that reads the source text failed",
+    "guard": "ABS-2: each RR row of an undated recording has an empty stamp"
+   }
   },
   {
    "key": "0e9bd9114507",
@@ -332,7 +379,12 @@
    "occurrence": 0,
    "surveyLine": 136,
    "state": "fixed",
-   "note": "hand-read 2026-11-24: already fixed on main. A beat under the 0.55 SQI gate is typed `U`, and `beatsAssessed` plus `beatsUnassessed` publish the coverage. The burdens divide by the assessed count and read `null` when nothing was assessable."
+   "note": "hand-read 2026-11-24: already fixed on main. A beat under the 0.55 SQI gate is typed `U`, and `beatsAssessed` plus `beatsUnassessed` publish the coverage. The burdens divide by the assessed count and read `null` when nothing was assessable.",
+   "plant": {
+    "on": "2026-12-20",
+    "result": "red",
+    "by": "the 8 unclassifiable beats and the 2 unreached edges are their own state"
+   }
   },
   {
    "key": "e68050ffa2a0",
@@ -342,7 +394,12 @@
    "occurrence": 0,
    "surveyLine": 656,
    "state": "fixed",
-   "note": "hand-read 2026-11-24: already fixed on main. `afScreen` returns `verdict: insufficient` with every metric `null` when no window held enough usable beats, so a scoreless screen never reads as `no-af`."
+   "note": "hand-read 2026-11-24: already fixed on main. `afScreen` returns `verdict: insufficient` with every metric `null` when no window held enough usable beats, so a scoreless screen never reads as `no-af`.",
+   "plant": {
+    "on": "2026-12-20",
+    "result": "red",
+    "by": "no window had enough usable beats: INSUFFICIENT, not no-af"
+   }
   },
   {
    "key": "cc5d14f95452",
@@ -362,7 +419,12 @@
    "occurrence": 0,
    "surveyLine": 1069,
    "state": "fixed",
-   "note": "BOOKKEEPING. Already fixed on main and hand-read 2026-12-17 by Magpie against origin/main 006c522dc. The QTc trend skips a point with no finite `tMin` or `qtc`, so no point lands at the ECG start. Read by content, never by a snippet match."
+   "note": "BOOKKEEPING. Already fixed on main and hand-read 2026-12-17 by Magpie against origin/main 006c522dc. The QTc trend skips a point with no finite `tMin` or `qtc`, so no point lands at the ECG start. Read by content, never by a snippet match.",
+   "plant": {
+    "on": "2026-12-20",
+    "result": "red",
+    "by": "every unusable tMin is dropped, so none reaches the correlation (6, want 0)"
+   }
   },
   {
    "key": "0880f1511cb5",
@@ -372,7 +434,12 @@
    "occurrence": 0,
    "surveyLine": 1120,
    "state": "fixed",
-   "note": "BOOKKEEPING. Already fixed on main and hand-read 2026-12-17 by Magpie against origin/main 006c522dc. `mageR` is null when MAGE is null. `glyVar` drops that term and renormalises the other weights over 0.65. Read by content, never by a snippet match."
+   "note": "BOOKKEEPING. Already fixed on main and hand-read 2026-12-17 by Magpie against origin/main 006c522dc. `mageR` is null when MAGE is null. `glyVar` drops that term and renormalises the other weights over 0.65. Read by content, never by a snippet match.",
+   "plant": {
+    "on": "2026-12-20",
+    "result": "red",
+    "by": "with no MAGE and no dawn, the score is the CV term alone (0.392, want 0.6)"
+   }
   },
   {
    "key": "9a0c594cd20a",
@@ -382,7 +449,12 @@
    "occurrence": 0,
    "surveyLine": 447,
    "state": "fixed",
-   "note": "BOOKKEEPING. Already fixed on main and hand-read 2026-12-17 by Magpie against origin/main 006c522dc. `cadence` is null with the reason `cadence-unmeasurable`. The 5 min grid step is published apart as `cadenceAssumed`. The Integrator reads the null and derives the cadence from the cells. Read by content, never by a snippet match."
+   "note": "BOOKKEEPING. Already fixed on main and hand-read 2026-12-17 by Magpie against origin/main 006c522dc. `cadence` is null with the reason `cadence-unmeasurable`. The 5 min grid step is published apart as `cadenceAssumed`. The Integrator reads the null and derives the cadence from the cells. Read by content, never by a snippet match.",
+   "plant": {
+    "on": "2026-12-20",
+    "result": "red",
+    "by": "a record with no delta under 4 h measures no cadence (5, want null)"
+   }
   },
   {
    "key": "1f11f5d6e0b8",
@@ -392,7 +464,12 @@
    "occurrence": 0,
    "surveyLine": 920,
    "state": "fixed",
-   "note": "BOOKKEEPING. Already fixed on main and hand-read 2026-12-17 by Magpie against origin/main 006c522dc. `gvp` tests both endpoints with `_ana`, and it publishes the pair count. A null result reads as an em dash in all three GlucoDex views. Read by content, never by a snippet match."
+   "note": "BOOKKEEPING. Already fixed on main and hand-read 2026-12-17 by Magpie against origin/main 006c522dc. `gvp` tests both endpoints with `_ana`, and it publishes the pair count. A null result reads as an em dash in all three GlucoDex views. Read by content, never by a snippet match.",
+   "plant": {
+    "on": "2026-12-20",
+    "result": "red",
+    "by": "a level shift hidden inside the gap does not change observed variability (1, want 0.7)"
+   }
   },
   {
    "key": "301c649a0a1b",
@@ -412,7 +489,12 @@
    "occurrence": 0,
    "surveyLine": 879,
    "state": "fixed",
-   "note": "BOOKKEEPING — the code already refuses and only this ledger row stayed open. PR #2969 (ab5653299) replaced the `!isNaN(v)` filter on stress7 with Number.isFinite. isNaN(null) is false, so an absent subjective Stress entered the window as a real 0 and a week with no Welltory Stress column at all summed to an AUC of 0, which reads as 'no stress'. Every ECGDex and Ganglior row lacks that column, so this was the common case. Number.isFinite drops absence and keeps a real 0, which is a legitimate reading. Pins: tests/dex-tests.js group '∅ HRVDex derived metrics — the sympathetic leg and the AUC coverage count' pins the all-absent refusal; the sibling group 'HRVDex ∅ — an absent subjective Stress is not a Stress of zero' carries the controls."
+   "note": "BOOKKEEPING — the code already refuses and only this ledger row stayed open. PR #2969 (ab5653299) replaced the `!isNaN(v)` filter on stress7 with Number.isFinite. isNaN(null) is false, so an absent subjective Stress entered the window as a real 0 and a week with no Welltory Stress column at all summed to an AUC of 0, which reads as 'no stress'. Every ECGDex and Ganglior row lacks that column, so this was the common case. Number.isFinite drops absence and keeps a real 0, which is a legitimate reading. Pins: tests/dex-tests.js group '∅ HRVDex derived metrics — the sympathetic leg and the AUC coverage count' pins the all-absent refusal; the sibling group 'HRVDex ∅ — an absent subjective Stress is not a Stress of zero' carries the controls.",
+   "plant": {
+    "on": "2026-12-20",
+    "result": "red",
+    "by": "a week with NO subjective Stress refuses"
+   }
   },
   {
    "key": "b2ad303fe9ef",
@@ -422,7 +504,12 @@
    "occurrence": 0,
    "surveyLine": 909,
    "state": "fixed",
-   "note": "BOOKKEEPING — the code already refuses and only this ledger row stayed open. PR #2969 (ab5653299) also guarded the lag-1 autocorrelation pairs on Number.isFinite, so a day with no Stress drops its PAIRS rather than contributing a 0 to the correlation, and an all-absent window refuses. Pins: tests/dex-tests.js group '∅ HRVDex derived metrics — the sympathetic leg and the AUC coverage count' pins the all-absent refusal, and the sibling group 'HRVDex — the 14-day windows and the event confidence clamps' already pins the finite case at a lag-1 result of -1 across a gap."
+   "note": "BOOKKEEPING — the code already refuses and only this ledger row stayed open. PR #2969 (ab5653299) also guarded the lag-1 autocorrelation pairs on Number.isFinite, so a day with no Stress drops its PAIRS rather than contributing a 0 to the correlation, and an all-absent window refuses. Pins: tests/dex-tests.js group '∅ HRVDex derived metrics — the sympathetic leg and the AUC coverage count' pins the all-absent refusal, and the sibling group 'HRVDex — the 14-day windows and the event confidence clamps' already pins the finite case at a lag-1 result of -1 across a gap.",
+   "plant": {
+    "on": "2026-12-20",
+    "result": "red",
+    "by": "a window with no pair has a null count (1, want null)"
+   }
   },
   {
    "key": "7d7f9d03e314",
@@ -432,7 +519,12 @@
    "occurrence": 0,
    "surveyLine": 1074,
    "state": "fixed",
-   "note": "BOOKKEEPING — the code already refuses and only this ledger row stayed open. PR #2922 (0bb0ca8d6) replaced `paraCount ? paraScore / paraCount : 50` with a refusal. The 50 was not a conservative default but a CONSTANT: sympPenalty needs _hf above zero, and an _hf above zero would itself have raised paraCount, so the branch could only ever return exactly 50 whatever else the row carried. A number that cannot vary with its input says nothing about the night, and 50 is mid-scale, so it drew as an average night on ch_camq. Pins: tests/dex-tests.js group '∅ HRVDex derived metrics — the sympathetic leg and the AUC coverage count' pins it against a row carrying only _lf, and the existing legs at the §1.3 group pin the mid-scale value itself."
+   "note": "BOOKKEEPING — the code already refuses and only this ledger row stayed open. PR #2922 (0bb0ca8d6) replaced `paraCount ? paraScore / paraCount : 50` with a refusal. The 50 was not a conservative default but a CONSTANT: sympPenalty needs _hf above zero, and an _hf above zero would itself have raised paraCount, so the branch could only ever return exactly 50 whatever else the row carried. A number that cannot vary with its input says nothing about the night, and 50 is mid-scale, so it drew as an average night on ch_camq. Pins: tests/dex-tests.js group '∅ HRVDex derived metrics — the sympathetic leg and the AUC coverage count' pins it against a row carrying only _lf, and the existing legs at the §1.3 group pin the mid-scale value itself.",
+   "plant": {
+    "on": "2026-12-20",
+    "result": "red",
+    "by": "CAMQ with no parasympathetic indicator is null"
+   }
   },
   {
    "key": "6845325b8432",
@@ -492,7 +584,12 @@
    "occurrence": 0,
    "surveyLine": 1089,
    "state": "fixed",
-   "note": "BOOKKEEPING. Already fixed on main and hand-read 2026-12-17 by Osprey against origin/main 9898ce8f2. The OxyDex adapter derives dt as null when stats.durationMin or stats.n is absent, and a desaturation with no stated step is counted as undated and not placed. No 1000 ms fallback is left in that path."
+   "note": "BOOKKEEPING. Already fixed on main and hand-read 2026-12-17 by Osprey against origin/main 9898ce8f2. The OxyDex adapter derives dt as null when stats.durationMin or stats.n is absent, and a desaturation with no stated step is counted as undated and not placed. No 1000 ms fallback is left in that path.",
+   "plant": {
+    "on": "2026-12-20",
+    "result": "red",
+    "by": "an uncounted night publishes no desaturation"
+   }
   },
   {
    "key": "6b2472cf0f24",
@@ -502,7 +599,12 @@
    "occurrence": 0,
    "surveyLine": 1274,
    "state": "fixed",
-   "note": "BOOKKEEPING. Already fixed on main and hand-read 2026-12-17 by Magpie against origin/main 006c522dc. An undetermined unit stays null. Position, actigraphy and effort refuse with `unit-unknown`, and the signal quality reads a null confidence with the same flag. Read by content, never by a snippet match."
+   "note": "BOOKKEEPING. Already fixed on main and hand-read 2026-12-17 by Magpie against origin/main 006c522dc. An undetermined unit stays null. Position, actigraphy and effort refuse with `unit-unknown`, and the signal quality reads a null confidence with the same flag. Read by content, never by a snippet match.",
+   "plant": {
+    "on": "2026-12-20",
+    "result": "red",
+    "by": "an undetermined unit refuses body position, with the reason named"
+   }
   },
   {
    "key": "7bddf41daaa2",
@@ -512,7 +614,12 @@
    "occurrence": 0,
    "surveyLine": 182,
    "state": "fixed",
-   "note": "BOOKKEEPING. Already fixed on main and hand-read 2026-12-17 by Osprey against origin/main 9898ce8f2. The row publishes motion null, because a PSG EDF has no motion channel. OxyDex then reports motSleep null and stats.motionColumnAbsent as the named reason."
+   "note": "BOOKKEEPING. Already fixed on main and hand-read 2026-12-17 by Osprey against origin/main 9898ce8f2. The row publishes motion null, because a PSG EDF has no motion channel. OxyDex then reports motSleep null and stats.motionColumnAbsent as the named reason.",
+   "plant": {
+    "on": "2026-12-20",
+    "result": "red",
+    "by": "every adapted row carries motion null"
+   }
   },
   {
    "key": "161c6298a3a5",
@@ -522,7 +629,12 @@
    "occurrence": 0,
    "surveyLine": 1355,
    "state": "fixed",
-   "note": "ALREADY FIXED on main by #2961 before the drain reached it (the survey snippet is gone, and the fix was read at the code, not inferred from the missing snippet: a changed snippet is not a fixed finding). Bookkeeping only; no code in this PR."
+   "note": "ALREADY FIXED on main by #2961 before the drain reached it (the survey snippet is gone, and the fix was read at the code, not inferred from the missing snippet: a changed snippet is not a fixed finding). Bookkeeping only; no code in this PR.",
+   "plant": {
+    "on": "2026-12-20",
+    "result": "red",
+    "by": "a 59-sample recording refuses in ODI-1"
+   }
   },
   {
    "key": "10223f479abd",
@@ -532,7 +644,12 @@
    "occurrence": 0,
    "surveyLine": 2353,
    "state": "fixed",
-   "note": "ALREADY FIXED on main by #2947 before the drain reached it (the survey snippet is gone, and the fix was read at the code, not inferred from the missing snippet: a changed snippet is not a fixed finding). Bookkeeping only; no code in this PR."
+   "note": "ALREADY FIXED on main by #2947 before the drain reached it (the survey snippet is gone, and the fix was read at the code, not inferred from the missing snippet: a changed snippet is not a fixed finding). Bookkeeping only; no code in this PR.",
+   "plant": {
+    "on": "2026-12-20",
+    "result": "red",
+    "by": "computeHRNoctDip(1,1) refuses"
+   }
   },
   {
    "key": "6e5548a8b6d7",
@@ -542,7 +659,12 @@
    "occurrence": 0,
    "surveyLine": 3211,
    "state": "fixed",
-   "note": "ALREADY FIXED on main by #2943 before the drain reached it (the survey snippet is gone, and the fix was read at the code, not inferred from the missing snippet: a changed snippet is not a fixed finding). Bookkeeping only; no code in this PR."
+   "note": "ALREADY FIXED on main by #2943 before the drain reached it (the survey snippet is gone, and the fix was read at the code, not inferred from the missing snippet: a changed snippet is not a fixed finding). Bookkeeping only; no code in this PR.",
+   "plant": {
+    "on": "2026-12-20",
+    "result": "red",
+    "by": "T80 counts no absent second as below 80 (40, want 0)"
+   }
   },
   {
    "key": "19200c666fc3",
@@ -552,7 +674,12 @@
    "occurrence": 0,
    "surveyLine": 3866,
    "state": "fixed",
-   "note": "ALREADY FIXED on main by #2943 before the drain reached it (the survey snippet is gone, and the fix was read at the code, not inferred from the missing snippet: a changed snippet is not a fixed finding). Bookkeeping only; no code in this PR."
+   "note": "ALREADY FIXED on main by #2943 before the drain reached it (the survey snippet is gone, and the fix was read at the code, not inferred from the missing snippet: a changed snippet is not a fixed finding). Bookkeeping only; no code in this PR.",
+   "plant": {
+    "on": "2026-12-20",
+    "result": "red",
+    "by": "nothing measured: the burden refuses"
+   }
   },
   {
    "key": "5ecb53a22281",
@@ -562,7 +689,12 @@
    "occurrence": 0,
    "surveyLine": 4194,
    "state": "fixed",
-   "note": "BOOKKEEPING. Already fixed on main and hand-read 2026-12-17 by Magpie against origin/main 006c522dc. An unobserved recovery is null, and so is its slope. `meanRecovery` averages the observed recoveries only, with `recoveredCount` beside it. The CSV cell is empty, and `oxyDesatConf` only withholds a bonus. Read by content, never by a snippet match."
+   "note": "BOOKKEEPING. Already fixed on main and hand-read 2026-12-17 by Magpie against origin/main 006c522dc. An unobserved recovery is null, and so is its slope. `meanRecovery` averages the observed recoveries only, with `recoveredCount` beside it. The CSV cell is empty, and `oxyDesatConf` only withholds a bonus. Read by content, never by a snippet match.",
+   "plant": {
+    "on": "2026-12-20",
+    "result": "red",
+    "by": "compute() against the committed synthetic gap export (recoverySlope 0, want null)"
+   }
   },
   {
    "key": "42fbbdb4180c",
@@ -572,7 +704,12 @@
    "occurrence": 0,
    "surveyLine": 4724,
    "state": "fixed",
-   "note": "ALREADY FIXED on main by #2956 before the drain reached it (the survey snippet is gone, and the fix was read at the code, not inferred from the missing snippet: a changed snippet is not a fixed finding). Bookkeeping only; no code in this PR."
+   "note": "ALREADY FIXED on main by #2956 before the drain reached it (the survey snippet is gone, and the fix was read at the code, not inferred from the missing snippet: a changed snippet is not a fixed finding). Bookkeeping only; no code in this PR.",
+   "plant": {
+    "on": "2026-12-20",
+    "result": "red",
+    "by": "no component at all: NSI refuses (0, want null)"
+   }
   },
   {
    "key": "3138986628fa",
@@ -582,7 +719,12 @@
    "occurrence": 0,
    "surveyLine": 6718,
    "state": "fixed",
-   "note": "ALREADY FIXED on main by #2937 before the drain reached it (the survey snippet is gone, and the fix was read at the code, not inferred from the missing snippet: a changed snippet is not a fixed finding). Bookkeeping only; no code in this PR."
+   "note": "ALREADY FIXED on main by #2937 before the drain reached it (the survey snippet is gone, and the fix was read at the code, not inferred from the missing snippet: a changed snippet is not a fixed finding). Bookkeeping only; no code in this PR.",
+   "plant": {
+    "on": "2026-12-20",
+    "result": "red",
+    "by": "odi4 and odi3 are null when absent"
+   }
   },
   {
    "key": "1a0a5e520931",
@@ -592,7 +734,13 @@
    "occurrence": 0,
    "surveyLine": 6726,
    "state": "fixed",
-   "note": "ALREADY FIXED on main by #2937 before the drain reached it (the survey snippet is gone, and the fix was read at the code, not inferred from the missing snippet: a changed snippet is not a fixed finding). Bookkeeping only; no code in this PR."
+   "note": "ALREADY FIXED on main by #2937 before the drain reached it (the survey snippet is gone, and the fix was read at the code, not inferred from the missing snippet: a changed snippet is not a fixed finding). Bookkeeping only; no code in this PR.",
+   "plant": {
+    "on": "2026-12-20",
+    "result": "green",
+    "by": "no leg failed",
+    "guard": "ABS-2: each of the six hrv fields is null when the block omits it"
+   }
   },
   {
    "key": "ad7f9843500e",
@@ -602,7 +750,13 @@
    "occurrence": 0,
    "surveyLine": 6899,
    "state": "fixed",
-   "note": "ALREADY FIXED on main by #2996 before the drain reached it (the survey snippet is gone, and the fix was read at the code, not inferred from the missing snippet: a changed snippet is not a fixed finding). Bookkeeping only; no code in this PR."
+   "note": "ALREADY FIXED on main by #2996 before the drain reached it (the survey snippet is gone, and the fix was read at the code, not inferred from the missing snippet: a changed snippet is not a fixed finding). Bookkeeping only; no code in this PR.",
+   "plant": {
+    "on": "2026-12-20",
+    "result": "green",
+    "by": "only a leg that reads the source text failed",
+    "guard": "ABS-2: no ODI-4, no ODI-3 or no T95 gives no AHI estimate"
+   }
   },
   {
    "key": "7fe93fab700e",
@@ -632,7 +786,13 @@
    "occurrence": 0,
    "surveyLine": 1100,
    "state": "fixed",
-   "note": "ALREADY FIXED on main by #2925 before the drain reached it (the survey snippet is gone, and the fix was read at the code, not inferred from the missing snippet: a changed snippet is not a fixed finding). Bookkeeping only; no code in this PR."
+   "note": "ALREADY FIXED on main by #2925 before the drain reached it (the survey snippet is gone, and the fix was read at the code, not inferred from the missing snippet: a changed snippet is not a fixed finding). Bookkeeping only; no code in this PR.",
+   "plant": {
+    "on": "2026-12-20",
+    "result": "green",
+    "by": "only a leg that reads the source text failed",
+    "guard": "ABS-2: the ODI-4 chart draws a gap on a night without the block"
+   }
   },
   {
    "key": "90fc63dc1bf5",
@@ -642,7 +802,13 @@
    "occurrence": 0,
    "surveyLine": 1249,
    "state": "fixed",
-   "note": "ALREADY FIXED on main by #2925 before the drain reached it (the survey snippet is gone, and the fix was read at the code, not inferred from the missing snippet: a changed snippet is not a fixed finding). Bookkeeping only; no code in this PR."
+   "note": "ALREADY FIXED on main by #2925 before the drain reached it (the survey snippet is gone, and the fix was read at the code, not inferred from the missing snippet: a changed snippet is not a fixed finding). Bookkeeping only; no code in this PR.",
+   "plant": {
+    "on": "2026-12-20",
+    "result": "green",
+    "by": "only a leg that reads the source text failed",
+    "guard": "ABS-2: the Hypoxic Burden chart draws a gap on a night without the block"
+   }
   },
   {
    "key": "6bd8afe77853",
@@ -652,7 +818,13 @@
    "occurrence": 0,
    "surveyLine": 1270,
    "state": "fixed",
-   "note": "ALREADY FIXED on main by #2925 before the drain reached it (the survey snippet is gone, and the fix was read at the code, not inferred from the missing snippet: a changed snippet is not a fixed finding). Bookkeeping only; no code in this PR."
+   "note": "ALREADY FIXED on main by #2925 before the drain reached it (the survey snippet is gone, and the fix was read at the code, not inferred from the missing snippet: a changed snippet is not a fixed finding). Bookkeeping only; no code in this PR.",
+   "plant": {
+    "on": "2026-12-20",
+    "result": "green",
+    "by": "only a leg that reads the source text failed",
+    "guard": "ABS-2: the Stability chart draws a gap on a night without the block"
+   }
   },
   {
    "key": "2f4a7b0dbb8e",
@@ -662,7 +834,13 @@
    "occurrence": 0,
    "surveyLine": 1389,
    "state": "fixed",
-   "note": "ALREADY FIXED on main by #2925 before the drain reached it (the survey snippet is gone, and the fix was read at the code, not inferred from the missing snippet: a changed snippet is not a fixed finding). Bookkeeping only; no code in this PR."
+   "note": "ALREADY FIXED on main by #2925 before the drain reached it (the survey snippet is gone, and the fix was read at the code, not inferred from the missing snippet: a changed snippet is not a fixed finding). Bookkeeping only; no code in this PR.",
+   "plant": {
+    "on": "2026-12-20",
+    "result": "green",
+    "by": "only a leg that reads the source text failed",
+    "guard": "ABS-2: the Sleep Eff chart draws a gap on a night without the block"
+   }
   },
   {
    "key": "d23ee06e6cef",
@@ -672,7 +850,13 @@
    "occurrence": 0,
    "surveyLine": 1400,
    "state": "fixed",
-   "note": "ALREADY FIXED on main by #2941 before the drain reached it (the survey snippet is gone, and the fix was read at the code, not inferred from the missing snippet: a changed snippet is not a fixed finding). Bookkeeping only; no code in this PR."
+   "note": "ALREADY FIXED on main by #2941 before the drain reached it (the survey snippet is gone, and the fix was read at the code, not inferred from the missing snippet: a changed snippet is not a fixed finding). Bookkeeping only; no code in this PR.",
+   "plant": {
+    "on": "2026-12-20",
+    "result": "green",
+    "by": "only a leg that reads the source text failed",
+    "guard": "ABS-2: the 7-day mean leaves out a night with no mean (72, want 96)"
+   }
   },
   {
    "key": "941fd61ca771",
@@ -682,7 +866,13 @@
    "occurrence": 0,
    "surveyLine": 1476,
    "state": "fixed",
-   "note": "ALREADY FIXED on main by #2925 before the drain reached it (the survey snippet is gone, and the fix was read at the code, not inferred from the missing snippet: a changed snippet is not a fixed finding). Bookkeeping only; no code in this PR."
+   "note": "ALREADY FIXED on main by #2925 before the drain reached it (the survey snippet is gone, and the fix was read at the code, not inferred from the missing snippet: a changed snippet is not a fixed finding). Bookkeeping only; no code in this PR.",
+   "plant": {
+    "on": "2026-12-20",
+    "result": "green",
+    "by": "only a leg that reads the source text failed",
+    "guard": "ABS-2: the NSI chart draws a gap on a night without the block"
+   }
   },
   {
    "key": "44f3b6b1d340",
@@ -692,7 +882,13 @@
    "occurrence": 0,
    "surveyLine": 1560,
    "state": "fixed",
-   "note": "ALREADY FIXED on main by #2925 before the drain reached it (the survey snippet is gone, and the fix was read at the code, not inferred from the missing snippet: a changed snippet is not a fixed finding). Bookkeeping only; no code in this PR."
+   "note": "ALREADY FIXED on main by #2925 before the drain reached it (the survey snippet is gone, and the fix was read at the code, not inferred from the missing snippet: a changed snippet is not a fixed finding). Bookkeeping only; no code in this PR.",
+   "plant": {
+    "on": "2026-12-20",
+    "result": "green",
+    "by": "only a leg that reads the source text failed",
+    "guard": "ABS-2: the SBII chart draws a gap on a night without the block"
+   }
   },
   {
    "key": "ba87ceaa44b4",
@@ -702,7 +898,13 @@
    "occurrence": 0,
    "surveyLine": 1588,
    "state": "fixed",
-   "note": "ALREADY FIXED on main by #2925 before the drain reached it (the survey snippet is gone, and the fix was read at the code, not inferred from the missing snippet: a changed snippet is not a fixed finding). Bookkeeping only; no code in this PR."
+   "note": "ALREADY FIXED on main by #2925 before the drain reached it (the survey snippet is gone, and the fix was read at the code, not inferred from the missing snippet: a changed snippet is not a fixed finding). Bookkeeping only; no code in this PR.",
+   "plant": {
+    "on": "2026-12-20",
+    "result": "green",
+    "by": "only a leg that reads the source text failed",
+    "guard": "ABS-2: the pRED-3p chart draws a gap on a night without the block"
+   }
   },
   {
    "key": "b3a5c9f58688",
@@ -712,7 +914,13 @@
    "occurrence": 0,
    "surveyLine": 1746,
    "state": "fixed",
-   "note": "ALREADY FIXED on main by #2941 before the drain reached it (the survey snippet is gone, and the fix was read at the code, not inferred from the missing snippet: a changed snippet is not a fixed finding). Bookkeeping only; no code in this PR."
+   "note": "ALREADY FIXED on main by #2941 before the drain reached it (the survey snippet is gone, and the fix was read at the code, not inferred from the missing snippet: a changed snippet is not a fixed finding). Bookkeeping only; no code in this PR.",
+   "plant": {
+    "on": "2026-12-20",
+    "result": "green",
+    "by": "no leg failed",
+    "guard": "ABS-2: the poor-night share counts scored nights only"
+   }
   },
   {
    "key": "bc642ffa515f",
@@ -722,7 +930,13 @@
    "occurrence": 0,
    "surveyLine": 2030,
    "state": "fixed",
-   "note": "ALREADY FIXED on main by #2941 before the drain reached it (the survey snippet is gone, and the fix was read at the code, not inferred from the missing snippet: a changed snippet is not a fixed finding). Bookkeeping only; no code in this PR."
+   "note": "ALREADY FIXED on main by #2941 before the drain reached it (the survey snippet is gone, and the fix was read at the code, not inferred from the missing snippet: a changed snippet is not a fixed finding). Bookkeeping only; no code in this PR.",
+   "plant": {
+    "on": "2026-12-20",
+    "result": "green",
+    "by": "only a leg that reads the source text failed",
+    "guard": "ABS-2: a night with no duration prints no 0h 00m"
+   }
   },
   {
    "key": "ea389b79a31f",
@@ -732,7 +946,13 @@
    "occurrence": 0,
    "surveyLine": 3315,
    "state": "fixed",
-   "note": "ALREADY FIXED on main by #2939 before the drain reached it (the survey snippet is gone, and the fix was read at the code, not inferred from the missing snippet: a changed snippet is not a fixed finding). Bookkeeping only; no code in this PR."
+   "note": "ALREADY FIXED on main by #2939 before the drain reached it (the survey snippet is gone, and the fix was read at the code, not inferred from the missing snippet: a changed snippet is not a fixed finding). Bookkeeping only; no code in this PR.",
+   "plant": {
+    "on": "2026-12-20",
+    "result": "green",
+    "by": "no leg failed",
+    "guard": "ABS-2: a condemned motion column prints the em-dash, the reason and no grade"
+   }
   },
   {
    "key": "f0de0f611bc2",
@@ -742,7 +962,12 @@
    "occurrence": 0,
    "surveyLine": 1002,
    "state": "fixed",
-   "note": "the node-export forwarded `motionRejectedPct` 0 from a gate that never ran. PR 5226 made the producer refuse with `motionRejectedPctReason`, and the export carries the cause beside the value. Pinned by the PpgDex motion-rejection group."
+   "note": "the node-export forwarded `motionRejectedPct` 0 from a gate that never ran. PR 5226 made the producer refuse with `motionRejectedPctReason`, and the export carries the cause beside the value. Pinned by the PpgDex motion-rejection group.",
+   "plant": {
+    "on": "2026-12-20",
+    "result": "red",
+    "by": "a gate with no beats refuses the rate (0, want null)"
+   }
   },
   {
    "key": "0c8c5c7074d6",
@@ -752,7 +977,12 @@
    "occurrence": 0,
    "surveyLine": 6193,
    "state": "fixed",
-   "note": "the SignalFrame path refused `fs || 1` in PR 2921 — a 540-second recording read 95,039 seconds on a 1 Hz axis. Pinned by two legs of the PpgDex absence group."
+   "note": "the SignalFrame path refused `fs || 1` in PR 2921 — a 540-second recording read 95,039 seconds on a 1 Hz axis. Pinned by two legs of the PpgDex absence group.",
+   "plant": {
+    "on": "2026-12-20",
+    "result": "red",
+    "by": "a frame carrying NO fs REFUSES (the plant computed)"
+   }
   },
   {
    "key": "cc03514ece9c",
@@ -762,7 +992,12 @@
    "occurrence": 0,
    "surveyLine": 6203,
    "state": "fixed",
-   "note": "the same refusal covers `durSec`, which took `(n - 1) / (fs || 1)` from the same absent rate. Pinned beside the relSec leg."
+   "note": "the same refusal covers `durSec`, which took `(n - 1) / (fs || 1)` from the same absent rate. Pinned beside the relSec leg.",
+   "plant": {
+    "on": "2026-12-20",
+    "result": "red",
+    "by": "relSec alone, with durSec still to derive, refuses (the plant computed)"
+   }
   },
   {
    "key": "afe64d97a7b6",
@@ -812,7 +1047,13 @@
    "occurrence": 0,
    "surveyLine": 302,
    "state": "fixed",
-   "note": "BOOKKEEPING. Already fixed on main and hand-read 2026-12-17 by Osprey against origin/main 9898ce8f2. patSD is null when either Bland-Altman pair is absent, and the card prints a dash and the export holds null. A measured optical SD that does not exceed the electrical floor is still 0."
+   "note": "BOOKKEEPING. Already fixed on main and hand-read 2026-12-17 by Osprey against origin/main 9898ce8f2. patSD is null when either Bland-Altman pair is absent, and the card prints a dash and the export holds null. A measured optical SD that does not exceed the electrical floor is still 0.",
+   "plant": {
+    "on": "2026-12-20",
+    "result": "green",
+    "by": "no leg failed",
+    "guard": "ABS-2: no ECG comparison or no optical comparison gives no jitter figure"
+   }
   },
   {
    "key": "ab2d7a825bb2",
