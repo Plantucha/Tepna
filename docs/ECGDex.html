@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="ecb9c7919fff" data-compute-hash="6961cb8cdcb6">
+<html lang="en" data-manifest-hash="c29d71f9e5ea" data-compute-hash="bb7217e8960f">
 <head>
 <!--
   ECGDex.src.html — Tepna
@@ -10,7 +10,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-1aHATEFR734fVdnpBOiaMwv05z90HuQA7xMPddtHJUw=' 'sha256-1nyibnEr/5RpuJUBiDOr5BCNFdLciCDGP1a/rdcQ3Eg=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-5cxlMd7eVvHUvvxwcSPRTF/Ch5ga2TSym2p734ylWW0=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-B4+TSPtldCcuKazr3rG84DwnG8eLYrgt476Lzo/CWnQ=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-H0mLfMsqm9eZMsAm/o29JXIpK/nAjOKRO+LOeoocnPc=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-NZ2T/kMPZgmfxZhg0Z1S0pT4MLGpgYd2FMR1wQNOKM0=' 'sha256-Qf/BSiHZRHySHJp9qQMLyzbiWkFuE0RCBBBhU5n6XYE=' 'sha256-TcFIonaowlRUQfV5EP2TU6uPJM1h4Ze1lDKnSCLyWgo=' 'sha256-UwpnFtS+nUArAEKAilqHc6y3VamPxMafUZ7+6F5f46o=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-fpepp30V+nnlR9jbNmJ5QYTuH0oKJspNJX3UkUUaQGI=' 'sha256-hktyOQizdicb49G5kJ4JXosnp1uIvl34ViezH/IGDxA=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-lQL3mqZR+23U1AytzsLBC9QZz1zZuTH93K75PnfdrQQ=' 'sha256-oa26DznUF57g470+p6/HC6ljm5mpsygfFc7AH1FAdcQ=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-pw9btR7TEf4XXAk0l0ghLDq13r/njpwI2wzrBPYK6Yw=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-skamLVQDgXyBbuhrrhxOwyP+P2j2av7+RNdu65Z3y2I=' 'sha256-ucGeMitKWTq47wpi+YqIGF4lu750RufzpkAYWHutxRg=' 'sha256-vZnBUZPXNs6PmCrWOd1xb0vG0nhKGvFIGdIrfzAG2iY=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ=' 'sha256-wwxvVZIXYnihD1iSLHRBuI6We6R3ZKm5ILLf5fC8fj8=' 'sha256-z9OjHF6Ppt7iIsMfxZSWc3WdPQ1vU4HezDbd1ODkkSM='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-1aHATEFR734fVdnpBOiaMwv05z90HuQA7xMPddtHJUw=' 'sha256-1nyibnEr/5RpuJUBiDOr5BCNFdLciCDGP1a/rdcQ3Eg=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-5cxlMd7eVvHUvvxwcSPRTF/Ch5ga2TSym2p734ylWW0=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-AyZ81sEZnI7MQwpNNjUzAZxeRaYUefblkZR4SYXIOhk=' 'sha256-B4+TSPtldCcuKazr3rG84DwnG8eLYrgt476Lzo/CWnQ=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-H0mLfMsqm9eZMsAm/o29JXIpK/nAjOKRO+LOeoocnPc=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-OzYDpBeZKcVMdSR2dMZnSKs8Cf72FHeEU11OKMnbDq4=' 'sha256-Qf/BSiHZRHySHJp9qQMLyzbiWkFuE0RCBBBhU5n6XYE=' 'sha256-Ro+kMuh+PhdN4fX2j1WB0eDms13nt9k6ejVP3SlA4Rc=' 'sha256-b5rXq8fwYDdoPCQFzJRQD+eKDInHn2gLS9zzhXji4sc=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-fpepp30V+nnlR9jbNmJ5QYTuH0oKJspNJX3UkUUaQGI=' 'sha256-hktyOQizdicb49G5kJ4JXosnp1uIvl34ViezH/IGDxA=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-lQL3mqZR+23U1AytzsLBC9QZz1zZuTH93K75PnfdrQQ=' 'sha256-oa26DznUF57g470+p6/HC6ljm5mpsygfFc7AH1FAdcQ=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-skamLVQDgXyBbuhrrhxOwyP+P2j2av7+RNdu65Z3y2I=' 'sha256-ucGeMitKWTq47wpi+YqIGF4lu750RufzpkAYWHutxRg=' 'sha256-ujgqquLmLNd3u2jxcsMOjZLkrIIqCL+sryRdeEkydwI=' 'sha256-vZnBUZPXNs6PmCrWOd1xb0vG0nhKGvFIGdIrfzAG2iY=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ=' 'sha256-z9OjHF6Ppt7iIsMfxZSWc3WdPQ1vU4HezDbd1ODkkSM='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>ECGDex — Raw ECG Analyzer · v3.12.0</title>
@@ -8472,7 +8472,7 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
       evidence: 'experimental',
       cite: 'Ventricular depolarisation width on the median beat; no test against expert marks yet'
     },
-    qt: { label: 'QT', unit: 'ms', goodDirection: 'down', depth: 'advanced', evidence: 'experimental', cite: 'Q-onset → T-end (tangent) on the median beat; no test against expert marks yet' },
+    qt: { label: 'QT', unit: 'ms', goodDirection: 'down', depth: 'advanced', evidence: 'experimental', cite: 'Q-onset → T-end (slope) on the median beat; no test against expert marks yet' },
     pr: { label: 'PR interval', unit: 'ms', goodDirection: 'down', depth: 'research', evidence: 'experimental', cite: 'P-onset → QRS-onset on the median beat; no test against expert marks yet' },
     stLevel: { label: 'ST level', unit: 'µV', goodDirection: 'up', depth: 'research', evidence: 'experimental', cite: 'ST deviation at J+60 ms vs baseline; no test against expert marks yet' },
     Ramp: { label: 'R amplitude', unit: 'µV', goodDirection: 'up', depth: 'research', evidence: 'measured', cite: 'Median-beat R height — direct' },
@@ -16873,30 +16873,31 @@ __exports.ECG_NET_FORMAT = ECG_NET_FORMAT; __exports.ECG_NET_EPOCH_S = ECG_NET_E
     return +((X[2] + X[3] - X[1] - X[0]) / 4).toFixed(2);
   }
 
-  // The raw counts of ONE continuous stretch: inflection points, acceleration-run lengths, and the
-  // beats they cover. `fragmentation` pools these across stretches; it never pools a sign series.
+  /* The raw counts of ONE continuous stretch, by the definitions of Costa, Davis & Goldberger 2017 (Front
+     Physiol 8:255, doi:10.3389/fphys.2017.00255). `fragmentation` pools these across stretches; it never
+     pools a sign series.
+       · `ip` counts the beats where the increment changes its sign, or changes TO or FROM ZERO. A level
+         step therefore breaks a run. It does not inherit the sign of the step before it.
+       · `segs` holds the lengths of the runs that are all above zero or all below zero. A level step
+         belongs to no segment.
+     `tools/oracle-beat-statistics.mjs` holds these figures against a separate reading of the paper. */
   function _fragCounts(a) {
     const N = a.length;
     if (N < 4) return null;
-    const d = [];
-    for (let i = 1; i < N; i++) d.push(a[i] - a[i - 1]);
-    const s = d.map((v) => (v > 0 ? 1 : v < 0 ? -1 : 0));
-    for (let i = 0; i < s.length; i++) {
-      if (s[i] === 0) s[i] = i > 0 ? s[i - 1] : 1;
-    }
-    let ip = 0;
-    for (let i = 1; i < s.length; i++) if (s[i] !== s[i - 1]) ip++;
-    const runs = [];
-    let len = 1;
-    for (let i = 1; i < s.length; i++) {
-      if (s[i] === s[i - 1]) len++;
-      else {
-        runs.push(len);
-        len = 1;
+    const segs = [];
+    let ip = 0,
+      prev = null;
+    for (let i = 1; i < N; i++) {
+      const g = Math.sign(a[i] - a[i - 1]);
+      if (g === prev) {
+        if (g !== 0) segs[segs.length - 1]++;
+      } else {
+        if (prev !== null) ip++;
+        if (g !== 0) segs.push(1);
       }
+      prev = g;
     }
-    runs.push(len);
-    return { N, ip, runs };
+    return { N, ip, segs, steps: N - 1 };
   }
 
   /* `spansGap[i]` marks INTERVAL i as not an RR interval — the per-interval mask `nnSpansGap`, NOT
@@ -16927,25 +16928,30 @@ __exports.ECG_NET_FORMAT = ECG_NET_FORMAT; __exports.ECG_NET_EPOCH_S = ECG_NET_E
     if (cur.length) segs.push(cur);
     let N = 0,
       ip = 0,
-      runs = 0,
-      tot = 0,
-      shortNN = 0,
-      seen = 0;
+      steps = 0,
+      nSeg = 0,
+      segNN = 0,
+      longNN = 0;
     segs.forEach((seg) => {
       const c = _fragCounts(seg);
       if (!c) return;
-      seen++;
       N += c.N;
       ip += c.ip;
-      runs += c.runs.length;
-      c.runs.forEach((L) => {
-        tot += L;
-        if (L < 3) shortNN += L;
+      steps += c.steps;
+      nSeg += c.segs.length;
+      c.segs.forEach((L) => {
+        segNN += L;
+        if (L >= 3) longNN += L;
       });
     });
     // ∅ no stretch long enough to carry run structure — UNKNOWN, never a fabricated 0.
-    if (!seen || !tot) return null;
-    return { pip: +((ip / N) * 100).toFixed(1), ials: +(runs / N).toFixed(3), pss: +((shortNN / tot) * 100).toFixed(1) };
+    if (!N) return null;
+    // ∅ and a series that never rises and never falls has no segment, so its segment indices are unknown.
+    return {
+      pip: +((ip / N) * 100).toFixed(1),
+      ials: nSeg ? +(nSeg / segNN).toFixed(3) : null,
+      pss: nSeg ? +((1 - longNN / steps) * 100).toFixed(1) : null
+    };
   }
 
   /* RESPIRATORY-RATE VARIABILITY over one epoch (REM-STAGING-REDESIGN §3).
@@ -21970,12 +21976,12 @@ __exports.ECG_NET_FORMAT = ECG_NET_FORMAT; __exports.ECG_NET_EPOCH_S = ECG_NET_E
           fragmentationIALS: r.ials,
           fragmentationPSS: r.pss,
           thresholds: {
-            fragmentationPIPflagPct: 55,
+            fragmentationPIPflagPct: null,
             decelCapacityLowMs: 4.5,
             decelCapacityNote: 'DC<4.5 ms = elevated all-cause mortality marker (PRSA, Bauer 2006)',
-            pipNote: 'PIP>55% = fragmented (Costa 2017)',
-            ialsNote: 'inverse avg run length — higher=more fragmented',
-            pssNote: '% NN in short (<3-beat) segments'
+            pipNote: 'no published cut-off. Medians over 24 h of a 200 Hz ECG: healthy 55.4, coronary disease 65.4 (Costa 2017). The figure rises when the R-peak times are coarser',
+            ialsNote: '1 / mean segment length — higher=more fragmented',
+            pssNote: '% NN outside segments of three or more intervals'
           }
         }
       },
@@ -22173,7 +22179,7 @@ __exports.ECG_NET_FORMAT = ECG_NET_FORMAT; __exports.ECG_NET_EPOCH_S = ECG_NET_E
                appears only when a window refused, so a clean night keeps today's bytes. */
             ...(Array.isArray(r.morph.qtcTrendRefused) && r.morph.qtcTrendRefused.length ? { qtcTrendRefused: r.morph.qtcTrendRefused } : {}),
             qtcTrendNote: r.morph.qtcTrend
-              ? 'Per-15-min windowed median-beat QTc (Bazett). The cross-node feed GlucoDex lines up against overnight glucose — rising QTc as glucose falls is the beat-level hypoglycemia⟷repolarisation link. Within-subject trend, single lead ≠ 12-lead. A window whose T-end could not be delineated inside the median-beat window (`qtSaturated` — tangent extrapolating past the window edge, no repolarisation downslope, or a T peak on the truncated search boundary) is WITHHELD entirely rather than reported at the window edge, so a shorter trend means those windows were dropped, not that the night was quiet. Of the windows that remain, `unstable:true` deviates >60 ms from their median — a residual delineation artifact (lead-vector or T-end flip), NOT physiology; exclude them before reading a QTc trend or correlating against glucose. A window that met a blanking run from the capture sidecar is listed in `qtcTrendRefused` with its minute, its beat count and the reason `blanking-run`.'
+              ? 'Per-15-min windowed median-beat QTc (Bazett). The cross-node feed GlucoDex lines up against overnight glucose — rising QTc as glucose falls is the beat-level hypoglycemia⟷repolarisation link. Within-subject trend, single lead ≠ 12-lead. A window whose T-end could not be delineated inside the median-beat window (`qtSaturated` — no sample before the window edge confirms the end, no repolarisation downslope, or a T peak on the truncated search boundary) is WITHHELD entirely rather than reported at the window edge, so a shorter trend means those windows were dropped, not that the night was quiet. Of the windows that remain, `unstable:true` deviates >60 ms from their median — a residual delineation artifact (lead-vector or T-end flip), NOT physiology; exclude them before reading a QTc trend or correlating against glucose. A window that met a blanking run from the capture sidecar is listed in `qtcTrendRefused` with its minute, its beat count and the reason `blanking-run`.'
               : 'Withheld — recording too short / too few clean windows for a QTc trend (single summary QTc in `intervals` only).',
             twa: r.morph.twa ? r.morph.twa.uv : null,
             tWaveAlternans: r.morph.twa
@@ -27618,10 +27624,10 @@ window.evBadge = evBadge;
     return `<svg viewBox="0 0 ${W} ${H}" role="img" style="width:100%;height:auto">
     <line x1="${P.l}" y1="${sy(B).toFixed(1)}" x2="${W - P.r}" y2="${sy(B).toFixed(1)}" stroke="${C.axis}" stroke-dasharray="2 4"/>
     <text x="${P.l - 6}" y="${(sy(B) + 3).toFixed(1)}" fill="${C.dim}" font-size="8.5" text-anchor="end" font-family="IBM Plex Mono,monospace">0µV</text>
-    ${m.pPresent !== false ? vline(m.Pon, C.purple, 'P', true) + dot(m.Ppk, C.purple) : ''}
+    ${del.pr != null ? vline(m.Pon, C.purple, 'P', true) : ''}${del.pPresent ? dot(m.Ppk, C.purple) : ''}
     ${vline(m.Qon, C.blue, 'Q')}
     ${vline(m.Joff, C.blue, 'J')}
-    ${vline(m.Tend, C.amber, 'Tend', true)}
+    ${del.qt != null ? vline(m.Tend, C.amber, 'Tend', true) : ''}
     ${dot(m.R, C.teal)}${dot(m.Tpk, C.amber)}
     <path d="${path}" fill="none" stroke="${C.teal}" stroke-width="1.8" stroke-linejoin="round"/>
     ${del.pr != null ? span(m.Pon, m.Qon, C.purple, 'PR ' + del.pr + 'ms', 14) : ''}
@@ -28052,7 +28058,7 @@ __exports.SCHEMA = SCHEMA; __exports.STAGE_NAMES = STAGE_NAMES; __exports.VIEWER
          fraction of the window's OWN peak, so a window the band-pass flattened (a dead lead, a
          rail-saturated stretch, a padded tail) made `thr` 0 and `Math.abs(bp[j]) >= 0` true for every
          sample, zeros included: `lo` walked to `s`, `hi` to `e`, and `qrsW[k]` became the whole span —
-         184.6 ms at 130 Hz. That number sits INSIDE the 30-200 ms plausibility band, so `medW`
+         184.6 ms at 130 Hz. That number sits INSIDE the 10-200 ms plausibility band, so `medW`
          published 185 ms as a measured median over every beat of such a record, and the export
          promoted it to the canonical `qrsDur`. A widened QRS is the conduction-delay reading, so the
          one number invented here was the clinically meaningful one. The beat is refused instead:
@@ -28060,7 +28066,7 @@ __exports.SCHEMA = SCHEMA; __exports.STAGE_NAMES = STAGE_NAMES; __exports.VIEWER
          when nothing measured — the same shape as `qrsSaturated` and `qtSaturated` in `delineate`. */
       if (!(pk > 0)) continue;
       /* ∅ A1 — the beat's own search window meets a run the box did not measure, so no width can be
-         read from it. `qrsW[k]` keeps its 0, which the 30-200 ms filter below already rejects, and
+         read from it. `qrsW[k]` keeps its 0, which the 10-200 ms filter below already rejects, and
          `beatsBlanked` publishes the population that refusal costs. */
       if (_runHit(_blank, s, e - s + 1)) {
         nBlanked++;
@@ -28079,12 +28085,17 @@ __exports.SCHEMA = SCHEMA; __exports.STAGE_NAMES = STAGE_NAMES; __exports.VIEWER
       }
       qrsW[k] = ((hi - lo) / fs) * 1000;
     }
-    /* §∅ — A WIDTH NO BEAT PRODUCED IS NOT 0 ms. The 30-200 ms filter can reject every beat (a flat
+    /* §∅ — A WIDTH NO BEAT PRODUCED IS NOT 0 ms. The 10-200 ms filter can reject every beat (a flat
        or saturated stretch), and `median([])` answered 0 before A2. That 0 propagated three ways: the
        template filter below excluded every beat because `qrsW[k] > 0` holds, `wide` read TRUE for
        every beat, and the return published `medW: 0` as a measured QRS width. The app renders it in
        prose and in `medianQRSWidthMs`. `widthsPlausible` publishes what the median rests on. */
-    const wPlausible = Array.from(qrsW).filter((w) => w > 30 && w < 200);
+    /* The floor is 10 ms, and it was 30. The 5-15 Hz filter draws one lobe of a sharp normal complex
+       in about 28 ms over a quarter of its peak, and the walk above loses up to one sample at each side.
+       So a normal beat can read 23 ms at 130 Hz. The old floor then refused every beat of the person:
+       no beat type, no template, and no QT, PR or QRS width. A width under 10 ms means that the mark
+       does not sit on the lobe at all. */
+    const wPlausible = Array.from(qrsW).filter((w) => w > 10 && w < 200);
     const medW = wPlausible.length ? median(wPlausible) : null;
 
     // normal template (raw, baseline-removed) from beats with rr≈median & high SQI & normal width
@@ -28661,11 +28672,45 @@ __exports.SCHEMA = SCHEMA; __exports.STAGE_NAMES = STAGE_NAMES; __exports.VIEWER
       for (let j = 0; j < hold; j++) if (slope(i + dir * j) >= quiet) return false;
       return true;
     };
+    /* The slope of a line through the samples at most 16 ms away. One sample of noise cannot move it, so
+       a wave edge is read from this slope and not from one difference. Null outside the beat. */
+    const half = Math.max(1, Math.round(0.016 * fs));
+    const tilt = (i) => {
+      if (i - half < 0 || i + half >= beat.length) return null;
+      let num = 0,
+        den = 0;
+      for (let k = -half; k <= half; k++) {
+        num += k * beat[i + k];
+        den += k * k;
+      }
+      return num / den;
+    };
+    /* The edge of a P or T wave: go from its peak in the direction `dir` to the steepest fall, then on
+       to the first sample whose slope is under `share` of that fall. An edge that does not occur before
+       the limit is null, and never the limit itself. */
+    const waveEdge = (pk, sign, dir, reach, share) => {
+      let fall = 0,
+        at = pk;
+      for (let i = pk, n = 0; n <= reach; i += dir, n++) {
+        const s = tilt(i);
+        if (s == null) break;
+        if (-s * dir * sign > fall) {
+          fall = -s * dir * sign;
+          at = i;
+        }
+      }
+      if (!(fall > 0)) return null;
+      for (let i = at; ; i += dir) {
+        const s = tilt(i);
+        if (s == null) return null;
+        if (-s * dir * sign < share * fall) return i;
+      }
+    };
     let Qon = Math.max(1, R - qWin),
       qHit = false;
     for (let i = R - 1; i >= Math.max(hold, R - qWin); i--) {
       if (holds(i, -1)) {
-        Qon = i + 1; // the slope at `i` spans `i + 1`, so the complex starts there
+        Qon = i; // the last sample that still belongs to the quiet stretch
         qHit = true;
         break;
       }
@@ -28674,7 +28719,7 @@ __exports.SCHEMA = SCHEMA; __exports.STAGE_NAMES = STAGE_NAMES; __exports.VIEWER
       jHit = false;
     for (let i = R + 1; i <= Math.min(beat.length - 1 - hold, R + qWin); i++) {
       if (holds(i, 1)) {
-        Joff = i - 1;
+        Joff = i; // the first sample of the quiet stretch
         jHit = true;
         break;
       }
@@ -28706,8 +28751,9 @@ __exports.SCHEMA = SCHEMA; __exports.STAGE_NAMES = STAGE_NAMES; __exports.VIEWER
       };
     }
 
-    // T-wave — search [J+40ms, J+400ms]; peak = max |dev|
-    const ts = Math.min(beat.length - 2, Joff + Math.round(0.04 * fs)),
+    /* T-wave — search [J+80ms, J+400ms]; peak = max |dev|. The search began at J+40 ms, and an ST
+       segment that still bends there was then taken as the T peak. */
+    const ts = Math.min(beat.length - 2, Joff + Math.round(0.08 * fs)),
       te = Math.min(beat.length - 2, Joff + Math.round(0.4 * fs));
     let Tpk = ts,
       Tdev = 0;
@@ -28722,7 +28768,7 @@ __exports.SCHEMA = SCHEMA; __exports.STAGE_NAMES = STAGE_NAMES; __exports.VIEWER
     /* ∅ — THE T SEARCH ALWAYS RETURNS A PEAK, SO A FLAT ST-T PUBLISHED A QT.
        The loop above takes the largest absolute deviation from baseline inside a fixed window, so a
        dead or saturated repolarisation stretch still yields a `Tpk` and a `Tamp` of a few µV.
-       `qtSaturated` asks three questions about the TANGENT and none about the WAVE, so a median beat
+       `qtSaturated` asks about the END of the wave and never about the WAVE itself, so a median beat
        with no T wave published a QT and a Bazett QTc, and the tile graded it `ok` under 450 ms.
        The P path beside this one already carries the test this one lacked: `pPresent` holds the
        amplitude against a floor and against a share of the QRS peak. T gets the same two halves.
@@ -28735,81 +28781,63 @@ __exports.SCHEMA = SCHEMA; __exports.STAGE_NAMES = STAGE_NAMES; __exports.VIEWER
     for (let i = 0; i < _bN; i++) _bVar += (beat[i] - B) * (beat[i] - B);
     const bNoise = Math.sqrt(_bVar / Math.max(1, _bN));
     const tPresent = Math.abs(Tamp) > 3 * bNoise && Math.abs(Tamp) > 0.04 * qrsPk;
-    // T-end via tangent method: steepest slope after Tpk, extrapolate to baseline
-    let Tend = Tpk,
-      steep = 0,
-      steepAt = Tpk;
-    for (let i = Tpk; i < Math.min(beat.length - 2, Tpk + Math.round(0.2 * fs)); i++) {
-      const sl = beat[i + 1] - beat[i];
-      if (Math.sign(sl) !== Math.sign(Tamp) && Math.abs(sl) > Math.abs(steep)) {
-        steep = sl;
-        steepAt = i;
+    /* T END. The rule was the tangent at the steepest point of the fall. A tangent ends before the foot
+       of the wave, and one sample of noise makes it steeper, so it read short. The end is now the point
+       where the slope has died down to a fifth of the steepest fall (`waveEdge`).
+       A T wave can have two parts of opposite sign. The end of the first part is not the end of the
+       wave. A second part counts when it peaks within 140 ms, stands above 30 % of the first part, and
+       clears the same noise floor that `tPresent` uses.
+       An end that no sample confirms is null, so QT can never read the window edge. */
+    const tReach = Math.round(0.2 * fs);
+    const tSign = Tamp < 0 ? -1 : 1;
+    let tEnd = Tpk >= te ? null : waveEdge(Tpk, tSign, 1, tReach, 0.2);
+    if (tEnd != null) {
+      const last = Math.min(beat.length - 2, tEnd + Math.round(0.14 * fs));
+      let next = -1,
+        dev = Math.max(0.3 * Math.abs(Tamp), 3 * bNoise);
+      for (let i = tEnd; i <= last; i++) {
+        const d = -(beat[i] - B) * tSign;
+        if (d > dev) {
+          dev = d;
+          next = i;
+        }
       }
+      if (next > 0 && next < last) tEnd = waveEdge(next, -tSign, 1, tReach, 0.2);
     }
-    // T-end saturation — the QT sibling of `qrsSaturated`. The tangent extrapolation can
-    // land past the end of the median-beat window, in which case the clamp below silently
-    // returns the WINDOW EDGE and `qt` becomes a function of window length, not of
-    // repolarisation. It reads as a plausible interval (~490 ms) and lands on the wrong
-    // side of a clinical threshold, which is worse than reporting nothing. Unlike QRS
-    // there is no cross-checked truth (no `medW` for T-end) to re-anchor onto, so the
-    // honest move is to withhold — the same treatment `pr` already gets when P is absent.
-    const _tEdge = beat.length - 1;
-    let _tRaw = null;
-    if (steep !== 0) {
-      _tRaw = steepAt + (B - beat[steepAt]) / steep;
-      Tend = Math.max(Tpk, Math.min(_tEdge, _tRaw));
-    }
-    const qtSaturated =
-      steep === 0 || // no repolarisation downslope inside the search window at all
-      _tRaw >= _tEdge || // tangent extrapolates past the window → clamped to the edge
-      Tpk >= te; // T peak itself sits on the truncated search boundary
+    const qtSaturated = tEnd == null; // no T end before the edge of the window
     // One named reason for every withheld QT, so each explaining surface prints the same cause.
     const qtReason = qtSaturated ? 't-end-saturated' : tPresent ? null : 't-wave-absent';
-    const qt = ms(Tend - Qon);
+    const qt = tEnd == null ? null : ms(tEnd - Qon);
     const rrS = mb.medRR / 1000;
-    const qtcB = rrS > 0 ? qt / Math.sqrt(rrS) : null; // Bazett
-    const qtcF = rrS > 0 ? qt / Math.cbrt(rrS) : null; // Fridericia
+    const qtcB = qt != null && rrS > 0 ? qt / Math.sqrt(rrS) : null; // Bazett
+    const qtcF = qt != null && rrS > 0 ? qt / Math.cbrt(rrS) : null; // Fridericia
 
-    // P-wave — search [R-280ms, R-70ms]; peak = max |dev|
+    /* P-wave — search [R-280ms, QRS start - 20ms]; peak = max distance from the chord between the two
+       ends of that window. The distance from the early baseline made a slow drift before the complex
+       the "P peak", and a fixed right end let a wide complex lend its own start to the P wave. */
     const ps = Math.max(1, R - Math.round(0.28 * fs)),
-      pe = Math.max(2, R - Math.round(0.07 * fs));
+      pe = Math.max(ps + 1, Qon - Math.round(0.02 * fs));
+    const chord = (i) => beat[ps] + ((beat[pe] - beat[ps]) * (i - ps)) / (pe - ps);
     let Ppk = ps,
       Pdev = 0;
     for (let i = ps; i <= pe; i++) {
-      const d = Math.abs(beat[i] - B);
+      const d = Math.abs(beat[i] - chord(i));
       if (d > Pdev) {
         Pdev = d;
         Ppk = i;
       }
     }
-    const Pamp = beat[Ppk] - B;
-    // P onset — walk left from Ppk to baseline
-    let Pon = Ppk,
-      prHit = false; // did the walk actually FIND a baseline sample?
-    for (let i = Ppk; i > ps; i--) {
-      if (Math.abs(beat[i] - B) < 0.25 * Math.abs(Pamp)) {
-        Pon = i;
-        prHit = true;
-        break;
-      }
-      Pon = i;
-    }
-    const pr = ms(Qon - Pon);
+    const Pamp = beat[Ppk] - chord(Ppk);
+    // P start: the same edge rule as the T end, to the left, at 30 % of the steepest rise.
+    // A peak on the left end of the window is a slope that enters it, so it has no start here.
+    const pOn = Ppk <= ps + half ? null : waveEdge(Ppk, Pamp < 0 ? -1 : 1, -1, Ppk - ps + Math.round(0.04 * fs), 0.3);
+    const pr = pOn == null ? null : ms(Qon - pOn);
+
     const pPresent = Math.abs(Pamp) > 18 && Math.abs(Pamp) > 0.04 * qrsPk; // P detectable?
-    /* ∅ — THE ONSET WALK HAS NO "NOT FOUND" STATE, SO ITS LAST ASSIGNMENT IS THE WINDOW EDGE.
-       When no sample between `ps` and `Ppk` comes within a quarter of the P amplitude, the loop
-       ends with `Pon = ps + 1` — the left EDGE of the P search window (`ps = R − 0.28·fs`) — and
-       `pr` is then the distance from that edge to the QRS onset, ~231 ms at 130 Hz, which passes
-       every downstream plausibility band because it IS in the plausible range. `pPresent` tests
-       the P WAVE'S HEIGHT, not whether its onset was delineated, so a noisy or drifting pre-QRS
-       stretch that produces one tall deflection published an edge-pinned PR beside `pPresent:
-       true`. This is the defect the same function already fixed twice for its neighbours —
-       `qrsSaturated` withholds the QRS width when its return-to-baseline walk hits the boundary,
-       `qtSaturated` withholds QT when the tangent clamps to the edge — and both travel on the
-       block so a reader sees the refusal. PR gets the same flag and the same withholding; the
-       flag is `false` when no P was present at all, because then there is no measurement to
-       refuse and `pPresent: false` already says so. */
-    const prSaturated = pPresent && !prHit;
+    /* ∅ — a P start that no sample confirms is null, and never the edge of the search window: that edge
+       gives a PR of about 231 ms, which looks real. `pPresent` tests the height of the wave only. The
+       flag is false when no P is there, because then there is no start to refuse. */
+    const prSaturated = pPresent && pOn == null;
 
     // ST level at J+60 ms (µV vs baseline)
     const stI = Math.min(beat.length - 1, Joff + Math.round(0.06 * fs));
@@ -28833,7 +28861,7 @@ __exports.SCHEMA = SCHEMA; __exports.STAGE_NAMES = STAGE_NAMES; __exports.VIEWER
       Tamp: +Tamp.toFixed(0),
       Pamp: +Pamp.toFixed(0),
       pPresent,
-      marks: { Pon, Ppk, Qon, R, Joff, Tpk, Tend, B }
+      marks: { Pon: pOn, Ppk, Qon, R, Joff, Tpk, Tend: tEnd, B } // an edge that was not found is null
     };
   }
 
@@ -32556,7 +32584,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
      refusal prints the same cause. A reason this table does not know prints its own key. */
   const QT_WHY = {
     't-wave-absent': 'no T wave cleared the beat noise and the QRS share',
-    't-end-saturated': 'the T-end tangent reached its window edge',
+    't-end-saturated': 'no T end before the window edge',
     'qrs-edge-not-found': 'no quiet stretch marks the QRS onset or its end',
     'qrs-implausible': 'the QRS width was implausible, so the T window went unsearched',
     'no-median-beat': 'no median beat was built'
@@ -32608,7 +32636,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
     const intervalsRows = delinOK
       ? `
       ${cell('QRS duration', d.qrsDur, 'ms', '&lt;110', qrsSev, 'Ventricular depolarisation width' + qrsSatNote(d))}
-      ${cell('QT', d.qt, 'ms', '—', 'neutral', 'Q-onset → T-end (tangent)' + qtWhyNote(d))}
+      ${cell('QT', d.qt, 'ms', '—', 'neutral', 'Q-onset → T-end (slope)' + qtWhyNote(d))}
       ${cell('QTc (Bazett)', d.qtcBazett, 'ms', '&lt;450 M / &lt;460 F', qtcSev, 'Rate-corrected QT' + qtWhyNote(d))}
       ${cell('QTc (Fridericia)', d.qtcFrid, 'ms', '&lt;450', !delinOK || d.qtcFrid == null ? 'neutral' : d.qtcFrid > 460 ? 'warn' : 'ok', 'Less rate-biased' + qtWhyNote(d))}
       ${cell('PR', d.pr, 'ms', '120–200', prSev, d.pPresent ? 'P-onset → QRS-onset' : 'P-wave not resolved @130 Hz')}
@@ -33581,7 +33609,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
             ...(D.valid
               ? [
                   ['QRS duration', D.qrsDur, 'ms', '<110', D.qrsDur > 120 ? 'bad' : D.qrsDur > 110 ? 'warn' : 'ok', 'Ventricular depolarisation width' + qrsSatNote(D)],
-                  ['QT', D.qt, 'ms', '—', 'neutral', 'Q-onset → T-end (tangent)' + qtWhyNote(D)],
+                  ['QT', D.qt, 'ms', '—', 'neutral', 'Q-onset → T-end (slope)' + qtWhyNote(D)],
                   [
                     'QTc (Bazett)',
                     D.qtcBazett == null ? '—' : D.qtcBazett,
@@ -33704,7 +33732,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
       ['MSE CI', r.mseCI == null ? '—' : r.mseCI, '—', '—', 'neutral', r.mseCI == null ? r.mseReason || 'Multiscale entropy' : 'Sample entropy summed over scales 1–5 (Costa 2002)'],
       ['Decel cap', r.dc == null ? '—' : r.dc, 'ms', '>4.5', r.dc == null ? 'neutral' : r.dc >= 4.5 ? 'ok' : r.dc >= 2.5 ? 'warn' : 'bad', 'PRSA vagal (mortality marker)'],
       ['Accel cap', r.ac == null ? '—' : r.ac, 'ms', '<−4.5', 'neutral', 'PRSA sympathetic'],
-      ['PIP', r.pip == null ? '—' : r.pip, '%', '<55', r.pip == null ? 'neutral' : r.pip < 55 ? 'ok' : r.pip < 69 ? 'warn' : 'bad', 'Fragmentation: % inflection pts'],
+      ['PIP', r.pip == null ? '—' : r.pip, '%', 'no cut-off', 'neutral', 'Fragmentation: % inflection pts (informational)'],
       ...(r.longRec && !r.ambulatory
         ? [
             /* §10 retirement, second copy: no AHI target or ladder on a CVHR index (residue 2026-11-08). */

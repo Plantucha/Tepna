@@ -10,7 +10,7 @@ another name.
 ⚠️ This index helps by being SCANNABLE, not by matching your vocabulary. Read it end to end when
 you are about to build; a grep of it only finds the words its author happened to use.
 
-**414 tools** · 413 with a purpose line · **1 without**
+**418 tools** · 417 with a purpose line · **1 without**
 
 | tool | purpose |
 |---|---|
@@ -200,6 +200,7 @@ you are about to build; a grep of it only finds the words its author happened to
 | [`net-bound.mjs`](../tools/net-bound.mjs) | BOUND EVERY NETWORK WAIT A TOOL MAKES, so a stalled endpoint names itself instead of hanging. |
 | [`new-changeset.mjs`](../tools/new-changeset.mjs) | write a changeset whose `brief:` RESOLVES, at write time. WHY THIS EXISTS. |
 | [`night-rule-horizon.mjs`](../tools/night-rule-horizon.mjs) | THE YEAR A DECLARED NIGHT RULE STOPS SCORING — measured, never read off the digits. |
+| [`night-trends.mjs`](../tools/night-trends.mjs) | DO THE NIGHTS CHANGE FROM WEEK TO WEEK? The Nights view of the monitor shows one row per night. |
 | [`no-network-surface-parity.mjs`](../tools/no-network-surface-parity.mjs) | NO-NETWORK SURFACE PARITY — the gate's scope is closed, not remembered. |
 | [`no-third-party-names.mjs`](../tools/no-third-party-names.mjs) | the name gate node tools/no-third-party-names.mjs # gate (exit 1 on a hit) node tools/no-third-party-names.mjs --json # the verdict alone |
 | [`nsrr-aai-overlap.mjs`](../tools/nsrr-aai-overlap.mjs) | DOES THE AAI MISS AROUSALS, OR COUNT A DIFFERENT EVENT? — a POOL SCORER, not a tool. |
@@ -224,7 +225,9 @@ you are about to build; a grep of it only finds the words its author happened to
 | [`o2ring-step-imbalance.mjs`](../tools/o2ring-step-imbalance.mjs) | O2RING-FRAME-SAMPLE-LOCK-FOLLOWUPS §2 — does the step imbalance track the POLL INTERVAL? |
 | [`odi4-shhs-recut.mjs`](../tools/odi4-shhs-recut.mjs) | THE SHHS1 TABLES OF `papers/odi4-ahi-bias.html` §3.2, RE-CUT FROM A COMMITTED RECORD — Table 3 (ODI-4 vs scored AHI and vs the expert desaturation index on the same nights), Table 4's… |
 | [`ollama-router-check.mjs`](../tools/ollama-router-check.mjs) | Puts the rig's Ollama router under the tool selftest gate. CI and `npm run test:tools` find selftests by scanning `tools/*.mjs`, so a Python router and a shell watcher would run no check… |
+| [`oracle-beat-statistics.mjs`](../tools/oracle-beat-statistics.mjs) | HOLDS THE FRAGMENTATION INDICES AND SAMPLE ENTROPY AGAINST THEIR PUBLISHED DEFINITIONS |
 | [`oracle-ecg-firmware-rr.mjs`](../tools/oracle-ecg-firmware-rr.mjs) | THE ORACLE HARNESS, ECG LEG — Tepna's Pan–Tompkins against an INDEPENDENT detector on real H10 nights |
+| [`oracle-ecg-model.mjs`](../tools/oracle-ecg-model.mjs) | HOLDS ECGDEX AND PULSEDEX AGAINST AN ECG WHOSE BEATS AND RHYTHM ARE KNOWN BY CONSTRUCTION |
 | [`oracle-ppg-device-beats.mjs`](../tools/oracle-ppg-device-beats.mjs) | THE ORACLE HARNESS, PPG LEG — PpgDex's foot detector against the RING'S OWN beat markers |
 | [`oxy-hr-bias.mjs`](../tools/oxy-hr-bias.mjs) | R5-HR-TRIPLET-REFERENCE §5 — "Investigate OxyDex's −0.36 bpm bias." |
 | [`oxydex-export-staleness.mjs`](../tools/oxydex-export-staleness.mjs) | re-run OxyDex on each export's OWN named source file and report which exports no longer reproduce. |
@@ -385,6 +388,7 @@ you are about to build; a grep of it only finds the words its author happened to
 | [`tch-third-corner.mjs`](../tools/tch-third-corner.mjs) | THE O2RING AS A REAL THIRD CORNER — its own clock, not the host's. |
 | [`tch-window-sensitivity.mjs`](../tools/tch-window-sensitivity.mjs) | how much of the night did you keep, and what did that do to σ? |
 | [`timestamp-bench-headless.mjs`](../tools/timestamp-bench-headless.mjs) | re-run `papers/timestamp-pathology-analysis.html` and report the two counts `papers/timestamp-pathology.html` publishes: the vendor/branch corpus and the six Clock Contract invariants. |
+| [`timing-disruptors.mjs`](../tools/timing-disruptors.mjs) | WHAT DELAYS THE SENSOR PACKETS? The box stamps each radio packet when its program gets it. |
 | [`tools-index.mjs`](../tools/tools-index.mjs) | GENERATE `docs/TOOLS-INDEX.md` — one line per tool, so a capability can be FOUND without already knowing its filename. |
 | [`treatment-response-recut.mjs`](../tools/treatment-response-recut.mjs) | `papers/treatment-response.html` TABLE 1, RE-CUT AT WHAT THE GENERATOR YIELDS — a committed record. |
 | [`treatment-response-yield-pin.mjs`](../tools/treatment-response-yield-pin.mjs) | THE PINNED YIELD — how many synthetic patients qualify for `papers/treatment-response.html`, and which of the two inputs is answerable for the number. |
