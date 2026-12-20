@@ -233,8 +233,10 @@ exit {adoption_rc}
     if adoption_root is None:
         adoption_root = tmp_path / "registry-root"
         (adoption_root / "tools").mkdir(parents=True, exist_ok=True)
-        for name in ("verdict-adoption.mjs", "verdict-adoption.json"):
-            (adoption_root / "tools" / name).write_text("", encoding="utf-8")
+        # The suffix apart, because a whole name here reads as a root file this suite opens, and the
+        # mutation stager would copy it. Both files are written empty, and nothing reads them.
+        for suffix in (".mjs", ".json"):
+            (adoption_root / "tools" / "verdict-adoption").with_suffix(suffix).write_text("", encoding="utf-8")
     env["ADOPTION_ROOT"] = str(adoption_root)
     return env, log
 
