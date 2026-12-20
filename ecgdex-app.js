@@ -1149,6 +1149,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
   const QT_WHY = {
     't-wave-absent': 'no T wave cleared the beat noise and the QRS share',
     't-end-saturated': 'the T-end tangent reached its window edge',
+    'qrs-edge-not-found': 'no quiet stretch marks the QRS onset or its end',
     'qrs-implausible': 'the QRS width was implausible, so the T window went unsearched',
     'no-median-beat': 'no median beat was built'
   };
@@ -1186,7 +1187,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
       ${eb('Couplets', m.couplets, m.runsGE3 + ' run(s) ≥3', m.runsGE3 > 0 ? 'bad' : m.couplets > 0 ? 'warn' : 'ok')}
       ${eb('Bigeminy', m.bigeminyCycles, 'N-V cycles', m.bigeminyCycles > 3 ? 'warn' : 'ok')}
     </div>
-    <div class="q-note">Beats classified <b>N / PVC / PAC</b> from prematurity, QRS width (${m.medW != null ? 'median ' + m.medW + ' ms' : 'no plausible width measured'}) &amp; template correlation; ectopic beats are tagged on the waveform above (PVC purple, PAC blue), and a beat the classifier could not assess carries <b>?</b> rather than an ectopic label. ${m.runsGE3 > 0 ? '<b style="color:var(--red)">⚠ Ventricular run(s) ≥3 beats detected — review.</b>' : 'No ventricular runs ≥3.'}</div>`;
+    <div class="q-note">Beats classified <b>N / PVC / PAC</b> from prematurity, the width of the main lobe of the filtered beat (${m.medW != null ? 'median ' + m.medW + ' ms, about half of a QRS duration' : 'no plausible width measured'}) &amp; template correlation; ectopic beats are tagged on the waveform above (PVC purple, PAC blue), and a beat the classifier could not assess carries <b>?</b> rather than an ectopic label. ${m.runsGE3 > 0 ? '<b style="color:var(--red)">⚠ Ventricular run(s) ≥3 beats detected — review.</b>' : 'No ventricular runs ≥3.'}</div>`;
 
     // intervals + AF
     const cell = (l, v, u, nr, sev, note) =>

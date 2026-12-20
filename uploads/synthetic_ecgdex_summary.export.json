@@ -264,7 +264,8 @@
       "couplets": 0,
       "ventricularRunsGE3": 0,
       "bigeminyCycles": 0,
-      "medianQRSWidthMs": null
+      "medianQRSWidthMs": null,
+      "typingLobeWidthMs": null
     },
     "intervals": {
       "withheld": true,
