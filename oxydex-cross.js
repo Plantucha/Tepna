@@ -476,11 +476,23 @@
       cite: 'Periodic-breathing oscillation episodes per hour — derived SpO₂-oscillation signature, not an airflow-scored event',
       get: function (n) {
         if (!n.osc || n.osc.episodeCount == null) return null;
-        var dm = n.stats && n.stats.durationMin;
+        var dm = pbMinutes(n);
         return dm && dm > 0 ? +(n.osc.episodeCount / (dm / 60)).toFixed(2) : null;
       }
     }
   };
+  /* §∅ — THE MINUTES THE OSCILLATION DETECTOR COULD READ. `durationMin` is the envelope, first stamp to
+     last, and no episode can be found across a hole, so a rate over the envelope fell with each missing
+     hour and read as a low burden. A night with a hole states its recorded time in `stats.recordedMin`,
+     and an older export states it only in `coverage.recordedSec`. A night that states neither has no
+     declared hole, and its envelope is its recorded time. `nightWeight` carries the share beside it. */
+  function pbMinutes(n) {
+    var st = n.stats || {},
+      rec = n.coverage && n.coverage.recordedSec;
+    if (typeof st.recordedMin === 'number' && isFinite(st.recordedMin)) return st.recordedMin;
+    if (typeof rec === 'number' && isFinite(rec)) return rec / 60;
+    return st.durationMin;
+  }
   function nightTms(n) {
     /* §∅ — a stated `startTs` must be a finite number. A NaN, an `Infinity` or a string reached the
        cross-night time axis as the night's `tMs` (residue 2026-12-01-the-oxydex-night-time-passes-a-

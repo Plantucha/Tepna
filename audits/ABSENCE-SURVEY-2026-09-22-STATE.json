@@ -27,8 +27,8 @@
   "findings": 290,
   "rows": 292,
   "halves": 2,
-  "open": 4,
-  "fixed": 275,
+  "open": 0,
+  "fixed": 279,
   "accepted-with-reason": 13
  },
  "consumerCensus": {
@@ -1611,7 +1611,8 @@
    "severity": "medium",
    "occurrence": 0,
    "surveyLine": 377,
-   "state": "open"
+   "state": "fixed",
+   "note": "`pbIndex` divided the episode count by the envelope of the night, so a night with a hole reported a lower rate. The rate is now over the recorded minutes, and `nightWeight` carries the share. Plant: tests/dex-tests.js, the `OxyDex pbIndex` legs, 3 of 5 red on the old source."
   },
   {
    "key": "d3f94b21784e",
@@ -2050,7 +2051,8 @@
    "severity": "medium",
    "occurrence": 0,
    "surveyLine": 173,
-   "state": "open"
+   "state": "fixed",
+   "note": "BOOKKEEPING, hand-read 2026-12-20 by Osprey. An empty window answers null and not 95, and `detectDesatEvents` refuses an index with a null ceiling. The comment at the site (N1-12) holds the measurement."
   },
   {
    "key": "5edad595bddc",
@@ -2089,7 +2091,8 @@
    "severity": "medium",
    "occurrence": 0,
    "surveyLine": 1100,
-   "state": "open"
+   "state": "fixed",
+   "note": "BOOKKEEPING, hand-read 2026-12-20 by Osprey. The export moved to ppgdex-dsp.js, and `dicroticNotchPresent` is null when no morphology exists. The page prints a dash for that state."
   },
   {
    "key": "a1232f33fe40",
@@ -2198,7 +2201,8 @@
    "severity": "medium",
    "occurrence": 0,
    "surveyLine": 57,
-   "state": "open"
+   "state": "fixed",
+   "note": "BOOKKEEPING, hand-read 2026-12-20 by Osprey. Each age comparison on the page reads `ageEntered` first and names the population prior. The node export files an age, weight or height that nobody entered under `assumedDefaults`. The block that computes BMI from weight and height is hidden in PpgDex.src.html."
   },
   {
    "key": "f196467b0a59",

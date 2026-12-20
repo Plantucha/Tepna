@@ -133225,6 +133225,21 @@
         T.eq('OxyDex n flows through (8 nights)', oxB.metrics.meanSpo2.n, 8);
         T.eq('OxyDex meanSpo2 rising + good:up → improving', oxB.metrics.meanSpo2.trend.label, 'improving');
         T.eq('OxyDex odi4 rising + good:down → declining', oxB.metrics.odi4.trend.label, 'declining');
+        /* §∅ ABSENCE-SURVEY e5f3917fddde — the rate is over the minutes the detector could read. */
+        var pbOf = function (extraStats, coverage) {
+          var nights = [0, 1, 2].map(function (k) {
+            var nt = { stats: Object.assign({ startTs: day(k), durationMin: 480 }, extraStats), osc: { episodeCount: 12 } };
+            if (coverage) nt.coverage = coverage;
+            return nt;
+          });
+          var m = OX.crossNightBlock(nights).metrics.pbIndex;
+          return m && m.central ? m.central.mean : null;
+        };
+        T.approx('OxyDex pbIndex · a contiguous 8 h night with 12 episodes reads 1.5 per hour', pbOf({}), 1.5, 1e-9);
+        T.approx('OxyDex pbIndex · a 4 h hole leaves 4 h to search, so the rate is 3 per hour', pbOf({ recordedMin: 240 }), 3, 1e-9);
+        T.approx('OxyDex pbIndex · an older export states the recorded time only in its coverage block', pbOf({}, { recordedSec: 14400, spanSec: 28800 }), 3, 1e-9);
+        T.approx('OxyDex pbIndex · a refused envelope still has a measured rate', pbOf({ durationMin: null, recordedMin: 240 }), 3, 1e-9);
+        T.eq('OxyDex pbIndex · no duration of any kind gives no rate', pbOf({ durationMin: null }), null);
         T.eq('OXYCross.nightTms reads stats.startTs', OX.nightTms(oxN[0]), day(0));
         T.approx('OXYCross.nightWeight = coverage/100', OX.nightWeight(oxN[0]), 0.9, 1e-6);
         /* §∅ — `nightWeight` answers "what coverage weight did this night EARN", so a night that
