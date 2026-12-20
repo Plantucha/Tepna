@@ -6,6 +6,7 @@ able to carry a pass about nothing."""
 
 import json
 import os
+import re
 
 import pytest
 
@@ -117,6 +118,84 @@ def test_validate_refuses_a_non_utc_or_malformed_at_and_a_wrong_scope():
     o["population"] = [3, 4, 1]
     with pytest.raises(ValueError, match="population must be"):
         verdict.validate(o)
+
+
+def _with(**fields):
+    """A legal object, then the named fields put over it: `make` refuses the shape before a test can see it."""
+    return {**_ok(), **fields}
+
+
+_FAILED = {"status": "FAIL", "reason": "missed by 2"}
+_BAD_POPULATION = "population must be exactly {checked, eligible, excluded}"
+_BAD_PRODUCER = "producedBy must be {tool, commit[, commitReason]}"
+
+
+@pytest.mark.parametrize(
+    "fields, message",
+    [
+        ({"gate": ""}, "gate must be a non-empty string"),
+        ({"population": {**POP, "skipped": 0}}, _BAD_POPULATION),
+        ({"population": None}, _BAD_POPULATION),
+        ({"population": {**POP, "eligible": 5}}, "population: checked + excluded must equal eligible"),
+        ({"criterion": {"name": "x"}}, "criterion must be exactly {name, threshold, unit, direction}"),
+        (
+            {"criterion": {**CRIT, "name": ""}},
+            "criterion.name must be a non-empty string and criterion.unit a string",
+        ),
+        (
+            {"criterion": {**CRIT, "direction": "within"}},
+            "criterion.threshold for 'within' must be a [lo, hi] pair",
+        ),
+        ({"criterion": {**CRIT, "threshold": "1"}}, "criterion.threshold must be a finite number"),
+        ({"result": [1]}, "result must be an object of measured quantities, or null"),
+        ({"evidence": [""]}, "evidence must be a list of non-empty strings"),
+        ({"reason": "why"}, "a PASS carries reason: null"),
+        (
+            {"population": {"checked": 0, "eligible": 1, "excluded": 1}},
+            "a PASS over checked: 0 is the examined-nothing shape",
+        ),
+        ({"evidence": []}, "a PASS needs evidence"),
+        ({"result": None}, "a PASS carries a result"),
+        ({"status": "FAIL", "reason": 5}, "a FAIL requires a reason"),
+        ({"status": "FAIL", "reason": ""}, "a FAIL requires a reason"),
+        (
+            {"status": "UNDERPOWERED", "reason": "too few"},
+            "an UNDERPOWERED reason names the minimum and the count as numbers",
+        ),
+        ({"status": "NOT_RUN", "reason": "absent"}, "a NOT_RUN carries result: null"),
+        ({"status": "NOT_APPLICABLE", "reason": "does not bind"}, "a NOT_APPLICABLE carries result: null"),
+        ({"producedBy": {"tool": 5, "commit": "abcdef1"}}, _BAD_PRODUCER),
+        ({"producedBy": {"tool": "", "commit": "abcdef1"}}, _BAD_PRODUCER),
+        (
+            {"producedBy": {"tool": "x", "commit": None}},
+            "producedBy.commit is null without a commitReason (say why)",
+        ),
+        ({"producedBy": {"tool": "x", "commit": "main"}}, "producedBy.commit is a 7–40 hex sha or null"),
+        ({"at": "2026-09-21T00:00:00+02:00"}, "at must be a UTC instant ending in Z"),
+    ],
+)
+def test_each_refusal_says_which_rule_the_object_broke(fields, message):
+    """The message is the only thing the refused gate gets back, so each one is held whole."""
+    verdict.validate({**_ok(), **_FAILED})  # the status fields alone are legal
+    with pytest.raises(ValueError) as refused:
+        verdict.validate(_with(**fields))
+    assert str(refused.value) == message
+
+
+def test_a_verdict_made_without_a_commit_or_an_instant_takes_both_from_the_run(monkeypatch):
+    monkeypatch.setattr(verdict, "commit_sha", lambda: "abcdef1")
+    o = verdict.make(
+        gate="g",
+        status="PASS",
+        population=POP,
+        criterion=CRIT,
+        result={"n": 0},
+        evidence=["t"],
+        reason=None,
+        tool="t",
+    )
+    assert o["producedBy"] == {"tool": "t", "commit": "abcdef1"}
+    assert re.fullmatch(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ", o["at"]), o["at"]
 
 
 def test_unknown_names_the_exception_and_examines_nothing():
@@ -315,3 +394,151 @@ def test_a_withdrawal_that_CANNOT_be_written_still_lets_the_verdict_through(tmp_
     entry = verdict.withdraw(_published(tmp_path, _ok(status="FAIL", reason="r")), str(blocked), _ok(), reason="r")
     assert entry["recorded"] is False and entry["record_error"]
     assert entry["withdrawn"]["status"] == "FAIL", "the entry still says what was withdrawn"
+
+
+# ── the optional `contributions` block (VERDICT-CONTRIBUTIONS-2026-10-04 §1) ────────────────────────
+def _block(**kw):
+    b = verdict.decomposition("n", "count", [("a", 3, None), ("b", -1, None), ("c", 0, None)])
+    b.update(kw)
+    return b
+
+
+def test_a_decomposition_shares_the_magnitudes_and_names_the_largest():
+    b = _block()
+    assert b == {
+        "of": "n",
+        "unit": "count",
+        "method": "decomposition",
+        "inputs": [
+            {"key": "a", "share": 0.75, "delta": 3},
+            {"key": "b", "share": 0.25, "delta": -1},
+            {"key": "c", "share": 0.0, "delta": 0},
+        ],
+        "dominant": "a",
+    }
+    o = _ok(contributions=b)
+    assert o["contributions"] == b
+    v = js_validate(o)
+    assert v["ok"] and "contributions" in v["checked"], v
+
+
+def test_one_input_has_no_block_and_the_key_is_then_absent():
+    assert verdict.decomposition("n", "count", [("a", 3, None)]) is None
+    assert verdict.decomposition("n", "count", []) is None
+    assert "contributions" not in _ok()
+
+
+def test_a_null_block_reads_as_absent_in_both_halves():
+    o = {**_ok(), "contributions": None}
+    verdict.validate(o)
+    v = js_validate(o)
+    assert v["ok"] and "contributions" not in v["checked"]
+
+
+def test_one_unknown_input_makes_every_share_and_the_dominant_null():
+    b = verdict.decomposition("n", "count", [("a", 3, None), ("b", None, "not read")])
+    assert b["inputs"] == [
+        {"key": "a", "share": None, "delta": 3},
+        {"key": "b", "share": None, "delta": None, "reason": "not read"},
+    ]
+    assert b["dominant"] is None
+    assert js_validate(_ok(contributions=b))["ok"]
+
+
+def test_all_zero_inputs_have_no_share_because_zero_over_zero_is_not_zero():
+    b = verdict.decomposition("n", "count", [("a", 0, None), ("b", 0, None)])
+    assert [i["share"] for i in b["inputs"]] == [None, None] and b["dominant"] is None
+    assert js_validate(_ok(contributions=b))["ok"]
+
+
+def test_either_of_two_equal_largest_inputs_may_be_the_dominant_one():
+    b = verdict.decomposition("n", "count", [("a", 1, None), ("b", -1, None), ("c", 0, None)])
+    assert b["dominant"] == "a"
+    for key, ok in (("a", True), ("b", True), ("c", False)):
+        o = {**_ok(), "contributions": {**b, "dominant": key}}
+        assert js_validate(o)["ok"] is ok
+        if ok:
+            verdict.validate(o)
+        else:
+            with pytest.raises(ValueError, match="largest"):
+                verdict.validate(o)
+
+
+def _inputs(**first):
+    return [{"key": "a", "share": 0.75, "delta": 3, **first}, {"key": "b", "share": 0.25, "delta": -1}]
+
+
+NULL_A = {"key": "a", "share": None, "delta": None, "reason": "not read"}
+# The whole text of each refusal: a reader acts on it, so a test holds all of it and not one word.
+SHAPE = "contributions must be {of, unit, method, inputs, dominant}, or absent"
+OF_UNIT = "contributions.of must be a non-empty string and contributions.unit a string"
+METHOD = "contributions.method 'guess' is not one of ('leave-one-out', 'analytic', 'decomposition')"
+TWO = "contributions.inputs needs at least 2 inputs: one input has nothing to attribute"
+TRIPLE = "every contributions input must be {key, share, delta}"
+KEYS = "contributions input keys must be distinct non-empty strings"
+NO_REASON = "contributions input 'a' carries delta: null with no reason"
+FINITE = "contributions input 'a': delta must be a finite number, or null with a reason"
+UNKNOWN_TOTAL = "contributions: an unknown or all-zero total makes every share and `dominant` null"
+SHARE = "contributions input 'a': share must be |delta| / sum of |delta| (0.75)"
+LARGEST = "contributions.dominant must be the key with the largest |delta|"
+
+
+@pytest.mark.parametrize(
+    "bad, why",
+    [
+        ([], SHAPE),
+        ({k: v for k, v in _block().items() if k != "dominant"}, SHAPE),
+        (_block(of=""), OF_UNIT),
+        (_block(of=3), OF_UNIT),
+        (_block(unit=None), OF_UNIT),
+        (_block(method="guess"), METHOD),
+        (_block(inputs="ab"), TWO),
+        (_block(inputs=_inputs()[:1]), TWO),
+        (_block(inputs=["a", "b"]), TRIPLE),
+        (_block(inputs=[{"key": "a", "delta": 3}, _inputs()[1]]), TRIPLE),
+        (_block(inputs=_inputs(key="")), KEYS),
+        (_block(inputs=_inputs(key=7)), KEYS),
+        (_block(inputs=_inputs(key="b")), KEYS),
+        (_block(inputs=_inputs(share=None, delta=None)), NO_REASON),
+        (_block(inputs=_inputs(share=None, delta=None, reason="")), NO_REASON),
+        (_block(inputs=_inputs(delta="3")), FINITE),
+        (_block(inputs=_inputs(delta=True)), FINITE),
+        (_block(inputs=[NULL_A, _inputs()[1]], dominant=None), UNKNOWN_TOTAL),
+        (_block(inputs=[NULL_A, {"key": "b", "share": None, "delta": -1}], dominant="b"), UNKNOWN_TOTAL),
+        (_block(inputs=_inputs(share=0.7)), SHARE),
+        (_block(inputs=_inputs(share=None)), SHARE),
+        (_block(inputs=_inputs(share="0.75")), SHARE),
+        (_block(inputs=_inputs(), dominant="b"), LARGEST),
+        (_block(inputs=_inputs(), dominant=None), LARGEST),
+    ],
+)
+def test_a_malformed_block_is_refused_by_both_halves(bad, why):
+    o = {**_ok(), "contributions": bad}
+    with pytest.raises(ValueError) as refused:
+        verdict.validate(o)
+    assert str(refused.value) == why
+    assert not js_validate(o)["ok"], bad
+
+
+def test_a_non_finite_delta_and_a_boolean_share_are_refused():
+    """Not in the table above: JSON has no NaN, so `verdict.js` cannot be shown one."""
+    with pytest.raises(ValueError, match="finite number"):
+        verdict.validate({**_ok(), "contributions": _block(inputs=_inputs(delta=float("inf")))})
+    with pytest.raises(ValueError, match="share must be"):
+        verdict.validate(
+            {
+                **_ok(),
+                "contributions": _block(
+                    inputs=[{"key": "a", "share": True, "delta": 3}, {"key": "b", "share": 0.0, "delta": 0}]
+                ),
+            }
+        )
+
+
+def test_a_share_may_sit_one_tolerance_off_and_no_further():
+    assert verdict.SHARE_TOL == 1e-9
+    verdict.validate({**_ok(), "contributions": _block(inputs=_inputs(share=0.75 + 5e-10))})
+    on_the_bar = [*_inputs(), {"key": "c", "share": 1e-9, "delta": 0}]
+    verdict.validate({**_ok(), "contributions": _block(inputs=on_the_bar)})
+    with pytest.raises(ValueError, match="share must be"):
+        verdict.validate({**_ok(), "contributions": _block(inputs=_inputs(share=0.75 + 5e-9))})
