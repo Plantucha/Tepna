@@ -362,7 +362,7 @@
   var PAINT = { flow: '#F2B84B', strap: '#3DE0D0' };
   /* Both rates over the night. A window without a rate breaks the line. */
   function chart(r, width) {
-    var W = Math.max(320, width || 0),
+    var W = Math.max(320, Math.min(1180, Math.round(width || 1180))),
       H = W < 700 ? 240 : 320,
       L = 40,
       T = 12,
