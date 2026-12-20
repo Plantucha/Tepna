@@ -107,11 +107,14 @@ export function classTally(events) {
   return t;
 }
 
+/* The stamp of a device-scored event is its END (`tools/event-stamp-side.mjs`, 2026-12-19), so an event
+   covers [stamp − duration, stamp]. The record of 2026-11-30 comes from a version that ran the event
+   forward from the stamp. */
 /** True when the event, grown by `marginMs` on each side, fits inside ONE fragment's span. */
 export function coveredBy(event, bounds, marginMs = 0) {
   if (!Number.isFinite(event.tMs)) return false;
-  const a = event.tMs - marginMs;
-  const b = event.tMs + (Number.isFinite(event.durSec) ? event.durSec * 1000 : 0) + marginMs;
+  const a = event.tMs - (Number.isFinite(event.durSec) ? event.durSec * 1000 : 0) - marginMs;
+  const b = event.tMs + marginMs;
   return bounds.some((s) => a >= s.t0 && b <= s.t1);
 }
 
@@ -122,8 +125,8 @@ export function meetsPaperRule(event, bounds, rule = PAPER_RULE) {
      It is excluded and counted as untestable, never assumed to pass and never read as 0 s. */
   if (!Number.isFinite(event.durSec)) return false;
   if (event.durSec < rule.minDurSec) return false;
-  const a = event.tMs - rule.preContextMs;
-  const b = event.tMs + event.durSec * 1000;
+  const a = event.tMs - event.durSec * 1000 - rule.preContextMs;
+  const b = event.tMs;
   return bounds.some((s) => a >= s.t0 && b <= s.t1);
 }
 
@@ -330,7 +333,7 @@ function selftest() {
   const ev = (tMs, cls, durSec, day) => ({ tMs, impulse: 'apnea', meta: { class: cls, durSec }, _day: day });
   const set = {
     exports: [
-      { _day: '20260101', ganglior_events: [ev(1000, 'central', 10, '20260101'), ev(50000, 'obstructive', 10, '20260101'), { impulse: 'hypopnea', tMs: 2000, meta: {} }] },
+      { _day: '20260101', ganglior_events: [ev(20000, 'central', 10, '20260101'), ev(50000, 'obstructive', 10, '20260101'), { impulse: 'hypopnea', tMs: 2000, meta: {} }] },
       /* The second night carries an apnea the device typed and one it did not, and the untyped one
          also states NO duration — the two §∅ cases a census must count without inventing either. */
       { _day: '20260102', ganglior_events: [ev(900000, 'central', 10, '20260102'), ev(910000, null, null, '20260102')] }
@@ -355,7 +358,12 @@ function selftest() {
   /* The margin is what the paper's "usable context" would need, so it is measured, not assumed. */
   ok(c.byMargin['30s'].apneas === 0, 'a 30 s margin drops both covered events, because each sits inside 30 s of a span edge');
   ok(coveredBy({ tMs: 30000, durSec: 10 }, bounds, 0) === true, 'an event well inside the span is covered');
-  ok(coveredBy({ tMs: 59000, durSec: 10 }, bounds, 0) === false, 'an event whose DURATION leaves the span is not covered');
+  ok(coveredBy({ tMs: 5000, durSec: 10 }, bounds, 0) === false, 'an event that STARTED before the span is not covered');
+  ok(coveredBy({ tMs: 59000, durSec: 10 }, bounds, 0) === true, 'an event that ended just inside the span is covered: the stamp is its end');
+  ok(
+    meetsPaperRule({ tMs: 99000, durSec: 10 }, [{ t0: 0, t1: 200000 }]) === false && meetsPaperRule({ tMs: 101000, durSec: 10 }, [{ t0: 0, t1: 200000 }]) === true,
+    'the 90 s of context count back from the START of the event'
+  );
   ok(coveredBy({ tMs: null, durSec: 10 }, bounds, 0) === false, '§∅ an event with no stamp is not covered — an absent stamp is never treated as 0');
   ok(coveredBy({ tMs: 1000, durSec: null }, bounds, 0) === true, 'an event with no duration is a POINT, and the point is inside');
   ok(coveredBy({ tMs: 1000, durSec: 10 }, [], 0) === false, 'CONTROL · with no fragment nothing is covered, and the call does not throw');

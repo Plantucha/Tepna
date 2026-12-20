@@ -57,7 +57,7 @@ real-data papers (sigma, the odi-bias real arm, ppg-ecg-hrv-validation) and the 
 | dead-ends | synthesis | n/a — regenerates from source tools (Draft v1, Jul) | done | **DONE** (new, 2026-07) |
 | cpap-flow-reference | REAL (n-of-1 methods) | n/a — generator-independent; 26 nights / 172 h real corpus (Draft v1, Jul) | drafted | **DRAFT** ↓R2 (new, 2026-07-22) |
 | acc-respiratory-rate | REAL (n-of-1) | n/a — generator-independent; 8,057 real epochs vs CPAP flow (restated 2026-09-07) | drafted | **DRAFT** ↓R2 (new, 2026-07-22) |
-| effort-typing-null | REAL (n-of-1, negative) | n/a — generator-independent; 401 scored events (Draft v1, Jul) | drafted | **PARKED** ↓R3 (new, 2026-07-22) |
+| effort-typing-null | REAL (n-of-1, negative) | n/a — generator-independent; 919 scored apneas over 94 nights (Draft v2, corrected Dec) | drafted | **PARKED** ↓R3 (corrected 2026-12-19) |
 | known-clock-recovery | REAL (n-of-1, preregistered) | n/a — generator-independent; 61 BLE arrival streams + 101 RR trains + a paired ACC night over 21 nights (Draft v4, + beat-detector completeness) | done | **DONE** (new, 2026-08-14) ↓R4 |
 
 ## Open residuals on the 2026-07-22 additions
@@ -71,14 +71,14 @@ headline figures trace to the original external harness, which does not satisfy 
 *"no number without a tool that reproduces it"*. Each paper carries a visible banner saying exactly
 this — do not clear it early.
 
-**R3 — `effort-typing-null` is PARKED, not merely draft.** Four reasons, in order: the mechanism
-behind the 0.99× ratio is **unexplained** (the CPAP-pressure candidate was tested against
-`MaskPress.2s` and *fails* — ρ = −0.174, p = 0.0008, the opposite of its prediction); obstructive
-**n = 31**; the event labels are the CPAP manufacturer's algorithm rather than PSG scoring; and an
-adversarial literature review surfaced a prior report whose direction may run *opposite* to the
-assumed mechanism. Publishing an unexplained negative is a weaker position than an explained one.
-The engineering consequence is already actioned separately in
-`briefs/INTEGRATOR-APNEA-TYPING-REVIEW-2026-07-22-BRIEF.md`.
+**R3 — `effort-typing-null` is corrected and still PARKED.** The first version measured the seconds after
+each apnea, because the stamp of a device-scored event is its end. Its 0.99× ratio, its mask-pressure test
+and its claim of a normal effort are withdrawn (2026-12-19). In the event itself, effort falls to 0.37× in
+central and 0.46× in obstructive apneas. Three reasons keep the paper parked. The obstructive class holds
+**n = 34** events, and the best AUC is 0.67 with an interval of 0.55 to 0.78. The event labels come from the
+algorithm of the CPAP manufacturer rather than PSG scoring. An adversarial literature review surfaced a
+prior report whose direction can run *opposite* to the assumed mechanism. The engineering consequence, no
+type from one chest sensor, stands in `briefs/INTEGRATOR-APNEA-TYPING-REVIEW-2026-07-22-BRIEF.md` §8.
 
 **Shared bounding limitation on all three.** Single subject, and — measured, not assumed — a single
 sleeping posture (gravity-roll IQR 13.1–17.9°). Doheny 2020's supine-vs-lateral effect could not be

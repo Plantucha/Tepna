@@ -35,6 +35,9 @@ absent. **The problem is not the plumbing. It is the feature.**
 
 ## 2 · What was measured
 
+> **Corrected 2026-12-19, see §8.** This table describes the seconds AFTER each event. In the event itself,
+> effort falls below the night level in both classes.
+
 26 nights / 172 h of Polar H10 chest ACC against device-scored AASM events (392 apneas usable;
 370 central, 31 obstructive after context filtering).
 
@@ -211,3 +214,31 @@ questions (a relative effort baseline; a second effort sensor) are already the s
 agenda rather than extend it. The §7.3 observation — that an export-only field is outside the COVERAGE
 MANDATE's scope by construction — is recorded here rather than spawned, since it is an observation about
 the mandate, not a defect in any node.
+
+---
+
+## 8 · Correction — 2026-12-19: §2 measured the seconds after each event
+
+The stamp of a device-scored event is its END (`tools/event-stamp-side.mjs`). The harness of §2 took it
+as the start. Each figure of the table in §2 therefore describes the recovery after an apnea.
+`tools/effort-event-window.mjs` repeats the statistic in the event itself, over 94 nights:
+
+| Finding | in the event | after the stamp |
+|---|---|---|
+| Effort during **central** apnea, over the night level (n = 885) | **0.37×** (0.28 to 0.47) | 0.97× (0.90 to 1.09) |
+| Central apneas below **half** of the night level | **60.1%** | 19.0% |
+| Effort during **obstructive** apnea (n = 34) | **0.46×** (0.26 to 0.87) | 0.93× |
+| **Central**, over the 30 s before the event | 0.39× (0.23 to 0.65) | — |
+| **Obstructive**, over the 30 s before the event | 0.98× (0.34 to 1.09) | — |
+| AUC, obstructive over central, night level | 0.57 (0.45 to 0.69) | 0.48 |
+| AUC, obstructive over central, 30 s before the event | 0.67 (0.55 to 0.78) | 0.64 |
+
+- **The decision stays.** Option 1, abstain, rests now on the weak separation. Against the night level,
+  effort falls in both classes. Against the 30 s before the event it falls in central apneas only, and the
+  AUC is still 0.67.
+- **The reason changes.** "Not absent, *normal*" is wrong. A chest accelerometer does follow the loss of
+  effort in a central apnea.
+- **Withdrawn with the window:** the 83.5–95.4% estimate of §2, and the mask-pressure test (ρ = −0.174).
+  Nobody has repeated either one in the event window.
+- **What can re-open the type:** more obstructive events. The two AUC intervals are wide, and the class
+  holds 34 events in 94 nights.

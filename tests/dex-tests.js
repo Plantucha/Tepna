@@ -161066,10 +161066,10 @@
 
     /* APNEA-TYPING-FUSION-2026-07-18 §1.1, WITHDRAWN by INTEGRATOR-APNEA-TYPING-REVIEW-2026-07-22 §4
        (option 1 — abstain). The rule typed a desat OBSTRUCTIVE on effort-present / CENTRAL on effort-flat
-       from an ABSOLUTE 0.004 g floor; 26 nights against device-scored AASM events measured central-apnea
-       effort at 0.99× that night's own baseline, so the floor read "present" through 83.5–95.4% of
-       centrals and typed the DOMINANT class wrong. Best achievable discrimination even re-based as a
-       relative measure is AUC 0.691 — below utility — so the type is withdrawn rather than re-tuned.
+       from an ABSOLUTE 0.004 g floor. In the event itself the chest effort falls in both classes (0.37× of
+       the night level in central, 0.46× in obstructive; 94 nights, `tools/effort-event-window.mjs`), and the
+       best separation is AUC 0.67, so the type stays withdrawn. The first run printed 0.99× for centrals; it
+       had read the seconds after each event.
 
        These assertions are deliberately NEGATIVE where the old ones were positive: the two inputs that
        used to yield a confident type must now yield NO type. That is the §5 requirement — an effort
@@ -161114,11 +161114,16 @@
         obs ? JSON.stringify({ obs: obs.obstructive, cen: obs.central, typed: obs.typed, unt: obs.untyped }) : 'null'
       );
       T.ok('…and it says so machine-readably, with a reason a reader can act on', !!obs && obs.typingWithdrawn === true && typeof obs.withdrawnReason === 'string' && obs.withdrawnReason.length > 40);
+      T.ok(
+        'the reason states the effort of the event itself, never the withdrawn 0.99x of the seconds after it',
+        !!obs && /falls in both/.test(obs.withdrawnReason) && !/0\.99x/.test(obs.withdrawnReason),
+        obs && obs.withdrawnReason
+      );
       // The retained MEASUREMENT: the chest ACC did witness this desat, even though we decline to type it.
       T.eq('effort COVERAGE is still reported (the honest part of the feature survives)', obs && obs.effortCovered, 1);
       var cen = TY([motion(series(60, no)), oxy(at)]);
       T.ok(
-        'effort FLAT throughout ⇒ NOT central either — flat effort is 0.99x baseline in real centrals',
+        'effort FLAT throughout ⇒ NOT central either — the chest effort falls in obstructive apneas too',
         !!cen && cen.central === null && cen.obstructive === null && cen.typed === 0,
         cen ? JSON.stringify({ obs: cen.obstructive, cen: cen.central, typed: cen.typed }) : 'null'
       );

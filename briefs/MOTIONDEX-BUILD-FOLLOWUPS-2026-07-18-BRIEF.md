@@ -86,6 +86,8 @@ absent, *normal* — so the absolute `EFFORT_FLOOR_G` gate typed 83.5–95.4 % o
 best achievable discrimination is AUC 0.691 even re-based as a relative measure. `typeApneaByEffort` now
 reports chest-ACC **coverage** and asserts no type; `obstructive`/`central` are `null`.
 
+**Corrected 2026-12-19:** the 0.99× describes the seconds after each apnea. In the apnea itself, effort falls to 0.37× in central and 0.46× in obstructive events. The type stays withdrawn, because the two classes separate weakly (`INTEGRATOR-APNEA-TYPING-REVIEW-2026-07-22-BRIEF.md` §8).
+
 This matters to the agenda specifically: MotionDex's effort series is **not** discredited — it is a real
 signal and Phase 1 stands untouched — but **an amplitude-derived apnea TYPE is off the table**, and
 re-opening it needs a second effort sensor (thorax + abdomen) or a second modality (PAT), not a better

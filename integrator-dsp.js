@@ -2174,31 +2174,32 @@ function corroborateDesat(desat, hrNodesLive) {
 /* ── APNEA TYPING — TYPE WITHDRAWN (INTEGRATOR-APNEA-TYPING-REVIEW-2026-07-22 §4, option 1) ──────
    APNEA-TYPING-FUSION-2026-07-18 §1.1 typed each desaturation OBSTRUCTIVE vs CENTRAL from MotionDex's
    chest-ACC effort series (effort present ⇒ obstructive, flat ⇒ central). The PLUMBING was sound — it
-   abstained on missing coverage and never guessed. **The FEATURE does not carry the information the
-   rule assumed**, and 26 nights / 172 h of H10 chest ACC against device-scored AASM events measured it:
+   abstained on missing coverage and never guessed. **The FEATURE does not separate the two classes.**
 
-     effort during CENTRAL apnea, vs that night's own baseline ... 0.99×  — not absent, NORMAL
-     effort during OBSTRUCTIVE apnea .............................. 1.72×
-     best achievable discrimination (relative, early-70% window) .. AUC 0.691 (p = 0.0002)
-     central apneas below HALF baseline ........................... 16.5%   (one RIP belt gets 84%)
+   CORRECTED 2026-12-19. The first run (July 2026) read the chest for the seconds AFTER each event,
+   because the stamp of a device-scored event is its END (`tools/event-stamp-side.mjs`). Its headline,
+   effort at 0.99× of the night level in central apneas, describes that later stretch. In the event
+   itself (`tools/effort-event-window.mjs`, 94 nights, 885 central and 34 obstructive apneas):
 
-   An ABSOLUTE floor (`amp >= EFFORT_FLOOR_G`, 0.004 g) therefore reads effort "present" through
-   83.5–95.4% of central apneas ⇒ they typed OBSTRUCTIVE. On a corpus whose residual events are
-   overwhelmingly central (370 vs 31) the rule was wrong for the DOMINANT class, silently.
+     effort during CENTRAL apnea, vs that night's own level ...... 0.37×  (0.28–0.47), it FALLS
+     effort during OBSTRUCTIVE apnea ............................. 0.46×  (0.26–0.87), it falls too
+     the same two, vs the 30 s before the event .................. 0.39× and 0.98× (0.34–1.09)
+     separation of the two, vs the night level ................... AUC 0.57 (0.45–0.69)
+     separation of the two, vs the 30 s before the event ......... AUC 0.67 (0.55–0.78)
 
-   Three facts forbid simply re-tuning the constant: (1) 0.004 g is Ryser 2022's PEAK threshold on a
-   3-axis vector magnitude at 50 Hz, applied here to the RMS of one differently-filtered axis — net
-   0.2×–3× and rate-dependent; (2) an absolute gate is the wrong SHAPE regardless of value, since AASM
-   defines apnea relative to the patient's own recent baseline and tilt amplitude is posture- and
-   coupling-dependent; (3) the mechanism is unexplained — the obvious candidate (PAP mechanically
-   driving the chest) was tested against MaskPress.2s and FAILS, effort is NEGATIVELY associated with
-   pressure (Spearman ρ = −0.174, p = 0.0008, n = 367).
+   So the chest does follow a central apnea, and the typing rule still fails: against the night the effort
+   falls in both classes, and the better baseline, the 30 s before, still separates them weakly on 34
+   obstructive events. Two facts about the old rule
+   stand on their own: (1) 0.004 g is Ryser 2022's PEAK threshold on a 3-axis vector magnitude at 50 Hz,
+   applied here to the RMS of one differently-filtered axis — net 0.2×–3× and rate-dependent; (2) an
+   absolute gate is the wrong SHAPE regardless of value, since AASM defines apnea relative to the
+   patient's own recent baseline and tilt amplitude is posture- and coupling-dependent.
 
-   So we ABSTAIN rather than re-base: even done well, option 2's relative measure tops out at AUC ≈ 0.69,
-   below clinical utility. This matches the published asymmetry (Nassi 2022: one effort channel recovers
-   84% of central but only 51% of obstructive — thoracoabdominal paradox is unobservable with a single
-   sensor) and the most recent chest-accelerometer AHI system's own limitation: it "is not capable of
-   distinguishing obstructive from central apnea events" (Schipper 2026, Front Sleep).
+   So we ABSTAIN rather than re-base. This matches the published asymmetry (Nassi 2022: one effort
+   channel recovers 84% of central but only 51% of obstructive — thoracoabdominal paradox is
+   unobservable with a single sensor) and the most recent chest-accelerometer AHI system's own
+   limitation: it "is not capable of distinguishing obstructive from central apnea events"
+   (Schipper 2026, Front Sleep).
 
    WHAT REMAINS. The effort series is a real signal and MotionDex keeps emitting it unchanged; this
    function keeps walking it to report COVERAGE — how many desats the chest ACC actually witnessed —
@@ -2260,7 +2261,7 @@ function typeApneaByEffort(recs) {
     typed: 0,
     typingWithdrawn: true,
     withdrawnReason:
-      'effort amplitude does not separate central from obstructive: central-apnea effort is 0.99x that night’s own baseline (26 nights / 172 h vs device-scored AASM), so an absolute floor typed 83.5-95.4% of centrals as obstructive; best achievable AUC 0.691. INTEGRATOR-APNEA-TYPING-REVIEW-2026-07-22 §4 option 1.',
+      'effort amplitude does not separate central from obstructive apnea: over 94 nights of device-scored apneas the chest effort falls in both (0.37x the night’s own level in central, 0.46x in obstructive), and the best separation is weak (AUC 0.67, interval 0.55-0.78, 34 obstructive events). INTEGRATOR-APNEA-TYPING-REVIEW-2026-07-22 §8.',
     underpowered: true,
     usable: false
   };

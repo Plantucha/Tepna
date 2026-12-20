@@ -1,0 +1,174 @@
+{
+  "schema": "tepna.published-number-record/1",
+  "producer": "tools/effort-event-window.mjs",
+  "producerCommit": "323c8fcc2",
+  "producerCommitNote": "the branch commit HEAD sat at when this tool ran, and a weak pointer two ways: a squash merge replaces it, so resolve this record through publishedIn and the pull request that carried it rather than expecting this sha on main; and a named commit is a hypothesis about the inputs and never proof, so only a digest that reproduces over a tree identifies this cut",
+  "invocation": "node tools/effort-event-window.mjs --captures <the capture archive, which this record does not publish> --out <this file>",
+  "generated": "2026-12-20",
+  "inputs": {
+    "nightsInTheArchive": 148,
+    "committed": false,
+    "note": "the CPAP card, its clock companions and the H10 motion files are real overnight recordings, never committed; this record publishes pooled figures and names no night (owner ruling 2026-09-24)"
+  },
+  "publishedIn": "papers/effort-typing-null.html (the correction of 2026-12-19)",
+  "deterministic": "one archive gives one table: the draws of the intervals start from a fixed seed",
+  "population": {
+    "checked": 919,
+    "eligible": 1073,
+    "excluded": 154
+  },
+  "refusals": [
+    {
+      "reason": "a gap in the chest motion",
+      "events": 17
+    },
+    {
+      "reason": "no chest motion around the event",
+      "events": 137
+    }
+  ],
+  "claims": {
+    "nights": 94,
+    "centralApneas": 885,
+    "obstructiveApneas": 34,
+    "centralEvent": 0.37,
+    "centralEventLow": 0.281,
+    "centralEventHigh": 0.469,
+    "centralAfter": 0.975,
+    "centralAfterLow": 0.897,
+    "centralAfterHigh": 1.085,
+    "centralBelowHalfPct": 60,
+    "centralBelowHalfAfterPct": 19,
+    "obstructiveEvent": 0.459,
+    "obstructiveEventLow": 0.255,
+    "obstructiveEventHigh": 0.867,
+    "obstructiveAfter": 0.932,
+    "centralNear": 0.388,
+    "centralNearLow": 0.225,
+    "centralNearHigh": 0.646,
+    "obstructiveNear": 0.984,
+    "obstructiveNearLow": 0.335,
+    "obstructiveNearHigh": 1.086,
+    "aucEvent": 0.572,
+    "aucEventLow": 0.45,
+    "aucEventHigh": 0.689,
+    "aucNear": 0.671,
+    "aucNearLow": 0.551,
+    "aucNearHigh": 0.782
+  },
+  "result": {
+    "verdict": {
+      "schema": "tepna.verdict/1",
+      "gate": "effort-event-window",
+      "status": "PASS",
+      "scope": "internal",
+      "population": {
+        "checked": 919,
+        "eligible": 1073,
+        "excluded": 154
+      },
+      "criterion": {
+        "name": "median_effort_inside_a_central_apnea_over_the_night_level",
+        "threshold": 0.7,
+        "unit": "share",
+        "direction": "lte"
+      },
+      "result": {
+        "nights": 94,
+        "classes": {
+          "central": {
+            "events": 885,
+            "nights": 94,
+            "event": {
+              "value": 0.37,
+              "low": 0.281,
+              "high": 0.469
+            },
+            "after": {
+              "value": 0.975,
+              "low": 0.897,
+              "high": 1.085
+            },
+            "eventNear": {
+              "value": 0.388,
+              "low": 0.225,
+              "high": 0.646
+            },
+            "belowHalfEvent": {
+              "value": 0.601,
+              "low": 0.508,
+              "high": 0.696
+            },
+            "belowHalfAfter": {
+              "value": 0.19,
+              "low": 0.159,
+              "high": 0.224
+            }
+          },
+          "obstructive": {
+            "events": 34,
+            "nights": 20,
+            "event": {
+              "value": 0.459,
+              "low": 0.255,
+              "high": 0.867
+            },
+            "after": {
+              "value": 0.932,
+              "low": 0.68,
+              "high": 1.266
+            },
+            "eventNear": {
+              "value": 0.984,
+              "low": 0.335,
+              "high": 1.086
+            },
+            "belowHalfEvent": {
+              "value": 0.529,
+              "low": 0.316,
+              "high": 0.75
+            },
+            "belowHalfAfter": {
+              "value": 0.206,
+              "low": 0.071,
+              "high": 0.357
+            }
+          }
+        },
+        "auc": {
+          "event": {
+            "value": 0.572,
+            "low": 0.45,
+            "high": 0.689
+          },
+          "eventNear": {
+            "value": 0.671,
+            "low": 0.551,
+            "high": 0.782
+          },
+          "after": {
+            "value": 0.475,
+            "low": 0.362,
+            "high": 0.591
+          }
+        },
+        "refused": {
+          "a gap in the chest motion": 17,
+          "no chest motion around the event": 137
+        },
+        "headlineIsAWindowArtifact": true
+      },
+      "evidence": [
+        "tools/effort-event-window.mjs",
+        "cpapdex-edf.js",
+        "tools/event-stamp-side.mjs"
+      ],
+      "reason": null,
+      "producedBy": {
+        "tool": "tools/effort-event-window.mjs",
+        "commit": "323c8fcc2"
+      },
+      "at": "2026-12-20T01:17:49Z"
+    }
+  }
+}
