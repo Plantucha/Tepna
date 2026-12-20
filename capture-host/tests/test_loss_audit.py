@@ -6045,6 +6045,16 @@ def test_a_measured_loss_term_carries_no_reason_with_and_without_causes():
     assert loss_audit.loss_terms(devs, 400.0, {}) == [("New · link", 0.01, None), ("Old", 0.025, None)]
 
 
+def test_a_night_with_no_fraction_publishes_no_contributions():
+    """Two inputs of unknown size and no figure: one strap with no worn evidence, one file nobody could read.
+    There is nothing to take apart, so the block is absent and not a list of nulls."""
+    worn = {"file": loss_audit.SAMPLE_BASE, "fragments": 1, "lost_min": 0.0, "by_cause": {}, "worn_evidence": None}
+    devs = {"Ring": worn, "Strap": {"file": loss_audit.SAMPLE_BASE}}
+    v = loss_audit.night_verdict({"devices": devs}, night_dir=loss_audit.SAMPLE_NIGHT)
+    assert v["status"] == "UNKNOWN" and v["result"]["worn_but_not_recorded_fraction"] is None
+    assert len(v["result"]["excluded_reasons"]) == 2 and "contributions" not in v
+
+
 def test_the_contributions_sample_is_a_real_verdict_with_a_dominant_cause():
     v = loss_audit.contributions_sample()
     assert js_validate(v)["ok"] and v["status"] == "FAIL"
