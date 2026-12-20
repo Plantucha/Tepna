@@ -2,7 +2,7 @@
 Copyright 2026 Michal Planicka
 SPDX-License-Identifier: Apache-2.0
 -->
-**Status:** IN-PROGRESS (verified 2026-12-17: the clock agreement report of §2a is BUILT, and a night click opens it as the *Clocks* column of the *Fused & derived* tab. On 2026-12-19 the heart response of §2b is BUILT for the scored events, as the *Event response* column, and §7 gives the measured reason for no CPAP ↔ SpO₂ column. On 2026-12-20 the mask leak report is BUILT as the *Mask leak* column, and §7 gives the measured reason for no body position column. On the same day the breathing-rate check of §2a is BUILT as the *Breathing rate* column. The other reports of §2 and the rest of §2c are not built. Triage of 2026-11-04 (Magpie): no other §2a producer has a link from `capture-host/monitor.html`) · **Created:** 2026-10-11 · **Owner ask:** 2026-10-11 ("any ideas what other reports to put in fused and derived? what else can be calculated?", then "Fusion reports: i like it, write it up") · **Surface:** the Nights view's *Fused & derived* tab (proposal relayed 2026-10-11)
+**Status:** IN-PROGRESS (verified 2026-12-17: the clock agreement report of §2a is BUILT, and a night click opens it as the *Clocks* column of the *Fused & derived* tab. On 2026-12-19 the heart response of §2b is BUILT for the scored events, as the *Event response* column, and §7 gives the measured reason for no CPAP ↔ SpO₂ column. On 2026-12-20 the mask leak report is BUILT as the *Mask leak* column, and §7 gives the measured reason for no body position column. On the same day the breathing-rate check of §2a is BUILT as the *Breathing rate* column, and §7 gives the reason for no apnea typing column. The other reports of §2 and the rest of §2c are not built. Triage of 2026-11-04 (Magpie): no other §2a producer has a link from `capture-host/monitor.html`) · **Created:** 2026-10-11 · **Owner ask:** 2026-10-11 ("any ideas what other reports to put in fused and derived? what else can be calculated?", then "Fusion reports: i like it, write it up") · **Surface:** the Nights view's *Fused & derived* tab (proposal relayed 2026-10-11)
 
 # Fusion reports — what the box's recordings can answer together
 
@@ -30,7 +30,7 @@ Rule 0, run on rig with the bge-m3 index on 2026-10-11:
 
 | report | inputs | question | what exists | missing |
 |---|---|---|---|---|
-| **Apnea typing** | H10 or Verity motion (MotionDex effort) + AirSense events | Is each CPAP-scored event obstructive (effort continues) or central (no effort)? | Integrator fusion, `APNEA-TYPING-FUSION-2026-07-18` (DONE): MotionDex's per-epoch effort series ingested by the Integrator | A column of its own; today it is one card inside the Integrator, which does not open in the browser (its fold runs on rig, `CAPTURE-HOST-INTEGRATOR-FOLD-2026-07-24`) |
+| **Apnea typing** | H10 or Verity motion (MotionDex effort) + AirSense events | Is each CPAP-scored event obstructive (effort continues) or central (no effort)? | Integrator fusion, `APNEA-TYPING-FUSION-2026-07-18` (DONE): MotionDex's per-epoch effort series ingested by the Integrator | **No column** (2026-12-20, §7): the Integrator withdrew the type, because chest effort falls in both classes |
 | **CPAP ↔ SpO₂ coupling** | AirSense events + O2Ring desaturations | Do the ring's desaturations coincide with the CPAP's events more often than chance? | `tools/cpap-oxy-couple.mjs`: event↔event match with a circular time-shift null (±5–15 min), reported as lift; primitive `event-coupling.js` (`EVENT-COUPLING-2026-07-13`, REFERENCE) | **Not built, and one night cannot answer it** (measured 2026-12-19, §7): no archived night holds enough of both event types for its own chance level. The pooled CLI stays the report |
 | **Breathing-rate check** | H10 chest ACC + AirSense flow | Does the chest strap's breathing rate agree with the CPAP's flow? | `resp-acc-analysis.html` ("Chest-ACC respiratory rate vs CPAP flow"); ECG-derived respiration in ECGDex (`ECGDEX-EDR-RESP-ACCURACY-2026-07-31`, DONE, with a known 8–12/min band left open) | **Built 2026-12-20**: `breathing-rate-night.html`, the *Breathing rate* column (§7) |
 | **Clock agreement** | any two or more devices' CLOCK sidecars | Did the devices' clocks agree all night, and where did one step? | `DexClock.hostAxis` (Clock Contract §7), `CROSS-DEVICE-DRIFT-AND-CLOSURE-2026-08-01` (DONE: drift is measured and bounded by the host axis); every night folder carries `Tepna_*_CLOCK.csv` | **Built 2026-12-17:** `clock-agreement-night.html`, which the *Clocks* column opens. It reads the packet arrival logs (each row pairs a device stamp with a host stamp) and the host clock logs. It reads a change of the offset between two devices, and not the offset itself, because each connection has its own link delay |
@@ -124,7 +124,7 @@ A collector must sample it. Vigil's own chrony history needs no collector: `CLOC
 ## 5 · Order
 
 1. **Timing and disruptors (§2c)**, which includes clock agreement, because every other report's honesty depends on it. Its passive-collector A/B (§2c requirement 2) runs before anything else in this brief.
-2. **Apnea typing**: built, so only the route to a night is absent. (**CPAP ↔ SpO₂ coupling** stood here until 2026-12-19; §7 says why it gets no column.)
+2. (**Apnea typing** and **CPAP ↔ SpO₂ coupling** stood here until 2026-12-20; §7 says why they get no column.)
 3. **Heart response per event** (built 2026-12-19) and **mask leak vs oxygen** (built 2026-12-20), both in §7.
    (**Events by body position** stood here until 2026-12-20; §7 says why it gets no column.)
 4. **Across nights**, once at least two of the above emit per-night verdicts it can trend.
@@ -190,6 +190,14 @@ average, over 120 windows or more. The page module read each archived CPAP night
   clock step and 1 is too short.
 - In the 102 nights, 3,745 windows have no strap data and 1,834 give no clear rate. The figures do not include them.
 - One subject on CPAP. Nothing here speaks for a sleeper with no mask.
+
+**Apnea typing (2026-12-20).** The Integrator withdrew the type, so a column has nothing to show. The measurement is in
+`papers/effort-typing-null.html`, and `tools/effort-event-window.mjs` makes it again. It covers 94 nights, 921 central
+and 35 obstructive apneas.
+
+- Chest effort falls to 0.23 of the level of that night in a central apnea, and to 0.33 in an obstructive one.
+- The two separate weakly: AUC 0.69, with an interval of 0.58 to 0.81.
+- The corpus holds 35 obstructive apneas in 94 nights, so one night cannot test a type at all.
 
 **Events by body position (2026-12-20).** The same kind of rule asked for 20 nights with two postures, and 1 of 101
 nights has them. The chest strap reads 603.7 h supine and 7.1 h upright with the mask on. It reads no lateral and no
