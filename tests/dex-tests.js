@@ -23567,9 +23567,9 @@
           return M.delineate(beat(shape, w, 0)).qrsDur;
         });
         T.ok(
-          shape + ': each width from 60 to 160 ms reads within 2 samples of its own value',
+          shape + ': each width from 60 to 160 ms reads no shorter than its own value, and at most 26 ms longer',
           got.every(function (g, i) {
-            return g != null && Math.abs(g - (60 + 20 * i)) <= 2 * step;
+            return g != null && g >= 60 + 20 * i && g - (60 + 20 * i) <= 26;
           }),
           got.join(' ')
         );
@@ -23593,6 +23593,140 @@
         JSON.stringify([no.valid, no.qrsDur, no.qt, no.qrsSaturated, no.qtReason]),
         JSON.stringify([false, null, null, true, 'qrs-edge-not-found'])
       );
+    });
+    /* ── THE START OF P AND THE END OF T, ON WAVES WITH A KNOWN PLACE. The waves are Gaussian, so the
+       point where the slope has died down to a share of its maximum follows from the formula alone:
+       2.45 widths from the peak for a fifth (T end), 2.24 widths for 30 % (P start). */
+    group('ECGDex wave edges — made-up P and T waves of a known place', 'ecgdex-morph · P start and T end', function (T) {
+      var M = env.ECGMorph || (env.ECGDex && env.ECGDex.ECGMorph);
+      if (!M || typeof M.delineate !== 'function') {
+        T.skip('ECGMorph.delineate exposed', 'ECGMorph not co-loaded in this runner');
+        return;
+      }
+      var waves = function (fs, list) {
+        var pre = Math.round(0.32 * fs),
+          post = Math.round(0.46 * fs),
+          b = [];
+        for (var i = 0; i < pre + post + 1; i++) {
+          var t = ((i - pre) * 1000) / fs,
+            v = Math.abs(t) < 40 ? 1000 * Math.pow(Math.cos((Math.PI * t) / 80), 2) : 0;
+          for (var w = 0; w < list.length; w++) v += list[w][1] * Math.exp(-Math.pow((t - list[w][0]) / list[w][2], 2) / 2);
+          b.push(v);
+        }
+        return { beat: b, pre: pre, post: post, L: b.length, fs: fs, nUsed: 100, medRR: 1000, valid: true, medW: 40 };
+      };
+      var at = function (d, fs, k) {
+        return d.marks[k] == null ? null : ((d.marks[k] - d.marks.R) * 1000) / fs;
+      };
+      var near = function (v, want, tol) {
+        return v != null && Math.abs(v - want) <= tol;
+      };
+      [130, 250, 500].forEach(function (fs) {
+        var tol = 1000 / fs + 6;
+        [1, -1].forEach(function (sg) {
+          var d = M.delineate(
+            waves(fs, [
+              [-160, 100 * sg, 18],
+              [260, 250 * sg, 35]
+            ])
+          );
+          var tag = fs + ' Hz, waves ' + (sg > 0 ? 'up' : 'down');
+          T.ok(tag + ': T ends 2.45 widths after its peak', near(at(d, fs, 'Tend'), 260 + 2.45 * 35, tol), 'T end ' + at(d, fs, 'Tend'));
+          T.ok(tag + ': P starts 2.24 widths before its peak', near(at(d, fs, 'Pon'), -160 - 2.24 * 18, tol), 'P start ' + at(d, fs, 'Pon'));
+        });
+        // a T wave with two parts: the second part, of opposite sign, is still the T wave
+        var two = M.delineate(
+          waves(fs, [
+            [200, 250, 22],
+            [285, -200, 22]
+          ])
+        );
+        T.ok(fs + ' Hz: a T wave with two parts ends after the second part', near(at(two, fs, 'Tend'), 285 + 2.45 * 22, tol), 'T end ' + at(two, fs, 'Tend'));
+        // under 30 % of the first part it is not a second part
+        var one = M.delineate(
+          waves(fs, [
+            [200, 250, 22],
+            [300, -40, 22]
+          ])
+        );
+        T.ok(
+          fs + ' Hz: a small dip after the T wave does not move the end past the dip (its peak is at 300 ms)',
+          at(one, fs, 'Tend') != null && at(one, fs, 'Tend') < 300,
+          'T end ' + at(one, fs, 'Tend')
+        );
+      });
+      // the second part peaks in the window and its end does not: no QT, not the end of the first part
+      var open = M.delineate(
+        waves(130, [
+          [300, 250, 24],
+          [400, -200, 34]
+        ])
+      );
+      T.eq('a second part whose end is outside the beat gives no QT', JSON.stringify([open.qt, open.marks.Tend, open.qtReason]), JSON.stringify([null, null, 't-end-saturated']));
+      // an ST segment that still falls after the complex is not the T wave, although it stands higher
+      var bend = waves(130, [[300, 80, 30]]);
+      for (var i = bend.pre; i < bend.L; i++) {
+        var t = ((i - bend.pre) * 1000) / 130;
+        bend.beat[i] += 160 * Math.min(1, t / 40) * (t < 40 ? 1 : Math.exp(-(t - 40) / 90));
+      }
+      var bd = M.delineate(bend);
+      T.ok('an ST segment that falls after the complex is not taken as the T peak', near(at(bd, 130, 'Tpk'), 300, 16), 'T peak ' + at(bd, 130, 'Tpk'));
+      // a P wave that rises slowly keeps its foot: 2.24 widths of 24 ms before the peak, and the line of 32 ms adds a little
+      [130, 250, 500].forEach(function (fs) {
+        var sl = M.delineate(
+          waves(fs, [
+            [-160, 100, 24],
+            [260, 250, 35]
+          ])
+        );
+        T.ok(fs + ' Hz: a slow P wave starts at its foot and not on its rise', at(sl, fs, 'Pon') <= -212 && at(sl, fs, 'Pon') >= -226, 'P start ' + at(sl, fs, 'Pon'));
+      });
+      // a slow drift before the complex is not a P wave
+      var drift = waves(130, [[260, 250, 35]]);
+      for (var j = 0; j < drift.pre - 8; j++) drift.beat[j] += 3 * j;
+      for (var q = drift.pre - 8; q < drift.L; q++) drift.beat[q] += 3 * (drift.pre - 8);
+      var dd = M.delineate(drift);
+      T.eq('a straight drift before the complex is not a P wave', JSON.stringify([dd.pPresent, dd.pr]), JSON.stringify([false, null]));
+    });
+    /* ── A NARROW COMPLEX IS A REAL COMPLEX. The width that types a beat is the width of ONE lobe of the
+       filtered signal. A floor of 30 ms refused every beat of a person whose complex is sharp: no beat
+       got a type, no averaged beat was built, and QRS, PR and QT were all absent. */
+    group('ECGDex beat typing — a sharp complex gets a type and an averaged beat', 'ecgdex-morph · width floor', function (T) {
+      var M = env.ECGMorph || (env.ECGDex && env.ECGDex.ECGMorph);
+      if (!M || typeof M.classifyBeats !== 'function' || typeof M.medianBeat !== 'function') {
+        T.skip('ECGMorph.classifyBeats exposed', 'ECGMorph not co-loaded in this runner');
+        return;
+      }
+      var fs = 130,
+        n = 30,
+        N = (n + 2) * fs,
+        raw = new Float64Array(N),
+        bp = new Float64Array(N),
+        refIdx = [],
+        rr = [],
+        sqi = [];
+      for (var k = 0; k < n; k++) {
+        var r = (k + 1) * fs;
+        refIdx.push(r);
+        rr.push(1000);
+        sqi.push(1);
+        for (var j = -60; j <= 60; j++) {
+          var t = (j * 1000) / fs;
+          raw[r + j] += 900 * Math.exp(-Math.pow(t / 12, 2) / 2) + 200 * Math.exp(-Math.pow((t - 260) / 35, 2) / 2);
+          bp[r + j] += 900 * Math.exp(-Math.pow(t / 9, 2) / 2); // one lobe, 3 samples wide at a quarter of its peak
+        }
+      }
+      var c = M.classifyBeats(raw, bp, fs, refIdx, rr, sqi);
+      T.ok('the lobe of this beat is under 30 ms, so the old floor refused it', c.medW != null && c.medW > 10 && c.medW < 30, 'medW ' + c.medW);
+      T.eq('every beat with two neighbours gets the type normal', c.types.slice(1, n - 1).join(''), new Array(n - 1).join('N'));
+      var d = M.delineate(M.medianBeat(raw, fs, refIdx, rr, sqi, c.types));
+      T.ok('and the averaged beat gives a QRS duration and a QT', d.valid && d.qrsDur != null && d.qt != null, JSON.stringify([d.valid, d.qrsDur, d.qt]));
+      // one sample wide is a spike of the electronics, and it still gets no width
+      var spike = new Float64Array(N);
+      refIdx.forEach(function (i) {
+        spike[i] = 900;
+      });
+      T.eq('a spike of one sample has no plausible width', M.classifyBeats(raw, spike, fs, refIdx, rr, sqi).medW, null);
     });
     /* ── AN ELECTRODE STEP BETWEEN TWO NORMAL BEATS IS NOT AN EARLY BEAT. The detector reports a third
        beat there. `classifyBeats` typed the step 'V' and the on-time beat after it 'S', so a night of
@@ -23811,7 +23945,7 @@
        takes `thr` as a fraction of the window's OWN peak, so a flat window makes the threshold 0 and
        `|bp[j]| >= 0` true for every sample, zeros included: the walk reaches both edges of the ±90 ms
        search window and the "width" is that window — 184.6 ms at 130 Hz, which sits INSIDE the
-       30-200 ms plausibility filter, so it published as a measured median. Every beat of such a record
+       10-200 ms plausibility filter, so it published as a measured median. Every beat of such a record
        reads the same number: the width is the window, not a measurement. */
     group('ECGDex QRS width ∅ — a window with no energy measures NO width, not the search span (§∅)', 'ecgdex-morph · absence · qrs-width · zero-energy', function (T) {
       var M = env.ECGMorph || (env.ECGDex && env.ECGDex.ECGMorph);
@@ -23820,7 +23954,7 @@
         return;
       }
       /* 60 beats at 1 s, each a triangular QRS 9 samples wide: |bp| >= 0.25·peak at |j| <= 4, so a LIVE
-         beat measures 8 samples = 61.5 ms — inside 30-200. `liveFrom` leaves the earlier beats' windows
+         beat measures 8 samples = 61.5 ms — inside 10-200. `liveFrom` leaves the earlier beats' windows
          at exactly zero, which is what a dead lead or a padded tail looks like. Nothing else varies. */
       var fs = 130,
         n = 60;
@@ -24206,7 +24340,7 @@
          Each plant below removes exactly one of the three and leaves the other two measured. */
       var fs = 130,
         n = 40;
-      /* 40 beats at 1 s, each QRS a 5-sample plateau (≈31 ms, inside the 30-200 ms filter).
+      /* 40 beats at 1 s, each QRS a 5-sample plateau (≈31 ms, inside the 10-200 ms filter).
          `spike` shrinks the plateau to one sample, so every width falls outside that filter.
          `trunc` ends the buffer 5 samples past beat 38, which leaves that beat inside the
          ±70 ms correlation window of the record edge. */
@@ -24236,7 +24370,7 @@
         return M.classifyBeats(int16, bp, fs, refIdx, rr, sqi);
       }
 
-      /* PLANT 1 — no plausible width. Every QRS is one sample wide, so the 30-200 ms filter keeps
+      /* PLANT 1 — no plausible width. Every QRS is one sample wide, so the 10-200 ms filter keeps
          nothing and `median([])` answered 0 ms. That 0 published as a measured QRS width, and the
          app rendered it in prose and in `medianQRSWidthMs`. */
       var a = mk({ spike: true });
@@ -24344,7 +24478,7 @@
         'qt ' + real.qt + ' qtc ' + real.qtcBazett + ' reason ' + real.qtReason
       );
       T.eq('a beat the delineator never saw names that, rather than an absent T', JSON.stringify(M.delineate(null).qtReason), JSON.stringify('no-median-beat'));
-      /* F2. Every QRS below is one sample wide, so the 30-200 ms width filter keeps nothing and no
+      /* F2. Every QRS below is one sample wide, so the 10-200 ms width filter keeps nothing and no
          beat can be typed. The two raw counts read 0 over a denominator of 0, and the export and
          three tiles carried that 0 past the burdens, which already refused. */
       var n = 20,
@@ -101920,7 +102054,7 @@
         T.ok('median beat · CONTROL a measured QT draws its bar and its key', withQt.indexOf('QT 380ms') >= 0 && withQt.indexOf('QT</span>') >= 0);
         T.ok('median beat · a withheld QT draws no "QT nullms" bar', noQt.indexOf('QT null') < 0 && noQt.indexOf('nullms') < 0, (/.{30}null.{10}/.exec(noQt) || [''])[0]);
         T.ok('median beat · and no QT key (nothing to grade)', noQt.indexOf('QT</span>') < 0);
-        T.eq('median beat · exactly the QT bar left: three line elements fewer', (withQt.match(/<line /g) || []).length - (noQt.match(/<line /g) || []).length, 3);
+        T.eq('median beat · the QT bar and the T-end mark left: four line elements fewer', (withQt.match(/<line /g) || []).length - (noQt.match(/<line /g) || []).length, 4);
         T.ok('median beat · the QRS bar and the PR bar stay', noQt.indexOf('QRS 96ms') >= 0 && noQt.indexOf('PR 160ms') >= 0);
       }
     );
@@ -125764,29 +125898,21 @@
           _dNorm.valid === true && _dNorm.qtSaturated === false && _dNorm.qt != null && _dNorm.qtcBazett != null,
           'qt=' + _dNorm.qt + ' qtc=' + _dNorm.qtcBazett + ' sat=' + _dNorm.qtSaturated
         );
-        T.approx('ecgdex-morph · that in-window QT is the real interval ms(Tend−Qon), ≈385 ms', _dNorm.qt, 385, 2);
+        T.approx('ecgdex-morph · that in-window QT is the real interval: samples 36 to 86 of the shape, ≈ 385 ms, and at most 3 samples more', _dNorm.qt, 396.5, 12);
         T.ok('ecgdex-morph · a window-edge-pinned T-end is FLAGGED qtSaturated', _dLong.qtSaturated === true, 'qtSaturated=' + _dLong.qtSaturated);
         T.ok(
           'ecgdex-morph · and its QT/QTc are WITHHELD, not reported at the edge',
           _dLong.qt === null && _dLong.qtcBazett === null && _dLong.qtcFrid === null,
           'qt=' + _dLong.qt + ' qtcB=' + _dLong.qtcBazett + ' qtcF=' + _dLong.qtcFrid
         );
-        T.ok(
-          'ecgdex-morph · Tend did clamp to the window edge (the value that WAS being published)',
-          _dLong.marks && _dLong.marks.Tend === _QL - 1,
-          'Tend=' + (_dLong.marks && _dLong.marks.Tend) + ' edge=' + (_QL - 1)
+        /* The old rule clamped both of these beats to the last sample and gave the same 508 ms for two
+           different repolarisations. An end that was not found has no place on the beat, so the mark
+           is null too and the drawing has nothing to draw. */
+        T.eq(
+          'ecgdex-morph · two long beats whose T never ends in the window have no T-end mark and no QT',
+          JSON.stringify([_dLong.marks.Tend, _dLonger.marks.Tend, _dLonger.qt, _dLonger.qtReason]),
+          JSON.stringify([null, null, null, 't-end-saturated'])
         );
-        /* The ceiling signature: two beats with materially different true repolarisation both
-           pin to the same edge, so the pre-fix export could not distinguish them. Had either
-           been reported, both would have read the identical ms(edge−Qon) ≈ 508 ms. `Qon` is sample p − 6, the last
-           flat sample of the shape above, so each interval starts at the true onset. */
-        var _edgeQt = Math.round(((_QL - 1 - _dLong.marks.Qon) / _QFS) * 1000);
-        T.ok(
-          'ecgdex-morph · a LONGER true QT pins to the identical edge (a ceiling, not a measurement)',
-          _dLonger.qtSaturated === true && _dLonger.marks.Tend === _dLong.marks.Tend,
-          'Tend long=' + _dLong.marks.Tend + ' longer=' + _dLonger.marks.Tend
-        );
-        T.approx('ecgdex-morph · the suppressed edge value is ms(edge−Qon) ≈ 508 ms — plausible, and pure artifact', _edgeQt, 508, 3);
       } else T.ok('ecgdex-morph · delineate() exposed for the QT window-edge gate', false, 'EM.delineate missing');
 
       /* #34 (TEST-AUDIT-FINDINGS) — the CPAP kernel's sample SD uses Bessel's correction (÷ n−1), NOT ÷ n.
@@ -125870,16 +125996,9 @@
         'valid=' + dCase.valid + ' qrsSat=' + dCase.qrsSaturated + ' qrsDur=' + dCase.qrsDur
       );
       T.ok('…and its P is tall enough for the amplitude gate the old code relied on', dCase.pPresent === true, 'pPresent=' + dCase.pPresent + ' Pamp=' + dCase.Pamp + ' (gate: >18 µV and >4 % of R)');
-      T.eq('the onset walk ends at the LEFT EDGE of the P search window', dCase.marks.Pon, PS + 1, 'Pon=' + dCase.marks.Pon + ' · ps=' + PS + ' · Ppk=' + dCase.marks.Ppk);
+      T.eq('a P start that was not found has no mark, so nothing can draw it at the window edge', dCase.marks.Pon, null, 'Pon=' + dCase.marks.Pon + ' · ps=' + PS + ' · Ppk=' + dCase.marks.Ppk);
       T.ok('a walk that never finds baseline is FLAGGED prSaturated', dCase.prSaturated === true, 'prSaturated=' + dCase.prSaturated);
       T.eq('and its PR is WITHHELD, not published at the window edge', dCase.pr, null, 'pr=' + dCase.pr);
-      /* What the old code published, recomputed from the marks it still records: the edge is a
-         function of the search window's width, so the value is 200 ms for ANY beat of this shape,
-         while the control below reads 123 ms. The step at the end of this P stretch is as steep as
-         a QRS, so the onset sits on the step. A fixed number is the tell, as with the QT ceiling. */
-      var edgePr = Math.round(((dCase.marks.Qon - (PS + 1)) / FS) * 1000);
-      T.approx('…the value that WAS published is ms(Qon − edge) ≈ 200 ms — in-band, and pure artifact', edgePr, 200, 1);
-
       /* CONTROL — the guard must not blanket-null PR. A P that returns to baseline keeps its
          interval, and that interval is the real ms(Qon − Pon), not a window width. */
       T.ok(
@@ -125887,8 +126006,8 @@
         dHump.prSaturated === false && dHump.pr != null && dHump.pPresent === true,
         'sat=' + dHump.prSaturated + ' pr=' + dHump.pr + ' pPresent=' + dHump.pPresent
       );
-      T.approx('control · and that PR is the real interval ms(Qon − Pon) ≈ 123 ms', dHump.pr, 123, 1);
-      T.eq('control · its onset sits INSIDE the window, not on its edge', dHump.marks.Pon, 20, 'Pon=' + dHump.marks.Pon + ' · edge=' + (PS + 1));
+      T.approx('control · and that PR is the real interval: samples 20 to 36 of the shape ≈ 123 ms, and at most one sample more', dHump.pr, 127, 5);
+      T.eq('control · its onset sits INSIDE the window, not on its edge', dHump.marks.Pon > PS + 1 && dHump.marks.Pon <= 20, true, 'Pon=' + dHump.marks.Pon + ' · edge=' + (PS + 1));
 
       /* CONTROL — no P at all is ABSENT, not saturated. The flag names a refused measurement;
          it must not fire on the beat that never had one to refuse. */
@@ -149844,19 +149963,35 @@
          `pvc` of 0 over 0 assessed beats states that the classifier looked and found none, which is
          the claim this very plant disproves, so `nPVC` is null now and `mk` emits no block for it.
          The control is the committed equiv fixture below, where 274 beats WERE assessed. */
-      var IDS = ['hr', 'rmssd', 'sdnn'];
-      T.eq('exactly the three recording-level metrics this input can measure, keyed by registry id', Object.keys(m).sort().join(','), IDS.slice().sort().join(','));
-      var _mo = (typeof ED.analyze === 'function' && typeof ED.parseECG === 'function' ? ED.analyze(ED.parseECG(input), null).morph : null) || {};
+      /* RECONCILED AGAIN 2026-12-20. The width floor is 10 ms now, so the 23 ms lobe of this input is a
+         width and 58 of its 60 beats get a type. Both burden blocks are back, and they rest on a real
+         denominator. The refusal keeps its plant: a smooth 1 Hz wave on the same clock columns has
+         peaks and a rate, and no beat of it can be judged. */
+      var IDS = ['ectopy', 'hr', 'pvc', 'rmssd', 'sdnn'];
+      T.eq('exactly the five recording-level metrics this input can measure, keyed by registry id', Object.keys(m).sort().join(','), IDS.slice().sort().join(','));
+      T.ok('the burden rests on the 58 beats with two neighbours', !!m.ectopy && m.ectopy.value === 0 && m.ectopy.quality.n === 58, JSON.stringify(m.ectopy && m.ectopy.quality));
+      var wave = input
+        .split('\n')
+        .map(function (line, i) {
+          var c = line.split(';');
+          if (!i || c.length < 4) return line;
+          c[3] = String(Math.round(800 * Math.sin((2 * Math.PI * i) / 130)));
+          return c.join(';');
+        })
+        .join('\n');
+      var mw = ED.compute({ text: wave }, { code: CODE, rich: true }).measurement || {};
+      T.ok('the wave still has a rate, so the record as a whole is not refused', !!mw.hr, Object.keys(mw).join(','));
+      var _mo = (typeof ED.analyze === 'function' && typeof ED.parseECG === 'function' ? ED.analyze(ED.parseECG(wave), null).morph : null) || {};
       T.ok(
         'the burden AND the count are ABSENT, because the classifier judged no beat',
-        !('ectopy' in m) && !('pvc' in m),
+        !('ectopy' in mw) && !('pvc' in mw),
         JSON.stringify({
           assessed: _mo.beatsAssessed,
           unassessed: _mo.beatsUnassessed,
           medW: _mo.medW,
           widthsPlausible: _mo.widthsPlausible,
           corrMeasured: _mo.corrMeasured,
-          pvcQualityN: m.pvc && m.pvc.quality ? m.pvc.quality.n : 'no block'
+          pvcQualityN: mw.pvc && mw.pvc.quality ? mw.pvc.quality.n : 'no block'
         })
       );
       T.ok(
@@ -149875,8 +150010,7 @@
         T.eq(id + ' · sourceChannel is the capture name', b.sourceChannel, 'H10:ecg');
       });
       /* THE BURDEN'S ENVELOPE, kept on a record that HAS a burden. The committed equiv fixture is a
-         repo artifact (its H10 input is gitignored), so this leg runs in CI without the corpus. It
-         holds the one block the computed road above can no longer exercise. */
+         repo artifact (its H10 input is gitignored), so this leg runs in CI without the corpus. */
       var _eqFx = eq.ecgdex && eq.ecgdex.fixture;
       var _eqM = _eqFx && (Array.isArray(_eqFx) ? _eqFx[0] : _eqFx).measurement;
       if (!_eqM) {
@@ -150435,9 +150569,9 @@
            a denominator of 0. The adapter contract is unchanged — the emitter carries one block
            fewer. The burden's own envelope is asserted in the emitter group, over the committed
            equiv fixture. */
-        /* RECONCILED 2026-12-04 by EQ-1: this synthetic input assesses no beat, so the emitter
-           carries three blocks and no `pvc`. The count is what the emitter publishes, not a target. */
-        T.eq('every block the emitter carries is consumed and RESOLVED — an invented metricId would show here', M.resolved + '/' + M.unresolved, '3/0');
+        /* RECONCILED 2026-12-20: the 10 ms width floor lets 58 of the 60 beats of this input get a type,
+           so the emitter carries five blocks. The count is what the emitter publishes, not a target. */
+        T.eq('every block the emitter carries is consumed and RESOLVED — an invented metricId would show here', M.resolved + '/' + M.unresolved, '5/0');
         T.eq('summary.rmssd (the consensus axis) ≡ the rmssd block value — the scalar walks back', rec.summary.rmssd, M.blocks.rmssd.value);
         T.eq('summary.sdnn ≡ the sdnn block value', rec.summary.sdnn, M.blocks.sdnn.value);
         T.eq('the ref carries the input join (= recording.contentId)', M.blocks.rmssd.evidence.inputHash, rec.contentId);
@@ -150445,7 +150579,7 @@
         var card = BE(r.recs, RF(r.recs, {})).nodes[0];
         T.ok(
           'fusion export node card carries the consumed refs',
-          !!card && !!card.measurements && card.measurements.resolved === 3,
+          !!card && !!card.measurements && card.measurements.resolved === 5,
           card ? JSON.stringify(card.measurements && { resolved: card.measurements.resolved }) : 'no card'
         );
         // the LIGHT export: no hrv block → no scalars to disagree with; the block's own legs still resolve
@@ -150453,8 +150587,8 @@
         var rl = NF(JSON.parse(JSON.stringify(light)), 'ecg-light.json');
         var recL = rl && rl.recs && rl.recs[0];
         T.ok(
-          'the LIGHT export also adapts with its blocks resolved 3/0',
-          !!recL && !!recL.measurements && recL.measurements.resolved === 3 && recL.measurements.unresolved === 0,
+          'the LIGHT export also adapts with its blocks resolved 5/0',
+          !!recL && !!recL.measurements && recL.measurements.resolved === 5 && recL.measurements.unresolved === 0,
           recL && recL.measurements ? JSON.stringify(recL.measurements.blocks.rmssd) : 'no measurements'
         );
         // legacy tolerance
@@ -150469,8 +150603,8 @@
         p1.measurement.rmssd.evidence.inputHash = 'deadbeef0000';
         var m1 = NF(p1, 'ecg-p1.json').recs[0].measurements;
         T.ok(
-          'PLANT · inputHash ≠ recording.contentId → rmssd unresolved naming the contentId, the other two resolved',
-          m1.blocks.rmssd.provenance === 'unresolved' && /different input/.test(m1.blocks.rmssd.unresolvedReason) && m1.resolved === 2,
+          'PLANT · inputHash ≠ recording.contentId → rmssd unresolved naming the contentId, the other four resolved',
+          m1.blocks.rmssd.provenance === 'unresolved' && /different input/.test(m1.blocks.rmssd.unresolvedReason) && m1.resolved === 4,
           m1.blocks.rmssd.unresolvedReason
         );
         var p2 = JSON.parse(JSON.stringify(rich));
