@@ -10,7 +10,7 @@ another name.
 ⚠️ This index helps by being SCANNABLE, not by matching your vocabulary. Read it end to end when
 you are about to build; a grep of it only finds the words its author happened to use.
 
-**413 tools** · 412 with a purpose line · **1 without**
+**414 tools** · 413 with a purpose line · **1 without**
 
 | tool | purpose |
 |---|---|
@@ -150,6 +150,7 @@ you are about to build; a grep of it only finds the words its author happened to
 | [`home-paths.mjs`](../tools/home-paths.mjs) | EVERY DEFAULT THAT LIVES UNDER A HOME DIRECTORY, RESOLVED IN ONE PLACE. |
 | [`hook-contract.mjs`](../tools/hook-contract.mjs) | EVERY CLAUDE-CODE HOOK DRAINS ITS STDIN BEFORE IT CAN EXIT. The harness writes each hook's tool-call JSON down a PIPE. |
 | [`hook-liveness.mjs`](../tools/hook-liveness.mjs) | WHICH COPY OF EACH GUARD HOOK WOULD ACTUALLY RUN. WHY. Residue `2026-10-21-a-landed-hook-fix-is-inert-until-the-primary-checkout-pulls`. |
+| [`host-updates-core.mjs`](../tools/host-updates-core.mjs) | host-updates-core — does a Debian or Ubuntu host still take its package updates? |
 | [`hostaxis-estimator-bakeoff.mjs`](../tools/hostaxis-estimator-bakeoff.mjs) | is a SYMMETRIC filter the right shape for a ONE-SIDED error? |
 | [`importer-flag-probe.mjs`](../tools/importer-flag-probe.mjs) | DOES AN IMPORTER'S FLAG FIRE AN IMPORTED TOOL'S SELFTEST. Executable, paired against a control, and bounded to tools whose closure cannot write, exec or fetch. |
 | [`integrator-block-precision.mjs`](../tools/integrator-block-precision.mjs) | JOINT-UNWRAP-ATTEMPT §4's one open item The brief's remaining box: |
