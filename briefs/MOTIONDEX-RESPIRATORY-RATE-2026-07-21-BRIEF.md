@@ -323,6 +323,8 @@ Per `PAPERS-ROADMAP` §5.2 — *"No number without a tool that reproduces it"*:
       `PAPERS-AUDIT` for the same reason, and this brief's own `MaskPress.2s` box records the pressure
       hypothesis failing too (ρ = −0.174).
 
+      **Corrected 2026-12-19:** the 0.99× describes the seconds after each apnea. In the apnea itself, effort falls to 0.23× in central and 0.33× in obstructive events. The type stays withdrawn, because the two classes separate weakly (`INTEGRATOR-APNEA-TYPING-REVIEW-2026-07-22-BRIEF.md` §8).
+
       **There is no live work to route.** Re-homing a refuted rule into a new brief would manufacture an
       obligation the evidence has already discharged — recorded here so a later reader does not
       re-open it as an orphan.

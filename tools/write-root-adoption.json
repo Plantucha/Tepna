@@ -50,6 +50,11 @@
      "wrapper": "writeRootOrDie",
      "reading": "`--pin` writes a tracked work-unit artifact, `tools/physionet-mitdb-manifest.json`; the selftest corpus stays in `mkdtempSync(tmpdir())`, outside every checkout"
     },
+    "tools/effort-event-window.mjs": {
+     "since": "2026-12-19",
+     "wrapper": "writeRootOrDie",
+     "reading": "`--out` writes a tracked published-number record, analysis/published-numbers/effort-event-window-<day>.json, and the markers of the paper resolve against it. A run from another worktree would bind the paper in THIS tree to a record it does not carry. The archive stays outside every checkout, and the record names no night."
+    },
     "tools/effort-typing-census.mjs": {
      "since": "2026-11-30",
      "wrapper": "writeRootOrDie",

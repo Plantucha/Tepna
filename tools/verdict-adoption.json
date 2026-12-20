@@ -1661,6 +1661,18 @@
    },
    "note": "emits one tepna.verdict/1 for gate `eeg-night-summary-study`: the count of primary night summaries of EEGDex (TST, SE, latencySleepMin, wasoMin) that do not agree with the summaries of a laboratory stage series of the same night. The shipped `EEGDSP.sleepArchitecture` reads the two series; the margins, the statistics and the rule are fixed in `pre-statements/2026-12-18-eeg-night-summary-study.md`, stamped before any read. Population = pairs scored of pairs in the pair file; no pair file is NOT_RUN, under 30 nights is UNDERPOWERED, and more than 5 % of refused pairs is UNKNOWN. The tool prints pooled figures only, gives no agreement of epochs, changes no code under test and writes no file. scope: internal."
   },
+  "tools/effort-event-window.mjs": {
+   "bin": "decides",
+   "status": "adopted",
+   "emits": {
+    "cmd": [
+     "node",
+     "tools/effort-event-window.mjs",
+     "--verdict-sample"
+    ]
+   },
+   "note": "Does the chest effort fall during a device-scored central apnea, when the window covers the apnea? The stamp of the device marks the END of an event, so the window runs back from it. The same measure over the window AFTER the stamp rides beside it, because that window is the one the first run of the paper read."
+  },
   "tools/effort-typing-census.mjs": {
    "bin": "decides",
    "status": "adopted",
