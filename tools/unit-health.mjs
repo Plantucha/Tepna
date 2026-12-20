@@ -18,6 +18,10 @@
  * own copy with `origin/main`, so a stale judge names itself. The service runs this file by its full path
  * from no checkout, and a refusal there would stop the dead-man's switch. So this tool keeps its reach.
  *
+ * THE PACKAGE LEG (2026-12-20). `host-updates-core.mjs` asks this host, the capture box and the two
+ * virtualization hosts when they last took their package updates. Its findings start `packages:`. A hung
+ * upgrade held the package lock of the capture box for 7 days, and every unit there read success.
+ *
  * ⚠️ PRIMARY DEV MACHINE ONLY. It reads `systemctl --user`, so CI and a fresh clone get NOT_RUN (exit 2),
  * never a PASS over nothing.
  *
@@ -105,6 +109,7 @@ import { createRequire } from 'node:module';
 import { basename, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { isCliEntry } from './argv-guard.mjs';
+import { judgeHost, PROBE, parseProbe, readHosts, updateHosts } from './host-updates-core.mjs';
 import { resolveStatePath } from './mutation-map.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -216,7 +221,7 @@ export const isTransient = (name) => /^run-[^/]+\.(scope|service)$/.test(name);
  *  `orphanFailures` hold every rule, so the set is this one file. The three imported modules decide no
  *  finding: `verdict.js` validates the object, `argv-guard.mjs` guards the CLI entry and
  *  `mutation-map.mjs` resolves the state path. Widen this list when a rule moves out of here. */
-export const JUDGMENT_SOURCES = ['tools/unit-health.mjs'];
+export const JUDGMENT_SOURCES = ['tools/unit-health.mjs', 'tools/host-updates-core.mjs'];
 
 /** This run's own code identity → { producedBy, note }. Pure.
  *  THE CRITERION IS THE FILE, NEVER THE COMMIT COUNT (`.claude/hooks/guard-stale-ledger.sh:32`): the
@@ -419,6 +424,25 @@ export function selftest() {
   ok(findingKey(both).split('|').length === 2, 'one unit name failing on both hosts is two findings, not one');
   ok(postKey([], ['vigil: unread']) !== postKey([], []), 'a host that stopped answering changes the post key, so the board is told');
   ok(postKey(both, ['b', 'a']) === postKey(both, ['a', 'b']), 'the post key does not move with the order of the unread hosts');
+  /* The package leg, on the state of 2026-12-20: the hung upgrade of the capture box. */
+  const hung = `now 1797778923\nfile 1797114310 /var/lib/apt/periodic/update-stamp\nfile 1797163643 /var/lib/apt/periodic/update-success-stamp\nfile 1797096738 /var/lib/apt/periodic/unattended-upgrades-stamp\nfile 1796838024 /var/run/reboot-required\nps 615272 apt-get -y full-upgrade\nps 2300000 /usr/bin/python3 /usr/share/unattended-upgrades/unattended-upgrade-shutdown --wait-for-signal\nend\n`;
+  const box = judgeHost(parseProbe(hung));
+  ok(box.map((f) => `${f.unit} ${f.kind}`).join() === 'packages:lists old,packages:install old,packages:command hung,packages:reboot waits', 'the hung upgrade gives all four findings');
+  ok(box[0].detail.includes('7.1 days') && box[2].detail.includes('`apt-get -y full-upgrade` has run for 7.1 days'), 'the younger list stamp counts, and the detail names the command');
+  const young = parseProbe('now 1000000\nfile 990000 /var/lib/apt/periodic/update-stamp\nps 40 apt-get update\nend\n');
+  ok(judgeHost(young).length === 0 && young.installS === null && young.rebootS === null, 'a fresh Debian host is clean, and an absent file is null');
+  ok(
+    judgeHost(parseProbe('now 1000000\nps 4000000 /usr/bin/python3 unattended-upgrade-shutdown --wait-for-signal\nend\n'))[0].kind === 'never',
+    'a host with no stamp is a finding, and the shutdown helper is no apt command'
+  );
+  ok(parseProbe('now 1000000\nfile 990000 /var/lib/apt/periodic/update-stamp\n') === null && parseProbe(null) === null, 'a read that stopped early is unread');
+  const asked = readHosts(['vigil', 'b'], (h) => (h === 'b' ? null : h ? hung : 'now 1000000\nfile 990000 /var/lib/apt/periodic/update-stamp\nend\n'));
+  ok(asked.read === 2 && asked.findings.length === 4 && asked.findings.every((f) => f.host === 'vigil'), 'each finding keeps the host that gave it');
+  ok(asked.unread.length === 1 && asked.unread[0].startsWith('b: '), 'a host with no answer is unread, never clean');
+  ok(
+    updateHosts({}).includes('vigil') && updateHosts({ TEPNA_UPDATE_HOSTS: 'off' }).length === 0 && updateHosts({ TEPNA_UPDATE_HOSTS: 'x,y' }).length === 2,
+    'the host list comes from the environment'
+  );
   const line = fail.length ? `unit-health selftest · ${fail.length} of ${ran} FAILED` : `all ${ran} selftests passed`;
   return { ok: fail.length === 0, ran, fail, line };
 }
@@ -490,6 +514,12 @@ function sysctl(args, host = null) {
   const r = host ? spawnSync('ssh', sshArgv(host, args), { encoding: 'utf8', timeout: 45000 }) : spawnSync('systemctl', ['--user', '--no-pager', ...args], { encoding: 'utf8', timeout: 20000 });
   if (r.error || r.status !== 0) return null;
   return r.stdout;
+}
+
+/** The package update state of one host; `null` is this one. Null when the host gave no answer. */
+function probeHost(host) {
+  const r = host ? spawnSync('ssh', ['-n', ...sshArgv(host, []).slice(0, -1), PROBE], { encoding: 'utf8', timeout: 20000 }) : spawnSync('sh', ['-c', PROBE], { encoding: 'utf8', timeout: 20000 });
+  return r.error || r.status !== 0 ? null : r.stdout;
 }
 
 /* One `show` per timer reads its state and its next elapse together, after `list-timers` (#9641). */
@@ -614,7 +644,10 @@ async function main() {
   const boxFindings = [...boxTimerFindings, ...orphanFailures(boxSys ? boxSys.failedUnits : [], boxTimerFindings)].map((f) => onHost(box.host, f));
   const memory = readMemory();
   const checkout = judgeCheckout(readCheckout(), now / 1000);
-  const findings = [...jobFindings, ...boxFindings, ...memory, ...(checkout ? [checkout] : [])];
+  const packages = readHosts(updateHosts(process.env), probeHost);
+  const packageFindings = packages.findings.map((p) => (p.host ? onHost(p.host, p.finding) : p.finding));
+  unread.push(...packages.unread);
+  const findings = [...jobFindings, ...boxFindings, ...memory, ...packageFindings, ...(checkout ? [checkout] : [])];
   const checked = sys.rows.length + boxRows.length;
   /* A FINDING OUTRANKS AN UNREAD HOST, and an unread host outranks a pass: a run that could not look
      everywhere has no business reporting PASS over the part it did see. */
@@ -624,7 +657,7 @@ async function main() {
     checked === 0
       ? 'no user timer is loaded'
       : findings.length
-        ? `${jobFindings.length + boxFindings.length} timer job(s) failed, stopped, overdue or never ran, ${memory.length} fleet memory finding(s), and ${checkout ? 1 : 0} parked or unread checkout${unreadNote}`
+        ? `${jobFindings.length + boxFindings.length} timer job(s) failed, stopped, overdue or never ran, ${memory.length} fleet memory finding(s), ${packageFindings.length} package update finding(s), and ${checkout ? 1 : 0} parked or unread checkout${unreadNote}`
         : unread.length
           ? unread.join('; ')
           : null;
@@ -651,7 +684,9 @@ async function main() {
   const v = verdictOf({ status, findings, checked, transient, reason, prov, unread, evidence });
   if (asJson) process.stdout.write(`${JSON.stringify(v, null, 1)}\n`);
   else {
-    console.log(`unit-health · ${checked} timer(s) read over ${1 + (boxSys ? 1 : 0)} host(s) · ${findings.length} finding(s) · ${transient} failed transient scope(s) counted apart`);
+    console.log(
+      `unit-health · ${checked} timer(s) read over ${1 + (boxSys ? 1 : 0)} host(s) · package updates of ${packages.read} host(s) · ${findings.length} finding(s) · ${transient} failed transient scope(s) counted apart`
+    );
     for (const f of findings) console.log(`  ✕ ${f.kind.padEnd(8)} ${f.host ? `${f.host}: ` : ''}${f.unit.startsWith('memory:') ? `${f.unit} ` : ''}${f.detail}`);
     for (const u of unread) console.log(`  ⚠ unread   ${u}`);
     console.log(prov.note);
