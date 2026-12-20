@@ -3,7 +3,7 @@ Copyright 2026 Michal Planicka
 SPDX-License-Identifier: Apache-2.0
 -->
 
-**Status:** PROPOSED (core BUILT, remainder one worn night — verified 2026-12-19, Heron: the stall count exists, in §9. No long stall has touched the worn ring since the status write left the event loop. The rule asks for one more night.) · Previous header: PROPOSED (deferred 2026-10-13 — owner: "Write up Options 2 and 3 for after Saturday". **TRIAGED 2026-11-04 (Magpie): the deferral is DISCHARGED — both write-ups are in this brief, and what remains is a BOX READ rather than a page.** §2's Option 2 is CLOSED by the owner's own 2026-10-13 call on a clean sweep of the worn nights with no probe. §3's Option 3 is PRE-STATED and UNRUN: `#3554` merged 2026-10-13, and §3 lets that remedy proceed only if the `/api/state` `loop` block, read over three worn nights after that deploy, puts a stall of one second or longer inside a worn interval. No such census exists under `analysis/`, so the trigger is **UNMEASURED, never negative** — and that remedy may not close on its absence. That read is box-local and owner-authorized, so this brief now waits on the box and not on a session. Its residue row reads `fixed #4047` at the ref) · **Created:** 2026-10-13 · **Follows:** `O2RING-OPCODE-SURFACE-2026-08-03-BRIEF.md` · **Residue:** 2026-10-28-both-loop-attribution-instruments-shipped-with-no-reader
+**Status:** DONE — 2026-12-20 (Heron: no long stall touched the worn ring on the nights that the rule asks for, so Option 3 closes without a build. §9 holds the count.) · Previous header: PROPOSED (deferred 2026-10-13 — owner: "Write up Options 2 and 3 for after Saturday". **TRIAGED 2026-11-04 (Magpie): the deferral is DISCHARGED — both write-ups are in this brief, and what remains is a BOX READ rather than a page.** §2's Option 2 is CLOSED by the owner's own 2026-10-13 call on a clean sweep of the worn nights with no probe. §3's Option 3 is PRE-STATED and UNRUN: `#3554` merged 2026-10-13, and §3 lets that remedy proceed only if the `/api/state` `loop` block, read over three worn nights after that deploy, puts a stall of one second or longer inside a worn interval. No such census exists under `analysis/`, so the trigger is **UNMEASURED, never negative** — and that remedy may not close on its absence. That read is box-local and owner-authorized, so this brief now waits on the box and not on a session. Its residue row reads `fixed #4047` at the ref) · **Created:** 2026-10-13 · **Follows:** `O2RING-OPCODE-SURFACE-2026-08-03-BRIEF.md` · **Residue:** 2026-10-28-both-loop-attribution-instruments-shipped-with-no-reader
 
 # The ring survives a daemon freeze: drain the backlog, or poll from its own process
 
@@ -177,10 +177,12 @@ Option 3 count.
 After 00:17 on night 4, the PPG file's `sensor timestamp [ns]` column steps only 8 ms across
 each gap. That column is the host-made grid `O2PpgGrid`, not a ring clock. Before 00:17 the grid
 inserted each gap at its true length. After 00:17 it packed the surviving samples back-to-back across
-real loss, which the Clock Contract forbids. Nobody has measured the mechanism.
+real loss, which the Clock Contract forbids.
 
-This defect goes to
-`briefs/RESIDUE.md` as its own row when the RESIDUE slot frees. It is outside this brief.
+**Measured on 2026-12-20.** The grid compared the host time of the whole session with its sample index times
+the step of that moment. The step follows the measured rate, so each small change of it moved the target
+of every hour before. A longer step put the target back, and the grid then wrote real loss back-to-back.
+The repair is the branch `claude/ring-grid-clock-hro`. It is outside this brief.
 
 ## 8 · Out of scope
 
@@ -189,7 +191,7 @@ This defect goes to
 - The SOLID thresholds `UNATTRIBUTED_MAX_N` and `UNATTRIBUTED_MAX_S`. A freeze-caused gap stays a fault.
 - The attribution of a gap to a stall. Heron's row `2026-10-13-the-stall-that-tore-the-ring-is-invisible-to-the-attribution` holds that.
 
-## 9 · The count, 2026-12-19
+## 9 · The count, 2026-12-19 and 2026-12-20
 
 `tools/ring-stall-census.mjs --dir <captures>` joins two files of each night. `STALLS.jsonl` holds each
 stall of 500 ms or longer. `*_OXYFRAME.txt` holds each reply of the ring. The journal is not the source,
@@ -198,7 +200,7 @@ because the daemon writes at most one stall line per 300 s there.
 | window | worn nights | worn hours | stalls ≥ 500 ms | stalls ≥ 1.0 s | ring seconds lost at a stall |
 |---|---|---|---|---|---|
 | each night with a stall file, from 2026-12-02 | 15 | 112.4 | 775 | 14, on 4 nights | 3.4 |
-| after PR 8011, from 2026-12-17 | 2 | 13.6 | 1 | 0 | 0.0 |
+| after PR 8011, from 2026-12-17 to 2026-12-19 | 3 | 22.8 | 2 | 0 | 0.0 |
 
 The longest stall in a worn interval was 2.3 s. In the same 15 nights the ring lost 53.1 s inside its
 connections, so 49.7 s of that had another cause.
@@ -211,10 +213,16 @@ stalls. Both left the main thread, and PR 8011 was the last of those moves.
 §4 says that Option 3 is the last move, and that it needs stalls which survive Steps 1 and 2. So the
 nights before PR 8011 do not decide, because Step 2 was not complete. The window starts on 2026-12-17.
 
-**The state.** The tool reads `FAIL` over the whole record. It reads `UNDERPOWERED` from 2026-12-17,
-with two nights of three. The next worn night decides:
+**The state, 2026-12-20.** The tool reads `FAIL` over the whole record, because the early stalls stay in it.
+It reads `PASS` from 2026-12-17, with three nights of three. No stall of 1.0 s or longer touched a worn
+interval, and the ring lost no sample at a stall. So **Option 3 closes by the rule of §5, and nobody builds
+it.**
 
-- If no stall of 1.0 s or longer touches it, Option 3 closes.
-- If one does, Option 3 is due by the rule. The 3.4 s in 15 nights then state what the build can save.
+**What can open it again.** The nightly count is one command, and it needs no code:
+`node tools/ring-stall-census.mjs --dir <captures> --from 2026-12-17`. A later `FAIL` from that window is a
+new defect with its own row. It does not reopen this brief.
 
-Acceptance items 1 and 2 of §6 are met by this section. Items 3 and 5 apply only to an option that builds.
+Acceptance items 1 and 2 of §6 are met by this section. Items 3 and 5 apply only to an option that builds,
+and no option builds. Item 4 held for the sampler and for each Step 2 move when its PR landed.
+
+VERIFIED-BY tools/ring-stall-census.mjs#three nights without a long stall pass
