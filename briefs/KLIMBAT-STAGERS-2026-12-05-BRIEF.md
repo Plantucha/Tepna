@@ -468,6 +468,16 @@ value, so the new rule must still find a true limit.
 | the page before #8191 | 20,793 | 7,140 |
 | the page since #8191 | 20,793 | 20,680 |
 
+**What the present network trained on.** Only 38 % of the `ucddb` epochs (7,968 of 20,789) held at
+least half of their inputs. For `capslpdb` it was 88 % (96,781 of 110,087). The blanking rule above
+is the main cause in `ucddb`. The fit did not drop the other epochs. Its loss reads each epoch with a label, so there
+the network learned from inputs that were mostly absent.
+
+**Before the next fit,** `prep72.py` and `prep72b.py` of the stage lab need the rule of #8191. They keep
+the old rule until then, because they are the record of the present network (board #17775). The
+public copies `loader/prep/eeg.py` and `loader/prep/eeg_central.py` of Klimbat agree with the
+released weights, so that code stays too.
+
 The page has the right rule since #8191 (`railRangeOf` in `eegdex-dsp.js`), and its answer here is the
 same network on the same files. This count opened no label, so it states no accuracy.
 
