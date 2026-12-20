@@ -738,7 +738,7 @@ The derivation holds to floating point. **The prediction it makes, however, is f
 > | h10 | CLAIM tch6LhsH10 = 0.007387952 FROM analysis/published-numbers/tch-pooled-hat-2026-12-19.json#claims/lhsH10 | CLAIM tch6GapH10 = 0.007387952 FROM analysis/published-numbers/tch-pooled-hat-2026-12-19.json#claims/gapH10 | 6.9e-16 |
 > | verity | CLAIM tch6LhsVerity = -0.00119662 FROM analysis/published-numbers/tch-pooled-hat-2026-12-19.json#claims/lhsVerity | CLAIM tch6GapVerity = -0.00119662 FROM analysis/published-numbers/tch-pooled-hat-2026-12-19.json#claims/gapVerity | 1.2e-15 |
 > | o2 | CLAIM tch6LhsO2 = 0.022162301 FROM analysis/published-numbers/tch-pooled-hat-2026-12-19.json#claims/lhsO2 | CLAIM tch6GapO2 = 0.022162301 FROM analysis/published-numbers/tch-pooled-hat-2026-12-19.json#claims/gapO2 | 2.4e-17 |
-> <!-- TABLE-PROVENANCE producer=tools/tch-pooled-hat.mjs invocation="--dir uploads/trio --json" inputs=uploads/trio inputsDigest=18bba590d37c foldGeneration=958e0988a8bf generated=2026-12-19 output=a3c8677f5dbc -->
+> <!-- TABLE-PROVENANCE producer=tools/tch-pooled-hat.mjs invocation="--dir uploads/trio --json" inputs=uploads/trio inputsDigest=eb32ad837dd0 foldGeneration=958e0988a8bf generated=2026-12-19 output=a3c8677f5dbc -->
 >
 > **What moved.** The table gives σ in bpm.
 >

@@ -470,7 +470,7 @@
       "path": "provenance/trio-fold.json",
       "ok": true,
       "reason": null,
-      "folds": 5,
+      "folds": 6,
       "nights": 132
     },
     "proxy": {
@@ -543,7 +543,7 @@
   "reason": null,
   "producedBy": {
     "tool": "tools/fold-generation.mjs",
-    "commit": "49de1887"
+    "commit": "31e69b9f"
   },
-  "at": "2026-12-20T02:28:51Z"
+  "at": "2026-12-20T02:36:20Z"
 }

@@ -1,14 +1,14 @@
 {
  "schema": "tepna.published-number-record/1",
  "producer": "tools/tch-pooled-hat.mjs",
- "producerCommit": "49de18879",
+ "producerCommit": "31e69b9f2",
  "invocation": "node tools/tch-pooled-hat.mjs --dir uploads/trio --json",
  "generated": "2026-12-19",
  "inputs": {
   "path": "uploads/trio",
   "committed": true,
   "files": 923,
-  "digest": "18bba590d37c",
+  "digest": "eb32ad837dd0",
   "note": "sha256[0:12] over path\\0sha12(bytes) of every git-tracked file under uploads/trio at producerCommit — a RESOLVABLE upstream node: recompute it and a moved corpus is visible"
  },
  "publishedIn": "briefs/SENSOR-TRIO-NIGHTS-PAPER-BRIEF.md §11 (re-derived over the same 127 nights after the 2026-12-19 re-fold under closure 834ffa3acc4cb7bb)",
@@ -2033,8 +2033,8 @@
  "corpus": {
   "root": "uploads/trio",
   "resolvable": true,
-  "dataDigest": "6f73d6a8e758",
-  "treeDigest": "18bba590d37c",
+  "dataDigest": "d5362c31d251",
+  "treeDigest": "eb32ad837dd0",
   "dataFiles": 796,
   "foldGeneration": null,
   "scopedToNightsRead": null,
@@ -2048,10 +2048,10 @@
   "foldGenerationAtCut": "8b95c54f3c7f",
   "foldGenerationReason": "the record names no nights, so no generation describes the population it read; foldGenerationAtCut covers all 185 night(s) under uploads/trio at the cut",
   "recovered": {
-   "commit": "49de18879",
-   "namedCommit": "49de18879",
+   "commit": "31e69b9f2",
+   "namedCommit": "31e69b9f2",
    "matchedNamedCommit": true,
-   "verifiedBy": "the record's own inputs.digest reproduces over this tree: sha256[0:12] over path\\0sha12(bytes) of all 923 tracked file(s) under uploads/trio reads 18bba590d37c",
+   "verifiedBy": "the record's own inputs.digest reproduces over this tree: sha256[0:12] over path\\0sha12(bytes) of all 923 tracked file(s) under uploads/trio reads eb32ad837dd0",
    "note": "the identity above comes from the commit the record names",
    "by": "tools/fold-generation.mjs",
    "at": "2026-12-20"

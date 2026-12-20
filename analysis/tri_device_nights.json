@@ -852,7 +852,7 @@
   "reason": null,
   "producedBy": {
     "tool": "tools/trio-eligible-nights.mjs",
-    "commit": "49de18879"
+    "commit": "31e69b9f2"
   },
-  "at": "2026-12-20T02:28:51.901Z"
+  "at": "2026-12-20T02:36:20.997Z"
 }
