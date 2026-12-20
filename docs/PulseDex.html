@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="17385a686ecb" data-compute-hash="081c00a33ed5"><head>
+<html lang="en" data-manifest-hash="71c5c94ec80c" data-compute-hash="50891c09f7b0"><head>
 <!--
   PulseDex.src.html — Tepna
   Copyright 2026 Michal Planicka
@@ -9,7 +9,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-1nyibnEr/5RpuJUBiDOr5BCNFdLciCDGP1a/rdcQ3Eg=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-5ZeJIZ2uBnCaY8dXJ3bK9aKa8UODgVtPrpO/E25Lz/U=' 'sha256-5cxlMd7eVvHUvvxwcSPRTF/Ch5ga2TSym2p734ylWW0=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-B4+TSPtldCcuKazr3rG84DwnG8eLYrgt476Lzo/CWnQ=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Lw3hx8XH4ERubGcyW3RrHWvRoHSXf8qmD1zmFroSFh4=' 'sha256-QmsZAVYpP7wGfRqrAKOQ0ktaO7CsXiHLR0ldB4Yu8pA=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-hh1unEyebGDHQWof6WcuhUnC0mEoBmdH6jrqATYEXRY=' 'sha256-lQL3mqZR+23U1AytzsLBC9QZz1zZuTH93K75PnfdrQQ=' 'sha256-nXCFKdZN4ilfn0YPUhq371LoN9VXckeyxhp/8RDV+uk=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-qAko45u0E1akzbAbch8v41WXWL1tuWRRVYf7LQQlUR8=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-sH2zcem3XO98hxUUreAPps78dztWHR1+8dPrGCperK0=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ=' 'sha256-z9OjHF6Ppt7iIsMfxZSWc3WdPQ1vU4HezDbd1ODkkSM=' 'sha256-zbZH24Cl+Nyl3y7NFKbqQSqOp9o0CXI8BbNvsBL9yB8='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-1nyibnEr/5RpuJUBiDOr5BCNFdLciCDGP1a/rdcQ3Eg=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-5cxlMd7eVvHUvvxwcSPRTF/Ch5ga2TSym2p734ylWW0=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-B4+TSPtldCcuKazr3rG84DwnG8eLYrgt476Lzo/CWnQ=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-JOzzMkQ5aQZDcmozw7kDN2Rwaaz+XKRv0stU2tDn7YU=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Lw3hx8XH4ERubGcyW3RrHWvRoHSXf8qmD1zmFroSFh4=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-hh1unEyebGDHQWof6WcuhUnC0mEoBmdH6jrqATYEXRY=' 'sha256-lQL3mqZR+23U1AytzsLBC9QZz1zZuTH93K75PnfdrQQ=' 'sha256-nXCFKdZN4ilfn0YPUhq371LoN9VXckeyxhp/8RDV+uk=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-sH2zcem3XO98hxUUreAPps78dztWHR1+8dPrGCperK0=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ=' 'sha256-wBuLrvb+TO7x6+Sou6JV6y2dEJxYK5eWVSD/HoMPRiw=' 'sha256-y1491qG0S4VNLl6qFpiAWVyim7T1blhfzmMiUjTydiI=' 'sha256-z9OjHF6Ppt7iIsMfxZSWc3WdPQ1vU4HezDbd1ODkkSM=' 'sha256-zbZH24Cl+Nyl3y7NFKbqQSqOp9o0CXI8BbNvsBL9yB8='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>PulseDex — Raw RR Analyzer · v3.12.0</title>
@@ -6507,7 +6507,7 @@ body.light .ctx-note{border-top-color:rgba(0,0,0,.06)}
     respRate: { label: 'Resp Rate', unit: 'br/min', goodDirection: 'down', depth: 'advanced', evidence: 'emerging', cite: 'Respiration from HF spectral peak (RSA frequency) — surrogate' },
     vagalEff: { label: 'Vagal Eff', unit: '', goodDirection: 'up', depth: 'advanced', evidence: 'emerging', cite: 'Vagal efficiency (rMSSD/HR) — coupling proxy' },
     sdnnZ: { label: 'SDNN Z', unit: '', goodDirection: 'up', depth: 'advanced', evidence: 'emerging', cite: 'SDNN z-score vs personal baseline' },
-    pip: { label: 'PIP', unit: '%', goodDirection: 'down', depth: 'research', evidence: 'emerging', cite: 'Fragmentation — % inflection points (>69% AF risk, 2025)' },
+    pip: { label: 'PIP', unit: '%', goodDirection: 'down', depth: 'research', evidence: 'emerging', cite: 'Fragmentation — % inflection points (Costa 2017)' },
     ials: { label: 'IALS', unit: '', goodDirection: 'down', depth: 'research', evidence: 'emerging', cite: 'Fragmentation — inverse average segment length' },
     pss: { label: 'PSS', unit: '%', goodDirection: 'down', depth: 'research', evidence: 'emerging', cite: 'Fragmentation — % NN in short segments' },
     pas: { label: 'PAS', unit: '%', goodDirection: 'down', depth: 'research', evidence: 'emerging', cite: 'Fragmentation — % NN in alternation segments' },
@@ -9528,60 +9528,61 @@ body.light .ctx-note{border-top-color:rgba(0,0,0,.06)}
     return +(-Math.log(A / B)).toFixed(3);
   }
 
-  // Heart Rate Fragmentation (Costa & Goldberger 2017): PIP, IALS, PSS, PAS
+  /* Heart Rate Fragmentation: PIP, IALS, PSS, PAS (Costa, Davis & Goldberger 2017, Front Physiol 8:255,
+     doi:10.3389/fphys.2017.00255). Every index follows the paper's own definition:
+       · an inflection point is a beat where the increment changes its sign, or changes TO or FROM ZERO.
+         A level step therefore breaks a run. It does not inherit the sign of the step before it;
+       · a segment is a run of increments that are all above zero or all below zero, so a level step
+         belongs to no segment;
+       · IALS is 1 / the mean segment length;
+       · PSS is the complement of the share of intervals in segments of three or more.
+     Two level steps in a row hold no change, so the beat between them is no inflection point.
+     `tools/oracle-beat-statistics.mjs` holds these figures against a separate reading of the paper. */
   function fragmentation(a, brk) {
     const N = a.length;
     if (N < 4) return null;
-    const d = [],
+    const s = [],
       cuts = new Set(); // MSX-32 — the increments that open a new stretch after a cut
     for (let i = 1; i < N; i++) {
-      if (brk && brk[i]) cuts.add(d.length);
-      else d.push(a[i] - a[i - 1]);
+      if (brk && brk[i]) cuts.add(s.length);
+      else s.push(Math.sign(a[i] - a[i - 1]));
     }
-    if (!d.length) return null;
-    // sign of each increment; carry previous sign across zero-differences
-    const s = d.map((v) => (v > 0 ? 1 : v < 0 ? -1 : 0));
-    for (let i = 0; i < s.length; i++) {
-      if (s[i] === 0) s[i] = i > 0 && !cuts.has(i) ? s[i - 1] : 1;
-    }
-    // inflection points: sign change between consecutive increments
-    let ip = 0;
-    for (let i = 1; i < s.length; i++) if (s[i] !== s[i - 1] && !cuts.has(i)) ip++;
-    const PIP = (ip / N) * 100;
-    // run lengths of constant acceleration sign (= acceleration/deceleration segments)
+    if (!s.length) return null;
+    // Runs of one sign. A run of level steps is kept, with g = 0, because it ends an alternation.
     const runs = [];
-    let len = 1;
-    for (let i = 1; i < s.length; i++) {
-      if (s[i] === s[i - 1] && !cuts.has(i)) len++;
+    let ip = 0;
+    s.forEach((g, i) => {
+      const cut = cuts.has(i);
+      if (i > 0 && !cut && g === s[i - 1]) runs[runs.length - 1].len++;
       else {
-        runs.push(len);
-        len = 1;
+        if (i > 0 && !cut) ip++;
+        runs.push({ g, len: 1 });
       }
-    }
-    runs.push(len);
-    const nSeg = runs.length;
-    const IALS = nSeg / N; // inverse average segment length (segments per NN)
-    let tot = 0,
-      shortNN = 0,
+    });
+    let segs = 0,
+      segNN = 0,
+      longNN = 0,
       pasNN = 0,
       altRun = 0;
-    runs.forEach((L) => {
-      tot += L;
-      if (L < 3) shortNN += L;
-    });
-    for (let i = 0; i < runs.length; i++) {
-      if (runs[i] === 1) altRun++;
+    runs.forEach((r) => {
+      if (r.g !== 0) {
+        segs++;
+        segNN += r.len;
+        if (r.len >= 3) longNN += r.len;
+      }
+      if (r.g !== 0 && r.len === 1) altRun++;
       else {
         if (altRun >= 4) pasNN += altRun;
         altRun = 0;
       }
-    }
+    });
     if (altRun >= 4) pasNN += altRun;
+    // ∅ a series that never rises and never falls has no segment, so its segment indices are unknown.
     return {
-      pip: +PIP.toFixed(1),
-      ials: +IALS.toFixed(3),
-      pss: +((shortNN / tot) * 100).toFixed(1),
-      pas: +((pasNN / tot) * 100).toFixed(1)
+      pip: +((ip / N) * 100).toFixed(1),
+      ials: segs ? +(segs / segNN).toFixed(3) : null,
+      pss: segs ? +((1 - longNN / s.length) * 100).toFixed(1) : null,
+      pas: segs ? +((pasNN / s.length) * 100).toFixed(1) : null
     };
   }
 
@@ -13355,14 +13356,7 @@ function renderTable(r) {
     ['TINN', r.tinn == null ? '—' : r.tinn, 'ms', '—', 'neutral', 'Base width of the triangle fitted to the RR histogram (geometric)'],
     ['Decel Cap', r.dc === null ? '—' : r.dc, 'ms', '>4.5', r.dc === null ? 'neutral' : r.dc >= 4.5 ? 'ok' : r.dc >= 2.5 ? 'warn' : 'bad', 'PRSA deceleration capacity (vagal, mortality marker)'],
     ['Accel Cap', r.ac === null ? '—' : r.ac, 'ms', '< −4.5', 'neutral', 'PRSA acceleration capacity (sympathetic)'],
-    [
-      'PIP',
-      r.pip === null ? '—' : r.pip,
-      '%',
-      '<55 healthy',
-      r.pip === null ? 'neutral' : r.pip < 55 ? 'ok' : r.pip < 69 ? 'warn' : 'bad',
-      'Fragmentation: % inflection points (>69% = AF risk, 2025)'
-    ],
+    ['PIP', r.pip === null ? '—' : r.pip, '%', 'no cut-off', 'neutral', 'Fragmentation: % inflection points (informational)'],
     ['IALS', r.ials === null ? '—' : r.ials, '—', 'age-dep', 'neutral', 'Fragmentation: inverse avg segment length (informational)'],
     ['PSS', r.pss === null ? '—' : r.pss, '%', 'age-dep', 'neutral', 'Fragmentation: % NN in short segments (informational)'],
     ['PAS', r.pas === null ? '—' : r.pas, '%', 'age-dep', 'neutral', 'Fragmentation: % NN in alternation segments (informational)'],

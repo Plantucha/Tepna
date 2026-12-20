@@ -16368,60 +16368,61 @@ const OxyDex = window.OxyDex;
     return +(-Math.log(A / B)).toFixed(3);
   }
 
-  // Heart Rate Fragmentation (Costa & Goldberger 2017): PIP, IALS, PSS, PAS
+  /* Heart Rate Fragmentation: PIP, IALS, PSS, PAS (Costa, Davis & Goldberger 2017, Front Physiol 8:255,
+     doi:10.3389/fphys.2017.00255). Every index follows the paper's own definition:
+       · an inflection point is a beat where the increment changes its sign, or changes TO or FROM ZERO.
+         A level step therefore breaks a run. It does not inherit the sign of the step before it;
+       · a segment is a run of increments that are all above zero or all below zero, so a level step
+         belongs to no segment;
+       · IALS is 1 / the mean segment length;
+       · PSS is the complement of the share of intervals in segments of three or more.
+     Two level steps in a row hold no change, so the beat between them is no inflection point.
+     `tools/oracle-beat-statistics.mjs` holds these figures against a separate reading of the paper. */
   function fragmentation(a, brk) {
     const N = a.length;
     if (N < 4) return null;
-    const d = [],
+    const s = [],
       cuts = new Set(); // MSX-32 — the increments that open a new stretch after a cut
     for (let i = 1; i < N; i++) {
-      if (brk && brk[i]) cuts.add(d.length);
-      else d.push(a[i] - a[i - 1]);
+      if (brk && brk[i]) cuts.add(s.length);
+      else s.push(Math.sign(a[i] - a[i - 1]));
     }
-    if (!d.length) return null;
-    // sign of each increment; carry previous sign across zero-differences
-    const s = d.map((v) => (v > 0 ? 1 : v < 0 ? -1 : 0));
-    for (let i = 0; i < s.length; i++) {
-      if (s[i] === 0) s[i] = i > 0 && !cuts.has(i) ? s[i - 1] : 1;
-    }
-    // inflection points: sign change between consecutive increments
-    let ip = 0;
-    for (let i = 1; i < s.length; i++) if (s[i] !== s[i - 1] && !cuts.has(i)) ip++;
-    const PIP = (ip / N) * 100;
-    // run lengths of constant acceleration sign (= acceleration/deceleration segments)
+    if (!s.length) return null;
+    // Runs of one sign. A run of level steps is kept, with g = 0, because it ends an alternation.
     const runs = [];
-    let len = 1;
-    for (let i = 1; i < s.length; i++) {
-      if (s[i] === s[i - 1] && !cuts.has(i)) len++;
+    let ip = 0;
+    s.forEach((g, i) => {
+      const cut = cuts.has(i);
+      if (i > 0 && !cut && g === s[i - 1]) runs[runs.length - 1].len++;
       else {
-        runs.push(len);
-        len = 1;
+        if (i > 0 && !cut) ip++;
+        runs.push({ g, len: 1 });
       }
-    }
-    runs.push(len);
-    const nSeg = runs.length;
-    const IALS = nSeg / N; // inverse average segment length (segments per NN)
-    let tot = 0,
-      shortNN = 0,
+    });
+    let segs = 0,
+      segNN = 0,
+      longNN = 0,
       pasNN = 0,
       altRun = 0;
-    runs.forEach((L) => {
-      tot += L;
-      if (L < 3) shortNN += L;
-    });
-    for (let i = 0; i < runs.length; i++) {
-      if (runs[i] === 1) altRun++;
+    runs.forEach((r) => {
+      if (r.g !== 0) {
+        segs++;
+        segNN += r.len;
+        if (r.len >= 3) longNN += r.len;
+      }
+      if (r.g !== 0 && r.len === 1) altRun++;
       else {
         if (altRun >= 4) pasNN += altRun;
         altRun = 0;
       }
-    }
+    });
     if (altRun >= 4) pasNN += altRun;
+    // ∅ a series that never rises and never falls has no segment, so its segment indices are unknown.
     return {
-      pip: +PIP.toFixed(1),
-      ials: +IALS.toFixed(3),
-      pss: +((shortNN / tot) * 100).toFixed(1),
-      pas: +((pasNN / tot) * 100).toFixed(1)
+      pip: +((ip / N) * 100).toFixed(1),
+      ials: segs ? +(segs / segNN).toFixed(3) : null,
+      pss: segs ? +((1 - longNN / s.length) * 100).toFixed(1) : null,
+      pas: segs ? +((pasNN / s.length) * 100).toFixed(1) : null
     };
   }
 
@@ -21195,32 +21196,39 @@ const PulseDex = window.PulseDex;
   // ════════════════════════════════════════════════════════════════════════
   //  VARIABILITY SUITE
   // ════════════════════════════════════════════════════════════════════════
-  // MAGE — mean amplitude of glycemic excursions > 1 SD (direction-counted turning points)
+  /* MAGE — mean amplitude of the glycemic excursions above 1 SD (Service 1970).
+
+     A TURN NEEDS A REVERSAL ABOVE 1 SD. Every sign change of the raw series was a turn here before, so
+     one wobble of 1 mg/dL cut a rise of 80 into pieces, and the pieces under 1 SD then left the mean.
+     On 107 CGM recordings that read a median of 18 % under the reference implementation.
+
+     The first turn is the earlier of the first high and low that lie more than 1 SD apart, so a series
+     that starts in the middle of a swing does not count from its first sample. The last leg ends at its
+     extreme. Both directions count. */
   function mage(series, sd) {
-    // find turning points (peaks/valleys) on the cleaned series, count excursions > 1 SD
     const v = series;
     const n = v.length;
     if (n < 4) return null;
-    const tp = [0];
-    let dir = 0;
-    for (let i = 1; i < n; i++) {
-      const d = v[i] - v[tp[tp.length - 1]];
+    const exc = [];
+    let lo = v[0], // the running low and high before the first turn
+      hi = v[0],
+      dir = 0,
+      pivot = null,
+      ext = null;
+    for (const x of v) {
       if (dir === 0) {
-        if (Math.abs(d) > 0) {
-          dir = Math.sign(d);
-        }
-      } else if (Math.sign(v[i] - v[i - 1]) !== 0 && Math.sign(v[i] - v[i - 1]) !== dir) {
-        // local extremum at i-1
-        tp.push(i - 1);
-        dir = Math.sign(v[i] - v[i - 1]);
+        if (x - lo > sd) [dir, pivot, ext] = [1, lo, x];
+        else if (hi - x > sd) [dir, pivot, ext] = [-1, hi, x];
+        lo = Math.min(lo, x);
+        hi = Math.max(hi, x);
+      } else if (dir * (x - ext) >= 0) {
+        ext = x;
+      } else if (dir * (ext - x) > sd) {
+        exc.push(Math.abs(ext - pivot));
+        [dir, pivot, ext] = [-dir, ext, x];
       }
     }
-    tp.push(n - 1);
-    const exc = [];
-    for (let i = 1; i < tp.length; i++) {
-      const amp = Math.abs(v[tp[i]] - v[tp[i - 1]]);
-      if (amp > sd) exc.push(amp);
-    }
+    if (dir !== 0) exc.push(Math.abs(ext - pivot));
     // §∅ — MAGE is the mean of the qualifying excursions. With none above 1 SD there is no mean to
     // take, so the value is null; the old fallback published the SD itself under MAGE's name.
     return exc.length ? round(mean(exc), 0) : null;
