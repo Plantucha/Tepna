@@ -562,7 +562,7 @@ function selftest() {
 
 if (isCliEntry(import.meta.url)) {
   const argv = process.argv.slice(2);
-  refuseUnknownArgvOrExit(argv, { boolean: ['--selftest', '--verdict-sample'], valued: ['--captures', '--night', '--journal', '--pool'] }, { tool: 'timing-disruptors' });
+  refuseUnknownArgvOrExit(argv, { boolean: ['--selftest', '--verdict-sample'], valued: ['--captures', '--night', '--journal', '--pool'], stdin: true }, { tool: 'timing-disruptors' });
   const arg = (name) => (argv.includes(name) ? argv[argv.indexOf(name) + 1] : null);
   if (argv.includes('--selftest')) selftest();
   else if (argv.includes('--verdict-sample')) console.log(JSON.stringify(poolOf([nightOf(plantedNight())]).verdict));

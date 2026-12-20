@@ -455,6 +455,11 @@
    "bin": "test",
    "status": "exempt"
   },
+  "capture-host/tests/test_monitor_timing.py": {
+   "bin": "test",
+   "status": "exempt",
+   "reason": "Test for the timing card, prints verdict words in its fixtures"
+  },
   "capture-host/tests/test_mutation_diff.py": {
    "bin": "test",
    "status": "exempt"

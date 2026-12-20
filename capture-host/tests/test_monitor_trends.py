@@ -162,6 +162,11 @@ def test_an_absent_file_is_said_and_a_pending_one_is_not_an_absence():
 
 def test_the_page_carries_the_tab_the_card_and_the_endpoint():
     src = open(MON, encoding="utf-8").read()
-    for frag in ('data-ntab="trd"', 'id="nightsTrends"', "fetch('/api/trends')", "if(NIGHTS_TAB==='trd'){ loadTrends(); loadTiming(); }"):
+    for frag in (
+        'data-ntab="trd"',
+        'id="nightsTrends"',
+        "fetch('/api/trends')",
+        "if(NIGHTS_TAB==='trd'){ loadTrends(); loadTiming(); }",
+    ):
         assert frag in src, frag
     assert src.count("data-nrows>") == 2, "both cards of the other two tabs hide behind the Trends tab"
