@@ -2115,6 +2115,18 @@
    },
    "note": "FUSION-REPORTS 2b. It reads the published files of each night, and it compares the last 28 days of four figures with the 28 days before. PASS means that each figure has a comparison. SHORTFALL names each figure that has none. A figure that moved is a finding in the result and no status. `--verdict-sample` decides over planted nights with one step and one short figure, and it reads SHORTFALL."
   },
+  "tools/timing-disruptors.mjs": {
+   "bin": "decides",
+   "status": "adopted",
+   "emits": {
+    "cmd": [
+     "node",
+     "tools/timing-disruptors.mjs",
+     "--verdict-sample"
+    ]
+   },
+   "note": "FUSION-REPORTS 2c. It asks which work of the box keeps company with late sensor packets, against 1,000 turns of the same work around the same nights. PASS means that each kind of work has enough events for an answer. SHORTFALL names how many have too few. UNKNOWN means that the control line, which disturbs nothing, stands out too. A kind that stands out is a finding in the result and no status. `--verdict-sample` decides over one planted night, and it reads SHORTFALL."
+  },
   "tools/module-carriers.mjs": {
    "bin": "decides",
    "status": "adopted",

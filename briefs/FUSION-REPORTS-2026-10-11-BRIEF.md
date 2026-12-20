@@ -2,7 +2,7 @@
 Copyright 2026 Michal Planicka
 SPDX-License-Identifier: Apache-2.0
 -->
-**Status:** IN-PROGRESS (verified 2026-12-17: the clock agreement report of §2a is BUILT, and a night click opens it as the *Clocks* column of the *Fused & derived* tab. On 2026-12-19 the heart response of §2b is BUILT for the scored events, as the *Event response* column, and §7 gives the measured reason for no CPAP ↔ SpO₂ column. On 2026-12-20 the mask leak report is BUILT as the *Mask leak* column, and §7 gives the measured reason for no body position column. On the same day the breathing-rate check of §2a is BUILT as the *Breathing rate* column, and §7 gives the reason for no apnea typing column. The *Trends* tab of §2b is BUILT too. The rest of §2c is not built. Triage of 2026-11-04 (Magpie): no other §2a producer has a link from `capture-host/monitor.html`) · **Created:** 2026-10-11 · **Owner ask:** 2026-10-11 ("any ideas what other reports to put in fused and derived? what else can be calculated?", then "Fusion reports: i like it, write it up") · **Surface:** the Nights view's *Fused & derived* tab (proposal relayed 2026-10-11)
+**Status:** IN-PROGRESS (verified 2026-12-17: the clock agreement report of §2a is BUILT, and a night click opens it as the *Clocks* column of the *Fused & derived* tab. On 2026-12-19 the heart response of §2b is BUILT for the scored events, as the *Event response* column, and §7 gives the measured reason for no CPAP ↔ SpO₂ column. On 2026-12-20 the mask leak report is BUILT as the *Mask leak* column, and §7 gives the measured reason for no body position column. On the same day the breathing-rate check of §2a is BUILT as the *Breathing rate* column, and §7 gives the reason for no apnea typing column. The *Trends* tab of §2b is BUILT too, and so is the week view of §2c with its disruptor table. The history of the time server, the signal-strength lane and the pairs of continuous signals in §2c are not built. Triage of 2026-11-04 (Magpie): no other §2a producer has a link from `capture-host/monitor.html`) · **Created:** 2026-10-11 · **Owner ask:** 2026-10-11 ("any ideas what other reports to put in fused and derived? what else can be calculated?", then "Fusion reports: i like it, write it up") · **Surface:** the Nights view's *Fused & derived* tab (proposal relayed 2026-10-11)
 
 # Fusion reports — what the box's recordings can answer together
 
@@ -48,7 +48,7 @@ Rule 0, run on rig with the bge-m3 index on 2026-10-11:
 
 The owner pointed at the GPS time server's own 7-day graphs (a CenterClick NTP250, its `/graphs-7` page): temperature, PLL frequency, memory, CPU, NTP packets, NTP jitter, GPS SNR, satellites. They asked for the same view on our side, for one night and for a week. The aim is to see whether time coupling moves with the things that disturb it.
 
-It **grows the clock-agreement report of §2a** into one report with a night view and a week view. **2026-12-17:** the night view of the clocks is built (§2a). The disruptor overlays and the week view are not.
+It **grows the clock-agreement report of §2a** into one report with a night view and a week view. **2026-12-17:** the night view of the clocks is built (§2a). **2026-12-20:** the week view and the disruptor table followed, in the *Trends* tab (§7). The history of the NTP250, the signal-strength lane and the continuous pairs are not built.
 
 **Already recorded per night** (measured on vigil, 2026-10-10 folder):
 
@@ -127,7 +127,7 @@ A collector must sample it. Vigil's own chrony history needs no collector: `CLOC
 2. (**Apnea typing** and **CPAP ↔ SpO₂ coupling** stood here until 2026-12-20; §7 says why they get no column.)
 3. **Heart response per event** (built 2026-12-19) and **mask leak vs oxygen** (built 2026-12-20), both in §7.
    (**Events by body position** stood here until 2026-12-20; §7 says why it gets no column.)
-4. **Across nights** (built 2026-12-20, §7). The disruptor overlays and the week view of §2c remain.
+4. **Across nights** (built 2026-12-20, §7). The **week view of §2c** followed on the same day (§7). The collector for the NTP250 remains, and the owner installs it.
 
 ## 6 · Done when
 
@@ -229,3 +229,37 @@ small file. The page draws that file and computes nothing.
 On the archive all four figures have a comparison: 78, 139, 76 and 75 nights. One figure changed, and the analysis
 code changed in the same weeks. The card holds 143 days with one set of CPAP settings. So the "change after a CPAP
 setting change" half is built and tested on planted days, and it waits for a first real change.
+
+**What delays the sensor packets (2026-12-20).** A second card in the *Trends* tab answers the disruptor half of §2c.
+`tools/timing-disruptors.mjs` runs after the daily fold, over the packet files of the ring, the Verity and the chest
+strap, and over the journal of the capture program.
+
+- A packet is late when its delay is in the slowest 1 % of its own file. A late second holds one such packet or more.
+- The tool counts the late seconds from 2 s before an event to 5 s after it. §2c asked for −5…+10 min, but the delays
+  end within seconds, so a window of minutes dilutes them.
+- The chance level comes from 1,000 turns: the whole set of events moves round the night with its own rhythm.
+- A kind stands out when at most 1 turn reaches its count, at 1.5 times chance or more.
+- A kind needs 30 events, or it has no answer.
+- The memory line of each minute is the control. It disturbs nothing, so it must not stand out.
+
+| work of the capture computer | 4 nights, 33.9 h | 10 nights, 70.9 h |
+|---|---|---|
+| the CPAP step holds the program | **2.63 ×**, 12.7 % | 0.94 × |
+| a Bluetooth message holds the program | **2.34 ×**, 0.65 % | **2.66 ×**, 0.51 % |
+| the live night check | **1.74 ×**, 1.2 % | 1.29 × |
+| a sensor connects | too few | **2.17 ×**, 0.77 % |
+| a slow disk write | too few | **2.18 ×**, 0.26 % |
+| other work holds the program | too few | **2.71 ×**, 0.15 % |
+| a page request holds the program | 2.55 ×, does not stand out | too few |
+| a copy to the archive | 1.18 × | 0.99 × |
+| an open monitor page | 1.25 × | 0.85 × |
+| the control line | 1.07 × | 0.99 × |
+
+Bold means that the kind stands out. The percentage is its share of all late seconds above chance.
+
+- The CPAP step held the program 1,403 times in the first 4 nights and 102 times in the later 10. Its effect went with it.
+- In the later nights, all the kinds that stand out explain under 2 % of the late seconds.
+- The other 98 % have no name here. The radio is the first candidate, and the signal-strength lane can test it.
+- Copies to the archive, the CPAP connection and an open monitor page show no effect.
+- Wi-Fi changes and program starts have no answer: none happened while a sensor sent data.
+- A log line can wait behind a busy program too. So the table shows company, not cause.

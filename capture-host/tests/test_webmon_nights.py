@@ -122,6 +122,22 @@ def test_api_trends_serves_the_file_of_the_fold_and_says_when_there_is_none(tmp_
     assert there == (200, "no-cache, must-revalidate", {"schema": "tepna.night-trends/1"})
 
 
+def test_the_timing_endpoint_serves_the_file_of_the_fold_or_says_there_is_none(tmp_path):
+    app, *_ = _mk(tmp_path)
+
+    async def go(c):
+        absent = await c.get("/api/timing")
+        a = (absent.status, await absent.json())
+        (tmp_path / "timing").mkdir()
+        (tmp_path / "timing" / "TIMING.json").write_text('{"schema": "tepna.timing/1"}')
+        there = await c.get("/api/timing")
+        return a, (there.status, there.headers["Cache-Control"], await there.json())
+
+    absent, there = _serve(app, go)
+    assert absent == (404, {"error": "the daily fold has not written the timing yet"})
+    assert there == (200, "no-cache, must-revalidate", {"schema": "tepna.timing/1"})
+
+
 def test_the_monitor_carries_ONE_nights_page_and_the_load_hook():
     """Ledger and Capture were two pages of the same rows (2026-09-20); the owner folded them into one
     (2026-09-21) once each cell carried fragments + coverage as well as size / span."""

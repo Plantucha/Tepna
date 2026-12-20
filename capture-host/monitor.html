@@ -409,6 +409,31 @@ table.clksrc tr.ref td{color:var(--teal, #3de0d0);}
 .ntr table{border-collapse:collapse;font-variant-numeric:tabular-nums;margin-top:6px;}
 .ntr td,.ntr th{padding:2px 12px 2px 0;text-align:right;font-weight:400;}
 .ntr td:first-child,.ntr th:first-child{text-align:left;}
+/* ── What delays the sensor packets: one table of the work, and one strip per sensor, a row per night ── */
+.ntm{margin-top:var(--sp-4);}
+.ntm .tw{overflow-x:auto;}
+.ntm table{border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums;margin:8px 0 var(--sp-4);}
+.ntm th,.ntm td{padding:6px 18px 6px 0;text-align:right;font-weight:400;border-bottom:1px solid var(--border);vertical-align:top;}
+.ntm th{color:var(--text2);}
+.ntm th:nth-child(-n+2),.ntm td:nth-child(-n+2){text-align:left;min-width:130px;}
+.ntm tr.on td{font-weight:600;color:var(--text);}
+.ntm tr.ctl td{color:var(--text2);}
+.ntm .lanes{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,460px),1fr));gap:var(--sp-4);}
+.ntm h3{font-size:13px;font-weight:600;margin:0 0 6px;color:var(--text2);}
+.ntm svg{display:block;width:100%;height:auto;}
+.ntm text{font:11px/1 var(--n-mono);fill:var(--text4);}
+.ntm .ax{stroke:var(--border);}
+.ntm .hit{fill:transparent;}
+.ntm .hit:hover{fill:var(--text4);fill-opacity:.14;}
+.ntm .l0{fill:var(--teal);fill-opacity:.14;}
+.ntm .l1{fill:var(--teal);fill-opacity:.32;}
+.ntm .l2{fill:var(--teal);fill-opacity:.54;}
+.ntm .l3{fill:var(--teal);fill-opacity:.78;}
+.ntm .l4{fill:var(--teal);}
+.ntm .key{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12px;color:var(--text2);margin:6px 0 0;}
+.ntm .key svg{display:inline-block;width:12px;height:12px;margin-right:5px;vertical-align:-1px;}
+.ntm details{font-size:12px;color:var(--text2);margin-top:6px;}
+.ntm summary{cursor:pointer;}
 /* ── Nights ────────────────────────────────────────────────────────────────
    One index (/api/nights), two tabs: DEVICES and FUSED & DERIVED. Above each table, the last 31
    nights at a glance — one square per row per night, the box's SOLID-NIGHT verdict first. Below,
@@ -1058,6 +1083,7 @@ tr.nflash td{animation:nflash 1.4s ease-out;}
         <button type="button" role="tab" id="ntab-trd" data-ntab="trd" aria-selected="false">Trends</button>
       </div>
       <div class="card" id="nightsTrends" hidden></div>
+      <div class="card" id="nightsTiming" hidden></div>
       <div class="card" data-nrows>
         <div class="section-title">Last 31 nights at a glance</div>
         <p class="nwhy" id="nightsOvWhy"></p>
@@ -1952,7 +1978,58 @@ function nTrHtml(t, err){
         + `<table><tr><th>Week of</th><th>Nights</th><th>${esc(f.unit)}</th></tr>${f.weeks.map(k=>`<tr><td>${esc(k.week)}</td><td>${k.n}</td><td>${k.value==null?'—':f.unit==='/h'?k.value.toFixed(1):Math.round(k.value)}</td></tr>`).join('')}</table></details></section>`;
     }).join('') + `</div><p class="nwhy">${esc(nTrSettings(t))}</p>`;
 }
+/* ── WHAT DELAYS THE SENSOR PACKETS. `tools/timing-disruptors.mjs` decides every figure and every step of the
+   scales; this half draws them. ∅ An empty place in a strip has no packet, and a kind without a figure says why. ── */
+function nTmAnswer(k){
+  if(k.standsOut==null) return `Not judged: ${k.reason}`;
+  return `${k.standsOut ? 'Stands out' : 'Does not stand out'}, ${k.lift.toFixed(1)} times chance`;
+}
+function nTmSay(t){
+  const v=t.verdict, out=t.kinds.filter(k=>k.standsOut).sort((a,b)=>b.extraShare-a.extraShare);
+  if(v.status==='NOT_RUN'||v.status==='UNKNOWN') return `No answer: ${v.reason}.`;
+  if(!out.length) return 'No kind of work stands out beside the late packets.';
+  return `${out.length} kind${out.length===1?'':'s'} of work stand${out.length===1?'s':''} out. The largest share is ${(100*out[0].extraShare).toFixed(1)} % of the late seconds (${out[0].label[0].toLowerCase()+out[0].label.slice(1)}).`;
+}
+function nTmStrip(l, t){
+  const W=520, L=42, R=6, T=2, H=13, B=18, n=t.rows.length, [from,to]=t.hours, u=(W-L-R)/(to-from), w=+(u*t.binSeconds/3600).toFixed(2);
+  const lev = v => l.steps.filter(s=>v>=s).length, hh = h => { const m=Math.round(h*60)%1440; return `${String(Math.floor(m/60)).padStart(2,'0')}:${String(m%60).padStart(2,'0')}`; };
+  const d=['','','','',''], rows=[];
+  t.rows.forEach((k,i)=>{
+    const y=T+i*H, bins=k.lanes[l.dev];
+    let worst=null;
+    bins.forEach(b=>{ d[lev(b[1])] += `M${(L+u*(b[0]-from)).toFixed(1)} ${y}h${w}v${H-2}h-${w}z`; if(!worst||b[1]>worst[1]) worst=b; });
+    const say = bins.length ? `${k.night}: slowest place ${worst[1]} ${l.unit} at ${hh(worst[0])}, ${bins.length} places of ${t.binSeconds/60} min` : `${k.night}: no data`;
+    rows.push(`<text x="${L-6}" y="${y+H-4}" text-anchor="end">${esc(k.night.slice(5))}</text><rect class="hit" x="${L}" y="${y-1}" width="${W-L-R}" height="${H}"><title>${esc(say)}</title></rect>`);
+  });
+  let ticks='';
+  for(let h=Math.ceil(from/3)*3; h<=to; h+=3){ const x=(L+u*(h-from)).toFixed(1); ticks+=`<line class="ax" x1="${x}" x2="${x}" y1="${T}" y2="${T+n*H}"/><text x="${x}" y="${T+n*H+13}" text-anchor="middle">${String(h%24).padStart(2,'0')}</text>`; }
+  const span = i => i===0 ? `under ${l.steps[0]} ${l.unit}` : i===4 ? `${l.steps[3]} ${l.unit} or more` : `${l.steps[i-1]}–${l.steps[i]}`;
+  return `<section><h3><span class="ev ev-measured" title="measured"></span>${esc(l.name)}</h3><svg viewBox="0 0 ${W} ${T+n*H+B}" role="img" aria-label="${esc(l.name)}, one row per night">${ticks}${d.map((p,i)=>p?`<path class="l${i}" d="${p}"/>`:'').join('')}${rows.join('')}</svg>`
+    + `<div class="key">${[0,1,2,3,4].map(i=>`<span><svg viewBox="0 0 12 12" aria-hidden="true"><rect class="l${i}" width="12" height="12"/></svg>${esc(span(i))}</span>`).join('')}</div></section>`;
+}
+function nTmHtml(t, err){
+  const head='<div class="section-title">What delays the sensor packets</div>';
+  if(!t) return head+`<p class="nwhy">${esc(err ? `Nothing to show: ${err}.` : 'reading the timing…')}</p>`;
+  const r=t.rules, rank=k=>k.control?2:k.standsOut==null?3:k.standsOut?0:1;
+  const rows=[...t.kinds].sort((a,b)=>rank(a)-rank(b)||(b.extraShare==null?-1:b.extraShare)-(a.extraShare==null?-1:a.extraShare));
+  return head
+    + `<p class="nwhy">${esc(nTmSay(t))} The table covers ${t.nights.length} night folder${t.nights.length===1?'':'s'} and ${Math.round(t.liveSeconds/3600)} h with sensor data.</p>`
+    + `<div class="ntm"><div class="tw"><table><tr><th>What the box did</th><th>Answer</th><th>Share of all late seconds</th><th>Late seconds beside it</th><th>By chance</th><th>Times</th></tr>`
+    + rows.map(k=>`<tr class="${k.standsOut?'on':k.control?'ctl':''}"><td><span class="ev ev-${esc(t.evidence)}" title="${esc(t.evidence)}"></span>${esc(k.label)}${k.control?' (the control)':''}</td><td>${esc(nTmAnswer(k))}</td><td>${k.extraShare==null?'—':k.extraShare<=0?'none':`${(100*k.extraShare).toFixed(1)} %`}</td><td>${k.standsOut==null?'—':k.nearLate}</td><td>${k.chance==null?'—':Math.round(k.chance)}</td><td>${k.events}</td></tr>`).join('')
+    + `</table></div><p class="nwhy">A packet is late when it is among the slowest ${100*r.lateShare} % of its stream. Beside means from ${r.beforeS} s before the work to ${r.afterS} s after it. Chance moves the same work around the same nights, ${r.turns.toLocaleString('en-US')} times. The share is the part above chance. Company is not cause.</p>`
+    + `<p class="nwhy">Each strip shows one night per row. A sensor strip gives the delay that 95 % of the packets stay under, for each ${t.binSeconds/60} min. An empty place has no data.</p>`
+    + `<div class="lanes">${t.lanes.map(l=>nTmStrip(l,t)).join('')}</div></div>`;
+}
+let NIGHT_TIMING=null;
 let NIGHT_TRENDS=null;
+async function loadTiming(){
+  const box=$('#nightsTiming');
+  if(!NIGHT_TIMING) box.innerHTML=nTmHtml(null);
+  let err=null;
+  try{ const r=await fetch('/api/timing'), j=await r.json(); if(j.error) err=j.error; else NIGHT_TIMING=j; }
+  catch(e){ err=String(e && e.message || e); }
+  box.innerHTML=nTmHtml(NIGHT_TIMING, err);
+}
 async function loadTrends(){
   const box=$('#nightsTrends');
   if(!NIGHT_TRENDS) box.innerHTML=nTrHtml(null);
@@ -1966,6 +2043,7 @@ function nTabs(){
   document.querySelectorAll('[data-ntab]').forEach(b=>b.setAttribute('aria-selected', String(b.dataset.ntab===NIGHTS_TAB)));
   document.querySelectorAll('[data-nrows]').forEach(c=>{ c.hidden=trd; });
   $('#nightsTrends').hidden=!trd;
+  $('#nightsTiming').hidden=!trd;
 }
 function renderNights(){
   // "no nights on disk" is a claim about the disk, so only an index that was READ may make it. An index the
@@ -2324,7 +2402,7 @@ async function openNight(key, node, view, dev){
   nToast(loaded+' — Process pressed, running in the new tab');
 }
 function nightsClick(e){
-  const tab=e.target.closest('[data-ntab]'); if(tab){ NIGHTS_TAB=tab.dataset.ntab; nTabs(); if(NIGHTS_TAB==='trd') loadTrends(); else renderNights(); return; }
+  const tab=e.target.closest('[data-ntab]'); if(tab){ NIGHTS_TAB=tab.dataset.ntab; nTabs(); if(NIGHTS_TAB==='trd'){ loadTrends(); loadTiming(); } else renderNights(); return; }
   const mg=e.target.closest('[data-nmg]'); if(mg){ const m=mg.dataset.nmg; NIGHTS_OPEN_MONTHS.has(m)?NIGHTS_OPEN_MONTHS.delete(m):NIGHTS_OPEN_MONTHS.add(m); renderNights(); return; }
   const go=e.target.closest('[data-go]'); if(go){ const r=document.getElementById('nrow-'+go.dataset.go); if(!r) return;
     r.scrollIntoView({behavior: matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth', block:'center'});
