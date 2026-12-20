@@ -1413,7 +1413,10 @@
       "run_id": "36399889018",
       "merge_sha": "4c65b868",
       "reported": "2026-09-28",
-      "state": "open"
+      "state": "equivalent",
+      "probe": "capture-host/tools/mutate-equivalence.json holds the argument. Hand plant on 2026-12-20: 4170 nightqc tests gave no failure except the ledger check that reads the source text.",
+      "closed_commit": "a662e66aa7d9502db27125fac909967fa0756a94",
+      "closed_commit_source": "session HEAD at close (pre-squash)"
     },
     {
       "lane": "py",
@@ -1426,7 +1429,10 @@
       "run_id": "36399889018",
       "merge_sha": "4c65b868",
       "reported": "2026-09-28",
-      "state": "open"
+      "state": "equivalent",
+      "probe": "capture-host/tools/mutate-equivalence.json holds the argument. Hand plant on 2026-12-20: 4170 nightqc tests gave no failure except the ledger check that reads the source text.",
+      "closed_commit": "a662e66aa7d9502db27125fac909967fa0756a94",
+      "closed_commit_source": "session HEAD at close (pre-squash)"
     },
     {
       "lane": "py",
@@ -1439,7 +1445,10 @@
       "run_id": "36399889018",
       "merge_sha": "4c65b868",
       "reported": "2026-09-28",
-      "state": "open"
+      "state": "equivalent",
+      "probe": "capture-host/tools/mutate-equivalence.json holds the argument. Hand plant on 2026-12-20: 4170 nightqc tests gave no failure except the ledger check that reads the source text.",
+      "closed_commit": "a662e66aa7d9502db27125fac909967fa0756a94",
+      "closed_commit_source": "session HEAD at close (pre-squash)"
     },
     {
       "lane": "py",
@@ -1452,7 +1461,10 @@
       "run_id": "36399889018",
       "merge_sha": "4c65b868",
       "reported": "2026-09-28",
-      "state": "open"
+      "state": "killed #3266",
+      "closed_pr": 3266,
+      "closed_commit": "a662e66aa7d9502db27125fac909967fa0756a94",
+      "closed_commit_source": "session HEAD at close (pre-squash)"
     },
     {
       "lane": "py",
@@ -1481,7 +1493,10 @@
       "run_id": "36399889018",
       "merge_sha": "4c65b868",
       "reported": "2026-09-28",
-      "state": "open"
+      "state": "killed #3266",
+      "closed_pr": 3266,
+      "closed_commit": "a662e66aa7d9502db27125fac909967fa0756a94",
+      "closed_commit_source": "session HEAD at close (pre-squash)"
     },
     {
       "lane": "py",
@@ -1494,7 +1509,10 @@
       "run_id": "36399889018",
       "merge_sha": "4c65b868",
       "reported": "2026-09-28",
-      "state": "open"
+      "state": "equivalent",
+      "probe": "capture-host/tools/mutate-equivalence.json holds the argument. Hand plant on 2026-12-20: 4170 nightqc tests gave no failure except the ledger check that reads the source text.",
+      "closed_commit": "a662e66aa7d9502db27125fac909967fa0756a94",
+      "closed_commit_source": "session HEAD at close (pre-squash)"
     },
     {
       "lane": "py",
@@ -1507,7 +1525,10 @@
       "run_id": "36399889018",
       "merge_sha": "4c65b868",
       "reported": "2026-09-28",
-      "state": "open"
+      "state": "equivalent",
+      "probe": "capture-host/tools/mutate-equivalence.json holds the argument. Hand plant on 2026-12-20: 4170 nightqc tests gave no failure except the ledger check that reads the source text.",
+      "closed_commit": "a662e66aa7d9502db27125fac909967fa0756a94",
+      "closed_commit_source": "session HEAD at close (pre-squash)"
     },
     {
       "lane": "py",
@@ -1520,7 +1541,10 @@
       "run_id": "36399889018",
       "merge_sha": "4c65b868",
       "reported": "2026-09-28",
-      "state": "open"
+      "state": "killed #3266",
+      "closed_pr": 3266,
+      "closed_commit": "a662e66aa7d9502db27125fac909967fa0756a94",
+      "closed_commit_source": "session HEAD at close (pre-squash)"
     },
     {
       "lane": "py",
@@ -1533,7 +1557,10 @@
       "run_id": "36399889018",
       "merge_sha": "4c65b868",
       "reported": "2026-09-28",
-      "state": "open"
+      "state": "killed #3266",
+      "closed_pr": 3266,
+      "closed_commit": "a662e66aa7d9502db27125fac909967fa0756a94",
+      "closed_commit_source": "session HEAD at close (pre-squash)"
     },
     {
       "lane": "py",
@@ -1564,7 +1591,10 @@
       "run_id": "36399889018",
       "merge_sha": "4c65b868",
       "reported": "2026-09-28",
-      "state": "open"
+      "state": "killed #3259",
+      "closed_pr": 3259,
+      "closed_commit": "a662e66aa7d9502db27125fac909967fa0756a94",
+      "closed_commit_source": "session HEAD at close (pre-squash)"
     },
     {
       "lane": "py",
@@ -1609,7 +1639,10 @@
       "run_id": "36399889018",
       "merge_sha": "4c65b868",
       "reported": "2026-09-28",
-      "state": "open"
+      "state": "killed #3266",
+      "closed_pr": 3266,
+      "closed_commit": "a662e66aa7d9502db27125fac909967fa0756a94",
+      "closed_commit_source": "session HEAD at close (pre-squash)"
     },
     {
       "lane": "py",
@@ -1686,7 +1719,10 @@
       "run_id": "36399889018",
       "merge_sha": "4c65b868",
       "reported": "2026-09-28",
-      "state": "open"
+      "state": "killed #3259",
+      "closed_pr": 3259,
+      "closed_commit": "a662e66aa7d9502db27125fac909967fa0756a94",
+      "closed_commit_source": "session HEAD at close (pre-squash)"
     },
     {
       "lane": "py",
@@ -1731,7 +1767,10 @@
       "run_id": "36399889018",
       "merge_sha": "4c65b868",
       "reported": "2026-09-28",
-      "state": "open"
+      "state": "equivalent",
+      "probe": "capture-host/tools/mutate-equivalence.json holds the argument. Hand plant on 2026-12-20: 4170 nightqc tests gave no failure except the ledger check that reads the source text.",
+      "closed_commit": "a662e66aa7d9502db27125fac909967fa0756a94",
+      "closed_commit_source": "session HEAD at close (pre-squash)"
     },
     {
       "lane": "py",
@@ -1744,7 +1783,10 @@
       "run_id": "36399889018",
       "merge_sha": "4c65b868",
       "reported": "2026-09-28",
-      "state": "open"
+      "state": "equivalent",
+      "probe": "capture-host/tools/mutate-equivalence.json holds the argument. Hand plant on 2026-12-20: 4170 nightqc tests gave no failure except the ledger check that reads the source text.",
+      "closed_commit": "a662e66aa7d9502db27125fac909967fa0756a94",
+      "closed_commit_source": "session HEAD at close (pre-squash)"
     },
     {
       "lane": "py",
@@ -1757,8 +1799,11 @@
       "run_id": "36399889018",
       "merge_sha": "4c65b868",
       "reported": "2026-09-28",
-      "state": "open",
-      "occurrence": 1
+      "state": "equivalent",
+      "occurrence": 1,
+      "probe": "capture-host/tools/mutate-equivalence.json holds the argument. Hand plant on 2026-12-20: 4170 nightqc tests gave no failure except the ledger check that reads the source text.",
+      "closed_commit": "a662e66aa7d9502db27125fac909967fa0756a94",
+      "closed_commit_source": "session HEAD at close (pre-squash)"
     },
     {
       "lane": "py",
@@ -1851,7 +1896,10 @@
       "run_id": "36399889018",
       "merge_sha": "4c65b868",
       "reported": "2026-09-28",
-      "state": "open"
+      "state": "killed #3266",
+      "closed_pr": 3266,
+      "closed_commit": "a662e66aa7d9502db27125fac909967fa0756a94",
+      "closed_commit_source": "session HEAD at close (pre-squash)"
     },
     {
       "lane": "py",
@@ -1864,7 +1912,10 @@
       "run_id": "36399889018",
       "merge_sha": "4c65b868",
       "reported": "2026-09-28",
-      "state": "open"
+      "state": "equivalent",
+      "probe": "capture-host/tools/mutate-equivalence.json holds the argument. Hand plant on 2026-12-20: 4170 nightqc tests gave no failure except the ledger check that reads the source text.",
+      "closed_commit": "a662e66aa7d9502db27125fac909967fa0756a94",
+      "closed_commit_source": "session HEAD at close (pre-squash)"
     },
     {
       "lane": "py",
@@ -1877,7 +1928,10 @@
       "run_id": "36399889018",
       "merge_sha": "4c65b868",
       "reported": "2026-09-28",
-      "state": "open"
+      "state": "equivalent",
+      "probe": "capture-host/tools/mutate-equivalence.json holds the argument. Hand plant on 2026-12-20: 4170 nightqc tests gave no failure except the ledger check that reads the source text.",
+      "closed_commit": "a662e66aa7d9502db27125fac909967fa0756a94",
+      "closed_commit_source": "session HEAD at close (pre-squash)"
     },
     {
       "lane": "py",
@@ -1890,7 +1944,10 @@
       "run_id": "36399889018",
       "merge_sha": "4c65b868",
       "reported": "2026-09-28",
-      "state": "open"
+      "state": "equivalent",
+      "probe": "capture-host/tools/mutate-equivalence.json holds the argument. Hand plant on 2026-12-20: 4170 nightqc tests gave no failure except the ledger check that reads the source text.",
+      "closed_commit": "a662e66aa7d9502db27125fac909967fa0756a94",
+      "closed_commit_source": "session HEAD at close (pre-squash)"
     },
     {
       "lane": "py",
@@ -1903,7 +1960,10 @@
       "run_id": "36399889018",
       "merge_sha": "4c65b868",
       "reported": "2026-09-28",
-      "state": "open"
+      "state": "equivalent",
+      "probe": "capture-host/tools/mutate-equivalence.json holds the argument. Hand plant on 2026-12-20: 4170 nightqc tests gave no failure except the ledger check that reads the source text.",
+      "closed_commit": "a662e66aa7d9502db27125fac909967fa0756a94",
+      "closed_commit_source": "session HEAD at close (pre-squash)"
     },
     {
       "lane": "py",
@@ -1916,7 +1976,10 @@
       "run_id": "36399889018",
       "merge_sha": "4c65b868",
       "reported": "2026-09-28",
-      "state": "open"
+      "state": "equivalent",
+      "probe": "capture-host/tools/mutate-equivalence.json holds the argument. Hand plant on 2026-12-20: 4170 nightqc tests gave no failure except the ledger check that reads the source text.",
+      "closed_commit": "a662e66aa7d9502db27125fac909967fa0756a94",
+      "closed_commit_source": "session HEAD at close (pre-squash)"
     },
     {
       "lane": "py",
@@ -1929,7 +1992,10 @@
       "run_id": "36399889018",
       "merge_sha": "4c65b868",
       "reported": "2026-09-28",
-      "state": "open"
+      "state": "killed #3266",
+      "closed_pr": 3266,
+      "closed_commit": "a662e66aa7d9502db27125fac909967fa0756a94",
+      "closed_commit_source": "session HEAD at close (pre-squash)"
     },
     {
       "lane": "py",
@@ -1942,7 +2008,10 @@
       "run_id": "36399889018",
       "merge_sha": "4c65b868",
       "reported": "2026-09-28",
-      "state": "open"
+      "state": "equivalent",
+      "probe": "capture-host/tools/mutate-equivalence.json holds the argument. Hand plant on 2026-12-20: 4170 nightqc tests gave no failure except the ledger check that reads the source text.",
+      "closed_commit": "a662e66aa7d9502db27125fac909967fa0756a94",
+      "closed_commit_source": "session HEAD at close (pre-squash)"
     },
     {
       "lane": "py",
@@ -1955,7 +2024,10 @@
       "run_id": "36399889018",
       "merge_sha": "4c65b868",
       "reported": "2026-09-28",
-      "state": "open"
+      "state": "equivalent",
+      "probe": "capture-host/tools/mutate-equivalence.json holds the argument. Hand plant on 2026-12-20: 4170 nightqc tests gave no failure except the ledger check that reads the source text.",
+      "closed_commit": "a662e66aa7d9502db27125fac909967fa0756a94",
+      "closed_commit_source": "session HEAD at close (pre-squash)"
     },
     {
       "lane": "py",
@@ -1968,7 +2040,10 @@
       "run_id": "36399889018",
       "merge_sha": "4c65b868",
       "reported": "2026-09-28",
-      "state": "open"
+      "state": "equivalent",
+      "probe": "capture-host/tools/mutate-equivalence.json holds the argument. Hand plant on 2026-12-20: 4170 nightqc tests gave no failure except the ledger check that reads the source text.",
+      "closed_commit": "a662e66aa7d9502db27125fac909967fa0756a94",
+      "closed_commit_source": "session HEAD at close (pre-squash)"
     },
     {
       "lane": "py",
