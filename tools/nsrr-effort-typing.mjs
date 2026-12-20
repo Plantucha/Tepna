@@ -12,7 +12,9 @@
  * ── WHY THIS EXISTS ──────────────────────────────────────────────────────────────────────────
  * `integrator-dsp.js` and `papers/effort-typing-null.html` both turn on one comparison:
  *
- *     our chest accelerometer, central apneas below half baseline ....  16.5 %   MEASURED (26 nights)
+ *     our chest accelerometer, central apneas below half baseline ....  16.5 %   WITHDRAWN 2026-12-19: that
+ *       run read the seconds after each apnea. In the event itself the share is 60.1 % over 94
+ *       nights (`tools/effort-event-window.mjs`). The bands below stood before that correction.
  *     a single RIP belt ............................................... 84 %     CITED (Nassi 2022)
  *
  * One side is a measurement on our hardware; the other is a literature figure from a different
@@ -35,8 +37,7 @@
  * "Effort collapses" is a claim about amplitude RELATIVE TO THAT NIGHT'S OWN BASELINE, never an
  * absolute one — AASM defines apnea against the patient's recent breathing, and belt gain is
  * arbitrary, posture-dependent and not comparable between recordings. `integrator-dsp.js` records
- * that an ABSOLUTE floor was exactly the defect: it read effort "present" through 83.5–95.4 % of
- * central apneas and typed them obstructive. So amplitude here is always a RATIO, and the baseline is
+ * why an ABSOLUTE floor is the wrong shape for this question. So amplitude here is always a RATIO, and the baseline is
  * local (the surrounding quiet breathing), not the whole night.
  *
  * ⚠️ AND A CENTRAL APNEA IS NOT A QUIET WINDOW. Both are low-amplitude, so a detector that simply
