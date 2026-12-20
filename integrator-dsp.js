@@ -2179,17 +2179,16 @@ function corroborateDesat(desat, hrNodesLive) {
    CORRECTED 2026-12-19. The first run (July 2026) read the chest for the seconds AFTER each event,
    because the stamp of a device-scored event is its END (`tools/event-stamp-side.mjs`). Its headline,
    effort at 0.99× of the night level in central apneas, describes that later stretch. In the event
-   itself (`tools/effort-event-window.mjs`, 94 nights, 885 central and 34 obstructive apneas):
+   itself (`tools/effort-event-window.mjs`, 94 nights, 921 central and 35 obstructive apneas):
 
-     effort during CENTRAL apnea, vs that night's own level ...... 0.37×  (0.28–0.47), it FALLS
-     effort during OBSTRUCTIVE apnea ............................. 0.46×  (0.26–0.87), it falls too
-     the same two, vs the 30 s before the event .................. 0.39× and 0.98× (0.34–1.09)
-     separation of the two, vs the night level ................... AUC 0.57 (0.45–0.69)
-     separation of the two, vs the 30 s before the event ......... AUC 0.67 (0.55–0.78)
+     effort during CENTRAL apnea, vs that night's own level ...... 0.23×  (0.21–0.24), it FALLS
+     effort during OBSTRUCTIVE apnea ............................. 0.33×  (0.24–0.56), it falls too
+     the same two, vs the 30 s before the event .................. 0.12× and 0.20× (0.10–0.33)
+     separation of the two, vs the night level ................... AUC 0.69 (0.58–0.81)
+     separation of the two, vs the 30 s before the event ......... AUC 0.64 (0.55–0.74)
 
-   So the chest does follow a central apnea, and the typing rule still fails: against the night the effort
-   falls in both classes, and the better baseline, the 30 s before, still separates them weakly on 34
-   obstructive events. Two facts about the old rule
+   So the chest does follow a central apnea, and the typing rule still fails: effort falls in both classes,
+   against either baseline, and the two separate weakly on 35 obstructive events. Two facts about the old rule
    stand on their own: (1) 0.004 g is Ryser 2022's PEAK threshold on a 3-axis vector magnitude at 50 Hz,
    applied here to the RMS of one differently-filtered axis — net 0.2×–3× and rate-dependent; (2) an
    absolute gate is the wrong SHAPE regardless of value, since AASM defines apnea relative to the
@@ -2261,7 +2260,7 @@ function typeApneaByEffort(recs) {
     typed: 0,
     typingWithdrawn: true,
     withdrawnReason:
-      'effort amplitude does not separate central from obstructive apnea: over 94 nights of device-scored apneas the chest effort falls in both (0.37x the night’s own level in central, 0.46x in obstructive), and the best separation is weak (AUC 0.67, interval 0.55-0.78, 34 obstructive events). INTEGRATOR-APNEA-TYPING-REVIEW-2026-07-22 §8.',
+      'effort amplitude does not separate central from obstructive apnea: over 94 nights of device-scored apneas the chest effort falls in both (0.23x the night’s own level in central, 0.33x in obstructive), and the best separation is weak (AUC 0.69, interval 0.58-0.81, 35 obstructive events). INTEGRATOR-APNEA-TYPING-REVIEW-2026-07-22 §8.',
     underpowered: true,
     usable: false
   };

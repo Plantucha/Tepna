@@ -161066,9 +161066,9 @@
 
     /* APNEA-TYPING-FUSION-2026-07-18 §1.1, WITHDRAWN by INTEGRATOR-APNEA-TYPING-REVIEW-2026-07-22 §4
        (option 1 — abstain). The rule typed a desat OBSTRUCTIVE on effort-present / CENTRAL on effort-flat
-       from an ABSOLUTE 0.004 g floor. In the event itself the chest effort falls in both classes (0.37× of
-       the night level in central, 0.46× in obstructive; 94 nights, `tools/effort-event-window.mjs`), and the
-       best separation is AUC 0.67, so the type stays withdrawn. The first run printed 0.99× for centrals; it
+       from an ABSOLUTE 0.004 g floor. In the event itself the chest effort falls in both classes (0.23× of
+       the night level in central, 0.33× in obstructive; 94 nights, `tools/effort-event-window.mjs`), and the
+       best separation is AUC 0.69, so the type stays withdrawn. The first run printed 0.99× for centrals; it
        had read the seconds after each event.
 
        These assertions are deliberately NEGATIVE where the old ones were positive: the two inputs that

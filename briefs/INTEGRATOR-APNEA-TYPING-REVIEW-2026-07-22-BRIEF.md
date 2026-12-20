@@ -225,20 +225,22 @@ as the start. Each figure of the table in §2 therefore describes the recovery a
 
 | Finding | in the event | after the stamp |
 |---|---|---|
-| Effort during **central** apnea, over the night level (n = 885) | **0.37×** (0.28 to 0.47) | 0.97× (0.90 to 1.09) |
-| Central apneas below **half** of the night level | **60.1%** | 19.0% |
-| Effort during **obstructive** apnea (n = 34) | **0.46×** (0.26 to 0.87) | 0.93× |
-| **Central**, over the 30 s before the event | 0.39× (0.23 to 0.65) | — |
-| **Obstructive**, over the 30 s before the event | 0.98× (0.34 to 1.09) | — |
-| AUC, obstructive over central, night level | 0.57 (0.45 to 0.69) | 0.48 |
-| AUC, obstructive over central, 30 s before the event | 0.67 (0.55 to 0.78) | 0.64 |
+| Effort during **central** apnea, over the night level (n = 921) | **0.23×** (0.21 to 0.24) | 1.15× (1.08 to 1.24) |
+| Central apneas below **half** of the night level | **91.9%** | 17.5% |
+| Effort during **obstructive** apnea (n = 35) | **0.33×** (0.24 to 0.56) | 2.1× (1.51 to 4.23) |
+| Obstructive apneas below **half** of the night level | **65.7%** | 5.7% |
+| **Central**, over the 30 s before the event | 0.12× (0.11 to 0.13) | — |
+| **Obstructive**, over the 30 s before the event | 0.20× (0.10 to 0.33) | — |
+| AUC, obstructive over central, night level | 0.69 (0.58 to 0.81) | 0.72 (0.64 to 0.80) |
+| AUC, obstructive over central, 30 s before the event | 0.64 (0.55 to 0.74) | — |
 
-- **The decision stays.** Option 1, abstain, rests now on the weak separation. Against the night level,
-  effort falls in both classes. Against the 30 s before the event it falls in central apneas only, and the
-  AUC is still 0.67.
+- **The decision stays.** Option 1, abstain, rests now on the weak separation. Effort falls in both classes,
+  against either baseline. The better AUC is 0.69, and the seconds after the event separate the two no worse.
+- **The clock has two terms.** The CPAP clock needs its measured offset and the time zone of the host.
+  Without the zone term, each event of a winter night moves by one hour. A night without either term is out.
 - **The reason changes.** "Not absent, *normal*" is wrong. A chest accelerometer does follow the loss of
   effort in a central apnea.
 - **Withdrawn with the window:** the 83.5–95.4% estimate of §2, and the mask-pressure test (ρ = −0.174).
   Nobody has repeated either one in the event window.
 - **What can re-open the type:** more obstructive events. The two AUC intervals are wide, and the class
-  holds 34 events in 94 nights.
+  holds 35 events in 94 nights.
