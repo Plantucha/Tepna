@@ -3263,7 +3263,7 @@ def contributions_sample() -> dict:
 
     def dev(lost: float, causes: dict) -> dict:
         return {
-            "file": "planted-stream",
+            "file": SAMPLE_BASE,
             "fragments": 1,
             "lost_min": lost,
             "by_cause": causes,

@@ -166,5 +166,7 @@ def test_sample_json_solid_night_passes_four_terms_and_names_the_one_it_waits_fo
 
 def test_the_contributions_sample_prints_the_loss_verdict_alone(capsys):
     assert night_verdicts.main(["--contributions-sample"]) == 0
-    o = json.loads(capsys.readouterr().out)
+    text = capsys.readouterr().out
+    o = json.loads(text)
+    assert text == json.dumps(o, indent=1) + "\n"
     assert o["gate"] == "night-loss" and o["contributions"]["dominant"] == "Strap · link:disconnected"

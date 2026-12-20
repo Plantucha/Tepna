@@ -6,7 +6,6 @@ able to carry a pass about nothing."""
 
 import json
 import os
-import re
 
 import pytest
 
@@ -391,41 +390,54 @@ def _inputs(**first):
 
 
 NULL_A = {"key": "a", "share": None, "delta": None, "reason": "not read"}
+# The whole text of each refusal: a reader acts on it, so a test holds all of it and not one word.
+SHAPE = "contributions must be {of, unit, method, inputs, dominant}, or absent"
+OF_UNIT = "contributions.of must be a non-empty string and contributions.unit a string"
+METHOD = "contributions.method 'guess' is not one of ('leave-one-out', 'analytic', 'decomposition')"
+TWO = "contributions.inputs needs at least 2 inputs: one input has nothing to attribute"
+TRIPLE = "every contributions input must be {key, share, delta}"
+KEYS = "contributions input keys must be distinct non-empty strings"
+NO_REASON = "contributions input 'a' carries delta: null with no reason"
+FINITE = "contributions input 'a': delta must be a finite number, or null with a reason"
+UNKNOWN_TOTAL = "contributions: an unknown or all-zero total makes every share and `dominant` null"
+SHARE = "contributions input 'a': share must be |delta| / sum of |delta| (0.75)"
+LARGEST = "contributions.dominant must be the key with the largest |delta|"
 
 
 @pytest.mark.parametrize(
     "bad, why",
     [
-        ([], "or absent"),
-        ({k: v for k, v in _block().items() if k != "dominant"}, "or absent"),
-        (_block(of=""), "contributions.of"),
-        (_block(of=3), "contributions.of"),
-        (_block(unit=None), "contributions.unit"),
-        (_block(method="guess"), "method 'guess'"),
-        (_block(inputs="ab"), "at least 2"),
-        (_block(inputs=_inputs()[:1]), "at least 2"),
-        (_block(inputs=["a", "b"]), "must be {key, share, delta}"),
-        (_block(inputs=[{"key": "a", "delta": 3}, _inputs()[1]]), "must be {key, share, delta}"),
-        (_block(inputs=_inputs(key="")), "distinct"),
-        (_block(inputs=_inputs(key=7)), "distinct"),
-        (_block(inputs=_inputs(key="b")), "distinct"),
-        (_block(inputs=_inputs(share=None, delta=None)), "no reason"),
-        (_block(inputs=_inputs(share=None, delta=None, reason="")), "no reason"),
-        (_block(inputs=_inputs(delta="3")), "finite number"),
-        (_block(inputs=_inputs(delta=True)), "finite number"),
-        (_block(inputs=[NULL_A, _inputs()[1]], dominant=None), "makes every share"),
-        (_block(inputs=[NULL_A, {"key": "b", "share": None, "delta": -1}], dominant="b"), "makes every share"),
-        (_block(inputs=_inputs(share=0.7)), "share must be"),
-        (_block(inputs=_inputs(share=None)), "share must be"),
-        (_block(inputs=_inputs(share="0.75")), "share must be"),
-        (_block(inputs=_inputs(), dominant="b"), "largest"),
-        (_block(inputs=_inputs(), dominant=None), "largest"),
+        ([], SHAPE),
+        ({k: v for k, v in _block().items() if k != "dominant"}, SHAPE),
+        (_block(of=""), OF_UNIT),
+        (_block(of=3), OF_UNIT),
+        (_block(unit=None), OF_UNIT),
+        (_block(method="guess"), METHOD),
+        (_block(inputs="ab"), TWO),
+        (_block(inputs=_inputs()[:1]), TWO),
+        (_block(inputs=["a", "b"]), TRIPLE),
+        (_block(inputs=[{"key": "a", "delta": 3}, _inputs()[1]]), TRIPLE),
+        (_block(inputs=_inputs(key="")), KEYS),
+        (_block(inputs=_inputs(key=7)), KEYS),
+        (_block(inputs=_inputs(key="b")), KEYS),
+        (_block(inputs=_inputs(share=None, delta=None)), NO_REASON),
+        (_block(inputs=_inputs(share=None, delta=None, reason="")), NO_REASON),
+        (_block(inputs=_inputs(delta="3")), FINITE),
+        (_block(inputs=_inputs(delta=True)), FINITE),
+        (_block(inputs=[NULL_A, _inputs()[1]], dominant=None), UNKNOWN_TOTAL),
+        (_block(inputs=[NULL_A, {"key": "b", "share": None, "delta": -1}], dominant="b"), UNKNOWN_TOTAL),
+        (_block(inputs=_inputs(share=0.7)), SHARE),
+        (_block(inputs=_inputs(share=None)), SHARE),
+        (_block(inputs=_inputs(share="0.75")), SHARE),
+        (_block(inputs=_inputs(), dominant="b"), LARGEST),
+        (_block(inputs=_inputs(), dominant=None), LARGEST),
     ],
 )
 def test_a_malformed_block_is_refused_by_both_halves(bad, why):
     o = {**_ok(), "contributions": bad}
-    with pytest.raises(ValueError, match=re.escape(why)):
+    with pytest.raises(ValueError) as refused:
         verdict.validate(o)
+    assert str(refused.value) == why
     assert not js_validate(o)["ok"], bad
 
 

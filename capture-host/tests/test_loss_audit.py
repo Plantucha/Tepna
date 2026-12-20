@@ -6040,10 +6040,19 @@ def test_a_device_with_no_worn_evidence_publishes_no_worn_causes(tmp_path, monke
     assert loss_audit.audit_night(d, DEV, journal=lambda *a: [])["devices"]["Polar H10 0284"]["worn_by_cause"] is None
 
 
+def test_a_measured_loss_term_carries_no_reason_with_and_without_causes():
+    devs = {"New": {"worn_by_cause": {"link": 4.0}, "worn_lost_min": 4.0}, "Old": {"worn_lost_min": 10.0}}
+    assert loss_audit.loss_terms(devs, 400.0, {}) == [("New · link", 0.01, None), ("Old", 0.025, None)]
+
+
 def test_the_contributions_sample_is_a_real_verdict_with_a_dominant_cause():
     v = loss_audit.contributions_sample()
     assert js_validate(v)["ok"] and v["status"] == "FAIL"
     assert v["contributions"]["dominant"] == "Strap · link:disconnected"
+    assert v["result"]["by_device"] == {
+        "Ring": {"lost_min": 0.0, "fragments": 1, "top_cause": None},
+        "Strap": {"lost_min": 12.0, "fragments": 1, "top_cause": "link:disconnected"},
+    }
     assert [(i["key"], i["share"]) for i in v["contributions"]["inputs"]] == [
         ("Ring", 0.0),
         ("Strap · link:disconnected", 0.75),

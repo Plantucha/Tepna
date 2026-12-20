@@ -74,7 +74,7 @@ def test_not_settled_overrides_even_a_failing_night():
 
 def test_an_empty_expected_list_is_unknown_and_says_why():
     v = _night({})
-    assert v["status"] == "UNKNOWN" and "no expected device" in v["reason"]
+    assert v["status"] == "UNKNOWN" and v["reason"] == "no expected device is declared for this night"
     assert v["population"] == {"checked": 0, "eligible": 0, "excluded": 0}
     assert v["result"] == {"night": "2026-09-20", "devices": {}, "not_applicable": {}, "failing": 0, "unknown": 0}
 
