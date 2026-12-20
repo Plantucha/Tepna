@@ -1697,6 +1697,18 @@
    },
    "note": "ESTATE-DRIFT (infra item 5, Kestrel ruling #2564, brief INFRA-STATE-2026-10-31): --json prints ONE tepna.verdict/1 over the systemd estate. PASS = every installed unit matches its tracked copy on the rig and on vigil; FAIL names each untracked, absent, differing or disabled unit and each unreadable host-local script (scripts are hashed into the verdict, never copied); NOT_RUN (exit 2) where the rig inventory cannot be read, which is CI and every fresh clone, so the sample there examines nothing and says so."
   },
+  "tools/event-stamp-side.mjs": {
+   "bin": "decides",
+   "status": "adopted",
+   "emits": {
+    "cmd": [
+     "node",
+     "tools/event-stamp-side.mjs",
+     "--verdict-sample"
+    ]
+   },
+   "note": "Decides whether the stamp of a device-scored apnea marks its start or its end, from the flow on both sides of the stamp. The bar is a share of 0.9, where chance gives 0.5. An event without a duration stays in the population as excluded, with its reason."
+  },
   "tools/extreme-mutate.mjs": {
    "bin": "already-json",
    "status": "adopted",

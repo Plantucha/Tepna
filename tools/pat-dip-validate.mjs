@@ -15,7 +15,7 @@
  *      K circular foot-train shifts run through the IDENTICAL detector path (`shiftFeetMs` lives
  *      inside `patDipEvents`), giving each night its own measured chance index.
  *   2. KATZ FRACTION — what share of device-scored respiratory events is followed by a dip
- *      (their figure: 80-91 % for PTT arousals vs 43-55 % for EEG). Scored at event start against a
+ *      (their figure: 80-91 % for PTT arousals vs 43-55 % for EEG). Scored at event END against a
  *      [-10 s, +45 s] dip-onset window, and the SAME fraction under each foot shift is the chance.
  *
  * ⚠️ THE CPAP CLOCK IS NOT TRUSTED — it has run ~38-42 min slow in this corpus, which is exactly why
@@ -66,18 +66,19 @@ const CPAP = opt('--cpap', null);
 const TRIO = opt('--trio', null);
 const AS_JSON = argv.includes('--json');
 const K_SHIFT = 10; // surrogates per night
-const DIP_WIN = [-10000, 45000]; // dip onset relative to (clock-corrected) event start
-const DESAT_WIN = [0, 90000]; // desat onset after event start, for the δ anchor
+const DIP_WIN = [-10000, 45000]; // dip onset relative to (clock-corrected) event END
+const DESAT_WIN = [0, 90000]; // desat onset after event END, for the δ anchor
 const SWEEP = { loMs: -70 * 60000, hiMs: 70 * 60000, stepMs: 30000 };
 
 function respEvents(cpapNight) {
   /* Scored at event END, not start — Katz's construction is that events "TERMINATE in a PTT
      arousal": the dip follows the resumption of breathing, so a start-anchored window misses any
-     event longer than the window (first run scored starts; every event here carries meta.durSec,
-     10-22 s on the anchorable night). durSec 0 or absent degrades to the start honestly. */
+     event longer than the window. THE STAMP IS ALREADY THE END: the flow of the same card is low in
+     the stretch before it (`tools/event-stamp-side.mjs`). Until 2026-12-19 this line added
+     `meta.durSec` to the stamp, so each anchor sat one full event after the end. */
   return (cpapNight.ganglior_events || [])
     .filter((e) => /apnea|hypopnea/.test(e.impulse) && e.tMs != null)
-    .map((e) => e.tMs + ((e.meta && e.meta.durSec) || 0) * 1000)
+    .map((e) => e.tMs)
     .sort((a, b) => a - b);
 }
 function frac(events, onsets, delta, win) {

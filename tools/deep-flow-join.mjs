@@ -223,7 +223,7 @@ function eventsFor(night) {
       continue;
     }
     for (const e of ctx.CpapDsp.eveEvents(edf.annotations, 0)) {
-      if (e.tMs != null && isFinite(e.tMs)) out.push({ tMs: e.tMs, durSec: e.durSec || 0, type: e.type });
+      if (e.tMs != null && isFinite(e.tMs)) out.push({ tMs: e.tMs, durSec: Number.isFinite(e.durSec) ? e.durSec : null, type: e.type });
     }
   }
   return out;
@@ -282,9 +282,12 @@ function joinNight(night, shiftMin) {
   const shiftMs = shiftMin * 60000;
   const hit = new Set();
   for (const e of ev) {
+    /* THE STAMP IS THE END of the event, so its epochs run back from it (`tools/event-stamp-side.mjs`).
+       Until 2026-12-19 they ran forward, from the end into the recovery. An event without a duration
+       marks the epoch of its stamp alone, because its start is unknown. */
     const rel = (e.tMs + shiftMin * 60000 - t0) / 60000; // minutes into the ECG record
-    const a = Math.floor(rel / EPOCH_MIN) * EPOCH_MIN;
-    const b = Math.floor((rel + (e.durSec || 0) / 60) / EPOCH_MIN) * EPOCH_MIN;
+    const b = Math.floor(rel / EPOCH_MIN) * EPOCH_MIN;
+    const a = e.durSec == null ? b : Math.floor((rel - e.durSec / 60) / EPOCH_MIN) * EPOCH_MIN;
     for (let m = a; m <= b; m += EPOCH_MIN) hit.add(m);
   }
   let deep = 0,

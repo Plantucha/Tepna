@@ -370,6 +370,11 @@ degenerate-margin guard's first firing on live data.
       onset-shift null. n = 1 night / 14 events — far too small to conclude, but the direction is
       recorded rather than softened: on this night the dips did NOT point at the device's events.
 
+      **The anchor of that run was late (2026-12-19).** The AirSense stamps an event at its END
+      (`docs/EVENT-LEXICON.md` §7.1), and the tool added the duration to that stamp. Each anchor sat
+      one event, 10 to 22 s, after the end. The tool is repaired. Nobody ran this night again, so the
+      7 % and the 36 % stay as history and carry no conclusion.
+
       **The suspect list was then worked through by measurement, same day, and each elimination is a
       wired capability rather than a note:**
       | suspect | test | verdict |
