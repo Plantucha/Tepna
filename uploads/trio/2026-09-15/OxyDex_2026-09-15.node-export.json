@@ -9,22 +9,35 @@
     "node": "OxyDex",
     "nodeVersion": "1.0",
     "multiNight": false,
-    "generated": "2026-12-19T18:31:49.891Z",
+    "generated": "2026-12-20T01:39:33.390Z",
     "provenance": null,
     "doc": "OxyDex single-night SpO₂/oximetry summary computed headless from a SignalFrame(spo2). Emits ganglior_events[] (desat_event from desatProfile + periodic_breathing from oscillation episodes); OxyDex infers respiration from an SpO₂ proxy, not airflow. tMs = floating wall-clock ms (UTC getters); null = unknown, never fabricated.",
     "scrubbed": true,
     "scrubDropped": [
       "nights[].file",
-      "recording.computeEndMs",
-      "recording.computeStartMs",
-      "recording.edgeSettle",
-      "recording.epochGridSource",
-      "recording.epochGridStartMs"
+      "nights[].signalQuality"
     ]
   },
   "recording": {
     "source": "spo2",
     "startEpochMs": 1789510298000,
+    "computeStartMs": 1789510358000,
+    "computeEndMs": 1789533382000,
+    "edgeSettle": {
+      "applied": true,
+      "reason": null,
+      "sensor": "o2ring",
+      "startFloorSec": 60,
+      "endFloorSec": 50,
+      "measured": {
+        "startS": 0,
+        "endS": 0,
+        "spanS": 23130,
+        "reason": null
+      }
+    },
+    "epochGridStartMs": 1789510399000,
+    "epochGridSource": "common-window",
     "offsetMin": null,
     "durationMin": 385.6,
     "beats": 22583,

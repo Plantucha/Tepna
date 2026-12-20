@@ -9,19 +9,13 @@
     "node": "PpgDex",
     "nodeVersion": "1.0",
     "bus": "ganglior",
-    "generated": "2026-12-19T18:49:16.390Z",
+    "generated": "2026-12-20T02:04:35.170Z",
     "provenance": null,
     "doc": "PpgDex PPG-derived events → Ganglior bus. t/tMs = floating wall-clock ms (UTC getters). null = unknown, never fabricated.",
     "scrubbed": true,
     "scrubDropped": [
-      "recording.computeEndMs",
-      "recording.computeStartMs",
       "recording.device",
       "recording.deviceReason",
-      "recording.edgeSettle",
-      "recording.epochGridSource",
-      "recording.epochGridStartMs",
-      "recording.siteReason",
       "signalQuality"
     ]
   },
@@ -29,12 +23,30 @@
     "source": "ppg",
     "contentId": null,
     "startEpochMs": 1786831910771,
+    "computeStartMs": 1786832180771,
+    "computeEndMs": 1786861037881,
+    "edgeSettle": {
+      "applied": true,
+      "reason": null,
+      "sensor": "polar-verity-sense",
+      "startFloorSec": 270,
+      "endFloorSec": 260,
+      "measured": {
+        "startS": 0,
+        "endS": 80,
+        "spanS": 29390,
+        "reason": null
+      }
+    },
+    "epochGridStartMs": 1786832180000,
+    "epochGridSource": "common-window",
     "endEpochMs": null,
     "durSec": 29387.109640455,
     "sessions": 1,
     "events": 109,
     "site": "wrist",
     "siteSource": "device-default",
+    "siteReason": null,
     "timing": {
       "timingSource": "device+host",
       "independent": true,

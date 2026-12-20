@@ -9,24 +9,36 @@
     "node": "OxyDex",
     "nodeVersion": "1.0",
     "multiNight": false,
-    "generated": "2026-12-19T18:08:32.679Z",
+    "generated": "2026-12-20T01:06:03.777Z",
     "provenance": null,
     "doc": "OxyDex single-night SpO₂/oximetry summary computed headless from a SignalFrame(spo2). Emits ganglior_events[] (desat_event from desatProfile + periodic_breathing from oscillation episodes); OxyDex infers respiration from an SpO₂ proxy, not airflow. tMs = floating wall-clock ms (UTC getters); null = unknown, never fabricated.",
     "scrubbed": true,
     "scrubDropped": [
-      "nights[].clockSeamRefusals",
       "nights[].clockSeams",
       "nights[].file",
-      "recording.computeEndMs",
-      "recording.computeStartMs",
-      "recording.edgeSettle",
-      "recording.epochGridSource",
-      "recording.epochGridStartMs"
+      "nights[].signalQuality"
     ]
   },
   "recording": {
     "source": "spo2",
     "startEpochMs": 1792014130000,
+    "computeStartMs": 1792014190000,
+    "computeEndMs": 1792038678000,
+    "edgeSettle": {
+      "applied": true,
+      "reason": null,
+      "sensor": "o2ring",
+      "startFloorSec": 60,
+      "endFloorSec": 50,
+      "measured": {
+        "startS": 0,
+        "endS": 0,
+        "spanS": 24590,
+        "reason": null
+      }
+    },
+    "epochGridStartMs": 1792014275000,
+    "epochGridSource": "common-window",
     "offsetMin": null,
     "durationMin": 410,
     "beats": 49124,
@@ -49606,6 +49618,488 @@
         "n": 2,
         "source": "sensor-dropout"
       },
+      "clockSeamRefusals": [
+        {
+          "series": "tchEpochs",
+          "tMin": 2.4167,
+          "reason": "clock-seam",
+          "seams": 1
+        },
+        {
+          "series": "tchEpochs",
+          "tMin": 7.4167,
+          "reason": "clock-seam",
+          "seams": 1
+        },
+        {
+          "series": "tchEpochs",
+          "tMin": 12.4167,
+          "reason": "clock-seam",
+          "seams": 1
+        },
+        {
+          "series": "tchEpochs",
+          "tMin": 17.4167,
+          "reason": "clock-seam",
+          "seams": 1
+        },
+        {
+          "series": "tchEpochs",
+          "tMin": 22.4167,
+          "reason": "clock-seam",
+          "seams": 1
+        },
+        {
+          "series": "tchEpochs",
+          "tMin": 27.4167,
+          "reason": "clock-seam",
+          "seams": 1
+        },
+        {
+          "series": "tchEpochs",
+          "tMin": 32.4167,
+          "reason": "clock-seam",
+          "seams": 1
+        },
+        {
+          "series": "tchEpochs",
+          "tMin": 37.4167,
+          "reason": "clock-seam",
+          "seams": 1
+        },
+        {
+          "series": "tchEpochs",
+          "tMin": 42.4167,
+          "reason": "clock-seam",
+          "seams": 1
+        },
+        {
+          "series": "tchEpochs",
+          "tMin": 47.4167,
+          "reason": "clock-seam",
+          "seams": 1
+        },
+        {
+          "series": "tchEpochs",
+          "tMin": 52.4167,
+          "reason": "clock-seam",
+          "seams": 1
+        },
+        {
+          "series": "tchEpochs",
+          "tMin": 57.4167,
+          "reason": "clock-seam",
+          "seams": 1
+        },
+        {
+          "series": "tchEpochs",
+          "tMin": 62.4167,
+          "reason": "clock-seam",
+          "seams": 1
+        },
+        {
+          "series": "tchEpochs",
+          "tMin": 67.4167,
+          "reason": "clock-seam",
+          "seams": 1
+        },
+        {
+          "series": "tchEpochs",
+          "tMin": 72.4167,
+          "reason": "clock-seam",
+          "seams": 1
+        },
+        {
+          "series": "tchEpochs",
+          "tMin": 77.4167,
+          "reason": "clock-seam",
+          "seams": 1
+        },
+        {
+          "series": "tchEpochs",
+          "tMin": 82.4167,
+          "reason": "clock-seam",
+          "seams": 1
+        },
+        {
+          "series": "tchEpochs",
+          "tMin": 87.4167,
+          "reason": "clock-seam",
+          "seams": 1
+        },
+        {
+          "series": "tchEpochs",
+          "tMin": 92.4167,
+          "reason": "clock-seam",
+          "seams": 1
+        },
+        {
+          "series": "tchEpochs",
+          "tMin": 97.4167,
+          "reason": "clock-seam",
+          "seams": 1
+        },
+        {
+          "series": "tchEpochs",
+          "tMin": 102.4167,
+          "reason": "clock-seam",
+          "seams": 1
+        },
+        {
+          "series": "tchEpochs",
+          "tMin": 107.4167,
+          "reason": "clock-seam",
+          "seams": 1
+        },
+        {
+          "series": "tchEpochs",
+          "tMin": 112.4167,
+          "reason": "clock-seam",
+          "seams": 1
+        },
+        {
+          "series": "tchEpochs",
+          "tMin": 117.4167,
+          "reason": "clock-seam",
+          "seams": 1
+        },
+        {
+          "series": "tchEpochs",
+          "tMin": 122.4167,
+          "reason": "clock-seam",
+          "seams": 1
+        },
+        {
+          "series": "tchEpochs",
+          "tMin": 127.4167,
+          "reason": "clock-seam",
+          "seams": 1
+        },
+        {
+          "series": "tchEpochs",
+          "tMin": 132.4167,
+          "reason": "clock-seam",
+          "seams": 1
+        },
+        {
+          "series": "tchEpochs",
+          "tMin": 137.4167,
+          "reason": "clock-seam",
+          "seams": 1
+        },
+        {
+          "series": "tchEpochs",
+          "tMin": 142.4167,
+          "reason": "clock-seam",
+          "seams": 1
+        },
+        {
+          "series": "tchEpochs",
+          "tMin": 147.4167,
+          "reason": "clock-seam",
+          "seams": 1
+        },
+        {
+          "series": "tchEpochs",
+          "tMin": 152.4167,
+          "reason": "clock-seam",
+          "seams": 1
+        },
+        {
+          "series": "tchEpochs",
+          "tMin": 157.4167,
+          "reason": "clock-seam",
+          "seams": 1
+        },
+        {
+          "series": "tchEpochs",
+          "tMin": 162.4167,
+          "reason": "clock-seam",
+          "seams": 1
+        },
+        {
+          "series": "tchEpochs",
+          "tMin": 167.4167,
+          "reason": "clock-seam",
+          "seams": 1
+        },
+        {
+          "series": "tchEpochs",
+          "tMin": 172.4167,
+          "reason": "clock-seam",
+          "seams": 1
+        },
+        {
+          "series": "tchEpochs",
+          "tMin": 177.4167,
+          "reason": "clock-seam",
+          "seams": 1
+        },
+        {
+          "series": "tchEpochs",
+          "tMin": 182.4167,
+          "reason": "clock-seam",
+          "seams": 1
+        },
+        {
+          "series": "tchEpochs",
+          "tMin": 187.4167,
+          "reason": "clock-seam",
+          "seams": 1
+        },
+        {
+          "series": "tchEpochs",
+          "tMin": 192.4167,
+          "reason": "clock-seam",
+          "seams": 1
+        },
+        {
+          "series": "tchEpochs",
+          "tMin": 197.4167,
+          "reason": "clock-seam",
+          "seams": 1
+        },
+        {
+          "series": "tchEpochs",
+          "tMin": 202.4167,
+          "reason": "clock-seam",
+          "seams": 1
+        },
+        {
+          "series": "tchEpochs",
+          "tMin": 207.4167,
+          "reason": "clock-seam",
+          "seams": 1
+        },
+        {
+          "series": "tchEpochs",
+          "tMin": 212.4167,
+          "reason": "clock-seam",
+          "seams": 1
+        },
+        {
+          "series": "tchEpochs",
+          "tMin": 217.4167,
+          "reason": "clock-seam",
+          "seams": 1
+        },
+        {
+          "series": "tchEpochs",
+          "tMin": 222.4167,
+          "reason": "clock-seam",
+          "seams": 1
+        },
+        {
+          "series": "tchEpochs",
+          "tMin": 227.4167,
+          "reason": "clock-seam",
+          "seams": 1
+        },
+        {
+          "series": "tchEpochs",
+          "tMin": 232.4167,
+          "reason": "clock-seam",
+          "seams": 1
+        },
+        {
+          "series": "tchEpochs",
+          "tMin": 237.4167,
+          "reason": "clock-seam",
+          "seams": 1
+        },
+        {
+          "series": "tchEpochs",
+          "tMin": 242.4167,
+          "reason": "clock-seam",
+          "seams": 1
+        },
+        {
+          "series": "tchEpochs",
+          "tMin": 247.4167,
+          "reason": "clock-seam",
+          "seams": 1
+        },
+        {
+          "series": "tchEpochs",
+          "tMin": 252.4167,
+          "reason": "clock-seam",
+          "seams": 1
+        },
+        {
+          "series": "tchEpochs",
+          "tMin": 257.4167,
+          "reason": "clock-seam",
+          "seams": 1
+        },
+        {
+          "series": "tchEpochs",
+          "tMin": 262.4167,
+          "reason": "clock-seam",
+          "seams": 1
+        },
+        {
+          "series": "tchEpochs",
+          "tMin": 267.4167,
+          "reason": "clock-seam",
+          "seams": 1
+        },
+        {
+          "series": "tchEpochs",
+          "tMin": 272.4167,
+          "reason": "clock-seam",
+          "seams": 1
+        },
+        {
+          "series": "tchEpochs",
+          "tMin": 277.4167,
+          "reason": "clock-seam",
+          "seams": 1
+        },
+        {
+          "series": "tchEpochs",
+          "tMin": 282.4167,
+          "reason": "clock-seam",
+          "seams": 1
+        },
+        {
+          "series": "tchEpochs",
+          "tMin": 287.4167,
+          "reason": "clock-seam",
+          "seams": 1
+        },
+        {
+          "series": "tchEpochs",
+          "tMin": 292.4167,
+          "reason": "clock-seam",
+          "seams": 1
+        },
+        {
+          "series": "tchEpochs",
+          "tMin": 297.4167,
+          "reason": "clock-seam",
+          "seams": 1
+        },
+        {
+          "series": "tchEpochs",
+          "tMin": 302.4167,
+          "reason": "clock-seam",
+          "seams": 1
+        },
+        {
+          "series": "tchEpochs",
+          "tMin": 307.4167,
+          "reason": "clock-seam",
+          "seams": 1
+        },
+        {
+          "series": "tchEpochs",
+          "tMin": 312.4167,
+          "reason": "clock-seam",
+          "seams": 1
+        },
+        {
+          "series": "tchEpochs",
+          "tMin": 317.4167,
+          "reason": "clock-seam",
+          "seams": 1
+        },
+        {
+          "series": "tchEpochs",
+          "tMin": 322.4167,
+          "reason": "clock-seam",
+          "seams": 1
+        },
+        {
+          "series": "tchEpochs",
+          "tMin": 327.4167,
+          "reason": "clock-seam",
+          "seams": 1
+        },
+        {
+          "series": "tchEpochs",
+          "tMin": 332.4167,
+          "reason": "clock-seam",
+          "seams": 1
+        },
+        {
+          "series": "tchEpochs",
+          "tMin": 337.4167,
+          "reason": "clock-seam",
+          "seams": 1
+        },
+        {
+          "series": "tchEpochs",
+          "tMin": 342.4167,
+          "reason": "clock-seam",
+          "seams": 1
+        },
+        {
+          "series": "tchEpochs",
+          "tMin": 347.4167,
+          "reason": "clock-seam",
+          "seams": 1
+        },
+        {
+          "series": "tchEpochs",
+          "tMin": 352.4167,
+          "reason": "clock-seam",
+          "seams": 1
+        },
+        {
+          "series": "tchEpochs",
+          "tMin": 357.4167,
+          "reason": "clock-seam",
+          "seams": 1
+        },
+        {
+          "series": "tchEpochs",
+          "tMin": 362.4167,
+          "reason": "clock-seam",
+          "seams": 1
+        },
+        {
+          "series": "tchEpochs",
+          "tMin": 367.4167,
+          "reason": "clock-seam",
+          "seams": 1
+        },
+        {
+          "series": "tchEpochs",
+          "tMin": 372.4167,
+          "reason": "clock-seam",
+          "seams": 1
+        },
+        {
+          "series": "tchEpochs",
+          "tMin": 377.4167,
+          "reason": "clock-seam",
+          "seams": 1
+        },
+        {
+          "series": "tchEpochs",
+          "tMin": 382.4167,
+          "reason": "clock-seam",
+          "seams": 1
+        },
+        {
+          "series": "tchEpochs",
+          "tMin": 387.4167,
+          "reason": "clock-seam",
+          "seams": 1
+        },
+        {
+          "series": "tchEpochs",
+          "tMin": 392.4167,
+          "reason": "clock-seam",
+          "seams": 1
+        },
+        {
+          "series": "tchEpochs",
+          "tMin": 397.4167,
+          "reason": "clock-seam",
+          "seams": 1
+        }
+      ],
       "contentId": null,
       "provenance": null,
       "kernel": {

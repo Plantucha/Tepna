@@ -9,21 +9,13 @@
     "node": "PpgDex",
     "nodeVersion": "1.0",
     "bus": "ganglior",
-    "generated": "2026-12-19T18:34:12.935Z",
+    "generated": "2026-12-20T01:43:06.393Z",
     "provenance": null,
     "doc": "PpgDex PPG-derived events → Ganglior bus. t/tMs = floating wall-clock ms (UTC getters). null = unknown, never fabricated.",
     "scrubbed": true,
     "scrubDropped": [
-      "measurementReason",
-      "recording.clockResyncs",
-      "recording.computeEndMs",
-      "recording.computeStartMs",
       "recording.device",
       "recording.deviceReason",
-      "recording.edgeSettle",
-      "recording.epochGridSource",
-      "recording.epochGridStartMs",
-      "recording.siteReason",
       "signalQuality"
     ]
   },
@@ -31,12 +23,24 @@
     "source": "ppg",
     "contentId": null,
     "startEpochMs": 1789246779619,
+    "computeStartMs": 1789246779619,
+    "computeEndMs": 1789280638731,
+    "edgeSettle": {
+      "applied": false,
+      "reason": "sensor-floor-not-measured",
+      "sensor": "polar-verity-sense",
+      "startFloorSec": 270,
+      "endFloorSec": 260
+    },
+    "epochGridStartMs": 1789246850000,
+    "epochGridSource": "common-window",
     "endEpochMs": 1789280638389,
     "durSec": 32386.069072565,
     "sessions": 1,
     "events": 14,
     "site": "finger",
     "siteSource": "device-default",
+    "siteReason": null,
     "timing": {
       "timingSource": "host",
       "independent": true,
@@ -43281,6 +43285,28 @@
       "seamsDeviceAxis": null,
       "seamsReason": "no-seam-sidecar"
     },
+    "clockResyncs": [
+      {
+        "idx": 228954,
+        "deviceStepMs": -1959735,
+        "phoneDeltaMs": 35161
+      },
+      {
+        "idx": 246578,
+        "deviceStepMs": -158080,
+        "phoneDeltaMs": 36093
+      },
+      {
+        "idx": 4116567,
+        "deviceStepMs": 61877,
+        "phoneDeltaMs": 28
+      },
+      {
+        "idx": 4151278,
+        "deviceStepMs": -31572472,
+        "phoneDeltaMs": 108413
+      }
+    ],
     "hostAxis": {
       "ok": true,
       "anchors": 43,
@@ -43504,6 +43530,7 @@
     "doc": "Awaiting other fleet nodes; null until available."
   },
   "measurement": null,
+  "measurementReason": "clock-seam: 4 capture-side resync(s) and 0 box-recorded seam(s) placed in this recording — the NN train spans two clocks, so no whole-record number describes one continuous stretch of signal; no measurement block is emitted over a discontinuity (§∅ owner ruling 2026-09-17)",
   "validation": {
     "source": "o2ring-marker",
     "beatsCompared": 26562,

@@ -9,21 +9,13 @@
     "node": "PpgDex",
     "nodeVersion": "1.0",
     "bus": "ganglior",
-    "generated": "2026-12-19T18:28:28.627Z",
+    "generated": "2026-12-20T01:34:11.146Z",
     "provenance": null,
     "doc": "PpgDex PPG-derived events → Ganglior bus. t/tMs = floating wall-clock ms (UTC getters). null = unknown, never fabricated.",
     "scrubbed": true,
     "scrubDropped": [
-      "measurementReason",
-      "recording.clockResyncs",
-      "recording.computeEndMs",
-      "recording.computeStartMs",
       "recording.device",
       "recording.deviceReason",
-      "recording.edgeSettle",
-      "recording.epochGridSource",
-      "recording.epochGridStartMs",
-      "recording.siteReason",
       "signalQuality"
     ]
   },
@@ -31,12 +23,24 @@
     "source": "ppg",
     "contentId": null,
     "startEpochMs": 1790025830705,
+    "computeStartMs": 1790025830705,
+    "computeEndMs": 1790052663819,
+    "edgeSettle": {
+      "applied": false,
+      "reason": "sensor-floor-not-measured",
+      "sensor": "polar-verity-sense",
+      "startFloorSec": 270,
+      "endFloorSec": 260
+    },
+    "epochGridStartMs": 1790025988000,
+    "epochGridSource": "common-window",
     "endEpochMs": 1790052663805,
     "durSec": 26440.65750813944,
     "sessions": 1,
     "events": 4,
     "site": "finger",
     "siteSource": "device-default",
+    "siteReason": null,
     "timing": {
       "timingSource": "host",
       "independent": true,
@@ -245,6 +249,18 @@
       "seamsDeviceAxis": null,
       "seamsReason": "no-seam-sidecar"
     },
+    "clockResyncs": [
+      {
+        "idx": 3310060,
+        "deviceStepMs": -26403103,
+        "phoneDeltaMs": 35865
+      },
+      {
+        "idx": 3323386,
+        "deviceStepMs": -197810,
+        "phoneDeltaMs": 36005
+      }
+    ],
     "hostAxis": {
       "ok": true,
       "anchors": 13,
@@ -338,6 +354,7 @@
     "doc": "Awaiting other fleet nodes; null until available."
   },
   "measurement": null,
+  "measurementReason": "clock-seam: 2 capture-side resync(s) and 0 box-recorded seam(s) placed in this recording — the NN train spans two clocks, so no whole-record number describes one continuous stretch of signal; no measurement block is emitted over a discontinuity (§∅ owner ruling 2026-09-17)",
   "validation": {
     "source": "o2ring-marker",
     "beatsCompared": 25220,

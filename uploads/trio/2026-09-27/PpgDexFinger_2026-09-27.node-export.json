@@ -9,21 +9,13 @@
     "node": "PpgDex",
     "nodeVersion": "1.0",
     "bus": "ganglior",
-    "generated": "2026-12-19T18:23:31.604Z",
+    "generated": "2026-12-20T01:26:47.647Z",
     "provenance": null,
     "doc": "PpgDex PPG-derived events → Ganglior bus. t/tMs = floating wall-clock ms (UTC getters). null = unknown, never fabricated.",
     "scrubbed": true,
     "scrubDropped": [
-      "measurementReason",
-      "recording.clockResyncs",
-      "recording.computeEndMs",
-      "recording.computeStartMs",
       "recording.device",
       "recording.deviceReason",
-      "recording.edgeSettle",
-      "recording.epochGridSource",
-      "recording.epochGridStartMs",
-      "recording.siteReason",
       "signalQuality"
     ]
   },
@@ -31,12 +23,24 @@
     "source": "ppg",
     "contentId": null,
     "startEpochMs": 1790547144320,
+    "computeStartMs": 1790547144320,
+    "computeEndMs": 1790569351816,
+    "edgeSettle": {
+      "applied": false,
+      "reason": "sensor-floor-not-measured",
+      "sensor": "polar-verity-sense",
+      "startFloorSec": 270,
+      "endFloorSec": 260
+    },
+    "epochGridStartMs": 1790547281000,
+    "epochGridSource": "common-window",
     "endEpochMs": 1790569351672,
     "durSec": 22117.83266932271,
     "sessions": 1,
     "events": 1,
     "site": "finger",
     "siteSource": "device-default",
+    "siteReason": null,
     "timing": {
       "timingSource": "host",
       "independent": true,
@@ -249,6 +253,13 @@
       "seamsDeviceAxis": null,
       "seamsReason": "no-seam-sidecar"
     },
+    "clockResyncs": [
+      {
+        "idx": 193737,
+        "deviceStepMs": -1546329,
+        "phoneDeltaMs": 44508
+      }
+    ],
     "hostAxis": {
       "ok": true,
       "anchors": 5164,
@@ -303,6 +314,7 @@
     "doc": "Awaiting other fleet nodes; null until available."
   },
   "measurement": null,
+  "measurementReason": "clock-seam: 1 capture-side resync(s) and 0 box-recorded seam(s) placed in this recording — the NN train spans two clocks, so no whole-record number describes one continuous stretch of signal; no measurement block is emitted over a discontinuity (§∅ owner ruling 2026-09-17)",
   "validation": {
     "source": "o2ring-marker",
     "beatsCompared": 20106,
