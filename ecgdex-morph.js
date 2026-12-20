@@ -70,8 +70,10 @@
      parameter sits LAST and optional, so a caller holding no sidecar keeps today's bytes.
      @param {Int16Array|Float64Array} int16 @param {ArrayLike<number>} bp @param {number} fs
      @param {ArrayLike<number>} refIdx @param {ArrayLike<number>} rr @param {ArrayLike<number>} sqi
-     @param {{first:number,n:number}[]} [blankSpans] */
-  function classifyBeats(int16, bp, fs, refIdx, rr, sqi, blankSpans) {
+     @param {{first:number,n:number}[]} [blankSpans]
+     @param {number} [lobeFloorMs] the shortest plausible lobe width; 30 types the beats, 10 builds
+     the template of the averaged beat (see `analyze`) */
+  function classifyBeats(int16, bp, fs, refIdx, rr, sqi, blankSpans, lobeFloorMs = 30) {
     const _blank = _blankSpans(blankSpans);
     let nBlanked = 0;
     const n = refIdx.length;
@@ -126,12 +128,15 @@
        template filter below excluded every beat because `qrsW[k] > 0` holds, `wide` read TRUE for
        every beat, and the return published `medW: 0` as a measured QRS width. The app renders it in
        prose and in `medianQRSWidthMs`. `widthsPlausible` publishes what the median rests on. */
-    /* The floor is 10 ms, and it was 30. The 5-15 Hz filter draws one lobe of a sharp normal complex
-       in about 28 ms over a quarter of its peak, and the walk above loses up to one sample at each side.
-       So a normal beat can read 23 ms at 130 Hz. The old floor then refused every beat of the person:
-       no beat type, no template, and no QT, PR or QRS width. A width under 10 ms means that the mark
-       does not sit on the lobe at all. */
-    const wPlausible = Array.from(qrsW).filter((w) => w > 10 && w < 200);
+    /* TWO FLOORS. The 5-15 Hz filter draws one lobe of a sharp normal complex in about 28 ms over a
+       quarter of its peak, and the walk above loses up to one sample at each side. So a normal beat
+       can read 23 ms at 130 Hz, and a floor of 30 ms refuses every beat of that person. A floor of
+       10 ms keeps the person, but it also keeps narrow lobes of noise. They pull the median width
+       down, and then a normal beat reads as wide. On healthy records the false PVCs rose about five
+       times. So the beat types keep 30 ms (the default), and only the template of the averaged beat,
+       which gives the QRS, PR and QT, reads 10 ms. A width under 10 ms means that the mark does not
+       sit on the lobe at all. */
+    const wPlausible = Array.from(qrsW).filter((w) => w > lobeFloorMs && w < 200);
     const medW = wPlausible.length ? median(wPlausible) : null;
 
     // normal template (raw, baseline-removed) from beats with rr≈median & high SQI & normal width
@@ -1051,19 +1056,23 @@
        and optional, so a caller that holds no sidecar keeps today's bytes. */
     const _blank = _blankSpans(opts && opts.blankSpans);
     const _qtcRefused = [];
+    /* The published beat types and burdens read the floor of 30 ms. The averaged beat, the QTc trend
+       and the alternans read the types of the 10 ms floor, so that a person with a narrow QRS keeps
+       the intervals. See the floor in `classifyBeats`. */
     const cls = classifyBeats(int16, bp, fs, refIdx, rrArr, sqi, _blank);
-    const mb = medianBeat(int16, fs, refIdx, rrArr, sqi, cls.types, _blank);
+    const tmplTypes = classifyBeats(int16, bp, fs, refIdx, rrArr, sqi, _blank, 10).types;
+    const mb = medianBeat(int16, fs, refIdx, rrArr, sqi, tmplTypes, _blank);
     const del = delineate(mb);
     const af = afScreen(rrArr, sqi, cls.types, spansGap);
     let qtcTr = null,
       twa = null;
     try {
-      qtcTr = qtcTrend(int16, fs, refIdx, rrArr, sqi, cls.types, 15, null, { blankSpans: _blank, refused: _qtcRefused });
+      qtcTr = qtcTrend(int16, fs, refIdx, rrArr, sqi, tmplTypes, 15, null, { blankSpans: _blank, refused: _qtcRefused });
     } catch {
       qtcTr = null;
     }
     try {
-      twa = tWaveAlternans(int16, fs, refIdx, rrArr, sqi, cls.types, _blank);
+      twa = tWaveAlternans(int16, fs, refIdx, rrArr, sqi, tmplTypes, _blank);
     } catch {
       twa = null;
     }

@@ -255,17 +255,17 @@
   },
   "morphology": {
     "ectopy": {
-      "pvc": 0,
-      "pac": 0,
-      "beatsAssessed": 58,
-      "beatsUnassessed": 2,
-      "pvcBurdenPct": 0,
-      "pacBurdenPct": 0,
+      "pvc": null,
+      "pac": null,
+      "beatsAssessed": 0,
+      "beatsUnassessed": 60,
+      "pvcBurdenPct": null,
+      "pacBurdenPct": null,
       "couplets": 0,
       "ventricularRunsGE3": 0,
       "bigeminyCycles": 0,
       "medianQRSWidthMs": 85,
-      "typingLobeWidthMs": 23
+      "typingLobeWidthMs": null
     },
     "intervals": {
       "qrsDur": 85,
