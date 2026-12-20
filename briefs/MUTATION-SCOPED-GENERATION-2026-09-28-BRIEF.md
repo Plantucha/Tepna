@@ -126,7 +126,8 @@ What holds each condition of this brief:
 - **Control.** A test runs the same module both ways and compares the verdict of each mutant. It uses a small
   module, because a whole run of `capture.py` does not finish.
 - **Reduction.** The gate reads the generated file back. A function outside the scope that holds a mutant
-  refuses the run, and so does a scoped function with no mutant.
+  refuses the run. A scoped function with no mutant gets its own line in the log, and the gate does not
+  count it as a clean function.
 - **Scratch key.** The scratch directory name holds a digest of the scope.
 - **An upgrade of `mutmut`.** The driver refuses when an internal that it uses has moved. The two tests that
   use the real `mutmut` skip where it is not installed, and the ordinary CI test jobs do not install it.
