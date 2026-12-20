@@ -35,6 +35,8 @@
  *   · breathing rate against the set HF frequency.
  *
  * ── WHAT IT DOES NOT DECIDE ─────────────────────────────────────────────────────────────────────
+ * How far ONE 5-minute window strays from the set ratio. The run prints that spread and judges nothing on it.
+ *
  * The model is clean: no muscle noise, no lead-off, no ectopy. A pass is a floor for the arithmetic and
  * says nothing about a worn strap. `ecg-physionet-differential.mjs` reads recorded ECG.
  *
@@ -191,7 +193,8 @@ export function referenceOf(beats, spanSec = SPAN_SEC) {
     meanRR: mean,
     sdnn: Math.sqrt(x.reduce((p, c) => p + (c - mean) ** 2, 0) / (x.length - 1)),
     rmssd: Math.sqrt(x.slice(1).reduce((p, c, i) => p + (c - x[i]) ** 2, 0) / (x.length - 1)),
-    lfhf: median(ratios)
+    lfhf: median(ratios),
+    windows: ratios
   };
 }
 
@@ -258,6 +261,7 @@ export function compareRecord(setting, nodes, spanSec = SPAN_SEC, m = modelEcg(s
     rows,
     beats,
     modelled: m.beats.length,
+    windowOverSet: truth.windows.map((v) => v / setting.ratio),
     overSet: { ECGDex: has(got.ECGDex.lfhf) ? got.ECGDex.lfhf / setting.ratio : null, PulseDex: has(got.PulseDex.lfhf) ? got.PulseDex.lfhf / setting.ratio : null }
   };
 }
@@ -293,13 +297,15 @@ export function judge(records, { evidence = [TOOL], at = undefined } = {}) {
     pooled[node] = round(v, 3);
     if (v === null || Math.abs(v - 1) * 100 > POOLED_RATIO_PCT) wrong.push(`${node} LF/HF over the set ratio, pooled, is ${pooled[node]}`);
   }
+  const each = records.flatMap((r) => r.windowOverSet).sort((a, b) => a - b),
+    share = (q) => round(each[Math.round(q * (each.length - 1))], 2);
   const status = !records.length ? 'NOT_RUN' : wrong.length ? 'FAIL' : records.length < MIN_RECORDS ? 'UNDERPOWERED' : 'PASS';
   return makeVerdict({
     gate: 'oracle-ecg-model',
     status,
     population: { checked: records.length, eligible: records.length, excluded: 0 },
     criterion: { name: 'figures_outside_the_limit_set_before_the_run', threshold: 0, unit: 'figures', direction: 'lte' },
-    result: records.length ? { figuresOutside: wrong.length, beats, figures, lfhfOverSetRatio: pooled } : null,
+    result: records.length ? { figuresOutside: wrong.length, beats, figures, lfhfOverSetRatio: pooled, oneWindowOverSetRatio: { windows: each.length, p10: share(0.1), p90: share(0.9) } } : null,
     reason: {
       NOT_RUN: 'no modelled record was made',
       FAIL: `${wrong.length} figure(s) outside the limit over ${records.length} record(s): ${wrong.join(', ')}`,
@@ -363,6 +369,7 @@ function selftest() {
   const level = (rs) => rs.map((r) => ({ ...r, overSet: { ECGDex: 1, PulseDex: 1 } }));
   ok(good.result.lfhfOverSetRatio.ECGDex === +(ref.lfhf / 2).toFixed(3), 'the pooled ratio is the figure over the set ratio');
   ok(judge(level(six())).status === 'PASS', 'truthful nodes pass');
+  ok(good.result.oneWindowOverSetRatio.windows === 2 * MIN_RECORDS, 'ten minutes hold two windows');
   ok(judge(level(six()).slice(0, MIN_RECORDS - 1)).status === 'UNDERPOWERED', 'five records do not decide');
   ok(judge([]).status === 'NOT_RUN' && judge([]).result === null, 'no record gives no verdict');
   for (const [key, node] of [
@@ -412,6 +419,8 @@ function main(argv) {
     console.log(`beats: ${r.beats.modelled} modelled, ${r.beats.missed} not found, ${r.beats.added} added`);
     for (const [k, f] of Object.entries(r.figures)) console.log(`${k.padEnd(16)} median ${f.median} ${f.unit}, worst ${f.worst}, limit ${f.limit}, outside on ${f.outside} of ${records.length}`);
     for (const [k, v] of Object.entries(r.lfhfOverSetRatio)) console.log(`${k.padEnd(16)} LF/HF over the set ratio, median of the grid: ${v}`);
+    const w = r.oneWindowOverSetRatio;
+    console.log(`one 5-minute window of the modelled beats over the set ratio: ${w.p10} to ${w.p90} (10 % to 90 % of ${w.windows} windows), not judged`);
     printVerdict(verdict);
   }
   return verdict.status === 'PASS' ? 0 : 1;

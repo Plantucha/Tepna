@@ -4,7 +4,7 @@
   SPDX-License-Identifier: Apache-2.0
 -->
 
-**Status:** IN-PROGRESS — 2026-12-20 (sample entropy and fragmentation BUILT as one oracle, `tools/oracle-beat-statistics.mjs`, §4. The other packages of §1 are not built. The comparison with the authors' own programs waits for the owner, because it needs a download) · **Created:** 2026-10-04 ·
+**Status:** IN-PROGRESS — 2026-12-20 (sample entropy and fragmentation BUILT as one oracle, `tools/oracle-beat-statistics.mjs`, §4. The ECG model BUILT as an oracle, `tools/oracle-ecg-model.mjs`, §5. The other packages of §1 are not built. The comparison with the authors' own programs waits for the owner, because it needs a download) · **Created:** 2026-10-04 ·
 
 # PhysioNet's software as ORACLES — seven packages, one rule, no new runtime dependency
 
@@ -43,7 +43,7 @@ package below keeps:
 | 2 | **ECGPUWAVE** + the WFDB detectors (`gqrs`, `sqrs`, `wqrs`) | GPL | more INDEPENDENT detectors for the QRS differential, so a Pan–Tompkins miss is attributed to the detector or to the record, not guessed. The differential already has the harness and the EC57 window; adding a detector is a column | extend `ecg-physionet-differential.mjs` to read a second annotation set | 1 unit |
 | 3 | **Sample Entropy Estimation** (Costa / Goldberger `sampen`) | GPL | the reference implementation of the statistic PulseDex computes with a 20 000-beat uniform decimation (`pulsedex-dsp.js sampEn`). A known-answer oracle on a public RR series answers the open question whether the decimated figure IS sample entropy; the row that follows decides window-vs-cap | **BUILT by definition** in `tools/oracle-beat-statistics.mjs` (§4) | ½ unit |
 | 4 | **Software for computing Heart Rate Fragmentation** (Costa 2017) | GPL | the published definition behind the suite's "fragmentation" vocabulary (PIP, IALS, PNNSS, PSS); a check that PulseDex/HRVDex figures match the paper's on a public record, with the citation the literature policy demands | **BUILT by definition** in the same tool (§4) | ½ unit |
-| 5 | **ECGSYN** and **Model for Simulating ECG and PPG Signals with Arrhythmia** | GPL | SYNTHETIC records whose beat times and rhythms are known BY CONSTRUCTION — the fixture every plant this week wanted (rounding mutants survive on round numbers; a synthetic record with known 14.6 brpm respiration or a known RR series distinguishes them). The GENERATOR stays off-tree; its OUTPUT is committed as a fixture with the generator's parameters in the fixture's provenance record | `tools/gen-*-fixture.mjs` off-tree, fixtures under `uploads/synthetic/` with provenance | 1 unit |
+| 5 | **ECGSYN** and **Model for Simulating ECG and PPG Signals with Arrhythmia** | GPL | SYNTHETIC records whose beat times and rhythms are known BY CONSTRUCTION — the fixture every plant this week wanted (rounding mutants survive on round numbers; a synthetic record with known 14.6 brpm respiration or a known RR series distinguishes them). The GENERATOR stays off-tree; its OUTPUT is committed as a fixture with the generator's parameters in the fixture's provenance record | **BUILT by definition** in `tools/oracle-ecg-model.mjs` (§5) | 1 unit |
 | 6 | **edf-anonymize** | GPL | required before any CPAP EDF leaves the box for a PhysioNet deposit (`CAPTURE-NIGHT-SEAL` §deposit); also the measured answer to "which EDF header fields carry identity" for the fixture-provenance census | capture-host deploy tooling, run on the rig, never on vigil | ½ unit, after the seal's phase B |
 | 7 | **Apnea Detection from the ECG** (the 2000 Challenge entry) | GPL | a published single-lead apnea detector to compare against the CPAP machine's own event log on nights where both exist — a second estimator for the CPAP-night validation, badged `emerging` | analysis tool, after 1 | 1 unit, later |
 
@@ -57,18 +57,19 @@ Ingestion` (HP monitor capture — a different device class).
 1. **#1 EDR reference**, because Magpie's EDR unit and the Integrator's CPAP comparator are being built now and need the
    published algorithm as their third leg. Lands as the oracle plus a `papers/` note of the number it produced.
 2. **#5 synthetic fixtures**, because every drain this week paid for fixtures that could not distinguish a mutant.
+   Done 2026-12-20 by definition (§5).
 3. **#3 and #4** together, one PR: the two PulseDex/HRVDex reference checks. Done 2026-12-20 by definition (§4).
 4. **#2** when the differential next moves.
 5. **#6** with the night-seal's deposit phase; **#7** after a CPAP-night validation brief exists.
 
 ## 3 · Done when
 
-- [ ] (rows 3 and 4 done, §4) Each adopted oracle is a tool under `tools/` with a `TOOLS-INDEX` row, invoked as a separate process, emitting one
+- [ ] (rows 3, 4 and 5 done, §4 and §5) Each adopted oracle is a tool under `tools/` with a `TOOLS-INDEX` row, invoked as a separate process, emitting one
   `tepna.verdict/1` whose `evidence` names the public records read and whose `producedBy` names the package and version.
 - [ ] `THIRD-PARTY.md` lists each package under a "reference tools (not shipped)" heading with licence and URL; no bundle's
   `manifestHash` moves because of any of them (`computeHash` unchanged — quote it).
 - [ ] The citation ledger carries each package's paper (author·year·journal·DOI) and the reader-facing docs cite it.
-- [ ] (rows 3 and 4 done, §4) One measured number per oracle written into the brief that owns the figure (EDR → the ECGDex reference; SampEn and
+- [ ] (rows 3, 4 and 5 done, §4 and §5) One measured number per oracle written into the brief that owns the figure (EDR → the ECGDex reference; SampEn and
   fragmentation → the PulseDex reference; the differential → its README).
 
 ## 4 · Sample entropy and fragmentation: built by definition, 2026-12-20
@@ -101,3 +102,28 @@ that have enough normal beats.
 
 **The 20 000-beat cap does not give sample entropy.** Ten nsrdb records hold a stretch above the cap. The thinned figure
 minus the full figure has a median of 0.18 (−0.09 to 0.42). No caller in the suite reaches the cap today.
+
+## 5 · The ECG model: built by definition, 2026-12-20
+
+`tools/oracle-ecg-model.mjs` makes ECG records from the equations of McSharry 2003 (doi:10.1109/TBME.2003.808805). The
+model sets each beat, the mean rate, the spread, the LF/HF ratio and the breathing frequency. ECGDex reads the trace and
+PulseDex reads the intervals. The repository held the limits in a commit before the first run of the grid.
+
+**PASS over 12 records of 100 min** (4 mean rates, 3 breathing frequencies, 4 ratios, 130 Hz):
+
+| figure | ECGDex, worst record | PulseDex, worst record | limit |
+|---|---|---|---|
+| beats | 0 of 75,635 lost, 0 added | reads the intervals | 0 |
+| SDNN | −1.38 % | −1.01 % | 2 % |
+| RMSSD | −1.25 % | 1.09 % | 2 % |
+| LF/HF, against the modelled beats | 2.67 % | 0.57 % | 5 % |
+| LF/HF over the set ratio, median of the grid | 1.035 | 1.012 | 1 ± 0.1 |
+| breathing rate | −0.2 breaths/min | not read | 1 breath/min |
+
+**One 5-minute window does not give the LF/HF ratio.** The modelled rhythm never changes, and still 80 % of its 240
+windows read 0.57 to 1.73 times the set ratio. ECGDex publishes the median over windows from 90 min of signal. Below that
+it publishes one window, and it names that basis beside the figure. Both guides now state the spread.
+
+- The modelled trace is clean. It holds no muscle noise, no lead-off and no ectopic beat, so a pass says nothing about a worn strap.
+- The model is a second reading of the published equations. No run used the authors' program.
+- A test that needs a trace with known beats can import `modelEcg` from the tool.
