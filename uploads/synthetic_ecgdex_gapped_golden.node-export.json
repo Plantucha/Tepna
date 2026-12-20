@@ -119,8 +119,8 @@
       },
       "sourceChannel": "H10:ecg",
       "code": {
-        "manifestHash": "c29d71f9e5ea",
-        "computeHash": "bb7217e8960f"
+        "manifestHash": "b9e96ebef552",
+        "computeHash": "e90fa11c5e1b"
       },
       "evidence": {
         "envelopeRef": null,
@@ -149,8 +149,8 @@
       },
       "sourceChannel": "H10:ecg",
       "code": {
-        "manifestHash": "c29d71f9e5ea",
-        "computeHash": "bb7217e8960f"
+        "manifestHash": "b9e96ebef552",
+        "computeHash": "e90fa11c5e1b"
       },
       "evidence": {
         "envelopeRef": null,
@@ -179,8 +179,8 @@
       },
       "sourceChannel": "H10:ecg",
       "code": {
-        "manifestHash": "c29d71f9e5ea",
-        "computeHash": "bb7217e8960f"
+        "manifestHash": "b9e96ebef552",
+        "computeHash": "e90fa11c5e1b"
       },
       "evidence": {
         "envelopeRef": null,
@@ -193,72 +193,6 @@
         "durationMin": 1,
         "analyzablePct": 28.7,
         "coveragePct": 28.7
-      },
-      "uncertainty": null,
-      "uncertaintyReason": "not estimated — this node carries no uncertainty model for whole-record HRV summaries (the firmware cross-check in `validation` is a comparison, not an interval)"
-    },
-    "ectopy": {
-      "metricId": "ectopy",
-      "value": 0,
-      "window": {
-        "startTMs": 1781658377723,
-        "endTMs": 1781658437815,
-        "clockDomain": "device",
-        "timingSource": "device",
-        "spreadMs": 0.9232177734375
-      },
-      "sourceChannel": "H10:ecg",
-      "code": {
-        "manifestHash": "c29d71f9e5ea",
-        "computeHash": "bb7217e8960f"
-      },
-      "evidence": {
-        "envelopeRef": null,
-        "inputHash": "2fb3200d4319",
-        "envelopeReason": "no acquisition envelope joins the ECG path — the capture-host envelope keys on the O2Ring .dat session_id; the H10 stream carries none"
-      },
-      "basis": "derived",
-      "quality": {
-        "n": 18,
-        "durationMin": 1,
-        "analyzablePct": 28.7,
-        "coveragePct": 28.7,
-        "unassessedBeats": 2,
-        "artifactMaskedBeats": null,
-        "artifactMaskedBeatsReason": "no window sits below the median SQI in this record — the quality cue has nothing it can suspect"
-      },
-      "uncertainty": null,
-      "uncertaintyReason": "not estimated — this node carries no uncertainty model for whole-record HRV summaries (the firmware cross-check in `validation` is a comparison, not an interval)"
-    },
-    "pvc": {
-      "metricId": "pvc",
-      "value": 0,
-      "window": {
-        "startTMs": 1781658377723,
-        "endTMs": 1781658437815,
-        "clockDomain": "device",
-        "timingSource": "device",
-        "spreadMs": 0.9232177734375
-      },
-      "sourceChannel": "H10:ecg",
-      "code": {
-        "manifestHash": "c29d71f9e5ea",
-        "computeHash": "bb7217e8960f"
-      },
-      "evidence": {
-        "envelopeRef": null,
-        "inputHash": "2fb3200d4319",
-        "envelopeReason": "no acquisition envelope joins the ECG path — the capture-host envelope keys on the O2Ring .dat session_id; the H10 stream carries none"
-      },
-      "basis": "derived",
-      "quality": {
-        "n": 18,
-        "durationMin": 1,
-        "analyzablePct": 28.7,
-        "coveragePct": 28.7,
-        "unassessedBeats": 2,
-        "artifactMaskedBeats": null,
-        "artifactMaskedBeatsReason": "no window sits below the median SQI in this record — the quality cue has nothing it can suspect"
       },
       "uncertainty": null,
       "uncertaintyReason": "not estimated — this node carries no uncertainty model for whole-record HRV summaries (the firmware cross-check in `validation` is a comparison, not an interval)"

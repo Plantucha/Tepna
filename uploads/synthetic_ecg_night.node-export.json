@@ -6,7 +6,7 @@
     "node": "ECGDex",
     "nodeVersion": "1.0",
     "bus": "ganglior",
-    "generated": "2026-12-20T20:05:51.807Z",
+    "generated": "2026-12-20T22:14:03.838Z",
     "provenance": null,
     "doc": "ECGDex beat-derived events → Ganglior bus. tMs = floating wall-clock ms (UTC getters). null = unknown, never fabricated."
   },
@@ -157,68 +157,6 @@
         "durationMin": 112.6,
         "analyzablePct": 100,
         "coveragePct": 100
-      },
-      "uncertainty": null,
-      "uncertaintyReason": "not estimated — this node carries no uncertainty model for whole-record HRV summaries (the firmware cross-check in `validation` is a comparison, not an interval)",
-      "codeReason": "no bundle identity passed (headless source-module run) — the app reads <html data-manifest-hash/data-compute-hash> and passes opts.code; the regen tool passes the shipped bundle’s"
-    },
-    "ectopy": {
-      "metricId": "ectopy",
-      "value": 0,
-      "window": {
-        "startTMs": 1781391653000,
-        "endTMs": 1781398760992,
-        "clockDomain": "device",
-        "timingSource": "device",
-        "spreadMs": 0.9232177734375
-      },
-      "sourceChannel": "H10:ecg",
-      "code": null,
-      "evidence": {
-        "envelopeRef": null,
-        "inputHash": "5709e4e27821",
-        "envelopeReason": "no acquisition envelope joins the ECG path — the capture-host envelope keys on the O2Ring .dat session_id; the H10 stream carries none"
-      },
-      "basis": "derived",
-      "quality": {
-        "n": 6577,
-        "durationMin": 112.6,
-        "analyzablePct": 100,
-        "coveragePct": 100,
-        "unassessedBeats": 2,
-        "artifactMaskedBeats": 0,
-        "artifactMaskedBeatsReason": null
-      },
-      "uncertainty": null,
-      "uncertaintyReason": "not estimated — this node carries no uncertainty model for whole-record HRV summaries (the firmware cross-check in `validation` is a comparison, not an interval)",
-      "codeReason": "no bundle identity passed (headless source-module run) — the app reads <html data-manifest-hash/data-compute-hash> and passes opts.code; the regen tool passes the shipped bundle’s"
-    },
-    "pvc": {
-      "metricId": "pvc",
-      "value": 0,
-      "window": {
-        "startTMs": 1781391653000,
-        "endTMs": 1781398760992,
-        "clockDomain": "device",
-        "timingSource": "device",
-        "spreadMs": 0.9232177734375
-      },
-      "sourceChannel": "H10:ecg",
-      "code": null,
-      "evidence": {
-        "envelopeRef": null,
-        "inputHash": "5709e4e27821",
-        "envelopeReason": "no acquisition envelope joins the ECG path — the capture-host envelope keys on the O2Ring .dat session_id; the H10 stream carries none"
-      },
-      "basis": "derived",
-      "quality": {
-        "n": 6577,
-        "durationMin": 112.6,
-        "analyzablePct": 100,
-        "coveragePct": 100,
-        "unassessedBeats": 2,
-        "artifactMaskedBeats": 0,
-        "artifactMaskedBeatsReason": null
       },
       "uncertainty": null,
       "uncertaintyReason": "not estimated — this node carries no uncertainty model for whole-record HRV summaries (the firmware cross-check in `validation` is a comparison, not an interval)",
