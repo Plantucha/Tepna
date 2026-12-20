@@ -443,7 +443,7 @@ The owner gave two answers on 2026-12-11. This unit applies them.
 
 ## Inputs of the next EEG fit (2026-12-20)
 
-No new fit is planned. These items wait for the next fit of the EEGDex network (board #17766).
+No plan for a new fit exists. These items wait for the next fit of the EEGDex network (board #17766).
 
 - [ ] `eeg.ev.alpha` divides by the seconds that had a spectrum, not by a flat 30.
 - [ ] `eeg.ev.arousal` is absent where nothing tested the 10 s lead-in. The design today puts a 0
@@ -455,7 +455,9 @@ No new fit is planned. These items wait for the next fit of the EEGDex network (
 **Why the third item matters.** Every `ucddb` header declares the digital range -2048 to 2047. The
 samples run to about -13,000 and +13,000. Of the 7,103,348 blanked samples, 7,087,507 (99.8 %) lie
 past the declared range. No night stays at its own extreme value: each extreme occurs once.
-These samples are signal and not clipped samples. In `capslpdb`, 29,097,486 of 29,265,614 blanked
+These samples are signal and not clipped samples.
+
+In `capslpdb`, 29,097,486 of 29,265,614 blanked
 samples (99.4 %) lie past the declared range. A few of its records also stay at their own extreme
 value, so the new rule must still find a true limit.
 
