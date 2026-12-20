@@ -834,20 +834,24 @@ _ppg_probe_n = [0]
 # (nightqc `_NOMINAL_HZ`, webmon `_BPS_BY_MODEL`) where a rows/second figure is what is actually meant.
 #
 # This is a LABEL/STARTING-GUESS change, not a computation change (see the STARTING GUESS note below):
-# O2PpgGrid._re_estimate slews the working step toward the observed rows, and PpgDex derives its working fs
+# O2PpgGrid._track slews the working step toward the observed rows, and PpgDex derives its working fs
 # from the ns column — neither reads this constant as the answer — so moving it changes no captured output.
 # `o2ring.ppg_fs` in config overrides it if a unit's ADC ever measures differently.
 O2PPG_FS_DEFAULT = 125.000
 O2PPG_FS = O2PPG_FS_DEFAULT  # re-read from config in main(); see cfg['o2ring']['ppg_fs']
 O2PPG_NS_STEP = int(1e9 / O2PPG_FS)  # 8_000_000 ns → relative-ms steps of 8.000 ms (reads as 125.00 Hz)
 
-# Honest-gap threshold (O2RING-PPG-GAP §1): the smallest hole between two consecutive frames that we
-# treat as REAL LOST TIME rather than BLE delivery jitter. Chosen from measurement, not taste — on a
-# 119 min overnight capture the frame-anchor jitter has sd 16.4 ms and p95 |step| 29 ms, while genuine
-# losses start around 49 ms (median) and run to 287 ms. 40 ms ≈ 5 samples sits cleanly between the two:
-# comfortably above the jitter so it mints no phantom gaps, comfortably below the real losses so it
-# still catches them. Overridable per unit via `o2ring.ppg_gap_min_ms`.
-O2PPG_GAP_MIN_S = 0.040
+# Honest-gap threshold (O2RING-PPG-GAP §1): how far the grid may stand behind the host clock before the
+# time counts as REAL LOST TIME. One reply of the ring carries about 1 s, and the ring loses samples when
+# a reply is lost or when more than 250 samples wait in it. So a real loss is near 1 s or longer. Reply
+# jitter has its 99.9th percentile near 0.25 s (1,551,675 replies of 62 nights, 2026-12-20).
+#
+# It was 40 ms until 2026-12-20, from a capture of 119 min. That value sits inside the jitter, so each
+# late reply became a gap. Against the chest strap (187,034 beat intervals of 9 sessions) 40 ms gave the
+# worst beat intervals of the thresholds tried, and 0.25 s to 0.5 s the best. What stays below the
+# threshold is not ignored: `O2PpgGrid._track` takes it back through the step. Overridable per unit via
+# `o2ring.ppg_gap_min_ms`.
+O2PPG_GAP_MIN_S = 0.5
 
 # ── WHICH OPCODE DRAINS THE WAVE BUFFER (RING-POLL-SPLIT-2026-10-04) ────────────────────────────────
 # The vendor's ONE wave parser serves 0x03 RT_WAVE and the wave half of 0x04 out of ONE buffer. We poll
@@ -927,9 +931,13 @@ _RT_PPG_SPAN_S = 1.0
 # So the step is MEASURED instead of assumed, and the constant is only the seed the slew starts from.
 # "Re-calibrating" it to the observed row rate would repeat the 2026-07-18 mistake (labelling the sample
 # clock with the row rate), leave the asymmetry in place, and re-open the manufacturer/documentation gap.
-_O2PPG_EST_MIN_S = 30.0  # don't trust the estimate before this much has elapsed: the estimator is a
-# CUMULATIVE mean, so its noise falls as 1/elapsed — at the documented ±16.4 ms
-# arrival jitter that is ±0.055 % here, an order below the defect it replaces.
+_O2PPG_EST_MIN_S = 30.0  # don't trust the estimate before this much has elapsed: its noise falls as
+# 1/elapsed — at the documented ±16.4 ms arrival jitter that is ±0.055 % here.
+_O2PPG_EST_WIN_S = 300.0  # the estimate forgets with this time constant. The ROW rate moves inside one
+# night (the beat markers follow the heart rate, and a short reply lowers it), and a mean over the whole
+# stretch answered with the rate of hours ago: the grid then ran up to 17 s ahead.
+_O2PPG_PHASE_TAU_S = 60.0  # what is left between the grid and the host clock goes away over this time…
+_O2PPG_PHASE_MAX = 0.005  # …and never faster than 0.5 % of the step, so one beat interval moves ≤ 5 ms/s.
 _O2PPG_EST_BAND = 0.05  # hard clamp: the estimate may not claim a rate more than ±5 % off nominal.
 # A ring really running outside that band is a different unit, not drift, and
 # belongs in `o2ring.ppg_fs` where a human can see it.
@@ -1166,6 +1174,13 @@ class O2PpgGrid:
 
     The emitted ns is ACCUMULATED, never `idx * step`, so shortening the step cannot retroactively move a
     sample already written — the column is strictly increasing by construction, which parsing depends on.
+
+    ⚠️ AND THE COMPARISON WITH THE HOST USES THAT SAME ACCUMULATED ns (2026-12-20). It used the index until
+    then: `target = elapsed / step - …`, with TODAY's step over the WHOLE session. Each small move of the
+    step so moved the target of every hour before it. A step 0.1 % longer put the target 28 s back after
+    8 h, and the grid then wrote the next 28 s of REAL LOSS back-to-back, which the Clock Contract forbids.
+    A shorter step invented a gap of the same size. Over 62 recorded nights the column left the host clock
+    by 19.5 s on the median night and by 191 s on the worst, and on 40 nights by more than 10 s.
     """
 
     def __init__(self, fs: float | None = None, gap_min_s: float | None = None):
@@ -1179,21 +1194,20 @@ class O2PpgGrid:
         self.t0: "_dt.datetime | None" = None  # host arrival mapped to grid index 0 (session anchor)
         self.gaps = 0
         self.lost = 0
-        # A SEPARATE anchor for the rate estimate, reset by every inserted gap. The two mechanisms must
-        # not share one: an inserted gap raises `idx` while elapsed is unchanged, so estimating across it
-        # lowers the apparent period, which raises the rate, which makes `target` outrun `idx` and inserts
-        # MORE gaps — a runaway that measured +1.04 % inflation and 118 phantom gaps on a ZERO-LOSS
-        # jitter stream. Measuring only loss-free stretches removes the feedback path entirely: within
-        # one, `idx` advances solely by arrivals, so the estimate is the ring's true rate and nothing the
-        # gap branch does can bias it. A link too lossy to hold a clean stretch simply keeps the
-        # configured step — the status quo, which is the right thing to degrade to.
-        self.est_t0: "_dt.datetime | None" = None
-        self.est_idx0 = 0
+        self.ns0 = 0  # the ns that stands at `t0`; `resume` moves both
+        # The rate estimate: samples over host seconds, both forgotten with `_O2PPG_EST_WIN_S`. A reply
+        # that opens after a gap adds to neither, because the time of a gap carries no samples. Without
+        # that rule a loss lowers the apparent rate.
+        self.last_arr: "_dt.datetime | None" = None
+        self.est_s = 0.0
+        self.est_n = 0.0
+        self.rate_step_s = self.step_s
 
     @property
     def fs(self) -> float:
-        """The rate currently being written — measured once the session is long enough to measure."""
-        return 1.0 / self.step_s
+        """The MEASURED row rate, once the session is long enough to measure. The step being written also
+        carries the small pull of `_track`, which is a phase and not a rate, so it stays out of this."""
+        return 1.0 / self.rate_step_s
 
     def resume(self, last_ns: int, last_phone_ms: float) -> None:
         """Continue the timeline of a file that THIS grid did not write (Shrike report 853 S1).
@@ -1207,9 +1221,8 @@ class O2PpgGrid:
         it as an honest gap, exactly as a reconnect inside one process does."""
         at = _dt.datetime(1970, 1, 1) + _dt.timedelta(milliseconds=last_phone_ms)
         self.idx = 0
-        self.ns = last_ns + int(round(self.step_s * 1e9))
+        self.ns = self.ns0 = last_ns + int(round(self.step_s * 1e9))
         self.t0 = at + _dt.timedelta(seconds=self.step_s)
-        self.est_t0, self.est_idx0 = self.t0, self.idx
 
     def frame(self, arr: _dt.datetime, nps: int) -> list[int]:
         """Absorb one frame of `nps` samples that arrived at `arr`; return their sensor_ns, in order.
@@ -1217,48 +1230,47 @@ class O2PpgGrid:
         The frame's samples are back-timed to END at `arr`, so it covers [arr - (nps-1)*step, arr]."""
         if self.t0 is None:
             self.t0 = arr - _dt.timedelta(seconds=(nps - 1) * self.step_s)
-            self.est_t0, self.est_idx0 = self.t0, 0
-        elapsed = (arr - self.t0).total_seconds()
-        # Where this frame's FIRST sample should sit, per the host clock. Measured against the SESSION
+        # How far this frame's FIRST sample sits behind the host clock. Measured against the SESSION
         # anchor, not the previous frame: the advance is one-sided, so comparing consecutive arrivals
         # RECTIFIED symmetric BLE jitter into monotonic inflation (+210 s over 11.18 h of real corpus,
         # with rows/wall at nominal — i.e. nothing was actually lost). Anchored, jitter cancels.
-        target = int(round(elapsed / self.step_s - (nps - 1)))
+        behind = (arr - self.t0).total_seconds() - (nps - 1) * self.step_s - (self.ns - self.ns0) / 1e9
         step_ns = int(round(self.step_s * 1e9))
-        if target - self.idx > self.gap_min_s / self.step_s:
-            n = target - self.idx
+        if behind > self.gap_min_s:
+            n = int(round(behind / self.step_s))
             self.idx += n
             self.ns += n * step_ns
             self.gaps += 1
             self.lost += n
-            # Time was lost, so the stretch we were measuring the rate over is no longer loss-free.
-            # Start a new one HERE: this frame's first sample now sits at `arr - (nps-1)*step`.
-            self.est_t0 = arr - _dt.timedelta(seconds=(nps - 1) * self.step_s)
-            self.est_idx0 = self.idx
+            behind -= n * self.step_s
+        elif self.last_arr is not None:
+            self._measure((arr - self.last_arr).total_seconds(), nps)
+        self.last_arr = arr
         out = []
         for _ in range(nps):
             out.append(self.ns)
             self.ns += step_ns
             self.idx += 1
-        self._re_estimate(arr)
+        self._track(behind)
         return out
 
-    def _re_estimate(self, arr: _dt.datetime) -> None:
-        """Pull the step toward the rate the ring is ACTUALLY running at, over the current loss-free
-        stretch. `est_idx0` sits at `est_t0` and the sample just written sits at `arr`, and no gap has
-        been inserted in between — so `idx` advanced by arrivals alone and the ratio is the true period."""
-        n = self.idx - 1 - self.est_idx0
-        if n < 1 or self.est_t0 is None:
-            return
-        span = (arr - self.est_t0).total_seconds()
-        if span < _O2PPG_EST_MIN_S:
-            return
-        obs = span / n
-        lo = 1.0 / (self.nominal_fs * (1 + _O2PPG_EST_BAND))
-        hi = 1.0 / (self.nominal_fs * (1 - _O2PPG_EST_BAND))
-        obs = min(max(obs, lo), hi)
+    def _measure(self, dt_s: float, nps: int) -> None:
+        """Add one loss-free reply to the rate estimate: `nps` samples in `dt_s` host seconds."""
+        keep = min(max(0.0, 1.0 - dt_s / _O2PPG_EST_WIN_S), 1.0)  # the host clock can step back
+        self.est_s = self.est_s * keep + dt_s
+        self.est_n = self.est_n * keep + nps
+        if self.est_s >= _O2PPG_EST_MIN_S:
+            lo = 1.0 / (self.nominal_fs * (1 + _O2PPG_EST_BAND))
+            hi = 1.0 / (self.nominal_fs * (1 - _O2PPG_EST_BAND))
+            self.rate_step_s = min(max(self.est_s / self.est_n, lo), hi)
+
+    def _track(self, behind: float) -> None:
+        """Set the step of the NEXT frame: the measured period, plus a small share of what the grid still
+        stands behind the host clock. The share is what keeps the column on the clock: the rate alone
+        leaves each past error in place, and the gap rule sees only an error in one direction."""
+        pull = min(max(behind / _O2PPG_PHASE_TAU_S, -_O2PPG_PHASE_MAX), _O2PPG_PHASE_MAX)
         slew = self.step_s * _O2PPG_EST_SLEW
-        self.step_s = min(max(obs, self.step_s - slew), self.step_s + slew)
+        self.step_s = min(max(self.rate_step_s * (1.0 + pull), self.step_s - slew), self.step_s + slew)
 
 
 # Same one-link constraint for Polar (H10 / Verity) offline-recording pulls over PS-FTP: a device address
