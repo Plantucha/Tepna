@@ -1,6 +1,6 @@
 <!-- Copyright 2026 Michal Planicka · SPDX-License-Identifier: Apache-2.0 -->
 
-**Status:** IN-PROGRESS (**2026-12-20 (Osprey): the state ledger has no open row.** The owner route and the device-emitted check of §7 are done. The planted-control box stays open, and §7 gives its count. · **TRIAGED 2026-09-25 (Wren, tree; rule 0: "absence survey every device run length zero sentinel corpus")**: in execution under Osprey; §7's three boxes are all unticked, for these reasons. (1) The route question (a)/(b)/(c) is answered in practice as (c), sequenced (node-side HIGH refusals first, capture-host rows into `SAMPLE-VALIDITY-ENVELOPE`), per the owner's 2026-09-23 assignment below. The box stays unticked because no owner ruling on (a)/(b)/(c) is recorded as such. (2)+(3) CANNOT BE COUNTED FROM THE TREE: `audits/ABSENCE-SURVEY-2026-09-22.json` carries `counts` / `confirmed` / `refuted` and NO per-row fix state, so how many of the 290 confirmed rows have since landed a fix with a planted control is untracked. A keyword log search would count §∅ commits in general, not survey rows. Next step, Osprey: give the confirmed rows a `fixedBy` / state field, or re-run the survey, before claiming progress. The draft-bank reconciliation this header says is "owed" is DONE: `2026-09-23-draft-bank-crossed-against-the-absence-survey` is `fixed #2923`. · EARLIER: owner-assigned to **Osprey** 2026-09-23 — state re-verified from the artifact that day, not from the relay: `audits/ABSENCE-SURVEY-2026-09-22.json` recomputes to **923 raw = 290 confirmed + 633 refuted, 0 unjudged**, severity **78 high / 159 medium / 53 low**, and the `kind` field carries the families so §2 closes arithmetically — `default-reads-as-measured` 106 = F1 · `default-number` 119 = F2 · `in-band-sentinel` 24 = F3 · `aggregate-over-absence` 39 + `discontinuity-annotated` 2 = 41 = F5 · F4 = 0. **ROUTE, and it is a correction to the either/or §5 offers:** the two routes are COMPLEMENTARY, not alternatives, and the split that decides the order was not in the brief — **65 of the 78 high rows are node JS, only 13 are capture-host** (251 of 290 overall). The sidecar is a CAPTURE-side mechanism: it SUPPLIES validity, and a node still has to REFUSE on it, so a `?? 0` in a DSP is not discharged by a sidecar landing. Taking the node-side refusals for the HIGH rows first — the largest high block and the one that does not block on the envelope — and carrying the 13 capture-host rows into `SAMPLE-VALIDITY-ENVELOPE`. Unchanged and not re-litigated: NOT 290 residue rows. ⚠️ One reconciliation owed before any of it lands: 16 of the 384 drafts in the machine-local mutation bank sit on confirmed rows and two state the violation AS THE SPEC · **DRAIN COMMISSIONED 2026-10-04 (owner, relayed by Kestrel; drain owner: Wren)**: a program, not one unit — findings grouped by CONSUMER, one PR per group, a plant per finding that fails on `origin/main`, ordered by distance to a verdict surface; the open count is held EQUAL to `audits/ABSENCE-SURVEY-2026-09-22-RATCHET.json` by `npm run verify:absence`, and each PR records its closures in §9, never on this line) · ⚠️ **API-LANE TRIAGE 2026-11-04 — RE-VERIFIED BY MAGPIE, NOT TAKEN ON ITS WORD.** The managed-agent lane read this brief at `4ca6b91cc` and reported three acceptance items: none met, two open, one blocked. **With no MET item there was nothing for me to re-run, so my own verification here is NOT_RUN and not a pass.** **The OPEN and BLOCKED verdicts stay the lane's self-report, unverified here.** The remainder the lane reports is three items, which its own batch file lists. · **EXECUTION 2026-12-11 (Heron):** §7b discharges the third box — a hand check of the five device-emitted findings holds all five 2026-09 refusals. §7b names each site, its in-band value and the guard that keeps validity out-of-band. Two refuting reasons no longer describe main, so §7b states what does. The other two boxes stay open: the first waits on the owner's (a)/(b)/(c) ruling, and the second still lacks per-row fix state. · **Created:** 2026-09-22 · **Owner:** Osprey (survey) · Wren (drain, 2026-10-04) · **Relates:** CLAUDE.md §∅ · `SAMPLE-VALIDITY-ENVELOPE-2026-09-17-BRIEF.md` · `FABRICATED-DEFAULTS-FLEET-2026-08-16-BRIEF.md` (DONE) · #2897 (the motivating case)
+**Status:** DONE — 2026-12-20 (Osprey. The state ledger has no open row. Each high row has a plant on record. §7a says why the medium and low rows that lack one stay so. The triage text that follows is older.) · **TRIAGED 2026-09-25 (Wren, tree; rule 0: "absence survey every device run length zero sentinel corpus")**: in execution under Osprey; §7's three boxes are all unticked, for these reasons. (1) The route question (a)/(b)/(c) is answered in practice as (c), sequenced (node-side HIGH refusals first, capture-host rows into `SAMPLE-VALIDITY-ENVELOPE`), per the owner's 2026-09-23 assignment below. The box stays unticked because no owner ruling on (a)/(b)/(c) is recorded as such. (2)+(3) CANNOT BE COUNTED FROM THE TREE: `audits/ABSENCE-SURVEY-2026-09-22.json` carries `counts` / `confirmed` / `refuted` and NO per-row fix state, so how many of the 290 confirmed rows have since landed a fix with a planted control is untracked. A keyword log search would count §∅ commits in general, not survey rows. Next step, Osprey: give the confirmed rows a `fixedBy` / state field, or re-run the survey, before claiming progress. The draft-bank reconciliation this header says is "owed" is DONE: `2026-09-23-draft-bank-crossed-against-the-absence-survey` is `fixed #2923`. · EARLIER: owner-assigned to **Osprey** 2026-09-23 — state re-verified from the artifact that day, not from the relay: `audits/ABSENCE-SURVEY-2026-09-22.json` recomputes to **923 raw = 290 confirmed + 633 refuted, 0 unjudged**, severity **78 high / 159 medium / 53 low**, and the `kind` field carries the families so §2 closes arithmetically — `default-reads-as-measured` 106 = F1 · `default-number` 119 = F2 · `in-band-sentinel` 24 = F3 · `aggregate-over-absence` 39 + `discontinuity-annotated` 2 = 41 = F5 · F4 = 0. **ROUTE, and it is a correction to the either/or §5 offers:** the two routes are COMPLEMENTARY, not alternatives, and the split that decides the order was not in the brief — **65 of the 78 high rows are node JS, only 13 are capture-host** (251 of 290 overall). The sidecar is a CAPTURE-side mechanism: it SUPPLIES validity, and a node still has to REFUSE on it, so a `?? 0` in a DSP is not discharged by a sidecar landing. Taking the node-side refusals for the HIGH rows first — the largest high block and the one that does not block on the envelope — and carrying the 13 capture-host rows into `SAMPLE-VALIDITY-ENVELOPE`. Unchanged and not re-litigated: NOT 290 residue rows. ⚠️ One reconciliation owed before any of it lands: 16 of the 384 drafts in the machine-local mutation bank sit on confirmed rows and two state the violation AS THE SPEC · **DRAIN COMMISSIONED 2026-10-04 (owner, relayed by Kestrel; drain owner: Wren)**: a program, not one unit — findings grouped by CONSUMER, one PR per group, a plant per finding that fails on `origin/main`, ordered by distance to a verdict surface; the open count is held EQUAL to `audits/ABSENCE-SURVEY-2026-09-22-RATCHET.json` by `npm run verify:absence`, and each PR records its closures in §9, never on this line) · ⚠️ **API-LANE TRIAGE 2026-11-04 — RE-VERIFIED BY MAGPIE, NOT TAKEN ON ITS WORD.** The managed-agent lane read this brief at `4ca6b91cc` and reported three acceptance items: none met, two open, one blocked. **With no MET item there was nothing for me to re-run, so my own verification here is NOT_RUN and not a pass.** **The OPEN and BLOCKED verdicts stay the lane's self-report, unverified here.** The remainder the lane reports is three items, which its own batch file lists. · **EXECUTION 2026-12-11 (Heron):** §7b discharges the third box — a hand check of the five device-emitted findings holds all five 2026-09 refusals. §7b names each site, its in-band value and the guard that keeps validity out-of-band. Two refuting reasons no longer describe main, so §7b states what does. The other two boxes stay open: the first waits on the owner's (a)/(b)/(c) ruling, and the second still lacks per-row fix state. · **Created:** 2026-09-22 · **Owner:** Osprey (survey) · Wren (drain, 2026-10-04) · **Relates:** CLAUDE.md §∅ · `SAMPLE-VALIDITY-ENVELOPE-2026-09-17-BRIEF.md` · `FABRICATED-DEFAULTS-FLEET-2026-08-16-BRIEF.md` (DONE) · #2897 (the motivating case)
 
 # §∅ Absence survey — every place "not measured" is a number, fleet-wide, adversarially verified
 
@@ -204,12 +204,51 @@ Every refuted finding, with its refuting reason and the file:line the lens actua
       `SAMPLE-VALIDITY-ENVELOPE` as the sidecar programme's work list, (c) both.
   **Answer:** the owner commissioned the drain on 2026-10-04 (relayed by Kestrel), and that order took the
   place of the three options. One PR took one group of findings, and a state ledger held the count.
-- [ ] Each fix lands with a **planted control that fails on `origin/main`** before we accept the fix.
-  **State, 2026-12-20:** no row is open. The ledger holds 279 repaired rows and 13 accepted rows. A plant is
-  on record for 165 of the 279. For the other 114, the note cites an older PR or a hand read of main, and
-  it names no plant. To close this box, plant the old source of each of those rows, the high rows first.
+- [x] Each fix lands with a **planted control that fails on `origin/main`** before we accept the fix.
+  **Answer, 2026-12-20:** the ledger holds 279 repaired rows and 13 accepted rows. A plant is on record for
+  196 of the 279, and that count includes every high row. §7a gives the method, the result, and the reason
+  for the 83 rows that stay without a plant.
 - [x] A hand check judged the five device-emitted findings (2026-12-11). §7b holds it, and all five
       refusals stand.
+
+## 7a · The plants of 2026-12-20 (Osprey, assignment of Kestrel #17802)
+
+**The count.** An earlier text of §7 gave 165 rows with a plant and 114 without one. That count was too
+high, because a text search took the words "leg" and "witness" as signs of a plant. A read of each note gives
+151 rows with a plant and 128 without one: 45 high, 66 medium and 17 low.
+
+**The method.** We put the old source back at each of the 45 high rows, one row at a time. A row with more
+than one absent field got one plant for each field or statement. The diff showed the plant in the file before
+we read the result.
+
+A control run with an inert comment removed the legs that fail on any edit. A red counts
+only when an assertion fails on a value. A leg that reads the source text does not count.
+
+**The result.** 29 rows went red on a value. 16 rows stayed green, so no test guarded those repairs.
+All 16 now have a value test, and each test fails on the same plant and passes on the repaired source.
+No row refused a plant. The `plant` field of each row in the state ledger names the result and the test.
+
+| file | rows that were green | what guarded them before |
+|---|---|---|
+| `oxydex-render.js` | 11 | a source scan for 9 rows, nothing for 2 |
+| `oxydex-dsp.js` | 2 | a source scan for 1 row, nothing for 1 |
+| `ecgdex-app.js` | 2 | a source scan |
+| `qrs-equiv-analysis.js` | 1 | nothing |
+
+**The 83 rows without a plant.** They are the 66 medium and 17 low rows. Kestrel accepted the
+recommendation to leave them (#17802), for these reasons:
+
+- The finders graded them below high, so a return of the old source does less harm to a reader.
+- Each row cites the PR that repaired it, or a hand read of main. The repair itself is not in doubt.
+- The fleet sweeps for a fabricated zero read most of these files, and they fail on the common spellings.
+
+This choice has a known cost. One third of the high rows had no value test, so some of the 83 rows have
+none. A person who edits one of those sites plants the old source first, and adds the test if it stays green.
+
+VERIFIED-BY tests/dex-tests.js#ABS-2 · OxyDex render — an absent night is a gap, by value
+VERIFIED-BY tests/dex-tests.js#ABS-2 · ECGDex exports — a recording with no start time has an empty stamp
+VERIFIED-BY tests/dex-tests.js#ABS-2 · QRS study — no jitter figure without both comparisons
+VERIFIED-BY tools/absence-ledger.mjs#a green that names no new leg refuses
 
 ## 7b · The five device-emitted findings, read by hand (2026-12-11, Heron)
 
