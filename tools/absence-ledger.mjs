@@ -1729,6 +1729,26 @@ export const SEEDS = [
     at: 'cohort-worker.js:227',
     state: 'fixed',
     note: "The PulseDex envelope carried an empty event list, and this worker never runs that detector, so the Integrator published a count of 0 events. The key is absent now, and the Integrator reads the channel as `absent` with a null count. Plant: tests/dex-tests.js group 'Cohort worker — a KIND boots and returns a real envelope (DEEP-AUDIT-V-FOLLOWUPS Tier-4)'"
+  },
+  {
+    at: 'oxydex-cross.js:377',
+    state: 'fixed',
+    note: '`pbIndex` divided the episode count by the envelope of the night, so a night with a hole reported a lower rate. The rate is now over the recorded minutes, and `nightWeight` carries the share. Plant: tests/dex-tests.js, the `OxyDex pbIndex` legs, 3 of 5 red on the old source.'
+  },
+  {
+    at: 'oxydex-util.js:173',
+    state: 'fixed',
+    note: 'BOOKKEEPING, hand-read 2026-12-20 by Osprey. An empty window answers null and not 95, and `detectDesatEvents` refuses an index with a null ceiling. The comment at the site (N1-12) holds the measurement.'
+  },
+  {
+    at: 'ppgdex-app.js:1100',
+    state: 'fixed',
+    note: 'BOOKKEEPING, hand-read 2026-12-20 by Osprey. The export moved to ppgdex-dsp.js, and `dicroticNotchPresent` is null when no morphology exists. The page prints a dash for that state.'
+  },
+  {
+    at: 'ppgdex-profile.js:57',
+    state: 'fixed',
+    note: 'BOOKKEEPING, hand-read 2026-12-20 by Osprey. Each age comparison on the page reads `ageEntered` first and names the population prior. The node export files an age, weight or height that nobody entered under `assumedDefaults`. The block that computes BMI from weight and height is hidden in PpgDex.src.html.'
   }
 ];
 
