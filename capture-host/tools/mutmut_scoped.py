@@ -102,6 +102,7 @@ def main(argv: list[str]) -> int:
         lines = lines_of_ranges(head[3]) if head[3:] else None
     except ValueError:
         lines = frozenset()
+    why: str | None
     if lines is not None and not lines:
         why = "the line scope names no line"
     else:
