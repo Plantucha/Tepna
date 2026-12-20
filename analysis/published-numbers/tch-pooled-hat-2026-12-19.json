@@ -261,7 +261,7 @@
      },
      {
       "key": "night.2026-07-23",
-      "share": 5.998226280558994e-05,
+      "share": 0.00005998226280558994,
       "delta": -0.00011068700316396729
      },
      {
@@ -316,8 +316,8 @@
      },
      {
       "key": "night.2026-08-05",
-      "share": 5.260610324036061e-05,
-      "delta": 9.707556273230722e-05
+      "share": 0.00005260610324036061,
+      "delta": 0.00009707556273230722
      },
      {
       "key": "night.2026-08-06",
@@ -1359,8 +1359,8 @@
      },
      {
       "key": "night.2026-11-04",
-      "share": 4.161204897350144e-05,
-      "delta": -4.43741355269367e-05
+      "share": 0.00004161204897350144,
+      "delta": -0.0000443741355269367
      },
      {
       "key": "night.2026-11-05",
@@ -1542,8 +1542,8 @@
      },
      {
       "key": "night.2026-07-22",
-      "share": 1.727327171364015e-05,
-      "delta": 4.026137488111203e-05
+      "share": 0.00001727327171364015,
+      "delta": 0.00004026137488111203
      },
      {
       "key": "night.2026-07-23",
@@ -1802,7 +1802,7 @@
      },
      {
       "key": "night.2026-09-22",
-      "share": 5.872185958979932e-05,
+      "share": 0.00005872185958979932,
       "delta": -0.00013687174276277858
      },
      {
@@ -1857,7 +1857,7 @@
      },
      {
       "key": "night.2026-10-04",
-      "share": 7.823110058675811e-05,
+      "share": 0.00007823110058675811,
       "delta": -0.00018234482270074182
      },
      {
@@ -2033,17 +2033,28 @@
  "corpus": {
   "root": "uploads/trio",
   "resolvable": true,
-  "dataDigest": "dda4c38415ca",
+  "dataDigest": "6f73d6a8e758",
   "treeDigest": "18bba590d37c",
-  "dataFiles": 689,
-  "foldGeneration": "958e0988a8bf",
-  "scopedToNightsRead": 127,
-  "nights": 127,
+  "dataFiles": 796,
+  "foldGeneration": null,
+  "scopedToNightsRead": null,
+  "nights": 185,
   "stamped": 127,
-  "unstamped": 0,
+  "unstamped": 58,
   "codeDigests": [
    "834ffa3acc4cb7bb"
   ],
-  "note": "dataDigest = sha256[0:12] over path\\0sha12(bytes) of every git-tracked file under uploads/trio that is not a .trio-stamp, scoped to the nights read; treeDigest = the same recipe over EVERY git-tracked file under uploads/trio, unscoped and stamps included, which is the inputsDigest the TABLE-PROVENANCE gate recomputes; foldGeneration covers the night set and each night's .trio-stamp codeDigest, so an unstamped night contributes its name and no generation. Re-resolve both with tools/fold-generation.mjs"
+  "note": "dataDigest = sha256[0:12] over path\\0sha12(bytes) of every git-tracked file under uploads/trio that is not a .trio-stamp, scoped to the nights read; treeDigest = the same recipe over EVERY git-tracked file under uploads/trio, unscoped and stamps included, which is the inputsDigest the TABLE-PROVENANCE gate recomputes; foldGeneration covers the night set and each night's .trio-stamp codeDigest, so an unstamped night contributes its name and no generation. Re-resolve both with tools/fold-generation.mjs",
+  "foldGenerationAtCut": "8b95c54f3c7f",
+  "foldGenerationReason": "the record names no nights, so no generation describes the population it read; foldGenerationAtCut covers all 185 night(s) under uploads/trio at the cut",
+  "recovered": {
+   "commit": "49de18879",
+   "namedCommit": "49de18879",
+   "matchedNamedCommit": true,
+   "verifiedBy": "the record's own inputs.digest reproduces over this tree: sha256[0:12] over path\\0sha12(bytes) of all 923 tracked file(s) under uploads/trio reads 18bba590d37c",
+   "note": "the identity above comes from the commit the record names",
+   "by": "tools/fold-generation.mjs",
+   "at": "2026-12-20"
+  }
  }
 }
