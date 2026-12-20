@@ -193,7 +193,34 @@
       corr[k] = c / tLen;
     }
 
+    /* Do beats `k` and `m` both differ from the normal template and agree with EACH OTHER? */
+    const _sameStrangeShape = (/** @type {number} */ k, /** @type {number} */ m) => {
+      const ck = corr[k],
+        cm = corr[m];
+      if (ck == null || cm == null || ck >= 0.6 || cm >= 0.6) return false;
+      const a = peakI[k] - tHalf,
+        b = peakI[m] - tHalf;
+      let sa = 0,
+        sb = 0;
+      for (let j = 0; j < tLen; j++) {
+        sa += int16[a + j];
+        sb += int16[b + j];
+      }
+      let ab = 0,
+        aa = 0,
+        bb = 0;
+      for (let j = 0; j < tLen; j++) {
+        const x = int16[a + j] - sa / tLen,
+          y = int16[b + j] - sb / tLen;
+        ab += x * y;
+        aa += x * x;
+        bb += y * y;
+      }
+      return aa > 0 && bb > 0 && ab / Math.sqrt(aa * bb) >= 0.8;
+    };
+
     // classify
+    const SQI_TYPE_FLOOR = 0.55; // below it a beat is not typed, and no interval to it is measured
     /* ∅ AND NEITHER IS A BEAT THE LOOP NEVER REACHES. The loop below runs k = 1 … n - 2, because
        beat 0 has no left neighbour for `localMedRR` and beat n - 1 has no `rr[k + 1]` for the pause
        test. A default of 'N' then published those two edges as NORMAL beats that nothing examined:
@@ -209,7 +236,7 @@
          burden DOWN, the reassuring direction: a real PVC inside a noisy stretch was counted as
          normal, AND it still inflated the denominator below. 'U' keeps the original refusal and
          drops the false claim. */
-      if (sqi[k] < 0.55) {
+      if (sqi[k] < SQI_TYPE_FLOOR) {
         types[k] = 'U';
         continue;
       }
@@ -238,6 +265,38 @@
       } else if (wide && lowCorr && nextPause > 1.18 && prem < 0.97) {
         types[k] = 'V'; // late/interpolated PVC
       }
+    }
+
+    /* ∅ AN EXTRA DETECTION IS NOT AN EARLY BEAT. An electrode step between two normal beats makes the
+       R-peak search report a third beat. That beat looks early and its shape is strange, so the rule
+       above typed it 'V', and it typed the normal beat after it 'S', because the interval before that
+       beat started at the step. Two facts separate the step from a heartbeat:
+       1. A premature ventricular beat holds the next sinus beat back, so the intervals before and
+          after it fill about two normal intervals together. A step leaves the sinus rhythm alone, so
+          its two intervals fill about ONE. An interpolated beat also fills one, so a WIDE beat stays,
+          and so does a beat with the shape of a strange beat beside it: a ventricular run repeats
+          one shape and noise does not.
+       2. An interval is measured only when both of its ends are heartbeats. When the SQI floor above
+          refuses a neighbour, the prematurity rests on a detection that this function does not trust.
+       The verdict is 'U', never 'N': the beat leaves the burden and the coverage states the loss.
+       This pass reads the types of the first pass, so its order does not change the answer. */
+    const typed = types.slice();
+    const extra = new Uint8Array(n);
+    for (let k = 1; k < n - 1; k++) {
+      if (typed[k] !== 'V' && typed[k] !== 'S') continue;
+      const lm = /** @type {number} */ (localMedRR(rr, k, 8)); // a typed beat has one, from the pass above
+      if (typed[k] === 'V') {
+        const oneInterval = rr[k] < 0.84 * lm && rr[k] + rr[k + 1] < 1.3 * lm;
+        const wide = qrsW[k] > /** @type {number} */ (medW) * 1.6;
+        if (oneInterval && !wide && !_sameStrangeShape(k, k + 1) && !_sameStrangeShape(k, k - 1)) {
+          types[k] = 'U';
+          extra[k] = 1;
+        } else if (sqi[k - 1] < SQI_TYPE_FLOOR || sqi[k + 1] < SQI_TYPE_FLOOR) types[k] = 'U';
+      } else if (extra[k - 1]) {
+        // measure this beat from the beat BEFORE the extra detection
+        if (k < 2 || sqi[k - 2] < SQI_TYPE_FLOOR) types[k] = 'U';
+        else if (rr[k - 1] + rr[k] >= 0.84 * lm) types[k] = 'N';
+      } else if (sqi[k - 1] < SQI_TYPE_FLOOR) types[k] = 'U';
     }
 
     // rhythm aggregation

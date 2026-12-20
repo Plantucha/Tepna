@@ -23497,16 +23497,18 @@
       /* UPDATED 2026-11-29 by residue `2026-11-28-ecgdex-morph-edge-beats-default-to-normal`. Beat 0
          and beat 39 are the two the classify loop never reaches, so they are 'U' now and were 'N'
          before. The 8 dirty beats below are unchanged, and the counts read 10 rather than 8. */
-      T.eq('the 8 unclassifiable beats and the 2 unreached edges are their own state', JSON.stringify({ N: counts.N, V: counts.V, U: counts.U }), '{"N":26,"V":4,"U":10}');
-      T.eq('the basis is published beside the burden', JSON.stringify({ a: r.beatsAssessed, u: r.beatsUnassessed }), '{"a":30,"u":10}');
+      T.eq('the 8 unclassifiable beats, the PVC beside them and the 2 unreached edges are their own state', JSON.stringify({ N: counts.N, V: counts.V, U: counts.U }), '{"N":26,"V":3,"U":11}');
+      T.eq('the basis is published beside the burden', JSON.stringify({ a: r.beatsAssessed, u: r.beatsUnassessed }), '{"a":29,"u":11}');
 
       /* PRE-STATED. Four PVCs are detected in both versions — the fifth, at beat 27, is invisible to
          both. The burden is 4 over the 32 beats actually assessed = 12.5 %. Counting the 8
          unassessable beats in the denominator, where they could never reach the numerator, reported
          10.0 % instead: a 20 % UNDERSTATEMENT, and these figures drive severity bands at 0.5 % and
          3 %, so the dilution runs toward the reassuring side of a threshold. */
-      var detected = 4,
-        assessed = 30,
+      /* UPDATED 2026-12-20: beat 19 is a PVC whose NEXT beat the SQI floor refuses, so its pause is
+         not measured. It is unassessed now, and three PVCs over 29 beats stay. */
+      var detected = 3,
+        assessed = 29,
         allBeats = 40;
       T.eq('the burden is a rate over the beats that were ASSESSED', JSON.stringify({ n: r.nPVC, b: r.pvcBurden }), JSON.stringify({ n: detected, b: +((detected / assessed) * 100).toFixed(2) }));
       var dilutedByAbsence = +((detected / allBeats) * 100).toFixed(2);
@@ -23521,6 +23523,134 @@
          skipped them for: beat 0 has no left neighbour and beat 39 has no next RR at any sqi. */
       T.eq('control: an all-clean record leaves only the 2 unreached edges unassessed', JSON.stringify({ u: rc.beatsUnassessed, a: rc.beatsAssessed }), JSON.stringify({ u: 2, a: allBeats - 2 }));
       T.ok('control: …and it still finds the ectopy — the refusal did not blunt the detector', rc.nPVC >= detected, 'nPVC ' + rc.nPVC);
+    });
+    /* ── AN ELECTRODE STEP BETWEEN TWO NORMAL BEATS IS NOT AN EARLY BEAT. The detector reports a third
+       beat there. `classifyBeats` typed the step 'V' and the on-time beat after it 'S', so a night of
+       steps read as a night of ectopy. The signal is made up, and each case states its own answer. */
+    group('ECGDex beat typing — an extra detection between two on-time beats is not ectopy', 'ecgdex-morph · extra detection', function (T) {
+      var M = env.ECGMorph || (env.ECGDex && env.ECGDex.ECGMorph);
+      if (!M || typeof M.classifyBeats !== 'function') {
+        T.skip('ECGMorph.classifyBeats exposed', 'ECGMorph not co-loaded in this runner');
+        return;
+      }
+      var fs = 130;
+      /* `seq` holds one [interval in ms, shape, sqi] for each beat. Shapes: N is the normal narrow peak,
+         T a narrow step (strange, not wide), W a wide inverted beat, R a narrow inverted beat. */
+      var run = function (seq) {
+        var refIdx = [],
+          rr = [],
+          sqi = [],
+          t = 3 * fs;
+        seq.forEach(function (b) {
+          t += (b[0] / 1000) * fs;
+          refIdx.push(Math.round(t));
+          rr.push(b[0]);
+          sqi.push(b[2] == null ? 0.9 : b[2]);
+        });
+        var len = Math.round(t) + 3 * fs,
+          int16 = new Int16Array(len),
+          bp = new Int16Array(len);
+        seq.forEach(function (b, k) {
+          var c = refIdx[k],
+            w = b[1] === 'W' ? 14 : 5;
+          for (var j = -w; j <= w; j++) {
+            var v = Math.round(900 * Math.cos((j / w) * 1.57));
+            bp[c + j] = v;
+            if (b[1] === 'N') int16[c + j] = v;
+            else if (b[1] !== 'T') int16[c + j] = -v;
+          }
+          if (b[1] === 'T') for (var q = 0; q <= 20; q++) int16[c + q] = Math.round(900 * (1 - q / 21));
+        });
+        return M.classifyBeats(int16, bp, fs, refIdx, rr, sqi);
+      };
+      var pad = function (mid) {
+        var a = [];
+        for (var i = 0; i < 14; i++) a.push([1000, 'N']);
+        return a.concat(
+          mid,
+          a.map(function (b) {
+            return b.slice();
+          })
+        );
+      };
+      var mid = function (r, n) {
+        return r.types.slice(14, 14 + n).join('');
+      };
+      var step = run(
+        pad([
+          [450, 'T'],
+          [550, 'N']
+        ])
+      );
+      T.eq('a step between two on-time beats is unassessed, and the beat after it is normal', mid(step, 2), 'UN');
+      T.eq('…so it adds no PVC and no PAC, and the coverage states the loss', JSON.stringify([step.nPVC, step.nPAC, step.beatsUnassessed]), JSON.stringify([0, 0, 3]));
+      var late = run(
+        pad([
+          [700, 'T'],
+          [300, 'N']
+        ])
+      );
+      T.eq('the same step late in the interval reads the same', mid(late, 2), 'UN');
+      var pac = run(
+        pad([
+          [300, 'T'],
+          [350, 'N'],
+          [1300, 'N']
+        ])
+      );
+      T.eq('a beat that is early from the beat BEFORE the step keeps its PAC', mid(pac, 3), 'USN');
+
+      // CONTROLS — a real early beat must stay a PVC
+      var pvc = run(
+        pad([
+          [600, 'R'],
+          [1400, 'N']
+        ])
+      );
+      T.eq('control: a narrow strange beat that holds the next beat back is a PVC', mid(pvc, 2), 'VN');
+      var ip = run(
+        pad([
+          [500, 'W'],
+          [500, 'N']
+        ])
+      );
+      T.eq('control: a WIDE interpolated beat is still a PVC', mid(ip, 1), 'V');
+      var vt = run(
+        pad([
+          [550, 'R'],
+          [550, 'R'],
+          [550, 'R'],
+          [550, 'R'],
+          [1300, 'N']
+        ])
+      );
+      T.eq('control: a run of one repeated strange shape is still a ventricular run', JSON.stringify([mid(vt, 4), vt.runsGE3]), JSON.stringify(['VVVV', 1]));
+
+      // A NEIGHBOUR THE FLOOR REFUSES BOUNDS NO INTERVAL
+      var before = pad([
+        [600, 'R'],
+        [1400, 'N']
+      ]);
+      before[13][2] = 0.3;
+      T.eq('a strange beat after a refused beat is unassessed', mid(run(before), 1), 'U');
+      var after = pad([
+        [600, 'R'],
+        [1400, 'N', 0.3]
+      ]);
+      T.eq('a strange beat before a refused beat is unassessed', mid(run(after), 1), 'U');
+      var early = pad([
+        [600, 'N'],
+        [1400, 'N']
+      ]);
+      T.eq('control: an early normal shape between clean beats is a PAC', mid(run(early), 2), 'SN');
+      early[13][2] = 0.3;
+      T.eq('an early normal shape after a refused beat is unassessed', mid(run(early), 1), 'U');
+      var dirtyStep = pad([
+        [450, 'T'],
+        [550, 'N']
+      ]);
+      dirtyStep[13][2] = 0.3;
+      T.eq('a beat after a step is unassessed when the beat before the step is refused', mid(run(dirtyStep), 2), 'UU');
     });
     /* ── ∅ AND A BEAT THE LOOP NEVER REACHED IS NOT A NORMAL BEAT EITHER. Residue row
        `2026-11-28-ecgdex-morph-edge-beats-default-to-normal`. `classifyBeats` filled every type with
