@@ -1,24 +1,24 @@
 {
   "night": "2026-08-11",
-  "packets": 162285,
+  "packets": 160353,
   "files": 45,
   "devices": [
     {
       "device": "Polar H10 02849638",
-      "anchors": 89916,
+      "anchors": 87984,
       "ok": true,
       "independent": true,
-      "spreadMs": 1075.53,
-      "ppm": -21.5,
+      "spreadMs": 1062.1,
+      "ppm": -21.7,
       "maxStepMs": 50.8,
       "plausibleCrystal": true,
       "deviceDrawn": false,
       "drawnShare": 0.024,
-      "offsetMs": 946670399807.7,
-      "offsetMadMs": 147.4,
+      "offsetMs": 946670399813.8,
+      "offsetMadMs": 144.5,
       "t0DevMs": 839814021959,
       "t0HostMs": 1786484422102,
-      "spanSec": 28182
+      "spanSec": 27577
     },
     {
       "device": "Polar Verity Sense",
@@ -44,10 +44,10 @@
       "independent": true,
       "spreadMs": 72940,
       "ppm": 2996.6,
-      "maxStepMs": 1111,
+      "maxStepMs": 34147,
       "plausibleCrystal": false,
       "deviceDrawn": true,
-      "drawnShare": 0.99,
+      "drawnShare": 0.995,
       "offsetMs": 1786484513959,
       "offsetMadMs": 33631,
       "t0DevMs": 1000,
@@ -67,7 +67,8 @@
     "csv": "Wellue_O2Ring-S_S8AW2100_20260811214053_SPO2.csv",
     "reportedOffsetS": null,
     "deltaS": null,
-    "driftAllowanceS": 0,
+    "driftAllowanceS": null,
+    "driftAllowanceReason": "drift unmeasured (no ring-clock sidecar)",
     "disagrees": null
   }
 }

@@ -56,7 +56,10 @@
     }
   ],
   "ringClock": {
-    "files": 35,
+    "refused": null,
+    "filesMatched": 35,
+    "filesRead": 35,
+    "rowsSeen": 364,
     "reads": 43,
     "pushes": 2,
     "resets": 0,
@@ -64,9 +67,11 @@
     "firstOffsetS": -1.2,
     "lastOffsetS": -1.1,
     "driftS": 0.1,
+    "driftSReason": null,
     "firstReadMs": 1788989397247,
     "lastReadMs": 1789014555073,
     "spanH": 7,
+    "spanHReason": null,
     "rows": [
       {
         "tMs": 1788989396215,

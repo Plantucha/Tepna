@@ -1,6 +1,6 @@
 {
   "night": "2026-08-28",
-  "packets": 134844,
+  "packets": 131590,
   "files": 343,
   "devices": [
     {
@@ -22,33 +22,32 @@
     },
     {
       "device": "Polar Verity Sense",
-      "anchors": 54359,
+      "anchors": 51105,
       "ok": true,
       "independent": true,
-      "spreadMs": 4568.29,
-      "ppm": -21.1,
+      "spreadMs": 4508.8,
+      "ppm": -22.3,
       "maxStepMs": 139.4,
       "plausibleCrystal": true,
       "deviceDrawn": false,
       "drawnShare": 0.003,
-      "offsetMs": 946670400470.2,
-      "offsetMadMs": 193.5,
+      "offsetMs": 946670400494.2,
+      "offsetMadMs": 183.8,
       "t0DevMs": 841288947817,
       "t0HostMs": 1787959348696,
-      "spanSec": 30064
+      "spanSec": 28169
     },
     {
       "device": "Wellue O2Ring-S",
       "anchors": 16914,
-      "ok": false,
-      "reason": "implausible host/device rate -1007993 ppm (bound ±50000) — columns are probably not host+device",
-      "independent": null,
-      "spreadMs": null,
-      "ppm": -1007993.2,
-      "maxStepMs": null,
+      "ok": true,
+      "independent": true,
+      "spreadMs": 12955597,
+      "ppm": 3657.6,
+      "maxStepMs": 26248,
       "plausibleCrystal": false,
-      "deviceDrawn": null,
-      "drawnShare": null,
+      "deviceDrawn": true,
+      "drawnShare": 0.978,
       "offsetMs": 1787968123930,
       "offsetMadMs": 8653679,
       "t0DevMs": 1000,
@@ -57,7 +56,10 @@
     }
   ],
   "ringClock": {
-    "files": 298,
+    "refused": null,
+    "filesMatched": 298,
+    "filesRead": 298,
+    "rowsSeen": 1159,
     "reads": 184,
     "pushes": 525,
     "resets": 12,
@@ -65,9 +67,11 @@
     "firstOffsetS": -1.4,
     "lastOffsetS": -4.1,
     "driftS": -2.7,
+    "driftSReason": null,
     "firstReadMs": 1787959347377,
     "lastReadMs": 1787984376053,
     "spanH": 7,
+    "spanHReason": null,
     "rows": [
       {
         "tMs": 1787959346390,
@@ -4669,6 +4673,7 @@
     "reportedOffsetS": -4.1,
     "deltaS": -18.9,
     "driftAllowanceS": 2.7,
+    "driftAllowanceReason": null,
     "disagrees": true
   }
 }

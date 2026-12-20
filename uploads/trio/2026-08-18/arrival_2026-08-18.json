@@ -44,10 +44,10 @@
       "independent": true,
       "spreadMs": 93712,
       "ppm": 3378.4,
-      "maxStepMs": 5917,
+      "maxStepMs": 42157,
       "plausibleCrystal": false,
       "deviceDrawn": true,
-      "drawnShare": 0.988,
+      "drawnShare": 0.992,
       "offsetMs": 1787087129933,
       "offsetMadMs": 980,
       "t0DevMs": 1000,
@@ -67,7 +67,8 @@
     "csv": "Wellue_O2Ring-S_S8AW2100_20260818210740_SPO2.csv",
     "reportedOffsetS": null,
     "deltaS": null,
-    "driftAllowanceS": 0,
+    "driftAllowanceS": null,
+    "driftAllowanceReason": "drift unmeasured (no ring-clock sidecar)",
     "disagrees": null
   }
 }

@@ -57,7 +57,10 @@
     }
   ],
   "ringClock": {
-    "files": 21,
+    "refused": null,
+    "filesMatched": 21,
+    "filesRead": 21,
+    "rowsSeen": 321,
     "reads": 71,
     "pushes": 9,
     "resets": 0,
@@ -65,9 +68,11 @@
     "firstOffsetS": -0.2,
     "lastOffsetS": -1.1,
     "driftS": -0.9,
+    "driftSReason": null,
     "firstReadMs": 1787686624153,
     "lastReadMs": 1787726397091,
     "spanH": 11,
+    "spanHReason": null,
     "rows": [
       {
         "tMs": 1787686623581,
@@ -839,6 +844,7 @@
     "reportedOffsetS": -1.1,
     "deltaS": 288.1,
     "driftAllowanceS": 0.9,
+    "driftAllowanceReason": null,
     "disagrees": true
   }
 }

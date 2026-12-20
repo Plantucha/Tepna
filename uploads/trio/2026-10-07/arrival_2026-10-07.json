@@ -42,12 +42,12 @@
       "anchors": 32239,
       "ok": true,
       "independent": true,
-      "spreadMs": 1612,
+      "spreadMs": 1600,
       "ppm": -16.6,
       "maxStepMs": 560,
       "plausibleCrystal": true,
       "deviceDrawn": true,
-      "drawnShare": 0.997,
+      "drawnShare": 0.998,
       "offsetMs": 1791401282428,
       "offsetMadMs": 213,
       "t0DevMs": 1000,
@@ -56,7 +56,10 @@
     }
   ],
   "ringClock": {
-    "files": 2,
+    "refused": null,
+    "filesMatched": 2,
+    "filesRead": 2,
+    "rowsSeen": 225,
     "reads": 55,
     "pushes": 2,
     "resets": 0,
@@ -64,9 +67,11 @@
     "firstOffsetS": -0.6,
     "lastOffsetS": -0.8,
     "driftS": -0.2,
+    "driftSReason": null,
     "firstReadMs": 1791401247588,
     "lastReadMs": 1791433671823,
     "spanH": 9,
+    "spanHReason": null,
     "rows": [
       {
         "tMs": 1791401246956,
@@ -643,6 +648,7 @@
     "reportedOffsetS": -0.8,
     "deltaS": 3.8,
     "driftAllowanceS": 0.2,
+    "driftAllowanceReason": null,
     "disagrees": true
   }
 }

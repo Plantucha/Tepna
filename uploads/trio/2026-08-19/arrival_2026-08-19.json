@@ -1,41 +1,24 @@
 {
   "night": "2026-08-19",
-  "packets": 108909,
+  "packets": 68736,
   "files": 71,
   "devices": [
     {
       "device": "Polar H10 02849638",
-      "anchors": 70420,
+      "anchors": 40197,
       "ok": true,
       "independent": true,
-      "spreadMs": 20597.11,
-      "ppm": -9.7,
-      "maxStepMs": 17433.3,
+      "spreadMs": 760.07,
+      "ppm": -8.3,
+      "maxStepMs": 52.9,
       "plausibleCrystal": true,
       "deviceDrawn": false,
-      "drawnShare": 0.014,
-      "offsetMs": 946670400027.2,
-      "offsetMadMs": 106.5,
+      "drawnShare": 0.024,
+      "offsetMs": 946670400111.4,
+      "offsetMadMs": 58.3,
       "t0DevMs": 840507430937,
       "t0HostMs": 1787177831047,
-      "spanSec": 22160
-    },
-    {
-      "device": "Wellue O2Ring-S",
-      "anchors": 22428,
-      "ok": true,
-      "independent": true,
-      "spreadMs": 127525,
-      "ppm": 5669.4,
-      "maxStepMs": 1196,
-      "plausibleCrystal": false,
-      "deviceDrawn": true,
-      "drawnShare": 0.986,
-      "offsetMs": 1787177932180,
-      "offsetMadMs": 36241,
-      "t0DevMs": 32000,
-      "t0HostMs": 1787177918224,
-      "spanSec": 22624
+      "spanSec": 12684
     },
     {
       "device": "Polar Verity Sense",
@@ -53,6 +36,23 @@
       "t0DevMs": 840507403718,
       "t0HostMs": 1787177805215,
       "spanSec": 9461
+    },
+    {
+      "device": "Wellue O2Ring-S",
+      "anchors": 12478,
+      "ok": true,
+      "independent": true,
+      "spreadMs": 47244,
+      "ppm": 3648.5,
+      "maxStepMs": 36102,
+      "plausibleCrystal": false,
+      "deviceDrawn": true,
+      "drawnShare": 0.993,
+      "offsetMs": 1787177895575,
+      "offsetMadMs": 396,
+      "t0DevMs": 32000,
+      "t0HostMs": 1787177918224,
+      "spanSec": 12596
     }
   ],
   "datTimefit": {
@@ -67,7 +67,8 @@
     "csv": "Wellue_O2Ring-S_S8AW2100_20260819194828_SPO2.csv",
     "reportedOffsetS": null,
     "deltaS": null,
-    "driftAllowanceS": 0,
+    "driftAllowanceS": null,
+    "driftAllowanceReason": "drift unmeasured (no ring-clock sidecar)",
     "disagrees": null
   }
 }

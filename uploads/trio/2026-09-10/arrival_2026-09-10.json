@@ -42,12 +42,12 @@
       "anchors": 28283,
       "ok": true,
       "independent": true,
-      "spreadMs": 4258445,
-      "ppm": 21221.1,
-      "maxStepMs": 4256919,
+      "spreadMs": 4257640,
+      "ppm": 21450,
+      "maxStepMs": 298412.5,
       "plausibleCrystal": false,
       "deviceDrawn": true,
-      "drawnShare": 0.94,
+      "drawnShare": 0.98,
       "offsetMs": 1789072066599,
       "offsetMadMs": 267,
       "t0DevMs": 1000,
@@ -56,17 +56,22 @@
     }
   ],
   "ringClock": {
-    "files": 32,
-    "reads": 53,
-    "pushes": 7,
+    "refused": null,
+    "filesMatched": 32,
+    "filesRead": 32,
+    "rowsSeen": 401,
+    "reads": 49,
+    "pushes": 6,
     "resets": 0,
-    "batteries": 53,
+    "batteries": 49,
     "firstOffsetS": -2.1,
-    "lastOffsetS": -0.3,
-    "driftS": 1.8,
+    "lastOffsetS": 0.2,
+    "driftS": 2.3,
+    "driftSReason": null,
     "firstReadMs": 1789071113136,
-    "lastReadMs": 1789105390328,
-    "spanH": 9.5,
+    "lastReadMs": 1789100171802,
+    "spanH": 8.1,
+    "spanHReason": null,
     "rows": [
       {
         "tMs": 1789071113136,
@@ -587,51 +592,6 @@
         "tMs": 1789100388878,
         "event": "push",
         "offsetS": null
-      },
-      {
-        "tMs": 1789104406602,
-        "event": "read",
-        "offsetS": -3.6
-      },
-      {
-        "tMs": 1789104406603,
-        "event": "battery",
-        "offsetS": null
-      },
-      {
-        "tMs": 1789104635926,
-        "event": "push",
-        "offsetS": null
-      },
-      {
-        "tMs": 1789104636400,
-        "event": "read",
-        "offsetS": -0.4
-      },
-      {
-        "tMs": 1789104636400,
-        "event": "battery",
-        "offsetS": null
-      },
-      {
-        "tMs": 1789104790246,
-        "event": "read",
-        "offsetS": -0.2
-      },
-      {
-        "tMs": 1789104790246,
-        "event": "battery",
-        "offsetS": null
-      },
-      {
-        "tMs": 1789105390328,
-        "event": "read",
-        "offsetS": -0.3
-      },
-      {
-        "tMs": 1789105390328,
-        "event": "battery",
-        "offsetS": null
       }
     ]
   },
@@ -645,9 +605,10 @@
     "pulseErr": 0.238,
     "dat": "Wellue_O2Ring-S_20260910191804_STORED.dat",
     "csv": "Wellue_O2Ring-S_S8AW2100_20260910191811_SPO2.csv",
-    "reportedOffsetS": -0.3,
-    "deltaS": 88.3,
-    "driftAllowanceS": 1.8,
+    "reportedOffsetS": 0.2,
+    "deltaS": 87.8,
+    "driftAllowanceS": 2.3,
+    "driftAllowanceReason": null,
     "disagrees": true
   }
 }
