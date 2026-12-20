@@ -312,6 +312,51 @@ def test_every_run_of_the_diff_gate_generates_under_a_scope():
     assert [c.lineno for c in calls if "scope" not in {k.arg for k in c.keywords}] == []
 
 
+def test_one_run_carries_every_function_of_a_module():
+    """mutmut pays its fixed passes once per command line, so a run inside a per-function loop pays them
+    once per function. That shape spent the CI budget with no survivor found."""
+    tree = ast.parse((HERE / "tools" / "mutate_diff.py").read_text(encoding="utf-8"))
+    per_function = [n for n in ast.walk(tree) if isinstance(n, ast.For) and ast.unparse(n.iter) == "globs"]
+    assert len(per_function) == 3  # the exhausted-budget refusals, the printed names and the judgement
+    inside = [
+        n.lineno
+        for loop in per_function
+        for n in ast.walk(loop)
+        if isinstance(n, ast.Call) and getattr(n.func, "attr", None) == "run_one"
+    ]
+    assert inside == []
+    only = {ast.unparse(k.value) for c in _calls("mutate_diff.py", "run_one") for k in c.keywords if k.arg == "only"}
+    assert {"tuple(globs)", "_slow"} < only  # the module's run, and its one retry over the functions that timed out
+
+
+def test_the_command_line_carries_one_name_or_many():
+    assert M.mutmut_run_argv("py", "d", None, 3, "a.*") == ["py", "-m", "mutmut", "run", "--max-children", "3", "a.*"]
+    assert M.mutmut_run_argv("py", "d", {"x_b", "x_a"}, 3, ("m.x_a*", "m.x_b*")) == [
+        "py",
+        "d",
+        "--scope",
+        "x_a,x_b",
+        "--",
+        "run",
+        "--max-children",
+        "3",
+        "m.x_a*",
+        "m.x_b*",
+    ]
+
+
+def test_a_cut_run_credits_only_a_function_that_it_finished():
+    def scan(matched, under):
+        return {"matched": matched, "underGlob": under}
+
+    assert M.cut_run_finished(scan(4, 4), False) is True
+    assert M.cut_run_finished(scan(1, 1), False) is True
+    assert M.cut_run_finished(scan(3, 4), False) is False
+    # Zero mutants is no completion, and the codes of a reused scratch can be an earlier run's.
+    assert M.cut_run_finished(scan(0, 0), False) is False
+    assert M.cut_run_finished(scan(4, 4), True) is False
+
+
 def test_the_runner_reads_the_generated_file_back():
     for name in ("scratch_name", "mutmut_run_argv", "scope_violation"):
         assert len(_calls("mutate.py", name)) == 1, name

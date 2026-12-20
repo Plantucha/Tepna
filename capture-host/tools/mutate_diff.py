@@ -92,6 +92,7 @@ from mutation_diff import (  # noqa: E402
     baseline_from_ledger,
     clean_run_failures,
     clean_run_refusal,
+    cut_run_finished,
     clean_run_exhaustion_verdict,
     classify,
     diff_key,
@@ -758,36 +759,107 @@ def main(argv=None) -> int:
             _note = prework_unmeasured_note(module, _clean[0], len(globs), _stats_basis)
             _prework_unmeasured.append(_note)
             print(f"  … {_note}", flush=True)
-        # One mutmut invocation per function keeps a single slow function from hiding the others.
-        for g in globs:
-            _attempted += 1
-            # ── PROGRESS, AND WHY IT IS PRINTED BEFORE THE WORK RATHER THAN AFTER ───────────────
-            # A clean function used to print NOTHING: only survivors were reported, from inside the
-            # results parse. So a function that killed everything in 8 s and a function that hung for
-            # two hours produced identical output — none — and the run's own log could not tell them
-            # apart. Measured on run 35367452829 (#2624): last output at 16:36:08 "Generating
-            # mutants", then 2 h 05 m of silence, then exit 143. Nobody could say where the time went,
-            # which is why a granularity change was being considered against an interval no one had
-            # observed.
-            # The line goes BEFORE `run_one` deliberately. Printed after, a hang is still anonymous —
-            # the whole point is that the log NAMES the function currently being mutated, so a kill
-            # mid-run is attributable to one glob instead of to the job.
-            _t0 = time.monotonic()
-            _left = int(GATE_BUDGET_SEC - (time.monotonic() - _gate_t0 - _prework_sec))
-            if _left <= 0:
+        # ── ONE MUTMUT RUN PER MODULE, NOT ONE PER FUNCTION ─────────────────────────────────────
+        # mutmut pays its fixed passes once per command line: it lists every test, then runs the covering
+        # selection clean in ONE process. The first shape here gave each function its own command line "so
+        # one slow function cannot hide the others", and the fixed passes then cost N times. Measured in CI
+        # on #8297: ~11.5 min per function of `verdict.py`, nearly all of it that clean pass, and the 7200 s
+        # budget ran out with no survivor found.
+        # A slow function hides nothing here. mutmut prints each mutant id, so a hang is attributable, and a
+        # run that the cap cuts still reports each function that it finished (`cut_run_finished`).
+        _t0 = time.monotonic()
+        _left = int(GATE_BUDGET_SEC - (_t0 - _gate_t0 - _prework_sec))
+        if _left <= 0:
+            for g in globs:
                 _refused_budget.append(
                     f"{g}: the {GATE_BUDGET_SEC}s gate budget was exhausted before this "
                     f"function could be mutated — not attempted, not a verdict"
                 )
                 print(f"    ⊘ {_refused_budget[-1]}", flush=True)
-                _attempted -= 1
-                continue
-            print(f"    ▸ {g}: mutating…  [{_left}s of the gate budget left]", flush=True)
-            # WALL BOUND: what is left of the gate budget is this invocation's cap. A cap that is hit
-            # comes back with partial counts behind `timed_out`, and the gate refuses on it below.
-            # ONE generation per module, over every function in scope: each glob then finds its scratch.
-            r = mut.run_one(module, only=g, clean=_clean, timeout=max(1, _left), scope=frozenset(stems))
-            _secs = time.monotonic() - _t0
+            continue
+        # PRINTED BEFORE THE WORK, with every name. Printed after it, a hang is anonymous: run 35367452829
+        # (#2624) showed "Generating mutants" and then 2 h 05 m of silence until exit 143.
+        print(
+            f"    ▸ {module}: mutating {len(globs)} function(s) in one run…  [{_left}s of the gate budget left]",
+            flush=True,
+        )
+        for g in globs:
+            print(f"      {g}", flush=True)
+        # WALL BOUND: what is left of the gate budget is this invocation's cap. A cap that is hit
+        # comes back with partial counts behind `timed_out`, and the gate refuses on it below.
+        r = mut.run_one(module, only=tuple(globs), clean=_clean, timeout=max(1, _left), scope=frozenset(stems))
+        # ── A MUTANT WHOSE COST IS A WAIT SPENDS A BOUND THAT NEVER COUNTED THE WAIT ─────────
+        # mutmut's bound is derived from the CLEAN baseline, which never pays a wait only a mutant
+        # can lengthen, so the mutant reads `timeout` however sensitive the suite is — and this
+        # gate refuses on it. The row measured two real ones in `wt-cpdrop-hrn`: a
+        # starved `should_stop` spent a 6.09 s bound on a 5 s grace, and a `None`
+        # `subscribe_timeout_s` ran a 10 s hung read against a 3.21 s bound. Both killers fired
+        # inside 0.7 s once the waits were bounded.
+        #
+        # So a timeout gets ONE retry at the wider bound, alone, inside what is left of the gate
+        # budget. It is cheap because mutmut resets the TIMEOUT verdicts alone when the multiplier
+        # changes and keeps every other one from cache: in the 13-mutant lab the retry cost 6.6 s
+        # and settled all three. A retry that cannot produce a verdict leaves the first one
+        # standing — a timeout the gate already refuses on is the cautious side.
+        _tmo_of = {g: timed_out_in_scope(r.get("results") or "", g) for g in globs}
+        _slow = tuple(g for g in globs if _tmo_of[g])
+        _tmo = [m for g in _slow for m in _tmo_of[g]]
+        if _tmo and not r.get("timed_out"):
+            _left2 = int(GATE_BUDGET_SEC - (time.monotonic() - _gate_t0 - _prework_sec))
+            if _left2 <= 0:
+                print(
+                    f"    ⊘ {len(_tmo)} mutant(s) hit the {mut.TIMEOUT_MULTIPLIER}x bound and the "
+                    f"gate budget is spent — no retry, so they stay UNDECIDED",
+                    flush=True,
+                )
+            else:
+                print(
+                    f"    \N{ALARM CLOCK} {len(_tmo)} mutant(s) hit the {mut.TIMEOUT_MULTIPLIER}x "
+                    f"bound; re-running them at {mut.WIDE_TIMEOUT_MULTIPLIER}x  [{_left2}s left]",
+                    flush=True,
+                )
+                r2 = mut.run_one(
+                    module,
+                    only=_slow,
+                    clean=_clean,
+                    timeout=max(1, _left2),
+                    timeout_multiplier=mut.WIDE_TIMEOUT_MULTIPLIER,
+                    scope=frozenset(stems),
+                )
+                _dead = (
+                    r2.get("error")
+                    or r2.get("refused_memory")
+                    or r2.get("generation_timed_out")
+                    or r2.get("results_timed_out")
+                    or r2.get("timed_out")
+                    or not (r2.get("results") or "").strip()
+                )
+                if _dead:
+                    print(
+                        f"    ! the retry of {module} produced no verdict — the {len(_tmo)} timeout(s) stand",
+                        flush=True,
+                    )
+                else:
+                    _rout = retry_outcome(
+                        _tmo, [m for g in _slow for m in timed_out_in_scope(r2.get("results") or "", g)]
+                    )
+                    _timeout_retry["retried"] += _rout["retried"]
+                    for _k in ("settled", "stillTimingOut", "newlyTimingOut"):
+                        _timeout_retry[_k] += _rout[_k]
+                    print(
+                        f"      the wider bound settled {len(_rout['settled'])} of {_rout['retried']}"
+                        f"; {len(_rout['stillTimingOut']) + len(_rout['newlyTimingOut'])} still timing out",
+                        flush=True,
+                    )
+                    # The SECOND run is the one that gets harvested: its results carry the settled
+                    # mutants' real outcomes, and a mutant that SURVIVES the wider bound is a
+                    # survivor that must block. Never read a kill off the retry counter (#3729).
+                    r = r2
+        # The wall time belongs to the RUN and every function shares it. A function's own cost is the test
+        # time that mutmut recorded for its mutants, printed on its success line.
+        _secs = time.monotonic() - _t0
+        for g in globs:
+            _attempted += 1
             if r.get("refused_memory"):
                 _refused_memory.append(f"{g}: {r['refused_memory']}")
                 print(f"    ⊘ {_refused_memory[-1]}", flush=True)
@@ -810,7 +882,10 @@ def main(argv=None) -> int:
                 _refused_results.append(f"{g}: {r['results_timed_out']}")
                 print(f"    ⊘ {_refused_results[-1]}", flush=True)
                 continue
-            if r.get("timed_out"):
+            if r.get("timed_out") and not cut_run_finished(
+                mmeta.decided_scan(mmeta.read_exit_codes(Path(r["work"]) / "mutants" / f"{module}.meta"), g),
+                bool(r.get("reused_scratch")),
+            ):
                 _refused_budget.append(
                     f"{g}: hit the gate budget after {_secs:.0f}s — partial counts only "
                     f"({r.get('tail', '')[-120:].strip() or 'no output'}). A mutant that never ran "
@@ -819,70 +894,6 @@ def main(argv=None) -> int:
                 print(f"    ⊘ {_refused_budget[-1]}", flush=True)
                 continue
             _ran += 1
-            # ── A MUTANT WHOSE COST IS A WAIT SPENDS A BOUND THAT NEVER COUNTED THE WAIT ─────────
-            # mutmut's bound is derived from the CLEAN baseline, which never pays a wait only a mutant
-            # can lengthen, so the mutant reads `timeout` however sensitive the suite is — and this
-            # gate refuses on it. The row measured two real ones in `wt-cpdrop-hrn`: a
-            # starved `should_stop` spent a 6.09 s bound on a 5 s grace, and a `None`
-            # `subscribe_timeout_s` ran a 10 s hung read against a 3.21 s bound. Both killers fired
-            # inside 0.7 s once the waits were bounded.
-            #
-            # So a timeout gets ONE retry at the wider bound, alone, inside what is left of the gate
-            # budget. It is cheap because mutmut resets the TIMEOUT verdicts alone when the multiplier
-            # changes and keeps every other one from cache: in the 13-mutant lab the retry cost 6.6 s
-            # and settled all three. A retry that cannot produce a verdict leaves the first one
-            # standing — a timeout the gate already refuses on is the cautious side.
-            _tmo = timed_out_in_scope(r.get("results") or "", g)
-            if _tmo:
-                _left2 = int(GATE_BUDGET_SEC - (time.monotonic() - _gate_t0 - _prework_sec))
-                if _left2 <= 0:
-                    print(
-                        f"    ⊘ {len(_tmo)} mutant(s) hit the {mut.TIMEOUT_MULTIPLIER}x bound and the "
-                        f"gate budget is spent — no retry, so they stay UNDECIDED",
-                        flush=True,
-                    )
-                else:
-                    print(
-                        f"    \N{ALARM CLOCK} {len(_tmo)} mutant(s) hit the {mut.TIMEOUT_MULTIPLIER}x "
-                        f"bound; re-running them at {mut.WIDE_TIMEOUT_MULTIPLIER}x  [{_left2}s left]",
-                        flush=True,
-                    )
-                    r2 = mut.run_one(
-                        module,
-                        only=g,
-                        clean=_clean,
-                        timeout=max(1, _left2),
-                        timeout_multiplier=mut.WIDE_TIMEOUT_MULTIPLIER,
-                        scope=frozenset(stems),
-                    )
-                    _dead = (
-                        r2.get("error")
-                        or r2.get("refused_memory")
-                        or r2.get("generation_timed_out")
-                        or r2.get("results_timed_out")
-                        or r2.get("timed_out")
-                        or not (r2.get("results") or "").strip()
-                    )
-                    if _dead:
-                        print(
-                            f"    ! the retry of {g} produced no verdict — the {len(_tmo)} timeout(s) stand",
-                            flush=True,
-                        )
-                    else:
-                        _rout = retry_outcome(_tmo, timed_out_in_scope(r2.get("results") or "", g))
-                        _timeout_retry["retried"] += _rout["retried"]
-                        for _k in ("settled", "stillTimingOut", "newlyTimingOut"):
-                            _timeout_retry[_k] += _rout[_k]
-                        print(
-                            f"      the wider bound settled {len(_rout['settled'])} of {_rout['retried']}"
-                            f"; {len(_rout['stillTimingOut']) + len(_rout['newlyTimingOut'])} still timing out",
-                            flush=True,
-                        )
-                        # The SECOND run is the one that gets harvested: its results carry the settled
-                        # mutants' real outcomes, and a mutant that SURVIVES the wider bound is a
-                        # survivor that must block. Never read a kill off the retry counter (#3729).
-                        r = r2
-                        _secs = time.monotonic() - _t0
             work = Path(r["work"])
             # §3 — run_one returned no error, but did mutmut actually TEST anything? A crash after
             # generation (a collection failure, a bad conftest) leaves the mutants recorded as null in the
@@ -1018,7 +1029,9 @@ def main(argv=None) -> int:
             # mutants in 600 s are different findings, and only the pair separates a wide sweep from a
             # slow one. That distinction is exactly what the granularity question needs and could not
             # get from the old log.
-            print(f"    ✓ {g}: {_tested} mutant(s) decided  [{_secs:.0f}s]", flush=True)
+            _spent = mmeta.mutant_seconds(work / "mutants" / f"{module}.meta", g)
+            _cost = "test time not recorded" if _spent is None else f"{_spent:.0f}s of test time"
+            print(f"    ✓ {g}: {_tested} mutant(s) decided  [{_cost}]", flush=True)
             # ⚠️ `generated`, `decided` and `killed` were declared in `_counts` and ASSIGNED
             # NOWHERE, so every verdict this tool has ever emitted carried three zeros beside a
             # real `survived` — the impossible `generated: 0, decided: 0, survived: 26` block. All

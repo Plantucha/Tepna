@@ -2359,10 +2359,23 @@ def scratch_name(module: str, src_hash: str, scope=None) -> str:
     return f"mut-{module[:-3]}-{src_hash}{tag}"
 
 
-def mutmut_run_argv(python: str, driver, scope, workers: int, glob: str) -> list[str]:
-    """The `mutmut run` command line, through the scoped driver when there is a scope."""
+def mutmut_run_argv(python: str, driver, scope, workers: int, names) -> list[str]:
+    """The `mutmut run` command line, through the scoped driver when there is a scope.
+
+    `names` is one mutant glob or a sequence of them. mutmut takes any number, and it pays its fixed
+    passes once per command line and not once per name."""
     head = [python, str(driver), "--scope", ",".join(sorted(scope)), "--"] if scope else [python, "-m", "mutmut"]
-    return [*head, "run", "--max-children", str(workers), glob]
+    return [*head, "run", "--max-children", str(workers), *([names] if isinstance(names, str) else names)]
+
+
+def cut_run_finished(scan: dict, reused: bool) -> bool:
+    """Whether a run that hit the wall cap still decided EVERY mutant of one function.
+
+    `scan` is `mmeta.decided_scan` for that function. One run carries all the functions of a module, so a
+    cap that cuts the slow one must not discard the survivors of a function that was already complete.
+    Zero mutants under the glob is not completion: nothing was examined there. On a REUSED scratch the
+    codes can come from an earlier run, so a cut run credits nothing."""
+    return not reused and 0 < scan["underGlob"] == scan["matched"]
 
 
 def scope_violation(generated: str, scope) -> "str | None":

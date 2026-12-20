@@ -122,6 +122,19 @@ def killed_count(work: Path, module: str, glob: str) -> int:
     return killed_under_glob(read_exit_codes(Path(work) / "mutants" / f"{module}.meta"), glob)
 
 
+def mutant_seconds(meta_path: Path, glob: str) -> "float | None":
+    """Seconds of test time that mutmut spent on the mutants of one glob, or None when it recorded none.
+
+    One run carries every function of a module, so its wall time says nothing about one function. The
+    meta holds a duration per mutant, and the sum is what separates a slow function from a wide one."""
+    try:
+        durations = json.loads(Path(meta_path).read_bytes())["durations_by_key"]
+        mine = [v for k, v in durations.items() if v is not None and k.startswith(glob.rstrip("*"))]
+        return sum(mine) if mine else None
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        return None
+
+
 def generated_under_glob(mutants_src: str, glob: str) -> int:
     """How many mutants mutmut GENERATED for `glob`, counted in the mutants file it wrote.
 

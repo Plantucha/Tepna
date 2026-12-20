@@ -395,7 +395,7 @@ def _publish_absent_root_reads(tree, names) -> list[str]:
 
 def run_one(
     module: str,
-    only: str | None = None,
+    only: str | tuple[str, ...] | None = None,
     tests_override: list[str] | None = None,
     timeout: int | None = None,
     budget: int = 0,
@@ -405,7 +405,7 @@ def run_one(
     timeout_multiplier: float = TIMEOUT_MULTIPLIER,
     scope: "frozenset[str] | None" = None,
 ) -> dict:
-    """`only` is a mutant-name glob, `tests_override` a hand-picked selection.
+    """`only` is a mutant-name glob or a tuple of them, `tests_override` a hand-picked selection.
 
     Both exist for capture.py, where the name-substring heuristic in `tests_for` is useless — "capture"
     appears in 76 of 78 test files, so scoping buys nothing and a full-suite run per mutant is
