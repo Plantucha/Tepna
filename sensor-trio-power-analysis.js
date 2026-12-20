@@ -1829,6 +1829,15 @@
     e.remove();
     return u;
   };
+  /* One column for each target in TARGETS, so the header cannot name a target the table never computed.
+     §∅ — a target that no N on the grid reached is written as `not-reached`: `Array.join` writes a
+     null as an empty cell, and an empty cell also is what a key that does not exist looks like. */
+  function minNRows(targets, keys, dev, table) {
+    const cell = (v) => (v == null ? 'not-reached' : v);
+    const rows = [['device', 'sigma_rest', 'sigma_dyn', ...targets.map((t) => 'dyn_to_' + t), ...targets.map((t) => 'rest_to_' + t)]];
+    for (const k of keys) rows.push([k, dev[k].sigmaRest, dev[k].sigmaDyn.toFixed(2), ...targets.map((t) => cell(table.dynamic[k][t])), ...targets.map((t) => cell(table.resting[k][t]))]);
+    return rows;
+  }
   function exportCsv() {
     /* §∅ — the export carries the median population beside each sigma, so a reader can tell a cell
        fitted over N-window medians from one fitted over single-window draws. */
@@ -1861,9 +1870,7 @@
     }
     rows.push([]);
     rows.push(['min_N table (smallest N with CI half ≤ target)']);
-    rows.push(['device', 'sigma_rest', 'sigma_dyn', 'dyn_to_0.5', 'dyn_to_1.0', 'rest_to_0.5', 'rest_to_1.0']);
-    for (const k of DKEYS)
-      rows.push([k, DEV[k].sigmaRest, DEV[k].sigmaDyn.toFixed(2), RESULT.minN.dynamic[k][0.5], RESULT.minN.dynamic[k][1.0], RESULT.minN.resting[k][0.5], RESULT.minN.resting[k][1.0]]);
+    rows.push(...minNRows(TARGETS, DKEYS, DEV, RESULT.minN));
     rows.push([]);
     rows.push(['real_window', 'n_s', 'sigma_o2', 'sigma_h10', 'sigma_verity', 'r_HV', 'r_HO', 'r_VO', 'corners', 'corner_coverage_s']);
     RESULT.real.forEach((wn) => {
