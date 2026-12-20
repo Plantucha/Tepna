@@ -229,14 +229,16 @@
        those limits are ±44 %. The card's standing defence — that a low r reflects EDR's narrow nightly
        range and Bland–Altman governs when the spread is small — does not rescue it: by the statistic
        it nominates, the two do not agree. Full per-night table:
-       docs/ECGDEX-RRACC-EDR-AGREEMENT-2026-09-01.md. `experimental` is what that supports. */
+       docs/ECGDEX-RRACC-EDR-AGREEMENT-2026-09-01.md. `experimental` is what that supported.
+       DOWN AGAIN 2026-12-19, to `heuristic` (owner decision): a later check against a reference rate did
+       not support a higher grade. A constant rate came closer to the reference than this method did. */
     rraccRate: {
       label: 'ACC Resp Rate',
       unit: 'br/min',
       goodDirection: 'down',
       depth: 'advanced',
-      evidence: 'experimental',
-      cite: 'Respiration from chest-axis accelerometer FFT (0.15–0.45 Hz) — device-dependent surrogate. Against the 5-min breathing peak of the heart-rate spectrum over 45 real nights: median r 0.07, MAE 2.5 br/min, LoA −4…+7.5 br/min (docs/ECGDEX-RRACC-EDR-AGREEMENT-2026-09-01.md) — not cross-validated by the ECG'
+      evidence: 'heuristic',
+      cite: 'Respiration from chest-axis accelerometer FFT (0.15–0.45 Hz) — device-dependent surrogate. Against the 5-min breathing peak of the heart-rate spectrum over 45 real nights: median r 0.07, MAE 2.5 br/min, LoA −4…+7.5 br/min (docs/ECGDEX-RRACC-EDR-AGREEMENT-2026-09-01.md) — not cross-validated by the ECG. Heuristic since 2026-12-19: against a reference rate, a constant came closer than this method. Read it as a rough guide'
     },
     /* ── Device-HR cross-check card (ecgdex-app.js renderHRValidation) — tiers added 2026-12-02,
        Tern batch 68 A7. These two labels resolved to nothing, so the rows stayed bare (#6481). Each
