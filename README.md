@@ -126,7 +126,7 @@ only a louder one.
 | Tier | Means | Example |
 |---|---|---|
 | **measured** | read off the device | mean SpO₂, mean HR |
-| **validated** | anchored to a published standard | ODI-4 · rMSSD · SDNN · QTc · Time in Range · GMI |
+| **validated** | anchored to a published standard | ODI-4 · rMSSD · SDNN · Time in Range · GMI |
 | **emerging** | published, device-dependent | nonlinear HRV, cardiopulmonary coupling |
 | **experimental** | internally consistent, not externally confirmed | hypoxic burden (fixed-94 % area) |
 | **heuristic** | directional only | VO₂ max estimate from HRV |

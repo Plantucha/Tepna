@@ -432,8 +432,8 @@
   // ENVELOPE-FOLLOWUPS-V §2: each metric self-describes its `evidence` tier (sourced from
   // ecgdex-registry.js) so the Integrator Longitudinal view BADGES the crossnight trend/coupling
   // cards (evBadge reads metrics{}.evidence; an ungraded metric renders unbadged — a COVERAGE-MANDATE
-  // gap). Tiers mirror the registry exactly: rMSSD/SDNN/ln rMSSD/QTc validated · Mean HR measured ·
-  // DFA α1/CVHR index/Decel. capacity emerging.
+  // gap). Tiers mirror the registry exactly: rMSSD/SDNN/ln rMSSD validated · Mean HR measured ·
+  // DFA α1/CVHR index/Decel. capacity emerging · QTc experimental.
   // REGISTRY-PROJECTION Phase 2 (array-node residue): hoisted to module scope + exported as ECG_DEFS
   // below so `registry-defs-parity` can gate it against ECG_REGISTRY. It was function-local, which is
   // why that gate could only ⊘ SKIP. Read-only here — CrossNightEnvelope.build never mutates it.
@@ -443,7 +443,7 @@
     { id: 'lnRMSSD', label: 'ln rMSSD', unit: '', goodDirection: 'up', evidence: 'validated', get: (s) => s.lnrmssd },
     { id: 'hr', label: 'Mean HR', unit: 'bpm', goodDirection: 'down', evidence: 'measured', get: (s) => s.dispHr },
     { id: 'dfaAlpha1', label: 'DFA α1', unit: '', goodDirection: 'up', evidence: 'emerging', get: (s) => s.dfa1 },
-    { id: 'qtc', label: 'QTc', unit: 'ms', goodDirection: 'down', evidence: 'validated', get: qtcOf },
+    { id: 'qtc', label: 'QTc', unit: 'ms', goodDirection: 'down', evidence: 'experimental', get: qtcOf },
     /* IN-2 (Tern batch 58) — the getter REFUSES the index on a record under 90 min and on an
        ambulatory one, and `detectCVHR` can refuse it with its own reason. `reason` names which, so
        the envelope's `refused` block tells a refusal from an index the node never computed. */

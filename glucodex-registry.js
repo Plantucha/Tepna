@@ -315,7 +315,14 @@
     adrr: { label: 'ADRR', unit: '', goodDirection: 'down', depth: 'research', evidence: 'validated', cite: 'Average daily risk range (Kovatchev 2006) — needs ≥2 d' },
     lbgi: { label: 'LBGI', unit: '', goodDirection: 'down', depth: 'advanced', evidence: 'validated', cite: 'Kovatchev low-blood-glucose index' },
     hbgi: { label: 'HBGI', unit: '', goodDirection: 'down', depth: 'advanced', evidence: 'validated', cite: 'Kovatchev high-blood-glucose index' },
-    qtc: { label: 'QTc (ECGDex)', unit: 'ms', goodDirection: 'down', depth: 'research', evidence: 'validated', cite: 'Rate-corrected QT from ECGDex — cross-node fusion value' },
+    qtc: {
+      label: 'QTc (ECGDex)',
+      unit: 'ms',
+      goodDirection: 'down',
+      depth: 'research',
+      evidence: 'experimental',
+      cite: 'Rate-corrected QT from ECGDex, cross-node fusion value; the grade is the ECGDex grade'
+    },
 
     /* ── EMERGING — less standardized / device-dependent ───────────────────── */
     gvp: { label: 'GVP', unit: '%', goodDirection: 'down', depth: 'research', evidence: 'emerging', cite: 'Glucose variability percentage — trace path-length' },
