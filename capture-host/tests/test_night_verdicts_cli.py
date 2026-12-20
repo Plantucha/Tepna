@@ -73,6 +73,10 @@ def test_a_real_night_is_re_emitted_from_its_summary_and_a_missing_summary_exits
         == "usage: night_verdicts.py <captures_root> <night> | --sample <out_dir> | --sample-json <gate>"
         " | --contributions-sample"
     )
+    # The summary opens as bytes, so JSON's own encoding rule applies: a byte-order mark is legal there.
+    (d / "QC-SUMMARY.json").write_text(json.dumps(summary), encoding="utf-8-sig")
+    assert night_verdicts.main([str(root), "2026-09-08"]) == 0
+    capsys.readouterr()
     (d / "QC-SUMMARY.json").write_text("[1, 2]")
     assert night_verdicts.main([str(root), "2026-09-08"]) == 2 and "not an object" in capsys.readouterr().err
 

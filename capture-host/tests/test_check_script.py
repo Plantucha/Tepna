@@ -228,8 +228,14 @@ exit {adoption_rc}
     # is the other one — a checkout carrying no registry, which one worktree on the capture box really
     # is (measured 2026-11-05: a full tree from 2026-09-07, node 22 present, no registry file).
     env["NODE"] = str(binn / ("node" if node_present else "node-is-not-installed-here"))
-    if adoption_root is not None:
-        env["ADOPTION_ROOT"] = str(adoption_root)
+    if adoption_root is None:
+        # The sandbox brings its own registry, as it brings its own tools. The mutation scratch is a copy
+        # of this lane alone, so the default `..` holds no registry there and the leg reads an absence.
+        adoption_root = tmp_path / "registry-root"
+        (adoption_root / "tools").mkdir(parents=True, exist_ok=True)
+        for ext in ("mjs", "json"):
+            (adoption_root / "tools" / f"verdict-adoption.{ext}").write_text("{}\n")
+    env["ADOPTION_ROOT"] = str(adoption_root)
     return env, log
 
 
@@ -1637,6 +1643,12 @@ def test_a_box_with_no_node_reads_NOT_RUN_for_the_slice_and_never_a_PASS(tmp_pat
     assert v["result"]["statuses"]["adoption"] == "NOT_RUN" and v["status"] == "UNKNOWN"
     assert v["population"] == {"checked": 7, "eligible": 8, "excluded": 1}
     assert "NOT RUN" in p.stdout
+
+
+def test_the_adoption_slice_reads_the_tree_above_this_lane_by_default():
+    """The sandbox names its own registry, so no run above can see the default move."""
+    with open(CHECK, encoding="utf-8") as fh:
+        assert 'ADOPTION_ROOT="${ADOPTION_ROOT:-..}"' in fh.read()
 
 
 def test_a_checkout_with_no_registry_convicts_NOTHING_and_prints_that_state(tmp_path):

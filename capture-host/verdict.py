@@ -227,7 +227,7 @@ def validate(obj: dict) -> None:
     at = obj.get("at")
     if not isinstance(at, str) or not at.endswith("Z"):
         raise ValueError("at must be a UTC instant ending in Z")
-    _dt.datetime.fromisoformat(at.replace("Z", "+00:00"))
+    _dt.datetime.fromisoformat(at)
     if obj.get("scope") not in SCOPES:
         raise ValueError(f"scope must be one of {SCOPES}")
     if obj.get("contributions") is not None:

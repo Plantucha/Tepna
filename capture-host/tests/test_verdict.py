@@ -6,6 +6,7 @@ able to carry a pass about nothing."""
 
 import json
 import os
+import re
 
 import pytest
 
@@ -117,6 +118,84 @@ def test_validate_refuses_a_non_utc_or_malformed_at_and_a_wrong_scope():
     o["population"] = [3, 4, 1]
     with pytest.raises(ValueError, match="population must be"):
         verdict.validate(o)
+
+
+def _with(**fields):
+    """A legal object, then the named fields put over it: `make` refuses the shape before a test can see it."""
+    return {**_ok(), **fields}
+
+
+_FAILED = {"status": "FAIL", "reason": "missed by 2"}
+_BAD_POPULATION = "population must be exactly {checked, eligible, excluded}"
+_BAD_PRODUCER = "producedBy must be {tool, commit[, commitReason]}"
+
+
+@pytest.mark.parametrize(
+    "fields, message",
+    [
+        ({"gate": ""}, "gate must be a non-empty string"),
+        ({"population": {**POP, "skipped": 0}}, _BAD_POPULATION),
+        ({"population": None}, _BAD_POPULATION),
+        ({"population": {**POP, "eligible": 5}}, "population: checked + excluded must equal eligible"),
+        ({"criterion": {"name": "x"}}, "criterion must be exactly {name, threshold, unit, direction}"),
+        (
+            {"criterion": {**CRIT, "name": ""}},
+            "criterion.name must be a non-empty string and criterion.unit a string",
+        ),
+        (
+            {"criterion": {**CRIT, "direction": "within"}},
+            "criterion.threshold for 'within' must be a [lo, hi] pair",
+        ),
+        ({"criterion": {**CRIT, "threshold": "1"}}, "criterion.threshold must be a finite number"),
+        ({"result": [1]}, "result must be an object of measured quantities, or null"),
+        ({"evidence": [""]}, "evidence must be a list of non-empty strings"),
+        ({"reason": "why"}, "a PASS carries reason: null"),
+        (
+            {"population": {"checked": 0, "eligible": 1, "excluded": 1}},
+            "a PASS over checked: 0 is the examined-nothing shape",
+        ),
+        ({"evidence": []}, "a PASS needs evidence"),
+        ({"result": None}, "a PASS carries a result"),
+        ({"status": "FAIL", "reason": 5}, "a FAIL requires a reason"),
+        ({"status": "FAIL", "reason": ""}, "a FAIL requires a reason"),
+        (
+            {"status": "UNDERPOWERED", "reason": "too few"},
+            "an UNDERPOWERED reason names the minimum and the count as numbers",
+        ),
+        ({"status": "NOT_RUN", "reason": "absent"}, "a NOT_RUN carries result: null"),
+        ({"status": "NOT_APPLICABLE", "reason": "does not bind"}, "a NOT_APPLICABLE carries result: null"),
+        ({"producedBy": {"tool": 5, "commit": "abcdef1"}}, _BAD_PRODUCER),
+        ({"producedBy": {"tool": "", "commit": "abcdef1"}}, _BAD_PRODUCER),
+        (
+            {"producedBy": {"tool": "x", "commit": None}},
+            "producedBy.commit is null without a commitReason (say why)",
+        ),
+        ({"producedBy": {"tool": "x", "commit": "main"}}, "producedBy.commit is a 7–40 hex sha or null"),
+        ({"at": "2026-09-21T00:00:00+02:00"}, "at must be a UTC instant ending in Z"),
+    ],
+)
+def test_each_refusal_says_which_rule_the_object_broke(fields, message):
+    """The message is the only thing the refused gate gets back, so each one is held whole."""
+    verdict.validate({**_ok(), **_FAILED})  # the status fields alone are legal
+    with pytest.raises(ValueError) as refused:
+        verdict.validate(_with(**fields))
+    assert str(refused.value) == message
+
+
+def test_a_verdict_made_without_a_commit_or_an_instant_takes_both_from_the_run(monkeypatch):
+    monkeypatch.setattr(verdict, "commit_sha", lambda: "abcdef1")
+    o = verdict.make(
+        gate="g",
+        status="PASS",
+        population=POP,
+        criterion=CRIT,
+        result={"n": 0},
+        evidence=["t"],
+        reason=None,
+        tool="t",
+    )
+    assert o["producedBy"] == {"tool": "t", "commit": "abcdef1"}
+    assert re.fullmatch(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ", o["at"]), o["at"]
 
 
 def test_unknown_names_the_exception_and_examines_nothing():

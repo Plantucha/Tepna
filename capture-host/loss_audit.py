@@ -2684,7 +2684,7 @@ def audit_night(
             out["devices"][name] = {
                 "primary": pat,
                 "file": os.path.basename(f),
-                "reason": unreadable[0]["reason"] if unreadable else "unreadable",
+                "reason": unreadable[0]["reason"],  # no scan over at least one file means one refused
             }
             continue
         # chronological by the file's OWN first row, not by name: the name carries the session start, and a
@@ -2711,7 +2711,8 @@ def audit_night(
         # RING's production counter and says nothing whatever about an H10, and a Polar file that happens
         # to carry no device column (an older night, a torn header) must keep the behaviour it had rather
         # than borrow another device's witness. #3157's classification is untouched for every Polar stream.
-        if pat == _RING_SPO2 and not any(sc["period_ns"] and sc["last_dev"] is not None for _n, sc in scans):
+        # (`stream_scan` learns `period_ns` from device times alone, so a period implies a device clock.)
+        if pat == _RING_SPO2 and not any(sc["period_ns"] for _n, sc in scans):
             witness = signal_witness(night_dir)
             # EVERY GAP KEEPS ITS PLACE IN THE LIST. The witness names what the ring produced across it
             # and nothing more: a produced span we do not hold is `"undelivered"` and stays in `by_cause`
@@ -2824,7 +2825,7 @@ def audit_night(
             "gaps": [
                 {
                     "at": r["at"].isoformat(timespec="seconds"),
-                    "s": round(r["s"], 1),
+                    "s": r["s"],  # whole seconds, as `parse_stamp` reads them
                     "cause": r["cause"],
                     "cause_dir": r["cause_dir"],
                     "backward_cause": r["backward_cause"],
@@ -2840,7 +2841,7 @@ def audit_night(
                 for r, w in zip(detail, recs)
             ],
             # host gaps the DEVICE clock shows were only late delivery: 0 samples lost, never in `gaps`/`lost_min`
-            "delays": [{"at": t.isoformat(timespec="seconds"), "s": round(g, 1), "device_ns": d} for t, g, d in delays],
+            "delays": [{"at": t.isoformat(timespec="seconds"), "s": g, "device_ns": d} for t, g, d in delays],
             "delayed_min": round(sum(g for _, g, _ in delays) / 60.0, 1),
             "worn_evidence": worn,
             "worn_lost_min": round(lost - after - before, 1) if worn else (0.0 if worn is False else None),

@@ -1852,12 +1852,13 @@ _OXY_HDR = (
 )
 
 
-def _oxyframe(d, start, secs, *, stall_at=None, stall_s=0, freeze=False, dur0=0):
+def _oxyframe(d, start, secs, *, stall_at=None, stall_s=0, freeze=False, dur0=0, late_s=0.0):
     """An `OXYFRAME.txt` for a ring session: one frame per second carrying `duration_s`.
 
     `stall_at`/`stall_s` cut the frames out for that window, as an event-loop stall does. `freeze` keeps
     the counter at its pre-stall value when delivery resumes — the ring produced NOTHING across the
-    stall — where the default resumes at the value continuous production would have reached.
+    stall — where the default resumes at the value continuous production would have reached. `late_s`
+    moves the stamp of each frame after the stall, as a slower delivery does.
     """
     stamp = start.strftime("%Y%m%d%H%M%S")
     with open(d / f"Wellue_O2Ring-S_S8AW2100_{stamp}_OXYFRAME.txt", "w") as fh:
@@ -1866,7 +1867,8 @@ def _oxyframe(d, start, secs, *, stall_at=None, stall_s=0, freeze=False, dur0=0)
             if stall_at is not None and stall_at <= sec < stall_at + stall_s:
                 continue
             dur = dur0 + (min(sec, stall_at) if (freeze and stall_at is not None and sec >= stall_at) else sec)
-            t = (start + dt.timedelta(seconds=sec)).isoformat(timespec="milliseconds")
+            late = late_s if stall_at is not None and sec >= stall_at else 0.0
+            t = (start + dt.timedelta(seconds=sec + late)).isoformat(timespec="milliseconds")
             fh.write(f"{t};{dur};25.5;0;97;58;1;80;0;0;126;1;0;0;0;2\n")
 
 
@@ -1904,6 +1906,16 @@ def test_PLANT_a_ring_stall_the_signal_counter_advanced_across_is_UNDELIVERED(tm
     assert dev["gaps"][0]["witness_advance_s"] == 13.0, dev["gaps"]
     assert dev["delayed_min"] == 0.0, dev["delayed_min"]  # the witness moves nothing into `delays`
     assert dev["unwitnessed_min"] == 0.0, dev
+
+
+def test_the_witness_advance_is_published_to_ONE_decimal(tmp_path):
+    """The frame stamps carry milliseconds, so the advance does too. Frames that come 0.28 s later after
+    the stall give 13 - 0.28 = 12.72 s: 12.7 at one decimal, 13 as an integer, 12.72 at two."""
+    d = _ring_stall_night(tmp_path, witness="absent")
+    night = tmp_path / "captures" / "2026-09-22"
+    _oxyframe(night, dt.datetime(2026, 9, 22, 22, 39, 24), 300, stall_at=100, stall_s=12, late_s=0.28)
+    dev = loss_audit.audit_night(d, RING_DEV, journal=lambda *a: [])["devices"]["Ring"]
+    assert [(g["witness"], g["witness_advance_s"]) for g in dev["gaps"]] == [("undelivered", 12.7)], dev["gaps"]
 
 
 def test_no_reported_gap_can_fit_the_rings_replay_ceiling(tmp_path):
@@ -2270,10 +2282,10 @@ def test_TWO_boundary_gaps_are_counted_as_two(tmp_path):
 
 
 def test_a_gap_and_a_delay_are_published_AS_WHOLE_SECONDS(tmp_path):
-    """Both lists are rounded, and both can only ever hold whole seconds — `nights_index.parse_stamp` is
+    """Neither list is rounded, because both can only ever hold whole seconds — `nights_index.parse_stamp` is
     SECOND precision by design (its sibling `parse_host_stamp` is the one that keeps sub-second digits
     "for readers that measure with them"). So a 6.01 s host jump between rows 8 ms apart still reports a
-    7.0 s gap, and the rounding of these two fields is unobservable by construction rather than untested.
+    7.0 s gap. A rounding of these two fields had no observable effect, so the code carries none.
     Pinned here because the next reader will otherwise try, as I did, to plant a fractional one."""
     p = tmp_path / "captures" / "2026-09-20"
     p.mkdir(parents=True)
