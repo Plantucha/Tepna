@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="022b82cc56cf" data-compute-hash="261435994fd7">
+<html lang="en" data-manifest-hash="adb9c066b7ed" data-compute-hash="7131cbe10975">
 <head>
 <!--
   GlucoDex.src.html — Tepna
@@ -10,7 +10,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-1nyibnEr/5RpuJUBiDOr5BCNFdLciCDGP1a/rdcQ3Eg=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-5cxlMd7eVvHUvvxwcSPRTF/Ch5ga2TSym2p734ylWW0=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-9spMQjSBkC1BFM8+7dVK9WFBX4MxGEagitud/af6csY=' 'sha256-B4+TSPtldCcuKazr3rG84DwnG8eLYrgt476Lzo/CWnQ=' 'sha256-FpK+UPofRzWQsjw6RAx9BeT4UnRBHJlWp1uwNwqmXwk=' 'sha256-H0mLfMsqm9eZMsAm/o29JXIpK/nAjOKRO+LOeoocnPc=' 'sha256-IF5hIovyksgvyA5bkHai7Pnjb2Z+8l41i/qwhB8Z1KQ=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-aw+9uA0jNIx5gmQQS5CyZTAn7KUWNfSHyFSm2uH4pr8=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-dqoE/z4SSy1clK+mfNgcc34pcYX2FW8/ESGQNFMQDC4=' 'sha256-eNmLk6asvcKoyGzOvVutVN8PY6e11NU9nhp4ZtZI7tI=' 'sha256-lQL3mqZR+23U1AytzsLBC9QZz1zZuTH93K75PnfdrQQ=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-sqk6zW65+/Vp6xz9TnTm+SgZQ7mjsM/8AMm41pLXNVQ=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ=' 'sha256-z9OjHF6Ppt7iIsMfxZSWc3WdPQ1vU4HezDbd1ODkkSM='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-1nyibnEr/5RpuJUBiDOr5BCNFdLciCDGP1a/rdcQ3Eg=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-5cxlMd7eVvHUvvxwcSPRTF/Ch5ga2TSym2p734ylWW0=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-9spMQjSBkC1BFM8+7dVK9WFBX4MxGEagitud/af6csY=' 'sha256-B4+TSPtldCcuKazr3rG84DwnG8eLYrgt476Lzo/CWnQ=' 'sha256-CcT3egOu7pQ9KlF6YnmRrgEcYoTUcql6uekC2pZCjIc=' 'sha256-FpK+UPofRzWQsjw6RAx9BeT4UnRBHJlWp1uwNwqmXwk=' 'sha256-H0mLfMsqm9eZMsAm/o29JXIpK/nAjOKRO+LOeoocnPc=' 'sha256-IF5hIovyksgvyA5bkHai7Pnjb2Z+8l41i/qwhB8Z1KQ=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-aw+9uA0jNIx5gmQQS5CyZTAn7KUWNfSHyFSm2uH4pr8=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-dqoE/z4SSy1clK+mfNgcc34pcYX2FW8/ESGQNFMQDC4=' 'sha256-lQL3mqZR+23U1AytzsLBC9QZz1zZuTH93K75PnfdrQQ=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-sqk6zW65+/Vp6xz9TnTm+SgZQ7mjsM/8AMm41pLXNVQ=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ=' 'sha256-z9OjHF6Ppt7iIsMfxZSWc3WdPQ1vU4HezDbd1ODkkSM='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>GlucoDex — Continuous Glucose Analyzer · v3.12.0</title>
@@ -8235,7 +8235,14 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
     adrr: { label: 'ADRR', unit: '', goodDirection: 'down', depth: 'research', evidence: 'validated', cite: 'Average daily risk range (Kovatchev 2006) — needs ≥2 d' },
     lbgi: { label: 'LBGI', unit: '', goodDirection: 'down', depth: 'advanced', evidence: 'validated', cite: 'Kovatchev low-blood-glucose index' },
     hbgi: { label: 'HBGI', unit: '', goodDirection: 'down', depth: 'advanced', evidence: 'validated', cite: 'Kovatchev high-blood-glucose index' },
-    qtc: { label: 'QTc (ECGDex)', unit: 'ms', goodDirection: 'down', depth: 'research', evidence: 'validated', cite: 'Rate-corrected QT from ECGDex — cross-node fusion value' },
+    qtc: {
+      label: 'QTc (ECGDex)',
+      unit: 'ms',
+      goodDirection: 'down',
+      depth: 'research',
+      evidence: 'experimental',
+      cite: 'Rate-corrected QT from ECGDex, cross-node fusion value; the grade is the ECGDex grade'
+    },
 
     /* ── EMERGING — less standardized / device-dependent ───────────────────── */
     gvp: { label: 'GVP', unit: '%', goodDirection: 'down', depth: 'research', evidence: 'emerging', cite: 'Glucose variability percentage — trace path-length' },
