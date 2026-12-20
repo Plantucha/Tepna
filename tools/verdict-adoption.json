@@ -455,6 +455,11 @@
    "bin": "test",
    "status": "exempt"
   },
+  "capture-host/tests/test_monitor_timing.py": {
+   "bin": "test",
+   "status": "exempt",
+   "reason": "Test for the timing card, prints verdict words in its fixtures"
+  },
   "capture-host/tests/test_mutation_diff.py": {
    "bin": "test",
    "status": "exempt"
@@ -2102,6 +2107,30 @@
     ]
    },
    "note": "which memory lesson LEADS with a ruling the fleet has replaced (residue 2026-10-28-a-replaced-owner-ruling-ranks-first-from-the-memory-corpus). The board lane marks and de-ranks a replaced post; a memory file is edited in place, so neither board signal reaches it and the one signal that does is the board post it cites. Pre-stated criterion: a lead (frontmatter plus first paragraph, which is what a doc-search chunk carries) cites no post the board corpus marked replaced. FAIL names each file, post and successor; a body-only citation, a lead that cites the successor too, a declared frontmatter mark and a bare id with no board cue are DIAGNOSTICS beside the criterion and move no status; a root that does not resolve on this machine is NOT_RUN with exit 2, because it could not look. The tool reports and never writes: the memory directory is shared, un-versioned and has no conflict surface, and a selftest leg pins that this source names no filesystem write API."
+  },
+  "tools/night-trends.mjs": {
+   "bin": "decides",
+   "status": "adopted",
+   "emits": {
+    "cmd": [
+     "node",
+     "tools/night-trends.mjs",
+     "--verdict-sample"
+    ]
+   },
+   "note": "FUSION-REPORTS 2b. It reads the published files of each night, and it compares the last 28 days of four figures with the 28 days before. PASS means that each figure has a comparison. SHORTFALL names each figure that has none. A figure that moved is a finding in the result and no status. `--verdict-sample` decides over planted nights with one step and one short figure, and it reads SHORTFALL."
+  },
+  "tools/timing-disruptors.mjs": {
+   "bin": "decides",
+   "status": "adopted",
+   "emits": {
+    "cmd": [
+     "node",
+     "tools/timing-disruptors.mjs",
+     "--verdict-sample"
+    ]
+   },
+   "note": "FUSION-REPORTS 2c. It asks which work of the box keeps company with late sensor packets, against 1,000 turns of the same work around the same nights. PASS means that each kind of work has enough events for an answer. SHORTFALL names how many have too few. UNKNOWN means that the control line, which disturbs nothing, stands out too. A kind that stands out is a finding in the result and no status. `--verdict-sample` decides over one planted night, and it reads SHORTFALL."
   },
   "tools/module-carriers.mjs": {
    "bin": "decides",

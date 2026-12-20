@@ -101,13 +101,63 @@ fi
 # on 2026-12-02 the 10:09 run reached 4 of 58 planned nights and exited 3, split by this box's own
 # hourly updater. `tepna-update.sh` now reads this marker and holds the pull while a fold runs.
 #
-# The `exec` below keeps this PID, so the marker names the node process itself. Nothing removes it at
-# the end, which is why the reader requires a live PID and a young marker rather than the file alone.
+# The subshell below writes its own PID and then `exec`s the fold, so the marker names the node process
+# itself. Nothing removes it at the end, which is why the reader requires a live PID and a young marker rather than the file alone.
 # An unwritable marker warns and folds anyway: the fold's own code-split guard is the backstop, and a
 # box that cannot write here must still fold.
 RUN_MARK="${TEPNA_FOLD_RUN_MARK:-/srv/tepna/.tepna-fold-running}"
-printf '%s\n' "$$" > "$RUN_MARK" 2>/dev/null \
-  || say "could not publish the run marker at $RUN_MARK — a deploy may split this fold"
-
 say "folding $SRC -> $OUT"
-exec "$NODE" "$ROOT/tools/trio-batch.mjs" --src "$SRC" --out "$OUT" --skip-existing "${deadline[@]}"
+rc=0
+(
+  printf '%s\n' "$BASHPID" > "$RUN_MARK" 2>/dev/null \
+    || say "could not publish the run marker at $RUN_MARK — a deploy may split this fold"
+  exec "$NODE" "$ROOT/tools/trio-batch.mjs" --src "$SRC" --out "$OUT" --skip-existing "${deadline[@]}"
+) || rc=$?
+
+# ── the weekly trends, from the exports that the fold left ───────────────────────────────────────
+# The monitor's Trends tab reads this one small file (`/api/trends`). A fold that stopped at its deadline
+# leaves whole nights, so the trends run after it too. The trends never change the exit status of the
+# fold: a failed trend step says so here, and the file of the day before stays in place with its own date.
+if [ -f "$ROOT/tools/night-trends.mjs" ]; then
+  # Into a side file first, so a step that dies part-way leaves the last good file alone.
+  { "$NODE" "$ROOT/tools/night-trends.mjs" --captures "$SRC" --folds "$OUT" > "$OUT/TRENDS.json.part" \
+      && mv -f "$OUT/TRENDS.json.part" "$OUT/TRENDS.json"; } \
+    || say "the weekly trends did not run — the file of the last good run stays"
+else
+  say "no trends tool at $ROOT/tools/night-trends.mjs — the Trends tab keeps its last file"
+fi
+
+# ── what delays the sensor packets, over the last 14 night folders ───────────────────────────────
+# The monitor draws it from one small file (`/api/timing`). Each folder costs a few seconds, so a folder is
+# read once, and again when a packet file is newer than its answer (a recording can pass the 10:00 fold) or
+# when the tool is newer (an update of the tool changes what an answer holds).
+# The journal of the capture service names the work of the box. Its window runs to the noon after the night.
+# A box whose journal this account cannot read gets no file, so the next day tries again.
+TIMING="${TEPNA_FOLD_TIMING:-$(dirname "$OUT")/timing}"
+timing_night() {
+  journalctl -u tepna-capture -o short-unix --no-hostname --no-pager \
+    --since "$1 00:00:00" --until "$(date -d "$1 + 1 day" +%F) 12:00:00" \
+    | "$NODE" "$ROOT/tools/timing-disruptors.mjs" --captures "$SRC" --night "$1" --journal - > "$2.part" \
+    && mv -f "$2.part" "$2"
+}
+if [ -f "$ROOT/tools/timing-disruptors.mjs" ]; then
+  mkdir -p "$TIMING/nights" || say "could not make $TIMING/nights"
+  days=("$SRC"/[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9])
+  for path in "${days[@]:$((${#days[@]} > 14 ? ${#days[@]} - 14 : 0))}"; do
+    day="${path##*/}"
+    answer="$TIMING/nights/$day.json"
+    if [ "$answer" -nt "$ROOT/tools/timing-disruptors.mjs" ]; then
+      newer=(-newer "$answer")
+    else
+      newer=()
+    fi
+    [ -n "$(find "$path" -maxdepth 1 -name '*_PMDARRIVAL.csv' "${newer[@]}" -print -quit 2>/dev/null)" ] || continue
+    timing_night "$day" "$answer" || say "no timing answer for $day — the next run tries again"
+  done
+  { "$NODE" "$ROOT/tools/timing-disruptors.mjs" --pool "$TIMING/nights" > "$TIMING/TIMING.json.part" \
+      && mv -f "$TIMING/TIMING.json.part" "$TIMING/TIMING.json"; } \
+    || say "the timing table did not run — the file of the last good run stays"
+else
+  say "no timing tool at $ROOT/tools/timing-disruptors.mjs — the timing table keeps its last file"
+fi
+exit "$rc"

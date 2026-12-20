@@ -2,7 +2,7 @@
 Copyright 2026 Michal Planicka
 SPDX-License-Identifier: Apache-2.0
 -->
-**Status:** IN-PROGRESS (verified 2026-12-17: the clock agreement report of §2a is BUILT, and a night click opens it as the *Clocks* column of the *Fused & derived* tab. On 2026-12-19 the heart response of §2b is BUILT for the scored events, as the *Event response* column, and §7 gives the measured reason for no CPAP ↔ SpO₂ column. The other reports of §2 and the rest of §2c are not built. Triage of 2026-11-04 (Magpie): no other §2a producer has a link from `capture-host/monitor.html`) · **Created:** 2026-10-11 · **Owner ask:** 2026-10-11 ("any ideas what other reports to put in fused and derived? what else can be calculated?", then "Fusion reports: i like it, write it up") · **Surface:** the Nights view's *Fused & derived* tab (proposal relayed 2026-10-11)
+**Status:** IN-PROGRESS (verified 2026-12-17: the clock agreement report of §2a is BUILT, and a night click opens it as the *Clocks* column of the *Fused & derived* tab. On 2026-12-19 the heart response of §2b is BUILT for the scored events, as the *Event response* column, and §7 gives the measured reason for no CPAP ↔ SpO₂ column. On 2026-12-20 the mask leak report is BUILT as the *Mask leak* column, and §7 gives the measured reason for no body position column. On the same day the breathing-rate check of §2a is BUILT as the *Breathing rate* column, and §7 gives the reason for no apnea typing column. The *Trends* tab of §2b is BUILT too, and so is the week view of §2c with its disruptor table. The signal of each sensor and its pair with the packet delay (§2c) are BUILT on the same day. The history of the time server is not built. Triage of 2026-11-04 (Magpie): no other §2a producer has a link from `capture-host/monitor.html`) · **Created:** 2026-10-11 · **Owner ask:** 2026-10-11 ("any ideas what other reports to put in fused and derived? what else can be calculated?", then "Fusion reports: i like it, write it up") · **Surface:** the Nights view's *Fused & derived* tab (proposal relayed 2026-10-11)
 
 # Fusion reports — what the box's recordings can answer together
 
@@ -30,25 +30,25 @@ Rule 0, run on rig with the bge-m3 index on 2026-10-11:
 
 | report | inputs | question | what exists | missing |
 |---|---|---|---|---|
-| **Apnea typing** | H10 or Verity motion (MotionDex effort) + AirSense events | Is each CPAP-scored event obstructive (effort continues) or central (no effort)? | Integrator fusion, `APNEA-TYPING-FUSION-2026-07-18` (DONE): MotionDex's per-epoch effort series ingested by the Integrator | A column of its own; today it is one card inside the Integrator, which does not open in the browser (its fold runs on rig, `CAPTURE-HOST-INTEGRATOR-FOLD-2026-07-24`) |
+| **Apnea typing** | H10 or Verity motion (MotionDex effort) + AirSense events | Is each CPAP-scored event obstructive (effort continues) or central (no effort)? | Integrator fusion, `APNEA-TYPING-FUSION-2026-07-18` (DONE): MotionDex's per-epoch effort series ingested by the Integrator | **No column** (2026-12-20, §7): the Integrator withdrew the type, because chest effort falls in both classes |
 | **CPAP ↔ SpO₂ coupling** | AirSense events + O2Ring desaturations | Do the ring's desaturations coincide with the CPAP's events more often than chance? | `tools/cpap-oxy-couple.mjs`: event↔event match with a circular time-shift null (±5–15 min), reported as lift; primitive `event-coupling.js` (`EVENT-COUPLING-2026-07-13`, REFERENCE) | **Not built, and one night cannot answer it** (measured 2026-12-19, §7): no archived night holds enough of both event types for its own chance level. The pooled CLI stays the report |
-| **Breathing-rate check** | H10 chest ACC + AirSense flow | Does the chest strap's breathing rate agree with the CPAP's flow? | `resp-acc-analysis.html` ("Chest-ACC respiratory rate vs CPAP flow"); ECG-derived respiration in ECGDex (`ECGDEX-EDR-RESP-ACCURACY-2026-07-31`, DONE, with a known 8–12/min band left open) | A per-night route: the page takes a night's files from the Nights click the way the trio and PAT pages do |
+| **Breathing-rate check** | H10 chest ACC + AirSense flow | Does the chest strap's breathing rate agree with the CPAP's flow? | `resp-acc-analysis.html` ("Chest-ACC respiratory rate vs CPAP flow"); ECG-derived respiration in ECGDex (`ECGDEX-EDR-RESP-ACCURACY-2026-07-31`, DONE, with a known 8–12/min band left open) | **Built 2026-12-20**: `breathing-rate-night.html`, the *Breathing rate* column (§7) |
 | **Clock agreement** | any two or more devices' CLOCK sidecars | Did the devices' clocks agree all night, and where did one step? | `DexClock.hostAxis` (Clock Contract §7), `CROSS-DEVICE-DRIFT-AND-CLOSURE-2026-08-01` (DONE: drift is measured and bounded by the host axis); every night folder carries `Tepna_*_CLOCK.csv` | **Built 2026-12-17:** `clock-agreement-night.html`, which the *Clocks* column opens. It reads the packet arrival logs (each row pairs a device stamp with a host stamp) and the host clock logs. It reads a change of the offset between two devices, and not the offset itself, because each connection has its own link delay |
 
 ### 2b · Computable, not yet joined
 
 | report | inputs | question | piece that exists | missing |
 |---|---|---|---|---|
-| **Events by body position** | H10 chest ACC (posture) + AirSense events + O2Ring desaturations | Events per hour supine vs lateral vs prone. Is the apnea positional? | MotionDex body position (gravity-vector decomposition: supine / lateral / prone / upright, `motiondex-dsp.js`) | The join: each event placed on the posture timeline; time-in-position as the denominator |
+| **Events by body position** | H10 chest ACC (posture) + AirSense events + O2Ring desaturations | Events per hour supine vs lateral vs prone. Is the apnea positional? | MotionDex body position (gravity-vector decomposition: supine / lateral / prone / upright, `motiondex-dsp.js`) | **Not built, measured 2026-12-20 (§7):** the archive holds one posture and almost no time in another, so no night can compare two |
 | **Heart response per event** | H10 (RR) + AirSense events or O2Ring desaturations | For each event: how far heart rate rose, and how deep SpO₂ fell after it, i.e. how hard each event hits rather than how many there were | `event-coupling.js` windows; ECGDex RR; OxyDex desaturation detection | **Built 2026-12-19 for the scored events:** `event-response-night.html`, which the *Event response* column opens. The events keep their spacing and move round the night for the null. The archive shows the rise BEFORE the event and not after it (§7). Not built: how deep SpO₂ falls after each event |
-| **Mask leak vs oxygen** | AirSense leak (EDF) + O2Ring SpO₂ | Does SpO₂ fall during high-leak stretches? | CPAPDex reads leak; OxyDex SpO₂ | The join and its null (leak and desaturation both cluster late in the night, so time-of-night must be controlled) |
-| **Across nights** | many nights | Trends: solid-night rate, events per hour, ODI, HRV week over week; change after a CPAP setting change | `treatment-response-analysis.html` (change-point method, validated on planted data); `sensor-trio-power-analysis.html` | A third tab on the Nights view, fed by the per-night exports, not a per-night column |
+| **Mask leak vs oxygen** | AirSense leak (EDF) + O2Ring SpO₂ | Does SpO₂ fall during high-leak stretches? | CPAPDex reads leak; OxyDex SpO₂ | **Built 2026-12-20:** `mask-leak-night.html`, which the *Mask leak* column opens. Each stretch is compared with the 5 min on each side, and the whole set moves round the night for the null. Both control the time of night |
+| **Across nights** | many nights | Trends: solid-night rate, events per hour, ODI, HRV week over week; change after a CPAP setting change | `treatment-response-analysis.html` (change-point method, validated on planted data); `sensor-trio-power-analysis.html` | **Built 2026-12-20** as the *Trends* tab of the Nights view, fed by the per-night exports (§7) |
 
 ### 2c · Timing and disruptors (owner ask, 2026-10-11)
 
 The owner pointed at the GPS time server's own 7-day graphs (a CenterClick NTP250, its `/graphs-7` page): temperature, PLL frequency, memory, CPU, NTP packets, NTP jitter, GPS SNR, satellites. They asked for the same view on our side, for one night and for a week. The aim is to see whether time coupling moves with the things that disturb it.
 
-It **grows the clock-agreement report of §2a** into one report with a night view and a week view. **2026-12-17:** the night view of the clocks is built (§2a). The disruptor overlays and the week view are not.
+It **grows the clock-agreement report of §2a** into one report with a night view and a week view. **2026-12-17:** the night view of the clocks is built (§2a). **2026-12-20:** the week view and the disruptor table followed, in the *Trends* tab (§7). The signal strips and the pair of signal and delay followed on the same day. The history of the NTP250 is not built, so the pair of temperature and PLL frequency waits for it.
 
 **Already recorded per night** (measured on vigil, 2026-10-10 folder):
 
@@ -124,10 +124,10 @@ A collector must sample it. Vigil's own chrony history needs no collector: `CLOC
 ## 5 · Order
 
 1. **Timing and disruptors (§2c)**, which includes clock agreement, because every other report's honesty depends on it. Its passive-collector A/B (§2c requirement 2) runs before anything else in this brief.
-2. **Apnea typing**: built, so only the route to a night is absent. (**CPAP ↔ SpO₂ coupling** stood here until 2026-12-19; §7 says why it gets no column.)
-3. **Events by body position**: the most useful new join, with the posture half already shipped.
-4. **Heart response per event** (built 2026-12-19, §7), then **mask leak vs oxygen**.
-5. **Across nights**, once at least two of the above emit per-night verdicts it can trend.
+2. (**Apnea typing** and **CPAP ↔ SpO₂ coupling** stood here until 2026-12-20; §7 says why they get no column.)
+3. **Heart response per event** (built 2026-12-19) and **mask leak vs oxygen** (built 2026-12-20), both in §7.
+   (**Events by body position** stood here until 2026-12-20; §7 says why it gets no column.)
+4. **Across nights** (built 2026-12-20, §7). The **week view of §2c** followed on the same day (§7). The collector for the NTP250 remains, and the owner installs it.
 
 ## 6 · Done when
 
@@ -137,7 +137,7 @@ This brief is DONE when each report in §2 is one of:
 
 No report counts as done because its column renders. The click must load the night and run the analysis.
 
-## 7 · What the archive said (2026-12-19)
+## 7 · What the archive said (2026-12-19 and 2026-12-20)
 
 **Heart response per event.** The module of the page read each archived CPAP night, and 75 nights gave an answer
 over 882 events (856 central apneas). Of the other nights, 234 have no clock file and 26 have under 5 usable events.
@@ -155,6 +155,139 @@ Another 4 have no heartbeats, and 2 have too few places to compare with.
 - The windows came from the pooled profile of the same archive. This is a description, not a blind test.
 - One subject on CPAP, and 25 obstructive apneas in all: nothing here speaks for them.
 
+**Mask leak vs oxygen (2026-12-20).** A rule written before the first read asked for 20 nights that can answer. A
+night can answer with 3 stretches of high leak and 10 min of them under the ring. The page module read each archived
+CPAP night, and 33 nights gave an answer over 180 stretches and 16.8 h.
+
+| change of mean SpO₂ during high leak | nights above chance | median (10 to 90 %) | smallest change a night resolves, median |
+|---|---|---|---|
+| from 20 s after the start, over the 5 min on each side | 2 of 33, both down | −0.08 points (−0.26 to +0.21) | 0.44 points |
+
+- On this corpus a high leak leaves SpO₂ where it was, to within half a point in a typical night.
+- Chance alone gives about 1 night of 33, so 2 nights are no evidence of an effect.
+- The change is below zero on 24 of 33 nights. No rule asked for that count before the read, so it is a lead and not a
+  finding.
+- Of the other nights, 234 have no clock that places the card and 41 have no long leak. Another 32 have too little
+  leak under the ring, and 1 has too few places to compare with.
+- One subject on CPAP, on a machine that holds its pressure against a leak. A larger leak can act otherwise.
+
+**Breathing-rate check (2026-12-20).** The code held the rule before the page read its first night. At most
+1 in 40 other times of the same night can be as close as the strap. The strap must also be 2 br/min or less apart on
+average, over 120 windows or more. The page module read each archived CPAP night, and 102 nights gave an answer over
+77,785 windows of 60 s. The windows start 30 s apart.
+
+| per night, 102 nights | median (10 to 90 %) |
+|---|---|
+| strap from flow, mean distance | 0.94 br/min (0.76 to 1.25) |
+| the same strap moved to other times of that night | 1.73 br/min (1.48 to 2.09) |
+| two ways to count the same flow | 0.68 br/min (0.58 to 0.87) |
+| strap minus flow, mean | −0.68 br/min (−0.99 to −0.48) |
+| windows within 2 br/min | 90 % (85 to 93 %) |
+
+- The strap passes on each of the 102 nights. The largest mean distance of one night is 1.65 br/min.
+- The strap reads low on each night. `papers/acc-respiratory-rate.html` reports the same sign for its scored nights.
+- Of the 342 nights, 233 have no clock that places the card, and 4 have no common time. One has no strap file, 1 has a
+  clock step and 1 is too short.
+- In the 102 nights, 3,745 windows have no strap data and 1,834 give no clear rate. The figures do not include them.
+- One subject on CPAP. Nothing here speaks for a sleeper with no mask.
+
+**Apnea typing (2026-12-20).** The Integrator withdrew the type, so a column has nothing to show. The measurement is in
+`papers/effort-typing-null.html`, and `tools/effort-event-window.mjs` makes it again. It covers 94 nights, 921 central
+and 35 obstructive apneas.
+
+- Chest effort falls to 0.23 of the night level in a central apnea, and to 0.33 in an obstructive one.
+- The two separate weakly: AUC 0.69, with an interval of 0.58 to 0.81.
+- The corpus holds 35 obstructive apneas in 94 nights, so one night cannot test a type at all.
+
+**Events by body position (2026-12-20).** The same kind of rule asked for 20 nights with two postures, and 1 of 101
+nights has them. The chest strap reads 603.7 h supine and 7.1 h upright with the mask on. It reads no lateral and no
+prone hour.
+
+- Of 1,071 events, 955 lie in supine time and 7 in upright time. Another 14 have no clear posture, and 95 lie
+  where the chest data is absent.
+- The trunk rolls by 12° in the median, and 30° or more in 0.14 % of the time. So the absence of a lateral class is
+  the sleeper and not the class limit.
+- A rate per posture needs a second posture. The Integrator already labels positional apnea from a session that has
+  one (`labelPositionalApnea`), so a sleeper who turns gets the answer there.
+
 **CPAP ↔ SpO₂ coupling.** `event-coupling.js` refuses a night below 3 hits expected by chance. Of 143 nights with
 both event types, none reaches 3 in a window of 30, 60 or 90 s. The median night expects 0.01 to 0.05. A column with
 that report gives a refusal each night, so the report stays a pooled one.
+
+**Trends across the nights (2026-12-20).** The *Trends* tab of the Nights view shows four figures, week by week:
+solid nights, breathing events, ODI-4 and rMSSD. `tools/night-trends.mjs` runs after the daily fold and writes one
+small file. The page draws that file and computes nothing.
+
+- The tool compares the last 28 days with the 28 days before, by rank-sum. Each side needs 10 nights.
+- Nights in a row are alike. So the test shrinks its statistic by the lag-1 correlation of the ranks.
+- The limit is 0.05 / 4. Over 6,000 simulated quiet pairs, 1.0 % gave a false change for independent nights. For a
+  lag-1 correlation of 0.3, 0.5 and 0.7 the share was 1.9 %, 2.1 % and 2.4 %.
+- The same simulation found a step of 1.5 SD in 99 % of independent pairs. At a correlation of 0.3, 0.5 and 0.7 it
+  found 86 %, 60 % and 32 %. So a quiet figure is no proof of a steady sleeper.
+- Two folds can come from two versions of the analysis code. The tab says so when a changed figure has that.
+
+On the archive all four figures have a comparison: 78, 139, 76 and 75 nights. One figure changed, and the analysis
+code changed in the same weeks. The card holds 143 days with one set of CPAP settings. So the "change after a CPAP
+setting change" half is built and tested on planted days, and it waits for a first real change.
+
+**What delays the sensor packets (2026-12-20).** A second card in the *Trends* tab answers the disruptor half of §2c.
+`tools/timing-disruptors.mjs` runs after the daily fold, over the packet files of the ring, the Verity and the chest
+strap, and over the journal of the capture program.
+
+- A packet is late when its delay is in the slowest 1 % of its own file. A late second holds one such packet or more.
+- The tool counts the late seconds from 2 s before an event to 5 s after it. §2c asked for −5…+10 min, but the delays
+  end within seconds, so a window of minutes dilutes them.
+- The chance level comes from 1,000 turns: the whole set of events moves round the night with its own rhythm.
+- A kind stands out when at most 1 turn reaches its count, at 1.5 times chance or more.
+- A kind needs 30 events, or it has no answer.
+- The memory line of each minute is the control. It disturbs nothing, so it must not stand out.
+
+| work of the capture computer | 4 nights, 33.9 h | 10 nights, 70.9 h |
+|---|---|---|
+| the CPAP step holds the program | **2.63 ×**, 12.7 % | 0.94 × |
+| a Bluetooth message holds the program | **2.34 ×**, 0.65 % | **2.66 ×**, 0.51 % |
+| the live night check | **1.74 ×**, 1.2 % | 1.29 × |
+| a sensor connects | too few | **2.17 ×**, 0.77 % |
+| a slow disk write | too few | **2.18 ×**, 0.26 % |
+| other work holds the program | too few | **2.71 ×**, 0.15 % |
+| a page request holds the program | 2.55 ×, does not stand out | too few |
+| a copy to the archive | 1.18 × | 0.99 × |
+| an open monitor page | 1.25 × | 0.85 × |
+| the control line | 1.07 × | 0.99 × |
+
+Bold means that the kind stands out. The percentage is its share of all late seconds above chance.
+
+- The CPAP step held the program 1,403 times in the first 4 nights and 102 times in the later 10. Its effect went with it.
+- In the later nights, all the kinds that stand out explain under 2 % of the late seconds.
+- The radio is the first candidate for the other 98 %. The next section tests it.
+- Copies to the archive, the CPAP connection and an open monitor page show no effect.
+- Wi-Fi changes and program starts have no answer: none happened while a sensor sent data.
+- A log line can wait behind a busy program too. So the table shows company, not cause.
+
+**A weak signal keeps company with late packets (2026-12-20).** The same card shows the radio signal of each sensor,
+from the link files. A minute is weak when its middle reading is in the lowest tenth of that sensor in that folder.
+The late seconds of the same sensor count. The weak minutes turn round the night as the events do.
+
+| the signal is weak | 4 nights, 33.9 h | 10 nights, 70.9 h |
+|---|---|---|
+| chest strap | **1.84 ×**, 7.2 % | **1.78 ×**, 6.5 % |
+| Verity | **3.70 ×**, 6.4 % | **2.92 ×**, 4.0 % |
+| ring | 1.47 ×, 0.7 % | 1.90 ×, 1.2 % |
+
+The second table compares the signal with the delay, minute by minute. The delay is the one that 95 % of the packets
+stay under. The middle 95 % of the turns lie between −0.12 and 0.21 in each case.
+
+| rank correlation of signal and delay | 4 nights | 10 nights |
+|---|---|---|
+| chest strap | **−0.54** | **−0.41** |
+| Verity | **−0.38** | **−0.39** |
+| ring | **−0.36** | **−0.41** |
+
+- All six values lie far outside chance. The link is strongest in the same minute, or one minute later.
+- A weak signal holds about 11 % of the late seconds above chance. No work of the computer holds as much over 14 nights.
+- So the place of the radio and of the sleeper is the first thing to test. Work on the program comes after it.
+- The rules came before the archive. The first run read the link files of one folder only, and they end at midnight.
+  The second run reads the next folder too. The first run had the same signs, over a third of the minutes.
+- This is company, not cause: a turn in bed can change the signal and the delay together.
+- The signal reading exists only while a link holds. It cannot see a lost link, as the brief
+  `VIGIL-COEXISTENCE-AND-RANGE-2026-07-26` measured. The row "a sensor connects" covers that case.

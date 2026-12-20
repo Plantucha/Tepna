@@ -1,0 +1,22 @@
+/* night-windows.css — Tepna · Copyright 2026 Michal Planicka · SPDX-License-Identifier: Apache-2.0
+   The parts that the night pages of `night-windows.js` share: the event response page, the mask leak
+   page and the breathing rate page. */
+.nw-head { display: flex; flex-wrap: wrap; gap: 8px 20px; align-items: baseline; padding: 18px 0 6px; }
+.nw-head h1 { margin: 0; font-size: 22px; color: var(--fn-text); }
+.nw-tag, .nw-status { font-size: 12.5px; color: var(--fn-text2); }
+.nw-lede { color: var(--fn-text2); font-size: 13.5px; line-height: 1.5; max-width: 1000px; margin: 0 0 10px; }
+.nw-drop { font-size: 13px; color: var(--fn-text3); margin: 0 0 12px; }
+.nw-drop label { color: var(--blue); cursor: pointer; text-decoration: underline; }
+.nw-drop input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.nw-drop input:focus-visible + span { outline: 2px solid var(--blue); outline-offset: 2px; }
+.nw-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; }
+.nw-k { font-size: 12.5px; color: var(--fn-text2); display: flex; align-items: center; gap: 6px; }
+.nw-v { font-size: 26px; font-weight: 650; color: var(--fn-text); margin: 4px 0 2px; font-variant-numeric: tabular-nums; }
+.nw-s { font-size: 12.5px; color: var(--fn-text3); line-height: 1.4; }
+.nw-scroll { overflow-x: auto; }
+.nw-table { border-collapse: collapse; width: 100%; font-size: 12.5px; color: var(--fn-text); font-variant-numeric: tabular-nums; }
+.nw-table th, .nw-table td { text-align: left; padding: 5px 12px 5px 0; border-bottom: 1px solid var(--fn-line); vertical-align: top; }
+.nw-table th { color: var(--fn-text2); font-weight: 600; white-space: nowrap; }
+.nw-why { color: var(--fn-text2); }
+.nw-note { font-size: 12.5px; color: var(--fn-text2); line-height: 1.45; margin: 8px 0; }
+.nw-foot { font-size: 11.5px; color: var(--fn-text3); line-height: 1.5; margin: 18px 0 40px; max-width: 1000px; }

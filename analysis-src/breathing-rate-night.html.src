@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<!-- breathing-rate-night.html — Tepna · Copyright 2026 Michal Planicka · SPDX-License-Identifier: Apache-2.0
+     One night's breathing rate from the chest strap and from the CPAP flow — the landing page for the monitor's
+     "Breathing rate" click.
+     tools/build-analysis.mjs inlines the stylesheets and scripts. Edit this file and
+     breathing-rate-night.js, then run the bundler again. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>This night's breathing rate — does the chest strap agree with the CPAP?</title>
+<link rel="stylesheet" href="ans-design.css">
+<link rel="stylesheet" href="fused-night.css">
+<link rel="stylesheet" href="night-windows.css">
+</head>
+<body class="fn-page">
+<noscript>
+  <div style="max-width:640px;margin:40px auto;padding:24px;line-height:1.55;color:#e6edf6">
+    <h1>This night's breathing rate</h1>
+    <p>This page needs JavaScript. It reads the chest movement and the airflow of one night in your browser: no upload, no account.</p>
+  </div>
+</noscript>
+<div class="wrap">
+  <div class="nw-head">
+    <h1>Does the chest strap breathe with the CPAP?</h1>
+    <span class="nw-tag" id="nightTag">no night loaded</span>
+    <span class="nw-status" id="status" role="status"></span>
+  </div>
+  <p class="nw-lede">The H10 strap stores how the chest moves, and the CPAP machine stores the airflow. This page takes the breathing rate from each of them in the same 60 s, all night, and shows how far apart they are. A sleeper breathes at a nearly constant rate, so any fixed number comes close. The page therefore also compares the strap with the flow of <b>other times of the same night</b>.</p>
+  <p class="nw-drop">The monitor's <b>Breathing rate</b> click loads a night here. <label><input id="fileInput" type="file" multiple><span>Or choose files</span></label>: the night's <code>Polar_H10_…_ACC.txt</code> with its <code>…_ACCRUNS.txt</code> and <code>…_ACCSEAMS.txt</code>, and <code>…_BRP.edf</code> with <code>Tepna_CPAPCLOCK.json</code> from the card.</p>
+  <div id="result" hidden>
+    <div class="nw-tiles" id="tiles"></div>
+    <div class="fn-grid">
+      <section class="fn-card fn-wide" id="cChart"><h4>Breathing rate over the night</h4><div class="nw-note" id="chartBadge"></div><div id="chart"></div><p class="nw-note">Each point is one window of 60 s. A line stops where its signal gives no rate.</p><div id="reading"></div></section>
+      <section class="fn-card fn-wide" id="cHours"><h4>Hour by hour</h4><div id="hours"></div></section>
+    </div>
+    <details class="nw-note"><summary>The verdict of this night, for other tools</summary><pre class="nw-scroll" id="verdict"></pre></details>
+  </div>
+  <p class="nw-foot">A window counts only while the CPAP machine recorded. Personal self-quantification, not a medical device. Nothing leaves this computer. Apache-2.0</p>
+</div>
+<script src="entrance-guard.js"></script>
+<script src="clock.js"></script>
+<script src="metric-registry.js"></script>
+<script src="verdict.js"></script>
+<script src="cpapdex-edf.js"></script>
+<script src="cpapdex-dsp.js"></script>
+<script src="motiondex-dsp.js"></script>
+<script src="resp-acc-analysis.js"></script>
+<script src="night-windows.js"></script>
+<script src="breathing-rate-night.js"></script>
+</body>
+</html>
