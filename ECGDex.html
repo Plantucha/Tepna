@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="a09818d2a61c" data-compute-hash="c20d1326a73a">
+<html lang="en" data-manifest-hash="ecb9c7919fff" data-compute-hash="6961cb8cdcb6">
 <head>
 <!--
   ECGDex.src.html — Tepna
@@ -10,7 +10,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-1aHATEFR734fVdnpBOiaMwv05z90HuQA7xMPddtHJUw=' 'sha256-1nyibnEr/5RpuJUBiDOr5BCNFdLciCDGP1a/rdcQ3Eg=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-5cxlMd7eVvHUvvxwcSPRTF/Ch5ga2TSym2p734ylWW0=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-B4+TSPtldCcuKazr3rG84DwnG8eLYrgt476Lzo/CWnQ=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-H0mLfMsqm9eZMsAm/o29JXIpK/nAjOKRO+LOeoocnPc=' 'sha256-HzvnS0aUCuhQURMRlrNrR3rd9IcOIyK1d+6RzQ7J7Dc=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Qf/BSiHZRHySHJp9qQMLyzbiWkFuE0RCBBBhU5n6XYE=' 'sha256-UU+RDFofD8ZjFbA6CgGk7V9YArZw1lrhJIGMJLDRfAU=' 'sha256-Z5YJzbNBzYKfbSmnuebSUHU4EiseRklg4jBAMTSc2SM=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-f/+7VmnAwS0o16x0P/18fLNkZdSrbJG9KzHfn4Q7Lr8=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-lQL3mqZR+23U1AytzsLBC9QZz1zZuTH93K75PnfdrQQ=' 'sha256-oa26DznUF57g470+p6/HC6ljm5mpsygfFc7AH1FAdcQ=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-p2wHXAOBKJVygz9fF6+HwcGX7J4Lba0pGKq681cDuMY=' 'sha256-pw9btR7TEf4XXAk0l0ghLDq13r/njpwI2wzrBPYK6Yw=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-skamLVQDgXyBbuhrrhxOwyP+P2j2av7+RNdu65Z3y2I=' 'sha256-toMpj5mwslAg7YjADr3OIggS+ox2G86L9NUxA9ZJj+U=' 'sha256-ucGeMitKWTq47wpi+YqIGF4lu750RufzpkAYWHutxRg=' 'sha256-vZnBUZPXNs6PmCrWOd1xb0vG0nhKGvFIGdIrfzAG2iY=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ=' 'sha256-z9OjHF6Ppt7iIsMfxZSWc3WdPQ1vU4HezDbd1ODkkSM='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-1aHATEFR734fVdnpBOiaMwv05z90HuQA7xMPddtHJUw=' 'sha256-1nyibnEr/5RpuJUBiDOr5BCNFdLciCDGP1a/rdcQ3Eg=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-5cxlMd7eVvHUvvxwcSPRTF/Ch5ga2TSym2p734ylWW0=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-B4+TSPtldCcuKazr3rG84DwnG8eLYrgt476Lzo/CWnQ=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-H0mLfMsqm9eZMsAm/o29JXIpK/nAjOKRO+LOeoocnPc=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-NZ2T/kMPZgmfxZhg0Z1S0pT4MLGpgYd2FMR1wQNOKM0=' 'sha256-Qf/BSiHZRHySHJp9qQMLyzbiWkFuE0RCBBBhU5n6XYE=' 'sha256-TcFIonaowlRUQfV5EP2TU6uPJM1h4Ze1lDKnSCLyWgo=' 'sha256-UwpnFtS+nUArAEKAilqHc6y3VamPxMafUZ7+6F5f46o=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-fpepp30V+nnlR9jbNmJ5QYTuH0oKJspNJX3UkUUaQGI=' 'sha256-hktyOQizdicb49G5kJ4JXosnp1uIvl34ViezH/IGDxA=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-lQL3mqZR+23U1AytzsLBC9QZz1zZuTH93K75PnfdrQQ=' 'sha256-oa26DznUF57g470+p6/HC6ljm5mpsygfFc7AH1FAdcQ=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-pw9btR7TEf4XXAk0l0ghLDq13r/njpwI2wzrBPYK6Yw=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-skamLVQDgXyBbuhrrhxOwyP+P2j2av7+RNdu65Z3y2I=' 'sha256-ucGeMitKWTq47wpi+YqIGF4lu750RufzpkAYWHutxRg=' 'sha256-vZnBUZPXNs6PmCrWOd1xb0vG0nhKGvFIGdIrfzAG2iY=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ=' 'sha256-wwxvVZIXYnihD1iSLHRBuI6We6R3ZKm5ILLf5fC8fj8=' 'sha256-z9OjHF6Ppt7iIsMfxZSWc3WdPQ1vU4HezDbd1ODkkSM='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>ECGDex — Raw ECG Analyzer · v3.12.0</title>
@@ -8064,13 +8064,15 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
 
    Evidence taxonomy (brief §3, ECGDex assignments):
      measured     : raw sensor / direct beat statistics — Mean HR, step count, coverage,
-                    % analyzable, beat-correction %, signal-quality index, ectopy count
-     validated    : established DERIVED HRV/repolarisation — rMSSD, SDNN, ln rMSSD, QTc, SD1, SD2,
+                    % analyzable, beat-correction %, signal-quality index
+     validated    : established DERIVED HRV — rMSSD, SDNN, ln rMSSD, SD1, SD2,
                     pNN20, SDSD
      emerging     : published, device-dependent — DFA α1, CVHR index, decel. capacity,
                     EDR resp rate, SD1/SD2, CR coupling, LF/HF; and the AF screen, which met
                     its stated gates in one blind read on a public annotated set
-     experimental : ECGDex composites — HRV stability, RSA efficiency
+     experimental : ECGDex composites — HRV stability, RSA efficiency; the beat types and their
+                    counts (PVC, PAC, couplets, runs, bigeminy), and the intervals (PR, QRS, QT,
+                    QTc, ST level), which no test holds against expert marks yet
    Load AFTER metric-registry.js, BEFORE ecgdex-render.js.
    ════════════════════════════════════════════════════════════════════════ */
 (function (global) {
@@ -8081,7 +8083,7 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
     rmssd: { label: 'rMSSD', unit: 'ms', goodDirection: 'up', depth: 'advanced', evidence: 'validated', cite: 'RMSSD — short-term parasympathetic HRV (Task Force 1996)' },
     sdnn: { label: 'SDNN', unit: 'ms', goodDirection: 'up', depth: 'advanced', evidence: 'validated', cite: 'SDNN — overall HRV over the analysis window (Task Force 1996)' },
     lnRMSSD: { label: 'ln rMSSD', unit: '', goodDirection: 'up', depth: 'advanced', evidence: 'validated', cite: 'Log-RMSSD — readiness-friendly parasympathetic HRV scale' },
-    qtc: { label: 'QTc', unit: 'ms', goodDirection: 'down', depth: 'advanced', evidence: 'validated', cite: 'Rate-corrected QT (Bazett) — ventricular repolarisation marker' },
+    qtc: { label: 'QTc', unit: 'ms', goodDirection: 'down', depth: 'advanced', evidence: 'experimental', cite: 'Rate-corrected QT (Bazett); the QT under it has no test against expert marks yet' },
     sd1: { label: 'SD1', unit: 'ms', goodDirection: 'up', depth: 'research', evidence: 'validated', cite: 'Poincaré SD1 — short-term HRV (≈ RMSSD/√2)' },
     sd2: {
       label: 'SD2',
@@ -8099,7 +8101,14 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
     coverage: { label: 'Coverage', unit: '%', goodDirection: 'up', depth: 'advanced', evidence: 'measured', cite: 'On-body recording coverage — direct' },
     correctionRate: { label: 'Correction', unit: '%', goodDirection: 'down', depth: 'advanced', evidence: 'measured', cite: 'Beats corrected during cleaning — direct quality statistic' },
     meanSQI: { label: 'Mean SQI', unit: '', goodDirection: 'up', depth: 'advanced', evidence: 'measured', cite: 'Mean signal-quality index — direct per-beat quality' },
-    ectopy: { label: 'Ectopy', unit: '', goodDirection: 'down', depth: 'advanced', evidence: 'measured', cite: 'Detected ectopic-beat count (PVC + PAC) — direct classification' },
+    ectopy: {
+      label: 'Ectopy',
+      unit: '',
+      goodDirection: 'down',
+      depth: 'advanced',
+      evidence: 'experimental',
+      cite: 'Ectopic beats that the classifier marks (PVC + PAC); it misses most PVCs against expert labels'
+    },
     /* ── SIGNAL-QUALITY TABLE (SIGNAL-QUALITY-TABLE-2026-11-14 §6) ─────────────────────────────
        Each row of the per-channel table is one metric, so each needs its own grade: a new surface
        inherits nothing. Every one is `measured` — a census of the captured samples or a rate read
@@ -8420,17 +8429,45 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
     maxRR: { label: 'Max RR', unit: 'ms', goodDirection: 'up', depth: 'research', evidence: 'measured', cite: 'Longest NN (post-clean) — direct' },
     nn50: { label: 'NN50', unit: 'count', goodDirection: 'up', depth: 'research', evidence: 'measured', cite: 'Pairs with |ΔNN| > 50 ms — direct count' },
     cv: { label: 'CV', unit: '%', goodDirection: 'up', depth: 'research', evidence: 'measured', cite: 'Coefficient of variation (SDNN/MeanRR) — direct ratio' },
-    qrsDur: { label: 'QRS duration', unit: 'ms', goodDirection: 'down', depth: 'advanced', evidence: 'measured', cite: 'Ventricular depolarisation width — direct from median beat' },
-    qt: { label: 'QT', unit: 'ms', goodDirection: 'down', depth: 'advanced', evidence: 'measured', cite: 'Q-onset → T-end (tangent) — direct from median beat' },
-    pr: { label: 'PR interval', unit: 'ms', goodDirection: 'down', depth: 'research', evidence: 'measured', cite: 'P-onset → QRS-onset — direct from median beat' },
-    stLevel: { label: 'ST level', unit: 'µV', goodDirection: 'up', depth: 'research', evidence: 'measured', cite: 'ST deviation at J+60 ms vs baseline — direct' },
+    qrsDur: {
+      label: 'QRS duration',
+      unit: 'ms',
+      goodDirection: 'down',
+      depth: 'advanced',
+      evidence: 'experimental',
+      cite: 'Ventricular depolarisation width on the median beat; no test against expert marks yet'
+    },
+    qt: { label: 'QT', unit: 'ms', goodDirection: 'down', depth: 'advanced', evidence: 'experimental', cite: 'Q-onset → T-end (tangent) on the median beat; no test against expert marks yet' },
+    pr: { label: 'PR interval', unit: 'ms', goodDirection: 'down', depth: 'research', evidence: 'experimental', cite: 'P-onset → QRS-onset on the median beat; no test against expert marks yet' },
+    stLevel: { label: 'ST level', unit: 'µV', goodDirection: 'up', depth: 'research', evidence: 'experimental', cite: 'ST deviation at J+60 ms vs baseline; no test against expert marks yet' },
     Ramp: { label: 'R amplitude', unit: 'µV', goodDirection: 'up', depth: 'research', evidence: 'measured', cite: 'Median-beat R height — direct' },
     Tamp: { label: 'T amplitude', unit: 'µV', goodDirection: 'up', depth: 'research', evidence: 'measured', cite: 'Median-beat T height — direct' },
-    pvc: { label: 'PVCs (V)', unit: 'beats', goodDirection: 'down', depth: 'advanced', evidence: 'measured', cite: 'Ventricular ectopic count — direct beat classification' },
-    pac: { label: 'PACs (S)', unit: 'beats', goodDirection: 'down', depth: 'advanced', evidence: 'measured', cite: 'Supraventricular ectopic count — direct beat classification' },
-    couplets: { label: 'Couplets', unit: 'count', goodDirection: 'down', depth: 'research', evidence: 'measured', cite: 'Consecutive PVC pairs — direct count' },
-    runsGE3: { label: 'Ventr. runs ≥3', unit: 'count', goodDirection: 'down', depth: 'research', evidence: 'measured', cite: '≥3 consecutive PVCs (NSVT flag) — direct count' },
-    bigeminyCycles: { label: 'Bigeminy', unit: 'cycles', goodDirection: 'down', depth: 'research', evidence: 'measured', cite: 'N-V alternation cycles — direct count' },
+    pvc: {
+      label: 'PVCs (V)',
+      unit: 'beats',
+      goodDirection: 'down',
+      depth: 'advanced',
+      evidence: 'experimental',
+      cite: 'Beats that the classifier marks ventricular; it misses most PVCs against expert labels'
+    },
+    pac: { label: 'PACs (S)', unit: 'beats', goodDirection: 'down', depth: 'advanced', evidence: 'experimental', cite: 'Beats that the classifier marks supraventricular; many real PVCs land here' },
+    couplets: { label: 'Couplets', unit: 'count', goodDirection: 'down', depth: 'research', evidence: 'experimental', cite: 'Consecutive pairs of marked PVCs; a missed PVC breaks the pair' },
+    runsGE3: {
+      label: 'Ventr. runs ≥3',
+      unit: 'count',
+      goodDirection: 'down',
+      depth: 'research',
+      evidence: 'experimental',
+      cite: '≥3 consecutive marked PVCs (NSVT flag); a missed PVC breaks the run'
+    },
+    bigeminyCycles: {
+      label: 'Bigeminy',
+      unit: 'cycles',
+      goodDirection: 'down',
+      depth: 'research',
+      evidence: 'experimental',
+      cite: 'N-V alternation cycles over marked PVCs; a missed PVC breaks the cycle'
+    },
     cvhrEvents: { label: 'CVHR events', unit: 'count', goodDirection: 'down', depth: 'advanced', evidence: 'measured', cite: 'Autonomic-surge events emitted — direct count' },
 
     /* ── VALIDATED — established time/frequency/geometric HRV & repolarisation  */
@@ -8525,7 +8562,14 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
       evidence: 'emerging',
       cite: 'Multiscale entropy complexity index — sum of the NN sample entropy over scales 1 to 5 (Costa 2002, Phys Rev Lett, doi:10.1103/PhysRevLett.89.068102; Costa 2005, Phys Rev E, doi:10.1103/PhysRevE.71.021906)'
     },
-    qtcFrid: { label: 'QTc (Fridericia)', unit: 'ms', goodDirection: 'down', depth: 'advanced', evidence: 'validated', cite: 'Fridericia rate-corrected QT — less rate-biased than Bazett' },
+    qtcFrid: {
+      label: 'QTc (Fridericia)',
+      unit: 'ms',
+      goodDirection: 'down',
+      depth: 'advanced',
+      evidence: 'experimental',
+      cite: 'Fridericia rate-corrected QT, less rate-biased than Bazett; the QT under it has no test against expert marks yet'
+    },
     hf: {
       label: 'HF power',
       unit: 'ms²',
@@ -22035,34 +22079,32 @@ __exports.ECG_NET_FORMAT = ECG_NET_FORMAT; __exports.ECG_NET_EPOCH_S = ECG_NET_E
               couplets: r.morph.couplets,
               ventricularRunsGE3: r.morph.runsGE3,
               bigeminyCycles: r.morph.bigeminyCycles,
-              medianQRSWidthMs: r.morph.medW
+              // onset to end on the median beat, the same number as `intervals.qrsDur`
+              medianQRSWidthMs: r.morph.delin && r.morph.delin.valid ? r.morph.delin.qrsDur : null,
+              // the beat-typing yardstick: one lobe of the BAND-PASSED beat, about half of a QRS duration
+              typingLobeWidthMs: r.morph.medW
             },
             intervals: r.morph.delin.valid
               ? (function () {
-                  var dq = r.morph.delin.qrsDur,
-                    mw = r.morph.medW,
-                    sat = !!r.morph.delin.qrsSaturated;
+                  var dq = r.morph.delin.qrsDur;
                   var qt = r.morph.qtcTrend || [];
-                  var nSat = qt.filter(function (w) {
-                    return w.qrsSaturated;
+                  // a window with no confirmed QRS edge never reaches the trend, so count it where it refused
+                  var nSat = (r.morph.qtcTrendRefused || []).filter(function (w) {
+                    return w.reason === 'qrs-edge-not-found';
                   }).length;
-                  var satFrac = qt.length ? +(nSat / qt.length).toFixed(2) : null;
-                  // Canonical QRS width = the validated beat-template energy median (== ectopy.medianQRSWidthMs).
-                  // Delineation value kept for transparency; if it disagrees (>15 ms) or saturated, the template
-                  // value is authoritative — never publish two different QRS widths (was 123 vs 62).
-                  var reconciled = sat || (dq != null && mw != null && Math.abs(dq - mw) > 15);
+                  var satFrac = qt.length + nSat ? +(nSat / (qt.length + nSat)).toFixed(2) : null;
                   var sampleMs = +(1000 / (r.fs || 130)).toFixed(2);
                   return {
-                    qrsDur: mw != null ? mw : dq,
+                    qrsDur: dq,
                     qrsDurDelineated: dq,
-                    qrsDurSaturated: sat,
+                    qrsDurSaturated: !!r.morph.delin.qrsSaturated,
                     qrsSaturatedWindowFraction: satFrac,
-                    qrsDurMethod: 'beat-template energy median' + (reconciled ? ' (delineation disagreed/saturated → template authoritative)' : ' (delineation agrees)'),
+                    qrsDurMethod: 'median beat, onset to end: a 30 ms stretch with no slope above 5 % of the steepest',
                     qt: r.morph.delin.qt,
                     qtcBazett: r.morph.delin.qtcBazett,
                     qtcFridericia: r.morph.delin.qtcFrid,
                     // Why the three above read null: 't-wave-absent', 't-end-saturated',
-                    // 'qrs-implausible' or 'no-median-beat'. Null when they stand.
+                    // 'qrs-edge-not-found', 'qrs-implausible' or 'no-median-beat'. Null when they stand.
                     qtWithheldReason: r.morph.delin.qtReason,
                     tWaveResolved: r.morph.delin.tPresent,
                     // The beats the median template was built from: a QT off 8 beats reads like one off 808 otherwise.
@@ -22083,7 +22125,13 @@ __exports.ECG_NET_FORMAT = ECG_NET_FORMAT; __exports.ECG_NET_EPOCH_S = ECG_NET_E
                       ' ms) uncertainty. Clinical QT analysis wants ≥250 Hz; treat as a within-subject directional trend, single lead ≠ 12-lead.'
                   };
                 })()
-              : { withheld: true, reason: 'no valid median beat (insufficient clean aligned normal beats)' },
+              : {
+                  withheld: true,
+                  reason:
+                    r.morph.delin.qtReason === 'qrs-edge-not-found'
+                      ? 'qrs-edge-not-found (no quiet stretch marks the QRS onset or its end)'
+                      : 'no valid median beat (insufficient clean aligned normal beats)'
+                },
             qtcTrend: r.morph.qtcTrend ? r.morph.qtcTrend : null,
             /* ∅ F2 — a window the blanking runs took is a NAMED absence, so it rides beside the
                trend rather than leaving a hole the note below has to explain in prose. The key
@@ -28068,7 +28116,34 @@ __exports.SCHEMA = SCHEMA; __exports.STAGE_NAMES = STAGE_NAMES; __exports.VIEWER
       corr[k] = c / tLen;
     }
 
+    /* Do beats `k` and `m` both differ from the normal template and agree with EACH OTHER? */
+    const _sameStrangeShape = (/** @type {number} */ k, /** @type {number} */ m) => {
+      const ck = corr[k],
+        cm = corr[m];
+      if (ck == null || cm == null || ck >= 0.6 || cm >= 0.6) return false;
+      const a = peakI[k] - tHalf,
+        b = peakI[m] - tHalf;
+      let sa = 0,
+        sb = 0;
+      for (let j = 0; j < tLen; j++) {
+        sa += int16[a + j];
+        sb += int16[b + j];
+      }
+      let ab = 0,
+        aa = 0,
+        bb = 0;
+      for (let j = 0; j < tLen; j++) {
+        const x = int16[a + j] - sa / tLen,
+          y = int16[b + j] - sb / tLen;
+        ab += x * y;
+        aa += x * x;
+        bb += y * y;
+      }
+      return aa > 0 && bb > 0 && ab / Math.sqrt(aa * bb) >= 0.8;
+    };
+
     // classify
+    const SQI_TYPE_FLOOR = 0.55; // below it a beat is not typed, and no interval to it is measured
     /* ∅ AND NEITHER IS A BEAT THE LOOP NEVER REACHES. The loop below runs k = 1 … n - 2, because
        beat 0 has no left neighbour for `localMedRR` and beat n - 1 has no `rr[k + 1]` for the pause
        test. A default of 'N' then published those two edges as NORMAL beats that nothing examined:
@@ -28084,7 +28159,7 @@ __exports.SCHEMA = SCHEMA; __exports.STAGE_NAMES = STAGE_NAMES; __exports.VIEWER
          burden DOWN, the reassuring direction: a real PVC inside a noisy stretch was counted as
          normal, AND it still inflated the denominator below. 'U' keeps the original refusal and
          drops the false claim. */
-      if (sqi[k] < 0.55) {
+      if (sqi[k] < SQI_TYPE_FLOOR) {
         types[k] = 'U';
         continue;
       }
@@ -28113,6 +28188,38 @@ __exports.SCHEMA = SCHEMA; __exports.STAGE_NAMES = STAGE_NAMES; __exports.VIEWER
       } else if (wide && lowCorr && nextPause > 1.18 && prem < 0.97) {
         types[k] = 'V'; // late/interpolated PVC
       }
+    }
+
+    /* ∅ AN EXTRA DETECTION IS NOT AN EARLY BEAT. An electrode step between two normal beats makes the
+       R-peak search report a third beat. That beat looks early and its shape is strange, so the rule
+       above typed it 'V', and it typed the normal beat after it 'S', because the interval before that
+       beat started at the step. Two facts separate the step from a heartbeat:
+       1. A premature ventricular beat holds the next sinus beat back, so the intervals before and
+          after it fill about two normal intervals together. A step leaves the sinus rhythm alone, so
+          its two intervals fill about ONE. An interpolated beat also fills one, so a WIDE beat stays,
+          and so does a beat with the shape of a strange beat beside it: a ventricular run repeats
+          one shape and noise does not.
+       2. An interval is measured only when both of its ends are heartbeats. When the SQI floor above
+          refuses a neighbour, the prematurity rests on a detection that this function does not trust.
+       The verdict is 'U', never 'N': the beat leaves the burden and the coverage states the loss.
+       This pass reads the types of the first pass, so its order does not change the answer. */
+    const typed = types.slice();
+    const extra = new Uint8Array(n);
+    for (let k = 1; k < n - 1; k++) {
+      if (typed[k] !== 'V' && typed[k] !== 'S') continue;
+      const lm = /** @type {number} */ (localMedRR(rr, k, 8)); // a typed beat has one, from the pass above
+      if (typed[k] === 'V') {
+        const oneInterval = rr[k] < 0.84 * lm && rr[k] + rr[k + 1] < 1.3 * lm;
+        const wide = qrsW[k] > /** @type {number} */ (medW) * 1.6;
+        if (oneInterval && !wide && !_sameStrangeShape(k, k + 1) && !_sameStrangeShape(k, k - 1)) {
+          types[k] = 'U';
+          extra[k] = 1;
+        } else if (sqi[k - 1] < SQI_TYPE_FLOOR || sqi[k + 1] < SQI_TYPE_FLOOR) types[k] = 'U';
+      } else if (extra[k - 1]) {
+        // measure this beat from the beat BEFORE the extra detection
+        if (k < 2 || sqi[k - 2] < SQI_TYPE_FLOOR) types[k] = 'U';
+        else if (rr[k - 1] + rr[k] >= 0.84 * lm) types[k] = 'N';
+      } else if (sqi[k - 1] < SQI_TYPE_FLOOR) types[k] = 'U';
     }
 
     // rhythm aggregation
@@ -28338,7 +28445,9 @@ __exports.SCHEMA = SCHEMA; __exports.STAGE_NAMES = STAGE_NAMES; __exports.VIEWER
   //  (rising QTc as glucose falls = the beat-level hypoglycemia⟷repolarisation link).
   //  Tier 3 — within-subject TREND, single lead ≠ 12-lead.
   // ════════════════════════════════════════════════════════════════════════
-  function qtcTrend(int16, fs, refIdx, rr, sqi, types, winMin, medW, opts) {
+  /* `_retired` held the per-beat `medW`, which `delineate` no longer takes. The place stays, so that
+     `opts` keeps its position for each caller. */
+  function qtcTrend(int16, fs, refIdx, rr, sqi, types, winMin, _retired, opts) {
     const _blank = _blankSpans(opts && opts.blankSpans);
     const _refused = opts && Array.isArray(opts.refused) ? opts.refused : [];
     winMin = winMin || 15;
@@ -28368,8 +28477,9 @@ __exports.SCHEMA = SCHEMA; __exports.STAGE_NAMES = STAGE_NAMES; __exports.VIEWER
           continue;
         }
         const mb = medianBeatFrom(int16, fs, refIdx, rr, sqi, types, idxs, _blank);
-        if (medW != null) mb.medW = medW;
         const d = delineate(mb);
+        // a window whose QRS edge no quiet stretch confirms has no QT start: name it, do not drop it
+        if (d.qtReason === 'qrs-edge-not-found') _refused.push({ tMin: +(w0 / 60).toFixed(1), nBeats: mb.nUsed, reason: d.qtReason });
         if (d.valid && d.qtcBazett != null) {
           out.push({ tMin: +(w0 / 60).toFixed(1), qtc: d.qtcBazett, qtcFridericia: d.qtcFrid, qt: d.qt, qrsDur: d.qrsDur, qrsSaturated: !!d.qrsSaturated, nBeats: mb.nUsed });
         }
@@ -28494,59 +28604,51 @@ __exports.SCHEMA = SCHEMA; __exports.STAGE_NAMES = STAGE_NAMES; __exports.VIEWER
     const B = /** @type {number} */ (mean(beat.slice(0, Math.max(1, Math.round(0.05 * fs))))); // baseline (early window)
     const Ramp = beat[R] - B;
     const qrsPk = Math.abs(Ramp);
-    const thr = 0.08 * qrsPk;
-
-    // QRS onset/offset via RETURN-TO-BASELINE (not "outermost departure in a fixed
-    // window"). The old ±60 ms (8-sample) window pegged every wide-ish beat at its
-    // boundary → 16 samples = 123 ms @130 Hz (a hard ceiling). Search ±120 ms so a
-    // genuinely wide QRS (to ~180 ms) is measurable, and stop at the sustained return
-    // to baseline so the wider window doesn't bleed into the P-wave / ST-T.
+    /* THE QRS EDGES ARE THE FIRST QUIET STRETCH ON EACH SIDE OF THE COMPLEX, READ FROM THE SLOPE.
+       Two older rules stood here, and both read ONE LOBE. The walk stopped at two samples near the
+       baseline, and a steep zero crossing between R and S gives two such samples at 130 Hz. A walk
+       that disagreed was then anchored onto the per-beat `medW` of `classifyBeats`. That number is
+       the width of one lobe of the BAND-PASSED beat, about half of the true width, and QT started
+       from the same late onset. A complex is steep from its onset to its end, across each crossing
+       and each turn, so an edge is a stretch of 30 ms in which no slope reaches 5 % of the
+       steepest one. The slope holds no baseline, so an ST shift cannot move an edge.
+       On made-up complexes of 60 to 160 ms at 130 Hz, the width reads within 2 samples. */
     const qWin = Math.round(0.12 * fs);
-    const SUS = 2; // consecutive baseline samples confirm a return
-    var Qon = Math.max(1, R - qWin),
+    const hold = Math.max(1, Math.round(0.03 * fs));
+    const nearR = Math.round(0.06 * fs);
+    /** @param {number} i */
+    const slope = (i) => (i < 1 || i > beat.length - 2 ? 0 : Math.abs(beat[i + 1] - beat[i - 1]) / 2);
+    let steepest = 0;
+    for (let i = R - nearR; i <= R + nearR; i++) steepest = Math.max(steepest, slope(i));
+    const quiet = 0.05 * steepest;
+    /** @param {number} i @param {number} dir */
+    const holds = (i, dir) => {
+      for (let j = 0; j < hold; j++) if (slope(i + dir * j) >= quiet) return false;
+      return true;
+    };
+    let Qon = Math.max(1, R - qWin),
       qHit = false;
-    {
-      var run = 0;
-      for (var i = R - 1; i >= Math.max(1, R - qWin); i--) {
-        if (Math.abs(beat[i] - B) <= thr) {
-          if (++run >= SUS) {
-            Qon = Math.min(R, i + SUS);
-            qHit = true;
-            break;
-          }
-        } else run = 0;
+    for (let i = R - 1; i >= Math.max(hold, R - qWin); i--) {
+      if (holds(i, -1)) {
+        Qon = i + 1; // the slope at `i` spans `i + 1`, so the complex starts there
+        qHit = true;
+        break;
       }
     }
-    var Joff = Math.min(beat.length - 2, R + qWin),
+    let Joff = Math.min(beat.length - 2, R + qWin),
       jHit = false;
-    {
-      var run2 = 0;
-      for (var i2 = R + 1; i2 <= Math.min(beat.length - 2, R + qWin); i2++) {
-        if (Math.abs(beat[i2] - B) <= thr) {
-          if (++run2 >= SUS) {
-            Joff = Math.max(R, i2 - SUS);
-            jHit = true;
-            break;
-          }
-        } else run2 = 0;
+    for (let i = R + 1; i <= Math.min(beat.length - 1 - hold, R + qWin); i++) {
+      if (holds(i, 1)) {
+        Joff = i - 1;
+        jHit = true;
+        break;
       }
     }
-    const qrsSaturated = !qHit || !jHit; // boundary reached without a clean baseline return
-    // The raw return-to-baseline search is reliable on clean synthetic beats but on
-    // real median beats the ST segment often never drops within `thr` of baseline
-    // inside the window → the offset saturates at the edge, over-stating QRS AND
-    // pushing the J-point (hence the T-search/QT) late. When that happens — or when
-    // the delineated width wildly disagrees with the validated energy-median `medW`
-    // — anchor Q/J to medW (QRS ≈40% before R, 60% after) so QRS, the J-point, and
-    // the downstream QT all stay physiological. medW is the cross-checked truth.
-    var medW = mb.medW != null && isFinite(mb.medW) ? mb.medW : null;
-    if (medW && (qrsSaturated || Math.abs(ms(Joff - Qon) - medW) > 30)) {
-      Qon = Math.max(1, R - Math.round(((medW * 0.4) / 1000) * fs));
-      Joff = Math.min(beat.length - 2, R + Math.round(((medW * 0.6) / 1000) * fs));
-    }
+    // An edge that no stretch confirms is the edge of the WINDOW, so neither width nor QT has a start.
+    const qrsSaturated = !qHit || !jHit;
     const qrsDur = ms(Joff - Qon);
-    if (qrsDur < 20 || qrsDur > 220) {
-      // degenerate (flat) or implausible → withhold all intervals
+    if (qrsSaturated || qrsDur < 20 || qrsDur > 220) {
+      // an edge not found, degenerate (flat) or implausible → withhold all intervals
       return {
         valid: false,
         baseline: +B.toFixed(0),
@@ -28554,7 +28656,7 @@ __exports.SCHEMA = SCHEMA; __exports.STAGE_NAMES = STAGE_NAMES; __exports.VIEWER
         qrsSaturated: qrsSaturated,
         qtSaturated: null, // never assessed — we withhold before reaching T-end delineation
         tPresent: null, // never assessed — the T window is never searched
-        qtReason: 'qrs-implausible',
+        qtReason: qrsSaturated ? 'qrs-edge-not-found' : 'qrs-implausible',
         prSaturated: null, // never assessed — we withhold before reaching the P window
         qt: null,
         qtcBazett: null,
@@ -28852,13 +28954,12 @@ __exports.SCHEMA = SCHEMA; __exports.STAGE_NAMES = STAGE_NAMES; __exports.VIEWER
     const _qtcRefused = [];
     const cls = classifyBeats(int16, bp, fs, refIdx, rrArr, sqi, _blank);
     const mb = medianBeat(int16, fs, refIdx, rrArr, sqi, cls.types, _blank);
-    mb.medW = cls.medW; // validated energy-median QRS width → delineate anchor
     const del = delineate(mb);
     const af = afScreen(rrArr, sqi, cls.types, spansGap);
     let qtcTr = null,
       twa = null;
     try {
-      qtcTr = qtcTrend(int16, fs, refIdx, rrArr, sqi, cls.types, 15, cls.medW, { blankSpans: _blank, refused: _qtcRefused });
+      qtcTr = qtcTrend(int16, fs, refIdx, rrArr, sqi, cls.types, 15, null, { blankSpans: _blank, refused: _qtcRefused });
     } catch {
       qtcTr = null;
     }
@@ -28880,7 +28981,7 @@ __exports.SCHEMA = SCHEMA; __exports.STAGE_NAMES = STAGE_NAMES; __exports.VIEWER
    ────────────────────────────────────────────────────────────────────────
    The same user-profile + hero system as PulseDex, tuned for ECGDex:
      · ANS Readiness hero (HRV score + subscores + age-relative note)
-     · Validated HRV bench (RMSSD/SDNN/SD1/SD2/pNN50/QTc) in the secondary hero slot
+     · Validated HRV bench (RMSSD/SDNN/SD1/SD2/pNN50), with the experimental QTc, in the secondary hero slot
      · Apnea-risk readout from the CVHR index (overnight)
      · VO₂max (Uth–Sørensen, HRV-adjusted, altitude-corrected) + body-comp
    Why a profile? HRV / resting-HR / VO₂ norms are age- & sex-dependent —
@@ -29428,7 +29529,7 @@ __exports.SCHEMA = SCHEMA; __exports.STAGE_NAMES = STAGE_NAMES; __exports.VIEWER
       st('pNN50', pn, '%', pn >= 15 ? 'good' : pn >= 3 ? 'warn' : 'bad') +
       st('QTc', qtc, 'ms', qtc == null ? 'neutral' : qtc > 470 ? 'bad' : qtc > 450 ? 'warn' : 'good') +
       `</div>` +
-      `<div class="proj-subline" style="margin-top:auto;opacity:.8">Validated HRV bench — RMSSD · SDNN · Poincaré SD1/SD2 · pNN50 · QTc (Task Force 1996; Bazett). The reference-grade autonomic summary.</div>` +
+      `<div class="proj-subline" style="margin-top:auto;opacity:.8">Validated HRV bench — RMSSD · SDNN · Poincaré SD1/SD2 · pNN50 (Task Force 1996). QTc (Bazett) stands beside it as an experimental value: no test holds its QT against expert marks yet.</div>` +
       `</div>`;
   }
 
@@ -30469,8 +30570,8 @@ __exports.SCHEMA = SCHEMA; __exports.STAGE_NAMES = STAGE_NAMES; __exports.VIEWER
   // ENVELOPE-FOLLOWUPS-V §2: each metric self-describes its `evidence` tier (sourced from
   // ecgdex-registry.js) so the Integrator Longitudinal view BADGES the crossnight trend/coupling
   // cards (evBadge reads metrics{}.evidence; an ungraded metric renders unbadged — a COVERAGE-MANDATE
-  // gap). Tiers mirror the registry exactly: rMSSD/SDNN/ln rMSSD/QTc validated · Mean HR measured ·
-  // DFA α1/CVHR index/Decel. capacity emerging.
+  // gap). Tiers mirror the registry exactly: rMSSD/SDNN/ln rMSSD validated · Mean HR measured ·
+  // DFA α1/CVHR index/Decel. capacity emerging · QTc experimental.
   // REGISTRY-PROJECTION Phase 2 (array-node residue): hoisted to module scope + exported as ECG_DEFS
   // below so `registry-defs-parity` can gate it against ECG_REGISTRY. It was function-local, which is
   // why that gate could only ⊘ SKIP. Read-only here — CrossNightEnvelope.build never mutates it.
@@ -30480,7 +30581,7 @@ __exports.SCHEMA = SCHEMA; __exports.STAGE_NAMES = STAGE_NAMES; __exports.VIEWER
     { id: 'lnRMSSD', label: 'ln rMSSD', unit: '', goodDirection: 'up', evidence: 'validated', get: (s) => s.lnrmssd },
     { id: 'hr', label: 'Mean HR', unit: 'bpm', goodDirection: 'down', evidence: 'measured', get: (s) => s.dispHr },
     { id: 'dfaAlpha1', label: 'DFA α1', unit: '', goodDirection: 'up', evidence: 'emerging', get: (s) => s.dfa1 },
-    { id: 'qtc', label: 'QTc', unit: 'ms', goodDirection: 'down', evidence: 'validated', get: qtcOf },
+    { id: 'qtc', label: 'QTc', unit: 'ms', goodDirection: 'down', evidence: 'experimental', get: qtcOf },
     /* IN-2 (Tern batch 58) — the getter REFUSES the index on a record under 90 min and on an
        ambulatory one, and `detectCVHR` can refuse it with its own reason. `reason` names which, so
        the envelope's `refused` block tells a refusal from an index the node never computed. */
@@ -32421,6 +32522,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
   const QT_WHY = {
     't-wave-absent': 'no T wave cleared the beat noise and the QRS share',
     't-end-saturated': 'the T-end tangent reached its window edge',
+    'qrs-edge-not-found': 'no quiet stretch marks the QRS onset or its end',
     'qrs-implausible': 'the QRS width was implausible, so the T window went unsearched',
     'no-median-beat': 'no median beat was built'
   };
@@ -32458,7 +32560,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
       ${eb('Couplets', m.couplets, m.runsGE3 + ' run(s) ≥3', m.runsGE3 > 0 ? 'bad' : m.couplets > 0 ? 'warn' : 'ok')}
       ${eb('Bigeminy', m.bigeminyCycles, 'N-V cycles', m.bigeminyCycles > 3 ? 'warn' : 'ok')}
     </div>
-    <div class="q-note">Beats classified <b>N / PVC / PAC</b> from prematurity, QRS width (${m.medW != null ? 'median ' + m.medW + ' ms' : 'no plausible width measured'}) &amp; template correlation; ectopic beats are tagged on the waveform above (PVC purple, PAC blue), and a beat the classifier could not assess carries <b>?</b> rather than an ectopic label. ${m.runsGE3 > 0 ? '<b style="color:var(--red)">⚠ Ventricular run(s) ≥3 beats detected — review.</b>' : 'No ventricular runs ≥3.'}</div>`;
+    <div class="q-note">Beats classified <b>N / PVC / PAC</b> from prematurity, the width of the main lobe of the filtered beat (${m.medW != null ? 'median ' + m.medW + ' ms, about half of a QRS duration' : 'no plausible width measured'}) &amp; template correlation; ectopic beats are tagged on the waveform above (PVC purple, PAC blue), and a beat the classifier could not assess carries <b>?</b> rather than an ectopic label. ${m.runsGE3 > 0 ? '<b style="color:var(--red)">⚠ Ventricular run(s) ≥3 beats detected — review.</b>' : 'No ventricular runs ≥3.'}</div>`;
 
     // intervals + AF
     const cell = (l, v, u, nr, sev, note) =>
