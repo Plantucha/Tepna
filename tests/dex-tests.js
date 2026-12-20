@@ -83280,6 +83280,42 @@
       T.eq('CONTROL · a record that held signal throughout reads a full envelope', full.coveragePct, 100);
       T.eq('CONTROL · and no reason rides a measured share', full.coveragePctReason, null);
 
+      // ── THE RING IDLES IN THE MIDDLE OF ITS RANGE ──
+      /* The ring holds 100 when it finds no pulse. 100 is no rail, so the rail census alone read a
+         full envelope over a record whose second half was idle. The same record held at 0 read half
+         of one, so the answer depended on WHICH value the device holds. */
+      var ring = function (secs, holdFromSec, holdValue) {
+        var fs = 125,
+          n = Math.round(secs * fs);
+        var out = ['Phone timestamp;sensor timestamp [ns];channel 0'];
+        for (var i = 0; i < n; i++) {
+          var t = i / fs;
+          var v = Math.round(100 + 60 * Math.sin(2 * Math.PI * 1.1 * t) + 15 * Math.sin(4 * Math.PI * 1.1 * t + 1) + 3 * Math.sin(i * 12.9898));
+          if (v === 156) v = 155;
+          if (holdFromSec != null && t >= holdFromSec) v = holdValue;
+          out.push(new Date(Date.UTC(2026, 6, 1) + i * 8).toISOString().slice(0, 23) + ';' + i * 8e6 + ';' + v);
+        }
+        return out.join('\n');
+      };
+      var live = run(ring(240, null)),
+        idle = run(ring(240, 120, 100)),
+        floor = run(ring(240, 120, 0)),
+        top = run(ring(240, 120, 199));
+      T.ok('ANTI-VACUITY · the ring plant carries beats in its live half', idle && idle.nBeats > 100, 'nBeats=' + (idle && idle.nBeats) + ' err=' + (idle && idle.error));
+      T.eq('a ring record that idles for its second half reads half an envelope', idle.coveragePct, 50);
+      T.eq('...and the same record held at the floor reads the same, so no sample is charged twice', floor.coveragePct, 50);
+      T.eq('CONTROL · a ring record with a pulse throughout reads a full envelope', live.coveragePct, 100);
+      T.eq('CONTROL · a run held at the ceiling is a measurement at its bound and costs no coverage', top.coveragePct, 100);
+      T.ok('the analyzable share falls with the idle half too', idle.analyzablePct < idle.cleanBeatPct * 0.6, 'analyzable=' + idle.analyzablePct + ' clean=' + idle.cleanBeatPct);
+      var heldFor = function (k) {
+        var x = [];
+        for (var i = 0; i < 3000; i++) x.push(i >= 1000 && i < 1000 + k ? 100 : Math.round(90 + 60 * Math.sin(i / 18) + (i % 2)));
+        return P.pinnedSpans(x);
+      };
+      T.eq('a run of 199 samples at one value is below the cut', heldFor(199).held.length, 0);
+      T.eq('...and a run of 200 is at it', JSON.stringify(heldFor(200).held), '[{"first":1000,"n":200,"value":100}]');
+      T.eq('the held run stays out of the rail spans, which the sidecar check counts', heldFor(200).spans.length, 0);
+
       // ── THE PRODUCT READS IT ──
       T.ok(
         'PG-4 · the analyzable share falls with the envelope, which the beat share alone cannot see',
