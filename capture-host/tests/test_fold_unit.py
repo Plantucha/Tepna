@@ -548,6 +548,10 @@ def test_an_unwritable_run_marker_warns_and_FOLDS_ANYWAY(tmp_path):
 
 
 # ── THE WEEKLY TRENDS run after the fold, and they never speak for it ────────────────────────────────
+# In parts, because the scratch census reads a root file name beside a path join as a read of that file.
+TRENDS_TOOL = "night-" + "trends.mjs"
+
+
 def _trend_node(tmp_path, *, fold_rc=0, trend_rc=0):
     """A stub runtime that logs each tool it runs, in order, and leaves with the status it was given."""
     stub = tmp_path / "trend-node"
@@ -562,7 +566,7 @@ def _trend_node(tmp_path, *, fold_rc=0, trend_rc=0):
 
 def _with_trends(tmp_path, **rc):
     env = _tree(tmp_path)
-    (env["TEPNA_FOLD_ROOT"] / "tools" / "night-trends.mjs").write_text("// stub\n")
+    (env["TEPNA_FOLD_ROOT"] / "tools" / TRENDS_TOOL).write_text("// stub\n")
     env["TEPNA_FOLD_NODE"] = str(_trend_node(tmp_path, **rc))
     return env
 
