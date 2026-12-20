@@ -441,6 +441,46 @@ The owner gave two answers on 2026-12-11. This unit applies them.
       than the weaker input, so a node that grades down later reds the entry.
 - [x] `staging_disagreement` does not change. It takes the weaker grade of its two inputs.
 
+## Inputs of the next EEG fit (2026-12-20)
+
+No plan for a new fit exists. These items wait for the next fit of the EEGDex network (board #17766).
+
+- [ ] `eeg.ev.alpha` divides by the seconds that had a spectrum, not by a flat 30.
+- [ ] `eeg.ev.arousal` is absent where nothing tested the 10 s lead-in. The design today puts a 0
+      for an absent value, so only the share of absent inputs tells the two cases apart.
+      PR #8295 holds the count for both columns: they change 0.03 % of the staged training epochs.
+- [ ] The data preparation blanks a sample only at a limit that the samples keep. The preparation
+      of the present fit blanked each sample near or past the range of the file header.
+
+**Why the third item matters.** Every `ucddb` header declares the digital range -2048 to 2047. The
+samples run to about -13,000 and +13,000. Of the 7,103,348 blanked samples, 7,087,507 (99.8 %) lie
+past the declared range. No night stays at its own extreme value: each extreme occurs once.
+These samples are signal and not clipped samples.
+
+In `capslpdb`, 29,097,486 of 29,265,614 blanked
+samples (99.4 %) lie past the declared range. A few of its records also stay at their own extreme
+value, so the new rule must still find a true limit.
+
+| `ucddb`, 25 nights | epochs | epochs with a stage |
+|---|---|---|
+| the preparation of the present fit | 20,789 | 7,968 |
+| the same signal with no blanked sample | 20,789 | 20,690 |
+| the page before #8191 | 20,793 | 7,140 |
+| the page since #8191 | 20,793 | 20,680 |
+
+**What the present network trained on.** Only 38 % of the `ucddb` epochs (7,968 of 20,789) held at
+least half of their inputs. For `capslpdb` it was 88 % (96,781 of 110,087). The blanking rule above
+is the main cause in `ucddb`. The fit did not drop the other epochs. Its loss reads each epoch with a label, so there
+the network learned from inputs that were mostly absent.
+
+**Before the next fit,** `prep72.py` and `prep72b.py` of the stage lab need the rule of #8191. They keep
+the old rule until then, because they are the record of the present network (board #17775). The
+public copies `loader/prep/eeg.py` and `loader/prep/eeg_central.py` of Klimbat agree with the
+released weights, so that code stays too.
+
+The page has the right rule since #8191 (`railRangeOf` in `eegdex-dsp.js`), and its answer here is the
+same network on the same files. This count opened no label, so it states no accuracy.
+
 ## Rules for all three units
 
 1. Four classes: wake, light, deep, REM. `light` is not N1 or N2.
