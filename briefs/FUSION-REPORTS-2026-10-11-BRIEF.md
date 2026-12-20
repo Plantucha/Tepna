@@ -195,7 +195,7 @@ average, over 120 windows or more. The page module read each archived CPAP night
 `papers/effort-typing-null.html`, and `tools/effort-event-window.mjs` makes it again. It covers 94 nights, 921 central
 and 35 obstructive apneas.
 
-- Chest effort falls to 0.23 of the level of that night in a central apnea, and to 0.33 in an obstructive one.
+- Chest effort falls to 0.23 of the night level in a central apnea, and to 0.33 in an obstructive one.
 - The two separate weakly: AUC 0.69, with an interval of 0.58 to 0.81.
 - The corpus holds 35 obstructive apneas in 94 nights, so one night cannot test a type at all.
 
