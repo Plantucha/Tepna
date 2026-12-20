@@ -760,7 +760,10 @@ def test_the_covered_function_count_is_MEASURED_from_the_ast_not_quoted():
     # `_rtc_sync` in `run_oxyii`. tests/test_capture_runners.py judges the first two directly and the third
     # through the runner, with 13 hand plants, because no mutation run covers this module. +3, the whole
     # delta. `moduleFunctionsAtDeclaration` stays where it is, per the note above.
-    assert n == 383, f"capture.py now defines {n} functions — update the declaration's note deliberately"
+    # 383 → 384 on 2026-12-20 (the ring grid stays on the host clock): `_re_estimate` leaves `O2PpgGrid`,
+    # and `_measure` and `_track` arrive in its place. `tests/test_o2ring_ppg_gap.py` drives both.
+    # `moduleFunctionsAtDeclaration` stays where it is, per the note above.
+    assert n == 384, f"capture.py now defines {n} functions — update the declaration's note deliberately"
 
 
 def test_count_functions_counts_nested_and_methods_and_refuses_nothing():

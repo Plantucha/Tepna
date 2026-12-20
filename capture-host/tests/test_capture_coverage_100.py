@@ -131,25 +131,6 @@ def test_re_anchoring_with_nothing_absorbed_is_only_an_info_line(caplog):
 
 
 # ══════════════════════════════════════════════════════════════════════════════════════════════════
-# O2Ring PPG grid — the rate re-estimator's refusals
-# ══════════════════════════════════════════════════════════════════════════════════════════════════
-def test_the_grid_rate_estimate_refuses_a_stretch_with_no_arrivals_to_measure():
-    """The estimator divides an elapsed span by the number of samples that arrived across it. With no
-    arrivals since the anchor there is no ratio to form — re-estimating anyway would divide by zero or,
-    worse, lock the grid to a period computed from one sample."""
-    g = capture.O2PpgGrid(fs=125.0)
-    g.est_t0 = None  # no anchor yet
-    g.est_idx0 = g.idx
-    before = g.step_s
-    g._re_estimate(_dt.datetime(2026, 7, 25, 2, 0, 0))
-    assert g.step_s == before, "no anchor ⇒ no re-estimate"
-    g.est_t0 = _dt.datetime(2026, 7, 25, 2, 0, 0)
-    g.est_idx0 = g.idx  # n == 0 arrivals
-    g._re_estimate(_dt.datetime(2026, 7, 25, 2, 5, 0))
-    assert g.step_s == before, "no arrivals ⇒ no re-estimate"
-
-
-# ══════════════════════════════════════════════════════════════════════════════════════════════════
 # startup_defense_check — a kernel whose status file has no CapEff line
 # ══════════════════════════════════════════════════════════════════════════════════════════════════
 def test_the_startup_self_test_survives_a_status_file_without_capeff(monkeypatch, caplog):
