@@ -500,14 +500,7 @@ function renderTable(r) {
     ['TINN', r.tinn == null ? '—' : r.tinn, 'ms', '—', 'neutral', 'Base width of the triangle fitted to the RR histogram (geometric)'],
     ['Decel Cap', r.dc === null ? '—' : r.dc, 'ms', '>4.5', r.dc === null ? 'neutral' : r.dc >= 4.5 ? 'ok' : r.dc >= 2.5 ? 'warn' : 'bad', 'PRSA deceleration capacity (vagal, mortality marker)'],
     ['Accel Cap', r.ac === null ? '—' : r.ac, 'ms', '< −4.5', 'neutral', 'PRSA acceleration capacity (sympathetic)'],
-    [
-      'PIP',
-      r.pip === null ? '—' : r.pip,
-      '%',
-      '<55 healthy',
-      r.pip === null ? 'neutral' : r.pip < 55 ? 'ok' : r.pip < 69 ? 'warn' : 'bad',
-      'Fragmentation: % inflection points (>69% = AF risk, 2025)'
-    ],
+    ['PIP', r.pip === null ? '—' : r.pip, '%', 'no cut-off', 'neutral', 'Fragmentation: % inflection points (informational)'],
     ['IALS', r.ials === null ? '—' : r.ials, '—', 'age-dep', 'neutral', 'Fragmentation: inverse avg segment length (informational)'],
     ['PSS', r.pss === null ? '—' : r.pss, '%', 'age-dep', 'neutral', 'Fragmentation: % NN in short segments (informational)'],
     ['PAS', r.pas === null ? '—' : r.pas, '%', 'age-dep', 'neutral', 'Fragmentation: % NN in alternation segments (informational)'],

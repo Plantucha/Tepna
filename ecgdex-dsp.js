@@ -2431,30 +2431,31 @@
     return +((X[2] + X[3] - X[1] - X[0]) / 4).toFixed(2);
   }
 
-  // The raw counts of ONE continuous stretch: inflection points, acceleration-run lengths, and the
-  // beats they cover. `fragmentation` pools these across stretches; it never pools a sign series.
+  /* The raw counts of ONE continuous stretch, by the definitions of Costa, Davis & Goldberger 2017 (Front
+     Physiol 8:255, doi:10.3389/fphys.2017.00255). `fragmentation` pools these across stretches; it never
+     pools a sign series.
+       · `ip` counts the beats where the increment changes its sign, or changes TO or FROM ZERO. A level
+         step therefore breaks a run. It does not inherit the sign of the step before it.
+       · `segs` holds the lengths of the runs that are all above zero or all below zero. A level step
+         belongs to no segment.
+     `tools/oracle-beat-statistics.mjs` holds these figures against a separate reading of the paper. */
   function _fragCounts(a) {
     const N = a.length;
     if (N < 4) return null;
-    const d = [];
-    for (let i = 1; i < N; i++) d.push(a[i] - a[i - 1]);
-    const s = d.map((v) => (v > 0 ? 1 : v < 0 ? -1 : 0));
-    for (let i = 0; i < s.length; i++) {
-      if (s[i] === 0) s[i] = i > 0 ? s[i - 1] : 1;
-    }
-    let ip = 0;
-    for (let i = 1; i < s.length; i++) if (s[i] !== s[i - 1]) ip++;
-    const runs = [];
-    let len = 1;
-    for (let i = 1; i < s.length; i++) {
-      if (s[i] === s[i - 1]) len++;
-      else {
-        runs.push(len);
-        len = 1;
+    const segs = [];
+    let ip = 0,
+      prev = null;
+    for (let i = 1; i < N; i++) {
+      const g = Math.sign(a[i] - a[i - 1]);
+      if (g === prev) {
+        if (g !== 0) segs[segs.length - 1]++;
+      } else {
+        if (prev !== null) ip++;
+        if (g !== 0) segs.push(1);
       }
+      prev = g;
     }
-    runs.push(len);
-    return { N, ip, runs };
+    return { N, ip, segs, steps: N - 1 };
   }
 
   /* `spansGap[i]` marks INTERVAL i as not an RR interval — the per-interval mask `nnSpansGap`, NOT
@@ -2485,25 +2486,30 @@
     if (cur.length) segs.push(cur);
     let N = 0,
       ip = 0,
-      runs = 0,
-      tot = 0,
-      shortNN = 0,
-      seen = 0;
+      steps = 0,
+      nSeg = 0,
+      segNN = 0,
+      longNN = 0;
     segs.forEach((seg) => {
       const c = _fragCounts(seg);
       if (!c) return;
-      seen++;
       N += c.N;
       ip += c.ip;
-      runs += c.runs.length;
-      c.runs.forEach((L) => {
-        tot += L;
-        if (L < 3) shortNN += L;
+      steps += c.steps;
+      nSeg += c.segs.length;
+      c.segs.forEach((L) => {
+        segNN += L;
+        if (L >= 3) longNN += L;
       });
     });
     // ∅ no stretch long enough to carry run structure — UNKNOWN, never a fabricated 0.
-    if (!seen || !tot) return null;
-    return { pip: +((ip / N) * 100).toFixed(1), ials: +(runs / N).toFixed(3), pss: +((shortNN / tot) * 100).toFixed(1) };
+    if (!N) return null;
+    // ∅ and a series that never rises and never falls has no segment, so its segment indices are unknown.
+    return {
+      pip: +((ip / N) * 100).toFixed(1),
+      ials: nSeg ? +(nSeg / segNN).toFixed(3) : null,
+      pss: nSeg ? +((1 - longNN / steps) * 100).toFixed(1) : null
+    };
   }
 
   /* RESPIRATORY-RATE VARIABILITY over one epoch (REM-STAGING-REDESIGN §3).
@@ -7528,12 +7534,12 @@
           fragmentationIALS: r.ials,
           fragmentationPSS: r.pss,
           thresholds: {
-            fragmentationPIPflagPct: 55,
+            fragmentationPIPflagPct: null,
             decelCapacityLowMs: 4.5,
             decelCapacityNote: 'DC<4.5 ms = elevated all-cause mortality marker (PRSA, Bauer 2006)',
-            pipNote: 'PIP>55% = fragmented (Costa 2017)',
-            ialsNote: 'inverse avg run length — higher=more fragmented',
-            pssNote: '% NN in short (<3-beat) segments'
+            pipNote: 'no published cut-off. Medians over 24 h of a 200 Hz ECG: healthy 55.4, coronary disease 65.4 (Costa 2017). The figure rises when the R-peak times are coarser',
+            ialsNote: '1 / mean segment length — higher=more fragmented',
+            pssNote: '% NN outside segments of three or more intervals'
           }
         }
       },

@@ -2296,7 +2296,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
       ['MSE CI', r.mseCI == null ? '—' : r.mseCI, '—', '—', 'neutral', r.mseCI == null ? r.mseReason || 'Multiscale entropy' : 'Sample entropy summed over scales 1–5 (Costa 2002)'],
       ['Decel cap', r.dc == null ? '—' : r.dc, 'ms', '>4.5', r.dc == null ? 'neutral' : r.dc >= 4.5 ? 'ok' : r.dc >= 2.5 ? 'warn' : 'bad', 'PRSA vagal (mortality marker)'],
       ['Accel cap', r.ac == null ? '—' : r.ac, 'ms', '<−4.5', 'neutral', 'PRSA sympathetic'],
-      ['PIP', r.pip == null ? '—' : r.pip, '%', '<55', r.pip == null ? 'neutral' : r.pip < 55 ? 'ok' : r.pip < 69 ? 'warn' : 'bad', 'Fragmentation: % inflection pts'],
+      ['PIP', r.pip == null ? '—' : r.pip, '%', 'no cut-off', 'neutral', 'Fragmentation: % inflection pts (informational)'],
       ...(r.longRec && !r.ambulatory
         ? [
             /* §10 retirement, second copy: no AHI target or ladder on a CVHR index (residue 2026-11-08). */

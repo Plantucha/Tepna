@@ -4,7 +4,7 @@
   SPDX-License-Identifier: Apache-2.0
 -->
 
-**Status:** PROPOSED (SIZED, nothing BUILT — verified 2026-11-04 (Osprey) against `origin/main` 4ca6b91cc: none of the seven oracles exists. `tools/oracle-edr-reference.mjs` and `tools/oracle-sampen-reference.mjs` are absent, as is every `uploads/synthetic/` path, and `THIRD-PARTY.md` carries no reference-tools heading. `tools/ecg-physionet-differential.mjs` still reads one annotation set; its only commits since 2026-10-04 are a CLI-entry repair (#3853) and the stage-lab record (#3633), neither of which adds a detector. All four §3 items stay open) · **Created:** 2026-10-04 ·
+**Status:** IN-PROGRESS — 2026-12-20 (sample entropy and fragmentation BUILT as one oracle, `tools/oracle-beat-statistics.mjs`, §4. The other packages of §1 are not built. The comparison with the authors' own programs waits for the owner, because it needs a download) · **Created:** 2026-10-04 ·
 
 # PhysioNet's software as ORACLES — seven packages, one rule, no new runtime dependency
 
@@ -41,8 +41,8 @@ package below keeps:
 |---|---|---|---|---|---|
 | 1 | **ECG-Derived Respiration** | GPL | the canonical EDR reference. ECGDex's EDR rate was lag-quantised at 4 Hz (unit in flight, Magpie) and the agreement panel compares two ESTIMATES; the CPAP `RespRate` is the measured reference where a CPAP night exists, and this package is the published algorithm to compare against where it does not. Oracle criterion pre-stated from the existing RRacc validation: MAE ≤ 1.1 brpm against the CPAP flow reference, with the reference's 0.74 brpm floor stated | `tools/oracle-edr-reference.mjs`, runs on MIT-BIH / Fantasia records with respiration channels | 1 unit |
 | 2 | **ECGPUWAVE** + the WFDB detectors (`gqrs`, `sqrs`, `wqrs`) | GPL | more INDEPENDENT detectors for the QRS differential, so a Pan–Tompkins miss is attributed to the detector or to the record, not guessed. The differential already has the harness and the EC57 window; adding a detector is a column | extend `ecg-physionet-differential.mjs` to read a second annotation set | 1 unit |
-| 3 | **Sample Entropy Estimation** (Costa / Goldberger `sampen`) | GPL | the reference implementation of the statistic PulseDex computes with a 20 000-beat uniform decimation (`pulsedex-dsp.js sampEn`). A known-answer oracle on a public RR series answers the open question whether the decimated figure IS sample entropy; the row that follows decides window-vs-cap | `tools/oracle-sampen-reference.mjs` | ½ unit |
-| 4 | **Software for computing Heart Rate Fragmentation** (Costa 2017) | GPL | the published definition behind the suite's "fragmentation" vocabulary (PIP, IALS, PNNSS, PSS); a check that PulseDex/HRVDex figures match the paper's on a public record, with the citation the literature policy demands | oracle, same shape as 3 | ½ unit |
+| 3 | **Sample Entropy Estimation** (Costa / Goldberger `sampen`) | GPL | the reference implementation of the statistic PulseDex computes with a 20 000-beat uniform decimation (`pulsedex-dsp.js sampEn`). A known-answer oracle on a public RR series answers the open question whether the decimated figure IS sample entropy; the row that follows decides window-vs-cap | **BUILT by definition** in `tools/oracle-beat-statistics.mjs` (§4) | ½ unit |
+| 4 | **Software for computing Heart Rate Fragmentation** (Costa 2017) | GPL | the published definition behind the suite's "fragmentation" vocabulary (PIP, IALS, PNNSS, PSS); a check that PulseDex/HRVDex figures match the paper's on a public record, with the citation the literature policy demands | **BUILT by definition** in the same tool (§4) | ½ unit |
 | 5 | **ECGSYN** and **Model for Simulating ECG and PPG Signals with Arrhythmia** | GPL | SYNTHETIC records whose beat times and rhythms are known BY CONSTRUCTION — the fixture every plant this week wanted (rounding mutants survive on round numbers; a synthetic record with known 14.6 brpm respiration or a known RR series distinguishes them). The GENERATOR stays off-tree; its OUTPUT is committed as a fixture with the generator's parameters in the fixture's provenance record | `tools/gen-*-fixture.mjs` off-tree, fixtures under `uploads/synthetic/` with provenance | 1 unit |
 | 6 | **edf-anonymize** | GPL | required before any CPAP EDF leaves the box for a PhysioNet deposit (`CAPTURE-NIGHT-SEAL` §deposit); also the measured answer to "which EDF header fields carry identity" for the fixture-provenance census | capture-host deploy tooling, run on the rig, never on vigil | ½ unit, after the seal's phase B |
 | 7 | **Apnea Detection from the ECG** (the 2000 Challenge entry) | GPL | a published single-lead apnea detector to compare against the CPAP machine's own event log on nights where both exist — a second estimator for the CPAP-night validation, badged `emerging` | analysis tool, after 1 | 1 unit, later |
@@ -57,16 +57,47 @@ Ingestion` (HP monitor capture — a different device class).
 1. **#1 EDR reference**, because Magpie's EDR unit and the Integrator's CPAP comparator are being built now and need the
    published algorithm as their third leg. Lands as the oracle plus a `papers/` note of the number it produced.
 2. **#5 synthetic fixtures**, because every drain this week paid for fixtures that could not distinguish a mutant.
-3. **#3 and #4** together, one PR: the two PulseDex/HRVDex reference checks.
+3. **#3 and #4** together, one PR: the two PulseDex/HRVDex reference checks. Done 2026-12-20 by definition (§4).
 4. **#2** when the differential next moves.
 5. **#6** with the night-seal's deposit phase; **#7** after a CPAP-night validation brief exists.
 
 ## 3 · Done when
 
-- [ ] Each adopted oracle is a tool under `tools/` with a `TOOLS-INDEX` row, invoked as a separate process, emitting one
+- [ ] (rows 3 and 4 done, §4) Each adopted oracle is a tool under `tools/` with a `TOOLS-INDEX` row, invoked as a separate process, emitting one
   `tepna.verdict/1` whose `evidence` names the public records read and whose `producedBy` names the package and version.
 - [ ] `THIRD-PARTY.md` lists each package under a "reference tools (not shipped)" heading with licence and URL; no bundle's
   `manifestHash` moves because of any of them (`computeHash` unchanged — quote it).
 - [ ] The citation ledger carries each package's paper (author·year·journal·DOI) and the reader-facing docs cite it.
-- [ ] One measured number per oracle written into the brief that owns the figure (EDR → the ECGDex reference; SampEn and
+- [ ] (rows 3 and 4 done, §4) One measured number per oracle written into the brief that owns the figure (EDR → the ECGDex reference; SampEn and
   fragmentation → the PulseDex reference; the differential → its README).
+
+## 4 · Sample entropy and fragmentation: built by definition, 2026-12-20
+
+`tools/oracle-beat-statistics.mjs` holds a second reading of the two papers, with no package. It compares PulseDex,
+ECGDex and PpgDex with that reading over public beat annotations. The rule stood before the run: on every record, each
+figure equals the reference to the last printed digit. The oracle is internal, because the same project wrote both
+readings. A run of the authors' own programs needs a download, and that stays with the owner.
+
+**The first run failed, and the code was wrong.** The population is the 18 records of nsrdb and the 40 records of mitdb
+that have enough normal beats.
+
+| figure | before | after |
+|---|---|---|
+| PIP, IALS, PSS of PulseDex and ECGDex | differ on 18 of 18 nsrdb records | equal on all |
+| PIP, median difference on nsrdb | 13.4 points too low | 0 |
+| PSS, median difference on nsrdb | 18.5 points too low | 0 |
+| sample entropy of PulseDex and ECGDex | equal on all | equal on all |
+| sample entropy of PpgDex on short mitdb stretches | differs on 6 of 28, by up to 0.06 | equal on all |
+
+- **Level steps.** Costa, Davis & Goldberger 2017 count a change to zero or from zero as an inflection. Their segments
+  hold only rises or only falls. The nodes gave a level step the sign of the step before it.
+- **The sensor sets the size of the error.** nsrdb samples at 128 Hz, so 12 % of its steps are level. The strap gives
+  1 ms intervals, and 1.5 % of its steps are level. Over 128 nights of the strap the PIP moved by 2.1 points (median).
+- **The limits 55 % and 69 % are gone.** The paper gives no cut-off. 55.4 % is its median for healthy subjects over
+  24 h. The limit of 69 % had no source in this repository.
+- **PpgDex counted templates over two ranges.** Richman & Moorman 2000 take the first N−m templates for both lengths.
+- **PAS is not judged.** The paper does not say if the interval that opens the next segment counts. The run prints both
+  counts. On the nsrdb records with a low PIP the present count is nearer to the paper's healthy median.
+
+**The 20 000-beat cap does not give sample entropy.** Ten nsrdb records hold a stretch above the cap. The thinned figure
+minus the full figure has a median of 0.18 (−0.09 to 0.42). No caller in the suite reaches the cap today.
