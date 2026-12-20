@@ -282,9 +282,11 @@ function joinNight(night, shiftMin) {
   const shiftMs = shiftMin * 60000;
   const hit = new Set();
   for (const e of ev) {
+    /* THE STAMP IS THE END of the event, so its epochs run back from it (`tools/event-stamp-side.mjs`).
+       Until 2026-12-19 they ran forward, from the end into the recovery. */
     const rel = (e.tMs + shiftMin * 60000 - t0) / 60000; // minutes into the ECG record
-    const a = Math.floor(rel / EPOCH_MIN) * EPOCH_MIN;
-    const b = Math.floor((rel + (e.durSec || 0) / 60) / EPOCH_MIN) * EPOCH_MIN;
+    const a = Math.floor((rel - (e.durSec || 0) / 60) / EPOCH_MIN) * EPOCH_MIN;
+    const b = Math.floor(rel / EPOCH_MIN) * EPOCH_MIN;
     for (let m = a; m <= b; m += EPOCH_MIN) hit.add(m);
   }
   let deep = 0,
