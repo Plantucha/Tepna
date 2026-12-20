@@ -55,6 +55,11 @@
  *   node tools/tch-reference-record.mjs --host <host run.json> --wall <wall run.json> [--date YYYY-MM-DD]
  *   node tools/tch-reference-record.mjs --host h.json --wall w.json --out analysis/published-numbers/tch-firmware-reference-2026-11-06.json --js codegen/generated/tch-reference-record.js
  *   node tools/tch-reference-record.mjs --selftest | --verdict-sample
+ *
+ * THE WRITE READING (§3 of `WRITE-ROOT-ADOPTION-2026-11-03-BRIEF.md`). `--out` and `--js` join their path under
+ * the root of this tool, and the two files they name are tracked. A run by full path from another
+ * checkout wrote the record and its twin there. The run now refuses with exit 2 before it reads a
+ * leg. A run with neither flag prints the record, writes no file and keeps its reach.
  */
 
 import fs from 'node:fs';
@@ -68,6 +73,7 @@ import { isCliEntry } from './argv-guard.mjs';
 import { PRODUCER_COMMIT_NOTE } from './fold-generation.mjs';
 import { LEDGER_PATH, PINNED_OPEN, parseRows } from './residue-ids.mjs';
 import { exitForAll } from './verdict-exit.mjs';
+import { writeRootOrDie } from './write-root.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.join(HERE, '..');
@@ -1222,6 +1228,8 @@ async function main(argv) {
     console.error('       node tools/tch-reference-record.mjs --selftest | --verdict-sample');
     return 2;
   }
+  /* The header's write reading: `--out` and `--js` land on tracked files, so the run refuses first. */
+  if (arg('--out') || arg('--js')) writeRootOrDie(import.meta.url);
   let commit = null;
   try {
     commit = execFileSync('git', ['rev-parse', '--short', 'HEAD'], { cwd: HERE, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();

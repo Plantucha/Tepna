@@ -31,6 +31,10 @@
  *   node tools/gyro-scale-oracle.mjs --selftest
  *   node tools/gyro-scale-oracle.mjs --verdict-sample
  *   node tools/gyro-scale-oracle.mjs --dir <corpus root> [--limit 40] [--max-rows 20000] [--json out]
+ *
+ * THE WRITE READING (§3 of `WRITE-ROOT-ADOPTION-2026-11-03-BRIEF.md`). It writes one file, at the path that
+ * `--json` names, and that path resolves in the directory of the run. With no `--json` it writes no
+ * file. The caller names the tree, so the tool takes no guard.
  * ════════════════════════════════════════════════════════════════════════════════════════════════ */
 import { closeSync, openSync, readSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { execSync } from 'node:child_process';

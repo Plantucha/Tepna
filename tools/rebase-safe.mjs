@@ -11,8 +11,8 @@
  * WRITE-ROOT READING (brief WRITE-ROOT-ADOPTION-2026-11-03 §3, `pending` row 2026-12-02). The one
  * direct write is the provenance ledger that the record carry rewrites during a rebase stop. It lands
  * at `ROOT`, and every git call of the same rebase runs with `cwd: ROOT`, so the write and the rebase
- * share one tree. A run by absolute path from another checkout rebases the tool's own checkout and
- * writes there too; it never splits the two. The builders and recipes it spawns do their own writes.
+ * share one tree. `refuseForeignCheckout` stands before each of them, so a run by absolute path from
+ * another checkout exits 4 and rebases nothing. The builders and recipes it spawns do their own writes.
  *
  * WHY THIS EXISTS. Several sessions work this repo at once and `main` moves during every review
  * cycle, so almost every PR must rebase at least once. When it does, the conflicts are nearly always

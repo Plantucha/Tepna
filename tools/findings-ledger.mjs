@@ -32,6 +32,11 @@
     node tools/findings-ledger.mjs open           # untriaged findings, oldest first
     node tools/findings-ledger.mjs --selftest
   Programmatic: import { addFinding, setStatus, loadState, stats } — workers use addFinding.
+
+   THE WRITE READING (§3 of `WRITE-ROOT-ADOPTION-2026-11-03-BRIEF.md`). The ledger is shared state on purpose: it
+   lies in the Git directory of the primary checkout, or in `FINDINGS_DIR`, and a run from each worktree
+   must reach the same file. A copy with no Git directory writes `.findings/` beside itself. Git tracks
+   none of these. A guard would split the ledger, so there is none.
 */
 import { readFileSync, appendFileSync, writeFileSync, mkdirSync, existsSync, statSync } from 'node:fs';
 import { createHash } from 'node:crypto';

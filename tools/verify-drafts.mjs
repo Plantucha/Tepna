@@ -31,6 +31,11 @@
 //   UNPARSED     — a `mutant:` marker whose block does not read as a draft. Nothing was run for it.
 //
 // This tool VERIFIES ONLY. It never edits a draft's content and never adopts anything.
+//
+// WRITE-ROOT READING (brief WRITE-ROOT-ADOPTION-2026-11-03 §3, `pending` row 2026-12-19). A run adds
+// its summary to the drafts files in the mutation state folder, which the worktrees of one clone share.
+// Git tracks none of them. `--selftest` writes under `os.tmpdir()`. The row stays pending, as the brief
+// asks.
 
 import { execFileSync } from 'node:child_process';
 import { createRequire } from 'node:module';
