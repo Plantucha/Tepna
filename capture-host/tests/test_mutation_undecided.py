@@ -326,4 +326,4 @@ def test_an_isolated_run_finds_its_work_tree_by_MUTANT_NAME_not_by_key():
     assert "_work_of_key" not in src, "a map keyed on the diff text alone is back"
     for anchor in ("alone to corroborate", "alone to settle it"):
         before = split_segment(src, anchor, 0, where="tools/mutate_diff.py")
-        assert "_work_of_mutant.get(_name, (None, None, None, None))" in before[-900:], anchor
+        assert "_work_of_mutant.get(_name, (None, None, None, None, None))" in before[-900:], anchor

@@ -19,6 +19,7 @@ import pytest
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import devcaps  # noqa: E402
 import gattmap  # noqa: E402
+from _srcscan import module_source  # noqa: E402
 
 ADDR = "AA:BB:CC:DD:EE:FF"
 H = "a1b2c3d4"
@@ -551,10 +552,8 @@ def test_every_wearable_RAIL_reaches_the_recorder():
     rail. A rail added later with no record call fails here, which is the point — this is the check
     that would have caught the original omission."""
     import ast as _ast
-    import pathlib as _pl
 
-    src = _pl.Path(__file__).resolve().parent.parent / "capture.py"
-    tree = _ast.parse(src.read_text())
+    tree = _ast.parse(module_source("capture.py"))
     bodies = {n.name: n for n in _ast.walk(tree) if isinstance(n, (_ast.FunctionDef, _ast.AsyncFunctionDef))}
 
     # value = the recorder entry point that rail must reach. The wearables go through the
