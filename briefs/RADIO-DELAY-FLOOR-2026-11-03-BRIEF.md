@@ -438,7 +438,7 @@ no outlier beat. PASS needs a lower 95 % Wilson bound above 0.5 over 20 nights o
 
 ### 5g · The index axis of the ECG loses the delay that the counter axis holds (2026-12-19, Heron)
 
-Five PAT tools still start on `--ecg-axis linear`. That axis times an R peak as `t0 + i/fs`, with one rate
+Five PAT tools started on `--ecg-axis linear` at the time of this run. That axis times an R peak as `t0 + i/fs`, with one rate
 for the whole file. Board entries 17428 and 17430 held two criteria before the run. Both arms take the
 same peaks and the same feet, and both stand on the floor axis.
 
@@ -458,8 +458,8 @@ same peaks and the same feet, and both stand on the floor axis.
 **What it means for older figures.** A PAT figure from a box night on the index axis carries this walk. A
 night that failed there did not show that the delay is unsteady. This run covers no phone night.
 
-**What stays with the owner:** the default of those five tools. `PAT-AXIS-FLIP-BAR-2026-12-11-BRIEF.md`
-carries the recommendation.
+**The default of those five tools is `counter` since 2026-12-19.** The owner ruled on this table.
+`PAT-AXIS-FLIP-BAR-2026-12-11-BRIEF.md` §4 carries the ruling.
 
 ### 5h · The floor band stands in `radio-clock.js` (2026-12-19, Heron)
 

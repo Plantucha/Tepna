@@ -50,6 +50,10 @@
  *        --old-gen <cohort-gen@1.9.js> --new-gen cohort-gen.js [--n 20000] [--out <f>]
  *   node tools/robustness-rerun-ab.mjs --verdict-sample
  *   node tools/robustness-rerun-ab.mjs --selftest
+ *
+ * THE WRITE READING (§3 of `WRITE-ROOT-ADOPTION-2026-11-03-BRIEF.md`). It writes one file, at the path that
+ * `--out` names, and that path resolves in the directory of the run. With no `--out` it writes no
+ * file. The caller names the tree, so the tool takes no guard.
  * ════════════════════════════════════════════════════════════════════════ */
 
 import { readFileSync, writeFileSync } from 'node:fs';

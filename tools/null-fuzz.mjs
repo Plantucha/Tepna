@@ -91,6 +91,10 @@
  *
  * Zero npm dependencies. Loads the real DSP via node:vm, same as
  * tests/run-tests.mjs.
+ *
+ * THE WRITE READING (§3 of `WRITE-ROOT-ADOPTION-2026-11-03-BRIEF.md`). The JSON and the report beside it go
+ * to a path that resolves in the directory of the run. No write follows the directory of this tool,
+ * so a run by full path writes into the tree of the caller. The tool takes no guard.
  */
 import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';

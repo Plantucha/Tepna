@@ -21847,7 +21847,7 @@
         }
         return v;
       })();
-      function mk(node, noiseStd, seed, span) {
+      function mk(node, noiseStd, seed, span, scrubDropped) {
         var nz = normals(seed, NE),
           eps = [];
         for (var i = 0; i < NE; i++) {
@@ -21860,7 +21860,7 @@
         ).toFixed(1);
         return A(
           {
-            schema: { node: node },
+            schema: scrubDropped ? { node: node, scrubDropped: scrubDropped } : { node: node },
             recording: Object.assign(
               { startEpochMs: t0, durationMin: 240 },
               span ? { computeStartMs: span.grid, computeEndMs: t0 + 4 * 3600000, epochGridStartMs: span.grid, epochGridSource: span.source } : {}
@@ -21902,11 +21902,22 @@
         })
       );
       T.eq('legs of one fold stand on one grid', JSON.stringify([foldHat.commonWindow && foldHat.commonWindow.startMs - t0, foldHat.gridOffsetSec]), '[270000,{"ECGDex":0,"HRVDex":0,"PpgDex":0}]');
+      var lostCons = FC([mk('ECGDex', 2, 11, null, ['recording.computeStartMs', 'recording.computeEndMs']), mk('HRVDex', 5, 22), mk('PpgDex', 14, 33)], 1000);
+      var lostHat = (lostCons && lostCons.blocks && lostCons.blocks[0] && lostCons.blocks[0].tch) || {};
+      T.eq(
+        'the hat states why it has no common window',
+        JSON.stringify([ownHat.commonWindowReason, blk.tch && blk.tch.commonWindowReason, lostHat.commonWindowReason]),
+        '[null,"leg-states-no-window","window-lost-in-scrub"]'
+      );
       var GN = env.IntegratorRender && env.IntegratorRender.tchGridNote;
       if (GN) {
         var note = GN(ownHat);
         T.ok('the card names the sensors that stand off the grid, and only those', /ECGDex \u2212130/.test(note) && /HRVDex \+90/.test(note) && !/PpgDex/.test(note), note);
-        T.eq('…and says nothing for one fold or for a hat with no window', GN(foldHat) + GN(blk.tch), '');
+        T.eq('…and says nothing for one fold', GN(foldHat), '');
+        /* #8135 wrote the window and the export scrub deleted it from every fold, and this card said
+           nothing (2026-12-19). A hat with no window now gives the reason. */
+        T.ok('a hat with no window gives the reason', /No common window for the sensors/.test(GN(blk.tch)) && !/window-lost|leg-states/.test(GN(blk.tch)), GN(blk.tch));
+        T.ok('…and a window that the scrub deleted reads differently', GN(lostHat) !== GN(blk.tch) && /No common window for the sensors/.test(GN(lostHat)), GN(lostHat));
       } else T.skip('the hat card note is reachable', 'integrator-render.js is not wired in this lane');
       if (blk.tch && blk.tch.ok) {
         T.eq('TCH names noisiest node (PpgDex) as culprit', blk.tch.culprit, 'PpgDex');
@@ -80698,6 +80709,54 @@
       CN.reset();
     });
 
+    group('CPAPDex co-import ∅ — an apnea with no offset has no place in the window', 'cpapdex-coimport · autonomicCorroboration', function (T) {
+      var CN = env.CpapCoimport;
+      if (!CN || typeof CN.autonomicCorroboration !== 'function') {
+        T.skip('CpapCoimport reachable', 'cpapdex-coimport.js not co-loaded into env');
+        return;
+      }
+      var T0 = Date.UTC(2026, 0, 10, 22, 0);
+      /* One surge sits 5 s after the session start, where the former sum put an untimed apnea. */
+      function run(events, t0Ms) {
+        CN.reset();
+        CN.ingest(
+          {
+            schema: { node: 'ECGDex' },
+            recording: { startEpochMs: T0, durationMin: 480 },
+            hrv: { time: { rmssd: 42, sdnn: 76, hr: 58 } },
+            apnea: {},
+            cardiorespiratory: {},
+            ganglior_events: [{ t: '22:00:05', tMs: T0 + 5000, impulse: 'autonomic_surge', node: 'ECGDex', conf: 0.8 }]
+          },
+          'ecg.json'
+        );
+        var out = CN.autonomicCorroboration({ t0Ms: T0, endMs: T0 + 8 * 3600000, sessions: [{ t0Ms: t0Ms, events: events }] });
+        CN.reset();
+        return out || {};
+      }
+      var absent = run([{ type: 'OA', timeSec: null }, { type: 'H' }], T0);
+      T.eq('∅ · an apnea with no offset is not counted in the window', absent.apneasInWindow, 0);
+      T.eq('∅ · …so a surge at the session start corroborates nothing', absent.matched, 0);
+      T.eq('∅ · …and no share is published', absent.corroboratedPct, null);
+      T.eq('∅ · the untimed apneas are counted', absent.apneasUnplaced, 2);
+      T.eq('∅ · …under the reason name of the fusion writer', JSON.stringify(absent.apneasUnplacedReasons), '{"no-event-offset":2}');
+      T.ok('∅ · the share reason names the absent time', /2 had no time \(no-event-offset\)/.test(absent.corroboratedPctReason || ''), absent.corroboratedPctReason);
+
+      var zero = run([{ type: 'OA', timeSec: 0 }], T0);
+      T.eq('control · a real offset of 0 is placed at the session start', zero.apneasInWindow, 1);
+      T.eq('control · …and the surge there corroborates it', zero.corroboratedPct, 100);
+      T.eq('control · …and a fully timed night carries no unplaced key', 'apneasUnplaced' in zero, false);
+
+      var mixed = run([{ type: 'OA', timeSec: 0 }, { type: 'OA' }], T0);
+      T.eq('mixed · the share is over the timed apnea alone', mixed.corroboratedPct, 100);
+      T.eq('mixed · …with the untimed one beside it', mixed.apneasUnplaced, 1);
+
+      var noAnchor = run([{ type: 'OA', timeSec: 0 }], null);
+      T.eq('∅ · an absent session anchor is refused under its own name', JSON.stringify(noAnchor.apneasUnplacedReasons), '{"no-session-anchor":1}');
+      var rera = run([{ type: 'RE' }], T0);
+      T.eq('control · an untimed RERA is outside the AHI, so it is not counted', 'apneasUnplaced' in rera, false);
+    });
+
     /* ════ CC-1 (F1–F4) — the co-import must read the node-export shape the fleet actually writes ════
        Every ECGDex and OxyDex export on main is `ganglior.node-export` 2.1. The importer read the 2.0
        summary shape only, so a real 2.1 file arrived as a long row of nulls and the card still said
@@ -83221,6 +83280,42 @@
       T.eq('...counted once across the three channels, never summed per channel', half.coverageChannels, 3);
       T.eq('CONTROL · a record that held signal throughout reads a full envelope', full.coveragePct, 100);
       T.eq('CONTROL · and no reason rides a measured share', full.coveragePctReason, null);
+
+      // ── THE RING IDLES IN THE MIDDLE OF ITS RANGE ──
+      /* The ring holds 100 when it finds no pulse. 100 is no rail, so the rail census alone read a
+         full envelope over a record whose second half was idle. The same record held at 0 read half
+         of one, so the answer depended on WHICH value the device holds. */
+      var ring = function (secs, holdFromSec, holdValue) {
+        var fs = 125,
+          n = Math.round(secs * fs);
+        var out = ['Phone timestamp;sensor timestamp [ns];channel 0'];
+        for (var i = 0; i < n; i++) {
+          var t = i / fs;
+          var v = Math.round(100 + 60 * Math.sin(2 * Math.PI * 1.1 * t) + 15 * Math.sin(4 * Math.PI * 1.1 * t + 1) + 3 * Math.sin(i * 12.9898));
+          if (v === 156) v = 155;
+          if (holdFromSec != null && t >= holdFromSec) v = holdValue;
+          out.push(new Date(Date.UTC(2026, 6, 1) + i * 8).toISOString().slice(0, 23) + ';' + i * 8e6 + ';' + v);
+        }
+        return out.join('\n');
+      };
+      var live = run(ring(240, null)),
+        idle = run(ring(240, 120, 100)),
+        floor = run(ring(240, 120, 0)),
+        top = run(ring(240, 120, 199));
+      T.ok('ANTI-VACUITY · the ring plant carries beats in its live half', idle && idle.nBeats > 100, 'nBeats=' + (idle && idle.nBeats) + ' err=' + (idle && idle.error));
+      T.eq('a ring record that idles for its second half reads half an envelope', idle.coveragePct, 50);
+      T.eq('...and the same record held at the floor reads the same, so no sample is charged twice', floor.coveragePct, 50);
+      T.eq('CONTROL · a ring record with a pulse throughout reads a full envelope', live.coveragePct, 100);
+      T.eq('CONTROL · a run held at the ceiling is a measurement at its bound and costs no coverage', top.coveragePct, 100);
+      T.ok('the analyzable share falls with the idle half too', idle.analyzablePct < idle.cleanBeatPct * 0.6, 'analyzable=' + idle.analyzablePct + ' clean=' + idle.cleanBeatPct);
+      var heldFor = function (k) {
+        var x = [];
+        for (var i = 0; i < 3000; i++) x.push(i >= 1000 && i < 1000 + k ? 100 : Math.round(90 + 60 * Math.sin(i / 18) + (i % 2)));
+        return P.pinnedSpans(x);
+      };
+      T.eq('a run of 199 samples at one value is below the cut', heldFor(199).held.length, 0);
+      T.eq('...and a run of 200 is at it', JSON.stringify(heldFor(200).held), '[{"first":1000,"n":200,"value":100}]');
+      T.eq('the held run stays out of the rail spans, which the sidecar check counts', heldFor(200).spans.length, 0);
 
       // ── THE PRODUCT READS IT ──
       T.ok(
@@ -105429,6 +105524,28 @@
             { startMs: 5, endMs: 9 }
           ]),
           null
+        );
+        var span = { startMs: 1, endMs: 9 };
+        T.eq(
+          'FUSION · each state with no common window has its own reason',
+          JSON.stringify([
+            TCH.commonWindowReason([span, span]),
+            TCH.commonWindowReason([]),
+            TCH.commonWindowReason([span, null], [false, true]),
+            TCH.commonWindowReason([span, null], [false, false]),
+            TCH.commonWindowReason([span, { startMs: 9, endMs: 12 }])
+          ]),
+          '[null,"no-leg","window-lost-in-scrub","leg-states-no-window","no-overlap"]'
+        );
+        T.eq(
+          'FUSION · the scrub list of an export says whether its window was deleted',
+          JSON.stringify([
+            TCH.windowLostInScrub({ schema: { scrubDropped: ['signalQuality', 'recording.computeEndMs'] } }),
+            TCH.windowLostInScrub({ schema: { scrubDropped: ['signalQuality'] } }),
+            TCH.windowLostInScrub({ schema: {} }),
+            TCH.windowLostInScrub(null)
+          ]),
+          '[true,false,false,false]'
         );
       }
     );
@@ -136762,6 +136879,222 @@
       }
     });
 
+    /* ════ One misplaced R peak spoils two intervals — known answer ════
+     A peak 150 ms late makes one interval long and the next short. At 55 bpm both stay inside the 20 %
+     rule, so RMSSD keeps the error. Each leg plants a beat time and not an interval, so the pair comes
+     from the same arithmetic that a real misplaced peak follows. */
+    group('A misplaced R peak takes both its intervals out of the normal-to-normal series', 'WP-D', function (T) {
+      var D = env.ECGDSP;
+      T.ok('ECGDSP.longShortPairs exposed', D && typeof D.longShortPairs === 'function');
+      if (!D || typeof D.longShortPairs !== 'function') return;
+      var N = 80;
+      /* Beat times from intervals of 1100 ms with a small known variation, then one change to the times. */
+      var run = function (change, step, quality) {
+        var t = [0];
+        for (var i = 1; i < N; i++) t.push(t[i - 1] + (step ? step(i) : 1100 + (i % 2 ? 10 : -10)));
+        if (change) change(t);
+        var rr = t.map(function (x, k) {
+          return k ? x - t[k - 1] : 1100;
+        });
+        var sqi = t.map(function (_, k) {
+          return quality ? quality(k) : 0.9;
+        });
+        return D.buildNN(
+          t.map(function (x) {
+            return x / 1000;
+          }),
+          rr,
+          sqi
+        );
+      };
+      var marks = function (r) {
+        var out = [];
+        for (var k = 0; k < r.corrected.length; k++) if (r.corrected[k]) out.push(k);
+        return out.join(',');
+      };
+      var clean = run(null);
+      T.eq('a clean series keeps every interval', marks(clean) + '/' + clean.nLongShortCorrected, '/0');
+      var late = run(function (t) {
+        t[40] += 150;
+      });
+      T.eq('a peak 150 ms late marks both intervals', marks(late), '40,41');
+      T.eq('…and the count names the two', late.nLongShortCorrected, 2);
+      T.eq('…and neither counts as ectopy', late.nEctopyCorrected, 0);
+      T.ok('…and each takes the local median', Math.abs(late.nn[40] - 1100) <= 10 && Math.abs(late.nn[41] - 1100) <= 10, late.nn[40] + ' ' + late.nn[41]);
+      var early = run(function (t) {
+        t[40] -= 150;
+      });
+      T.eq('a peak 150 ms early does the same', marks(early), '40,41');
+      var small = run(function (t) {
+        t[40] += 40;
+      });
+      T.eq('a step of 40 ms, under 5 % of the median, stays', marks(small), '');
+      /* An extra peak 90 ms after a beat: the 90 ms part goes out on range, the 1010 ms part stays inside 20 %. */
+      var extra = run(function (t) {
+        t.splice(40, 0, t[39] + 90);
+        t.pop();
+      });
+      T.eq('an extra peak marks both parts of the interval it splits', marks(extra), '40,41');
+      T.eq('…and only the part that the first pass left in counts here', extra.nLongShortCorrected, 1);
+      /* A short part beside a GOOD interval, in a rhythm with a wide spread: 1100 alone lies nearer to the
+         median than 1100 + 190 does, so it is no part of a split. The spread makes `tol` 400 ms here. */
+      var beside = run(
+        function (t) {
+          for (var k = 40; k < t.length; k++) t[k] -= 910;
+        },
+        function (i) {
+          return i === 40 || i === 41 ? 1100 : 1100 + (i % 2 ? 90 : -90);
+        }
+      );
+      T.eq('a good interval beside a short one stays', marks(beside) + '/' + beside.nLongShortCorrected, '40/0');
+      /* One half over 20 %, its partner under: the first pass takes one, and the rule takes the other. */
+      var uneven = run(function (t) {
+        t[40] += 250;
+        for (var k = 41; k < t.length; k++) t[k] += 60;
+      });
+      T.eq('a pair with one half over the ectopy rule loses both halves', marks(uneven), '40,41');
+      T.eq('…one to each pass', uneven.nEctopyCorrected + '/' + uneven.nLongShortCorrected, '1/1');
+      /* The physiology that must survive. */
+      var alternans = run(null, function (i) {
+        return 1100 + (i % 2 ? 90 : -90);
+      });
+      T.eq('a sustained alternation is no misplaced peak', alternans.nLongShortCorrected, 0);
+      var breath = run(null, function (i) {
+        return 1100 + 120 * Math.sin((2 * Math.PI * i) / 4);
+      });
+      T.eq('a strong breathing rhythm of 4 beats keeps every interval', breath.nLongShortCorrected, 0);
+      var slower = run(null, function (i) {
+        return i < 40 ? 1100 : 950;
+      });
+      T.eq('a step in rate is no pair', slower.nLongShortCorrected, 0);
+      var lone = run(function (t) {
+        for (var k = 40; k < t.length; k++) t[k] += 150;
+      });
+      T.eq('one long interval with no short partner stays', marks(lone), '');
+      var hole = run(function (t) {
+        for (var k = 41; k < t.length; k++) t[k] += 74000;
+        t[40] += 150;
+      });
+      T.eq('a dropout beside the peak gives no pair, because its interval is an absence', hole.nLongShortCorrected, 0);
+      /* Too few neighbours to judge against: the rule stays silent and the series keeps the raw value. */
+      var lowQ = run(
+        function (t) {
+          t[40] += 150;
+        },
+        null,
+        function (k) {
+          return Math.abs(k - 40.5) > 1 && Math.abs(k - 40.5) < 4 ? 0.1 : 0.9;
+        }
+      );
+      T.eq('with 4 usable neighbours the rule stays silent', lowQ.nLongShortCorrected, 0);
+      /* Each condition alone, on the raw rule: 20 intervals of 1100 ms with a pair at 10 and 11. */
+      var rule = function (x, y, opt) {
+        opt = opt || {};
+        var rr = [],
+          bad = new Uint8Array(20),
+          gap = new Uint8Array(20);
+        for (var i = 0; i < 20; i++) rr.push(1100 + (opt.wave && i !== 9 && i !== 12 ? (i % 2 ? opt.wave : -opt.wave) : 0));
+        rr[10] = x;
+        rr[11] = y;
+        if (opt.before) rr[9] = opt.before;
+        if (opt.after) rr[12] = opt.after;
+        if (opt.bad) bad[opt.bad] = 1;
+        if (opt.gap) gap[opt.gap] = 1;
+        var m = D.longShortPairs(rr, bad, gap),
+          out = [];
+        for (var k = 0; k < 20; k++) if (m[k]) out.push(k);
+        return out.join(',');
+      };
+      T.eq('a pair of 100 ms each way is marked', rule(1200, 1000), '10,11');
+      T.eq('a pair of 40 ms each way is under the bar', rule(1140, 1060), '');
+      T.eq('a wide spread raises the bar above 100 ms', rule(1200, 1000, { wave: 60 }), '');
+      T.eq('two halves that do not cancel are no pair', rule(1300, 1020), '');
+      T.eq('an interval off the median before the pair refuses it', rule(1200, 1000, { before: 1160 }), '');
+      T.eq('…and so does one after the pair', rule(1200, 1000, { after: 1160 }), '');
+      [9, 10, 11, 12].forEach(function (g) {
+        T.eq('an absence at interval ' + g + ' refuses the pair', rule(1200, 1000, { gap: g }), '');
+      });
+      T.eq('two parts that add up to one interval are a split', rule(90, 1010, { bad: 10 }), '10,11');
+      T.eq('two parts that add up to less are none', rule(90, 800, { bad: 10 }), '');
+    });
+
+    /* ════ The R search follows the integration window — known answer ════
+     The Pan–Tompkins feature sums the 100 ms that END at its sample, so its peak comes late. A search of
+     70 ms to each side lost an R peak that a wide, notched complex follows. And the first crossing held the
+     200 ms refractory time, so a noise bump before a QRS took the place of the beat. */
+    group('ECGDex R search — a late feature peak and a bump before the beat both give the true R', 'ecgdex-dsp', function (T) {
+      var D = env.ECGDSP,
+        fs = 250,
+        BEATS = 60;
+      /* Gaussian waves: [offset ms, height µV, width ms] for each beat, one beat per 1000 ms. */
+      var signal = function (waves) {
+        var x = new Int16Array(fs * (BEATS + 1)),
+          at = [];
+        for (var b = 0; b < BEATS; b++) {
+          var c = Math.round((b + 0.5) * fs);
+          at.push(c);
+          waves(b).forEach(function (w) {
+            var m = c + (w[0] * fs) / 1000,
+              sd = (w[2] * fs) / 1000;
+            for (var i = Math.max(0, Math.floor(m - 5 * sd)); i <= Math.min(x.length - 1, m + 5 * sd); i++) x[i] += Math.round(w[1] * Math.exp(-((i - m) * (i - m)) / (2 * sd * sd)));
+          });
+        }
+        return { x: x, at: at };
+      };
+      /* How many beats have a peak within 20 ms, and how many peaks stand elsewhere. */
+      var score = function (waves) {
+        var s = signal(waves),
+          pk = Array.from(D.detectPeaks(s.x, D.bandpass(s.x, fs), fs));
+        var hit = s.at.filter(function (c) {
+          return pk.some(function (p) {
+            return Math.abs(p - c) <= 0.02 * fs;
+          });
+        }).length;
+        return hit + ' of ' + BEATS + ', elsewhere ' + (pk.length - hit);
+      };
+      var R = [0, 1000, 10];
+      T.eq(
+        'a plain beat is found at its R peak',
+        score(function () {
+          return [R];
+        }),
+        '60 of 60, elsewhere 0'
+      );
+      T.eq(
+        'a steep wave 80 ms after the R peak does not take it out of the search',
+        score(function () {
+          return [R, [60, -700, 10], [85, 700, 10]];
+        }),
+        '60 of 60, elsewhere 0'
+      );
+      T.eq(
+        'a small bump 150 ms before every fifth beat does not take its place',
+        score(function (b) {
+          return b % 5 === 3 ? [R, [-150, 700, 10]] : [R];
+        }),
+        '60 of 60, elsewhere 0'
+      );
+      /* A bump before EVERY beat, and a weak wave 480 ms after every tenth beat. With one update per beat
+         the threshold stands above that wave. An update for the bump too pulls the level down, and the
+         three weak waves come in. */
+      T.eq(
+        'a replaced peak updates the signal level once, so a rare weak wave stays out',
+        score(function (b) {
+          var waves = [R, [-150, 650, 10]];
+          if (b > 20 && b % 10 === 0) waves.push([480, 490, 10]);
+          return waves;
+        }),
+        '60 of 60, elsewhere 0'
+      );
+      T.eq(
+        'a taller slow wave 130 ms after the R peak stays out of the search',
+        score(function () {
+          return [R, [130, 1200, 40]];
+        }),
+        '60 of 60, elsewhere 0'
+      );
+    });
+
     /* ════ Beat artifact / ectopy rejection — known-answer (WP-D audit) ════
      Drives the canonical NN cleaner (ECGDSP.buildNN — SQI gate + physiological
      range + Malik 20% local-median ectopy rule) with a clean 1000 ms RR series
@@ -142587,7 +142920,7 @@
         ''
       );
       /* PAT-THREE-CORNER, CONVERTED ON 2026-11-13. Its own `--ecg-axis` flag now reaches the one
-         shared function, and its default stays `linear`, so no number it published moves. */
+         shared function. */
       T.eq(
         'pat-three-corner routes its own --ecg-axis through the shared function',
         ['pat-three-corner.mjs']
@@ -142602,11 +142935,23 @@
         /rPeakTimesOnAxis\([^;]*\{ axis: ECG_AXIS \}\)/.test(TT['tools/pat-three-corner.mjs'] || ''),
         'the switch, routed'
       );
+      /* THE FIVE FRONT DOORS OPEN ON THE COUNTER (owner ruling, 2026-12-19). Over 46 nights the index
+         axis walked from the counter by a median of 554 ms inside a night
+         (RADIO-DELAY-FLOOR-2026-11-03 §5g). `beat-correspondence.mjs` keeps `linear`: the ruling names
+         five tools, and it is not one of them. */
+      var COUNTER_DOORS = ['pat-hrv-windows', 'pat-window-scaling', 'pat-literature-spec', 'pat-three-corner', 'pat-drift-attribution'];
+      var DOOR_RE = /(?:arg\('--ecg-axis', |argv\.indexOf\('--ecg-axis'\) \+ 1\] : )'(\w+)'/;
       T.eq(
-        'and it keeps the historical linear default, so no published number moves',
-        /ECG_AXIS = arg\('--ecg-axis', 'linear'\)/.test(TT['tools/pat-three-corner.mjs'] || '') ? '' : 'default moved',
-        ''
+        'each of the five front doors starts on the counter axis',
+        COUNTER_DOORS.map(function (t) {
+          var m = DOOR_RE.exec(TT['tools/' + t + '.mjs'] || '');
+          return t + ' ' + (m ? m[1] : 'no default read');
+        }).join(', '),
+        COUNTER_DOORS.map(function (t) {
+          return t + ' counter';
+        }).join(', ')
       );
+      T.eq('PLANT · the reader of a front door sees a linear default', (DOOR_RE.exec("const A = arg('--ecg-axis', 'linear');") || [])[1], 'linear');
       /* THE FOUR PPG-SIDE READERS, CONVERTED ON 2026-11-13. Each asks for `linear`, so every number
          the deep-dive brief quotes from them stands, and the axis is now requestable in one place.
          The comment beside each call says it, and the comment may NOT quote the index form itself:
@@ -163467,8 +163812,8 @@
       T.eq('CONTROL · a bare pill is seen', bare('<div class="gang-pill">x ${a.b}</div>').length, 1);
       T.eq('CONTROL · a badged pill is not', bare('<div class="gang-pill">${evBadge(\'PIP\')}x ${a.b}</div>').length, 0);
       [
-        ['RR irregularity', 'afIrregularity', 'emerging'],
-        ['ΔRR entropy', 'afEntropy', 'emerging'],
+        ['RR irregularity', 'afIrregularity', 'experimental'],
+        ['ΔRR entropy', 'afEntropy', 'experimental'],
         ['T-wave alternans', 'twaUv', 'experimental']
       ].forEach(function (c) {
         T.eq(c[0] + ' resolves to its own entry', E.idForLabel(c[0]), c[1]);

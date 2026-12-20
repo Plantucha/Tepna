@@ -48,6 +48,11 @@
 // in `npm run check` as a tripwire. A device or a firmware that settles slower turns it red, and
 // the floors are then measured again (EDGE-SETTLE-FLOOR-2026-10-18 item 8).
 //
+// A CUT EXPORT. ECGDex and PpgDex cut each edge at its floor, so their beats start at the floor and cannot
+// show the settle time. The fold measures the uncut record and writes `recording.edgeSettle.measured`, and
+// this tool judges that number. A cut export without it reads NOT_APPLICABLE (`floor-applied`) and is
+// excluded: the delay after the cut is printed, and it is never compared with the limit.
+//
 //   node tools/edge-settle.mjs                 # report over the corpus (uploads/trio)
 //   node tools/edge-settle.mjs --nights        # plus one line per night
 //   node tools/edge-settle.mjs --json          # the full report as JSON
@@ -61,8 +66,9 @@ import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { corpusSearch } from './regen-goldens-core.mjs';
+import { trackedUploadPath } from './regen-goldens-core.mjs';
 import { isCliEntry } from './argv-guard.mjs';
+import { BEAT_CLEAN_SHARE, BEAT_MIN_PER_BIN, BIN_S, CLEAN_RUN_S, CONF_MIN, LATE_WEAR_S, OXY_MIN_PER_BIN, beatBins, oxyBins, settleEdges } from './edge-settle-core.mjs';
 import { coverageIdentity, gitCommitOf, notANight, populationVerdict, ruleLine, snapshotNights } from './corpus-scope-core.mjs';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -73,70 +79,29 @@ const Verdict = req('../verdict.js');
 req('../kernel-constants.js');
 const FLOORS = globalThis.DexKernel.EDGE_SETTLE;
 
-export const BIN_S = 10;
-export const CLEAN_RUN_S = 60;
-export const BEAT_MIN_PER_BIN = 4; // 24 bpm over 10 s — below that the bin holds no rhythm to judge
-export const BEAT_CLEAN_SHARE = 0.8;
-export const CONF_MIN = 0.5;
-export const OXY_MIN_PER_BIN = 9;
-export const LATE_WEAR_S = 600;
 /** The settle floor of one leg, in seconds, from the shared table. */
 export const floorOf = (key, edge) => FLOORS[key][edge === 'start' ? 'startSec' : 'endSec'];
 /* A floored export holds no beat inside the floor, so its settle reads the floor itself, or one bin
    more when the floor ends inside a bin. The limit allows that one bin. */
 export const limitOf = (key, edge) => floorOf(key, edge) + BIN_S;
 export const MIN_NIGHTS = 20;
+export const FLOOR_APPLIED = 'floor-applied';
+export const FLOOR_LOST = 'floor-lost-in-scrub';
+/** Did the node cut this export at its floors? READ FROM THE EXPORT, never inferred from the first beat.
+    `recording.edgeSettle` states it. An export whose scrub deleted that key cannot say, and it names the
+    key in `schema.scrubDropped`: that is `floor-lost-in-scrub`, which no reader may take for "no floor". */
+export function floorStateOf(exp) {
+  const es = exp?.recording?.edgeSettle;
+  if (es) return es.applied === true ? { state: FLOOR_APPLIED, startS: es.startFloorSec, endS: es.endFloorSec } : null;
+  const lost = exp?.schema?.scrubDropped;
+  return Array.isArray(lost) && lost.includes('recording.edgeSettle') ? { state: FLOOR_LOST, startS: null, endS: null } : null;
+}
 
 export const SENSORS = [
   { key: 'ecg', node: 'ECGDex', series: 'rr' },
   { key: 'ppg', node: 'PpgDex', series: 'ppi' },
   { key: 'oxy', node: 'OxyDex', series: null }
 ];
-
-/** Beat series → one clean flag per BIN_S bin over durS. */
-export function beatBins(s, durS) {
-  const nb = Math.ceil(durS / BIN_S);
-  const tot = new Array(nb).fill(0);
-  const ok = new Array(nb).fill(0);
-  for (let i = 0; i < s.tSec.length; i++) {
-    const b = Math.floor(s.tSec[i] / BIN_S);
-    if (b < 0 || b >= nb) continue;
-    tot[b]++;
-    if (!s.corrected[i] && s.conf[i] != null && s.conf[i] >= CONF_MIN) ok[b]++;
-  }
-  return tot.map((t, b) => t >= BEAT_MIN_PER_BIN && ok[b] / t >= BEAT_CLEAN_SHARE);
-}
-
-/** 1 Hz SpO₂ + HR → one clean flag per BIN_S bin. A partial last bin is dropped, not padded. */
-export function oxyBins(spo2, hr) {
-  const nb = Math.floor(Math.min(spo2.length, hr.length) / BIN_S);
-  const out = [];
-  for (let b = 0; b < nb; b++) {
-    let ok = 0;
-    for (let i = b * BIN_S; i < (b + 1) * BIN_S; i++) if (spo2[i] != null && hr[i] != null) ok++;
-    out.push(ok >= OXY_MIN_PER_BIN);
-  }
-  return out;
-}
-
-/** Clean flags → { startS, endS } settle seconds, or null when no CLEAN_RUN_S run exists. */
-export function settleEdges(clean) {
-  const need = CLEAN_RUN_S / BIN_S;
-  let run = 0;
-  let first = null;
-  let last = null;
-  for (let i = 0; i < clean.length && first === null; i++) {
-    run = clean[i] ? run + 1 : 0;
-    if (run === need) first = i - need + 1;
-  }
-  run = 0;
-  for (let i = clean.length - 1; i >= 0 && last === null; i--) {
-    run = clean[i] ? run + 1 : 0;
-    if (run === need) last = i + need - 1;
-  }
-  if (first === null) return null;
-  return { startS: first * BIN_S, endS: (clean.length - 1 - last) * BIN_S, spanS: clean.length * BIN_S };
-}
 
 /** One sensor's export → its row. */
 export function sensorRow(sensor, exp) {
@@ -153,13 +118,25 @@ export function sensorRow(sensor, exp) {
     if (!ts.spo2?.values || !ts.hr?.values) return { sensor: sensor.key, t0Ms, reason: 'no-1hz-series' };
     clean = oxyBins(ts.spo2.values, ts.hr.values);
   }
-  const e = settleEdges(clean);
-  const spanS = clean.length * BIN_S;
-  if (!e) return { sensor: sensor.key, t0Ms, spanS, startS: null, endS: null, reason: 'never-clean' };
+  /* OxyDex publishes its 1 Hz series over the whole record and cuts only what it computes from it, so
+     that leg is never a cut export. */
+  const floor = sensor.series ? floorStateOf(exp) : null;
+  const seen = settleEdges(clean);
+  /* The fold measured this record before the cut. That number is the one the limit was set on; the edges
+     of the cut series ride beside it as `afterCut` and are never judged. */
+  const m = floor && floor.state === FLOOR_APPLIED ? exp.recording.edgeSettle.measured : null;
+  const afterCut = floor ? seen : null;
+  const measured = !!m;
+  const spanS = m ? m.spanS : clean.length * BIN_S;
+  const e = m ? (m.startS == null || m.endS == null ? null : m) : seen;
+  if (!e) return { sensor: sensor.key, t0Ms, spanS, startS: null, endS: null, reason: (m && m.reason) || 'never-clean', floor, measured, afterCut };
   return {
     sensor: sensor.key,
     t0Ms,
     spanS,
+    floor,
+    measured,
+    afterCut,
     startS: e.startS,
     endS: e.endS,
     startLate: e.startS > LATE_WEAR_S,
@@ -200,12 +177,23 @@ export function summarize(nights) {
   for (const { key } of SENSORS) {
     const rows = nights.map((n) => n.rows.find((r) => r.sensor === key)).filter(Boolean);
     const edge = (name, late) => {
-      const settle = rows.filter((r) => r[name] != null && !r[late]).map((r) => r[name]);
+      /* A leg the node already cut holds no beat inside its floor, so the search for the first clean
+         minute starts again AT the floor. Its number is a delay after the cut, and the limit was set
+         on times before the cut. The two are not compared: the leg leaves `settle`, it is counted, and
+         the delay rides beside it. */
+      const open = rows.filter((r) => !r.floor || r.measured);
+      const cut = rows.filter((r) => r.floor && r.floor.state === FLOOR_APPLIED);
+      const after = cut.filter((r) => r.afterCut && Number.isFinite(r.floor[name]) && r.afterCut[name] <= LATE_WEAR_S);
+      const settle = open.filter((r) => r[name] != null && !r[late]).map((r) => r[name]);
       return {
         eligible: rows.length,
-        neverClean: rows.filter((r) => r.reason === 'never-clean').length,
-        noSeries: rows.filter((r) => r.reason && r.reason !== 'never-clean').length,
-        lateWear: rows.filter((r) => r[late]).length,
+        neverClean: open.filter((r) => r.reason === 'never-clean').length,
+        noSeries: open.filter((r) => r.reason && r.reason !== 'never-clean').length,
+        lateWear: open.filter((r) => r[late]).length,
+        floored: cut.filter((r) => !r.measured).length,
+        floorLost: rows.filter((r) => r.floor && r.floor.state === FLOOR_LOST).length,
+        delayAfterFloor: dist(after.map((r) => r.afterCut[name] - r.floor[name])),
+        measuredBeforeCut: cut.filter((r) => r.measured).length,
         settle: dist(settle)
       };
     };
@@ -239,22 +227,34 @@ export function verdictOf(summary, evidence, at, excludedLegs = 0) {
   const legs = [];
   for (const { key } of SENSORS) for (const edge of ['start', 'end']) legs.push({ key, edge, ...summary[key][edge] });
   const powered = legs.filter((l) => l.settle.n >= MIN_NIGHTS);
+  /* NOT_APPLICABLE per leg: the nodes cut it at its floor, and too few uncut nights are left to judge.
+     A leg with MIN_NIGHTS uncut nights keeps its limit, whatever number of cut nights stands beside it. */
+  const cutLeg = (l) => l.floored > 0 && l.settle.n < MIN_NIGHTS;
+  const bound = legs.filter((l) => !cutLeg(l));
+  const floorLost = legs.reduce((a, l) => a + l.floorLost, 0);
   const over = powered.filter((l) => l.settle.p90 > limitOf(l.key, l.edge));
   const eligible = legs.reduce((a, l) => a + l.eligible, 0) + excludedLegs;
   const checked = legs.reduce((a, l) => a + l.settle.n, 0);
   let status = 'PASS';
   let reason = null;
-  if (!checked) {
-    status = 'NOT_RUN';
-    reason = 'no sensor export was found under the root';
-  } else if (over.length) {
+  if (over.length) {
     status = 'FAIL';
     reason = over.map((l) => `${l.key} ${l.edge} p90 ${l.settle.p90} s > floor ${floorOf(l.key, l.edge)} s + one ${BIN_S} s bin; measure the floors again`).join('; ');
-  } else if (powered.length < legs.length) {
+  } else if (floorLost) {
+    /* Loud on purpose: an export that lost its floor statement reads exactly like a late sensor. */
+    status = 'UNKNOWN';
+    reason = `${floorLost} leg(s) lost recording.edgeSettle in the export scrub, so nothing says if the node cut them (${FLOOR_LOST}); fold those nights again`;
+  } else if (legs.some(cutLeg) && bound.every((l) => l.eligible === 0)) {
+    status = 'NOT_APPLICABLE';
+    reason = `${FLOOR_APPLIED}: the nodes cut ${legs.reduce((a, l) => a + l.floored, 0)} leg(s) at their floors, and a cut export cannot show the settle time before the cut`;
+  } else if (!checked) {
+    status = 'NOT_RUN';
+    reason = 'no sensor export was found under the root';
+  } else if (powered.length < bound.length) {
     status = 'UNDERPOWERED';
     /* The cause rides beside the shortfall (Shrike 563-2): a leg short because a file could not be
        read said only `n=19 < 20`, and the reader had nothing to chase. */
-    reason = legs
+    reason = bound
       .filter((l) => l.settle.n < MIN_NIGHTS)
       .map((l) => `${l.key} ${l.edge} n=${l.settle.n} < ${MIN_NIGHTS}${l.noSeries ? ` (${l.noSeries} unreadable)` : ''}`)
       .join('; ');
@@ -265,18 +265,34 @@ export function verdictOf(summary, evidence, at, excludedLegs = 0) {
   /* `excluded` DECOMPOSES (Shrike 563-3). It folded never-clean, late wear, unreadable and unfolded
      legs into one number, so the verdict could not say how many legs were unreadable. */
   const sum = (k) => legs.reduce((a, l) => a + l[k], 0);
-  const excludedBy = { neverClean: sum('neverClean'), lateWear: sum('lateWear'), noSeries: sum('noSeries'), unfoldedLegs: excludedLegs };
+  const excludedBy = { neverClean: sum('neverClean'), lateWear: sum('lateWear'), noSeries: sum('noSeries'), floorApplied: sum('floored'), floorLost, unfoldedLegs: excludedLegs };
   return Verdict.make({
     gate: 'edge-settle',
     status,
     population: { checked, eligible, excluded: eligible - checked },
     criterion: { name: 'edge_settle_p90_past_floor_s', threshold: BIN_S, unit: 's', direction: 'lte' },
-    result: {
-      legs: legs.map((l) => ({ sensor: l.key, edge: l.edge, floorS: floorOf(l.key, l.edge), ...l.settle, lateWear: l.lateWear, neverClean: l.neverClean, noSeries: l.noSeries })),
-      excludedBy,
-      common: summary.common,
-      nights: summary.nights
-    },
+    /* The contract gives NOT_APPLICABLE and NOT_RUN no result; the report prints the delays. */
+    result:
+      status === 'NOT_APPLICABLE' || status === 'NOT_RUN'
+        ? null
+        : {
+            legs: legs.map((l) => ({
+              sensor: l.key,
+              edge: l.edge,
+              floorS: floorOf(l.key, l.edge),
+              status: cutLeg(l) ? 'NOT_APPLICABLE' : l.settle.n < MIN_NIGHTS ? 'UNDERPOWERED' : over.includes(l) ? 'FAIL' : 'PASS',
+              ...(cutLeg(l) ? { reason: FLOOR_APPLIED } : {}),
+              ...l.settle,
+              lateWear: l.lateWear,
+              neverClean: l.neverClean,
+              noSeries: l.noSeries,
+              floored: l.floored,
+              delayAfterFloor: l.delayAfterFloor
+            })),
+            excludedBy,
+            common: summary.common,
+            nights: summary.nights
+          },
     evidence,
     reason,
     producedBy: head.commit
@@ -286,9 +302,9 @@ export function verdictOf(summary, evidence, at, excludedLegs = 0) {
   });
 }
 
-/** The exit code a caller reads (Shrike 563-1): 0 PASS, 2 NOT_RUN (nothing examined), 1 any other
-    status. `main` used to return nothing, so a measured FAIL exited 0. */
-export const exitCodeOf = (status) => (status === 'PASS' ? 0 : status === 'NOT_RUN' ? 2 : 1);
+/** The exit code a caller reads (Shrike 563-1): 0 PASS or NOT_APPLICABLE, 2 NOT_RUN (nothing examined),
+    1 any other status. `main` used to return nothing, so a measured FAIL exited 0. */
+export const exitCodeOf = (status) => (status === 'PASS' || status === 'NOT_APPLICABLE' ? 0 : status === 'NOT_RUN' ? 2 : 1);
 
 /** Scanned nights → the measured population, the nights left out, and the legs that leaves
     unmeasured. The fold's stamp decides it: a night `tools/trio-batch.mjs` never folded keeps the
@@ -368,12 +384,45 @@ function selftest() {
     eq(/p90/.test(verdictOf(summarize(at(key, lim)), ['x'], undefined).reason || ''), false, `${key}: a p90 at the limit is inside the floor`);
     eq(new RegExp(`^${key} start p90 ${lim + BIN_S} `).test(verdictOf(summarize(at(key, lim + BIN_S)), ['x'], undefined).reason || ''), true, `${key}: one bin more is past the floor`);
   }
-  /* An export the node already floored holds no beat in its edges, and it reads the floor itself. */
+  /* A FLOORED LEG IS NEVER JUDGED, and the export says that it is floored. The planted export holds
+     dirty beats for 100 s after the cut, so a tool that still judged it would read a FAIL. */
   const F0 = floorOf('ecg', 'start'),
     F1 = floorOf('ecg', 'end'),
     cut = Array.from({ length: 3000 - F0 - F1 }, (_, i) => F0 + i + 0.5);
-  const floored = sensorRow(SENSORS[0], { recording: { startEpochMs: 0, durSec: 3000 }, timeseries: { rr: { tSec: cut, corrected: cut.map(() => 0), conf: cut.map(() => 1) } } });
-  eq([floored.startS, floored.endS], [F0, F1], 'a floored export reads the floor, so it stays inside the limit');
+  const es = { applied: true, reason: null, sensor: 'polar-h10', startFloorSec: F0, endFloorSec: F1 };
+  const expOf = (edgeSettle, scrubDropped) => ({
+    schema: { scrubDropped: scrubDropped || [] },
+    recording: { startEpochMs: 0, durSec: 3000, ...(edgeSettle ? { edgeSettle } : {}) },
+    timeseries: { rr: { tSec: cut, corrected: cut.map((x) => (x < F0 + 100 ? 1 : 0)), conf: cut.map(() => 1) } }
+  });
+  const nightsOf = (exp, n = MIN_NIGHTS) => Array.from({ length: n }, () => ({ rows: [sensorRow(SENSORS[0], exp)], common: {} }));
+  const FL = summarize(nightsOf(expOf(es)));
+  eq(
+    [FL.ecg.start.settle.n, FL.ecg.start.floored, FL.ecg.start.delayAfterFloor.p90],
+    [0, MIN_NIGHTS, 100],
+    'a floored leg leaves the distribution, is counted, and its delay after the cut stays readable'
+  );
+  const vf = verdictOf(FL, ['x'], undefined);
+  eq(
+    [vf.status, /^floor-applied/.test(vf.reason), vf.population.checked, vf.population.excluded, Verdict.validate(vf).ok],
+    ['NOT_APPLICABLE', true, 0, 2 * MIN_NIGHTS, true],
+    'a floored corpus reads NOT_APPLICABLE, never PASS, and counts as excluded'
+  );
+  /* The same beats with NO floor stated keep the limit: the claim of the export decides, not its first beat. */
+  eq(verdictOf(summarize(nightsOf(expOf(null))), ['x'], undefined).status, 'FAIL', 'the same late beats with no stated floor fail');
+  eq(verdictOf(summarize(nightsOf(expOf({ ...es, applied: false, reason: 'recording-shorter-than-floors' }))), ['x'], undefined).status, 'FAIL', 'a floor that the node did not apply keeps the limit');
+  /* A slow uncut sensor still reds when floored nights stand beside it. */
+  const vm = verdictOf(summarize([...nightsOf(expOf(es)), ...nightsOf(expOf(null))]), ['x'], undefined);
+  eq([vm.status, vm.result.legs[0].status, vm.result.excludedBy.floorApplied], ['FAIL', 'FAIL', 2 * MIN_NIGHTS], 'floored nights do not hide a slow uncut leg');
+  const vl = verdictOf(summarize(nightsOf(expOf(null, ['recording.edgeSettle']))), ['x'], undefined);
+  eq([vl.status, /floor-lost-in-scrub/.test(vl.reason), Verdict.validate(vl).ok], ['UNKNOWN', true, true], 'an export whose scrub deleted the floor is UNKNOWN, never a late sensor and never a pass');
+  /* THE NUMBER FROM BEFORE THE CUT IS JUDGED, and the beats after the cut are not. The same cut beats
+     stand in every leg here, so only the block the fold wrote can move the status. */
+  const pre = (startS) => verdictOf(summarize(nightsOf(expOf({ ...es, measured: { startS, endS: 0, spanS: 3000, reason: startS == null ? 'never-clean' : null } }))), ['x'], undefined);
+  eq(pre(limitOf('ecg', 'start')).result.legs[0].status, 'PASS', 'a settle time at the limit, measured before the cut, passes');
+  const slow = pre(limitOf('ecg', 'start') + BIN_S);
+  eq([slow.status, slow.result.legs[0].status, Verdict.validate(slow).ok], ['FAIL', 'FAIL', true], 'a floored leg whose settle time before the cut is past the limit fails');
+  eq([pre(null).status === 'PASS', pre(null).population.checked], [false, 0], 'a leg that was never clean before the cut is not judged and is no pass');
   /* The fold's stamp decides the population (residue 2026-10-20-edge-settle-floors-pool-fold-
      rejected-nights). Real directories, because the claim IS that the file on disk is read. */
   const tmp = mkdtempSync(join(tmpdir(), 'edge-settle-'));
@@ -405,7 +454,11 @@ function selftest() {
   const vx = verdictOf(summarize([night(10, 0), night(20, 0)]), ['x'], undefined, 6);
   eq([vx.population.checked + vx.population.excluded === vx.population.eligible, vx.population.eligible], [true, 10], 'excluded legs stay inside eligible');
   eq(verdictOf(summarize([night(10, 0)]), ['x'], undefined).population.eligible, 2, 'the default excludes nothing, so an old caller is unchanged');
-  eq([exitCodeOf('PASS'), exitCodeOf('FAIL'), exitCodeOf('UNDERPOWERED'), exitCodeOf('NOT_RUN')], [0, 1, 1, 2], 'a FAIL exits 1 and NOT_RUN exits 2, never 0');
+  eq(
+    [exitCodeOf('PASS'), exitCodeOf('FAIL'), exitCodeOf('UNDERPOWERED'), exitCodeOf('NOT_RUN'), exitCodeOf('UNKNOWN'), exitCodeOf('NOT_APPLICABLE')],
+    [0, 1, 1, 2, 1, 0],
+    'a FAIL exits 1 and NOT_RUN exits 2, never 0'
+  );
   const unreadNight = { rows: [{ sensor: 'ecg', t0Ms: null, reason: 'unreadable-export' }], common: {} };
   const vu = verdictOf(summarize([night(10, 0), unreadNight]), ['x'], undefined);
   eq([vu.result.excludedBy.noSeries > 0, /unreadable/.test(vu.reason || '')], [true, true], 'an unreadable export is counted in excludedBy and named in the reason');
@@ -440,7 +493,7 @@ function main(argv) {
     return 0;
   }
   const at = argv.indexOf('--root');
-  const root = at >= 0 ? resolve(argv[at + 1]) : join(corpusSearch(ROOT).dir, 'trio');
+  const root = at >= 0 ? resolve(argv[at + 1]) : trackedUploadPath(ROOT, 'uploads/trio');
   /* THE DENOMINATOR IS THE OFFER, NOT THE SURVIVORS. `scanned` below keeps only nights that gave at
      least one row, and every figure under it was divided by `scanned.length` — so a night directory
      the walk offered and the read could not score left the population entirely, and the tool could
@@ -529,6 +582,18 @@ function main(argv) {
     }
   const c = summary.common;
   const sp = c.deviceStartSpreadS;
+  if (SENSORS.some(({ key }) => ['start', 'end'].some((edge) => summary[key][edge].delayAfterFloor.n))) {
+    console.log('seconds from the cut to the first clean minute after it (reported, never judged):');
+    for (const { key } of SENSORS)
+      for (const edge of ['start', 'end']) {
+        const l = summary[key][edge];
+        const d = l.delayAfterFloor;
+        if (!d.n) continue;
+        console.log(
+          `${key.padEnd(6)} ${edge.padEnd(5)} measured before the cut ${String(l.measuredBeforeCut).padStart(4)} · not measured ${String(l.floored).padStart(4)} · n ${d.n} · p50 ${fmt(d.p50)} · p90 ${fmt(d.p90)} · p95 ${fmt(d.p95)} · max ${fmt(d.max)}`
+        );
+      }
+  }
   console.log(`common window: ${c.withWindow} of ${c.nights} multi-sensor nights (${c.noOverlap} with no overlap)`);
   console.log(`device start spread s: p50 ${fmt(sp.p50)} · p90 ${fmt(sp.p90)} · max ${fmt(sp.max)}`);
   console.log(`start bound by ${JSON.stringify(c.startBoundBy)} · end bound by ${JSON.stringify(c.endBoundBy)}`);

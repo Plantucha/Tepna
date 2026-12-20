@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="48a87e860226" data-compute-hash="13e0871a6a1a">
+<html lang="en" data-manifest-hash="0c280fbcb0b4" data-compute-hash="4edf21c5445d">
 <head>
 <!--
   CPAPDex.src.html — Tepna
@@ -10,7 +10,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'self' (NOT 'none') — this bundle fetches committed LOCAL sample files; 'self' still blocks every REMOTE origin. object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-+9fCeQToqsq3cTjOXU8irTa7AhdEO2xME+aptnOBw/U=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-4sn4Sqq6q0OCwTNDDeHkwCXHqiOcvaV/8WwxOI4V5Kw=' 'sha256-7YBscvnGG8W0ETJ+V4AOFMGVjFNRZ9DXMuofcMHJtCA=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-9vZ8IVJPc7ziyGH/Z2xXZnwRycDnQcpgq0Z8BKsSRsI=' 'sha256-AvMOJ1Lm+SgHTukyXiiAcEVElHrwctovBcETglIBL8M=' 'sha256-B4+TSPtldCcuKazr3rG84DwnG8eLYrgt476Lzo/CWnQ=' 'sha256-GSLpmHA/xGYtjH/E9LmUg+c/I/+AhbfmhSxSzOGUMG0=' 'sha256-H0mLfMsqm9eZMsAm/o29JXIpK/nAjOKRO+LOeoocnPc=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-NqiO3di1tOWssxUeMzMkoH+zcHRQMeTH/ndu1e48ffM=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-dNYhf7ePXdHDbxY90NMcJUQo+mnCVELFNro5qzLt5YU=' 'sha256-eXotCo/mx8zeJj3Vtf19Fx0PDu7pZNvsRoPlwIOSwrE=' 'sha256-lQL3mqZR+23U1AytzsLBC9QZz1zZuTH93K75PnfdrQQ=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ=' 'sha256-xWtH+R9zOxfSqvfje/mKa5BtzX1/JFX/VWReZ7wBBK8=' 'sha256-z9OjHF6Ppt7iIsMfxZSWc3WdPQ1vU4HezDbd1ODkkSM='; connect-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-+9fCeQToqsq3cTjOXU8irTa7AhdEO2xME+aptnOBw/U=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-4sn4Sqq6q0OCwTNDDeHkwCXHqiOcvaV/8WwxOI4V5Kw=' 'sha256-7YBscvnGG8W0ETJ+V4AOFMGVjFNRZ9DXMuofcMHJtCA=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-9vZ8IVJPc7ziyGH/Z2xXZnwRycDnQcpgq0Z8BKsSRsI=' 'sha256-B4+TSPtldCcuKazr3rG84DwnG8eLYrgt476Lzo/CWnQ=' 'sha256-BRLlHxMFIWEuU8oAcpJAyas6D0SrkJS7jPsTjP0ILTY=' 'sha256-GSLpmHA/xGYtjH/E9LmUg+c/I/+AhbfmhSxSzOGUMG0=' 'sha256-H0mLfMsqm9eZMsAm/o29JXIpK/nAjOKRO+LOeoocnPc=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-ZpF/08T/mD2avuOlTW5bL0EmUL3DJlWb8+QFebbaxgc=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-dNYhf7ePXdHDbxY90NMcJUQo+mnCVELFNro5qzLt5YU=' 'sha256-eXotCo/mx8zeJj3Vtf19Fx0PDu7pZNvsRoPlwIOSwrE=' 'sha256-lQL3mqZR+23U1AytzsLBC9QZz1zZuTH93K75PnfdrQQ=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ=' 'sha256-xWtH+R9zOxfSqvfje/mKa5BtzX1/JFX/VWReZ7wBBK8=' 'sha256-z9OjHF6Ppt7iIsMfxZSWc3WdPQ1vU4HezDbd1ODkkSM='; connect-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>CPAPDex — PAP Therapy Analyzer · v3.12.0</title>
@@ -15861,7 +15861,9 @@ const { CpapDsp } = __require('cpapdex-dsp.js');
           aut.matched +
           '/' +
           aut.apneasInWindow +
-          ').</div>';
+          ').' +
+          (aut.apneasUnplaced ? ' ' + aut.apneasUnplaced + ' more had no time, so this share leaves them out.' : '') +
+          '</div>';
       else if (aut.corroboratedPctReason) body += '<div class="xn-note">No corroboration share: ' + esc(aut.corroboratedPctReason) + '.</div>';
       body +=
         '<div class="metric-grid" style="margin-top:8px">' +
@@ -17956,6 +17958,9 @@ __exports.CpapRender = window.CpapRender;
   }
 
   /* ════════════════ AUTONOMIC CORROBORATION (ECGDex) ════════════════ */
+  function _num(v) {
+    return typeof v === 'number' && isFinite(v);
+  }
   function autonomicCorroboration(night) {
     var ecg = ecgForNight(night);
     if (!ecg) return null;
@@ -17970,11 +17975,22 @@ __exports.CpapRender = window.CpapRender;
        so the refusal can never reach a card as a zero. */
     var endUnmeasured = ecg.endMs == null;
     // scored apneas (from all sessions) with absolute tMs that fall inside the ECG window
+    /* ∅ AN APNEA WITH NO TIME IS IN NO WINDOW. The sum here read an absent offset as 0, so an untimed
+       apnea sat at the session start and a surge there could corroborate it. The two refusal names
+       are those of `_stampAt` in `cpapdex-fusion.js`, for the same two absent terms. */
     var apneas = [];
+    var unplaced = 0,
+      unplacedReasons = {};
     (night.sessions || []).forEach(function (s) {
       (s.events || []).forEach(function (ev) {
         if (ev.type === 'RE') return; // AHI events only
-        var tMs = ev.tMs != null ? ev.tMs : s.t0Ms + (ev.timeSec || 0) * 1000;
+        var tMs = _num(ev.tMs) ? ev.tMs : _num(s.t0Ms) && _num(ev.timeSec) ? s.t0Ms + ev.timeSec * 1000 : null;
+        if (tMs == null) {
+          var why = _num(s.t0Ms) ? 'no-event-offset' : 'no-session-anchor';
+          unplaced++;
+          unplacedReasons[why] = (unplacedReasons[why] || 0) + 1; // absence-ok: tally — a reason not seen yet has counted no apnea
+          return;
+        }
         if (!endUnmeasured && ecg.t0Ms != null && tMs >= ecg.t0Ms - 60000 && tMs <= ecg.endMs + 60000) apneas.push(tMs);
       });
     });
@@ -18016,7 +18032,7 @@ __exports.CpapRender = window.CpapRender;
     var screenRan = ecg.surgeScreenRan !== false;
     var corroboratedPct = endUnmeasured || !screenRan ? null : apneas.length ? +((matched / apneas.length) * 100).toFixed(0) : null;
     var plvDrop = ecg.plvBaseline != null && ecg.plvDuringSurges != null ? +(ecg.plvBaseline - ecg.plvDuringSurges).toFixed(3) : null;
-    return {
+    var out = {
       source: 'ECGDex',
       overlapPct: _overlapPct(_nightWindow(night), ecg),
       apneasInWindow: endUnmeasured ? null : apneas.length,
@@ -18031,7 +18047,13 @@ __exports.CpapRender = window.CpapRender;
             ? 'the ECGDex autonomic-surge screen did not run, or the export does not state that it ran (' + ecg.surgeScreenReason + '), so a corroboration share has no numerator'
             : endUnmeasured
               ? 'the shared apnea window is not measurable, so no share can be rated over it'
-              : 'no device-scored apnea falls inside the shared window, so the share has no denominator',
+              : unplaced
+                ? 'no device-scored apnea with a time falls inside the shared window, and ' +
+                  unplaced +
+                  ' had no time (' +
+                  Object.keys(unplacedReasons).sort().join(', ') +
+                  '), so the share has no denominator'
+                : 'no device-scored apnea falls inside the shared window, so the share has no denominator',
       /* §∅ THE REASON IS WRITTEN WHERE THE ABSENCE IS MADE. `null` when the numbers above are
          published, so a key that is present can never come to mean "this failed". */
       apneasInWindowReason: endUnmeasured
@@ -18059,6 +18081,13 @@ __exports.CpapRender = window.CpapRender;
       plvDrop: plvDrop,
       plvReason: plvDrop != null ? null : ecg.plvReason != null ? ecg.plvReason : null
     };
+    /* Present only when an apnea had no time, as `tMsReason` is in the fusion writer, so the bytes of
+       a fully timed night do not move. */
+    if (unplaced) {
+      out.apneasUnplaced = unplaced;
+      out.apneasUnplacedReasons = unplacedReasons;
+    }
+    return out;
   }
 
   /* combined cross-node summary for render + export (null if no peer paired). */

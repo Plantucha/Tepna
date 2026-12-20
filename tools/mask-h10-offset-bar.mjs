@@ -33,6 +33,10 @@
  *   node tools/mask-h10-offset-bar.mjs --selftest
  *   node tools/mask-h10-offset-bar.mjs --verdict-sample
  *   node tools/mask-h10-offset-bar.mjs --tree <corpus root> [--limit 20] [--json out.json]
+ *
+ * THE WRITE READING (§3 of `WRITE-ROOT-ADOPTION-2026-11-03-BRIEF.md`). It writes one file, at the path that
+ * `--json` names, and that path resolves in the directory of the run. With no `--json` it writes no
+ * file. The caller names the tree, so the tool takes no guard.
  * ═══════════════════════════════════════════════════════════════════════════════════════════════ */
 
 import { execSync } from 'node:child_process';

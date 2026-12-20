@@ -295,6 +295,10 @@ Cheyne-Stokes · PeriodicBreathing**. These are the device's OWN scored events. 
 **internally only** — they drive the residual-AHI / central-apnea-index trend metrics (`cpapdex-cross.js`)
 and, on the demo path, place the synthetic SA2 desaturations (`cpapdex-app.js`) so ODI tracks the device AHI.
 
+> **Out of date, noted 2026-12-19.** CPAPDex now emits `apnea`, `hypopnea` and `rera` on the bus, with
+> `meta.class` and `meta.durSec` (`cpapdex-fusion.js` `_impulseFor`). The two paragraphs below describe the
+> state of 2026-07-13.
+
 They are **NOT emitted as `ganglior_events[].impulse`**: CPAPDex's bus emissions are `desat_event`,
 `large_leak`, and `periodic_breathing` (`cpapdex-fusion.js` `cpapEvents`). So `apnea` / `hypopnea` / `rera`
 are **not** cross-node impulse names and carry no canonicalization in §1 — they are device-internal classes,
@@ -306,6 +310,21 @@ pool by *impulse* not *node* — is left for a deliberate future work-unit. It w
 scored event as a first-class impulse (a `ganglior.node-export` shape change → Integrator re-bundle + GATE A +
 a fusion test), so it is NOT a free-rider on the existing internal classes. Until then a device-scored apnea
 reaches fusion only via the desaturation it produces (`desat_event`) — the current, intentional behavior.
+
+#### The stamp of a device-scored event is its END (measured 2026-12-19)
+
+An AirSense `_EVE.edf` annotation carries one time and one duration. The time is the END of the event:
+the event lies in `[tMs − durSec, tMs]`. The EDF+ text calls that field an onset, and three readers here
+took it so until this date.
+
+`tools/event-stamp-side.mjs` measures it from the flow channel of the same card. Over 4,920 apneas of
+339 nights, the flow spread before the stamp is 0.17 of the level before the event. After the stamp it
+is 0.95. The flow is lower before the stamp in 99.4 % of the apneas, central and obstructive alike.
+
+- A reader that needs the start subtracts `durSec`. With no `durSec` the start is unknown, never the stamp.
+- CPAPDex exports the stamp unchanged in `tMs`, with `meta.durSec` beside it. `t` and `tMs` of an
+  `apnea` or a `hypopnea` event thus name its end.
+- The NSRR annotations are different: their `Start` is the start.
 
 ### 7.2 HRVDex `measurementMedian` is NOT compared against an overnight `wholeRecord` value (§D2)
 The HRV consensus axis (`integrator-dsp.js`, R8) is normalized to **`wholeRecord`** — a node's whole-record

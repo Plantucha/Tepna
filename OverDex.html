@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="81442c4b239f" data-compute-hash="718fa307b75a"><head>
+<html lang="en" data-manifest-hash="027486536a18" data-compute-hash="137cc3f82656"><head>
 <!--
   OverDex.html — Tepna
   Copyright 2026 Michal Planicka
@@ -20,7 +20,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-+ZlBLLIjx7RVmm9oKaUShGwdjCebsXWR8LCpWKFpKZs=' 'sha256-/5js0a+/f5T24SeFo9YhAr0flRTF+/e+HRvMDFMY690=' 'sha256-/VJg0iL4BTIOQo1MBGNaCyjASkthShp7aMZCanB9k3A=' 'sha256-2+7LrAgqBlxaGe/MvP2QQzanC2V04tCSLzul6bPqE5I=' 'sha256-3NW+eLW4psJlC9Wyk27mgUNxiCtbVWZbNw3hq2jFh5Y=' 'sha256-4dUGyMiZVkRtg6/AHU8KBtVB8zvHWy8K10WfwqiHGbY=' 'sha256-4qiFQh/qcisyNmuSnSobamjCLjDB5nVue7ZYIhT1MWU=' 'sha256-7eOLTKNARcrK1ojdj7BPu3j1pK2izwr2edFoF+tS7Pk=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-8Z3ATe9a+7f0pvB12sdr3Gd4mjs7+rbhr7PbAPsTKZo=' 'sha256-9vZ8IVJPc7ziyGH/Z2xXZnwRycDnQcpgq0Z8BKsSRsI=' 'sha256-AD3FPEnNbPrelMQNPFm3CuL/hTQRCaoke4RbMAlDc6o=' 'sha256-B4+TSPtldCcuKazr3rG84DwnG8eLYrgt476Lzo/CWnQ=' 'sha256-DrFbe368AVZjUH7VWNCdW00jHnvEZBjbcOWgG3naDWs=' 'sha256-FDdxSKCvTxPrdo7cIHwmlEEkISbncd0qlfhpj6FrQlU=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-FmQG5rH/4/Ng1cQg1DRo/+6Xk1rX2bKZ4DfwcE1kPek=' 'sha256-G73E908mGzZSzGnycAfYtgzAkAHMoWN+0fdZLpQ+vSE=' 'sha256-H0mLfMsqm9eZMsAm/o29JXIpK/nAjOKRO+LOeoocnPc=' 'sha256-IF5hIovyksgvyA5bkHai7Pnjb2Z+8l41i/qwhB8Z1KQ=' 'sha256-IkoMy5gaSZB78svoNIZIL2ktLgpZKVC/niY+oBHTILk=' 'sha256-K5FreR/1Ce5iCQc2Ugq9iH01YvwD80DyX1hOrlzIoCc=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-LQreTIyoYOkO5gU95DhItfK/jgxn9eAEulIVVODUDX0=' 'sha256-Lw3hx8XH4ERubGcyW3RrHWvRoHSXf8qmD1zmFroSFh4=' 'sha256-NHGXfs1PJPrwErl+0NgAukWM50xt6EQ7WGJk2uSZn0s=' 'sha256-QmsZAVYpP7wGfRqrAKOQ0ktaO7CsXiHLR0ldB4Yu8pA=' 'sha256-Ty5sbmjrYDif1HD/obwEp7p6XtZVUcgPeg5bshSHXHk=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-VPLmbXRWx0tuTXmvLND4BCLRWPvBtel33EATR8PrCLk=' 'sha256-Vw+keQVH2mftoqR/Qq5Qp0jN4YTpRnHVT46QCICi3/o=' 'sha256-XYx/BU84rglS/xEz6LNaWctrDjpSHK4L4jXyWNHeY+c=' 'sha256-biiHe0emfmUwcQd5Pyue/Fau47ELBDIFcEj5LYEobr8=' 'sha256-dNYhf7ePXdHDbxY90NMcJUQo+mnCVELFNro5qzLt5YU=' 'sha256-e8170odGJFoMGeKcTjWRUs5iHkAOyFMpt6z2GWfyQ/w=' 'sha256-eXotCo/mx8zeJj3Vtf19Fx0PDu7pZNvsRoPlwIOSwrE=' 'sha256-hXojRWhrR5VCe7U9e/JAHX4fDSXjwbbv/CICNRMSNKU=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-kNfsrD7pPGGYnK78rgGMyIPE9KcgfIY1AabNhN2/BTk=' 'sha256-lQL3mqZR+23U1AytzsLBC9QZz1zZuTH93K75PnfdrQQ=' 'sha256-mmhzxK2QjtcioHjN/ipumnPrI/JVwcdmYOUDMtNUs3U=' 'sha256-myKAorMEjU3reKGiR37Bw1XXL9TORRX2ro+hM/VAZVY=' 'sha256-oW9mtGDZBcr1TXp/ISeJPyv2cLR2LoQFfJRAso5CpkI=' 'sha256-oXE1mMweKqxud9x1EhispRYth47x2sGgD8ROL2A11R8=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-pAHB5y5Ayw/9ZxhcPou24Zc4PD02oxioHjIo8s7BiJE=' 'sha256-q5GJLlDxZx1ls779jIdfHXfaehbeTpAda+57VLFGp1w=' 'sha256-qmdND8qD+fXLt+nhhDUKnfbaKM02fC0a2IilieU3+C8=' 'sha256-sqk6zW65+/Vp6xz9TnTm+SgZQ7mjsM/8AMm41pLXNVQ=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ=' 'sha256-wFa5hdyrPEIe/TqOh1OHyjaHfoWFhwlZX6x1PBk/mR4=' 'sha256-wmSyCxqgPnZqLaxsKbKyUSXsxEEzc88+GEtglYzp0/s=' 'sha256-xAEpbwn8xdwr5fnkm+D3Uiz0nIk2JSCYYQuAv20J3kM=' 'sha256-z9OjHF6Ppt7iIsMfxZSWc3WdPQ1vU4HezDbd1ODkkSM='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-+ZlBLLIjx7RVmm9oKaUShGwdjCebsXWR8LCpWKFpKZs=' 'sha256-/5js0a+/f5T24SeFo9YhAr0flRTF+/e+HRvMDFMY690=' 'sha256-/VJg0iL4BTIOQo1MBGNaCyjASkthShp7aMZCanB9k3A=' 'sha256-2+7LrAgqBlxaGe/MvP2QQzanC2V04tCSLzul6bPqE5I=' 'sha256-3NW+eLW4psJlC9Wyk27mgUNxiCtbVWZbNw3hq2jFh5Y=' 'sha256-4dUGyMiZVkRtg6/AHU8KBtVB8zvHWy8K10WfwqiHGbY=' 'sha256-4qiFQh/qcisyNmuSnSobamjCLjDB5nVue7ZYIhT1MWU=' 'sha256-7eOLTKNARcrK1ojdj7BPu3j1pK2izwr2edFoF+tS7Pk=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-8Z3ATe9a+7f0pvB12sdr3Gd4mjs7+rbhr7PbAPsTKZo=' 'sha256-9vZ8IVJPc7ziyGH/Z2xXZnwRycDnQcpgq0Z8BKsSRsI=' 'sha256-AD3FPEnNbPrelMQNPFm3CuL/hTQRCaoke4RbMAlDc6o=' 'sha256-B4+TSPtldCcuKazr3rG84DwnG8eLYrgt476Lzo/CWnQ=' 'sha256-DrFbe368AVZjUH7VWNCdW00jHnvEZBjbcOWgG3naDWs=' 'sha256-FDdxSKCvTxPrdo7cIHwmlEEkISbncd0qlfhpj6FrQlU=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-FmQG5rH/4/Ng1cQg1DRo/+6Xk1rX2bKZ4DfwcE1kPek=' 'sha256-G73E908mGzZSzGnycAfYtgzAkAHMoWN+0fdZLpQ+vSE=' 'sha256-H0mLfMsqm9eZMsAm/o29JXIpK/nAjOKRO+LOeoocnPc=' 'sha256-IF5hIovyksgvyA5bkHai7Pnjb2Z+8l41i/qwhB8Z1KQ=' 'sha256-IkoMy5gaSZB78svoNIZIL2ktLgpZKVC/niY+oBHTILk=' 'sha256-K5FreR/1Ce5iCQc2Ugq9iH01YvwD80DyX1hOrlzIoCc=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-LQreTIyoYOkO5gU95DhItfK/jgxn9eAEulIVVODUDX0=' 'sha256-Lw3hx8XH4ERubGcyW3RrHWvRoHSXf8qmD1zmFroSFh4=' 'sha256-NHGXfs1PJPrwErl+0NgAukWM50xt6EQ7WGJk2uSZn0s=' 'sha256-QmsZAVYpP7wGfRqrAKOQ0ktaO7CsXiHLR0ldB4Yu8pA=' 'sha256-Ty5sbmjrYDif1HD/obwEp7p6XtZVUcgPeg5bshSHXHk=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-VPLmbXRWx0tuTXmvLND4BCLRWPvBtel33EATR8PrCLk=' 'sha256-Va547m8oPgWb/R30ZvTIqKBmj27mWCet6KYmdAdVS6g=' 'sha256-Vw+keQVH2mftoqR/Qq5Qp0jN4YTpRnHVT46QCICi3/o=' 'sha256-XYx/BU84rglS/xEz6LNaWctrDjpSHK4L4jXyWNHeY+c=' 'sha256-biiHe0emfmUwcQd5Pyue/Fau47ELBDIFcEj5LYEobr8=' 'sha256-dNYhf7ePXdHDbxY90NMcJUQo+mnCVELFNro5qzLt5YU=' 'sha256-e8170odGJFoMGeKcTjWRUs5iHkAOyFMpt6z2GWfyQ/w=' 'sha256-eXotCo/mx8zeJj3Vtf19Fx0PDu7pZNvsRoPlwIOSwrE=' 'sha256-hXojRWhrR5VCe7U9e/JAHX4fDSXjwbbv/CICNRMSNKU=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-kNfsrD7pPGGYnK78rgGMyIPE9KcgfIY1AabNhN2/BTk=' 'sha256-lQL3mqZR+23U1AytzsLBC9QZz1zZuTH93K75PnfdrQQ=' 'sha256-mmhzxK2QjtcioHjN/ipumnPrI/JVwcdmYOUDMtNUs3U=' 'sha256-myKAorMEjU3reKGiR37Bw1XXL9TORRX2ro+hM/VAZVY=' 'sha256-oW9mtGDZBcr1TXp/ISeJPyv2cLR2LoQFfJRAso5CpkI=' 'sha256-oXE1mMweKqxud9x1EhispRYth47x2sGgD8ROL2A11R8=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-pAHB5y5Ayw/9ZxhcPou24Zc4PD02oxioHjIo8s7BiJE=' 'sha256-q5GJLlDxZx1ls779jIdfHXfaehbeTpAda+57VLFGp1w=' 'sha256-qmdND8qD+fXLt+nhhDUKnfbaKM02fC0a2IilieU3+C8=' 'sha256-sqk6zW65+/Vp6xz9TnTm+SgZQ7mjsM/8AMm41pLXNVQ=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ=' 'sha256-wFa5hdyrPEIe/TqOh1OHyjaHfoWFhwlZX6x1PBk/mR4=' 'sha256-xAEpbwn8xdwr5fnkm+D3Uiz0nIk2JSCYYQuAv20J3kM=' 'sha256-z9OjHF6Ppt7iIsMfxZSWc3WdPQ1vU4HezDbd1ODkkSM='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>OverDex — one-drop folder → fused result</title>
 <style data-inline-src="inline:style:0">
@@ -58980,6 +58980,54 @@ __exports.PpgDex = window.PpgDex;
      in such a window the typical beat was replaced, so its rate and variability describe the
      interpolation and not the heart. */
   const EC_SQI_FLOOR = 0.3;
+
+  /* ONE R PEAK IN THE WRONG PLACE SPOILS TWO INTERVALS. Noise near a beat can put the peak 100 ms early
+     or late. One interval then reads long and the next reads short by the same amount, and each stays
+     inside the 20 % ectopy rule at a slow rate (1280 and 920 ms round a median of 1100). An extra peak
+     splits one interval in two: the short part goes out on range, and the long part stays in. RMSSD
+     squares each step, so a few such beats in 5 minutes raise it by a third.
+
+     `longShortPairs` marks both intervals of such a pair. It reads the RAW intervals, and it judges them
+     against the median and the spread of the five intervals on each side:
+       · pair  — opposite signs, each at least `tol` off the median, a sum within half the smaller one,
+                 and the interval before and after within half of it (so an alternation is no pair);
+       · split — one part already replaced, and both parts together equal one median interval within `tol`,
+                 and they lie nearer to it than either part alone (so a good interval beside a short
+                 one stays, as after a dropout).
+     `tol` is the larger of 5 % of the median and 3 robust spreads, so a strong breathing rhythm raises its
+     own bar.
+
+     THE COUNT NAMES THE SHAPE, NOT THE CAUSE. An early beat with a full pause has the shape of a pair, and
+     intervals alone cannot tell the two apart. Both leave the normal-to-normal series. On open records with
+     beat marks by hand, most pairs that this rule added were early beats, so a count named after the
+     misplaced peak would call a true early beat an error of the detector. The peak times stay as they are. */
+  const EC_PAIR_FLOOR = 0.05;
+  const EC_PAIR_SPREADS = 3;
+  const EC_PAIR_MIN_NEIGHBOURS = 6;
+  function longShortPairs(rr, corrected, spansGap) {
+    const n = rr.length,
+      out = new Uint8Array(n);
+    const mid = (a) => a.sort((x, y) => x - y)[a.length >> 1];
+    for (let k = 1; k + 2 < n; k++) {
+      if (spansGap[k] || spansGap[k + 1] || (corrected[k] && corrected[k + 1])) continue;
+      const seg = [];
+      for (let j = Math.max(1, k - 5); j < Math.min(n, k + 7); j++) {
+        if (j !== k && j !== k + 1 && !spansGap[j] && !corrected[j]) seg.push(rr[j]);
+      }
+      if (seg.length < EC_PAIR_MIN_NEIGHBOURS) continue;
+      const med = mid(seg),
+        spread = 1.4826 * mid(seg.map((x) => Math.abs(x - med))),
+        tol = Math.max(EC_PAIR_FLOOR * med, EC_PAIR_SPREADS * spread),
+        a = rr[k] - med,
+        b = rr[k + 1] - med,
+        lo = Math.min(Math.abs(a), Math.abs(b));
+      const pair = a * b < 0 && lo >= tol && Math.abs(a + b) <= 0.5 * lo && !spansGap[k - 1] && !spansGap[k + 2] && Math.abs(rr[k - 1] - med) <= 0.5 * lo && Math.abs(rr[k + 2] - med) <= 0.5 * lo;
+      const whole = Math.abs(rr[k] + rr[k + 1] - med);
+      const split = (corrected[k] || corrected[k + 1]) && whole <= tol && whole < Math.min(Math.abs(a), Math.abs(b));
+      if (pair || split) out[k] = out[k + 1] = 1;
+    }
+    return out;
+  }
   function buildNN(times, rr, sqi, sqiThr, ectopyThr) {
     sqiThr = sqiThr == null ? EC_SQI_FLOOR : sqiThr;
     ectopyThr = ectopyThr == null ? 0.2 : ectopyThr; // Malik 20% rule (Task Force 1996 / Kubios)
@@ -59051,6 +59099,22 @@ __exports.PpgDex = window.PpgDex;
         if (ectopic && !rangeBad) nEctopy++;
       }
     }
+    /* The second pass reads the marks of the first one and adds the partners that it left in. A slot takes
+       the median of its unmarked neighbours, the repair that the first pass uses. */
+    const pairMark = longShortPairs(rr, corrected, spansGap);
+    let nLongShort = 0;
+    for (let k = 0; k < n; k++) {
+      if (!pairMark[k] || corrected[k]) continue;
+      const seg = [];
+      for (let j = Math.max(0, k - 5); j < Math.min(n, k + 6); j++) {
+        if (!pairMark[j] && !corrected[j] && !spansGap[j]) seg.push(rr[j]);
+      }
+      seg.sort((a, b) => a - b);
+      if (seg.length) nn[k] = seg[seg.length >> 1];
+      pairMark[k] = 2;
+      nLongShort++;
+    }
+    for (let k = 0; k < n; k++) if (pairMark[k] === 2) corrected[k] = 1;
     let nCorr = 0;
     for (let k = 0; k < n; k++) nCorr += corrected[k];
     let nGood = 0;
@@ -59126,6 +59190,9 @@ __exports.PpgDex = window.PpgDex;
       coveragePctReason,
       nCorrected: nCorr,
       nEctopyCorrected: nEctopy,
+      /* Intervals that ONLY the long-short rule took out. A partner that the first pass already
+         replaced counts there, so the two counts never hold one interval twice. */
+      nLongShortCorrected: nLongShort,
       activeSec,
       spanSec,
       gapSec,
@@ -62876,6 +62943,7 @@ __exports.PpgDex = window.PpgDex;
       correctionRate: nnRes.correctionRate,
       nCorrected: nnRes.nCorrected,
       nEctopyCorrected: nnRes.nEctopyCorrected,
+      nLongShortCorrected: nnRes.nLongShortCorrected,
       cleanBeatPct: nnRes.cleanBeatPct,
       coveragePct: nnRes.coveragePct,
       coveragePctReason: nnRes.coveragePctReason,
@@ -64810,8 +64878,9 @@ __exports.PpgDex = window.PpgDex;
         correctionRatePct: r.correctionRate,
         beatsCorrected: r.nCorrected,
         ectopicBeatsCorrected: r.nEctopyCorrected,
+        longShortPairBeatsCorrected: r.nLongShortCorrected,
         correctionNote:
-          'beats replaced by local median: low-SQI + out-of-range + ectopic (>20% from local median, Malik/Kubios). ectopicBeatsCorrected isolates the ectopy-only fixes — these clean rMSSD/pNN50 of PAC/PVC spikes so the HRV agrees with PulseDex/Kubios.',
+          'beats replaced by local median: low-SQI + out-of-range + ectopic (>20% from local median, Malik/Kubios). ectopicBeatsCorrected isolates the ectopy-only fixes — these clean rMSSD/pNN50 of PAC/PVC spikes so the HRV agrees with PulseDex/Kubios. longShortPairBeatsCorrected counts the intervals that only the long-short rule took out. One R peak placed early or late makes such a pair, one extra peak does too, and so does an early beat with a full pause: the count does not tell them apart.',
         meanSQI: r.meanSQI,
         sqiNote:
           'kSQI · bSQI(±50ms) · RR-plausibility · flatline/rail · amplitude. Per-surge SQI rides on each Ganglior event as `sqi` (separate from `conf`, which now scales to CVHR surge magnitude).',
@@ -65153,7 +65222,7 @@ __exports.PpgDex = window.PpgDex;
               /* Windows with enough usable beats that still gave no feature: no two neighbour intervals
                  were left after the ectopic ones came out. They are in the denominator, unflagged. */
               windowsNoFeature: r.morph.af.windowsNoFeature == null ? null : r.morph.af.windowsNoFeature,
-              note: 'RR-irregularity screen only — P-wave weak at 130 Hz. The rule takes the ectopic intervals out and reads five neighbour windows. Two limits: its false-alarm rate on people without fibrillation is not measured, and it does not name most records that hold little fibrillation. `no-af` does not exclude fibrillation.'
+              note: 'RR-irregularity screen only — P-wave weak at 130 Hz. The rule takes the ectopic intervals out and reads five neighbour windows. Two limits: in short recordings at rest it read `possible-af` for 6.07 % of 1121 people without known fibrillation (95 % interval 4.74 to 7.63 %, ages 18 to 92; not measured over a night), and it does not name most records that hold little fibrillation. `no-af` does not exclude fibrillation.'
             }
           }
         : null,
@@ -65463,6 +65532,7 @@ __exports.PpgDex = window.PpgDex;
        unmeasurable, from any consumer or gate. Export-only: no call site changes, compute-inert. */
     detectPeaksB,
     buildNN,
+    longShortPairs,
     beatConfidence,
     hrConfidence,
     median,

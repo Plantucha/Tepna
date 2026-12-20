@@ -37,6 +37,10 @@
  *   node tools/h10-confidence-join-census.mjs [--root <dir>] [--limit <n>] [--night <d,..>] [--json <path>]
  *   node tools/h10-confidence-join-census.mjs --verdict-sample
  *   node tools/h10-confidence-join-census.mjs --selftest
+ *
+ * THE WRITE READING (§3 of `WRITE-ROOT-ADOPTION-2026-11-03-BRIEF.md`). It writes one file, at the path that
+ * `--json` names, and that path resolves in the directory of the run. With no `--json` it writes no
+ * file. The caller names the tree, so the tool takes no guard.
  */
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';

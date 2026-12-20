@@ -945,13 +945,16 @@
   }
 
   // derivative → square → moving-window integrate (Pan-Tompkins front end)
+  /* The integration window of the Pan–Tompkins feature, and the slack at each end of the R search. */
+  const EC_PT_WIN_SEC = 0.1;
+  const EC_PT_EDGE_SEC = 0.01;
   function ptFeature(bp, fs) {
     const N = bp.length;
     const d = new Float32Array(N);
     for (let i = 2; i < N - 2; i++) d[i] = 2 * bp[i + 1] + bp[i + 2] - bp[i - 2] - 2 * bp[i - 1];
     const sq = new Float32Array(N);
     for (let i = 0; i < N; i++) sq[i] = d[i] * d[i];
-    const win = Math.max(1, Math.round(0.1 * fs)); // ~100 ms integration window
+    const win = Math.max(1, Math.round(EC_PT_WIN_SEC * fs));
     const integ = new Float32Array(N);
     let acc = 0;
     for (let i = 0; i < N; i++) {
@@ -1010,7 +1013,8 @@
       NPKI = 0.1 * init,
       THRI = NPKI + 0.25 * (SPKI - NPKI);
     const peaks = [];
-    let last = -refractory;
+    let last = -refractory,
+      before = SPKI; // the signal level before the last peak updated it
     // STALL-RECOVERY (ECGDEX-FOLLOWUPS-II §1). SPKI only updates when a peak FIRES, so a
     // single supra-physiologic IN-BAND transient — a multi-kµV electrode-settling/motion
     // artifact, ~20–30× a real QRS in the SQUARED integrate — can park SPKI (hence THRI)
@@ -1033,22 +1037,36 @@
     // fires when no beat was detected within a 2.5 s window — precisely the stuck-threshold case,
     // whether that stall is mid-record or an opening-transient lead-in.
     const idleLimit = Math.round(2.5 * fs);
+    /* THE R PEAK LIES BEFORE THE INTEGRATE PEAK. `ptFeature` sums the 100 ms that END at its sample, so
+       its peak comes up to one window late. The search runs from that window plus 10 ms before the peak to
+       10 ms after it. It ran 70 ms to each side, and an R peak further back than that fell outside it. */
+    const back = Math.round((EC_PT_WIN_SEC + EC_PT_EDGE_SEC) * fs),
+      ahead = Math.round(EC_PT_EDGE_SEC * fs);
+    const localR = (c) => {
+      let bi = c,
+        bv = -Infinity;
+      for (let j = Math.max(0, c - back); j <= Math.min(N - 1, c + ahead); j++) {
+        if (int16[j] > bv) {
+          bv = int16[j];
+          bi = j;
+        }
+      }
+      return bi;
+    };
     for (let i = 1; i < N - 1; i++) {
       if (integ[i] > integ[i - 1] && integ[i] >= integ[i + 1] && integ[i] > THRI) {
         if (i - last > refractory) {
-          // localise the true R on the original signal within ±70 ms of the integrate peak
-          const w = Math.round(0.07 * fs);
-          let bi = i,
-            bv = -Infinity;
-          for (let j = Math.max(0, i - w); j <= Math.min(N - 1, i + w); j++) {
-            if (int16[j] > bv) {
-              bv = int16[j];
-              bi = j;
-            }
-          }
-          peaks.push(bi);
+          peaks.push(localR(i));
           last = i;
+          before = SPKI;
           SPKI = 0.125 * integ[i] + 0.875 * SPKI;
+        } else if (integ[i] > integ[last]) {
+          /* A LARGER PEAK INSIDE THE REFRACTORY TIME IS THE BEAT, and the one before it was a bump. The
+             first crossing used to win, so a small noise bump up to 200 ms before a QRS took its place.
+             One beat updates the signal level ONCE: the update of the bump goes out with the bump. */
+          peaks[peaks.length - 1] = localR(i);
+          last = i;
+          SPKI = 0.125 * integ[i] + 0.875 * before;
         } else {
           NPKI = 0.125 * integ[i] + 0.875 * NPKI;
         }
@@ -1490,6 +1508,54 @@
      in such a window the typical beat was replaced, so its rate and variability describe the
      interpolation and not the heart. */
   const EC_SQI_FLOOR = 0.3;
+
+  /* ONE R PEAK IN THE WRONG PLACE SPOILS TWO INTERVALS. Noise near a beat can put the peak 100 ms early
+     or late. One interval then reads long and the next reads short by the same amount, and each stays
+     inside the 20 % ectopy rule at a slow rate (1280 and 920 ms round a median of 1100). An extra peak
+     splits one interval in two: the short part goes out on range, and the long part stays in. RMSSD
+     squares each step, so a few such beats in 5 minutes raise it by a third.
+
+     `longShortPairs` marks both intervals of such a pair. It reads the RAW intervals, and it judges them
+     against the median and the spread of the five intervals on each side:
+       · pair  — opposite signs, each at least `tol` off the median, a sum within half the smaller one,
+                 and the interval before and after within half of it (so an alternation is no pair);
+       · split — one part already replaced, and both parts together equal one median interval within `tol`,
+                 and they lie nearer to it than either part alone (so a good interval beside a short
+                 one stays, as after a dropout).
+     `tol` is the larger of 5 % of the median and 3 robust spreads, so a strong breathing rhythm raises its
+     own bar.
+
+     THE COUNT NAMES THE SHAPE, NOT THE CAUSE. An early beat with a full pause has the shape of a pair, and
+     intervals alone cannot tell the two apart. Both leave the normal-to-normal series. On open records with
+     beat marks by hand, most pairs that this rule added were early beats, so a count named after the
+     misplaced peak would call a true early beat an error of the detector. The peak times stay as they are. */
+  const EC_PAIR_FLOOR = 0.05;
+  const EC_PAIR_SPREADS = 3;
+  const EC_PAIR_MIN_NEIGHBOURS = 6;
+  function longShortPairs(rr, corrected, spansGap) {
+    const n = rr.length,
+      out = new Uint8Array(n);
+    const mid = (a) => a.sort((x, y) => x - y)[a.length >> 1];
+    for (let k = 1; k + 2 < n; k++) {
+      if (spansGap[k] || spansGap[k + 1] || (corrected[k] && corrected[k + 1])) continue;
+      const seg = [];
+      for (let j = Math.max(1, k - 5); j < Math.min(n, k + 7); j++) {
+        if (j !== k && j !== k + 1 && !spansGap[j] && !corrected[j]) seg.push(rr[j]);
+      }
+      if (seg.length < EC_PAIR_MIN_NEIGHBOURS) continue;
+      const med = mid(seg),
+        spread = 1.4826 * mid(seg.map((x) => Math.abs(x - med))),
+        tol = Math.max(EC_PAIR_FLOOR * med, EC_PAIR_SPREADS * spread),
+        a = rr[k] - med,
+        b = rr[k + 1] - med,
+        lo = Math.min(Math.abs(a), Math.abs(b));
+      const pair = a * b < 0 && lo >= tol && Math.abs(a + b) <= 0.5 * lo && !spansGap[k - 1] && !spansGap[k + 2] && Math.abs(rr[k - 1] - med) <= 0.5 * lo && Math.abs(rr[k + 2] - med) <= 0.5 * lo;
+      const whole = Math.abs(rr[k] + rr[k + 1] - med);
+      const split = (corrected[k] || corrected[k + 1]) && whole <= tol && whole < Math.min(Math.abs(a), Math.abs(b));
+      if (pair || split) out[k] = out[k + 1] = 1;
+    }
+    return out;
+  }
   function buildNN(times, rr, sqi, sqiThr, ectopyThr) {
     sqiThr = sqiThr == null ? EC_SQI_FLOOR : sqiThr;
     ectopyThr = ectopyThr == null ? 0.2 : ectopyThr; // Malik 20% rule (Task Force 1996 / Kubios)
@@ -1561,6 +1627,22 @@
         if (ectopic && !rangeBad) nEctopy++;
       }
     }
+    /* The second pass reads the marks of the first one and adds the partners that it left in. A slot takes
+       the median of its unmarked neighbours, the repair that the first pass uses. */
+    const pairMark = longShortPairs(rr, corrected, spansGap);
+    let nLongShort = 0;
+    for (let k = 0; k < n; k++) {
+      if (!pairMark[k] || corrected[k]) continue;
+      const seg = [];
+      for (let j = Math.max(0, k - 5); j < Math.min(n, k + 6); j++) {
+        if (!pairMark[j] && !corrected[j] && !spansGap[j]) seg.push(rr[j]);
+      }
+      seg.sort((a, b) => a - b);
+      if (seg.length) nn[k] = seg[seg.length >> 1];
+      pairMark[k] = 2;
+      nLongShort++;
+    }
+    for (let k = 0; k < n; k++) if (pairMark[k] === 2) corrected[k] = 1;
     let nCorr = 0;
     for (let k = 0; k < n; k++) nCorr += corrected[k];
     let nGood = 0;
@@ -1636,6 +1718,9 @@
       coveragePctReason,
       nCorrected: nCorr,
       nEctopyCorrected: nEctopy,
+      /* Intervals that ONLY the long-short rule took out. A partner that the first pass already
+         replaced counts there, so the two counts never hold one interval twice. */
+      nLongShortCorrected: nLongShort,
       activeSec,
       spanSec,
       gapSec,
@@ -5386,6 +5471,7 @@
       correctionRate: nnRes.correctionRate,
       nCorrected: nnRes.nCorrected,
       nEctopyCorrected: nnRes.nEctopyCorrected,
+      nLongShortCorrected: nnRes.nLongShortCorrected,
       cleanBeatPct: nnRes.cleanBeatPct,
       coveragePct: nnRes.coveragePct,
       coveragePctReason: nnRes.coveragePctReason,
@@ -7320,8 +7406,9 @@
         correctionRatePct: r.correctionRate,
         beatsCorrected: r.nCorrected,
         ectopicBeatsCorrected: r.nEctopyCorrected,
+        longShortPairBeatsCorrected: r.nLongShortCorrected,
         correctionNote:
-          'beats replaced by local median: low-SQI + out-of-range + ectopic (>20% from local median, Malik/Kubios). ectopicBeatsCorrected isolates the ectopy-only fixes — these clean rMSSD/pNN50 of PAC/PVC spikes so the HRV agrees with PulseDex/Kubios.',
+          'beats replaced by local median: low-SQI + out-of-range + ectopic (>20% from local median, Malik/Kubios). ectopicBeatsCorrected isolates the ectopy-only fixes — these clean rMSSD/pNN50 of PAC/PVC spikes so the HRV agrees with PulseDex/Kubios. longShortPairBeatsCorrected counts the intervals that only the long-short rule took out. One R peak placed early or late makes such a pair, one extra peak does too, and so does an early beat with a full pause: the count does not tell them apart.',
         meanSQI: r.meanSQI,
         sqiNote:
           'kSQI · bSQI(±50ms) · RR-plausibility · flatline/rail · amplitude. Per-surge SQI rides on each Ganglior event as `sqi` (separate from `conf`, which now scales to CVHR surge magnitude).',
@@ -7973,6 +8060,7 @@
        unmeasurable, from any consumer or gate. Export-only: no call site changes, compute-inert. */
     detectPeaksB,
     buildNN,
+    longShortPairs,
     beatConfidence,
     hrConfidence,
     median,

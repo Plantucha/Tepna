@@ -214,6 +214,31 @@
      "since": "2026-12-19",
      "wrapper": "writeRootOrDie",
      "reading": "a kept draft is appended to the tracked capture-host/tests/test_nightqc_mutation_drafts.py; the refusal comes before the model runs"
+    },
+    "tools/regen-goldens-core.mjs": {
+     "since": "2026-12-19",
+     "wrapper": "writeRootOrDie",
+     "reading": "`runRegen` rewrites tracked fixtures and provenance fragments for every node recipe, so a cross-checkout run would move another work-unit's goldens; `--check` resolves through `judgeRootOrDie`, and `--list-owned` writes nothing and keeps its reach"
+    },
+    "tools/regen-goldens.mjs": {
+     "since": "2026-12-19",
+     "wrapper": "writeRootOrDie",
+     "reading": "`--all` starts every node recipe, and each recipe rewrites tracked fixtures, so the run refuses once before the first one starts"
+    },
+    "tools/tch-reference-record.mjs": {
+     "since": "2026-12-19",
+     "wrapper": "writeRootOrDie",
+     "reading": "`--out` and `--js` join their path under the tool's own root and the two files are tracked, so a run by full path from another checkout wrote the record and its twin there; a run with neither flag prints the record and keeps its reach"
+    },
+    "tools/mutation-excused-rate.mjs": {
+     "since": "2026-12-19",
+     "wrapper": "writeRootOrDie",
+     "reading": "`--collect` writes the tracked record under the tool's own root and a relative `--out` joins the same root; an absolute `--out` names its own tree, and the offline verdict and `--selftest` keep their reach"
+    },
+    "tools/probe-equivalence.mjs": {
+     "since": "2026-12-19",
+     "wrapper": "writeRootOrDie",
+     "reading": "`--emit` adds entries to the tracked ledger `tools/mutate-equivalence.json` under the tool's own root, so a run by full path from another checkout edited that tree; a run without the flag only prints and keeps its reach"
     }
    },
    "exempt": {
@@ -274,7 +299,6 @@
     "tools/mutate-ledger-merge.mjs",
     "tools/mutation-adoption-delta.mjs",
     "tools/mutation-crawl.mjs",
-    "tools/mutation-excused-rate.mjs",
     "tools/name-lease.mjs",
     "tools/nsrr-ahi-refit.mjs",
     "tools/nsrr-criterion-sweep.mjs",
@@ -288,12 +312,10 @@
     "tools/ppg-foot-residual-sweep.mjs",
     "tools/ppi-jitter-vs-ecg.mjs",
     "tools/pre-statement-stamp.mjs",
-    "tools/probe-equivalence.mjs",
     "tools/qwen-agent.mjs",
     "tools/qwen-lead-check.mjs",
     "tools/qwen-mypy-fix.mjs",
     "tools/rebase-safe.mjs",
-    "tools/regen-goldens-core.mjs",
     "tools/release-land.mjs",
     "tools/residue-citations.mjs",
     "tools/respcv-lomb-share.mjs",
@@ -308,7 +330,6 @@
     "tools/stmt-delete.mjs",
     "tools/survivor-witness.mjs",
     "tools/tch-firmware-reference.mjs",
-    "tools/tch-reference-record.mjs",
     "tools/tch-reference-validation.mjs",
     "tools/treatment-response-recut.mjs",
     "tools/unit-health.mjs",
@@ -539,6 +560,21 @@
      "since": "2026-12-19",
      "wrapper": "judgeRootOrDie",
      "reading": "a sweep, a map and a draft describe the sources of one tree; --selftest, --verdict-sample, --status and --kill keep their reach"
+    },
+    "tools/regen-goldens-core.mjs": {
+     "since": "2026-12-19",
+     "wrapper": "judgeRootOrDie",
+     "reading": "`--check` says whether the tracked fixtures of its checkout moved, so a cross-checkout run would call another work-unit's goldens current; `--list-owned` judges nothing and keeps its reach"
+    },
+    "tools/regen-goldens.mjs": {
+     "since": "2026-12-19",
+     "wrapper": "judgeRootOrDie",
+     "reading": "`--all --check` sums the checks of every node recipe in its checkout, so a cross-checkout run would report ten nodes that did not answer; `--selftest` keeps its reach"
+    },
+    "tools/stmt-delete.mjs": {
+     "since": "2026-12-19",
+     "wrapper": "judgeRootOrDie",
+     "reading": "the workers score hard-link copies of the checkout the tool lives in, so a cross-checkout run would score a source the caller never changed; --selftest keeps its reach"
     }
    },
    "exempt": {

@@ -52,11 +52,11 @@ const arg = (k, d) => {
 };
 const DIR = arg('--dir', null);
 const ONLY = arg('--night', null);
-const ECG_AXIS = arg('--ecg-axis', 'linear'); /* the default stays the index form every published
-   PAT number here was computed on. The REASON changed on 2026-11-10: owner ruling 2026-11-06 said
-   measure first, Osprey's #4036 measured, and PR #4783 moved the SHARED default to `counter`,
-   owner-accepted. So this front door now diverges from the program default by choice, for
-   continuity with its own published numbers, and flipping it is an owner / PAT-program call. */
+const ECG_AXIS = arg('--ecg-axis', 'counter'); /* THE DEFAULT IS THE H10 SAMPLE COUNTER since 2026-12-19, by
+   owner ruling, after a run over 46 nights (`RADIO-DELAY-FLOOR-2026-11-03` §5g). `linear` takes one rate for the
+   whole file, so inside a night its beats walk from the counter by a median of 554 ms, and it widens
+   the hour IQR of the pulse delay by 81 ms. The numbers that this tool published before that date
+   stand on `linear`: give `--ecg-axis linear` to reproduce one. */
 
 /* A typoed axis must refuse at the front door. Both night loops below absorb a throw out of
    `beatsECG` and attribute it to the detector, so without this check `--ecg-axis bogus` reads as a

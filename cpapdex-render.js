@@ -1396,7 +1396,9 @@ import { CpapDsp } from './cpapdex-dsp.js';
           aut.matched +
           '/' +
           aut.apneasInWindow +
-          ').</div>';
+          ').' +
+          (aut.apneasUnplaced ? ' ' + aut.apneasUnplaced + ' more had no time, so this share leaves them out.' : '') +
+          '</div>';
       else if (aut.corroboratedPctReason) body += '<div class="xn-note">No corroboration share: ' + esc(aut.corroboratedPctReason) + '.</div>';
       body +=
         '<div class="metric-grid" style="margin-top:8px">' +

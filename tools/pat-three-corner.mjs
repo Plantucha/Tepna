@@ -81,11 +81,12 @@ const arg = (k, d) => {
 const DIR = arg('--dir', null);
 const ONLY = arg('--night', null);
 const WIN_MIN = +arg('--win', 5);
-/* --ecg-axis (default `linear`, the historical form, so no published number moves): `counter` times each
-   R-peak on the H10's own sample counter — see `ecgCounterTimeMs` in pat-matchrate-strict.mjs for why a
-   whole-file `fs` walks the ECG train by up to seconds per night — and `piecewise` on the DSP's
-   host-disciplined `tMsAt`. The PPG legs are host-disciplined either way. */
-const ECG_AXIS = arg('--ecg-axis', 'linear');
+/* --ecg-axis: `counter`, the default, times each R-peak on the H10's own sample counter — see
+   `ecgCounterTimeMs` in pat-matchrate-strict.mjs for why a whole-file `fs` walks the ECG train by up to
+   seconds per night. `piecewise` takes the DSP's host-disciplined `tMsAt`. `linear` is the historical
+   form, and it was the default until 2026-12-19 (owner ruling): give it to reproduce an older number.
+   The PPG legs are host-disciplined either way. */
+const ECG_AXIS = arg('--ecg-axis', 'counter');
 if (!['linear', 'counter', 'piecewise'].includes(ECG_AXIS)) {
   console.error('--ecg-axis must be linear|counter|piecewise');
   process.exit(2);

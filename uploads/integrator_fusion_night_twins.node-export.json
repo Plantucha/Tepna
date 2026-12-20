@@ -3113,6 +3113,7 @@
                 "PpgDex": 33.758
               },
               "commonWindow": null,
+              "commonWindowReason": "leg-states-no-window",
               "cornerIds": [
                 "ECGDex",
                 "PpgDex",

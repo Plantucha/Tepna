@@ -45,6 +45,11 @@
  * Selftest: node tools/mutate-ledger-merge.mjs --selftest    (no git, no network, touches nothing)
  * Verify:   node tools/mutate-ledger-merge.mjs --verify [paths…]   (one tepna.verdict/1 object)
  * Driver:   node tools/mutate-ledger-merge.mjs %O %A %B      (git calls this; the result goes to %A)
+ *
+ * WRITE-ROOT READING (brief WRITE-ROOT-ADOPTION-2026-11-03 §3, `pending` row 2026-12-19). Git names the
+ * one file that this driver writes, through `%A`, and runs the driver in the tree of the merge.
+ * `--install` asks git for the clone of the caller. The checkout of this tool picks neither. The row
+ * stays pending, as the brief asks.
  */
 
 import { execFileSync } from 'node:child_process';

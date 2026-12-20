@@ -15,9 +15,16 @@
  * (the exact function the gates hash with), the merge preserves the equivalence gate's VOLATILE keys
  * verbatim, and the diff reports only what physiologically MOVED. build.mjs re-stamps manifestHash but
  * never outputHash, so a pure output regeneration under new code needs this to close GATE B.
+ *
+ * THE WRITE AND JUDGE READINGS (§3 and §6 of `WRITE-ROOT-ADOPTION-2026-11-03-BRIEF.md`). A run rewrites
+ * tracked fixtures and provenance fragments, and `--check` says whether they moved. Both act on the
+ * checkout that holds the recipe. Launched from another worktree, a run rewrote the fixtures of a tree
+ * the caller never named, and a check called that tree current. `runRegen` now refuses both with exit 2,
+ * so each recipe inherits the guard. `--list-owned` builds nothing and keeps its reach.
  * ═══════════════════════════════════════════════════════════════════════════════════════════ */
 import { execFileSync } from 'node:child_process';
 import { fmtDuration, progressLine } from './run-progress.mjs';
+import { judgeRootOrDie, writeRootOrDie } from './write-root.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -185,6 +192,19 @@ export function committedUploadPath(repo, rel) {
   if (fs.existsSync(here)) return here;
   const there = corpusPath(repo, rel);
   return there !== here && fs.existsSync(there) ? there : null;
+}
+
+/* ── A TRACKED TREE, AND ALWAYS A PATH ─────────────────────────────────────────────────────────
+   Git tracks every file of `uploads/trio`, so a gate over the folds judges the copy of THIS checkout.
+   `corpusPath` sent it to the primary checkout: #8259 replaced the folds of 127 nights, the local gate
+   read the old ones and passed, and the same step failed in CI on the same commit.
+
+   The rule is `committedUploadPath`, and one thing differs. When no tree holds the path, this returns
+   the place where the corpus search looked, so the refusal of the caller can name it.
+   ⚠ NOT FOR A RAW RECORDING, and `DEX_UPLOADS` does not hide a local copy from it. To point a tool at
+   another tree, use the root flag of that tool. ── */
+export function trackedUploadPath(repo, rel) {
+  return committedUploadPath(repo, rel) ?? corpusPath(repo, rel);
 }
 
 /* ── THE CHECKOUT YOU ARE STANDING IN IS NOT THE CHECKOUT THE CORPUS IS IN
@@ -438,6 +458,8 @@ export async function runRegen({ fixtures, fixturesDir, corpusDir, check, rereco
     rows.forEach((r) => console.log(r));
     return;
   }
+  if (check) judgeRootOrDie(import.meta.url);
+  else writeRootOrDie(import.meta.url);
   let moved = 0,
     minted = 0,
     skipped = 0,
