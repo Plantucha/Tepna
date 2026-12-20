@@ -8080,6 +8080,45 @@
         }
       ],
       "nightCount": 94
+    },
+    {
+      "schema": "tepna.fold-provenance/1",
+      "at": "2026-12-20T02:36:06.603Z",
+      "codeDigest": "834ffa3acc4cb7bb",
+      "stoppedBy": null,
+      "fileSetDigest": "c1a9a8f68f0dab40",
+      "fileCount": 6,
+      "srcRoots": [
+        {
+          "root": "/srv/scratch/osprey-refold33/src1014",
+          "mount": {
+            "target": "/srv/scratch",
+            "fstype": "ext4",
+            "source": "/dev/sdc1"
+          }
+        }
+      ],
+      "nights": [
+        {
+          "key": "2026-10-14",
+          "inputsDigest": "472c952af9e77b2c",
+          "codeDigest": "834ffa3acc4cb7bb",
+          "nodes": [
+            "ECGDex",
+            "OxyDex",
+            "PpgDex"
+          ],
+          "ok": true,
+          "plannedNodes": [
+            "ECGDex",
+            "OxyDex",
+            "PpgDex"
+          ],
+          "exports": 3,
+          "notOkReason": null
+        }
+      ],
+      "nightCount": 1
     }
   ]
 }
