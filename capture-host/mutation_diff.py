@@ -2336,6 +2336,47 @@ def remembered_mutants_size(text, generator, module, src_hash, record_name):
     return 0, "unknown"
 
 
+SCOPED_DRIVER = "mutmut_scoped.py"
+SCOPED_SIZE_UNKNOWN = "unknown (a scoped generation has no committed size; the record measures whole modules)"
+# A VARIANT, never the `__mutmut_orig` copy: the original is kept for every mutated function, and it is
+# the numbered `def` that says mutants were written. `\S*?` carries mutmut's class separator.
+_VARIANT_DEF = re.compile(r"^\s*(?:async\s+)?def\s+(x\S*?)__mutmut_\d+\s*\(", re.M)
+
+
+def scoped_function_of_glob(glob: "str | None") -> "str | None":
+    """The ONE mangled function a mutant glob names, or None when it names several or none."""
+    m = re.fullmatch(r"[^.]+\.(x[^.*?\[\]]+)__mutmut_\*", glob or "")
+    return m.group(1) if m else None
+
+
+def scratch_name(module: str, src_hash: str, scope=None) -> str:
+    """The reusable scratch's directory name: the module, its source hash, and the generation SCOPE.
+
+    A scratch generated for one scope holds no mutant of any other function. Keyed on the source alone,
+    the next run over another function would reuse it, find nothing under its glob, and report that. The
+    tag joins with a DOT: `mutate_triage.rank_all` takes the module off before the last hyphen."""
+    tag = f".s{hashlib.sha256(' '.join(sorted(scope)).encode()).hexdigest()[:8]}" if scope else ""
+    return f"mut-{module[:-3]}-{src_hash}{tag}"
+
+
+def mutmut_run_argv(python: str, driver, scope, workers: int, glob: str) -> list[str]:
+    """The `mutmut run` command line, through the scoped driver when there is a scope."""
+    head = [python, str(driver), "--scope", ",".join(sorted(scope)), "--"] if scope else [python, "-m", "mutmut"]
+    return [*head, "run", "--max-children", str(workers), glob]
+
+
+def scope_violation(generated: str, scope) -> "str | None":
+    """Why a SCOPED generation did not do what was asked, or None when it did.
+
+    The reduction is checked, not assumed. A mutmut upgrade that moved the hook would go back to the whole
+    population without a word, and the run would only look slow. A scoped function with NO variant is not
+    a violation: a body with no mutable operator generates nothing, and the caller already judges that."""
+    outside = sorted({m.group(1) for m in _VARIANT_DEF.finditer(generated)} - set(scope))
+    if not outside:
+        return None
+    return f"{len(outside)} function(s) outside the scope carry mutants: {', '.join(outside[:4])}"
+
+
 def size_record_refusal(record):
     """Why this run's generated-mutants size must not be remembered, or None when it measures the module.
 
