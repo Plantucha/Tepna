@@ -2056,8 +2056,11 @@
       "run_id": "36399889018",
       "merge_sha": "4c65b868",
       "reported": "2026-09-28",
-      "state": "open",
-      "occurrence": 1
+      "state": "killed #8301",
+      "occurrence": 1,
+      "closed_pr": 8301,
+      "closed_commit": "1f15f61e3e65e36862d242f9fc06fc1f2bca45e9",
+      "closed_commit_source": "session HEAD at close (pre-squash)"
     }
   ]
 }
