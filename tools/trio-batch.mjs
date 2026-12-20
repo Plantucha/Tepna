@@ -1594,6 +1594,22 @@ if (flag('--selftest')) {
     eq('…and no conflict is raised when the copies agree', d6.conflicts.length, 0);
     // The bytes a duplicate ingest would have claimed: 6 × 325.5 MB for 325.5 MB of data.
     eq('the inflation the drop removes', Math.round((six.reduce((t, r) => t + r.bytes, 0) / d6.kept[0].bytes) * 10) / 10, 6);
+    /* ONE RECORDING UNDER TWO START STAMPS — the ring files of 2026-10-14. */
+    const ring = (stamp, bytes = 687782) => ({ name: `Wellue_O2Ring-S_X_${stamp}_SPO2.csv`, full: `c/Wellue_O2Ring-S_X_${stamp}_SPO2.csv`, bytes, t0: Date.UTC(2026, 9, 14, 21, 42, 10) });
+    const pairOf = [ring('20261014063118'), ring('20261014214118')];
+    const tw = dropContentTwins(pairOf, () => 'same');
+    eq('a copy under another start stamp leaves, and the name nearest the record start stays', JSON.stringify(tw.kept.map((r) => r.name)), '["Wellue_O2Ring-S_X_20261014214118_SPO2.csv"]');
+    eq('…and it leaves by name, with its keeper', JSON.stringify(tw.twins), JSON.stringify([{ path: pairOf[0].full, keeper: pairOf[1].full }]));
+    eq('…in the other order too', dropContentTwins([...pairOf].reverse(), () => 'same').kept[0].full, pairOf[1].full);
+    eq('one size with DIFFERENT bytes is two recordings', dropContentTwins(pairOf, (f) => f).kept.length, 2);
+    let reads = 0;
+    const two = dropContentTwins([ring('20261014063118', 5), ring('20261014214118', 6)], () => String(reads++ * 0));
+    eq('two sizes stay, and no byte is read', JSON.stringify([two.kept.length, reads]), '[2,0]');
+    const unread = dropContentTwins(pairOf, () => {
+      throw new Error('EIO');
+    });
+    eq('∅ a file that cannot be read is never called a copy', JSON.stringify([unread.kept.length, unread.twins.length]), '[2,0]');
+    eq('a Polar stamp with an underscore reads as the same instant', nameStampMs('Polar_H10_02849638_20260606_220647_ACC.txt'), Date.UTC(2026, 5, 6, 22, 6, 47));
     // DIFFERENT sizes under one basename is an AMBIGUITY, not a copy — refuse, never guess (§∅).
     const clash = dedupeStream([
       { name: 'Polar_H10_x_20260606_220647_ECG.txt', full: 'a/Polar_H10_x_20260606_220647_ECG.txt', bytes: 100 },
@@ -3367,6 +3383,56 @@ function dedupeStream(recs, opts = {}) {
   return { kept, dropped, conflicts, excluded };
 }
 
+/* ONE RECORDING UNDER TWO NAMES. `dedupeStream` groups by basename, so a copy whose start stamp differs
+   passes it. Measured 2026-12-19: the archive holds the ring files of 2026-10-14 under 06:31:18 and
+   21:41:18, byte for byte. The fold read both, OxyDex counted 49,124 samples in place of 24,562, and it
+   gave no epoch.
+   Only files of ONE size are read, and only a full content hash calls them copies. The copy that stays
+   is the one whose name stamp lies nearest the record's own start. A file that cannot be read stays. */
+function nameStampMs(name) {
+  const m = /(?:^|_)(\d{4})(\d{2})(\d{2})_?(\d{2})(\d{2})(\d{2})(?=_|\.)/.exec(basename(String(name)));
+  return m ? Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], +m[6]) : null;
+}
+function dropContentTwins(recs, hash = sha256File) {
+  const off = (r) => {
+    const at = nameStampMs(r.name || r.full);
+    return at === null || !Number.isFinite(r.t0) ? Infinity : Math.abs(at - r.t0);
+  };
+  const nearer = (a, b) => {
+    const x = off(a);
+    const y = off(b);
+    if (x !== y) return x < y ? a : b;
+    return String(a.full) <= String(b.full) ? a : b;
+  };
+  const bySize = new Map();
+  for (const r of recs) bySize.set(Number(r.bytes), [...(bySize.get(Number(r.bytes)) || []), r]);
+  const twins = [];
+  const gone = new Set();
+  for (const [bytes, same] of bySize) {
+    if (same.length < 2 || !(bytes > 0)) continue;
+    const byHash = new Map();
+    for (const r of same) {
+      let h;
+      try {
+        h = hash(r.full);
+      } catch {
+        continue;
+      }
+      const keep = byHash.get(h);
+      if (!keep) {
+        byHash.set(h, r);
+        continue;
+      }
+      const k = nearer(keep, r);
+      const d = k === keep ? r : keep;
+      byHash.set(h, k);
+      gone.add(d);
+      twins.push({ path: d.full, keeper: k.full });
+    }
+  }
+  return { kept: recs.filter((r) => !gone.has(r)), twins };
+}
+
 const nights = new Map();
 const bump = (key) => {
   if (!nights.has(key)) nights.set(key, { key, ecg: [], acc_h10: [], ppg: [], acc_ver: [], gyro: [], magn: [], oxy: [], o2ppg: [], muse: [] });
@@ -3534,6 +3600,7 @@ for (const n of nights.values()) {
   n.dropped = [];
   n.conflicts = [];
   n.excluded = [];
+  n.twins = [];
   n.empty = [];
   for (const list of DEDUPE_LISTS) {
     if (!Array.isArray(n[list])) continue;
@@ -3550,7 +3617,9 @@ for (const n of nights.values()) {
     }
     if (n[list].length < 2) continue;
     const { kept, dropped, conflicts, excluded } = dedupeStream(n[list]);
-    n[list] = kept;
+    const tw = dropContentTwins(kept);
+    n[list] = tw.kept;
+    n.twins.push(...tw.twins);
     n.dropped.push(...dropped);
     n.conflicts.push(...conflicts);
     n.excluded.push(...(excluded || []));
@@ -3565,6 +3634,8 @@ if (dupNights.length) {
   for (const n of dupNights.slice(0, 6)) console.log(`    ${n.key}: ${n.dropped.length} dropped, e.g. ${n.dropped[0]}`);
   if (dupNights.length > 6) console.log(`    … +${dupNights.length - 6} more night(s)`);
 }
+for (const n of nights.values())
+  for (const w of n.twins) console.log(`  content copy: ${n.key}: ${basename(w.path)} holds the same bytes as ${basename(w.keeper)} under another start stamp — left out`);
 /* EXCLUDED BY AN OWNER RULING, printed with its reason and its keeper. Separate from the de-duplicated
    line above because the two are different claims: a dropped file was byte-identical to what was kept, an
    excluded one is a shorter DIFFERENT file whose marker says it was superseded — and its exclusion is
@@ -4553,7 +4624,9 @@ const writeExport = (dir, node, key, ex) => {
   const eps = (scrubbed.timeseries && scrubbed.timeseries.epochs) || [];
   const withHr = eps.filter((e) => e.hr != null).length;
   const withMot = eps.filter((e) => e.motionIndex != null).length;
-  console.log(`    ✓ ${node.padEnd(7)} ${eps.length} epochs · ${withHr} hr · ${withMot} motion`);
+  console.log(
+    `    ${withHr ? '✓' : '⚠'} ${node.padEnd(7)} ${eps.length} epochs · ${withHr} hr · ${withMot} motion${withHr ? '' : ' — NO EPOCH HOLDS A HEART RATE; every reader of this leg finds it absent'}`
+  );
   return { node, epochs: eps.length, hr: withHr, motion: withMot };
 };
 
