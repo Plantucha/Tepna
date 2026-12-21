@@ -95,11 +95,11 @@ class Stream:
 def read_stream(path: str) -> Stream | None:
     """Parse a PSL-layout stream file, or None when its header is not that layout. A `#` line above
     the header (the O2Ring `# timebase=` note) is a comment, as it is between rows."""
-    with open(path, encoding="utf-8", newline="") as fh:
+    with open(path, encoding="utf-8") as fh:
         head: list[str] = []
         for line in fh:  # a for, never a while: a mutant of a while condition hangs the gate
             if not line.startswith("#"):
-                head = line.rstrip("\r\n").split(";")
+                head = [h.strip() for h in line.split(";")]
                 break
         cols = [c for c in range(2, len(head)) if head[c] not in CLOCK_COLUMNS]
         if tuple(head[:2]) != PSL_HEAD or not cols:  # an empty file leaves head empty
@@ -108,7 +108,7 @@ def read_stream(path: str) -> Stream | None:
         for line in fh:
             if line.startswith("#"):
                 continue
-            got = _row(line.rstrip("\r\n").split(";"), len(head), cols)
+            got = _row(line.split(";"), len(head), cols)  # int() reads past the line end
             if got is not None:
                 st.pos.append(st.rows)
                 st.host_ms.append(got[0])
@@ -131,7 +131,7 @@ def split_runs(pos, dev_ns, rate: int, seams: set[int]) -> list[tuple[int, int]]
     for i in range(1, len(pos)):
         step = dev_ns[i] - dev_ns[i - 1]
         since = i - last_distinct
-        fits = 0 < step <= since * tol_ns if step else since < rate
+        fits = step <= since * tol_ns and (step > 0 or step == 0 and since < rate)
         cont = fits and pos[i] == pos[i - 1] + 1 and pos[i] not in seams
         if not cont:
             out.append((start, i))
@@ -226,7 +226,7 @@ def runs_annotations(path: str, st: Stream, starts, onsets, spr: int, rate: int)
     if not os.path.exists(path):
         return out, counts
     with open(path, encoding="utf-8") as fh:
-        rows = [ln.rstrip("\r\n").split(";") for ln in fh if not ln.startswith("#")]
+        rows = [ln.split(";") for ln in fh if not ln.startswith("#")]
     for f in rows[1:]:
         if len(f) < 8 or not f[4].isdigit():
             counts["unreadable"] += 1
@@ -243,7 +243,7 @@ def runs_annotations(path: str, st: Stream, starts, onsets, spr: int, rate: int)
         if ga >= gb:
             counts["not-exported"] += 1
             continue
-        out.append((j, onsets[j] + (ga - starts[j]) * 1000.0 / rate, n / rate, f"{f[7]}-run"))
+        out.append((j, onsets[j] + (ga - starts[j]) * 1000.0 / rate, n / rate, f"{f[7].strip()}-run"))
         counts["annotated"] += 1
     return out, counts
 
@@ -253,13 +253,13 @@ def _fit(value, width: int) -> bytes:
     raw = str(value).encode("ascii")
     if len(raw) > width:
         raise ValueError(f"EDF field {value!r} is longer than {width}")
-    return raw.ljust(width, b" ")
+    return raw + b" " * (width - len(raw))
 
 
 def scale(vals) -> tuple[int, int, float]:
     """(physical min, physical max, quantum) for int16. A span within 65 535 maps one-to-one."""
     lo, hi = min(vals), max(vals)
-    if hi - lo <= 65535:
+    if hi - lo < 65536:
         return lo, lo + 65535, 1.0
     return lo, hi, (hi - lo) / 65535
 
@@ -338,13 +338,14 @@ def export_file(path: str, out_dir: str) -> dict:
         entry["refused"] = "rate-unknown"
         return entry
     runs = split_runs(st.pos, st.dev_ns, rate, read_seams(base + "SEAMS.txt"))
-    starts, onsets, dropped = plan_records(st, runs, rate * RECORD_S)
+    spr = rate * RECORD_S
+    starts, onsets, dropped = plan_records(st, runs, spr)
     dropped["absent-row"] = st.rows - len(st.pos)
     entry.update(rate=rate, rows=st.rows, runs=len(runs), records=len(starts), dropped=dict(sorted(dropped.items())))
     if not starts:
         entry["refused"] = "no-whole-record"
         return entry
-    notes, counts = runs_annotations(base + "RUNS.txt", st, starts, onsets, rate * RECORD_S, rate)
+    notes, counts = runs_annotations(base + "RUNS.txt", st, starts, onsets, spr, rate)
     file_notes = [f"runs-{k} n={counts[k]}" for k in ("unplaced", "unreadable") if counts[k]]
     out = os.path.join(out_dir, name[: -len(".txt")] + ".edf")
     try:
@@ -366,9 +367,8 @@ def export_night(night: str, out_dir: str, kinds=STREAMS) -> dict:
         "night": os.path.basename(os.path.normpath(night)),
         "files": [export_file(os.path.join(night, n), out_dir) for n in names],
     }
-    with open(os.path.join(out_dir, "NIGHT-EDF.json"), "w", encoding="utf-8") as fh:
-        json.dump(manifest, fh, indent=2)
-        fh.write("\n")
+    with open(os.path.join(out_dir, "NIGHT-EDF.json"), "wb") as fh:
+        fh.write((json.dumps(manifest, indent=2) + "\n").encode("ascii"))  # json.dumps escapes to ASCII
     return manifest
 
 

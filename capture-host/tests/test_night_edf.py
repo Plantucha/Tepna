@@ -10,6 +10,7 @@ files are read back with cpap_edf.read_edf, a reader this module does not use. A
 import datetime
 import json
 import os
+import re
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -279,3 +280,257 @@ def test_main(tmp_path, capsys):
     night(tmp_path, ["x"], base="Polar_H10_TEST0001_20260102220000_PPG", head="time;x")
     assert N.main([str(d), "--out", str(tmp_path / "o"), "--streams", "PPG"]) == 0
     assert "REFUSED not-psl-layout" in capsys.readouterr().out
+
+
+# ── mutation-gate pins (#8356): each test names the decision it holds ─────────────────────────────
+def mkstream(names, cols, dev_ns, host_ms=None, pos=None):
+    st = N.Stream(names)
+    for i, d in enumerate(dev_ns):
+        st.pos.append(i if pos is None else pos[i])
+        st.dev_ns.append(d)
+        st.host_ms.append(d // 1_000_000 if host_ms is None else host_ms[i])
+    for col, vals in zip(st.values, cols):
+        col.extend(vals)
+    st.rows = len(dev_ns)
+    return st
+
+
+def header(path):
+    """The EDF header fields as stripped strings, read by fixed offsets (EDF spec §2)."""
+    b = open(path, "rb").read()
+    ns = int(b[252:256])
+    main = {
+        k: b[a:z].decode().strip()
+        for k, a, z in (
+            ("version", 0, 8),
+            ("patient", 8, 88),
+            ("recording", 88, 168),
+            ("date", 168, 176),
+            ("time", 176, 184),
+            ("bytes", 184, 192),
+            ("reserved", 192, 236),
+            ("records", 236, 244),
+            ("duration", 244, 252),
+            ("signals", 252, 256),
+        )
+    }
+    off, sig = 256, {}
+    for k, w in (
+        ("label", 16),
+        ("transducer", 80),
+        ("dim", 8),
+        ("pmin", 8),
+        ("pmax", 8),
+        ("dmin", 8),
+        ("dmax", 8),
+        ("prefilter", 80),
+        ("spr", 8),
+        ("sreserved", 32),
+    ):
+        sig[k] = [b[off + i * w : off + (i + 1) * w].decode().strip() for i in range(ns)]
+        off += ns * w
+    return main, sig, b
+
+
+@pytest.fixture
+def far_zone(monkeypatch):
+    """A viewer fourteen hours east of UTC: a floating clock must not move (Clock Contract §1, §5)."""
+    import time
+
+    monkeypatch.setenv("TZ", "XXX-14")
+    time.tzset()
+    yield
+    monkeypatch.undo()
+    time.tzset()
+
+
+def test_floating_ms_ignores_the_viewer_zone(far_zone):
+    days = (datetime.date(2026, 1, 2) - datetime.date(1970, 1, 1)).days
+    assert N.floating_ms("2026-01-02T22:00:00") == days * 86_400_000 + 22 * 3_600_000
+
+
+def test_write_edf_header_and_annotations_field_by_field(tmp_path, far_zone):
+    t = N.floating_ms("2026-01-02T22:00:00")
+    st = mkstream(["ecg [uV]", "ambient light level"], [[100, 0, 5, 6, 7, 8], [0, 0, 1, 2, 3, 4]], list(range(6)))
+    notes = [(0, t + 250, 0.5, "a-run"), (0, t + 500, 0.5, "b-run")]
+    out = str(tmp_path / "x.edf")
+    q = N.write_edf(out, st, "ECG", "Polar_H10", 2, [2, 4], [t, t + 1000], notes, ["runs-unplaced n=12"])
+    assert q == [1.0, 1.0]
+    main, sig, raw = header(out)
+    assert main == {
+        "version": "0",
+        "patient": "X X X X",
+        "recording": "Startdate 02-JAN-2026 X X Polar_H10",
+        "date": "02.01.26",
+        "time": "22.00.00",
+        "bytes": "1024",
+        "reserved": "EDF+D",
+        "records": "2",
+        "duration": "1",
+        "signals": "3",
+    }
+    assert sig == {
+        "label": ["ECG ecg", "ECG ambient ligh", "EDF Annotations"],
+        "transducer": ["Polar_H10", "Polar_H10", ""],
+        "dim": ["uV", "", ""],
+        "pmin": ["5", "1", "-1"],
+        "pmax": ["65540", "65536", "1"],
+        "dmin": ["-32768"] * 3,
+        "dmax": ["32767"] * 3,
+        "prefilter": ["", "", ""],
+        "spr": ["2", "2", "41"],
+        "sreserved": ["", "", ""],
+    }
+    rec0 = raw[1024 + 8 : 1024 + 8 + 82]
+    assert rec0 == (
+        N._tal(0.0) + N._tal(0.0, None, "runs-unplaced n=12") + N._tal(0.25, 0.5, "a-run") + N._tal(0.5, 0.5, "b-run")
+    )
+    assert len(raw) == 1024 + 2 * (8 + 82)
+
+
+def test_scale_and_fit_boundaries():
+    assert N.scale([30_000, 40_000]) == (30_000, 95_535, 1.0)
+    assert N.scale([0, 65_535]) == (0, 65_535, 1.0)
+    assert N.scale([0, 65_536]) == (0, 65_536, 65_536 / 65_535)
+    assert N.scale([10, 131_080]) == (10, 131_080, 2.0)
+    assert N._fit("ab", 4) == b"ab  "
+    with pytest.raises(ValueError, match="longer than 1"):
+        N._fit("ab", 1)
+
+
+def test_split_runs_step_boundaries():
+    assert N.split_runs([0, 1], [0, 1_500_000_001], 1, set()) == [(0, 1), (1, 2)]  # 1.5 periods + 1 ns
+    assert N.split_runs([0, 1], [0, 750_000_000], 2, set()) == [(0, 2)]  # exactly 1.5 periods
+    assert N.split_runs([0, 1, 2], [0, 1, 2], 1000, set()) == [(0, 3)]  # a 1 ns step is a step
+    assert N.running_median([0, 0, 10, 10, 10], 5) == [0, 5, 10, 10, 10]
+
+
+def test_plan_records_counts_accumulate_and_ties_drop():
+    st = mkstream(["v"], [[0] * 14], [i * 500_000_000 for i in range(14)])
+    starts, _on, dropped = N.plan_records(st, [(0, 7), (7, 14)], 2)
+    assert starts == [0, 2, 4, 7, 9, 11] and dropped == {"short-tail": 2}
+    _s, _on, dropped = N.plan_records(st, [(0, 3), (3, 6)], 2)
+    assert dropped == {"under-3-anchors": 6}
+    dev = [i * 500_000_000 for i in range(6)] + [2_000_000_000 + i * 500_000_000 for i in range(6)]
+    st = mkstream(["v"], [[0] * 12], dev)
+    starts, onsets, dropped = N.plan_records(st, [(0, 6), (6, 12)], 2)
+    assert starts == [0, 2, 4, 8, 10] and dropped == {"short-tail": 0, "out-of-order": 2}  # an equal onset drops
+
+
+def test_runs_annotations_every_branch_counted(tmp_path):
+    st = mkstream(["v"], [[0] * 20], list(range(20)), pos=list(range(10)) + list(range(20, 30)))
+    rows_ = [
+        "Phone timestamp;stream;value;first_index;n_samples;dur_ms;closed;rule;bracket;contact",
+        "t;ecg;0;1;x;0;1;flat;;",
+        "t;ecg;0;1;;0;1;flat;;",
+        "t;ecg;0;1;2;;1;stuck",
+        "t;ecg;0;;2;0;1;flat;;",
+        "t;ecg;0;absent;2;0;1;flat;;",
+        "t;ecg;0;8;2;0;1;flat;;",
+        "t;ecg;0;8;2;0;1;flat;;",
+        "t;ecg;0;12;3;0;1;flat;;",
+        "t;ecg;0;8;14;0;1;bad;;",
+    ]
+    p = tmp_path / "r.txt"
+    p.write_text("\n".join(rows_) + "\n")
+    out, counts = N.runs_annotations(str(p), st, [0, 4, 10, 14], [0.0, 1000.0, 5000.0, 6000.0], 4, 4)
+    assert out == [(0, 250.0, 0.5, "stuck-run"), (2, 5000.0, 3.5, "bad-run")]
+    assert counts == {"unreadable": 2, "unplaced": 2, "not-exported": 3, "annotated": 2}
+
+
+def test_sidecar_readers_edge_values(tmp_path):
+    s = tmp_path / "s.txt"
+    s.write_text("t;5\nt;6;x\n")
+    assert N.read_seams(str(s)) == {5, 6}
+    b = str(tmp_path / "m")
+    for hz, want in ((55.0, None), (0, None), (1, 1)):
+        with open(b + ".txt.meta.json", "w") as fh:
+            json.dump({"acquisition_evidence": {"provenance": {"negotiated_hz": hz}}}, fh)
+        assert N.read_rate(b) == want
+    os.remove(b + ".txt.meta.json")
+    with open(b + "SEAMS.txt", "w") as fh:
+        fh.write("# pmd stream=ecg negotiated=yes rate=1 offered=1\n")
+    assert N.read_rate(b) == 1
+
+
+def test_readers_do_not_depend_on_the_box_locale(tmp_path):
+    """Every reader opens with an explicit utf-8. Each input below carries one non-ASCII line, which
+    an ASCII locale cannot decode: the probe runs the real readers under `LC_ALL=C PYTHONUTF8=0` and
+    must equal this process."""
+    import subprocess
+
+    d = night(tmp_path, rows(30), runs=["# naïve", "t;ecg;0;1;2;0;1;flat;;"], seams=["# naïve", "t;3"])
+    with open(d / f"{BASE}.txt", "a", encoding="utf-8") as fh:
+        fh.write("# naïve\n")
+    meta = d / f"{BASE}.txt.meta.json"
+    meta.write_text(
+        json.dumps(
+            {"note": "naïve", "acquisition_evidence": {"provenance": {"negotiated_hz": 10}}}, ensure_ascii=False
+        ),
+        encoding="utf-8",
+    )
+    alt = str(tmp_path / "alt")
+    with open(alt + "SEAMS.txt", "w", encoding="utf-8") as fh:
+        fh.write("# naïve\n# pmd stream=ecg negotiated=yes rate=10 offered=10\n")
+    base = str(d / BASE)
+    script = (
+        f"import json,sys; sys.path.insert(0,{os.path.dirname(os.path.abspath(N.__file__))!r}); import night_edf as N\n"
+        f"st = N.read_stream({base + '.txt'!r})\n"
+        f"ann = N.runs_annotations({base + 'RUNS.txt'!r}, st, [0, 10, 20], [0.0, 1000.0, 2000.0], 10, 10)\n"
+        f"print(json.dumps([st.rows, list(st.pos), sorted(N.read_seams({base + 'SEAMS.txt'!r})),"
+        f" N.read_rate({base!r}), N.read_rate({alt!r}), ann[0], dict(ann[1])]))"
+    )
+    here = subprocess.run([sys.executable, "-c", script], capture_output=True, text=True)
+    env = {**os.environ, "LC_ALL": "C", "LANG": "C", "PYTHONUTF8": "0", "PYTHONCOERCECLOCALE": "0"}
+    there = subprocess.run([sys.executable, "-c", script], capture_output=True, text=True, env=env)
+    assert here.returncode == 0, here.stderr[-600:]
+    assert json.loads(here.stdout)[3:5] == [10, 10]
+    assert there.returncode == 0 and there.stdout == here.stdout, there.stderr[-600:]
+
+
+def test_export_entry_and_manifest_bytes(tmp_path):
+    d = night(tmp_path, rows(35))
+    m = N.export_night(str(d), str(tmp_path / "out"))
+    assert m["schema"] == "tepna.night-edf/1"
+    assert m["files"] == [
+        {
+            "source": f"{BASE}.txt",
+            "edf": f"{BASE}.edf",
+            "refused": None,
+            "rate": 10,
+            "rows": 35,
+            "runs": 1,
+            "records": 3,
+            "dropped": {"absent-row": 0, "short-tail": 5},
+            "runs_sidecar": {},
+            "lossy": {},
+        }
+    ]
+    assert (tmp_path / "out" / "NIGHT-EDF.json").read_text() == json.dumps(m, indent=2) + "\n"
+    (tmp_path / "b").mkdir()
+    d2 = night(tmp_path / "b", rows(3), meta=False)
+    assert N.export_night(str(d2), str(tmp_path / "o2"))["files"][0]["refused"] == "rate-unknown"  # 3 stamps suffice
+
+
+def test_main_help_errors_and_stream_filter(tmp_path, capsys, monkeypatch):
+    monkeypatch.setenv("COLUMNS", "200")
+    with pytest.raises(SystemExit) as e:
+        N.main(["--help"])
+    assert e.value.code == 0
+    out = capsys.readouterr().out
+    for text in ("ECG and PPG streams as EDF+D", "never the night folder", "comma-separated"):
+        assert text in out
+    assert re.search(r"^ +night +the night folder$", out, re.M)
+    with pytest.raises(SystemExit) as e:
+        N.main([str(tmp_path)])
+    assert e.value.code == 2
+    capsys.readouterr()
+    d = night(tmp_path, rows(30))
+    assert N.main([str(tmp_path / "none"), "--out", str(tmp_path / "o")]) == 2
+    assert N.main([str(d), "--out", str(d)]) == 2
+    assert capsys.readouterr().err == (
+        f"night_edf: no folder {tmp_path / 'none'}\nnight_edf: --out must not be the night folder\n"
+    )
+    night(tmp_path, ["x"], base="Polar_H10_TEST0001_20260102220000_PPG", head="time;x")
+    assert N.main([str(d), "--out", str(tmp_path / "o"), "--streams", "PPG"]) == 0
+    assert capsys.readouterr().out == "Polar_H10_TEST0001_20260102220000_PPG.txt: REFUSED not-psl-layout\n"
