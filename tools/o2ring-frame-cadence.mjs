@@ -149,12 +149,14 @@ export function analyzeArrival(hostMs, devNs, drawnShare = null) {
 }
 
 /** Frame-boundary rate from ppg2w per-sample host stamps: the re-anchor discontinuities. PURE.
- *  ⚠ A BOUNDARY IS VISIBLE ONLY WHERE THE STAMPS STEP BACK. Until 2026-12-21 the capture-host back-timed
- *  each `cmd 0x05` reply over a fixed 1 s while it polled about every 0.5 s, so every reply began behind
- *  the end of the one before. Since then it back-times a reply over the time since the previous reply
- *  (work thread of the fleet board, entries 18229 and 18241), the stamps stay monotonic, and a boundary
- *  leaves no mark at whole-millisecond resolution. So a stream with no backward step reports
- *  `boundaries: null` with a `boundaryReason`, never a count of 0 that examined nothing.
+ *  ⚠ A BOUNDARY IS VISIBLE ONLY IN TWO STAMP FORMS. Until 2026-12-21 the capture-host back-timed each
+ *  `cmd 0x05` reply over a fixed 1 s while it polled about every 0.5 s, so every reply began behind the
+ *  end of the one before: a backward step. Since then every record of a reply takes the reply's arrival
+ *  (work thread of the fleet board, entry 18267), so the modal step is 0 and each boundary is the jump
+ *  after a run of equal stamps. For one day the capture-host spread a reply over the time since the
+ *  previous reply; that form leaves no mark at whole-millisecond resolution. So a stream with no
+ *  backward step and no ties reports `boundaries: null` with a `boundaryReason`, never a count of 0
+ *  that examined nothing.
  *  The stream is cut at every host step beyond SEAM_TOL_S (either sign); a segment shorter than
  *  MIN_SEGMENT samples is refused. Rates are intervals (not samples) over the summed spans of the
  *  accepted segments, so a short segment does not inflate the rate. With no
@@ -180,9 +182,9 @@ export function frameBoundaryRate(sampleHostMs, tolMs = 3) {
     for (const x of d) hist.set(x, (hist.get(x) || 0) + 1); // absence-ok: a tally starts at zero
     modal = [...hist.entries()].sort((a, b) => b[1] - a[1])[0][0];
   }
-  const stepsBack = d.some((x) => x < 0);
-  const boundaryReason = modal == null || stepsBack ? null : 'the stamps never step back, so they carry no reply boundary';
-  const anomalies = modal == null || !stepsBack ? null : d.filter((x) => Math.abs(x - modal) >= tolMs).length;
+  const marked = d.some((x) => x < 0) || modal === 0;
+  const boundaryReason = modal == null || marked ? null : 'the stamps neither step back nor tie, so they carry no reply boundary';
+  const anomalies = modal == null || !marked ? null : d.filter((x) => Math.abs(x - modal) >= tolMs).length;
   let spanS = 0,
     samples = 0,
     intervals = 0;
@@ -334,7 +336,13 @@ function selftest() {
   const fr = frameBoundaryRate(p);
   ok('ppg2w sample rate ≈ 194 Hz', Math.abs(fr.sampleHz - 505 / 2.6) < 1e-6, `${fr.sampleHz.toFixed(1)}`);
   ok('ppg2w frame boundaries ≈ 1.9 Hz', fr.boundaries === 5 && Math.abs(fr.boundaryHz - 5 / 2.6) < 1e-6 && fr.boundaryReason === null, JSON.stringify(fr));
-  // a forward re-anchor gap alone is no boundary evidence: the spread form has no backward step
+  // the arrival-tie form: each reply of 100 rows takes its arrival, and the host polls every 0.5 s.
+  // 499 intervals over 2.0 s → sampleHz ≈ 250 (the first reply has no measured span); 4 boundaries
+  const tie = [];
+  for (let s = 0; s < 5; s++) for (let i = 0; i < 100; i++) tie.push(1000 + s * 500);
+  const ft = frameBoundaryRate(tie);
+  ok('arrival ties → each jump after a run is a boundary', ft.boundaries === 4 && ft.modalMs === 0 && ft.boundaryReason === null && Math.abs(ft.boundaryHz - 2) < 1e-6, JSON.stringify(ft));
+  // a forward re-anchor gap alone is no boundary evidence: the spread form has no backward step and no tie
   const fwd2 = [1000];
   for (let s = 0; s < 5; s++) {
     for (let i = 0; i < 100; i++) fwd2.push(fwd2[fwd2.length - 1] + 10);
@@ -343,7 +351,7 @@ function selftest() {
   const fo = frameBoundaryRate(fwd2);
   ok(
     'no backward step → boundaries null with the reason, the rate kept',
-    fo.boundaries === null && fo.boundaryHz === null && /never step back/.test(fo.boundaryReason) && Math.abs(fo.sampleHz - 100) < 5,
+    fo.boundaries === null && fo.boundaryHz === null && /neither step back nor tie/.test(fo.boundaryReason) && Math.abs(fo.sampleHz - 100) < 5,
     JSON.stringify(fo)
   );
   // a PERFECT ramp (no re-anchor) reports no boundary count — the detector does not invent one, and
