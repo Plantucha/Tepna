@@ -5,12 +5,13 @@
  * SPDX-License-Identifier: Apache-2.0
  *
  * THE COMBINATOR: raw signals of one night in, one table of quantities with σ out.
- * Brief: briefs/COMBINATOR-2026-11-14-BRIEF.md, phases 1 and 2, and the variability of phase 3. The mathematics is in
+ * Brief: briefs/COMBINATOR-2026-11-14-BRIEF.md, phases 1 and 2, and the variability and PAT of phase 3. The mathematics is in
  * `tools/combinator-core.mjs`; this file reads the raw streams through the shipped DSP engines.
  *
  *   node tools/combinator.mjs --night DIR [--date YYYYMMDD] [--cpap DIR] [--offset SEC]
  *   node tools/combinator.mjs --pool DIR [--from YYYYMMDD] [--to YYYYMMDD] [--cache DIR]
  *   node tools/combinator.mjs --study DIR --cpap DIR [--cache DIR] [--tuning YYYYMMDD]
+ *   node tools/combinator.mjs --pat DIR [--date YYYYMMDD]
  *   node tools/combinator.mjs --verdict-sample | --selftest
  *
  * ONE WINDOW is five minutes of the wall clock, the epoch of the signal-quality table. A source gives a
@@ -25,6 +26,11 @@
  * because their errors grow with the value. Both pulse sensors see the travel time of the pulse vary, and the
  * ECG does not. So the two pulse sources share an error, three sources hold no spare equation, and no σ
  * exists. The tool gives LIMITS in place of σ (`cornerLimits`), and the ECG stays the measured corner.
+ *
+ * Pulse arrival time (`--pat`): the delay from the H10 R peak to the Verity foot, with each stream on the host
+ * clock through its own radio delay floor (`tools/pat-floor-delay.mjs`). One pair of sources gives no spare
+ * equation, so no σ. Two LIMITS bracket the error of a window (`patLimits`). The ring carries no device
+ * counter, so no floor line places its feet, and it gives no pulse arrival time (`no-device-counter`).
  *
  * THE CPAP CLOCK. This tool holds no offset estimator (CPAP-CLOCK-CONSUMER §6). `--study` takes the lock of
  * `RespAccAnalysis.recoverOffset` per night and the drift line of `fitDrift` over the nights. A night whose
@@ -42,7 +48,9 @@ import vm from 'node:vm';
 import { allanPairs, combine, cornerHat, cornerLimits, glsWeights, pairKey, pairLag, plant, poolPairs, seeded, selftestCore, signTestUpper, solveHat } from './combinator-core.mjs';
 import { readRunsSidecar } from './trio-fold-validity.mjs';
 import { isCliEntry } from './argv-guard.mjs';
-import { populationVerdict, snapshotEntries, snapshotNights } from './corpus-scope-core.mjs';
+import { populationVerdict, ruleLine, snapshotEntries, snapshotNights } from './corpus-scope-core.mjs';
+import { nightUnits } from './pat-floor-delay.mjs';
+import { loadDsps } from './pat-host-offset.mjs';
 
 const TOOL = 'tools/combinator.mjs';
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -713,6 +721,100 @@ export function sigmaVerdict(q, { commit = null, commitReason = null } = {}) {
   return v;
 }
 
+/* ── PULSE ARRIVAL TIME ────────────────────────────────────────────────────────────────────────────
+   One unit is one H10 connection and one Verity connection that overlap on the floor axis. Its 5-min
+   bins are [bin, median delay, median RR, beats, MAD of the delay]. Two limits bracket the error of
+   the delay of one window, because one pair of sources holds no spare equation for a hat:
+   · the LOWER is the standard error of the window median over its beats. An error that every beat of
+     the window shares (a change of the pulse shape, a slow drift of the foot) stays out of it;
+   · the UPPER is the Allan deviation of the window series at one window. A slow change of the body
+     adds to it and never takes away, so the true error of a window is not larger.
+   The criteria stood on the work thread of the fleet board (entry 18187) before the first run. */
+/** √(π/2): the standard error of a median over that of a mean, for a normal spread. */
+export const PAT_SE_MEDIAN = Math.sqrt(Math.PI / 2);
+/** The MAD of a normal spread times this number gives its standard deviation. */
+export const PAT_MAD_SIGMA = 1.4826;
+/** A unit with fewer steps of one window between full bins gives no upper limit. */
+export const PAT_MIN_STEPS = 6;
+export const PAT_MIN_UNITS = 20;
+/** The pooled median of the upper limit that passes, in ms. */
+export const PAT_UPPER_MS = 10;
+/** Above this share of units with the lower limit over the upper, the two limits do not bracket one error. */
+export const PAT_CROSSED_SHARE = 0.1;
+/** The sources of a heart rate that give no pulse arrival time, with the reason. */
+export const PAT_REFUSED_SOURCES = { ring: 'no-device-counter' };
+
+/** The Allan deviation of a bin series at `m` windows: overlapping means of `m` full bins, side by side. */
+export function binAllan(bins, m) {
+  const at = new Map(bins.map((b) => [b[0], b[1]]));
+  const mean = (w) => {
+    let sum = 0;
+    for (let k = 0; k < m; k++) {
+      if (!at.has(w + k)) return null;
+      sum += at.get(w + k);
+    }
+    return sum / m;
+  };
+  const sq = [];
+  for (const [w] of bins) {
+    const a = mean(w),
+      b = a === null ? null : mean(w + m);
+    if (b !== null) sq.push((b - a) ** 2);
+  }
+  return { step: m, n: sq.length, ms: sq.length ? Math.sqrt(sq.reduce((x, y) => x + y, 0) / sq.length / 2) : null };
+}
+
+/** The two limits of one unit, or a named refusal. */
+export function patLimits(bins, steps = [1, 2, 4, 8]) {
+  const full = (bins || []).filter((b) => finite(b[1]) && finite(b[3]) && b[3] > 0 && finite(b[4]));
+  const allan = steps.map((m) => binAllan(full, m));
+  const lower = median(full.map((b) => (PAT_SE_MEDIAN * PAT_MAD_SIGMA * b[4]) / Math.sqrt(b[3])));
+  if (allan[0].n < PAT_MIN_STEPS) return { ok: false, reason: 'too-few-steps', windows: full.length, lower, upper: null, allan };
+  return { ok: true, reason: null, windows: full.length, lower, upper: allan[0].ms, allan };
+}
+
+/** The pooled verdict over units `[{ floor, limits }]`. */
+export function patVerdict(units, { commit = null, commitReason = null } = {}) {
+  const held = units.filter((u) => u.floor && u.floor.ok && u.limits && u.limits.ok);
+  const crossed = held.filter((u) => u.limits.lower > u.limits.upper).length;
+  const upper = median(held.map((u) => u.limits.upper)),
+    lower = median(held.map((u) => u.limits.lower));
+  const status = !units.length ? 'NOT_RUN' : held.length < PAT_MIN_UNITS ? 'UNDERPOWERED' : crossed > PAT_CROSSED_SHARE * held.length ? 'UNKNOWN' : upper <= PAT_UPPER_MS ? 'PASS' : 'FAIL';
+  const reason = {
+    PASS: null,
+    NOT_RUN: 'no unit holds an H10 and a Verity connection on the floor axis',
+    UNDERPOWERED: held.length + ' units hold both limits, fewer than ' + PAT_MIN_UNITS,
+    UNKNOWN: 'the lower limit exceeds the upper limit in ' + crossed + ' of ' + held.length + ' units',
+    FAIL: 'the median upper limit exceeds ' + PAT_UPPER_MS + ' ms'
+  }[status];
+  const v = V.make({
+    gate: 'combinator-pat-limits',
+    tool: TOOL,
+    status,
+    scope: 'internal',
+    population: { eligible: units.length, checked: held.length, excluded: units.length - held.length },
+    criterion: { name: 'pat_window_upper_limit_median', threshold: PAT_UPPER_MS, unit: 'ms', direction: 'lte' },
+    result:
+      status === 'NOT_RUN'
+        ? null
+        : {
+            units: held.length,
+            crossed,
+            lowerMedianMs: lower,
+            upperMedianMs: upper,
+            allanMedianMs: held.length ? held[0].limits.allan.map((a, k) => ({ step: a.step, ms: median(held.map((u) => u.limits.allan[k].ms).filter(finite)) })) : [],
+            windowSec: WIN_MS / 1000,
+            refusedSources: PAT_REFUSED_SOURCES
+          },
+    evidence: [TOOL, 'tools/pat-floor-delay.mjs'],
+    reason,
+    producedBy: { tool: TOOL, commit, ...(commit ? {} : { commitReason: commitReason || 'no code identity claimed' }) }
+  });
+  const c = V.validate(v);
+  if (!c.ok) throw new Error('invalid verdict: ' + c.errors.join('; '));
+  return v;
+}
+
 /* ── the command line ──────────────────────────────────────────────────────────────────────────── */
 const headCommit = () => {
   const { execFileSync } = require('node:child_process');
@@ -957,6 +1059,32 @@ function runPool(R, o) {
   }
   close();
   return 0;
+}
+
+function runPat(o) {
+  const base = o.dir;
+  loadDsps();
+  const before = snapshotNights(base);
+  const units = [],
+    why = new Map();
+  for (const night of before.nights.filter((d) => !o.date || d.split('-').join('') === o.date)) {
+    const r = nightUnits(base, night);
+    for (const u of r.units) units.push({ floor: u.floor, limits: u.floor.ok ? patLimits(u.bins) : null });
+    if (!r.units.length) for (const x of r.refused) why.set(x, why.has(x) ? why.get(x) + 1 : 1);
+  }
+  const population = populationVerdict(before, snapshotNights(base), { tool: TOOL, evidence: [TOOL] });
+  const v = patVerdict(units, { commit: headCommit() });
+  console.log('pulse arrival time · ' + units.length + ' unit(s) of one H10 and one Verity connection');
+  for (const [k, c] of why) console.log('  ' + c + ' × ' + k);
+  for (const [s, r] of Object.entries(PAT_REFUSED_SOURCES)) console.log('  ' + s + ': no pulse arrival time · ' + r);
+  const res = v.result;
+  if (res) {
+    console.log('  window of ' + res.windowSec + ' s · lower limit ' + f2(res.lowerMedianMs, 1) + ' ms · upper limit ' + f2(res.upperMedianMs, 1) + ' ms (medians over ' + res.units + ' units)');
+    console.log('  Allan deviation by step: ' + res.allanMedianMs.map((a) => a.step + ' → ' + f2(a.ms, 1) + ' ms').join(' · '));
+  }
+  console.log(ruleLine(population));
+  console.log(JSON.stringify(v));
+  return v.status === 'PASS' ? 0 : v.status === 'FAIL' ? 1 : 2;
 }
 
 const root = (v) => (v < 0 ? 'null (negative variance)' : f2(Math.sqrt(v)));
@@ -1252,6 +1380,34 @@ function selftest() {
   ]);
   ok('the same file gives the breathing rate', got.why === null && Math.abs(at['chest-acc'][102].v - 14) < 1, [got.why, at['chest-acc']]);
 
+  /* pulse arrival time: two limits around the error of one window */
+  const patRnd = seeded(11);
+  const patBins = (n, { noise = 0, drift = 0, beats = 300, beatMad = 12, gapAt = -1 } = {}) =>
+    Array.from({ length: n }, (_, w) => [w, 300 + drift * w + noise * (patRnd() - 0.5) * 3.4641, 1000, beats, beatMad]).filter((b) => b[0] !== gapAt);
+  const flat = patLimits(patBins(40));
+  ok('a constant delay gives an upper limit of zero', flat.ok && flat.upper === 0 && flat.allan.every((a) => a.ms === 0), flat);
+  ok('the lower limit is the standard error of a median of the beats', Math.abs(flat.lower - (Math.sqrt(Math.PI / 2) * 1.4826 * 12) / Math.sqrt(300)) < 1e-9, flat.lower);
+  const white = patLimits(patBins(4000, { noise: 5 }));
+  ok('white window noise of 5 ms gives an upper limit near 5 ms', Math.abs(white.upper - 5) < 0.3, white.upper);
+  ok('white noise falls with the step', white.allan[3].ms < white.allan[0].ms / 2, white.allan);
+  const ramp = patLimits(patBins(40, { drift: 1 }));
+  ok('a drift of 1 ms per window gives an upper limit of 1/√2 ms', Math.abs(ramp.upper - Math.SQRT1_2) < 1e-9, ramp.upper);
+  const holed = binAllan(patBins(10, { gapAt: 4 }), 1);
+  ok('a missing bin takes its two steps out', holed.n === 7, holed);
+  const short = patLimits(patBins(6));
+  ok('five steps give no upper limit, by name', !short.ok && short.reason === 'too-few-steps' && short.upper === null, short);
+  ok('a bin without its MAD leaves both limits', patLimits([[0, 300, 1000, 300]]).windows === 0);
+  const patUnit = (up, lo = 1) => ({ floor: { ok: true }, limits: { ok: true, lower: lo, upper: up, allan: [{ step: 1, ms: up }] } });
+  ok('20 units under 10 ms pass', patVerdict(Array.from({ length: 20 }, () => patUnit(6))).status === 'PASS');
+  ok('20 units over 10 ms fail', patVerdict(Array.from({ length: 20 }, () => patUnit(14))).status === 'FAIL');
+  ok('19 units are too few', patVerdict(Array.from({ length: 19 }, () => patUnit(6))).status === 'UNDERPOWERED');
+  ok('no unit is not a pass', patVerdict([]).status === 'NOT_RUN');
+  const crossedV = patVerdict([...Array.from({ length: 17 }, () => patUnit(6)), ...Array.from({ length: 3 }, () => patUnit(2, 5))]);
+  ok('limits that cross in 3 of 20 units decide nothing', crossedV.status === 'UNKNOWN' && crossedV.result.crossed === 3, crossedV.reason);
+  const someOut = patVerdict([...Array.from({ length: 20 }, () => patUnit(6)), { floor: { ok: false }, limits: null }, { floor: { ok: true }, limits: { ok: false } }]);
+  ok('a refused floor and a short unit leave the count by name', someOut.population.eligible === 22 && someOut.population.excluded === 2 && someOut.status === 'PASS', someOut.population);
+  ok('the ring gives no pulse arrival time, by name', someOut.result.refusedSources.ring === 'no-device-counter');
+
   const row = (c, s) => ({ ok: true, combined: { sd: c }, single: { sd: s }, constant: 2 });
   const many = (a, b) => [...Array(a).fill(row(0.8, 1)), ...Array(b).fill(row(1.2, 1))];
   ok('12 of 12 nights pass', studyVerdict(many(12, 0), 12).status === 'PASS');
@@ -1268,7 +1424,7 @@ function plantRate(seed, sig) {
   return Object.fromEntries(Object.entries(p).map(([s, v]) => [s, v.map((x) => 14 + (x - 60) / 4)]));
 }
 
-const VALUED = ['--from', '--to', '--pool', '--night', '--study', '--cpap', '--date', '--offset', '--cache', '--tuning'];
+const VALUED = ['--from', '--to', '--pool', '--night', '--study', '--pat', '--cpap', '--date', '--offset', '--cache', '--tuning'];
 const BOOLEAN = ['--selftest', '--verdict-sample'];
 export function main(argv) {
   const a = {};
@@ -1285,9 +1441,9 @@ export function main(argv) {
     console.log(JSON.stringify(studyVerdict([], 0, { commitReason: '--verdict-sample: no night, no code identity claimed' })));
     return 0;
   }
-  const dir = a['--night'] || a['--pool'] || a['--study'];
+  const dir = a['--night'] || a['--pool'] || a['--study'] || a['--pat'];
   if (!dir) {
-    console.log('⊘ NOT RUN: no directory named. Give --night DIR, --pool DIR, or --study DIR with --cpap DIR. A skip is not a pass.');
+    console.log('⊘ NOT RUN: no directory named. Give --night DIR, --pool DIR, --pat DIR, or --study DIR with --cpap DIR. A skip is not a pass.');
     return 0;
   }
   for (const d of [dir, a['--cpap']])
@@ -1305,6 +1461,7 @@ export function main(argv) {
     return 2;
   }
   const R = makeRealm();
+  if (a['--pat']) return runPat({ dir, date: a['--date'] });
   if (a['--pool']) return runPool(R, { dir, from: a['--from'], to: a['--to'], cache: a['--cache'] });
   if (a['--study']) return runStudy(R, { dir, cpap: a['--cpap'], cache: a['--cache'], tuning: a['--tuning'] });
   return runNight(R, { dir, date: a['--date'], cpap: a['--cpap'], offset: a['--offset'] === undefined ? null : Number(a['--offset']) });

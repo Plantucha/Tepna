@@ -186,7 +186,8 @@ function iqr(a) {
   return q(0.75) - q(0.25);
 }
 
-/* The 5-min bins of one unit: [bin, median delay, median RR, beats]. */
+/* The 5-min bins of one unit: [bin, median delay, median RR, beats, MAD of the delay over those beats].
+   The fifth field came last, so a reader of the first four reads the same bins. */
 export function delayBins(r, f, unit, t0 = r[0]) {
   const bins = new Map();
   for (let i = 1, j = 0; i < r.length; i++) {
@@ -201,7 +202,7 @@ export function delayBins(r, f, unit, t0 = r[0]) {
     bins.get(w).d.push(d);
     bins.get(w).rr.push(rr);
   }
-  return [...bins].filter(([, b]) => b.d.length >= BIN_MIN_BEATS).map(([w, b]) => [w, median(b.d), median(b.rr), b.d.length]);
+  return [...bins].filter(([, b]) => b.d.length >= BIN_MIN_BEATS).map(([w, b]) => [w, median(b.d), median(b.rr), b.d.length, mad(b.d)]);
 }
 
 /* ── THE AXIS ────────────────────────────────────────────────────────────────────────────────────
@@ -807,6 +808,10 @@ export function selftest() {
     { shift: 0, delayMs: 300 }
   );
   ok(bin.length === 3 && near(bin[0][1], 300, 1e-6) && bin.reduce((a, b) => a + b[3], 0) === 898, 'the bins hold the delay, and one false foot leaves them');
+  ok(
+    bin.every((b) => b.length === 5 && near(b[4], 0, 1e-6)),
+    'a bin of one fixed delay holds a MAD of zero'
+  );
   const rnd = seeded(7);
   let clock = 0;
   const heart = Array.from({ length: 9000 }, () => (clock += 900 + 200 * rnd()));

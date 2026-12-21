@@ -4,7 +4,7 @@
   SPDX-License-Identifier: Apache-2.0
 -->
 
-**Status:** IN-PROGRESS (the table of heart rate and breathing rate is BUILT, §7 gives the noise of each source over the box nights. The stamped score against the CPAP rate ran once and gave SHORTFALL. §8 gives the noise by motion state. §9 gives limits for heart-rate variability. The later phases stay open.) · **Created:** 2026-11-14
+**Status:** IN-PROGRESS (the table of heart rate and breathing rate is BUILT, §7 gives the noise of each source over the box nights. The stamped score against the CPAP rate ran once and gave SHORTFALL. §8 gives the noise by motion state. §9 gives limits for heart-rate variability. §10 gives limits for the pulse arrival time. Events and the EEG corner stay open.) · **Created:** 2026-11-14
 
 # Combinator — raw signals in, one table of quantities with σ out
 
@@ -77,7 +77,8 @@ reads raw streams. This brief depends on `SIGNAL-QUALITY-TABLE-2026-11-14-BRIEF.
 - [x] Phase 1: HR and breathing rate, three-corner and N-corner hat, quantity table for one night.
       `tools/combinator.mjs --night`, 2026-12-19.
 - [x] Phase 2: the same over the tri-device nights of the box, with σ by motion state. §7 and §8, 2026-12-19.
-- [ ] Phase 3: PAT, HRV and events. HRV is built, §9, 2026-12-19. PAT and events stay open.
+- [ ] Phase 3: PAT, HRV and events. HRV is built, §9, 2026-12-19. PAT is built, §10, 2026-12-21.
+      Events stay open.
 - [ ] Phase 4: the EEG corner, after EEGDex ships.
 
 ## 6 · Questions that phase 1 answered
@@ -214,4 +215,45 @@ ring. Before, the counts were 185 and 133 of 1458.
 **Limits**
 - One person gives all nights, and a night counts only with 24 common windows.
 - The two changes of the detector came from a look at some of these nights. The test of PR 8266 used other nights.
-- PAT and events, the other parts of phase 3, stay open.
+- PAT has its own section, §10. Events, the last part of phase 3, stay open.
+
+## 10 · Pulse arrival time: limits and no σ (2026-12-21, Heron)
+
+`node tools/combinator.mjs --pat DIR` gives the delay from the H10 R peak to the Verity foot, per 5-min window.
+Each stream goes on the host clock through its own radio delay floor (`tools/pat-floor-delay.mjs`). A unit is one
+H10 connection and one Verity connection that overlap for 30 min or more.
+
+One pair of sources gives no spare equation, so no hat and no σ. Two limits bracket the error of one window:
+
+- **Lower:** the standard error of the window median, 1.2533 × 1.4826 × beat MAD / √beats. An error that all
+  beats of a window share stays out of it.
+- **Upper:** the Allan deviation of the window series at one window. A slow change of the body adds to it, so the
+  true error of a window is not larger.
+
+The criteria stood on the work thread of the board (entry 18187) before the first run. PASS needs a median upper
+limit of 10 ms or less over 20 units or more. Limits that cross in more than 10 % of the units give UNKNOWN.
+
+**Result over the archive of the box: `combinator-pat-limits` PASS.**
+
+| figure | value |
+|---|---|
+| units with both limits | 48 of 48 |
+| units whose limits cross | 0 |
+| lower limit, median over units | 0.4 ms |
+| upper limit, median over units | 3.8 ms |
+| Allan deviation at 1, 2, 4 and 8 windows | 3.8 · 4.3 · 4.8 · 5.5 ms |
+
+The archive nights that gave no unit, with the reason: 85 have no floor line for both devices. 15 hold no
+ECG and PPG captures together, and in 2 no pair of connections overlaps for 30 min.
+
+**What it says**
+- One 5-min window reads the pulse arrival time with an error of 3.8 ms or less in the median unit.
+- The Allan deviation grows with the step, so the window-to-window movement holds a slow change of the body.
+- The lower limit sits ten times below the upper. Errors that beats share, or the body, make the rest.
+
+**Limits**
+- The window error says nothing about the level. The difference of the two radio floors is a constant inside each
+  delay, so the absolute level waits on the `pat-floor-band` gate of `tools/pat-floor-delay.mjs`.
+- The ring carries no device counter, so no floor line places its feet. It gives no pulse arrival time
+  (`no-device-counter`).
+- One person gives all units.
