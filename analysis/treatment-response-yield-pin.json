@@ -32,7 +32,7 @@
       "kernel-constants.js": "a76d3b2e9397",
       "clock.js": "14cfe2fde372",
       "clock-seam.js": "2f0de1c7c5c7",
-      "pulsedex-dsp.js": "566435f3c1d2"
+      "pulsedex-dsp.js": "171c9e361118"
     }
   },
   "yield": {
@@ -1005,11 +1005,18 @@
       "old": "9051ee777c83",
       "new": "49d13d405c48",
       "reason": "The waveform SpO2 trend cuts a run of more than 150 rows into 100-row pieces, so a spread-stamp ring stream still gives one buffer for each reply (board #18241). The page never calls the trend. The paper-scale rerun holds 233 tx / 239 flat, so the counts did not move."
+    },
+    {
+      "date": "2026-12-21",
+      "file": "pulsedex-dsp.js",
+      "old": "566435f3c1d2",
+      "new": "171c9e361118",
+      "reason": "RMSSD, SDSD, pNN50, pNN20, HRA and the window RMSSD and pNN50 skip each difference beside a premature beat (residue 2026-12-20-pulsedex-sdsd-high-with-many-premature-beats). The paper-scale rerun holds 233 tx / 239 flat, so the counts did not move."
     }
   ],
-  "measuredAt": "2026-12-21T05:52:42.538Z",
+  "measuredAt": "2026-12-21T07:56:11.415Z",
   "producedBy": {
     "tool": "tools/treatment-response-yield-pin.mjs",
-    "commit": "13ab86315"
+    "commit": "0c3a5817e"
   }
 }

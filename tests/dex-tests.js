@@ -4549,6 +4549,76 @@
       T.eq('under 91 quiet differences the old rule applies', mk(shortSw).nEctopyCorrected, _jumpOld20(shortSw));
     });
 
+    /* Residue row 2026-12-20-pulsedex-sdsd-high-with-many-premature-beats. A premature beat that the
+       cleaner keeps adds two large successive differences, so SDSD and RMSSD read the ectopy and not
+       the sinus rhythm. `pdPrematureBreak` drops each difference beside such a beat, for the
+       successive-difference metrics only. Each made-up series below has a known sinus SDSD. */
+    group('PulseDex — a difference beside a premature beat leaves SDSD and RMSSD', 'pulsedex-dsp · premature · sdsd', function (T) {
+      var P = (env.PulseDex && env.PulseDex._bare) || null;
+      if (!P || typeof P.pdPrematureBreak !== 'function' || typeof P.pdComputeResult !== 'function') {
+        T.skip('PulseDex._bare.pdPrematureBreak and pdComputeResult exposed', 'PulseDex not co-loaded in this runner');
+        return;
+      }
+      var J = JSON.stringify;
+      var s = [];
+      for (var i = 0; i < 600; i++) s.push(Math.round(800 + 15 * Math.sin(i * 0.9)));
+      var ectopy = function (step, p) {
+        var v = s.slice();
+        for (var k = 15; k < 590; k += step) {
+          v[k] = Math.round(p * s[k]);
+          v[k + 1] = Math.round((2 - p) * s[k + 1]);
+        }
+        return v;
+      };
+      var on = function (m, lo, hi) {
+        var o = [];
+        for (var k = lo; k < hi; k++) if (m[k]) o.push(k);
+        return J(o);
+      };
+      T.ok('CONTROL · a sinus series with no premature beat returns the break mask itself', P.pdPrematureBreak(null, s) === null);
+      var keep = new Uint8Array(600);
+      keep[300] = 1;
+      T.ok('CONTROL · …and an existing mask comes back as the same object', P.pdPrematureBreak(keep, s) === keep);
+      var m = P.pdPrematureBreak(keep, ectopy(10, 0.75));
+      T.eq('a short-long pair breaks the 3 differences that touch it, and the old break stays', on(m, 0, 40) + on(m, 299, 302), '[15,16,17,25,26,27,35,36,37][300]');
+      var base = P.pdComputeResult({ intervals: s });
+      T.eq('CONTROL · the sinus series reads its own SDSD', base.sdsd, 9.25);
+      var rows = [
+        [4, 0.85],
+        [3, 0.75],
+        [5, 0.85]
+      ];
+      for (var r = 0; r < rows.length; r++) {
+        var res = P.pdComputeResult({ intervals: ectopy(rows[r][0], rows[r][1]) });
+        T.ok(
+          'a premature beat every ' + rows[r][0] + ' beats, ' + rows[r][1] * 100 + ' % early: SDSD and RMSSD stay within 3 % of the sinus value',
+          Math.abs(res.sdsd / 9.25 - 1) < 0.03 && Math.abs(res.rmssd / 9.25 - 1) < 0.03,
+          J([res.sdsd, res.rmssd])
+        );
+      }
+      var pv = P.pdComputeResult({ intervals: ectopy(4, 0.85) });
+      T.ok('the premature beats cut no stretch: the entropy reason still counts all 600 intervals', /holds 600 intervals/.test(pv.mseReason || ''), pv.mseReason);
+      T.eq('the record counts the differences that the mask kept and dropped', J([pv.diffsKept, pv.diffsPremature, pv.diffReason]), J([599 - pv.diffsPremature, pv.diffsPremature, null]));
+      T.ok('…and the dropped count is 3 for each premature beat', pv.diffsPremature === 3 * 144, J(pv.diffsPremature));
+      // ── the windows read the same mask (Kestrel #18270)
+      if (typeof P.windowAnalysis === 'function' && typeof P.beatTimes === 'function') {
+        var w = ectopy(4, 0.85),
+          wt = P.beatTimes(w, null),
+          all = new Uint8Array(w.length).fill(1);
+        all[0] = 0;
+        var wa = P.windowAnalysis(w, wt, 300, { brkD: P.pdPrematureBreak(null, w) }).wins[0];
+        T.ok('a window RMSSD skips the differences beside a premature beat', Math.abs(wa.rmssd / 9.25 - 1) < 0.05 && wa.diffsKept > 0 && wa.diffReason === null, J(wa));
+        var wz = P.windowAnalysis(w, wt, 300, { brkD: all }).wins[0];
+        T.eq(
+          'a window whose every difference stood beside a premature beat is null with a named reason, never 0',
+          J([wz.rmssd, wz.pnn, wz.diffsKept, wz.diffReason]),
+          '[null,null,0,"premature-beats"]'
+        );
+        var wn = P.windowAnalysis(w, wt, 300, {}).wins[0];
+        T.ok('CONTROL · with no mask the window keeps every difference', wn.diffsKept === wn.beats - 1 && wn.diffReason === null, J([wn.diffsKept, wn.beats]));
+      }
+    });
+
     /* MSX-32 — REDUCED COVERAGE ANNOTATES (owner ruling 2026-09-17). One run of 11 beats refused a record of
        100 000. The beats of the run leave the whole-record family, the pair across the cut is a break, and
        the share stands beside the metrics. Above 3 % the record refuses, as the group above pins. */
@@ -7561,7 +7631,7 @@
       );
       T.ok(
         'the whole-record trio refuses on that read',
-        /sdnn = _pdRefuses \? null : std\(_hv\)/.test(app) && /rm = _pdRefuses \? null : rmssd\(_hv, _hb\)/.test(app) && /pn = _pdRefuses \? null : pnn50\(_hv, _hb\)/.test(app),
+        /sdnn = _pdRefuses \? null : std\(_hv\)/.test(app) && /rm = _pdRefuses \? null : rmssd\(_hv, _hbD?\)/.test(app) && /pn = _pdRefuses \? null : pnn50\(_hv, _hbD?\)/.test(app),
         'one of sdnn / rmssd / pnn50 still publishes over a seam'
       );
       /* PU-1 widened this parity. The export road now names THREE reasons — `clock-seam`,

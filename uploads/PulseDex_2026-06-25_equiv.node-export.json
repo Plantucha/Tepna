@@ -114,13 +114,13 @@
   },
   "hrv": {
     "time": {
-      "rmssd": 26.5,
+      "rmssd": 26.17,
       "sdnn": 71.42,
-      "pnn50": 7.5,
-      "pnn20": 34.3,
+      "pnn50": 7.4,
+      "pnn20": 34.2,
       "hr": 73,
       "meanRR": 822.1,
-      "lnRMSSD": 3.277,
+      "lnRMSSD": 3.265,
       "beats": 534,
       "pairs": 533,
       "pairsStraddling": null,
@@ -148,12 +148,12 @@
       "ulfReason": "the record spans 0.1 h, and the ULF band needs at least 24 h"
     },
     "poincare": {
-      "sd1": 18.75,
-      "sd2": 99.24,
-      "sdsd": 26.52,
+      "sd1": 18.52,
+      "sd2": 99.28,
+      "sdsd": 26.19,
       "sd2Base": "whole-record-artifacts-replaced",
-      "guzikIndex": 59.3,
-      "portaIndex": 56.8
+      "guzikIndex": 58,
+      "portaIndex": 57
     },
     "symbolicDynamics": {
       "symDyn0V": 49.8,
