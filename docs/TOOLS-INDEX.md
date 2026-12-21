@@ -10,7 +10,7 @@ another name.
 ⚠️ This index helps by being SCANNABLE, not by matching your vocabulary. Read it end to end when
 you are about to build; a grep of it only finds the words its author happened to use.
 
-**418 tools** · 417 with a purpose line · **1 without**
+**422 tools** · 421 with a purpose line · **1 without**
 
 | tool | purpose |
 |---|---|
@@ -70,6 +70,8 @@ you are about to build; a grep of it only finds the words its author happened to
 | [`codex-export.mjs`](../tools/codex-export.mjs) | THE SOURCE-ONLY EXPORT AN EXTERNAL READER MAY SEE. Owner ruling 2026-10-04: an external model (Codex) may read SOURCE, never the CORPUS. |
 | [`cohort-fit.mjs`](../tools/cohort-fit.mjs) | DOES THE SYNTHETIC COHORT LOOK LIKE A REAL ONE? — and what would it take to project it onto one. |
 | [`cohort-runner-headless.mjs`](../tools/cohort-runner-headless.mjs) | drive `cohort-runner.html` headlessly and capture its aggregate, so the robustness benchmark re-runs without a person at a browser. |
+| [`combinator-core.mjs`](../tools/combinator-core.mjs) | THE COMBINATOR'S ARITHMETIC — briefs/COMBINATOR-2026-11-14-BRIEF.md §2, steps 3 and 4. |
+| [`combinator.mjs`](../tools/combinator.mjs) | THE COMBINATOR: raw signals of one night in, one table of quantities with σ out. |
 | [`commit-shape.mjs`](../tools/commit-shape.mjs) | the AGENT-NEUTRAL half of the shared-tree guards. WHY THIS EXISTS. |
 | [`common-mode-blind-trial.mjs`](../tools/common-mode-blind-trial.mjs) | RUN §7's COMMON-MODE PROTOCOL ON A REAL DETECTOR CHANGE. `briefs/CROSS-DOMAIN-METHODS-FOLLOWUPS-2026-08-14-BRIEF.md` §7 adopts BLIND ANALYSIS against common-mode blindness, and residue row… |
 | [`compute-feeder.mjs`](../tools/compute-feeder.mjs) | KEEP THE FREE COMPUTE FED (owner 2026-11-22: "build some program feeding qwen and shrike … when fleet run out of tokens, there will be 2 days of compute always ready"). |
@@ -98,6 +100,7 @@ you are about to build; a grep of it only finds the words its author happened to
 | [`derive-sigma-window.mjs`](../tools/derive-sigma-window.mjs) | Headless derivation of the two raw-signal 1-Hz HR series a three-device σ window needs (VERITY-SIGMA-CORNER-BRIEF / SIGMA-WINDOW-DERIVATION.md): • Verity HR ← raw PPG via the suite's… |
 | [`detector-change-advisory.mjs`](../tools/detector-change-advisory.mjs) | ROUTE THE COMMON-MODE PROTOCOL TO A DIFF THAT TOUCHES A DETECTOR. |
 | [`device-stability.mjs`](../tools/device-stability.mjs) | PER-DEVICE TIMING STABILITY, measured against the capture host. |
+| [`differentiator.mjs`](../tools/differentiator.mjs) | WHICH NIGHTLY FIGURE CHANGED LAST NIGHT? Each night gets its own verdict files, and no tool watched the SERIES of them. |
 | [`doc-search-audit.mjs`](../tools/doc-search-audit.mjs) | WHO IS USING THE SEMANTIC SEARCH — the per-session query stamps, counted (rule 0's audit). |
 | [`doc-search.mjs`](../tools/doc-search.mjs) | "HAS THIS ALREADY BEEN DECIDED?" OVER 460+ DOCUMENTS CLAUDE.md records this failure repeatedly and by name: four sessions independently proposing a fix the repo had already measured… |
 | [`docs-constants.mjs`](../tools/docs-constants.mjs) | CLAUDE.md states numeric claims about the code. When the code changes and the doc doesn't (or vice versa), they drift — the §🔒.7 "99 % vs 67 %" incident (#3367). |
@@ -340,6 +343,7 @@ you are about to build; a grep of it only finds the words its author happened to
 | [`resp-cardiac-suppression-e8.mjs`](../tools/resp-cardiac-suppression-e8.mjs) | MOTIONDEX-RESPIRATORY-RATE-FOLLOWUPS §8 §8 names cardiac suppression as "the highest-value untried improvement": an adaptive notch at the measured f_HR and 2f_HR on the H10's… |
 | [`respcv-lomb-share.mjs`](../tools/respcv-lomb-share.mjs) | WHICH CALL SITE SPENDS ECGDex's Lomb-Scargle TIME, measured on the PRODUCT PATH. |
 | [`rho-overlap-power.mjs`](../tools/rho-overlap-power.mjs) | HOW MUCH OVERLAP DOES rho NEED? — measured, so a minimum-n rule can be DERIVED or REFUSED. |
+| [`ring-flat-optics.mjs`](../tools/ring-flat-optics.mjs) | THE WORN RING EMITS A FLAT 100. DOES THE LIGHT SENSOR LOSE THE PULSE, OR DOES THE SOFTWARE? |
 | [`ring-offset-census.mjs`](../tools/ring-offset-census.mjs) | THE RING'S OFFSET STEPS, COUNTED OVER THE CORPUS INSTEAD OF FIVE NIGHTS. |
 | [`ring-rate-cause.mjs`](../tools/ring-rate-cause.mjs) | WHY THE RING QUOTES A RATE NO CRYSTAL CAN HOLD, DECOMPOSED PER FRAGMENT. |
 | [`ring-stall-census.mjs`](../tools/ring-stall-census.mjs) | DOES A FREEZE OF THE CAPTURE DAEMON STILL REACH THE WORN RING, AND WHAT DOES IT COST? |
