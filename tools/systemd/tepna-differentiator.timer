@@ -1,0 +1,14 @@
+# SPDX-FileCopyrightText: Copyright 2026 Michal Planicka
+# SPDX-License-Identifier: Apache-2.0
+[Unit]
+Description=Tepna — look for a changed nightly figure, daily after the archive pull
+
+[Timer]
+# 14:00 local: after tepna-archive-pull (13:30) has brought the verdict files of the night. Persistent,
+# so a tick that the machine missed while it was off fires at boot. A tick takes a few seconds.
+OnCalendar=*-*-* 14:00:00
+Persistent=true
+RandomizedDelaySec=300
+
+[Install]
+WantedBy=timers.target

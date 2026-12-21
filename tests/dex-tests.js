@@ -29650,7 +29650,12 @@
              what the node answered, so the placement is the DSP's, and refusing here would disagree
              with the code under test. */
           'tools/regen-eegdex-goldens.mjs':
-            'PLACES — it re-runs `EEGDSP.ingestMuseRaw` and `compute` over a committed input and stores the export, so every epoch time is the one the node placed. It reads the axis only to refuse an input that carries no live `hostCorr`, and it applies no rate of its own.'
+            'PLACES — it re-runs `EEGDSP.ingestMuseRaw` and `compute` over a committed input and stores the export, so every epoch time is the one the node placed. It reads the axis only to refuse an input that carries no live `hostCorr`, and it applies no rate of its own.',
+          /* Joined the population 2026-12-19 with the nightly change detector. Its subject is the MOVE
+             of the published rate from the nights before, and a rate that jumps because its axis is
+             drawn is one of the moves a reader must see. So a guard here would hide a move. */
+          'tools/differentiator.mjs':
+            'REPORTS — it compares the `ppm` and the `maxStepMs` that each fold published with the values of the earlier nights, and it names a night that moved. It applies no rate, corrects no axis and places no sample.'
         };
         var POP = [],
           AXIS = [],
@@ -29714,8 +29719,9 @@
            when `wild-anchor-census.mjs` joined on the `ppm` it prints beside the raw anchor step. 18
            from 2026-11-26, when the raw-frame fixture landed: its generator joined REFUSES on the
            `deviceDrawn !== false` control it writes the file under, and `regen-eegdex-goldens.mjs`
-           joined EXCLUDED on the existence check it refuses an axis-less input with. */
-        T.eq('POPULATION is 18 — the published denominator', POP.length, 18, 'POPULATION=' + POP.join(', '));
+           joined EXCLUDED on the existence check it refuses an axis-less input with. 19 from
+           2026-12-19, when `differentiator.mjs` joined on the fold rate it compares across nights. */
+        T.eq('POPULATION is 19 — the published denominator', POP.length, 19, 'POPULATION=' + POP.join(', '));
       }
 
       /* THE NOTE IN `clock.js` IS A CLAIM ABOUT THREE NODES, so it drifts when they migrate and nothing
