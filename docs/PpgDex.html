@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="88781d817628" data-compute-hash="712acdf41347">
+<html lang="en" data-manifest-hash="5709f9661105" data-compute-hash="ca36446d9068">
 <head>
 <!--
   PpgDex.src.html — Tepna
@@ -10,7 +10,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-0GsYtNX2HCsVGgm88Fl8lAeh+KYDGJDH/3nmZTTne0A=' 'sha256-1nyibnEr/5RpuJUBiDOr5BCNFdLciCDGP1a/rdcQ3Eg=' 'sha256-1tqHBneWmLcNeKpexDvgxsCACmW3nJKEVtWPOhd0KtI=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-5cxlMd7eVvHUvvxwcSPRTF/Ch5ga2TSym2p734ylWW0=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-B4+TSPtldCcuKazr3rG84DwnG8eLYrgt476Lzo/CWnQ=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-H0mLfMsqm9eZMsAm/o29JXIpK/nAjOKRO+LOeoocnPc=' 'sha256-KgQ1DdXWYa7CeDTsoXtPT/u5u2Z3FNKPrmIHvEknmgk=' 'sha256-L/hpKRjF0dHzJB4uTmAlYCw0EfBDMxGvq8dhqFB2/Os=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-gX/S4CrQLcHENOJMJZbKm2A+Qkrhalcbgw6twtRm8F4=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-lQL3mqZR+23U1AytzsLBC9QZz1zZuTH93K75PnfdrQQ=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-p61rFcZK2XfCYPejFdYmOAMTDf8uZF0NWpmOOt0f47s=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-s4yWLPHlLg9wzUueZ6wKK3I8D509gkolZisae6pGWFg=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ=' 'sha256-xTzoL6vy1XNncIERGuxX3uPYIlD4W6oQZ/685WkLW54=' 'sha256-z9OjHF6Ppt7iIsMfxZSWc3WdPQ1vU4HezDbd1ODkkSM=' 'sha256-zdxR/kiUFzphpXB74HNm5ziW/J5KuE5Op/YMSMhjzUQ='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-0GsYtNX2HCsVGgm88Fl8lAeh+KYDGJDH/3nmZTTne0A=' 'sha256-1nyibnEr/5RpuJUBiDOr5BCNFdLciCDGP1a/rdcQ3Eg=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-5cxlMd7eVvHUvvxwcSPRTF/Ch5ga2TSym2p734ylWW0=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-B4+TSPtldCcuKazr3rG84DwnG8eLYrgt476Lzo/CWnQ=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-H0mLfMsqm9eZMsAm/o29JXIpK/nAjOKRO+LOeoocnPc=' 'sha256-KgQ1DdXWYa7CeDTsoXtPT/u5u2Z3FNKPrmIHvEknmgk=' 'sha256-L/hpKRjF0dHzJB4uTmAlYCw0EfBDMxGvq8dhqFB2/Os=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Wn3mRUG7VWHGLw41riFG142fYVrAwj02NOh/jVe/vh8=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-gX/S4CrQLcHENOJMJZbKm2A+Qkrhalcbgw6twtRm8F4=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-lQL3mqZR+23U1AytzsLBC9QZz1zZuTH93K75PnfdrQQ=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-p61rFcZK2XfCYPejFdYmOAMTDf8uZF0NWpmOOt0f47s=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-s4yWLPHlLg9wzUueZ6wKK3I8D509gkolZisae6pGWFg=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ=' 'sha256-xTzoL6vy1XNncIERGuxX3uPYIlD4W6oQZ/685WkLW54=' 'sha256-z9OjHF6Ppt7iIsMfxZSWc3WdPQ1vU4HezDbd1ODkkSM=' 'sha256-zdxR/kiUFzphpXB74HNm5ziW/J5KuE5Op/YMSMhjzUQ='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>PpgDex — Raw Optical-Pulse Analyzer · v3.13.0</title>
@@ -12975,8 +12975,9 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
   }
 
   /* THE RING'S RAW FILE (`_PPG2W.txt`) CARRIES NO DEVICE COUNTER, so its time is the arrival of each reply.
-     The box asks the ring about twice a second and the ring answers about 100 rows. The writer spreads the
-     rows of one reply evenly back from the arrival stamp, so only a reply's LAST stamp was measured.
+     The box asks the ring about twice a second and the ring answers about 100 rows. Only a reply's
+     ARRIVAL was measured. Since 2026-12-21 every row of a reply takes that arrival; before it the writer
+     spread the rows back from the arrival over a fixed 1 s.
      `hostMs` holds one stamp per row. The answer is seconds after `hostMs[0]`, one per row, or a refusal.
 
      A reply ends where the row spacing changes by `RAW_SPLIT_MS` or more. The spacing is compared with the
@@ -12991,8 +12992,14 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
   const RAW_SPLIT_MS = 3;
   const RAW_LOSS_MS = 100;
   const RAW_SMOOTH = 30; // replies each side of the running median, about 30 s in total
-  const RAW_RATE_STEP = 120; // replies per local rate, about 60 s
   const RAW_MIN_REPLIES = 2 * RAW_SMOOTH + 1;
+  /* A RING RAW FILE THAT READS UNDER `RAW_MIN_HZ` KEPT ONLY PART OF ITS REPLIES. The ring fills its
+     buffer at about 200 Hz. The captures of August 2026 polled about once a second, so each reply kept
+     about 102 rows of the 200, and a file reads about 102 Hz. The rows of two replies then join across
+     a hole of about 0.5 s, and the stamps of that writer hid the hole. That is a DISCONTINUITY at every
+     reply (CLAUDE.md §∅), so the parse refuses with `ring-reply-gapped` rather than read a pulse over
+     joined rows (work thread of the fleet board, entries 18263 and 18265). */
+  const RAW_MIN_HZ = 150;
   /** @typedef {{ ok: true, reason: null, relSec: Float64Array, fs: number, replies: number, losses: number, lostMs: number }} RingRawAxis */
   /** @param {number[]} hostMs @returns {RingRawAxis | { ok: false, reason: string }} */
   function ringRawAxis(hostMs) {
@@ -13009,13 +13016,24 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
     if (n) endI.push(n - 1);
     const m = endI.length;
     if (m < RAW_MIN_REPLIES) return { ok: false, reason: m + ' replies, below the ' + RAW_MIN_REPLIES + ' a running median needs' };
-    const rates = [];
-    const stride = Math.min(RAW_RATE_STEP, m - 1);
-    for (let k = 0; k + stride < m; k += stride) {
-      const dt = hostMs[endI[k + stride]] - hostMs[endI[k]];
-      if (dt > 0) rates.push((1000 * (endI[k + stride] - endI[k])) / dt);
+    /* The rate is the rows over the time of the replies whose spacing is near the median spacing: the
+       rows of each reply over the time since the reply before it, summed. Arrival jitter cancels over
+       the sum. A spacing more than `RAW_LOSS_MS` from the median is a loss or a late answer, and only
+       that reply leaves the sum. A rate over strides of 120 replies read low on a file that loses about
+       one reply in a hundred, because most strides then spanned a loss: five files of September to
+       December 2026 read 120 to 130 Hz that way and about 200 Hz this way (work thread of the fleet
+       board, entry 18265). */
+    const gaps = [];
+    for (let k = 1; k < m; k++) gaps.push(hostMs[endI[k]] - hostMs[endI[k - 1]]);
+    const midGap = median(gaps);
+    let rows = 0,
+      span = 0;
+    for (let k = 1; k < m; k++) {
+      if (Math.abs(gaps[k - 1] - midGap) > RAW_LOSS_MS) continue;
+      rows += endI[k] - endI[k - 1];
+      span += gaps[k - 1];
     }
-    const fs = rates.length ? median(rates) : 0;
+    const fs = span > 0 ? (1000 * rows) / span : 0;
     if (!(fs > 0)) return { ok: false, reason: 'the reply arrivals span no time' };
     const off = endI.map((i) => hostMs[i] - hostMs[0] - (1000 * i) / fs);
     const smooth = (k, lo, hi) => median(off.slice(Math.max(lo, k - RAW_SMOOTH), Math.min(hi, k + RAW_SMOOTH + 1)));
@@ -13534,6 +13552,23 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
       return t;
     };
     const rawAx = dual && rawHostMs.length === n ? ringRawAxis(rawHostMs) : null;
+    if (rawAx && rawAx.ok && rawAx.fs < RAW_MIN_HZ) {
+      const err = /** @type {any} */ (
+        new Error(
+          'This ring raw file reads ' +
+            rawAx.fs.toFixed(1) +
+            ' Hz over ' +
+            rawAx.replies +
+            ' replies, under the ' +
+            RAW_MIN_HZ +
+            ' Hz floor. The ring fills its buffer at about 200 Hz, so each reply here kept only part of its rows, and the rows of two replies join across a hole that the stamps do not show. A pulse over joined rows would be drawn rather than measured (CLAUDE.md §∅: a DISCONTINUITY refuses).'
+        )
+      );
+      err.reason = 'ring-reply-gapped';
+      err.fs = rawAx.fs;
+      err.replies = rawAx.replies;
+      throw err;
+    }
     if (rawAx && rawAx.ok) {
       fs = rawAx.fs;
       fsBasis = 'ring-reply-arrivals';
