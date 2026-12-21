@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="1ced854d1709" data-compute-hash="f50b39c570aa"><head>
+<html lang="en" data-manifest-hash="356e3856c0d6" data-compute-hash="c04071eea26c"><head>
 <!--
   OverDex.html — Tepna
   Copyright 2026 Michal Planicka
@@ -20,7 +20,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-+ZlBLLIjx7RVmm9oKaUShGwdjCebsXWR8LCpWKFpKZs=' 'sha256-/5js0a+/f5T24SeFo9YhAr0flRTF+/e+HRvMDFMY690=' 'sha256-/VJg0iL4BTIOQo1MBGNaCyjASkthShp7aMZCanB9k3A=' 'sha256-1tqHBneWmLcNeKpexDvgxsCACmW3nJKEVtWPOhd0KtI=' 'sha256-2+7LrAgqBlxaGe/MvP2QQzanC2V04tCSLzul6bPqE5I=' 'sha256-3NW+eLW4psJlC9Wyk27mgUNxiCtbVWZbNw3hq2jFh5Y=' 'sha256-4dUGyMiZVkRtg6/AHU8KBtVB8zvHWy8K10WfwqiHGbY=' 'sha256-5cxlMd7eVvHUvvxwcSPRTF/Ch5ga2TSym2p734ylWW0=' 'sha256-7eOLTKNARcrK1ojdj7BPu3j1pK2izwr2edFoF+tS7Pk=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-8Z3ATe9a+7f0pvB12sdr3Gd4mjs7+rbhr7PbAPsTKZo=' 'sha256-9vZ8IVJPc7ziyGH/Z2xXZnwRycDnQcpgq0Z8BKsSRsI=' 'sha256-AD3FPEnNbPrelMQNPFm3CuL/hTQRCaoke4RbMAlDc6o=' 'sha256-AyZ81sEZnI7MQwpNNjUzAZxeRaYUefblkZR4SYXIOhk=' 'sha256-B4+TSPtldCcuKazr3rG84DwnG8eLYrgt476Lzo/CWnQ=' 'sha256-DrFbe368AVZjUH7VWNCdW00jHnvEZBjbcOWgG3naDWs=' 'sha256-FDdxSKCvTxPrdo7cIHwmlEEkISbncd0qlfhpj6FrQlU=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-FmQG5rH/4/Ng1cQg1DRo/+6Xk1rX2bKZ4DfwcE1kPek=' 'sha256-G73E908mGzZSzGnycAfYtgzAkAHMoWN+0fdZLpQ+vSE=' 'sha256-H0mLfMsqm9eZMsAm/o29JXIpK/nAjOKRO+LOeoocnPc=' 'sha256-IF5hIovyksgvyA5bkHai7Pnjb2Z+8l41i/qwhB8Z1KQ=' 'sha256-IkoMy5gaSZB78svoNIZIL2ktLgpZKVC/niY+oBHTILk=' 'sha256-K5FreR/1Ce5iCQc2Ugq9iH01YvwD80DyX1hOrlzIoCc=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Lw3hx8XH4ERubGcyW3RrHWvRoHSXf8qmD1zmFroSFh4=' 'sha256-NHGXfs1PJPrwErl+0NgAukWM50xt6EQ7WGJk2uSZn0s=' 'sha256-Ty5sbmjrYDif1HD/obwEp7p6XtZVUcgPeg5bshSHXHk=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-VPLmbXRWx0tuTXmvLND4BCLRWPvBtel33EATR8PrCLk=' 'sha256-Vw+keQVH2mftoqR/Qq5Qp0jN4YTpRnHVT46QCICi3/o=' 'sha256-XYx/BU84rglS/xEz6LNaWctrDjpSHK4L4jXyWNHeY+c=' 'sha256-biiHe0emfmUwcQd5Pyue/Fau47ELBDIFcEj5LYEobr8=' 'sha256-dNYhf7ePXdHDbxY90NMcJUQo+mnCVELFNro5qzLt5YU=' 'sha256-e8170odGJFoMGeKcTjWRUs5iHkAOyFMpt6z2GWfyQ/w=' 'sha256-hXojRWhrR5VCe7U9e/JAHX4fDSXjwbbv/CICNRMSNKU=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-kNfsrD7pPGGYnK78rgGMyIPE9KcgfIY1AabNhN2/BTk=' 'sha256-lQL3mqZR+23U1AytzsLBC9QZz1zZuTH93K75PnfdrQQ=' 'sha256-myKAorMEjU3reKGiR37Bw1XXL9TORRX2ro+hM/VAZVY=' 'sha256-ngt1OOreml1RdJTleLnBVnUR65lhvom8zplqDNWYjMk=' 'sha256-oW9mtGDZBcr1TXp/ISeJPyv2cLR2LoQFfJRAso5CpkI=' 'sha256-oXE1mMweKqxud9x1EhispRYth47x2sGgD8ROL2A11R8=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-pAHB5y5Ayw/9ZxhcPou24Zc4PD02oxioHjIo8s7BiJE=' 'sha256-q5GJLlDxZx1ls779jIdfHXfaehbeTpAda+57VLFGp1w=' 'sha256-qmdND8qD+fXLt+nhhDUKnfbaKM02fC0a2IilieU3+C8=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ=' 'sha256-wBuLrvb+TO7x6+Sou6JV6y2dEJxYK5eWVSD/HoMPRiw=' 'sha256-wFa5hdyrPEIe/TqOh1OHyjaHfoWFhwlZX6x1PBk/mR4=' 'sha256-wV/EclmKdKtBHNvP4fQzGreFDvz3VfiW0CUlx7O5Ims=' 'sha256-xAEpbwn8xdwr5fnkm+D3Uiz0nIk2JSCYYQuAv20J3kM=' 'sha256-z6nKNz7gdn/x9SvxksNhD8xsgtxJQcSFeIvZMYLqA1Q=' 'sha256-z9OjHF6Ppt7iIsMfxZSWc3WdPQ1vU4HezDbd1ODkkSM='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-+ZlBLLIjx7RVmm9oKaUShGwdjCebsXWR8LCpWKFpKZs=' 'sha256-/5js0a+/f5T24SeFo9YhAr0flRTF+/e+HRvMDFMY690=' 'sha256-/VJg0iL4BTIOQo1MBGNaCyjASkthShp7aMZCanB9k3A=' 'sha256-0V146ozBmdpTXGRFQQM4pV95iX8alv5LhUFuYlrBE2E=' 'sha256-1tqHBneWmLcNeKpexDvgxsCACmW3nJKEVtWPOhd0KtI=' 'sha256-2+7LrAgqBlxaGe/MvP2QQzanC2V04tCSLzul6bPqE5I=' 'sha256-3NW+eLW4psJlC9Wyk27mgUNxiCtbVWZbNw3hq2jFh5Y=' 'sha256-4dUGyMiZVkRtg6/AHU8KBtVB8zvHWy8K10WfwqiHGbY=' 'sha256-5cxlMd7eVvHUvvxwcSPRTF/Ch5ga2TSym2p734ylWW0=' 'sha256-7eOLTKNARcrK1ojdj7BPu3j1pK2izwr2edFoF+tS7Pk=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-8Z3ATe9a+7f0pvB12sdr3Gd4mjs7+rbhr7PbAPsTKZo=' 'sha256-9vZ8IVJPc7ziyGH/Z2xXZnwRycDnQcpgq0Z8BKsSRsI=' 'sha256-AD3FPEnNbPrelMQNPFm3CuL/hTQRCaoke4RbMAlDc6o=' 'sha256-AyZ81sEZnI7MQwpNNjUzAZxeRaYUefblkZR4SYXIOhk=' 'sha256-B4+TSPtldCcuKazr3rG84DwnG8eLYrgt476Lzo/CWnQ=' 'sha256-FDdxSKCvTxPrdo7cIHwmlEEkISbncd0qlfhpj6FrQlU=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-FmQG5rH/4/Ng1cQg1DRo/+6Xk1rX2bKZ4DfwcE1kPek=' 'sha256-G73E908mGzZSzGnycAfYtgzAkAHMoWN+0fdZLpQ+vSE=' 'sha256-H0mLfMsqm9eZMsAm/o29JXIpK/nAjOKRO+LOeoocnPc=' 'sha256-IF5hIovyksgvyA5bkHai7Pnjb2Z+8l41i/qwhB8Z1KQ=' 'sha256-IkoMy5gaSZB78svoNIZIL2ktLgpZKVC/niY+oBHTILk=' 'sha256-K5FreR/1Ce5iCQc2Ugq9iH01YvwD80DyX1hOrlzIoCc=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Lw3hx8XH4ERubGcyW3RrHWvRoHSXf8qmD1zmFroSFh4=' 'sha256-NHGXfs1PJPrwErl+0NgAukWM50xt6EQ7WGJk2uSZn0s=' 'sha256-Ty5sbmjrYDif1HD/obwEp7p6XtZVUcgPeg5bshSHXHk=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-VPLmbXRWx0tuTXmvLND4BCLRWPvBtel33EATR8PrCLk=' 'sha256-Vw+keQVH2mftoqR/Qq5Qp0jN4YTpRnHVT46QCICi3/o=' 'sha256-XYx/BU84rglS/xEz6LNaWctrDjpSHK4L4jXyWNHeY+c=' 'sha256-biiHe0emfmUwcQd5Pyue/Fau47ELBDIFcEj5LYEobr8=' 'sha256-dNYhf7ePXdHDbxY90NMcJUQo+mnCVELFNro5qzLt5YU=' 'sha256-e8170odGJFoMGeKcTjWRUs5iHkAOyFMpt6z2GWfyQ/w=' 'sha256-hXojRWhrR5VCe7U9e/JAHX4fDSXjwbbv/CICNRMSNKU=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-kNfsrD7pPGGYnK78rgGMyIPE9KcgfIY1AabNhN2/BTk=' 'sha256-lQL3mqZR+23U1AytzsLBC9QZz1zZuTH93K75PnfdrQQ=' 'sha256-myKAorMEjU3reKGiR37Bw1XXL9TORRX2ro+hM/VAZVY=' 'sha256-nV4ikXs86zCML9Whx1ZDyj73TUgVDt3A0xj05u74Xak=' 'sha256-ngt1OOreml1RdJTleLnBVnUR65lhvom8zplqDNWYjMk=' 'sha256-oW9mtGDZBcr1TXp/ISeJPyv2cLR2LoQFfJRAso5CpkI=' 'sha256-oXE1mMweKqxud9x1EhispRYth47x2sGgD8ROL2A11R8=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-pAHB5y5Ayw/9ZxhcPou24Zc4PD02oxioHjIo8s7BiJE=' 'sha256-q5GJLlDxZx1ls779jIdfHXfaehbeTpAda+57VLFGp1w=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ=' 'sha256-wBuLrvb+TO7x6+Sou6JV6y2dEJxYK5eWVSD/HoMPRiw=' 'sha256-wFa5hdyrPEIe/TqOh1OHyjaHfoWFhwlZX6x1PBk/mR4=' 'sha256-wV/EclmKdKtBHNvP4fQzGreFDvz3VfiW0CUlx7O5Ims=' 'sha256-xAEpbwn8xdwr5fnkm+D3Uiz0nIk2JSCYYQuAv20J3kM=' 'sha256-z6nKNz7gdn/x9SvxksNhD8xsgtxJQcSFeIvZMYLqA1Q=' 'sha256-z9OjHF6Ppt7iIsMfxZSWc3WdPQ1vU4HezDbd1ODkkSM='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>OverDex — one-drop folder → fused result</title>
 <style data-inline-src="inline:style:0">
@@ -26027,18 +26027,25 @@ function computeCeilingBaselineArr(spo2, WIN, pct) {
       if (p >= SELFGATE.PULSE_MIN && p <= SELFGATE.PULSE_MAX) valid++;
     }
     var pulseValid = tot > 0 ? valid / tot : null;
-    // (2) kinetics: steepest 1-second SpO2 fall over the leading edge (%/s, 1 Hz)
+    // (2) kinetics: steepest fall over two seconds, halved, on the leading edge (%/s, 1 Hz)
+    /* ODI-K (2026-12-21-oxydex-kinetics-gate-below-spo2-resolution) — an oximeter writes whole
+       percent. A true 1 %/s glide therefore reads a single 2 % step now and then, which the old
+       one-second difference read as 2 %/s and dropped as `nonphysiologic-kinetics`. Over two
+       seconds a true rate r reads at most ceil(2r), so a rate of 1.5 %/s or less reads 1.5 or
+       less and passes. A clean 3 % cliff in one second also reads 1.5 and passes: that boundary
+       is chosen and pinned by a named test. A 4 % cliff reads 2 and is still dropped. */
     var fallRate = 0;
     if (spo2Series && spo2Series.length) {
-      var a = Math.max(1, onset - 3),
+      var a = Math.max(2, onset - 3),
         b = Math.min(spo2Series.length - 1, nadir);
       for (var k = a; k <= b; k++) {
-        /* A1 (Tern #11983) — a pair with an absent side has no fall. `97 - null` is 97 and read as a
-           97 %/s cliff, which dropped a real desaturation as `nonphysiologic-kinetics`. */
-        var s0 = spo2Series[k - 1],
+        /* A1 (Tern #11983) — a pair with an absent END has no fall. `97 - null` is 97 and read as a
+           97 %/s cliff, which dropped a real desaturation. The middle sample is not read, so an
+           absent middle row does not stop a fall between two present ends. */
+        var s0 = spo2Series[k - 2],
           s1 = spo2Series[k];
         if (s0 == null || s1 == null || !isFinite(s0) || !isFinite(s1)) continue;
-        var d = s0 - s1;
+        var d = (s0 - s1) / 2;
         if (d > fallRate) fallRate = d;
       }
     } else if (desat.depth != null && desat.duration) {
@@ -76164,13 +76171,25 @@ __exports.MotionDex = window.MotionDex;
       if (p != null && isFinite(p) && p >= SELFGATE.PULSE_MIN && p <= SELFGATE.PULSE_MAX) valid++;
     }
     var pulseValid = tot > 0 ? valid / tot : 0;
-    // (2) kinetics: steepest 1-second SpO2 fall over the leading edge (%/s, 1 Hz)
+    // (2) kinetics: steepest fall over two seconds, halved, on the leading edge (%/s, 1 Hz)
+    /* ODI-K (2026-12-21-oxydex-kinetics-gate-below-spo2-resolution) — an oximeter writes whole
+       percent. A true 1 %/s glide therefore reads a single 2 % step now and then, which the old
+       one-second difference read as 2 %/s and dropped as `nonphysiologic-kinetics`. Over two
+       seconds a true rate r reads at most ceil(2r), so a rate of 1.5 %/s or less reads 1.5 or
+       less and passes. A clean 3 % cliff in one second also reads 1.5 and passes: that boundary
+       is chosen and pinned by a named test. A 4 % cliff reads 2 and is still dropped. */
     var fallRate = 0;
     if (spo2Series && spo2Series.length) {
-      var a = Math.max(1, onset - 3),
+      var a = Math.max(2, onset - 3),
         b = Math.min(spo2Series.length - 1, nadir);
       for (var k = a; k <= b; k++) {
-        var d = spo2Series[k - 1] - spo2Series[k];
+        /* A1 (Tern #11983) — a pair with an absent END has no fall. `97 - null` is 97 and read as a
+           97 %/s cliff, which dropped a real desaturation. The middle sample is not read, so an
+           absent middle row does not stop a fall between two present ends. */
+        var s0 = spo2Series[k - 2],
+          s1 = spo2Series[k];
+        if (s0 == null || s1 == null || !isFinite(s0) || !isFinite(s1)) continue;
+        var d = (s0 - s1) / 2;
         if (d > fallRate) fallRate = d;
       }
     } else if (desat.depth != null && desat.duration) {
