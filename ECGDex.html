@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="c29d71f9e5ea" data-compute-hash="bb7217e8960f">
+<html lang="en" data-manifest-hash="b9e96ebef552" data-compute-hash="e90fa11c5e1b">
 <head>
 <!--
   ECGDex.src.html — Tepna
@@ -10,7 +10,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-1aHATEFR734fVdnpBOiaMwv05z90HuQA7xMPddtHJUw=' 'sha256-1nyibnEr/5RpuJUBiDOr5BCNFdLciCDGP1a/rdcQ3Eg=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-5cxlMd7eVvHUvvxwcSPRTF/Ch5ga2TSym2p734ylWW0=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-AyZ81sEZnI7MQwpNNjUzAZxeRaYUefblkZR4SYXIOhk=' 'sha256-B4+TSPtldCcuKazr3rG84DwnG8eLYrgt476Lzo/CWnQ=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-H0mLfMsqm9eZMsAm/o29JXIpK/nAjOKRO+LOeoocnPc=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-OzYDpBeZKcVMdSR2dMZnSKs8Cf72FHeEU11OKMnbDq4=' 'sha256-Qf/BSiHZRHySHJp9qQMLyzbiWkFuE0RCBBBhU5n6XYE=' 'sha256-Ro+kMuh+PhdN4fX2j1WB0eDms13nt9k6ejVP3SlA4Rc=' 'sha256-b5rXq8fwYDdoPCQFzJRQD+eKDInHn2gLS9zzhXji4sc=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-fpepp30V+nnlR9jbNmJ5QYTuH0oKJspNJX3UkUUaQGI=' 'sha256-hktyOQizdicb49G5kJ4JXosnp1uIvl34ViezH/IGDxA=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-lQL3mqZR+23U1AytzsLBC9QZz1zZuTH93K75PnfdrQQ=' 'sha256-oa26DznUF57g470+p6/HC6ljm5mpsygfFc7AH1FAdcQ=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-skamLVQDgXyBbuhrrhxOwyP+P2j2av7+RNdu65Z3y2I=' 'sha256-ucGeMitKWTq47wpi+YqIGF4lu750RufzpkAYWHutxRg=' 'sha256-ujgqquLmLNd3u2jxcsMOjZLkrIIqCL+sryRdeEkydwI=' 'sha256-vZnBUZPXNs6PmCrWOd1xb0vG0nhKGvFIGdIrfzAG2iY=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ=' 'sha256-z9OjHF6Ppt7iIsMfxZSWc3WdPQ1vU4HezDbd1ODkkSM='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-1aHATEFR734fVdnpBOiaMwv05z90HuQA7xMPddtHJUw=' 'sha256-1nyibnEr/5RpuJUBiDOr5BCNFdLciCDGP1a/rdcQ3Eg=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-5cxlMd7eVvHUvvxwcSPRTF/Ch5ga2TSym2p734ylWW0=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-AyZ81sEZnI7MQwpNNjUzAZxeRaYUefblkZR4SYXIOhk=' 'sha256-B4+TSPtldCcuKazr3rG84DwnG8eLYrgt476Lzo/CWnQ=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-H0mLfMsqm9eZMsAm/o29JXIpK/nAjOKRO+LOeoocnPc=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-OzYDpBeZKcVMdSR2dMZnSKs8Cf72FHeEU11OKMnbDq4=' 'sha256-Qf/BSiHZRHySHJp9qQMLyzbiWkFuE0RCBBBhU5n6XYE=' 'sha256-TuCCt1XWJH+BreaetDl9TEEVMSq72z2jbmnhH+5//xA=' 'sha256-b5rXq8fwYDdoPCQFzJRQD+eKDInHn2gLS9zzhXji4sc=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-fpepp30V+nnlR9jbNmJ5QYTuH0oKJspNJX3UkUUaQGI=' 'sha256-hktyOQizdicb49G5kJ4JXosnp1uIvl34ViezH/IGDxA=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-lQL3mqZR+23U1AytzsLBC9QZz1zZuTH93K75PnfdrQQ=' 'sha256-oa26DznUF57g470+p6/HC6ljm5mpsygfFc7AH1FAdcQ=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-skamLVQDgXyBbuhrrhxOwyP+P2j2av7+RNdu65Z3y2I=' 'sha256-ucGeMitKWTq47wpi+YqIGF4lu750RufzpkAYWHutxRg=' 'sha256-ujgqquLmLNd3u2jxcsMOjZLkrIIqCL+sryRdeEkydwI=' 'sha256-vZnBUZPXNs6PmCrWOd1xb0vG0nhKGvFIGdIrfzAG2iY=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ=' 'sha256-z9OjHF6Ppt7iIsMfxZSWc3WdPQ1vU4HezDbd1ODkkSM='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>ECGDex — Raw ECG Analyzer · v3.12.0</title>
@@ -27999,8 +27999,10 @@ __exports.SCHEMA = SCHEMA; __exports.STAGE_NAMES = STAGE_NAMES; __exports.VIEWER
      parameter sits LAST and optional, so a caller holding no sidecar keeps today's bytes.
      @param {Int16Array|Float64Array} int16 @param {ArrayLike<number>} bp @param {number} fs
      @param {ArrayLike<number>} refIdx @param {ArrayLike<number>} rr @param {ArrayLike<number>} sqi
-     @param {{first:number,n:number}[]} [blankSpans] */
-  function classifyBeats(int16, bp, fs, refIdx, rr, sqi, blankSpans) {
+     @param {{first:number,n:number}[]} [blankSpans]
+     @param {number} [lobeFloorMs] the shortest plausible lobe width; 30 types the beats, 10 builds
+     the template of the averaged beat (see `analyze`) */
+  function classifyBeats(int16, bp, fs, refIdx, rr, sqi, blankSpans, lobeFloorMs = 30) {
     const _blank = _blankSpans(blankSpans);
     let nBlanked = 0;
     const n = refIdx.length;
@@ -28055,12 +28057,15 @@ __exports.SCHEMA = SCHEMA; __exports.STAGE_NAMES = STAGE_NAMES; __exports.VIEWER
        template filter below excluded every beat because `qrsW[k] > 0` holds, `wide` read TRUE for
        every beat, and the return published `medW: 0` as a measured QRS width. The app renders it in
        prose and in `medianQRSWidthMs`. `widthsPlausible` publishes what the median rests on. */
-    /* The floor is 10 ms, and it was 30. The 5-15 Hz filter draws one lobe of a sharp normal complex
-       in about 28 ms over a quarter of its peak, and the walk above loses up to one sample at each side.
-       So a normal beat can read 23 ms at 130 Hz. The old floor then refused every beat of the person:
-       no beat type, no template, and no QT, PR or QRS width. A width under 10 ms means that the mark
-       does not sit on the lobe at all. */
-    const wPlausible = Array.from(qrsW).filter((w) => w > 10 && w < 200);
+    /* TWO FLOORS. The 5-15 Hz filter draws one lobe of a sharp normal complex in about 28 ms over a
+       quarter of its peak, and the walk above loses up to one sample at each side. So a normal beat
+       can read 23 ms at 130 Hz, and a floor of 30 ms refuses every beat of that person. A floor of
+       10 ms keeps the person, but it also keeps narrow lobes of noise. They pull the median width
+       down, and then a normal beat reads as wide. On healthy records the false PVCs rose about five
+       times. So the beat types keep 30 ms (the default), and only the template of the averaged beat,
+       which gives the QRS, PR and QT, reads 10 ms. A width under 10 ms means that the mark does not
+       sit on the lobe at all. */
+    const wPlausible = Array.from(qrsW).filter((w) => w > lobeFloorMs && w < 200);
     const medW = wPlausible.length ? median(wPlausible) : null;
 
     // normal template (raw, baseline-removed) from beats with rr≈median & high SQI & normal width
@@ -28980,19 +28985,23 @@ __exports.SCHEMA = SCHEMA; __exports.STAGE_NAMES = STAGE_NAMES; __exports.VIEWER
        and optional, so a caller that holds no sidecar keeps today's bytes. */
     const _blank = _blankSpans(opts && opts.blankSpans);
     const _qtcRefused = [];
+    /* The published beat types and burdens read the floor of 30 ms. The averaged beat, the QTc trend
+       and the alternans read the types of the 10 ms floor, so that a person with a narrow QRS keeps
+       the intervals. See the floor in `classifyBeats`. */
     const cls = classifyBeats(int16, bp, fs, refIdx, rrArr, sqi, _blank);
-    const mb = medianBeat(int16, fs, refIdx, rrArr, sqi, cls.types, _blank);
+    const tmplTypes = classifyBeats(int16, bp, fs, refIdx, rrArr, sqi, _blank, 10).types;
+    const mb = medianBeat(int16, fs, refIdx, rrArr, sqi, tmplTypes, _blank);
     const del = delineate(mb);
     const af = afScreen(rrArr, sqi, cls.types, spansGap);
     let qtcTr = null,
       twa = null;
     try {
-      qtcTr = qtcTrend(int16, fs, refIdx, rrArr, sqi, cls.types, 15, null, { blankSpans: _blank, refused: _qtcRefused });
+      qtcTr = qtcTrend(int16, fs, refIdx, rrArr, sqi, tmplTypes, 15, null, { blankSpans: _blank, refused: _qtcRefused });
     } catch {
       qtcTr = null;
     }
     try {
-      twa = tWaveAlternans(int16, fs, refIdx, rrArr, sqi, cls.types, _blank);
+      twa = tWaveAlternans(int16, fs, refIdx, rrArr, sqi, tmplTypes, _blank);
     } catch {
       twa = null;
     }
