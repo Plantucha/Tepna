@@ -2,7 +2,7 @@
 Copyright 2026 Michal Planicka
 SPDX-License-Identifier: Apache-2.0
 -->
-**Status:** DONE — 2026-09-06 (the ONE open item, PPGDex two-channel ingest, is BUILT and gated — see the closing note on this line. Previously: parked 2026-09-02 — five of the six §5 follow-ups are discharged: IR-vs-RED settled, the rate measured with zero hardware (`tools/ppg2w-rate.mjs`, a8e85415), the OxyDex SpO₂ route closed as dead 2026-08-17, the upstream contribution made (`README.md:462`), and the config-opcode question answered by `ring_config.py` (0cb3ab34) rather than the hoped-for JSON route. The ONE open item is **PPGDex two-channel ingest** — `ppgdex-dsp.js:559` still branches `nCh === 1 ? [ch0] : [ch0, ch1, ch2]` with no `nCh === 2` path. It is not hardware-blocked: it is gated on a decision to open the heavy JS release gate (three build systems re-bundled, GATE A/B, `computeHash` re-verification against the real corpus). **Owner:** owner/lead (gate decision) · **Next step:** none — built 2026-09-06.) · **Created:** 2026-08-05 · **EXECUTED 2026-09-06 (Magpie).** The gate decision was taken and the ingest built. ⚠️ THREE THINGS THE BRIEF AND ITS SIZING HAD WRONG, each found by running rather than reading: (1) the refusal was NOT `:559`'s ternary — `ppgColsFromHeader` returns null for two channels DELIBERATELY, so a 2-channel file never reached it; measured, 60 of 60 real files were cleanly REFUSED with an honest error, so there was no latent wrong answer to fix. (2) The actual refusal was `minFields = 6`, the Verity layout's field count, rejecting every 5-field row. (3) 'A 2-LED file is the 3-LED path minus a channel' is false: the row carries `motion` and NO ambient, and `writers.py` says a two-wavelength row is neither layout. The data was never missing — 1075 files sit in the corpus (1066 non-empty, ONE distinct header, 5-field rows universally); an earlier report of ZERO was a case-sensitive search against UPPERCASE `_PPG2W.txt`. Accepted on POSITIVE identification (`motion` present AND no ambient) so the deliberate 2-column refusal still holds for a shifted/truncated 3-LED file — asserted both ways. Site comes from PROVENANCE: two real wavelengths are not replicated, so the replication scan would have said 'wrist', skipped the 156-sentinel pass and stamped a wrist tier on a fingertip pleth. Channel identity remains OPEN — ch0/ch1, no RED/IR claim, no SpO₂. Gates: 11 bundles clean, verify:docs + verify:analysis OK, verify-fixtures green with one PpgDex fixture re-stamped.
+**Status:** DONE — 2026-12-21 (corrected from a rig-only re-look, 2026-12-21: `ch0` carries the infrared light and `ch1` the red light; the `0x05` stream runs at about 200 Hz, and the August captures kept about half of it; each channel has a cardiac peak at the pleth heart rate; the SpO₂ route of §5.4 is not dead. The ⚠️ correction notes in §1.2④, §1.3, §3.1, §3.2 and §5 replace the older text where they disagree. Before the correction: DONE 2026-09-06 — the ONE open item, PPGDex two-channel ingest, is BUILT and gated — see the closing note on this line. Previously: parked 2026-09-02 — five of the six §5 follow-ups are discharged: IR-vs-RED settled, the rate measured with zero hardware (`tools/ppg2w-rate.mjs`, a8e85415), the OxyDex SpO₂ route closed as dead 2026-08-17, the upstream contribution made (`README.md:462`), and the config-opcode question answered by `ring_config.py` (0cb3ab34) rather than the hoped-for JSON route. The ONE open item is **PPGDex two-channel ingest** — `ppgdex-dsp.js:559` still branches `nCh === 1 ? [ch0] : [ch0, ch1, ch2]` with no `nCh === 2` path. It is not hardware-blocked: it is gated on a decision to open the heavy JS release gate (three build systems re-bundled, GATE A/B, `computeHash` re-verification against the real corpus). **Owner:** owner/lead (gate decision) · **Next step:** none — built 2026-09-06.) · **Created:** 2026-08-05 · **EXECUTED 2026-09-06 (Magpie).** The gate decision was taken and the ingest built. ⚠️ THREE THINGS THE BRIEF AND ITS SIZING HAD WRONG, each found by running rather than reading: (1) the refusal was NOT `:559`'s ternary — `ppgColsFromHeader` returns null for two channels DELIBERATELY, so a 2-channel file never reached it; measured, 60 of 60 real files were cleanly REFUSED with an honest error, so there was no latent wrong answer to fix. (2) The actual refusal was `minFields = 6`, the Verity layout's field count, rejecting every 5-field row. (3) 'A 2-LED file is the 3-LED path minus a channel' is false: the row carries `motion` and NO ambient, and `writers.py` says a two-wavelength row is neither layout. The data was never missing — 1075 files sit in the corpus (1066 non-empty, ONE distinct header, 5-field rows universally); an earlier report of ZERO was a case-sensitive search against UPPERCASE `_PPG2W.txt`. Accepted on POSITIVE identification (`motion` present AND no ambient) so the deliberate 2-column refusal still holds for a shifted/truncated 3-LED file — asserted both ways. Site comes from PROVENANCE: two real wavelengths are not replicated, so the replication scan would have said 'wrist', skipped the 156-sentinel pass and stamped a wrist tier on a fingertip pleth. Channel identity remains OPEN — ch0/ch1, no RED/IR claim, no SpO₂. Gates: 11 bundles clean, verify:docs + verify:analysis OK, verify-fixtures green with one PpgDex fixture re-stamped.
 
 > **TRIAGED 2026-09-01 — protocol decoded across two hardware runs; the remainder is HARDWARE-shaped.** §1.2 (2026-08-05) answered three of four questions on the box; §1.3's second run established that `0x05` is **not** a plethysmogram and `0x03` is — the wire format in §2 follows from it. §3.1 is ANSWERED (which channel is which wavelength), kept for its reasoning. What is left needs the device and a supervised run, not an edit. ⚠️ §5's three FAILED optical experiments are recorded precisely so they are not repeated; §5.1 records that sunlight is the source that does solve it (owner observation).
 **Supersedes:** O2RING-RAW-STREAMS-ABSENT-2026-08-04-BRIEF.md
@@ -126,6 +126,11 @@ RMS is 10.3 records against counts of 10–50, and n = 35. What is established i
 and the *absence of markers*; a longer starvation run at several spacings settles the value.
 
 **④ IR vs RED — CLAIMED SETTLED, THEN WITHDRAWN THE SAME DAY. Treat as UNSAFE.**
+
+> ⚠️ **Correction, 2026-12-21.** Channel 1 carries the red light. Channel 0 carries the infrared light.
+> The ratio red over infrared, `(AC/DC)₁ / (AC/DC)₀`, falls as SpO₂ rises. This agrees with ④-REOPENED
+> below and with the SDK names, and it replaces the first claim of this paragraph and of §5.1.
+> Source: a rig-only re-look, 2026-12-21.
 
 The ratio-of-ratios over the 3060-sample concatenation gave `R = (AC/DC)_ch0 / (AC/DC)_ch1 = 0.4885`
 → SpO₂ ≈ 97.8 % against a reported 97 %, where the swap gives 59 %. I recorded that as settled
@@ -288,6 +293,10 @@ is the evidence.
 
 ## 1.3 · SECOND HARDWARE RUN — `0x05` is NOT a plethysmogram, and `0x03` is
 
+> ⚠️ **Correction, 2026-12-21 — the `0x05` channels have a cardiac part.** In clean 64 s windows, the
+> spectral peak of channel 0 sits at the pleth heart rate in 97 % of the windows, and that of channel 1 in
+> 96 %. So the title of this section and its peak count do not hold. Source: a rig-only re-look, 2026-12-21.
+
 Prompted by the upstream opcode table (`nglessner/o2ring-s-protocol`), which names **`0x03` =
 LIVE_SAMPLES_A, "real-time PPG waveform"** — a second, independent waveform from the same device. 150 s,
 373 replies of each opcode interleaved, ring worn, reported PR **73 bpm**. Probe used a hard opcode
@@ -360,6 +369,10 @@ measurement, and is not applied to a stored value.
 
 ### 3.1 · Which channel is which wavelength — ANSWERED 2026-08-05 (see §1.2④); kept for the reasoning
 
+> ⚠️ **Correction, 2026-12-21.** The answer of 2026-08-05 had the channels the wrong way round.
+> Channel 0 carries the infrared light, and channel 1 carries the red light, as the SDK names them.
+> So `R = (AC/DC)_red / (AC/DC)_ir` is `(AC/DC)₁ / (AC/DC)₀`, and it falls as SpO₂ rises. Source: a rig-only re-look, 2026-12-21.
+
 The SDK names the first u32 IR and the second RED. **That is a vendor-header claim, not a
 measurement**, and here it would be load-bearing: SpO₂ comes from the ratio-of-ratios
 `R = (AC/DC)_red / (AC/DC)_ir`, so a swapped pair does not fail loudly — it produces a confident wrong
@@ -411,6 +424,18 @@ buffer full" from "102 Hz, buffer sized to the poll".
 > truncated buffer of a faster stream**, so the SDK's 200 Hz does not describe this opcode.
 > (99.03 % of deltas are 9 or 10 ms — millisecond quantisation of a true 9.844 ms period; only 0.028 %
 > exceed 50 ms.)
+>
+> ⚠️ **Correction, 2026-12-21 — the rate is about 200 Hz, and the August stamps hid the loss.**
+> - Since September the host polls about every 0.5 s. Each reply holds 98 to 102 rows and covers about
+>   0.5 s of signal. The replies do not overlap, so the stream gives about 200 rows a second with no loss.
+> - In August the host polled about once a second and read about 102 rows a second. So each reply held
+>   only about half of its second, and the captures kept about half of the samples.
+> - The capture-host stamped each reply over a fixed 1 s span until #8371. So the August stamps tiled by
+>   construction, and the boundary test above could not see the lost half.
+> - Since #8371 the capture-host spreads each reply over the time since the previous reply. A first
+>   reply keeps its arrival stamp.
+>
+> Source: a rig-only re-look, 2026-12-21. The 101.6 Hz above is the August row rate, not the rate of the stream.
 >
 > ⚠️ **This is a HOST-derived rate and must be reported as one.** `sensor timestamp [ns]` is still 0 on
 > every row, so the device exposes no clock here and the figure is the rate at which samples arrive and
@@ -483,6 +508,8 @@ link the way a failed vitals poll does — an experimental stream may not cost a
 
 1. ~~Settle IR vs RED~~ **DONE 2026-08-05 (§1.2④): `channel 0` = RED, `channel 1` = IR, against the
    SDK's naming.** Re-confirm at a different saturation before any clinical number rests on it.
+   ⚠️ **Corrected 2026-12-21:** the reverse holds. Channel 0 carries the infrared light, and channel 1
+   carries the red light (§1.2④, §3.1).
 2. **Measure the rate — now a one-line change.** §1.2③ showed the buffers TILE, so `fs = 102 / poll
    interval`; the probe simply has to record a timestamp per poll. (The count-varies-with-spacing test is
    redundant: 102 was constant across every spacing tried, which is why tiling — not the count — is what
@@ -495,6 +522,12 @@ link the way a failed vitals poll does — an experimental stream may not cost a
    dead.** This item was already invalidated by §1.3 (no cardiac AC ⇒ no ratio-of-ratios; the ~1-point
    agreement was the one-saturation coincidence this brief warns about elsewhere), but it still read
    "unblocked", so the DC fallback was measured before letting the hope die politely:
+
+   > ⚠️ **Correction, 2026-12-21 — the route is not dead.** Both measurements below read August
+   > captures. Those captures kept about half of the samples, with a gap after each reply (§3.2), so the
+   > verdict measured gapped files. Each channel has a cardiac peak at the pleth heart rate in most clean
+   > windows (§1.3), so a ratio-of-ratios has a cardiac part to read. The figures below stay as history,
+   > and the source of this note is a rig-only re-look, 2026-12-21.
 
    **Cardiac route (ratio-of-ratios): dead by §1.3** — R is defined on the cardiac AC, and the
    time-locked per-buffer cross-correlation against the *simultaneous* `0x03` pleth equals a
@@ -551,3 +584,5 @@ link the way a failed vitals poll does — an experimental stream may not cost a
    thresholds and vibration strength with a JSON payload. If `e8fb…` has an analogue, it is a far
    cleaner settings route than the byte-poking that found `0x83` buzzing the ring, and it would replace
    guesswork with a documented surface. Cheap to test the moment the ring is reachable.
+
+VERIFIED-BY tests/dex-tests.js#the ring raw file — its axis is the reply arrivals
