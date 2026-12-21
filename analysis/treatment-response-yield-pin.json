@@ -1007,9 +1007,9 @@
       "reason": "The waveform SpO2 trend cuts a run of more than 150 rows into 100-row pieces, so a spread-stamp ring stream still gives one buffer for each reply (board #18241). The page never calls the trend. The paper-scale rerun holds 233 tx / 239 flat, so the counts did not move."
     }
   ],
-  "measuredAt": "2026-12-21T04:55:16.849Z",
+  "measuredAt": "2026-12-21T05:52:42.538Z",
   "producedBy": {
     "tool": "tools/treatment-response-yield-pin.mjs",
-    "commit": "425907056"
+    "commit": "13ab86315"
   }
 }
