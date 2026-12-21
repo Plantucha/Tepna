@@ -17,7 +17,7 @@
   "detector": {
     "oxy": {
       "synth-gen.js": "fe16031df86b",
-      "cohort-gen.js": "f80cbb02a8f6",
+      "cohort-gen.js": "097d53a57de1",
       "kernel-constants.js": "a76d3b2e9397",
       "clock.js": "14cfe2fde372",
       "clock-seam.js": "2f0de1c7c5c7",
@@ -28,7 +28,7 @@
     },
     "pulse": {
       "synth-gen.js": "fe16031df86b",
-      "cohort-gen.js": "f80cbb02a8f6",
+      "cohort-gen.js": "097d53a57de1",
       "kernel-constants.js": "a76d3b2e9397",
       "clock.js": "14cfe2fde372",
       "clock-seam.js": "2f0de1c7c5c7",
@@ -977,11 +977,18 @@
       "old": "5cccaaa6f24d",
       "new": "aec2ee2b17dd",
       "reason": "Fragmentation follows its paper (PHYSIONET-SOFTWARE-ORACLES section 4): a level step breaks a run. rMSSD does not change. The paper-scale rerun holds 233 tx / 239 flat, so the counts did not move."
+    },
+    {
+      "date": "2026-12-21",
+      "file": "cohort-gen.js",
+      "old": "f80cbb02a8f6",
+      "new": "097d53a57de1",
+      "reason": "An injected finger-off row keeps its measured motion and no longer writes a hard 0 (Tern #18162). The paper-scale rerun holds 233 tx / 239 flat, so the counts did not move."
     }
   ],
-  "measuredAt": "2026-12-19T14:47:04.493Z",
+  "measuredAt": "2026-12-21T02:03:04.181Z",
   "producedBy": {
     "tool": "tools/treatment-response-yield-pin.mjs",
-    "commit": "0da08520f"
+    "commit": "ee30ce851"
   }
 }

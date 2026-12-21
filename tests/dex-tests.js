@@ -60676,6 +60676,45 @@
        "not a function" and original matched mutant BY CONSTRUCTION. A probe that never runs the
        subject is indistinguishable from one that finds everything equivalent. That is why the group
        below asserts distinct outcomes per case rather than only "did it change". */
+    /* ── cohort-gen · AN INJECTED FINGER-OFF ROW KEEPS ITS MOTION (Tern #18162, Kestrel #18165) ────────
+       injectDropout blanked SpO₂ and PR and wrote a hard 0 into the motion field. The accelerometer keeps
+       measuring through a finger-off span, so that 0 read as a measured still second (§∅). */
+    group('cohort-gen · an injected dropout row keeps its measured motion', 'cohort-gen · dropout · absence · regression', function (T) {
+      var CG = env.CohortGen;
+      if (!CG || !CG._injectDropout) {
+        T.skip('CohortGen._injectDropout is available', 'cohort-gen.js is not loaded in this runner');
+        return;
+      }
+      var rows = ['time,spo2,pr,motion'];
+      for (var i = 0; i < 1000; i++) rows.push('t' + i + ',96,60,' + ((i % 4) + 1));
+      var out = CG._injectDropout(rows.join('\n'), 0.2, 7).split('\n');
+      var blanked = out.filter(function (l) {
+        return l.split(',')[1] === '--';
+      });
+      T.ok('ANTI-VACUITY · the injector blanked rows', blanked.length >= 20, blanked.length + ' row(s)');
+      T.ok(
+        'every blanked row keeps the non-zero motion of its source row',
+        blanked.every(function (l) {
+          var f = l.split(','),
+            n = +f[0].slice(1);
+          return f.length === 4 && f[3] === String((n % 4) + 1);
+        }),
+        blanked.slice(0, 3).join(' | ')
+      );
+      var bare = ['time,spo2,pr'];
+      for (var k = 0; k < 1000; k++) bare.push('t' + k + ',96,60');
+      var outBare = CG._injectDropout(bare.join('\n'), 0.2, 7).split('\n');
+      T.ok(
+        'a row with no motion field gets none, never a made-up 0',
+        outBare.some(function (l) {
+          return /,--,--$/.test(l);
+        }) &&
+          !outBare.some(function (l) {
+            return /,--,--,/.test(l);
+          })
+      );
+    });
+
     /* ════ THE PINNED YIELD — and WHICH of the two inputs moved ═══════════════════════════════════
        Residue `2026-09-22-cohort-gen-yield-moved-again`: at the paper's stated `nSubj 900, minN 10`
        the qualifying cohort read 269 intervention / 317 flat-control on 2026-09-16/17 and 233 / 239
