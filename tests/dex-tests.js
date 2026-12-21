@@ -41873,7 +41873,11 @@
       } catch (e) {
         lossy = { refused: e.reason, fs: e.fs };
       }
-      T.ok('a file that loses rows often still reads 200 Hz and is not refused', !!(lossy && lossy.rawAxis && Math.abs(lossy.fs - 200) < 0.3), JSON.stringify(lossy && (lossy.refused ? lossy : { fs: lossy.fs })));
+      T.ok(
+        'a file that loses rows often still reads 200 Hz and is not refused',
+        !!(lossy && lossy.rawAxis && Math.abs(lossy.fs - 200) < 0.3),
+        JSON.stringify(lossy && (lossy.refused ? lossy : { fs: lossy.fs }))
+      );
       T.eq('…and each of its 11 losses stays a gap', lossy && lossy.rawAxis ? lossy.rawAxis.losses : null, 11);
       var small = P.parsePPG(raw(N, { lossAt: 200, lossMs: 60, jit: 0.25 }));
       T.eq('a 60 ms step is arrival noise, not a loss', small.rawAxis.losses, 0);
