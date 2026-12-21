@@ -62,12 +62,31 @@ one to know what shipped and what is still owed.
 
 - [x] **#1609 LANDED 2026-08-21T04:39:49Z** → this brief is DONE. Flipped 2026-08-26; it sat
       IN-PROGRESS for five days after its own gate was satisfied.
-- [ ] **Post-#1596 re-fit**: contiguous double-drain nights should steepen the converted slope
+- [x] **Post-#1596 re-fit**: contiguous double-drain nights should steepen the converted slope
       toward the literature's −25 %/R family and lift r toward 0.7–0.9. If they do not, re-examine
       the functional claim, not the calibration constants.
       ⚠️ **This unit now also carries the sweep** (ruling 2026-08-27, below): build it as your OWN
       apparatus and select AFRESH — that is a **supersession, not a re-check**, so it is not owed a
       comparison against the lost original. **Commit it when its output reaches the decision.**
+
+      **DONE 2026-12-21 (Osprey; source: a rig-only bench, 2026-12-21).** Method facts only:
+      - The population is the full capture nights from September onward, with the ring's live
+        SpO₂ as the reference. A SHA-256 hash of each night name split the nights into two halves.
+        A commit held the split and the decision rule before any value was read.
+      - A new sweep apparatus selected the configuration on one half only, by leave-one-night-out.
+        The grid held three AC estimators, both ratio orientations, two window widths, four lags and
+        a motion gate.
+      - Mode 1 is the shipped per-night fit. Mode 2 is one line fitted on one half and tested on
+        the other. Each leg reports the error over all windows and over windows where the ring reads
+        92 or less, with a flat guess beside it.
+      - **Verdict: mode 1 stays.** Over all windows the cross-fitted line beats a flat guess.
+        The low leg is NOT_EVALUABLE: the test half holds too few windows where the ring reads 92 or
+        less. The committed rule needs both legs, so `spo2WaveformTrend` does not change.
+      - Every result is agreement with the ring, not accuracy, because the ring computes its SpO₂
+        from the same photodiodes.
+      - That bench holds the apparatus in a commit beside its rules. No figure, night name or fitted
+        constant is in this repository.
+      - The low-SpO₂ question stays open. It needs nights that hold desaturations.
 - [ ] **Sunlight spectral test** (field-gated): the channel-identity confirmation the functional
       sign cannot give.
 - [ ] **LUT recovery**: per-beat R (not buffer-wise), then fit the firmware's fixed R→SpO₂ curve
