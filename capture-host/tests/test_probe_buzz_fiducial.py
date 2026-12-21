@@ -63,11 +63,19 @@ _SPREAD = tuple(80 + (i % 2) * 40 for i in range(20))
 
 
 # ── back_time: the daemon's arrival back-timing, reproduced ─────────────────────────────────────────
-def test_back_time_spreads_records_across_the_span():
-    bt = back_time(_recs(5, 0), 100.0, 1.0)
+def test_back_time_spreads_records_across_the_time_since_the_previous_reply():
+    bt = back_time(_recs(5, 0), 100.0, 99.0)
     assert len(bt) == 5
     assert abs(bt[-1][0] - 100.0) < 1e-9  # last record at arrival
-    assert abs(bt[0][0] - 99.0) < 1e-9  # earliest one span before it
+    assert abs(bt[0][0] - 99.2) < 1e-9  # one step after the previous reply, never on it
+
+
+def test_back_time_without_a_previous_reply_puts_every_record_at_arrival():
+    assert [r[0] for r in back_time(_recs(3, 0), 100.0)] == [100.0, 100.0, 100.0]
+
+
+def test_back_time_after_a_clock_step_back_puts_every_record_at_arrival():
+    assert [r[0] for r in back_time(_recs(3, 0), 100.0, 101.0)] == [100.0, 100.0, 100.0]
 
 
 def test_back_time_empty_buffer_is_empty():
@@ -75,7 +83,7 @@ def test_back_time_empty_buffer_is_empty():
 
 
 def test_back_time_single_record_lands_at_arrival():
-    bt = back_time(_recs(1, 3), 50.0, 1.0)
+    bt = back_time(_recs(1, 3), 50.0, 49.0)
     assert bt == [(50.0, 1000, 2000, 3)]
 
 
@@ -296,10 +304,10 @@ def test_a_decoy_frame_is_filtered_not_collected(tmp_path, monkeypatch, capsys):
 
 
 # ── locate_artifact: the numbers it REPORTS, not only the verdict it reaches ───────────────────────
-def test_back_time_two_records_are_one_whole_span_apart():
-    """A one-buffer reply of two records is rare and legal. `max(n - 1, 1)` is the step's divisor: at a
-    floor of 2 the pair lands half a span apart and both back-times are wrong."""
-    assert [r[0] for r in back_time(_recs(2, 0), 100.0, 1.0)] == [99.0, 100.0]
+def test_back_time_two_records_split_the_span_in_two():
+    """A reply of two records is rare and legal. The step is the span over the records, so the first
+    record sits half the span after the previous reply and the second at arrival."""
+    assert [r[0] for r in back_time(_recs(2, 0), 100.0, 99.0)] == [99.5, 100.0]
 
 
 def test_the_window_edges_are_closed_at_the_bottom_and_open_at_the_top():

@@ -910,13 +910,24 @@ def wave_poll_mode(cfg: dict | None, log_warn=None) -> str:
     return O2WAVE_POLL_DUAL
 
 
-# How much real time one raw dual-wavelength buffer covers. NOT a rate and not derived from one: the
-# reply is polled once per vitals cycle, so its records span the interval since the previous poll. The
-# ring caps the buffer (102 records every time, whatever the spacing), so when the poll is slower than
-# the true rate the buffer is FULL and this span over-states what it covers — samples were dropped
-# before we asked. Recorded that way on purpose: an honest 1 s span across a full buffer is a visible
-# rate error a reader can find, where a fabricated per-sample rate would hide it.
-_RT_PPG_SPAN_S = 1.0
+def _ppg2w_stamps(arrival: _dt.datetime, prev: _dt.datetime | None, n: int) -> list[_dt.datetime]:
+    """Host stamps for the `n` records of one raw dual-wavelength reply (cmd 0x05), back-timed from ARRIVAL.
+
+    The records span the interval since the PREVIOUS 0x05 reply of the same link, so the step is that
+    interval over the records — never a nominal rate, which the ring does not report. Each reply drains
+    the buffer: 3000 reply pairs held 0 overlapping samples (work thread of the fleet board, entry 18229),
+    so the interval is what one reply covers. A fixed 1 s span stood here until 2026-12-21. The host polls about every 0.5 s, so every
+    reply then started about 0.5 s before the previous one ended, and the file was not monotonic.
+
+    The first reply of a link has no previous arrival, so its records all take the arrival stamp: a span
+    that was not measured is not invented. A wall clock that stepped back gives a span of zero for the
+    same reason. A poll slower than the buffer fills spreads the kept records over the whole interval;
+    the rate error is then visible in the file, where a fabricated rate would hide the drop.
+    """
+    if prev is None:
+        return [arrival] * n
+    step = max(arrival - prev, _dt.timedelta(0)) / n
+    return [arrival - (n - 1 - i) * step for i in range(n)]
 
 
 # The configured rate is a STARTING GUESS, not the sample clock (CAPTURE-HOST-DEEP-AUDIT §A3), and the
@@ -6871,6 +6882,7 @@ class _OxyiiLink:
     _rtc_due: list[bool]
     _storm_hit: list[float | None]
     _acc_unexpected: list[bool]
+    _ppg2w_prev: list[_dt.datetime | None]
     _auth_seen: list[bool]
     _auth_payload: list[bytes | None]
     _auth_unknown: list[bool]
@@ -6888,7 +6900,7 @@ def _oxyii_nonlive_frame(cx: _OxyiiLink, r) -> bool:
     rtcwr, oxy_arr_wr, ppg2wr, plethawr, accrawwr = cx.rtcwr, cx.oxy_arr_wr, cx.ppg2wr, cx.plethawr, cx.accrawwr
     _ring_gate, identity_seen = cx._ring_gate, cx.identity_seen
     _auth_seen, _auth_payload, _auth_unknown = cx._auth_seen, cx._auth_payload, cx._auth_unknown
-    _cfg_expect, _acc_unexpected = cx._cfg_expect, cx._acc_unexpected
+    _cfg_expect, _acc_unexpected, _ppg2w_prev = cx._cfg_expect, cx._acc_unexpected, cx._ppg2w_prev
     # RING RTC READBACK (GET_INFO [24:31], readable since 2026-08-19). Publishes the
     # ring-vs-host offset so a 0xC0 push that failed to land is VISIBLE on the monitor
     # rather than silently trusted. An unset/out-of-range RTC publishes None — absence,
@@ -7142,7 +7154,7 @@ def _oxyii_nonlive_frame(cx: _OxyiiLink, r) -> bool:
                 if accrawwr:  # pragma: no branch
                     # EVERY RECORD IN A FRAME CARRIES THE FRAME'S ARRIVAL STAMP, and
                     # that is deliberate rather than lazy. `ppg2w` back-times its
-                    # records across `_RT_PPG_SPAN_S` because that span was MEASURED;
+                    # records across the time since its previous reply because that span is MEASURED;
                     # no equivalent exists for 0x14. The frames are device-PUSHED, so
                     # their cadence is not set by our poll and has never been
                     # characterised — the first observation (2026-09-03) showed an
@@ -7214,16 +7226,15 @@ def _oxyii_nonlive_frame(cx: _OxyiiLink, r) -> bool:
             BUS.push("o2pletha", [[_v] for _v, _ in _recs])
     if r and r[0] == oxyii.OP_RT_PPG and ppg2wr:
         recs = oxyii.parse_rt_ppg(r[1])
+        # Every reply drains the buffer, an empty one too, so every arrival starts the next span.
+        arr2, prev2 = _now(), _ppg2w_prev[0]
+        _ppg2w_prev[0] = arr2
         if recs:
-            arr2 = _now()
-            # Back-timed from ARRIVAL across the buffer, exactly as the 125 Hz pleth
-            # is — the ring stamps nothing, so a device time does not exist to use.
-            # The step is the BUFFER SPAN divided by its records, not a nominal rate:
-            # no rate is known here (see oxyii.parse_rt_ppg), and inventing one is
-            # what the O2PPG grid already had to be rescued from.
-            step = _RT_PPG_SPAN_S / max(len(recs) - 1, 1)
-            for i, (a, b, mo) in enumerate(recs):
-                ph = arr2 - _dt.timedelta(seconds=(len(recs) - 1 - i) * step)
+            # Back-timed from ARRIVAL across the time since the previous reply — the
+            # ring stamps nothing, so a device time does not exist to use. No rate is
+            # known here (see oxyii.parse_rt_ppg), and inventing one is what the
+            # O2PPG grid already had to be rescued from. See `_ppg2w_stamps`.
+            for ph, (a, b, mo) in zip(_ppg2w_stamps(arr2, prev2, len(recs)), recs, strict=True):
                 # sensor_ns = 0: the ring exposes NO device clock on this opcode, and
                 # the 125 Hz pleth's O2PpgGrid cannot be borrowed — it is built on a
                 # MEASURED 125 Hz step, so reusing it here would stamp this stream
@@ -8035,6 +8046,8 @@ async def run_oxyii(dev: dict, root: str):
                 # because `[None]` alone infers list[None] and the write that fills it is in the handler.
                 _storm_hit: list[float | None] = [None]
                 _acc_unexpected = [False]  # latch: warn ONCE per link about an ACC push nobody asked for
+                # the arrival of the previous raw dual-wavelength reply; a new link starts with none
+                _ppg2w_prev: list[_dt.datetime | None] = [None]
                 # THE RING'S HONEST LIVENESS SIGNAL — `frames`, hoisted above the try so the barren-
                 # connect check can still read it after this block is gone. Not rows: vitals
                 # legitimately stop the moment the ring leaves the finger (spo2 goes None) while the
@@ -8095,6 +8108,7 @@ async def run_oxyii(dev: dict, root: str):
                     _rtc_due=_rtc_due,
                     _storm_hit=_storm_hit,
                     _acc_unexpected=_acc_unexpected,
+                    _ppg2w_prev=_ppg2w_prev,
                     _auth_seen=_auth_seen,
                     _auth_payload=_auth_payload,
                     _auth_unknown=_auth_unknown,
