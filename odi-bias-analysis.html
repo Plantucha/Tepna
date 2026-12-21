@@ -15454,6 +15454,10 @@ if (window.OxyDex && window.OxyDex.setHooks) window.OxyDex.setHooks({ upVO2categ
    *  no device series → 'no co-recorded device SpO₂ (self-calibration impossible)';
    *  < 40 usable bins → 'too little paired data'; |r| < 0.3 → 'ratio does not track this session'.
    *  The r floor is the honesty gate — an uncalibratable session must not render a trend. */
+  /** The longest run `spo2WaveformTrend` reads as one reply, and the piece size it cuts a longer run
+   *  into. See the comment at their use. */
+  var W2_RUN_MAX = 150,
+    W2_PIECE = 100;
   function spo2WaveformTrend(rec, spo2Rows, opts) {
     opts = opts || {};
     var binS = opts.binS || 60;
@@ -15511,13 +15515,28 @@ if (window.OxyDex && window.OxyDex.setHooks) window.OxyDex.setHooks({ upVO2categ
       var s = sp[sec] != null ? sp[sec] : sp[sec - 1] != null ? sp[sec - 1] : sp[sec + 1];
       if (s != null && isFinite(R) && R > 0) pts.push({ tMs: tm, R: R, s: s });
     };
+    /* ONE BUFFER IS ONE REPLY, ABOUT 100 ROWS — and a run longer than 150 rows holds more than one.
+       Until 2026-12-21 the capture-host back-timed every `cmd 0x05` reply over a fixed 1 s, so the stamps
+       stepped back at every reply and the split above found each reply. Since then it back-times a
+       reply over the time since the previous reply (work thread of the fleet board, entries 18229 and
+       18241): the stamps stay monotonic, and the writer keeps whole milliseconds only, so a reply
+       boundary leaves no step to split at. A run longer than `W2_RUN_MAX` rows is therefore cut into
+       `W2_PIECE`-row pieces. The archive measured the sizes on 678 files from August to December: a
+       reply holds 99 to 102 rows at the median, and 0.002 % to 0.3 % of the old buffers ran past 150
+       rows, each one two or four replies that a forward step of about one mode joined. Those pieces are
+       one reply again; every other old buffer is unchanged. A remainder under 90 rows is dropped by
+       `flush`, as a short reply always was. */
+    var flushRun = function (b) {
+      if (b.length <= W2_RUN_MAX) return flush(b);
+      for (var c = 0; c < b.length; c += W2_PIECE) flush(b.slice(c, c + W2_PIECE));
+    };
     for (i = 0; i < d.length; i++) {
       if (Math.abs(d[i] - modal) >= 3) {
-        flush(rows.slice(s0, i + 1));
+        flushRun(rows.slice(s0, i + 1));
         s0 = i + 1;
       }
     }
-    flush(rows.slice(s0));
+    flushRun(rows.slice(s0));
     // 60 s MEAN bins (sweep winner — mean beats median at every bin width, marginal 0.549 vs 0.482)
     var bins = {},
       kk;
