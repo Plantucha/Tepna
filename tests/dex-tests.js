@@ -41346,7 +41346,7 @@
       var walk = function (sec) {
         return 90 + (Math.floor(sec / 15) % 8);
       }; // SpO2 walks 90..97 per 15 s
-      var mk = function (track, decayAfterSec, nextReplyMs) {
+      var mk = function (track, decayAfterSec, nextReplyMs, tie) {
         var rows = [],
           spo2 = [],
           t = t0;
@@ -41358,7 +41358,7 @@
           var tracking = track && !(decayAfterSec != null && sec >= decayAfterSec); // planted decay: flat past the cut
           var amp0 = tracking ? 50 * (1 + 0.05 * (sLead - 93)) : 50; // ch0 AC encodes SpO2 when tracking
           for (var i = 0; i < 100; i++) {
-            rows.push({ tMs: t + i * 10, ch0: 100000 + amp0 * Math.sin(i / 6), ch1: 200000 + 50 * Math.sin(i / 6), motion: 0 });
+            rows.push({ tMs: tie ? t + 990 : t + i * 10, ch0: 100000 + amp0 * Math.sin(i / 6), ch1: 200000 + 50 * Math.sin(i / 6), motion: 0 });
           }
           t += nextReplyMs || 1005; // re-anchor jump splits buffers; 1000 leaves none (the spread form)
         }
@@ -41389,6 +41389,17 @@
       if (resS.usable) {
         T.ok('…and its self-calibration r is as strong as the stepped form', resS.calib.r > 0.8, 'r=' + resS.calib.r);
         T.ok('…and its trend median lands inside the SpO2 walk band', resS.summary.medianSpo2w > 89 && resS.summary.medianSpo2w < 98, String(resS.summary.medianSpo2w));
+      }
+      // ── the arrival-tie form (capture-host since entry 18267 of the board's work thread): every row of a
+      //    reply takes the reply's arrival, so the modal step is 0 and a reply ends at the jump. A buffer
+      //    with a span of zero must still read. ──
+      var gt = mk(true, null, 1000, true);
+      var resT = P.spo2WaveformTrend(gt.rec, gt.spo2);
+      T.ok('arrival ties give one buffer for each reply (usable)', resT.usable === true, resT.reason || '');
+      if (resT.usable) {
+        T.ok('…and its self-calibration r is as strong as the stepped form', resT.calib.r > 0.8, 'r=' + resT.calib.r);
+        T.ok('…and its trend median lands inside the SpO2 walk band', resT.summary.medianSpo2w > 89 && resT.summary.medianSpo2w < 98, String(resT.summary.medianSpo2w));
+        T.eq('…and it reads the same buffers as one reply each in the spread form', JSON.stringify([resT.bins.length, resT.calib.n]), JSON.stringify([resS.bins.length, resS.calib.n]));
       }
       // ── 1 Hz signal + firmware comparator (ECGDex alignFirmwareRR pattern transposed) ──
       if (res.usable) {
@@ -41785,7 +41796,8 @@
         return;
       }
       // Replies of 100 rows at 200 Hz. A reply arrives late by a repeating jitter, and the writer spreads
-      // its rows evenly between the previous arrival and this one, as the capture host does.
+      // its rows back from the arrival over a step that follows the jitter. With `o.tie` every row of a
+      // reply takes its arrival, as the capture-host writes since entry 18267 of the board's work thread.
       var JIT = [0, 22, -14, 35, -30, 12, 40, -8, 18, -25, 6];
       var T0 = Date.UTC(2026, 8, 5, 22, 30, 0);
       function raw(nRep, o) {
@@ -41798,7 +41810,7 @@
           var end = 500 * (k + 1) + lost + jit;
           var step = (500 + jit / 2) / 100;
           for (var j = 0; j < 100; j++, s++) {
-            var at = new Date(T0 + Math.round(end - (99 - j) * step));
+            var at = new Date(T0 + Math.round(o.tie ? end : end - (99 - j) * step));
             var stamp = at.toISOString().slice(0, o.noFrac ? 19 : 23);
             var v = Math.sin((2 * Math.PI * (s + lost / 5)) / 200);
             out += stamp.replace('T', o.space ? ' ' : 'T') + ';' + (o.ns || '') + ';' + (90000 - Math.round(3000 * v)) + ';' + (15000 - Math.round(900 * v)) + ';0\n';
@@ -41833,6 +41845,12 @@
       T.eq('the gap is ONE step, at the reply boundary', JSON.stringify(big), '[20000]');
       T.ok('the rate is not diluted by the gap', Math.abs(b.fs - 200) < 0.3, String(b.fs));
       T.ok('rows after the gap sit at their own time', Math.abs(b.relSec[b.n - 1] - b.relSec[0] - (N * 0.5 + 5)) < 0.1, String(b.relSec[b.n - 1] - b.relSec[0]));
+      var ti = P.parsePPG(raw(N, { tie: true }));
+      T.ok('arrival ties: the axis is built from the reply ends', !!(ti.rawAxis && ti.rawAxis.ok) && Math.abs(ti.rawAxis.replies - N) <= 1, JSON.stringify(ti.rawAxis));
+      T.ok('…the rate is the arrival rate, 200 Hz', Math.abs(ti.fs - 200) < 0.3, String(ti.fs));
+      T.eq('…and a clean file loses nothing', ti.rawAxis.losses + '/' + ti.rawAxis.lostMs, '0/0');
+      var tl = P.parsePPG(raw(N, { tie: true, lossAt: 200, lossMs: 5000 }));
+      T.ok('arrival ties: one loss of rows is one loss of about its own size', tl.rawAxis.losses === 1 && Math.abs(tl.rawAxis.lostMs - 5000) < 25, JSON.stringify(tl.rawAxis));
       var small = P.parsePPG(raw(N, { lossAt: 200, lossMs: 60, jit: 0.25 }));
       T.eq('a 60 ms step is arrival noise, not a loss', small.rawAxis.losses, 0);
       var z = P.parsePPG(raw(N, { ns: '0' }));
