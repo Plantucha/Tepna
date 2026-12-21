@@ -18309,8 +18309,11 @@ const OxyDex = window.OxyDex;
       for (var j = 0; j < perBurst; j++) {
         var idx = 1 + start + j;
         if (idx >= lines.length) break;
-        var t = lines[idx] && lines[idx].split(',')[0];
-        if (t) lines[idx] = t + ',--,--,0';
+        /* §∅ — A FINGER-OFF SPAN BLANKS THE OPTICAL COLUMNS ONLY. The accelerometer keeps measuring, so
+           the motion field of the row stays, as synth-gen.js writes it for its own dropout spans. A hard
+           0 here read as "measured, and still". A row with no motion field keeps none. */
+        var f = lines[idx] ? lines[idx].split(',') : [];
+        if (f[0]) lines[idx] = f[0] + ',--,--' + (f.length > 3 ? ',' + f[3] : '');
       }
     }
     return lines.join('\n');
@@ -18592,7 +18595,8 @@ const OxyDex = window.OxyDex;
     sampleProfile: sampleProfile,
     buildNightConfigs: buildNightConfigs,
     buildCpapEdfSet: buildCpapEdfSet,
-    _mulberry32: mulberry32
+    _mulberry32: mulberry32,
+    _injectDropout: injectDropout
   };
 })(typeof window !== 'undefined' ? window : this);
 
