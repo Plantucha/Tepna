@@ -1,0 +1,394 @@
+# tepna-capture — night_edf.py
+# Copyright 2026 Michal Planicka · SPDX-License-Identifier: Apache-2.0
+#
+# A night folder's raw ECG and PPG streams → one EDF+D file per stream file. Sleep-scoring and signal
+# tools (EDFbrowser, MNE, YASA) read EDF+; none of them reads the Polar-Sensor-Logger text layout.
+#
+# EDF has no null, so three rules carry the house contracts into it:
+#
+# 1. ABSENCE IS NULL (CLAUDE.md §∅). EDF+D ("discontinuous") gives every data record its own onset. An
+#    unreadable row, a device-clock gap or a SEAMS row ends a run, and the next record starts at its own
+#    onset. No sample is invented: a run's tail shorter than one record is DROPPED AND COUNTED in the
+#    manifest, never padded.
+# 2. VALIDITY TRAVELS. Each span of the stream's RUNS sidecar becomes an EDF+ annotation over the same
+#    samples (`first_index`, `n_samples` are data-row positions in the stream file), so a stuck run stays
+#    marked in the export. A span whose index is ABSENT is counted and named at the file start.
+# 3. THE HOST AXIS GOVERNS THE RATE (Clock Contract §7). Device stamps place the samples inside a run.
+#    A record's onset is its first sample's device time plus the host-minus-device offset read off an
+#    axis: one anchor a minute (the median of that minute's per-record offsets), a RUNNING MEDIAN of
+#    width 21 over the anchors (never a fit), linear between anchors and flat outside them. A run with
+#    fewer than three distinct record stamps is refused: it carries no second clock to read.
+#    Measured on one real night: per-second anchors let BLE arrival jitter move onsets by up to 129 ms.
+#
+# Run it off the capture box or in daytime: it reads every row of every stream (no heavy job while a
+# night records). It writes only under --out, never into the night folder.
+from __future__ import annotations
+
+import argparse
+import bisect
+import datetime
+import json
+import os
+import re
+import statistics
+import struct
+import sys
+from array import array
+from collections import Counter
+
+AXIS_WIN = 21  # as `CK_AXIS_WIN` in clock.js — running-median width in anchors, odd so the median is a sample
+MIN_ANCHORS = 3  # Clock Contract §7: refuse an axis below three anchors
+AXIS_BLOCK = 60  # records per host anchor: one anchor a minute, the median of that minute's offsets
+RECORD_S = 1  # one-second data records: every supported rate is a whole number of samples a second
+STEP_TOL = 1.5  # a device step longer than 1.5 sample periods per elapsed row is a gap
+PSL_HEAD = ("Phone timestamp", "sensor timestamp [ns]")
+CLOCK_COLUMNS = frozenset({"timestamp [ms]"})  # H10 ECG: device time in ms, derived from the ns column, not a signal
+STREAMS = ("ECG", "PPG")
+MONTHS = ("JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC")
+
+_STAMP = re.compile(r"(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.(\d{1,3}))?$")
+_NAME = re.compile(r"^(?P<model>.+?)_[^_]+_(?P<stamp>\d{14})_(?P<kind>[A-Z0-9]+)\.txt$")
+_UNIT = re.compile(r"^(.*?)\s*\[(.*)\]$")
+_PMD_RATE = re.compile(r"^# pmd stream=\S+ .*\brate=(\d+)\b")
+
+
+def floating_ms(text: str) -> int | None:
+    """A zone-free ISO stamp → floating wall-clock ms (Clock Contract §1), or None. Regex and
+    range-checked components, never `Date.parse`-style guessing."""
+    m = _STAMP.match(text)
+    if m is None:
+        return None
+    y, mo, d, hh, mi, ss = (int(g) for g in m.groups()[:6])
+    try:
+        dt = datetime.datetime(y, mo, d, hh, mi, ss, tzinfo=datetime.timezone.utc)
+    except ValueError:
+        return None
+    return int(dt.timestamp()) * 1000 + int((m.group(7) or "0").ljust(3, "0"))
+
+
+def _row(fields: list[str], width: int, cols: list[int]) -> tuple[int, int, list[int]] | None:
+    """(host_ms, device_ns, values of the signal columns `cols`) of one data row, or None when any of
+    those fields is absent or unreadable."""
+    if len(fields) != width:
+        return None
+    try:
+        nums = [int(fields[c]) for c in [1] + cols]
+    except ValueError:
+        return None
+    host = floating_ms(fields[0])
+    return None if host is None else (host, nums[0], nums[1:])
+
+
+class Stream:
+    """The readable rows of one stream file. `pos[i]` is row i's data-row position in the file, so an
+    absent row is a jump in `pos`, never a placeholder value."""
+
+    def __init__(self, names: list[str]):
+        self.names = names
+        self.pos = array("q")
+        self.host_ms = array("q")
+        self.dev_ns = array("q")
+        self.values = [array("q") for _ in names]
+        self.rows = 0  # every data row the file holds, readable or not
+
+
+def read_stream(path: str) -> Stream | None:
+    """Parse a PSL-layout stream file, or None when its header is not that layout. A `#` line above
+    the header (the O2Ring `# timebase=` note) is a comment, as it is between rows."""
+    with open(path, encoding="utf-8", newline="") as fh:
+        head: list[str] = []
+        for line in fh:  # a for, never a while: a mutant of a while condition hangs the gate
+            if not line.startswith("#"):
+                head = line.rstrip("\r\n").split(";")
+                break
+        cols = [c for c in range(2, len(head)) if head[c] not in CLOCK_COLUMNS]
+        if tuple(head[:2]) != PSL_HEAD or not cols:  # an empty file leaves head empty
+            return None
+        st = Stream([head[c] for c in cols])
+        for line in fh:
+            if line.startswith("#"):
+                continue
+            got = _row(line.rstrip("\r\n").split(";"), len(head), cols)
+            if got is not None:
+                st.pos.append(st.rows)
+                st.host_ms.append(got[0])
+                st.dev_ns.append(got[1])
+                for col, v in zip(st.values, got[2]):
+                    col.append(v)
+            st.rows += 1
+    return st
+
+
+def split_runs(pos, dev_ns, rate: int, seams: set[int]) -> list[tuple[int, int]]:
+    """[(first, end)) index ranges of rows that form one continuous stretch of signal.
+
+    A run ends at an absent row, at a SEAMS row, on a device step backwards, or on a step longer than
+    STEP_TOL periods per row since the last distinct stamp. A stream that stamps a whole frame with
+    one value (Muse motion: three rows a stamp) repeats a stamp for at most one second of rows."""
+    tol_ns = STEP_TOL * 1e9 / rate
+    out: list[tuple[int, int]] = []
+    start = last_distinct = 0
+    for i in range(1, len(pos)):
+        step = dev_ns[i] - dev_ns[i - 1]
+        since = i - last_distinct
+        fits = 0 < step <= since * tol_ns if step else since < rate
+        cont = fits and pos[i] == pos[i - 1] + 1 and pos[i] not in seams
+        if not cont:
+            out.append((start, i))
+            start = i
+        if step or not cont:
+            last_distinct = i
+    if len(pos):
+        out.append((start, len(pos)))
+    return out
+
+
+def running_median(vals: list[float], width: int = AXIS_WIN) -> list[float]:
+    """The centred running median, its window clipped at the ends (flat outside the anchors)."""
+    h = width // 2
+    return [statistics.median(vals[max(0, i - h) : i + h + 1]) for i in range(len(vals))]
+
+
+def axis_offsets(dev_ms: list[float], offs: list[float], block: int = AXIS_BLOCK, width: int = AXIS_WIN) -> list[float]:
+    """The smoothed host-minus-device offset at each record. `dev_ms` rises within a run."""
+    cuts = range(0, len(offs), block)
+    xs = [statistics.median(dev_ms[k : k + block]) for k in cuts]
+    ys = running_median([statistics.median(offs[k : k + block]) for k in cuts], width)
+    out = []
+    for x in dev_ms:
+        j = bisect.bisect_right(xs, x)
+        if j == 0 or j == len(xs):
+            out.append(ys[min(j, len(ys) - 1)])
+        else:
+            out.append(ys[j - 1] + (ys[j] - ys[j - 1]) * (x - xs[j - 1]) / (xs[j] - xs[j - 1]))
+    return out
+
+
+def plan_records(st: Stream, runs, spr: int) -> tuple[list[int], list[float], Counter]:
+    """The first-row index and floating onset (ms) of every whole record, and the samples dropped."""
+    starts: list[int] = []
+    onsets: list[float] = []
+    dropped: Counter = Counter()
+    for a, b in runs:
+        firsts = list(range(a, b - spr + 1, spr))
+        if len({st.dev_ns[i] for i in firsts}) < MIN_ANCHORS:
+            dropped["under-3-anchors"] += b - a
+            continue
+        dropped["short-tail"] += (b - a) - len(firsts) * spr
+        dev_ms = [st.dev_ns[i] / 1e6 for i in firsts]
+        offs = axis_offsets(dev_ms, [st.host_ms[i] - d for i, d in zip(firsts, dev_ms)])
+        for i, off in zip(firsts, offs):
+            onset = st.dev_ns[i] / 1e6 + off
+            if onsets and onset <= onsets[-1]:
+                dropped["out-of-order"] += spr
+                continue
+            starts.append(i)
+            onsets.append(onset)
+    return starts, onsets, dropped
+
+
+def read_seams(path: str) -> set[int]:
+    """The data-row positions a SEAMS sidecar names, or an empty set when there is no sidecar."""
+    if not os.path.exists(path):
+        return set()
+    out: set[int] = set()
+    with open(path, encoding="utf-8") as fh:
+        for line in fh:
+            f = line.split(";")
+            if len(f) > 1 and f[1].strip().isdigit():
+                out.add(int(f[1]))
+    return out
+
+
+def read_rate(base: str) -> int | None:
+    """The negotiated rate: the acquisition evidence first, then the SEAMS `# pmd` line."""
+    try:
+        with open(base + ".txt.meta.json", encoding="utf-8") as fh:
+            hz = json.load(fh)["acquisition_evidence"]["provenance"]["negotiated_hz"]
+        if isinstance(hz, int) and hz > 0:
+            return hz
+    except (OSError, ValueError, KeyError, TypeError):  # absent or malformed meta: fall through to SEAMS
+        pass
+    if os.path.exists(base + "SEAMS.txt"):
+        with open(base + "SEAMS.txt", encoding="utf-8") as fh:
+            for line in fh:
+                m = _PMD_RATE.match(line)
+                if m and int(m.group(1)) > 0:
+                    return int(m.group(1))
+    return None
+
+
+def runs_annotations(path: str, st: Stream, starts, onsets, spr: int, rate: int):
+    """RUNS spans → ([(record, onset_ms, duration_s, label)], counts). A span over no exported sample
+    is counted, not annotated: those samples are not in the file."""
+    out: list[tuple[int, float, float, str]] = []
+    counts: Counter = Counter()
+    if not os.path.exists(path):
+        return out, counts
+    with open(path, encoding="utf-8") as fh:
+        rows = [ln.rstrip("\r\n").split(";") for ln in fh if not ln.startswith("#")]
+    for f in rows[1:]:
+        if len(f) < 8 or not f[4].isdigit():
+            counts["unreadable"] += 1
+            continue
+        if not f[3].isdigit():
+            counts["unplaced"] += 1
+            continue
+        first, n = int(f[3]), int(f[4])
+        ga, gb = bisect.bisect_left(st.pos, first), bisect.bisect_left(st.pos, first + n)
+        j = bisect.bisect_right(starts, ga) - 1
+        if j < 0 or ga >= starts[j] + spr:
+            j += 1
+            ga = starts[j] if j < len(starts) else gb
+        if ga >= gb:
+            counts["not-exported"] += 1
+            continue
+        out.append((j, onsets[j] + (ga - starts[j]) * 1000.0 / rate, n / rate, f"{f[7]}-run"))
+        counts["annotated"] += 1
+    return out, counts
+
+
+def _fit(value, width: int) -> bytes:
+    """One EDF header field. Overlong is an error, never a silent truncation."""
+    raw = str(value).encode("ascii")
+    if len(raw) > width:
+        raise ValueError(f"EDF field {value!r} is longer than {width}")
+    return raw.ljust(width, b" ")
+
+
+def scale(vals) -> tuple[int, int, float]:
+    """(physical min, physical max, quantum) for int16. A span within 65 535 maps one-to-one."""
+    lo, hi = min(vals), max(vals)
+    if hi - lo <= 65535:
+        return lo, lo + 65535, 1.0
+    return lo, hi, (hi - lo) / 65535
+
+
+def _tal(onset_s: float, duration_s: float | None = None, label: str = "") -> bytes:
+    dur = "" if duration_s is None else f"\x15{duration_s:.4f}"
+    return f"+{onset_s:.4f}{dur}\x14{label}\x14\x00".encode("utf-8")
+
+
+def write_edf(out_path: str, st: Stream, kind: str, model: str, rate: int, starts, onsets, notes, file_notes):
+    """Write the EDF+D file atomically (.part, then rename). Returns the per-channel quanta."""
+    spr = rate * RECORD_S
+    t0 = onsets[0] // 1000 * 1000
+    when = datetime.datetime.fromtimestamp(t0 / 1000, datetime.timezone.utc)  # getUTC* (§5)
+    per_rec: list[list[bytes]] = [[] for _ in starts]
+    for j, on, dur, label in notes:
+        per_rec[j].append(_tal((on - t0) / 1000, dur, label))
+    per_rec[0][:0] = [_tal((onsets[0] - t0) / 1000, None, n) for n in file_notes]
+    tal = [_tal((on - t0) / 1000) + b"".join(extra) for on, extra in zip(onsets, per_rec)]
+    ann_spr = (max(len(t) for t in tal) + 1) // 2
+    scales = [scale([col[i + k] for i in starts for k in range(spr)]) for col in st.values]
+    sigs = []
+    for name, (pmin, pmax, _q) in zip(st.names, scales):
+        m = _UNIT.match(name)
+        label, dim = (m.group(1), m.group(2)) if m else (name, "")
+        sigs.append((f"{kind} {label}"[:16], model, dim, pmin, pmax, -32768, 32767, spr))
+    sigs.append(("EDF Annotations", "", "", -1, 1, -32768, 32767, ann_spr))
+    rid = f"Startdate {when.day:02d}-{MONTHS[when.month - 1]}-{when.year} X X {model}"
+    hdr = b"".join(
+        [
+            _fit(0, 8),
+            _fit("X X X X", 80),
+            _fit(rid, 80),
+            _fit(when.strftime("%d.%m.%y"), 8),
+            _fit(when.strftime("%H.%M.%S"), 8),
+            _fit(256 * (len(sigs) + 1), 8),
+            _fit("EDF+D", 44),
+            _fit(len(starts), 8),
+            _fit(RECORD_S, 8),
+            _fit(len(sigs), 4),
+        ]
+        + [_fit(s[c], w) for c, w in ((0, 16), (1, 80), (2, 8), (3, 8), (4, 8), (5, 8), (6, 8)) for s in sigs]
+        + [_fit("", 80) for _ in sigs]
+        + [_fit(s[7], 8) for s in sigs]
+        + [_fit("", 32) for _ in sigs]
+    )
+    part = out_path + ".part"
+    with open(part, "wb") as fh:
+        fh.write(hdr)
+        for j, i in enumerate(starts):
+            for col, (pmin, pmax, _q) in zip(st.values, scales):
+                span = pmax - pmin
+                fh.write(
+                    struct.pack(f"<{spr}h", *(round((col[i + k] - pmin) * 65535 / span) - 32768 for k in range(spr)))
+                )
+            fh.write(tal[j].ljust(ann_spr * 2, b"\x00"))
+    os.replace(part, out_path)
+    return [q for _lo, _hi, q in scales]
+
+
+def export_file(path: str, out_dir: str) -> dict:
+    """One stream file → one EDF+D, and its manifest entry. A refusal names its reason."""
+    name = os.path.basename(path)
+    entry: dict = {"source": name, "edf": None, "refused": None}
+    m = _NAME.match(name)
+    st = read_stream(path)
+    if m is None or st is None:
+        entry["refused"] = "empty" if os.path.getsize(path) == 0 else "not-psl-layout"
+        return entry
+    if len(set(st.dev_ns)) < MIN_ANCHORS:
+        entry["refused"] = "no-device-clock"  # one constant device stamp (O2Ring writes 0): no second clock
+        return entry
+    base = path[: -len(".txt")]
+    rate = read_rate(base)
+    if rate is None:
+        entry["refused"] = "rate-unknown"
+        return entry
+    runs = split_runs(st.pos, st.dev_ns, rate, read_seams(base + "SEAMS.txt"))
+    starts, onsets, dropped = plan_records(st, runs, rate * RECORD_S)
+    dropped["absent-row"] = st.rows - len(st.pos)
+    entry.update(rate=rate, rows=st.rows, runs=len(runs), records=len(starts), dropped=dict(sorted(dropped.items())))
+    if not starts:
+        entry["refused"] = "no-whole-record"
+        return entry
+    notes, counts = runs_annotations(base + "RUNS.txt", st, starts, onsets, rate * RECORD_S, rate)
+    file_notes = [f"runs-{k} n={counts[k]}" for k in ("unplaced", "unreadable") if counts[k]]
+    out = os.path.join(out_dir, name[: -len(".txt")] + ".edf")
+    try:
+        quanta = write_edf(out, st, m.group("kind"), m.group("model"), rate, starts, onsets, notes, file_notes)
+    except ValueError as exc:
+        entry["refused"] = f"header-field: {exc}"
+        return entry
+    entry.update(edf=os.path.basename(out), runs_sidecar=dict(sorted(counts.items())))
+    entry["lossy"] = {n: q for n, q in zip(st.names, quanta) if q != 1.0}
+    return entry
+
+
+def export_night(night: str, out_dir: str, kinds=STREAMS) -> dict:
+    """Every ECG/PPG stream file of one night folder → EDF+D files and NIGHT-EDF.json under out_dir."""
+    os.makedirs(out_dir, exist_ok=True)
+    names = sorted(n for n in os.listdir(night) if (m := _NAME.match(n)) and m.group("kind") in kinds)
+    manifest = {
+        "schema": "tepna.night-edf/1",
+        "night": os.path.basename(os.path.normpath(night)),
+        "files": [export_file(os.path.join(night, n), out_dir) for n in names],
+    }
+    with open(os.path.join(out_dir, "NIGHT-EDF.json"), "w", encoding="utf-8") as fh:
+        json.dump(manifest, fh, indent=2)
+        fh.write("\n")
+    return manifest
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(description="Export a night's ECG and PPG streams as EDF+D files.")
+    ap.add_argument("night", help="the night folder")
+    ap.add_argument("--out", required=True, help="the output folder (never the night folder)")
+    ap.add_argument("--streams", default=",".join(STREAMS), help="stream kinds, comma-separated")
+    a = ap.parse_args(argv)
+    if not os.path.isdir(a.night):
+        print(f"night_edf: no folder {a.night}", file=sys.stderr)
+        return 2
+    if os.path.realpath(a.out) == os.path.realpath(a.night):
+        print("night_edf: --out must not be the night folder", file=sys.stderr)
+        return 2
+    m = export_night(a.night, a.out, tuple(a.streams.split(",")))
+    for f in m["files"]:
+        print(f"{f['source']}: {f['edf'] or 'REFUSED ' + str(f['refused'])}")
+    return 0
+
+
+if __name__ == "__main__":  # pragma: no cover
+    sys.exit(main())
