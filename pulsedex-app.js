@@ -24,6 +24,7 @@ const {
   nn50c,
   _pdPairs,
   _pdBreakMask,
+  pdPrematureBreak,
   _pdMadeMask,
   _pdRemovedCount,
   mxdmn,
@@ -778,6 +779,10 @@ function calculate() {
     _hb = _runEx.brk,
     _cut = _runEx.keep ? _hb : null;
   const _pairs = _pdPairs(_hv, _hb, _made && _runEx.keep ? Uint8Array.from(_runEx.keep, (i) => _made[i]) : _made);
+  /* The successive-difference metrics also skip each difference beside a premature beat, as the
+     export road does (`pdPrematureBreak` in pulsedex-dsp.js). `_hbD` indexes `_hv`, as `_hb` does. */
+  const _brkP = pdPrematureBreak(_brk, parsed.vals),
+    _hbD = pdExcludeRuns(a, _brkP, clean.refusedRuns).brk;
   const N = a.length;
   if (N < 10) {
     showErr('Fewer than 10 usable RR values found.');
@@ -843,9 +848,9 @@ function calculate() {
   // ── whole-record metrics ──
   const meanRR = mean(a),
     sdnn = _pdRefuses ? null : std(_hv),
-    rm = _pdRefuses ? null : rmssd(_hv, _hb),
-    pn = _pdRefuses ? null : pnn50(_hv, _hb),
-    nn50 = nn50c(_hv, _hb);
+    rm = _pdRefuses ? null : rmssd(_hv, _hbD),
+    pn = _pdRefuses ? null : pnn50(_hv, _hbD),
+    nn50 = nn50c(_hv, _hbD);
   const hr = +(60000 / meanRR).toFixed(1),
     cv = sdnn == null ? null : +((sdnn / meanRR) * 100).toFixed(2);
   const mx = +mxdmn(a).toFixed(1),
@@ -869,7 +874,7 @@ function calculate() {
        scan, so `windowVerdict` had no distribution to judge a window against and every window
        over a detected seam was kept (Tern batch 69 A1). */
     // 169 F1 — `flags` lets each window row publish the share the cleaner replaced inside it.
-    win = windowAnalysis(a, times, 300, { scan: _drop.windowScan, t0Ms: parsed.t0Ms, runs: clean.refusedRuns, flags: clean.flags, brk: _brk });
+    win = windowAnalysis(a, times, 300, { scan: _drop.windowScan, t0Ms: parsed.t0Ms, runs: clean.refusedRuns, flags: clean.flags, brk: _brk, brkD: _brkP });
     if (win.wins.length >= 3) {
       const rmA = win.wins.map((w) => w.rmssd),
         sdA = win.wins.map((w) => w.sdnn),
