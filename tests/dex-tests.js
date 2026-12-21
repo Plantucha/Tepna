@@ -41807,10 +41807,12 @@
         for (var k = 0; k < nRep; k++) {
           var lost = o.lossAt != null && k >= o.lossAt ? o.lossMs : 0;
           var jit = JIT[k % JIT.length] * (o.jit || 1);
-          var end = 500 * (k + 1) + lost + jit;
-          var step = (500 + jit / 2) / 100;
-          for (var j = 0; j < 100; j++, s++) {
-            var at = new Date(T0 + Math.round(o.tie ? end : end - (99 - j) * step));
+          var per = o.period || 500,
+            rows = o.rows || 100;
+          var end = per * (k + 1) + lost + jit;
+          var step = (per + jit / 2) / rows;
+          for (var j = 0; j < rows; j++, s++) {
+            var at = new Date(T0 + Math.round(o.tie ? end : end - (rows - 1 - j) * step));
             var stamp = at.toISOString().slice(0, o.noFrac ? 19 : 23);
             var v = Math.sin((2 * Math.PI * (s + lost / 5)) / 200);
             out += stamp.replace('T', o.space ? ' ' : 'T') + ';' + (o.ns || '') + ';' + (90000 - Math.round(3000 * v)) + ';' + (15000 - Math.round(900 * v)) + ';0\n';
@@ -41851,6 +41853,17 @@
       T.eq('…and a clean file loses nothing', ti.rawAxis.losses + '/' + ti.rawAxis.lostMs, '0/0');
       var tl = P.parsePPG(raw(N, { tie: true, lossAt: 200, lossMs: 5000 }));
       T.ok('arrival ties: one loss of rows is one loss of about its own size', tl.rawAxis.losses === 1 && Math.abs(tl.rawAxis.lostMs - 5000) < 25, JSON.stringify(tl.rawAxis));
+      // An August capture: one poll a second kept about 102 of the ring's 200 rows a second, so the rows
+      // of two replies join across a hole. The axis reads about 102 Hz, and the parse refuses by name.
+      var gapped;
+      try {
+        P.parsePPG(raw(N, { period: 1000, rows: 102 }));
+        gapped = { ok: true };
+      } catch (e) {
+        gapped = { ok: false, reason: e.reason, fs: e.fs };
+      }
+      T.eq('a ring raw file under 150 Hz kept only part of each reply and REFUSES as ring-reply-gapped', JSON.stringify([gapped.ok, gapped.reason]), '[false,"ring-reply-gapped"]');
+      T.ok('…and the refusal carries the rate it read, about 102 Hz', Math.abs(gapped.fs - 102) < 1, String(gapped.fs));
       var small = P.parsePPG(raw(N, { lossAt: 200, lossMs: 60, jit: 0.25 }));
       T.eq('a 60 ms step is arrival noise, not a loss', small.rawAxis.losses, 0);
       var z = P.parsePPG(raw(N, { ns: '0' }));
