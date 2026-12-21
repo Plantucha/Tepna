@@ -30,6 +30,106 @@ changesets.)
 
 ---
 
+## [3.13.0] — 2026-12-21
+
+### Added
+- OxyDex shows the published Lapat A2a apnoea estimate. The AHI chip, the night summary, the report line and the guide read `ahiEst.ahiLapatA2a`. Its grade is `emerging`. A refused estimate shows its named reason. (`LAPAT-OXYDEX-PORT-2026-12-18-BRIEF.md`)
+- `tools/combinator.mjs` gives heart-rate variability from the ECG, the Verity and the ring. The two pulse sources share an error, so the tool prints limits of each error and no standard deviation. It also prints the ratio of each pulse source to the ECG. For each pair it prints a robust spread and the share of windows that differ by more than 0.3. A date that is not 8 digits now stops the run. (`COMBINATOR-2026-11-14-BRIEF.md`)
+- `tools/combinator.mjs --pool` compares the noise of each source in still and in moving windows. It reads the motion from the chest acceleration, and a night without a motion state names its reason. (`COMBINATOR-2026-11-14-BRIEF.md`)
+- `tools/combinator.mjs` reads the raw streams of one night and prints one table of heart rate and breathing rate. Each source gets a standard deviation from the pair differences, and no source is the truth. `--pool` does the same over many nights. (`COMBINATOR-2026-11-14-BRIEF.md`)
+- CPAPDex shows the shared signal-quality table above the key metrics. The table has six columns, one for each channel of the machine. (`SIGNAL-QUALITY-TABLE-2026-11-14-BRIEF.md`)
+- `tools/differentiator.mjs` reads the published verdict files of each night and names each figure that changed last night. A timer unit comes with it, and the owner enables it. (`NIGHTLY-CHANGE-DETECTION-2026-10-04-BRIEF.md`)
+- The Nights view has an *Event response* column. It opens a page that shows the heart rate around each breathing event that the CPAP scored. (`FUSION-REPORTS-2026-10-11-BRIEF.md`)
+- GlucoDex shows the shared signal-quality table above the key metrics. The table has one column, the glucose sensor. (`SIGNAL-QUALITY-TABLE-2026-11-14-BRIEF.md`)
+- The capture daemon records the raw-to-physical factor that a Polar device states in its START reply. `PMDNEG.csv` gains the columns `device_factor` and `start_params`, and the log names the stated factor. The decoder applies the same scale as before.
+- The Zenodo record of each release now links to Busit and to Lapat, two projects that use Tepna. `THIRD-PARTY.md` names
+- MotionDex shows the shared signal-quality table above the key metrics. The table has one column each for the armband accelerometer, the chest accelerometer, the gyroscope and the magnetometer. (`SIGNAL-QUALITY-TABLE-2026-11-14-BRIEF.md`)
+- The nightly solid-night verdict now names the input behind its figure. The verdict lists every device with its bands, the share of each one, and the largest one. A band that nobody could judge stands in the list with its reason. (`VERDICT-CONTRIBUTIONS-2026-10-04-BRIEF.md`)
+- OxyDex shows the shared signal-quality table above the results of each night. The table has one column each for SpO₂, pulse rate and motion. (`SIGNAL-QUALITY-TABLE-2026-11-14-BRIEF.md`)
+- Add `tools/pat-floor-delay.mjs`. It puts H10 R peaks and Verity pulse feet on one host clock through the radio delay floor of each device. (`RADIO-DELAY-FLOOR-2026-11-03-BRIEF.md`)
+- `tools/pat-movement-level.mjs` measures the absolute level of the pulse delay from movement that both accelerometers record. (`RADIO-DELAY-FLOOR-2026-11-03-BRIEF.md`)
+- `DexRadio.radioAxis` now gives a floor band beside its tail band. It says if the shortest radio delay of a stream holds a line. (`RADIO-DELAY-FLOOR-2026-11-03-BRIEF.md`)
+- The capture-host reads the ring clock once more every 10 minutes, at a point of the second that moves each time. The ring states whole seconds, so reads at one fixed point say little about its rate. (`SIGNAL-QUALITY-TABLE-2026-11-14-BRIEF.md`)
+- `tools/ring-flat-optics.mjs` reads the raw ring channels inside each flat stretch of the pulse signal. It states which stretches lost the light signal and in which ones the ring reports no finger. (`O2RING-RAW-DUAL-WAVELENGTH-FOLLOWUPS-2026-08-05-BRIEF.md`)
+- `tools/ring-stall-census.mjs` counts the daemon stalls that touch the worn ring, and it states the ring seconds that they cost. (`O2RING-FREEZE-SURVIVAL-2026-10-13-BRIEF.md`)
+- `tools/breathing-rate-study.mjs` scores the breathing rates of ECGDex and PpgDex against two effort belts. Its self-test uses made-up signals. The stamped method is in `pre-statements/2026-12-19-breathing-rate-study.md`. The tool opens no record without the stamps. No grade changes. (`DEX-EVIDENCE-STUDIES-2026-12-17-BRIEF.md`)
+- The Nights view has a *Breathing rate* column. It opens a page that compares the breathing rate of the chest strap with the CPAP flow. (`FUSION-REPORTS-2026-10-11-BRIEF.md`)
+- The unit watch now says when a host stops to take its package updates.
+- The nightly loss verdict names the input behind its figure. Each device and each cause of a gap during wear is one input of the unrecorded fraction. The inputs sum to the published fraction. (`VERDICT-CONTRIBUTIONS-2026-10-04-BRIEF.md`)
+- The Nights view has a *Mask leak* column. It opens a page that shows what SpO₂ does during each stretch of high mask leak. (`FUSION-REPORTS-2026-10-11-BRIEF.md`)
+- Add a mutation check on the changed lines of `capture.py` and `webmon.py`. (`MUTATION-SCOPED-GENERATION-2026-09-28-BRIEF.md`)
+- The Nights view has a *Trends* tab. It shows solid nights, breathing events, oxygen dips and heart-rate variability, week by week. (`FUSION-REPORTS-2026-10-11-BRIEF.md`)
+- **A new tool compares the beat statistics of three apps with the published definitions.** `tools/oracle-beat-statistics.mjs` reads public beat annotations. It computes fragmentation and sample entropy from the text of the papers, and it fails if one figure differs in the last printed digit. (`PHYSIONET-SOFTWARE-ORACLES-2026-10-04-BRIEF.md`)
+- The *Trends* tab shows the radio signal of each sensor beside its packet delay. (`FUSION-REPORTS-2026-10-11-BRIEF.md`)
+- **A new tool holds ECGDex and PulseDex against ECG records with known beats.** `tools/oracle-ecg-model.mjs` makes the records from a published model. Both guides now state how far one 5-minute LF/HF window strays by chance. (`PHYSIONET-SOFTWARE-ORACLES-2026-10-04-BRIEF.md`)
+- The *Trends* tab shows what delays the sensor packets. (`FUSION-REPORTS-2026-10-11-BRIEF.md`)
+
+### Changed
+- ECGDex lowers the grade of its AF screen from emerging to experimental. The two values that feed the screen, RR irregularity and ΔRR entropy, get the same grade. The screen failed its false-alarm study: it read "possible AF" for 6.07 % of 1121 people without known fibrillation, and the plan permitted 2 %. The rule and its verdicts do not change.
+- **ECGDex has a new rule for the AF screen, and its grade goes from experimental to emerging.** The screen takes out each beat interval beside a beat typed PAC or PVC. It then reads the variation of RR and the entropy of ΔRR as a mean over five neighbour windows. The mean never reaches across a dropout. A pre-statement fixed the gates before the test, and the frozen rule met them in one blind read. The test set is a public ECG set with rhythm annotations.
+- The "EDR resp rate" of ECGDex moves from `experimental` to `emerging`. A stamped study held it against two effort belts on 813 clinic recordings, and it met all five gates. The mean error was 1.28 breaths per minute, against 2.19 for the best constant. The grade covers the level of a person, not a change from night to night. On 23 nights of one person, a constant was still better.
+- The Zenodo record of each release now names Busit by its DOI. `THIRD-PARTY.md` gives the DOI of Busit 0.1.1.
+- Five pulse-delay tools time each R peak on the sample counter of the H10 by default. The old default took one rate for the whole file, and its beats walked by a median of 554 ms inside a night. `--ecg-axis linear` reproduces an older number. (`PAT-AXIS-FLIP-BAR-2026-12-11-BRIEF.md`)
+- The breathing rate that ECGDex reads from the chest accelerometer ("ACC Resp Rate") moves from `experimental` to `heuristic`. A check against a reference rate did not support a higher grade: a constant rate came closer to the reference. The method and its numbers do not change.
+- A new fold of the 127 stamped trio nights uses one code version, the code of 2026-12-19. The pooled noise of the O2Ring falls from 3.35 to 3.24 bpm. The H10 goes from 1.29 to 1.28 bpm, and the Verity goes from 1.15 to 1.12 bpm. The median over nights of the H10 rises from 0.72 to 0.74 bpm. Each export now states its common window and its settle time before the cut. (`SENSOR-TRIO-NIGHTS-PAPER-BRIEF.md`)
+- Each high row of the absence survey now has a plant on record. We put the old source back at 45 repaired rows. 16 rows had no test on a value, so each now has one. The new tests cover the OxyDex import, the OxyDex charts and cards, the two ECGDex exports, and the QRS study. No product code changed. (`ABSENCE-SURVEY-2026-09-22-BRIEF.md`)
+- **ECGDex lowers the grade of its beat types and its ECG intervals to experimental.** The PVC and PAC counts, ectopy, couplets, runs and bigeminy read `measured` before. Against expert labels, the classifier finds only a small part of the PVCs. So these counts are a hint, and not a tally.
+- The capture-host mutation gate starts `mutmut` once per module and not once per function. `mutmut` lists every test and runs the covering tests clean each time it starts. A change to five functions therefore paid for that clean run five times.
+- The capture-host mutation gate generates mutants only for the functions that a change touches. `mutmut` applies a name filter when it runs mutants, and it writes the mutants of the whole module first. `tools/mutmut_scoped.py` drops the other functions before `mutmut` writes the file. (`MUTATION-SCOPED-GENERATION-2026-09-28-BRIEF.md`)
+- The paper on device error without a reference now quotes the new fold of the 127 nights, with its intervals. (`SENSOR-TRIO-NIGHTS-PAPER-BRIEF.md`)
+
+### Fixed
+- Three tools read the tracked folds of the checkout they run in: the settle-time gate, the fold-generation ledger and the deep-sleep flow join. In a worktree they read the folds of the primary checkout. So a branch with new folds could pass the local gate and fail in CI.
+- ECGDex now states how often its AF screen gives a false alarm. The tile, the card, the export note and the guide said that this rate was not measured. A stamped study then found "possible AF" for 6.07 % of 1121 people without known fibrillation. The 95 % interval is 4.74 % to 7.63 %, and the plan permitted an upper limit of 2 %. One of the 68 is a recording with no signal, which the plan counts as an alarm.
+- The signal-quality table now says why a node reads no validity sidecar. EEGDex showed the heading with nothing under it.
+- The night back-check scans the files of the whole night. Before, it read the morning folder and its verdict counted the evening folder, so the verdict read UNKNOWN each night.
+- CPAPDex no longer places an apnea with no time at the session start when it compares the night with an ECGDex file. The share of corroborated apneas leaves such an apnea out. The card and the export give the count, and the export also names the reason.
+- `desatOnsetsFromSeries` gives no onset when the sample rate is 0, below 0 or not finite. It gave onsets on a 1 Hz grid that nobody measured. No fusion result changes, because the adapter already turns such a rate into null.
+- The card "RRacc vs EDR Agreement" of ECGDex names the source of its EDR rate. It is the breathing peak of the heart-rate spectrum in each 5-min epoch. It is not the "EDR resp rate", which comes from the R-peak amplitude. The breathing chip above it names its source too. The registry text of four metrics says the same. No number and no grade changes.
+- ECGDex takes a long and short interval pair out of the heart-rate variability. Noise can put one R peak about 100 ms early or late, and the pair then passed the 20 % rule. An early beat with a full pause makes the same pair, and it leaves too. The quality block of the export counts these intervals as `longShortPairBeatsCorrected`. (`COMBINATOR-2026-11-14-BRIEF.md`)
+- ECGDex finds the R peak that a late detector peak or a small bump hid before. The search now covers the full 100 ms that the detector adds up. A larger peak within 200 ms takes the place of the first one, and it updates the signal level once. On the MIT-BIH arrhythmia records the false peaks fall from 965 to 214, and the lost beats fall from 999 to 875. Beat counts and heart-rate variability can move a little on each night. (`COMBINATOR-2026-11-14-BRIEF.md`)
+- The parity test of the ECGDex stage features holds all 357 columns again, cell for cell. For ten days it excused the effort columns. The test vector still held the old window rule, which filled an absent belt sample with a 0. (`ECGDEX-STAGE-FORMULA-2026-11-29-BRIEF.md`)
+- EEGDex names the span of a record that is longer than 12 hours, on the hypnogram card and the sleep architecture card. The note says that the page reads the record as one night, so wake during the day counts as WASO. No figure changes. Three reasons for an absent latency or stage figure now print in words.
+- EEGDex reads a sample past the declared EDF range as signal, so a file whose header gives only a scale keeps its epochs. The rail is then the end of the stored sample.
+- The Integrator states the correct reason for its withdrawn apnea type. The chest effort falls in central and in obstructive apneas, so it does not separate them. The old text said that effort stays normal in central apneas. That figure came from the seconds after each apnea. `papers/effort-typing-null.html` carries the correction, and `tools/effort-event-window.mjs` computes it.
+- `tools/pat-dip-validate.mjs` and `tools/deep-flow-join.mjs` read the stamp of a CPAP breathing event as its end. `tools/event-stamp-side.mjs` measures from the flow that the stamp is the end.
+- State in four tools why each one judges a target that the directory of the caller cannot change. The exempt set of the judge arm now holds that reading too. (`WRITE-ROOT-ADOPTION-2026-11-03-BRIEF.md`)
+- The fixture regenerators refuse a run from another checkout. Before, such a run rewrote fixtures in a tree that the caller never named. (`WRITE-ROOT-ADOPTION-2026-11-03-BRIEF.md`)
+- The HRV momentum chip on the HRVDex readiness hero carries its evidence badge, as the recovery debt chip beside it does.
+- The overlap floor of the trio fold for the kept ECG sessions is a function of its own. Tests hold it by value on both sides of one hour. The answer of the fold does not change.
+- `tools/mutate.mjs` no longer says that a diff has nothing to gate when it could not measure one of the files. (`MUTATION-DECLARED-EXCLUSION-2026-10-03-BRIEF.md`)
+- Five mutation tools refuse a run from another checkout with exit 2, before they restore, score or write a file. Their selftests and their status forms keep their reach. (`WRITE-ROOT-ADOPTION-2026-11-03-BRIEF.md`)
+- A capture night on which the daemon did not start keeps its time zone. `nightqc.night_zone` takes the zone from the last start before that date and reports `carried`. The CPAP clock companion of such a night gets its host zone, and the next harvest writes a refused companion again.
+- The not-worn battery drop now needs a verdict of the current link. A Verity Sense that you put back on keeps its link. Before, an old not-worn clock ended each new link after 1 to 2 seconds.
+- **OxyDex no longer lists a doubled O2Ring pulse rate as a heart-rate spike.** (`O2RING-HOURLY-HR-ARTIFACT-2026-08-02-BRIEF.md`)
+- PpgDex no longer counts an idle ring as covered time. The ring holds the value 100 when it finds no pulse. That value is the middle of its range, so the floor census did not see it. A run of 200 samples or longer at one value now costs coverage, and `analyzablePct` falls with it. A run at the ceiling still costs none. (`PINNED-SPAN-POPULATIONS-2026-09-18-BRIEF.md`)
+- PulseDex keeps the HRV of a record that holds a short run of flagged beats. The beats of such a run leave the whole-record HRV, and the page states their share beside each value that did not read them. Above a share of 3 % the record still refuses as `ectopic-run`. Before, one run of 11 beats refused the HRV of a whole night.
+- `tools/tch-multinight.mjs` no longer says that nights of two code versions come from one version. (`FOLD-DIGEST-SCOPING-2026-12-02-BRIEF.md`)
+- The live CPAP recorder now counts each sample that lies outside the range of the EDF file. The log states the count, and a `_CLAMP.txt` file beside the recording gives it per channel. A session with no such sample writes no extra file. The night report adds up those files and prints the total.
+- The export keeps the settled window that each node computed on. The scrub list did not name the five window keys, so each export lost them and fusion found no common window. (`EDGE-SETTLE-FLOOR-2026-10-18-BRIEF.md`)
+- Three measurement tools refuse a run from another checkout. The measurement walk reads the OxyDex settle floor, and its selftest walks two committed fixtures. (`WRITE-ROOT-ADOPTION-2026-11-03-BRIEF.md`)
+- The trio fold reads a recording one time when the archive holds it twice under two start stamps. It compared file names only, so the ring samples of one night counted twice and the ring gave no epoch. The fold names each copy that it leaves out. It also marks a node-export in which no epoch holds a heart rate.
+- The trio fold keeps the ECG of a night when two sessions disagree on their sample rate. It folds the longest session with each session on the same time base. The export names each session left out and the hours covered.
+- The defect benchmark build and the OxyDex emitter cost tool refuse a run from another checkout. A relative `--write` path now resolves in the checkout of the run. (`WRITE-ROOT-ADOPTION-2026-11-03-BRIEF.md`)
+- Count a tool that refuses another checkout as adopted in the write-path scan, and stop seven false contradictions.
+- The CSV of the sensor-trio power page now has one column for each target that the page computes: 0.5, 0.25 and 0.15 bpm. It named a target of 1.0 bpm, which the page never computes, and it left out two real targets. A target that no window count reached now reads `not-reached`, not an empty cell.
+- ECGDex no longer counts electrode noise between two on-time beats as a PVC. An electrode step can make the beat detector report a third beat. ECGDex typed that beat as a PVC, and it typed the normal beat after it as a PAC. A strange beat now stays a PVC only in three cases. The next beat comes late, the beat is wide, or the beat beside it repeats its shape.
+- **ECGDex: the QRS duration now covers the whole complex.** The old number read one lobe of the beat, about half of the true width.
+- The *Event response* page gives a valid verdict for a night with too few places to compare. The reason now states the minimum and the count. Before this fix the reason held no number, and the verdict reader refused the object. (`FUSION-REPORTS-2026-10-11-BRIEF.md`)
+- **MAGE in GlucoDex no longer reads low.** The old code took each small wobble as a turn, so one large swing became many small pieces. The pieces under 1 SD then left the mean.
+- **The movement index in MotionDex no longer follows the sample rate.** An epoch count is a sum over samples. So the same night at half the rate read half the movement.
+- Two tests hold the night-QC refusals that no test read. A night with no known writer offset, and a window that recorded nothing, publish no session end and no early stop for a device. The survivor ledger now has an answer for all 26 open `summarize` entries. One equivalence entry now says which statement it speaks for. (`MUTATION-SURVIVOR-LEDGER-2026-09-28-BRIEF.md`)
+- **PulseDex and ECGDex now count heart-rate fragmentation as its paper defines it (Costa 2017).** Two equal intervals make a level step. Before, the apps gave that step the direction of the step before it. Now a level step breaks a run and belongs to no segment. (`PHYSIONET-SOFTWARE-ORACLES-2026-10-04-BRIEF.md`)
+- **ECGDex: noise no longer makes normal beats into PVCs.**
+- **ECGDex: QRS, PR and QT start and end where the waves do, and a sharp beat gets its numbers.**
+- The cross-night periodic-breathing rate of OxyDex is now per recorded hour. It was per hour of the whole night, so a night with a gap showed a rate that was too low. This closes the last open row of the absence survey. (`ABSENCE-SURVEY-2026-09-22-BRIEF.md`)
+- The sample clock of the O2Ring pleth stays on the host clock for the whole night. Before, the column left it by 19.5 s on the median night, and it wrote real loss back-to-back.
+- Keep the motion value of each row that the cohort generator blanks as a finger-off span. The generator wrote a hard 0 there, and OxyDex read that 0 as a measured still second. The optical columns stay absent, as in the night generator.
+- Refuse a run of `tch-reference-record` with `--out` or `--js` from another checkout. Both paths joined the root of the tool, so such a run wrote two tracked files into the wrong tree. `mutation-excused-rate --collect` refuses for the same reason. Sixteen other tools now state in their header why they take no guard. (`WRITE-ROOT-ADOPTION-2026-11-03-BRIEF.md`)
+- Refuse `probe-equivalence --emit` and each scoring run of `stmt-delete` from another checkout. The first edited the tracked ledger of the wrong tree, and the second scored the wrong source. The census of the judge tools no longer contradicts four tools whose guard is a statement. (`WRITE-ROOT-ADOPTION-2026-11-03-BRIEF.md`)
+
+---
+
 ## [3.12.0] — 2026-12-19
 
 ### Added
@@ -6035,7 +6135,8 @@ and establishes the release-governance layer over it.
 - **The shared test suite** (`Dex-Test-Suite.html` + `tests/dex-tests.js`) and the build/provenance
   manifests.
 
-[Unreleased]: https://github.com/Plantucha/Tepna/compare/v3.12.0...HEAD
+[Unreleased]: https://github.com/Plantucha/Tepna/compare/v3.13.0...HEAD
+[3.13.0]: https://github.com/Plantucha/Tepna/compare/v3.12.0...v3.13.0
 [3.12.0]: https://github.com/Plantucha/Tepna/compare/v3.11.1...v3.12.0
 [3.11.1]: https://github.com/Plantucha/Tepna/compare/v3.11.0...v3.11.1
 [3.11.0]: https://github.com/Plantucha/Tepna/compare/v3.10.0...v3.11.0
