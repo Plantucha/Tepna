@@ -14,6 +14,14 @@
     "The parent census's predicate was the literal source text `\\d{14}`, so it saw one spelling of one read. Twelve files here spell the same fourteen digits out and were invisible to it — among them two the parent credited as FIXED, because a file with two readers leaves a spelling-keyed census when one reader is repaired."
   ],
   "files": {
+    "capture-host/night_edf.py": {
+      "reads": [
+        "accept-test"
+      ],
+      "anchored": null,
+      "readBy": "Wren",
+      "note": "The 14-digit group in `_NAME` is part of the PSL filename accept pattern only: `export_file` and `export_night` read the model and kind groups and never the stamp. The EDF start comes from the first row stamp through `floating_ms`, so no instant is read from the name and `anchored` stays null."
+    },
     "capture-host/nightqc.py": {
       "reads": [
         "time"
