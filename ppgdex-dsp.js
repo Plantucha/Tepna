@@ -1396,8 +1396,9 @@
   }
 
   /* THE RING'S RAW FILE (`_PPG2W.txt`) CARRIES NO DEVICE COUNTER, so its time is the arrival of each reply.
-     The box asks the ring about twice a second and the ring answers about 100 rows. The writer spreads the
-     rows of one reply evenly back from the arrival stamp, so only a reply's LAST stamp was measured.
+     The box asks the ring about twice a second and the ring answers about 100 rows. Only a reply's
+     ARRIVAL was measured. Since 2026-12-21 every row of a reply takes that arrival; before it the writer
+     spread the rows back from the arrival over a fixed 1 s.
      `hostMs` holds one stamp per row. The answer is seconds after `hostMs[0]`, one per row, or a refusal.
 
      A reply ends where the row spacing changes by `RAW_SPLIT_MS` or more. The spacing is compared with the
@@ -1412,8 +1413,14 @@
   const RAW_SPLIT_MS = 3;
   const RAW_LOSS_MS = 100;
   const RAW_SMOOTH = 30; // replies each side of the running median, about 30 s in total
-  const RAW_RATE_STEP = 120; // replies per local rate, about 60 s
   const RAW_MIN_REPLIES = 2 * RAW_SMOOTH + 1;
+  /* A RING RAW FILE THAT READS UNDER `RAW_MIN_HZ` KEPT ONLY PART OF ITS REPLIES. The ring fills its
+     buffer at about 200 Hz. The captures of August 2026 polled about once a second, so each reply kept
+     about 102 rows of the 200, and a file reads about 102 Hz. The rows of two replies then join across
+     a hole of about 0.5 s, and the stamps of that writer hid the hole. That is a DISCONTINUITY at every
+     reply (CLAUDE.md §∅), so the parse refuses with `ring-reply-gapped` rather than read a pulse over
+     joined rows (work thread of the fleet board, entries 18263 and 18265). */
+  const RAW_MIN_HZ = 150;
   /** @typedef {{ ok: true, reason: null, relSec: Float64Array, fs: number, replies: number, losses: number, lostMs: number }} RingRawAxis */
   /** @param {number[]} hostMs @returns {RingRawAxis | { ok: false, reason: string }} */
   function ringRawAxis(hostMs) {
@@ -1430,13 +1437,24 @@
     if (n) endI.push(n - 1);
     const m = endI.length;
     if (m < RAW_MIN_REPLIES) return { ok: false, reason: m + ' replies, below the ' + RAW_MIN_REPLIES + ' a running median needs' };
-    const rates = [];
-    const stride = Math.min(RAW_RATE_STEP, m - 1);
-    for (let k = 0; k + stride < m; k += stride) {
-      const dt = hostMs[endI[k + stride]] - hostMs[endI[k]];
-      if (dt > 0) rates.push((1000 * (endI[k + stride] - endI[k])) / dt);
+    /* The rate is the rows over the time of the replies whose spacing is near the median spacing: the
+       rows of each reply over the time since the reply before it, summed. Arrival jitter cancels over
+       the sum. A spacing more than `RAW_LOSS_MS` from the median is a loss or a late answer, and only
+       that reply leaves the sum. A rate over strides of 120 replies read low on a file that loses about
+       one reply in a hundred, because most strides then spanned a loss: five files of September to
+       December 2026 read 120 to 130 Hz that way and about 200 Hz this way (work thread of the fleet
+       board, entry 18265). */
+    const gaps = [];
+    for (let k = 1; k < m; k++) gaps.push(hostMs[endI[k]] - hostMs[endI[k - 1]]);
+    const midGap = median(gaps);
+    let rows = 0,
+      span = 0;
+    for (let k = 1; k < m; k++) {
+      if (Math.abs(gaps[k - 1] - midGap) > RAW_LOSS_MS) continue;
+      rows += endI[k] - endI[k - 1];
+      span += gaps[k - 1];
     }
-    const fs = rates.length ? median(rates) : 0;
+    const fs = span > 0 ? (1000 * rows) / span : 0;
     if (!(fs > 0)) return { ok: false, reason: 'the reply arrivals span no time' };
     const off = endI.map((i) => hostMs[i] - hostMs[0] - (1000 * i) / fs);
     const smooth = (k, lo, hi) => median(off.slice(Math.max(lo, k - RAW_SMOOTH), Math.min(hi, k + RAW_SMOOTH + 1)));
@@ -1955,6 +1973,23 @@
       return t;
     };
     const rawAx = dual && rawHostMs.length === n ? ringRawAxis(rawHostMs) : null;
+    if (rawAx && rawAx.ok && rawAx.fs < RAW_MIN_HZ) {
+      const err = /** @type {any} */ (
+        new Error(
+          'This ring raw file reads ' +
+            rawAx.fs.toFixed(1) +
+            ' Hz over ' +
+            rawAx.replies +
+            ' replies, under the ' +
+            RAW_MIN_HZ +
+            ' Hz floor. The ring fills its buffer at about 200 Hz, so each reply here kept only part of its rows, and the rows of two replies join across a hole that the stamps do not show. A pulse over joined rows would be drawn rather than measured (CLAUDE.md §∅: a DISCONTINUITY refuses).'
+        )
+      );
+      err.reason = 'ring-reply-gapped';
+      err.fs = rawAx.fs;
+      err.replies = rawAx.replies;
+      throw err;
+    }
     if (rawAx && rawAx.ok) {
       fs = rawAx.fs;
       fsBasis = 'ring-reply-arrivals';
