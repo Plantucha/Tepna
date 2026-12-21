@@ -4,7 +4,7 @@
   SPDX-License-Identifier: Apache-2.0
 -->
 
-**Status:** PROPOSED (deferred 2026-11-14 — blocked on SIGNAL-QUALITY-TABLE pilot) · **Created:** 2026-11-14
+**Status:** IN-PROGRESS (the table of heart rate and breathing rate is BUILT, §7 gives the noise of each source over the box nights. The stamped score against the CPAP rate ran once and gave SHORTFALL. §8 gives the noise by motion state. §9 gives limits for heart-rate variability. The later phases stay open.) · **Created:** 2026-11-14
 
 # Combinator — raw signals in, one table of quantities with σ out
 
@@ -73,13 +73,145 @@ reads raw streams. This brief depends on `SIGNAL-QUALITY-TABLE-2026-11-14-BRIEF.
 
 ## 5 · Phases
 
-- [ ] Phase 0: the signal-quality table exists on ECGDex and PpgDex.
-- [ ] Phase 1: HR and breathing rate, three-corner and N-corner hat, quantity table for one night.
-- [ ] Phase 2: the same over the tri-device corpus, with σ by motion state.
-- [ ] Phase 3: PAT, HRV and events.
+- [x] Phase 0: the signal-quality table exists on ECGDex and PpgDex.
+- [x] Phase 1: HR and breathing rate, three-corner and N-corner hat, quantity table for one night.
+      `tools/combinator.mjs --night`, 2026-12-19.
+- [x] Phase 2: the same over the tri-device nights of the box, with σ by motion state. §7 and §8, 2026-12-19.
+- [ ] Phase 3: PAT, HRV and events. HRV is built, §9, 2026-12-19. PAT and events stay open.
 - [ ] Phase 4: the EEG corner, after EEGDex ships.
 
-## 6 · Open questions
+## 6 · Questions that phase 1 answered
 
-- Is the Combinator a page, a tool, or both? A tool first keeps it off the bundle spine.
-- Which grid does the per-window σ use? It must match the signal-quality table's strip.
+- **A page or a tool?** A tool, `tools/combinator.mjs`. It stays off the bundle spine.
+- **Which grid?** Five minutes of the wall clock, the epoch of the signal-quality table. A source gives a value
+  only when it covers 80 % of the window.
+
+## 7 · The noise of each source over the box nights (2026-12-19, Heron)
+
+The population is the archive from 2026-11-25 to 2026-12-18: each night with H10 ECG, H10 acceleration, Verity
+pulse and ring pulse. That gives 24 nights, and none of them holds CPAP data. The pair differences of all
+nights pool into one hat. The interval resamples whole nights. The figures come from the R-peak detector of PR 8266.
+The earlier detector gave each σ of these two tables within 0.10 of the value here.
+
+| heart rate, 22 nights | σ, bpm | 95 % interval | weight |
+|---|---|---|---|
+| H10 ECG | 0.15 | 0.08 to 0.20 | 0.66 |
+| Verity pulse | 0.24 | 0.20 to 0.28 | 0.27 |
+| ring pulse | 0.49 | 0.29 to 0.70 | 0.06 |
+| combined | 0.13 | | |
+
+| breathing rate, 24 nights | σ, breaths per minute | 95 % interval | weight |
+|---|---|---|---|
+| chest acceleration | 0.83 | 0.58 to 1.04 | 0.80 |
+| Verity beat timing | 2.59 | 2.33 to 2.79 | 0.05 |
+| ring beat timing | 2.85 | 2.65 to 3.03 | 0.05 |
+| ECG beat timing | 2.90 | 2.69 to 3.05 | 0.03 |
+| ECG amplitude | 2.96 | 2.65 to 3.24 | 0.06 |
+| combined | 0.75 | | |
+
+**What it says**
+- For heart rate the ECG is the best source, and each other source adds a little.
+- For breathing rate the chest acceleration carries the answer. The other four err by three to four times as much.
+- The combination states 0.75 against 0.83 for the chest acceleration alone. That gain is smaller than the interval.
+
+**Limits**
+- The hat sees errors only where two sources differ. An error that all sources share stays invisible, so each σ is
+  a lower limit. Every source here reads the same body, and no outside reference enters.
+- The hat declares each pair of beat-timing sources, because they read one modulation of one heart. It does not
+  declare the ECG amplitude.
+- Two of the 24 nights gave no pair difference for heart rate.
+- One person wore one device of each kind.
+- One night alone often gives the best source a negative variance. Such a night gets no combined value, because a
+  table without its best source looks complete and reads worse.
+
+**The score against the CPAP rate.** It ran once on 2026-12-19, from a plan with time stamps that stood before any
+score. The status is SHORTFALL, and the plan expected it. The criterion was a one-sided sign test, p of 0.05 or
+less: the combined rate errs less than the best single source on more nights than chance gives. It
+read the beats of the earlier detector. The figures stay private.
+
+**What follows from it.** A breathing rate takes the chest acceleration where it exists. The combined rate does not
+go to a surface. The heart rate table has no outside reference yet, so its gain is a statement of the hat alone.
+
+## 8 · The noise of each source by motion (2026-12-19, Heron)
+
+The population is the same 24 box nights. MotionDex gives each 30 s epoch of the chest acceleration a state, and
+one moving epoch makes a window of 5 minutes `moved`. A night counts when both states hold 24 windows or more.
+The interval belongs to the difference of the two variances, and it resamples whole nights.
+
+| heart rate, 8 nights | σ still, bpm | σ moved, bpm | variance, moved less still | 95 % interval |
+|---|---|---|---|---|
+| H10 ECG | 0.14 | 0.22 | 0.03 | -0.01 to 0.06 |
+| Verity pulse | 0.03 | 0.31 | 0.10 | 0.07 to 0.12 |
+| ring pulse | 0.54 | 0.59 | 0.06 | -0.03 to 0.19 |
+
+| breathing rate, 8 nights | σ still, breaths per minute | σ moved | variance, moved less still | 95 % interval |
+|---|---|---|---|---|
+| chest acceleration | 1.11 | 0.87 | -0.48 | -2.05 to 0.62 |
+| ECG beat timing | 2.74 | 3.26 | 3.11 | 1.31 to 4.71 |
+| ECG amplitude | 2.24 | 3.28 | 5.75 | 3.07 to 8.87 |
+| Verity beat timing | 2.82 | 2.94 | 0.71 | -1.83 to 3.59 |
+| ring beat timing | 2.61 | 3.34 | 4.37 | 2.45 to 6.67 |
+
+**What it says**
+- For heart rate the Verity errs more when the sleeper moves. The intervals of the ECG and the ring hold 0, so the
+  data does not decide these two. With the earlier detector, 6 nights counted and the ECG interval stayed above 0.
+- For breathing rate three of the five sources err more in movement: both ECG sources and the ring.
+- The data does not decide the chest acceleration or the Verity beat timing, because each interval holds 0.
+
+**Limits**
+- Most nights drop out, because few nights hold 24 windows of each state. Eight nights of one person make
+  a small sample.
+- The motion state comes from the same sensor as the chest breathing rate. So that row is not independent of the
+  split.
+- A source that errs more in movement could earn a weight per state. No code does that yet, and these counts are
+  too small to set such weights.
+
+**A fault on the way.** The first run gave no motion state on any night. The tool read the unit of the
+acceleration from a field that the parser does not write, and it dropped the reason of the refusal. The tool now
+reads the right field and prints the reason. The breathing rates of all 24 nights stayed byte-identical.
+
+## 9 · Heart-rate variability: limits and no σ (2026-12-19, Heron)
+
+The tool gives RMSSD and SDNN per window of 5 minutes from the ECG, the Verity and the ring. Each value is a natural
+logarithm, so an error reads as a share of the value. The beats come from the shipped engines, and all three sources
+go through one statistic. A beat that an engine replaced takes no part.
+
+**Why no σ.** A pulse wave varies in its travel time, and both pulse sources carry that variation. So the Verity and
+the ring share an error, and three sources with one shared error have no unique solution. The shared part cannot be
+negative, so the pairs still give limits: an upper one for each source, and a lower one for the two pulse sources.
+
+| 22 of 24 nights, 1519 windows | error of RMSSD | ratio to the ECG | error of SDNN | ratio to the ECG |
+|---|---|---|---|---|
+| H10 ECG | up to 12 % [10, 13] | 1 | up to 12 % [10, 14] | 1 |
+| Verity pulse | 3 to 12 % [10, 14] | 1.01 [0.99, 1.03] | 7 to 14 % [12, 16] | 1.02 [1.00, 1.03] |
+| ring pulse | 18 to 22 % [19, 24] | 1.27 [1.22, 1.33] | 15 to 19 % [17, 22] | 1.04 [1.02, 1.05] |
+
+The brackets hold the 95 % interval of the upper limit or of the ratio, over whole nights drawn again. Still and
+moved windows give the same picture: each limit stays within 4 points, and the intervals overlap.
+
+**The first run found a fault in the detector.** The ECG detector put single R peaks off by about 100 ms, so one
+interval read long and the next read short. PR 8261 takes such a pair out of the normal-to-normal series. PR 8266
+repairs the search that put the peak there. The table gives each pair before and after the two changes, each night
+less its own median.
+
+| pair, RMSSD | spread, before → after | robust spread | more than 0.3 low | more than 0.3 high |
+|---|---|---|---|---|
+| Verity less ECG | 21 → 13 % | 9 → 4 % | 13 → 5 % | 1 → 1 % |
+| ring less ECG | 26 → 22 % | 18 → 15 % | 12 → 5 % | 9 → 8 % |
+| ring less Verity | 18 → 19 % | 12 → 12 % | 2 → 2 % | 7 → 7 % |
+
+The two pairs with the ECG moved, and the pair without it did not. So the error sat in the ECG beats. Before, the
+upper limit of the ECG was 19 %, and the Verity read 7 % low.
+
+In 70 of 1519 windows the ECG RMSSD still reads more than 0.3 above the Verity, and in 48 of them also above the
+ring. Before, the counts were 185 and 133 of 1458.
+
+**What it says**
+- The ECG and the Verity agree on RMSSD within 1 % on average, and on SDNN within 2 %.
+- The ring reads RMSSD 27 % high and SDNN 4 % high. It carries the largest error of the three for both.
+- The ECG is not the best source in every window, because some displaced peaks stay.
+
+**Limits**
+- One person gives all nights, and a night counts only with 24 common windows.
+- The two changes of the detector came from a look at some of these nights. The test of PR 8266 used other nights.
+- PAT and events, the other parts of phase 3, stay open.

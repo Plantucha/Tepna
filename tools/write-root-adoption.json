@@ -282,6 +282,7 @@
     "tools/board.mjs",
     "tools/ci-tree-reuse.mjs",
     "tools/cohort-runner-headless.mjs",
+    "tools/combinator.mjs",
     "tools/compute-feeder.mjs",
     "tools/cpap-corpus.mjs",
     "tools/cvhr-edge-widen.mjs",
