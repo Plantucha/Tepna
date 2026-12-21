@@ -15517,10 +15517,11 @@ if (window.OxyDex && window.OxyDex.setHooks) window.OxyDex.setHooks({ upVO2categ
     };
     /* ONE BUFFER IS ONE REPLY, ABOUT 100 ROWS — and a run longer than 150 rows holds more than one.
        Until 2026-12-21 the capture-host back-timed every `cmd 0x05` reply over a fixed 1 s, so the stamps
-       stepped back at every reply and the split above found each reply. Since then it back-times a
-       reply over the time since the previous reply (work thread of the fleet board, entries 18229 and
-       18241): the stamps stay monotonic, and the writer keeps whole milliseconds only, so a reply
-       boundary leaves no step to split at. A run longer than `W2_RUN_MAX` rows is therefore cut into
+       stepped back at every reply and the split above found each reply. Since then every row of a
+       reply takes the reply's arrival (work thread of the fleet board, entry 18267): the modal step is
+       0, and the split finds each reply at the jump after a run of equal stamps. For one day the
+       capture-host spread a reply over the time since the previous reply, and at whole milliseconds
+       that form leaves no step to split at. A run longer than `W2_RUN_MAX` rows is therefore cut into
        `W2_PIECE`-row pieces. The archive measured the sizes on 678 files from August to December: a
        reply holds 99 to 102 rows at the median, and 0.002 % to 0.3 % of the old buffers ran past 150
        rows, each one two or four replies that a forward step of about one mode joined. Those pieces are
