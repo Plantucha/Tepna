@@ -148,7 +148,13 @@ export function analyzeArrival(hostMs, devNs, drawnShare = null) {
   };
 }
 
-/** Frame-boundary rate from ppg2w per-sample host stamps: the ~1 Hz re-anchor discontinuities. PURE.
+/** Frame-boundary rate from ppg2w per-sample host stamps: the re-anchor discontinuities. PURE.
+ *  ⚠ A BOUNDARY IS VISIBLE ONLY WHERE THE STAMPS STEP BACK. Until 2026-12-21 the capture-host back-timed
+ *  each `cmd 0x05` reply over a fixed 1 s while it polled about every 0.5 s, so every reply began behind
+ *  the end of the one before. Since then it back-times a reply over the time since the previous reply
+ *  (work thread of the fleet board, entries 18229 and 18241), the stamps stay monotonic, and a boundary
+ *  leaves no mark at whole-millisecond resolution. So a stream with no backward step reports
+ *  `boundaries: null` with a `boundaryReason`, never a count of 0 that examined nothing.
  *  The stream is cut at every host step beyond SEAM_TOL_S (either sign); a segment shorter than
  *  MIN_SEGMENT samples is refused. Rates are intervals (not samples) over the summed spans of the
  *  accepted segments, so a short segment does not inflate the rate. With no
@@ -174,7 +180,9 @@ export function frameBoundaryRate(sampleHostMs, tolMs = 3) {
     for (const x of d) hist.set(x, (hist.get(x) || 0) + 1); // absence-ok: a tally starts at zero
     modal = [...hist.entries()].sort((a, b) => b[1] - a[1])[0][0];
   }
-  const anomalies = modal == null ? null : d.filter((x) => Math.abs(x - modal) >= tolMs).length;
+  const stepsBack = d.some((x) => x < 0);
+  const boundaryReason = modal == null || stepsBack ? null : 'the stamps never step back, so they carry no reply boundary';
+  const anomalies = modal == null || !stepsBack ? null : d.filter((x) => Math.abs(x - modal) >= tolMs).length;
   let spanS = 0,
     samples = 0,
     intervals = 0;
@@ -183,12 +191,12 @@ export function frameBoundaryRate(sampleHostMs, tolMs = 3) {
     samples += g.length;
     intervals += g.length - 1;
   }
-  const base = { samples: sampleHostMs.length, segments: segs.length, seams, refusedSegments, samplesUsed: samples, modalMs: modal, boundaries: anomalies };
+  const base = { samples: sampleHostMs.length, segments: segs.length, seams, refusedSegments, samplesUsed: samples, modalMs: modal, boundaries: anomalies, boundaryReason };
   if (!(spanS > 0)) {
     const reason = ok.length ? 'every accepted segment has zero span — no duration to divide by' : `no segment holds ${MIN_SEGMENT} samples between host steps over ${SEAM_TOL_S} s — no rate`;
     return { ...base, spanS: null, sampleHz: null, boundaryHz: null, refused: true, reason };
   }
-  return { ...base, spanS, sampleHz: intervals / spanS, boundaryHz: anomalies / spanS, refused: false, reason: null };
+  return { ...base, spanS, sampleHz: intervals / spanS, boundaryHz: anomalies == null ? null : anomalies / spanS, refused: false, reason: null };
 }
 
 /** Read _PMDARRIVAL.csv → {hostMs[], devNs[]} for the OXYLIVE_DURATION_S rows. */
@@ -315,19 +323,34 @@ function selftest() {
   const sa = analyzeArrival(sh, sd, SHARE);
   ok('a dropped frame is still an exact tick (2.000)', sa.devExactFrac === 1 && sa.devDelta.max === 2, JSON.stringify(sa.devDelta));
 
-  // ppg2w frame boundaries: 100 Hz ramp re-anchored every ~1 s → boundaryHz ≈ 1, sampleHz ≈ 100
+  // ppg2w frame boundaries, the fixed-span form: each reply is back-timed over 1 s at a 10 ms step and
+  // polled every 0.5 s, so each reply starts 480 ms behind the end of the one before.
+  // 505 intervals over 2.6 s → sampleHz ≈ 194; 5 boundaries over 2.6 s → boundaryHz ≈ 1.9
   const p = [1000];
   for (let s = 0; s < 5; s++) {
-    for (let i = 0; i < 100; i++) p.push(p[p.length - 1] + 10); // 10 ms ramp, 100 samples = 1 s
-    p.push(p[p.length - 1] + 40); // a 40 ms re-anchor gap at each frame boundary
+    for (let i = 0; i < 100; i++) p.push(p[p.length - 1] + 10); // 10 ms ramp, 100 samples
+    p.push(p[p.length - 1] - 480); // the next reply starts behind
   }
   const fr = frameBoundaryRate(p);
-  ok('ppg2w sample rate ≈ 100 Hz', Math.abs(fr.sampleHz - 100) < 5, `${fr.sampleHz.toFixed(1)}`);
-  ok('ppg2w frame boundaries ≈ 1 Hz', fr.boundaries === 5 && Math.abs(fr.boundaryHz - 1) < 0.1, JSON.stringify(fr));
-  // a PERFECT ramp (no re-anchor) has zero boundaries — the anomaly detector does not invent them
+  ok('ppg2w sample rate ≈ 194 Hz', Math.abs(fr.sampleHz - 505 / 2.6) < 1e-6, `${fr.sampleHz.toFixed(1)}`);
+  ok('ppg2w frame boundaries ≈ 1.9 Hz', fr.boundaries === 5 && Math.abs(fr.boundaryHz - 5 / 2.6) < 1e-6 && fr.boundaryReason === null, JSON.stringify(fr));
+  // a forward re-anchor gap alone is no boundary evidence: the spread form has no backward step
+  const fwd2 = [1000];
+  for (let s = 0; s < 5; s++) {
+    for (let i = 0; i < 100; i++) fwd2.push(fwd2[fwd2.length - 1] + 10);
+    fwd2.push(fwd2[fwd2.length - 1] + 40);
+  }
+  const fo = frameBoundaryRate(fwd2);
+  ok(
+    'no backward step → boundaries null with the reason, the rate kept',
+    fo.boundaries === null && fo.boundaryHz === null && /never step back/.test(fo.boundaryReason) && Math.abs(fo.sampleHz - 100) < 5,
+    JSON.stringify(fo)
+  );
+  // a PERFECT ramp (no re-anchor) reports no boundary count — the detector does not invent one, and
+  // it does not report a 0 that examined nothing
   const flat = [];
   for (let i = 0; i < 500; i++) flat.push(1000 + i * 10);
-  ok('a seamless ramp reports 0 boundaries', frameBoundaryRate(flat).boundaries === 0);
+  ok('a seamless ramp reports boundaries null, never 0', frameBoundaryRate(flat).boundaries === null);
 
   // 591 S2 · a host step inside the ppg2w span: segment, never a negative span, never 0 Hz
   const bw = [3600000, 3600010, 3600020, 3600030, 10, 20, 30, 40];
@@ -406,7 +429,8 @@ if (isCliEntry(import.meta.url)) {
       process.exit(2);
     }
     console.log(`  PPG2W : ${fr.samplesUsed} samples over ${fr.spanS.toFixed(1)} s → ${fr.sampleHz.toFixed(2)} Hz`);
-    console.log(`  PPG2W frame boundaries : ${fr.boundaries} → ${fr.boundaryHz.toFixed(3)} Hz (BLE delivery, host-observed — ppg2w carries no device clock)`);
+    if (fr.boundaries == null) console.log(`  PPG2W frame boundaries : not measured — ${fr.boundaryReason}`);
+    else console.log(`  PPG2W frame boundaries : ${fr.boundaries} → ${fr.boundaryHz.toFixed(3)} Hz (BLE delivery, host-observed — ppg2w carries no device clock)`);
   }
   process.exit(cadenceExitCode(a));
 }
