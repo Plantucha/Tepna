@@ -32,7 +32,7 @@
       "kernel-constants.js": "a76d3b2e9397",
       "clock.js": "14cfe2fde372",
       "clock-seam.js": "2f0de1c7c5c7",
-      "pulsedex-dsp.js": "aec2ee2b17dd"
+      "pulsedex-dsp.js": "566435f3c1d2"
     }
   },
   "yield": {
@@ -991,11 +991,18 @@
       "old": "7522e3056928",
       "new": "9051ee777c83",
       "reason": "The kinetics gate reads the fall over two seconds, halved, so a whole-percent glide is no longer a cliff (Kestrel #18203). The paper-scale rerun holds 233 tx / 239 flat, so the counts did not move."
+    },
+    {
+      "date": "2026-12-21",
+      "file": "pulsedex-dsp.js",
+      "old": "aec2ee2b17dd",
+      "new": "566435f3c1d2",
+      "reason": "The 20 % test of the PulseDex cleaner replaces a beat only beside a sudden jump (Kestrel #18011 item 3). The paper-scale rerun holds 233 tx / 239 flat, so the counts did not move."
     }
   ],
-  "measuredAt": "2026-12-21T03:39:52.199Z",
+  "measuredAt": "2026-12-21T04:55:16.849Z",
   "producedBy": {
     "tool": "tools/treatment-response-yield-pin.mjs",
-    "commit": "9456dfc44"
+    "commit": "425907056"
   }
 }

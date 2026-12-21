@@ -4453,6 +4453,102 @@
       T.ok('the seamed record still annotates the run it found', seamed && seamed.ectopicRuns && seamed.ectopicRuns.refuses === true, JSON.stringify(seamed && seamed.ectopicRuns));
     });
 
+    /* THE 20 % TEST REPLACES A BEAT ONLY BESIDE A SUDDEN JUMP (the stamped one read of slpdb, PASS;
+       Kestrel #18011 item 3, #18023, #18025). A strong rhythm change swings 20 % from the local median
+       in smooth steps, and the old rule replaced those real beats. The run census and its refusal still
+       read the old flags, so an irregular record that refused before still refuses. */
+    var _jumpRng = function (seed) {
+      var a = seed >>> 0;
+      return function () {
+        a = (a + 0x6d2b79f5) >>> 0;
+        var t = Math.imul(a ^ (a >>> 15), 1 | a);
+        t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+      };
+    };
+    /* A smooth swing: each step is small, and the peaks sit more than 20 % from the local median. */
+    var _jumpSwing = function (n, seed) {
+      var r = _jumpRng(seed),
+        v = [];
+      for (var i = 0; i < n; i++) v.push(900 + 250 * Math.sin(i / 2) + (r() - 0.5) * 20);
+      return v;
+    };
+    /* The old rule, counted here: more than 20 % from the median of the in-range neighbours, 5 a side. */
+    var _jumpOld20 = function (v) {
+      var c = 0;
+      for (var i = 0; i < v.length; i++) {
+        var seg = [];
+        for (var j = Math.max(0, i - 5); j < Math.min(v.length, i + 6); j++) if (j !== i && v[j] >= 300 && v[j] <= 2000) seg.push(v[j]);
+        seg.sort(function (x, y) {
+          return x - y;
+        });
+        var m = seg[seg.length >> 1];
+        if (m && Math.abs(v[i] - m) / m > 0.2) c++;
+      }
+      return c;
+    };
+    group('PulseDex · the 20 % test replaces a beat only beside a sudden jump', 'pulsedex-dsp · cleaner · regression', function (T) {
+      var P = (env.PulseDex && env.PulseDex._bare) || null;
+      if (!P || typeof P.artifactClean !== 'function' || typeof P.pdExcludeRuns !== 'function') {
+        T.skip('PulseDex._bare.artifactClean and pdExcludeRuns exposed', 'PulseDex not co-loaded in this runner');
+        return;
+      }
+      var sw = _jumpSwing(2000, 11),
+        old20 = _jumpOld20(sw),
+        c = P.artifactClean(sw);
+      T.ok('ANTI-VACUITY · the smooth swing holds many beats 20 % from the local median', old20 >= 200, 'old-rule beats ' + old20);
+      T.ok('the smooth swing keeps its real beats: at most 1 % replaced', c.nArt <= 20, 'nArt ' + c.nArt + ' of 2000, old rule ' + old20);
+      var shortSw = _jumpSwing(80, 11),
+        cs = P.artifactClean(shortSw);
+      T.eq('under 91 quiet differences the old rule applies', cs.nArt, _jumpOld20(shortSw));
+      var r = _jumpRng(5),
+        pv = [];
+      for (var i = 0; i < 1000; i++) pv.push(900 + (r() - 0.5) * 20);
+      pv[500] = 600;
+      pv[501] = 1200;
+      var cp = P.artifactClean(pv);
+      T.ok('a premature beat in a quiet record is still replaced, with its pause', cp.flags[500] === 1 && cp.flags[501] === 1, 'flags ' + cp.flags[500] + ',' + cp.flags[501]);
+      /* An irregular made-up record that the old rule refuses. It must still refuse. */
+      var ra = _jumpRng(17),
+        af = [];
+      for (var k = 0; k < 3000; k++) af.push(450 + ra() * 700);
+      var ca = P.artifactClean(af);
+      T.eq('an irregular record still finds a run that fills the median pool', ca.runRefuses, true);
+      T.eq('…and the run exclusion still refuses it', P.pdExcludeRuns(ca.clean, null, ca.refusedRuns).refuses, true);
+    });
+    group('ECGDex · the 20 % test corrects a beat only beside a sudden jump', 'ecgdex-dsp · cleaner · regression', function (T) {
+      var D = env.ECGDSP;
+      if (!D || typeof D.buildNN !== 'function') {
+        T.skip('ECGDSP.buildNN exposed', 'ECGDex not co-loaded in this runner');
+        return;
+      }
+      var mk = function (v) {
+        var times = [],
+          sqi = [],
+          t = 0;
+        for (var i = 0; i < v.length; i++) {
+          t += v[i] / 1000;
+          times.push(t);
+          sqi.push(0.9);
+        }
+        return D.buildNN(times, v, sqi);
+      };
+      var sw = _jumpSwing(2000, 11),
+        old20 = _jumpOld20(sw),
+        res = mk(sw);
+      T.ok('ANTI-VACUITY · the smooth swing holds many beats 20 % from the local median', old20 >= 200, 'old-rule beats ' + old20);
+      T.ok('the smooth swing keeps its real beats: at most 1 % corrected as ectopy', res.nEctopyCorrected <= 20, 'nEctopyCorrected ' + res.nEctopyCorrected + ', old rule ' + old20);
+      var r = _jumpRng(5),
+        pv = [];
+      for (var i = 0; i < 1000; i++) pv.push(900 + (r() - 0.5) * 20);
+      pv[500] = 600;
+      pv[501] = 1200;
+      var rp = mk(pv);
+      T.ok('a premature beat in a quiet record is still corrected, with its pause', rp.corrected[500] === 1 && rp.corrected[501] === 1, 'corrected ' + rp.corrected[500] + ',' + rp.corrected[501]);
+      var shortSw = _jumpSwing(80, 11);
+      T.eq('under 91 quiet differences the old rule applies', mk(shortSw).nEctopyCorrected, _jumpOld20(shortSw));
+    });
+
     /* MSX-32 — REDUCED COVERAGE ANNOTATES (owner ruling 2026-09-17). One run of 11 beats refused a record of
        100 000. The beats of the run leave the whole-record family, the pair across the cut is a break, and
        the share stands beside the metrics. Above 3 % the record refuses, as the group above pins. */
