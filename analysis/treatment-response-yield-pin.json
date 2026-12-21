@@ -24,7 +24,7 @@
       "dex-escape.js": "f0d38619047a",
       "oxydex-util.js": "9b2280a2b304",
       "oxydex-profile.js": "f5eb30997e7c",
-      "oxydex-dsp.js": "49d13d405c48"
+      "oxydex-dsp.js": "e9ea00570531"
     },
     "pulse": {
       "synth-gen.js": "fe16031df86b",
@@ -1012,6 +1012,13 @@
       "old": "566435f3c1d2",
       "new": "171c9e361118",
       "reason": "RMSSD, SDSD, pNN50, pNN20, HRA and the window RMSSD and pNN50 skip each difference beside a premature beat (residue 2026-12-20-pulsedex-sdsd-high-with-many-premature-beats). The paper-scale rerun holds 233 tx / 239 flat, so the counts did not move."
+    },
+    {
+      "date": "2026-12-21",
+      "file": "oxydex-dsp.js",
+      "old": "49d13d405c48",
+      "new": "e9ea00570531",
+      "reason": "A comment only: the waveform SpO2 trend comment now names the arrival-tie stamps of the ring raw stream (board #18267). The page never calls the trend. The paper-scale rerun holds 233 tx / 239 flat, the same counts."
     }
   ],
   "measuredAt": "2026-12-21T07:56:11.415Z",
