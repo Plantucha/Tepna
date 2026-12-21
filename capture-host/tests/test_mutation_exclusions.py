@@ -763,7 +763,10 @@ def test_the_covered_function_count_is_MEASURED_from_the_ast_not_quoted():
     # 383 → 384 on 2026-12-20 (the ring grid stays on the host clock): `_re_estimate` leaves `O2PpgGrid`,
     # and `_measure` and `_track` arrive in its place. `tests/test_o2ring_ppg_gap.py` drives both.
     # `moduleFunctionsAtDeclaration` stays where it is, per the note above.
-    assert n == 384, f"capture.py now defines {n} functions — update the declaration's note deliberately"
+    # 384 → 385 on 2026-12-21 (the 0x05 reply is back-timed from the previous reply): the PURE
+    # `_ppg2w_stamps`, which `tests/test_ppg2w_stamps.py` drives directly and through the handler. +1, the
+    # whole delta. `moduleFunctionsAtDeclaration` stays where it is, per the note above.
+    assert n == 385, f"capture.py now defines {n} functions — update the declaration's note deliberately"
 
 
 def test_count_functions_counts_nested_and_methods_and_refuses_nothing():

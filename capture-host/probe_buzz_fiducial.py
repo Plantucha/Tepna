@@ -36,7 +36,6 @@ import oxyii  # noqa: E402
 from bleak import BleakClient  # noqa: E402
 
 VIBRATE = 0x83  # the ONLY device-state write this tool ever issues
-_SPAN_S = 1.0  # capture.py _RT_PPG_SPAN_S — one raw buffer covers ~1 s (bounded, not a rate)
 # The 0x03 ADC rate is a MEASURED device fact, not a nominal: see the cmd=0x03 note in oxyii.py, which
 # reads 125.058 Hz over 119.7 s against the 125.000 ADC. On this stream the raw row rate is the better
 # estimate, because the beat markers are real samples rather than inserted rows.
@@ -44,13 +43,14 @@ _PLETH_HZ = 125.058
 STREAMS = ("raw", "pleth", "both")
 
 
-def back_time(recs, arrival_s: float, span_s: float = _SPAN_S):
-    """Back-time a raw buffer's records from its arrival, exactly as the daemon does: the step is the
-    BUFFER SPAN over its records, not a nominal rate. Returns [(host_s, chA, chB, motion)]. PURE."""
+def back_time(recs, arrival_s: float, prev_s: float | None = None):
+    """Back-time a raw buffer's records from its arrival, exactly as the daemon does (`capture._ppg2w_stamps`):
+    the step is the time since the PREVIOUS raw reply over the records, not a nominal rate. With no
+    previous reply every record takes the arrival. Returns [(host_s, chA, chB, motion)]. PURE."""
     n = len(recs)
     if n == 0:
         return []
-    step = span_s / max(n - 1, 1)
+    step = 0.0 if prev_s is None else max(arrival_s - prev_s, 0.0) / n
     out = []
     for i, (a, b, mo) in enumerate(recs):
         out.append((arrival_s - (n - 1 - i) * step, a, b, mo))
@@ -221,6 +221,7 @@ async def main(
         samples: list = []
         pleth: list = []
         want_raw = stream in ("raw", "both")
+        prev_raw: float | None = None  # the arrival of the previous raw reply; the first has none
         want_pleth = stream in ("pleth", "both")
         buzz_s = None
         seq = 0
@@ -242,7 +243,8 @@ async def main(
             arrival = wall()
             for op, payload in ch.drain():
                 if op == oxyii.OP_RT_PPG:
-                    samples.extend(back_time(oxyii.parse_rt_ppg(payload), arrival))
+                    samples.extend(back_time(oxyii.parse_rt_ppg(payload), arrival, prev_raw))
+                    prev_raw = arrival
                 else:
                     pleth.extend(back_time_pleth(oxyii.parse_samples_a(payload), arrival))
         samples.sort(key=lambda r: r[0])
