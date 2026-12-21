@@ -45999,6 +45999,109 @@
       T.eq('F2 control · a measured 45 bpm step at the edge still collapses', sg(ev(), edgeReal.p, edgeReal.s).reason, 'perfusion-collapse');
     });
 
+    /* ODI-K (2026-12-21-oxydex-kinetics-gate-below-spo2-resolution, Kestrel #18203) — THE KINETICS
+       GATE READS A FALL OVER TWO SECONDS. An oximeter writes whole percent, so a true 1 %/s glide
+       reads a single 2 % step now and then. The old one-second difference read that step as 2 %/s
+       and dropped a real desaturation as `nonphysiologic-kinetics`. The gate now takes
+       (s[k-2] - s[k]) / 2 against the unchanged 1.5 %/s limit. The same legs run on the CPAPDex
+       mirror, and a parity leg holds the two fall rates equal on every series. */
+    group('selfGateDesat kinetics — a two-second fall at whole-percent resolution (OxyDex + CPAPDex mirror)', 'oxydex-dsp · cpapdex-dsp · selfgate · kinetics', function (T) {
+      var _odk = env.OxyDex || env.OxyDSP || env.OXYDSP;
+      var OK = (_odk && _odk._bare) || _odk;
+      var CK = env.CpapDsp || env.CPAPDex;
+      var impls = [
+        ['OxyDex', OK && OK.selfGateDesat],
+        ['CPAPDex', CK && CK.selfGateDesat]
+      ];
+      var flat = function () {
+        var s = [];
+        for (var i = 0; i < 200; i++) s.push(97);
+        return s;
+      };
+      var pulse = function () {
+        var p = [];
+        for (var i = 0; i < 200; i++) p.push(60);
+        return p;
+      };
+      /* A true linear fall at rate r from index 100, written in whole percent (phase shifts the
+         sampling instant), to a nadir of 88, held 10 s, then a slow recovery. */
+      var ramp = function (r, phase) {
+        var s = flat();
+        var nIdx = 100 + Math.ceil(9 / r) + 1;
+        for (var i = 100; i < 200; i++) {
+          if (i <= nIdx) s[i] = Math.round(Math.max(88, 97 - r * (i - 100 + phase)));
+          else if (i <= nIdx + 10) s[i] = 88;
+          else s[i] = Math.min(97, 88 + Math.floor((i - nIdx - 10) / 3));
+        }
+        return { s: s, ev: { onset: 100, nadirIdx: nIdx, endIdx: nIdx + 10, depth: 9, duration: nIdx - 100 } };
+      };
+      /* A step of `drop` percent at index 100 over `secs` seconds, then a hold. */
+      var cliff = function (drop, secs) {
+        var s = flat();
+        for (var i = 100; i < 200; i++) s[i] = i - 100 >= secs ? 97 - drop : Math.round(97 - (drop * (i - 99)) / secs);
+        return { s: s, ev: { onset: 100, nadirIdx: 100 + secs, endIdx: 130, depth: drop, duration: secs } };
+      };
+      var parity = [];
+      impls.forEach(function (im) {
+        var name = im[0],
+          sg = im[1];
+        if (typeof sg !== 'function') {
+          T.ok(name + '.selfGateDesat is reachable', false, 'not loaded — this group cannot run and must not read as a pass');
+          return;
+        }
+        var run = function (c) {
+          return sg(Object.assign({}, c.ev), pulse(), c.s.slice());
+        };
+        var rates = [];
+        [0.5, 0.75, 1, 1.25, 1.5].forEach(function (r) {
+          [0, 0.25, 0.5, 0.75].forEach(function (ph) {
+            var out = run(ramp(r, ph));
+            rates.push(out.fallRate);
+            T.eq(name + ' · a whole-percent ' + r + ' %/s glide (phase ' + ph + ') is not an artifact', out.artifact, false);
+            T.ok(name + ' · …and its two-second fall reads 1.5 %/s or less', out.fallRate <= 1.5, String(out.fallRate));
+          });
+        });
+        var step2 = run(cliff(2, 1));
+        rates.push(step2.fallRate);
+        T.eq(name + ' · a single 2 % step is not an artifact', step2.artifact, false);
+        T.eq(name + ' · …and reads 1 %/s', step2.fallRate, 1);
+        /* THE CHOSEN BOUNDARY: a clean 3 % cliff in one second reads (3 - 0) / 2 = 1.5, and the
+           test is `fallRate > FALL_RATE_MAX`, so it passes. A whole-percent 1.5 %/s glide writes the
+           same 3 % in two seconds and cannot be told apart from it. */
+        var b3 = run(cliff(3, 1));
+        rates.push(b3.fallRate);
+        T.eq(name + ' · BOUNDARY · a clean 3 % cliff in one second reads exactly 1.5 %/s', b3.fallRate, 1.5);
+        T.eq(name + ' · BOUNDARY · …and passes, because the limit is strict (> 1.5)', b3.artifact, false);
+        [
+          [4, 1],
+          [4, 2],
+          [6, 2],
+          [17, 1]
+        ].forEach(function (dc) {
+          var o = run(cliff(dc[0], dc[1]));
+          rates.push(o.fallRate);
+          T.eq(name + ' · a ' + dc[0] + ' % cliff in ' + dc[1] + ' s is nonphysiologic', o.reason, 'nonphysiologic-kinetics');
+        });
+        /* A1 on both ends: an absent MIDDLE row is not read, so the fall between two present ends
+           still counts. 97, null, 93 is a 4 % fall in two seconds. */
+        var mid = cliff(4, 2);
+        mid.s[100] = null;
+        var rm = run(mid);
+        rates.push(rm.fallRate);
+        T.eq(name + ' · A1 · an absent middle row still counts the fall between present ends', rm.fallRate, 2);
+        T.eq(name + ' · A1 · …so the 4 % two-second cliff is still dropped', rm.reason, 'nonphysiologic-kinetics');
+        /* An absent END gives no fall: a null row inside a 1 %/s glide is not a 97 %/s cliff. */
+        var endc = ramp(1, 0);
+        endc.s[103] = null;
+        var re = run(endc);
+        rates.push(re.fallRate);
+        T.eq(name + ' · A1 · an absent end row is no fall (not 97 − null)', re.artifact, false);
+        T.ok(name + ' · A1 · …the fall rate stays at the measured glide', re.fallRate <= 1.5, String(re.fallRate));
+        parity.push(rates);
+      });
+      if (parity.length === 2) T.eq('MIRROR · OxyDex and CPAPDex read the same fall rate on every series', JSON.stringify(parity[1]), JSON.stringify(parity[0]));
+    });
+
     group('OxyDex OXS-1 — a file holding two sessions becomes two nights, and the .bin anchor names its source', 'oxydex-dsp · clock · session-split · known-answer', function (T) {
       var O = env.OxyDex || null;
       var B = (O && O._bare) || null;
@@ -96085,7 +96188,19 @@
           'lapat-' + c.name + '.csv'
         );
         T.eq(c.name + ' · the term equals est.py', night.ahiEst.odi3uRate, c.expected.odi3u_rate);
-        T.eq(c.name + ' · CONTROL · the gated rate equals est.py', night.odi3.rate, c.expected.odi3_rate_gated);
+        /* ODI-K (Kestrel #18203) — `est.py` carries the one-second kinetics gate, which drops a
+           whole-percent glide as a cliff. OxyDex now reads the fall over two seconds, so it drops a
+           SUBSET of what `est.py` drops: the gated rate sits between `est.py`'s and the ungated term.
+           The estimate reads only the ungated term, so it still equals fit.py bit for bit below. */
+        var gR = night.odi3.rate,
+          eG = c.expected.odi3_rate_gated,
+          eU = c.expected.odi3u_rate;
+        T.ok(
+          c.name + ' · CONTROL · the gated rate lies between the est.py one-second gate and the ungated term',
+          eG == null ? gR == null : gR != null && gR >= eG && gR <= eU,
+          String(gR) + ' vs est.py ' + eG + ' and term ' + eU
+        );
+        if (c.name === 'artifact') T.ok('artifact · CONTROL · the two-second gate still drops the made-up cliffs (gated < term)', gR < eU, gR + ' vs ' + eU);
         T.eq(c.name + ' · the estimate equals fit.py, bit for bit', night.ahiEst.ahiLapatA2a, c.expected.ahiLapatA2a);
       });
     });

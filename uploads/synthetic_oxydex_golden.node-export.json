@@ -406,8 +406,8 @@
       },
       "sourceChannel": "O2Ring:spo2",
       "code": {
-        "manifestHash": "15c50d886662",
-        "computeHash": "27370d75beea"
+        "manifestHash": "abc22ea3f4d1",
+        "computeHash": "a69f78b35014"
       },
       "evidence": {
         "envelopeRef": null,
@@ -435,8 +435,8 @@
       },
       "sourceChannel": "O2Ring:spo2",
       "code": {
-        "manifestHash": "15c50d886662",
-        "computeHash": "27370d75beea"
+        "manifestHash": "abc22ea3f4d1",
+        "computeHash": "a69f78b35014"
       },
       "evidence": {
         "envelopeRef": null,
@@ -464,8 +464,8 @@
       },
       "sourceChannel": "O2Ring:spo2",
       "code": {
-        "manifestHash": "15c50d886662",
-        "computeHash": "27370d75beea"
+        "manifestHash": "abc22ea3f4d1",
+        "computeHash": "a69f78b35014"
       },
       "evidence": {
         "envelopeRef": null,
@@ -493,8 +493,8 @@
       },
       "sourceChannel": "O2Ring:spo2",
       "code": {
-        "manifestHash": "15c50d886662",
-        "computeHash": "27370d75beea"
+        "manifestHash": "abc22ea3f4d1",
+        "computeHash": "a69f78b35014"
       },
       "evidence": {
         "envelopeRef": null,
@@ -590,7 +590,7 @@
         "recoverySlope": 2,
         "onset": 3207,
         "artifact": false,
-        "fallRate": 1,
+        "fallRate": 0.5,
         "pulseValid": 1,
         "tMs": 1781394832000,
         "startTMs": 1781394823000,
@@ -607,7 +607,7 @@
         "recoverySlope": 2,
         "onset": 4807,
         "artifact": false,
-        "fallRate": 1,
+        "fallRate": 0.5,
         "pulseValid": 1,
         "tMs": 1781396433000,
         "startTMs": 1781396423000,
@@ -660,7 +660,7 @@
         "recoverySlope": 2,
         "onset": 3207,
         "artifact": false,
-        "fallRate": 1,
+        "fallRate": 0.5,
         "pulseValid": 1,
         "tMs": 1781394832000,
         "startTMs": 1781394823000,
@@ -677,7 +677,7 @@
         "recoverySlope": 2,
         "onset": 4807,
         "artifact": false,
-        "fallRate": 1,
+        "fallRate": 0.5,
         "pulseValid": 1,
         "tMs": 1781396433000,
         "startTMs": 1781396423000,

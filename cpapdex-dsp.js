@@ -1197,13 +1197,25 @@
       if (p != null && isFinite(p) && p >= SELFGATE.PULSE_MIN && p <= SELFGATE.PULSE_MAX) valid++;
     }
     var pulseValid = tot > 0 ? valid / tot : 0;
-    // (2) kinetics: steepest 1-second SpO2 fall over the leading edge (%/s, 1 Hz)
+    // (2) kinetics: steepest fall over two seconds, halved, on the leading edge (%/s, 1 Hz)
+    /* ODI-K (2026-12-21-oxydex-kinetics-gate-below-spo2-resolution) — an oximeter writes whole
+       percent. A true 1 %/s glide therefore reads a single 2 % step now and then, which the old
+       one-second difference read as 2 %/s and dropped as `nonphysiologic-kinetics`. Over two
+       seconds a true rate r reads at most ceil(2r), so a rate of 1.5 %/s or less reads 1.5 or
+       less and passes. A clean 3 % cliff in one second also reads 1.5 and passes: that boundary
+       is chosen and pinned by a named test. A 4 % cliff reads 2 and is still dropped. */
     var fallRate = 0;
     if (spo2Series && spo2Series.length) {
-      var a = Math.max(1, onset - 3),
+      var a = Math.max(2, onset - 3),
         b = Math.min(spo2Series.length - 1, nadir);
       for (var k = a; k <= b; k++) {
-        var d = spo2Series[k - 1] - spo2Series[k];
+        /* A1 (Tern #11983) — a pair with an absent END has no fall. `97 - null` is 97 and read as a
+           97 %/s cliff, which dropped a real desaturation. The middle sample is not read, so an
+           absent middle row does not stop a fall between two present ends. */
+        var s0 = spo2Series[k - 2],
+          s1 = spo2Series[k];
+        if (s0 == null || s1 == null || !isFinite(s0) || !isFinite(s1)) continue;
+        var d = (s0 - s1) / 2;
         if (d > fallRate) fallRate = d;
       }
     } else if (desat.depth != null && desat.duration) {
