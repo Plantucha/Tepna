@@ -360,7 +360,14 @@ function renderTable(r) {
       r.coverage == null ? 'neutral' : r.coverage >= 95 ? 'ok' : r.coverage >= 85 ? 'warn' : 'bad',
       r.coverage == null ? 'No wall clock — coverage not measurable' : 'RR-sum vs wall-clock (dropped-beat check)'
     ],
-    ['Artifacts', r.artifactPct + ' (' + r.nArtifact + ')', '%', '<2', r.artifactPct < 2 ? 'ok' : r.artifactPct < 8 ? 'warn' : 'bad', 'Beats corrected to local median'],
+    [
+      'Artifacts',
+      r.artifactPct + ' (' + r.nArtifact + ')',
+      '%',
+      '<2',
+      r.artifactPct < 2 ? 'ok' : r.artifactPct < 8 ? 'warn' : 'bad',
+      'Beats corrected to local median. A low share does not mean a regular rhythm'
+    ],
     ['N (beats)', r.N, 'beats', '60–300+', 'neutral', 'Sample size (after cleaning)'],
     ['Mean RR', r.meanRR, 'ms', '700–1100', 'neutral', 'Average RR interval'],
     ['Median RR', r.median, 'ms', '700–1100', 'neutral', '50th percentile RR'],
