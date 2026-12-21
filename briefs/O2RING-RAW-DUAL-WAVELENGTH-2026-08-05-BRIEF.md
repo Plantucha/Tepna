@@ -584,3 +584,5 @@ link the way a failed vitals poll does — an experimental stream may not cost a
    thresholds and vibration strength with a JSON payload. If `e8fb…` has an analogue, it is a far
    cleaner settings route than the byte-poking that found `0x83` buzzing the ring, and it would replace
    guesswork with a documented surface. Cheap to test the moment the ring is reachable.
+
+VERIFIED-BY tests/dex-tests.js#the ring raw file — its axis is the reply arrivals
