@@ -3410,7 +3410,7 @@
      "--verdict-sample"
     ]
    },
-   "note": "COMBINATOR-2026-11-14 phase 1. `--night` emits one object per quantity with two or more sources: every source with a window must get a standard deviation, threshold 0 sources without one. Two sources alone are NOT_APPLICABLE, because no hat splits one pair. `--study` emits the pre-stated sign test over the nights: the combination, with weights from the OTHER nights and without the CPAP rate, must lie closer to the CPAP rate than the best single source does. `--verdict-sample` reads no night, so it reports NOT_RUN over 0."
+   "note": "COMBINATOR-2026-11-14 phase 1. `--night` emits one object per quantity with two or more sources: every source with a window must get a standard deviation, threshold 0 sources without one. Two sources alone are NOT_APPLICABLE, because no hat splits one pair. `--study` emits the pre-stated sign test over the nights: the combination, with weights from the OTHER nights and without the CPAP rate, must lie closer to the CPAP rate than the best single source does. `--pat` emits `combinator-pat-limits` over the units of one H10 and one Verity connection on the floor axis: the median upper limit of the error of a 5-min window, the Allan deviation at one window, must be 10 ms or less over 20 units or more; the criteria stood on the board before the run. `--verdict-sample` reads no night, so it reports NOT_RUN over 0."
   },
   "tools/ring-flat-optics.mjs": {
    "bin": "decides",
