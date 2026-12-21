@@ -368,7 +368,7 @@ def export_night(night: str, out_dir: str, kinds=STREAMS) -> dict:
         "files": [export_file(os.path.join(night, n), out_dir) for n in names],
     }
     with open(os.path.join(out_dir, "NIGHT-EDF.json"), "wb") as fh:
-        fh.write((json.dumps(manifest, indent=2) + "\n").encode("ascii"))  # json.dumps escapes to ASCII
+        fh.write((json.dumps(manifest, indent=2) + "\n").encode())  # ensure_ascii: the bytes are ASCII
     return manifest
 
 

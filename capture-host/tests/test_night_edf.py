@@ -488,6 +488,42 @@ def test_readers_do_not_depend_on_the_box_locale(tmp_path):
     assert there.returncode == 0 and there.stdout == here.stdout, there.stderr[-600:]
 
 
+def test_every_text_open_declares_utf8_in_process(tmp_path, monkeypatch):
+    """The locale probe above runs in a child process, and mutmut selects tests from the trampoline
+    hits of THIS process, so the probe never runs against an `encoding=` mutant. This spy shadows
+    `open` in the module and reads the keyword off each call: the claim is about the call."""
+    import builtins
+
+    seen = []
+
+    def spy(path, mode="r", *a, **kw):
+        seen.append((os.path.basename(str(path)), mode, kw.get("encoding", "<omitted>")))
+        return builtins.open(path, mode, *a, **kw)
+
+    d = night(tmp_path, rows(30), runs=["t;ecg;0;1;2;0;1;flat;;"], seams=["t;3"])
+    alt = str(tmp_path / "alt")
+    with open(alt + "SEAMS.txt", "w", encoding="utf-8") as fh:
+        fh.write("# pmd stream=ecg negotiated=yes rate=10 offered=10\n")
+    base = str(d / BASE)
+    monkeypatch.setattr(N, "open", spy, raising=False)
+    st = N.read_stream(base + ".txt")
+    N.runs_annotations(base + "RUNS.txt", st, [0, 10, 20], [0.0, 1000.0, 2000.0], 10, 10)
+    N.read_seams(base + "SEAMS.txt")
+    assert N.read_rate(base) == 10 and N.read_rate(alt) == 10
+    text = [c for c in seen if "b" not in c[1]]
+    assert sorted(c[0] for c in text) == sorted(
+        [
+            f"{BASE}.txt",
+            f"{BASE}RUNS.txt",
+            f"{BASE}SEAMS.txt",
+            f"{BASE}.txt.meta.json",
+            "alt.txt.meta.json",
+            "altSEAMS.txt",
+        ]
+    ), seen
+    assert {c[2] for c in text} == {"utf-8"}, seen
+
+
 def test_export_entry_and_manifest_bytes(tmp_path):
     d = night(tmp_path, rows(35))
     m = N.export_night(str(d), str(tmp_path / "out"))
