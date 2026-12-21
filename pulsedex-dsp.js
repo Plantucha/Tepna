@@ -494,6 +494,60 @@
     for (const k of removedBefore) if (Number.isInteger(k) && k >= 1 && k < n) m[k] = 1;
     return m;
   };
+  /* A DIFFERENCE BESIDE A PREMATURE BEAT IS NO DIFFERENCE (residue row
+     2026-12-20-pulsedex-sdsd-high-with-many-premature-beats). `artifactClean` replaces an interval
+     with the median of its neighbours. When premature beats are frequent, they set that median
+     themselves, so they stay in the series and each one adds two large differences. The SDSD then
+     read 2 to 3 times the true value on records with many premature beats.
+     A premature beat makes a short interval that starts with a sudden fall and ends with a sudden rise.
+     The reference is the median of the means of neighbour pairs, because a short-long pair keeps that
+     mean near the normal interval even in bigeminy. Up to PD_PREM_RUN short intervals may stand in a
+     row. Each difference that touches one of these intervals leaves the successive-difference metrics,
+     through a second break mask. The intervals stay in the series for the rate, the clock and every
+     other reader.
+     Measured on the open development records with labelled beats (mitdb with no AF and no pacing,
+     the open 9 of nsrdb), against the SDSD of the labelled normal beats. The median absolute error
+     went from 123 % to 14 % at 5 % or more premature beats, and from 37 % to 11 % at 1 to 5 %. Under
+     1 % it stayed near 3 %. The same records chose the setting, so this is no blind result. */
+  const PD_PREM_STEP = 0.1,
+    PD_PREM_W = 5,
+    PD_PREM_RUN = 3;
+  /** The break mask with each difference beside a premature beat added. Returns `brk` itself when
+   *  no premature beat is found. @param {Uint8Array|null} brk @param {number[]} vals the raw intervals */
+  const pdPrematureBreak = (brk, vals) => {
+    const n = vals ? vals.length : 0;
+    if (n < 3) return brk;
+    const inR = (x) => typeof x === 'number' && x >= RR_MIN && x <= RR_MAX,
+      pm = new Float64Array(n).fill(NaN);
+    for (let j = 0; j + 1 < n; j++) if (inR(vals[j]) && inR(vals[j + 1])) pm[j] = (vals[j] + vals[j + 1]) / 2;
+    let f = null;
+    for (let i = 1; i + 1 < n; i++) {
+      const seg = [];
+      for (let j = Math.max(0, i - PD_PREM_W); j <= Math.min(n - 2, i + PD_PREM_W); j++) if (j !== i && j !== i - 1 && Number.isFinite(pm[j])) seg.push(pm[j]);
+      if (!seg.length) continue;
+      seg.sort((x, y) => x - y);
+      const ref = seg[seg.length >> 1],
+        lim = (1 - PD_PREM_STEP) * ref,
+        jump = PD_PREM_STEP * ref;
+      if (!(vals[i] < lim && vals[i - 1] - vals[i] > jump)) continue;
+      for (let j = i; j < Math.min(n - 1, i + PD_PREM_RUN); j++) {
+        if (!(vals[j] < lim)) break;
+        if (vals[j + 1] - vals[j] > jump) {
+          f = f || new Uint8Array(n);
+          for (let q = i; q <= j + 1; q++) f[q] = 1;
+          break;
+        }
+      }
+    }
+    if (!f) return brk;
+    const out = brk ? Uint8Array.from(brk) : new Uint8Array(n);
+    for (let k = 0; k < n; k++)
+      if (f[k]) {
+        out[k] = 1;
+        if (k + 1 < n) out[k + 1] = 1;
+      }
+    return out;
+  };
   const minmax = (a) => {
     let mn = Infinity,
       mx = -Infinity;
@@ -535,6 +589,12 @@
      `.toFixed`. Those branches are unreachable on today's call graph, which is why no exported number
      moves; they are what a caller gets if a guard is ever loosened. */
   const _pdOrNull = (v, d) => (v == null ? null : +v.toFixed(d));
+  /** The count of successive differences in a series of `n` values that a break mask keeps. */
+  const _pdDiffsKept = (n, brk) => {
+    let k = 0;
+    for (let i = 1; i < n; i++) if (!(brk && brk[i])) k++;
+    return k;
+  };
   // ∅ fewer than three values yield fewer than two successive differences, so there is no SD to take.
   // PZ-1: the same straddle rule as `rmssd` — a pair across a removed member is no difference.
   const sdsd = (a, brk) => {
@@ -2652,6 +2712,10 @@
     const _flags = opts && opts.flags && opts.flags.length === N ? opts.flags : null;
     // PZ-1 — the removal mask over `a`, so a window skips the pairs that straddle a removed member.
     const _brk = opts && opts.brk && opts.brk.length === N ? opts.brk : null;
+    /* Residue row 2026-12-20-pulsedex-sdsd-high-with-many-premature-beats — the RMSSD and pNN50 of a
+       window also skip each difference beside a premature beat, as the whole record does. `segBrks`
+       keeps `_brk`, so the symbolic dynamics of a window read the same pairs as before. */
+    const _brkD = opts && opts.brkD && opts.brkD.length === N ? opts.brkD : _brk;
     let nUntimed = 0;
     /* NO FINITE STAMP AT ALL is not a grid with zero windows — it is a grid the node could not place.
        It reports every beat as untimed rather than an empty `wins` a reader would read as "measured". */
@@ -2708,13 +2772,18 @@
            is set here, and no row is dropped on this count. */
         let _nRep = 0;
         if (_flags) for (let k = _i0; k < i; k++) _nRep += _flags[k] ? 1 : 0;
-        const _sb = _brk ? _brk.subarray(_i0, i) : null;
+        const _sb = _brk ? _brk.subarray(_i0, i) : null,
+          _sbD = _brkD ? _brkD.subarray(_i0, i) : null,
+          _dk = _pdDiffsKept(seg.length, _sbD);
         wins.push({
           tMin: +(w0 / 60).toFixed(1),
           hr: +(60000 / m).toFixed(1),
-          rmssd: _pdOrNull(rmssd(seg, _sb), 1),
+          rmssd: _pdOrNull(rmssd(seg, _sbD), 1),
           sdnn: _pdOrNull(std(seg), 1),
-          pnn: _pdOrNull(pnn50(seg, _sb), 1),
+          pnn: _pdOrNull(pnn50(seg, _sbD), 1),
+          // The differences that RMSSD and pNN50 read, and the reason when a premature beat took them all.
+          diffsKept: _dk,
+          diffReason: _dk === 0 && _pdDiffsKept(seg.length, _sb) > 0 ? 'premature-beats' : null,
           meanRR: +m.toFixed(1),
           measuredSec: +(_ms / 1000).toFixed(1),
           beats: seg.length, // A3: a refused window states its beat count, and a published one does too
@@ -3161,6 +3230,11 @@
     const _hv = _runEx.vals,
       _hb = _runEx.brk;
     const _pairs = _pdPairs(_hv, _hb, _made && _runEx.keep ? Uint8Array.from(_runEx.keep, (i) => _made[i]) : _made);
+    /* The whole-record successive-difference metrics (RMSSD, SDSD, pNN50, pNN20, HRA) also skip each
+       difference beside a premature beat. `_hbD` indexes `_hv`, as `_hb` does. The other readers keep
+       `_hb`, so a premature beat cuts no stretch, no window and no pair census. */
+    const _brkP = pdPrematureBreak(_brk, f.vals),
+      _hbD = pdExcludeRuns(a, _brkP, cleanR.refusedRuns).brk;
 
     /* ── ENVELOPE vs DATA (NODE-EXPORT-DURATION-SEMANTICS-FOLLOWUPS-II §1) ──────────────────────
        `beatTimes` has two branches: with timestamps it returns a wall SPAN, without them it cumulates
@@ -3245,10 +3319,10 @@
        and leaves the rest of the record alone. */
     const meanRR = mean(a),
       sdnn = _pdRefuses ? null : std(_hv),
-      rm = _pdRefuses ? null : rmssd(_hv, _hb),
-      pn = _pdRefuses ? null : pnn50(_hv, _hb),
-      pn20 = _pdRefuses ? null : pnn20(_hv, _hb),
-      hra = _pdRefuses ? null : hraIndices(_hv, _hb);
+      rm = _pdRefuses ? null : rmssd(_hv, _hbD),
+      pn = _pdRefuses ? null : pnn50(_hv, _hbD),
+      pn20 = _pdRefuses ? null : pnn20(_hv, _hbD),
+      hra = _pdRefuses ? null : hraIndices(_hv, _hbD);
     const hr = +(60000 / meanRR).toFixed(1);
 
     let win = null,
@@ -3263,7 +3337,7 @@
        array has no stamps at all, and the scan then refuses rather than reporting a clean file. */
     const _seamScan = _drop.scan;
     if (longRec) {
-      win = windowAnalysis(a, times, 300, { scan: _drop.windowScan, t0Ms: f.t0Ms, runs: cleanR.refusedRuns, flags: cleanR.flags, brk: _brk });
+      win = windowAnalysis(a, times, 300, { scan: _drop.windowScan, t0Ms: f.t0Ms, runs: cleanR.refusedRuns, flags: cleanR.flags, brk: _brk, brkD: _brkP });
       if (win.wins.length >= 3) {
         const rmA = win.wins.map((w) => w.rmssd),
           sdA = win.wins.map((w) => w.sdnn),
@@ -3425,7 +3499,7 @@
       energy = _hrvRefused ? null : energyEst(cSd, cRm),
       focus = _hrvRefused ? null : focusEst(cSd, cRm),
       coh = _hrvRefused ? null : cohEst(cRm, cSd);
-    const sdsdv = sdsd(_hv, _hb); // §8: SD1/SD2 spread is SDSD (÷N−1), not rMSSD — unified with ECGDex/PpgDex
+    const sdsdv = sdsd(_hv, _hbD); // §8: SD1/SD2 spread is SDSD (÷N−1), not rMSSD — unified with ECGDex/PpgDex
     /* MET-8c — symbolic dynamics reads the representative window and its own removal mask. A refused
        record refuses it only where that window IS the whole record, the rule DFA and SampEn follow on
        the app road. The refusal then carries the record's own reason. */
@@ -3532,6 +3606,12 @@
          `!= null` on these three (they were nullable via the < 10 beat path before this). */
       sdnn: sdnn == null ? null : +sdnn.toFixed(2),
       rmssd: rm == null ? null : +rm.toFixed(2),
+      /* Residue row 2026-12-20-pulsedex-sdsd-high-with-many-premature-beats — the successive
+         differences that RMSSD, SDSD, pNN50, pNN20 and HRA read, and the count that a premature beat
+         took out. A record whose every difference stood beside a premature beat names that reason. */
+      diffsKept: _pdRefuses ? null : _pdDiffsKept(_hv.length, _hbD),
+      diffsPremature: _pdRefuses ? null : _pdDiffsKept(_hv.length, _hb) - _pdDiffsKept(_hv.length, _hbD),
+      diffReason: !_pdRefuses && _pdDiffsKept(_hv.length, _hbD) === 0 && _pdDiffsKept(_hv.length, _hb) > 0 ? 'premature-beats' : null,
       pnn50: pn == null ? null : +pn.toFixed(1),
       pnn20: pn20 == null ? null : +pn20.toFixed(1),
       /* PZ-1 (220 F1, F3) — the pairs `rmssd` and `pnn50` read, and the pairs they skipped because
@@ -4174,6 +4254,7 @@
     sdsd,
     _pdPairs,
     _pdBreakMask,
+    pdPrematureBreak,
     _pdMadeMask,
     _pdLongBeats,
     _pdRemovedCount,
