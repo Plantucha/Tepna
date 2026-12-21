@@ -4,7 +4,7 @@
   SPDX-License-Identifier: Apache-2.0
 -->
 
-**Status:** IN-PROGRESS (the table of heart rate and breathing rate is BUILT, §7 gives the noise of each source over the box nights. The stamped score against the CPAP rate ran once and gave SHORTFALL. §8 gives the noise by motion state. §9 gives limits for heart-rate variability. §10 gives limits for the pulse arrival time. Events and the EEG corner stay open.) · **Created:** 2026-11-14
+**Status:** IN-PROGRESS (the table of heart rate and breathing rate is BUILT, §7 gives the noise of each source over the box nights. The stamped score against the CPAP rate ran once and gave SHORTFALL. §8 gives the noise by motion state, and §9 and §10 give limits for heart-rate variability and the pulse arrival time. §11 gives the events to the Integrator. The EEG corner stays open.) · **Created:** 2026-11-14
 
 # Combinator — raw signals in, one table of quantities with σ out
 
@@ -77,8 +77,8 @@ reads raw streams. This brief depends on `SIGNAL-QUALITY-TABLE-2026-11-14-BRIEF.
 - [x] Phase 1: HR and breathing rate, three-corner and N-corner hat, quantity table for one night.
       `tools/combinator.mjs --night`, 2026-12-19.
 - [x] Phase 2: the same over the tri-device nights of the box, with σ by motion state. §7 and §8, 2026-12-19.
-- [ ] Phase 3: PAT, HRV and events. HRV is built, §9, 2026-12-19. PAT is built, §10, 2026-12-21.
-      Events stay open.
+- [x] Phase 3: PAT, HRV and events. HRV is built, §9, 2026-12-19. PAT is built, §10, 2026-12-21.
+      Events go to the Integrator, §11, 2026-12-21.
 - [ ] Phase 4: the EEG corner, after EEGDex ships.
 
 ## 6 · Questions that phase 1 answered
@@ -215,7 +215,7 @@ ring. Before, the counts were 185 and 133 of 1458.
 **Limits**
 - One person gives all nights, and a night counts only with 24 common windows.
 - The two changes of the detector came from a look at some of these nights. The test of PR 8266 used other nights.
-- PAT has its own section, §10. Events, the last part of phase 3, stay open.
+- PAT has its own section, §10. §11 gives the events, the last part of phase 3, to the Integrator.
 
 ## 10 · Pulse arrival time: limits and no σ (2026-12-21, Heron)
 
@@ -257,3 +257,15 @@ ECG and PPG captures together, and in 2 no pair of connections overlaps for 30 m
 - The ring carries no device counter, so no floor line places its feet. It gives no pulse arrival time
   (`no-device-counter`).
 - One person gives all units.
+
+## 11 · Events: the Integrator owns them (2026-12-21, Heron)
+
+The Combinator builds no event table. §4 gives event fusion over exports to the Integrator, and the Combinator
+owns per-window quantities from raw streams. The decision stood on the work thread of the board (entry 18212).
+
+- CPAPDex emits `apnea`, `hypopnea` and `rera` on the bus, with `meta.class` and `meta.durSec`
+  (`docs/EVENT-LEXICON.md`).
+- `FUSION-REPORTS-2026-10-11-BRIEF.md` §2a measured the CPAP and SpO₂ coupling on 2026-12-19. No archived night
+  holds enough of both event types for its own chance level, so the pooled `tools/cpap-oxy-couple.mjs` stays the
+  report.
+- An event table here would copy the Integrator and the coupling tool, against §4.
