@@ -1556,6 +1556,58 @@
     }
     return out;
   }
+  /* THE JUMP LIMIT of the 20 % test. The twin of `_pdJumpLimit` in pulsedex-dsp.js, with the same three
+     constants; a test holds the two to the same flags. The limit is EC_JUMP_SCALE times the quartile
+     deviation of the quiet beat-to-beat differences, over EC_JUMP_QUIET of them, and never above
+     EC_JUMP_CAP of the local median. A difference is quiet when neither of its two intervals fails
+     the old rule. */
+  const EC_JUMP_SCALE = 7,
+    EC_JUMP_QUIET = 91,
+    EC_JUMP_CAP = 0.4;
+  /** Linear percentile of a sorted array, as numpy's default. @param {Float64Array} w @param {number} p */
+  const _ecPct = (w, p) => {
+    const x = p * (w.length - 1),
+      lo = Math.floor(x),
+      hi = Math.ceil(x);
+    return w[lo] + (w[hi] - w[lo]) * (x - lo);
+  };
+  /** @param {ArrayLike<number>} v @param {Uint8Array} f old flags @param {Float64Array} m local medians
+   *  @returns {{d:Float64Array, th:Float64Array}|null} null with too few quiet differences */
+  function _ecJumpLimit(v, f, m) {
+    const n = v.length,
+      d = new Float64Array(n + 1),
+      g = [];
+    for (let i = 1; i < n; i++) d[i] = v[i] - v[i - 1];
+    for (let i = 0; i < n; i++) if (!f[i] && !(i > 0 && f[i - 1]) && isFinite(d[i])) g.push(i);
+    const L = g.length;
+    if (L < EC_JUMP_QUIET) return null;
+    const H = EC_JUMP_QUIET >> 1,
+      w = new Float64Array(EC_JUMP_QUIET),
+      q = new Float64Array(L);
+    for (let j = 0; j < L; j++) {
+      for (let k = -H; k <= H; k++) {
+        let p = j + k;
+        if (p < 0) p = -p;
+        else if (p >= L) p = 2 * (L - 1) - p;
+        w[k + H] = d[g[p]];
+      }
+      w.sort();
+      q[j] = (_ecPct(w, 0.75) - _ecPct(w, 0.25)) / 2;
+    }
+    const th = new Float64Array(n);
+    let j = 0;
+    for (let i = 0; i < n; i++) {
+      let s;
+      if (i <= g[0]) s = q[0];
+      else if (i >= g[L - 1]) s = q[L - 1];
+      else {
+        while (g[j + 1] <= i) j++;
+        s = q[j] + ((q[j + 1] - q[j]) * (i - g[j])) / (g[j + 1] - g[j]);
+      }
+      th[i] = Math.min(EC_JUMP_SCALE * s, EC_JUMP_CAP * m[i]);
+    }
+    return { d, th };
+  }
   function buildNN(times, rr, sqi, sqiThr, ectopyThr) {
     sqiThr = sqiThr == null ? EC_SQI_FLOOR : sqiThr;
     ectopyThr = ectopyThr == null ? 0.2 : ectopyThr; // Malik 20% rule (Task Force 1996 / Kubios)
@@ -1596,6 +1648,10 @@
     // GAP_S is module-scope (declared beside CVHR_MAX_SPAN_S) — ONE cut for the whole file.
     const spansGap = new Uint8Array(n);
     for (let k = 1; k < n; k++) if (times[k] - times[k - 1] > GAP_S) spansGap[k] = 1;
+    const _med = new Float64Array(n),
+      _rb = new Uint8Array(n),
+      _ect = new Uint8Array(n),
+      _old = new Uint8Array(n);
     for (let k = 0; k < n; k++) {
       const seg = [];
       // …and an absence must not be a NEIGHBOUR either: it would drag the local median it is judged against.
@@ -1607,6 +1663,20 @@
       const dev = med ? Math.abs(nn[k] - med) / med : 0; // deviation from local median (relative-plausibility gate)
       const rangeBad = sqi[k] < sqiThr || nn[k] < 300 || nn[k] > 2000;
       const ectopic = med && dev > ectopyThr;
+      _med[k] = med;
+      _rb[k] = rangeBad ? 1 : 0;
+      _ect[k] = ectopic ? 1 : 0;
+      _old[k] = spansGap[k] || rangeBad || ectopic ? 1 : 0;
+    }
+    /* THE 20 % TEST CORRECTS A BEAT ONLY BESIDE A SUDDEN JUMP — the PulseDex rule, held once against
+       slpdb by a stamped read (PASS; Kestrel #18023, #18025). A smooth swing of a strong rhythm change
+       is a real beat. An interval that fails the SQI floor or the 300-2000 ms range is corrected as
+       before, and with too few quiet differences the old rule applies. */
+    const _jl = _ecJumpLimit(rr, _old, _med);
+    for (let k = 0; k < n; k++) {
+      const med = _med[k],
+        rangeBad = _rb[k] === 1;
+      const ectopic = _ect[k] === 1 && !(_jl && Math.max(Math.abs(_jl.d[k]), Math.abs(_jl.d[k + 1])) <= _jl.th[k]);
       if (spansGap[k]) continue; // an absence is not a correctable beat — see the block above
       if (rangeBad || ectopic) {
         /* ⚠️ `|| 1000` was the last resort and it is a FABRICATION — a hardcoded 60 bpm written into

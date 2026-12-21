@@ -2307,6 +2307,59 @@
      deviation the cleaner tests, so a bridge of two beats is counted and an ordinary fast-slow
      swing is not. Named once: the census is the only reader. */
   const PD_LONG_MULT = 1.5;
+  /* THE JUMP LIMIT of the 20 % test, chosen on nsrdb, mitdb and made-up records, then held once
+     against slpdb by a stamped read (PASS). The limit is PD_JUMP_SCALE times the quartile deviation
+     of the quiet beat-to-beat differences, over PD_JUMP_QUIET of them, and never above PD_JUMP_CAP
+     of the local median. A difference is quiet when neither of its two intervals fails the old rule. */
+  const PD_JUMP_SCALE = 7,
+    PD_JUMP_QUIET = 91,
+    PD_JUMP_CAP = 0.4;
+  /** Linear percentile of a sorted array, as numpy's default. @param {Float64Array} w @param {number} p */
+  const _pdPct = (w, p) => {
+    const x = p * (w.length - 1),
+      lo = Math.floor(x),
+      hi = Math.ceil(x);
+    return w[lo] + (w[hi] - w[lo]) * (x - lo);
+  };
+  /** The per-beat jump limit. `d[i]` is vals[i] − vals[i−1], with d[0] = d[n] = 0. Null with fewer than
+   *  PD_JUMP_QUIET quiet differences: the caller then keeps the old rule.
+   *  @param {number[]} v @param {Uint8Array} f old flags @param {Float64Array} m local medians
+   *  @returns {{d:Float64Array, th:Float64Array}|null} */
+  function _pdJumpLimit(v, f, m) {
+    const n = v.length,
+      d = new Float64Array(n + 1),
+      g = [];
+    for (let i = 1; i < n; i++) d[i] = v[i] - v[i - 1];
+    for (let i = 0; i < n; i++) if (!f[i] && !(i > 0 && f[i - 1]) && isFinite(d[i])) g.push(i);
+    const L = g.length;
+    if (L < PD_JUMP_QUIET) return null;
+    const H = PD_JUMP_QUIET >> 1,
+      w = new Float64Array(PD_JUMP_QUIET),
+      q = new Float64Array(L);
+    for (let j = 0; j < L; j++) {
+      for (let k = -H; k <= H; k++) {
+        let p = j + k;
+        if (p < 0) p = -p;
+        else if (p >= L) p = 2 * (L - 1) - p;
+        w[k + H] = d[g[p]];
+      }
+      w.sort();
+      q[j] = (_pdPct(w, 0.75) - _pdPct(w, 0.25)) / 2;
+    }
+    const th = new Float64Array(n);
+    let j = 0;
+    for (let i = 0; i < n; i++) {
+      let s;
+      if (i <= g[0]) s = q[0];
+      else if (i >= g[L - 1]) s = q[L - 1];
+      else {
+        while (g[j + 1] <= i) j++;
+        s = q[j] + ((q[j + 1] - q[j]) * (i - g[j])) / (g[j + 1] - g[j]);
+      }
+      th[i] = Math.min(PD_JUMP_SCALE * s, PD_JUMP_CAP * m[i]);
+    }
+    return { d, th };
+  }
   /** PLB-1 · the long-interval census. Reads the PRE-clean intervals and the record's own median.
    *  Every field is `null` when the record carried no positive interval to take a median of (§∅);
    *  `n: 0` over a measured median is a measurement, because the loop ran over every interval.
@@ -2347,6 +2400,9 @@
     const n = vals.length,
       out = vals.slice(),
       flags = new Uint8Array(n),
+      oldFlags = new Uint8Array(n),
+      hard = new Uint8Array(n),
+      meds = new Float64Array(n),
       W = ART_W;
     for (let i = 0; i < n; i++) {
       const lo = Math.max(0, i - W),
@@ -2364,10 +2420,22 @@
       seg.sort((x, y) => x - y);
       const med = seg[seg.length >> 1] || vals[i];
       const dev = med ? Math.abs(vals[i] - med) / med : 0;
-      if (vals[i] < RR_MIN || vals[i] > RR_MAX || dev > 0.2) {
-        flags[i] = 1;
-        out[i] = med;
-      }
+      meds[i] = med;
+      hard[i] = vals[i] < RR_MIN || vals[i] > RR_MAX ? 1 : 0;
+      oldFlags[i] = hard[i] || dev > 0.2 ? 1 : 0;
+    }
+    /* THE 20 % TEST REPLACES A BEAT ONLY BESIDE A SUDDEN JUMP (the stamped one read of slpdb, PASS;
+       Kestrel #18023, #18025). A person with strong rhythm changes moves 20 % from the local median in
+       a smooth swing, and the old rule replaced those real beats. `_pdJumpLimit` takes the jump limit
+       from the record's own quiet differences. An interval out of range is replaced as before. With
+       too few quiet differences the old rule applies. The RUN census below still reads `oldFlags`, so
+       a refusal of the old rule stays a refusal. */
+    const _jl = _pdJumpLimit(vals, oldFlags, meds);
+    for (let i = 0; i < n; i++) {
+      if (!oldFlags[i]) continue;
+      if (!hard[i] && _jl && Math.max(Math.abs(_jl.d[i]), Math.abs(_jl.d[i + 1])) <= _jl.th[i]) continue;
+      flags[i] = 1;
+      out[i] = meds[i];
     }
     let nArt = 0;
     for (let i = 0; i < n; i++) nArt += flags[i];
@@ -2411,9 +2479,9 @@
        beat indices into `clean`. */
     const refusedRuns = [];
     for (let i = 0; i < n; i++) {
-      run = flags[i] ? run + 1 : 0;
+      run = oldFlags[i] ? run + 1 : 0;
       if (run > runMax) runMax = run;
-      if (run >= ART_MED_WIN && (i + 1 === n || !flags[i + 1])) refusedRuns.push({ i0: i - run + 1, i1: i, beats: run });
+      if (run >= ART_MED_WIN && (i + 1 === n || !oldFlags[i + 1])) refusedRuns.push({ i0: i - run + 1, i1: i, beats: run });
     }
     /* PLB-1 (Tern batch 253, F1) — THE INTERVALS A DROPPED BEAT MADE LONG, COUNTED AGAINST THE
        RECORD'S OWN MEDIAN. The local pool above is 11 beats wide, so a run of `ART_MED_WIN` or more
