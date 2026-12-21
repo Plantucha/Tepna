@@ -24,7 +24,7 @@
       "dex-escape.js": "f0d38619047a",
       "oxydex-util.js": "9b2280a2b304",
       "oxydex-profile.js": "f5eb30997e7c",
-      "oxydex-dsp.js": "9051ee777c83"
+      "oxydex-dsp.js": "49d13d405c48"
     },
     "pulse": {
       "synth-gen.js": "fe16031df86b",
@@ -998,11 +998,18 @@
       "old": "aec2ee2b17dd",
       "new": "566435f3c1d2",
       "reason": "The 20 % test of the PulseDex cleaner replaces a beat only beside a sudden jump (Kestrel #18011 item 3). The paper-scale rerun holds 233 tx / 239 flat, so the counts did not move."
+    },
+    {
+      "date": "2026-12-21",
+      "file": "oxydex-dsp.js",
+      "old": "9051ee777c83",
+      "new": "49d13d405c48",
+      "reason": "The waveform SpO2 trend cuts a run of more than 150 rows into 100-row pieces, so a spread-stamp ring stream still gives one buffer for each reply (board #18241). The page never calls the trend. The paper-scale rerun holds 233 tx / 239 flat, so the counts did not move."
     }
   ],
-  "measuredAt": "2026-12-21T04:55:16.849Z",
+  "measuredAt": "2026-12-21T05:52:42.538Z",
   "producedBy": {
     "tool": "tools/treatment-response-yield-pin.mjs",
-    "commit": "425907056"
+    "commit": "13ab86315"
   }
 }

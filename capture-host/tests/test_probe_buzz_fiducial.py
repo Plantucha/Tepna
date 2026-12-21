@@ -63,11 +63,19 @@ _SPREAD = tuple(80 + (i % 2) * 40 for i in range(20))
 
 
 # ── back_time: the daemon's arrival back-timing, reproduced ─────────────────────────────────────────
-def test_back_time_spreads_records_across_the_span():
-    bt = back_time(_recs(5, 0), 100.0, 1.0)
+def test_back_time_spreads_records_across_the_time_since_the_previous_reply():
+    bt = back_time(_recs(5, 0), 100.0, 99.0)
     assert len(bt) == 5
     assert abs(bt[-1][0] - 100.0) < 1e-9  # last record at arrival
-    assert abs(bt[0][0] - 99.0) < 1e-9  # earliest one span before it
+    assert abs(bt[0][0] - 99.2) < 1e-9  # one step after the previous reply, never on it
+
+
+def test_back_time_without_a_previous_reply_puts_every_record_at_arrival():
+    assert [r[0] for r in back_time(_recs(3, 0), 100.0)] == [100.0, 100.0, 100.0]
+
+
+def test_back_time_after_a_clock_step_back_puts_every_record_at_arrival():
+    assert [r[0] for r in back_time(_recs(3, 0), 100.0, 101.0)] == [100.0, 100.0, 100.0]
 
 
 def test_back_time_empty_buffer_is_empty():
@@ -75,7 +83,7 @@ def test_back_time_empty_buffer_is_empty():
 
 
 def test_back_time_single_record_lands_at_arrival():
-    bt = back_time(_recs(1, 3), 50.0, 1.0)
+    bt = back_time(_recs(1, 3), 50.0, 49.0)
     assert bt == [(50.0, 1000, 2000, 3)]
 
 
@@ -296,10 +304,10 @@ def test_a_decoy_frame_is_filtered_not_collected(tmp_path, monkeypatch, capsys):
 
 
 # ── locate_artifact: the numbers it REPORTS, not only the verdict it reaches ───────────────────────
-def test_back_time_two_records_are_one_whole_span_apart():
-    """A one-buffer reply of two records is rare and legal. `max(n - 1, 1)` is the step's divisor: at a
-    floor of 2 the pair lands half a span apart and both back-times are wrong."""
-    assert [r[0] for r in back_time(_recs(2, 0), 100.0, 1.0)] == [99.0, 100.0]
+def test_back_time_two_records_split_the_span_in_two():
+    """A reply of two records is rare and legal. The step is the span over the records, so the first
+    record sits half the span after the previous reply and the second at arrival."""
+    assert [r[0] for r in back_time(_recs(2, 0), 100.0, 99.0)] == [99.5, 100.0]
 
 
 def test_the_window_edges_are_closed_at_the_bottom_and_open_at_the_top():
@@ -836,3 +844,22 @@ def test_the_ppg2w_file_writes_the_host_milliseconds_truncated_to_three_digits(t
     lines = open(path).read().splitlines()
     assert lines[1] == "1970-01-01T00:01:40.500;;1;2;3"
     assert lines[2] == "1970-01-01T00:01:40.999;;4;5;6"  # truncated, never rounded up to a fourth digit
+
+
+def test_the_session_spreads_each_later_raw_reply_over_the_gap_since_the_previous(tmp_path, monkeypatch):
+    """The loop hands `back_time` the arrival of the PREVIOUS raw reply. The first reply has none, so
+    its 20 records share one stamp. Each later reply spreads its 20 records evenly up to its own
+    arrival, so it gives 20 distinct stamps and no stamp at or before the previous arrival. A loop
+    that passes no previous arrival, or forgets it, stamps every reply at one instant."""
+    ring = _Ring()
+    _install(monkeypatch, ring, wall_start=1000.0)
+    out = str(tmp_path / "b.txt")
+    assert _run(probe.main("MAC", 1.0, 2.0, out)) == 0
+    epochs = [_stamp_epoch(ln.split(";")[0]) for ln in open(out).read().splitlines()[1:]]
+    replies = [epochs[i : i + 20] for i in range(0, len(epochs), 20)]
+    assert len(replies) == 4
+    assert len(set(replies[0])) == 1, "a first reply has no previous arrival to spread over"
+    for prev, cur in zip(replies, replies[1:], strict=False):
+        assert len(set(cur)) == 20, cur
+        assert cur == sorted(cur)
+        assert min(cur) > max(prev), (prev[-1], cur[0])

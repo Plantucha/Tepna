@@ -41276,7 +41276,7 @@
       var walk = function (sec) {
         return 90 + (Math.floor(sec / 15) % 8);
       }; // SpO2 walks 90..97 per 15 s
-      var mk = function (track, decayAfterSec) {
+      var mk = function (track, decayAfterSec, nextReplyMs) {
         var rows = [],
           spo2 = [],
           t = t0;
@@ -41290,7 +41290,7 @@
           for (var i = 0; i < 100; i++) {
             rows.push({ tMs: t + i * 10, ch0: 100000 + amp0 * Math.sin(i / 6), ch1: 200000 + 50 * Math.sin(i / 6), motion: 0 });
           }
-          t += 1005; // re-anchor jump splits buffers
+          t += nextReplyMs || 1005; // re-anchor jump splits buffers; 1000 leaves none (the spread form)
         }
         var endSec = Math.floor((t - t0) / 1000);
         for (var ex = endSec; ex <= endSec + 12; ex++) spo2.push({ tMs: t0 + ex * 1000, spo2: walk(ex) });
@@ -41309,6 +41309,16 @@
             return x.spo2w >= 60 && x.spo2w <= 100;
           })
         );
+      }
+      // ── the spread form (capture-host since 2026-12-21): each reply is back-timed over the time since
+      //    the previous one, so the stamps run on with no step at a reply boundary. One run of 260,000
+      //    rows must still give one buffer for each reply: the run is cut into 100-row pieces. ──
+      var gs = mk(true, null, 1000);
+      var resS = P.spo2WaveformTrend(gs.rec, gs.spo2);
+      T.ok('a run with no reply step still gives one buffer for each reply (usable)', resS.usable === true, resS.reason || '');
+      if (resS.usable) {
+        T.ok('…and its self-calibration r is as strong as the stepped form', resS.calib.r > 0.8, 'r=' + resS.calib.r);
+        T.ok('…and its trend median lands inside the SpO2 walk band', resS.summary.medianSpo2w > 89 && resS.summary.medianSpo2w < 98, String(resS.summary.medianSpo2w));
       }
       // ── 1 Hz signal + firmware comparator (ECGDex alignFirmwareRR pattern transposed) ──
       if (res.usable) {
