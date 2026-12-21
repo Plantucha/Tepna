@@ -41805,7 +41805,7 @@
         var out = 'Phone timestamp;sensor timestamp [ns];channel 0;channel 1;motion\n',
           s = 0;
         for (var k = 0; k < nRep; k++) {
-          var lost = o.lossAt != null && k >= o.lossAt ? o.lossMs : 0;
+          var lost = o.lossEvery ? Math.floor(k / o.lossEvery) * o.lossMs : o.lossAt != null && k >= o.lossAt ? o.lossMs : 0;
           var jit = JIT[k % JIT.length] * (o.jit || 1);
           var per = o.period || 500,
             rows = o.rows || 100;
@@ -41864,6 +41864,17 @@
       }
       T.eq('a ring raw file under 150 Hz kept only part of each reply and REFUSES as ring-reply-gapped', JSON.stringify([gapped.ok, gapped.reason]), '[false,"ring-reply-gapped"]');
       T.ok('…and the refusal carries the rate it read, about 102 Hz', Math.abs(gapped.fs - 102) < 1, String(gapped.fs));
+      // A 200 Hz file that loses 30 s of rows every 100 replies. A rate over strides of 120 replies spans
+      // a loss in every stride and read about 133 Hz, so the parse refused a whole file. The rate over
+      // the replies beside no loss reads 200 Hz, and every loss stays a gap of its own size.
+      var lossy = null;
+      try {
+        lossy = P.parsePPG(raw(1200, { lossEvery: 100, lossMs: 30000 }));
+      } catch (e) {
+        lossy = { refused: e.reason, fs: e.fs };
+      }
+      T.ok('a file that loses rows often still reads 200 Hz and is not refused', !!(lossy && lossy.rawAxis && Math.abs(lossy.fs - 200) < 0.3), JSON.stringify(lossy && (lossy.refused ? lossy : { fs: lossy.fs })));
+      T.eq('…and each of its 11 losses stays a gap', lossy && lossy.rawAxis ? lossy.rawAxis.losses : null, 11);
       var small = P.parsePPG(raw(N, { lossAt: 200, lossMs: 60, jit: 0.25 }));
       T.eq('a 60 ms step is arrival noise, not a loss', small.rawAxis.losses, 0);
       var z = P.parsePPG(raw(N, { ns: '0' }));

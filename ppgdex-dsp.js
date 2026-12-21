@@ -1413,7 +1413,6 @@
   const RAW_SPLIT_MS = 3;
   const RAW_LOSS_MS = 100;
   const RAW_SMOOTH = 30; // replies each side of the running median, about 30 s in total
-  const RAW_RATE_STEP = 120; // replies per local rate, about 60 s
   const RAW_MIN_REPLIES = 2 * RAW_SMOOTH + 1;
   /* A RING RAW FILE THAT READS UNDER `RAW_MIN_HZ` KEPT ONLY PART OF ITS REPLIES. The ring fills its
      buffer at about 200 Hz. The captures of August 2026 polled about once a second, so each reply kept
@@ -1438,13 +1437,24 @@
     if (n) endI.push(n - 1);
     const m = endI.length;
     if (m < RAW_MIN_REPLIES) return { ok: false, reason: m + ' replies, below the ' + RAW_MIN_REPLIES + ' a running median needs' };
-    const rates = [];
-    const stride = Math.min(RAW_RATE_STEP, m - 1);
-    for (let k = 0; k + stride < m; k += stride) {
-      const dt = hostMs[endI[k + stride]] - hostMs[endI[k]];
-      if (dt > 0) rates.push((1000 * (endI[k + stride] - endI[k])) / dt);
+    /* The rate is the rows over the time of the replies whose spacing is near the median spacing: the
+       rows of each reply over the time since the reply before it, summed. Arrival jitter cancels over
+       the sum. A spacing more than `RAW_LOSS_MS` from the median is a loss or a late answer, and only
+       that reply leaves the sum. A rate over strides of 120 replies read low on a file that loses about
+       one reply in a hundred, because most strides then spanned a loss: five files of September to
+       December 2026 read 120 to 130 Hz that way and about 200 Hz this way (work thread of the fleet
+       board, entry 18265). */
+    const gaps = [];
+    for (let k = 1; k < m; k++) gaps.push(hostMs[endI[k]] - hostMs[endI[k - 1]]);
+    const midGap = median(gaps);
+    let rows = 0,
+      span = 0;
+    for (let k = 1; k < m; k++) {
+      if (Math.abs(gaps[k - 1] - midGap) > RAW_LOSS_MS) continue;
+      rows += endI[k] - endI[k - 1];
+      span += gaps[k - 1];
     }
-    const fs = rates.length ? median(rates) : 0;
+    const fs = span > 0 ? (1000 * rows) / span : 0;
     if (!(fs > 0)) return { ok: false, reason: 'the reply arrivals span no time' };
     const off = endI.map((i) => hostMs[i] - hostMs[0] - (1000 * i) / fs);
     const smooth = (k, lo, hi) => median(off.slice(Math.max(lo, k - RAW_SMOOTH), Math.min(hi, k + RAW_SMOOTH + 1)));
