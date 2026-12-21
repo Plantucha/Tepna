@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="50f5ba2eff22" data-compute-hash="2d1e995bf4b9"><head>
+<html lang="en" data-manifest-hash="2e3bf5cd55c5" data-compute-hash="94063f627d9f"><head>
 <!--
   Data Unifier.html — Tepna
   Copyright 2026 Michal Planicka
@@ -14,7 +14,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/5js0a+/f5T24SeFo9YhAr0flRTF+/e+HRvMDFMY690=' 'sha256-/VJg0iL4BTIOQo1MBGNaCyjASkthShp7aMZCanB9k3A=' 'sha256-0V146ozBmdpTXGRFQQM4pV95iX8alv5LhUFuYlrBE2E=' 'sha256-1tqHBneWmLcNeKpexDvgxsCACmW3nJKEVtWPOhd0KtI=' 'sha256-3NW+eLW4psJlC9Wyk27mgUNxiCtbVWZbNw3hq2jFh5Y=' 'sha256-4dUGyMiZVkRtg6/AHU8KBtVB8zvHWy8K10WfwqiHGbY=' 'sha256-7eOLTKNARcrK1ojdj7BPu3j1pK2izwr2edFoF+tS7Pk=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-8Z3ATe9a+7f0pvB12sdr3Gd4mjs7+rbhr7PbAPsTKZo=' 'sha256-9vZ8IVJPc7ziyGH/Z2xXZnwRycDnQcpgq0Z8BKsSRsI=' 'sha256-AD3FPEnNbPrelMQNPFm3CuL/hTQRCaoke4RbMAlDc6o=' 'sha256-AyZ81sEZnI7MQwpNNjUzAZxeRaYUefblkZR4SYXIOhk=' 'sha256-FDdxSKCvTxPrdo7cIHwmlEEkISbncd0qlfhpj6FrQlU=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-FmQG5rH/4/Ng1cQg1DRo/+6Xk1rX2bKZ4DfwcE1kPek=' 'sha256-G73E908mGzZSzGnycAfYtgzAkAHMoWN+0fdZLpQ+vSE=' 'sha256-Gk9PRJu1FgPlwykASvY1SbMj85cp+pa9BWf58pFy4Oc=' 'sha256-H0mLfMsqm9eZMsAm/o29JXIpK/nAjOKRO+LOeoocnPc=' 'sha256-IF5hIovyksgvyA5bkHai7Pnjb2Z+8l41i/qwhB8Z1KQ=' 'sha256-IkoMy5gaSZB78svoNIZIL2ktLgpZKVC/niY+oBHTILk=' 'sha256-K5FreR/1Ce5iCQc2Ugq9iH01YvwD80DyX1hOrlzIoCc=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Lw3hx8XH4ERubGcyW3RrHWvRoHSXf8qmD1zmFroSFh4=' 'sha256-NHGXfs1PJPrwErl+0NgAukWM50xt6EQ7WGJk2uSZn0s=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-VPLmbXRWx0tuTXmvLND4BCLRWPvBtel33EATR8PrCLk=' 'sha256-Vw+keQVH2mftoqR/Qq5Qp0jN4YTpRnHVT46QCICi3/o=' 'sha256-XYx/BU84rglS/xEz6LNaWctrDjpSHK4L4jXyWNHeY+c=' 'sha256-biiHe0emfmUwcQd5Pyue/Fau47ELBDIFcEj5LYEobr8=' 'sha256-dNYhf7ePXdHDbxY90NMcJUQo+mnCVELFNro5qzLt5YU=' 'sha256-e8170odGJFoMGeKcTjWRUs5iHkAOyFMpt6z2GWfyQ/w=' 'sha256-hXojRWhrR5VCe7U9e/JAHX4fDSXjwbbv/CICNRMSNKU=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-lQL3mqZR+23U1AytzsLBC9QZz1zZuTH93K75PnfdrQQ=' 'sha256-myKAorMEjU3reKGiR37Bw1XXL9TORRX2ro+hM/VAZVY=' 'sha256-nV4ikXs86zCML9Whx1ZDyj73TUgVDt3A0xj05u74Xak=' 'sha256-oW9mtGDZBcr1TXp/ISeJPyv2cLR2LoQFfJRAso5CpkI=' 'sha256-oXE1mMweKqxud9x1EhispRYth47x2sGgD8ROL2A11R8=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-pAHB5y5Ayw/9ZxhcPou24Zc4PD02oxioHjIo8s7BiJE=' 'sha256-q5GJLlDxZx1ls779jIdfHXfaehbeTpAda+57VLFGp1w=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ=' 'sha256-wBuLrvb+TO7x6+Sou6JV6y2dEJxYK5eWVSD/HoMPRiw=' 'sha256-wV/EclmKdKtBHNvP4fQzGreFDvz3VfiW0CUlx7O5Ims=' 'sha256-xAEpbwn8xdwr5fnkm+D3Uiz0nIk2JSCYYQuAv20J3kM=' 'sha256-z6nKNz7gdn/x9SvxksNhD8xsgtxJQcSFeIvZMYLqA1Q='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/5js0a+/f5T24SeFo9YhAr0flRTF+/e+HRvMDFMY690=' 'sha256-/VJg0iL4BTIOQo1MBGNaCyjASkthShp7aMZCanB9k3A=' 'sha256-1tqHBneWmLcNeKpexDvgxsCACmW3nJKEVtWPOhd0KtI=' 'sha256-3NW+eLW4psJlC9Wyk27mgUNxiCtbVWZbNw3hq2jFh5Y=' 'sha256-4dUGyMiZVkRtg6/AHU8KBtVB8zvHWy8K10WfwqiHGbY=' 'sha256-5FGWKeAUZV+2a4aGbXys4TyxkY1+KibSpdEDQwdirPw=' 'sha256-7eOLTKNARcrK1ojdj7BPu3j1pK2izwr2edFoF+tS7Pk=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-8Z3ATe9a+7f0pvB12sdr3Gd4mjs7+rbhr7PbAPsTKZo=' 'sha256-9FBC64Tt6HyObSja9EHrMFy+FypEeLWIa4gXX0Q+WnI=' 'sha256-9vZ8IVJPc7ziyGH/Z2xXZnwRycDnQcpgq0Z8BKsSRsI=' 'sha256-AD3FPEnNbPrelMQNPFm3CuL/hTQRCaoke4RbMAlDc6o=' 'sha256-FDdxSKCvTxPrdo7cIHwmlEEkISbncd0qlfhpj6FrQlU=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-FmQG5rH/4/Ng1cQg1DRo/+6Xk1rX2bKZ4DfwcE1kPek=' 'sha256-G73E908mGzZSzGnycAfYtgzAkAHMoWN+0fdZLpQ+vSE=' 'sha256-Gk9PRJu1FgPlwykASvY1SbMj85cp+pa9BWf58pFy4Oc=' 'sha256-H0mLfMsqm9eZMsAm/o29JXIpK/nAjOKRO+LOeoocnPc=' 'sha256-IF5hIovyksgvyA5bkHai7Pnjb2Z+8l41i/qwhB8Z1KQ=' 'sha256-IkoMy5gaSZB78svoNIZIL2ktLgpZKVC/niY+oBHTILk=' 'sha256-K5FreR/1Ce5iCQc2Ugq9iH01YvwD80DyX1hOrlzIoCc=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Lw3hx8XH4ERubGcyW3RrHWvRoHSXf8qmD1zmFroSFh4=' 'sha256-NHGXfs1PJPrwErl+0NgAukWM50xt6EQ7WGJk2uSZn0s=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-VPLmbXRWx0tuTXmvLND4BCLRWPvBtel33EATR8PrCLk=' 'sha256-Vw+keQVH2mftoqR/Qq5Qp0jN4YTpRnHVT46QCICi3/o=' 'sha256-XYx/BU84rglS/xEz6LNaWctrDjpSHK4L4jXyWNHeY+c=' 'sha256-biiHe0emfmUwcQd5Pyue/Fau47ELBDIFcEj5LYEobr8=' 'sha256-dNYhf7ePXdHDbxY90NMcJUQo+mnCVELFNro5qzLt5YU=' 'sha256-e8170odGJFoMGeKcTjWRUs5iHkAOyFMpt6z2GWfyQ/w=' 'sha256-hXojRWhrR5VCe7U9e/JAHX4fDSXjwbbv/CICNRMSNKU=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-lQL3mqZR+23U1AytzsLBC9QZz1zZuTH93K75PnfdrQQ=' 'sha256-myKAorMEjU3reKGiR37Bw1XXL9TORRX2ro+hM/VAZVY=' 'sha256-nV4ikXs86zCML9Whx1ZDyj73TUgVDt3A0xj05u74Xak=' 'sha256-oW9mtGDZBcr1TXp/ISeJPyv2cLR2LoQFfJRAso5CpkI=' 'sha256-oXE1mMweKqxud9x1EhispRYth47x2sGgD8ROL2A11R8=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-pAHB5y5Ayw/9ZxhcPou24Zc4PD02oxioHjIo8s7BiJE=' 'sha256-q5GJLlDxZx1ls779jIdfHXfaehbeTpAda+57VLFGp1w=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ=' 'sha256-wV/EclmKdKtBHNvP4fQzGreFDvz3VfiW0CUlx7O5Ims=' 'sha256-xAEpbwn8xdwr5fnkm+D3Uiz0nIk2JSCYYQuAv20J3kM=' 'sha256-xYNa3vYJ7c0Mdgs7Z637+B3+roycXGCzv48tzo65JYs=' 'sha256-z6nKNz7gdn/x9SvxksNhD8xsgtxJQcSFeIvZMYLqA1Q='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Data Unifier — Tepna universal ingest front-door</title>
 <style data-inline-src="inline:style:0">
@@ -19563,6 +19563,10 @@ function computeCeilingBaselineArr(spo2, WIN, pct) {
    *  no device series → 'no co-recorded device SpO₂ (self-calibration impossible)';
    *  < 40 usable bins → 'too little paired data'; |r| < 0.3 → 'ratio does not track this session'.
    *  The r floor is the honesty gate — an uncalibratable session must not render a trend. */
+  /** The longest run `spo2WaveformTrend` reads as one reply, and the piece size it cuts a longer run
+   *  into. See the comment at their use. */
+  var W2_RUN_MAX = 150,
+    W2_PIECE = 100;
   function spo2WaveformTrend(rec, spo2Rows, opts) {
     opts = opts || {};
     var binS = opts.binS || 60;
@@ -19620,13 +19624,28 @@ function computeCeilingBaselineArr(spo2, WIN, pct) {
       var s = sp[sec] != null ? sp[sec] : sp[sec - 1] != null ? sp[sec - 1] : sp[sec + 1];
       if (s != null && isFinite(R) && R > 0) pts.push({ tMs: tm, R: R, s: s });
     };
+    /* ONE BUFFER IS ONE REPLY, ABOUT 100 ROWS — and a run longer than 150 rows holds more than one.
+       Until 2026-12-21 the capture-host back-timed every `cmd 0x05` reply over a fixed 1 s, so the stamps
+       stepped back at every reply and the split above found each reply. Since then it back-times a
+       reply over the time since the previous reply (work thread of the fleet board, entries 18229 and
+       18241): the stamps stay monotonic, and the writer keeps whole milliseconds only, so a reply
+       boundary leaves no step to split at. A run longer than `W2_RUN_MAX` rows is therefore cut into
+       `W2_PIECE`-row pieces. The archive measured the sizes on 678 files from August to December: a
+       reply holds 99 to 102 rows at the median, and 0.002 % to 0.3 % of the old buffers ran past 150
+       rows, each one two or four replies that a forward step of about one mode joined. Those pieces are
+       one reply again; every other old buffer is unchanged. A remainder under 90 rows is dropped by
+       `flush`, as a short reply always was. */
+    var flushRun = function (b) {
+      if (b.length <= W2_RUN_MAX) return flush(b);
+      for (var c = 0; c < b.length; c += W2_PIECE) flush(b.slice(c, c + W2_PIECE));
+    };
     for (i = 0; i < d.length; i++) {
       if (Math.abs(d[i] - modal) >= 3) {
-        flush(rows.slice(s0, i + 1));
+        flushRun(rows.slice(s0, i + 1));
         s0 = i + 1;
       }
     }
-    flush(rows.slice(s0));
+    flushRun(rows.slice(s0));
     // 60 s MEAN bins (sweep winner — mean beats median at every bin width, marginal 0.549 vs 0.482)
     var bins = {},
       kk;
@@ -26945,6 +26964,59 @@ __exports.HRVDex = window.HRVDex;
      deviation the cleaner tests, so a bridge of two beats is counted and an ordinary fast-slow
      swing is not. Named once: the census is the only reader. */
   const PD_LONG_MULT = 1.5;
+  /* THE JUMP LIMIT of the 20 % test, chosen on nsrdb, mitdb and made-up records, then held once
+     against slpdb by a stamped read (PASS). The limit is PD_JUMP_SCALE times the quartile deviation
+     of the quiet beat-to-beat differences, over PD_JUMP_QUIET of them, and never above PD_JUMP_CAP
+     of the local median. A difference is quiet when neither of its two intervals fails the old rule. */
+  const PD_JUMP_SCALE = 7,
+    PD_JUMP_QUIET = 91,
+    PD_JUMP_CAP = 0.4;
+  /** Linear percentile of a sorted array, as numpy's default. @param {Float64Array} w @param {number} p */
+  const _pdPct = (w, p) => {
+    const x = p * (w.length - 1),
+      lo = Math.floor(x),
+      hi = Math.ceil(x);
+    return w[lo] + (w[hi] - w[lo]) * (x - lo);
+  };
+  /** The per-beat jump limit. `d[i]` is vals[i] − vals[i−1], with d[0] = d[n] = 0. Null with fewer than
+   *  PD_JUMP_QUIET quiet differences: the caller then keeps the old rule.
+   *  @param {number[]} v @param {Uint8Array} f old flags @param {Float64Array} m local medians
+   *  @returns {{d:Float64Array, th:Float64Array}|null} */
+  function _pdJumpLimit(v, f, m) {
+    const n = v.length,
+      d = new Float64Array(n + 1),
+      g = [];
+    for (let i = 1; i < n; i++) d[i] = v[i] - v[i - 1];
+    for (let i = 0; i < n; i++) if (!f[i] && !(i > 0 && f[i - 1]) && isFinite(d[i])) g.push(i);
+    const L = g.length;
+    if (L < PD_JUMP_QUIET) return null;
+    const H = PD_JUMP_QUIET >> 1,
+      w = new Float64Array(PD_JUMP_QUIET),
+      q = new Float64Array(L);
+    for (let j = 0; j < L; j++) {
+      for (let k = -H; k <= H; k++) {
+        let p = j + k;
+        if (p < 0) p = -p;
+        else if (p >= L) p = 2 * (L - 1) - p;
+        w[k + H] = d[g[p]];
+      }
+      w.sort();
+      q[j] = (_pdPct(w, 0.75) - _pdPct(w, 0.25)) / 2;
+    }
+    const th = new Float64Array(n);
+    let j = 0;
+    for (let i = 0; i < n; i++) {
+      let s;
+      if (i <= g[0]) s = q[0];
+      else if (i >= g[L - 1]) s = q[L - 1];
+      else {
+        while (g[j + 1] <= i) j++;
+        s = q[j] + ((q[j + 1] - q[j]) * (i - g[j])) / (g[j + 1] - g[j]);
+      }
+      th[i] = Math.min(PD_JUMP_SCALE * s, PD_JUMP_CAP * m[i]);
+    }
+    return { d, th };
+  }
   /** PLB-1 · the long-interval census. Reads the PRE-clean intervals and the record's own median.
    *  Every field is `null` when the record carried no positive interval to take a median of (§∅);
    *  `n: 0` over a measured median is a measurement, because the loop ran over every interval.
@@ -26985,6 +27057,9 @@ __exports.HRVDex = window.HRVDex;
     const n = vals.length,
       out = vals.slice(),
       flags = new Uint8Array(n),
+      oldFlags = new Uint8Array(n),
+      hard = new Uint8Array(n),
+      meds = new Float64Array(n),
       W = ART_W;
     for (let i = 0; i < n; i++) {
       const lo = Math.max(0, i - W),
@@ -27002,10 +27077,22 @@ __exports.HRVDex = window.HRVDex;
       seg.sort((x, y) => x - y);
       const med = seg[seg.length >> 1] || vals[i];
       const dev = med ? Math.abs(vals[i] - med) / med : 0;
-      if (vals[i] < RR_MIN || vals[i] > RR_MAX || dev > 0.2) {
-        flags[i] = 1;
-        out[i] = med;
-      }
+      meds[i] = med;
+      hard[i] = vals[i] < RR_MIN || vals[i] > RR_MAX ? 1 : 0;
+      oldFlags[i] = hard[i] || dev > 0.2 ? 1 : 0;
+    }
+    /* THE 20 % TEST REPLACES A BEAT ONLY BESIDE A SUDDEN JUMP (the stamped one read of slpdb, PASS;
+       Kestrel #18023, #18025). A person with strong rhythm changes moves 20 % from the local median in
+       a smooth swing, and the old rule replaced those real beats. `_pdJumpLimit` takes the jump limit
+       from the record's own quiet differences. An interval out of range is replaced as before. With
+       too few quiet differences the old rule applies. The RUN census below still reads `oldFlags`, so
+       a refusal of the old rule stays a refusal. */
+    const _jl = _pdJumpLimit(vals, oldFlags, meds);
+    for (let i = 0; i < n; i++) {
+      if (!oldFlags[i]) continue;
+      if (!hard[i] && _jl && Math.max(Math.abs(_jl.d[i]), Math.abs(_jl.d[i + 1])) <= _jl.th[i]) continue;
+      flags[i] = 1;
+      out[i] = meds[i];
     }
     let nArt = 0;
     for (let i = 0; i < n; i++) nArt += flags[i];
@@ -27049,9 +27136,9 @@ __exports.HRVDex = window.HRVDex;
        beat indices into `clean`. */
     const refusedRuns = [];
     for (let i = 0; i < n; i++) {
-      run = flags[i] ? run + 1 : 0;
+      run = oldFlags[i] ? run + 1 : 0;
       if (run > runMax) runMax = run;
-      if (run >= ART_MED_WIN && (i + 1 === n || !flags[i + 1])) refusedRuns.push({ i0: i - run + 1, i1: i, beats: run });
+      if (run >= ART_MED_WIN && (i + 1 === n || !oldFlags[i + 1])) refusedRuns.push({ i0: i - run + 1, i1: i, beats: run });
     }
     /* PLB-1 (Tern batch 253, F1) — THE INTERVALS A DROPPED BEAT MADE LONG, COUNTED AGAINST THE
        RECORD'S OWN MEDIAN. The local pool above is 11 beats wide, so a run of `ART_MED_WIN` or more
@@ -46949,6 +47036,58 @@ __exports.PpgDex = window.PpgDex;
     }
     return out;
   }
+  /* THE JUMP LIMIT of the 20 % test. The twin of `_pdJumpLimit` in pulsedex-dsp.js, with the same three
+     constants; a test holds the two to the same flags. The limit is EC_JUMP_SCALE times the quartile
+     deviation of the quiet beat-to-beat differences, over EC_JUMP_QUIET of them, and never above
+     EC_JUMP_CAP of the local median. A difference is quiet when neither of its two intervals fails
+     the old rule. */
+  const EC_JUMP_SCALE = 7,
+    EC_JUMP_QUIET = 91,
+    EC_JUMP_CAP = 0.4;
+  /** Linear percentile of a sorted array, as numpy's default. @param {Float64Array} w @param {number} p */
+  const _ecPct = (w, p) => {
+    const x = p * (w.length - 1),
+      lo = Math.floor(x),
+      hi = Math.ceil(x);
+    return w[lo] + (w[hi] - w[lo]) * (x - lo);
+  };
+  /** @param {ArrayLike<number>} v @param {Uint8Array} f old flags @param {Float64Array} m local medians
+   *  @returns {{d:Float64Array, th:Float64Array}|null} null with too few quiet differences */
+  function _ecJumpLimit(v, f, m) {
+    const n = v.length,
+      d = new Float64Array(n + 1),
+      g = [];
+    for (let i = 1; i < n; i++) d[i] = v[i] - v[i - 1];
+    for (let i = 0; i < n; i++) if (!f[i] && !(i > 0 && f[i - 1]) && isFinite(d[i])) g.push(i);
+    const L = g.length;
+    if (L < EC_JUMP_QUIET) return null;
+    const H = EC_JUMP_QUIET >> 1,
+      w = new Float64Array(EC_JUMP_QUIET),
+      q = new Float64Array(L);
+    for (let j = 0; j < L; j++) {
+      for (let k = -H; k <= H; k++) {
+        let p = j + k;
+        if (p < 0) p = -p;
+        else if (p >= L) p = 2 * (L - 1) - p;
+        w[k + H] = d[g[p]];
+      }
+      w.sort();
+      q[j] = (_ecPct(w, 0.75) - _ecPct(w, 0.25)) / 2;
+    }
+    const th = new Float64Array(n);
+    let j = 0;
+    for (let i = 0; i < n; i++) {
+      let s;
+      if (i <= g[0]) s = q[0];
+      else if (i >= g[L - 1]) s = q[L - 1];
+      else {
+        while (g[j + 1] <= i) j++;
+        s = q[j] + ((q[j + 1] - q[j]) * (i - g[j])) / (g[j + 1] - g[j]);
+      }
+      th[i] = Math.min(EC_JUMP_SCALE * s, EC_JUMP_CAP * m[i]);
+    }
+    return { d, th };
+  }
   function buildNN(times, rr, sqi, sqiThr, ectopyThr) {
     sqiThr = sqiThr == null ? EC_SQI_FLOOR : sqiThr;
     ectopyThr = ectopyThr == null ? 0.2 : ectopyThr; // Malik 20% rule (Task Force 1996 / Kubios)
@@ -46989,6 +47128,10 @@ __exports.PpgDex = window.PpgDex;
     // GAP_S is module-scope (declared beside CVHR_MAX_SPAN_S) — ONE cut for the whole file.
     const spansGap = new Uint8Array(n);
     for (let k = 1; k < n; k++) if (times[k] - times[k - 1] > GAP_S) spansGap[k] = 1;
+    const _med = new Float64Array(n),
+      _rb = new Uint8Array(n),
+      _ect = new Uint8Array(n),
+      _old = new Uint8Array(n);
     for (let k = 0; k < n; k++) {
       const seg = [];
       // …and an absence must not be a NEIGHBOUR either: it would drag the local median it is judged against.
@@ -47000,6 +47143,20 @@ __exports.PpgDex = window.PpgDex;
       const dev = med ? Math.abs(nn[k] - med) / med : 0; // deviation from local median (relative-plausibility gate)
       const rangeBad = sqi[k] < sqiThr || nn[k] < 300 || nn[k] > 2000;
       const ectopic = med && dev > ectopyThr;
+      _med[k] = med;
+      _rb[k] = rangeBad ? 1 : 0;
+      _ect[k] = ectopic ? 1 : 0;
+      _old[k] = spansGap[k] || rangeBad || ectopic ? 1 : 0;
+    }
+    /* THE 20 % TEST CORRECTS A BEAT ONLY BESIDE A SUDDEN JUMP — the PulseDex rule, held once against
+       slpdb by a stamped read (PASS; Kestrel #18023, #18025). A smooth swing of a strong rhythm change
+       is a real beat. An interval that fails the SQI floor or the 300-2000 ms range is corrected as
+       before, and with too few quiet differences the old rule applies. */
+    const _jl = _ecJumpLimit(rr, _old, _med);
+    for (let k = 0; k < n; k++) {
+      const med = _med[k],
+        rangeBad = _rb[k] === 1;
+      const ectopic = _ect[k] === 1 && !(_jl && Math.max(Math.abs(_jl.d[k]), Math.abs(_jl.d[k + 1])) <= _jl.th[k]);
       if (spansGap[k]) continue; // an absence is not a correctable beat — see the block above
       if (rangeBad || ectopic) {
         /* ⚠️ `|| 1000` was the last resort and it is a FABRICATION — a hardcoded 60 bpm written into

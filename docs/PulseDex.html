@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="71c5c94ec80c" data-compute-hash="50891c09f7b0"><head>
+<html lang="en" data-manifest-hash="bd5b0972bf77" data-compute-hash="0208c5f5bc6b"><head>
 <!--
   PulseDex.src.html — Tepna
   Copyright 2026 Michal Planicka
@@ -9,7 +9,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-1nyibnEr/5RpuJUBiDOr5BCNFdLciCDGP1a/rdcQ3Eg=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-5cxlMd7eVvHUvvxwcSPRTF/Ch5ga2TSym2p734ylWW0=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-B4+TSPtldCcuKazr3rG84DwnG8eLYrgt476Lzo/CWnQ=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-JOzzMkQ5aQZDcmozw7kDN2Rwaaz+XKRv0stU2tDn7YU=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Lw3hx8XH4ERubGcyW3RrHWvRoHSXf8qmD1zmFroSFh4=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-hh1unEyebGDHQWof6WcuhUnC0mEoBmdH6jrqATYEXRY=' 'sha256-lQL3mqZR+23U1AytzsLBC9QZz1zZuTH93K75PnfdrQQ=' 'sha256-nXCFKdZN4ilfn0YPUhq371LoN9VXckeyxhp/8RDV+uk=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-sH2zcem3XO98hxUUreAPps78dztWHR1+8dPrGCperK0=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ=' 'sha256-wBuLrvb+TO7x6+Sou6JV6y2dEJxYK5eWVSD/HoMPRiw=' 'sha256-y1491qG0S4VNLl6qFpiAWVyim7T1blhfzmMiUjTydiI=' 'sha256-z9OjHF6Ppt7iIsMfxZSWc3WdPQ1vU4HezDbd1ODkkSM=' 'sha256-zbZH24Cl+Nyl3y7NFKbqQSqOp9o0CXI8BbNvsBL9yB8='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-1nyibnEr/5RpuJUBiDOr5BCNFdLciCDGP1a/rdcQ3Eg=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-5cxlMd7eVvHUvvxwcSPRTF/Ch5ga2TSym2p734ylWW0=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-B4+TSPtldCcuKazr3rG84DwnG8eLYrgt476Lzo/CWnQ=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-JOzzMkQ5aQZDcmozw7kDN2Rwaaz+XKRv0stU2tDn7YU=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Lw3hx8XH4ERubGcyW3RrHWvRoHSXf8qmD1zmFroSFh4=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-hh1unEyebGDHQWof6WcuhUnC0mEoBmdH6jrqATYEXRY=' 'sha256-lQL3mqZR+23U1AytzsLBC9QZz1zZuTH93K75PnfdrQQ=' 'sha256-nXCFKdZN4ilfn0YPUhq371LoN9VXckeyxhp/8RDV+uk=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-sH2zcem3XO98hxUUreAPps78dztWHR1+8dPrGCperK0=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ=' 'sha256-wkaMsulONSjShNTiS0r+fDnJbdXSFD391WA4ZIpATzI=' 'sha256-xYNa3vYJ7c0Mdgs7Z637+B3+roycXGCzv48tzo65JYs=' 'sha256-z9OjHF6Ppt7iIsMfxZSWc3WdPQ1vU4HezDbd1ODkkSM=' 'sha256-zbZH24Cl+Nyl3y7NFKbqQSqOp9o0CXI8BbNvsBL9yB8='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>PulseDex — Raw RR Analyzer · v3.13.0</title>
@@ -10944,6 +10944,59 @@ body.light .ctx-note{border-top-color:rgba(0,0,0,.06)}
      deviation the cleaner tests, so a bridge of two beats is counted and an ordinary fast-slow
      swing is not. Named once: the census is the only reader. */
   const PD_LONG_MULT = 1.5;
+  /* THE JUMP LIMIT of the 20 % test, chosen on nsrdb, mitdb and made-up records, then held once
+     against slpdb by a stamped read (PASS). The limit is PD_JUMP_SCALE times the quartile deviation
+     of the quiet beat-to-beat differences, over PD_JUMP_QUIET of them, and never above PD_JUMP_CAP
+     of the local median. A difference is quiet when neither of its two intervals fails the old rule. */
+  const PD_JUMP_SCALE = 7,
+    PD_JUMP_QUIET = 91,
+    PD_JUMP_CAP = 0.4;
+  /** Linear percentile of a sorted array, as numpy's default. @param {Float64Array} w @param {number} p */
+  const _pdPct = (w, p) => {
+    const x = p * (w.length - 1),
+      lo = Math.floor(x),
+      hi = Math.ceil(x);
+    return w[lo] + (w[hi] - w[lo]) * (x - lo);
+  };
+  /** The per-beat jump limit. `d[i]` is vals[i] − vals[i−1], with d[0] = d[n] = 0. Null with fewer than
+   *  PD_JUMP_QUIET quiet differences: the caller then keeps the old rule.
+   *  @param {number[]} v @param {Uint8Array} f old flags @param {Float64Array} m local medians
+   *  @returns {{d:Float64Array, th:Float64Array}|null} */
+  function _pdJumpLimit(v, f, m) {
+    const n = v.length,
+      d = new Float64Array(n + 1),
+      g = [];
+    for (let i = 1; i < n; i++) d[i] = v[i] - v[i - 1];
+    for (let i = 0; i < n; i++) if (!f[i] && !(i > 0 && f[i - 1]) && isFinite(d[i])) g.push(i);
+    const L = g.length;
+    if (L < PD_JUMP_QUIET) return null;
+    const H = PD_JUMP_QUIET >> 1,
+      w = new Float64Array(PD_JUMP_QUIET),
+      q = new Float64Array(L);
+    for (let j = 0; j < L; j++) {
+      for (let k = -H; k <= H; k++) {
+        let p = j + k;
+        if (p < 0) p = -p;
+        else if (p >= L) p = 2 * (L - 1) - p;
+        w[k + H] = d[g[p]];
+      }
+      w.sort();
+      q[j] = (_pdPct(w, 0.75) - _pdPct(w, 0.25)) / 2;
+    }
+    const th = new Float64Array(n);
+    let j = 0;
+    for (let i = 0; i < n; i++) {
+      let s;
+      if (i <= g[0]) s = q[0];
+      else if (i >= g[L - 1]) s = q[L - 1];
+      else {
+        while (g[j + 1] <= i) j++;
+        s = q[j] + ((q[j + 1] - q[j]) * (i - g[j])) / (g[j + 1] - g[j]);
+      }
+      th[i] = Math.min(PD_JUMP_SCALE * s, PD_JUMP_CAP * m[i]);
+    }
+    return { d, th };
+  }
   /** PLB-1 · the long-interval census. Reads the PRE-clean intervals and the record's own median.
    *  Every field is `null` when the record carried no positive interval to take a median of (§∅);
    *  `n: 0` over a measured median is a measurement, because the loop ran over every interval.
@@ -10984,6 +11037,9 @@ body.light .ctx-note{border-top-color:rgba(0,0,0,.06)}
     const n = vals.length,
       out = vals.slice(),
       flags = new Uint8Array(n),
+      oldFlags = new Uint8Array(n),
+      hard = new Uint8Array(n),
+      meds = new Float64Array(n),
       W = ART_W;
     for (let i = 0; i < n; i++) {
       const lo = Math.max(0, i - W),
@@ -11001,10 +11057,22 @@ body.light .ctx-note{border-top-color:rgba(0,0,0,.06)}
       seg.sort((x, y) => x - y);
       const med = seg[seg.length >> 1] || vals[i];
       const dev = med ? Math.abs(vals[i] - med) / med : 0;
-      if (vals[i] < RR_MIN || vals[i] > RR_MAX || dev > 0.2) {
-        flags[i] = 1;
-        out[i] = med;
-      }
+      meds[i] = med;
+      hard[i] = vals[i] < RR_MIN || vals[i] > RR_MAX ? 1 : 0;
+      oldFlags[i] = hard[i] || dev > 0.2 ? 1 : 0;
+    }
+    /* THE 20 % TEST REPLACES A BEAT ONLY BESIDE A SUDDEN JUMP (the stamped one read of slpdb, PASS;
+       Kestrel #18023, #18025). A person with strong rhythm changes moves 20 % from the local median in
+       a smooth swing, and the old rule replaced those real beats. `_pdJumpLimit` takes the jump limit
+       from the record's own quiet differences. An interval out of range is replaced as before. With
+       too few quiet differences the old rule applies. The RUN census below still reads `oldFlags`, so
+       a refusal of the old rule stays a refusal. */
+    const _jl = _pdJumpLimit(vals, oldFlags, meds);
+    for (let i = 0; i < n; i++) {
+      if (!oldFlags[i]) continue;
+      if (!hard[i] && _jl && Math.max(Math.abs(_jl.d[i]), Math.abs(_jl.d[i + 1])) <= _jl.th[i]) continue;
+      flags[i] = 1;
+      out[i] = meds[i];
     }
     let nArt = 0;
     for (let i = 0; i < n; i++) nArt += flags[i];
@@ -11048,9 +11116,9 @@ body.light .ctx-note{border-top-color:rgba(0,0,0,.06)}
        beat indices into `clean`. */
     const refusedRuns = [];
     for (let i = 0; i < n; i++) {
-      run = flags[i] ? run + 1 : 0;
+      run = oldFlags[i] ? run + 1 : 0;
       if (run > runMax) runMax = run;
-      if (run >= ART_MED_WIN && (i + 1 === n || !flags[i + 1])) refusedRuns.push({ i0: i - run + 1, i1: i, beats: run });
+      if (run >= ART_MED_WIN && (i + 1 === n || !oldFlags[i + 1])) refusedRuns.push({ i0: i - run + 1, i1: i, beats: run });
     }
     /* PLB-1 (Tern batch 253, F1) — THE INTERVALS A DROPPED BEAT MADE LONG, COUNTED AGAINST THE
        RECORD'S OWN MEDIAN. The local pool above is 11 beats wide, so a run of `ART_MED_WIN` or more
@@ -13216,7 +13284,14 @@ function renderTable(r) {
       r.coverage == null ? 'neutral' : r.coverage >= 95 ? 'ok' : r.coverage >= 85 ? 'warn' : 'bad',
       r.coverage == null ? 'No wall clock — coverage not measurable' : 'RR-sum vs wall-clock (dropped-beat check)'
     ],
-    ['Artifacts', r.artifactPct + ' (' + r.nArtifact + ')', '%', '<2', r.artifactPct < 2 ? 'ok' : r.artifactPct < 8 ? 'warn' : 'bad', 'Beats corrected to local median'],
+    [
+      'Artifacts',
+      r.artifactPct + ' (' + r.nArtifact + ')',
+      '%',
+      '<2',
+      r.artifactPct < 2 ? 'ok' : r.artifactPct < 8 ? 'warn' : 'bad',
+      'Beats corrected to local median. A low share does not mean a regular rhythm'
+    ],
     ['N (beats)', r.N, 'beats', '60–300+', 'neutral', 'Sample size (after cleaning)'],
     ['Mean RR', r.meanRR, 'ms', '700–1100', 'neutral', 'Average RR interval'],
     ['Median RR', r.median, 'ms', '700–1100', 'neutral', '50th percentile RR'],
