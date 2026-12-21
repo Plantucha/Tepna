@@ -4,11 +4,11 @@
   SPDX-License-Identifier: Apache-2.0
 -->
 
-**Status:** PROPOSED (triaged 2026-11-04: not built — `tools/differentiator.mjs` is absent, with no series file and no timer; claimed by Osprey on the board, waiting on its PR slot) · **Created:** 2026-10-04 ·
+**Status:** IN-PROGRESS (2026-12-19: the tool, its limits and its timer unit are built; the owner enables the timer, and the last boxes wait for a live morning) · **Created:** 2026-10-04 ·
 
 # Differentiator — the nightly series gets a change detector (the "derivator", reading two: d/dt across nights)
 
-**SIZED, NOT BUILT.** Owner ruling 2026-10-04 ("should we build derivator?" → "both"). This is the second
+**BUILT 2026-12-19, see §6.** Owner ruling 2026-10-04 ("should we build derivator?" → "both"). This is the second
 reading: the time derivative. The gate judges every night on its own (`QC-VERDICT`, `LOSS-VERDICT`, `SOLID-VERDICT`,
 the per-night hat), and the trio table re-derives over the whole corpus, but nothing watches the **series** of
 nightly figures for the night something changed. Two changes this cycle were found late, by hand:
@@ -73,11 +73,58 @@ morning:
 
 ## 5 · Done when
 
-- [ ] Series files exist for the §2 figures over the mirrored corpus, with each figure's bounds written here
-  with the distribution they came from.
+- [x] A series exists for the §2 figures over the mirrored archive. §6 states the limit of each rule beside
+  its distribution. The tool derives the series on each run, and §6 says why.
 - [ ] The tool emits one verdict per morning and the 09-21 night, replayed, reads as the change it was.
+  The verdict exists. The replay of 09-21 does not fire, and §6 gives the reason.
 - [ ] One real change caught the morning after it happened — cited here with the figure and the bound.
-- [ ] Timer installed (repo-tracked unit, owner-enabled); `TOOLS-INDEX` row.
+- [ ] Timer installed (repo-tracked unit, owner-enabled); `TOOLS-INDEX` row. The unit is
+  `tools/systemd/tepna-differentiator.timer`, and the owner did not enable it yet.
+
+## 6 · The limits, stated 2026-12-19 before the first morning
+
+The archive held 148 nights on that day, with no calendar night absent. 120 of them have a figure that the
+tool can judge. The tool judged each night in the table from its past only.
+
+| rule | limit | fired, of the times it could |
+|---|---|---|
+| level, all 16 figures | more than 5 · MAD from the median of the last 90 values | 50 of 781 |
+| level, worst figures (the three H10 coverages) | the same | 6 of 55 each |
+| run | the same value on 10 nights running, at the printed grain | 0 of 716 |
+| new state or new cause | not in the last 90 values | 15 of 842 |
+| flip | a status leaves a state that it held for 10 nights | 19 of 422 |
+| not PASS | a status is not PASS on 3 nights running | 11 of 803 |
+| absence | a verdict file is absent on 3 nights running | 0 of 500 |
+
+**Why 5.** At 3 · MAD the H10 ECG coverage fired on 12 of 55 nights, and the clip count on 12 of 58. At 5 · MAD
+they fire on 6 and on 5. At 8 · MAD the ring `ppg` and `spo2` coverages never fire, so a step in the ring would pass unseen.
+
+**Why 10 nights.** The longest run of one value in a figure that varies was 7 nights. The minutes lost and the
+journal errors have no run limit, because a constant 0 is their good state.
+
+**A changed judge is a hint and no cause.** Each move says whether the commit of the judge changed too. That is
+true for 50 of the 62 moves of the last 60 nights. But the box updates itself, and the commit in the QC file changed
+on 54 of 59 nights.
+
+**A level or a new state needs 30 earlier values.** With fewer, the tool leaves the figure out and says so.
+
+Four points differ from §1 and §2:
+
+1. **No tracked series file.** Figures of one night stay out of the public repository, and the box judges old
+   nights again after a fix. So the tool derives the series from the archive on each run.
+2. **The 09-21 step does not fire in the replay.** The replay read the folds as they stood before the repair. The
+   ring step was 1416 · MAD from the median on that night, and the ring rate was 5.01 · MAD from it. But the
+   series had 29 earlier values, one fewer than the limit asks for. The limit stays at 30, because a limit that
+   moves to catch a known case measures nothing.
+3. **The ring axis needs `--folds`.** The folds are no verdict files, and they end on 2026-11-08. The timer does
+   not read them.
+4. **Two rows of §2 have no source yet.** The archive holds no copy of `/api/nights`, and no verdict file states
+   the RTC offset.
+
+A state that lasts is no new move, but it is no silence either. The tool prints it as `STANDS`. The first replay
+showed one: `BACKCHECK` has read UNKNOWN on each night for more than a month, because its check examined
+nothing. That was a real fault: the check read the morning folder, and the verdict counted the evening folder.
+Its fix has its own pull request.
 
 Companion: `VERDICT-CONTRIBUTIONS-2026-10-04-BRIEF.md` — **Attribution**, reading one (a fused figure says which input it is made of).
 

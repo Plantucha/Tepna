@@ -1601,6 +1601,18 @@
    },
    "note": "it publishes the NIGHT POPULATION its figures were taken over: `populationVerdict` over a snapshot of the corpus directory taken before the read and one taken after, so a corpus that moves mid-run reads as SHORTFALL rather than as a table nobody re-read. The run also names the offered nights that carry no host-stamped stream, which the roll-up cannot show. `--verdict-sample` prints the object over a synthetic three-night snapshot under the DEFAULT night rule, so the gate validates it where no corpus is mounted. It was binned `word-only` / `exempt` before, on the reading that its only machine-readable output was its selftest assertion line; that is no longer true of it."
   },
+  "tools/differentiator.mjs": {
+   "bin": "decides",
+   "status": "adopted",
+   "emits": {
+    "cmd": [
+     "node",
+     "tools/differentiator.mjs",
+     "--verdict-sample"
+    ]
+   },
+   "note": "NIGHTLY-CHANGE-DETECTION. It reads the published verdict files of each night, and it names each figure that crossed a limit that the brief states. PASS means that no figure moved. UNKNOWN lists each move, its limit and the night that it moved from. It never reads FAIL, because a detector names a change and does not convict a night. A night without a verdict file is NOT_RUN. `--verdict-sample` decides over forty synthetic nights with one planted step, and it reads UNKNOWN."
+  },
   "tools/docs-constants.mjs": {
    "bin": "decides",
    "status": "adopted",
