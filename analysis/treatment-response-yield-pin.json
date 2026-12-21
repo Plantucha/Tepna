@@ -24,7 +24,7 @@
       "dex-escape.js": "f0d38619047a",
       "oxydex-util.js": "9b2280a2b304",
       "oxydex-profile.js": "f5eb30997e7c",
-      "oxydex-dsp.js": "7522e3056928"
+      "oxydex-dsp.js": "9051ee777c83"
     },
     "pulse": {
       "synth-gen.js": "fe16031df86b",
@@ -984,11 +984,18 @@
       "old": "f80cbb02a8f6",
       "new": "097d53a57de1",
       "reason": "An injected finger-off row keeps its measured motion and no longer writes a hard 0 (Tern #18162). The paper-scale rerun holds 233 tx / 239 flat, so the counts did not move."
+    },
+    {
+      "date": "2026-12-21",
+      "file": "oxydex-dsp.js",
+      "old": "7522e3056928",
+      "new": "9051ee777c83",
+      "reason": "The kinetics gate reads the fall over two seconds, halved, so a whole-percent glide is no longer a cliff (Kestrel #18203). The paper-scale rerun holds 233 tx / 239 flat, so the counts did not move."
     }
   ],
-  "measuredAt": "2026-12-21T02:03:04.181Z",
+  "measuredAt": "2026-12-21T03:39:52.199Z",
   "producedBy": {
     "tool": "tools/treatment-response-yield-pin.mjs",
-    "commit": "ee30ce851"
+    "commit": "9456dfc44"
   }
 }
