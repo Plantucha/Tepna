@@ -2420,6 +2420,50 @@
         "EDGE-SETTLE-FLOOR-2026-10-18-BRIEF.md"
       ],
       "notes": ""
+    },
+    {
+      "version": "3.13.0",
+      "date": "2026-12-21",
+      "bump": "minor",
+      "name": "",
+      "manifestHashes": {
+        "ECGDex": "b9e96ebef552",
+        "OxyDex": "15c50d886662",
+        "PulseDex": "71c5c94ec80c",
+        "GlucoDex": "e16b2e0ab2ad",
+        "PpgDex": "88781d817628",
+        "HRVDex": "2e1556137f40",
+        "CPAPDex": "914a0fc7a93c",
+        "Integrator": "e819357020ce",
+        "MotionDex": "8582fb5f2369",
+        "EEGDex": "65be6189ca9c"
+      },
+      "briefs": [
+        "LAPAT-OXYDEX-PORT-2026-12-18-BRIEF.md",
+        "COMBINATOR-2026-11-14-BRIEF.md",
+        "SIGNAL-QUALITY-TABLE-2026-11-14-BRIEF.md",
+        "NIGHTLY-CHANGE-DETECTION-2026-10-04-BRIEF.md",
+        "ECGDEX-STAGE-FORMULA-2026-11-29-BRIEF.md",
+        "FUSION-REPORTS-2026-10-11-BRIEF.md",
+        "WRITE-ROOT-ADOPTION-2026-11-03-BRIEF.md",
+        "MUTATION-DECLARED-EXCLUSION-2026-10-03-BRIEF.md",
+        "VERDICT-CONTRIBUTIONS-2026-10-04-BRIEF.md",
+        "O2RING-HOURLY-HR-ARTIFACT-2026-08-02-BRIEF.md",
+        "PAT-AXIS-FLIP-BAR-2026-12-11-BRIEF.md",
+        "RADIO-DELAY-FLOOR-2026-11-03-BRIEF.md",
+        "PINNED-SPAN-POPULATIONS-2026-09-18-BRIEF.md",
+        "O2RING-RAW-DUAL-WAVELENGTH-FOLLOWUPS-2026-08-05-BRIEF.md",
+        "O2RING-FREEZE-SURVIVAL-2026-10-13-BRIEF.md",
+        "DEX-EVIDENCE-STUDIES-2026-12-17-BRIEF.md",
+        "FOLD-DIGEST-SCOPING-2026-12-02-BRIEF.md",
+        "EDGE-SETTLE-FLOOR-2026-10-18-BRIEF.md",
+        "SENSOR-TRIO-NIGHTS-PAPER-BRIEF.md",
+        "ABSENCE-SURVEY-2026-09-22-BRIEF.md",
+        "MUTATION-SCOPED-GENERATION-2026-09-28-BRIEF.md",
+        "MUTATION-SURVIVOR-LEDGER-2026-09-28-BRIEF.md",
+        "PHYSIONET-SOFTWARE-ORACLES-2026-10-04-BRIEF.md"
+      ],
+      "notes": ""
     }
   ]
 }
