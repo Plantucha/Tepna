@@ -1070,7 +1070,7 @@ function runPat(o) {
   for (const night of before.nights.filter((d) => !o.date || d.split('-').join('') === o.date)) {
     const r = nightUnits(base, night);
     for (const u of r.units) units.push({ floor: u.floor, limits: u.floor.ok ? patLimits(u.bins) : null });
-    if (!r.units.length) for (const x of r.refused) why.set(x, (why.get(x) || 0) + 1);
+    if (!r.units.length) for (const x of r.refused) why.set(x, why.has(x) ? why.get(x) + 1 : 1);
   }
   const population = populationVerdict(before, snapshotNights(base), { tool: TOOL, evidence: [TOOL] });
   const v = patVerdict(units, { commit: headCommit() });
