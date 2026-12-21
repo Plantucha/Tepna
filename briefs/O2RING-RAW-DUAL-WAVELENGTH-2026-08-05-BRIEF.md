@@ -526,8 +526,8 @@ link the way a failed vitals poll does — an experimental stream may not cost a
    > ⚠️ **Correction, 2026-12-21 — the route is not dead.** Both measurements below read August
    > captures. Those captures kept about half of the samples, with a gap after each reply (§3.2), so the
    > verdict measured gapped files. Each channel has a cardiac peak at the pleth heart rate in most clean
-   > windows (§1.3), so a ratio-of-ratios has a cardiac part to read. The figures below stay as history.
-   > Source: a rig-only re-look, 2026-12-21.
+   > windows (§1.3), so a ratio-of-ratios has a cardiac part to read. The figures below stay as history,
+   > and the source of this note is a rig-only re-look, 2026-12-21.
 
    **Cardiac route (ratio-of-ratios): dead by §1.3** — R is defined on the cardiac AC, and the
    time-locked per-buffer cross-correlation against the *simultaneous* `0x03` pleth equals a
