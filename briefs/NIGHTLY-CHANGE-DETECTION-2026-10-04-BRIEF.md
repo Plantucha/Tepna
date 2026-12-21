@@ -4,7 +4,7 @@
   SPDX-License-Identifier: Apache-2.0
 -->
 
-**Status:** IN-PROGRESS (2026-12-19: the tool, its limits and its timer unit are built; the owner enables the timer, and the last boxes wait for a live morning) · **Created:** 2026-10-04 ·
+**Status:** IN-PROGRESS (2026-12-21: the tool and its limits are built, and the timer runs; two boxes wait for a live morning) · **Created:** 2026-10-04 ·
 
 # Differentiator — the nightly series gets a change detector (the "derivator", reading two: d/dt across nights)
 
@@ -78,8 +78,9 @@ morning:
 - [ ] The tool emits one verdict per morning and the 09-21 night, replayed, reads as the change it was.
   The verdict exists. The replay of 09-21 does not fire, and §6 gives the reason.
 - [ ] One real change caught the morning after it happened — cited here with the figure and the bound.
-- [ ] Timer installed (repo-tracked unit, owner-enabled); `TOOLS-INDEX` row. The unit is
-  `tools/systemd/tepna-differentiator.timer`, and the owner did not enable it yet.
+- [x] Timer installed (repo-tracked unit, owner-enabled); `TOOLS-INDEX` row. The unit is
+  `tools/systemd/tepna-differentiator.timer`. The owner enabled it on 2026-12-21, on the rig, after
+  `tepna-archive-pull.timer`. A run by hand that day finished with success.
 
 ## 6 · The limits, stated 2026-12-19 before the first morning
 
