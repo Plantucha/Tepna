@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="b9e96ebef552" data-compute-hash="e90fa11c5e1b">
+<html lang="en" data-manifest-hash="47f385af91f6" data-compute-hash="02508f390952">
 <head>
 <!--
   ECGDex.src.html — Tepna
@@ -10,7 +10,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-1aHATEFR734fVdnpBOiaMwv05z90HuQA7xMPddtHJUw=' 'sha256-1nyibnEr/5RpuJUBiDOr5BCNFdLciCDGP1a/rdcQ3Eg=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-5cxlMd7eVvHUvvxwcSPRTF/Ch5ga2TSym2p734ylWW0=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-AyZ81sEZnI7MQwpNNjUzAZxeRaYUefblkZR4SYXIOhk=' 'sha256-B4+TSPtldCcuKazr3rG84DwnG8eLYrgt476Lzo/CWnQ=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-H0mLfMsqm9eZMsAm/o29JXIpK/nAjOKRO+LOeoocnPc=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-OzYDpBeZKcVMdSR2dMZnSKs8Cf72FHeEU11OKMnbDq4=' 'sha256-Qf/BSiHZRHySHJp9qQMLyzbiWkFuE0RCBBBhU5n6XYE=' 'sha256-TuCCt1XWJH+BreaetDl9TEEVMSq72z2jbmnhH+5//xA=' 'sha256-b5rXq8fwYDdoPCQFzJRQD+eKDInHn2gLS9zzhXji4sc=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-fpepp30V+nnlR9jbNmJ5QYTuH0oKJspNJX3UkUUaQGI=' 'sha256-hktyOQizdicb49G5kJ4JXosnp1uIvl34ViezH/IGDxA=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-lQL3mqZR+23U1AytzsLBC9QZz1zZuTH93K75PnfdrQQ=' 'sha256-oa26DznUF57g470+p6/HC6ljm5mpsygfFc7AH1FAdcQ=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-skamLVQDgXyBbuhrrhxOwyP+P2j2av7+RNdu65Z3y2I=' 'sha256-ucGeMitKWTq47wpi+YqIGF4lu750RufzpkAYWHutxRg=' 'sha256-ujgqquLmLNd3u2jxcsMOjZLkrIIqCL+sryRdeEkydwI=' 'sha256-vZnBUZPXNs6PmCrWOd1xb0vG0nhKGvFIGdIrfzAG2iY=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ=' 'sha256-z9OjHF6Ppt7iIsMfxZSWc3WdPQ1vU4HezDbd1ODkkSM='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-1aHATEFR734fVdnpBOiaMwv05z90HuQA7xMPddtHJUw=' 'sha256-1nyibnEr/5RpuJUBiDOr5BCNFdLciCDGP1a/rdcQ3Eg=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-5cxlMd7eVvHUvvxwcSPRTF/Ch5ga2TSym2p734ylWW0=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-9FBC64Tt6HyObSja9EHrMFy+FypEeLWIa4gXX0Q+WnI=' 'sha256-B4+TSPtldCcuKazr3rG84DwnG8eLYrgt476Lzo/CWnQ=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-H0mLfMsqm9eZMsAm/o29JXIpK/nAjOKRO+LOeoocnPc=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-OzYDpBeZKcVMdSR2dMZnSKs8Cf72FHeEU11OKMnbDq4=' 'sha256-Qf/BSiHZRHySHJp9qQMLyzbiWkFuE0RCBBBhU5n6XYE=' 'sha256-TuCCt1XWJH+BreaetDl9TEEVMSq72z2jbmnhH+5//xA=' 'sha256-b5rXq8fwYDdoPCQFzJRQD+eKDInHn2gLS9zzhXji4sc=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-fpepp30V+nnlR9jbNmJ5QYTuH0oKJspNJX3UkUUaQGI=' 'sha256-hktyOQizdicb49G5kJ4JXosnp1uIvl34ViezH/IGDxA=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-lQL3mqZR+23U1AytzsLBC9QZz1zZuTH93K75PnfdrQQ=' 'sha256-oa26DznUF57g470+p6/HC6ljm5mpsygfFc7AH1FAdcQ=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-skamLVQDgXyBbuhrrhxOwyP+P2j2av7+RNdu65Z3y2I=' 'sha256-ucGeMitKWTq47wpi+YqIGF4lu750RufzpkAYWHutxRg=' 'sha256-ujgqquLmLNd3u2jxcsMOjZLkrIIqCL+sryRdeEkydwI=' 'sha256-vZnBUZPXNs6PmCrWOd1xb0vG0nhKGvFIGdIrfzAG2iY=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ=' 'sha256-z9OjHF6Ppt7iIsMfxZSWc3WdPQ1vU4HezDbd1ODkkSM='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>ECGDex — Raw ECG Analyzer · v3.13.0</title>
@@ -15963,6 +15963,58 @@ __exports.ECG_NET_FORMAT = ECG_NET_FORMAT; __exports.ECG_NET_EPOCH_S = ECG_NET_E
     }
     return out;
   }
+  /* THE JUMP LIMIT of the 20 % test. The twin of `_pdJumpLimit` in pulsedex-dsp.js, with the same three
+     constants; a test holds the two to the same flags. The limit is EC_JUMP_SCALE times the quartile
+     deviation of the quiet beat-to-beat differences, over EC_JUMP_QUIET of them, and never above
+     EC_JUMP_CAP of the local median. A difference is quiet when neither of its two intervals fails
+     the old rule. */
+  const EC_JUMP_SCALE = 7,
+    EC_JUMP_QUIET = 91,
+    EC_JUMP_CAP = 0.4;
+  /** Linear percentile of a sorted array, as numpy's default. @param {Float64Array} w @param {number} p */
+  const _ecPct = (w, p) => {
+    const x = p * (w.length - 1),
+      lo = Math.floor(x),
+      hi = Math.ceil(x);
+    return w[lo] + (w[hi] - w[lo]) * (x - lo);
+  };
+  /** @param {ArrayLike<number>} v @param {Uint8Array} f old flags @param {Float64Array} m local medians
+   *  @returns {{d:Float64Array, th:Float64Array}|null} null with too few quiet differences */
+  function _ecJumpLimit(v, f, m) {
+    const n = v.length,
+      d = new Float64Array(n + 1),
+      g = [];
+    for (let i = 1; i < n; i++) d[i] = v[i] - v[i - 1];
+    for (let i = 0; i < n; i++) if (!f[i] && !(i > 0 && f[i - 1]) && isFinite(d[i])) g.push(i);
+    const L = g.length;
+    if (L < EC_JUMP_QUIET) return null;
+    const H = EC_JUMP_QUIET >> 1,
+      w = new Float64Array(EC_JUMP_QUIET),
+      q = new Float64Array(L);
+    for (let j = 0; j < L; j++) {
+      for (let k = -H; k <= H; k++) {
+        let p = j + k;
+        if (p < 0) p = -p;
+        else if (p >= L) p = 2 * (L - 1) - p;
+        w[k + H] = d[g[p]];
+      }
+      w.sort();
+      q[j] = (_ecPct(w, 0.75) - _ecPct(w, 0.25)) / 2;
+    }
+    const th = new Float64Array(n);
+    let j = 0;
+    for (let i = 0; i < n; i++) {
+      let s;
+      if (i <= g[0]) s = q[0];
+      else if (i >= g[L - 1]) s = q[L - 1];
+      else {
+        while (g[j + 1] <= i) j++;
+        s = q[j] + ((q[j + 1] - q[j]) * (i - g[j])) / (g[j + 1] - g[j]);
+      }
+      th[i] = Math.min(EC_JUMP_SCALE * s, EC_JUMP_CAP * m[i]);
+    }
+    return { d, th };
+  }
   function buildNN(times, rr, sqi, sqiThr, ectopyThr) {
     sqiThr = sqiThr == null ? EC_SQI_FLOOR : sqiThr;
     ectopyThr = ectopyThr == null ? 0.2 : ectopyThr; // Malik 20% rule (Task Force 1996 / Kubios)
@@ -16003,6 +16055,10 @@ __exports.ECG_NET_FORMAT = ECG_NET_FORMAT; __exports.ECG_NET_EPOCH_S = ECG_NET_E
     // GAP_S is module-scope (declared beside CVHR_MAX_SPAN_S) — ONE cut for the whole file.
     const spansGap = new Uint8Array(n);
     for (let k = 1; k < n; k++) if (times[k] - times[k - 1] > GAP_S) spansGap[k] = 1;
+    const _med = new Float64Array(n),
+      _rb = new Uint8Array(n),
+      _ect = new Uint8Array(n),
+      _old = new Uint8Array(n);
     for (let k = 0; k < n; k++) {
       const seg = [];
       // …and an absence must not be a NEIGHBOUR either: it would drag the local median it is judged against.
@@ -16014,6 +16070,20 @@ __exports.ECG_NET_FORMAT = ECG_NET_FORMAT; __exports.ECG_NET_EPOCH_S = ECG_NET_E
       const dev = med ? Math.abs(nn[k] - med) / med : 0; // deviation from local median (relative-plausibility gate)
       const rangeBad = sqi[k] < sqiThr || nn[k] < 300 || nn[k] > 2000;
       const ectopic = med && dev > ectopyThr;
+      _med[k] = med;
+      _rb[k] = rangeBad ? 1 : 0;
+      _ect[k] = ectopic ? 1 : 0;
+      _old[k] = spansGap[k] || rangeBad || ectopic ? 1 : 0;
+    }
+    /* THE 20 % TEST CORRECTS A BEAT ONLY BESIDE A SUDDEN JUMP — the PulseDex rule, held once against
+       slpdb by a stamped read (PASS; Kestrel #18023, #18025). A smooth swing of a strong rhythm change
+       is a real beat. An interval that fails the SQI floor or the 300-2000 ms range is corrected as
+       before, and with too few quiet differences the old rule applies. */
+    const _jl = _ecJumpLimit(rr, _old, _med);
+    for (let k = 0; k < n; k++) {
+      const med = _med[k],
+        rangeBad = _rb[k] === 1;
+      const ectopic = _ect[k] === 1 && !(_jl && Math.max(Math.abs(_jl.d[k]), Math.abs(_jl.d[k + 1])) <= _jl.th[k]);
       if (spansGap[k]) continue; // an absence is not a correctable beat — see the block above
       if (rangeBad || ectopic) {
         /* ⚠️ `|| 1000` was the last resort and it is a FABRICATION — a hardcoded 60 bpm written into
