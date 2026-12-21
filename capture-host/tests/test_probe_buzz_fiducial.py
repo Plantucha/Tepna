@@ -844,3 +844,22 @@ def test_the_ppg2w_file_writes_the_host_milliseconds_truncated_to_three_digits(t
     lines = open(path).read().splitlines()
     assert lines[1] == "1970-01-01T00:01:40.500;;1;2;3"
     assert lines[2] == "1970-01-01T00:01:40.999;;4;5;6"  # truncated, never rounded up to a fourth digit
+
+
+def test_the_session_spreads_each_later_raw_reply_over_the_gap_since_the_previous(tmp_path, monkeypatch):
+    """The loop hands `back_time` the arrival of the PREVIOUS raw reply. The first reply has none, so
+    its 20 records share one stamp. Each later reply spreads its 20 records evenly up to its own
+    arrival, so it gives 20 distinct stamps and no stamp at or before the previous arrival. A loop
+    that passes no previous arrival, or forgets it, stamps every reply at one instant."""
+    ring = _Ring()
+    _install(monkeypatch, ring, wall_start=1000.0)
+    out = str(tmp_path / "b.txt")
+    assert _run(probe.main("MAC", 1.0, 2.0, out)) == 0
+    epochs = [_stamp_epoch(ln.split(";")[0]) for ln in open(out).read().splitlines()[1:]]
+    replies = [epochs[i : i + 20] for i in range(0, len(epochs), 20)]
+    assert len(replies) == 4
+    assert len(set(replies[0])) == 1, "a first reply has no previous arrival to spread over"
+    for prev, cur in zip(replies, replies[1:], strict=False):
+        assert len(set(cur)) == 20, cur
+        assert cur == sorted(cur)
+        assert min(cur) > max(prev), (prev[-1], cur[0])
