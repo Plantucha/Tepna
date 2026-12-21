@@ -947,7 +947,7 @@ function runPool(R, o) {
     }
     if (p.weights) console.log('  combined      σ ' + f2(p.weights.sigma));
     if (finite(p.hat.misfit)) console.log('  misfit ' + f2(100 * p.hat.misfit, 0) + ' % of the mean pair variance');
-    for (const [k, c] of Object.entries(p.hat.covariance || {})) console.log('  shared variance of ' + k.replace('|', ' and ') + ': ' + f2(c));
+    for (const [k, c] of Object.entries(p.hat.covariance || {})) console.log('  shared variance of ' + k.split('|').join(' and ') + ': ' + f2(c));
     printContrast(
       motionContrast(
         nights.map((n) => n.table),
