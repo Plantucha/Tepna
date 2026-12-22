@@ -11,7 +11,7 @@
  * now supplies only the node-specific realm + fixture builders and calls runRegen(). Unified entry:
  * `node tools/regen-goldens.mjs --node <Name>`.
  *
- * Nothing here hashes or writes a value by hand: outputHash/inputHashes come from ManifestGate.sha16
+ * Nothing here hashes or writes a value by hand: outputHash/inputHashes come from ManifestGate.fixtureSha16
  * (the exact function the gates hash with), the merge preserves the equivalence gate's VOLATILE keys
  * verbatim, and the diff reports only what physiologically MOVED. build.mjs re-stamps manifestHash but
  * never outputHash, so a pure output regeneration under new code needs this to close GATE B.
@@ -265,13 +265,13 @@ export function formatCorpusSearch(search) {
   return search.candidates.map((c) => '    ' + (c.chosen ? '→ ' : '  ') + c.label + ': ' + c.dir + (c.exists ? '' : '  (absent)')).join('\n');
 }
 
-/* ── ledger re-record: outputHash (+ inputHashes) hashed with the gates' OWN sha16, never hand-typed.
+/* ── ledger re-record: outputHash (+ inputHashes) hashed with the gates' OWN fixtureSha16, never hand-typed.
    `node`/`bundle` scope it to provenance/<Node>.json; a fixture carrying `newRecord` may be MINTED if
    its ledger record is absent (a first generation), rather than skipped. ── */
 export function makeRerecord({ repo, node, bundle, fixturesDir, corpusDir, ManifestGate }) {
   const fragPath = path.join(repo, 'provenance', node + '.json');
   // The OUTPUT is a tracked artifact of this checkout; the INPUTS may live in a redirected corpus.
-  const sha16Out = (file) => ManifestGate.sha16(new Uint8Array(fs.readFileSync(path.join(fixturesDir, file))));
+  const sha16Out = (file) => ManifestGate.fixtureSha16(new Uint8Array(fs.readFileSync(path.join(fixturesDir, file))));
   /* An input may be a COMMITTED artifact of this checkout rather than a redirected recording — a
      synthetic ECG node-export paired with a synthetic night, for one. The corpus is still asked
      first, so no existing input hash moves; only a file the corpus does not hold falls back here. */
@@ -285,7 +285,7 @@ export function makeRerecord({ repo, node, bundle, fixturesDir, corpusDir, Manif
     const here = path.join(fixturesDir, file);
     return fs.existsSync(here) ? here : path.join(corpusDir, file);
   };
-  const sha16In = (file) => ManifestGate.sha16(new Uint8Array(fs.readFileSync(inPath(file))));
+  const sha16In = (file) => ManifestGate.fixtureSha16(new Uint8Array(fs.readFileSync(inPath(file))));
   return async function rerecord(fixtureName, fixture) {
     const frag = JSON.parse(fs.readFileSync(fragPath, 'utf8'));
     frag.fixtures = frag.fixtures || {};

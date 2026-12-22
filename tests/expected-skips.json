@@ -32,6 +32,7 @@
       "render not wired"
     ],
     "pins": [
+      "GATE B file hash — the code identity inside a fixture is masked, and nothing else is :: the fixture hash probe is wired",
       "PFN-1 — four profile surfaces state their population, and no null enters a pool :: hrvDaySpan + hrvSpanPhrase wired",
       "PFN-1 — four profile surfaces state their population, and no null enters a pool :: oxyPoolPhrase + oxyAutoDetect wired",
       "SEO-1 · a canonical names the served URL, never the .html redirect :: env.nodeFs provided to the runner",

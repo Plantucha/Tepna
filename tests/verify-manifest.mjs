@@ -344,11 +344,11 @@ async function main() {
   if (!fixturesAll) return die(2, 'provenance/ fragments produced no `fixtures` map');
   // scope GATE B to the filtered bundle(s) too, so --bundle audits only their fixtures
   const fixtures = BUNDLE_FILTER ? Object.fromEntries(Object.entries(fixturesAll).filter(([, v]) => v && v.bundle && _bmatch(v.bundle))) : fixturesAll;
-  // sha256[0:16] of each referenced committed file's RAW bytes (uploads/<f>); null = absent (CI skip).
+  // fixtureSha16 of each referenced committed file (uploads/<f>); null = absent (CI skip).
   const fileHashes = {};
   for (const f of ManifestGate.gateBFiles(fixtures)) {
     const p = join(ROOT, 'uploads', f);
-    fileHashes[f] = existsSync(p) ? await ManifestGate.sha16(new Uint8Array(readFileSync(p))) : null;
+    fileHashes[f] = existsSync(p) ? await ManifestGate.fixtureSha16(new Uint8Array(readFileSync(p))) : null;
   }
   gb = ManifestGate.gateBEvaluate(fixtures, current, fileHashes);
   out(

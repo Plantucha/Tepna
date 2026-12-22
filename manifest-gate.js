@@ -101,6 +101,32 @@
     });
   }
 
+  /* A fixture names the bundle that produced it: `measurement.<id>.code` holds that bundle's two hashes.
+     They are the identity of the code and no part of the answer. With them inside the hash, each build of
+     ECGDex, OxyDex or PpgDex moved the `outputHash` of each of its fixtures, and two PRs on one node
+     always conflicted there (GENERATED-OUT-OF-PRS-2026-10-20 §6.4, step 1).
+     So the two values, and nothing else, leave the bytes before the hash. The match is the exact shape
+     the exporters write. A null identity, a third key or another order does not match, so it moves the
+     hash. The test group `measurement · fixture code identity` holds the values against the bundle. */
+  var FIXTURE_CODE_RE = /("code"\s*:\s*\{\s*"manifestHash"\s*:\s*")[0-9a-f]{12}("\s*,\s*"computeHash"\s*:\s*")[0-9a-f]{12}("\s*\})/g;
+  function maskFixtureCode(text) {
+    return text.replace(FIXTURE_CODE_RE, '$1-$2-$3');
+  }
+
+  /* sha16 of a committed fixture or input file, with the code identity masked. A file with no such block
+     gets the plain sha16 of its bytes. So does a file that is not valid UTF-8: a lossy decode would give
+     two different files one hash. `ignoreBOM` keeps a byte-order mark in the text, and in the hash. */
+  function fixtureSha16(bytes) {
+    var text = null;
+    try {
+      text = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes);
+    } catch (_e) {
+      return sha16(bytes);
+    }
+    var masked = maskFixtureCode(text);
+    return sha16(masked === text ? bytes : masked);
+  }
+
   // Bundle TEXT -> manifestHash (Promise<string|null>; null when the text carries no manifest —
   // e.g. an un-bundled *.src.html). The UUID-independent content projection described in the header.
   // This IS verify-provenance.html's manifestHashOf minus the fetch (the IO stays in the caller).
@@ -264,10 +290,11 @@
   // A code-gated fixture is reproducible iff (1) its producing bundle's CURRENT manifestHash == the
   // recorded one (code identity — the same teeth the old per-fixture manifestHash check had), (2) every
   // committed INPUT file still hashes to the recorded inputHash, and (3) the committed OUTPUT file still
-  // hashes to the recorded outputHash. NO buildHash anywhere -> no runtime race, no iframe boot: pure-static.
+  // hashes to the recorded outputHash. Each file hash is fixtureSha16: the code identity inside a fixture is
+  // masked, because leg (1) holds it. NO buildHash anywhere -> no runtime race, no iframe boot: pure-static.
 
   // The committed files GATE B references: every fixture OUTPUT name + every code-gated INPUT. The caller
-  // fetches/reads each (browser: fetch uploads/<f>; Node: fs uploads/<f>) and sha16's it into fileHashes,
+  // fetches/reads each (browser: fetch uploads/<f>; Node: fs uploads/<f>) and fixtureSha16's it into fileHashes,
   // keeping IO in the caller (the manifestHashFromText pattern). uploads/ is gitignored, so a file may be
   // absent (CI) -> the caller passes null and GATE B SKIPS it (not a fail), mirroring the equiv-gate self-skip.
   function gateBFiles(fixtures) {
@@ -388,6 +415,8 @@
     plainInlineAssets: plainInlineAssets,
     sha256hex: sha256hex,
     sha16: sha16,
+    maskFixtureCode: maskFixtureCode,
+    fixtureSha16: fixtureSha16,
     manifestHashFromText: manifestHashFromText,
     computeHashFromText: computeHashFromText,
     computeClosure: computeClosure,
