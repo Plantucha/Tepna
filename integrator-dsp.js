@@ -403,6 +403,39 @@ function _pairRefusalReason(A, B) {
   return null;
 }
 
+/* THE EPOCHS OF THE HAT, READ ONE WAY FOR BOTH ADAPTERS. The reader stood inside `adaptEnvelopeNode`, and
+   `normalizeFile` sends each OxyDex export with `nights[]` to `adaptOxyDex`, which every export has. So the
+   ring never held a corner of the heart-rate hat in the app, and the fixture did not see it because it
+   calls `adaptEnvelopeNode` itself. Null when the export carries no epochs. */
+function _hatEpochs(json, t0Ms) {
+  var eps = json && json.timeseries && json.timeseries.epochs;
+  if (!Array.isArray(eps) || !eps.length) return null;
+  return eps
+    .map(function (e) {
+      if (!e) return null;
+      var tMin = e.tMin != null ? e.tMin : e.t != null ? e.t : null;
+      if (tMin == null || !isFinite(tMin)) return null;
+      return {
+        tMin: tMin,
+        /* The node's own exact instant where it states one. `tMin` is rounded, and a rebuilt instant
+             can put one leg on the other side of a grid boundary. */
+        tMs: e.tMs != null && isFinite(e.tMs) ? e.tMs : t0Ms != null ? t0Ms + tMin * 60000 : null,
+        rmssd: e.rmssd != null && isFinite(e.rmssd) ? e.rmssd : null,
+        hr: e.hr != null && isFinite(e.hr) ? e.hr : null,
+        /* This map is a WHITELIST — a key the node adds is dropped here unless named. `hrStat` says
+             WHICH statistic the node's `hr` is (R5-HR-TRIPLET-FOLLOWUPS); without it the HR-hat
+             differences three legs that do not agree on the question, which is how a 0.299 bpm
+             estimator gap was read as a 0.36 bpm device bias. `null` on a node that has not declared
+             one — absent, never assumed. */
+        hrStat: typeof e.hrStat === 'string' && e.hrStat ? e.hrStat : null,
+        motion: e.motionIndex != null && isFinite(e.motionIndex) ? e.motionIndex : null
+      };
+    })
+    .filter(function (x) {
+      return x;
+    });
+}
+
 function adaptEnvelopeNode(json, node, filename) {
   var r = _eventsFromEnvelope(json, node);
   var t0Ms = r.t0Ms,
@@ -868,33 +901,8 @@ function adaptEnvelopeNode(json, node, filename) {
   // not the whole-record scalars above). motion = per-epoch motionIndex (the co-motion
   // proxy for the correlated-TCH rho, finding §1). Additive + null-tolerant; a node with
   // no epoch grid simply carries no series and TCH degrades to pairwise consensus.
-  var _tchEps = json.timeseries && json.timeseries.epochs;
-  if (Array.isArray(_tchEps) && _tchEps.length) {
-    seriesOut.hrvEpochs = _tchEps
-      .map(function (e) {
-        if (!e) return null;
-        var tMin = e.tMin != null ? e.tMin : e.t != null ? e.t : null;
-        if (tMin == null || !isFinite(tMin)) return null;
-        return {
-          tMin: tMin,
-          /* The node's own exact instant where it states one. `tMin` is rounded, and a rebuilt instant
-             can put one leg on the other side of a grid boundary. */
-          tMs: e.tMs != null && isFinite(e.tMs) ? e.tMs : t0Ms != null ? t0Ms + tMin * 60000 : null,
-          rmssd: e.rmssd != null && isFinite(e.rmssd) ? e.rmssd : null,
-          hr: e.hr != null && isFinite(e.hr) ? e.hr : null,
-          /* This map is a WHITELIST — a key the node adds is dropped here unless named. `hrStat` says
-             WHICH statistic the node's `hr` is (R5-HR-TRIPLET-FOLLOWUPS); without it the HR-hat
-             differences three legs that do not agree on the question, which is how a 0.299 bpm
-             estimator gap was read as a 0.36 bpm device bias. `null` on a node that has not declared
-             one — absent, never assumed. */
-          hrStat: typeof e.hrStat === 'string' && e.hrStat ? e.hrStat : null,
-          motion: e.motionIndex != null && isFinite(e.motionIndex) ? e.motionIndex : null
-        };
-      })
-      .filter(function (x) {
-        return x;
-      });
-  }
+  var _tchEps = _hatEpochs(json, t0Ms);
+  if (_tchEps) seriesOut.hrvEpochs = _tchEps;
   /* THE OXIMETER'S PRIMARY SIGNAL, NOW THAT IT LEAVES THE NODE (OXYDEX-SPO2-SERIES).
 
      OxyDex exported SpO2 nowhere until 2026-07-31: the timeseries block was 89 five-minute epochs of
@@ -1733,6 +1741,10 @@ function adaptOxyDex(json, filename) {
     var _hrs = nights.length > 1 ? { reason: 'multi-night-export-has-no-series' } : _hrSeries({ timeseries: json.timeseries, recording: { startEpochMs: t0Ms } }, 'OxyDex');
     if (_hrs.ser) recs[recs.length - 1].series.hr = _hrs.ser;
     else summary.hrSeriesReason = _hrs.reason;
+    /* The same rule for the epochs of the hat: `timeseries` describes one recording, so only an export of one
+       night can give them. */
+    var _hatEps = nights.length > 1 ? null : _hatEpochs(json, t0Ms);
+    if (_hatEps) recs[recs.length - 1].series.hrvEpochs = _hatEps;
     if (_meas) recs[recs.length - 1].measurements = _meas; // conditional — absent on a legacy export, so nothing downstream moves
   });
   return recs;
@@ -5376,6 +5388,22 @@ function fuseHRVConsensus(recs, dtMs) {
         )
           hrLike.push(rc);
       });
+      /* THE RING HOLDS ONE CORNER. A `site:'finger'` PpgDex export is the waveform of the ring, and OxyDex
+         exports the pulse that the same ring computed from it. Two corners from one sensor share their
+         error, and the hat reads a shared error as a small one. The waveform keeps the corner, because the
+         pulse of the ring is smoothed. A leg with no timing cannot hold a corner, so it bars nothing. */
+      var _fingerLeg = hrLike.filter(function (rc) {
+        return rc.node === 'PpgDex' && rc.summary && rc.summary.site === 'finger' && rc.timingSource !== 'none' && _hrPts(rc).length >= 12;
+      });
+      var _hrBarred = [];
+      hrLike = hrLike.filter(function (rc) {
+        if (rc.node !== 'OxyDex') return true;
+        var same = _fingerLeg.some(function (f) {
+          return overlapInterval(f, rc);
+        });
+        if (same) _hrBarred.push({ node: rc.node, reason: 'same-sensor-as-the-finger-waveform' });
+        return !same;
+      });
       var tchHR = _tchHat(hrLike, _hrPts, 'hr');
       /* ── DO THE THREE LEGS EVEN ANSWER THE SAME QUESTION? (R5-HR-TRIPLET-FOLLOWUPS) ──────────────
          The hat differences three nodes' epoch HR. That is only a comparison of SENSORS if all three
@@ -5515,6 +5543,8 @@ function fuseHRVConsensus(recs, dtMs) {
         tchStatus: tch ? (tch.ok ? 'ok' : tch.reason) : 'not-attempted',
         tchHR: tchHR && tchHR.ok ? tchHR : null,
         tchHRStatus: tchHR ? (tchHR.ok ? 'ok' : tchHR.reason) : 'not-attempted',
+        /* The record that the one-corner rule of the ring held out, with its reason. Null when it held out none. */
+        tchHRHeldOut: _hrBarred.length ? _hrBarred : null,
         hrReconciled: hrReconciled,
         qc: !comparable ? 'incomparable' : worst > 30 ? 'divergent' : 'agreement',
         /* L1 — why `divergencePct` is null, when it is. `zero-median` says the metric WAS carried by
