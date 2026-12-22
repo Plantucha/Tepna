@@ -3262,7 +3262,7 @@
           /* IR-2 (A6) — `recompute` now syncs the Export buttons, and the three export paths read
              `_hasRecs`, so both helpers join the slice. Without them the sliced `recompute` throws
              a ReferenceError that reads as a defect in this group. */
-          ['skewSilenceLines', 'skewAppliedLines', 'skewPairLines', 'clockAlignmentLines', 'recompute', 'csvCell', 'csvDoc', 'exportFusion', 'exportCSV', '_hasRecs', '_syncExportButtons']
+          ['skewSilenceLines', 'skewAppliedLines', 'skewPairLines', 'skewRefusedLines', 'clockAlignmentLines', 'recompute', 'csvCell', 'csvDoc', 'exportFusion', 'exportCSV', '_hasRecs', '_syncExportButtons']
             .map(sl)
             .join('\n') +
           '\nreturn {recompute:recompute,skew:skewSilenceLines,csvCell:csvCell,exportFusion:exportFusion,exportCSV:exportCSV};'
@@ -31334,6 +31334,113 @@
         silence({ vetoes: [{ node: 'X', note: 'X out' }], findings: [], unattributed: thin.clockSkew.unattributed, seamCensus: [] }).length,
         1
       );
+    });
+
+    /* CLOCK-SHIFT VETO — THE EVENT FIT PROPOSES, AN INDEPENDENT RATE DECIDES. On real nights the pairwise fit
+       moved a correct ring by minutes while the heart rates agreed at no shift. Each case here plants the
+       clock of the EVENTS and the clock of the RATE apart, so a rule that reads only one of them fails. */
+    group('A heart rate vetoes a false clock shift, and a true shift still applies', 'integrator-dsp · clock-skew · regression', function (T) {
+      var RF = env.runFusion;
+      T.ok('runFusion exported', typeof RF === 'function');
+      if (typeof RF !== 'function') return;
+      var t0 = U(2026, 5, 12, 22, 0, 0),
+        MIN = 60000,
+        base = [];
+      for (var i = 0; i < 40; i++) base.push(t0 + (i * 600 + ((i * i * 31) % 61)) * 1000);
+      // Two slow waves that share no period, so a copy moved by 40 min does not fit the original.
+      var wave = function (m, mean, amp) {
+        return +(mean + amp * Math.sin(m / 17) + 0.6 * amp * Math.sin(m / 41 + 1)).toFixed(2);
+      };
+      var mk = function (node, o) {
+        var ev = (o.eventSec || 0) * 1000,
+          rt = (o.rateSec || 0) * 1000,
+          pts = [],
+          eps = [];
+        for (var m = 0; m < 400; m += 5) {
+          var v = wave(m, o.resp ? 15 : 60, o.resp ? 2 : 6);
+          pts.push(o.resp ? { tMs: t0 + m * MIN + rt, brpm: v } : { tMs: t0 + m * MIN + rt, bpm: v });
+          // Each sensor has its own small error, or a hat of three equal legs has nothing to solve.
+          eps.push({ tMin: m, tMs: t0 + m * MIN + rt, rmssd: 40, hr: v + 0.4 * Math.sin(m * (node.length + node.charCodeAt(0))) });
+        }
+        var series = {};
+        if (o.rate !== false) series[o.resp ? 'resp' : 'hr'] = { pts: pts, epochSec: 300, winSec: 300 };
+        if (o.epochs) series.hrvEpochs = eps;
+        return {
+          node: node,
+          label: node + '.json',
+          t0Ms: t0 + ev,
+          endMs: t0 + ev + 400 * MIN,
+          dateUnknown: false,
+          series: series,
+          summary: { rmssd: 40, sdnn: 60 },
+          events: base.map(function (x) {
+            return { tMs: x + ev, t: '00:00:00', impulse: 'desat_event', node: node, conf: 0.8 };
+          })
+        };
+      };
+      var run = function (recs) {
+        return RF(recs, { toleranceSec: 120 }).clockSkew;
+      };
+      var pair = function () {
+        return [mk('ECGDex', {}), mk('OxyDex', {})];
+      };
+
+      // 1 · a true shift: the events and the heart rate stand 40 min early together.
+      var ppg = mk('PpgDex', { eventSec: -2400, rateSec: -2400, epochs: true });
+      var yes = run(pair().concat(ppg));
+      T.eq('a true shift of 40 min is applied', JSON.stringify(yes.applied.map((a) => [a.node, a.offsetSec])), '[["PpgDex",2400]]');
+      T.eq('…and nothing is refused', yes.refused.length, 0);
+      T.eq('…because each partner confirms it', ((yes.applied[0] || {}).rateTests || []).map((x) => x.partner + ' ' + x.says).join(), 'ECGDex confirms,OxyDex confirms');
+      T.eq('the finding stays, so the banner names the node', yes.findings.length, 1);
+
+      // 2 · a false shift: the events moved, the heart rate did not.
+      var no = run(pair().concat(mk('PpgDex', { eventSec: -2400 })));
+      T.eq('a false shift is not applied', no.applied.length, 0);
+      T.eq(
+        '…it stays in the export with its size and its reason',
+        JSON.stringify(no.refused.map((r) => [r.node, r.offsetSec, r.source, r.reason])),
+        '[["PpgDex",2400,"pairwise","heart-rate-contradicts-the-shift"]]'
+      );
+      T.eq('…and it leaves `findings`, because the banner says "realigned"', no.findings.length, 0);
+
+      // 3 · one partner confirms and one contradicts: a contradiction wins.
+      var split = run([mk('ECGDex', { rateSec: -2400 }), mk('OxyDex', {}), mk('PpgDex', { eventSec: -2400 })]);
+      T.eq('one contradiction is enough to refuse', (split.refused[0] || {}).reason, 'heart-rate-contradicts-the-shift');
+
+      // 4 · no rate at all, and too few shared windows.
+      var blind = run([mk('ECGDex', { rate: false }), mk('OxyDex', { rate: false }), mk('PpgDex', { eventSec: -2400, rateSec: -2400 })]);
+      T.eq('a shift that nothing can test is reported, not applied', blind.applied.length + ' ' + (blind.refused[0] || {}).reason, '0 nothing-can-test-the-shift');
+      var thin = pair().concat(mk('PpgDex', { eventSec: -2400, rateSec: -2400 }));
+      thin[2].series.hr.pts = thin[2].series.hr.pts.slice(0, 11);
+      T.eq('eleven windows are no test', (run(thin).refused[0] || {}).reason, 'nothing-can-test-the-shift');
+
+      // 5 · a shift of 3 min moves less than a window, so the heart rate cannot tell.
+      var small = run(pair().concat(mk('PpgDex', { eventSec: -180, rateSec: 0 })));
+      T.eq('a shift of 3 min is reported as one that the heart rate cannot judge', small.applied.length + ' ' + (small.refused[0] || {}).reason, '0 heart-rate-cannot-tell');
+
+      // 6 · a CPAP machine has no heart rate. The pooled fit applies until a breathing rate contradicts it.
+      var mates = function (o) {
+        return ['ECGDex', 'OxyDex'].map((n) => mk(n, o));
+      };
+      var cpap = run(mates({ rate: false }).concat(mk('CPAPDex', { eventSec: -2400, rate: false })));
+      T.eq('a pooled CPAP shift with no rate to test it still applies', cpap.applied.map((a) => a.node + ' ' + a.source).join(), 'CPAPDex pooled');
+      var cpapYes = run(mates({ resp: true }).concat(mk('CPAPDex', { eventSec: -2400, rateSec: -2400, resp: true })));
+      T.eq('the breathing rate confirms a true CPAP shift', ((cpapYes.applied[0] || {}).rateTests || []).map((x) => x.rate + ' ' + x.says).join(), 'breathing confirms,breathing confirms');
+      var cpapNo = run(mates({ resp: true }).concat(mk('CPAPDex', { eventSec: -2400, resp: true })));
+      T.eq('the breathing rate refuses a false CPAP shift', cpapNo.applied.length + ' ' + (cpapNo.refused[0] || {}).reason, '0 breathing-rate-contradicts-the-shift');
+
+      // 7 · the epochs of the hat move with an accepted shift. The hat then pairs the true windows.
+      var hat = function (sec, rateSec) {
+        var F = RF(['ECGDex', 'OxyDex'].map((n) => mk(n, { epochs: true })).concat(mk('PpgDex', { eventSec: sec, rateSec: rateSec, epochs: true })), { toleranceSec: 120 });
+        var h = ((F.hrv && F.hrv.blocks) || []).map((b) => b.tchHR).filter(Boolean)[0] || null;
+        return { rate: JSON.stringify(F.heartRate && F.heartRate.pairs), n: h && (h.n ?? h.nEpochs), hat: JSON.stringify(h) };
+      };
+      var moved = hat(-2400, -2400),
+        one = hat(0, 0);
+      T.eq('after an accepted shift the heart-rate pairs equal the pairs of a night with one clock', moved.rate, one.rate);
+      T.ok('the control night has a heart-rate hat', one.hat !== 'null', one.hat);
+      T.eq('…and the hat of the moved night equals it', moved.hat, one.hat);
+      T.eq("the caller's epochs keep their own clock", ppg.series.hrvEpochs[1].tMs, t0 + 5 * MIN - 2400000);
     });
 
     /* CPAP-CLOCK-CONSUMER §5 (unit 3) — A MEASURED RUNG GOES FIRST, ONCE, AND THE FIT CHECKS IT.
@@ -98594,6 +98701,19 @@
               } catch (_e) {
                 _apFn = null;
               }
+            }
+            /* A shift that the fusion refused is as visible as one that it applied. */
+            var _rfSrc = pair[1] ? _liftFn(pair[1], 'skewRefusedLines') : null,
+              _rfFn = _rfSrc ? new Function('return (' + _rfSrc + ');')() : null;
+            T.ok('clock-shift veto · ' + pair[0] + ' carries skewRefusedLines()', typeof _rfFn === 'function');
+            if (typeof _rfFn === 'function') {
+              var _rl = _rfFn({ refused: [{ node: 'OxyDex', offsetSec: 1650, source: 'pairwise', reason: 'heart-rate-contradicts-the-shift' }] });
+              T.ok(
+                'clock-shift veto · ' + pair[0] + ' names the node, the size, the reason and the two clocks',
+                _rl.length === 1 && /OxyDex/.test(_rl[0]) && /27\.5 min later/.test(_rl[0]) && /did not apply it: the heart rates/.test(_rl[0]) && /different clocks/.test(_rl[0]),
+                _rl.join(' | ')
+              );
+              T.eq('clock-shift veto · ' + pair[0] + ' · nothing refused says nothing', _rfFn({ refused: [] }).length + _rfFn(null).length, 0);
             }
             if (typeof _apFn !== 'function') return;
             var _pooled = {

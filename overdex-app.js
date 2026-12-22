@@ -117,6 +117,31 @@
     return out;
   }
 
+  /* A shift that the event fit proposed and the fusion did NOT apply. The reader must know that the events of
+     two devices can stand on different clocks, so each refused shift gets one line with its reason. */
+  function skewRefusedLines(cs) {
+    var why = {
+      'heart-rate-contradicts-the-shift': 'the heart rates of the devices agree better without it',
+      'breathing-rate-contradicts-the-shift': 'the breathing rates of the devices agree better without it',
+      'heart-rate-cannot-tell': 'the heart rates agree equally well with and without it',
+      'breathing-rate-cannot-tell': 'the breathing rates agree equally well with and without it',
+      'nothing-can-test-the-shift': 'no heart rate or breathing rate on this night can test it'
+    };
+    return ((cs && cs.refused) || []).map(function (r) {
+      var abs = Math.abs(r.offsetSec);
+      return (
+        '⏱ The events of ' +
+        r.node +
+        ' fit the other nodes better after a shift of ' +
+        (abs >= 60 ? (abs / 60).toFixed(1) + ' min' : Math.round(abs) + ' s') +
+        (r.offsetSec > 0 ? ' later' : ' earlier') +
+        '. The fusion did not apply it: ' +
+        (why[r.reason] || r.reason) +
+        '. Events of two devices can stand on different clocks, so read the event pairs of this night with care.'
+      );
+    });
+  }
+
   /* ── A MEASURED CLOCK AND ITS CHECK (CPAP-CLOCK-CONSUMER §5) ────────────────────────────────────
      `fusion.clockAlignment` names each node that a MEASURED rung moved (the box's companion file),
      the pooled-fit residual beside it, and each measured rung the fusion refused. A residual over
@@ -1041,7 +1066,7 @@
        fitted correction moved a node with no word on this page. The lines come from the same helper
        as the Integrator banner; a node a finding names is the Integrator's banner, not repeated here. */
     var _cs = fusion.clockSkew || null;
-    var _skewLines = skewAppliedLines(_cs).concat(clockAlignmentLines(fusion.clockAlignment || null));
+    var _skewLines = skewAppliedLines(_cs).concat(skewRefusedLines(_cs), clockAlignmentLines(fusion.clockAlignment || null));
     if (_skewLines.length) {
       html += '<div class="block"><div class="bt">Clock correction</div>';
       _skewLines.forEach(function (l) {
