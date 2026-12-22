@@ -40,6 +40,7 @@ import nightqc as _nightqc
 import ble_series as _ble
 import mem_series as _mem
 import heap_series as _heap
+import metrics_text as _metrics
 import build_id
 import seal
 import sealbox
@@ -675,9 +676,10 @@ def make_app(
             _log.exception("cpap live-view failed; omitting the block")
             return None
 
-    async def state(_req):
+    def _state_payload():
         adapter, adapter_present = _adapter_now(status, adapter_mac)
-        return web.json_response(
+        # A call, not bare parentheses, so the dict keeps the indent it had under json_response.
+        return dict(
             {
                 "adapter": adapter,
                 "adapter_present": adapter_present,
@@ -819,6 +821,17 @@ def make_app(
                 "gatt": {"store": gattmap.store_state(), "units": gattmap.snapshot()},
             }
         )
+
+    async def state(_req):
+        return web.json_response(_state_payload())
+
+    async def metrics_get(_req):
+        """GET /metrics — the `/api/state` payload as Prometheus text (format 0.0.4), for a scraper.
+
+        A projection of the same dict, so the monitor and a dashboard read one source. An absent value
+        writes no sample, never a 0 (§∅); `metrics_text` holds the mapping and the reason."""
+        body = _metrics.render(_state_payload(), _build)
+        return web.Response(body=body.encode("utf-8"), headers={"Content-Type": _metrics.CONTENT_TYPE})
 
     # ── CPAP manual pull ────────────────────────────────────────────────────────────────────────
     # The scheduled poller owns the 13:00 window; this is the operator's "do it now" for a night that
@@ -2586,6 +2599,7 @@ def make_app(
             # result file byte-for-byte and the page reads the two facts separately.
             web.get("/api/stitched/{tool}/run", stitched_run),
             web.get("/api/state", state),
+            web.get("/metrics", metrics_get),
             web.get("/api/version", version_get),
             web.get("/api/memory", memory_get),
             web.get("/api/ble-rate", ble_rate_get),
