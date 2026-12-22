@@ -156,6 +156,18 @@ if (POOLING && RETENTION) {
   process.exit(2);
 }
 
+/* The share of the longer record that two records [t0, t1] have in common, 0 to 1, all in ms. The
+   divisor was once scaled to seconds, so the share read 1000 times too large and the 50 % bar of the
+   CVHR comparison let every pair through. A record with no duration has no share (§∅).
+   The two records are the FILES BEHIND THE TWO INDICES. A merged night publishes the index of its
+   largest file only, so the span of the whole night says nothing about what the indices compare. */
+const CVHR_MIN_OVERLAP = 0.5;
+function overlapShare(a, b) {
+  const aMs = a[1] - a[0],
+    bMs = b[1] - b[0];
+  return aMs > 0 && bMs > 0 ? Math.max(0, Math.min(a[1], b[1]) - Math.max(a[0], b[0])) / Math.max(aMs, bMs) : null;
+}
+
 /* NOCTURNAL MILLISECONDS of one span, on the floating wall clock (CLAUDE.md §5: every hour here comes
    from getUTC*, so the figure does not depend on the reader's zone). The windows are
    [D 20:00, D+1 04:00) over successive days, which tile without overlap, so a span is never counted
@@ -1514,6 +1526,13 @@ function selftest() {
     ok('the 4 h bar is real — a 21:00→00:00 night does not qualify (anti-vacuity)', nocturnalCoverage([span(21, 24)]).qualifies === false);
     /* ∅ — an unmeasured duration is not a session that covered nothing. */
     ok('an unmeasured span is UNKNOWN, not zero', nocturnalMs(d0, null) === null);
+    /* The CVHR bar reads this share. 8 h against 8 h with 2 h in common is a quarter, not 250. */
+    const night = [0, 8 * H];
+    ok('the overlap share is a fraction of the longer record', overlapShare(night, [6 * H, 14 * H]) === 0.25 && overlapShare([0, 4 * H], night) === 0.5, String(overlapShare(night, [6 * H, 14 * H])));
+    ok('a pair with a quarter in common stays under the CVHR bar', overlapShare(night, [6 * H, 14 * H]) < CVHR_MIN_OVERLAP);
+    ok('the share reads the same from either side', overlapShare(night, [5 * H, 11 * H]) === 0.375 && overlapShare([5 * H, 11 * H], night) === 0.375);
+    ok('two records apart share 0, never a negative part', overlapShare(night, [9 * H, 12 * H]) === 0);
+    ok('a record with no duration has no overlap share', overlapShare(night, [H, H]) === null && overlapShare([H, NaN], night) === null);
     ok(
       '…so a night that reaches the bar on its measured spans still qualifies',
       nocturnalCoverage([[d0, null], ...sleep]).qualifies === true && nocturnalCoverage([[d0, null], ...sleep]).unknown === 1
@@ -2588,6 +2607,7 @@ function buildUnits(files) {
       t1: u.rec.t0Ms + (u.rec.durSec || 0) * 1000,
       beats: u.beats,
       res: u.res,
+      repSpan: [u.rec.t0Ms, u.rec.t0Ms + (u.rec.durSec || 0) * 1000],
       /* The SLEEP test reads these, and it reads a null end as unknown rather than as a zero-length
          session, so the `|| 0` above cannot quietly turn an unmeasured duration into no coverage. */
       spans: [[u.rec.t0Ms, Number.isFinite(u.rec.durSec) ? u.rec.t0Ms + u.rec.durSec * 1000 : null]],
@@ -2623,6 +2643,7 @@ function buildUnits(files) {
       // one [t0, t1] per session for the sleep test; a null end is an unmeasured duration (∅)
       spans: us.map((u) => [u.rec.t0Ms, Number.isFinite(u.rec.durSec) ? u.rec.t0Ms + u.rec.durSec * 1000 : null]),
       nSess: us.length,
+      repSpan: [rep.rec.t0Ms, rep.rec.t0Ms + (rep.rec.durSec || 0) * 1000],
       repName: rep.f.p.split('/').pop()
     });
   }
@@ -2669,7 +2690,7 @@ function buildEcgNights(files) {
       });
     } catch (_x) {}
   }
-  if (!MERGE) return parsed.map((u) => ({ ...u, nSess: 1, sessions: [u.sess] }));
+  if (!MERGE) return parsed.map((u) => ({ ...u, repSpan: [u.t0, u.t1], nSess: 1, sessions: [u.sess] }));
   const by = new Map();
   for (const u of parsed) {
     const k = nightKeyOf(u.t0);
@@ -2696,6 +2717,7 @@ function buildEcgNights(files) {
       beats,
       beatsRaw,
       res: rep.res,
+      repSpan: [rep.t0, rep.t1],
       sessions: us.map((u) => u.sess),
       nSess: us.length
     });
@@ -2983,7 +3005,6 @@ const agreeMisaligned = [];
 const sleepUndecided = [];
 for (const unit of buildUnits(fingerFiles)) {
   const fres = unit.res;
-  const frec = { t0Ms: unit.t0, durSec: (unit.t1 - unit.t0) / 1000 };
   const f = { p: unit.name };
   /* Sleep filter on the night's NOCTURNAL COVERAGE, not on the merged window's start hour — see the
      rule at SLEEP_ONLY. Per session, so a daytime fragment adds nothing and removes nothing. */
@@ -3153,9 +3174,7 @@ for (const unit of buildUnits(fingerFiles)) {
      how a rate comparison fabricates a discrepancy. */
   const cvF = fres.cvhrIndex,
     cvE = best.u.res.cvhr ? best.u.res.cvhr.index : null;
-  const fDur = (frec.durSec || 0) * 1000,
-    eDur = best.u.durMs;
-  const ovFrac = fDur > 0 && eDur > 0 ? best.ov / (Math.max(fDur, eDur) / 1000) : null;
+  const ovFrac = overlapShare(unit.repSpan, best.u.repSpan);
   const rf = fres.rmssd,
     re = best.u.res.rmssd;
   /* READ `dispSd`, NOT `sdnn`. This is the field that makes §4's sdnnRobust criterion measurable, and
@@ -3344,12 +3363,15 @@ console.log(`  RMSSD bias vs ECG         ${fmt(Bs)} %`);
    Scored only where BOTH nodes produced an index and the records genuinely overlap — a thin overlap makes
    the per-hour rates describe different nights. */
 const CVHR_BAND = 5.0;
-const cvPairs = nights.filter((n) => n.cvGap != null && n.ovFrac != null && n.ovFrac >= 0.5);
+const cvPairs = nights.filter((n) => n.cvGap != null && n.ovFrac != null && n.ovFrac >= CVHR_MIN_OVERLAP);
+const cvThin = nights.filter((n) => n.cvGap != null && n.ovFrac != null && n.ovFrac < CVHR_MIN_OVERLAP).length;
 if (cvPairs.length) {
   const gaps = cvPairs.map((n) => n.cvGap);
   const agree = gaps.filter((g) => g <= CVHR_BAND).length;
   console.log(`  CVHR |Δ| events/h         ${fmt(gaps)}   ${agree}/${cvPairs.length} within the Integrator band (±${CVHR_BAND})`);
-  console.log(`                            finger median ${median(cvPairs.map((n) => n.cvF)).toFixed(2)} /h · ECG median ${median(cvPairs.map((n) => n.cvE)).toFixed(2)} /h · overlap ≥50 %`);
+  console.log(
+    `                            finger median ${median(cvPairs.map((n) => n.cvF)).toFixed(2)} /h · ECG median ${median(cvPairs.map((n) => n.cvE)).toFixed(2)} /h · overlap ≥50 % (${cvThin} pair(s) under it, not scored)`
+  );
 } else {
   console.log('  CVHR |Δ| events/h         no pair with ≥50 % record overlap AND an index from both nodes');
 }
