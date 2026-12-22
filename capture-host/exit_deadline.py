@@ -45,10 +45,12 @@ def leave(loop: asyncio.AbstractEventLoop, code: int, grace_s: float) -> None:
     """Name what still runs, finish the outstanding fsyncs, then end the process without waiting."""
     try:
         log.error(
-            "exit: still running %gs after the shutdown ended, so the process ends now. Tasks: %s. Threads: %s.",
+            "exit: still running %gs after the shutdown ended, so the process ends now. Tasks: %s. Threads: %s. "
+            "Open files, which lose their buffered rows and their close lines: %s.",
             grace_s,
             ", ".join(_stuck_tasks(loop)) or "none",
             ", ".join(_stuck_threads()) or "none",
+            ", ".join(os.path.basename(p) for p in writers.open_writer_paths()) or "none",
         )
         # `os._exit` skips atexit, and atexit is where the writers finish their fsyncs. Bounded at 5 s there.
         writers._drain_fsync()

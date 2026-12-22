@@ -18523,6 +18523,10 @@ async def main():
         unregister_runner(device_tasks, tasks, STATUS.get("devices", {}), address)
 
     publish_device_adapters(cfg)  # which radio each device asks for, and which one it is on (§3.5)
+    # BEFORE THE FIRST RUNNER, because a runner opens files. The STARTS row is written about 1 s later,
+    # after the build probe and the adapter lookup, and a file opened in between carried a stamp before
+    # its own daemon start, so the readers placed it in the previous run (board #18976).
+    _started_at = _now()
     for dev in cfg.get("devices", []):
         _spawn(dev)
 
@@ -18616,7 +18620,9 @@ async def main():
     # rotates (residue 2026-09-10-daemon-restarts-are-idle-gated). `started_at` above makes THIS start
     # visible; the sidecar makes the night's starts COUNTABLE afterwards, which is what the count was
     # being re-derived from `journalctl` for.
-    append_daemon_start(root, _now(), pid=os.getpid(), git=_bid.get("git"), dirty=_bid.get("dirty"), adapter=ADAPTER)
+    append_daemon_start(
+        root, _started_at, pid=os.getpid(), git=_bid.get("git"), dirty=_bid.get("dirty"), adapter=ADAPTER
+    )
     # WHY THIS START HAPPENED (`alerts.start_reason`): compare the previous run's record with this run.
     run_path = os.path.join(root, "captures", alerts.RUN_RECORD_NAME)
     this_run = alerts.run_record(_boot_id(), _bid.get("git"))

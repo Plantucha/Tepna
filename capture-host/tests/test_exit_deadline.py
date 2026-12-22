@@ -177,6 +177,7 @@ def test_leave_names_both_kinds_then_drains_then_ends(monkeypatch, caplog):
 
 
 def test_leave_says_none_when_nothing_is_left(monkeypatch, caplog):
+    monkeypatch.setattr(exit_deadline.writers, "_OPEN_WRITERS", {})
     monkeypatch.setattr(exit_deadline, "_stuck_threads", lambda: [])
     monkeypatch.setattr(exit_deadline.writers, "_drain_fsync", lambda: None)
     monkeypatch.setattr(exit_deadline.logging, "shutdown", lambda: None)
@@ -188,7 +189,8 @@ def test_leave_says_none_when_nothing_is_left(monkeypatch, caplog):
     finally:
         loop.close()
     assert caplog.records[0].getMessage() == (
-        "exit: still running 1s after the shutdown ended, so the process ends now. Tasks: none. Threads: none."
+        "exit: still running 1s after the shutdown ended, so the process ends now. Tasks: none. Threads: none. "
+        "Open files, which lose their buffered rows and their close lines: none."
     )
 
 
@@ -206,6 +208,8 @@ def test_leave_lists_each_name_and_a_coroutine_with_no_name_gives_its_task_name(
             return iter(())
 
     monkeypatch.setattr(exit_deadline, "_stuck_threads", lambda: ["a", "b"])
+    # Board #19035: the exit drops what these files still hold in memory, and it named none of them.
+    monkeypatch.setattr(exit_deadline.writers, "_OPEN_WRITERS", {2: "/night/b_PPG.txt", 1: "/night/a_ECG.txt"})
     monkeypatch.setattr(exit_deadline.writers, "_drain_fsync", lambda: None)
     monkeypatch.setattr(exit_deadline.logging, "shutdown", lambda: None)
     monkeypatch.setattr(exit_deadline.os, "_exit", lambda code: None)
@@ -220,7 +224,14 @@ def test_leave_lists_each_name_and_a_coroutine_with_no_name_gives_its_task_name(
 
     with caplog.at_level(logging.ERROR):
         asyncio.run(go())
-    assert caplog.records[0].getMessage().endswith("Tasks: first, second. Threads: a, b.")
+    assert (
+        caplog.records[0]
+        .getMessage()
+        .endswith(
+            "Tasks: first, second. Threads: a, b. "
+            "Open files, which lose their buffered rows and their close lines: a_ECG.txt, b_PPG.txt."
+        )
+    )
 
 
 def test_an_error_while_naming_the_tasks_does_not_save_the_process(monkeypatch):

@@ -38,7 +38,7 @@ import os
 import socket
 import time
 import urllib.request
-from datetime import datetime, timezone, tzinfo
+from datetime import datetime, timedelta, timezone, tzinfo
 from typing import Any, Callable
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
@@ -58,8 +58,11 @@ def boundary_lookup() -> Lookup | None:
     return lambda lat, lon: tf.timezone_at_land(lng=lon, lat=lat)
 
 
-def offsets(zone: str, year: int, tzget: Callable[[str], tzinfo] = ZoneInfo) -> tuple[int, int] | None:
-    """The zone's UTC offset in minutes at 12:00 UTC on 15 January and 15 July of `year`.
+def offsets(zone: str, year: int, tzget: Callable[[str], tzinfo] = ZoneInfo) -> tuple[int, ...] | None:
+    """The zone's UTC offset in minutes at 12:00 UTC on each day of `year`.
+
+    EACH DAY, because two zones can agree in January and in July and change their clocks on different
+    dates: Cairo and Athens differ by an hour on 31 days of 2030 (board #19024).
 
     None for an unknown zone. `tzget` maps a zone name to its rules; the tests plant it."""
     try:
@@ -67,15 +70,16 @@ def offsets(zone: str, year: int, tzget: Callable[[str], tzinfo] = ZoneInfo) -> 
     except (ZoneInfoNotFoundError, ValueError):
         return None
     got = []
-    for month in (1, 7):
-        off = datetime(year, month, 15, 12, tzinfo=timezone.utc).astimezone(tz).utcoffset()
+    noon = datetime(year, 1, 1, 12, tzinfo=timezone.utc)
+    for day in range((noon.replace(year=year + 1) - noon).days):
+        off = (noon + timedelta(days=day)).astimezone(tz).utcoffset()
         assert off is not None  # a ZoneInfo always answers for an aware instant
         got.append(int(off.total_seconds() // 60))
-    return got[0], got[1]
+    return tuple(got)
 
 
 def same_rules(a: str, b: str, year: int) -> bool:
-    """Do the two zones keep the same offsets in winter and in summer? An unknown zone matches nothing."""
+    """Do the two zones show the same clock on each day of the year? An unknown zone matches nothing."""
     oa, ob = offsets(a, year), offsets(b, year)
     return oa is not None and oa == ob
 
