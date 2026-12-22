@@ -24,6 +24,7 @@ import contextlib
 import fnmatch
 import json
 import os
+from bisect import bisect_left
 from typing import Any
 
 TOOL = "capture-host/stitch_31d.py"
@@ -387,7 +388,7 @@ def stitch_tool(
                 if night not in not_solid:
                     found.extend(_find_inputs(os.path.join(captures_dir, night), pattern))
                     absent = "no-file"
-                gave = False
+                before = len(files)
                 for src in found or [None]:
                     mark, held = out.tell(), fmt
                     try:
@@ -417,9 +418,8 @@ def stitch_tool(
                         if fmt is not None:
                             out.write(_gap_row(len(fmt[1]), fmt[0], night))
                         continue
-                    gave = True
                     files.append({"night": night, "file": os.path.basename(src), "rows": rows, "comments": comments})
-                (contributing if gave else gaps).append(night)
+                (contributing if len(files) > before else gaps).append(night)
         os.replace(tmp_path, out_path)
 
         manifest["inputs"][pattern] = {
@@ -449,7 +449,8 @@ def stitch_31d(
     left_out = len(every) - len(nights)
     # A night without a PASS inside the window is a gap in it. One before the first solid night or
     # after the last is outside the window: tonight's directory has no verdict yet and is not a gap.
-    not_solid = tuple(n for n in every if nights and nights[0] < n < nights[-1] and n not in nights)
+    window = every[bisect_left(every, nights[0]) : bisect_left(every, nights[-1])] if nights else []
+    not_solid = tuple(n for n in window if n not in nights)
     os.makedirs(stitched_dir, exist_ok=True)
     # WXT-13 (Shrike 845 F1): THE LAST RUN'S VERDICT GOES FIRST. A tool that raises inside the loop
     # below leaves some tools new and some old, and a verdict from the run before would vouch for that

@@ -1175,6 +1175,25 @@ def test_a_night_without_a_pass_is_a_gap_inside_the_window_only(tmp_path):
     assert [x["reason"] for x in ecg["lost"]] == ["no-file", "not-solid", "no-file", "no-file"]
 
 
+def test_a_gap_in_the_last_interval_of_a_long_window_is_named(tmp_path):
+    """The window ends at the LAST solid night (`mutation (diff-scoped)` survivors on #8496)."""
+    captures = str(tmp_path / "c")
+    verdicts = ("PASS", "PASS", "PASS", "FAIL", "PASS")
+    for day, verdict in enumerate(verdicts, 1):
+        _make_night(captures, f"2026-12-0{day}", verdict, {"Wellue_O2Ring-S_x_PPG.txt": _ring("a")})
+    manifest = stitch_31d.stitch_31d(captures, str(tmp_path / "s"))["pat_h10_o2ring"]
+    assert manifest["not_solid"] == ["2026-12-04"]
+    assert manifest["inputs"][RING]["gaps"] == ["2026-12-04"]
+
+
+def test_a_comment_line_loses_its_newline_and_nothing_else(tmp_path):
+    """The manifest keeps the `#` line as the file has it, with an X or a space at its end."""
+    captures = str(tmp_path / "c")
+    _make_night(captures, "2026-12-01", "PASS", {"Wellue_O2Ring-S_x_PPG.txt": _ring("a", "# note X", "# note  ")})
+    got = stitch_31d.stitch_tool(captures, str(tmp_path / "t"), (RING,), ["2026-12-01"])["inputs"][RING]
+    assert got["files"][0]["comments"] == ["# note X", "# note  "]
+
+
 def test_a_second_file_or_a_changed_verdict_makes_the_stored_stitch_stale(tmp_path):
     captures = str(tmp_path / "c")
     _make_night(captures, "2026-12-01", "PASS", {"Wellue_O2Ring-S_x_1_PPG.txt": _ring("a")})
