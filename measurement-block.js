@@ -272,6 +272,11 @@
     for (k in block || {}) if (Object.prototype.hasOwnProperty.call(block, k)) out[k] = block[k];
     return out;
   }
+  /* The UTF-8 bytes of a value's JSON. `String.length` counts UTF-16 code units, so an em dash read as one
+     byte of its three. `JSON.stringify` escapes a lone surrogate, so `encodeURIComponent` cannot throw. */
+  function _jsonBytes(v) {
+    return encodeURIComponent(JSON.stringify(v)).replace(/%[0-9A-F]{2}/g, '-').length;
+  }
   /* What hoisting would SAVE on a given map, in serialised bytes — the number the row is about, so a
      future emitter can state it rather than assert an improvement. Never called by the emitters. */
   function hoistSaving(blocks) {
@@ -282,10 +287,10 @@
        and its instrument drifting apart is the one failure that makes both meaningless — caught by
        the plant asserting the refused case saves exactly 0. `hoist` is now the single source: if it
        returned the input, the saving IS zero, by construction and not by agreement. */
-    var before = JSON.stringify(blocks || {}).length;
+    var before = _jsonBytes(blocks || {});
     var h = hoist(blocks);
     var refused = !Object.keys(h.shared).length;
-    var after = refused ? before : JSON.stringify({ shared: h.shared, blocks: h.blocks }).length;
+    var after = refused ? before : _jsonBytes({ shared: h.shared, blocks: h.blocks });
     return { beforeBytes: before, afterBytes: after, savedBytes: before - after, savedPct: before ? Math.round((1000 * (before - after)) / before) / 10 : 0, sharedKeys: Object.keys(h.shared) };
   }
 

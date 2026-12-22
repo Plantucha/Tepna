@@ -244,8 +244,13 @@ function matchWindow(truth, det, winStartRel, tl) {
   return { recall: rec, prec: prec, sqiApnea: sqiApnea, sqiClean: sqiClean, lagMs: lag == null ? null : Math.round(lag * 1000) };
 }
 
+/* ∅ A timeline with no start is a refusal by name. Arithmetic reads a null start as 0, so the window
+   would move to 1970 and the arm would report zero true beats as a measurement. */
+var NO_NIGHT_START = 'no-night-start';
+
 // ── ECG arm ──
 function ecgWindow(tl) {
+  if (!Number.isFinite(tl.t0Ms)) return { refused: NO_NIGHT_START };
   var win = SYNTH.pickWindow(tl);
   var rec = CohortFull.renderECGInt16(tl, win, SYNTH);
   /* ∅ A null from the renderer is a REFUSAL, not an absence: it names its reason so `doJob` can
@@ -290,6 +295,7 @@ function ecgWindow(tl) {
 
 // ── PPG arm ──
 function ppgWindow(tl) {
+  if (!Number.isFinite(tl.t0Ms)) return { refused: NO_NIGHT_START };
   var win = SYNTH.pickWindow(tl);
   var text = SYNTH.renderPPG(tl, win);
   var rec = PPGDSP.parsePPG(text);

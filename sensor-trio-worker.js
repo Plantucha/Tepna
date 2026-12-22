@@ -112,6 +112,11 @@ var _s = 0x9e3779b9 >>> 0;
 function seed(v) {
   _s = v >>> 0 || 1;
 }
+/* The seed of one job. ∅ ZERO IS A SEED: only a job that sent no readable seed takes the stated default.
+   `seed()` still maps a zero STATE to 1, because an xorshift generator never leaves zero. */
+function seedOf(m) {
+  return m && Number.isFinite(m.seed) ? m.seed >>> 0 : 0x51f0;
+}
 function rnd() {
   _s ^= _s << 13;
   _s >>>= 0;
@@ -1165,6 +1170,36 @@ function panelHat(s, series, names, ks) {
   hat.spanMin = Math.round((ks[ks.length - 1] - ks[0]) / 60);
   return hat;
 }
+/* ∅ A CORNER A GATE NULLED IS NULLED ON EVERY PANEL. The H10 lead gate removes the headline σ, and the
+   matrix panel and the beat reference are solved from the same raw series, so each would still publish the
+   gated corner as a device figure. The σ, the bias and the hat of that corner go null, and `cornerReason`
+   carries the gate's own words. The solved `variance` stays, which is how `negative-variance` already
+   reads, and so do the correlations, which are what the gate judged. The other corners do not move.
+   PURE: it returns copies, because `panelHat` can hand back the headline solve's own object. */
+function gateCorner(k, why, nhat, reference) {
+  var without = function (o) {
+    if (!o || !(k in o)) return o;
+    var c = Object.assign({}, o);
+    c[k] = null;
+    return c;
+  };
+  var reasoned = function (o) {
+    var c = Object.assign({}, o && o.cornerReason);
+    c[k] = why;
+    return c;
+  };
+  var gateHat = function (h) {
+    return h && h.sigma && k in h.sigma ? Object.assign({}, h, { sigma: without(h.sigma), cornerReason: reasoned(h) }) : h;
+  };
+  var gateRef = function (r) {
+    return r && r.ok ? Object.assign({}, r, { sigma: without(r.sigma), bias: without(r.bias), hat: without(r.hat), cornerReason: reasoned(r) }) : r;
+  };
+  var n2 = gateHat(nhat);
+  if (n2 && Array.isArray(n2.subHats)) n2 = Object.assign({}, n2, { subHats: n2.subHats.map(gateHat) });
+  var r2 = gateRef(reference);
+  if (r2 && r2.ok && r2.fourWay) r2.fourWay = gateRef(r2.fourWay);
+  return { nhat: n2, reference: r2 };
+}
 /* The block bootstrap over N corners. The draw order is the order the three-corner loop always used
    (one `rnd()` per block, the blocks appended in turn), so the classic night's CI does not move. */
 function bootCIN(series, names, B, bl) {
@@ -1881,7 +1916,7 @@ async function runRealNight(m) {
       // `gates.h10` says whether it ran, and the page never reads a gate that did not run as a pass.
       var h10Cls = hh && vv && oo ? h10FailureClass(s.h10, rHO, rHV, rVO) : 'ok';
       if (h10Cls !== 'ok') s.h10 = null;
-      seed(m.seed >>> 0 || 0x51f0);
+      seed(seedOf(m));
       /* blockCI resamples the UNWEIGHTED hat, which since D7 option A is also the point — so this path's
          point and CI run one estimator. Both live callers pass `wantSeries` and take the nightDerive CI
          instead. Any other corner set resamples through `bootCIN`, the same draw order over N corners. */
@@ -1912,6 +1947,11 @@ async function runRealNight(m) {
       });
       /* THE MATRIX PANEL, over the same corners and the same seconds as `sigma`. */
       var nhat = panelHat(s, series, names, ks);
+      if (h10Cls !== 'ok') {
+        var gated = gateCorner('h10', 'nulled: ' + h10Cls, nhat, reference);
+        nhat = gated.nhat;
+        reference = gated.reference;
+      }
       /* `axis` rides beside the two stated constants, because it is the same KIND of fact: a condition
          the stream was read under rather than a measurement of the body. `|| null` keeps a corner whose
          parse carried no axis object readable as unknown. */
@@ -2026,7 +2066,7 @@ self.onmessage = function (ev) {
       // growing prefixes, the sd of each pairwise difference (the hat's three inputs), the mean per-corner
       // confidence, and one-minute display bins. Same FUSED estimator as runRealNight's point, same seed
       // discipline; nothing new is estimated, so the landing page carries no estimator of its own to drift.
-      seed(m.seed >>> 0 || 0x51f0);
+      seed(seedOf(m));
       var names = Array.isArray(m.names) ? m.names : [],
         ks = m.keys || [];
       var series = names.map(function (k) {

@@ -11,6 +11,8 @@
     "version": "cohort-gen/2.0",
     "txCandidates": 900,
     "flatCandidates": 900,
+    "txComplete": 233,
+    "flatComplete": 239,
     "seedsScanned": 18291,
     "filledTarget": true
   },
@@ -39,7 +41,11 @@
     "nIntervention": 233,
     "nFlatControl": 239,
     "txSkipped": 667,
-    "flatSkipped": 661
+    "flatSkipped": 661,
+    "txWithheld": 667,
+    "flatWithheld": 661,
+    "txDetectorSkipped": 0,
+    "flatDetectorSkipped": 0
   },
   "history": [
     {

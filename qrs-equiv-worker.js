@@ -130,8 +130,11 @@ function doJob(seed) {
       skipReason: pf.nights.length ? 'no night of this patient carries an ECGDex or PulseDex timeline' : 'this patient generated no night',
       nightsSeen: pf.nights.length
     };
-  var tl = night.tl,
-    win = SYNTH.pickWindow(tl);
+  var tl = night.tl;
+  /* ∅ Arithmetic reads a null start as 0, so the window would move to 1970 and the job would report
+     zero beats as a measurement. A throw is what the page counts as a job with no sample. */
+  if (!Number.isFinite(tl.t0Ms)) throw new Error('no-night-start');
+  var win = SYNTH.pickWindow(tl);
   var t0Win = tl.t0Ms + win.startRel * 1000,
     t1Win = t0Win + win.lenSec * 1000;
   var errs = {};

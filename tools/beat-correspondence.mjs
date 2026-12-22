@@ -640,7 +640,10 @@ function ecgRpeakTimes(text, runsText, opts) {
   };
 }
 /* ── @port-from pat-feasibility-worker.js#ppgFootTimes ─────────────────────────
-   @port-sha 82a2bf417c09
+   @port-sha 2a7803bfd4cc
+   RECONCILED 2026-12-22 against that source text. The worker refuses a recording whose rows are ALL
+   device markers, because the hold then fills every row with 0. This copy refuses it too, with the
+   same reason, and its raw leg still runs.
    RECONCILED 2026-12-11 against that source text, for decision #14808 (Heron). The worker's mask is
    the DEFAULT now, and an explicit `opts.holdGaps === false` is the opt-out. Brief
    `PAT-MARKER-MASK-DEFAULT-2026-12-11-BRIEF.md` §3.3 pre-stated a paired bar against the H10 R-peak
@@ -708,6 +711,8 @@ function ppgFootTimes(text, runsText, opts) {
   const rec = runsText ? PPGDSP.parsePPG(text, { runsText, seamsText }) : PPGDSP.parsePPG(text, { seamsText });
   if (rec.t0Ms == null) throw new Error('PPG file carried no phone timestamp.');
   const hold = !(opts && opts.holdGaps === false);
+  /* ∅ All rows are markers, so the hold has no good sample and would write 0 in every row. */
+  if (hold && rec.gap && rec.gap.length && rec.gap.every((g) => g)) throw new Error('every PPG sample is a device marker, so the file holds no measured sample.');
   const chIn = hold && rec.gap ? rec.ch.map((c) => holdOverGaps(c, rec.gap)) : rec.ch;
   const per = chIn.map((c) => PPGDSP.detectChannel(c, rec.fs));
   /* CONSENSUS POLARITY — apply BEFORE the reference pick, which is the order `analyze` ships

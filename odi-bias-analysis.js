@@ -1099,7 +1099,7 @@
       ys = POINTS.map(function (p) {
         return p.ahi;
       });
-    var fit = ols(xs, ys),
+    var fit = ols(ys, xs), // ODI = slope·AHI + b, the fit that the page draws and each `perSource` row holds
       biases = POINTS.map(function (p) {
         return p.odi4 - p.ahi;
       });

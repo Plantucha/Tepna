@@ -25,17 +25,21 @@
  *       >= 2 post-treatment), or a flat arc with >= `minN` nights, until it has `nSubj` of each. NO
  *       DETECTOR RUNS IN THIS STAGE. It is pure generator, it is deterministic, and it takes ~100 ms.
  *   2 · SURVIVAL — every selected seed is scored by the REAL detectors in a worker realm, and
- *       `measureFromResults` returns null — dropping the patient — whenever the ODI or rMSSD series
- *       has a gap or a non-finite value. NO GENERATOR RUNS IN THIS STAGE.
+ *       `measureFromResults` excludes the patient whenever the ODI or rMSSD series has a gap or a
+ *       non-finite value.
  *
- * So `nIntervention = txCandidates − txSkipped`, and the two terms have DIFFERENT owners. Pinning the
- * pair therefore answers a question a single committed count cannot: when the yield moves, the
- * selection count says whether the generator moved, and its stability says the detectors did.
+ * ⚠️ THE GAPS OF STAGE 2 HAVE TWO OWNERS, and this header named one of them until 2026-12-22. It read
+ * the filled selection (900 / 900) as proof that "every one of the three historical yields was set
+ * entirely by detector-side skips". That is FALSE for the pinned yield. `nightNodes` in `cohort-gen.js`
+ * withholds each node of each night with probability 0.05, and one withheld night excludes the patient.
+ * `selectionCounts` now also counts the candidates whose every night carries both OxyDex and PulseDex:
+ * 233 tx / 239 flat of 900 / 900. That is the pinned yield exactly, so the generator withheld a night of
+ * all 667 / 661 excluded patients, and the detectors excluded none.
  *
- * Measured 2026-09-28: selection yields 900 / 900 — it FILLS the target from 18,291 seeds against a
- * 2,000,000 cap. The generator has slack and is not the constraint, which means every one of the three
- * historical yields was set entirely by detector-side skips. That is a decided fact where the residue
- * row had a named-but-unverified candidate.
+ * So `nIntervention = txCandidates − txWithheld − txDetectorSkipped`, and each term has ONE owner:
+ * the first two are pure generator and replay in seconds, the last one is the detectors. A yield above
+ * the complete count is impossible under the current page and generator. The yield of 2026-09-16
+ * (269 / 317) is above it. No record says why, and this tool does not guess.
  *
  * ⚠️ WHAT THE KEY IS, AND WHY IT IS NOT A BUNDLE HASH. The page does not inline the detectors; it boots
  * `cohort-worker.js` realms that `importScripts` them. The pin therefore keys on the SHA of every file
@@ -84,10 +88,16 @@ export const sha12 = (t) => createHash('sha256').update(t, 'utf8').digest('hex')
 
 /* ── STAGE 1 · SELECTION, replayed exactly as `treatment-response-analysis.js:323` runs it ──────────
    The predicate is transcribed from that loop and the suite asserts the transcription still matches
-   the page's source, so a page edit cannot leave this replay quietly measuring a different cohort. */
+   the page's source, so a page edit cannot leave this replay quietly measuring a different cohort.
+   `*Complete` counts the candidates with both scored nodes on every night. A generator that cannot
+   build a patient (a selection stub) answers null there, never 0: the presence was not examined. */
 export function selectionCounts(CohortGen, { nSubj, minN, seedCap }) {
+  const canBuild = typeof CohortGen.patient === 'function';
+  const complete = (sd) => canBuild && CohortGen.patient(sd, { only: ['none'] }).nights.every((nt) => nt.present.OxyDex && nt.present.PulseDex);
   let tx = 0,
     flat = 0,
+    txComplete = 0,
+    flatComplete = 0,
     seed = 0;
   while ((tx < nSubj || flat < nSubj) && seed < seedCap) {
     let pf;
@@ -98,12 +108,24 @@ export function selectionCounts(CohortGen, { nSubj, minN, seedCap }) {
       continue;
     }
     if (pf) {
-      if (pf.arc === 'intervention' && pf.nNights >= minN && pf.interventionNight >= 2 && pf.interventionNight <= pf.nNights - 2 && tx < nSubj) tx++;
-      else if (pf.arc === 'flat' && pf.nNights >= minN && flat < nSubj) flat++;
+      if (pf.arc === 'intervention' && pf.nNights >= minN && pf.interventionNight >= 2 && pf.interventionNight <= pf.nNights - 2 && tx < nSubj) {
+        tx++;
+        if (complete(seed)) txComplete++;
+      } else if (pf.arc === 'flat' && pf.nNights >= minN && flat < nSubj) {
+        flat++;
+        if (complete(seed)) flatComplete++;
+      }
     }
     seed++;
   }
-  return { txCandidates: tx, flatCandidates: flat, seedsScanned: seed, filledTarget: tx >= nSubj && flat >= nSubj };
+  return {
+    txCandidates: tx,
+    flatCandidates: flat,
+    txComplete: canBuild ? txComplete : null,
+    flatComplete: canBuild ? flatComplete : null,
+    seedsScanned: seed,
+    filledTarget: tx >= nSubj && flat >= nSubj
+  };
 }
 
 /* ── THE SCALE CHECK · the run must state the cohort it ran, or the skipped counts cross two cohorts ─
@@ -146,7 +168,7 @@ export function scaleCheck(R, config = CONFIG) {
 export function loadCohortGen(root = ROOT) {
   const ctx = vm.createContext({ console, Math, Date, JSON });
   ctx.window = ctx;
-  for (const f of ['kernel-constants.js', 'cohort-gen.js']) vm.runInContext(readFileSync(join(root, f), 'utf8'), ctx);
+  for (const f of ['kernel-constants.js', 'synth-gen.js', 'cohort-gen.js']) vm.runInContext(readFileSync(join(root, f), 'utf8'), ctx);
   return ctx.CohortGen || null;
 }
 
@@ -561,7 +583,15 @@ export function mergeHistory(onDisk, derived) {
   return base.concat(kept);
 }
 
+/* The exclusions of one arm, split by owner. An unexamined presence leaves both parts null. */
+export function skipOwners(candidates, complete, scored) {
+  if (complete == null) return { withheld: null, detectorSkipped: null };
+  return { withheld: candidates - complete, detectorSkipped: complete - scored };
+}
+
 export function buildPin({ nIntervention, nFlatControl, minNights, selection, detector, commit, at, history }) {
+  const tx = skipOwners(selection.counts.txCandidates, selection.counts.txComplete, nIntervention);
+  const flat = skipOwners(selection.counts.flatCandidates, selection.counts.flatComplete, nFlatControl);
   return {
     schema: 'tepna.yield-pin/1',
     config: { ...CONFIG, minNightsObserved: minNights },
@@ -571,7 +601,11 @@ export function buildPin({ nIntervention, nFlatControl, minNights, selection, de
       nIntervention,
       nFlatControl,
       txSkipped: selection.counts.txCandidates - nIntervention,
-      flatSkipped: selection.counts.flatCandidates - nFlatControl
+      flatSkipped: selection.counts.flatCandidates - nFlatControl,
+      txWithheld: tx.withheld,
+      flatWithheld: flat.withheld,
+      txDetectorSkipped: tx.detectorSkipped,
+      flatDetectorSkipped: flat.detectorSkipped
     },
     history: Array.isArray(history) ? history : HISTORY,
     measuredAt: at,
@@ -624,6 +658,17 @@ function selftest() {
     }
   };
   ok('selection: a throwing seed is stepped past, not fatal', selectionCounts(throwy, { nSubj: 4, minN: 10, seedCap: 100 }).flatCandidates === 4);
+
+  /* PRESENCE. The stub withholds one node of one night from every second patient, on either node. */
+  const nodeStub = {
+    sampleProfile: () => ({ arc: 'flat', nNights: 12, interventionNight: 0 }),
+    patient: (sd) => ({ nights: [{ present: { OxyDex: true, PulseDex: true } }, { present: { OxyDex: sd % 4 !== 1, PulseDex: sd % 4 !== 3 } }] })
+  };
+  const sNode = selectionCounts(nodeStub, { nSubj: 8, minN: 10, seedCap: 8 });
+  ok('presence: a candidate is complete only with both nodes on every night', sNode.flatCandidates === 8 && sNode.flatComplete === 4, JSON.stringify(sNode));
+  ok('presence ∅: a generator that builds no patient answers null, never 0', selectionCounts(throwy, { nSubj: 1, minN: 10, seedCap: 9 }).flatComplete === null);
+  ok('owners: the withheld and the detector parts are separate', JSON.stringify(skipOwners(900, 239, 230)) === JSON.stringify({ withheld: 661, detectorSkipped: 9 }));
+  ok('owners ∅: an unexamined presence attributes nothing', JSON.stringify(skipOwners(900, null, 230)) === JSON.stringify({ withheld: null, detectorSkipped: null }));
 
   /* The closure is read from the table. A realm the table does not name is null, not empty. */
   const W = "var SCRIPTS = {\n  oxy: ['a.js', 'b.js'],\n  pulse: ['a.js']\n};";
@@ -1246,7 +1291,10 @@ function main(argv) {
   console.log(
     '  selection  ' + counts.txCandidates + ' tx / ' + counts.flatCandidates + ' flat candidates (' + counts.seedsScanned + ' seeds, target ' + (counts.filledTarget ? 'FILLED' : 'NOT filled') + ')'
   );
-  console.log('  yield      ' + pin.yield.nIntervention + ' tx / ' + pin.yield.nFlatControl + ' flat  (skipped ' + pin.yield.txSkipped + ' / ' + pin.yield.flatSkipped + ' by the detectors)');
+  console.log('  yield      ' + pin.yield.nIntervention + ' tx / ' + pin.yield.nFlatControl + ' flat  (skipped ' + pin.yield.txSkipped + ' / ' + pin.yield.flatSkipped + ')');
+  console.log(
+    '  owners     withheld by the generator ' + pin.yield.txWithheld + ' / ' + pin.yield.flatWithheld + ', by the detectors ' + pin.yield.txDetectorSkipped + ' / ' + pin.yield.flatDetectorSkipped
+  );
   console.log(
     '  history    ' +
       HISTORY.length +

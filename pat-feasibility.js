@@ -1142,7 +1142,7 @@
   function ppmText(cp) {
     if (!isFinite(cp.ppm)) return escHtml(cp.ppmReason || '');
     if (isFinite(cp.linR2) && cp.linR2 < PPM_R2_MIN) return 'no linear rate: R²=' + cp.linR2.toFixed(2) + ', the drift is non-linear';
-    return cp.ppm.toFixed(0) + ' ppm' + (isFinite(cp.linR2) ? ' · R²=' + cp.linR2.toFixed(2) : '') + ppmSpanText(cp);
+    return cp.ppm.toFixed(0) + ' ppm' + (isFinite(cp.linR2) ? ' · R²=' + cp.linR2.toFixed(2) : cp.linR2Reason ? ' · ' + escHtml(cp.linR2Reason) : '') + ppmSpanText(cp);
   }
   /* P-2 · The rate divides the drift range by the PAIRED span, not by the nominal ECG∩PPG overlap. The
      reader needs the span to read the number, and the overlap to see the coverage: a reduced coverage
@@ -1594,6 +1594,15 @@
     drawHat(h);
     drawHistF(m);
   }
+  /* ∅ The count covers only the legs that state one. The legs with no count are named, and with no count
+     at all the line says so and prints no 0. */
+  function droppedText(check) {
+    var un = check.droppedUncounted || [];
+    return (
+      (check.droppedBeats == null ? 'no leg states a count of beats without an anchor' : check.droppedBeats + ' beats without an anchor dropped') +
+      (check.droppedBeats != null && un.length ? '; not counted: ' + un.join(', ') : '')
+    );
+  }
   /* ── THE THREE LEGS ACROSS THE NIGHT, THREE WAYS (owner 2026-10-18) ──────────────────────────────────────
      a · raw receive stamps (`h` = the raw hat). b · every leg on every arrival-floor sidecar the night has
      (`m.threeSide`), each leg computed from its own beat pairs. c · each leg DERIVED from the other two
@@ -1621,13 +1630,7 @@
             ? 'The finger end stays on its raw receive stamp: ' + (s.ringReason || 'the ring floor did not solve') + '. Each finger leg moves only its Polar end onto that device’s floor.'
             : 'All three ends are on their own arrival floors.') +
           (s.check && s.check.shiftedMedMs != null && s.check.corrMedMs != null
-            ? ' Check: chest → ankle shifted per beat ' +
-              s.check.shiftedMedMs.toFixed(0) +
-              ' ms vs computed on the floor axis ' +
-              s.check.corrMedMs.toFixed(0) +
-              ' ms (' +
-              s.check.droppedBeats +
-              ' beats without an anchor dropped).'
+            ? ' Check: chest → ankle shifted per beat ' + s.check.shiftedMedMs.toFixed(0) + ' ms vs computed on the floor axis ' + s.check.corrMedMs.toFixed(0) + ' ms (' + droppedText(s.check) + ').'
             : '') +
           (s.ok ? '' : ' ' + (s.reason || ''));
     var W = why ? null : s.windows;
@@ -2184,7 +2187,8 @@
                   driftStatMs: numOrNull(driftGated(m.cp).ms),
                   driftPpm: +(+m.cp.ppm).toFixed(1),
                   driftPpmReason: m.cp.ppmReason || null,
-                  linR2: +(+m.cp.linR2).toFixed(2)
+                  linR2: +(+m.cp.linR2).toFixed(2),
+                  linR2Reason: m.cp.linR2Reason || null
                 }
               : null,
             floorSync: m.floorSync || null,

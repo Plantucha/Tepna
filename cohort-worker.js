@@ -262,9 +262,16 @@ function runPulse(nt) {
 // below 70 mg/dL keeps its honest 0.
 function winHypoFromCSV(csv, cadenceMin) {
   if (!csv) return null;
-  var minCells = Math.max(2, Math.ceil(15 / (cadenceMin || 5)));
+  // The run is measured from the STAMPS. A count of consecutive rows joined two lows across a hole
+  // in the record and called them one 15-minute window. A step past 1.5 cells is a hole: GlucoDex
+  // snaps a cell to a reading within 0.75 of a cell on each side. `cgmStamp` reads to the minute,
+  // so the length is rounded to whole cells.
+  var step = (cadenceMin || 5) * 60000,
+    minCells = Math.max(2, Math.ceil((15 * 60000) / step));
   var lines = csv.split(/\r?\n/),
-    run = 0,
+    startMs = null,
+    prevMs = null,
+    counted = false,
     episodes = 0,
     seen = 0;
   for (var i = 1; i < lines.length; i++) {
@@ -274,11 +281,25 @@ function winHypoFromCSV(csv, cadenceMin) {
     var c = ln.indexOf(',');
     if (c < 0) continue;
     var v = parseFloat(ln.slice(c + 1)); // Measurement(mg/dL) is the 2nd column
-    if (isFinite(v)) seen++;
-    if (isFinite(v) && v < 70) {
-      run++;
-      if (run === minCells) episodes++;
-    } else run = 0;
+    var t = cgmStamp(ln.slice(0, c)).tMs;
+    if (!isFinite(v) || t == null) {
+      startMs = null; // no reading, or a reading with no time: neither can carry a run
+      continue;
+    }
+    seen++;
+    if (v >= 70) {
+      startMs = null;
+      continue;
+    }
+    if (startMs == null || t < prevMs || t - prevMs > 1.5 * step) {
+      startMs = t;
+      counted = false;
+    }
+    prevMs = t;
+    if (!counted && Math.round((t - startMs) / step) + 1 >= minCells) {
+      episodes++;
+      counted = true;
+    }
   }
   return seen ? episodes : null;
 }
@@ -358,25 +379,52 @@ function runCpap(night) {
    and its own row count, so a reader can see the floor that excluded it. */
 var CGM_DAY_MIN_ROWS = 200;
 
+/* ── one CGM row stamp → { day, tMs } or { reason } ──
+   Clock Contract: regex the ISO stamp into FLOATING wall-clock ms (the frame of the night's t0Ms),
+   never `new Date(str)`. A zone suffix is legal and stays unread: the components are the clock.
+   ∅ The day split tested digits and dashes only, so `2026-13-45` became a calendar day, and the
+   night slice gave the same digits to `Date.UTC`, which rolls them onto a real but wrong instant.
+   Both read this one parser now, and a stamp it cannot read carries the reason. `24:00` is the one
+   legal overflow (CLAUDE.md §2.7) and belongs to the next day. A stamp with no time has no `tMs`. */
+function cgmStamp(s) {
+  var m = /^(\d{4})-(\d{2})-(\d{2})(?:$|[ T](\d{2}):(\d{2})(?::(\d{2}))?)/.exec(s);
+  if (!m) return { reason: 'no-iso-stamp' };
+  var d = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3]));
+  var realDay = d.getUTCFullYear() === +m[1] && d.getUTCMonth() === +m[2] - 1 && d.getUTCDate() === +m[3];
+  if (!realDay) return { reason: 'impossible-stamp' };
+  if (m[4] == null) return { day: m[0], tMs: null };
+  var h = +m[4],
+    min = +m[5],
+    midnight = h === 24 && min === 0 && !(m[6] > 0);
+  if ((h > 23 && !midnight) || min > 59 || m[6] > 59) return { reason: 'impossible-stamp' };
+  var tMs = d.getTime() + (h * 60 + min) * 60000; // to the minute: the CGM grid is 5 min
+  return { day: new Date(tMs).toISOString().slice(0, 10), tMs: tMs };
+}
+
 /* ── split a continuous CGM CSV into per-calendar-day CSVs (floating wall-clock prefix) ──
    ∅ A day under the row floor used to leave this function with NO record at all (row CW-1 F4),
    so `nights-icc-analysis.js` reported `done · N subjects` over a day population it never named.
    A short day is reduced COVERAGE, so it is ANNOTATED, not dropped (CLAUDE.md ∅, owner ruling
    2026-09-17). The record carries `skipped` and `rows` and NO `csv`, so the caller cannot run a
-   detector over it, and the page counts it beside the refusals the worker already names. */
+   detector over it, and the page counts it beside the refusals the worker already names.
+   A row whose stamp `cgmStamp` cannot read belongs to no day, so it cannot ride a day record. It
+   is counted in `unread`, by reason: a whole export in another date format leaves `days` empty,
+   and without this count that read the same as a patient with no CGM. */
 function splitCgmByDay(csv) {
   var lines = (csv || '').split(/\r?\n/);
-  if (lines.length < 3) return [];
   var header = lines[0],
-    byDay = {};
+    byDay = {},
+    unread = {};
   for (var i = 1; i < lines.length; i++) {
     var ln = lines[i];
     if (!ln.trim()) continue;
     var comma = ln.indexOf(',');
-    if (comma < 10) continue;
-    var day = ln.slice(0, comma).trim().slice(0, 10);
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) continue;
-    (byDay[day] || (byDay[day] = [])).push(ln);
+    var st = cgmStamp(comma < 0 ? '' : ln.slice(0, comma).trim());
+    if (st.reason) {
+      unread[st.reason] = (unread[st.reason] || 0) + 1; // absence-ok: a tally of unread rows starts at a legal zero
+      continue;
+    }
+    (byDay[st.day] || (byDay[st.day] = [])).push(ln);
   }
   var out = [];
   Object.keys(byDay)
@@ -390,16 +438,11 @@ function splitCgmByDay(csv) {
       }
       out.push({ day: day, n: rows.length, csv: header + '\n' + rows.join('\n') + '\n' });
     });
-  return out;
+  return { days: out, unread: unread };
 }
 
 /* ── slice the continuous CGM CSV to one night's sleep window [t0Ms, t0Ms+durSec] ──
-   Clock Contract: regex the zoned-ISO stamp into FLOATING wall-clock ms (same frame as the
-   night's t0Ms); never new Date(str). Glucose is 5-min cadence, seconds always 0. */
-function glucoTsMs(s) {
-  var m = /(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})/.exec(s);
-  return m ? Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5]) : null;
-}
+   A row `cgmStamp` cannot place is outside every window; the caller counts it once per patient. */
 function sliceNocturnalCsv(csv, t0Ms, durSec) {
   var lines = (csv || '').split(/\r?\n/);
   if (lines.length < 3) return null;
@@ -411,7 +454,7 @@ function sliceNocturnalCsv(csv, t0Ms, durSec) {
     if (!ln.trim()) continue;
     var comma = ln.indexOf(',');
     if (comma < 10) continue;
-    var ms = glucoTsMs(ln.slice(0, comma).trim());
+    var ms = cgmStamp(ln.slice(0, comma).trim()).tMs;
     if (ms == null) continue;
     if (ms >= t0Ms && ms <= end) out.push(ln);
   }
@@ -542,9 +585,12 @@ function doJob(seed) {
     });
     t.pulse = +(performance.now() - tpi).toFixed(2);
     var perDay = [],
+      cgmUnread = {},
       tgi = performance.now();
     if (pi.files.glucoCSV) {
-      splitCgmByDay(pi.files.glucoCSV).forEach(function (d) {
+      var cgmDays = splitCgmByDay(pi.files.glucoCSV);
+      cgmUnread = cgmDays.unread;
+      cgmDays.days.forEach(function (d) {
         /* A day the splitter refused carries its reason and its row count, and no detector runs
            over it. The consumer filters on `d.cv != null`, so it contributes no measurement. */
         if (d.skipped) {
@@ -566,7 +612,7 @@ function doJob(seed) {
       });
     }
     t.gluco = +(performance.now() - tgi).toFixed(2);
-    return { meta: meta(pi), pulse: pulseI, perDay: perDay, timing: t };
+    return { meta: meta(pi), pulse: pulseI, perDay: perDay, cgmUnread: cgmUnread, timing: t };
   }
   if (KIND === 'cgmcouple') {
     // lean: per-night rMSSD (PulseDex) + per-night NOCTURNAL glucose (GlucoDex on the
@@ -618,7 +664,7 @@ function doJob(seed) {
       }
     });
     t.gluco = +(performance.now() - tcz).toFixed(2);
-    return { meta: meta(pc), pulse: pulseC, nocturnal: nocturnal, timing: t };
+    return { meta: meta(pc), pulse: pulseC, nocturnal: nocturnal, cgmUnread: splitCgmByDay(pc.files.glucoCSV).unread, timing: t };
   }
   if (KIND === 'oxy') {
     var p = CohortGen.patient(seed, { only: ['oxy'] });

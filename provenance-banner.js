@@ -87,7 +87,7 @@
       gateA +=
         ' <span class="pill bad">' +
         missingFragments.length +
-        ' provenance fragment(s) DID NOT LOAD</span> — ' +
+        ' provenance file(s) DID NOT LOAD</span> — ' +
         missingFragments.join(', ') +
         ': the record was never read, so this is an ABSENT FILE (a deploy that missed it, a rename, or a stale served copy), not an incomplete ledger. Restore the file(s) and reload — regenerating BUILD-MANIFEST.json from this tree would commit the absence.';
     }

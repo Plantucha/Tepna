@@ -242,6 +242,7 @@
   async function run() {
     $('run').disabled = true;
     WIN = [];
+    JOB_ERRORS = [];
     CANCEL = false;
     if ($('cancel')) {
       $('cancel').style.display = '';
@@ -291,11 +292,12 @@
     }
     /* ANNOTATE the finished run with any job that failed. Reduced coverage is reported beside the
        result, never folded into it: a run that lost jobs is not the same measurement as one that did not,
-       and before this the two were indistinguishable on screen. */
-    if (JOB_ERRORS.length) setStatus(JOB_ERRORS.length + ' job(s) FAILED and contributed no sample — first: ' + JOB_ERRORS[0], 'idle');
+       and before this the two were indistinguishable on screen. The note rides the ONE terminal status:
+       a status of its own, written before the next one with no wait between, never reached a paint. */
+    var jobNote = JOB_ERRORS.length ? ' · ' + JOB_ERRORS.length + ' job(s) FAILED and contributed no sample — first: ' + JOB_ERRORS[0] : '';
     setProg(1);
     if ($('cancel')) $('cancel').style.display = 'none';
-    setStatus((CANCEL ? 'cancelled — partial · ' : 'analyzing ') + WIN.length + ' windows', CANCEL ? 'idle' : 'done');
+    setStatus((CANCEL ? 'cancelled — partial · ' : 'analyzing ') + WIN.length + ' windows' + jobNote, CANCEL || JOB_ERRORS.length ? 'idle' : 'done');
     if (WIN.length) analyze();
     $('run').disabled = false;
     ['dlCsv', 'dlStats', 'dlFig'].forEach(function (id) {
@@ -388,7 +390,10 @@
 
     RESULT = {
       generated: new Date().toISOString(),
+      nPatients: targetN,
       nWindows: WIN.length,
+      jobErrors: JOB_ERRORS.length,
+      jobErrorFirst: JOB_ERRORS.length ? String(JOB_ERRORS[0]) : null,
       framing:
         'Three-way rMSSD equivalence on co-generated beats. One ~9-min apnea-cluster window per patient, scored by the REAL PulseDex (RR text reference), ECGDex (raw int16 ECG @130 Hz, R rendered at true beat times), and PpgDex (optical pulse @176 Hz) on the SAME beats. Pairwise Bland–Altman: ECG−Pulse = sampling + QRS detection; PPG−Pulse = + PAT jitter (+ optical detection); PAT-jitter SD = quadrature excess of PPG−Pulse over ECG−Pulse. SYNTHETIC GROUND TRUTH — certifies detector agreement and quantifies intrinsic dispersion, not a real-patient equivalence study.',
       pairs: {}

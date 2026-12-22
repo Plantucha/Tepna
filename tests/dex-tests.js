@@ -19894,6 +19894,15 @@
       T.ok('SignalOrchestrate.fnameStampMs exposed', !!(SOx && typeof SOx.fnameStampMs === 'function'), 'load signal-orchestrate.js before this group');
       if (SOx && typeof SOx.fnameStampMs === 'function') {
         var FS = SOx.fnameStampMs;
+        var SUM = SOx.nodeExportSummary;
+        T.eq(
+          'the GlucoDex line prints the reading count, not the event count again',
+          SUM({ schema: { node: 'GlucoDex' }, ganglior_events: [{}, {}], recording: { events: 2 }, glucose: { nMeasured: 288 } }),
+          '2 glycemic events · 288 readings'
+        );
+        T.eq('…and no count when the export carries none', SUM({ schema: { node: 'GlucoDex' }, ganglior_events: [{}, {}], recording: { events: 2 } }), '2 glycemic events');
+        T.eq('the HRVDex line prints its measurement count', SUM({ schema: { node: 'HRVDex' }, ganglior_events: [{}], recording: { measurements: 41 } }), '1 events · 41 measurements');
+        T.eq('…and an absent count is not 0 measurements', SUM({ schema: { node: 'HRVDex' }, ganglior_events: [{}], recording: {} }), '1 events');
         T.eq('SignalOrchestrate · a PSL split name keeps its instant', FS('Polar_H10_AAAAAAAA_20260919_183658_ECG.txt'), U(2026, 8, 19, 18, 36, 58));
         T.eq('SignalOrchestrate · the contiguous capture-host form gives the SAME instant', FS('Polar_H10_AAAAAAAA_20260919183658_ECG.txt'), U(2026, 8, 19, 18, 36, 58));
         T.eq('SignalOrchestrate · month 13 → null (was 2027-02-05, fed to the nearest-stamp tiebreak)', FS('Polar_H10_AAAAAAAA_20261332_999999_ECG.txt'), null);
@@ -37363,8 +37372,8 @@
           vdCorr: { tier: 'go', label: 'FEASIBLE', why: { driftMs: 19, driftStat: 'stepP95', driftOK: true } },
           floorSync: { available: true, bufferingDiffMs: 156 },
           fused: {
-            cpF: { ok: true, med: 407.3, p25: 381, p75: 436, nWeighted: 23858, nPairs: 23918, covered: 0.997 },
-            cp: { ok: true, med: 498.69, p25: 475, p75: 524, nWeighted: 26976, nPairs: 26976, covered: 1 },
+            cpF: { ok: true, med: 407.3, p25: 381, p75: 436, nWeighted: 23858, nPairs: 23918, covered: 0.997, wP25: 0.31, wP75: 0.88, wFlat: false },
+            cp: { ok: true, med: 498.69, p25: 475, p75: 524, nWeighted: 26976, nPairs: 26976, covered: 1, wP25: 1, wP75: 1, wFlat: true },
             cpFA: { ok: true, med: 97, p25: 63, p75: 132, nWeighted: 22600, nPairs: 22655, covered: 0.998 },
             corners: { chest: true, finger: true, ankle: true }
           }
@@ -37384,6 +37393,11 @@
       }
       var html = draw(night());
       T.ok('render produced the page', html.length > 2000, html.length + ' chars');
+      /* THE WEIGHT CARD. A fused lag that equals the classic one reads as agreement; the page says when the
+         weights could not have moved it. */
+      T.eq('one leg of the three has flat weights, and one card says FLAT', (html.match(/FLAT: every weighted pair has one weight/g) || []).length, 1);
+      T.ok('…with the spread of the varying leg shown', /pair weight, IQR/.test(html) && /0\.31–0\.88/.test(html));
+      T.eq('a leg with no weight spread says so, and does not claim that the weights vary', (html.match(/the worker gave no weight spread/g) || []).length, 1);
       var opens = (html.match(/<div\b/g) || []).length,
         closes = (html.match(/<\/div>/g) || []).length;
       T.eq('every <div> it opens it closes (an unbalanced card swallows the rest of its section)', opens, closes);
@@ -59064,6 +59078,137 @@
       );
     });
 
+    /* PAT-W · An absence in the PAT worker that read as a number, or that had no reason. The group runs
+       the real worker functions in their own realm. Two legs scan the source and say so. */
+    group('PAT worker — an all-marker ring, an unmeasured step, a short fit and an uncounted leg each say so (§∅)', 'pat-feasibility-worker · worker · realm · §∅ · plant', function (T) {
+      var wsrc = (env.sources && env.sources['pat-feasibility-worker.js']) || '',
+        psrc = (env.sources && env.sources['pat-feasibility.js']) || '';
+      if (!wsrc || !psrc || !env.PPGDSP || !env.PATGate || !env.PATAlign || !env.ConsensusDissent) {
+        T.skip('worker source / PPGDSP / PATGate / PATAlign / ConsensusDissent not in env');
+        return;
+      }
+      var shim = { postMessage: function () {} };
+      shim.self = shim;
+      var W = new Function(
+        'ECGDSP',
+        'PPGDSP',
+        'PATGate',
+        'PATAlign',
+        'ConsensusDissent',
+        'DexClock',
+        'self',
+        'importScripts',
+        'XMLHttpRequest',
+        wsrc.replace(/self\.onmessage[\s\S]*$/, '') + '\nreturn { foot: ppgFootTimes, couple: coupledPAT, floor: accFloorCheck, dropped: droppedOf };'
+      )(
+        env.ECGDSP,
+        env.PPGDSP,
+        env.PATGate,
+        env.PATAlign,
+        env.ConsensusDissent,
+        env.DexClock,
+        shim,
+        function () {},
+        function () {}
+      );
+
+      /* 1 · the all-marker ring. 156 is the marker value of the ring. */
+      var T0 = Date.UTC(2026, 8, 1, 22, 0, 0);
+      function ring(markers) {
+        var rows = ['Phone timestamp;sensor timestamp [ns];channel 0;ambient'];
+        for (var i = 0; i < 125 * 60; i++)
+          rows.push(new Date(T0 + i * 8).toISOString().slice(0, 23) + ';' + i * 8000000 + ';' + (i < markers ? 156 : Math.round(100 + 30 * Math.sin((2 * Math.PI * i) / 125))) + ';0');
+        return rows.join('\n');
+      }
+      function tryFoot(text, opts) {
+        try {
+          return { r: W.foot(text, null, opts), err: null };
+        } catch (e) {
+          return { r: null, err: String(e.message) };
+        }
+      }
+      var all = tryFoot(ring(125 * 60)),
+        raw = tryFoot(ring(125 * 60), { holdGaps: false }),
+        part = tryFoot(ring(125 * 10));
+      T.ok('a ring file that is all markers is refused with its reason', /every PPG sample is a device marker/.test(all.err || ''), JSON.stringify(all.err));
+      T.ok(
+        'the raw leg over the same file still runs, and it counts each marker',
+        raw.err === null && raw.r.wouldHoldGapSamples === 125 * 60,
+        JSON.stringify([raw.err, raw.r && raw.r.wouldHoldGapSamples])
+      );
+      T.ok('CONTROL · a file with 10 s of markers in 60 s still gives feet', part.err === null && part.r.times.length > 20, JSON.stringify([part.err, part.r && part.r.times.length]));
+
+      /* 2 · the accelerometer step. All rows on one device stamp give no step. */
+      function acc(stepMs) {
+        var rows = ['Phone timestamp;sensor timestamp [ns];X [mg];Y [mg];Z [mg]'];
+        for (var i = 0; i < 400; i++) rows.push('x;' + (1e6 + i * stepMs * 1e6) + ';' + (i % 7) + ';0;1000');
+        return rows.join('\n');
+      }
+      var zero = {
+        map: function () {
+          return 0;
+        }
+      };
+      var fl = function (a, b) {
+        return W.floor(a, b, zero, zero, 0, 8000);
+      };
+      T.eq('a chest stream with no measured step refuses the check', fl(acc(0), acc(20)).reason, 'the sample step of the chest accelerometer was not measured');
+      T.eq('an ankle stream with no measured step refuses the check', fl(acc(20), acc(0)).reason, 'the sample step of the ankle accelerometer was not measured');
+      T.eq('an empty stream keeps its own reason', fl('', acc(20)).reason, 'no accelerometer samples on the floor axis');
+      T.ok('CONTROL · two measured steps pass this guard', !/was not measured/.test(fl(acc(20), acc(20)).reason || ''), String(fl(acc(20), acc(20)).reason));
+
+      /* 3 · the censored share, the slope and the drift shape. */
+      function night(n, lagOf) {
+        var r = [],
+          f = [];
+        for (var i = 0; i < n; i++) {
+          r.push(i * 1000);
+          f.push(i * 1000 + lagOf(i));
+        }
+        return W.couple(r, f);
+      }
+      var short = night(60, function () {
+          return 300;
+        }),
+        flat = night(3600, function () {
+          return 300;
+        }),
+        ramp = night(3600, function (i) {
+          return 300 + i / 60;
+        });
+      var KEYS = ['censoredPct', 'slope', 'linR2'];
+      T.ok('ANTI-VACUITY · the three nights couple', short.ok && flat.ok && ramp.ok, JSON.stringify([short.reason, flat.reason, ramp.reason]));
+      KEYS.forEach(function (k) {
+        T.ok(
+          'one minute of beats leaves `' + k + '` absent with its own reason',
+          !isFinite(short[k]) && /not measurable: \d+ .*\(< \d+\)/.test(short[k + 'Reason'] || ''),
+          short[k] + ' · ' + short[k + 'Reason']
+        );
+        T.ok('CONTROL · an hour with a ramp publishes `' + k + '` and a null reason', isFinite(ramp[k]) && ramp[k + 'Reason'] === null, ramp[k] + ' · ' + ramp[k + 'Reason']);
+      });
+      T.ok('equal bin medians publish a slope of 0', flat.slope === 0 && flat.slopeReason === null, flat.slope + ' · ' + flat.slopeReason);
+      T.ok('equal bin medians have no drift shape, and the reason says why', !isFinite(flat.linR2) && /medians are equal/.test(flat.linR2Reason || ''), flat.linR2 + ' · ' + flat.linR2Reason);
+      KEYS.forEach(function (k) {
+        T.ok('SOURCE · the summary of the worker carries `' + k + 'Reason`', wsrc.indexOf(k + 'Reason: c.' + k + 'Reason') >= 0);
+      });
+      T.ok('SOURCE · the export writes the shape reason beside the number', /linR2Reason: m\.cp\.linR2Reason \|\| null/.test(psrc));
+
+      /* 4 · the dropped beats of the three-side check. */
+      var some = W.dropped({ a: { ok: true, dropped: 0 }, b: { ok: true }, c: { ok: false, reason: 'x', dropped: 4 } }),
+        none = W.dropped({ a: { ok: true }, b: null });
+      T.eq('the total covers the legs that state a count', some.total, 4);
+      T.eq('…and names the leg that states none', some.uncounted.join(), 'b');
+      T.ok('no count at all gives null, never 0', none.total === null && none.uncounted.join() === 'a,b', JSON.stringify(none));
+      T.eq('a measured 0 stays 0', W.dropped({ a: { dropped: 0 } }).total, 0);
+      var say = psrc.match(/function droppedText\(check\) \{[\s\S]*?\n {2}\}/);
+      T.ok('the page holds the sentence helper', !!say);
+      if (!say) return;
+      var text = new Function(say[0] + '\nreturn droppedText;')();
+      T.eq('the page names the leg that was not counted', text({ droppedBeats: 4, droppedUncounted: ['b'] }), '4 beats without an anchor dropped; not counted: b');
+      T.eq('the page prints a full count alone', text({ droppedBeats: 0, droppedUncounted: [] }), '0 beats without an anchor dropped');
+      T.eq('the page prints no 0 for an absent count', text({ droppedBeats: null, droppedUncounted: ['a', 'b'] }), 'no leg states a count of beats without an anchor');
+    });
+
     /* ════ PAT aggregate — THE SAME §∅ RULE, ONE LAYER UP ════════════════════════════════════════
        #3203 (the group above) gave every PER-NIGHT PAT quantity a reason sibling written where the
        absence is made. The corpus-level medians ABOVE those quantities kept the older shape, and
@@ -59437,6 +59582,15 @@
       var lw = S.legWeights(f.c, f.cA, f.cB);
       T.ok('the leg is weightable — both ends published a series', lw.ok === true, lw.reason || '');
       var fl = S.fusedLeg(f.c, lw);
+      /* A FLAT FUSION SAYS SO. With one weight on every pair the fused median IS the classic one, so a
+         delta of zero shows nothing about the weighting. */
+      var flatF = mk(600, 0, 0, 0),
+        flat = S.fusedLeg(flatF.c, { w: flatF.c.patAtR.map(() => 0.4), covered: flatF.c.patAtR.length, ok: true });
+      T.ok('equal weights are named flat, with the one weight as the spread', flat.ok && flat.wFlat === true && flat.wP25 === 0.4 && flat.wP75 === 0.4, JSON.stringify(flat));
+      var vary = S.fusedLeg(flatF.c, { w: flatF.c.patAtR.map((p, i) => (i % 2 ? 0.4 : 0.8)), covered: flatF.c.patAtR.length, ok: true });
+      T.ok('weights that vary are not flat, and the spread shows it', vary.ok && vary.wFlat === false && vary.wP25 === 0.4 && vary.wP75 === 0.8, JSON.stringify(vary));
+      var part = S.fusedLeg(flatF.c, { w: flatF.c.patAtR.map((p, i) => (i % 2 ? 0.4 : 0)), covered: flatF.c.patAtR.length, ok: true });
+      T.ok('a pair of weight zero is out of the answer, so it does not hide a flat fusion', part.ok && part.wFlat === true && part.wP25 === 0.4, JSON.stringify(part));
       var classicMed = med(lags),
         classicIQR = (function () {
           var b = lags.slice().sort(function (x, y) {
@@ -61391,11 +61545,13 @@
        different owners, and the pin keeps them apart:
          1 · SELECTION — the profile scan in `treatment-response-analysis.js`, pure generator, no
              detector, deterministic, ~100 ms. Replayed HERE, every run.
-         2 · SURVIVAL — the real detectors in a worker realm; `measureFromResults` drops a patient on
+         2 · PRESENCE — `cohort-gen.js` withholds each node of a night at 5 %, and one withheld night
+             excludes the patient. Pure generator, replayed HERE in ~4 s.
+         3 · SURVIVAL — the real detectors in a worker realm; `measureFromResults` drops a patient on
              any gap or non-finite value. Not replayable here (it is the 838 s cut) — so what is
              checked is that the CODE is the code the counts were measured under.
-       So a moved yield is attributable: selection moved ⇒ the generator; selection held and the
-       closure moved ⇒ the detectors. That is the question the residue row left open, and a single
+       So a moved yield is attributable: selection or presence moved ⇒ the generator; both held and
+       the closure moved ⇒ the detectors. That is the question the residue row left open, and a single
        committed count could not have answered it.
 
        ⚠️ THE FAILURE IS THE FEATURE. A detector edit reds this group AT the edit rather than at the
@@ -61482,6 +61638,30 @@
         'ANTI-VACUITY · selection FILLS the target, so the counts are the generator and not the cap',
         sel.filledTarget === true && sel.txCandidates === pin.config.nSubj && sel.seedsScanned < pin.config.seedCap,
         JSON.stringify(sel)
+      );
+
+      /* ── STAGE 2 · PRESENCE. The pin blamed the detectors for all 667 / 661 exclusions, and the
+         generator had withheld a night of every one of those patients. ─────────────────────────── */
+      T.eq(
+        'PRESENCE is unchanged — the candidates with both nodes on every night',
+        JSON.stringify([sel.txComplete, sel.flatComplete]),
+        JSON.stringify([pin.generator.txComplete, pin.generator.flatComplete]),
+        'the generator withholds a different set of nights now, so the pinned yield is no longer evidence'
+      );
+      T.ok(
+        'ANTI-VACUITY · some candidates are complete and some are not',
+        sel.txComplete > 0 && sel.txComplete < sel.txCandidates && sel.flatComplete > 0 && sel.flatComplete < sel.flatCandidates,
+        JSON.stringify(sel)
+      );
+      T.ok(
+        'no yield is above the complete candidates, because the page excludes each incomplete patient',
+        pin.yield.nIntervention <= sel.txComplete && pin.yield.nFlatControl <= sel.flatComplete,
+        JSON.stringify([pin.yield, sel])
+      );
+      T.eq(
+        'the exclusions are split by owner, and the two parts are the whole',
+        JSON.stringify([pin.yield.txWithheld, pin.yield.txDetectorSkipped, pin.yield.flatWithheld, pin.yield.flatDetectorSkipped]),
+        JSON.stringify([sel.txCandidates - sel.txComplete, sel.txComplete - pin.yield.nIntervention, sel.flatCandidates - sel.flatComplete, sel.flatComplete - pin.yield.nFlatControl])
       );
 
       /* ── THE REPLAY IS STILL THE PAGE'S OWN RULE ─────────────────────────────────────────────── */
@@ -118295,6 +118475,139 @@
         );
       }
     });
+    /* ── A GATED CORNER IS GATED ON EVERY PANEL, AND ZERO IS A SEED ──────────────────────────────
+       Rows `2026-11-29-the-h10-lead-gate-reaches-the-headline-and-not-the-panels` and
+       `2026-12-01-sensor-trio-seed-zero-is-replaced`. The gate nulled the headline σ only, so the
+       matrix panel and the beat reference published the faulted H10 as a device figure. The hero card
+       prefers the reference σ, so the page led with that figure too. These legs run the worker's and
+       the page's own functions, over the real solver and the real classifier. */
+    group('sensor-trio — the H10 lead gate reaches each panel, and a seed of 0 is a seed (§∅)', 'sensor-trio · h10-lead-gate · seed · §∅', function (T) {
+      var wk = (env.sources && env.sources['sensor-trio-worker.js']) || '',
+        pg = (env.sources && env.sources['sensor-trio-night.js']) || '';
+      T.ok('the worker and the night page are readable in this lane', wk.length > 20000 && pg.length > 20000, 'list both files in BOTH lanes');
+      if (!wk || !pg) return;
+      function fnText(src, name) {
+        var i = src.search(new RegExp('function ' + name + '\\s*\\(')),
+          d = 0,
+          k;
+        if (i < 0) return null;
+        for (k = src.indexOf('{', src.indexOf(')', i)); k < src.length; k++) {
+          if (src[k] === '{') d++;
+          else if (src[k] === '}' && --d === 0) break;
+        }
+        return src.slice(i, k + 1);
+      }
+      function lift(src, name) {
+        var t = fnText(src, name);
+        T.ok(name + ' is defined', !!t, 'the function moved or was renamed');
+        return t ? new Function('return (' + t + ')')() : null;
+      }
+      var gateCorner = lift(wk, 'gateCorner'),
+        seedOf = lift(wk, 'seedOf'),
+        rowIsMeasured = lift(pg, 'rowIsMeasured'),
+        gateDerive = lift(pg, 'gateDerive');
+      if (!gateCorner || !seedOf || !rowIsMeasured || !gateDerive) return;
+      var AS = dexAnalysisStats(env).S;
+
+      /* a night the real classifier flags: the H10 follows nothing, and the other corners agree */
+      T.eq('CONTROL · the classifier flags this planted night', AS.h10FailureClass(12, 0.1, 0.1, 0.9), 'ecg-lead-fault');
+      var v = { h10: 144, verity: 4, o2: 9, forehead: 16 },
+        names = ['h10', 'verity', 'o2', 'forehead'],
+        pv = {};
+      for (var i = 0; i < 4; i++) for (var j = i + 1; j < 4; j++) pv[names[i] + '|' + names[j]] = v[names[i]] + v[names[j]];
+      var hat = AS.nCornerHat(pv, names, { windows: 9000, unit: 'bpm^2' });
+      T.ok('CONTROL · the raw solve publishes the faulted corner as 12 bpm', hat.ok && Math.abs(hat.sigma.h10 - 12) < 1e-9, JSON.stringify(hat.sigma));
+      var ref = {
+        ok: true,
+        n: 8000,
+        sigma: { h10: 11, verity: 2, o2: 3 },
+        bias: { h10: 5, verity: 0.1, o2: 0.2 },
+        rho: { hv: 0.1, ho: 0.1, vo: 0.9 },
+        hat: { h10: 11.5, verity: 2.1, o2: 3.1 },
+        fourWay: { ok: true, n: 7000, sigma: { h10: 10, verity: 2, o2: 3 }, bias: { h10: 4, verity: 0.1, o2: 0.2 }, hat: { h10: 10.5, verity: 2.2, o2: 3.2 } }
+      };
+      var before = JSON.stringify([hat, ref]);
+      var g = gateCorner('h10', 'nulled: ecg-lead-fault', hat, ref);
+      T.ok('the matrix panel holds no σ for the gated corner, and gives the reason', g.nhat.sigma.h10 === null && g.nhat.cornerReason.h10 === 'nulled: ecg-lead-fault', JSON.stringify(g.nhat.sigma));
+      T.ok('…and keeps the solved variance, as a negative corner does', Math.abs(g.nhat.variance.h10 - 144) < 1e-9, String(g.nhat.variance.h10));
+      T.eq('the other corners do not move', JSON.stringify([g.nhat.sigma.verity, g.nhat.sigma.o2, g.nhat.sigma.forehead]), JSON.stringify([hat.sigma.verity, hat.sigma.o2, hat.sigma.forehead]));
+      var withH = g.nhat.subHats.filter(function (s) {
+          return s.names.indexOf('h10') >= 0;
+        }),
+        noH = g.nhat.subHats.filter(function (s) {
+          return s.names.indexOf('h10') < 0;
+        });
+      T.ok(
+        'each sub-hat with the gated corner nulls it by name',
+        withH.length === 3 &&
+          withH.every(function (s) {
+            return s.sigma.h10 === null && s.cornerReason.h10 === 'nulled: ecg-lead-fault' && Number.isFinite(s.sigma[s.names[1]]);
+          }),
+        JSON.stringify(withH)
+      );
+      T.ok('the sub-hat without it is untouched', noH.length === 1 && !('h10' in noH[0].sigma) && !noH[0].cornerReason, JSON.stringify(noH));
+      T.ok(
+        'the beat reference nulls σ, bias and hat for the gated corner',
+        g.reference.sigma.h10 === null && g.reference.bias.h10 === null && g.reference.hat.h10 === null,
+        JSON.stringify(g.reference)
+      );
+      T.ok('…with its reason, and with the correlations kept', g.reference.cornerReason.h10 === 'nulled: ecg-lead-fault' && g.reference.rho.ho === 0.1, JSON.stringify(g.reference.cornerReason));
+      T.ok(
+        '…and the four-way reference does the same',
+        g.reference.fourWay.sigma.h10 === null && g.reference.fourWay.hat.h10 === null && g.reference.fourWay.cornerReason.h10 === 'nulled: ecg-lead-fault',
+        JSON.stringify(g.reference.fourWay)
+      );
+      T.eq('the measured σ of the other corners stays', JSON.stringify([g.reference.sigma.verity, g.reference.sigma.o2]), '[2,3]');
+      T.eq('the inputs are not mutated, so the headline solve keeps its own object', JSON.stringify([hat, ref]), before);
+      var refused = { ok: false, reason: 'no H10 _RR.txt was selected for this night' };
+      T.ok('a refused reference passes through with its own reason', gateCorner('h10', 'x', hat, refused).reference === refused);
+      var noFour = gateCorner('h10', 'x', hat, Object.assign({}, ref, { fourWay: { ok: false, reason: 'no forehead' } })).reference.fourWay;
+      T.eq('a refused four-way reference keeps its own reason', JSON.stringify(noFour), JSON.stringify({ ok: false, reason: 'no forehead' }));
+      var hatNo = { ok: false, reason: 'pair-variance-absent' };
+      T.ok('a refused hat passes through', gateCorner('h10', 'x', hatNo, refused).nhat === hatNo);
+      T.ok(
+        'the worker gates both panels, and only when the class is not ok',
+        /if \(h10Cls !== 'ok'\) \{\s*var gated = gateCorner\('h10', 'nulled: ' \+ h10Cls, nhat, reference\);\s*nhat = gated\.nhat;\s*reference = gated\.reference;/.test(wk),
+        'a helper nothing calls gates nothing'
+      );
+
+      /* the page */
+      var K3 = ['h10', 'verity', 'o2'];
+      T.ok('a gated corner does not send the row back to the hat', rowIsMeasured(g.reference, K3) === true);
+      T.ok('CONTROL · a complete reference reads as measured', rowIsMeasured(ref, K3) === true);
+      T.ok('a corner that is absent with no reason still sends the row to the hat', rowIsMeasured({ sigma: { h10: 1, verity: null, o2: 3 } }, K3) === false);
+      T.ok(
+        'no reference, and a reference that measured nothing, read as not measured',
+        rowIsMeasured(null, K3) === false && rowIsMeasured({ sigma: { h10: null }, cornerReason: { h10: 'x', verity: 'x', o2: 'x' } }, K3) === false
+      );
+      T.ok('the row reads the helper', /const useMeas = rowIsMeasured\(R, DKEYS\)/.test(pg), 'a helper nothing calls decides nothing');
+      var der = function () {
+        return {
+          ci: { h10: { lo: 1, hi: 2 }, verity: { lo: 1, hi: 2 }, o2: { lo: 1, hi: 2 } },
+          running: [
+            { n: 300, h10: 9, verity: 2, o2: 3 },
+            { n: 600, h10: 12, verity: 2, o2: 3 }
+          ]
+        };
+      };
+      var gd = gateDerive({ sigma: { h10: null, verity: 2, o2: 3 }, h10Unreliable: true }, der(), K3);
+      T.eq('a gated corner has no interval and no running σ̂', JSON.stringify([gd.ci.h10, gd.running[0].h10, gd.running[1].h10]), '[null,null,null]');
+      T.eq('…and the other corners keep theirs', JSON.stringify([gd.ci.o2, gd.running[1].verity, gd.running[1].n]), '[{"lo":1,"hi":2},2,600]');
+      var nd = gateDerive({ sigma: { h10: null, verity: 2, o2: 3 }, h10Unreliable: false }, der(), K3);
+      T.eq('a negative corner loses its interval and keeps its running prefixes', JSON.stringify([nd.ci.h10, nd.running[1].h10]), '[null,12]');
+      T.ok('a derive that returned nothing passes through', gateDerive({ sigma: {}, h10Unreliable: true }, { ci: null, running: [] }, K3).running.length === 0);
+      T.ok('the page passes each derive through the helper', /finish\(nt, real, gateDerive\(real, derive, cornersOf\(real\)\)\)/.test(pg), 'a helper nothing calls gates nothing');
+
+      /* the seed */
+      T.eq('a seed of 0 is a seed', seedOf({ seed: 0 }), 0);
+      T.eq('a negative seed reads as its 32-bit value', seedOf({ seed: -1 }), 4294967295);
+      T.eq(
+        'an absent, null or unreadable seed takes the stated default',
+        JSON.stringify([seedOf({}), seedOf({ seed: null }), seedOf({ seed: NaN }), seedOf(null)]),
+        JSON.stringify([0x51f0, 0x51f0, 0x51f0, 0x51f0])
+      );
+      T.eq('both jobs seed through the helper, and no OR fallback stays', JSON.stringify([(wk.match(/seed\(seedOf\(m\)\)/g) || []).length, /m\.seed >>> 0 \|\|/.test(wk)]), '[2,false]');
+    });
     /* ── THE CONSENSUS FLAG MARKS THE SECONDS THE REFERENCE NEVER SCORED ─────────────────────────
        Row `2026-11-26-the-chest-fault-flag-misses-the-seconds-that-carry-the-over-read`. The
        page's chest fault flag reads null on all 11 four-corner nights, and the seconds it leaves
@@ -144828,13 +145141,25 @@
       T.ok("the detector was reached as the worker realm's own binding", typeof f === 'function', typeof f);
       if (typeof f !== 'function') return;
       var HEAD = 'Timestamp,Measurement(mg/dL)';
+      var stamp = function (min) {
+        return new Date(Date.UTC(2026, 0, 1) + min * 60000).toISOString().slice(0, 19).replace('T', ' ');
+      };
+      // one row for each `minute:value`; a word in place of the minute is written as it stands
+      var at = function (rows) {
+        var out = [HEAD];
+        rows.split(' ').forEach(function (r) {
+          var p = r.split(':');
+          out.push((isFinite(p[0]) ? stamp(+p[0]) : p[0]) + ',' + p[1]);
+        });
+        return out.join('\n');
+      };
       var csv = function (vals) {
         return (
           HEAD +
           '\n' +
           vals
             .map(function (v, i) {
-              return '2026-01-01 0' + (i % 10) + ':00:00,' + v;
+              return stamp(i * 5) + ',' + v;
             })
             .join('\n')
         );
@@ -144851,9 +145176,21 @@
       T.eq('…and 0 is a number, so a consumer can tell it from the absence', typeof f(csv([110, 105, 99]), 5), 'number');
       T.eq('three consecutive cells below 70 are one window', f(csv([110, 65, 60, 62, 120]), 5), 1);
       T.eq('two consecutive cells fall short of 15 min at a 5-min cadence', f(csv([110, 65, 60, 120]), 5), 0);
-      T.eq('…and the same two cells are a window at a 15-min cadence', f(csv([110, 65, 60, 120]), 15), 1);
+      T.eq('…and two cells 15 min apart are a window at a 15-min cadence', f(at('0:110 15:65 30:60 45:120'), 15), 1);
       T.eq('a non-finite cell breaks the run', f(csv([65, 60, '', 62, 61]), 5), 0);
       T.eq('two separated runs count twice', f(csv([65, 60, 62, 120, 65, 60, 62]), 5), 2);
+      /* THE RUN IS TIME, NOT ROWS. A detector that counts rows fails the seven legs with a hole or a bad stamp;
+         the late row, the cut stamps and the long run guard the other side. */
+      T.eq('three lows across a 2 h hole are not one 15-min window', f(at('0:65 5:60 125:62'), 5), 0);
+      T.eq('…and a full run on each side of the hole is two windows', f(at('0:65 5:60 10:62 130:65 135:60 140:62'), 5), 2);
+      T.eq('one absent row is a hole too', f(at('0:65 5:60 15:62'), 5), 0);
+      T.eq('a late row inside 1.5 cells keeps the run', f(at('0:65 7:60 12:62'), 5), 1);
+      T.eq('stamps cut to the minute do not shorten a run', f(at('0:65 4:60 9:62'), 5), 1);
+      T.eq('three rows with one stamp span no time', f(at('5:65 5:60 5:62'), 5), 0);
+      T.eq('a stamp that goes back starts a new run', f(at('10:65 15:60 0:62'), 5), 0);
+      T.eq('a low with no readable stamp ends the run', f(at('0:65 not_a_time:60 5:62 10:61'), 5), 0);
+      T.eq('a night with no readable stamp at all is null, never 0', f(at('x:65 y:60 z:62'), 5), null);
+      T.eq('one long run is one window', f(csv([65, 60, 62, 61, 64, 63, 60, 62]), 5), 1);
       /* THE PRODUCER'S OWN CONSUMER. `cohort-worker.js` is deliberately outside readSources(), so the
          realm hands over the file's text (run-tests.mjs). */
       var wsrc = CW.src || '';
@@ -147172,6 +147509,18 @@
         T.ok('#98 OverDexWalk.mergePages exported', false, 'add mergePages to overdex-walk.js exports');
       }
 
+      /* A File that refuses the property. The old fallback wrote a field on the same File, and that write
+         throws in strict mode, so one such File rejected the whole folder. */
+      var cold = null;
+      try {
+        cold = W.fromInput([Object.freeze({ name: 'z.csv', webkitRelativePath: 'trip/z.csv' }), { name: 'y.csv', webkitRelativePath: 'trip/y.csv' }]);
+      } catch (e) {
+        cold = String(e);
+      }
+      T.eq('fromInput · a frozen File does not reject the walk', Array.isArray(cold) ? cold.length : cold, 2);
+      T.eq('…and it keeps its path in the folder', Array.isArray(cold) ? W.relOf(cold[0]) : cold, 'trip/z.csv');
+      T.eq('tag returns the File that it was given', W.relOf(W.tag(Object.freeze({ name: 'q.csv' }), 'deep/q.csv')), 'deep/q.csv');
+
       // a folder pick (<input webkitdirectory>) hands a flat list with webkitRelativePath populated.
       // Hidden/system entries are dropped — by their own name AND by any junk segment in their path.
       var picked = W.fromInput([
@@ -148978,6 +149327,120 @@
       T.eq('deterministic — re-running the worker realm reproduces the identical result', strip(res), strip(d2 && d2.result));
     });
 
+    /* ════ 21h2 · a night with no start is a refusal in both QRS workers ════
+     Both sources run in a reconstructed realm. `pickWindow` counts its calls and stops the job, so a leg
+     sees whether the job passed the guard and pays for no DSP run. */
+    group('qrs workers · a night with no start is refused by name, and no window is cut at 1970', 'qrs-equiv-worker · qrs-yield-worker · absence', function (T) {
+      function drive(file, t0Ms) {
+        var src = (env.sources && env.sources[file]) || '';
+        var msgs = [],
+          cuts = 0;
+        var self = {
+          postMessage: function (m) {
+            msgs.push(m);
+          }
+        };
+        var night = { present: { ECGDex: true, PulseDex: true }, tl: { t0Ms: t0Ms, cfg: {} } };
+        var gen = {
+          patient: function () {
+            return { nights: [night], profile: { age: 50, osaSeverity: 'moderate', baseAHI: 20 } };
+          }
+        };
+        var synth = {
+          pickWindow: function () {
+            cuts++;
+            throw new Error('window cut');
+          }
+        };
+        new Function('self', 'importScripts', 'CohortGen', 'SYNTH', 'CohortFull', 'ECGDSP', 'PPGDSP', src)(self, function () {}, gen, synth, {}, {}, {});
+        self.onmessage({ data: { type: 'init' } });
+        self.onmessage({ data: { type: 'job', reqId: 1, seed: 1 } });
+        return { ready: msgs[0], done: msgs[1] || {}, cuts: cuts };
+      }
+      [null, undefined, NaN].forEach(function (t0) {
+        var eq = drive('qrs-equiv-worker.js', t0);
+        T.eq('§∅ · qrs-equiv fails the job by name for a start of ' + t0, eq.done.error, 'no-night-start');
+        T.ok('…with no result, so the page counts it', !eq.done.result && eq.cuts === 0, eq.cuts + ' window(s) cut');
+        var yl = drive('qrs-yield-worker.js', t0);
+        T.eq('§∅ · qrs-yield refuses both arms by name for a start of ' + t0, JSON.stringify(yl.done.result && yl.done.result.refusals), '{"ECG":"no-night-start","PPG":"no-night-start"}');
+        T.eq('…with no sample and no throw', JSON.stringify(yl.done.result && [yl.done.result.ecg, yl.done.result.ppg, yl.done.result.errors, yl.cuts]), '[null,null,{},0]');
+      });
+      var okStart = Date.UTC(2026, 0, 5, 22);
+      [okStart, 0].forEach(function (t0) {
+        T.eq('CONTROL · qrs-equiv goes on to cut a window for a start of ' + t0, drive('qrs-equiv-worker.js', t0).cuts, 1);
+        T.eq('CONTROL · …and qrs-yield cuts one for each arm', drive('qrs-yield-worker.js', t0).cuts, 2);
+      });
+    });
+
+    /* ════ 21h3 · qrs-equiv · a failed job is announced beside the result ════
+     The page wrote its failure line and then a second status with no wait between, so no paint showed
+     it, and the export held no count. The slices are the page's own lines; an anchor leg fails if one
+     stops resolving. */
+    group('qrs-equiv · a failed job is announced beside the result, and its count reaches the export', 'qrs-equiv-analysis · analysis-page · coverage', function (T) {
+      var src = String((env.sources || {})['qrs-equiv-analysis.js'] || '');
+      function slice(label, from, to) {
+        var n = src.split(from).length - 1,
+          a = src.indexOf(from),
+          b = a < 0 ? -1 : src.indexOf(to, a);
+        T.ok('the ' + label + ' resolves exactly once', n === 1 && b >= 0, n + ' start(s), end ' + (b >= 0));
+        return n === 1 && b >= 0 ? src.slice(a, b + to.length) : '';
+      }
+      var head = slice('run() head', "    $('run').disabled = true;", '    setProg(0);');
+      var tail = slice('run() tail', '    /* ANNOTATE the finished run', '      $(id).disabled = !WIN.length;\n    });');
+      var lit = slice('RESULT literal', '    RESULT = {\n', '      pairs: {}\n    };');
+      if (!head || !tail || !lit) return;
+      function el() {
+        return { style: {}, disabled: false, value: '60' };
+      }
+      function driveTail(errors, cancel, nWin) {
+        var writes = [],
+          ran = 0;
+        new Function('$', 'setStatus', 'setProg', 'WIN', 'CANCEL', 'JOB_ERRORS', 'analyze', tail)(
+          el,
+          function (t, c) {
+            writes.push({ t: t, c: c });
+          },
+          function () {},
+          new Array(nWin).fill({}),
+          cancel,
+          errors,
+          function () {
+            ran++;
+          }
+        );
+        return { writes: writes, ran: ran };
+      }
+      var two = driveTail(['no-night-start', 'boom'], false, 3);
+      T.eq('the tail writes the status exactly once — a second write erases the first before paint', two.writes.length, 1);
+      T.eq('…and that write carries the windows, the count and the first cause', two.writes[0].t, 'analyzing 3 windows · 2 job(s) FAILED and contributed no sample — first: no-night-start');
+      T.eq('…and the pill is not the done colour', two.writes[0].c, 'idle');
+      T.eq('reduced coverage annotates: the analysis still runs', two.ran, 1);
+      T.eq('CONTROL · a clean run says nothing about failures', JSON.stringify(driveTail([], false, 3).writes), '[{"t":"analyzing 3 windows","c":"done"}]');
+      T.eq(
+        'CONTROL · a cancelled run keeps its word and its count',
+        JSON.stringify(driveTail(['x'], true, 0).writes),
+        '[{"t":"cancelled — partial · 0 windows · 1 job(s) FAILED and contributed no sample — first: x","c":"idle"}]'
+      );
+
+      function driveResult(errors) {
+        return new Function('RESULT', 'targetN', 'WIN', 'JOB_ERRORS', lit + '\nreturn RESULT;')({}, 60, [{}, {}], errors);
+      }
+      var r2 = driveResult(['no-night-start', 'boom']);
+      T.eq('the export carries the patients asked for, the windows and the failures', JSON.stringify([r2.nPatients, r2.nWindows, r2.jobErrors, r2.jobErrorFirst]), '[60,2,2,"no-night-start"]');
+      T.eq('CONTROL · a clean run exports 0 and a null cause', JSON.stringify([driveResult([]).jobErrors, driveResult([]).jobErrorFirst]), '[0,null]');
+
+      var kept = new Function('$', 'setStatus', 'setProg', 'WIN', 'CANCEL', 'JOB_ERRORS', 'targetN', head + '\nreturn [WIN.length, JOB_ERRORS.length, CANCEL, targetN];')(
+        el,
+        function () {},
+        function () {},
+        [{}],
+        true,
+        ['from the run before'],
+        0
+      );
+      T.eq('a second run does not inherit the failures of the first', JSON.stringify(kept), '[0,0,false,60]');
+    });
+
     /* ════ 21i · qrs-yield WORKER EXECUTES — known-answer (TEST-COVERAGE-FOLLOWUPS-II §4) ════
      The direct transfer of §4's reconstruction rig to the second worker (same SCRIPTS deps + init/job
      protocol as qrs-equiv-worker). Proves qrs-yield-worker executes its QRS-detection-yield doJob in a
@@ -149532,8 +149995,8 @@
          group throws `X is not defined` — which is what a new count on one page used to do here.
          Each is applied as 0, so the rows below still measure the two counts they are about. */
       [
-        ['nights-icc-analysis.js', 'PERDAY_ERRORS', 'subject', ['EMPTY_SUBJ', 'LATENT_UNPAIRED', 'PERDAY_SKIPPED', 'INADMISSIBLE_SUBJ', 'minNights']],
-        ['cgm-hrv-coupling-analysis.js', 'NOCT_ERRORS', 'patient', ['NOCT_SKIPPED']],
+        ['nights-icc-analysis.js', 'PERDAY_ERRORS', 'subject', ['EMPTY_SUBJ', 'LATENT_UNPAIRED', 'PERDAY_SKIPPED', 'INADMISSIBLE_SUBJ', 'minNights', 'CGM_UNREAD']],
+        ['cgm-hrv-coupling-analysis.js', 'NOCT_ERRORS', 'patient', ['NOCT_SKIPPED', 'CGM_UNREAD']],
         ['treatment-response-analysis.js', null, 'patient', []],
         ['hrv-confound-analysis.js', null, 'patient', []]
       ].forEach(function (row) {
@@ -149604,6 +150067,323 @@
       }
     });
 
+    /* ════ CW-2 · AN UNREADABLE CGM STAMP AND AN EXCLUDED PATIENT ARE COUNTED ════════════════════
+       Residue 2026-12-01-cohort-worker-cgm-day-key-accepts-an-impossible-day-and-drops-a-non-iso-export
+       and 2026-12-01-cohort-worker-unscored-night-deletes-the-patient.
+         · The day split accepted `2026-13-45` as a calendar day, the night slice rolled it through
+           `Date.UTC`, and each other unreadable stamp left through `continue` in no count.
+         · One unscored night removed the whole patient from the treatment-response cohort through
+           `return null`; `JOB_ERRORS` holds jobs that threw, so no number named the exclusion.
+       The functions are EXECUTED from the shipped source, never copied here. */
+    group('ANL-1 · a resumed page re-runs the open patients, and an export says what it fitted (§∅)', 'analysis · resume · ols · export · §∅', function (T) {
+      var S = dexAnalysisStats(env).S;
+      T.ok('AnalysisStats is reached', !!(S && S.olsFit && S.workQueue && S.workLeft));
+      if (!(S && S.workQueue)) return;
+      function read(name) {
+        var s = (env.sources && env.sources[name]) || '';
+        if (!s && typeof require === 'function') {
+          try {
+            s = require('fs').readFileSync(name, 'utf8');
+          } catch {}
+        }
+        return s;
+      }
+      function cut(src, head) {
+        T.eq('the anchor appears exactly once: ' + head, src.split(head).length - 1, 1);
+        var a = src.indexOf(head);
+        return a < 0 ? '' : src.slice(a, src.indexOf('\n  }\n', a) + 5);
+      }
+
+      // ── the queue ──
+      var q = S.workQueue(6, null),
+        got = [];
+      var a = q.take(),
+        b = q.take(),
+        c = q.take();
+      q.done(b); // lane B answers; lanes A and C are in flight at the save
+      got.push(b);
+      var saved = JSON.parse(JSON.stringify(q.state()));
+      T.eq('the state names the items with no result', saved, { total: 6, cursor: 3, open: [a, c] });
+      T.eq('…and what is left counts them', S.workLeft(saved), 5);
+      q.done(a);
+      T.eq('a state that was saved does not change afterwards', saved.open, [0, 2]);
+      var r = S.workQueue(saved.total, saved);
+      T.eq('a resume starts at the count of real results', r.nDone(), 1);
+      for (var i = r.take(); i != null; i = r.take()) {
+        r.done(i);
+        got.push(i);
+      }
+      T.eq('a resumed run measures each item exactly once', got.slice().sort(), [0, 1, 2, 3, 4, 5]);
+      T.eq('…and the open items come first', got.slice(0, 3), [1, 0, 2]);
+      T.eq('a finished queue owes nothing', S.workLeft(r.state()), 0);
+      T.eq('…and gives null, not an index past the end', r.take(), null);
+      T.eq('a save after the last dispatch still owes the open items', S.workLeft({ total: 6, cursor: 6, open: [5] }), 1);
+      var threw = false;
+      try {
+        r.done(4);
+      } catch {
+        threw = true;
+      }
+      T.ok('one item cannot be finished twice', threw);
+      T.eq('a checkpoint with no open list cannot say what it owes', S.workLeft({ total: 6, cursor: 3 }), null);
+      T.eq('no checkpoint is null', S.workLeft(undefined), null);
+      T.eq('a cursor past the total is refused', S.workLeft({ total: 6, cursor: 7, open: [] }), null);
+      T.eq('…so a guard of `> 0` refuses all three', [null > 0, S.workLeft({ total: 6, cursor: 7, open: [] }) > 0], [false, false]);
+
+      ['hrv-confound-analysis.js', 'nights-icc-analysis.js', 'cgm-hrv-coupling-analysis.js', 'treatment-response-analysis.js'].forEach(function (name) {
+        var src = read(name);
+        if (!src) {
+          T.skip(name + ' is readable', 'not readable in the browser lane');
+          return;
+        }
+        T.ok(name + ' · each lane finishes its item right after the worker answers', /(await runSeed\(rec, \w+\)|await Promise\.all\(\[[^;]*\]\));\s*work\.done\(\w+\);/.test(src));
+        T.eq(name + ' · both saves store the work state', src.split('work: work.state(),').length - 1, 2);
+        T.eq(name + ' · both resume guards ask what is left', src.split(/AnalysisStats\.workLeft\((?:resumeCk|ck)\.work\) > 0/).length - 1, 2);
+        /* The lanes change the result arrays while the database opens, so the copy must exist before
+           the first await. `idbOpen` never answers here: only a copy made at the call is seen. */
+        var copied = [];
+        var save = new Function('structuredClone', 'idbOpen', cut(src, 'async function ckptSave(o) {') + 'return ckptSave;')(
+          function (o) {
+            copied.push(o);
+            return o;
+          },
+          function () {
+            return new Promise(function () {});
+          }
+        );
+        var ck = { work: 1 };
+        save(ck);
+        T.ok(name + ' · the checkpoint is copied at the call', copied.length === 1 && copied[0] === ck);
+      });
+
+      // ── an exact fit ──
+      var X = [1, 2, 3, 4, 5, 6].map(function (x) {
+        return [1, x, x * x];
+      });
+      var yExact = X.map(function (x) {
+        return 0.1 + 0.7 * x[1] - 0.3 * x[2];
+      });
+      var ex = S.olsFit(yExact, X);
+      T.approx('an exact fit keeps its coefficient', ex.beta[1], 0.7, 1e-6);
+      T.eq(
+        '§∅ · …and tests nothing: se, t, p and ci are null',
+        [ex.se, ex.t, ex.p, ex.ci],
+        [
+          [null, null, null],
+          [null, null, null],
+          [null, null, null],
+          [null, null, null]
+        ]
+      );
+      T.eq('…with its reason', ex.inferenceReason, 'exact-fit');
+      var ny = S.olsFit(
+        yExact.map(function (v, k) {
+          return v + (k % 2 ? 1e-6 : -1e-6);
+        }),
+        X
+      );
+      T.ok('control · a residual of one part in a million is a residual', ny.inferenceReason === null && ny.p[1] != null && isFinite(ny.t[1]) && ny.ci[1].length === 2);
+      T.eq('a response that is all zero is an exact fit, with no NaN', S.olsFit([0, 0, 0, 0, 0, 0], X).t, [null, null, null]);
+      var hsrc = read('hrv-confound-analysis.js');
+      if (hsrc) {
+        T.ok('the page tests for a null p before it compares it', /interP == null\s*\?/.test(hsrc) && hsrc.indexOf('interP == null') < hsrc.indexOf('Interaction <b>significant'));
+        T.ok('…and prints a dash for a null interval', /fit\.ci\[j\] \?/.test(hsrc));
+      }
+
+      // ── the ICC export ──
+      var isrc = read('nights-icc-analysis.js');
+      if (isrc) {
+        var occ = new Function('minOcc', cut(isrc, 'function occTarget(icc, target) {') + 'return occTarget;')(S.minOccForReliability);
+        T.eq('§∅ · a target that no count reaches exports null', [occ(0, 0.8), occ(-0.1, 0.8)], [null, null]);
+        T.eq('control · a target in reach keeps its count', occ(0.5, 0.75), 3);
+        T.ok('…and the reason is beside it', /minOccReason: st\.icc > 0 \? null : 'icc-not-positive'/.test(isrc));
+      }
+
+      // ── the ODI export ──
+      var osrc = read('odi-bias-analysis.js');
+      if (osrc) {
+        var out = null;
+        var names = ['POINTS', 'REFUSED', 'COVERAGE_FLOOR', 'ols', 'mean', 'sd', 'median', 'looRMSE', 'powerFit', 'download'];
+        var nul = function () {
+          return null;
+        };
+        var pts = [
+          [4, 1],
+          [10, 5],
+          [20, 8],
+          [40, 23],
+          [60, 28]
+        ].map(function (p) {
+          return { ahi: p[0], odi4: p[1], src: 'planted', sev: 'mild', cov: 1 };
+        });
+        new Function(names.join(','), cut(osrc, 'function exportStats() {') + 'exportStats();')(pts, [], 0.5, S.ols, S.mean, S.sd, S.median, nul, nul, function (n, body) {
+          out = JSON.parse(body);
+        });
+        var ahi = pts.map(function (p) {
+            return p.ahi;
+          }),
+          odi = pts.map(function (p) {
+            return p.odi4;
+          });
+        T.approx('the exported `olsOdiVsAhi` fits ODI on AHI, as its name and the page do', out.olsOdiVsAhi.slope, S.ols(ahi, odi).slope, 1e-12);
+        T.approx('…so it agrees with the row of its only source', out.olsOdiVsAhi.slope, out.perSource.planted.ols.slope, 1e-12);
+        T.ok('control · the two directions differ on these points', Math.abs(S.ols(ahi, odi).slope - S.ols(odi, ahi).slope) > 0.5);
+      }
+    });
+
+    group('CW-2 · an unreadable CGM stamp and an excluded patient are counted by reason (§∅)', 'absence-as-value · §∅ · cohort · worker · clock · coverage', function (T) {
+      function read(name) {
+        var s = (env.sources && env.sources[name]) || '';
+        if (!s && typeof require === 'function') {
+          try {
+            s = require('fs').readFileSync(name, 'utf8');
+          } catch {}
+        }
+        return s;
+      }
+      function cut(src, head, tail) {
+        var a = src.indexOf(head);
+        T.eq('the anchor appears exactly once: ' + head, a < 0 ? -1 : src.split(head).length - 1, 1);
+        var b = src.indexOf(tail, a);
+        return a < 0 || b < 0 ? '' : src.slice(a, b + tail.length);
+      }
+
+      var wsrc = read('cohort-worker.js');
+      if (!wsrc) T.skip('cohort-worker.js is readable', 'not readable in the browser lane');
+      else {
+        var stampSrc = cut(wsrc, 'function cgmStamp(s) {', '\n}\n');
+        var cgmStamp = new Function(stampSrc + 'return cgmStamp;')();
+        var iso = cgmStamp('2026-06-10T23:55:00+02:00');
+        T.eq('control · a zoned ISO stamp keeps its written day', iso.day, '2026-06-10');
+        T.eq('control · …and its written clock, with the zone unread', iso.tMs, Date.UTC(2026, 5, 10, 23, 55));
+        T.eq('control · a space separator reads the same', cgmStamp('2026-06-10 23:55').tMs, iso.tMs);
+        T.eq('control · a leap day is a real day', cgmStamp('2028-02-29 00:00').day, '2028-02-29');
+        T.eq('control · a date with no time keeps its day', cgmStamp('2026-06-10').day, '2026-06-10');
+        T.eq('§∅ · …and has a null clock, never midnight', cgmStamp('2026-06-10').tMs, null);
+        T.eq('24:00 belongs to the next day', cgmStamp('2026-06-30 24:00:00').day, '2026-07-01');
+        [
+          '2026-13-45 01:00',
+          '2026-02-29 01:00',
+          '2026-00-10 01:00',
+          '2026-06-31 01:00',
+          '2026-06-10 25:00',
+          '2026-06-10 24:01',
+          '2026-06-10 24:00:01',
+          '2026-06-10 01:60',
+          '2026-06-10 01:00:60'
+        ].forEach(function (bad) {
+          var got = cgmStamp(bad);
+          T.eq('an impossible stamp is refused by name: ' + bad, got.reason, 'impossible-stamp');
+          T.eq('…and gives no day: ' + bad, got.day, undefined);
+        });
+        ['10/06/2026 01:00', '', '2026-6-1 01:00', 'x2026-06-10 01:00', '2026-06-101 01:00'].forEach(function (bad) {
+          T.eq('a stamp that is not ISO is refused by name: ' + JSON.stringify(bad), cgmStamp(bad).reason, 'no-iso-stamp');
+        });
+
+        var split = new Function('CGM_DAY_MIN_ROWS', stampSrc + cut(wsrc, 'function splitCgmByDay(csv) {', '\n}\n') + 'return splitCgmByDay;')(2);
+        var mixed = split(['stamp,mmol', '2026-06-10 01:00,5', '2026-06-10 01:05,5', '2026-13-45 01:00,5', '10/06/2026 01:00,5', '10/06/2026 01:05,5', '1,5', 'nocomma', ''].join('\n'));
+        T.eq(
+          'only the real day is a day',
+          JSON.stringify(
+            mixed.days.map(function (d) {
+              return [d.day, d.n];
+            })
+          ),
+          '[["2026-06-10",2]]'
+        );
+        T.eq('§∅ · each unread row is counted under its reason; a blank line is no row', JSON.stringify(mixed.unread), '{"impossible-stamp":1,"no-iso-stamp":4}');
+        var foreign = split('stamp,mmol\n10/06/2026 01:00,5\n10/06/2026 01:05,5\n');
+        T.eq('§∅ · a whole export in another format has no day and SAYS SO', JSON.stringify(foreign), '{"days":[],"unread":{"no-iso-stamp":2}}');
+        T.eq('control · an absent stream has neither days nor unread rows', JSON.stringify(split(null)), '{"days":[],"unread":{}}');
+        T.eq('one bad row in a one-row export is still counted', JSON.stringify(split('stamp,mmol\n10/06/2026 01:00,5')), '{"days":[],"unread":{"no-iso-stamp":1}}');
+
+        var slice = new Function(stampSrc + cut(wsrc, 'function sliceNocturnalCsv(csv, t0Ms, durSec) {', '\n}\n') + 'return sliceNocturnalCsv;')();
+        var rows = ['stamp,mmol'];
+        for (var i = 0; i < 12; i++) rows.push('2026-07-01 00:' + String(i * 5).padStart(2, '0') + ',5');
+        var t0 = Date.UTC(2026, 6, 1);
+        T.eq('control · twelve rows of the night are a slice', slice(rows.join('\n'), t0, 3600).split('\n').length, 14);
+        /* `2026-06-31` rolls onto 2026-07-01 under a bare Date.UTC, which put a row in this night. */
+        T.eq('a rolled stamp cannot fill the slice to its floor', slice(rows.slice(0, 12).concat('2026-06-31 00:30,5').join('\n'), t0, 3600), null);
+        T.eq('both CGM kinds send the unread counts', wsrc.split('cgmUnread:').length - 1, 2);
+      }
+
+      /* ── the two CGM pages read the counts ─────────────────────────────────────────────────── */
+      [
+        ['nights-icc-analysis.js', ['JOB_ERRORS', 'PERDAY_ERRORS', 'EMPTY_SUBJ', 'LATENT_UNPAIRED', 'PERDAY_SKIPPED', 'INADMISSIBLE_SUBJ', 'minNights'], [[], 0, 0, 0, 0, 0, 5]],
+        ['cgm-hrv-coupling-analysis.js', ['JOB_ERRORS', 'NOCT_ERRORS', 'NOCT_SKIPPED'], [[], 0, {}]]
+      ].forEach(function (row) {
+        var src = read(row[0]);
+        T.ok(row[0] + ' is readable', !!src);
+        if (!src) return;
+        var mk = Function.apply(null, row[1].concat('CGM_UNREAD', cut(src, '  function jobNote() {', '\n  }\n') + 'return jobNote;'));
+        T.eq(
+          row[0] + ' · the status line names the unread rows by reason',
+          mk.apply(null, row[2].concat({ 'no-iso-stamp': 288, 'impossible-stamp': 1 }))(),
+          ' · CGM row(s) with an unreadable stamp: impossible-stamp 1, no-iso-stamp 288'
+        );
+        T.eq(row[0] + ' · control · no unread row says nothing', mk.apply(null, row[2].concat({}))(), '');
+        T.eq(row[0] + ' · the counts ride both checkpoints and the export', src.split('cgmUnread: CGM_UNREAD').length - 1, 3);
+        T.eq(row[0] + ' · a checkpoint without them is refused', src.split("typeof resumeCk.cgmUnread === 'object'").length - 1, 1);
+        var add = cut(src, 'Object.keys(unread).forEach(function (k) {', '});');
+        var tally = {};
+        var run = new Function('CGM_UNREAD', 'unread', add);
+        run(tally, { 'no-iso-stamp': 3 });
+        run(tally, { 'no-iso-stamp': 2, 'impossible-stamp': 1 });
+        T.eq(row[0] + ' · the counts add up over patients', JSON.stringify(tally), '{"no-iso-stamp":5,"impossible-stamp":1}');
+      });
+
+      /* ── a patient that no arm can hold is counted with its reason ─────────────────────────── */
+      var tsrc = read('treatment-response-analysis.js');
+      T.ok('treatment-response-analysis.js is readable', !!tsrc);
+      if (tsrc) {
+        var measure = new Function(cut(tsrc, '  function measureFromResults(seed, oxyRes, pulseRes) {', '\n  }\n') + 'return measureFromResults;')();
+        var prof = { nNights: 2, arc: 'flat', interventionNight: null, baseAHI: 5, age: 50 };
+        function oxy(nights) {
+          return { result: { meta: { profile: prof }, oxy: { score: { nights: nights } } } };
+        }
+        function pulse(vals) {
+          return {
+            result: {
+              meta: { profile: prof },
+              pulse: vals.map(function (v, k) {
+                return { n: k, score: { rmssd: v } };
+              })
+            }
+          };
+        }
+        var good = [{ odi: 0 }, { odi: 4 }];
+        var ok = measure(7, oxy(good), pulse([30, 31]));
+        T.eq('control · a fully scored patient has no skip', ok.skip, undefined);
+        T.eq('control · …and a measured ODI of 0 stays 0', JSON.stringify(ok.odi), '[0,4]');
+        T.eq('a failed job names itself', measure(7, { error: 'boom' }, pulse([30, 31])).skip, 'job-failed');
+        T.eq('a result with no profile names it', measure(7, { result: {} }, { result: {} }).skip, 'no-profile');
+        T.eq('a night with no SpO2 record names it', measure(7, oxy([{ odi: 1 }]), pulse([30, 31])).skip, 'spo2-night-absent');
+        T.eq('the unscored night that removed the patient names it', measure(7, oxy([{ odi: 1 }, { empty: true }]), pulse([30, 31])).skip, 'spo2-night-unscored');
+        T.eq('a scored night with no ODI is a different reason', measure(7, oxy([{ odi: 1 }, { odi: null }]), pulse([30, 31])).skip, 'odi-absent');
+        T.eq('a night with no rMSSD names it', measure(7, oxy(good), pulse([30, null])).skip, 'rmssd-night-absent');
+        T.eq('the worker still marks that night as the page reads it', wsrc ? wsrc.split('score.nights.push({ empty: true });').length - 1 : 1, 1);
+
+        var note = new Function('SKIPPED', cut(tsrc, '  function skipTotal(arm) {', '\n  }\n') + cut(tsrc, '  function skipNote() {', '\n  }\n') + 'return skipNote;');
+        T.eq('control · no skip says nothing', note({ tx: {}, flat: {} })(), '');
+        T.eq(
+          'the status line names each arm with its total and reasons',
+          note({ tx: { 'spo2-night-unscored': 2, 'odi-absent': 1 }, flat: { 'rmssd-night-absent': 4 } })(),
+          ' · skipped patients: tx 3 (odi-absent 1, spo2-night-unscored 2) · flat 4 (rmssd-night-absent 4)'
+        );
+        T.eq('both status lines carry it', tsrc.split('jobNote() + skipNote()').length - 1, 2);
+        T.eq('the lane counts the skip under its own arm', tsrc.split('SKIPPED[item.grp][rec.skip] = (SKIPPED[item.grp][rec.skip] || 0) + 1;').length - 1, 1);
+        T.eq('the counts ride both checkpoints', tsrc.split('skipped: SKIPPED,').length - 1, 2);
+        T.eq('a checkpoint without them is refused', tsrc.replace(/\s+/g, ' ').split('resumeCk.skipped && resumeCk.skipped.tx && resumeCk.skipped.flat').length - 1, 1);
+        T.eq(
+          'the export carries the totals and the reasons',
+          ["txSkipped: skipTotal('tx'),", "flatSkipped: skipTotal('flat'),", 'skipReasons: SKIPPED,'].filter(function (x) {
+            return tsrc.split(x).length === 2;
+          }).length,
+          3
+        );
+      }
+    });
+
     /* ════ CW-1 · A SKIPPED DAY, A SKIPPED NIGHT AND AN INADMISSIBLE SUBJECT ARE COUNTED ═════════
        Tern batch 92 rows F4, F5 and F6, plus batch 97 row F1. The four sites share one shape with
        the batch-1 group above: a population the page reports, measured over a smaller one, with no
@@ -149642,7 +150422,13 @@
         T.eq('the splitCgmByDay anchor appears exactly once', fa < 0 ? -1 : wsrc.split('function splitCgmByDay(csv) {').length - 1, 1);
         if (fa >= 0) {
           var fb = wsrc.indexOf('\n}\n', fa); // column 0 in the worker, not inside an IIFE
-          var split = new Function('CGM_DAY_MIN_ROWS', wsrc.slice(fa, fb + 3) + '\nreturn splitCgmByDay;')(200);
+          var ga = wsrc.indexOf('function cgmStamp(s) {');
+          T.eq('the cgmStamp anchor appears exactly once', ga < 0 ? -1 : wsrc.split('function cgmStamp(s) {').length - 1, 1);
+          var gb = wsrc.indexOf('\n}\n', ga);
+          var splitAll = new Function('CGM_DAY_MIN_ROWS', wsrc.slice(ga, gb + 3) + wsrc.slice(fa, fb + 3) + '\nreturn splitCgmByDay;')(200);
+          var split = function (text) {
+            return splitAll(text).days;
+          };
           function day(d, n) {
             var out = [];
             for (var i = 0; i < n; i++) out.push(d + ' 00:' + String(i % 60).padStart(2, '0') + ',5.5');
@@ -149751,7 +150537,7 @@
         T.eq('§∅ · each skipped night is counted under its OWN reason', csrc.split('NOCT_SKIPPED[x.skipped] = (NOCT_SKIPPED[x.skipped] || 0) + 1;').length - 1, 1);
         T.ok('control · a night the worker ERRORED on is still the NOCT_ERRORS case', csrc.indexOf('if (x && x.error) {') >= 0);
         T.eq('§∅ · a checkpoint without the skip map is REFUSED, never read as empty', csrc.split("typeof resumeCk.noctSkipped === 'object'").length - 1, 1);
-        T.eq('the map rides both checkpoint writes', csrc.split('noctSkipped: NOCT_SKIPPED').length - 1, 2);
+        T.eq('the map rides both checkpoint writes and the export', csrc.split('noctSkipped: NOCT_SKIPPED').length - 1, 3);
       }
 
       /* ── F4 + F5 + b97 F1 · each count reaches the status line ─────────────────────────────── */
@@ -149768,8 +150554,8 @@
         var iNote = jobNote(
           isrc,
           'nights-icc-analysis.js',
-          ['JOB_ERRORS', 'PERDAY_ERRORS', 'EMPTY_SUBJ', 'LATENT_UNPAIRED', 'PERDAY_SKIPPED', 'INADMISSIBLE_SUBJ', 'minNights'],
-          [[], 0, 0, 0, 3, 2, 5]
+          ['JOB_ERRORS', 'PERDAY_ERRORS', 'EMPTY_SUBJ', 'LATENT_UNPAIRED', 'PERDAY_SKIPPED', 'INADMISSIBLE_SUBJ', 'minNights', 'CGM_UNREAD'],
+          [[], 0, 0, 0, 3, 2, 5, {}]
         );
         if (iNote) {
           var txt = iNote();
@@ -149778,19 +150564,19 @@
           var quiet = jobNote(
             isrc,
             'nights-icc-analysis.js',
-            ['JOB_ERRORS', 'PERDAY_ERRORS', 'EMPTY_SUBJ', 'LATENT_UNPAIRED', 'PERDAY_SKIPPED', 'INADMISSIBLE_SUBJ', 'minNights'],
-            [[], 0, 0, 0, 0, 0, 5]
+            ['JOB_ERRORS', 'PERDAY_ERRORS', 'EMPTY_SUBJ', 'LATENT_UNPAIRED', 'PERDAY_SKIPPED', 'INADMISSIBLE_SUBJ', 'minNights', 'CGM_UNREAD'],
+            [[], 0, 0, 0, 0, 0, 5, {}]
           )();
           T.eq('control · a run that lost nothing says nothing', quiet, '');
         }
       }
       if (csrc) {
-        var cNote = jobNote(csrc, 'cgm-hrv-coupling-analysis.js', ['JOB_ERRORS', 'NOCT_ERRORS', 'NOCT_SKIPPED'], [[], 0, { 'no-cgm-stream': 2, 'slice-refused': 1 }]);
+        var cNote = jobNote(csrc, 'cgm-hrv-coupling-analysis.js', ['JOB_ERRORS', 'NOCT_ERRORS', 'NOCT_SKIPPED', 'CGM_UNREAD'], [[], 0, { 'no-cgm-stream': 2, 'slice-refused': 1 }, {}]);
         if (cNote) {
           var ctxt = cNote();
           T.ok('§∅ · the coupling status line totals the skipped nights', ctxt.indexOf('3 night(s) carried no CGM slice') >= 0, ctxt);
           T.ok('…and names each reason with its own count', ctxt.indexOf('no-cgm-stream 2, slice-refused 1') >= 0, ctxt);
-          var cQuiet = jobNote(csrc, 'cgm-hrv-coupling-analysis.js', ['JOB_ERRORS', 'NOCT_ERRORS', 'NOCT_SKIPPED'], [[], 0, {}])();
+          var cQuiet = jobNote(csrc, 'cgm-hrv-coupling-analysis.js', ['JOB_ERRORS', 'NOCT_ERRORS', 'NOCT_SKIPPED', 'CGM_UNREAD'], [[], 0, {}, {}])();
           T.eq('control · an empty map says nothing', cQuiet, '');
         }
       }
@@ -151329,6 +152115,22 @@
       var sv = MB.hoistSaving(three);
       T.ok('hoisting three whole-night blocks saves a substantial fraction', sv.savedBytes > 0 && sv.savedPct > 30, JSON.stringify({ before: sv.beforeBytes, after: sv.afterBytes, pct: sv.savedPct }));
       T.eq('…and reports NO saving for the one-block case the rule refuses', MB.hoistSaving(one).savedBytes, 0);
+      /* THE UNIT IS A BYTE, not a UTF-16 code unit: an em dash is 1 of the second and 3 of the first. */
+      var utf8 = function (v) {
+        return Array.from(JSON.stringify(v)).reduce(function (n, ch) {
+          var cp = ch.codePointAt(0);
+          return n + (cp < 0x80 ? 1 : cp < 0x800 ? 2 : cp < 0x10000 ? 3 : 4);
+        }, 0);
+      };
+      var dashed = JSON.parse(JSON.stringify(three));
+      Object.keys(dashed).forEach(function (k) {
+        dashed[k].sourceChannel = 'ring — σ 🫀';
+      });
+      var dh = MB.hoist(dashed),
+        ds = MB.hoistSaving(dashed);
+      T.eq('hoistSaving counts UTF-8 bytes before the hoist', ds.beforeBytes, utf8(dashed));
+      T.eq('…and after it', ds.afterBytes, utf8({ shared: dh.shared, blocks: dh.blocks }));
+      T.ok('…on a map whose bytes and code units differ', utf8(dashed) > JSON.stringify(dashed).length);
       /* ANTI-VACUITY: a hoisted block must NOT still carry what was lifted out, or the "saving" is a
          copy and the round trip would pass over a document that shrank by nothing. */
       T.ok('a hoisted block no longer carries the lifted keys', !('window' in h.blocks.hr) && !('evidence' in h.blocks.hr), JSON.stringify(Object.keys(h.blocks.hr)));
@@ -172876,6 +173678,12 @@
       T.eq('a null at position 0 and 2 → those two paths, in apps order', PL.missingFragments(['A', 'B', 'C'], [null, { bundle: 'B.html' }, null]), ['provenance/A.json', 'provenance/C.json']);
       T.eq('a fragment list that never arrived at all → every app is named', PL.missingFragments(['A', 'B'], null), ['provenance/A.json', 'provenance/B.json']);
       T.eq('no app list → nothing to name (never a fabricated path)', PL.missingFragments(null, []), []);
+      /* The file that names no app. `loadNode` throws without it, and the browser read on without a word. */
+      var allIn = [{ bundle: 'A.html' }];
+      T.eq('the meta file present → nothing is named', PL.missingLedgerFiles(['A'], allIn, '{}'), []);
+      T.eq('an absent _meta.json is named', PL.missingLedgerFiles(['A'], allIn, null), ['provenance/_meta.json']);
+      T.eq('…and it comes before an absent fragment', PL.missingLedgerFiles(['A'], [null], ''), ['provenance/_meta.json', 'provenance/A.json']);
+      T.ok('the browser loader reports through that helper', /out\.missing = missingLedgerFiles\(apps, fragments, metaText\)/.test(String(PL.loadBrowser)));
       T.eq('an empty-string fetch is an absence too (the loader parses it to null)', PL.missingFragments(['A'], [null]), ['provenance/A.json']);
       /* A present fragment names its own bundle (`fr.bundle`), which is exactly what is gone for an absent
          one — so the path has to be DERIVED, and the derivation is single-sourced. */
@@ -172949,7 +173757,7 @@
       T.ok('a drift elsewhere in the same run keeps its own reason', drifted.indexOf('2 bundle(s) drifted') > 0);
       T.ok(
         '…and both absent files are still named beside it',
-        drifted.indexOf('provenance/PpgDex.json') > 0 && drifted.indexOf('provenance/HRVDex.json') > 0 && drifted.indexOf('2 provenance fragment(s) DID NOT LOAD') > 0
+        drifted.indexOf('provenance/PpgDex.json') > 0 && drifted.indexOf('provenance/HRVDex.json') > 0 && drifted.indexOf('2 provenance file(s) DID NOT LOAD') > 0
       );
       T.ok('a non-array field is ignored rather than rendered', pick(Object.assign({}, base, { missingFragments: 'MotionDex' })).gateA === without);
     });
