@@ -642,6 +642,13 @@
     "respRate": {
       "n": 372,
       "fnv1a": "9cf2ea10"
+    },
+    "pulseDoc": "pulse: one mean per minute, from the oximeter on the machine, over the samples in the pulse band. n of `of` samples.",
+    "pulseEpochSec": 60,
+    "pulseStat": "mean-rate",
+    "pulse": {
+      "n": 0,
+      "fnv1a": "741638a5"
     }
   },
   "crossMetrics": {

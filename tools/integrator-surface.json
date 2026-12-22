@@ -41,6 +41,7 @@
   "findings": "card",
   "generated": "export-only",
   "handshakes": "export-only",
+  "heartRate": "card",
   "hrSource": "internal",
   "hrv": "card",
   "hrvConsensus": "export-only",

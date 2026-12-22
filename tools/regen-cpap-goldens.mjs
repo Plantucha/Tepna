@@ -145,7 +145,8 @@ const nightOf = (sets) => CpapDsp.buildNight(sets.map((s) => CpapDsp.buildSessio
    (`pinCpapMinutes`); a change on one side only reds that gate. The synthetic twins keep the values. */
 const pinMinutes = (ex) => {
   const ts = ex.timeseries;
-  return { ...ex, timeseries: { ...ts, respRate: { n: ts.respRate.length, fnv1a: ctx.DexKernel.fnv1a(JSON.stringify(ts.respRate)) } } };
+  const pin = (rows) => ({ n: rows.length, fnv1a: ctx.DexKernel.fnv1a(JSON.stringify(rows)) });
+  return { ...ex, timeseries: { ...ts, respRate: pin(ts.respRate), pulse: pin(ts.pulse) } };
 };
 
 const FIXTURES = [
