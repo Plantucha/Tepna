@@ -362,7 +362,14 @@
       evidence: 'experimental',
       cite: 'Modified moving average over the ST-T window of one wearable lead — directional only, not diagnostic'
     },
-    hrvStability: { label: 'HRV Stability', unit: '', goodDirection: 'up', depth: 'research', evidence: 'experimental', cite: 'Overnight ln-RMSSD stability slope — ECGDex composite' },
+    hrvStability: {
+      label: 'HRV Stability',
+      unit: '',
+      goodDirection: 'down',
+      depth: 'research',
+      evidence: 'experimental',
+      cite: 'Overnight slope of the 30-min spread (SD) of ln-RMSSD — a falling spread is the favourable side; ECGDex composite'
+    },
     rsaEfficiency: { label: 'RSA Efficiency', unit: '', goodDirection: 'up', depth: 'research', evidence: 'experimental', cite: 'Inspiratory:expiratory HR ratio — cardiorespiratory composite' },
 
     /* ── MEASURED — raw beat statistics / direct morphology & ectopy ───────── */

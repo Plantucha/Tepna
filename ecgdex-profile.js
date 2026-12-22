@@ -244,6 +244,7 @@
   function rmssdGrade(rm, r) {
     if (!Number.isFinite(rm)) return { value: null, cls: 'neutral', tier: 'No value for rMSSD' };
     const none = (why) => ({ value: rm, cls: 'neutral', tier: 'Not graded · ' + why });
+    if (r.hrvLowConfidence) return { value: rm, cls: 'neutral', tier: 'Low confidence · ' + r.hrvLowConfidenceReason };
     if (r.tier === 'ultra-short' || r.tier === 'insufficient') return none('needs ≥5 min');
     if (!Number.isFinite(r.correctionRate)) return none('correction rate not known');
     if (r.correctionRate > RMSSD_GRADE_MAX_CORR_PCT) return none('correction rate ' + r.correctionRate + ' %, above ' + RMSSD_GRADE_MAX_CORR_PCT + ' %');
@@ -255,7 +256,7 @@
      tile and the table row call it. The limits are display conventions with no source. An absent SDNN or a
      record under 5 min, or with no known length, has no grade (§∅). */
   function sdnnGrade(sd, r) {
-    if (!Number.isFinite(sd) || r.tier === 'ultra-short' || r.tier === 'insufficient') return 'neutral';
+    if (!Number.isFinite(sd) || r.tier === 'ultra-short' || r.tier === 'insufficient' || r.hrvLowConfidence) return 'neutral';
     return sd >= 50 ? 'ok' : sd >= 30 ? 'warn' : 'bad';
   }
   // age-expected rMSSD (ms) — declines ~with age (Umetani 1998 / Nunan 2010 trend)
@@ -432,6 +433,8 @@
        a clinical claim the index does not support, and there is no threshold on `cvhrIndex` this
        corpus licenses. `cvhrIndex` still renders as itself in the subscore below. */
 
+    if (r.hrvLowConfidence) ageNote = 'The beats under this value are in doubt, so this card compares it with no norm.';
+
     const subs = [
       { v: r.dispSd, fmt: (v) => v.toFixed(0), label: 'SDNN', cls: (v) => sdnnGrade(v, r) },
       /* PFN-1 (Shrike 345 B2) · when the resting HR came from the nocturnal floor, the label names
@@ -449,6 +452,7 @@
         ? { v: r.cvhr.index, fmt: (v) => v.toFixed(0), label: 'CVHR/h', cls: () => 'neutral' }
         : { v: r.dfa1, fmt: (v) => (v == null ? '—' : v.toFixed(2)), label: 'DFA α1', cls: (v) => (v == null ? 'neutral' : v >= 0.9 && v <= 1.2 ? 'ok' : 'warn') }
     ];
+    if (r.hrvLowConfidence) for (const s of subs) s.cls = () => 'neutral';
     let subsHtml = '';
     subs.forEach((s) => {
       if (s.v == null || (typeof s.v === 'number' && isNaN(s.v))) return;
@@ -460,7 +464,7 @@
     {
       /* PFN-1 (Shrike 345 A3) · the chip states the two populations it compared. */
       const tr = hrvTrend(r.epochs);
-      if (tr.ratio != null) {
+      if (tr.ratio != null && !r.hrvLowConfidence) {
         const mom = tr.ratio;
         const c = mom > 1.05 ? 'ok' : mom > 0.9 ? 'warn' : 'bad';
         const a = mom > 1.05 ? '↗' : mom > 0.9 ? '→' : '↘';
@@ -544,11 +548,11 @@
       `<div class="proj-main"><div class="proj-value ${vc}">${rm != null && !isNaN(rm) ? rm : '—'}</div><div class="proj-unit">ms · ${eb('rMSSD')}rMSSD (vagal tone) · ${grade.tier}</div></div>` +
       `<div class="proj-waterfall">` +
       f('SDNN', 'norm 50–100 ms', sd, 'ms', sdnnGrade(sd, r).replace('ok', 'good')) +
-      f('SD1', 'Poincaré short-axis', sd1 != null ? sd1.toFixed(1) : null, 'ms', sd1 >= 20 ? 'good' : sd1 >= 10 ? 'warn' : 'bad') +
-      f('SD2', 'Poincaré long-axis', sd2 != null ? sd2.toFixed(1) : null, 'ms', sd2 >= 40 ? 'good' : sd2 >= 25 ? 'warn' : 'bad') +
+      f('SD1', 'Poincaré short-axis', sd1 != null ? sd1.toFixed(1) : null, 'ms', r.hrvLowConfidence ? 'neutral' : sd1 >= 20 ? 'good' : sd1 >= 10 ? 'warn' : 'bad') +
+      f('SD2', 'Poincaré long-axis', sd2 != null ? sd2.toFixed(1) : null, 'ms', r.hrvLowConfidence ? 'neutral' : sd2 >= 40 ? 'good' : sd2 >= 25 ? 'warn' : 'bad') +
       `</div>` +
       `<div class="proj-extra">` +
-      st('pNN50', pn, '%', pn >= 15 ? 'good' : pn >= 3 ? 'warn' : 'bad') +
+      st('pNN50', pn, '%', r.hrvLowConfidence ? 'neutral' : pn >= 15 ? 'good' : pn >= 3 ? 'warn' : 'bad') +
       st('QTc', qtc, 'ms', global.ECGUI.qtcSev(qtc, 450, 470).replace('ok', 'good')) +
       `</div>` +
       `<div class="proj-subline" style="margin-top:auto;opacity:.8">Validated HRV bench — RMSSD · SDNN · Poincaré SD1/SD2 · pNN50 (Task Force 1996). QTc (Bazett) stands beside it as an experimental value: no test holds its QT against expert marks yet.</div>` +

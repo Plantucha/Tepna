@@ -712,6 +712,21 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
     $('ctxBanner').style.display = 'flex';
   }
 
+  /* One limit for the tile, the coupling card and the table row: the 1.05 that the row prints. */
+  const rsaSev = (v) => (Number.isFinite(v) && v >= 1.05 ? 'ok' : 'neutral');
+
+  /* A record that doubts its own beats grades nothing that rests on them. The value stays. The tiles
+     of the signal (analyzable, correction, coverage) and of the rhythm keep their grade. */
+  const HRV_TILE = /^(Rest HR|VO₂max|HRV Stability|Mean HR|rMSSD|SDNN|DFA|RSA)/;
+  function ungradeHrvRows(r, rows) {
+    if (!r.hrvLowConfidence) return rows;
+    let sec = '';
+    return rows.map((row) => {
+      if (/^— /.test(row[0])) sec = row[0];
+      return /^— (Personalised|Cardiac|Cardiorespiratory)/.test(sec) ? [...row.slice(0, 4), 'neutral', ...row.slice(5)] : row;
+    });
+  }
+
   function renderKPI(r) {
     /* ANS Age KPI tile REMOVED 2026-06-23 (BADGE-COVERAGE-AUDIT-FOLLOWUPS R9, external-review WP-A):
      discredited population-regression-as-age, already nulled in the node-export + deleted from the
@@ -839,7 +854,8 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
         ? [
             {
               l: 'Coverage',
-              v: pv(r.coveragePct, '%'),
+              /* The value and its line read ONE divisor: the one that fell short. */
+              v: pv(r.coveragePct != null && r.coveragePct < 80 ? r.coveragePct : r.fileCoveragePct, '%'),
               sub:
                 r.coveragePct != null && r.coveragePct < 80
                   ? r.gapMin + ' min off-body · ' + r.nGaps + ' gap' + (r.nGaps === 1 ? '' : 's')
@@ -866,7 +882,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
               l: 'RSA Efficiency',
               v: pv(r.crc.rsaEfficiencyRatio),
               sub: r.crc.rsaEfficiencyRatio == null ? 'insp:exp HR · not computable' : 'insp:exp HR',
-              s: r.crc.rsaEfficiencyRatio == null ? 'neutral' : r.crc.rsaEfficiencyRatio >= 1.08 ? 'ok' : r.crc.rsaEfficiencyRatio >= 1.04 ? 'warn' : 'neutral'
+              s: rsaSev(r.crc.rsaEfficiencyRatio)
             },
             /* ∅ a null PLV printed the word `null` in `bad`; the card and the table answer "no estimate" */
             { l: 'CR Coupling', v: pv(r.crc.crcPLV), sub: r.crc.crcPLV == null ? 'PLV · no estimate' : 'PLV · RR↔resp', s: sc(r.crc.crcPLV, 0.5, 0.3) }
@@ -876,6 +892,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
       { l: 'Mean SQI', v: pv(r.meanSQI), sub: '0–1 · conf', s: sc(r.meanSQI, 0.7, 0.5) }
     ]);
     $('kpiGrid').innerHTML = items
+      .map((k) => (r.hrvLowConfidence && HRV_TILE.test(k.l) ? { ...k, s: 'neutral' } : k))
       .map(
         (k) => `<div class="kpi ${k.s}">
     <div class="kpi-label">${evBadge(k.l)}${k.l}</div><div class="kpi-val ${k.s}">${k.v}</div><div class="kpi-sub">${'hv' in k ? hrvWhy(r, k.hv, k.sub, k.l) : k.sub}</div></div>`
@@ -1108,7 +1125,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
         pts.push({ x: ((rep * NB + i) / NB) * 360, y: curve[i] });
       }
     }
-    const ratioSev = c.rsaEfficiencyRatio == null ? 'neutral' : c.rsaEfficiencyRatio >= 1.08 ? 'good' : c.rsaEfficiencyRatio >= 1.04 ? 'warn' : 'neutral';
+    const ratioSev = rsaSev(c.rsaEfficiencyRatio) === 'ok' ? 'good' : 'neutral';
     /* ∅ A refused PLV grades `neutral`, never `bad` — `null >= 0.5` and `null >= 0.3` are both
        false, and the red disc would be a judgement over a number no one measured. */
     const plvSev = c.crcPLV == null ? 'neutral' : c.crcPLV >= 0.5 ? 'good' : c.crcPLV >= 0.3 ? 'warn' : 'bad';
@@ -1463,7 +1480,8 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
   }
 
   function renderValidation(r) {
-    const v = DSP.validateRR(r.nn, r.deviceRR);
+    const night = DSP.validateNight(r);
+    const v = night && night.v;
     if (!v) {
       $('valCard').style.display = 'none';
       return;
@@ -1834,12 +1852,13 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
          limits of −5.1 … +4.6 br/min, a span of 9.7, passed that gate and read as close agreement.
          The gate is the span itself now, held against this card's own disagreement threshold
          (|Δ| > 3 br/min, so a 6 br/min span), and each branch states the span it measured. */
+      const loaHi = ag.loa ? (ag.loa[1] >= 0 ? '+' : '') + ag.loa[1] : null;
       const loaSpan = ag.loa ? +(ag.loa[1] - ag.loa[0]).toFixed(1) : null;
       const narrowNote = !(_rKnown && ag.r < 0.65 && loaSpan != null)
         ? ''
         : loaSpan <= 6
-          ? `<div class="q-note" style="margin-top:6px;color:var(--text2)">Low Pearson r here reflects the <b>narrow EDR range</b> across the night, not poor tracking — MAE ${ag.mae.toFixed(1)} br/min, and the 95% limits of agreement span <b>${loaSpan}</b> br/min (${ag.loa[0]} … +${ag.loa[1]}), inside this card's own 3 br/min disagreement threshold (Bland–Altman governs over correlation when the spread is small).</div>`
-          : `<div class="q-note" style="margin-top:6px;color:var(--text2)">Low Pearson r here reflects the <b>narrow EDR range</b> across the night, not poor tracking. The 95% limits of agreement span <b>${loaSpan}</b> br/min (${ag.loa[0]} … +${ag.loa[1]}), wider than this card's own 3 br/min disagreement threshold, so this card makes no close-agreement claim (Bland–Altman governs over correlation when the spread is small).</div>`;
+          ? `<div class="q-note" style="margin-top:6px;color:var(--text2)">Low Pearson r here reflects the <b>narrow EDR range</b> across the night, not poor tracking — MAE ${ag.mae.toFixed(1)} br/min, and the 95% limits of agreement span <b>${loaSpan}</b> br/min (${ag.loa[0]} … ${loaHi}), no wider than the 6 br/min that this card's own ±3 br/min disagreement threshold spans (Bland–Altman governs over correlation when the spread is small).</div>`
+          : `<div class="q-note" style="margin-top:6px;color:var(--text2)">Low Pearson r here reflects the <b>narrow EDR range</b> across the night, not poor tracking. The 95% limits of agreement span <b>${loaSpan}</b> br/min (${ag.loa[0]} … ${loaHi}), wider than the 6 br/min that this card's own ±3 br/min disagreement threshold spans, so this card makes no close-agreement claim (Bland–Altman governs over correlation when the spread is small).</div>`;
       const rAbsentNote = _rKnown
         ? ''
         : `<div class="q-note" style="margin-top:6px;color:var(--text2)">No Pearson r for this night: ${ag.rReason || 'the correlation was not computable from these pairs'}. Judge agreement by the mean Δ and the limits of agreement.</div>`;
@@ -2054,20 +2073,34 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
        It also took `t` from the first event and `conf` from the first surge, so one sample could
        mix two events. */
     const sample = surges[0] || ev[0] || null;
+    /* Each pill counts its own impulse. "Every event that is not a surge" named 27 movements as
+       stage transitions on a nap that was never staged (JAY-ECG-4). */
+    const nStage = ev.filter((e) => /^stage_/.test(e.impulse)).length,
+      nMove = ev.filter((e) => e.impulse === 'movement_onset').length;
+    /* A file with no clock holds each event's distance from its first sample, so the row prints
+       that. `null` as a time told the reader nothing (JAY-ECG-2). */
+    const elapsed = (s) => {
+      const n = Math.round(s),
+        p = (x) => String(x).padStart(2, '0');
+      return '+' + (n >= 3600 ? Math.floor(n / 3600) + ':' + p(Math.floor(n / 60) % 60) : Math.floor(n / 60)) + ':' + p(n % 60);
+    };
+    const evTime = (e) => (e.t != null ? e.t : Number.isFinite(e._sec) ? elapsed(e._sec) : '—');
+    const noClock = ev.some((e) => e.t == null);
     $('gangBody').innerHTML = `
     <div class="gang-summary">
       <div class="gang-pill"><b>${surges.length}</b> autonomic_surge</div>
-      <div class="gang-pill"><b>${ev.length - surges.length}</b> stage transitions</div>
+      ${nStage ? `<div class="gang-pill"><b>${nStage}</b> stage transitions</div>` : ''}
+      ${nMove ? `<div class="gang-pill"><b>${nMove}</b> movement_onset</div>` : ''}
       <div class="gang-pill">node <b>ECGDex</b></div>
     </div>
     <div class="gang-stream">${ev
       .slice(0, 160)
       .map((e) => {
         const isS = e.impulse === 'autonomic_surge';
-        return `<div class="gang-ev ${isS ? 'surge' : ''}"><span class="ge-t">${e.t}</span><span class="ge-imp">${e.impulse}</span><span class="ge-meta">${e.meta && e.meta.ampBpm ? 'Δ' + e.meta.ampBpm + ' bpm / ' + e.meta.periodSec + 's' + (e.meta.position && e.meta.position !== 'unknown' ? ' · ' + e.meta.position : '') : ''}</span><span class="ge-conf" title="signal quality">conf ${e.conf == null ? '—' : e.conf}</span></div>`;
+        return `<div class="gang-ev ${isS ? 'surge' : ''}"><span class="ge-t">${evTime(e)}</span><span class="ge-imp">${e.impulse}</span><span class="ge-meta">${e.meta && e.meta.ampBpm ? 'Δ' + e.meta.ampBpm + ' bpm / ' + e.meta.periodSec + 's' + (e.meta.position && e.meta.position !== 'unknown' ? ' · ' + e.meta.position : '') : ''}</span><span class="ge-conf" title="signal quality">conf ${e.conf == null ? '—' : e.conf}</span></div>`;
       })
       .join('')}${ev.length > 160 ? `<div class="gang-more">+ ${ev.length - 160} more in JSON export</div>` : ''}</div>
-    <div class="q-note">${sample ? `Canonical bus shape: <code>{ "t":"${sample.t}", "impulse":"${sample.impulse}", "node":"ECGDex", "conf":${sample.conf == null ? 'null' : sample.conf} }</code>.` : ''} The fusion layer (Ganglior) correlates these against OxyDex desaturation events on the shared timeline to confirm sleep-apnea — neither node can claim it alone.</div>`;
+    <div class="q-note">${sample ? `Canonical bus shape: <code>{ "t":${sample.t == null ? 'null' : `"${sample.t}"`}, "impulse":"${sample.impulse}", "node":"ECGDex", "conf":${sample.conf == null ? 'null' : sample.conf} }</code>.` : ''}${noClock ? ' The file has no start time, so each time above counts from the first sample.' : ''} The fusion layer (Ganglior) correlates these against OxyDex desaturation events on the shared timeline to confirm sleep-apnea — neither node can claim it alone.</div>`;
     $('gangSection').style.display = 'block';
   }
 
@@ -2221,7 +2254,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
                     D.pr == null ? '—' : D.pr,
                     'ms',
                     '120–200',
-                    D.pr == null ? 'neutral' : D.pr > 220 || D.pr < 120 ? 'warn' : 'ok',
+                    D.pr == null ? 'neutral' : D.pr > 200 || D.pr < 120 ? 'warn' : 'ok',
                     D.pPresent ? 'P-onset → QRS-onset' : 'P not resolved @130 Hz'
                   ],
                   ['ST level', D.st, 'µV', '±100', 'neutral', 'At J+60 ms vs baseline'],
@@ -2299,7 +2332,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
       ['LF/HF', r.lfhf, 'ratio', '0.5–2.0', 'neutral', _specNote(r, r.lfhf, 'Sympathovagal balance')],
       ['HF nu', r.hfnu, 'nu', '40–60', 'neutral', 'HF normalized'],
       ['LF nu', r.lfnu, 'nu', '40–60', 'neutral', 'LF normalized'],
-      ['Resp rate', r.respRate != null ? r.respRate : 'no estimate', 'br/min', '12–20', r.respRate >= 10 && r.respRate <= 22 ? 'ok' : 'neutral', r.respRateReason || 'EDR — HF spectral peak'],
+      ['Resp rate', r.respRate != null ? r.respRate : 'no estimate', 'br/min', '12–20', r.respRate >= 12 && r.respRate <= 20 ? 'ok' : 'neutral', r.respRateReason || 'EDR — HF spectral peak'],
       ['ln(rMSSD)', r.lnrmssd, '—', _lnRef, _lnRow.cls, 'Natural log of rMSSD · ' + _lnRow.tier],
       ['Tri index', r.triIdx, '—', '≥15', r.triIdx >= 15 ? 'ok' : r.triIdx >= 9 ? 'warn' : 'bad', 'HRV triangular index'],
       ['TINN', r.tinn == null ? '—' : r.tinn, 'ms', '—', 'neutral', 'Base width of the triangle fitted to the NN histogram'],
@@ -2319,8 +2352,8 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
         'SampEn',
         r.sampen == null ? '—' : r.sampen,
         '—',
-        '1.0–2.2',
-        r.sampen == null ? 'neutral' : r.sampen >= 1.0 ? 'ok' : r.sampen >= 0.6 ? 'warn' : 'bad',
+        '—', // no published normal band at these settings (registry), so no range and no grade
+        'neutral',
         r.sampen == null ? r.sampenReason || 'Sample entropy (m=2)' : 'Sample entropy (m=2)'
       ],
       ['SymDyn 0V', r.symDyn0V == null ? '—' : r.symDyn0V, '%', '—', 'neutral', r.symDyn0V == null ? r.symDynReason || 'Symbolic dynamics' : '3-beat words with no change (Porta 2001)'],
@@ -2353,14 +2386,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
       ...(r.crc
         ? [
             ['— Cardiorespiratory coupling —', '', '', '', 'neutral', 'EDR ⟷ RR · zero new sensors · from raw ECG'],
-            [
-              'RSA efficiency',
-              r.crc.rsaEfficiencyRatio,
-              'ratio',
-              '≥1.05',
-              r.crc.rsaEfficiencyRatio == null ? 'neutral' : r.crc.rsaEfficiencyRatio >= 1.08 ? 'ok' : r.crc.rsaEfficiencyRatio >= 1.04 ? 'warn' : 'neutral',
-              'Insp:exp HR ratio — higher = stronger RSA (Border 2025; 1.5 = theoretical optimum)'
-            ],
+            ['RSA efficiency', r.crc.rsaEfficiencyRatio, 'ratio', '≥1.05', rsaSev(r.crc.rsaEfficiencyRatio), 'Insp:exp HR ratio — higher = stronger RSA (Border 2025; 1.5 = theoretical optimum)'],
             ['RSA amplitude', r.crc.rsaAmplitudeBpm, 'bpm', '—', 'neutral', 'Peak-to-trough HR swing across the respiratory cycle'],
             [
               'CRC PLV',
@@ -2387,8 +2413,8 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
           ]
         : [])
     ];
-    window.__summaryRows = rows; // structured source for the tidy CSV export (not a DOM scrape)
-    $('tblBody').innerHTML = rows
+    window.__summaryRows = ungradeHrvRows(r, rows); // structured source for the tidy CSV export (not a DOM scrape)
+    $('tblBody').innerHTML = window.__summaryRows
       .map(
         /* ∅ an absent value prints a dash and takes no grade. A figure of the HRV family that `analyze`
            refused over a zero span also states that reason in place of its note (batch 68, row A2). */

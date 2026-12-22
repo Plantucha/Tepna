@@ -4715,7 +4715,43 @@
       var rp = mk(pv);
       T.ok('a premature beat in a quiet record is still corrected, with its pause', rp.corrected[500] === 1 && rp.corrected[501] === 1, 'corrected ' + rp.corrected[500] + ',' + rp.corrected[501]);
       var shortSw = _jumpSwing(80, 11);
-      T.eq('under 91 quiet differences the old rule applies', mk(shortSw).nEctopyCorrected, _jumpOld20(shortSw));
+      T.eq('a swing of 80 beats keeps each beat, where the old rule replaced ' + _jumpOld20(shortSw), mk(shortSw).nEctopyCorrected, 0);
+      var tiny = _jumpSwing(25, 11);
+      T.ok('under 30 differences the old rule applies', _jumpOld20(tiny) > 0 && mk(tiny).nEctopyCorrected === _jumpOld20(tiny), String(mk(tiny).nEctopyCorrected));
+      /* The ECGDex twin of PDJ-1 (Rook #18939, Tern #18983). Slow breathing in a short record, with no early beat. */
+      [
+        [0.1, 200, 120],
+        [0.1, 250, 300],
+        [0.1, 300, 300],
+        [0.15, 300, 300],
+        [0.2, 200, 120]
+      ].forEach(function (c) {
+        var g = _jumpRng(c[2] + c[1]),
+          v = [],
+          t = 0;
+        for (var i = 0; i < c[2]; i++) {
+          v.push(1000 + c[1] * Math.sin(2 * Math.PI * c[0] * t) + (g() - 0.5) * 40);
+          t += v[i] / 1000;
+        }
+        var k = mk(v).nEctopyCorrected;
+        T.ok(c.join('/') + ' (Hz/ms/beats): at most 2 % corrected', k <= 0.02 * v.length && _jumpOld20(v) > 0.15 * v.length, 'corrected ' + k + ', old rule ' + _jumpOld20(v));
+      });
+      /* 120 beats with an early beat and its pause in each 12: the scale from all differences still finds them. */
+      var ep = [],
+        gp = _jumpRng(9),
+        hit = 0;
+      for (var e = 0; e < 120; e++) ep.push((e % 12 === 6 ? 600 : e % 12 === 7 ? 1200 : 900) + (gp() - 0.5) * 20);
+      var ce = mk(ep);
+      for (var h = 6; h < 120; h += 12) hit += ce.corrected[h] && ce.corrected[h + 1] ? 1 : 0;
+      T.eq('each of 10 early beats in 120 is still corrected, with its pause', hit, 10);
+      /* The two nodes hold one rule. A long record gives the same flags in both. */
+      var P = (env.PulseDex && env.PulseDex._bare) || null;
+      if (P && typeof P.artifactClean === 'function') {
+        [sw, pv].forEach(function (v, i) {
+          T.eq('PulseDex flags the same beats, record ' + (i + 1), Array.from(mk(v).corrected).join(''), Array.from(P.artifactClean(v).flags).join(''));
+        });
+      }
+      T.eq('HRV Stability is the slope of a spread, so a lower value is the better one', env.ECG_REGISTRY ? env.ECG_REGISTRY.hrvStability.goodDirection : 'absent', 'down');
     });
 
     /* Residue row 2026-12-20-pulsedex-sdsd-high-with-many-premature-beats. A premature beat that the
@@ -65135,6 +65171,90 @@
        These renderers are IIFE-private and write into the DOM, so no group could reach them; the one
        shortcut the module needs is its TAIL hook replaced by a capture line, because `init()` is not
        called (the stub's `readyState` is `loading`). Every pin has a CONTROL beside it. */
+    group('ECGDex — a record that doubts its beats says so on the hero, and one dropout does not fail the strap check (JAY-ECG-1, JAY-ECG-6)', 'ecgdex-dsp · ecgdex-profile · display', function (T) {
+      var D = env.ECGDSP;
+      if (!D || typeof D.hrvConfidence !== 'function' || typeof D.validateNight !== 'function') {
+        T.ok('ECGDSP.hrvConfidence and validateNight exported', false);
+        return;
+      }
+      T.eq('60 % analyzable and 20 % corrected are inside the limits', D.hrvConfidence(60, 20), { low: false, reason: null });
+      T.eq('59.9 % analyzable is under it', D.hrvConfidence(59.9, 0).low, true);
+      T.eq('20.1 % corrected is over it', D.hrvConfidence(100, 20.1).low, true);
+      T.ok('both causes are named', /59%.*61\.2%/.test(D.hrvConfidence(59, 61.2).reason), D.hrvConfidence(59, 61.2).reason);
+      T.ok('an absent share is doubt, and it is named as absent', D.hrvConfidence(null, 1).low && /not measured/.test(D.hrvConfidence(null, 1).reason) && D.hrvConfidence(95, null).low);
+
+      /* One dropout: one 56 s "interval" in a train that agrees with the strap. */
+      var nn = [],
+        mask = [];
+      for (var i = 0; i < 600; i++) {
+        nn.push(800 + 40 * Math.sin(i / 7) + (i % 2 ? 9 : -9));
+        mask.push(0);
+      }
+      var strap = nn.map(function (v) {
+        return { rr: v };
+      });
+      nn[300] = 56208;
+      mask[300] = 1;
+      var cut = D.validateNight({ nn: nn, nnSpansGap: mask, deviceRR: strap });
+      T.ok('the cut train agrees with the strap', cut && Math.abs(cut.v.dRMSSD) < 5 && Math.abs(cut.v.dSDNN) < 5, JSON.stringify(cut && cut.v));
+      T.eq('…and the cut is counted', cut && [cut.gapCutBeats, cut.nn.length], [1, 599]);
+      T.ok('ANTI-VACUITY · the uncut train does not agree', Math.abs(D.validateRR(nn, strap).dRMSSD) > 100, String(D.validateRR(nn, strap).dRMSSD));
+      T.eq('no strap, no comparison', D.validateNight({ nn: nn, nnSpansGap: mask }), null);
+      var app = String((env.sources || {})['ecgdex-app.js'] || '');
+      T.ok('the card takes the helper, never the raw train', app.length > 1000 && /DSP\.validateNight\(r\)/.test(app) && !/DSP\.validateRR\(/.test(app));
+
+      var src = String((env.sources || {})['ecgdex-profile.js'] || '');
+      T.ok('ANTI-VACUITY · ecgdex-profile.js reaches this lane as text', src.length > 5000, src.length + ' chars');
+      if (!src) return;
+      var hero = function (over) {
+        var wrap = { innerHTML: '', style: {}, classList: { add: function () {}, remove: function () {} } };
+        var w = { ECGUI: env.ECGUI, addEventListener: function () {} };
+        new Function('window', 'document', 'localStorage', src)(
+          w,
+          {
+            readyState: 'loading',
+            addEventListener: function () {},
+            getElementById: function (id) {
+              return id === 'heroWrap' ? wrap : null;
+            }
+          },
+          {
+            getItem: function () {
+              return null;
+            },
+            setItem: function () {}
+          }
+        );
+        w.ECGProfile.renderHero(
+          Object.assign(
+            {
+              hrvScore: 94,
+              dispRm: 72,
+              dispSd: 89,
+              expRmssd: 35,
+              expRHR: 62,
+              rhrEff: 60,
+              ageEntered: true,
+              analyzablePct: 97,
+              correctionRate: 1,
+              epochs: [],
+              profile: { age: 40 },
+              dfa1: 1,
+              longRec: false
+            },
+            over
+          )
+        );
+        return wrap.innerHTML;
+      };
+      var good = hero({ hrvLowConfidence: false });
+      var bad = hero({ hrvLowConfidence: true, hrvLowConfidenceReason: '61.22% of the intervals were replaced (limit 20%)' });
+      T.ok('CONTROL · a clean record of 94 reads Primed', /Primed/.test(good), good.slice(0, 300));
+      T.ok('the doubted record claims no reserve and no vagal tone', !/Primed|strong autonomic|favourable/.test(bad), bad.slice(0, 500));
+      T.ok('…it names the cause, and the number stays', /Low confidence · 61\.22%/.test(bad) && />94</.test(bad), bad.slice(0, 500));
+      T.ok('…and no subscore keeps a grade', /rs-val/.test(bad) && !/rs-val (ok|warn|bad)/.test(bad), bad.slice(0, 900));
+    });
+
     group('ECGDex app mutation-kill — the REAL survivors of the 2026-11-30 sweep', 'ecgdex-app · mutation-kill · absence-clock', function (T) {
       var src = String((env.sources || {})['ecgdex-app.js'] || '');
       T.ok('ANTI-VACUITY · ecgdex-app.js reaches this lane as text', src.length > 100000, src.length + ' chars');
@@ -65579,7 +65699,60 @@
       cap.renderGanglior(rSurge);
       var gHtml = String(el('gangBody').innerHTML);
       T.ok('L1727 · the surge pill counts the surge', /<b>1<\/b> autonomic_surge/.test(gHtml), (gHtml.match(/<b>\d+<\/b> autonomic_surge/) || [''])[0]);
-      T.ok('L1727 · …and the other pill counts the rest', /<b>0<\/b> stage transitions/.test(gHtml), (gHtml.match(/<b>\d+<\/b> stage transitions/) || [''])[0]);
+      T.ok('JAY-ECG-4 · …and a night with no stage event states no stage count', !/stage transitions/.test(gHtml), gHtml.slice(0, 300));
+      var rMix = baseR();
+      rMix.events = [
+        { impulse: 'movement_onset', t: null, _sec: 65, conf: 0.5, meta: {} },
+        { impulse: 'movement_onset', t: null, _sec: 3725, conf: 0.5, meta: {} },
+        { impulse: 'stage_rem', t: '02:00:00', _sec: 7200, conf: 0.5, meta: {} }
+      ];
+      cap.renderGanglior(rMix);
+      var mHtml = String(el('gangBody').innerHTML);
+      T.ok('JAY-ECG-4 · each pill counts its own impulse', /<b>1<\/b> stage transitions/.test(mHtml) && /<b>2<\/b> movement_onset/.test(mHtml), mHtml.slice(0, 400));
+      T.ok('JAY-ECG-2 · an event with no clock prints its distance from the first sample', mHtml.indexOf('>+1:05<') >= 0 && mHtml.indexOf('>+1:02:05<') >= 0, mHtml.slice(0, 600));
+      T.ok(
+        'JAY-ECG-2 · the word null is no time, and the sample line carries the value null',
+        !/ge-t">null</.test(mHtml) && mHtml.indexOf('"t":null') >= 0 && /no start time/.test(mHtml),
+        mHtml.slice(-500)
+      );
+      T.ok('CONTROL · a clocked event prints its clock, and a clocked night adds no such line', mHtml.indexOf('>02:00:00<') >= 0 && !/no start time/.test(gHtml));
+
+      /* JAY-ECG-3 · the tile and its line read one divisor. */
+      var rEdge = Object.assign(baseR(), { lowCoverage: true, coveragePct: 100, fileCoveragePct: 51.1, uncoveredEdgeMin: 26.5, fileSpanMin: 54.2, gapMin: 0, nGaps: 0 });
+      T.ok('JAY-ECG-3 · a file-edge shortfall prints the file share', /Coverage<\/div><div class="kpi-val bad">51\.1%/.test(tiles(rEdge)), (tiles(rEdge).match(/Coverage<\/div>[^]{0,60}/) || [''])[0]);
+      var rGapd = Object.assign(baseR(), { lowCoverage: true, coveragePct: 62, fileCoveragePct: 60, gapMin: 40, nGaps: 3 });
+      T.ok('CONTROL · a gap shortfall prints the beat-span share', /Coverage<\/div><div class="kpi-val bad">62%/.test(tiles(rGapd)));
+
+      /* JAY-ECG-5 · the grade reads the range that its own row prints. */
+      var rowOf = function (over, label) {
+        cap.renderTable(Object.assign(baseR(), over));
+        return (win.__summaryRows || []).filter(function (x) {
+          return x[0] === label;
+        })[0];
+      };
+      T.eq('JAY-ECG-5 · a breathing rate of 11.1 is outside 12-20, so no green mark', (rowOf({ respRate: 11.1 }, 'Resp rate') || [])[4], 'neutral');
+      T.eq('CONTROL · 12 is inside', (rowOf({ respRate: 12 }, 'Resp rate') || [])[4], 'ok');
+      var se = rowOf({ sampen: 2.612 }, 'SampEn') || [];
+      T.eq('JAY-ECG-5 · SampEn has no published band, so its row has no range and no grade', [se[3], se[4]], ['—', 'neutral']);
+      var crcOf = function (v) {
+        return (rowOf({ crc: Object.assign({}, rBoth.crc, { rsaEfficiencyRatio: v }) }, 'RSA efficiency') || [])[4];
+      };
+      T.eq('JAY-ECG-5 · RSA efficiency is graded at the 1.05 that the row prints', [crcOf(1.04), crcOf(1.05), crcOf(1.06)], ['neutral', 'ok', 'ok']);
+
+      /* JAY-ECG-6 · a record that doubts its beats grades nothing that rests on them. */
+      var noise = { hrvScore: 94, dispRm: 72, dispSd: 89, correctionRate: 61.22, analyzablePct: 68.9, hrvLowConfidence: true, hrvLowConfidenceReason: 'R' };
+      var nTiles = tiles(Object.assign(baseR(), noise));
+      var tone = function (html, label) {
+        return (new RegExp('<div class="kpi (\\w+)">\\s*<div class="kpi-label">[^]*?' + label + '<').exec(html.slice(html.lastIndexOf('<div class="kpi ', html.indexOf(label + '<')))) || [])[1];
+      };
+      ['HRV Score', 'Rest HR', 'VO₂max Est', 'rMSSD', 'SDNN'].forEach(function (l) {
+        T.eq('JAY-ECG-6 · low confidence: the ' + l + ' tile keeps its value and loses its grade', tone(nTiles, l), 'neutral');
+      });
+      T.eq('JAY-ECG-6 · …and the correction tile keeps its red', tone(nTiles, 'Correction'), 'bad');
+      T.eq('CONTROL · a clean night grades the score', tone(tiles(baseR()), 'HRV Score'), 'ok');
+      T.eq('JAY-ECG-6 · the table row agrees with the tile', (rowOf(noise, 'HRV Score') || [])[4], 'neutral');
+      T.eq('JAY-ECG-6 · …and so does the rMSSD row', (rowOf(Object.assign({ rmssd: 72 }, noise), 'rMSSD') || [])[4], 'neutral');
+      T.eq('JAY-ECG-6 · …while the correction row keeps its grade', (rowOf(noise, 'Correction') || [])[4], 'bad');
 
       /* L1745 — the stream caps at 160 rows and the footer states what is HIDDEN. Printing the
          total claimed 161 hidden while showing 160. */
@@ -107480,11 +107653,11 @@
         };
         var withV = function (over) {
           var v = Object.assign({}, base, over);
-          EP.validateRR = function () {
-            return v;
+          EP.validateNight = function () {
+            return { v: v, nn: NN, gapCutBeats: 0 };
           };
           var c = card({ nn: NN, deviceRR: asDev(NN), source: 'h10' });
-          delete EP.validateRR;
+          delete EP.validateNight;
           return c;
         };
         var full = withV({});
@@ -173594,7 +173767,7 @@
         return;
       }
       // A count of exported windows or of bus events states what the file holds. It grades no metric.
-      var COUNTS = ['qt.length', 'surges.length', 'ev.length - surges.length'];
+      var COUNTS = ['qt.length', 'surges.length', 'nStage', 'nMove'];
       function bare(text) {
         return text
           .split('<div class="gang-pill"')

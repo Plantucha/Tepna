@@ -1579,13 +1579,15 @@
     }
     return out;
   }
-  /* THE JUMP LIMIT of the 20 % test. The twin of `_pdJumpLimit` in pulsedex-dsp.js, with the same three
+  /* THE JUMP LIMIT of the 20 % test. The twin of `_pdJumpLimit` in pulsedex-dsp.js, with the same four
      constants; a test holds the two to the same flags. The limit is EC_JUMP_SCALE times the quartile
      deviation of the quiet beat-to-beat differences, over EC_JUMP_QUIET of them, and never above
      EC_JUMP_CAP of the local median. A difference is quiet when neither of its two intervals fails
-     the old rule. */
+     the old rule. A strong swing in a short record leaves too few quiet differences. The scale then
+     comes from all differences between two intervals in range, and from EC_JUMP_MIN of them at least. */
   const EC_JUMP_SCALE = 7,
     EC_JUMP_QUIET = 91,
+    EC_JUMP_MIN = 30,
     EC_JUMP_CAP = 0.4;
   /** Linear percentile of a sorted array, as numpy's default. @param {Float64Array} w @param {number} p */
   const _ecPct = (w, p) => {
@@ -1595,17 +1597,22 @@
     return w[lo] + (w[hi] - w[lo]) * (x - lo);
   };
   /** @param {ArrayLike<number>} v @param {Uint8Array} f old flags @param {Float64Array} m local medians
-   *  @returns {{d:Float64Array, th:Float64Array}|null} null with too few quiet differences */
-  function _ecJumpLimit(v, f, m) {
+   *  @param {Uint8Array} hard 1 where the interval is out of range, below the SQI floor or across a gap
+   *  @returns {{d:Float64Array, th:Float64Array}|null} null with fewer than EC_JUMP_MIN differences in range */
+  function _ecJumpLimit(v, f, m, hard) {
     const n = v.length,
-      d = new Float64Array(n + 1),
-      g = [];
+      d = new Float64Array(n + 1);
+    let g = [];
     for (let i = 1; i < n; i++) d[i] = v[i] - v[i - 1];
     for (let i = 0; i < n; i++) if (!f[i] && !(i > 0 && f[i - 1]) && isFinite(d[i])) g.push(i);
+    if (g.length < EC_JUMP_QUIET) {
+      g = [];
+      for (let i = 1; i < n; i++) if (!hard[i] && !hard[i - 1] && isFinite(d[i])) g.push(i);
+      if (g.length < EC_JUMP_MIN) return null;
+    }
     const L = g.length;
-    if (L < EC_JUMP_QUIET) return null;
-    const H = EC_JUMP_QUIET >> 1,
-      w = new Float64Array(EC_JUMP_QUIET),
+    const H = Math.min(EC_JUMP_QUIET >> 1, L - 1), // the reflection below needs H < L
+      w = new Float64Array(2 * H + 1),
       q = new Float64Array(L);
     for (let j = 0; j < L; j++) {
       for (let k = -H; k <= H; k++) {
@@ -1702,6 +1709,7 @@
     const _med = new Float64Array(n),
       _rb = new Uint8Array(n),
       _ect = new Uint8Array(n),
+      _hard = new Uint8Array(n),
       _old = new Uint8Array(n);
     for (let k = 0; k < n; k++) {
       const seg = [];
@@ -1717,14 +1725,15 @@
       _med[k] = med;
       _rb[k] = rangeBad ? 1 : 0;
       _ect[k] = ectopic ? 1 : 0;
-      _old[k] = spansGap[k] || rangeBad || ectopic ? 1 : 0;
+      _hard[k] = spansGap[k] || rangeBad ? 1 : 0;
+      _old[k] = _hard[k] || ectopic ? 1 : 0;
     }
     /* THE 20 % TEST CORRECTS A BEAT ONLY BESIDE A SUDDEN JUMP — the PulseDex rule, held once against
        slpdb by a stamped read (PASS; Kestrel #18023, #18025). A smooth swing of a strong rhythm change
        is a real beat. An interval that fails the SQI floor or the 300-2000 ms range is corrected as
-       before, and with too few quiet differences the old rule applies. */
+       before, and with fewer than EC_JUMP_MIN differences in range the old rule applies. */
     const replaced = new Uint8Array(n); // the slots that got a new value; `corrected` also marks a slot that kept its own
-    const _jl = _ecJumpLimit(rr, _old, _med);
+    const _jl = _ecJumpLimit(rr, _old, _med, _hard);
     for (let k = 0; k < n; k++) {
       const med = _med[k],
         rangeBad = _rb[k] === 1;
@@ -4684,6 +4693,7 @@
     const { sqi, rr, terms: sqiTerms, ecgRail, flatSpans } = computeSQI(int16, fs, peaks, times, peaksB);
     prog(56, 'Gating + NN interpolation…');
     const nnRes = buildNN(times, rr, sqi);
+    const _hrvConf = hrvConfidence(nnRes.analyzablePct, nnRes.correctionRate);
     // TCH-FUSED-ROBUST-HAT: exclude SUSTAINED-artifact windows the per-beat gate misses (a burst of
     // spurious detections passes SQI≥0.30 individually yet is collectively nonsense). beatConfidence
     // fires only where beat-density is an upper outlier AND SQI is depressed (both vs the record's own
@@ -5732,6 +5742,8 @@
          dash owes the reader the cause of it. `buildNN` names each one. */
       analyzablePctReason: nnRes.analyzablePctReason,
       correctionRate: nnRes.correctionRate,
+      hrvLowConfidence: _hrvConf.low,
+      hrvLowConfidenceReason: _hrvConf.reason,
       nCorrected: nnRes.nCorrected,
       nEctopyCorrected: nnRes.nEctopyCorrected,
       nLongShortCorrected: nnRes.nLongShortCorrected,
@@ -6077,6 +6089,36 @@
       selfHR: selfMean != null && selfMean > 0 ? +(60000 / selfMean).toFixed(1) : null,
       devHR: devMean != null && devMean > 0 ? +(60000 / devMean).toFixed(1) : null
     };
+  }
+
+  /* ONE TRAIN FOR EVERY COMPARISON WITH THE STRAP (JAY-ECG-1). An interval that spans a dropout is
+     no interval, and `validateRR` cannot see that: it receives numbers alone. The export cut those
+     intervals and the validation card and the cohort worker did not, so one dropout graded the
+     detector "off" on a night that agreed with the strap. Every caller comes here, and no caller
+     gives `validateRR` a node train itself. */
+  function validateNight(r, deviceRR) {
+    if (!r || !Array.isArray(r.nn)) return null;
+    const dev = deviceRR || r.deviceRR;
+    const mask = Array.isArray(r.nnSpansGap) && r.nnSpansGap.length === r.nn.length ? r.nnSpansGap : null;
+    const nn = mask ? r.nn.filter((_, i) => !mask[i]) : r.nn;
+    const v = validateRR(nn, dev);
+    return v ? { v, nn, gapCutBeats: r.nn.length - nn.length } : null;
+  }
+
+  /* THE RECORD'S OWN DOUBT ABOUT ITS HRV (JAY-ECG-6). A record of random noise read "ANS Readiness
+     94 · Primed": the score knew the rMSSD and nothing about the beats under it. The two limits are
+     the PpgDex rule (`hrvLowConfidence` there): under 60 % of the night analyzable, or more than
+     20 % of the intervals replaced. An absent share is doubt too, and it is named as absent. The
+     number stays; the grade and the verdict words do not. */
+  const HRV_MIN_ANALYZABLE_PCT = 60,
+    HRV_MAX_CORRECTED_PCT = 20;
+  function hrvConfidence(analyzablePct, correctionRate) {
+    const why = [];
+    if (!Number.isFinite(analyzablePct)) why.push('the analyzable share was not measured');
+    else if (analyzablePct < HRV_MIN_ANALYZABLE_PCT) why.push('only ' + analyzablePct + '% of the record is analyzable (limit ' + HRV_MIN_ANALYZABLE_PCT + '%)');
+    if (!Number.isFinite(correctionRate)) why.push('the correction rate was not measured');
+    else if (correctionRate > HRV_MAX_CORRECTED_PCT) why.push(correctionRate + '% of the intervals were replaced (limit ' + HRV_MAX_CORRECTED_PCT + '%)');
+    return { low: why.length > 0, reason: why.length ? why.join(' · ') : null };
   }
 
   /* ── PER-BEAT alignment against the strap's OWN detector (2026-08-13) ───────────────────────────
@@ -7876,6 +7918,8 @@
         /* ∅ The key exists only on a record whose statistics all refused, so no other export moves. */
         ...(r.hrvAbsentReason ? { absentReason: r.hrvAbsentReason } : {}),
         time: {
+          /* The key exists only on a record that doubts its own HRV; the Integrator already reads it. */
+          ...(r.hrvLowConfidence ? { lowConfidence: true, lowConfidenceReason: r.hrvLowConfidenceReason } : {}),
           hr: r.dispHr,
           meanRR: r.meanRR,
           medianRR: r.medianRR,
@@ -8449,6 +8493,8 @@
     analyze,
     classifyMode,
     validateRR,
+    validateNight,
+    hrvConfidence,
     alignFirmwareRR,
     firmwareRREpochs,
     validateHR,
@@ -12207,16 +12253,16 @@
          published dRMSSDPct at 65 797.8 against 7.1 % on the gap-cut train; a consumer reading
          `validation` as "does our detector agree with the strap" got NO on every gappy night for a
          reason that had nothing to do with either detector. `gapCutBeats` says how many were cut. */
-      const _gapMask = Array.isArray(r.nnSpansGap) && r.nnSpansGap.length === r.nn.length ? r.nnSpansGap : null;
-      const _nnCut = _gapMask ? r.nn.filter((_, i) => !_gapMask[i]) : r.nn;
-      const _v = validateRR(_nnCut, r.deviceRR);
-      if (_v) {
+      const _night = validateNight(r);
+      if (_night) {
+        const _v = _night.v,
+          _nnCut = _night.nn;
         const _al = alignFirmwareRR(_nnCut, r.deviceRR, { fs: r.fs });
         out.validation = {
           source: 'device-rr',
           beatsCompared: _v.nSelf,
           // intervals the node marked as straddling a dropout, excluded from BOTH legs of this block
-          gapCutBeats: r.nn.length - _nnCut.length,
+          gapCutBeats: _night.gapCutBeats,
           nDevice: _v.nDev,
           /* The refusal and the absent count travel WHEN PRESENT, the no-null-key discipline this
              block already applies above, so a measuring night keeps today's bytes. */
@@ -12339,6 +12385,8 @@
         /* ∅ The key exists only on a record whose statistics all refused, so no other export moves. */
         ...(r.hrvAbsentReason ? { absentReason: r.hrvAbsentReason } : {}),
         time: {
+          /* The key exists only on a record that doubts its own HRV; the Integrator already reads it. */
+          ...(r.hrvLowConfidence ? { lowConfidence: true, lowConfidenceReason: r.hrvLowConfidenceReason } : {}),
           hr: nz(r.dispHr),
           meanRR: nz(r.meanRR),
           sdnn: nz(r.dispSd),

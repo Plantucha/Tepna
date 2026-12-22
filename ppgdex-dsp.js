@@ -9559,7 +9559,7 @@
       // 0 confidence and the refusal was erased by its own rounding. `r2n` carries the null out.
       /* API sweep F015 — a stampless record has no wall clock. `t` is null, as ECGDex writes it, and
          the sort keeps the relative second beside each event so the order still holds. */
-      const e = { t: tMs != null ? fmtClockSec(tMs) : null, tMs, impulse, node, conf: r2n(conf), sqi: sqiVal !== undefined ? sqiVal : null, meta: meta || undefined };
+      const e = { t: tMs != null ? fmtClockSec(tMs) : null, tMs, _sec: relSec, impulse, node, conf: r2n(conf), sqi: sqiVal !== undefined ? sqiVal : null, meta: meta || undefined };
       _relOf.set(e, relSec);
       ev.push(e);
     }
