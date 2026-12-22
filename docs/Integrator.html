@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="e819357020ce" data-compute-hash="b96b1b33b60b"><head>
+<html lang="en" data-manifest-hash="8f64312da6cb" data-compute-hash="d6d05c865368"><head>
 <!--
   Integrator.src.html — Tepna
   Copyright 2026 Michal Planicka
@@ -9,7 +9,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'self' (NOT 'none') — this bundle fetches committed LOCAL sample files; 'self' still blocks every REMOTE origin. object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-4sn4Sqq6q0OCwTNDDeHkwCXHqiOcvaV/8WwxOI4V5Kw=' 'sha256-5cxlMd7eVvHUvvxwcSPRTF/Ch5ga2TSym2p734ylWW0=' 'sha256-5iF2rvdoK2istqKi+MCBsufFgjWSjSu+dvUcFAmXpDE=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-99eY1jVSYPLpnQ+wz+f1BnoT8DwtH6EA0JwgxKWmpA0=' 'sha256-B4+TSPtldCcuKazr3rG84DwnG8eLYrgt476Lzo/CWnQ=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-gBL/KDi8bugztm96NhwhjQS7rj3kNJGgizgjC7VFIy4=' 'sha256-kNfsrD7pPGGYnK78rgGMyIPE9KcgfIY1AabNhN2/BTk=' 'sha256-ktSH18HYZa3oS/S2BE7jKxmcGkiYMmBNmHwTR9ntN1w=' 'sha256-lQL3mqZR+23U1AytzsLBC9QZz1zZuTH93K75PnfdrQQ=' 'sha256-ngt1OOreml1RdJTleLnBVnUR65lhvom8zplqDNWYjMk=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-z9OjHF6Ppt7iIsMfxZSWc3WdPQ1vU4HezDbd1ODkkSM='; connect-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-4sn4Sqq6q0OCwTNDDeHkwCXHqiOcvaV/8WwxOI4V5Kw=' 'sha256-5cxlMd7eVvHUvvxwcSPRTF/Ch5ga2TSym2p734ylWW0=' 'sha256-5iF2rvdoK2istqKi+MCBsufFgjWSjSu+dvUcFAmXpDE=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-99eY1jVSYPLpnQ+wz+f1BnoT8DwtH6EA0JwgxKWmpA0=' 'sha256-B4+TSPtldCcuKazr3rG84DwnG8eLYrgt476Lzo/CWnQ=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-gBL/KDi8bugztm96NhwhjQS7rj3kNJGgizgjC7VFIy4=' 'sha256-k46v1XtDtVAmTvdtQN7vd/0jfy1K6Q+h3x2/WQlkcNo=' 'sha256-kNfsrD7pPGGYnK78rgGMyIPE9KcgfIY1AabNhN2/BTk=' 'sha256-ktSH18HYZa3oS/S2BE7jKxmcGkiYMmBNmHwTR9ntN1w=' 'sha256-lQL3mqZR+23U1AytzsLBC9QZz1zZuTH93K75PnfdrQQ=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-z9OjHF6Ppt7iIsMfxZSWc3WdPQ1vU4HezDbd1ODkkSM='; connect-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>Integrator · Fusion Layer · v3.13.0</title>
@@ -8594,6 +8594,7 @@ function adaptEnvelopeNode(json, node, filename) {
     // in the DSP's spectral path, so it is normalized to null here rather than published as 0 bpm.
     summary.respRateBrpm = _hf.respRate != null && _hf.respRate > 0 ? _hf.respRate : null;
     summary.respRateMethod = summary.respRateBrpm != null ? _hf.respRateMethod || 'RSA (ECG)' : null;
+    if (summary.respRateBrpm == null) summary.respRateReason = _hf.respRateReason || null;
     summary.hrvWindow = 'wholeRecord';
     summary.hrvUnits = 'ms';
     summary.sdnnEpochMedian = _ht.sdnn != null ? _ht.sdnn : null; // the overnight display value (rep 5-min)
@@ -8751,6 +8752,7 @@ function adaptEnvelopeNode(json, node, filename) {
     if (summary.respRateBrpm == null) {
       summary.respRateBrpm = _frq.respRate != null && _frq.respRate > 0 ? _frq.respRate : null;
       summary.respRateMethod = summary.respRateBrpm != null ? _frq.respRateMethod || 'RSA (PPG)' : null;
+      if (summary.respRateBrpm == null) summary.respRateReason = _frq.respRateReason || null;
     }
     /* DEEP-AUDIT-2026-07-11 §14: HRVDex — THE HRV node — could never join the HRV consensus. Its export
        writes per-reading HRV under `measurements[]` (the 2026-07-04 SELF-INGEST enrichment); this chain
@@ -8886,6 +8888,12 @@ function adaptEnvelopeNode(json, node, filename) {
     summary.mode = json.metrics && json.metrics.mode != null ? json.metrics.mode : null;
     summary.estAHI = cm.residualAHI != null ? cm.residualAHI : null; // device-scored AHI — strongest apnea truth in the bus
     summary.ahiSource = 'device-scored';
+    /* INTEGRATOR-COMPARATORS A1 — the breathing rate of the mask-on hours. The PAP device derives it
+       from its own flow sensor, so it is the reference that the surrogates of the other nodes answer to.
+       It is a rate the DEVICE states: this node counts no breath in the flow. */
+    summary.respRateBrpm = cm.respRateMedian != null && cm.respRateMedian > 0 ? cm.respRateMedian : null;
+    summary.respRateMethod = summary.respRateBrpm != null ? cm.respRateMethod || 'cpap-flow' : null;
+    if (summary.respRateBrpm == null) summary.respRateReason = cm.respRateReason || null;
     // body-position passthrough if a future PAP firmware embeds it in event meta
     summary.posture = _ecgPostureSeries(json, t0Ms);
   }
@@ -8924,6 +8932,7 @@ function adaptEnvelopeNode(json, node, filename) {
        leg at `:366` twelve lines up has always read `_hf.respRateMethod`. Two sibling call sites
        behaving differently was the tell; they now behave the same. */
     summary.respRateMethod = summary.respRateBrpm != null ? mo.respRateMethod || 'chest-ACC (thoraco-abdominal)' : null;
+    if (summary.respRateBrpm == null) summary.respRateReason = mo.respRateReason || null;
     summary.motionSqi = mo.sqi != null ? mo.sqi : null;
     summary.effortSeries = _motionEffortSeries(json, t0Ms);
     summary.effortCadenceSec = mo.effortCadenceSec != null ? mo.effortCadenceSec : null;
@@ -12280,6 +12289,8 @@ function gateHRVByMotion(recs, winMs) {
    Returns null below 2 sources — a "fusion" of one estimate is just that estimate.
    EMERGING tier. Agreement band from Ryser 2022 [R22]: chest-ACC RR validates to ~1.8 br/min vs RIP. */
 var RR_AGREE_BRPM = 2.0;
+/* The four nodes that can state a breathing rate (INTEGRATOR-COMPARATORS A1). */
+var RESP_RATE_NODES = { CPAPDex: 1, ECGDex: 1, PpgDex: 1, MotionDex: 1 };
 // OXYDEX-PULSE-RESOURCING §Phase 2 — the finger-waveform-vs-ring-1 Hz pulse-HR agreement band.
 // Measured on the real tri-device corpus: the O2Ring waveform tracks the ring's own field to a
 // median 0.4 bpm and the paired chest ECG to ~1 bpm (docs/O2RING-FINGER-ROUNDTRIP-2026-07-20.md),
@@ -12656,6 +12667,7 @@ function fuseRespirationRate(recs) {
      suppressing it would lose information — what is withdrawn is the claim of independence. */
   var famOf = function (m) {
     var t = String(m || '').toLowerCase();
+    if (/cpap-flow/.test(t)) return 'cpap-flow';
     if (/rsa|hf[- ]peak/.test(t)) return 'RSA';
     if (/acc|thoraco/.test(t)) return 'chest-ACC';
     return 'other';
@@ -12701,12 +12713,37 @@ function fuseRespirationRate(recs) {
     .map(function (s) {
       return s.node;
     });
+  /* INTEGRATOR-COMPARATORS A1 — THE REFERENCE. Every other corner is a surrogate for breathing, and the
+     PAP device measures the airflow. When its rate is one of the sources, the block names it and gives
+     each surrogate its difference from it. The consensus does not move: a reference on the same night
+     says which corner is off, and a median that switched its rule by night would not compare. Without a
+     PAP rate the reference is null, and no source carries a difference (∅: never a 0). */
+  var refSrc =
+    sources.filter(function (s) {
+      return famOf(s.method) === 'cpap-flow';
+    })[0] || null;
+  /* ∅ A NODE THAT COULD HAVE ANSWERED AND DID NOT IS NAMED, with the reason its own export gives. Only
+     a record that may share the time of a source counts, so another night is never listed here. */
+  var absentSources = [];
+  recs.forEach(function (r) {
+    if (!RESP_RATE_NODES[r.node] || seenNode[r.node] || r.dateUnknown) return;
+    var beside = sources.some(function (s) {
+      return _mayOverlap(r, s.rec);
+    });
+    if (!beside) return;
+    seenNode[r.node] = 1;
+    absentSources.push({ node: r.node, reason: (r.summary && r.summary.respRateReason) || 'no-resp-rate-in-export' });
+  });
   var srcOut = sources.map(function (s) {
-    return { node: s.node, method: s.method, brpm: s.brpm };
+    var o = /** @type {any} */ ({ node: s.node, method: s.method, brpm: s.brpm });
+    if (refSrc && s !== refSrc) o.vsReferenceBrpm = +(s.brpm - refSrc.brpm).toFixed(1);
+    return o;
   });
   return {
     sources: srcOut,
     n: srcOut.length,
+    reference: refSrc ? { node: refSrc.node, method: refSrc.method, brpm: refSrc.brpm } : null,
+    absentSources: absentSources,
     // §3.4 — n is DISTINCT observers on one overlapping group; false ⇒ a window was unknown, so the
     // simultaneity is unverified rather than proven.
     overlapVerified: ovAllVerified,
