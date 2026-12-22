@@ -112,8 +112,8 @@
       },
       "sourceChannel": "O2Ring:ppg",
       "code": {
-        "manifestHash": "8d8b73877e6d",
-        "computeHash": "eb61ca80795f"
+        "manifestHash": "dc2d25fc3cd3",
+        "computeHash": "32eccfb842fb"
       },
       "evidence": {
         "envelopeRef": null,
@@ -142,8 +142,8 @@
       },
       "sourceChannel": "O2Ring:ppg",
       "code": {
-        "manifestHash": "8d8b73877e6d",
-        "computeHash": "eb61ca80795f"
+        "manifestHash": "dc2d25fc3cd3",
+        "computeHash": "32eccfb842fb"
       },
       "evidence": {
         "envelopeRef": null,
@@ -683,6 +683,7 @@
         "rmssd": 12.8,
         "sdnn": 13.4,
         "lfhf": 0.41,
+        "resp": 23.94,
         "spanSec": 38.72,
         "coveredSpanSec": 38.72,
         "maxBeatGapSec": 1.25,
