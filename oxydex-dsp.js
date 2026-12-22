@@ -3572,6 +3572,17 @@
   }
 
   // Breathing Irregularity — CV of inter-nadir intervals
+  /* A SHAPE LABEL NEEDS A MINIMUM COUNT. Five labels below name the shape of a set of events, and each
+     one printed over three or four events. The floor is the count that a nadir trend already needs
+     (`NADIR_TREND_MIN_N`), stated here and not derived from the night. It is an engineering floor and
+     not a literature value. Its basis: events that fall at random give a `Regular` interval label in
+     11 % of draws at 3 intervals, in 4 % at 4, and in 0.1 % at 8 (40 000 draws of exponential
+     intervals, population SD, CV under 0.3). The number, its spread and its count still publish. */
+  var SHAPE_LABEL_MIN_N = 8;
+  function _shapeLabel(n, label) {
+    if (n != null && n >= SHAPE_LABEL_MIN_N) return label;
+    return 'Too few events for a label (' + (n == null ? 'count unknown' : n) + ' of ' + SHAPE_LABEL_MIN_N + ')';
+  }
   function computeBreathingIrregularity(desat, rows, blArr, odiDrop) {
     if (!rows || rows.length < 60) return null;
     var spo2 = rows.map(function (r) {
@@ -3599,7 +3610,7 @@
     );
     var biCV = iMean > 0 ? +((iSD / iMean) * 100).toFixed(1) : null;
     var label = biCV === null ? '—' : biCV < 30 ? 'Regular' : biCV < 60 ? 'Variable' : 'Irregular';
-    return { biCV: biCV, biLabel: label };
+    return { biCV: biCV, biLabel: biCV === null ? label : _shapeLabel(intervals.length, label), biN: intervals.length };
   }
 
   // OxyCrash — count of SpO2 drops >5% in <30s (rapid acute dips)
@@ -3675,7 +3686,9 @@
     if (!slopes || !slopes.meanRecSlope || slopes.meanRecSlope === 0) return null;
     var asym = +(Math.abs(slopes.meanDipSlope) / Math.abs(slopes.meanRecSlope)).toFixed(3);
     var label = asym > 1.5 ? 'Abrupt (obstructive)' : asym > 0.7 ? 'Symmetric' : 'Gradual (central)';
-    return { desatAsym: asym, asymLabel: label };
+    /* The recovery mean is the one over fewer events: a last event can end before it recovers. */
+    var asymN = slopes.meanRecSlopeN == null ? null : slopes.meanRecSlopeN;
+    return { desatAsym: asym, asymLabel: _shapeLabel(asymN, label), asymN: asymN };
   }
 
   // ═══════════════════════════════════════════════════════════════
@@ -8809,7 +8822,13 @@
     ).toFixed(2);
     var min_ = +Math.min.apply(null, ratios).toFixed(2);
     var max_ = +Math.max.apply(null, ratios).toFixed(2);
-    return { o2hrEff: mean, o2hrEffMin: min_, o2hrEffMax: max_, o2hrEffN: ratios.length, o2hrEffLabel: mean < 0.3 ? 'Blunted arousal response' : mean < 0.8 ? 'Moderate' : 'Robust response' };
+    return {
+      o2hrEff: mean,
+      o2hrEffMin: min_,
+      o2hrEffMax: max_,
+      o2hrEffN: ratios.length,
+      o2hrEffLabel: _shapeLabel(ratios.length, mean < 0.3 ? 'Blunted arousal response' : mean < 0.8 ? 'Moderate' : 'Robust response')
+    };
   }
 
   // ── 10. Conditional SpO2 Mean (motion vs no-motion) ──────────────
@@ -8959,7 +8978,7 @@
       ieiMeanSec: +mean.toFixed(1),
       ieiSDsec: +sd.toFixed(1),
       ieiCV: cv,
-      ieiLabel: cv !== null && cv < 0.3 ? 'Regular (PB/CS pattern)' : cv !== null && cv > 0.8 ? 'Highly variable (OA/mixed)' : 'Moderate variability',
+      ieiLabel: _shapeLabel(intervals.length, cv !== null && cv < 0.3 ? 'Regular (PB/CS pattern)' : cv !== null && cv > 0.8 ? 'Highly variable (OA/mixed)' : 'Moderate variability'),
       // The population these three describe, and the intervals no duration placed on the clock.
       ieiN: intervals.length,
       ieiDurationAbsent: durAbsent
@@ -8995,7 +9014,8 @@
       recovSlopeMean: +mean.toFixed(3),
       recovSlopeSD: +sd.toFixed(3),
       recovSlopeCV: cv,
-      recovSlopeCVlabel: cv > 0.6 ? 'High variability (inconsistent arousal)' : cv > 0.3 ? 'Moderate' : 'Consistent arousal'
+      recovSlopeN: slopes.length,
+      recovSlopeCVlabel: _shapeLabel(slopes.length, cv > 0.6 ? 'High variability (inconsistent arousal)' : cv > 0.3 ? 'Moderate' : 'Consistent arousal')
     };
   }
 

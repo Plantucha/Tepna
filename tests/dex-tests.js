@@ -94651,8 +94651,8 @@
       // ── Sharpened after first kill-verify: the null-pins above pass THROUGH these guards both
       //    ways, so the mutants needed inputs that reach the clause itself.
       T.eq('a slopes OBJECT with a null recovery leg still refuses — null, not NaN asymmetry', B.computeDesatAsymmetry({ meanDipSlope: -2, meanRecSlope: null }), null);
-      out = B.computeDesatAsymmetry({ meanDipSlope: -3, meanRecSlope: 1.5 });
-      T.eq('dip 3x recovery reads asym 2, labelled obstructive', JSON.stringify(out), '{"desatAsym":2,"asymLabel":"Abrupt (obstructive)"}');
+      out = B.computeDesatAsymmetry({ meanDipSlope: -3, meanRecSlope: 1.5, meanRecSlopeN: 8 });
+      T.eq('dip 3x recovery reads asym 2, labelled obstructive', JSON.stringify(out), '{"desatAsym":2,"asymLabel":"Abrupt (obstructive)","asymN":8}');
       T.eq('buildEpochSeries(null rows) is an empty grid, not a crash', JSON.stringify(O.buildEpochSeries(null, 0)), '[]');
       T.eq('…and a missing t0Ms refuses the grid too — epochs need the anchor', JSON.stringify(O.buildEpochSeries([{ tMs: 0, hr: 60 }], null)), '[]');
 
@@ -155319,6 +155319,25 @@
       ['oxydex-render.js', 'oxydex-fusion.js'].forEach(function (f) {
         T.ok(f + ' prints what drives the readiness tier', /karv\.readinessDriver/.test(nbSrc[f] || ''), f);
       });
+      /* ── a shape label needs a minimum count ── */
+      var LB = env.OxyDex && env.OxyDex._bare;
+      T.ok('the OxyDex internals are in the realm', !!(LB && LB.computeIEI && LB.computeRecoverySlopeCV && LB.computeDesatAsymmetry), 'absent');
+      if (LB && LB.computeIEI) {
+        var evs = function (n, gap) {
+          var out = [];
+          for (var q = 0; q < n; q++) out.push({ startIdx: q * gap, endIdx: q * gap + 20, duration: 20, recoverySlope: 0.5 });
+          return { events: out };
+        };
+        var few = LB.computeIEI(evs(8, 90)),
+          enough = LB.computeIEI(evs(9, 90));
+        T.eq('7 even intervals give no Regular label', few && few.ieiLabel, 'Too few events for a label (7 of 8)');
+        T.eq('…and the spread still publishes with its count', JSON.stringify([few && few.ieiCV, few && few.ieiN]), '[0,7]');
+        T.eq('CONTROL · 8 even intervals do', enough && enough.ieiLabel, 'Regular (PB/CS pattern)');
+        T.eq('5 recovery slopes name no arousal pattern', LB.computeRecoverySlopeCV(evs(5, 90)).recovSlopeCVlabel, 'Too few events for a label (5 of 8)');
+        T.eq('CONTROL · 8 do', LB.computeRecoverySlopeCV(evs(8, 90)).recovSlopeCVlabel, 'Consistent arousal');
+        T.eq('a slope ratio with no stated count names no mechanism', LB.computeDesatAsymmetry({ meanDipSlope: 2, meanRecSlope: 1 }).asymLabel, 'Too few events for a label (count unknown of 8)');
+      }
+      T.eq('each of the five shape labels goes through the one floor', ((nbSrc['oxydex-dsp.js'] || '').match(/[^n] _shapeLabel\(/g) || []).length, 5);
       /* ── the coverage writer counts what it cannot place ── */
       var DE = env.DexExport,
         t0 = U(2026, 6, 23, 22, 0, 0),
