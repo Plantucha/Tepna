@@ -11396,10 +11396,7 @@
                WHOLE-RECORD deliberately, not the epoch median: respiration is being reported as ONE
                number for the recording, and `fq` is the whole-record spectrum — the same scale ECGDex
                reports its `respRate` on, which is what makes the two comparable in the fusion. The
-               epoch-scale values stay available per-epoch in `timeseries.epochs[].respRate`.
-               🔴 CORRECTED 2026-12-12 (MET-2) — they do not. The `timeseries.epochs` projection below
-               is a whitelist and names no `respRate`, so the epoch rate never leaves the node. The
-               whole-record key here is the only rate this export carries. */
+               epoch-scale values ride on `timeseries.epochs[].resp`, the name ECGDex uses there. */
             respRate: nz(fq.respRate),
             respRateMethod: fq && fq.respRate != null ? 'RSA (HF-peak of RR spectrum)' : null,
             /* MET-2 · the cause beside a null rate. `r.freq` is null when `lombScargle` refused under 8
@@ -11469,6 +11466,8 @@
             rmssd: nz(e.rmssd),
             sdnn: nz(e.sdnn),
             lfhf: nz(e.lfhf),
+            /* INTEGRATOR-COMPARATORS A1 — the epoch rate (HF peak, RSA), under the name of ECGDex. */
+            resp: nz(e.respRate),
             /* #11 — `lfhf` leaves the node with the span it was computed over, so a consumer never
                has to read the 5-min window as the support. A band with no resolvable bin in it is
                null and names why. */
