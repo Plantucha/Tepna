@@ -1412,18 +1412,53 @@ export const RESIDUE_FIXED_RE = /^[ \t>*_`-]*Residue-fixed:[ \t]*(.+?)[ \t*_`]*$
 export const RESIDUE_DECL_LINE_RE = /^[ \t>*_`-]*Residue-fixed:[ \t]*(.*?)[ \t*_`]*$/;
 export const RESIDUE_KEY_RE = /^\d{4}-\d{2}-\d{2}-[a-z0-9][a-z0-9-]*$/;
 export const CLOSE_BRANCH_PREFIX = 'claude/residue-close-walker-';
+/* THE LINES OF A BODY THAT ARE NOT INSIDE A CODE FENCE. A fence quotes text, and a quoted declaration
+   is an example. A fence opens on a line that starts with three or more backticks or tildes, and the
+   same mark with at least that length closes it. */
+export function linesOutsideFences(body) {
+  const out = [];
+  let fence = null;
+  for (const line of String(body || '').split(/\r?\n/)) {
+    const m = /^[ \t>]*(`{3,}|~{3,})/.exec(line);
+    if (fence) {
+      if (m && m[1][0] === fence[0] && m[1].length >= fence.length && /^[ \t>]*[`~]+[ \t]*$/.test(line)) fence = null;
+      continue;
+    }
+    if (m && !/^[ \t>]*(`{3,})[^`]*`/.test(line)) {
+      fence = m[1];
+      continue;
+    }
+    out.push(line);
+  }
+  return out;
+}
+/* A DECLARATION CLOSES A ROW ONLY WHEN EACH WORD AFTER THE COLON IS A KEY (board #19317 F2, Tern
+   #19382). The older reader took each key-shaped word on the line, so `Residue-fixed: none. Not
+   <key>, that row stays open.` closed the row that the line said was open, and so did `<key> (leg 1
+   only)`. A line that holds one word that is not a key now closes nothing, and
+   `tools/residue-promises.mjs` reports it as a declaration that no mechanism can reach. Measured by
+   Tern on the live bodies: the strict rule keeps 39 of 39 declaration lines. */
 export function parseResidueFixed(body) {
   const keys = [];
-  for (const m of String(body || '').matchAll(RESIDUE_FIXED_RE))
-    for (const k of m[1].split(/[\s,]+/).map((s) => s.replace(/`/g, '').trim())) if (RESIDUE_KEY_RE.test(k) && !keys.includes(k)) keys.push(k);
+  for (const line of linesOutsideFences(body)) {
+    const m = RESIDUE_DECL_LINE_RE.exec(line);
+    if (!m) continue;
+    const words = m[1]
+      .split(/[\s,]+/)
+      .map((w) => w.replace(/`/g, '').trim())
+      .filter(Boolean);
+    if (!words.length || !words.every((w) => RESIDUE_KEY_RE.test(w))) continue;
+    for (const k of words) if (!keys.includes(k)) keys.push(k);
+  }
   return keys;
 }
 /* Every line a body MEANT as a declaration, with the keys that read out of it. A line whose keys come
    back empty names a row that no mechanism can reach, and the parser above drops it in silence.
-   `tools/residue-promises.mjs` reports that line instead. */
+   `tools/residue-promises.mjs` reports that line instead. A line inside a code fence is a quotation,
+   so it is not a declaration here either. */
 export function residueDeclLines(body) {
   const out = [];
-  for (const line of String(body || '').split(/\r?\n/)) {
+  for (const line of linesOutsideFences(body)) {
     const m = RESIDUE_DECL_LINE_RE.exec(line);
     if (m) out.push({ line: line.trim(), keys: parseResidueFixed(line) });
   }
@@ -1868,6 +1903,26 @@ function selftest() {
     if (a !== b) throw new Error(`${m}: ${a} !== ${b}`);
   };
   eq(classify(mk({}), req).state, 'green', 'green draft');
+  /* ── A DECLARATION THAT SAYS "NOT" CLOSES NOTHING (board #19317 F2). Each plant closed a row on main. ── */
+  {
+    const K = '2026-01-03-open-reachable';
+    const K2 = '2026-01-04-second-row';
+    const n = (body) => parseResidueFixed(body).length;
+    eq(n(`Residue-fixed: ${K}`), 1, 'CONTROL: a plain declaration names its key');
+    eq(n(`Residue-fixed: ${K}, ${K2}`), 2, 'CONTROL: two keys with a comma');
+    eq(n(`Residue-fixed: \`${K}\` \`${K2}\``), 2, 'CONTROL: two keys in backticks');
+    eq(n(`**Residue-fixed: ${K}**`), 1, 'CONTROL: a bold whole-line declaration');
+    eq(n(`Residue-fixed: none. Not ${K}, that row stays open.`), 0, 'a line that says the row is NOT fixed closes nothing');
+    eq(n(`Residue-fixed: ${K} (leg 1 only; leg 2 stays open)`), 0, 'a key with a condition after it closes nothing');
+    eq(n(`Residue-fixed: ${K} and ${K2}`), 0, 'a word between two keys closes nothing');
+    eq(n(`Text.\n\n\`\`\`\nResidue-fixed: ${K}\n\`\`\`\n`), 0, 'a declaration inside a code fence is a quotation');
+    eq(n(`~~~text\nResidue-fixed: ${K}\n~~~\n\nResidue-fixed: ${K2}`), 1, 'the declaration after a closed fence is read');
+    eq(parseResidueFixed(`\`\`\`\nResidue-fixed: ${K}\n\`\`\`\nResidue-fixed: ${K2}`)[0], K2, 'and it is the key outside the fence');
+    eq(n(`Use \`\`\`x\`\`\` here.\nResidue-fixed: ${K}`), 1, 'a code span of three backticks on one line opens no fence');
+    const decl = residueDeclLines(`Residue-fixed: none. Not ${K}.\n\n\`\`\`\nResidue-fixed: ${K2}\n\`\`\``);
+    eq(decl.length, 1, 'the line that closes nothing is still reported as a declaration, and the fenced line is not');
+    eq(decl[0].keys.length, 0, 'and it reads no key');
+  }
   eq(classify(mk({ labels: [HOLD_LABEL] }), req).state, 'held', 'held');
   eq(classify(mk({ mergeState: 'DIRTY' }), req).state, 'conflict', 'conflict');
   eq(classify(mk({ checks: [{ name: 'test', bucket: 'fail', link: 'https://github.com/x/y/actions/runs/42/job/7' }, G[1]] }), req).runIds[0], '42', 'run id');
