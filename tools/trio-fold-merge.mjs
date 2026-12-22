@@ -144,7 +144,12 @@ export function mergeEcg(recs, opts) {
     for (const c of r.clockResyncs || []) resyncRows.push({ ...c, idx: c.idx + idx, atRelMs: c.atRelMs + (r.t0Ms - recs[0].t0Ms) });
     out.set(r.int16, idx);
     idx += r.int16.length;
-    prevEndMs = r.t0Ms + (r.int16.length / fs) * 1000;
+    /* THE END OF A FRAGMENT IS ITS SAMPLES PLUS ITS OWN HOLES. The beat clock already adds each in-file
+       gap (`ms` less one step), so a join gap measured from the samples alone counts that dead time a
+       second time and moves every later beat late by it. */
+    const stepMs = 1000 / fs;
+    const deadMs = (r.gaps || []).reduce((s, g) => s + Math.max(0, g.ms - stepMs), 0);
+    prevEndMs = r.t0Ms + r.int16.length * stepMs + deadMs;
   }
   if (overlaps.length)
     warn(`  ⚠ ECG merge: ${overlaps.length} negative session boundary(ies), total ${(overlaps.reduce((a, o) => a + o.ms, 0) / 1000).toFixed(2)} s — merged elapsed time is OVER-stated by that much`);
