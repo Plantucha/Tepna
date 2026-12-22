@@ -3220,30 +3220,6 @@
     },
     {
       "class": "no-distinguishing-input",
-      "key": "- _daemon = daemon_starts(night_dir, scanned, offset_sec=_off[\"offset_sec\"]) | + _daemon = daemon_starts(night_dir, None, offset_sec=_off[\"offset_sec\"])",
-      "probe": "an 8-night battery run through the ORIGINAL and the MUTATED module (each loaded from its own copy, bytecode off) with summarize(..., writer_offset=declared_offset(off)) and json.dumps(sort_keys) compared: touching daemon seams at offset 0 and at +5 h; a pooled previous folder with its own seam at +5 h; an unpooled 01:30 start at +5 h; two EARLIER sessions sharing an END (the max-key tie) before a longer judged one; an empty folder; a missing folder; an unreadable file — identical on all 8 (Wren, 2026-10-04, #3266)",
-      "why": "`daemon_starts(dir, files=None)` re-runs `scan_night(dir)` (its own `if files is None`), which is what the caller already passed; it then keeps only files with rows outside _SIDECAR_TAGS, so passing the sidecar-filtered prev_data or the full rescan selects the same spans. Only a filesystem change BETWEEN the two scans could differ — a race, not an input."
-    },
-    {
-      "class": "no-distinguishing-input",
-      "key": "- _daemon = daemon_starts(night_dir, scanned, offset_sec=_off[\"offset_sec\"]) | + _daemon = daemon_starts(night_dir, offset_sec=_off[\"offset_sec\"])",
-      "probe": "an 8-night battery run through the ORIGINAL and the MUTATED module (each loaded from its own copy, bytecode off) with summarize(..., writer_offset=declared_offset(off)) and json.dumps(sort_keys) compared: touching daemon seams at offset 0 and at +5 h; a pooled previous folder with its own seam at +5 h; an unpooled 01:30 start at +5 h; two EARLIER sessions sharing an END (the max-key tie) before a longer judged one; an empty folder; a missing folder; an unreadable file — identical on all 8 (Wren, 2026-10-04, #3266)",
-      "why": "`daemon_starts(dir, files=None)` re-runs `scan_night(dir)` (its own `if files is None`), which is what the caller already passed; it then keeps only files with rows outside _SIDECAR_TAGS, so passing the sidecar-filtered prev_data or the full rescan selects the same spans. Only a filesystem change BETWEEN the two scans could differ — a race, not an input."
-    },
-    {
-      "class": "no-distinguishing-input",
-      "key": "- _prev_daemon = daemon_starts(prev, prev_data, offset_sec=_off[\"offset_sec\"]) | + _prev_daemon = daemon_starts(prev, None, offset_sec=_off[\"offset_sec\"])",
-      "probe": "an 8-night battery run through the ORIGINAL and the MUTATED module (each loaded from its own copy, bytecode off) with summarize(..., writer_offset=declared_offset(off)) and json.dumps(sort_keys) compared: touching daemon seams at offset 0 and at +5 h; a pooled previous folder with its own seam at +5 h; an unpooled 01:30 start at +5 h; two EARLIER sessions sharing an END (the max-key tie) before a longer judged one; an empty folder; a missing folder; an unreadable file — identical on all 8 (Wren, 2026-10-04, #3266)",
-      "why": "`daemon_starts(dir, files=None)` re-runs `scan_night(dir)` (its own `if files is None`), which is what the caller already passed; it then keeps only files with rows outside _SIDECAR_TAGS, so passing the sidecar-filtered prev_data or the full rescan selects the same spans. Only a filesystem change BETWEEN the two scans could differ — a race, not an input."
-    },
-    {
-      "class": "no-distinguishing-input",
-      "key": "- _prev_daemon = daemon_starts(prev, prev_data, offset_sec=_off[\"offset_sec\"]) | + _prev_daemon = daemon_starts(prev, offset_sec=_off[\"offset_sec\"])",
-      "probe": "an 8-night battery run through the ORIGINAL and the MUTATED module (each loaded from its own copy, bytecode off) with summarize(..., writer_offset=declared_offset(off)) and json.dumps(sort_keys) compared: touching daemon seams at offset 0 and at +5 h; a pooled previous folder with its own seam at +5 h; an unpooled 01:30 start at +5 h; two EARLIER sessions sharing an END (the max-key tie) before a longer judged one; an empty folder; a missing folder; an unreadable file — identical on all 8 (Wren, 2026-10-04, #3266)",
-      "why": "`daemon_starts(dir, files=None)` re-runs `scan_night(dir)` (its own `if files is None`), which is what the caller already passed; it then keeps only files with rows outside _SIDECAR_TAGS, so passing the sidecar-filtered prev_data or the full rescan selects the same spans. Only a filesystem change BETWEEN the two scans could differ — a race, not an input."
-    },
-    {
-      "class": "no-distinguishing-input",
       "key": "- sessions: list[list] = [] | + sessions: list[list] = None",
       "probe": "an 8-night battery run through the ORIGINAL and the MUTATED module (each loaded from its own copy, bytecode off) with summarize(..., writer_offset=declared_offset(off)) and json.dumps(sort_keys) compared: touching daemon seams at offset 0 and at +5 h; a pooled previous folder with its own seam at +5 h; an unpooled 01:30 start at +5 h; two EARLIER sessions sharing an END (the max-key tie) before a longer judged one; an empty folder; a missing folder; an unreadable file — identical on all 8 (Wren, 2026-10-04, #3266)",
       "why": "an initial value overwritten before any read: `sessions` is unconditionally reassigned by the `merge_sessions(...) if data else []` line; `cur` and `_cur_end` are reassigned whenever a session exists, and with none every read of them is behind a falsy test (`if cur`) or a `span is not None` guard that cannot hold without a session."

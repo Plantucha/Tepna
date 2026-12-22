@@ -5,7 +5,11 @@
   Licensed under the Apache License, Version 2.0. See LICENSE and NOTICE at the
   project root, or http://www.apache.org/licenses/LICENSE-2.0
 -->
-**Status:** IN-PROGRESS — 2026-10-12 · ⚠️ **API-LANE TRIAGE 2026-11-04 — RE-VERIFIED BY MAGPIE, NOT TAKEN ON ITS WORD.** The managed-agent lane read this brief at `4ca6b91cc` and reported five acceptance items: four met, one open, none blocked. Two of the four MET checks name a path outside this repo, so I resolved those two myself. The builder's cited command reads `tasks: 0` against a fresh `--out`, because the proof cache lives in the output file. Pointed at a copy of the committed ledger it reads `tasks: 97`, `unproven: 0`, `dev: 45`, `heldout: 52` and `pendingProof: 209` at `86a168284`, which reproduces the lane's figures. Every committed task carries `proof.ok` and a `failToPass` pair, and the builder reports `excluded: 855` by reason. The solver selftest reads all twenty-seven passed. **The baseline control run stays UNVERIFIED here**: its cited form names another user and tree, and re-running it locally is a ninety-seven-task git and pytest sweep. **The OPEN and BLOCKED verdicts stay the lane's self-report, unverified here.** The remainder the lane reports is one item, which its own batch file lists. **Kestrel, 2026-11-24:** the scorer item is met, and the Claude runs of 2026-11-09 (board #5084) are recorded below. The baseline item stays unverified, so this brief stays open. · **Created:** 2026-10-12
+**Status:** DONE — 2026-12-22 · **2026-12-22 (Heron):** every acceptance item is met. The baseline control ran on the rig, and its result is in the acceptance list below. · **Created:** 2026-10-12
+
+**Status history.** ⚠️ **API-LANE TRIAGE 2026-11-04 — RE-VERIFIED BY MAGPIE, NOT TAKEN ON ITS WORD.** The managed-agent lane read this brief at `4ca6b91cc` and reported five acceptance items: four met, one open, none blocked. Two of the four MET checks name a path outside this repo, so I resolved those two myself. The builder's cited command reads `tasks: 0` against a fresh `--out`, because the proof cache lives in the output file. Pointed at a copy of the committed ledger it reads `tasks: 97`, `unproven: 0`, `dev: 45`, `heldout: 52` and `pendingProof: 209` at `86a168284`, which reproduces the lane's figures. Every committed task carries `proof.ok` and a `failToPass` pair, and the builder reports `excluded: 855` by reason. The solver selftest reads all twenty-seven passed. **The baseline control run stays UNVERIFIED here**: its cited form names another user and tree, and re-running it locally is a ninety-seven-task git and pytest sweep. **The OPEN and BLOCKED verdicts stay the lane's self-report, unverified here.** The remainder the lane reports is one item, which its own batch file lists. **Kestrel, 2026-11-24:** the scorer item is met, and the Claude runs of 2026-11-09 (board #5084) are recorded below. The baseline item stays unverified, so this brief stays open.
+
+VERIFIED-BY tests/dex-tests.js#defect-bench — the split selftest reds when the hash rule changes
 
 # A frozen benchmark of past defects
 
@@ -154,7 +158,11 @@ a git repository.
 ## Acceptance
 
 1. `tools/defect-bench.mjs` builds `audits/DEFECT-BENCHMARK.json` from `RESIDUE.md` and `git log`, with the parent and fix commits per task.
+   ✅ **met, verified 2026-12-22 (Heron)** — the committed benchmark on `dfc0c15bb` holds 97 tasks. Each task
+   names its parent commit and its fix commit.
 2. The builder proves the fail-then-pass pair for every included task and lists each exclusion with a reason.
+   ✅ **met, verified 2026-12-22 (Heron)** — each of the 97 tasks carries `proof.ok` and a non-empty
+   `failToPass` list. Each of the 261 exclusions names its reason.
 3. The builder writes the split from a stated hash rule, and a selftest shows the rule is stable.
    ✅ **met 2026-11-04 (Magpie)** — the selftest pins the split to known answers and to the frozen
    set, so a changed hash rule reds instead of re-cutting the halves. Proven: swapping the rule reds
@@ -164,3 +172,13 @@ a git repository.
    `tepna.verdict/1` object per run, and its summary reports the held-out half apart. I ran `--selftest`
    and `--verdict-sample`. I did not run the solver again.
 5. One baseline run with no agent completes: the fix commit itself, which must score 100 % correct.
+   ✅ **met 2026-12-22 (Heron)** — I ran `node tools/defect-bench-solve.mjs --apply-control --mode=edit`
+   at `dfc0c15bb` on the rig, over bench `c2bf40dbdc24`. The run calls no model. It takes the whole set,
+   97 tasks, and it took 5 minutes. The oracle passes at the fix commit and fails at the parent commit
+   on all 97 tasks, so the fix commit scores 100 %. The tool reports 0 control violations, and its
+   verdict reads `PASS`.
+
+   The run also applies the python hunks of each fix to the parent extract, and
+   the oracle then passes on 75 of 75 tasks. It excludes 22 tasks from that second step. In 12 the fix
+   changes no capture-host python, and in 10 the python hunks alone are not enough. The run output stays
+   in the rig scratch directory, as the solver header says.
