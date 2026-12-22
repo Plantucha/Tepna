@@ -39004,6 +39004,25 @@
         /vars:\s*\{\s*hv:/.test(wk),
         'tchSigmas/tchSigmasFused must return { hv, ho, vo } — without them the row has no input'
       );
+      /* A refused derive job must reach the reader with its reason, in the hero, the status line and the empty
+         figures. The two helpers are cut from the page and run; the sinks are read by count. */
+      var dSrc = /function deriveReason\(d\) \{[\s\S]*?\n {2}\}/.exec(page || ''),
+        tSrc = /const deriveTail = [^\n]*/.exec(page || '');
+      T.ok('the derive-reason helpers are cut from the page', !!dSrc && !!tSrc, 'renamed — re-point this leg');
+      if (dSrc && tSrc) {
+        var dr = new Function(dSrc[0] + '\n' + tSrc[0] + '\nreturn { reason: deriveReason, tail: deriveTail };')();
+        T.eq('an absent derive result names itself', dr.reason(null), 'the worker gave no result');
+        T.eq('a timeout names itself', dr.reason({ error: 'timeout' }), 'the interval job ran out of time');
+        T.eq("a worker refusal keeps the worker's words", dr.reason({ error: 'nightDerive: fewer than three corners' }), 'fewer than three corners');
+        T.eq('a result with no interval and no error still says so', dr.reason({}), 'the job gave no interval');
+        T.eq('the tail prints the reason', dr.tail({ reason: 'x' }), ' — x');
+        T.eq('a night with an interval prints no tail', dr.tail({ ci: {}, reason: null }) + dr.tail(null), '');
+      }
+      T.eq(
+        'the page builds the reason once and prints it in the hero, the status line and each empty figure',
+        [(page.match(/reason: deriveReason\(d\)/g) || []).length, (page.match(/deriveTail\(derive\)/g) || []).length].join(' '),
+        '1 5'
+      );
       T.ok('the night payload carries them', /pairVars:\s*s\.vars/.test(wk), 'out.pairVars must ship or the page cannot locate a collapse point');
       /* The delegation this unit performed. A private copy here was byte-equivalent to the kernel and
          gated by nothing — `tch-parity` scans the power tool only. */
