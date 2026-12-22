@@ -1085,7 +1085,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
       $('trendCard').style.display = 'block';
     } else $('trendCard').style.display = 'none';
     // CVHR
-    if (r.longRec && !r.ambulatory && r.cvhr.hrSeries && r.cvhr.hrSeries.length > 30) {
+    if (r.longRec && !r.ambulatory && r.cvhr && r.cvhr.hrSeries && r.cvhr.hrSeries.length > 30) {
       const hs = r.cvhr.hrSeries;
       const stepC = Math.max(1, Math.floor(hs.length / 1400));
       const pts = [];
@@ -3152,48 +3152,50 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
       return;
     }
     sec.style.display = 'block';
-    const CN = window.ECGCross,
-      UI2 = window.ECGUI;
-    const qtcOf = (s) => (s.morph && s.morph.delin && s.morph.delin.valid ? s.morph.delin.qtcBazett : null);
-    const metrics = [
-      { label: 'rMSSD', unit: 'ms', good: 'up', get: (s) => s.dispRm },
-      { label: 'SDNN', unit: 'ms', good: 'up', get: (s) => s.dispSd },
-      { label: 'Mean HR', unit: 'bpm', good: 'down', get: (s) => s.dispHr },
-      { label: 'DFA α1', unit: '', good: 'up', get: (s) => s.dfa1 },
-      { label: 'QTc', unit: 'ms', good: 'down', get: qtcOf },
-      { label: 'CVHR', unit: '/h', good: 'down', get: (s) => (s.longRec && !s.ambulatory ? s.cvhr.index : null) },
-      { label: 'Decel. cap.', unit: 'ms', good: 'up', get: (s) => s.dc }
-    ];
-    /* ∅ — `analyzablePct` is nullable BY DESIGN (see the note at the top of this file: `buildNN`
-       publishes a null coveragePct and a null analyzablePct), and every other reader here guards it.
-       The old `|| 0` sent an UNMEASURED share through the floor clamp, so the night entered every
-       weighted fit, baseline and z exactly like a night measured at 0 % analyzable — the worst one —
-       and the weight is the only place a night's quality reaches the published trend label, so the
-       substitution was invisible. The export path answered this in #6802: keep the floor COEFFICIENT
-       (the numbers do not move) and send the absence out of band, in the envelope's own vocabulary
-       (`weightAbsent` / `weightAbsentCount`). The section note below carries the count. A measured 0
-       keeps the floor, because 0 is a real share. */
-    const covAbsent = list.map((s) => typeof s.analyzablePct !== 'number' || !isFinite(s.analyzablePct));
-    const cov = list.map((s, i) => (covAbsent[i] ? 0.05 : Math.max(0.05, s.analyzablePct / 100)));
-    const nWeightAbsent = covAbsent.filter(Boolean).length;
+    const UI2 = window.ECGUI;
+    /* XN-1, XN-2 (Jay #19646, Tern #19680) — THE PAGE PRINTS THE BLOCK THE EXPORT WRITES. The page
+       held a second metric list, a second weighting and a second engine call over the list order, so
+       an undated recording took the place of the newest night: the page printed a direction and a z
+       of one sign where the export refused the direction and printed a z of the other. The block
+       orders the recordings, weights them, refuses the direction over an undated one, and reads the
+       z from the newest DATED one. An unmeasured analyzable share keeps the weight floor and travels
+       as `window.weightAbsentCount`, and the note prints that count. */
+    const block = window.ECGCross.crossNightBlock(list);
+    const defs = window.ECGCross.METRICS;
+    const nWeightAbsent = block.window.weightAbsentCount;
+    const nUndated = block.window.undatedCount;
     const tCol = (lbl) => (lbl === 'improving' ? 'ok' : lbl === 'declining' ? 'bad' : 'neutral');
     let rows = '',
-      headline = [];
-    metrics.forEach((m) => {
-      const series = list.map((s, i) => ({ x: i, t: s.t0Ms, v: m.get(s), w: cov[i] })).filter((p) => p.v != null && isFinite(p.v));
-      if (series.length < 2) return;
-      const st = CN.crossNight(series, { good: m.good });
+      nRows = 0;
+    defs.forEach((m) => {
+      const M = block.metrics[m.id];
+      // One recording gives no spread and no trend, so the metric draws no row. The headline counts the rows.
+      if (!M || !(M.n >= 2)) return;
+      nRows++;
+      const st = {
+        mean: M.central.mean,
+        sd: M.central.sd,
+        cv: M.central.cv,
+        slopePerDay: M.trend.slopePerDay,
+        slopePerRecording: M.trend.slopePerRecording,
+        tau: M.trend.mannKendall.tau,
+        p: M.trend.mannKendall.p,
+        trendLabel: M.trend.label,
+        zLatest: M.baseline.zLatest,
+        zSaturated: !!M.baseline.zSaturated
+      };
       const col = st.trendLabel === 'improving' ? UI2.COLORS.green : st.trendLabel === 'declining' ? UI2.COLORS.red : UI2.COLORS.blue;
       /* ∅ — THE SPARK KEEPS EVERY RECORDING ON ITS AXIS. The statistics above read the measured
-         recordings only, and the spark drew that same filtered list, so its line joined the two
-         neighbours of a recording with no value. The spark now reads the whole list: a recording
-         with no value is a point with a null `y`, and `lineChart` lifts the line there. */
-      const sparkPts = list.map((s, i) => {
-        const v = m.get(s);
-        return { x: i, y: v != null && isFinite(v) ? v : null };
-      });
+         recordings only. The spark reads every row of the block: a recording with no value is a
+         point with a null `y`, and `lineChart` lifts the line there. */
+      const sparkPts = block.series.map((row, i) => ({ x: i, y: row.values[m.id] ?? null }));
       const spark = UI2.lineChart(sparkPts, col, { W: 200, H: 52, med: st.mean });
-      const zCol = st.zLatest == null ? 'neutral' : Math.abs(st.zLatest) >= DexKernel.K.Z_BAD ? 'bad' : Math.abs(st.zLatest) >= DexKernel.K.Z_WARN ? 'warn' : 'ok';
+      /* XN-5 (Tern #19680) — the colour of a deviation knows the good direction. A large z in the good
+         direction is neutral: it can also be an artifact, so it gets no green. A metric with no good
+         direction is neutral. The size alone put red on an improvement. */
+      const zAbs = st.zLatest == null ? null : Math.abs(st.zLatest);
+      const zAgainst = zAbs != null && (m.goodDirection === 'up' ? st.zLatest < 0 : m.goodDirection === 'down' ? st.zLatest > 0 : false);
+      const zCol = zAbs == null || (zAbs >= DexKernel.K.Z_WARN && !zAgainst) ? 'neutral' : zAbs >= DexKernel.K.Z_BAD ? 'bad' : zAbs >= DexKernel.K.Z_WARN ? 'warn' : 'ok';
       rows +=
         '<tr><td class="cn-metric fmt-m">' +
         evBadge(m.label) +
@@ -3210,8 +3212,9 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
         st.sd +
         '</span></td>' +
         '<td class="mono">' +
-        st.cv +
-        '%</td>' +
+        // XN-3 — the engine answers a null CV at a mean of 0, and the cell printed "null%".
+        (st.cv == null ? '—' : st.cv + '%') +
+        '</td>' +
         '<td class="mono">' +
         // §9.4: the SUFFIX follows the basis. An undated series has no per-day slope, so it reports
         // its per-recording slope labelled `/rec` — the number is still useful, it just is not a
@@ -3236,32 +3239,30 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
         // ∅ — AT the clamp bound the z is a FLOOR on |z|, not a sigma (residue `2026-11-11-crossnight-z-prints-a-saturated-clamp`), so the card prints the inequality.
         (st.zLatest == null ? '—' : (st.zSaturated ? (st.zLatest > 0 ? '≥ +' : '≤ −') + Math.abs(st.zLatest) : (st.zLatest > 0 ? '+' : '') + st.zLatest) + 'σ') +
         '</span></td></tr>';
-      if (st.zLatest != null && Math.abs(st.zLatest) >= DexKernel.K.Z_HEADLINE)
-        headline.push(
-          m.label + ' ' + (st.zSaturated ? (st.zLatest > 0 ? '≥ +' : '≤ −') + Math.abs(st.zLatest) : (st.zLatest > 0 ? '+' : '') + st.zLatest) + 'σ vs your ' + (st.n - 1) + '-night baseline'
-        );
-      if (st.ci && (st.ci[0] > 0 || st.ci[1] < 0) && st.n >= 7) headline.push(m.label + ' shifted ' + (st.deltaHalves > 0 ? '+' : '') + st.deltaHalves + m.unit + ' (95% CI excludes 0)');
     });
-    $('crossNightTable').innerHTML =
-      '<table class="cn-table" style="width:100%;border-collapse:collapse"><thead><tr>' +
-      '<th style="text-align:left">Metric</th><th style="text-align:left">Trend</th><th style="text-align:left">Mean</th><th style="text-align:left">CV</th><th style="text-align:left">Slope</th><th style="text-align:left">Mann–Kendall</th><th style="text-align:left">Direction</th><th style="text-align:left">Latest z</th>' +
-      '</tr></thead><tbody>' +
-      rows +
-      '</tbody></table>';
+    $('crossNightTable').innerHTML = !nRows
+      ? ''
+      : '<table class="cn-table" style="width:100%;border-collapse:collapse"><thead><tr>' +
+        '<th style="text-align:left">Metric</th><th style="text-align:left">Trend</th><th style="text-align:left">Mean</th><th style="text-align:left">CV</th><th style="text-align:left">Slope</th><th style="text-align:left">Mann–Kendall</th><th style="text-align:left">Direction</th><th style="text-align:left">Latest z</th>' +
+        '</tr></thead><tbody>' +
+        rows +
+        '</tbody></table>';
+    /* XN-7 — a metric with fewer than two measured recordings has no row, and this line counts the
+       rows. A table with no row makes no statement about a baseline. The callouts are the ranked list
+       of the block, so the page and the export name the same metrics. */
+    const reachedLine = nRows + ' of ' + defs.length + ' metrics hold two measured recordings.';
     $('crossNightHeadline').innerHTML =
       '<div class="cn-head-label">Newest recording vs baseline</div>' +
-      (headline.length
-        ? headline
-            .slice(0, 3)
-            .map((h) => '<div class="cn-head-item">' + h + '</div>')
-            .join('')
-        : '<div class="cn-head-item dim">No metric is beyond ±1σ of its personal baseline — a consistent night.</div>');
+      block.headline.map((h) => '<div class="cn-head-item">' + h + '</div>').join('') +
+      '<div class="cn-head-item dim">' +
+      (nRows && !block.headline.length ? 'No metric is beyond ±1σ of its personal baseline. ' : '') +
+      reachedLine +
+      '</div>';
     $('crossNightNote').innerHTML =
       list.length +
       " recordings · OLS slope vs date + non-parametric <b>Mann–Kendall</b> (τ, p) for short noisy series · personal-baseline <b>z-scores</b> · coverage-weighted by each night's analyzable %. The same <code>crossNight()</code> engine powers PpgDex &amp; OxyDex trends." +
-      (nWeightAbsent
-        ? ` <b>${nWeightAbsent} of ${list.length} recording${list.length === 1 ? '' : 's'} carry no measured analyzable share</b> — unmeasured, held at the 0.05 weight floor, not measured at 5 %.`
-        : '');
+      (nUndated ? ` <b>${nUndated} of ${list.length} recordings carry no date</b> — a metric that holds one has no slope per day and no direction, and its z reads the newest dated recording.` : '') +
+      (nWeightAbsent ? ` <b>${nWeightAbsent} of ${list.length} recordings carry no measured analyzable share</b> — unmeasured, held at the 0.05 weight floor, not measured at 5 %.` : '');
   }
 
   /* ONE ROAD — the payload now lives in `ecgdex-dsp.js ecgBuildSummaryExport`, where a committed

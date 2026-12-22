@@ -11,3 +11,5 @@ One signal dropout no longer fails the strap comparison. ECGDex keeps the beats 
 HRV Stability reads a lower value as better. Surge escalation has no percentage when the first third of the night has no surge. The event counts keep sleep stages and movements apart. RSA, breathing rate, PR interval and sample entropy show no grade that their evidence does not support.
 
 In ECGDex and PpgDex, an event in a file without a start time shows its elapsed time.
+
+The ECGDex cross-night page now prints the block that its export writes. A recording without a date no longer reads as the newest night. A large change in the good direction is neutral, not red. The page counts the metrics that hold two measured recordings. The table adds ln rMSSD.

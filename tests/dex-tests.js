@@ -109560,7 +109560,7 @@
           return out;
         };
         var full = cross([mkRec(0), mkRec(1), mkRec(2), mkRec(3)]);
-        T.eq('spark · ANTI-VACUITY the control table has its measured rows', Object.keys(full).sort().join(' '), 'Decel. cap. Mean HR SDNN rMSSD');
+        T.eq('spark · ANTI-VACUITY the control table has its measured rows', Object.keys(full).sort().join(' '), 'Decel. capacity Mean HR SDNN rMSSD');
         T.eq('spark · CONTROL four measured recordings: one subpath, three segments, no dot', JSON.stringify(full.rMSSD), '[1,3,0]');
         var gap = cross([mkRec(0), mkRec(1, { dispRm: null }), mkRec(2), mkRec(3)]);
         T.eq('spark · a recording with no rMSSD lifts the rMSSD line (was one line across it)', JSON.stringify(gap.rMSSD), '[2,1,1]');
@@ -109570,7 +109570,7 @@
         var lone = cross([mkRec(0), mkRec(1, { dispSd: null }), mkRec(2), mkRec(3, { dispSd: null }), mkRec(4)]);
         T.eq('spark · a lone measured recording between two with no value joins nothing and is a dot', JSON.stringify(lone.SDNN), '[3,0,3]');
         var edge = cross([mkRec(0, { dc: null }), mkRec(1), mkRec(2), mkRec(3, { dc: null })]);
-        T.eq('spark · a recording with no value at each end starts and ends no line', JSON.stringify(edge['Decel. cap.']), '[1,1,0]');
+        T.eq('spark · a recording with no value at each end starts and ends no line', JSON.stringify(edge['Decel. capacity']), '[1,1,0]');
         var few = cross([mkRec(0), mkRec(1, { dispRm: null }), mkRec(2, { dispRm: null })]);
         T.ok('spark · one measured recording gives no rMSSD row', !('rMSSD' in few) && 'SDNN' in few);
         // the x axis: the gap keeps its slot, so the measured neighbours do not move
@@ -109595,6 +109595,109 @@
                 .join(' ')
             : null,
           '46.0 139.3 186.0'
+        );
+
+        // ── XN-1 to XN-8 (Jay #19646, rulings Tern #19680) · the page prints the block of the export ──
+        var strip = function (h) {
+          return String(h || '')
+            .replace(/<[^>]*>/g, '')
+            .trim();
+        };
+        var page = function (recs) {
+          reset();
+          var o = {};
+          recs.forEach(function (r) {
+            o[r._key] = r;
+          });
+          cap.setRecs(o);
+          cap.renderCrossNight();
+          var out = { rows: {}, head: strip((els.crossNightHeadline || {}).innerHTML), note: strip((els.crossNightNote || {}).innerHTML), table: String((els.crossNightTable || {}).innerHTML || '') };
+          out.table.split('<tr>').forEach(function (row) {
+            var m = /<\/span>([^<]+)<span style="opacity:\.5">/.exec(row);
+            if (!m) return;
+            var td = row.split('<td').slice(1);
+            out.rows[m[1]] = {
+              mean: strip('<td' + td[2]),
+              cv: strip('<td' + td[3]),
+              slope: strip('<td' + td[4]),
+              dir: strip('<td' + td[6]),
+              z: strip('<td' + td[7]),
+              zClass: (/class="cn-z ([a-z]+)"/.exec(row) || [])[1]
+            };
+          });
+          return out;
+        };
+        var series = function (vals, patch) {
+          return vals.map(function (v, i) {
+            return mkRec(i, Object.assign({ dispRm: v }, patch ? patch(i) : {}));
+          });
+        };
+        var und = series([40, 42, 41, 43, 44], function (i) {
+          return i > 2 ? { t0Ms: null } : {};
+        });
+        var ux = env.ECGCross.crossNightBlock(und).metrics.rmssd;
+        var up = page(und);
+        T.eq('XN-2 · ANTI-VACUITY the export refuses the direction over an undated recording', ux.trend.label, 'insufficient');
+        T.eq('XN-2 · the page prints the direction of the export (was improving)', up.rows.rMSSD.dir, 'insufficient');
+        T.eq('XN-2 · the page prints the z of the export (was +1.94σ)', up.rows.rMSSD.z, (ux.baseline.zLatest > 0 ? '+' : '') + ux.baseline.zLatest + 'σ');
+        T.ok('XN-2 · the z reads the newest dated recording, under the baseline', ux.baseline.zLatest < 0);
+        T.ok('XN-2 · the note counts the undated recordings', up.note.indexOf('2 of 5 recordings carry no date') >= 0, up.note);
+        T.ok('XN-2 · CONTROL a dated list has no such sentence', page(series([40, 42, 41, 43, 44])).note.indexOf('carry no date') < 0);
+        var nc = series([40, 42, 41, 43, 44], function (i) {
+          return i < 2 ? { analyzablePct: null } : {};
+        });
+        var nx = env.ECGCross.crossNightBlock(nc).metrics.rmssd;
+        var np = page(nc);
+        T.eq('XN-1 · the mean over a recording with no coverage is the mean of the export', np.rows.rMSSD.mean, nx.central.mean + ' ±' + nx.central.sd);
+        T.ok('XN-1 · the note counts the recordings with no coverage', np.note.indexOf('2 of 5 recordings carry no measured analyzable share') >= 0, np.note);
+        var czero = page(
+          [0, 1, 2].map(function (i) {
+            return mkRec(i, { longRec: true, cvhr: { index: 0 } });
+          })
+        );
+        T.eq('XN-3 · a mean of 0 has no CV: a dash (was null%)', czero.rows['CVHR index'].cv, '—');
+        T.eq('XN-3 · CONTROL a measured CV keeps its per cent', /^[\d.]+%$/.test(czero.rows.rMSSD.cv), true);
+        var goodZ = page(series([40, 42, 41, 43, 45.4])).rows.rMSSD;
+        var badZ = page(series([43, 42, 41, 40, 37])).rows.rMSSD;
+        var hr = function (vals) {
+          return page(
+            vals.map(function (v, i) {
+              return mkRec(i, { dispHr: v });
+            })
+          ).rows['Mean HR'];
+        };
+        T.ok('XN-5 · ANTI-VACUITY the two deviations are past 2σ on both sides', /^≥? ?\+[2-9]/.test(goodZ.z) && /^≤? ?[−-][2-9]/.test(badZ.z), goodZ.z + ' ' + badZ.z);
+        T.eq('XN-5 · a large z in the good direction is neutral (was bad)', goodZ.zClass, 'neutral');
+        T.eq('XN-5 · a large z in the bad direction stays red', badZ.zClass, 'bad');
+        T.eq('XN-5 · a metric that is good when low: a large fall is neutral, a large rise is red', hr([60, 58, 59, 57, 54.6]).zClass + ' ' + hr([57, 58, 59, 60, 63]).zClass, 'neutral bad');
+        var one = page(
+          series([40, null, null, null, null], function () {
+            return { dfa1: 1 };
+          })
+        );
+        T.ok(
+          'XN-7 · a metric measured once has no row, and the page counts the rows',
+          !('rMSSD' in one.rows) && one.head.indexOf(Object.keys(one.rows).length + ' of 8 metrics hold two measured recordings.') >= 0,
+          one.head
+        );
+        var none = page(
+          [0, 1].map(function (i) {
+            return mkRec(i, { dispRm: null, dispSd: null, dispHr: null, dc: null });
+          })
+        );
+        T.eq('XN-1 · a list with no measured pair draws no table and claims no baseline', none.table + '|' + none.head, '|Newest recording vs baseline0 of 8 metrics hold two measured recordings.');
+        var threw = null;
+        try {
+          page([mkRec(0, { longRec: true, cvhr: undefined }), mkRec(1, { longRec: true })]);
+        } catch (e) {
+          threw = String(e && e.message);
+        }
+        T.eq('XN-8 · a long record with no CVHR block does not stop the page', threw, null);
+        var big = series([40, 42, 41, 43, 45.4]);
+        T.eq(
+          'the callouts are the ranked list of the export',
+          page(big).head,
+          'Newest recording vs baseline' + env.ECGCross.crossNightBlock(big).headline.join('') + Object.keys(page(big).rows).length + ' of 8 metrics hold two measured recordings.'
         );
 
         // ── the recording switcher ──
@@ -128011,7 +128114,12 @@
       //     (was a divergent inline 1.5 in oxydex-render — the P12 drift this closes)
       var zRe = /Math\.abs\(\s*(?:st\.)?z(?:Latest)?\s*\)\s*>=\s*DexKernel\.K\.Z_HEADLINE/;
       var z15 = /Math\.abs\(\s*(?:st\.)?z(?:Latest)?\s*\)\s*>=\s*1\.[0-9]/;
-      ['ecgdex-app.js', 'ppgdex-app.js', 'pulsedex-app.js', 'oxydex-render.js'].forEach(function (f) {
+      // The ECGDex page prints the ranked callouts of the envelope, so it holds no threshold of its own (Tern #19680).
+      if (s['ecgdex-app.js']) {
+        T.ok('ecgdex-app.js prints the headline of the export block', /block\.headline\.map\(/.test(s['ecgdex-app.js']));
+        T.ok('ecgdex-app.js holds no headline z-threshold of its own', !zRe.test(s['ecgdex-app.js']) && !z15.test(s['ecgdex-app.js']));
+      }
+      ['ppgdex-app.js', 'pulsedex-app.js', 'oxydex-render.js'].forEach(function (f) {
         if (!s[f]) return;
         T.ok(f + ' headline z-threshold is the kernel Z_HEADLINE', zRe.test(s[f]));
         T.ok(f + ' has no divergent inline σ headline cutoff', !z15.test(s[f]));
@@ -130446,7 +130554,10 @@
       });
       ['ecgdex-app.js', 'ppgdex-app.js', 'pulsedex-app.js', 'oxydex-render.js'].forEach(function (f) {
         if (!s[f]) return;
-        T.ok(f + ' headline z + z-color via DexKernel.K.Z_*', /DexKernel\.K\.Z_HEADLINE/.test(s[f]) && /DexKernel\.K\.Z_BAD/.test(s[f]) && /DexKernel\.K\.Z_WARN/.test(s[f]));
+        T.ok(
+          f + ' headline z + z-color via DexKernel.K.Z_*',
+          (f === 'ecgdex-app.js' ? /block\.headline\.map\(/ : /DexKernel\.K\.Z_HEADLINE/).test(s[f]) && /DexKernel\.K\.Z_BAD/.test(s[f]) && /DexKernel\.K\.Z_WARN/.test(s[f])
+        );
       });
       if (s['crossnight-envelope.js']) T.ok('crossnight-envelope headline via DexKernel.K.Z_HEADLINE', /DexKernel\.K\.Z_HEADLINE/.test(s['crossnight-envelope.js']));
       if (s['oxydex-dsp.js']) {
