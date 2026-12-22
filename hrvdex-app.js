@@ -678,6 +678,7 @@ function exportGanglior() {
   const dated = rows.filter((r) => isFinite(r._tMs));
   const _rider = /** @type {any} */ (rows).rowsDropped;
   /** @type {any} */ (dated).rowsDropped = dated.length === rows.length && _rider ? _rider : null;
+  /** @type {any} */ (dated).columnsAbsent = /** @type {any} */ (rows).columnsAbsent || null;
   const out = hrvBuildNodeExport(dated, { kernel: window.DexKernel || null });
   const blob = new Blob([JSON.stringify(out, null, 2)], { type: 'application/json;charset=utf-8' });
   const a = document.createElement('a');

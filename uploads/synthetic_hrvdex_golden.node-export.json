@@ -25,6 +25,10 @@
       "stamp": 0,
       "fields": 0
     },
+    "columnsAbsent": {
+      "files": 0,
+      "columns": {}
+    },
     "firstTMs": 1779169322000,
     "lastTMs": 1781674922000,
     "spanDays": 30,

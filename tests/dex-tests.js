@@ -73166,6 +73166,183 @@
       T.eq('a gap across a month end counts each day', ax([r('2026-01-30', 1), r('2026-02-02', 2)]).length, 4);
     });
 
+    group('HRVDex chart — a chart with no point draws no scale', 'hrvdex-chart · absence · known-answer', function (T) {
+      var csrc = (env.sources || {})['hrvdex-chart.js'] || '';
+      T.ok('hrvdex-chart.js source reaches this lane', !!csrc, 'hrvdex-chart.js not in env.sources');
+      if (!csrc) return;
+      var ChartC = new Function('window', csrc + '\nreturn window.Chart;')({ devicePixelRatio: 1, requestAnimationFrame: function () {} });
+      // Each string the engine prints, in order. The legend is off, so every number is an axis tick.
+      function texts(type, datasets, labels, scales) {
+        var out = [];
+        var ctx = {
+          measureText: function (s) {
+            return { width: String(s).length * 5 };
+          },
+          fillText: function (s) {
+            out.push(String(s));
+          }
+        };
+        [
+          'save',
+          'restore',
+          'translate',
+          'rotate',
+          'setTransform',
+          'clearRect',
+          'fillRect',
+          'strokeRect',
+          'rect',
+          'arc',
+          'fill',
+          'stroke',
+          'beginPath',
+          'moveTo',
+          'lineTo',
+          'closePath',
+          'setLineDash',
+          'clip',
+          'scale'
+        ].forEach(function (k) {
+          ctx[k] = function () {};
+        });
+        var canvas = { clientWidth: 600, clientHeight: 300, style: {}, width: 0, height: 0, parentElement: { clientWidth: 600 } };
+        canvas.getContext = function () {
+          return ctx;
+        };
+        new ChartC(canvas, { type: type, data: { labels: labels || [], datasets: datasets }, options: { plugins: { legend: { display: false } }, scales: scales || {} } });
+        return out;
+      }
+      var nums = function (list) {
+        return list.filter(function (s) {
+          return /^-?[0-9.]+$/.test(s);
+        });
+      };
+      var titled = { x: { title: { display: true, text: 'ms' } }, y: { title: { display: true, text: 'ms²' } } };
+      T.eq('an empty scatter prints the absence only, under no unit title', texts('scatter', [{ data: [] }], [], titled).join('|'), 'no data');
+      T.eq('a scatter point with no x is no point', texts('scatter', [{ data: [{ x: null, y: 4 }] }]).join('|'), 'no data');
+      T.eq('a line over absent values prints the absence only', texts('line', [{ data: [NaN, null] }], ['a', 'b']).join('|'), 'no data');
+      T.eq('a bar chart does the same', texts('bar', [{ data: [null, null] }], ['a', 'b']).join('|'), 'no data');
+      T.eq('a chart with no series does the same', texts('line', [], []).join('|'), 'no data');
+      T.eq('an explicit y range does not bring a scale back', texts('line', [{ data: [NaN] }], ['a'], { y: { min: 0, max: 100 } }).join('|'), 'no data');
+      T.ok('CONTROL · a scatter with one point prints ticks', nums(texts('scatter', [{ data: [{ x: 3, y: 4 }] }])).length > 2);
+      T.ok('CONTROL · a line with one measured 0 is not empty', texts('line', [{ data: [0, NaN] }], ['a', 'b']).indexOf('no data') < 0);
+      T.ok('CONTROL · a bar with one value prints ticks', nums(texts('bar', [{ data: [5] }], ['a'])).length > 2);
+      var two = function (l, r) {
+        return nums(texts('line', [{ data: l }, { data: r, yAxisID: 'y2' }], ['a', 'b']));
+      };
+      var both = two([40, 44], [900, 940]),
+        leftOnly = two([40, 44], [NaN, NaN]),
+        rightOnly = two([NaN, NaN], [900, 940]);
+      T.ok('CONTROL · two measured sides print two scales', both.length > leftOnly.length && both.length > rightOnly.length, JSON.stringify(both));
+      T.ok(
+        'an empty right side prints no right scale',
+        leftOnly.length > 2 &&
+          leftOnly.every(function (s) {
+            return +s >= 39 && +s <= 45;
+          }),
+        JSON.stringify(leftOnly)
+      );
+      T.ok(
+        'an empty left side prints no left scale',
+        rightOnly.length > 2 &&
+          rightOnly.every(function (s) {
+            return +s >= 890 && +s <= 950;
+          }),
+        JSON.stringify(rightOnly)
+      );
+    });
+
+    group('HRVDex summary reader — a header is read without regard to case, and an absent column is named', 'hrvdex-dsp · absence · known-answer', function (T) {
+      var H = (env.HRVDex && env.HRVDex._bare) || env.HRVDex;
+      var HC = env.HRVDex;
+      T.ok('ANTI-VACUITY · the summary reader is wired', !!H && typeof H._hrvParseSummaryRows === 'function' && !!HC && typeof HC.compute === 'function');
+      if (!H || typeof H._hrvParseSummaryRows !== 'function' || !HC || typeof HC.compute !== 'function') return;
+      var parse = function (head, cells) {
+        return H._hrvParseSummaryRows(head + '\n' + cells + '\n');
+      };
+      var up = parse('DATE,time,measurement hr,MEAN RR,sdnn,RMSSD,PNN50,TOTAL POWER,hf', '2026-06-04,07:00:00,58,1030,62,45,28,3200,900');
+      T.eq('the row is read', up.length, 1);
+      var r = up[0] || {};
+      T.eq('each column of the file reaches its metric', JSON.stringify([r._hr, r._meanRR, r._sdnn, r._rmssd, r._pnn50, r._totalPow, r._hf]), JSON.stringify([58, 1030, 62, 45, 28, 3200, 900]));
+      T.eq('the stamp columns are read too', r._tMs, Date.UTC(2026, 5, 4, 7, 0, 0));
+      T.eq('the absent columns are named, by their first accepted name', JSON.stringify(Object.keys(up.columnsAbsent.columns).sort()), JSON.stringify(['AMo50', 'LF', 'Mode', 'MxDMn', 'VLF']));
+      T.eq('…in one file', up.columnsAbsent.files, 1);
+      T.eq('an exact spelling wins over a second column that differs in case', parse('Date,Time,SDNN,RMSSD,rMSSD', '2026-06-04,07:00:00,62,99,45')[0]._rmssd, 45);
+      T.eq('…in either column order', parse('Date,Time,SDNN,rMSSD,RMSSD', '2026-06-04,07:00:00,62,45,99')[0]._rmssd, 45);
+      T.eq('…and the first of two inexact spellings is the one read', parse('Date,Time,SDNN,RMSSD,Rmssd', '2026-06-04,07:00:00,62,99,45')[0]._rmssd, 99);
+      var full = 'Date,Time,HR,Mean RR,SDNN,rMSSD,MxDMn,pNN50,AMo50,Mode RR,Total Power,HF,LF,VLF';
+      var fullRows = parse(full, '2026-06-04,07:00:00,58,1030,62,,0.3,28,19,1.0,3200,900,1400,900');
+      T.eq('CONTROL · a complete file names no column', JSON.stringify(fullRows.columnsAbsent), JSON.stringify({ files: 0, columns: {} }));
+      T.eq('CONTROL · a blank cell under a present column is not an absent column', fullRows[0]._rmssd, null);
+      var out = HC.compute({ text: 'Date,Time,HR,SDNN,x\n2026-06-04,07:00:00,58,62,1\n' }, { kernel: null });
+      T.eq('the export names the absent rMSSD column', out.recording.columnsAbsent.columns.rMSSD, 1);
+      T.eq('an array that no reader counted exports null, never an empty census', HC.compute({ rows: fullRows.slice() }, { kernel: null }).recording.columnsAbsent, null);
+      T.eq('compute({rows}) carries the census of the reader', HC.compute({ rows: up }, { kernel: null }).recording.columnsAbsent.files, 1);
+      if (typeof H.commitRows !== 'function' || !env.HRVDex || typeof env.HRVDex.setHooks !== 'function') {
+        T.skip('the import sum', 'commitRows is not wired in this lane');
+        return;
+      }
+      var said = [],
+        savedRows = env.HRVDex.allRows,
+        noop = function () {};
+      var savedHooks = env.HRVDex.getHooks();
+      env.HRVDex.setHooks({
+        setStatus: function (m) {
+          said.push(m);
+        },
+        setProgress: noop,
+        rerender: noop,
+        inferFromData: noop
+      });
+      try {
+        var a = parse('Date,Time,HR,SDNN,x', '2026-06-04,07:00:00,58,62,1');
+        var b = parse('Date,Time,HR,RMSSD,x', '2026-06-05,07:00:00,59,41,1');
+        H.commitRows(a, { replace: true });
+        T.ok('the status line names the absent column', /no column for .*rMSSD/.test(said.join(' ')), said.join(' | '));
+        H.commitRows(b, {});
+        var acc = env.HRVDex.allRows.columnsAbsent;
+        T.eq('two files sum, per metric', acc && [acc.files, acc.columns.SDNN, acc.columns.rMSSD, acc.columns.VLF].join(' '), '2 1 1 2');
+        T.eq('…and the census of the first file did not move', a.columnsAbsent.columns.VLF, 1);
+        H.commitRows([{ _tMs: Date.UTC(2026, 5, 6, 7), _date: new Date(Date.UTC(2026, 5, 6, 7)), _rmssd: 44, _sdnn: 60 }], {});
+        T.eq('a contribution with no census makes the sum unknown', env.HRVDex.allRows.columnsAbsent, null);
+      } finally {
+        env.HRVDex.setHooks(savedHooks);
+        env.HRVDex.allRows = savedRows;
+      }
+    });
+
+    group('HRVDex cross-night block — the undated measurements are counted', 'hrvdex-dsp · hrvdex-cross · absence', function (T) {
+      var H = (env.HRVDex && env.HRVDex._bare) || env.HRVDex;
+      T.ok('ANTI-VACUITY · the export builder is wired', !!H && typeof H.hrvBuildNodeExport === 'function');
+      if (!H || typeof H.hrvBuildNodeExport !== 'function') return;
+      var HC = env.HRVDex;
+      var row = function (day, rm) {
+        return { _tMs: day == null ? null : Date.UTC(2026, 5, day, 7, 0, 0), _offsetMin: null, _rmssd: rm, _sdnn: 60, _meanRR: 1000, _hr: 60 };
+      };
+      var dated = [row(1, 40), row(2, 41), row(3, 42), row(4, 43)];
+      var clean = H.hrvBuildNodeExport(dated, { kernel: null });
+      if (!clean.crossNight) {
+        T.skip('the cross-night block', 'HRVCross or CrossNightEnvelope is not loaded in this lane');
+        return;
+      }
+      T.eq('CONTROL · a dated list counts no undated measurement', clean.crossNight.window.undatedCount, 0);
+      var mixed = [row(null, 15)].concat(dated);
+      var out = H.hrvBuildNodeExport(mixed, { kernel: null });
+      T.eq('one undated measurement is counted', out.crossNight.window.undatedCount, 1);
+      T.eq('…in a window of five', out.crossNight.window.count, 5);
+      T.eq('…and it withholds the trend label by name', out.crossNight.metrics.rmssd.trend.labelReason, 'undated-item');
+      T.eq('the measurement table still holds the dated rows alone', out.recording.measurements, 4);
+      T.eq(
+        'the clock fields read the dated rows alone',
+        JSON.stringify([out.recording.startEpochMs, out.recording.spanDays]),
+        JSON.stringify([clean.recording.startEpochMs, clean.recording.spanDays])
+      );
+      var viaCompute = HC.compute({ rows: mixed }, { kernel: null });
+      T.eq('compute({rows}) counts it too', viaCompute.crossNight.window.undatedCount, 1);
+      T.eq('…and counts its withheld impulse (rMSSD under 20 ms)', viaCompute.nEventsWithheld, 1);
+      T.eq('a list with no dated row still exports nothing', HC.compute({ rows: [row(null, 15)] }, { kernel: null }), null);
+    });
+
     group('HRVDex trend chart — two sessions on one day share one x (HT-1)', 'hrvdex-chart · hrvdex-render · date axis', function (T) {
       /* Residue row 2026-12-05-hrvdex-trend-sessions-on-one-day-take-one-day-width-each. The engine text
          runs in a `new Function` realm with a canvas that records each path op of the line stroke. */
@@ -88108,6 +88285,9 @@
       T.ok('ANTI-VACUITY · the hrvdex-render.js source is readable in this lane', rnd.length > 1000, String(rnd.length));
       if (rnd) {
         T.ok('the coverage count is a TABLE_COLS column, so the CSV and JSONL keys carry it too', /key: 'd_stress_auc_n'/.test(rnd));
+        ['d_rmssd7_beats_n', 'd_stress_ac_n', 'd_pnn50_7_n'].forEach(function (k) {
+          T.ok('…and so is ' + k, rnd.indexOf("key: '" + k + "'") > 0);
+        });
         T.ok('ch_camq marks each point by the coverage answer', /pointStyles: camqPts\.map/.test(rnd) && /camqSympMeasured\(r\)/.test(rnd));
         T.ok('ch_camq carries the indicator count on each point', /para: camqParaCount\(r\)/.test(rnd) && /pointNotes: camqPts\.map/.test(rnd));
         /* Drive the marker functions themselves, so each leg of the two-way coverage has its own shape. */
@@ -140771,6 +140951,7 @@
          "the wipe is reached only under `opts.replace`", which is what the next two lines assert. */
       T.ok('commitRows wipes first only on {replace}', /if\s*\(opts\.replace\)\s*\{?\s*allRows\s*=\s*\[\]/.test(s));
       T.ok('…and the same wipe resets the drop-count accumulator, so a count never outlives its population', /if\s*\(opts\.replace\)\s*\{\s*allRows\s*=\s*\[\];\s*droppedAcc\s*=\s*\{/.test(s));
+      T.ok('…and the column census with it', /if\s*\(opts\.replace\)\s*\{[^{}]*\{[^{}]*\};\s*columnsAcc\s*=\s*\{ files: 0, columns: \{\} \}/.test(s));
       T.ok('commitRows dedups against existing rows by _hrvSig', /new Set\(allRows\.map\(_hrvSig\)\)/.test(s) && /seen\.has\(sig\)/.test(s));
       T.ok('commitRows sorts the merged table by floating tMs', /allRows\.sort\(\(a,\s*b\)\s*=>\s*a\._tMs\s*-\s*b\._tMs\)/.test(s));
       T.ok('commitRows mirrors to localStorage (persistHRVRows)', /persistHRVRows\(\)/.test(s));
@@ -148686,7 +148867,11 @@
       // VO₂max category vs ACSM/NHANES norms (male 40-44 = [31.1,35.4,38.9,43.7])
       T.eq('calcVo2Cat · below the lowest norm ⇒ "Very Poor"', vo2Cat(30, 42, 'M'), 'Very Poor');
       T.eq('calcVo2Cat · within the top band ⇒ "Good"', vo2Cat(40, 42, 'M'), 'Good');
-      T.eq('calcVo2Cat · above the highest norm ⇒ "Superior"', vo2Cat(50, 42, 'M'), 'Superior');
+      T.eq('calcVo2Cat · above the highest norm ⇒ "Excellent"', vo2Cat(50, 42, 'M'), 'Excellent');
+      /* One band held a fifth cut, so 48 read 'Superior' at 44 and 'Excellent' at 45. */
+      T.eq('calcVo2Cat · one VO₂ keeps one top tier across the 44 to 45 step', vo2Cat(48, 44, 'M') + ' ' + vo2Cat(48, 45, 'M'), 'Excellent Excellent');
+      T.eq('calcVo2Cat · no band holds a tier over the fourth cut', vo2Cat(60, 47, 'M'), 'Excellent');
+      T.eq('CONTROL · calcVo2Cat · under the fourth cut stays "Good"', vo2Cat(40, 47, 'M'), 'Good');
       // female norms are a distinct (lower) table — sex is not ignored: the SAME VO₂/age reads one band
       // higher for F. Male 30-34 = [34.6,38.5,42.4,47.4] ⇒ 30 → "Very Poor"; female 30-34 = [27.7,…] ⇒ "Poor".
       T.eq('calcVo2Cat · sex M · VO₂ 30 @ age 32 ⇒ "Very Poor"', vo2Cat(30, 32, 'M'), 'Very Poor');

@@ -66,6 +66,15 @@
     for (var t = start; t <= hi + step * 0.5; t += step) out.push(Math.round(t / step) * step);
     return out;
   }
+  // One finite value draws a point; a scatter point needs a finite x as well as a finite y.
+  function hasPoint(datasets, type) {
+    return datasets.some(function (d) {
+      return (d.data || []).some(function (v) {
+        if (type === 'scatter') return !!v && isNum(v.x) && isNum(v.y);
+        return isNum(v && typeof v === 'object' ? v.y : v);
+      });
+    });
+  }
   function range(datasets, pick) {
     var lo = Infinity,
       hi = -Infinity;
@@ -253,6 +262,18 @@
       ctx.textBaseline = 'alphabetic';
     }
 
+    /* ∅ — NO POINT, NO SCALE. A chart whose series hold no drawable point used to print an axis from
+       0 to 1, which is a scale nobody measured. It now states the absence and draws no axis. */
+    if (!hasPoint(datasets, type)) {
+      ctx.font = TICK_FONT;
+      ctx.fillStyle = TICKC;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('no data', X + W / 2, Y + H / 2);
+      ctx.textBaseline = 'alphabetic';
+      return;
+    }
+
     if (type === 'scatter') this._scatter(ctx, datasets, opts, X, Y, W, H, xTitle, yTitle);
     else if (type === 'bar') this._bar(ctx, datasets, labels, opts, X, Y, W, H, xTitle, yTitle);
     else this._line(ctx, datasets, labels, opts, X, Y, W, H, hasY2, xTitle, yTitle);
@@ -324,8 +345,15 @@
     var lo2 = rR ? rR[0] - (rR[1] - rR[0]) * 0.06 : 0,
       hi2 = rR ? rR[1] + (rR[1] - rR[0]) * 0.06 : 1;
 
-    axisGrid(ctx, X, Y, W, H, lo, hi, gridC, tickC, 'left', yTitle);
-    if (hasY2) axisGrid(ctx, X, Y, W, H, lo2, hi2, gridC, tickC, 'right', null);
+    /* ∅ — each side prints a scale only when a series on that side holds a point. */
+    var onLeft = datasets.filter(function (d) {
+      return d.yAxisID !== 'y2';
+    });
+    var onRight = datasets.filter(function (d) {
+      return d.yAxisID === 'y2';
+    });
+    if (hasPoint(onLeft, 'line')) axisGrid(ctx, X, Y, W, H, lo, hi, gridC, tickC, 'left', yTitle);
+    if (hasPoint(onRight, 'line')) axisGrid(ctx, X, Y, W, H, lo2, hi2, gridC, tickC, 'right', null);
 
     /* ONE DAY, ONE X. `opts.xDays` gives one day number per point, and the line then places each point
        by its day. Two sessions on one day share an x, so a day with k sessions no longer reads k days
@@ -559,10 +587,6 @@
         }
       });
     });
-    if (!xs.length) {
-      xs = [0, 1];
-      ys = [0, 1];
-    }
     var xlo = get(opts, ['scales', 'x', 'min'], null),
       xhi = get(opts, ['scales', 'x', 'max'], null);
     var ylo = get(opts, ['scales', 'y', 'min'], null),
