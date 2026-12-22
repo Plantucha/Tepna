@@ -233,16 +233,43 @@ export function motionWindows(epochs) {
 }
 
 /**
+ * The posture of each window, from the 30 s epochs of `bodyPosition`. One posture must hold enough of the
+ * window. A window with a turn in it, or with unknown epochs, has no posture.
+ * @returns {Map<number, {pos: string|null, cover: number}>}
+ */
+export function postureWindows(track) {
+  const by = new Map();
+  for (const e of track || []) {
+    if (!e || !finite(e.tStartMs) || !e.pos || e.pos === 'unknown') continue;
+    const w = Math.floor(e.tStartMs / WIN_MS),
+      o = by.get(w) || {};
+    o[e.pos] = (has(o, e.pos) ? o[e.pos] : 0) + 1;
+    by.set(w, o);
+  }
+  return new Map(
+    [...by].map(([w, o]) => {
+      const [pos, n] = Object.entries(o).sort((x, y) => y[1] - x[1])[0],
+        cover = Math.min(1, (n * EPOCH_MS) / WIN_MS);
+      return [w, { pos: cover >= MIN_COVER ? pos : null, cover }];
+    })
+  );
+}
+
+/**
  * The chest acceleration of one file: its breathing rate and the motion state of each window. The parser
  * names the unit on `_unit`. Without a unit the actigraphy refuses, so a refusal travels out with its reason.
  */
 export function readAccText(R, table, text, runsText = null) {
   const rows = R.MOTIONDSP.parseSensorXYZ(text, { runsText });
   if (!rows || rows.length < 400 || !finite(rows[0].tMs)) return { why: 'no-acc-clock', noMotion: null, rows: null };
-  const act = R.MOTIONDSP.actigraphy(rows, rows[0].tMs, (rows[rows.length - 1].tMs - rows[0].tMs) / 1000, rows._unit),
+  const durSec = (rows[rows.length - 1].tMs - rows[0].tMs) / 1000,
+    act = R.MOTIONDSP.actigraphy(rows, rows[0].tMs, durSec, rows._unit),
+    lie = R.MOTIONDSP.bodyPosition(rows, rows[0].tMs, durSec, rows._unit),
     noMotion = act && act.hasData ? null : 'no motion state: ' + ((act && act.reason) || 'no-data');
   if (!table.motion) table.motion = {};
   for (const [w, o] of motionWindows(act && act.epochs)) if (!has(table.motion, w) || table.motion[w].cover < o.cover) table.motion[w] = o;
+  if (!table.posture) table.posture = {};
+  for (const [w, o] of postureWindows(lie && lie.track)) if (!has(table.posture, w) || table.posture[w].cover < o.cover) table.posture[w] = o;
   const q = R.MOTIONDSP.respiratoryRate(rows, rows[0].tMs, rows._unit);
   if (!q || !q.hasData) return { why: (q && q.reason) || 'no-rate', noMotion, rows };
   const hop = q.series.length > 1 ? median(q.series.slice(1).map((e, i) => e.tMs - q.series[i].tMs)) : null;
@@ -548,7 +575,7 @@ export function inState(table, moved) {
   const m = table.motion || {};
   return Object.fromEntries(
     Object.entries(table)
-      .filter(([s]) => s !== 'motion')
+      .filter(([s]) => s !== 'motion' && s !== 'posture')
       .map(([s, by]) => [s, Object.fromEntries(Object.entries(by).filter(([w]) => has(m, w) && m[w].moved === moved))])
   );
 }
@@ -1378,6 +1405,11 @@ function selftest() {
     got.noMotion,
     at.motion
   ]);
+  const pw = postureWindows(
+    [...Array(8).fill('left'), 'right', 'right', ...Array(7).fill('left'), ...Array(3).fill('right'), ...Array(10).fill('unknown')].map((pos, i) => ({ tStartMs: i * EPOCH_MS, pos }))
+  );
+  ok('a window has a posture only when one posture holds 80 % of it', pw.get(0).pos === 'left' && pw.get(1).pos === null && !pw.has(2), [...pw]);
+  ok('the chest file gives each window one posture', !!at.posture[100].pos && at.posture[100].pos === at.posture[102].pos, at.posture);
   ok('the same file gives the breathing rate', got.why === null && Math.abs(at['chest-acc'][102].v - 14) < 1, [got.why, at['chest-acc']]);
 
   /* pulse arrival time: two limits around the error of one window */
