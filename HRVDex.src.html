@@ -1222,12 +1222,12 @@ body.light .topbar::after{ opacity:.25; }
       </div>
       <div class="chart-card">
         <h4>Toichi CVI (Cardiac Vagal Index)</h4>
-        <p>log₁₀(rMSSD<sub>ms</sub> × MeanRR<sub>ms</sub>) — orthogonal to CSI; higher = more vagal tone. Thresholds: &gt;4.4 good · 4.1–4.4 moderate · &lt;4.1 suppressed</p>
+        <p>log₁₀(16 × SD1 × SD2), SD1 and SD2 in ms — the area of the Poincaré ellipse; higher = more vagal tone. No published band, so read it against your own baseline</p>
         <canvas id="ch_cvi"></canvas>
       </div>
       <div class="chart-card">
         <h4>Toichi CSI (Cardiac Sympathetic Index)</h4>
-        <p>MxDMn / MeanRR_s — independent sympathetic index; higher = more sympathetic drive</p>
+        <p>SD2 ÷ SD1 — the shape of the same Poincaré ellipse; higher = more sympathetic drive. No published band, so read it against your own baseline</p>
         <canvas id="ch_csi"></canvas>
       </div>
       <div class="chart-card">

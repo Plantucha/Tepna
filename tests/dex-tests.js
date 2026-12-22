@@ -68321,7 +68321,7 @@
       T.ok('the realm exposes decorate + MAP', !!(r.H && typeof r.H.decorate === 'function' && r.H.MAP), r.H ? 'api present' : 'no HrvChartBadges');
       if (!r.H) return;
       /* ∅ THE DEFECT. The overview twin of a graded card was graded by nothing and said nothing. */
-      T.eq('∅ · ch_ov_dfa2 is graded', r.H.MAP.ch_ov_dfa2, 'emerging');
+      T.eq('∅ · ch_ov_dfa2 is graded', r.H.MAP.ch_ov_dfa2, 'heuristic');
       T.eq('∅ · …the same tier as its twin ch_ov_dfa', r.H.MAP.ch_ov_dfa2, r.H.MAP.ch_ov_dfa);
       /* The intentional exclusions are a DECLARATION now, not a silence. */
       var U = r.H.UNGRADED || {};
@@ -68346,7 +68346,7 @@
         }),
         b.warns.join(' | ')
       );
-      T.ok('a graded card still gets its disc', /class="ev ev-emerging"/.test(b.cards[2].h4.html), b.cards[2].h4.html);
+      T.ok('a graded card still gets its disc', /class="ev ev-heuristic"/.test(b.cards[2].h4.html), b.cards[2].h4.html);
       T.eq('an explorer gets no disc', b.cards[1].h4.html, '');
       T.eq('an already-badged card is not double-badged', b.cards[3].h4.html, '');
       b.H.decorate();
@@ -68911,8 +68911,9 @@
       T.ok('ANTI-VACUITY · the strip still carries its tile ladders', ladders.length >= 25, 'ladder count ' + ladders.length);
 
       // THE CENSUS · every ladder either routes through kgrade or carries its own absence arm.
+      // A tile whose colour is the constant 'neutral' gives no grade, so it has no ladder to guard.
       var unguarded = ladders.filter(function (l) {
-        return l.indexOf('kgrade(') === -1 && !/==\s*null/.test(l);
+        return l.indexOf('kgrade(') === -1 && !/==\s*null/.test(l) && !/^color: 'neutral',/.test(l);
       });
       T.eq('NO tile ladder grades a value with no absence arm', String(unguarded.length), '0');
       if (unguarded.length) {
@@ -68988,7 +68989,8 @@
       var graded = cols.filter(function (c) {
         return c.color && !c.noColor;
       });
-      T.ok('ANTI-VACUITY · the table still carries its own ladders', graded.length >= 25, 'graded column count ' + graded.length);
+      // 25 → 22 (board #19172, #19175): CVI, CSI and the DFA proxy have no published band, so no rule.
+      T.ok('ANTI-VACUITY · the table still carries its own ladders', graded.length >= 22, 'graded column count ' + graded.length);
 
       var painted = { nan: [], nul: [], und: [] };
       graded.forEach(function (c) {
@@ -90949,6 +90951,68 @@
       }
     });
 
+    group('HRVDex Toichi CVI and CSI — the two indices come from the Poincaré axes (board #19172)', 'hrvdex-dsp · hrvdex-render · known-answer · plant', function (T) {
+      var D = (env.HRVDex && env.HRVDex._bare) || env.HRVDex;
+      if (!D || typeof D.computeDerived !== 'function') {
+        T.skip('computeDerived available', 'HRVDex._bare not loaded');
+        return;
+      }
+      var one = function (rmssd, sdnn, meanRR, over) {
+        var r = { _hr: 60, _rmssd: rmssd, _sdnn: sdnn, _meanRR: meanRR, _mxdmn: 250, _mode: meanRR, _amo50: 31, _tMs: Date.UTC(2026, 5, 10, 8, 0, 0) };
+        for (var k in over || {}) r[k] = over[k];
+        D.computeDerived([r]);
+        return r;
+      };
+      /* By hand, SD1² = rMSSD²/2 and SD2² = 2·SDNN² − SD1².
+         P: 800 and 4200 → CVI = ½·log10(256·800·4200) = 4.46729, CSI = √5.25 = 2.29129.
+         R: 800 and 28000 → CSI = √35 = 5.91608.  S: 3200 and 1800 → CSI = 0.75. */
+      var P = one(40, 50, 1000);
+      T.approx('P · CVI = log10(16 × SD1 × SD2)', P.d_cvi, 4.46729, 1e-5);
+      T.approx('P · CSI = SD2 / SD1', P.d_csi, 2.29129, 1e-5);
+      var Q = one(40, 50, 600);
+      T.eq('one ellipse at 60 and at 100 bpm reads one CVI', Q.d_cvi, P.d_cvi);
+      T.eq('…and one CSI', Q.d_csi, P.d_csi);
+      T.approx('R · a longer long axis moves the CSI', one(40, 120, 1000).d_csi, 5.91608, 1e-5);
+      T.approx('S · a short axis longer than the long axis reads below 1', one(80, 50, 600).d_csi, 0.75, 1e-12);
+      var sec = one(0.04, 0.05, 1);
+      T.approx('a file in seconds reads the CVI of the same file in ms', sec.d_cvi, P.d_cvi, 1e-9);
+      T.approx('…and its CSI', sec.d_csi, P.d_csi, 1e-9);
+      [
+        ['SDNN absent', one(40, null, 1000)],
+        ['rMSSD absent', one(null, 50, 1000)],
+        ['no real SD2 (rMSSD > 2 × SDNN)', one(110, 50, 1000)],
+        ['rMSSD 0, so no short axis', one(0, 50, 1000)],
+        ['rMSSD in ms and SDNN in seconds', one(40, 0.05, 1000)],
+        ['rMSSD in seconds and SDNN in ms', one(0.04, 50, 1000)]
+      ].forEach(function (c) {
+        T.ok(c[0] + ' → both indices absent', !Number.isFinite(c[1].d_cvi) && !Number.isFinite(c[1].d_csi), 'cvi=' + c[1].d_cvi + ' csi=' + c[1].d_csi);
+      });
+      T.ok('an absent mean RR does not remove the two indices', Number.isFinite(one(40, 50, null).d_cvi) && Number.isFinite(one(40, 50, null).d_csi));
+      T.eq('an SDNN above the plausible band flags both', [one(40, 700, 1000).d_cvi_flagged, one(40, 700, 1000).d_csi_flagged].join(), 'true,true');
+
+      /* The bands 4.4/4.1 and 0.25/0.4 belonged to the old numbers, and the DFA bands belong to a real
+         exponent. No surface may grade on them: not a tile, a table cell or a chart line. */
+      var src = (env.sources && env.sources['hrvdex-render.js']) || '';
+      if (!src) {
+        T.skip('hrvdex-render.js source readable', 'not in env.sources');
+        return;
+      }
+      ['d_cvi', 'd_csi', 'd_dfa_proxy'].forEach(function (k) {
+        T.ok(k + ' · no tile grades it', src.indexOf('kgrade(r.' + k) < 0);
+        var row = src.split('\n').filter(function (l) {
+          return l.indexOf("{ key: '" + k + "'") >= 0 && l.indexOf('fmt:') >= 0;
+        });
+        T.ok(k + ' · one table column, and it has no colour rule', row.length === 1 && row[0].indexOf('color:') < 0, row.join(' | ').slice(0, 160));
+      });
+      ["'Threshold 4.4'", "'Threshold 0.25'", 'Overreaching threshold (0.75)'].forEach(function (l) {
+        T.ok('no chart draws ' + l, src.indexOf(l) < 0);
+      });
+      var tile = src.slice(src.indexOf("label: 'Toichi CVI'"), src.indexOf("label: 'Toichi CVI'") + 420);
+      T.ok('the CVI tile states no verdict', tile.indexOf("color: 'neutral'") > 0, tile.slice(0, 200));
+      var reg = env.HRV_REGISTRY && (env.HRV_REGISTRY.dfaAlpha1 || (env.HRV_REGISTRY.metrics && env.HRV_REGISTRY.metrics.dfaAlpha1));
+      T.eq('the DFA proxy is heuristic, because no formula is published', reg && reg.evidence, 'heuristic');
+    });
+
     group('HRVDex rolling windows — the SPAN bound (residue 2026-11-15)', 'hrvdex-dsp · daywindow · span-bound', function (T) {
       var M = env.HRVDex;
       var D = (M && M._bare) || M;
@@ -91776,9 +91840,9 @@
         ['d_cai', 45.257670717872266],
         ['d_coh_energy', 0.16829999999999998],
         ['d_crs', 0.7822028805615997],
-        ['d_csi', 0.3305785123966942],
+        ['d_csi', 2.436950337664905],
         ['d_cv_calc', 5.578512396694215],
-        ['d_cvi', 4.598659214028129],
+        ['d_cvi', 4.515504379268229],
         ['d_dfa_proxy', 0.7948255275160421],
         ['d_efc', 0.043500000000000004],
         ['d_focus_eff', 2],
@@ -91898,6 +91962,10 @@
          it as 3, and d_sdnn7_n fell from 4 to 3 because it now counts the days before the row, so each
          sum moved by 2. The `_rmssd` digest has no d_ari_n. The `_sdnn` digest has no d_sdnn7_n and no
          d_cv_calc, because an SDNN of 0 ms is absent (#18898, #20370). */
+      /* Board #19172: d_cvi and d_csi now come from SD1 and SD2. By hand on this row, SD1² = 840.5 and
+         SD2² = 4991.5, so CSI = √(4991.5/840.5) = 2.43695 and CVI = ½·log10(256·840.5·4991.5) = 4.51550.
+         Each digest moved by the difference of the two pairs. The two columns now stay when the mean RR is
+         absent, and they go when the SDNN or the rMSSD is absent. */
       T.eq('computeDerived still produces 74 derived columns', produced.length, 74);
     });
 
@@ -92513,13 +92581,13 @@
            The paired value-checksum row below moves 49 → 48 finite columns at an UNCHANGED
            1537.61639, which is the evidence that only this column moved. */
         ['_hr', 'd_bap d_hrv_momentum d_ortho d_sdnn_z d_stress_ac d_vei d_vo2_base d_vo2_delta d_vo2_hrv d_vo2_roll7'],
-        ['_meanRR', 'd_bap d_csi d_cv_calc d_cvi d_hrv_momentum d_mxdmn_meanrr d_nn50 d_rsa d_sdnn_z d_stress_ac d_vo2_base d_vo2_delta d_vo2_hrv d_vo2_roll7'],
+        ['_meanRR', 'd_bap d_cv_calc d_hrv_momentum d_mxdmn_meanrr d_nn50 d_rsa d_sdnn_z d_stress_ac d_vo2_base d_vo2_delta d_vo2_hrv d_vo2_roll7'],
         /* d_sd2 joins this set (2026-11-25): SDNN 0 beside a non-zero rMSSD gives a negative SD2²,
            an impossible pair, and the clamp to 0 that published a measured SD2 of 0 is gone. */
-        ['_sdnn', 'd_bap d_cai d_cv_calc d_dfa_proxy d_hrv_momentum d_ortho d_pns_eff d_rmssd_sdnn d_sd1_sd2 d_sd2 d_sdnn_z d_stress_ac d_vo2_base d_vo2_delta d_vo2_hrv d_vo2_roll7'],
+        ['_sdnn', 'd_bap d_cai d_csi d_cv_calc d_cvi d_dfa_proxy d_hrv_momentum d_ortho d_pns_eff d_rmssd_sdnn d_sd1_sd2 d_sd2 d_sdnn_z d_stress_ac d_vo2_base d_vo2_delta d_vo2_hrv d_vo2_roll7'],
         [
           '_rmssd',
-          'd_ari d_bap d_cai d_cvi d_hrv_momentum d_lnrmssd d_recovery_debt d_rmssd_cv7 d_rmssd_delta_pct d_rmssd_rolling_ln d_sdnn_z d_stress_ac d_vo2_base d_vo2_delta d_vo2_hrv d_vo2_roll7'
+          'd_ari d_bap d_cai d_csi d_cvi d_hrv_momentum d_lnrmssd d_recovery_debt d_rmssd_cv7 d_rmssd_delta_pct d_rmssd_rolling_ln d_sdnn_z d_stress_ac d_vo2_base d_vo2_delta d_vo2_hrv d_vo2_roll7'
         ],
         ['_mxdmn', 'd_bap d_hrv_momentum d_sdnn_z d_si d_stress_ac d_vo2_base d_vo2_delta d_vo2_hrv d_vo2_roll7'],
         ['_pnn50', 'd_bap d_hrv_momentum d_pns_eff d_sdnn_z d_stress_ac d_vo2_base d_vo2_delta d_vo2_hrv d_vo2_roll7'],
@@ -92588,27 +92656,27 @@
          enters no profile, so Tanaka runs on a population age and the VO2 family refuses it. The
          `_hr` digest is unchanged, because an absent heart rate already refused all four. */
       var DIGESTS = [
-        ['_hr', '56/1559.61639'], // ∅ 49 → 48: d_ortho now refuses a 0 bpm HR; the checksum is unchanged, so nothing else moved
-        ['_meanRR', '52/532.765117'],
-        ['_sdnn', '49/1429.72241'], // d_sd2 was a finite 0, so the sum holds and the count drops by one
-        ['_rmssd', '45/1422.531966'], // §∅ unit shrabs: an absent rMSSD now drops d_vo2_hrv and d_vo2_roll7 too
-        ['_mxdmn', '57/1509.777829'],
-        ['_pnn50', '57/1996.119145'],
-        ['_amo50', '57/1510.438986'],
-        ['_mode', '57/1510.438986'],
-        ['_totalPow', '54/1432.582078'],
-        ['_hf', '48/555.340287'],
-        ['_lf', '50/1495.088828'],
-        ['_vlf', '55/1503.175039'],
-        ['_stress', '50/1459.63956'],
-        ['_energy', '49/1553.31796'],
-        ['_focus', '51/1557.653028'],
-        ['_sns', '51/1554.997182'],
-        ['_psns', '50/1553.045984'],
-        ['_coherence', '49/1455.893985'],
-        ['_hrv', '58/1561.425828'],
-        ['_cv', '58/1561.425828'],
-        ['_spanMin', '58/1561.425828']
+        ['_hr', '56/1561.639607'], // ∅ 49 → 48: d_ortho now refuses a 0 bpm HR; the checksum is unchanged, so nothing else moved
+        ['_meanRR', '54/539.717572'],
+        ['_sdnn', '47/1424.793173'], // d_sd2 was a finite 0, so the sum holds and the count drops by one
+        ['_rmssd', '44/1422.201387'], // §∅ unit shrabs: an absent rMSSD now drops d_vo2_hrv and d_vo2_roll7 too
+        ['_mxdmn', '57/1512.131624'],
+        ['_pnn50', '57/1998.142362'],
+        ['_amo50', '57/1512.462203'],
+        ['_mode', '57/1512.462203'],
+        ['_totalPow', '54/1434.605295'],
+        ['_hf', '48/557.363504'],
+        ['_lf', '50/1497.112045'],
+        ['_vlf', '55/1505.198256'],
+        ['_stress', '50/1461.662777'],
+        ['_energy', '49/1555.341177'],
+        ['_focus', '51/1559.676245'],
+        ['_sns', '51/1557.020399'],
+        ['_psns', '50/1555.069201'],
+        ['_coherence', '49/1457.917202'],
+        ['_hrv', '58/1563.449045'],
+        ['_cv', '58/1563.449045'],
+        ['_spanMin', '58/1563.449045']
       ];
       for (var q = 0; q < DIGESTS.length; q++) {
         T.eq('absent ' + DIGESTS[q][0] + ' → the surviving columns still compute the same values', digest(DIGESTS[q][0]), DIGESTS[q][1]);
@@ -92816,10 +92884,10 @@
         ['_amo50', 'd_bap d_hrv_momentum d_sdnn_z d_si d_stress_ac d_vo2_base d_vo2_delta d_vo2_hrv d_vo2_roll7'],
         ['_mode', 'd_bap d_hrv_momentum d_sdnn_z d_si d_stress_ac d_vo2_base d_vo2_delta d_vo2_hrv d_vo2_roll7'],
         ['_mxdmn', 'd_bap d_hrv_momentum d_sdnn_z d_si d_stress_ac d_vo2_base d_vo2_delta d_vo2_hrv d_vo2_roll7'],
-        ['_meanRR', 'd_bap d_csi d_cv_calc d_cvi d_hrv_momentum d_mxdmn_meanrr d_nn50 d_rsa d_sdnn_z d_stress_ac d_vo2_base d_vo2_delta d_vo2_hrv d_vo2_roll7'],
+        ['_meanRR', 'd_bap d_cv_calc d_hrv_momentum d_mxdmn_meanrr d_nn50 d_rsa d_sdnn_z d_stress_ac d_vo2_base d_vo2_delta d_vo2_hrv d_vo2_roll7'],
         [
           '_rmssd',
-          'd_ari d_bap d_cai d_cvi d_hrv_momentum d_lnrmssd d_recovery_debt d_rmssd_cv7 d_rmssd_delta_pct d_rmssd_rolling_ln d_sdnn_z d_stress_ac d_vo2_base d_vo2_delta d_vo2_hrv d_vo2_roll7'
+          'd_ari d_bap d_cai d_csi d_cvi d_hrv_momentum d_lnrmssd d_recovery_debt d_rmssd_cv7 d_rmssd_delta_pct d_rmssd_rolling_ln d_sdnn_z d_stress_ac d_vo2_base d_vo2_delta d_vo2_hrv d_vo2_roll7'
         ]
       ];
       for (var i = 0; i < FCASES.length; i++) {
@@ -92887,7 +92955,7 @@
 
       // The audit's exact repro: rMSSD 8 ms, meanRR 880 ms. Truth: log10(0.008 × 0.880) + 6 ≈ 3.848.
       var sick = mk({ _rmssd: 8 });
-      T.ok('rMSSD 8 ms · d_cvi ≈ 3.85 — the true "bad" verdict, not the inverted 6.85 "good"', near(sick.d_cvi, Math.log10(0.008 * 0.88) + 6, 0.01), 'd_cvi = ' + sick.d_cvi);
+      T.ok('rMSSD 8 ms · d_cvi ≈ 3.84, read in ms and not 1000× high', near(sick.d_cvi, 0.5 * Math.log10(256 * 32 * (2 * 54 * 54 - 32)), 1e-9), 'd_cvi = ' + sick.d_cvi);
       T.ok('…and 8 ms is clinically REAL, so the flag does NOT fire (the flag now carries signal)', sick.d_cvi_flagged === false, 'd_cvi_flagged = ' + sick.d_cvi_flagged);
 
       // Monotonic across the old boundary: 10.0 vs 9.9 ms differ by log10(10/9.9) ≈ 0.004, not 2.996.
@@ -92898,7 +92966,8 @@
       // The Baevsky siblings: MxDMn 9 ms. d_csi = 0.009/0.880 ≈ 0.01023 (was ~10.23, inverted with
       // no flag); d_si = 31/(2 × 0.95 × 0.009) ≈ 1812.9 (was 1000× low — extreme stress read 'ok').
       var mx = mk({ _mxdmn: 9 });
-      T.ok('MxDMn 9 ms · d_csi ≈ 0.0102, not 1000× high', near(mx.d_csi, 0.009 / 0.88, 0.0005), 'd_csi = ' + mx.d_csi);
+      T.ok('MxDMn 9 ms · d_mxdmn_meanrr ≈ 0.0102, not 1000× high', near(mx.d_mxdmn_meanrr, 0.009 / 0.88, 0.0005), 'd_mxdmn_meanrr = ' + mx.d_mxdmn_meanrr);
+      T.eq('…and MxDMn does not reach d_csi, which reads the Poincaré axes', mx.d_csi, mk({}).d_csi);
       T.ok('MxDMn 9 ms · d_si ≈ 1813 — extreme stress reads extreme, not "ok"', near(mx.d_si, 31 / (2 * 0.95 * 0.009), 1), 'd_si = ' + mx.d_si);
       T.ok('…and 9 ms is real, so the Baevsky flag does not fire', mx.d_si_flagged === false && mx.d_csi_flagged === false, JSON.stringify({ si: mx.d_si_flagged, csi: mx.d_csi_flagged }));
 
@@ -92914,7 +92983,11 @@
 
       // Control: the normal fixture's values are UNTOUCHED by the guard change (41/320/880/950 all
       // sit on the same side of both thresholds) — this fix moves only the sub-10 ms clinical zone.
-      T.ok('control · normal-row d_cvi unchanged by the dispersion guard (≈ log10(0.041 × 0.880) + 6)', near(normal.d_cvi, Math.log10(0.041 * 0.88) + 6, 0.01), 'd_cvi = ' + normal.d_cvi);
+      T.ok(
+        'control · normal-row d_cvi unchanged by the dispersion guard (log10(16 × SD1 × SD2))',
+        near(normal.d_cvi, 0.5 * Math.log10(256 * 840.5 * (2 * 54 * 54 - 840.5)), 1e-9),
+        'd_cvi = ' + normal.d_cvi
+      );
     });
 
     /* ── THE BRANCHES A UNIFORM FIXTURE CANNOT REACH ────────────────────────────────────────────
@@ -137951,7 +138024,7 @@
      HRVDex in isolation + emits via emitSummaryNodeExport. Source-mirror + functional adapter/guard
      checks (both run in BOTH runners; compute() runs live in the browser render-coverage rig). */
     /* DEEP-AUDIT-2026-07-11 §3/§4 — HRVDex must never fabricate a spectral number from an absent band,
-       and MxDMn/MeanRR must be unit-guarded like its twin d_csi.
+       and MxDMn/MeanRR must be unit-guarded like d_si.
        §3: `(totalPow - vlf) || 0.001` treated an ABSENT band as 0 and then substituted a 1000×-too-small
            epsilon. ECGDex/PpgDex export lf/hf but NO totalPower/vlf, so on that documented ingest path
            HF n.u. surfaced as 125,000,000 % — a quantity that is 0–100 BY DEFINITION — and went NEGATIVE
@@ -137996,18 +138069,13 @@
       T.ok('§3 · full spectrum → HFnu + LFnu ≈ 100 (they are normalized units, by definition)', Math.abs(rFull.d_hfnu + rFull.d_lfnu - 100) < 1e-6, 'sum=' + (rFull.d_hfnu + rFull.d_lfnu));
 
       // (d) §4 METAMORPHIC: the same measurement expressed in SECONDS vs MILLISECONDS must give the SAME
-      //     ratio — and must equal d_csi, which is literally the same quantity.
+      //     ratio. d_csi held this same quantity until 2026-12-22 (board #19172).
       var seconds = HD.derive([HD.rowFromNodeExport(nodeExport({ lf: 780, hf: 1250, vlf: 900, totalPower: 2930 }))])[0];
       var msExport = nodeExport({ lf: 780, hf: 1250, vlf: 900, totalPower: 2930 });
       msExport.hrv.time.mxDMn = 418; // the SAME MxDMn, expressed in ms instead of s
       msExport.hrv.time.mode = 900;
       var millis = HD.derive([HD.rowFromNodeExport(msExport)])[0];
       T.ok('§4 · MxDMn/MeanRR is unit-INVARIANT (s-file == ms-file)', Math.abs(seconds.d_mxdmn_meanrr - millis.d_mxdmn_meanrr) < 1e-9, 's=' + seconds.d_mxdmn_meanrr + ' ms=' + millis.d_mxdmn_meanrr);
-      T.ok(
-        '§4 · MxDMn/MeanRR == d_csi (they ARE the same quantity — no un-guarded fork)',
-        Math.abs(seconds.d_mxdmn_meanrr - seconds.d_csi) < 1e-9,
-        'mxdmn_meanrr=' + seconds.d_mxdmn_meanrr + ' csi=' + seconds.d_csi
-      );
       T.ok('§4 · the ratio is physiological (~0.4), not 1000× low (~0.0004)', seconds.d_mxdmn_meanrr > 0.01, 'd_mxdmn_meanrr=' + seconds.d_mxdmn_meanrr);
 
       // (e) §4 POINCARÉ SD1 — the geometric ellipse MINOR axis is rMSSD/√2 (Brennan 2001). No other
@@ -138023,9 +138091,9 @@
       var sd2True = Math.sqrt(Math.max(0, 2 * 75.7 * 75.7 - sd1True * sd1True));
       T.approx('§4 · SD2 = √(2·SDNN² − SD1²) reflects the correct SD1 (propagation)', rFull.d_sd2, sd2True, 1e-9, 'd_sd2=' + rFull.d_sd2 + ' expected=' + sd2True);
 
-      // (f) FINDING E — Toichi CSI's MeanRR is now routed through the SAME DexUnits.asSecondsRR detector
-      //     as MxDMn/Mode, so d_csi is UNIT-INVARIANT across a whole-seconds vendor export and a whole-ms
-      //     one. The old hard `meanRR/1000` divided a SECONDS MeanRR (0.9) down to 0.0009 → d_csi ~10³× too
+      // (f) FINDING E — The MxDMn/MeanRR ratio's MeanRR is now routed through the SAME DexUnits.asSecondsRR detector
+      //     as MxDMn/Mode, so d_mxdmn_meanrr is UNIT-INVARIANT across a whole-seconds vendor export and a whole-ms
+      //     one. The old hard `meanRR/1000` divided a SECONDS MeanRR (0.9) down to 0.0009 → a ratio ~10³× too
       //     HIGH (277.78 for the row below) on any vendor exporting MeanRR in seconds; the mixed-convention
       //     path (MxDMn in s, MeanRR in ms) that both real ingests use is UNCHANGED, since asSecondsRR leaves
       //     a real-ms MeanRR at ms→s exactly as /1000 did. CSI = MxDMn(s) / MeanRR(s); 0.25/0.9 = 0.27778.
@@ -138035,18 +138103,18 @@
           recording: { startEpochMs: Date.UTC(2026, 5, 14, 22, 0, 0) },
           hrv: { time: { mode: 0.9, mxDMn: 0.25, meanRR: 0.9 } }
         })
-      ])[0].d_csi;
+      ])[0].d_mxdmn_meanrr;
       var _csiMs = HD.derive([
         HD.rowFromNodeExport({
           schema: { name: 'ganglior.node-export', node: 'ECGDex' },
           recording: { startEpochMs: Date.UTC(2026, 5, 14, 22, 0, 0) },
           hrv: { time: { mode: 900, mxDMn: 250, meanRR: 900 } }
         })
-      ])[0].d_csi;
-      T.approx('§E · CSI on a whole-SECONDS row (Mode/MxDMn/MeanRR all s) == MxDMn/MeanRR, NOT 10³× high', _csiSec, 0.25 / 0.9, 1e-6, 'd_csi(s)=' + _csiSec);
-      T.ok('§E · that seconds row is 0.278, not the pre-fix 277.78 (MeanRR no longer /1000-ed when already s)', _csiSec < 1, 'd_csi(s)=' + _csiSec);
-      T.approx('§E · CSI on the equivalent whole-MS row is unchanged (0.278) — mixed-convention path preserved', _csiMs, 0.25 / 0.9, 1e-6, 'd_csi(ms)=' + _csiMs);
-      T.ok('§E · CSI is unit-INVARIANT: whole-seconds row ≡ whole-ms row (metamorphic)', Math.abs(_csiSec - _csiMs) < 1e-9, 's=' + _csiSec + ' ms=' + _csiMs);
+      ])[0].d_mxdmn_meanrr;
+      T.approx('§E · MxDMn/MeanRR on a whole-SECONDS row (Mode/MxDMn/MeanRR all s) == MxDMn/MeanRR, NOT 10³× high', _csiSec, 0.25 / 0.9, 1e-6, 'd_mxdmn_meanrr(s)=' + _csiSec);
+      T.ok('§E · that seconds row is 0.278, not the pre-fix 277.78 (MeanRR no longer /1000-ed when already s)', _csiSec < 1, 'd_mxdmn_meanrr(s)=' + _csiSec);
+      T.approx('§E · MxDMn/MeanRR on the equivalent whole-MS row is unchanged (0.278) — mixed-convention path preserved', _csiMs, 0.25 / 0.9, 1e-6, 'd_mxdmn_meanrr(ms)=' + _csiMs);
+      T.ok('§E · MxDMn/MeanRR is unit-INVARIANT: whole-seconds row ≡ whole-ms row (metamorphic)', Math.abs(_csiSec - _csiMs) < 1e-9, 's=' + _csiSec + ' ms=' + _csiMs);
     });
 
     /* An ALL-NIGHT row is a different measurement unit from a spot reading: it integrates across the
@@ -138286,7 +138354,7 @@
           'computeDerived guards Baevsky SI via DexUnits.guardBaevsky (single-source, not forked)',
           /DexUnits\.guardBaevsky\(r\._mode, r\._mxdmn\)/.test(dsp) && /DexUnits\.baevskySI\(r\._amo50, _baev\.modeS, _baev\.mxdmnS\)/.test(dsp)
         );
-        T.ok('computeDerived d_csi uses the guard-normalized (seconds) MxDMn, not the raw column', /_mxdmnS = \(?r\._baevskyS/.test(dsp) && /d_csi = \(?meanRR_s > 0 && _mxdmnS != null\)?/.test(dsp));
+        T.ok('computeDerived d_csi reads the two Poincaré axes, not MxDMn (board #19172)', /r\.d_csi = _ellipse \? r\.d_sd2 \/ r\.d_sd1 : NaN/.test(dsp));
         T.ok('computeDerived reads the canonical threshold (no forked RR_MS_THRESHOLD literal)', !/RR_MS_THRESHOLD\s*=/.test(dsp));
         // ── §8 #2: zero-seeded black-box composites must NOT surface a fabricated 0 on a raw recording ──
         /* ⚠️ WAS HOLLOW (DEEP-AUDIT-II §1.9). This read as a source regex over the CURRENT text —

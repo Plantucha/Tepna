@@ -382,11 +382,11 @@ body.light .mob-drawer-panel{background:#FFFFFF}
 <span class="ev-corner ev-validated" title="Validated &#x2014; Baevsky stress index &#x2014; established autonomic-load index"></span></div>
 <div class="mc" data-tier="research">
   <div class="mh"><div class="mi"><span class="ma">Toichi CVI</span><span class="mf">Cardiac Vagal Index</span></div><span class="mt tr">Research</span></div>
-  <p class="md">A log-scaled Poincar&#xE9; index isolating the vagal contribution to variability.</p><div class="fb"><div class="fl">Formula</div><div class="ft">CVI = log&#x2081;&#x2080;( L &#xD7; T )   [L, T = Poincar&#xE9; long/short]</div></div><div class="no-norm-note">Higher = stronger vagal activity; relative to baseline.</div>
+  <p class="md">A log-scaled Poincar&#xE9; index isolating the vagal contribution to variability.</p><div class="fb"><div class="fl">Formula</div><div class="ft">CVI = log&#x2081;&#x2080;( L &#xD7; T )   [L = 4 &#xD7; SD2, T = 4 &#xD7; SD1, in ms]</div></div><div class="no-norm-note">Higher = stronger vagal activity; relative to baseline.</div>
 <span class="ev-corner ev-validated" title="Validated &#x2014; Cardiac vagal index (Toichi 1997)"></span></div>
 <div class="mc" data-tier="research">
   <div class="mh"><div class="mi"><span class="ma">Toichi CSI</span><span class="mf">Cardiac Sympathetic Index</span></div><span class="mt tr">Research</span></div>
-  <p class="md">The sympathetic counterpart of CVI from the same Poincar&#xE9; geometry.</p><div class="fb"><div class="fl">Formula</div><div class="ft">CSI = L / T   [Poincar&#xE9; long &#xF7; short]</div></div><div class="no-norm-note">Higher = stronger sympathetic dominance; relative.</div>
+  <p class="md">The sympathetic counterpart of CVI from the same Poincar&#xE9; geometry.</p><div class="fb"><div class="fl">Formula</div><div class="ft">CSI = L / T = SD2 / SD1   [Poincar&#xE9; long &#xF7; short]</div></div><div class="no-norm-note">Higher = stronger sympathetic dominance; relative.</div>
 <span class="ev-corner ev-validated" title="Validated &#x2014; Cardiac sympathetic index (Toichi 1997)"></span></div>
 </div>
 <a href="#quick-jump" class="sec-back">&#x2191; back to index</a>
@@ -397,8 +397,8 @@ body.light .mob-drawer-panel{background:#FFFFFF}
 <div class="mg">
 <div class="mc" data-tier="research">
   <div class="mh"><div class="mi"><span class="ma">DFA &#x3B1;1</span><span class="mf">Short-Term Scaling Proxy</span></div><span class="mt tr">Research</span></div>
-  <p class="md">Detrended-fluctuation scaling exponent &#x2014; the correlation structure of the rhythm; length-dependent on short readings.</p><div class="fb"><div class="fl">Formula</div><div class="ft">&#x3B1;1 = slope of log F(n) vs log n, n = 4&#x2026;16 beats</div></div><div class="nt-wrap"><table class="nt"><tr><th>DFA &#x3B1;1</th><th>Read</th></tr><tr class="ok"><td>0.85&#x2013;1.15</td><td class="nr">Healthy correlated dynamics</td></tr><tr class="wn"><td>&lt;&#x202F;0.75 / &gt;&#x202F;1.25</td><td class="nr">Toward random / rigid</td></tr></table></div>
-<span class="ev-corner ev-emerging" title="Emerging &#x2014; DFA short-term scaling proxy &#x2014; device/length-dependent"></span></div>
+  <p class="md">A restatement of SD1/SD2, not a detrended-fluctuation exponent. HRVDex reads daily summaries, and an exponent needs the beat series. No published formula exists for this number.</p><div class="fb"><div class="fl">Formula</div><div class="ft">proxy = 1 &#x2212; 0.5 &#xD7; SD1 / SD2</div></div><div class="no-norm-note">The published DFA &#x3B1;1 bands do not apply. Read the direction against your own baseline.</div>
+<span class="ev-corner ev-heuristic" title="Heuristic &#x2014; 1 &#x2212; 0.5 &#xD7; SD1/SD2 &#x2014; no published formula, not a DFA exponent"></span></div>
 <div class="mc" data-tier="research">
   <div class="mh"><div class="mi"><span class="ma">Spectral Ent</span><span class="mf">Spectral Entropy</span></div><span class="mt tr">Research</span></div>
   <p class="md">Entropy of the power spectrum &#x2014; how spread-out (complex) the rhythm&#x2019;s frequency content is.</p><div class="fb"><div class="fl">Formula</div><div class="ft">SE = &#x2212;&#x3A3; p(f) log p(f),  p = normalised PSD</div></div><div class="no-norm-note">Relative measure &#x2014; compare against your own baseline; no single clinical cut-point.</div>
@@ -505,8 +505,9 @@ body.light .mob-drawer-panel{background:#FFFFFF}
     <tr><td class="fmt-m">rMSSD, SDNN, LF/HF, HF n.u.</td><td><span style="color:var(--teal)">&#x25CF; Literature-based</span></td><td>Task Force 1996 standards</td></tr>
     <tr><td class="fmt-m">SD1/SD2, CAI, Toichi CVI/CSI</td><td><span style="color:var(--teal)">&#x25CF; Literature-based</span></td><td>Brennan 2001; Toichi 1997</td></tr>
     <tr><td class="fmt-m">Baevsky stress index</td><td><span style="color:var(--teal)">&#x25CF; Literature-based</span></td><td>Baevsky &amp; Chernikova</td></tr>
-    <tr><td class="fmt-m">DFA &#x3B1;1, spectral entropy, SDNN-Z, momentum, VEI</td><td><span style="color:var(--amber,#F5A623)">&#x25D0; Emerging</span></td><td>Published / personal-baseline trend signals</td></tr>
+    <tr><td class="fmt-m">Spectral entropy, SDNN-Z, momentum, VEI</td><td><span style="color:var(--amber,#F5A623)">&#x25D0; Emerging</span></td><td>Published / personal-baseline trend signals</td></tr>
     <tr><td class="fmt-m">HRV/Stress/Energy/readiness composites</td><td><span style="color:var(--orange,#E8714A)">&#x25CB; Experimental composite</span></td><td>HRVDex internal blends; no independent validation</td></tr>
+    <tr><td class="fmt-m">DFA &#x3B1;1 proxy</td><td><span style="color:var(--orange,#E8714A)">&#x25CB; Heuristic</span></td><td>1 &#x2212; 0.5 &#xD7; SD1/SD2; no published formula</td></tr>
     <tr><td class="fmt-m">VO&#x2082;max (HRV-adjusted)</td><td><span style="color:var(--orange,#E8714A)">&#x25CB; Population-derived</span></td><td>Population projection; not a measurement.</td></tr>
   </tbody>
 </table></div>
@@ -533,7 +534,7 @@ body.light .mob-drawer-panel{background:#FFFFFF}
     <tr><td class="fmt-m">SD1/SD2; CAI &#x221A;(SD1&#xD7;SD2)</td><td class="nr">Brennan 2001</td><td>HRV</td></tr>
     <tr><td class="fmt-m">Toichi CVI / CSI</td><td class="nr">Toichi 1997</td><td>HRV</td></tr>
     <tr><td class="fmt-m">Baevsky stress index</td><td class="nr">Baevsky &amp; Chernikova 2017</td><td>HRV</td></tr>
-    <tr><td class="fmt-m">DFA &#x3B1;1</td><td class="nr">Peng 1995</td><td>Nonlinear</td></tr>
+    <tr><td class="fmt-m">DFA &#x3B1;1 (the published exponent; HRVDex does not compute it)</td><td class="nr">Peng 1995</td><td>Nonlinear</td></tr>
     <tr><td class="fmt-m">VO&#x2082;max (HR-ratio)</td><td class="nr">Uth&#x2013;S&#xF8;rensen 2004</td><td>Projection</td></tr>
     <tr><td class="fmt-m">HRV/Stress/readiness composites</td><td class="nr">HRVDex internal &#x2014; no external source</td><td>Internal</td></tr>
   </tbody>

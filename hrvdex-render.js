@@ -673,16 +673,16 @@ function renderKPIs(rows) {
     {
       label: 'Toichi CVI',
       val: r.d_cvi != null ? r.d_cvi.toFixed(2) : undefined,
-      sub: 'cardiac vagal (ms×ms)',
-      color: kgrade(r.d_cvi, (x) => (x > 4.4 ? 'good' : x > 4.1 ? 'warn' : 'bad')),
+      sub: 'log₁₀(16 × SD1 × SD2)',
+      color: 'neutral', // no published band for this formula, so no verdict
       delta: null,
       unit: ''
     },
     {
       label: 'Toichi CSI',
       val: r.d_csi != null ? r.d_csi.toFixed(3) : undefined,
-      sub: 'cardiac sympathetic',
-      color: kgrade(r.d_csi, (x) => (x < 0.25 ? 'good' : x < 0.4 ? 'warn' : 'bad')),
+      sub: 'SD2 ÷ SD1',
+      color: 'neutral', // no published band for this formula, so no verdict
       delta: null,
       unit: ''
     },
@@ -750,8 +750,8 @@ function renderKPIs(rows) {
     {
       label: 'DFA α1',
       val: r.d_dfa_proxy != null && !isNaN(r.d_dfa_proxy) ? r.d_dfa_proxy.toFixed(2) : undefined,
-      sub: 'fractal scaling proxy',
-      color: kgrade(r.d_dfa_proxy, (x) => (x > 0.8 ? 'good' : x > 0.7 ? 'warn' : 'bad')),
+      sub: '1 − 0.5 × SD1/SD2',
+      color: 'neutral', // a restatement of SD1/SD2; the published DFA bands do not apply to it
       delta: null,
       unit: ''
     },
@@ -1218,10 +1218,7 @@ function renderAllCharts(sessionRows, sm) {
     { label: 'Vagal Efficiency (rMSSD/HR)', data: Sf((r) => r.d_vei), borderColor: rgba('blue', 1), fill: false },
     { label: 'Optimal 0.45', data: rows.map(() => 0.45), borderColor: rgba('green', 0.4), borderDash: [4, 2], pointRadius: 0 }
   ]);
-  mkChart('ch_ov_dfa', labs, [
-    { label: 'DFA α1 proxy', data: Sf((r) => r.d_dfa_proxy), borderColor: rgba('blue', 1), fill: false },
-    { label: 'Overreaching threshold (0.75)', data: rows.map(() => 0.75), borderColor: rgba('red', 0.4), borderDash: [4, 2], pointRadius: 0 }
-  ]);
+  mkChart('ch_ov_dfa', labs, [{ label: 'DFA α1 proxy', data: Sf((r) => r.d_dfa_proxy), borderColor: rgba('blue', 1), fill: false }]);
   // ch_ov_age (Autonomic Age) + ch_ov_map (HRV→MAP) REMOVED 2026-06-23
   // (DEX-METRIC-REMOVAL-AUDIT 🔴 — population age-regression + cuffless BP from HRV).
 
@@ -1328,14 +1325,8 @@ function renderAllCharts(sessionRows, sm) {
     { label: 'Lower opt (0.25)', data: rows.map(() => 0.25), borderColor: rgba('yellow', 0.4), borderDash: [4, 2], pointRadius: 0 },
     { label: 'Upper opt (0.35)', data: rows.map(() => 0.35), borderColor: rgba('green', 0.4), borderDash: [4, 2], pointRadius: 0 }
   ]);
-  mkChart('ch_cvi', labs, [
-    { label: 'CVI (Cardiac Vagal)', data: Sf((r) => r.d_cvi), borderColor: rgba('green', 1), backgroundColor: rgba('green', 0.1), fill: true },
-    { label: 'Threshold 4.4', data: rows.map(() => 4.4), borderColor: rgba('green', 0.4), borderDash: [4, 2], pointRadius: 0 }
-  ]);
-  mkChart('ch_csi', labs, [
-    { label: 'CSI (Cardiac Sympathetic)', data: Sf((r) => r.d_csi), borderColor: rgba('red', 1), backgroundColor: rgba('red', 0.1), fill: true },
-    { label: 'Threshold 0.25', data: rows.map(() => 0.25), borderColor: rgba('yellow', 0.4), borderDash: [4, 2], pointRadius: 0 }
-  ]);
+  mkChart('ch_cvi', labs, [{ label: 'CVI (Cardiac Vagal)', data: Sf((r) => r.d_cvi), borderColor: rgba('green', 1), backgroundColor: rgba('green', 0.1), fill: true }]);
+  mkChart('ch_csi', labs, [{ label: 'CSI (Cardiac Sympathetic)', data: Sf((r) => r.d_csi), borderColor: rgba('red', 1), backgroundColor: rgba('red', 0.1), fill: true }]);
   // CVI vs CSI scatter
   if (charts['ch_cvi_csi_scatter']) charts['ch_cvi_csi_scatter'].destroy();
   charts['ch_cvi_csi_scatter'] = new Chart(document.getElementById('ch_cvi_csi_scatter'), {
@@ -1365,7 +1356,6 @@ function renderAllCharts(sessionRows, sm) {
     labs,
     [
       { label: 'DFA α1 proxy', data: Sf((r) => r.d_dfa_proxy), borderColor: rgba('blue', 1), fill: false },
-      { label: 'Overreaching threshold (0.75)', data: rows.map(() => 0.75), borderColor: rgba('red', 0.4), borderDash: [4, 2], pointRadius: 0 },
       { label: 'Power Law Slope', data: Sf((r) => r.d_plaw), borderColor: rgba('yellow', 0.8), fill: false, yAxisID: 'y2' }
     ],
     { y2: {} }
@@ -1969,8 +1959,8 @@ const TABLE_COLS = [
   { key: 'd_sd1', label: 'SD1 (ms)', fmt: (v) => fmt1(v) },
   { key: 'd_sd2', label: 'SD2 (ms)', fmt: (v) => fmt1(v) },
   { key: 'd_sd1_sd2', label: 'SD1/SD2', fmt: (v) => fmt3(v), color: (v) => (v > 0.2 && v < 0.5 ? 'green' : v > 0.15 ? 'yellow' : 'red') },
-  { key: 'd_cvi', label: 'CVI', fmt: (v) => fmt2(v), color: (v) => (v > 4.4 ? 'green' : v > 4.1 ? 'yellow' : 'red') },
-  { key: 'd_csi', label: 'CSI', fmt: (v) => fmt3(v), color: (v) => (v < 0.25 ? 'green' : v < 0.4 ? 'yellow' : 'red') },
+  { key: 'd_cvi', label: 'CVI', fmt: (v) => fmt2(v) },
+  { key: 'd_csi', label: 'CSI', fmt: (v) => fmt3(v) },
   { key: 'd_abs', label: 'ABS', fmt: (v) => fmt3(v) },
   { key: 'd_efc', label: 'EFC', fmt: (v) => fmt3(v), color: (v) => (v > 0.55 ? 'green' : v > 0.4 ? 'yellow' : 'red') },
   { key: 'd_crs', label: 'Resilience', fmt: (v) => fmt4(v) },
@@ -1980,7 +1970,7 @@ const TABLE_COLS = [
   { key: 'd_rmssd_circ', label: 'rMSSD Circ.Adj', fmt: (v) => fmtU(fmt1, v, 'ms') },
   { key: 'd_nn50', label: 'NN50 est.', fmt: (v) => fmt0(v) },
   /* d_auto_age (Auto Age) row REMOVED 2026-06-23 (DEX-METRIC-REMOVAL-AUDIT 🔴) */
-  { key: 'd_dfa_proxy', label: 'DFA α1~', fmt: (v) => fmt3(v), color: (v) => (v > 0.85 ? 'green' : v > 0.75 ? 'yellow' : 'red') },
+  { key: 'd_dfa_proxy', label: 'DFA α1~', fmt: (v) => fmt3(v) },
   { key: 'd_plaw', label: 'Power Slope', fmt: (v) => fmt3(v) },
   { key: 'd_vlf_hf', label: 'VLF/HF', fmt: (v) => fmt2(v), color: (v) => (v < 2 ? 'green' : v < 3 ? 'yellow' : 'red') },
   { key: 'd_sai', label: 'Spec.Asym', fmt: (v) => fmt3(v) },
