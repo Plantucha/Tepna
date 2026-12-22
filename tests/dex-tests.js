@@ -26584,15 +26584,12 @@
         BODIES[node].forEach(function (f) {
           if (src[f] && own.indexOf(f) === -1) own.push(f);
         });
-        var body = strip(
-          own
-            .map(function (f) {
-              return src[f];
-            })
-            .join('\n')
-        );
+        var bodies = own.map(function (f) {
+          return strip(src[f]);
+        });
+        var body = bodies.join('\n');
         /* The same body with every string literal emptied — the population for the `<id>:` route. */
-        var bodyCode = stripStrings(body);
+        var bodyCode = bodies.map(stripStrings).join('\n');
         var ids = [];
         /* ⚠️ FIELD-ORDER-INDEPENDENT, and this is a bug fix with two scars.
            It used to require `label` IMMEDIATELY after the brace (`id: { label:`), so ANY entry that
