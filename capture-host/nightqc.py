@@ -3572,7 +3572,7 @@ def class_b_runs(
         # Reported ONCE, as what it is. Emitting its runs would bury a real finding under thousands of
         # rows describing the device working as designed.
         emit(stream, None, 0, n_records, None, True, "held ratio=%.2f" % held["ratio"])
-        return {"stream": stream, "held": held, "rows": rows, "clips": {}}
+        return {"stream": stream, "held": held, "rows": rows, "clips": {}, "n_records": n_records}
     if columns is not None:
         wide = len(columns) > 1
         channels = columns
@@ -3589,7 +3589,45 @@ def class_b_runs(
             dur_ms = None if tick_ms is None else r["n_samples"] * tick_ms
             closed = (r["first_index"] + r["n_samples"] - 1) != last
             emit(name, r["rail"], r["first_index"], r["n_samples"], dur_ms, closed, "clip")
-    return {"stream": stream, "held": None, "rows": rows, "clips": clips}
+    return {"stream": stream, "held": None, "rows": rows, "clips": clips, "n_records": n_records}
+
+
+# The largest share of one channel that may sit at a rail before a file FAILS the back-check. It is the
+# completeness limit of SOLID-NIGHT §3.4 (99 %, stated 2026-09-23), read the other way round, and it was NOT
+# derived from clip counts. The limit before it was zero clipped regions, and it failed 103 of 103 nights
+# of the archive on 2026-12-22, where the most-clipped file held 107 s of rail. A verdict with one possible
+# answer says nothing, so a short clip is now an annotation in `result` and a long one is still a FAIL.
+CLIPPED_SHARE_MAX = 0.01
+
+
+def clip_count(block: dict) -> int:
+    """The clipped regions of one class-B block, over its channels. A count that is no whole positive
+    number adds nothing."""
+    raw = block.get("clips")
+    got: dict = raw if isinstance(raw, dict) else {}
+    return sum(max(v, 0) for v in got.values() if type(v) is int)  # a bool is an int to isinstance
+
+
+def clipped_share(block: dict) -> float | None:
+    """The share of the records at a rail, for the channel of one class-B block that has the most.
+
+    A HELD stream is 1.0: no record of it is a measurement. A block with no clipped region is 0.0. A block
+    that counts regions and cannot size them is None, never 0.0: a summary written before `n_records`
+    has no denominator, and `rows` that disagree with the count are not the rows of that count.
+    """
+    if block.get("held") is not None:
+        return 1.0
+    regions = clip_count(block)
+    if not regions:
+        return 0.0
+    total, rows = block.get("n_records"), block.get("rows")
+    if type(total) is not int or total < 1 or not isinstance(rows, list):
+        return None
+    clipped = [r for r in rows if isinstance(r, dict) and r.get("rule") == "clip" and type(r.get("n_samples")) is int]
+    if len(clipped) != regions:
+        return None
+    channels = {r.get("stream") for r in clipped}
+    return max(sum(r["n_samples"] for r in clipped if r.get("stream") == ch) for ch in channels) / total
 
 
 def rtc_drift_summary(path: str | Sequence[str]) -> dict | None:
@@ -4751,7 +4789,12 @@ _QC_GATE = "night-qc"
 _QC_CRITERION = {"name": "stream_coverage", "threshold": _DEGRADED_BELOW, "unit": "fraction", "direction": "gte"}
 _QC_VERDICT_NAME = "QC-VERDICT.json"
 _BACKCHECK_GATE = "night-backcheck"
-_BACKCHECK_CRITERION = {"name": "clip_regions_plus_held_streams", "threshold": 0, "unit": "count", "direction": "lte"}
+_BACKCHECK_CRITERION = {
+    "name": "largest_share_of_one_file_clipped_or_held",
+    "threshold": CLIPPED_SHARE_MAX,
+    "unit": "share of records",
+    "direction": "lte",
+}
 _BACKCHECK_VERDICT_NAME = "BACKCHECK-VERDICT.json"
 _TOOL = "capture-host/nightqc.py"
 
@@ -5029,7 +5072,11 @@ def qc_verdict(summary: dict, devices: list[dict], *, night_dir: str = "") -> di
 
 
 def backcheck_verdict(night_dir: str, summary: dict) -> dict:
-    """The `night-backcheck` verdict: no class-B block carries a clipped region or a held stream.
+    """The `night-backcheck` verdict: no class-B file is held, and none is clipped over `CLIPPED_SHARE_MAX`.
+
+    A clipped region under the limit does not fail the night. The result counts it and gives its share, for
+    each file. A file with clipped regions and no readable share makes the verdict UNKNOWN, unless
+    another file fails it: a count with no denominator is not a small one.
 
     ⚠️ THE POPULATION IS THE NEW INFORMATION. `class_b_quality` SKIPS a file it cannot judge — unreadable,
     no waveform column in its header, under the minimum run — with `continue`, so a night in which every
@@ -5058,11 +5105,9 @@ def backcheck_verdict(night_dir: str, summary: dict) -> dict:
         per_file = {}
         clips = held = 0
         for b in blocks:
-            raw = b.get("clips")
-            got: dict = raw if isinstance(raw, dict) else {}
-            c = sum(max(v, 0) for v in got.values() if type(v) is int)  # a bool is an int to isinstance
+            c = clip_count(b)
             h = b.get("held") is not None
-            per_file[str(b.get("file"))] = {"clip_regions": c, "held": h}
+            per_file[str(b.get("file"))] = {"clip_regions": c, "held": h, "clipped_share": clipped_share(b)}
             clips += c
             held += 1 if h else 0
         result = {"clip_regions": clips, "held_streams": held, "files": per_file}
@@ -5089,12 +5134,9 @@ def backcheck_verdict(night_dir: str, summary: dict) -> dict:
                 reason=f"all {len(eligible_files)} class-B file(s) were skipped by the check "
                 "(unreadable, no waveform column, or under the minimum run) — nothing was examined",
             )
-        if clips or held:
-            bad = [
-                f"{f}: {v['clip_regions']} clip region(s)" + (", held" if v["held"] else "")
-                for f, v in per_file.items()
-                if v["clip_regions"] or v["held"]
-            ]
+        over = {f: v for f, v in per_file.items() if (v["clipped_share"] or 0) > CLIPPED_SHARE_MAX}
+        unsized = {f: v for f, v in per_file.items() if v["clipped_share"] is None}
+        if over:
             return _v.make(
                 gate=_BACKCHECK_GATE,
                 status="FAIL",
@@ -5103,7 +5145,25 @@ def backcheck_verdict(night_dir: str, summary: dict) -> dict:
                 result=result,
                 evidence=ev,
                 tool=_TOOL,
-                reason=f"{clips} clipped region(s) and {held} held stream(s) over {checked} file(s): " + "; ".join(bad),
+                reason=f"{len(over)} of {checked} file(s) held, or clipped over {CLIPPED_SHARE_MAX:.0%}: "
+                + "; ".join(
+                    f"{f}: held"
+                    if v["held"]
+                    else f"{f}: {v['clipped_share']:.2%} in {v['clip_regions']} clip region(s)"
+                    for f, v in over.items()
+                ),
+            )
+        if unsized:
+            return _v.make(
+                gate=_BACKCHECK_GATE,
+                status="UNKNOWN",
+                population=pop,
+                criterion=_BACKCHECK_CRITERION,
+                result=result,
+                evidence=ev,
+                tool=_TOOL,
+                reason="clipped regions with no readable share of the file: "
+                + "; ".join(f"{f}: {v['clip_regions']} clip region(s)" for f, v in unsized.items()),
             )
         return _v.make(
             gate=_BACKCHECK_GATE,
