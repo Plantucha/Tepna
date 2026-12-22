@@ -15979,11 +15979,21 @@ def _build_cpap_controller(bus, cfg: dict, config_path: str):
         raw_dir or "(off — no raw record)",
     )
 
+    # The states of each session, on disk as they happen, so a stop and a failure read differently later
+    # (INV2, INV12). It wraps the two calls the controller makes and changes neither. No root, no file.
+    pump = cpap_stream.stream_to_bus
+    if cfg.get("root"):
+        import cpap_lifecycle
+
+        life = cpap_lifecycle.LiveLifecycle(os.path.join(cfg["root"], cpap_lifecycle.FILENAME))
+        connect, pump = life.connecting(connect), life.watching(pump)
+
     ctl = cpap_stream.LiveStreamController(
         bus,
         connect,
         lambda: _load_as11_creds(creds_path),
         lambda: STATUS.get("devices", {}),
+        pump=pump,
         edf_sink_factory=edf_sink_factory,
         raw_record_factory=raw_record_factory,
         acq_evidence_out=acq_evidence_out,

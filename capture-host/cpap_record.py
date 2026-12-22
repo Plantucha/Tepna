@@ -114,12 +114,12 @@ class RawRecordSink:
             raise RuntimeError("RawRecordSink.on_batch called before open")
         self._seq += 1
         if self._first_device_start is None:
-            self._first_device_start = batch.get("startTime")
+            self._first_device_start = batch.get("start_time")
         self._write(
             {
                 "seq": self._seq,
-                "stream_id": batch.get("streamId"),
-                "device_start": batch.get("startTime"),  # raw device ISO, VERBATIM (INV3/INV4)
+                "stream_id": batch.get("stream_id"),
+                "device_start": batch.get("start_time"),  # raw device ISO, VERBATIM (INV3/INV4)
                 "device_interval_ms": batch.get("interval_ms"),  # OBSERVED; None if the device omitted it (INV5)
                 "host_mono": self._mono(),
                 "host_wall": self._wall(),

@@ -5,13 +5,13 @@
 import json
 
 import pytest
-from cpap_record import RawRecordSink, _channel_meta, _iso_utc, _truncate_torn_tail
+from cpap_record import RawRecordSink, _channel_meta, _iso_utc, _truncate_torn_tail, new_session_id
 
 CHANNELS = {"6": ("cpap_flow", "Flow", "L/s"), "7": ("cpap_pressure", "Pressure", "cmH2O")}
 
 
 def _batch(start, iv, flow=(0.1, 0.2), press=(5.0, 5.1), stream_id=1):
-    b = {"startTime": start, "streamId": stream_id, "channels": {"6": list(flow), "7": list(press)}}
+    b = {"start_time": start, "stream_id": stream_id, "channels": {"6": list(flow), "7": list(press)}}
     if iv is not None:
         b["interval_ms"] = iv
     return b
@@ -46,6 +46,28 @@ def test_open_writes_a_header_then_batches_append(tmp_path):
     assert rows[0]["fs"] == 25.0
     assert rows[0]["channels"]["6"] == {"key": "cpap_flow", "label": "Flow", "unit": "L/s"}
     assert [r["seq"] for r in rows[1:]] == [1, 2]  # seq monotonic from 1
+
+
+def test_each_sample_belongs_to_one_session(tmp_path):
+    """INV1. Two sessions of one device write in turn, and no batch lands in the record of the other."""
+    ids = [new_session_id(now=0, entropy=e) for e in (b"\x00\x00\x01", b"\x00\x00\x02")]
+    assert ids[0] != ids[1]  # one second, one device: the entropy alone keeps the two apart
+    paths = [tmp_path / f"cpap-raw-{i}.jsonl" for i in ids]
+    sinks = [_sink(p, session_id=i) for p, i in zip(paths, ids, strict=True)]
+    for s in sinks:
+        s.open(CHANNELS, 25.0)
+    wrote = {i: [] for i in ids}
+    for k in range(6):
+        value = k + 0.5  # one value for each batch, so a batch in the wrong record has a name
+        sinks[k % 2].on_batch(_batch("2026-08-23T22:00:0%d.000Z" % k, 40, flow=(value,)))
+        wrote[ids[k % 2]].append(value)
+    for s in sinks:
+        s.close()
+    for p, i in zip(paths, ids, strict=True):
+        rows = _lines(p)
+        assert [r["session_id"] for r in rows if "session_id" in r] == [i]  # one header, its own id
+        assert [r["samples"]["6"] for r in rows[1:]] == [[v] for v in wrote[i]]
+        assert [r["seq"] for r in rows[1:]] == [1, 2, 3]
 
 
 def test_device_start_and_samples_are_verbatim(tmp_path):
@@ -199,9 +221,9 @@ def test_an_absent_channels_field_persists_as_null_not_an_empty_sample_set(tmp_p
     p = tmp_path / "s.jsonl"
     s = _sink(p)
     s.open(CHANNELS, 25.0)
-    s.on_batch({"streamId": "x", "startTime": "2026-12-13T22:00:00.000Z"})
-    s.on_batch({"streamId": "x", "startTime": "2026-12-13T22:00:01.000Z", "channels": None})
-    s.on_batch({"streamId": "x", "startTime": "2026-12-13T22:00:02.000Z", "channels": {}})
+    s.on_batch({"stream_id": "x", "start_time": "2026-12-13T22:00:00.000Z"})
+    s.on_batch({"stream_id": "x", "start_time": "2026-12-13T22:00:01.000Z", "channels": None})
+    s.on_batch({"stream_id": "x", "start_time": "2026-12-13T22:00:02.000Z", "channels": {}})
     s.close()
     rows = _lines(p)[1:]
     assert rows[0]["samples"] is None
