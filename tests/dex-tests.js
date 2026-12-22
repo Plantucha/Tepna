@@ -73764,6 +73764,193 @@
       T.eq('ANTI-VACUITY · …and a real base still answers', D.triangularIndex([800, 800, 800, 810, 810, 790]), 2);
     });
 
+    /* ── ECG-1 · FIVE FINDINGS OF ROOK, WITH THE COUNTEREXAMPLES OF TERN (board #18869 to #18886, #18934) ── */
+    group('ECGDex — steady slow and fast rhythms, a long interval, T waves, and a fast CVHR rise (ECG-1)', 'ecgdex-dsp · ppgdex-dsp · regression', function (T) {
+      var D = env.ECGDSP,
+        P = env.PPGDSP;
+      if (!(D && typeof D.analyze === 'function')) {
+        T.skip('ECGDSP not in this lane');
+        return;
+      }
+      var seed = 1;
+      function rnd() {
+        seed = (seed * 1664525 + 1013904223) >>> 0;
+        return seed / 4294967296;
+      }
+      function gauss() {
+        return Math.sqrt(-2 * Math.log(rnd() + 1e-12)) * Math.cos(2 * Math.PI * rnd());
+      }
+      // A synthetic ECG at 130 Hz. `beat(k, t)` may set the R height, the T height and the two widths.
+      function ecg(rr, beat) {
+        var fs = 130,
+          t = [1];
+        rr.forEach(function (v) {
+          t.push(t[t.length - 1] + v / 1000);
+        });
+        var x = new Float64Array(Math.round((t[t.length - 1] + 1.5) * fs));
+        function add(c, sig, a) {
+          for (var i = Math.max(0, Math.floor((c - 5 * sig) * fs)); i < Math.min(x.length, (c + 5 * sig) * fs); i++) x[i] += a * Math.exp(-0.5 * Math.pow((i / fs - c) / sig, 2));
+        }
+        t.forEach(function (tb, k) {
+          var m = (beat && beat(k, tb)) || {},
+            ra = m.r == null ? 1000 : m.r;
+          add(tb, m.qs || 0.011, ra);
+          add(tb + 0.03, 0.009, -0.22 * ra);
+          add(tb + 0.28, m.ts || 0.045, m.t == null ? 200 : m.t);
+        });
+        seed = 1;
+        return D.analyze({
+          int16: Int16Array.from(x, function (v) {
+            return Math.round(v + 8 * gauss());
+          }),
+          fs: fs,
+          t0Ms: Date.UTC(2026, 0, 1, 23)
+        });
+      }
+      function wave(m, a, n) {
+        var o = [];
+        for (var k = 0; k < n; k++) o.push(m + a * Math.sin(k * 0.3));
+        return o;
+      }
+
+      var slow = ecg(wave(1950, 120, 200));
+      T.approx('RR 1950 ± 120 keeps its SDNN (it read about half)', slow.sdnn, 84.9, 3);
+      T.eq('…with no interval corrected', slow.correctionRate, 0);
+      T.ok('…and its longest interval stays in maxRR', slow.maxRR > 2050, String(slow.maxRR));
+      T.eq('…and a steady rhythm is not a list of long intervals', slow.nLongRR, 0);
+      T.ok('RR 305 ± 15 is not clipped at 300 ms (it corrected 41 %)', ecg(wave(305, 15, 900)).correctionRate < 0.5, 'rate');
+
+      var withPause = wave(1000, 30, 200),
+        plain = ecg(withPause);
+      withPause = withPause.slice();
+      withPause[100] = 3000;
+      var pause = ecg(withPause);
+      T.approx('one pause of 3000 ms is reported at its measured length', pause.longestRR, 3000, 10);
+      T.eq('…once', pause.nLongRR, 1);
+      T.approx('…and the NN statistics do not absorb it', pause.sdnn, plain.sdnn, 0.5);
+      T.eq('ANTI-VACUITY · the record with no pause reports null, not 0', plain.longestRR, null);
+      var missed = ecg(wave(1100, 30, 200), function (k) {
+        return k === 100 ? { r: 50 } : null;
+      });
+      T.eq('a MISSED beat gives the same report, so no field names a pause', missed.nLongRR, 1);
+      T.ok(
+        '…and no key of the result says "pause"',
+        !Object.keys(missed).some(function (k) {
+          return /pause/i.test(k);
+        }),
+        'keys'
+      );
+
+      // the correction rate counts the intervals that changed
+      var times = [],
+        rr = [],
+        sqi = [];
+      for (var i = 0; i < 30; i++) {
+        times.push((i + 1) * 2.5);
+        rr.push(2500);
+        sqi.push(0);
+      }
+      var none = D.buildNN(times, rr, sqi);
+      T.eq('a slot with no neighbour to repair it keeps its value and its mark', none.corrected[5], 1);
+      T.eq('…and is not counted as a changed interval', none.correctionRate, 0);
+
+      [
+        [1000, 0.035],
+        [1500, 0.045]
+      ].forEach(function (c) {
+        var r = ecg(wave(1000, 30, 200), function () {
+          return { t: c[0], ts: c[1] };
+        });
+        T.eq('a T wave of ' + c[0] + ' µV is not a second beat', r.nBeats, 201);
+      });
+      var rrV = [],
+        ect = {};
+      for (var b = 0; b < 25; b++) {
+        for (var q = 0; q < 7; q++) rrV.push(900);
+        ect[rrV.length + 1] = 1;
+        rrV.push(330, 1470);
+      }
+      T.eq(
+        'a wide premature beat 330 ms after a beat is still a beat',
+        ecg(rrV, function (k) {
+          return ect[k] ? { r: 1300, qs: 0.03, t: -300 } : null;
+        }).nBeats,
+        rrV.length + 1
+      );
+
+      function breath(depth) {
+        return ecg(wave(1000, 30, 400), function (k, t) {
+          return { r: 1000 * (1 + depth * Math.sin(2 * Math.PI * 0.25 * t)) };
+        }).crc;
+      }
+      var still = breath(0);
+      T.eq('a constant R height gives no breathing rate', still.respFromEDR, null);
+      T.ok('…and the refusal has a reason', !!still.respFromEDRReason, String(still.respFromEDRReason));
+      T.approx('ANTI-VACUITY · a height that moves 5 % at 15 /min reads 15', breath(0.05).respFromEDR, 15, 0.5);
+
+      function hrTrain(f) {
+        var nn = [],
+          tt = [],
+          t = 0;
+        seed = 1;
+        while (t < 3600) {
+          var v = 60000 / (f(t) + rnd() - 0.5);
+          t += v / 1000;
+          nn.push(v);
+          tt.push(t);
+        }
+        return { nn: nn, tt: tt };
+      }
+      function cycles(rise) {
+        return function (t) {
+          var x = t % 60;
+          return x < 20 ? 58 - (12 * x) / 20 : x < 20 + rise ? 46 + (22 * (x - 20)) / rise : x < 30 + rise ? 68 - (x - 20 - rise) : 58;
+        };
+      }
+      var dets = [['ECGDex', D.detectCVHR]];
+      if (P && typeof P.cvhrFromNN === 'function') dets.push(['PpgDex', P.cvhrFromNN]);
+      T.eq('both nodes are under test', dets.length, 2);
+      dets.forEach(function (d) {
+        var run = function (f) {
+          var s = hrTrain(f);
+          return d[1](s.nn, s.tt, 3600, null).events.length;
+        };
+        [4, 6, 8, 12].forEach(function (r) {
+          T.approx(d[0] + ' · a cycle each 60 s with a rise of ' + r + ' s counts 60 in 1 h', run(cycles(r)), 60, 2);
+        });
+        T.eq(
+          d[0] + ' · a night with no cycle counts none',
+          run(function () {
+            return 58;
+          }),
+          0
+        );
+        T.ok(
+          d[0] + ' · one arousal each 240 s is not a train',
+          run(function (t) {
+            var x = t % 240;
+            return x < 2 ? 58 + 10 * x : x < 6 ? 78 : x < 16 ? 78 - 2 * (x - 6) : 58;
+          }) <= 1,
+          'counted'
+        );
+      });
+
+      function steps(amp, hz, sd) {
+        var acc = [];
+        seed = 1;
+        for (var i = 0; i < 600 * 50; i++)
+          acc.push({
+            x: Math.round(20 + sd * gauss()),
+            y: Math.round(-30 + sd * gauss()),
+            z: Math.round(1000 + amp * Math.sin(2 * Math.PI * hz * (i / 50)) + sd * gauss()),
+            tsMs: Date.UTC(2026, 0, 1, 23) + i * 20
+          });
+        return D.accExtras(acc, 50, Date.UTC(2026, 0, 1, 23), 600, []).gait;
+      }
+      T.eq('3 mg of noise on a still chest is 0 steps', steps(0, 1, 3).totalSteps, 0);
+      T.approx('ANTI-VACUITY · 110 steps a minute for 10 min is 1100 steps', steps(300, 110 / 60, 3).totalSteps, 1100, 15);
+    });
+
     /* ── EC-2 · DEAD TIME UNDER THE COVERAGE CUT IS NAMED, NOT MOVED (Tern batch 55 row B2) ───────
        `buildNN` splits every inter-beat delta at `GAP_S` (10 s): above it the seconds go to `gapSec`
        and lower the coverage, below it they go to `activeSec` and do not. A lead-off of 9 s is
@@ -76027,7 +76214,11 @@
       var f = rich.hrv && rich.hrv.frequency;
       T.ok('the golden carries hrv.frequency — where respFromEDR lives', !!f, f ? '' : 'ABSENT — rich block suppressed?');
       if (f) {
-        T.ok('…respFromEDR is a number, not null — THE field #634 changed', typeof f.respFromEDR === 'number', 'respFromEDR=' + f.respFromEDR);
+        T.ok(
+          '…respFromEDR is present and refuses with a reason — THE field #634 changed',
+          f.respFromEDR === null && /no dominant EDR period/.test(f.respFromEDRReason || ''),
+          'respFromEDR=' + f.respFromEDR
+        );
         T.ok('…and it names its method, so a consumer knows it is EDR and not the RSA estimate', f.respFromEDRMethod === 'EDR (R-peak amplitude modulation)');
         T.ok('…respRate (the independent RSA estimate) is also present', typeof f.respRate === 'number', 'respRate=' + f.respRate);
         /* …and it must NAME its mechanism, not merely exist. TCH-REFERENCE-VALIDATION R4 closed D2 by
@@ -76068,7 +76259,8 @@
          leg moves and someone has to say why. */
       if (f) {
         T.approx('the synthetic RSA truth (~13.3/min) is recovered by respRate', f.respRate, 13.2, 0.3);
-        T.approx('KNOWN BIAS · respFromEDR over-reads it as 16.3 (+23 %) — the low-band edge, still unfixed', f.respFromEDR, 16.3, 0.4);
+        /* It read 16.3 for a true 13.3 until ECG-1. The peak of that rhythm is below the floor of 0.3. */
+        T.eq('respFromEDR refuses the 60 s record, where it read 16.3 for a true 13.3', f.respFromEDR, null);
       }
 
       /* CONTROL — the LIGHT export on the SAME input carries none of it, which is what makes this a test
@@ -125674,12 +125866,20 @@
       }
 
       // CONTROL: the clean twin still MEASURES, so the refusal is not blanket
-      var cleanIn = EQ.ecgdex_synth && EQ.ecgdex_synth.input ? EQ.ecgdex_synth.input : EQ.ecgdex_rich && EQ.ecgdex_rich.input;
+      /* The committed clean twin holds 60 s, and its height rhythm has a peak below the floor of 0.3
+         (ECG-1), so the rate of a longer record is the control. The heights follow a breath of 4 s. */
+      var S = E.genSynthetic({ durSec: 600 }),
+        rows = ['Phone timestamp;sensor timestamp [ns];timestamp [ms];ecg [uV]'];
+      for (var q = 0; q < S.int16.length; q++) {
+        var ms = (q * 1000) / S.fs;
+        rows.push(new Date(Date.UTC(2026, 5, 10, 22, 0, 0) + ms).toISOString().slice(0, 23) + ';' + Math.round(8e17 + ms * 1e6) + ';' + ms.toFixed(3) + ';' + S.int16[q]);
+      }
+      var cleanIn = rows.join('\n');
       if (cleanIn) {
         var c2 = E.analyze(E.parseECG(cleanIn));
         var crc2 = c2 && c2.crc;
         T.ok(
-          'control · the CLEAN twin still returns a measured rate with no reason',
+          'control · a 10 min record with a breath in the R height returns a measured rate with no reason',
           !!crc2 && crc2.respFromEDR != null && !crc2.respFromEDRReason,
           crc2 ? 'respFromEDR = ' + crc2.respFromEDR : 'no crc'
         );
@@ -125693,8 +125893,6 @@
             fqO && Object.prototype.hasOwnProperty.call(fqO, 'respFromEDRReason') ? 'key present = ' + JSON.stringify(fqO.respFromEDRReason) : 'absent'
           );
         }
-      } else {
-        T.skip('control · clean twin reachable', 'ecgdex_synth/ecgdex_rich input not wired in this lane');
       }
     });
 
@@ -143715,7 +143913,8 @@
       if (!ECG || typeof ECG.buildNN !== 'function' || typeof ECG.validateRR !== 'function') return;
       // A bradycardic tachogram (~1850 ms ≈ 32 bpm) with one 2100 ms beat (≈29 bpm) whose local
       // deviation is only 13.5% (< the 20% Malik gate) — so its correction is decided ONLY by the
-      // absolute upper bound. 2100 > 2000 ⇒ range-bad under ECGDex's documented window.
+      // rule on the 300-2000 ms window. Since ECG-1 (#18869) an interval outside the window that agrees
+      // with its neighbours is a real slow beat, so BOTH paths keep it. The invariant is the parity.
       var rrBase = [1850, 1820, 1870, 1840, 1860, 1830, 1880, 1810, 1855, 1845, 1835, 1865, 1825, 1875, 1852, 1838, 1868, 1842, 1858, 1848];
       var K = 9;
       rrBase[K] = 2100;
@@ -143730,17 +143929,27 @@
         tSec += rrBase[i] / 1000;
       }
       var self = ECG.buildNN(times, rr, sqi);
-      // control — ECGDex's self path already applies the 2000 ms bound, so the 2100 beat is range-bad.
-      T.ok('control · buildNN clamps the 2100 ms beat (self path range = 300–2000)', self.corrected[K] === 1, 'corrected[K]=' + self.corrected[K]);
+      T.ok('control · buildNN keeps the 2100 ms beat of a steady slow rhythm', self.corrected[K] === 0, 'corrected[K]=' + self.corrected[K]);
       // THE INVARIANT — the device path (_malikCorrect, inside validateRR) must clamp the SAME beat.
       var deviceRR = rrBase.map(function (v) {
         return { rr: v };
       });
       var v = ECG.validateRR(self.nn, deviceRR);
-      T.ok(
-        '_malikCorrect corrects the 2100 ms device beat too (device range = 300–2000, matching buildNN)',
-        v.devEctopyCorrected >= 1,
-        'devEctopyCorrected=' + v.devEctopyCorrected + ' — pre-fix (2200 bound) this was 0: the band beat survived on the device side only'
+      T.ok('_malikCorrect keeps the 2100 ms device beat too, as buildNN does', v.devEctopyCorrected === 0, 'devEctopyCorrected=' + v.devEctopyCorrected);
+      // THE OTHER SIDE — a 2600 ms interval agrees with no neighbour, so both paths repair it.
+      var rrLong = rrBase.slice();
+      rrLong[K] = 2600;
+      var selfLong = ECG.buildNN(times, rrLong, sqi);
+      T.eq('a 2600 ms interval among 1850 ms beats is repaired on the self path', selfLong.corrected[K], 1);
+      T.eq(
+        '…and on the device path',
+        ECG.validateRR(
+          selfLong.nn,
+          rrLong.map(function (x) {
+            return { rr: x };
+          })
+        ).devEctopyCorrected,
+        1
       );
       // apples-to-apples consequence: self and device carry identical truth, both clamp the band beat
       // identically, so their SDNN agree. Pre-fix, only self clamped ⇒ a fabricated dSDNN mismatch.

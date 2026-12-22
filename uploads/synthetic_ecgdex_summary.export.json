@@ -111,6 +111,8 @@
       "minRR": 963,
       "maxRR": 1050,
       "maxRRGapSpanning": null,
+      "longestRR": null,
+      "longRRCount": 0,
       "q25RR": 979,
       "q75RR": 1035,
       "sdann": null,
@@ -235,7 +237,7 @@
   "apnea": null,
   "hrvStability": null,
   "cardiorespiratory": {
-    "edrRespRate": 16.3,
+    "edrRespRate": null,
     "rsaEfficiencyRatio": 1.06,
     "rsaAmplitudeBpm": 3.5,
     "crcPLV": null,
