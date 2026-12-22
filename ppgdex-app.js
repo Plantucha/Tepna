@@ -31,6 +31,9 @@ import { PPGUI } from './ppgdex-render.js';
   };
 
   let allSessions = {}; // key (t0Ms string) → result object
+  /* key → the parsed recording before the settle cut, for the EDF export only. The analysis result
+     keeps no raw lanes, and a separate map keeps them out of every result-shaped export. */
+  let edfSources = {};
   let activeKey = null;
   let SCOPE = null;
 
@@ -279,6 +282,7 @@ import { PPGUI } from './ppgdex-render.js';
             rec.markers = mk;
           }
           let r;
+          const recWhole = rec; // the raw lanes the EDF export writes, before the settle cut
           try {
             if (muse) rec.footHiHz = MUSE_FOOT_HI_HZ;
             rec = DSP.settleRecord(rec); // the edge-settle floor, before any channel is detected
@@ -295,6 +299,7 @@ import { PPGUI } from './ppgdex-render.js';
           }
           const key = r.t0Ms != null ? String(r.t0Ms) : 'nodate_' + pf.name;
           allSessions[key] = r;
+          edfSources[key] = { ch: recWhole.ch, amb: recWhole.amb, relSec: recWhole.relSec, fs: recWhole.fs, t0Ms: recWhole.t0Ms };
           lastKey = key;
           addedKeys.push(key);
           added++;
@@ -1715,6 +1720,20 @@ import { PPGUI } from './ppgdex-render.js';
       window.PpgDex.renderReview = ppgRenderReview;
     }
   } catch (_rvx) {}
+  /* THE RAW PPG AS EDF+D, for sleep-scoring and signal tools. `edf-writer.js` places each sample at
+     t0Ms + relSec * 1000, the host-disciplined axis of the parse, so a dropout is a hole between
+     records and never invented samples (§∅). An undated recording refuses: EDF needs a start time. */
+  function exportEDF() {
+    const src = edfSources[activeKey];
+    if (!src) return;
+    const out = window.DexEdf ? window.DexEdf.build(window.DexEdf.ppgOptions(src)) : { ok: false, reason: 'edf-writer.js is not loaded' };
+    if (!out.ok) {
+      showErr('EDF export refused: ' + out.reason + (out.reason === 'no-clock' ? ' (this recording carries no clock stamp, and EDF needs a start time)' : ''));
+      return;
+    }
+    download(out.bytes, 'ppgdex_PPG_' + DSP.fmtDate(src.t0Ms).replace(/-/g, '') + '.edf', 'application/octet-stream');
+    showOK('EDF exported: ' + out.records + ' one-second records in ' + out.runs + ' run(s); ' + out.absent + ' unclocked and ' + out.dropped + ' tail samples left out.');
+  }
   function exportPPI() {
     const r = allSessions[activeKey];
     if (!r) return;
@@ -1788,6 +1807,7 @@ import { PPGUI } from './ppgdex-render.js';
   function clearAll() {
     clearRefusal();
     allSessions = {};
+    edfSources = {};
     activeKey = null;
     if (SCOPE) {
       SCOPE = null;
@@ -1992,6 +2012,7 @@ import { PPGUI } from './ppgdex-render.js';
 
     $('btnExportJSON').addEventListener('click', exportJSON);
     $('btnExportPPI').addEventListener('click', exportPPI);
+    $('btnExportEDF').addEventListener('click', exportEDF);
     $('btnExportCSV').addEventListener('click', exportCSV);
     $('btnClear').addEventListener('click', clearAll);
     $('zoomIn').addEventListener('click', zoomIn);

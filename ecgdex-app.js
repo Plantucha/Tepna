@@ -2505,6 +2505,20 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
     );
   }
   // Computed RR export for PulseDex (Plan-B handoff): timestamp;RR-interval [ms]
+  /* THE RAW ECG AS EDF+D, for sleep-scoring and signal tools. `edf-writer.js` builds the bytes from
+     the samples and the DSP's own gap-aware clock (`tMsAt`), so a dropout is a hole between records
+     and never invented samples (§∅). An undated recording refuses, because EDF needs a start time. */
+  function exportEDF() {
+    if (!RESULT) return;
+    const r = RESULT;
+    const out = window.DexEdf ? window.DexEdf.build(window.DexEdf.ecgOptions(r)) : { ok: false, reason: 'edf-writer.js is not loaded' };
+    if (!out.ok) {
+      showErr('EDF export refused: ' + out.reason + (out.reason === 'no-clock' ? ' (this recording carries no clock stamp, and EDF needs a start time)' : ''));
+      return;
+    }
+    dl(out.bytes, 'ecgdex_ECG_' + new Date(r.t0Ms).toISOString().slice(0, 10) + '.edf', 'application/octet-stream');
+    showOK('EDF exported: ' + out.records + ' one-second records in ' + out.runs + ' run(s); ' + out.absent + ' unclocked and ' + out.dropped + ' tail samples left out.');
+  }
   function exportRR() {
     if (!RESULT) return;
     const r = RESULT;
@@ -3400,6 +3414,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
 
     // exports
     $('btnRR').addEventListener('click', exportRR);
+    $('btnEDF').addEventListener('click', exportEDF);
     $('btnHRV').addEventListener('click', exportWelltoryCSV);
     $('btnJSON').addEventListener('click', exportJSON);
     if ($('btnCSV')) $('btnCSV').addEventListener('click', exportCSV);

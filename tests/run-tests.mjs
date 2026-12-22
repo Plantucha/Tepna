@@ -821,6 +821,9 @@ function readSources() {
        table, and a file in one lane only has a scan reading bytes in one realm and nothing in the
        other — measured four times now, most recently on EEGDex's own equivalence leg (#5053). */
     'muse-frame.js',
+    /* The browser EDF+D writer behind the ECGDex and PpgDex "EDF" buttons, listed in BOTH lanes
+       with the file itself. */
+    'edf-writer.js',
     /* EEGDex's RENDER and APP, added with the files themselves and listed in BOTH lanes. Every other
        node's `*-render.js` / `*-app.js` is in both, and `motiondex-app.js` measured what one lane
        buys: a source-mirror assertion about the node read nothing anywhere and passed VACUOUSLY. */
@@ -3566,6 +3569,9 @@ async function main() {
        resolves `global.MuseFrame` at call time and refuses by name without it, so a lane that only
        scanned the text would skip every muse group and report that as a pass. */
     'muse-frame.js',
+    /* The browser EDF+D writer. Executed, not only scanned: `edf · writer · round-trip` builds a
+       file with it and reads it back through `CpapEdf.readEDF`. Sets env.DexEdf. */
+    'edf-writer.js',
     'synth-gen.js',
     'cohort-gen.js',
     'cohort-full.js',
@@ -3988,6 +3994,7 @@ async function main() {
     EEGNET: ctx.EEGNET, // EEGDex's stage NET — EXECUTED after the evaluator, so the 240-epoch parity group runs
     EEGDSP: ctx.EEGDSP, // EEGDex's staging engine — EXECUTED in this realm, so a throw in it reds
     MuseFrame: ctx.MuseFrame, // the shared raw device frame reader — executed in this realm too
+    DexEdf: ctx.DexEdf, // the browser EDF+D writer — executed in this realm too
     EEGUI: ctx.EEGUI, // EEGDex's render layer — executed above, same reason
     PPGUI: ctx.PPGUI, // PPGScope's per-window y-scale (owner report 2026-11-07: a flat Verity trace)
     IntegratorDSP: ctx.IntegratorDSP,

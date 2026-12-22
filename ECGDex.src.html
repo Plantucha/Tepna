@@ -480,6 +480,7 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
       <button class="eb-btn eb-pdf" type="button" data-act="print">⬇ PDF</button>
       <span class="eb-div"></span>
       <button class="eb-btn eb-extra" type="button" id="btnRR">⬇ RR</button>
+      <button class="eb-btn eb-extra" type="button" id="btnEDF" title="Raw ECG as EDF+D, for sleep-scoring tools">⬇ EDF</button>
       <button class="eb-btn eb-extra" type="button" id="btnHRV">⬇ HRVDex</button>
     </div>
     <span class="eb-spacer"></span>
@@ -841,6 +842,7 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
 <script src="dex-profile.js"></script>
 <script src="ecgdex-registry.js"></script>
 <script src="clock.js"></script>
+<script src="edf-writer.js"></script>
 <!-- sq-table.js BEFORE the dsp and the render module: the DSP resolves the spine at call time,
      and the render module calls SQTable.makeTable at evaluation (SIGNAL-QUALITY-TABLE-2026-11-14 §7.4). -->
 <script src="sq-table.js"></script>
