@@ -44115,6 +44115,26 @@
         T.eq('and the refusal names itself rather than borrowing NO SHARED CLOCK', vDrawn.label, 'DRAWN AXIS');
         T.eq('the refusal carries the quantized share, so it can be audited', vDrawn.why.quantizedShare, 0.997);
         T.eq("a 'none' axis carries no `independent`, which is why the older branch missed it", { timingSource: 'none' }.independent, undefined);
+        /* A REFUSED AXIS with source 'device' passed both checks above, and the night was graded. */
+        var axRef = { ok: false, applied: false, reason: 'need ≥3 host anchors, got 1', timingSource: 'device' },
+          vRef = env.PATGate.verdict(ovOK, cpGO, scOK, axRef);
+        T.eq('a refused axis is refused by the gate', vRef.tier, 'no');
+        T.eq('…under its own label', vRef.label, 'AXIS REFUSED');
+        T.ok('…and the text carries the reason of the clock check', vRef.why.reason.indexOf('need ≥3 host anchors, got 1') >= 0, vRef.why.reason);
+        T.eq('a refused axis with no reason says so', /it gave no reason/.test(env.PATGate.verdict(ovOK, cpGO, scOK, { ok: false }).why.reason), true);
+        T.eq("a refusal that real host anchors replaced (source 'host') still grades", env.PATGate.verdict(ovOK, cpGO, scOK, { ok: false, timingSource: 'host' }).tier, 'go');
+        T.eq('an accepted axis still grades', env.PATGate.verdict(ovOK, cpGO, scOK, { ok: true, independent: true, timingSource: 'device+host' }).tier, 'go');
+        T.eq(
+          'the worse leg is the refused one, from either side',
+          [env.PATGate.worstAxis(axRef, { ok: true, independent: false }), env.PATGate.worstAxis({ ok: true, independent: true }, axRef)],
+          [axRef, axRef]
+        );
+        T.eq('a leg with no clock at all still comes before a refused one', env.PATGate.worstAxis(axRef, { timingSource: 'none' }).timingSource, 'none');
+        /* NO RATE, NO "null % apart": a leg with no measured time has no beat rate. */
+        var noRate = env.PATGate.verdict(ovOK, cpGO, { ok: false, overlapMin: 200, ecgHz: NaN, ppgHz: 0.9, rateRatio: Infinity }).why;
+        T.eq('an absent beat rate prints no percentage', [/null/.test(noRate.reason), /% apart/.test(noRate.reason), noRate.rateRatio], [false, false, null]);
+        T.ok('…and names the leg without one', /the ECG leg could not be measured/.test(noRate.reason), noRate.reason);
+
         /* AND THE OTHER DIRECTION, which is the expensive half to get wrong: a DRAWN axis that real host
            anchors placed on host time still puts both devices on ONE timebase, so it must NOT be refused.
            Refusing 'host' would discard the box nights — the only ones with a second clock at all. */
