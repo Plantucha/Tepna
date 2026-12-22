@@ -118610,6 +118610,18 @@
         T.ok('self-test · …but leaves computeHash STABLE ⇒ "export-inert" is PROVEN, not claimed', probe.base.c === probe.render.c, probe.base.c + ' vs ' + probe.render.c);
         T.ok('self-test · a DSP edit MOVES computeHash ⇒ re-verification is owed', probe.base.c !== probe.dsp.c, probe.base.c + ' → ' + probe.dsp.c);
         T.ok('self-test · a DSP edit moves manifestHash too (GATE A still sees everything)', probe.base.m !== probe.dsp.m);
+        /* An app that builds a part of the export is in the closure. The two apps below do, and the third
+           is the control: it gives a DSP result to the DSP export builder. */
+        ['pulsedex', 'ecgdex'].forEach(function (n) {
+          var pa = probe.appBuilds[n];
+          T.ok('self-test · an edit in ' + n + '-app.js MOVES computeHash (it builds a part of the export)', pa.before.c !== pa.after.c, pa.before.c + ' → ' + pa.after.c);
+        });
+        var paC = probe.appBuilds.glucodex;
+        T.ok(
+          'self-test · CONTROL · an edit in glucodex-app.js moves manifestHash and leaves computeHash stable',
+          paC.before.m !== paC.after.m && paC.before.c === paC.after.c,
+          paC.before.c + ' vs ' + paC.after.c
+        );
       }
       if (!MG || typeof MG.isComputeAsset !== 'function') {
         T.skip('§1 · the compute closure is inspectable', 'ManifestGate not co-loaded');
@@ -118657,6 +118669,19 @@
           }
           var hits = dsp.match(/\bUP\.[A-Za-z_]+|\b[A-Za-z]+Profile\.[A-Za-z_]+|\bup[A-Z][A-Za-z0-9]+\(/g) || [];
           T.ok('F14 · …and ' + n + 'dex-dsp.js does not reach it (no UP.* / *Profile.* / up*() reach-ins)', hits.length === 0, hits.slice(0, 5).join(' '));
+        });
+        /* The `-app.js` entries are names for the same reason. The source legs below hold the two facts
+           that keep pulsedex-app.js and ecgdex-app.js in the closure. If one goes red, the app gave its
+           part to the DSP, and the entry can come back deliberately. */
+        T.ok('app closure · an app that is not on the list fails CLOSED', MG.isComputeAsset('newdex-app.js'));
+        [
+          ['pulsedex-app.js', /\blastResult = \{/, /\bpdBuildNodeExport\(lastResult\b/, 'it builds the result that pdBuildNodeExport receives'],
+          ['ecgdex-app.js', /\bconst WORKER_SRC =/, /new Blob\(\[WORKER_SRC\]/, 'it holds the worker that parses the ECG']
+        ].forEach(function (r) {
+          T.ok('app closure · ' + r[0] + ' is INSIDE the compute closure', MG.isComputeAsset(r[0]));
+          var appSrc = S14[r[0]];
+          if (typeof appSrc !== 'string') T.skip('app closure · the reason for ' + r[0] + ' is real (source scan)', r[0] + ' not in env.sources');
+          else T.ok('app closure · the reason for ' + r[0] + ' is real: ' + r[3], r[1].test(appSrc) && r[2].test(appSrc));
         });
         /* The one `*-overview.js` module rests on the same kind of claim as the profile entries, so it
            is pinned the same way — by source, not by prose. A reach-in reds here instead of blinding the

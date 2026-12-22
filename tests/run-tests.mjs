@@ -1207,10 +1207,16 @@ async function readComputeHashProbe() {
     `<script data-inline-src="glucodex-render.js">${render}</script>` +
     '<style data-inline-src="ans-design.css">body{}</style>';
   const of = async (text) => ({ m: await MG.manifestHashFromText(text), c: await MG.computeHashFromText(text) });
+  // One edit inside one app block. Two apps build a part of the export, and glucodex-app.js is the control.
+  const ofApp = async (name) => {
+    const page = (body) => mk('compute(1)', 'paint(1)') + `<script data-inline-src="${name}">${body}</script>`;
+    return { before: await of(page('durMin=1')), after: await of(page('durMin=0')) };
+  };
   return {
     base: await of(mk('compute(1)', 'paint(1)')),
     render: await of(mk('compute(1)', 'paint(2)')), // display-only edit
-    dsp: await of(mk('compute(2)', 'paint(1)')) // compute-path edit
+    dsp: await of(mk('compute(2)', 'paint(1)')), // compute-path edit
+    appBuilds: { pulsedex: await ofApp('pulsedex-app.js'), ecgdex: await ofApp('ecgdex-app.js'), glucodex: await ofApp('glucodex-app.js') }
   };
 }
 

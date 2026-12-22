@@ -1182,6 +1182,8 @@ GlucoDex ran a pre-fix DSP against real users' CGM data. So the claim is now **c
 - **`computeHash`** (`manifest-gate.js`) — `manifestHash`'s projection over the export's **compute closure**
   (every inlined asset that can reach `compute()`). Render/CSS/app edit → `manifestHash` moves, `computeHash`
   **stable** ⇒ **export-inert, PROVEN**. DSP/clock/export/registry edit → **both** move ⇒ re-verification owed.
+  Two apps are the exception: `pulsedex-app.js` and `ecgdex-app.js` build a part of the export, so they are in
+  the closure, and an edit there moves both hashes.
   The closure is a **denylist** on purpose: an allowlist that forgets a module fails **OPEN** (the gate goes
   blind — the exact failure being abolished); a denylist that forgets one merely **over-flags**. Unknown asset
   ⇒ inside the closure. We accept false alarms; we do not accept a gate that cannot see.
