@@ -19781,6 +19781,15 @@
       T.ok('SignalOrchestrate.fnameStampMs exposed', !!(SOx && typeof SOx.fnameStampMs === 'function'), 'load signal-orchestrate.js before this group');
       if (SOx && typeof SOx.fnameStampMs === 'function') {
         var FS = SOx.fnameStampMs;
+        var SUM = SOx.nodeExportSummary;
+        T.eq(
+          'the GlucoDex line prints the reading count, not the event count again',
+          SUM({ schema: { node: 'GlucoDex' }, ganglior_events: [{}, {}], recording: { events: 2 }, glucose: { nMeasured: 288 } }),
+          '2 glycemic events · 288 readings'
+        );
+        T.eq('…and no count when the export carries none', SUM({ schema: { node: 'GlucoDex' }, ganglior_events: [{}, {}], recording: { events: 2 } }), '2 glycemic events');
+        T.eq('the HRVDex line prints its measurement count', SUM({ schema: { node: 'HRVDex' }, ganglior_events: [{}], recording: { measurements: 41 } }), '1 events · 41 measurements');
+        T.eq('…and an absent count is not 0 measurements', SUM({ schema: { node: 'HRVDex' }, ganglior_events: [{}], recording: {} }), '1 events');
         T.eq('SignalOrchestrate · a PSL split name keeps its instant', FS('Polar_H10_AAAAAAAA_20260919_183658_ECG.txt'), U(2026, 8, 19, 18, 36, 58));
         T.eq('SignalOrchestrate · the contiguous capture-host form gives the SAME instant', FS('Polar_H10_AAAAAAAA_20260919183658_ECG.txt'), U(2026, 8, 19, 18, 36, 58));
         T.eq('SignalOrchestrate · month 13 → null (was 2027-02-05, fed to the nearest-stamp tiebreak)', FS('Polar_H10_AAAAAAAA_20261332_999999_ECG.txt'), null);
@@ -37250,8 +37259,8 @@
           vdCorr: { tier: 'go', label: 'FEASIBLE', why: { driftMs: 19, driftStat: 'stepP95', driftOK: true } },
           floorSync: { available: true, bufferingDiffMs: 156 },
           fused: {
-            cpF: { ok: true, med: 407.3, p25: 381, p75: 436, nWeighted: 23858, nPairs: 23918, covered: 0.997 },
-            cp: { ok: true, med: 498.69, p25: 475, p75: 524, nWeighted: 26976, nPairs: 26976, covered: 1 },
+            cpF: { ok: true, med: 407.3, p25: 381, p75: 436, nWeighted: 23858, nPairs: 23918, covered: 0.997, wP25: 0.31, wP75: 0.88, wFlat: false },
+            cp: { ok: true, med: 498.69, p25: 475, p75: 524, nWeighted: 26976, nPairs: 26976, covered: 1, wP25: 1, wP75: 1, wFlat: true },
             cpFA: { ok: true, med: 97, p25: 63, p75: 132, nWeighted: 22600, nPairs: 22655, covered: 0.998 },
             corners: { chest: true, finger: true, ankle: true }
           }
@@ -37271,6 +37280,11 @@
       }
       var html = draw(night());
       T.ok('render produced the page', html.length > 2000, html.length + ' chars');
+      /* THE WEIGHT CARD. A fused lag that equals the classic one reads as agreement; the page says when the
+         weights could not have moved it. */
+      T.eq('one leg of the three has flat weights, and one card says FLAT', (html.match(/FLAT: every weighted pair has one weight/g) || []).length, 1);
+      T.ok('…with the spread of the varying leg shown', /pair weight, IQR/.test(html) && /0\.31–0\.88/.test(html));
+      T.eq('a leg with no weight spread says so, and does not claim that the weights vary', (html.match(/the worker gave no weight spread/g) || []).length, 1);
       var opens = (html.match(/<div\b/g) || []).length,
         closes = (html.match(/<\/div>/g) || []).length;
       T.eq('every <div> it opens it closes (an unbalanced card swallows the rest of its section)', opens, closes);
@@ -59455,6 +59469,15 @@
       var lw = S.legWeights(f.c, f.cA, f.cB);
       T.ok('the leg is weightable — both ends published a series', lw.ok === true, lw.reason || '');
       var fl = S.fusedLeg(f.c, lw);
+      /* A FLAT FUSION SAYS SO. With one weight on every pair the fused median IS the classic one, so a
+         delta of zero shows nothing about the weighting. */
+      var flatF = mk(600, 0, 0, 0),
+        flat = S.fusedLeg(flatF.c, { w: flatF.c.patAtR.map(() => 0.4), covered: flatF.c.patAtR.length, ok: true });
+      T.ok('equal weights are named flat, with the one weight as the spread', flat.ok && flat.wFlat === true && flat.wP25 === 0.4 && flat.wP75 === 0.4, JSON.stringify(flat));
+      var vary = S.fusedLeg(flatF.c, { w: flatF.c.patAtR.map((p, i) => (i % 2 ? 0.4 : 0.8)), covered: flatF.c.patAtR.length, ok: true });
+      T.ok('weights that vary are not flat, and the spread shows it', vary.ok && vary.wFlat === false && vary.wP25 === 0.4 && vary.wP75 === 0.8, JSON.stringify(vary));
+      var part = S.fusedLeg(flatF.c, { w: flatF.c.patAtR.map((p, i) => (i % 2 ? 0.4 : 0)), covered: flatF.c.patAtR.length, ok: true });
+      T.ok('a pair of weight zero is out of the answer, so it does not hide a flat fusion', part.ok && part.wFlat === true && part.wP25 === 0.4, JSON.stringify(part));
       var classicMed = med(lags),
         classicIQR = (function () {
           var b = lags.slice().sort(function (x, y) {
@@ -147369,6 +147392,18 @@
         T.ok('#98 OverDexWalk.mergePages exported', false, 'add mergePages to overdex-walk.js exports');
       }
 
+      /* A File that refuses the property. The old fallback wrote a field on the same File, and that write
+         throws in strict mode, so one such File rejected the whole folder. */
+      var cold = null;
+      try {
+        cold = W.fromInput([Object.freeze({ name: 'z.csv', webkitRelativePath: 'trip/z.csv' }), { name: 'y.csv', webkitRelativePath: 'trip/y.csv' }]);
+      } catch (e) {
+        cold = String(e);
+      }
+      T.eq('fromInput · a frozen File does not reject the walk', Array.isArray(cold) ? cold.length : cold, 2);
+      T.eq('…and it keeps its path in the folder', Array.isArray(cold) ? W.relOf(cold[0]) : cold, 'trip/z.csv');
+      T.eq('tag returns the File that it was given', W.relOf(W.tag(Object.freeze({ name: 'q.csv' }), 'deep/q.csv')), 'deep/q.csv');
+
       // a folder pick (<input webkitdirectory>) hands a flat list with webkitRelativePath populated.
       // Hidden/system entries are dropped — by their own name AND by any junk segment in their path.
       var picked = W.fromInput([
@@ -151850,6 +151885,22 @@
       var sv = MB.hoistSaving(three);
       T.ok('hoisting three whole-night blocks saves a substantial fraction', sv.savedBytes > 0 && sv.savedPct > 30, JSON.stringify({ before: sv.beforeBytes, after: sv.afterBytes, pct: sv.savedPct }));
       T.eq('…and reports NO saving for the one-block case the rule refuses', MB.hoistSaving(one).savedBytes, 0);
+      /* THE UNIT IS A BYTE, not a UTF-16 code unit: an em dash is 1 of the second and 3 of the first. */
+      var utf8 = function (v) {
+        return Array.from(JSON.stringify(v)).reduce(function (n, ch) {
+          var cp = ch.codePointAt(0);
+          return n + (cp < 0x80 ? 1 : cp < 0x800 ? 2 : cp < 0x10000 ? 3 : 4);
+        }, 0);
+      };
+      var dashed = JSON.parse(JSON.stringify(three));
+      Object.keys(dashed).forEach(function (k) {
+        dashed[k].sourceChannel = 'ring — σ 🫀';
+      });
+      var dh = MB.hoist(dashed),
+        ds = MB.hoistSaving(dashed);
+      T.eq('hoistSaving counts UTF-8 bytes before the hoist', ds.beforeBytes, utf8(dashed));
+      T.eq('…and after it', ds.afterBytes, utf8({ shared: dh.shared, blocks: dh.blocks }));
+      T.ok('…on a map whose bytes and code units differ', utf8(dashed) > JSON.stringify(dashed).length);
       /* ANTI-VACUITY: a hoisted block must NOT still carry what was lifted out, or the "saving" is a
          copy and the round trip would pass over a document that shrank by nothing. */
       T.ok('a hoisted block no longer carries the lifted keys', !('window' in h.blocks.hr) && !('evidence' in h.blocks.hr), JSON.stringify(Object.keys(h.blocks.hr)));
@@ -173201,6 +173252,12 @@
       T.eq('a null at position 0 and 2 → those two paths, in apps order', PL.missingFragments(['A', 'B', 'C'], [null, { bundle: 'B.html' }, null]), ['provenance/A.json', 'provenance/C.json']);
       T.eq('a fragment list that never arrived at all → every app is named', PL.missingFragments(['A', 'B'], null), ['provenance/A.json', 'provenance/B.json']);
       T.eq('no app list → nothing to name (never a fabricated path)', PL.missingFragments(null, []), []);
+      /* The file that names no app. `loadNode` throws without it, and the browser read on without a word. */
+      var allIn = [{ bundle: 'A.html' }];
+      T.eq('the meta file present → nothing is named', PL.missingLedgerFiles(['A'], allIn, '{}'), []);
+      T.eq('an absent _meta.json is named', PL.missingLedgerFiles(['A'], allIn, null), ['provenance/_meta.json']);
+      T.eq('…and it comes before an absent fragment', PL.missingLedgerFiles(['A'], [null], ''), ['provenance/_meta.json', 'provenance/A.json']);
+      T.ok('the browser loader reports through that helper', /out\.missing = missingLedgerFiles\(apps, fragments, metaText\)/.test(String(PL.loadBrowser)));
       T.eq('an empty-string fetch is an absence too (the loader parses it to null)', PL.missingFragments(['A'], [null]), ['provenance/A.json']);
       /* A present fragment names its own bundle (`fr.bundle`), which is exactly what is gone for an absent
          one — so the path has to be DERIVED, and the derivation is single-sourced. */
@@ -173274,7 +173331,7 @@
       T.ok('a drift elsewhere in the same run keeps its own reason', drifted.indexOf('2 bundle(s) drifted') > 0);
       T.ok(
         '…and both absent files are still named beside it',
-        drifted.indexOf('provenance/PpgDex.json') > 0 && drifted.indexOf('provenance/HRVDex.json') > 0 && drifted.indexOf('2 provenance fragment(s) DID NOT LOAD') > 0
+        drifted.indexOf('provenance/PpgDex.json') > 0 && drifted.indexOf('provenance/HRVDex.json') > 0 && drifted.indexOf('2 provenance file(s) DID NOT LOAD') > 0
       );
       T.ok('a non-array field is ignored rather than rendered', pick(Object.assign({}, base, { missingFragments: 'MotionDex' })).gateA === without);
     });

@@ -362,11 +362,7 @@
                   var prefix = header.boxId + '-' + header.night + '/';
                   var files = checks.map(function (c) {
                     var f = new File([r.files[c.name]], c.name);
-                    try {
-                      Object.defineProperty(f, 'relPath', { value: prefix + c.name, configurable: true });
-                    } catch {
-                      f._relPath = prefix + c.name;
-                    }
+                    WALK.tag(f, prefix + c.name);
                     /* ∅ THE BADGE MAY NOT INVENT THE COUNTS IT GRADES (BD-1, board finding 312).
                        The per-file record held no stream counts, so `sealBadge` passed a literal
                        `opened: 1, verified: 1, tampered: []` to the grader and every opened file

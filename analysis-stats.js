@@ -1213,6 +1213,18 @@
     });
     var med = weightedMedian(lags, lw.w);
     if (!isFinite(med)) return { ok: false, reason: 'every accepted pair was weighted to zero' };
+    var used = lw.w.filter(function (w) {
+      return w > 0;
+    });
+    var ones = used.map(function () {
+      return 1;
+    });
+    var wLo = Infinity,
+      wHi = -Infinity;
+    used.forEach(function (w) {
+      if (w < wLo) wLo = w;
+      if (w > wHi) wHi = w;
+    });
     return {
       ok: true,
       med: med,
@@ -1220,7 +1232,12 @@
       p75: weightedQuantile(lags, lw.w, 0.75),
       nWeighted: lw.nWeighted,
       nPairs: lw.nPairs,
-      covered: lw.covered
+      covered: lw.covered,
+      /* The spread of the weights that count. `wFlat` says that they are all one value. The fused numbers are
+         then the classic ones over those pairs, and a delta near zero says nothing about the weighting. */
+      wP25: weightedQuantile(used, ones, 0.25),
+      wP75: weightedQuantile(used, ones, 0.75),
+      wFlat: wHi - wLo <= 1e-9
     };
   }
 

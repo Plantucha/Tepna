@@ -105,6 +105,13 @@
     return out;
   }
 
+  // The same report with `_meta.json`, which names no app. `loadNode` throws when it is absent; the browser
+  // reads on with an empty meta, so it must name the file. An absent `index.json` is not named: the built-in
+  // app list replaces it, and nothing is lost.
+  function missingLedgerFiles(apps, fragments, metaText) {
+    return (metaText ? [] : ['provenance/_meta.json']).concat(missingFragments(apps, fragments));
+  }
+
   // ── Browser loader (fetch) — the pure-static gate lane has no filesystem, so it fetches the committed
   // index then each fragment. Mirrors loadNode exactly (single-source reassembly).
   //   loadBrowser(fetchText) -> Promise<{ buildManifest, fixtureProvenance, apps, missing }>
@@ -138,7 +145,7 @@
           out.apps = apps;
           // ADDITIVE: the assembled view is unchanged; `missing` names the files that never arrived, so a
           // reader is told "provenance/X.json did not load" instead of "X has no committed hash".
-          out.missing = missingFragments(apps, fragments);
+          out.missing = missingLedgerFiles(apps, fragments, metaText);
           return out;
         });
       });
@@ -151,6 +158,7 @@
     fragmentFiles: fragmentFiles,
     fragmentFileFor: fragmentFileFor,
     missingFragments: missingFragments,
+    missingLedgerFiles: missingLedgerFiles,
     loadNode: loadNode,
     loadBrowser: loadBrowser
   };
