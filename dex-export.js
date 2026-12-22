@@ -197,9 +197,15 @@
     };
     var clean = [],
       open = [];
+    /* A segment this writer cannot place is counted in `nRefused`. Skipped in silence, one usable part
+       beside one unusable part read null, and a reader takes null as a contiguous record. */
+    var nRefused = 0;
     for (var i = 0; i < segs.length; i++) {
       var s = segs[i];
-      if (!s) continue;
+      if (!s) {
+        nRefused++;
+        continue;
+      }
       var a, b;
       if (Array.isArray(s)) {
         a = s[0];
@@ -209,7 +215,10 @@
         b = _num(s.endMs) ? s.endMs : _num(s.durSec) && _num(a) ? a + s.durSec * 1000 : null;
       }
       // A segment with no start is not a segment.
-      if (!_num(a)) continue;
+      if (!_num(a)) {
+        nRefused++;
+        continue;
+      }
       // No end at all: the length is unknown. Keep the start as a point (see above).
       if (!_num(b)) {
         open.push(a);
@@ -217,7 +226,10 @@
       }
       // A zero/negative-length CLOSED segment is a point the caller measured as empty. It cannot
       // create overlap, and dropping it matches recSegments' own treatment of a zero length.
-      if (!(b > a)) continue;
+      if (!(b > a)) {
+        nRefused++;
+        continue;
+      }
       clean.push([a, b]);
     }
     clean.sort(function (x, y) {
@@ -245,7 +257,20 @@
       if (!inside && points[points.length - 1] !== open[o]) points.push(open[o]);
     }
     // No hole to declare ⇒ no claim to make (see above). One closed segment alone is contiguous.
-    if (merged.length + points.length < 2) return null;
+    // A refused segment is a hole this writer knows of, so the claim stands on fewer than two parts.
+    if (merged.length + points.length < 2 && !nRefused) return null;
+    if (!merged.length && !points.length) {
+      return {
+        kind: 'sparse',
+        spanSec: null,
+        segments: [],
+        recordedSec: null,
+        nWithDuration: 0,
+        n: 0,
+        nRefused: nRefused,
+        source: opts.source != null ? opts.source : null
+      };
+    }
     /** @type {Array<{ startMs: number, durSec: (number|null), _end: number }>} */
     var out = [];
     for (var q = 0; q < merged.length; q++) {
@@ -269,7 +294,7 @@
     var spanSec = Math.round((lastMs - firstMs) / 1000),
       recordedSec = merged.length ? Math.round(recordedMs / 1000) : null;
     if (recordedSec != null && lastMs - firstMs > recordedMs && spanSec <= recordedSec) spanSec = recordedSec + 1;
-    return {
+    var block = {
       kind: 'sparse',
       spanSec: spanSec,
       segments: out.map(function (sg) {
@@ -283,6 +308,9 @@
       // What OPENED the holes, for a reader deciding whether to trust them. Free-form, node-supplied.
       source: opts.source != null ? opts.source : null
     };
+    // Additive: present only when a segment was refused.
+    if (nRefused) block.nRefused = nRefused;
+    return block;
   }
 
   // stripped while KEEPING: the full clinical summary (nights[]/recordings[]/… + ganglior_events[] +

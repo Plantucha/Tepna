@@ -164,11 +164,11 @@ It is self-describing and never depends on its surrounding wrapper.
   order is not a measured sequence. `trend.label` is then `insufficient` with
   `trend.labelReason: "undated-item"`, and `change` is `null`. `labelReason` is additive and
   optional, so §4 holds the shape at v1.0.
-- **`refused`** (optional, additive) is present only when the metric definition carries a
-  `reason(item)` getter. It counts the items whose value is absent: `n` with a stated reason,
-  `byReason` keyed by that reason, and `unexplained` for the absent items whose getter answered
-  nothing. A metric without the block cannot tell a refusal from a value the node never computed
-  (Tern batch 58 IN-2, 2026-12-02).
+- **`refused`** (optional, additive) is present when the metric definition carries a
+  `reason(item)` getter, or when at least one item holds no value. It counts the items whose value is
+  absent: `n` with a stated reason, `byReason` keyed by that reason, and `unexplained` for the rest.
+  A definition with no getter states no cause, so each of its absent items is `unexplained`. A metric
+  without the block has a value on every item (Tern batch 58 IN-2, 2026-12-02; extended 2026-12-22).
 - **`change`** is `null` for `n < 7` (bootstrap CI not meaningful on tiny samples), and `null` over
   an undated order (see above).
 - **`change.compared`** (additive) names the two halves: `first` and `second`, each with `n`,

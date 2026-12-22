@@ -992,9 +992,13 @@ import { CpapDsp } from './cpapdex-dsp.js';
           '<span class="evt-meta">' +
           esc(metaBits.join(' · ')) +
           '</span>' +
-          '<span class="evt-conf">conf ' +
+          '<span class="evt-conf">' +
+          evBadge('eventConf') +
+          'conf ' +
           fnum(e.conf, 2) +
-          ' · sqi ' +
+          ' · ' +
+          evBadge('eventSqi') +
+          'sqi ' +
           fnum(e.sqi, 2) +
           '</span>' +
           '</div>'

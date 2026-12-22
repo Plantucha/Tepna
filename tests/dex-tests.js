@@ -155240,6 +155240,300 @@
       T.eq('I1 · an empty source is unreadable: buildHash is null, not the empty digest', boot('', 'now').stamp().buildHash, null);
     });
 
+    /* ════ NODE BATCH 2026-12-22 — twelve small rows of the residue ledger, one group ════
+       Each leg states the old behaviour in its name or in the comment above it. */
+    group('Node batch — a counted refusal, a moved series, a named unit (2026-12-22)', 'node-batch · absence · registry', function (T) {
+      /* ── the coverage writer counts what it cannot place ── */
+      var DE = env.DexExport,
+        t0 = U(2026, 6, 23, 22, 0, 0),
+        H = 3600000;
+      T.ok('DexExport is in the realm', !!(DE && DE.coverageFromSegments), 'absent');
+      if (DE && DE.coverageFromSegments) {
+        var C = DE.coverageFromSegments;
+        var one = C([[t0, t0 + H], { startMs: null, durSec: 60 }], { source: 'x' });
+        T.eq('one usable segment beside one with no start is a claim, not null', one && one.nRefused, 1);
+        T.eq('…whose one segment is the recorded hour', one && JSON.stringify([one.n, one.recordedSec, one.spanSec]), '[1,3600,3600]');
+        var none = C([null, [t0, t0]], { source: 'x' });
+        T.eq('no usable segment at all publishes the count and no span', none && JSON.stringify([none.nRefused, none.n, none.spanSec, none.recordedSec]), '[2,0,null,null]');
+        var clean = C([
+          [t0, t0 + H],
+          [t0 + 2 * H, t0 + 3 * H]
+        ]);
+        T.eq('CONTROL · a block with no refusal carries no `nRefused` key', clean && 'nRefused' in clean, false);
+        T.eq('CONTROL · one whole segment still makes no claim', C([[t0, t0 + H]]), null);
+      }
+
+      /* ── the envelope states an absent item for a metric with no `reason` getter ── */
+      var CNE = env.CrossNightEnvelope;
+      T.ok('CrossNightEnvelope is in the realm', !!(CNE && CNE.build), 'absent');
+      if (CNE && CNE.build) {
+        var foldOf = function (vals) {
+          return CNE.build({
+            node: 'TEST',
+            unit: 'night',
+            items: vals.map(function (v, i) {
+              return { t0Ms: U(2026, 4, 1 + i), v: v };
+            }),
+            metrics: [
+              {
+                id: 'p',
+                label: 'P',
+                unit: '',
+                goodDirection: 'up',
+                evidence: 'experimental',
+                get: function (it) {
+                  return it.v;
+                }
+              }
+            ],
+            crossNight: function (series) {
+              return { n: series.length, trendLabel: 'insufficient' };
+            }
+          }).metrics.p;
+        };
+        T.eq('an absent item of a metric with no getter is unexplained, and is published', JSON.stringify(foldOf([5, null, 6]).refused), '{"n":0,"byReason":{},"unexplained":1}');
+        T.eq('CONTROL · a full series carries no block', 'refused' in foldOf([5, 6, 7]), false);
+      }
+
+      /* ── a day of zero readings stays in the refusal ledger ── */
+      var G = env.GLUDSP || (env.GlucoDex && env.GlucoDex._bare) || env.GlucoDex;
+      T.ok('the GlucoDex DSP is in the realm', !!(G && typeof G.analyze === 'function'), 'absent');
+      if (G && typeof G.analyze === 'function') {
+        var day = 86400000,
+          d0 = U(2026, 4, 10, 0, 0, 0);
+        var wear = function (zeroDay) {
+          var tM = [],
+            vM = [];
+          for (var d = 0; d < 3; d++)
+            for (var i = 0; i < 288; i++) {
+              tM.push(d0 + d * day + i * 300000);
+              vM.push(d === zeroDay ? 0 : 110 + (i % 7));
+            }
+          return G.analyze({ tMs: tM, vMgdl: vM, unit: 'mg/dL', t0Ms: d0 }, null, {});
+        };
+        var last = wear(2);
+        T.eq('a last day of zero readings is refused by name', JSON.stringify(last.dailyRefused), '{"count":1,"days":[{"day":"2026-5-12","n":0,"reason":"no-positive-readings"}]}');
+        T.eq('…and takes no row', last.daily.length, 2);
+        T.eq('a middle day of zero readings carries the same reason', JSON.stringify(wear(1).dailyRefused.days), '[{"day":"2026-5-11","n":0,"reason":"no-positive-readings"}]');
+        T.eq('CONTROL · a wear with no zero refuses no day', wear(-1).dailyRefused.count, 0);
+        var UI = env.GLUUI;
+        if (UI && typeof UI.refusedDays === 'function')
+          T.ok('the page explains the reason in its own sentence', /zero or below/.test(UI.refusedDays(last.dailyRefused, last.daily.length)), 'no sentence');
+        else T.skip('GLUUI.refusedDays is available', 'Node-lane only (run-tests.mjs executes *-render.js headless)');
+      }
+
+      /* ── the clock shift moves every instant of the record ── */
+      var ID = env.IntegratorDSP;
+      T.ok('IntegratorDSP._shiftRec is reachable', !!(ID && typeof ID._shiftRec === 'function'), 'absent');
+      if (ID && typeof ID._shiftRec === 'function') {
+        var rec = {
+          node: 'CPAPDex',
+          t0Ms: t0,
+          endMs: t0 + 8 * H,
+          events: [{ tMs: t0 + H }, { tMs: null }],
+          coverage: { kind: 'sparse', segments: [{ startMs: t0, durSec: 60 }] },
+          computeSpan: { startMs: t0 + 1, endMs: t0 + 2, gridStartMs: null },
+          beats: { tMs: Float64Array.from([t0 + 5, t0 + 6]), n: 2, source: 'rr' },
+          series: {
+            cadenceMin: 5,
+            cells: [{ tMs: t0 + 7, v: 1 }],
+            hrvEpochs: [{ tMin: 0, tMs: t0 + 8, hr: 60 }],
+            spo2: { hz: 1, t0Ms: t0 + 9, values: [97] },
+            hr: { winSec: 300, pts: [{ tMs: t0 + 11, bpm: 61 }] },
+            resp: { epochSec: 30, winSec: 60, pts: [{ tMs: t0 + 10, brpm: 14 }] }
+          },
+          rtcVerifiedAtMs: t0 + 10
+        };
+        var before = JSON.stringify([rec.events, rec.coverage, rec.series, Array.from(rec.beats.tMs)]);
+        var mv = ID._shiftRec(rec, 1000);
+        T.eq(
+          'the events and the window move, and an absent stamp stays absent',
+          JSON.stringify([mv.events[0].tMs - t0 - H, mv.events[1].tMs, mv.t0Ms - t0, mv.endMs - t0 - 8 * H]),
+          '[1000,null,1000,1000]'
+        );
+        T.eq('the coverage segment moves with the window (it stayed on the old axis)', mv.coverage.segments[0].startMs - t0, 1000);
+        T.eq('the compute span moves, and its absent grid start stays null', JSON.stringify([mv.computeSpan.startMs - t0, mv.computeSpan.endMs - t0, mv.computeSpan.gridStartMs]), '[1001,1002,null]');
+        T.eq('the beats move', JSON.stringify([mv.beats.tMs[0] - t0, mv.beats.tMs[1] - t0, mv.beats.n]), '[1005,1006,2]');
+        T.eq('each series moves', JSON.stringify([mv.series.cells[0].tMs - t0, mv.series.hrvEpochs[0].tMs - t0, mv.series.spo2.t0Ms - t0]), '[1007,1008,1009]');
+        T.eq('the instant of the verifying host stays', mv.rtcVerifiedAtMs - t0, 10);
+        T.eq('the breathing series moves and keeps its widths', JSON.stringify([mv.series.resp.pts[0].tMs - t0, mv.series.resp.epochSec, mv.series.resp.winSec]), '[1010,30,60]');
+        T.eq('the heart-rate series moves and keeps its window', JSON.stringify([mv.series.hr.pts[0].tMs - t0, mv.series.hr.winSec]), '[1011,300]');
+        T.ok('a measured shift keeps no axis back', mv.clockAxisKept === undefined, JSON.stringify(mv.clockAxisKept));
+        /* A fitted shift is not a measurement, and the heart rate contradicted most of them. */
+        var ft = ID._shiftRec(rec, 1000, true);
+        T.eq(
+          'a fitted shift moves the events, the window, the coverage and the breathing',
+          JSON.stringify([ft.events[0].tMs - t0 - H, ft.t0Ms - t0, ft.coverage.segments[0].startMs - t0, ft.series.resp.pts[0].tMs - t0]),
+          '[1000,1000,1000,1010]'
+        );
+        T.eq(
+          'a fitted shift leaves the beats, the epochs, the cells, the SpO2 series and the heart-rate series on their own clock',
+          JSON.stringify([ft.beats.tMs[0] - t0, ft.series.hrvEpochs[0].tMs - t0, ft.series.cells[0].tMs - t0, ft.series.spo2.t0Ms - t0, ft.series.hr.pts[0].tMs - t0]),
+          '[5,8,7,9,11]'
+        );
+        T.eq('a fitted shift names each axis that it kept', JSON.stringify(ft.clockAxisKept), '["beats","cells","hr","hrvEpochs","spo2"]');
+        T.eq('CONTROL · a record with no heart rate keeps nothing back', JSON.stringify(ID._shiftRec({ events: [], t0Ms: 5 }, 10, true).clockAxisKept), '[]');
+        T.eq('the record of the caller keeps its own axis', JSON.stringify([rec.events, rec.coverage, rec.series, Array.from(rec.beats.tMs)]), before);
+        T.eq('CONTROL · a record with no series and no coverage shifts too', ID._shiftRec({ events: [], t0Ms: 5, series: null, coverage: null }, 10).t0Ms, 15);
+      }
+
+      /* ── two files with one name, one size and one modified time ── */
+      var gpSrc = (env.sources || {})['ganglior-provenance.js'];
+      T.ok('ganglior-provenance.js source is available', !!gpSrc, 'add it to the runner');
+      if (gpSrc) {
+        var sync = function (v) {
+          return {
+            then: function (cb) {
+              var r = cb(v);
+              return r && typeof r.then === 'function' ? r : sync(r);
+            }
+          };
+        };
+        var bootGp = function (noCrypto) {
+          var w = {
+            crypto: noCrypto
+              ? {}
+              : {
+                  subtle: {
+                    digest: function (_a, buf) {
+                      var out = new Uint8Array(32);
+                      new Uint8Array(buf).forEach(function (x, i) {
+                        out[i % 32] = (out[i % 32] * 31 + x) & 255;
+                      });
+                      return sync(out.buffer);
+                    }
+                  }
+                }
+          };
+          var Nil = function () {};
+          var doc = {
+            readyState: 'complete',
+            addEventListener: Nil,
+            querySelector: function () {
+              return null;
+            },
+            querySelectorAll: function () {
+              return [];
+            },
+            documentElement: { outerHTML: '<html>x</html>' }
+          };
+          var TE = function () {
+            this.encode = function (str) {
+              var u = new Uint8Array(str.length);
+              for (var i = 0; i < str.length; i++) u[i] = str.charCodeAt(i) & 255;
+              return u.buffer;
+            };
+          };
+          new Function('window', 'crypto', 'document', 'FileReader', 'Blob', 'File', 'TextEncoder', gpSrc)(w, w.crypto, doc, Nil, Nil, Nil, TE);
+          return w.GangliorProvenance;
+        };
+        var file = function () {
+          return { name: 'RR.txt', size: 3, lastModified: 1781390000777 };
+        };
+        var nIn = function (gp) {
+          return gp.stamp().inputs.length;
+        };
+        var g1 = bootGp();
+        var fA = file();
+        g1.noteInput(fA, 'abc');
+        g1.noteInput(file(), 'xyz');
+        var two = g1.stamp().inputs;
+        T.eq('two files with other content are two inputs (the second one left no record)', two.length, 2);
+        T.ok('…with two hashes', two.length === 2 && !!two[0].sha256 && !!two[1].sha256 && two[0].sha256 !== two[1].sha256, JSON.stringify(two));
+        g1.noteInput(fA, 'abc');
+        g1.noteInput(file(), 'abc');
+        g1.noteInput(file(), 'xyz');
+        T.eq('CONTROL · a second read, and a second pick, of a known file adds nothing', nIn(g1), 2);
+        var g2 = bootGp();
+        g2.noteInput(file(), 'abc');
+        g2.noteInput(file(), new Uint8Array([1, 2, 3]).buffer);
+        T.eq('CONTROL · a byte read is not compared with a text read', nIn(g2), 1);
+        var g3 = bootGp(true);
+        g3.noteInput(file(), 'abc');
+        g3.noteInput(file(), 'xyz');
+        T.eq('CONTROL · with no digest nothing proves a second file', nIn(g3), 1);
+      }
+
+      /* ── the Muse start stamp is the stamp of the first EEG row ── */
+      var E = env.EEGDSP;
+      if (E && typeof E.ingestMuseRaw === 'function' && env.MuseFrame) {
+        var M = env.MuseFrame;
+        var raw = buildMuseRawText({ records: 2000, gapLen: 0 });
+        var ref = E.ingestMuseRaw(raw);
+        var ls = raw.split('\n');
+        var at = ls.findIndex(function (l) {
+          return /^2026-/.test(l);
+        });
+        var tagAt = 2 * M.HEADER_LEN;
+        var lead = ls[at].replace(/T01:02:03\.456/, 'T01:01:53.456').replace(/([0-9a-f]{40,})\s*$/, function (hx) {
+          return hx.slice(0, tagAt) + 'ff' + hx.slice(tagAt + 2);
+        });
+        T.ok('the planted lead row differs from the first row', at >= 0 && lead !== ls[at] && /01:01:53/.test(lead), lead.slice(0, 60));
+        var led = E.ingestMuseRaw(ls.slice(0, at).concat([lead], ls.slice(at)).join('\n'));
+        T.eq('a lead row with no EEG moves no start stamp (it moved it by 10 s)', led.ok && led.t0Ms - ref.t0Ms, 0);
+        T.eq('…and the sample count is the same', led.ok && led.samples.length, ref.samples.length);
+        var blank = E.ingestMuseRaw(
+          ls
+            .slice(0, at)
+            .concat([ls[at].replace(/^[^;]*/, '')], ls.slice(at + 1))
+            .join('\n')
+        );
+        T.eq('CONTROL · an unreadable stamp on the first EEG row still refuses', JSON.stringify([blank.t0Ms, blank.t0Reason]), '[null,"host-stamp-unparseable"]');
+        T.eq('a header too short to hold a time reads null, not 0', M.headerBase({ header: [1, 2, 3] }), null);
+      } else T.skip('EEGDSP.ingestMuseRaw is available', 'not co-loaded in this runner');
+
+      /* ── each count names its unit, and each printed number has a grade ── */
+      var unitOf = function (reg, id) {
+        return reg && reg[id] ? reg[id].unit : 'no entry';
+      };
+      T.eq('ECGDex steps and ectopy are counts', JSON.stringify([unitOf(env.ECG_REGISTRY, 'steps'), unitOf(env.ECG_REGISTRY, 'ectopy')]), '["count","count"]');
+      T.eq('GlucoDex nocturnal hypo and excursions are counts', JSON.stringify([unitOf(env.GLU_REGISTRY, 'nocHypo'), unitOf(env.GLU_REGISTRY, 'excursions')]), '["count","count"]');
+      T.eq('CPAPDex breaths and OxyDex PB episodes are counts', JSON.stringify([unitOf(env.CPAP_REGISTRY, 'breathCount'), unitOf(env.OXY_REGISTRY, 'pbEpisodes')]), '["count","count"]');
+      T.eq(
+        'the event confidence and the event quality hold a grade',
+        JSON.stringify(
+          [(env.CPAP_REGISTRY || {}).eventConf, (env.CPAP_REGISTRY || {}).eventSqi].map(function (e) {
+            return e && e.evidence;
+          })
+        ), // prettier-ignore
+        '["heuristic","heuristic"]'
+      );
+      var cpSrc = (env.sources || {})['cpapdex-render.js'] || '';
+      T.ok('the event stream puts a badge before each of the two numbers', /evBadge\('eventConf'\) \+\s*'conf '/.test(cpSrc) && /evBadge\('eventSqi'\) \+\s*'sqi '/.test(cpSrc), 'unbadged');
+      var MR = env.MetricRegistry;
+      if (MR && typeof MR.entry === 'function') {
+        T.eq("a declared '' stays the good direction (it became 'up')", MR.entry({ z: { label: 'Z', unit: '', goodDirection: '', evidence: 'measured' } }, 'z').goodDirection, '');
+        T.eq("CONTROL · an absent good direction still reads 'up'", MR.entry({ z: { label: 'Z', unit: '', evidence: 'measured' } }, 'z').goodDirection, 'up');
+      }
+
+      /* ── three refusals that read as a clean answer ── */
+      var Q = env.DexUnits;
+      if (Q && typeof Q.guardBaevsky === 'function') {
+        var gb = function (mx) {
+          var r = Q.guardBaevsky(0.9, mx);
+          return JSON.stringify([r.mxdmn, r.flagged]);
+        };
+        T.eq('a dispersion of 0.7 is ambiguous between two units, and is flagged', JSON.parse(gb(0.7))[1], true);
+        T.eq('CONTROL · a dispersion of 0.3 s is not', JSON.parse(gb(0.3))[1], false);
+      }
+      var EC = env.EventCoupling;
+      if (EC && typeof EC.shiftsForAlpha === 'function') {
+        T.eq('a shift set that fills the request falls short by 0', EC.shiftsForAlpha(0.05).shortfall, 0);
+        var small = EC.shiftsForAlpha(0.001);
+        T.ok('a request past the prime table states its shortfall', small.shortfall > 0 && small.length === 80, small.length + ' / ' + small.shortfall);
+      }
+      var OA = env.OxyAccuracy;
+      if (OA && typeof OA.sensitivityReport === 'function') {
+        T.eq('no base metrics is a named refusal', OA.sensitivityReport(null, { odi3: 1 }, 2).reason, 'no-base-metrics');
+        T.eq('no biased metrics is a named refusal', OA.sensitivityReport({ odi3: 1 }, null, 2).reason, 'no-biased-metrics');
+        T.eq('two sides with no shared number say so', OA.sensitivityReport({ odi3: 1 }, { t90: 1 }, 2).reason, 'no-shared-metric');
+        T.eq('CONTROL · one shared number is a comparison', OA.sensitivityReport({ odi3: 1 }, { odi3: 2 }, 2).reason, null);
+        T.eq('CONTROL · two empty event lists are a comparison', OA.sensitivityReport({ events: [] }, { events: [] }, 2).reason, null);
+      }
+      var fus = (env.sources || {})['oxydex-fusion.js'] || '';
+      T.ok('the HR-spikes row names its rule and its rate, not a mechanism', /'HR spikes'[^\n]*read at 1 Hz/.test(fus) && !/Sympathetic surges/.test(fus), 'old note');
+    });
+
     /* ════ EXPORT-IDENTITY-FOLLOWUPS §1 — node adoption of recording.contentId ════
      PulseDex is the first node to surface the CORE content-addressed handle in its
      ganglior export. pdComputeResult computes it via SignalFrame.computeContentId

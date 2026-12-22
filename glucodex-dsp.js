@@ -2573,13 +2573,16 @@
     const tIn = frame && Array.isArray(frame.tMs) ? frame.tMs : null;
     const vIn = frame && Array.isArray(frame.vMgdl) ? frame.vMgdl : null;
     // Not a parallel-array frame: this function examined nothing, so the count is null, never 0.
-    if (!tIn || !vIn) return { frame: frame, nAbsentIn: null, nNonPositiveIn: null };
+    if (!tIn || !vIn) return { frame: frame, nAbsentIn: null, nNonPositiveIn: null, nonPositiveDays: [] };
     const T = [],
       V = [];
     // Two arrays of different length have lost the pairing for the excess members. Those are absent
     // readings too, not a short record — count them rather than truncating in silence.
     let nAbsentIn = Math.abs(tIn.length - vIn.length);
     let nNonPositiveIn = 0;
+    /* The days that held a non-positive cell, in file order. A day of such cells only never reaches
+       `perDay`, so its refusal needs this list. */
+    const npDays = new Set();
     const n = Math.min(tIn.length, vIn.length);
     for (let i = 0; i < n; i++) {
       const t = tIn[i],
@@ -2591,13 +2594,14 @@
       // A5 — a finite 0 or a negative concentration leaves here, under its own count
       if (!_gIsReading(v)) {
         nNonPositiveIn++;
+        npDays.add(dayKey(t));
         continue;
       }
       T.push(t);
       V.push(v);
     }
-    if (nAbsentIn === 0 && nNonPositiveIn === 0) return { frame: frame, nAbsentIn: 0, nNonPositiveIn: 0 };
-    return { frame: { ...frame, tMs: T, vMgdl: V }, nAbsentIn: nAbsentIn, nNonPositiveIn: nNonPositiveIn };
+    if (nAbsentIn === 0 && nNonPositiveIn === 0) return { frame: frame, nAbsentIn: 0, nNonPositiveIn: 0, nonPositiveDays: [] };
+    return { frame: { ...frame, tMs: T, vMgdl: V }, nAbsentIn: nAbsentIn, nNonPositiveIn: nNonPositiveIn, nonPositiveDays: Array.from(npDays) };
   }
 
   function analyze(parsed, progress, opts) {
@@ -2673,6 +2677,14 @@
     const hourly = agp(c);
     const dailyRefusedDays = [];
     const daily = perDay(c, dailyRefusedDays);
+    /* A day whose every value is zero or below holds no reading. When it stands at an end of the record
+       the grid never covers it, so `perDay` cannot name it. It takes its refusal here, with n 0. */
+    for (const k of _ab.nonPositiveDays) {
+      if (daily.some((d) => d.day === k)) continue;
+      const seen = dailyRefusedDays.find((d) => d.day === k);
+      if (!seen) dailyRefusedDays.push({ day: k, n: 0, reason: 'no-positive-readings' });
+      else if (seen.n === 0 && seen.reason === 'under-6-readings') seen.reason = 'no-positive-readings';
+    }
     const dailyRefused = { count: dailyRefusedDays.length, days: dailyRefusedDays };
     // §∅ — a rate we never measured yields no day count either; NaN would read as a number downstream.
     const activeDays = c.activeMin == null ? null : c.activeMin / 1440;

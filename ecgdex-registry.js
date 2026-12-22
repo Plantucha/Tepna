@@ -44,14 +44,14 @@
 
     /* ── MEASURED — direct sensor reading / raw statistic of the signal ─────── */
     hr: { label: 'Mean HR', unit: 'bpm', goodDirection: 'down', depth: 'basic', evidence: 'measured', cite: 'Mean heart rate — direct from detected R-peaks' },
-    steps: { label: 'Total steps', unit: '', goodDirection: 'up', depth: 'basic', evidence: 'measured', cite: 'Accelerometer step count — direct' },
+    steps: { label: 'Total steps', unit: 'count', goodDirection: 'up', depth: 'basic', evidence: 'measured', cite: 'Accelerometer step count — direct' },
     analyzable: { label: '% Analyzable', unit: '%', goodDirection: 'up', depth: 'basic', evidence: 'measured', cite: 'Fraction of the recording that is analyzable — direct coverage' },
     coverage: { label: 'Coverage', unit: '%', goodDirection: 'up', depth: 'advanced', evidence: 'measured', cite: 'On-body recording coverage — direct' },
     correctionRate: { label: 'Correction', unit: '%', goodDirection: 'down', depth: 'advanced', evidence: 'measured', cite: 'Beats corrected during cleaning — direct quality statistic' },
     meanSQI: { label: 'Mean SQI', unit: '', goodDirection: 'up', depth: 'advanced', evidence: 'measured', cite: 'Mean signal-quality index — direct per-beat quality' },
     ectopy: {
       label: 'Ectopy',
-      unit: '',
+      unit: 'count',
       goodDirection: 'down',
       depth: 'advanced',
       evidence: 'experimental',

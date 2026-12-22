@@ -5,8 +5,8 @@
    ───────────────────────────────────────────────────────────────────────
    The GlucoDex leg of residue `2026-11-08-three-nodes-emit-no-crossnight-export`:
    HRVDex, GlucoDex and MotionDex emitted no `ganglior.crossnight` envelope, so the
-   Integrator longitudinal layer read nothing from them. #4887 added HRVDex. This file
-   adds GlucoDex. MotionDex stays open, and the row stays OPEN with it.
+   Integrator longitudinal layer read nothing from them. #4887 added HRVDex, this file
+   added GlucoDex, and `motiondex-cross.js` added MotionDex. The row is closed.
 
    WHY GLUCODEX BEFORE MOTIONDEX. A GlucoDex item is one calendar DAY and `analyze()`
    already folds that series — `perDay(c)` writes it and the result carries it as

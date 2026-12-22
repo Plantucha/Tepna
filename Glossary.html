@@ -126,7 +126,7 @@ details.faq code{font-family:var(--mono);font-size:13px;background:var(--surface
       <dd>The name of the whole system and of what it produces — an autonomic read-out. Not another node; the tagline over the arc.</dd></div>
 
     <div><dt>tMs<small>floating wall-clock ms</small></dt>
-      <dd>The suite's canonical time unit: the recording's <em>local civil time encoded as if it were UTC</em>. Two devices recording the same wall-clock minute produce the same <code>tMs</code> regardless of anyone's timezone, so cross-device alignment holds by construction — and a night renders identically on any viewer's machine. A missing stamp is <code>null</code>, never fabricated.</dd></div>
+      <dd>The suite's canonical time unit: the recording's <em>local civil time encoded as if it were UTC</em>. Two devices recording the same wall-clock minute produce the same <code>tMs</code> regardless of anyone's timezone, so cross-device alignment holds by construction — and a night renders identically on any viewer's machine. An absent stamp is <code>null</code>, never fabricated.</dd></div>
 
     <div><dt>Clock Contract<small>the time rules</small></dt>
       <dd>The non-negotiable time model every node obeys: one shared parser, explicit vendor-format regexes (never a locale guess), per-recording anchors, UTC-family display, and honest refusals — out-of-range components return null instead of silently rolling onto a plausible wrong date.</dd></div>

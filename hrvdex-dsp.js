@@ -734,7 +734,10 @@
     // A contribution with no column census makes the sum unknown, in the same way.
     if (columnsAcc && _colRider && typeof _colRider.files === 'number' && _colRider.columns) {
       columnsAcc.files += _colRider.files;
-      for (const k of Object.keys(_colRider.columns)) columnsAcc.columns[k] = (columnsAcc.columns[k] ?? 0) + _colRider.columns[k];
+      for (const k of Object.keys(_colRider.columns)) {
+        const held = columnsAcc.columns[k];
+        columnsAcc.columns[k] = held === undefined ? _colRider.columns[k] : held + _colRider.columns[k];
+      }
     } else columnsAcc = null;
     const seen = new Set(allRows.map(_hrvSig));
     let added = 0,

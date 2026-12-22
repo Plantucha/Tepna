@@ -278,21 +278,23 @@
      an item whose value is absent, and counts each non-empty string it returns. An absent item
      whose `reason` answers nothing is counted as `unexplained`, because the envelope cannot tell
      a refusal from a value the node never computed there.
-     A definition with no `reason` gets no `refused` block, so every node that has not adopted the
-     getter publishes the bytes it published before (spec §4: an additive optional field). */
+     A definition with no `reason` can state no cause, so each of its absent items is `unexplained`.
+     It gets the block only when an item is absent: a fold of `count 3` and `n 2` then says that one
+     item left. A full series gets no block and keeps its bytes (spec §4: an additive field). */
   function _refusals(m, items) {
-    if (typeof m.reason !== 'function') return null;
+    const asks = typeof m.reason === 'function';
     const byReason = {};
     let n = 0,
       unexplained = 0;
     items.forEach((x) => {
       if (_safe(m.get(x.it)) != null) return;
-      const r = m.reason(x.it);
+      const r = asks ? m.reason(x.it) : null;
       if (typeof r === 'string' && r !== '') {
         byReason[r] = Object.prototype.hasOwnProperty.call(byReason, r) ? byReason[r] + 1 : 1;
         n++;
       } else unexplained++;
     });
+    if (!asks && unexplained === 0) return null;
     return { n, byReason, unexplained };
   }
 
@@ -390,7 +392,7 @@
     if (undated) out.trend.labelReason = 'undated-item';
     // A4 — additive, present only when the z refused for want of a dated item.
     if (zReason) out.baseline.zReason = zReason;
-    // IN-2 — present only when the definition carries `reason`; see `_refusals`.
+    // IN-2 — present when the definition carries `reason`, or when an item is absent; see `_refusals`.
     if (refused) out.refused = refused;
     return out;
   }
