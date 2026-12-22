@@ -45,7 +45,7 @@ log() { echo "tepna-sniff: $*" >&2; logger -t tepna-sniff -- "$*" 2>/dev/null ||
 record_absence() {
   mkdir -p "$OUT_DIR" 2>/dev/null || return 0
   "$VENV_PY" "$here/ble_sniff.py" --absent "$1" \
-    > "$OUT_DIR/nightly-$(date -u +%Y%m%d-%H%M).absent.verdict.txt" 2>&1 || true
+    > "$OUT_DIR/nightly-$(date +%Y%m%d-%H%M).absent.verdict.txt" 2>&1 || true
 }
 
 [[ "$SECS" =~ ^[0-9]+$ ]] && [ "$SECS" -gt 0 ] || { log "bad TEPNA_SNIFF_SECONDS: $SECS"; exit 2; }
@@ -70,7 +70,8 @@ fi
 }
 
 mkdir -p "$OUT_DIR"
-stamp="$(date -u +%Y%m%d-%H%M)"
+# The name carries the local civil date, as every other capture does.
+stamp="$(date +%Y%m%d-%H%M)"
 pcap="$OUT_DIR/nightly-$stamp.pcap"
 log "capture start: $SECS s all-advertising on $tty -> $pcap"
 rc=0
