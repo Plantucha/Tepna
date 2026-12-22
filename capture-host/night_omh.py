@@ -98,7 +98,7 @@ def read_measures(path: str, lay: Layout) -> tuple[list[list[tuple[int, int]]], 
     """([(floating ms, value)] of each measure, its absent and unreadable cells, the data rows), or None
     when the header is not this layout."""
     got: list[list[tuple[int, int]]] = [[] for _ in lay.measures]
-    lost = [Counter() for _ in lay.measures]
+    lost: list[Counter] = [Counter() for _ in lay.measures]
     rows = 0
     with open(path, encoding="utf-8") as fh:
         if fh.readline().rstrip("\n") != lay.head:
