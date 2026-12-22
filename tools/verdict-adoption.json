@@ -1151,6 +1151,18 @@
    },
    "note": "emits one tepna.verdict/1 for gate `breathing-rate-study`: the count of pre-stated gates that the shipped breathing rates of ECGDex and PpgDex miss against two effort belts on two open sets. The method is in `pre-statements/2026-12-19-breathing-rate-study.md`; the tool opens no record before that text holds its stamps. Population = records scored of records expected, so a partial set reads UNKNOWN and never PASS. The sample reads made-up numbers. The tool changes no code under test and writes no file. scope: internal."
   },
+  "tools/breathing-source-score.mjs": {
+   "bin": "decides",
+   "status": "adopted",
+   "emits": {
+    "cmd": [
+     "node",
+     "tools/breathing-source-score.mjs",
+     "--verdict-sample"
+    ]
+   },
+   "note": "emits one tepna.verdict/1 for each breathing source (gate `breathing-source-<name>`): the count of pre-stated gates that the source misses against the breaths of the raw CPAP flow. INTEGRATOR-COMPARATORS-2026-10-18 step 1 of Part B. `--score` runs the check of `tools/pre-statement-stamp.mjs` on the plan and reads no night when a stamp does not verify, and no night outside the two dates of the plan. Population = scored nights of open nights. Too few nights read UNDERPOWERED, and a flow with a reference in under half of its windows reads UNKNOWN. The sample reads made-up nights. scope: internal."
+  },
   "tools/brief-gaps.mjs": {
    "bin": "decides",
    "status": "adopted",
