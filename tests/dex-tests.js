@@ -94854,6 +94854,24 @@
       };
       T.eq('MSX-25 · the CSV writes an empty cell for a night with no spike list', csvRow({ spikes: null }), 'HR Spikes,');
       T.eq('MSX-25 · CONTROL · the CSV writes a measured 0', csvRow({ spikes: [] }), 'HR Spikes,0');
+      /* The stage depths of the same CSV. The helper and its call are both cut from the page source, and the
+         call runs over the shape that `oxydex-fusion.js` builds. */
+      var depthFn = (appSrc25.match(/^function _stageDepthCell\(a\) \{[\s\S]*?^\}\n/m) || [''])[0];
+      var depthLoop = (appSrc25.match(/ {6}Object\.keys\(_F\.stageAgg\)\.forEach\(function \(k\) \{[\s\S]*?\n {6}\}\);\n/) || [''])[0];
+      T.ok('stage depth · ANTI-VACUITY · the helper and its loop were cut from oxydex-app.js', depthFn.length > 0 && depthLoop.length > 0);
+      var depthRows = function (agg) {
+        var lines = [];
+        new Function('lines', '_F', depthFn + depthLoop)(lines, { stageAgg: agg });
+        return lines;
+      };
+      var dr = depthRows({
+        REM: { sum: 0, count: 3, measured: 0, deepest: null, unstaged: false },
+        Light: { sum: 12, count: 4, measured: 2, deepest: 7, unstaged: false },
+        Deep: { sum: 9, count: 3, measured: 3, deepest: 4, unstaged: false }
+      });
+      T.eq('stage depth · a stage with no depth writes its row and does not throw', dr[0], '  Nadir@REM (deepest% / mean% / n),depth not recorded / 3');
+      T.eq('stage depth · the mean divides by the events with a depth, and the row names them', dr[1], '  Nadir@Light (deepest% / mean% / n),7.0 / 6.0 / 4 (depth on 2)');
+      T.eq('stage depth · CONTROL · a fully measured stage keeps its bytes', dr[2], '  Nadir@Deep (deepest% / mean% / n),4.0 / 3.0 / 3');
       var noDur = M.nightDetail({ date: '2026-11-01', stats: { meanSpo2: 96 }, spikes: [] }, 0);
       var durAt = noDur.indexOf('>Duration</div>');
       var durCard = durAt < 0 ? '' : noDur.slice(durAt, durAt + 200);
