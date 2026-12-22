@@ -149519,6 +149519,163 @@
          · One unscored night removed the whole patient from the treatment-response cohort through
            `return null`; `JOB_ERRORS` holds jobs that threw, so no number named the exclusion.
        The functions are EXECUTED from the shipped source, never copied here. */
+    group('ANL-1 · a resumed page re-runs the open patients, and an export says what it fitted (§∅)', 'analysis · resume · ols · export · §∅', function (T) {
+      var S = env.AnalysisStats || (typeof AnalysisStats !== 'undefined' ? AnalysisStats : null);
+      if (!S && typeof require === 'function') S = require('./analysis-stats.js');
+      T.ok('AnalysisStats is reached', !!(S && S.olsFit && S.workQueue && S.workLeft));
+      if (!(S && S.workQueue)) return;
+      function read(name) {
+        var s = (env.sources && env.sources[name]) || '';
+        if (!s && typeof require === 'function') {
+          try {
+            s = require('fs').readFileSync(name, 'utf8');
+          } catch {}
+        }
+        return s;
+      }
+      function cut(src, head) {
+        T.eq('the anchor appears exactly once: ' + head, src.split(head).length - 1, 1);
+        var a = src.indexOf(head);
+        return a < 0 ? '' : src.slice(a, src.indexOf('\n  }\n', a) + 5);
+      }
+
+      // ── the queue ──
+      var q = S.workQueue(6, null),
+        got = [];
+      var a = q.take(),
+        b = q.take(),
+        c = q.take();
+      q.done(b); // lane B answers; lanes A and C are in flight at the save
+      got.push(b);
+      var saved = JSON.parse(JSON.stringify(q.state()));
+      T.eq('the state names the items with no result', saved, { total: 6, cursor: 3, open: [a, c] });
+      T.eq('…and what is left counts them', S.workLeft(saved), 5);
+      q.done(a);
+      T.eq('a state that was saved does not change afterwards', saved.open, [0, 2]);
+      var r = S.workQueue(saved.total, saved);
+      T.eq('a resume starts at the count of real results', r.nDone(), 1);
+      for (var i = r.take(); i != null; i = r.take()) {
+        r.done(i);
+        got.push(i);
+      }
+      T.eq('a resumed run measures each item exactly once', got.slice().sort(), [0, 1, 2, 3, 4, 5]);
+      T.eq('…and the open items come first', got.slice(0, 3), [1, 0, 2]);
+      T.eq('a finished queue owes nothing', S.workLeft(r.state()), 0);
+      T.eq('…and gives null, not an index past the end', r.take(), null);
+      T.eq('a save after the last dispatch still owes the open items', S.workLeft({ total: 6, cursor: 6, open: [5] }), 1);
+      var threw = false;
+      try {
+        r.done(4);
+      } catch {
+        threw = true;
+      }
+      T.ok('one item cannot be finished twice', threw);
+      T.eq('a checkpoint with no open list cannot say what it owes', S.workLeft({ total: 6, cursor: 3 }), null);
+      T.eq('no checkpoint is null', S.workLeft(undefined), null);
+      T.eq('a cursor past the total is refused', S.workLeft({ total: 6, cursor: 7, open: [] }), null);
+      T.eq('…so a guard of `> 0` refuses all three', [null > 0, S.workLeft({ total: 6, cursor: 7, open: [] }) > 0], [false, false]);
+
+      ['hrv-confound-analysis.js', 'nights-icc-analysis.js', 'cgm-hrv-coupling-analysis.js', 'treatment-response-analysis.js'].forEach(function (name) {
+        var src = read(name);
+        if (!src) {
+          T.skip(name + ' is readable', 'not readable in the browser lane');
+          return;
+        }
+        T.ok(name + ' · each lane finishes its item right after the worker answers', /(await runSeed\(rec, \w+\)|await Promise\.all\(\[[^;]*\]\));\s*work\.done\(\w+\);/.test(src));
+        T.eq(name + ' · both saves store the work state', src.split('work: work.state(),').length - 1, 2);
+        T.eq(name + ' · both resume guards ask what is left', src.split(/AnalysisStats\.workLeft\((?:resumeCk|ck)\.work\) > 0/).length - 1, 2);
+        /* The lanes change the result arrays while the database opens, so the copy must exist before
+           the first await. `idbOpen` never answers here: only a copy made at the call is seen. */
+        var copied = [];
+        var save = new Function('structuredClone', 'idbOpen', cut(src, 'async function ckptSave(o) {') + 'return ckptSave;')(
+          function (o) {
+            copied.push(o);
+            return o;
+          },
+          function () {
+            return new Promise(function () {});
+          }
+        );
+        var ck = { work: 1 };
+        save(ck);
+        T.ok(name + ' · the checkpoint is copied at the call', copied.length === 1 && copied[0] === ck);
+      });
+
+      // ── an exact fit ──
+      var X = [1, 2, 3, 4, 5, 6].map(function (x) {
+        return [1, x, x * x];
+      });
+      var yExact = X.map(function (x) {
+        return 0.1 + 0.7 * x[1] - 0.3 * x[2];
+      });
+      var ex = S.olsFit(yExact, X);
+      T.approx('an exact fit keeps its coefficient', ex.beta[1], 0.7, 1e-6);
+      T.eq(
+        '§∅ · …and tests nothing: se, t, p and ci are null',
+        [ex.se, ex.t, ex.p, ex.ci],
+        [
+          [null, null, null],
+          [null, null, null],
+          [null, null, null],
+          [null, null, null]
+        ]
+      );
+      T.eq('…with its reason', ex.inferenceReason, 'exact-fit');
+      var ny = S.olsFit(
+        yExact.map(function (v, k) {
+          return v + (k % 2 ? 1e-6 : -1e-6);
+        }),
+        X
+      );
+      T.ok('control · a residual of one part in a million is a residual', ny.inferenceReason === null && ny.p[1] != null && isFinite(ny.t[1]) && ny.ci[1].length === 2);
+      T.eq('a response that is all zero is an exact fit, with no NaN', S.olsFit([0, 0, 0, 0, 0, 0], X).t, [null, null, null]);
+      var hsrc = read('hrv-confound-analysis.js');
+      if (hsrc) {
+        T.ok('the page tests for a null p before it compares it', /interP == null\s*\?/.test(hsrc) && hsrc.indexOf('interP == null') < hsrc.indexOf('Interaction <b>significant'));
+        T.ok('…and prints a dash for a null interval', /fit\.ci\[j\] \?/.test(hsrc));
+      }
+
+      // ── the ICC export ──
+      var isrc = read('nights-icc-analysis.js');
+      if (isrc) {
+        var occ = new Function('minOcc', cut(isrc, 'function occTarget(icc, target) {') + 'return occTarget;')(S.minOccForReliability);
+        T.eq('§∅ · a target that no count reaches exports null', [occ(0, 0.8), occ(-0.1, 0.8)], [null, null]);
+        T.eq('control · a target in reach keeps its count', occ(0.5, 0.75), 3);
+        T.ok('…and the reason is beside it', /minOccReason: st\.icc > 0 \? null : 'icc-not-positive'/.test(isrc));
+      }
+
+      // ── the ODI export ──
+      var osrc = read('odi-bias-analysis.js');
+      if (osrc) {
+        var out = null;
+        var names = ['POINTS', 'REFUSED', 'COVERAGE_FLOOR', 'ols', 'mean', 'sd', 'median', 'looRMSE', 'powerFit', 'download'];
+        var nul = function () {
+          return null;
+        };
+        var pts = [
+          [4, 1],
+          [10, 5],
+          [20, 8],
+          [40, 23],
+          [60, 28]
+        ].map(function (p) {
+          return { ahi: p[0], odi4: p[1], src: 'planted', sev: 'mild', cov: 1 };
+        });
+        new Function(names.join(','), cut(osrc, 'function exportStats() {') + 'exportStats();')(pts, [], 0.5, S.ols, S.mean, S.sd, S.median, nul, nul, function (n, body) {
+          out = JSON.parse(body);
+        });
+        var ahi = pts.map(function (p) {
+            return p.ahi;
+          }),
+          odi = pts.map(function (p) {
+            return p.odi4;
+          });
+        T.approx('the exported `olsOdiVsAhi` fits ODI on AHI, as its name and the page do', out.olsOdiVsAhi.slope, S.ols(ahi, odi).slope, 1e-12);
+        T.approx('…so it agrees with the row of its only source', out.olsOdiVsAhi.slope, out.perSource.planted.ols.slope, 1e-12);
+        T.ok('control · the two directions differ on these points', Math.abs(S.ols(ahi, odi).slope - S.ols(odi, ahi).slope) > 0.5);
+      }
+    });
+
     group('CW-2 · an unreadable CGM stamp and an excluded patient are counted by reason (§∅)', 'absence-as-value · §∅ · cohort · worker · clock · coverage', function (T) {
       function read(name) {
         var s = (env.sources && env.sources[name]) || '';

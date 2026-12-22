@@ -165,6 +165,9 @@
   }
   async function ckptSave(o) {
     try {
+      // Copy NOW. The lanes add results while the database opens, and a later copy would hold a
+      // patient's rows together with a work state that still lists that patient as open.
+      o = structuredClone(o);
       var db = await idbOpen();
       await new Promise(function (res, rej) {
         var tx = db.transaction('s', 'readwrite');
@@ -387,13 +390,14 @@
     }
     var total = all.length;
 
-    var startCursor = 0;
+    var savedWork = null;
     if (
       resumeCk &&
       resumeCk.ver === ver &&
       resumeCk.targetSubj === targetSubj &&
       resumeCk.minNights === minNights &&
-      resumeCk.cursor < total &&
+      AnalysisStats.workLeft(resumeCk.work) > 0 &&
+      resumeCk.work.total === total &&
       Array.isArray(resumeCk.TX) &&
       resumeCk.skipped &&
       resumeCk.skipped.tx &&
@@ -405,8 +409,8 @@
       TX = resumeCk.TX;
       FLAT = resumeCk.FLAT;
       JOB_ERRORS = Array.isArray(resumeCk.jobErrors) ? resumeCk.jobErrors : [];
-      startCursor = resumeCk.cursor;
-      setStatus('resuming ' + startCursor + '/' + total + '…', 'run');
+      savedWork = resumeCk.work;
+      setStatus('resuming ' + (total - AnalysisStats.workLeft(savedWork)) + '/' + total + '…', 'run');
     } else {
       TX = [];
       FLAT = [];
@@ -415,15 +419,16 @@
       await ckptClear();
     }
 
-    var cursor = startCursor,
+    var work = AnalysisStats.workQueue(total, savedWork),
       pdone = 0,
       t0 = performance.now();
     async function lane(oxyW, pulseW) {
       while (!CANCEL) {
-        var idx = cursor++;
-        if (idx >= total) return;
+        var idx = work.take();
+        if (idx == null) return;
         var item = all[idx];
         var pair = await Promise.all([runSeed(oxyW, item.s), runSeed(pulseW, item.s)]);
+        work.done(idx);
         pdone++;
         pair.forEach(function (m) {
           if (m && m.error) JOB_ERRORS.push(String(m.error));
@@ -435,7 +440,7 @@
           rec.det = detect(rec);
           (item.grp === 'tx' ? TX : FLAT).push(rec);
         }
-        var done = startCursor + pdone;
+        var done = work.nDone();
         if (pdone % 4 === 0 || done === total) {
           var el = (performance.now() - t0) / 1000,
             rate = pdone / el;
@@ -448,7 +453,8 @@
             setTimeout(r, 0);
           });
         }
-        if (pdone % 64 === 0) ckptSave({ ver: ver, targetSubj: targetSubj, minNights: minNights, cursor: cursor, TX: TX, FLAT: FLAT, jobErrors: JOB_ERRORS, skipped: SKIPPED, savedAt: Date.now() });
+        if (pdone % 64 === 0)
+          ckptSave({ ver: ver, targetSubj: targetSubj, minNights: minNights, work: work.state(), TX: TX, FLAT: FLAT, jobErrors: JOB_ERRORS, skipped: SKIPPED, savedAt: Date.now() });
       }
     }
     var K2 = Math.min(oxyRdy.length, pulseRdy.length),
@@ -459,7 +465,7 @@
     lockRelease();
     var elapsed = (performance.now() - t0) / 1000;
     if (!CANCEL) await ckptClear();
-    else ckptSave({ ver: ver, targetSubj: targetSubj, minNights: minNights, cursor: cursor, TX: TX, FLAT: FLAT, jobErrors: JOB_ERRORS, skipped: SKIPPED, savedAt: Date.now() });
+    else ckptSave({ ver: ver, targetSubj: targetSubj, minNights: minNights, work: work.state(), TX: TX, FLAT: FLAT, jobErrors: JOB_ERRORS, skipped: SKIPPED, savedAt: Date.now() });
     try {
       localStorage.setItem('txresp_ptPerSec', String(pdone / Math.max(0.001, elapsed)));
     } catch {}
@@ -972,16 +978,16 @@
     async function tryResume() {
       try {
         var ck = await ckptLoad();
-        if (!(ck && ck.ver === genVer() && ck.cursor < ck.targetSubj * 2 && Date.now() - (ck.savedAt || 0) < 20 * 60000)) return;
+        if (!(ck && ck.ver === genVer() && AnalysisStats.workLeft(ck.work) > 0 && Date.now() - (ck.savedAt || 0) < 20 * 60000)) return;
         if (lockHeldByOther()) {
-          setStatus('another instance running ' + ck.cursor + '/~' + ck.targetSubj * 2 + '… (watching)', 'run');
+          setStatus('another instance running ' + (ck.work.total - AnalysisStats.workLeft(ck.work)) + '/' + ck.work.total + '… (watching)', 'run');
           setTimeout(tryResume, 5000 + Math.random() * 2000);
           return;
         }
         if ($('nSubj')) $('nSubj').value = ck.targetSubj;
         if ($('minN')) $('minN').value = ck.minNights;
         updTot();
-        setStatus('resuming previous run ' + ck.cursor + '…', 'run');
+        setStatus('resuming previous run ' + (ck.work.total - AnalysisStats.workLeft(ck.work)) + '…', 'run');
         run(ck);
       } catch {}
     }

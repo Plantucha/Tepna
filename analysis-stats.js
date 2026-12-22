@@ -1519,7 +1519,21 @@
       t = [],
       pv = [],
       ci = [];
+    /* §∅ — an exact fit leaves a residual that is only rounding. Its size is a fact about the
+       arithmetic, so a t of 1e15 and a p of 0 from it are not a test result. The coefficients stand;
+       the inference is null with its reason. The floor is an RMS residual of 1e-10 of the largest
+       response, far under the last stored digit of any measured series. */
+    var yMax = 0;
+    for (i = 0; i < n; i++) yMax = Math.max(yMax, Math.abs(y[i]));
+    var exact = Math.sqrt(sseR / n) <= 1e-10 * yMax;
     for (a = 0; a < p; a++) {
+      if (exact) {
+        se.push(null);
+        t.push(null);
+        pv.push(null);
+        ci.push(null);
+        continue;
+      }
       var s2 = Math.sqrt(sigma2 * inv[a][a]);
       se.push(s2);
       t.push(beta[a] / s2);
@@ -1527,7 +1541,19 @@
       ci.push([beta[a] - 1.96 * s2, beta[a] + 1.96 * s2]);
     }
     var r2 = ssTot && !allSame(y) ? 1 - sseR / ssTot : null; // §∅ — a constant response has no r²
-    return { beta: beta, se: se, t: t, p: pv, ci: ci, r2: r2, adjR2: r2 == null ? null : 1 - ((1 - r2) * (n - 1)) / df, n: n, df: df, sigma: Math.sqrt(sigma2) };
+    return {
+      beta: beta,
+      se: se,
+      t: t,
+      p: pv,
+      ci: ci,
+      r2: r2,
+      adjR2: r2 == null ? null : 1 - ((1 - r2) * (n - 1)) / df,
+      n: n,
+      df: df,
+      sigma: Math.sqrt(sigma2),
+      inferenceReason: exact ? 'exact-fit' : null
+    };
   }
   // ROC from scores where HIGHER score = more suspicious; label = positive class bool.
   function roc(scores, labels) {
@@ -1613,6 +1639,45 @@
     return c / (pos.length * neg.length);
   }
 
+  /* ══ RESUMABLE WORK QUEUE — the four pages that checkpoint a patient loop ═════════════
+     A checkpoint used to store the dispatch cursor alone. The items that a lane still held at the
+     save sat below the cursor with no result, and a resume started above them, so it lost up to one
+     patient for each lane and named none. The queue keeps the dispatched items that have no result
+     (`open`), and a resume takes those first. */
+  function workQueue(total, saved) {
+    var cursor = saved ? saved.cursor : 0,
+      open = saved ? saved.open.slice() : [],
+      redo = open.slice();
+    return {
+      // the next item index, or null when no work is left
+      take: function () {
+        if (redo.length) return redo.shift();
+        if (cursor >= total) return null;
+        open.push(cursor);
+        return cursor++;
+      },
+      // call it in the same synchronous step that stores the item's result
+      done: function (i) {
+        var at = open.indexOf(i);
+        if (at < 0) throw new Error('workQueue: item ' + i + ' is not open');
+        open.splice(at, 1);
+      },
+      nDone: function () {
+        return cursor - open.length;
+      },
+      state: function () {
+        return { total: total, cursor: cursor, open: open.slice() };
+      }
+    };
+  }
+  // Items that a saved state still owes; null when the state cannot say (no `open` list, a bad count).
+  function workLeft(saved) {
+    if (!saved || !Array.isArray(saved.open)) return null;
+    var whole = Number.isInteger(saved.total) && Number.isInteger(saved.cursor);
+    if (!whole || saved.cursor < 0 || saved.cursor > saved.total) return null;
+    return saved.total - saved.cursor + saved.open.length;
+  }
+
   var AnalysisStats = {
     // helpers
     mean: mean,
@@ -1666,7 +1731,10 @@
     roc: roc,
     // change-point
     bestSplit: bestSplit,
-    mannWhitneyAUC: mannWhitneyAUC
+    mannWhitneyAUC: mannWhitneyAUC,
+    // resumable cohort loops
+    workQueue: workQueue,
+    workLeft: workLeft
   };
 
   root.AnalysisStats = AnalysisStats;

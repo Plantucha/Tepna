@@ -187,6 +187,9 @@
   }
   async function ckptSave(o) {
     try {
+      // Copy NOW. The lanes add results while the database opens, and a later copy would hold a
+      // patient's rows together with a work state that still lists that patient as open.
+      o = structuredClone(o);
       var db = await idbOpen();
       await new Promise(function (res, rej) {
         var tx = db.transaction('s', 'readwrite');
@@ -359,6 +362,13 @@
   var sb = AnalysisStats.spearmanBrown;
   // minimum occasions to reach target reliability
   var minOcc = AnalysisStats.minOccForReliability;
+  // The EXPORTED count. No number of occasions reaches a target when the ICC is zero or less, and
+  // JSON writes that `Infinity` as a bare `null`, the token for "not computed". The export writes the
+  // null itself, and `minOccReason` beside it says why.
+  function occTarget(icc, target) {
+    var k = minOcc(icc, target);
+    return isFinite(k) ? k : null;
+  }
 
   // ── run ──
   var minNights,
@@ -417,13 +427,14 @@
     }
     var total = seeds.length;
 
-    var startCursor = 0;
+    var savedWork = null;
     if (
       resumeCk &&
       resumeCk.ver === ver &&
       resumeCk.targetSubj === targetSubj &&
       resumeCk.minNights === minNights &&
-      resumeCk.cursor < total &&
+      AnalysisStats.workLeft(resumeCk.work) > 0 &&
+      resumeCk.work.total === total &&
       Array.isArray(resumeCk.SUBJ) &&
       typeof resumeCk.perDayErrors === 'number' &&
       typeof resumeCk.perDaySkipped === 'number' &&
@@ -445,8 +456,8 @@
       EMPTY_SUBJ = resumeCk.emptySubjects;
       INADMISSIBLE_SUBJ = resumeCk.inadmissibleSubjects;
       LATENT_UNPAIRED = resumeCk.latentUnpaired;
-      startCursor = resumeCk.cursor;
-      setStatus('resuming ' + startCursor + '/' + total + '…', 'run');
+      savedWork = resumeCk.work;
+      setStatus('resuming ' + (total - AnalysisStats.workLeft(savedWork)) + '/' + total + '…', 'run');
     } else {
       SUBJ = [];
       JOB_ERRORS = [];
@@ -459,15 +470,16 @@
       await ckptClear();
     }
 
-    var cursor = startCursor,
+    var work = AnalysisStats.workQueue(total, savedWork),
       pdone = 0,
       t0 = performance.now();
     async function lane(oxyW, iccW) {
       while (!CANCEL) {
-        var idx = cursor++;
-        if (idx >= total) return;
+        var idx = work.take();
+        if (idx == null) return;
         var s = seeds[idx];
         var pair = await Promise.all([runSeed(oxyW, s), runSeed(iccW, s)]);
+        work.done(idx);
         pdone++;
         pair.forEach(function (m) {
           if (m && m.error) JOB_ERRORS.push(String(m.error));
@@ -481,7 +493,7 @@
           else if (!admissible(rec)) INADMISSIBLE_SUBJ++;
           else SUBJ.push(rec);
         }
-        var done = startCursor + pdone;
+        var done = work.nDone();
         if (pdone % 4 === 0 || done === total) {
           var el = (performance.now() - t0) / 1000,
             rate = pdone / el;
@@ -496,7 +508,7 @@
             ver: ver,
             targetSubj: targetSubj,
             minNights: minNights,
-            cursor: cursor,
+            work: work.state(),
             SUBJ: SUBJ,
             jobErrors: JOB_ERRORS,
             perDayErrors: PERDAY_ERRORS,
@@ -522,7 +534,7 @@
         ver: ver,
         targetSubj: targetSubj,
         minNights: minNights,
-        cursor: cursor,
+        work: work.state(),
         SUBJ: SUBJ,
         jobErrors: JOB_ERRORS,
         perDayErrors: PERDAY_ERRORS,
@@ -678,7 +690,8 @@
         varWithin: +st.varW.toFixed(4),
         withinSD: +st.withinSD.toFixed(3),
         withinCVpct: st.withinCVpct != null ? +st.withinCVpct.toFixed(1) : null,
-        minOcc: { 0.75: minOcc(st.icc, 0.75), '0.80': minOcc(st.icc, 0.8), '0.90': minOcc(st.icc, 0.9), target: minOcc(st.icc, target) }
+        minOcc: { 0.75: occTarget(st.icc, 0.75), '0.80': occTarget(st.icc, 0.8), '0.90': occTarget(st.icc, 0.9), target: occTarget(st.icc, target) },
+        minOccReason: st.icc > 0 ? null : 'icc-not-positive'
       };
     });
     ['odi', 'rmssd'].forEach(function (m) {
@@ -1079,15 +1092,15 @@
     async function tryResume() {
       try {
         var ck = await ckptLoad();
-        if (!(ck && ck.ver === genVer() && ck.cursor < ck.targetSubj && Date.now() - (ck.savedAt || 0) < 20 * 60000)) return;
+        if (!(ck && ck.ver === genVer() && AnalysisStats.workLeft(ck.work) > 0 && Date.now() - (ck.savedAt || 0) < 20 * 60000)) return;
         if (lockHeldByOther()) {
-          setStatus('another instance running ' + ck.cursor + '/' + ck.targetSubj + '… (watching)', 'run');
+          setStatus('another instance running ' + (ck.work.total - AnalysisStats.workLeft(ck.work)) + '/' + ck.targetSubj + '… (watching)', 'run');
           setTimeout(tryResume, 5000 + Math.random() * 2000);
           return;
         }
         if ($('nSubj')) $('nSubj').value = ck.targetSubj;
         if ($('minN')) $('minN').value = ck.minNights;
-        setStatus('resuming previous run ' + ck.cursor + '…', 'run');
+        setStatus('resuming previous run ' + (ck.work.total - AnalysisStats.workLeft(ck.work)) + '…', 'run');
         run(ck);
       } catch {}
     }
