@@ -1532,7 +1532,7 @@ function selftest() {
     ok('a pair with a quarter in common stays under the CVHR bar', overlapShare(night, [6 * H, 14 * H]) < CVHR_MIN_OVERLAP);
     ok('the share reads the same from either side', overlapShare(night, [5 * H, 11 * H]) === 0.375 && overlapShare([5 * H, 11 * H], night) === 0.375);
     ok('two records apart share 0, never a negative part', overlapShare(night, [9 * H, 12 * H]) === 0);
-    ok('a record with no duration has no overlap share', overlapShare(night, [H, H]) === null && overlapShare([H, NaN], night) === null);
+    ok('a record with no duration has no overlap share', overlapShare(night, [H, H]) === null && overlapShare([H, H + undefined * 1000], night) === null);
     ok(
       '…so a night that reaches the bar on its measured spans still qualifies',
       nocturnalCoverage([[d0, null], ...sleep]).qualifies === true && nocturnalCoverage([[d0, null], ...sleep]).unknown === 1
@@ -2607,7 +2607,7 @@ function buildUnits(files) {
       t1: u.rec.t0Ms + (u.rec.durSec || 0) * 1000,
       beats: u.beats,
       res: u.res,
-      repSpan: [u.rec.t0Ms, u.rec.t0Ms + (u.rec.durSec || 0) * 1000],
+      repSpan: [u.rec.t0Ms, u.rec.t0Ms + u.rec.durSec * 1000],
       /* The SLEEP test reads these, and it reads a null end as unknown rather than as a zero-length
          session, so the `|| 0` above cannot quietly turn an unmeasured duration into no coverage. */
       spans: [[u.rec.t0Ms, Number.isFinite(u.rec.durSec) ? u.rec.t0Ms + u.rec.durSec * 1000 : null]],
@@ -2643,7 +2643,7 @@ function buildUnits(files) {
       // one [t0, t1] per session for the sleep test; a null end is an unmeasured duration (∅)
       spans: us.map((u) => [u.rec.t0Ms, Number.isFinite(u.rec.durSec) ? u.rec.t0Ms + u.rec.durSec * 1000 : null]),
       nSess: us.length,
-      repSpan: [rep.rec.t0Ms, rep.rec.t0Ms + (rep.rec.durSec || 0) * 1000],
+      repSpan: [rep.rec.t0Ms, rep.rec.t0Ms + rep.rec.durSec * 1000],
       repName: rep.f.p.split('/').pop()
     });
   }
