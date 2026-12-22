@@ -303,8 +303,21 @@
      report the MINIMUM |rho| that restores a non-negative solution — i.e. "the
      smallest correlation you must assume to make the data consistent", which is
      exactly the honest quantity to surface. */
+  /* THE GRID MUST END. The search walks rho upward by `rhoStep` until it passes `rhoMax`, so a step
+     of 0, a negative step, a step too small to move the sum, and an endless `rhoMax` each made a loop
+     that never returned. `null` already means "no fit on the grid", so a bad grid takes its own named
+     reason: `correlated` throws it, and `threeCorneredHat` returns it as an ordinary refusal. */
+  var RHO_STEP_MIN = 1e-6;
+  function _rhoGridRefusal(opts) {
+    if (opts.rhoStep != null && !(Number.isFinite(opts.rhoStep) && opts.rhoStep >= RHO_STEP_MIN)) return 'rhoStep must be a finite number of at least ' + RHO_STEP_MIN;
+    if (opts.rhoMax != null && !Number.isFinite(opts.rhoMax)) return 'rhoMax must be a finite number';
+    return null;
+  }
+
   function correlated(Vab, Vac, Vbc, opts) {
     opts = opts || {};
+    var badGrid = _rhoGridRefusal(opts);
+    if (badGrid) throw new RangeError(badGrid);
     var rhoMax = opts.rhoMax != null ? opts.rhoMax : 0.95;
     var rhoStep = opts.rhoStep != null ? opts.rhoStep : 0.01;
     for (var rho = 0; rho <= rhoMax + EPS; rho += rhoStep) {
@@ -355,6 +368,8 @@
     var minN = opts.minN != null ? opts.minN : 12;
     if (!seriesA || !seriesB || !seriesC) return { ok: false, reason: 'need three series' };
     if (!_distinctLabels(labels)) return { ok: false, reason: 'corner labels are not distinct (' + labels.join(', ') + ') — a node label is not a device identity', labels: labels };
+    var badGrid = _rhoGridRefusal(opts);
+    if (badGrid) return { ok: false, reason: badGrid };
 
     var pAB = pairDiffVar(seriesA, seriesB);
     var pAC = pairDiffVar(seriesA, seriesC);

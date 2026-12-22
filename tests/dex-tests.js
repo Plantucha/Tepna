@@ -5561,6 +5561,25 @@
       T.eq('a surge 20 s after onset is inside the 30-s window', desat(6, 20), 'confirmed');
       T.eq('…and one 40 s out is not', desat(6, 40), 'artifact-no-consequence');
 
+      /* A CPAP machine's desaturation states its depth as `meta.depthPct`, which this rule never read, so
+         a deep fall with no surge read as confirmed. The event comes from the real CPAPDex emitter's shape. */
+      function witnessed(fields, surgeOffsetSec) {
+        var d = Object.assign({ tMs: T0, impulse: 'desat_event', node: 'CPAPDex' }, fields);
+        I.corroborateDesat(d, [{ node: 'ECGDex', surges: [T0 + surgeOffsetSec * 1000] }]);
+        return d.verdict;
+      }
+      T.eq('a depth stated as meta.depthPct demands a surge', witnessed({ meta: { depthPct: 6 } }, 40), 'artifact-no-consequence');
+      T.eq('…and with the surge it is confirmed', witnessed({ meta: { depthPct: 6 } }, 20), 'confirmed');
+      T.eq('…and a shallow one demands none', witnessed({ meta: { depthPct: 3 } }, 40), 'confirmed');
+      T.eq('a depth stated as meta.depth is still read', witnessed({ meta: { depth: 6 } }, 40), 'artifact-no-consequence');
+      T.eq('a depth stated as meta.desatDepth is still read', witnessed({ meta: { desatDepth: 6 } }, 40), 'artifact-no-consequence');
+      T.eq('a depth stated as depth is still read', witnessed({ depth: 6 }, 40), 'artifact-no-consequence');
+      T.eq('a null in the first name does not hide the second', witnessed({ depthPct: null, meta: { depthPct: null, depth: 6 } }, 40), 'artifact-no-consequence');
+      T.eq('no stated depth and no surge is not a confirmation', witnessed({ meta: { depthPct: null } }, 40), 'unconfirmed-no-depth');
+      T.eq('…nor with no meta at all', witnessed({}, 40), 'unconfirmed-no-depth');
+      T.eq('…but a surge in the window still confirms it', witnessed({ meta: { depthPct: null } }, 20), 'confirmed');
+      T.eq('a stated depth of 0 is a depth, not an absence', witnessed({ meta: { depthPct: 0 } }, 40), 'confirmed');
+
       /* I24 — 8 of 10 recorded epochs immobile is exactly the 0.8 quiet bar. */
       var g24 = (function () {
         var series = [];
@@ -142830,6 +142849,7 @@
       var c1 = L.crossCorrelations(4, true)[0];
       T.eq('IC-1 F2 · a pair whose starts differ by 2 h reports the gap in minutes', c1 && c1.startSkewMaxMin, 120);
       T.eq('IC-1 F2 · and the days that gap covers', c1 && c1.startSkewKnown, 6);
+      T.ok('the disc of the coupling card takes the shared corner class', !!c1 && /<span class="ev-corner">/.test(L._corCard(c1)));
       T.ok('IC-1 F2 · the card prints the gap beside n', !!c1 && L._corCard(c1).indexOf('starts up to 120 min apart (6 of 6 days)') >= 0);
       L.clear();
       L.ingest(envOf('OxyDex', 'odi', A, 0), 'a.json');
@@ -143407,6 +143427,28 @@
       // grid point, so only the inclusive form tries rho = 0 and finds the classic solution.
       var cr = K.correlated(2, 2, 2, { rhoMax: -1e-9 });
       T.ok('the grid point that equals the bound is tried', cr != null && cr.rho === 0 && cr.a === 1, JSON.stringify(cr));
+
+      /* A step that cannot move the walk past the bound made a loop with no end. Each leg would hang on
+         the old code, so the plant for this group is a comparison against a bounded copy of the loop. */
+      var gridError = function (o) {
+        try {
+          K.correlated(1, 1, 9, o);
+          return 'returned';
+        } catch (e) {
+          return e.message;
+        }
+      };
+      var stepText = 'rhoStep must be a finite number of at least 0.000001';
+      [0, -0.01, 1e-300, 9e-7, NaN, Infinity, '0.01'].forEach(function (step) {
+        T.eq('a grid step of ' + step + ' is refused by name', gridError({ rhoStep: step }), stepText);
+      });
+      T.eq('an endless grid bound is refused by name', gridError({ rhoMax: Infinity }), 'rhoMax must be a finite number');
+      T.eq('CONTROL · an ordinary step returns', gridError({ rhoStep: 0.05 }), 'returned');
+      T.eq('CONTROL · the smallest legal step returns', gridError({ rhoStep: 1e-6, rhoMax: 1e-5 }), 'returned');
+      var walk = [0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1];
+      var badHat = K.threeCorneredHat(walk, walk, walk, { rhoStep: 0 });
+      T.ok('the hat returns that refusal and does not throw', badHat.ok === false && badHat.reason === stepText, JSON.stringify(badHat));
+      T.eq('CONTROL · the same series with an ordinary step pass that check', K.threeCorneredHat(walk, walk, walk, { rhoStep: 0.02 }).reason === stepText, false);
     });
 
     /* ════ N · DEX-PROFILE ENGINE — unified-profile formula/cascade contracts ════
@@ -161459,7 +161501,7 @@
       var apart = GH([motion(series(n1, 240, still), 30), hrv('ECGDex', n1, 2 * H), hrv('PulseDex', n2, 2 * H)]);
       T.ok(
         'HRV sources that overlap nowhere share no window ⇒ refusal, never the envelope',
-        !!apart && apart.quiet === null && apart.quietReason === 'sources-share-no-window' && apart.windowMs === null,
+        !!apart && apart.quiet === null && apart.quietReason === 'sources-share-no-window' && apart.windowMs === null && apart.coveredEpochs === null,
         apart ? 'reason=' + apart.quietReason : 'null'
       );
 
@@ -177035,6 +177077,14 @@
             endMs: Date.UTC(2026, 0, 1, 23, 0, 0)
           };
           var tlTick = tlHTML(recTick);
+          var winKey = '<span class="tl-leg"><span class="tl-leg-win"></span>recording window</span>';
+          T.ok('integrator · the legend names the bar that marks the recording window', tlTick.indexOf(winKey) >= 0, tlTick.replace(/<[^>]+>/g, '|').slice(0, 240));
+          var tlNoEnd = tlHTML({ node: 'oxydex', file: 'a', events: [], t0Ms: recTick.t0Ms });
+          T.ok(
+            'integrator · …and a night with no window draws no axis, so it draws no key',
+            /No timeline yet/.test(tlNoEnd) && tlNoEnd.indexOf('tl-leg') < 0,
+            tlNoEnd.replace(/<[^>]+>/g, '|').slice(0, 240)
+          );
           T.ok('integrator A7 · the legend names the height rule once a tick is drawn', /tick height and opacity = event conf/.test(tlTick), tlTick.replace(/<[^>]+>/g, '|').slice(0, 240));
           T.ok(
             'integrator A7 · …and that entry LEADS with the measured disc, never a bare caption',
@@ -177188,7 +177238,7 @@
           );
           T.ok(
             'integrator batch93 F1 · …and the card carries the graded disc the table already printed',
-            hStag.indexOf('class="fc-ev"') >= 0 && /class="ev ev-[a-z]+/.test(hStag),
+            hStag.indexOf('class="ev-corner"') >= 0 && /class="ev ev-[a-z]+/.test(hStag),
             (hStag.match(/ev-[a-z]+/g) || []).join(' ')
           );
           var hWake = fnd({ anyOverlap: true, findings: [{ type: 'sleep_wake_unreconciled', tMs: null, nodes: ['OxyDex'], note: 'no comparable window' }] });

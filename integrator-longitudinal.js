@@ -1342,7 +1342,7 @@
       '. ' +
       reading +
       '.</div>' +
-      '<span class="cor-ev">' +
+      '<span class="ev-corner">' +
       (global.MetricRegistry ? global.MetricRegistry.badge('experimental', 'Exploratory cross-night Pearson r — ranked by strength, not multiple-comparison corrected.') : '') +
       '</span></div>'
     );
