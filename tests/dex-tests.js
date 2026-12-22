@@ -184677,6 +184677,71 @@
           T.eq('hrvdex R5 · rMSSD at 60 % of the expected 30 ms is a bad projection (the warn cut is 70 %)', bench(18), 'proj-bad proj-val-bad');
           T.eq('hrvdex R5 · just below 70 % (20.9 ms) is still bad', bench(20.9), 'proj-bad proj-val-bad');
           T.eq('hrvdex R5 · at exactly 70 % (21 ms) it is a warning', bench(21), 'proj-warn proj-val-warn');
+          /* ── THE AREA FILL takes one colour per point · board #19161 ── */
+          var CH = realm(['hrvdex-chart.js'], {});
+          var paint = function (data, bg, xDays) {
+            var fills = [];
+            var path = [];
+            var style = '#000000';
+            var ctx = new Proxy(
+              {},
+              {
+                get: function (t, k) {
+                  if (k === 'fillStyle') return style;
+                  if (k === 'measureText') return () => ({ width: 10 });
+                  if (k === 'beginPath') return () => (path = []);
+                  if (k === 'moveTo' || k === 'lineTo') return (x, y) => path.push([x, y]);
+                  if (k === 'fill')
+                    return () => {
+                      if (path.length > 3) fills.push({ style: style, x0: path[0][0], x1: path[path.length - 1][0] });
+                    };
+                  return k in t ? t[k] : () => undefined;
+                },
+                set: function (t, k, v) {
+                  // The canvas rule: a value that is not one colour is ignored and the old one stays.
+                  if (k === 'fillStyle') {
+                    if (typeof v === 'string' && /^(#[0-9a-f]{3,8}|rgba?\([^()]*\))$/i.test(v)) style = v;
+                  } else t[k] = v;
+                  return true;
+                }
+              }
+            );
+            CH.sb.__cv = {
+              clientWidth: 400,
+              clientHeight: 200,
+              width: 400,
+              height: 200,
+              style: {},
+              dataset: {},
+              parentNode: { clientWidth: 400, clientHeight: 200 },
+              getContext: () => ctx,
+              addEventListener: function () {},
+              getBoundingClientRect: () => ({ left: 0, top: 0, width: 400, height: 200 })
+            };
+            CH.sb.__cfg = {
+              type: 'line',
+              data: { labels: data.map((_, i) => 'd' + i), datasets: [{ label: 'a', data: data, borderColor: '#111111', backgroundColor: bg, fill: true, pointRadius: 0 }] },
+              options: { plugins: { legend: { display: false } }, ...(xDays ? { xDays: xDays } : {}) }
+            };
+            CH.run('new Chart(__cv, __cfg)');
+            return fills;
+          };
+          var hues = ['rgba(1,0,0,0.2)', 'rgba(2,0,0,0.2)', 'rgba(3,0,0,0.2)', 'rgba(4,0,0,0.2)', 'rgba(5,0,0,0.2)'];
+          var f5 = paint([2, -3, 4, -1, 5], hues);
+          T.eq('area · each point fills its own cell in its own colour', f5.map((f) => f.style).join(' '), hues.join(' '));
+          T.ok('area · each cell starts where the one before it ends', f5.length === 5 && f5.slice(1).every((f, i) => Math.abs(f.x0 - f5[i].x1) < 1e-9), JSON.stringify(f5));
+          var gap = paint([2, 3, null, 1, 5], hues);
+          T.eq('area · an absent point has no cell', gap.map((f) => f.style).join(' '), [hues[0], hues[1], hues[3], hues[4]].join(' '));
+          T.ok('area · and its own span stays empty', gap.length === 4 && gap[2].x0 - gap[1].x1 > 1, JSON.stringify(gap));
+          T.eq(
+            'area · CONTROL: one colour still paints one area',
+            paint([2, -3, 4], hues[0])
+              .map((f) => f.style)
+              .join(' '),
+            hues[0]
+          );
+          var byDay = paint([1, 2, 3], hues.slice(0, 3), [0, 1, 11]);
+          T.ok('area · on a day axis the cells follow the days', byDay.length === 3 && byDay[2].x1 - byDay[2].x0 > 5 * (byDay[0].x1 - byDay[0].x0), JSON.stringify(byDay));
           /* HR-3 F1 (Tern batch 192, board #12641). A row this node REFUSED (`_valueReason`) is not an
              import short one column: its tier names the refusal, and its bench card takes no band class.
              Controls: the same call with no reason keeps the Welltory sentence, and a measured rMSSD
