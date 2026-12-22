@@ -131,6 +131,26 @@ import { PPGUI } from './ppgdex-render.js';
   // ════════════════════════════════════════════════════════════════════════
   //  INGEST — accept a FileList; group PPG sessions + attach companions
   // ════════════════════════════════════════════════════════════════════════
+  /* The pick between the two files of one ring session reads names and sizes, before any parse. So it can
+     keep a raw file that `parsePPG` then refuses, and set aside the pleth twin that reads the same session.
+     These two put the twin back. `ringTwinOf` finds the pleth file that the pick set aside for this raw
+     file; it answers `null` for every other primary. `ringRawRefusalOf` is what the session keeps of the
+     refusal: the raw file, its named reason, and the rate and the reply count when the parser read them. */
+  function ringTwinOf(name, dropped) {
+    const twin = String(name).replace(/_PPG2W(\.[^.]*)$/i, '_PPG$1');
+    if (twin === String(name)) return null;
+    return (dropped || []).find((f) => f.name === twin) || null;
+  }
+  function ringRawRefusalOf(name, e) {
+    return {
+      file: name,
+      reason: (e && e.reason) || 'parse-refused',
+      message: (e && e.message) || String(e),
+      fs: e && Number.isFinite(e.fs) ? e.fs : null,
+      replies: e && Number.isFinite(e.replies) ? e.replies : null
+    };
+  }
+
   function loadFiles(fileList) {
     const picked = ING.pickRingWave(Array.from(fileList || []));
     const files = picked.kept;
@@ -197,7 +217,7 @@ import { PPGUI } from './ppgdex-render.js';
         });
         const plan = ING.planIngestPpg(parsed, { sniffedForeign });
         // the ring file of each session that the other ring file replaces
-        const skipped = plan.skipped.concat(picked.dropped.map((f) => ({ name: f.name, kind: 'duplicate' }))); // foreign + sniff-foreign + duplicate-session (set aside, reported)
+        let skipped = plan.skipped.concat(picked.dropped.map((f) => ({ name: f.name, kind: 'duplicate' }))); // foreign + sniff-foreign + duplicate-session (set aside, reported)
         let ppgFiles = plan.ppgPrimaries; // deduped real PPG primaries, drop order
         if (plan.hr.length)
           showOK('Ignored ' + plan.hr.length + ' Polar `*_HR.txt` device-HR file' + (plan.hr.length > 1 ? 's' : '') + ' — PpgDex analyzes the raw PPG waveform; drop the matching `*_PPG.txt`.');
@@ -209,30 +229,51 @@ import { PPGUI } from './ppgdex-render.js';
         }
         let added = 0,
           lastKey = null;
-        const addedKeys = [];
+        const addedKeys = [],
+          rawRefused = []; // each raw ring file that refused and whose pleth twin answered
         for (let pi = 0; pi < ppgFiles.length; pi++) {
-          const pf = ppgFiles[pi];
+          let pf = ppgFiles[pi];
+          let eligible = plan.eligibleByPrimary[pf.name] || {};
+          let ringRawRefusal = null; // the refused raw file of a session that its pleth twin answers
           progress(20 + (pi / ppgFiles.length) * 20, 'Parsing PPG · ' + pf.name + '…');
-          // SAMPLE-VALIDITY-ENVELOPE §3.2 — the `…_PPGRUNS.txt` validity sidecar is picked BEFORE the parse
-          // (its text must reach parsePPG itself), so the nearest pick uses the FILENAME stamp, not the
-          // parsed rec.t0Ms the other companions use below. Absent → the exact single-argument call as before.
-          const runsF = isMuse(pf.name) ? null : ING.pickNearestByStamp((plan.eligibleByPrimary[pf.name] || {}).runs || [], pf.stampMs);
-          // SEAM-SIDECAR-CONSUMPTION §4 — the `…_PPGSEAMS.txt` clock-seam sidecar is picked the same way and
-          // for the same reason: parsePPG itself reads it, so the pick cannot wait for the parsed rec.t0Ms.
-          // Absent → `_ppgSeamState` reads seams UNKNOWN (never zero), per the owner's 2026-11-05 ruling.
-          const seamsF = isMuse(pf.name) ? null : ING.pickNearestByStamp((plan.eligibleByPrimary[pf.name] || {}).seams || [], pf.stampMs);
-          let rec;
-          try {
+          /* One primary with its own two sidecars. The raw ring file and its pleth twin each take this road. */
+          const parseOne = () => {
+            // SAMPLE-VALIDITY-ENVELOPE §3.2 — the `…_PPGRUNS.txt` validity sidecar is picked BEFORE the parse
+            // (its text must reach parsePPG itself), so the nearest pick uses the FILENAME stamp, not the
+            // parsed rec.t0Ms the other companions use below. Absent → the exact single-argument call as before.
+            const runs = isMuse(pf.name) ? null : ING.pickNearestByStamp(eligible.runs || [], pf.stampMs);
+            // SEAM-SIDECAR-CONSUMPTION §4 — the `…_PPGSEAMS.txt` clock-seam sidecar is picked the same way and
+            // for the same reason: parsePPG itself reads it, so the pick cannot wait for the parsed rec.t0Ms.
+            // Absent → `_ppgSeamState` reads seams UNKNOWN (never zero), per the owner's 2026-11-05 ruling.
+            const seams = isMuse(pf.name) ? null : ING.pickNearestByStamp(eligible.seams || [], pf.stampMs);
             // Both sidecars ride in ONE options object, as the two adapters pass them: a `null` member is
             // what the parser already reads as "the drop carried none", and the single-argument call is kept
             // for a drop with neither, so a no-sidecar parse stays byte-identical.
-            rec =
-              runsF || seamsF
-                ? DSP.parsePPG(pf.text, { runsText: runsF && typeof runsF.text === 'string' ? runsF.text : null, seamsText: seamsF && typeof seamsF.text === 'string' ? seamsF.text : null })
+            const got =
+              runs || seams
+                ? DSP.parsePPG(pf.text, { runsText: runs && typeof runs.text === 'string' ? runs.text : null, seamsText: seams && typeof seams.text === 'string' ? seams.text : null })
                 : DSP.parsePPG(pf.text);
+            return { rec: got, runsF: runs, seamsF: seams };
+          };
+          let rec, runsF, seamsF;
+          try {
+            try {
+              ({ rec, runsF, seamsF } = parseOne());
+            } catch (e) {
+              const twin = ringTwinOf(pf.name, picked.dropped);
+              if (!twin) throw e;
+              ringRawRefusal = ringRawRefusalOf(pf.name, e);
+              progress(20 + (pi / ppgFiles.length) * 20, 'Parsing PPG · ' + twin.name + '…');
+              pf = await readPlain(twin);
+              // The planner sees the twin in place of the raw file, so the twin takes the companions of a pleth.
+              eligible = ING.planIngestPpg(parsed.filter((p) => p.kind !== 'ppg').concat(pf)).eligibleByPrimary[pf.name] || {};
+              skipped = skipped.filter((x) => !(x.kind === 'duplicate' && x.name === twin.name));
+              ({ rec, runsF, seamsF } = parseOne());
+            }
           } catch (e) {
             showErr(e.message || String(e));
             refused.push(pf.name + ' (' + (e.message || String(e)) + ')');
+            if (ringRawRefusal) refused.push(ringRawRefusal.file + ' (' + ringRawRefusal.message + ')'); // neither ring file answered
             continue;
           }
           rec.source = 'file';
@@ -246,7 +287,7 @@ import { PPGUI } from './ppgdex-render.js';
           // rec.t0Ms a NAME-only planner can't see (a bare / non-Polar candidate stayed eligible → nearest).
           // The headband's name carries no device id the planner reads, so every Polar companion in the drop
           // stays eligible for it. None is its own, so it takes none.
-          const elig = (!muse && plan.eligibleByPrimary[pf.name]) || {};
+          const elig = muse ? {} : eligible;
           // §1 (ECG-INGEST-FOLLOWUPS-IV): the nearest-stamp PICK over the device-eligible candidates is now
           // the shared headless DexIngest.pickNearestByStamp (gate-backed); the parsed rec.t0Ms (else the
           // filename stamp) is the reference a NAME-only planner can't see, so it is still resolved HERE.
@@ -292,9 +333,11 @@ import { PPGUI } from './ppgdex-render.js';
             rec._preChannels = muse ? rec.ch.map((c) => DSP.detectChannel(c, rec.fs, MUSE_SIGN)) : await DSP.detectChannelsAsync(rec);
             r = DSP.analyze(rec, progress);
             if (muse) r.opticalDevice = 'Muse';
+            r.ringRawRefusal = ringRawRefusal;
           } catch (e) {
             showErr(e.message || String(e));
             refused.push(pf.name + ' (' + (e.message || String(e)) + ')');
+            if (ringRawRefusal) refused.push(ringRawRefusal.file + ' (' + ringRawRefusal.message + ')'); // neither ring file answered
             continue;
           }
           const key = r.t0Ms != null ? String(r.t0Ms) : 'nodate_' + pf.name;
@@ -302,6 +345,7 @@ import { PPGUI } from './ppgdex-render.js';
           edfSources[key] = { ch: recWhole.ch, amb: recWhole.amb, relSec: recWhole.relSec, fs: recWhole.fs, t0Ms: recWhole.t0Ms };
           lastKey = key;
           addedKeys.push(key);
+          if (ringRawRefusal) rawRefused.push(ringRawRefusal);
           added++;
         }
         /* PS-2 A5 — a refusal outlives the 9 s alert. The line stays until a drop refuses nothing. */
@@ -337,6 +381,7 @@ import { PPGUI } from './ppgdex-render.js';
             if (dups) bits.push(dups + ' duplicate' + (dups > 1 ? 's' : ''));
             msg += ' Ignored ' + bits.join(' + ') + '.';
           }
+          if (rawRefused.length) msg += ' The raw ring file refused and the pleth file answered: ' + rawRefused.map((x) => x.file + ' (' + x.reason + ')').join(', ') + '.';
           if (museRefused.length) msg += ' No PPG in ' + museRefused.join(', ') + '.';
           if (museLoss.length) msg += ' Muse link loss: ' + museLoss.join('; ') + '.';
           showOK(msg);
@@ -607,6 +652,8 @@ import { PPGUI } from './ppgdex-render.js';
     html += part('dev-site', id.siteLabel || 'site unknown', id.siteReason);
     // not-applicable ⇒ no part at all, and no empty separator either.
     if (id.fileSourceState !== 'not-applicable') html += part('dev-file', id.fileSource, null);
+    // The pleth answers this session because its raw file refused, so the line names the refusal.
+    if (r.ringRawRefusal) html += part('dev-raw', 'pleth file used', 'the raw file refused: ' + r.ringRawRefusal.reason);
     el.innerHTML = html;
     el.style.display = 'block';
     /* The TAB title follows the same fields, so the window a reader keeps open agrees with the page

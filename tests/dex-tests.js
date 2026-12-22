@@ -41901,6 +41901,56 @@
         pl = null;
       }
       if (pl) T.eq('a pleth file does not carry the block', pl.rawAxis, undefined);
+
+      /* ── A RAW FILE THAT REFUSES GIVES ITS SESSION TO THE PLETH TWIN (board #18418). The pick reads sizes
+         before any parse, so it kept a raw file under 150 Hz and set aside the pleth that reads the same
+         session: the drop then gave no session at all. The two app functions run here from the source. ── */
+      var app = (env.sources || {})['ppgdex-app.js'] || '';
+      var DI = env.DexIngest;
+      var fa = app.indexOf('  function ringTwinOf('),
+        fb = app.indexOf('  function loadFiles(');
+      T.ok('the app carries the twin functions before loadFiles', fa > 0 && fb > fa, 'a=' + fa + ' b=' + fb);
+      if (!(fa > 0 && fb > fa) || !DI) return;
+      var fx = new Function(app.slice(fa, fb) + '\nreturn { twin: ringTwinOf, refusal: ringRawRefusalOf };')();
+      var RB = 'Wellue_O2Ring-S_TEST0001_20260905_223000_';
+      var rawText = raw(N, { period: 1000, rows: 140 });
+      var plethText = 'Phone timestamp;sensor timestamp [ns];channel 0\n';
+      for (var q = 0; q < N * 125; q++) plethText += new Date(T0 + q * 8).toISOString().slice(0, 23) + ';;' + (100 + Math.round(40 * Math.sin((2 * Math.PI * q) / 125))) + '\n';
+      var pick = DI.pickRingWave([
+        { name: RB + 'PPG2W.txt', size: rawText.length, text: rawText },
+        { name: RB + 'PPG.txt', size: plethText.length, text: plethText }
+      ]);
+      T.eq('the size pick keeps the 140 Hz raw file and sets the pleth aside', pick.kept[0].name + ' | ' + pick.dropped[0].name, RB + 'PPG2W.txt | ' + RB + 'PPG.txt');
+      var rerr = null;
+      try {
+        P.parsePPG(pick.kept[0].text);
+      } catch (e) {
+        rerr = e;
+      }
+      T.eq('…and the parser refuses that raw file', rerr && rerr.reason, 'ring-reply-gapped');
+      var tw = fx.twin(pick.kept[0].name, pick.dropped);
+      T.eq('the twin of the refused raw file is the pleth that the pick set aside', tw && tw.name, RB + 'PPG.txt');
+      var twRec = P.parsePPG(tw.text);
+      T.eq('…and that pleth reads the whole session', twRec.n, N * 125);
+      var ref = fx.refusal(pick.kept[0].name, rerr);
+      T.eq('the session keeps the raw file and the reason of its refusal', ref.file + ' | ' + ref.reason, RB + 'PPG2W.txt | ring-reply-gapped');
+      T.ok('…with the rate and the reply count that the parser read', Math.abs(ref.fs - 140) < 1 && ref.replies === N, ref.fs + ' / ' + ref.replies);
+      var bare = fx.refusal('x_PPG2W.txt', new Error('no rows'));
+      T.eq('a refusal with no named reason says so, and an absent rate is null', JSON.stringify([bare.reason, bare.message, bare.fs, bare.replies]), '["parse-refused","no rows",null,null]');
+      T.eq('CONTROL — a raw file with no pleth in the drop has no twin', fx.twin(RB + 'PPG2W.txt', []), null);
+      T.eq('CONTROL — the pleth of another session is not a twin', fx.twin(RB + 'PPG2W.txt', [{ name: RB.replace('223000', '053000') + 'PPG.txt' }]), null);
+      T.eq('CONTROL — a refused pleth never falls back to the raw file', fx.twin(RB + 'PPG.txt', [{ name: RB + 'PPG2W.txt' }, { name: RB + 'PPG.txt' }]), null);
+      // the wiring, read from the source
+      T.ok(
+        'loadFiles reads the twin when the raw file refuses',
+        /const twin = ringTwinOf\(pf\.name, picked\.dropped\);\s*if \(!twin\) throw e;/.test(app) && /pf = await readPlain\(twin\);/.test(app)
+      );
+      T.ok('…the result line stops calling that pleth a duplicate', /skipped = skipped\.filter\(\(x\) => !\(x\.kind === 'duplicate' && x\.name === twin\.name\)\);/.test(app));
+      T.ok(
+        '…the session carries the refusal, and the device line names it',
+        /r\.ringRawRefusal = ringRawRefusal;/.test(app) && /part\('dev-raw', 'pleth file used', 'the raw file refused: ' \+ r\.ringRawRefusal\.reason\)/.test(app)
+      );
+      T.eq('…and a drop where neither file answers names the raw file too', (app.match(/if \(ringRawRefusal\) refused\.push\(ringRawRefusal\.file/g) || []).length, 2);
     });
 
     group('SAMPLE-VALIDITY-ENVELOPE §3.2 — the _PPG2WRUNS sidecar reaches OxyDex and REFUSES the bins it meets', 'oxydex-dsp · spo2w · §∅', function (T) {
@@ -100813,7 +100863,9 @@
         if (srcS['ppgdex-app.js'])
           T.ok(
             'source-mirror · ppgdex-app.js picks the `seams` sidecar before the parse and records which file fed it',
-            /pickNearestByStamp\(\(plan\.eligibleByPrimary\[pf\.name\] \|\| \{\}\)\.seams/.test(srcS['ppgdex-app.js']) && /companions\.seams\s*=/.test(srcS['ppgdex-app.js'])
+            /let eligible = plan\.eligibleByPrimary\[pf\.name\] \|\| \{\};/.test(srcS['ppgdex-app.js']) &&
+              /pickNearestByStamp\(eligible\.seams \|\| \[\], pf\.stampMs\)/.test(srcS['ppgdex-app.js']) &&
+              /companions\.seams\s*=/.test(srcS['ppgdex-app.js'])
           );
         /* 🔴 THE FRAME BOUNDARY — the second road, and the shape #4413 paid for one node over. Both
            `compute()`s REBUILD the analyze-rec from the frame's own samples, so a sidecar the adapter
