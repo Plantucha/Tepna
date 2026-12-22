@@ -183,8 +183,10 @@ jobs:
       # the bundles this step is byte-identical to the checkout: `build:check` in tests.yml holds the
       # committed bundles against a fresh build, so that check keeps its meaning. Measured 2026-11-18 on
       # rig at origin/main 6120ccf45: 12 bundles in 1.72 s, 0 paths changed. Node built-ins only.
+      # The same build-first step as tests.yml, because verify-provenance.html reads the fragments. A PR may
+      # leave the identity of the code to the regeneration pass (§6.4 step 2), and this step writes it here.
       - name: Build the bundles from source
-        run: node tools/build.mjs --all
+        run: node tools/pr-walker.mjs --build-first
       - name: Serve the repo
         run: |
           python3 -m http.server 8080 --bind 127.0.0.1 &
