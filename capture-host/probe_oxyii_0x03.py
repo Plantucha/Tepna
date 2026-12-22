@@ -43,6 +43,7 @@ from __future__ import annotations
 import argparse
 import asyncio
 import json
+import statistics
 import struct
 import time
 
@@ -168,6 +169,30 @@ def marker_stats(body: bytes, marker: int = BEAT_MARKER) -> tuple[int, int]:
     return n, iso
 
 
+# A reply that never arrived took its records with it: the ring empties its buffer for each poll. The
+# interval across it is about two poll periods, so an interval above this many periods holds a loss.
+GAP_PERIODS = 1.5
+# Header and CRC of one frame: the bytes `oxyii.decode` takes off around the payload.
+FRAME_OVERHEAD = 8
+
+
+def losses_before(samples: list[dict]) -> tuple[list[int], float | None]:
+    """(losses seen up to each reply, median interval between replies in s).
+
+    A truncated reply counts as a loss, because its records did not reach us either. A reply that
+    declares zero records does not: it is an answer. The median is of this run's own intervals, so it
+    holds the write time of the poll loop, which `1 / hz` does not."""
+    steps = [b["t"] - a["t"] for a, b in zip(samples, samples[1:])]
+    if not steps:
+        return [0] * len(samples), None
+    period = statistics.median(steps)
+    seen, n = [0], 0
+    for step, s in zip(steps, samples[1:]):
+        n += s["count"] is None or step > GAP_PERIODS * period
+        seen.append(n)
+    return seen, period
+
+
 def summarise(samples: list[dict], cap: int = REC_CAP) -> dict:
     """PURE: turn the per-reply log into the two rates §7.4 asks for, plus the saturation evidence.
 
@@ -184,7 +209,9 @@ def summarise(samples: list[dict], cap: int = REC_CAP) -> dict:
     # header — a DIFFERENT fact from a reply declaring zero, which `(count or 0)` merged. Truncated replies
     # are counted on their own and never enter the record sums.
     truncated = [s for s in samples if s["count"] is None]
-    with_recs = [s for s in samples if s["count"] is not None and s["count"] > 0]
+    seen, period = losses_before(samples)
+    kept = [(s, n) for s, n in zip(samples, seen) if s["count"] is not None and s["count"] > 0]
+    with_recs = [s for s, _ in kept]
     sat = [s for s in with_recs if s["count"] >= cap]
     out = {
         "replies": len(samples),
@@ -210,15 +237,28 @@ def summarise(samples: list[dict], cap: int = REC_CAP) -> dict:
     # Unsaturated: keep consecutive pairs where NEITHER end saturated, and sum records over those
     # intervals only. This is stricter than dropping saturated replies, because the interval AFTER a
     # saturated reply is also untrustworthy.
+    #
+    # A pair across a lost reply goes out too: its interval stays and its records are gone, and 10 % of
+    # lost replies moved a 125 Hz source onto the 112.9 Hz candidate. The pair AFTER it goes out as well.
+    # A reply that is only LATE gives one long interval and then one short one, and to drop the long one
+    # alone would move the rate up.
     num = den = 0.0
-    for a, b in zip(with_recs, with_recs[1:]):
+    left_out, after_loss = 0, False
+    for (a, na), (b, nb) in zip(kept, kept[1:]):
+        lossy, after_loss = nb > na or after_loss, nb > na
         if a["count"] >= cap or b["count"] >= cap:
+            continue
+        if lossy:
+            left_out += 1
             continue
         num += b["count"]
         den += b["t"] - a["t"]
     if den > 0:
         out["rate_unsaturated_hz"] = round(num / den, 3)
         out["unsaturated_span_s"] = round(den, 3)
+    out["reply_period_s"] = None if period is None else round(period, 4)
+    out["replies_missed"] = seen[-1] if seen else 0
+    out["pairs_left_out_for_loss"] = left_out
     # MARKER-CORRECTED rate: rows minus inserted markers, the comparison §2 used to recover the
     # 125.000 ADC from 0x05's 126.06 row rate. Reported SEPARATELY from the row rate, never instead
     # of it — which of the two is "the sample rate" is the question, so collapsing them answers it by
@@ -248,7 +288,32 @@ def summarise(samples: list[dict], cap: int = REC_CAP) -> dict:
 VERDICT_GATE = "oxyii-0x03-record-rate"
 RATE_CANDIDATES_HZ = (112.9, 125.0)
 RATE_BAND = 0.02
+# One poll period of timing error at the ends of the span must stay inside the band: 0.2 s at 5 Hz is 2 %
+# of 10 s. Below it one pair decided between the candidates.
+MIN_UNSATURATED_SPAN_S = 10.0
 VERDICT_CRITERION = {"name": "rate_within_candidate", "threshold": RATE_BAND, "unit": "fraction", "direction": "lte"}
+
+
+def _no_rate_reason(s: dict) -> str:
+    """Why no usable pair is left. The two causes need opposite actions, so each has its own count."""
+    lost = s.get("pairs_left_out_for_loss")
+    return (
+        f"0 unsaturated reply pairs, minimum 1: {s['saturated_replies']} of {s['replies_with_records']} "
+        f"replies pinned at the {s['cap']}-record cap"
+        + (f", and {lost} pairs lay beside a lost reply" if lost else "")
+        + " — this run measured the polling, not the device"
+    )
+
+
+def _short_span(s: dict) -> str | None:
+    """The refusal text when the unsaturated span cannot separate the candidates, else None."""
+    span = s.get("unsaturated_span_s")
+    if span is None or span >= MIN_UNSATURATED_SPAN_S:
+        return None
+    return (
+        f"{span} s of unsaturated replies, minimum {MIN_UNSATURATED_SPAN_S:g} s: one poll period of timing "
+        "error is wider than the band below that"
+    )
 
 
 def verdict_object(s: dict) -> dict:
@@ -265,6 +330,12 @@ def verdict_object(s: dict) -> dict:
         "replies",
         "replies_truncated",
         "replies_with_records",
+        # None when the summary did not come from a live run, which alone can count these two.
+        "polls_sent",
+        "bytes_undecoded",
+        "replies_missed",
+        "pairs_left_out_for_loss",
+        "reply_period_s",
         "saturated_replies",
         "saturated_fraction",
         "cap",
@@ -316,7 +387,8 @@ def verdict_object(s: dict) -> dict:
             reason=f"{s['replies_with_records']} reply with records, minimum 2: one reply makes no "
             "interval, so this run measured no rate — run the probe longer",
         )
-    if r is None:
+    refusal = _no_rate_reason(s) if r is None else _short_span(s)
+    if r is None or refusal:
         return VD.make(
             gate=VERDICT_GATE,
             status="UNDERPOWERED",
@@ -325,9 +397,7 @@ def verdict_object(s: dict) -> dict:
             result=result,
             evidence=ev,
             tool=tool,
-            reason=f"0 unsaturated reply pairs, minimum 1: {s['saturated_replies']} of "
-            f"{s['replies_with_records']} replies pinned at the {s['cap']}-record cap — "
-            "this run measured the polling, not the device",
+            reason=refusal,
         )
     matched = [hz for hz in RATE_CANDIDATES_HZ if abs(r - hz) / hz <= RATE_BAND]
     result["matched_hz"] = matched
@@ -370,10 +440,14 @@ def verdict(s: dict) -> list[str]:
         ]
     if r is None:
         return [
-            "VERDICT: no unsaturated interval — every usable pair had a reply at the cap.",
+            "VERDICT: no unsaturated interval — every usable pair had a reply at the cap"
+            + (" or lay beside a lost reply." if s.get("pairs_left_out_for_loss") else "."),
             f"  {s['saturated_replies']}/{s['replies_with_records']} replies pinned at {s['cap']}."
             "  Poll faster (--hz) and re-run; this run measures the POLLING, not the device.",
         ]
+    short = _short_span(s)
+    if short:
+        return [f"VERDICT: too short to decide — {short}.", "  Run the probe longer (--seconds) and re-run."]
     lines = [f"VERDICT: unsaturated rate {r} Hz over {s.get('unsaturated_span_s')} s"]
     if s["saturated_fraction"]:
         lines.append(
@@ -414,16 +488,20 @@ async def run(address: str, seconds: float, hz: float, arg_hex: str | None) -> d
     samples: list[dict] = []
     beats: list[dict] = []
     got: asyncio.Queue = asyncio.Queue()
+    # Every byte that arrived, less the bytes of each frame that decoded. It needs no second look at a
+    # frame, so it stays true whichever layer refuses a bad one.
+    undecoded = 0
 
     def on_notify(_h, data) -> None:
+        nonlocal undecoded
         # feed() yields whole FRAMES; decode() is the validator that splits one into (op, payload)
         # and returns None on a bad header/CRC (capture.py:3995). Timestamp at arrival, not after
         # decode, so a slow decode cannot smear the interval the rate is computed from.
         t = time.monotonic()
-        for frame in reasm.feed(bytes(data)):
-            r = oxyii.decode(frame)
-            if r:
-                got.put_nowait((t, r[0], r[1]))
+        undecoded += len(data)
+        for op, payload in filter(None, map(oxyii.decode, reasm.feed(data))):
+            undecoded -= FRAME_OVERHEAD + len(payload)
+            got.put_nowait((t, op, payload))
 
     async with BleakClient(dev, timeout=30) as cl:
         # Resolve the two characteristics the way capture.py does (capture.py:3908-3913) — by UUID
@@ -484,6 +562,8 @@ async def run(address: str, seconds: float, hz: float, arg_hex: str | None) -> d
         await cl.stop_notify(nch)
 
     s = summarise(samples)
+    s["polls_sent"] = n
+    s["bytes_undecoded"] = undecoded
     s["beats_polled"] = len(beats)
     prs = [b["pr"] for b in beats if b.get("pr")]
     # ∅ ABSENCE-SURVEY fc45870e8f2f: the mean (and records_per_beat from it) rests on the polls that carried

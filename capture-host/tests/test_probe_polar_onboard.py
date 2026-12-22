@@ -6,8 +6,11 @@
 # required to say UNKNOWN rather than pick a plausible value, which is the failure this whole probe
 # exists to avoid making on the user's behalf.
 
+import time
 import asyncio
 import datetime as _dt
+
+import pytest
 
 import probe_polar_onboard as probe
 
@@ -304,20 +307,21 @@ def test_F4_F5_the_probe_reports_a_5_point_4_second_offset_with_both_clock_keys(
 
     class _Clock:
         @staticmethod
-        def now():
-            return host
+        def now(tz):
+            assert tz is _dt.timezone.utc, "the device runs on UTC, so the host clock is read as UTC"
+            return host.replace(tzinfo=tz)
 
-    monkeypatch.setattr(probe, "_dt", types.SimpleNamespace(datetime=_Clock))
+    monkeypatch.setattr(probe, "_dt", types.SimpleNamespace(datetime=_Clock, timezone=_dt.timezone))
     out = _run(probe.probe("AA:BB", None, _fs=lambda: _FakeFs(when=device), _client=lambda: _FakeClient()))
     assert out["clock_offset_sec"] == 5.4
     assert out["device_time"] == device.isoformat()
-    assert out["host_time"] == host.isoformat()
+    assert out["host_time_utc"] == host.isoformat()
 
 
 def test_F5_an_unreadable_device_clock_leaves_device_time_None_and_the_offset_None():
     out = _run(probe.probe("AA:BB", None, _fs=lambda: _FakeFs(when=None), _client=lambda: _FakeClient()))
     assert out["device_time"] is None and out["clock_offset_sec"] is None
-    assert out["host_time"]
+    assert out["host_time_utc"]
 
 
 def test_F6_the_probe_walks_from_the_root_and_reads_the_firmware_characteristic():
@@ -378,3 +382,18 @@ def test_a_walk_that_could_not_size_every_entry_does_not_certify_a_clear_flash()
     assert len(v["blockers"]) == 1 and "could not size 1" in v["blockers"][0]
     seen = probe.verdict(True, {"n_sessions": 1, "unsized_entries": 1})
     assert seen["flash_is_clear"] is False and len(seen["blockers"]) == 1  # a seen session still blocks
+
+
+@pytest.mark.parametrize("tz, zone_sec", [("UTC", 0.0), ("Etc/GMT+5", -18000.0), ("Etc/GMT-2", 7200.0)])
+def test_U36_4_PLANT_the_zone_of_the_host_is_not_a_clock_error(monkeypatch, tz, zone_sec):
+    """Dipper, board #19556. The daemon sets each Polar to UTC; a host at UTC-5 read 18000 s of error."""
+    in_sync = _dt.datetime.now(_dt.timezone.utc).replace(tzinfo=None)
+    monkeypatch.setenv("TZ", tz)
+    time.tzset()
+    try:
+        out = _run(probe.probe("AA:BB", None, _fs=lambda: _FakeFs(when=in_sync), _client=lambda: _FakeClient()))
+    finally:
+        monkeypatch.undo()
+        time.tzset()
+    assert abs(out["clock_offset_sec"]) < 5
+    assert out["host_utc_offset_sec"] == zone_sec

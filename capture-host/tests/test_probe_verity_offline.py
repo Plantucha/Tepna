@@ -13,6 +13,7 @@
 #   * the verdict must come from the DEVICE's own status, never from the start ACK. An ACK says the
 #     request was accepted; only `status` says a recording exists.
 
+import json
 import asyncio
 import types
 
@@ -455,6 +456,8 @@ def test_the_device_is_stopped_even_when_the_run_raises(monkeypatch):
     )
     _install(monkeypatch, c)
 
+    monkeypatch.setattr(probe, "CP_REPLY_TIMEOUT_S", 0.05)
+
     async def boom(_):
         raise RuntimeError("link dropped mid-recording")
 
@@ -693,7 +696,9 @@ def test_M5_F5_a_forced_run_reports_exactly_these_keys_and_values(monkeypatch):
         "verdict",
         "stop_ack",
         "status_after",
+        "recording_at_end",
     }
+    assert out["recording_at_end"] is False
     assert out["address"] == "AA:BB" and out["measurement"] == "acc" and out["forced"] is True
     assert (out["pre_stop_ack"], out["start_ack"], out["stop_ack"]) == ("ok", "ok", "ok")
     assert out["status_before"] == {"acc": "none"}
@@ -760,3 +765,175 @@ def test_an_unanswered_bond_query_gives_no_pairing_instruction(monkeypatch):
     assert out["bonded"] is None
     assert "UNKNOWN" in out["diagnosis"]
     assert "pair it first" not in out["diagnosis"] and "POWERED OFF" not in out["diagnosis"]
+
+
+# ── U36-3 (Dipper, board #19556): the stop must not depend on the link that failed ─────────────────────
+
+
+class _Verity:
+    """A device that keeps its recording state across links, as the real one does.
+
+    `link(n)` names what the n-th link does: "ok", "drop" (each write fails while it records) or "dead"
+    (the connect fails). `mute_stops` STOP commands get no answer and have no effect."""
+
+    def __init__(self, links=("ok",), mute_stops=0, deaf_status=False, drop_exc=None, bad_exit=False):
+        self.links, self.mute_stops, self.deaf_status = links, mute_stops, deaf_status
+        self.drop_exc = drop_exc or probe.BleakError("Not connected")
+        self.bad_exit = bad_exit
+        self.recording, self.opened, self.writes, self.connected = False, [], [], []
+
+    def client(self, dev, **kw):
+        self.opened.append((dev, kw))
+        return _VerityLink(self, len(self.opened))
+
+
+class _VerityLink:
+    def __init__(self, dev, n):
+        self.dev, self.n = dev, n
+        self.mode = dev.links[min(n, len(dev.links)) - 1]
+
+    async def __aenter__(self):
+        if self.mode == "dead":
+            raise probe.BleakError("device not found")
+        self.dev.connected.append(self.n)
+        return self
+
+    async def __aexit__(self, *a):
+        assert len(a) == 3
+        if self.dev.bad_exit:
+            raise probe.BleakError("already gone")
+        return False
+
+    async def start_notify(self, _char, cb):
+        self.cb = cb
+
+    async def write_gatt_char(self, _char, data, response=False):
+        d = self.dev
+        if self.mode == "drop" and d.recording:
+            raise d.drop_exc
+        d.writes.append((self.n, bytes(data)))
+        op, meas = data[0], data[1] & 0x3F if len(data) > 1 else None
+        if op == 0x05:
+            if d.deaf_status == "error":
+                self.cb(0, bytearray(b"\xf0\x05\x00\x01"))  # ERROR_INVALID_OP_CODE, as measured on an H10
+            elif not d.deaf_status:
+                self.cb(0, bytearray(_status(acc=pmd.OFFLINE_ACTIVE if d.recording else pmd.NO_MEASUREMENT)))
+        elif op == 0x01:
+            self.cb(0, bytearray(b"\xf0\x01\x02\x00\x00"))
+        elif op == 0x03:
+            if d.mute_stops:
+                d.mute_stops -= 1
+                return
+            d.recording = False
+            self.cb(0, bytearray(_ack(0x00, op=0x03, meas=meas)))
+        elif op == 0x02:
+            d.recording = True
+            self.cb(0, bytearray(_ack(0x00, meas=meas)))
+
+
+def _forced(monkeypatch, dev, adapter=None):
+    seen = _install(monkeypatch, None)
+    monkeypatch.setattr(probe, "BleakClient", dev.client)
+    monkeypatch.setattr(probe, "CP_REPLY_TIMEOUT_S", 0.02)
+    return _run(probe.run("AA:BB", adapter, pmd.ACC, force=True, seconds=0)), seen
+
+
+def test_U36_3_a_healthy_run_takes_one_link_and_leaves_nothing_recording(monkeypatch):
+    dev = _Verity()
+    out, _ = _forced(monkeypatch, dev)
+    assert (out["start_ack"], out["stop_ack"]) == ("ok", "ok")
+    assert dev.recording is False and out["recording_at_end"] is False
+    assert dev.connected == [1] and "stop_on_new_link" not in out and "error" not in out
+
+
+@pytest.mark.parametrize("exc", [None, OSError("bus gone"), EOFError("bus closed")])
+def test_U36_3_PLANT_a_link_drop_after_the_start_keeps_the_report_and_stops_on_a_new_link(monkeypatch, exc):
+    dev = _Verity(links=("drop", "ok"), drop_exc=exc)
+    out, seen = _forced(monkeypatch, dev, adapter="hci1")
+    assert dev.recording is False, "the device must not record after the probe ends"
+    assert out["start_ack"] == "ok", "the operator must learn what was started"
+    assert out["recording_at_end"] is False
+    assert out["error"] == f"the link failed: {type(dev.drop_exc).__name__}: {dev.drop_exc}"
+    assert out["stop_on_new_link"] == [{"stop_ack": "ok", "status_after": {"acc": "none"}}]
+    # the same device and the same radio, and no fourth link
+    assert dev.opened == [(seen["advertised"], {"adapter": "hci1"})] * 2
+
+
+def test_U36_3_a_new_link_that_fails_is_tried_again_and_each_try_is_published(monkeypatch):
+    dev = _Verity(links=("drop", "dead", "ok"))
+    out, seen = _forced(monkeypatch, dev)
+    assert dev.recording is False and out["recording_at_end"] is False
+    assert [sorted(t) for t in out["stop_on_new_link"]] == [["error"], ["status_after", "stop_ack"]]
+    assert out["stop_on_new_link"][0]["error"] == "BleakError: device not found"
+    assert dev.opened == [(seen["advertised"], {})] * 3
+
+
+def test_U36_3_a_device_that_never_comes_back_is_reported_as_possibly_recording(monkeypatch):
+    dev = _Verity(links=("drop", "dead"))
+    out, _ = _forced(monkeypatch, dev)
+    assert dev.recording is True
+    assert out["recording_at_end"] is None, "no answer is not a stopped recording"
+    assert len(out["stop_on_new_link"]) == probe.STOP_LINKS == 3
+    assert out["error"] == (
+        "the link failed: BleakError: Not connected; after 3 new links the device did not say whether it "
+        "records — stop it by hand before the night"
+    )
+
+
+def test_U36_3_a_stop_that_the_device_ignores_is_not_a_stop(monkeypatch):
+    dev = _Verity()
+    _install(monkeypatch, None)
+    monkeypatch.setattr(probe, "BleakClient", dev.client)
+    monkeypatch.setattr(probe, "CP_REPLY_TIMEOUT_S", 0.02)
+
+    async def hold(_):  # from here on each STOP is ignored; the pre-stop was answered
+        dev.mute_stops = 99
+
+    monkeypatch.setattr(probe.asyncio, "sleep", hold)
+    out = _run(probe.run("AA:BB", None, pmd.ACC, force=True, seconds=1))
+    assert dev.recording is True and out["recording_at_end"] is True
+    assert out["stop_ack"] == "no_response"
+    assert out["error"] == "after 3 new links the device still reports a recording — stop it by hand before the night"
+
+
+@pytest.mark.parametrize("deaf", [True, "error"])
+def test_U36_3_a_device_that_does_not_say_its_state_is_not_called_stopped(monkeypatch, deaf):
+    dev = _Verity(deaf_status=deaf)
+    out, _ = _forced(monkeypatch, dev)
+    assert out["stop_ack"] == "ok" and out["recording_at_end"] is None
+    assert out["error"] == (
+        "after 3 new links the device did not say whether it records — stop it by hand before the night"
+    )
+
+
+def test_U36_3_PLANT_no_START_is_sent_when_the_STOP_before_it_gets_no_answer(monkeypatch):
+    dev = _Verity(mute_stops=1)
+    out, _ = _forced(monkeypatch, dev)
+    assert out["pre_stop_ack"] == "no_response"
+    assert not [w for _, w in dev.writes if w[0] == 0x02], "STOP is proven before START, or START is not sent"
+    assert out["error"] == "the STOP before the START got no answer, so no START was sent"
+    assert "recording_at_end" not in out and dev.connected == [1]
+
+
+def test_U36_3_a_link_that_fails_before_the_start_is_a_report_and_takes_no_second_link(monkeypatch):
+    dev = _Verity(links=("drop",))
+    dev.recording = True  # a recording of someone else: each write fails from the first one on
+    out, _ = _forced(monkeypatch, dev)
+    assert out["error"] == "the link failed: BleakError: Not connected"
+    assert "recording_at_end" not in out and dev.connected == [1]
+
+
+def test_U36_3_a_disconnect_that_raises_does_not_lose_the_report(monkeypatch):
+    dev = _Verity(bad_exit=True)
+    out, _ = _forced(monkeypatch, dev)
+    assert out["disconnect_error"] == "BleakError: already gone"
+    assert out["recording_at_end"] is False and "error" not in out
+
+
+def test_U36_3_main_prints_the_report_and_exits_1_after_a_link_drop(monkeypatch, capsys):
+    dev = _Verity(links=("drop", "ok"))
+    _install(monkeypatch, None)
+    monkeypatch.setattr(probe, "BleakClient", dev.client)
+    monkeypatch.setattr(probe, "CP_REPLY_TIMEOUT_S", 0.02)
+    assert probe.main(["--address", "AA:BB", "--force-record", "--seconds", "0"]) == 1
+    assert json.loads(capsys.readouterr().out)["start_ack"] == "ok"

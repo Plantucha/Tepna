@@ -114,6 +114,45 @@ def _ack_status(reply: bytes | None) -> tuple[int, str]:
     return code, pmd.CTRL_STATUS.get(code, f"unknown_{code:#04x}")
 
 
+# A link that drops raises one of these from a write, a subscribe or a disconnect. Anything else is a
+# defect in this file and keeps its traceback.
+_LINK_ERRORS = (BleakError, OSError, EOFError)
+
+# How many new links the backstop may take before it reports that the device can still be recording.
+STOP_LINKS = 3
+
+
+async def _stop_and_read(cp: _Control, meas: int, got: dict) -> bool | None:
+    """Stop `meas`, then ask the device. The STATUS decides, never the ACK of the stop: True means that
+    the device says it does not record, False that it does, None that it did not answer."""
+    got["stop_ack"] = _ack_status(await cp.send(pmd.stop_cmd(meas)))[1]
+    reply = await cp.send(pmd.status_cmd())
+    got["status_after"] = _status_of(reply)
+    states = pmd.parse_status_response(reply or b"")  # an error reply gives {} too: it says nothing of a recording
+    return not pmd.is_recording(states, meas) if states else None
+
+
+async def _stop_on_new_link(dev, adapter: str | None, meas: int, out: dict) -> bool | None:
+    """The stop of the `finally` travels on the link that may have just failed. This one does not.
+
+    Each try is published, so a report says what the device answered and on which link."""
+    stopped: bool | None = None
+    tries = out["stop_on_new_link"] = []
+    for _ in range(STOP_LINKS):
+        got: dict = {}
+        tries.append(got)
+        try:
+            async with BleakClient(dev, adapter=adapter) if adapter else BleakClient(dev) as client:
+                cp = _Control(client)
+                await cp.start()
+                stopped = await _stop_and_read(cp, meas, got)
+        except _LINK_ERRORS as exc:
+            got["error"] = f"{type(exc).__name__}: {exc}"
+        if stopped:
+            break
+    return stopped
+
+
 async def run(address: str, adapter: str | None, meas: int, force: bool, seconds: float) -> dict:
     out: dict = {"address": address, "measurement": pmd.MEAS_NAME[meas], "forced": force}
     # NOT ADVERTISING IS NOT ABSENT — fall back to the bonded path, exactly as polar_psftp does.
@@ -170,6 +209,7 @@ async def run(address: str, adapter: str | None, meas: int, force: bool, seconds
     # raises first and the second enter is never reached) and appears only when the device is actually
     # reachable. It shipped in the first cut of this change for exactly that reason: the sensor was off,
     # every run took the error path, and the success path went unexercised. Own the exit explicitly.
+    started, stopped = False, None
     try:
         cp = _Control(client)
         await cp.start()
@@ -183,6 +223,10 @@ async def run(address: str, adapter: str | None, meas: int, force: bool, seconds
         # device BEFORE we ask it to start something.
         code, name = _ack_status(await cp.send(pmd.stop_cmd(meas)))
         out["pre_stop_ack"] = name
+        if code == pmd.NO_ACK:
+            # The header promises that STOP is proven before START is sent. Silence proves nothing.
+            out["error"] = "the STOP before the START got no answer, so no START was sent"
+            return out
 
         # ∅ The second value names how the START was chosen, so an unanswered settings query is published
         # beside the fixed-table command it led to, never read as an empty menu (`pmd.start_for_reply`).
@@ -191,6 +235,7 @@ async def run(address: str, adapter: str | None, meas: int, force: bool, seconds
             return {**out, "error": f"no START command for {pmd.MEAS_NAME[meas]}"}
         out["start_cmd"] = pmd.as_offline(start).hex()
 
+        started = True  # before the write: a START whose answer is lost can still have started
         try:
             code, name = _ack_status(await cp.send(pmd.as_offline(start)))
             out["start_ack"] = name
@@ -221,12 +266,24 @@ async def run(address: str, adapter: str | None, meas: int, force: bool, seconds
             )
         finally:
             # Always. Even on an exception, even on a timeout — see the header.
-            _, stop_name = _ack_status(await cp.send(pmd.stop_cmd(meas)))
-            out["stop_ack"] = stop_name
-            out["status_after"] = _status_of(await cp.send(pmd.status_cmd()))
-        return out
+            stopped = await _stop_and_read(cp, meas, out)
+    except _LINK_ERRORS as exc:
+        # The report survives the link: `start_ack` is what the operator needs to know what was started.
+        out["error"] = f"the link failed: {type(exc).__name__}: {exc}"
     finally:
-        await client_cm.__aexit__(None, None, None)
+        try:
+            await client_cm.__aexit__(None, None, None)
+        except _LINK_ERRORS as exc:
+            out["disconnect_error"] = f"{type(exc).__name__}: {exc}"
+        if started and not stopped:
+            stopped = await _stop_on_new_link(dev, adapter, meas, out)
+        if started:
+            out["recording_at_end"] = None if stopped is None else not stopped
+            if not stopped:
+                state = "did not say whether it records" if stopped is None else "still reports a recording"
+                left = f"after {STOP_LINKS} new links the device {state} — stop it by hand before the night"
+                out["error"] = f"{out['error']}; {left}" if out.get("error") else left
+    return out
 
 
 def main(argv=None) -> int:

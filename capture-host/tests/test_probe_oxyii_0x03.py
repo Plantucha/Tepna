@@ -13,6 +13,7 @@
 
 import itertools
 import json
+import random
 import re
 import asyncio
 
@@ -165,7 +166,7 @@ def test_the_verdict_refuses_a_rate_when_every_interval_was_saturated():
 
 
 def test_the_verdict_names_the_candidate_the_rate_matches():
-    lines = probe.verdict(probe.summarise(_s([25, 25, 25, 25])))
+    lines = probe.verdict(probe.summarise(_s([25] * 60)))
     assert any("125.000" in ln for ln in lines)
     assert not any("NEITHER" in ln for ln in lines)
 
@@ -173,18 +174,18 @@ def test_the_verdict_names_the_candidate_the_rate_matches():
 def test_the_other_candidate_is_named_when_the_rate_matches_IT():
     """113 records per 1 s interval. Both candidates must be reachable, or the probe can only ever
     confirm the one it happens to be tested against."""
-    lines = probe.verdict(probe.summarise(_s([113, 113, 113], dt=1.0)))
+    lines = probe.verdict(probe.summarise(_s([113] * 12, dt=1.0)))
     assert any("112.9" in ln for ln in lines)
 
 
 def test_a_rate_matching_NEITHER_candidate_is_said_to_match_neither():
     """A tie-break that always picks a side is not a measurement. 40 records per 0.2 s is 200 Hz."""
-    lines = probe.verdict(probe.summarise(_s([40, 40, 40, 40])))
+    lines = probe.verdict(probe.summarise(_s([40] * 60)))
     assert any("NEITHER" in ln for ln in lines)
 
 
 def test_a_partly_saturated_run_still_carries_its_saturation_warning():
-    lines = probe.verdict(probe.summarise(_s([25, 250, 25, 25, 25])))
+    lines = probe.verdict(probe.summarise(_s([25, 250] + [25] * 60)))
     assert any("hit the 250-record cap" in ln for ln in lines)
 
 
@@ -455,7 +456,7 @@ def test_a_rate_exactly_on_the_2_percent_boundary_matches_and_is_not_ALSO_called
     matching 125.000 AND as matching neither candidate, in the same verdict. Contradictory output is
     worse than either answer alone, and only a rate sitting exactly on the boundary can see it.
     51 records per 0.4 s = 127.5 Hz = 125.000 + exactly 2 %."""
-    lines = probe.verdict(probe.summarise(_s([51, 51, 51], dt=0.4)))
+    lines = probe.verdict(probe.summarise(_s([51] * 30, dt=0.4)))
     assert any("125.000" in ln for ln in lines)
     assert not any("NEITHER" in ln for ln in lines)
 
@@ -793,8 +794,13 @@ def _full(r=125.0):
         "total_records": 1234,
         "rate_all_hz": 126.5,
         "rate_unsaturated_hz": r,
-        "span_s": 11.5,
-        "unsaturated_span_s": 8.25,
+        "span_s": 14.5,
+        "unsaturated_span_s": 10.25,
+        "polls_sent": 12,
+        "bytes_undecoded": 41,
+        "replies_missed": 2,
+        "pairs_left_out_for_loss": 3,
+        "reply_period_s": 0.21,
         # The header diagnostic, in the shape measured on the ring: a constant word. The one truncated
         # reply is also the one that carried no header, and it excludes the two pairs it sits between.
         "header_read": 8,
@@ -841,8 +847,18 @@ def test_every_verdict_object_refusal_states_its_reason_in_full():
     v = probe.verdict_object({**_full(), "rate_unsaturated_hz": None})
     assert v["status"] == "UNDERPOWERED"
     assert v["reason"] == (
+        "0 unsaturated reply pairs, minimum 1: 2 of 7 replies pinned at the 250-record cap, "
+        "and 3 pairs lay beside a lost reply — this run measured the polling, not the device"
+    )
+    v = probe.verdict_object({**_full(None), "pairs_left_out_for_loss": 0})
+    assert v["reason"] == (
         "0 unsaturated reply pairs, minimum 1: 2 of 7 replies pinned at the 250-record cap — "
         "this run measured the polling, not the device"
+    )
+    v = probe.verdict_object({**_full(), "unsaturated_span_s": 9.999})
+    assert v["status"] == "UNDERPOWERED"
+    assert v["reason"] == (
+        "9.999 s of unsaturated replies, minimum 10 s: one poll period of timing error is wider than the band below that"
     )
     v = probe.verdict_object(_full(100.0))
     assert v["status"] == "FAIL"
@@ -868,7 +884,7 @@ def _v(r, **kw):
         "saturated_fraction": 0.0,
         "cap": 250,
         "rate_unsaturated_hz": r,
-        "unsaturated_span_s": 4.5,
+        "unsaturated_span_s": 14.5,
         "header_read": 5,
         "header_absent": 0,
         "header_min": 0,
@@ -890,20 +906,28 @@ def test_verdict_prose_lines_are_exact_for_every_outcome():
         "VERDICT: no unsaturated interval — every usable pair had a reply at the cap.",
         "  3/5 replies pinned at 250.  Poll faster (--hz) and re-run; this run measures the POLLING, not the device.",
     ]
+    assert probe.verdict(_v(None, pairs_left_out_for_loss=2))[0] == (
+        "VERDICT: no unsaturated interval — every usable pair had a reply at the cap or lay beside a lost reply."
+    )
+    assert probe.verdict(_v(125.0, unsaturated_span_s=0.2)) == [
+        "VERDICT: too short to decide — 0.2 s of unsaturated replies, minimum 10 s: one poll period of timing "
+        "error is wider than the band below that.",
+        "  Run the probe longer (--seconds) and re-run.",
+    ]
     assert probe.verdict(_v(125.0)) == [
-        "VERDICT: unsaturated rate 125.0 Hz over 4.5 s",
+        "VERDICT: unsaturated rate 125.0 Hz over 14.5 s",
         "  → consistent with 125.000 Hz (within 2 %)",
         "  [0:4] reads not-a-position: 0/4 steps match the previous declared count (0.0%), against the 95% pre-stated in §P1; values 0..0",
     ]
     assert probe.verdict(_v(112.9, saturated_replies=1, saturated_fraction=0.2)) == [
-        "VERDICT: unsaturated rate 112.9 Hz over 4.5 s",
+        "VERDICT: unsaturated rate 112.9 Hz over 14.5 s",
         "  ⚠ 1/5 replies (20.0%) hit the 250-record cap — see the warning "
         "in this file's header; a high fraction makes even the unsaturated rate suspect.",
         "  → consistent with 112.9 Hz (within 2 %)",
         "  [0:4] reads not-a-position: 0/4 steps match the previous declared count (0.0%), against the 95% pre-stated in §P1; values 0..0",
     ]
     assert probe.verdict(_v(100.0)) == [
-        "VERDICT: unsaturated rate 100.0 Hz over 4.5 s",
+        "VERDICT: unsaturated rate 100.0 Hz over 14.5 s",
         "  → consistent with NEITHER candidate — a third answer, not a tie-break",
         "  [0:4] reads not-a-position: 0/4 steps match the previous declared count (0.0%), against the 95% pre-stated in §P1; values 0..0",
     ]
@@ -1000,7 +1024,7 @@ def test_main_without_a_radio_stack_refuses_in_words(monkeypatch):
 
 
 def test_main_prints_each_summary_row_the_verdict_object_and_where_the_log_went(monkeypatch, capsys, tmp_path):
-    summary = probe.summarise(_s([25, 25, 25, 25]))
+    summary = probe.summarise(_s([25] * 60))
     _capture_run(monkeypatch, summary)
     log = tmp_path / "log.json"
     opened = []
@@ -1233,3 +1257,75 @@ def test_two_record_bearing_replies_both_at_the_cap_still_read_as_saturation():
     assert s["replies_with_records"] == 2
     assert probe.verdict_object(s)["reason"].startswith("0 unsaturated reply pairs, minimum 1: 2 of 2 replies")
     assert probe.verdict(s)[0] == "VERDICT: no unsaturated interval — every usable pair had a reply at the cap."
+
+
+# ── U36-1 and U36-2: a lost reply, and a span too short to separate the candidates ────────────────
+def _lossy(p_loss, n=3000):
+    """25 records each 0.2 s from a true 125 Hz source. A lost reply keeps its time and loses its records."""
+    rnd = random.Random(7)
+    return [r for i, r in enumerate(_s([25] * n)) if not i or rnd.random() >= p_loss]
+
+
+@pytest.mark.parametrize("p_loss", [0.0, 0.03, 0.097])
+def test_u36_1_lost_replies_do_not_move_the_rate_and_are_counted(p_loss):
+    samples = _lossy(p_loss)
+    s = probe.summarise(samples)
+    v = probe.verdict_object(s)
+    assert (s["rate_unsaturated_hz"], v["status"], v["result"]["matched_hz"]) == (125.0, "PASS", [125.0])
+    gaps = sum(b["t"] - a["t"] > 0.3 for a, b in zip(samples, samples[1:]))
+    assert s["replies_missed"] == gaps and (gaps > 0) == (p_loss > 0)
+    assert s["pairs_left_out_for_loss"] >= gaps
+    assert s["reply_period_s"] == 0.2
+
+
+def test_u36_1_a_late_reply_does_not_move_the_rate():
+    """The reply at 6.0 s comes 0.15 s late: one long interval, then one short one. Both go out."""
+    samples = _s([25] * 60)
+    samples[30]["t"] += 0.15
+    s = probe.summarise(samples)
+    assert (s["rate_unsaturated_hz"], s["replies_missed"], s["pairs_left_out_for_loss"]) == (125.0, 1, 2)
+
+
+def test_u36_1_a_truncated_reply_is_a_loss_and_a_reply_of_zero_records_is_not():
+    truncated = _s([25] * 60)
+    truncated[30]["count"] = None
+    s = probe.summarise(truncated)
+    assert (s["rate_unsaturated_hz"], s["replies_missed"], s["pairs_left_out_for_loss"]) == (125.0, 1, 2)
+    empty = _s([25] * 30 + [0] + [25] * 30)
+    s = probe.summarise(empty)
+    assert (s["replies_missed"], s["pairs_left_out_for_loss"]) == (0, 0)
+
+
+def test_u36_1_the_gap_limit_is_one_and_a_half_periods():
+    for late, missed in ((0.099, 0), (0.101, 1)):
+        samples = _s([25] * 60)
+        for row in samples[30:]:
+            row["t"] += late
+        assert probe.summarise(samples)["replies_missed"] == missed
+
+
+def test_u36_1_a_log_of_one_reply_has_no_period_and_no_loss():
+    for samples in ([], _s([25])):
+        assert probe.losses_before(samples) == ([0] * len(samples), None)
+
+
+def test_u36_1_the_run_publishes_the_polls_and_the_bytes_that_did_not_decode(monkeypatch):
+    clean = _FakeRing()
+    _install(monkeypatch, clean, device=_FakeDevice())
+    s = _run(probe.run("AA:BB:CC:DD:E0:10", 6.0, 5.0, None))["summary"]
+    assert (s["polls_sent"], s["bytes_undecoded"]) == (s["replies"], 0)
+    bad = _FakeRing(bad_crc=True)
+    _install(monkeypatch, bad, device=_FakeDevice())
+    s = _run(probe.run("AA:BB:CC:DD:E0:10", 6.0, 5.0, None))["summary"]
+    assert s["replies"] == 0 and s["polls_sent"] > 0
+    assert s["bytes_undecoded"] >= s["polls_sent"] * probe.FRAME_OVERHEAD
+
+
+@pytest.mark.parametrize("last", [25, 23])
+def test_u36_2_one_unsaturated_pair_decides_nothing(last):
+    """One pair of 0.2 s read 125.0 Hz or 115.0 Hz with its last count, and both were a decision."""
+    samples = _s([250] * 3000) + [{**r, "t": 600.0 + r["t"]} for r in _s([25, last])]
+    s = probe.summarise(samples)
+    v = probe.verdict_object(s)
+    assert (s["unsaturated_span_s"], v["status"]) == (0.2, "UNDERPOWERED")
+    assert not any("consistent with" in line for line in probe.verdict(s))
