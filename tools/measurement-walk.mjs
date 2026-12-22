@@ -29,7 +29,7 @@
  *                artifact_sha256 vs the bytes); a null WITH a reason (a CSV; the ECG path) prints `—`
  *                and is EXCLUDED from the verdict's population — never ✓, which would be a fabricated pass
  *   raw file     the ledger's inputHashes[file] ≡ sha256[0:16] of the input bytes on disk, and its
- *                outputHash ≡ sha256[0:16] of the fixture bytes
+ *                outputHash ≡ sha256[0:16] of the fixture with its code identity masked
  *
  * Every hop is derived, never read off the fixture and echoed back. A ✗ on `code` after a rebuild
  * means the fixtures were not regenerated (`node tools/regen-oxydex-goldens.mjs`); a ✗ on `inputHash`
@@ -288,7 +288,7 @@ export function walk(art) {
       }
       if (!files.length) push('raw.inputHash', false, 'ledger record pins NO inputs');
     } else nd('raw.inputHash', 'input absent — not re-derived');
-    push('raw.outputHash', rec.outputHash === art.outputSha16, `ledger outputHash ${rec.outputHash} ≡ sha256[0:16](fixture bytes) ${art.outputSha16}`);
+    push('raw.outputHash', rec.outputHash === art.outputSha16, `ledger outputHash ${rec.outputHash} ≡ sha256[0:16](fixture, code identity masked) ${art.outputSha16}`);
   } else push('ledger', false, 'no provenance/' + node.ledger + ' record for this fixture');
   return out;
 }
@@ -363,7 +363,7 @@ async function gather(fx, ctx) {
   const inputSha16ByFile = {};
   if (inPath) {
     const bytes = fs.readFileSync(inPath);
-    inputSha16 = await ManifestGate.sha16(new Uint8Array(bytes));
+    inputSha16 = await ManifestGate.fixtureSha16(new Uint8Array(bytes));
     inputSha16ByFile[fx.input] = inputSha16;
     inputSha256 = crypto.createHash('sha256').update(bytes).digest('hex');
     if (fx.node === 'ECGDex') {
@@ -398,7 +398,7 @@ async function gather(fx, ctx) {
     const envPath = [path.join(corpus, fx.envelope), path.join(UP, fx.envelope)].find((p) => fs.existsSync(p)) || null;
     if (envPath) {
       const envBytes = fs.readFileSync(envPath);
-      inputSha16ByFile[fx.envelope] = await ManifestGate.sha16(new Uint8Array(envBytes));
+      inputSha16ByFile[fx.envelope] = await ManifestGate.fixtureSha16(new Uint8Array(envBytes));
       const meta = JSON.parse(envBytes.toString('utf8'));
       const acq = (meta && meta.acquisition_evidence) || {};
       envelope = { sessionId: acq.session_id != null ? String(acq.session_id) : null, artifactSha256: acq.artifact_sha256 || null };
@@ -415,7 +415,7 @@ async function gather(fx, ctx) {
     inputSha16,
     inputSha16ByFile,
     inputSha256,
-    outputSha16: await ManifestGate.sha16(new Uint8Array(fs.readFileSync(fxPath))),
+    outputSha16: await ManifestGate.fixtureSha16(new Uint8Array(fs.readFileSync(fxPath))),
     recomputed,
     envelope,
     envelopeExpected: !!fx.envelope

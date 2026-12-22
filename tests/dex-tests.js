@@ -116458,6 +116458,30 @@
       );
     });
 
+    /* GENERATED-OUT-OF-PRS-2026-10-20 §6.4, step 1. A fixture carries the identity of the bundle that made
+       it, so its hash moved with each build and two PRs on one node always conflicted in the ledger. */
+    group('GATE B file hash — the code identity inside a fixture is masked, and nothing else is', 'provenance · manifest-gate · fixture-hash', function (T) {
+      var P = env.fixtureHashProbe;
+      if (!P) {
+        T.skip('the fixture hash probe is wired', 'Node-lane only — run-tests.mjs hashes the two fixture builds');
+        return;
+      }
+      T.ok('CONTROL · the two builds give two raw hashes', P.aRaw !== P.bRaw, P.aRaw + ' / ' + P.bRaw);
+      T.eq('a second build of the same answer keeps the hash', P.b, P.a);
+      T.eq('a move of computeHash alone keeps it', P.onlyCompute, P.a);
+      T.eq('a move of manifestHash alone keeps it', P.onlyManifest, P.a);
+      T.eq('a compact file masks the same block', P.compactB, P.compact);
+      T.ok('a moved ANSWER moves the hash', P.answer !== P.a, P.answer);
+      T.ok('a null code block moves the hash', P.nullCode !== P.a, P.nullCode);
+      T.ok('a null computeHash moves the hash', P.nullHash !== P.a, P.nullHash);
+      T.ok('a third key in the block moves the hash', P.thirdKey !== P.a, P.thirdKey);
+      T.ok('a manifestHash outside a code block stays in the hash', P.outside !== P.a, P.outside);
+      T.eq('a file with no code block keeps its plain hash', P.csv, P.csvRaw);
+      T.ok('a byte-order mark stays in the hash', P.bom !== P.a, P.bom);
+      T.eq('bytes that are not UTF-8 get the plain hash', P.bad, P.badRaw);
+      T.ok('…so two such files keep two hashes', P.bad !== P.bad2, P.bad + ' / ' + P.bad2);
+    });
+
     /* ── CITATION LEDGER — make it load-bearing instead of decorative ─────────────────────────────
        CITATION-ATTRIBUTION-FOLLOWUPS §3. `audits/CITATION-VERIFICATION-2026-08-05.json` recorded the
        truth for 86 DOIs and enforced NOTHING. The 2026-08-05 pass found six defects by hand; three

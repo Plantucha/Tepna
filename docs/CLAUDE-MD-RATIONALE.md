@@ -1033,7 +1033,7 @@ for the verdict — never scan the body. Two gates:
   is a self-contained triple `hash(input) + executed-code manifestHash → hash(output)`. A code-gated
   fixture is `reproducible ✓` only while (1) its producing bundle's current `manifestHash` still
   equals the recorded one, (2) every committed INPUT file still hashes to the recorded `inputHash`,
-  and (3) the committed OUTPUT file still hashes to the recorded `outputHash` — so it reds the moment
+  and (3) the committed OUTPUT file still hashes to the recorded `outputHash` (`fixtureSha16`: the code identity inside a fixture is masked, because leg 1 holds it) — so it reds the moment
   the code, an input, OR the output changes. Shared core `manifest-gate.js gateBEvaluate`.
 
 ⚠️ **`buildHash` is RETIRED as a provenance signal (Phase 7).** No gate reads it. It is still stamped

@@ -211,7 +211,7 @@ async function main() {
         outAbsent.push(f);
         continue;
       }
-      const outNow = await ManifestGate.sha16(new Uint8Array(readFileSync(op)));
+      const outNow = await ManifestGate.fixtureSha16(new Uint8Array(readFileSync(op)));
       // DEEP-AUDIT-II §12.2 — mirror of the gateBEvaluate fix. `f.rec.outputHash && …` meant a record
       // carrying NO recorded output hash fell into `outSame` and was reported as "output unchanged",
       // asserting a comparison that never happened. Nothing pins those bytes, so it belongs with the
