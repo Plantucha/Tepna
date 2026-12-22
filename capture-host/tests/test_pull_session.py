@@ -80,6 +80,14 @@ def test_wait_times_out_when_only_the_wrong_opcode_arrives():
         _run(go())
 
 
+def _fin(raw):
+    """`raw` at the same length, with its last 48 bytes replaced by a Format-A finalisation trailer. A pull
+    commits such a file on its first transfer. A size-complete file without one is held for a second."""
+    t = bytearray(48)
+    t[4:8] = bytes([0x48, 0x12, 0x5A, 0xDA])
+    return raw[:-48] + bytes(t)
+
+
 # ── a fake ring that speaks the real wire format ────────────────────────────────────────────────────
 class FakeRing:
     """Answers FILE_LIST / FILE_START / FILE_DATA with genuine oxyii-encoded frames."""
@@ -221,7 +229,7 @@ def _dat(tmp_path):
 
 # ── the happy path ──────────────────────────────────────────────────────────────────────────────────
 def test_a_complete_download_writes_the_dat_and_its_sidecar(tmp_path, monkeypatch):
-    blob = b"\x01\x03" + bytes(range(256)) * 8  # format_a marker + body
+    blob = _fin(b"\x01\x03" + bytes(range(256)) * 8)  # format_a marker + body
     ring = FakeRing(["20260719010000"], blob)
     _install(monkeypatch, ring)
     got = _run(pull_session._pull_once("AA:BB:CC:DD:E0:10", str(tmp_path), "latest", 0, None, "0000"))
@@ -234,9 +242,24 @@ def test_a_complete_download_writes_the_dat_and_its_sidecar(tmp_path, monkeypatc
     assert meta["format_a"] is True
     assert meta["approx_samples"] == (len(blob) - 10 - 48) // 3
     assert len(meta["trailer"]) == 96, "48 trailer bytes as hex"
-    # This synthetic blob has no finalisation sub-magic, so the device summary must be absent — not a
-    # half-parsed dict. A caller re-pulls in a later cycle rather than trusting an unfinalised file.
+    assert meta["finalized"] is True
+
+
+def test_a_session_with_no_trailer_is_HELD_and_its_sidecar_carries_no_device_summary(tmp_path, monkeypatch, capsys):
+    """The right size and no finalisation sub-magic: the summary is absent, not a half-parsed dict, and the
+    bytes stay at `.part` until a second transfer agrees with them."""
+    blob = b"\x01\x03" + bytes(range(256)) * 8
+    ts = "20260719010000"
+    _install(monkeypatch, FakeRing([ts], blob))
+    got = _run(pull_session._pull_once("AA:BB:CC:DD:E0:10", str(tmp_path), "latest", 0, None, "0000"))
+    assert len(got) == 1 and got[0].endswith(f"{ts}_STORED.dat.part"), got
+    assert _dat(tmp_path) == [], "nothing may occupy the final path"
+    meta = json.load(open(got[0] + ".meta.json"))
     assert meta["finalized"] is False and meta["device_summary"] is None
+    won = inv.current(inv.load_rows(str(tmp_path / "inventory.jsonl")))[inv.identity(DEV, ts)]
+    assert won["state"] == inv.PARTIAL and won["reason"].endswith("held until a second transfer reads the same bytes")
+    out = capsys.readouterr().out
+    assert "NO TRAILER" in out and "2050/2050" in out and "partial 2050 bytes" in out and "INCOMPLETE" not in out
 
 
 def test_a_finalized_recording_carries_the_devices_own_session_summary(tmp_path, monkeypatch):
@@ -345,14 +368,14 @@ def test_adapter_pin_reaches_bleak_in_the_bluez_form(tmp_path, monkeypatch):
 def test_latest_picks_the_chronologically_newest_not_the_last_listed(tmp_path, monkeypatch):
     """`latest` is max() over YYYYMMDDhhmmss stamps, so a device listing them out of order still yields
     the newest night — sessions[-1] would grab whatever happened to be last."""
-    ring = FakeRing(["20260719230000", "20260720010000", "20260718120000"], b"\x01\x03" + b"z" * 90)
+    ring = FakeRing(["20260719230000", "20260720010000", "20260718120000"], _fin(b"\x01\x03" + b"z" * 90))
     _install(monkeypatch, ring)
     got = _run(pull_session._pull_once("AA:BB:CC:DD:E0:10", str(tmp_path), "latest", 0, None, "0000"))
     assert got[0].endswith("20260720010000_STORED.dat")
 
 
 def test_all_pulls_every_session(tmp_path, monkeypatch):
-    ring = FakeRing(["20260719010000", "20260720010000"], b"\x01\x03" + b"y" * 90)
+    ring = FakeRing(["20260719010000", "20260720010000"], _fin(b"\x01\x03" + b"y" * 90))
     _install(monkeypatch, ring)
     got = _run(pull_session._pull_once("AA:BB:CC:DD:E0:10", str(tmp_path), "all", 0, None, "0000"))
     assert len(got) == 2 and len(_dat(tmp_path)) == 2
@@ -559,7 +582,7 @@ def test_pull_skips_a_session_already_on_disk_at_the_same_size(tmp_path, monkeyp
     """Idempotency: `which='all'` re-lists every onboard session, so without a skip an auto-pull would
     re-download the whole flash every cycle over a slow BLE link. A .dat already on disk at the device-
     reported size is the same recording → skip, and it must NOT count as a 'new' file."""
-    blob = b"\x01\x03" + b"z" * 90
+    blob = _fin(b"\x01\x03" + b"z" * 90)
     ts = "20260719010000"
     _install(monkeypatch, FakeRing([ts], blob))
     got1 = _run(pull_session._pull_once("AA:BB:CC:DD:E0:10", str(tmp_path), "latest", 0, None, "0000"))
@@ -667,7 +690,7 @@ def test_one_implausible_session_does_not_abandon_the_rest_of_the_flash(tmp_path
     """`which='all'` walks every onboard session, so a single unusable entry must be SKIPPED rather than
     treated as the end of the flash. Breaking out instead hides every night behind the bad one, and it
     fails silently — the caller gets a shorter list, not an error."""
-    blob = b"\x01\x03" + b"z" * 90
+    blob = _fin(b"\x01\x03" + b"z" * 90)
     ring = FakeRing(
         ["20260719010000", "20260720010000"], blob, declared_seq=[0, len(blob)]
     )  # the FIRST session reports a nonsense size
@@ -682,7 +705,7 @@ def test_a_session_already_on_disk_does_not_abandon_the_rest_of_the_flash(tmp_pa
     """The same hazard on the idempotency path, and the likelier one in production: the auto-pull re-lists
     the whole flash every cycle, so the FIRST session is nearly always already on disk. Stopping there
     would mean a new night is never collected at all."""
-    blob = b"\x01\x03" + b"z" * 90
+    blob = _fin(b"\x01\x03" + b"z" * 90)
     first, second = "20260719010000", "20260720010000"
     _install(monkeypatch, FakeRing([first], blob))
     assert len(_run(pull_session._pull_once("AA:BB:CC:DD:E0:10", str(tmp_path), "all", 0, None, "0000"))) == 1
@@ -697,7 +720,7 @@ def test_a_session_already_on_disk_does_not_abandon_the_rest_of_the_flash(tmp_pa
 def test_a_date_only_session_id_is_still_a_plausible_stamp(tmp_path, monkeypatch):
     """8 is the LOW boundary of `8 <= len(ts) <= 14` — a date-only id. It must be accepted; whether such
     a session exists is the device's answer to give, not this guard's."""
-    blob = b"\x01\x03" + b"z" * 90
+    blob = _fin(b"\x01\x03" + b"z" * 90)
     _install(monkeypatch, FakeRing(["20260719010000"], blob))
     got = _run(pull_session._pull_once("AA:BB:CC:DD:E0:10", str(tmp_path), "20260719", 0, None, "0000"))
     assert len(got) == 1 and got[0].endswith("20260719_STORED.dat")
@@ -900,17 +923,16 @@ def test_a_ring_that_does_not_answer_0xE1_still_completes_the_pull(tmp_path, mon
 # already hold can be trusted. These tests drive the four plan actions through the real _pull_once.
 def test_a_completed_download_records_the_full_ledger_lifecycle(tmp_path, monkeypatch):
     """The happy path writes the ledger too: DISCOVERED → DOWNLOADING → VERIFYING → (classified) →
-    COMMITTED. VERIFYING is T3 (last byte received); the classified row is T4. A file
-    with no finalisation trailer classifies PARTIAL, but a size-complete transfer is still committed to
-    the final path — the COMMITTED row is what makes the NEXT run skip it."""
+    COMMITTED. VERIFYING is T3 (last byte received); the classified row is T4. The COMMITTED row is
+    what makes the NEXT run skip it."""
     ts = "20260719010000"
-    blob = b"\x01\x03" + b"z" * 90
+    blob = _fin(b"\x01\x03" + b"z" * 90)
     _install(monkeypatch, FakeRing([ts], blob))
     got = _run(pull_session._pull_once("AA:BB:CC:DD:E0:10", str(tmp_path), "latest", 0, None, "0000"))
     assert len(got) == 1 and got[0].endswith(f"{ts}_STORED.dat")
     rows = inv.load_rows(str(tmp_path / "inventory.jsonl"))
     states = [r["state"] for r in rows if r["session"] == ts]
-    assert states == [inv.DISCOVERED, inv.DOWNLOADING, inv.VERIFYING, inv.PARTIAL, inv.COMMITTED], states
+    assert states == [inv.DISCOVERED, inv.DOWNLOADING, inv.VERIFYING, inv.VERIFIED, inv.COMMITTED], states
     committed = inv.current(rows)[inv.identity(DEV, ts)]
     assert committed["sha256"] == inv.sha256_bytes(blob), "the committed row carries the content hash"
     assert committed["size"] == len(blob)
@@ -997,20 +1019,113 @@ def test_a_finalized_download_classifies_VERIFIED_before_committing(tmp_path, mo
 def test_the_COMMITTED_row_a_CONSUMER_READS_says_whether_the_trailer_PARSED(tmp_path, monkeypatch):
     """🔴 `current()` is LAST-ROW-WINS, so the row a consumer reads is the COMMITTED one, and the
     classifier's verdict sits one position back on a PARTIAL row that nothing re-reads. A size-complete
-    file whose Format-A trailer never parsed is committed on purpose: PARTIAL is the re-pull state, no
-    retry counter bounds a re-pull, and a session the ring never finalised would otherwise cross the
-    link on every pass forever. The commit stays, and the row says which case it was.
+    file whose Format-A trailer never parsed is committed on purpose once a second transfer reads the
+    same bytes: PARTIAL is the re-pull state, no retry counter bounds a re-pull, and a session the ring
+    never finalised would otherwise cross the link on every pass forever. The commit stays, and the row
+    says which case it was.
 
     Without `classified` this assertion is unwritable. The winning row of an unfinalised commit and of
     a finalised one agree on every field except the hash, so no consumer could tell them apart."""
     ts = "20260719010000"
     blob = b"\x01\x03" + b"z" * 90  # the full size the ring reports, and no finalisation trailer
-    _install(monkeypatch, FakeRing([ts], blob))
-    _run(pull_session._pull_once("AA:BB:CC:DD:E0:10", str(tmp_path), "latest", 0, None, "0000"))
+    for want in ([], [f"Wellue_O2Ring-S_{ts}_STORED.dat"]):  # held, then confirmed by the second transfer
+        _install(monkeypatch, FakeRing([ts], blob))
+        _run(pull_session._pull_once("AA:BB:CC:DD:E0:10", str(tmp_path), "latest", 0, None, "0000"))
+        assert _dat(tmp_path) == want
     rows = inv.load_rows(str(tmp_path / "inventory.jsonl"))
     won = inv.current(rows)[inv.identity(DEV, ts)]
     assert won["state"] == inv.COMMITTED, won
     assert won["classified"] == inv.PARTIAL, f"the row a consumer reads must not imply a finalisation nobody saw: {won}"
+
+
+def test_a_LATE_reply_from_one_session_is_never_committed_as_the_next(tmp_path, monkeypatch):
+    """A reply is matched by opcode alone. One that arrives after its wait expired becomes the first chunk of
+    the next session: the declared size, another session's bytes, no trailer. The next pass reads the true
+    bytes, and only those reach the final path."""
+    ts = "20260719010000"
+    true = _fin(b"\x01\x03" + b"z" * 1500)
+
+    class Late(FakeRing):
+        late = b"\x01\x03" + b"L" * 510
+
+        async def write_gatt_char(self, char, frame, response=None):
+            if frame[1] == oxyii.OP_FILE_DATA and self.late:
+                late, self.late = self.late, b""
+                self._reply(oxyii.OP_FILE_DATA, late)
+            await super().write_gatt_char(char, frame, response)
+
+    # The late reply is one whole chunk, so the file reaches its size one chunk early and loses its tail.
+    ring = Late([ts], true + b"\0" * 34, declared=len(true) + 34)
+    _install(monkeypatch, ring)
+    got = _run(pull_session._pull_once("AA:BB:CC:DD:E0:10", str(tmp_path), "latest", 0, None, "0000"))
+    assert ring.late == b"", "the late reply must have been delivered for this to test anything"
+    assert got[0].endswith(".part") and _dat(tmp_path) == []
+    assert open(got[0], "rb").read()[:512] == b"\x01\x03" + b"L" * 510
+
+    _install(monkeypatch, FakeRing([ts], true))
+    got = _run(pull_session._pull_once("AA:BB:CC:DD:E0:10", str(tmp_path), "latest", 0, None, "0000"))
+    assert len(got) == 1 and open(got[0], "rb").read() == true and got[0].endswith("_STORED.dat")
+
+
+def test_two_unlike_transfers_with_no_trailer_are_both_held(tmp_path, monkeypatch):
+    """The hold ends on the same BYTES, not on the second pass."""
+    ts = "20260719010000"
+    for fill in (b"a", b"b"):
+        _install(monkeypatch, FakeRing([ts], b"\x01\x03" + fill * 90))
+        _run(pull_session._pull_once("AA:BB:CC:DD:E0:10", str(tmp_path), "latest", 0, None, "0000"))
+        assert _dat(tmp_path) == [], fill
+        assert _ledger_state(tmp_path, ts) == inv.PARTIAL
+
+
+def test_two_identical_SHORT_transfers_are_never_a_session(tmp_path, monkeypatch):
+    """The same bytes twice confirm a file of the declared size only. A ring that stops at the same offset on
+    each pass serves the same short bytes, and they stay at `.part`."""
+    ts = "20260719010000"
+    for _ in range(2):
+        _install(monkeypatch, FakeRing([ts], b"\x01\x03" + b"z" * 90, declared=4000))
+        _run(pull_session._pull_once("AA:BB:CC:DD:E0:10", str(tmp_path), "latest", 0, None, "0000"))
+        assert _dat(tmp_path) == [] and _ledger_state(tmp_path, ts) == inv.PARTIAL
+
+
+class _DeadLink(FakeRing):
+    """The link drops: `send` raises at the third FILE_DATA."""
+
+    asks = 0
+
+    async def write_gatt_char(self, char, frame, response=None):
+        if frame[1] == oxyii.OP_FILE_DATA:
+            self.asks += 1
+            if self.asks == 3:
+                raise OSError("link is gone")
+        await super().write_gatt_char(char, frame, response)
+
+
+@pytest.mark.parametrize("before, after", [(None, 1024), (40, 1024), (1024, 1024), (2000, 2000)])
+def test_a_link_that_dies_in_the_transfer_leaves_the_longer_part(tmp_path, monkeypatch, before, after):
+    """The bytes in memory go to `.part` before the error goes up. A part that already holds as much stays."""
+    ts = "20260719010000"
+    blob = _fin(b"\x01\x03" + b"z" * 3000)
+    part = tmp_path / f"Wellue_O2Ring-S_{ts}_STORED.dat.part"
+    if before is not None:
+        part.write_bytes(b"p" * before)
+    _install(monkeypatch, _DeadLink([ts], blob))
+    with pytest.raises(OSError, match="link is gone"):
+        _run(pull_session._pull_once("AA:BB:CC:DD:E0:10", str(tmp_path), "latest", 0, None, "0000"))
+    assert part.read_bytes() == (blob[:1024] if (before or 0) < after else b"p" * before)
+    assert _dat(tmp_path) == [] and _ledger_state(tmp_path, ts) == inv.DOWNLOADING
+
+    _install(monkeypatch, FakeRing([ts], blob))
+    got = _run(pull_session._pull_once("AA:BB:CC:DD:E0:10", str(tmp_path), "latest", 0, None, "0000"))
+    assert open(got[0], "rb").read() == blob and got[0].endswith("_STORED.dat"), "and the next pass commits it"
+
+
+def test_a_link_that_dies_before_the_first_byte_writes_no_part(tmp_path, monkeypatch):
+    ring = _DeadLink(["20260719010000"], b"\x01\x03" + b"z" * 3000)
+    ring.asks = 2
+    _install(monkeypatch, ring)
+    with pytest.raises(OSError, match="link is gone"):
+        _run(pull_session._pull_once("AA:BB:CC:DD:E0:10", str(tmp_path), "latest", 0, None, "0000"))
+    assert [f for f in os.listdir(tmp_path) if "STORED" in f] == []
 
 
 def test_the_COMMITTED_row_of_a_FINALISED_pull_carries_the_VERIFIED_verdict(tmp_path, monkeypatch):
@@ -1083,7 +1198,7 @@ def test_a_leftover_part_forces_a_repull_and_is_never_adopted(tmp_path, monkeypa
     """REPULL over debris: an unfinalised `.part` from an interrupted transfer plus a PARTIAL ledger row.
     plan() re-pulls — a `.part`'s size proves nothing — and the fresh, complete transfer commits."""
     ts = "20260723050000"
-    blob = b"\x01\x03" + b"z" * 90
+    blob = _fin(b"\x01\x03" + b"z" * 90)
     (tmp_path / f"Wellue_O2Ring-S_{ts}_STORED.dat.part").write_bytes(b"z" * 40)  # a short leftover
     _seed(tmp_path, inv.make_row(DEV, ts, inv.PARTIAL, size=40, at=1.0))
     ring = FakeRing([ts], blob)
@@ -1125,7 +1240,7 @@ def test_a_truncated_transfer_is_recorded_PARTIAL_and_re_pulled_next_run(tmp_pat
     """The .part discipline expressed through the ledger: a short pull keeps its `.part`, lands a PARTIAL
     row (not COMMITTED), and the NEXT run re-downloads it to completion."""
     ts = "20260724060000"
-    blob = b"\x01\x03" + b"p" * 4000
+    blob = _fin(b"\x01\x03" + b"p" * 4000)
     ring = FakeRing([ts], blob, declared=len(blob), chunk=512)
     _install(monkeypatch, ring)
     real_wait = pull_session._wait
@@ -1182,7 +1297,7 @@ def test_which_NEW_pulls_only_what_the_ledger_does_not_already_hold(tmp_path, mo
     row exists for it."""
     import oxy_inventory as INV
 
-    blob = b"\x01\x03" + bytes(range(256)) * 8
+    blob = _fin(b"\x01\x03" + bytes(range(256)) * 8)
     ledger = os.path.join(str(tmp_path), "inventory.jsonl")
     INV.append_row(ledger, {"session": "20260828232644", "state": INV.COMMITTED, "id": "x/20260828232644"})
     INV.append_row(ledger, {"session": "20260829015107", "state": INV.DISCOVERED, "id": "x/20260829015107"})

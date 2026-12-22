@@ -34,10 +34,10 @@ import oxy_transfer
 import oxyii
 import pull_session
 
-from test_pull_session import DEV, FakeRing, _install, _run
+from test_pull_session import DEV, FakeRing, _install, _run, _fin
 
 ADDR = "AA:BB:CC:DD:E0:10"
-BLOB = b"\x01\x03" + b"z" * 90
+BLOB = _fin(b"\x01\x03" + b"z" * 90)
 
 
 def _bound_data_waits(monkeypatch, limit=8):

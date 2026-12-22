@@ -213,6 +213,14 @@ def test_push_night_not_verified_when_the_recheck_still_lists_items(monkeypatch)
     assert r["ok"] is True and r["verified"] is False and "not confirmed" in r["detail"]
 
 
+def test_push_night_names_the_first_three_items_that_the_recheck_lists(monkeypatch):
+    """The log held a count and no item, so 711 lines of it could not say which file was behind."""
+    items = [f"<f+++++++++ {n}.txt" for n in "abcd"]
+    _fake_run(monkeypatch, [(0, "sent 10 bytes"), (0, "\n".join(items))])
+    r = _run(stg.push_night("/srv/x", stg.validate(RSYNC)))
+    assert r["detail"].endswith("still lists 4 item(s) — not confirmed: " + "; ".join(items[:3]))
+
+
 # ── test_target ─────────────────────────────────────────────────────────────────────────────────────
 def test_test_target_for_a_mount_defers_to_dest_status(monkeypatch):
     monkeypatch.setattr(
@@ -433,3 +441,20 @@ def test_test_target_falls_back_to_the_exit_code_when_ssh_said_nothing(monkeypat
     _fake_run(monkeypatch, [(0, "rsync 3.2.7"), (124, "")])
     r = _run(stg.test_target(stg.validate(RSYNC)))
     assert r["detail"] == "ssh exit 124"
+
+
+def test_a_folder_whose_time_alone_differs_is_not_a_pending_item():
+    """The `.archived` marker moves the time of its own night folder, so each archived night read as pending."""
+    out = "sending incremental file list\n.d..t...... ./\n.d..t...... 2026-01-02/\n\nsent 80 bytes\ntotal size is 9\n"
+    assert stg._pending_items(out) == []
+
+
+def test_a_folder_or_a_file_the_remote_lacks_is_still_pending():
+    out = "cd+++++++++ 2026-01-02/\n<f+++++++++ a.txt\n.f..t...... b.txt\n.d..t...... ./\n"
+    assert stg._pending_items(out) == ["cd+++++++++ 2026-01-02/", "<f+++++++++ a.txt", ".f..t...... b.txt"]
+
+
+def test_a_mount_unit_refuses_a_host_that_ends_in_a_newline():
+    t = {"protocol": "nfs", "mountpoint": "/mnt/nas", "host": "nas.local\n", "share": "/x"}
+    with pytest.raises(stg.StorageError, match="invalid host"):
+        stg.mount_unit(t)

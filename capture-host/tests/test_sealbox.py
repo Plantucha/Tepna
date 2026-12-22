@@ -71,6 +71,15 @@ def test_a_failed_private_write_leaves_no_tmp_behind(tmp_path, monkeypatch):
     assert os.listdir(kd) == []
 
 
+def test_a_tmp_that_a_killed_writer_left_does_not_stop_the_next_write(tmp_path):
+    p = tmp_path / "x"
+    (tmp_path / "x.tmp").write_bytes(b"half of an old ke")
+    os.chmod(tmp_path / "x.tmp", 0o644)
+    sealbox._write_private_0600(str(p), b"new")
+    assert p.read_bytes() == b"new" and os.listdir(tmp_path) == ["x"]
+    assert stat.S_IMODE(os.stat(p).st_mode) == 0o600, "the old file's mode must not survive"
+
+
 # ── (2) card store ───────────────────────────────────────────────────────────────────────────────────
 
 

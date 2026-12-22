@@ -19,11 +19,11 @@ import json
 import oxy_inventory as inv
 import oxyii
 import pull_session
-from test_pull_session import DEV, FakeRing, _install
+from test_pull_session import DEV, FakeRing, _install, _fin
 
 ADDR = "AA:BB:CC:DD:E0:10"
 TS = "20260829030105"
-BLOB = bytes([0x01, 0x03, 0, 0, 0, 0, 0, 0, 0x04, 0x00]) + bytes([96, 50, 0]) * 60 + bytes(48)
+BLOB = _fin(bytes([0x01, 0x03, 0, 0, 0, 0, 0, 0, 0x04, 0x00]) + bytes([96, 50, 0]) * 60 + bytes(48))
 
 
 class MuteIdentityRing(FakeRing):
