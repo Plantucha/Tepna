@@ -442,10 +442,23 @@ function sa2Nights(seen, CpapEdf) {
 function ringSpo2(dir, night) {
   const p = path.join(dir, night, `OxyDex_${night}.node-export.json`);
   if (!fs.existsSync(p)) return null;
-  const d = JSON.parse(fs.readFileSync(p, 'utf8'));
+  return ringSpo2Of(JSON.parse(fs.readFileSync(p, 'utf8')));
+}
+
+function ringSpo2Of(d) {
   const ts = d.timeseries && d.timeseries.spo2;
   if (!ts || !ts.values || !ts.values.length) return null;
-  return { hz: ts.hz || 1, t0Ms: (d.recording && d.recording.startEpochMs) || 0, values: ts.values };
+  return { hz: ts.hz || 1, t0Ms: startOrNull(d.recording && d.recording.startEpochMs), values: ts.values };
+}
+
+/** ∅ A start stamp, or `null`. An absent stamp never becomes 0, which reads as a real instant. */
+function startOrNull(v) {
+  return typeof v === 'number' && isFinite(v) && v > 0 ? v : null;
+}
+
+/** Seconds from the ring start to the SA2 start, or `null` when either start has no stamp. */
+function stampOffsetSec(sa2T0Ms, ringT0Ms) {
+  return sa2T0Ms == null || ringT0Ms == null ? null : Math.round((sa2T0Ms - ringT0Ms) / 1000);
 }
 
 /* ── selftest ──────────────────────────────────────────────────────────── */
@@ -625,6 +638,13 @@ function selftest() {
   ok('the SA2 walk keeps every file it could read', sa2Seen.size === 2, `${sa2Seen.size} file(s)`);
   ok('…and names the subtree it could not enter', sa2Unread.length === 1 && /^\/r\/b: EACCES/.test(sa2Unread[0]), JSON.stringify(sa2Unread));
 
+  // ── ∅ an absent start stamp is null, and the offset over it is null too
+  const ringWith = (recording) => ringSpo2Of({ recording, timeseries: { spo2: { hz: 1, values: [96] } } }).t0Ms;
+  ok('a ring export with no start stamp keeps null, never 0', ringWith({ startEpochMs: null }) === null && ringWith(undefined) === null);
+  ok('…and a real start stamp passes unchanged', ringWith({ startEpochMs: 1780000000000 }) === 1780000000000);
+  ok('the offset is null when either start has no stamp', stampOffsetSec(1780000000000, null) === null && stampOffsetSec(null, 1780000000000) === null);
+  ok('…and two equal stamps give a real offset of 0', stampOffsetSec(1780000000000, 1780000000000) === 0 && stampOffsetSec(1780000060000, 1780000000000) === 60);
+
   // ── guardrail: nothing here averages the two sources
   ok('no fused/averaged SpO₂ is produced (MULTI-SENSOR-DERIVATIONS §2.2)', typeof globalThis.fuseSpo2 === 'undefined');
 
@@ -744,6 +764,7 @@ function run() {
   let skippedNoRing = 0;
   let skippedNoAlign = 0;
   let skippedNoPairs = 0;
+  const noStamp = [];
   for (const [night, sess] of [...nights].sort()) {
     if (only && night !== only) continue;
     const ring = ringSpo2(ringDir, night);
@@ -763,7 +784,12 @@ function run() {
     const hz = 1;
     // put both on a common index origin using their own stamps, then let the
     // sweep absorb whatever the CPAP clock is wrong by
-    const offsetSec = s0.t0Ms != null && ring.t0Ms ? Math.round((s0.t0Ms - ring.t0Ms) / 1000) : 0;
+    const offsetSec = stampOffsetSec(s0.t0Ms, ring.t0Ms);
+    if (offsetSec == null) {
+      /* ∅ An offset of 0 here printed a lag with no stamp behind it. */
+      noStamp.push(`${night} (${[s0.t0Ms == null && 'SA2', ring.t0Ms == null && 'ring'].filter(Boolean).join(' and ')})`);
+      continue;
+    }
     const ringShifted = offsetSec >= 0 ? ring.values.slice(offsetSec) : new Array(-offsetSec).fill(null).concat(ring.values);
     const ag = agreeNight(s0.values, ringShifted, hz, MAX_LAG_MIN * 60);
     if (ag.why === 'no-align') {
@@ -799,6 +825,7 @@ function run() {
   if (skippedNoRing) console.log(`  ${skippedNoRing} night(s) skipped: no ring timeseries.spo2 for the night.`);
   if (skippedNoAlign) console.log(`  ${skippedNoAlign} night(s) skipped: the lag sweep found no lag with 600 or more paired real samples.`);
   if (skippedNoPairs) console.log(`  ${skippedNoPairs} night(s) skipped: the aligned pairs gave no Bland–Altman result.`);
+  if (noStamp.length) console.log(`  ${noStamp.length} night(s) skipped, no stamp on a start: ${noStamp.join(', ')}.`);
   if (!compared) {
     console.log('  (no night had BOTH real SA2 saturations and a ring timeseries.spo2)');
     /* §∅: a pass asked for an agreement and produced none. It refuses rather than exiting 0 over
