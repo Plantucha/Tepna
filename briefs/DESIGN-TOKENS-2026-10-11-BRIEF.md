@@ -2,7 +2,7 @@
 Copyright 2026 Michal Planicka
 SPDX-License-Identifier: Apache-2.0
 -->
-**Status:** PROPOSED (triaged 2026-11-04 (Magpie): **not built.** `ans-design.css` carries none of §2's `--st-*` tokens, and the pilot's own palette still sits in `capture-host/monitor.html`'s `#view-nights` block with its light twin beside it. Every later §6 item reads off those tokens, so the own-palette count, the hue-alone scan and the owner's approval of a restyled app all wait behind the first one. The sequencing ruling still holds: this is spine work, and nothing else should touch shared CSS first) · **Created:** 2026-10-11 · **Owner ask:** 2026-10-11 ("graphically update all html pages in same manner like you did nights, more readable, not crowded, unify color pallets, make it pretty, futuristic design, old limits still apply") · **Pilot:** the monitor's Nights view, PR #3445 · **Sequencing:** Kestrel's ruling 2026-10-11 (spine work; nothing else touches shared CSS before this lands)
+**Status:** IN-PROGRESS — 2026-12-22 (steps 1 to 3 of §5 are BUILT: §2 is in `ans-design.css`, and the Nights view in `capture-host/monitor.html` reads the `--st-*` tokens. The test group "Status tokens" holds the two copies equal. Step 4 and step 5 are open. `PulseDex.src.html`, `OverDex.src.html` and `Data Unifier.src.html` do not link the sheet, so they do not carry the tokens yet) · **Created:** 2026-10-11 · **Owner ask:** 2026-10-11 ("graphically update all html pages in same manner like you did nights, more readable, not crowded, unify color pallets, make it pretty, futuristic design, old limits still apply") · **Pilot:** the monitor's Nights view, PR #3445 · **Sequencing:** Kestrel's ruling 2026-10-11 (spine work; nothing else touches shared CSS before this lands)
 
 # One look for every page: the design tokens and the rules that come with them
 
@@ -51,6 +51,7 @@ We lift these from the Nights view's one block (`#view-nights { --n-* }`, PR #34
 --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 ```
 
+- **`--st-unk` in the light theme:** §2 of the sheet sets it again. An alias on `:root` keeps the dark `--text3`.
 - **Light theme:** `--st-hatch: rgba(0,0,0,.10)`, `--st-track: rgba(0,0,0,.08)`, `--st-hover: rgba(14,158,145,.08)`, in §1's existing light block.
 - **The glyphs are part of the contract,** fixed as `✓ ◐ ✕ ● ? –`. No two states share one, which is what lets a colour-blind reader, or a grey printout, read status.
 - **No new hues.** Every status token points at an existing §1 colour. We reach "Futuristic" by treatment, not by more colours (§3).

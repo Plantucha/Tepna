@@ -867,6 +867,7 @@ function readSources() {
        set is DERIVED from ans-design.css's from-opacity:0 keyframes, so a newly-animated selector
        fails until it is guarded. Must be listed in BOTH lanes or the scan reads nothing in one. */
     'ans-design.css',
+    'capture-host/monitor.html',
     'entrance-guard.js',
     'nsrr-adapter.js',
     'odi-bias-analysis.js',
