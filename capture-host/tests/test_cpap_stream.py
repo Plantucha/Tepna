@@ -3673,6 +3673,20 @@ def test_CONTROL_a_session_whose_sinks_close_counts_no_error(caplog):
     assert not [r for r in caplog.records if "did not close" in r.getMessage()]
 
 
+def test_a_sink_that_fails_to_open_closes_only_the_sinks_before_it():
+    """The pump has not begun at that point, so its own end steps cannot close them."""
+    import cpap_continuity
+
+    class NoOpen(_EndSink):
+        def open(self, *_a):
+            raise OSError(28, "disk is full")
+
+    first, bad, later = _EndSink(), NoOpen(), _EndSink()
+    with pytest.raises(OSError, match="disk is full"):
+        _one_session(cpap_continuity.ContinuityTracker(), "2026-01-10", [first, bad, later])
+    assert (first.closes, bad.closes, later.closes) == (1, 0, 0)
+
+
 def test_a_start_that_fails_after_the_connect_closes_the_link_and_the_sinks():
     """The AS11 allows one link. A link that no session owns declines each later user of the CPAP."""
 

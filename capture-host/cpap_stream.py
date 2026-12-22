@@ -227,8 +227,12 @@ async def stream_to_bus(
         bus.register(key, label, unit, fs, chans=1)
     counters = GapCounters()  # P3 gap accounting: frame classification + sink-write failures
     sinks = list(extra_sinks or ())
-    for s in sinks:
-        s.open(channels, fs)
+    for n, s in enumerate(sinks):
+        try:
+            s.open(channels, fs)
+        except BaseException:
+            _close_each(sinks[:n])  # the pump has not begun, so its own `finally` cannot close these
+            raise
     delivered = 0
     clean = False  # set True only if the batch loop ends without raising
     observed_ms = None  # §2 — the device's OWN interval, authoritative once seen
