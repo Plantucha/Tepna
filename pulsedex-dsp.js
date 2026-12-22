@@ -742,47 +742,77 @@
   // Periodic-breathing index from the RR tachogram: power concentration in the
   // 0.01–0.05 Hz band (30–100 s cycle) relative to total LF/VLF — the cyclic-HR
   // signature of high-altitude periodic breathing / Cheyne-Stokes.
-  function periodicBreathingIndex(a) {
-    const N = a.length;
-    if (N < 120) return null;
-    const t = [];
-    let acc = 0;
-    for (let i = 0; i < N; i++) {
-      t.push(acc / 1000);
-      acc += a[i];
+  /* PDJ-2 (Rook #18940) — THE INDEX IS READ IN 5-MINUTE WINDOWS. One spectrum of the full night, read at
+     48 frequencies, missed a cycle with a fixed period: its narrow line fell between two of them, and the
+     index fell from 1 at 1 h to 0.2 at 8 h. In a window of 300 s, a grid of 1/(2·span) misses no line. The
+     three bands share that grid, so the band power is always a part of the total. */
+  const PB_WIN_SEC = 300;
+  /** The band powers of one window: detrended, with a Hann taper. @param {number[]} v */
+  function _pbWindow(v) {
+    const n = v.length,
+      t = new Float64Array(n),
+      x = new Float64Array(n);
+    let span = 0;
+    for (let i = 0; i < n; i++) {
+      t[i] = span;
+      span += v[i] / 1000;
     }
-    const dt = linfit(t, a),
-      x = a.map((v, i) => v - (dt.slope * t[i] + dt.intercept));
-    const band = (lo, hi) => {
-      let p = 0;
-      const nf = 48,
-        df = (hi - lo) / (nf - 1);
-      for (let k = 0; k < nf; k++) {
-        const w = 2 * Math.PI * (lo + k * df);
-        let cs = 0,
-          ss = 0,
-          cc = 0,
-          sc2 = 0;
-        for (let i = 0; i < N; i++) {
-          const c = Math.cos(w * t[i]),
-            s = Math.sin(w * t[i]);
-          cs += x[i] * c;
-          ss += x[i] * s;
-          cc += c * c;
-          sc2 += s * s;
-        }
-        p += ((cs * cs) / (cc || 1) + (ss * ss) / (sc2 || 1)) * 0.5 * df;
-      } // ×df → integrated power, bands comparable
-      return p;
-    };
-    const pb = band(0.01, 0.05),
-      lf = band(0.04, 0.15),
-      tot = band(0.003, 0.4);
-    /* ∅ API sweep F039 — a series with no power in any band has no band fraction. `|| 1` made the
-       undefined fraction read 0, so the index refuses as it does below 120 intervals. */
-    if (!(tot > 0)) return null;
-    const frac = Math.min(1, pb / tot);
-    return { frac: +frac.toFixed(3), strong: frac > 0.4 && pb > lf }; // PB dominates the low band
+    const dt = linfit(Array.from(t), v);
+    for (let i = 0; i < n; i++) x[i] = (v[i] - (dt.slope * t[i] + dt.intercept)) * (0.5 - 0.5 * Math.cos((2 * Math.PI * t[i]) / span));
+    const df = 1 / (2 * span);
+    let pb = 0,
+      lf = 0,
+      tot = 0;
+    for (let k = Math.ceil(0.003 / df); k * df <= 0.4; k++) {
+      const f = k * df,
+        w = 2 * Math.PI * f;
+      let cs = 0,
+        ss = 0;
+      for (let i = 0; i < n; i++) {
+        cs += x[i] * Math.cos(w * t[i]);
+        ss += x[i] * Math.sin(w * t[i]);
+      }
+      const p = cs * cs + ss * ss;
+      tot += p;
+      if (f >= 0.01 && f <= 0.05) pb += p;
+      if (f >= 0.04 && f <= 0.15) lf += p;
+    }
+    return { pb, lf, tot };
+  }
+  /** `frac` is the median band share of the windows, `strongShare` the share of windows that the band
+   *  dominates. `strong` needs half of them. @param {number[]} a clean intervals, ms */
+  function periodicBreathingIndex(a) {
+    if (a.length < 120) return null;
+    const segs = [];
+    let seg = [],
+      sec = 0;
+    for (let i = 0; i < a.length; i++) {
+      seg.push(a[i]);
+      sec += a[i] / 1000;
+      if (sec >= PB_WIN_SEC) {
+        segs.push(seg);
+        seg = [];
+        sec = 0;
+      }
+    }
+    if (!segs.length) segs.push(seg); // a record below 5 min is one window
+    const fr = [];
+    let nStrong = 0;
+    for (const s of segs) {
+      const w = _pbWindow(s);
+      /* ∅ API sweep F039 — a window with no power in any band has no band fraction. A series with no
+         such window has no index, as it has none below 120 intervals. */
+      if (!(w.tot > 1e-9)) continue;
+      const f = w.pb / w.tot;
+      fr.push(f);
+      if (f > 0.4 && w.pb > w.lf) nStrong++;
+    }
+    if (!fr.length) return null;
+    fr.sort((x, y) => x - y);
+    const h = fr.length >> 1,
+      frac = fr.length % 2 ? fr[h] : (fr[h - 1] + fr[h]) / 2,
+      strongShare = nStrong / fr.length;
+    return { frac: +frac.toFixed(3), strong: strongShare >= 0.5, strongShare: +strongShare.toFixed(3), windows: fr.length };
   }
   /* AN UNCOMPUTABLE INDEX IS `null`, NEVER 0 (DEEP-AUDIT-V §2.6 F16 — bug class 3).
      These three shared one shape: a divide-by-zero / absent-input guard whose fallback was `0`, and

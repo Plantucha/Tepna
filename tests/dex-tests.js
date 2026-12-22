@@ -180707,6 +180707,32 @@
       for (var j = 0; j < 240; j++) wave.push(1000 + 60 * Math.sin((2 * Math.PI * j) / 30));
       var pbw = P.periodicBreathingIndex(wave);
       T.ok('F039 · CONTROL · a varying series still reads a fraction in [0, 1]', pbw && typeof pbw.frac === 'number' && pbw.frac >= 0 && pbw.frac <= 1, JSON.stringify(pbw));
+      /* PDJ-2 (Rook #18940) — one cycle gives one index at each record length. */
+      var _pbSeed = 7;
+      var _pbU = function () {
+        _pbSeed = (_pbSeed * 16807) % 2147483647;
+        return _pbSeed / 2147483647;
+      };
+      var _pbRec = function (hours, amp, period) {
+        var out = [],
+          t = 0;
+        while (t < hours * 3600) {
+          var y = 1000 + amp * Math.sin((2 * Math.PI * t) / period) + 30 * Math.sin(2 * Math.PI * 0.25 * t) + (_pbU() + _pbU() + _pbU() - 1.5) * 50;
+          out.push(y);
+          t += y / 1000;
+        }
+        return out;
+      };
+      var _pbShort = P.periodicBreathingIndex(_pbRec(0.25, 100, 60)),
+        _pbLong = P.periodicBreathingIndex(_pbRec(8, 100, 60)),
+        _pb50 = P.periodicBreathingIndex(_pbRec(8, 100, 50)),
+        _pbNone = P.periodicBreathingIndex(_pbRec(8, 0, 60)),
+        _pbHalf = P.periodicBreathingIndex(_pbRec(2.2, 100, 60).concat(_pbRec(2, 0, 60)));
+      T.ok('PDJ-2 · a fixed 60 s cycle reads within 0.1 at 0.25 h and at 8 h', Math.abs(_pbShort.frac - _pbLong.frac) < 0.1, _pbShort.frac + ' and ' + _pbLong.frac);
+      T.ok('PDJ-2 · …near its true share of 0.82, and it raises the banner', Math.abs(_pbLong.frac - 0.82) < 0.1 && _pbLong.strong === true, JSON.stringify(_pbLong));
+      T.ok('PDJ-2 · a fixed 50 s cycle raises the banner on a full night', _pb50.strong === true, JSON.stringify(_pb50));
+      T.ok('PDJ-2 · a cycle on just over half of the record raises the banner', _pbHalf.strong === true && _pbHalf.strongShare < 0.6, JSON.stringify(_pbHalf));
+      T.ok('PDJ-2 · CONTROL · no cycle reads a low index and no banner', _pbNone.frac < 0.15 && _pbNone.strong === false, JSON.stringify(_pbNone));
       // F036 — SD1/SD2 refuse on their own input.
       var v = [];
       for (var k = 0; k < 12; k++) v.push(1000 + (k % 5) * 20 - 40);
