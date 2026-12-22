@@ -164661,6 +164661,17 @@
         JSON.stringify([spec.hasData, spec.medianBrpm == null, spec.reason]),
         '[false,true,"no-periodicity"]'
       );
+      /* ONE COUNT OF QUANTISATION BREAKS THE CONJUNCTION (Swift #19277). A sensor at rest on a table, with
+         z one count higher in 2 % of the samples, has zero crossings, so the effort refusal does not
+         fire. The card read 19.0 br/min and 440 breaths beside an amplitude of 0.0000 g. */
+      var lcg = 7,
+        flip = flat.map(function (r) {
+          lcg = (Math.imul(lcg, 1664525) + 1013904223) >>> 0;
+          return { relNs: r.relNs, tMs: r.tMs, x: 30, y: 40, z: lcg / 4294967296 < 0.02 ? 1001 : 1000 };
+        });
+      var effFlip = MD.respiratoryEffort(flip, t0K, secK, 'mg') || {};
+      // The name is the witness: the effort refusal would have said `no-respiratory-effort`.
+      T.eq('🔴 a sensor on a table with one count of noise gives no rate, and the reason is named', JSON.stringify([effFlip.rateBrpm, effFlip.respRateReason]), '[null,"no-periodicity"]');
       T.eq('and the plain call now refuses it by name', (MD.respiratoryRate(flat, t0K, 'mg') || {}).reason, 'no-respiratory-effort');
 
       // the self-contradiction that identified the row
