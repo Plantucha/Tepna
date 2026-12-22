@@ -462,3 +462,52 @@ def test_every_FAILURE_shape_names_its_verb_under_the_key_the_success_uses():
         "error": "helper did not return within 30s",
     }
     assert dc.run("restart", runner=_Ran(3)) == {"ok": False, "verb": "restart", "exit": 3, "error": "helper failed"}
+
+
+# ── the helper answered, or did not start: a result in each case ───────────────────────────────────
+def test_one_byte_that_is_not_utf8_does_not_raise_after_the_helper_ran():
+    """The real `subprocess.run` decodes. A strict decoder raised after the helper had restarted the unit."""
+    import subprocess
+
+    def runner(argv, **kw):
+        code = "import sys; sys.stdout.buffer.write(b'done \\xff'); sys.exit(0)"
+        return subprocess.run([sys.executable, "-c", code], **kw)
+
+    got = dc.run("restart", runner=runner)
+    assert got == {"ok": True, "verb": "restart", "detail": "done \ufffd"}
+
+
+@pytest.mark.parametrize("err", [PermissionError(13, "Permission denied"), BlockingIOError(11, "Try again")])
+def test_a_helper_that_cannot_start_is_a_result_and_not_an_exception(err):
+    def runner(argv, **kw):
+        raise err
+
+    got = dc.run("restart", runner=runner)
+    assert got["ok"] is False and got["verb"] == "restart"
+    assert got["error"] == f"the helper did not start: {type(err).__name__}: {err.strerror}"
+
+
+def test_an_error_with_no_text_of_its_own_still_names_its_type():
+    def runner(argv, **kw):
+        raise OSError("odd")
+
+    assert dc.run("restart", runner=runner)["error"] == "the helper did not start: OSError: odd"
+
+
+def test_only_a_line_of_sudo_names_an_absent_grant():
+    other = dc.run("deploy", runner=_Ran(1, "fetch failed: no password for the remote\nsee sudo: section"))
+    assert "NOPASSWD" not in other["error"]
+    for line in ("sudo: a password is required", "step 1\n  Sorry, user x is not allowed to execute this"):
+        assert "NOPASSWD" in dc.run("deploy", runner=_Ran(1, line))["error"], line
+
+
+@pytest.mark.parametrize("value", ["1-2\n", "11-1.2\n", "1-2 ", "\n1-2"])
+def test_a_usb_port_with_a_newline_is_refused(value):
+    with pytest.raises(dc.VerbError):
+        dc.coerce_usb_port(value)
+
+
+@pytest.mark.parametrize("value", [True, False])
+def test_a_json_true_is_not_a_number_of_minutes(value):
+    with pytest.raises(dc.VerbError, match="whole number"):
+        dc.coerce_minutes(value)

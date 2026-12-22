@@ -68,7 +68,7 @@ def test_a_symlink_into_production_is_refused_by_realpath_not_by_spelling(tmp_pa
 def _cfg(tmp_path, root="/srv/tepna"):
     p = tmp_path / "config.yaml"
     p.write_text(
-        f"root: {root}\ndevices: []\nalerts:\n  enabled: true\n  webhook_url: https://example.invalid/x\ncpap:\n  enabled: true\n"
+        f"root: {root}\ndevices:\n  - address: AA:BB:CC:DD:EE:01\nalerts:\n  enabled: true\n  webhook_url: https://example.invalid/x\ncpap:\n  enabled: true\n"
     )
     return str(p)
 
@@ -257,6 +257,14 @@ class _FakeClient:
         self.notify_args = (a, kw)
 
 
+async def _feed(client_class, address, n):
+    """One link of `n` ECG frames through the shim, as the daemon opens it: a new client for each link."""
+    c = client_class(address)
+    await c.start_notify(pmd.PMD_DATA, lambda s, d: None)
+    for i in range(n):
+        c.notifies[pmd.PMD_DATA](0, bytearray(frame(pmd.ECG, i)))
+
+
 def test_the_shim_wraps_only_the_pmd_data_char_of_a_targeted_device(tmp_path):
     plan = A.Plan(["AA:BB:CC:DD:EE:01"], offset_ns=500)
     truth = A.TruthWriter(str(tmp_path / "t.jsonl"), plan, NOW)
@@ -291,7 +299,7 @@ def test_the_shim_drops_frames_and_counts_frame_indices_per_client(tmp_path):
         c.notifies[pmd.PMD_DATA.upper()](0, bytearray(frame(pmd.ECG, i)))
     truth.close()
     expected_drops = sum(A.drop_decision(11, "AA:BB:CC:DD:EE:01", i, 0.5) for i in range(200))
-    assert len(delivered) == 200 - expected_drops and truth.rows == expected_drops and c._inj_index == 200
+    assert len(delivered) == 200 - expected_drops and truth.rows == expected_drops
 
 
 def test_a_device_object_with_an_address_attribute_is_targeted_by_that_address(tmp_path):
@@ -335,6 +343,7 @@ def test_run_writes_the_derived_config_and_truth_then_runs_capture_main_with_the
     async def fake_main():
         calls["argv"] = list(sys.argv)
         calls["client"] = fake_bleak.BleakClient
+        await _feed(fake_bleak.BleakClient, "AA:BB:CC:DD:EE:01", 50)
 
     fake_capture = types.SimpleNamespace(main=fake_main, _now=lambda: NOW)
     monkeypatch.setitem(sys.modules, "bleak", fake_bleak)
@@ -528,6 +537,7 @@ def _fake_daemon(monkeypatch):
     async def fake_main():
         calls["argv"] = list(sys.argv)
         calls["client"] = fake_bleak.BleakClient
+        await _feed(fake_bleak.BleakClient, "AA:BB:CC:DD:EE:01", 50)
 
     monkeypatch.setitem(sys.modules, "bleak", fake_bleak)
     monkeypatch.setitem(sys.modules, "capture", types.SimpleNamespace(main=fake_main, _now=lambda: NOW))
@@ -576,6 +586,7 @@ def test_a_second_night_into_a_root_that_already_exists_runs(tmp_path, monkeypat
     (root / "a-leftover-night.txt").write_text("x")
     argv = ["--config", _cfg(tmp_path), "--root", str(root), "--device", "AA:BB:CC:DD:EE:01", "--drop-p", "0.2"]
     assert A.run(argv) == 0
+    _fake_daemon(monkeypatch)  # a second night is a second process, so its client class is not wrapped twice
     assert A.run(argv) == 0
     truths = [f for f in os.listdir(root) if f.startswith("INJECTION-TRUTH-")]
     assert len(truths) >= 1 and (root / "a-leftover-night.txt").exists()
@@ -608,3 +619,108 @@ def test_the_loss_sequence_is_a_pinned_function_of_the_UPPER_cased_address(tmp_p
             if int.from_bytes(hashlib.sha256(f"7:AA:BB:CC:DD:EE:01:{i}".encode()).digest()[:8], "big") / 2**64 < 0.5
         ]
         assert got == want, addr
+
+
+# ── one frame index for each address, over all its links ───────────────────────────────────────────
+def test_a_second_link_goes_on_with_the_frame_index_of_the_first(tmp_path):
+    """The daemon makes a new client for each link. With the index in the client, two links gave two truth
+    rows for one key and lost the same frame numbers; one link of the same length gave neither."""
+    plan = A.Plan(["AA:BB:CC:DD:EE:01", "AA:BB:CC:DD:EE:02"], drop_p=0.3, seed=11)
+    truth = A.TruthWriter(str(tmp_path / "t.jsonl"), plan, NOW)
+    Client = A.make_client_class(_FakeClient, plan, truth, lambda: NOW)
+    asyncio.run(_feed(Client, "AA:BB:CC:DD:EE:01", 100))
+    asyncio.run(_feed(Client, "aa:bb:cc:dd:ee:01", 100))  # the same address in the other letter case
+    asyncio.run(_feed(Client, "AA:BB:CC:DD:EE:02", 40))
+    truth.close()
+    rows = [json.loads(x) for x in (tmp_path / "t.jsonl").read_text().splitlines()[1:]]
+    for address, n in (("AA:BB:CC:DD:EE:01", 200), ("AA:BB:CC:DD:EE:02", 40)):
+        assert [r["i"] for r in rows if r["address"] == address] == [
+            i for i in range(n) if A.drop_decision(11, address, i, 0.3)
+        ], address
+
+
+# ── the derived config holds no production place ───────────────────────────────────────────────────
+def test_no_path_of_the_daemon_leads_out_of_the_adversarial_root():
+    prod = {
+        "root": "/srv/tepna",
+        "alerts": {"enabled": True, "webhook_url": "https://x.invalid", "board_webhook_url": "https://y.invalid"},
+        "cpap": {
+            "enabled": True,
+            "dest_subdir": "captures/cpap",
+            "ble_stream": {"enabled": True, "edf_dir": "/srv/tepna/edf", "raw_record_dir": "~/raw"},
+            "spool_pull": {"enabled": True, "root": "/srv/tepna/spool"},
+            "wifi": {"ssid": "card"},
+        },
+        "qc": {"stitch_dir": "/mnt/derived/stitched", "keep": 3},
+        "archive": {"enabled": True, "dest": "/mnt/nas/tepna"},
+        "seal": {"enabled": True, "outbox": "/srv/tepna/outbox", "key_dir": "/srv/tepna/keys"},
+        "pmd_probe": {"path": "/srv/tepna/probe.jsonl"},
+        "heap": {"request_path": "captures/../../tepna/heap"},
+        "radio_clock": {"port": "/dev/ttyUSB0"},
+        "web": {"port": 8080},
+        "extra": [{"path": "/srv/tepna-adversarial-2/x"}, "/srv/tepna-adversarial/ok", "a..b"],
+    }
+    dropped = []
+    out = A.derive_config(prod, "/srv/tepna-adversarial", dropped)
+    assert out == {
+        "root": "/srv/tepna-adversarial",
+        "alerts": {"enabled": False, "webhook_url": "", "board_webhook_url": ""},
+        "cpap": {
+            "enabled": False,
+            "dest_subdir": "captures/cpap",
+            "ble_stream": {"enabled": False},
+            "spool_pull": {"enabled": False},
+            "wifi": {"ssid": "card"},
+        },
+        "qc": {"keep": 3},
+        "archive": {"enabled": False},
+        "seal": {"enabled": False},
+        "pmd_probe": {},
+        "heap": {},
+        "radio_clock": {"port": "/dev/ttyUSB0"},  # an input device, not a place a night writes to
+        "web": {"port": 8080},
+        "extra": [{}, "/srv/tepna-adversarial/ok", "a..b"],
+    }
+    assert dropped == [
+        "cpap.ble_stream.edf_dir",
+        "cpap.ble_stream.raw_record_dir",
+        "cpap.spool_pull.root",
+        "qc.stitch_dir",
+        "archive.dest",
+        "seal.outbox",
+        "seal.key_dir",
+        "pmd_probe.path",
+        "heap.request_path",
+        "extra[0].path",
+    ]
+    assert prod["seal"]["enabled"] is True and prod["qc"]["stitch_dir"], "the config of the daemon does not change"
+
+
+def test_a_dry_run_names_each_path_it_does_not_use(tmp_path, capsys):
+    p = tmp_path / "c.yaml"
+    p.write_text("root: /srv/tepna\ndevices:\n  - address: AA:BB:CC:DD:EE:01\nqc:\n  stitch_dir: /mnt/stitched\n")
+    argv = ["--config", str(p), "--root", str(tmp_path / "adversarial"), "--device", "AA:BB:CC:DD:EE:01"]
+    A.build([*argv, "--drop-p", "0.1"])
+    assert "not used: qc.stitch_dir\n" in capsys.readouterr().err
+    p.write_text("devices:\n  - address: AA:BB:CC:DD:EE:01\nqc:\n  keep: 3\n")
+    A.build([*argv, "--drop-p", "0.1"])
+    assert capsys.readouterr().err == ""
+
+
+# ── a night with nothing injected is not a success ─────────────────────────────────────────────────
+def test_an_address_that_no_device_has_stops_before_the_night(tmp_path):
+    argv = ["--config", _cfg(tmp_path), "--root", str(tmp_path / "adversarial"), "--drop-p", "0.2"]
+    with pytest.raises(SystemExit) as e:
+        A.build([*argv, "--device", "AA:BB:CC:DD:EE:01", "--device", "AA:BB:CC:DD:EE:02"])
+    assert str(e.value.code).endswith("no device has the address AA:BB:CC:DD:EE:02")
+    assert A.unknown_devices({"devices": None}, A.Plan(["x"])) == ["X"]
+    assert A.unknown_devices({"devices": ["x", {"name": "no address"}, {"address": "x"}]}, A.Plan(["X"])) == []
+
+
+def test_a_night_with_no_truth_row_ends_with_its_own_exit_code(tmp_path, monkeypatch, capsys):
+    _fake_daemon(monkeypatch)
+    monkeypatch.setattr(sys.modules["capture"], "main", lambda: asyncio.sleep(0))  # no frame arrives
+    argv = ["--config", _cfg(tmp_path), "--root", str(tmp_path / "adversarial"), "--device", "AA:BB:CC:DD:EE:01"]
+    assert A.run([*argv, "--drop-p", "0.2"]) == A.EXIT_NOTHING_INJECTED == 4
+    got = capsys.readouterr()
+    assert "injected frames recorded: 0" in got.out and "NOTHING INJECTED" in got.err

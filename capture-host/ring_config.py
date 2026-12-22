@@ -83,7 +83,7 @@ def struct_diff(before: bytes, after: bytes) -> list[tuple[int, int, int]]:
 
 def judge_write(field: str, value: int, before: bytes, after: bytes) -> tuple[bool, str]:
     """Did the write do EXACTLY what was asked? PURE.
-    ok requires: the field's read-back byte (when mapped) moved to `value`, and nothing else moved.
+    ok requires: the field's read-back byte (when mapped) reads `value`, and no other byte moved.
     For the switch fields (readback None) any single-byte change among the three alarm bitfield bytes
     (alarm_flags/motor/buzzer offsets 0/4/5) is accepted but reported for the operator to eyeball.
 
@@ -106,15 +106,20 @@ def judge_write(field: str, value: int, before: bytes, after: bytes) -> tuple[bo
             return False, "read-back reply unparseable"
         if cfg.get(rb) != value:
             return False, f"read-back {rb}={cfg.get(rb)!r}, wanted {value} — write did not land"
-        if len(changed) != 1:
+        # The byte of the field, from the read layout. One moved byte was accepted wherever it stood, so a
+        # ring that already had the value and moved a different setting read as a success.
+        at = oxyii._CONFIG_FIELDS.index(rb)
+        if not changed:
+            return True, f"byte[{at}] already had the value {hex(value)}, and no byte moved"
+        if [o for o, _a, _b in changed] != [at]:
             return (
                 False,
-                f"{len(changed)} bytes moved (expected exactly 1): {[(o, hex(a), hex(b)) for o, a, b in changed]}",
+                f"{len(changed)} bytes moved (expected byte[{at}] only): {[(o, hex(a), hex(b)) for o, a, b in changed]}",
             )
         return True, f"byte[{changed[0][0]}] {changed[0][1]} → {changed[0][2]}"
     # switch fields: bitfields; require every change to sit in the known alarm bytes {0, 4, 5}
     if not changed:
-        return False, "no byte moved — the ring ignored the write"
+        return False, "no byte moved — the ring ignored the write, or the switch already had this value"
     if all(o in (0, 4, 5) for o, _a, _b in changed):
         return True, f"bitfield change: {[(o, hex(a), hex(b)) for o, a, b in changed]} (eyeball this)"
     return False, f"changes outside the alarm bitfield bytes: {[(o, hex(a), hex(b)) for o, a, b in changed]}"
@@ -161,6 +166,11 @@ async def run_set(address: str, field: str, value: int) -> int:
         if prev is None:
             print(f"  GET_CONFIG (before): {len(before)} bytes, too short to decode — refusing to write blind")
             return 1
+        # The undo prints BEFORE the write. The write can land and the read after it can get no reply, and
+        # that run needs the before-value most.
+        rb = oxyii.SET_CONFIG_FIELDS[field]["readback"]
+        if rb is not None:
+            print(f"  restore with: --set {field} {prev.get(rb)}", flush=True)
         await c.write_gatt_char(oxyii.OXYII_WRITE, frame, response=False)
         # SURFACED, not acted on. The read-back below remains the verdict — it observes the device
         # state rather than the device's opinion of our request — but the ack is now READ and REPORTED
@@ -174,12 +184,7 @@ async def run_set(address: str, field: str, value: int) -> int:
             print("  GET_CONFIG (after): NO REPLY — write state UNKNOWN; re-run --get before trusting it")
             return 1
         ok, detail = judge_write(field, value, before, after)
-        rb = oxyii.SET_CONFIG_FIELDS[field]["readback"]
         print(f"  ✓ {field} = {value}  ({detail})" if ok else f"  ✗ {field} = {value} NOT verified: {detail}")
-        # The undo prints on BOTH arms. An unverified write may still have landed, and that run needs
-        # the before-value most.
-        if rb is not None:
-            print(f"  restore with: --set {field} {prev.get(rb)}")
         return 0 if ok else 1
 
 

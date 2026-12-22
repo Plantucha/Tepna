@@ -10,6 +10,7 @@
 import asyncio
 
 import oxyii
+import pytest
 import ring_config as rc
 from _srcscan import module_source
 from ring_config import judge_write, struct_diff
@@ -430,3 +431,51 @@ def test_a_write_runs_EXACTLY_this_conversation_with_the_ring(monkeypatch, capsy
     ]
     assert slept == [0.5, 0.6], "a pause after auth, and one before the read-back"
     assert "  SET_CONFIG ack: ok\n" in capsys.readouterr().out
+
+
+# ── the byte that moved is the byte of the field ───────────────────────────────────────────────────
+@pytest.mark.parametrize("field, at", [("spo2_low", 1), ("hr_low", 2), ("hr_high", 3), ("motor", 4), ("interval", 8)])
+def test_the_judge_knows_the_byte_of_each_field(field, at):
+    after = bytearray(40)
+    after[at] = 9
+    assert judge_write(field, 9, bytes(40), bytes(after)) == (True, f"byte[{at}] 0 → 9")
+
+
+def test_a_ring_that_already_has_the_value_and_moves_another_byte_is_not_a_success():
+    before = bytearray(40)
+    before[7] = 2
+    after = bytearray(before)
+    after[13] = 9
+    ok, detail = judge_write("brightness", 2, bytes(before), bytes(after))
+    assert not ok and "expected byte[7] only" in detail and "(13, '0x0', '0x9')" in detail
+
+
+def test_a_ring_that_already_has_the_value_is_verified(monkeypatch, capsys):
+    before = bytearray(40)
+    before[7] = 2
+    ok, detail = judge_write("brightness", 2, bytes(before), bytes(before))
+    assert ok and detail == "byte[7] already had the value 0x2, and no byte moved"
+    ring = _Ring()
+    ring.cfg[7] = 2
+    _install(monkeypatch, ring)
+    assert _run(rc.run_set("MAC", "brightness", 2)) == 0
+
+
+def test_the_undo_prints_when_the_read_after_the_write_gets_no_reply(monkeypatch, capsys):
+    """The write landed and the ring then said nothing. The before-value is on the screen all the same."""
+
+    class Silent(_Ring):
+        async def write_gatt_char(self, c, frame, response=False):
+            if frame == oxyii.config_frame(2):
+                return
+            await super().write_gatt_char(c, frame, response)
+
+    ring = Silent()
+    _install(monkeypatch, ring)
+
+    real = asyncio.wait_for
+    monkeypatch.setattr(rc.asyncio, "wait_for", lambda aw, _t: real(aw, 0.05))
+    assert _run(rc.run_set("MAC", "brightness", 1)) == 1
+    out = capsys.readouterr().out
+    assert ring.cfg[7] == 1 and "write state UNKNOWN" in out
+    assert out.count("  restore with: --set brightness 0\n") == 1
