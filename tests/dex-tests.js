@@ -176225,33 +176225,66 @@
          and graded one band off. The comment above A5 in the source states the rule these pin:
          the cut points are the published bands and must not move to fit a number. */
 
-      /* A5 :608 — the perfusion-index ladder. Mutant: the ok floor 2 → 1.5. */
-      var a5 = site('A5', /const pb = (r\.perfusionIndex == null \? 'neutral' : r\.perfusionIndex >= 2 \? 'ok' : r\.perfusionIndex >= 0\.5 \? 'warn' : 'bad');/, 'r');
-      T.ok(
-        '🔴 A5 · a perfusion index of 1.6 % grades WARN — the published ok floor is 2, not 1.5',
-        a5.all(function (f) {
-          return f({ perfusionIndex: 1.6 }) === 'warn';
-        }),
-        JSON.stringify({ got: a5.one({ perfusionIndex: 1.6 }) })
-      );
-      T.ok(
-        'A5 · CONTROL · the whole ladder, edge by edge: 2 ok · 1.99 warn · 0.5 warn · 0.49 bad · absent neutral',
-        a5.all(function (f) {
-          return (
-            f({ perfusionIndex: 2 }) === 'ok' &&
-            f({ perfusionIndex: 1.99 }) === 'warn' &&
-            f({ perfusionIndex: 0.5 }) === 'warn' &&
-            f({ perfusionIndex: 0.49 }) === 'bad' &&
-            f({ perfusionIndex: null }) === 'neutral'
+      /* A5 — the perfusion-index ladder. Mutant: the ok floor 2 → 1.5. The ladder is one table now,
+         `PPGProfile.perfusionBand`; the hero chip kept its own 4 / 1 / 0.4 cut points, so one index
+         graded two ways on one page. The table is graded here and each surface is held to it. */
+      var band = env.PPGProfile && env.PPGProfile.perfusionBand;
+      T.ok('A5 · PPGProfile.perfusionBand is reachable', typeof band === 'function', typeof band);
+      if (typeof band === 'function') {
+        T.eq('🔴 A5 · a perfusion index of 1.6 % grades WARN — the published ok floor is 2, not 1.5', band(1.6).sev, 'warn');
+        T.eq(
+          'A5 · the whole ladder, edge by edge, in the words of the guide',
+          [2, 1.99, 0.5, 0.49, 0, null]
+            .map(function (v) {
+              var b = band(v);
+              return b.sev + ':' + b.txt;
+            })
+            .join(' | '),
+          'ok:strong | warn:weak | warn:weak | bad:very weak | bad:very weak | neutral:—'
+        );
+        var win = { PPGProfile: { perfusionBand: band } };
+        var a5k = site('A5 · KPI tile', /const pb = (window\.PPGProfile\.perfusionBand\(r\.perfusionIndex\)\.sev);/, 'r,window');
+        var a5m = site('A5 · morphology row', /'AC\/DC', (r\.morph\.perfusionIndexPct == null \? '' : [^\]]+)\]/, 'r,window');
+        /* 1.6 and 0.45 are the values the two tables disagreed on. */
+        [2, 1.6, 0.5, 0.45].forEach(function (v) {
+          T.ok(
+            'A5 · the KPI tile and the morphology row take the band of the table at ' + v + ' %',
+            a5k.all(function (f) {
+              return f({ perfusionIndex: v }, win) === band(v).sev;
+            }) &&
+              a5m.all(function (f) {
+                return f({ morph: { perfusionIndexPct: v } }, win) === band(v).sev;
+              }),
+            JSON.stringify({ kpi: a5k.one({ perfusionIndex: v }, win), morph: a5m.one({ morph: { perfusionIndexPct: v } }, win) })
           );
-        }),
-        JSON.stringify({
-          two: a5.one({ perfusionIndex: 2 }),
-          half: a5.one({ perfusionIndex: 0.5 }),
-          under: a5.one({ perfusionIndex: 0.49 }),
-          absent: a5.one({ perfusionIndex: null })
-        })
-      );
+        });
+        T.ok(
+          'A5 · CONTROL · an absent index is neutral on the tile and carries no class in the row',
+          a5k.all(function (f) {
+            return f({ perfusionIndex: null }, win) === 'neutral';
+          }) &&
+            a5m.all(function (f) {
+              return f({ morph: { perfusionIndexPct: null } }, win) === '';
+            }),
+          'an unmeasured index has no grade'
+        );
+        /* The hero chip. Its words name absent contact from the DSP's refusal, never from the band. */
+        var chip = _appSiteBinder(T, (env.sources || {})['ppgdex-profile.js'] || '')('A5 · hero chip', /chips \+= (`<div class="readiness-zone-chip [^`]*">Perfusion · [^`]*`);/, 'r,pb');
+        T.ok(
+          '🔴 A5 · the hero chip prints the band of the table, and no low band says "contact"',
+          chip.all(function (f) {
+            return f({}, band(1.6)) === '<div class="readiness-zone-chip warn">Perfusion · weak</div>' && f({}, band(0.3)) === '<div class="readiness-zone-chip bad">Perfusion · very weak</div>';
+          }),
+          JSON.stringify({ got: chip.one({}, band(0.3)) })
+        );
+        T.ok(
+          '🔴 A5 · a record refused for no pulse contact says so on the chip',
+          chip.all(function (f) {
+            return f({ hrvRefusal: 'no-pulse-contact' }, band(0.1)) === '<div class="readiness-zone-chip bad">Perfusion · no pulse contact</div>';
+          }),
+          JSON.stringify({ got: chip.one({ hrvRefusal: 'no-pulse-contact' }, band(0.1)) })
+        );
+      }
 
       /* A6 :611 — the HRV-score ladder. Mutant: `>= 45` → `> 45`. Scores are integers, so 45 is an
          ordinary value and not a measure-zero one; the top tier's floor moves up by a whole point. */
