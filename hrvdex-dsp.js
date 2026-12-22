@@ -2315,6 +2315,7 @@
     linRegSlope,
     smooth,
     getFilteredRows,
+    _calendarSpanDays,
     computeCAMQ,
     camqSympMeasured,
     camqParaCount,

@@ -91013,6 +91013,29 @@
       T.eq('the DFA proxy is heuristic, because no formula is published', reg && reg.evidence, 'heuristic');
     });
 
+    group('HRVDex day span — every export of one ledger counts the same calendar days (board #19125)', 'hrvdex-dsp · hrvdex-app · export · known-answer', function (T) {
+      var D = (env.HRVDex && env.HRVDex._bare) || env.HRVDex;
+      if (!D || typeof D._calendarSpanDays !== 'function') {
+        T.ok('_calendarSpanDays is on the _bare surface the app reads', false, 'absent');
+        return;
+      }
+      var at = function (d, h) {
+        return Date.UTC(2026, 2, d, h, 0, 0);
+      };
+      T.eq('07:00 and 21:00 of one day are 1 day', D._calendarSpanDays(at(1, 7), at(1, 21)), 1);
+      T.eq('23:00 and 01:00 of the next day are 2 days', D._calendarSpanDays(at(1, 23), at(2, 1)), 2);
+      T.eq('06:00 on day 1 to 20:00 on day 3 are 3 days', D._calendarSpanDays(at(1, 6), at(3, 20)), 3);
+      T.eq('seven mornings are 7 days', D._calendarSpanDays(at(1, 7), at(7, 7)), 7);
+      var app = (env.sources && env.sources['hrvdex-app.js']) || '';
+      if (!app) {
+        T.skip('hrvdex-app.js source readable', 'not in env.sources');
+        return;
+      }
+      T.eq('the CSV and the JSONL view exports both call it', app.split('? _calendarSpanDays(_aT0, Math.max.apply(null, _tms)) : null').length - 1, 2);
+      T.ok('no export rounds the elapsed time', !/Math\.round\([^\n]*864e5\)/.test(app));
+      T.ok('the app takes the function from the _bare surface', /const \{[^}]*_calendarSpanDays[^}]*\} = window\.HRVDex\._bare/.test(app));
+    });
+
     group('HRVDex rolling windows — the SPAN bound (residue 2026-11-15)', 'hrvdex-dsp · daywindow · span-bound', function (T) {
       var M = env.HRVDex;
       var D = (M && M._bare) || M;

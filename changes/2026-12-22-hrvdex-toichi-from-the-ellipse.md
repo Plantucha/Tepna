@@ -8,3 +8,5 @@ HRVDex computes the Toichi CVI and CSI from the Poincaré ellipse, as the guide 
 The colour limits belonged to the old numbers, so the tiles, the table and the charts show no verdict for CVI and CSI. A row with no SDNN or no rMSSD shows no CVI and no CSI.
 
 "DFA α1" in HRVDex is 1 − 0.5 × SD1/SD2, not a real scaling exponent. Its grade is now heuristic, it shows no verdict, and the guide prints the real formula.
+
+The names of the CSV and JSONL files count calendar days, as the bus export does. Seven mornings read `7d` in each name, not `6d` in two of them.
