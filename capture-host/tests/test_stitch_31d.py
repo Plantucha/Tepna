@@ -319,7 +319,7 @@ def test_find_input_on_an_unreadable_night_dir_is_absence(tmp_path):
     """§∅. An unreadable night dir is a gap, not a crash."""
     not_a_dir = tmp_path / "afile"
     not_a_dir.write_text("x")
-    assert stitch_31d._find_input(str(not_a_dir), "*.txt") is None
+    assert stitch_31d._find_inputs(str(not_a_dir), "*.txt") == []
 
 
 # ── delimiter detection ───────────────────────────────────────────────────────
@@ -780,12 +780,12 @@ def test_sources_records_size_and_mtime_and_absence(tmp_path, monkeypatch):
     _make_night(captures, "2026-10-17", "PASS", {})
     st = os.stat(os.path.join(captures, "2026-10-16", "Polar_H10_X_HR.txt"))
     got = stitch_31d._sources(captures, (HR,), ["2026-10-16", "2026-10-17"])
-    assert got == {
-        HR: [["2026-10-16", "Polar_H10_X_HR.txt", st.st_size, st.st_mtime_ns], ["2026-10-17", None, None, None]]
-    }
+    assert got == {HR: [["2026-10-16", [["Polar_H10_X_HR.txt", st.st_size, st.st_mtime_ns]]], ["2026-10-17", []]]}
     # Listed, then gone before the stat: absent, never a size of 0.
-    monkeypatch.setattr(stitch_31d, "_find_input", lambda d, p: os.path.join(d, "vanished.txt"))
-    assert stitch_31d._sources(captures, (HR,), ["2026-10-16"]) == {HR: [["2026-10-16", None, None, None]]}
+    monkeypatch.setattr(stitch_31d, "_find_inputs", lambda d, p: [os.path.join(d, "vanished.txt")])
+    assert stitch_31d._sources(captures, (HR,), ["2026-10-16"], ("2026-10-15",)) == {
+        HR: [["2026-10-15", None], ["2026-10-16", [["vanished.txt", None, None]]]]
+    }
 
 
 def _run_verdict(tmp_path, nights, max_nights=31):
@@ -905,7 +905,7 @@ def test_collect_sidecars_COPIES_THE_NINE_LOSS_AUDIT_FIELDS_BY_NAME(tmp_path):
     ]
 
 
-def test_stitch_tool_MANIFEST_CARRIES_EXACTLY_ITS_THREE_KEYS_AND_THREE_PER_PATTERN(tmp_path):
+def test_stitch_tool_MANIFEST_CARRIES_EXACTLY_ITS_FOUR_KEYS_AND_FIVE_PER_PATTERN(tmp_path):
     """🔴 The manifest is built from key literals, and the tests read them one at a time.
 
     A mutant that renames `nights` to `night`, or `contributing` to `contributing_`, moves a field
@@ -915,12 +915,13 @@ def test_stitch_tool_MANIFEST_CARRIES_EXACTLY_ITS_THREE_KEYS_AND_THREE_PER_PATTE
     pattern = "Polar_H10_*_HR.txt"
     tool_dir = str(tmp_path / "stitched")
     manifest = stitch_31d.stitch_tool(str(tmp_path), tool_dir, (pattern,), ["2026-10-16", "2026-10-17"])
-    assert sorted(manifest) == ["inputs", "nights", "tool"]
+    assert sorted(manifest) == ["inputs", "nights", "not_solid", "tool"]
+    assert manifest["not_solid"] == []
     assert manifest["tool"] == stitch_31d.TOOL
     assert manifest["nights"] == ["2026-10-16", "2026-10-17"]
     assert sorted(manifest["inputs"]) == [pattern]
     per = manifest["inputs"][pattern]
-    assert sorted(per) == ["contributing", "gaps", "output"]
+    assert sorted(per) == ["contributing", "files", "gaps", "lost", "output"]
     assert per["contributing"] == ["2026-10-16"]
     assert per["gaps"] == ["2026-10-17"]
     assert os.path.exists(os.path.join(tool_dir, per["output"]))
@@ -1065,3 +1066,123 @@ def test_WXT13_the_stitch_strips_the_NEWLINE_only_and_keeps_a_trailing_X(tmp_pat
     stitch_31d.stitch_tool(str(tmp_path), tool_dir, ("Polar_H10_*_HR.txt",), ["2026-10-16"])
     with open(os.path.join(tool_dir, "Polar_H10_STITCHED_HR.txt"), encoding="utf-8") as fh:
         assert fh.read() == "Phone timestamp;FLAG X\n2026-10-16T23:10:08.702;XX\n"
+
+
+# ── U26-1 (Dipper #19455): every file of a night, the header under a `#` line, a gap that has a name ──
+
+RING = "Wellue_O2Ring-S_*_PPG.txt"
+RING_HDR = "Phone timestamp;sensor timestamp [ns];channel 0"
+
+
+def _ring(tag, *comments, header=RING_HDR):
+    return "\n".join([*comments, header, *(f"2026-12-01T23:00:0{i}.000;{i};{tag}{i}" for i in range(3))]) + "\n"
+
+
+def _ring_lines(tool):
+    return _read(os.path.join(tool, "Wellue_O2Ring-S_STITCHED_PPG.txt")).splitlines()
+
+
+def test_every_file_of_a_night_is_stitched_and_the_comment_line_is_not_the_header(tmp_path):
+    """Dipper's proof: a night of two files gave the first only, and line 0 was `# timebase=…`."""
+    captures = str(tmp_path / "c")
+    crystal, host = "# timebase=device-crystal", "# timebase=host-disciplined"
+    _make_night(captures, "2026-12-01", "PASS", {"Wellue_O2Ring-S_x_20261201_230000_PPG.txt": _ring("a", crystal)})
+    _make_night(
+        captures,
+        "2026-12-02",
+        "PASS",
+        {
+            "Wellue_O2Ring-S_x_20261203_020000_PPG.txt": _ring("c", host, "# second note"),
+            "Wellue_O2Ring-S_x_20261202_230000_PPG.txt": _ring("b", host),
+        },
+    )
+    tool = str(tmp_path / "t")
+    got = stitch_31d.stitch_tool(captures, tool, (RING,), ["2026-12-01", "2026-12-02"])["inputs"][RING]
+    lines = _ring_lines(tool)
+    assert lines[0] == RING_HDR
+    assert [ln.split(";")[2] for ln in lines[1:]] == [f"{t}{i}" for t in "abc" for i in range(3)]
+    assert got["contributing"] == ["2026-12-01", "2026-12-02"]
+    assert got["gaps"] == got["lost"] == []
+    assert got["files"] == [
+        {"night": "2026-12-01", "file": "Wellue_O2Ring-S_x_20261201_230000_PPG.txt", "rows": 3, "comments": [crystal]},
+        {"night": "2026-12-02", "file": "Wellue_O2Ring-S_x_20261202_230000_PPG.txt", "rows": 3, "comments": [host]},
+        {
+            "night": "2026-12-02",
+            "file": "Wellue_O2Ring-S_x_20261203_020000_PPG.txt",
+            "rows": 3,
+            "comments": [host, "# second note"],
+        },
+    ]
+
+
+def test_a_lost_file_is_a_gap_at_its_place_and_the_manifest_names_the_reason(tmp_path):
+    """One night, four files: read, other columns, comment only, read. The night contributes, and the two
+    lost files stay visible."""
+    captures = str(tmp_path / "c")
+    _make_night(
+        captures,
+        "2026-12-01",
+        "PASS",
+        {
+            "Wellue_O2Ring-S_x_1_PPG.txt": _ring("a"),
+            "Wellue_O2Ring-S_x_2_PPG.txt": _ring("b", header="Phone timestamp;channel 0;sensor timestamp [ns]"),
+            "Wellue_O2Ring-S_x_3_PPG.txt": "# timebase=device-crystal\n",
+            "Wellue_O2Ring-S_x_4_PPG.txt": _ring("d"),
+        },
+    )
+    tool = str(tmp_path / "t")
+    got = stitch_31d.stitch_tool(captures, tool, (RING,), ["2026-12-01"])["inputs"][RING]
+    assert [ln.split(";")[0 if ln.startswith("#") else 2] for ln in _ring_lines(tool)[1:]] == [
+        "a0", "a1", "a2", "#GAP:2026-12-01", "#GAP:2026-12-01", "d0", "d1", "d2",
+    ]  # fmt: skip
+    assert got["contributing"] == ["2026-12-01"]
+    assert got["gaps"] == []
+    assert got["lost"] == [
+        {"night": "2026-12-01", "file": "Wellue_O2Ring-S_x_2_PPG.txt", "reason": "header-differs"},
+        {"night": "2026-12-01", "file": "Wellue_O2Ring-S_x_3_PPG.txt", "reason": "empty"},
+    ]
+
+
+def test_a_night_without_a_pass_is_a_gap_inside_the_window_only(tmp_path):
+    """The FAIL night between two solid nights holds a readable file: it is a gap and its rows stay out.
+    The nights before the first PASS and after the last one are outside the window."""
+    captures = str(tmp_path / "c")
+    for night, verdict, tag in (
+        ("2026-12-01", "FAIL", "v"),
+        ("2026-12-02", "PASS", "a"),
+        ("2026-12-03", "FAIL", "w"),
+        ("2026-12-04", "PASS", ""),
+        ("2026-12-05", "PASS", "b"),
+        ("2026-12-06", None, "z"),
+    ):
+        _make_night(captures, night, verdict, {"Wellue_O2Ring-S_x_PPG.txt": _ring(tag)} if tag else {})
+    os.makedirs(os.path.join(captures, "2026-12-04", "Wellue_O2Ring-S_y_PPG.txt"))  # matches, not readable
+    stitched = str(tmp_path / "s")
+    manifest = stitch_31d.stitch_31d(captures, stitched)["pat_h10_o2ring"]
+    got = manifest["inputs"][RING]
+    assert manifest["nights"] == ["2026-12-02", "2026-12-04", "2026-12-05"]
+    assert manifest["not_solid"] == ["2026-12-03"]
+    assert got["contributing"] == ["2026-12-02", "2026-12-05"]
+    assert got["gaps"] == ["2026-12-03", "2026-12-04"]
+    assert got["lost"] == [
+        {"night": "2026-12-03", "file": None, "reason": "not-solid"},
+        {"night": "2026-12-04", "file": "Wellue_O2Ring-S_y_PPG.txt", "reason": "unreadable"},
+    ]
+    lines = _ring_lines(os.path.join(stitched, "pat_h10_o2ring"))
+    assert [ln for ln in lines if ln.startswith("#")] == ["#GAP:2026-12-03;;", "#GAP:2026-12-04;;"]
+    assert [ln.split(";")[2][0] for ln in lines[1:] if not ln.startswith("#")] == list("aaabbb")
+    ecg = manifest["inputs"]["Polar_H10_*_ECG.txt"]
+    assert [x["reason"] for x in ecg["lost"]] == ["no-file", "not-solid", "no-file", "no-file"]
+
+
+def test_a_second_file_or_a_changed_verdict_makes_the_stored_stitch_stale(tmp_path):
+    captures = str(tmp_path / "c")
+    _make_night(captures, "2026-12-01", "PASS", {"Wellue_O2Ring-S_x_1_PPG.txt": _ring("a")})
+    tool = str(tmp_path / "t")
+    stitch_31d.stitch_tool(captures, tool, (RING,), ["2026-12-01"])
+    with open(os.path.join(captures, "2026-12-01", "Wellue_O2Ring-S_x_2_PPG.txt"), "w") as fh:
+        fh.write(_ring("b"))
+    stitch_31d.stitch_tool(captures, tool, (RING,), ["2026-12-01"])
+    assert len(_ring_lines(tool)) == 7
+    stitch_31d.stitch_tool(captures, tool, (RING,), ["2026-12-01"], ("2026-12-02",))
+    assert _ring_lines(tool)[-1] == "#GAP:2026-12-02;;"

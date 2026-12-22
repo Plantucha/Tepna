@@ -83,6 +83,11 @@ SIGN = "offsetSec = deviceEpochS - hostEpochS; hostEpochS = deviceEpochS - offse
 # Measured, not assumed: board #9613 (37/39 nights at UTC−4, both sides of the 2026-11-01 change).
 # Since TZ-2 this is the EXPECTED zone and a tripwire. The answer is each night's own measurement.
 DEVICE_ZONE_MIN = -240
+# U26-2 (Dipper #19455): the BUILD of the document, written into it. Raise it by one whenever the fields
+# or a rule behind them change, and each harvest then rewrites every companion of a lower generation.
+# The schema string did not move with the layout, so 326 of 343 companions on the box stayed in the first
+# one, with a constant zone that nobody measured. A companion with no `generation` is older than 1.
+GENERATION = 1
 # A civil zone is a multiple of 15 min (UTC+5:45 and UTC+12:45 are real), from UTC−12 to UTC+14.
 ZONE_GRID_MIN = 15
 ZONE_LO_MIN = -12 * 60
@@ -389,6 +394,7 @@ def night_companion(
     doc = {
         "schema": SCHEMA,
         "night": night,
+        "generation": GENERATION,
         "sign": SIGN,
         "deviceZoneMin": zone_min,
         "deviceZoneReason": zone["reason"],
@@ -513,6 +519,9 @@ def _companion_current(night_dir: str, names, captures_dir: str) -> bool:
     one. A companion this code cannot read, or one with no integer count, is left alone: it is no
     evidence of a short window.
 
+    A companion of an older build is not current either (U26-2): `generation` is absent or lower than
+    `GENERATION`. A higher one was written by a newer build and is left alone.
+
     A companion that found no start record (`no-sidecar`) is old as soon as the night names a zone. It
     was written before `night_zone` could read the daemon that was already running."""
     path = os.path.join(night_dir, FILENAME)
@@ -522,10 +531,13 @@ def _companion_current(night_dir: str, names, captures_dir: str) -> bool:
         with open(path, encoding="utf-8") as fh:
             doc = json.load(fh)
         count, source = doc.get("edfFiles"), doc.get("hostZoneSource")
+        generation = doc.get("generation")
     except (OSError, ValueError, AttributeError):
         return True
     if not isinstance(count, int) or isinstance(count, bool):
         return True
+    if not isinstance(generation, int) or generation < GENERATION:
+        return False
     if source == "no-sidecar" and host_zone_of(captures_dir, os.path.basename(night_dir))[0] is not None:
         return False
     return len(edf_device_starts(names)) <= count
@@ -536,7 +548,8 @@ def write_companions(dest_root: str, clock_csv_path: str, captures_dir: str, jou
 
     All I/O. A night needs one when it holds none, or when it now holds more stamped EDFs than its
     companion counts (CC2): a part-copied night closed its window too early. It also needs one when its
-    companion found no start record and the night now names a zone. Any other night that holds
+    companion found no start record and the night now names a zone, or when an older build wrote its
+    companion (U26-2). Any other night that holds
     a companion is left alone, because a rerun would produce the same bytes. A night whose window is
     still open is skipped and written by a later harvest; a stale companion stays until then."""
     datalog = os.path.join(dest_root, "DATALOG")
