@@ -149959,8 +149959,7 @@
            `return null`; `JOB_ERRORS` holds jobs that threw, so no number named the exclusion.
        The functions are EXECUTED from the shipped source, never copied here. */
     group('ANL-1 · a resumed page re-runs the open patients, and an export says what it fitted (§∅)', 'analysis · resume · ols · export · §∅', function (T) {
-      var S = env.AnalysisStats || (typeof AnalysisStats !== 'undefined' ? AnalysisStats : null);
-      if (!S && typeof require === 'function') S = require('./analysis-stats.js');
+      var S = dexAnalysisStats(env).S;
       T.ok('AnalysisStats is reached', !!(S && S.olsFit && S.workQueue && S.workLeft));
       if (!(S && S.workQueue)) return;
       function read(name) {
