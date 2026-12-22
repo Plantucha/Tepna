@@ -4,4 +4,4 @@ type: fixed
 brief: none
 ---
 
-Keep the bytes of a ring transfer that dies, hold a session without a trailer until a second transfer agrees, and stop a folder time from reading as an unarchived night.
+A ring transfer that dies keeps its bytes. A session without a trailer waits until a second transfer agrees. A folder time no longer reads as an unarchived night.
