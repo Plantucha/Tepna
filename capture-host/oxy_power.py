@@ -583,6 +583,11 @@ class RingPower:
         if self.cache.retry_count:
             self.counters.retries += 1
         self.take(owner, RadioReason.O2RING_HARVEST)
+        if self.state is _S.COOLDOWN:
+            # §24 "manual pull during cooldown → runs": the operator's pull is ungated (§3.2), and
+            # COOLDOWN → CONNECTING is illegal by design (§2), so leave through RADIO_IDLE. The deadline
+            # is KEPT — an override, not a pardon: the automatic pollers stay silent until it passes.
+            self._try(_S.RADIO_IDLE, f"cooldown kept — attempt started anyway ({trigger})")
         if self.can(_S.HARVEST_CANDIDATE):
             self._try(_S.HARVEST_CANDIDATE, f"harvest trigger: {trigger}")
         self._try(_S.CONNECTING, f"harvest connect ({trigger})")

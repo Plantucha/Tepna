@@ -625,3 +625,53 @@ def test_the_counters_ADD_over_every_success_and_the_average_divides_the_timed_s
     c = pw.counters.as_dict()
     assert (c["harvests_ok"], c["harvests_untimed"], c["files"], c["bytes"]) == (4, 2, 5, 5096), c
     assert c["harvest_seconds"] == 80.0 and c["harvest_avg_s"] == 40.0, c
+
+
+# ── §24 "manual pull during cooldown → runs" with "illegal_skipped == 0 over the night" ─────────────
+def test_an_attempt_started_inside_a_cooldown_leaves_through_radio_idle_and_skips_no_edge():
+    """The operator's pull is ungated (§3.2), so it can start inside a cooldown. COOLDOWN → CONNECTING is
+    illegal by design (§2), and the engine skipped the attempt's edges: it counted illegal transitions and
+    showed the radio OFF for a pull that held it. The attempt now leaves through RADIO_IDLE. The deadline
+    stays: an operator's pull overrides the cooldown, it does not end it."""
+    pw, _ = _pw()
+    _detected(pw)
+    for _ in range(3):
+        pw.cache.backoff_until = None
+        _fail(pw, 100.0)
+    assert pw.state is S.COOLDOWN
+    until = pw.cache.cooldown_until
+    pw.drain()
+    pw.attempt_started("manual", 200.0)
+    assert pw.state is S.CONNECTING and pw.state in P.RADIO_ON
+    pw.attempt_finished(230.0, ok=False, failure=F.TIMEOUT)
+    assert pw.counters.illegal_skipped == 0
+    assert [t.new for t in pw.drain()] == [S.RADIO_IDLE, S.CONNECTING, S.HARVESTING, S.DISCONNECTING, S.COOLDOWN]
+    assert pw.counters.cooldowns == 2 and pw.cache.cooldown_until == pytest.approx(230.0 + P.STRIKE_COOLDOWN_S)
+    assert until is not None and not pw.attempt_allowed(231.0).allowed
+
+
+def test_an_attempt_records_its_owner_and_names_each_edge_it_takes():
+    """The attempt takes the radio for its caller and records why it moved each edge. A detected ring
+    goes through HARVEST_CANDIDATE to CONNECTING, and each row names the trigger. Inside a cooldown the
+    first row says the cooldown stays."""
+    pw, _ = _pw()
+    _detected(pw)
+    pw.drain()
+    pw.attempt_started("advert", 50.0, owner="operator")
+    o = pw.cache.owner
+    assert o is not None and o.owner == "operator" and o.reason is P.RadioReason.O2RING_HARVEST
+    assert [(t.new, t.reason) for t in pw.drain()] == [
+        (S.HARVEST_CANDIDATE, "harvest trigger: advert"),
+        (S.CONNECTING, "harvest connect (advert)"),
+    ]
+    pw.attempt_finished(60.0, ok=False, failure=F.TIMEOUT)
+    for _ in range(2):
+        pw.cache.backoff_until = None
+        _fail(pw, 100.0)
+    assert pw.state is S.COOLDOWN
+    pw.drain()
+    pw.attempt_started("manual", 200.0)
+    assert [(t.new, t.reason) for t in pw.drain()] == [
+        (S.RADIO_IDLE, "cooldown kept — attempt started anyway (manual)"),
+        (S.CONNECTING, "harvest connect (manual)"),
+    ]
