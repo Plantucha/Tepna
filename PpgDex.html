@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="661ac1d0a5da" data-compute-hash="2340d2fb7b29">
+<html lang="en" data-manifest-hash="82741fe5dc92" data-compute-hash="3f5d74e9e056">
 <head>
 <!--
   PpgDex.src.html — Tepna
@@ -10,7 +10,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-0GsYtNX2HCsVGgm88Fl8lAeh+KYDGJDH/3nmZTTne0A=' 'sha256-1nyibnEr/5RpuJUBiDOr5BCNFdLciCDGP1a/rdcQ3Eg=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-5cxlMd7eVvHUvvxwcSPRTF/Ch5ga2TSym2p734ylWW0=' 'sha256-6FqHVmTXsV0jnTbJv5VI0/mnU81FywizEOAXULmitOs=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-B4+TSPtldCcuKazr3rG84DwnG8eLYrgt476Lzo/CWnQ=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-H0mLfMsqm9eZMsAm/o29JXIpK/nAjOKRO+LOeoocnPc=' 'sha256-L/hpKRjF0dHzJB4uTmAlYCw0EfBDMxGvq8dhqFB2/Os=' 'sha256-L1JhneqLXNWDCp35LTLw9ybmdhbSpEAy0nY7DeG/xoY=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Wn3mRUG7VWHGLw41riFG142fYVrAwj02NOh/jVe/vh8=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-gX/S4CrQLcHENOJMJZbKm2A+Qkrhalcbgw6twtRm8F4=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-lQL3mqZR+23U1AytzsLBC9QZz1zZuTH93K75PnfdrQQ=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-p61rFcZK2XfCYPejFdYmOAMTDf8uZF0NWpmOOt0f47s=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-s4yWLPHlLg9wzUueZ6wKK3I8D509gkolZisae6pGWFg=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ=' 'sha256-xTzoL6vy1XNncIERGuxX3uPYIlD4W6oQZ/685WkLW54=' 'sha256-z9OjHF6Ppt7iIsMfxZSWc3WdPQ1vU4HezDbd1ODkkSM=' 'sha256-zdxR/kiUFzphpXB74HNm5ziW/J5KuE5Op/YMSMhjzUQ='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-0GsYtNX2HCsVGgm88Fl8lAeh+KYDGJDH/3nmZTTne0A=' 'sha256-1nyibnEr/5RpuJUBiDOr5BCNFdLciCDGP1a/rdcQ3Eg=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-5cxlMd7eVvHUvvxwcSPRTF/Ch5ga2TSym2p734ylWW0=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-B4+TSPtldCcuKazr3rG84DwnG8eLYrgt476Lzo/CWnQ=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-H0mLfMsqm9eZMsAm/o29JXIpK/nAjOKRO+LOeoocnPc=' 'sha256-L/hpKRjF0dHzJB4uTmAlYCw0EfBDMxGvq8dhqFB2/Os=' 'sha256-L1JhneqLXNWDCp35LTLw9ybmdhbSpEAy0nY7DeG/xoY=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-dIM3VAzjydFA94MKYiZaAaWobUG+lbamAz2cZi+8Ej4=' 'sha256-gX/S4CrQLcHENOJMJZbKm2A+Qkrhalcbgw6twtRm8F4=' 'sha256-iY2duxuLdT+hg57thfQ6A7SnxtQJKifUpjDhhpW7x48=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-lQL3mqZR+23U1AytzsLBC9QZz1zZuTH93K75PnfdrQQ=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-p61rFcZK2XfCYPejFdYmOAMTDf8uZF0NWpmOOt0f47s=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-vHEhfUNntevSNohfVlKvbE+w/6S11bd0lAJHcQWKE28=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ=' 'sha256-xTzoL6vy1XNncIERGuxX3uPYIlD4W6oQZ/685WkLW54=' 'sha256-z9OjHF6Ppt7iIsMfxZSWc3WdPQ1vU4HezDbd1ODkkSM=' 'sha256-zdxR/kiUFzphpXB74HNm5ziW/J5KuE5Op/YMSMhjzUQ='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>PpgDex — Raw Optical-Pulse Analyzer · v3.13.0</title>
@@ -20674,6 +20674,23 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
        a record too short for the robust median (`sdnnRobust` null) simply does not get the test,
        because an absent comparand is not evidence of good shape. */
     const hrvShapeViolation = hrvShapeViolates(td.rmssd, sdnnRobust);
+    /* A SHORT RECORD GETS THIS TEST TOO (#18394). `buildEpochs` keeps a partial last epoch with 5
+       or more intervals, so a fragment of a few minutes still has a `sdnnRobust`. The owner's fragment was
+       flagged here; the defect was that no surface read the flag. A record with fewer intervals
+       has no comparand and no test. Measured on synthetic finger twins: a flat 175 s noise trace
+       still gives the detector about 190 peaks, so that case did not occur. */
+    /* NO PULSE CONTACT REFUSES (#18394, decisions #18401/#18403). A finger record whose whole-record
+       perfusion index sits under the "poor contact" band of `perfusionBand` (ppgdex-profile.js) has
+       no pulse under the sensor: the beats the detector found there are noise, so the whole-record
+       HRV and rate are a DISCONTINUITY of signal, not reduced coverage — `null` + a named reason.
+       ONE limit for the chip and the verdict, so they cannot disagree. FINGER SITE ONLY: on the rig
+       every finger-off O2Ring fragment read under the band and every worn finger record far above
+       it, while worn wrist records read under it with real beats — the two indices have different
+       scales, so the wrist keeps its annotation. An unmeasured index (`null`) is no evidence of
+       absent contact and refuses nothing. */
+    const PPG_NO_CONTACT_PI = 0.4;
+    const _recPI = perfWindow();
+    const hrvRefusal = rec.site === 'finger' && _recPI != null && _recPI < PPG_NO_CONTACT_PI ? 'no-pulse-contact' : null;
     /* §∅ — BOTH ABSENCES HAVE THEIR OWN ARM. `null < 60` and `null > 20` coerce to `0 < 60` and
        `0 > 20`: the first answered `true` by accident over a record that scored nothing, the second
        CLEARED a record whose interval series was never built. Neither verdict rested on a measurement,
@@ -20723,7 +20740,12 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
     const hrvOmittedOf = spansOmit.length || null;
     const hrvOmittedIntervals = hrvOmittedOf == null ? null : nOmitKept;
     const hrvOmittedPct = hrvOmittedOf == null ? null : r1((100 * nOmitKept) / hrvOmittedOf);
-    const hrvLowConfidence = hrvOmitRefusal || analyzablePct == null || analyzablePct < 60 || correctionRate == null || correctionRate > 20 || hrvShapeViolation;
+    const hrvLowConfidence = !!hrvRefusal || hrvOmitRefusal || analyzablePct == null || analyzablePct < 60 || correctionRate == null || correctionRate > 20 || hrvShapeViolation;
+    /* #18394 — the refusal outranks the chain below, as the shape arm does there. It sits in its
+       own declaration so the chain stays the one block its suite drives from source. */
+    const hrvVerdictReason = hrvRefusal
+      ? 'no pulse contact — the finger perfusion index sits under the poor-contact band (' + PPG_NO_CONTACT_PI + ' %), so the detected beats are noise → whole-record HRV and rate refused (null)'
+      : null;
     const hrvLowConfidenceReason = hrvShapeViolation
       ? 'interval-shape violation — rMSSD ' +
         r1(td.rmssd) +
@@ -20956,23 +20978,27 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
       /* S2 · the cause rides beside the count, so a consumer that reads `nBeats 0` can tell the
          three states apart without the reason ladders above. It rides only where the count is 0. */
       ...(noBeatCause ? { nBeatsReason: noBeatCause } : {}),
-      hr: td.hr,
-      dispHr,
+      /* #18394 — a finger record with no pulse contact refuses its whole-record HRV and rate: every
+         field below that rests on the noise beats is `null`, and `hrvRefusal` names why (§∅). The
+         per-epoch series keeps its own verdicts. */
+      hrvRefusal,
+      hr: hrvRefusal ? null : td.hr,
+      dispHr: hrvRefusal ? null : dispHr,
       dispHrWindow,
       dispHrBasis,
       dispHrAcceptedBeats,
       dispHrEpochs,
-      dispRm: td.rmssd,
-      dispSd: td.sdnn,
-      dispPn: td.pnn50,
-      meanRR: td.meanRR,
-      sdnn: td.sdnn,
-      rmssd: td.rmssd,
-      pnn50: td.pnn50,
-      lnRMSSD: td.lnRMSSD,
-      triIdx: td.triIdx,
+      dispRm: hrvRefusal ? null : td.rmssd,
+      dispSd: hrvRefusal ? null : td.sdnn,
+      dispPn: hrvRefusal ? null : td.pnn50,
+      meanRR: hrvRefusal ? null : td.meanRR,
+      sdnn: hrvRefusal ? null : td.sdnn,
+      rmssd: hrvRefusal ? null : td.rmssd,
+      pnn50: hrvRefusal ? null : td.pnn50,
+      lnRMSSD: hrvRefusal ? null : td.lnRMSSD,
+      triIdx: hrvRefusal ? null : td.triIdx,
       sdnnIndex,
-      sdnnRobust,
+      sdnnRobust: hrvRefusal ? null : sdnnRobust,
       sdnnRobustNEpochs,
       // DA-IV §1 — which pool produced sdnnRobust: the quality gate, or the ungated fallback.
       sdnnRobustBasis,
@@ -20995,7 +21021,7 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
       // F10 — present ONLY when the span refusal fired, so a refused null is told apart from a
       // too-short one; absent otherwise (no committed fixture moves for an inert key).
       ...(_cvhr.reason ? { cvhrReason: _cvhr.reason } : {}),
-      sd2Robust,
+      sd2Robust: hrvRefusal ? null : sd2Robust,
       lfRobust,
       hfRobust,
       vlfRobust,
@@ -21017,10 +21043,10 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
       ...(_pConfWhy ? { ppiConfReason: _pConfWhy } : {}), // F10 + seam — see the beatConfidence call
       ...(_pConfCue ? { ppiConfCue: _pConfCue } : {}), // the trust map exists and its quality cue could not calibrate
       poincareNN: nn,
-      sd1: poin ? poin.sd1 : null,
-      sd2: poin ? poin.sd2 : null,
-      sd1sd2: poin ? poin.sd1sd2 : null,
-      ellArea: poin ? poin.ellArea : null,
+      sd1: hrvRefusal ? null : poin ? poin.sd1 : null,
+      sd2: hrvRefusal ? null : poin ? poin.sd2 : null,
+      sd1sd2: hrvRefusal ? null : poin ? poin.sd1sd2 : null,
+      ellArea: hrvRefusal ? null : poin ? poin.ellArea : null,
       freq,
       pav,
       /* The three registry ids, flat, as every other KPI of this object is. `null` travels as it is. */
@@ -21043,8 +21069,12 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
       ...(motion.hasData ? { nBeatsScored, nBeatsMotionUncovered } : {}),
       cleanBeatPct,
       cleanBeatPctReason,
-      analyzablePct,
-      analyzablePctReason,
+      /* #18394 · finding 5 — `analyzablePct` multiplies the clean-beat share by the SAMPLE coverage and
+         reads no perfusion, so a finger-off fragment of clean-looking noise beats read a high
+         "% analyzable" beside "poor contact". Under the no-contact refusal no share of the record is
+         analyzable: `null` with the refusal's reason, never a number over noise beats (§∅). */
+      analyzablePct: hrvRefusal ? null : analyzablePct,
+      analyzablePctReason: hrvRefusal ? 'no pulse contact — the finger perfusion index sits under the poor-contact band, so no beat of the record is analyzable' : analyzablePctReason,
       // §∅ raw span sets, per optical channel — projected into the export's `quality.pinnedCoverage`.
       pinnedSpanSets: rec.spans || null,
       /* THE PINNED-RUNS CROSS-CHECK VERDICT, carried through because this reshape drops whatever it
@@ -21227,7 +21257,7 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
          exist before this change. */
       nPinSpanIntervals,
       hrvLowConfidence,
-      hrvLowConfidenceReason,
+      hrvLowConfidenceReason: hrvVerdictReason || hrvLowConfidenceReason,
       /* ∅ The excluded share of the kept interval series, with the population it came from. A
          reader tells "no span was excluded" (0 over a real series) from "there was no series to
          exclude from" (null) without reading another field. */
@@ -26789,7 +26819,8 @@ __exports.PPGUI = window.PPGUI;
       // §∅: no score is computed, so no tier is claimed. Before, a null score fell through every
       // threshold to "Strained · prioritise rest", a verdict about a measurement that does not exist.
       color = 'none';
-      tier = 'No score · too few clean pulses for an rMSSD';
+      // #18394 — the refusal names its own cause; "too few clean pulses" was wrong for noise beats.
+      tier = r.hrvRefusal === 'no-pulse-contact' ? 'No score · no pulse contact on the sensor' : 'No score · too few clean pulses for an rMSSD';
     } else if (score >= 55) {
       color = 'good';
       tier = 'Primed · strong autonomic reserve';
@@ -26802,6 +26833,13 @@ __exports.PPGUI = window.PPGUI;
     } else {
       color = 'bad';
       tier = 'Strained · prioritise rest';
+    }
+    /* #18394 — ONE VERDICT. The DSP's `hrvLowConfidence` already said the whole-record HRV was
+       unreliable, and the hero still printed "Primed" in the good colour over it. A low-confidence
+       score keeps its number and loses its colour, and the tier says why it is not a verdict. */
+    if (score != null && r.hrvLowConfidence) {
+      color = 'none';
+      tier = 'Low confidence · ' + tier;
     }
     const css = color === 'none' ? 'var(--text2)' : color === 'good' ? 'var(--status-ok)' : color === 'warn' ? 'var(--status-caution)' : 'var(--status-concern)';
     const ratio = Number.isFinite(r.dispRm) ? r.dispRm / r.expRmssd : null;
@@ -26849,7 +26887,9 @@ __exports.PPGUI = window.PPGUI;
     }
     chips += `<div class="readiness-zone-chip ${pb.sev === 'neutral' ? 'warn' : pb.sev}">Perfusion · ${pb.txt}</div>`;
     chips += `<div class="readiness-zone-chip ${pctClsDown(r.motionRejectedPct, 10, 30)}">${pctTxt(r.motionRejectedPct)} motion-rejected</div>`;
-    chips += `<div class="readiness-zone-chip ${pctCls(r.analyzablePct, 90, 75)}">${pctTxt(r.analyzablePct)} analyzable</div>`;
+    chips += r.hrvRefusal
+      ? `<div class="readiness-zone-chip bad">not analyzable · no pulse contact</div>`
+      : `<div class="readiness-zone-chip ${pctCls(r.analyzablePct, 90, 75)}">${pctTxt(r.analyzablePct)} analyzable</div>`;
     if (r.cpapInUse === true) chips += `<div class="readiness-zone-chip neutral">⊕ on CPAP therapy</div>`;
     else if (r.cpapInUse === false) chips += `<div class="readiness-zone-chip neutral">no CPAP</div>`;
     wrap.classList.add('show');
@@ -26918,7 +26958,12 @@ __exports.PPGUI = window.PPGUI;
     host.innerHTML =
       `<div class="proj-card ${sev}">` +
       `<div class="proj-header"><span class="proj-icon">🩸</span><span class="proj-title">HRV Bench · PPI Time-Domain</span>` +
-      `<span class="proj-badge proj-good">validated</span></div>` +
+      /* #18394 — the card badge reads the DSP verdict: `validated` claimed an rMSSD measured over noise. */
+      (r.hrvRefusal
+        ? `<span class="proj-badge">refused · no pulse contact</span></div>`
+        : r.hrvLowConfidence
+          ? `<span class="proj-badge proj-warn">low confidence</span></div>`
+          : `<span class="proj-badge proj-good">validated</span></div>`) +
       `<div class="proj-main"><div class="proj-value ${vc}">${rm != null && !isNaN(rm) ? rm : '—'}</div><div class="proj-unit">ms · ${eb('rMSSD')}rMSSD (vagal tone)</div></div>` +
       `<div class="proj-waterfall">` +
       f('SDNN', 'norm 50–100 ms', sd, 'ms', sd > 50 ? 'good' : sd > 35 ? 'warn' : 'bad') +
@@ -29478,12 +29523,15 @@ const { PPGUI } = __require('ppgdex-render.js');
       ' Hz<br>' +
       r.nPulses.toLocaleString() +
       ' pulses · ' +
-      evBadge('Pulse HR') +
-      r.dispHr +
-      ' bpm · ' +
+      // #18394 — a refused or absent rate prints a dash, never "null bpm" (§∅).
+      (Number.isFinite(r.dispHr) ? evBadge('Pulse HR') + r.dispHr + ' bpm · ' : 'pulse rate — · ') +
       (r.durSec >= 3600 ? (r.durSec / 3600).toFixed(1) + ' h' : (r.durSec / 60).toFixed(1) + ' min') +
       '<br>' +
-      (pctAbsent(r.analyzablePct) ? 'analyzable not scored — no beats detected' : evBadge('% Analyzable') + r.analyzablePct + '% analyzable');
+      (r.hrvRefusal === 'no-pulse-contact'
+        ? 'not analyzable — no pulse contact on the sensor'
+        : pctAbsent(r.analyzablePct)
+          ? 'analyzable not scored — no beats detected'
+          : evBadge('% Analyzable') + r.analyzablePct + '% analyzable');
   }
 
   function updateScopeReadout(view, fs, N, secAt) {
@@ -29699,9 +29747,17 @@ const { PPGUI } = __require('ppgdex-render.js');
        now referenced to that pedestal, so the number moves onto the published bands instead of the
        bands moving onto the number, and no new cut point is invented here. */
     const pb = r.perfusionIndex == null ? 'neutral' : r.perfusionIndex >= 2 ? 'ok' : r.perfusionIndex >= 0.5 ? 'warn' : 'bad';
+    const hrvVerdictSub = r.hrvRefusal === 'no-pulse-contact' ? 'refused · no pulse contact' : r.hrvLowConfidence ? 'low confidence' : null;
     // ANS Age REMOVED 2026-06-21 (external-review WP-A)
     const items = [
-      { l: 'HRV Score', v: r.hrvScore != null ? r.hrvScore : '—', sub: 'autonomic readiness', s: r.hrvScore == null ? 'neutral' : r.hrvScore >= 45 ? 'ok' : r.hrvScore >= 33 ? 'warn' : 'bad' },
+      /* #18394 — ONE VERDICT with the hero and the bench card: a refused record names the refusal, and a
+         low-confidence score keeps its number with a neutral grade, never a green one. */
+      {
+        l: 'HRV Score',
+        v: r.hrvScore != null ? r.hrvScore : '—',
+        sub: hrvVerdictSub || 'autonomic readiness',
+        s: r.hrvScore == null || r.hrvLowConfidence ? 'neutral' : r.hrvScore >= 45 ? 'ok' : r.hrvScore >= 33 ? 'warn' : 'bad'
+      },
       {
         l: 'Pulse HR',
         v: Number.isFinite(r.dispHr) ? r.dispHr + 'bpm' : '—',
@@ -29715,8 +29771,8 @@ const { PPGUI } = __require('ppgdex-render.js');
         /* `r.expRmssd` answers a number for EVERY profile, because `getProfile` clamps an absent age to 42
            — so this tile called 39 ms "age norm" over an age nobody entered, and graded against it. The
            honest `≥30 good` arm is the one that could never render. It renders when no age was entered. */
-        sub: r.ageEntered && r.expRmssd ? 'age norm ~' + r.expRmssd : '≥30 good',
-        s: !Number.isFinite(r.rmssd) ? 'neutral' : r.ageEntered && r.expRmssd ? (r.rmssd >= r.expRmssd ? 'ok' : r.rmssd > r.expRmssd * 0.7 ? 'warn' : 'bad') : sc(r.rmssd, 30, 20)
+        sub: hrvVerdictSub || (r.ageEntered && r.expRmssd ? 'age norm ~' + r.expRmssd : '≥30 good'),
+        s: !Number.isFinite(r.rmssd) || r.hrvLowConfidence ? 'neutral' : r.ageEntered && r.expRmssd ? (r.rmssd >= r.expRmssd ? 'ok' : r.rmssd > r.expRmssd * 0.7 ? 'warn' : 'bad') : sc(r.rmssd, 30, 20)
       },
       {
         l: 'SDNN',
@@ -29747,7 +29803,12 @@ const { PPGUI } = __require('ppgdex-render.js');
       });
     }
     items.push(
-      { l: '% Analyzable', v: pctTxt(r.analyzablePct), sub: pctAbsent(r.cleanBeatPct) ? 'no beats detected' : r.cleanBeatPct + '% clean beats', s: pctCls(r.analyzablePct, 90, 75) },
+      {
+        l: '% Analyzable',
+        v: pctTxt(r.analyzablePct),
+        sub: r.hrvRefusal ? 'no pulse contact' : pctAbsent(r.cleanBeatPct) ? 'no beats detected' : r.cleanBeatPct + '% clean beats',
+        s: pctCls(r.analyzablePct, 90, 75)
+      },
       /* §∅ — `null < 5` is `true`, so an unmeasured correction rate graded 'ok' in this KPI and
          printed `null%`. ECGDex's twin already reads `r.correctionRate == null ? '—'` (ecgdex-app.js). */
       {
@@ -30314,7 +30375,7 @@ const { PPGUI } = __require('ppgdex-render.js');
         ['Perfusion index', r.morph.perfusionIndexPct, '%', 'AC/DC', r.morph.perfusionIndexPct == null ? '' : r.morph.perfusionIndexPct >= 2 ? 'ok' : r.morph.perfusionIndexPct >= 0.5 ? 'warn' : 'bad']
       ]);
     html += sec('Quality', [
-      ['Analyzable', r.analyzablePct, '%', pctAbsent(r.analyzablePct) ? 'no beats detected' : '', pctCls(r.analyzablePct, 90, 75)],
+      ['Analyzable', r.analyzablePct, '%', r.hrvRefusal ? 'no pulse contact' : pctAbsent(r.analyzablePct) ? 'no beats detected' : '', pctCls(r.analyzablePct, 90, 75)],
       ['Clean beats', r.cleanBeatPct, '%', pctAbsent(r.cleanBeatPct) ? 'no beats detected' : 'SQI≥0.5', pctCls(r.cleanBeatPct, 85, 65)],
       ['Mean SQI', sqiTxt(r), '', sqiAbsent(r) ? 'no beats detected' : '0–1 · conf', sqiCls(r, 0.7, 0.5)],
       ['Motion-rejected', r.motionRejectedPct, '%', r.motionRejectedPctReason ? 'the gate did not run' : 'ACC+GYRO', pctClsDown(r.motionRejectedPct, 10, 30)],
