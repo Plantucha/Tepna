@@ -190,6 +190,7 @@
           "quietOrderUncertain": true
         },
         "tchHRStatus": "ok",
+        "tchHRHeldOut": null,
         "hrReconciled": 58.4,
         "qc": "agreement",
         "divergenceReason": null,
