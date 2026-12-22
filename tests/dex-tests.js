@@ -55446,6 +55446,138 @@
       return lines.join('\n') + '\n';
     }
 
+    /* THE BROWSER EDF+D WRITER behind the ECGDex and PpgDex "EDF" buttons (`edf-writer.js`, a port
+       of `capture-host/night_edf.py`). Every file here is synthetic and is read back through the
+       repo's own EDF reader, `CpapEdf.readEDF`, so the writer and the reader hold each other. */
+    group('The EDF export writes a discontinuous file that the EDF reader reads back', 'edf · writer · round-trip', function (T) {
+      var E = env.DexEdf;
+      var R = env.CpapEdf;
+      if (!E || !R) {
+        T.skip('env.DexEdf and env.CpapEdf available', 'edf-writer.js or cpapdex-edf.js is not executed by this lane');
+        return;
+      }
+      var T0 = Date.UTC(2026, 0, 2, 23, 59, 58, 250); // floating wall clock; crosses midnight
+      var FS = 130;
+      /* 650 samples, then a 5 s hole, then 700 samples: two runs, 5 + 5 records, a 50-sample tail. */
+      var N = 1350;
+      var ecg = new Int16Array(N);
+      for (var i = 0; i < N; i++) ecg[i] = ((i * 37) % 2001) - 1000;
+      var clock = function (k) {
+        return T0 + (k * 1000) / FS + (k >= 650 ? 5000 : 0);
+      };
+      var out = E.build({ kind: 'ECG', fs: FS, n: N, tAtMs: clock, channels: [{ label: 'ecg', dim: 'uV', transducer: 'ECG electrode', data: ecg }], notes: ['synthetic'] });
+      T.eq('the build succeeds', out.ok, true);
+      T.eq('two runs: the hole ends the first', out.runs, 2);
+      T.eq('ten whole one-second records', out.records, 10);
+      T.eq('the 50-sample tail is counted, not padded', out.dropped, 50);
+      T.eq('no sample lacked a clock', out.absent, 0);
+      T.eq('a span within 65 535 maps one to one', JSON.stringify(out.quanta), '[1]');
+
+      var f = R.readEDF(out.bytes.buffer);
+      T.eq('the reader sees EDF+D', f.continuity, 'D');
+      T.eq('the header names the start date from getUTC*', f.startDate, '02.01.26');
+      T.eq('the header start time is the first whole second', f.startTime, '23.59.58');
+      T.eq('the reader reads every record', f.recordsRead, 10);
+      T.ok('the file holds no partial record', f.truncated === false && f.partialTail === false);
+      var on = f.recordOnsets.map(function (x) {
+        return x == null ? null : Math.round(x * 10000) / 10000;
+      });
+      T.eq('each record carries its own onset, and the hole stays a hole', JSON.stringify(on), JSON.stringify([0.25, 1.25, 2.25, 3.25, 4.25, 10.25, 11.25, 12.25, 13.25, 14.25]));
+      var sig = f.signals['ECG ecg'];
+      T.ok('the signal keeps its label and unit', !!sig && sig.dim === 'uV' && sig.fs === 130);
+      var same = true;
+      for (var r = 0; r < 10 && sig; r++) {
+        var first = r < 5 ? r * FS : 650 + (r - 5) * FS;
+        for (var k = 0; k < FS; k++) if (sig.data[r * FS + k] !== ecg[first + k]) same = false;
+      }
+      T.ok('every exported sample reads back exactly', same);
+      var texts = f.annotations.map(function (a) {
+        return a.text;
+      });
+      T.ok('the file note rides the first record', texts.indexOf('synthetic') >= 0);
+      T.ok('the dropped tail is stated in the file', texts.indexOf('50 samples outside a whole record are not in this file') >= 0);
+
+      /* §∅ — a sample with no clock or no value ends a run and is counted; it is never a zero. */
+      var gappy = Float32Array.from(ecg);
+      gappy[300] = NaN;
+      var g = E.build({ kind: 'PPG', fs: FS, n: N, tAtMs: clock, channels: [{ label: 'channel 0', data: gappy }] });
+      T.eq('a non-finite sample is absent, not a value', g.absent, 1);
+      T.eq('it splits its run in two', g.runs, 3);
+      var unclocked = E.build({
+        kind: 'ECG',
+        fs: FS,
+        n: N,
+        tAtMs: function (k) {
+          return k < 10 ? null : clock(k);
+        },
+        channels: [{ label: 'ecg', data: ecg }]
+      });
+      T.eq('a sample with no clock is absent', unclocked.absent, 10);
+      var back = E.build({
+        kind: 'ECG',
+        fs: FS,
+        n: 400,
+        tAtMs: function (k) {
+          return T0 + ((k < 200 ? k : k - 100) * 1000) / FS;
+        },
+        channels: [{ label: 'ecg', data: ecg }]
+      });
+      T.eq('a step backwards ends a run', back.runs, 2);
+
+      /* Refusals name their reason. */
+      T.eq('no clock function refuses', E.build({ fs: FS, n: N, tAtMs: null, channels: [{ label: 'ecg', data: ecg }] }).reason, 'no-clock');
+      T.eq('no rate refuses', E.build({ fs: 0, n: N, tAtMs: clock, channels: [{ label: 'ecg', data: ecg }] }).reason, 'no-rate');
+      T.eq('no channel refuses', E.build({ fs: FS, n: N, tAtMs: clock, channels: [] }).reason, 'no-channels');
+      T.eq('a channel shorter than n refuses', E.build({ fs: FS, n: N + 1, tAtMs: clock, channels: [{ label: 'ecg', data: ecg }] }).reason, 'short-channel');
+      T.eq('less than one record refuses', E.build({ fs: FS, n: 129, tAtMs: clock, channels: [{ label: 'ecg', data: ecg }] }).reason, 'no-whole-record');
+      var frac = Float32Array.from(ecg);
+      frac[3] = 0.5;
+      T.eq('a fractional sample refuses rather than rounds', E.build({ fs: FS, n: N, tAtMs: clock, channels: [{ label: 'ecg', data: frac }] }).reason, 'non-integer-samples');
+
+      /* The int16 scale rule, as night_edf.py scale(). */
+      T.eq('a narrow span maps one to one', JSON.stringify(E.scale(-5, 10)), JSON.stringify([-5, 65530, 1]));
+      T.eq('a wide span quantises', JSON.stringify(E.scale(0, 131070)), JSON.stringify([0, 131070, 2]));
+      var wide = new Float32Array(N);
+      for (i = 0; i < N; i++) wide[i] = (i % 2) * 131070;
+      var w = E.build({ kind: 'PPG', fs: FS, n: N, tAtMs: clock, channels: [{ label: 'channel 0', data: wide }] });
+      var wf = R.readEDF(w.bytes.buffer).signals['PPG channel 0'];
+      T.ok('a quantised lane reads back at its ends', !!wf && wf.data[0] === 0 && wf.data[1] === 131070);
+
+      /* A header field never truncates. */
+      var threw = null;
+      try {
+        E.fit('123456789', 8);
+      } catch (e) {
+        threw = String(e.message);
+      }
+      T.ok('an overlong field throws', threw != null && threw.indexOf('longer than 8') >= 0);
+      T.eq('a TAL carries onset, duration and label', E.tal(1.5, 2, 'a'), '+1.5000\x152.0000\x14a\x14\x00');
+      T.eq('a TAL label loses its delimiters', E.tal(0, null, 'a\x14b'), '+0.0000\x14a b\x14\x00');
+
+      /* The two app adapters. */
+      var eo = E.ecgOptions({ int16: ecg, fs: FS, t0Ms: null, tMsAt: clock });
+      T.eq('an undated ECG recording has no clock', eo.tAtMs, null);
+      T.eq('so its EDF refuses', E.build(eo).reason, 'no-clock');
+      var ed = E.build(E.ecgOptions({ int16: ecg, fs: FS, t0Ms: T0, tMsAt: clock }));
+      T.eq('a dated ECG recording exports', ed.records, 10);
+      var relSec = new Float64Array(N);
+      for (i = 0; i < N; i++) relSec[i] = (clock(i) - T0) / 1000;
+      var po = E.ppgOptions({ ch: [gappy, Float32Array.from(ecg)], amb: new Float32Array(N), relSec: relSec, fs: FS, t0Ms: T0 });
+      T.eq(
+        'the PPG adapter writes every lane and the ambient',
+        JSON.stringify(
+          po.channels.map(function (c) {
+            return c.label;
+          })
+        ),
+        JSON.stringify(['channel 0', 'channel 1', 'ambient'])
+      );
+      T.eq('it places sample i at t0Ms + relSec * 1000', po.tAtMs(700), clock(700));
+      var pshort = E.ppgOptions({ ch: [Float32Array.from(ecg)], amb: new Float32Array(3), relSec: relSec, fs: FS, t0Ms: T0 });
+      T.eq('an ambient lane that does not cover every sample stays out', pshort.channels.length, 1);
+      T.eq('an undated PPG recording has no clock', E.ppgOptions({ ch: [ecg], relSec: relSec, fs: FS, t0Ms: null }).tAtMs, null);
+    });
+
     group('The shared device frame reader answers the layout its capture host writes', 'muse · frame · known-answer', function (T) {
       var M = env.MuseFrame;
       if (!M) {
@@ -134581,6 +134713,9 @@
            and counter arithmetic directly, and `eegdex · ingest · muse-frames` drives it through
            `EEGDSP.ingestMuseRaw`. */
         'muse-frame.js': 'MuseFrame',
+        /* The browser EDF+D writer behind the ECGDex and PpgDex "EDF" buttons: a FORMAT writer with
+           one namespaced global and a compute surface, classified like the EDF reader. */
+        'edf-writer.js': 'DexEdf',
         'cpapdex-fusion.js': 'CpapFusion',
         'ecgdex-morph.js': 'ECGMorph',
         'ppgdex-morph.js': 'PPGMorph',
