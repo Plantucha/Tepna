@@ -6021,6 +6021,9 @@
       W = 5;
     const steady = _steadyRhythm(vals, 0.2, () => true); // the rule of buildNN, so both series keep the same beats
     let nc = 0;
+    const meds = new Float64Array(n),
+      hard = new Uint8Array(n),
+      old = new Uint8Array(n);
     for (let i = 0; i < n; i++) {
       const seg = [];
       for (let j = Math.max(0, i - W); j <= Math.min(n - 1, i + W); j++) {
@@ -6028,8 +6031,16 @@
       }
       seg.sort((a, b) => a - b);
       const med = seg.length ? seg[seg.length >> 1] : 0;
-      const dev = med ? Math.abs(vals[i] - med) / med : 0;
-      if ((!steady[i] && !_rrInRange(vals[i])) || dev > 0.2) {
+      meds[i] = med;
+      hard[i] = !steady[i] && !_rrInRange(vals[i]) ? 1 : 0;
+      old[i] = hard[i] || (med && Math.abs(vals[i] - med) / med > 0.2) ? 1 : 0;
+    }
+    /* The jump limit of buildNN. Without it the strap lost the beats of a slow swing that the ECG kept,
+       and two equal series read as a mismatch. */
+    const _jl = _ecJumpLimit(vals, old, meds, hard);
+    for (let i = 0; i < n; i++) {
+      const med = meds[i];
+      if (hard[i] || (old[i] && !(_jl && Math.max(Math.abs(_jl.d[i]), Math.abs(_jl.d[i + 1])) <= _jl.th[i]))) {
         /* ⚠️ `|| 1000` was a FABRICATION — a hardcoded 60 bpm written into the DEVICE series exactly
            where the ±5-beat neighbourhood held nothing to interpolate from, and it then flowed into
            devRMSSD, devSDNN and every self-vs-device delta this function reports. buildNN's twin

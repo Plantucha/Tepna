@@ -4744,6 +4744,23 @@
       var ce = mk(ep);
       for (var h = 6; h < 120; h += 12) hit += ce.corrected[h] && ce.corrected[h + 1] ? 1 : 0;
       T.eq('each of 10 early beats in 120 is still corrected, with its pause', hit, 10);
+      /* The strap series takes the same rule, or two equal series read as a mismatch. */
+      [sw, shortSw].forEach(function (v) {
+        var val = D.validateRR(
+          Array.from(mk(v).nn),
+          v.map(function (x) {
+            return { rr: x };
+          })
+        );
+        T.eq('a strap with the same ' + v.length + ' swing intervals agrees: nothing replaced, no rMSSD gap', [val.devEctopyCorrected, val.dRMSSD], [0, 0]);
+      });
+      var vp = D.validateRR(
+        Array.from(mk(pv).nn),
+        pv.map(function (x) {
+          return { rr: x };
+        })
+      );
+      T.eq('CONTROL · the strap still loses a premature beat and its pause', vp.devEctopyCorrected, 2);
       /* The two nodes hold one rule. A long record gives the same flags in both. */
       var P = (env.PulseDex && env.PulseDex._bare) || null;
       if (P && typeof P.artifactClean === 'function') {

@@ -6,6 +6,8 @@ brief: none
 
 ECGDex marks a record as low confidence when less than 60 % of it is usable, or when ECGDex replaced more than 20 % of its intervals. The HRV values stay, without a grade, and the hero states the reason. The export carries the same mark.
 
-One signal dropout no longer fails the strap comparison. ECGDex keeps the beats of a strong slow breathing swing in a record of 2 to 5 minutes. HRV Stability reads a lower value as better. Surge escalation has no percentage when the first third of the night has no surge. The event counts keep sleep stages and movements apart. RSA, breathing rate, PR interval and sample entropy show no grade that their evidence does not support.
+One signal dropout no longer fails the strap comparison. ECGDex keeps the beats of a strong slow breathing swing in a record of 2 to 5 minutes. The strap series now follows the same rule.
+
+HRV Stability reads a lower value as better. Surge escalation has no percentage when the first third of the night has no surge. The event counts keep sleep stages and movements apart. RSA, breathing rate, PR interval and sample entropy show no grade that their evidence does not support.
 
 In ECGDex and PpgDex, an event in a file without a start time shows its elapsed time.
