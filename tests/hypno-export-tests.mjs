@@ -127,6 +127,15 @@ const T0 = Date.UTC(2026, 10, 2, 23, 0, 0); // floating 2026-11-02 23:00:00
   throws(() => toViewerCsv(fromIndexed([], { startMs: T0 })), /no scored epoch/, 'nothing scored → refused');
 }
 
+// ── the 5 min column: the majority of the SCORED slots; no data wins only an empty group ──
+{
+  const five = (stages) => toViewerCsv({ stages, epochSec: 30, startMs: T0 }).trim().split(',').pop();
+  const of = (n, stage) => Array(n).fill(stage);
+  ok(five([...of(8, null), 'REM', 'REM']) === '"2"', 'two scored slots outvote eight unscored ones');
+  ok(five([...of(5, null), 'Light', 'Light', 'Light', 'Deep', 'Deep']) === '"3"', 'the largest scored stage wins beside unscored slots');
+  ok(five([...of(10, null), ...of(10, 'Deep')]) === '"0 4"', 'a group with no scored slot stays 0');
+}
+
 // ── the JSON: lossless, schema-stamped ──
 {
   const h = fromIndexed([0, 3], { proba: [0.8, 0.1, 0.05, 0.05, 0.1, 0.1, 0.1, 0.7], K: 4, startMs: T0, epochSec: 30, source: { node: 'OxyDex' } });
