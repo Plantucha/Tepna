@@ -209,11 +209,104 @@ function rerender() {
   renderTable(rows);
 }
 
-// rMSSD readiness KPI color band (ms) — hoisted from the renderHero subscore config so the threshold
-// is a single TESTABLE function (§RN render-harness): ok > 35 / warn > 20 / bad. The inline `cls:`
-// arrow was unreachable by any gate, so a threshold slip (a healthy 45 ms painted 'bad') shipped green.
+/* ── ONE BAND TABLE · board #19107, #19111 ───────────────────────────────────────────────────────
+   Each surface held its own copy of a metric's limits, so one value took two bands on one page: a
+   score of 45 was green in the hero and amber in its tile, and an SDNN of 55 was amber in its tile
+   and green on the bench card. The limits now live here only. The hero, the tiles, the bench card,
+   the table, the chart fills and the printed captions read them.
+
+   `dir: 'up'`   — good above `good`, warn above `warn`, else bad.
+   `dir: 'down'` — good below `good`, warn below `warn`, else bad.
+   `dir: 'in'`   — good between `lo` and `hi`, else warn.
+   `incl` puts a value that equals a limit in the better band, and `inclWarn` does it for `warn` only. `mid` replaces `warn` as the name of
+   the middle band. A missing `good` or `warn` limit means that the metric has no such band. The OTR
+   ladder keeps its own two constants (`otrRank`). */
+const HRV_BANDS = {
+  _hrv: { dir: 'up', dp: 1, good: 45, warn: 33, top: 55, incl: true },
+  _rmssd: { dir: 'up', dp: 1, above: 0, good: 35, warn: 20 },
+  _sdnn: { dir: 'up', dp: 1, above: 0, good: 60, warn: 40 },
+  _stress: { dir: 'down', dp: 1, trim: true, good: 45, warn: 65 },
+  _energy: { dir: 'up', dp: 1, trim: true, good: 55, warn: 35 },
+  _coherence: { dir: 'up', dp: 1, trim: true, good: 60, warn: 30 },
+  d_si: { dir: 'down', dp: 0, good: 150, warn: 250 },
+  d_lfhf: { dir: 'in', dp: 2, lo: 0.4, hi: 2.5 },
+  d_sd1_sd2: { dir: 'in', dp: 3, lo: 0.2, hi: 0.5 },
+  d_ans_load: { dir: 'down', dp: 2, good: 1, warn: 2 },
+  d_ari: { dir: 'up', dp: 2, good: 1, warn: 0.85 },
+  d_sdnn_z: { dir: 'up', dp: 2, good: -0.5, warn: -1.5 },
+  d_efc: { dir: 'up', dp: 3, good: 0.55, warn: 0.4 },
+  d_vo2_hrv: { dir: 'up', dp: 1, good: 45, warn: 41, incl: true },
+  d_vo2_roll7: { dir: 'up', dp: 1, good: 43, warn: 40, incl: true },
+  d_vo2_delta: { dir: 'up', dp: 1, good: 3, warn: -3, inclWarn: true },
+  d_vo2_mod_pct: { dir: 'up', good: 0, incl: true },
+  d_abs: { dir: 'up', dp: 3, good: 0, warn: -0.3 },
+  d_vei: { dir: 'up', dp: 2, good: 0.45, warn: 0.3 },
+  d_cai: { dir: 'up', dp: 1, good: 45, warn: 30 },
+  d_welfare: { dir: 'up', dp: 1, good: 40, warn: 20 },
+  // The tested direction: 1 rises, −1 falls, and 0 is no clear trend, which has no verdict.
+  d_hrv_momentum_dir: { dir: 'up', good: 0, warn: 0, inclWarn: true, mid: 'neutral' },
+  d_pnn50_slope: { dir: 'up', good: 0, incl: true },
+  d_recovery_debt: { dir: 'down', dp: 0, good: 3, warn: 7 },
+  d_spectral_ent: { dir: 'up', dp: 3, good: 0.7, warn: 0.5 },
+  d_hfnu: { dir: 'up', dp: 1, good: 35, warn: 20 },
+  d_pti: { dir: 'up', dp: 2, good: 18, warn: 10 },
+  d_cv_calc: { dir: 'up', dp: 1, good: 7, warn: 4 },
+  d_vlf_pct: { dir: 'down', dp: 1, good: 35, warn: 50, incl: true },
+  d_bap: { dir: 'down', dp: 2, good: 2.1, warn: 2.6 },
+  d_vlf_hf: { dir: 'down', dp: 2, good: 2, warn: 3 },
+  d_pns_eff: { dir: 'down', dp: 2, good: 4, warn: 7 },
+  d_sfd: { dir: 'down', dp: 1, warn: 15, incl: true },
+  d_rmssd_delta_pct: { dir: 'up', dp: 1, good: 5, warn: -10, inclWarn: true, mid: 'neutral' }
+};
+
+/* JAY-HRV-4 — `dp` is the decimals that each surface prints. A score of 54.603 printed "55" beside a
+   tier that starts at 55 and was not reached, so a value is rounded here first, and the grade and the
+   text read the same number. `trim` drops a closing ".0": a vendor score of 45 prints "45". */
+function hrvRounded(id, v) {
+  const b = HRV_BANDS[id];
+  return b && b.dp != null && Number.isFinite(v) ? Number(v.toFixed(b.dp)) : v;
+}
+function hrvShow(id, v) {
+  const b = HRV_BANDS[id];
+  return b.trim ? String(hrvRounded(id, v)) : v.toFixed(b.dp);
+}
+
+/* ∅ JAY-HRV-2 — A VENDOR 0 PRINTED AS THE WORST DAY ON THE SCALE. The DSP reads an rMSSD or an SDNN as
+   measured only above 0 (`_hasRmssd`, `_hasSdnn`), and the largest card printed "0 · Strained" and
+   "↓ 47.4ms vs prev" for the same row. The cards read this view of a row. A dispersion at or below 0
+   is absent. A vendor score at or below 0 is absent when such a dispersion stands beside it, because
+   the vendor wrote a blank row; a score of 0 beside real dispersions, or alone, is a reading. */
+function hrvCardRow(r) {
+  if (!r) return r;
+  const blank = (v) => typeof v === 'number' && v <= 0;
+  if (!blank(r._rmssd) && !blank(r._sdnn)) return r;
+  const out = Object.assign({}, r);
+  ['_rmssd', '_sdnn', '_hrv', '_stress', '_energy', '_focus', '_sns', '_psns', '_coherence'].forEach((k) => {
+    if (blank(out[k])) out[k] = null;
+  });
+  return out;
+}
+
+/* The one grade of one value. An absent value has no grade, so it answers null, never `bad`. */
+function hrvGrade(id, value) {
+  const b = HRV_BANDS[id];
+  if (!b || !Number.isFinite(value) || value <= b.above) return null;
+  const v = hrvRounded(id, value);
+  if (b.dir === 'in') return v > b.lo && v < b.hi ? 'good' : 'warn';
+  const past = (limit, incl) => limit != null && ((b.dir === 'up' ? v > limit : v < limit) || (incl === true && v === limit));
+  return past(b.good, b.incl) ? 'good' : past(b.warn, b.incl || b.inclWarn) ? b.mid || 'warn' : 'bad';
+}
+
+/* The class word each surface family uses for a grade. An absent value is `neutral` in all of them. */
+const hrvTone = (id, v) => hrvGrade(id, v) || 'neutral';
+const hrvChip = (id, v) => ({ good: 'ok', warn: 'warn', bad: 'bad' })[hrvGrade(id, v)] || 'neutral';
+const hrvPill = (id) => (v) => ({ good: 'green', warn: 'yellow', bad: 'red' })[hrvGrade(id, v)] || '';
+/* A chart fill by grade. `hues` names the colours of a chart that does not use the status hues. */
+const hrvGradeFill = (id, v, a, hues) => hrvFillFor(v, () => rgba({ good: 'green', warn: 'yellow', bad: 'red', neutral: 'blue', ...(hues || {}) }[hrvGrade(id, v)], a));
+
+// The rMSSD class of the hero subscore, hoisted so one TESTABLE function holds it (§RN render-harness).
 function hrvRmssdClass(v) {
-  return v > 35 ? 'ok' : v > 20 ? 'warn' : 'bad';
+  return hrvChip('_rmssd', v);
 }
 
 /* §RN render-harness + Shrike ABS-hrvdex-render-app A1 — the hero's headline band, hoisted so one
@@ -226,10 +319,9 @@ function hrvRmssdClass(v) {
 function hrvHeroTier(score, reason) {
   if (score == null && typeof reason === 'string' && reason) return { color: 'neutral', tier: `No value · this node refused (${reason})` };
   if (score == null) return { color: 'neutral', tier: 'No Welltory score in this import' };
-  if (score >= 55) return { color: 'good', tier: 'Primed · Peak readiness' };
-  if (score >= 45) return { color: 'good', tier: 'Ready · Train as planned' };
-  if (score >= 33) return { color: 'warn', tier: 'Moderate · Keep it easy' };
-  return { color: 'bad', tier: 'Strained · Prioritize rest' };
+  const color = hrvTone('_hrv', score);
+  if (color === 'good') return { color, tier: score >= HRV_BANDS._hrv.top ? 'Primed · Peak readiness' : 'Ready · Train as planned' };
+  return { color, tier: color === 'warn' ? 'Moderate · Keep it easy' : 'Strained · Prioritize rest' };
 }
 
 /* The hero's hue. The `neutral` arm is the ordinary text colour, the idiom `kgrade` and the Baevsky
@@ -255,9 +347,10 @@ function hrvHeroCss(color) {
 function hrvHeroNote(score, ari, reason) {
   if (score == null && typeof reason === 'string' && reason) return `This node refused the row (${reason}) and published no value. The blanks below are a refusal, not a measurement.`;
   if (score == null) return 'This import carries no Welltory HRV score. The measured subscores below stand on their own.';
-  if (score >= 55 && ari != null && ari >= 1) return 'Strong parasympathetic recovery — a green light for higher-intensity training.';
-  if (score >= 45) return 'Balanced autonomic state — proceed with your planned training load.';
-  if (score >= 33) return 'HRV is below your baseline — favour easy aerobic work and recovery today.';
+  const band = hrvGrade('_hrv', score);
+  if (score >= HRV_BANDS._hrv.top && ari != null && ari >= 1) return 'Strong parasympathetic recovery — a green light for higher-intensity training.';
+  if (band === 'good') return 'Balanced autonomic state — proceed with your planned training load.';
+  if (band === 'warn') return `The HRV score is in the moderate band (${HRV_BANDS._hrv.warn}–${HRV_BANDS._hrv.good}) — favour easy aerobic work and recovery.`;
   return 'Marked autonomic strain — prioritise rest, sleep and downregulation.';
 }
 
@@ -319,7 +412,9 @@ function hrvDestroyCharts(reg) {
    optional and last, so the suite drives this function with a stub document and a stub registry
    (§RN render-harness): the node harness resolves every id to null, so an uninjected call clears
    nothing and asserts nothing. */
-const HRV_CLEARED_IDS = ['heroWrap', 'kpiStrip', 'alertPanel', 'tableHead', 'tableBody', 'tableCount'];
+const HRV_CLEARED_IDS = ['heroWrap', 'kpiStrip', 'alertPanel', 'tableHead', 'tableBody', 'tableCount', 'corrHeatmap'];
+/* The pattern statistics return to the dash that the page source prints before any import (#19106). */
+const HRV_DASHED_IDS = ['histStats', 'corrStats', 'wdStats'];
 function hrvClearSurfaces(doc, reg) {
   const d = doc || (typeof document !== 'undefined' ? document : null);
   let cleared = 0;
@@ -331,6 +426,20 @@ function hrvClearSurfaces(doc, reg) {
         cleared++;
       }
     });
+    HRV_DASHED_IDS.forEach((id) => {
+      const el = d.getElementById(id);
+      if (el) {
+        el.textContent = '—';
+        cleared++;
+      }
+    });
+    /* `renderHrvBench` appends the bench card to `heroTop`, beside `heroWrap` and not inside it, so
+       the clear of `heroWrap` leaves it. The next draw creates it again. */
+    const bench = d.getElementById('heroBenchHrv');
+    if (bench && bench.parentNode) {
+      bench.parentNode.removeChild(bench);
+      cleared++;
+    }
     const srb = d.getElementById('sidebarReadinessBadge');
     if (srb) srb.style.display = 'none';
   }
@@ -364,24 +473,25 @@ function hrvPaintEmptyScope(doc, reg) {
 function renderHero(r, prev) {
   const wrap = document.getElementById('heroWrap');
   if (!wrap || !r) return;
+  r = hrvCardRow(r);
   const num = (v) => (v != null && !isNaN(v) ? v : null);
 
   // Headline = HRV Score (the app's primary "today" readiness indicator)
-  const score = num(r._hrv);
+  const score = hrvRounded('_hrv', num(r._hrv));
   const band = hrvHeroTier(score, r._valueReason);
   const tier = band.tier;
   const cssColor = hrvHeroCss(band.color);
 
   // Recommendation note
-  const ari = num(r.d_ari);
+  const ari = hrvRounded('d_ari', num(r.d_ari));
   const note = hrvHeroNote(score, ari, r._valueReason);
 
   // Subscores (mirror KPI thresholds)
   const subs = [
-    { v: num(r._rmssd), fmt: (v) => v.toFixed(0), unit: '', label: 'rMSSD', cls: hrvRmssdClass },
-    { v: num(r._sdnn), fmt: (v) => v.toFixed(0), unit: '', label: 'SDNN', cls: (v) => (v > 60 ? 'ok' : v > 40 ? 'warn' : 'bad') },
-    { v: num(r._stress), fmt: (v) => v.toFixed(0), unit: '', label: 'Stress', cls: (v) => (v < 45 ? 'ok' : v < 65 ? 'warn' : 'bad') },
-    { v: ari, fmt: (v) => v.toFixed(2), unit: '', label: 'Recovery', cls: (v) => (v > 1 ? 'ok' : v > 0.85 ? 'warn' : 'bad') }
+    { v: num(r._rmssd), fmt: (v) => hrvShow('_rmssd', v), unit: '', label: 'rMSSD', cls: hrvRmssdClass },
+    { v: num(r._sdnn), fmt: (v) => hrvShow('_sdnn', v), unit: '', label: 'SDNN', cls: (v) => hrvChip('_sdnn', v) },
+    { v: num(r._stress), fmt: (v) => hrvShow('_stress', v), unit: '', label: 'Stress', cls: (v) => hrvChip('_stress', v) },
+    { v: ari, fmt: (v) => v.toFixed(2), unit: '', label: 'Recovery', cls: (v) => hrvChip('d_ari', v) }
   ];
   let subsHtml = '';
   subs.forEach((s) => {
@@ -396,14 +506,14 @@ function renderHero(r, prev) {
     /* JAY-HRV-3 — each momentum surface grades the DIRECTION that the DSP tested, never the slope. A
        slope with no clear trend has no grade, so it is neutral and not a caution. */
     const dir = r.d_hrv_momentum_dir;
-    const c = dir === 1 ? 'ok' : dir === -1 ? 'bad' : 'neutral';
+    const c = hrvChip('d_hrv_momentum_dir', dir);
     const a = dir === 1 ? '↗' : dir === -1 ? '↘' : '→';
     const t = dir === 1 ? 'HRV trending up' : dir !== -1 ? 'No clear HRV trend' : 'HRV trending down';
     chips += `<div class="readiness-zone-chip ${c}">${evBadge('HRV Momentum')}${a} ${t}${hrvCountNote(r.d_hrv_momentum_n, 'day', 14)}</div>`;
   }
   const debt = num(r.d_recovery_debt);
   if (debt != null) {
-    const c = debt < 3 ? 'ok' : debt < 7 ? 'warn' : 'bad';
+    const c = hrvChip('d_recovery_debt', debt);
     /* ∅ — the denominator is the count of MEASURED Recovery Index days in the 14-day window, not
        the window's name. A debt of 0 over one measured day printed the same green "0/14d" as a
        measured fortnight. An older row that carries no count prints the bare debt. */
@@ -418,7 +528,7 @@ function renderHero(r, prev) {
     `<div class="readiness-hero" style="--readiness-color:${cssColor}">` +
     `<div class="readiness-hero-label">ANS Readiness${score != null ? ' · ' + HRV_SCORE_SOURCE : ''}</div>` +
     (dateStr ? `<div class="readiness-date-badge">${dateStr}</div>` : '') +
-    `<div class="readiness-score">${score != null ? score.toFixed(0) : '—'}</div>` +
+    `<div class="readiness-score">${score != null ? hrvShow('_hrv', score) : '—'}</div>` +
     `<div class="readiness-tier">${tier}</div>` +
     (subsHtml ? `<div class="readiness-scores-grid">${subsHtml}</div>` : '') +
     `<div class="readiness-note">${note}</div>` +
@@ -435,7 +545,7 @@ function renderHero(r, prev) {
     const srbScore = document.getElementById('srbScore');
     const srbNote = document.getElementById('srbNote');
     if (srbScore) {
-      srbScore.textContent = score != null ? score.toFixed(0) : '—';
+      srbScore.textContent = score != null ? hrvShow('_hrv', score) : '—';
       srbScore.style.setProperty('--srb-color', cssColor);
     }
     if (srbNote) srbNote.textContent = score != null ? tier + ' · ' + HRV_SCORE_SOURCE : tier;
@@ -459,6 +569,7 @@ function renderHero(r, prev) {
 function renderHrvBench(r) {
   const top = document.getElementById('heroTop');
   if (!top || !r) return;
+  r = hrvCardRow(r);
   let host = document.getElementById('heroBenchHrv');
   if (!host) {
     host = document.createElement('div');
@@ -473,9 +584,9 @@ function renderHrvBench(r) {
     cai = num(r.d_cai),
     hr = num(r._hr),
     si = num(r.d_si);
-  const exp = 30;
-  const sev = rm == null ? '' : rm >= exp ? 'proj-good' : rm >= exp * 0.7 ? 'proj-warn' : 'proj-bad';
-  const vc = rm == null ? '' : rm >= exp ? 'proj-val-good' : rm >= exp * 0.7 ? 'proj-val-warn' : 'proj-val-bad';
+  const band = hrvGrade('_rmssd', rm);
+  const sev = band ? 'proj-' + band : '';
+  const vc = band ? 'proj-val-' + band : '';
   const eb = (l) => (typeof evBadge === 'function' ? evBadge(l) : '');
   const f = (lbl, sub, val, unit, cls) =>
     `<div class="proj-factor"><span>${eb(lbl)}${lbl} <span style="opacity:.55">${sub}</span></span><span class="pf-val cv-${cls}">${val != null ? val + ' ' + unit : '—'}</span></div>`;
@@ -488,15 +599,15 @@ function renderHrvBench(r) {
     // The evidence ladder is never a hue and is never hand-typed: each metric on this card already
     // carries its real badge from the registry (eb(...) below). The counterfeit pill is gone.
     `<div class="proj-header"><span class="proj-icon">💓</span><span class="proj-title">HRV Bench · Time-Domain</span></div>` +
-    `<div class="proj-main"><div class="proj-value ${vc}">${rm != null ? rm.toFixed(0) : '—'}</div><div class="proj-unit">ms · ${eb('rMSSD')}rMSSD (vagal tone)</div></div>` +
+    `<div class="proj-main"><div class="proj-value ${vc}">${rm != null ? hrvShow('_rmssd', rm) : '—'}</div><div class="proj-unit">ms · ${eb('rMSSD')}rMSSD (vagal tone)</div></div>` +
     `<div class="proj-waterfall">` +
-    f('SDNN', 'norm 50–100 ms', sd != null ? sd.toFixed(0) : null, 'ms', sd > 50 ? 'good' : sd > 35 ? 'warn' : 'bad') +
-    f('CAI', '√(SD1·SD2) geometric', cai != null ? cai.toFixed(0) : null, 'ms', cai >= 45 ? 'good' : cai >= 30 ? 'warn' : 'bad') +
-    f('HF n.u.', 'parasympathetic %', hf != null ? hf.toFixed(0) : null, '%', hf >= 35 ? 'good' : hf >= 20 ? 'warn' : 'bad') +
+    f('SDNN', `good above ${HRV_BANDS._sdnn.good} ms`, sd != null ? hrvShow('_sdnn', sd) : null, 'ms', hrvTone('_sdnn', sd)) +
+    f('CAI', '√(SD1·SD2) geometric', cai != null ? hrvShow('d_cai', cai) : null, 'ms', hrvTone('d_cai', cai)) +
+    f('HF n.u.', 'parasympathetic %', hf != null ? hrvShow('d_hfnu', hf) : null, '%', hrvTone('d_hfnu', hf)) +
     `</div>` +
     `<div class="proj-extra">` +
     st('Resting HR', hr != null ? hr.toFixed(0) : null, 'bpm', hrvRestingHrClass(hr)) +
-    st('Baevsky SI', si != null ? si.toFixed(0) : null, '', si == null ? 'neutral' : si < 150 ? 'good' : si < 250 ? 'warn' : 'bad') +
+    st('Baevsky SI', si != null ? si.toFixed(0) : null, '', hrvTone('d_si', si)) +
     `</div>` +
     `<div class="proj-subline" style="margin-top:auto;opacity:.8">Validated time-domain HRV — RMSSD · SDNN · Poincaré (CAI) · HF (Task Force 1996). The reference-grade autonomic summary for this reading.</div>` +
     `</div>`;
@@ -563,8 +674,8 @@ function hrvCountNote(n, unit, of) {
 }
 
 function renderKPIs(rows) {
-  const r = rows[rows.length - 1];
-  const prev = rows.length > 1 ? rows[rows.length - 2] : null;
+  const r = hrvCardRow(rows[rows.length - 1]);
+  const prev = rows.length > 1 ? hrvCardRow(rows[rows.length - 2]) : null;
   renderHero(r, prev);
   renderHrvBench(r);
   const strip = document.getElementById('kpiStrip');
@@ -575,15 +686,15 @@ function renderKPIs(rows) {
       label: 'HRV Score',
       val: r._hrv != null ? r._hrv.toFixed(1) : undefined,
       sub: hrvRowDay(r) + (r._hrv != null ? ' · ' + HRV_SCORE_SOURCE : ''),
-      color: kgrade(r._hrv, (x) => (x > 45 ? 'good' : x > 30 ? 'warn' : 'bad')),
+      color: hrvTone('_hrv', r._hrv),
       delta: prev ? kdelta(r._hrv, prev._hrv, 1) : null,
       unit: ''
     },
     {
       label: 'SDNN',
       val: r._sdnn != null ? r._sdnn.toFixed(1) : undefined,
-      sub: 'ms — today',
-      color: kgrade(r._sdnn, (x) => (x > 60 ? 'good' : x > 40 ? 'warn' : 'bad')),
+      sub: 'ms — ' + hrvRowDay(r),
+      color: hrvTone('_sdnn', r._sdnn),
       delta: prev ? kdelta(r._sdnn, prev._sdnn, 1) : null,
       unit: 'ms'
     },
@@ -591,32 +702,32 @@ function renderKPIs(rows) {
       label: 'rMSSD',
       val: r._rmssd != null ? r._rmssd.toFixed(1) : undefined,
       sub: 'ms — parasympathetic',
-      color: kgrade(r._rmssd, (x) => (x > 35 ? 'good' : x > 20 ? 'warn' : 'bad')),
+      color: hrvTone('_rmssd', r._rmssd),
       delta: prev ? kdelta(r._rmssd, prev._rmssd, 1) : null,
       unit: 'ms'
     },
     {
       label: 'Stress',
-      val: r._stress != null ? r._stress.toFixed(0) : undefined,
+      val: r._stress != null ? hrvShow('_stress', r._stress) : undefined,
       sub: r._stress != null ? HRV_SCORE_SOURCE : 'no score in this row',
-      color: kgrade(r._stress, (x) => (x < 45 ? 'good' : x < 65 ? 'warn' : 'bad')),
-      delta: prev ? kdelta(r._stress, prev._stress, 0) : null,
+      color: hrvTone('_stress', r._stress),
+      delta: prev ? kdelta(r._stress, prev._stress, 1) : null,
       unit: '',
       inverse: true
     },
     {
       label: 'Energy',
-      val: r._energy != null ? r._energy.toFixed(0) : undefined,
+      val: r._energy != null ? hrvShow('_energy', r._energy) : undefined,
       sub: r._energy != null ? HRV_SCORE_SOURCE : 'no score in this row',
-      color: kgrade(r._energy, (x) => (x > 55 ? 'good' : x > 35 ? 'warn' : 'bad')),
-      delta: prev ? kdelta(r._energy, prev._energy, 0) : null,
+      color: hrvTone('_energy', r._energy),
+      delta: prev ? kdelta(r._energy, prev._energy, 1) : null,
       unit: ''
     },
     {
       label: 'Baevsky SI',
       val: r.d_si != null ? r.d_si.toFixed(0) : undefined,
-      sub: '&lt;150 normal',
-      color: kgrade(r.d_si, (x) => (x < 150 ? 'good' : x < 250 ? 'warn' : 'bad')),
+      sub: `&lt;${HRV_BANDS.d_si.good} normal`,
+      color: hrvTone('d_si', r.d_si),
       delta: null,
       unit: ''
     },
@@ -628,8 +739,8 @@ function renderKPIs(rows) {
     {
       label: 'LF/HF',
       val: r.d_lfhf != null ? r.d_lfhf.toFixed(2) : undefined,
-      sub: r.d_all_night ? 'all-night — morning band n/a' : '0.5–2.0 optimal',
-      color: r.d_all_night || r.d_lfhf == null || isNaN(r.d_lfhf) ? 'neutral' : r.d_lfhf > 0.4 && r.d_lfhf < 2.5 ? 'good' : 'warn',
+      sub: r.d_all_night ? 'all-night — morning band n/a' : `${HRV_BANDS.d_lfhf.lo}–${HRV_BANDS.d_lfhf.hi} optimal`,
+      color: r.d_all_night ? 'neutral' : hrvTone('d_lfhf', r.d_lfhf),
       delta: null,
       unit: ''
     },
@@ -637,23 +748,23 @@ function renderKPIs(rows) {
       label: 'ANS Load',
       val: r.d_ans_load != null ? r.d_ans_load.toFixed(2) : undefined,
       sub: 'composite burden',
-      color: kgrade(r.d_ans_load, (x) => (x < 1 ? 'good' : x < 2 ? 'warn' : 'bad')),
+      color: hrvTone('d_ans_load', r.d_ans_load),
       delta: null,
       unit: ''
     },
     {
       label: 'Recov Index',
       val: r.d_ari != null ? r.d_ari.toFixed(2) : undefined,
-      sub: '>1.05 = above baseline',
-      color: kgrade(r.d_ari, (x) => (x > 1.0 ? 'good' : x > 0.85 ? 'warn' : 'bad')),
+      sub: `>${HRV_BANDS.d_ari.good} = above baseline`,
+      color: hrvTone('d_ari', r.d_ari),
       delta: null,
       unit: ''
     },
     {
       label: 'Coherence',
-      val: r._coherence != null ? r._coherence.toFixed(0) : undefined,
+      val: r._coherence != null ? hrvShow('_coherence', r._coherence) : undefined,
       sub: 'HRV coherence',
-      color: kgrade(r._coherence, (x) => (x > 60 ? 'good' : x > 30 ? 'warn' : 'bad')),
+      color: hrvTone('_coherence', r._coherence),
       delta: null,
       unit: ''
     },
@@ -661,15 +772,15 @@ function renderKPIs(rows) {
       label: 'SDNN Z-score',
       val: r.d_sdnn_z != null ? r.d_sdnn_z.toFixed(2) : undefined,
       sub: hrvBaselineSub(r.d_sdnn7_n),
-      color: kgrade(hrvSdnnZGraded(r), (x) => (x > -0.5 ? 'good' : x > -1.5 ? 'warn' : 'bad')),
+      color: hrvTone('d_sdnn_z', hrvSdnnZGraded(r)),
       delta: null,
       unit: ''
     },
     {
       label: 'SD1/SD2',
       val: r.d_sd1_sd2 != null ? r.d_sd1_sd2.toFixed(3) : undefined,
-      sub: '0.25–0.35 typical',
-      color: kgrade(r.d_sd1_sd2, (x) => (x > 0.2 && x < 0.5 ? 'good' : 'warn')),
+      sub: `${HRV_BANDS.d_sd1_sd2.lo}–${HRV_BANDS.d_sd1_sd2.hi} typical`,
+      color: hrvTone('d_sd1_sd2', r.d_sd1_sd2),
       delta: null,
       unit: ''
     },
@@ -694,7 +805,7 @@ function renderKPIs(rows) {
       label: 'EFC Index',
       val: r.d_efc != null ? r.d_efc.toFixed(3) : undefined,
       sub: 'readiness 0–1',
-      color: kgrade(r.d_efc, (x) => (x > 0.55 ? 'good' : x > 0.4 ? 'warn' : 'bad')),
+      color: hrvTone('d_efc', r.d_efc),
       delta: null,
       unit: ''
     },
@@ -702,7 +813,7 @@ function renderKPIs(rows) {
       label: 'VO2max Est',
       val: r.d_vo2_hrv != null ? r.d_vo2_hrv.toFixed(1) : undefined,
       sub: 'ml/kg/min HRV-adj',
-      color: kgrade(r.d_vo2_hrv, (x) => (x >= 45 ? 'good' : x >= 41 ? 'warn' : 'bad')),
+      color: hrvTone('d_vo2_hrv', r.d_vo2_hrv),
       delta: null,
       unit: ''
     },
@@ -710,27 +821,27 @@ function renderKPIs(rows) {
       label: 'VO2 7d Avg',
       val: r.d_vo2_roll7 != null ? r.d_vo2_roll7.toFixed(1) : undefined,
       sub: hrvCountSub('rolling baseline', r.d_vo2_roll7_n),
-      color: kgrade(r.d_vo2_roll7, (x) => (x >= 43 ? 'good' : x >= 40 ? 'warn' : 'bad')),
+      color: hrvTone('d_vo2_roll7', r.d_vo2_roll7),
       delta: null,
       unit: ''
     },
     /* SBP Est / DBP Est / BP Risk rows REMOVED 2026-06-21 (external-review WP-A)
        — cuffless BP from HRV is indefensible as a surfaced metric. */
-    { label: 'ABS', val: r.d_abs != null ? r.d_abs.toFixed(3) : undefined, sub: '-1=SNS +1=PSNS', color: kgrade(r.d_abs, (x) => (x > 0 ? 'good' : x > -0.3 ? 'warn' : 'bad')), delta: null, unit: '' },
+    { label: 'ABS', val: r.d_abs != null ? r.d_abs.toFixed(3) : undefined, sub: '-1=SNS +1=PSNS', color: hrvTone('d_abs', r.d_abs), delta: null, unit: '' },
     {
       label: 'VEI (rMSSD/HR)',
       val: r.d_vei != null ? r.d_vei.toFixed(2) : undefined,
       sub: 'vagal efficiency',
-      color: kgrade(r.d_vei, (x) => (x > 0.45 ? 'good' : x > 0.3 ? 'warn' : 'bad')),
+      color: hrvTone('d_vei', r.d_vei),
       delta: null,
       unit: ''
     },
-    { label: 'CAI', val: r.d_cai != null ? r.d_cai.toFixed(1) : undefined, sub: '√(SD1×SD2) ms', color: kgrade(r.d_cai, (x) => (x > 45 ? 'good' : x > 30 ? 'warn' : 'bad')), delta: null, unit: 'ms' },
+    { label: 'CAI', val: r.d_cai != null ? r.d_cai.toFixed(1) : undefined, sub: '√(SD1×SD2) ms', color: hrvTone('d_cai', r.d_cai), delta: null, unit: 'ms' },
     {
       label: 'Restoration Index',
       val: r.d_welfare != null ? r.d_welfare.toFixed(1) : undefined,
       sub: 'E×Coh/Stress',
-      color: kgrade(r.d_welfare, (x) => (x > 40 ? 'good' : x > 20 ? 'warn' : 'bad')),
+      color: hrvTone('d_welfare', r.d_welfare),
       delta: null,
       unit: ''
     },
@@ -738,7 +849,7 @@ function renderKPIs(rows) {
       label: 'HRV Momentum',
       val: r.d_hrv_momentum != null && !isNaN(r.d_hrv_momentum) ? (r.d_hrv_momentum > 0 ? '+' : '') + r.d_hrv_momentum.toFixed(4) : undefined,
       sub: hrvCountSub('14d ln(rMSSD) slope', r.d_hrv_momentum_n),
-      color: kgrade(r.d_hrv_momentum_dir, (d) => (d > 0 ? 'good' : d < 0 ? 'bad' : 'neutral')),
+      color: hrvTone('d_hrv_momentum_dir', r.d_hrv_momentum_dir),
       delta: null,
       unit: ''
     },
@@ -746,7 +857,7 @@ function renderKPIs(rows) {
       label: 'Recov Debt',
       val: r.d_recovery_debt != null ? r.d_recovery_debt.toString() : undefined,
       sub: 'ARI<0.9 days/14d',
-      color: kgrade(r.d_recovery_debt, (x) => (x < 3 ? 'good' : x < 7 ? 'warn' : 'bad')),
+      color: hrvTone('d_recovery_debt', r.d_recovery_debt),
       delta: null,
       unit: 'd'
     },
@@ -760,25 +871,25 @@ function renderKPIs(rows) {
     },
     {
       label: 'Spectral Ent',
-      val: r.d_spectral_ent != null && !isNaN(r.d_spectral_ent) ? r.d_spectral_ent.toFixed(2) : undefined,
+      val: r.d_spectral_ent != null && !isNaN(r.d_spectral_ent) ? r.d_spectral_ent.toFixed(3) : undefined,
       sub: 'regulatory complexity',
-      color: kgrade(r.d_spectral_ent, (x) => (x > 0.7 ? 'good' : x > 0.5 ? 'warn' : 'bad')),
+      color: hrvTone('d_spectral_ent', r.d_spectral_ent),
       delta: null,
       unit: ''
     },
     {
       label: 'HF n.u.',
-      val: r.d_hfnu != null && !isNaN(r.d_hfnu) ? r.d_hfnu.toFixed(0) : undefined,
+      val: r.d_hfnu != null && !isNaN(r.d_hfnu) ? hrvShow('d_hfnu', r.d_hfnu) : undefined,
       sub: 'parasympathetic %',
-      color: kgrade(r.d_hfnu, (x) => (x > 35 ? 'good' : x > 20 ? 'warn' : 'bad')),
+      color: hrvTone('d_hfnu', r.d_hfnu),
       delta: null,
       unit: ''
     },
     {
       label: 'PTI',
-      val: r.d_pti != null && !isNaN(r.d_pti) ? r.d_pti.toFixed(1) : undefined,
+      val: r.d_pti != null && !isNaN(r.d_pti) ? r.d_pti.toFixed(2) : undefined,
       sub: 'PSNS × rMSSD tone',
-      color: kgrade(r.d_pti, (x) => (x > 18 ? 'good' : x > 10 ? 'warn' : 'bad')),
+      color: hrvTone('d_pti', r.d_pti),
       delta: null,
       unit: ''
     },
@@ -961,7 +1072,11 @@ function renderAlerts(rows) {
   const alerts = [];
 
   if (r._stress > 70)
-    alerts.push({ type: 'red', icon: '🚨', msg: `<strong>${evBadge('Stress')}High Stress ${r._stress}</strong> — Today's stress exceeds 70. Consider breathwork or reduced training load.` });
+    alerts.push({
+      type: 'red',
+      icon: '🚨',
+      msg: `<strong>${evBadge('Stress')}High Stress ${r._stress}</strong> — The stress score of ${hrvRowDay(r)} exceeds 70. Consider breathwork or reduced training load.`
+    });
   // An absent energy is null, and `null < 30` is true: guard it, or the panel raises 'Low Energy null'.
   if (Number.isFinite(r._energy) && r._energy < 30)
     alerts.push({ type: 'red', icon: '⚡', msg: `<strong>${evBadge('Energy')}Low Energy ${r._energy}</strong> — Energy below 30. Recovery priority day.` });
@@ -1016,7 +1131,7 @@ function renderAlerts(rows) {
     alerts.push({
       type: 'yellow',
       icon: '🌊',
-      msg: `<strong>${evBadge('VLF%')}VLF ${r.d_vlf_pct != null ? r.d_vlf_pct.toFixed(0) : undefined}% of total power</strong> — Dominant VLF may indicate slow regulatory stress or measurement artifact.`
+      msg: `<strong>${evBadge('VLF%')}VLF ${r.d_vlf_pct != null ? r.d_vlf_pct.toFixed(1) : undefined}% of total power</strong> — Dominant VLF may indicate slow regulatory stress or measurement artifact.`
     });
   /* The DSP decides the line (`d_ari_line`): the size limit AND the person's own day-to-day spread.
      A low ratio inside the usual spread raises no alert; its tile still grades the value. */
@@ -1036,7 +1151,7 @@ function renderAlerts(rows) {
     alerts.push({
       type: 'green',
       icon: '✅',
-      msg: `<strong>Optimal Coherence + Energy</strong> — ${evBadge('Coherence')}Coherence ${r._coherence}, ${evBadge('Energy')}Energy ${r._energy}. Excellent HRV regulation today.`
+      msg: `<strong>Optimal Coherence + Energy</strong> — ${evBadge('Coherence')}Coherence ${r._coherence}, ${evBadge('Energy')}Energy ${r._energy}. Excellent HRV regulation on ${hrvRowDay(r)}.`
     });
   if (r.d_ari_line === 'high')
     alerts.push({
@@ -1118,7 +1233,7 @@ function mkChart(id, labels, datasets, opts = {}) {
 /* Recovery-debt bar colour. A non-finite debt is absent and takes no colour, never the green of 0. */
 function debtColor(v, a) {
   if (!Number.isFinite(v)) return 'rgba(0,0,0,0)';
-  return v < 3 ? rgba('green', a) : v < 7 ? rgba('yellow', a) : rgba('red', a);
+  return hrvGradeFill('d_recovery_debt', v, a);
 }
 
 /* ∅ A10 — AN ABSENT POINT WORE A COLOUR. Every per-point fill below read its row field through a
@@ -1270,7 +1385,7 @@ function renderAllCharts(sessionRows, sm) {
       label: 'VLF%',
       data: Sf((r) => r.d_vlf_pct),
       borderColor: rgba('purple', 1),
-      backgroundColor: rows.map((r) => hrvFillFor(r.d_vlf_pct, (v) => (v > 50 ? rgba('red', 0.3) : rgba('purple', 0.15)))),
+      backgroundColor: rows.map((r) => hrvGradeFill('d_vlf_pct', r.d_vlf_pct, 0.2, { good: 'purple' })),
       fill: true
     }
   ]);
@@ -1287,7 +1402,7 @@ function renderAllCharts(sessionRows, sm) {
       label: 'ANS Load Score',
       data: Sf((r) => r.d_ans_load),
       borderColor: rgba('red', 1),
-      backgroundColor: rows.map((r) => hrvFillFor(r.d_ans_load, (v) => (v > 2 ? rgba('red', 0.2) : rgba('orange', 0.1)))),
+      backgroundColor: rows.map((r) => hrvGradeFill('d_ans_load', r.d_ans_load, 0.15)),
       fill: true
     }
   ]);
@@ -1309,7 +1424,7 @@ function renderAllCharts(sessionRows, sm) {
       label: 'Recovery Index',
       data: Sf((r) => r.d_ari),
       borderColor: rgba('green', 1),
-      backgroundColor: rows.map((r) => hrvFillFor(r.d_ari, (v) => (v > 1 ? rgba('green', 0.15) : rgba('red', 0.15)))),
+      backgroundColor: rows.map((r) => hrvGradeFill('d_ari', r.d_ari, 0.15)),
       fill: true
     },
     { label: 'Baseline (1.0)', data: rows.map(() => 1.0), borderColor: rgba('yellow', 0.6), borderDash: [4, 2], pointRadius: 0 }
@@ -1319,7 +1434,7 @@ function renderAllCharts(sessionRows, sm) {
       label: 'SDNN Z-score',
       data: Sf((r) => r.d_sdnn_z),
       borderColor: rgba('blue', 1),
-      backgroundColor: rows.map((r) => hrvFillFor(hrvSdnnZGraded(r), (v) => (v < -1 ? rgba('red', 0.2) : rgba('blue', 0.1)))),
+      backgroundColor: rows.map((r) => hrvGradeFill('d_sdnn_z', hrvSdnnZGraded(r), 0.15, { good: 'blue' })),
       fill: true
     },
     { label: '+1 SD', data: rows.map(() => 1), borderColor: rgba('green', 0.4), borderDash: [4, 2], pointRadius: 0 },
@@ -1357,7 +1472,7 @@ function renderAllCharts(sessionRows, sm) {
         {
           label: 'CVI vs CSI',
           data: sessionRows.map((r) => ({ x: r.d_csi, y: r.d_cvi })),
-          backgroundColor: sessionRows.map((r) => hrvFillFor(r.d_abs, (v) => (v > 0 ? rgba('green', 0.7) : rgba('red', 0.7)))),
+          backgroundColor: sessionRows.map((r) => hrvGradeFill('d_abs', r.d_abs, 0.7)),
           pointRadius: 4
         }
       ]
@@ -1409,7 +1524,7 @@ function renderAllCharts(sessionRows, sm) {
       label: 'Autonomic Balance Score',
       data: Sf((r) => r.d_abs),
       borderColor: rgba('blue', 1),
-      backgroundColor: rows.map((r) => hrvFillFor(r.d_abs, (v) => (v > 0 ? rgba('green', 0.15) : rgba('red', 0.15)))),
+      backgroundColor: rows.map((r) => hrvGradeFill('d_abs', r.d_abs, 0.15)),
       fill: true
     },
     { label: 'Balanced (0)', data: rows.map(() => 0), borderColor: rgba('yellow', 0.4), borderDash: [4, 2], pointRadius: 0 }
@@ -1419,7 +1534,7 @@ function renderAllCharts(sessionRows, sm) {
       label: 'Stress-Focus Dissociation',
       data: Sf((r) => r.d_sfd),
       borderColor: rgba('yellow', 1),
-      backgroundColor: rows.map((r) => hrvFillFor(r.d_sfd, (v) => (v > 15 ? rgba('red', 0.2) : rgba('yellow', 0.1)))),
+      backgroundColor: rows.map((r) => hrvGradeFill('d_sfd', r.d_sfd, 0.15)),
       fill: true
     },
     { label: 'Zero', data: rows.map(() => 0), borderColor: rgba('yellow', 0.3), borderDash: [4, 2], pointRadius: 0 }
@@ -1468,11 +1583,11 @@ function renderAllCharts(sessionRows, sm) {
       label: 'Delta from ground truth',
       data: S('d_vo2_delta'),
       borderColor: rgba('blue', 1),
-      backgroundColor: rows.map((r) => hrvFillFor(r.d_vo2_delta, (v) => (v > 3 ? rgba('green', 0.25) : v < -3 ? rgba('red', 0.25) : rgba('yellow', 0.15)))),
+      backgroundColor: rows.map((r) => hrvGradeFill('d_vo2_delta', r.d_vo2_delta, 0.2)),
       fill: true
     },
-    { label: '+3 band', data: rows.map(() => 3), borderColor: rgba('green', 0.4), borderDash: [4, 2], pointRadius: 0 },
-    { label: '-3 band', data: rows.map(() => -3), borderColor: rgba('red', 0.4), borderDash: [4, 2], pointRadius: 0 },
+    { label: '+3 band', data: rows.map(() => HRV_BANDS.d_vo2_delta.good), borderColor: rgba('green', 0.4), borderDash: [4, 2], pointRadius: 0 },
+    { label: '-3 band', data: rows.map(() => HRV_BANDS.d_vo2_delta.warn), borderColor: rgba('red', 0.4), borderDash: [4, 2], pointRadius: 0 },
     { label: 'Zero', data: rows.map(() => 0), borderColor: rgba('yellow', 0.5), borderDash: [6, 2], pointRadius: 0 }
   ]);
   // VO2 vs HR scatter
@@ -1484,7 +1599,7 @@ function renderAllCharts(sessionRows, sm) {
         {
           label: 'HR vs VO2',
           data: sessionRows.map((r) => ({ x: r._hr, y: r.d_vo2_hrv, label: r._date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' }) })),
-          backgroundColor: sessionRows.map((r) => hrvFillFor(r._stress, (v) => (v > 65 ? rgba('red', 0.75) : v > 45 ? rgba('yellow', 0.75) : rgba('green', 0.75)))),
+          backgroundColor: sessionRows.map((r) => hrvGradeFill('_stress', r._stress, 0.75)),
           pointRadius: 5
         }
       ]
@@ -1521,7 +1636,7 @@ function renderAllCharts(sessionRows, sm) {
          colour for a point that carries no value (CLAUDE.md §∅). */
       backgroundColor: rows.map((r) => {
         const pct = !isNaN(r.d_vo2_hrv) && !isNaN(r.d_vo2_base) && r.d_vo2_base > 0 ? (r.d_vo2_hrv / r.d_vo2_base - 1) * 100 : NaN;
-        return isNaN(pct) ? rgba('purple', 0) : pct >= 0 ? rgba('green', 0.2) : rgba('red', 0.2);
+        return hrvGradeFill('d_vo2_mod_pct', pct, 0.2);
       }),
       fill: true
     },
@@ -1542,7 +1657,7 @@ function renderAllCharts(sessionRows, sm) {
       label: 'pNN50 7d slope',
       data: Sf((r) => r.d_pnn50_slope),
       borderColor: rgba('cyan', 1),
-      backgroundColor: rows.map((r) => hrvFillFor(r.d_pnn50_slope, (v) => (v < 0 ? rgba('red', 0.2) : rgba('green', 0.15)))),
+      backgroundColor: rows.map((r) => hrvGradeFill('d_pnn50_slope', r.d_pnn50_slope, 0.15)),
       fill: true
     },
     { label: 'Zero', data: rows.map(() => 0), borderColor: rgba('yellow', 0.4), borderDash: [4, 2], pointRadius: 0 }
@@ -1553,7 +1668,7 @@ function renderAllCharts(sessionRows, sm) {
       label: 'HRV Momentum (14d slope)',
       data: Sf((r) => r.d_hrv_momentum),
       borderColor: rgba('teal', 1),
-      backgroundColor: rows.map((r) => hrvFillFor(r.d_hrv_momentum_dir, (d) => (d > 0 ? rgba('green', 0.15) : d < 0 ? rgba('red', 0.15) : rgba('teal', 0.08)))),
+      backgroundColor: rows.map((r) => hrvGradeFill('d_hrv_momentum_dir', r.d_hrv_momentum_dir, 0.15)),
       fill: true
     },
     { label: 'Zero', data: rows.map(() => 0), borderColor: rgba('yellow', 0.4), borderDash: [4, 2], pointRadius: 0 }
@@ -1583,7 +1698,7 @@ function renderAllCharts(sessionRows, sm) {
       label: 'rMSSD Δ% (daily)',
       data: Sf((r) => r.d_rmssd_delta_pct),
       borderColor: rgba('orange', 1),
-      backgroundColor: rows.map((r) => hrvFillFor(r.d_rmssd_delta_pct, (v) => (v > 0 ? rgba('green', 0.15) : rgba('red', 0.15)))),
+      backgroundColor: rows.map((r) => hrvGradeFill('d_rmssd_delta_pct', r.d_rmssd_delta_pct, 0.15)),
       fill: true
     },
     { label: 'Zero', data: rows.map(() => 0), borderColor: rgba('yellow', 0.4), borderDash: [4, 2], pointRadius: 0 }
@@ -1946,26 +2061,26 @@ function renderPatterns() {
 /* ===== TABLE ===== */
 const TABLE_COLS = [
   { key: '_date', label: 'Date', fmt: (v) => (v instanceof Date ? v.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: '2-digit', timeZone: 'UTC' }) : '') },
-  { key: 'd_cv_calc', label: 'CV%', fmt: (v) => fmtU(fmt1, v, '%'), color: (v) => (v > 7 ? 'green' : v > 4 ? 'yellow' : 'red') },
-  { key: '_stress', label: 'Stress', fmt: (v) => fmt1(v), color: (v) => (v > 65 ? 'red' : v > 45 ? 'yellow' : 'green') },
-  { key: '_energy', label: 'Energy', fmt: (v) => fmt1(v), color: (v) => (v < 35 ? 'red' : v < 55 ? 'yellow' : 'green') },
+  { key: 'd_cv_calc', label: 'CV%', fmt: (v) => fmtU(fmt1, v, '%'), color: hrvPill('d_cv_calc') },
+  { key: '_stress', label: 'Stress', fmt: (v) => fmt1(v), color: hrvPill('_stress') },
+  { key: '_energy', label: 'Energy', fmt: (v) => fmt1(v), color: hrvPill('_energy') },
   { key: '_sdnn', label: 'SDNN', fmt: (v) => fmtU(fmt1, v, 'ms') },
   { key: '_rmssd', label: 'rMSSD', fmt: (v) => fmtU(fmt1, v, 'ms') },
   { key: 'd_lnrmssd', label: 'ln(rMSSD)', fmt: (v) => fmt2(v) },
-  { key: 'd_si', label: 'Baevsky SI', fmt: (v) => fmt0(v), color: (v) => (v < 150 ? 'green' : v < 250 ? 'yellow' : 'red') },
+  { key: 'd_si', label: 'Baevsky SI', fmt: (v) => fmt0(v), color: hrvPill('d_si') },
   { key: 'd_rmssd_sdnn', label: 'rMSSD/SDNN', fmt: (v) => fmt2(v) },
-  { key: 'd_lfhf', label: 'LF/HF', fmt: (v) => fmt2(v), color: (v) => (v > 0.4 && v < 2.5 ? 'green' : 'yellow') },
+  { key: 'd_lfhf', label: 'LF/HF', fmt: (v) => fmt2(v), color: hrvPill('d_lfhf') },
   { key: 'd_hfnu', label: 'HFnu', fmt: (v) => fmtU(fmt1, v, '%') },
   { key: 'd_lfnu', label: 'LFnu', fmt: (v) => fmtU(fmt1, v, '%') },
-  { key: 'd_vlf_pct', label: 'VLF%', fmt: (v) => fmtU(fmt1, v, '%'), color: (v) => (v > 50 ? 'red' : v > 35 ? 'yellow' : 'green') },
+  { key: 'd_vlf_pct', label: 'VLF%', fmt: (v) => fmtU(fmt1, v, '%'), color: hrvPill('d_vlf_pct') },
   { key: 'd_svi', label: 'SVI', fmt: (v) => fmt2(v) },
   { key: 'd_spectral_ent', label: 'SpectralEnt', fmt: (v) => fmt3(v) },
-  { key: 'd_ans_load', label: 'ANS Load', fmt: (v) => fmt2(v), color: (v) => (v < 1 ? 'green' : v < 2 ? 'yellow' : 'red') },
-  { key: 'd_vei', label: 'VEI', fmt: (v) => fmt2(v), color: (v) => (v > 0.45 ? 'green' : v > 0.3 ? 'yellow' : 'red') },
+  { key: 'd_ans_load', label: 'ANS Load', fmt: (v) => fmt2(v), color: hrvPill('d_ans_load') },
+  { key: 'd_vei', label: 'VEI', fmt: (v) => fmt2(v), color: hrvPill('d_vei') },
   { key: 'd_pti', label: 'PTI', fmt: (v) => fmt2(v) },
-  { key: 'd_ari', label: 'Recov Index', fmt: (v) => fmt2(v), color: (v) => (v > 1.0 ? 'green' : v > 0.85 ? 'yellow' : 'red') },
+  { key: 'd_ari', label: 'Recov Index', fmt: (v) => fmt2(v), color: hrvPill('d_ari') },
   { key: 'd_ari_n', label: 'Recov Index n', fmt: (v) => fmt0(v) },
-  { key: 'd_sdnn_z', label: 'SDNN Z', fmt: (v) => fmt2(v), gradeBy: (r) => hrvSdnnZGraded(r), color: (v) => (v > -0.5 ? 'green' : v > -1.5 ? 'yellow' : 'red') },
+  { key: 'd_sdnn_z', label: 'SDNN Z', fmt: (v) => fmt2(v), gradeBy: (r) => hrvSdnnZGraded(r), color: hrvPill('d_sdnn_z') },
   { key: 'd_stress_auc', label: 'Stress AUC 7d', fmt: (v) => fmt0(v) },
   // ∅ the AUC sums the window's MEASURED readings, so its coverage count travels beside it
   // through this table and through the CSV/JSONL keys (row hrvdex-dsp.js:886).
@@ -1975,15 +2090,15 @@ const TABLE_COLS = [
   { key: 'd_stress_ac_n', label: 'Stress AC n', fmt: (v) => fmt0(v) },
   { key: 'd_pnn50_7_n', label: 'pNN50 7d n', fmt: (v) => fmt0(v) },
   { key: 'd_rmssd_cv7', label: 'rMSSD CV%', fmt: (v) => fmtU(fmt1, v, '%') },
-  { key: 'd_bap', label: 'BAP (full)', fmt: (v) => fmt2(v), color: (v) => (v < 2.1 ? 'green' : v < 2.6 ? 'yellow' : 'red') },
+  { key: 'd_bap', label: 'BAP (full)', fmt: (v) => fmt2(v), color: hrvPill('d_bap') },
   { key: 'd_hile', label: '⚑ Hi-Stress', fmt: (v) => _hileCell(v), noColor: true },
   { key: 'd_sd1', label: 'SD1 (ms)', fmt: (v) => fmt1(v) },
   { key: 'd_sd2', label: 'SD2 (ms)', fmt: (v) => fmt1(v) },
-  { key: 'd_sd1_sd2', label: 'SD1/SD2', fmt: (v) => fmt3(v), color: (v) => (v > 0.2 && v < 0.5 ? 'green' : v > 0.15 ? 'yellow' : 'red') },
+  { key: 'd_sd1_sd2', label: 'SD1/SD2', fmt: (v) => fmt3(v), color: hrvPill('d_sd1_sd2') },
   { key: 'd_cvi', label: 'CVI', fmt: (v) => fmt2(v) },
   { key: 'd_csi', label: 'CSI', fmt: (v) => fmt3(v) },
   { key: 'd_abs', label: 'ABS', fmt: (v) => fmt3(v) },
-  { key: 'd_efc', label: 'EFC', fmt: (v) => fmt3(v), color: (v) => (v > 0.55 ? 'green' : v > 0.4 ? 'yellow' : 'red') },
+  { key: 'd_efc', label: 'EFC', fmt: (v) => fmt3(v), color: hrvPill('d_efc') },
   { key: 'd_crs', label: 'Resilience', fmt: (v) => fmt4(v) },
   { key: 'd_sfd', label: 'Stress-Focus Δ', fmt: (v) => fmt1(v) },
   { key: 'd_focus_eff', label: 'Focus Eff', fmt: (v) => fmt3(v) },
@@ -1993,12 +2108,12 @@ const TABLE_COLS = [
   /* d_auto_age (Auto Age) row REMOVED 2026-06-23 (DEX-METRIC-REMOVAL-AUDIT 🔴) */
   { key: 'd_dfa_proxy', label: 'DFA α1~', fmt: (v) => fmt3(v) },
   { key: 'd_plaw', label: 'Power Slope', fmt: (v) => fmt3(v) },
-  { key: 'd_vlf_hf', label: 'VLF/HF', fmt: (v) => fmt2(v), color: (v) => (v < 2 ? 'green' : v < 3 ? 'yellow' : 'red') },
+  { key: 'd_vlf_hf', label: 'VLF/HF', fmt: (v) => fmt2(v), color: hrvPill('d_vlf_hf') },
   { key: 'd_sai', label: 'Spec.Asym', fmt: (v) => fmt3(v) },
-  { key: 'd_pns_eff', label: 'PNS Eff', fmt: (v) => (isNaN(v) ? '—' : fmt2(v)), color: (v) => (v < 4 ? 'green' : v < 7 ? 'yellow' : 'red') },
+  { key: 'd_pns_eff', label: 'PNS Eff', fmt: (v) => (isNaN(v) ? '—' : fmt2(v)), color: hrvPill('d_pns_eff') },
   { key: 'd_rsa', label: 'RSA Proxy', fmt: (v) => fmt1(v) },
   { key: 'd_vo2_base', label: 'VO2 Base', fmt: (v) => fmt1(v) },
-  { key: 'd_vo2_hrv', label: 'VO2 HRV-adj', fmt: (v) => fmt1(v), color: (v) => (v >= 45 ? 'green' : v >= 41 ? 'yellow' : 'red') },
+  { key: 'd_vo2_hrv', label: 'VO2 HRV-adj', fmt: (v) => fmt1(v), color: hrvPill('d_vo2_hrv') },
   { key: 'd_vo2_roll7', label: 'VO2 7d Avg', fmt: (v) => fmt1(v) },
   { key: 'd_vo2_delta', label: 'VO2 Delta GT', fmt: (v) => (isNaN(v) ? '—' : (v > 0 ? '+' : '') + fmt1(v)) },
   { key: 'd_vo2_cat', label: 'VO2 Category', fmt: (v) => v || '—' },
@@ -2007,12 +2122,12 @@ const TABLE_COLS = [
      d_sbp_hi/d_delta_sbp (cuffless BP from HRV — a population regression that does not survive its
      disclaimer), so these table cells rendered a permanent unbadged '—mmHg'. The PulseDex sibling
      rows were already removed. See hrvdex-dsp.js removal note + DEX-METRIC-REMOVAL-AUDIT-BRIEF.md. */
-  { key: 'd_cai', label: 'CAI (ms)', fmt: (v) => fmt1(v), color: (v) => (v > 45 ? 'green' : v > 30 ? 'yellow' : 'red') },
-  { key: 'd_welfare', label: 'Welfare Idx', fmt: (v) => fmt1(v), color: (v) => (v > 40 ? 'green' : v > 20 ? 'yellow' : 'red') },
-  { key: 'd_rmssd_delta_pct', label: 'rMSSD Δ% ¹', fmt: (v) => (v == null || isNaN(v) ? '—' : (v > 0 ? '+' : '') + fmt1(v) + '%'), color: (v) => (v > 5 ? 'green' : v < -10 ? 'red' : '') },
+  { key: 'd_cai', label: 'CAI (ms)', fmt: (v) => fmt1(v), color: hrvPill('d_cai') },
+  { key: 'd_welfare', label: 'Welfare Idx', fmt: (v) => fmt1(v), color: hrvPill('d_welfare') },
+  { key: 'd_rmssd_delta_pct', label: 'rMSSD Δ% ¹', fmt: (v) => (v == null || isNaN(v) ? '—' : (v > 0 ? '+' : '') + fmt1(v) + '%'), color: hrvPill('d_rmssd_delta_pct') },
   { key: 'd_hrv_momentum_n', label: 'HRV Momentum n', fmt: (v) => fmt0(v) },
-  { key: 'd_hrv_momentum', label: 'HRV Momentum', fmt: (v) => (isNaN(v) ? '—' : fmt4(v)), gradeBy: 'd_hrv_momentum_dir', color: (v) => (v > 0 ? 'green' : v < 0 ? 'red' : '') },
-  { key: 'd_recovery_debt', label: 'Recov Debt 14d', fmt: (v) => (isNaN(v) ? '—' : fmt0(v)), color: (v) => (v < 3 ? 'green' : v < 7 ? 'yellow' : 'red') },
+  { key: 'd_hrv_momentum', label: 'HRV Momentum', fmt: (v) => (isNaN(v) ? '—' : fmt4(v)), gradeBy: 'd_hrv_momentum_dir', color: hrvPill('d_hrv_momentum_dir') },
+  { key: 'd_recovery_debt', label: 'Recov Debt 14d', fmt: (v) => (isNaN(v) ? '—' : fmt0(v)), color: hrvPill('d_recovery_debt') },
   { key: 'd_recovery_debt_n', label: 'Recov Debt n', fmt: (v) => fmt0(v) }
 ];
 // FOLLOWUPS-II §1: guard null explicitly. A nullable transparent field (_sdnn/_rmssd, numOrNull) reaches
@@ -2293,6 +2408,11 @@ Object.assign(window, {
   HRV_TABLE_CAP,
   HRV_EMPTY_SCOPE_MSG,
   HRV_CLEARED_IDS,
+  HRV_DASHED_IDS, // #19106
+  HRV_BANDS, // #19107: the one band table
+  hrvGrade,
+  hrvTone,
+  hrvPill,
   setStatus,
   setWindow,
   switchTab,

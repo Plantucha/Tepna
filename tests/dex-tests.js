@@ -2277,7 +2277,7 @@
           T.eq('∅ a row with no date prints no date', env.HrvRowDay({ _date: null }), 'no date');
           T.ok(
             "the HRV Score tile prints the drawn row's day",
-            /sub: hrvRowDay\(r\) \+ \(r\._hrv != null \? ' · ' \+ HRV_SCORE_SOURCE : ''\),\s*color: kgrade\(r\._hrv/.test(rsrcHs),
+            /sub: hrvRowDay\(r\) \+ \(r\._hrv != null \? ' · ' \+ HRV_SCORE_SOURCE : ''\),\s*color: hrvTone\('_hrv', r\._hrv\)/.test(rsrcHs),
             'the tile still prints a constant'
           );
           T.ok("no tile prints a constant 'Today' (ANTI-VACUITY)", !/sub: 'Today'/.test(rsrcHs), "a constant 'Today' survives");
@@ -68975,7 +68975,8 @@
       // THE CENSUS · every ladder either routes through kgrade or carries its own absence arm.
       // A tile whose colour is the constant 'neutral' gives no grade, so it has no ladder to guard.
       var unguarded = ladders.filter(function (l) {
-        return l.indexOf('kgrade(') === -1 && !/==\s*null/.test(l) && !/^color: 'neutral',/.test(l);
+        // `hrvTone` grades from the band table and answers 'neutral' for an absence (board #19107).
+        return !/(kgrade|hrvTone)\(/.test(l) && !/^color: 'neutral',/.test(l);
       });
       T.eq('NO tile ladder grades a value with no absence arm', String(unguarded.length), '0');
       if (unguarded.length) {
@@ -69041,8 +69042,11 @@
          lifted column closures need that declaration lexically or the call throws a ReferenceError. */
       var ladderSrc = /\nconst OTR_CAUTION = [\s\S]*?\nconst otrRank = [^\n]*\n/.exec(rnd);
       T.ok('ANTI-VACUITY · the OTR ladder declarations are visible', !!ladderSrc, 'otrRank block located');
-      if (!ladderSrc) return;
-      var cols = new Function(ladderSrc[0] + ' return ' + rnd.slice(colsStart + 'const TABLE_COLS = '.length, colsEnd) + '\n];')();
+      // The other columns grade from the one band table (board #19107), which the closures need too.
+      var bandSrc = /\nconst HRV_BANDS = [\s\S]*?\nconst hrvPill = [^\n]*\n/.exec(rnd);
+      T.ok('ANTI-VACUITY · the band table is visible', !!bandSrc, 'HRV_BANDS block located');
+      if (!ladderSrc || !bandSrc) return;
+      var cols = new Function(bandSrc[0] + ladderSrc[0] + ' return ' + rnd.slice(colsStart + 'const TABLE_COLS = '.length, colsEnd) + '\n];')();
       var expr = pillSite[0]
         .trim()
         .replace(/^const cls = /, '')
@@ -69274,11 +69278,7 @@
       /* Shrike A1 (2026-12-02) hoisted the whole note ladder out of `renderHero` into `hrvHeroNote`,
          so the fall-through now RETURNS the balanced note instead of assigning it. The contract this
          leg guards is unchanged: an absent index must still reach a note. Both shapes pass. */
-      T.ok(
-        'an absent index falls through to the measured `score >= 45` note',
-        /score\s*>=\s*45\)\s*(note\s*=|return)\s*'Balanced autonomic state/.test(rnd),
-        'the balanced-state fall-through is gone'
-      );
+      T.ok('an absent index falls through to the note of the good band', /band === 'good'\)\s*(note\s*=|return)\s*'Balanced autonomic state/.test(rnd), 'the balanced-state fall-through is gone');
       /* And the DSP guard this rests on must stay — if `d_ari` stopped being NaN on an absent row,
          the render change would be guarding a state that no longer occurs, and Finding 5's red would
          be back. Gated here because the two halves are only correct together. */
@@ -69476,7 +69476,13 @@
       var rgba = function (c, a) {
         return c + ':' + a;
       };
-      var debtColor = new Function('rgba', m[0] + '; return debtColor;')(rgba);
+      // The helper paints from the band table (board #19107), so the lift carries the table block.
+      var bandFrom = rnd.indexOf('\nconst HRV_BANDS = {');
+      var bandTo = rnd.indexOf('\n// The rMSSD class of the hero subscore');
+      var fillFn = /\nconst HRV_ABSENT_FILL = [^\n]*\nfunction hrvFillFor[\s\S]*?\n\}/.exec(rnd);
+      T.ok('ANTI-VACUITY · the band table and the fill helper are visible', bandFrom > 0 && bandTo > bandFrom && !!fillFn);
+      if (!(bandFrom > 0 && bandTo > bandFrom && fillFn)) return;
+      var debtColor = new Function('rgba', rnd.slice(bandFrom, bandTo) + fillFn[0] + m[0] + '; return debtColor;')(rgba);
       T.eq('a real debt of 0 is green', debtColor(0, 1), 'green:1');
       T.eq('a debt of 7 is red', debtColor(7, 1), 'red:1');
       T.eq('a null debt takes no colour', debtColor(null, 1), 'rgba(0,0,0,0)');
@@ -71994,7 +72000,7 @@
       var oldPulse = RMSSD / (SDNN * PNN50);
       T.ok('§PNS-eff · control · the old raw-percent form was 100× off (proves the fix is real)', Math.abs(hrvVal / oldPulse - 100) < 0.5, 'ratio=' + (hrvVal / oldPulse).toFixed(2));
       // render grade bands must match: HRVDex d_pns_eff green<4/yellow<7 ⇔ PulseDex PNS-Effic ok<4/warn<7
-      var hBand = hRnd.match(/key:\s*'d_pns_eff'[\s\S]*?v\s*<\s*(\d+)\s*\?\s*'green'\s*:\s*v\s*<\s*(\d+)\s*\?\s*'yellow'/);
+      var hBand = hRnd.match(/d_pns_eff: \{ dir: 'down', dp: \d, good: (\d+), warn: (\d+) \}/);
       var pBand = pRnd.match(/r\.pnse\s*<\s*(\d+)\s*\?\s*'ok'\s*:\s*r\.pnse\s*<\s*(\d+)\s*\?\s*'warn'/);
       T.ok('HRVDex render band for d_pns_eff extractable', !!hBand, hBand ? hBand[0] : 'no match');
       T.ok('PulseDex render band for PNS Effic extractable (recalibrated to lower-is-better)', !!pBand, pBand ? pBand[0] : 'no match');
@@ -111781,11 +111787,15 @@
         var colsStart = rnd.indexOf('const TABLE_COLS = [');
         var colsEnd = colsStart === -1 ? -1 : rnd.indexOf('\n];', colsStart);
         var ladderSrc = /\nconst OTR_CAUTION = [\s\S]*?\nconst otrRank = [^\n]*\n/.exec(rnd);
+        var bandSrc = /\nconst HRV_BANDS = [\s\S]*?\nconst hrvPill = [^\n]*\n/.exec(rnd);
         var fmtSrc = /\nconst fmt0 = [\s\S]*?\nconst fmtU = [\s\S]*?\n\};\n/.exec(rnd);
         var hileSrc = /\nfunction _hileCell\(v\) \{[\s\S]*?\n\}\n/.exec(rnd);
-        T.ok('table · ANTI-VACUITY the TABLE_COLS block, the ladder, the formatters and the flag cell are visible', colsStart !== -1 && colsEnd > colsStart && !!ladderSrc && !!fmtSrc && !!hileSrc);
-        if (colsStart === -1 || colsEnd <= colsStart || !ladderSrc || !fmtSrc || !hileSrc) return;
-        var cols = new Function(ladderSrc[0] + fmtSrc[0] + hileSrc[0] + ' return ' + rnd.slice(colsStart + 'const TABLE_COLS = '.length, colsEnd) + '\n];')();
+        T.ok(
+          'table · ANTI-VACUITY the TABLE_COLS block, the ladder, the formatters and the flag cell are visible',
+          colsStart !== -1 && colsEnd > colsStart && !!bandSrc && !!ladderSrc && !!fmtSrc && !!hileSrc
+        );
+        if (colsStart === -1 || colsEnd <= colsStart || !bandSrc || !ladderSrc || !fmtSrc || !hileSrc) return;
+        var cols = new Function(bandSrc[0] + ladderSrc[0] + fmtSrc[0] + hileSrc[0] + ' return ' + rnd.slice(colsStart + 'const TABLE_COLS = '.length, colsEnd) + '\n];')();
         var byKey = {};
         cols.forEach(function (c) {
           byKey[c.key] = c;
@@ -145823,7 +145833,7 @@
         /* A4 added `tableCount` to the list, so the leg counts the LIST rather than a literal:
            a new verdict surface must be cleared, and the count follows the declaration. */
         T.eq('A2 · an empty scope clears every verdict surface the list names', res.cleared, env.HrvClearedIds.length);
-        T.eq('A2 · and the list names six of them', env.HrvClearedIds.length, 6);
+        T.eq('A2 · and the list names seven of them, with the heatmap (board #19106)', env.HrvClearedIds.length, 7);
         T.eq('A2 · it destroys every live chart', res.destroyed, 2);
         T.eq('A2 · and empties the registry it destroyed', Object.keys(reg).length, 0);
         T.eq('A2 · both charts got the destroy call', killed.join(','), 'ch_a,ch_b');
@@ -146014,7 +146024,7 @@
           });
           T.eq('A10 · the sweep population is the fifteen per-point fills the file holds', fillLines.length, 15);
           var unguarded = fillLines.filter(function (l) {
-            return l.indexOf('hrvFillFor(') < 0 && l.indexOf('debtColor(') < 0 && l.indexOf('=> {') < 0;
+            return l.indexOf('hrvFillFor(') < 0 && l.indexOf('hrvGradeFill(') < 0 && l.indexOf('debtColor(') < 0 && l.indexOf('=> {') < 0;
           });
           T.eq('A10 · every one of them tests Number.isFinite before it picks a colour', unguarded.length, 0);
           T.ok('A10 · ANTI-VACUITY: the bare VLF comparison is gone', rsrc.indexOf('rows.map((r) => (r.d_vlf_pct > 50') < 0);
@@ -185308,9 +185318,205 @@
             var m = /proj-card (proj-\w+)"[^]*?proj-value (proj-val-\w+)"/.exec(H.doc.els.heroBenchHrv.innerHTML);
             return m && m[1] + ' ' + m[2];
           };
-          T.eq('hrvdex R5 · rMSSD at 60 % of the expected 30 ms is a bad projection (the warn cut is 70 %)', bench(18), 'proj-bad proj-val-bad');
-          T.eq('hrvdex R5 · just below 70 % (20.9 ms) is still bad', bench(20.9), 'proj-bad proj-val-bad');
-          T.eq('hrvdex R5 · at exactly 70 % (21 ms) it is a warning', bench(21), 'proj-warn proj-val-warn');
+          /* Board #19107: the bench card had its own rMSSD limits (30, and 70 % of 30), so 32 ms was green
+             here and amber in the tile. It now reads the limits of the tile. */
+          T.eq('hrvdex R5 · an rMSSD of 18 ms is a bad projection', bench(18), 'proj-bad proj-val-bad');
+          T.eq('hrvdex R5 · at the warn limit (20 ms) it is still bad', bench(20), 'proj-bad proj-val-bad');
+          T.eq('hrvdex R5 · just above it (20.1 ms) it is a warning', bench(20.1), 'proj-warn proj-val-warn');
+          T.eq('hrvdex R5 · 32 ms is a warning, as in the tile', bench(32), 'proj-warn proj-val-warn');
+          T.eq('hrvdex R5 · above the good limit (35.1 ms) it is good', bench(35.1), 'proj-good proj-val-good');
+
+          /* ── ONE BAND TABLE · board #19107, #19111 ── */
+          var ids = H.run('Object.keys(HRV_BANDS)');
+          T.ok('bands · ANTI-VACUITY the table holds its metrics', ids.length >= 34, String(ids.length));
+          T.eq(
+            'bands · an absent value has no grade, for each metric',
+            ids
+              .filter(function (id) {
+                return !H.run('[null, undefined, NaN].every(function (v) { return hrvGrade(' + JSON.stringify(id) + ', v) === null; })');
+              })
+              .join(','),
+            ''
+          );
+          T.eq(
+            'bands · each metric grades a measured value',
+            ids
+              .filter(function (id) {
+                // A band with `above` states where a measurement starts (JAY-HRV-2), so its low probe sits over it.
+                return !H.run(
+                  '(HRV_BANDS[' +
+                    JSON.stringify(id) +
+                    '].above === 0 ? [0.1, 1, 1e4] : [-1e4, 0, 1e4]).every(function (v) { return /^(good|warn|bad|neutral)$/.test(hrvGrade(' +
+                    JSON.stringify(id) +
+                    ', v)); })'
+                );
+              })
+              .join(','),
+            ''
+          );
+          var surfaces = function (over) {
+            var rec = { _hrv: 50, _rmssd: 50, _sdnn: 70, _hr: 55, d_cai: 50, d_hfnu: 40, d_lfhf: 1, d_ari: 1.2, d_si: 100, _date: d0 };
+            Object.keys(over).forEach(function (k) {
+              rec[k] = over[k];
+            });
+            H.sb.__rec = rec;
+            H.run('renderKPIs([__rec])');
+            var html = H.doc.els.kpiStrip.innerHTML;
+            var tile = function (label) {
+              var m = html.split('<div class="kpi ').filter(function (x) {
+                return x.indexOf('>' + label + '</div>') >= 0 || x.indexOf(label + '</div><div class="kpi-val"') >= 0;
+              })[0];
+              return m || '';
+            };
+            var cell = function (label) {
+              var m = H.doc.els.heroBenchHrv.innerHTML.split('proj-factor').filter(function (x) {
+                return x.indexOf(label + ' <span') >= 0;
+              })[0];
+              return ((m || '').match(/pf-val cv-(\w+)/) || [])[1];
+            };
+            var heroSub = function (label) {
+              var m = H.doc.els.heroWrap.innerHTML.split('readiness-subscore').filter(function (x) {
+                return x.indexOf('rs-label">' + label + '<') >= 0;
+              })[0];
+              return ((m || '').match(/rs-val (\w+)/) || [])[1];
+            };
+            var pill = function (key) {
+              return H.run(
+                '(function () { var c = TABLE_COLS.filter(function (x) { return x.key === ' + JSON.stringify(key) + '; })[0]; return c && c.color ? c.color(__rec.' + key + ') : "none"; })()'
+              );
+            };
+            return { tile: tile, tileBand: (l) => tile(l).split('"')[0], cell: cell, heroSub: heroSub, pill: pill, hero: H.doc.els.heroWrap.innerHTML };
+          };
+          var full = surfaces({});
+          T.eq('bands · ANTI-VACUITY the probe finds a tile, a bench cell and a hero subscore', [full.tileBand('SDNN'), full.cell('SDNN'), full.heroSub('SDNN')].join(','), 'good,good,ok');
+          var gone = surfaces({ _sdnn: null, d_cai: NaN, d_hfnu: null });
+          T.eq('bands · an absent SDNN, CAI and HF have no band on the bench card', [gone.cell('SDNN'), gone.cell('CAI'), gone.cell('HF n.u.')].join(','), 'neutral,neutral,neutral');
+          T.eq('bands · and none in their tiles', [gone.tileBand('SDNN'), gone.tileBand('CAI'), gone.tileBand('HF n.u.')].join(','), 'neutral,neutral,neutral');
+          var mid = surfaces({ _sdnn: 55, d_cai: 45, d_hfnu: 35, _rmssd: 32 });
+          T.eq('bands · SDNN 55, CAI 45 and HF 35 are amber on the bench card, as in the tiles', [mid.cell('SDNN'), mid.cell('CAI'), mid.cell('HF n.u.')].join(','), 'warn,warn,warn');
+          T.eq('bands · and the tiles agree', [mid.tileBand('SDNN'), mid.tileBand('CAI'), mid.tileBand('HF n.u.'), mid.tileBand('rMSSD')].join(','), 'warn,warn,warn,warn');
+          [
+            [45, 'good', 'Ready'],
+            [44, 'warn', 'Moderate'],
+            [33, 'warn', 'Moderate'],
+            [32, 'bad', 'Strained']
+          ].forEach(function (c) {
+            var x = surfaces({ _hrv: c[0] });
+            T.eq('bands · a score of ' + c[0] + ' takes one band in the hero and in the tile', x.tileBand('HRV Score') + ' ' + (x.hero.indexOf(c[2]) >= 0), c[1] + ' true');
+          });
+          T.ok('bands · the LF/HF caption prints the limits that grade it', full.tile('LF/HF').indexOf('0.4–2.5 optimal') >= 0, full.tile('LF/HF').slice(0, 300));
+          T.ok('bands · the Recov Index caption prints its good limit', full.tile('Recov Index').indexOf('>1 = above baseline') >= 0, full.tile('Recov Index').slice(0, 300));
+          T.ok('bands · the SDNN tile prints the day of its row, not "today"', full.tile('SDNN').indexOf('ms — 2026-01-05') >= 0, full.tile('SDNN').slice(0, 300));
+          T.ok('bands · the moderate note names the band and no baseline', surfaces({ _hrv: 40 }).hero.indexOf('moderate band (33–45)') >= 0);
+          /* THE PLANT: one moved limit moves each surface that shows the metric. */
+          var probe = { _sdnn: 66, d_ari: 1.1, d_lfhf: 2.4 };
+          var before = surfaces(probe);
+          var was = [
+            before.heroSub('SDNN'),
+            before.tileBand('SDNN'),
+            before.cell('SDNN'),
+            before.heroSub('Recovery'),
+            before.tileBand('Recov Index'),
+            before.pill('d_ari'),
+            before.tileBand('LF/HF')
+          ].join(',');
+          H.run('HRV_BANDS._sdnn.good = 68; HRV_BANDS.d_ari.good = 1.15; HRV_BANDS.d_lfhf.hi = 2.3;');
+          var after = surfaces(probe);
+          var now = [after.heroSub('SDNN'), after.tileBand('SDNN'), after.cell('SDNN'), after.heroSub('Recovery'), after.tileBand('Recov Index'), after.pill('d_ari'), after.tileBand('LF/HF')].join(
+            ','
+          );
+          var caps = [
+            after.tile('Recov Index').indexOf('>1.15 = above') >= 0,
+            after.tile('LF/HF').indexOf('0.4–2.3 optimal') >= 0,
+            H.doc.els.heroBenchHrv.innerHTML.indexOf('good above 68 ms') >= 0
+          ].join(',');
+          H.run('HRV_BANDS._sdnn.good = 60; HRV_BANDS.d_ari.good = 1; HRV_BANDS.d_lfhf.hi = 2.5;');
+          T.eq('bands · PLANT control: all good before the limits move', was, 'ok,good,good,ok,good,green,good');
+          T.eq('bands · PLANT: hero, tile, bench card and table all follow the moved limit', now, 'warn,warn,warn,warn,warn,yellow,warn');
+          T.eq('bands · PLANT: and so do the three captions', caps, 'true,true,true');
+          /* JAY-HRV-4 — the number that prints is the number that is graded. */
+          var h546 = hero({ _hrv: 54.603, _date: d0 });
+          T.ok('HRV-4 · 54.603 prints 54.6 and is not Primed', />54\.6</.test(h546) && h546.indexOf('Primed') < 0, h546.slice(0, 300));
+          var h5496 = hero({ _hrv: 54.96, _date: d0 });
+          T.ok('HRV-4 · 54.96 prints 55.0 and is Primed', />55\.0</.test(h5496) && h5496.indexOf('Primed') >= 0, h5496.slice(0, 300));
+          T.eq(
+            'HRV-4 · for each metric with decimals, a value grades as its printed text does',
+            H.run(
+              '(function () { var bad = []; Object.keys(HRV_BANDS).forEach(function (id) { var b = HRV_BANDS[id]; if (b.dp == null) return; [b.good, b.warn, b.lo, b.hi].forEach(function (L) { if (L == null) return; var e = 0.3 * Math.pow(10, -b.dp); [L - e, L, L + e].forEach(function (v) { if (hrvGrade(id, v) !== hrvGrade(id, Number(hrvShow(id, v)))) bad.push(id + ":" + v); }); }); }); return bad.join(); })()'
+            ),
+            ''
+          );
+          T.eq('HRV-4 · a whole vendor score prints with no closing zero', H.run('[hrvShow("_stress", 45), hrvShow("_stress", 45.5)].join()'), '45,45.5');
+
+          /* JAY-HRV-2 — a vendor row of zeros is no reading on the cards. */
+          var zeros = { _hrv: 0, _rmssd: 0, _sdnn: 0, _stress: 0, _energy: 0, _date: d0 };
+          var hZ = hero(zeros);
+          T.ok('HRV-2 · a row of zeros shows a dash and no tier', hZ.indexOf('class="readiness-score">—<') >= 0 && hZ.indexOf('Strained') < 0, hZ.slice(0, 300));
+          T.ok('HRV-2 · …and no zero rMSSD, SDNN or Stress', hZ.indexOf('rs-val') < 0, hZ.slice(0, 600));
+          T.eq('HRV-2 · the bench card takes no colour', bench(0), null);
+          H.sb.__rec = { _hrv: 0, _rmssd: 42, _sdnn: 55, _stress: 0 };
+          T.eq('HRV-2 CONTROL · a score of 0 beside real dispersions stays', H.run('JSON.stringify(hrvCardRow(__rec))'), JSON.stringify(H.sb.__rec));
+          H.sb.__rec = { _hrv: 60, _rmssd: 42, _sdnn: 0, _stress: 30 };
+          T.eq('HRV-2 CONTROL · one blank SDNN leaves the other readings', H.run('JSON.stringify(hrvCardRow(__rec))'), JSON.stringify({ _hrv: 60, _rmssd: 42, _sdnn: null, _stress: 30 }));
+          H.sb.__rec = zeros;
+          T.ok('HRV-2 · the captured row is not changed', H.run('hrvCardRow(__rec) !== __rec && __rec._rmssd === 0'));
+
+          /* JAY-HRV-3 — each momentum surface reads the tested direction. */
+          var chip = function (dir) {
+            return (
+              /readiness-zone-chip (\w+)">.*?(HRV trending up|No clear HRV trend|HRV trending down)/.exec(
+                hero({ _hrv: 50, d_hrv_momentum: 0.004, d_hrv_momentum_dir: dir, d_hrv_momentum_n: 9, _date: d0 })
+              ) || []
+            )
+              .slice(1)
+              .join(' · ');
+          };
+          T.eq('HRV-3 · the chip follows the direction, not the slope', [1, 0, -1].map(chip).join(' | '), 'ok · HRV trending up | neutral · No clear HRV trend | bad · HRV trending down');
+          /* THE SCAN: no colour expression in the file compares a value with a number. */
+          var rsB = String((env.sources || {})['hrvdex-render.js'] || '');
+          var LADDER = /[<>]=?\s*-?\d[\d.]*\)?\s*\?\s*(?:'(?:good|ok|warn|bad|green|yellow|red|proj-[\w-]+)'|rgba\()/;
+          var lits = rsB.split('\n').filter(function (l) {
+            return LADDER.test(l) && l.indexOf('PATTERN_WEEKDAYS.map(') < 0; // that one compares a weekday index
+          });
+          T.eq('bands · SCAN: no surface holds its own limit', lits.length + (lits[0] || ''), '0');
+          T.ok(
+            'bands · SCAN control: the pattern finds the retired forms',
+            LADDER.test("sd > 50 ? 'good' : 'bad'") && LADDER.test("(v > -1.5 ? rgba('red', 0.2)") && LADDER.test("rm >= 30 ? 'proj-good'")
+          );
+          T.eq(
+            'bands · each id that a surface asks for is in the table',
+            (rsB.match(/hrv(?:Grade|Tone|Chip|Pill|GradeFill)\('\w+'/g) || [])
+              .map(function (x) {
+                return x.split("'")[1];
+              })
+              .filter(function (id) {
+                return ids.indexOf(id) < 0;
+              })
+              .join(','),
+            ''
+          );
+
+          /* ── AN EMPTY SCOPE leaves no number of the previous scope · board #19106 ── */
+          surfaces({});
+          var benchEl = H.doc.els.heroBenchHrv;
+          var removed = [];
+          benchEl.parentNode = {
+            removeChild: function (n) {
+              removed.push(n.id);
+            }
+          };
+          ['histStats', 'corrStats', 'wdStats'].forEach(function (id) {
+            H.doc.getElementById(id).textContent = 'n 12';
+          });
+          H.doc.getElementById('corrHeatmap').innerHTML = '<table>stale</table>';
+          rows = [];
+          H.sb.charts = {};
+          H.sb.escapeHTML = String;
+          H.run('rerender()');
+          T.eq('scope · an empty scope removes the bench card', removed.join(','), 'heroBenchHrv');
+          T.eq('scope · the three pattern statistics return to the dash', [H.doc.els.histStats, H.doc.els.corrStats, H.doc.els.wdStats].map((e) => e.textContent).join(','), '—,—,—');
+          T.eq('scope · the heatmap is empty', H.doc.els.corrHeatmap.innerHTML, '');
+
           /* ── THE AREA FILL takes one colour per point · board #19161 ── */
           var CH = realm(['hrvdex-chart.js'], {});
           var paint = function (data, bg, xDays) {

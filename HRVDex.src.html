@@ -1088,12 +1088,12 @@ body.light .topbar::after{ opacity:.25; }
     <div class="chart-grid">
       <div class="chart-card">
         <h4>Autonomic Recovery Index (rMSSD ratio)</h4>
-        <p>Today ÷ mean of the 7 days before. &gt;1.05 = better than baseline</p>
+        <p>Each day ÷ mean of the 7 days before. &gt;1 = above baseline</p>
         <canvas id="ch_ari"></canvas>
       </div>
       <div class="chart-card" data-cat="hrv">
         <h4>7-day SDNN Z-Score</h4>
-        <p>Deviation from personal rolling baseline (±1SD flags)</p>
+        <p>Deviation from personal rolling baseline, in SD</p>
         <canvas id="ch_sdnn_z"></canvas>
       </div>
       <div class="chart-card">
