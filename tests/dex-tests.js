@@ -156694,6 +156694,84 @@
       T.ok('n-agnostic — a 3rd source (PpgDex RIIV) folds in with no code change', !!three && three.n === 3 && three.consensusBrpm === 14.5, three ? 'n=' + three.n : 'null');
     });
 
+    /* INTEGRATOR-COMPARATORS A1 — the PAP rate reached no fusion: `metrics.respRateMedian` was exported and
+       the adapter never read it. These legs drive the REAL adapter, so a dropped read reds them. */
+    group('Respiration fusion reads the CPAPDex rate as the reference — A1', 'integrator-dsp · respiration-reference', function (T) {
+      var D = env.IntegratorDSP || {},
+        FR = D.fuseRespirationRate,
+        Ad = D.adaptEnvelopeNode || env.adaptEnvelopeNode;
+      T.ok('the fuser and the adapter are both available', typeof FR === 'function' && typeof Ad === 'function');
+      if (typeof FR !== 'function' || typeof Ad !== 'function') return;
+      var t0 = U(2026, 5, 10, 22, 0, 0),
+        H = 3600000;
+      function mk(node, body, s) {
+        var st = s == null ? t0 : s,
+          j = {
+            schema: { name: 'ganglior.node-export', version: '1.0', bus: 'ganglior', node: node },
+            node: node,
+            recording: { startEpochMs: st, endEpochMs: st + 7 * H, node: node },
+            ganglior_events: []
+          };
+        Object.keys(body).forEach(function (k) {
+          j[k] = body[k];
+        });
+        return Ad(j, node, node)[0];
+      }
+      var cpap = mk('CPAPDex', { metrics: { respRateMedian: 15 } }),
+        ecg = mk('ECGDex', { hrv: { frequency: { respRate: 12.4, respRateMethod: 'RSA (HF-peak of RR spectrum)' } } }),
+        acc = mk('MotionDex', { motion: { respRateBrpm: 15.3, respRateMethod: 'acc-spectral-viterbi' } });
+      T.eq('the adapter reads metrics.respRateMedian', cpap.summary.respRateBrpm, 15);
+      T.eq('…and names the method cpap-flow', cpap.summary.respRateMethod, 'cpap-flow');
+      var f = FR([ecg, acc, cpap]) || {};
+      T.eq('three nodes fuse', f.n, 3);
+      T.eq('the reference is the PAP device', f.reference && f.reference.node + ' ' + f.reference.method + ' ' + f.reference.brpm, 'CPAPDex cpap-flow 15');
+      T.eq('the flow is a mechanism of its own', (f.mechanisms || []).join('|'), 'RSA|chest-ACC|cpap-flow');
+      T.eq(
+        'each surrogate carries its signed difference, and the reference carries none',
+        (f.sources || [])
+          .map(function (s) {
+            return s.node + ':' + ('vsReferenceBrpm' in s ? s.vsReferenceBrpm : 'none');
+          })
+          .join(' '),
+        'ECGDex:-2.6 MotionDex:0.3 CPAPDex:none'
+      );
+      T.eq('the consensus stays the median of the sources', f.consensusBrpm, 15);
+      T.eq('no node is absent', (f.absentSources || ['?']).length, 0);
+      // ∅ — a PAP export with no rate is a named absence, never a source and never a 0.
+      var dead = mk('CPAPDex', { metrics: { respRateMedian: null, respRateReason: 'resp-rate-lane-no-finite-sample' } }),
+        g = FR([ecg, acc, dead]) || {};
+      T.eq('a null PAP rate is not a source', g.n, 2);
+      T.eq('…the reference is null', g.reference, null);
+      T.eq('…its own reason travels', JSON.stringify(g.absentSources), '[{"node":"CPAPDex","reason":"resp-rate-lane-no-finite-sample"}]');
+      T.ok(
+        '…and no surrogate carries a difference',
+        (g.sources || []).length === 2 &&
+          g.sources.every(function (s) {
+            return !('vsReferenceBrpm' in s);
+          })
+      );
+      T.eq('a rate of 0 is an absence too', mk('CPAPDex', { metrics: { respRateMedian: 0 } }).summary.respRateBrpm, null);
+      // Each of the other three nodes states its own reason too, and a silent export gets the generic one.
+      var refused = FR([
+        cpap,
+        acc,
+        mk('ECGDex', { hrv: { frequency: { respRate: null, respRateReason: 'ecg-says-why' } } }),
+        mk('PpgDex', { hrv: { frequency: { respRate: null, respRateReason: 'ppg-says-why' } } })
+      ]);
+      T.eq('the ECG and PPG reasons travel', JSON.stringify((refused || {}).absentSources), '[{"node":"ECGDex","reason":"ecg-says-why"},{"node":"PpgDex","reason":"ppg-says-why"}]');
+      var still = FR([cpap, ecg, mk('MotionDex', { motion: { respRateBrpm: null, respRateReason: 'acc-says-why' } }), mk('PpgDex', { hrv: { frequency: {} } })]);
+      T.eq(
+        'the motion reason travels, and a silent export reads no-resp-rate-in-export',
+        JSON.stringify((still || {}).absentSources),
+        '[{"node":"MotionDex","reason":"acc-says-why"},{"node":"PpgDex","reason":"no-resp-rate-in-export"}]'
+      );
+      // A PAP night that shares no time is neither the reference nor an absence of this night.
+      var other = mk('CPAPDex', { metrics: { respRateMedian: 15 } }, t0 + 48 * H),
+        h = FR([ecg, acc, other]) || {};
+      T.eq('another night gives no reference', h.reference, null);
+      T.eq('…and is not listed as absent', (h.absentSources || ['?']).length, 0);
+    });
+
     /* TCH-REFERENCE-VALIDATION R3 — a mechanism collision is not an independent look.
        §2.2 above already stopped two exports from the same NODE being sold as two estimates. This is the
        same overclaim one level up: ECGDex's `RSA (ECG)` and PpgDex's `RSA (HF-peak of RR spectrum)` are
