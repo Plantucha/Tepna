@@ -400,6 +400,12 @@ export const ALLOW = [
       'the breathing comparator, read when INTEGRATOR-COMPARATORS A1 added it. respCompareHtml assembles markup, so the sink cannot escape its argument. Inside it every string that a file can supply goes through esc(): the node name, the method, the reason tokens, the covered span, the bias cell and each note. The rate, the count and every coordinate are numbers, because the adapter keeps a rate and an instant only when each one is a finite number, and they print through toFixed. The hour labels are D.fmtClock over a number. The badge is MetricRegistry.badge() over literals in RESP_EV, and D.nodeColor gives one of the literal colours of the DSP. So no file name and no other input string reaches the markup.'
   },
   {
+    file: 'integrator-render.js',
+    match: 'box.innerHTML = hrCompareHtml(fusion && fusion.heartRate)',
+    reason:
+      'the heart-rate comparator, read when INTEGRATOR-COMPARATORS A2 added it. hrCompareHtml assembles markup, so the sink cannot escape its argument. Inside it every string that a file can supply goes through esc(): the node name, the statistic, the reason tokens, the covered span, the bias and limit cells and each note. The mean rate and every coordinate print through toFixed, and the pair count is a length that the fusion computes. The hour labels are D.fmtClock over a number. The badge is MetricRegistry.badge() over literals in HR_EV, and D.nodeColor gives one of the literal colours of the DSP. So no file name and no other input string reaches the markup.'
+  },
+  {
     file: 'oxydex-render.js',
     match: 'el.innerHTML = oxyStageNetInner(n)',
     reason:

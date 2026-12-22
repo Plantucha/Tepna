@@ -1668,6 +1668,7 @@
           "glucose_autonomic_correlation": null
         }
       },
+      "heartRate": null,
       "hrvConsensus": null,
       "hrvMotionGate": null,
       "kernel": {
@@ -2323,6 +2324,7 @@
           "glucose_autonomic_correlation": null
         }
       },
+      "heartRate": null,
       "hrvConsensus": null,
       "hrvMotionGate": null,
       "kernel": {
@@ -3036,6 +3038,7 @@
           "glucose_autonomic_correlation": null
         }
       },
+      "heartRate": null,
       "hrvConsensus": {
         "blocks": [
           {

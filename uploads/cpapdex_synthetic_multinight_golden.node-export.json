@@ -666,6 +666,71 @@
             "n": 30,
             "of": 30
           }
+        ],
+        "pulseDoc": "pulse: one mean per minute, from the oximeter on the machine, over the samples in the pulse band. n of `of` samples.",
+        "pulseEpochSec": 60,
+        "pulseStat": "mean-rate",
+        "pulse": [
+          {
+            "tMs": 1781303310000,
+            "bpm": 60,
+            "n": 60,
+            "of": 60
+          },
+          {
+            "tMs": 1781303370000,
+            "bpm": 60,
+            "n": 60,
+            "of": 60
+          },
+          {
+            "tMs": 1781303430000,
+            "bpm": 60,
+            "n": 60,
+            "of": 60
+          },
+          {
+            "tMs": 1781303490000,
+            "bpm": 60,
+            "n": 60,
+            "of": 60
+          },
+          {
+            "tMs": 1781303550000,
+            "bpm": 60,
+            "n": 60,
+            "of": 60
+          },
+          {
+            "tMs": 1781303610000,
+            "bpm": 60,
+            "n": 60,
+            "of": 60
+          },
+          {
+            "tMs": 1781303670000,
+            "bpm": 60,
+            "n": 60,
+            "of": 60
+          },
+          {
+            "tMs": 1781303730000,
+            "bpm": 60,
+            "n": 60,
+            "of": 60
+          },
+          {
+            "tMs": 1781303790000,
+            "bpm": 60,
+            "n": 60,
+            "of": 60
+          },
+          {
+            "tMs": 1781303850000,
+            "bpm": 60,
+            "n": 60,
+            "of": 60
+          }
         ]
       },
       "crossMetrics": {
@@ -1027,6 +1092,71 @@
             "n": 30,
             "of": 30
           }
+        ],
+        "pulseDoc": "pulse: one mean per minute, from the oximeter on the machine, over the samples in the pulse band. n of `of` samples.",
+        "pulseEpochSec": 60,
+        "pulseStat": "mean-rate",
+        "pulse": [
+          {
+            "tMs": 1781389710000,
+            "bpm": 60,
+            "n": 60,
+            "of": 60
+          },
+          {
+            "tMs": 1781389770000,
+            "bpm": 60,
+            "n": 60,
+            "of": 60
+          },
+          {
+            "tMs": 1781389830000,
+            "bpm": 60,
+            "n": 60,
+            "of": 60
+          },
+          {
+            "tMs": 1781389890000,
+            "bpm": 60,
+            "n": 60,
+            "of": 60
+          },
+          {
+            "tMs": 1781389950000,
+            "bpm": 60,
+            "n": 60,
+            "of": 60
+          },
+          {
+            "tMs": 1781390010000,
+            "bpm": 60,
+            "n": 60,
+            "of": 60
+          },
+          {
+            "tMs": 1781390070000,
+            "bpm": 60,
+            "n": 60,
+            "of": 60
+          },
+          {
+            "tMs": 1781390130000,
+            "bpm": 60,
+            "n": 60,
+            "of": 60
+          },
+          {
+            "tMs": 1781390190000,
+            "bpm": 60,
+            "n": 60,
+            "of": 60
+          },
+          {
+            "tMs": 1781390250000,
+            "bpm": 60,
+            "n": 60,
+            "of": 60
+          }
         ]
       },
       "crossMetrics": {
@@ -1387,6 +1517,71 @@
             "brpm": 14,
             "n": 30,
             "of": 30
+          }
+        ],
+        "pulseDoc": "pulse: one mean per minute, from the oximeter on the machine, over the samples in the pulse band. n of `of` samples.",
+        "pulseEpochSec": 60,
+        "pulseStat": "mean-rate",
+        "pulse": [
+          {
+            "tMs": 1781476110000,
+            "bpm": 60,
+            "n": 60,
+            "of": 60
+          },
+          {
+            "tMs": 1781476170000,
+            "bpm": 60,
+            "n": 60,
+            "of": 60
+          },
+          {
+            "tMs": 1781476230000,
+            "bpm": 60,
+            "n": 60,
+            "of": 60
+          },
+          {
+            "tMs": 1781476290000,
+            "bpm": 60,
+            "n": 60,
+            "of": 60
+          },
+          {
+            "tMs": 1781476350000,
+            "bpm": 60,
+            "n": 60,
+            "of": 60
+          },
+          {
+            "tMs": 1781476410000,
+            "bpm": 60,
+            "n": 60,
+            "of": 60
+          },
+          {
+            "tMs": 1781476470000,
+            "bpm": 60,
+            "n": 60,
+            "of": 60
+          },
+          {
+            "tMs": 1781476530000,
+            "bpm": 60,
+            "n": 60,
+            "of": 60
+          },
+          {
+            "tMs": 1781476590000,
+            "bpm": 60,
+            "n": 60,
+            "of": 60
+          },
+          {
+            "tMs": 1781476650000,
+            "bpm": 60,
+            "n": 60,
+            "of": 60
           }
         ]
       },
