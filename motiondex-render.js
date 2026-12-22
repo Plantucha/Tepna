@@ -345,7 +345,15 @@
   /* ONE ROW BUILDER PER LABEL, read by the live page and by the review of a stored export, so the
      two surfaces cannot print one label two ways. */
   function supineRow(pos) {
-    return row('Supine time', pct(pos.supineFrac), positionPop(pos));
+    return row('Supine time', pct(pos.supineFrac), supineNote(pos, '') + positionPop(pos));
+  }
+  /* What the share cannot say about itself (Jay MOT-1): why it is absent, or how many of its epochs
+     hold no known posture. `rest` follows, so a measured night prints it alone. */
+  function supineNote(pos, rest) {
+    var u = pos.unknownFrac,
+      why = pos.supineFracReason === 'no-known-posture' ? 'no epoch has a known posture' : pos.supineFracReason || '';
+    if (!why && typeof u === 'number' && u > 0) why = pct(u) + ' of epochs have no known posture';
+    return why ? why + ' · ' + rest : rest;
   }
   function effortPresentRow(series) {
     var presentPct = effortPresentPct(series);
@@ -461,7 +469,7 @@
       eff = v.effort || {},
       sqi = v.sqi || {},
       k = '';
-    k += kpi('Supine time', pct(pos.supineFrac), pos.hasData ? pos.dwellFracReason || 'stored posture share' : 'no posture answer in this export');
+    k += kpi('Supine time', pct(pos.supineFrac), pos.hasData ? pos.dwellFracReason || supineNote(pos, 'stored posture share') : 'no posture answer in this export');
     k += kpi('Immobile time', pct(act.immobileFrac), act.hasData ? act.immobileFracReason || 'below movement threshold' : 'no actigraphy answer in this export');
     k += kpi('Movement index', num(act.movementIndex, 2), act.hasData ? 'per-epoch activity' : 'no actigraphy answer in this export');
     k += kpi(
@@ -597,7 +605,7 @@
 
     // ── KPI grid ──
     var k = '';
-    k += kpi('Supine time', pos.hasData ? pct(pos.supineFrac) : '—', 'positional-OSA target ↓');
+    k += kpi('Supine time', pos.hasData ? pct(pos.supineFrac) : '—', supineNote(pos, 'positional-OSA target ↓'));
     k += kpi('Immobile time', act.hasData ? pct(act.immobileFrac) : '—', 'below movement threshold');
     k += kpi('Movement index', act.hasData ? num(act.movementIndex, 2) : '—', 'per-epoch activity');
     k += kpi('Respiratory rate', eff.hasData && eff.rateBrpm != null ? num(eff.rateBrpm, 1) + ' br/min' : '—', eff.hasData && eff.rateBrpm != null ? eff.nBreaths + ' breaths' : respAbsenceWhy(eff));

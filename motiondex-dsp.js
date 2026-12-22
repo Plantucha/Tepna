@@ -1633,7 +1633,12 @@
     var noCover = covered === 0;
     var frac = {};
     for (var k = 0; k < POSITIONS.length; k++) frac[POSITIONS[k]] = noCover ? null : dwell[POSITIONS[k]] / covered;
-    var supineFrac = frac.supine;
+    /* A SHARE OF KNOWN POSTURES NEEDS ONE (Jay MOT-1). A strap that is off, noise, or a stream in the
+       wrong unit classifies every covered epoch `unknown`. `frac.supine` is then 0 of N, and the KPI
+       drew `Supine time 0%`, the best answer it can give. `dwellFrac` stays: `unknown 1` is measured.
+       With some known epochs the share stays over the covered ones and `unknownFrac` goes beside it. */
+    var noPosture = !noCover && dwell.unknown === covered;
+    var supineFrac = noPosture ? null : frac.supine;
     return {
       hasData: true,
       epochSec: epoch,
@@ -1644,6 +1649,8 @@
       lowCoverageEpochs: nLowCovPos,
       dwellFrac: frac,
       supineFrac: supineFrac,
+      supineFracReason: noCover ? 'no-covered-epoch' : noPosture ? 'no-known-posture' : null,
+      unknownFrac: frac.unknown,
       dwellFracReason: noCover ? 'no-covered-epoch' : null
     };
   }
@@ -3403,10 +3410,11 @@
          export reads it to tell a counted zero from a count nobody could make. */
       runsSidecar: _mdRunsSidecarState(actiSrc),
       streams: {
-        acc: acc ? acc.length : 0,
-        gyro: gyro ? gyro.length : 0,
-        mag: mag ? mag.length : 0,
-        chestAcc: chest ? chest.length : 0
+        // ∅ a stream that did not arrive has no row count (Jay MOT-2); 0 is a file that held no row
+        acc: acc ? acc.length : null,
+        gyro: gyro ? gyro.length : null,
+        mag: mag ? mag.length : null,
+        chestAcc: chest ? chest.length : null
       },
       /* THE ROWS THE PARSER DROPPED, per stream, beside the rows it kept. A stream the parser never saw
          (an array built by a caller) carries no counters, and that is `null`, never a zero: a zero would
@@ -4082,6 +4090,8 @@
         streams: summary.streams,
         ingest: summary.ingest,
         supineFrac: summary.position ? summary.position.supineFrac : null,
+        // present only on a refused share, so a measured night keeps its bytes
+        ...(summary.position && summary.position.supineFracReason ? { supineFracReason: summary.position.supineFracReason } : {}),
         dwellFrac: summary.position ? summary.position.dwellFrac : null,
         /* MP-1 (Tern batch 117 M3) — the epochs that carry both shares above, and the epochs the
            coverage floor refused, so a reader sees the denominator beside the fraction. */
@@ -4325,6 +4335,8 @@
       position: {
         hasData: hasPos,
         supineFrac: motionKeep(m.supineFrac),
+        supineFracReason: motionKeep(m.supineFracReason),
+        unknownFrac: m.dwellFrac ? motionKeep(m.dwellFrac.unknown) : null,
         dwellFrac: motionKeep(m.dwellFrac),
         dwellFracReason: motionKeep(m.dwellFracReason),
         coveredEpochs: motionKeep(m.dwellCoveredEpochs),

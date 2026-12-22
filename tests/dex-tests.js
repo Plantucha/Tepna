@@ -164650,18 +164650,16 @@
       }
       var eff = MD.respiratoryEffort(flat, t0K, secK, 'mg') || {};
 
-      // ANTI-VACUITY — the spectral stage still CLAIMS a rate on this input, so the test exercises
-      // the live path. Were this leg to go quiet the group would pass over a detector that refused
-      // for its own reasons, and would say nothing about the summary.
-      /* The criterion now sits in `respiratoryRate` as well (row
-         `2026-11-15-motiondex-respiratoryrate-fabricates-on-a-still-chest`), so the plain call refuses.
-         Hand it a PLANTED measure to cross that refusal: the prior's ridge is still underneath, and
-         this group still exercises the live path it was written to exercise. */
+      /* TWO INDEPENDENT REFUSALS stand on this input. Until 2026-12-22 the ridge tracker claimed a rate
+         here (the prior carried it), and this leg held that claim as its anti-vacuity witness. The
+         periodicity gate (Swift F7) now refuses each window of a flat signal, so there is no claim
+         left. A PLANTED measure crosses the effort refusal and reaches the second one. The two names
+         differ, so each leg fails when its own refusal goes. */
       var spec = MD.respiratoryRate(flat, t0K, 'mg', { effortMeasure: { breaths: 2, presentEpochs: 2, rms: 1 } }) || {};
-      T.ok(
-        'the ridge tracker still reports a rate on the flat signal (the defect is live beneath the refusal)',
-        spec.hasData === true && spec.medianBrpm != null && isFinite(spec.medianBrpm),
-        'specHasData=' + spec.hasData + ' median=' + spec.medianBrpm
+      T.eq(
+        'with the effort refusal crossed, the periodicity gate still gives no rate and says so',
+        JSON.stringify([spec.hasData, spec.medianBrpm == null, spec.reason]),
+        '[false,true,"no-periodicity"]'
       );
       T.eq('and the plain call now refuses it by name', (MD.respiratoryRate(flat, t0K, 'mg') || {}).reason, 'no-respiratory-effort');
 
@@ -165054,6 +165052,56 @@
       T.ok('dwellFrac.supine likewise over covered', pos.dwellFrac && Math.abs(pos.dwellFrac.supine - 1) < 0.01, 'dwellFrac.supine=' + (pos.dwellFrac && pos.dwellFrac.supine));
     });
 
+    group(
+      'MotionDex refuses a supine share when no epoch has a known posture, and a row count for an absent stream (Jay MOT-1, MOT-2)',
+      'motiondex-dsp + motiondex-render · position · streams',
+      function (T) {
+        var MD = env.MOTIONDSP;
+        if (!(MD && typeof MD.compute === 'function' && typeof MD.genSyntheticACC === 'function')) {
+          T.skip('MOTIONDSP.compute + genSyntheticACC available', 'motiondex-dsp not wired in this lane');
+          return;
+        }
+        var good = MD.genSyntheticACC({ sec: 600, hz: 26, brpm: 15, seed: 3 });
+        // the same rows and stamps, with the axes of the rows that `pick` names written as 0
+        function zeroed(pick) {
+          var lines = good.split('\n'),
+            n = lines.length;
+          return lines
+            .map(function (l, i) {
+              var c = l.split(';');
+              if (i === 0 || c.length < 4 || !pick(i / n)) return l;
+              for (var k = c.length - 3; k < c.length; k++) c[k] = '0';
+              return c.join(';');
+            })
+            .join('\n');
+        }
+        function run(text) {
+          return MD.compute({ acc: text });
+        }
+        var base = run(good),
+          off = run(
+            zeroed(function () {
+              return true;
+            })
+          ),
+          half = run(
+            zeroed(function (f) {
+              return f > 0.5;
+            })
+          );
+        T.eq('🔴 all-zero rows: no known posture, so no supine share and the reason is named', JSON.stringify([off.position.supineFrac, off.position.supineFracReason]), '[null,"no-known-posture"]');
+        T.eq('the measured distribution stays: every epoch is unknown', off.position.dwellFrac.unknown, 1);
+        T.eq('CONTROL · a measured night keeps its share and names no reason', JSON.stringify([base.position.supineFrac, base.position.supineFracReason, base.position.unknownFrac]), '[1,null,0]');
+        T.ok(
+          'half the epochs unknown: the share stays and the unknown share is beside it',
+          half.position.supineFrac > 0.4 && half.position.supineFrac < 0.6 && half.position.supineFracReason === null && Math.abs(half.position.supineFrac + half.position.unknownFrac - 1) < 1e-9,
+          JSON.stringify([half.position.supineFrac, half.position.unknownFrac])
+        );
+        T.eq('🔴 a stream that did not arrive has no row count', JSON.stringify([base.streams.gyro, base.streams.mag, base.streams.chestAcc]), '[null,null,null]');
+        T.ok('CONTROL · the stream that arrived keeps its count', base.streams.acc > 1000, String(base.streams.acc));
+      }
+    );
+
     /* ════ MotionDex · the supine row states the POPULATION the percent used (residue row) ════
      `bodyPosition` divides every dwell fraction by COVERED epochs and keeps a dense `unknown` track
      entry per non-recording epoch, so `track.length` is the recording's SPAN. The row printed
@@ -165105,7 +165153,7 @@
       if (!rsrc) {
         T.ok('motiondex-render.js source is readable', false, 'not in env.sources — this leg cannot run');
       } else {
-        var call = (rsrc.match(/row\('Supine time', pct\(pos\.supineFrac\), positionPop\(pos\)\)/g) || []).length;
+        var call = (rsrc.match(/row\('Supine time', pct\(pos\.supineFrac\), supineNote\(pos, ''\) \+ positionPop\(pos\)\)/g) || []).length;
         var span = (rsrc.match(/pos\.track\.length/g) || []).length;
         T.ok('the position row reads positionPop, and `pos.track.length` survives only inside it', call === 1 && span === 1, 'call=' + call + ' pos.track.length=' + span);
       }
