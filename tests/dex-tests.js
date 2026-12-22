@@ -58951,6 +58951,137 @@
       );
     });
 
+    /* PAT-W · An absence in the PAT worker that read as a number, or that had no reason. The group runs
+       the real worker functions in their own realm. Two legs scan the source and say so. */
+    group('PAT worker — an all-marker ring, an unmeasured step, a short fit and an uncounted leg each say so (§∅)', 'pat-feasibility-worker · worker · realm · §∅ · plant', function (T) {
+      var wsrc = (env.sources && env.sources['pat-feasibility-worker.js']) || '',
+        psrc = (env.sources && env.sources['pat-feasibility.js']) || '';
+      if (!wsrc || !psrc || !env.PPGDSP || !env.PATGate || !env.PATAlign || !env.ConsensusDissent) {
+        T.skip('worker source / PPGDSP / PATGate / PATAlign / ConsensusDissent not in env');
+        return;
+      }
+      var shim = { postMessage: function () {} };
+      shim.self = shim;
+      var W = new Function(
+        'ECGDSP',
+        'PPGDSP',
+        'PATGate',
+        'PATAlign',
+        'ConsensusDissent',
+        'DexClock',
+        'self',
+        'importScripts',
+        'XMLHttpRequest',
+        wsrc.replace(/self\.onmessage[\s\S]*$/, '') + '\nreturn { foot: ppgFootTimes, couple: coupledPAT, floor: accFloorCheck, dropped: droppedOf };'
+      )(
+        env.ECGDSP,
+        env.PPGDSP,
+        env.PATGate,
+        env.PATAlign,
+        env.ConsensusDissent,
+        env.DexClock,
+        shim,
+        function () {},
+        function () {}
+      );
+
+      /* 1 · the all-marker ring. 156 is the marker value of the ring. */
+      var T0 = Date.UTC(2026, 8, 1, 22, 0, 0);
+      function ring(markers) {
+        var rows = ['Phone timestamp;sensor timestamp [ns];channel 0;ambient'];
+        for (var i = 0; i < 125 * 60; i++)
+          rows.push(new Date(T0 + i * 8).toISOString().slice(0, 23) + ';' + i * 8000000 + ';' + (i < markers ? 156 : Math.round(100 + 30 * Math.sin((2 * Math.PI * i) / 125))) + ';0');
+        return rows.join('\n');
+      }
+      function tryFoot(text, opts) {
+        try {
+          return { r: W.foot(text, null, opts), err: null };
+        } catch (e) {
+          return { r: null, err: String(e.message) };
+        }
+      }
+      var all = tryFoot(ring(125 * 60)),
+        raw = tryFoot(ring(125 * 60), { holdGaps: false }),
+        part = tryFoot(ring(125 * 10));
+      T.ok('a ring file that is all markers is refused with its reason', /every PPG sample is a device marker/.test(all.err || ''), JSON.stringify(all.err));
+      T.ok(
+        'the raw leg over the same file still runs, and it counts each marker',
+        raw.err === null && raw.r.wouldHoldGapSamples === 125 * 60,
+        JSON.stringify([raw.err, raw.r && raw.r.wouldHoldGapSamples])
+      );
+      T.ok('CONTROL · a file with 10 s of markers in 60 s still gives feet', part.err === null && part.r.times.length > 20, JSON.stringify([part.err, part.r && part.r.times.length]));
+
+      /* 2 · the accelerometer step. All rows on one device stamp give no step. */
+      function acc(stepMs) {
+        var rows = ['Phone timestamp;sensor timestamp [ns];X [mg];Y [mg];Z [mg]'];
+        for (var i = 0; i < 400; i++) rows.push('x;' + (1e6 + i * stepMs * 1e6) + ';' + (i % 7) + ';0;1000');
+        return rows.join('\n');
+      }
+      var zero = {
+        map: function () {
+          return 0;
+        }
+      };
+      var fl = function (a, b) {
+        return W.floor(a, b, zero, zero, 0, 8000);
+      };
+      T.eq('a chest stream with no measured step refuses the check', fl(acc(0), acc(20)).reason, 'the sample step of the chest accelerometer was not measured');
+      T.eq('an ankle stream with no measured step refuses the check', fl(acc(20), acc(0)).reason, 'the sample step of the ankle accelerometer was not measured');
+      T.eq('an empty stream keeps its own reason', fl('', acc(20)).reason, 'no accelerometer samples on the floor axis');
+      T.ok('CONTROL · two measured steps pass this guard', !/was not measured/.test(fl(acc(20), acc(20)).reason || ''), String(fl(acc(20), acc(20)).reason));
+
+      /* 3 · the censored share, the slope and the drift shape. */
+      function night(n, lagOf) {
+        var r = [],
+          f = [];
+        for (var i = 0; i < n; i++) {
+          r.push(i * 1000);
+          f.push(i * 1000 + lagOf(i));
+        }
+        return W.couple(r, f);
+      }
+      var short = night(60, function () {
+          return 300;
+        }),
+        flat = night(3600, function () {
+          return 300;
+        }),
+        ramp = night(3600, function (i) {
+          return 300 + i / 60;
+        });
+      var KEYS = ['censoredPct', 'slope', 'linR2'];
+      T.ok('ANTI-VACUITY · the three nights couple', short.ok && flat.ok && ramp.ok, JSON.stringify([short.reason, flat.reason, ramp.reason]));
+      KEYS.forEach(function (k) {
+        T.ok(
+          'one minute of beats leaves `' + k + '` absent with its own reason',
+          !isFinite(short[k]) && /not measurable: \d+ .*\(< \d+\)/.test(short[k + 'Reason'] || ''),
+          short[k] + ' · ' + short[k + 'Reason']
+        );
+        T.ok('CONTROL · an hour with a ramp publishes `' + k + '` and a null reason', isFinite(ramp[k]) && ramp[k + 'Reason'] === null, ramp[k] + ' · ' + ramp[k + 'Reason']);
+      });
+      T.ok('equal bin medians publish a slope of 0', flat.slope === 0 && flat.slopeReason === null, flat.slope + ' · ' + flat.slopeReason);
+      T.ok('equal bin medians have no drift shape, and the reason says why', !isFinite(flat.linR2) && /medians are equal/.test(flat.linR2Reason || ''), flat.linR2 + ' · ' + flat.linR2Reason);
+      KEYS.forEach(function (k) {
+        T.ok('SOURCE · the summary of the worker carries `' + k + 'Reason`', wsrc.indexOf(k + 'Reason: c.' + k + 'Reason') >= 0);
+      });
+      T.ok('SOURCE · the export writes the shape reason beside the number', /linR2Reason: m\.cp\.linR2Reason \|\| null/.test(psrc));
+
+      /* 4 · the dropped beats of the three-side check. */
+      var some = W.dropped({ a: { ok: true, dropped: 0 }, b: { ok: true }, c: { ok: false, reason: 'x', dropped: 4 } }),
+        none = W.dropped({ a: { ok: true }, b: null });
+      T.eq('the total covers the legs that state a count', some.total, 4);
+      T.eq('…and names the leg that states none', some.uncounted.join(), 'b');
+      T.ok('no count at all gives null, never 0', none.total === null && none.uncounted.join() === 'a,b', JSON.stringify(none));
+      T.eq('a measured 0 stays 0', W.dropped({ a: { dropped: 0 } }).total, 0);
+      var say = psrc.match(/function droppedText\(check\) \{[\s\S]*?\n {2}\}/);
+      T.ok('the page holds the sentence helper', !!say);
+      if (!say) return;
+      var text = new Function(say[0] + '\nreturn droppedText;')();
+      T.eq('the page names the leg that was not counted', text({ droppedBeats: 4, droppedUncounted: ['b'] }), '4 beats without an anchor dropped; not counted: b');
+      T.eq('the page prints a full count alone', text({ droppedBeats: 0, droppedUncounted: [] }), '0 beats without an anchor dropped');
+      T.eq('the page prints no 0 for an absent count', text({ droppedBeats: null, droppedUncounted: ['a', 'b'] }), 'no leg states a count of beats without an anchor');
+    });
+
     /* ════ PAT aggregate — THE SAME §∅ RULE, ONE LAYER UP ════════════════════════════════════════
        #3203 (the group above) gave every PER-NIGHT PAT quantity a reason sibling written where the
        absence is made. The corpus-level medians ABOVE those quantities kept the older shape, and
