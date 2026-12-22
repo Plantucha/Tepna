@@ -692,7 +692,7 @@ import { PPGUI } from './ppgdex-render.js';
        now referenced to that pedestal, so the number moves onto the published bands instead of the
        bands moving onto the number, and no new cut point is invented here. The table itself is
        `PPGProfile.perfusionBand`, which the hero chip and the morphology row read too. */
-    const pb = window.PPGProfile.perfusionBand(r.perfusionIndex).sev;
+    const pb = window.PPGProfile.perfusionBand(r.perfusionIndex, r.site);
     const hrvVerdictSub = r.hrvRefusal === 'no-pulse-contact' ? 'refused · no pulse contact' : r.hrvLowConfidence ? 'low confidence' : null;
     // ANS Age REMOVED 2026-06-21 (external-review WP-A)
     const items = [
@@ -726,7 +726,7 @@ import { PPGUI } from './ppgdex-render.js';
         sub: r.tier === 'ultra-short' ? 'needs ≥5min' : r.sdnnRobust != null ? 'robust · per-5-min median' : '≥50 good',
         s: r.tier === 'ultra-short' ? 'neutral' : sc(r.sdnnRobust != null ? r.sdnnRobust : r.sdnn, 50, 30)
       },
-      { l: 'Perfusion Idx', v: r.perfusionIndex == null ? '—' : r.perfusionIndex + '%', sub: 'AC/DC · contact', s: pb },
+      { l: 'Perfusion Idx', v: r.perfusionIndex == null ? '—' : r.perfusionIndex + '%', sub: pb.why ? 'AC/DC · ' + pb.why : 'AC/DC · contact', s: pb.sev },
       {
         l: 'Motion-rejected',
         v: pctTxt(r.motionRejectedPct),
@@ -1302,6 +1302,7 @@ import { PPGUI } from './ppgdex-render.js';
       ['DFA α1', r.dfa1, '', '0.9–1.2 healthy', r.dfa1 == null ? '' : r.dfa1 >= 0.9 && r.dfa1 <= 1.2 ? 'ok' : 'warn'],
       ['SampEn', r.sampen, '', 'complexity']
     ]);
+    const morphPb = window.PPGProfile.perfusionBand(r.morph ? r.morph.perfusionIndexPct : null, r.site);
     if (r.morph)
       html += sec('Pulse-wave morphology', [
         ['Rise time', r.morph.riseTimeMs, 'ms', 'foot→systolic'],
@@ -1318,7 +1319,7 @@ import { PPGUI } from './ppgdex-render.js';
         ['Reflection index', r.morph.reflectionIndex, '', 'wave reflection'],
         ['SDPPG b/a', r.morph.sdppgBA, '', 'stiffness/aging (Takazawa)'],
         ['Aging index', r.morph.sdppgAGI, '', '(b−c−d−e)/a'],
-        ['Perfusion index', r.morph.perfusionIndexPct, '%', 'AC/DC', r.morph.perfusionIndexPct == null ? '' : window.PPGProfile.perfusionBand(r.morph.perfusionIndexPct).sev]
+        ['Perfusion index', r.morph.perfusionIndexPct, '%', morphPb.why ? 'AC/DC · ' + morphPb.why : 'AC/DC', r.morph.perfusionIndexPct == null || morphPb.why ? '' : morphPb.sev]
       ]);
     html += sec('Quality', [
       ['Analyzable', r.analyzablePct, '%', r.hrvRefusal ? 'no pulse contact' : pctAbsent(r.analyzablePct) ? 'no beats detected' : '', pctCls(r.analyzablePct, 90, 75)],

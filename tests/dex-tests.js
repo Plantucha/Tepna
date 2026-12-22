@@ -176228,9 +176228,12 @@
       /* A5 — the perfusion-index ladder. Mutant: the ok floor 2 → 1.5. The ladder is one table now,
          `PPGProfile.perfusionBand`; the hero chip kept its own 4 / 1 / 0.4 cut points, so one index
          graded two ways on one page. The table is graded here and each surface is held to it. */
-      var band = env.PPGProfile && env.PPGProfile.perfusionBand;
-      T.ok('A5 · PPGProfile.perfusionBand is reachable', typeof band === 'function', typeof band);
-      if (typeof band === 'function') {
+      var bandOf = env.PPGProfile && env.PPGProfile.perfusionBand;
+      T.ok('A5 · PPGProfile.perfusionBand is reachable', typeof bandOf === 'function', typeof bandOf);
+      if (typeof bandOf === 'function') {
+        var band = function (v) {
+          return bandOf(v, 'finger');
+        };
         T.eq('🔴 A5 · a perfusion index of 1.6 % grades WARN — the published ok floor is 2, not 1.5', band(1.6).sev, 'warn');
         T.eq(
           'A5 · the whole ladder, edge by edge, in the words of the guide',
@@ -176242,32 +176245,25 @@
             .join(' | '),
           'ok:strong | warn:weak | warn:weak | bad:very weak | bad:very weak | neutral:—'
         );
-        var win = { PPGProfile: { perfusionBand: band } };
-        var a5k = site('A5 · KPI tile', /const pb = (window\.PPGProfile\.perfusionBand\(r\.perfusionIndex\)\.sev);/, 'r,window');
-        var a5m = site('A5 · morphology row', /'AC\/DC', (r\.morph\.perfusionIndexPct == null \? '' : [^\]]+)\]/, 'r,window');
+        var win = { PPGProfile: { perfusionBand: bandOf } };
+        /* `morphPb` is built one line above the table, so the row is held in two halves: the call that
+           builds the band, and the class expression that reads it. */
+        var a5k = site('A5 · KPI tile', /const pb = (window\.PPGProfile\.perfusionBand\([^;]*\));/, 'r,window');
+        var a5t = site('A5 · KPI tile fields', /l: 'Perfusion Idx', v: [^\n]*?, sub: (pb\.why [^\n]*?), s: pb\.sev \},/, 'pb');
+        var a5b = site('A5 · morphology band', /const morphPb = (window\.PPGProfile\.perfusionBand\([^;]*\));/, 'r,window');
+        var a5m = site('A5 · morphology row', /(r\.morph\.perfusionIndexPct == null \|\| morphPb\.why \? '' : morphPb\.sev)/, 'r,morphPb');
+        var kpi = function (v, where) {
+          return a5k.one({ perfusionIndex: v, site: where }, win);
+        };
+        var morph = function (v, where) {
+          var r = { morph: { perfusionIndexPct: v }, site: where };
+          return a5m.one(r, a5b.one(r, win));
+        };
         /* 1.6 and 0.45 are the values the two tables disagreed on. */
         [2, 1.6, 0.5, 0.45].forEach(function (v) {
-          T.ok(
-            'A5 · the KPI tile and the morphology row take the band of the table at ' + v + ' %',
-            a5k.all(function (f) {
-              return f({ perfusionIndex: v }, win) === band(v).sev;
-            }) &&
-              a5m.all(function (f) {
-                return f({ morph: { perfusionIndexPct: v } }, win) === band(v).sev;
-              }),
-            JSON.stringify({ kpi: a5k.one({ perfusionIndex: v }, win), morph: a5m.one({ morph: { perfusionIndexPct: v } }, win) })
-          );
+          T.eq('A5 · the KPI tile and the morphology row take the band of the table at ' + v + ' %', kpi(v, 'finger').sev + '|' + morph(v, 'finger'), band(v).sev + '|' + band(v).sev);
         });
-        T.ok(
-          'A5 · CONTROL · an absent index is neutral on the tile and carries no class in the row',
-          a5k.all(function (f) {
-            return f({ perfusionIndex: null }, win) === 'neutral';
-          }) &&
-            a5m.all(function (f) {
-              return f({ morph: { perfusionIndexPct: null } }, win) === '';
-            }),
-          'an unmeasured index has no grade'
-        );
+        T.eq('A5 · CONTROL · an absent index is neutral on the tile and carries no class in the row', kpi(null, 'finger').sev + '|' + morph(null, 'finger'), 'neutral|');
         /* The hero chip. Its words name absent contact from the DSP's refusal, never from the band. */
         var chip = _appSiteBinder(T, (env.sources || {})['ppgdex-profile.js'] || '')('A5 · hero chip', /chips \+= (`<div class="readiness-zone-chip [^`]*">Perfusion · [^`]*`);/, 'r,pb');
         T.ok(
@@ -176283,6 +176279,59 @@
             return f({ hrvRefusal: 'no-pulse-contact' }, band(0.1)) === '<div class="readiness-zone-chip bad">Perfusion · no pulse contact</div>';
           }),
           JSON.stringify({ got: chip.one({ hrvRefusal: 'no-pulse-contact' }, band(0.1)) })
+        );
+
+        /* A5w — THE BANDS ARE FOR A FINGER RECORD. A worn wrist record with real beats reads under
+           0.5 %, and no published band exists for this index at that site. The value stays, the
+           grade goes, and each surface names the reason. */
+        T.eq(
+          '🔴 A5w · a wrist, an ankle, a forehead and an unknown site take no grade at any value',
+          ['wrist', 'left-ankle', 'forehead', null, undefined]
+            .map(function (where) {
+              return [0, 0.3, 1.6, 5]
+                .map(function (v) {
+                  return bandOf(v, where).sev;
+                })
+                .concat(bandOf(0.3, where).why)
+                .join(',');
+            })
+            .join(' | '),
+          'neutral,neutral,neutral,neutral,no published wrist band | neutral,neutral,neutral,neutral,no published left ankle band | ' +
+            'neutral,neutral,neutral,neutral,no published forehead band | neutral,neutral,neutral,neutral,site unknown, no band | neutral,neutral,neutral,neutral,site unknown, no band'
+        );
+        T.eq('A5w · an absent wrist index stays a dash, with no reason about a band', JSON.stringify(bandOf(null, 'wrist')), JSON.stringify({ sev: 'neutral', txt: '—', why: null }));
+        T.eq('🔴 A5w · the KPI tile passes the site of the record', kpi(0.3, 'wrist').sev + '|' + kpi(0.3, 'finger').sev, 'neutral|bad');
+        T.eq('🔴 A5w · the morphology row passes the site of the record', morph(0.3, 'wrist') + '|' + morph(0.3, 'finger'), '|bad');
+        T.eq('A5w · the KPI tile names the reason', a5t.one(bandOf(0.3, 'wrist')) + ' | ' + a5t.one(band(0.3)), 'AC/DC · no published wrist band | AC/DC · contact');
+        T.eq(
+          '🔴 A5w · the hero chip keeps the wrist value and names the reason, in the neutral class',
+          chip.one({}, bandOf(0.3, 'wrist')),
+          '<div class="readiness-zone-chip neutral">Perfusion · 0.3% · not graded, no published wrist band</div>'
+        );
+        var profSite = _appSiteBinder(T, (env.sources || {})['ppgdex-profile.js'] || '');
+        var hero = profSite('A5w · hero band', /const pb = (perfusionBand\([^;]*\));/, 'r,perfusionBand');
+        var bench = profSite('A5w · bench band', /const piBand = (perfusionBand\([^;]*\));/, 'r,perfusionBand,pi');
+        var benchSev = profSite('A5w · bench class', /const piSev = (piBand\.why [^;]*);/, 'piBand');
+        T.eq(
+          '🔴 A5w · the hero passes the site of the record',
+          hero.one({ perfusionIndex: 0.3, site: 'wrist' }, bandOf).sev + '|' + hero.one({ perfusionIndex: 0.3, site: 'finger' }, bandOf).sev,
+          'neutral|bad'
+        );
+        /* The bench card kept a fourth ladder, 4 / 1. A finger index of 3 % read WARN there and OK on the chip. */
+        T.eq(
+          '🔴 A5w · the bench card reads the one table, and grades no wrist',
+          [
+            [3, 'finger'],
+            [1.6, 'finger'],
+            [0.3, 'finger'],
+            [0.3, 'wrist'],
+            [5, 'wrist']
+          ]
+            .map(function (c) {
+              return benchSev.one(bench.one({ site: c[1] }, bandOf, c[0]));
+            })
+            .join('|'),
+          'good|warn|bad|neutral|neutral'
         );
       }
 
