@@ -66,7 +66,7 @@ The paper's interpretive rule holds here: a model that scores below ~0.70 br/min
 
 **State on 2026-12-22 (Heron).** The code of the three boxes is `tools/breathing-source-score.mjs`, in place of an extension of `resp-acc-analysis.js`. It scores five sources in windows of five minutes, with each split of the second box. It emits one verdict for each source. The boxes stay open because no night has a score yet. That run waits for the word of the owner on the nights.
 
-The selftest rehearses the run on one made-up night. It writes the strap files, the raw flow and the clock file, and reads them back. The flow and the three strap sources give the known rate in each window. A clock step with a wrong sign, without the zone or without the offset fails there.
+The selftest rehearses the run on one made-up night. It writes the files of the strap, the armband, the ring, the flow and the clock, and reads them back. The flow and the five sources give the known rate in each window. A clock step with a wrong sign, without the zone or without the offset fails there.
 
 If one surrogate tracks the flow well and the other does not, a quality-weighted fusion may suffice and Step 2 is not needed. Step 1 decides that.
 

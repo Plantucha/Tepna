@@ -365,7 +365,7 @@ export function madeUpNights(n, of, { seed = 3, windows = 80, absent = () => fal
 }
 
 /** The made-up night of the rehearsal: the box writes in UTC−5, and the CPAP clock is on UTC−4 and 1300 s ahead. */
-const REHEARSAL = { night: '20260110', start: Date.UTC(2026, 0, 10, 23, 2, 30), sec: 3300, step: Date.UTC(2026, 0, 10, 23, 25), slow: 12, fast: 18, aheadMs: 4900000 };
+const REHEARSAL = { night: '20260110', start: Date.UTC(2026, 0, 10, 23, 2, 30), sec: 2400, step: Date.UTC(2026, 0, 10, 23, 25), slow: 12, fast: 18, aheadMs: 4900000 };
 
 /** An EDF file with one flow signal, in the 60 s records of the CPAP machine. */
 function flowEdf(flow, fs, startMs) {
@@ -387,7 +387,8 @@ function flowEdf(flow, fs, startMs) {
 
 /**
  * Write one made-up night as the files that the box and the CPAP machine write: the ECG and the acceleration of a
- * chest strap, the raw flow, and the clock file. One breath moves all three, so each window has a known rate.
+ * chest strap, the pulse of an armband and of a ring, the raw flow, and the clock file. One breath moves all of
+ * them, so each window has a known rate.
  */
 export function writeRehearsal(dir) {
   const { night, start, sec, step, slow, fast, aheadMs } = REHEARSAL,
@@ -423,6 +424,21 @@ export function writeRehearsal(dir) {
     acc.push(stamp(s) + ';' + Math.round(s * 1e9) + ';' + Math.round(1000 * Math.sin(tilt)) + ';' + (i % 3) + ';' + Math.round(1000 * Math.cos(tilt)));
   }
   writeFileSync(name('ACC'), acc.join('\n') + '\n');
+
+  /* One pulse follows each beat. The armband gives three channels and the ambient light, and the ring gives one channel. */
+  const pulse = (file, fs, delay, header, row) => {
+    const out = [header];
+    for (let i = 0, b = 0; i < sec * fs; i++) {
+      const s = i / fs;
+      while (b < beats.length - 1 && beats[b + 1] + delay <= s) b++;
+      const d = s - beats[b] - delay;
+      out.push(stamp(s) + ';' + Math.round(s * 1e9) + ';' + row(d < 0 ? 0 : (d / 0.12) * Math.exp(1 - d / 0.12)));
+    }
+    writeFileSync(join(captures, file), out.join('\n') + '\n');
+  };
+  const optical = (p) => [0, 9000, 17000].map((dc) => Math.round(-500000 - dc + 2000 * p)).join(';') + ';-650690;';
+  pulse('Polar_VeritySense_MADEUP_20260110_230230_PPG.txt', 55, 0.25, 'Phone timestamp;sensor timestamp [ns];channel 0;channel 1;channel 2;ambient', optical);
+  pulse('O2Ring-S_MADEUP_20260110_230230_PPG.txt', 125, 0.3, 'Phone timestamp;sensor timestamp [ns];channel 0', (p) => Math.round(100 + 60 * p));
 
   const flow = Float64Array.from({ length: sec * 25 }, (_, i) => 0.4 * Math.sin(breath(i / 25)));
   writeFileSync(join(cpap, night, night + '_230230_BRP.edf'), flowEdf(flow, 25, start + aheadMs));
@@ -639,11 +655,12 @@ function selftest() {
       flowAt = (shiftMs) => read(shiftMs, { ecg: [], acc: [], verity: [], ring: [] }),
       shift = clockShift(have[night].clock).ms,
       n = read(shift, groups[night]),
+      bare = flowAt(shift),
       want = (r) => (r.w * WIN_MS < step ? slow : fast),
       wrong = (got, of) => got.rows.filter((r) => !(Math.abs(of(r) - want(r)) < 1)).length;
     ok('the files of the night open it', open.join() === night, have);
-    ok('ten whole windows, each with a reference at the known rate', n.rows.length === 10 && wrong(n, (r) => r.ref) === 0, n.rows);
-    for (const s of [CHEST, 'ecg-amplitude', 'ecg-rsa'])
+    ok('seven whole windows, each with a reference at the known rate', n.rows.length === 7 && wrong(n, (r) => r.ref) === 0, n.rows);
+    for (const s of Object.keys(SOURCES))
       ok(
         s + ' gives the known rate in each window',
         n.rows.every((r) => r.v[s] !== null) && wrong(n, (r) => r.v[s]) === 0,
@@ -651,8 +668,30 @@ function selftest() {
       );
     ok(
       'a source with no recording gives null, and the night says so',
-      n.rows.every((r) => r.v['verity-rsa'] === null && r.v['ring-rsa'] === null) && !n.recorded.verity && n.recorded.acc && n.recorded.ecg,
-      n.recorded
+      bare.rows.length === 7 && bare.rows.every((r) => r.moved === null && Object.keys(SOURCES).every((s) => r.v[s] === null)) && Object.values(bare.recorded).every((x) => x === false),
+      bare
+    );
+    /* The armband and the ring give the same rate here, so a mixed-up file shows only when one is absent. */
+    const noRing = read(shift, { ecg: [], acc: [], verity: groups[night].verity, ring: [] });
+    ok(
+      'a night with the armband alone gives the armband rate, and null for each other source',
+      noRing.rows.length === 7 &&
+        noRing.rows.every((r) => Object.keys(SOURCES).every((s) => (r.v[s] !== null) === (s === 'verity-rsa'))) &&
+        noRing.recorded.verity === true &&
+        noRing.recorded.ring === false,
+      noRing
+    );
+    const counts = Object.keys(SOURCES).map((s) => scoreSource([noRing], s, { boot, minWindows: 5 }));
+    ok(
+      'the score counts that night as asked for the armband, and as absent for each other source',
+      counts.every((c) => (c.source === 'verity-rsa' ? c.asked === 1 && c.absent === 0 : c.asked === 0 && c.absent === 1)),
+      counts
+    );
+    const scored = scoreAll([n], { boot });
+    ok(
+      'the rows of the files go through the score, and one night gives no decision',
+      scored.referenceWindows === 7 && scored.decision.step2 === 'no-decision' && Object.values(scored.whole).every((s) => s.status === 'UNDERPOWERED'),
+      scored.decision
     );
     ok(
       'a still night has a motion state and a posture',
