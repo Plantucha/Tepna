@@ -3242,8 +3242,13 @@
   // → timing/coverage → classify → whole-record + windowed HRV → spectrum →
   // composites. Returns a lastResult-shaped object (the fields pdBuildNodeExport
   // reads), or null if there aren't ≥10 usable beats. No DOM, no profile/VO₂.
-  function pdComputeResult(input) {
-    const f = _pdNormalizeRRInput(input);
+  /* COH-L1 (Lark #19298) — THE WHOLE-RECORD VARIABILITY RULE, in one body. It cleans the beats, takes
+     out the refused runs, skips each difference beside a removed or premature beat, and reads the
+     refusal verdict. `pdComputeResult` calls it, and so does the cohort worker, which wants
+     rMSSD and SDNN and not the windows or the spectra (about 20 times the cost). Each lane held a
+     shorter copy, clean then rMSSD, so one planted night read 139.3 ms there and 49.2 on the page.
+     It takes a normalised frame. Null below 10 beats. */
+  function _pdBeatFamily(f) {
     if (!f.vals || f.vals.length < 10) return null;
     const cleanR = artifactClean(f.vals);
     const a = cleanR.clean,
@@ -3265,7 +3270,54 @@
        `_hb`, so a premature beat cuts no stretch, no window and no pair census. */
     const _brkP = pdPrematureBreak(_brk, f.vals),
       _hbD = pdExcludeRuns(a, _brkP, cleanR.refusedRuns).brk;
+    /* ∅ CLOCK SEAM, THE RECORDED SEAMS AND THE CLEANER'S CONTAMINATION — ONE verdict, built by
+       the one body both roads call (`pdDropVerdict`, beside the detectors it composes). The
+       two-clock loop and its two bounds used to sit here, where the drop road could not reach them
+       (Tern batch 69 A1). */
+    /* 142 F1 — the tripwire and the refusal, both read from the CLEANED series the metrics use. */
+    const _pdFlat = _pdFlatRunStats(a);
+    const _drop = pdDropVerdict(a, f.tsMs, f, { runRefuses: _runEx.refuses, zeroVariance: _pdZeroVariance(_hv) });
+    const _refuses = _drop.refuses;
+    return {
+      cleanR,
+      a,
+      N,
+      brk: _brk,
+      made: _made,
+      runEx: _runEx,
+      hv: _hv,
+      hb: _hb,
+      pairs: _pairs,
+      brkP: _brkP,
+      hbD: _hbD,
+      flat: _pdFlat,
+      drop: _drop,
+      meanRR: mean(a),
+      sdnn: _refuses ? null : std(_hv),
+      rmssd: _refuses ? null : rmssd(_hv, _hbD)
+    };
+  }
+  /* The same rule over any input `computeResult` takes, with the reason beside the values. */
+  function pdBeatMetrics(input) {
+    const f = _pdNormalizeRRInput(input);
+    const m = _pdBeatFamily(f);
+    if (!m) return null;
+    return {
+      nBeats: m.N,
+      artifactPct: m.cleanR.pct,
+      beatsExcluded: m.runEx.excludedBeats,
+      meanRR: m.meanRR,
+      sdnn: m.sdnn,
+      rmssd: m.rmssd,
+      hrvReason: m.drop.reason
+    };
+  }
 
+  function pdComputeResult(input) {
+    const f = _pdNormalizeRRInput(input);
+    const _fam = _pdBeatFamily(f);
+    if (!_fam) return null;
+    const { cleanR, a, N, brk: _brk, made: _made, runEx: _runEx, hv: _hv, hb: _hb, pairs: _pairs, brkP: _brkP, hbD: _hbD, flat: _pdFlat, drop: _drop } = _fam;
     /* ── ENVELOPE vs DATA (NODE-EXPORT-DURATION-SEMANTICS-FOLLOWUPS-II §1) ──────────────────────
        `beatTimes` has two branches: with timestamps it returns a wall SPAN, without them it cumulates
        RR. So `durSec` silently changed meaning between branches, and `coverage` was initialised to
@@ -3314,13 +3366,6 @@
     const mode = cls.mode;
     const longRec = mode === 'overnight' || mode === 'continuous';
 
-    /* ∅ CLOCK SEAM, THE RECORDED SEAMS AND THE CLEANER'S CONTAMINATION — ONE verdict, built by
-       the one body both roads call (`pdDropVerdict`, beside the detectors it composes). The
-       two-clock loop and its two bounds used to sit here, where the drop road could not reach them
-       (Tern batch 69 A1). */
-    /* 142 F1 — the tripwire and the refusal, both read from the CLEANED series the metrics use. */
-    const _pdFlat = _pdFlatRunStats(a);
-    const _drop = pdDropVerdict(a, f.tsMs, f, { runRefuses: _runEx.refuses, zeroVariance: _pdZeroVariance(_hv) });
     const _pdZeroVar = _drop.zeroVariance === true;
     const _recordSplit = _drop.recordSplit;
     /* …AND THE SEAMS THE BOX RECORDED AT ARRIVAL, which the interval-vs-stamp cross-check above
@@ -3347,9 +3392,9 @@
        records paying for once. The VARIABILITY metrics are what span the seam, and those refuse —
        the same split PpgDex makes, where `_clockSeam` nulls the CVHR index with `reason:'clock-seam'`
        and leaves the rest of the record alone. */
-    const meanRR = mean(a),
-      sdnn = _pdRefuses ? null : std(_hv),
-      rm = _pdRefuses ? null : rmssd(_hv, _hbD),
+    const meanRR = _fam.meanRR,
+      sdnn = _fam.sdnn,
+      rm = _fam.rmssd,
       pn = _pdRefuses ? null : pnn50(_hv, _hbD),
       pn20 = _pdRefuses ? null : pnn20(_hv, _hbD),
       hra = _pdRefuses ? null : hraIndices(_hv, _hbD);
@@ -4238,6 +4283,7 @@
     return pdBuildNodeExport(r, { provenance: opts.provenance !== undefined ? opts.provenance : null, kernel: opts.kernel || null, ingest: opts.ingest || undefined, generated: opts.generated });
   };
   PulseDex.computeResult = pdComputeResult;
+  PulseDex.beatMetrics = pdBeatMetrics; // COH-L1 — the whole-record rule alone, for the cohort lanes
   PulseDex.buildNodeExport = pdBuildNodeExport;
   PulseDex.buildSummaryExport = pdBuildSummaryExport;
   PulseDex.eventsFromResult = pdEventsFromResult;
