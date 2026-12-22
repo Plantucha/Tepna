@@ -133,8 +133,12 @@ is the one that discriminates.**
       code — so a mutant that timed out under load vanished and the gate reported every mutant killed
       about one no test ever saw. A zero-mutant guard that keys on status strings inherits exactly
       that. Key on ENTRY PRESENCE under the glob prefix, which is what the box already says.
-- [ ] **The crawler stores `before` as `.slice(0, 120)`** — this would corrupt a replay on a longer line. **0 of 165
+- [x] **The crawler stores `before` as `.slice(0, 120)`** — this would corrupt a replay on a longer line. **0 of 165
       records reach the cap**, so it is theoretical; recorded so it is not rediscovered as a surprise.
+      **DONE 2026-12-22 (Osprey).** `mutation-crawl.mjs` stores `before` and `after` up to the 50k bound of
+      `input`, with a `beforeTruncated` / `afterTruncated` flag. `mutation-ai-probe.mjs` replays a record
+      through `replayRecorded`, which refuses a flagged record. Three self-test legs pin it. One leg shows
+      that the old cut replays the original line when the edit sits past character 120.
 
 ## 6a · AUDIT 2026-08-28 — item by item, against the code and the corpus
 
