@@ -121,6 +121,20 @@
   --content-max: 1300px;
   --grid-max:    1500px;
 
+  /* ── Status: HUE AND GLYPH, never hue alone (DESIGN-TOKENS §2) ──
+     The glyph is part of each token's meaning, and no two states share one. */
+  --st-ok:    var(--green);            /* ✓ complete or passed */
+  --st-part:  var(--amber);            /* ◐ partial */
+  --st-low:   var(--red);              /* ✕ short or failed */
+  --st-rec:   var(--teal);             /* ● present, coverage not measured */
+  --st-unk:   var(--text3);            /* ? not measured yet */
+  --st-hatch: rgba(255,255,255,.10);   /* – absent: hatched, never an empty bar that reads as 0 */
+  --st-track: rgba(255,255,255,.07);   /* the empty track of a bar */
+  --st-hover: rgba(61,224,208,.06);
+  --bar-h:    8px;
+  --cell-r:   8px;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
   /* ── Spec aliases ── */
   --bg-main:          var(--bg);
   --bg-surface:       var(--surface);
@@ -156,6 +170,11 @@ body.light {
   --dim:       #44586E;
   --glow-teal: rgba(61,224,208,.18);
   --glow-blue: rgba(88,166,255,.14);
+  /* --st-unk is set again here: an alias declared on :root keeps the dark --text3. */
+  --st-unk:    var(--text3);
+  --st-hatch:  rgba(0,0,0,.10);
+  --st-track:  rgba(0,0,0,.08);
+  --st-hover:  rgba(14,158,145,.08);
 }
 
 

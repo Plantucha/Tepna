@@ -321,7 +321,7 @@ first — this index maps the ~60 *markdown* docs; the block below surfaces the 
 | [`DONE-WHEN-CROSS-BRIEF-2026-09-23-BRIEF.md`](briefs/DONE-WHEN-CROSS-BRIEF-2026-09-23-BRIEF.md) | **A Done-when item answered in a SIBLING brief — can that be detected? No, and the reason is the corpus, not the regex.** | Brief *(**DONE — 2026-09-23**; NEGATIVE RESULT, THIRD shape refuted and the first with sensitivity actually measured. Extends `BRIEF-CODE-ANCHOR-CHECK`, whose §10.4 precondition — plant first — was met here because a lexical criterion replays under git, unlike a consumed doc-search index. Detector deliberately NOT shipped)* |
 | [`BRIEF-GAPS-2026-10-11-BRIEF.md`](briefs/BRIEF-GAPS-2026-10-11-BRIEF.md) | **DONE** | *(DONE 2026-10-11)* |
 | [`INTEGRATOR-SURFACE-2026-10-11-BRIEF.md`](briefs/INTEGRATOR-SURFACE-2026-10-11-BRIEF.md) | **DONE** | *(DONE 2026-10-11)* |
-| [`DESIGN-TOKENS-2026-10-11-BRIEF.md`](briefs/DESIGN-TOKENS-2026-10-11-BRIEF.md) | **PROPOSED** | Brief *(PROPOSED)* |
+| [`DESIGN-TOKENS-2026-10-11-BRIEF.md`](briefs/DESIGN-TOKENS-2026-10-11-BRIEF.md) | **IN-PROGRESS** | Brief *(IN-PROGRESS)* |
 | [`TOKEN-DIET-2026-10-11-BRIEF.md`](briefs/TOKEN-DIET-2026-10-11-BRIEF.md) | **PROPOSED** | Brief *(PROPOSED)* |
 | [`FUSION-REPORTS-2026-10-11-BRIEF.md`](briefs/FUSION-REPORTS-2026-10-11-BRIEF.md) | **IN-PROGRESS** | Brief *(IN-PROGRESS)* |
 | [`INTEGRATOR-COMPARATORS-2026-10-18-BRIEF.md`](briefs/INTEGRATOR-COMPARATORS-2026-10-18-BRIEF.md) | One comparator per shared metric in the Integrator (breathing rate with the CPAP flow as reference, heart rate, H10 computed vs firmware RR, posture and staging), each … | Brief *(IN-PROGRESS)* |
