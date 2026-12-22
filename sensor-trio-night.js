@@ -563,11 +563,19 @@
     const derive =
       d && d.ci
         ? { ci: d.ci, running: d.running || [], pairSd: d.pairSd || null, conf: d.conf || null, minute: d.minute || null, tau: d.tau || null, boot: d.boot || null }
-        : { ci: null, running: [], pairSd: null, conf: null, minute: null, tau: null, boot: null };
+        : { ci: null, running: [], pairSd: null, conf: null, minute: null, tau: null, boot: null, reason: deriveReason(d) };
     // keep each corner's CI consistent with its (possibly nulled) point estimate — as runRealNight does
     if (derive.ci) for (const k of cornersOf(real)) if (real.sigma[k] == null) derive.ci[k] = null;
     finish(nt, real, derive);
   }
+  /* ∅ A refused or timed-out derive job leaves no CI, no running hat and no minute bins. The page says
+     why, because an empty interval alone reads as a night that nobody computed. */
+  function deriveReason(d) {
+    if (!d) return 'the worker gave no result';
+    if (d.error === 'timeout') return 'the interval job ran out of time';
+    return d.error ? String(d.error).replace(/^nightDerive: /, '') : 'the job gave no interval';
+  }
+  const deriveTail = (derive) => (derive && derive.reason ? ' — ' + derive.reason : '');
   function finish(nt, real, derive) {
     RESULT.night = nt.key;
     RESULT.real = real;
@@ -604,7 +612,7 @@
           : ' · σ̂ from the ' + NM.length + '-cornered hat — no beat reference on this night');
       rc.style.color = '';
     }
-    setStatus('ok', nt.key + ' · solved · ' + hmOf(real.n) + ' overlap');
+    setStatus('ok', nt.key + ' · solved · ' + hmOf(real.n) + ' overlap' + (derive && derive.reason ? ' · no CI' + deriveTail(derive) : ''));
     renderAll(nt, real, derive);
     ['dlSeries', 'dlDiff', 'dlSigma', 'dlRun', 'dlJson'].forEach((id) => {
       if ($(id)) $(id).disabled = false;
@@ -1084,7 +1092,7 @@
             : real
               ? 'negative variance — not a number'
               : 'bpm'
-          : 'bpm · the ' + NM.length + '-corner hat’s estimate' + (ci ? ' · 95 % CI ' + f2(ci.lo) + ' – ' + f2(ci.hi) : ' · CI unavailable');
+          : 'bpm · the ' + NM.length + '-corner hat’s estimate' + (ci ? ' · 95 % CI ' + f2(ci.lo) + ' – ' + f2(ci.hi) : ' · CI unavailable' + deriveTail(derive));
       const rh = useMeas ? refHatText(R, k, f2) : '';
       u.innerHTML = (real && s != null ? evb(useMeas ? 'refNight' : 'hat') + ' ' : '') + esc(txt) + (rh ? ' · ' + evb('hatRef') + ' ' + esc(rh) : '');
     }
@@ -1617,7 +1625,7 @@
   function drawSeries(real, derive) {
     const m = derive && derive.minute;
     if (!m || !m.sec || !m.sec.length) {
-      setEmpty('cSeries', 'no per-minute series returned by the worker', true);
+      setEmpty('cSeries', 'no per-minute series returned by the worker' + deriveTail(derive), true);
       return;
     }
     const labels = m.sec.map(utcHM);
@@ -1635,7 +1643,7 @@
   function drawDiffs(real, derive) {
     const m = derive && derive.minute;
     if (!m || !m.sec || !m.sec.length) {
-      setEmpty('cDiff', 'no per-minute series returned by the worker', true);
+      setEmpty('cDiff', 'no per-minute series returned by the worker' + deriveTail(derive), true);
       return;
     }
     const PR = pairsOf(cornersOf(real));
@@ -1662,7 +1670,7 @@
   function drawRunning(real, derive) {
     const run = (derive && derive.running) || [];
     if (!run.length) {
-      setEmpty('cRun', 'no running hat returned by the worker', true);
+      setEmpty('cRun', 'no running hat returned by the worker' + deriveTail(derive), true);
       return;
     }
     mkChart(
