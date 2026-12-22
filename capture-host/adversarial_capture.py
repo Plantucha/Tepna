@@ -47,10 +47,12 @@ import argparse
 import asyncio
 import datetime as _dt
 import hashlib
+import itertools
 import json
 import os
 import struct
 import sys
+from collections import defaultdict
 
 import polar_pmd as pmd
 
@@ -237,7 +239,7 @@ def make_client_class(base, plan: Plan, truth: TruthWriter, now):
     The frame index belongs to the ADDRESS and not to one client. The daemon makes a new client for each
     link, so an index in the client started again at 0. The truth rows then had two frames with one key,
     and each link lost the same frame numbers."""
-    next_index: dict[str, int] = {}
+    frame_index: defaultdict[str, itertools.count] = defaultdict(itertools.count)
 
     class InjectingClient(base):
         def __init__(self, address_or_device, *a, **kw):
@@ -249,9 +251,7 @@ def make_client_class(base, plan: Plan, truth: TruthWriter, now):
                 return await super().start_notify(char, callback, *a, **kw)
 
             def wrapped(sender, data):
-                key = self._inj_address.upper()
-                idx = next_index.get(key, 0)
-                next_index[key] = idx + 1
+                idx = next(frame_index[self._inj_address.upper()])
                 out = inject(plan, truth, self._inj_address, bytes(data), idx, now())
                 if out is not None:
                     callback(sender, bytearray(out))
