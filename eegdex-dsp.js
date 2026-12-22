@@ -828,6 +828,21 @@
     return { byStage: byStage, reason: null };
   }
 
+  function spanHoles(s) {
+    return !!s && (s.beforeOnset.unscored > 0 || s.sleepPeriod.unscored > 0);
+  }
+
+  function unscoredSpans(stages, first, last) {
+    var before = 0,
+      within = 0;
+    for (var i = 0; i <= last; i++) {
+      if (stages[i] != null) continue;
+      if (i < first) before++;
+      else within++;
+    }
+    return { beforeOnset: { unscored: before, epochs: first }, sleepPeriod: { unscored: within, epochs: last - first + 1 } };
+  }
+
   function sleepArchitecture(stages) {
     stages = stages || [];
     var recordEpochs = stages.length;
@@ -868,6 +883,11 @@
       recordEpochs: recordEpochs,
       sleepEpochs: asleep,
       onsetEpoch: first < 0 ? null : first,
+      /* JAY-EEG-1 · THE UNSCORED EPOCHS INSIDE THE BOUNDS OF A ROW. SOL reads the record start to the
+         first sleep epoch. WASO, Awak and Shifts read the first to the last sleep epoch. An unscored epoch
+         there can hide wake or a transition, so each row states its own count. The count of the whole
+         record is not the count of either span. Null with no sleep epoch: neither span exists. */
+      unscoredSpans: first < 0 ? null : unscoredSpans(stages, first, last),
       unkeyedEpochs: unkeyed,
       /* MET-9a · THE STAGE TRANSITION COUNTS: `counts[from][to]` over each pair of ADJACENT scored
          epochs, self-transitions included, so a row sums to the epochs of that stage that a scored
@@ -1208,6 +1228,7 @@
     }
 
     var scored = nEp - nNull;
+    var noStager = opts.stages || opts.model ? null : 'no-stage-model';
     /* The TALLY beside the count, so a reader sees WHICH refusal ran rather than only how often. */
     var absentReasons = {};
     for (i = 0; i < hypnogram.length; i++) {
@@ -1251,6 +1272,7 @@
       architectureAbsence: archPair.absence,
       /* The epochs the architecture did NOT count, so TST and SE read against a stated denominator. */
       architectureUnscoredEpochs: nNull,
+      architectureUnscoredSpans: archPair.unscoredSpans,
       /* MET-9a · the transition counts over the same nulled series, with their population and reason. */
       stageTransitions: archPair.transitions,
       /* MET-9b · the five band shares of each stage over the same nulled series, with their epoch counts. */
@@ -1281,7 +1303,10 @@
             }
           : { kind: 'none', engine: null, id: null, sha16: null, err: 'no model file reached this node' },
       quality: {
-        analyzablePct: +((100 * scored) / nEp).toFixed(1),
+        /* ∅ F5 (Tern ruling #19566) · with no stager, no epoch was examined, so the share is absent. A 0
+           here means that a model ran and scored nothing, which is a true result. */
+        analyzablePct: noStager ? null : +((100 * scored) / nEp).toFixed(1),
+        ...(noStager ? { analyzablePctReason: noStager } : {}),
         nUnscorable: nNull,
         /* THE EPOCHS THE STAGER NAMED, as a count beside `nEpochs` (Tern batch 52 C8). */
         scoredEpochs: scored,
@@ -3207,6 +3232,8 @@
         /* MET-9b · a compatible ADDITION: each stage's band shares with its epoch count and reason. */
         stageBandPowers: summary.stageBands || { byStage: null, reason: 'not-computed' },
         architectureAbsence: summary.architectureAbsence || {},
+        /* JAY-EEG-1 · present only when a span holds an unscored epoch, so a full night keeps its bytes. */
+        ...(spanHoles(summary.architectureUnscoredSpans) ? { unscoredSpans: summary.architectureUnscoredSpans } : {}),
         /* A density with its population beside it: the staged NREM minutes it is a rate over, the
            detections it counted, and the reason when it answers nothing. */
         spindleDensity: sp.density,
@@ -3220,6 +3247,7 @@
       },
       quality: {
         analyzablePct: summary.quality ? summary.quality.analyzablePct : null,
+        ...(summary.quality && summary.quality.analyzablePctReason ? { analyzablePctReason: summary.quality.analyzablePctReason } : {}),
         nUnscorable: summary.quality ? summary.quality.nUnscorable : null,
         nEpochs: summary.nEpochs == null ? null : summary.nEpochs,
         /* THE DROPPED TAIL, in seconds (C7). */
@@ -3312,6 +3340,7 @@
         remPeriods: eegKeep(sl.remPeriods)
       },
       architectureAbsence: sl.architectureAbsence || {},
+      architectureUnscoredSpans: sl.unscoredSpans || null,
       stageTransitions: sl.stageTransitions || null,
       stageBands: sl.stageBandPowers || null,
       spindles: {
@@ -3324,6 +3353,7 @@
       bands: eegKeep(sl.bands),
       quality: {
         analyzablePct: eegKeep(q.analyzablePct),
+        ...(q.analyzablePctReason ? { analyzablePctReason: q.analyzablePctReason } : {}),
         nUnscorable: eegKeep(q.nUnscorable),
         nEpochs: eegKeep(q.nEpochs),
         scoredEpochs: eegKeep(sl.scoredEpochs),

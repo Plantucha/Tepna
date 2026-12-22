@@ -203,6 +203,16 @@
   /* `absent` is the reason of an unmeasured value. A tile whose value is the dash prints that reason in
      place of its unit sentence, so a refused tile names why instead of describing a number it lacks
      (Tern batch 65, A3). */
+  var NO_STAGER = { 'no-stage-model': 'no stage model read this record' };
+  function analyzableSub(q, text) {
+    return q && q.analyzablePct == null && q.analyzablePctReason ? NO_STAGER[q.analyzablePctReason] || q.analyzablePctReason : text;
+  }
+
+  // the samples after the last whole epoch reach no epoch, no band and no stage (JAY-EEG-2)
+  function tailNote(q) {
+    return q && q.tailSec > 0 ? 'the last ' + num(q.tailSec, 1) + ' s fill no whole epoch, so no figure reads them' : '';
+  }
+
   /* ── ESA-1 · THE SCORED COUNT TRAVELS WITH THE ANSWER, AND NOW THE SURFACE PRINTS IT ───────────
      Kestrel ruling #13662 rests on two legs: the count rides the answer, and the surface says it.
      `sleepArchitecture` already returns `scored` and divides TST and SE by it, so one scored epoch
@@ -217,7 +227,7 @@
       sc = q.scoredEpochs == null ? '\u2014' : q.scoredEpochs,
       tot = !v || v.nEpochs == null ? '\u2014' : v.nEpochs;
     return {
-      analyzable: sc + ' of ' + tot + ' epochs scored',
+      analyzable: analyzableSub(q, sc + ' of ' + tot + ' epochs scored'),
       TST: 'sleep epochs \u00d7 ' + (epochSec || '\u2014') + ' s, of ' + sc + ' scored',
       SE: 'of ' + sc + ' scored epochs, not of the span'
     };
@@ -537,6 +547,12 @@
      Twelve rows from one DSP function, then the spindle density and the slow-wave trend. Every
      absent number prints its OWN reason from `architectureAbsence`, so a dash never reads as a zero
      and never borrows the reason of the row above it. */
+  function archSpanNote(key, spans) {
+    var s = !spans ? null : key === 'latencySleepMin' ? spans.beforeOnset : key === 'wasoMin' || key === 'awakenings' || key === 'stageShifts' ? spans.sleepPeriod : null;
+    if (!s || !(s.unscored > 0)) return '';
+    return s.unscored + ' of ' + s.epochs + ' epochs ' + (key === 'latencySleepMin' ? 'before sleep onset' : 'from the first to the last sleep epoch') + ' have no stage';
+  }
+
   function archHtml(summary) {
     if (!summary) return '<p class="eg-empty">Nothing analyzed.</p>';
     var a = summary.architecture || {},
@@ -553,7 +569,7 @@
       if (a[e[1]] == null) {
         why = ab[e[1]];
         out += row(e[0], '—', why ? ARCH_WHY[why] || why : 'absent, with no reason given');
-      } else out += row(e[0], num(a[e[1]], e[2]) + e[3], '');
+      } else out += row(e[0], num(a[e[1]], e[2]) + e[3], archSpanNote(e[1], summary.architectureUnscoredSpans));
     }
     /* THE POPULATION TRAVELS WITH THE RATE. A density over 6 staged NREM minutes is a different
        number from the same density over 360, and only the subtext can say which one this is. */
@@ -590,12 +606,12 @@
       k,
       r;
     var scored = q.nEpochs != null && q.nUnscorable != null ? q.nEpochs - q.nUnscorable : summary.nEpochs != null && q.nUnscorable != null ? summary.nEpochs - q.nUnscorable : null;
-    out += row('% Analyzable', pct(q.analyzablePct), (scored == null ? '—' : scored) + ' of ' + (summary.nEpochs == null ? '—' : summary.nEpochs) + ' epochs scored');
+    out += row('% Analyzable', pct(q.analyzablePct), analyzableSub(q, (scored == null ? '—' : scored) + ' of ' + (summary.nEpochs == null ? '—' : summary.nEpochs) + ' epochs scored'));
     /* `Channel` and `Start` sit on the registry's meta denylist, so neither mints a badge. `Sample rate`
        and `Duration` are measured registry entries (EGB-1 F1), so each number carries its disc. */
     out += row('Channel', summary.channel || 'channel label absent', [summary.source ? 'source ' + summary.source : '', channelRuleNote(summary)].filter(Boolean).join(' · '));
     out += row('Sample rate', summary.fs == null ? '—' : num(summary.fs, 0) + ' Hz', '');
-    out += row('Duration', summary.durSec == null ? '—' : num(summary.durSec / 60, 0) + ' min', '');
+    out += row('Duration', summary.durSec == null ? '—' : num(summary.durSec / 60, 0) + ' min', tailNote(q));
     out += row('Start', clock(summary.t0Ms), summary.t0Reason || '');
     for (i = 0; i < REFUSAL_ORDER.length; i++) {
       k = REFUSAL_ORDER[i];
@@ -1163,7 +1179,9 @@
               ' at the first, which is the fit the percentage above reports. '
           )
         : esc('No line is drawn, because this summary carries no fit — ' + (sw.reason || 'no reason given') + '. ')) +
-      esc('A stretch is a run of light or deep epochs, so the x axis counts stretches and not hours.') +
+      esc(
+        'A stretch runs from sleep onset, or from the end of a REM period, to the start of the next REM period or the end of the record, and it reads only its light and deep epochs. Wake does not end a stretch. The x axis counts stretches and not hours.'
+      ) +
       '</p>'
     );
   }
@@ -1364,7 +1382,7 @@
     var body = frameOf(H, '', '') + rects + xTicks(H, hyp.length, summary.epochSec, summary.t0Ms);
     var q = summary.quality || {};
     return (
-      row('% Analyzable', pct(q.analyzablePct), hyp.length - absent + ' of ' + hyp.length + ' epochs scored') +
+      row('% Analyzable', pct(q.analyzablePct), analyzableSub(q, hyp.length - absent + ' of ' + hyp.length + ' epochs scored')) +
       svg(H, body) +
       absenceLegend(
         hyp.map(function (e) {

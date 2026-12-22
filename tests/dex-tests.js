@@ -59897,6 +59897,49 @@
 
     /* Tern batch 225 · EGB-1 — four EEGDex surfaces printed a number or drew a series with no disc (F1 to
        F4). The registry gains three measured ids, and the render puts a disc on each tally and series. */
+    /* Tern ruling #19566 — F5 (no stager is not 0 % analyzable) and JAY-EEG-1 to 3. */
+    group('EEGDex · an unread night, an unscored span and a dropped tail each say so', 'eegdex-dsp + render · absence', function (T) {
+      var D = env.EEGDSP,
+        U = env.EEGUI;
+      if (!(D && U && D.compute && D.sleepArchitecture && U.archHtml && U.qualityHtml)) {
+        T.skip('EEGDSP + EEGUI available', 'EEGDex not co-loaded in this runner');
+        return;
+      }
+      var fs = 64,
+        n = fs * (30 * 4 + 29),
+        sig = new Float32Array(n);
+      for (var i = 0; i < n; i++) sig[i] = 20 * Math.sin((2 * Math.PI * 2 * i) / fs) + 8 * Math.sin((2 * Math.PI * 10 * i) / fs) + ((i * 7919) % 13) - 6;
+      var rec = { samples: sig, fs: fs, unit: 'uV', channel: 'EEG', t0Ms: Date.UTC(2026, 8, 24, 1, 0, 0) };
+      var none = D.compute(rec, {});
+      T.eq('F5 · with no model the share is absent and named', [none.quality.analyzablePct, none.quality.analyzablePctReason], [null, 'no-stage-model']);
+      var q = U.qualityHtml(none);
+      T.ok('F5 · the row says that no model read the record', /no stage model read this record/.test(q) && !/0 of 4 epochs scored/.test(q));
+      T.ok('JAY-EEG-2 · the Duration row names the 29 s tail', /the last 29\.0 s fill no whole epoch/.test(q));
+      var ex = D.buildNodeExport(none);
+      T.eq('F5 · the export carries the null and its reason', [ex.quality.analyzablePct, ex.quality.analyzablePctReason], [null, 'no-stage-model']);
+      var given = D.compute(rec, { stages: [null, null, null, null] });
+      T.eq('F5 · a stager that scored nothing is a true 0', [given.quality.analyzablePct, 'analyzablePctReason' in given.quality], [0, false]);
+
+      /* 3 unscored before onset, 2 inside the sleep period, 4 after the last sleep epoch: 9 in all. */
+      var st = [null, null, 'wake', null, 'light', 'wake', null, 'deep', null, 'light', null, null, null, null],
+        a = D.sleepArchitecture(st);
+      T.eq('JAY-EEG-1 · each span counts its own unscored epochs', a.unscoredSpans, { beforeOnset: { unscored: 3, epochs: 4 }, sleepPeriod: { unscored: 2, epochs: 6 } });
+      T.eq('JAY-EEG-1 · no sleep epoch, no span', D.sleepArchitecture(['wake', null, 'wake']).unscoredSpans, null);
+      var html = U.archHtml({ nEpochs: 14, epochSec: 30, architecture: a.arch, architectureAbsence: a.absence, architectureUnscoredSpans: a.unscoredSpans });
+      T.eq('JAY-EEG-1 · WASO, Awak and Shifts name the sleep period', (html.match(/2 of 6 epochs from the first to the last sleep epoch have no stage/g) || []).length, 3);
+      T.eq('JAY-EEG-1 · SOL names the epochs before onset', (html.match(/3 of 4 epochs before sleep onset have no stage/g) || []).length, 1);
+      var full = D.sleepArchitecture(['wake', 'light', 'wake', 'deep', 'light']);
+      T.ok(
+        'JAY-EEG-1 · a fully scored night prints no such line',
+        !/have no stage/.test(U.archHtml({ nEpochs: 5, epochSec: 30, architecture: full.arch, architectureAbsence: full.absence, architectureUnscoredSpans: full.unscoredSpans }))
+      );
+      var per = [
+        { period: 0, fromEpoch: 0, toEpoch: 9, epochs: 10, deltaPower: 4 },
+        { period: 1, fromEpoch: 20, toEpoch: 29, epochs: 10, deltaPower: 3 }
+      ];
+      var sw = U.swaHtml({ swa: { periods: per, fit: { slope: -1, intercept: 4 }, decayPctPerPeriod: -25, population: { measured: 2, stretches: 2, excluded: 0 } } });
+      T.ok('JAY-EEG-3 · the note bounds a stretch by REM, not by wake', /to the start of the next REM period/.test(sw) && /Wake does not end a stretch/.test(sw));
+    });
     group('Tern batch 225 · EGB-1 — EEGDex rows, tallies and the delta-power bars carry a disc', 'eegdex · render · badges · registry', function (T) {
       var D = env.EEGDSP,
         U = env.EEGUI,
