@@ -231,7 +231,7 @@ export function gateVerdict({ qualifying, favouringDeep, pOneSided, medianRatio,
     population: { checked: inert ? 0 : qualifying, eligible: qualifying, excluded: inert ? qualifying : 0 },
     criterion: decided
       ? { name: 'sign_test_p_one_sided_vs_prestated_alpha', threshold: alpha.value, unit: 'p', direction: 'gte' }
-      : { name: 'deep_vs_light_desat_rate_ratio', threshold: 1, unit: 'ratio', direction: 'gte' },
+      : { name: 'sign_test_p_one_sided_vs_prestated_alpha', threshold: null, thresholdReason: 'no alpha was pre-stated', unit: 'p', direction: 'gte' },
     result: inert ? null : { qualifyingNights: qualifying, favouringDeep: favouringDeep, pOneSided: pOneSided, medianRatio: medianRatio },
     evidence: ['tools/deep-desat-falsifier.mjs', 'briefs/DEEP-STAGE-DESAT-CONFOUND-2026-07-29-BRIEF.md'],
     reason: !qualifying

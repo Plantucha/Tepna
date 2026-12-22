@@ -7,6 +7,7 @@ able to carry a pass about nothing."""
 import json
 import os
 import re
+from pathlib import Path
 
 import pytest
 
@@ -542,3 +543,49 @@ def test_a_share_may_sit_one_tolerance_off_and_no_further():
     verdict.validate({**_ok(), "contributions": _block(inputs=on_the_bar)})
     with pytest.raises(ValueError, match="share must be"):
         verdict.validate({**_ok(), "contributions": _block(inputs=_inputs(share=0.75 + 5e-9))})
+
+
+# ── a null threshold is a stated absence, legal only where the status judges nothing ──
+_NO_BAND = {"name": "x", "threshold": None, "thresholdReason": "no norm is cited", "unit": "count", "direction": "lte"}
+
+
+@pytest.mark.parametrize("direction", ["lte", "within"])
+@pytest.mark.parametrize("status", ["UNKNOWN", "NOT_RUN", "NOT_APPLICABLE"])
+def test_a_null_threshold_with_a_reason_is_legal_where_nothing_is_judged(status, direction):
+    crit = {**_NO_BAND, "direction": direction}
+    o = _ok(status=status, reason="no band was pre-stated", result=None, criterion=crit)
+    assert o["criterion"] == crit
+
+
+def test_the_bandless_statuses_are_the_ones_of_the_js_contract():
+    js = (Path(__file__).resolve().parents[2] / "verdict.js").read_text(encoding="utf-8")
+    listed = re.search(r"var BANDLESS_STATUSES = \[([^\]]*)\];", js)
+    assert listed, "verdict.js no longer states BANDLESS_STATUSES on one line"
+    assert tuple(re.findall(r"'(\w+)'", listed[1])) == verdict.BANDLESS_STATUSES
+
+
+@pytest.mark.parametrize("why", [None, "", "  ", 3])
+def test_a_null_threshold_owes_its_reason(why):
+    with pytest.raises(ValueError) as e:
+        _ok(status="UNKNOWN", reason="r", criterion={**_NO_BAND, "thresholdReason": why})
+    assert str(e.value) == "a null criterion.threshold must carry a non-empty criterion.thresholdReason"
+
+
+def test_an_absent_threshold_reason_is_refused():
+    crit = {k: v for k, v in _NO_BAND.items() if k != "thresholdReason"}
+    with pytest.raises(ValueError, match="must carry a non-empty criterion.thresholdReason"):
+        _ok(status="UNKNOWN", reason="r", criterion=crit)
+
+
+@pytest.mark.parametrize("status, threshold", [("FAIL", None), ("UNKNOWN", 1)])
+def test_a_threshold_reason_is_refused_beside_a_number_or_a_decided_status(status, threshold):
+    with pytest.raises(ValueError) as e:
+        _ok(status=status, reason="r", criterion={**_NO_BAND, "threshold": threshold})
+    assert str(e.value) == (
+        "criterion.thresholdReason explains a null threshold under ('UNKNOWN', 'NOT_RUN', 'NOT_APPLICABLE') only"
+    )
+
+
+def test_a_null_threshold_under_a_decided_status_is_no_number():
+    with pytest.raises(ValueError, match="^criterion.threshold must be a finite number$"):
+        _ok(status="FAIL", reason="r", criterion={**CRIT, "threshold": None})

@@ -33990,7 +33990,7 @@
          JSON, so the object must be ALONE — a source scan cannot see a human line printed beside it. */
       [
         ['tools/cvhr-fold-rescore.mjs', 'corpus-population', 'PASS', 2, 'nights_added_or_removed'],
-        ['tools/o2ring-finger-validate-batch.mjs', 'o2ring-finger-validate-batch', 'UNKNOWN', 92, 'per_pair_hr_agreement_abs_delta'],
+        ['tools/o2ring-finger-validate-batch.mjs', 'o2ring-finger-validate-batch', 'UNKNOWN', 92, 'pairs_passing_fraction'],
         ['tools/seqnet-eval.mjs', 'seqnet-port-parity', 'PASS', 2, null],
         ['tools/corpus-census.mjs', 'corpus-census', 'PASS', 3, null]
       ].forEach(function (row) {
@@ -151477,7 +151477,63 @@
         },
         'scope must be one of'
       );
-      T.eq('every plant was SEEN by the runner (anti-vacuity denominator)', seen, 12);
+      /* A NULL THRESHOLD IS A STATED ABSENCE (row 2026-12-01-verdict-contract-has-no-unknown-without-a-threshold).
+         It is legal only under a status that judges nothing, and it carries its reason. */
+      var bandless = function (st, why) {
+        var b = ok();
+        b.status = st;
+        b.reason = 'no band was pre-stated';
+        if (st !== 'UNKNOWN') b.result = null;
+        b.criterion = { name: 'x', threshold: null, unit: '', direction: 'lte' };
+        if (why !== undefined) b.criterion.thresholdReason = why;
+        return b;
+      };
+      T.eq(
+        'a null threshold with a reason passes under exactly the statuses that judge nothing',
+        V.STATUSES.filter(function (st) {
+          return V.validate(bandless(st, 'no norm is cited')).ok;
+        })
+          .sort()
+          .join(','),
+        'NOT_APPLICABLE,NOT_RUN,UNKNOWN'
+      );
+      T.eq('…and the published list says the same', V.BANDLESS_STATUSES.slice().sort().join(','), 'NOT_APPLICABLE,NOT_RUN,UNKNOWN');
+      var within = bandless('UNKNOWN', 'no norm is cited');
+      within.criterion.direction = 'within';
+      T.ok('…also for a band that would be a pair', V.validate(within).ok, V.validate(within).errors.join(' | '));
+      [undefined, '', '  ', 3].forEach(function (why) {
+        fires(
+          'PLANT 12 · a null threshold with the reason ' + JSON.stringify(why),
+          function () {
+            return bandless('UNKNOWN', why);
+          },
+          'must carry a non-empty criterion.thresholdReason'
+        );
+      });
+      fires(
+        'PLANT 13 · a null threshold under a decided status',
+        function () {
+          return bandless('FAIL');
+        },
+        'criterion.threshold must be a finite number'
+      );
+      fires(
+        'PLANT 14 · an ABSENT threshold is not a stated null',
+        function () {
+          var b = bandless('UNKNOWN', 'no norm is cited');
+          delete b.criterion.threshold;
+          return b;
+        },
+        'criterion.threshold must be a finite number'
+      );
+      fires(
+        'PLANT 15 · a threshold reason beside a number',
+        function (b) {
+          b.criterion.thresholdReason = 'a number needs none';
+        },
+        'explains a null threshold'
+      );
+      T.eq('every plant was SEEN by the runner (anti-vacuity denominator)', seen, 19);
       T.eq('make() fills the RESTRICTIVE scope when the producer gives none', V.make({ gate: 'g' }).scope, 'internal');
       // the states that read as green to a regex, each valid in its honest form
       var nr = V.validate(
