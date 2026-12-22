@@ -209,6 +209,16 @@ import { MOTIONUI } from './motiondex-render.js';
         return;
       }
       RESULT = MOTIONDSP.compute(input);
+      /* A FILE WITH NO PARSED ROW IS NOT A SESSION. It was kept under a sequence key, so the status
+         line and the crossNight window counted a night that nobody recorded (Swift F18). The page still
+         names what it dropped, and the held sessions stay ready to export. */
+      if (!hasRows(RESULT)) {
+        MOTIONUI.renderSummary(RESULT);
+        RESULT = null;
+        setStatus('No row parsed from ' + names.join(', ') + ' — not kept as a session' + asideNote + heldNote());
+        setExportReady(Object.keys(SESSIONS).length > 0);
+        return;
+      }
       // The name says whether the capture box or a vendor app wrote the file, which the sidecar ledger reads.
       if (RESULT && names.length) RESULT.fname = names[0];
       keepSession(RESULT);
@@ -218,15 +228,24 @@ import { MOTIONUI } from './motiondex-render.js';
     });
   }
 
+  function hasRows(summary) {
+    var st = (summary && summary.streams) || {};
+    return Object.keys(st).some(function (k) {
+      return st[k] > 0;
+    });
+  }
+
+  /* THE DEMO IS NOT A NIGHT OF THE USER (Swift F18). Its generator stamps 2026-06-10 22:00, so the store
+     kept it as a dated session and the series export folded it into each cross-night mean. It is shown
+     and never kept. Export writes only the sessions of the user, and is off when none is held. */
   function runDemo() {
     // deterministic synthetic: a supine, quiet-breathing night (wrist ACC + chest ACC)
     var acc = MOTIONDSP.genSynthetic({ sec: 300, hz: 26, brpm: 15, seed: 7 });
     var chest = MOTIONDSP.genSynthetic({ sec: 300, hz: 26, brpm: 15, seed: 21 });
-    RESULT = MOTIONDSP.compute({ acc: acc, chestAcc: chest });
-    keepSession(RESULT);
-    MOTIONUI.renderSummary(RESULT);
-    setStatus('Demo — deterministic synthetic (supine, 15 br/min).' + sessionNote());
-    setExportReady(true);
+    RESULT = null;
+    MOTIONUI.renderSummary(MOTIONDSP.compute({ acc: acc, chestAcc: chest }));
+    setStatus('Demo — deterministic synthetic (supine, 15 br/min). Not kept as a session, and not exported' + heldNote());
+    setExportReady(Object.keys(SESSIONS).length > 0);
   }
 
   /* EXPORT-PATH-UNREACHABLE §2 — `ans-design.css` ships `#exportBar{display:none}` and reveals it with
@@ -262,12 +281,18 @@ import { MOTIONUI } from './motiondex-render.js';
     return n > 1 ? ' · ' + n + ' sessions held' : '';
   }
 
+  // after a view that is not a session: what Export still writes, from the first held session on
+  function heldNote() {
+    var n = Object.keys(SESSIONS).length;
+    return n ? ' · Export writes the ' + n + ' held session' + (n === 1 ? '' : 's') : '';
+  }
+
   function exportJSON() {
-    if (!RESULT) return;
     var list = sessionsSorted();
+    if (!list.length) return;
     if (list.length <= 1) {
       // UNCHANGED: one session exports the same bytes under the same name as before this store existed
-      dlJSON(JSON.stringify(buildEnv(RESULT), null, 2), 'MotionDex.node-export.json');
+      dlJSON(JSON.stringify(buildEnv(list[0]), null, 2), 'MotionDex.node-export.json');
       return;
     }
     /* >=2 sessions -> wrapper: an array of per-session v2.0 envelopes + a standardized

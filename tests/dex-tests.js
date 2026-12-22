@@ -3210,10 +3210,27 @@
       };
       var body =
         'var RESULT = null, SESSIONS = {}, _mxSeq = 0;\n' +
-        ['_mdByStamp', 'keepSession', 'sessionsSorted', 'slotFor', 'asideReason', 'asideList', 'ingestFiles', 'setExportReady', 'buildEnv', 'dlJSON', 'sessionNote', 'exportJSON', 'setStatus']
+        [
+          '_mdByStamp',
+          'keepSession',
+          'sessionsSorted',
+          'slotFor',
+          'asideReason',
+          'asideList',
+          'ingestFiles',
+          'hasRows',
+          'runDemo',
+          'setExportReady',
+          'buildEnv',
+          'dlJSON',
+          'sessionNote',
+          'heldNote',
+          'exportJSON',
+          'setStatus'
+        ]
           .map(sl)
           .join('\n') +
-        '\nreturn {ingest:ingestFiles,ready:setExportReady,exportJSON:exportJSON,note:sessionNote,keep:keepSession,setResult:function(r){RESULT=r;},count:function(){return Object.keys(SESSIONS).length;}};';
+        '\nreturn {ingest:ingestFiles,ready:setExportReady,demo:runDemo,exportJSON:exportJSON,note:sessionNote,keep:keepSession,setResult:function(r){RESULT=r;},count:function(){return Object.keys(SESSIONS).length;}};';
       /* `Promise` is shadowed by a synchronous thenable so the async ingest runs inside a sync group. */
       function SP(v) {
         return {
@@ -3250,7 +3267,11 @@
             },
             compute: function (input) {
               st.inputs.push(input);
-              return { t0Ms: stamps[n++] };
+              var stamp = stamps[n++];
+              return stamp === 'EMPTY' ? { t0Ms: null, streams: { acc: 0, gyro: 0 } } : { t0Ms: stamp, streams: { acc: 9, gyro: 0 } };
+            },
+            genSynthetic: function () {
+              return 'synthetic';
             },
             buildNodeExport: function (s) {
               return { env: s.t0Ms };
@@ -3303,6 +3324,22 @@
       var status = function (st) {
         return st.els.mxStatus.textContent || '';
       };
+
+      /* F18 (Swift) — the demo and a file with no row are shown, and neither one is a session. */
+      var U0 = Date.UTC(2026, 5, 10, 22),
+        s18 = mk({ 'Verity_ACC.csv': 'x', 'Bad_ACC.csv': 'hello' }, [U0, U0 + 2 * 86400000, 'EMPTY']);
+      s18.F.demo();
+      T.eq('F18 · a demo is not kept, and Export stays off', [s18.F.count(), s18.btn.disabled, s18.bar.on], [0, true, false]);
+      s18.F.exportJSON();
+      T.eq('F18 · and an export call writes nothing', s18.downloads.length, 0);
+      s18.F.ingest([{ name: 'Verity_ACC.csv' }]);
+      s18.F.exportJSON();
+      T.eq('F18 · a night after the demo exports alone', [s18.F.count(), s18.series, s18.downloads], [1, null, ['MotionDex.node-export.json']]);
+      s18.F.ingest([{ name: 'Bad_ACC.csv' }]);
+      T.eq('F18 · a file with no row is not a session, and the held night can still be exported', [s18.F.count(), s18.btn.disabled], [1, false]);
+      T.ok('F18 · the status names the file and the held night', /No row parsed from Bad_ACC\.csv/.test(status(s18)) && /writes the 1 held session$/.test(status(s18)), status(s18));
+      s18.F.exportJSON();
+      T.eq('F18 · and that export is the night alone', [s18.series, s18.downloads.length], [null, 2]);
 
       /* A3 · :113 — an EMPTY file ('') and an UNREADABLE one (null) are different absences. */
       var s3 = mk({ 'Verity_ACC.csv': '' }, []);
