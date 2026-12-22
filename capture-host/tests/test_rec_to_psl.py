@@ -753,3 +753,74 @@ def test_WXT13_the_report_takes_the_stamp_source_from_the_decoded_stream(tmp_pat
     monkeypatch.setattr(r2p, "convert", lambda path, tz: ppi)
     assert r2p.main([str(tmp_path / "P.REC"), "--tz-offset-min", "0"]) == 1
     assert "shared by every beat" in json.loads(capsys.readouterr().out)["stamp_source"]
+
+
+# ── a pause in the file (board #19387, U25-2) ────────────────────────────────────────────────────
+_S = 1_000_000_000
+
+
+def _first_ns():
+    return _ns(_dt.datetime.fromisoformat(STAMP) + _dt.timedelta(seconds=2))
+
+
+def _stepped(steps_ns):
+    """A container whose frame k is `steps_ns[k]` after frame k-1. Returns (bytes, the stamps)."""
+    out, ns, stamps = bytearray(_header(STAMP, rate=52, res=16, ch=3)), _first_ns(), []
+    for step in steps_ns:
+        ns += step
+        stamps.append(ns)
+        out += _acc_frame(ns)
+    return bytes(out), stamps
+
+
+def _found(data):
+    return [ns for _off, _meas, ns in r2p.find_frames(data, _dt.datetime.fromisoformat(STAMP))]
+
+
+def test_a_pause_above_the_limit_does_not_end_the_conversion(tmp_path):
+    data, stamps = _stepped([0, 2 * _S, 80 * _S, 2 * _S, 2 * _S])
+    assert _found(data) == stamps
+    res = r2p.convert(_write(tmp_path, data), tz_offset_min=0)
+    assert res["n_frames"] == 5 and len(res["rows"]) == 25
+    assert [w for w in res["warnings"] if "pause" in w] == [
+        "pause of 80.0 s before frame 2 @0x0085 (a gap, not filled)"
+    ]
+    # the samples of the frame after the pause stay at its own stamp
+    after = [t for t, _ns_, _v in res["rows"][10:15]]
+    assert (after[-1] - after[0]).total_seconds() < 1.0
+
+
+def test_a_step_under_the_limit_has_no_pause_warning(tmp_path):
+    data, stamps = _stepped([0, 60 * _S - 1, 2 * _S])
+    assert _found(data) == stamps
+    res = r2p.convert(_write(tmp_path, data), tz_offset_min=0)
+    assert not [w for w in res["warnings"] if "pause" in w]
+
+
+def test_a_step_of_exactly_the_limit_is_a_pause_and_its_witness_admits_it(tmp_path):
+    data, stamps = _stepped([0, 60 * _S, 60 * _S - 1])
+    assert _found(data) == stamps
+    res = r2p.convert(_write(tmp_path, data), tz_offset_min=0)
+    assert len([w for w in res["warnings"] if "pause of 60.0 s before frame 1" in w]) == 1
+
+
+def test_one_frame_after_a_pause_has_no_witness_and_is_not_accepted():
+    data, stamps = _stepped([0, 2 * _S, 80 * _S])
+    assert _found(data) == stamps[:2]
+
+
+def test_a_witness_must_follow_the_held_frame_in_less_than_the_limit():
+    """The frame at exactly the limit is no witness. It becomes the held frame, and its own witness
+    admits it. The first held frame stays out."""
+    data, stamps = _stepped([0, 80 * _S, 60 * _S, 2 * _S])
+    assert _found(data) == [stamps[0], stamps[2], stamps[3]]
+
+
+def test_a_second_frame_with_the_stamp_of_the_held_frame_is_no_witness():
+    data, stamps = _stepped([0, 2 * _S, 80 * _S, 0])
+    assert _found(data) == stamps[:2]
+
+
+def test_a_stamp_before_the_last_accepted_stamp_is_not_a_frame():
+    data, stamps = _stepped([0, 2 * _S, -1 * _S, 2 * _S])
+    assert _found(data) == [stamps[0], stamps[1], stamps[3]]

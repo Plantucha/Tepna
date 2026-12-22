@@ -108,33 +108,50 @@ QC_FIELD = "cpap_inventory"
 JOURNAL_EVENT = "cpap-inventory-discrepancy"
 
 
+# A run of digits that starts at a token start. `(?<!\d\.)` refuses the fraction of a decimal number.
+_WHOLE_RUN_RE = re.compile(r"(?<!\d)(?<!\d\.)\d+")
+_ISO_HEAD_RE = re.compile(r"(?<!\d)(\d{4})-(\d{2})-(\d{2})(?!\d)")
+
+
+def _is_night(ymd: str) -> bool:
+    """True when 8 digits are a real calendar day of the device era."""
+    y, m, d = int(ymd[:4]), int(ymd[4:6]), int(ymd[6:])
+    return 2000 <= y <= 2100 and _is_calendar_day(y, m, d)
+
+
+def _is_clock(hms: str) -> bool:
+    """True when 6 digits are a time of day."""
+    return int(hms[:2]) <= 23 and int(hms[2:4]) <= 59 and int(hms[4:]) <= 59
+
+
 def night_key(value: str) -> str | None:
     """`YYYYMMDD` from a night folder, an ISO stamp, or a compact stamp. Returns None when the input
     carries no resolvable date — a key we cannot form is NOT a night we can reconcile, and guessing one
     would attribute a real session to the wrong day. (Clock Contract §2.6: a missing value is null.)"""
-    # ⚠️ SCAN THE DIGIT RUNS; DO NOT CONCATENATE THEM — and then, only if that finds nothing, strip
-    # DATE SEPARATORS and scan again. Two passes because the two real input shapes fail each other's
-    # single-pass version, and my first fix traded one for the other:
+    # ⚠️ A WHOLE RUN OR AN ISO HEAD, NEVER A WINDOW INSIDE A RUN (board #19387, U25-3). The first rule
+    # moved an 8-digit window through each digit run, and then through the text with its separators
+    # removed. A window finds a date in digits that are not a date:
     #
-    #   `AS11_20260827_BRP.edf.meta.json`  — concatenating every digit yields "1120260827", whose
-    #                                        leading eight are "11202608": year 1120, rejected, night
-    #                                        LOST. The protocol name is part of the filename, so this
-    #                                        is the ordinary input, not an exotic one.
-    #   `2026-08-27T22:14:05`              — has NO eight-digit run at all; scanning runs alone
-    #                                        returns None and loses every ISO stamp. My first fix did
-    #                                        exactly this, and the existing test caught it.
+    #   `1999-12-20T20:01:01`  — the year 1999 fails, and the window then read `20200101` across the
+    #                            date and the time. That night is in no input.
+    #   `120260827`            — a 9-digit run gave `20260827`.
+    #   `1766441000.20260101`  — the fraction of an epoch gave `20260101`.
     #
-    # Pass 2 removes only `- : T` and space — never `_` — so an `AS11_`-style prefix stays a separate
-    # run and cannot merge into the date. Both cases are planted in the tests, as a pair, because each
-    # one alone is satisfied by a version that breaks the other.
-    for candidate in (str(value), re.sub(r"[-:T ]", "", str(value))):
-        for run in re.finditer(r"\d+", candidate):
-            digits = run.group(0)
-            for i in range(len(digits) - 7):
-                ymd = digits[i : i + 8]
-                y, m, d = int(ymd[:4]), int(ymd[4:6]), int(ymd[6:])
-                if 2000 <= y <= 2100 and _is_calendar_day(y, m, d):
-                    return ymd
+    # The two real shapes still hold as a pair, because each one alone is satisfied by a rule that
+    # breaks the other: `AS11_20260827_BRP.edf.meta.json` (the `11` is a separate run, and the date is
+    # a whole run of 8) and `2026-08-27T22:14:05` (no run of 8, an ISO head). The whole runs go first,
+    # so a compact date in a name wins over a dashed date before it.
+    text = str(value)
+    for run in _WHOLE_RUN_RE.finditer(text):
+        digits = run.group(0)
+        if len(digits) == 14 and not _is_clock(digits[8:]):
+            continue
+        if len(digits) in (8, 14) and _is_night(digits[:8]):
+            return digits[:8]
+    for head in _ISO_HEAD_RE.finditer(text):
+        ymd = head.group(1) + head.group(2) + head.group(3)
+        if _is_night(ymd):
+            return ymd
     return None
 
 

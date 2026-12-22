@@ -181,3 +181,37 @@ def test_sidecar_double_close_is_safe(tmp_path):
     sc = C.ClockSidecar(str(tmp_path / "x.csv"))
     sc.close()
     sc.close()  # second close → flush on a closed handle → ValueError swallowed
+
+
+# ── the device milliseconds (board #19387, U25-1) ────────────────────────────────────────────────
+def test_the_fraction_of_the_device_second_is_part_of_the_epoch():
+    whole = C.parse_device_epoch_s("2026-08-24T23:34:36Z")
+    assert whole is not None and whole.is_integer()
+    assert C.parse_device_epoch_s("2026-08-24T23:34:36.250Z") - whole == 0.25
+    assert C.parse_device_epoch_s("2026-08-24T23:34:36.5") - whole == 0.5
+    assert C.parse_device_epoch_s("2026-08-24 23:34:36.000") == whole
+
+
+def test_the_device_reads_to_the_millisecond():
+    assert C.DEVICE_QUANTUM_S == 0.001
+
+
+def test_the_offset_of_a_run_of_millisecond_reads_is_the_true_offset():
+    """Each read lands on a different part of the device second. Without the fraction the median read
+    about half a second from the true offset."""
+    import datetime
+
+    anchors = []
+    for i in range(10):
+        host_s = 1787606080 + 30 * i + i / 10.0
+        iso = datetime.datetime.fromtimestamp(host_s + 1276.0, datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.%f")
+        anchors.append((host_s, C.parse_device_epoch_s(iso[:-3] + "Z")))
+    assert C.analyze(anchors)["offset_s"] == -1276.0
+
+
+def test_a_drift_of_20_ppm_across_8_hours_is_not_a_real_minute():
+    """With a floor of one second across the span, the floor was 34.7 ppm and this drift read FIXED."""
+    anchors = [(float(t), t + 1276.0 + 20e-6 * t) for t in range(0, 28801, 1800)]
+    res = C.analyze(anchors)
+    assert res["ppm_floor"] == 0.03 and res["slope_ppm"] == -20.0
+    assert res["minute_is_real"] is False

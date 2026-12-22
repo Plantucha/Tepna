@@ -17,7 +17,7 @@
 # The Clock Contract is UNTOUCHED: the device stamp is parsed by explicit regex (never new Date), the
 # comparison is device-vs-host at the ingest boundary, and nothing here rewrites a capture's tMs.
 #
-# HONESTY: the device datetime is second-resolution, so a rate below the quantum-over-span floor is
+# HONESTY: one read has an uncertainty, so a rate below the uncertainty-over-span floor is
 # indistinguishable from zero — `analyze` reports that floor and only calls the minute "real" when the
 # measured ppm sits under it. It refuses (ok:false, reason) rather than quoting a rate it cannot support.
 
@@ -47,15 +47,21 @@ __all__ = [
     "ENVELOPE_METHOD",
 ]
 
-# The AS11 GetDateTime reads to the whole second (measured — the RTC probe's ±1 s read quantum).
-DEVICE_QUANTUM_S = 1.0
+# The AS11 GetDateTime reads to the millisecond (board #19387, U25-1). The earlier line here said "the
+# whole second (measured)", and the box file refuted it: each of the 189,383 rows of `AS11CLOCK.csv`
+# from 2026-08-25 to 2026-12-22 carries a millisecond fraction, uniform across its ten deciles. The
+# parser dropped that fraction, so each anchor read 0 to 1 s wrong and the median offset read about
+# half a second wrong. A caller that measured the host time of each read gives `analyze` that time
+# as its `device_quantum_s`; this number is the floor of it.
+DEVICE_QUANTUM_S = 0.001
 
 # A rate needs at least three anchors, echoing the hostAxis contract: two points fit any line and cannot
 # be checked; three is the least that can show the RTC is not simply drifting under one bad read.
 MIN_RATE_ANCHORS = 3
 
-# Explicit ISO-8601 head. Trailing fractional seconds / zone are tolerated in the match and ignored: the
-# machine carries no real zone, so the components are taken verbatim as floating wall-clock (Clock §1).
+# Explicit ISO-8601 head. The fractional seconds are part of the device clock and are kept. A trailing
+# zone is tolerated in the match and ignored: the machine carries no real zone, so the components are
+# taken verbatim as floating wall-clock (Clock §1).
 _ISO_RE = re.compile(r"^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2}):(\d{2})(?:\.(\d+))?")
 
 
@@ -88,7 +94,12 @@ def parse_device_epoch_s(raw) -> float | None:
     # `calendar.timegm` reads `tuple[:6]` and nothing else, so a tm_wday, tm_yday or tm_isdst member
     # here would be an input no code can read. Three mutants proved it: each one changed a trailing
     # member and no test could see it (`mutate_diff`, 2026-11-28). The call now passes what it reads.
-    return float(calendar.timegm((year, month, day, hour, minute, second)))
+    return float(calendar.timegm((year, month, day, hour, minute, second))) + _fraction_s(m.group(7))
+
+
+def _fraction_s(digits) -> float:
+    """The digits after the decimal point of the seconds, as seconds. No digits is 0.0."""
+    return float("0." + digits) if digits else 0.0
 
 
 class As11ClockResult(TypedDict, total=False):
@@ -126,7 +137,7 @@ def analyze(
         slope_ppm, ppm_floor, minute_is_real, verdict, reason }
     `offset_s = median(host − device)` is the total offset (device runs `offset_s` behind the host, so
     ~ −1260 s / −21 min if the device is ahead). `slope_ppm` is the least-squares rate of offset(t);
-    `ppm_floor = quantum/span` is the smallest rate the second-resolution reads can resolve, and
+    `ppm_floor = quantum/span` is the smallest rate the reads can resolve, and
     `minute_is_real` is |slope_ppm| ≤ ppm_floor — the device second advances at the host rate within
     resolution. `slope_ppm`/`minute_is_real` are None (with a reason) when there are too few anchors or
     no time span to measure a rate; the offset is still returned whenever ≥2 anchors exist.

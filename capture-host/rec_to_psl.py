@@ -124,6 +124,39 @@ def parse_header(b: bytes) -> PslHeader:
     return out
 
 
+# The longest step between two frames that needs no second frame as its witness.
+MAX_STEP_NS = int(60e9)
+
+
+def _frames_of(b: bytes, meas: int, lo: int, hi: int) -> list[tuple[int, int, int]]:
+    """The frames of ONE measurement type, in file order.
+
+    A PAUSE DOES NOT END THE FILE (board #19387, U25-2). The first rule accepted a frame only when its
+    stamp was under 60 s after the last accepted stamp. The last accepted stamp then never moved past a
+    pause of 60 s, so each later frame failed the same test and the conversion ended there with no
+    warning. A frame after a longer step is now held, and the next frame is its witness: when that
+    frame follows the held one in less than 60 s, the two are accepted together. One held frame with
+    no witness is not accepted, because a payload byte gives the same shape by chance."""
+    found: list[tuple[int, int, int]] = []
+    prev = None
+    held = None
+    for i in range(0, max(0, len(b) - 10)):
+        if b[i] != meas:
+            continue
+        ns = struct.unpack_from("<Q", b, i + 1)[0]
+        if not (lo < ns < hi):
+            continue
+        if prev is None or 0 < ns - prev < MAX_STEP_NS:
+            found.append((i, meas, ns))
+            prev, held = ns, None
+        elif held is not None and 0 < ns - held[2] < MAX_STEP_NS:
+            found.extend((held, (i, meas, ns)))
+            prev, held = ns, None
+        elif ns - prev >= MAX_STEP_NS:
+            held = (i, meas, ns)
+    return found
+
+
 def find_frames(b: bytes, anchor: _dt.datetime | None) -> list[tuple[int, int, int]]:
     """(offset, meas, sensor_ns) for each PMD frame, constrained to the recording's own window.
 
@@ -137,15 +170,7 @@ def find_frames(b: bytes, anchor: _dt.datetime | None) -> list[tuple[int, int, i
     hi = lo + int(24 * 3600 * 1e9)
     best: list[tuple[int, int, int]] = []
     for meas in sorted(pmd.MEAS_NAME):
-        found, prev = [], None
-        for i in range(0, max(0, len(b) - 10)):
-            if b[i] != meas:
-                continue
-            ns = struct.unpack_from("<Q", b, i + 1)[0]
-            if not (lo < ns < hi) or (prev is not None and not (0 < ns - prev < 60e9)):
-                continue
-            found.append((i, meas, ns))
-            prev = ns
+        found = _frames_of(b, meas, lo, hi)
         if len(found) > len(best):
             best = found
     return best
@@ -182,6 +207,12 @@ def convert(path: str, tz_offset_min: int) -> dict:
     prev_ns, truncated = None, 0
     for k, (off, _m, ns) in enumerate(frames):
         end = frames[k + 1][0] if k + 1 < len(frames) else len(b)
+        if k and ns - frames[k - 1][2] >= MAX_STEP_NS:
+            # A PAUSE IS A GAP WITH A NAME. The decoder spreads the samples of a frame back from its
+            # stamp to the stamp of the frame before it, so that stamp must not cross the pause.
+            pause_s = (ns - frames[k - 1][2]) / 1e9
+            out["warnings"].append(f"pause of {pause_s:.1f} s before frame {k} @0x{off:04x} (a gap, not filled)")
+            prev_ns = None
         # `arrival` is only used by decode_frame for the host-clock column; the device's own sensor_ns
         # is the real timing and is what gets written. Passing the frame's own UTC keeps them coherent.
         arrival = POLAR_EPOCH + _dt.timedelta(microseconds=ns / 1000) + shift

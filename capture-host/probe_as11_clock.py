@@ -62,6 +62,7 @@ async def run_clock(
     write, recv_frame, disconnect = await connect()
     sidecar = None
     anchors = []
+    read_times_s = []  # the host time that each good read took
     try:
         key = await establish(bytes.fromhex(creds["masterPairKey"]), creds["clientId"], write, recv_frame)
         seal, unseal = cipher_factory(key)
@@ -75,18 +76,25 @@ async def run_clock(
             return polled["n"] > count
 
         while not should_stop():
-            host_s = float(host_epoch())
+            before_s = float(host_epoch())
             try:
                 device_iso = await get_date_time(write, recv_frame, seal, unseal)
             except as11_pull.As11Error:
                 device_iso = None
+            after_s = float(host_epoch())
+            # THE MIDDLE OF THE READ (board #19387, U25-1). The device reads its clock at some moment
+            # between the two host reads, so the middle has the smallest worst error.
+            host_s = (before_s + after_s) / 2.0
             device_epoch = as11_clock.parse_device_epoch_s(device_iso)
             offset = (host_s - device_epoch) if device_epoch is not None else None
             sidecar.write(_utc_iso(host_s), host_s, device_iso, device_epoch, offset)
             if device_epoch is not None:
                 anchors.append((host_s, device_epoch))
+                read_times_s.append(after_s - before_s)
             await sleep(interval_s)
-        return as11_clock.analyze(anchors)
+        # The rate floor comes from the longest read. Each anchor is wrong by at most half its read
+        # time, so two anchors together are wrong by at most the longest read time.
+        return as11_clock.analyze(anchors, device_quantum_s=max([as11_clock.DEVICE_QUANTUM_S, *read_times_s]))
     finally:
         if sidecar is not None:
             sidecar.close()
