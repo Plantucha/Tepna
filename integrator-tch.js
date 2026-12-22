@@ -362,6 +362,92 @@
     return a !== b && a !== c && b !== c;
   }
 
+  /* ── IS ONE SENSOR WORSE THAN ANOTHER, OR IS THE GAP A DRAW? (Swift F15) ────────────────────────
+     Three sensors with equal error always give a largest σ², so the argmax alone named one of them the
+     faulty one in each case. The gap between two sensors has an exact form that needs no σ² at all:
+     Var(X−C) − Var(Y−C) is the covariance of (X−Y) and (X+Y−2C). It is zero when X and Y have equal
+     error variance, also under one shared correlation between the errors. So the question is whether
+     those two series are uncorrelated.
+     The correlation is taken on RANKS, because one spike must not decide it. Its degrees of freedom use
+     the EFFECTIVE number of epochs, because the errors of neighbour epochs are alike: at a lag-1
+     correlation of 0.8 the plain count names a culprit among equals in one case of five.
+     Returns the two-sided p, or null when the series cannot carry the test. */
+  function _tP(r, df) {
+    // Student's t, as its finite series for whole degrees of freedom
+    var s = Math.min(1, Math.abs(r)),
+      c2 = 1 - s * s,
+      odd = df % 2 === 1,
+      term = odd ? Math.sqrt(c2) : 1,
+      sum = 0;
+    for (var k = odd ? 3 : 2; k <= df; k += 2) {
+      sum += term;
+      term *= (c2 * (k - 1)) / k;
+    }
+    return Math.max(0, Math.min(1, 1 - (odd ? (2 / Math.PI) * (Math.asin(s) + s * sum) : s * sum)));
+  }
+  function _ranks(x) {
+    var o = x
+        .map(function (v, i) {
+          return { v: v, i: i };
+        })
+        .sort(function (a, b) {
+          return a.v - b.v;
+        }),
+      out = new Array(x.length),
+      i = 0;
+    while (i < o.length) {
+      var j = i;
+      while (j + 1 < o.length && o[j + 1].v === o[i].v) j++;
+      for (var k = i; k <= j; k++) out[o[k].i] = (i + j) / 2; // equal values share the middle rank
+      i = j + 1;
+    }
+    return out;
+  }
+  function _corr(x, y, lag) {
+    var n = x.length,
+      mx = 0,
+      my = 0,
+      sxy = 0,
+      sxx = 0,
+      syy = 0,
+      i;
+    for (i = 0; i < n; i++) {
+      mx += x[i];
+      my += y[i];
+    }
+    mx /= n; // one division, so that a constant series has a spread of exactly 0
+    my /= n;
+    for (i = 0; i < n; i++) {
+      sxx += (x[i] - mx) * (x[i] - mx);
+      syy += (y[i] - my) * (y[i] - my);
+      if (i >= lag) sxy += (x[i] - mx) * (y[i - lag] - my);
+    }
+    return sxx > 0 && syy > 0 ? sxy / Math.sqrt(sxx * syy) : null;
+  }
+  function varianceGapP(X, Y, C) {
+    var d = [],
+      s = [];
+    for (var i = 0; i < X.length; i++) {
+      if (typeof X[i] !== 'number' || typeof Y[i] !== 'number' || typeof C[i] !== 'number' || !isFinite(X[i] + Y[i] + C[i])) continue;
+      d.push(X[i] - Y[i]);
+      s.push(X[i] + Y[i] - 2 * C[i]);
+    }
+    var n = d.length;
+    if (n < 4) return null;
+    d = _ranks(d);
+    s = _ranks(s);
+    var r = _corr(d, s, 0);
+    if (r == null) return null;
+    // a short series reads its own lag-1 correlation low, by about (1 + 4ρ)/n
+    var lift = function (q) {
+      return Math.min(0.97, Math.max(0, q + (1 + 4 * q) / n));
+    };
+    var both = lift(_corr(d, d, 1)) * lift(_corr(s, s, 1)),
+      nEff = (n * (1 - both)) / (1 + both);
+    return { p: _tP(r, Math.max(1, Math.floor(nEff) - 2)), n: n, nEff: +nEff.toFixed(1) };
+  }
+  var SEPARABLE_P = 0.05;
+
   function threeCorneredHat(seriesA, seriesB, seriesC, opts) {
     opts = opts || {};
     var labels = opts.labels || ['A', 'B', 'C'];
@@ -451,9 +537,41 @@
     Object.keys(sigma2).forEach(function (k) {
       sigma[k] = Math.sqrt(sigma2[k]);
     });
-    var weights = inverseVarianceWeights(sigma2);
-    var culprit = _argmax(sigma2);
-
+    /* The auto min-ρ search stops at the first ρ that fits, and that fit puts a corner at σ ≈ 0. Such a
+       corner is not a perfect sensor. Its σ is not resolved. */
+    var loudest = _argmax(sigma2);
+    var unresolved =
+      method === 'correlated'
+        ? labels.filter(function (k) {
+            return sigma2[k] <= 1e-3 * sigma2[loudest];
+          })
+        : [];
+    /* The largest σ² names a culprit only when it is separate from BOTH other sensors. The second alone is
+       not enough: the auto-ρ fit can push a loud sensor to σ ≈ 0, and the quiet one then reads as second.
+       With two equally loud sensors and 24 epochs, that named one of the two in 19 % of the nights. */
+    var bySeries = {};
+    bySeries[labels[0]] = seriesA;
+    bySeries[labels[1]] = seriesB;
+    bySeries[labels[2]] = seriesC;
+    var order = labels.slice().sort(function (x, y) {
+      return x === loudest ? -1 : y === loudest ? 1 : sigma2[y] - sigma2[x];
+    });
+    var toSecond = varianceGapP(bySeries[loudest], bySeries[order[1]], bySeries[order[2]]),
+      toSmallest = varianceGapP(bySeries[loudest], bySeries[order[2]], bySeries[order[1]]);
+    // the closer of the two decides; a series that cannot carry the test names nobody
+    var closerIsSecond = !toSecond || (toSmallest && toSecond.p >= toSmallest.p),
+      closer = closerIsSecond ? toSecond : toSmallest,
+      separation = toSecond && toSmallest ? { from: order[closerIsSecond ? 1 : 2], p: closer.p, n: closer.n, nEff: closer.nEff } : null;
+    var culprit = separation && separation.p < SEPARABLE_P ? loudest : null;
+    /* The weights leave "equal" for a culprit, or when the largest is separate from the smallest. That pair
+       is the widest of three, so its limit is a third. An unresolved σ ≈ 0 must not earn the top weight:
+       without a culprit the weights stay equal, and with one that corner takes the σ² of the second. */
+    var weighted = culprit != null || (!unresolved.length && !!toSmallest && toSmallest.p < SEPARABLE_P / 3);
+    var forWeights = {};
+    labels.forEach(function (k) {
+      forWeights[k] = !weighted ? 1 : unresolved.indexOf(k) >= 0 ? sigma2[order[1]] : sigma2[k];
+    });
+    var weights = inverseVarianceWeights(forWeights);
     return {
       ok: true,
       method: method,
@@ -467,7 +585,13 @@
       sigma2: sigma2,
       sigma: sigma,
       weights: weights,
+      /* null when the largest σ² is not separate from both others; `loudest` always holds the argmax. */
       culprit: culprit,
+      culpritReason: culprit == null ? 'sigmas-not-separable' : null,
+      loudest: loudest,
+      separation: separation,
+      weightsBasis: weighted ? 'inverse-variance' : 'equal',
+      unresolved: unresolved,
       diffVar: { AB: Vab, AC: Vac, BC: Vbc },
       caveat:
         'TCH estimates precision (instability), not trueness — a bias shared by all three sensors is invisible. Positive common-mode noise also biases classic without going negative; supply opts.rho to remove a co-motion correlation you can estimate externally.'
@@ -713,6 +837,7 @@
     screenTriplet: screenTriplet,
     pearson: pearson,
     inverseVarianceWeights: inverseVarianceWeights,
+    varianceGapP: varianceGapP,
     pairDiffVar: pairDiffVar,
     classic: classic,
     correlated: correlated,
@@ -720,7 +845,7 @@
     allanTriplet: allanTriplet,
     variance: variance,
     mean: mean,
-    VERSION: '1.2.0'
+    VERSION: '1.3.0'
   };
 
   if (typeof module !== 'undefined' && module.exports) module.exports = API;

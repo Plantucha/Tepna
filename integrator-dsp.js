@@ -4210,7 +4210,8 @@ function _tchHat(like, ptsFn, metric) {
     .sort(function (a, b) {
       return b.v - a.v;
     });
-  var _quiet = _s2sorted.slice(1); // drop the loudest (the culprit)
+  // drop the culprit; with no culprit there is no "loud one and two quiet ones" to describe
+  var _quiet = r.culprit != null ? _s2sorted.slice(1) : [];
   r.quietSensors = _quiet.map(function (x) {
     return x.k;
   });
@@ -5591,14 +5592,22 @@ function fuseHRVConsensus(recs, dtMs) {
           axisCaveats[0].axis +
           '), so part of any SDNN agreement or divergence here is the site, not the sensors. PpgDex measured the forehead beat-to-beat spread 1 to 18 % above a chest ECG over the same beats, on 7 recordings of one wearer.';
       if (tch && tch.ok)
-        note += ' TCH: ' + tch.culprit + ' carries the largest error variance (σ²≈' + Math.round(tch.sigma2[tch.culprit]) + ' ms², ' + tch.method + ') — down-weight it in the reconciled value.';
+        note +=
+          tch.culprit != null
+            ? ' TCH: ' +
+              tch.culprit +
+              ' carries the largest error variance (σ²≈' +
+              (tch.sigma2[tch.culprit] >= 10 ? Math.round(tch.sigma2[tch.culprit]) : +tch.sigma2[tch.culprit].toPrecision(2)) +
+              ' ms², ' +
+              tch.method +
+              ') — down-weight it in the reconciled value.'
+            : ' TCH: the three sensors are not separable at n = ' + tch.n + ', so it names no noisiest one.';
       if (tchHR && tchHR.ok)
         note +=
           ' HR-hat: ' +
-          tchHR.culprit +
-          ' is the noisiest HR estimator (σ≈' +
-          (tchHR.sigma[tchHR.culprit] != null ? tchHR.sigma[tchHR.culprit].toFixed(1) : '?') +
-          ' bpm, ' +
+          (tchHR.culprit != null
+            ? tchHR.culprit + ' is the noisiest HR estimator (σ≈' + (tchHR.sigma[tchHR.culprit] != null ? tchHR.sigma[tchHR.culprit].toFixed(1) : '?') + ' bpm, '
+            : 'the three HR estimators are not separable at n = ' + tchHR.n + ' (') +
           tchHR.method +
           (tchHR.rho ? ', ρ=' + tchHR.rho : '') +
           ')' +

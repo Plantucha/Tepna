@@ -22434,6 +22434,165 @@
       }
     });
 
+    /* THE HAT NAMES A SENSOR ONLY WHEN THE GAP IS MORE THAN CHANCE (Swift F15). Three equal sensors
+       always have a largest σ², and the argmax alone called that one the culprit in each case. */
+    group('Integrator three-cornered hat — equal sensors name no culprit (F15)', 'integrator-tch · integrator-render', function (T) {
+      var K = env.IntegratorTCH;
+      if (!(K && K.threeCorneredHat && K.varianceGapP)) {
+        T.ok('IntegratorTCH.varianceGapP present', false, 'export the test that separates two sensors');
+        return;
+      }
+      var L = ['A', 'B', 'C'];
+      function gen(seed) {
+        var a = seed | 0;
+        var u = function () {
+          a = (a + 0x6d2b79f5) | 0;
+          var t = Math.imul(a ^ (a >>> 15), 1 | a);
+          t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+          return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+        };
+        return function () {
+          return Math.sqrt(-2 * Math.log(Math.max(u(), 1e-12))) * Math.cos(2 * Math.PI * u());
+        };
+      }
+      // one night: a shared heart rate, plus an own error for each sensor with lag-1 correlation `ar`
+      function night(z, n, sig, ar) {
+        var out = [[], [], []],
+          e = [z(), z(), z()],
+          hr = 60;
+        for (var i = 0; i < n; i++) {
+          hr += 0.5 * z();
+          for (var k = 0; k < 3; k++) {
+            e[k] = ar * e[k] + Math.sqrt(1 - ar * ar) * z();
+            out[k].push(hr + sig[k] * e[k]);
+          }
+        }
+        return out;
+      }
+      function share(n, sig, ar, N, hit) {
+        var z = gen(1000 * n + 10 * ar + sig[2]),
+          c = 0;
+        for (var t = 0; t < N; t++) {
+          var s = night(z, n, sig, ar);
+          if (hit(K.threeCorneredHat(s[0], s[1], s[2], { labels: L }))) c++;
+        }
+        return c / N;
+      }
+      var named = function (r) {
+          return r.ok && r.culprit != null;
+        },
+        namedC = function (r) {
+          return r.ok && r.culprit === 'C';
+        };
+      [
+        [24, 0],
+        [96, 0.8]
+      ].forEach(function (c) {
+        var f = share(c[0], [1, 1, 1], c[1], 100, named);
+        T.ok('equal sensors, n=' + c[0] + ', lag-1 ' + c[1] + ' · a culprit in 5 % of the nights at most', f <= 0.05, (100 * f).toFixed(1) + ' %');
+      });
+      /* Two equally loud sensors are the hard case. The auto-ρ fit pushes one of them to σ ≈ 0, the quiet
+         sensor then reads as second, and a test against the second alone named a sensor in 19 %. The level
+         is 5 %, and the limit sits between the two. The draws are few because the ρ search is slow in this
+         realm. The larger run, 500 nights for each cell, is in the PR that added this group. */
+      var two = share(24, [1, 2, 2], 0, 100, named);
+      T.ok('two equally loud sensors, n=24 · neither is named beyond chance', two <= 0.1, (100 * two).toFixed(1) + ' %');
+      var pw = share(96, [1, 1, 3], 0.8, 60, namedC);
+      T.ok('CONTROL · a sensor with three times the σ is still named, n=96, lag-1 0.8', pw >= 0.85, (100 * pw).toFixed(1) + ' %');
+
+      var eq = null,
+        z = gen(5);
+      while (!eq) {
+        var s = night(z, 48, [2, 2, 2], 0),
+          r = K.threeCorneredHat(s[0], s[1], s[2], { labels: L });
+        if (r.ok && r.weightsBasis === 'equal') eq = r;
+      }
+      T.eq('not separable · no culprit', eq.culprit, null);
+      T.eq('…with its reason', eq.culpritReason, 'sigmas-not-separable');
+      T.ok('…the largest σ² is still readable as `loudest`', L.indexOf(eq.loudest) >= 0 && eq.sigma2[eq.loudest] === Math.max(eq.sigma2.A, eq.sigma2.B, eq.sigma2.C), eq.loudest);
+      T.ok('…and the three weights are equal', Math.abs(eq.weights.A - 1 / 3) < 1e-9 && Math.abs(eq.weights.B - 1 / 3) < 1e-9, JSON.stringify(eq.weights));
+      var sL = night(gen(6), 288, [1, 1, 4], 0),
+        loud = K.threeCorneredHat(sL[0], sL[1], sL[2], { labels: L });
+      T.eq('separable · the culprit is the largest', [loud.culprit, loud.loudest, loud.culpritReason, loud.weightsBasis], ['C', 'C', null, 'inverse-variance']);
+      T.ok('…and it has the smallest weight', loud.weights.C < loud.weights.A && loud.weights.C < loud.weights.B, JSON.stringify(loud.weights));
+      // the order of the sensors in the call does not change the answer
+      var turned = K.threeCorneredHat(sL[2], sL[0], sL[1], { labels: ['C', 'A', 'B'] });
+      T.eq('the answer does not depend on the order of the sensors', [turned.culprit, +turned.separation.p.toFixed(12)], ['C', +loud.separation.p.toFixed(12)]);
+
+      // a series that cannot carry the test gives null, and null never names a sensor
+      var flat = sL[0].map(function () {
+        return 1;
+      });
+      T.eq('two identical series have no gap to test', K.varianceGapP(flat, flat, sL[1]), null);
+      T.eq('fewer than four epochs give no p', K.varianceGapP([1, 2, 3], [2, 1, 3], [3, 1, 2]), null);
+      // a null epoch is left out, never read as 0
+      var holed = sL[0].slice();
+      holed[7] = null;
+      T.eq('an absent epoch is left out of the count', K.varianceGapP(holed, sL[1], sL[2]).n, 287);
+
+      // the first fitting ρ puts a corner at σ ≈ 0; that corner is not a perfect sensor
+      var un = null;
+      for (var q = 1; q < 400 && !un; q++) {
+        var sU = night(gen(q), 12, [1, 1, 1], 0.8),
+          rU = K.threeCorneredHat(sU[0], sU[1], sU[2], { labels: L });
+        if (rU.ok && rU.unresolved.length) un = rU;
+      }
+      T.ok(
+        'a corner at σ ≈ 0 from the automatic ρ is marked as not resolved',
+        !!un && un.method === 'correlated' && un.sigma2[un.unresolved[0]] < 0.01 * un.sigma2[un.loudest],
+        un ? JSON.stringify(un.sigma2) : 'none in 399 draws'
+      );
+
+      var R = env.IntegratorRender;
+      if (R && R.tchNote && R.tchBars) {
+        T.ok(
+          'note · says that the sensors are not separable, with the count',
+          /not separable at n = 48/.test(R.tchNote({ tch: eq })) && !/carries the largest|null|NaN/.test(R.tchNote({ tch: eq })),
+          R.tchNote({ tch: eq })
+        );
+        T.ok('note · names the culprit when there is one', /^C carries the largest error variance/.test(R.tchNote({ tch: loud })), R.tchNote({ tch: loud }));
+        var card = R.tchBars({ tch: eq, rmssd: { weightedMean: 40 } });
+        T.ok('card · marks no row', card.indexOf('tch-culprit') < 0 && card.indexOf('\u25B2') < 0);
+        T.ok('card · says that the weights are equal', /equal weights/.test(card) && !/inverse-variance/.test(card));
+        T.ok(
+          'CONTROL · card · marks the culprit and keeps the inverse-variance text',
+          /tch-culprit/.test(R.tchBars({ tch: loud, rmssd: { weightedMean: 40 } })) && /inverse-variance/.test(R.tchBars({ tch: loud, rmssd: { weightedMean: 40 } }))
+        );
+        if (un) T.ok('card · prints "not resolved" for a corner at σ ≈ 0', /not resolved/.test(R.tchBars({ tch: un })));
+      } else T.skip('the hat card is reachable', 'integrator-render.js is not wired in this lane');
+    });
+
+    /* Three sentences of the page disagreed with the number beside them (Swift F17). */
+    group('Integrator text — the AHI gap has a sign, a small σ² is not 0, and the hero counts what it fused (F17)', 'integrator-render', function (T) {
+      var R = env.IntegratorRender;
+      if (!(R && R.apneaGapText && R.recordingCount && R.tchNote)) {
+        T.skip('the text helpers are reachable', 'integrator-render.js is not wired in this lane');
+        return;
+      }
+      var gap = function (g, a) {
+        return R.apneaGapText({ residualGap: g, agreement: a });
+      };
+      var up = gap(-1.5, 'consistent'),
+        far = gap(-4, 'confirmed-exceeds-device'),
+        down = gap(4, 'consistent');
+      T.ok('confirmed above the device · the sentence says above, with a positive figure', /^is above the device AHI by 1\.5\/h/.test(up.sentence) && !/below|central/.test(up.sentence), up.sentence);
+      T.ok('…and the tile names no central events', up.kpi === ', 1.5/h above the device', up.kpi);
+      T.ok('…outside the margin it asks for a review', /above the device AHI by 4\/h/.test(far.sentence) && /EXCEEDS/.test(far.sentence), far.sentence);
+      T.ok('CONTROL · confirmed below the device keeps its text', /^sits below the device AHI by 4\/h/.test(down.sentence) && down.kpi === ', +4 central/non-desat', down.sentence + down.kpi);
+      T.ok('equal figures claim neither side', !/above|below/.test(gap(0, 'consistent').sentence) && !/[+]0/.test(gap(0, 'consistent').kpi), gap(0, 'consistent').sentence);
+      T.ok('an absent gap prints no number', !/null|NaN|\d/.test(gap(null, null).sentence + gap(null, null).kpi), gap(null, null).sentence);
+
+      T.eq('hero · five recordings, two excluded', R.recordingCount(5, { nodesExcluded: ['GlucoDex', 'HRVDex'] }), '3 of 5 recordings');
+      T.eq('hero · a recording with no declared end is not counted either', R.recordingCount(3, { nodesExcluded: [], nodesEndUnknown: [{ node: 'ECGDex' }] }), '2 of 3 recordings');
+      T.eq('CONTROL · hero · nothing excluded', R.recordingCount(3, { nodesExcluded: [] }), '3 recordings');
+
+      var hat = function (v) {
+        return { tchHR: { sigma2: { A: 0.03, B: 0.07, C: v }, culprit: 'C', n: 96, method: 'classic' } };
+      };
+      T.ok('hat · a variance of 0.152 prints as 0.15, not 0', /\u2248?0\.15 bpm/.test(R.tchNote(hat(0.152), 'hr')), R.tchNote(hat(0.152), 'hr'));
+      T.ok('CONTROL · hat · a variance of 412.6 prints as 413', /413 bpm/.test(R.tchNote(hat(412.6), 'hr')), R.tchNote(hat(412.6), 'hr'));
+    });
+
     group('Integrator three-cornered-hat — per-sensor error (TCH)', 'integrator-tch', function (T) {
       var K = env.IntegratorTCH;
       T.ok('IntegratorTCH present', !!(K && K.threeCorneredHat), 'load integrator-tch.js + wire env.IntegratorTCH in both runners');
@@ -24406,7 +24565,7 @@
         );
         T.eq('card · an UNREPORTED count draws no phrase, never "over N of N"', sub({ weightedMean: 48.2 }), 'inverse-variance weighted');
         var rsrc2 = (env.sources || {})['integrator-render.js'] || '';
-        T.ok('card · the card calls the helper, so the export is not decorative', /reconciledSub\(b\.rmssd\)/.test(rsrc2), 'integrator-render.js must call reconciledSub');
+        T.ok('card · the card calls the helper, so the export is not decorative', /reconciledSub\(b\.rmssd, t\)/.test(rsrc2), 'integrator-render.js must call reconciledSub');
       }
     });
 
