@@ -110,7 +110,7 @@ def judge_write(field: str, value: int, before: bytes, after: bytes) -> tuple[bo
         # ring that already had the value and moved a different setting read as a success.
         at = oxyii._CONFIG_FIELDS.index(rb)
         if not changed:
-            return True, f"byte[{at}] already had the value {hex(value)}, and no byte moved"
+            return True, f"byte[{at}] already had the value {hex(value)} — no change was necessary"
         if [o for o, _a, _b in changed] != [at]:
             return (
                 False,

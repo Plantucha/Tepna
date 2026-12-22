@@ -68,6 +68,8 @@ REQUIRED_COMPONENT = "adversarial"
 EXIT_REFUSED = 3
 # The night ran and the injector changed no frame, so the night is a control and not an injected one.
 EXIT_NOTHING_INJECTED = 4
+# Each one turns on a probe of the daemon that writes to a file of its own, outside `root`.
+PROBE_VARIABLES = ("PMD_FRAME_PROBE", "OXYII_PPG_PROBE")
 
 
 class Refused(SystemExit):
@@ -310,6 +312,8 @@ def derive_config(cfg: dict, root: str, dropped: list[str] | None = None) -> dic
     for block in ("archive", "seal"):
         if block in out:
             out[block] = _switched_off(out[block])
+    if "pmd_probe" in out:  # the frame probe has no switch: a path is what turns it on
+        out["pmd_probe"] = {k: v for k, v in (out["pmd_probe"] or {}).items() if k != "path"}
     return out
 
 
@@ -376,6 +380,8 @@ def run(argv: list[str]) -> int:
     with open(cfg_path, "w", encoding="utf-8") as fh:
         yaml.safe_dump(cfg, fh, sort_keys=False)
     truth = TruthWriter(os.path.join(root, f"INJECTION-TRUTH-{stamp}.jsonl"), plan, started)
+    for name in PROBE_VARIABLES:  # before the import, because `capture` reads them as it loads
+        os.environ.pop(name, None)
     import bleak
     import capture
 

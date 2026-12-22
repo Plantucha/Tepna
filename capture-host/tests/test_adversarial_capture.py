@@ -724,3 +724,24 @@ def test_a_night_with_no_truth_row_ends_with_its_own_exit_code(tmp_path, monkeyp
     assert A.run([*argv, "--drop-p", "0.2"]) == A.EXIT_NOTHING_INJECTED == 4
     got = capsys.readouterr()
     assert "injected frames recorded: 0" in got.out and "NOTHING INJECTED" in got.err
+
+
+def test_no_probe_of_the_environment_reaches_the_daemon(tmp_path, monkeypatch):
+    """The frame probe of the strap and the probe of the ring also turn on from the environment, and each
+    writes to its own file. A path in the config that is relative goes to the working directory."""
+    _fake_daemon(monkeypatch)
+    monkeypatch.setenv("PMD_FRAME_PROBE", "/srv/tepna/probe.jsonl")
+    monkeypatch.setenv("OXYII_PPG_PROBE", "1")
+    seen = {}
+    night = sys.modules["capture"].main
+
+    async def main():
+        seen.update({k: os.environ.get(k) for k in ("PMD_FRAME_PROBE", "OXYII_PPG_PROBE")})
+        await night()
+
+    monkeypatch.setattr(sys.modules["capture"], "main", main)
+    argv = ["--config", _cfg(tmp_path), "--root", str(tmp_path / "adversarial"), "--device", "AA:BB:CC:DD:EE:01"]
+    assert A.run([*argv, "--drop-p", "0.2"]) == 0
+    assert seen == {"PMD_FRAME_PROBE": None, "OXYII_PPG_PROBE": None}
+    for block, want in (({"path": "probe.jsonl", "max_frames": 5}, {"max_frames": 5}), (None, {})):
+        assert A.derive_config({"pmd_probe": block}, "/r")["pmd_probe"] == want

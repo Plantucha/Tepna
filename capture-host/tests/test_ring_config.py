@@ -454,7 +454,7 @@ def test_a_ring_that_already_has_the_value_is_verified(monkeypatch, capsys):
     before = bytearray(40)
     before[7] = 2
     ok, detail = judge_write("brightness", 2, bytes(before), bytes(before))
-    assert ok and detail == "byte[7] already had the value 0x2, and no byte moved"
+    assert ok and detail == "byte[7] already had the value 0x2 — no change was necessary"
     ring = _Ring()
     ring.cfg[7] = 2
     _install(monkeypatch, ring)
