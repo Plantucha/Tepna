@@ -196,7 +196,8 @@ The header stamp matched a host UTC clock to **−0.3 s**, and the per-frame `se
 Clock Contract's canonical `tMs` is floating **LOCAL civil** time, so a night decoded without the offset
 lands hours off and looks entirely plausible. `polar_psftp` writes this field into
 `recording.meta.json` as **`start_local`**, which it is not. `rec_to_psl.py --tz-offset-min` converts at
-the boundary and declares which timebase it wrote.
+the boundary and declares which timebase it wrote. Since 2026-12-22 (#8460) the offset is a
+required argument: the tool refuses a run that does not state it, and a stated 0 writes UTC and says so.
 
 A consistent **1.8–3.4 s** gap sits between the header stamp and the first data frame across all 15
 files — the device's start-up cost, reproducible enough to correct for.
