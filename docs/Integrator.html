@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="8f64312da6cb" data-compute-hash="d6d05c865368"><head>
+<html lang="en" data-manifest-hash="2eb25958c8d3" data-compute-hash="4027042adbf8"><head>
 <!--
   Integrator.src.html — Tepna
   Copyright 2026 Michal Planicka
@@ -9,7 +9,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'self' (NOT 'none') — this bundle fetches committed LOCAL sample files; 'self' still blocks every REMOTE origin. object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-4sn4Sqq6q0OCwTNDDeHkwCXHqiOcvaV/8WwxOI4V5Kw=' 'sha256-5cxlMd7eVvHUvvxwcSPRTF/Ch5ga2TSym2p734ylWW0=' 'sha256-5iF2rvdoK2istqKi+MCBsufFgjWSjSu+dvUcFAmXpDE=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-99eY1jVSYPLpnQ+wz+f1BnoT8DwtH6EA0JwgxKWmpA0=' 'sha256-B4+TSPtldCcuKazr3rG84DwnG8eLYrgt476Lzo/CWnQ=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-gBL/KDi8bugztm96NhwhjQS7rj3kNJGgizgjC7VFIy4=' 'sha256-k46v1XtDtVAmTvdtQN7vd/0jfy1K6Q+h3x2/WQlkcNo=' 'sha256-kNfsrD7pPGGYnK78rgGMyIPE9KcgfIY1AabNhN2/BTk=' 'sha256-ktSH18HYZa3oS/S2BE7jKxmcGkiYMmBNmHwTR9ntN1w=' 'sha256-lQL3mqZR+23U1AytzsLBC9QZz1zZuTH93K75PnfdrQQ=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-z9OjHF6Ppt7iIsMfxZSWc3WdPQ1vU4HezDbd1ODkkSM='; connect-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-2ztwX68LhcKeUbRWz3+DMp2v271aB0NplGpbSGvXK8I=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-4sn4Sqq6q0OCwTNDDeHkwCXHqiOcvaV/8WwxOI4V5Kw=' 'sha256-5cxlMd7eVvHUvvxwcSPRTF/Ch5ga2TSym2p734ylWW0=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-99eY1jVSYPLpnQ+wz+f1BnoT8DwtH6EA0JwgxKWmpA0=' 'sha256-B4+TSPtldCcuKazr3rG84DwnG8eLYrgt476Lzo/CWnQ=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-gBL/KDi8bugztm96NhwhjQS7rj3kNJGgizgjC7VFIy4=' 'sha256-kNfsrD7pPGGYnK78rgGMyIPE9KcgfIY1AabNhN2/BTk=' 'sha256-ktSH18HYZa3oS/S2BE7jKxmcGkiYMmBNmHwTR9ntN1w=' 'sha256-lQL3mqZR+23U1AytzsLBC9QZz1zZuTH93K75PnfdrQQ=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-r61YRnETs3V+c15KywCHayo+ALAsvZ79yFnPtUop8Kc=' 'sha256-z9OjHF6Ppt7iIsMfxZSWc3WdPQ1vU4HezDbd1ODkkSM='; connect-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>Integrator · Fusion Layer · v3.13.0</title>
@@ -3011,6 +3011,14 @@ body.light .cov-grid td.cg-node{ background:#fff; }
       <div class="section-block">
         <h3>Pairwise overlap report</h3>
         <div id="pairs"></div>
+      </div>
+      <div class="section-block">
+        <h3>Heart rate, source by source</h3>
+        <div id="hrCompare"></div>
+      </div>
+      <div class="section-block">
+        <h3>Breathing rate, source by source</h3>
+        <div id="respCompare"></div>
       </div>
     </section>
 
@@ -8487,6 +8495,39 @@ function _pairRefusalReason(A, B) {
   return null;
 }
 
+/* THE EPOCHS OF THE HAT, READ ONE WAY FOR BOTH ADAPTERS. The reader stood inside `adaptEnvelopeNode`, and
+   `normalizeFile` sends each OxyDex export with `nights[]` to `adaptOxyDex`, which every export has. So the
+   ring never held a corner of the heart-rate hat in the app, and the fixture did not see it because it
+   calls `adaptEnvelopeNode` itself. Null when the export carries no epochs. */
+function _hatEpochs(json, t0Ms) {
+  var eps = json && json.timeseries && json.timeseries.epochs;
+  if (!Array.isArray(eps) || !eps.length) return null;
+  return eps
+    .map(function (e) {
+      if (!e) return null;
+      var tMin = e.tMin != null ? e.tMin : e.t != null ? e.t : null;
+      if (tMin == null || !isFinite(tMin)) return null;
+      return {
+        tMin: tMin,
+        /* The node's own exact instant where it states one. `tMin` is rounded, and a rebuilt instant
+             can put one leg on the other side of a grid boundary. */
+        tMs: e.tMs != null && isFinite(e.tMs) ? e.tMs : t0Ms != null ? t0Ms + tMin * 60000 : null,
+        rmssd: e.rmssd != null && isFinite(e.rmssd) ? e.rmssd : null,
+        hr: e.hr != null && isFinite(e.hr) ? e.hr : null,
+        /* This map is a WHITELIST — a key the node adds is dropped here unless named. `hrStat` says
+             WHICH statistic the node's `hr` is (R5-HR-TRIPLET-FOLLOWUPS); without it the HR-hat
+             differences three legs that do not agree on the question, which is how a 0.299 bpm
+             estimator gap was read as a 0.36 bpm device bias. `null` on a node that has not declared
+             one — absent, never assumed. */
+        hrStat: typeof e.hrStat === 'string' && e.hrStat ? e.hrStat : null,
+        motion: e.motionIndex != null && isFinite(e.motionIndex) ? e.motionIndex : null
+      };
+    })
+    .filter(function (x) {
+      return x;
+    });
+}
+
 function adaptEnvelopeNode(json, node, filename) {
   var r = _eventsFromEnvelope(json, node);
   var t0Ms = r.t0Ms,
@@ -8952,33 +8993,8 @@ function adaptEnvelopeNode(json, node, filename) {
   // not the whole-record scalars above). motion = per-epoch motionIndex (the co-motion
   // proxy for the correlated-TCH rho, finding §1). Additive + null-tolerant; a node with
   // no epoch grid simply carries no series and TCH degrades to pairwise consensus.
-  var _tchEps = json.timeseries && json.timeseries.epochs;
-  if (Array.isArray(_tchEps) && _tchEps.length) {
-    seriesOut.hrvEpochs = _tchEps
-      .map(function (e) {
-        if (!e) return null;
-        var tMin = e.tMin != null ? e.tMin : e.t != null ? e.t : null;
-        if (tMin == null || !isFinite(tMin)) return null;
-        return {
-          tMin: tMin,
-          /* The node's own exact instant where it states one. `tMin` is rounded, and a rebuilt instant
-             can put one leg on the other side of a grid boundary. */
-          tMs: e.tMs != null && isFinite(e.tMs) ? e.tMs : t0Ms != null ? t0Ms + tMin * 60000 : null,
-          rmssd: e.rmssd != null && isFinite(e.rmssd) ? e.rmssd : null,
-          hr: e.hr != null && isFinite(e.hr) ? e.hr : null,
-          /* This map is a WHITELIST — a key the node adds is dropped here unless named. `hrStat` says
-             WHICH statistic the node's `hr` is (R5-HR-TRIPLET-FOLLOWUPS); without it the HR-hat
-             differences three legs that do not agree on the question, which is how a 0.299 bpm
-             estimator gap was read as a 0.36 bpm device bias. `null` on a node that has not declared
-             one — absent, never assumed. */
-          hrStat: typeof e.hrStat === 'string' && e.hrStat ? e.hrStat : null,
-          motion: e.motionIndex != null && isFinite(e.motionIndex) ? e.motionIndex : null
-        };
-      })
-      .filter(function (x) {
-        return x;
-      });
-  }
+  var _tchEps = _hatEpochs(json, t0Ms);
+  if (_tchEps) seriesOut.hrvEpochs = _tchEps;
   /* THE OXIMETER'S PRIMARY SIGNAL, NOW THAT IT LEAVES THE NODE (OXYDEX-SPO2-SERIES).
 
      OxyDex exported SpO2 nowhere until 2026-07-31: the timeseries block was 89 five-minute epochs of
@@ -9009,6 +9025,11 @@ function adaptEnvelopeNode(json, node, filename) {
       })
     };
   }
+  var _resp = _respSeries(json, node);
+  if (_resp) seriesOut.resp = _resp;
+  var _hrs = _hrSeries(json, node);
+  if (_hrs.ser) seriesOut.hr = _hrs.ser;
+  else if (_hrs.reason) summary.hrSeriesReason = _hrs.reason;
   var _seamCh = _nodeSeamChannel(json);
   /* The settled span and the grid the node computed on. Null on an export that predates the floor. */
   var _jr = json.recording || {};
@@ -9124,6 +9145,132 @@ function adaptEnvelopeNode(json, node, filename) {
     if (_measEnv) _envRecs[0].measurements = _measEnv;
   }
   return _envRecs;
+}
+
+/* INTEGRATOR-COMPARATORS A1 — THE BREATHING RATE OVER THE NIGHT, in one shape for the four nodes that
+   state one. `tMs` is the START of a window of `winSec`, with one window each `epochSec`. A null `brpm`
+   is a window that gave no rate, and it stays in the list, so a reader can count it (∅: never a 0).
+   A point without an instant of its own is not dated here: it is left out. Null when the export carries
+   no series, which is each export from before this field. */
+var RESP_CELL_SEC = 300;
+function _respSeries(json, node) {
+  var src = null,
+    epochSec = null,
+    winSec = null,
+    rateOf = null;
+  var ts = json.timeseries || {};
+  if (node === 'CPAPDex') {
+    src = ts.respRate;
+    epochSec = winSec = ts.respRateEpochSec;
+  } else if (node === 'MotionDex') {
+    var mo = json.motion || {};
+    src = mo.respRateSeries;
+    epochSec = mo.respRateEpochSec;
+    winSec = mo.respRateWindowSec;
+  } else if (node === 'ECGDex' || node === 'PpgDex') {
+    // `resp` is the name in the envelope, `respRate` the name in the rich export of the ECGDex page.
+    src = ts.epochs;
+    epochSec = winSec = RESP_CELL_SEC;
+    rateOf = function (e) {
+      return e.resp !== undefined ? e.resp : e.respRate;
+    };
+  }
+  if (!Array.isArray(src) || !(epochSec > 0) || !(winSec > 0)) return null;
+  var pts = [];
+  src.forEach(function (e) {
+    if (!e || typeof e.tMs !== 'number' || !isFinite(e.tMs)) return;
+    var v = rateOf ? rateOf(e) : e.brpm;
+    pts.push({ tMs: e.tMs, brpm: typeof v === 'number' && isFinite(v) && v > 0 ? v : null });
+  });
+  pts.sort(function (a, b) {
+    return a.tMs - b.tMs;
+  });
+  // A series with no rate at all is not a series: the node's own reason stands in its summary.
+  return pts.some(function (p) {
+    return p.brpm != null;
+  })
+    ? { epochSec: epochSec, winSec: winSec, pts: pts }
+    : null;
+}
+
+/* INTEGRATOR-COMPARATORS A2 — THE HEART RATE OVER THE NIGHT, in the shape of `_respSeries`, for the four
+   nodes that measure one. `stat` names the statistic of a window. The two interval nodes state the rate of
+   the mean interval, and a node with a rate column states the mean of the rates (owner ruling D3), so the
+   finer series here are averaged and never read as a median.
+   A window that ends with the record can hold seconds of beats. It reads as a null, by the fragment rule
+   of `hrAgreement`: under a quarter of the median beat count of its own source.
+   Returns { ser } or { reason }. A node that states no heart rate gets neither. */
+function _meanOf(v) {
+  return (
+    v.reduce(function (a, b) {
+      return a + b;
+    }, 0) / v.length
+  );
+}
+var HR_SERIES_NODES = { ECGDex: 1, PpgDex: 1, OxyDex: 1, CPAPDex: 1 };
+var HR_MIN_COVERED = 0.5; // of the samples that a minute can hold
+function _hrSeries(json, node) {
+  if (!HR_SERIES_NODES[node]) return {};
+  var ts = json.timeseries || {},
+    pts = /** @type {any[]} */ ([]),
+    epochSec = 60,
+    stat = 'mean-rate';
+  var num = function (v) {
+    return typeof v === 'number' && isFinite(v) && v > 0 ? v : null;
+  };
+  if (node === 'OxyDex') {
+    var h = ts.hr,
+      t0 = json.recording && json.recording.startEpochMs;
+    if (!h || !Array.isArray(h.values)) return { reason: 'no-hr-series-in-export' };
+    if (!(h.hz > 0) || typeof t0 !== 'number' || !isFinite(t0)) return { reason: 'hr-series-has-no-clock' };
+    var per = Math.round(epochSec * h.hz);
+    for (var i = 0; i < h.values.length; i += per) {
+      var ok = h.values.slice(i, i + per).filter(function (v) {
+        return num(v) != null;
+      });
+      pts.push({ tMs: t0 + (i / h.hz) * 1000, bpm: ok.length >= HR_MIN_COVERED * per ? +_meanOf(ok).toFixed(2) : null });
+    }
+  } else if (node === 'CPAPDex') {
+    if (!Array.isArray(ts.pulse)) return { reason: 'no-hr-series-in-export' };
+    if (!ts.pulse.length) return { reason: 'no-oximeter-pulse' };
+    if (!(ts.pulseEpochSec > 0)) return { reason: 'hr-series-has-no-clock' };
+    epochSec = ts.pulseEpochSec;
+    ts.pulse.forEach(function (e) {
+      pts.push({ tMs: e.tMs, bpm: e.n >= HR_MIN_COVERED * e.of ? num(e.bpm) : null });
+    });
+  } else {
+    if (!Array.isArray(ts.epochs)) return { reason: 'no-hr-series-in-export' };
+    epochSec = RESP_CELL_SEC;
+    stat = 'rate-of-mean';
+    var beats = ts.epochs
+      .map(function (e) {
+        return e ? num(e.beats) : null;
+      })
+      .filter(function (b) {
+        return b != null;
+      });
+    var floor = beats.length ? HR_AGREE_MIN_BEAT_FRAC * median(beats) : 0;
+    ts.epochs.forEach(function (e) {
+      if (!e) return;
+      if (typeof e.hrStat === 'string' && e.hrStat) stat = e.hrStat;
+      var b = num(e.beats);
+      pts.push({ tMs: e.tMs, bpm: b != null && b < floor ? null : num(e.hr) });
+    });
+  }
+  pts = pts
+    .filter(function (p) {
+      return typeof p.tMs === 'number' && isFinite(p.tMs);
+    })
+    .sort(function (a, b) {
+      return a.tMs - b.tMs;
+    });
+  if (
+    !pts.some(function (p) {
+      return p.bpm != null;
+    })
+  )
+    return { reason: 'no-dated-hr-window' };
+  return { ser: { epochSec: epochSec, winSec: epochSec, stat: stat, pts: pts } };
 }
 
 /* Absolute beat instants from the node-export's interval series (WEARABLE-HOST-AXIS-FOLLOWUPS §F6).
@@ -9681,6 +9828,15 @@ function adaptOxyDex(json, filename) {
       raw: n,
       _src: filename
     });
+    /* INTEGRATOR-COMPARATORS A2 — the pulse series of the ring. It is a sibling of nights[] and describes
+       one recording, so an export of several nights has none, and the record says so. */
+    var _hrs = nights.length > 1 ? { reason: 'multi-night-export-has-no-series' } : _hrSeries({ timeseries: json.timeseries, recording: { startEpochMs: t0Ms } }, 'OxyDex');
+    if (_hrs.ser) recs[recs.length - 1].series.hr = _hrs.ser;
+    else summary.hrSeriesReason = _hrs.reason;
+    /* The same rule for the epochs of the hat: `timeseries` describes one recording, so only an export of one
+       night can give them. */
+    var _hatEps = nights.length > 1 ? null : _hatEpochs(json, t0Ms);
+    if (_hatEps) recs[recs.length - 1].series.hrvEpochs = _hatEps;
     if (_meas) recs[recs.length - 1].measurements = _meas; // conditional — absent on a legacy export, so nothing downstream moves
   });
   return recs;
@@ -12612,6 +12768,116 @@ function fuseCvhrCorroboration(recs) {
   };
 }
 
+/* INTEGRATOR-COMPARATORS A1 — THE COMPARISON OVER THE NIGHT.
+   Every rate is read on a cell of 5 minutes, because that is the window of the two RSA nodes. A node
+   with a finer series gives the median of its windows whose MIDDLE falls in the cell, and only when at
+   least half of the windows that the cell can hold gave a rate. A cell under that share is null.
+   A 5-minute node keeps its own windows, and the reference is read on those same windows, so no rate
+   is interpolated. */
+var RESP_CELL_MIN_SHARE = 0.5;
+/* An hour of cells. Under it the limits of agreement rest on too few differences, so the bias, the
+   limits and the mean absolute error are refused with a reason. The count is published either way. */
+var RESP_PAIR_MIN = 12;
+/* The two metrics share the cell and pair code. `key` names the value of a point, and `agg` folds the
+   windows of a finer series into one cell. */
+var RESP_SPEC = { key: 'brpm', agg: median };
+var HR_SPEC = { key: 'bpm', agg: _meanOf };
+function _rateCell(ser, startMs, spec) {
+  var endMs = startMs + RESP_CELL_SEC * 1000,
+    half = (ser.winSec * 1000) / 2,
+    v = [];
+  ser.pts.forEach(function (p) {
+    var mid = p.tMs + half;
+    if (p[spec.key] != null && mid >= startMs && mid < endMs) v.push(p[spec.key]);
+  });
+  if (!v.length || v.length < RESP_CELL_MIN_SHARE * (RESP_CELL_SEC / ser.epochSec)) return null;
+  return +Number(spec.agg(v)).toFixed(2);
+}
+function _rateCells(ser, spec) {
+  var cell = function (tMs, v) {
+    var c = /** @type {any} */ ({ tMs: tMs });
+    c[spec.key] = v;
+    return c;
+  };
+  if (ser.winSec >= RESP_CELL_SEC)
+    return ser.pts.map(function (p) {
+      return cell(p.tMs, p[spec.key]);
+    });
+  var w = RESP_CELL_SEC * 1000,
+    half = (ser.winSec * 1000) / 2,
+    s = Math.floor((ser.pts[0].tMs + half) / w) * w,
+    last = ser.pts[ser.pts.length - 1].tMs + half,
+    out = [];
+  for (; s <= last; s += w) out.push(cell(s, _rateCell(ser, s, spec)));
+  return out;
+}
+/* One source over the night, as cells with their covered count. */
+function _rateNight(node, rec, ser, spec) {
+  var cells = _rateCells(ser, spec),
+    ok = cells.filter(function (c) {
+      return c[spec.key] != null;
+    }).length;
+  return { node: node, clock: _respClock(rec), n: ok, of: cells.length, coveredMin: ok * (RESP_CELL_SEC / 60), cells: cells };
+}
+/* Bias, 95 % limits of agreement and mean absolute error over the differences of a pair. Each one is null
+   under the floor, with the reason beside it. */
+function _pairStats(pts) {
+  if (pts.length < RESP_PAIR_MIN) return { bias: null, loaLow: null, loaHigh: null, mae: null, reason: pts.length ? 'too-few-pairs' : 'no-common-window' };
+  var sum = 0,
+    abs = 0,
+    ss = 0;
+  pts.forEach(function (p) {
+    sum += p.diff;
+    abs += Math.abs(p.diff);
+  });
+  var m = sum / pts.length;
+  pts.forEach(function (p) {
+    ss += (p.diff - m) * (p.diff - m);
+  });
+  var sd = Math.sqrt(ss / (pts.length - 1));
+  return { bias: +m.toFixed(2), loaLow: +(m - 1.96 * sd).toFixed(2), loaHigh: +(m + 1.96 * sd).toFixed(2), mae: +(abs / pts.length).toFixed(2), reason: null };
+}
+/* Which clock the record stands on in this fusion. `as-recorded` says that nobody measured or fitted an
+   offset, so two nodes can stand minutes apart and a pair of cells can be two different moments. */
+function _respClock(rec) {
+  return rec.clockAlignmentApplied ? 'measured' : rec.clockSkewApplied ? 'fitted' : 'as-recorded';
+}
+function respirationNight(sources, refSrc) {
+  var series = [],
+    noSeries = [],
+    pairs = [];
+  sources.forEach(function (s) {
+    var ser = s.rec.series && s.rec.series.resp;
+    if (!ser) {
+      noSeries.push({ node: s.node, reason: 'no-rate-series-in-export' });
+      return;
+    }
+    series.push(_rateNight(s.node, s.rec, ser, RESP_SPEC));
+  });
+  var ref = refSrc && refSrc.rec.series ? refSrc.rec.series.resp : null;
+  if (ref)
+    series.forEach(function (s) {
+      if (s.node === refSrc.node) return;
+      var pts = [];
+      s.cells.forEach(function (c) {
+        if (c.brpm == null) return;
+        var r = _rateCell(ref, c.tMs, RESP_SPEC);
+        if (r != null) pts.push({ tMs: c.tMs, ref: r, diff: +(c.brpm - r).toFixed(2) });
+      });
+      var st = _pairStats(pts);
+      pairs.push({ node: s.node, reference: refSrc.node, n: pts.length, biasBrpm: st.bias, loaLowBrpm: st.loaLow, loaHighBrpm: st.loaHigh, maeBrpm: st.mae, reason: st.reason, pts: pts });
+    });
+  return {
+    cellSec: RESP_CELL_SEC,
+    pairMin: RESP_PAIR_MIN,
+    series: series,
+    noSeries: noSeries,
+    pairs: pairs,
+    /* Null when a reference carries a series. The rows above then hold no comparison, and this says why. */
+    pairsReason: ref ? null : refSrc ? 'reference-has-no-series' : 'no-reference'
+  };
+}
+
 /* §3.4 — "N INDEPENDENT ESTIMATES" MUST BE N INDEPENDENT OBSERVERS, ON ONE NIGHT.
    This collected every rec carrying a respRateBrpm with only a `dateUnknown` filter and gated on
    `sources.length < 2`, and runFusion is called with the WHOLE loaded bus. Two ECGDex exports from two
@@ -12744,6 +13010,8 @@ function fuseRespirationRate(recs) {
     n: srcOut.length,
     reference: refSrc ? { node: refSrc.node, method: refSrc.method, brpm: refSrc.brpm } : null,
     absentSources: absentSources,
+    // INTEGRATOR-COMPARATORS A1 — the same sources over the night, and each one against the reference.
+    night: respirationNight(sources, refSrc),
     // §3.4 — n is DISTINCT observers on one overlapping group; false ⇒ a window was unknown, so the
     // simultaneity is unverified rather than proven.
     overlapVerified: ovAllVerified,
@@ -12794,6 +13062,121 @@ function fuseRespirationRate(recs) {
           ' of ' +
           ovPairs +
           ' source pairs are proven to overlap. They may describe different stretches of the night.')
+  };
+}
+
+/* INTEGRATOR-COMPARATORS A2 — THE HEART RATE, SOURCE BY SOURCE. No source here is a reference: each one
+   measures its own beats or pulses. So every pair is compared, and no source is called right. Four nodes at
+   most, one record for each node, inside the largest group of records that may share a night (the rule of
+   `fuseRespirationRate`). `n` counts the sources.
+   A finer series is read on the windows of the coarser one, so its clock phase costs nothing. Two 5-minute
+   nodes start their windows with their own records, so a window pairs with the nearest one, at most half a
+   window away (`maxShiftSec` holds the largest shift used). Two different statistics of the same beats can
+   differ by about 0.3 bpm with no fault in either sensor, and `sameStat: false` says that they do. */
+var HR_NODE_ORDER = ['ECGDex', 'PpgDex', 'OxyDex', 'CPAPDex'];
+function _hrPairPts(a, b) {
+  var out = [],
+    maxShift = 0,
+    half = (RESP_CELL_SEC * 1000) / 2,
+    // The windows come from the coarser series. With two fine series they are the cells of `a`.
+    bLeads = b.ser.winSec >= RESP_CELL_SEC && a.ser.winSec < RESP_CELL_SEC,
+    lead = bLeads ? b : a,
+    other = bLeads ? a : b,
+    bothCoarse = a.ser.winSec >= RESP_CELL_SEC && b.ser.winSec >= RESP_CELL_SEC;
+  lead.night.cells.forEach(function (c) {
+    if (c.bpm == null) return;
+    var v = null;
+    if (!bothCoarse) v = _rateCell(other.ser, c.tMs, HR_SPEC);
+    else {
+      // The half-open band gives each window of `other` to one window of `lead` at most.
+      var hit = other.night.cells.filter(function (o) {
+        return o.tMs - c.tMs > -half && o.tMs - c.tMs <= half;
+      })[0];
+      if (hit && hit.bpm != null) {
+        v = hit.bpm;
+        maxShift = Math.max(maxShift, Math.abs(hit.tMs - c.tMs));
+      }
+    }
+    if (v == null) return;
+    var va = bLeads ? v : c.bpm,
+      vb = bLeads ? c.bpm : v;
+    out.push({ tMs: c.tMs, ref: vb, diff: +(va - vb).toFixed(2) });
+  });
+  return { pts: out, maxShiftSec: Math.round(maxShift / 1000) };
+}
+function fuseHeartRate(recs) {
+  var cand = recs.filter(function (r) {
+    return !r.dateUnknown && r.series && r.series.hr;
+  });
+  if (cand.length < 2) return null;
+  var best = /** @type {any[]} */ ([]);
+  cand.forEach(function (seed) {
+    var grp = cand.filter(function (r) {
+      return r === seed || _mayOverlap(seed, r);
+    });
+    if (grp.length > best.length) best = grp;
+  });
+  var src = HR_NODE_ORDER.map(function (node) {
+    return best.filter(function (r) {
+      return r.node === node;
+    })[0];
+  })
+    .filter(Boolean)
+    .map(function (r) {
+      return { node: r.node, rec: r, ser: r.series.hr, night: _rateNight(r.node, r, r.series.hr, HR_SPEC) };
+    });
+  if (src.length < 2) return null;
+  // ∅ A node that is on this night and gives no series is named, with its reason.
+  var absent = /** @type {any[]} */ ([]);
+  recs.forEach(function (r) {
+    if (!HR_SERIES_NODES[r.node] || r.dateUnknown || (r.series && r.series.hr)) return;
+    var seen = src.concat(absent).some(function (s) {
+      return s.node === r.node;
+    });
+    var beside = src.some(function (s) {
+      return _mayOverlap(r, s.rec);
+    });
+    if (!seen && beside) absent.push({ node: r.node, reason: (r.summary && r.summary.hrSeriesReason) || 'no-hr-series-in-export' });
+  });
+  var pairs = /** @type {any[]} */ ([]);
+  src.forEach(function (a, i) {
+    src.slice(i + 1).forEach(function (b) {
+      var p = _hrPairPts(a, b),
+        st = _pairStats(p.pts);
+      pairs.push({
+        a: a.node,
+        b: b.node,
+        n: p.pts.length,
+        biasBpm: st.bias,
+        loaLowBpm: st.loaLow,
+        loaHighBpm: st.loaHigh,
+        maeBpm: st.mae,
+        reason: st.reason,
+        sameStat: a.ser.stat === b.ser.stat,
+        maxShiftSec: p.maxShiftSec,
+        overlapVerified: _overlapVerified(a.rec, b.rec)
+      });
+    });
+  });
+  return {
+    n: src.length,
+    sources: src.map(function (s) {
+      var v = s.night.cells
+        .filter(function (c) {
+          return c.bpm != null;
+        })
+        .map(function (c) {
+          return c.bpm;
+        });
+      return { node: s.node, stat: s.ser.stat, bpm: v.length ? +_meanOf(v).toFixed(1) : null };
+    }),
+    absentSources: absent,
+    cellSec: RESP_CELL_SEC,
+    pairMin: RESP_PAIR_MIN,
+    series: src.map(function (s) {
+      return s.night;
+    }),
+    pairs: pairs
   };
 }
 
@@ -13097,6 +13480,22 @@ function fuseHRVConsensus(recs, dtMs) {
         )
           hrLike.push(rc);
       });
+      /* THE RING HOLDS ONE CORNER. A `site:'finger'` PpgDex export is the waveform of the ring, and OxyDex
+         exports the pulse that the same ring computed from it. Two corners from one sensor share their
+         error, and the hat reads a shared error as a small one. The waveform keeps the corner, because the
+         pulse of the ring is smoothed. A leg with no timing cannot hold a corner, so it bars nothing. */
+      var _fingerLeg = hrLike.filter(function (rc) {
+        return rc.node === 'PpgDex' && rc.summary && rc.summary.site === 'finger' && rc.timingSource !== 'none' && _hrPts(rc).length >= 12;
+      });
+      var _hrBarred = [];
+      hrLike = hrLike.filter(function (rc) {
+        if (rc.node !== 'OxyDex') return true;
+        var same = _fingerLeg.some(function (f) {
+          return overlapInterval(f, rc);
+        });
+        if (same) _hrBarred.push({ node: rc.node, reason: 'same-sensor-as-the-finger-waveform' });
+        return !same;
+      });
       var tchHR = _tchHat(hrLike, _hrPts, 'hr');
       /* ── DO THE THREE LEGS EVEN ANSWER THE SAME QUESTION? (R5-HR-TRIPLET-FOLLOWUPS) ──────────────
          The hat differences three nodes' epoch HR. That is only a comparison of SENSORS if all three
@@ -13236,6 +13635,8 @@ function fuseHRVConsensus(recs, dtMs) {
         tchStatus: tch ? (tch.ok ? 'ok' : tch.reason) : 'not-attempted',
         tchHR: tchHR && tchHR.ok ? tchHR : null,
         tchHRStatus: tchHR ? (tchHR.ok ? 'ok' : tchHR.reason) : 'not-attempted',
+        /* The record that the one-corner rule of the ring held out, with its reason. Null when it held out none. */
+        tchHRHeldOut: _hrBarred.length ? _hrBarred : null,
         hrReconciled: hrReconciled,
         qc: !comparable ? 'incomparable' : worst > 30 ? 'divergent' : 'agreement',
         /* L1 — why `divergencePct` is null, when it is. `zero-median` says the metric WAS carried by
@@ -16671,6 +17072,19 @@ function runFusion(recs, opts) {
     });
     if (copy.t0Ms != null && isFinite(copy.t0Ms)) copy.t0Ms = copy.t0Ms + shift;
     if (copy.endMs != null && isFinite(copy.endMs)) copy.endMs = copy.endMs + shift;
+    /* INTEGRATOR-COMPARATORS A1, A2 — a rate series rides the clock of its record. It is compared window by
+       window with the other nodes, so it moves with the events or it pairs the wrong minutes. */
+    ['resp', 'hr'].forEach(function (key) {
+      var ser = copy.series && copy.series[key];
+      if (!ser) return;
+      var moved = Object.assign({}, ser, {
+        pts: ser.pts.map(function (p) {
+          return Object.assign({}, p, { tMs: p.tMs + shift });
+        })
+      });
+      copy.series = Object.assign({}, copy.series);
+      copy.series[key] = moved;
+    });
     return copy;
   }
 
@@ -17096,6 +17510,8 @@ function runFusion(recs, opts) {
   var hrvMotionGate = gateHRVByMotion(recs);
   // §2.2 respiration-rate fusion — n-agnostic, null below 2 sources, alters nothing.
   var respiration = fuseRespirationRate(recs);
+  // INTEGRATOR-COMPARATORS A2 — every pair of heart-rate sources, null below 2 sources.
+  var heartRate = fuseHeartRate(recs);
   // §Phase 2 — no overlap gate: a whole-record HR comparison between two summaries on the same bus.
   var pulseCrossCheck = fusePulseCrossCheck(recs);
   var hrvResource = fuseHrvResource(recs);
@@ -17327,6 +17743,7 @@ function runFusion(recs, opts) {
     hrv: hrv,
     hrvMotionGate: hrvMotionGate,
     respiration: respiration,
+    heartRate: heartRate,
     pulseCrossCheck: pulseCrossCheck,
     hrvResource: hrvResource,
     cvhrCorroboration: cvhrCorroboration,
@@ -17447,6 +17864,8 @@ function buildFusionExport(recs, fusion) {
     // §2.2: independent respiration estimates + their agreement (EMERGING). Publishes every source
     // and the SPREAD — a disagreement is reported, never averaged away. null below 2 sources.
     respiration: fusion.respiration || null,
+    // INTEGRATOR-COMPARATORS A2 — each heart-rate source over the night, and each pair with its limits.
+    heartRate: fusion.heartRate || null,
     periodicBreathing: fusion.periodicBreathing || null,
     deviceScoredAHI: (fusion.apnea && fusion.apnea.apneaAuthority) || null,
     findings: fusion.findings.map(function (f) {
@@ -17675,6 +18094,8 @@ window.IntegratorDSP = {
   typeApneaByEffort,
   gateHRVByMotion,
   fuseRespirationRate,
+  respirationNight,
+  fuseHeartRate,
   fusePulseCrossCheck,
   fuseHrvResource,
   fuseCvhrCorroboration,
@@ -22756,6 +23177,451 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
       .join('');
   }
 
+  /* ── INTEGRATOR-COMPARATORS A1: breathing rate, source by source ──────────
+     The tier of each source is the tier its OWN node gives its rate (a tier is a node fact). A test
+     holds this map to the four registries. A comparison with the reference carries the tier of the
+     surrogate, which is the weaker of the two. */
+  var RESP_EV = {
+    CPAPDex: { evidence: 'measured', cite: 'The breathing rate that the PAP device reports from its own flow sensor.' },
+    ECGDex: { evidence: 'emerging', cite: 'Breathing rate from the beat intervals of the chest ECG (respiratory sinus arrhythmia).' },
+    MotionDex: { evidence: 'emerging', cite: 'Breathing rate from the movement of the chest or the belly (accelerometer).' },
+    PpgDex: { evidence: 'experimental', cite: 'Breathing rate from the pulse intervals of an optical sensor (respiratory sinus arrhythmia).' }
+  };
+  /* The words of the reason tokens. A token this map does not hold prints itself. */
+  var RESP_WHY = {
+    'no-resp-rate-in-export': 'the export states no breathing rate',
+    'no-rate-series-in-export': 'the export has one rate for the night and no series. Export the night again.',
+    'no-reference': 'No PAP rate is on this night, so no source has a reference.',
+    'reference-has-no-series': 'The PAP export has one rate for the night and no series. Export the night again to compare over time.',
+    'too-few-pairs': 'too few common windows for a bias',
+    'no-common-window': 'no common window with the reference'
+  };
+  function _respWhy(k) {
+    return RESP_WHY[k] || k;
+  }
+  function _evBadge(map, node) {
+    var e = map[node];
+    return e ? mrBadge(e.evidence, e.cite) : '';
+  }
+  function _respBadge(node) {
+    return _evBadge(RESP_EV, node);
+  }
+  function _signed(v) {
+    // The sign is the sign of the PRINTED figure: a bias under 0.05 prints 0.0 and takes none.
+    var r = Math.round(v * 10) / 10;
+    return (r > 0 ? '+' : r < 0 ? '\u2212' : '') + Math.abs(r).toFixed(1);
+  }
+  function _respLegend(nodes, map) {
+    return (
+      '<div class="tl-legend">' +
+      nodes
+        .map(function (n) {
+          return '<span class="tl-leg">' + _evBadge(map || RESP_EV, n) + '<i class="tl-leg-dot" style="background:' + D.nodeColor(n) + '"></i>' + esc(n) + '</span>';
+        })
+        .join('') +
+      '</div>'
+    );
+  }
+  function _respTable(b) {
+    var night = b.night || {},
+      serOf = {},
+      pairOf = {};
+    (night.series || []).forEach(function (s) {
+      serOf[s.node] = s;
+    });
+    (night.pairs || []).forEach(function (p) {
+      pairOf[p.node] = p;
+    });
+    var rows = b.sources
+      .map(function (s) {
+        var ser = serOf[s.node],
+          pr = pairOf[s.node],
+          isRef = b.reference && b.reference.node === s.node;
+        var span = ser ? ser.n + ' of ' + ser.of + ' windows \u00B7 ' + _fmtMin(ser.coveredMin) : 'no series';
+        var vs = isRef ? 'reference' : pr && pr.biasBrpm != null ? _signed(pr.biasBrpm) + ' (' + _signed(pr.loaLowBrpm) + ' to ' + _signed(pr.loaHighBrpm) + ')' : pr ? _respWhy(pr.reason) : '\u2014';
+        return (
+          '<tr><td style="white-space:nowrap">' +
+          _respBadge(s.node) +
+          '<span style="color:' +
+          D.nodeColor(s.node) +
+          '">' +
+          esc(s.node) +
+          '</span></td><td class="mono">' +
+          s.brpm.toFixed(1) +
+          '</td><td class="mono">' +
+          esc(span) +
+          '</td><td class="mono">' +
+          esc(vs) +
+          '</td><td class="mono">' +
+          (pr ? pr.n : '\u2014') +
+          '</td><td class="tbl-note">' +
+          esc(s.method || 'method not stated') +
+          '</td></tr>'
+        );
+      })
+      .join('');
+    /* ∅ A node that could have answered and did not has a row of its own, with its reason. */
+    rows += (b.absentSources || [])
+      .map(function (a) {
+        return (
+          '<tr><td>' +
+          esc(a.node) +
+          '</td><td class="mono">\u2014</td><td class="mono">\u2014</td><td class="mono">\u2014</td><td class="mono">\u2014</td><td class="tbl-note">absent: ' +
+          esc(_respWhy(a.reason)) +
+          '</td></tr>'
+        );
+      })
+      .join('');
+    return (
+      '<div class="tl-scroll"><table class="data-table"><thead><tr><th>Source</th><th>Rate, br/min</th><th>Covered</th><th>Bias against the PAP (95 % limits)</th><th>Pairs</th><th>Method</th></tr></thead><tbody>' +
+      rows +
+      '</tbody></table></div>'
+    );
+  }
+  /* One axis scale over a list of values, padded, in whole breaths. Null when there is no value. */
+  function _respScale(vals) {
+    if (!vals.length) return null;
+    var lo = Math.floor(Math.min.apply(null, vals)) - 1,
+      hi = Math.ceil(Math.max.apply(null, vals)) + 1;
+    return { lo: lo, hi: hi, step: Math.max(1, Math.ceil((hi - lo) / 5)) };
+  }
+  function _respYAxis(sc, yAt, x0, x1) {
+    var out = '';
+    for (var v = Math.ceil(sc.lo / sc.step) * sc.step; v <= sc.hi; v += sc.step) {
+      out +=
+        '<line x1="' +
+        x0 +
+        '" x2="' +
+        x1 +
+        '" y1="' +
+        yAt(v).toFixed(1) +
+        '" y2="' +
+        yAt(v).toFixed(1) +
+        '" stroke="rgba(255,255,255,.07)"/>' +
+        '<text class="tl-axis-lbl" x="' +
+        (x0 - 6) +
+        '" y="' +
+        (yAt(v) + 3).toFixed(1) +
+        '" text-anchor="end">' +
+        v +
+        '</text>';
+    }
+    return out;
+  }
+  /* The night graph. A null cell breaks the line: nothing is drawn over a window that gave no rate. */
+  function _rateNightSvg(night, key, label) {
+    var ser = (night && night.series) || [],
+      vals = [],
+      t0 = Infinity,
+      t1 = -Infinity;
+    ser.forEach(function (s) {
+      s.cells.forEach(function (c) {
+        if (c[key] == null) return;
+        vals.push(c[key]);
+        if (c.tMs < t0) t0 = c.tMs;
+        if (c.tMs > t1) t1 = c.tMs;
+      });
+    });
+    var sc = _respScale(vals);
+    if (!sc) return '';
+    var W = 960,
+      H = 220,
+      x0 = 40,
+      x1 = W - 24,
+      yT = 10,
+      yB = H - 24,
+      cellMs = night.cellSec * 1000;
+    var xAt = function (t) {
+      return x0 + ((t - t0) / (t1 + cellMs - t0)) * (x1 - x0);
+    };
+    var yAt = function (v) {
+      return yB - ((v - sc.lo) / (sc.hi - sc.lo)) * (yB - yT);
+    };
+    var marks = ser
+      .map(function (s) {
+        var col = D.nodeColor(s.node),
+          segs = [],
+          cur = null,
+          prev = null;
+        s.cells.forEach(function (c) {
+          if (c[key] == null) {
+            cur = null;
+            return;
+          }
+          // Two cells more than one and a half windows apart are not neighbours: a gap stays a gap.
+          if (!cur || c.tMs - prev > cellMs * 1.5) segs.push((cur = []));
+          cur.push(xAt(c.tMs + cellMs / 2).toFixed(1) + ',' + yAt(c[key]).toFixed(1));
+          prev = c.tMs;
+        });
+        return segs
+          .map(function (p) {
+            if (p.length > 1) return '<polyline points="' + p.join(' ') + '" fill="none" stroke="' + col + '" stroke-width="1.6" stroke-linejoin="round"/>';
+            var xy = p[0].split(',');
+            return '<circle cx="' + xy[0] + '" cy="' + xy[1] + '" r="2" fill="' + col + '"/>';
+          })
+          .join('');
+      })
+      .join('');
+    var hours = '',
+      hStep = 3600000 * Math.max(1, Math.ceil((t1 + cellMs - t0) / 3600000 / 10));
+    for (var h = Math.ceil(t0 / hStep) * hStep; h <= t1 + cellMs; h += hStep)
+      hours += '<text class="tl-axis-lbl" x="' + xAt(h).toFixed(1) + '" y="' + (H - 8) + '" text-anchor="middle">' + D.fmtClock(h) + '</text>';
+    return '<div class="tl-scroll"><svg class="tl-svg" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="' + esc(label) + '">' + _respYAxis(sc, yAt, x0, x1) + hours + marks + '</svg></div>';
+  }
+  function respNightSvg(night) {
+    return _rateNightSvg(night, 'brpm', 'Breathing rate of each source over the night, in breaths a minute');
+  }
+  /* Bland-Altman against the PAP: the mean of the pair across, the difference up. A pair set too small
+     for a bias draws its points and no line. */
+  function respBlandAltmanSvg(night) {
+    var pairs = ((night && night.pairs) || []).filter(function (p) {
+      return p.pts.length;
+    });
+    if (!pairs.length) return '';
+    var xs = [],
+      ys = [0];
+    pairs.forEach(function (p) {
+      p.pts.forEach(function (q) {
+        xs.push(q.ref + q.diff / 2);
+        ys.push(q.diff);
+      });
+      if (p.loaLowBrpm != null) ys.push(p.loaLowBrpm, p.loaHighBrpm);
+    });
+    var sx = _respScale(xs),
+      sy = _respScale(ys);
+    if (!sx || !sy) return '';
+    var W = 960,
+      H = 260,
+      x0 = 40,
+      x1 = W - 24,
+      yT = 10,
+      yB = H - 34;
+    var xAt = function (v) {
+      return x0 + ((v - sx.lo) / (sx.hi - sx.lo)) * (x1 - x0);
+    };
+    var yAt = function (v) {
+      return yB - ((v - sy.lo) / (sy.hi - sy.lo)) * (yB - yT);
+    };
+    var hline = function (v, col, dash) {
+      return (
+        '<line x1="' + x0 + '" x2="' + x1 + '" y1="' + yAt(v).toFixed(1) + '" y2="' + yAt(v).toFixed(1) + '" stroke="' + col + '" stroke-width="1.3"' + (dash ? ' stroke-dasharray="5 4"' : '') + '/>'
+      );
+    };
+    var marks = pairs
+      .map(function (p) {
+        var col = D.nodeColor(p.node);
+        return (
+          p.pts
+            .map(function (q) {
+              return '<circle cx="' + xAt(q.ref + q.diff / 2).toFixed(1) + '" cy="' + yAt(q.diff).toFixed(1) + '" r="2.4" fill="' + col + '" fill-opacity=".55"/>';
+            })
+            .join('') + (p.biasBrpm != null ? hline(p.biasBrpm, col, false) + hline(p.loaLowBrpm, col, true) + hline(p.loaHighBrpm, col, true) : '')
+        );
+      })
+      .join('');
+    var xl = '';
+    for (var v = Math.ceil(sx.lo / sx.step) * sx.step; v <= sx.hi; v += sx.step)
+      xl += '<text class="tl-axis-lbl" x="' + xAt(v).toFixed(1) + '" y="' + (H - 18) + '" text-anchor="middle">' + v + '</text>';
+    return (
+      '<div class="tl-scroll"><svg class="tl-svg" viewBox="0 0 ' +
+      W +
+      ' ' +
+      H +
+      '" role="img" aria-label="Difference of each source from the PAP rate against the mean of the two, in breaths a minute">' +
+      _respYAxis(sy, yAt, x0, x1) +
+      hline(0, 'rgba(255,255,255,.28)', false) +
+      xl +
+      '<text class="tl-axis-lbl" x="' +
+      (x0 + x1) / 2 +
+      '" y="' +
+      (H - 4) +
+      '" text-anchor="middle">mean of the source and the PAP, br/min</text>' +
+      marks +
+      '</svg></div>'
+    );
+  }
+  /* What the reader must know before the figures: the clock under them, and each series that is absent. */
+  function respNotes(b) {
+    var night = b.night || {},
+      out = [];
+    var loose = (night.series || []).filter(function (s) {
+      return b.reference && s.node === b.reference.node && s.clock === 'as-recorded';
+    });
+    if ((night.pairs || []).length && loose.length)
+      out.push('No clock offset was measured or fitted for the PAP on this night. Its windows can stand minutes away from the other sources, so read the limits with caution.');
+    if (night.pairsReason) out.push(_respWhy(night.pairsReason));
+    (night.noSeries || []).forEach(function (s) {
+      out.push(s.node + ': ' + _respWhy(s.reason));
+    });
+    return out;
+  }
+  function respCompareHtml(b) {
+    if (!b) return emptyState('\u2248', 'No breathing rate to compare', 'Load two or more nodes that state a breathing rate for the same night: CPAPDex, ECGDex, MotionDex or PpgDex.');
+    var night = b.night || {},
+      svg = respNightSvg(night),
+      ba = respBlandAltmanSvg(night);
+    var nodesOf = function (l) {
+      return l.map(function (x) {
+        return x.node;
+      });
+    };
+    return (
+      '<div class="chart-card pair-card">' +
+      _respTable(b) +
+      respNotes(b)
+        .map(function (n) {
+          return '<p class="fc-note">' + esc(n) + '</p>';
+        })
+        .join('') +
+      (svg ? '<h4>Rate over the night, 5-minute windows</h4>' + _respLegend(nodesOf(night.series)) + svg : '') +
+      (ba
+        ? '<h4>Difference from the PAP rate</h4>' +
+          _respLegend(
+            nodesOf(
+              night.pairs.filter(function (p) {
+                return p.pts.length;
+              })
+            )
+          ) +
+          ba +
+          '<p class="fc-note">Solid line: bias. Dashed lines: 95 % limits of agreement. Neighbouring windows are not independent, so the limits describe this night only.</p>'
+        : '') +
+      '</div>'
+    );
+  }
+  /* ── INTEGRATOR-COMPARATORS A2: heart rate, source by source ──────────────
+     No source is the reference, so the table of pairs has no right side. The tier of each source is the
+     tier that its own node gives its heart rate, and a test holds this map to the four registries. All
+     four are measured, so a pair is measured too. */
+  var HR_EV = {
+    ECGDex: { evidence: 'measured', cite: 'Heart rate from the beats of the chest ECG.' },
+    PpgDex: { evidence: 'measured', cite: 'Heart rate from the pulse intervals of an optical sensor.' },
+    OxyDex: { evidence: 'measured', cite: 'Pulse rate that the ring reports each second.' },
+    CPAPDex: { evidence: 'measured', cite: 'Pulse rate that the oximeter on the PAP machine reports.' }
+  };
+  var HR_WHY = {
+    'no-hr-series-in-export': 'the export has no heart rate over the night. Export the night again.',
+    'no-oximeter-pulse': 'no oximeter on the PAP machine gave a pulse',
+    'multi-night-export-has-no-series': 'an export of several nights has no pulse series. Export one night.',
+    'hr-series-has-no-clock': 'the heart rate series states no clock',
+    'no-dated-hr-window': 'no dated window has a heart rate',
+    'too-few-pairs': 'too few common windows for a bias',
+    'no-common-window': 'no common window'
+  };
+  var HR_STAT = { 'rate-of-mean': 'rate of the mean interval', 'mean-rate': 'mean of the rates' };
+  function _hrWhy(k) {
+    return HR_WHY[k] || k;
+  }
+  function _hrSourceTable(h) {
+    var rows = h.sources
+      .map(function (s, i) {
+        var ser = h.series[i];
+        return (
+          '<tr><td style="white-space:nowrap">' +
+          _evBadge(HR_EV, s.node) +
+          '<span style="color:' +
+          D.nodeColor(s.node) +
+          '">' +
+          esc(s.node) +
+          '</span></td><td class="mono">' +
+          (s.bpm != null ? s.bpm.toFixed(1) : '\u2014') +
+          '</td><td class="mono">' +
+          esc(ser.n + ' of ' + ser.of + ' windows \u00B7 ' + _fmtMin(ser.coveredMin)) +
+          '</td><td class="tbl-note">' +
+          esc(HR_STAT[s.stat] || s.stat) +
+          '</td></tr>'
+        );
+      })
+      .join('');
+    rows += (h.absentSources || [])
+      .map(function (a) {
+        return '<tr><td>' + esc(a.node) + '</td><td class="mono">\u2014</td><td class="mono">\u2014</td><td class="tbl-note">absent: ' + esc(_hrWhy(a.reason)) + '</td></tr>';
+      })
+      .join('');
+    return '<div class="tl-scroll"><table class="data-table"><thead><tr><th>Source</th><th>Mean rate, bpm</th><th>Covered</th><th>Statistic</th></tr></thead><tbody>' + rows + '</tbody></table></div>';
+  }
+  function _hrPairTable(h) {
+    var rows = h.pairs
+      .map(function (p) {
+        var ok = p.biasBpm != null;
+        return (
+          '<tr><td style="white-space:nowrap">' +
+          (ok ? _evBadge(HR_EV, p.a) : '') +
+          esc(p.a + ' \u2212 ' + p.b) +
+          '</td><td class="mono">' +
+          esc(ok ? _signed(p.biasBpm) : _hrWhy(p.reason)) +
+          '</td><td class="mono">' +
+          esc(ok ? _signed(p.loaLowBpm) + ' to ' + _signed(p.loaHighBpm) : '\u2014') +
+          '</td><td class="mono">' +
+          p.n +
+          '</td></tr>'
+        );
+      })
+      .join('');
+    return '<div class="tl-scroll"><table class="data-table"><thead><tr><th>Pair</th><th>Bias, bpm</th><th>95 % limits, bpm</th><th>Pairs</th></tr></thead><tbody>' + rows + '</tbody></table></div>';
+  }
+  function hrNotes(h) {
+    var out = ['No source is the reference here. A bias says that two sources differ, and not which one is wrong.'];
+    var scored = h.pairs.filter(function (p) {
+      return p.n;
+    });
+    var loose = h.series.some(function (s) {
+      return s.node === 'CPAPDex' && s.clock === 'as-recorded';
+    });
+    if (loose) out.push('No clock offset was measured or fitted for the PAP on this night. Its windows can stand minutes away from the other sources.');
+    if (
+      scored.some(function (p) {
+        return !p.sameStat;
+      })
+    )
+      out.push('Two of the sources summarise a window in different ways. That alone can give a bias of a few tenths of a beat.');
+    var shift = scored.reduce(function (m, p) {
+      return Math.max(m, p.maxShiftSec);
+    }, 0);
+    if (shift) out.push('The windows of two sources start at different times. The largest shift in a pair is ' + shift + ' s.');
+    var open = scored.filter(function (p) {
+      return !p.overlapVerified;
+    });
+    if (open.length) out.push('The common time of ' + open.length + ' of ' + scored.length + ' pairs is not verified, because a source declares no window.');
+    return out;
+  }
+  function hrCompareHtml(h) {
+    if (!h) return emptyState('\u2248', 'No heart rate to compare', 'Load two or more nodes that state a heart rate over the same night: ECGDex, PpgDex, OxyDex or CPAPDex.');
+    var svg = _rateNightSvg(h, 'bpm', 'Heart rate of each source over the night, in beats a minute');
+    return (
+      '<div class="chart-card pair-card">' +
+      _hrSourceTable(h) +
+      '<h4>Each pair of sources</h4>' +
+      _hrPairTable(h) +
+      hrNotes(h)
+        .map(function (n) {
+          return '<p class="fc-note">' + esc(n) + '</p>';
+        })
+        .join('') +
+      (svg
+        ? '<h4>Rate over the night, 5-minute windows</h4>' +
+          _respLegend(
+            h.series.map(function (s) {
+              return s.node;
+            }),
+            HR_EV
+          ) +
+          svg
+        : '') +
+      '<p class="fc-note">Neighbouring windows are not independent, so the limits describe this night only.</p>' +
+      '</div>'
+    );
+  }
+  function renderHrCompare(fusion) {
+    var box = $('hrCompare');
+    if (box) box.innerHTML = hrCompareHtml(fusion && fusion.heartRate);
+  }
+
+  function renderRespCompare(fusion) {
+    var box = $('respCompare');
+    if (box) box.innerHTML = respCompareHtml(fusion && fusion.respiration);
+  }
+
   function renderAll(recs, fusion, warns) {
     renderChips.lastRecs = recs;
     renderHero(fusion);
@@ -22764,12 +23630,33 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
     renderFindings(fusion);
     renderTable(fusion);
     renderPairs(fusion);
+    renderHrCompare(fusion);
+    renderRespCompare(fusion);
     renderWarnings(warns || []);
     var exb = $('exportBar');
     if (exb) exb.classList.toggle('show', recs.length > 0);
   }
 
-  window.IntegratorRender = { bindNav, showView, renderChips, renderAll, renderWarnings, tickGeom, pickTickAt, tipAnchor, hrvConsensusTone, hrvConsensusBig, reconciledSub, tchGridNote };
+  window.IntegratorRender = {
+    bindNav,
+    showView,
+    renderChips,
+    renderAll,
+    renderWarnings,
+    tickGeom,
+    pickTickAt,
+    tipAnchor,
+    hrvConsensusTone,
+    hrvConsensusBig,
+    reconciledSub,
+    tchGridNote,
+    respCompareHtml,
+    hrCompareHtml,
+    HR_EV,
+    respNightSvg,
+    respBlandAltmanSvg,
+    RESP_EV
+  };
 })();
 </script>
 <script data-inline-src="integrator-app.js">/* ════════════════════════════════════════════════════════════════════════
