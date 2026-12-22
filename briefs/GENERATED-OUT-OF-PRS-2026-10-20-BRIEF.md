@@ -1,5 +1,5 @@
 <!-- SPDX-License-Identifier: Apache-2.0 · Copyright 2026 Michal Planicka -->
-**Status:** IN-PROGRESS (2026-11-18: `.mergify.yml` and its three cutover fixes ship; the §3.2 cutover removes `.kodiak.toml` from main by owner order, and the Mergify queue starts after that merge; every stage of §5 is built: every CI lane and `npm run check` build first, check 10 `no-build-outputs` is blocking, the walker opens the regeneration PR after each merge, and `CLAUDE.md` §2c, §5 and the re-bundle checklist describe the new path; acceptance items 2 and 4, the same-node pair and the batched landing, are unmeasured — verified 2026-11-18) · **Created:** 2026-10-20
+**Status:** IN-PROGRESS (2026-12-22: the queue and every stage of §5 are live. Acceptance item 2 stays open, because the provenance fragment still conflicts, §6.) · **Created:** 2026-10-20
 
 # GENERATED-OUT-OF-PRS — take the generated trees out of the PR diff, then batch the queue
 
@@ -132,9 +132,10 @@ starts CI on it. The exemption keys on Mergify's documented defaults.
 ## 4 · Acceptance
 
 - [x] A PR that changes one `*-dsp.js` carries no generated path in its diff.
-- [ ] Two PRs that change one node merge in sequence with no conflict and no extra push.
+- [ ] Two PRs that change one node merge in sequence with no conflict and no extra push. Measured on
+      2026-12-22 and not met: the provenance fragment conflicts (§6.2).
 - [x] GATE A and GATE B pass on `main` after the bot commit.
-- [ ] The queue lands a batch of two or more PRs in one CI cycle.
+- [x] The queue lands a batch of two or more PRs in one CI cycle (§6.1).
 - [x] `CLAUDE.md` §2c and §5 describe the new path. The owner edits `CLAUDE.md`.
 
 ## 5 · Execution plan (Kestrel, 2026-11-18)
@@ -210,3 +211,59 @@ worktree. The author leaves them unstaged, and `wt-done.mjs` already discards a 
 
 The served site reads `docs/` on `main`. Between a merge and its regeneration PR, the site serves the
 previous build. Kodiak's serial queue sets that lag at one CI cycle per regeneration PR.
+
+## 6 · Acceptance items 2 and 4, measured (2026-12-22)
+
+Window: 2026-11-19 00:21Z, the first Mergify batch, to 2026-12-22 11:35Z. The source is the GitHub record of
+each PR and the commits on `main`.
+
+### 6.1 · Item 4 is met: the queue lands batches
+
+Mergify tests each batch on one draft PR, and it names the merged PRs in the title of that draft.
+
+| PRs in the merged batch | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 |
+|---|---|---|---|---|---|---|---|---|
+| batches | 548 | 354 | 108 | 18 | 5 | 3 | 3 | 2 |
+
+- 493 of the 1041 merged batches held two or more PRs. They landed 1184 PRs.
+- Each of the 493 draft heads has at most one run of each workflow, and no force-push moved a head. So one CI cycle
+  tested the whole batch.
+- The PRs of one batch merged within 27 s of each other. The median is 5 s. A title names at most five PRs,
+  so this row does not cover the other PRs of the eight larger batches.
+- A batch of two or more took 10.6 minutes from open to close (median).
+- The other 80 drafts closed or stay open with no merge in the title. This measure leaves them out.
+
+Each PR also runs its own checks before it enters the queue. The batch saves the second cycle, not the first.
+
+### 6.2 · Item 2 is not met: the provenance fragment conflicts
+
+A pair is two PRs that changed a source of the same node and merged one after the other. Both were open when
+the first one merged. A replay then merged the head of the second PR, as it was at that moment, into `main`
+with `git merge-tree`.
+
+| the two PRs | pairs | conflict in the replay | a rebase push before the merge |
+|---|---|---|---|
+| both change one `provenance/<App>.json` | 101 | 100 | 100 |
+| no fragment in common | 14 | 3 | 3 |
+| total | 115 | 103 | 103 |
+
+- **The fragment is in each of the 103 conflicts,** and the line that conflicts holds `manifestHash`. In the
+  three pairs with no fragment in common, an earlier merge had changed the fragment.
+- **In 55 of the 103 the fragment is the only file in conflict.** In 38 more, the other files are goldens and
+  exports of the regeneration tools. Ten conflicts touch a source, a test or a brief.
+- **In 84 of the 103 the first PR of the pair caused the conflict.** In 19 the second PR was already in
+  conflict with `main`.
+- Seven pairs merged with no conflict and no push. In each one, the two PRs share no fragment.
+- No conflict names a built page. So stage 4 of §5.3 did its part, and the fragment is what stays.
+
+Each rebase push starts a new CI cycle for the second PR. The 103 pairs hold 81 different second PRs.
+
+### 6.3 · What is left
+
+An author cannot avoid this conflict. `manifestHash` is a hash over the whole bundle, so two changes to one
+node always give two different values for one line.
+
+**Proposal, for the coordinator to decide:** the regeneration PR of the walker also writes `manifestHash`,
+`computeHash` and the goldens that hold them, as it writes the built pages today. The author's PR then
+carries the source only. `verifiedUnder` needs a separate answer, because `tools/verify-fixtures.mjs` writes
+it after a run on the real corpus, and CI has no corpus. The walker runs on the rig, which has it.
