@@ -46,6 +46,10 @@
      page could not count it. The worker names it now (`skipped: 'short-day'`), and a skipped day is
      reduced COVERAGE, so it is counted and annotated, never dropped. */
   var PERDAY_SKIPPED = 0;
+  /* ∅ CGM rows whose stamp the worker could not read, by reason. Such a row belongs to no day and
+     no night, so no other counter here can hold it: an export in another date format read the same
+     as a patient with no CGM. */
+  var CGM_UNREAD = {};
   /* ∅ A subject whose three arms ALL came back empty (row NI-1), and a latent night with no
      measured partner (row NI-2). Both are reduced COVERAGE, so both are counted and annotated. */
   var EMPTY_SUBJ = 0;
@@ -78,6 +82,16 @@
     if (INADMISSIBLE_SUBJ) p.push(INADMISSIBLE_SUBJ + ' subject(s) reached ' + minNights + ' occasions on no arm');
     if (EMPTY_SUBJ) p.push(EMPTY_SUBJ + ' subject(s) measured on NO arm and carry no occasion');
     if (LATENT_UNPAIRED) p.push(LATENT_UNPAIRED + ' latent night(s) had no measured partner');
+    var ur = Object.keys(CGM_UNREAD).sort();
+    if (ur.length)
+      p.push(
+        'CGM row(s) with an unreadable stamp: ' +
+          ur
+            .map(function (k) {
+              return k + ' ' + CGM_UNREAD[k];
+            })
+            .join(', ')
+      );
     return p.length ? ' · ' + p.join(' · ') : '';
   }
 
@@ -301,6 +315,10 @@
         PERDAY_ERRORS++; // the worker named this day's refusal; count it, do not drop it
       else if (d.skipped) PERDAY_SKIPPED++; // the worker named the floor that excluded this day
     });
+    var unread = iccRes.result.cgmUnread || {};
+    Object.keys(unread).forEach(function (k) {
+      CGM_UNREAD[k] = (CGM_UNREAD[k] || 0) + unread[k]; // absence-ok: a tally of unread rows starts at a legal zero
+    });
     /* ∅ The latent arms were filled from EVERY ground-truth night while the measured arms hold
        only the nights a detector actually scored, so the non-circular note compared two ICCs over
        DIFFERENT populations and read the difference as detector noise. Each latent value now needs
@@ -409,6 +427,8 @@
       Array.isArray(resumeCk.SUBJ) &&
       typeof resumeCk.perDayErrors === 'number' &&
       typeof resumeCk.perDaySkipped === 'number' &&
+      resumeCk.cgmUnread != null &&
+      typeof resumeCk.cgmUnread === 'object' &&
       typeof resumeCk.emptySubjects === 'number' &&
       typeof resumeCk.inadmissibleSubjects === 'number' &&
       typeof resumeCk.latentUnpaired === 'number'
@@ -421,6 +441,7 @@
       JOB_ERRORS = Array.isArray(resumeCk.jobErrors) ? resumeCk.jobErrors : [];
       PERDAY_ERRORS = resumeCk.perDayErrors;
       PERDAY_SKIPPED = resumeCk.perDaySkipped;
+      CGM_UNREAD = resumeCk.cgmUnread;
       EMPTY_SUBJ = resumeCk.emptySubjects;
       INADMISSIBLE_SUBJ = resumeCk.inadmissibleSubjects;
       LATENT_UNPAIRED = resumeCk.latentUnpaired;
@@ -431,6 +452,7 @@
       JOB_ERRORS = [];
       PERDAY_ERRORS = 0;
       PERDAY_SKIPPED = 0;
+      CGM_UNREAD = {};
       EMPTY_SUBJ = 0;
       INADMISSIBLE_SUBJ = 0;
       LATENT_UNPAIRED = 0;
@@ -479,6 +501,7 @@
             jobErrors: JOB_ERRORS,
             perDayErrors: PERDAY_ERRORS,
             perDaySkipped: PERDAY_SKIPPED,
+            cgmUnread: CGM_UNREAD,
             emptySubjects: EMPTY_SUBJ,
             inadmissibleSubjects: INADMISSIBLE_SUBJ,
             latentUnpaired: LATENT_UNPAIRED,
@@ -504,6 +527,7 @@
         jobErrors: JOB_ERRORS,
         perDayErrors: PERDAY_ERRORS,
         perDaySkipped: PERDAY_SKIPPED,
+        cgmUnread: CGM_UNREAD,
         emptySubjects: EMPTY_SUBJ,
         inadmissibleSubjects: INADMISSIBLE_SUBJ,
         latentUnpaired: LATENT_UNPAIRED,
@@ -630,6 +654,7 @@
       jobErrorFirst: JOB_ERRORS.length ? String(JOB_ERRORS[0]) : null,
       perDayErrors: PERDAY_ERRORS,
       perDaySkipped: PERDAY_SKIPPED,
+      cgmUnread: CGM_UNREAD,
       emptySubjects: EMPTY_SUBJ,
       inadmissibleSubjects: INADMISSIBLE_SUBJ,
       latentUnpaired: LATENT_UNPAIRED,

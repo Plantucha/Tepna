@@ -48,6 +48,10 @@
      over what survived and named no population. The worker names each such night now, and the map
      counts it under its own reason. A skipped night is reduced COVERAGE, so it is annotated. */
   var NOCT_SKIPPED = {};
+  /* ∅ CGM rows whose stamp the worker could not read, by reason. Such a row belongs to no day and
+     no night, so no other counter here can hold it: an export in another date format read the same
+     as a patient with no CGM. */
+  var CGM_UNREAD = {};
   var pend = new Map(),
     seq = 1;
   var ROWS = []; // one per patient-night
@@ -93,6 +97,16 @@
             })
             .join(', ') +
           ')'
+      );
+    var ur = Object.keys(CGM_UNREAD).sort();
+    if (ur.length)
+      p.push(
+        'CGM row(s) with an unreadable stamp: ' +
+          ur
+            .map(function (k) {
+              return k + ' ' + CGM_UNREAD[k];
+            })
+            .join(', ')
       );
     return p.length ? ' · ' + p.join(' · ') : '';
   }
@@ -356,7 +370,9 @@
       Array.isArray(resumeCk.SUBJ) &&
       typeof resumeCk.noctErrors === 'number' &&
       resumeCk.noctSkipped != null &&
-      typeof resumeCk.noctSkipped === 'object'
+      typeof resumeCk.noctSkipped === 'object' &&
+      resumeCk.cgmUnread != null &&
+      typeof resumeCk.cgmUnread === 'object'
     ) {
       /* The refusal count is a RESUME PRECONDITION, not a defaulted field. A checkpoint written
          before this count existed carries the same `ver`, so a zero-default on that read would have
@@ -367,6 +383,7 @@
       JOB_ERRORS = Array.isArray(resumeCk.jobErrors) ? resumeCk.jobErrors : [];
       NOCT_ERRORS = resumeCk.noctErrors;
       NOCT_SKIPPED = resumeCk.noctSkipped;
+      CGM_UNREAD = resumeCk.cgmUnread;
       startCursor = resumeCk.cursor;
       setStatus('resuming ' + startCursor + '/' + total + '…', 'run');
     } else {
@@ -375,6 +392,7 @@
       JOB_ERRORS = [];
       NOCT_ERRORS = 0;
       NOCT_SKIPPED = {};
+      CGM_UNREAD = {};
       await ckptClear();
     }
 
@@ -412,6 +430,10 @@
               return;
             }
             nocB[x.n] = x.score;
+          });
+          var unread = res.cgmUnread || {};
+          Object.keys(unread).forEach(function (k) {
+            CGM_UNREAD[k] = (CGM_UNREAD[k] || 0) + unread[k]; // absence-ok: a tally of unread rows starts at a legal zero
           });
           var subjNights = [];
           (res.pulse || []).forEach(function (pp) {
@@ -462,6 +484,7 @@
             jobErrors: JOB_ERRORS,
             noctErrors: NOCT_ERRORS,
             noctSkipped: NOCT_SKIPPED,
+            cgmUnread: CGM_UNREAD,
             savedAt: Date.now()
           });
       }
@@ -482,6 +505,7 @@
         jobErrors: JOB_ERRORS,
         noctErrors: NOCT_ERRORS,
         noctSkipped: NOCT_SKIPPED,
+        cgmUnread: CGM_UNREAD,
         savedAt: Date.now()
       });
     try {
@@ -654,6 +678,8 @@
       jobErrors: JOB_ERRORS.length,
       jobErrorFirst: JOB_ERRORS.length ? String(JOB_ERRORS[0]) : null,
       noctErrors: NOCT_ERRORS,
+      noctSkipped: NOCT_SKIPPED,
+      cgmUnread: CGM_UNREAD,
       nNights: ROWS.length,
       framing:
         'Cross-node coupling on co-generated synthetic patients (FAST cohort). rMSSD (REAL pulsedex-dsp) and nocturnal glucose (REAL glucodex-dsp on the [t0,t0+dur] sleep-window slice) measured per night by two INDEPENDENT detectors on their own file formats. Coupling decomposed POOLED / WITHIN-patient / BETWEEN-patient; partial correlation controls for the planted apnea burden (AHI, the shared latent driver). Discrete nocturnal-hypo coupling scored as a paired within-patient hypo-vs-flat contrast + GlucoDex hypo-flag recall. Synthetic ground truth — certifies harness cross-node coherence + two-detector recovery, not a real-world CGM↔HRV effect size.',

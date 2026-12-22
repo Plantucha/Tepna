@@ -149415,8 +149415,8 @@
          group throws `X is not defined` — which is what a new count on one page used to do here.
          Each is applied as 0, so the rows below still measure the two counts they are about. */
       [
-        ['nights-icc-analysis.js', 'PERDAY_ERRORS', 'subject', ['EMPTY_SUBJ', 'LATENT_UNPAIRED', 'PERDAY_SKIPPED', 'INADMISSIBLE_SUBJ', 'minNights']],
-        ['cgm-hrv-coupling-analysis.js', 'NOCT_ERRORS', 'patient', ['NOCT_SKIPPED']],
+        ['nights-icc-analysis.js', 'PERDAY_ERRORS', 'subject', ['EMPTY_SUBJ', 'LATENT_UNPAIRED', 'PERDAY_SKIPPED', 'INADMISSIBLE_SUBJ', 'minNights', 'CGM_UNREAD']],
+        ['cgm-hrv-coupling-analysis.js', 'NOCT_ERRORS', 'patient', ['NOCT_SKIPPED', 'CGM_UNREAD']],
         ['treatment-response-analysis.js', null, 'patient', []],
         ['hrv-confound-analysis.js', null, 'patient', []]
       ].forEach(function (row) {
@@ -149487,6 +149487,167 @@
       }
     });
 
+    /* ════ CW-2 · AN UNREADABLE CGM STAMP AND AN EXCLUDED PATIENT ARE COUNTED ════════════════════
+       Residue 2026-12-01-cohort-worker-cgm-day-key-accepts-an-impossible-day-and-drops-a-non-iso-export
+       and 2026-12-01-cohort-worker-unscored-night-deletes-the-patient.
+         · The day split accepted `2026-13-45` as a calendar day, the night slice rolled it through
+           `Date.UTC`, and each other unreadable stamp left through `continue` in no count.
+         · One unscored night removed the whole patient from the treatment-response cohort through
+           `return null`; `JOB_ERRORS` holds jobs that threw, so no number named the exclusion.
+       The functions are EXECUTED from the shipped source, never copied here. */
+    group('CW-2 · an unreadable CGM stamp and an excluded patient are counted by reason (§∅)', 'absence-as-value · §∅ · cohort · worker · clock · coverage', function (T) {
+      function read(name) {
+        var s = (env.sources && env.sources[name]) || '';
+        if (!s && typeof require === 'function') {
+          try {
+            s = require('fs').readFileSync(name, 'utf8');
+          } catch {}
+        }
+        return s;
+      }
+      function cut(src, head, tail) {
+        var a = src.indexOf(head);
+        T.eq('the anchor appears exactly once: ' + head, a < 0 ? -1 : src.split(head).length - 1, 1);
+        var b = src.indexOf(tail, a);
+        return a < 0 || b < 0 ? '' : src.slice(a, b + tail.length);
+      }
+
+      var wsrc = read('cohort-worker.js');
+      if (!wsrc) T.skip('cohort-worker.js is readable', 'not readable in the browser lane');
+      else {
+        var stampSrc = cut(wsrc, 'function cgmStamp(s) {', '\n}\n');
+        var cgmStamp = new Function(stampSrc + 'return cgmStamp;')();
+        var iso = cgmStamp('2026-06-10T23:55:00+02:00');
+        T.eq('control · a zoned ISO stamp keeps its written day', iso.day, '2026-06-10');
+        T.eq('control · …and its written clock, with the zone unread', iso.tMs, Date.UTC(2026, 5, 10, 23, 55));
+        T.eq('control · a space separator reads the same', cgmStamp('2026-06-10 23:55').tMs, iso.tMs);
+        T.eq('control · a leap day is a real day', cgmStamp('2028-02-29 00:00').day, '2028-02-29');
+        T.eq('control · a date with no time keeps its day', cgmStamp('2026-06-10').day, '2026-06-10');
+        T.eq('§∅ · …and has a null clock, never midnight', cgmStamp('2026-06-10').tMs, null);
+        T.eq('24:00 belongs to the next day', cgmStamp('2026-06-30 24:00:00').day, '2026-07-01');
+        [
+          '2026-13-45 01:00',
+          '2026-02-29 01:00',
+          '2026-00-10 01:00',
+          '2026-06-31 01:00',
+          '2026-06-10 25:00',
+          '2026-06-10 24:01',
+          '2026-06-10 24:00:01',
+          '2026-06-10 01:60',
+          '2026-06-10 01:00:60'
+        ].forEach(function (bad) {
+          var got = cgmStamp(bad);
+          T.eq('an impossible stamp is refused by name: ' + bad, got.reason, 'impossible-stamp');
+          T.eq('…and gives no day: ' + bad, got.day, undefined);
+        });
+        ['10/06/2026 01:00', '', '2026-6-1 01:00', 'x2026-06-10 01:00', '2026-06-101 01:00'].forEach(function (bad) {
+          T.eq('a stamp that is not ISO is refused by name: ' + JSON.stringify(bad), cgmStamp(bad).reason, 'no-iso-stamp');
+        });
+
+        var split = new Function('CGM_DAY_MIN_ROWS', stampSrc + cut(wsrc, 'function splitCgmByDay(csv) {', '\n}\n') + 'return splitCgmByDay;')(2);
+        var mixed = split(['stamp,mmol', '2026-06-10 01:00,5', '2026-06-10 01:05,5', '2026-13-45 01:00,5', '10/06/2026 01:00,5', '10/06/2026 01:05,5', '1,5', 'nocomma', ''].join('\n'));
+        T.eq(
+          'only the real day is a day',
+          JSON.stringify(
+            mixed.days.map(function (d) {
+              return [d.day, d.n];
+            })
+          ),
+          '[["2026-06-10",2]]'
+        );
+        T.eq('§∅ · each unread row is counted under its reason; a blank line is no row', JSON.stringify(mixed.unread), '{"impossible-stamp":1,"no-iso-stamp":4}');
+        var foreign = split('stamp,mmol\n10/06/2026 01:00,5\n10/06/2026 01:05,5\n');
+        T.eq('§∅ · a whole export in another format has no day and SAYS SO', JSON.stringify(foreign), '{"days":[],"unread":{"no-iso-stamp":2}}');
+        T.eq('control · an absent stream has neither days nor unread rows', JSON.stringify(split(null)), '{"days":[],"unread":{}}');
+        T.eq('one bad row in a one-row export is still counted', JSON.stringify(split('stamp,mmol\n10/06/2026 01:00,5')), '{"days":[],"unread":{"no-iso-stamp":1}}');
+
+        var slice = new Function(stampSrc + cut(wsrc, 'function sliceNocturnalCsv(csv, t0Ms, durSec) {', '\n}\n') + 'return sliceNocturnalCsv;')();
+        var rows = ['stamp,mmol'];
+        for (var i = 0; i < 12; i++) rows.push('2026-07-01 00:' + String(i * 5).padStart(2, '0') + ',5');
+        var t0 = Date.UTC(2026, 6, 1);
+        T.eq('control · twelve rows of the night are a slice', slice(rows.join('\n'), t0, 3600).split('\n').length, 14);
+        /* `2026-06-31` rolls onto 2026-07-01 under a bare Date.UTC, which put a row in this night. */
+        T.eq('a rolled stamp cannot fill the slice to its floor', slice(rows.slice(0, 12).concat('2026-06-31 00:30,5').join('\n'), t0, 3600), null);
+        T.eq('both CGM kinds send the unread counts', wsrc.split('cgmUnread:').length - 1, 2);
+      }
+
+      /* ── the two CGM pages read the counts ─────────────────────────────────────────────────── */
+      [
+        ['nights-icc-analysis.js', ['JOB_ERRORS', 'PERDAY_ERRORS', 'EMPTY_SUBJ', 'LATENT_UNPAIRED', 'PERDAY_SKIPPED', 'INADMISSIBLE_SUBJ', 'minNights'], [[], 0, 0, 0, 0, 0, 5]],
+        ['cgm-hrv-coupling-analysis.js', ['JOB_ERRORS', 'NOCT_ERRORS', 'NOCT_SKIPPED'], [[], 0, {}]]
+      ].forEach(function (row) {
+        var src = read(row[0]);
+        T.ok(row[0] + ' is readable', !!src);
+        if (!src) return;
+        var mk = Function.apply(null, row[1].concat('CGM_UNREAD', cut(src, '  function jobNote() {', '\n  }\n') + 'return jobNote;'));
+        T.eq(
+          row[0] + ' · the status line names the unread rows by reason',
+          mk.apply(null, row[2].concat({ 'no-iso-stamp': 288, 'impossible-stamp': 1 }))(),
+          ' · CGM row(s) with an unreadable stamp: impossible-stamp 1, no-iso-stamp 288'
+        );
+        T.eq(row[0] + ' · control · no unread row says nothing', mk.apply(null, row[2].concat({}))(), '');
+        T.eq(row[0] + ' · the counts ride both checkpoints and the export', src.split('cgmUnread: CGM_UNREAD').length - 1, 3);
+        T.eq(row[0] + ' · a checkpoint without them is refused', src.split("typeof resumeCk.cgmUnread === 'object'").length - 1, 1);
+        var add = cut(src, 'Object.keys(unread).forEach(function (k) {', '});');
+        var tally = {};
+        var run = new Function('CGM_UNREAD', 'unread', add);
+        run(tally, { 'no-iso-stamp': 3 });
+        run(tally, { 'no-iso-stamp': 2, 'impossible-stamp': 1 });
+        T.eq(row[0] + ' · the counts add up over patients', JSON.stringify(tally), '{"no-iso-stamp":5,"impossible-stamp":1}');
+      });
+
+      /* ── a patient that no arm can hold is counted with its reason ─────────────────────────── */
+      var tsrc = read('treatment-response-analysis.js');
+      T.ok('treatment-response-analysis.js is readable', !!tsrc);
+      if (tsrc) {
+        var measure = new Function(cut(tsrc, '  function measureFromResults(seed, oxyRes, pulseRes) {', '\n  }\n') + 'return measureFromResults;')();
+        var prof = { nNights: 2, arc: 'flat', interventionNight: null, baseAHI: 5, age: 50 };
+        function oxy(nights) {
+          return { result: { meta: { profile: prof }, oxy: { score: { nights: nights } } } };
+        }
+        function pulse(vals) {
+          return {
+            result: {
+              meta: { profile: prof },
+              pulse: vals.map(function (v, k) {
+                return { n: k, score: { rmssd: v } };
+              })
+            }
+          };
+        }
+        var good = [{ odi: 0 }, { odi: 4 }];
+        var ok = measure(7, oxy(good), pulse([30, 31]));
+        T.eq('control · a fully scored patient has no skip', ok.skip, undefined);
+        T.eq('control · …and a measured ODI of 0 stays 0', JSON.stringify(ok.odi), '[0,4]');
+        T.eq('a failed job names itself', measure(7, { error: 'boom' }, pulse([30, 31])).skip, 'job-failed');
+        T.eq('a result with no profile names it', measure(7, { result: {} }, { result: {} }).skip, 'no-profile');
+        T.eq('a night with no SpO2 record names it', measure(7, oxy([{ odi: 1 }]), pulse([30, 31])).skip, 'spo2-night-absent');
+        T.eq('the unscored night that removed the patient names it', measure(7, oxy([{ odi: 1 }, { empty: true }]), pulse([30, 31])).skip, 'spo2-night-unscored');
+        T.eq('a scored night with no ODI is a different reason', measure(7, oxy([{ odi: 1 }, { odi: null }]), pulse([30, 31])).skip, 'odi-absent');
+        T.eq('a night with no rMSSD names it', measure(7, oxy(good), pulse([30, null])).skip, 'rmssd-night-absent');
+        T.eq('the worker still marks that night as the page reads it', wsrc ? wsrc.split('score.nights.push({ empty: true });').length - 1 : 1, 1);
+
+        var note = new Function('SKIPPED', cut(tsrc, '  function skipTotal(arm) {', '\n  }\n') + cut(tsrc, '  function skipNote() {', '\n  }\n') + 'return skipNote;');
+        T.eq('control · no skip says nothing', note({ tx: {}, flat: {} })(), '');
+        T.eq(
+          'the status line names each arm with its total and reasons',
+          note({ tx: { 'spo2-night-unscored': 2, 'odi-absent': 1 }, flat: { 'rmssd-night-absent': 4 } })(),
+          ' · skipped patients: tx 3 (odi-absent 1, spo2-night-unscored 2) · flat 4 (rmssd-night-absent 4)'
+        );
+        T.eq('both status lines carry it', tsrc.split('jobNote() + skipNote()').length - 1, 2);
+        T.eq('the lane counts the skip under its own arm', tsrc.split('SKIPPED[item.grp][rec.skip] = (SKIPPED[item.grp][rec.skip] || 0) + 1;').length - 1, 1);
+        T.eq('the counts ride both checkpoints', tsrc.split('skipped: SKIPPED,').length - 1, 2);
+        T.eq('a checkpoint without them is refused', tsrc.replace(/\s+/g, ' ').split('resumeCk.skipped && resumeCk.skipped.tx && resumeCk.skipped.flat').length - 1, 1);
+        T.eq(
+          'the export carries the totals and the reasons',
+          ["txSkipped: skipTotal('tx'),", "flatSkipped: skipTotal('flat'),", 'skipReasons: SKIPPED,'].filter(function (x) {
+            return tsrc.split(x).length === 2;
+          }).length,
+          3
+        );
+      }
+    });
+
     /* ════ CW-1 · A SKIPPED DAY, A SKIPPED NIGHT AND AN INADMISSIBLE SUBJECT ARE COUNTED ═════════
        Tern batch 92 rows F4, F5 and F6, plus batch 97 row F1. The four sites share one shape with
        the batch-1 group above: a population the page reports, measured over a smaller one, with no
@@ -149525,7 +149686,13 @@
         T.eq('the splitCgmByDay anchor appears exactly once', fa < 0 ? -1 : wsrc.split('function splitCgmByDay(csv) {').length - 1, 1);
         if (fa >= 0) {
           var fb = wsrc.indexOf('\n}\n', fa); // column 0 in the worker, not inside an IIFE
-          var split = new Function('CGM_DAY_MIN_ROWS', wsrc.slice(fa, fb + 3) + '\nreturn splitCgmByDay;')(200);
+          var ga = wsrc.indexOf('function cgmStamp(s) {');
+          T.eq('the cgmStamp anchor appears exactly once', ga < 0 ? -1 : wsrc.split('function cgmStamp(s) {').length - 1, 1);
+          var gb = wsrc.indexOf('\n}\n', ga);
+          var splitAll = new Function('CGM_DAY_MIN_ROWS', wsrc.slice(ga, gb + 3) + wsrc.slice(fa, fb + 3) + '\nreturn splitCgmByDay;')(200);
+          var split = function (text) {
+            return splitAll(text).days;
+          };
           function day(d, n) {
             var out = [];
             for (var i = 0; i < n; i++) out.push(d + ' 00:' + String(i % 60).padStart(2, '0') + ',5.5');
@@ -149634,7 +149801,7 @@
         T.eq('§∅ · each skipped night is counted under its OWN reason', csrc.split('NOCT_SKIPPED[x.skipped] = (NOCT_SKIPPED[x.skipped] || 0) + 1;').length - 1, 1);
         T.ok('control · a night the worker ERRORED on is still the NOCT_ERRORS case', csrc.indexOf('if (x && x.error) {') >= 0);
         T.eq('§∅ · a checkpoint without the skip map is REFUSED, never read as empty', csrc.split("typeof resumeCk.noctSkipped === 'object'").length - 1, 1);
-        T.eq('the map rides both checkpoint writes', csrc.split('noctSkipped: NOCT_SKIPPED').length - 1, 2);
+        T.eq('the map rides both checkpoint writes and the export', csrc.split('noctSkipped: NOCT_SKIPPED').length - 1, 3);
       }
 
       /* ── F4 + F5 + b97 F1 · each count reaches the status line ─────────────────────────────── */
@@ -149651,8 +149818,8 @@
         var iNote = jobNote(
           isrc,
           'nights-icc-analysis.js',
-          ['JOB_ERRORS', 'PERDAY_ERRORS', 'EMPTY_SUBJ', 'LATENT_UNPAIRED', 'PERDAY_SKIPPED', 'INADMISSIBLE_SUBJ', 'minNights'],
-          [[], 0, 0, 0, 3, 2, 5]
+          ['JOB_ERRORS', 'PERDAY_ERRORS', 'EMPTY_SUBJ', 'LATENT_UNPAIRED', 'PERDAY_SKIPPED', 'INADMISSIBLE_SUBJ', 'minNights', 'CGM_UNREAD'],
+          [[], 0, 0, 0, 3, 2, 5, {}]
         );
         if (iNote) {
           var txt = iNote();
@@ -149661,19 +149828,19 @@
           var quiet = jobNote(
             isrc,
             'nights-icc-analysis.js',
-            ['JOB_ERRORS', 'PERDAY_ERRORS', 'EMPTY_SUBJ', 'LATENT_UNPAIRED', 'PERDAY_SKIPPED', 'INADMISSIBLE_SUBJ', 'minNights'],
-            [[], 0, 0, 0, 0, 0, 5]
+            ['JOB_ERRORS', 'PERDAY_ERRORS', 'EMPTY_SUBJ', 'LATENT_UNPAIRED', 'PERDAY_SKIPPED', 'INADMISSIBLE_SUBJ', 'minNights', 'CGM_UNREAD'],
+            [[], 0, 0, 0, 0, 0, 5, {}]
           )();
           T.eq('control · a run that lost nothing says nothing', quiet, '');
         }
       }
       if (csrc) {
-        var cNote = jobNote(csrc, 'cgm-hrv-coupling-analysis.js', ['JOB_ERRORS', 'NOCT_ERRORS', 'NOCT_SKIPPED'], [[], 0, { 'no-cgm-stream': 2, 'slice-refused': 1 }]);
+        var cNote = jobNote(csrc, 'cgm-hrv-coupling-analysis.js', ['JOB_ERRORS', 'NOCT_ERRORS', 'NOCT_SKIPPED', 'CGM_UNREAD'], [[], 0, { 'no-cgm-stream': 2, 'slice-refused': 1 }, {}]);
         if (cNote) {
           var ctxt = cNote();
           T.ok('§∅ · the coupling status line totals the skipped nights', ctxt.indexOf('3 night(s) carried no CGM slice') >= 0, ctxt);
           T.ok('…and names each reason with its own count', ctxt.indexOf('no-cgm-stream 2, slice-refused 1') >= 0, ctxt);
-          var cQuiet = jobNote(csrc, 'cgm-hrv-coupling-analysis.js', ['JOB_ERRORS', 'NOCT_ERRORS', 'NOCT_SKIPPED'], [[], 0, {}])();
+          var cQuiet = jobNote(csrc, 'cgm-hrv-coupling-analysis.js', ['JOB_ERRORS', 'NOCT_ERRORS', 'NOCT_SKIPPED', 'CGM_UNREAD'], [[], 0, {}, {}])();
           T.eq('control · an empty map says nothing', cQuiet, '');
         }
       }
