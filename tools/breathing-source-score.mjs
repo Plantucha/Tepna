@@ -35,11 +35,14 @@ import { checkArgv, isCliEntry } from './argv-guard.mjs';
 import { mean, median } from './breathing-rate-study.mjs';
 import { seeded } from './combinator-core.mjs';
 import { WIN_MS, corpus, makeRealm, readNight } from './combinator.mjs';
+import { populationVerdict, snapshotNights } from './corpus-scope-core.mjs';
 import { verify } from './pre-statement-stamp.mjs';
 import { makeVerdict } from './verdict-emit.mjs';
 import { exitForAll } from './verdict-exit.mjs';
 
 const TOOL = 'tools/breathing-source-score.mjs';
+/* The CPAP machine names a night folder with eight digits and no hyphen. */
+const CPAP_NIGHT = { re: /^\d{8}$/ };
 const BRIEF = 'briefs/INTEGRATOR-COMPARATORS-2026-10-18-BRIEF.md';
 const finite = Number.isFinite;
 
@@ -457,16 +460,16 @@ function selftest() {
   const text = 'x\nOldest open night: 2026-02-01\nNewest open night: 2026-02-10\n';
   ok('the plan gives its two dates', planDates(text).from === '20260201' && planDates(text).to === '20260210');
   ok('a plan with no date, two dates or a wrong order refuses', !planDates('x').ok && !planDates(text + text).ok && !planDates(text.replace('02-01', '03-01')).ok);
-  const dir = mkdtempSync(join(tmpdir(), 'bss-'));
+  const tmp = mkdtempSync(join(tmpdir(), 'bss-'));
   try {
-    const f = join(dir, 'plan.md');
+    const f = join(tmp, 'plan.md');
     ok('no plan, no data', planRefusal(f) !== null);
     writeFileSync(f, text);
     ok('a plan without a stamp refuses, through the real check', planRefusal(f) !== null, planRefusal(f));
     ok('a plan whose stamps verify opens the data', planRefusal(f, () => ({ verdict: { status: 'PASS' } })) === null);
     ok('a check that could not look is not a pass', planRefusal(f, () => ({ verdict: { status: 'NOT_RUN' } })) !== null);
   } finally {
-    rmSync(dir, { recursive: true });
+    rmSync(tmp, { recursive: true });
   }
 
   /* the clock */
@@ -673,6 +676,7 @@ function main(argv) {
   const no = planRefusal(plan);
   if (no) return refuse(no);
   const { groups, close } = corpus(dir),
+    flowBefore = snapshotNights(cpapDir, CPAP_NIGHT),
     have = inventory(groups, cpapDir, dates),
     { open, out } = openNights(have, dates),
     cache = val('--cache');
@@ -688,12 +692,19 @@ function main(argv) {
     });
   const r = scoreAll(nights),
     verdicts = Object.values(r.whole).map((s) => sourceVerdict(s, open.length));
-  if (has('--json')) console.log(JSON.stringify({ excluded: out, ...r, verdicts }, null, 1));
+  /* The run takes about an hour, so both directories are listed again after it. A file that arrived in
+     between changes the population that each number describes. */
+  const say = has('--json') ? console.error : console.log,
+    population = {
+      captures: close(say),
+      flow: populationVerdict(flowBefore, snapshotNights(cpapDir, CPAP_NIGHT), { tool: TOOL, evidence: [TOOL] })
+    };
+  say('population: ' + flowBefore.n + ' CPAP nights listed · ' + population.flow.status);
+  if (has('--json')) console.log(JSON.stringify({ excluded: out, ...r, verdicts, population }, null, 1));
   else {
     console.log('nights excluded: ' + JSON.stringify(out));
     printScore(r);
     for (const v of verdicts) console.log(JSON.stringify(v));
-    close();
   }
   return exitForAll(verdicts);
 }

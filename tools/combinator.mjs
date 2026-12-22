@@ -960,9 +960,10 @@ export function corpus(dir) {
   if (!before.ok) throw new Error(TOOL + ': ' + before.reason);
   return {
     groups: nightsOf(before.members),
-    close: () => {
+    close: (say = console.log) => {
       const p = populationVerdict(before, snapshotEntries(dir, rule), { tool: TOOL, evidence: [TOOL] });
-      console.log('population: ' + before.n + ' files listed · ' + p.status + (p.status === 'PASS' ? '' : ' · the list moved during the run'));
+      say('population: ' + before.n + ' files listed · ' + p.status + (p.status === 'PASS' ? '' : ' · the list moved during the run'));
+      return p;
     }
   };
 }
