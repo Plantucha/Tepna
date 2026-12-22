@@ -300,7 +300,7 @@ answer would hide a regression.
 
 **How steps 2 and 3 are built.** The build-first step of CI holds the rule, so the later gates stay as they are.
 
-- The step builds the change and reads each fragment three times: at the head, at the base and after the build.
+- The step builds the change. It reads each fragment at the head, at the base and after the build.
 - It passes when the build moved the identity only, and the change wrote no identity of its own.
 - It then writes the built identity into the fragments of its own checkout. Gates A and B read those.
 - A wrong hash that the change wrote stays red. A right hash passes, so the old way still works.
