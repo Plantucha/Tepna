@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="460df82a92d0" data-compute-hash="c65d6a1af464">
+<html lang="en" data-manifest-hash="5e871ef47c20" data-compute-hash="17d63adc8de9">
 <head>
 <!--
   CPAPDex.src.html — Tepna
@@ -10,7 +10,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'self' (NOT 'none') — this bundle fetches committed LOCAL sample files; 'self' still blocks every REMOTE origin. object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-4sn4Sqq6q0OCwTNDDeHkwCXHqiOcvaV/8WwxOI4V5Kw=' 'sha256-5cxlMd7eVvHUvvxwcSPRTF/Ch5ga2TSym2p734ylWW0=' 'sha256-7YBscvnGG8W0ETJ+V4AOFMGVjFNRZ9DXMuofcMHJtCA=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-9vZ8IVJPc7ziyGH/Z2xXZnwRycDnQcpgq0Z8BKsSRsI=' 'sha256-B4+TSPtldCcuKazr3rG84DwnG8eLYrgt476Lzo/CWnQ=' 'sha256-BRLlHxMFIWEuU8oAcpJAyas6D0SrkJS7jPsTjP0ILTY=' 'sha256-GSLpmHA/xGYtjH/E9LmUg+c/I/+AhbfmhSxSzOGUMG0=' 'sha256-H0mLfMsqm9eZMsAm/o29JXIpK/nAjOKRO+LOeoocnPc=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-ZpF/08T/mD2avuOlTW5bL0EmUL3DJlWb8+QFebbaxgc=' 'sha256-bqF4FI4gsYLmb7cXsfQEKxnQ0Ks6lG7PRtCRpvzR2aE=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-dNYhf7ePXdHDbxY90NMcJUQo+mnCVELFNro5qzLt5YU=' 'sha256-lQL3mqZR+23U1AytzsLBC9QZz1zZuTH93K75PnfdrQQ=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ=' 'sha256-xWtH+R9zOxfSqvfje/mKa5BtzX1/JFX/VWReZ7wBBK8=' 'sha256-z9OjHF6Ppt7iIsMfxZSWc3WdPQ1vU4HezDbd1ODkkSM='; connect-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-4sn4Sqq6q0OCwTNDDeHkwCXHqiOcvaV/8WwxOI4V5Kw=' 'sha256-5cxlMd7eVvHUvvxwcSPRTF/Ch5ga2TSym2p734ylWW0=' 'sha256-7FzEAxE+o66ABWcmKxukZRBbC8f7OodS1z+ZSkNGR54=' 'sha256-7YBscvnGG8W0ETJ+V4AOFMGVjFNRZ9DXMuofcMHJtCA=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-9vZ8IVJPc7ziyGH/Z2xXZnwRycDnQcpgq0Z8BKsSRsI=' 'sha256-B4+TSPtldCcuKazr3rG84DwnG8eLYrgt476Lzo/CWnQ=' 'sha256-BRLlHxMFIWEuU8oAcpJAyas6D0SrkJS7jPsTjP0ILTY=' 'sha256-GSLpmHA/xGYtjH/E9LmUg+c/I/+AhbfmhSxSzOGUMG0=' 'sha256-H0mLfMsqm9eZMsAm/o29JXIpK/nAjOKRO+LOeoocnPc=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-ZpF/08T/mD2avuOlTW5bL0EmUL3DJlWb8+QFebbaxgc=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-lQL3mqZR+23U1AytzsLBC9QZz1zZuTH93K75PnfdrQQ=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-qtaQUaPFr9RMzOjzQjJ689MFF4P+PV7cPiJ98SG29as=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ=' 'sha256-xWtH+R9zOxfSqvfje/mKa5BtzX1/JFX/VWReZ7wBBK8=' 'sha256-z9OjHF6Ppt7iIsMfxZSWc3WdPQ1vU4HezDbd1ODkkSM='; connect-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>CPAPDex — PAP Therapy Analyzer · v3.13.0</title>
@@ -9636,6 +9636,70 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
    A "session" is one mask-on file-set (its own t0Ms). A "night" is N sessions
    with off-mask gaps between them — NOT N nights.
    ════════════════════════════════════════════════════════════════════════ */
+  /* INTEGRATOR-COMPARATORS A1 — THE BREATHING RATE OVER THE NIGHT, as one median per clock minute of the
+     session. `metrics.respRateMedian` pairs its lane to the mask by raw index; this pairs them by time,
+     so a lane at another cadence still lands on its own minute. `n` is the count of finite mask-on
+     samples and `of` the count that a full minute holds, so a reader sees the coverage. A minute with no
+     such sample has no row (∅), and an undated session has no series. The stamps stay on the device
+     clock, as every other stamp of this node. */
+  var RESP_EPOCH_SEC = 60;
+  /* One value per clock minute, `agg`, over the samples that `keep` accepts, under the name `key`. Both rate
+     series of this node are built here, so the two cannot differ in their minutes. */
+  function _minuteSeries(ch, t0Ms, keep, key, agg) {
+    if (!ch || !ch.data || !(ch.fs > 0) || typeof t0Ms !== 'number' || !isFinite(t0Ms)) return [];
+    var bins = [];
+    ch.data.forEach(function (v, i) {
+      if (!isFinite(v) || !keep(v, i)) return;
+      var k = Math.floor(i / ch.fs / RESP_EPOCH_SEC);
+      (bins[k] = bins[k] || []).push(v);
+    });
+    var out = [];
+    bins.forEach(function (b, k) {
+      var row = /** @type {any} */ ({ tMs: t0Ms + k * RESP_EPOCH_SEC * 1000 });
+      row[key] = +agg(b).toFixed(1);
+      row.n = b.length;
+      row.of = Math.round(RESP_EPOCH_SEC * ch.fs);
+      out.push(row);
+    });
+    return out;
+  }
+  function _respRateSeries(ch, mask, maskFs, t0Ms) {
+    if (!(maskFs > 0)) return [];
+    return _minuteSeries(
+      ch,
+      t0Ms,
+      function (v, i) {
+        return !!mask[Math.floor((i * maskFs) / ch.fs)];
+      },
+      'brpm',
+      function (b) {
+        return _p(b, 50);
+      }
+    );
+  }
+  /* INTEGRATOR-COMPARATORS A2 — the pulse of the oximeter on the machine, in the same minutes. A sample
+     outside the pulse band of the self-gate is not a pulse: the device writes -1 with no oximeter
+     (∅). The mask plays no part, because the finger probe reads with the mask off too. The stamps are
+     those of the oximetry file itself. The minute states the MEAN of the rates, as OxyDex does (owner
+     ruling D3): a median of rates reads about 0.24 bpm under the rate of the mean interval. */
+  function _pulseSeries(ch, t0Ms) {
+    return _minuteSeries(
+      ch,
+      t0Ms,
+      function (v) {
+        return v >= SELFGATE.PULSE_MIN && v <= SELFGATE.PULSE_MAX;
+      },
+      'bpm',
+      function (b) {
+        return (
+          b.reduce(function (x, y) {
+            return x + y;
+          }, 0) / b.length
+        );
+      }
+    );
+  }
+
   function buildSession(prepared, meta) {
     meta = meta || {};
     var m = computeMetrics(prepared);
@@ -11171,6 +11235,8 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
       recordsRead: therapy.recordsRead,
       numRecords: therapy.numRecords,
       metrics: metrics,
+      respRateSeries: _respRateSeries(rrCh, maskOn, fs, t0Ms),
+      pulseSeries: _pulseSeries(chan(set.SA2, 'Pulse'), set.SA2 && set.SA2.clock ? set.SA2.clock.t0Ms : null),
       oximetry: oxi,
       events: events,
       pbSec: pbSec,
@@ -17271,6 +17337,29 @@ __exports.CpapRender = window.CpapRender;
         timing: typeof DexExport !== 'undefined' && DexExport && DexExport.timingBlock ? DexExport.timingBlock({}) : null
       },
       metrics: night.metrics || null,
+      /* INTEGRATOR-COMPARATORS A1 — the per-minute breathing rate of every session, on the device clock.
+         An empty list means that no minute held a finite mask-on sample. */
+      timeseries: {
+        doc: 'respRate: one median per minute of mask-on time, from the breathing-rate lane that the device wrote. n of `of` samples.',
+        respRateEpochSec: 60,
+        respRate: [].concat.apply(
+          [],
+          (night.sessions || []).map(function (s) {
+            return s.respRateSeries || [];
+          })
+        ),
+        /* INTEGRATOR-COMPARATORS A2 — the pulse of the oximeter on the machine, minute by minute. An empty
+           list means that no oximeter gave a pulse. */
+        pulseDoc: 'pulse: one mean per minute, from the oximeter on the machine, over the samples in the pulse band. n of `of` samples.',
+        pulseEpochSec: 60,
+        pulseStat: 'mean-rate',
+        pulse: [].concat.apply(
+          [],
+          (night.sessions || []).map(function (s) {
+            return s.pulseSeries || [];
+          })
+        )
+      },
       crossMetrics: cross,
       oximetry: (night.sessions || []).map(function (s, i) {
         var o = s.oximetry || {};
