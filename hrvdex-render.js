@@ -1246,6 +1246,14 @@ function hrvFillFor(v, pick) {
   return Number.isFinite(v) ? pick(v) : HRV_ABSENT_FILL;
 }
 
+/* #19212 F3 — a drawn limit reads the band that grades the metric. The LF/HF lines stood at 0.5 and 2.0
+   while the tile graded at 0.4 and 2.5, and the SD1/SD2 lines at 0.25 and 0.35 while it graded at 0.2
+   and 0.5. */
+function hrvLimitLine(id, key, label, rows, hue) {
+  const limit = HRV_BANDS[id][key];
+  return { label: `${label} (${limit})`, data: rows.map(() => limit), borderColor: rgba(hue, 0.4), borderDash: [4, 2], pointRadius: 0 };
+}
+
 function barChart(id, labels, datasets, opts = {}) {
   opts.type = 'bar';
   mkChart(id, labels, datasets, opts);
@@ -1346,14 +1354,11 @@ function renderAllCharts(sessionRows, sm) {
   // OVERVIEW — tiered Advanced/Research graphs (Core/Advanced/Research disclosure)
   mkChart('ch_ov_lfhf', labs, [
     { label: 'LF/HF', data: Sf((r) => r.d_lfhf), borderColor: rgba('orange', 1), fill: false },
-    { label: 'Lower opt (0.5)', data: rows.map(() => 0.5), borderColor: rgba('green', 0.4), borderDash: [4, 2], pointRadius: 0 },
-    { label: 'Upper opt (2.0)', data: rows.map(() => 2.0), borderColor: rgba('green', 0.4), borderDash: [4, 2], pointRadius: 0 }
+    hrvLimitLine('d_lfhf', 'lo', 'Lower opt', rows, 'green'),
+    hrvLimitLine('d_lfhf', 'hi', 'Upper opt', rows, 'green')
   ]);
   mkChart('ch_ov_si', labs, [{ label: 'Baevsky SI', data: Sf((r) => r.d_si), borderColor: rgba('orange', 1), backgroundColor: rgba('orange', 0.15), fill: true }]);
-  mkChart('ch_ov_vei', labs, [
-    { label: 'Vagal Efficiency (rMSSD/HR)', data: Sf((r) => r.d_vei), borderColor: rgba('blue', 1), fill: false },
-    { label: 'Optimal 0.45', data: rows.map(() => 0.45), borderColor: rgba('green', 0.4), borderDash: [4, 2], pointRadius: 0 }
-  ]);
+  mkChart('ch_ov_vei', labs, [{ label: 'Vagal Efficiency (rMSSD/HR)', data: Sf((r) => r.d_vei), borderColor: rgba('blue', 1), fill: false }, hrvLimitLine('d_vei', 'good', 'Optimal', rows, 'green')]);
   mkChart('ch_ov_dfa', labs, [{ label: 'DFA α1 proxy', data: Sf((r) => r.d_dfa_proxy), borderColor: rgba('blue', 1), fill: false }]);
   // ch_ov_age (Autonomic Age) + ch_ov_map (HRV→MAP) REMOVED 2026-06-23
   // (DEX-METRIC-REMOVAL-AUDIT 🔴 — population age-regression + cuffless BP from HRV).
@@ -1373,8 +1378,8 @@ function renderAllCharts(sessionRows, sm) {
   // FREQ DOMAIN
   mkChart('ch_lfhf', labs, [
     { label: 'LF/HF', data: Sf((r) => r.d_lfhf), borderColor: rgba('orange', 1), fill: false },
-    { label: 'Lower opt (0.5)', data: rows.map(() => 0.5), borderColor: rgba('green', 0.4), borderDash: [4, 2], pointRadius: 0 },
-    { label: 'Upper opt (2.0)', data: rows.map(() => 2.0), borderColor: rgba('red', 0.4), borderDash: [4, 2], pointRadius: 0 }
+    hrvLimitLine('d_lfhf', 'lo', 'Lower opt', rows, 'green'),
+    hrvLimitLine('d_lfhf', 'hi', 'Upper opt', rows, 'red')
   ]);
   mkChart('ch_lfhf_nu', labs, [
     { label: 'HFnu', data: Sf((r) => r.d_hfnu), borderColor: rgba('green', 1), fill: false },
@@ -1409,10 +1414,7 @@ function renderAllCharts(sessionRows, sm) {
   mkChart('ch_coh_energy', labs, [{ label: 'Coherence×Energy', data: Sf((r) => r.d_coh_energy), borderColor: rgba('green', 1), fill: false }]);
   mkChart('ch_pti', labs, [{ label: 'Parasympathetic Tone Index', data: Sf((r) => r.d_pti), borderColor: rgba('teal', 1), fill: false }]);
   mkChart('ch_incoherent_stress', labs, [{ label: 'Stress×(1/Coherence)', data: Sf((r) => r.d_incoherent_stress), borderColor: rgba('orange', 1), fill: false }]);
-  mkChart('ch_vei', labs, [
-    { label: 'Vagal Efficiency (rMSSD/HR)', data: Sf((r) => r.d_vei), borderColor: rgba('blue', 1), fill: false },
-    { label: 'Optimal 0.45', data: rows.map(() => 0.45), borderColor: rgba('green', 0.4), borderDash: [4, 2], pointRadius: 0 }
-  ]);
+  mkChart('ch_vei', labs, [{ label: 'Vagal Efficiency (rMSSD/HR)', data: Sf((r) => r.d_vei), borderColor: rgba('blue', 1), fill: false }, hrvLimitLine('d_vei', 'good', 'Optimal', rows, 'green')]);
   mkChart('ch_sdi', labs, [
     { label: 'Sympathetic Dominance', data: Sf((r) => r.d_sdi), borderColor: rgba('red', 1), fill: false },
     { label: 'Balanced (1.0)', data: rows.map(() => 1.0), borderColor: rgba('yellow', 0.4), borderDash: [4, 2], pointRadius: 0 }
@@ -1458,8 +1460,8 @@ function renderAllCharts(sessionRows, sm) {
   ]);
   mkChart('ch_sd1sd2_ratio', labs, [
     { label: 'SD1/SD2', data: Sf((r) => r.d_sd1_sd2), borderColor: rgba('cyan', 1), fill: false },
-    { label: 'Lower opt (0.25)', data: rows.map(() => 0.25), borderColor: rgba('yellow', 0.4), borderDash: [4, 2], pointRadius: 0 },
-    { label: 'Upper opt (0.35)', data: rows.map(() => 0.35), borderColor: rgba('green', 0.4), borderDash: [4, 2], pointRadius: 0 }
+    hrvLimitLine('d_sd1_sd2', 'lo', 'Lower opt', rows, 'yellow'),
+    hrvLimitLine('d_sd1_sd2', 'hi', 'Upper opt', rows, 'green')
   ]);
   mkChart('ch_cvi', labs, [{ label: 'CVI (Cardiac Vagal)', data: Sf((r) => r.d_cvi), borderColor: rgba('green', 1), backgroundColor: rgba('green', 0.1), fill: true }]);
   mkChart('ch_csi', labs, [{ label: 'CSI (Cardiac Sympathetic)', data: Sf((r) => r.d_csi), borderColor: rgba('red', 1), backgroundColor: rgba('red', 0.1), fill: true }]);
@@ -1502,21 +1504,21 @@ function renderAllCharts(sessionRows, sm) {
     labs,
     [
       { label: 'VLF/HF', data: Sf((r) => r.d_vlf_hf), borderColor: rgba('purple', 1), fill: false },
-      { label: 'Threshold >3', data: rows.map(() => 3), borderColor: rgba('red', 0.4), borderDash: [4, 2], pointRadius: 0 },
+      hrvLimitLine('d_vlf_hf', 'warn', 'Threshold', rows, 'red'),
       { label: 'Spectral Asym.', data: Sf((r) => r.d_sai), borderColor: rgba('cyan', 0.8), fill: false, yAxisID: 'y2' }
     ],
     { y2: {} }
   );
   mkChart('ch_cai', labs, [
     { label: 'CAI √(SD1×SD2)', data: Sf((r) => r.d_cai), borderColor: rgba('green', 1), backgroundColor: rgba('green', 0.1), fill: true },
-    { label: 'Good (45)', data: rows.map(() => 45), borderColor: rgba('green', 0.4), borderDash: [4, 2], pointRadius: 0 },
-    { label: 'Suppressed (30)', data: rows.map(() => 30), borderColor: rgba('red', 0.4), borderDash: [4, 2], pointRadius: 0 }
+    hrvLimitLine('d_cai', 'good', 'Good', rows, 'green'),
+    hrvLimitLine('d_cai', 'warn', 'Suppressed', rows, 'red')
   ]);
 
   // COGNITIVE & RESILIENCE
   mkChart('ch_efc', labs, [
     { label: 'EFC Readiness', data: Sf((r) => r.d_efc), borderColor: rgba('green', 1), backgroundColor: rgba('green', 0.1), fill: true },
-    { label: 'Good threshold (0.55)', data: rows.map(() => 0.55), borderColor: rgba('green', 0.4), borderDash: [4, 2], pointRadius: 0 }
+    hrvLimitLine('d_efc', 'good', 'Good threshold', rows, 'green')
   ]);
   mkChart('ch_crs', labs, [{ label: 'Cardiac Resilience Score', data: Sf((r) => r.d_crs), borderColor: rgba('teal', 1), fill: false }]);
   mkChart('ch_abs', labs, [
@@ -1575,7 +1577,7 @@ function renderAllCharts(sessionRows, sm) {
     { label: 'VO2 HRV-adj', data: S('d_vo2_hrv'), borderColor: rgba('green', 1), fill: false, borderWidth: 2 },
     { label: '7d Rolling Avg', data: S('d_vo2_roll7'), borderColor: rgba('cyan', 1), fill: false, borderDash: [5, 2], borderWidth: 2 },
     { label: 'VO₂ Ground Truth', data: rows.map(() => getProfile().vo2gt), borderColor: rgba('yellow', 0.7), borderDash: [6, 3], pointRadius: 0, borderWidth: 1 },
-    { label: 'Excellent threshold (45)', data: rows.map(() => 45), borderColor: rgba('teal', 0.4), borderDash: [2, 4], pointRadius: 0, borderWidth: 1 }
+    { ...hrvLimitLine('d_vo2_hrv', 'good', 'Excellent threshold', rows, 'teal'), borderDash: [2, 4], borderWidth: 1 }
   ]);
   // VO2max delta
   mkChart('ch_vo2_delta', labs, [
@@ -1648,8 +1650,8 @@ function renderAllCharts(sessionRows, sm) {
 
   // CLINICAL
   mkChart('ch_bap', labs, [
-    { label: 'Baevsky Adaptation Potential (partial)', data: Sf((r) => r.d_bap), borderColor: rgba('orange', 1), fill: false },
-    { label: 'Good threshold (2.1)', data: rows.map(() => 2.1), borderColor: rgba('green', 0.4), borderDash: [4, 2], pointRadius: 0 }
+    { label: 'Baevsky Adaptation Potential', data: Sf((r) => r.d_bap), borderColor: rgba('orange', 1), fill: false },
+    hrvLimitLine('d_bap', 'good', 'Good threshold', rows, 'green')
   ]);
   mkChart('ch_ortho', labs, [{ label: 'Orthostatic Load (HR/SDNN)', data: Sf((r) => r.d_ortho), borderColor: rgba('red', 1), fill: false }]);
   mkChart('ch_pnn50_slope', labs, [
@@ -1675,8 +1677,8 @@ function renderAllCharts(sessionRows, sm) {
   ]);
   mkChart('ch_welfare', labs, [
     { label: 'Welfare Index', data: Sf((r) => r.d_welfare), borderColor: rgba('blue', 1), fill: false },
-    { label: 'Good (40)', data: rows.map(() => 40), borderColor: rgba('green', 0.4), borderDash: [4, 2], pointRadius: 0 },
-    { label: 'Warn (20)', data: rows.map(() => 20), borderColor: rgba('yellow', 0.4), borderDash: [4, 2], pointRadius: 0 }
+    hrvLimitLine('d_welfare', 'good', 'Good', rows, 'green'),
+    hrvLimitLine('d_welfare', 'warn', 'Warn', rows, 'yellow')
   ]);
   barChart(
     'ch_recovery_debt',

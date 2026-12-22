@@ -308,7 +308,7 @@ body.light .mob-drawer-panel{background:#FFFFFF}
   <h1 class="ph-title">Daily HRV Summaries<br><span>&amp; Readiness</span></h1>
   <p class="ph-desc">Reference for every metric HRVDex surfaces from a pre-computed daily HRV reading (Welltory-style morning check) &#x2014; definitions, formulas, expected ranges, and the evidence base behind each. The core HRV measures are the established, literature-validated ones; on them HRVDex layers trend signals, readiness composites and population projections. Companion to the reading; not a substitute for clinical evaluation.</p>
   <div style="margin:16px 0 18px;display:flex;flex-direction:column;gap:10px">
-    <div class="co co-w"><span class="co-ic">&#x26A0;&#xFE0F;</span><div><strong>Important:</strong> HRVDex consumes daily summaries from a short (typically one-minute) reading, so it inherits that protocol&#x2019;s sensitivity to posture, breathing and timing &#x2014; compare readings taken the same way each morning. Composite &#x201C;readiness&#x201D; scores are internal blends; the VO&#x2082;max projection is a population proxy, not a measurement.</div></div>
+    <div class="co co-w"><span class="co-ic">&#x26A0;&#xFE0F;</span><div><strong>Important:</strong> HRVDex consumes daily summaries from a short (typically one-minute) reading, so it inherits that protocol&#x2019;s sensitivity to posture, breathing and timing &#x2014; compare readings taken the same way each morning. Composite &#x201C;readiness&#x201D; scores are vendor scores or blends of them; the VO&#x2082;max projection is a population proxy, not a measurement.</div></div>
     <div class="ev-legend-strip">
       <span class="lg-title">Evidence</span>
       <span class="lg-item"><span class="ev-measured"></span><b>Measured</b></span><span class="sep"></span>
@@ -358,19 +358,19 @@ body.light .mob-drawer-panel{background:#FFFFFF}
 <div class="mg">
 <div class="mc">
   <div class="mh"><div class="mi"><span class="ma">rMSSD</span><span class="mf">Root Mean Square of Successive Differences</span></div><span class="mt tc">Core</span></div>
-  <p class="md">The primary parasympathetic (vagal) marker and the most stable short-reading HRV value &#x2014; HRVDex&#x2019;s headline.</p><div class="fb"><div class="fl">Formula</div><div class="ft">rMSSD = &#x221A;( mean( (NN[i+1]&#x2212;NN[i])&#xB2; ) )</div></div><div class="nt-wrap"><table class="nt"><tr><th>rMSSD (ms)</th><th>Read</th></tr><tr class="ok"><td>&gt;&#x202F;42</td><td class="nr">High vagal tone / well-recovered</td></tr><tr class="nm"><td>20&#x2013;42</td><td class="nr">Typical adult range</td></tr><tr class="cr"><td>&lt;&#x202F;20</td><td class="nr">Low &#x2014; stress / fatigue</td></tr></table></div>
+  <p class="md">The primary parasympathetic (vagal) marker and the most stable short-reading HRV value &#x2014; HRVDex&#x2019;s headline.</p><div class="fb"><div class="fl">Formula</div><div class="ft">rMSSD = &#x221A;( mean( (NN[i+1]&#x2212;NN[i])&#xB2; ) )</div></div><div class="nt-wrap"><table class="nt"><tr><th>rMSSD (ms)</th><th>Read</th></tr><tr class="ok"><td>&gt;&#x202F;35</td><td class="nr">High vagal tone / well-recovered</td></tr><tr class="nm"><td>20&#x2013;35</td><td class="nr">Typical adult range</td></tr><tr class="cr"><td>&#x2264;&#x202F;20</td><td class="nr">Low &#x2014; stress / fatigue</td></tr></table></div>
 <span class="ev-corner ev-validated" title="Validated &#x2014; RMSSD &#x2014; short-term parasympathetic HRV (Task Force 1996)"></span></div>
 <div class="mc">
   <div class="mh"><div class="mi"><span class="ma">SDNN</span><span class="mf">Standard Deviation of NN Intervals</span></div><span class="mt tc">Core</span></div>
-  <p class="md">Overall HRV across the reading &#x2014; total autonomic variability.</p><div class="fb"><div class="fl">Formula</div><div class="ft">SDNN = &#x221A;( &#x3A3;(NN&#x2212;mean)&#xB2; / (N&#x2212;1) )</div></div><div class="nt-wrap"><table class="nt"><tr><th>SDNN (ms)</th><th>Read</th></tr><tr class="ok"><td>&gt;&#x202F;50</td><td class="nr">Healthy</td></tr><tr class="nm"><td>30&#x2013;50</td><td class="nr">Moderate</td></tr><tr class="cr"><td>&lt;&#x202F;30</td><td class="nr">Reduced</td></tr></table></div>
+  <p class="md">Overall HRV across the reading &#x2014; total autonomic variability.</p><div class="fb"><div class="fl">Formula</div><div class="ft">SDNN = &#x221A;( &#x3A3;(NN&#x2212;mean)&#xB2; / (N&#x2212;1) )</div></div><div class="nt-wrap"><table class="nt"><tr><th>SDNN (ms)</th><th>Read</th></tr><tr class="ok"><td>&gt;&#x202F;60</td><td class="nr">Healthy</td></tr><tr class="nm"><td>40&#x2013;60</td><td class="nr">Moderate</td></tr><tr class="cr"><td>&#x2264;&#x202F;40</td><td class="nr">Reduced</td></tr></table></div>
 <span class="ev-corner ev-validated" title="Validated &#x2014; SDNN &#x2014; overall HRV (Task Force 1996)"></span></div>
 <div class="mc" data-tier="secondary">
   <div class="mh"><div class="mi"><span class="ma">LF/HF</span><span class="mf">Sympatho-Vagal Balance</span></div><span class="mt ta">Advanced</span></div>
-  <p class="md">Ratio of low- to high-frequency power &#x2014; historically read as sympatho-vagal balance; interpret directionally.</p><div class="fb"><div class="fl">Formula</div><div class="ft">LF/HF = LF power / HF power</div></div><div class="nt-wrap"><table class="nt"><tr><th>LF/HF</th><th>Read</th></tr><tr class="ok"><td>1&#x2013;2</td><td class="nr">Balanced</td></tr><tr class="wn"><td>&gt;&#x202F;2.5</td><td class="nr">Sympathetic-leaning</td></tr><tr class="wn"><td>&lt;&#x202F;0.5</td><td class="nr">Parasympathetic-leaning</td></tr></table></div>
+  <p class="md">Ratio of low- to high-frequency power &#x2014; historically read as sympatho-vagal balance; interpret directionally.</p><div class="fb"><div class="fl">Formula</div><div class="ft">LF/HF = LF power / HF power</div></div><div class="nt-wrap"><table class="nt"><tr><th>LF/HF</th><th>Read</th></tr><tr class="ok"><td>0.4&#x2013;2.5</td><td class="nr">Balanced</td></tr><tr class="wn"><td>&#x2265;&#x202F;2.5</td><td class="nr">Sympathetic-leaning</td></tr><tr class="wn"><td>&#x2264;&#x202F;0.4</td><td class="nr">Parasympathetic-leaning</td></tr></table></div>
 <span class="ev-corner ev-validated" title="Validated &#x2014; LF:HF &#x2014; sympatho-vagal balance (Task Force 1996)"></span></div>
 <div class="mc" data-tier="research">
   <div class="mh"><div class="mi"><span class="ma">HF n.u.</span><span class="mf">Normalised HF</span></div><span class="mt tr">Research</span></div>
-  <p class="md">High-frequency power as a share of (LF+HF) &#x2014; the parasympathetic fraction.</p><div class="fb"><div class="fl">Formula</div><div class="ft">HFnu = 100 &#xD7; HF / (LF + HF)</div></div><div class="no-norm-note">Relative measure &#x2014; compare against your own baseline; no single clinical cut-point.</div>
+  <p class="md">High-frequency power as a share of the total power without VLF &#x2014; the parasympathetic fraction.</p><div class="fb"><div class="fl">Formula</div><div class="ft">HFnu = 100 &#xD7; HF / (Total &#x2212; VLF)</div></div><div class="no-norm-note">Relative measure &#x2014; compare against your own baseline; no single clinical cut-point.</div>
 <span class="ev-corner ev-validated" title="Validated &#x2014; Normalised HF power &#x2014; parasympathetic (Task Force 1996)"></span></div>
 <div class="mc" data-tier="research">
   <div class="mh"><div class="mi"><span class="ma">SD1/SD2</span><span class="mf">Poincar&#xE9; Ratio</span></div><span class="mt tr">Research</span></div>
@@ -378,7 +378,7 @@ body.light .mob-drawer-panel{background:#FFFFFF}
 <span class="ev-corner ev-validated" title="Validated &#x2014; Poincar&#xE9; SD1/SD2 ratio &#x2014; short/long balance"></span></div>
 <div class="mc" data-tier="secondary">
   <div class="mh"><div class="mi"><span class="ma">Baevsky SI</span><span class="mf">Stress Index</span></div><span class="mt ta">Advanced</span></div>
-  <p class="md">A geometric stress index that rises with sympathetic load / autonomic rigidity.</p><div class="fb"><div class="fl">Formula</div><div class="ft">SI = AMo / (2 &#xD7; Mode &#xD7; MxDMn)</div></div><div class="nt-wrap"><table class="nt"><tr><th>Baevsky SI</th><th>Read</th></tr><tr class="ok"><td>&lt;&#x202F;150</td><td class="nr">Balanced</td></tr><tr class="wn"><td>150&#x2013;500</td><td class="nr">Elevated load</td></tr><tr class="cr"><td>&gt;&#x202F;500</td><td class="nr">High sympathetic load</td></tr></table></div>
+  <p class="md">A geometric stress index that rises with sympathetic load / autonomic rigidity.</p><div class="fb"><div class="fl">Formula</div><div class="ft">SI = AMo / (2 &#xD7; Mode &#xD7; MxDMn)</div></div><div class="nt-wrap"><table class="nt"><tr><th>Baevsky SI</th><th>Read</th></tr><tr class="ok"><td>&lt;&#x202F;150</td><td class="nr">Balanced</td></tr><tr class="wn"><td>150&#x2013;250</td><td class="nr">Elevated load</td></tr><tr class="cr"><td>&#x2265;&#x202F;250</td><td class="nr">High sympathetic load</td></tr></table></div>
 <span class="ev-corner ev-validated" title="Validated &#x2014; Baevsky stress index &#x2014; established autonomic-load index"></span></div>
 <div class="mc" data-tier="research">
   <div class="mh"><div class="mi"><span class="ma">Toichi CVI</span><span class="mf">Cardiac Vagal Index</span></div><span class="mt tr">Research</span></div>
@@ -401,15 +401,15 @@ body.light .mob-drawer-panel{background:#FFFFFF}
 <span class="ev-corner ev-heuristic" title="Heuristic &#x2014; 1 &#x2212; 0.5 &#xD7; SD1/SD2 &#x2014; no published formula, not a DFA exponent"></span></div>
 <div class="mc" data-tier="research">
   <div class="mh"><div class="mi"><span class="ma">Spectral Ent</span><span class="mf">Spectral Entropy</span></div><span class="mt tr">Research</span></div>
-  <p class="md">Entropy of the power spectrum &#x2014; how spread-out (complex) the rhythm&#x2019;s frequency content is.</p><div class="fb"><div class="fl">Formula</div><div class="ft">SE = &#x2212;&#x3A3; p(f) log p(f),  p = normalised PSD</div></div><div class="no-norm-note">Relative measure &#x2014; compare against your own baseline; no single clinical cut-point.</div>
+  <p class="md">Entropy of the three band shares &#x2014; how evenly the power is spread over VLF, LF and HF.</p><div class="fb"><div class="fl">Formula</div><div class="ft">SE = &#x2212;&#x3A3; p log p / ln 3,  p = share of VLF, LF and HF power</div></div><div class="no-norm-note">Relative measure &#x2014; compare against your own baseline; no single clinical cut-point.</div>
 <span class="ev-corner ev-emerging" title="Emerging &#x2014; Spectral entropy &#x2014; regulatory complexity"></span></div>
 <div class="mc" data-tier="secondary">
   <div class="mh"><div class="mi"><span class="ma">SDNN Z-score</span><span class="mf">SDNN vs Baseline</span></div><span class="mt ta">Advanced</span></div>
-  <p class="md">Today&#x2019;s SDNN as a z-score against your trailing 7-day baseline &#x2014; how this reading compares to your normal.</p><div class="fb"><div class="fl">Formula</div><div class="ft">SDNN Z = (SDNN &#x2212; baseline mean) / baseline SD</div></div><p class="md">Below 5 earlier days, the value shows with its count and has no colour and no alert. With 5 to 7 earlier days, about one stable day in nine is below &#x2212;1.5.</p><div class="nt-wrap"><table class="nt"><tr><th>SDNN Z</th><th>Read</th></tr><tr class="ok"><td>&gt;&#x202F;0</td><td class="nr">Above your baseline</td></tr><tr class="wn"><td>&#x2212;1 to 0</td><td class="nr">Slightly below</td></tr><tr class="cr"><td>&lt;&#x202F;&#x2212;1</td><td class="nr">Well below baseline</td></tr></table></div>
+  <p class="md">Today&#x2019;s SDNN as a z-score against your trailing 7-day baseline &#x2014; how this reading compares to your normal.</p><div class="fb"><div class="fl">Formula</div><div class="ft">SDNN Z = (SDNN &#x2212; baseline mean) / baseline SD</div></div><p class="md">Below 5 earlier days, the value shows with its count and has no colour and no alert. With 5 to 7 earlier days, about one stable day in nine is below &#x2212;1.5.</p><div class="nt-wrap"><table class="nt"><tr><th>SDNN Z</th><th>Read</th></tr><tr class="ok"><td>&gt;&#x202F;&#x2212;0.5</td><td class="nr">At or above your baseline</td></tr><tr class="nm"><td>&#x2212;1.5 to &#x2212;0.5</td><td class="nr">Below your baseline</td></tr><tr class="cr"><td>&#x2264;&#x202F;&#x2212;1.5</td><td class="nr">Well below baseline</td></tr></table></div>
 <span class="ev-corner ev-emerging" title="Emerging &#x2014; SDNN z-score vs 7-day baseline"></span></div>
 <div class="mc" data-tier="secondary">
   <div class="mh"><div class="mi"><span class="ma">HRV Momentum</span><span class="mf">ln(rMSSD) Trend</span></div><span class="mt ta">Advanced</span></div>
-  <p class="md">The slope of log-rMSSD over 14 days &#x2014; whether your HRV trend is rising or falling.</p><div class="fb"><div class="fl">Formula</div><div class="ft">Momentum = OLS slope of ln(rMSSD) over 14 d</div></div><p class="md">A direction needs a slope larger than its own error, at the 5&#x202F;% level. That level holds for independent days. When one day resembles the next, noise shows a direction more often.</p><div class="nt-wrap"><table class="nt"><tr><th>Momentum</th><th>Read</th></tr><tr class="ok"><td>&gt;&#x202F;0</td><td class="nr">Rising HRV trend</td></tr><tr class="wn"><td>&#x2248;&#x202F;0</td><td class="nr">Flat</td></tr><tr class="cr"><td>&lt;&#x202F;0</td><td class="nr">Declining trend</td></tr></table></div>
+  <p class="md">The slope of log-rMSSD over 14 days &#x2014; whether your HRV trend is rising or falling.</p><div class="fb"><div class="fl">Formula</div><div class="ft">Momentum = OLS slope of ln(rMSSD) over 14 d</div></div><p class="md">The 5&#x202F;% level holds for independent days. When one day resembles the next, noise shows a direction more often.</p><div class="nt-wrap"><table class="nt"><tr><th>Momentum</th><th>Read</th></tr><tr class="ok"><td>Rising</td><td class="nr">The slope is above 0 by more than its own error (two-sided 5 % test)</td></tr><tr class="nm"><td>No clear trend</td><td class="nr">The slope is inside its own error</td></tr><tr class="cr"><td>Falling</td><td class="nr">The slope is below 0 by more than its own error</td></tr></table></div>
 <span class="ev-corner ev-emerging" title="Emerging &#x2014; 14-day ln(rMSSD) slope &#x2014; trend signal"></span></div>
 <div class="mc" data-tier="secondary">
   <div class="mh"><div class="mi"><span class="ma">VEI (rMSSD/HR)</span><span class="mf">Vagal Efficiency</span></div><span class="mt ta">Advanced</span></div>
@@ -424,7 +424,7 @@ body.light .mob-drawer-panel{background:#FFFFFF}
 </div>
 
 <div class="rs" id="composites">
-<div class="sh"><div class="si comp">&#x1F9EE;</div><div><div class="st">Readiness Composites</div><div class="sd">Derived scores &#x2014; internal blends, directional only</div></div></div>
+<div class="sh"><div class="si comp">&#x1F9EE;</div><div><div class="st">Readiness Composites</div><div class="sd">Derived scores &#x2014; vendor scores and blends of them, directional only</div></div></div>
 <div class="co co-w"><span class="co-ic">&#x26A0;&#xFE0F;</span><div><strong>All internal composites.</strong> These scores blend the validated HRV measures above into readiness/stress/recovery signals, in the spirit of consumer HRV apps. No external validation &#x2014; read them as relative trends against your own history.</div></div>
 <div class="mg">
 <div class="mc">
@@ -441,7 +441,7 @@ body.light .mob-drawer-panel{background:#FFFFFF}
 <span class="ev-corner ev-experimental" title="Experimental &#x2014; Vendor score, read from the Welltory file &#x2014; HRVDex does not compute it"></span></div>
 <div class="mc" data-tier="secondary">
   <div class="mh"><div class="mi"><span class="ma">ANS Load</span><span class="mf">Autonomic Burden</span></div><span class="mt ta">Advanced</span></div>
-  <p class="md">A composite estimate of overall autonomic load.</p><div class="fb"><div class="fl">Method</div><div class="ft">from SI, LF/HF and HRV deficit vs baseline</div></div><div class="no-norm-note">Internal &#x2014; directional only.</div>
+  <p class="md">A composite of the vendor SNS, PSNS, Stress and Energy scores.</p><div class="fb"><div class="fl">Formula</div><div class="ft">ANS Load = SNS &#xD7; Stress / (PSNS &#xD7; Energy + 1)</div></div><div class="no-norm-note">Internal &#x2014; directional only.</div>
 <span class="ev-corner ev-heuristic" title="Heuristic &#x2014; Composite autonomic burden &#x2014; internal"></span></div>
 <div class="mc" data-tier="secondary">
   <div class="mh"><div class="mi"><span class="ma">Recov Index</span><span class="mf">Recovery vs Baseline</span></div><span class="mt ta">Advanced</span></div>
@@ -457,7 +457,7 @@ body.light .mob-drawer-panel{background:#FFFFFF}
 <span class="ev-corner ev-experimental" title="Experimental &#x2014; Vendor score, read from the Welltory file &#x2014; HRVDex does not compute it"></span></div>
 <div class="mc" data-tier="research">
   <div class="mh"><div class="mi"><span class="ma">EFC Index</span><span class="mf">Energy-Fatigue-Capacity</span></div><span class="mt tr">Research</span></div>
-  <p class="md">A readiness blend of energy, fatigue and capacity.</p><div class="fb"><div class="fl">Method</div><div class="ft">weighted blend of Energy, fatigue and HRV capacity</div></div><div class="no-norm-note">Internal &#x2014; directional only.</div>
+  <p class="md">A weighted blend of the vendor Energy, Focus and Coherence scores.</p><div class="fb"><div class="fl">Formula</div><div class="ft">EFC = (0.4 &#xD7; Energy + 0.3 &#xD7; Focus + 0.3 &#xD7; Coherence) / 100</div></div><div class="no-norm-note">Internal &#x2014; directional only.</div>
 <span class="ev-corner ev-heuristic" title="Heuristic &#x2014; Energy-fatigue-capacity readiness &#x2014; composite"></span></div>
 <div class="mc" data-tier="research">
   <div class="mh"><div class="mi"><span class="ma">ABS</span><span class="mf">Autonomic Balance Score</span></div><span class="mt tr">Research</span></div>
@@ -465,7 +465,7 @@ body.light .mob-drawer-panel{background:#FFFFFF}
 <span class="ev-corner ev-experimental" title="Experimental &#x2014; Autonomic Balance Score &#x2014; composite"></span></div>
 <div class="mc" data-tier="research">
   <div class="mh"><div class="mi"><span class="ma">Restoration Index</span><span class="mf">Recovery Composite</span></div><span class="mt tr">Research</span></div>
-  <p class="md">A composite of energy, coherence and stress as a single restoration readout.</p><div class="fb"><div class="fl">Formula</div><div class="ft">Restoration = Energy &#xD7; Coherence / Stress</div></div><div class="no-norm-note">Internal &#x2014; directional only.</div>
+  <p class="md">A composite of energy, coherence and stress as a single restoration readout.</p><div class="fb"><div class="fl">Formula</div><div class="ft">Restoration = Energy &#xD7; Coherence / (Stress + 1)</div></div><div class="no-norm-note">Internal &#x2014; directional only.</div>
 <span class="ev-corner ev-heuristic" title="Heuristic &#x2014; Energy&#xD7;Coherence/Stress &#x2014; composite"></span></div>
 <div class="mc" data-tier="research">
   <div class="mh"><div class="mi"><span class="ma">PTI</span><span class="mf">Parasympathetic Tone Index</span></div><span class="mt tr">Research</span></div>
@@ -473,7 +473,7 @@ body.light .mob-drawer-panel{background:#FFFFFF}
 <span class="ev-corner ev-experimental" title="Experimental &#x2014; Parasympathetic tone index (PSNS &#xD7; rMSSD) &#x2014; composite"></span></div>
 <div class="mc" data-tier="research">
   <div class="mh"><div class="mi"><span class="ma">Overtrain Risk</span><span class="mf">Overtraining-Risk Proxy</span></div><span class="mt tr">Research</span></div>
-  <p class="md">A directional overtraining-risk estimate from sustained autonomic load.</p><div class="fb"><div class="fl">Method</div><div class="ft">sustained low HRV + high SNS over days</div></div><div class="no-norm-note">Internal &#x2014; directional only.</div>
+  <p class="md">A directional overtraining-risk estimate from one reading. It does not follow the load over days.</p><div class="fb"><div class="fl">Formula</div><div class="ft">(SNS / PSNS) &#xD7; (100 / pNN50), limited to 500</div></div><div class="no-norm-note">Internal &#x2014; directional only.</div>
 <span class="ev-corner ev-heuristic" title="Heuristic &#x2014; SNS/PSNS load overtraining proxy &#x2014; composite"></span></div>
 </div>
 <a href="#quick-jump" class="sec-back">&#x2191; back to index</a>
@@ -485,7 +485,7 @@ body.light .mob-drawer-panel{background:#FFFFFF}
 <!-- ANS Age card REMOVED 2026-06-23 (DEX-METRIC-REMOVAL-AUDIT 🔴 — population age-regression as a personal "autonomic age"). -->
 <div class="mc" data-tier="research">
   <div class="mh"><div class="mi"><span class="ma">VO2max Est</span><span class="mf">Estimated VO&#x2082;max</span></div><span class="mt tr">Research</span></div>
-  <p class="md">An HRV-adjusted fitness estimate &#x2014; a population proxy, not a cardiopulmonary exercise test.</p><div class="fb"><div class="fl">Formula</div><div class="ft">VO&#x2082;max &#x2248; 15.3 &#xD7; (HRmax / HRrest), HRV-adjusted</div></div><div class="no-norm-note">Heuristic proxy &#x2014; track the trend, not the absolute. (ecgdex-profile.js:182-184)</div>
+  <p class="md">An HRV-adjusted fitness estimate &#x2014; a population proxy, not a cardiopulmonary exercise test.</p><div class="fb"><div class="fl">Formula</div><div class="ft">VO&#x2082;max &#x2248; 15.3 &#xD7; (HRmax / HRrest), HRV-adjusted</div></div><div class="no-norm-note">Heuristic proxy &#x2014; track the trend, not the absolute.</div>
 <span class="ev-corner ev-heuristic" title="Heuristic &#x2014; HRV-adjusted VO&#x2082;max estimate &#x2014; population proxy, not CPET"></span></div>
 <div class="mc" data-tier="research">
   <div class="mh"><div class="mi"><span class="ma">VO2 7d Avg</span><span class="mf">Rolling VO&#x2082; Baseline</span></div><span class="mt tr">Research</span></div>
@@ -506,7 +506,7 @@ body.light .mob-drawer-panel{background:#FFFFFF}
     <tr><td class="fmt-m">SD1/SD2, CAI, Toichi CVI/CSI</td><td><span style="color:var(--teal)">&#x25CF; Literature-based</span></td><td>Brennan 2001; Toichi 1997</td></tr>
     <tr><td class="fmt-m">Baevsky stress index</td><td><span style="color:var(--teal)">&#x25CF; Literature-based</span></td><td>Baevsky &amp; Chernikova</td></tr>
     <tr><td class="fmt-m">Spectral entropy, SDNN-Z, momentum, VEI</td><td><span style="color:var(--amber,#F5A623)">&#x25D0; Emerging</span></td><td>Published / personal-baseline trend signals</td></tr>
-    <tr><td class="fmt-m">HRV/Stress/Energy/readiness composites</td><td><span style="color:var(--orange,#E8714A)">&#x25CB; Experimental composite</span></td><td>HRVDex internal blends; no independent validation</td></tr>
+    <tr><td class="fmt-m">HRV/Stress/Energy/readiness composites</td><td><span style="color:var(--orange,#E8714A)">&#x25CB; Experimental composite</span></td><td>Vendor scores and HRVDex blends of them; no independent validation</td></tr>
     <tr><td class="fmt-m">DFA &#x3B1;1 proxy</td><td><span style="color:var(--orange,#E8714A)">&#x25CB; Heuristic</span></td><td>1 &#x2212; 0.5 &#xD7; SD1/SD2; no published formula</td></tr>
     <tr><td class="fmt-m">VO&#x2082;max (HRV-adjusted)</td><td><span style="color:var(--orange,#E8714A)">&#x25CB; Population-derived</span></td><td>Population projection; not a measurement.</td></tr>
   </tbody>
@@ -536,7 +536,7 @@ body.light .mob-drawer-panel{background:#FFFFFF}
     <tr><td class="fmt-m">Baevsky stress index</td><td class="nr">Baevsky &amp; Chernikova 2017</td><td>HRV</td></tr>
     <tr><td class="fmt-m">DFA &#x3B1;1 (the published exponent; HRVDex does not compute it)</td><td class="nr">Peng 1995</td><td>Nonlinear</td></tr>
     <tr><td class="fmt-m">VO&#x2082;max (HR-ratio)</td><td class="nr">Uth&#x2013;S&#xF8;rensen 2004</td><td>Projection</td></tr>
-    <tr><td class="fmt-m">HRV/Stress/readiness composites</td><td class="nr">HRVDex internal &#x2014; no external source</td><td>Internal</td></tr>
+    <tr><td class="fmt-m">HRV/Stress/readiness composites</td><td class="nr">Vendor scores (method not published) and HRVDex blends &#x2014; no external source</td><td>Internal</td></tr>
   </tbody>
 </table></div>
 <a href="#quick-jump" class="sec-back">&#x2191; back to index</a>
@@ -572,7 +572,7 @@ body.light .mob-drawer-panel{background:#FFFFFF}
 
 <div class="rs" id="acad-refs">
 <div class="sh"><div class="si clin">&#x1F4DA;</div><div><div class="st">Academic References</div><div class="sd">Primary sources for the HRV measures HRVDex surfaces</div></div></div>
-<div class="co co-w"><span class="co-ic">&#x26A0;&#xFE0F;</span><div><strong>Provenance note.</strong> Composite readiness scores are internal blends and the VO&#x2082;max projection is a population proxy, both with no external source and labelled as such. The core and nonlinear HRV measures use the verified canon below.</div></div>
+<div class="co co-w"><span class="co-ic">&#x26A0;&#xFE0F;</span><div><strong>Provenance note.</strong> The HRV, Stress, Energy and Coherence scores come from the source app, the other composites are blends of them, and the VO&#x2082;max projection is a population proxy, with no external source for either; each is labelled as such. The core and nonlinear HRV measures use the verified canon below.</div></div>
 <div class="nt-wrap"><table class="nt">
   <thead><tr><th>Method / Metric</th><th>Primary Citation</th><th>Category</th></tr></thead>
   <tbody>
@@ -583,7 +583,7 @@ body.light .mob-drawer-panel{background:#FFFFFF}
     <tr><td class="fmt-m">Baevsky stress index</td><td class="nr">Baevsky RM, Chernikova AG. <em>Heart rate variability analysis: physiological foundations and main methods.</em> Cardiometry. 2017;10:66&#x2013;76. doi: <a href="https://doi.org/10.12710/cardiometry.2017.10.6676" target="_blank" rel="noopener" style="color:var(--teal);text-decoration:none">10.12710/cardiometry.2017.10.6676</a></td><td>HRV</td></tr>
     <tr><td class="fmt-m">DFA &#x3B1;1</td><td class="nr">Peng C-K, Havlin S, Stanley HE, Goldberger AL. <em>Quantification of scaling exponents&#x2026; in nonstationary heartbeat time series.</em> Chaos. 1995;5(1):82&#x2013;87. doi: <a href="https://doi.org/10.1063/1.166141" target="_blank" rel="noopener" style="color:var(--teal);text-decoration:none">10.1063/1.166141</a></td><td>Nonlinear</td></tr>
     <tr><td class="fmt-m">VO&#x2082;max (HR-ratio method)</td><td class="nr">Uth N, S&#xF8;rensen H, Overgaard K, Pedersen PK. <em>Estimation of VO&#x2082;max from the ratio between HRmax and HRrest.</em> Eur J Appl Physiol. 2004;91(1):111&#x2013;115. doi: <a href="https://doi.org/10.1007/s00421-003-0988-y" target="_blank" rel="noopener" style="color:var(--teal);text-decoration:none">10.1007/s00421-003-0988-y</a></td><td>Projection</td></tr>
-    <tr><td class="fmt-m">HRV / Stress / Energy / readiness scores</td><td class="nr">HRVDex internal composites &#x2014; no external source. Directional only.</td><td>Internal</td></tr>
+    <tr><td class="fmt-m">HRV / Stress / Energy / readiness scores</td><td class="nr">Vendor scores, method not published &#x2014; no external source. Directional only.</td><td>Internal</td></tr>
   </tbody>
 </table></div>
 <a href="#quick-jump" class="sec-back">&#x2191; back to index</a>

@@ -185434,6 +185434,93 @@
           T.eq('bands · PLANT control: all good before the limits move', was, 'ok,good,good,ok,good,green,good');
           T.eq('bands · PLANT: hero, tile, bench card and table all follow the moved limit', now, 'warn,warn,warn,warn,warn,yellow,warn');
           T.eq('bands · PLANT: and so do the three captions', caps, 'true,true,true');
+          /* ── THE GUIDE, THE PAGE CAPTIONS AND THE DRAWN LIMITS · board #19212 F1–F4, #19191 F1–F3 ──
+             The guide held its own limits (rMSSD 42 beside a tile at 35) and a formula for scores that the
+             source app supplies. Each limit below is built from the live table, so a moved limit reds. */
+          var plain = function (html) {
+            return html
+              .replace(/<[^>]*>/g, ' ')
+              .replace(/&#x([0-9A-Fa-f]+);/g, function (_, h) {
+                return String.fromCodePoint(parseInt(h, 16));
+              })
+              .replace(/&lt;/g, '<')
+              .replace(/&gt;/g, '>')
+              .replace(/&amp;/g, '&')
+              .replace(/[\u202f\s]+/g, ' ');
+          };
+          var guide = fs.readFileSync(env.repoRoot + '/HRVDex Reference.html', 'utf8');
+          var page = fs.readFileSync(env.repoRoot + '/HRVDex.src.html', 'utf8');
+          var gRows = function (head) {
+            var t = guide.split('<table class="nt"><tr><th>' + head + '</th>')[1];
+            return t
+              ? (t.split('</table>')[0].match(/<tr class="\w+"><td>.*?<\/td>/g) || [])
+                  .map(function (r) {
+                    return /class="(\w+)"/.exec(r)[1] + ' ' + plain(r).trim();
+                  })
+                  .join(' | ')
+              : 'NO TABLE';
+          };
+          var B = JSON.parse(H.run('JSON.stringify(HRV_BANDS)'));
+          var mn = function (v) {
+            return String(v).replace('-', '−');
+          };
+          var upRows = function (b, sep) {
+            return 'ok > ' + mn(b.good) + ' | nm ' + mn(b.warn) + sep + mn(b.good) + ' | cr ≤ ' + mn(b.warn);
+          };
+          T.eq('guide · rMSSD limits are the tile limits', gRows('rMSSD (ms)'), upRows(B._rmssd, '–'));
+          T.eq('guide · SDNN limits are the tile limits', gRows('SDNN (ms)'), upRows(B._sdnn, '–'));
+          T.eq('guide · SDNN Z limits are the tile limits', gRows('SDNN Z'), upRows(B.d_sdnn_z, ' to '));
+          T.eq('guide · LF/HF limits are the tile limits', gRows('LF/HF'), 'ok ' + B.d_lfhf.lo + '–' + B.d_lfhf.hi + ' | wn ≥ ' + B.d_lfhf.hi + ' | wn ≤ ' + B.d_lfhf.lo);
+          T.eq('guide · Baevsky limits are the tile limits', gRows('Baevsky SI'), 'ok < ' + B.d_si.good + ' | wn ' + B.d_si.good + '–' + B.d_si.warn + ' | cr ≥ ' + B.d_si.warn);
+          T.eq('guide · Momentum names the tested direction and no slope limit', gRows('Momentum'), 'ok Rising | nm No clear trend | cr Falling');
+          var card = function (name) {
+            var at = guide.indexOf('<span class="ma">' + name + '</span>');
+            return at < 0 ? '' : plain(guide.slice(at, guide.indexOf('ev-corner', at)));
+          };
+          ['HRV Score', 'Stress', 'Energy', 'Coherence'].forEach(function (n) {
+            var c = card(n);
+            T.ok('guide · ' + n + ' is a vendor score with no method of ours', /its method is not published/.test(c) && !/Formula|Method|blend/.test(c), c.slice(0, 300) || 'NO CARD');
+          });
+          T.ok('guide · no source line number', !/\.js:\d+/.test(guide));
+          var chartP = function (id) {
+            var at = page.indexOf('<canvas id="' + id + '"');
+            return at < 0 ? '' : plain(page.slice(page.lastIndexOf('<p>', at), at));
+          };
+          var capWant = {
+            ch_ov_lfhf: B.d_lfhf.lo + '–' + B.d_lfhf.hi,
+            ch_lfhf: B.d_lfhf.lo + '–' + B.d_lfhf.hi,
+            ch_ov_vei: '>' + B.d_vei.good,
+            ch_vei: '>' + B.d_vei.good,
+            ch_sd1sd2_ratio: B.d_sd1_sd2.lo + '–' + B.d_sd1_sd2.hi,
+            ch_cai: '>' + B.d_cai.good + ' good · ' + B.d_cai.warn + '–' + B.d_cai.good,
+            ch_bap: 'below ' + B.d_bap.good
+          };
+          T.eq(
+            'page captions · each stated limit is the table limit',
+            Object.keys(capWant)
+              .filter(function (id) {
+                return chartP(id).indexOf(capWant[id]) < 0;
+              })
+              .map(function (id) {
+                return id + ': ' + chartP(id);
+              })
+              .join(' | '),
+            ''
+          );
+          var siCaps = (page.match(/<p>AMo50[^\n]*<\/p>/g) || []).map(plain);
+          T.ok(
+            'page captions · Baevsky has no square and the table limits',
+            siCaps.length === 2 &&
+              siCaps.every(function (c) {
+                return c.indexOf('AMo50 / (2 × Mode × MxDMn)') >= 0 && c.indexOf('<' + B.d_si.good) >= 0 && (c.indexOf('stress') < 0 || c.indexOf('>' + B.d_si.warn) >= 0);
+              }),
+            siCaps.join(' | ')
+          );
+          H.run('HRV_BANDS.d_lfhf.hi = 2.3;');
+          var line = JSON.parse(H.run('JSON.stringify(hrvLimitLine("d_lfhf", "hi", "Upper opt", [1, 2], "green"))'));
+          H.run('HRV_BANDS.d_lfhf.hi = 2.5;');
+          T.eq('drawn limits · PLANT: the line and its label follow the table', line.label + ' ' + line.data.join(), 'Upper opt (2.3) 2.3,2.3');
+
           /* JAY-HRV-4 — the number that prints is the number that is graded. */
           var h546 = hero({ _hrv: 54.603, _date: d0 });
           T.ok('HRV-4 · 54.603 prints 54.6 and is not Primed', />54\.6</.test(h546) && h546.indexOf('Primed') < 0, h546.slice(0, 300));

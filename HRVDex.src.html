@@ -938,13 +938,13 @@ body.light .topbar::after{ opacity:.25; }
       <div class="chart-card" data-cat="freq" data-tier="secondary">
         <span class="tier-pill">Advanced</span>
         <h4>LF/HF Ratio</h4>
-        <p>Sympathovagal balance. Optimal 0.5–2.0 (morning rest)</p>
+        <p>Sympathovagal balance. Optimal 0.4–2.5 (morning rest)</p>
         <canvas id="ch_ov_lfhf"></canvas>
       </div>
       <div class="chart-card" data-cat="stress" data-tier="secondary">
         <span class="tier-pill">Advanced</span>
         <h4>Baevsky Stress Index</h4>
-        <p>AMo50² / (2 × Mode × MxDMn) — classic autonomic load. Normal &lt;150</p>
+        <p>AMo50 / (2 × Mode × MxDMn) — classic autonomic load. Normal &lt;150</p>
         <canvas id="ch_ov_si"></canvas>
       </div>
       <div class="chart-card" data-cat="hrv" data-tier="secondary">
@@ -980,7 +980,7 @@ body.light .topbar::after{ opacity:.25; }
       </div>
       <div class="chart-card" data-cat="stress">
         <h4>Baevsky Stress Index (SI)</h4>
-        <p>AMo50² / (2 × Mode × MxDMn) — classic autonomic load. Normal &lt;150, stress &gt;200</p>
+        <p>AMo50 / (2 × Mode × MxDMn) — classic autonomic load. Normal &lt;150, stress &gt;250</p>
         <canvas id="ch_si"></canvas>
       </div>
       <div class="chart-card" data-cat="hrv">
@@ -1016,7 +1016,7 @@ body.light .topbar::after{ opacity:.25; }
     <div class="chart-grid">
       <div class="chart-card" data-cat="freq">
         <h4>LF/HF Ratio</h4>
-        <p>SNS/PSNS balance. Optimal 0.5–2.0 (morning rest)</p>
+        <p>SNS/PSNS balance. Optimal 0.4–2.5 (morning rest)</p>
         <canvas id="ch_lfhf"></canvas>
       </div>
       <div class="chart-card">
@@ -1072,7 +1072,7 @@ body.light .topbar::after{ opacity:.25; }
       </div>
       <div class="chart-card" data-cat="hrv">
         <h4>Vagal Efficiency Index = rMSSD / HR</h4>
-        <p>HR-corrected parasympathetic output. Optimal &gt;0.5</p>
+        <p>HR-corrected parasympathetic output. Optimal &gt;0.45</p>
         <canvas id="ch_vei"></canvas>
       </div>
       <div class="chart-card">
@@ -1144,7 +1144,7 @@ body.light .topbar::after{ opacity:.25; }
     <div class="chart-grid">
       <div class="chart-card" data-cat="fitness">
         <h4>Baevsky Adaptation Potential</h4>
-        <p>0.011×HR + 0.014×age <strong>(HR+Age component only)</strong> — full formula needs SBP/DBP. Trend direction valid; absolute threshold not applicable without BP input.</p>
+        <p>0.011×HR + 0.014×age + 0.008×SBP + 0.014×DBP − 0.009×weight − 0.009×height − 0.27. Good below 2.1. No value is shown until you enter each profile term.</p>
         <canvas id="ch_bap"></canvas>
       </div>
       <div class="chart-card">
@@ -1218,7 +1218,7 @@ body.light .topbar::after{ opacity:.25; }
       </div>
       <div class="chart-card">
         <h4>SD1/SD2 Ratio</h4>
-        <p>0.25–0.35 = typical resting; &lt;0.25 = LF/sympathetic dominance; &gt;0.5 = vagal dominant</p>
+        <p>0.2–0.5 = typical resting; &lt;0.2 = LF/sympathetic dominance; &gt;0.5 = vagal dominant</p>
         <canvas id="ch_sd1sd2_ratio"></canvas>
       </div>
       <div class="chart-card">
