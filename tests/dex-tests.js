@@ -63012,6 +63012,104 @@
       T.eq('all of them leaves no run', JSON.stringify(P.sequenceRuns(2, null, [true, true])), '[]');
     });
 
+    group(
+      'PpgDex — a short record, a session mean and refused beats take no grade, and a lost run leaves the perfusion index (Jay PPG-1 to PPG-5)',
+      'ppgdex-profile · gradeHold · restingHold · sdnnGrade · durText; ppgdex-dsp · perfWindow',
+      (T) => {
+        const PF = env.PPGProfile;
+        const DPr = env.DexProfile;
+        const ready = !!(PF && typeof PF.gradeHold === 'function' && DPr && typeof DPr._setStore === 'function');
+        T.ok('PPGProfile publishes the four rules, and the shared store is in this lane', ready);
+        if (!ready) return;
+        // PPG-1 · the grade of a record under 5 min
+        T.eq('a record under 5 min takes no grade, and the note names the floor', PF.gradeHold({ tier: 'ultra-short' }), 'needs ≥5 min');
+        T.eq('CONTROL · a 5 min record is graded', PF.gradeHold({ tier: 'short' }), null);
+        T.eq('CONTROL · an overnight record is graded', PF.gradeHold({ tier: 'overnight' }), null);
+        // PPG-2 · the session mean as a resting rate
+        const ok = { durSec: 600, dispHr: 60, dispRm: 32, hrvLowConfidence: false, tier: 'short' };
+        T.eq('CONTROL · 10 min, 60 bpm, no flag: the record may stand in for a resting rate', PF.restingHold(ok), null);
+        T.ok('a 3 s record may not', /under 5 min/.test(String(PF.restingHold(Object.assign({}, ok, { durSec: 3 })))));
+        T.ok('a record with no duration may not: an absent duration is not 5 min', /under 5 min/.test(String(PF.restingHold({ dispHr: 60 }))));
+        T.ok('a low-confidence record may not', /low-confidence/.test(String(PF.restingHold(Object.assign({}, ok, { hrvLowConfidence: true })))));
+        T.ok('a record at 180 bpm may not', /outside 40 to 100/.test(String(PF.restingHold(Object.assign({}, ok, { dispHr: 180 })))));
+        T.ok('a record at 31 bpm may not', /outside 40 to 100/.test(String(PF.restingHold(Object.assign({}, ok, { dispHr: 31 })))));
+        const appSrc = (env.sources && env.sources['ppgdex-app.js']) || '';
+        T.ok('the app grades a rate "bad" at the same two limits', /v < 40 \? 'bad' : v <= 90 \? 'ok' : v <= 100 \? 'warn' : 'bad'/.test(appSrc));
+        T.eq('the two limits are inside the range', JSON.stringify([PF.rateBad(40), PF.rateBad(100), PF.rateBad(39.9), PF.rateBad(100.1), PF.rateBad(null)]), '[false,false,true,true,false]');
+        const mem = {};
+        DPr._setStore({ getItem: (k) => (k in mem ? mem[k] : null), setItem: (k, v) => void (mem[k] = String(v)), removeItem: (k) => void delete mem[k] });
+        const realSet = DPr.setDetected;
+        const realPre = DPr.prefillFrom;
+        const calls = [];
+        DPr.setDetected = (m) => void calls.push(['set', m.hrRest]);
+        DPr.prefillFrom = (m) => void calls.push(['pre', m.hrRest]);
+        let a, b, c, d;
+        try {
+          a = PF.personalize(Object.assign({}, ok));
+          const afterOk = calls.length;
+          T.eq('CONTROL · the 10 min record publishes its rate to the detected tier and to the saved profile', JSON.stringify(calls), '[["set",60],["pre",60]]');
+          b = PF.personalize(Object.assign({}, ok, { dispHr: 180 }));
+          c = PF.personalize(Object.assign({}, ok, { durSec: 3, tier: 'ultra-short', dispHr: 58 }));
+          d = PF.personalize(Object.assign({}, ok, { hrvLowConfidence: true, dispHr: 48 }));
+          T.eq('the 180 bpm record, the 3 s record and the low-confidence record publish nothing', calls.length, afterOk);
+        } finally {
+          DPr.setDetected = realSet;
+          DPr.prefillFrom = realPre;
+        }
+        T.eq(
+          'the surfaces can tell the three: the basis is the session mean',
+          JSON.stringify([a.rhrBasis, b.rhrBasis, c.rhrBasis, d.rhrBasis]),
+          '["record","session-mean","session-mean","session-mean"]'
+        );
+        T.eq('the value stays beside the reason', JSON.stringify([b.autoRHR, c.autoRHR, d.autoRHR]), '[180,58,48]');
+        T.ok('each held record names its reason, and the clean one names none', a.rhrHoldReason === null && !!b.rhrHoldReason && !!c.rhrHoldReason && !!d.rhrHoldReason);
+        // PPG-3 · the SDNN grade reads the published basis
+        const sd = (o) => PF.sdnnGrade(Object.assign({ tier: 'short', sdnnRobust: 125.2, sdnnRobustBasis: 'ungated-fallback', rmssd: 32, hrvLowConfidence: false }, o));
+        T.eq('CONTROL · ungated epochs with an rMSSD and no flag keep the grade', sd({}).hold, null);
+        T.ok('...and the caption does not call ungated epochs robust', !/robust/.test(sd({}).basis) && /not quality-gated/.test(sd({}).basis));
+        T.ok('CONTROL · gated epochs keep the word', /^robust/.test(sd({ sdnnRobustBasis: 'gated' }).basis));
+        T.ok('ungated epochs with the rMSSD refused take no grade', /no rMSSD/.test(String(sd({ rmssd: null }).hold)));
+        T.eq('CONTROL · gated epochs with the rMSSD refused keep the grade: the gate examined those beats', sd({ rmssd: null, sdnnRobustBasis: 'gated' }).hold, null);
+        T.ok('the low-confidence flag removes the grade with an rMSSD present', /low confidence/.test(String(sd({ hrvLowConfidence: true }).hold)));
+        T.eq('a record under 5 min keeps its older note', sd({ tier: 'ultra-short' }).hold, 'needs ≥5 min');
+        // PPG-5 · the duration names the cut
+        const cut = { durMin: 21.2, durSec: 1270, settle: { applied: true, startSec: 270, endSec: 1540, recordedDurSec: 1800 } };
+        T.eq('a cut record reads the analysed span of the recorded span', PF.durText(cut), '21.2 of 30 min analysed');
+        T.eq('...in hours when the file is long', PF.durText({ durMin: 111.2, durSec: 6670, settle: { applied: true, startSec: 270, endSec: 6940, recordedDurSec: 7200 } }), '1.9 of 2.0 h analysed');
+        T.eq('CONTROL · a record with no cut reads as before', PF.durText({ durMin: 10, durSec: 600, settle: { applied: false, recordedDurSec: 600 } }), '10 min');
+        T.eq('CONTROL · a record with no settle block reads as before', PF.durText({ durMin: 120, durSec: 7200 }), '2.0 h');
+        T.eq('the start of the analysed span is published for the table note', PF.settleCut(cut).startSec, 270);
+        // PPG-4 · the perfusion index leaves out a lost run and the filter edge beside it
+        const P = env.PPGDSP;
+        const file = (secs, deadFromSec) => {
+          const fs = 55;
+          const out = ['Phone timestamp;sensor timestamp [ns];channel 0;channel 1;channel 2;ambient'];
+          for (let i = 0; i < Math.round(secs * fs); i++) {
+            const ms = Math.round((i * 1000) / fs);
+            const ts = new Date(Date.UTC(2026, 6, 1, 0, 0, 0) + ms).toISOString().replace('T', ' ').slice(0, 23);
+            const ph = (i / fs) % 1;
+            const w = Math.exp(-(((ph - 0.15) / 0.07) ** 2)) + 0.35 * Math.exp(-(((ph - 0.42) / 0.1) ** 2));
+            const v = deadFromSec == null || i / fs < deadFromSec ? 300000 - 3000 * w : 0;
+            out.push(ts + ';' + ms * 1000000 + ';' + Math.round(v) + ';' + Math.round(v * 1.02) + ';' + Math.round(v * 1.04) + ';' + (v ? 1000 : 0));
+          }
+          return out.join('\n');
+        };
+        const full = P.analyze(P.parsePPG(file(600, null), undefined), null);
+        const half = P.analyze(P.parsePPG(file(600, 300), undefined), null);
+        T.ok(
+          'ANTI-VACUITY · the half-lost record still has a beat train and half an envelope',
+          half.nBeats > 200 && half.coveragePct > 45 && half.coveragePct < 55,
+          'nBeats=' + half.nBeats + ' cov=' + half.coveragePct
+        );
+        T.ok('CONTROL · the whole record has a finite perfusion index', Number.isFinite(full.perfusionIndex) && full.perfusionIndex > 0, 'pi=' + full.perfusionIndex);
+        T.ok(
+          'the same pulse with a lost second half reads the same perfusion index (it read about tenfold)',
+          Math.abs(half.perfusionIndex - full.perfusionIndex) <= 0.1 * full.perfusionIndex,
+          'half=' + half.perfusionIndex + ' full=' + full.perfusionIndex
+        );
+      }
+    );
+
     /* ── INSUFFICIENT INPUT REFUSES; IT DOES NOT REPORT ZERO (Clock Contract §2.6) ──────────────
        §2.6 says a missing stamp must be visible, never fabricated. The PARSER honours that. The
        statistical and spectral paths never inherited it: below their minimum-N guards they returned
@@ -140782,9 +140880,12 @@
       if (typeof Pp !== 'string') return;
 
       var pc = Pp;
-      T.ok('the kept series is cut where a dropped interval sits, and the first interval is vacuous', /if\s*\(j === nn\.length \|\| adj\[j\] === false\)\s*\{/.test(pc));
+      T.ok('the kept series is cut where a dropped interval sits, and the first interval is vacuous', /if \(j < n && !out && !\(adj && adj\[j\] === false\)\) continue;/.test(pc));
       T.ok('DFA alpha-1 goes through the segmented estimator, not the whole-record one', /const _dfaSeg = nn\.length \? dfaAlpha1Segmented\(nn, _seqRuns\) : null;/.test(pc));
-      T.ok('sample entropy likewise, with the tolerance scaled to the series it was handed', /const _seSeg = nn\.length \? sampEnSegmented\(nn, _seqRuns, 2, 0\.2 \* std\(nn\)\) : null;/.test(pc));
+      T.ok(
+        'sample entropy likewise, with the tolerance scaled to the series it was handed',
+        /const _seSeg = nn\.length \? sampEnSegmented\(nn, _seqRuns, 2, 0\.2 \* std\(nn\.filter\(\(_, i\) => !spansOmit\[i\]\)\)\) : null;/.test(pc)
+      );
       T.ok('the whole-record refusal is GONE — one drop no longer nulls the night (27 of 27 corpus nights carry one)', pc.indexOf('hasSequenceGap') === -1);
     });
 
