@@ -3573,3 +3573,153 @@ def test_the_envelope_names_a_device_that_ignored_the_requested_rate():
     )
     provenance = envelopes[0].to_dict()["provenance"]
     assert (provenance["requested_interval_ms"], provenance["observed_interval_ms"]) == (160, 40)
+
+
+# ── each end step of a session has its own guard (Dipper U21-1, U21-3) ──────────────────────────────────
+
+
+class _EndSink:
+    """A sink that records its close, and that can fail to close."""
+
+    def __init__(self, error=None):
+        self.closes, self.error = 0, error
+
+    def open(self, *_a):
+        pass
+
+    def on_batch(self, _batch):
+        pass
+
+    def close(self):
+        self.closes += 1
+        if self.error is not None:
+            raise self.error
+
+
+class _EndEvents:
+    """The smallest event recorder that the pump accepts. Its close can fail."""
+
+    data_ids: tuple = ()
+
+    def __init__(self, error=None):
+        self.marks, self.error, self.closes = [], error, 0
+
+    def mark_trigger(self, which):
+        self.marks.append(which)
+
+    def note(self, *_a):
+        pass
+
+    note_subscribed = note
+
+    def snapshot(self):
+        return {"events_subscribe": "made-up"}
+
+    def close(self):
+        self.closes += 1
+        if self.error is not None:
+            raise self.error
+
+
+def _one_session(tracker, day, sinks, events=None):
+    """Two frames that touch, from 03:00 on the day."""
+    frames = [_data_at(f"{day}T03:00:00.000Z"), _data_at(f"{day}T03:00:00.400Z")]
+    dev = FakeDev(_handshake() + [_ack()] + frames)
+    tracker.note_start()
+    kw = {} if events is None else {"events": events}
+    return _run(
+        CS.stream_to_bus(
+            FakeBus(),
+            dev.write,
+            dev.recv_frame,
+            PAIR_KEY,
+            "cid",
+            cipher_factory=_identity_factory,
+            max_batches=2,
+            extra_sinks=sinks,
+            continuity=tracker,
+            **kw,
+        )
+    )
+
+
+def test_a_sink_that_fails_to_close_does_not_stop_the_end_of_the_session(caplog):
+    import cpap_continuity
+
+    tracker = cpap_continuity.ContinuityTracker()
+    bad, good, events = _EndSink(OSError(28, "disk is full")), _EndSink(), _EndEvents(OSError(5, "made up"))
+    with caplog.at_level(logging.INFO, logger="tepna.cpap"):
+        assert _one_session(tracker, "2026-01-10", [bad, good], events) == 2, "the pump keeps its result"
+    assert (bad.closes, good.closes, events.closes) == (1, 1, 1), "each resource got its own close"
+    line = next(r for r in caplog.records if "gap accounting" in r.getMessage())
+    assert line.levelno == logging.WARNING
+    assert "'sink_errors': 1" in line.getMessage(), "the sink counts, and the recorder is not a sink"
+    said = [r for r in caplog.records if "did not close" in r.getMessage()]
+    assert [r.args[0] for r in said] == ["_EndSink", "_EndEvents"]
+    assert all(r.levelno == logging.ERROR and r.exc_info for r in said)
+    # The next night starts 24 h later. The tracker was told that the first one ended, so it owes nothing.
+    _one_session(tracker, "2026-01-11", [])
+    assert tracker.stalls == 0
+
+
+def test_CONTROL_a_session_whose_sinks_close_counts_no_error(caplog):
+    import cpap_continuity
+
+    good = _EndSink()
+    with caplog.at_level(logging.INFO, logger="tepna.cpap"):
+        _one_session(cpap_continuity.ContinuityTracker(), "2026-01-10", [good])
+    line = next(r for r in caplog.records if "gap accounting" in r.getMessage())
+    assert good.closes == 1 and line.levelno == logging.INFO and "'sink_errors': 0" in line.getMessage()
+    assert not [r for r in caplog.records if "did not close" in r.getMessage()]
+
+
+def test_a_start_that_fails_after_the_connect_closes_the_link_and_the_sinks():
+    """The AS11 allows one link. A link that no session owns declines each later user of the CPAP."""
+
+    async def go():
+        connect, seen = _connector()
+        raw = _EndSink()
+
+        def no_edf():
+            raise OSError(28, "disk is full")
+
+        c = CS.LiveStreamController(
+            _ControllerBus(),
+            connect,
+            _creds,
+            _idle_devices,
+            pump=_pump_that_ends,
+            raw_record_factory=lambda: raw,
+            edf_sink_factory=no_edf,
+        )
+        for n in (1, 2):
+            with pytest.raises(OSError, match="disk is full"):
+                await c.op("start")
+            assert seen == {"connected": n, "disconnected": n}
+            assert c._disconnect is None and c._stop is None and not c._running()
+            assert raw.closes == n, "the sink that opened first is closed, and only the one of this start"
+
+    _run(go())
+
+
+def test_a_start_that_fails_keeps_its_own_error_when_the_link_also_fails_to_close(caplog):
+    async def go():
+        async def connect():
+            async def disconnect():
+                raise RuntimeError("adapter gone")
+
+            return None, None, disconnect
+
+        def no_events():
+            raise OSError(28, "disk is full")
+
+        c = CS.LiveStreamController(
+            _ControllerBus(), connect, _creds, _idle_devices, pump=_pump_that_ends, events_factory=no_events
+        )
+        with pytest.raises(OSError, match="disk is full"):
+            await c.op("start")
+        assert c._disconnect is None
+
+    _run(go())
+    said = [r for r in caplog.records if "did not close after a start that failed" in r.getMessage()]
+    assert len(said) == 1 and said[0].levelno == logging.WARNING and "adapter gone" in str(said[0].exc_info[1])
