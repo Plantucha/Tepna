@@ -34,6 +34,8 @@ RING = nc.Device("ring", "Wellue O2Ring-S", "AA:BB:CC:DD:EE:01")
 H10 = nc.Device("H10", "Polar H10 ABCD1234", "AA:BB:CC:DD:EE:02")
 SENSE = nc.Device("Sense", "Polar Sense EFGH5678", "AA:BB:CC:DD:EE:03")
 DEVICES = [RING, H10, SENSE]
+# check 9 with no occurrence number above 8: each timeout has its line
+NO_HIDDEN = {"not_placed": 0, "lower_bound": False}
 
 
 def sidecar(label, deltas, rows=None):
@@ -933,7 +935,7 @@ def test_check9_counts_only_the_timeouts_the_h10_address_claims():
         (at(0, 20), "AA:BB:CC:DD:EE:02 some other line"),
     ]
     v, lines = nc.check_h10_connect_rate(capture, DEVICES, 13)
-    assert v["status"] == "PASS" and v["result"] == {"total": 2, "worst_hour": 2, "hours_over": 0}
+    assert v["status"] == "PASS" and v["result"] == {**NO_HIDDEN, "total": 2, "worst_hour": 2, "hours_over": 0}
     assert lines == ["- 11-01 23:00: 2"]
     assert v["criterion"]["threshold"] == 19 and v["criterion"]["direction"] == "lte"
     both_halves(v)
@@ -947,7 +949,7 @@ def test_check9_fails_at_twenty_timeouts_in_one_clock_hour_and_passes_at_ninetee
 
     assert rate(19)["status"] == "PASS"
     bad = rate(20)
-    assert bad["status"] == "FAIL" and bad["result"] == {"total": 20, "worst_hour": 20, "hours_over": 1}
+    assert bad["status"] == "FAIL" and bad["result"] == {**NO_HIDDEN, "total": 20, "worst_hour": 20, "hours_over": 1}
     assert "1 hour(s) at or above 20" == bad["reason"]
     both_halves(bad)
 
@@ -1317,14 +1319,24 @@ def test_check8_keeps_everything_after_the_unit_prefix_of_a_links_line():
     assert v["result"] == {"restarts": 1, "in_worn_hours": 1}
 
 
-def test_check8_keeps_a_links_line_that_carries_no_unit_prefix_whole():
+def test_check8_reads_no_line_that_carries_no_run_tag():
+    """Board #19510, U31-1: a line with no process number belongs to no run, so no restart reads it."""
     system = [
         (at(23, 0), f"{nc.MARK_UPDATE} {nc.MARK_UPDATE_LINKS} ring on charger"),
         (at(23, 1), f"{nc.MARK_UPDATE}[901]: daemon restarted on tepna-capture.service"),
     ]
     v, lines = nc.check_update_restart(system)
-    assert lines == ["- 23:01:00 restart on `tepna` · tepna-update.sh BLE links: ring on charger"]
-    assert v["result"] == {"restarts": 1, "in_worn_hours": 0} and v["status"] == "PASS"
+    assert lines == ["- 23:01:00 restart on `tepna` · no links line"]
+    assert v["result"] == {"restarts": 1, "in_worn_hours": 1} and v["status"] == "FAIL"
+
+
+def test_check8_keeps_the_whole_text_of_a_links_line_after_its_tag():
+    system = [
+        (at(23, 0), f"{nc.MARK_UPDATE}[901]: {nc.MARK_UPDATE_LINKS} [ring]: on charger"),
+        (at(23, 1), f"{nc.MARK_UPDATE}[901]: daemon restarted on tepna-capture.service"),
+    ]
+    _v, lines = nc.check_update_restart(system)
+    assert lines == ["- 23:01:00 restart on `tepna` · BLE links: [ring]: on charger"]
 
 
 def test_check8_reads_a_restart_at_exactly_twenty_one_hundred_as_a_worn_hour():
@@ -1348,7 +1360,7 @@ def test_check9_reports_a_worst_hour_of_zero_when_no_line_names_the_h10():
     `None` the report cannot print, and not the 1 a default would invent (§∅)."""
     v, lines = nc.check_h10_connect_rate([(at(23, 0), "something else entirely")], DEVICES, 13)
     both_halves(v)
-    assert v["result"] == {"total": 0, "worst_hour": 0, "hours_over": 0} and v["status"] == "PASS"
+    assert v["result"] == {**NO_HIDDEN, "total": 0, "worst_hour": 0, "hours_over": 0} and v["status"] == "PASS"
     assert lines == ["- no H10 connect timeout in the window"]
 
 
@@ -1607,3 +1619,119 @@ def test_a_journal_line_that_is_neither_an_open_nor_a_close_leaves_the_pull_open
     # and the mark the other close spelling names closes it too
     capture[2] = (at(23, 10), f"AA:BB:CC:DD:EE:02 {nc.MARK_PULL_CLOSE[1]}")
     assert nc.pull_spans(capture) == [(at(23, 0), at(23, 10))]
+
+
+# ── check 8 · each update run has its own lines (board #19510, U31-1) ───────────────────────────────
+DEFERRAL = "deferred — a device is recording; the daemon keeps the old code until the box is idle"
+RESTARTED = "daemon restarted on tepna-capture.service"
+
+
+def test_check8_does_not_excuse_a_forced_restart_after_a_deferral_line():
+    system = [
+        (at(22, 35), f"{nc.MARK_UPDATE}[900]: {DEFERRAL}"),
+        (at(23, 30), f"{nc.MARK_UPDATE}[950]: forcing a restart despite: recording"),
+        (at(23, 30, 8), f"{nc.MARK_UPDATE}[950]: {RESTARTED}"),
+    ]
+    v, lines = nc.check_update_restart(system)
+    assert v["status"] == "FAIL" and v["result"] == {"restarts": 1, "in_worn_hours": 1}
+    assert lines == ["- 23:30:08 restart on `tepna` · no links line"]
+
+
+def test_check8_does_not_read_the_deferral_line_as_the_idle_line_in_one_run():
+    system = [
+        (at(23, 30), f"{nc.MARK_UPDATE}[950]: {DEFERRAL}"),
+        (at(23, 30, 8), f"{nc.MARK_UPDATE}[950]: {RESTARTED}"),
+    ]
+    assert nc.check_update_restart(system)[0]["result"] == {"restarts": 1, "in_worn_hours": 1}
+
+
+@pytest.mark.parametrize("fact", [nc.MARK_UPDATE_IDLE, f"{nc.MARK_UPDATE_LINKS} ring on charger"])
+def test_check8_does_not_carry_a_fact_of_one_run_to_the_restart_of_the_next_run(fact):
+    system = [
+        (at(22, 35), f"{nc.MARK_UPDATE}[900]: {fact}"),
+        (at(23, 30), f"{nc.MARK_UPDATE}[950]: {RESTARTED}"),
+    ]
+    v, lines = nc.check_update_restart(system)
+    assert v["result"] == {"restarts": 1, "in_worn_hours": 1}
+    assert lines == ["- 23:30:00 restart on `tepna` · no links line"]
+
+
+def test_check8_keeps_the_facts_of_a_run_across_a_line_of_a_different_process():
+    system = [
+        (at(23, 30), f"{nc.MARK_UPDATE}[950]: {nc.MARK_UPDATE_IDLE}"),
+        (at(23, 30, 2), f"{nc.MARK_UPDATE}[951]: 42 bundle(s): 42 already current"),
+        (at(23, 30, 8), f"{nc.MARK_UPDATE}[950]: {RESTARTED}"),
+    ]
+    assert nc.check_update_restart(system)[0]["result"] == {"restarts": 1, "in_worn_hours": 0}
+
+
+def test_check8_uses_the_idle_line_of_a_run_for_one_restart_only():
+    system = [
+        (at(23, 30), f"{nc.MARK_UPDATE}[950]: {nc.MARK_UPDATE_IDLE}"),
+        (at(23, 30, 8), f"{nc.MARK_UPDATE}[950]: {RESTARTED}"),
+        (at(23, 40), f"{nc.MARK_UPDATE}[950]: {RESTARTED}"),
+    ]
+    assert nc.check_update_restart(system)[0]["result"] == {"restarts": 2, "in_worn_hours": 1}
+
+
+# ── check 9 · a line is not one timeout (board #19510, U31-2) ───────────────────────────────────────
+def _timeouts(numbers_at):
+    """Journal rows as the daemon writes them: occurrence 1 has no number in its line."""
+    rows = []
+    for when, n in numbers_at:
+        tail = "" if n == 1 else f" (occurrence {n} of this condition this run)"
+        rows.append((when, f"H10 AA:BB:CC:DD:EE:02 {nc.MARK_H10_TIMEOUT}{tail}"))
+    return nc.check_h10_connect_rate(rows, DEVICES, 13)
+
+
+def test_the_line_before_each_occurrence_number_follows_the_rule_of_the_daemon():
+    pairs = {1: 0, 2: 1, 9: 8, 25: 9, 50: 25, 75: 50, 100: 75, 200: 100, 300: 200}
+    assert {n: nc._logged_before(n) for n in pairs} == pairs
+
+
+def test_check9_passes_when_each_timeout_of_a_run_has_its_line():
+    v, lines = _timeouts([(at(23, i), i) for i in range(1, 9)])
+    assert v["status"] == "PASS"
+    assert v["result"] == {**NO_HIDDEN, "total": 8, "worst_hour": 8, "hours_over": 0}
+    assert lines == [f"- {at(23, 0):%m-%d} 23:00: 8"]
+
+
+def test_check9_is_unknown_when_a_run_reached_occurrence_nine():
+    """After the line of occurrence 9, the next line is at 25. Up to 15 timeouts have no line."""
+    v, lines = _timeouts([(at(23, i), i) for i in range(1, 10)])
+    assert v["status"] == "UNKNOWN"
+    assert v["reason"] == "the journal holds fewer lines than timeouts, so the count is a lower bound"
+    assert v["result"] == {"total": 9, "worst_hour": 9, "hours_over": 0, "not_placed": 0, "lower_bound": True}
+    assert lines[-1] == "- a run reached occurrence 9, so its count is a lower bound"
+    both_halves(v)
+
+
+def test_check9_counts_the_timeouts_with_no_line_in_the_hour_that_holds_both_lines():
+    v, lines = _timeouts([*((at(23, i), i) for i in range(1, 10)), (at(23, 40), 25)])
+    assert v["status"] == "FAIL" and v["reason"] == "1 hour(s) at or above 20"
+    assert v["result"] == {"total": 25, "worst_hour": 25, "hours_over": 1, "not_placed": 0, "lower_bound": True}
+    assert lines[0] == f"- {at(23, 0):%m-%d} 23:00: 25"
+
+
+def test_check9_places_no_timeout_in_an_hour_when_the_two_lines_are_in_different_hours():
+    v, lines = _timeouts([*((at(22, 50 + i), i) for i in range(1, 10)), (at(23, 40), 25)])
+    assert v["status"] == "UNKNOWN"
+    assert v["result"] == {"total": 25, "worst_hour": 9, "hours_over": 0, "not_placed": 15, "lower_bound": True}
+    assert "- 15 timeout(s) with no line and no known hour" in lines
+
+
+def test_check9_places_no_timeout_when_the_line_before_is_not_in_the_window():
+    v, _ = _timeouts([(at(23, 40), 200)])
+    assert v["status"] == "UNKNOWN"
+    assert v["result"] == {"total": 100, "worst_hour": 1, "hours_over": 0, "not_placed": 99, "lower_bound": True}
+
+
+def test_check9_reads_a_second_run_after_a_daemon_restart_from_one_again():
+    v, _ = _timeouts([*((at(23, i), i) for i in range(1, 9)), *((at(23, 20 + i), i) for i in range(1, 4))])
+    assert v["status"] == "PASS"
+    assert v["result"] == {**NO_HIDDEN, "total": 11, "worst_hour": 11, "hours_over": 0}
+
+
+def test_check9_keeps_unknown_when_a_later_run_is_short():
+    v, _ = _timeouts([*((at(22, 40 + i), i) for i in range(1, 10)), (at(23, 30), 1)])
+    assert v["status"] == "UNKNOWN" and v["result"]["total"] == 10
