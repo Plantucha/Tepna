@@ -169,26 +169,36 @@ def write_series(path: str, header: dict, measures) -> None:
         fh.write(b"\n]}\n")
 
 
+def why_unread(path: str) -> str:
+    return "empty" if os.path.getsize(path) == 0 else "unknown-layout"
+
+
+def series_id(path: str, mz: Measure, offset_min: int) -> str:
+    """A UUID from the content, so the same file gives the same identifier each time."""
+    with open(path, "rb") as fh:
+        digest = hashlib.file_digest(fh, "sha256").hexdigest()
+    return str(uuid.uuid5(uuid.NAMESPACE_OID, f"{digest} {mz.schema} {mz.version} {offset_min}"))
+
+
+def tally(mz: Measure, out: str | None, points, gone: Counter) -> dict:
+    return {"schema": mz.schema, "file": out, "measures": len(points), **dict(sorted(gone.items()))}
+
+
 def export_file(path: str, lay: Layout, out_dir: str, offset_min: int) -> dict:
     """One stream file → one series for each measure that has a reading."""
     name = os.path.basename(path)
     entry: dict = {"source": name, "refused": None, "series": []}
     read = read_measures(path, lay)
     if read is None:
-        entry["refused"] = "empty" if os.path.getsize(path) == 0 else "unknown-layout"
+        entry["refused"] = why_unread(path)
         return entry
     got, lost, entry["rows"] = read
-    with open(path, "rb") as fh:
-        digest = hashlib.file_digest(fh, "sha256").hexdigest()
     for mz, points, gone in zip(lay.measures, got, lost):
         out = f"{os.path.splitext(name)[0]}_{mz.schema}.json" if points else None
-        entry["series"].append(
-            {"schema": mz.schema, "file": out, "measures": len(points), **dict(sorted(gone.items()))}
-        )
+        entry["series"].append(tally(mz, out, points, gone))
         if out:
             header = {
-                # from the content, so the same file gives the same identifier each time
-                "uuid": str(uuid.uuid5(uuid.NAMESPACE_OID, f"{digest} {mz.schema} {mz.version} {offset_min}")),
+                "uuid": series_id(path, mz, offset_min),
                 "schema_id": {"namespace": "omh", "name": mz.schema, "version": mz.version},
                 "source_creation_date_time": iso(points[0][0], offset_min),
                 "modality": "sensed",
@@ -205,6 +215,19 @@ def recorded_offset_min(night: str) -> int | None:
     return None if rec is None else round(-rec["offset_sec"] / 60)
 
 
+def write_manifest(out_dir: str, kind: str, night: str, offset_min: int, offset_from: str, files: list) -> dict:
+    manifest = {
+        "schema": f"tepna.night-{kind}/1",
+        "night": os.path.basename(os.path.realpath(night)),
+        "utc_offset_min": offset_min,
+        "utc_offset_from": offset_from,
+        "files": files,
+    }
+    with open(os.path.join(out_dir, f"NIGHT-{kind.upper()}.json"), "wb") as fh:
+        fh.write((json.dumps(manifest, indent=2) + "\n").encode())
+    return manifest
+
+
 def export_night(night: str, out_dir: str, offset_min: int, offset_from: str) -> dict:
     """The stream files of one night folder → data series and NIGHT-OMH.json under out_dir."""
     os.makedirs(out_dir, exist_ok=True)
@@ -213,51 +236,51 @@ def export_night(night: str, out_dir: str, offset_min: int, offset_from: str) ->
         for name in sorted(os.listdir(night))
         if (lay := layout_of(name))
     ]
-    manifest = {
-        "schema": "tepna.night-omh/1",
-        "night": os.path.basename(os.path.realpath(night)),
-        "utc_offset_min": offset_min,
-        "utc_offset_from": offset_from,
-        "files": files,
-    }
-    with open(os.path.join(out_dir, "NIGHT-OMH.json"), "wb") as fh:
-        fh.write((json.dumps(manifest, indent=2) + "\n").encode())
-    return manifest
+    return write_manifest(out_dir, "omh", night, offset_min, offset_from, files)
 
 
-def main(argv: list[str] | None = None) -> int:
-    ap = argparse.ArgumentParser(
-        description="Export a night's SpO2, pulse rate and R-R intervals as Open mHealth data."
-    )
+def parser(about: str) -> argparse.ArgumentParser:
+    """The arguments that this export and `night_fhir.py` share."""
+    ap = argparse.ArgumentParser(description=about)
     ap.add_argument("night", help="the night folder")
     ap.add_argument("--out", required=True, help="the output folder (never inside the night folder)")
     ap.add_argument("--utc-offset-min", type=int, help="minutes east of UTC; default: the offset in STARTS.csv")
-    a = ap.parse_args(argv)
+    return ap
+
+
+def checked_offset(a: argparse.Namespace, tool: str) -> tuple[int, str] | None:
+    """(minutes east of UTC, where they come from), or None after it printed why the export cannot run."""
     if not os.path.isdir(a.night):
-        print(f"night_omh: no folder {a.night}", file=sys.stderr)
-        return 2
+        print(f"{tool}: no folder {a.night}", file=sys.stderr)
+        return None
     if os.path.commonpath([os.path.realpath(a.out), os.path.realpath(a.night)]) == os.path.realpath(a.night):
-        print("night_omh: --out must not be inside the night folder", file=sys.stderr)
-        return 2
+        print(f"{tool}: --out must not be inside the night folder", file=sys.stderr)
+        return None
     stated = a.utc_offset_min is not None
     offset = a.utc_offset_min if stated else recorded_offset_min(a.night)
     if offset is None:
-        print("night_omh: STARTS.csv gives no single UTC offset; state --utc-offset-min", file=sys.stderr)
-        return 2
+        print(f"{tool}: STARTS.csv gives no single UTC offset; state --utc-offset-min", file=sys.stderr)
+        return None
     if abs(offset) > MAX_OFFSET_MIN:
-        print(f"night_omh: {offset} minutes is no UTC offset", file=sys.stderr)
-        return 2
-    m = export_night(a.night, a.out, offset, "stated" if stated else "recorded")
-    for f in m["files"]:
-        said = (
-            f"REFUSED {f['refused']}"
-            if f["refused"]
-            else ", ".join(f"{s['schema']} {s['measures']}" for s in f["series"])
-        )
-        print(f"{f['source']}: {said}")
-    wrote = sum(bool(s["file"]) for f in m["files"] for s in f["series"])
-    print(f"night_omh: {wrote} series")
+        print(f"{tool}: {offset} minutes is no UTC offset", file=sys.stderr)
+        return None
+    return offset, "stated" if stated else "recorded"
+
+
+def report(manifest: dict, tool: str) -> int:
+    """Print one line a file. The exit code is 1 when the night gave no series."""
+    for f in manifest["files"]:
+        counts = ", ".join(f"{s['schema']} {s['measures']}" for s in f["series"])
+        print(f"{f['source']}: " + (f"REFUSED {f['refused']}" if f["refused"] else counts))
+    wrote = sum(bool(s["file"]) for f in manifest["files"] for s in f["series"])
+    print(f"{tool}: {wrote} series")
     return 0 if wrote else 1
+
+
+def main(argv: list[str] | None = None) -> int:
+    a = parser("Export a night's SpO2, pulse rate and R-R intervals as Open mHealth data.").parse_args(argv)
+    offset = checked_offset(a, "night_omh")
+    return 2 if offset is None else report(export_night(a.night, a.out, *offset), "night_omh")
 
 
 if __name__ == "__main__":  # pragma: no cover
