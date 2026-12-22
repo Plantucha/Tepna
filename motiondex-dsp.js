@@ -1658,6 +1658,11 @@
   // ════════════════════════════════════════════════════════════════════════
   //  ACTIGRAPHY — de-gravitated activity counts + movement / immobility epochs
   // ════════════════════════════════════════════════════════════════════════
+  /* A row under this magnitude holds no gravity, and a share of such rows over this limit reads as a
+     sensor that is off. `actigraphy` and `motionSQI` share both. */
+  var SENSOR_OFF_G = 0.05,
+    SENSOR_OFF_SHARE = 0.2,
+    SENSOR_OFF_MIN_KEPT = 0.5;
   function actigraphy(accRows, t0Ms, durSec, unit) {
     if (!accRows || accRows.length < 10) return { hasData: false };
     if (!unit) return { hasData: false, reason: 'unit-unknown' };
@@ -1710,6 +1715,23 @@
     var aLo = new Float64Array(nE).fill(Infinity),
       aHi = new Float64Array(nE).fill(-Infinity);
     var MOVE_G = 0.02; // ~20 mg dynamic threshold
+    /* ∅ SENSOR OFF (Tern ruling #19565) · a row under SENSOR_OFF_G holds no gravity, so no worn device
+       wrote it. Such a row has no dynamic-g, so an epoch of them scored `moving:false`, immobile. An
+       epoch with more than SENSOR_OFF_SHARE of these rows leaves the covered set. Both limits are the
+       ones `motionSQI` reads for its `sensor-off` flag.
+       The 1 s moving average mixes an off row into its neighbours, and the step reads as movement. So
+       `offDrop` also marks each row within one average window of an off row. A marked row enters no
+       count, no mean and no window. It still counts in `seen`, because the device recorded it. */
+    var offRows = new Uint32Array(nE),
+      kept = new Uint32Array(nE),
+      offDrop = new Uint8Array(accRows.length);
+    for (var od = 0, offLo = -Infinity, offHi = Infinity; od < accRows.length; od++) {
+      var oh = accRows.length - 1 - od;
+      if (mags[od] < SENSOR_OFF_G) offLo = od;
+      if (mags[oh] < SENSOR_OFF_G) offHi = oh;
+      if (od - offLo <= w) offDrop[od] = 1;
+      if (offHi - oh <= w) offDrop[oh] = 1;
+    }
     var prevS = null,
       nBack = 0; // rows that step back in time
     /* MET-3 · THE THREE RAW-MAGNITUDE STATISTICS other actigraphy tools publish, over the SAME covered
@@ -1759,13 +1781,17 @@
       if (s < 0) continue;
       var idx = Math.min(nE - 1, Math.floor(s / epoch));
       seen[idx]++;
-      var wi = Math.min(nW - 1, Math.floor(s / MAD_WIN_SEC));
-      wOf[i] = wi;
-      wEp[wi] = idx;
-      wSum[wi] += mags[i];
-      wN[wi]++;
-      magSum[idx] += mags[i];
-      if (mags[i] > 1) enmoSum[idx] += mags[i] - 1;
+      if (mags[i] < SENSOR_OFF_G) offRows[idx]++;
+      if (!offDrop[i]) {
+        kept[idx]++;
+        var wi = Math.min(nW - 1, Math.floor(s / MAD_WIN_SEC));
+        wOf[i] = wi;
+        wEp[wi] = idx;
+        wSum[wi] += mags[i];
+        wN[wi]++;
+        magSum[idx] += mags[i];
+        if (mags[i] > 1) enmoSum[idx] += mags[i] - 1;
+      }
       var bi = Math.floor(s / NW_BLOCK_SEC);
       if (bi < nB) {
         bkN[bi]++;
@@ -1788,7 +1814,7 @@
       if (s < aLo[idx]) aLo[idx] = s;
       if (s > aHi[idx]) aHi[idx] = s;
       var dyn = Math.abs(mags[i] - base[i]);
-      if (dyn > MOVE_G) counts[idx] += dyn;
+      if (dyn > MOVE_G && !offDrop[i]) counts[idx] += dyn;
     }
     for (i = 0; i < accRows.length; i++) if (wOf[i] >= 0) wAbs[wOf[i]] += Math.abs(mags[i] - wSum[wOf[i]] / wN[wOf[i]]);
     /* the parser hangs the seam list on the row array itself (`out._clockResyncs`, :289), so the
@@ -1843,6 +1869,7 @@
       covered = 0,
       nLowCovEpochs = 0,
       nConstEpochs = 0,
+      nOffEpochs = 0,
       total = 0;
     var okEp = new Uint8Array(nE),
       recEp = new Uint8Array(nE),
@@ -1874,6 +1901,13 @@
         continue;
       }
       recEp[e] = 1; // MET-7a · recorded and not blanked: a non-wear block may stand on it
+      /* The second arm: off rows spread through the epoch mark most of its rows, and the count of a
+         minority of the rows is not the count of the epoch. */
+      if (offRows[e] && (offRows[e] / seen[e] > SENSOR_OFF_SHARE || kept[e] < SENSOR_OFF_MIN_KEPT * seen[e])) {
+        nOffEpochs++;
+        epochs.push({ tStartMs: tEp, count: null, moving: null, reason: 'sensor-off' });
+        continue;
+      }
       if (constRefOk && runLen[e] / seen[e] >= CONST_RUN_SHARE) {
         // WORN-LOOKING noise is absent here: the device reported one value, so stillness is unmeasured.
         nConstEpochs++;
@@ -1882,10 +1916,10 @@
       }
       covered++;
       okEp[e] = 1;
-      covSamples += seen[e];
+      covSamples += kept[e];
       enmoTot += enmoSum[e];
       magTot += magSum[e];
-      counts[e] *= (ACT_REF_HZ * epoch) / seen[e];
+      counts[e] *= (ACT_REF_HZ * epoch) / kept[e];
       var moving = counts[e] > 1.0; // Σ dynamic-g of a full 30 s epoch at ACT_REF_HZ
       if (!moving) immobile++;
       total += counts[e];
@@ -1920,7 +1954,7 @@
       if (sdAx >= 2 || rgAx >= 2) nwBlocks++;
     }
     var nwReason = _seam ? 'clock-seam' : nB === 0 ? 'span-below-block' : nwJudged === 0 ? 'no-complete-block' : null;
-    var circ = circadianNonparametric(okEp, seen, enmoSum, t0Ms, nE, epoch, _seam);
+    var circ = circadianNonparametric(okEp, kept, enmoSum, t0Ms, nE, epoch, _seam);
     var madTot = 0,
       madWins = 0;
     for (var wj = 0; wj < nW; wj++) {
@@ -1950,7 +1984,7 @@
     }
     /* ∅ A file with its rows out of time order reads a false rate from the steps that run forward, so every
        epoch fails the coverage floor. `no-covered-epoch` then hides the cause, so the reason names it. */
-    var noCoverReason = nBack >= ACT_DISORDER_SHARE * accRows.length ? 'rows-out-of-time-order' : 'no-covered-epoch';
+    var noCoverReason = nBack >= ACT_DISORDER_SHARE * accRows.length ? 'rows-out-of-time-order' : nOffEpochs > nLowCovEpochs + nBlankEpochs + nConstEpochs ? 'sensor-off' : 'no-covered-epoch';
     return {
       hasData: true,
       epochSec: epoch,
@@ -1963,6 +1997,8 @@
       totalCountsReason: covered ? null : noCoverReason,
       lowCoverageEpochs: nLowCovEpochs,
       constantMagnitudeEpochs: nConstEpochs,
+      /* Present only when the sensor-off rule refused an epoch, so every other night keeps its bytes. */
+      ...(nOffEpochs ? { sensorOffEpochs: nOffEpochs } : {}),
       /* ── §∅ REFUSE-VS-ANNOTATE (CLAUDE.md §∅, owner ruling 2026-09-17) ──────────────────────
          "A DISCONTINUITY refuses; reduced COVERAGE annotates. The line is whether the window still
          describes ONE continuous stretch of signal."
@@ -1984,7 +2020,7 @@
          The reason string is `clock-seam` VERBATIM, the spelling PpgDex established (#2600). Never a
          second spelling of one fact. */
       immobileFrac: _seam ? null : covered ? immobile / covered : null,
-      ...(_seam ? { immobileFracReason: 'clock-seam' } : {}),
+      ...(_seam ? { immobileFracReason: 'clock-seam' } : !covered && nOffEpochs ? { immobileFracReason: noCoverReason } : {}),
       /* Present only when the rate changed inside the recording: one window length served every epoch. */
       ...(hzScan.lo != null ? { hzRange: { lo: Math.round(hzScan.lo * 100) / 100, hi: Math.round(hzScan.hi * 100) / 100 } } : {}),
       /* The ROWS the box's seams landed on, so a consumer sees WHERE the refusal came from and not
@@ -3177,7 +3213,7 @@
       var m = Math.sqrt(gx * gx + gy * gy + gz * gz);
       if (m > 7.5) clip++; // >7.5 g → clip / impact-range (ACC full-scale abuse)
       if (last != null && Math.abs(m - last) < 1e-4) flat++;
-      if (m < 0.05) staticN++; // near-zero → sensor off / detached
+      if (m < SENSOR_OFF_G) staticN++; // near-zero → sensor off / detached
       last = m;
     }
     var clipFrac = clip / n,
@@ -3185,7 +3221,7 @@
       offFrac = staticN / n;
     if (clipFrac > 0.02) flags.push('clip');
     if (flatFrac > 0.5) flags.push('flatline');
-    if (offFrac > 0.2) flags.push('sensor-off');
+    if (offFrac > SENSOR_OFF_SHARE) flags.push('sensor-off');
     var conf = clamp(1 - clipFrac * 5 - flatFrac - offFrac * 2, 0, 1);
     return { conf: Math.round(conf * 100) / 100, flags: flags, clipFrac: clipFrac, flatFrac: flatFrac, offFrac: offFrac };
   }
@@ -4179,6 +4215,7 @@
            night that has a count, and on a night with no activity block. */
         blankedEpochsReason: summary.activity && summary.activity.blankedEpochs == null && summary.runsSidecar && !summary.runsSidecar.usable ? summary.runsSidecar.reason : null,
         constantMagnitudeEpochs: summary.activity ? summary.activity.constantMagnitudeEpochs : null,
+        ...(summary.activity && summary.activity.sensorOffEpochs ? { sensorOffEpochs: summary.activity.sensorOffEpochs } : {}),
         respRateBrpm: summary.effort ? summary.effort.rateBrpm : null,
         /* THE METHOD THAT PRODUCED THE RATE (residue `2026-09-02-motiondex-respratemethod-unexported`).
            The estimator has set `respRateMethod` since it shipped — and this reshape never named it, so
@@ -4382,7 +4419,8 @@
         lowCoverageEpochs: motionKeep(m.lowCoverageEpochs),
         blankedEpochs: motionKeep(m.blankedEpochs),
         blankedEpochsReason: motionKeep(m.blankedEpochsReason),
-        constantMagnitudeEpochs: motionKeep(m.constantMagnitudeEpochs)
+        constantMagnitudeEpochs: motionKeep(m.constantMagnitudeEpochs),
+        ...(m.sensorOffEpochs != null ? { sensorOffEpochs: motionKeep(m.sensorOffEpochs) } : {})
       },
       effort: {
         hasData: hasEff,

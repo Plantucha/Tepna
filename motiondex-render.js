@@ -109,6 +109,17 @@
     return typeof n === 'number' && isFinite(n) && n > 0 ? ', ' + n + ' refused for low coverage' : '';
   }
 
+  /* ∅ the epochs the sensor-off rule refused (Tern ruling #19565), beside the low-coverage count. */
+  function actRefused(act) {
+    var n = act && act.sensorOffEpochs;
+    return refusedPop(act && act.lowCoverageEpochs) + (typeof n === 'number' && isFinite(n) && n > 0 ? ', ' + n + ' refused as sensor off' : '');
+  }
+
+  // the caption of an actigraphy tile: the refusal reason when the value is absent, else the plain text
+  function actNote(act, value, reason, text) {
+    return value == null && reason ? reason : text + (act.sensorOffEpochs > 0 ? ' · ' + act.sensorOffEpochs + ' epochs refused as sensor off' : '');
+  }
+
   /* ∅ — THE STATED POPULATION IS THE DENOMINATOR THAT WAS USED, NEVER THE TRACK LENGTH.
      `bodyPosition()` divides every dwell fraction by COVERED epochs (motiondex-dsp.js:1008), and its
      track keeps a dense `unknown` entry for each NON-RECORDING epoch, so `track.length` is the SPAN.
@@ -132,7 +143,7 @@
      is why it must NAME the absence rather than fill it. `positionPop` above answers the same
      question for the posture half, and this reads its shape deliberately. */
   function actigraphyPop(act) {
-    var ref = refusedPop(act && act.lowCoverageEpochs);
+    var ref = actRefused(act);
     var cov = act && act.coveredEpochs;
     if (typeof cov !== 'number' || !isFinite(cov)) return 'recorded epoch count absent' + ref;
     var span = act && act.epochs ? act.epochs.length : null;
@@ -270,7 +281,9 @@
       out += mxNote(
         '⏱ Immobile time refused',
         act.immobileFracReason,
-        'A device-clock seam crosses this recording, so the immobile fraction over it describes no continuous stretch of signal. The em-dash above is that refusal. Movement index still stands, because a magnitude over covered epochs is not a span.'
+        act.immobileFracReason !== 'clock-seam'
+          ? 'No epoch of this recording passed the rules, so there is no immobile share and no activity count.'
+          : 'A device-clock seam crosses this recording, so the immobile fraction over it describes no continuous stretch of signal. The em-dash above is that refusal. Movement index still stands, because a magnitude over covered epochs is not a span.'
       );
 
     /* ── the ARRIVAL seam channel. The owner ruled on 2026-11-05 that a night with no sidecar reads
@@ -460,7 +473,7 @@
   // the share of the activity grid the node recorded, as stored; the count itself did not leave the node
   function reviewActPop(act) {
     var f = act && act.coveredFrac;
-    return (typeof f === 'number' && isFinite(f) ? pct(f) + ' of the epoch grid recorded' : 'recorded share absent') + refusedPop(act && act.lowCoverageEpochs);
+    return (typeof f === 'number' && isFinite(f) ? pct(f) + ' of the epoch grid recorded' : 'recorded share absent') + actRefused(act);
   }
 
   function reviewKpiHtml(v) {
@@ -470,8 +483,8 @@
       sqi = v.sqi || {},
       k = '';
     k += kpi('Supine time', pct(pos.supineFrac), pos.hasData ? pos.dwellFracReason || supineNote(pos, 'stored posture share') : 'no posture answer in this export');
-    k += kpi('Immobile time', pct(act.immobileFrac), act.hasData ? act.immobileFracReason || 'below movement threshold' : 'no actigraphy answer in this export');
-    k += kpi('Movement index', num(act.movementIndex, 2), act.hasData ? 'per-epoch activity' : 'no actigraphy answer in this export');
+    k += kpi('Immobile time', pct(act.immobileFrac), act.hasData ? actNote(act, act.immobileFrac, act.immobileFracReason, 'below movement threshold') : 'no actigraphy answer in this export');
+    k += kpi('Movement index', num(act.movementIndex, 2), act.hasData ? actNote(act, act.movementIndex, act.accelStatsReason, 'per-epoch activity') : 'no actigraphy answer in this export');
     k += kpi(
       'Respiratory rate',
       eff.rateBrpm == null ? '—' : num(eff.rateBrpm, 1) + ' br/min',
@@ -606,8 +619,8 @@
     // ── KPI grid ──
     var k = '';
     k += kpi('Supine time', pos.hasData ? pct(pos.supineFrac) : '—', supineNote(pos, 'positional-OSA target ↓'));
-    k += kpi('Immobile time', act.hasData ? pct(act.immobileFrac) : '—', 'below movement threshold');
-    k += kpi('Movement index', act.hasData ? num(act.movementIndex, 2) : '—', 'per-epoch activity');
+    k += kpi('Immobile time', act.hasData ? pct(act.immobileFrac) : '—', actNote(act, act.immobileFrac, act.immobileFracReason, 'below movement threshold'));
+    k += kpi('Movement index', act.hasData ? num(act.movementIndex, 2) : '—', actNote(act, act.movementIndex, act.accelStatsReason, 'per-epoch activity'));
     k += kpi('Respiratory rate', eff.hasData && eff.rateBrpm != null ? num(eff.rateBrpm, 1) + ' br/min' : '—', eff.hasData && eff.rateBrpm != null ? eff.nBreaths + ' breaths' : respAbsenceWhy(eff));
     k += kpi('Signal quality', sqi.conf != null ? num(sqi.conf, 2) + '×' : '—', sqi.flags && sqi.flags.length ? sqi.flags.join(', ') : 'clean');
     if (grid) grid.innerHTML = k;
@@ -643,7 +656,7 @@
     // ── actigraphy (incl. the per-epoch movement timeline — standalone read + the §2.4 HRV-gate input) ──
     if (act.hasData) {
       var a = activitySpark(act.epochs);
-      a += row('Activity counts', num(act.totalCounts, 1), 'Σ dynamic g');
+      a += row('Activity counts', num(act.totalCounts, 1), act.totalCountsReason || 'Σ dynamic g');
       a += row('Movement index', num(act.movementIndex, 2), 'per 30 s epoch');
       a += row('Immobile time', pct(act.immobileFrac), actigraphyPop(act));
       fill('mxActivityCard', 'mxActivity', a);

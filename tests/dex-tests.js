@@ -101281,6 +101281,80 @@
       T.eq('export · the node carries the refused-epoch count', ex.constantMagnitudeEpochs, 2);
       T.eq('export · the epoch series carries the reason', ex.activitySeries[2].reason, 'constant-magnitude');
     });
+    /* Tern ruling #19565 — a strap that is off writes rows near 0 g. They hold no dynamic-g, so each epoch
+       of them read as immobile. An epoch with more than 20 % of its rows under 0.05 g leaves the covered
+       set, and the edge of the off span makes no movement in the epoch beside it. */
+    group('MotionDex sensor off — an epoch of near-zero rows is refused, never immobile', 'motiondex-dsp · absence · sensor-off', function (T) {
+      var M = env.MOTIONDSP || env.MotionDSP;
+      if (!(M && typeof M.actigraphy === 'function' && typeof M.compute === 'function' && typeof M.buildNodeExport === 'function')) {
+        T.skip('MOTIONDSP actigraphy + compute + buildNodeExport available', 'MotionDex not co-loaded in this runner');
+        return;
+      }
+      var hz = 26,
+        t0 = Date.UTC(2026, 8, 24, 1, 0, 0);
+      /* A still, worn strap with sensor noise under the 0.02 g movement threshold. `off(sec, i)` marks a row at 0 g. */
+      var csv = function (sec, off) {
+        var rows = ['Phone timestamp;sensor timestamp [ns];X [mg];Y [mg];Z [mg]'];
+        for (var i = 0; i < hz * sec; i++) {
+          var o = off(i / hz, i);
+          rows.push(
+            new Date(t0 + Math.round((i * 1000) / hz)).toISOString().replace('Z', '') +
+              ';' +
+              i * Math.round(1e9 / hz) +
+              ';' +
+              (o ? '0;0;0' : Math.round(5 * Math.sin(i / 3)) + ';' + Math.round(5 * Math.cos(i / 5)) + ';' + (1000 + Math.round(5 * Math.sin(i / 7))))
+          );
+        }
+        return rows.join('\n');
+      };
+      var act = function (sec, off) {
+        return M.compute({ acc: csv(sec, off) }).activity;
+      };
+      var worn = act(600, function () {
+        return false;
+      });
+      T.eq('worn · a still strap is immobile over all 20 epochs', [worn.immobileFrac, worn.coveredEpochs], [1, 20]);
+      T.ok('worn · no sensor-off key, so the export keeps its bytes', !('sensorOffEpochs' in worn));
+
+      var allOff = act(600, function () {
+        return true;
+      });
+      T.eq('off · no share, no count, no index', [allOff.immobileFrac, allOff.totalCounts, allOff.movementIndex, allOff.meanEnmoG], [null, null, null, null]);
+      T.eq('off · each one names the sensor', [allOff.immobileFracReason, allOff.totalCountsReason, allOff.accelStatsReason], ['sensor-off', 'sensor-off', 'sensor-off']);
+      T.eq('off · all 20 epochs are counted as refused', [allOff.coveredEpochs, allOff.sensorOffEpochs], [0, 20]);
+
+      /* 150 s to 300 s off: epochs 5 to 9. */
+      var part = act(600, function (s) {
+        return s >= 150 && s < 300;
+      });
+      T.eq('part · five epochs leave the covered set', [part.coveredEpochs, part.sensorOffEpochs], [15, 5]);
+      T.eq('part · each one has the reason', part.epochs[5].reason + '/' + part.epochs[9].reason, 'sensor-off/sensor-off');
+      T.eq('part · the edge of the off span makes no movement beside it', [part.epochs[4].moving, part.epochs[10].moving, part.immobileFrac], [false, false, 1]);
+      T.ok('part · the off rows do not lower the mean magnitude', Math.abs(part.meanAccG - worn.meanAccG) < 1e-4);
+
+      /* The limit is MORE than 20 % of the rows: 780 rows an epoch, so 156 rows stay and 157 rows leave. */
+      var edge = function (n) {
+        return act(600, function (s, i) {
+          return i >= 5 * 780 + 100 && i < 5 * 780 + 100 + n;
+        });
+      };
+      T.ok('limit · 156 of 780 off rows keep the epoch', !('sensorOffEpochs' in edge(156)));
+      T.eq('limit · 157 of 780 off rows refuse it', edge(157).sensorOffEpochs, 1);
+      /* One off row a second is 4 % of the rows, and it leaves no row outside an average window. */
+      var spread = act(600, function (s, i) {
+        return i >= 5 * 780 && i < 6 * 780 && i % hz === 0;
+      });
+      T.eq('spread · an epoch with no clean stretch is refused too', [spread.epochs[5].reason, spread.sensorOffEpochs], ['sensor-off', 1]);
+
+      var sum = M.compute({
+        acc: csv(600, function (s) {
+          return s >= 150 && s < 300;
+        })
+      });
+      var mo = M.buildNodeExport(sum).motion;
+      T.eq('export · carries the count and the epoch reason', [mo.sensorOffEpochs, mo.activitySeries[5].reason], [5, 'sensor-off']);
+      if (env.MOTIONUI && env.MOTIONUI.actigraphyPop) T.ok('screen · the population line names the refused epochs', /5 refused as sensor off/.test(env.MOTIONUI.actigraphyPop(sum.activity)));
+    });
     /* ════ SEAM-SIDECAR-CONSUMPTION §4 · THE PPG LEG (2026-11-06, residue row
        `2026-11-05-four-clock-carrying-nodes-still-read-no-seam-sidecar`) ════════════════════════
        The groups above wired ECGDex. `capture-host/writers.py` constructs a `_SeamSidecar` for EVERY
