@@ -37,7 +37,9 @@ def rows(n, rate=10, start_ms=0, dev0=5_000_000_000, value=lambda i: i, offset_m
     return out
 
 
-def night(tmp_path, lines, rate=10, base=BASE, head=HEAD, runs=None, seams=None, meta=True):
+def night(tmp_path, lines, rate=10, base=BASE, head=HEAD, runs=(), seams=None, meta=True, close=None):
+    """One stream with the sidecar that the recorder closes beside it. `runs=None` writes no sidecar, and
+    `close` replaces its close line."""
     d = tmp_path / "2026-01-02"
     d.mkdir(exist_ok=True)
     (d / f"{base}.txt").write_text("\n".join([head] + lines) + "\n" if head or lines else "")
@@ -45,8 +47,10 @@ def night(tmp_path, lines, rate=10, base=BASE, head=HEAD, runs=None, seams=None,
         ev = {"acquisition_evidence": {"provenance": {"negotiated_hz": rate}}}
         (d / f"{base}.txt.meta.json").write_text(json.dumps(ev))
     if runs is not None:
+        owed = sum(not ln.startswith("#") for ln in lines)
+        close = f"# runs={len(runs)} errors=0 examined={owed} channels=1" if close is None else close
         hdr = "Phone timestamp;stream;value;first_index;n_samples;dur_ms;closed;rule;bracket;contact"
-        (d / f"{base}RUNS.txt").write_text("\n".join(["# stream=ecg", hdr] + runs) + "\n")
+        (d / f"{base}RUNS.txt").write_text("\n".join(["# stream=ecg", hdr, *runs, close]) + "\n")
     if seams is not None:
         (d / f"{base}SEAMS.txt").write_text("\n".join(seams) + "\n")
     return d
@@ -539,6 +543,7 @@ def test_export_entry_and_manifest_bytes(tmp_path):
             "records": 3,
             "dropped": {"absent-row": 0, "short-tail": 5},
             "runs_sidecar": {},
+            "runs_fault": None,
             "lossy": {},
         }
     ]
@@ -570,3 +575,27 @@ def test_main_help_errors_and_stream_filter(tmp_path, capsys, monkeypatch):
     night(tmp_path, ["x"], base="Polar_H10_TEST0001_20260102220000_PPG", head="time;x")
     assert N.main([str(d), "--out", str(tmp_path / "o"), "--streams", "PPG"]) == 0
     assert capsys.readouterr().out == "Polar_H10_TEST0001_20260102220000_PPG.txt: REFUSED not-psl-layout\n"
+
+
+#: Each state of a sidecar that does not account for its 35 rows, as `night` arguments, and its name.
+FAULTS = [
+    ({"runs": None}, "absent"),
+    ({"close": "# killed here"}, "no-close-line"),
+    ({"close": "# runs=0 errors=3 examined=35 channels=1"}, "errors=3 examined=35 of 35"),
+    ({"close": "# runs=0 errors=0 examined=9 channels=1"}, "errors=0 examined=9 of 35"),
+]
+
+
+@pytest.mark.parametrize("kw, fault", FAULTS)
+def test_a_sidecar_that_does_not_account_for_its_stream_is_named_in_the_export(tmp_path, kw, fault):
+    """Board #18997: each of these gave the bytes of an examined, clean stream."""
+    d = night(tmp_path, rows(35), **kw)
+    f = N.export_night(str(d), str(tmp_path / "out"))["files"][0]
+    assert f["runs_fault"] == fault and f["refused"] is None
+    assert f"runs-sidecar {fault}".encode("ascii") in (tmp_path / "out" / f["edf"]).read_bytes()
+
+
+def test_an_examined_clean_stream_carries_no_sidecar_note(tmp_path):
+    f = N.export_night(str(night(tmp_path, rows(35))), str(tmp_path / "out"))["files"][0]
+    assert f["runs_fault"] is None
+    assert b"runs-sidecar" not in (tmp_path / "out" / f["edf"]).read_bytes()

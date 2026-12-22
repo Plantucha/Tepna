@@ -10,7 +10,8 @@
 # 1. ABSENCE IS NULL (CLAUDE.md §∅). Each unbroken stretch of a stream is its own `run`. A gap lies
 #    between two files, and no file holds an invented row.
 # 2. VALIDITY TRAVELS. The spans of the RUNS sidecar go to a `physioevents` file beside the samples. A span
-#    with no position is counted in the JSON sidecar.
+#    with no position is counted in the JSON sidecar. `FlaggedSpansFault` names a RUNS sidecar that does
+#    not account for its stream: with it, an absent span is not a clean one.
 # 3. THE HOST AXIS GOVERNS THE RATE (Clock Contract §7). `timestamp` is each sample's own time on that axis.
 #    `SamplingFrequency` is the nominal rate, so a consumer that multiplies by it drifts with the device.
 #    `StartTime` counts from the first exported sample of the session, on one axis for every device.
@@ -80,7 +81,7 @@ def seconds(ms: float) -> str:
     return f"{ms / 1000:.6f}"
 
 
-def write_run(stem: str, s: X.Loaded, first: int, n: int) -> tuple[float, dict]:
+def write_run(stem: str, s: X.Loaded, first: int, n: int, fault: str | None) -> tuple[float, dict]:
     """The samples and the flagged spans of one run. Returns its start (floating ms) and its sidecar."""
     t0 = s.t_ms[first]
     cols = [column(name) for name in s.st.names]
@@ -112,6 +113,8 @@ def write_run(stem: str, s: X.Loaded, first: int, n: int) -> tuple[float, dict]:
     unplaced = s.counts["unplaced"] + s.counts["unreadable"]
     if unplaced:
         side["FlaggedSpansWithoutPosition"] = unplaced  # of the whole stream file, not of this run
+    if fault:
+        side["FlaggedSpansFault"] = fault  # the spans can be missing; also of the whole stream file
     return t0, side
 
 
@@ -137,7 +140,7 @@ def export_night(night: str, out_dir: str, subject: str = "01", kinds=X.STREAMS)
         for first, n in s.kept:
             runs[rec] += 1
             name = f"{ses}_task-sleep_run-{runs[rec]}_recording-{rec}"
-            t0, side = write_run(os.path.join(beh, name), s, first, n)
+            t0, side = write_run(os.path.join(beh, name), s, first, n, entry["runs_fault"])
             written.append((t0, name, side))
             entry["runs_written"].append(name)
     if written:

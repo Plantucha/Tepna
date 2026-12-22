@@ -18,7 +18,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import night_edf as E  # noqa: E402
 import night_xdf as N  # noqa: E402
 import pytest  # noqa: E402
-from tests.test_night_edf import BASE, HEAD, mkstream, night, rows, stamp  # noqa: E402
+from tests.test_night_edf import BASE, FAULTS, HEAD, mkstream, night, rows, stamp  # noqa: E402
 
 T0_S = (E.floating_ms(stamp(0)) or 0) / 1000
 ACC = BASE.replace("ECG", "ACC")
@@ -106,6 +106,7 @@ def test_two_streams_share_one_file_and_one_axis(tmp_path):
                 "dropped": {"absent-row": 0},
                 "channel_format": "int32",
                 "runs_sidecar": {},
+                "runs_fault": None,
             },
             {
                 "source": f"{BASE}.txt",
@@ -119,6 +120,7 @@ def test_two_streams_share_one_file_and_one_axis(tmp_path):
                 "dropped": {"absent-row": 0},
                 "channel_format": "int32",
                 "runs_sidecar": {},
+                "runs_fault": None,
             },
         ],
     }
@@ -357,3 +359,11 @@ def test_main(tmp_path, capsys, monkeypatch):
     )
     assert N.main([str(d), "--out", o, "--streams", "ACC"]) == 1
     assert capsys.readouterr().out == f"{ACC}.txt: REFUSED not-psl-layout\nnight_xdf: no stream exported\n"
+
+
+@pytest.mark.parametrize("kw, fault", FAULTS)
+def test_a_sidecar_that_does_not_account_for_its_stream_is_a_marker(tmp_path, kw, fault):
+    m, (s, _tags) = export(night(tmp_path, rows(35), **kw), tmp_path)
+    assert m["files"][0]["runs_fault"] == fault
+    assert s[2]["v"] == [f"runs-sidecar {fault}", "run-start samples=35"]
+    near(s[2]["t"], [T0_S, T0_S])

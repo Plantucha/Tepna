@@ -4376,22 +4376,25 @@ def _judge(d, runs_text, rows=5, age_s=3600.0):
 @pytest.mark.parametrize(
     "closes, fault",
     [
-        ("", "has no close line, so its examination did not finish"),
-        ("# runs=0 errors=3 examined=5 channels=1\n", "reports errors=3, so spans can be missing from it"),
-        ("# runs=0 errors=0 examined=4 channels=1\n", "examined 4 samples and its waveform holds 5"),
-        ("# runs=0 errors=0 examined=6 channels=1\n", "examined 6 samples and its waveform holds 5"),
+        ("", "no-close-line"),
+        ("# runs=0 errors=3 examined=5 channels=1\n", "errors=3 examined=5 of 5"),
+        ("# runs=0 errors=0 examined=4 channels=1\n", "errors=0 examined=4 of 5"),
+        ("# runs=0 errors=0 examined=6 channels=1\n", "errors=0 examined=6 of 5"),
         # a resumed file: one line per episode, and `errors` of EITHER episode counts
         (
             "# runs=0 errors=1 examined=2 channels=1\n# runs=0 errors=2 examined=3 channels=1\n",
-            "reports errors=3, so spans can be missing from it",
+            "errors=3 examined=5 of 5",
         ),
-        ("# runs=0 errors=0 examined=5 channels=3\n", "examined 5 samples and its waveform holds 15"),
+        ("# runs=0 errors=0 examined=5 channels=3\n", "errors=0 examined=5 of 15"),
     ],
 )
 def test_a_SIDECAR_THAT_DOES_NOT_ACCOUNT_FOR_ITS_WAVEFORM_is_UNKNOWN(tmp_path, closes, fault):
     """#18916: the band read line 1 alone, so a sidecar that reported its own failure, and one that a
     kill cut before its close line, both read PASS."""
-    assert _judge(tmp_path, _OPEN + closes) == {"status": "UNKNOWN", "reason": f"`{_PPG_BASE}RUNS.txt` {fault}"}
+    assert _judge(tmp_path, _OPEN + closes) == {
+        "status": "UNKNOWN",
+        "reason": f"`{_PPG_BASE}RUNS.txt` does not account for its waveform: {fault}",
+    }
 
 
 @pytest.mark.parametrize(
@@ -4412,7 +4415,7 @@ def test_a_WAVEFORM_WHOSE_ROWS_CANNOT_BE_COUNTED_is_UNKNOWN_not_a_match(tmp_path
     monkeypatch.setattr(si._wr, "_existing_rows", lambda path: None)
     out = _judge(tmp_path, _OPEN + "# runs=0 errors=0 examined=5 channels=1\n")
     assert out["status"] == "UNKNOWN"
-    assert out["reason"].endswith("cannot be checked, because the rows of its waveform cannot be counted")
+    assert out["reason"].endswith("errors=0 examined=5 of unknown")
 
 
 def test_a_SESSION_ON_THE_AIR_owes_no_close_line_yet(tmp_path, monkeypatch):
@@ -4449,7 +4452,7 @@ def test_a_SESSION_ON_THE_AIR_owes_no_close_line_yet(tmp_path, monkeypatch):
     assert si.validity(str(tmp_path), "VeritySense")["reason"].endswith("0 empty session(s), 3 still being written")
     # the edge itself is stale, and a FINISHED sidecar is judged however fresh its waveform is
     os.utime(wav, (now - si.SIDECAR_LIVE_S,) * 2)
-    assert "has no close line" in si.validity(str(tmp_path), "VeritySense")["reason"]
+    assert "no-close-line" in si.validity(str(tmp_path), "VeritySense")["reason"]
 
 
 def test_a_REPORTED_ERROR_refuses_a_session_that_is_still_ON_THE_AIR(tmp_path, monkeypatch):
@@ -4461,7 +4464,7 @@ def test_a_REPORTED_ERROR_refuses_a_session_that_is_still_ON_THE_AIR(tmp_path, m
     assert _judge(tmp_path, head)["status"] == "PASS"
     assert _judge(tmp_path, head + "# runs=0 errors=3 examined=3 channels=1\n") == {
         "status": "UNKNOWN",
-        "reason": f"`{_PPG_BASE}RUNS.txt` reports errors=3, so spans can be missing from it",
+        "reason": f"`{_PPG_BASE}RUNS.txt` does not account for its waveform: errors=3 examined=5 of 5",
     }
     rows = si._wr._existing_rows
     monkeypatch.setattr(si._wr, "_existing_rows", lambda path: None if "213000" in path else rows(path))
@@ -4544,7 +4547,7 @@ def test_a_DAMAGED_ROW_in_a_RUNS_sidecar_does_not_hide_its_close_line(tmp_path):
     """A power loss can leave bytes that are not UTF-8. The close line after them still counts."""
     p = tmp_path / "s_PPGRUNS.txt"
     p.write_bytes(b"# head\n\xff\xfe;1\n# runs=0 errors=1 examined=5 channels=2\n")
-    assert si._runs_closes(str(p)) == [(1, 5, 2)]
+    assert si.runs_sidecar.closes(str(p)) == [(1, 5, 2)]
     assert si._samples_fed(str(p)) == 5
 
 

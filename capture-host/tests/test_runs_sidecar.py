@@ -1,0 +1,50 @@
+# tepna-capture — tests/test_runs_sidecar.py
+# Copyright 2026 Michal Planicka · SPDX-License-Identifier: Apache-2.0
+"""The one rule that says whether a RUNS sidecar accounts for its stream."""
+
+import os
+import sys
+
+import pytest
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+import runs_sidecar as R  # noqa: E402
+
+HEAD = "# stream=ppg min_run=4\nPhone timestamp;stream\n"
+
+
+@pytest.mark.parametrize(
+    "body, rows, fault",
+    [
+        ("", 5, "no-close-line"),
+        ("# runs=0 errors=0\n", 5, "no-close-line"),  # it does not say what it examined
+        ("# runs=0 errors=0 examined=5 channels=12;7\n", 5, "no-close-line"),  # a row ran into the line
+        ("# runs=0 errors=0 examined=5 channels=1\n", 5, None),
+        ("# runs=0 errors=0 examined=15 channels=3\n", 5, None),
+        ("# runs=0 errors=0 examined=2 channels=1\n# runs=1 errors=0 examined=3 channels=1\n", 5, None),
+        # an episode that was fed nothing reports 0 channels, and it does not lower the count owed
+        ("# runs=0 errors=0 examined=10 channels=2\n# runs=0 errors=0 examined=0 channels=0\n", 5, None),
+        ("# runs=0 errors=0 examined=3 channels=1\n", 5, "errors=0 examined=3 of 5"),
+        ("# runs=0 errors=0 examined=6 channels=1\n", 5, "errors=0 examined=6 of 5"),
+        (
+            "# runs=0 errors=1 examined=2 channels=1\n# runs=0 errors=2 examined=3 channels=1\n",
+            5,
+            "errors=3 examined=5 of 5",
+        ),
+        ("# runs=0 errors=0 examined=5 channels=1\n", None, "errors=0 examined=5 of unknown"),
+        ("# runs=0 errors=0 examined=0 channels=0\n", 0, None),
+    ],
+)
+def test_fault(tmp_path, body, rows, fault):
+    p = tmp_path / "RUNS.txt"
+    p.write_text(HEAD + body)
+    assert R.fault(str(p), rows) == fault
+
+
+def test_an_absent_sidecar_is_a_fault_and_a_stray_byte_is_not(tmp_path):
+    p = tmp_path / "RUNS.txt"
+    assert R.fault(str(p), 5) == "absent"
+    p.write_bytes(b"\xff\n# runs=0 errors=0 examined=5 channels=1\n")
+    assert R.fault(str(p), 5) is None
+    assert R.closes(str(p)) == [(0, 5, 1)]
