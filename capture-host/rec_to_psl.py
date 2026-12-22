@@ -18,8 +18,8 @@
 #
 # ⚠️ THE STAMP IS UTC. Measured to −0.3 s against a host UTC clock, and the Clock Contract's canonical
 # `tMs` is floating LOCAL civil time — so a night written straight out of here lands an offset off and
-# looks entirely plausible. `--tz-offset-min` converts at the boundary; the default of 0 writes UTC
-# through and says so in the output, because a silent wrong answer is the failure this guards.
+# looks entirely plausible. `--tz-offset-min` converts at the boundary and has no default, so
+# the caller always states the offset. A stated 0 writes UTC through, and the output says so.
 # `polar_psftp` calls the same field `start_local`, which it is not.
 #
 # ⚠️ FRAME CADENCE IS NOT CONSTANT. PPG frames arrive ~944 ms apart and ACC ~2.4 s, because the device
@@ -151,8 +151,10 @@ def find_frames(b: bytes, anchor: _dt.datetime | None) -> list[tuple[int, int, i
     return best
 
 
-def convert(path: str, tz_offset_min: int = 0) -> dict:
-    """Decode a `.REC` into PSL rows. Returns {header, rows, meas, warnings}."""
+def convert(path: str, tz_offset_min: int) -> dict:
+    """Decode a `.REC` into PSL rows. Returns {header, rows, meas, warnings}.
+
+    `tz_offset_min` has no default: the row column is floating local time, and a `.REC` holds only UTC."""
     b = open(path, "rb").read()
     hdr = parse_header(b)
     anchor = None
@@ -282,10 +284,10 @@ def main(argv=None) -> int:
     ap.add_argument(
         "--tz-offset-min",
         type=int,
-        default=0,
+        required=True,
         help="minutes to ADD to the device's UTC stamps. The Clock Contract stores floating "
         "LOCAL civil time, so a local-time corpus needs the real offset (e.g. -240). "
-        "Default 0 writes UTC through — correct only if the consumer expects UTC.",
+        "0 writes UTC through — correct only if the consumer expects UTC.",
     )
     ap.add_argument("--json", dest="json_path", help="also write a decode report here")
     a = ap.parse_args(argv)
