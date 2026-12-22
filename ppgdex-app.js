@@ -880,7 +880,7 @@ import { PPGUI } from './ppgdex-render.js';
     const pcOk = (v) => v != null && isFinite(v);
     const pcv = (v) => (pcOk(v) ? `<b>${v}</b>` : pcDash);
     const pcArea = r.ellArea == null || !isFinite(r.ellArea) ? pcDash : `<b>${r.ellArea.toLocaleString()}</b>`;
-    const pcNN = r.poincareNN || r.nn || [];
+    const pcNN = (r.poincareNN || r.nn || []).filter((v) => v != null);
     $('poincareBody').innerHTML = UI.poincare(r.poincareNN || r.nn, r.sd1, r.sd2);
     $('poincareStats').innerHTML =
       `${evBadge('SD1')}SD1 ${pcv(r.sd1)} ms · ${evBadge('SD2')}SD2 ${pcv(r.sd2)} ms · ${evBadge('SD1/SD2')}SD1/SD2 ${pcv(r.sd1sd2)} · area ${pcArea} ms²` +

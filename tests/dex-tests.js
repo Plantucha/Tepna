@@ -62978,6 +62978,40 @@
       T.eq('🔴 the refused pair states no value on either key: no SD2 and no area', JSON.stringify([out.sd2, out.ellArea, out.reason]), '[null,null,"sd2-below-published-precision"]');
     });
 
+    group('PpgDex — SD2 and the sequence metrics leave out the intervals that span lost time (Swift F19)', 'poincare · sequenceRuns: the SDNN population', (T) => {
+      const P = env.PPGDSP;
+      const N = 1200;
+      const base = Array.from({ length: N }, (_, i) => 1000 + 45 * Math.sin((2 * Math.PI * i) / 200) + 25 * Math.sin((2 * Math.PI * i) / 4.3));
+      const none = P.poincare(base, null, null, new Array(N).fill(false));
+      T.eq('an omit mask that names nothing changes no output', JSON.stringify(none), JSON.stringify(P.poincare(base)));
+      const adj = new Array(N).fill(true);
+      for (const [gaps, gapMs] of [
+        [4, 1800],
+        [40, 1800],
+        [40, 1300]
+      ]) {
+        const nn = base.slice();
+        const omit = new Array(N).fill(false);
+        for (let k = 0; k < gaps; k++) {
+          const i = Math.floor(((k + 0.5) * N) / gaps);
+          nn[i] = gapMs;
+          omit[i] = true;
+        }
+        const clean = omit.map((o) => !o);
+        const td = P.timeDomain(nn, clean, omit, adj);
+        const pc = P.poincare(nn, clean, adj, omit);
+        const want = Math.sqrt(2 * td.sdnn ** 2 - pc.sd1 ** 2);
+        T.ok(`🔴 ${gaps} intervals of ${gapMs} ms: SD2 is the SD2 of the SDNN beside it`, Math.abs(pc.sd2 - want) < 0.2, `sd2 ${pc.sd2} want ${want}`);
+        T.ok(`${gaps} intervals of ${gapMs} ms: SD2 stays within 3 % of the gapless series`, Math.abs(pc.sd2 / none.sd2 - 1) < 0.03, `${pc.sd2} vs ${none.sd2}`);
+        T.eq(`${gaps} intervals of ${gapMs} ms: the omit mask alone also stops their pairs from reaching SD1`, P.poincare(nn, null, null, omit).sd1, pc.sd1);
+      }
+      T.eq('no mask is one run', JSON.stringify(P.sequenceRuns(5, null, null)), '[[0,5]]');
+      T.eq('a dropped interval cuts, and loses nothing', JSON.stringify(P.sequenceRuns(5, [true, true, false, true, true], null)), '[[0,2],[2,5]]');
+      T.eq('🔴 a gap-spanning interval is in no run', JSON.stringify(P.sequenceRuns(5, null, [false, false, true, false, false])), '[[0,2],[3,5]]');
+      T.eq('one at each end shortens the run', JSON.stringify(P.sequenceRuns(5, null, [true, false, false, false, true])), '[[1,4]]');
+      T.eq('all of them leaves no run', JSON.stringify(P.sequenceRuns(2, null, [true, true])), '[]');
+    });
+
     /* ── INSUFFICIENT INPUT REFUSES; IT DOES NOT REPORT ZERO (Clock Contract §2.6) ──────────────
        §2.6 says a missing stamp must be visible, never fabricated. The PARSER honours that. The
        statistical and spectral paths never inherited it: below their minimum-N guards they returned
@@ -180619,6 +180653,9 @@
       }
       T.eq('two intervals make one pair, and one pair is no cloud', PU.poincare([800, 820], null, null), '');
       T.ok('three intervals make two pairs and draw', PU.poincare([800, 820, 810], null, null).indexOf('<svg') >= 0, 'no svg');
+      const cloud = (nn) => (PU.poincare(nn, null, null).match(/<circle/g) || []).length;
+      T.eq('🔴 a declined (null) interval draws neither of its two pairs (Swift F19)', cloud([800, 820, null, 810, 805]), 2);
+      T.eq('declined intervals that leave no pair draw no cloud', PU.poincare([800, null, 810], null, null), '');
     });
 
     /* ════ PFN-1 — FOUR PROFILE SURFACES NAME THE POPULATION BEHIND THE NUMBER ════
