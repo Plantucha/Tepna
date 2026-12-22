@@ -1,5 +1,5 @@
 <!-- Copyright 2026 Michal Planicka · SPDX-License-Identifier: Apache-2.0 -->
-**Status:** IN-PROGRESS — 2026-10-05 (E12 ruled: install the timer) · ⚠️ **API-LANE TRIAGE 2026-11-04 — RE-VERIFIED BY MAGPIE, NOT TAKEN ON ITS WORD.** E2's two cited legs and the timeline-plus-CPAP pytest set re-ran green here, so both boxes tick. The residue-row item stays open, because its own cited grep finds nothing. The owner-ruling item stays open too: the ruling lives in a commit message, not on this line. The script-unit item and the morning read stay owner-gated and box-gated. · **Created:** 2026-09-29 · **Residue:** 2026-10-03-the-reconnect-budget-was-stated-and-never-measured
+**Status:** IN-PROGRESS — 2026-10-05 (E12 ruled: install the timer) · **2026-12-22 (Heron):** E13 is done, and E15 has its answer. E3 waits for the owner. · ⚠️ **API-LANE TRIAGE 2026-11-04 — RE-VERIFIED BY MAGPIE, NOT TAKEN ON ITS WORD.** E2's two cited legs and the timeline-plus-CPAP pytest set re-ran green here, so both boxes tick. The residue-row item stays open, because its own cited grep finds nothing. The owner-ruling item stays open too: the ruling lives in a commit message, not on this line. The script-unit item and the morning read stay owner-gated and box-gated. · **Created:** 2026-09-29 · **Residue:** 2026-10-03-the-reconnect-budget-was-stated-and-never-measured
 
 # Night 2026-09-28 — every error the morning read surfaced, and its fix
 
@@ -58,8 +58,17 @@ Every row is a verified defect. "State" is the PR that fixes it or the decision 
       Re-read 2026-12-04 (Crane, BS-1) against origin/main: E8's row exists and reads `fixed #4190`
       (`2026-10-29-one-live-writer-holds-a-settled-night-active-and-blocks-every-offload`). I found no row
       for E9, E10 or E14, so the box stays open. E16's row is `2026-10-03-the-reconnect-budget-was-stated-and-never-measured`.
-- [ ] E13 script half landed; the unit file changed by the owner.
+- [x] E13 script half landed; the unit file changed by the owner.
+      Re-read 2026-12-22 (Heron) against origin/main and the rig. #3236 (`0e6fd4cb2`, 2026-09-29) makes
+      `tools/corpus-tier.mjs` find its checkout root when it runs from a pipe (`findCheckoutRoot`, which
+      reads `TEPNA_ROOT` first). A drop-in dated 2026-10-03 sets `TEPNA_ROOT` for the rig unit. The rig
+      timer does not run today. Row `2026-10-22-the-corpus-tier-timer-no-longer-fires-on-the-rig` and
+      the rows that answer it record why.
 - [ ] E3 and E15 ruled by the owner and the ruling recorded on this status line.
+      Re-read 2026-12-22 (Heron): E15 has its answer, and E3 does not. #3202 merged 2026-09-29. The owner
+      then ruled on 2026-10-03 for a declared exclusion of `capture.py` from the mutation gate
+      (`MUTATION-DECLARED-EXCLUSION-2026-10-03-BRIEF.md`, DONE; `capture-host/tools/mutate-exclusions.json`).
+      I found no owner ruling on E3, so the box stays open.
 - [x] **E12 ruled by the owner 2026-10-05: INSTALL THE TIMER** (16:30 · own worktree · `--skip-existing` ·
       never `--jobs` · never a push · local dated branch for a morning relay · `Persistent=true`), built
       in #3325; the install itself is the owner's hand after that merges.
