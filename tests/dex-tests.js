@@ -149210,6 +149210,120 @@
       T.eq('deterministic — re-running the worker realm reproduces the identical result', strip(res), strip(d2 && d2.result));
     });
 
+    /* ════ 21h2 · a night with no start is a refusal in both QRS workers ════
+     Both sources run in a reconstructed realm. `pickWindow` counts its calls and stops the job, so a leg
+     sees whether the job passed the guard and pays for no DSP run. */
+    group('qrs workers · a night with no start is refused by name, and no window is cut at 1970', 'qrs-equiv-worker · qrs-yield-worker · absence', function (T) {
+      function drive(file, t0Ms) {
+        var src = (env.sources && env.sources[file]) || '';
+        var msgs = [],
+          cuts = 0;
+        var self = {
+          postMessage: function (m) {
+            msgs.push(m);
+          }
+        };
+        var night = { present: { ECGDex: true, PulseDex: true }, tl: { t0Ms: t0Ms, cfg: {} } };
+        var gen = {
+          patient: function () {
+            return { nights: [night], profile: { age: 50, osaSeverity: 'moderate', baseAHI: 20 } };
+          }
+        };
+        var synth = {
+          pickWindow: function () {
+            cuts++;
+            throw new Error('window cut');
+          }
+        };
+        new Function('self', 'importScripts', 'CohortGen', 'SYNTH', 'CohortFull', 'ECGDSP', 'PPGDSP', src)(self, function () {}, gen, synth, {}, {}, {});
+        self.onmessage({ data: { type: 'init' } });
+        self.onmessage({ data: { type: 'job', reqId: 1, seed: 1 } });
+        return { ready: msgs[0], done: msgs[1] || {}, cuts: cuts };
+      }
+      [null, undefined, NaN].forEach(function (t0) {
+        var eq = drive('qrs-equiv-worker.js', t0);
+        T.eq('§∅ · qrs-equiv fails the job by name for a start of ' + t0, eq.done.error, 'no-night-start');
+        T.ok('…with no result, so the page counts it', !eq.done.result && eq.cuts === 0, eq.cuts + ' window(s) cut');
+        var yl = drive('qrs-yield-worker.js', t0);
+        T.eq('§∅ · qrs-yield refuses both arms by name for a start of ' + t0, JSON.stringify(yl.done.result && yl.done.result.refusals), '{"ECG":"no-night-start","PPG":"no-night-start"}');
+        T.eq('…with no sample and no throw', JSON.stringify(yl.done.result && [yl.done.result.ecg, yl.done.result.ppg, yl.done.result.errors, yl.cuts]), '[null,null,{},0]');
+      });
+      var okStart = Date.UTC(2026, 0, 5, 22);
+      [okStart, 0].forEach(function (t0) {
+        T.eq('CONTROL · qrs-equiv goes on to cut a window for a start of ' + t0, drive('qrs-equiv-worker.js', t0).cuts, 1);
+        T.eq('CONTROL · …and qrs-yield cuts one for each arm', drive('qrs-yield-worker.js', t0).cuts, 2);
+      });
+    });
+
+    /* ════ 21h3 · qrs-equiv · a failed job is announced beside the result ════
+     The page wrote its failure line and then a second status with no wait between, so no paint showed
+     it, and the export held no count. The slices are the page's own lines; an anchor leg fails if one
+     stops resolving. */
+    group('qrs-equiv · a failed job is announced beside the result, and its count reaches the export', 'qrs-equiv-analysis · analysis-page · coverage', function (T) {
+      var src = String((env.sources || {})['qrs-equiv-analysis.js'] || '');
+      function slice(label, from, to) {
+        var n = src.split(from).length - 1,
+          a = src.indexOf(from),
+          b = a < 0 ? -1 : src.indexOf(to, a);
+        T.ok('the ' + label + ' resolves exactly once', n === 1 && b >= 0, n + ' start(s), end ' + (b >= 0));
+        return n === 1 && b >= 0 ? src.slice(a, b + to.length) : '';
+      }
+      var head = slice('run() head', "    $('run').disabled = true;", '    setProg(0);');
+      var tail = slice('run() tail', '    /* ANNOTATE the finished run', '      $(id).disabled = !WIN.length;\n    });');
+      var lit = slice('RESULT literal', '    RESULT = {\n', '      pairs: {}\n    };');
+      if (!head || !tail || !lit) return;
+      function el() {
+        return { style: {}, disabled: false, value: '60' };
+      }
+      function driveTail(errors, cancel, nWin) {
+        var writes = [],
+          ran = 0;
+        new Function('$', 'setStatus', 'setProg', 'WIN', 'CANCEL', 'JOB_ERRORS', 'analyze', tail)(
+          el,
+          function (t, c) {
+            writes.push({ t: t, c: c });
+          },
+          function () {},
+          new Array(nWin).fill({}),
+          cancel,
+          errors,
+          function () {
+            ran++;
+          }
+        );
+        return { writes: writes, ran: ran };
+      }
+      var two = driveTail(['no-night-start', 'boom'], false, 3);
+      T.eq('the tail writes the status exactly once — a second write erases the first before paint', two.writes.length, 1);
+      T.eq('…and that write carries the windows, the count and the first cause', two.writes[0].t, 'analyzing 3 windows · 2 job(s) FAILED and contributed no sample — first: no-night-start');
+      T.eq('…and the pill is not the done colour', two.writes[0].c, 'idle');
+      T.eq('reduced coverage annotates: the analysis still runs', two.ran, 1);
+      T.eq('CONTROL · a clean run says nothing about failures', JSON.stringify(driveTail([], false, 3).writes), '[{"t":"analyzing 3 windows","c":"done"}]');
+      T.eq(
+        'CONTROL · a cancelled run keeps its word and its count',
+        JSON.stringify(driveTail(['x'], true, 0).writes),
+        '[{"t":"cancelled — partial · 0 windows · 1 job(s) FAILED and contributed no sample — first: x","c":"idle"}]'
+      );
+
+      function driveResult(errors) {
+        return new Function('RESULT', 'targetN', 'WIN', 'JOB_ERRORS', lit + '\nreturn RESULT;')({}, 60, [{}, {}], errors);
+      }
+      var r2 = driveResult(['no-night-start', 'boom']);
+      T.eq('the export carries the patients asked for, the windows and the failures', JSON.stringify([r2.nPatients, r2.nWindows, r2.jobErrors, r2.jobErrorFirst]), '[60,2,2,"no-night-start"]');
+      T.eq('CONTROL · a clean run exports 0 and a null cause', JSON.stringify([driveResult([]).jobErrors, driveResult([]).jobErrorFirst]), '[0,null]');
+
+      var kept = new Function('$', 'setStatus', 'setProg', 'WIN', 'CANCEL', 'JOB_ERRORS', 'targetN', head + '\nreturn [WIN.length, JOB_ERRORS.length, CANCEL, targetN];')(
+        el,
+        function () {},
+        function () {},
+        [{}],
+        true,
+        ['from the run before'],
+        0
+      );
+      T.eq('a second run does not inherit the failures of the first', JSON.stringify(kept), '[0,0,false,60]');
+    });
+
     /* ════ 21i · qrs-yield WORKER EXECUTES — known-answer (TEST-COVERAGE-FOLLOWUPS-II §4) ════
      The direct transfer of §4's reconstruction rig to the second worker (same SCRIPTS deps + init/job
      protocol as qrs-equiv-worker). Proves qrs-yield-worker executes its QRS-detection-yield doJob in a
