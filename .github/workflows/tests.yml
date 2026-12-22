@@ -334,7 +334,9 @@ jobs:
           # same PR that adds a selftest; a drop names a tool that lost its flag or became
           # undiscoverable. Never lower it to make a run pass — lowering it records that a known
           # harness stopped running.
-          EXPECTED=156
+          # Raised from 156 to 343 on 2026-12-22 (board #19390 F3). The run on main printed 343 that day,
+          # so the floor had a slack of 187: 187 tools could lose the flag and the step stayed green.
+          EXPECTED=343
           if [ "$found" -lt "$EXPECTED" ]; then
             echo "selftest count DROPPED: found $found, expected at least $EXPECTED"
             echo "a tool lost its --selftest, was deleted, or became undiscoverable to the lister"

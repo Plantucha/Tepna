@@ -24,7 +24,28 @@
 import { isCliEntry } from './argv-guard.mjs';
 
 /** The named birds. `board-note --as` and the compute feeder read this list. */
-export const BIRDS = Object.freeze(['kestrel', 'heron', 'osprey', 'magpie', 'finch', 'wren', 'crane', 'plover', 'tern', 'rook', 'lark', 'kite', 'ibis', 'swift', 'egret', 'petrel']);
+export const BIRDS = Object.freeze([
+  'kestrel',
+  'heron',
+  'osprey',
+  'magpie',
+  'finch',
+  'wren',
+  'crane',
+  'plover',
+  'tern',
+  'rook',
+  'lark',
+  'kite',
+  'ibis',
+  'swift',
+  'egret',
+  'petrel',
+  'grebe',
+  'avocet',
+  'jay',
+  'dipper'
+]);
 
 /** The sonnet sessions: a second session under one bird's name, told apart by branch suffix. */
 export const SESSION_BIRDS = Object.freeze(['crane-sonnet', 'magpie-sonnet', 'osprey-sonnet']);
@@ -57,7 +78,9 @@ export const SUFFIX_BIRDS = Object.freeze({
   ibs: 'ibis',
   swf: 'swift',
   egr: 'egret',
-  ptr: 'petrel'
+  ptr: 'petrel',
+  grb: 'grebe',
+  avc: 'avocet'
 });
 
 /** The junior suffixes: one open PR each, drafts included. A bird joins here in the commit that names it. */
@@ -104,6 +127,14 @@ export function selftest() {
     ['kes', 'hrn', 'osp', 'mgp', 'crn', 'plv', 'trn', 'wrn', 'rok'].every((s) => !JUNIOR_SUFFIXES.includes(s))
   );
   ok('petrel is an adult bird with suffix ptr', BIRDS.includes('petrel') && SUFFIX_BIRDS.ptr === 'petrel' && !JUNIOR_SUFFIXES.includes('ptr'));
+  /* Board #19543 item 7: `pr-open --as grebe` was refused, and `avocet`, `jay` and `dipper` were absent
+     also. `grb` and `avc` are measured on the 120 newest PRs of 2026-12-22 (1 and 2 branches, with the
+     trailers Grebe and Avocet). Jay and Dipper have no branch on origin, so they get no suffix here. */
+  ok(
+    'the four research birds of 2026-12-22 are on the list',
+    ['grebe', 'avocet', 'jay', 'dipper'].every((b) => BIRDS.includes(b) && RIG_BIRDS.includes(b))
+  );
+  ok('grebe and avocet have their measured suffixes', SUFFIX_BIRDS.grb === 'grebe' && SUFFIX_BIRDS.avc === 'avocet' && !JUNIOR_SUFFIXES.includes('grb') && !JUNIOR_SUFFIXES.includes('avc'));
   ok('the lists refuse a write', [BIRDS, SESSION_BIRDS, NOTE_BIRDS, RIG_BIRDS, SUFFIX_BIRDS, JUNIOR_SUFFIXES].every(Object.isFrozen));
   return { ok: fail.length === 0, fail, line: fail.length ? `${fail.length} of ${ran} selftests failed` : `all ${ran} selftests passed` };
 }
