@@ -690,8 +690,9 @@ import { PPGUI } from './ppgdex-render.js';
        any cited source — a cut point tuned down to fit a denominator that carried the detector's
        ~650,000-count zero-light pedestal, so a healthy Verity night graded "bad". The denominator is
        now referenced to that pedestal, so the number moves onto the published bands instead of the
-       bands moving onto the number, and no new cut point is invented here. */
-    const pb = r.perfusionIndex == null ? 'neutral' : r.perfusionIndex >= 2 ? 'ok' : r.perfusionIndex >= 0.5 ? 'warn' : 'bad';
+       bands moving onto the number, and no new cut point is invented here. The table itself is
+       `PPGProfile.perfusionBand`, which the hero chip and the morphology row read too. */
+    const pb = window.PPGProfile.perfusionBand(r.perfusionIndex).sev;
     const hrvVerdictSub = r.hrvRefusal === 'no-pulse-contact' ? 'refused · no pulse contact' : r.hrvLowConfidence ? 'low confidence' : null;
     // ANS Age REMOVED 2026-06-21 (external-review WP-A)
     const items = [
@@ -1317,7 +1318,7 @@ import { PPGUI } from './ppgdex-render.js';
         ['Reflection index', r.morph.reflectionIndex, '', 'wave reflection'],
         ['SDPPG b/a', r.morph.sdppgBA, '', 'stiffness/aging (Takazawa)'],
         ['Aging index', r.morph.sdppgAGI, '', '(b−c−d−e)/a'],
-        ['Perfusion index', r.morph.perfusionIndexPct, '%', 'AC/DC', r.morph.perfusionIndexPct == null ? '' : r.morph.perfusionIndexPct >= 2 ? 'ok' : r.morph.perfusionIndexPct >= 0.5 ? 'warn' : 'bad']
+        ['Perfusion index', r.morph.perfusionIndexPct, '%', 'AC/DC', r.morph.perfusionIndexPct == null ? '' : window.PPGProfile.perfusionBand(r.morph.perfusionIndexPct).sev]
       ]);
     html += sec('Quality', [
       ['Analyzable', r.analyzablePct, '%', r.hrvRefusal ? 'no pulse contact' : pctAbsent(r.analyzablePct) ? 'no beats detected' : '', pctCls(r.analyzablePct, 90, 75)],

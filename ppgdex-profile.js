@@ -214,12 +214,17 @@
   function ageEntered(p) {
     return !!(p && p._origins && (p._origins.age === 'you' || p._origins.age === 'detected'));
   }
+  /* ONE band table for the hero chip, the KPI tile and the morphology row: the one that
+     `PpgDex Reference.html` publishes for this metric (2 strong, 0.5-2 weak, under 0.5 very weak).
+     The chip read 4 / 1 / 0.4 here, which no source gives, so one index graded two ways on one page.
+     The words are the guide's too. A low index alone does not say "poor contact": a worn wrist record
+     with real beats often reads under 0.5. Absent contact is the DSP's verdict (`hrvRefusal`), which has
+     its own limit and its own site rule, and the hero chip names it from there. */
   function perfusionBand(pi) {
     if (pi == null) return { sev: 'neutral', txt: '—' };
-    if (pi >= 4) return { sev: 'ok', txt: 'strong' };
-    if (pi >= 1) return { sev: 'ok', txt: 'adequate' };
-    if (pi >= 0.4) return { sev: 'warn', txt: 'low' };
-    return { sev: 'bad', txt: 'poor contact' };
+    if (pi >= 2) return { sev: 'ok', txt: 'strong' };
+    if (pi >= 0.5) return { sev: 'warn', txt: 'weak' };
+    return { sev: 'bad', txt: 'very weak' };
   }
 
   function personalize(r) {
@@ -347,7 +352,7 @@
         chips += `<div class="readiness-zone-chip ${c}">${a} HRV ${mom > 1.05 ? 'recovering' : mom > 0.9 ? 'steady' : 'declining'}</div>`;
       }
     }
-    chips += `<div class="readiness-zone-chip ${pb.sev === 'neutral' ? 'warn' : pb.sev}">Perfusion · ${pb.txt}</div>`;
+    chips += `<div class="readiness-zone-chip ${pb.sev === 'neutral' ? 'warn' : pb.sev}">Perfusion · ${r.hrvRefusal === 'no-pulse-contact' ? 'no pulse contact' : pb.txt}</div>`;
     chips += `<div class="readiness-zone-chip ${pctClsDown(r.motionRejectedPct, 10, 30)}">${pctTxt(r.motionRejectedPct)} motion-rejected</div>`;
     chips += r.hrvRefusal
       ? `<div class="readiness-zone-chip bad">not analyzable · no pulse contact</div>`
@@ -545,6 +550,6 @@
     }
   }
 
-  global.PPGProfile = { init, render, hide, getProfile, personalize, renderHero };
+  global.PPGProfile = { init, render, hide, getProfile, personalize, renderHero, perfusionBand };
   Object.assign(global, { ppgProfileInput: onInput, ppgProfileToggle: toggle });
 })(window);
