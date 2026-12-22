@@ -214,6 +214,27 @@ def test_markers_are_in_time_order(tmp_path):
     near(s[2]["t"], [T0_S, T0_S + 1.2, T0_S + 60])
 
 
+def test_a_span_on_a_dropped_sample_starts_at_the_next_exported_one(tmp_path):
+    """Row 30 is 50 ms before row 29, so it is dropped. The span moves to row 31's own stamp."""
+    d = night(
+        tmp_path,
+        rows(30) + rows(30, start_ms=2_850, dev0=5_000_000_000),
+        runs=["x;ecg [uV];7;30;5;500;1;stuck;varied/varied;none"],
+    )
+    m, (s, _tags) = export(d, tmp_path)
+    assert m["files"][0]["dropped"] == {"absent-row": 0, "out-of-order": 1}
+    (at,) = [t for t, v in zip(s[2]["t"], s[2]["v"]) if v.startswith("stuck-run")]
+    near([at], [T0_S + 2.95])
+
+
+def test_every_counter_row_is_counted_and_none_is_placed(tmp_path):
+    row = "x;ecg [uV];7;12;3;300;1;counter-gap;varied/varied;none"
+    d = night(tmp_path, rows(45), runs=[row, row])
+    m, (s, _tags) = export(d, tmp_path)
+    assert m["files"][0]["runs_sidecar"] == {"counter-gap": 2}
+    assert not [v for v in s[2]["v"] if "-run duration" in v]
+
+
 # ── placement ─────────────────────────────────────────────────────────────────────────────────────
 def test_place_samples_counts_every_drop_and_keeps_an_equal_stamp():
     ms = 1_000_000

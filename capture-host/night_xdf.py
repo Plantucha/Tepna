@@ -70,7 +70,7 @@ def finite(text: str) -> float:
     """One signal value. A NaN or an infinity is not a reading, so its row counts as absent."""
     v = float(text)
     if not math.isfinite(v):
-        raise ValueError(text)
+        raise ValueError
     return v
 
 
@@ -119,7 +119,7 @@ def write_stream(fh, sid: int, header: bytes, t_ms, rows) -> None:
     packed = [struct.pack("<Bd", 8, t / 1000) + row for t, row in zip(t_ms, rows)]
     for k in range(0, len(packed), CHUNK_ROWS):
         part = packed[k : k + CHUNK_ROWS]
-        fh.write(chunk(SAMPLES, ref + struct.pack("<BI", 4, len(part)) + b"".join(part)))
+        fh.write(chunk(SAMPLES, ref + b"\x04" + len(part).to_bytes(4, "little") + b"".join(part)))
     ends = (t_ms[0] / 1000, t_ms[-1] / 1000)
     for t in ends:
         fh.write(chunk(CLOCK_OFFSET, ref + struct.pack("<dd", t, 0.0)))
