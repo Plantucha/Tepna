@@ -145058,6 +145058,73 @@
       T.ok('stages forward-fill onto the 30 s grid (W · N2→Light · R→REM)', Array.from(yl).join(',') === '0,1,3', Array.from(yl).join(','));
       T.ok('the pre-stated criterion is the published comparator offline 0.390', L.CRITERION.threshold === 0.39);
     });
+    /* COH-L1 (Lark #19298) — the cohort worker scored a night with clean-then-rMSSD and no run
+       exclusion, no premature-beat skip and no refusal, so a cohort figure and the page's figure for
+       one night were two different numbers. Both read `pdBeatMetrics` now. */
+    group('cohort worker — a PulseDex night reads the page rule, or names its refusal (COH-L1)', 'cohort-worker · pulsedex-dsp · absence', function (T) {
+      var CW = env.CohortWorker,
+        P = env.PulseDex;
+      if (!CW || !P || typeof P.beatMetrics !== 'function') {
+        T.skip('the cohort-worker realm and PulseDex.beatMetrics', 'Node-lane only: the node:vm realm is built by run-tests.mjs');
+        return;
+      }
+      T.ok('ANTI-VACUITY · runPulse is reachable in the booted realm', typeof CW.runPulse === 'function');
+      if (typeof CW.runPulse !== 'function') return;
+      var base = function (n) {
+        var v = [],
+          s = 7;
+        for (var i = 0; i < n; i++) {
+          s = (s * 1103515245 + 12345) % 2147483648;
+          v.push(Math.round(1000 + 35 * Math.sin(i / 3) + 25 * (s / 2147483648 - 0.5)));
+        }
+        return v;
+      };
+      var plant = function (at, L) {
+        var v = base(1200);
+        for (var j = 0; j < L; j++) v[at + j] = j % 2 ? 1300 : 700;
+        return v;
+      };
+      var flat = base(1200).map(function () {
+        return 1000;
+      });
+      var night = function (vals) {
+        return CW.runPulse({ n: 3, cfg: { rmssd: 40 }, files: { rrText: vals.join('\n') } });
+      };
+      var bare = function (vals) {
+        return P._bare.rmssd(P._bare.artifactClean(vals).clean);
+      };
+      [
+        ['clean', base(1200), null],
+        ['a 20-beat alternating run', plant(600, 20), null],
+        ['a 600-beat alternating run', plant(300, 600), 'ectopic-run'],
+        ['a flat record', flat, 'zero-variance']
+      ].forEach(function (c) {
+        var w = night(c[1]),
+          page = P.computeResult(P._bare.parseRRInput(c[1].join('\n')));
+        var r1 = function (v) {
+          return v == null ? null : +v.toFixed(1);
+        };
+        T.eq(c[0] + ' · the worker rMSSD and SDNN are the page figures', JSON.stringify([w.score.rmssd, w.score.sdnn]), JSON.stringify([r1(page.rmssd), r1(page.sdnn)]));
+        T.eq(c[0] + ' · …with the same reason', JSON.stringify([w.score.hrvReason, page.hrvReason]), JSON.stringify([c[2], c[2]]));
+        T.eq(c[0] + ' · …and the envelope carries both', JSON.stringify([w.envelope.hrv.time.rmssd, w.envelope.recording.hrvReason]), JSON.stringify([w.score.rmssd, c[2]]));
+        T.ok(c[0] + ' · a refused night keeps its row, its beats and its mean interval', w.score.n === 3 && w.score.nBeats === 1200 && w.envelope.hrv.time.meanRR > 900, JSON.stringify(w.score));
+      });
+      T.ok(
+        'PLANT · clean-then-rMSSD alone misses the 20-beat run, so the legs above can fail',
+        bare(plant(600, 20)) > 1.5 * night(plant(600, 20)).score.rmssd,
+        bare(plant(600, 20)) + ' vs ' + night(plant(600, 20)).score.rmssd
+      );
+      var v = base(1200),
+        t = Date.UTC(2026, 0, 1, 23);
+      var ts = v.map(function (x, i) {
+        t += x + (i === 600 ? -180000 : 0);
+        return t;
+      });
+      var m = P.beatMetrics({ intervals: v, tsMs: ts, t0Ms: ts[0] });
+      T.eq('a backward clock step refuses through the same function', JSON.stringify([m.rmssd, m.sdnn, m.hrvReason]), JSON.stringify([null, null, 'clock-seam']));
+      T.eq('fewer than 10 beats give no metrics', P.beatMetrics({ intervals: v.slice(0, 9) }), null);
+    });
+
     group('∅ cohort-worker — a refused night clock places no desaturation', 'absence · cohort · oxydex', function (T) {
       var CW = env.CohortWorker;
       if (!CW) {
