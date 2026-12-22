@@ -1803,6 +1803,27 @@
         "mechanismsIndependent": true,
         "minBrpm": 13.8,
         "n": 3,
+        "night": {
+          "cellSec": 300,
+          "noSeries": [
+            {
+              "node": "ECGDex",
+              "reason": "no-rate-series-in-export"
+            },
+            {
+              "node": "PpgDex",
+              "reason": "no-rate-series-in-export"
+            },
+            {
+              "node": "MotionDex",
+              "reason": "no-rate-series-in-export"
+            }
+          ],
+          "pairMin": 12,
+          "pairs": [],
+          "pairsReason": "no-reference",
+          "series": []
+        },
         "note": "3 independent estimates (ECGDex + PpgDex + MotionDex); spread 0.4 br/min — agreement within the ±2 br/min chest-ACC validation band (Ryser 2022).",
         "overlapPairs": 3,
         "overlapPairsVerified": 3,
@@ -2437,6 +2458,27 @@
         "mechanismsIndependent": true,
         "minBrpm": 13.8,
         "n": 3,
+        "night": {
+          "cellSec": 300,
+          "noSeries": [
+            {
+              "node": "ECGDex",
+              "reason": "no-rate-series-in-export"
+            },
+            {
+              "node": "PpgDex",
+              "reason": "no-rate-series-in-export"
+            },
+            {
+              "node": "MotionDex",
+              "reason": "no-rate-series-in-export"
+            }
+          ],
+          "pairMin": 12,
+          "pairs": [],
+          "pairsReason": "no-reference",
+          "series": []
+        },
         "note": "3 independent estimates (ECGDex + PpgDex + MotionDex); spread 0.4 br/min — agreement within the ±2 br/min chest-ACC validation band (Ryser 2022).",
         "overlapPairs": 3,
         "overlapPairsVerified": 3,

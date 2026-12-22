@@ -394,6 +394,12 @@ export const ALLOW = [
       "the fusion findings table, read when IR-4 renamed its fifth column header from Evidence to Note. `body` is assembled in the map directly above, and every value the fusion supplies passes an escaper or a number: D.fmtDateTime(f.tMs) over a numeric stamp, f.conf.toFixed(2), esc(f.type), (f.nodes || []).map(esc) and esc(f.note || ''). The only raw markup is evBadge(TYPE_EV[f.type]), which is MetricRegistry.badge() over a registry key, plus one of two literal colour strings. No file name and no other input string reaches the builder, so the sink writes markup this file assembled."
   },
   {
+    file: 'integrator-render.js',
+    match: 'box.innerHTML = respCompareHtml(fusion && fusion.respiration)',
+    reason:
+      'the breathing comparator, read when INTEGRATOR-COMPARATORS A1 added it. respCompareHtml assembles markup, so the sink cannot escape its argument. Inside it every string that a file can supply goes through esc(): the node name, the method, the reason tokens, the covered span, the bias cell and each note. The rate, the count and every coordinate are numbers, because the adapter keeps a rate and an instant only when each one is a finite number, and they print through toFixed. The hour labels are D.fmtClock over a number. The badge is MetricRegistry.badge() over literals in RESP_EV, and D.nodeColor gives one of the literal colours of the DSP. So no file name and no other input string reaches the markup.'
+  },
+  {
     file: 'oxydex-render.js',
     match: 'el.innerHTML = oxyStageNetInner(n)',
     reason:

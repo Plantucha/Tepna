@@ -6687,6 +6687,119 @@
     /* ══ Tern batch 111 A1-A3 — a lane's LENGTH is not a sample, and a blank unit is not L/min ══
        Three absences read as measurements before this group. The probe values are the report's own
        (`/srv/shrike-outbox`, probes P2, P10, P12, P15-P18), re-measured here against the modules. */
+    group('Every breathing node exports its rate over the night — A1', 'cpapdex-dsp · cpapdex-fusion · motiondex-dsp · ppgdex-dsp · comparator', function (T) {
+      var C = env.CpapDsp || env.CPAPDex,
+        F = env.CpapFusion;
+      if (!C || typeof C.buildSessionFromEdf !== 'function' || !F) {
+        T.skip('the CPAPDex DSP and its export execute in this lane', 'env.CpapDsp / env.CpapFusion absent');
+        return;
+      }
+      var T0 = Date.UTC(2026, 0, 2, 23, 0, 0);
+      var lane = function (a, fs, unit) {
+        return { data: Float32Array.from(a), fs: fs, unit: unit };
+      };
+      var rep = function (n, v) {
+        return Array.from({ length: n }, function () {
+          return v;
+        });
+      };
+      var sess = function (press, rr, t0Ms) {
+        return C.buildSessionFromEdf(
+          {
+            PLD: {
+              clock: { t0Ms: t0Ms },
+              recordsRead: 4,
+              recDurSec: 60,
+              numRecords: 4,
+              truncated: false,
+              signals: Object.assign({ 'Press.2s': lane(press, 0.5, 'cmH2O') }, rr ? { 'RespRate.2s': rr } : {})
+            }
+          },
+          { fname: 'A1' }
+        );
+      };
+      /* Four minutes at 0.5 Hz: 14 br/min · 10 samples of 16 and the rest not a number · mask off · 18. */
+      var press = rep(60, 10).concat(rep(30, 0), rep(30, 10));
+      var rr = rep(30, 14).concat(rep(10, 16), rep(20, NaN), rep(30, 40), rep(30, 18));
+      var s1 = sess(press, lane(rr, 0.5, 'bpm'), T0);
+      var want = [
+        { tMs: T0, brpm: 14, n: 30, of: 30 },
+        { tMs: T0 + 60000, brpm: 16, n: 10, of: 30 },
+        { tMs: T0 + 180000, brpm: 18, n: 30, of: 30 }
+      ];
+      T.eq('CPAPDex · one median per mask-on minute, with its sample count; a mask-off minute has no row', JSON.stringify(s1.respRateSeries), JSON.stringify(want));
+      var fast = rr.reduce(function (a, v) {
+        return a.concat([v, v]);
+      }, []);
+      T.eq(
+        'CPAPDex · a lane at twice the rate of the mask lands on the same minutes',
+        JSON.stringify(
+          sess(press, lane(fast, 1, 'bpm'), T0).respRateSeries.map(function (e) {
+            return [e.tMs, e.brpm, e.of];
+          })
+        ),
+        JSON.stringify([
+          [T0, 14, 60],
+          [T0 + 60000, 16, 60],
+          [T0 + 180000, 18, 60]
+        ])
+      );
+      T.eq('CPAPDex · no lane gives no series', JSON.stringify(sess(press, null, T0).respRateSeries), '[]');
+      T.eq('CPAPDex · an undated session gives no stamp, so no series', JSON.stringify(sess(press, lane(rr, 0.5, 'bpm'), null).respRateSeries), '[]');
+      var night = C.buildNight([s1, sess(press, lane(rr, 0.5, 'bpm'), T0 + 3600000)]);
+      var ts = F.cpapBuildExport(night).timeseries;
+      T.eq('CPAPDex · the export holds the minutes of every session, in order', [ts.respRateEpochSec, ts.respRate.length, ts.respRate[3].tMs - T0].join(' '), '60 6 3600000');
+      ['cpapdex_real_0612', 'cpapdex_real_0616'].forEach(function (key) {
+        var real = env.equiv && env.equiv[key] && env.equiv[key].fixture;
+        if (!real) return T.skip('CPAPDex · ' + key + ' commits no minute of a real night', 'the runner wired no fixture');
+        T.eq('CPAPDex · ' + key + ' commits no minute of a real night', Object.keys(real.timeseries.respRate).join(' '), 'n fnv1a');
+      });
+
+      var M = env.MOTIONDSP;
+      if (M && typeof M.reviewSummary === 'function') {
+        var chest = M.parseSensorXYZ(M.genSyntheticACC({ sec: 600, hz: 26, brpm: 15, seed: 31 }));
+        var eff = M.respiratoryEffort(chest, chest[0].tMs, 600, 'mg');
+        var mx = M.buildNodeExport({ t0Ms: chest[0].tMs, effort: eff }).motion;
+        T.eq('MotionDex · one row per window of the internal track', mx.respRateSeries.length, eff.rateSeries.length);
+        T.eq(
+          'MotionDex · a row keeps its stamp, its rate and its confidence',
+          JSON.stringify(mx.respRateSeries[2]),
+          JSON.stringify({ tMs: eff.rateSeries[2].tMs, brpm: eff.rateSeries[2].brpm, conf: eff.rateSeries[2].conf })
+        );
+        T.eq('MotionDex · the cadence and the window travel beside it', [mx.respRateEpochSec, mx.respRateWindowSec].join(' '), '30 60');
+        T.eq(
+          'MotionDex · a night with no chest record has no series',
+          JSON.stringify(
+            [M.buildNodeExport({ t0Ms: T0 }).motion].map(function (m) {
+              return [m.respRateSeries, m.respRateEpochSec, m.respRateWindowSec];
+            })
+          ),
+          '[[null,null,null]]'
+        );
+      } else T.skip('MotionDex executes in this lane', 'env.MOTIONDSP absent');
+
+      var eq = env.equiv && env.equiv.ppgdex_synth;
+      if (env.PpgDex && eq && eq.input) {
+        var out = env.PpgDex.compute({ text: eq.input }, { rich: true });
+        var eps = (out.timeseries || {}).epochs || [];
+        T.ok(
+          'PpgDex · an epoch exports its rate as `resp`, in the breathing band of the HF peak',
+          eps.length > 0 &&
+            eps.every(function (e) {
+              return 'resp' in e && (e.resp === null || (e.resp >= 9 && e.resp <= 24));
+            }) &&
+            eps.some(function (e) {
+              return e.resp > 0;
+            }),
+          JSON.stringify(
+            eps.map(function (e) {
+              return e.resp;
+            })
+          )
+        );
+      } else T.skip('PpgDex executes its synthetic input in this lane', 'env.PpgDex or the input absent');
+    });
+
     group('CPAPDex absence — an empty flow lane, an unstated leak unit, an empty leak lane', 'cpapdex-dsp · cpapdex-render · §∅ · known-answer', function (T) {
       var C = env.CpapDsp || env.CPAPDex;
       if (!C || typeof C.detectBreaths !== 'function') {
@@ -132442,6 +132555,14 @@
       }
       // Per-node wiring: run() turns the committed raw INPUT text into a compute() result via
       // the SAME seam the app/orchestrator use; pick() selects the element the fixture stores.
+      /* A REAL CPAP golden pins the breathing rate of the minutes by count and digest, never by value.
+         `tools/regen-cpap-goldens.mjs` (`pinMinutes`) writes the same projection. */
+      function pinCpapMinutes(res) {
+        var out = Object.assign({}, res);
+        var rows = res.timeseries.respRate;
+        out.timeseries = Object.assign({}, res.timeseries, { respRate: { n: rows.length, fnv1a: env.DexKernel.fnv1a(JSON.stringify(rows)) } });
+        return out;
+      }
       var CASES = [
         {
           key: 'oxydex',
@@ -132751,9 +132872,7 @@
             });
             return n.compute({ edfSets: sets });
           },
-          pick: function (res) {
-            return res;
-          },
+          pick: pinCpapMinutes,
           fixPick: function (fx) {
             return fx;
           }
@@ -132772,9 +132891,7 @@
             });
             return n.compute({ edfSets: sets });
           },
-          pick: function (res) {
-            return res;
-          },
+          pick: pinCpapMinutes,
           fixPick: function (fx) {
             return fx;
           }
@@ -156839,6 +156956,202 @@
         h = FR([ecg, acc, other]) || {};
       T.eq('another night gives no reference', h.reference, null);
       T.eq('…and is not listed as absent', (h.absentSources || ['?']).length, 0);
+    });
+
+    /* INTEGRATOR-COMPARATORS A1, step 3 — the series of each node through the REAL adapter and the REAL
+       fusion, against rates chosen here. */
+    group('The breathing sources are compared over the night — A1', 'integrator-dsp · integrator-render · respiration-night · comparator', function (T) {
+      var D = env.IntegratorDSP || {},
+        FR = D.fuseRespirationRate,
+        Ad = D.adaptEnvelopeNode || env.adaptEnvelopeNode,
+        Run = D.runFusion;
+      T.ok('the fuser and the adapter are both available', typeof FR === 'function' && typeof Ad === 'function');
+      if (typeof FR !== 'function' || typeof Ad !== 'function') return;
+      var t0 = U(2026, 5, 10, 22, 0, 0),
+        MIN = 60000,
+        N = 36; // 36 windows of 5 minutes = 3 h
+      function mk(node, body, rec) {
+        var j = {
+          schema: { name: 'ganglior.node-export', version: '1.0', bus: 'ganglior', node: node },
+          recording: Object.assign({ startEpochMs: t0, durationMin: N * 5 }, rec || {}),
+          ganglior_events: []
+        };
+        Object.keys(body).forEach(function (k) {
+          j[k] = body[k];
+        });
+        return Ad(j, node, node)[0];
+      }
+      var minutes = function (f, shift) {
+        return Array.from({ length: N * 5 }, function (_, i) {
+          return { tMs: t0 + (shift || 0) + i * MIN, brpm: f(i), n: 30, of: 30 };
+        });
+      };
+      var cpapBody = function (f, shift) {
+        return { metrics: { respRateMedian: 15 }, timeseries: { respRateEpochSec: 60, respRate: minutes(f, shift) } };
+      };
+      // the flow steps from 14 to 16 in the middle of the night
+      var flow = function (i) {
+        return i < N * 2.5 ? 14 : 16;
+      };
+      var epochs = function (key, off) {
+        return Array.from({ length: N }, function (_, k) {
+          var e = { tMin: k * 5, tMs: t0 + k * 5 * MIN, hr: 60, rmssd: 30 };
+          e[key] = off(k, flow(k * 5));
+          return e;
+        });
+      };
+      var ecgBody = function (key, off) {
+        return { hrv: { frequency: { respRate: 13, respRateMethod: 'RSA (HF-peak of RR spectrum)' } }, timeseries: { epochs: epochs(key, off) } };
+      };
+      var alt = function (k, r) {
+        return r - 2 + (k % 2 ? 1 : -1); // the difference alternates -1 and -3: bias -2, SD 1 (sample 1.0142)
+      };
+      var night = function (recs) {
+        return (FR(recs) || {}).night || {};
+      };
+      var pairOf = function (n, node) {
+        return (
+          (n.pairs || []).filter(function (p) {
+            return p.node === node;
+          })[0] || {}
+        );
+      };
+      var cpap = mk('CPAPDex', cpapBody(flow)),
+        ecg = mk('ECGDex', ecgBody('resp', alt)),
+        n1 = night([ecg, cpap]),
+        p1 = pairOf(n1, 'ECGDex');
+      T.eq('every common window is a pair', p1.n, N);
+      T.eq('the bias is the source less the PAP', p1.biasBrpm, -2);
+      T.eq('the limits are the bias and 1.96 sample SD', p1.loaLowBrpm + ' ' + p1.loaHighBrpm, '-3.99 -0.01');
+      T.eq('the mean absolute error', p1.maeBrpm, 2);
+      T.eq('the PAP is no pair of itself', (n1.pairs || []).length, 1);
+      T.eq('the rich export name of the rate reads the same', pairOf(night([mk('ECGDex', ecgBody('respRate', alt)), cpap]), 'ECGDex').biasBrpm, -2);
+
+      // MotionDex: a window of 60 s each 30 s; the median of the ten middles in one cell
+      var mot = mk('MotionDex', {
+        motion: {
+          respRateBrpm: 15,
+          respRateMethod: 'acc-spectral-viterbi',
+          respRateEpochSec: 30,
+          respRateWindowSec: 60,
+          respRateSeries: Array.from({ length: N * 10 }, function (_, i) {
+            return { tMs: t0 + i * 30000, brpm: i < 100 ? null : flow(Math.floor(i / 2)) + 0.5, conf: 1 };
+          })
+        }
+      });
+      var n2 = night([ecg, mot, cpap]),
+        p2 = pairOf(n2, 'MotionDex');
+      T.eq('a finer series pairs on the same 5-minute windows', p2.biasBrpm, 0.5);
+      var sm = (n2.series || []).filter(function (s) {
+        return s.node === 'MotionDex';
+      })[0];
+      T.ok(
+        'a stretch with no rate stays null in the cells and out of the count',
+        !!sm && sm.cells[2].brpm === null && sm.n < sm.of && p2.n === sm.n,
+        sm ? sm.n + ' of ' + sm.of + ', pairs ' + p2.n : 'no series'
+      );
+
+      // ∅ the reference refuses a window under half covered
+      var thin = night([
+        ecg,
+        mk(
+          'CPAPDex',
+          cpapBody(function (i) {
+            return i % 5 < 2 ? 15 : null;
+          })
+        )
+      ]);
+      T.eq('two minutes of five are not a reference window', pairOf(thin, 'ECGDex').n, 0);
+      T.eq('…and the pair names why it has no bias', pairOf(thin, 'ECGDex').reason, 'no-common-window');
+      T.ok('…with no figure in its place', pairOf(thin, 'ECGDex').biasBrpm === null && pairOf(thin, 'ECGDex').maeBrpm === null);
+      var few = night([
+        ecg,
+        mk(
+          'CPAPDex',
+          cpapBody(function (i) {
+            return i < 55 ? 15 : null;
+          })
+        )
+      ]);
+      T.eq('eleven pairs are under the hour that the limits need', pairOf(few, 'ECGDex').n + ' ' + pairOf(few, 'ECGDex').reason + ' ' + pairOf(few, 'ECGDex').biasBrpm, '11 too-few-pairs null');
+
+      // absent series and absent reference are named
+      var old = mk('PpgDex', { hrv: { frequency: { respRate: 13.5, respRateMethod: 'RSA' } } });
+      T.eq('an export with no series is named', JSON.stringify(night([old, cpap]).noSeries), '[{"node":"PpgDex","reason":"no-rate-series-in-export"}]');
+      T.eq('no PAP: the series are there and the comparison names its absence', night([ecg, mot]).pairs.length + ' ' + night([ecg, mot]).pairsReason, '0 no-reference');
+      T.eq('a PAP with one rate only', night([ecg, mk('CPAPDex', { metrics: { respRateMedian: 15 } })]).pairsReason, 'reference-has-no-series');
+
+      // the series moves with a measured clock offset; the same series left on its own clock pairs wrong
+      if (typeof Run === 'function') {
+        var OFF = 40 * MIN,
+          ev = function (node) {
+            return [{ t: '22:30:00', tMs: t0 + 30 * MIN, impulse: 'marker', node: node, conf: 0.5 }];
+          };
+        var late = Ad(
+          Object.assign(
+            {
+              schema: { name: 'ganglior.node-export', version: '1.0', bus: 'ganglior', node: 'CPAPDex' },
+              recording: { startEpochMs: t0 - OFF, durationMin: N * 5, clockAlignment: { rung: 'companion', rungLevel: 1, shiftMs: OFF, offsetSec: OFF / 1000 } },
+              ganglior_events: ev('CPAPDex')
+            },
+            cpapBody(flow, -OFF)
+          ),
+          'CPAPDex',
+          'c'
+        )[0];
+        var before = late.series.resp.pts[0].tMs;
+        var fu = Run([ecg, late], {}).respiration || {},
+          pf = pairOf(fu.night || {}, 'ECGDex');
+        T.eq('a measured offset moves the series with the record', pf.n + ' ' + pf.biasBrpm + ' ' + pf.loaHighBrpm, N + ' -2 -0.01');
+        T.eq(
+          '…and the block states the clock',
+          ((fu.night || {}).series || [])
+            .map(function (s) {
+              return s.node + ':' + s.clock;
+            })
+            .join(' '),
+          'ECGDex:as-recorded CPAPDex:measured'
+        );
+        T.eq('…and the record of the caller keeps its own clock', late.series.resp.pts[0].tMs, before);
+        var off = Run([ecg, late], { applyClockAlignment: false, applyClockSkew: false }).respiration || {};
+        T.ok('without the offset the same nights pair fewer windows', pairOf(off.night || {}, 'ECGDex').n < N, String(pairOf(off.night || {}, 'ECGDex').n));
+      } else T.ok('runFusion available', false);
+
+      // the surface
+      var R = env.IntegratorRender;
+      if (!R || typeof R.respCompareHtml !== 'function') {
+        T.skip('the comparator surface executes in this lane', 'env.IntegratorRender absent');
+        return;
+      }
+      var html = R.respCompareHtml(FR([ecg, mot, old, cpap]));
+      T.ok('the table prints the bias with its limits', html.indexOf('\u22122.0 (\u22124.0 to 0.0)') >= 0, html.slice(0, 1200));
+      T.ok('both graphs are drawn', (html.match(/<svg/g) || []).length === 2);
+      T.ok('an old export is named with its remedy', html.indexOf('PpgDex: the export has one rate for the night and no series') >= 0);
+      T.ok('a PAP on its own clock carries the caution', html.indexOf('No clock offset was measured or fitted') >= 0);
+      T.ok('no figure prints as null, NaN or undefined', !/null|NaN|undefined/.test(html));
+      T.ok('no source loaded: an empty state and no graph', R.respCompareHtml(null).indexOf('<svg') < 0);
+      T.ok(
+        'no PAP: the night graph alone, and the reason',
+        (function (h) {
+          return (h.match(/<svg/g) || []).length === 1 && h.indexOf('No PAP rate is on this night') >= 0;
+        })(R.respCompareHtml(FR([ecg, mot])))
+      );
+      // §🎫 the tier of a source is the tier that its own node gives its rate
+      var src = env.sources || {},
+        tierOf = function (file, key) {
+          var m = String(src[file] || '').match(new RegExp('\\n    ' + key + ': \\{[\\s\\S]*?evidence: .([a-z]+).'));
+          return m ? m[1] : 'not found in ' + file;
+        };
+      var regs = {
+        CPAPDex: ['cpapdex-registry.js', 'respRateMedian'],
+        ECGDex: ['ecgdex-registry.js', 'respRate'],
+        MotionDex: ['motiondex-registry.js', 'respRate'],
+        PpgDex: ['ppgdex-registry.js', 'respRate']
+      };
+      T.eq('each source has a tier', Object.keys(R.RESP_EV).sort().join(), Object.keys(regs).sort().join());
+      Object.keys(regs).forEach(function (n) {
+        T.eq('the tier of ' + n + ' is the tier in its registry', (R.RESP_EV[n] || {}).evidence, tierOf(regs[n][0], regs[n][1]));
+      });
     });
 
     /* TCH-REFERENCE-VALIDATION R3 — a mechanism collision is not an independent look.

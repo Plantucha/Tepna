@@ -172,6 +172,14 @@
     "breathRateReasonSet": null,
     "ieRatio": 0.84
   },
+  "timeseries": {
+    "doc": "respRate: one median per minute of mask-on time, from the breathing-rate lane that the device wrote. n of `of` samples.",
+    "respRateEpochSec": 60,
+    "respRate": {
+      "n": 424,
+      "fnv1a": "ede4bbf4"
+    }
+  },
   "crossMetrics": {
     "ahi": 2.83,
     "odi": null,

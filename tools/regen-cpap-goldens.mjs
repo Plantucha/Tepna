@@ -139,6 +139,15 @@ function readSet(stamps) {
 const DAY = 86400000;
 const nightOf = (sets) => CpapDsp.buildNight(sets.map((s) => CpapDsp.buildSessionFromEdf(s, {})));
 
+/* The breathing rate of each minute is a finer record than the summaries that a REAL night commits
+   (.gitignore: "summary metrics only"). So a real golden pins the series by its count and its digest,
+   and no minute of it enters the repo. GATE C applies the same projection in `tests/dex-tests.js`
+   (`pinCpapMinutes`); a change on one side only reds that gate. The synthetic twins keep the values. */
+const pinMinutes = (ex) => {
+  const ts = ex.timeseries;
+  return { ...ex, timeseries: { ...ts, respRate: { n: ts.respRate.length, fnv1a: ctx.DexKernel.fnv1a(JSON.stringify(ts.respRate)) } } };
+};
+
 const FIXTURES = [
   {
     name: 'cpapdex_synthetic_golden.node-export.json',
@@ -234,7 +243,7 @@ const FIXTURES = [
       const a = readSet({ BRP: '20260612_222830_BRP.edf', PLD: '20260612_222830_PLD.edf', SA2: '20260612_222830_SA2.edf', EVE: '20260612_222819_EVE.edf', CSL: '20260612_222819_CSL.edf' });
       const b = readSet({ BRP: '20260613_045505_BRP.edf', PLD: '20260613_045505_PLD.edf', SA2: '20260613_045505_SA2.edf', EVE: '20260613_045457_EVE.edf', CSL: '20260613_045457_CSL.edf' });
       if (!a || !b) return null;
-      return CpapFusion.cpapBuildExport(nightOf([a, b]));
+      return pinMinutes(CpapFusion.cpapBuildExport(nightOf([a, b])));
     }
   },
   {
@@ -244,7 +253,7 @@ const FIXTURES = [
     build: () => {
       const s = readSet({ BRP: '20260616_213618_BRP.edf', PLD: '20260616_213618_PLD.edf', SA2: '20260616_213618_SA2.edf', EVE: '20260616_213611_EVE.edf', CSL: '20260616_213611_CSL.edf' });
       if (!s) return null;
-      return CpapFusion.cpapBuildExport(nightOf([s]));
+      return pinMinutes(CpapFusion.cpapBuildExport(nightOf([s])));
     }
   },
   {

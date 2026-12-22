@@ -1865,6 +1865,327 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
       .join('');
   }
 
+  /* ── INTEGRATOR-COMPARATORS A1: breathing rate, source by source ──────────
+     The tier of each source is the tier its OWN node gives its rate (a tier is a node fact). A test
+     holds this map to the four registries. A comparison with the reference carries the tier of the
+     surrogate, which is the weaker of the two. */
+  var RESP_EV = {
+    CPAPDex: { evidence: 'measured', cite: 'The breathing rate that the PAP device reports from its own flow sensor.' },
+    ECGDex: { evidence: 'emerging', cite: 'Breathing rate from the beat intervals of the chest ECG (respiratory sinus arrhythmia).' },
+    MotionDex: { evidence: 'emerging', cite: 'Breathing rate from the movement of the chest or the belly (accelerometer).' },
+    PpgDex: { evidence: 'experimental', cite: 'Breathing rate from the pulse intervals of an optical sensor (respiratory sinus arrhythmia).' }
+  };
+  /* The words of the reason tokens. A token this map does not hold prints itself. */
+  var RESP_WHY = {
+    'no-resp-rate-in-export': 'the export states no breathing rate',
+    'no-rate-series-in-export': 'the export has one rate for the night and no series. Export the night again.',
+    'no-reference': 'No PAP rate is on this night, so no source has a reference.',
+    'reference-has-no-series': 'The PAP export has one rate for the night and no series. Export the night again to compare over time.',
+    'too-few-pairs': 'too few common windows for a bias',
+    'no-common-window': 'no common window with the reference'
+  };
+  function _respWhy(k) {
+    return RESP_WHY[k] || k;
+  }
+  function _respBadge(node) {
+    var e = RESP_EV[node];
+    return e ? mrBadge(e.evidence, e.cite) : '';
+  }
+  function _signed(v) {
+    // The sign is the sign of the PRINTED figure: a bias under 0.05 prints 0.0 and takes none.
+    var r = Math.round(v * 10) / 10;
+    return (r > 0 ? '+' : r < 0 ? '\u2212' : '') + Math.abs(r).toFixed(1);
+  }
+  function _respLegend(nodes) {
+    return (
+      '<div class="tl-legend">' +
+      nodes
+        .map(function (n) {
+          return '<span class="tl-leg">' + _respBadge(n) + '<i class="tl-leg-dot" style="background:' + D.nodeColor(n) + '"></i>' + esc(n) + '</span>';
+        })
+        .join('') +
+      '</div>'
+    );
+  }
+  function _respTable(b) {
+    var night = b.night || {},
+      serOf = {},
+      pairOf = {};
+    (night.series || []).forEach(function (s) {
+      serOf[s.node] = s;
+    });
+    (night.pairs || []).forEach(function (p) {
+      pairOf[p.node] = p;
+    });
+    var rows = b.sources
+      .map(function (s) {
+        var ser = serOf[s.node],
+          pr = pairOf[s.node],
+          isRef = b.reference && b.reference.node === s.node;
+        var span = ser ? ser.n + ' of ' + ser.of + ' windows \u00B7 ' + _fmtMin(ser.coveredMin) : 'no series';
+        var vs = isRef ? 'reference' : pr && pr.biasBrpm != null ? _signed(pr.biasBrpm) + ' (' + _signed(pr.loaLowBrpm) + ' to ' + _signed(pr.loaHighBrpm) + ')' : pr ? _respWhy(pr.reason) : '\u2014';
+        return (
+          '<tr><td style="white-space:nowrap">' +
+          _respBadge(s.node) +
+          '<span style="color:' +
+          D.nodeColor(s.node) +
+          '">' +
+          esc(s.node) +
+          '</span></td><td class="mono">' +
+          s.brpm.toFixed(1) +
+          '</td><td class="mono">' +
+          esc(span) +
+          '</td><td class="mono">' +
+          esc(vs) +
+          '</td><td class="mono">' +
+          (pr ? pr.n : '\u2014') +
+          '</td><td class="tbl-note">' +
+          esc(s.method || 'method not stated') +
+          '</td></tr>'
+        );
+      })
+      .join('');
+    /* ∅ A node that could have answered and did not has a row of its own, with its reason. */
+    rows += (b.absentSources || [])
+      .map(function (a) {
+        return (
+          '<tr><td>' +
+          esc(a.node) +
+          '</td><td class="mono">\u2014</td><td class="mono">\u2014</td><td class="mono">\u2014</td><td class="mono">\u2014</td><td class="tbl-note">absent: ' +
+          esc(_respWhy(a.reason)) +
+          '</td></tr>'
+        );
+      })
+      .join('');
+    return (
+      '<div class="tl-scroll"><table class="data-table"><thead><tr><th>Source</th><th>Rate, br/min</th><th>Covered</th><th>Bias against the PAP (95 % limits)</th><th>Pairs</th><th>Method</th></tr></thead><tbody>' +
+      rows +
+      '</tbody></table></div>'
+    );
+  }
+  /* One axis scale over a list of values, padded, in whole breaths. Null when there is no value. */
+  function _respScale(vals) {
+    if (!vals.length) return null;
+    var lo = Math.floor(Math.min.apply(null, vals)) - 1,
+      hi = Math.ceil(Math.max.apply(null, vals)) + 1;
+    return { lo: lo, hi: hi, step: Math.max(1, Math.ceil((hi - lo) / 5)) };
+  }
+  function _respYAxis(sc, yAt, x0, x1) {
+    var out = '';
+    for (var v = Math.ceil(sc.lo / sc.step) * sc.step; v <= sc.hi; v += sc.step) {
+      out +=
+        '<line x1="' +
+        x0 +
+        '" x2="' +
+        x1 +
+        '" y1="' +
+        yAt(v).toFixed(1) +
+        '" y2="' +
+        yAt(v).toFixed(1) +
+        '" stroke="rgba(255,255,255,.07)"/>' +
+        '<text class="tl-axis-lbl" x="' +
+        (x0 - 6) +
+        '" y="' +
+        (yAt(v) + 3).toFixed(1) +
+        '" text-anchor="end">' +
+        v +
+        '</text>';
+    }
+    return out;
+  }
+  /* The night graph. A null cell breaks the line: nothing is drawn over a window that gave no rate. */
+  function respNightSvg(night) {
+    var ser = (night && night.series) || [],
+      vals = [],
+      t0 = Infinity,
+      t1 = -Infinity;
+    ser.forEach(function (s) {
+      s.cells.forEach(function (c) {
+        if (c.brpm == null) return;
+        vals.push(c.brpm);
+        if (c.tMs < t0) t0 = c.tMs;
+        if (c.tMs > t1) t1 = c.tMs;
+      });
+    });
+    var sc = _respScale(vals);
+    if (!sc) return '';
+    var W = 960,
+      H = 220,
+      x0 = 40,
+      x1 = W - 24,
+      yT = 10,
+      yB = H - 24,
+      cellMs = night.cellSec * 1000;
+    var xAt = function (t) {
+      return x0 + ((t - t0) / (t1 + cellMs - t0)) * (x1 - x0);
+    };
+    var yAt = function (v) {
+      return yB - ((v - sc.lo) / (sc.hi - sc.lo)) * (yB - yT);
+    };
+    var marks = ser
+      .map(function (s) {
+        var col = D.nodeColor(s.node),
+          segs = [],
+          cur = null,
+          prev = null;
+        s.cells.forEach(function (c) {
+          if (c.brpm == null) {
+            cur = null;
+            return;
+          }
+          // Two cells more than one and a half windows apart are not neighbours: a gap stays a gap.
+          if (!cur || c.tMs - prev > cellMs * 1.5) segs.push((cur = []));
+          cur.push(xAt(c.tMs + cellMs / 2).toFixed(1) + ',' + yAt(c.brpm).toFixed(1));
+          prev = c.tMs;
+        });
+        return segs
+          .map(function (p) {
+            if (p.length > 1) return '<polyline points="' + p.join(' ') + '" fill="none" stroke="' + col + '" stroke-width="1.6" stroke-linejoin="round"/>';
+            var xy = p[0].split(',');
+            return '<circle cx="' + xy[0] + '" cy="' + xy[1] + '" r="2" fill="' + col + '"/>';
+          })
+          .join('');
+      })
+      .join('');
+    var hours = '',
+      hStep = 3600000 * Math.max(1, Math.ceil((t1 + cellMs - t0) / 3600000 / 10));
+    for (var h = Math.ceil(t0 / hStep) * hStep; h <= t1 + cellMs; h += hStep)
+      hours += '<text class="tl-axis-lbl" x="' + xAt(h).toFixed(1) + '" y="' + (H - 8) + '" text-anchor="middle">' + D.fmtClock(h) + '</text>';
+    return (
+      '<div class="tl-scroll"><svg class="tl-svg" viewBox="0 0 ' +
+      W +
+      ' ' +
+      H +
+      '" role="img" aria-label="Breathing rate of each source over the night, in breaths a minute">' +
+      _respYAxis(sc, yAt, x0, x1) +
+      hours +
+      marks +
+      '</svg></div>'
+    );
+  }
+  /* Bland-Altman against the PAP: the mean of the pair across, the difference up. A pair set too small
+     for a bias draws its points and no line. */
+  function respBlandAltmanSvg(night) {
+    var pairs = ((night && night.pairs) || []).filter(function (p) {
+      return p.pts.length;
+    });
+    if (!pairs.length) return '';
+    var xs = [],
+      ys = [0];
+    pairs.forEach(function (p) {
+      p.pts.forEach(function (q) {
+        xs.push(q.ref + q.diff / 2);
+        ys.push(q.diff);
+      });
+      if (p.loaLowBrpm != null) ys.push(p.loaLowBrpm, p.loaHighBrpm);
+    });
+    var sx = _respScale(xs),
+      sy = _respScale(ys);
+    if (!sx || !sy) return '';
+    var W = 960,
+      H = 260,
+      x0 = 40,
+      x1 = W - 24,
+      yT = 10,
+      yB = H - 34;
+    var xAt = function (v) {
+      return x0 + ((v - sx.lo) / (sx.hi - sx.lo)) * (x1 - x0);
+    };
+    var yAt = function (v) {
+      return yB - ((v - sy.lo) / (sy.hi - sy.lo)) * (yB - yT);
+    };
+    var hline = function (v, col, dash) {
+      return (
+        '<line x1="' + x0 + '" x2="' + x1 + '" y1="' + yAt(v).toFixed(1) + '" y2="' + yAt(v).toFixed(1) + '" stroke="' + col + '" stroke-width="1.3"' + (dash ? ' stroke-dasharray="5 4"' : '') + '/>'
+      );
+    };
+    var marks = pairs
+      .map(function (p) {
+        var col = D.nodeColor(p.node);
+        return (
+          p.pts
+            .map(function (q) {
+              return '<circle cx="' + xAt(q.ref + q.diff / 2).toFixed(1) + '" cy="' + yAt(q.diff).toFixed(1) + '" r="2.4" fill="' + col + '" fill-opacity=".55"/>';
+            })
+            .join('') + (p.biasBrpm != null ? hline(p.biasBrpm, col, false) + hline(p.loaLowBrpm, col, true) + hline(p.loaHighBrpm, col, true) : '')
+        );
+      })
+      .join('');
+    var xl = '';
+    for (var v = Math.ceil(sx.lo / sx.step) * sx.step; v <= sx.hi; v += sx.step)
+      xl += '<text class="tl-axis-lbl" x="' + xAt(v).toFixed(1) + '" y="' + (H - 18) + '" text-anchor="middle">' + v + '</text>';
+    return (
+      '<div class="tl-scroll"><svg class="tl-svg" viewBox="0 0 ' +
+      W +
+      ' ' +
+      H +
+      '" role="img" aria-label="Difference of each source from the PAP rate against the mean of the two, in breaths a minute">' +
+      _respYAxis(sy, yAt, x0, x1) +
+      hline(0, 'rgba(255,255,255,.28)', false) +
+      xl +
+      '<text class="tl-axis-lbl" x="' +
+      (x0 + x1) / 2 +
+      '" y="' +
+      (H - 4) +
+      '" text-anchor="middle">mean of the source and the PAP, br/min</text>' +
+      marks +
+      '</svg></div>'
+    );
+  }
+  /* What the reader must know before the figures: the clock under them, and each series that is absent. */
+  function respNotes(b) {
+    var night = b.night || {},
+      out = [];
+    var loose = (night.series || []).filter(function (s) {
+      return b.reference && s.node === b.reference.node && s.clock === 'as-recorded';
+    });
+    if ((night.pairs || []).length && loose.length)
+      out.push('No clock offset was measured or fitted for the PAP on this night. Its windows can stand minutes away from the other sources, so read the limits with caution.');
+    if (night.pairsReason) out.push(_respWhy(night.pairsReason));
+    (night.noSeries || []).forEach(function (s) {
+      out.push(s.node + ': ' + _respWhy(s.reason));
+    });
+    return out;
+  }
+  function respCompareHtml(b) {
+    if (!b) return emptyState('\u2248', 'No breathing rate to compare', 'Load two or more nodes that state a breathing rate for the same night: CPAPDex, ECGDex, MotionDex or PpgDex.');
+    var night = b.night || {},
+      svg = respNightSvg(night),
+      ba = respBlandAltmanSvg(night);
+    var nodesOf = function (l) {
+      return l.map(function (x) {
+        return x.node;
+      });
+    };
+    return (
+      '<div class="chart-card pair-card">' +
+      _respTable(b) +
+      respNotes(b)
+        .map(function (n) {
+          return '<p class="fc-note">' + esc(n) + '</p>';
+        })
+        .join('') +
+      (svg ? '<h4>Rate over the night, 5-minute windows</h4>' + _respLegend(nodesOf(night.series)) + svg : '') +
+      (ba
+        ? '<h4>Difference from the PAP rate</h4>' +
+          _respLegend(
+            nodesOf(
+              night.pairs.filter(function (p) {
+                return p.pts.length;
+              })
+            )
+          ) +
+          ba +
+          '<p class="fc-note">Solid line: bias. Dashed lines: 95 % limits of agreement. Neighbouring windows are not independent, so the limits describe this night only.</p>'
+        : '') +
+      '</div>'
+    );
+  }
+  function renderRespCompare(fusion) {
+    var box = $('respCompare');
+    if (box) box.innerHTML = respCompareHtml(fusion && fusion.respiration);
+  }
+
   function renderAll(recs, fusion, warns) {
     renderChips.lastRecs = recs;
     renderHero(fusion);
@@ -1873,10 +2194,28 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
     renderFindings(fusion);
     renderTable(fusion);
     renderPairs(fusion);
+    renderRespCompare(fusion);
     renderWarnings(warns || []);
     var exb = $('exportBar');
     if (exb) exb.classList.toggle('show', recs.length > 0);
   }
 
-  window.IntegratorRender = { bindNav, showView, renderChips, renderAll, renderWarnings, tickGeom, pickTickAt, tipAnchor, hrvConsensusTone, hrvConsensusBig, reconciledSub, tchGridNote };
+  window.IntegratorRender = {
+    bindNav,
+    showView,
+    renderChips,
+    renderAll,
+    renderWarnings,
+    tickGeom,
+    pickTickAt,
+    tipAnchor,
+    hrvConsensusTone,
+    hrvConsensusBig,
+    reconciledSub,
+    tchGridNote,
+    respCompareHtml,
+    respNightSvg,
+    respBlandAltmanSvg,
+    RESP_EV
+  };
 })();

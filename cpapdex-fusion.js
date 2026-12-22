@@ -445,6 +445,18 @@
         timing: typeof DexExport !== 'undefined' && DexExport && DexExport.timingBlock ? DexExport.timingBlock({}) : null
       },
       metrics: night.metrics || null,
+      /* INTEGRATOR-COMPARATORS A1 — the per-minute breathing rate of every session, on the device clock.
+         An empty list means that no minute held a finite mask-on sample. */
+      timeseries: {
+        doc: 'respRate: one median per minute of mask-on time, from the breathing-rate lane that the device wrote. n of `of` samples.',
+        respRateEpochSec: 60,
+        respRate: [].concat.apply(
+          [],
+          (night.sessions || []).map(function (s) {
+            return s.respRateSeries || [];
+          })
+        )
+      },
       crossMetrics: cross,
       oximetry: (night.sessions || []).map(function (s, i) {
         var o = s.oximetry || {};
