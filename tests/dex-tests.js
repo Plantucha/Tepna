@@ -118339,6 +118339,139 @@
         );
       }
     });
+    /* ── A GATED CORNER IS GATED ON EVERY PANEL, AND ZERO IS A SEED ──────────────────────────────
+       Rows `2026-11-29-the-h10-lead-gate-reaches-the-headline-and-not-the-panels` and
+       `2026-12-01-sensor-trio-seed-zero-is-replaced`. The gate nulled the headline σ only, so the
+       matrix panel and the beat reference published the faulted H10 as a device figure. The hero card
+       prefers the reference σ, so the page led with that figure too. These legs run the worker's and
+       the page's own functions, over the real solver and the real classifier. */
+    group('sensor-trio — the H10 lead gate reaches each panel, and a seed of 0 is a seed (§∅)', 'sensor-trio · h10-lead-gate · seed · §∅', function (T) {
+      var wk = (env.sources && env.sources['sensor-trio-worker.js']) || '',
+        pg = (env.sources && env.sources['sensor-trio-night.js']) || '';
+      T.ok('the worker and the night page are readable in this lane', wk.length > 20000 && pg.length > 20000, 'list both files in BOTH lanes');
+      if (!wk || !pg) return;
+      function fnText(src, name) {
+        var i = src.search(new RegExp('function ' + name + '\\s*\\(')),
+          d = 0,
+          k;
+        if (i < 0) return null;
+        for (k = src.indexOf('{', src.indexOf(')', i)); k < src.length; k++) {
+          if (src[k] === '{') d++;
+          else if (src[k] === '}' && --d === 0) break;
+        }
+        return src.slice(i, k + 1);
+      }
+      function lift(src, name) {
+        var t = fnText(src, name);
+        T.ok(name + ' is defined', !!t, 'the function moved or was renamed');
+        return t ? new Function('return (' + t + ')')() : null;
+      }
+      var gateCorner = lift(wk, 'gateCorner'),
+        seedOf = lift(wk, 'seedOf'),
+        rowIsMeasured = lift(pg, 'rowIsMeasured'),
+        gateDerive = lift(pg, 'gateDerive');
+      if (!gateCorner || !seedOf || !rowIsMeasured || !gateDerive) return;
+      var AS = dexAnalysisStats(env).S;
+
+      /* a night the real classifier flags: the H10 follows nothing, and the other corners agree */
+      T.eq('CONTROL · the classifier flags this planted night', AS.h10FailureClass(12, 0.1, 0.1, 0.9), 'ecg-lead-fault');
+      var v = { h10: 144, verity: 4, o2: 9, forehead: 16 },
+        names = ['h10', 'verity', 'o2', 'forehead'],
+        pv = {};
+      for (var i = 0; i < 4; i++) for (var j = i + 1; j < 4; j++) pv[names[i] + '|' + names[j]] = v[names[i]] + v[names[j]];
+      var hat = AS.nCornerHat(pv, names, { windows: 9000, unit: 'bpm^2' });
+      T.ok('CONTROL · the raw solve publishes the faulted corner as 12 bpm', hat.ok && Math.abs(hat.sigma.h10 - 12) < 1e-9, JSON.stringify(hat.sigma));
+      var ref = {
+        ok: true,
+        n: 8000,
+        sigma: { h10: 11, verity: 2, o2: 3 },
+        bias: { h10: 5, verity: 0.1, o2: 0.2 },
+        rho: { hv: 0.1, ho: 0.1, vo: 0.9 },
+        hat: { h10: 11.5, verity: 2.1, o2: 3.1 },
+        fourWay: { ok: true, n: 7000, sigma: { h10: 10, verity: 2, o2: 3 }, bias: { h10: 4, verity: 0.1, o2: 0.2 }, hat: { h10: 10.5, verity: 2.2, o2: 3.2 } }
+      };
+      var before = JSON.stringify([hat, ref]);
+      var g = gateCorner('h10', 'nulled: ecg-lead-fault', hat, ref);
+      T.ok('the matrix panel holds no σ for the gated corner, and gives the reason', g.nhat.sigma.h10 === null && g.nhat.cornerReason.h10 === 'nulled: ecg-lead-fault', JSON.stringify(g.nhat.sigma));
+      T.ok('…and keeps the solved variance, as a negative corner does', Math.abs(g.nhat.variance.h10 - 144) < 1e-9, String(g.nhat.variance.h10));
+      T.eq('the other corners do not move', JSON.stringify([g.nhat.sigma.verity, g.nhat.sigma.o2, g.nhat.sigma.forehead]), JSON.stringify([hat.sigma.verity, hat.sigma.o2, hat.sigma.forehead]));
+      var withH = g.nhat.subHats.filter(function (s) {
+          return s.names.indexOf('h10') >= 0;
+        }),
+        noH = g.nhat.subHats.filter(function (s) {
+          return s.names.indexOf('h10') < 0;
+        });
+      T.ok(
+        'each sub-hat with the gated corner nulls it by name',
+        withH.length === 3 &&
+          withH.every(function (s) {
+            return s.sigma.h10 === null && s.cornerReason.h10 === 'nulled: ecg-lead-fault' && Number.isFinite(s.sigma[s.names[1]]);
+          }),
+        JSON.stringify(withH)
+      );
+      T.ok('the sub-hat without it is untouched', noH.length === 1 && !('h10' in noH[0].sigma) && !noH[0].cornerReason, JSON.stringify(noH));
+      T.ok(
+        'the beat reference nulls σ, bias and hat for the gated corner',
+        g.reference.sigma.h10 === null && g.reference.bias.h10 === null && g.reference.hat.h10 === null,
+        JSON.stringify(g.reference)
+      );
+      T.ok('…with its reason, and with the correlations kept', g.reference.cornerReason.h10 === 'nulled: ecg-lead-fault' && g.reference.rho.ho === 0.1, JSON.stringify(g.reference.cornerReason));
+      T.ok(
+        '…and the four-way reference does the same',
+        g.reference.fourWay.sigma.h10 === null && g.reference.fourWay.hat.h10 === null && g.reference.fourWay.cornerReason.h10 === 'nulled: ecg-lead-fault',
+        JSON.stringify(g.reference.fourWay)
+      );
+      T.eq('the measured σ of the other corners stays', JSON.stringify([g.reference.sigma.verity, g.reference.sigma.o2]), '[2,3]');
+      T.eq('the inputs are not mutated, so the headline solve keeps its own object', JSON.stringify([hat, ref]), before);
+      var refused = { ok: false, reason: 'no H10 _RR.txt was selected for this night' };
+      T.ok('a refused reference passes through with its own reason', gateCorner('h10', 'x', hat, refused).reference === refused);
+      var noFour = gateCorner('h10', 'x', hat, Object.assign({}, ref, { fourWay: { ok: false, reason: 'no forehead' } })).reference.fourWay;
+      T.eq('a refused four-way reference keeps its own reason', JSON.stringify(noFour), JSON.stringify({ ok: false, reason: 'no forehead' }));
+      var hatNo = { ok: false, reason: 'pair-variance-absent' };
+      T.ok('a refused hat passes through', gateCorner('h10', 'x', hatNo, refused).nhat === hatNo);
+      T.ok(
+        'the worker gates both panels, and only when the class is not ok',
+        /if \(h10Cls !== 'ok'\) \{\s*var gated = gateCorner\('h10', 'nulled: ' \+ h10Cls, nhat, reference\);\s*nhat = gated\.nhat;\s*reference = gated\.reference;/.test(wk),
+        'a helper nothing calls gates nothing'
+      );
+
+      /* the page */
+      var K3 = ['h10', 'verity', 'o2'];
+      T.ok('a gated corner does not send the row back to the hat', rowIsMeasured(g.reference, K3) === true);
+      T.ok('CONTROL · a complete reference reads as measured', rowIsMeasured(ref, K3) === true);
+      T.ok('a corner that is absent with no reason still sends the row to the hat', rowIsMeasured({ sigma: { h10: 1, verity: null, o2: 3 } }, K3) === false);
+      T.ok(
+        'no reference, and a reference that measured nothing, read as not measured',
+        rowIsMeasured(null, K3) === false && rowIsMeasured({ sigma: { h10: null }, cornerReason: { h10: 'x', verity: 'x', o2: 'x' } }, K3) === false
+      );
+      T.ok('the row reads the helper', /const useMeas = rowIsMeasured\(R, DKEYS\)/.test(pg), 'a helper nothing calls decides nothing');
+      var der = function () {
+        return {
+          ci: { h10: { lo: 1, hi: 2 }, verity: { lo: 1, hi: 2 }, o2: { lo: 1, hi: 2 } },
+          running: [
+            { n: 300, h10: 9, verity: 2, o2: 3 },
+            { n: 600, h10: 12, verity: 2, o2: 3 }
+          ]
+        };
+      };
+      var gd = gateDerive({ sigma: { h10: null, verity: 2, o2: 3 }, h10Unreliable: true }, der(), K3);
+      T.eq('a gated corner has no interval and no running σ̂', JSON.stringify([gd.ci.h10, gd.running[0].h10, gd.running[1].h10]), '[null,null,null]');
+      T.eq('…and the other corners keep theirs', JSON.stringify([gd.ci.o2, gd.running[1].verity, gd.running[1].n]), '[{"lo":1,"hi":2},2,600]');
+      var nd = gateDerive({ sigma: { h10: null, verity: 2, o2: 3 }, h10Unreliable: false }, der(), K3);
+      T.eq('a negative corner loses its interval and keeps its running prefixes', JSON.stringify([nd.ci.h10, nd.running[1].h10]), '[null,12]');
+      T.ok('a derive that returned nothing passes through', gateDerive({ sigma: {}, h10Unreliable: true }, { ci: null, running: [] }, K3).running.length === 0);
+      T.ok('the page passes each derive through the helper', /finish\(nt, real, gateDerive\(real, derive, cornersOf\(real\)\)\)/.test(pg), 'a helper nothing calls gates nothing');
+
+      /* the seed */
+      T.eq('a seed of 0 is a seed', seedOf({ seed: 0 }), 0);
+      T.eq('a negative seed reads as its 32-bit value', seedOf({ seed: -1 }), 4294967295);
+      T.eq(
+        'an absent, null or unreadable seed takes the stated default',
+        JSON.stringify([seedOf({}), seedOf({ seed: null }), seedOf({ seed: NaN }), seedOf(null)]),
+        JSON.stringify([0x51f0, 0x51f0, 0x51f0, 0x51f0])
+      );
+      T.eq('both jobs seed through the helper, and no OR fallback stays', JSON.stringify([(wk.match(/seed\(seedOf\(m\)\)/g) || []).length, /m\.seed >>> 0 \|\|/.test(wk)]), '[2,false]');
+    });
     /* ── THE CONSENSUS FLAG MARKS THE SECONDS THE REFERENCE NEVER SCORED ─────────────────────────
        Row `2026-11-26-the-chest-fault-flag-misses-the-seconds-that-carry-the-over-read`. The
        page's chest fault flag reads null on all 11 four-corner nights, and the seconds it leaves

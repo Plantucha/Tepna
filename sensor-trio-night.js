@@ -565,8 +565,7 @@
         ? { ci: d.ci, running: d.running || [], pairSd: d.pairSd || null, conf: d.conf || null, minute: d.minute || null, tau: d.tau || null, boot: d.boot || null }
         : { ci: null, running: [], pairSd: null, conf: null, minute: null, tau: null, boot: null, reason: deriveReason(d) };
     // keep each corner's CI consistent with its (possibly nulled) point estimate — as runRealNight does
-    if (derive.ci) for (const k of cornersOf(real)) if (real.sigma[k] == null) derive.ci[k] = null;
-    finish(nt, real, derive);
+    finish(nt, real, gateDerive(real, derive, cornersOf(real)));
   }
   /* ∅ A refused or timed-out derive job leaves no CI, no running hat and no minute bins. The page says
      why, because an empty interval alone reads as a night that nobody computed. */
@@ -600,7 +599,8 @@
          always printed σ̂ under a plain "σ" while the cards led with the measured σ, so one night read two ways. */
       const R = refOf(real);
       const NM = cornersOf(real);
-      const useMeas = !!(R && R.sigma && DKEYS.every((k) => Number.isFinite(R.sigma[k])));
+      const useMeas = rowIsMeasured(R, DKEYS);
+      const gatedTxt = real.h10Unreliable ? ' · H10 nulled: ' + real.h10Fault : '';
       /* The measured σ covers the classic triple only, so a fourth corner keeps its hat σ̂ in the row. */
       const sg = (k) => (useMeas && DKEYS.indexOf(k) >= 0 ? R.sigma[k] : real.sigma[k]);
       rc.innerHTML = evb(useMeas ? 'refNight' : 'hat') + ' ' + esc((useMeas ? 'σ ' : 'σ̂ ') + NM.map((k) => f2(sg(k))).join(' / '));
@@ -609,7 +609,8 @@
         NM.map((k) => SHORT[k]).join(' / ') +
         (useMeas
           ? ' · σ measured against the beat reference · the hat over the ' + NM.length + '-way overlap said ' + NM.map((k) => f2(real.sigma[k])).join(' / ') + (rhRow ? ' · ' + rhRow : '')
-          : ' · σ̂ from the ' + NM.length + '-cornered hat — no beat reference on this night');
+          : ' · σ̂ from the ' + NM.length + '-cornered hat — ' + (R ? 'the beat reference did not measure every corner' : 'no beat reference on this night')) +
+        gatedTxt;
       rc.style.color = '';
     }
     setStatus('ok', nt.key + ' · solved · ' + hmOf(real.n) + ' overlap' + (derive && derive.reason ? ' · no CI' + deriveTail(derive) : ''));
@@ -1041,6 +1042,22 @@
      each corner against this night's beat reference, and that σ is the headline; the hat's σ̂ stays
      beside it. Without the file the hero is the hat's σ̂, and says so. */
   const refOf = (real) => (real && real.reference && real.reference.ok ? real.reference : null);
+  /* THE ROW LEADS WITH THE MEASURED σ WHEN THE REFERENCE MEASURED EVERY CORNER THE GATES LEFT. A corner a
+     gate nulled carries its reason, so it does not send the other corners back to the hat's estimate. The
+     cards above decide per corner, and the row then prints the same numbers. LOCAL and pure. */
+  function rowIsMeasured(R, keys) {
+    if (!R || !R.sigma) return false;
+    const has = (k) => Number.isFinite(R.sigma[k]);
+    return keys.some(has) && keys.every((k) => has(k) || !!(R.cornerReason && R.cornerReason[k]));
+  }
+  /* ∅ THE DERIVED FIGURES FOLLOW THE POINT ESTIMATE. A corner with no σ̂ carries no interval. A corner the
+     lead gate nulled carries no running σ̂ either: the job reads the raw series and does not know the gate.
+     A negative-variance corner KEEPS its running prefixes, because a shorter prefix can solve. */
+  function gateDerive(real, derive, corners) {
+    if (derive.ci) for (const k of corners) if (real.sigma[k] == null) derive.ci[k] = null;
+    if (real.h10Unreliable && derive.running) derive.running = derive.running.map((r) => ({ ...r, h10: null }));
+    return derive;
+  }
   /* ── THE HAT OVER THE REFERENCE'S OWN SECONDS (row `2026-11-26-four-corner-hat-still-over-reads-the-chest`)
      The measured σ beside it covers the reference's key set, and the headline σ̂ covers the three-way
      per-second intersection. Printing both figures without their sets is what let a ratio of two
@@ -1676,7 +1693,14 @@
     mkChart(
       'ch_running',
       run.map((r) => Math.round(r.n / 60) + ' min'),
-      cornersOf(real).map((k) => ({ label: DEV[k].name, data: run.map((r) => (r[k] == null ? null : r[k])), borderColor: DEV[k].col, borderWidth: 1.6, pointRadius: 0, fill: false })),
+      cornersOf(real).map((k) => ({
+        label: DEV[k].name + (k === 'h10' && real.h10Unreliable ? ' (nulled)' : ''),
+        data: run.map((r) => (r[k] == null ? null : r[k])),
+        borderColor: DEV[k].col,
+        borderWidth: 1.6,
+        pointRadius: 0,
+        fill: false
+      })),
       { maxTicks: 8, yAxis: { min: 0, title: { display: true, text: 'σ̂ (bpm)' } } }
     );
   }
