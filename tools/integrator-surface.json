@@ -377,6 +377,7 @@
     "notApplied": "card",
     "unattributed": "card",
     "refused": "card",
+    "rateSearch": "card",
     "pairs": "export-only",
     "fits": "card",
     "beatCheck": "export-only",

@@ -156,6 +156,20 @@
     });
   }
 
+  /* A clock error that the event fit did not propose. Nothing moved, so the line says what to check. */
+  function rateSearchLines(cs) {
+    var found = cs && cs.rateSearch;
+    return ((found && found.findings) || []).map(function (f) {
+      var min = Math.round(Math.abs(f.offsetSec) / 60) + ' min';
+      return (
+        (f.node
+          ? '⏱ The clock of ' + f.node + ' can be wrong. Its heart rate fits each other device better after a shift of about ' + min + (f.offsetSec > 0 ? ' later' : ' earlier')
+          : '⏱ The clock of ' + f.nodes.join(' or ') + ' can be wrong. The two heart rates agree better after a shift of about ' + min) +
+        '. The fusion moved nothing. Check the clock of the device, and read the event pairs of this night with care.'
+      );
+    });
+  }
+
   /* ── A MEASURED CLOCK AND ITS CHECK (CPAP-CLOCK-CONSUMER §5) ────────────────────────────────────
      `fusion.clockAlignment` names each node that a MEASURED rung moved (the box's companion file),
      the pooled-fit residual beside it, and each measured rung the fusion refused. A residual over
@@ -1080,7 +1094,7 @@
        fitted correction moved a node with no word on this page. The lines come from the same helper
        as the Integrator banner; a node a finding names is the Integrator's banner, not repeated here. */
     var _cs = fusion.clockSkew || null;
-    var _skewLines = skewAppliedLines(_cs).concat(skewRefusedLines(_cs), clockAlignmentLines(fusion.clockAlignment || null));
+    var _skewLines = skewAppliedLines(_cs).concat(skewRefusedLines(_cs), rateSearchLines(_cs), clockAlignmentLines(fusion.clockAlignment || null));
     if (_skewLines.length) {
       html += '<div class="block"><div class="bt">Clock correction</div>';
       _skewLines.forEach(function (l) {
