@@ -1554,6 +1554,20 @@
     if (!(medG < MD_STUCK_GRAVITY_FLOOR)) return null;
     return { reason: 'axis-stuck', stuckAxes: stuck, medianG: Math.round(medG * 1000) / 1000 };
   }
+  function postureRuns(position) {
+    var track = position && position.hasData ? position.track : null;
+    if (!track || !track.length || track[0].tStartMs == null) return null;
+    var stepMs = position.epochSec * 1000,
+      runs = [];
+    for (var i = 0; i < track.length; i++) {
+      var pos = track[i].pos === 'unknown' ? null : track[i].pos,
+        why = pos == null ? track[i].reason || 'no-posture-label' : null,
+        last = runs[runs.length - 1];
+      if (last && last.pos === pos && last.reason === why) last.endMs = track[i].tStartMs + stepMs;
+      else runs.push({ startMs: track[i].tStartMs, endMs: track[i].tStartMs + stepMs, pos: pos, reason: why });
+    }
+    return runs;
+  }
   function bodyPosition(accRows, t0Ms, durSec, unit) {
     if (!accRows || accRows.length < 10) return { hasData: false };
     // ∅ no unit ⇒ no magnitude means anything; `toG` would read the stream as already-in-g
@@ -1611,7 +1625,7 @@
         // dwellFrac (a longer wrist file's tail then halves a real supineFrac). DEEP-AUDIT-II §7.4 —
         // the CLEAN mirror of the seen/covered fix `actigraphy` already carries (:298-323). The track
         // keeps 'unknown' so the timeline stays dense and the posture_change export skips it.
-        track.push({ tStartMs: t0Ms != null ? t0Ms + e * epoch * 1000 : null, pos: 'unknown' });
+        track.push({ tStartMs: t0Ms != null ? t0Ms + e * epoch * 1000 : null, pos: 'unknown', reason: 'no-samples' });
         continue;
       }
       /* MP-1 (Tern batch 117 M1) — ONE SAMPLE IS NOT COVERAGE HERE EITHER. The epoch counted as
@@ -3589,6 +3603,7 @@
       effort: effort,
       sqi: sqi,
       sqiActivity: sqiActivity,
+      positionStream: posSrc ? (posSrc === acc ? 'acc' : 'chestAcc') : null,
       // SIGNAL-QUALITY-TABLE-2026-11-14 §7 — read by `motionSignalQuality` alone, so no light export carries it.
       sqCensus: mdSqCensus(
         [
@@ -4253,6 +4268,11 @@
         /* MP-1 (Tern batch 117 M3) — the epochs that carry both shares above, and the epochs the
            coverage floor refused, so a reader sees the denominator beside the fraction. */
         dwellCoveredEpochs: summary.position ? summary.position.coveredEpochs : null,
+        /* INTEGRATOR-COMPARATORS A4 — THE POSTURE TRACK WITH ITS GAPS. The `posture_change` events drop an
+           epoch that holds no posture, so a reader of the events cannot tell a held posture from a sensor
+           that stopped. One run covers equal neighbours, and a run without a posture is null with a reason. */
+        postureRuns: postureRuns(summary.position),
+        postureStream: summary.positionStream || null,
         dwellLowCoverageEpochs: summary.position ? summary.position.lowCoverageEpochs : null,
         /* MX-4 (Tern batch 196 M1) — the share of the posture grid the posture floor kept. The
            posture block can read the chest while the activity block reads the wrist, so
@@ -4660,6 +4680,7 @@
     streamKindFromHeader: streamKindFromHeader,
     streamKindFromName: streamKindFromName,
     bodyPosition: bodyPosition,
+    postureRuns: postureRuns,
     classifyGravity: classifyGravity,
     stuckAxes: stuckAxes,
     axisStuckRefusal: axisStuckRefusal,

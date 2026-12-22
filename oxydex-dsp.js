@@ -10946,6 +10946,7 @@
           rmssdArc: (obj.newMetrics || {}).rmssdArc || null,
           spk50Rec: (obj.newMetrics || {}).spk50Rec || null,
           stageProxy: (obj.newMetrics || {}).stageProxy || null,
+          sleepWake: (obj.newMetrics || {}).sleepWake || null,
           vo2est: (function () {
             var v = (obj.newMetrics || {}).vo2est || null;
             if (!v) return null;
@@ -11684,6 +11685,8 @@
         rmssdArc: n.rmssdArc || null,
         spk50Rec: n.spk50Rec || null,
         stageProxy: n.stageProxy || null,
+        // INTEGRATOR-COMPARATORS A4 — asleep or awake over the night, as runs. A null run is a gap.
+        sleepWake: n.sleepWake || null,
         vo2est: n.vo2est || null,
         bpProj: n.bpProj || null,
         karv: n.karv || null

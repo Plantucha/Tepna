@@ -3932,6 +3932,7 @@
     const floor = qOf(0.5),
       span = Math.max(qOf(0.95) - floor, 1e-6); // typical-sleep median → 0, p95 → 100
     const out = new Map();
+    /** @type {any} */ (out)._hasRange = motionHasRange(floor, qOf(0.95));
     for (const m of rawMot) {
       if (m.act == null) continue;
       out.set(m.tMin.toFixed(1), +Math.max(0, Math.min(100, ((m.act - floor) / span) * 100)).toFixed(1));
@@ -7615,6 +7616,29 @@
      speaks. Rule posted before the runs (board #19863): 1 + 2 × (M − 1), rounded up to one decimal,
      where M is the highest ratio of 240 made-up nights with no body movement. M = 1.0555. */
   const MOTION_VOTE_MIN_RANGE = 1.2;
+  /* The one test for a night with a range. `accExtras` asks it for the vote beside the stages, and
+     `epochMotion` asks it for the vote that leaves with each epoch. */
+  function motionHasRange(floor, top) {
+    return top > 0 && top >= floor * MOTION_VOTE_MIN_RANGE;
+  }
+  /* INTEGRATOR-COMPARATORS A4 — THE MOTION VOTE HAS ONE RULE, and the export carries the answer. The
+     Integrator compares this vote with the stage sources of the night, so it reads the vote and holds no
+     copy of the two limits. `idx` is the motion index of the epoch, 0 to 100 on the scale of the night.
+     Between the limits the accelerometer declines to vote, and that is not a vote for sleep. */
+  const MOTION_VOTE_WAKE = 20;
+  const MOTION_VOTE_STILL = 5;
+  const MOTION_VOTE_LABEL = { wake: 'Wake (motion)', ambiguous: 'Ambiguous', sleep: 'Sleep (still)' };
+  function accMotionVote(idx) {
+    if (idx == null || !isFinite(idx)) return null;
+    return idx > MOTION_VOTE_WAKE ? 'wake' : idx >= MOTION_VOTE_STILL ? 'ambiguous' : 'sleep';
+  }
+  /* The vote of one epoch as it leaves the node. A night with no range gives no vote and says why: its
+     index stretches the sensor noise over 0 to 100, so a vote from it would be a vote about noise. */
+  function epochMotionVote(idx, voteReason) {
+    if (idx != null && voteReason) return { motionVote: null, motionVoteReason: voteReason };
+    return { motionVote: accMotionVote(idx) };
+  }
+
   function accExtras(deviceACC, accFs, ecgT0Ms, durSec, epochs, stages) {
     // Declared at function scope so the epoch motion series survives the staging block it is built in
     // (that block is conditional; a night with no HRV stages still has ACC observations worth exporting).
@@ -7793,7 +7817,7 @@
            of them do, both numbers sit on one level and the index stretches the sensor noise over
            0–100: a night with no motion then voted Wake in a third of its epochs.
            A median of 0 under a positive 95th percentile is a range; two zeros are not. */
-        hasRange = top > 0 && top >= floor * MOTION_VOTE_MIN_RANGE,
+        hasRange = motionHasRange(floor, top),
         span = Math.max(top - floor, 1e-6); // typical-sleep median → 0, p95 → 100
       let agreed = 0,
         total = 0,
@@ -7815,7 +7839,7 @@
         const hrv = stageBy[m.tMin.toFixed(1)];
         if (!hrv) continue;
         const idx = Math.max(0, Math.min(100, ((m.act - floor) / span) * 100)),
-          vote = idx > 20 ? 'Wake (motion)' : idx >= 5 ? 'Ambiguous' : 'Sleep (still)',
+          vote = MOTION_VOTE_LABEL[accMotionVote(idx)],
           hrvWake = hrv === 'Wake';
         total++;
         let status;
@@ -7869,6 +7893,8 @@
       offReason: _pl.reason,
       accFs: fs,
       motionByTMin: _placed ? motionByTMin : null,
+      // Why no epoch votes although each one has an index. Null when the epochs can vote.
+      motionVoteReason: _placed && motionByTMin && /** @type {any} */ (motionByTMin)._hasRange === false ? 'no-motion-range' : null,
       motionCoverage: _placed ? motionCoverage : null,
       movementOnsets: _placed ? movementOnsets : [],
       durMin: +(nRows / fs / 60).toFixed(1)
@@ -8662,6 +8688,8 @@
     _alignDevSeconds,
     accAnalyze,
     accExtras,
+    accMotionVote,
+    epochMotionVote,
     movementOnsets: _movementOnsets, // exported for `movement-onset-parity` — the gate on the duplication
     /* Exposed for the `ecgdex-hrv-geometry` known-answer gate. Both were measured PSEUDO-TESTED
        2026-08-12 — covered by `analyze`, asserted by nobody — and the only route to them was a full
@@ -12722,6 +12750,7 @@
             motionIndex: _mot == null ? null : _mot,
             // Present only where absent strap rows cost this epoch its motion value.
             ...(_mot == null && _ax && _ax.motionCoverage && _ax.motionCoverage.refused.indexOf(e.tMin) >= 0 ? { motionIndexReason: _ax.motionCoverage.reason } : {}),
+            ...epochMotionVote(_mot, _ax && _ax.motionVoteReason),
             position: e.position || 'unknown',
             /* The reason rides this seam as well, because the exported epoch is built separately
                from the internal one and a field added only to the builder never leaves the node —
