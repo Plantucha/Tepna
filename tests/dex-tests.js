@@ -105377,8 +105377,75 @@
           T.eq(tag + ': a DROPPED recording with no stamp counts as undated', rn.droppedItems.undated, 1);
           T.eq(tag + ': its stamp reads null, never 0', rn.droppedItems.tMs[0], null);
           T.eq(tag + ': and its date reads null too', rn.droppedItems.dates[0], null);
+          if (arm !== 'envelope arm') return;
+          /* THE CHANGE BLOCK NAMES WHAT IT COMPARED. The window is 14 days and the metric is present on
+             days 0 to 8, so the two "halves" are days 0-3 and 5-8 and the second week is in neither. The
+             named ranges are held against the engine: the mean over each named range gives its delta. */
+          var CNEb = box.CrossNightEnvelope;
+          var vals = [40, 42, 41, 43, 90, 50, 52, 51, 53];
+          var wk = [];
+          for (var d14 = 0; d14 < 14; d14++) wk.push(mk(d14, d14 < vals.length ? vals[d14] : null));
+          var bw = M.crossNightBlock(wk);
+          var ch = bw.metrics[id].change;
+          T.eq(tag + ': the change block names the two ranges it compared', ch && ch.compared, {
+            first: { n: 4, firstT0Ms: D0, lastT0Ms: D0 + 3 * DAY, firstDate: '2026-06-10', lastDate: '2026-06-13' },
+            second: { n: 4, firstT0Ms: D0 + 5 * DAY, lastT0Ms: D0 + 8 * DAY, firstDate: '2026-06-15', lastDate: '2026-06-18' }
+          });
+          var meanOver = function (h) {
+            var inside = vals.filter(function (_v, i) {
+              return D0 + i * DAY >= h.firstT0Ms && D0 + i * DAY <= h.lastT0Ms;
+            });
+            return (
+              inside.reduce(function (a, x) {
+                return a + x;
+              }, 0) / inside.length
+            );
+          };
+          if (ch && ch.compared)
+            T.approx(tag + ': and the means over those ranges give the delta of the engine', meanOver(ch.compared.second) - meanOver(ch.compared.first), ch.deltaFirstHalfToSecond, 1e-9);
+          T.ok(tag + ': seven values are needed, so a shorter series names no range', b.metrics[id].change === null);
+          T.ok(tag + ': the window states a listed unit', CNEb.WINDOW_UNITS.indexOf(bw.window.unit) >= 0, bw.window.unit);
+          var unitWarnings = function (e) {
+            return CNEb.validate(e).warnings.filter(function (w) {
+              return w.indexOf('window.unit') === 0;
+            });
+          };
+          T.eq(tag + ': and `validate` has no word to say about it', unitWarnings(bw), []);
+          var odd = JSON.parse(JSON.stringify(bw));
+          odd.window.unit = 'fortnight';
+          T.eq(tag + ': `validate` warns on a unit outside the list', unitWarnings(odd), ['window.unit "fortnight" is not one of session, recording, night, day']);
+          T.eq(tag + ': a warning is not an error, so the block still reads as valid', CNEb.validate(odd).ok, CNEb.validate(bw).ok);
         });
       });
+      /* An engine that counted other points than the envelope passed cut its halves somewhere this file
+         cannot see, so the ranges are null and the delta stays. */
+      if (ENV_SRC) {
+        var ebox = {};
+        new Function('window', 'self', 'globalThis', 'module', 'DexKernel', 'DexClock', ENV_SRC)(ebox, ebox, ebox, undefined, env.DexKernel, env.DexClock);
+        var nine = [1, 2, 3, 4, 5, 6, 7, 8, 9].map(function (v, i) {
+          return { t0Ms: D0 + i * DAY, v: v };
+        });
+        var withN = function (n) {
+          return ebox.CrossNightEnvelope.build({
+            items: nine,
+            metrics: [
+              {
+                id: 'm',
+                label: 'M',
+                get: function (it) {
+                  return it.v;
+                }
+              }
+            ],
+            crossNight: function () {
+              return { n: n, slopeBasis: 'day', trendLabel: 'stable', deltaHalves: 5, ci: [1, 9] };
+            }
+          }).metrics.m.change;
+        };
+        T.eq('an engine that counted every point gets its ranges named', withN(9).compared && withN(9).compared.first.n, 4);
+        T.eq('an engine that counted fewer points gets no range', withN(8).compared, null);
+        T.eq('…and keeps its delta', withN(8).deltaFirstHalfToSecond, 5);
+      }
       /* The engine region is untouched: the census names are absent from every `crossNight` body.
          A source leg states that, because an edit inside the region reds the P12 drift group only
          when the six files drift APART, and all six moving together would pass it. */

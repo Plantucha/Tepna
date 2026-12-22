@@ -66,7 +66,7 @@ It is self-describing and never depends on its surrounding wrapper.
   },
 
   "window": {
-    "unit": "session",                 // "session" | "recording" | "night" — node-agnostic
+    "unit": "session",                 // "session" | "recording" | "night" | "day" — node-agnostic; validate() warns on any other
     "count": 6,                        // items included
     "firstT0Ms": 1781724240000,        // floating tMs of earliest item (Clock Contract)
     "lastT0Ms": 1782156240000,         // floating tMs of latest item
@@ -107,7 +107,9 @@ It is self-describing and never depends on its surrounding wrapper.
       "change": {                      // null unless n ≥ 7
         "deltaFirstHalfToSecond": 4.2, // mean(2nd half) − mean(1st half)
         "ci95": [0.8, 7.9],            // bootstrap 95% CI on that delta
-        "significant": true            // CI excludes 0
+        "significant": true,           // CI excludes 0
+        "compared": { "first": { … }, "second": { … } }  // the two halves the delta compares:
+                                       //   n, firstT0Ms, lastT0Ms, firstDate, lastDate (see §3)
       },
 
       "baseline": {
@@ -169,6 +171,10 @@ It is self-describing and never depends on its surrounding wrapper.
   (Tern batch 58 IN-2, 2026-12-02).
 - **`change`** is `null` for `n < 7` (bootstrap CI not meaningful on tiny samples), and `null` over
   an undated order (see above).
+- **`change.compared`** (additive) names the two halves: `first` and `second`, each with `n`,
+  `firstT0Ms`, `lastT0Ms`, `firstDate` and `lastDate`. A half holds only items that carry the metric,
+  so it can span less than half of the window. An odd `n` leaves the middle item in neither half. The
+  field is `null` when the engine counted other points than the envelope passed.
 - **`baseline.window`** is `prior-<n − 1>` from `n = 3`, and `null` below it. At `n = 2` the block
   holds no mean and no SD, so it names no baseline (Tern batch 81 C2, 2026-12-03).
 - **`baseline.zLatest`** uses prior-items mean±SD over the items that hold the metric. It describes

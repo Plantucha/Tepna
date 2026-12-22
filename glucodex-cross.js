@@ -41,12 +41,8 @@
    envelope's absent arm holds such a row at full weight, flags `weightAbsent`, and reads
    `lowQuality` as `null`, because an unknown coverage is not a low one.
 
-   `unit:'day'` extends the three values `crossnight-envelope.js` records in a comment
-   (session, recording, night). Nothing reads that field as a vocabulary — no gate
-   checks it and the Integrator's `.unit` reads are the METRIC unit — so this file does
-   not edit that comment, because `crossnight-envelope.js` is inlined in seven bundles
-   and a comment-only edit there moves every carrying bundle's `manifestHash` and
-   `computeHash`.
+   `unit:'day'` is one of the four words in `CrossNightEnvelope.WINDOW_UNITS`, and that
+   module's `validate` warns on any other.
 
    Exposes window.GluCross = { crossNight, crossNightBlock, ols, mannKendall,
    bootstrapDeltaCI, METRICS, GLU_DEFS }.
