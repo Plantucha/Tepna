@@ -38,6 +38,7 @@
     "adapters/polar-h10-ecg.js",
     "adapters/resmed-edf.js",
     "adapters/polar-acc.js",
+    "edf-writer.js",
     "withings-blocks.js",
     "adapters/withings-bed-sleep.js",
     "adapters/withings-bed-hr.js",

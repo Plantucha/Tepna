@@ -352,6 +352,7 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
       <button class="eb-btn eb-pdf" type="button" data-act="print">⬇ PDF</button>
       <span class="eb-div"></span>
       <button class="eb-btn eb-extra" type="button" id="btnExportPPI">⬇ PPI</button>
+      <button class="eb-btn eb-extra" type="button" id="btnExportEDF" title="Raw PPG as EDF+D, for sleep-scoring tools">⬇ EDF</button>
     </div>
     <span class="eb-spacer"></span>
     <div class="eb-grp">
@@ -578,6 +579,7 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
 <script src="dex-profile.js"></script>
 <script src="ppgdex-registry.js"></script>
 <script src="muse-frame.js"></script>
+<script src="edf-writer.js"></script>
 <!-- sq-table.js BEFORE the dsp and the render module: the DSP resolves the spine at call time,
      and ppgdex-render.js reads the table slab at load (SIGNAL-QUALITY-TABLE-2026-11-14 §7.4). -->
 <script src="sq-table.js"></script>

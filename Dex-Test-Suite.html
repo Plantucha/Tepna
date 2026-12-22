@@ -157,6 +157,7 @@
      NEITHER: it is listed in SOURCE_FILES and in the env table below, and in the same two places in
      tests/run-tests.mjs. -->
 <script src="muse-frame.js"></script>
+<script src="edf-writer.js"></script>
 <!-- cpapdex-dsp.js + cpapdex-render.js: dual-mode ES modules, classic-loaded in main() below (ESM-MIGRATION) -->
 <script src="cpapdex-cross.js"></script>
 <script src="cpapdex-fusion.js"></script>
@@ -295,7 +296,7 @@ const SOURCE_FILES = ['tools/trio-batch.mjs','tools/pat-host-offset.mjs','tools/
     `browserLane.reasonClasses` entry declares). Those four pages are listed below, so the resolver
     closes all seven group skips and the four delegation skips together. */
  'analysis-stats.js','hrvdex-render.js',/* hrvdex-chartbadges.js — BOTH LANES OR NEITHER, listed here with readSources()'s own entry. The `hrvdex · chartbadges · ABSENCE-SURVEY` group runs this text in a `new Function` realm, so TEXT is all it needs and the group runs in this lane instead of skipping. */'hrvdex-chartbadges.js','hrvdex-chart.js','pat-gate.js','pat-align.js','consensus-dissent.js','trio-reference.js','tools/oracle-ecg-firmware-rr.mjs','manifest-gate.js','tools/build.mjs','tools/verify-fixtures.mjs','tools/regen-goldens.mjs','tools/regen-goldens-core.mjs','tools/regen-oxydex-goldens.mjs','tools/regen-ecgdex-goldens.mjs','tools/regen-ppgdex-goldens.mjs','tools/regen-pulsedex-goldens.mjs','tools/regen-hrvdex-goldens.mjs','tools/regen-glucodex-goldens.mjs','tools/regen-cpap-goldens.mjs','tools/regen-motiondex-goldens.mjs','signal-orchestrate.js','dex-ingest.js',
-  'muse-frame.js','cpapdex-dsp.js','cpapdex-cross.js','cpapdex-edf.js','cpapdex-app.js','cpapdex-fusion.js','ecgdex-morph.js','ppgdex-morph.js','export-schema.js','dex-export.js',
+  'muse-frame.js','edf-writer.js','cpapdex-dsp.js','cpapdex-cross.js','cpapdex-edf.js','cpapdex-app.js','cpapdex-fusion.js','ecgdex-morph.js','ppgdex-morph.js','export-schema.js','dex-export.js',
   'ganglior-provenance.js','signal-frame.js','measurement-block.js','verdict.js','night-seal.js','glucodex-render.js','glucodex-app.js',
   'cpapdex-render.js','pulsedex-overview.js','ecgdex-profile.js','glucodex-profile.js','ppgdex-profile.js',
  // motiondex-dsp.js is EVAL'd into the realm above (line ~239) but its TEXT was never in env.sources,
@@ -1034,6 +1035,7 @@ async function main(){
     EEGSTAGE: window.EEGSTAGE, // EEGDex's stage-formula evaluator, EXECUTED above
     EEGNET: window.EEGNET, // EEGDex's stage NET evaluator, EXECUTED above after the line it resolves
     MuseFrame: window.MuseFrame, // the shared raw device frame reader, executed by the tag above
+    DexEdf: window.DexEdf, // the browser EDF+D writer, executed by the tag above
     SignalFrame: window.SignalFrame,
     MeasurementBlock: window.MeasurementBlock, Verdict: window.Verdict, NightSeal: window.NightSeal, // measurement-instance + verdict contracts (schema authorities)
     DexExport: window.DexExport, ExportSchema: window.ExportSchema, exportName: window.exportName, EXPORT_KINDS: window.EXPORT_KINDS,
