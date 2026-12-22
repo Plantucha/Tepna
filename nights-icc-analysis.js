@@ -46,6 +46,10 @@
      page could not count it. The worker names it now (`skipped: 'short-day'`), and a skipped day is
      reduced COVERAGE, so it is counted and annotated, never dropped. */
   var PERDAY_SKIPPED = 0;
+  /* ∅ CGM rows whose stamp the worker could not read, by reason. Such a row belongs to no day and
+     no night, so no other counter here can hold it: an export in another date format read the same
+     as a patient with no CGM. */
+  var CGM_UNREAD = {};
   /* ∅ A subject whose three arms ALL came back empty (row NI-1), and a latent night with no
      measured partner (row NI-2). Both are reduced COVERAGE, so both are counted and annotated. */
   var EMPTY_SUBJ = 0;
@@ -78,6 +82,16 @@
     if (INADMISSIBLE_SUBJ) p.push(INADMISSIBLE_SUBJ + ' subject(s) reached ' + minNights + ' occasions on no arm');
     if (EMPTY_SUBJ) p.push(EMPTY_SUBJ + ' subject(s) measured on NO arm and carry no occasion');
     if (LATENT_UNPAIRED) p.push(LATENT_UNPAIRED + ' latent night(s) had no measured partner');
+    var ur = Object.keys(CGM_UNREAD).sort();
+    if (ur.length)
+      p.push(
+        'CGM row(s) with an unreadable stamp: ' +
+          ur
+            .map(function (k) {
+              return k + ' ' + CGM_UNREAD[k];
+            })
+            .join(', ')
+      );
     return p.length ? ' · ' + p.join(' · ') : '';
   }
 
@@ -173,6 +187,9 @@
   }
   async function ckptSave(o) {
     try {
+      // Copy NOW. The lanes add results while the database opens, and a later copy would hold a
+      // patient's rows together with a work state that still lists that patient as open.
+      o = structuredClone(o);
       var db = await idbOpen();
       await new Promise(function (res, rej) {
         var tx = db.transaction('s', 'readwrite');
@@ -301,6 +318,10 @@
         PERDAY_ERRORS++; // the worker named this day's refusal; count it, do not drop it
       else if (d.skipped) PERDAY_SKIPPED++; // the worker named the floor that excluded this day
     });
+    var unread = iccRes.result.cgmUnread || {};
+    Object.keys(unread).forEach(function (k) {
+      CGM_UNREAD[k] = (CGM_UNREAD[k] || 0) + unread[k]; // absence-ok: a tally of unread rows starts at a legal zero
+    });
     /* ∅ The latent arms were filled from EVERY ground-truth night while the measured arms hold
        only the nights a detector actually scored, so the non-circular note compared two ICCs over
        DIFFERENT populations and read the difference as detector noise. Each latent value now needs
@@ -341,6 +362,13 @@
   var sb = AnalysisStats.spearmanBrown;
   // minimum occasions to reach target reliability
   var minOcc = AnalysisStats.minOccForReliability;
+  // The EXPORTED count. No number of occasions reaches a target when the ICC is zero or less, and
+  // JSON writes that `Infinity` as a bare `null`, the token for "not computed". The export writes the
+  // null itself, and `minOccReason` beside it says why.
+  function occTarget(icc, target) {
+    var k = minOcc(icc, target);
+    return isFinite(k) ? k : null;
+  }
 
   // ── run ──
   var minNights,
@@ -399,16 +427,19 @@
     }
     var total = seeds.length;
 
-    var startCursor = 0;
+    var savedWork = null;
     if (
       resumeCk &&
       resumeCk.ver === ver &&
       resumeCk.targetSubj === targetSubj &&
       resumeCk.minNights === minNights &&
-      resumeCk.cursor < total &&
+      AnalysisStats.workLeft(resumeCk.work) > 0 &&
+      resumeCk.work.total === total &&
       Array.isArray(resumeCk.SUBJ) &&
       typeof resumeCk.perDayErrors === 'number' &&
       typeof resumeCk.perDaySkipped === 'number' &&
+      resumeCk.cgmUnread != null &&
+      typeof resumeCk.cgmUnread === 'object' &&
       typeof resumeCk.emptySubjects === 'number' &&
       typeof resumeCk.inadmissibleSubjects === 'number' &&
       typeof resumeCk.latentUnpaired === 'number'
@@ -421,31 +452,34 @@
       JOB_ERRORS = Array.isArray(resumeCk.jobErrors) ? resumeCk.jobErrors : [];
       PERDAY_ERRORS = resumeCk.perDayErrors;
       PERDAY_SKIPPED = resumeCk.perDaySkipped;
+      CGM_UNREAD = resumeCk.cgmUnread;
       EMPTY_SUBJ = resumeCk.emptySubjects;
       INADMISSIBLE_SUBJ = resumeCk.inadmissibleSubjects;
       LATENT_UNPAIRED = resumeCk.latentUnpaired;
-      startCursor = resumeCk.cursor;
-      setStatus('resuming ' + startCursor + '/' + total + '…', 'run');
+      savedWork = resumeCk.work;
+      setStatus('resuming ' + (total - AnalysisStats.workLeft(savedWork)) + '/' + total + '…', 'run');
     } else {
       SUBJ = [];
       JOB_ERRORS = [];
       PERDAY_ERRORS = 0;
       PERDAY_SKIPPED = 0;
+      CGM_UNREAD = {};
       EMPTY_SUBJ = 0;
       INADMISSIBLE_SUBJ = 0;
       LATENT_UNPAIRED = 0;
       await ckptClear();
     }
 
-    var cursor = startCursor,
+    var work = AnalysisStats.workQueue(total, savedWork),
       pdone = 0,
       t0 = performance.now();
     async function lane(oxyW, iccW) {
       while (!CANCEL) {
-        var idx = cursor++;
-        if (idx >= total) return;
+        var idx = work.take();
+        if (idx == null) return;
         var s = seeds[idx];
         var pair = await Promise.all([runSeed(oxyW, s), runSeed(iccW, s)]);
+        work.done(idx);
         pdone++;
         pair.forEach(function (m) {
           if (m && m.error) JOB_ERRORS.push(String(m.error));
@@ -459,7 +493,7 @@
           else if (!admissible(rec)) INADMISSIBLE_SUBJ++;
           else SUBJ.push(rec);
         }
-        var done = startCursor + pdone;
+        var done = work.nDone();
         if (pdone % 4 === 0 || done === total) {
           var el = (performance.now() - t0) / 1000,
             rate = pdone / el;
@@ -474,11 +508,12 @@
             ver: ver,
             targetSubj: targetSubj,
             minNights: minNights,
-            cursor: cursor,
+            work: work.state(),
             SUBJ: SUBJ,
             jobErrors: JOB_ERRORS,
             perDayErrors: PERDAY_ERRORS,
             perDaySkipped: PERDAY_SKIPPED,
+            cgmUnread: CGM_UNREAD,
             emptySubjects: EMPTY_SUBJ,
             inadmissibleSubjects: INADMISSIBLE_SUBJ,
             latentUnpaired: LATENT_UNPAIRED,
@@ -499,11 +534,12 @@
         ver: ver,
         targetSubj: targetSubj,
         minNights: minNights,
-        cursor: cursor,
+        work: work.state(),
         SUBJ: SUBJ,
         jobErrors: JOB_ERRORS,
         perDayErrors: PERDAY_ERRORS,
         perDaySkipped: PERDAY_SKIPPED,
+        cgmUnread: CGM_UNREAD,
         emptySubjects: EMPTY_SUBJ,
         inadmissibleSubjects: INADMISSIBLE_SUBJ,
         latentUnpaired: LATENT_UNPAIRED,
@@ -630,6 +666,7 @@
       jobErrorFirst: JOB_ERRORS.length ? String(JOB_ERRORS[0]) : null,
       perDayErrors: PERDAY_ERRORS,
       perDaySkipped: PERDAY_SKIPPED,
+      cgmUnread: CGM_UNREAD,
       emptySubjects: EMPTY_SUBJ,
       inadmissibleSubjects: INADMISSIBLE_SUBJ,
       latentUnpaired: LATENT_UNPAIRED,
@@ -653,7 +690,8 @@
         varWithin: +st.varW.toFixed(4),
         withinSD: +st.withinSD.toFixed(3),
         withinCVpct: st.withinCVpct != null ? +st.withinCVpct.toFixed(1) : null,
-        minOcc: { 0.75: minOcc(st.icc, 0.75), '0.80': minOcc(st.icc, 0.8), '0.90': minOcc(st.icc, 0.9), target: minOcc(st.icc, target) }
+        minOcc: { 0.75: occTarget(st.icc, 0.75), '0.80': occTarget(st.icc, 0.8), '0.90': occTarget(st.icc, 0.9), target: occTarget(st.icc, target) },
+        minOccReason: st.icc > 0 ? null : 'icc-not-positive'
       };
     });
     ['odi', 'rmssd'].forEach(function (m) {
@@ -1054,15 +1092,15 @@
     async function tryResume() {
       try {
         var ck = await ckptLoad();
-        if (!(ck && ck.ver === genVer() && ck.cursor < ck.targetSubj && Date.now() - (ck.savedAt || 0) < 20 * 60000)) return;
+        if (!(ck && ck.ver === genVer() && AnalysisStats.workLeft(ck.work) > 0 && ck.savedAt > 0 && Date.now() - ck.savedAt < 20 * 60000)) return;
         if (lockHeldByOther()) {
-          setStatus('another instance running ' + ck.cursor + '/' + ck.targetSubj + '… (watching)', 'run');
+          setStatus('another instance running ' + (ck.work.total - AnalysisStats.workLeft(ck.work)) + '/' + ck.targetSubj + '… (watching)', 'run');
           setTimeout(tryResume, 5000 + Math.random() * 2000);
           return;
         }
         if ($('nSubj')) $('nSubj').value = ck.targetSubj;
         if ($('minN')) $('minN').value = ck.minNights;
-        setStatus('resuming previous run ' + ck.cursor + '…', 'run');
+        setStatus('resuming previous run ' + (ck.work.total - AnalysisStats.workLeft(ck.work)) + '…', 'run');
         run(ck);
       } catch {}
     }

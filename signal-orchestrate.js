@@ -514,10 +514,14 @@
       return 'ODI ' + odi + ' · minSpO₂ ' + mn + '%';
     }
     if (node === 'HRVDex' || (exp.recording && exp.recording.source === 'welltory')) {
-      return nEv + ' events · ' + ((exp.recording && exp.recording.measurements) || 0) + ' measurements';
+      var nMeas = exp.recording && exp.recording.measurements;
+      return nEv + ' events' + (Number.isFinite(nMeas) ? ' · ' + nMeas + ' measurements' : '');
     }
     if (node === 'GlucoDex') {
-      return nEv + ' glycemic events · ' + (exp.recording && exp.recording.events != null ? exp.recording.events : nEv) + ' readings';
+      /* `recording.events` is the event count, so this line once showed one number under two names. The
+         reading count is `glucose.nMeasured`. An export that lacks it gets no count (§∅). */
+      var nRead = exp.glucose && exp.glucose.nMeasured;
+      return nEv + ' glycemic events' + (Number.isFinite(nRead) ? ' · ' + nRead + ' readings' : '');
     }
     if (node === 'PpgDex') {
       return nEv + ' events · raw wrist-PPG';

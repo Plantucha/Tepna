@@ -138,7 +138,7 @@
 
   // ── durable checkpoint (IndexedDB) ──────────────────────────────────────────
   //   A long run lives in page memory; ANY preview refresh (incl. a file write that
-  //   reloads the tab) wipes it. We persist {ver,N,nextSeed,pts} every ~256 patients,
+  //   reloads the tab) wipes it. We persist {ver,N,work,pts} every ~256 patients,
   //   and AUTO-RESUME on load if a recent compatible checkpoint exists — so an accidental
   //   reload continues instead of restarting from zero. (Mirrors cohort-runner's IDB resume.)
   function idbOpen() {
@@ -157,6 +157,9 @@
   }
   async function ckptSave(o) {
     try {
+      // Copy NOW. The lanes add results while the database opens, and a later copy would hold a
+      // patient's rows together with a work state that still lists that patient as open.
+      o = structuredClone(o);
       var db = await idbOpen();
       await new Promise(function (res, rej) {
         var tx = db.transaction('s', 'readwrite');
@@ -263,12 +266,12 @@
     var ver = genVer();
     var N = Math.max(50, Math.min(100000, +$('nIn').value || 250));
     // resume from a compatible checkpoint, else start fresh
-    var startSeed = 0;
-    if (resumeCk && resumeCk.ver === ver && resumeCk.N === N && resumeCk.nextSeed < N && Array.isArray(resumeCk.pts)) {
+    var savedWork = null;
+    if (resumeCk && resumeCk.ver === ver && resumeCk.N === N && AnalysisStats.workLeft(resumeCk.work) > 0 && resumeCk.work.total === N && Array.isArray(resumeCk.pts)) {
       PTS = resumeCk.pts;
-      startSeed = resumeCk.nextSeed;
+      savedWork = resumeCk.work;
       JOB_ERRORS = Array.isArray(resumeCk.jobErrors) ? resumeCk.jobErrors : [];
-      setStatus('resuming ' + startSeed + '/' + N + ' (' + PTS.length + ' nights so far)…', 'run');
+      setStatus('resuming ' + (N - AnalysisStats.workLeft(savedWork)) + '/' + N + ' (' + PTS.length + ' nights so far)…', 'run');
     } else {
       PTS = [];
       JOB_ERRORS = [];
@@ -276,7 +279,7 @@
     }
     // PARALLEL: each worker generates + scores a whole patient off the main thread; K lanes
     // pull seeds. Per-night {age, ahi, rmssd, cpap} is joined from result.meta + result.pulse.
-    var nextSeed = startSeed,
+    var work = AnalysisStats.workQueue(N, savedWork),
       pdone = 0,
       t0 = performance.now(),
       lastRate = 0;
@@ -288,9 +291,10 @@
     }
     async function lane(rec) {
       while (!CANCEL) {
-        var seed = nextSeed++;
-        if (seed >= N) return;
+        var seed = work.take();
+        if (seed == null) return;
         var m = await runSeed(rec, seed);
+        work.done(seed);
         pdone++;
         if (m && m.error) JOB_ERRORS.push(String(m.error));
         if (m && m.result) {
@@ -309,7 +313,7 @@
             PTS.push({ age: age, ahi: gn.ahiTruth, rmssd: ps.rmssd, sev: sevOf(gn.ahiTruth), cpap: !!gn.cpap });
           });
         }
-        var totalDone = startSeed + pdone;
+        var totalDone = work.nDone();
         if (pdone % 8 === 0 || totalDone === N) {
           var el = (performance.now() - t0) / 1000;
           lastRate = pdone / el;
@@ -320,7 +324,7 @@
           });
         }
         // periodic durable checkpoint (fire-and-forget; throttled)
-        if (pdone % 256 === 0) ckptSave({ ver: ver, N: N, nextSeed: nextSeed, pts: PTS, jobErrors: JOB_ERRORS, savedAt: Date.now() });
+        if (pdone % 256 === 0) ckptSave({ ver: ver, N: N, work: work.state(), pts: PTS, jobErrors: JOB_ERRORS, savedAt: Date.now() });
       }
     }
     await Promise.all(rdy.map(lane));
@@ -328,7 +332,7 @@
     lockRelease();
     var elapsed = (performance.now() - t0) / 1000;
     if (!CANCEL) await ckptClear();
-    else ckptSave({ ver: ver, N: N, nextSeed: nextSeed, pts: PTS, jobErrors: JOB_ERRORS, savedAt: Date.now() });
+    else ckptSave({ ver: ver, N: N, work: work.state(), pts: PTS, jobErrors: JOB_ERRORS, savedAt: Date.now() });
     try {
       localStorage.setItem('hrvconf_ptPerSec', String(pdone / Math.max(0.001, elapsed)));
     } catch {}
@@ -338,7 +342,7 @@
       (CANCEL ? 'cancelled — partial · ' : 'done · ') +
         PTS.length +
         ' nights · ' +
-        (startSeed + pdone) +
+        work.nDone() +
         ' pt in ' +
         fmtETA(elapsed) +
         ' (' +
@@ -363,14 +367,14 @@
     async function tryResume() {
       try {
         var ck = await ckptLoad();
-        if (!(ck && ck.ver === genVer() && ck.nextSeed < ck.N && Date.now() - (ck.savedAt || 0) < 20 * 60000)) return;
+        if (!(ck && ck.ver === genVer() && AnalysisStats.workLeft(ck.work) > 0 && ck.savedAt > 0 && Date.now() - ck.savedAt < 20 * 60000)) return;
         if (lockHeldByOther()) {
-          setStatus('another instance running ' + ck.nextSeed + '/' + ck.N + '… (watching)', 'run');
+          setStatus('another instance running ' + (ck.N - AnalysisStats.workLeft(ck.work)) + '/' + ck.N + '… (watching)', 'run');
           setTimeout(tryResume, 5000 + Math.random() * 2000);
           return;
         }
         if ($('nIn')) $('nIn').value = ck.N;
-        setStatus('resuming previous run ' + ck.nextSeed + '/' + ck.N + '…', 'run');
+        setStatus('resuming previous run ' + (ck.N - AnalysisStats.workLeft(ck.work)) + '/' + ck.N + '…', 'run');
         run(ck);
       } catch {}
     }
@@ -451,13 +455,11 @@
           '<td class="num">' +
           fit.beta[j].toFixed(3) +
           '</td>' +
-          '<td class="num">[' +
-          fit.ci[j][0].toFixed(3) +
-          ', ' +
-          fit.ci[j][1].toFixed(3) +
-          ']</td>' +
           '<td class="num">' +
-          fit.t[j].toFixed(2) +
+          (fit.ci[j] ? '[' + fit.ci[j][0].toFixed(3) + ', ' + fit.ci[j][1].toFixed(3) + ']' : '—') +
+          '</td>' +
+          '<td class="num">' +
+          AnalysisStats.showFixed(fit.t[j], 2) +
           '</td>' +
           '<td class="num">' +
           fmtP(fit.p[j]) +
@@ -467,9 +469,11 @@
       }
       html += '</tbody></table>';
       var verdict =
-        interP < 0.05
-          ? 'Interaction <b>significant</b>: apnea’s HRV suppression <b>changes with age</b> — a single adjustment is insufficient and age-stratified thresholds are warranted.'
-          : 'Interaction <b>not significant</b>: apnea suppresses rMSSD by the same amount at every age (an <b>additive</b> confound). A single linear age-adjustment de-confounds the entire cohort — <b>no age-stratified subgroups required</b>, so full N is retained and small-cell fragility is avoided.';
+        interP == null
+          ? 'Interaction <b>not tested</b>: the model fits every night exactly, so there is no residual to test against.'
+          : interP < 0.05
+            ? 'Interaction <b>significant</b>: apnea’s HRV suppression <b>changes with age</b> — a single adjustment is insufficient and age-stratified thresholds are warranted.'
+            : 'Interaction <b>not significant</b>: apnea suppresses rMSSD by the same amount at every age (an <b>additive</b> confound). A single linear age-adjustment de-confounds the entire cohort — <b>no age-stratified subgroups required</b>, so full N is retained and small-cell fragility is avoided.';
       html +=
         '<div class="muted" style="margin-top:10px;font-size:11.5px;line-height:1.65">' +
         'Full cohort, n = ' +
@@ -562,7 +566,19 @@
       jobErrors: JOB_ERRORS.length,
       jobErrorFirst: JOB_ERRORS.length ? String(JOB_ERRORS[0]) : null,
       model: fit
-        ? { terms: ['intercept', 'age', 'ahi', 'age_x_ahi'], beta: fit.beta, se: fit.se, t: fit.t, p: fit.p, ci: fit.ci, r2: fit.r2, adjR2: fit.adjR2, df: fit.df, centered: { age: mAge, ahi: mAhi } }
+        ? {
+            terms: ['intercept', 'age', 'ahi', 'age_x_ahi'],
+            beta: fit.beta,
+            se: fit.se,
+            t: fit.t,
+            p: fit.p,
+            ci: fit.ci,
+            inferenceReason: fit.inferenceReason,
+            r2: fit.r2,
+            adjR2: fit.adjR2,
+            df: fit.df,
+            centered: { age: mAge, ahi: mAhi }
+          }
         : null,
       corr_age_ahi: rAA,
       perDecadeAge: perDecade,

@@ -33,6 +33,11 @@
      run reports the failures of the WHOLE population its rows came from, not just this session's.
      Each patient runs TWO jobs (OxyDex + PulseDex), so one lost patient can add two reasons. */
   var JOB_ERRORS = [];
+  /* ∅ `JOB_ERRORS` counts jobs that threw. A patient whose jobs both RAN and whose nights were not
+     all scored left the cohort through a bare `return null`, so `tx=N flat=M` was the size after an
+     exclusion that the page never named. Each such patient is counted here under its arm and the
+     FIRST reason that excluded it, so scored + skipped = patients run, on each arm. */
+  var SKIPPED = { tx: {}, flat: {} };
   var pend = new Map(),
     seq = 1;
   var TX = [],
@@ -44,6 +49,28 @@
      the first reason a reader can act on. Silent when nothing failed. */
   function jobNote() {
     return JOB_ERRORS.length ? ' · ' + JOB_ERRORS.length + ' job(s) FAILED and contributed no patient — first: ' + JOB_ERRORS[0] : '';
+  }
+
+  function skipTotal(arm) {
+    return Object.keys(SKIPPED[arm]).reduce(function (n, k) {
+      return n + SKIPPED[arm][k];
+    }, 0);
+  }
+  /* The exclusions beside the N they shrink: each arm's total with its reasons. */
+  function skipNote() {
+    var parts = ['tx', 'flat']
+      .filter(function (arm) {
+        return skipTotal(arm) > 0;
+      })
+      .map(function (arm) {
+        var why = Object.keys(SKIPPED[arm])
+          .sort()
+          .map(function (k) {
+            return k + ' ' + SKIPPED[arm][k];
+          });
+        return arm + ' ' + skipTotal(arm) + ' (' + why.join(', ') + ')';
+      });
+    return parts.length ? ' · skipped patients: ' + parts.join(' · ') : '';
   }
 
   function $(id) {
@@ -138,6 +165,9 @@
   }
   async function ckptSave(o) {
     try {
+      // Copy NOW. The lanes add results while the database opens, and a later copy would hold a
+      // patient's rows together with a work state that still lists that patient as open.
+      o = structuredClone(o);
       var db = await idbOpen();
       await new Promise(function (res, rej) {
         var tx = db.transaction('s', 'readwrite');
@@ -247,18 +277,20 @@
   var bestSplit = AnalysisStats.bestSplit;
 
   // join one patient's per-night ODI-4 (oxy pool) + rMSSD (pulse pool) results, both from
-  // the SAME deterministic seed. Full coverage required (any gap → skip, as before).
+  // the SAME deterministic seed. Full coverage required: any gap → { skip: <the first reason> },
+  // which the caller counts. Never a bare null, which left the patient in no count at all.
   function measureFromResults(seed, oxyRes, pulseRes) {
-    if (!oxyRes || !oxyRes.result || !pulseRes || !pulseRes.result) return null;
+    if (!oxyRes || !oxyRes.result || !pulseRes || !pulseRes.result) return { skip: 'job-failed' };
     var prof = (oxyRes.result.meta && oxyRes.result.meta.profile) || (pulseRes.result.meta && pulseRes.result.meta.profile);
-    if (!prof) return null;
+    if (!prof) return { skip: 'no-profile' };
     var N = prof.nNights;
     var on = oxyRes.result.oxy && oxyRes.result.oxy.score && oxyRes.result.oxy.score.nights;
-    if (!on || on.length !== N) return null;
+    if (!on || on.length !== N) return { skip: 'spo2-night-absent' };
     var odi = [];
     for (var i = 0; i < N; i++) {
       var sc = on[i];
-      if (!sc || sc.odi == null || !isFinite(sc.odi)) return null;
+      if (!sc || sc.empty) return { skip: 'spo2-night-unscored' };
+      if (sc.odi == null || !isFinite(sc.odi)) return { skip: 'odi-absent' };
       odi.push(sc.odi);
     }
     var pn = pulseRes.result.pulse || [];
@@ -273,7 +305,7 @@
       .sort(function (a, b) {
         return a.n - b.n;
       });
-    if (pairs.length !== N) return null;
+    if (pairs.length !== N) return { skip: 'rmssd-night-absent' };
     var rmssd = pairs.map(function (o) {
       return o.v;
     });
@@ -358,49 +390,71 @@
     }
     var total = all.length;
 
-    var startCursor = 0;
-    if (resumeCk && resumeCk.ver === ver && resumeCk.targetSubj === targetSubj && resumeCk.minNights === minNights && resumeCk.cursor < total && Array.isArray(resumeCk.TX)) {
+    var savedWork = null;
+    if (
+      resumeCk &&
+      resumeCk.ver === ver &&
+      resumeCk.targetSubj === targetSubj &&
+      resumeCk.minNights === minNights &&
+      AnalysisStats.workLeft(resumeCk.work) > 0 &&
+      resumeCk.work.total === total &&
+      Array.isArray(resumeCk.TX) &&
+      resumeCk.skipped &&
+      resumeCk.skipped.tx &&
+      resumeCk.skipped.flat
+    ) {
+      /* The skip counts are a RESUME PRECONDITION: a checkpoint from before they existed carries the
+         same `ver`, and an empty default would publish "none skipped" over patients nobody counted. */
+      SKIPPED = resumeCk.skipped;
       TX = resumeCk.TX;
       FLAT = resumeCk.FLAT;
       JOB_ERRORS = Array.isArray(resumeCk.jobErrors) ? resumeCk.jobErrors : [];
-      startCursor = resumeCk.cursor;
-      setStatus('resuming ' + startCursor + '/' + total + '…', 'run');
+      savedWork = resumeCk.work;
+      setStatus('resuming ' + (total - AnalysisStats.workLeft(savedWork)) + '/' + total + '…', 'run');
     } else {
       TX = [];
       FLAT = [];
       JOB_ERRORS = [];
+      SKIPPED = { tx: {}, flat: {} };
       await ckptClear();
     }
 
-    var cursor = startCursor,
+    var work = AnalysisStats.workQueue(total, savedWork),
       pdone = 0,
       t0 = performance.now();
     async function lane(oxyW, pulseW) {
       while (!CANCEL) {
-        var idx = cursor++;
-        if (idx >= total) return;
+        var idx = work.take();
+        if (idx == null) return;
         var item = all[idx];
         var pair = await Promise.all([runSeed(oxyW, item.s), runSeed(pulseW, item.s)]);
+        work.done(idx);
         pdone++;
         pair.forEach(function (m) {
           if (m && m.error) JOB_ERRORS.push(String(m.error));
         });
         var rec = measureFromResults(item.s, pair[0], pair[1]);
-        if (rec) {
+        if (rec.skip)
+          SKIPPED[item.grp][rec.skip] = (SKIPPED[item.grp][rec.skip] || 0) + 1; // absence-ok: a tally of skipped patients starts at a legal zero
+        else {
           rec.det = detect(rec);
           (item.grp === 'tx' ? TX : FLAT).push(rec);
         }
-        var done = startCursor + pdone;
+        var done = work.nDone();
         if (pdone % 4 === 0 || done === total) {
           var el = (performance.now() - t0) / 1000,
             rate = pdone / el;
           setProg(done / total);
-          setStatus('patient ' + done + '/' + total + ' · ' + oxyRdy.length + '× · tx=' + TX.length + ' flat=' + FLAT.length + jobNote() + ' · ETA ' + fmtETA((total - done) / (rate || 1)), 'run');
+          setStatus(
+            'patient ' + done + '/' + total + ' · ' + oxyRdy.length + '× · tx=' + TX.length + ' flat=' + FLAT.length + jobNote() + skipNote() + ' · ETA ' + fmtETA((total - done) / (rate || 1)),
+            'run'
+          );
           await new Promise(function (r) {
             setTimeout(r, 0);
           });
         }
-        if (pdone % 64 === 0) ckptSave({ ver: ver, targetSubj: targetSubj, minNights: minNights, cursor: cursor, TX: TX, FLAT: FLAT, jobErrors: JOB_ERRORS, savedAt: Date.now() });
+        if (pdone % 64 === 0)
+          ckptSave({ ver: ver, targetSubj: targetSubj, minNights: minNights, work: work.state(), TX: TX, FLAT: FLAT, jobErrors: JOB_ERRORS, skipped: SKIPPED, savedAt: Date.now() });
       }
     }
     var K2 = Math.min(oxyRdy.length, pulseRdy.length),
@@ -411,14 +465,17 @@
     lockRelease();
     var elapsed = (performance.now() - t0) / 1000;
     if (!CANCEL) await ckptClear();
-    else ckptSave({ ver: ver, targetSubj: targetSubj, minNights: minNights, cursor: cursor, TX: TX, FLAT: FLAT, jobErrors: JOB_ERRORS, savedAt: Date.now() });
+    else ckptSave({ ver: ver, targetSubj: targetSubj, minNights: minNights, work: work.state(), TX: TX, FLAT: FLAT, jobErrors: JOB_ERRORS, skipped: SKIPPED, savedAt: Date.now() });
     try {
       localStorage.setItem('txresp_ptPerSec', String(pdone / Math.max(0.001, elapsed)));
     } catch {}
 
     setProg(1);
     if ($('cancel')) $('cancel').style.display = 'none';
-    setStatus((CANCEL ? 'cancelled — partial · tx=' : 'done · tx=') + TX.length + ' flat=' + FLAT.length + ' in ' + fmtETA(elapsed) + jobNote(), CANCEL || JOB_ERRORS.length ? 'idle' : 'done');
+    setStatus(
+      (CANCEL ? 'cancelled — partial · tx=' : 'done · tx=') + TX.length + ' flat=' + FLAT.length + ' in ' + fmtETA(elapsed) + jobNote() + skipNote(),
+      CANCEL || JOB_ERRORS.length ? 'idle' : 'done'
+    );
     try {
       updEta();
     } catch {}
@@ -540,6 +597,9 @@
       jobErrors: JOB_ERRORS.length,
       jobErrorFirst: JOB_ERRORS.length ? String(JOB_ERRORS[0]) : null,
       nFlatControl: FLAT.length,
+      txSkipped: skipTotal('tx'),
+      flatSkipped: skipTotal('flat'),
+      skipReasons: SKIPPED,
       framing:
         'Intervention-arc synthetic patients (planted CPAP-start night = first treated night, 0-based index; restricted to ≥2 pre- and ≥2 post-treatment nights). Per-night ODI-4 (OxyDex) and rMSSD (PulseDex) measured by the REAL detectors. Single change-point by minimum within-segment SSE; FUSED = z-scored ODI-4 (sign-flipped) + rMSSD averaged. Localization scored vs the planted night; detection = step-R² AUC vs flat-arc controls. Synthetic ground truth — certifies pipeline + change-point recovery, not real-world CPAP-response detection.',
       localization: loc,
@@ -918,16 +978,16 @@
     async function tryResume() {
       try {
         var ck = await ckptLoad();
-        if (!(ck && ck.ver === genVer() && ck.cursor < ck.targetSubj * 2 && Date.now() - (ck.savedAt || 0) < 20 * 60000)) return;
+        if (!(ck && ck.ver === genVer() && AnalysisStats.workLeft(ck.work) > 0 && ck.savedAt > 0 && Date.now() - ck.savedAt < 20 * 60000)) return;
         if (lockHeldByOther()) {
-          setStatus('another instance running ' + ck.cursor + '/~' + ck.targetSubj * 2 + '… (watching)', 'run');
+          setStatus('another instance running ' + (ck.work.total - AnalysisStats.workLeft(ck.work)) + '/' + ck.work.total + '… (watching)', 'run');
           setTimeout(tryResume, 5000 + Math.random() * 2000);
           return;
         }
         if ($('nSubj')) $('nSubj').value = ck.targetSubj;
         if ($('minN')) $('minN').value = ck.minNights;
         updTot();
-        setStatus('resuming previous run ' + ck.cursor + '…', 'run');
+        setStatus('resuming previous run ' + (ck.work.total - AnalysisStats.workLeft(ck.work)) + '…', 'run');
         run(ck);
       } catch {}
     }

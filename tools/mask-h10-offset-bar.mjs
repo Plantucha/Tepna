@@ -401,7 +401,13 @@ export function runNight(dir, readers = {}) {
   const t1 = Math.min(pair.ecg.rec.t0Ms + pair.ecg.rec.durSec * 1000, pair.ppg.rec.t0Ms + pair.ppg.rec.durSec * 1000);
   const clip = (times) => Array.from(times).filter((t) => t >= t0 && t <= t1);
   const rTimes = clip(pair.ecg.rec.times);
-  const held = ppgFootTimes(readFileSync(pair.ppg.path, 'utf8'), runsOf(pair.ppg.path, 'PPG'), { holdGaps: true });
+  let held = null;
+  try {
+    held = ppgFootTimes(readFileSync(pair.ppg.path, 'utf8'), runsOf(pair.ppg.path, 'PPG'), { holdGaps: true });
+  } catch (e) {
+    /* ∅ The held leg refuses a recording whose rows are all markers. The night leaves with that reason. */
+    return { dir, reachable: false, reason: `the held leg refused: ${(e && e.message) || e}`, ...un };
+  }
   const legOf = (times) => {
     /* The lag set is UNWINDOWED, because the lag to the PRECEDING R-peak is already bounded by that
        night's own RR interval. The IQR is robust to the tail a dropped beat makes, so no filter is

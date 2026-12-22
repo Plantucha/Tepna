@@ -89,6 +89,7 @@
   var EV = {
     count: ['measured', 'a count of nights, beats or windows — direct'],
     coverage: ['measured', 'share of accepted pairs that carried a confidence at both ends — a direct coverage statistic'],
+    weight: ['experimental', 'interquartile range of c_R × c_foot over the weighted pairs — the confidences are unvalidated'],
     lag: ['experimental', 'R-peak → pulse-foot arrival time from consumer sensors; not validated against a reference'],
     lagF: ['experimental', 'the same lag, each pair weighted by c_R × c_foot; the weighting is unvalidated and the underlying lag is too'],
     spread: ['experimental', 'IQR of the lag — a derived dispersion'],
@@ -816,6 +817,20 @@
         if (f && f.ok) {
           out.push(card('fused median lag', num(f.med), 'ms', 'weighted IQR ' + num(f.p25) + '–' + num(f.p75), C.green, 'lagF'));
           out.push(card('fused weighted pairs', String(f.nWeighted), 'of ' + f.nPairs, (100 * f.covered).toFixed(1) + ' % of accepted pairs carried a confidence at both ends', C.ink, 'coverage'));
+          out.push(
+            card(
+              'pair weight, IQR',
+              num(f.wP25, 2) + '–' + num(f.wP75, 2),
+              '',
+              f.wFlat == null
+                ? 'the worker gave no weight spread'
+                : f.wFlat
+                  ? 'FLAT: every weighted pair has one weight, so this fusion is the classic answer over those pairs'
+                  : 'the weights vary, so the two answers can differ',
+              f.wFlat ? C.amber : C.ink,
+              'weight'
+            )
+          );
           out.push(card('Δ median', sgn(f.med - c.med), 'ms', 'fused − classic', Math.abs(f.med - c.med) < 1 ? C.mut : C.amber, 'delta'));
           out.push(card('Δ IQR', sgn(f.p75 - f.p25 - (c.p75 - c.p25)), 'ms', 'weighted spread − classic spread', C.amber, 'delta'));
         } else {

@@ -24,16 +24,19 @@
   }
 
   // Tag a File with a folder-relative path without mutating identity semantics.
+  // A File that refuses the property keeps its path here. An assignment to it throws in strict mode, so a
+  // field on the File itself is no fallback: one such File rejected the whole walk.
+  var pathOf = new WeakMap();
   function tag(file, relPath) {
     try {
       Object.defineProperty(file, 'relPath', { value: relPath || file.name, configurable: true });
     } catch {
-      /* some File impls are frozen — fall back to a parallel field */ file._relPath = relPath || file.name;
+      pathOf.set(file, relPath || file.name);
     }
     return file;
   }
   function relOf(file) {
-    return file.relPath || file._relPath || file.name;
+    return file.relPath || pathOf.get(file) || file.name;
   }
 
   // ── drag-drop: recurse the webkit Entry tree ────────────────────────────
@@ -162,6 +165,7 @@
     fromDataTransfer: fromDataTransfer,
     fromInput: fromInput,
     relOf: relOf,
+    tag: tag,
     mergePages: mergePages,
     /* Exported for the same reason as mergePages: the async recursion has no test seam, so the two
        sync pieces that carry a refusal out of it are pinned on their own. */

@@ -48,6 +48,10 @@
      over what survived and named no population. The worker names each such night now, and the map
      counts it under its own reason. A skipped night is reduced COVERAGE, so it is annotated. */
   var NOCT_SKIPPED = {};
+  /* ∅ CGM rows whose stamp the worker could not read, by reason. Such a row belongs to no day and
+     no night, so no other counter here can hold it: an export in another date format read the same
+     as a patient with no CGM. */
+  var CGM_UNREAD = {};
   var pend = new Map(),
     seq = 1;
   var ROWS = []; // one per patient-night
@@ -93,6 +97,16 @@
             })
             .join(', ') +
           ')'
+      );
+    var ur = Object.keys(CGM_UNREAD).sort();
+    if (ur.length)
+      p.push(
+        'CGM row(s) with an unreadable stamp: ' +
+          ur
+            .map(function (k) {
+              return k + ' ' + CGM_UNREAD[k];
+            })
+            .join(', ')
       );
     return p.length ? ' · ' + p.join(' · ') : '';
   }
@@ -189,6 +203,9 @@
   }
   async function ckptSave(o) {
     try {
+      // Copy NOW. The lanes add results while the database opens, and a later copy would hold a
+      // patient's rows together with a work state that still lists that patient as open.
+      o = structuredClone(o);
       var db = await idbOpen();
       await new Promise(function (res, rej) {
         var tx = db.transaction('s', 'readwrite');
@@ -345,18 +362,21 @@
     }
     var total = seeds.length;
 
-    var startCursor = 0;
+    var savedWork = null;
     if (
       resumeCk &&
       resumeCk.ver === ver &&
       resumeCk.targetSubj === targetSubj &&
       resumeCk.minNights === minNights &&
-      resumeCk.cursor < total &&
+      AnalysisStats.workLeft(resumeCk.work) > 0 &&
+      resumeCk.work.total === total &&
       Array.isArray(resumeCk.ROWS) &&
       Array.isArray(resumeCk.SUBJ) &&
       typeof resumeCk.noctErrors === 'number' &&
       resumeCk.noctSkipped != null &&
-      typeof resumeCk.noctSkipped === 'object'
+      typeof resumeCk.noctSkipped === 'object' &&
+      resumeCk.cgmUnread != null &&
+      typeof resumeCk.cgmUnread === 'object'
     ) {
       /* The refusal count is a RESUME PRECONDITION, not a defaulted field. A checkpoint written
          before this count existed carries the same `ver`, so a zero-default on that read would have
@@ -367,18 +387,20 @@
       JOB_ERRORS = Array.isArray(resumeCk.jobErrors) ? resumeCk.jobErrors : [];
       NOCT_ERRORS = resumeCk.noctErrors;
       NOCT_SKIPPED = resumeCk.noctSkipped;
-      startCursor = resumeCk.cursor;
-      setStatus('resuming ' + startCursor + '/' + total + '…', 'run');
+      CGM_UNREAD = resumeCk.cgmUnread;
+      savedWork = resumeCk.work;
+      setStatus('resuming ' + (total - AnalysisStats.workLeft(savedWork)) + '/' + total + '…', 'run');
     } else {
       ROWS = [];
       SUBJ = [];
       JOB_ERRORS = [];
       NOCT_ERRORS = 0;
       NOCT_SKIPPED = {};
+      CGM_UNREAD = {};
       await ckptClear();
     }
 
-    var cursor = startCursor,
+    var work = AnalysisStats.workQueue(total, savedWork),
       pdone = 0,
       t0 = performance.now();
     setStatus('measuring ' + total + ' patients via ' + rdy.length + '× real DSP…', 'run');
@@ -387,10 +409,11 @@
     // (sleep-window glucose/night) + meta (profile + ground truth). Join per night n.
     async function lane(rec) {
       while (!CANCEL) {
-        var idx = cursor++;
-        if (idx >= total) return;
+        var idx = work.take();
+        if (idx == null) return;
         var sd = seeds[idx];
         var m = await runSeed(rec, sd);
+        work.done(idx);
         pdone++;
         if (m && m.error) JOB_ERRORS.push(String(m.error));
         if (m && m.result && m.result.meta && m.result.meta.profile) {
@@ -412,6 +435,10 @@
               return;
             }
             nocB[x.n] = x.score;
+          });
+          var unread = res.cgmUnread || {};
+          Object.keys(unread).forEach(function (k) {
+            CGM_UNREAD[k] = (CGM_UNREAD[k] || 0) + unread[k]; // absence-ok: a tally of unread rows starts at a legal zero
           });
           var subjNights = [];
           (res.pulse || []).forEach(function (pp) {
@@ -441,7 +468,7 @@
           });
           if (subjNights.length >= 2) SUBJ.push({ seed: sd, glyc: prof.glycemic, age: prof.age, nights: subjNights });
         }
-        var done = startCursor + pdone;
+        var done = work.nDone();
         if (pdone % 8 === 0 || done === total) {
           var el = (performance.now() - t0) / 1000,
             rate = pdone / el;
@@ -456,12 +483,13 @@
             ver: ver,
             targetSubj: targetSubj,
             minNights: minNights,
-            cursor: cursor,
+            work: work.state(),
             ROWS: ROWS,
             SUBJ: SUBJ,
             jobErrors: JOB_ERRORS,
             noctErrors: NOCT_ERRORS,
             noctSkipped: NOCT_SKIPPED,
+            cgmUnread: CGM_UNREAD,
             savedAt: Date.now()
           });
       }
@@ -476,12 +504,13 @@
         ver: ver,
         targetSubj: targetSubj,
         minNights: minNights,
-        cursor: cursor,
+        work: work.state(),
         ROWS: ROWS,
         SUBJ: SUBJ,
         jobErrors: JOB_ERRORS,
         noctErrors: NOCT_ERRORS,
         noctSkipped: NOCT_SKIPPED,
+        cgmUnread: CGM_UNREAD,
         savedAt: Date.now()
       });
     try {
@@ -654,6 +683,8 @@
       jobErrors: JOB_ERRORS.length,
       jobErrorFirst: JOB_ERRORS.length ? String(JOB_ERRORS[0]) : null,
       noctErrors: NOCT_ERRORS,
+      noctSkipped: NOCT_SKIPPED,
+      cgmUnread: CGM_UNREAD,
       nNights: ROWS.length,
       framing:
         'Cross-node coupling on co-generated synthetic patients (FAST cohort). rMSSD (REAL pulsedex-dsp) and nocturnal glucose (REAL glucodex-dsp on the [t0,t0+dur] sleep-window slice) measured per night by two INDEPENDENT detectors on their own file formats. Coupling decomposed POOLED / WITHIN-patient / BETWEEN-patient; partial correlation controls for the planted apnea burden (AHI, the shared latent driver). Discrete nocturnal-hypo coupling scored as a paired within-patient hypo-vs-flat contrast + GlucoDex hypo-flag recall. Synthetic ground truth — certifies harness cross-node coherence + two-detector recovery, not a real-world CGM↔HRV effect size.',
@@ -1142,15 +1173,15 @@
     async function tryResume() {
       try {
         var ck = await ckptLoad();
-        if (!(ck && ck.ver === genVer() && ck.cursor < ck.targetSubj && Date.now() - (ck.savedAt || 0) < 20 * 60000)) return;
+        if (!(ck && ck.ver === genVer() && AnalysisStats.workLeft(ck.work) > 0 && ck.savedAt > 0 && Date.now() - ck.savedAt < 20 * 60000)) return;
         if (lockHeldByOther()) {
-          setStatus('another instance running ' + ck.cursor + '/' + ck.targetSubj + '… (watching)', 'run');
+          setStatus('another instance running ' + (ck.work.total - AnalysisStats.workLeft(ck.work)) + '/' + ck.targetSubj + '… (watching)', 'run');
           setTimeout(tryResume, 5000 + Math.random() * 2000);
           return;
         }
         if ($('nSubj')) $('nSubj').value = ck.targetSubj;
         if ($('minN')) $('minN').value = ck.minNights;
-        setStatus('resuming previous run ' + ck.cursor + '…', 'run');
+        setStatus('resuming previous run ' + (ck.work.total - AnalysisStats.workLeft(ck.work)) + '…', 'run');
         run(ck);
       } catch {}
     }

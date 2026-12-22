@@ -188,7 +188,13 @@ export function runNightPaired(dir) {
   const t1 = Math.min(pair.ecg.rec.t0Ms + pair.ecg.rec.durSec * 1000, pair.ppg.rec.t0Ms + pair.ppg.rec.durSec * 1000);
   const clip = (times) => Array.from(times).filter((t) => t >= t0 && t <= t1);
   const rTimes = clip(pair.ecg.rec.times);
-  const held = ppgFootTimes(readFileSync(pair.ppg.path, 'utf8'), runsOf(pair.ppg.path, 'PPG'), { holdGaps: true });
+  let held = null;
+  try {
+    held = ppgFootTimes(readFileSync(pair.ppg.path, 'utf8'), runsOf(pair.ppg.path, 'PPG'), { holdGaps: true });
+  } catch (e) {
+    /* ∅ The held leg refuses a recording whose rows are all markers. The night leaves with that reason. */
+    return { dir, reachable: false, reason: `the held leg refused: ${(e && e.message) || e}` };
+  }
   const rawFeet = clip(pair.ppg.rec.times);
   const heldFeet = clip(held.times);
   const rawLag = lagsAligned(rTimes, rawFeet);

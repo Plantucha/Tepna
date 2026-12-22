@@ -431,6 +431,11 @@ function ppgFootTimes(text, runsText, opts) {
     _gapCount = 0;
     for (var _gi = 0; _gi < rec.gap.length; _gi++) if (rec.gap[_gi]) _gapCount++;
   }
+  /* ∅ A RECORDING THAT IS ALL MARKERS HAS NOTHING TO HOLD. `holdOverGaps` then has no good sample and
+     writes 0 in every row, and the detector would run over a signal that no device sent. The leg
+     refuses here with its reason, as it does for an absent stamp. The raw leg (`holdGaps: false`)
+     studies the marker rows themselves, so it still runs. */
+  if (_hold && _gapCount !== null && _gapCount > 0 && _gapCount === rec.gap.length) throw new Error('every PPG sample is a device marker, so the file holds no measured sample.');
   var _forceSign = opts && (opts.sign === 1 || opts.sign === -1) ? opts.sign : undefined;
   var per = chIn.map(function (c) {
     return PPGDSP.detectChannel(c, rec.fs, _forceSign);
@@ -830,6 +835,7 @@ function coupledPAT(rTimes, fTimes, band, names) {
   }
   var censTot = censOut + censIn,
     censoredPct = censTot >= 200 ? (100 * censOut) / censTot : NaN;
+  var censoredPctReason = censTot >= 200 ? null : 'censored share not measurable: ' + censTot + ' beats with a next arrival (< 200)';
   var modal = median(lags),
     LOCAL_WIN_MS = 30000,
     pat = [],
@@ -945,6 +951,8 @@ function coupledPAT(rTimes, fTimes, band, names) {
   var ds = typeof PATGate !== 'undefined' && PATGate.driftStats ? PATGate.driftStats(binMed) : { stepP95: NaN, nSteps: 0, binsQualified: 0, binsTotal: binMed.length, driftRangeQual: NaN };
   var slope = NaN,
     linR2 = NaN;
+  var slopeReason = binMed.length >= 3 ? null : 'drift slope not measurable: ' + binMed.length + ' bin medians (< 3)',
+    linR2Reason = binMed.length >= 3 ? null : 'drift shape not measurable: ' + binMed.length + ' bin medians (< 3)';
   if (binMed.length >= 3) {
     var n = binMed.length,
       sx = 0,
@@ -970,6 +978,7 @@ function coupledPAT(rTimes, fTimes, band, names) {
       ssTot += (d.med - my) * (d.med - my);
     });
     linR2 = ssTot > 0 ? 1 - ssRes / ssTot : NaN;
+    if (!(ssTot > 0)) linR2Reason = 'drift shape not measurable: the ' + n + ' bin medians are equal, so there is no spread to explain';
   }
   /* P-2 · The span the bin medians cover: first paired beat to last. `driftRange` is their spread, so
      this is the interval it accumulated over, and the nominal overlap is not (a night can pair beats
@@ -998,6 +1007,7 @@ function coupledPAT(rTimes, fTimes, band, names) {
     residIQR: residIQR,
     residIQRReason: residIQRReason,
     binMed: binMed,
+    censoredPctReason: censoredPctReason,
     censoredPct: censoredPct, // GATED: share of beats the PHYS window discards (NaN if too few beats)
     censoredN: censTot,
     driftRange: driftRange, // diagnostic only — duration-dependent, saturates at PHYS_HI − PHYS_LO
@@ -1008,6 +1018,8 @@ function coupledPAT(rTimes, fTimes, band, names) {
     binsQualified: ds.binsQualified,
     binsTotal: ds.binsTotal,
     slope: slope,
+    slopeReason: slopeReason,
+    linR2Reason: linR2Reason,
     linR2: linR2
     /* NO `inPhysPct` (row 2026-09-28-inphyspct-is-one-by-construction): it was the share of `pat` inside
        [PLO, PHI], but `pat` is built only from lags the coupling loop already admitted INSIDE that window,
@@ -1595,6 +1607,19 @@ function shiftLeg(c, sT, sD, eT, eD) {
   });
   return { ok: true, patAtR: out, pat: pat, med: median(pat), dropped: dropped };
 }
+/* ∅ THE BEATS THAT THE SHIFTED LEGS DROPPED. A leg that was not shifted, or that did not couple, has no
+   drop count. It is NAMED in `uncounted` and adds nothing to the total. With no count at all the total
+   is null, never 0. */
+function droppedOf(legs) {
+  var total = null,
+    uncounted = [];
+  Object.keys(legs).forEach(function (k) {
+    var d = legs[k] ? legs[k].dropped : null;
+    if (d == null) uncounted.push(k);
+    else total = (total === null ? 0 : total) + d;
+  });
+  return { total: total, uncounted: uncounted };
+}
 /* The motion check: both accelerometers on their arrival floors, the motion envelopes aligned by the
    shared movement anchors. On a correct floor axis the offset measures only the two links' minimum-latency
    difference and should read ≈ 0; a large value means a floor is wrong, never a correction to apply. NOT fully
@@ -1634,20 +1659,28 @@ function accFloorCheck(h10AccText, verAccText, fA, fB, t0, t1) {
      (~52 Hz) a 0.96 s one: the same movement then peaks at different offsets and the check reads a bias of about
      one bin on a perfect axis (planted 0 read 23 ms). Each device gets α for a common 1 s time constant from its
      own median sample interval — the shared pat-align.js default is left alone. */
-  function withAlpha(sm) {
+  function sampleStepMs(sm) {
     var d = [];
     for (var i = 1; i < sm.length && d.length < 5000; i++) d.push(sm[i].tMs - sm[i - 1].tMs);
-    var dtS = median(
+    return median(
       d.filter(function (x) {
         return x > 0;
       })
     );
-    return { dtMs: O.dtMs, anchorLocalBins: O.anchorLocalBins, emaAlpha: isFinite(dtS) ? 1 - Math.exp(-dtS / 1000) : undefined };
+  }
+  function withAlpha(stepMs) {
+    return { dtMs: O.dtMs, anchorLocalBins: O.anchorLocalBins, emaAlpha: 1 - Math.exp(-stepMs / 1000) };
   }
   var sA = samples(h10AccText, fA),
     sB = samples(verAccText, fB);
-  var eA = PATAlign.envelope(sA, t0, t1, withAlpha(sA)),
-    eB = PATAlign.envelope(sB, t0, t1, withAlpha(sB));
+  if (!sA.length || !sB.length) return { ok: false, reason: 'no accelerometer samples on the floor axis' };
+  /* ∅ WITH NO MEASURED STEP THERE IS NO α. An absent α made `PATAlign.envelope` take its own default,
+     which is the bias this helper removes, and the check then stated no sign of it. */
+  var stepA = sampleStepMs(sA),
+    stepB = sampleStepMs(sB);
+  if (!isFinite(stepA) || !isFinite(stepB)) return { ok: false, reason: 'the sample step of the ' + (isFinite(stepA) ? 'ankle' : 'chest') + ' accelerometer was not measured' };
+  var eA = PATAlign.envelope(sA, t0, t1, withAlpha(stepA)),
+    eB = PATAlign.envelope(sB, t0, t1, withAlpha(stepB));
   if (!eA || !eB) return { ok: false, reason: 'no accelerometer samples on the floor axis' };
   var r = PATAlign.alignByAnchors(eA, eB, t0, O);
   if (!r.ok) return { ok: false, reason: r.reason + ' — chest & ankle motion too decorrelated', anchors: r.anchors.length };
@@ -1874,6 +1907,7 @@ self.onmessage = function (e) {
             nCoupled: c.nCoupled,
             residIQR: c.residIQR,
             censoredPct: c.censoredPct,
+            censoredPctReason: c.censoredPctReason,
             censoredN: c.censoredN,
             driftRange: c.driftRange,
             driftRangeQual: c.driftRangeQual,
@@ -1882,7 +1916,9 @@ self.onmessage = function (e) {
             binsQualified: c.binsQualified,
             binsTotal: c.binsTotal,
             slope: c.slope,
+            slopeReason: c.slopeReason,
             linR2: c.linR2,
+            linR2Reason: c.linR2Reason,
             ppm: dpr.ppm,
             ppmReason: dpr.reason,
             /* P-2 · The rate's own denominator, and the overlap it used to be charged to. The card
@@ -2101,6 +2137,7 @@ self.onmessage = function (e) {
                 sAC = shiftLeg(cp, ecg.times, dE, ppg.times, dP),
                 sAB = ringFloored ? cpFCorr : shiftLeg(cpF, ecg.times, dE, null, null),
                 sBC = ringFloored ? cpFACorr : shiftLeg(cpFA, null, null, ppg.times, dP),
+                drp = droppedOf({ 'chest → ankle': sAC, 'chest → finger': sAB, 'finger → ankle': sBC }),
                 hs = threeHat(sAB, cpCorr, sBC);
               out.threeSide = {
                 ok: !!hs.ok,
@@ -2108,7 +2145,7 @@ self.onmessage = function (e) {
                 windows: hs.windows || [],
                 ringEnd: ringFloored ? 'floor' : 'raw',
                 ringReason: ringFloored ? null : (ringLeg && ringLeg.reason) || 'the ring floor did not solve',
-                check: { shiftedMedMs: sAC.ok ? sAC.med : null, corrMedMs: cpCorr.ok ? cpCorr.med : null, droppedBeats: (sAC.dropped || 0) + (sAB.dropped || 0) + (sBC.dropped || 0) }
+                check: { shiftedMedMs: sAC.ok ? sAC.med : null, corrMedMs: cpCorr.ok ? cpCorr.med : null, droppedBeats: drp.total, droppedUncounted: drp.uncounted }
               };
             }
           }
