@@ -259,7 +259,7 @@ def test_a_delta_over_a_missing_edge_is_None_never_zero():
     assert r2.snapshot()["witness_start_delta_s"] is None, "no trigger mark ⇒ no delta"
 
 
-def test_the_snapshot_carries_EXACTLY_the_nineteen_keys_a_reader_JOINS_ON():
+def test_the_snapshot_carries_EXACTLY_the_keys_a_reader_JOINS_ON():
     """The gap-accounting line and the acquisition envelope read this record by KEY. A renamed key
     is an absent measurement to every consumer, and it raises nothing (Tern E1 and E2)."""
     r = E.EventRecorder()
@@ -273,6 +273,8 @@ def test_the_snapshot_carries_EXACTLY_the_nineteen_keys_a_reader_JOINS_ON():
         "events_record_error",
         "events_record_errors",
         "zle_edges",
+        "zle_rising_edges",
+        "zle_first_value",
         "zle_value",
         "zle_rising_host",
         "zle_falling_host",
@@ -302,6 +304,49 @@ def test_a_DELTA_is_rounded_to_the_MILLISECOND_and_not_to_the_float_it_came_from
 
 def _status(name, rt="2026-09-19T22:00:00.000Z"):
     return {"dataId": "UsageEvents-TherapyStatusEvents", "events": [{"event": name, "reportTime": rt}]}
+
+
+def test_a_mask_PAUSE_is_neither_the_start_nor_the_stop_of_the_session():
+    """The session opened and ended at level 1, with one mask pause between. The rising edge of the pause
+    read as the start (3700 s late) and its falling edge as the stop (7 h early), both from `_ZLE`, while
+    the therapy rows stood 1 s from each trigger."""
+    r = E.EventRecorder()
+    r.mark_trigger("start", host_epoch=1000.0)
+    r.note({"dataId": "_ZLE", "events": [_zle(1)]}, host_epoch=1000.5)
+    r.note(_status("TherapyStart"), host_epoch=1001.0)
+    r.note({"dataId": "_ZLE", "events": [_zle(0)]}, host_epoch=4600.0)
+    r.note({"dataId": "_ZLE", "events": [_zle(1)]}, host_epoch=4700.0)
+    r.note(_status("TherapyStop"), host_epoch=29799.0)
+    r.mark_trigger("stop", host_epoch=29800.0)
+    s = r.snapshot()
+    assert (s["witness_start_delta_s"], s["witness_stop_delta_s"]) == (1.0, -1.0)
+    assert s["witness_start_source"].endswith(":TherapyStart") and s["witness_stop_source"].endswith(":TherapyStop")
+    assert (s["zle_first_value"], s["zle_value"], s["zle_rising_edges"], s["zle_edges"]) == (1, 1, 1, 2)
+    assert (s["zle_rising_host"], s["zle_falling_host"]) == (4700.0, 4600.0), "the raw edges stay in the record"
+
+
+def test_a_pause_inside_a_session_with_clean_edges_leaves_the_edges_as_the_witness():
+    """The control. The levels agree with the edges, so the first rise and the last fall are the ends."""
+    r = E.EventRecorder()
+    r.mark_trigger("start", host_epoch=1000.0)
+    for level, at in ((0, 1000.5), (1, 1002.0), (0, 4600.0), (1, 4700.0), (0, 29798.0)):
+        r.note({"dataId": "_ZLE", "events": [_zle(level)]}, host_epoch=at)
+    r.mark_trigger("stop", host_epoch=29800.0)
+    s = r.snapshot()
+    assert (s["witness_start_delta_s"], s["witness_stop_delta_s"]) == (2.0, -2.0)
+    assert s["witness_start_source"] == s["witness_stop_source"] == "_ZLE"
+    assert (s["zle_first_value"], s["zle_rising_edges"]) == (0, 2)
+
+
+def test_a_pause_with_no_therapy_row_leaves_both_ends_ABSENT():
+    r = E.EventRecorder()
+    r.mark_trigger("start", host_epoch=1000.0)
+    for level, at in ((1, 1000.5), (0, 4600.0), (1, 4700.0)):
+        r.note({"dataId": "_ZLE", "events": [_zle(level)]}, host_epoch=at)
+    r.mark_trigger("stop", host_epoch=29800.0)
+    s = r.snapshot()
+    assert (s["witness_start_delta_s"], s["witness_stop_delta_s"]) == (None, None)
+    assert (s["witness_start_source"], s["witness_stop_source"]) == (None, None)
 
 
 def test_a_single_ZLE_report_falls_back_to_the_therapy_status_witness_and_NAMES_it():
@@ -1023,7 +1068,9 @@ def test_the_snapshot_of_a_fresh_recorder_is_exact():
         "events_record_error": None,
         "events_record_errors": 0,
         "zle_value": None,
+        "zle_first_value": None,
         "zle_edges": 0,
+        "zle_rising_edges": 0,
         "zle_rising_host": None,
         "zle_falling_host": None,
         "zle_rising_report": None,

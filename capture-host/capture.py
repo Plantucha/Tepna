@@ -84,6 +84,7 @@ import seal
 import seal_prune
 import sealbox
 import sealfmt
+import session_end
 import storage_targets
 import stitch_31d
 import verdict
@@ -4597,6 +4598,7 @@ async def run_polar(dev: dict, root: str):
         charging_hold = False  # device refused PMD because it is on the charger (status 0x0D).
         drop_for_power = False  # not-worn long enough that we dropped the link to save battery
         stalled = False  # started streams went silent behind a live link — re-negotiate
+        errored = False  # an exception ended the session: the envelope must not read it as clean
         # Declared HERE, outside the try, because both readers live outside the block that sets it: the
         # link-hold loop and the reconnect-delay below. (It was first declared next to `stream_fs` inside
         # the connected session — an UnboundLocalError on every device that never reached the PMD path.)
@@ -5925,6 +5927,7 @@ async def run_polar(dev: dict, root: str):
                         )
                         break
         except Exception as e:
+            errored = True
             # An OPTIONAL backup device (config `optional: true`) is KNOWN but not expected to join — a
             # plain connect-timeout means "simply not here", so note it ONCE and stay quiet instead of a
             # warning every backoff cycle (the COOSPO spam). VIGIL: known-but-not-expected.
@@ -5963,6 +5966,16 @@ async def run_polar(dev: dict, root: str):
             else:
                 stale_bond_hits = 0
         finally:
+            # The reason, read before anything below can wait: a pause or a recovery can end meanwhile.
+            ended = session_end.session_end(
+                daemon_stop=_STOP.is_set(),
+                charging=charging_hold,
+                not_worn=drop_for_power,
+                stalled=stalled,
+                error=errored,
+                adapter_recover=_RECOVER.is_set(),
+                paused=addr in _POLAR_PAUSED,
+            )
             # DISCARD HEADER-ONLY FILES. A writer is opened per requested stream BEFORE the PMD START is
             # negotiated, so any session that ends without data still leaves a file containing nothing but
             # its header. The charger case makes that a cadence rather than a one-off: a device sitting on
@@ -6012,7 +6025,7 @@ async def run_polar(dev: dict, root: str):
                     # discarded header-only capture would be evidence about a file that no longer
                     # exists, so it is emitted on this arm — the same placement `run_oxyii` uses via
                     # `_spo2_kept`. After `close`, so `rows_lost` and the seam count are final.
-                    _emit_polar_live_evidence(name, dev, started, wr, hz_by_stream.get(wr.stream))
+                    _emit_polar_live_evidence(name, dev, started, wr, hz_by_stream.get(wr.stream), ended)
         if not _STOP.is_set():
             if charging_hold:
                 # Not a fault, so it must not ride the error backoff: recheck on a steady cadence so the
@@ -6687,7 +6700,7 @@ def _oxy_ledger_facts(l):
     }
 
 
-def _emit_oxy_live_evidence(name, dev, started, wr, grid, ledger):
+def _emit_oxy_live_evidence(name, dev, started, wr, grid, ledger, ended=(None, None)):
     """Write the LIVE O2Ring acquisition envelope beside the SpO2 CSV it describes.
 
     Separated from `run_oxyii` so the assembly is testable without driving a BLE session — the pump
@@ -6723,7 +6736,9 @@ def _emit_oxy_live_evidence(name, dev, started, wr, grid, ledger):
             start_time_ms=wr.first_row_ms,
             instance_start_time_ms=calendar.timegm(started.timetuple()) * 1000.0,
             resumed=wr.resumed,
-            stopped_cleanly=not _STOP.is_set(),
+            # Why the session ended (`session_end`). A caller that does not say gives UNKNOWN, never COMPLETE.
+            stopped_cleanly=ended[1],
+            ended=ended[0],
             ppg_grid=_oxy_grid_facts(grid),
             ppg_ledger=_oxy_ledger_facts(ledger),
             # THE ARTIFACT'S END IS ITS LAST ROW, never its first row plus the row count
@@ -6735,7 +6750,7 @@ def _emit_oxy_live_evidence(name, dev, started, wr, grid, ledger):
         log.exception("%s: acquisition-evidence sidecar failed — the capture itself is unaffected", name)
 
 
-def _emit_polar_live_evidence(name, dev, started, wr, negotiated_hz):
+def _emit_polar_live_evidence(name, dev, started, wr, negotiated_hz, ended=(None, None)):
     """Write the LIVE Polar acquisition envelope beside the ONE stream artifact it describes.
 
     Separated from `run_polar` for the reason `_emit_oxy_live_evidence` is separated from `run_oxyii`:
@@ -6768,7 +6783,9 @@ def _emit_polar_live_evidence(name, dev, started, wr, negotiated_hz):
             start_time_ms=wr.first_row_ms,
             instance_start_time_ms=calendar.timegm(started.timetuple()) * 1000.0,
             negotiated_hz=negotiated_hz,
-            stopped_cleanly=not _STOP.is_set(),
+            # Why the session ended (`session_end`). A caller that does not say gives UNKNOWN, never COMPLETE.
+            stopped_cleanly=ended[1],
+            ended=ended[0],
             seam_count=wr.seams,
             rows_lost=wr.rows_lost,
             flush_failures=wr.flush_failures,
@@ -7884,6 +7901,7 @@ async def run_oxyii(dev: dict, root: str):
         # one: the exponential backoff exists for a radio that keeps dropping, and an encrypted ring is
         # a device we cannot read at all. Named separately so the journal and the retry both say so.
         auth_stop: "list[str | None]" = [None]
+        errored = False  # an exception ended the session: the envelope must not read it as clean
         # WHY the episode's failure class is a variable and not read off the exception below: the
         # DISCONNECTED row is emitted in the `finally`, and Python UNBINDS an `except … as e` name at
         # the end of its clause — so a later reader who "just passes `e`" down there gets a NameError,
@@ -8502,6 +8520,7 @@ async def run_oxyii(dev: dict, root: str):
                         )
                         break
         except Exception as e:
+            errored = True
             _set(name, connected=False, last_error=repr(e))
             # 🔴 CLASSIFY BEFORE THE EXCEPTION GOES OUT OF SCOPE. `OXYLIFE.csv` has carried a `failure`
             # column since the file was created and it has NEVER been populated on the LINK axis —
@@ -8537,6 +8556,14 @@ async def run_oxyii(dev: dict, root: str):
             else:
                 _log_link_error(name, addr, e)
         finally:
+            # The reason for the envelope, read before the link state below changes.
+            ended = session_end.session_end(
+                daemon_stop=_STOP.is_set(),
+                stalled=stalled,
+                error=errored,
+                adapter_recover=_RECOVER.is_set(),
+                paused=_OXYII_PAUSE.is_set(),
+            )
             # The REASON string is deliberately unchanged. "session ended" is the transition vocabulary
             # every existing reader and count keys on, and a failed connect is still a session ending —
             # the new information belongs in the `failure` column, which is the one nothing was using.
@@ -8661,7 +8688,7 @@ async def run_oxyii(dev: dict, root: str):
             # Emitted only for a KEPT file: a header-only session was just discarded, and an envelope
             # describing a file that no longer exists would be evidence about nothing.
             if _spo2_kept:
-                _emit_oxy_live_evidence(name, dev, started, _spo2_kept, ppg_grid[0], ppg_led[0])
+                _emit_oxy_live_evidence(name, dev, started, _spo2_kept, ppg_grid[0], ppg_led[0], ended)
         # CONNECTS THAT REACH IDENTITY AND DELIVER NOTHING (VIGIL-BLUETOOTH-ADVERSARIAL-AUDIT §6.2
         # Mitigation C, clause 2). Evaluated OUTSIDE the try, once per episode, because that is where
         # the episode is actually over: the frame count is final and the link is gone. Counted as a RUN

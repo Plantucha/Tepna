@@ -313,19 +313,68 @@ def test_a_night_takes_the_last_read_before_its_noon_end():
     assert V.for_night(text, "2026-12-10") == {
         "app": "SW1",
         "read_at": "2026-12-11T11:59:59",
-        "changed_from": None,
+        "changes": [
+            {
+                "from": "SW1",
+                "to": "SW2",
+                "last_old_read": "2026-12-11T11:59:59",
+                "first_new_read": "2026-12-11T12:00:00",
+            }
+        ],
     }
 
 
-def test_a_change_shows_on_its_own_night_only():
+def test_a_change_shows_on_each_night_that_its_interval_touches_and_on_no_other():
+    """The device changed between two reads. A flag on the night of the first new read alone showed the
+    night before as one known version, while 15 h 50 min of that night were inside the interval."""
     text = journal(
-        ("2026-12-09T09:00:00", "read", "SW1"),
-        ("2026-12-10T12:00:00", "read", "SW2"),
-        ("2026-12-11T02:00:00", "read", "SW2"),
+        ("2026-12-09T11:59:59", "read", "SW1"),
+        ("2026-12-10T20:10:00", "read", "SW1"),
+        ("2026-12-11T01:00:00", "As11Error", ""),
+        ("2026-12-11T13:30:00", "read", "SW2"),
+        ("2026-12-12T02:00:00", "read", "SW2"),
     )
-    assert V.for_night(text, "2026-12-09")["changed_from"] is None
-    assert V.for_night(text, "2026-12-10")["changed_from"] == "SW1"
-    assert V.for_night(text, "2026-12-11")["changed_from"] is None
+    span = [
+        {
+            "from": "SW1",
+            "to": "SW2",
+            "last_old_read": "2026-12-10T20:10:00",
+            "first_new_read": "2026-12-11T13:30:00",
+        }
+    ]
+    assert V.for_night(text, "2026-12-09")["changes"] == [], "the interval opens after this night"
+    assert V.for_night(text, "2026-12-10") == {"app": "SW1", "read_at": "2026-12-10T20:10:00", "changes": span}
+    assert V.for_night(text, "2026-12-11") == {"app": "SW2", "read_at": "2026-12-12T02:00:00", "changes": span}
+    assert V.for_night(text, "2026-12-12")["changes"] == [], "the interval closed before this night"
+
+
+@pytest.mark.parametrize(
+    "old, new, flagged",
+    [
+        ("2026-12-11T11:59:59", "2026-12-11T20:00:00", True),
+        ("2026-12-11T12:00:00", "2026-12-11T20:00:00", False),  # the last old read is on the noon end
+        ("2026-12-09T09:00:00", "2026-12-10T12:00:00", True),  # the first new read is on the noon start
+        ("2026-12-09T09:00:00", "2026-12-10T11:59:59", False),
+    ],
+)
+def test_the_noon_edges_of_the_change_interval(old, new, flagged):
+    text = journal(("2026-12-08T09:00:00", "read", "SW1"), (old, "read", "SW1"), (new, "read", "SW2"))
+    assert bool(V.for_night(text, "2026-12-10")["changes"]) is flagged
+
+
+def test_two_changes_in_one_night_both_show():
+    text = journal(
+        ("2026-12-10T13:00:00", "read", "SW1"),
+        ("2026-12-10T20:00:00", "read", "SW2"),
+        ("2026-12-11T06:00:00", "read", "SW1"),
+    )
+    found = V.for_night(text, "2026-12-10")
+    assert [(c["from"], c["to"]) for c in found["changes"]] == [("SW1", "SW2"), ("SW2", "SW1")]
+    assert V.report_line(found) == (
+        "cpap firmware: SW1 (read 2026-12-11T06:00:00)"
+        " · CHANGED from SW1 to SW2 between 2026-12-10T13:00:00 and 2026-12-10T20:00:00"
+        " · CHANGED from SW2 to SW1 between 2026-12-10T20:00:00 and 2026-12-11T06:00:00"
+    )
 
 
 @pytest.mark.parametrize(
@@ -357,7 +406,10 @@ def test_the_report_names_the_version_the_change_and_the_absence(tmp_path):
     p.write_text(journal(("2026-12-10T09:00:00", "read", "SW1")))
     assert "cpap firmware: SW1 (read 2026-12-10T09:00:00)" in line()
     p.write_text(journal(("2026-12-10T09:00:00", "read", "SW1"), ("2026-12-10T23:00:00", "read", "SW2")))
-    assert "cpap firmware: SW2 (read 2026-12-10T23:00:00) · CHANGED from SW1" in line()
+    assert (
+        "cpap firmware: SW2 (read 2026-12-10T23:00:00)"
+        " · CHANGED from SW1 to SW2 between 2026-12-10T09:00:00 and 2026-12-10T23:00:00"
+    ) in line()
 
 
 def test_a_changed_version_does_not_touch_the_one_line_digest(tmp_path):

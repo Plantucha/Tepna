@@ -203,6 +203,7 @@ def assemble_live(
     ppg_grid: dict | None = None,
     ppg_ledger: dict | None = None,
     last_row_ms: float | None = None,
+    ended: str | None = None,
 ) -> ae.AcquisitionEvidence:
     """Normalize a LIVE O2Ring session (the OXYFRAME/BLE path) into an `AcquisitionEvidence`.
 
@@ -301,6 +302,8 @@ def assemble_live(
             "ppg_grid": ppg_grid,
             "ppg_ledger": ppg_ledger,
             "stopped_cleanly": stopped_cleanly,
+            # why the session ended (`session_end`), None from a caller that does not say
+            "ended": ended,
             # WHEN THE PROCESS BEGAN, which is not when the artifact did — the quantity the filename
             # stamp also carries, kept under the name that says what it measures
             "instance_start_time_ms": instance_start_time_ms,

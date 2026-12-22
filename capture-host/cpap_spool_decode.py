@@ -262,6 +262,17 @@ def iter_committed(root: str):
         yield row, (p if os.path.exists(p) else None)
 
 
+def iter_summary(root: str):
+    """The Summary rounds of `iter_committed`: the only ones this module's schema can decode.
+
+    One ledger holds every spool type. A round of another type is a different message, and the Summary
+    schema reads it as damage or, worse, as a night. A row with no `spool_type` predates the field and
+    is a Summary round: `cpap_spool.last_committed_cursor` reads it the same way."""
+    for row, path in iter_committed(root):
+        if row.get("spool_type") in (None, "Summary"):
+            yield row, path
+
+
 def _physical(sig) -> list[float]:
     span = int(sig.dmax) - int(sig.dmin)
     f = (float(sig.pmax) - float(sig.pmin)) / span
@@ -330,9 +341,7 @@ def main(argv=None) -> int:
     a = ap.parse_args(argv)
     bad = rounds = 0
     latest: dict = {}  # day -> record from the LAST round that served it (ledger order)
-    for row, path in iter_committed(a.root):
-        if row.get("spool_type") != "Summary":
-            continue
+    for row, path in iter_summary(a.root):
         rounds += 1
         if path is None:
             print(json.dumps({"file": row["file"], "error": "missing"}))
