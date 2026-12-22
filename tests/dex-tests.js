@@ -31390,13 +31390,13 @@
       var mk = function (node, lateMin, o) {
         o = o || {};
         var pts = [];
-        for (var m = 0; m < (o.min || 420); m += 5) {
+        for (var m = o.from || 0; m < (o.min || 420); m += 5) {
           var v = 60 + 6 * Math.sin(m / 17) + 3.6 * Math.sin(m / 41 + 1);
           if (o.other) v = 60 + 6 * Math.sin(m / 7.3 + 2);
           if (o.slow) v = 60 + 6 * Math.sin(m / 60);
           if (o.part) v = 60 + 6 * Math.sin(m / o.part);
           if (o.both) v = 60 + 6 * Math.sin(m / 17) + 6 * Math.sin(m / 9);
-          pts.push({ tMs: t0 + (m + lateMin) * MIN, bpm: +v.toFixed(2) });
+          pts.push({ tMs: t0 + (m + lateMin + (o.jump && m >= 210 ? o.jump : 0)) * MIN, bpm: +v.toFixed(2) });
         }
         return {
           node: node,
@@ -31461,6 +31461,13 @@
       T.eq('a better fit by less than 0.10 is no finding', JSON.stringify([slow.findings.length, slow.pairs[0].offsetSec]), '[0,600]');
       var apart = search([mk('OxyDex', 40, { both: true }), mk('ECGDex', 0, { part: 17 }), mk('PpgDex', 0, { part: 9 })]);
       T.ok('two nodes that do not agree with each other cannot blame the third', apart.findings.length === 2 && apart.findings.every((f) => f.node === null), JSON.stringify(apart));
+      // The clock jumps in the night: one partner sees the first part, and the other sees the second part.
+      var jump = search([mk('OxyDex', 20, { jump: 20 }), mk('ECGDex', 0, { min: 240 }), mk('PpgDex', 0, { from: 180 })]);
+      T.ok(
+        'two different shifts are not one clock error, so no single shift is named',
+        jump.findings.length === 2 && jump.findings.every((f) => f.node === null) && jump.findings[0].offsetSec !== jump.findings[1].offsetSec,
+        JSON.stringify(jump)
+      );
       var none = search([mk('ECGDex', 0), mk('OxyDex', 40, { none: true })]);
       T.eq('one heart rate: nothing was compared, and the reason says so', JSON.stringify([none.findings.length, none.pairs.length, none.reason]), '[0,0,"no-two-heart-rates-to-compare"]');
       T.eq('a node with no date is not searched', search([mk('ECGDex', 0), mk('OxyDex', 40, { undated: true })]).reason, 'no-two-heart-rates-to-compare');
