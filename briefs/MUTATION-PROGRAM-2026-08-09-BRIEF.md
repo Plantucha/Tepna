@@ -793,6 +793,33 @@ anything) against the third-largest file, so it is the one place "the killers ar
 hypothesis. ⚠️ Unfiltered means the **whole suite per mutant** (>10 min); this is a *sample*, and
 saying which sample is part of the result.
 
+**Measured 2026-12-22 (Ibis), on `cpapdex-dsp.js` at `558dcefd9`: 4 of 40 mutants have killers only
+outside the tag.** The scoped run reads 27 of 40 killed (67.5 %). With the outside groups it reads 31 of
+40 (77.5 %). The penalty is 10 points, with a 95 % exact interval of 2.8 to 23.7 % of mutants. Four of the
+13 scoped survivors were not survivors.
+
+- **Sample:** 40 mutants at an even step through the 1549 that `mutate.mjs` generates (`--limit 40`).
+  The tag now selects 51 groups, not the 7 of the text above.
+- **Method:** one run of all 1590 outside groups with probes on the 13 survivor lines, then each survivor
+  planted against the outside groups that reach its line with a different value. A second run repeated the
+  four kills, and the same groups pass on the clean file.
+
+| line | mutant | killed by a group with the tag |
+|---|---|---|
+| L118 | `mi < 0` to `mi <= 0` | `node-local-clock` |
+| L780 | `_p(b, 50)` to `_p(b, 0)` | the export equivalence gate |
+| L3272 | `return 14` to `return 0` | the export equivalence gate, `mutation-drafts-b2`, `mutation-drafts-b3` |
+| L4085 | `off && …` to `off \|\| …` | `cpapdex-cross` |
+
+- **Not killed (9):** L702, L1301, L2493, L3463, L3630, L3909, L3999, L4204 and L4320. No outside group
+  gives a different value on the first eight. Three groups reach L4320 and none of them reds.
+- **Limits:** a mutant that acts only through state from an earlier group can be missed, so 4 is a floor.
+  The scoped run printed `CANARY STALE`: the recorded canary line had moved, so that run had no canary.
+  One group with no link to this file failed in 4 of the 13 plants. It passed 8 of 8 repeats, clean and
+  planted, and is not counted.
+- **Reading:** a scoped score for a DSP is a floor. Before you write a test for a scoped survivor, run it
+  against the equivalence gate and the groups of the node's `*-cross.js`.
+
 ### 7.7 · Carried-over openers
 
 `--rank` runs silent fleet-wide (a `mutmut show` per survivor) · the ETA window should be
@@ -886,6 +913,7 @@ something it never examined.**
 - [ ] §7.4 — the 13 loop-condition timeouts recorded as real or artefact. **Nothing is written for
       them first.**
 - [ ] §7.5 — both decisions taken in writing.
-- [ ] §7.6 — the scoped-vs-full penalty sampled on `cpapdex-dsp.js`, with the sample stated.
+- [x] §7.6 — the scoped-vs-full penalty sampled on `cpapdex-dsp.js`, with the sample stated: 4 of 40
+      (2026-12-22).
 - [ ] §6's rules are in `MUTATION-AUDIT-RUNBOOK` beside the ceiling rule, so the next pass does not
       re-derive them.
