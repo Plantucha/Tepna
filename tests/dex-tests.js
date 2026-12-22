@@ -133451,7 +133451,13 @@
         if (!nsOk) return;
         var haveInput = !!(EQ[c.key] && EQ[c.key].input && EQ[c.key].fixture);
         if (!haveInput) {
-          T.skip(c.label + ' compute() ≡ committed export', 'committed input absent — uploads/ is gitignored (personal data); this leg runs locally with uploads/ present');
+          /* The skip NAMES its fixture. tools/verify-fixtures.mjs reads the name and refuses to stamp a
+             fixture whose leg did not run (#19122). The bracket form is read there: change both. */
+          var skipFx = EQ[c.key] && EQ[c.key].fixtureFile;
+          T.skip(
+            c.label + ' compute() ≡ committed export',
+            'committed input absent — uploads/ is gitignored (personal data); this leg runs locally with uploads/ present [fixture ' + (skipFx || 'unnamed') + ']'
+          );
           return;
         }
         /* THE BUNDLE REALM. The co-load carries `clock.js` because six of the eight bundles inline
