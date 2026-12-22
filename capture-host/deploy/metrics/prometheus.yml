@@ -1,0 +1,11 @@
+# tepna-capture — deploy/metrics/prometheus.yml
+# Copyright 2026 Michal Planicka · SPDX-License-Identifier: Apache-2.0
+# Installed as /etc/prometheus/tepna.yml by deploy/enable-metrics.sh. One target: the capture daemon.
+global:
+  scrape_interval: 15s
+  scrape_timeout: 5s
+scrape_configs:
+  - job_name: tepna
+    metrics_path: /metrics
+    static_configs:
+      - targets: ["127.0.0.1:8760"]

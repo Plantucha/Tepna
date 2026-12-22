@@ -1,0 +1,11 @@
+# tepna-capture — deploy/metrics/grafana-datasource.yaml
+# Copyright 2026 Michal Planicka · SPDX-License-Identifier: Apache-2.0
+# Installed as /etc/grafana/provisioning/datasources/tepna.yaml.
+apiVersion: 1
+datasources:
+  - name: Tepna
+    uid: tepna
+    type: prometheus
+    access: proxy
+    url: http://127.0.0.1:9090
+    isDefault: true
