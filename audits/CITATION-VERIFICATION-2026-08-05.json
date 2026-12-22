@@ -1162,6 +1162,18 @@
       "year": "2022",
       "container": "Scientific Data",
       "verifiedOn": "2026-12-19"
+    },
+    "10.1371/journal.pdig.0000585": {
+      "firstAuthor": "Charlton",
+      "year": "2025",
+      "container": "PLOS Digital Health",
+      "verifiedOn": "2026-12-22"
+    },
+    "10.3390/s26102986": {
+      "firstAuthor": "Ricci",
+      "year": "2026",
+      "container": "Sensors",
+      "verifiedOn": "2026-12-22"
     }
   },
   "_aliasPolicy": "authorAliases: additional spellings that are CORRECT for this DOI. Needed because a Crossref surname can be a corporate name, a differently-spaced surname, or absent entirely; without them a correct citation reds and the noise buries a real finding (CITATION-ATTRIBUTION-FOLLOWUPS §3, constraint 1). EVERY entry carrying authorAliases MUST also carry aliasSource, because the two kinds are not the same evidential class: \"crossref-variant\" = the alias is a spelling or short form of the author Crossref actually recorded, so the check still rests on Crossref; \"from-paper\" = Crossref carries NO author for this record and the name was read off the paper itself, which is mildly circular (the citation being checked supplied the answer) and is therefore marked rather than hidden. Gate-enforced by tests/dex-tests.js group citation-ledger.",

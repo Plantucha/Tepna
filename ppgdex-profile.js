@@ -219,12 +219,20 @@
      The chip read 4 / 1 / 0.4 here, which no source gives, so one index graded two ways on one page.
      The words are the guide's too. A low index alone does not say "poor contact": a worn wrist record
      with real beats often reads under 0.5. Absent contact is the DSP's verdict (`hrvRefusal`), which has
-     its own limit and its own site rule, and the hero chip names it from there. */
-  function perfusionBand(pi) {
-    if (pi == null) return { sev: 'neutral', txt: '—' };
-    if (pi >= 2) return { sev: 'ok', txt: 'strong' };
-    if (pi >= 0.5) return { sev: 'warn', txt: 'weak' };
-    return { sev: 'bad', txt: 'very weak' };
+     its own limit and its own site rule, and the hero chip names it from there.
+     THE BANDS ARE FOR A FINGER RECORD ONLY. A reflectance record of another site reads on another
+     scale, and no published band exists for this index there: Charlton 2025 and Ricci 2026 report
+     wrist values and give no contact limit. Such a record keeps its value, takes no grade, and `why`
+     names the reason. No band is fitted to our own nights. An unknown site takes no grade either. */
+  function perfusionBand(pi, site) {
+    if (pi == null) return { sev: 'neutral', txt: '—', why: null };
+    if (site !== 'finger') {
+      const why = site ? 'no published ' + String(site).replace(/-/g, ' ') + ' band' : 'site unknown, no band';
+      return { sev: 'neutral', txt: pi + '% · not graded, ' + why, why: why };
+    }
+    if (pi >= 2) return { sev: 'ok', txt: 'strong', why: null };
+    if (pi >= 0.5) return { sev: 'warn', txt: 'weak', why: null };
+    return { sev: 'bad', txt: 'very weak', why: null };
   }
 
   function personalize(r) {
@@ -327,7 +335,7 @@
     else if (ratio >= 0.85) ageNote = `rMSSD ${r.dispRm} ms is <b>about typical</b> for age ${p.age} (~${r.expRmssd} ms expected).`;
     else ageNote = `rMSSD ${r.dispRm} ms is <b>below</b> the ~${r.expRmssd} ms typical for age ${p.age} — watch recovery &amp; load.`;
     ageNote += ` <span style="opacity:.75">Derived from wrist <b>PPI</b> (optical pulse intervals), not ECG RR — validated against the device's own PP-intervals.</span>`;
-    const pb = perfusionBand(r.perfusionIndex);
+    const pb = perfusionBand(r.perfusionIndex, r.site);
     const subs = [
       { v: r.dispRm, fmt: (v) => v.toFixed(0), label: 'rMSSD', cls: (v) => (!r.ageEntered ? 'neutral' : v >= r.expRmssd ? 'ok' : v > r.expRmssd * 0.7 ? 'warn' : 'bad') },
       { v: r.dispSd, fmt: (v) => v.toFixed(0), label: 'SDNN', cls: (v) => (v > 50 ? 'ok' : v > 35 ? 'warn' : 'bad') },
@@ -352,7 +360,7 @@
         chips += `<div class="readiness-zone-chip ${c}">${a} HRV ${mom > 1.05 ? 'recovering' : mom > 0.9 ? 'steady' : 'declining'}</div>`;
       }
     }
-    chips += `<div class="readiness-zone-chip ${pb.sev === 'neutral' ? 'warn' : pb.sev}">Perfusion · ${r.hrvRefusal === 'no-pulse-contact' ? 'no pulse contact' : pb.txt}</div>`;
+    chips += `<div class="readiness-zone-chip ${pb.sev === 'neutral' && !pb.why ? 'warn' : pb.sev}">Perfusion · ${r.hrvRefusal === 'no-pulse-contact' ? 'no pulse contact' : pb.txt}</div>`;
     chips += `<div class="readiness-zone-chip ${pctClsDown(r.motionRejectedPct, 10, 30)}">${pctTxt(r.motionRejectedPct)} motion-rejected</div>`;
     chips += r.hrvRefusal
       ? `<div class="readiness-zone-chip bad">not analyzable · no pulse contact</div>`
@@ -419,9 +427,10 @@
     const eb = (l) => (typeof bdg === 'function' ? bdg(l) : '');
     const f = (lbl, sub, val, unit, cls) =>
       `<div class="proj-factor"><span>${eb(lbl)}${lbl} <span style="opacity:.55">${sub}</span></span><span class="pf-val cv-${cls}">${val != null && !isNaN(val) ? val + ' ' + unit : '—'}</span></div>`;
-    const st = (lbl, val, unit, cls) =>
-      `<div class="proj-stat ps-${cls}"><span class="ps-label">${lbl}${eb(lbl)}</span><span class="ps-val">${val != null && !isNaN(val) ? val : '—'}<span class="ps-unit">${unit}</span></span></div>`;
-    const piSev = pi == null ? 'neutral' : pi >= 4 ? 'good' : pi >= 1 ? 'warn' : 'bad';
+    const st = (lbl, val, unit, cls, note) =>
+      `<div class="proj-stat ps-${cls}"><span class="ps-label">${lbl}${eb(lbl)}${note ? ` <span style="opacity:.55">${note}</span>` : ''}</span><span class="ps-val">${val != null && !isNaN(val) ? val : '—'}<span class="ps-unit">${unit}</span></span></div>`;
+    const piBand = perfusionBand(pi, r.site);
+    const piSev = piBand.why ? 'neutral' : piBand.sev === 'ok' ? 'good' : piBand.sev === 'neutral' ? 'warn' : piBand.sev;
     host.innerHTML =
       `<div class="proj-card ${sev}">` +
       `<div class="proj-header"><span class="proj-icon">🩸</span><span class="proj-title">HRV Bench · PPI Time-Domain</span>` +
@@ -439,7 +448,7 @@
       `</div>` +
       `<div class="proj-extra">` +
       st('pNN50', pn, '%', pn >= 15 ? 'good' : pn >= 3 ? 'warn' : 'bad') +
-      st('Perfusion', pi != null ? pi.toFixed(1) : null, '%', piSev === 'neutral' ? 'warn' : piSev) +
+      st('Perfusion', pi != null ? pi.toFixed(1) : null, '%', piSev, piBand.why) +
       `</div>` +
       `<div class="proj-subline" style="margin-top:auto;opacity:.8">Validated HRV bench from optical PPI — RMSSD · SDNN · Poincaré SD1/SD2 · pNN50 (Task Force 1996; Schäfer 2013). ${r.ageEntered ? '' : 'Bench bands use a flat 30 ms because no age is entered. '}The reference-grade autonomic summary.</div>` +
       `</div>`;
