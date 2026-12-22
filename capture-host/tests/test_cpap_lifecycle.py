@@ -8,7 +8,7 @@ import logging
 import as11_pull
 import cpap_stream as CS
 import pytest
-from cpap_acq import FailureClass
+from cpap_acq import AcqState, FailureClass
 from cpap_lifecycle import FILENAME, HEADER, LiveLifecycle, failure_class
 from test_cpap_stream import _ControllerBus, _creds, _idle_devices
 
@@ -90,6 +90,25 @@ def _controller(life, connect, pump):
 async def _until_done(ctl):
     while ctl._running():
         await asyncio.sleep(0)
+
+
+def test_a_move_before_the_first_session_names_the_device_and_uses_the_given_clocks(tmp_path):
+    _life(tmp_path)._to(AcqState.CONNECTING, "start")
+    raw = (tmp_path / FILENAME).read_bytes()
+    assert raw == (HEADER + "\nW;0.000000;disconnected;connecting;start;as11;;\n").encode()
+
+
+def test_only_the_first_batch_moves_the_state(tmp_path, caplog):
+    async def go():
+        ctl = _controller(_life(tmp_path), _connect(), _pump(3))
+        assert (await ctl.op("start"))["ok"]
+        await asyncio.sleep(0.01)
+        await ctl.op("stop")
+
+    with caplog.at_level(logging.WARNING, logger="tepna.cpap_lifecycle"):
+        asyncio.run(go())
+    assert [r.getMessage() for r in caplog.records if r.name == "tepna.cpap_lifecycle"] == []
+    assert [m for m in _moves(_rows(tmp_path)) if m[2] in ("stream accepted", "first batch")] == LIVE[-2:]
 
 
 def test_a_stopped_session_ends_with_a_shutdown_and_a_closed_link(tmp_path):

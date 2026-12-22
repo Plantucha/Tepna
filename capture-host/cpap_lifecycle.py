@@ -74,10 +74,10 @@ class LiveLifecycle:
     def _record(self, move) -> None:
         """Append one row. The record is about the acquisition, so a full disk must not end the stream."""
         try:
-            with open(self._path, "a", encoding="utf-8", newline="\n") as fh:
+            with open(self._path, "ab") as fh:  # bytes, so no locale and no platform changes a row
                 if fh.tell() == 0:
-                    fh.write(HEADER + "\n")
-                fh.write(move.as_row() + "\n")
+                    fh.write((HEADER + "\n").encode())
+                fh.write((move.as_row() + "\n").encode())
         except OSError:
             log.warning("the CPAP lifecycle row was not written: %s", move.new.value, exc_info=True)
 
@@ -151,17 +151,15 @@ class _Steps:
 
     def __init__(self, to):
         self._to = to
-        self._live = False
+        self._first = [(AcqState.READY, "stream accepted"), (AcqState.LIVE_CAPTURING, "first batch")]
 
     def open(self, _channels, _fs) -> None:
         self._to(AcqState.AUTHENTICATED, "session key agreed")
         self._to(AcqState.CONFIGURING, "stream request")
 
     def on_batch(self, _batch) -> None:
-        if not self._live:
-            self._live = True
-            self._to(AcqState.READY, "stream accepted")
-            self._to(AcqState.LIVE_CAPTURING, "first batch")
+        while self._first:
+            self._to(*self._first.pop(0))
 
     def close(self) -> None:
         """Nothing to close: each row is on disk when its move happens."""
