@@ -16,8 +16,8 @@ One pass:
      When the package is absent the pass refuses (`no-boundary-table`) and changes nothing.
   3. Refuse a zone that the box's own tzdata does not know (`zone-not-in-tzdata`): `timedatectl` would
      reject it.
-  4. Keep a zone with the same rules. Two zones are the same here when their UTC offsets agree on
-     15 January and 15 July of this year. A box near a zone seam keeps its zone name when the sibling
+  4. Keep a zone with the same rules. Two zones are the same here when their UTC offsets agree at
+     12:00 UTC on each day of this year. A box near a zone seam keeps its zone name when the sibling
      zone keeps the same clock.
   5. Set the zone only while no sample file is open (`live_loss.open_files` in `/api/state` is 0). An
      absent count is no zero: the pass refuses with `open-files-unknown`. The set goes through the

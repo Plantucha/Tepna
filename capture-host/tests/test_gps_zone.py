@@ -7,6 +7,7 @@ The boundary lookup is planted. A small table of boxes stands in for the polygon
 is what these tests own, and the polygon data belongs to the pinned package."""
 
 import io
+import itertools
 import json
 import os
 import sys
@@ -90,12 +91,18 @@ def test_two_zones_that_change_their_clocks_on_other_dates_are_not_the_same():
     assert gz.pick(30.04, 31.24, lambda *_: "Africa/Cairo", "Europe/Athens", 2030)["action"] == "set"
 
 
+def spans(days):
+    """[(value, days in a row)]. An assertion on this short list fails at once: on two 365-value tuples that
+    differ on each day pytest works on its line diff for minutes, and a wrong value then reads as a hang."""
+    return [(v, len(list(g))) for v, g in itertools.groupby(days)]
+
+
 def test_offsets_read_each_day():
     prague = gz.offsets("Europe/Prague", YEAR)
     # the last Sunday of March to the last Sunday of October, day 88 to day 297 of 2026
-    assert prague == (60,) * 87 + (120,) * 210 + (60,) * 68
+    assert type(prague) is tuple and spans(prague) == [(60, 87), (120, 210), (60, 68)]
     assert set(gz.offsets("America/New_York", YEAR)) == {-300, -240}
-    assert gz.offsets("Asia/Kolkata", YEAR) == (330,) * 365
+    assert spans(gz.offsets("Asia/Kolkata", YEAR)) == [(330, 365)]
     assert gz.offsets("Mars/Olympus", YEAR) is None
     assert gz.offsets("../../etc/passwd", YEAR) is None
 
@@ -438,14 +445,16 @@ def test_offsets_probe_noon_utc_on_each_day_of_the_year():
         else:
             os.environ["TZ"] = old
         time.tzset()
-    assert got == (540,) * 365 and names == ["Probe/Zone"]
-    assert tz.asked == [datetime(YEAR, 1, 1, 12) + timedelta(days=n) for n in range(365)]
+    assert spans(got) == [(540, 365)] and names == ["Probe/Zone"]
+    steps = [b - a for a, b in itertools.pairwise(tz.asked)]
+    assert tz.asked[0] == datetime(YEAR, 1, 1, 12) and spans(steps) == [(timedelta(days=1), 364)]
     assert len(gz.offsets("Probe/Zone", 2028, tzget=lambda name: tz)) == 366, "a leap year has one more"
 
 
 def test_offsets_floor_a_negative_offset_with_seconds():
     # -75 s floors to -2 minutes. A true division would truncate it to -1.
-    assert gz.offsets("Probe/Zone", YEAR, tzget=lambda name: _ProbeTz(timedelta(seconds=-75))) == (-2,) * 365
+    got = gz.offsets("Probe/Zone", YEAR, tzget=lambda name: _ProbeTz(timedelta(seconds=-75)))
+    assert spans(got) == [(-2, 365)]
 
 
 def test_refusals_carry_exactly_their_keys():
