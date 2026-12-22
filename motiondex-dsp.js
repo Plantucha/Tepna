@@ -2332,7 +2332,8 @@
      NOT MEASURED: the share of real windows that this refuses. Synthetic 15 /min breathing at 5 mg with
      20 % jitter keeps 92 %. `opts.periodMin: 0` turns the gate off, for the run that measures it. */
   var RR_PERIOD_MIN = 0.272,
-    RR_PERIOD_AGREE_BRPM = 2;
+    RR_PERIOD_AGREE_BRPM = 2,
+    RR_PERIOD_SHARE = 1 / 3; // the largest share in 240 noise recordings of 30 min was under this
 
   // Butterworth SOS via bilinear transform (order must be even).
   function butterSOS(order, fcHz, fsHz, type) {
@@ -2842,6 +2843,21 @@
          weakest answer over a signal it saw (Muse hunt C-F12). `covered:false` names the absence. */
       series.push({ tMs: tEp, brpm: brpm, conf: covOk ? Math.round(v.conf[i] * 1e3) / 1e3 : null, covered: covOk, ...(aperiodic ? { reason: 'no-periodicity' } : {}) });
     }
+    /* ONE LUCKY WINDOW IS NOT A NIGHT. The floor lets 6 to 10 % of noise windows pass when the signal is on
+       one axis, so 97 % of such recordings held one window or more and published its rate as the rate of
+       the night. A recording keeps its rates only when more than RR_PERIOD_SHARE of the judged windows
+       pass; if not, a window that passed cannot be told from the noise that passes. */
+    var nWithheld = 0;
+    if (periodMin > 0 && kept.length && kept.length <= RR_PERIOD_SHARE * (kept.length + nAperiodic)) {
+      nWithheld = kept.length;
+      nAperiodic += nWithheld;
+      kept = [];
+      series.forEach(function (w) {
+        if (w.brpm == null) return;
+        w.brpm = null;
+        w.reason = 'no-periodicity';
+      });
+    }
     var med = null;
     if (kept.length) med = median(kept);
     var recordedWindows = series.length - nUncovered;
@@ -2863,6 +2879,7 @@
       coverageReason: recordedWindows > 0 ? null : 'no-recorded-window',
       windowsUncovered: nUncovered,
       windowsAperiodic: nAperiodic,
+      windowsWithheld: nWithheld, // passed the floor, in a recording where too few did
       windowsTotal: series.length,
       biasApplied: bias,
       method: 'acc-spectral-viterbi'

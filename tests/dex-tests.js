@@ -164758,6 +164758,18 @@
         0
       );
 
+      // F7 · a sensor at rest whose z axis flips by one count in 2 % of the samples (Swift #19277). It read
+      // 19 br/min beside an amplitude of 0.0000 g, because one count of noise breaks the "no breaths" term.
+      var flip = 77,
+        rest = chest(1800, 0, function () {
+          return 0;
+        }).map(function (r) {
+          flip = (flip * 16807) % 2147483647;
+          return { relNs: r.relNs, tMs: r.tMs, x: 30, y: 40, z: flip / 2147483647 < 0.02 ? 1001 : 1000 };
+        });
+      var re = MD.respiratoryEffort(rest, T0, 1800, 'mg');
+      T.eq('a sensor at rest with one-count flips has no rate and no breath count', JSON.stringify([re.rateBrpm, re.nBreaths, re.respRateReason]), '[null,null,"no-periodicity"]');
+
       // F7 · a pause of 3 min inside a night that breathes
       var pause = MD.respiratoryRate(
         chest(1200, 5, function (t) {
