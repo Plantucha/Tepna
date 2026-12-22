@@ -738,3 +738,21 @@ def test_a_caller_that_names_no_identity_writes_NULL_not_a_made_up_unit():
 
     _run(_cycle(_Link(), sync=_sync))
     assert seen["device"] is None and seen["session"] is None, seen
+
+
+# ── a value that is no number is a refusal that names the flag (board #19366, N2) ────────────────────
+@pytest.mark.parametrize("key", ["at_hour", "window_h"])
+@pytest.mark.parametrize("bad", [None, "ten", [10]])
+def test_an_hour_that_is_no_number_refuses_and_names_the_flag(key, bad):
+    a = C.spool_arming({"cpap": {"spool_pull": {"enabled": True, key: bad}}})
+    assert a == {
+        "armed": False,
+        "why": f"cpap.spool_pull.{key}={bad!r} is not a whole number",
+        "at_hour": None,
+        "window_h": None,
+    }
+
+
+def test_a_number_in_a_string_arms_as_before():
+    a = C.spool_arming({"cpap": {"spool_pull": {"enabled": True, "at_hour": "9", "window_h": "3"}}})
+    assert a == {"armed": True, "why": "", "at_hour": 9, "window_h": 3}

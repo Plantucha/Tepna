@@ -16542,6 +16542,23 @@ def _post_therapy_pull_due(end_mono, after_s, now_mono, therapy) -> bool:
     return now_mono - end_mono >= after_s and therapy is not True
 
 
+def _window_pull_too_early(end_mono, after_s, now_mono) -> bool:
+    """Does a window pull start before the device wrote the Summary record? PURE.
+
+    The device writes the Summary record after the mask comes off, and `after_s` is the room that the
+    post-therapy pull gives it. The window pull did not read that wait (board #19366, U23-1). A therapy
+    end inside the window started the pull at the next minute, and that pull then cleared the trigger,
+    so no later pull read the record that day. `after_s` of `None` means the post-therapy pull is off.
+    The device needs the same time then, so the default wait applies. No published end means no wait."""
+    if end_mono is None:
+        return False
+    if after_s is None:
+        import cpap_spool_caller
+
+        after_s = cpap_spool_caller.SPOOL_AFTER_THERAPY_S_DEFAULT
+    return now_mono - end_mono < after_s
+
+
 async def _cpap_spool_loop(
     *,
     at_hour,
@@ -16649,6 +16666,10 @@ async def _cpap_spool_loop(
         if kicked and t.hour in harvest_hours:
             st(state="waiting", detail="the post-therapy pull waits out the Wi-Fi harvest hours")
             continue
+        if window_due and _window_pull_too_early(end_mono, after_therapy_s, mono()):
+            # A deferral: it keeps the day and it keeps the trigger.
+            st(state="waiting", detail="the window pull waits for the Summary record after the therapy end")
+            continue
         why = cpap_spool_caller.pull_blocked(
             recovering=_RECOVER.is_set(),
             streaming=cpap_harvest.blocking_devices(STATUS["devices"]),
@@ -16658,7 +16679,8 @@ async def _cpap_spool_loop(
             # Deliberately does NOT consume the day — see the docstring.
             st(state="waiting", detail=why)
             continue
-        # Either path consumes the trigger: a window pull reads the same page the post-therapy pull would.
+        # Either path consumes the trigger. A window pull reads the same page as the post-therapy pull,
+        # because `_window_pull_too_early` held it until the device had the same time to write that page.
         _CPAP_THERAPY_END["mono"] = None
         prev_run_date = last_run_date
         if window_due:

@@ -112,8 +112,21 @@ def spool_arming(cfg: dict) -> dict:
             "at_hour": None,
             "window_h": None,
         }
-    at_hour = int(scfg.get("at_hour", SPOOL_AT_HOUR_DEFAULT))
-    window_h = int(scfg.get("window_h", SPOOL_WINDOW_H_DEFAULT))
+    # A value that `int` cannot read is a refusal that names the flag (board #19366, N2). `null` raised
+    # a TypeError and a word raised a ValueError, and the call is in the start path of the daemon.
+    hours = {}
+    for key, default in (("at_hour", SPOOL_AT_HOUR_DEFAULT), ("window_h", SPOOL_WINDOW_H_DEFAULT)):
+        raw = scfg.get(key, default)
+        try:
+            hours[key] = int(raw)
+        except (TypeError, ValueError):
+            return {
+                "armed": False,
+                "why": f"cpap.spool_pull.{key}={raw!r} is not a whole number",
+                "at_hour": None,
+                "window_h": None,
+            }
+    at_hour, window_h = hours["at_hour"], hours["window_h"]
     if not 0 <= at_hour <= 23:
         return {
             "armed": False,
