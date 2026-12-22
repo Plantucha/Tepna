@@ -96,7 +96,11 @@ let ppgFootTimes = null;
 export const BANDS = {
   ppiDeltaMedianMs: [SAMPLE_MS, 20],
   latencyMadMs: [SAMPLE_MS, 20],
-  matchedPct: [97, 90]
+  matchedPct: [97, 90],
+  /* The share of the ring's markers that got a foot of ours. `matchedPct` divides by our own feet, so a
+     detector that goes quiet for half of a night keeps 100 % there. The band is that of `matchedPct`,
+     set 2026-12-22 before any night was read with it. */
+  matchedDevicePct: [97, 90]
 };
 export const MIN_NIGHTS = 10; // below this the pooled median is UNDERPOWERED, not a verdict
 
@@ -154,6 +158,7 @@ export function scoreNight(PPGDSP, ppgText, opts = {}) {
     reason: null,
     matched: v.matched,
     matchedPct: +((100 * v.matched) / Math.max(1, v.nSelf)).toFixed(2),
+    matchedDevicePct: +((100 * v.matched) / Math.max(1, v.matched + v.unmatchedDevice)).toFixed(2),
     unmatchedSelf: v.unmatchedSelf,
     unmatchedDevice: v.unmatchedDevice,
     latencyMedianMs: v.latencyMedianMs,
@@ -178,12 +183,14 @@ export function pool(rows) {
      turned unnamed session files into nights, the trap the paragraph above describes. Each median
      carries its own file count, because a file can score and still lack one statistic. */
   const col = (k) => ok.map((r) => r[k]).filter((v) => Number.isFinite(v));
-  const KEYS = ['ppiDeltaMedianMs', 'latencyMedianMs', 'latencyMadMs', 'matchedPct'];
+  const KEYS = ['ppiDeltaMedianMs', 'latencyMedianMs', 'latencyMadMs', 'matchedPct', 'matchedDevicePct'];
   return {
     nights: nights.size,
     files: ok.length,
     filesUnnamed: ok.filter((r) => r.night == null).length,
     ...Object.fromEntries(KEYS.map((k) => [k, median(col(k))])),
+    /* A median hides fewer than half of the files, so the count of low files stands beside it. */
+    filesLowDeviceShare: ok.filter((r) => r.matchedDevicePct < BANDS.matchedDevicePct[1]).length,
     filesPer: Object.fromEntries(KEYS.map((k) => [k, col(k).length]))
   };
 }
@@ -230,6 +237,9 @@ export function verdictObject(pooled, rows, meta = {}) {
          paired few beats could PASS on the beats that did pair, or FAIL on them. */
       status = 'SHORTFALL';
       reason = `the pooled matched share is ${Number.isFinite(pooled.matchedPct) ? pooled.matchedPct.toFixed(1) + ' %' : 'not computable'} against a floor of ${BANDS.matchedPct[1]} %, so the two trains are not comparable and no agreement is claimed`;
+    } else if (!(pooled.matchedDevicePct >= BANDS.matchedDevicePct[1])) {
+      status = 'SHORTFALL';
+      reason = `the pooled share of ring markers with a foot is ${Number.isFinite(pooled.matchedDevicePct) ? pooled.matchedDevicePct.toFixed(1) + ' %' : 'not computable'} against a floor of ${BANDS.matchedDevicePct[1]} %, so the interval figure covers the matched part only`;
     } else if (head > BANDS.ppiDeltaMedianMs[1]) {
       status = 'FAIL';
       reason = `pooled ppi_delta_median ${head.toFixed(2)} ms exceeds the ${BANDS.ppiDeltaMedianMs[1]} ms band`;
@@ -242,6 +252,7 @@ export function verdictObject(pooled, rows, meta = {}) {
           `pooled latency MAD ${Number.isFinite(pooled.latencyMadMs) ? pooled.latencyMadMs.toFixed(2) + ' ms exceeds' : 'is not computable, so it does not clear'} one ADC sample (${SAMPLE_MS.toFixed(3)} ms)`
         );
       if (pooled.matchedPct < BANDS.matchedPct[0]) missed.push(`pooled matched share ${pooled.matchedPct.toFixed(1)} % is below ${BANDS.matchedPct[0]} %`);
+      if (pooled.matchedDevicePct < BANDS.matchedDevicePct[0]) missed.push(`pooled share of ring markers with a foot ${pooled.matchedDevicePct.toFixed(1)} % is below ${BANDS.matchedDevicePct[0]} %`);
       status = missed.length ? 'SHORTFALL' : 'PASS';
       reason = missed.length ? missed.join('; ') : null;
     }
@@ -275,7 +286,7 @@ export function verdictObject(pooled, rows, meta = {}) {
 /* The synthetic pooled input the adoption gate reads — corpus-free and DSP-free by contract
    (VERDICT-CONTRACT §3b: CI runs this, so it must be cheap). The numbers are the real corpus's shape,
    which is the point: a sample that could not occur would assert nothing about the real object. */
-const SAMPLE_POOLED = { nights: 12, files: 61, ppiDeltaMedianMs: 2.24, latencyMedianMs: 189.9, latencyMadMs: 1.98, matchedPct: 99.1 };
+const SAMPLE_POOLED = { nights: 12, files: 61, ppiDeltaMedianMs: 2.24, latencyMedianMs: 189.9, latencyMadMs: 1.98, matchedPct: 99.1, matchedDevicePct: 98.6 };
 const SAMPLE_ROWS = Array.from({ length: 12 }, () => ({ ok: true }));
 
 function gitCommit() {
@@ -355,6 +366,33 @@ if (IS_CLI) {
     ]);
     chk('a file with no night name is counted and is not a night', un.nights === 1 && un.files === 2 && un.filesUnnamed === 1);
     chk('each pooled median carries its own file count', un.filesPer.ppiDeltaMedianMs === 2 && un.filesPer.latencyMadMs === 1 && un.filesPer.matchedPct === 0);
+    {
+      const at = (p) => verdictObject({ ...SAMPLE_POOLED, matchedDevicePct: p }, SAMPLE_ROWS, {});
+      chk('ring markers with no foot: 66.7 % is a SHORTFALL that names the share', at(66.7).status === 'SHORTFALL' && /66\.7 % against a floor of 90 %/.test(at(66.7).reason));
+      chk('…95 % is a SHORTFALL, 97 % passes', at(95).status === 'SHORTFALL' && /95\.0 % is below 97 %/.test(at(95).reason) && at(97).status === 'PASS');
+      chk('…and an absent share is not a PASS', at(undefined).status === 'SHORTFALL' && /not computable/.test(at(undefined).reason));
+      /* The three plants of the board finding #19108: each lost foot leaves its marker unmatched. */
+      const night = (matched, unmatchedDevice) =>
+        scoreNight(
+          {
+            parsePPG: () => ({ t0Ms: 0, beatMarkerSec: [1, 2, 3] }),
+            validateBeats: () => ({ ok: true, matched, nSelf: matched, unmatchedSelf: 0, unmatchedDevice, latencyMadMs: 1.4, ppiDeltaMedianMs: 1.9 })
+          },
+          '',
+          { footTimes: { times: [1000, 2000] } }
+        );
+      for (const [m, u] of [
+        [2400, 1200],
+        [600, 3000],
+        [1412, 2188]
+      ]) {
+        const rows = Array.from({ length: 12 }, (_, i) => ({ ...night(m, u), night: 'n' + i }));
+        const p = pool(rows);
+        chk(`${u} of 3600 markers with no foot is not a PASS`, rows[0].ok && rows[0].matchedPct === 100 && p.filesLowDeviceShare === 12 && verdictObject(p, rows, {}).status === 'SHORTFALL');
+      }
+      const good = Array.from({ length: 12 }, (_, i) => ({ ...night(3590, 10), night: 'n' + i }));
+      chk('CONTROL · 10 of 3600 markers with no foot passes', verdictObject(pool(good), good, {}).status === 'PASS');
+    }
     chk('past the band it FAILS', verdictObject({ ...SAMPLE_POOLED, ppiDeltaMedianMs: 44 }, SAMPLE_ROWS, {}).status === 'FAIL');
     chk('a clean median with a blown LATENCY MAD is not a PASS', verdictObject({ ...SAMPLE_POOLED, latencyMadMs: 31 }, SAMPLE_ROWS, {}).status !== 'PASS');
     /* 🔴 THIS LEG EXAMINED NOTHING. It read
@@ -454,7 +492,11 @@ if (IS_CLI) {
       const fp = join(nd, f);
       const r = scoreNight(PPGDSP, readFileSync(fp, 'utf8'), { runsText: runsOf(fp, 'PPG') });
       rows.push({ night, file: f, ...r });
-      console.log(r.ok ? `  ✓ ${night} ${f}  matched ${r.matchedPct}%  lag ${r.latencyMedianMs} ms (MAD ${r.latencyMadMs})  ppiΔ ${r.ppiDeltaMedianMs} ms` : `  ⊘ ${night} ${f}  ${r.reason}`);
+      console.log(
+        r.ok
+          ? `  ✓ ${night} ${f}  matched ${r.matchedPct}% of ours, ${r.matchedDevicePct}% of the ring  lag ${r.latencyMedianMs} ms (MAD ${r.latencyMadMs})  ppiΔ ${r.ppiDeltaMedianMs} ms`
+          : `  ⊘ ${night} ${f}  ${r.reason}`
+      );
     }
   }
   if (!rows.length) {

@@ -38,7 +38,7 @@
  *   node tools/oracle-beat-statistics.mjs --selftest | --verdict-sample
  *
  * The rule, stated before the run: on EVERY record each figure equals the reference to the last digit
- * the node prints. Three records are the least it judges.
+ * the node prints. Three records are the least it judges, and the floor holds for each figure.
  */
 import { createRequire } from 'node:module';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
@@ -60,6 +60,9 @@ const MIN_STRETCH = 4; // the nodes give no fragmentation below four beats
 const WINDOW = 3000; // beats of one sample-entropy comparison, far under the 20 000-beat cap
 const CAP = 20000;
 const MIN_RECORDS = 3;
+/* Each figure that a full run compares. A figure that fewer than MIN_RECORDS records gave is not examined,
+   so the run does not decide. A record with no stretch of 100 normal beats gives no sample entropy. */
+const FIGURES = [...['PulseDex', 'ECGDex'].flatMap((n) => ['pip', 'ials', 'pss', 'sampEn'].map((k) => `${n} ${k}`)), 'PpgDex sampEn'];
 
 /* ── the reference ───────────────────────────────────────────────────────────────────────────── */
 
@@ -255,17 +258,22 @@ const round = (x, d) => (x === null ? null : +x.toFixed(d));
 
 export function judge(records, { eligible = records.length, evidence = [TOOL], at = undefined } = {}) {
   const bad = records.filter((r) => r.rows.some((x) => !x.ok)),
-    figures = {};
+    figures = Object.fromEntries(FIGURES.map((k) => [k, { records: 0, compared: 0, different: 0, medianDifference: [] }]));
   for (const r of records)
     for (const x of r.rows) {
       const k = `${x.node} ${x.key}`;
-      if (!figures[k]) figures[k] = { records: 0, different: 0, medianDifference: [] };
       figures[k].records++;
       if (!x.ok) figures[k].different++;
-      if (x.got !== null && x.ref !== null) figures[k].medianDifference.push(x.got - x.ref);
+      if (x.got !== null && x.ref !== null) {
+        figures[k].compared++;
+        figures[k].medianDifference.push(x.got - x.ref);
+      }
     }
   for (const f of Object.values(figures)) f.medianDifference = round(median(f.medianDifference), 3);
-  const status = !records.length ? 'NOT_RUN' : bad.length ? 'FAIL' : records.length < MIN_RECORDS ? 'UNDERPOWERED' : 'PASS';
+  const thin = Object.entries(figures)
+    .filter(([, f]) => f.compared < MIN_RECORDS)
+    .map(([k, f]) => `${k} on ${f.compared}`);
+  const status = !records.length ? 'NOT_RUN' : bad.length ? 'FAIL' : thin.length ? 'UNDERPOWERED' : 'PASS';
   const wrong = Object.entries(figures)
     .filter(([, f]) => f.different)
     .map(([k, f]) => `${k} on ${f.different}`);
@@ -287,7 +295,7 @@ export function judge(records, { eligible = records.length, evidence = [TOOL], a
     reason: {
       NOT_RUN: 'no record gave an unbroken stretch of normal beats',
       FAIL: `${bad.length} of ${records.length} record(s) differ: ${wrong.join(', ')}`,
-      UNDERPOWERED: `${records.length} record(s) read, and ${MIN_RECORDS} are the least this tool judges`,
+      UNDERPOWERED: `${records.length} record(s) read, and ${MIN_RECORDS} are the least this tool judges for each figure: ${thin.join(', ')}`,
       PASS: null
     }[status],
     evidence,
@@ -401,6 +409,12 @@ function selftest() {
   ok('three planted records pass', judge(sample).status === 'PASS');
   ok('two are too few to judge', judge(sample.slice(0, 2)).status === 'UNDERPOWERED');
   ok('none is no run', judge([]).status === 'NOT_RUN');
+  const short = judge([1, 2, 3].map((i) => compareRecord('short' + i, [plantedStretch(i, 90), plantedStretch(i + 9, 80)], 128, nodes)));
+  ok(
+    'three records with no stretch of 100 beats do not decide, and the reason names the figure',
+    short.status === 'UNDERPOWERED' && /PulseDex sampEn on 0, ECGDex sampEn on 0, PpgDex sampEn on 0/.test(short.reason) && !/pip/.test(short.reason),
+    short
+  );
   const old = { ...nodes, pulseFrag: (ms) => ({ ...carriedSigns(ms), pas: 0 }) },
     caught = judge(sampleRecords(old));
   ok('a carried sign fails, and the reason names the node', caught.status === 'FAIL' && /PulseDex pip on 3/.test(caught.reason) && !/ECGDex/.test(caught.reason), caught.reason);
