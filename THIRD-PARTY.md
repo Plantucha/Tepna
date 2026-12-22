@@ -244,10 +244,33 @@ network.
 | tool | version or pin | licence | use | where it runs |
 |---|---|---|---|---|
 | **xerj** | v1.0.0-rc.105 (licence read 2026-11-30) | Apache-2.0 (read from its own repository; the binary prints none) | the hybrid index behind `tools/doc-search.mjs` | dev box, loopback only |
-| the **local model runtime** (`ollama`) | 0.40.22 (licence read 2026-12-13) | MIT (read from its own repository) | serves the three models below | dev box, loopback only |
+| the **local model runtime** (`ollama`) | 0.40.25 (licence read 2026-12-22) | MIT (read from its own repository) | serves the three models below | dev box, loopback only |
 | **bge-m3** | the runtime's own tag | MIT (read from the model's own licence) | embeds a query and each document chunk for the search above | dev box, loopback only |
 | **qwen3-coder:30b** | the runtime's own tag | Apache-2.0 (read from the model's own licence) | the local review baseline that `tools/dsp-review-qwen.mjs` measures | dev box, loopback only |
 | **qwen3.8:27b** | the runtime's own tag | Apache-2.0 (read from the model's own licence) | the local baseline behind `tools/qwen-mypy-fix.mjs`, which proposes type patches a human reads | dev box, loopback only |
+
+### Reference tools (not shipped)
+
+`briefs/PHYSIONET-SOFTWARE-ORACLES-2026-10-04-BRIEF.md` names these PhysioNet
+packages as references for our own figures. **No box of this project installs one,
+and no file here holds a line of one.** Each oracle that exists reads the
+published paper and holds its own code. A tool that runs a package later must
+start it as a separate process.
+
+The licence is the one that the page of the package gave on 2026-12-22. Nobody
+here read the licence files inside the packages.
+
+| package | version | licence on its page | what follows it here | URL |
+|---|---|---|---|---|
+| **ECG-Derived Respiration** | 1.0.0 | ODC-By 1.0 | no oracle yet (row 1) | https://physionet.org/content/edr/1.0.0/ |
+| **ECGPUWAVE** | 1.3.4 | ODC-By 1.0; the text of the same page says GPL | no oracle yet (row 2) | https://physionet.org/content/ecgpuwave/1.3.4/ |
+| **WFDB Software Package** | 10.7.0 | GPL-3.0 | no oracle yet (row 2) | https://physionet.org/content/wfdb/10.7.0/ |
+| **Sample Entropy Estimation** | 1.0.0 | ODC-By 1.0 | `tools/oracle-beat-statistics.mjs`, from the paper (row 3) | https://physionet.org/content/sampen/1.0.0/ |
+| **Software for computing Heart Rate Fragmentation** | 1.0.0 | GPL-3.0 | `tools/oracle-beat-statistics.mjs`, from the paper (row 4) | https://physionet.org/content/heart-rate-fragmentation-code/1.0.0/ |
+| **ECGSYN** | 1.0.0 | GPL-3.0 | `tools/oracle-ecg-model.mjs`, from the paper (row 5) | https://physionet.org/content/ecgsyn/1.0.0/ |
+| **Model for Simulating ECG and PPG Signals with Arrhythmia Episodes** | 1.3.1 | GPL-3.0 | no oracle yet (row 5) | https://physionet.org/content/ecg-ppg-simulator-arrhythmia/1.3.1/ |
+| **edf-anonymize** | 1.0.0 | ODC-By 1.0 | no tool yet (row 6) | https://physionet.org/content/edf-anonymize/1.0.0/ |
+| **Apnea Detection from the ECG** | 1.0.0 | ODC-By 1.0 | no tool yet (row 7) | https://physionet.org/content/apdet/1.0.0/ |
 
 ### Copyleft, and why it reaches nothing
 

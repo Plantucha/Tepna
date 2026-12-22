@@ -4,7 +4,7 @@
   SPDX-License-Identifier: Apache-2.0
 -->
 
-**Status:** IN-PROGRESS — 2026-12-20 (sample entropy and fragmentation BUILT as one oracle, `tools/oracle-beat-statistics.mjs`, §4. The ECG model BUILT as an oracle, `tools/oracle-ecg-model.mjs`, §5. The other packages of §1 are not built. The comparison with the authors' own programs waits for the owner, because it needs a download) · **Created:** 2026-10-04 ·
+**Status:** IN-PROGRESS — 2026-12-22 (the packages stand in `THIRD-PARTY.md`, §3; sample entropy and fragmentation BUILT as one oracle, `tools/oracle-beat-statistics.mjs`, §4. The ECG model BUILT as an oracle, `tools/oracle-ecg-model.mjs`, §5. The other packages of §1 are not built. The comparison with the authors' own programs waits for the owner, because it needs a download) · **Created:** 2026-10-04 ·
 
 # PhysioNet's software as ORACLES — seven packages, one rule, no new runtime dependency
 
@@ -37,15 +37,15 @@ package below keeps:
 
 ## 1 · The seven, by what each settles
 
-| # | package (PhysioNet name) | licence (verify on fetch) | what it settles for Tepna | placement | size |
+| # | package (PhysioNet name) | licence (page of the package, read 2026-12-22) | what it settles for Tepna | placement | size |
 |---|---|---|---|---|---|
-| 1 | **ECG-Derived Respiration** | GPL | the canonical EDR reference. ECGDex's EDR rate was lag-quantised at 4 Hz (unit in flight, Magpie) and the agreement panel compares two ESTIMATES; the CPAP `RespRate` is the measured reference where a CPAP night exists, and this package is the published algorithm to compare against where it does not. Oracle criterion pre-stated from the existing RRacc validation: MAE ≤ 1.1 brpm against the CPAP flow reference, with the reference's 0.74 brpm floor stated | `tools/oracle-edr-reference.mjs`, runs on MIT-BIH / Fantasia records with respiration channels | 1 unit |
-| 2 | **ECGPUWAVE** + the WFDB detectors (`gqrs`, `sqrs`, `wqrs`) | GPL | more INDEPENDENT detectors for the QRS differential, so a Pan–Tompkins miss is attributed to the detector or to the record, not guessed. The differential already has the harness and the EC57 window; adding a detector is a column | extend `ecg-physionet-differential.mjs` to read a second annotation set | 1 unit |
-| 3 | **Sample Entropy Estimation** (Costa / Goldberger `sampen`) | GPL | the reference implementation of the statistic PulseDex computes with a 20 000-beat uniform decimation (`pulsedex-dsp.js sampEn`). A known-answer oracle on a public RR series answers the open question whether the decimated figure IS sample entropy; the row that follows decides window-vs-cap | **BUILT by definition** in `tools/oracle-beat-statistics.mjs` (§4) | ½ unit |
-| 4 | **Software for computing Heart Rate Fragmentation** (Costa 2017) | GPL | the published definition behind the suite's "fragmentation" vocabulary (PIP, IALS, PNNSS, PSS); a check that PulseDex/HRVDex figures match the paper's on a public record, with the citation the literature policy demands | **BUILT by definition** in the same tool (§4) | ½ unit |
-| 5 | **ECGSYN** and **Model for Simulating ECG and PPG Signals with Arrhythmia** | GPL | SYNTHETIC records whose beat times and rhythms are known BY CONSTRUCTION — the fixture every plant this week wanted (rounding mutants survive on round numbers; a synthetic record with known 14.6 brpm respiration or a known RR series distinguishes them). The GENERATOR stays off-tree; its OUTPUT is committed as a fixture with the generator's parameters in the fixture's provenance record | **BUILT by definition** in `tools/oracle-ecg-model.mjs` (§5) | 1 unit |
-| 6 | **edf-anonymize** | GPL | required before any CPAP EDF leaves the box for a PhysioNet deposit (`CAPTURE-NIGHT-SEAL` §deposit); also the measured answer to "which EDF header fields carry identity" for the fixture-provenance census | capture-host deploy tooling, run on the rig, never on vigil | ½ unit, after the seal's phase B |
-| 7 | **Apnea Detection from the ECG** (the 2000 Challenge entry) | GPL | a published single-lead apnea detector to compare against the CPAP machine's own event log on nights where both exist — a second estimator for the CPAP-night validation, badged `emerging` | analysis tool, after 1 | 1 unit, later |
+| 1 | **ECG-Derived Respiration** | ODC-By 1.0 | the canonical EDR reference. ECGDex's EDR rate was lag-quantised at 4 Hz (unit in flight, Magpie) and the agreement panel compares two ESTIMATES; the CPAP `RespRate` is the measured reference where a CPAP night exists, and this package is the published algorithm to compare against where it does not. Oracle criterion pre-stated from the existing RRacc validation: MAE ≤ 1.1 brpm against the CPAP flow reference, with the reference's 0.74 brpm floor stated | `tools/oracle-edr-reference.mjs`, runs on MIT-BIH / Fantasia records with respiration channels | 1 unit |
+| 2 | **ECGPUWAVE** + the WFDB detectors (`gqrs`, `sqrs`, `wqrs`) | ODC-By 1.0 (ECGPUWAVE; its text says GPL) · GPL-3.0 (WFDB) | more INDEPENDENT detectors for the QRS differential, so a Pan–Tompkins miss is attributed to the detector or to the record, not guessed. The differential already has the harness and the EC57 window; adding a detector is a column | extend `ecg-physionet-differential.mjs` to read a second annotation set | 1 unit |
+| 3 | **Sample Entropy Estimation** (Costa / Goldberger `sampen`) | ODC-By 1.0 | the reference implementation of the statistic PulseDex computes with a 20 000-beat uniform decimation (`pulsedex-dsp.js sampEn`). A known-answer oracle on a public RR series answers the open question whether the decimated figure IS sample entropy; the row that follows decides window-vs-cap | **BUILT by definition** in `tools/oracle-beat-statistics.mjs` (§4) | ½ unit |
+| 4 | **Software for computing Heart Rate Fragmentation** (Costa 2017) | GPL-3.0 | the published definition behind the suite's "fragmentation" vocabulary (PIP, IALS, PNNSS, PSS); a check that PulseDex/HRVDex figures match the paper's on a public record, with the citation the literature policy demands | **BUILT by definition** in the same tool (§4) | ½ unit |
+| 5 | **ECGSYN** and **Model for Simulating ECG and PPG Signals with Arrhythmia** | GPL-3.0 (both) | SYNTHETIC records whose beat times and rhythms are known BY CONSTRUCTION — the fixture every plant this week wanted (rounding mutants survive on round numbers; a synthetic record with known 14.6 brpm respiration or a known RR series distinguishes them). The GENERATOR stays off-tree; its OUTPUT is committed as a fixture with the generator's parameters in the fixture's provenance record | **BUILT by definition** in `tools/oracle-ecg-model.mjs` (§5) | 1 unit |
+| 6 | **edf-anonymize** | ODC-By 1.0 | required before any CPAP EDF leaves the box for a PhysioNet deposit (`CAPTURE-NIGHT-SEAL` §deposit); also the measured answer to "which EDF header fields carry identity" for the fixture-provenance census | capture-host deploy tooling, run on the rig, never on vigil | ½ unit, after the seal's phase B |
+| 7 | **Apnea Detection from the ECG** (the 2000 Challenge entry) | ODC-By 1.0 | a published single-lead apnea detector to compare against the CPAP machine's own event log on nights where both exist — a second estimator for the CPAP-night validation, badged `emerging` | analysis tool, after 1 | 1 unit, later |
 
 **Not taken, and why:** the MATLAB toolboxes (ECG-Kit, Cardiovascular Signal Toolbox, R-DECO, WFDB for MATLAB) — no Octave
 lane and the project keeps one runtime; the cardiovascular simulators beyond #5; the de-identification and clinical-text
@@ -66,9 +66,10 @@ Ingestion` (HP monitor capture — a different device class).
 
 - [ ] (rows 3, 4 and 5 done, §4 and §5) Each adopted oracle is a tool under `tools/` with a `TOOLS-INDEX` row, invoked as a separate process, emitting one
   `tepna.verdict/1` whose `evidence` names the public records read and whose `producedBy` names the package and version.
-- [ ] `THIRD-PARTY.md` lists each package under a "reference tools (not shipped)" heading with licence and URL; no bundle's
-  `manifestHash` moves because of any of them (`computeHash` unchanged — quote it).
-- [ ] The citation ledger carries each package's paper (author·year·journal·DOI) and the reader-facing docs cite it.
+- [x] `THIRD-PARTY.md` lists each package under a "reference tools (not shipped)" heading with licence and URL; no bundle's
+  `manifestHash` moves because of any of them (`computeHash` unchanged — quote it). Done 2026-12-22. The list is a page of
+  text that no bundle inlines, so it moves no hash.
+- [ ] (rows 3, 4 and 5 done: Richman 2000, Costa 2017 and McSharry 2003 are in the ledger and in the guides) The citation ledger carries each package's paper (author·year·journal·DOI) and the reader-facing docs cite it.
 - [ ] (rows 3, 4 and 5 done, §4 and §5) One measured number per oracle written into the brief that owns the figure (EDR → the ECGDex reference; SampEn and
   fragmentation → the PulseDex reference; the differential → its README).
 
