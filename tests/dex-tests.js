@@ -116444,7 +116444,7 @@
     group('GATE B file hash — the code identity inside a fixture is masked, and nothing else is', 'provenance · manifest-gate · fixture-hash', function (T) {
       var P = env.fixtureHashProbe;
       if (!P) {
-        T.skip('the fixture hash probe is wired', 'env.fixtureHashProbe is a Node-lane value');
+        T.skip('the fixture hash probe is wired', 'Node-lane only — run-tests.mjs hashes the two fixture builds');
         return;
       }
       T.ok('CONTROL · the two builds give two raw hashes', P.aRaw !== P.bRaw, P.aRaw + ' / ' + P.bRaw);
