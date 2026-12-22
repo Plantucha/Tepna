@@ -3,7 +3,7 @@ Copyright 2026 Michal Planicka
 SPDX-License-Identifier: Apache-2.0
 -->
 
-**Status:** IN-PROGRESS — 2026-12-05 · **2026-12-22 (Heron), re-read against main:** each unit of section 2.12 is on main, from #7180 to #7745. The real-versus-synthetic table of section 2.11 still has no decision, and a board search found none. The acceptance item names the owner or Kestrel, so the decision is theirs. · **Created:** 2026-12-05
+**Status:** IN-PROGRESS — 2026-12-05 · **2026-12-22 (Heron), re-read against main:** each unit of section 2.12 is on main, from #7180 to #7745. Kestrel decided section 2.11 on board #18482: the table takes the two SHHS1 rows only, and the optical rMSSD row stays out of each paper text. A new unit adds the table to the papers index page (PP-11 in section 2.12). The brief closes when it lands. · **Created:** 2026-12-05
 
 # Preprints: what the PP-1 re-read found, and eleven improvements
 
@@ -204,7 +204,7 @@ size and a direct synthetic counterpart. Each value follows the `cite-literature
 | 2.8 stale labels | accept, inside 2.1 and 2.5 | PP-3 and PP-7, done: the "DRAFT — figures pending" banner is gone |
 | 2.9 a committed substrate for `known-clock-recovery` | accept | PP-9, done: `node tools/known-clock-substrate.mjs` builds the 61-row substrate from the capture archive; the re-measure with today's estimator belongs to PP-2 |
 | 2.10 weekly re-run | build the compare tool only. A new timer on the rig is the owner's call | PP-10, done: `node tools/record-rerun-compare.mjs --run <report>` compares a re-run with the newest record of each page; no timer is built |
-| 2.11 a real-versus-synthetic table | no decision yet | none |
+| 2.11 a real-versus-synthetic table | accept with the two SHHS1 rows only (Kestrel, board #18482, 2026-12-22). Each row pools thousands of records. The optical rMSSD row comes from the owner's own nights, so it stays out of each paper text | PP-11, open: add the two SHHS1 rows to the papers index page |
 
 PP-3 bound 155 numbers on 22 of the 23 cards to the records that the papers cite. The card of
 `synthetic-data-frontier` states no result. A number with no record in its paper has no marker.
@@ -221,6 +221,6 @@ was correct and the card text ("seven walls") was stale. PP-3 corrected the text
 
 ## 4. Acceptance
 
-- [ ] The owner or Kestrel accepts, changes or rejects each item of section 2. Ten of eleven
-  items have a decision (section 2.12). Item 2.11 has none.
+- [x] The owner or Kestrel accepts, changes or rejects each item of section 2. ✅ met 2026-12-22 —
+  Kestrel decided item 2.11 on board #18482 (section 2.12).
 - [x] Each accepted item has a unit or a RESIDUE row (section 2.12).
