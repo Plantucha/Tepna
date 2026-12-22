@@ -421,12 +421,15 @@ import { PPGUI } from './ppgdex-render.js';
       ' Hz<br>' +
       r.nPulses.toLocaleString() +
       ' pulses · ' +
-      evBadge('Pulse HR') +
-      r.dispHr +
-      ' bpm · ' +
+      // #18394 — a refused or absent rate prints a dash, never "null bpm" (§∅).
+      (Number.isFinite(r.dispHr) ? evBadge('Pulse HR') + r.dispHr + ' bpm · ' : 'pulse rate — · ') +
       (r.durSec >= 3600 ? (r.durSec / 3600).toFixed(1) + ' h' : (r.durSec / 60).toFixed(1) + ' min') +
       '<br>' +
-      (pctAbsent(r.analyzablePct) ? 'analyzable not scored — no beats detected' : evBadge('% Analyzable') + r.analyzablePct + '% analyzable');
+      (r.hrvRefusal === 'no-pulse-contact'
+        ? 'not analyzable — no pulse contact on the sensor'
+        : pctAbsent(r.analyzablePct)
+          ? 'analyzable not scored — no beats detected'
+          : evBadge('% Analyzable') + r.analyzablePct + '% analyzable');
   }
 
   function updateScopeReadout(view, fs, N, secAt) {
@@ -642,9 +645,17 @@ import { PPGUI } from './ppgdex-render.js';
        now referenced to that pedestal, so the number moves onto the published bands instead of the
        bands moving onto the number, and no new cut point is invented here. */
     const pb = r.perfusionIndex == null ? 'neutral' : r.perfusionIndex >= 2 ? 'ok' : r.perfusionIndex >= 0.5 ? 'warn' : 'bad';
+    const hrvVerdictSub = r.hrvRefusal === 'no-pulse-contact' ? 'refused · no pulse contact' : r.hrvLowConfidence ? 'low confidence' : null;
     // ANS Age REMOVED 2026-06-21 (external-review WP-A)
     const items = [
-      { l: 'HRV Score', v: r.hrvScore != null ? r.hrvScore : '—', sub: 'autonomic readiness', s: r.hrvScore == null ? 'neutral' : r.hrvScore >= 45 ? 'ok' : r.hrvScore >= 33 ? 'warn' : 'bad' },
+      /* #18394 — ONE VERDICT with the hero and the bench card: a refused record names the refusal, and a
+         low-confidence score keeps its number with a neutral grade, never a green one. */
+      {
+        l: 'HRV Score',
+        v: r.hrvScore != null ? r.hrvScore : '—',
+        sub: hrvVerdictSub || 'autonomic readiness',
+        s: r.hrvScore == null || r.hrvLowConfidence ? 'neutral' : r.hrvScore >= 45 ? 'ok' : r.hrvScore >= 33 ? 'warn' : 'bad'
+      },
       {
         l: 'Pulse HR',
         v: Number.isFinite(r.dispHr) ? r.dispHr + 'bpm' : '—',
@@ -658,8 +669,8 @@ import { PPGUI } from './ppgdex-render.js';
         /* `r.expRmssd` answers a number for EVERY profile, because `getProfile` clamps an absent age to 42
            — so this tile called 39 ms "age norm" over an age nobody entered, and graded against it. The
            honest `≥30 good` arm is the one that could never render. It renders when no age was entered. */
-        sub: r.ageEntered && r.expRmssd ? 'age norm ~' + r.expRmssd : '≥30 good',
-        s: !Number.isFinite(r.rmssd) ? 'neutral' : r.ageEntered && r.expRmssd ? (r.rmssd >= r.expRmssd ? 'ok' : r.rmssd > r.expRmssd * 0.7 ? 'warn' : 'bad') : sc(r.rmssd, 30, 20)
+        sub: hrvVerdictSub || (r.ageEntered && r.expRmssd ? 'age norm ~' + r.expRmssd : '≥30 good'),
+        s: !Number.isFinite(r.rmssd) || r.hrvLowConfidence ? 'neutral' : r.ageEntered && r.expRmssd ? (r.rmssd >= r.expRmssd ? 'ok' : r.rmssd > r.expRmssd * 0.7 ? 'warn' : 'bad') : sc(r.rmssd, 30, 20)
       },
       {
         l: 'SDNN',
@@ -690,7 +701,12 @@ import { PPGUI } from './ppgdex-render.js';
       });
     }
     items.push(
-      { l: '% Analyzable', v: pctTxt(r.analyzablePct), sub: pctAbsent(r.cleanBeatPct) ? 'no beats detected' : r.cleanBeatPct + '% clean beats', s: pctCls(r.analyzablePct, 90, 75) },
+      {
+        l: '% Analyzable',
+        v: pctTxt(r.analyzablePct),
+        sub: r.hrvRefusal ? 'no pulse contact' : pctAbsent(r.cleanBeatPct) ? 'no beats detected' : r.cleanBeatPct + '% clean beats',
+        s: pctCls(r.analyzablePct, 90, 75)
+      },
       /* §∅ — `null < 5` is `true`, so an unmeasured correction rate graded 'ok' in this KPI and
          printed `null%`. ECGDex's twin already reads `r.correctionRate == null ? '—'` (ecgdex-app.js). */
       {
@@ -1257,7 +1273,7 @@ import { PPGUI } from './ppgdex-render.js';
         ['Perfusion index', r.morph.perfusionIndexPct, '%', 'AC/DC', r.morph.perfusionIndexPct == null ? '' : r.morph.perfusionIndexPct >= 2 ? 'ok' : r.morph.perfusionIndexPct >= 0.5 ? 'warn' : 'bad']
       ]);
     html += sec('Quality', [
-      ['Analyzable', r.analyzablePct, '%', pctAbsent(r.analyzablePct) ? 'no beats detected' : '', pctCls(r.analyzablePct, 90, 75)],
+      ['Analyzable', r.analyzablePct, '%', r.hrvRefusal ? 'no pulse contact' : pctAbsent(r.analyzablePct) ? 'no beats detected' : '', pctCls(r.analyzablePct, 90, 75)],
       ['Clean beats', r.cleanBeatPct, '%', pctAbsent(r.cleanBeatPct) ? 'no beats detected' : 'SQI≥0.5', pctCls(r.cleanBeatPct, 85, 65)],
       ['Mean SQI', sqiTxt(r), '', sqiAbsent(r) ? 'no beats detected' : '0–1 · conf', sqiCls(r, 0.7, 0.5)],
       ['Motion-rejected', r.motionRejectedPct, '%', r.motionRejectedPctReason ? 'the gate did not run' : 'ACC+GYRO', pctClsDown(r.motionRejectedPct, 10, 30)],
