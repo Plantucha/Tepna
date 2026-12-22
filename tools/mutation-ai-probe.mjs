@@ -485,6 +485,17 @@ async function ask(prompt, attempt = 0) {
  * Returns null when the recorded text is not on the recorded line, rather than falling back to a
  * whole-file replace: a fallback here re-introduces the bug in the one case that needs it most.
  */
+/**
+ * Replay one crawl record. A record whose `before` or `after` the crawler had to cut carries a
+ * `beforeTruncated` / `afterTruncated` flag, and it has no exact replay: `mutateAtLine` would write
+ * a prefix of `after` over a prefix of `before`. So it returns null, which every caller already
+ * reads as "no mutant to test", instead of a mutant nobody recorded.
+ */
+export function replayRecorded(src, rec) {
+  if (!rec || rec.beforeTruncated || rec.afterTruncated) return null;
+  return mutateAtLine(src, rec.line, rec.before, rec.after);
+}
+
 export function mutateAtLine(src, line, before, after, window = 40) {
   const lines = src.split('\n');
   const b = String(before).trim();
@@ -650,7 +661,7 @@ export function canaryFor(known, src, realm, loadFn, getFn) {
       continue;
     }
     if (!Array.isArray(args)) continue;
-    const mutSrc = mutateAtLine(src, k.line, k.before, k.after);
+    const mutSrc = replayRecorded(src, k);
     if (!mutSrc) continue;
     let mut;
     try {
@@ -996,6 +1007,15 @@ function selftest() {
      becomes unreachable in practice, and the follow-up can turn it into a refusal. */
   ck('an ABSENT after substitutes the literal identifier — the defect signature', mutateAtLine(FID, 2, 'a > 0', undefined).includes('if (undefined)'), true);
   ck('…which is NOT the recorded operator, and that is the whole point', mutateAtLine(FID, 2, 'a > 0', undefined).includes('a >= 0'), false);
+  /* A CUT EDIT IS NOT A REPLAY (2026-12-22). The crawler stored `before` and `after` at 120
+     characters. On a longer line with the edit past character 120 the two prefixes are equal, so
+     the replay was the ORIGINAL line: a mutant that cannot be killed, blamed on the model. */
+  const LONG = 'function g(a) {\n  return ' + 'a + '.repeat(40) + '(a > 0 ? 1 : 0);\n}';
+  const longLine = LONG.split('\n')[1].trim();
+  const longMut = longLine.replace('a > 0', 'a >= 0');
+  ck('a long line replays EXACTLY from the full recorded edit', replayRecorded(LONG, { line: 2, before: longLine, after: longMut }).includes('(a >= 0 ? 1 : 0)'), true);
+  ck('…and the old 120-character cut replays the ORIGINAL line, the defect signature', replayRecorded(LONG, { line: 2, before: longLine.slice(0, 120), after: longMut.slice(0, 120) }) === LONG, true);
+  ck('a record flagged as cut is refused, never replayed', replayRecorded(LONG, { line: 2, before: longLine, after: longMut, afterTruncated: true }), null);
   /* ⚠️ THIS ASSERTION WAS REWRITTEN, NOT DELETED, WHEN WINDOW RECOVERY LANDED. It used to pass a
      line number off by one and require NO detection — a valid test of the old exact-line matcher,
      and meaningless once drift recovery was added, because an off-by-one is now correctly RECOVERED.
@@ -1488,7 +1508,11 @@ async function main() {
     /* Build the mutant BEFORE asking. Every reason to skip this mutant — stale line, will not load,
        no call handle — is knowable without spending a single model call, and spending one anyway is
        how a probe run burns an hour on mutants it was never going to be able to test. */
-    const mutSrc = mutateAtLine(src, t.line, t.before, t.after);
+    if (t.beforeTruncated || t.afterTruncated) {
+      log(prog + ' — ' + t.call + '  the crawl record holds a cut edit, so no exact replay exists — skipped, not journaled');
+      continue;
+    }
+    const mutSrc = replayRecorded(src, t);
     if (!mutSrc) {
       record(key, 'STALE');
       log(prog + ' — ' + t.call + '  recorded text is not on line ' + t.line + ' (source moved) — skipped, NOT whole-file replaced');

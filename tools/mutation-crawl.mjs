@@ -1292,7 +1292,13 @@ function probeFile(file, rec) {
           line: m.line,
           op: m.op,
           status: 'KILLABLE',
-          before: String(m.before).trim().slice(0, 120),
+          /* ⚠️ THE EDIT IS DATA, NOT A LABEL (2026-12-22). `before` and `after` were cut at 120
+             characters, and `mutation-ai-probe` replays them with `mutateAtLine`. On a longer line the
+             replay wrote the first 120 characters of `after` over the first 120 of `before`. That is
+             a no-op when the edit sits past character 120, and a garbled line when it does not. The
+             bound is now the 50k of `input`, with a flag that makes the probe refuse the record. */
+          before: String(m.before).trim().slice(0, 50000),
+          beforeTruncated: String(m.before).trim().length > 50000 || undefined,
           /* ⚠️ RECORD WHAT THE MUTATION ACTUALLY WAS. Without this, a KILLABLE record carries the
              ORIGINAL text and the operator NAME but not the replacement — and `mutation-ai-probe`'s
              canary replays it with `mutateAtLine(src, line, before, after)`, where `String(undefined)`
@@ -1303,7 +1309,8 @@ function probeFile(file, rec) {
              detect THE recorded one. It worked as a liveness check by accident: nulling an expression
              usually also kills. The line above already uses `m.after` to build the mutant — it was
              simply never persisted. */
-          after: String(m.after).trim().slice(0, 120),
+          after: String(m.after).trim().slice(0, 50000),
+          afterTruncated: String(m.after).trim().length > 50000 || undefined,
           /* ⚠️ BOUNDED, NOT DISPLAY-TRUNCATED (2026-08-26). These fields are DATA, not labels:
              `--draft` JSON-parses `orig`/`mutant` to project a field, and the probe replays `input`.
              At the old 300/400-char display caps a genSynthetic day-series arrived as a valid-JSON
