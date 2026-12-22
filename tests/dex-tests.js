@@ -60028,9 +60028,11 @@
          side changed. The 8 h night is the memoised pre-stated one, so this costs no generation. */
       var eight = eegPrestatedNight(D, 'on'),
         sw = eight.res.swa;
-      T.eq('the engine publishes the fitted line beside the percentage', JSON.stringify(sw.fit), JSON.stringify({ slope: -1.768, intercept: 11.321 }));
+      /* Swift F12: the power is a variance now. At 100 Hz the scale grew by 2 x 4096 / (0.375 x 3000) = 7.28,
+         and the slope, the intercept and the tolerance below grew by that same factor. */
+      T.eq('the engine publishes the fitted line beside the percentage', JSON.stringify(sw.fit), JSON.stringify({ slope: -12.875, intercept: 82.468 }));
       T.eq('the fit covers the stretches the decay was read over', sw.periods.length, 6);
-      T.ok('the intercept is the fitted power at the first stretch', Math.abs(sw.fit.intercept - sw.periods[0].deltaPower) < 0.2, sw.fit.intercept + ' against ' + sw.periods[0].deltaPower);
+      T.ok('the intercept is the fitted power at the first stretch', Math.abs(sw.fit.intercept - sw.periods[0].deltaPower) < 1.456, sw.fit.intercept + ' against ' + sw.periods[0].deltaPower);
       var sw8 = U.swaHtml(eight.res);
       T.eq('the figure draws one bar per stretch', (sw8.match(/<rect /g) || []).length, 6);
       T.ok('and it draws the fitted line as a dashed line', sw8.indexOf('stroke-dasharray') >= 0);
