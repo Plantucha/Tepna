@@ -1139,6 +1139,16 @@ def test_a_non_finite_event_value_is_absent_and_the_notification_still_reaches_t
     assert len(side.read_text().splitlines()) == 4
 
 
+def test_a_level_that_is_not_0_or_1_is_an_edge_with_no_direction():
+    """2 is a whole number, so it is a level and a change. It states no start and no end of the data."""
+    r = E.EventRecorder()
+    r.note({"dataId": E.ZLE, "events": [_zle(1)]}, host_epoch=100.0)
+    r.note({"dataId": E.ZLE, "events": [_zle(2)]}, host_epoch=101.0)
+    s = r.snapshot()
+    assert (s["zle_value"], s["zle_edges"], s["zle_rising_edges"]) == (2, 1, 0)
+    assert s["zle_rising_host"] is None and s["zle_falling_host"] is None
+
+
 def test_a_fractional_zle_value_records_no_edge():
     """_ZLE is a whole-number level; int() would truncate 0.5 to 0 and record a falling edge."""
     r = E.EventRecorder()
