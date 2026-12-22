@@ -1,7 +1,7 @@
 ---
-bump: patch
-type: changed
+bump: minor
+type: added
 brief: CPAP-ACQUISITION-HARDENING-AUDIT-2026-08-23-BRIEF.md
 ---
 
-Remove the CPAP owner registry, which no code called. `as11_link_guard` is the one guard of the machine's link, and a new test shows that each raw sample sits in the record of one session.
+The box now records the states of each live CPAP session in `SESSIONDETECT.lifecycle.csv`, so a stop and a failure read differently the next morning. The CPAP owner registry, which no code called, is removed: `as11_link_guard` is the one guard of the machine's link.
