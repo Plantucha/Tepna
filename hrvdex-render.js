@@ -931,10 +931,10 @@ function _hrvProvenanceAlerts(rows) {
    label the metrics table already uses for this quantity (:1572), so the alert shows the same badge
    the table head shows and this file invents no grade. */
 /* ∅ — a Recovery Index alert names the baseline it compared against: the count of measured rMSSD
-   days in the 7-day window (`d_rmssd7_n`). Reduced coverage annotates, so the alert keeps its
+   days in the 7 days before the row (`d_ari_n`). Reduced coverage annotates, so the alert keeps its
    verdict and states its population. A row with no count adds nothing. */
 function _ariCoverage(r) {
-  const n = r && Number.isFinite(r.d_rmssd7_n) ? r.d_rmssd7_n : null;
+  const n = r && Number.isFinite(r.d_ari_n) ? r.d_ari_n : null;
   return n == null ? '' : ' (' + n + ' measured day' + (n === 1 ? '' : 's') + ' of 7)';
 }
 function renderAlerts(rows) {
@@ -986,7 +986,8 @@ function renderAlerts(rows) {
       icon: '📉',
       msg: `<strong>${evBadge('Recov Index')}Recovery Index ${r.d_ari != null ? r.d_ari.toFixed(2) : undefined}</strong> — rMSSD significantly below 7-day baseline${_ariCoverage(r)}. Rest day indicated.`
     });
-  if (r.d_sdnn_z < -1.5)
+  // Three baseline days, as the Recovery Index needs: an SD of two days is too unstable for an alert.
+  if (r.d_sdnn_z < -1.5 && r.d_sdnn7_n >= 3)
     alerts.push({
       type: 'yellow',
       icon: '📊',
@@ -1934,6 +1935,7 @@ const TABLE_COLS = [
   { key: 'd_vei', label: 'VEI', fmt: (v) => fmt2(v), color: (v) => (v > 0.45 ? 'green' : v > 0.3 ? 'yellow' : 'red') },
   { key: 'd_pti', label: 'PTI', fmt: (v) => fmt2(v) },
   { key: 'd_ari', label: 'Recov Index', fmt: (v) => fmt2(v), color: (v) => (v > 1.0 ? 'green' : v > 0.85 ? 'yellow' : 'red') },
+  { key: 'd_ari_n', label: 'Recov Index n', fmt: (v) => fmt0(v) },
   { key: 'd_sdnn_z', label: 'SDNN Z', fmt: (v) => fmt2(v), color: (v) => (v > -0.5 ? 'green' : v > -1.5 ? 'yellow' : 'red') },
   { key: 'd_stress_auc', label: 'Stress AUC 7d', fmt: (v) => fmt0(v) },
   // ∅ the AUC sums the window's MEASURED readings, so its coverage count travels beside it

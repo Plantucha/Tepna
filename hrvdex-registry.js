@@ -114,7 +114,7 @@
       cite: 'DFA short-term scaling proxy — device/length-dependent'
     },
     spectralEnt: { label: 'Spectral Ent', unit: '', goodDirection: 'up', depth: 'research', evidence: 'emerging', cite: 'Spectral entropy — regulatory complexity' },
-    sdnnZ: { label: 'SDNN Z-score', unit: '', goodDirection: 'up', depth: 'advanced', evidence: 'emerging', cite: 'SDNN z-score vs 7-day baseline' },
+    sdnnZ: { label: 'SDNN Z-score', unit: '', goodDirection: 'up', depth: 'advanced', evidence: 'emerging', cite: 'SDNN z-score vs the 7 days before the reading' },
     momentum: {
       /* RENDERED AS `d_hrv_momentum` — the `d_` convention does not derive this key from the id.
          Confirmed by LABEL, not by name: registry 'HRV Momentum' ≡ render 'HRV Momentum'. */
@@ -313,6 +313,15 @@
       depth: 'research',
       evidence: 'measured',
       cite: 'Days with an rMSSD inside the 7-day window — direct count'
+    },
+    recovIndexN: {
+      rendersAs: 'd_ari_n',
+      label: 'Recov Index n',
+      unit: 'days',
+      goodDirection: 'up',
+      depth: 'research',
+      evidence: 'measured',
+      cite: 'Days with an rMSSD in the 7 days before the reading — direct count'
     },
     rmssd7BeatsN: {
       rendersAs: 'd_rmssd7_beats_n',

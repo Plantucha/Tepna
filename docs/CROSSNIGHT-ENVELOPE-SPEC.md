@@ -197,8 +197,10 @@ It is self-describing and never depends on its surrounding wrapper.
   consumer that defaults an absent weight to 1. **The item keeps its place** in `window.count`, in
   `firstT0Ms`/`lastT0Ms`/`spanDays` and in every metric's `n`, which removes the unearned
   confidence without removing the record; dropping the item instead would move the absence into the
-  count and the published span. An unmeasured coverage **never** weighs 1 — that made an unmeasured
-  night outweigh a night measured at 90 %. A node with no coverage notion at all omits `weightOf`
+  count and the published span. In a block with `coverageWeighted: true`, an unmeasured coverage
+  **never** weighs 1 — that made an unmeasured night outweigh a night measured at 90 %. In a block with
+  `coverageWeighted: false` no item has a coverage share, so an absent weight fits as 1 and only the
+  flag and the count mark it. The 0.05 floor there made one kind of row outvote the other 20 to 1. A node with no coverage notion at all omits `weightOf`
   entirely, weighs every item 1 and says so through `coverageWeighted: false` (the default when no
   `weightOf` is passed). An item on which NO metric measured a value takes the same `weightAbsent`
   path: it measured nothing, so it earned no weight. `weightAbsent` is additive and optional, so §4
@@ -235,7 +237,7 @@ produced each stored aggregate so historical trends aren't silently re-mixed.
 
 1. Validate with `CrossNightEnvelope.validate(env)`. It also checks the blocks against each other:
    `window.count` equals `series.length`, each metric `n` is at most `window.count`, a `weightAbsent`
-   row carries the `W_FLOOR` weight, and `weightAbsentCount` equals the flagged rows. At minimum,
+   row carries the `W_FLOOR` weight (or 1 when `coverageWeighted` is false), and `weightAbsentCount` equals the flagged rows. At minimum,
    check `schema.name === "ganglior.crossnight"` and the major version.
 2. Align across nodes by **`series[].t0Ms` / `date`** — two nodes recording the same civil night
    produce the same floating `t0Ms` by construction (Clock Contract), so a date join is exact
@@ -255,8 +257,8 @@ produced each stored aggregate so historical trends aren't silently re-mixed.
 - [ ] Every metric carries `label`, `unit`, `goodDirection`.
 - [ ] `change` is `null` when `n < 7`; `trend.label === "insufficient"` when `n < 4`.
 - [ ] Low-quality items appear in `series` flagged, not dropped.
-- [ ] An item with no measured coverage carries `weightAbsent`, weighs the floor, stays in `count`
-      and in the span, and never weighs 1.
+- [ ] An item with no measured coverage carries `weightAbsent`, stays in `count` and in the span,
+      and weighs the floor. It weighs 1 only when `coverageWeighted` is false.
 - [ ] `engineVersion` matches the local `crossNight` implementation's version.
 
 ---
