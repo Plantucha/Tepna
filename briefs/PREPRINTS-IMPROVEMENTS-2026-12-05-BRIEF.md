@@ -3,7 +3,7 @@ Copyright 2026 Michal Planicka
 SPDX-License-Identifier: Apache-2.0
 -->
 
-**Status:** IN-PROGRESS — 2026-12-05 · **Created:** 2026-12-05
+**Status:** IN-PROGRESS — 2026-12-05 · **2026-12-22 (Heron), re-read against main:** each unit of section 2.12 is on main, from #7180 to #7745. The real-versus-synthetic table of section 2.11 still has no decision, and a board search found none. The acceptance item names the owner or Kestrel, so the decision is theirs. · **Created:** 2026-12-05
 
 # Preprints: what the PP-1 re-read found, and eleven improvements
 
