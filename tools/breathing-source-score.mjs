@@ -35,7 +35,7 @@ import { checkArgv, isCliEntry } from './argv-guard.mjs';
 import { mean, median } from './breathing-rate-study.mjs';
 import { seeded } from './combinator-core.mjs';
 import { WIN_MS, corpus, makeRealm, readNight } from './combinator.mjs';
-import { populationVerdict, snapshotNights } from './corpus-scope-core.mjs';
+import { populationVerdict, ruleLine, snapshotNights } from './corpus-scope-core.mjs';
 import { verify } from './pre-statement-stamp.mjs';
 import { makeVerdict } from './verdict-emit.mjs';
 import { exitForAll } from './verdict-exit.mjs';
@@ -700,6 +700,8 @@ function main(argv) {
       flow: populationVerdict(flowBefore, snapshotNights(cpapDir, CPAP_NIGHT), { tool: TOOL, evidence: [TOOL] })
     };
   say('population: ' + flowBefore.n + ' CPAP nights listed · ' + population.flow.status);
+  const rule = ruleLine(population.flow);
+  if (rule) say(rule);
   if (has('--json')) console.log(JSON.stringify({ excluded: out, ...r, verdicts, population }, null, 1));
   else {
     console.log('nights excluded: ' + JSON.stringify(out));
