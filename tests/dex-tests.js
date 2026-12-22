@@ -113884,6 +113884,61 @@
       }
     });
 
+    group('Build-first checkout — each job that runs it can read the base of the change', 'ci · build-first-depth', function (T) {
+      /* `pr-walker.mjs --build-first` compares each fragment with the base of the change. In a pull request
+         checkout HEAD is the merge commit, and the base is its first parent. `actions/checkout` fetches a
+         depth of 1 by default, which leaves that parent out. #8466 then met "the base of this change is
+         unreadable" in browser-gates and in the suite shards. */
+      if (!env.nodeFs || !env.repoRoot) T.skip('env.nodeFs + env.repoRoot provided to the runner', 'Node-lane only — the browser lane cannot read .github/workflows');
+      else {
+        var fs = env.nodeFs;
+        var dir = env.repoRoot + '/.github/workflows';
+        /* One entry for each call: the depth of the last checkout above it in the same job, or null. */
+        var depths = function (text) {
+          var out = [];
+          var depth = null;
+          var inCheckout = false;
+          text.split('\n').forEach(function (l) {
+            if (/^\s*#/.test(l)) return;
+            if (/^ {2}[\w-]+:\s*$/.test(l)) depth = null;
+            if (/^\s*- /.test(l)) inCheckout = false;
+            if (/uses:\s*actions\/checkout@/.test(l)) {
+              inCheckout = true;
+              depth = 1;
+            }
+            var m = inCheckout && /^\s*fetch-depth:\s*(\d+)/.exec(l);
+            if (m) depth = Number(m[1]);
+            if (/pr-walker\.mjs --build-first/.test(l)) out.push(depth);
+          });
+          return out;
+        };
+        var ok = function (d) {
+          return d === 0 || d >= 2;
+        };
+        var job = function (extra) {
+          return 'jobs:\n  a:\n    steps:\n      - uses: actions/checkout@v7\n' + extra + '      - run: node tools/pr-walker.mjs --build-first\n';
+        };
+        T.eq('CONTROL · a checkout with no depth reads as 1', depths(job('')), [1]);
+        T.eq('CONTROL · a stated depth is read', depths(job('        with:\n          fetch-depth: 2\n')), [2]);
+        T.eq('CONTROL · the depth of another job does not count', depths('  r:\n      - uses: actions/checkout@v7\n          fetch-depth: 0\n' + job('')), [1]);
+        T.eq('CONTROL · depth 1 and no checkout fail, 0 and 2 pass', [1, null, 0, 2].map(ok), [false, false, true, true]);
+        var calls = 0;
+        var bad = [];
+        fs.readdirSync(dir)
+          .filter(function (n) {
+            return /\.ya?ml$/.test(n);
+          })
+          .forEach(function (n) {
+            depths(String(fs.readFileSync(dir + '/' + n, 'utf8'))).forEach(function (d) {
+              calls++;
+              if (!ok(d)) bad.push(n + ' at depth ' + d);
+            });
+          });
+        T.ok('CONTROL · the scan read at least one call', calls > 0, String(calls));
+        T.eq('each checkout before a build-first step holds the parent of HEAD', bad, []);
+      }
+    });
+
     group('Rebase-safe — the union-merge blind spot has a detector, with BOTH controls', 'tools · rebase-safe-union', function (T) {
       /* `rebase-safe`'s whole model is CONFLICT-driven: it enumerates `--diff-filter=U` and its contract
          is "conflict in ANY other path → STOP". A `merge=union` path NEVER conflicts — the driver keeps

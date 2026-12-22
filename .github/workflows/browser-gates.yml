@@ -128,6 +128,11 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
+        with:
+          # The build-first step reads the base of the change, the first parent of this merge commit.
+          # The default depth of 1 leaves it out, and the step then refuses each PR that leaves
+          # `provenance/<App>.json` to the regeneration pass (#8466).
+          fetch-depth: 2
       - uses: actions/setup-node@v7
         with:
           node-version: '20'
