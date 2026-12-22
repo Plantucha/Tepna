@@ -9559,15 +9559,18 @@
     var vo2est = +(vo2raw + dfaAdj + rmssdAdj).toFixed(1);
 
     // ── Step 6: Population percentile — age & sex adjusted (ACSM norms) ─
-    var vo2Category, vo2Pct;
+    var vo2Category,
+      vo2Pct,
+      vo2Assumed = null; // the profile facts that nobody entered; null when no tier was read
     // upVO2category lives in oxydex-profile.js (a UI sibling); it IS loaded in the standalone
     // bundle (so this stays byte-identical there). Guard it so the headless compute() path —
     // co-loaded WITHOUT the profile module (signal-orchestrate §3) — doesn't throw; vo2Category
     // then stays null, harmless because the whole vo2est block is profile-coupled + strip-listed.
     var _vc = _ui.upVO2category(vo2est); // uses UP.age and UP.sex
     if (_vc) {
-      vo2Category = _vc.cat + ' (' + _vc.pct + ')';
+      vo2Category = _vc.label != null ? _vc.label : _vc.cat + ' (' + _vc.pct + ')';
       vo2Pct = _vc.pct;
+      vo2Assumed = _vc.assumed || null;
     } else {
       vo2Category = 'Unknown';
       vo2Pct = '—';
@@ -9601,6 +9604,7 @@
       vo2High: vo2High,
       vo2Category: vo2Category,
       vo2Pct: vo2Pct,
+      vo2Assumed: vo2Assumed,
       vo2Conf: conf,
       hrRest: hrRest,
       hrMax: hrMax,

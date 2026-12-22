@@ -1025,9 +1025,10 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
          printed on every night, and the shading loop above draws no rect when no cross-node pair
          overlaps, so the key pointed at a band that was not on the axis. */
       (drewOverlap ? '<span class="tl-leg">' + TL_EV_MEASURED() + '<span class="tl-leg-ov"></span>overlap window</span>' : '') +
-      /* The bar behind each lane marks the recording window. It draws no value, so its key carries no
-         disc. No flag guards it: the axis is built from the windows, so a drawn axis holds a bar. */
-      '<span class="tl-leg"><span class="tl-leg-win"></span>recording window</span>' +
+      /* The bar behind each lane marks the recording window, a measured span like the overlap. */
+      '<span class="tl-leg">' +
+      TL_EV_MEASURED() +
+      '<span class="tl-leg-win"></span>recording window</span>' +
       /* ∅ A7 — the entry rides `drewTick`, so a night that drew no tick states no height rule. */
       (drewTick ? '<span class="tl-leg">' + TL_EV_CONF() + 'tick height and opacity = event conf</span>' : '');
     /* ∅ A7 — THESE TWO NOTES STAY WITHOUT A DISC BY DECISION (Tern batch 73). Each one counts

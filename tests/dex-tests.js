@@ -17915,9 +17915,10 @@
            Counted on the legend site, so a fourth series added without one is not hidden by the others.
            IR-3 (A7) added the FOURTH entry, the tick-height rule. It is a scale rather than a series,
            and it carries `TL_EV_CONF()`, the disc that grades the stated confidence of the emitting
-           node. A fifth entry with no disc still reds the bare leg below. */
+           node. The recording window is the fifth entry, and it is a measured span like the overlap. A sixth
+           entry with no disc still reds the bare leg below. */
         var tlLeg = tl.match(/<span class="tl-leg">'\s*\+\s*(?:TL_EV_MEASURED\(\)|TL_EV_CONF\(\)|evBadge\('confirmed_apnea'\))\s*\+/g) || [];
-        T.eq('the timeline legend carries a disc on each of its 4 entries (node lanes, apnea markers, overlap window, tick-height rule)', tlLeg.length, 4);
+        T.eq('the timeline legend carries a disc on each of its 5 entries (node lanes, apnea markers, overlap window, recording window, tick-height rule)', tlLeg.length, 5);
         T.eq('…and no legend entry is left bare', (tl.match(/<span class="tl-leg">/g) || []).length, tlLeg.length);
         T.ok('the timeline axis never falls back to now()', tl.indexOf('Date.now(') < 0, '§2.6 — a fabricated axis is indistinguishable from a measured one');
         /* ID-1 widened the window from 260: the arm now picks its sentence into `_sub` first, because an
@@ -47720,7 +47721,8 @@
       T.eq('IN-2 · …and an absent value with no reason is unexplained, never a refusal', ref && ref.unexplained, 1);
       T.eq('IN-2 · a non-finite value is absent, so its reason is counted', ref && ref.byReason.ambulatory, 1);
       T.eq('IN-2 · the measured item is the only one in n', envR.metrics.r.n, 1);
-      T.eq('IN-2 · a definition with no reason getter publishes no refused block', 'refused' in envR.metrics.v, false);
+      /* Until 2026-12-22 this leg wanted no block here, so three absent nights left no trace. */
+      T.eq('IN-2 · a definition with no reason getter counts each absent item as unexplained', JSON.stringify(envR.metrics.v.refused), '{"n":0,"byReason":{},"unexplained":4}');
       var called = 0;
       CNE.build({
         node: 'TEST',
@@ -151578,6 +151580,37 @@
         'value must be a finite number'
       );
       fires(
+        'a null inputHash with no reason (it passed until 2026-12-22)',
+        function (b) {
+          b.evidence.inputHash = null;
+        },
+        'inputReason'
+      );
+      fires(
+        '…and so does an absent inputHash',
+        function (b) {
+          delete b.evidence.inputHash;
+        },
+        'inputReason'
+      );
+      T.eq(
+        'CONTROL · a null inputHash with its reason is a legal block',
+        JSON.stringify(
+          bad(function (b) {
+            b.evidence.inputHash = null;
+            b.evidence.inputReason = 'contentId unavailable';
+          }).errors
+        ),
+        '[]'
+      );
+      fires(
+        'CONTROL · a malformed inputHash still reds by its format',
+        function (b) {
+          b.evidence.inputHash = 'nope';
+        },
+        '12-hex content hash'
+      );
+      fires(
         'invalid unit — a unit INLINE on the block, which must resolve from the registry instead',
         function (b) {
           b.unit = '%';
@@ -166590,6 +166623,26 @@
       // d465645b6edd — an unentered age is ASSUMED, named, and costs confidence
       var vA = B.computeVO2maxEstimate(rows0, { rmssd: 2, hrFloor: 52 }, null, null, undefined);
       var vE = B.computeVO2maxEstimate(rows0, { rmssd: 2, hrFloor: 52 }, null, null, 49);
+      /* The tier hook names the facts that nobody entered, and the night record carries them. */
+      var hooks0 = env.OxyDex.getHooks();
+      try {
+        env.OxyDex.setHooks({
+          upVO2category: function () {
+            return { cat: 'Good', pct: '25–50th', assumed: ['sex'], label: 'Good (25–50th · sex assumed)' };
+          }
+        });
+        var vS = B.computeVO2maxEstimate(rows0, { rmssd: 2, hrFloor: 52 }, null, null, 49);
+        T.eq('the record carries the label with its assumption', vS && JSON.stringify([vS.vo2Category, vS.vo2Assumed]), '["Good (25–50th · sex assumed)",["sex"]]');
+        env.OxyDex.setHooks({
+          upVO2category: function () {
+            return null;
+          }
+        });
+        var vN = B.computeVO2maxEstimate(rows0, { rmssd: 2, hrFloor: 52 }, null, null, 49);
+        T.eq('CONTROL · with no tier read, nothing is assumed', vN && JSON.stringify([vN.vo2Category, vN.vo2Assumed]), '["Unknown",null]');
+      } finally {
+        env.OxyDex.setHooks(hooks0);
+      }
       T.eq('B2 · no age entered ⇒ ageAssumed', vA && vA.ageAssumed, true);
       T.eq('B2 · an entered 49 is not assumed', vE && vE.ageAssumed, false);
       T.eq('B2 · …and the assumption costs exactly 15 confidence points', vA && vE && vE.vo2Conf - vA.vo2Conf, 15);
@@ -167281,6 +167334,21 @@
           T.eq('oxydex · …and the sex nobody gave still reads “default”', GIVEN('sex'), 'default');
           DP.setManual('sex', 'F');
           T.eq('oxydex · CONTROL · an entered sex reads “entered” too', GIVEN('sex'), 'entered');
+        }
+        /* The VO2 tier reads a band that depends on sex and age. Its label printed the tier of a man
+           of 49 for a reader who entered neither, with no mark. */
+        var VCAT = R && typeof R.get === 'function' ? R.get('upVO2category') : null;
+        if (env.nodeFs) T.ok('ANTI-VACUITY · the VO2 tier seam is wired (Node lane)', typeof VCAT === 'function', "oxyProfileRealm.get('upVO2category') missing");
+        if (typeof VCAT === 'function') {
+          DP._setStore(mem());
+          var v0 = VCAT(37);
+          T.eq('oxydex · with no entry the VO2 tier names both assumed facts', v0.label, v0.cat + ' (' + v0.pct + ' · sex and age assumed)');
+          DP.setManual('age', 49);
+          T.eq('oxydex · with an entered age only the sex stays assumed', JSON.stringify(VCAT(37).assumed), '["sex"]');
+          DP.setManual('sex', 'F');
+          var v2 = VCAT(37);
+          T.eq('oxydex · CONTROL · with both entered the label is the tier alone', v2.label, v2.cat + ' (' + v2.pct + ')');
+          T.eq('oxydex · CONTROL · no VO2 value gives no tier', VCAT(null), null);
         }
         var _oxyProfSrc = (env.sources || {})['oxydex-profile.js'] || '';
         if (_oxyProfSrc)
@@ -173311,12 +173379,18 @@
       T.eq('…and recordedSec is null, not 0, because no length is known', pts ? pts.recordedSec : 'no-block', null);
 
       T.eq(
-        'a string start is not a number, so that segment drops (§∅)',
-        C([
-          [String(t0), t0 + H],
-          [t0 + 5 * H, t0 + 6 * H]
-        ]),
-        null
+        'a string start is not a number, so that segment drops, and the block counts it (§∅)',
+        JSON.stringify(
+          (function (r) {
+            return r && [r.n, r.nRefused, r.recordedSec];
+          })(
+            C([
+              [String(t0), t0 + H],
+              [t0 + 5 * H, t0 + 6 * H]
+            ])
+          )
+        ),
+        '[1,1,3600]'
       );
       var sdur = C([[t0, t0 + H], { startMs: t0 + 5 * H, durSec: '3600' }]);
       T.eq('a string durSec gives no end, so the segment stays an open point', sdur && (sdur.segments[1] || {}).durSec, null);
@@ -177642,7 +177716,7 @@
             endMs: Date.UTC(2026, 0, 1, 23, 0, 0)
           };
           var tlTick = tlHTML(recTick);
-          var winKey = '<span class="tl-leg"><span class="tl-leg-win"></span>recording window</span>';
+          var winKey = '<span class="tl-leg-win"></span>recording window</span>';
           T.ok('integrator · the legend names the bar that marks the recording window', tlTick.indexOf(winKey) >= 0, tlTick.replace(/<[^>]+>/g, '|').slice(0, 240));
           var tlNoEnd = tlHTML({ node: 'oxydex', file: 'a', events: [], t0Ms: recTick.t0Ms });
           T.ok(

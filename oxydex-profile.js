@@ -189,6 +189,14 @@ function upVO2category(vo2rel) {
   if (!vo2rel) return null;
   var age = UP.age || 45,
     sex = UP.sex || 'male';
+  /* The band depends on two facts that the profile can hold as defaults. The tier stays (reduced
+     knowledge annotates), and the printed label names each fact that nobody entered. */
+  var assumed = [];
+  if (upGivenBy('sex') !== 'entered') assumed.push('sex');
+  if (upGivenBy('age') !== 'entered') assumed.push('age');
+  var tier = function (cat, pct) {
+    return { cat: cat, pct: pct, assumed: assumed, label: cat + ' (' + pct + (assumed.length ? ' · ' + assumed.join(' and ') + ' assumed' : '') + ')' };
+  };
   // Thresholds: [Poor, Fair, Good, Excellent, Superior] upper bounds
   var t;
   if (sex === 'female') {
@@ -204,12 +212,12 @@ function upVO2category(vo2rel) {
     else if (age < 60) t = [25, 31, 36, 41, 48];
     else t = [21, 27, 32, 37, 44];
   }
-  if (vo2rel < t[0]) return { cat: 'Poor', pct: '<10th' };
-  if (vo2rel < t[1]) return { cat: 'Fair', pct: '10–25th' };
-  if (vo2rel < t[2]) return { cat: 'Good', pct: '25–50th' };
-  if (vo2rel < t[3]) return { cat: 'Excellent', pct: '50–75th' };
-  if (vo2rel < t[4]) return { cat: 'Superior', pct: '75–90th' };
-  return { cat: 'Elite', pct: '>90th' };
+  if (vo2rel < t[0]) return tier('Poor', '<10th');
+  if (vo2rel < t[1]) return tier('Fair', '10–25th');
+  if (vo2rel < t[2]) return tier('Good', '25–50th');
+  if (vo2rel < t[3]) return tier('Excellent', '50–75th');
+  if (vo2rel < t[4]) return tier('Superior', '75–90th');
+  return tier('Elite', '>90th');
 }
 
 function upPopAvg() {
@@ -550,8 +558,9 @@ function recomputeFromProfile() {
         n.vo2est.vo2High = +(_newVo2 + _see).toFixed(1);
         var _vc = upVO2category(_newVo2);
         if (_vc) {
-          n.vo2est.vo2Category = _vc.cat + ' (' + _vc.pct + ')';
+          n.vo2est.vo2Category = _vc.label;
           n.vo2est.vo2Pct = _vc.pct;
+          n.vo2est.vo2Assumed = _vc.assumed;
         }
       }
       // ── Karvonen zones + readiness (pass null rows — guard allows it now) ──

@@ -140,7 +140,12 @@
       } else if (typeof ev.envelopeRef !== 'string' || !ev.envelopeRef) {
         push('evidence.envelopeRef must be a non-empty string or null-with-reason');
       }
-      if (ev.inputHash !== null && ev.inputHash !== undefined && !HEX12.test(String(ev.inputHash))) push('evidence.inputHash must be a 12-hex content hash or null, got ' + ev.inputHash);
+      /* The reason field is `inputReason`, the name that the three emitters write and the Integrator reads. */
+      if (ev.inputHash === null || ev.inputHash === undefined) {
+        if (typeof ev.inputReason !== 'string' || !ev.inputReason) push('evidence.inputHash is null without evidence.inputReason — say why no content hash exists');
+      } else if (!HEX12.test(String(ev.inputHash))) {
+        push('evidence.inputHash must be a 12-hex content hash or null-with-reason, got ' + ev.inputHash);
+      }
     }
 
     // ── basis: per-instance derivation kind, NOT the ladder ──────────────────────────────────────

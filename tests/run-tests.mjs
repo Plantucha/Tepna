@@ -3948,7 +3948,7 @@ async function main() {
         /* `upGivenBy` joined the list 2026-11-30: the pop-avg caption's origin word is a top-level
            function, and the suite has to call it to prove a population default is never called
            "entered" (residue 2026-11-29-the-population-average-caption-calls-a-default-age-entered). */
-        return ['UP', 'allNights', '_upHRrest', 'upGivenBy'].indexOf(k) >= 0 ? ctx[k] : undefined;
+        return ['UP', 'allNights', '_upHRrest', 'upGivenBy', 'upVO2category'].indexOf(k) >= 0 ? ctx[k] : undefined;
       },
       set: function (k, v) {
         if (['UP', 'allNights', '_upHRrest'].indexOf(k) >= 0) ctx[k] = v;
