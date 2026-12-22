@@ -145,7 +145,7 @@ _BAD_PRODUCER = "producedBy must be {tool, commit[, commitReason]}"
         ),
         (
             {"criterion": {**CRIT, "direction": "within"}},
-            "criterion.threshold for 'within' must be a [lo, hi] pair",
+            "criterion.threshold for 'within' must be a finite [lo, hi] pair",
         ),
         ({"criterion": {**CRIT, "threshold": "1"}}, "criterion.threshold must be a finite number"),
         ({"result": [1]}, "result must be an object of measured quantities, or null"),
@@ -589,3 +589,34 @@ def test_a_threshold_reason_is_refused_beside_a_number_or_a_decided_status(statu
 def test_a_null_threshold_under_a_decided_status_is_no_number():
     with pytest.raises(ValueError, match="^criterion.threshold must be a finite number$"):
         _ok(status="FAIL", reason="r", criterion={**CRIT, "threshold": None})
+
+
+# ── a number JSON cannot carry ───────────────────────────────────────────────────────────────────────
+
+NON_FINITE = [float("nan"), float("inf"), float("-inf")]
+
+
+@pytest.mark.parametrize("x", NON_FINITE)
+def test_a_threshold_that_is_not_finite_is_refused(x):
+    with pytest.raises(ValueError, match="^criterion.threshold must be a finite number$"):
+        _ok(criterion={**CRIT, "threshold": x})
+    for pair in ([x, 1], [0, x]):
+        with pytest.raises(ValueError, match="'within' must be a finite"):
+            _ok(criterion={**CRIT, "direction": "within", "threshold": pair})
+
+
+@pytest.mark.parametrize("x", NON_FINITE)
+def test_a_result_names_the_place_of_a_number_that_is_not_finite(x):
+    for result, at in [
+        ({"n": x}, "result.n"),
+        ({"n": 1, "by": {"a": 0.5, "b": x}}, "result.by.b"),
+        ({"rows": [1, {"v": x}]}, "result.rows.1.v"),
+        ({"span": (0.0, x)}, "result.span.1"),
+    ]:
+        with pytest.raises(ValueError, match=f"^{re.escape(at)} is not a finite number"):
+            _ok(result=result)
+
+
+def test_a_finite_or_null_result_passes_at_every_depth():
+    o = _ok(result={"n": None, "by": {"a": 0.5, "s": "NaN", "t": True}, "rows": [1, [2.5, None]]})
+    assert json.loads(json.dumps(o, allow_nan=False)) == o
