@@ -663,7 +663,7 @@ def test_a_STREAM_WITH_NO_COALESCED_FRAME_SAYS_SO_AND_KEEPS_ITS_JITTER():
 # batch, against the 14.7 % maximum the census measured. A half-IQR cannot move until the dropped
 # residuals cross a quartile, and at the real share the same generator moves the value by 0.004 ms,
 # which no assertion can separate from the fix. The mechanism is the one the census measured.
-def _batched_rows(n=120, period=15.0, amp=5, batch_every=4):
+def _batched_rows(n=160, period=15.0, amp=5, batch_every=4):
     """A REAL device clock plus batched host delivery. Two frames share one host millisecond, so the
     pair before the batch carries the whole wait and the batched pair carries 0. Host time stays
     conserved, which is what a batch does and a dropped stamp does not."""
@@ -685,7 +685,7 @@ def test_a_ZERO_GAP_LEAVES_THE_VS_DEVICE_RESIDUAL_AND_ITS_PARTNER_STAYS():
     hd = [b[0] - a[0] for a, b in zip(rows, rows[1:])]
     dd = [(b[1] - a[1]) / 1e6 for a, b in zip(rows, rows[1:])]
     n_zero = sum(1 for d in hd if d == 0)
-    assert n_zero == 29, n_zero  # ANTI-VACUITY: the plant really batched that many pairs
+    assert n_zero == 39, n_zero  # ANTI-VACUITY: the plant really batched that many pairs
     old = jf._jitter_scale([h - d for h, d in zip(hd, dd)])
     new = jf._jitter_scale([h - d for h, d in zip(hd, dd) if h > 0])
     assert abs(r["jitter_ms"] - round(new, 3)) < 0.01, (r["jitter_ms"], new)
@@ -1003,3 +1003,36 @@ def test_WXT13_the_smallest_gap_lattice_meets_no_zero_multiple_so_multiples_only
     assert jf._lattice_fit(whole, min(whole)) == 1.0, "a stream of whole multiples passes the 0.99 bar"
     twin = [100.0] * 50 + [4000.0] * 51
     assert jf._lattice_fit(twin, 4000.0) == 51 / 101, "the coarse candidate MISSES its 50 short gaps"
+
+
+# ── U27-3 (Dipper #19466): the floor counts the gaps that the estimate reads ──
+
+
+def _batches(n_batches, per_batch, drawn, period=1000.0, amp=40.0):
+    """`n_batches * per_batch` frames, each batch stamped with ONE host time and +/-`amp` ms of jitter."""
+    rows = []
+    for i in range(n_batches * per_batch):
+        b = i // per_batch
+        host = (b * per_batch) * period + (amp if b % 2 else -amp)
+        rows.append((host, int(i * period * 1e6) + (0 if drawn else (i * i) % 9973 + 1)))
+    return rows
+
+
+@pytest.mark.parametrize("drawn", [True, False])
+def test_a_stream_of_a_few_BATCHES_has_no_jitter_whatever_its_frame_count(drawn):
+    """120 frames in 2 batches hold one measured gap. It read as 0 ms and set the night's floor."""
+    for n_batches in (1, 2, 3):
+        assert jf.stream_jitter(_batches(n_batches, 120 // n_batches, drawn)) is None, n_batches
+    r = jf.stream_jitter(_batches(120, 1, drawn))
+    assert r is not None and r["device_axis_drawn"] is drawn
+    assert (r["n_frames"], r["n_measured"], r["n_coalesced"]) == (120, 119, 0)
+    assert r["jitter_ms"] == pytest.approx(80.0, abs=0.01)
+
+
+def test_the_measured_gap_floor_is_ONE_BELOW_the_frame_floor():
+    """`MIN_FRAMES` single frames hold `MIN_FRAMES - 1` gaps and pass. One shared stamp more is refused."""
+    rows = _batches(jf.MIN_FRAMES, 1, False)
+    r = jf.stream_jitter(rows)
+    assert r is not None and r["n_measured"] == jf.MIN_FRAMES - 1
+    shared = [*rows[:-1], (rows[-2][0], rows[-1][1])]
+    assert jf.stream_jitter(shared) is None

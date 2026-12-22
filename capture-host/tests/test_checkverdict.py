@@ -368,3 +368,48 @@ def test_EVERY_BLOCKING_LABEL_check_sh_PASSES_HAS_A_ROW_HERE():
     known = set(C.CONTRACTS) | set(C.ADOPTED_OURS) | set(C.UNADOPTED_OURS)
     assert [leg for leg in legs if leg not in known] == [], f"blocking label(s) with no contract: {legs}"
     assert "plantleg" not in known, "CONTROL: a label this table has never seen must not read as known"
+
+
+def _third(status):
+    """An adopted child's object with a status outside PASS, FAIL and UNKNOWN."""
+    return {**unwired_obj("FAIL"), "status": status, "result": None if status == "NOT_APPLICABLE" else {"n": 1}}
+
+
+@pytest.mark.parametrize(
+    "status, rc, run, why",
+    [
+        ("SHORTFALL", 0, "SHORTFALL", "1 of 2 children fell short — unwired: exit 0 — its own object: SHORTFALL"),
+        ("SHORTFALL", 1, "SHORTFALL", "1 of 2 children fell short — unwired: exit 1 — its own object: SHORTFALL"),
+        (
+            "UNDERPOWERED",
+            0,
+            "UNKNOWN",
+            "a child left the run undecided — unwired: exit 0 — its own object: UNDERPOWERED",
+        ),
+        ("NOT_APPLICABLE", 0, "PASS", None),
+        (
+            "NOT_APPLICABLE",
+            1,
+            "UNKNOWN",
+            "a child left the run undecided — unwired: exit 1 contradicts its own NOT_APPLICABLE object",
+        ),
+    ],
+)
+def test_every_other_status_follows_the_table_of_the_contract(status, rc, run, why):
+    """U27-1 (Dipper #19466): SHORTFALL and UNDERPOWERED were in no list, so the run read PASS."""
+    v = ok(C.aggregate({"ruff": 0, "unwired": rc}, objects={"unwired": _third(status)}), run)
+    assert v["reason"] == why
+    r = v["result"]
+    assert (r["pass"], r["children"], r["shortfall"]) == (1, 2, int(run == "SHORTFALL"))
+    assert r["notApplicable"] == (["unwired"] if run == "PASS" else [])
+
+
+def test_a_shortfall_yields_to_a_FAIL_and_wins_over_an_UNKNOWN():
+    objs = {"unwired": _third("SHORTFALL")}
+    ok(C.aggregate({"ruff": 1, "unwired": 0}, objects=objs), "FAIL")
+    ok(C.aggregate({"ruff": 2, "unwired": 0}, objects=objs), "SHORTFALL")
+
+
+def test_a_status_the_table_does_not_name_is_never_green(monkeypatch):
+    monkeypatch.setattr(C, "child_status", lambda name, rc, obj: ("A_NEW_WORD", "said so"))
+    assert C.aggregate({"ruff": 0})["reason"] == "a child left the run undecided — ruff: said so"
