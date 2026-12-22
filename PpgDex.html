@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="b7f662b6a06f" data-compute-hash="3f5d74e9e056">
+<html lang="en" data-manifest-hash="e02e658c2855" data-compute-hash="3f5d74e9e056">
 <head>
 <!--
   PpgDex.src.html — Tepna
@@ -10,7 +10,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-0GsYtNX2HCsVGgm88Fl8lAeh+KYDGJDH/3nmZTTne0A=' 'sha256-1nyibnEr/5RpuJUBiDOr5BCNFdLciCDGP1a/rdcQ3Eg=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-5cxlMd7eVvHUvvxwcSPRTF/Ch5ga2TSym2p734ylWW0=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-B4+TSPtldCcuKazr3rG84DwnG8eLYrgt476Lzo/CWnQ=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-H0mLfMsqm9eZMsAm/o29JXIpK/nAjOKRO+LOeoocnPc=' 'sha256-L/hpKRjF0dHzJB4uTmAlYCw0EfBDMxGvq8dhqFB2/Os=' 'sha256-L1JhneqLXNWDCp35LTLw9ybmdhbSpEAy0nY7DeG/xoY=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-caprqyjwyDd3/dcOzRnn4M0u36sE0Z3tRIB3Gp1jq60=' 'sha256-gX/S4CrQLcHENOJMJZbKm2A+Qkrhalcbgw6twtRm8F4=' 'sha256-iY2duxuLdT+hg57thfQ6A7SnxtQJKifUpjDhhpW7x48=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-lQL3mqZR+23U1AytzsLBC9QZz1zZuTH93K75PnfdrQQ=' 'sha256-mXToF3oi3k0d8kBz/rJ+T0qeABEnMBvheTqSaLaNLFw=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-p61rFcZK2XfCYPejFdYmOAMTDf8uZF0NWpmOOt0f47s=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ=' 'sha256-xTzoL6vy1XNncIERGuxX3uPYIlD4W6oQZ/685WkLW54=' 'sha256-z9OjHF6Ppt7iIsMfxZSWc3WdPQ1vU4HezDbd1ODkkSM=' 'sha256-zdxR/kiUFzphpXB74HNm5ziW/J5KuE5Op/YMSMhjzUQ='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-0GsYtNX2HCsVGgm88Fl8lAeh+KYDGJDH/3nmZTTne0A=' 'sha256-1nyibnEr/5RpuJUBiDOr5BCNFdLciCDGP1a/rdcQ3Eg=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-5cxlMd7eVvHUvvxwcSPRTF/Ch5ga2TSym2p734ylWW0=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-B4+TSPtldCcuKazr3rG84DwnG8eLYrgt476Lzo/CWnQ=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-H0mLfMsqm9eZMsAm/o29JXIpK/nAjOKRO+LOeoocnPc=' 'sha256-HHYiaawwT01YCbFGNtXHp4CeT0jCbrbR0WRcHH6+1FI=' 'sha256-L/hpKRjF0dHzJB4uTmAlYCw0EfBDMxGvq8dhqFB2/Os=' 'sha256-L1JhneqLXNWDCp35LTLw9ybmdhbSpEAy0nY7DeG/xoY=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-OUsLL9oYsI+a7YiqED/iTldzo66kIb6RXNqgdZwkOM4=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-gX/S4CrQLcHENOJMJZbKm2A+Qkrhalcbgw6twtRm8F4=' 'sha256-iY2duxuLdT+hg57thfQ6A7SnxtQJKifUpjDhhpW7x48=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-lQL3mqZR+23U1AytzsLBC9QZz1zZuTH93K75PnfdrQQ=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-p61rFcZK2XfCYPejFdYmOAMTDf8uZF0NWpmOOt0f47s=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ=' 'sha256-xTzoL6vy1XNncIERGuxX3uPYIlD4W6oQZ/685WkLW54=' 'sha256-z9OjHF6Ppt7iIsMfxZSWc3WdPQ1vU4HezDbd1ODkkSM=' 'sha256-zdxR/kiUFzphpXB74HNm5ziW/J5KuE5Op/YMSMhjzUQ='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>PpgDex — Raw Optical-Pulse Analyzer · v3.13.0</title>
@@ -26757,12 +26757,20 @@ __exports.PPGUI = window.PPGUI;
      The chip read 4 / 1 / 0.4 here, which no source gives, so one index graded two ways on one page.
      The words are the guide's too. A low index alone does not say "poor contact": a worn wrist record
      with real beats often reads under 0.5. Absent contact is the DSP's verdict (`hrvRefusal`), which has
-     its own limit and its own site rule, and the hero chip names it from there. */
-  function perfusionBand(pi) {
-    if (pi == null) return { sev: 'neutral', txt: '—' };
-    if (pi >= 2) return { sev: 'ok', txt: 'strong' };
-    if (pi >= 0.5) return { sev: 'warn', txt: 'weak' };
-    return { sev: 'bad', txt: 'very weak' };
+     its own limit and its own site rule, and the hero chip names it from there.
+     THE BANDS ARE FOR A FINGER RECORD ONLY. A reflectance record of another site reads on another
+     scale, and no published band exists for this index there: Charlton 2025 and Ricci 2026 report
+     wrist values and give no contact limit. Such a record keeps its value, takes no grade, and `why`
+     names the reason. No band is fitted to our own nights. An unknown site takes no grade either. */
+  function perfusionBand(pi, site) {
+    if (pi == null) return { sev: 'neutral', txt: '—', why: null };
+    if (site !== 'finger') {
+      const why = site ? 'no published ' + String(site).replace(/-/g, ' ') + ' band' : 'site unknown, no band';
+      return { sev: 'neutral', txt: pi + '% · not graded, ' + why, why: why };
+    }
+    if (pi >= 2) return { sev: 'ok', txt: 'strong', why: null };
+    if (pi >= 0.5) return { sev: 'warn', txt: 'weak', why: null };
+    return { sev: 'bad', txt: 'very weak', why: null };
   }
 
   function personalize(r) {
@@ -26865,7 +26873,7 @@ __exports.PPGUI = window.PPGUI;
     else if (ratio >= 0.85) ageNote = `rMSSD ${r.dispRm} ms is <b>about typical</b> for age ${p.age} (~${r.expRmssd} ms expected).`;
     else ageNote = `rMSSD ${r.dispRm} ms is <b>below</b> the ~${r.expRmssd} ms typical for age ${p.age} — watch recovery &amp; load.`;
     ageNote += ` <span style="opacity:.75">Derived from wrist <b>PPI</b> (optical pulse intervals), not ECG RR — validated against the device's own PP-intervals.</span>`;
-    const pb = perfusionBand(r.perfusionIndex);
+    const pb = perfusionBand(r.perfusionIndex, r.site);
     const subs = [
       { v: r.dispRm, fmt: (v) => v.toFixed(0), label: 'rMSSD', cls: (v) => (!r.ageEntered ? 'neutral' : v >= r.expRmssd ? 'ok' : v > r.expRmssd * 0.7 ? 'warn' : 'bad') },
       { v: r.dispSd, fmt: (v) => v.toFixed(0), label: 'SDNN', cls: (v) => (v > 50 ? 'ok' : v > 35 ? 'warn' : 'bad') },
@@ -26890,7 +26898,7 @@ __exports.PPGUI = window.PPGUI;
         chips += `<div class="readiness-zone-chip ${c}">${a} HRV ${mom > 1.05 ? 'recovering' : mom > 0.9 ? 'steady' : 'declining'}</div>`;
       }
     }
-    chips += `<div class="readiness-zone-chip ${pb.sev === 'neutral' ? 'warn' : pb.sev}">Perfusion · ${r.hrvRefusal === 'no-pulse-contact' ? 'no pulse contact' : pb.txt}</div>`;
+    chips += `<div class="readiness-zone-chip ${pb.sev === 'neutral' && !pb.why ? 'warn' : pb.sev}">Perfusion · ${r.hrvRefusal === 'no-pulse-contact' ? 'no pulse contact' : pb.txt}</div>`;
     chips += `<div class="readiness-zone-chip ${pctClsDown(r.motionRejectedPct, 10, 30)}">${pctTxt(r.motionRejectedPct)} motion-rejected</div>`;
     chips += r.hrvRefusal
       ? `<div class="readiness-zone-chip bad">not analyzable · no pulse contact</div>`
@@ -26957,9 +26965,10 @@ __exports.PPGUI = window.PPGUI;
     const eb = (l) => (typeof bdg === 'function' ? bdg(l) : '');
     const f = (lbl, sub, val, unit, cls) =>
       `<div class="proj-factor"><span>${eb(lbl)}${lbl} <span style="opacity:.55">${sub}</span></span><span class="pf-val cv-${cls}">${val != null && !isNaN(val) ? val + ' ' + unit : '—'}</span></div>`;
-    const st = (lbl, val, unit, cls) =>
-      `<div class="proj-stat ps-${cls}"><span class="ps-label">${lbl}${eb(lbl)}</span><span class="ps-val">${val != null && !isNaN(val) ? val : '—'}<span class="ps-unit">${unit}</span></span></div>`;
-    const piSev = pi == null ? 'neutral' : pi >= 4 ? 'good' : pi >= 1 ? 'warn' : 'bad';
+    const st = (lbl, val, unit, cls, note) =>
+      `<div class="proj-stat ps-${cls}"><span class="ps-label">${lbl}${eb(lbl)}${note ? ` <span style="opacity:.55">${note}</span>` : ''}</span><span class="ps-val">${val != null && !isNaN(val) ? val : '—'}<span class="ps-unit">${unit}</span></span></div>`;
+    const piBand = perfusionBand(pi, r.site);
+    const piSev = piBand.why ? 'neutral' : piBand.sev === 'ok' ? 'good' : piBand.sev === 'neutral' ? 'warn' : piBand.sev;
     host.innerHTML =
       `<div class="proj-card ${sev}">` +
       `<div class="proj-header"><span class="proj-icon">🩸</span><span class="proj-title">HRV Bench · PPI Time-Domain</span>` +
@@ -26977,7 +26986,7 @@ __exports.PPGUI = window.PPGUI;
       `</div>` +
       `<div class="proj-extra">` +
       st('pNN50', pn, '%', pn >= 15 ? 'good' : pn >= 3 ? 'warn' : 'bad') +
-      st('Perfusion', pi != null ? pi.toFixed(1) : null, '%', piSev === 'neutral' ? 'warn' : piSev) +
+      st('Perfusion', pi != null ? pi.toFixed(1) : null, '%', piSev, piBand.why) +
       `</div>` +
       `<div class="proj-subline" style="margin-top:auto;opacity:.8">Validated HRV bench from optical PPI — RMSSD · SDNN · Poincaré SD1/SD2 · pNN50 (Task Force 1996; Schäfer 2013). ${r.ageEntered ? '' : 'Bench bands use a flat 30 ms because no age is entered. '}The reference-grade autonomic summary.</div>` +
       `</div>`;
@@ -29799,7 +29808,7 @@ const { PPGUI } = __require('ppgdex-render.js');
        now referenced to that pedestal, so the number moves onto the published bands instead of the
        bands moving onto the number, and no new cut point is invented here. The table itself is
        `PPGProfile.perfusionBand`, which the hero chip and the morphology row read too. */
-    const pb = window.PPGProfile.perfusionBand(r.perfusionIndex).sev;
+    const pb = window.PPGProfile.perfusionBand(r.perfusionIndex, r.site);
     const hrvVerdictSub = r.hrvRefusal === 'no-pulse-contact' ? 'refused · no pulse contact' : r.hrvLowConfidence ? 'low confidence' : null;
     // ANS Age REMOVED 2026-06-21 (external-review WP-A)
     const items = [
@@ -29833,7 +29842,7 @@ const { PPGUI } = __require('ppgdex-render.js');
         sub: r.tier === 'ultra-short' ? 'needs ≥5min' : r.sdnnRobust != null ? 'robust · per-5-min median' : '≥50 good',
         s: r.tier === 'ultra-short' ? 'neutral' : sc(r.sdnnRobust != null ? r.sdnnRobust : r.sdnn, 50, 30)
       },
-      { l: 'Perfusion Idx', v: r.perfusionIndex == null ? '—' : r.perfusionIndex + '%', sub: 'AC/DC · contact', s: pb },
+      { l: 'Perfusion Idx', v: r.perfusionIndex == null ? '—' : r.perfusionIndex + '%', sub: pb.why ? 'AC/DC · ' + pb.why : 'AC/DC · contact', s: pb.sev },
       {
         l: 'Motion-rejected',
         v: pctTxt(r.motionRejectedPct),
@@ -30409,6 +30418,7 @@ const { PPGUI } = __require('ppgdex-render.js');
       ['DFA α1', r.dfa1, '', '0.9–1.2 healthy', r.dfa1 == null ? '' : r.dfa1 >= 0.9 && r.dfa1 <= 1.2 ? 'ok' : 'warn'],
       ['SampEn', r.sampen, '', 'complexity']
     ]);
+    const morphPb = window.PPGProfile.perfusionBand(r.morph ? r.morph.perfusionIndexPct : null, r.site);
     if (r.morph)
       html += sec('Pulse-wave morphology', [
         ['Rise time', r.morph.riseTimeMs, 'ms', 'foot→systolic'],
@@ -30425,7 +30435,7 @@ const { PPGUI } = __require('ppgdex-render.js');
         ['Reflection index', r.morph.reflectionIndex, '', 'wave reflection'],
         ['SDPPG b/a', r.morph.sdppgBA, '', 'stiffness/aging (Takazawa)'],
         ['Aging index', r.morph.sdppgAGI, '', '(b−c−d−e)/a'],
-        ['Perfusion index', r.morph.perfusionIndexPct, '%', 'AC/DC', r.morph.perfusionIndexPct == null ? '' : window.PPGProfile.perfusionBand(r.morph.perfusionIndexPct).sev]
+        ['Perfusion index', r.morph.perfusionIndexPct, '%', morphPb.why ? 'AC/DC · ' + morphPb.why : 'AC/DC', r.morph.perfusionIndexPct == null || morphPb.why ? '' : morphPb.sev]
       ]);
     html += sec('Quality', [
       ['Analyzable', r.analyzablePct, '%', r.hrvRefusal ? 'no pulse contact' : pctAbsent(r.analyzablePct) ? 'no beats detected' : '', pctCls(r.analyzablePct, 90, 75)],
