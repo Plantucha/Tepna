@@ -479,3 +479,19 @@ def test_the_undo_prints_when_the_read_after_the_write_gets_no_reply(monkeypatch
     out = capsys.readouterr().out
     assert ring.cfg[7] == 1 and "write state UNKNOWN" in out
     assert out.count("  restore with: --set brightness 0\n") == 1
+
+
+def test_the_undo_is_flushed_before_the_write(monkeypatch):
+    """The write can end the link and the run with it, so the before-value must be out of the buffer first."""
+    ring = _Ring()
+    _install(monkeypatch, ring)
+    printed = []
+
+    def spy(*a, **kw):
+        printed.append((a, kw, bytes(ring.cfg)))
+
+    before = bytes(ring.cfg)
+    monkeypatch.setattr(rc, "print", spy, raising=False)
+    assert _run(rc.run_set("MAC", "motor", 80)) == 0
+    (line,) = [p for p in printed if p[0] and str(p[0][0]).startswith("  restore with")]
+    assert line == (("  restore with: --set motor 60",), {"flush": True}, before)

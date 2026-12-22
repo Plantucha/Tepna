@@ -253,7 +253,7 @@ def make_client_class(base, plan: Plan, truth: TruthWriter, now):
                 return await super().start_notify(char, callback, *a, **kw)
 
             def wrapped(sender, data):
-                idx = next(frame_index[self._inj_address.upper()])
+                idx = next(frame_index[self._inj_address.casefold()])
                 out = inject(plan, truth, self._inj_address, bytes(data), idx, now())
                 if out is not None:
                     callback(sender, bytearray(out))
@@ -274,7 +274,7 @@ def _leads_outside(value: str, root: str) -> bool:
     return not any(path == r or path.startswith(r.rstrip("/") + "/") for r in (root, "/dev"))
 
 
-def _drop_outside_paths(node, root: str, where: str, dropped: list[str]):
+def _drop_outside_paths(node, root: str, dropped: list[str], where: str = ""):
     """Take each path that leads out of `root` out of a config tree, and name its key in `dropped`."""
     if isinstance(node, dict):
         kept = {}
@@ -283,10 +283,10 @@ def _drop_outside_paths(node, root: str, where: str, dropped: list[str]):
             if isinstance(v, str) and _leads_outside(v, root):
                 dropped.append(name)
             else:
-                kept[k] = _drop_outside_paths(v, root, name, dropped)
+                kept[k] = _drop_outside_paths(v, root, dropped, name)
         return kept
     if isinstance(node, list):
-        return [_drop_outside_paths(v, root, f"{where}[{n}]", dropped) for n, v in enumerate(node)]
+        return [_drop_outside_paths(v, root, dropped, f"{where}[{n}]") for n, v in enumerate(node)]
     return node
 
 
@@ -304,7 +304,7 @@ def derive_config(cfg: dict, root: str, dropped: list[str] | None = None) -> dic
     the daemon uses its default below `root`. `dropped` receives the name of each key that went out."""
     out = json.loads(json.dumps(cfg))  # a deep copy with no shared references into the daemon's dict
     out["root"] = root  # first, so that `dropped` names only the paths that `root` alone does not move
-    out = _drop_outside_paths(out, root, "", [] if dropped is None else dropped)
+    out = _drop_outside_paths(out, root, [] if dropped is None else dropped)
     out["alerts"] = {**(out.get("alerts") or {}), "enabled": False, "webhook_url": ""}
     if "board_webhook_url" in out["alerts"]:
         out["alerts"]["board_webhook_url"] = ""
@@ -343,7 +343,7 @@ def build(argv: list[str]) -> tuple[Plan, str, dict, argparse.Namespace]:
     )
     ap.add_argument("--drop-p", type=float, default=0.0, help="target 4: per-frame loss probability in [0, 1)")
     ap.add_argument("--seed", type=int, default=1, help="target 4: the loss sequence's seed")
-    ap.add_argument("--instance", default=None, help="passed to capture.py --instance")
+    ap.add_argument("--instance", help="passed to capture.py --instance")
     ap.add_argument("--dry-run", action="store_true", help="refuse or print the plan and derived config; run nothing")
     a = ap.parse_args(argv)
     import yaml

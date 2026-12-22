@@ -511,3 +511,10 @@ def test_a_usb_port_with_a_newline_is_refused(value):
 def test_a_json_true_is_not_a_number_of_minutes(value):
     with pytest.raises(dc.VerbError, match="whole number"):
         dc.coerce_minutes(value)
+
+
+def test_the_output_of_the_helper_is_read_as_utf8_and_a_bad_byte_does_not_stop_it():
+    r = _Ran(0, "ok")
+    dc.run("restart", runner=r, timeout=5.0)
+    want = {"capture_output": True, "text": True, "encoding": "utf-8", "errors": "replace", "timeout": 5.0}
+    assert r.kw == want

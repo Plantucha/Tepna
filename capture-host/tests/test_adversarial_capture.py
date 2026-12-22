@@ -745,3 +745,142 @@ def test_no_probe_of_the_environment_reaches_the_daemon(tmp_path, monkeypatch):
     assert seen == {"PMD_FRAME_PROBE": None, "OXYII_PPG_PROBE": None}
     for block, want in (({"path": "probe.jsonl", "max_frames": 5}, {"max_frames": 5}), (None, {})):
         assert A.derive_config({"pmd_probe": block}, "/r")["pmd_probe"] == want
+
+
+# ── the command line, the written config and the printed lines ─────────────────────────────────────
+_ARGS = ["--device", "AA:BB:CC:DD:EE:01", "--drop-p", "0.2"]
+
+
+def _calls(monkeypatch, module, name, real):
+    """Put a recorder in front of one builtin of `module`, and return the list of its calls."""
+    seen = []
+
+    def spy(*a, **kw):
+        seen.append((a, kw))
+        return real(*a, **kw)
+
+    monkeypatch.setattr(module, name, spy, raising=False)
+    return seen
+
+
+def test_the_help_states_the_purpose_and_each_option(capsys, monkeypatch):
+    monkeypatch.setenv("COLUMNS", "400")  # argparse folds a long line inside a word at a hyphen
+    with pytest.raises(SystemExit) as stop:
+        A.build(["--help"])
+    assert stop.value.code == 0
+    text = " ".join(capsys.readouterr().out.split())
+    for said in (
+        "KNOWN-CLOCK injector: a capture run with a known perturbation, into a separate root",
+        "the daemon's config; its root is what this refuses",
+        f"adversarial output root (default {A.DEFAULT_ROOT}); must not overlap production",
+        "BLE address to perturb (repeatable; address only)",
+        "target 1: constant device-clock offset, ms (may be negative)",
+        "target 4: per-frame loss probability in [0, 1)",
+        "target 4: the loss sequence's seed",
+        "passed to capture.py --instance",
+        "refuse or print the plan and derived config; run nothing",
+    ):
+        assert said in text, said
+
+
+def test_the_config_defaults_to_the_one_beside_the_command_and_is_read_as_utf8(tmp_path, monkeypatch):
+    _cfg(tmp_path)
+    monkeypatch.chdir(tmp_path)
+    opened = _calls(monkeypatch, A, "open", open)
+    plan, _root, _cfg_out, a = A.build([*_ARGS, "--root", str(tmp_path / "adversarial")])
+    assert opened == [(("config.yaml",), {"encoding": "utf-8"})]
+    assert plan.seed == 1 and a.instance is None
+
+
+def test_a_seed_that_is_not_a_whole_number_is_refused_by_the_command_line(tmp_path, capsys):
+    with pytest.raises(SystemExit) as stop:
+        A.build([*_ARGS, "--config", _cfg(tmp_path), "--seed", "x"])
+    assert stop.value.code == 2
+    assert "argument --seed: invalid int value" in capsys.readouterr().err
+
+
+def test_a_dry_run_prints_the_plan_with_one_space_of_indent(tmp_path, capsys):
+    root = str(tmp_path / "adversarial")
+    argv = [*_ARGS, "--config", _cfg(tmp_path), "--root", root]
+    plan, _root, cfg, _a = A.build(argv)
+    assert A.run([*argv, "--dry-run"]) == 0
+    assert capsys.readouterr().out == json.dumps({"root": root, "plan": plan.as_dict(), "config": cfg}, indent=1) + "\n"
+
+
+@pytest.mark.parametrize("fed", [50, 0])
+def test_a_run_names_its_files_in_utc_and_prints_each_line_at_once(tmp_path, monkeypatch, fed):
+    """The box runs in a local zone, so a stamp that ends in `Z` must not be its wall time. Each line is
+    flushed, because the night behind it lasts for hours and can be killed."""
+    import time
+    import types
+
+    import yaml
+
+    fake_bleak = types.SimpleNamespace(BleakClient=_FakeClient)
+
+    async def fake_main():
+        await _feed(fake_bleak.BleakClient, "AA:BB:CC:DD:EE:01", fed)
+
+    monkeypatch.setitem(sys.modules, "bleak", fake_bleak)
+    monkeypatch.setitem(sys.modules, "capture", types.SimpleNamespace(main=fake_main, _now=lambda: NOW))
+    monkeypatch.setenv("TZ", "Asia/Tokyo")
+    time.tzset()
+    try:
+        printed = _calls(monkeypatch, A, "print", lambda *a, **kw: None)
+        opened = _calls(monkeypatch, A, "open", open)
+        dumped = _calls(monkeypatch, yaml, "safe_dump", yaml.safe_dump)
+        root = str(tmp_path / "adversarial")
+        before = _dt.datetime.now(_dt.timezone.utc).replace(microsecond=0)
+        code = A.run([*_ARGS, "--config", _cfg(tmp_path), "--root", root])
+        after = _dt.datetime.now(_dt.timezone.utc)
+    finally:
+        monkeypatch.delenv("TZ")
+        time.tzset()
+    truth, cfg = (os.path.join(root, f) for f in sorted(os.listdir(root)))
+    stamp = re.search(r"-(\d{8}T\d{6}Z)\.yaml$", cfg)[1]
+    at = _dt.datetime.strptime(stamp, "%Y%m%dT%H%M%SZ").replace(tzinfo=_dt.timezone.utc)
+    assert before <= at <= after
+    assert ((cfg, "w"), {"encoding": "utf-8"}) in opened
+    assert [kw for _a, kw in dumped] == [{"sort_keys": False}]
+    keys = [ln.split(":")[0] for ln in open(cfg).read().splitlines() if ln[:1].isalpha()]
+    assert keys == ["root", "devices", "alerts", "cpap"], "the order of the daemon's own config"
+    rows = len(open(truth).read().splitlines()) - 1
+    plan = json.dumps(A.Plan(["AA:BB:CC:DD:EE:01"], drop_p=0.2, seed=1).as_dict())
+    want = [
+        ((f"adversarial capture → {root}\n  plan  {plan}\n  truth {truth}",), {"flush": True}),
+        ((f"  injected frames recorded: {rows}",), {"flush": True}),
+    ]
+    if not fed:
+        nothing = "  NOTHING INJECTED: no frame of a planned device changed"
+        want.append(((nothing,), {"file": sys.stderr, "flush": True}))
+    assert printed == want
+    assert code == (0 if fed else A.EXIT_NOTHING_INJECTED)
+
+
+@pytest.mark.parametrize("root", ["/x", "/x/", "/dataX/"])
+def test_a_path_below_the_root_stays_however_the_root_ends(root):
+    assert not A._leads_outside(root.rstrip("/") + "/night", root)
+    assert A._leads_outside(root.rstrip("/") + "beside/night", root)
+
+
+def test_a_block_that_is_switched_off_keeps_its_other_keys():
+    cfg = {
+        "archive": {"enabled": True, "days": 3, "copy": {"enabled": True, "hour": 4}},
+        "seal": {"enabled": True, "every": 5},
+        "stitch": {"out": "/srv/elsewhere"},
+    }
+    out = A.derive_config(cfg, "/r")
+    assert out["archive"] == {"enabled": False, "days": 3, "copy": {"enabled": False, "hour": 4}}
+    assert out["seal"] == {"enabled": False, "every": 5}
+    assert out["stitch"] == {}, "an outside path goes out also when the caller asks for no list"
+
+
+def test_the_daemon_gets_the_sender_of_each_frame(tmp_path):
+    plan = A.Plan(["AA:BB:CC:DD:EE:01"], offset_ns=500)
+    truth = A.TruthWriter(str(tmp_path / "t.jsonl"), plan, NOW)
+    client = A.make_client_class(_FakeClient, plan, truth, lambda: NOW)("AA:BB:CC:DD:EE:01")
+    senders = []
+    asyncio.run(client.start_notify(pmd.PMD_DATA, lambda sender, _data: senders.append(sender)))
+    client.notifies[pmd.PMD_DATA](7, bytearray(frame(pmd.ECG, 100)))
+    truth.close()
+    assert senders == [7]
