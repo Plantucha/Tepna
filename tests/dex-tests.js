@@ -165128,6 +165128,209 @@
       } else T.skip('motiondex-render.js source available', 'source text not wired in this lane');
     });
 
+    /* ════ MotionDex: the device counter against the host clock, and the rate past the head ════
+     Three defects of one parser. A counter that stood still while rows arrived shortened the night and
+     folded the rest of it into one epoch. A counter that stepped back left every later row at a negative
+     position. And the sample rate came from the first 4000 rows alone. Each leg fails on the old code, and
+     each has a control that keeps its number. */
+    group('MotionDex device counter — lost time refuses by name, a backward step re-anchors, the rate reads the whole stream', 'motiondex-dsp · clock · counter-loss', function (T) {
+      var MD = env.MOTIONDSP;
+      if (!(MD && typeof MD.compute === 'function' && typeof MD.parseSensorXYZ === 'function')) {
+        T.skip('MOTIONDSP.compute + parseSensorXYZ available', 'motiondex-dsp not wired in this lane');
+        return;
+      }
+      var T0 = Date.UTC(2026, 5, 10, 22, 0, 0),
+        HZ = 25;
+      /* `dev(sec)` and `host(sec)` give each clock in seconds at true time `sec`; a null host is no stamp. */
+      function stream(secs, dev, host, times) {
+        var lines = ['Phone timestamp;sensor timestamp [ns];X [mg];Y [mg];Z [mg]'];
+        var at = times || [];
+        if (!times) for (var k = 0; k < secs * HZ; k++) at.push(k / HZ);
+        at.forEach(function (sec, i) {
+          var h = host ? host(sec) : sec,
+            r = Math.round(22 * Math.sin((2 * Math.PI * 15 * sec) / 60)) + ((i * 37) % 11);
+          lines.push(
+            (h == null ? '' : new Date(T0 + Math.round(h * 1000)).toISOString().slice(0, 23)) +
+              ';' +
+              (BigInt(599628000000) * 1000000n + BigInt(Math.round(dev(sec) * 1e6)) * 1000n) +
+              ';' +
+              (20 + r) +
+              ';' +
+              (-30 + r) +
+              ';' +
+              (1000 + r)
+          );
+        });
+        return lines.join('\n');
+      }
+      var same = function (s) {
+        return s;
+      };
+      function brief(x) {
+        return JSON.stringify({ h: x && x.hasData, r: x && x.reason });
+      }
+      var REFUSED = '{"h":false,"r":"counter-lost-time"}';
+
+      // ── 1 · a counter that stands still while rows arrive ─────────────────────────────────────
+      var frozen = stream(300, function (s) {
+        return Math.min(s, 60);
+      });
+      var fr = MD.parseSensorXYZ(frozen);
+      T.ok('the parser counts the time the counter lost, about 240 s', !!fr._counterLoss && Math.abs(fr._counterLoss.lostMs - 240000) < 3000, JSON.stringify(fr._counterLoss));
+      T.eq('…and it is no resync', fr._clockResyncs, undefined);
+      var both = MD.compute({ acc: frozen, chestAcc: frozen });
+      T.eq('a night whose every counter lost time has no duration', both.durSec, null);
+      T.eq('…the position block refuses by name', brief(both.position), REFUSED);
+      T.eq('…the activity block too', brief(both.activity), REFUSED);
+      T.eq('…and the effort block', brief(both.effort), REFUSED);
+      T.eq('…and the breathing tracker, called directly', brief(MD.respiratoryRate(fr, T0, 'mg', {})), REFUSED);
+      var bx = MD.buildNodeExport(both).recording;
+      T.eq('the export says why its duration is null', JSON.stringify([bx.durSec, bx.durSecReason]), '[null,"counter-lost-time"]');
+      T.eq('…and names each stream', JSON.stringify((bx.counterLoss || []).map((c) => c.stream)), '["acc","chestAcc"]');
+      var good = stream(300, same);
+      var mixed = MD.compute({ acc: frozen, chestAcc: good });
+      T.eq('one good stream beside it still gives the duration', mixed.durSec, 300);
+      T.eq('…its own blocks stand', mixed.position.hasData, true);
+      T.eq('…and the lost stream still refuses', brief(mixed.activity), REFUSED);
+      T.eq('…with no reason beside a duration that is there', MD.buildNodeExport(mixed).recording.durSecReason, null);
+      var cov = mixed.sqCensus.streams;
+      T.eq('the coverage of the lost stream has no denominator', JSON.stringify([cov.acc.expected, cov.acc.spanSec, cov.acc.counterLost]), '[null,null,true]');
+      T.ok('…and the good one keeps its own', cov.chestAcc.expected > 7000 && cov.chestAcc.counterLost === false, JSON.stringify(cov.chestAcc.expected));
+      // a slow counter, at a rate the axis refuses: 0.6 of real time
+      var slow = MD.parseSensorXYZ(
+        stream(300, function (s) {
+          return 0.6 * s;
+        })
+      );
+      T.ok('a counter at 0.6 of real time lost 120 s of 300', !!slow._counterLoss && Math.abs(slow._counterLoss.lostMs - 120000) < 3000, JSON.stringify(slow._counterLoss));
+
+      // ── controls: none of these lost time ─────────────────────────────────────────────────────
+      function lossOf(text) {
+        return MD.parseSensorXYZ(text)._counterLoss;
+      }
+      T.eq('CONTROL · a clean stream', lossOf(good), undefined);
+      T.eq('CONTROL · …and its export carries no new key', 'counterLoss' in MD.buildNodeExport(MD.compute({ acc: good })).recording, false);
+      T.eq('CONTROL · a stop of 50 s, under the bound', lossOf(stream(300, (s) => (s < 60 ? s : s < 110 ? 60 : s - 50))), undefined);
+      T.eq(
+        'CONTROL · a drift of 1 % over 3 h, which the host axis corrects',
+        lossOf(
+          stream(
+            0,
+            (s) => 0.99 * s,
+            null,
+            Array.from({ length: 10800 }, (_, i) => i)
+          )
+        ),
+        undefined
+      );
+      T.eq('CONTROL · a host clock that jumps one hour forward', lossOf(stream(300, same, (s) => (s < 150 ? s : s + 3600))), undefined);
+      T.eq('CONTROL · a host clock that jumps one hour back', lossOf(stream(300, same, (s) => (s < 150 ? s : s - 3600))), undefined);
+      T.eq(
+        'CONTROL · a dropout of ten minutes on both clocks',
+        lossOf(
+          stream(
+            300,
+            (s) => (s < 150 ? s : s + 600),
+            (s) => (s < 150 ? s : s + 600)
+          )
+        ),
+        undefined
+      );
+      T.eq('CONTROL · rows in packets of 36 that share one host stamp', lossOf(stream(900, same, (s) => Math.ceil((s * HZ + 1) / 36) * (36 / HZ))), undefined);
+      T.eq('CONTROL · stamps that lag ten seconds each other minute and then catch up lose nothing', lossOf(stream(1500, same, (s) => (Math.floor(s / 60) % 2 ? s + 10 : s))), undefined);
+      T.eq(
+        'CONTROL · a stream with no host stamp has nothing to compare',
+        lossOf(
+          stream(
+            300,
+            (s) => Math.min(s, 60),
+            () => null
+          )
+        ),
+        undefined
+      );
+
+      // ── 2 · a counter that steps back ─────────────────────────────────────────────────────────
+      var back = MD.parseSensorXYZ(stream(300, (s) => (s < 100 ? s : s - 5000)));
+      T.eq('a backward step is one resync', (back._clockResyncs || []).length, 1);
+      T.approx('…with its sign', back._clockResyncs[0].deviceStepMs, -4999960, 50);
+      T.approx('…and the axis goes on from the host', back[back.length - 1].relNs / 1e9, 300, 0.2);
+      T.eq('…so no time is lost', back._counterLoss, undefined);
+      var backSum = MD.compute({ acc: stream(300, (s) => (s < 100 ? s : s - 5000)) });
+      T.eq('the night keeps its whole duration', backSum.durSec, 300);
+      T.eq('…and its export counts one resync', MD.buildNodeExport(backSum).recording.timing.resyncs, 1);
+      var blind = MD.parseSensorXYZ(
+        stream(
+          300,
+          (s) => (s < 100 ? s : s - 5000),
+          () => null
+        )
+      );
+      T.eq('with no host stamp the step is found too, and its gap is not measured', JSON.stringify((blind._clockResyncs || []).map((c) => c.phoneDeltaMs)), '[null]');
+      T.approx('…and the axis goes on from the row before', blind[blind.length - 1].relNs / 1e9, 300, 0.2);
+      // rows out of order: both clocks go back together
+      var order = [];
+      for (var q = 0; q < 300 * HZ; q++) order.push(q / HZ);
+      var moved = order.slice(5000, 7500).concat(order.slice(0, 5000));
+      T.eq('CONTROL · rows that arrive out of order move both clocks, so nothing stepped', MD.parseSensorXYZ(stream(0, same, null, moved))._clockResyncs, undefined);
+      T.eq('CONTROL · a backward step under the bound is no resync', MD.parseSensorXYZ(stream(300, (s) => (s < 100 ? s : s - 50)))._clockResyncs, undefined);
+
+      // ── 3 · the rate past the first 4000 rows ─────────────────────────────────────────────────
+      var t2 = [],
+        tt = 0;
+      for (var r2 = 0; r2 < 30000; r2++) {
+        t2.push(tt);
+        tt += r2 < 6000 ? 0.04 : 0.02;
+      }
+      var act = MD.compute({ acc: stream(0, same, null, t2) }).activity;
+      T.approx('a stream that goes from 25 to 50 Hz has the rate of most of its rows', act.hz, 50, 1);
+      T.eq('…and names both rates', JSON.stringify(act.hzRange), '{"lo":25,"hi":50}');
+      var tail = MD.compute({
+        acc: stream(
+          0,
+          same,
+          null,
+          t2.map((_, i) => (i < 28500 ? i * 0.04 : 28500 * 0.04 + (i - 28500) * 0.02))
+        )
+      }).activity;
+      T.approx('a change near the end leaves the rate of the rest', tail.hz, 25, 0.5);
+      T.eq('…and is still named', JSON.stringify(tail.hzRange), '{"lo":25,"hi":50}');
+      var steady = MD.compute({ acc: stream(1200, same) }).activity;
+      T.eq('CONTROL · a steady stream carries no range', 'hzRange' in steady, false);
+      T.approx('CONTROL · …and keeps its rate', steady.hz, HZ, 0.1);
+
+      // ── 4 · one export states one seam count ──────────────────────────────────────────────────
+      var none = MD.buildNodeExport(backSum).recording;
+      T.eq('with no sidecar the timing block has no seam count, although the parser found a step', none.timing.seams, null);
+      T.eq('…as the validity block says', none.validity.seams, null);
+      var tb = MD.buildNodeExport(Object.assign({}, backSum, { seams: Object.assign({}, backSum.seams, { seams: 3, reason: null }) })).recording;
+      T.eq('a sidecar count reaches the timing block, and the resync count stays its own', JSON.stringify([tb.timing.seams, tb.timing.resyncs]), '[3,1]');
+
+      // ── 5 · the page says it ──────────────────────────────────────────────────────────────────
+      var rsrc = (env.sources || {})['motiondex-render.js'] || '';
+      if (!rsrc) {
+        T.skip('motiondex-render.js source available', 'source text not wired in this lane');
+        return;
+      }
+      var lift = function (nm) {
+        var k = rsrc.indexOf('function ' + nm + '('),
+          d = 0;
+        for (var j = rsrc.indexOf('{', k); j < rsrc.length; j++) {
+          if (rsrc[j] === '{') d++;
+          else if (rsrc[j] === '}' && --d === 0) return rsrc.slice(k, j + 1);
+        }
+        return '';
+      };
+      var note = new Function(['esc', 'mxNote', 'mxSpan', 'num', '_mxProvenanceNote'].map(lift).join('\n') + '\nreturn _mxProvenanceNote;')();
+      var said = note(mixed);
+      T.ok(
+        'the page names the stream, the token and the time',
+        /Device counter lost time · acc/.test(said) && said.indexOf('counter-lost-time') >= 0 && /for 4 min that/.test(said),
+        said.slice(0, 400)
+      );
+      T.ok('the page names a changed rate', /Sample rate changed · 25\.0 to 50\.0 Hz/.test(note({ activity: act, seams: { seams: 0 } })), note({ activity: act, seams: { seams: 0 } }).slice(0, 300));
+    });
+
     /* ════ MotionDex source-selection is DIFFERENTIATED — position←chest, actigraphy←wrist (MOTIONDEX-BUILD-FOLLOWUPS §4) ════
      compute() prefers the CHEST for body-position (torso frame) and the WRIST acc for actigraphy (de-gravitated
      activity is a wrist signal). The equiv golden feeds ONE ACC to both slots, so it exercises but does not

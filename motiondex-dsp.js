@@ -238,6 +238,12 @@
      the same device's two files and a second constant would eventually disagree with the first. */
   var MOTION_RESYNC_BOUND_MS = 60000;
   var MOTION_GAP_CEIL_MS = 86400000;
+  /* A COUNTER THAT LOSES TIME (`_mdCounterWatch`). The two clocks are compared over blocks of host
+     time, because Bluetooth delivers rows in bursts and one row pair says little. A block counts only
+     when the two clocks disagree by more than 5 % of it: `DexClock.hostAxis` accepts a rate up to that
+     bound (`CK_AXIS_MAX_PPM`) and corrects it, so a slower drift is the axis's work and not a loss. */
+  var MOTION_COUNTER_BLOCK_MS = 60000;
+  var MOTION_COUNTER_RATE_FRAC = 0.05;
   /* ANCHOR CADENCE for the host-disciplined axis (`_mdHostDiscipline`). 100 rows is ~3.8 s at 26 Hz
      and ~1.9 s at 52 Hz — the same cadence in TIME that ECGDex samples at (`AXIS_EVERY = 500`,
      "~3.8 s at 130 Hz"), which is the invariant that matters here: `hostAxis` smooths with a running
@@ -937,6 +943,51 @@
     return out;
   }
 
+  /* THE DEVICE COUNTER AGAINST THE HOST, ROW BY ROW. The resync test in `parseSensorXYZ` reads one row
+     pair, so a counter that stands still while rows arrive never trips it: each pair disagrees by
+     milliseconds. The night then came out short, and every row of the lost stretch fell into one epoch.
+     `step` takes each row that carries both clocks, and `lostMs` is the host time the counter did not
+     count. One row pair that disagrees past the resync bound is a step of a clock and not a loss, so it
+     ends the block and adds nothing. A counter that stood still across a gap with no rows reads as such
+     a step, and this watch does not see it. */
+  function _mdCounterWatch() {
+    var h0 = null,
+      v0 = 0,
+      h = 0,
+      v = 0,
+      lost = 0;
+    function close() {
+      var host = h - h0,
+        gap = host - (v - v0);
+      if (Math.abs(gap) > MOTION_COUNTER_RATE_FRAC * Math.abs(host)) lost += gap;
+    }
+    return {
+      step: function (devMs, hostMs) {
+        if (h0 !== null) {
+          if (Math.abs(hostMs - h - (devMs - v)) > MOTION_RESYNC_BOUND_MS) {
+            close();
+            h0 = null;
+          } else if (hostMs - h0 >= MOTION_COUNTER_BLOCK_MS) {
+            close();
+            h0 = h;
+            v0 = v;
+          }
+        }
+        if (h0 === null) {
+          h0 = hostMs;
+          v0 = devMs;
+        }
+        h = hostMs;
+        v = devMs;
+      },
+      lostMs: function () {
+        if (h0 !== null) close();
+        h0 = null;
+        return lost;
+      }
+    };
+  }
+
   function parseSensorXYZ(text, opts) {
     var lines = String(text || '').split(/\r?\n/);
     var out = [];
@@ -949,6 +1000,7 @@
       segBaseNs = 0,
       prevRelNs = NaN;
     var resyncs = [];
+    var watch = _mdCounterWatch();
     var headerKind = null;
     var cols = null;
     var tailCols = xyzColsPinnedFromPrefix(lines);
@@ -1035,9 +1087,14 @@
              and no fabricated duration (§2.6): an unmeasured gap stays visibly unmeasured. */
           if (prevNsB !== null) {
             var devDeltaMs = Number(b - prevNsB) / 1e6;
-            if (devDeltaMs > MOTION_RESYNC_BOUND_MS) {
-              var phoneDeltaMs = ts && ts.tMs != null && prevRowTMs != null ? Math.max(0, ts.tMs - prevRowTMs) : null;
-              if (phoneDeltaMs != null ? devDeltaMs - phoneDeltaMs > MOTION_RESYNC_BOUND_MS : devDeltaMs > MOTION_GAP_CEIL_MS) {
+            var hostDeltaMs = ts && ts.tMs != null && prevRowTMs != null ? ts.tMs - prevRowTMs : null;
+            /* THE SAME STEP, BACKWARDS. A counter that resets to its boot epoch lands before its own first
+               row, and every later row then sat at a negative position that each epoch loop skips. Rows
+               that arrived out of order move BOTH clocks back, so the host delta tells the two apart. */
+            var steppedBack = devDeltaMs < -MOTION_RESYNC_BOUND_MS && (hostDeltaMs == null || hostDeltaMs - devDeltaMs > MOTION_RESYNC_BOUND_MS);
+            if (steppedBack || devDeltaMs > MOTION_RESYNC_BOUND_MS) {
+              var phoneDeltaMs = hostDeltaMs == null ? null : Math.max(0, hostDeltaMs);
+              if (steppedBack || (phoneDeltaMs != null ? devDeltaMs - phoneDeltaMs > MOTION_RESYNC_BOUND_MS : devDeltaMs > MOTION_GAP_CEIL_MS)) {
                 /* RE-ANCHOR ON THE HOST, NOT BY SUBTRACTING THE STEP — ONE DEVICE CLOCK PER AXIS.
                    Imposing the phone delta alone would make the axis continuous but would carry the
                    PRE-SYNC segment's error forward as a constant, because the counter before the sync
@@ -1062,6 +1119,7 @@
             }
           }
           prevNsB = b;
+          if (ts && ts.tMs != null) watch.step(Number(b - ns0) / 1e6, ts.tMs);
           relNs = segNs0 === null ? Number(b - ns0) : segBaseNs + Number(b - segNs0);
           prevRelNs = relNs;
         } catch {}
@@ -1082,6 +1140,11 @@
     /* Present only when it happened, so every clean stream keeps today's bytes (§1.1). Each entry:
        { idx, deviceStepMs, phoneDeltaMs (null when the seam stamps did not parse) }. */
     if (resyncs.length) out._clockResyncs = resyncs;
+    /* Present only past the bound, on the same footing. Every reader of a span or an epoch grid asks
+       `_counterLost` and refuses by name (owner ruling 2026-09-17: a discontinuity refuses). The host
+       stamps do not take over: they arrive in packets, so a rate read off them would be wrong. */
+    var lostMs = Math.round(watch.lostMs());
+    if (lostMs > MOTION_RESYNC_BOUND_MS) out._counterLoss = { lostMs: lostMs, boundMs: MOTION_RESYNC_BOUND_MS };
     /* The device counter is disciplined by the host column HERE, before any consumer reads `relNs`
        (`relSecOf` is the only position in this node and it reads nothing else). See
        `_mdHostDiscipline` for what is consumed and what is refused. */
@@ -1256,6 +1319,10 @@
     rows._hostAxis = ax;
   }
 
+  // The refusal every span and epoch grid of one stream shares (see `_mdCounterWatch`).
+  function _counterLost(rows) {
+    return !!(rows && rows._counterLoss);
+  }
   // The first wall-clock stamp of a stream — its base for anchoring the per-stream device counter.
   function streamBaseMs(rows) {
     if (rows) for (var i = 0; i < rows.length; i++) if (rows[i] && rows[i].tMs != null) return rows[i].tMs;
@@ -1324,19 +1391,54 @@
      breath refractory), so an under-stated rate makes each window too SHORT in real time and moves
      the surfaced Effort amplitude, Movement index and Immobile time.
      `respResample` in this same file already measured it correctly; this is that, hoisted. */
-  function sampleHz(rows, t0Ms) {
-    if (rows.length < 3) return NaN;
-    var baseMs = streamBaseMs(rows);
+  /* THE RATE CAN CHANGE AFTER THE FIRST 4000 ROWS, about 150 s at 26 Hz, and the head alone never saw it.
+     Sixteen blocks spread over the rest are held against the head. While each agrees within 5 % the head
+     stands, so a stable stream keeps its bytes. When one disagrees, the answer is the median step over
+     blocks of equal size from start to end, and `lo`/`hi` name the two extreme rates. */
+  var MD_HZ_HEAD = 4000,
+    MD_HZ_BLOCKS = 16,
+    MD_HZ_BLOCK = 250,
+    MD_HZ_AGREE = 0.05;
+  function _mdSteps(rows, from, to, t0Ms, baseMs) {
     var d = [],
       prev = null;
-    for (var i = 0; i < Math.min(rows.length, 4000); i++) {
+    for (var i = from; i < to; i++) {
       var t = relSecOf(rows[i], t0Ms, baseMs);
       if (t == null) continue;
       if (prev != null && t > prev) d.push(t - prev);
       prev = t;
     }
-    var dm = median(d);
-    if (isFinite(dm) && dm > 0) return 1 / dm;
+    return d;
+  }
+  function sampleHzScan(rows, t0Ms) {
+    var n = rows.length,
+      baseMs = streamBaseMs(rows);
+    var dm = median(_mdSteps(rows, 0, Math.min(n, MD_HZ_HEAD), t0Ms, baseMs));
+    var head = isFinite(dm) && dm > 0 ? 1 / dm : NaN;
+    if (n < MD_HZ_HEAD + MD_HZ_BLOCKS * MD_HZ_BLOCK) return { hz: head, lo: null, hi: null };
+    var pool = _mdSteps(rows, 0, MD_HZ_BLOCK, t0Ms, baseMs),
+      lo = isFinite(head) ? head : Infinity,
+      hi = isFinite(head) ? head : -Infinity,
+      agree = isFinite(head);
+    for (var k = 0; k < MD_HZ_BLOCKS; k++) {
+      var from = MD_HZ_HEAD + Math.floor((k * (n - MD_HZ_HEAD - MD_HZ_BLOCK)) / (MD_HZ_BLOCKS - 1));
+      var d = _mdSteps(rows, from, from + MD_HZ_BLOCK, t0Ms, baseMs);
+      var m = median(d);
+      if (!(isFinite(m) && m > 0)) continue;
+      pool = pool.concat(d);
+      if (!(Math.abs(1 / m - head) <= MD_HZ_AGREE * head)) agree = false;
+      if (1 / m < lo) lo = 1 / m;
+      if (1 / m > hi) hi = 1 / m;
+    }
+    if (agree) return { hz: head, lo: null, hi: null };
+    var pm = median(pool);
+    return isFinite(pm) && pm > 0 ? { hz: 1 / pm, lo: lo, hi: hi } : { hz: NaN, lo: null, hi: null };
+  }
+  function sampleHz(rows, t0Ms) {
+    if (rows.length < 3) return NaN;
+    var baseMs = streamBaseMs(rows);
+    var hz = sampleHzScan(rows, t0Ms).hz;
+    if (isFinite(hz)) return hz;
     // LAST RESORT — no usable inter-sample deltas at all (unstamped rows). Span-based IS the defect
     // above, so it is reached only where the honest measurement is impossible.
     var a = relSecOf(rows[0], t0Ms, baseMs),
@@ -1458,6 +1560,7 @@
        `supineFrac: 1`, `dwellFracReason: null`. A distribution needs a measured axis, and the
        refusal names why this one has none (§∅). The `covered === 0` refusal below is the sibling
        case — there the axis was measured and no epoch held a sample. */
+    if (_counterLost(accRows)) return { hasData: false, reason: 'counter-lost-time' };
     if (!(durSec > 0)) return { hasData: false, reason: 'duration-unknown' };
     /* MZ-1 — a gravity vector needs three measured axes. With one stuck, no epoch has a posture. */
     var stuckP = axisStuckRefusal(accRows, unit);
@@ -1555,6 +1658,7 @@
        fabricated 30 s epoch, and the de-gravitation window was sized from a rate measured against
        that fabrication (see the `hz` line below). Measured: `durSec: null` beside `hz: 400` — the
        ROW COUNT published as a sample rate — and `immobileFrac: 1` over one epoch. */
+    if (_counterLost(accRows)) return { hasData: false, reason: 'counter-lost-time' };
     if (!(durSec > 0)) return { hasData: false, reason: 'duration-unknown' };
     /* MZ-1 — the activity count is a magnitude over three axes. With one stuck it undercounts, and
        an undercount reads as stillness. */
@@ -1562,6 +1666,7 @@
     if (stuckA) return { hasData: false, reason: stuckA.reason, stuckAxes: stuckA.stuckAxes, medianG: stuckA.medianG };
     var baseMs = streamBaseMs(accRows); // §7.2 anchor
     var hz = sampleHz(accRows, t0Ms);
+    var hzScan = sampleHzScan(accRows, t0Ms);
     /* Reachable only over a MEASURED span now that the guard above refuses a zero one, so this
        divides a row count by real seconds rather than by `Math.max(1, 0)` — which is what published
        the row count as a sample rate. */
@@ -1873,6 +1978,8 @@
          second spelling of one fact. */
       immobileFrac: _seam ? null : covered ? immobile / covered : null,
       ...(_seam ? { immobileFracReason: 'clock-seam' } : {}),
+      /* Present only when the rate changed inside the recording: one window length served every epoch. */
+      ...(hzScan.lo != null ? { hzRange: { lo: Math.round(hzScan.lo * 100) / 100, hi: Math.round(hzScan.hi * 100) / 100 } } : {}),
       /* The ROWS the box's seams landed on, so a consumer sees WHERE the refusal came from and not
          only that it fired. Present only when a sidecar placed one, so every stream without one
          keeps today's bytes. */
@@ -2606,6 +2713,7 @@
     var confMin = RR_CONF_MIN;
     if (typeof opts.confMin === 'number' && isFinite(opts.confMin)) confMin = opts.confMin;
     if (!chestRows || chestRows.length < 400) return { hasData: false, reason: 'too-few-chest-rows' };
+    if (_counterLost(chestRows)) return { hasData: false, reason: 'counter-lost-time', medianBrpm: null, series: [], coverage: null, windowsTotal: 0, windowsUncovered: 0, method: null };
     /* §∅ — THE TRACKER'S PRIOR IS NOT A RATE, AT THIS LAYER EITHER. `respWindowSpectrum` returns a
        degenerate spectrum for a flat chest stream, the coverage mask calls that window RECORDED, and
        `respViterbi`'s transition prior then supplies a self-consistent ridge whose confidence clears
@@ -2823,6 +2931,7 @@
   function respiratoryEffort(chestRows, t0Ms, durSec, unit) {
     if (!chestRows || chestRows.length < 30) return { hasData: false };
     if (!unit) return { hasData: false, reason: 'unit-unknown' };
+    if (_counterLost(chestRows)) return { hasData: false, reason: 'counter-lost-time' };
     var m = chestEffortMeasure(chestRows, t0Ms, durSec, unit);
     /* ∅ THE CHEST'S OWN SPAN IS THE FRAME — for the breath count, the rate and the epoch series alike.
        `durSec` is 0 when no stream could be timed and the chest's own span is the documented fallback,
@@ -3026,7 +3135,7 @@
      is the same "read the last row that parses" rule `parsePPG` uses for `endEpochMs`. (2) When NO row
      resolves, return `null` — the honest absence — rather than a number nobody measured. */
   function durationOf(rows, t0Ms) {
-    if (!rows || rows.length < 2) return null;
+    if (!rows || rows.length < 2 || _counterLost(rows)) return null;
     var base = streamBaseMs(rows);
     for (var i = rows.length - 1; i >= 0; i--) {
       var t = relSecOf(rows[i], t0Ms, base);
@@ -3119,6 +3228,16 @@
        That is published as null below. */
     var durMeasured = maxDuration([durationOf(acc, t0Ms), durationOf(chest, t0Ms), durationOf(gyro, t0Ms)]);
     var durSec = durMeasured == null ? 0 : durMeasured;
+    /** @type {{ stream: string, lostMs: number, boundMs: number }[]} */
+    var _lost = [];
+    [
+      { name: 'acc', rows: acc },
+      { name: 'chestAcc', rows: chest },
+      { name: 'gyro', rows: gyro },
+      { name: 'mag', rows: mag }
+    ].forEach(function (s) {
+      if (_counterLost(s.rows)) _lost.push({ stream: s.name, lostMs: s.rows._counterLoss.lostMs, boundMs: s.rows._counterLoss.boundMs });
+    });
 
     var position = bodyPosition(posSrc, t0Ms, durSec, posUnit);
     var activity = actigraphy(actiSrc, t0Ms, durSec, actiUnit);
@@ -3167,6 +3286,8 @@
       hostAxis: _mdDomAx ? _mdPubAxis(_mdDomAx.rows._hostAxis) : null,
       exportAxis: _mdExportAxis(_mdDomAx),
       durSec: durMeasured == null ? null : Math.round(durMeasured),
+      // Present only when a counter lost time, so every other night keeps its bytes.
+      ...(_lost.length ? { counterLoss: _lost } : {}),
       /* MX-3 (Tern batch 187 F1) — whether the activity stream arrived with a USABLE run sidecar. The
          export reads it to tell a counted zero from a count nobody could make. */
       runsSidecar: _mdRunsSidecarState(actiSrc),
@@ -3496,9 +3617,10 @@
       samples: n,
       stamps: stamps,
       stepSec: stepSec,
-      spanSec: first != null && !backwards ? prev - first : null,
-      expected: stepSec && !backwards ? Math.round((prev - first) / stepSec) + 1 : null,
+      spanSec: first != null && !backwards && !_counterLost(rows) ? prev - first : null,
+      expected: stepSec && !backwards && !_counterLost(rows) ? Math.round((prev - first) / stepSec) + 1 : null,
       backwards: backwards,
+      counterLost: _counterLost(rows),
       resyncs: rows._clockResyncs ? rows._clockResyncs.length : 0, // absence-ok: the parser hangs the list only when it found a step, so no list is a count of none
       recordedSeams: at.placed,
       flatSamples: flatSamples,
@@ -3613,7 +3735,7 @@
       return _sqCell(pair.value == null ? NaN : pair.value, U.nodeSqi, pair.reason + ': the score of this node refused over this stream', { flags: mine.flags || [] });
     }
     function coverageCell(c) {
-      var seam = c.resyncs > 0 || c.recordedSeams > 0 || c.backwards;
+      var seam = c.resyncs > 0 || c.recordedSeams > 0 || c.backwards || c.counterLost;
       var ok = !seam && c.expected != null && c.expected > 1;
       return _sqCell(
         ok ? Math.min(100, (100 * c.stamps) / c.expected) : NaN,
@@ -3624,7 +3746,9 @@
                 ? 'the device counter of this stream stepped ' + c.resyncs + ' time(s)'
                 : c.recordedSeams > 0
                   ? 'the box recorded ' + c.recordedSeams + ' clock jump(s) inside this stream'
-                  : 'the stamps of this stream run backwards') +
+                  : c.backwards
+                    ? 'the stamps of this stream run backwards'
+                    : 'the device counter of this stream stood still or ran slow while rows arrived') +
               ', so its envelope is not one continuous stretch'
           : 'too-short: this stream holds fewer than two stamps, so it has no envelope',
         { samples: c.samples, stamps: c.stamps, expected: c.expected, stepSec: c.stepSec, spanSec: c.spanSec, resyncs: c.resyncs, recordedSeams: c.recordedSeams }
@@ -3815,6 +3939,7 @@
       recording: {
         startEpochMs: t0,
         durSec: summary.durSec,
+        ...(summary.counterLoss ? { counterLoss: summary.counterLoss, durSecReason: summary.durSec == null ? 'counter-lost-time' : null } : {}),
         /* ── THE SHARED TIMING BLOCK (DEVICE-TIME-HANDLING-2026-10-29-BRIEF U5) ────────────────────
            One shape on every node-export, built by one function (`dex-export.js timingBlock`, which
            carries the field list and the null discipline). Since U4 of the same brief MotionDex also
@@ -3830,13 +3955,15 @@
            `recording.hostAxis.timingSource` cannot disagree. */
         timing:
           typeof DexExport !== 'undefined' && DexExport && DexExport.timingBlock
-            ? // The counter-step detector IS this node's seam instrument, so one array answers both
-              // counts — asserted here rather than inherited inside the shared builder.
+            ? // TWO INSTRUMENTS, TWO COUNTS. `resyncs` is the counter-step scan of the parser. `seams` is
+              // the count of the `…_ACCSEAMS.txt` sidecar, the one `recording.validity` publishes, so one
+              // export never states two seam counts. With no sidecar the count is null and says why.
               DexExport.timingBlock({
                 hostAxis: summary.hostAxis,
                 timingSource: summary.hostAxis ? summary.hostAxis.timingSource : undefined,
                 resyncs: summary.clockResyncs,
-                seams: summary.clockResyncs
+                seams: summary.seams ? summary.seams.seams : null,
+                seamsReason: summary.seams ? summary.seams.reason : null
               })
             : null
       },

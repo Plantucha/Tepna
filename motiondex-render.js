@@ -295,6 +295,19 @@
     }
 
     // ── a device-clock STEP the parser found. A measured zero stays silent. ──
+    (summary.counterLoss || []).forEach(function (c) {
+      out += mxNote(
+        '⏱ Device counter lost time · ' + c.stream,
+        'counter-lost-time',
+        'Rows kept arriving for ' + mxSpan(c.lostMs / 1000) + ' that the device counter did not count. This stream has no duration and no epochs, because its rows cannot be placed.'
+      );
+    });
+    if (act.hzRange)
+      out += mxNote(
+        '📄 Sample rate changed · ' + num(act.hzRange.lo, 1) + ' to ' + num(act.hzRange.hi, 1) + ' Hz',
+        null,
+        'The activity window has one length for the whole recording, set from the median rate.'
+      );
     if (typeof summary.clockResyncs === 'number' && summary.clockResyncs > 0)
       out += mxNote('📄 Device-clock steps · ' + summary.clockResyncs, null, 'The parser re-anchored the axis at each step, so an epoch index either side of one describes a different clock.');
 
