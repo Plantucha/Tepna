@@ -55518,6 +55518,40 @@
       T.eq('a declared dimension prints as a squared unit', env.EEGUI ? env.EEGUI.powerSub({ unit: 'uV' }) : 'EEGUI absent', 'median epoch · (uV)²');
     });
 
+    /* BAND POWER IS A VARIANCE (board #18989 F12). The scale was |X|^2 / N^2 over a Hann window, one side and a
+       padded length, so the total read 14 % to 18 % of the power, and the share changed with the sample rate. */
+    group('EEGDex band power is the variance of the signal, at each sample rate', 'eegdex-dsp · epoch-bands · units', function (T) {
+      var D = env.EEGDSP;
+      if (!(D && typeof D.epochBands === 'function')) {
+        T.skip('EEGDSP.epochBands available', 'eegdex-dsp not wired in this lane');
+        return;
+      }
+      var totals = [];
+      // 100 Hz pads 3000 samples to 4096, 128 Hz pads 3840 to 4096: two different old scales
+      [100, 128, 256, 500].forEach(function (fs) {
+        var n = 30 * fs,
+          sig = new Float64Array(n);
+        for (var i = 0; i < n; i++) sig[i] = 20 * Math.sin((2 * Math.PI * 2 * i) / fs) + 10 * Math.sin((2 * Math.PI * 10 * i) / fs);
+        var b = D.epochBands(sig, 0, n, fs, { bins: true });
+        totals.push(b.total);
+        T.approx(fs + ' Hz: the total is 20\u00b2/2 + 10\u00b2/2', b.total, 250, 1, String(b.total));
+        T.approx(fs + ' Hz: delta holds its own sine', b.abs.delta, 200, 1, String(b.abs.delta));
+        T.approx(fs + ' Hz: alpha holds its own sine', b.abs.alpha, 50, 1, String(b.abs.alpha));
+        T.approx(
+          fs + ' Hz: the 1 Hz bins sum to the total',
+          b.bins.reduce(function (x, y) {
+            return x + y;
+          }, 0),
+          b.total,
+          1e-6,
+          ''
+        );
+        T.approx(fs + ' Hz: CONTROL \u00b7 the shares do not move', b.rel.delta, 0.8, 0.002, String(b.rel.delta));
+        T.approx(fs + ' Hz: CONTROL \u00b7 the edge does not move', b.sef95, 10, 0.1, String(b.sef95));
+      });
+      T.ok('the sample rate does not change the total by 1 %', Math.max.apply(null, totals) / Math.min.apply(null, totals) < 1.01, totals.join(' '));
+    });
+
     group('The five EEGDex band shares are independent medians and say so', 'eegdex · bands · known-answer', function (T) {
       var D = env.EEGDSP;
       if (!D) {

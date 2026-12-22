@@ -434,11 +434,17 @@
     var rng = opts && opts.range ? opts.range : null,
       rc = runCensus(sig, from, to, fs, rng ? rng.lo : null, rng ? rng.hi : null);
     if (rc.flatRuns || rc.railRuns) return null; // a counted run is a step edge, not a stage
+    var sw2 = 0;
     for (i = 0; i < n; i++) {
       var w = 0.5 * (1 - Math.cos((2 * Math.PI * i) / (n - 1))); // Hann
+      sw2 += w * w;
       re[i] = (sig[from + i] - mean) * w;
     }
     fft(re, im);
+    /* THE POWER OF A BIN IS A VARIANCE (board #18989 F12): 2 for the side of the spectrum that is not summed,
+       over the padded length and the power of the window. A 20 uV sine reads 200 uV2 at each sample rate.
+       The divisor was N * N, which read 14 % to 18 % of that and changed with the padding. */
+    var pScale = 2 / (N * sw2);
     var out = { delta: 0, theta: 0, alpha: 0, sigma: 0, beta: 0 },
       tot = 0;
     var half = N >> 1;
@@ -456,7 +462,7 @@
     for (i = 1; i < half; i++) {
       var f = (i * fs) / N;
       if (f > SEF_CEIL_HZ) break;
-      var p = (re[i] * re[i] + im[i] * im[i]) / (N * N);
+      var p = (re[i] * re[i] + im[i] * im[i]) * pScale;
       tot += p;
       for (var b in BANDS) if (f >= BANDS[b][0] && f < BANDS[b][1]) out[b] += p;
       if (bins) {
@@ -494,7 +500,7 @@
     for (i = 1; i < half; i++) {
       var fe = (i * fs) / N;
       if (fe > SEF_CEIL_HZ) break;
-      run += (re[i] * re[i] + im[i] * im[i]) / (N * N);
+      run += (re[i] * re[i] + im[i] * im[i]) * pScale;
       if (run >= want) {
         sef = +fe.toFixed(2);
         break;
