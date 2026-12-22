@@ -129,10 +129,10 @@ export function mergeEcg(recs, opts) {
       /* d < 0 = this session starts BEFORE the previous one is predicted to end: either the two
          overlap in wall-clock, or `fs` over-states the previous fragment's duration. Samples are
          concatenated contiguously, so the merged timeline is longer than reality by |d| and there is
-         no honest single-scalar repair. COUNTED rather than silently dropped: measured 0 of 33
-         boundaries on 2026-07-26 and 0 across the 2026-07-16..29 corpus, so this is a tripwire for a
-         regime we have not seen, not a live correction. If it ever fires, the merge is lying about
-         elapsed time and the fold should be treated as suspect. */
+         no honest single-scalar repair. COUNTED rather than silently dropped. The old count of 0 (33
+         boundaries on 2026-07-26, and the 2026-07-16..29 corpus) does not stand: it predates the
+         2026-12-22 end-of-fragment fix below, and a hole inside a fragment could then hide an overlap.
+         If this fires, the merge is lying about elapsed time and the fold should be treated as suspect. */
       else if (d < 0) overlaps.push({ idx, ms: d });
     }
     for (const g of r.gaps || []) gaps.push({ idx: g.idx + idx, ms: g.ms });
