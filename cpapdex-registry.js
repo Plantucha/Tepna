@@ -325,8 +325,22 @@
     },
 
     /* ── FLOW-DERIVED BREATH DETECTION (CPAPDex computes from 25 Hz BRP) ─── */
-    breathCount: { label: 'Breath Count', unit: 'count', goodDirection: 'up', depth: 'research', evidence: 'validated', cite: 'Zero-crossing breaths on detrended 25 Hz flow' },
-    breathRate: { label: 'Breath Rate', unit: '/min', goodDirection: 'down', depth: 'advanced', evidence: 'validated', cite: 'Flow-derived breath rate — cross-checks device resp rate' },
+    breathCount: {
+      label: 'Breath Count',
+      unit: 'count',
+      goodDirection: 'up',
+      depth: 'research',
+      evidence: 'emerging',
+      cite: 'Zero-crossing breaths on detrended 25 Hz flow — no external reference compares the count'
+    },
+    breathRate: {
+      label: 'Breath Rate',
+      unit: '/min',
+      goodDirection: 'down',
+      depth: 'advanced',
+      evidence: 'emerging',
+      cite: 'Flow-derived breath rate — compared with the device rate only, which reads the same flow; no external reference'
+    },
     ieRatio: { label: 'I:E Ratio', unit: '', goodDirection: 'up', depth: 'research', evidence: 'emerging', cite: 'Inspiratory/expiratory flow-time ratio — method-dependent' },
 
     /* ── OXIMETRY QC LANE (SA2 — only when oximeter connected) ──────────── */

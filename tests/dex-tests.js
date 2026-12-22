@@ -144073,6 +144073,20 @@
       T.eq('an age the user entered reads ageEntered=true (cascade origin you)', you.ageEntered, true);
       T.eq("…and the norm it drives is the entered age's (30 ⇒ 48 ms)", you.expRmssd, 48);
       T.eq('…and 30 ⇒ 60 bpm resting', you.expRHR, 60);
+      /* The VO₂max estimate is HRmax over resting HR, and HRmax comes from the age. */
+      T.eq('a VO₂max over the prior age is not personal, and the number stays for the export', JSON.stringify([pop.vo2Personal, typeof pop.vo2adj]), '[false,"number"]');
+      T.eq('an entered age makes the estimate personal', you.vo2Personal, true);
+      P._setStore(mk());
+      P.setManual('hrMax', 188);
+      T.eq('an entered HRmax does too, with no age', px().vo2Personal, true);
+      var detOf = function (age) {
+        P._setStore(mk());
+        if (age) P.setManual('age', age);
+        px();
+        return P.getDetected().vo2;
+      };
+      T.eq('no estimate over an assumed age is handed to the other nodes as detected', detOf(null), null);
+      T.ok('CONTROL · an estimate over an entered age is', detOf(30) > 0, String(detOf(30)));
 
       // ── 3 · legacy / headless — `_origins: null` behaves as the `pop` case ────────────────────
       var realm = env.realmGlobal || (typeof globalThis !== 'undefined' ? globalThis : null);
@@ -144391,6 +144405,20 @@
       T.eq('an age the user entered reads ageEntered=true (cascade origin you)', you.ageEntered, true);
       T.eq("…and the norm it drives is the entered age's (30 ⇒ 48 ms)", you.expRmssd, 48);
       T.eq('…and 30 ⇒ 60 bpm resting', you.expRHR, 60);
+      /* The VO₂max estimate is HRmax over resting HR, and HRmax comes from the age. */
+      T.eq('a VO₂max over the prior age is not personal, and the number stays for the export', JSON.stringify([pop.vo2Personal, typeof pop.vo2adj]), '[false,"number"]');
+      T.eq('an entered age makes the estimate personal', you.vo2Personal, true);
+      P._setStore(mk());
+      P.setManual('hrMax', 188);
+      T.eq('an entered HRmax does too, with no age', PF.personalize(fresh()).vo2Personal, true);
+      var detOf = function (age) {
+        P._setStore(mk());
+        if (age) P.setManual('age', age);
+        PF.personalize(fresh());
+        return P.getDetected().vo2;
+      };
+      T.eq('no estimate over an assumed age is handed to the other nodes as detected', detOf(null), null);
+      T.ok('CONTROL · an estimate over an entered age is', detOf(30) > 0, String(detOf(30)));
 
       // ── 3 · legacy / headless — `_origins: null` behaves as the `pop` case ────────────────────
       /* `env.realmGlobal` is the object the co-loaded modules hang their globals on. In the node lane
@@ -144442,7 +144470,8 @@
       /* 3 · ONE PREDICATE, TWO READERS. The patch wrote the same cascade-origin test in
             `personalize` and in `renderDerived`. Two copies of one rule drift apart under a
             later edit, and the hero would then grade on a rule the detail rows deny. */
-      T.eq('one predicate serves both readers, so the two surfaces cannot drift', (profSrc.match(/ageEnteredIn\(p\)/g) || []).length, 2);
+      /* The third reader is `vo2Personal`, added 2026-12-22. */
+      T.eq('one predicate serves every reader, so the surfaces cannot drift', (profSrc.match(/ageEnteredIn\(p\)/g) || []).length, 3);
       T.ok(
         '…and it tests the cascade ORIGIN, never the truthiness of the age itself',
         /const ageEnteredIn = \(p\) => !!\(p\._origins && \(p\._origins\.age === 'you' \|\| p\._origins\.age === 'detected'\)\);/.test(profSrc),
@@ -155276,6 +155305,20 @@
     /* ════ NODE BATCH 2026-12-22 — twelve small rows of the residue ledger, one group ════
        Each leg states the old behaviour in its name or in the comment above it. */
     group('Node batch — a counted refusal, a moved series, a named unit (2026-12-22)', 'node-batch · absence · registry', function (T) {
+      /* ── a breath rate with no external reference is not `validated`; a VO₂max card needs a person ── */
+      var nbSrc = env.sources || {};
+      ['breathCount', 'breathRate'].forEach(function (k) {
+        var m = new RegExp('\\n\\s*' + k + ": \\{[^}]*?evidence: '(\\w+)'").exec(nbSrc['cpapdex-registry.js'] || '');
+        T.eq('CPAPDex ' + k + ' is graded emerging', m && m[1], 'emerging');
+      });
+      ['ecgdex-app.js', 'ppgdex-app.js'].forEach(function (f) {
+        T.ok(f + ' draws the VO₂max card only over an entered age or HRmax', /l: 'VO₂max Est',\s*v: r\.vo2Personal && /.test(nbSrc[f] || ''), f);
+      });
+      T.eq('no VO₂max row of ECGDex prints without that test', ((nbSrc['ecgdex-app.js'] || '').match(/!r\.vo2Personal \|\| r\.vo2(base|adj) == null \? '—'/g) || []).length, 2);
+      T.ok('PpgDex hands on no estimate over an assumed age', /vo2: r\.vo2Personal \? vo2a : null/.test(nbSrc['ppgdex-profile.js'] || ''), 'ppgdex-profile.js');
+      ['oxydex-render.js', 'oxydex-fusion.js'].forEach(function (f) {
+        T.ok(f + ' prints what drives the readiness tier', /karv\.readinessDriver/.test(nbSrc[f] || ''), f);
+      });
       /* ── the coverage writer counts what it cannot place ── */
       var DE = env.DexExport,
         t0 = U(2026, 6, 23, 22, 0, 0),
@@ -167484,6 +167527,20 @@
         JSON.stringify({ w: spo2Absent.readinessBasis.weightPresent, s: spo2Absent.readinessBasis.scored }),
         '{"w":75,"s":["rmssd","sleep","hrFloor","hrSlope"]}'
       );
+      /* The tier word reads as advice, so the record says which parts drove it. */
+      T.ok(
+        'the driver line names the source and every scored part',
+        /^Oximeter only · lowest part: .+ · scored: HRV from pulse rate, sleep estimate, HR floor, HR slope$/.test(spo2Absent.readinessDriver),
+        spo2Absent.readinessDriver
+      );
+      T.ok(
+        'a poor SpO₂ part is named as the lowest',
+        /lowest part: SpO₂ \d+ of 25/.test(full(MEASURED, { rate: 60 }, { hd94PerHr: 900 }, STAGES, 420).readinessDriver),
+        full(MEASURED, { rate: 60 }, { hd94PerHr: 900 }, STAGES, 420).readinessDriver
+      );
+      var worst = K(null, { rmssd: 0.1, hrSlope: 2 }, { hrRest: 70 }, { rate: 60 }, { hd94PerHr: 900 }, null, { remProxyMin: 0, nremDeepMin: 0 }, 49, 60) || {};
+      T.eq('the lowest band is a state, not an order to rest', worst.readinessTier, 'Very low');
+      T.ok('…and its note claims no training deficit', !/deficit/i.test(worst.trainingNote), worst.trainingNote);
       var _sA = spo2Absent.scores;
       T.eq(
         '\u2026and the total is rescaled over the 75 points that were measured, not padded to 100',

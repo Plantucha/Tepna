@@ -9828,6 +9828,29 @@
       weightPresent: _rdWeight,
       weightTotal: 100
     };
+    /* WHAT DRIVES THE TIER. The tier word reads as advice, and nothing beside it said that it comes
+       from one night of an oximeter. This line names the parts that scored and the one that scored lowest. */
+    var _rdName = { rmssd: 'HRV from pulse rate', spo2: 'SpO₂', sleep: 'sleep estimate', hrFloor: 'HR floor', hrSlope: 'HR slope' };
+    var _rdLow = null;
+    for (var _rl = 0; _rl < _rdPresent.length; _rl++) {
+      var _rp1 = _rdPresent[_rl];
+      if (_rp1.w > 0 && (_rdLow == null || _rp1.v / _rp1.w < _rdLow.v / _rdLow.w)) _rdLow = _rp1;
+    }
+    var readinessDriver =
+      _rdLow == null
+        ? null
+        : 'Oximeter only · lowest part: ' +
+          _rdName[_rdLow.k] +
+          ' ' +
+          _rdLow.v +
+          ' of ' +
+          _rdLow.w +
+          ' · scored: ' +
+          _rdPresent
+            .map(function (p) {
+              return _rdName[p.k];
+            })
+            .join(', ');
     var readiness =
       _rdWeight === 0
         ? null
@@ -9876,10 +9899,11 @@
       zoneRec = 'z1_z2';
       trainingNote = 'Recovery or easy Zone 2 only. Prioritize sleep tonight.';
     } else {
-      readinessTier = 'Rest Day';
+      // A state, like the four tiers above it. An oximeter night cannot prescribe a day of rest.
+      readinessTier = 'Very low';
       readinessColor = 'bad';
       zoneRec = 'z1';
-      trainingNote = 'Rest or active recovery walk only. Training will deepen deficit.';
+      trainingNote = 'Lowest band of this score. Easy recovery work only, and let how you feel decide.';
     }
 
     // ── Recommended zones for tomorrow ───────────────────────────
@@ -9919,6 +9943,7 @@
       allZones: [zones.z1, zones.z2, zones.z3, zones.z4, zones.z5],
       readiness: readiness,
       readinessBasis: readinessBasis,
+      readinessDriver: readinessDriver,
       readinessTier: readinessTier,
       readinessColor: readinessColor,
       recZones: recZones,

@@ -1000,7 +1000,14 @@ function buildFullMetricsTable(n) {
   if (n.karv || n.vo2est) {
     sec('Readiness & Projections');
     if (n.karv)
-      r('Recovery readiness', _oxyFmt(n.karv.readiness), '/100', '≥70', n.karv.readinessColor === 'good' ? 'ok' : n.karv.readinessColor === 'warn' ? 'warn' : 'bad', n.karv.readinessTier || '');
+      r(
+        'Recovery readiness',
+        _oxyFmt(n.karv.readiness),
+        '/100',
+        '≥70',
+        n.karv.readinessColor === 'good' ? 'ok' : n.karv.readinessColor === 'warn' ? 'warn' : 'bad',
+        (n.karv.readinessTier || 'Not scored') + (n.karv.readinessDriver ? ' · ' + n.karv.readinessDriver : '')
+      );
     if (n.vo2est) r('VO₂max estimate', _oxyFmt(n.vo2est.vo2est, 1), 'ml/kg/min', '≥35', _oxySev(42, 35, n.vo2est.vo2est), n.vo2est.vo2Category || 'Uth–Sørensen, HRV-adj');
   }
 

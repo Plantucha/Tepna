@@ -268,6 +268,10 @@
       altFactor: altF,
       vo2base: vo2b,
       vo2adj: vo2a,
+      /* ∅ The estimate is HRmax / resting HR. With no entered HRmax and no entered age, its HRmax is
+         the one of the population prior (age 42), so the figure describes nobody in particular. The
+         number stays in the export beside `assumedDefaults`; a card draws it only when this is true. */
+      vo2Personal: hrmaxValid || ageEntered(p),
       vo2gt: p.vo2gt > 0 ? p.vo2gt : null,
       cpapInUse: p.cpap,
       hrvScore: rmOk && hrvScoreInRange(r.dispRm) ? hrvScore(r.dispRm) : null,
@@ -282,7 +286,8 @@
     // cross-node handoff + lights up the cascade's middle tier in the unified panel.
     if (DP() && vo2a != null && autoRHR != null) {
       try {
-        var _det = { vo2: vo2a, hrRest: autoRHR, _note: 'PpgDex wrist · pulse HR (optical PPI)' };
+        // An estimate over an assumed age is not a detection of this person.
+        var _det = { vo2: r.vo2Personal ? vo2a : null, hrRest: autoRHR, _note: 'PpgDex wrist · pulse HR (optical PPI)' };
         DP().setDetected(_det);
         DP().prefillFrom(_det);
         if (_dexPanel) _dexPanel.refresh();
