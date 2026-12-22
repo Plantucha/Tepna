@@ -27897,9 +27897,15 @@
         /* A FIRST third with no surges cannot divide, so the branch answers 100 when the last third
            has any and 0 when it does not — never NaN or Infinity from a zero denominator. */
         var zeroFirst = se(ev([3700, 7300, 7400, 7500]), DUR);
-        T.eq('no surges in the first third but some in the last ⇒ 100 %, not Infinity', zeroFirst.escalationPct, 100);
+        T.eq('no surges in the first third but some in the last ⇒ null, not 100 %', zeroFirst.escalationPct, null);
+        T.eq('…with its reason', zeroFirst.escalationReason, 'no-surge-in-first-third');
+        T.ok(
+          '…the three rates stay, and the label claims no signature',
+          zeroFirst.perHourThirds.length === 3 && zeroFirst.perHourThirds[2] > 0 && !/signature|stable/.test(zeroFirst.label),
+          JSON.stringify(zeroFirst)
+        );
         var middleOnly = se(ev([3700, 3800, 3900, 4000]), DUR);
-        T.eq('all surges in the MIDDLE third ⇒ 0 %, not NaN', middleOnly.escalationPct, 0);
+        T.eq('all surges in the MIDDLE third ⇒ null, not 0 %', middleOnly.escalationPct, null);
 
         /* The final bin is CLAMPED — an event at the very last second computes index 3 and must
            fold into the third bin rather than write past the array. */
@@ -65738,6 +65744,20 @@
         return (rowOf({ crc: Object.assign({}, rBoth.crc, { rsaEfficiencyRatio: v }) }, 'RSA efficiency') || [])[4];
       };
       T.eq('JAY-ECG-5 · RSA efficiency is graded at the 1.05 that the row prints', [crcOf(1.04), crcOf(1.05), crcOf(1.06)], ['neutral', 'ok', 'ok']);
+      var stab = { sigma_lnRMSSD_slope: 0, var_lnRMSSD_slope: 0, classification: 'Flat', severity: 'neutral', series: [], nWindows: 4 };
+      var escOf = function (pct) {
+        return (rowOf({ hrvStab: stab, surgeEsc: { perHourThirds: [0, 3, 1], escalationPct: pct, label: 'x' } }, 'Surge escalation') || []).slice(1, 5);
+      };
+      T.eq(
+        'JAY-ECG-8 · 0 and -20 are outside the printed range and carry no green mark',
+        [escOf(0), escOf(-20)],
+        [
+          [0, '%', '<-20', 'warn'],
+          [-20, '%', '<-20', 'warn']
+        ]
+      );
+      T.eq('CONTROL · -21 is inside, and 41 is bad', [escOf(-21)[3], escOf(41)[3]], ['ok', 'bad']);
+      T.eq('TERN-ECG-1 · a percentage with no divisor prints a dash and no grade', escOf(null), ['—', '%', '<-20', 'neutral']);
 
       /* JAY-ECG-6 · a record that doubts its beats grades nothing that rests on them. */
       var noise = { hrvScore: 94, dispRm: 72, dispSd: 89, correctionRate: 61.22, analyzablePct: 68.9, hrvLowConfidence: true, hrvLowConfidenceReason: 'R' };

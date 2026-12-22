@@ -1472,7 +1472,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
            <div class="gang-pill" style="border-color:${sevColor};color:${sevColor}">${evBadge('HRV stability')}<b>${hs.classification}</b></div>
            <div class="gang-pill">${evBadge('bσ(ln RMSSD)')}bσ slope <b>${hs.sigma_lnRMSSD_slope}</b>/h</div>
            <div class="gang-pill">${evBadge('bs²(ln RMSSD)')}bs² slope <b>${hs.var_lnRMSSD_slope}</b>/h</div>
-           ${esc ? `<div class="gang-pill">${evBadge('Surge escalation')}surge density ${esc.escalationPct > 0 ? '+' : ''}${esc.escalationPct}% late-night</div>` : ''}
+           ${esc ? `<div class="gang-pill">${evBadge('Surge escalation')}surge density ${esc.escalationPct == null ? `${esc.perHourThirds.join(' → ')} /h by thirds` : `${esc.escalationPct > 0 ? '+' : ''}${esc.escalationPct}% late-night`}</div>` : ''}
          </div>
          <div class="q-note" style="margin-top:8px">The within-night <b>trend</b> of ln(RMSSD) instability — not its mean — tracks glucose metabolism (Cohen's |d| &gt; 1.1). <b>Decreasing</b> overnight = progressive autonomic stabilization (favourable); <b>increasing</b> = persistent instability, a glycemic-risk signal. ${esc ? esc.label + '.' : ''} Informational — feeds the future GlucoDex node, not a diagnosis. <span style="opacity:.7">Li &amp; Kiyono 2026, Sensors 26(4):1118 [CC BY 4.0]</span></div>`;
       $('stabilityCard').style.display = 'block';
@@ -2380,7 +2380,18 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
             ['bσ(ln RMSSD)', r.hrvStab.sigma_lnRMSSD_slope, '/h', '≤0', r.hrvStab.severity, 'Within-window instability trend (key metric, |d|>1.1)'],
             ['bs²(ln RMSSD)', r.hrvStab.var_lnRMSSD_slope, '/h', '≤0', r.hrvStab.severity, 'Within-window variance trend (same finding)'],
             ['HRV stability', r.hrvStab.classification, '—', 'stabilizing', r.hrvStab.severity, 'Decreasing=favourable · increasing=risk'],
-            ...(r.surgeEsc ? [['Surge escalation', r.surgeEsc.escalationPct, '%', '≤0', r.surgeEsc.escalationPct > 40 ? 'bad' : r.surgeEsc.escalationPct < -20 ? 'ok' : 'warn', r.surgeEsc.label]] : [])
+            ...(r.surgeEsc
+              ? [
+                  [
+                    'Surge escalation',
+                    r.surgeEsc.escalationPct ?? '—',
+                    '%',
+                    '<-20',
+                    r.surgeEsc.escalationPct == null ? 'neutral' : r.surgeEsc.escalationPct > 40 ? 'bad' : r.surgeEsc.escalationPct < -20 ? 'ok' : 'warn',
+                    r.surgeEsc.label
+                  ]
+                ]
+              : [])
           ]
         : []),
       ...(r.crc

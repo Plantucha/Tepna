@@ -3045,7 +3045,10 @@
       counts[k]++;
     }
     const perHour = counts.map((c) => +(c / (third / 3600)).toFixed(1));
-    const escal = perHour[0] > 0 ? +(((perHour[2] - perHour[0]) / perHour[0]) * 100).toFixed(0) : perHour[2] > 0 ? 100 : 0;
+    /* ∅ With no surge in the first third the ratio has no divisor. The old code wrote 100 or 0 there, so
+       one late surge read as an instability signature (Tern #19575). The three rates still show the rise. */
+    if (!(perHour[0] > 0)) return { perHourThirds: perHour, escalationPct: null, escalationReason: 'no-surge-in-first-third', label: 'No surge in the first third, so no percentage' };
+    const escal = +(((perHour[2] - perHour[0]) / perHour[0]) * 100).toFixed(0);
     return {
       perHourThirds: perHour,
       escalationPct: escal,
@@ -8114,7 +8117,8 @@
               method:
                 'CVHR index (cyclic variation of HR, Hayano) + CPC band shares (Thomas 2005). NOT an apnea–hypopnea index: against device-scored residual AHI over 39 paired nights the CVHR index did not track it (r = −0.151, p = 0.36); only cpc.hfcPct did (r = −0.408, p = 0.009). Screen-adjacent signal, not diagnosis.',
               cpc: r.crc && r.crc.cpc ? r.crc.cpc : null,
-              surgeEscalationPct: r.surgeEsc ? r.surgeEsc.escalationPct : null
+              surgeEscalationPct: r.surgeEsc ? r.surgeEsc.escalationPct : null,
+              ...(r.surgeEsc && r.surgeEsc.escalationReason ? { surgeEscalationReason: r.surgeEsc.escalationReason } : {})
             }
           : null,
       hrvStability: r.hrvStab
@@ -12661,7 +12665,8 @@
                  the uncorrelated-noise null measured for this estimator (VLFC 1.6 / LFC 23.6 /
                  HFC 74.8 %) — a band share is not "percent of the night". */
               cpc: r.crc && r.crc.cpc ? r.crc.cpc : null,
-              surgeEscalationPct: r.surgeEsc ? r.surgeEsc.escalationPct : null
+              surgeEscalationPct: r.surgeEsc ? r.surgeEsc.escalationPct : null,
+              ...(r.surgeEsc && r.surgeEsc.escalationReason ? { surgeEscalationReason: r.surgeEsc.escalationReason } : {})
             }
           : null;
       /* The index's DENOMINATOR travels with it (DEEP-AUDIT-VI F3): `cvhrIndex` is events per
