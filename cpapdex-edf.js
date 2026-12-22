@@ -668,17 +668,21 @@
      legitimate overflow, so the escape sits above the range check; and the round-trip cannot stand in
      for the range check, because minute 99 rolls the HOUR and leaves the date alone. */
   function _mkTMs(Y, M, D, h, mi, se, ms) {
-    // an omitted second is 0; a NaN second is not (`NaN || 0` is 0)
-    se = se == null ? 0 : se;
-    ms = ms == null ? 0 : ms;
-    // every range test below is FALSE for NaN, so a non-finite hour passed them and `Date.UTC` gave NaN
-    if (![Y, M, D, h, mi, se, ms].every(Number.isFinite)) return null;
+    se = se || 0;
+    ms = ms || 0;
     var day0 = Date.UTC(Y, M - 1, D),
       dd = new Date(day0);
     if (dd.getUTCFullYear() !== Y || dd.getUTCMonth() !== M - 1 || dd.getUTCDate() !== D) return null;
     if (h === 24 && mi === 0 && se === 0 && ms === 0) return day0 + 86400000;
     if (h < 0 || h > 23 || mi < 0 || mi > 59 || se < 0 || se > 59 || ms < 0 || ms > 999) return null;
     return Date.UTC(Y, M - 1, D, h, mi, se, ms);
+  }
+  /* The exported door to `_mkTMs`, which stays the same text as its copies in the other nodes. Each range
+     test in there is FALSE for NaN, and `NaN || 0` is 0, so a part that did not parse gave a stamp. An
+     OMITTED second or millisecond is still 0. */
+  function stampMk(Y, M, D, h, mi, se, ms) {
+    if (![Y, M, D, h, mi, se == null ? 0 : se, ms == null ? 0 : ms].every(Number.isFinite)) return null;
+    return _mkTMs(Y, M, D, h, mi, se, ms);
   }
   var _F4_RE = /^(\d{8})_(\d{6})_([A-Z0-9]+)\.edf$/i;
   function sessionStampOf(name) {
@@ -734,7 +738,7 @@
     sessionStampOf: sessionStampOf,
     // §2.7 — exposed so `cpapdex-app.js`, which this bundle inlines after this file, validates its
     // own filename stamp through THIS copy instead of opening a second one inside the same bundle.
-    stampMk: _mkTMs,
+    stampMk: stampMk,
     parseEdfClock: parseEdfClock,
     sampleTMs: sampleTMs,
     parseTAL: parseTAL,

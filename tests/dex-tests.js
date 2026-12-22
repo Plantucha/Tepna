@@ -20206,7 +20206,7 @@
       var _edfSrc = _SRC['cpapdex-edf.js'] || '';
       T.ok(
         'cpapdex-edf.js EXPORTS its validator for the app beside it',
-        /stampMk: _mkTMs,/.test(_edfSrc) && !!(env.CpapEdf && typeof env.CpapEdf.stampMk === 'function'),
+        /stampMk: stampMk,/.test(_edfSrc) && /return _mkTMs\(Y, M, D, h, mi, se, ms\);/.test(_edfSrc) && !!(env.CpapEdf && typeof env.CpapEdf.stampMk === 'function'),
         'one copy per BUNDLE, not one per file'
       );
       if (env.CpapEdf && typeof env.CpapEdf.sessionStampOf === 'function') {
