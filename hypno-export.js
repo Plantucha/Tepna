@@ -209,7 +209,8 @@ function toViewerCsv(h) {
     const votes = [0, 0, 0, 0, 0];
     for (let k = g; k < Math.min(g + VIEWER_GROUP, slots.length); k++) votes[slots[k]]++;
     let best = 0;
-    for (let c = 1; c <= 4; c++) if (votes[c] > votes[best]) best = c;
+    // Code 0 is no data. It never competes, so it stays only where the group holds no scored slot.
+    for (let c = 1; c <= 4; c++) if (votes[c] > (best ? votes[best] : 0)) best = c;
     groups.push(best);
   }
   const m = (x) => Math.round(x);

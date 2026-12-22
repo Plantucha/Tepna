@@ -309,16 +309,12 @@
      counter columns are written EMPTY when absent, never as `0`, so an empty column
      becomes `null` here and the caller sees the absence it was given. */
   function hexToBytes(hex) {
-    if (typeof hex !== 'string' || hex.length % 2) return null;
+    // `parseInt` reads '1z' as 1, so the whole payload is tested and a damaged row refuses.
+    if (typeof hex !== 'string' || hex.length % 2 || !/^[0-9a-f]*$/i.test(hex)) return null;
     var n = hex.length / 2,
       out = new Array(n),
-      i,
-      v;
-    for (i = 0; i < n; i++) {
-      v = parseInt(hex.substr(i * 2, 2), 16);
-      if (!isFinite(v)) return null;
-      out[i] = v;
-    }
+      i;
+    for (i = 0; i < n; i++) out[i] = parseInt(hex.substr(i * 2, 2), 16);
     return out;
   }
 

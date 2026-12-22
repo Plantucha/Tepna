@@ -55731,6 +55731,12 @@
       );
       T.eq('a row with the wrong column count refuses', M.parseRawRow('a;b;c').reason, 'column-count');
       T.eq('a payload that is not hex refuses', M.parseRawRow('a;1;2;3;zz').reason, 'payload-not-hex');
+      T.eq(
+        'a pair with one bad digit refuses, whichever digit it is',
+        ['1z', 'z1', '001z'].map((h) => M.parseRawRow('a;1;2;;' + h).reason).join(' '),
+        'payload-not-hex payload-not-hex payload-not-hex'
+      );
+      T.eq('hex in either case decodes', JSON.stringify(M.hexToBytes('0aFF')), JSON.stringify([10, 255]));
       T.eq('a length column that disagrees with the payload refuses', M.parseRawRow('a;1;2;999;0000').reason, 'length-column');
       /* §∅ — the capture host writes an ABSENT device stamp and an absent counter as EMPTY, never as
          0, because 0 is a legal value for both. The reader carries that absence through as null. */
