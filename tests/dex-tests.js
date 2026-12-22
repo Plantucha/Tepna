@@ -4500,7 +4500,35 @@
       T.ok('the smooth swing keeps its real beats: at most 1 % replaced', c.nArt <= 20, 'nArt ' + c.nArt + ' of 2000, old rule ' + old20);
       var shortSw = _jumpSwing(80, 11),
         cs = P.artifactClean(shortSw);
-      T.eq('under 91 quiet differences the old rule applies', cs.nArt, _jumpOld20(shortSw));
+      T.eq('a swing of 80 beats keeps each beat, where the old rule replaced ' + _jumpOld20(shortSw), cs.nArt, 0);
+      var tiny = _jumpSwing(25, 11);
+      T.ok('under 30 differences the old rule applies', _jumpOld20(tiny) > 0 && P.artifactClean(tiny).nArt === _jumpOld20(tiny), String(P.artifactClean(tiny).nArt));
+      /* PDJ-1 (Rook #18939, Tern #18983). Slow breathing in a short record, with no early beat. */
+      [
+        [0.1, 200, 120],
+        [0.1, 250, 300],
+        [0.1, 300, 300],
+        [0.15, 300, 300],
+        [0.2, 200, 120]
+      ].forEach(function (c) {
+        var g = _jumpRng(c[2] + c[1]),
+          v = [],
+          t = 0;
+        for (var i = 0; i < c[2]; i++) {
+          v.push(1000 + c[1] * Math.sin(2 * Math.PI * c[0] * t) + (g() - 0.5) * 40);
+          t += v[i] / 1000;
+        }
+        var k = P.artifactClean(v);
+        T.ok(c.join('/') + ' (Hz/ms/beats): at most 2 % replaced', k.nArt <= 0.02 * v.length && _jumpOld20(v) > 0.15 * v.length, 'nArt ' + k.nArt + ', old rule ' + _jumpOld20(v));
+      });
+      /* 120 beats with an early beat and its pause in each 12: the scale from all differences still finds them. */
+      var ep = [],
+        gp = _jumpRng(9),
+        hit = 0;
+      for (var e = 0; e < 120; e++) ep.push((e % 12 === 6 ? 600 : e % 12 === 7 ? 1200 : 900) + (gp() - 0.5) * 20);
+      var ce = P.artifactClean(ep);
+      for (var h = 6; h < 120; h += 12) hit += ce.flags[h] && ce.flags[h + 1] ? 1 : 0;
+      T.eq('each of 10 early beats in 120 is still replaced, with its pause', hit, 10);
       var r = _jumpRng(5),
         pv = [];
       for (var i = 0; i < 1000; i++) pv.push(900 + (r() - 0.5) * 20);
