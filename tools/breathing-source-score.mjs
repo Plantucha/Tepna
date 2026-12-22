@@ -364,6 +364,72 @@ export function madeUpNights(n, of, { seed = 3, windows = 80, absent = () => fal
   });
 }
 
+/** The made-up night of the rehearsal: the box writes in UTC−5, and the CPAP clock is on UTC−4 and 1300 s ahead. */
+const REHEARSAL = { night: '20260110', start: Date.UTC(2026, 0, 10, 23, 2, 30), sec: 3300, step: Date.UTC(2026, 0, 10, 23, 25), slow: 12, fast: 18, aheadMs: 4900000 };
+
+/** An EDF file with one flow signal, in the 60 s records of the CPAP machine. */
+function flowEdf(flow, fs, startMs) {
+  const spr = 60 * fs,
+    records = Math.floor(flow.length / spr),
+    at = new Date(startMs).toISOString(),
+    pad = (v, n) => String(v).padEnd(n),
+    head = [
+      pad('0', 8) + pad('X X X X', 80) + pad('Startdate X X X X', 80),
+      pad(at.slice(8, 10) + '.' + at.slice(5, 7) + '.' + at.slice(2, 4), 8) + pad(at.slice(11, 19).replaceAll(':', '.'), 8),
+      pad(512, 8) + pad('', 44) + pad(records, 8) + pad(60, 8) + pad(1, 4),
+      pad('Flow.40ms', 16) + pad('', 80) + pad('L/s', 8) + pad(-2, 8) + pad(3, 8) + pad(-1000, 8) + pad(1500, 8) + pad('', 80) + pad(spr, 8) + pad('', 32)
+    ].join(''),
+    out = Buffer.alloc(512 + records * spr * 2);
+  out.write(head, 'latin1');
+  for (let i = 0; i < records * spr; i++) out.writeInt16LE(Math.round(flow[i] * 500), 512 + i * 2);
+  return out;
+}
+
+/**
+ * Write one made-up night as the files that the box and the CPAP machine write: the ECG and the acceleration of a
+ * chest strap, the raw flow, and the clock file. One breath moves all three, so each window has a known rate.
+ */
+export function writeRehearsal(dir) {
+  const { night, start, sec, step, slow, fast, aheadMs } = REHEARSAL,
+    captures = join(dir, 'captures'),
+    cpap = join(dir, 'cpap'),
+    breath = (s) => {
+      const before = (step - start) / 1000;
+      return (2 * Math.PI * (Math.min(s, before) * slow + Math.max(0, s - before) * fast)) / 60;
+    },
+    stamp = (s) => new Date(start + Math.round(s * 1000)).toISOString().slice(0, 23),
+    name = (kind) => join(captures, 'Polar_H10_MADEUP_20260110_230230_' + kind + '.txt');
+  mkdirSync(captures, { recursive: true });
+  mkdirSync(join(cpap, night), { recursive: true });
+
+  /* 75 beats a minute. At 60, the amplitude rate of ECGDex gives 6 for 18 breaths: a defect of the node, not of the reader. */
+  const beats = [];
+  for (let s = 0.5; s < sec; s += 0.8 + 0.04 * Math.sin(breath(s))) beats.push(s);
+  const ecg = ['Phone timestamp;sensor timestamp [ns];timestamp [ms];ecg [uV]'];
+  for (let i = 0, b = 0; i < sec * 130; i++) {
+    const s = i / 130;
+    while (b < beats.length - 1 && beats[b + 1] - s < s - beats[b]) b++;
+    const d = s - beats[b],
+      r = 1000 * (1 + 0.15 * Math.sin(breath(beats[b]))) * Math.exp(-((d / 0.012) ** 2)),
+      t = 200 * Math.exp(-(((d - 0.25) / 0.04) ** 2));
+    ecg.push(stamp(s) + ';' + Math.round(s * 1e9) + ';' + (s * 1000).toFixed(3) + ';' + Math.round(r + t));
+  }
+  writeFileSync(name('ECG'), ecg.join('\n') + '\n');
+
+  const acc = ['Phone timestamp;sensor timestamp [ns];X [mg];Y [mg];Z [mg]'];
+  for (let i = 0; i < sec * 50; i++) {
+    const s = i / 50,
+      tilt = 0.03 * Math.sin(breath(s));
+    acc.push(stamp(s) + ';' + Math.round(s * 1e9) + ';' + Math.round(1000 * Math.sin(tilt)) + ';' + (i % 3) + ';' + Math.round(1000 * Math.cos(tilt)));
+  }
+  writeFileSync(name('ACC'), acc.join('\n') + '\n');
+
+  const flow = Float64Array.from({ length: sec * 25 }, (_, i) => 0.4 * Math.sin(breath(i / 25)));
+  writeFileSync(join(cpap, night, night + '_230230_BRP.edf'), flowEdf(flow, 25, start + aheadMs));
+  writeFileSync(join(cpap, night, CLOCK_FILE), JSON.stringify({ schema: CLOCK_SCHEMA, offsetSec: 1300, deviceZoneMin: -240, hostZoneMin: -300 }));
+  return { captures, cpap };
+}
+
 export function verdictSample() {
   const s = scoreSource(madeUpNights(40, { [CHEST]: (r, g) => r + 0.5 * g() }), CHEST, { boot: 200 });
   return sourceVerdict({ ...s, ...judge(s, { refShare: 1 }) }, 40, {
@@ -558,6 +624,47 @@ function selftest() {
       start
     ).size === 0
   );
+
+  /* the rehearsal: one made-up night, from its files to its rows */
+  const home = mkdtempSync(join(tmpdir(), 'bss-night-'));
+  try {
+    const { captures, cpap } = writeRehearsal(home),
+      { night, step, slow, fast } = REHEARSAL,
+      { groups } = corpus(captures),
+      dates = { from: '20260101', to: '20260131' },
+      have = inventory(groups, cpap, dates),
+      { open } = openNights(have, dates),
+      R = makeRealm(),
+      read = (shiftMs, files) => oneNight(R, files, cpap, night, shiftMs),
+      flowAt = (shiftMs) => read(shiftMs, { ecg: [], acc: [], verity: [], ring: [] }),
+      shift = clockShift(have[night].clock).ms,
+      n = read(shift, groups[night]),
+      want = (r) => (r.w * WIN_MS < step ? slow : fast),
+      wrong = (got, of) => got.rows.filter((r) => !(Math.abs(of(r) - want(r)) < 1)).length;
+    ok('the files of the night open it', open.join() === night, have);
+    ok('ten whole windows, each with a reference at the known rate', n.rows.length === 10 && wrong(n, (r) => r.ref) === 0, n.rows);
+    for (const s of [CHEST, 'ecg-amplitude', 'ecg-rsa'])
+      ok(
+        s + ' gives the known rate in each window',
+        n.rows.every((r) => r.v[s] !== null) && wrong(n, (r) => r.v[s]) === 0,
+        n.rows.map((r) => r.v[s])
+      );
+    ok(
+      'a source with no recording gives null, and the night says so',
+      n.rows.every((r) => r.v['verity-rsa'] === null && r.v['ring-rsa'] === null) && !n.recorded.verity && n.recorded.acc && n.recorded.ecg,
+      n.recorded
+    );
+    ok(
+      'a still night has a motion state and a posture',
+      n.rows.every((r) => r.moved === false && r.pos !== null),
+      n.rows
+    );
+    ok('a clock step with the wrong sign shares no window with the strap', flowAt(-shift).rows.length > 0 && !flowAt(-shift).rows.some((r) => n.rows.some((x) => x.w === r.w)));
+    ok('a clock step without the zone misses the known rate', wrong(flowAt(shift - 3600000), (r) => r.ref) > 0);
+    ok('a clock step without the offset misses the known rate', wrong(flowAt(3600000), (r) => r.ref) > 0);
+  } finally {
+    rmSync(home, { recursive: true });
+  }
 
   /* the rows */
   const rows = nightRows(
