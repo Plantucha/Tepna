@@ -602,6 +602,72 @@
         "breathRateReasonSet": null,
         "ieRatio": 1
       },
+      "timeseries": {
+        "doc": "respRate: one median per minute of mask-on time, from the breathing-rate lane that the device wrote. n of `of` samples.",
+        "respRateEpochSec": 60,
+        "respRate": [
+          {
+            "tMs": 1781303310000,
+            "brpm": 14,
+            "n": 30,
+            "of": 30
+          },
+          {
+            "tMs": 1781303370000,
+            "brpm": 14,
+            "n": 30,
+            "of": 30
+          },
+          {
+            "tMs": 1781303430000,
+            "brpm": 14,
+            "n": 30,
+            "of": 30
+          },
+          {
+            "tMs": 1781303490000,
+            "brpm": 14,
+            "n": 30,
+            "of": 30
+          },
+          {
+            "tMs": 1781303550000,
+            "brpm": 14,
+            "n": 30,
+            "of": 30
+          },
+          {
+            "tMs": 1781303610000,
+            "brpm": 14,
+            "n": 30,
+            "of": 30
+          },
+          {
+            "tMs": 1781303670000,
+            "brpm": 14,
+            "n": 30,
+            "of": 30
+          },
+          {
+            "tMs": 1781303730000,
+            "brpm": 14,
+            "n": 30,
+            "of": 30
+          },
+          {
+            "tMs": 1781303790000,
+            "brpm": 14,
+            "n": 30,
+            "of": 30
+          },
+          {
+            "tMs": 1781303850000,
+            "brpm": 14,
+            "n": 30,
+            "of": 30
+          }
+        ]
+      },
       "crossMetrics": {
         "ahi": 24,
         "odi": 6,
@@ -897,6 +963,72 @@
         "breathRateReasonSet": null,
         "ieRatio": 1
       },
+      "timeseries": {
+        "doc": "respRate: one median per minute of mask-on time, from the breathing-rate lane that the device wrote. n of `of` samples.",
+        "respRateEpochSec": 60,
+        "respRate": [
+          {
+            "tMs": 1781389710000,
+            "brpm": 14,
+            "n": 30,
+            "of": 30
+          },
+          {
+            "tMs": 1781389770000,
+            "brpm": 14,
+            "n": 30,
+            "of": 30
+          },
+          {
+            "tMs": 1781389830000,
+            "brpm": 14,
+            "n": 30,
+            "of": 30
+          },
+          {
+            "tMs": 1781389890000,
+            "brpm": 14,
+            "n": 30,
+            "of": 30
+          },
+          {
+            "tMs": 1781389950000,
+            "brpm": 14,
+            "n": 30,
+            "of": 30
+          },
+          {
+            "tMs": 1781390010000,
+            "brpm": 14,
+            "n": 30,
+            "of": 30
+          },
+          {
+            "tMs": 1781390070000,
+            "brpm": 14,
+            "n": 30,
+            "of": 30
+          },
+          {
+            "tMs": 1781390130000,
+            "brpm": 14,
+            "n": 30,
+            "of": 30
+          },
+          {
+            "tMs": 1781390190000,
+            "brpm": 14,
+            "n": 30,
+            "of": 30
+          },
+          {
+            "tMs": 1781390250000,
+            "brpm": 14,
+            "n": 30,
+            "of": 30
+          }
+        ]
+      },
       "crossMetrics": {
         "ahi": 24,
         "odi": 6,
@@ -1191,6 +1323,72 @@
         "breathRateReason": null,
         "breathRateReasonSet": null,
         "ieRatio": 1
+      },
+      "timeseries": {
+        "doc": "respRate: one median per minute of mask-on time, from the breathing-rate lane that the device wrote. n of `of` samples.",
+        "respRateEpochSec": 60,
+        "respRate": [
+          {
+            "tMs": 1781476110000,
+            "brpm": 14,
+            "n": 30,
+            "of": 30
+          },
+          {
+            "tMs": 1781476170000,
+            "brpm": 14,
+            "n": 30,
+            "of": 30
+          },
+          {
+            "tMs": 1781476230000,
+            "brpm": 14,
+            "n": 30,
+            "of": 30
+          },
+          {
+            "tMs": 1781476290000,
+            "brpm": 14,
+            "n": 30,
+            "of": 30
+          },
+          {
+            "tMs": 1781476350000,
+            "brpm": 14,
+            "n": 30,
+            "of": 30
+          },
+          {
+            "tMs": 1781476410000,
+            "brpm": 14,
+            "n": 30,
+            "of": 30
+          },
+          {
+            "tMs": 1781476470000,
+            "brpm": 14,
+            "n": 30,
+            "of": 30
+          },
+          {
+            "tMs": 1781476530000,
+            "brpm": 14,
+            "n": 30,
+            "of": 30
+          },
+          {
+            "tMs": 1781476590000,
+            "brpm": 14,
+            "n": 30,
+            "of": 30
+          },
+          {
+            "tMs": 1781476650000,
+            "brpm": 14,
+            "n": 30,
+            "of": 30
+          }
+        ]
       },
       "crossMetrics": {
         "ahi": 24,

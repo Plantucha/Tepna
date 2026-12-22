@@ -225,6 +225,25 @@
     ],
     "effortCadenceSec": 10,
     "effortFloorG": 0.004,
+    "respRateSeries": [
+      {
+        "tMs": 1781128800000,
+        "brpm": 15.1,
+        "conf": 0.42
+      },
+      {
+        "tMs": 1781128830000,
+        "brpm": 15.1,
+        "conf": 0.296
+      },
+      {
+        "tMs": 1781128860000,
+        "brpm": 15.1,
+        "conf": 0.413
+      }
+    ],
+    "respRateEpochSec": 30,
+    "respRateWindowSec": 60,
     "sqi": 0.97,
     "sqiReason": null,
     "sqiActivity": 0.97,

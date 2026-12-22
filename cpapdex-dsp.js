@@ -740,6 +740,28 @@
    A "session" is one mask-on file-set (its own t0Ms). A "night" is N sessions
    with off-mask gaps between them — NOT N nights.
    ════════════════════════════════════════════════════════════════════════ */
+  /* INTEGRATOR-COMPARATORS A1 — THE BREATHING RATE OVER THE NIGHT, as one median per clock minute of the
+     session. `metrics.respRateMedian` pairs its lane to the mask by raw index; this pairs them by time,
+     so a lane at another cadence still lands on its own minute. `n` is the count of finite mask-on
+     samples and `of` the count that a full minute holds, so a reader sees the coverage. A minute with no
+     such sample has no row (∅), and an undated session has no series. The stamps stay on the device
+     clock, as every other stamp of this node. */
+  var RESP_EPOCH_SEC = 60;
+  function _respRateSeries(ch, mask, maskFs, t0Ms) {
+    if (!ch || !ch.data || !(ch.fs > 0) || !(maskFs > 0) || typeof t0Ms !== 'number' || !isFinite(t0Ms)) return [];
+    var bins = [];
+    ch.data.forEach(function (v, i) {
+      if (!isFinite(v) || !mask[Math.floor((i * maskFs) / ch.fs)]) return;
+      var k = Math.floor(i / ch.fs / RESP_EPOCH_SEC);
+      (bins[k] = bins[k] || []).push(v);
+    });
+    var out = [];
+    bins.forEach(function (b, k) {
+      out.push({ tMs: t0Ms + k * RESP_EPOCH_SEC * 1000, brpm: +_p(b, 50).toFixed(1), n: b.length, of: Math.round(RESP_EPOCH_SEC * ch.fs) });
+    });
+    return out;
+  }
+
   function buildSession(prepared, meta) {
     meta = meta || {};
     var m = computeMetrics(prepared);
@@ -2275,6 +2297,7 @@
       recordsRead: therapy.recordsRead,
       numRecords: therapy.numRecords,
       metrics: metrics,
+      respRateSeries: _respRateSeries(rrCh, maskOn, fs, t0Ms),
       oximetry: oxi,
       events: events,
       pbSec: pbSec,

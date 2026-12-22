@@ -925,6 +925,8 @@ function adaptEnvelopeNode(json, node, filename) {
       })
     };
   }
+  var _resp = _respSeries(json, node);
+  if (_resp) seriesOut.resp = _resp;
   var _seamCh = _nodeSeamChannel(json);
   /* The settled span and the grid the node computed on. Null on an export that predates the floor. */
   var _jr = json.recording || {};
@@ -1040,6 +1042,52 @@ function adaptEnvelopeNode(json, node, filename) {
     if (_measEnv) _envRecs[0].measurements = _measEnv;
   }
   return _envRecs;
+}
+
+/* INTEGRATOR-COMPARATORS A1 — THE BREATHING RATE OVER THE NIGHT, in one shape for the four nodes that
+   state one. `tMs` is the START of a window of `winSec`, with one window each `epochSec`. A null `brpm`
+   is a window that gave no rate, and it stays in the list, so a reader can count it (∅: never a 0).
+   A point without an instant of its own is not dated here: it is left out. Null when the export carries
+   no series, which is each export from before this field. */
+var RESP_CELL_SEC = 300;
+function _respSeries(json, node) {
+  var src = null,
+    epochSec = null,
+    winSec = null,
+    rateOf = null;
+  var ts = json.timeseries || {};
+  if (node === 'CPAPDex') {
+    src = ts.respRate;
+    epochSec = winSec = ts.respRateEpochSec;
+  } else if (node === 'MotionDex') {
+    var mo = json.motion || {};
+    src = mo.respRateSeries;
+    epochSec = mo.respRateEpochSec;
+    winSec = mo.respRateWindowSec;
+  } else if (node === 'ECGDex' || node === 'PpgDex') {
+    // `resp` is the name in the envelope, `respRate` the name in the rich export of the ECGDex page.
+    src = ts.epochs;
+    epochSec = winSec = RESP_CELL_SEC;
+    rateOf = function (e) {
+      return e.resp !== undefined ? e.resp : e.respRate;
+    };
+  }
+  if (!Array.isArray(src) || !(epochSec > 0) || !(winSec > 0)) return null;
+  var pts = [];
+  src.forEach(function (e) {
+    if (!e || typeof e.tMs !== 'number' || !isFinite(e.tMs)) return;
+    var v = rateOf ? rateOf(e) : e.brpm;
+    pts.push({ tMs: e.tMs, brpm: typeof v === 'number' && isFinite(v) && v > 0 ? v : null });
+  });
+  pts.sort(function (a, b) {
+    return a.tMs - b.tMs;
+  });
+  // A series with no rate at all is not a series: the node's own reason stands in its summary.
+  return pts.some(function (p) {
+    return p.brpm != null;
+  })
+    ? { epochSec: epochSec, winSec: winSec, pts: pts }
+    : null;
 }
 
 /* Absolute beat instants from the node-export's interval series (WEARABLE-HOST-AXIS-FOLLOWUPS §F6).
@@ -4528,6 +4576,104 @@ function fuseCvhrCorroboration(recs) {
   };
 }
 
+/* INTEGRATOR-COMPARATORS A1 — THE COMPARISON OVER THE NIGHT.
+   Every rate is read on a cell of 5 minutes, because that is the window of the two RSA nodes. A node
+   with a finer series gives the median of its windows whose MIDDLE falls in the cell, and only when at
+   least half of the windows that the cell can hold gave a rate. A cell under that share is null.
+   A 5-minute node keeps its own windows, and the reference is read on those same windows, so no rate
+   is interpolated. */
+var RESP_CELL_MIN_SHARE = 0.5;
+/* An hour of cells. Under it the limits of agreement rest on too few differences, so the bias, the
+   limits and the mean absolute error are refused with a reason. The count is published either way. */
+var RESP_PAIR_MIN = 12;
+function _respCell(ser, startMs) {
+  var endMs = startMs + RESP_CELL_SEC * 1000,
+    half = (ser.winSec * 1000) / 2,
+    v = [];
+  ser.pts.forEach(function (p) {
+    var mid = p.tMs + half;
+    if (p.brpm != null && mid >= startMs && mid < endMs) v.push(p.brpm);
+  });
+  if (!v.length || v.length < RESP_CELL_MIN_SHARE * (RESP_CELL_SEC / ser.epochSec)) return null;
+  return +Number(median(v)).toFixed(2);
+}
+function _respCells(ser) {
+  if (ser.winSec >= RESP_CELL_SEC)
+    return ser.pts.map(function (p) {
+      return { tMs: p.tMs, brpm: p.brpm };
+    });
+  var w = RESP_CELL_SEC * 1000,
+    half = (ser.winSec * 1000) / 2,
+    s = Math.floor((ser.pts[0].tMs + half) / w) * w,
+    last = ser.pts[ser.pts.length - 1].tMs + half,
+    out = [];
+  for (; s <= last; s += w) out.push({ tMs: s, brpm: _respCell(ser, s) });
+  return out;
+}
+/* Which clock the record stands on in this fusion. `as-recorded` says that nobody measured or fitted an
+   offset, so two nodes can stand minutes apart and a pair of cells can be two different moments. */
+function _respClock(rec) {
+  return rec.clockAlignmentApplied ? 'measured' : rec.clockSkewApplied ? 'fitted' : 'as-recorded';
+}
+function respirationNight(sources, refSrc) {
+  var series = [],
+    noSeries = [],
+    pairs = [];
+  sources.forEach(function (s) {
+    var ser = s.rec.series && s.rec.series.resp;
+    if (!ser) {
+      noSeries.push({ node: s.node, reason: 'no-rate-series-in-export' });
+      return;
+    }
+    var cells = _respCells(ser),
+      ok = cells.filter(function (c) {
+        return c.brpm != null;
+      }).length;
+    series.push({ node: s.node, clock: _respClock(s.rec), n: ok, of: cells.length, coveredMin: ok * (RESP_CELL_SEC / 60), cells: cells });
+  });
+  var ref = refSrc && refSrc.rec.series ? refSrc.rec.series.resp : null;
+  if (ref)
+    series.forEach(function (s) {
+      if (s.node === refSrc.node) return;
+      var pts = [];
+      s.cells.forEach(function (c) {
+        if (c.brpm == null) return;
+        var r = _respCell(ref, c.tMs);
+        if (r != null) pts.push({ tMs: c.tMs, ref: r, diff: +(c.brpm - r).toFixed(2) });
+      });
+      var o = /** @type {any} */ ({ node: s.node, reference: refSrc.node, n: pts.length, biasBrpm: null, loaLowBrpm: null, loaHighBrpm: null, maeBrpm: null, reason: null, pts: pts });
+      if (pts.length < RESP_PAIR_MIN) o.reason = pts.length ? 'too-few-pairs' : 'no-common-window';
+      else {
+        var sum = 0,
+          abs = 0,
+          ss = 0;
+        pts.forEach(function (p) {
+          sum += p.diff;
+          abs += Math.abs(p.diff);
+        });
+        var m = sum / pts.length;
+        pts.forEach(function (p) {
+          ss += (p.diff - m) * (p.diff - m);
+        });
+        var sd = Math.sqrt(ss / (pts.length - 1));
+        o.biasBrpm = +m.toFixed(2);
+        o.loaLowBrpm = +(m - 1.96 * sd).toFixed(2);
+        o.loaHighBrpm = +(m + 1.96 * sd).toFixed(2);
+        o.maeBrpm = +(abs / pts.length).toFixed(2);
+      }
+      pairs.push(o);
+    });
+  return {
+    cellSec: RESP_CELL_SEC,
+    pairMin: RESP_PAIR_MIN,
+    series: series,
+    noSeries: noSeries,
+    pairs: pairs,
+    /* Null when a reference carries a series. The rows above then hold no comparison, and this says why. */
+    pairsReason: ref ? null : refSrc ? 'reference-has-no-series' : 'no-reference'
+  };
+}
+
 /* §3.4 — "N INDEPENDENT ESTIMATES" MUST BE N INDEPENDENT OBSERVERS, ON ONE NIGHT.
    This collected every rec carrying a respRateBrpm with only a `dateUnknown` filter and gated on
    `sources.length < 2`, and runFusion is called with the WHOLE loaded bus. Two ECGDex exports from two
@@ -4660,6 +4806,8 @@ function fuseRespirationRate(recs) {
     n: srcOut.length,
     reference: refSrc ? { node: refSrc.node, method: refSrc.method, brpm: refSrc.brpm } : null,
     absentSources: absentSources,
+    // INTEGRATOR-COMPARATORS A1 — the same sources over the night, and each one against the reference.
+    night: respirationNight(sources, refSrc),
     // §3.4 — n is DISTINCT observers on one overlapping group; false ⇒ a window was unknown, so the
     // simultaneity is unverified rather than proven.
     overlapVerified: ovAllVerified,
@@ -8587,6 +8735,20 @@ function runFusion(recs, opts) {
     });
     if (copy.t0Ms != null && isFinite(copy.t0Ms)) copy.t0Ms = copy.t0Ms + shift;
     if (copy.endMs != null && isFinite(copy.endMs)) copy.endMs = copy.endMs + shift;
+    /* INTEGRATOR-COMPARATORS A1 — the breathing series rides the clock of its record. It is compared
+       window by window with the other nodes, so it moves with the events or it pairs the wrong minutes. */
+    if (copy.series && copy.series.resp) {
+      var s2 = {};
+      for (var ks in copy.series) if (Object.prototype.hasOwnProperty.call(copy.series, ks)) s2[ks] = copy.series[ks];
+      s2.resp = {
+        epochSec: copy.series.resp.epochSec,
+        winSec: copy.series.resp.winSec,
+        pts: copy.series.resp.pts.map(function (p) {
+          return { tMs: p.tMs + shift, brpm: p.brpm };
+        })
+      };
+      copy.series = s2;
+    }
     return copy;
   }
 
@@ -9591,6 +9753,7 @@ window.IntegratorDSP = {
   typeApneaByEffort,
   gateHRVByMotion,
   fuseRespirationRate,
+  respirationNight,
   fusePulseCrossCheck,
   fuseHrvResource,
   fuseCvhrCorroboration,

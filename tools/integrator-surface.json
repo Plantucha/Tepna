@@ -55,7 +55,7 @@
   "periodicBreathing": "card",
   "positional": "card",
   "pulseCrossCheck": "export-only",
-  "respiration": "export-only",
+  "respiration": "card",
   "schema": "export-only",
   "sleepWake": "internal",
   "staging": "internal",

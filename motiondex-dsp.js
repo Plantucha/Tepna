@@ -3949,6 +3949,16 @@
         effortSeries: summary.effort && summary.effort.series ? summary.effort.series : null,
         effortCadenceSec: summary.effort ? summary.effort.cadenceSec : null,
         effortFloorG: summary.effort ? summary.effort.floorG : null,
+        /* INTEGRATOR-COMPARATORS A1 — the chest rate over the night. `tMs` is the START of a window of
+           `respRateWindowSec`, one window each `respRateEpochSec`. A null `brpm` beside a `conf` is a
+           recorded window with no clear rate; a null `conf` is a window the sensor did not record. */
+        respRateSeries: summary.effort
+          ? (summary.effort.rateSeries || []).map(function (e) {
+              return { tMs: e.tMs, brpm: e.brpm, conf: e.conf };
+            })
+          : null,
+        respRateEpochSec: summary.effort ? summary.effort.rateEpochSec : null,
+        respRateWindowSec: summary.effort ? RR_WIN_SEC : null,
         sqi: sqiPos.value,
         // the reason beside the value, UNCONDITIONALLY and `null` on a measured night (§∅, see sqiExportPair)
         sqiReason: sqiPos.reason,
@@ -4132,6 +4142,8 @@
         series: Array.isArray(m.effortSeries) ? m.effortSeries : null,
         cadenceSec: motionKeep(m.effortCadenceSec),
         floorG: motionKeep(m.effortFloorG),
+        rateSeries: Array.isArray(m.respRateSeries) ? m.respRateSeries : null,
+        rateEpochSec: motionKeep(m.respRateEpochSec),
         nBreaths: null,
         amplitudeG: null
       },
