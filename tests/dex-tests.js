@@ -63476,6 +63476,10 @@
         hypnogram: function () {
           return '';
         },
+        /* The QTc grade and the correction cause are pure, so this page reads the real ones. */
+        qtcSev: (env.ECGUI || {}).qtcSev,
+        qtcShortNote: (env.ECGUI || {}).qtcShortNote,
+        correctionCause: (env.ECGUI || {}).correctionCause,
         medianBeatChart: function () {
           return '';
         },
