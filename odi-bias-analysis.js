@@ -1429,18 +1429,15 @@
     }
     return sxx ? sxy / sxx : null;
   }
-  function sampleNoReplace(N) {
-    var idx = [],
-      used = {};
-    while (idx.length < N) {
-      var r = Math.floor(Math.random() * POOL.length);
-      if (!used[r]) {
-        used[r] = 1;
-        idx.push(r);
-      }
-    }
+  /* The ordinary bootstrap: N nights drawn WITH replacement. A draw without replacement from the
+     pool shrinks the interval by sqrt(1 − N/pool), and 193 of 300 pools then named a knee below the
+     true one (STAT-L3, board #19426). `rnd` has a fixed seed, so one pool gives one knee. */
+  function sampleWithReplace(N, rnd) {
+    var idx = [];
+    for (var k = 0; k < N; k++) idx.push(Math.floor(rnd() * POOL.length));
     return idx;
   }
+  var BOOT_SEED = 1;
 
   async function runBootstrap() {
     $('runPow').disabled = true;
@@ -1461,12 +1458,13 @@
       return n <= maxN;
     });
     var B = 200,
-      out = [];
+      out = [],
+      rnd = AnalysisStats.seededRng(BOOT_SEED);
     for (var s = 0; s < Ns.length; s++) {
       var N = Ns[s],
         slopes = [];
       for (var b = 0; b < B; b++) {
-        var sl = slopeOf(sampleNoReplace(N));
+        var sl = slopeOf(sampleWithReplace(N, rnd));
         if (sl != null) slopes.push(sl);
       }
       slopes.sort(function (a, c) {
@@ -1511,7 +1509,7 @@
     ctx.fillText('● bootstrap (real OxyDex, n=' + POOL.length + ')', X(55), Y(0.27));
     $('powStat').textContent = 'bootstrap knee≈' + (knee ? knee.N : '>' + maxN) + ' (vs R²0.93 analytic ' + nForRel(0.93, 0.1) + ')';
     $('runPow').disabled = false;
-    window.__bootstrap = { out: out, knee: knee, fullSlope: fullSlope, n: POOL.length };
+    window.__bootstrap = { out: out, knee: knee, fullSlope: fullSlope, n: POOL.length, draw: 'with-replacement', seed: BOOT_SEED, B: B };
   }
 
   // ── wire up ──

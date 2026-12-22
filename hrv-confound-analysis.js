@@ -8,7 +8,7 @@
    ════════════════════════════════════════════════════════════════════════════ */
 (function () {
   'use strict';
-  var PTS = []; // {age, ahi, rmssd, sev, cpap}
+  var PTS = []; // {id, age, ahi, rmssd, sev, cpap} — `id` is the patient (the generator seed)
   /* ∅ A job that THREW posts `{ type:'done', error }` with no `result` (cohort-worker.js), and this
      page advanced `pdone` and the progress bar over it, so the run finished as `done · N nights`
      over a population quietly smaller than `N` with nothing beside it. Failed jobs are reduced
@@ -112,7 +112,7 @@
   // known-answer tested in dex-tests.js. Aliased so call sites are untouched; behavior is identical.
   var ols = AnalysisStats.ols;
   // ── matrix OLS with full inference (β, SE, t, p, 95% CI) — single-sourced in analysis-stats.js
-  //    (with invMat/erf/normP helpers); known-answer tested in dex-tests.js. Aliased below. ──
+  //    (with the invMat and t-curve helpers); known-answer tested in dex-tests.js. Aliased below. ──
   function pearson(a, b) {
     var n = a.length,
       ma = mean(a),
@@ -267,7 +267,7 @@
     var N = Math.max(50, Math.min(100000, +$('nIn').value || 250));
     // resume from a compatible checkpoint, else start fresh
     var savedWork = null;
-    if (resumeCk && resumeCk.ver === ver && resumeCk.N === N && AnalysisStats.workLeft(resumeCk.work) > 0 && resumeCk.work.total === N && Array.isArray(resumeCk.pts)) {
+    if (resumeCk && resumeCk.ver === ver && resumeCk.N === N && AnalysisStats.workLeft(resumeCk.work) > 0 && resumeCk.work.total === N && Array.isArray(resumeCk.pts) && ptsHaveIds(resumeCk.pts)) {
       PTS = resumeCk.pts;
       savedWork = resumeCk.work;
       JOB_ERRORS = Array.isArray(resumeCk.jobErrors) ? resumeCk.jobErrors : [];
@@ -310,7 +310,7 @@
             if (!ps || ps.rmssd == null || !isFinite(ps.rmssd)) return;
             var gn = gtN[ps.n];
             if (!gn) return;
-            PTS.push({ age: age, ahi: gn.ahiTruth, rmssd: ps.rmssd, sev: sevOf(gn.ahiTruth), cpap: !!gn.cpap });
+            PTS.push({ id: seed, age: age, ahi: gn.ahiTruth, rmssd: ps.rmssd, sev: sevOf(gn.ahiTruth), cpap: !!gn.cpap });
           });
         }
         var totalDone = work.nDone();
@@ -380,6 +380,12 @@
     }
     tryResume();
   })();
+  /* A checkpoint written before the rows held the patient cannot give a standard error by patient,
+     so it is not resumed: the run starts again. */
+  function ptsHaveIds(pts) {
+    for (var i = 0; i < pts.length; i++) if (!pts[i] || pts[i].id == null) return false;
+    return true;
+  }
   function sevOf(a) {
     return a < 5 ? 'none' : a < 15 ? 'mild' : a < 30 ? 'mod' : 'severe';
   }
@@ -391,6 +397,15 @@
     return p == null ? '' : p < 0.001 ? '***' : p < 0.01 ? '**' : p < 0.05 ? '*' : 'n.s.';
   }
   var RESULT = null;
+  function inferenceWhy(reason) {
+    return reason === 'exact-fit'
+      ? 'the model fits every night exactly, so there is no residual to test against.'
+      : reason === 'too-few-clusters'
+        ? 'too few patients for a standard error by patient.'
+        : reason === 'cluster-id-absent' || reason === 'cluster-ids-mismatch'
+          ? 'a night carries no patient id, so no standard error by patient exists.'
+          : 'no standard error by patient (' + (reason || 'no reason given') + ').';
+  }
   /* PRF-1 (Shrike 339) · a patient with no profile age has no place on an age axis. JavaScript reads a
      null age as 0 in a mean, a design column and a reference line, so every age term runs over the
      patients WITH an age, and the page and the result name how many it left out. */
@@ -428,7 +443,13 @@
         b = p.ahi - mAhi;
       return [1, a, b, a * b];
     });
-    var fit = olsFit(ys, X);
+    /* The rows are nights and the unit is the patient: the standard error, t, p and interval count
+       patients (STAT-L1, board #19410). A row with no patient id refuses the inference by name. */
+    var fit = olsFit(ys, X, {
+      clusters: AGED.map(function (p) {
+        return p.id;
+      })
+    });
     var rAA = pearson(ages, ahis);
 
     var perDecade = fit ? fit.beta[1] * 10 : null; // ms / decade of age
@@ -470,7 +491,7 @@
       html += '</tbody></table>';
       var verdict =
         interP == null
-          ? 'Interaction <b>not tested</b>: the model fits every night exactly, so there is no residual to test against.'
+          ? 'Interaction <b>not tested</b>: ' + inferenceWhy(fit.inferenceReason)
           : interP < 0.05
             ? 'Interaction <b>significant</b>: apnea’s HRV suppression <b>changes with age</b> — a single adjustment is insufficient and age-stratified thresholds are warranted.'
             : 'Interaction <b>not significant</b>: apnea suppresses rMSSD by the same amount at every age (an <b>additive</b> confound). A single linear age-adjustment de-confounds the entire cohort — <b>no age-stratified subgroups required</b>, so full N is retained and small-cell fragility is avoided.';
@@ -478,7 +499,9 @@
         '<div class="muted" style="margin-top:10px;font-size:11.5px;line-height:1.65">' +
         'Full cohort, n = ' +
         fit.n +
-        ' nights' +
+        ' nights of ' +
+        (fit.nClusters != null ? fit.nClusters : '—') +
+        ' patients' +
         (ageAbsentN ? ' (' + ageAbsentN + ' without an age left out)' : '') +
         ' · R² = ' +
         AnalysisStats.showFixed(fit.r2, 3) +
@@ -486,7 +509,9 @@
         AnalysisStats.showFixed(fit.adjR2, 3) +
         ') · residual df = ' +
         fit.df +
-        ' · 95% CI normal approx.<br>' +
+        ' · SE, t, p and 95% CI by patient (cluster sandwich, CR2; Student t with ' +
+        (fit.dfTerm ? AnalysisStats.showFixed(fit.dfTerm[3], 0) : '—') +
+        ' df for the interaction).<br>' +
         'Mean-centred predictors; r(age, AHI) = ' +
         /* ∅ `pearson` refuses on zero variance, so this reads the refusal instead of throwing. */
         (rAA != null ? rAA.toFixed(2) : 'not measured') +
@@ -577,6 +602,9 @@
             r2: fit.r2,
             adjR2: fit.adjR2,
             df: fit.df,
+            seBasis: fit.seBasis,
+            nPatients: fit.nClusters,
+            dfTerm: fit.dfTerm,
             centered: { age: mAge, ahi: mAhi }
           }
         : null,
