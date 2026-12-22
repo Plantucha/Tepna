@@ -68966,6 +68966,60 @@
      fails this gate until it is guarded, which is the only version that can catch the NEXT drift rather
      than re-catching this one. Anti-vacuity throughout: if the derivation finds no hazardous keyframes,
      or no consumers, that is a FAILURE, not a silent pass. ════ */
+    group('Status tokens: the design sheet and the monitor mirror agree in both themes (DESIGN-TOKENS §2)', 'ans-design · monitor · design-tokens · source-scan', function (T) {
+      var src = env.sources || {};
+      var css = src['ans-design.css'];
+      var mon = src['capture-host/monitor.html'];
+      if (typeof css !== 'string' || css.length < 5000 || typeof mon !== 'string' || mon.length < 5000) {
+        T.skip('ans-design.css + capture-host/monitor.html in env.sources', 'wire BOTH into readSources() and SOURCE_FILES');
+        return;
+      }
+      /* The monitor is one self-contained page, so it holds a copy of the tokens and not a link.
+         This group is what keeps the copy equal to the sheet. */
+      function decls(text, head) {
+        var bare = text.replace(/\/\*[\s\S]*?\*\//g, '');
+        var at = bare.search(head);
+        if (at < 0) return null;
+        var open = bare.indexOf('{', at);
+        var body = bare.slice(open + 1, bare.indexOf('}', open));
+        var out = {};
+        for (const m of body.matchAll(/(--[\w-]+)\s*:\s*([^;]+);/g)) out[m[1]] = m[2].replace(/\s+/g, '');
+        return out;
+      }
+      var DARK = /(^|\n):root\s*\{/;
+      var LIGHT = /(^|\n)body\.light\s*\{/;
+      var sheet = { dark: decls(css, DARK), light: decls(css, LIGHT) };
+      var copy = { dark: decls(mon, DARK), light: decls(mon, LIGHT) };
+      var TOKENS = ['--st-ok', '--st-part', '--st-low', '--st-rec', '--st-unk', '--st-hatch', '--st-track', '--st-hover', '--bar-h', '--cell-r', '--font-mono'];
+      ['dark', 'light'].forEach(function (theme) {
+        T.ok(theme + ': both token blocks were read', !!sheet[theme] && !!copy[theme], '');
+        if (!sheet[theme] || !copy[theme]) return;
+        TOKENS.forEach(function (k) {
+          if (theme === 'dark') T.ok('the sheet declares ' + k, typeof sheet.dark[k] === 'string', '');
+          T.eq(theme + ' ' + k + ' is the same in the monitor', String(copy[theme][k]), String(sheet[theme][k]));
+        });
+      });
+      /* A :root alias computes on :root, so body.light changes the target and not the alias. */
+      [
+        ['ans-design.css', sheet],
+        ['monitor.html', copy]
+      ].forEach(function (pair) {
+        if (!pair[1].dark || !pair[1].light) return;
+        var stale = TOKENS.filter(function (k) {
+          var m = /^var\((--[\w-]+)\)$/.exec(pair[1].dark[k] || '');
+          return m && pair[1].light[m[1]] !== undefined && pair[1].light[k] === undefined;
+        });
+        T.eq(pair[0] + ': no status alias keeps its dark colour in the light theme', stale.join(' '), '');
+      });
+      var used = {};
+      for (const m of mon.matchAll(/var\((--(?:st|n)-[\w-]+)/g)) used[m[1]] = 1;
+      var undef = Object.keys(used).filter(function (k) {
+        return k !== '--n-days' && !(copy.dark && copy.dark[k]);
+      });
+      T.ok('the monitor reads the status tokens', Object.keys(used).length >= 6, Object.keys(used).join(' '));
+      T.eq('the monitor reads no status token that it does not declare', undef.join(' '), '');
+    });
+
     group('Entrance guard covers every from-opacity:0 selector ans-design.css animates (BLANK-ON-PRINT-FLEET §3)', 'ans-design · entrance-guard · source-scan · a11y-print', function (T) {
       var src = env.sources || {};
       var css = src['ans-design.css'];
