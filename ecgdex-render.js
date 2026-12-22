@@ -855,8 +855,41 @@ window.evBadge = evBadge;
     SQ_DRIFT_SERIES = SQTable.SQ_DRIFT_SERIES,
     SQ_LEDGER_ID = SQTable.SQ_LEDGER_ID;
 
+  /* THE QTc GRADE HAS A LOWER LIMIT. Every surface tested the upper limits only, so a QTc of 300 ms
+     read `ok`. The 2022 ESC guideline (Zeppenfeld K et al., Eur Heart J 2022;43:3997-4126,
+     doi:10.1093/eurheartj/ehac262) diagnoses short QT syndrome at a QTc of 360 ms or less WITH a
+     mutation, a family history or a survived arrhythmia, and considers it at 320 ms or less without
+     one. One lead cannot see those findings, so the short side stops at `warn`. An absent value has no
+     grade. One function serves the KPI, both tables and the profile card. */
+  const QTC_SHORT_MS = 360;
+  function qtcSev(v, warnOver, badOver) {
+    if (typeof v !== 'number' || !isFinite(v)) return 'neutral';
+    if (badOver != null && v > badOver) return 'bad';
+    return v > warnOver || v <= QTC_SHORT_MS ? 'warn' : 'ok';
+  }
+  function qtcShortNote(v, bazett) {
+    if (typeof v !== 'number' || !isFinite(v) || v > QTC_SHORT_MS) return '';
+    return ' · short: at or below ' + QTC_SHORT_MS + ' ms (ESC 2022), not a diagnosis' + (bazett ? '; Bazett reads low at a slow heart rate, so compare Fridericia' : '');
+  }
+  /* The cause of a correction rate that is not graded `ok` (3 % or more). The first two counts come
+     from the interval filter. The rest failed the signal-quality floor or the 300-2000 ms range, and
+     the engine does not separate those two. Any absent count gives no line, never a 0. */
+  function correctionCause(r) {
+    if (!r || typeof r.correctionRate !== 'number' || !(r.correctionRate >= 3)) return '';
+    const all = r.nCorrected,
+      jump = r.nEctopyCorrected,
+      pair = r.nLongShortCorrected;
+    if (![all, jump, pair].every((x) => typeof x === 'number' && isFinite(x))) return '';
+    const rest = all - jump - pair;
+    if (rest < 0) return '';
+    return 'Cause: ' + jump + ' sudden jumps · ' + pair + ' long-short pairs · ' + rest + ' weak signal or outside 300–2000 ms';
+  }
+
   global.ECGUI = {
     ECGScope,
+    qtcSev,
+    qtcShortNote,
+    correctionCause,
     beatMarkLabel,
     epochSeries,
     lineChart,
