@@ -341,8 +341,9 @@ _TL_CANARIES = [
         "test_the_device_clock_still_wins_when_the_file_carries_one",
     ),
     (
-        'dur = f.get("span_sec") or f.get("host_span_sec")',
-        'dur = f.get("host_span_sec") or f.get("span_sec")',
+        # ⚠️ RE-ANCHORED 2026-12-22 when the order moved into `_extent_sec`, the one rule the window reads too.
+        'return f.get("span_sec") or f.get("host_span_sec")',
+        'return f.get("host_span_sec") or f.get("span_sec")',
         "duration preference order swapped",
         "test_the_device_clock_still_wins_when_the_file_carries_one",
     ),
@@ -527,8 +528,8 @@ def test_the_writer_offset_keeps_its_own_fields_AND_gains_the_frame(tmp_path):
 
 
 def test_a_degenerate_window_is_widened_by_exactly_one_second(tmp_path):
-    """Kills `t1 = t0 + 1` → `t0 - 1` and → `t0 + 2`, and `if t1 <= t0` → `<`. A night whose only file
-    carries a single row has t1 == t0; the window is nudged forward so the buckets exist at all.
+    """Kills `t0 + 1` → `t0 - 1` and → `t0 + 2`. A night whose only file carries a single row lasts one
+    sample, `1 / fs`; the window is one second wide at least, so the buckets exist at all.
     Backwards would invert it, and two seconds would misreport the span."""
     d = _night(tmp_path, rows=1)
     out = timeline.build(str(d), _DEV)
