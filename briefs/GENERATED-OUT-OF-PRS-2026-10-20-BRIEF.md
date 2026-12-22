@@ -319,6 +319,26 @@ PRs of a pair move the same fixture answer, because that conflict is real. The p
 - `verify-fixtures.mjs` can run the full suite, about 8 minutes, inside a pass with a limit of 20 minutes. So the
   run needs its own unit, or one node for each pass.
 
-**How to test it before a flip.** Replay the 103 pairs with `git merge-tree` after the identity values are out of
-both sides. The replay gives the true count that stays. Steps 1 and 4 can land first, because an author's PR
-that still carries the identity stays correct.
+**The replay, run on 2026-12-22.** It takes the same 115 pairs. It removes the identity values from the merge
+base, from `main` and from the head of the second PR, and then it merges with `git merge-tree`.
+
+| what is out of both sides | pairs that conflict |
+|---|---|
+| nothing (as today) | 103 |
+| each `manifestHash` and `computeHash` in the fragments | 71 |
+| the same, and `verifiedUnder` | 52 |
+| the same, and the `code` block of each fixture, with `outputHash` over the masked fixture (steps 1 to 5) | 15 |
+| the same, and `outputHash` itself | 10 |
+
+- **The plan removes 88 of the 103 conflicts.** No pair that merged before the change conflicts after it.
+- Five of the 15 conflict on `outputHash` alone. Both PRs moved an answer, and the fixture text merged with no
+  conflict. The three of the five that the replay read closer add different fields.
+- `outputHash` is a hash of a file that is in the tree, so a tool can compute it. If the walker writes it too, ten stay.
+- The ten hold a source, a test, a brief or a ledger outside `provenance/`. Three of them hit
+  `analysis/treatment-response-yield-pin.json`, and in one of those it is the only file.
+- **A clean merge is not a correct answer.** Two PRs that move one computation can merge as text and give an answer
+  that neither one tested. Step 3 finds that on the queue's draft, because it runs the node again. It cannot find it for a
+  fixture whose input is outside the repository.
+
+**To do before a flip.** Steps 1 and 4 can land first, because an author's PR that still carries the identity
+stays correct.
