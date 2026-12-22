@@ -213,6 +213,20 @@
     });
   }
 
+  /* A clock error that the event fit did not propose. Nothing moved, so the line says what to check. */
+  function rateSearchLines(cs) {
+    var found = cs && cs.rateSearch;
+    return ((found && found.findings) || []).map(function (f) {
+      var min = Math.round(Math.abs(f.offsetSec) / 60) + ' min';
+      return (
+        (f.node
+          ? '⏱ The clock of ' + f.node + ' can be wrong. Its heart rate fits each other device better after a shift of about ' + min + (f.offsetSec > 0 ? ' later' : ' earlier')
+          : '⏱ The clock of ' + f.nodes.join(' or ') + ' can be wrong. The two heart rates agree better after a shift of about ' + min) +
+        '. The fusion moved nothing. Check the clock of the device, and read the event pairs of this night with care.'
+      );
+    });
+  }
+
   /* ── A MEASURED CLOCK AND ITS CHECK (CPAP-CLOCK-CONSUMER §5) ────────────────────────────────────
      `fusion.clockAlignment` names each node that a MEASURED rung moved (the box's companion file),
      the pooled-fit residual beside it, and each measured rung the fusion refused. A residual over
@@ -349,6 +363,8 @@
     for (var _s = 0; _s < _silence.length; _s++) warnAll.push(_silence[_s]);
     var _refused = skewRefusedLines(cs);
     for (var _r = 0; _r < _refused.length; _r++) warnAll.push(_refused[_r]);
+    var _search = rateSearchLines(cs);
+    for (var _q = 0; _q < _search.length; _q++) warnAll.push(_search[_q]);
     var _applied = skewAppliedLines(cs);
     for (var _a = 0; _a < _applied.length; _a++) warnAll.push(_applied[_a]);
     var _al = FUSION && FUSION.clockAlignment;

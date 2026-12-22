@@ -3186,6 +3186,7 @@
             'skewAppliedLines',
             'skewPairLines',
             'skewRefusedLines',
+            'rateSearchLines',
             'clockAlignmentLines',
             'recompute',
             'csvCell',
@@ -30922,6 +30923,100 @@
         silence({ vetoes: [{ node: 'X', note: 'X out' }], findings: [], unattributed: thin.clockSkew.unattributed, seamCensus: [] }).length,
         1
       );
+    });
+
+    /* CLOCK-SHIFT SEARCH — A CLOCK ERROR THAT THE EVENT FIT NEVER PROPOSED. The records carry no event, so the
+       event fit has nothing to say, and only the rates can find the plant. */
+    group('The heart rates find a clock error when the event fit is silent', 'integrator-dsp · clock-skew · clock-search', function (T) {
+      var RF = env.runFusion;
+      T.ok('runFusion exported', typeof RF === 'function');
+      if (typeof RF !== 'function') return;
+      var t0 = U(2026, 5, 12, 22, 0, 0),
+        MIN = 60000;
+      var mk = function (node, lateMin, o) {
+        o = o || {};
+        var pts = [];
+        for (var m = 0; m < (o.min || 420); m += 5) {
+          var v = 60 + 6 * Math.sin(m / 17) + 3.6 * Math.sin(m / 41 + 1);
+          if (o.other) v = 60 + 6 * Math.sin(m / 7.3 + 2);
+          if (o.slow) v = 60 + 6 * Math.sin(m / 60);
+          if (o.part) v = 60 + 6 * Math.sin(m / o.part);
+          if (o.both) v = 60 + 6 * Math.sin(m / 17) + 6 * Math.sin(m / 9);
+          pts.push({ tMs: t0 + (m + lateMin) * MIN, bpm: +v.toFixed(2) });
+        }
+        return {
+          node: node,
+          file: node + '.json',
+          t0Ms: t0 + lateMin * MIN,
+          endMs: t0 + (lateMin + 420) * MIN,
+          dateUnknown: !!o.undated,
+          events: [],
+          hosts: [],
+          series: o.none ? {} : { hr: { winSec: 300, pts: pts } }
+        };
+      };
+      var search = function (recs, opts) {
+        return RF(recs, opts || {}).clockSkew.rateSearch;
+      };
+      var f1 = search([mk('ECGDex', 0), mk('OxyDex', 40), mk('PpgDex', 0)]);
+      T.eq(
+        'three nodes: the late one is named, once, with the shift that corrects it',
+        JSON.stringify(f1.findings),
+        JSON.stringify([{ node: 'OxyDex', nodes: ['ECGDex', 'OxyDex', 'PpgDex'], offsetSec: -2400 }])
+      );
+      var f2 = search([mk('ECGDex', 40), mk('OxyDex', 0), mk('PpgDex', 0)]);
+      T.eq('the sign and the name follow the node, not the order of the names', JSON.stringify([f2.findings[0].node, f2.findings[0].offsetSec, f2.findings.length]), '["ECGDex",-2400,1]');
+      var f3 = search([mk('PpgDex', -40), mk('OxyDex', 0), mk('ECGDex', 0)]);
+      T.eq('an early clock needs a later shift', JSON.stringify([f3.findings[0].node, f3.findings[0].offsetSec]), '["PpgDex",2400]');
+      var two = search([mk('ECGDex', 0), mk('OxyDex', 40)]);
+      T.eq(
+        'two nodes: the pair is reported, no clock is blamed, and the shift belongs to the first node',
+        JSON.stringify(two.findings),
+        JSON.stringify([{ node: null, nodes: ['ECGDex', 'OxyDex'], offsetSec: 2400 }])
+      );
+      var split = search([mk('ECGDex', 0), mk('OxyDex', 40), mk('PpgDex', 80)]);
+      T.ok(
+        'three clocks that all differ: no clock is blamed',
+        split.findings.length >= 2 &&
+          split.findings.every(function (f) {
+            return f.node === null;
+          }),
+        JSON.stringify(split.findings)
+      );
+      T.eq(
+        'CONTROL · three clocks that agree give no finding, and each pair was tested',
+        JSON.stringify(
+          [search([mk('ECGDex', 0), mk('OxyDex', 0), mk('PpgDex', 0)])].map(function (x) {
+            return [x.findings.length, x.pairs.length, x.reason];
+          })[0]
+        ),
+        '[0,3,null]'
+      );
+      T.eq('a shift of one window is inside the step, so it is no finding', search([mk('ECGDex', 0, { other: true }), mk('OxyDex', 5, { other: true })]).findings.length, 0);
+      T.eq(
+        'a best shift at the end of the range is no finding',
+        JSON.stringify(
+          [search([mk('ECGDex', 0), mk('OxyDex', 120)])].map(function (x) {
+            return [x.findings.length, x.pairs[0].edge];
+          })[0]
+        ),
+        '[0,true]'
+      );
+      T.eq('two rates with no common wave give no finding', search([mk('ECGDex', 0), mk('OxyDex', 0, { other: true })]).findings.length, 0);
+      var slow = search([mk('ECGDex', 0, { slow: true }), mk('OxyDex', 10, { slow: true })]);
+      T.eq('a better fit by less than 0.10 is no finding', JSON.stringify([slow.findings.length, slow.pairs[0].offsetSec]), '[0,600]');
+      var apart = search([mk('OxyDex', 40, { both: true }), mk('ECGDex', 0, { part: 17 }), mk('PpgDex', 0, { part: 9 })]);
+      T.ok('two nodes that do not agree with each other cannot blame the third', apart.findings.length === 2 && apart.findings.every((f) => f.node === null), JSON.stringify(apart));
+      var none = search([mk('ECGDex', 0), mk('OxyDex', 40, { none: true })]);
+      T.eq('one heart rate: nothing was compared, and the reason says so', JSON.stringify([none.findings.length, none.pairs.length, none.reason]), '[0,0,"no-two-heart-rates-to-compare"]');
+      T.eq('a node with no date is not searched', search([mk('ECGDex', 0), mk('OxyDex', 40, { undated: true })]).reason, 'no-two-heart-rates-to-compare');
+      T.eq('under 12 shared windows is not a test', search([mk('ECGDex', 0), mk('OxyDex', 0, { min: 55 })]).pairs.length, 0);
+      var fus = RF([mk('ECGDex', 0), mk('OxyDex', 40), mk('PpgDex', 0)], {});
+      T.eq('the search moves nothing', JSON.stringify([fus.clockSkew.applied.length, fus.clockSkew.refused.length]), '[0,0]');
+      var meas = mk('OxyDex', 40);
+      meas.events = [{ tMs: t0, impulse: 'movement', conf: 0.9 }];
+      meas.clockAlignment = { rungLevel: 1, shiftMs: 0 };
+      T.eq('a node with a measured clock stays out of the search', search([mk('ECGDex', 0), meas, mk('PpgDex', 0)]).findings.length, 0);
     });
 
     /* CLOCK-SHIFT VETO — THE EVENT FIT PROPOSES, AN INDEPENDENT RATE DECIDES. On real nights the pairwise fit
@@ -97959,6 +98054,28 @@
                 _un[0]
               );
               T.eq('clock-shift veto · ' + pair[0] + ' · nothing refused says nothing', _rfFn({ refused: [] }).length + _rfFn(null).length, 0);
+            }
+            var _rsFn = pair[1]('rateSearchLines');
+            T.ok('clock search · ' + pair[0] + ' has the report line', typeof _rsFn === 'function');
+            if (typeof _rsFn === 'function') {
+              var _sl = _rsFn({
+                rateSearch: {
+                  findings: [
+                    { node: 'OxyDex', nodes: [], offsetSec: -2400 },
+                    { node: null, nodes: ['ECGDex', 'PpgDex'], offsetSec: 600 }
+                  ]
+                }
+              });
+              T.ok(
+                'clock search · ' + pair[0] + ' names one clock, or both of a pair, and says that nothing moved',
+                _sl.length === 2 &&
+                  /clock of OxyDex can/.test(_sl[0]) &&
+                  /40 min earlier\. The fusion moved nothing/.test(_sl[0]) &&
+                  /ECGDex or PpgDex/.test(_sl[1]) &&
+                  /10 min\. The fusion/.test(_sl[1]),
+                _sl.join(' | ')
+              );
+              T.eq('clock search · ' + pair[0] + ' · no finding says nothing', _rsFn({ rateSearch: { findings: [] } }).length + _rsFn(null).length, 0);
             }
             if (typeof _apFn !== 'function') return;
             var _pooled = {

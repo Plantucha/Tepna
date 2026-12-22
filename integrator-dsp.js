@@ -5658,6 +5658,94 @@ function testClockShift(recs, node, offsetSec, skip) {
   else if (!said('confirms').length) reason = heart(tests) + 'cannot-tell';
   return { confirmed: reason === null, contradicted: no.length > 0, reason: reason, tests: tests };
 }
+/* CLOCK-SHIFT SEARCH — THE EVENT FIT IS SILENT ON MOST CLOCK ERRORS. It made no proposal for most planted shifts of
+   40 min, and a clock error then stayed in the fusion with no warning. So each pair of heart rates is searched
+   too, with the numbers of the veto. A finding here MOVES NOTHING: it is one statistic of two series, and a
+   pair cannot say which of its two clocks is wrong. `node` is named only when it disagrees with each other
+   node by one shift, and the other nodes agree with each other at no shift. `skip` holds the nodes that
+   already have a proposed or a measured shift. */
+function searchClockShifts(recs, skip) {
+  var byPair = {};
+  var usable = (recs || []).filter(function (r) {
+    return r && !r.dateUnknown && r.series && r.series.hr && r.series.hr.pts && r.series.hr.pts.length && !(skip && skip[r.node]);
+  });
+  usable.forEach(function (a, i) {
+    usable.slice(i + 1).forEach(function (b) {
+      if (a.node === b.node) return;
+      var x = a.node < b.node ? a : b,
+        y = x === a ? b : a,
+        c0 = _rateCorr(x.series.hr, y.series.hr, HR_SPEC);
+      if (c0.r == null) return;
+      var own = _ownBestShift(x.series.hr, y.series.hr, HR_SPEC);
+      if (!own) return;
+      var c1 = _rateCorr(_movedSeries(x.series.hr, own.sec * 1000), y.series.hr, HR_SPEC),
+        key = x.node + '|' + y.node;
+      if (c1.r == null) return;
+      // Two files of one node: the pair of records that shares the most windows speaks for the nodes.
+      if (byPair[key] && byPair[key].windowsBefore >= c0.n) return;
+      byPair[key] = {
+        nodes: [x.node, y.node],
+        offsetSec: own.sec,
+        windowsBefore: c0.n,
+        windowsAfter: c1.n,
+        rBefore: +c0.r.toFixed(2),
+        rAfter: +c1.r.toFixed(2),
+        edge: own.edge,
+        shifted: !own.edge && Math.abs(own.sec) > SHIFT_STEP_SEC && c1.r >= SHIFT_R_FLOOR && c1.r - c0.r >= SHIFT_R_STEP
+      };
+    });
+  });
+  var pairs = Object.keys(byPair).map(function (k) {
+    return byPair[k];
+  });
+  if (!pairs.length) return { findings: [], pairs: [], reason: 'no-two-heart-rates-to-compare' };
+  var nodes = pairs
+    .reduce(function (acc, p) {
+      return acc.concat(p.nodes);
+    }, [])
+    .filter(function (n, i, all) {
+      return all.indexOf(n) === i;
+    });
+  var odd = nodes.filter(function (n) {
+    var mine = pairs.filter(function (p) {
+      return p.nodes.indexOf(n) >= 0;
+    });
+    var rest = pairs.filter(function (p) {
+      return p.nodes.indexOf(n) < 0;
+    });
+    var others = nodes.length - 1;
+    if (others < 2 || mine.length !== others || rest.length !== (others * (others - 1)) / 2) return false;
+    var off = mine.map(function (p) {
+      return p.nodes[0] === n ? p.offsetSec : -p.offsetSec;
+    });
+    return (
+      mine.every(function (p) {
+        return p.shifted;
+      }) &&
+      Math.max.apply(null, off) - Math.min.apply(null, off) <= SHIFT_STEP_SEC &&
+      rest.every(function (p) {
+        return !p.shifted && p.rBefore >= SHIFT_R_FLOOR;
+      })
+    );
+  })[0];
+  var hits = pairs.filter(function (p) {
+    return p.shifted;
+  });
+  if (odd) {
+    // One clock explains each hit, so it is one finding. The pair with the best agreement gives the size.
+    var top = hits.slice().sort(function (p, q) {
+      return q.rAfter - p.rAfter;
+    })[0];
+    return { findings: [{ node: odd, nodes: nodes, offsetSec: top.nodes[0] === odd ? top.offsetSec : -top.offsetSec }], pairs: pairs, reason: null };
+  }
+  return {
+    findings: hits.map(function (p) {
+      return { node: null, nodes: p.nodes, offsetSec: p.offsetSec };
+    }),
+    pairs: pairs,
+    reason: null
+  };
+}
 function fuseHeartRate(recs) {
   var cand = recs.filter(function (r) {
     return !r.dateUnknown && r.series && r.series.hr;
@@ -10036,6 +10124,12 @@ function runFusion(recs, opts) {
   /* A pairwise finding that the pooled fit outranks: it stays in `findings` and is listed here. */
   var skewNotApplied = [];
   var skewRefused = /** @type {any[]} */ ([]);
+  var _searchSkip = Object.assign({}, _measuredNodes);
+  skew.findings.forEach(function (f) {
+    _searchSkip[f.node] = true;
+  });
+  if (_pooledPick) _searchSkip[_pooledPick.node] = true;
+  var rateSearch = searchClockShifts(recs, _searchSkip);
   if ((skew.findings.length || _pooledPick) && opts.applyClockSkew !== false) {
     var byNode = {};
     skew.findings.forEach(function (f) {
@@ -10528,6 +10622,7 @@ function runFusion(recs, opts) {
       notApplied: skewNotApplied,
       unattributed: skew.unattributed || [],
       refused: skewRefused,
+      rateSearch: rateSearch,
       pairs: skew.pairs,
       fits: skewFits,
       beatCheck: skew.beatCheck || null,
