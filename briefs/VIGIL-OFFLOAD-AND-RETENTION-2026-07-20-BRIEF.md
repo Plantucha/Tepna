@@ -309,4 +309,5 @@ Each row uses the mean of the last 30 nights: 1.71 GiB for a night and 0.46 GiB 
 clean-up stops.
 
 - [ ] Remove the stale lock and pack the git store of the box. A deletion on the box is the owner's.
-- [ ] Make the updater report a git lock that is older than one day.
+- [x] Make the updater report a git lock that is older than one day. **MET 2026-12-22: `tepna-update.sh` warns after
+      each fetch and names the lock. It removes nothing.**

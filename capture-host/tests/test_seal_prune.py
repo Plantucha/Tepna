@@ -270,6 +270,22 @@ def test_the_prune_is_off_by_default_and_says_why_it_cannot_run(tmp_path, monkey
     assert capture.STATUS["storage"]["seals_held"] == {}
 
 
+@pytest.mark.parametrize("value, named", [("reports", True), ("true", True), (1, True), (False, False), (None, False)])
+def test_a_value_that_is_no_setting_is_named_and_deletes_nothing(tmp_path, monkeypatch, caplog, value, named):
+    with caplog.at_level(logging.WARNING):
+        assert _poll(monkeypatch, tmp_path, storage={"prune_seals": value}, polls=2) == []
+    line = f"storage: prune_seals is {value!r}; the values are true, false and report — no seal is deleted"
+    assert caplog.text.count(line) == (1 if named else 0)
+    assert os.path.exists(str(tmp_path / "outbox" / OLD))
+
+
+@pytest.mark.parametrize("value", [True, "report"])
+def test_a_value_that_is_a_setting_is_not_named(tmp_path, monkeypatch, caplog, value):
+    with caplog.at_level(logging.WARNING):
+        _poll(monkeypatch, tmp_path, ([], {}, True), storage={"prune_seals": value})
+    assert "the values are true, false and report" not in caplog.text
+
+
 def test_the_report_mode_names_what_it_would_delete_and_says_so_once(tmp_path, monkeypatch, caplog):
     held = {OLDER: "the archive does not hold the same bytes"}
     with caplog.at_level(logging.INFO):

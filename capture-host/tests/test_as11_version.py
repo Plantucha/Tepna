@@ -167,6 +167,24 @@ def test_the_error_text_is_not_logged(tmp_path, caplog):
     assert "(21)" not in caplog.text
 
 
+def test_a_full_disk_costs_the_row_and_not_the_poll(tmp_path, caplog):
+    p = tmp_path / V.FILENAME
+    log = V.VersionLog(str(p))
+    kept = log._fh
+
+    class Full:
+        def write(self, _row):
+            raise OSError(28, "No space left on device")
+
+    log._fh = Full()
+    read(log, Link({"id": 18, "result": reply()}), 1000.0)
+    assert "the AS11 version row was not written: [Errno 28] No space left on device" in caplog.text
+    assert rows(p) == [] and not log.due(1000.0 + 43199.0)
+    log._fh = kept
+    read(log, Link({"id": 18, "result": reply()}), 90000.0)
+    assert len(rows(p)) == 1
+
+
 def test_a_failure_during_a_cancel_goes_up_to_the_loop(tmp_path):
     p = tmp_path / V.FILENAME
 

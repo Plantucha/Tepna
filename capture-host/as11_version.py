@@ -101,7 +101,11 @@ class VersionLog:
         if state == READ:
             self._next_s = host_s + REREAD_S
         wall = _dt.datetime.fromtimestamp(host_s).isoformat(timespec="seconds")
-        self._fh.write((";".join((wall, str(host_s), state, *(ids[c] or "" for c in FIELDS))) + "\n").encode())
+        row = ";".join((wall, str(host_s), state, *(ids[c] or "" for c in FIELDS))) + "\n"
+        try:
+            self._fh.write(row.encode())
+        except OSError as exc:  # a full disk costs this row, and not the decision
+            log.warning("the AS11 version row was not written: %s", exc)
 
 
 def for_night(text, night: str) -> dict | None:

@@ -10931,8 +10931,11 @@ async def storage_poller(cfg: dict, root: str, notifier: "alerts.Notifier | None
     # THE SEAL PRUNE IS OPT-IN, and it needs the copy that `_archive_transfer` makes: an rsync target with
     # `include_seals` on, and a night window to follow. Asked for without those, it says so once and deletes nothing.
     # `report` runs the same proof and deletes nothing, so the owner can read the list before the yes.
-    delete_seals = scfg.get("prune_seals") is True
-    prune_seals = delete_seals or scfg.get("prune_seals") == "report"
+    asked = scfg.get("prune_seals")
+    if asked is not None and not isinstance(asked, bool) and asked != "report":
+        log.warning("storage: prune_seals is %r; the values are true, false and report — no seal is deleted", asked)
+    delete_seals = asked is True
+    prune_seals = delete_seals or asked == "report"
     if prune_seals and not (archive_enabled and not acfg.get("dest") and acfg.get("include_seals", True)):
         log.warning("storage: prune_seals is on, but no rsync archive copies the seals — no seal is deleted")
         prune_seals = False

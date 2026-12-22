@@ -616,6 +616,13 @@ on="$(git -C "$REPO_DIR" rev-parse --abbrev-ref HEAD 2>/dev/null)"
 # --- 2 · fast-forward only ---------------------------------------------------------------------
 before="$(git -C "$REPO_DIR" rev-parse HEAD)"
 git -C "$REPO_DIR" fetch -q origin "$BRANCH" || die "fetch failed"
+# Git cleans its store after a fetch, and a lock that a dead clean-up left makes it skip that with no
+# message. On the box one lock from August let loose objects grow to 10.9 GiB by December. This names the
+# lock and removes nothing: a deletion on the box is the owner's.
+gc_lock="$REPO_DIR/.git/gc.pid.lock"
+if [ -n "$(find "$gc_lock" -mmin +1440 2>/dev/null)" ]; then
+  warn "$gc_lock is older than one day, so git does not clean its store. Remove it when no git process runs."
+fi
 target="$(git -C "$REPO_DIR" rev-parse "origin/$BRANCH" 2>/dev/null)" || die "cannot read origin/$BRANCH at $REPO_DIR"
 # The fold interlock reads the fetched target, never the merge's outcome: the question is whether this
 # tick WOULD move the checkout, and only a real delta is worth a deferral.
