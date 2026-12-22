@@ -4134,6 +4134,26 @@ def test_a_class_b_block_carries_the_denominator_of_its_own_share():
     assert held["n_records"] == 600 and nightqc.clipped_share(held) == 1.0
 
 
+def test_a_held_stream_is_one_row_over_the_whole_file_from_both_readers():
+    from array import array
+
+    recs = [(k // 6, 0) for k in range(600)]
+    block = nightqc.class_b_runs(recs, stream="acc")
+    row = {"stream": "acc", "value": None, "first_index": 0, "n_samples": 600, "dur_ms": None, "closed": True}
+    assert block["held"] is not None
+    row["rule"] = "held ratio=%.2f" % block["held"]["ratio"]
+    assert block == {"stream": "acc", "held": block["held"], "rows": [row], "clips": {}, "n_records": 600}
+    assert nightqc.class_b_runs(columns=[array("q", c) for c in zip(*recs)], stream="acc") == block
+
+
+def test_a_clip_block_has_a_null_held_key_and_obeys_the_minimum_run():
+    v = _stream_with_a_rail()  # the plateau is 30 samples
+    block = nightqc.class_b_runs(v, stream="ppg", annotations=(_MK,), min_run=30)
+    assert set(block) == {"stream", "held", "rows", "clips", "n_records"} and block["held"] is None
+    assert block["clips"] == {"ppg": 1}
+    assert nightqc.class_b_runs(v, stream="ppg", annotations=(_MK,), min_run=31)["clips"] == {"ppg": 0}
+
+
 def test_class_b_runs_columns_equals_records():
     """The SAME rows read the other way round give the same dict — rows, clips, held, everything.
 
@@ -4179,11 +4199,11 @@ def test_class_b_runs_refuses_an_ambiguous_or_ragged_call():
     from array import array
     import pytest as _pytest
 
-    with _pytest.raises(TypeError):
+    with _pytest.raises(TypeError, match="exactly one of records= or columns="):
         nightqc.class_b_runs(stream="ppg")  # neither
     with _pytest.raises(TypeError):
         nightqc.class_b_runs([1, 2], columns=[array("q", [1, 2])], stream="ppg")  # both
-    with _pytest.raises(ValueError):
+    with _pytest.raises(ValueError, match="at least one channel"):
         nightqc.class_b_runs(columns=[], stream="ppg")  # no channel at all
     with _pytest.raises(ValueError):
         nightqc.held_columns([array("q", [1, 2, 3]), array("q", [1, 2])])  # not one stream's channels

@@ -141,6 +141,7 @@ def test_the_fallback_has_the_same_limit_as_the_verdict():
     assert nr.back_check({"class_b": [block(10)]}) == ("ok", 1, 0)
     assert nr.back_check({"class_b": [block(11)]}) == ("fail", 1, 0)
     assert nr.back_check({"class_b": [unsized, block(11)]}) == ("fail", 3, 0), "a known failure is not hidden"
+    assert nr.back_check({"class_b": [None, block(11)]}) == ("fail", 1, 0), "an unreadable block ends no scan"
 
 
 def test_a_ring_absent_from_the_summary_is_unknown_hours_not_zero():

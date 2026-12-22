@@ -122,12 +122,11 @@ def back_check(summary: dict | None) -> tuple[str, int | None, int | None]:
     blocks = summary.get("class_b")
     if not isinstance(blocks, list):
         return UNKNOWN, None, None
-    clips = held = examined = 0
+    clips = held = 0
     shares = []
     for b in blocks:
         if not isinstance(b, dict):
             continue
-        examined += 1
         clips += nightqc.clip_count(b)
         shares.append(nightqc.clipped_share(b))
         if b.get("held") is not None:
@@ -148,7 +147,7 @@ def back_check(summary: dict | None) -> tuple[str, int | None, int | None]:
     # honest rather than coarse: neither is `ok`, and claiming the finer distinction would be a fact
     # this function does not hold. It is also why `back_check_from_verdict` is tried FIRST in `build`;
     # this remains only for nights written before the verdict objects existed.
-    if examined == 0:
+    if not shares:  # one entry for each block examined
         return UNKNOWN, None, None
     # The one rule of `nightqc.backcheck_verdict`: a file over the limit fails, and a file that nobody can
     # size is unknown.

@@ -592,6 +592,8 @@ def test_clipped_regions_with_no_readable_share_are_UNKNOWN(tmp_path):
     verdict.validate(o)
     assert o["status"] == "UNKNOWN" and o["result"]["files"]["A_1_PPG.txt"]["clipped_share"] is None
     assert o["reason"] == "clipped regions with no readable share of the file: A_1_PPG.txt: 25 clip region(s)"
+    both = nightqc.backcheck_verdict(d, {"class_b": [old, dict(old, file="B_1_ECG.txt", clips={"ecg": 3})]})
+    assert both["reason"].endswith(": A_1_PPG.txt: 25 clip region(s); B_1_ECG.txt: 3 clip region(s)")
 
 
 def test_clipped_share_reads_the_worst_channel_and_refuses_rows_that_disagree():
