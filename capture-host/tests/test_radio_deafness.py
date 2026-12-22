@@ -193,7 +193,43 @@ def test_the_watchdog_probes_and_restarts_a_deaf_radio(monkeypatch):
     assert calls["restarts"] >= 1, "a radio that hears nothing twice must be restarted"
 
 
-def test_the_watchdog_does_NOT_restart_a_radio_that_hears_neighbours(monkeypatch):
+def _found(address, heard=False):
+    return capture.bonding.Found(address=address, name="n", bonded=True, heard=heard)
+
+
+def test_a_list_of_STORED_devices_only_is_a_radio_that_heard_nothing(monkeypatch, caplog):
+    """U24-1 (board #19406). The scan list also holds each device of the BlueZ store, and no
+    advertisement is necessary for those. A box with one bond never had an empty list, so the deaf
+    rung could not fire. The count is now the devices the radio HEARD."""
+    from tests.test_capture_coverage_100 import _wedge_rig, _stop_after, _dev
+
+    _wedge_rig(monkeypatch, adapter_up=True)
+    calls = {"scans": 0, "restarts": 0}
+
+    async def stored_only_scan(_adapter=None, seconds=8.0):
+        calls["scans"] += 1
+        return [_found("11:22:33:44:55:01"), _found("11:22:33:44:55:02")]
+
+    async def fake_restart():
+        calls["restarts"] += 1
+        return True
+
+    monkeypatch.setattr(capture.bonding, "scan", stored_only_scan)
+    monkeypatch.setattr(capture, "_restart_radio", fake_restart)
+    _stop_after(monkeypatch, 3)
+    cfg = {
+        "devices": [_dev(name="H10")],
+        "watchdog": {"interval_sec": 1, "grace_checks": 9, "deaf_rounds": 2, "deaf_scan_sec": 0.1},
+    }
+    capture.STATUS["devices"]["H10"] = {"connected": False, "last_error": "TimeoutError('connect timed out')"}
+    with caplog.at_level("DEBUG"):
+        _run(capture.adapter_watchdog("AA:BB:CC:DD:EE:FF", cfg))
+    assert "deafness probe failed" not in caplog.text
+    assert calls["scans"] >= 2, calls
+    assert calls["restarts"] >= 1, "two stored devices and no advertisement is a radio that heard nothing"
+
+
+def test_the_watchdog_does_NOT_restart_a_radio_that_hears_neighbours(monkeypatch, caplog):
     """The inverse control, and the one that matters most: without it the test above passes on a
     watchdog that restarts bluetooth every minute all night. Our sensors being off is NOT deafness."""
     from tests.test_capture_coverage_100 import _wedge_rig, _stop_after, _dev
@@ -202,7 +238,9 @@ def test_the_watchdog_does_NOT_restart_a_radio_that_hears_neighbours(monkeypatch
     calls = {"restarts": 0}
 
     async def busy_scan(_adapter=None, seconds=8.0):
-        return [object(), object(), object()]  # neighbours heard — the receiver receives
+        calls["scans"] = calls.get("scans", 0) + 1
+        # neighbours heard — the receiver receives. One heard device is enough, beside two stored ones.
+        return [_found("11:22:33:44:55:01", heard=True), _found("11:22:33:44:55:02"), _found("11:22:33:44:55:03")]
 
     async def fake_restart():
         calls["restarts"] += 1
@@ -216,8 +254,11 @@ def test_the_watchdog_does_NOT_restart_a_radio_that_hears_neighbours(monkeypatch
         "watchdog": {"interval_sec": 1, "grace_checks": 9, "deaf_rounds": 2, "deaf_scan_sec": 0.1},
     }
     capture.STATUS["devices"]["H10"] = {"connected": False, "last_error": "not found"}
-    _run(capture.adapter_watchdog("AA:BB:CC:DD:EE:FF", cfg))
+    with caplog.at_level("DEBUG"):
+        _run(capture.adapter_watchdog("AA:BB:CC:DD:EE:FF", cfg))
     assert calls["restarts"] == 0, "a radio hearing neighbours must NEVER be restarted"
+    assert calls["scans"] >= 2, "the probe must have run, or the zero above says nothing"
+    assert "deafness probe failed" not in caplog.text, "a probe that raised is no evidence of hearing"
 
 
 def test_a_throwing_probe_never_triggers_a_restart(monkeypatch):

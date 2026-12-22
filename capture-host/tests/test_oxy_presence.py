@@ -183,3 +183,58 @@ def test_a_link_stamped_zero_still_counts_as_fired():
     make the very first observation of a freshly-booted host read as never-happened."""
     stamps = {k: 0.0 for k in P.WITNESS_LINKS}
     assert P.witness_chain(stamps)["stops_at"] is None
+
+
+# ── U24 (board #19406): time no window listened in, and a presence_harvest of a wrong shape ─────────
+def _held():
+    prev = P.Presence(S.PRESENT, 2, 10.0, "seen")
+    return prev, P.not_listened(P.not_listened(prev, 60.0), 25.0)
+
+
+def test_time_no_window_listened_in_is_not_silence():
+    prev, held = _held()
+    assert (held.unheard_s, held.last_seen, held.state, held.sightings) == (85.0, 10.0, S.PRESENT, 2)
+    assert prev.unheard_s == 0.0, "the input is not changed"
+    o = P.observe(held, seen_at=None, now=110.0)  # 100 s on the clock, 85 s of them not listened
+    assert o.state is S.PRESENT and o.unheard_s == 85.0 and "silent 15s" in o.reason
+    assert P.observe(prev, seen_at=None, now=110.0).state is S.ABSENT, "the control: all 100 s listened"
+
+
+def test_listened_silence_still_reaches_ABSENT_and_keeps_the_figure():
+    _prev, held = _held()
+    o = P.observe(held, seen_at=None, now=185.0)
+    assert o.state is S.ABSENT and "silent 90s" in o.reason and o.unheard_s == 85.0
+    assert P.observe(held, seen_at=None, now=184.0).state is S.PRESENT, "89 s is below the limit"
+
+
+def test_a_sighting_ends_the_not_listened_time():
+    _prev, held = _held()
+    assert P.observe(held, seen_at=120.0, now=120.0).unheard_s == 0.0
+
+
+def test_not_listened_leaves_an_observation_with_no_sighting_unchanged():
+    unk = P.Presence(S.UNKNOWN, 0, None, "no advertisement yet")
+    assert P.not_listened(unk, 30.0) is unk
+
+
+def test_a_clock_that_went_back_adds_no_not_listened_time():
+    prev, _held_ = _held()
+    assert P.not_listened(prev, -5.0).unheard_s == 0.0
+
+
+def test_a_presence_harvest_that_is_no_mapping_is_OFF_with_its_type_named():
+    """U24 N3. `presence_harvest: true` raised AttributeError in the daemon start."""
+    for bad in (True, ["enabled"], "yes", 1):
+        cfg = {"o2ring": {"presence_harvest": bad}}
+        a = P.arming(cfg)
+        assert a.enabled is False and a.armed is False
+        assert f"is a {type(bad).__name__}, not a mapping" in a.reason
+        assert P.harvest_raw(cfg) is bad and P.harvest_cfg(cfg) == {}
+
+
+def test_the_one_reader_of_the_block():
+    block = {"window_sec": 5}
+    assert P.harvest_cfg({"o2ring": {"presence_harvest": block}}) is block
+    assert P.harvest_raw({}) is None and P.harvest_cfg({}) == {}
+    assert P.harvest_raw({"o2ring": None}) is None and P.harvest_cfg({"o2ring": ["x"]}) == {}
+    assert P.harvest_cfg({"o2ring": {}}) == {}
