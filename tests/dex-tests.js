@@ -55552,6 +55552,60 @@
       T.ok('the sample rate does not change the total by 1 %', Math.max.apply(null, totals) / Math.min.apply(null, totals) < 1.01, totals.join(' '));
     });
 
+    /* Swift F16 — a power is in the square of the unit of the file. Three fixed decimals wrote the power of a
+       night in mV or V as 0, and the trend then said that the first stretch had no power. */
+    group('EEGDex keeps a small power: a night in mV or V does not read as 0', 'eegdex-dsp \u00b7 eegdex-render \u00b7 known-answer', function (T) {
+      var D = env.EEGDSP;
+      if (!(D && D.swaTrend && D.nightBands)) {
+        T.skip('EEGDSP.swaTrend available', 'eegdex-dsp not wired in this lane');
+        return;
+      }
+      var FS = 128,
+        near = function (a, b) {
+          return Math.abs(a / b - 1) < 1e-3;
+        };
+      function total(k) {
+        var x = new Float64Array(120 * FS);
+        for (var i = 0; i < x.length; i++) x[i] = k * (20 * Math.sin((2 * Math.PI * 2 * i) / FS) + 10 * Math.sin((2 * Math.PI * 10 * i) / FS));
+        return D.nightBands(x, FS).totalPower;
+      }
+      var uV = total(1);
+      T.ok('the total power scales with the square of the unit, mV', near(total(1e-3) * 1e6, uV), uV + ' ' + total(1e-3));
+      T.ok('…and V', near(total(1e-6) * 1e12, uV), String(total(1e-6)));
+      function trend(k) {
+        var st = [],
+          bn = [];
+        [300, 240, 190, 150, 120].forEach(function (p) {
+          /* 40 epochs: a shorter gap joins two REM periods, and the stretches with them. */
+          for (var i = 0; i < 40; i++) {
+            st.push('light');
+            bn.push({ abs: { delta: k * p } });
+          }
+          for (var j = 0; j < 10; j++) {
+            st.push('REM');
+            bn.push({ abs: { delta: k * 15 } });
+          }
+        });
+        return D.swaTrend(bn, st);
+      }
+      var a = trend(1),
+        b = trend(1e-6),
+        c = trend(1e-12);
+      T.eq('the decay does not depend on the unit', [b.decayPctPerPeriod, c.decayPctPerPeriod, b.reason, c.reason], [a.decayPctPerPeriod, a.decayPctPerPeriod, null, null]);
+      T.ok('CONTROL \u00b7 the decay is the least-squares slope over the first stretch', a.decayPctPerPeriod === -15, String(a.decayPctPerPeriod));
+      T.eq(
+        'each stretch keeps its power',
+        b.periods.map((p) => p.deltaPower),
+        [0.0003, 0.00024, 0.00019, 0.00015, 0.00012]
+      );
+      T.eq('CONTROL \u00b7 a stretch with no power still refuses', trend(0).reason, 'no-first-stretch-power');
+      var R = env.EEGUI;
+      if (R && R.swaHtml) {
+        var h = R.swaHtml({ swa: b });
+        T.ok('the card draws the bars and prints the power', /0\.0003000/.test(h) && !/measured no delta power/.test(h) && !/delta power 0\.000 *</.test(h), h.slice(0, 200));
+      } else T.skip('EEGUI.swaHtml', 'eegdex-render not wired in this lane');
+    });
+
     /* Swift F11 — the run search stopped at each 30 s edge, so one spindle across the edge gave two halves:
        two detections, or none when a half was under the 0.4 s floor. */
     group('EEGDex counts a spindle across an epoch edge one time, in the epoch of its onset', 'eegdex-dsp \u00b7 spindles \u00b7 known-answer', function (T) {
@@ -60029,8 +60083,9 @@
       var eight = eegPrestatedNight(D, 'on'),
         sw = eight.res.swa;
       /* Swift F12: the power is a variance now. At 100 Hz the scale grew by 2 x 4096 / (0.375 x 3000) = 7.28,
-         and the slope, the intercept and the tolerance below grew by that same factor. */
-      T.eq('the engine publishes the fitted line beside the percentage', JSON.stringify(sw.fit), JSON.stringify({ slope: -12.875, intercept: 82.468 }));
+         and the slope, the intercept and the tolerance below grew by that same factor.
+         Swift F16: the fit reads the medians before rounding, which moved the intercept from 82.468. */
+      T.eq('the engine publishes the fitted line beside the percentage', JSON.stringify(sw.fit), JSON.stringify({ slope: -12.875, intercept: 82.467 }));
       T.eq('the fit covers the stretches the decay was read over', sw.periods.length, 6);
       T.ok('the intercept is the fitted power at the first stretch', Math.abs(sw.fit.intercept - sw.periods[0].deltaPower) < 1.456, sw.fit.intercept + ' against ' + sw.periods[0].deltaPower);
       var sw8 = U.swaHtml(eight.res);

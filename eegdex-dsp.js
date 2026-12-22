@@ -682,6 +682,7 @@
     }
     if (at < stages.length) edges.push([at, stages.length]);
     out.population.stretches = edges.length;
+    var power = []; // the medians before rounding: the fit reads these
     for (i = 0; i < edges.length; i++) {
       var vals = [];
       for (j = edges[i][0]; j < edges[i][1]; j++) {
@@ -692,7 +693,9 @@
         continue;
       }
       out.population.measured++;
-      out.periods.push({ period: out.periods.length, fromEpoch: edges[i][0], toEpoch: edges[i][1], epochs: vals.length, deltaPower: round3(median(vals)) });
+      var med = median(vals);
+      power.push(med);
+      out.periods.push({ period: out.periods.length, fromEpoch: edges[i][0], toEpoch: edges[i][1], epochs: vals.length, deltaPower: roundPower(med) });
     }
     if (out.periods.length < 2) {
       out.reason = 'under-two-nrem-stretches';
@@ -707,23 +710,23 @@
       sxy = 0;
     for (i = 0; i < n; i++) {
       sx += i;
-      sy += out.periods[i].deltaPower;
+      sy += power[i];
       sxx += i * i;
-      sxy += i * out.periods[i].deltaPower;
+      sxy += i * power[i];
     }
     var den = n * sxx - sx * sx;
-    if (!(den > 0) || !(out.periods[0].deltaPower > 0)) {
+    if (!(den > 0) || !(power[0] > 0)) {
       out.reason = 'no-first-stretch-power';
       return out;
     }
     var slope = (n * sxy - sx * sy) / den;
-    out.decayPctPerPeriod = +((100 * slope) / out.periods[0].deltaPower).toFixed(2);
+    out.decayPctPerPeriod = +((100 * slope) / power[0]).toFixed(2);
     /* THE FITTED LINE TRAVELS WITH THE PERCENTAGE. A surface that drew its own least squares over
        `periods` would publish a second calculation of this same line, and the two would disagree the
        moment either side changed — the band shares carry the same rule, where `alphaRel` and
        `thetaRel` are the two published medians rather than a second pass. `intercept` is the fitted
        delta power at stretch 0, in the units of `deltaPower`, so a renderer draws THIS line. */
-    out.fit = { slope: round3(slope), intercept: round3(sy / n - (slope * sx) / n) };
+    out.fit = { slope: roundPower(slope), intercept: roundPower(sy / n - (slope * sx) / n) };
     return out;
   }
 
@@ -1320,6 +1323,13 @@
   function pct1(x) {
     return x == null || !isFinite(x) ? null : +(100 * x).toFixed(1);
   }
+  /* A power is in the square of the unit of the FILE, so a night in mV has powers near 1e-3 and one in V
+     near 1e-9. Three fixed decimals wrote those as 0, and a 0 reads as "no power" (Swift F16). Below 1
+     this keeps four significant digits. From 1 up it is `round3`, so a night in µV keeps its digits. */
+  function roundPower(x) {
+    if (x == null || !isFinite(x)) return null;
+    return Math.abs(x) >= 1 ? round3(x) : +x.toPrecision(4);
+  }
   function round3(x) {
     return x == null || !isFinite(x) ? null : +x.toFixed(3);
   }
@@ -1443,7 +1453,7 @@
       out.reason = 'no-analyzable-epoch';
       return out;
     }
-    out.totalPower = round3(median(tot));
+    out.totalPower = roundPower(median(tot));
     out.bandCover = pct1(median(covers));
     /* ∅ · the edge is measured over every epoch with a spectrum, the shares over those with band
        power. Computed first, so a night that refuses its shares still publishes its edge. */
