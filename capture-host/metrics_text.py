@@ -112,15 +112,24 @@ def samples(state: dict) -> list:
     return out
 
 
+def _dirty(v) -> str:
+    """The build's dirty flag as a label: a bool is a fact, anything else is unknown (§∅)."""
+    if v is True:
+        return "true"
+    if v is False:
+        return "false"
+    return "unknown"
+
+
 def render(state: dict, build: dict | None = None) -> str:
     """The exposition text. A family with no sample this scrape writes no HELP or TYPE line either."""
-    lines = []
     b = _obj(build)
+    lines: list[str] = []
     if b.get("git") is not None:
-        lines += [
+        lines = [
             "# HELP tepna_build_info Code the daemon is running; the value is always 1.",
             "# TYPE tepna_build_info gauge",
-            f'tepna_build_info{{git="{_label(b.get("git"))}",dirty="{ {True: "true", False: "false"}.get(b["dirty"], "unknown") if isinstance(b.get("dirty"), bool) else "unknown" }"}} 1',
+            f'tepna_build_info{{git="{_label(b.get("git"))}",dirty="{_dirty(b.get("dirty"))}"}} 1',
         ]
     by_name: dict[str, list] = {}
     for name, labels, v in samples(state):

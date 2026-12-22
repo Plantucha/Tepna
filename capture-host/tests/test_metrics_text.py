@@ -161,6 +161,7 @@ def test_numbers_bools_and_the_build_line():
     assert [M._num(v) for v in (None, "1", math.nan, math.inf, [1], {})] == [None] * 6
     assert M.render({}, {"git": "x", "dirty": True}).splitlines()[2] == 'tepna_build_info{git="x",dirty="true"} 1'
     assert M.render({}, {"git": "x", "dirty": None}).splitlines()[2] == 'tepna_build_info{git="x",dirty="unknown"} 1'
+    assert [M._dirty(v) for v in (True, False, None, 1, 0, "true")] == ["true", "false"] + ["unknown"] * 4
     assert M.render({}, {"git": None, "dirty": False}) == "\n"
     assert M.render({}, None) == "\n"
     assert M.render({}, "not a dict") == "\n"
