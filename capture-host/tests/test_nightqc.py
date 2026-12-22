@@ -6669,6 +6669,99 @@ def _floating_stampname(t_floating):
     return (_dtmod.datetime(1970, 1, 1) + _dtmod.timedelta(seconds=t_floating)).strftime("%Y%m%d%H%M%S")
 
 
+def test_the_POOLED_previous_folder_is_walked_ONCE_its_daemon_starts_reuses_the_scan(tmp_path, monkeypatch):
+    """mutant 103: `daemon_starts(prev, offset_sec=…)` without `prev_data` makes it re-run `scan_night`
+    on the folder `summarize` has just scanned. The summary is identical — `stamps` and `starts` come
+    from the sidecar alone — so only the walk count can show it. `daemon_starts`'s contract says
+    "callers that already have it pass it rather than walking the night twice", and `scan_night` reads
+    every file end to end, so the second walk is the whole pooled day read again."""
+    d23 = str(tmp_path / "2026-09-23")
+    d24 = str(tmp_path / "2026-09-24")
+    os.makedirs(d23)
+    os.makedirs(d24)
+    a = _stamp_epoch("20260923220000")
+    seam = a + 3600
+    _abs_cap(d23, a, 3600, seam)
+    _abs_cap(d23, seam, 3000, seam + 3000)
+    _starts(d23, seam)  # the sidecar must exist, or `daemon_starts` returns before it reads `files`
+    c = _stamp_epoch("20260924001000")  # 00:10, inside the near-midnight pool window
+    _abs_cap(d24, c, 3000, c + 3000)
+    walks = []
+    real_scan = nightqc.scan_night
+
+    def counting_scan(night_dir):
+        walks.append(os.path.basename(night_dir))
+        return real_scan(night_dir)
+
+    monkeypatch.setattr(nightqc, "scan_night", counting_scan)
+    s = nightqc.summarize(d24, _DEV_HR, writer_offset=nightqc.declared_offset(_X))
+    assert len(s["searched_dirs"]) == 2, ("the CONTROL: the previous folder is pooled", s["searched_dirs"])
+    assert s["daemon"]["stamps"] == [seam + _X], ("the CONTROL: its seam is read", s["daemon"])
+    assert walks.count("2026-09-23") == 1, ("the pooled folder was walked more than once", walks)
+
+
+def test_summarize_hands_daemon_starts_the_night_it_ALREADY_walked(tmp_path, monkeypatch):
+    """`summarize` walks the night once and hands that scan to `daemon_starts`, whose docstring makes it
+    the caller's job: "callers that already have it pass it rather than walking the night twice".
+
+    Kills `nightqc.x_summarize__mutmut_20` (#3188), the dropped `scanned` argument. That mutant changes no
+    returned field on a folder that holds still, because `daemon_starts` then re-runs `scan_night` on the
+    same folder and gets the same records. The difference it makes is the SECOND WALK: `scan_night` counts
+    the rows of every file, so the mutant re-reads the whole growing night on every QC poll, and on a live
+    night the restart count comes from a different snapshot than the sessions it is reported beside. So the
+    test counts the walks of THIS folder with a spy that delegates to the real `scan_night`. A walk of the
+    previous day's folder is a different question and is not counted."""
+    night, devs, _t0, _seam1, _seam2 = _touching_night(tmp_path)
+    real_scan = nightqc.scan_night
+    walks = []
+
+    def _spy(d):
+        walks.append(os.path.abspath(d))
+        return real_scan(d)
+
+    monkeypatch.setattr(nightqc, "scan_night", _spy)
+    s = _summarize_floating(night, devs)
+    assert s["daemon"]["starts"] == 2, ("the CONTROL: the sidecar's two recorded starts must be read", s["daemon"])
+    assert walks.count(os.path.abspath(night)) == 1, (
+        "summarize must walk the judged night ONCE and pass that scan to daemon_starts",
+        walks,
+    )
+
+
+def test_the_daemon_restart_count_reads_the_SAME_walk_the_summary_reports(tmp_path, monkeypatch):
+    """mutant `x_summarize__mutmut_17`: `daemon_starts(night_dir, None, …)` in place of `scanned` walks the
+    night a SECOND time. On a live night the folder moves between the two walks, so `daemon.inside_capture`
+    is judged against files that `files` / `total_rows` never counted: one summary, two snapshots.
+
+    The spy lets the first walk of this folder return, then a new connection opens a file whose span covers
+    the recorded restart. Judged against the walk the summary reports, the restart fell OUTSIDE capture."""
+    night = str(tmp_path / "2026-09-24")
+    os.makedirs(night)
+    t0 = _stamp_epoch("20260924210000")
+    seam = t0 + 1200  # the daemon restarts 10 min after the only snapshotted file closed
+    _abs_cap(night, t0, 600, t0 + 600)
+    _starts(night, seam)
+    real_scan = nightqc.scan_night
+    walks = []
+
+    def _scan_then_a_device_opens(d):
+        got = real_scan(d)
+        if d == night:
+            walks.append(d)
+            if len(walks) == 1:  # a connection that opens AFTER the walk and spans the restart
+                _abs_cap(night, t0 + 900, 600, t0 + 1500)
+        return got
+
+    monkeypatch.setattr(nightqc, "scan_night", _scan_then_a_device_opens)
+    s = nightqc.summarize(night, _DEV_HR, writer_offset=nightqc.declared_offset(_X))
+    assert s["files"] == 1, "the CONTROL: the summary reports the first walk — the HR file alone"
+    assert s["daemon"]["starts"] == 1 and s["daemon"]["stamps"] == [seam + _X], s["daemon"]
+    assert s["daemon"]["inside_capture"] == 0, (
+        f"the restart is judged against a walk the summary does not report: {s['daemon']!r}"
+    )
+    assert walks == [night], f"the night is walked once, not {len(walks)} times"
+
+
 def test_the_session_partition_is_DISJOINT_BUT_MAY_TOUCH(tmp_path):
     """The invariant the before/after partition leans on, pinned — because the whole boundary family of
     survivors is only killable if sessions CAN touch, and only equivalent if they cannot. Asserting it
@@ -7958,6 +8051,30 @@ def test_PLANT_a_POOLED_vote_moves_the_daemon_start_onto_the_voted_offset(tmp_pa
     assert s["writer_offset"]["voted_with"] == "2026-11-20", s["writer_offset"]
     assert s["daemon"]["stamps"] == [nightqc.floating_stamp_s("20261121030000") + _QV_OFF], s["daemon"]
     assert s["daemon"]["inside_capture"] == 1 and s["session_basis"] == "daemon-starts", s
+
+
+def test_a_POOLED_vote_re_reads_the_daemon_starts_from_the_walk_it_ALREADY_made(tmp_path, monkeypatch):
+    """After the joint vote pools, `summarize` reads the daemon starts again under the voted offset. It
+    passes the scan it already holds, so the judged folder is walked ONCE.
+
+    A dropped or `None` scan at that second call makes `daemon_starts` walk the folder again. On a folder
+    that holds still the summary is the same, but on a live night the second walk reads a different
+    snapshot. The spy counts the walks of THIS folder only, and it delegates to the real `scan_night`."""
+    d21 = _qv_nights(tmp_path, "20261120231732", 6.5)
+    with open(os.path.join(d21, writers.STARTS_NAME), "w") as fh:
+        fh.write("Phone timestamp;pid;git;dirty;adapter\n")
+        fh.write("2026-11-21T03:00:00.000;400443;2cd12712;no;00:00:00:00:00:01\n")
+    real_scan = nightqc.scan_night
+    walks = []
+
+    def _spy(d):
+        walks.append(os.path.abspath(d))
+        return real_scan(d)
+
+    monkeypatch.setattr(nightqc, "scan_night", _spy)
+    s = nightqc.summarize(d21, _QV_DEVS)
+    assert s["writer_offset"]["voted_with"] == "2026-11-20", ("the CONTROL: the vote must pool", s["writer_offset"])
+    assert walks.count(os.path.abspath(d21)) == 1, ("the pooled re-read must reuse the first walk", walks)
 
 
 # ──────────────────────────────────────────────────────────────────────────────────────────────────

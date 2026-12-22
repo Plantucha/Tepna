@@ -1429,10 +1429,11 @@
       "run_id": "36399889018",
       "merge_sha": "4c65b868",
       "reported": "2026-09-28",
-      "state": "equivalent",
+      "state": "killed #8398",
       "probe": "capture-host/tools/mutate-equivalence.json holds the argument. Hand plant on 2026-12-20: 4170 nightqc tests gave no failure except the ledger check that reads the source text.",
-      "closed_commit": "a662e66aa7d9502db27125fac909967fa0756a94",
-      "closed_commit_source": "session HEAD at close (pre-squash)"
+      "closed_commit": "dc0fc9a2ebeb007877e3446ad205ec11f52ad04d",
+      "closed_commit_source": "session HEAD at close (pre-squash)",
+      "closed_pr": 8398
     },
     {
       "lane": "py",
@@ -1445,10 +1446,11 @@
       "run_id": "36399889018",
       "merge_sha": "4c65b868",
       "reported": "2026-09-28",
-      "state": "equivalent",
+      "state": "killed #8398",
       "probe": "capture-host/tools/mutate-equivalence.json holds the argument. Hand plant on 2026-12-20: 4170 nightqc tests gave no failure except the ledger check that reads the source text.",
-      "closed_commit": "a662e66aa7d9502db27125fac909967fa0756a94",
-      "closed_commit_source": "session HEAD at close (pre-squash)"
+      "closed_commit": "dc0fc9a2ebeb007877e3446ad205ec11f52ad04d",
+      "closed_commit_source": "session HEAD at close (pre-squash)",
+      "closed_pr": 8398
     },
     {
       "lane": "py",
@@ -1525,10 +1527,11 @@
       "run_id": "36399889018",
       "merge_sha": "4c65b868",
       "reported": "2026-09-28",
-      "state": "equivalent",
+      "state": "killed #8398",
       "probe": "capture-host/tools/mutate-equivalence.json holds the argument. Hand plant on 2026-12-20: 4170 nightqc tests gave no failure except the ledger check that reads the source text.",
-      "closed_commit": "a662e66aa7d9502db27125fac909967fa0756a94",
-      "closed_commit_source": "session HEAD at close (pre-squash)"
+      "closed_commit": "dc0fc9a2ebeb007877e3446ad205ec11f52ad04d",
+      "closed_commit_source": "session HEAD at close (pre-squash)",
+      "closed_pr": 8398
     },
     {
       "lane": "py",

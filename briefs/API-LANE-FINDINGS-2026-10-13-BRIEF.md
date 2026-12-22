@@ -5,7 +5,7 @@
   Licensed under the Apache License, Version 2.0. See LICENSE and NOTICE at the
   project root, or http://www.apache.org/licenses/LICENSE-2.0
 -->
-**Status:** IN-PROGRESS — 2026-10-17 (items 1–3 met: #3579, #3580 and #3581 merged; items 4–6 open) · ⚠️ **API-LANE TRIAGE 2026-11-04 — RE-VERIFIED BY MAGPIE, NOT TAKEN ON ITS WORD.** The managed-agent lane read this brief at `4ca6b91cc` and reported six acceptance items: three met, two open, one blocked. I re-ran the cited check behind every MET item in my own tree and **every one reproduces** (two named test groups, one reader over a committed artefact). An empty `-k` or `--group=` filter exits 0. So I read the collected count and the plan line, never the exit code, and none of them collected nothing. **The OPEN and BLOCKED verdicts stay the lane's self-report, unverified here.** The remainder the lane reports is three items, which its own batch file lists. · **Created:** 2026-10-13 · **Residue:** 2026-10-13-oxydex-coverage-segments-reach-the-integrator-as-strings, 2026-10-13-computehradvanced-keeps-an-absent-hr-as-a-sample
+**Status:** IN-PROGRESS — 2026-12-22 (items 1–3 met: #3579, #3580 and #3581 merged) · **2026-12-22 (Heron):** I re-read each UNVERIFIED patch, and the acceptance list records the results. That item is met. The owner item and the human-reader item stay open. · ⚠️ **API-LANE TRIAGE 2026-11-04 — RE-VERIFIED BY MAGPIE, NOT TAKEN ON ITS WORD.** The managed-agent lane read this brief at `4ca6b91cc` and reported six acceptance items: three met, two open, one blocked. I re-ran the cited check behind every MET item in my own tree and **every one reproduces** (two named test groups, one reader over a committed artefact). An empty `-k` or `--group=` filter exits 0. So I read the collected count and the plan line, never the exit code, and none of them collected nothing. **The OPEN and BLOCKED verdicts stay the lane's self-report, unverified here.** The remainder the lane reports is three items, which its own batch file lists. · **Created:** 2026-10-13 · **Residue:** 2026-10-13-oxydex-coverage-segments-reach-the-integrator-as-strings, 2026-10-13-computehradvanced-keeps-an-absent-hr-as-a-sample
 
 # API coder lane findings — 2026-10-13
 
@@ -142,4 +142,31 @@ The 86 untouched audit rows wait in the lane input. A completed row cost about 4
 3. The held hook PR carries the heredoc-strip patch for the owner to merge. Met: the owner merged #3581 on 2026-10-17.
 4. The owner answers board items 11 (avahi unit) and 12 (credits for the 86 audit rows).
 5. A session verifies or withdraws each of the 13 UNVERIFIED patches and records the result here.
+   ✅ **met 2026-12-22 (Heron)** — I read each UNVERIFIED row of §2 against `dfc0c15bb`. The §2 table
+   holds 12 such rows, not 13, so this record covers 12. The patch text comes from
+   `audits/API-LANE-VERDICTS-2026-10-13.json`.
+
+   | key | result | evidence |
+   |---|---|---|
+   | `nightqc.x_summarize__mutmut_17` | VERIFIED, landed in this change | passes on main, fails under the hand-planted mutant |
+   | `nightqc.x_summarize__mutmut_20` | VERIFIED, landed in this change | passes on main, fails under the hand-planted mutant |
+   | `nightqc.x_summarize__mutmut_103` | VERIFIED, landed in this change | passes on main, fails under the hand-planted mutant |
+   | `brief-o2ring-power-aware-ble-lifecycle-2026-09-05` | VERIFIED, not landed | both new tests fail on main; the source hunk makes the wiring test pass |
+   | `2026-10-12-the-night-band-mixes-a-floating-stamp-with-a-local-epoch` | WITHDRAWN | #3663 closed the row |
+   | `2026-09-29-oxydex-counts-rows-as-seconds` | WITHDRAWN | #3652 closed the row |
+   | `2026-10-03-verity-ppg-moves-in-a-ring-seam-refold` | WITHDRAWN | the row moved to `VERITY-SEAM-REFOLD-FOLLOWUPS-2026-10-28-BRIEF.md` |
+   | `2026-10-10-doc-search-chunker-splits-surrogate-pairs` | WITHDRAWN | #3736 closed the row |
+   | `2026-10-12-filename-stamp-consumers-split-twelve-convert-four-identify` | WITHDRAWN | #4011 closed the row |
+   | `brief-ahi-surrogate-refit-sizing-2026-10-12` | WITHDRAWN | the brief reads DONE on 2026-11-25 |
+   | `brief-mutation-survivor-ledger-2026-09-28` | WITHDRAWN | the brief carries a later stamp, of 2026-11-09 |
+   | `brief-open-dataset-ahi-derivation-2026-10-12` | WITHDRAWN | the brief reads deferred on 2026-11-29 |
+
+   The ledger called the three nightqc mutants equivalent. Its argument held only on a folder that holds
+   still. The lane's tests count the walks of the judged folder, and one test adds a file between two
+   walks. Two of the four ledger entries also cover a second call at the pooled-vote re-read, so this
+   change adds a test for that call too. It drops the four entries and lowers the ratchet.
+
+   The O2Ring patch lets a manual pull run during a cooldown. It still applies with fuzz, but its test
+   hunk lands inside a neighbouring test, so the next session must place that hunk by hand. Its code
+   changes the box daemon, so it waits for its own change after the deploy.
 6. A human reads each NOT_A_DEFECT claim and closes the row as `withdrawn` or leaves it open.
