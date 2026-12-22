@@ -1015,18 +1015,18 @@ _HEARD_TRANSCRIPT = (
     "Discovery started\n"
     "[CHG] Controller 00:11:22:33:44:55 Discovering: yes\n"
     "[NEW] Device AA:BB:CC:DD:EE:FF Polar H10\n"
-    "[CHG] Device 22:33:44:55:66:77 RSSI: 0xffffffc4 (-60)\n"
+    "[CHG] Device AA:BB:CC:00:00:01 RSSI: 0xffffffc4 (-60)\n"
     "Discovery stopped\n"
-    "[NEW] Device 33:44:55:66:77:88 After Stop\n"
+    "[NEW] Device AA:BB:CC:00:00:02 After Stop\n"
     "Device 11:22:33:44:55:66 Stored Ring\n"
-    "Device 22:33:44:55:66:77 Old Friend\n"
+    "Device AA:BB:CC:00:00:01 Old Friend\n"
     "Device AA:BB:CC:DD:EE:FF Polar H10\n"
-    "Device 33:44:55:66:77:88 After Stop\n"
+    "Device AA:BB:CC:00:00:02 After Stop\n"
 )
 
 
 def test_heard_is_an_RSSI_line_or_a_NEW_line_inside_the_discovery_span():
-    assert bonding.heard_addresses(_HEARD_TRANSCRIPT) == {"AA:BB:CC:DD:EE:FF", "22:33:44:55:66:77"}
+    assert bonding.heard_addresses(_HEARD_TRANSCRIPT) == {"AA:BB:CC:DD:EE:FF", "AA:BB:CC:00:00:01"}
 
 
 def test_a_NEW_tag_with_colour_codes_still_counts():
@@ -1035,8 +1035,8 @@ def test_a_NEW_tag_with_colour_codes_still_counts():
 
 
 def test_a_transcript_with_no_start_marker_has_no_scan_span():
-    t = "[NEW] Device 11:22:33:44:55:66 Stored Ring\n[CHG] Device 22:33:44:55:66:77 RSSI: 0xffffffc4 (-60)\n"
-    assert bonding.heard_addresses(t) == {"22:33:44:55:66:77"}, "only the RSSI line needs an advertisement"
+    t = "[NEW] Device 11:22:33:44:55:66 Stored Ring\n[CHG] Device AA:BB:CC:00:00:01 RSSI: 0xffffffc4 (-60)\n"
+    assert bonding.heard_addresses(t) == {"AA:BB:CC:00:00:01"}, "only the RSSI line needs an advertisement"
     assert bonding.heard_addresses("") == set()
 
 
@@ -1045,9 +1045,9 @@ def test_scan_marks_each_device_heard_or_stored_only(monkeypatch):
     found = _run(bonding.scan(seconds=0))
     assert {f.address: f.heard for f in found} == {
         "11:22:33:44:55:66": False,
-        "22:33:44:55:66:77": True,
+        "AA:BB:CC:00:00:01": True,
         "AA:BB:CC:DD:EE:FF": True,
-        "33:44:55:66:77:88": False,
+        "AA:BB:CC:00:00:02": False,
     }
     assert bonding.Found(address="x", name="y").heard is False, "not heard until a scan says so"
 

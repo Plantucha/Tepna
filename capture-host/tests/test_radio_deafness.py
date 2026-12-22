@@ -240,7 +240,7 @@ def test_the_watchdog_does_NOT_restart_a_radio_that_hears_neighbours(monkeypatch
     async def busy_scan(_adapter=None, seconds=8.0):
         calls["scans"] = calls.get("scans", 0) + 1
         # neighbours heard — the receiver receives. One heard device is enough, beside two stored ones.
-        return [_found("11:22:33:44:55:01", heard=True), _found("11:22:33:44:55:02"), _found("11:22:33:44:55:03")]
+        return [_found("11:22:33:44:55:01", heard=True), _found("11:22:33:44:55:02"), _found("11:22:33:44:55:66")]
 
     async def fake_restart():
         calls["restarts"] += 1

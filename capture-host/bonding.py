@@ -192,7 +192,7 @@ async def _delayed_session(lines: list[tuple[float, str]]) -> tuple[str, bool]:
         try:
             proc.kill()
         except ProcessLookupError:
-            pass
+            pass  # deliberate: the process ended by itself, and `complete` is already False
     await reader
     return b"".join(chunks).decode(errors="replace"), complete
 
@@ -293,8 +293,8 @@ async def scan(adapter_mac: str | None = None, seconds: float = 8.0) -> list[Fou
     if not seen and not complete:
         return None
     heard = heard_addresses(out)
-    for f in seen.values():
-        f.heard = f.address in heard
+    for dev in seen.values():
+        dev.heard = dev.address in heard
     # RSSI comes from the SCAN STREAM, which is the only place it exists for a device we are not
     # connected to — `info` reports it only for a live connection, so the enrichment below returned
     # None for every discovered device while the value sat in the very lines discarded above.
