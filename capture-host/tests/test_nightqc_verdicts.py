@@ -45,9 +45,9 @@ def test_the_criterion_is_pre_stated_as_a_constant_not_computed_from_the_night()
         "direction": "gte",
     }
     assert nightqc._BACKCHECK_CRITERION == {
-        "name": "clip_regions_plus_held_streams",
-        "threshold": 0,
-        "unit": "count",
+        "name": "largest_share_of_one_file_clipped_or_held",
+        "threshold": nightqc.CLIPPED_SHARE_MAX,
+        "unit": "share of records",
         "direction": "lte",
     }
 
@@ -152,10 +152,7 @@ def test_backcheck_names_its_evidence_and_counts_only_whole_positive_clip_region
     o = nightqc.backcheck_verdict(d, {"class_b": [odd, clipped, *held], "class_b_files": names})
     verdict.validate(o)
     assert o["status"] == "FAIL" and o["result"]["clip_regions"] == 3 and o["result"]["held_streams"] == 2
-    assert o["reason"] == (
-        "3 clipped region(s) and 2 held stream(s) over 4 file(s): "
-        f"{names[1]}: 3 clip region(s); {names[2]}: 0 clip region(s), held; {names[3]}: 0 clip region(s), held"
-    )
+    assert o["reason"] == (f"2 of 4 file(s) held, or clipped over 1%: {names[2]}: held; {names[3]}: held")
     # UNKNOWN keeps what the foreign blocks held, so a reader can see that the sets do not meet.
     o = nightqc.backcheck_verdict(d, {"class_b": [clipped], "class_b_files": names[2:]})
     assert o["status"] == "UNKNOWN" and o["result"]["clip_regions"] == 3, o
@@ -179,8 +176,8 @@ def test_backcheck_pass_over_every_class_b_file(tmp_path):
         "clip_regions": 0,
         "held_streams": 0,
         "files": {
-            "Wellue_O2Ring-S_S8AW_20260919_PPG.txt": {"clip_regions": 0, "held": False},
-            "Polar_H10_0284_20260919_ECG.txt": {"clip_regions": 0, "held": False},
+            "Wellue_O2Ring-S_S8AW_20260919_PPG.txt": {"clip_regions": 0, "held": False, "clipped_share": 0.0},
+            "Polar_H10_0284_20260919_ECG.txt": {"clip_regions": 0, "held": False, "clipped_share": 0.0},
         },
     }
 
@@ -196,7 +193,7 @@ def test_backcheck_fail_counts_clips_across_channels_and_held_streams_per_file(t
     }
     o = nightqc.backcheck_verdict(d, summ)
     assert o["status"] == "FAIL" and o["result"]["clip_regions"] == 27 and o["result"]["held_streams"] == 1
-    assert "A_1_PPG.txt: 25 clip region(s)" in o["reason"] and "B_1_ECG.txt: 0 clip region(s), held" in o["reason"]
+    assert o["reason"] == "1 of 3 file(s) held, or clipped over 1%: B_1_ECG.txt: held"
 
 
 def test_backcheck_makes_the_skipped_files_VISIBLE_as_excluded(tmp_path):
@@ -552,3 +549,71 @@ def test_each_reason_list_joins_its_entries_with_one_separator():
     gaps = nightqc.qc_verdict(_summary(gaps_in_night=["23:10->01:40 gap", "03:00->04:10 gap"]), DEV)
     assert gaps["status"] == "SHORTFALL"
     assert gaps["reason"].endswith("daemon start): 23:10->01:40 gap; 03:00->04:10 gap"), gaps["reason"]
+
+
+def _clipped(name, spans, n_records):
+    """A class-B block as `class_b_runs` writes it: `spans` is one (channel, samples) pair per region."""
+    clips: dict[str, int] = {}
+    for ch, _n in spans:
+        clips[ch] = clips.get(ch, 0) + 1
+    rows = [{"stream": ch, "rule": "clip", "n_samples": n} for ch, n in spans]
+    return {"file": name, "clips": clips, "held": None, "rows": rows, "n_records": n_records}
+
+
+def test_a_short_clip_is_counted_and_does_not_fail_the_night(tmp_path):
+    """The limit was zero regions, so 103 of 103 archived nights read FAIL and the verdict said nothing."""
+    d = _night(tmp_path, ["A_1_PPG.txt", "B_1_ECG.txt"])
+    ring = _clipped("A_1_PPG.txt", [("ppg", 13), ("ppg", 87)], 10_000)  # 1 % exactly: the limit is inclusive
+    o = nightqc.backcheck_verdict(d, {"class_b": [ring, _clipped("B_1_ECG.txt", [], 9_000)]})
+    verdict.validate(o)
+    assert o["status"] == "PASS" and o["reason"] is None
+    assert o["result"]["clip_regions"] == 2
+    assert o["result"]["files"]["A_1_PPG.txt"] == {"clip_regions": 2, "held": False, "clipped_share": 0.01}
+
+
+def test_a_file_clipped_over_the_limit_fails_and_names_its_share(tmp_path):
+    d = _night(tmp_path, ["A_1_PPG.txt", "B_1_ECG.txt", "C_1_PPG.txt"])
+    blocks = [
+        _clipped("A_1_PPG.txt", [("ppg", 101)], 10_000),
+        _clipped("B_1_ECG.txt", [("ecg", 5)], 10_000),
+        {"file": "C_1_PPG.txt", "clips": {"ppg": 4}, "held": None},  # a count with no size does not hide the FAIL
+    ]
+    o = nightqc.backcheck_verdict(d, {"class_b": blocks})
+    verdict.validate(o)
+    assert o["status"] == "FAIL"
+    assert o["reason"] == "1 of 3 file(s) held, or clipped over 1%: A_1_PPG.txt: 1.01% in 1 clip region(s)"
+
+
+def test_clipped_regions_with_no_readable_share_are_UNKNOWN(tmp_path):
+    """A summary written before `n_records` counts the regions and cannot size them. That is no small share."""
+    d = _night(tmp_path, ["A_1_PPG.txt", "B_1_ECG.txt"])
+    old = {"file": "A_1_PPG.txt", "clips": {"ppg": 25}, "held": None, "rows": []}
+    o = nightqc.backcheck_verdict(d, {"class_b": [old, _clipped("B_1_ECG.txt", [("ecg", 5)], 10_000)]})
+    verdict.validate(o)
+    assert o["status"] == "UNKNOWN" and o["result"]["files"]["A_1_PPG.txt"]["clipped_share"] is None
+    assert o["reason"] == "clipped regions with no readable share of the file: A_1_PPG.txt: 25 clip region(s)"
+
+
+def test_clipped_share_reads_the_worst_channel_and_refuses_rows_that_disagree():
+    share = nightqc.clipped_share
+    two = _clipped("A", [("ppg:ch0", 30), ("ppg:ch1", 10), ("ppg:ch1", 40)], 1_000)
+    assert share(two) == 0.05, "the worst channel, not the sum over channels and not the first one"
+    assert share({"held": {"ratio": 6.4}, "clips": {}}) == 1.0
+    assert share({"clips": {"ppg": 0}, "held": None}) == 0.0, "no region needs no denominator"
+    assert share(_clipped("A", [("ppg", 1)], 1)) == 1.0
+    good = _clipped("A", [("ppg", 10)], 1_000)
+    assert share(good) == 0.01
+    other_rule = {"stream": "ppg", "rule": "other", "n_samples": 500}
+    assert share(dict(good, rows=[*good["rows"], other_rule])) == 0.01, "only the clip rows count"
+    for broken in (
+        dict(good, n_records=None),
+        dict(good, n_records=0),
+        dict(good, n_records=1_000.0),
+        dict(good, rows=None),
+        dict(good, rows=25),
+        dict(good, rows=[]),
+        dict(good, rows=[7]),
+        dict(good, rows=[{"stream": "ppg", "rule": "clip"}]),
+        dict(good, rows=good["rows"] * 2),
+    ):
+        assert share(broken) is None, broken

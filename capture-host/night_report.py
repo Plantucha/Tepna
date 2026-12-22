@@ -30,6 +30,7 @@ import sys as _sys
 from pathlib import Path
 
 import as11_version
+import nightqc
 
 #: The one word every absent input renders as. Not a sentinel to be tested against with `==` by
 #: consumers — read the structured dict if you need to branch; this is what a HUMAN reads.
@@ -88,11 +89,13 @@ def back_check(summary: dict | None) -> tuple[str, int | None, int | None]:
     """(verdict, clip_regions, held_streams) for the end-of-night class-B back-check.
 
     Three outcomes, and the third is the one that must not be flattened into the second:
-      * `ok`      — the back-check ran and found neither a clipped region nor a held stream.
+      * `ok`      — the back-check ran, no stream is held, and no file is clipped over
+                    `nightqc.CLIPPED_SHARE_MAX`. The clipped regions under it are still counted.
       * `fail`    — it ran and found at least one of either.
       * `unknown` — it did NOT run: the key is absent, which is what a summary written by a daemon
                     predating the back-check looks like (measured on the 2026-09-06 night, whose
-                    QC-SUMMARY.json carries no `class_b` key at all).
+                    QC-SUMMARY.json carries no `class_b` key at all). It is also the word for clipped
+                    regions that the summary counts and cannot size (`nightqc.clipped_share` is None).
 
     An EMPTY list is `ok` with zero of each — the back-check looked and found nothing. An ABSENT key
     is `unknown` with no counts. Those are different facts and the report says so.
@@ -120,13 +123,13 @@ def back_check(summary: dict | None) -> tuple[str, int | None, int | None]:
     if not isinstance(blocks, list):
         return UNKNOWN, None, None
     clips = held = examined = 0
+    shares = []
     for b in blocks:
         if not isinstance(b, dict):
             continue
         examined += 1
-        got = b.get("clips")
-        if isinstance(got, dict):
-            clips += sum(v for v in got.values() if isinstance(v, int) and not isinstance(v, bool) and v > 0)
+        clips += nightqc.clip_count(b)
+        shares.append(nightqc.clipped_share(b))
         if b.get("held") is not None:
             held += 1
     # §∅: AN EMPTY POPULATION IS NOT A CLEAN NIGHT. `class_b_quality` SKIPS a file it cannot judge —
@@ -147,7 +150,11 @@ def back_check(summary: dict | None) -> tuple[str, int | None, int | None]:
     # this remains only for nights written before the verdict objects existed.
     if examined == 0:
         return UNKNOWN, None, None
-    return ("fail" if (clips or held) else "ok"), clips, held
+    # The one rule of `nightqc.backcheck_verdict`: a file over the limit fails, and a file that nobody can
+    # size is unknown.
+    if any((x or 0) > nightqc.CLIPPED_SHARE_MAX for x in shares):
+        return "fail", clips, held
+    return (UNKNOWN if None in shares else "ok"), clips, held
 
 
 def sniffer_verdict(verdict_text: str | None) -> tuple[str, str]:

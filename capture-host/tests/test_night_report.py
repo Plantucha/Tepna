@@ -110,13 +110,14 @@ def test_an_EMPTY_back_check_is_UNKNOWN_because_an_empty_list_examined_NOTHING()
     assert nr.back_check({"class_b": "not a list"}) == ("unknown", None, None)
 
 
-def test_the_REAL_night_that_was_being_reported_as_CLEAN_now_fails():
+def test_the_REAL_night_that_was_being_reported_as_CLEAN_is_not_clean():
     """🔴 The regression. This is `/srv/tepna/captures/2026-09-08`'s own class-B blocks, and before the
     key and the type were corrected this night rendered "0 spans, back-check ok" — a fabricated clean
-    verdict on a night with 25 clipped ppg regions."""
+    verdict on a night with 25 clipped ppg regions. Its summary counts the regions and holds no record
+    count, so nobody can say what share they are: the word is `unknown`, and never `ok`."""
     r = nr.build("2026-09-08", dict(REAL_SUMMARY, class_b=REAL_CLASS_B), None)
-    assert r["spans"] == 25 and r["back_check"] == "fail"
-    assert "25 spans, back-check fail" in r["line"]
+    assert r["spans"] == 25 and r["back_check"] == "unknown"
+    assert "25 spans, back-check unknown" in r["line"]
     assert "0 spans" not in r["line"]
 
 
@@ -128,7 +129,18 @@ def test_clip_regions_are_summed_ACROSS_channels_and_blocks():
         {"stream": "ppg2w", "held": None, "clips": {"ppg2w:ch0": 3, "ppg2w:ch1": 1}},
         {"stream": "acc", "held": None, "clips": {}},
     ]
-    assert nr.back_check({"class_b": blocks}) == ("fail", 6, 0)
+    assert nr.back_check({"class_b": blocks}) == ("unknown", 6, 0)
+
+
+def test_the_fallback_has_the_same_limit_as_the_verdict():
+    def block(n):
+        row = {"stream": "ppg", "rule": "clip", "n_samples": n}
+        return {"stream": "ppg", "held": None, "clips": {"ppg": 1}, "rows": [row], "n_records": 1_000}
+
+    unsized = {"stream": "ppg", "held": None, "clips": {"ppg": 2}}
+    assert nr.back_check({"class_b": [block(10)]}) == ("ok", 1, 0)
+    assert nr.back_check({"class_b": [block(11)]}) == ("fail", 1, 0)
+    assert nr.back_check({"class_b": [unsized, block(11)]}) == ("fail", 3, 0), "a known failure is not hidden"
 
 
 def test_a_ring_absent_from_the_summary_is_unknown_hours_not_zero():
@@ -262,9 +274,9 @@ def test_a_back_check_BLOCK_whose_clip_is_not_a_list_contributes_no_spans():
     for not_a_block in (None, "nope", 7, []):
         assert nr.back_check({"class_b": [not_a_block]}) == ("unknown", None, None), not_a_block
     mixed = nr.back_check({"class_b": [{"clips": {"ppg": 2}}, {"clips": "nonsense"}]})
-    assert mixed == ("fail", 2, 0), "the readable block still counts, the unreadable one adds nothing"
+    assert mixed == ("unknown", 2, 0), "the readable block still counts, the unreadable one adds nothing"
     # A non-integer or negative count is not a region count and must not become one.
-    assert nr.back_check({"class_b": [{"clips": {"a": "5", "b": True, "c": -1, "d": 2}}]}) == ("fail", 2, 0)
+    assert nr.back_check({"class_b": [{"clips": {"a": "5", "b": True, "c": -1, "d": 2}}]}) == ("unknown", 2, 0)
 
 
 def test_main_ACCEPTS_a_sniffer_directory_as_its_third_argument_and_uses_it(tmp_path, capsys):
@@ -443,7 +455,12 @@ def _bc(status, clips=3, held=1, reason="x"):
         "gate": "night-backcheck",
         "status": status,
         "population": {"checked": 2, "eligible": 2, "excluded": 0},
-        "criterion": {"name": "clip_regions_plus_held_streams", "threshold": 0, "unit": "count", "direction": "lte"},
+        "criterion": {
+            "name": "largest_share_of_one_file_clipped_or_held",
+            "threshold": 0.01,
+            "unit": "share of records",
+            "direction": "lte",
+        },
         "result": {"clip_regions": clips, "held_streams": held, "files": {}},
         "evidence": ["capture-host/nightqc.py"],
         "reason": None if status == "PASS" else reason,
@@ -469,7 +486,7 @@ def test_build_prefers_the_object_and_falls_back_to_class_b_when_it_is_absent():
     r = nr.build("2026-09-08", {"class_b": REAL_CLASS_B}, None, _bc("NOT_RUN", None, None, "no file"))
     assert r["back_check"] == nr.UNKNOWN and r["spans"] is None
     r = nr.build("2026-09-08", {"class_b": REAL_CLASS_B}, None, None)  # no object: the old path
-    assert r["back_check"] == "fail" and r["spans"] == 25
+    assert r["back_check"] == "unknown" and r["spans"] == 25
     r = nr.build("2026-09-08", {"class_b": REAL_CLASS_B}, None, _bc("PASS", 0, 0))
     assert r["back_check"] == "ok" and "back-check ok" in r["line"]
 
@@ -483,7 +500,7 @@ def test_read_night_picks_up_the_verdict_file_beside_the_summary(tmp_path):
     assert r["back_check"] == "ok" and r["spans"] == 0
     (d / "BACKCHECK-VERDICT.json").write_text("{not json")
     r = nr.read_night(str(tmp_path), "2026-09-19")
-    assert r["back_check"] == "fail" and r["spans"] == 25  # unreadable object → the fallback, honestly
+    assert r["back_check"] == "unknown" and r["spans"] == 25  # unreadable object → the fallback, honestly
 
 
 def test_the_restart_pair_renders_each_half_or_unknown_and_never_raises(tmp_path, capsys):

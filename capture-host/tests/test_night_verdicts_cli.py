@@ -62,7 +62,8 @@ def test_a_real_night_is_re_emitted_from_its_summary_and_a_missing_summary_exits
     ]
     qc, bc = _both(str(d))
     assert qc["status"] == "PASS" and qc["population"] == {"checked": 1, "eligible": 1, "excluded": 0}
-    assert bc["status"] == "FAIL" and bc["result"]["clip_regions"] == 25  # the 09-08 night, as an object
+    # The 09-08 night, as an object: the old summary counts its clipped regions and cannot size them.
+    assert bc["status"] == "UNKNOWN" and bc["result"]["clip_regions"] == 25
     assert night_verdicts.main([str(root), "2026-09-09"]) == 2
     assert "no readable QC-SUMMARY.json" in capsys.readouterr().err
     assert night_verdicts.main(["--sample"]) == 2

@@ -4124,6 +4124,16 @@ def _stream_with_a_rail():
     return _baseline() + _RAMP_DOWN + [0] * 30 + _RAMP_UP + _baseline()
 
 
+def test_a_class_b_block_carries_the_denominator_of_its_own_share():
+    """The producer and the reader of `n_records` meet here, over a block that the real detector made."""
+    v = _stream_with_a_rail()
+    block = nightqc.class_b_runs(v, stream="ppg", annotations=(_MK,))
+    assert block["n_records"] == len(v) and nightqc.clip_count(block) == 1
+    assert nightqc.clipped_share(block) == block["rows"][0]["n_samples"] / len(v)
+    held = nightqc.class_b_runs([(k // 6, 0) for k in range(600)], stream="acc")
+    assert held["n_records"] == 600 and nightqc.clipped_share(held) == 1.0
+
+
 def test_class_b_runs_columns_equals_records():
     """The SAME rows read the other way round give the same dict — rows, clips, held, everything.
 
