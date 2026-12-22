@@ -512,67 +512,67 @@
         "effortSeries": [
           {
             "tMs": 1781128800000,
-            "amp": 0.0109,
+            "amp": 0.0153,
             "present": true
           },
           {
             "tMs": 1781128810000,
-            "amp": 0.0106,
+            "amp": 0.0155,
             "present": true
           },
           {
             "tMs": 1781128820000,
-            "amp": 0.0105,
+            "amp": 0.0154,
             "present": true
           },
           {
             "tMs": 1781128830000,
-            "amp": 0.0108,
+            "amp": 0.0157,
             "present": true
           },
           {
             "tMs": 1781128840000,
-            "amp": 0.0106,
+            "amp": 0.0154,
             "present": true
           },
           {
             "tMs": 1781128850000,
-            "amp": 0.0107,
+            "amp": 0.0156,
             "present": true
           },
           {
             "tMs": 1781128860000,
-            "amp": 0.0107,
+            "amp": 0.0156,
             "present": true
           },
           {
             "tMs": 1781128870000,
-            "amp": 0.0107,
+            "amp": 0.0157,
             "present": true
           },
           {
             "tMs": 1781128880000,
-            "amp": 0.0105,
+            "amp": 0.0154,
             "present": true
           },
           {
             "tMs": 1781128890000,
-            "amp": 0.0106,
+            "amp": 0.0156,
             "present": true
           },
           {
             "tMs": 1781128900000,
-            "amp": 0.0108,
+            "amp": 0.0158,
             "present": true
           },
           {
             "tMs": 1781128910000,
-            "amp": 0.0072,
+            "amp": 0.0154,
             "present": true
           }
         ],
         "effortCadenceSec": 10,
-        "effortFloorG": 0.004,
+        "effortFloorG": 0.006,
         "respRateSeries": [
           {
             "tMs": 1781128800000,
@@ -778,17 +778,17 @@
         "effortSeries": [
           {
             "tMs": 1781215200000,
-            "amp": 0.0153,
+            "amp": 0.0154,
             "present": true
           },
           {
             "tMs": 1781215210000,
-            "amp": 0.0145,
+            "amp": 0.0144,
             "present": true
           },
           {
             "tMs": 1781215220000,
-            "amp": 0.0149,
+            "amp": 0.015,
             "present": true
           },
           {
@@ -803,7 +803,7 @@
           },
           {
             "tMs": 1781215250000,
-            "amp": 0.0154,
+            "amp": 0.0153,
             "present": true
           },
           {
@@ -823,7 +823,7 @@
           },
           {
             "tMs": 1781215290000,
-            "amp": 0.0151,
+            "amp": 0.015,
             "present": true
           },
           {
@@ -833,12 +833,12 @@
           },
           {
             "tMs": 1781215310000,
-            "amp": 0.0103,
+            "amp": 0.0149,
             "present": true
           }
         ],
         "effortCadenceSec": 10,
-        "effortFloorG": 0.004,
+        "effortFloorG": 0.006,
         "respRateSeries": [],
         "respRateEpochSec": 30,
         "respRateWindowSec": 60,

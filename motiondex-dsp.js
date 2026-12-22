@@ -2321,6 +2321,18 @@
      other user's data AND breaks the synthetic known-answer test (15 brpm reads 15.7).
      Callers who have re-derived it for their own subject pass `opts.biasBrpm`. */
   var RR_CONF_MIN = 0.28; // abstain below this — abstention is the largest accuracy lever
+  /* THE PERIODICITY GATE (board #18968 F7 and F8). The confidence above holds the zero-crossing blend, so it
+     measures agreement of the tracker with itself: white noise with no breathing published 97 % of its
+     windows, at 18 /min. The gate reads the autocorrelation of the band-passed signal, which no blend
+     touches. Two conditions, and a window that fails either has no rate.
+     1. The first peak clears RR_PERIOD_MIN. The floor is the p95 of 708 windows of synthetic noise with no
+        breathing (white 5 mg and red 2 mg; the larger of the two).
+     2. The rate of that peak agrees with the ridge. Below about 9 /min the taper has removed the breathing
+        power, and the ridge read 17 to 19 there while the peak read the planted rate.
+     NOT MEASURED: the share of real windows that this refuses. Synthetic 15 /min breathing at 5 mg with
+     20 % jitter keeps 92 %. `opts.periodMin: 0` turns the gate off, for the run that measures it. */
+  var RR_PERIOD_MIN = 0.272,
+    RR_PERIOD_AGREE_BRPM = 2;
 
   // Butterworth SOS via bilinear transform (order must be even).
   function butterSOS(order, fcHz, fsHz, type) {
@@ -2652,6 +2664,40 @@
     return S;
   }
 
+  /* First peak of the autocorrelation of one window, over lags of 36 to 6 /min → { height, brpm }.
+     The three axes add by power, so the axis that breathes leads. Height 0 means no peak. */
+  function respPeriodicity(chans, i0, nWin) {
+    var lo = Math.floor((60 * RR_FS) / 36),
+      hi = Math.ceil((60 * RR_FS) / 6);
+    var r = new Float64Array(hi + 2),
+      L,
+      i;
+    for (var c = 0; c < chans.length; c++) {
+      /* A turn in bed is a step of up to 2 g, and its transient outweighs a minute of breathing. Each sample
+         is held to 2 times the median size, which no sine reaches (its peak is 1.41 times). */
+      var x = chans[c].slice(i0, i0 + nWin),
+        cap = 2 * median(Array.from(x, Math.abs)),
+        mu = 0;
+      for (i = 0; i < nWin; i++) mu += x[i] = Math.max(-cap, Math.min(cap, x[i]));
+      mu /= nWin;
+      for (L = 0; L < r.length; L++) {
+        var acc = 0;
+        for (i = 0; i < nWin - L; i++) acc += (x[i] - mu) * (x[i + L] - mu);
+        r[L] += acc / (nWin - L);
+      }
+    }
+    if (!(r[0] > 0)) return { height: 0, brpm: null };
+    // past the first zero crossing: before it, the curve only falls away from lag 0
+    for (L = 1; L <= hi && r[L] > 0; L++);
+    for (L = Math.max(L, lo); L <= hi; L++) {
+      if (r[L] > 0 && r[L] >= r[L - 1] && r[L] > r[L + 1]) {
+        var d = r[L - 1] - 2 * r[L] + r[L + 1];
+        return { height: r[L] / r[0], brpm: (60 * RR_FS) / (L + (d ? (0.5 * (r[L - 1] - r[L + 1])) / d : 0)) };
+      }
+    }
+    return { height: 0, brpm: null };
+  }
+
   // Viterbi ridge track: maximise Σ log S[t,f] − (Δbrpm)²/(2σ²).
   function respViterbi(specs, grid, bias) {
     var W = specs.length,
@@ -2712,6 +2758,8 @@
     if (typeof opts.biasBrpm === 'number' && isFinite(opts.biasBrpm)) bias = opts.biasBrpm;
     var confMin = RR_CONF_MIN;
     if (typeof opts.confMin === 'number' && isFinite(opts.confMin)) confMin = opts.confMin;
+    var periodMin = RR_PERIOD_MIN;
+    if (typeof opts.periodMin === 'number' && isFinite(opts.periodMin)) periodMin = opts.periodMin;
     if (!chestRows || chestRows.length < 400) return { hasData: false, reason: 'too-few-chest-rows' };
     if (_counterLost(chestRows)) return { hasData: false, reason: 'counter-lost-time', medianBrpm: null, series: [], coverage: null, windowsTotal: 0, windowsUncovered: 0, method: null };
     /* §∅ — THE TRACKER'S PRIOR IS NOT A RATE, AT THIS LAYER EITHER. `respWindowSpectrum` returns a
@@ -2768,7 +2816,8 @@
     var v = respViterbi(specs, grid, bias);
     var series = [],
       kept = [],
-      nUncovered = 0;
+      nUncovered = 0,
+      nAperiodic = 0;
     for (i = 0; i < v.rr.length; i++) {
       var tEp = null;
       if (t0Ms != null) tEp = t0Ms + Math.round((rs.t0Sec + starts[i] / RR_FS) * 1000);
@@ -2778,19 +2827,28 @@
       // failed to produce a rate.
       var covOk = winCov[i] >= RR_MIN_WIN_COVERAGE;
       if (!covOk) nUncovered++;
+      var aperiodic = false;
       if (covOk && v.conf[i] >= confMin) {
-        brpm = Math.round(v.rr[i] * 10) / 10;
-        kept.push(brpm);
+        // the ridge without the caller's bias, because the peak carries none
+        var per = periodMin > 0 ? respPeriodicity(chans, starts[i], nWin) : null;
+        aperiodic = !!per && !(per.height > periodMin && Math.abs(per.brpm - (v.rr[i] - bias)) <= RR_PERIOD_AGREE_BRPM);
+        if (aperiodic) nAperiodic++;
+        else {
+          brpm = Math.round(v.rr[i] * 10) / 10;
+          kept.push(brpm);
+        }
       }
       /* ∅ a window that was not recorded has NO confidence, and 0 is a measured one: the tracker's
          weakest answer over a signal it saw (Muse hunt C-F12). `covered:false` names the absence. */
-      series.push({ tMs: tEp, brpm: brpm, conf: covOk ? Math.round(v.conf[i] * 1e3) / 1e3 : null, covered: covOk });
+      series.push({ tMs: tEp, brpm: brpm, conf: covOk ? Math.round(v.conf[i] * 1e3) / 1e3 : null, covered: covOk, ...(aperiodic ? { reason: 'no-periodicity' } : {}) });
     }
     var med = null;
     if (kept.length) med = median(kept);
     var recordedWindows = series.length - nUncovered;
     return {
       hasData: kept.length > 0,
+      // the token of an estimator that ran, and found breathing in no window
+      ...(!kept.length && nAperiodic ? { reason: 'no-periodicity' } : {}),
       epochSec: RR_HOP_SEC,
       series: series,
       medianBrpm: med == null ? null : Math.round(med * 10) / 10,
@@ -2804,6 +2862,7 @@
       coverage: recordedWindows > 0 ? kept.length / recordedWindows : null,
       coverageReason: recordedWindows > 0 ? null : 'no-recorded-window',
       windowsUncovered: nUncovered,
+      windowsAperiodic: nAperiodic,
       windowsTotal: series.length,
       biasApplied: bias,
       method: 'acc-spectral-viterbi'
@@ -2812,12 +2871,36 @@
 
   // ════════════════════════════════════════════════════════════════════════
   //  RESPIRATORY EFFORT — chest-ACC thoraco-abdominal effort (Ryser et al. 2022 [R22])
-  //  band-limit ~0.1–0.6 Hz (remove <0.1 Hz gravity/drift via a 10 s MA, remove
-  //  >0.6 Hz cardiac/motion via a ~1.5 s MA), count breaths on the residual.
+  //  band-limit ~0.1–0.6 Hz (remove <0.1 Hz gravity/drift via two 8 s MAs, remove
+  //  >0.6 Hz cardiac/motion via a zero-phase low-pass), count breaths on the residual.
   // ════════════════════════════════════════════════════════════════════════
   // effort-series contract (predesigned for the Integrator apnea-typing fusion, §1.1):
   var EFFORT_CAD_SEC = 10; // epoch cadence (s) — fine enough to resolve a single ~10–30 s desat window
-  var EFFORT_FLOOR_G = 0.004; // RMS threshold (g) for effort PRESENT vs flat — experimental, uncalibrated (Ryser'22 scale)
+  /* THE EFFORT BAND IS FLAT (board #18968 F9). The cardiac filter was a 1.5 s moving average, which is not
+     flat: a 10 mg chest motion read 8.1 mg at 8 /min, 4.8 at 15, 3.1 at 25 and 0.7 at 36, so one motion was
+     "effort" in slow breathing and "no effort" in fast breathing. The drift filter is two moving averages, not
+     an infinite filter, because a posture step then ends after EFFORT_DRIFT_SEC and cannot fill a pause. */
+  var EFFORT_DRIFT_SEC = 8,
+    EFFORT_LP_HZ = 0.8;
+  /* RMS threshold (g) for effort PRESENT vs flat — experimental, uncalibrated (Ryser'22 scale).
+     It was 0.004 behind the old filter, whose gain at 15 to 20 /min was 0.68. 0.004 / 0.68 = 0.006 asks for
+     the SAME chest motion at those rates, so the verdict moves only where the old filter was wrong. */
+  var EFFORT_FLOOR_G = 0.006;
+  /* Centred moving average whose window shortens at both ends. `movavg` copies its input over the last half
+     window, so the band read 0 there and the low-pass rang through it: three extra breaths per recording. */
+  function centredMean(arr, w) {
+    var n = arr.length,
+      half = w >> 1,
+      sum = new Float64Array(n + 1),
+      out = new Float64Array(n);
+    for (var i = 0; i < n; i++) sum[i + 1] = sum[i] + arr[i];
+    for (i = 0; i < n; i++) {
+      var a = Math.max(0, i - half),
+        b = Math.min(n, i + half + 1);
+      out[i] = (sum[b] - sum[a]) / (b - a);
+    }
+    return out;
+  }
   /* The chest-effort BAND MEASURE, shared by the summary and the ridge tracker. It was inline in
      `respiratoryEffort`; both layers now read ONE copy, so the absence criterion cannot differ
      between the summary a consumer sees and the estimator an analysis tool calls directly. */
@@ -2835,14 +2918,16 @@
     if (!isFinite(hz) || hz <= 0) hz = chestRows.length / Math.max(1, chestDurSec);
     // use the axis with the largest respiratory-band variance (AP motion dominates effort)
     var axes = ['x', 'y', 'z'];
+    var effortLp = butterSOS(4, Math.min(EFFORT_LP_HZ, 0.45 * hz), hz, 'low');
     var best = null;
     for (var a = 0; a < 3; a++) {
       var raw = new Float32Array(chestRows.length);
       for (var i = 0; i < chestRows.length; i++) raw[i] = toG(chestRows[i][axes[a]], unit);
-      var lo = movavg(raw, Math.max(3, Math.round(hz * 10))); // drift/gravity
-      var band = new Float32Array(raw.length);
+      var wLo = Math.max(3, Math.round(hz * EFFORT_DRIFT_SEC));
+      var lo = centredMean(centredMean(raw, wLo), wLo); // drift/gravity
+      var band = new Float64Array(raw.length);
       for (i = 0; i < raw.length; i++) band[i] = raw[i] - lo[i];
-      var sm = movavg(band, Math.max(3, Math.round(hz * 1.5))); // de-noise cardiac
+      var sm = sosfiltfilt(band, effortLp); // cardiac
       var v = 0,
         mu = mean(sm);
       for (i = 0; i < sm.length; i++) v += (sm[i] - mu) * (sm[i] - mu);
@@ -2992,6 +3077,14 @@
       method = null;
       rateReason = 'no-respiratory-effort';
     }
+    /* The zero-crossing rate is the fallback of an estimator that could not run. This one ran, and it found no
+       periodic breathing, so a count of crossings is not a rate either: noise crosses zero 18 times a minute. */
+    var aperiodic = !noEffort && spec.reason === 'no-periodicity';
+    if (aperiodic) {
+      outRate = null;
+      method = null;
+      rateReason = 'no-periodicity';
+    }
 
     /* §∅ THE RATE'S COVERAGE IS ABSENT WHEN THERE IS NO RATE TO COVER. This published 0 both when the
        estimator never ran and when its series was discarded as the tracker's prior — beside a
@@ -3000,7 +3093,7 @@
        node's own token, so the pair cannot separate again. */
     var rateCov = null,
       rateCovReason = null;
-    if (spec.hasData && !noEffort) {
+    if ((spec.hasData || aperiodic) && !noEffort) {
       if (spec.coverage != null) rateCov = Math.round(spec.coverage * 1e3) / 1e3;
       else rateCovReason = spec.coverageReason || 'no-recorded-window';
     } else rateCovReason = noEffort ? 'no-respiratory-effort' : 'no-rate-series';
@@ -3008,13 +3101,14 @@
       hasData: (spec.hasData && outRate != null) || (breaths >= 3 && isFinite(rate)),
       hz: hz,
       rateBrpm: outRate,
-      nBreaths: breaths,
+      // a count of the crossings of noise is not a count of breaths
+      nBreaths: aperiodic ? null : breaths,
       amplitudeG: Math.round(rms * 1e4) / 1e4,
       series: series,
       cadenceSec: EFFORT_CAD_SEC,
       floorG: EFFORT_FLOOR_G,
       // ── added 2026-07-21 (additive; every field above is unchanged) ──
-      rateSeries: spec.hasData && !noEffort ? spec.series : [],
+      rateSeries: (spec.hasData || aperiodic) && !noEffort ? spec.series : [],
       rateEpochSec: RR_HOP_SEC,
       rateCoverage: rateCov,
       rateCoverageReason: rateCovReason,
@@ -4081,7 +4175,7 @@
            recorded window with no clear rate; a null `conf` is a window the sensor did not record. */
         respRateSeries: summary.effort
           ? (summary.effort.rateSeries || []).map(function (e) {
-              return { tMs: e.tMs, brpm: e.brpm, conf: e.conf };
+              return { tMs: e.tMs, brpm: e.brpm, conf: e.conf, ...(e.reason ? { reason: e.reason } : {}) };
             })
           : null,
         respRateEpochSec: summary.effort ? summary.effort.rateEpochSec : null,

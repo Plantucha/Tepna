@@ -12,7 +12,7 @@
       "inputHashes": {
         "synthetic_motiondex_acc.txt": "04b94b5bf6e52436"
       },
-      "outputHash": "b126aa621ff701a3",
+      "outputHash": "7b5f9e53da47286a",
       "note": "ADDED 2026-07-18 (MOTIONDEX-BUILD-2026-07-17 §5) — MotionDex's first code-gated fixture + the COMMITTED synthetic input for its 'compute() ≡ committed export' equivalence leg (env.equiv.motiondex, dex-tests.js CASES). The input is a deterministic, seeded synthetic Polar Sensor Logger ACC stream (MOTIONDSP.genSyntheticACC — closed-form supine/quiet-breathing waveform, no recording of any person, no device identifier, no Date.now/RNG) so re-running the generator reproduces it byte-for-byte and inputHashes stay stable. It is COMMITTED (tracked by name in .gitignore), so the equiv diff RUNS IN CI with no corpus — a committed synthetic twin beats a gitignored real one (FIXTURE-VERIFICATION-GATE lesson). The CASE re-runs MOTIONDSP.buildNodeExport(compute({acc,chestAcc:same})); regenerate the input + this golden together whenever the export shape changes."
     },
     "synthetic_motiondex_series.export.json": {
@@ -24,7 +24,7 @@
         "synthetic_motiondex_acc.txt",
         "synthetic_motiondex_series_n2_acc.txt"
       ],
-      "outputHash": "4ef44066c8b8601b",
+      "outputHash": "f9aa73afa38e96fb",
       "inputHashes": {
         "synthetic_motiondex_acc.txt": "04b94b5bf6e52436",
         "synthetic_motiondex_series_n2_acc.txt": "8a2d7e5ac88852e3"
@@ -38,7 +38,7 @@
       "inputs": [
         "synthetic_motiondex_acc.txt"
       ],
-      "outputHash": "53b33dfe8e284b43",
+      "outputHash": "87fa3b3911a6d084",
       "inputHashes": {
         "synthetic_motiondex_acc.txt": "04b94b5bf6e52436"
       }

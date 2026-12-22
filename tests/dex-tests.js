@@ -5857,7 +5857,7 @@
       /* 6 · respiratoryEffort:1978 — two zero-crossings over a gapped recording is not a rate. */
       var gappy = mk(600, function (i) {
         var stamped = i % 8 < 2;
-        return acc(stamped ? T0 + i * 100 : null, 1000 + 100 * Math.sin(2 * Math.PI * (i / 300)), 0, 0);
+        return acc(stamped ? T0 + i * 100 : null, 1000 + 100 * Math.sin(2 * Math.PI * (i / 400)), 0, 0);
       });
       var gappyOut = M.respiratoryEffort(gappy, T0, 60, 'mg');
       T.eq('two legacy breaths with no spectral window are not a measured effort', gappyOut.hasData, false);
@@ -5871,11 +5871,12 @@
       T.eq('an epoch with one sample publishes no amplitude', sparseSeries[1].amp, null);
       T.eq('…and no presence verdict either', sparseSeries[1].present, null);
 
-      /* 8 · chestEffortMeasure:1856 — breaths closer than 1.2 s are not separate breaths. */
+      /* 8 · chestEffortMeasure:1856 — breaths closer than 1.2 s are not separate breaths, so a
+         1 s wave counts each second crossing: 30 in 60 s. */
       var fast = mk(6000, function (i) {
         return acc(T0 + i * 10, 1000 + 100 * (i % 100 < 50 ? 1 : -1), 0, 0);
       });
-      T.eq('a 1 Hz square chest wave is refractory-limited, not counted twice', M.respiratoryEffort(fast, T0, 60, 'mg').nBreaths, 28);
+      T.eq('a 1 Hz square chest wave is refractory-limited, not counted twice', M.respiratoryEffort(fast, T0, 60, 'mg').nBreaths, 30);
 
       /* 9 · compute:2347 — nobody looked is NULL resyncs, never zero. */
       T.eq('a compute with no stream reports clockResyncs as unknown', M.compute({}).clockResyncs, null);
@@ -163560,7 +163561,15 @@
       for (i = 0; i < inside.length; i++) if (inside[i].brpm == null) nAbstain++;
       for (i = 0; i < clean.length; i++) if (clean[i].brpm == null) nCleanAbstain++;
       T.ok('every window lying wholly inside the apnea abstains (emits null, not a guess)', inside.length >= 2 && nAbstain === inside.length, 'abstained ' + nAbstain + ' of ' + inside.length);
-      T.ok('clean breathing windows do NOT abstain', clean.length >= 8 && nCleanAbstain === 0, 'clean abstentions ' + nCleanAbstain + ' of ' + clean.length);
+      /* The window with the flip in its MIDDLE may refuse: the transient of a 1 g step covers most of it. */
+      var midFlip = clean.filter(function (e) {
+        return e.t0 + 30 === FLIP_AT;
+      });
+      T.ok(
+        'clean breathing windows do NOT abstain, except the one with the flip in its middle',
+        clean.length >= 8 && midFlip.length === 1 && nCleanAbstain === (midFlip[0].brpm == null ? 1 : 0),
+        'clean abstentions ' + nCleanAbstain + ' of ' + clean.length
+      );
 
       /* KNOWN LIMITATION, pinned deliberately so nobody assumes the confidence gate excludes
          short apneas. A pause SHORTER than the 60 s analysis window leaves ~30 s of clean
@@ -164679,6 +164688,138 @@
       } else {
         T.skip('motiondex-render.js source available', 'source text not wired in this lane');
       }
+    });
+
+    /* ════ MOTIONDEX — A RATE NEEDS A SIGNAL THAT REPEATS (board #18968, F7 F8 F9) ════
+     The confidence holds the zero-crossing blend, so noise with no breathing published 97 % of its windows
+     at 18 /min, a 3 min pause kept a rate, and clean breathing at 9 /min read 17. The effort band was a
+     1.5 s moving average, so one chest motion was "effort" at 15 /min and "no effort" at 30. */
+    group('MotionDex publishes a rate only for periodic breathing, at an amplitude that no rate changes', 'motiondex-dsp · motiondex-render · resp-rate · §∅', function (T) {
+      var MD = env.MOTIONDSP;
+      if (!(MD && typeof MD.respiratoryEffort === 'function' && typeof MD.respiratoryRate === 'function')) {
+        T.skip('MOTIONDSP.respiratoryEffort + respiratoryRate available', 'motiondex-dsp not wired in this lane');
+        return;
+      }
+      var HZ = 25,
+        T0 = Date.UTC(2026, 5, 10, 23, 0, 0);
+      // `mgAt(sec)` is the chest movement in mg; every axis carries Gaussian noise of `sd` mg.
+      function chest(sec, sd, mgAt) {
+        var seed = 7,
+          rows = [];
+        function u() {
+          seed = (seed * 16807) % 2147483647;
+          return seed / 2147483647;
+        }
+        function g() {
+          return sd * Math.sqrt(-2 * Math.log(u())) * Math.cos(2 * Math.PI * u());
+        }
+        for (var i = 0; i < sec * HZ; i++) rows.push({ relNs: i * (1e9 / HZ), tMs: T0 + (i * 1000) / HZ, x: g(), y: g(), z: 1000 + mgAt(i / HZ) + g() });
+        return rows;
+      }
+      function sine(brpm) {
+        return function (t) {
+          return 10 * Math.sin((2 * Math.PI * brpm * t) / 60);
+        };
+      }
+      function given(series) {
+        return series.filter(function (e) {
+          return e.brpm != null;
+        });
+      }
+
+      // F7 · noise alone
+      var noise = chest(900, 5, function () {
+        return 0;
+      });
+      var nr = MD.respiratoryRate(noise, T0, 'mg');
+      T.eq('noise: no window has a rate', given(nr.series).length, 0);
+      T.ok('noise: the confidence alone would have published', nr.windowsAperiodic > nr.windowsTotal / 2, nr.windowsAperiodic + ' of ' + nr.windowsTotal);
+      T.eq('noise: the refusal has its own reason', JSON.stringify([nr.hasData, nr.reason, nr.medianBrpm]), '[false,"no-periodicity",null]');
+      T.eq('noise: coverage is a measured zero, because the windows were recorded', nr.coverage, 0);
+      T.ok('noise: with the gate off, the old answer returns', MD.respiratoryRate(noise, T0, 'mg', { periodMin: 0 }).medianBrpm > 14, 'the run that measures the real cost needs this');
+      var ne = MD.respiratoryEffort(noise, T0, 900, 'mg');
+      T.eq(
+        'noise: the summary does not fall back to a count of zero crossings',
+        JSON.stringify([ne.rateBrpm, ne.nBreaths, ne.respRateMethod, ne.respRateReason, ne.rateCoverage]),
+        '[null,null,null,"no-periodicity",0]'
+      );
+      T.eq(
+        'noise: a refused window names the reason',
+        ne.rateSeries.filter(function (e) {
+          return e.reason === 'no-periodicity' && e.brpm === null;
+        }).length,
+        nr.windowsAperiodic
+      );
+      T.eq(
+        'noise: no epoch holds effort',
+        ne.series.filter(function (e) {
+          return e.present;
+        }).length,
+        0
+      );
+
+      // F7 · a pause of 3 min inside a night that breathes
+      var pause = MD.respiratoryRate(
+        chest(1200, 5, function (t) {
+          return t >= 480 && t < 660 ? 0 : sine(15)(t);
+        }),
+        T0,
+        'mg'
+      );
+      // `tMs` is the START of a 60 s window
+      var inside = pause.series.filter(function (e) {
+        return e.tMs >= T0 + 480000 && e.tMs + 60000 <= T0 + 660000;
+      });
+      T.ok('pause: windows lie wholly inside it', inside.length >= 3, 'n=' + inside.length);
+      T.eq('pause: none of them has a rate', given(inside).length, 0);
+      T.approx('pause: the night keeps its rate', pause.medianBrpm, 15, 0.5, String(pause.medianBrpm));
+
+      // F8 · slow breathing is refused, never read as normal; the other rates keep theirs
+      [6, 7, 8, 9].forEach(function (b) {
+        var r = MD.respiratoryRate(chest(600, 0.5, sine(b)), T0, 'mg');
+        T.eq(b + ' /min: no window reads a normal rate', given(r.series).length, 0);
+      });
+      [12, 15, 20, 24, 29].forEach(function (b) {
+        var rows = chest(600, 0.5, sine(b)),
+          on = MD.respiratoryRate(rows, T0, 'mg'),
+          off = MD.respiratoryRate(rows, T0, 'mg', { periodMin: 0 });
+        T.approx(b + ' /min: the rate is the planted one', on.medianBrpm, b, 0.5, String(on.medianBrpm));
+        T.ok(b + ' /min: the gate removes at most 2 windows', given(off.series).length - given(on.series).length <= 2, given(on.series).length + ' of ' + given(off.series).length);
+      });
+
+      // F9 · one movement, one amplitude and one verdict
+      [8, 12, 15, 20, 25, 30, 36].forEach(function (b) {
+        var e = MD.respiratoryEffort(chest(600, 0.5, sine(b)), T0, 600, 'mg'),
+          mid = e.series.slice(1, -1);
+        T.approx(b + ' /min: the amplitude is the RMS of the movement', e.amplitudeG, 0.00707, 0.0009, String(e.amplitudeG));
+        T.eq(
+          b + ' /min: each inner epoch holds effort',
+          mid.filter(function (x) {
+            return x.present;
+          }).length,
+          mid.length
+        );
+      });
+      // a posture step must not write effort into a chest that is still
+      var step = MD.respiratoryEffort(
+        chest(600, 0.5, function (t) {
+          return t < 305 ? 0 : -600;
+        }),
+        T0,
+        600,
+        'mg'
+      );
+      T.ok(
+        'a posture step marks at most three epochs',
+        step.series.filter(function (x) {
+          return x.present;
+        }).length <= 3,
+        String(
+          step.series.filter(function (x) {
+            return x.present;
+          }).length
+        )
+      );
     });
 
     /* ════ MotionDex · `respiratoryRate` ITSELF abstains on a still chest (§∅) ════

@@ -405,12 +405,12 @@ samples with dyn &#x2264; 0.02 g contribute 0;  totalCounts = &#x3A3; epoch coun
 
 <div class="rs" id="breathing">
 <div class="sh"><div class="si spo2">&#x1FAC1;</div><div><div class="st">Respiratory Effort &amp; Rate</div><div class="sd">Chest-ACC thoraco-abdominal surrogate &#xB7; spectral ridge tracking</div></div></div>
-<p class="md">Breathing lives on the chest stream alone. A 10 s moving average removes drift and gravity while a &#x2248;1.5 s average removes the cardiac component, leaving the 0.1&#x2013;0.6 Hz effort waveform on whichever axis carries the most respiratory-band variance. Rate is tracked spectrally, not counted from that waveform; the zero-crossing breath count is retained alongside as a cross-check.</p>
+<p class="md">Breathing lives on the chest stream alone. Two 8 s moving averages remove drift and gravity, and a zero-phase 0.8 Hz low-pass removes most of the cardiac component, leaving the 0.1&#x2013;0.6 Hz effort waveform on whichever axis carries the most respiratory-band variance. Rate is tracked spectrally, not counted from that waveform; the zero-crossing breath count is retained alongside as a cross-check.</p>
 <div class="mg">
 <div class="mc" data-tier="secondary">
   <div class="mh"><div class="mi"><span class="ma">Respiratory rate</span><span class="mf">Chest-ACC Rate, Spectral + Viterbi</span></div><span class="mt ta">Advanced</span></div>
-  <p class="md">Breathing rate from the chest accelerometer: 60 s windows on a 30 s hop, band-passed 0.13&#x2013;0.5 Hz, tracked as a spectral ridge with Viterbi smoothing (&#x3C3; 1.2 br/min) and blended with a time-domain estimate. The tracker abstains below a confidence of 0.28, and a window under 80% coverage is not recording &#x2014; it leaves the coverage denominator, because a sensor that was off is not a sensor that failed to produce a rate.</p><div class="fb"><div class="fl">Method</div><div class="ft">ridge over 0.1&#x2013;0.6 Hz (6&#x2013;36 br/min) at 5 Hz analysis rate &#xB7; Viterbi &#x3C3; = 1.2 br/min
-time-domain blend weight 0.3 (per Charlton 2016) &#xB7; abstains below conf 0.28</div></div><div class="nt-wrap"><table class="nt"><tr><th>Validation (project corpus)</th><th>Result</th></tr>
+  <p class="md">Breathing rate from the chest accelerometer: 60 s windows on a 30 s hop, band-passed 0.13&#x2013;0.5 Hz, tracked as a spectral ridge with Viterbi smoothing (&#x3C3; 1.2 br/min) and blended with a time-domain estimate. The tracker abstains below a confidence of 0.28. It also abstains, with the reason <code>no-periodicity</code>, when the signal does not repeat: the first autocorrelation peak must exceed 0.272 (the 95th percentile of synthetic noise with no breathing) and must agree with the ridge within 2 br/min. Breathing below about 10 br/min therefore reads as no rate, not as a wrong one. The table below was measured before this gate, and the share of real windows that it refuses is not measured. A window under 80% coverage is not recording &#x2014; it leaves the coverage denominator, because a sensor that was off is not a sensor that failed to produce a rate.</p><div class="fb"><div class="fl">Method</div><div class="ft">ridge over 0.1&#x2013;0.6 Hz (6&#x2013;36 br/min) at 5 Hz analysis rate &#xB7; Viterbi &#x3C3; = 1.2 br/min
+time-domain blend weight 0.3 (per Charlton 2016) &#xB7; abstains below conf 0.28, or with no periodicity</div></div><div class="nt-wrap"><table class="nt"><tr><th>Validation (project corpus)</th><th>Result</th></tr>
 <tr class="nm"><td>Corpus</td><td class="nr">49 ACC/CPAP-paired nights &#xB7; 8,057 epochs, H10 chest ACC vs ResMed CPAP flow</td></tr>
 <tr class="nm"><td>MAE</td><td class="nr">1.10 br/min (95% CI 0.96&#x2013;1.27), at 100% coverage</td></tr>
 <tr class="nm"><td>Within 2 br/min</td><td class="nr">90.8% of epochs (97.2% at 70% coverage, MAE 0.63)</td></tr>
@@ -423,8 +423,8 @@ time-domain blend weight 0.3 (per Charlton 2016) &#xB7; abstains below conf 0.28
 <span class="ev-corner ev-experimental" title="Experimental &#x2014; Effort amplitude &#x2014; RMS of the 0.1&#x2013;0.6 Hz chest-ACC effort waveform (Ryser 2022); surrogate"></span></div>
 <div class="mc" data-tier="research">
   <div class="mh"><div class="mi"><span class="ma">Effort present</span><span class="mf">Effort Coverage Share</span></div><span class="mt tr">Research</span></div>
-  <p class="md">The share of recorded 10 s epochs in which effort is detectable at all &#x2014; a coverage statement, not an amplitude.</p><div class="fb"><div class="fl">Formula</div><div class="ft">present iff epoch RMS &#x2265; 0.004 g;  effortPresent = present epochs / recorded epochs
-epochs with &lt; 3 samples read null and leave the denominator</div></div><div class="no-norm-note">The 0.004 g floor is experimental and uncalibrated (Ryser 2022 scale). Absence here means &#x201C;no effort detected&#x201D;, stated over recorded epochs only.</div>
+  <p class="md">The share of recorded 10 s epochs in which effort is detectable at all &#x2014; a coverage statement, not an amplitude.</p><div class="fb"><div class="fl">Formula</div><div class="ft">present iff epoch RMS &#x2265; 0.006 g;  effortPresent = present epochs / recorded epochs
+epochs with &lt; 3 samples read null and leave the denominator</div></div><div class="no-norm-note">The 0.006 g floor is experimental and uncalibrated. It was 0.004 g (Ryser 2022 scale) behind a filter that passed 68 % of the amplitude at 15&#x2013;20 br/min; the filter is now flat, and 0.006 g asks for the same movement. Absence here means &#x201C;no effort detected&#x201D;, stated over recorded epochs only.</div>
 <span class="ev-corner ev-experimental" title="Experimental &#x2014; Effort present &#x2014; fraction of recorded epochs with detectable 0.1&#x2013;0.6 Hz chest-ACC effort; coverage, not amplitude"></span></div>
 </div>
 <a href="#quick-jump" class="sec-back">&#x2191; back to index</a>
@@ -482,7 +482,7 @@ epochs with &lt; 3 samples read null and leave the denominator</div></div><div c
     <tr><td class="fmt-m">Respiratory rate &#x2014; time-domain blend</td><td class="nr">Charlton et al. 2016</td><td>Breathing</td></tr>
     <tr><td class="fmt-m">Respiratory rate &#x2014; spectral ridge + Viterbi tracker</td><td class="nr">MotionDex internal &#x2014; validated on the project corpus (49 nights)</td><td>Breathing</td></tr>
     <tr><td class="fmt-m">Body-position threshold scheme</td><td class="nr">After Rocha et al. 2026 (calibrated sternal method; the calibration step is not implemented here)</td><td>Position</td></tr>
-    <tr><td class="fmt-m">Effort presence floor (0.004 g)</td><td class="nr">Ryser 2022 scale, as recorded in the DSP source</td><td>Breathing</td></tr>
+    <tr><td class="fmt-m">Effort presence floor (0.006 g)</td><td class="nr">Ryser 2022 scale (0.004 g), restated for the flat filter</td><td>Breathing</td></tr>
     <tr><td class="fmt-m">Activity counts, movement index, immobile time, SQI, dwell shares</td><td class="nr">MotionDex internal &#x2014; direct statistics, no external source</td><td>Internal</td></tr>
   </tbody>
 </table></div>
@@ -497,7 +497,7 @@ epochs with &lt; 3 samples read null and leave the denominator</div></div><div c
     <tr><td class="fmt-m">Time-domain respiratory-rate blend (weight 0.3)</td><td>Charlton, Bonnici et al.</td><td>2016</td><td><em>Physiol Meas.</em> 37(4):610&#x2013;626</td></tr>
     <tr><td class="fmt-m">Spectral ridge + Viterbi rate tracker</td><td>MotionDex internal</td><td>2026</td><td>Project corpus validation &#x2014; 49 nights vs CPAP flow</td></tr>
     <tr><td class="fmt-m">Gravity-threshold position scheme (Z-first)</td><td>After Rocha et al.</td><td>2026</td><td><em>Am J Respir Crit Care Med</em> &#x2014; as cited in the project build brief; calibration step not implemented</td></tr>
-    <tr><td class="fmt-m">Effort presence floor, 0.004 g</td><td>Ryser</td><td>2022</td><td>Scale as recorded in motiondex-dsp.js</td></tr>
+    <tr><td class="fmt-m">Effort presence floor, 0.006 g</td><td>Ryser</td><td>2022</td><td>0.004 g restated for the flat filter, as recorded in motiondex-dsp.js</td></tr>
     <tr><td class="fmt-m">De-gravitated counts; SQI confidence</td><td>MotionDex internal</td><td>2026</td><td>No external source &#x2014; direct statistics</td></tr>
   </tbody>
 </table></div>

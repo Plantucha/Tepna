@@ -47,6 +47,7 @@
   function respAbsenceWhy(eff) {
     if (!eff) return 'no chest ACC';
     if (eff.respRateReason === 'no-respiratory-effort') return 'no respiratory effort';
+    if (eff.respRateReason === 'no-periodicity') return 'no periodic breathing in the measured band';
     if (eff.reason === 'unit-unknown') return 'ACC unit unknown';
     return 'no chest ACC';
   }
@@ -599,7 +600,7 @@
     k += kpi('Supine time', pos.hasData ? pct(pos.supineFrac) : '—', 'positional-OSA target ↓');
     k += kpi('Immobile time', act.hasData ? pct(act.immobileFrac) : '—', 'below movement threshold');
     k += kpi('Movement index', act.hasData ? num(act.movementIndex, 2) : '—', 'per-epoch activity');
-    k += kpi('Respiratory rate', eff.hasData ? num(eff.rateBrpm, 1) + ' br/min' : '—', eff.hasData ? eff.nBreaths + ' breaths' : respAbsenceWhy(eff));
+    k += kpi('Respiratory rate', eff.hasData && eff.rateBrpm != null ? num(eff.rateBrpm, 1) + ' br/min' : '—', eff.hasData && eff.rateBrpm != null ? eff.nBreaths + ' breaths' : respAbsenceWhy(eff));
     k += kpi('Signal quality', sqi.conf != null ? num(sqi.conf, 2) + '×' : '—', sqi.flags && sqi.flags.length ? sqi.flags.join(', ') : 'clean');
     if (grid) grid.innerHTML = k;
     var kt = $('mxKPI');
@@ -622,7 +623,7 @@
     // ── effort (incl. the per-epoch presence series — standalone read + the fusion's input) ──
     if (eff.hasData) {
       var e = effortSpark(eff.series);
-      e += row('Respiratory rate', num(eff.rateBrpm, 1) + ' br/min', eff.nBreaths + ' breaths');
+      e += eff.rateBrpm == null ? row('Respiratory rate', '—', respAbsenceWhy(eff)) : row('Respiratory rate', num(eff.rateBrpm, 1) + ' br/min', eff.nBreaths + ' breaths');
       e += row('Effort amplitude', num(eff.amplitudeG, 4) + ' g', 'RMS, 0.1–0.6 Hz band');
       // Was a SECOND row labelled 'Effort amplitude' — a coverage percentage under an amplitude
       // label and its 'RMS, 0.1–0.6 Hz band' unit context. Distinct quantity, so it gets its own
