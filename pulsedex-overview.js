@@ -223,22 +223,16 @@ function renderHeroPx(r) {
      below read a null as its bottom rung. "Strained · Prioritise rest" is a VERDICT, and absence
      earns none. */
   const _noScore = score == null || !isFinite(score);
+  const hold = pdGradeHold(r);
   let color, tier;
   if (_noScore) {
     color = 'neutral';
-    /* The tier NAMES the fault, and the faults are different (PU-1): a clock reason means the
-       record is not one continuous stretch, `ectopic-run` means it is, but one run of beats in it
-       could not be corrected, and `zero-variance` (142 F1) means every interval is the same number.
-       A token this layer does not know falls through to the clock sentence no longer: the generic
-       line names the token and claims nothing about the record. */
-    tier =
-      r.hrvReason === 'ectopic-run'
-        ? 'Not scored · runs of flagged beats hold too much of the recording'
-        : r.hrvReason === 'zero-variance'
-          ? 'Not scored · every interval in this reading is the same number'
-          : r.hrvReason === 'clock-seam' || r.hrvReason === 'record-discontinuous'
-            ? 'Not scored · the recording is not one continuous stretch'
-            : 'Not scored · ' + String(r.hrvReason || 'no score was published');
+    /* The tier NAMES the fault, and the faults are different (PU-1). `pdNotScored` owns both the tier
+       and the sentence under it, so the two cannot name different causes (368 B1). */
+    tier = pdNotScored(r.hrvReason).tier;
+  } else if (hold) {
+    color = 'neutral';
+    tier = hold.tier;
   } else if (score >= 55) {
     color = 'good';
     tier = 'Primed · Peak readiness';
@@ -263,7 +257,8 @@ function renderHeroPx(r) {
   }
 
   let note;
-  if (_noScore) note = 'A clock seam splits this recording, so no whole-record readiness score stands. The 5-min windows clear of the seam keep their own values.';
+  if (_noScore) note = pdNotScored(r.hrvReason).note;
+  else if (hold) note = 'The numbers stand, but the bands do not apply to this reading: ' + hold.note + '.';
   else if (score >= 55) note = 'Strong parasympathetic recovery — a green light for higher-intensity training.';
   else if (score >= 45) note = 'Balanced autonomic state — proceed with your planned training load.';
   else if (score >= 33) note = 'HRV is around or below baseline — favour easy aerobic work and recovery today.';
@@ -272,13 +267,13 @@ function renderHeroPx(r) {
   const subs = [
     { v: r.dispRm, fmt: (v) => v.toFixed(0), label: 'rMSSD', cls: (v) => (v > 35 ? 'ok' : v > 20 ? 'warn' : 'bad') },
     { v: r.dispSd, fmt: (v) => v.toFixed(0), label: 'SDNN', cls: (v) => (v > 50 ? 'ok' : v > 35 ? 'warn' : 'bad') },
-    { v: r.stress, fmt: (v) => v.toFixed(0), label: 'Stress', cls: (v) => (v < 45 ? 'ok' : v < 65 ? 'warn' : 'bad') },
+    { v: r.stress, fmt: (v) => v.toFixed(0), label: 'Stress', cls: pdStressGrade },
     { v: ari, fmt: (v) => v.toFixed(2), label: 'Recovery', cls: (v) => (v > 1 ? 'ok' : v > 0.85 ? 'warn' : 'bad') }
   ];
   let subsHtml = '';
   subs.forEach((s) => {
     if (s.v == null || isNaN(s.v)) return;
-    subsHtml += `<div class="readiness-subscore"><div class="rs-val ${s.cls(s.v)}">${evBadge(s.label)}${s.fmt(s.v)}</div><div class="rs-label">${s.label}</div></div>`;
+    subsHtml += `<div class="readiness-subscore"><div class="rs-val ${hold ? 'neutral' : s.cls(s.v)}">${evBadge(s.label)}${s.fmt(s.v)}</div><div class="rs-label">${s.label}</div></div>`;
   });
 
   // trend chips from history
@@ -319,6 +314,9 @@ function renderHeroPx(r) {
         (typeof r.nArtifact === 'number' ? ` (${escapeHTML(String(r.nArtifact))} of ${escapeHTML(String(r.N != null ? r.N : '—'))})` : '') +
         `</div>`
       : '') +
+    /* JAY-PULSE-4 — a reduced coverage ANNOTATES the score (§∅), so the share that reached the analysis
+       stands beside it whenever the Coverage row does not grade it ok. */
+    (['warn', 'bad'].includes(pdKeptGrade(r)) ? `<div class="readiness-note" data-kept-share="1">${evBadge('Coverage')} Recording kept: ${pdKeptPct(r)} %</div>` : '') +
     (chips ? `<div class="readiness-zones">${chips}</div>` : '') +
     // DEEP-AUDIT §21 — the hero was the only unbadged number on the card (every subscore below it
     // carries its tier). It is the HRV composite: registry-graded `experimental`.
@@ -365,12 +363,13 @@ function renderHrvBenchPx(r) {
     tri = r.triIdx;
   /* ∅ A refused rMSSD graded the whole card red. An ungraded card carries no status class at all,
      which is what absence looks like here — the `cv-neutral` value class does the same below. */
-  const sev = rm == null ? '' : rm >= 35 ? 'proj-good' : rm >= 20 ? 'proj-warn' : 'proj-bad';
-  const vc = rm == null ? '' : rm >= 35 ? 'proj-val-good' : rm >= 20 ? 'proj-val-warn' : 'proj-val-bad';
+  const hold = pdGradeHold(r);
+  const sev = rm == null || hold ? '' : rm >= 35 ? 'proj-good' : rm >= 20 ? 'proj-warn' : 'proj-bad';
+  const vc = rm == null || hold ? '' : rm >= 35 ? 'proj-val-good' : rm >= 20 ? 'proj-val-warn' : 'proj-val-bad';
   const f = (lbl, sub, val, unit, cls) =>
     `<div class="proj-factor"><span>${evBadge(lbl)}${lbl} <span style="opacity:.55">${sub}</span></span><span class="pf-val cv-${cls}">${val != null && !isNaN(val) ? val + ' ' + unit : '—'}</span></div>`;
-  const sdC = sd == null ? 'neutral' : sd > 50 ? 'good' : sd > 35 ? 'warn' : 'bad';
-  const pnC = pn == null ? 'neutral' : pn >= 15 ? 'good' : pn >= 3 ? 'warn' : 'bad';
+  const sdC = sd == null || hold ? 'neutral' : sd > 50 ? 'good' : sd > 35 ? 'warn' : 'bad';
+  const pnC = pn == null || hold ? 'neutral' : pn >= 15 ? 'good' : pn >= 3 ? 'warn' : 'bad';
   const st = (lbl, val, unit, cls) =>
     `<div class="proj-stat ps-${cls}"><span class="ps-label">${evBadge(lbl)}${lbl}</span><span class="ps-val">${val != null && !isNaN(val) ? val : '—'}<span class="ps-unit">${unit}</span></span></div>`;
   host.innerHTML =
@@ -381,15 +380,15 @@ function renderHrvBenchPx(r) {
     `<div class="proj-header"><span class="proj-icon">💓</span><span class="proj-title">HRV Bench · Time-Domain</span></div>` +
     `<div class="proj-main"><div class="proj-value ${vc}">${rm != null && !isNaN(rm) ? rm : '—'}</div><div class="proj-unit">ms · ${evBadge('rMSSD')}rMSSD (vagal tone)</div></div>` +
     `<div class="proj-waterfall">` +
-    f('rMSSD', 'norm 20–50 ms', rm, 'ms', rm == null ? 'neutral' : rm >= 35 ? 'good' : rm >= 20 ? 'warn' : 'bad') +
+    f('rMSSD', 'norm 20–50 ms', rm, 'ms', rm == null || hold ? 'neutral' : rm >= 35 ? 'good' : rm >= 20 ? 'warn' : 'bad') +
     f('SDNN', 'norm 50–100 ms', sd, 'ms', sdC) +
     f('pNN50', 'norm ≥ 3 %', pn, '%', pnC) +
     `</div>` +
     `<div class="proj-extra">` +
     st('Mean HR', hr != null && !isNaN(hr) ? Math.round(hr) : null, 'bpm', 'good') +
-    st('Tri Index', tri, '', _triCls(triIdxGrade(tri, r.triIdxSpanMin))) +
+    st('Tri Index', tri, '', hold ? 'neutral' : _triCls(triIdxGrade(tri, r.triIdxSpanMin))) +
     `</div>` +
-    `<div class="proj-subline" style="margin-top:auto;opacity:.8">Validated time-domain HRV — RMSSD · SDNN · pNN50 (Task Force 1996). The reference-grade autonomic summary for this reading.${pdCutNote(r, 'Tri Index') && (r.longRec ? ' Tri Index' : ' HRV') + pdCutNote(r, 'Tri Index')}</div>` +
+    `<div class="proj-subline" style="margin-top:auto;opacity:.8">Validated time-domain HRV — RMSSD · SDNN · pNN50 (Task Force 1996). The reference-grade autonomic summary for this reading.${hold ? ' Not graded: ' + hold.note + '.' : ''}${pdCutNote(r, 'Tri Index') && (r.longRec ? ' Tri Index' : ' HRV') + pdCutNote(r, 'Tri Index')}</div>` +
     `</div>`;
 }
 
@@ -622,7 +621,7 @@ function renderKpiGridPx(r) {
     { l: 'HRV Score', v: r.hrv, s: 'vs prev', c: _kc(r.hrv, 45, 33), delta: D(r.hrv, 'hrv') },
     { l: 'SDNN', v: _kn(r.dispSd), s: 'ms · 5-min', c: _kc(r.dispSd, 50, 35), delta: D(r.dispSd, 'sdnn'), u: 'ms' },
     { l: 'rMSSD', v: _kn(r.dispRm), s: 'ms · parasymp.', c: _kc(r.dispRm, 35, 20), delta: D(r.dispRm, 'rmssd'), u: 'ms' },
-    { l: 'Stress', v: r.stress, s: 'HRV score', c: r.stress == null ? 'neutral' : r.stress < 45 ? 'good' : r.stress < 65 ? 'warn' : 'bad', delta: D(r.stress, 'stress', 1) },
+    { l: 'Stress', v: r.stress, s: 'HRV score', c: _triCls(pdStressGrade(r.stress)), delta: D(r.stress, 'stress', 1) },
     { l: 'Energy', v: r.energy, s: 'HRV score', c: _kc(r.energy, 55, 35), delta: D(r.energy, 'energy') },
     { l: 'Baevsky SI', v: r.si, s: '<150 normal', c: _kd(r.si, 150, 250) },
     { l: 'LF/HF', v: r.lfhf, s: '0.5–2.0 optimal', c: r.lfhf == null ? 'neutral' : r.lfhf > 0.4 && r.lfhf < 2.5 ? 'good' : 'warn' },
@@ -640,19 +639,28 @@ function renderKpiGridPx(r) {
     { l: 'SampEn', v: r.sampen == null ? '—' : r.sampen, s: 'complexity', c: r.sampen == null ? 'neutral' : r.sampen >= 1 ? 'good' : r.sampen >= 0.6 ? 'warn' : 'bad' },
     { l: 'Tri Index', v: r.triIdx, s: r.triIdxNorm === true ? 'geometric HRV' : 'geometric HRV · span < 20 min, ungraded', c: _triCls(triIdxGrade(r.triIdx, r.triIdxSpanMin)) },
     { l: 'Decel Cap', v: r.dc == null ? '—' : r.dc, s: 'ms · vagal', c: r.dc == null ? 'neutral' : r.dc >= 4.5 ? 'good' : r.dc >= 2.5 ? 'warn' : 'bad', u: 'ms' },
-    { l: 'Resp Rate', v: r.respRate, s: 'br/min (RSA)', c: r.respRate == null ? 'neutral' : r.respRate >= 10 && r.respRate <= 20 ? 'good' : 'warn' },
+    { l: 'Resp Rate', v: r.respRate, s: 'br/min (RSA)', c: r.respRate == null ? 'neutral' : _triCls(pdRespGrade(r)) },
     { l: 'pNN50', v: _kn(_kpn), s: 'beat-pair %', c: _kpn == null ? 'neutral' : _kpn >= 15 ? 'good' : _kpn >= 5 ? 'warn' : 'bad', u: '%' },
     { l: 'Coverage', v: _kn(r.coverage), s: 'data captured', c: r.coverage == null ? 'neutral' : r.coverage >= 95 ? 'good' : r.coverage >= 85 ? 'warn' : 'bad', u: '%' },
     { l: 'Artifacts', v: _kn(r.artifactPct), s: 'corrected', c: r.artifactPct == null ? 'neutral' : r.artifactPct < 2 ? 'good' : r.artifactPct < 8 ? 'warn' : 'bad', u: '%' }
   ];
   if (r.longRec && r.sdann != null) K.push({ l: 'SDANN', v: r.sdann, s: 'long-recording', c: r.sdann > 50 ? 'good' : r.sdann > 30 ? 'warn' : 'bad', u: 'ms' });
 
+  // One pass over the built tiles, so a tile a later unit adds inherits the hold (the table's shape).
+  const hold = pdGradeHold(r);
+  if (hold)
+    for (const k of K) {
+      if (k.l === 'Coverage' || k.l === 'Artifacts') continue;
+      if (k.c !== 'neutral') k.s += ' · ' + hold.note;
+      k.c = 'neutral';
+    }
+
   g.innerHTML = K.map((k) => {
     let dH = '';
     if (k.delta) {
       const v = k.delta.d;
       const good = k.delta.inv ? v < 0 : v > 0;
-      const cls = Math.abs(v) < 0.05 ? 'neutral' : good ? 'up' : 'down';
+      const cls = hold || Math.abs(v) < 0.05 ? 'neutral' : good ? 'up' : 'down';
       const ar = Math.abs(v) < 0.05 ? '→' : v > 0 ? '↑' : '↓';
       dH = `<div class="kpi-delta ${cls}">${ar} ${Math.abs(v).toFixed(1)}${k.u || ''} vs prev</div>`;
     }

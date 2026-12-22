@@ -166,7 +166,7 @@ function renderContext(r) {
   const el = document.getElementById('ctxBanner');
   let note = '';
   if (r.mode === 'exercise') note = '⚠ Non-stationary recording — time- and frequency-domain averages are unreliable here; watch the trajectory, not the mean.';
-  else if ((r.mode === 'morning' || r.mode === 'spot') && r.durMin < 5)
+  else if (pdShortReading(r))
     note =
       '⚠ Short reading — the published norms are stated for 5-min records, so no row below carries a grade except the duration, the coverage, the artifact load and the rate. SDNN, rMSSD, pNN50, the Poincaré pair (SD1/SD2), VLF, DFA α1, SampEn and every estimate score need ≥5 min; each one names the gate in its note.';
   else if (r.longRec) note = 'Per-window medians are the representative "daily" value; whole-night figures are shown too and feed the long-recording indices (SDANN, SDNN-index).';
@@ -336,11 +336,97 @@ function renderANS(r) {
   document.getElementById('slANS').style.display = 'flex';
 }
 
+/* JAY-PULSE-1 · 257 F3 — ONE RULE SAYS WHEN A READING EARNS NO GRADE, and every surface reads it: the
+   hero, its four subscores, the sidebar badge, the bench card, the KPI tiles and the summary table.
+   The table alone knew the short-reading rule, so 12 beats printed "73 · Primed · Peak readiness" in
+   the hero. The value always stays; only the grade goes. The two quality cuts are the ones PpgDex
+   applies to its own HRV (`hrvLowConfidence`): over 20 % of beats corrected, or under 60 % kept. */
+const PD_HOLD_CORRECTED_PCT = 20;
+const PD_HOLD_KEPT_PCT = 60;
+function pdShortReading(r) {
+  return (r.mode === 'morning' || r.mode === 'spot') && r.durMin < 5;
+}
+/* The share of the recording that reached the analysis: the wall-clock coverage where a clock gave
+   one, else the share of rows the parser kept. Null when neither was measured (§∅). */
+function pdKeptPct(r) {
+  if (Number.isFinite(r.coverage)) return r.coverage;
+  if (!Number.isFinite(r.nRemoved) || !(r.N > 0)) return null;
+  return +((100 * r.N) / (r.N + r.nRemoved)).toFixed(1);
+}
+function pdGradeHold(r) {
+  if (pdShortReading(r)) return { reason: 'short-reading', tier: 'Not graded · this reading is under 5 min', note: 'needs ≥5 min' };
+  if (Number.isFinite(r.artifactPct) && r.artifactPct > PD_HOLD_CORRECTED_PCT)
+    return { reason: 'corrected-share', tier: 'Not graded · ' + r.artifactPct + ' % of the beats are corrected', note: 'over ' + PD_HOLD_CORRECTED_PCT + ' % of beats corrected' };
+  const kept = pdKeptPct(r);
+  if (kept != null && kept < PD_HOLD_KEPT_PCT)
+    return { reason: 'low-coverage', tier: 'Not graded · ' + kept + ' % of the recording was kept', note: 'under ' + PD_HOLD_KEPT_PCT + ' % of the recording kept' };
+  return null;
+}
+/* 368 B1 — a refusal names ITS OWN cause. The tier did (PU-1) and the sentence below it did not: it
+   blamed a clock seam for every refusal, a constant series and an ectopic run included. */
+function pdNotScored(reason) {
+  if (reason === 'ectopic-run')
+    return {
+      tier: 'Not scored · runs of flagged beats hold too much of the recording',
+      note: 'Runs of beats that could not be corrected hold too much of this recording, so no whole-record readiness score stands.'
+    };
+  if (reason === 'zero-variance')
+    return { tier: 'Not scored · every interval in this reading is the same number', note: 'Every interval in this reading is the same number, so there is no variability to score.' };
+  if (reason === 'clock-seam')
+    return {
+      tier: 'Not scored · the recording is not one continuous stretch',
+      note: 'A clock seam splits this recording, so no whole-record readiness score stands. The 5-min windows clear of the seam keep their own values.'
+    };
+  if (reason === 'record-discontinuous')
+    return { tier: 'Not scored · the recording is not one continuous stretch', note: 'This recording is not one continuous stretch, so no whole-record readiness score stands.' };
+  return { tier: 'Not scored · ' + String(reason || 'no score was published'), note: 'No whole-record readiness score was published for this reading' + (reason ? ' (' + String(reason) + ').' : '.') };
+}
+/* JAY-PULSE-2 — ONE LIMIT PAIR PER METRIC, and the Normal cell prints the pair the grade reads.
+   Stress printed <50 and graded at 45/60 in the table and 45/65 in the tile; the breath rate printed
+   12–20 and graded at 10–22 and 10–20. */
+const PD_STRESS_OK = 45;
+const PD_STRESS_WARN = 60;
+const PD_RESP_LO = 12;
+const PD_RESP_HI = 20;
+function pdStressGrade(v) {
+  return v == null ? 'neutral' : v <= PD_STRESS_OK ? 'ok' : v <= PD_STRESS_WARN ? 'warn' : 'bad';
+}
+function pdRespGrade(r) {
+  if (r.respRate == null) return 'neutral';
+  return (r.pb && r.pb.strong) || r.respRate < PD_RESP_LO || r.respRate > PD_RESP_HI ? 'warn' : 'ok';
+}
+/* JAY-PULSE-4 — THE INTEGRITY VERDICT READS EVERY LOSS, not the corrected beats alone. A record that
+   lost 30 % of its rows before the cleaner read "clean signal" and "Health 100 OK". With no clock the
+   coverage is null, so the removed rows are the only trace of the loss. */
+function pdKeptGrade(r) {
+  const kept = pdKeptPct(r);
+  return kept == null ? 'neutral' : kept >= 95 ? 'ok' : kept >= 85 ? 'warn' : 'bad';
+}
+function pdIntegrityGrade(r) {
+  const art = !Number.isFinite(r.artifactPct) ? 'neutral' : r.artifactPct < 2 ? 'ok' : r.artifactPct < 8 ? 'warn' : 'bad';
+  const rank = ['neutral', 'ok', 'warn', 'bad'];
+  const kept = pdKeptGrade(r);
+  return art === 'neutral' ? (kept === 'ok' ? 'neutral' : kept) : rank[Math.max(rank.indexOf(art), rank.indexOf(kept))];
+}
+function pdRemovedNote(r) {
+  if (!(r.nRemoved > 0)) return '';
+  return r.nRemoved + ' rows removed before the analysis' + (r.N > 0 ? ' (' + ((100 * r.nRemoved) / (r.N + r.nRemoved)).toFixed(1) + '%)' : '');
+}
+function pdSignalLine(r) {
+  const parts = [];
+  if (r.nRemoved > 0) parts.push(pdRemovedNote(r));
+  if (r.nArtifact > 0) parts.push(r.nArtifact + ' artifacts corrected (' + r.artifactPct + '%)');
+  if (Number.isFinite(r.coverage) && r.coverage < 95) parts.push(r.coverage + '% coverage');
+  // "Clean" is a claim about losses, so an unmeasured removal count does not support it (§∅).
+  if (!parts.length) parts.push(r.nArtifact === 0 && r.nRemoved === 0 ? 'clean signal' : 'no artifacts corrected');
+  return parts.join(' · ');
+}
+
 // ─── RENDER FULL TABLE ────────────────────────────────────────────────────────
 function renderTable(r) {
   const sc = (v, ok, warn) => (v == null ? 'neutral' : v >= ok ? 'ok' : v >= warn ? 'warn' : 'bad');
   const hrStat = (v) => (v < 35 ? 'bad' : v <= 80 ? 'ok' : v <= 95 ? 'warn' : 'bad'); // low resting/sleep HR is GOOD
-  const short = (r.mode === 'morning' || r.mode === 'spot') && r.durMin < 5;
+  const hold = pdGradeHold(r);
   const sdnnRange = r.longRec ? 'long-rec' : '≥50';
   /* F1 (Tern batch 151) — the window tally the trend caption prints, read here as well. The chart
      section hides below three published windows, and the caption hid with it, so a 54 s reading
@@ -358,7 +444,7 @@ function renderTable(r) {
       '%',
       '≥95',
       r.coverage == null ? 'neutral' : r.coverage >= 95 ? 'ok' : r.coverage >= 85 ? 'warn' : 'bad',
-      r.coverage == null ? 'No wall clock — coverage not measurable' : 'RR-sum vs wall-clock (dropped-beat check)'
+      (r.coverage == null ? 'No wall clock — coverage not measurable' : 'RR-sum vs wall-clock (dropped-beat check)') + (r.nRemoved > 0 ? ' · ' + pdRemovedNote(r) : '')
     ],
     [
       'Artifacts',
@@ -430,7 +516,7 @@ function renderTable(r) {
     ['VO₂ base', r.vo2base == null ? '—' : r.vo2base, 'ml/kg/min', '—', 'neutral', 'Uth–Sørensen HR ratio'],
     ['VO₂ adj', r.vo2adj == null ? '—' : r.vo2adj, 'ml/kg/min', '—', 'neutral', 'HRV-adjusted VO₂ proxy'],
     ['VO₂ GT', r.vo2gt || '—', 'ml/kg/min', 'lab', 'neutral', 'Ground truth (if entered)'],
-    ['Stress est', r.stress, '0–100', '<50', r.stress == null ? 'neutral' : r.stress <= 45 ? 'ok' : r.stress <= 60 ? 'warn' : 'bad', 'Welltory-style estimate'],
+    ['Stress est', r.stress, '0–100', '≤' + PD_STRESS_OK, pdStressGrade(r.stress), 'Welltory-style estimate'],
     ['HRV Score', r.hrv, '0–100', '>50', sc(r.hrv, 50, 35), 'Welltory-style estimate'],
     ['Energy est', r.satE ? '100 (max)' : r.energy, '0–100', '>60', sc(r.energy, 60, 40), 'Welltory-style estimate' + (r.satE ? ' · saturated (off-scale)' : '')],
     ['Focus est', r.focus, '0–100', '>55', sc(r.focus, 55, 35), 'Welltory-style estimate'],
@@ -459,8 +545,8 @@ function renderTable(r) {
       'Resp Rate',
       r.respRate,
       'br/min',
-      '12–20',
-      r.pb && r.pb.strong ? 'warn' : r.respRate >= 10 && r.respRate <= 22 ? 'ok' : 'neutral',
+      PD_RESP_LO + '–' + PD_RESP_HI,
+      pdRespGrade(r),
       r.pb && r.pb.strong
         ? 'From HF spectral peak (RSA) — ⚠ periodic breathing detected: the dominant HR oscillation is sub-HF (PB/CSR), so this RSA-derived resp rate is unreliable'
         : 'From HF spectral peak (RSA frequency)'
@@ -516,8 +602,13 @@ function renderTable(r) {
       r.health,
       '0–100',
       '≥90 OK',
-      r.artifactPct < 2 ? 'ok' : r.artifactPct < 8 ? 'warn' : 'bad',
-      'Real integrity = 100 − 2×artifact% (' + r.artifactPct + '% corrected, ' + (r.coverage == null ? 'coverage not measurable' : r.coverage + '% coverage') + ')'
+      pdIntegrityGrade(r),
+      'Real integrity = 100 − 2×artifact% (' +
+        r.artifactPct +
+        '% corrected, ' +
+        (r.coverage == null ? 'coverage not measurable' : r.coverage + '% coverage') +
+        (r.nRemoved > 0 ? ', ' + pdRemovedNote(r) : '') +
+        ')'
     ]
   ];
   /* A2 (Tern batch 69) — ONE GATE, NOT FIFTEEN CALL SITES. A 54 s spot reading published fourteen
@@ -529,12 +620,15 @@ function renderTable(r) {
      are properties of the series itself, not readings against a 5-min norm. One pass over the built
      rows covers every row a later unit adds, which is why it is not fifteen `insuf` calls. */
   const PX_SHORT_GRADES = ['DateTime', 'Recording', 'Duration', 'Coverage', 'Artifacts', 'N (beats)', 'Mean RR', 'Median RR', 'HR'];
-  if (short)
+  /* The same pass serves the two quality holds. There the Health row keeps its grade: it is the row
+     that reports the fault. */
+  if (hold)
     for (const row of rows) {
+      if (row[0] === 'Health' && hold.reason !== 'short-reading') continue;
       if (PX_SHORT_GRADES.indexOf(row[0]) !== -1) continue;
       if (!row[4] || row[4] === 'neutral') continue;
       row[4] = 'neutral';
-      row[5] = row[5] + ' · needs ≥5 min';
+      row[5] = row[5] + ' · ' + hold.note;
     }
   // MSX-32 — the excluded share stands beside each value that did not read every beat.
   for (const row of rows) if (row[1] != null && row[1] !== '—') row[5] += pdCutNote(r, row[0]);
@@ -1025,6 +1119,15 @@ try {
 // live probes) resolve these as bare globals through window at call time. Mirrors
 // pulsedex-overview.js's existing "expose for inline handlers" block.
 Object.assign(window, {
+  pdGradeHold,
+  pdShortReading,
+  pdNotScored,
+  pdStressGrade,
+  pdRespGrade,
+  pdKeptPct,
+  pdKeptGrade,
+  pdIntegrityGrade,
+  pdSignalLine,
   evBadge,
   reRender,
   renderContext,
