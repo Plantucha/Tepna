@@ -32,6 +32,7 @@
       "render not wired"
     ],
     "pins": [
+      "Build-first checkout — each job that runs it can read the base of the change :: env.nodeFs + env.repoRoot provided to the runner",
       "GATE B file hash — the code identity inside a fixture is masked, and nothing else is :: the fixture hash probe is wired",
       "PFN-1 — four profile surfaces state their population, and no null enters a pool :: hrvDaySpan + hrvSpanPhrase wired",
       "PFN-1 — four profile surfaces state their population, and no null enters a pool :: oxyPoolPhrase + oxyAutoDetect wired",
