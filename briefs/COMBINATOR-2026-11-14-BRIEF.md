@@ -90,7 +90,7 @@ reads raw streams. This brief depends on `SIGNAL-QUALITY-TABLE-2026-11-14-BRIEF.
 ## 7 · The noise of each source over the box nights (2026-12-19, Heron)
 
 The population is the archive from 2026-11-25 to 2026-12-18: each night with H10 ECG, H10 acceleration, Verity
-pulse and ring pulse. That gives 24 nights, and none of them holds CPAP data. The pair differences of all
+pulse and ring pulse. That gives 24 nights, and the run read no CPAP data. The pair differences of all
 nights pool into one hat. The interval resamples whole nights. The figures come from the R-peak detector of PR 8266.
 The earlier detector gave each σ of these two tables within 0.10 of the value here.
 
@@ -121,6 +121,8 @@ The earlier detector gave each σ of these two tables within 0.10 of the value h
 - The hat declares each pair of beat-timing sources, because they read one modulation of one heart. It does not
   declare the ECG amplitude.
 - Two of the 24 nights gave no pair difference for heart rate.
+- **Correction, 2026-12-22:** this section said that none of the 24 nights holds CPAP data. That was wrong. The
+  archive holds the CPAP flow for 23 of them, in its own folder tree. No figure here changes.
 - One person wore one device of each kind.
 - One night alone often gives the best source a negative variance. Such a night gets no combined value, because a
   table without its best source looks complete and reads worse.

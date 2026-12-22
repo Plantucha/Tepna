@@ -267,3 +267,58 @@ node always give two different values for one line.
 `computeHash` and the goldens that hold them, as it writes the built pages today. The author's PR then
 carries the source only. `verifiedUnder` needs a separate answer, because `tools/verify-fixtures.mjs` writes
 it after a run on the real corpus, and CI has no corpus. The walker runs on the rig, which has it.
+
+The coordinator accepted this proposal on 2026-12-22 as a plan only (board entry #18610). §6.4 is that plan.
+
+### 6.4 · The plan (nothing here is built)
+
+**The rule: the PR keeps the answers, and the walker writes the identity.** A fragment holds two kinds of value.
+
+| kind | values | who writes it after this plan |
+|---|---|---|
+| identity of the code | the bundle's `manifestHash`, the `manifestHash` of each fixture record, the `code` block inside a fixture file | the walker's regeneration PR |
+| known answer | the fixture file without its `code` block, `inputHashes`, a new fixture | the author's PR |
+| proof of a run | `verifiedUnder` | the walker, from `tools/verify-fixtures.mjs` only |
+
+The author keeps the answers, because only the author can say why an answer moved. A walker that wrote a moved
+answer would hide a regression.
+
+**What changes, in order**
+
+1. **`outputHash` leaves the code identity out.** The fixture files of ECGDex, OxyDex and PpgDex hold
+   `code.manifestHash`, so their `outputHash` moves with each build. The hash must read the fixture with its
+   `code` block masked. This step regenerates each fragment once and changes no rule.
+2. **Gate A gets two readings.** On a PR, it builds the head and reports which bundles have a new
+   `manifestHash`. The fragment on that head must equal the one on the base for each identity value. On the
+   regeneration PR and on `main`, it compares the bundle with the ledger, as it does today.
+3. **Gate B on a PR compares answers.** It runs each node that the PR changed, masks the `code` block and compares
+   with the fixture. A moved answer without a regenerated fixture stays red.
+4. **The regeneration pass writes the identity.** `REGEN_STEPS` in `tools/pr-walker.mjs` already runs
+   `build.mjs --all`, which writes the fragments. The pass then also runs the regenerator of each node that moved.
+   It refuses when a masked fixture differs, and it names the file. That difference belongs to an author.
+5. **Check 10 of `pr-compliance.mjs` gets the identity values,** first as advice and later as a block.
+
+**The answer for `verifiedUnder`.** It says that a run on the real corpus gave the fixture again under one
+`computeHash`. So it cannot come from a build, and it cannot come from CI.
+
+- The walker runs on the rig, which has the corpus. It runs `verify-fixtures.mjs` after the rebuild, and that
+  tool stays the only writer.
+- When the tool refuses or fails, the regeneration PR carries the old value. The fixture then reads UNVERIFIED,
+  and `release.mjs` refuses a release, as it does today.
+- The regeneration PR never waits for this run. The proof can follow in the next one.
+- The author still runs `verify-fixtures.mjs` before a DSP change and names the result in the PR body.
+
+**What it can remove.** At most 93 of the 103 conflicts hold generated files only. The count is lower when both
+PRs of a pair move the same fixture answer, because that conflict is real. The plan does not touch the other ten.
+
+**What gets worse**
+
+- Between a merge and its regeneration PR, the ledger on `main` names the previous bundle. The built page is also
+  the previous one, so gate A stays true on `main`.
+- A PR no longer shows its new `manifestHash` in the diff. The report of step 2 replaces that.
+- `verify-fixtures.mjs` can run the full suite, about 8 minutes, inside a pass with a limit of 20 minutes. So the
+  run needs its own unit, or one node for each pass.
+
+**How to test it before a flip.** Replay the 103 pairs with `git merge-tree` after the identity values are out of
+both sides. The replay gives the true count that stays. Steps 1 and 4 can land first, because an author's PR
+that still carries the identity stays correct.
