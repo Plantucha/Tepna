@@ -1167,7 +1167,8 @@ def _lost_streams(night_dir: str, model: str) -> tuple[list[str], list[str]]:
 
     `unused` closed on `examined=0`: the writer was opened, was fed nothing, and its empty stream was
     pruned. Every other orphan says that samples went through a file that is not here."""
-    lost, unused = [], []
+    lost: list[str] = []
+    unused: list[str] = []
     band = band_of(night_dir)
     for d in _scope_dirs(night_dir):
         for runs in glob.glob(os.path.join(d, f"{MODELS[model]['prefix']}*RUNS.*")):
