@@ -130997,6 +130997,12 @@
       T.eq('control · a vote carries no reason', moved.consensusReason, null);
       T.eq('a night with no stage names that, not the motion', [noStage.consensus, noStage.consensusReason].join('|'), '|no-stage-series');
       T.ok('the motion index stays on a refused night', !!still.motionByTMin);
+      // The vote that leaves with each epoch follows the same rule, and it needs no stage series.
+      T.eq('a night with no range gives no epoch a vote, and says why', [still, busy].map((x) => x.motionVoteReason).join(), 'no-motion-range,no-motion-range');
+      T.eq('control · a night with a range votes, with or without stages', [moved, noStage].map((x) => String(x.motionVoteReason)).join(), 'null,null');
+      T.eq('a refused epoch exports a null vote with its reason', JSON.stringify(D.epochMotionVote(90, 'no-motion-range')), '{"motionVote":null,"motionVoteReason":"no-motion-range"}');
+      T.eq('an epoch with an index exports its vote', JSON.stringify(D.epochMotionVote(90, null)), '{"motionVote":"wake"}');
+      T.eq('an epoch with no index has no vote, and no reason about the range', JSON.stringify(D.epochMotionVote(null, 'no-motion-range')), '{"motionVote":null}');
 
       // R2 — the share leaves the mode with the vote, and no wake share alone makes a record ambulatory.
       var mode = function (ex) {
@@ -162465,7 +162471,7 @@
         T.eq('a fitted shift names each axis that it kept', JSON.stringify(ft.clockAxisKept), '["beats","cells","hr","hrvEpochs","spo2"]');
         T.eq('CONTROL · a record with no heart rate keeps nothing back', JSON.stringify(ID._shiftRec({ events: [], t0Ms: 5 }, 10, true).clockAxisKept), '[]');
         /* COMPARATOR SERIES: a series left behind pairs the wrong windows, and no value shows it. */
-        ['beatDiff'].forEach(function (key) {
+        ['beatDiff', 'motionVote', 'posture', 'stage'].forEach(function (key) {
           var one = { events: [], t0Ms: t0, series: {} };
           one.series[key] = { epochSec: 300, pts: [{ tMs: t0 + 20, cls: 'x', reason: null }] };
           var m1 = ID._shiftRec(one, 1000);
@@ -166411,6 +166417,154 @@
         'the badge of each fitted row is not the badge of a whole-record row',
         discs('Typical difference').join() !== discs('SDNN').join() && discs('SDNN').length > 0,
         discs('Typical difference').join() + ' | ' + discs('SDNN').join()
+      );
+    });
+
+    /* INTEGRATOR-COMPARATORS A4 — nights that this test chose, through the real adapters. */
+    group('Sleep and posture are compared source against source — A4', 'integrator-dsp · integrator-render · ecgdex-dsp · motiondex-dsp · sleep · posture · comparator', function (T) {
+      var D = env.IntegratorDSP || {},
+        E = env.ECGDSP || {},
+        M = env.MOTIONDSP || (env.MotionDex && env.MotionDex._bare) || {},
+        R = env.IntegratorRender || {};
+      T.ok(
+        'the comparators and the readers are available',
+        typeof D.compareSleepSources === 'function' && typeof D.comparePosture === 'function' && typeof E.accMotionVote === 'function' && typeof M.postureRuns === 'function'
+      );
+      if (typeof D.compareSleepSources !== 'function' || typeof E.accMotionVote !== 'function' || typeof M.postureRuns !== 'function') return;
+      var t0 = U(2026, 5, 10, 22, 0, 0),
+        MIN = 60000,
+        N = 24; // 24 windows of 5 minutes = 2 h
+      var mk = function (node, body, start) {
+        return D.normalizeFile(
+          Object.assign(
+            { schema: { name: 'ganglior.node-export', version: '1.0', bus: 'ganglior', node: node }, recording: { startEpochMs: start || t0, durationMin: N * 5 }, ganglior_events: [] },
+            body
+          ),
+          node + '.json'
+        ).recs[0];
+      };
+      // the true night: awake for the first 4 windows, REM in windows 12 to 15, non-REM elsewhere
+      var truth = function (k) {
+        return k < 4 ? 'Wake' : k >= 12 && k < 16 ? 'REM' : 'Light';
+      };
+      var ecg = function (o, start) {
+        o = o || {};
+        var eps = Array.from({ length: N }, function (_, k) {
+          var e = { tMin: k * 5, hr: 60, beats: 280, position: o.pos ? o.pos(k) : 'unknown' };
+          if (o.vote) e.motionVote = o.vote(k);
+          return e;
+        });
+        var stages = o.stage === null ? null : Array.from({ length: N }, (_, k) => ({ tMin: k * 5, stage: (o.stage || truth)(k) }));
+        return mk('ECGDex', { timeseries: { epochs: eps, sleepStages: stages }, sleep: { stagesReason: o.why || null } }, start);
+      };
+      var eeg = function (stageOf, start) {
+        var s0 = start || t0;
+        return mk('EEGDex', { sleep: { hypnogram: Array.from({ length: N * 10 }, (_, i) => ({ epoch: i, tMs: s0 + i * 30000, stage: (stageOf || truth)(Math.floor(i / 10)) })) } }, s0);
+      };
+      var ring = function (segments, more) {
+        var night = Object.assign(
+          { date: '2026-06-10', t0Ms: t0, stats: { durationMin: N * 5 }, newMetrics: { sleepWake: { method: 'test', epochSec: 30, nEpochs: N * 10, segments: segments } } },
+          more
+        );
+        return mk('OxyDex', { nights: [night] });
+      };
+      var src = (c, id) => c.sources.filter((s) => s.id === id)[0];
+      var gone = (c, id) => (c.absentSources.filter((s) => s.id === id)[0] || {}).reason;
+      var pair = (c, a, b) => c.pairs.filter((p) => p.a === a && p.b === b)[0] || {};
+
+      /* the vote is one rule, and the display and the export both read it */
+      T.eq('the motion vote: over 20 wake, 5 to 20 ambiguous, under 5 still', [21, 20, 5, 4.9, 0].map(E.accMotionVote).join(), 'wake,ambiguous,ambiguous,sleep,sleep');
+      T.eq('∅ no motion figure is no vote', String(E.accMotionVote(null)), 'null');
+
+      /* four sources */
+      var vote = (k) => (k < 2 ? 'wake' : k < 4 ? 'ambiguous' : 'sleep');
+      var ringSeg = [
+        { tMin: 0, stage: 'Wake' },
+        { tMin: 10, stage: 'Asleep' },
+        { tMin: 110, stage: null }
+      ];
+      var c = D.compareSleepSources([ecg({ vote: vote }), eeg(), ring(ringSeg)]);
+      T.eq('all four sources are present', c.sources.map((s) => s.id).join(), 'ecg-network,eeg-network,ring,chest-motion');
+      T.eq('the ECG network keeps its counts', JSON.stringify(src(c, 'ecg-network').counts), '{"wake":4,"sleep":20}');
+      T.eq('thirty-second EEG epochs reduce to the same windows', JSON.stringify(src(c, 'eeg-network').counts), '{"wake":4,"sleep":20}');
+      T.eq(
+        'the ring is awake for 2 windows, and its refused end holds no answer',
+        JSON.stringify(src(c, 'ring').counts) + src(c, 'ring').scored + '/' + src(c, 'ring').windows,
+        '{"wake":2,"sleep":20}22/24'
+      );
+      T.eq('an ambiguous vote is no answer', src(c, 'chest-motion').scored + ' ' + src(c, 'chest-motion').cells[2].reason, '22 ambiguous-motion');
+      // the node says why no window votes, and the comparison repeats that reason
+      var mute = function (extra) {
+        return mk('ECGDex', {
+          timeseries: { epochs: Array.from({ length: N }, (_, k) => Object.assign({ tMin: k * 5, hr: 60, beats: 280, position: 'unknown', motionVote: null }, extra)), sleepStages: null },
+          sleep: {}
+        });
+      };
+      var whyMute = (extra) => gone(D.compareSleepSources([mute(extra), eeg()]), 'chest-motion');
+      T.eq('a night with no range names the range, and not a missing accelerometer', whyMute({ motionVoteReason: 'no-motion-range' }), 'no-motion-range');
+      T.eq('absent strap rows keep their own reason', whyMute({ motionIndexReason: 'low-acc-coverage' }), 'low-acc-coverage');
+      T.eq('control · with no reason the accelerometer is absent', whyMute({}), 'no-accelerometer');
+      T.eq('two equal networks agree in full', [pair(c, 'ecg-network', 'eeg-network').agreePct, pair(c, 'ecg-network', 'eeg-network').kappa].join(), '100,1');
+      // 22 shared windows, 20 the same: po = 20/22; pe = (4*2 + 18*20)/484; kappa = 0.62
+      var er = pair(c, 'ecg-network', 'ring');
+      T.eq('the ring differs in the two windows of still wake', [er.n, er.agreePct, er.kappa].join(), '22,90.9,0.62');
+      T.eq('only the two networks meet on REM', c.stagePairs.map((p) => p.a + '|' + p.b + '|' + p.table.filter((x) => x.a === 'rem' && x.b === 'rem')[0].n).join(), 'ecg-network|eeg-network|4');
+      // windows 2 and 3 have no vote and 22 and 23 no ring, so 20 windows hold four answers, and all agree
+      T.eq('four-way agreement counts the windows that all four scored', [c.together.sources, c.together.n, c.together.same, c.together.pct].join(), '4,20,20,100');
+
+      /* chance agreement */
+      var flat = D.compareSleepSources([ecg({ stage: () => 'Light' }), eeg()]);
+      T.eq(
+        '∅ a source with one answer all night gets a share and no kappa',
+        [pair(flat, 'ecg-network', 'eeg-network').agreePct, pair(flat, 'ecg-network', 'eeg-network').kappa, pair(flat, 'ecg-network', 'eeg-network').kappaReason].join(),
+        '83.3,,one-class-only'
+      );
+
+      /* absent sources */
+      T.eq('∅ an app that is not loaded is named', gone(flat, 'ring'), 'node-not-loaded');
+      T.eq('∅ an old export with no vote is named', gone(flat, 'chest-motion'), 'no-motion-vote-in-export');
+      var refused = D.compareSleepSources([ecg({ stage: null, why: 'stage-net-refused' }), eeg()]);
+      T.eq('∅ a refused network keeps its own reason', gone(refused, 'ecg-network'), 'stage-net-refused');
+      T.eq('∅ one source gives no pair and no together share', refused.pairs.length + ' ' + refused.together.pct + ' ' + refused.together.reason, '0 null one-source');
+      T.eq('∅ an export from another night is not compared', gone(D.compareSleepSources([ecg(), ecg(), eeg(null, t0 + 3 * 1440 * MIN)]), 'eeg-network'), 'another-night');
+      T.eq('∅ no source at all gives no comparison', D.compareSleepSources([mk('GlucoDex', {})]), null);
+
+      /* posture */
+      var track = Array.from({ length: N * 10 }, function (_, i) {
+        var k = Math.floor(i / 10);
+        return { tStartMs: t0 + i * 30000, pos: k < 8 ? 'supine' : k < 16 ? 'left' : k < 22 ? 'right' : 'unknown', reason: k >= 22 ? 'no-samples' : undefined };
+      });
+      var runs = M.postureRuns({ hasData: true, epochSec: 30, track: track });
+      T.eq(
+        'the posture runs keep their class and the reason of a gap',
+        runs.map((r) => r.pos + ':' + (r.endMs - r.startMs) / MIN + ':' + r.reason).join(),
+        'supine:40:null,left:40:null,right:30:null,null:10:no-samples'
+      );
+      T.eq('∅ no posture gives no runs', M.postureRuns({ hasData: false }), null);
+      var motion = (stream) => mk('MotionDex', { motion: { postureRuns: runs, postureStream: stream } });
+      var pos = (k) => (k < 10 ? 'supine' : k < 20 ? 'lateral' : 'prone');
+      var pc = D.comparePosture([ecg({ pos: pos }), motion('chestAcc')]);
+      T.eq('left and right count as one side posture', JSON.stringify(src(pc, 'motion-posture').counts), '{"supine":8,"lateral":14}');
+      T.eq('18 of the 22 shared windows hold the same posture', [pc.pairs[0].n, pc.pairs[0].agreePct].join(), '22,81.8');
+      T.eq('∅ no accelerometer beside the ECG is named', gone(D.comparePosture([ecg(), motion('acc')]), 'ecg-posture'), 'no-accelerometer');
+      T.eq('∅ an old MotionDex export is named', gone(D.comparePosture([ecg({ pos: pos }), mk('MotionDex', { motion: {} })]), 'motion-posture'), 'no-posture-series-in-export');
+
+      /* the fusion result and the screen */
+      var fused = D.runFusion([ecg({ vote: vote, pos: pos }), eeg(), motion('chestAcc')], {});
+      T.eq('the fusion result carries both comparisons', fused.sleepSources.sources.length + ' ' + fused.posture.sources.length, '3 2');
+      if (typeof R.sleepSourcesHtml !== 'function') return;
+      var html = R.sleepSourcesHtml(c),
+        ph = R.postureHtml(pc);
+      T.eq('one lane label for each source', (html.match(/<svg[\s\S]*<\/svg>/)[0].match(/>(ECG stage network|EEG stage network|Ring motion and pulse|Chest motion vote)</g) || []).length, 4);
+      T.ok('the screen says that agreement is not correctness', html.indexOf('Agreement does not show that a source is right') > 0);
+      T.ok('an absent source shows its reason in words', R.sleepSourcesHtml(flat).indexOf('no export of this app is loaded') > 0);
+      T.ok('the posture card says that both read one strap', ph.indexOf('two methods, not two sensors') > 0);
+      T.ok('the arm sensor gets its own warning', R.postureHtml(D.comparePosture([ecg({ pos: pos }), motion('acc')])).indexOf('An arm can turn') > 0);
+      T.ok('an empty comparison draws no graph', (R.sleepSourcesHtml(null) + R.postureHtml(null)).indexOf('<svg') < 0);
+      T.ok('a reason from a file is escaped', R.sleepSourcesHtml(D.compareSleepSources([ecg({ stage: null, why: '<b>x' }), eeg()])).indexOf('<b>x') < 0);
+      T.ok(
+        'every named source has a badge tier',
+        c.sources.concat(pc.sources).every((s) => R.CLS_EV[s.id] && R.CLS_EV[s.id].evidence)
       );
     });
 

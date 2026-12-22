@@ -970,6 +970,12 @@ function adaptEnvelopeNode(json, node, filename) {
   if (_bis.reason) summary.beatDiffReason = _bis.reason;
   if (_bis.night) summary.beatIntervals = _bis.night;
   var _clk = _nodeClockFields(json, false);
+  var _sts = _stageSeries(json, node, t0Ms);
+  ['stage', 'motionVote', 'posture'].forEach(function (key) {
+    if (!_sts[key]) return;
+    if (_sts[key].pts) seriesOut[key] = _sts[key];
+    else (summary.stageSeriesReasons = summary.stageSeriesReasons || {})[key] = _sts[key].reason;
+  });
   /* The settled span and the grid the node computed on. Null on an export that predates the floor. */
   var _jr = json.recording || {};
   var _span =
@@ -1171,6 +1177,119 @@ function _beatIntervalSeries(json, node) {
   if (!ep.pts.length) return { night: night, reason: ep.reason || 'no-window-in-export' };
   // A window with no date has no place on the graph, but it stays in the count of windows.
   return { night: night, ser: { epochSec: ep.epochSec, winSec: ep.epochSec, pts: pts, undated: ep.pts.length - pts.length } };
+}
+
+/* INTEGRATOR-COMPARATORS A4 — SLEEP AND POSTURE OVER THE NIGHT. Each reader gives `{ epochSec, pts }`, where a
+   point holds one class, or null with a reason. A record that gives none holds the reason alone.
+     stage       sleep stage of the node: `cls` is wake, nrem or rem; the ring knows only wake and sleep
+     motionVote  the vote of the chest accelerometer, taken by ECGDex: wake, sleep, or null when it abstains
+     posture     supine, prone, lateral or upright. MotionDex tells left from right, and ECGDex does not. */
+var STAGE_CLS = { wake: 'wake', nrem: 'nrem', light: 'nrem', deep: 'nrem', rem: 'rem', asleep: 'sleep' };
+var POSTURE_CLS = { supine: 'supine', prone: 'prone', lateral: 'lateral', left: 'lateral', right: 'lateral', upright: 'upright' };
+function _clsSeries(epochSec, pts, noneReason) {
+  var dated = pts.filter(function (p) {
+    return p.tMs != null && isFinite(p.tMs);
+  });
+  if (!dated.length) return { reason: pts.length ? 'no-dated-window' : noneReason };
+  var any = dated.some(function (p) {
+    return p.cls != null;
+  });
+  return any ? { epochSec: epochSec, pts: dated } : { reason: dated[0].reason || 'no-window-with-a-class' };
+}
+function _runPts(runs, stepMs) {
+  var out = [];
+  runs.forEach(function (r) {
+    // Each point sits at the start of its step. A run is a whole number of steps long.
+    for (var k = 0; k < Math.round((r.endMs - r.startMs) / stepMs); k++) out.push({ tMs: r.startMs + k * stepMs, cls: r.cls, reason: r.reason });
+  });
+  return out;
+}
+function _ringSleepSeries(night, t0Ms) {
+  var sw = night && night.newMetrics && night.newMetrics.sleepWake;
+  if (!sw || !Array.isArray(sw.segments) || !(sw.epochSec > 0) || !(sw.nEpochs > 0)) return { reason: 'no-stage-series-in-export' };
+  if (t0Ms == null) return { reason: 'no-dated-window' };
+  var runs = sw.segments.map(function (g, i) {
+    var next = sw.segments[i + 1],
+      cls = STAGE_CLS[String(g.stage).toLowerCase()] || null;
+    return {
+      startMs: t0Ms + g.tMin * 60000,
+      endMs: t0Ms + (next ? next.tMin * 60000 : sw.nEpochs * sw.epochSec * 1000),
+      cls: cls,
+      reason: cls ? null : 'no-pulse-and-no-motion'
+    };
+  });
+  return _clsSeries(sw.epochSec, _runPts(runs, sw.epochSec * 1000), 'no-stage-series-in-export');
+}
+function _stageSeries(json, node, t0Ms) {
+  var ts = (json && json.timeseries) || {},
+    out = /** @type {Record<string, any>} */ ({});
+  if (node === 'EEGDex') {
+    var hyp = json.sleep && json.sleep.hypnogram;
+    out.stage = Array.isArray(hyp)
+      ? _clsSeries(
+          30,
+          hyp.map(function (e) {
+            var c = STAGE_CLS[String(e.stage).toLowerCase()] || null;
+            return { tMs: e.tMs, cls: c, reason: c ? null : e.absentReason || 'no-stage' };
+          }),
+          'no-stage-series-in-export'
+        )
+      : { reason: 'no-stage-series-in-export' };
+  }
+  if (node === 'ECGDex') {
+    var at = function (tMin) {
+      return t0Ms == null || tMin == null ? null : t0Ms + tMin * 60000;
+    };
+    var stg = Array.isArray(ts.sleepStages) ? ts.sleepStages : null,
+      eps = Array.isArray(ts.epochs) ? ts.epochs : [];
+    out.stage = stg
+      ? _clsSeries(
+          300,
+          stg.map(function (e) {
+            var c = STAGE_CLS[String(e.stage).toLowerCase()] || null;
+            return { tMs: at(e.tMin), cls: c, reason: c ? null : 'no-stage' };
+          }),
+          (json.sleep && json.sleep.stagesReason) || 'no-stage-series-in-export'
+        )
+      : { reason: (json.sleep && json.sleep.stagesReason) || 'no-stage-series-in-export' };
+    var voted = eps.filter(function (e) {
+      return e && e.motionVote !== undefined;
+    });
+    out.motionVote = _clsSeries(
+      300,
+      voted.map(function (e) {
+        var c = e.motionVote === 'wake' || e.motionVote === 'sleep' ? e.motionVote : null;
+        return { tMs: at(e.tMin), cls: c, reason: c ? null : e.motionVote === 'ambiguous' ? 'ambiguous-motion' : e.motionVoteReason || e.motionIndexReason || 'no-accelerometer' };
+      }),
+      'no-motion-vote-in-export'
+    );
+    out.posture = _clsSeries(
+      300,
+      eps.map(function (e) {
+        var c = POSTURE_CLS[e.position] || null;
+        return { tMs: at(e.tMin), cls: c, reason: c ? null : e.positionReason || 'no-accelerometer' };
+      }),
+      'no-posture-series-in-export'
+    );
+  }
+  if (node === 'MotionDex') {
+    var mo = json.motion || {},
+      runs = Array.isArray(mo.postureRuns) ? mo.postureRuns : null;
+    out.posture = runs
+      ? _clsSeries(
+          30,
+          _runPts(
+            runs.map(function (r) {
+              return { startMs: r.startMs, endMs: r.endMs, cls: POSTURE_CLS[r.pos] || null, reason: r.reason || null };
+            }),
+            30000
+          ),
+          'no-posture-series-in-export'
+        )
+      : { reason: 'no-posture-series-in-export' };
+    if (out.posture.pts) out.posture.stream = mo.postureStream || null;
+  }
+  return out;
 }
 
 /* INTEGRATOR-COMPARATORS A2 — THE HEART RATE OVER THE NIGHT, in the shape of `_respSeries`, for the four
@@ -1827,6 +1946,10 @@ function adaptOxyDex(json, filename) {
        night can give them. */
     var _hatEps = nights.length > 1 ? null : _hatEpochs(json, t0Ms);
     if (_hatEps) recs[recs.length - 1].series.hrvEpochs = _hatEps;
+    // INTEGRATOR-COMPARATORS A4 — asleep or awake from the ring. It sits inside the night, so each night has its own.
+    var _sw = _ringSleepSeries(n, t0Ms);
+    if (_sw.pts) recs[recs.length - 1].series.stage = _sw;
+    else summary.stageSeriesReasons = { stage: _sw.reason };
     if (_meas) recs[recs.length - 1].measurements = _meas; // conditional — absent on a legacy export, so nothing downstream moves
   });
   return recs;
@@ -5075,6 +5198,225 @@ function fuseRespirationRate(recs) {
 
 /* INTEGRATOR-COMPARATORS A3 — one row for each ECG record. No reference: the firmware runs its own
    detector on the same lead, so a small difference is agreement and not accuracy. */
+/* INTEGRATOR-COMPARATORS A4 — CLASS AGAINST CLASS, over 5-minute windows. The windows start where the windows of
+   ECGDex start, because that node publishes 5-minute epochs and a shorter epoch fits any grid. A window of a
+   30 s source holds the class of more than half of its epochs, and otherwise null with a reason. */
+var CLS_CELL_MS = 300000;
+function _clsCells(ser, phaseMs, classOf) {
+  var need = CLS_CELL_MS / (ser.epochSec * 1000),
+    by = /** @type {Record<string, any>} */ ({});
+  ser.pts.forEach(function (p) {
+    // A 5-minute epoch that a clock shift moved goes to the window that it covers most.
+    var k = need > 1 ? Math.floor((p.tMs - phaseMs) / CLS_CELL_MS) : Math.round((p.tMs - phaseMs) / CLS_CELL_MS),
+      c = by[k] || (by[k] = { n: {}, why: {} }),
+      v = p.cls == null ? null : classOf(p.cls);
+    if (v != null)
+      c.n[v] = (c.n[v] || 0) + 1; // absence-ok: a tally of epochs per class
+    else c.why[p.reason || 'no-reason'] = (c.why[p.reason || 'no-reason'] || 0) + 1; // absence-ok: a tally of refusals
+  });
+  var top = function (o) {
+    return Object.keys(o).sort(function (a, b) {
+      return o[b] - o[a];
+    })[0];
+  };
+  return Object.keys(by)
+    .map(Number)
+    .sort(function (a, b) {
+      return a - b;
+    })
+    .map(function (k) {
+      var c = by[k],
+        t = top(c.n);
+      var ok = t != null && c.n[t] > need / 2;
+      return { k: k, tMs: phaseMs + k * CLS_CELL_MS, cls: ok ? t : null, reason: ok ? null : top(c.why) || 'no-class-in-most-of-the-window' };
+    });
+}
+/* Agreement beyond chance (Cohen's kappa) stands beside the plain share. A night is mostly sleep, so two sources
+   that both say "asleep" all night agree often and show nothing. Kappa refuses when either source names one class. */
+function _clsPair(a, b) {
+  var byK = {},
+    n = 0,
+    same = 0,
+    ca = {},
+    cb = {},
+    table = {};
+  b.forEach(function (c) {
+    if (c.cls != null) byK[c.k] = c.cls;
+  });
+  a.forEach(function (c) {
+    var y = byK[c.k];
+    if (c.cls == null || y == null) return;
+    n++;
+    if (c.cls === y) same++;
+    ca[c.cls] = (ca[c.cls] || 0) + 1; // absence-ok: a tally
+    cb[y] = (cb[y] || 0) + 1; // absence-ok: a tally
+    table[c.cls + '|' + y] = (table[c.cls + '|' + y] || 0) + 1; // absence-ok: a tally
+  });
+  var few = n < RESP_PAIR_MIN,
+    one = Object.keys(ca).length < 2 || Object.keys(cb).length < 2,
+    pe = 0;
+  Object.keys(ca).forEach(function (c) {
+    if (cb[c]) pe += (ca[c] / n) * (cb[c] / n);
+  });
+  return {
+    n: n,
+    agreePct: few ? null : +((100 * same) / n).toFixed(1),
+    reason: few ? 'too-few-windows' : null,
+    kappa: few || one ? null : +((same / n - pe) / (1 - pe)).toFixed(2),
+    kappaReason: few ? 'too-few-windows' : one ? 'one-class-only' : null,
+    table: Object.keys(table).map(function (key) {
+      var p = key.split('|');
+      return { a: p[0], b: p[1], n: table[key] };
+    })
+  };
+}
+/* The records of one night: the largest set that overlaps one seed, as `fuseHeartRate` takes it. */
+function _oneNight(cand) {
+  var best = /** @type {any[]} */ ([]);
+  cand.forEach(function (seed) {
+    var grp = cand.filter(function (r) {
+      return r === seed || _mayOverlap(seed, r);
+    });
+    if (grp.length > best.length) best = grp;
+  });
+  return best;
+}
+function _clsSources(recs, spec) {
+  var has = function (r, key) {
+    return !r.dateUnknown && r.series && r.series[key];
+  };
+  var night = _oneNight(
+    recs.filter(function (r) {
+      return spec.some(function (s) {
+        return r.node === s.node && has(r, s.key);
+      });
+    })
+  );
+  var src = /** @type {any[]} */ ([]),
+    absent = /** @type {any[]} */ ([]);
+  spec.forEach(function (s) {
+    var rec = night.filter(function (r) {
+      return r.node === s.node && has(r, s.key);
+    })[0];
+    if (rec) {
+      src.push({ id: s.id, node: s.node, rec: rec, ser: rec.series[s.key] });
+      return;
+    }
+    // ∅ An absent source keeps its name. The reason is that of its own record, or that no record is loaded.
+    var other = recs.filter(function (r) {
+      return r.node === s.node;
+    })[0];
+    var why = other && other.summary && other.summary.stageSeriesReasons && other.summary.stageSeriesReasons[s.key];
+    absent.push({ id: s.id, node: s.node, reason: !other ? 'node-not-loaded' : other.dateUnknown ? 'no-date' : has(other, s.key) ? 'another-night' : why || 'no-series-in-export' });
+  });
+  var ecg = src.filter(function (s) {
+    return s.node === 'ECGDex';
+  })[0];
+  var phase = ecg ? ((ecg.ser.pts[0].tMs % CLS_CELL_MS) + CLS_CELL_MS) % CLS_CELL_MS : 0;
+  src.forEach(function (s) {
+    s.phase = phase;
+  });
+  return { src: src, absent: absent };
+}
+function _clsShares(cells) {
+  var n = {},
+    tot = 0;
+  cells.forEach(function (c) {
+    if (c.cls == null) return;
+    tot++;
+    n[c.cls] = (n[c.cls] || 0) + 1; // absence-ok: a tally
+  });
+  return { windows: cells.length, scored: tot, counts: n };
+}
+function _clsPairs(src, key) {
+  var out = /** @type {any[]} */ ([]);
+  src.forEach(function (a, i) {
+    src.slice(i + 1).forEach(function (b) {
+      if (!a[key] || !b[key]) return;
+      out.push(Object.assign({ a: a.id, b: b.id, overlapVerified: _overlapVerified(a.rec, b.rec) }, _clsPair(a[key], b[key])));
+    });
+  });
+  return out;
+}
+var SLEEP_SOURCES = [
+  { id: 'ecg-network', node: 'ECGDex', key: 'stage' },
+  { id: 'eeg-network', node: 'EEGDex', key: 'stage' },
+  { id: 'ring', node: 'OxyDex', key: 'stage' },
+  { id: 'chest-motion', node: 'ECGDex', key: 'motionVote' }
+];
+function _sleepOrWake(c) {
+  return c === 'wake' ? 'wake' : 'sleep';
+}
+function compareSleepSources(recs) {
+  var g = _clsSources(recs || [], SLEEP_SOURCES);
+  if (!g.src.length) return null;
+  g.src.forEach(function (s) {
+    s.two = _clsCells(s.ser, s.phase, _sleepOrWake);
+    // Only the two networks name REM, so only they meet on three classes.
+    s.three =
+      s.id === 'ecg-network' || s.id === 'eeg-network'
+        ? _clsCells(s.ser, s.phase, function (c) {
+            return c;
+          })
+        : null;
+  });
+  // The windows that every present source scored, and the share of them where all sources say the same.
+  var seen = {};
+  g.src.forEach(function (s) {
+    s.two.forEach(function (c) {
+      if (c.cls != null) (seen[c.k] = seen[c.k] || []).push(c.cls);
+    });
+  });
+  var full = Object.keys(seen).filter(function (k) {
+      return seen[k].length === g.src.length;
+    }),
+    one = full.filter(function (k) {
+      return seen[k].every(function (c) {
+        return c === seen[k][0];
+      });
+    }),
+    enough = g.src.length > 1 && full.length >= RESP_PAIR_MIN;
+  return {
+    cellSec: CLS_CELL_MS / 1000,
+    pairMin: RESP_PAIR_MIN,
+    sources: g.src.map(function (s) {
+      return Object.assign({ id: s.id, node: s.node, cells: s.two }, _clsShares(s.two));
+    }),
+    absentSources: g.absent,
+    pairs: _clsPairs(g.src, 'two'),
+    stagePairs: _clsPairs(g.src, 'three'),
+    together: {
+      sources: g.src.length,
+      n: full.length,
+      same: one.length,
+      pct: enough ? +((100 * one.length) / full.length).toFixed(1) : null,
+      reason: enough ? null : g.src.length > 1 ? 'too-few-windows' : 'one-source'
+    }
+  };
+}
+var POSTURE_SOURCES = [
+  { id: 'ecg-posture', node: 'ECGDex', key: 'posture' },
+  { id: 'motion-posture', node: 'MotionDex', key: 'posture' }
+];
+function comparePosture(recs) {
+  var g = _clsSources(recs || [], POSTURE_SOURCES);
+  if (!g.src.length) return null;
+  g.src.forEach(function (s) {
+    s.cells = _clsCells(s.ser, s.phase, function (c) {
+      return c;
+    });
+  });
+  return {
+    cellSec: CLS_CELL_MS / 1000,
+    pairMin: RESP_PAIR_MIN,
+    sources: g.src.map(function (s) {
+      return Object.assign({ id: s.id, node: s.node, stream: s.ser.stream || null, cells: s.cells }, _clsShares(s.cells));
+    }),
+    absentSources: g.absent,
+    pairs: _clsPairs(g.src, 'cells')
+  };
+}
+
 function compareBeatIntervals(recs) {
   var rows = (recs || [])
     .filter(function (r) {
@@ -9260,7 +9602,7 @@ function _shiftRec(r, shift, keepHeartRate) {
   }
   /* INTEGRATOR-COMPARATORS A3, A4 — these series ride the clock of the beats. A measured shift moves
      them. A fitted shift does not, by the rule for the heart rate. */
-  var _comparatorSeries = ['beatDiff'];
+  var _comparatorSeries = ['beatDiff', 'motionVote', 'posture', 'stage'];
   if (keepHeartRate) {
     var kept = ['cells', 'hr', 'hrvEpochs', 'spo2'].concat(_comparatorSeries).filter(function (k4) {
       return copy.series && copy.series[k4] != null;
@@ -9772,6 +10114,8 @@ function runFusion(recs, opts) {
   var heartRate = fuseHeartRate(recs);
   // INTEGRATOR-COMPARATORS A3 — the chest strap against its own firmware, null with no ECG record.
   var beatIntervals = compareBeatIntervals(recs);
+  var sleepSources = compareSleepSources(recs);
+  var posture = comparePosture(recs);
   // §Phase 2 — no overlap gate: a whole-record HR comparison between two summaries on the same bus.
   var pulseCrossCheck = fusePulseCrossCheck(recs);
   var hrvResource = fuseHrvResource(recs);
@@ -10009,6 +10353,8 @@ function runFusion(recs, opts) {
     respiration: respiration,
     heartRate: heartRate,
     beatIntervals: beatIntervals,
+    sleepSources: sleepSources,
+    posture: posture,
     pulseCrossCheck: pulseCrossCheck,
     hrvResource: hrvResource,
     cvhrCorroboration: cvhrCorroboration,
@@ -10132,6 +10478,8 @@ function buildFusionExport(recs, fusion) {
     // INTEGRATOR-COMPARATORS A2 — each heart-rate source over the night, and each pair with its limits.
     heartRate: fusion.heartRate || null,
     beatIntervals: fusion.beatIntervals || null,
+    sleepSources: fusion.sleepSources || null,
+    posture: fusion.posture || null,
     periodicBreathing: fusion.periodicBreathing || null,
     deviceScoredAHI: (fusion.apnea && fusion.apnea.apneaAuthority) || null,
     findings: fusion.findings.map(function (f) {
@@ -10364,6 +10712,8 @@ window.IntegratorDSP = {
   respirationNight,
   fuseHeartRate,
   compareBeatIntervals,
+  compareSleepSources,
+  comparePosture,
   fusePulseCrossCheck,
   fuseHrvResource,
   fuseCvhrCorroboration,

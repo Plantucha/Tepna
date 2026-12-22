@@ -31,6 +31,8 @@
   "apneaTyping": "export-only",
   "autoGly": "card",
   "beatIntervals": "card",
+  "posture": "card",
+  "sleepSources": "card",
   "bus": "export-only",
   "clockAlignment": "card",
   "clockSkew": "card",

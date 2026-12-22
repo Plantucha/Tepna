@@ -418,6 +418,18 @@ export const ALLOW = [
       'the beat-interval comparator, read when INTEGRATOR-COMPARATORS A3 added it. beatIntervalHtml assembles markup, so the sink cannot escape its argument. Inside it every string that a file can supply goes through esc(): the reason tokens, each table cell, the list of windows with no value and the node name in the legend. The row names are literals and pass esc() too. The adapter keeps finite numbers only, and they print through toFixed or inside an esc() cell. The graph writes coordinates through toFixed and its label is a literal in esc(). The badge is MetricRegistry.badge() over literals in BI_EV. So no file name and no other input string reaches the markup.'
   },
   {
+    file: 'integrator-render.js',
+    match: 'box.innerHTML = sleepSourcesHtml(fusion && fusion.sleepSources)',
+    reason:
+      'the asleep-or-awake comparator, read when INTEGRATOR-COMPARATORS A4 added it. sleepSourcesHtml assembles markup, so the sink cannot escape its argument. The source names and the class labels are literals of this file and pass esc(). A reason token from a file goes through esc(), and an unknown one prints as escaped text. The counts and shares are numbers that the fusion computes, inside esc() cells. The adapter maps each class of a file onto a fixed set, and the lanes draw only a class of that set. The coordinates print through toFixed. The badge is MetricRegistry.badge() over literals in CLS_EV, and D.nodeColor gives one of the literal colours of the DSP. So no file name and no other input string reaches the markup.'
+  },
+  {
+    file: 'integrator-render.js',
+    match: 'box.innerHTML = postureHtml(fusion && fusion.posture)',
+    reason:
+      'the posture comparator, read when INTEGRATOR-COMPARATORS A4 added it. postureHtml assembles markup, so the sink cannot escape its argument. The source names and the class labels are literals of this file and pass esc(). A reason token from a file goes through esc(), and an unknown one prints as escaped text. The counts and shares are numbers that the fusion computes, inside esc() cells. The adapter maps each class of a file onto a fixed set, and the lanes draw only a class of that set. The coordinates print through toFixed. The badge is MetricRegistry.badge() over literals in CLS_EV, and D.nodeColor gives one of the literal colours of the DSP. So no file name and no other input string reaches the markup.'
+  },
+  {
     file: 'oxydex-render.js',
     match: 'el.innerHTML = oxyStageNetInner(n)',
     reason:
