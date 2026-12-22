@@ -500,6 +500,10 @@ export function mutateAtLine(src, line, before, after, window = 40) {
   const lines = src.split('\n');
   const b = String(before).trim();
   if (!b) return null;
+  /* An absent `after` is no recorded mutation: `String(undefined)` would plant the identifier
+     `undefined` in its place. Refuse it (brief MUTATION-PIPELINE-INTEGRITY 6.1). An empty string
+     stays legal, because a deletion is a real edit. */
+  if (typeof after !== 'string') return null;
   const i0 = Number(line) - 1;
 
   /* Exact hit on the recorded line — the common case, and the cheapest. */
@@ -998,15 +1002,20 @@ function selftest() {
      expression-nulling mutation nobody recorded, standing in for the `cmp > → >=` that was. It
      passed as a liveness check by accident, because nulling an expression usually also kills.
      `mutation-crawl.mjs` now persists `after`; these pin that a recorded op round-trips exactly,
-     and that the identifier-substitution signature is recognisable when it does not. */
+     and that a record without `after` is refused. */
   const FID = 'function f(a) {\n  if (a > 0) return 1;\n  return 0;\n}';
   ck('a recorded op is replayed EXACTLY', mutateAtLine(FID, 2, 'a > 0', 'a >= 0').includes('if (a >= 0)'), true);
   ck('…and the original text is gone', /if \(a > 0\)/.test(mutateAtLine(FID, 2, 'a > 0', 'a >= 0')), false);
-  /* The signature of the defect, kept as a named observation rather than a silent behaviour: an
-     absent `after` yields the literal `undefined`. When the corpus carries `after` everywhere this
-     becomes unreachable in practice, and the follow-up can turn it into a refusal. */
-  ck('an ABSENT after substitutes the literal identifier — the defect signature', mutateAtLine(FID, 2, 'a > 0', undefined).includes('if (undefined)'), true);
-  ck('…which is NOT the recorded operator, and that is the whole point', mutateAtLine(FID, 2, 'a > 0', undefined).includes('a >= 0'), false);
+  /* AN ABSENT `after` IS REFUSED (2026-12-22, brief MUTATION-PIPELINE-INTEGRITY 6.1). It used to
+     substitute the literal identifier: `if (a > 0)` replayed as `if (undefined)`, a mutation
+     nobody recorded. The refusal was deferred while old records lacked `after` (6.7 % carried it on
+     2026-08-28). Measured 2026-12-22 on the rig: 221 of 221 KILLABLE records in 30 crawl files carry
+     it. A refused record is a candidate the canary never checks, so it is counted, never a pass. */
+  ck('an ABSENT after is refused, never replayed as the identifier `undefined`', mutateAtLine(FID, 2, 'a > 0', undefined), null);
+  ck('…and so is a null after', mutateAtLine(FID, 2, 'a > 0', null), null);
+  ck('…and a non-string after', mutateAtLine(FID, 2, 'a > 0', 7), null);
+  ck('an EMPTY after is a real edit (a deletion) and is applied', mutateAtLine(FID, 2, 'a > 0', ''), 'function f(a) {\n  if () return 1;\n  return 0;\n}');
+  ck('a canary case with no after is a candidate the canary never checks', canaryFor([{ call: 'f', line: 2, before: 'a > 0', input: '[1]' }], FID, mkRealm(FID), mkRealm, getf).checked, 0);
   /* A CUT EDIT IS NOT A REPLAY (2026-12-22). The crawler stored `before` and `after` at 120
      characters. On a longer line with the edit past character 120 the two prefixes are equal, so
      the replay was the ORIGINAL line: a mutant that cannot be killed, blamed on the model. */

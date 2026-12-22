@@ -90,9 +90,12 @@ is the one that discriminates.**
 
 ## 6 · Open
 
-- [ ] **Make `mutateAtLine` refuse an absent `after`.** Correct end state, deliberately deferred: every
+- [x] **Make `mutateAtLine` refuse an absent `after`.** Correct end state, deliberately deferred: every
       existing record lacks it, so refusing today stops the nightly pipeline. Reachable once crawls
       carry `after` (#1723).
+      ✅ **DONE 2026-12-22 (Osprey).** Turnover re-measured first: 221 of 221 KILLABLE records in the
+      30 crawl files on the rig carry `after`. `mutateAtLine` returns `null` for a non-string `after`;
+      an empty string stays a legal deletion. The selftest legs failed first (4 named legs), then passed.
 - [ ] **The MODIFY asymmetry** (`MUTATION-SUITE-FOLLOWUPS` §3e): tests are absent from
       `hash_by_function_name`, so a modified test should have been missed too — and was not. Measured,
       unexplained, and deliberately not guessed at.
@@ -205,8 +208,9 @@ honest outcome, not a gap in the audit.
 - [x] **Audited 2026-08-28 (§6a)** — 6.3 and 6.4 were already built (#1726 / induced-failure refusal);
       6.1 and 6.5 are recorded as deferred **with measurements** (6.7 % corpus turnover; the slice
       verified present); 6.2 remains open and unmeasured, stated rather than guessed.
-- [ ] 6.1 built with a control that fails first, once corpus turnover makes refusal safe (re-measure
+- [x] 6.1 built with a control that fails first, once corpus turnover makes refusal safe (re-measure
       the 6.7 % before starting).
+      ✅ DONE 2026-12-22 (Osprey): 6.7 % re-measured as 221 of 221; the control failed first.
 - [ ] No diagnostic in this pipeline names a cause the code did not check.
       ⚠️ **ASSESSED 2026-09-19 (Osprey) — STAYS UNTICKED, and now with a named counter-example rather
       than an absence of evidence.** #2632/#2651 removed ONE such diagnostic (the `timeout_multiplier`
