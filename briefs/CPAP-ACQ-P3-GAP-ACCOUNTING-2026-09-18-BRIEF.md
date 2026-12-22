@@ -236,6 +236,9 @@ than as an error.
 second attempt is REFUSED with a named reason rather than queued or silently coexisting, and the refusal
 is a test, not a comment.
 
+**Correction 2026-12-22.** #2633 built the registry (`AcquisitionOwners`), and no code called it. #3353 gave the link its
+real guard, `as11_link_guard.hold`, which meets this item. This PR removes the registry.
+
 ---
 
 ## §2 · Sequencing, and what each item costs
