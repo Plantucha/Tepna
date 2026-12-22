@@ -701,7 +701,7 @@ import { PPGUI } from './ppgdex-render.js';
       {
         l: 'HRV Score',
         v: r.hrvScore != null ? r.hrvScore : '—',
-        sub: hrvVerdictSub || 'autonomic readiness',
+        sub: hrvVerdictSub || (r.hrvScoreReason === 'rmssd-out-of-range' ? 'no score · rMSSD out of range' : 'autonomic readiness'),
         s: r.hrvScore == null || r.hrvLowConfidence ? 'neutral' : r.hrvScore >= 45 ? 'ok' : r.hrvScore >= 33 ? 'warn' : 'bad'
       },
       {

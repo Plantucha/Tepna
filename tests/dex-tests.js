@@ -143683,6 +143683,14 @@
       T.approx('PPG · VO₂max HRV-adjusted', pp.vo2adj, 51.5, 0.05);
       T.eq('PPG · HRV score = 1.494·rMSSD − 13.37', pp.hrvScore, 46);
       T.eq('PPG · age-expected rMSSD (age 40)', pp.expRmssd, 40);
+      var scoreAt = function (rm) {
+        var q = env.PPGProfile.personalize({ dispHr: 55, dispRm: rm, dispSd: 45 });
+        return JSON.stringify([q.hrvScore, q.hrvScoreReason]);
+      };
+      T.eq('PPG · an rMSSD of 250 ms still scores, with no reason', scoreAt(250), '[100,null]');
+      T.eq('PPG · an rMSSD above 250 ms gives no score, and says why', scoreAt(251), '[null,"rmssd-out-of-range"]');
+      T.eq('PPG · an rMSSD of 0 gives no score, and says why', scoreAt(0), '[null,"rmssd-out-of-range"]');
+      T.eq('PPG · an absent rMSSD gives no score and keeps its own cause', scoreAt(null), '[null,null]');
 
       // ── GlucoDex · type-1 on MDI · lab A1c 7.0 % (age 50) ────────────────────────────
       P._setStore(mk());
