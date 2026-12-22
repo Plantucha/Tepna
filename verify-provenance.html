@@ -117,7 +117,7 @@ async function fileHash16(relPath){
        // false-redding every fixture as INPUT/OUTPUT DRIFT. null = not served → GATE B SKIPS it (the
        // documented intent, mirroring the Node sibling's existsSync?…:null).
        if(!r.ok) return null;
-       return await ManifestGate.sha16(new Uint8Array(await r.arrayBuffer())); }
+       return await ManifestGate.fixtureSha16(new Uint8Array(await r.arrayBuffer())); }
   catch(e){ return null; }
 }
 
@@ -274,7 +274,8 @@ async function fileHash16(relPath){
 # GATE B — committed fixtures are content-addressed known-answers.
 #   Each FIXTURE-PROVENANCE.json record is { bundle, manifestHash, inputHashes:{file:16hex},
 #   outputHash:16hex } (or { bundle, historical:true, outputHash }). Recompute sha256[0:16] of every
-#   committed input + the committed output (ManifestGate.sha16) and run ManifestGate.gateBEvaluate:
+#   committed input + the committed output (ManifestGate.fixtureSha16, which masks the code identity
+#   inside a fixture) and run ManifestGate.gateBEvaluate:
 #   a code-gated fixture passes iff its bundle's current manifestHash == the recorded one AND every
 #   input file + the output file still hash to the recorded values. Reds on a code, input, OR output
 #   change. No buildHash. Historical rows are byte-pinned (outputHash) only.

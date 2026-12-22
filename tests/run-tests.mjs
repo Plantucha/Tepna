@@ -1155,6 +1155,42 @@ function readManifests() {
   return out;
 }
 
+/* GENERATED-OUT-OF-PRS §6.4 step 1 — the known-answer hash of a fixture with its code identity masked.
+   Each value is a real `fixtureSha16` / `sha16` over bytes built here; the group in dex-tests.js judges. */
+async function readFixtureHashProbe() {
+  const enc = (t) => new TextEncoder().encode(t);
+  const A = { mh: '0123456789ab', ch: 'ba9876543210' };
+  const B = { mh: 'aaaaaaaaaaaa', ch: 'bbbbbbbbbbbb' };
+  const code = (c) => ({ manifestHash: c.mh, computeHash: c.ch });
+  const doc = (c, v) => JSON.stringify({ measurement: { hr: { value: v, code: code(c) }, rmssd: { value: 40, code: code(c) } }, manifestHash: '0123456789ab' }, null, 2);
+  const F = (t) => ManifestGate.fixtureSha16(typeof t === 'string' ? enc(t) : t);
+  const R = (t) => ManifestGate.sha16(typeof t === 'string' ? enc(t) : t);
+  const bad = Uint8Array.from([...enc(doc(A, 60)), 0xff]);
+  const bad2 = Uint8Array.from([...enc(doc(A, 60)), 0xfe]);
+  const csv = 'Time,Oxygen Level\n22:00:00,97\n';
+  return {
+    a: await F(doc(A, 60)),
+    b: await F(doc(B, 60)),
+    aRaw: await R(doc(A, 60)),
+    bRaw: await R(doc(B, 60)),
+    onlyCompute: await F(doc({ mh: A.mh, ch: B.ch }, 60)),
+    onlyManifest: await F(doc({ mh: B.mh, ch: A.ch }, 60)),
+    answer: await F(doc(A, 61)),
+    compact: await F(JSON.stringify(JSON.parse(doc(A, 60)))),
+    compactB: await F(JSON.stringify(JSON.parse(doc(B, 60)))),
+    nullCode: await F(doc(A, 60).replace(/"code": \{[^}]*\}/, '"code": null')),
+    nullHash: await F(doc(A, 60).replace('"computeHash": "ba9876543210"', '"computeHash": null')),
+    thirdKey: await F(doc(A, 60).replace('"computeHash": "ba9876543210"', '"computeHash": "ba9876543210", "x": 1')),
+    outside: await F(doc(A, 60).replace(/"manifestHash": "0123456789ab"\n\}$/, '"manifestHash": "aaaaaaaaaaaa"\n}')),
+    csv: await F(csv),
+    csvRaw: await R(csv),
+    bom: await F('\ufeff' + doc(A, 60)),
+    bad: await F(bad),
+    badRaw: await R(bad),
+    bad2: await F(bad2)
+  };
+}
+
 /* FIXTURE-VERIFICATION-GATE §1 — the computeHash discrimination probe.
    computeHash is manifestHash's projection over the export's COMPUTE CLOSURE, so a display edit must NOT
    move it and a DSP edit MUST. That is the entire premise of "export-inert is a computed value, not a
@@ -4757,6 +4793,7 @@ async function main() {
     // is passed for the (sync) closure-membership self-tests.
     ManifestGate,
     computeHashProbe: await readComputeHashProbe(),
+    fixtureHashProbe: await readFixtureHashProbe(), // GATE B's file hash is async too; the group asserts over these values
     bundleCodeIdentity: await readBundleCodeIdentity(), // roadmap §3 — shipped bundles' {manifestHash, computeHash}
     detectorRealmDigests: readDetectorRealmDigests(['oxy', 'pulse']), // treatment-response yield pin — the detector closure, derived from cohort-worker.js SCRIPTS
     treatmentYieldPin: readJsonOrNull(join(ROOT, 'analysis', 'treatment-response-yield-pin.json')),

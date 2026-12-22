@@ -270,7 +270,7 @@ it after a run on the real corpus, and CI has no corpus. The walker runs on the 
 
 The coordinator accepted this proposal on 2026-12-22 as a plan only (board entry #18610). §6.4 is that plan.
 
-### 6.4 · The plan (nothing here is built)
+### 6.4 · The plan (step 1 is built, 2026-12-22)
 
 **The rule: the PR keeps the answers, and the walker writes the identity.** A fragment holds two kinds of value.
 
@@ -285,7 +285,7 @@ answer would hide a regression.
 
 **What changes, in order**
 
-1. **`outputHash` leaves the code identity out.** The fixture files of ECGDex, OxyDex and PpgDex hold
+1. ✅ **`outputHash` leaves the code identity out** (`ManifestGate.fixtureSha16`). The fixture files of ECGDex, OxyDex and PpgDex hold
    `code.manifestHash`, so their `outputHash` moves with each build. The hash must read the fixture with its
    `code` block masked. This step regenerates each fragment once and changes no rule.
 2. **Gate A gets two readings.** On a PR, it builds the head and reports which bundles have a new
