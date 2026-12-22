@@ -5052,7 +5052,9 @@ function compareBeatIntervals(recs) {
         diff = of('diffMs');
       var refused = /** @type {Record<string, number>} */ ({});
       pts.forEach(function (p) {
-        if (p.absMs == null) refused[p.reason || 'no-reason'] = (refused[p.reason || 'no-reason'] || 0) + 1;
+        if (p.absMs != null) return;
+        var why = p.reason || 'no-reason';
+        refused[why] = (refused[why] || 0) + 1; // absence-ok: a tally of refusals
       });
       return {
         node: r.node,
