@@ -55,7 +55,7 @@ def write_json(path: str, value) -> None:
 def write_tsv(path: str, rows) -> None:
     """A tab-separated file. A `.gz` file carries no name and no date, so equal input gives equal bytes."""
     with open(path, "wb") as raw:
-        fh = gzip.GzipFile("", "wb", 6, raw, 0) if path.endswith(".gz") else raw
+        fh = gzip.GzipFile(filename="", compresslevel=6, fileobj=raw, mtime=0) if path.endswith(".gz") else raw
         for row in rows:
             fh.write(("\t".join(row) + "\n").encode())
         if fh is not raw:
@@ -73,7 +73,7 @@ def column(name: str) -> tuple[str, dict]:
     about = {"Description": f"{label}, {UNITS[unit]}" if unit in UNITS else label}
     if unit:
         about["Units"] = unit
-    return re.sub(r"[^a-z0-9]+", "_", label.lower()).strip("_"), about
+    return "_".join(re.findall(r"[a-z0-9]+", label.lower())), about
 
 
 def seconds(ms: float) -> str:
@@ -143,7 +143,7 @@ def export_night(night: str, out_dir: str, subject: str = "01", kinds=X.STREAMS)
     if written:
         origin = min(t0 for t0, _name, _side in written)
         for t0, name, side in written:
-            side["StartTime"] = round((t0 - origin) / 1000, 6)
+            side["StartTime"] = float(seconds(t0 - origin))
             write_json(os.path.join(beh, f"{name}_physio.json"), side)
         zero = datetime.datetime(1970, 1, 1)
         scans = [
