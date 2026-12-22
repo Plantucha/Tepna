@@ -922,7 +922,7 @@ function maskFragment(text) {
 export function identityOnly(p, before, after) {
   const node = /^provenance\/([^/]+)\.json$/.exec(p);
   if (node ? !REGEN_NODES.includes(node[1]) : !/^uploads\/[^/]+\.json$/.test(p)) return null;
-  if (typeof before !== 'string' || typeof after !== 'string' || before === after) return false;
+  if (before === after) return false;
   try {
     const mask = node ? maskFragment : ManifestGate.maskFixtureCode;
     return mask(before) === mask(after);

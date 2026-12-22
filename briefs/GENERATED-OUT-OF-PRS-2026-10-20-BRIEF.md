@@ -270,7 +270,7 @@ it after a run on the real corpus, and CI has no corpus. The walker runs on the 
 
 The coordinator accepted this proposal on 2026-12-22 as a plan only (board entry #18610). §6.4 is that plan.
 
-### 6.4 · The plan (step 1 is built, 2026-12-22)
+### 6.4 · The plan (steps 1 and 4 are built, 2026-12-22)
 
 **The rule: the PR keeps the answers, and the walker writes the identity.** A fragment holds two kinds of value.
 
@@ -293,7 +293,7 @@ answer would hide a regression.
    regeneration PR and on `main`, it compares the bundle with the ledger, as it does today.
 3. **Gate B on a PR compares answers.** It runs each node that the PR changed, masks the `code` block and compares
    with the fixture. A moved answer without a regenerated fixture stays red.
-4. **The regeneration pass writes the identity.** `REGEN_STEPS` in `tools/pr-walker.mjs` already runs
+4. ✅ **The regeneration pass writes the identity** (`buildAndPlan` and `identityOnly`). `REGEN_STEPS` in `tools/pr-walker.mjs` already runs
    `build.mjs --all`, which writes the fragments. The pass then also runs the regenerator of each node that moved.
    It refuses when a masked fixture differs, and it names the file. That difference belongs to an author.
 5. **Check 10 of `pr-compliance.mjs` gets the identity values,** first as advice and later as a block.
