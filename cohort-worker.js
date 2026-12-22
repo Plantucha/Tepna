@@ -262,9 +262,16 @@ function runPulse(nt) {
 // below 70 mg/dL keeps its honest 0.
 function winHypoFromCSV(csv, cadenceMin) {
   if (!csv) return null;
-  var minCells = Math.max(2, Math.ceil(15 / (cadenceMin || 5)));
+  // The run is measured from the STAMPS. A count of consecutive rows joined two lows across a hole
+  // in the record and called them one 15-minute window. A step past 1.5 cells is a hole: GlucoDex
+  // snaps a cell to a reading within 0.75 of a cell on each side. `cgmStamp` reads to the minute,
+  // so the length is rounded to whole cells.
+  var step = (cadenceMin || 5) * 60000,
+    minCells = Math.max(2, Math.ceil((15 * 60000) / step));
   var lines = csv.split(/\r?\n/),
-    run = 0,
+    startMs = null,
+    prevMs = null,
+    counted = false,
     episodes = 0,
     seen = 0;
   for (var i = 1; i < lines.length; i++) {
@@ -274,11 +281,25 @@ function winHypoFromCSV(csv, cadenceMin) {
     var c = ln.indexOf(',');
     if (c < 0) continue;
     var v = parseFloat(ln.slice(c + 1)); // Measurement(mg/dL) is the 2nd column
-    if (isFinite(v)) seen++;
-    if (isFinite(v) && v < 70) {
-      run++;
-      if (run === minCells) episodes++;
-    } else run = 0;
+    var t = cgmStamp(ln.slice(0, c)).tMs;
+    if (!isFinite(v) || t == null) {
+      startMs = null; // no reading, or a reading with no time: neither can carry a run
+      continue;
+    }
+    seen++;
+    if (v >= 70) {
+      startMs = null;
+      continue;
+    }
+    if (startMs == null || t < prevMs || t - prevMs > 1.5 * step) {
+      startMs = t;
+      counted = false;
+    }
+    prevMs = t;
+    if (!counted && Math.round((t - startMs) / step) + 1 >= minCells) {
+      episodes++;
+      counted = true;
+    }
   }
   return seen ? episodes : null;
 }

@@ -144711,13 +144711,25 @@
       T.ok("the detector was reached as the worker realm's own binding", typeof f === 'function', typeof f);
       if (typeof f !== 'function') return;
       var HEAD = 'Timestamp,Measurement(mg/dL)';
+      var stamp = function (min) {
+        return new Date(Date.UTC(2026, 0, 1) + min * 60000).toISOString().slice(0, 19).replace('T', ' ');
+      };
+      // one row for each `minute:value`; a word in place of the minute is written as it stands
+      var at = function (rows) {
+        var out = [HEAD];
+        rows.split(' ').forEach(function (r) {
+          var p = r.split(':');
+          out.push((isFinite(p[0]) ? stamp(+p[0]) : p[0]) + ',' + p[1]);
+        });
+        return out.join('\n');
+      };
       var csv = function (vals) {
         return (
           HEAD +
           '\n' +
           vals
             .map(function (v, i) {
-              return '2026-01-01 0' + (i % 10) + ':00:00,' + v;
+              return stamp(i * 5) + ',' + v;
             })
             .join('\n')
         );
@@ -144734,9 +144746,21 @@
       T.eq('…and 0 is a number, so a consumer can tell it from the absence', typeof f(csv([110, 105, 99]), 5), 'number');
       T.eq('three consecutive cells below 70 are one window', f(csv([110, 65, 60, 62, 120]), 5), 1);
       T.eq('two consecutive cells fall short of 15 min at a 5-min cadence', f(csv([110, 65, 60, 120]), 5), 0);
-      T.eq('…and the same two cells are a window at a 15-min cadence', f(csv([110, 65, 60, 120]), 15), 1);
+      T.eq('…and two cells 15 min apart are a window at a 15-min cadence', f(at('0:110 15:65 30:60 45:120'), 15), 1);
       T.eq('a non-finite cell breaks the run', f(csv([65, 60, '', 62, 61]), 5), 0);
       T.eq('two separated runs count twice', f(csv([65, 60, 62, 120, 65, 60, 62]), 5), 2);
+      /* THE RUN IS TIME, NOT ROWS. A detector that counts rows fails the seven legs with a hole or a bad stamp;
+         the late row, the cut stamps and the long run guard the other side. */
+      T.eq('three lows across a 2 h hole are not one 15-min window', f(at('0:65 5:60 125:62'), 5), 0);
+      T.eq('…and a full run on each side of the hole is two windows', f(at('0:65 5:60 10:62 130:65 135:60 140:62'), 5), 2);
+      T.eq('one absent row is a hole too', f(at('0:65 5:60 15:62'), 5), 0);
+      T.eq('a late row inside 1.5 cells keeps the run', f(at('0:65 7:60 12:62'), 5), 1);
+      T.eq('stamps cut to the minute do not shorten a run', f(at('0:65 4:60 9:62'), 5), 1);
+      T.eq('three rows with one stamp span no time', f(at('5:65 5:60 5:62'), 5), 0);
+      T.eq('a stamp that goes back starts a new run', f(at('10:65 15:60 0:62'), 5), 0);
+      T.eq('a low with no readable stamp ends the run', f(at('0:65 not_a_time:60 5:62 10:61'), 5), 0);
+      T.eq('a night with no readable stamp at all is null, never 0', f(at('x:65 y:60 z:62'), 5), null);
+      T.eq('one long run is one window', f(csv([65, 60, 62, 61, 64, 63, 60, 62]), 5), 1);
       /* THE PRODUCER'S OWN CONSUMER. `cohort-worker.js` is deliberately outside readSources(), so the
          realm hands over the file's text (run-tests.mjs). */
       var wsrc = CW.src || '';
