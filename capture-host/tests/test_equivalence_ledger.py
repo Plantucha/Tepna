@@ -249,6 +249,9 @@ LEDGER = os.path.join(str(HERE), "tools", "mutate-equivalence.json")
 # roundings of whole seconds). Three excused `round(advance, 1)` because the ring's counter is an integer,
 # but `witness_judges` also subtracts the frame stamps, which carry milliseconds. A frame 0.28 s late kills
 # all three.
+# 2026-12-22 (board #18909): writers.py 100 -> 94, and radioclock.py loses five of its 17 entries. The torn
+# tail cut is one function in `torn_tail.py` now, so the eleven entries over its three old copies named code
+# that is gone. `tests/test_torn_tail.py` counts the bytes read and the truncate calls.
 RATCHET = {
     "acq_evidence_cpap.py": 1,
     "acq_evidence_o2ring.py": 1,
@@ -365,7 +368,7 @@ RATCHET = {
     # `wh[n] = wh.get(n, 0) + 1` in `_RunSidecar._emit`, survived as `- 1` and as `+ 2`.
     # `_decide` is its only reader and reads it only as ratios, so a UNIFORM scale on every
     # count cancels in each one. The shift mutant `wh.get(n, 1) + 1` is killed by a test here.
-    "writers.py": 100,
+    "writers.py": 94,
 }
 
 

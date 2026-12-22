@@ -6203,10 +6203,10 @@ async def run_muse_athena(dev: dict, root: str):
                                 BUS.push(mot_key, mot, muse_athena.MOTION_HZ, dev_ns=r_ns)
                                 # THE RECORD'S OWN INDEX, not the frame counter: the sidecar steps on
                                 # the per-tag counter of the tag it is counting (brief §2.3). Every
-                                # sample of the record shares it, and `count_step` writes a row only
-                                # when the step is not +1, so the repeats cost one comparison each.
-                                for row in mot:
-                                    mot_wr.write_muse_motion(arrival, r_ns, r.index, row)
+                                # sample of the record shares it, so the writer is told which sample
+                                # opens the record and steps the sidecar one time for it.
+                                for k, row in enumerate(mot):
+                                    mot_wr.write_muse_motion(arrival, r_ns, r.index, row, first=k == 0)
                     # A refused packet is still written: the raw frame is the record, the decode is not.
                     wr.write_muse(arrival, first_ns, muse_athena.frame_counter(raw), raw)
                     if first_ns is not None and drift_record(_DRIFT[name], mono, first_ns / 1e9):
@@ -6568,22 +6568,19 @@ async def run_viatom(dev: dict, root: str):
                 # counts THIS process's rows only; a resumed file holds earlier episodes' data that a
                 # 0-row episode must not delete (the 2026-09-12 ring loss). Unknown ⇒ keep: the cost of
                 # a wrong keep is a header-only file, the cost of a wrong delete is the night.
-                _empty, _p = not wr.rows, wr.path
+                # `discard()` and not `os.remove(wr.path)`: the writer owns a validity companion too.
+                _empty = not wr.rows
                 _resumed = getattr(wr, "resumed", True)
-                wr.close()
                 if _empty and not _resumed:
-                    try:
-                        os.remove(_p)
-                    except OSError:
-                        log.debug(
-                            "%s: could not discard the header-only %s", name, os.path.basename(_p), exc_info=True
-                        )  # it stays on disk carrying 0 rows: harmless, but not silent
-                elif _empty:
-                    log.info(
-                        "%s: keeping RESUMED %s — 0 rows this episode, earlier episodes' rows inside",
-                        name,
-                        os.path.basename(_p),
-                    )
+                    wr.discard()
+                else:
+                    wr.close()
+                    if _empty:
+                        log.info(
+                            "%s: keeping RESUMED %s — 0 rows this episode, earlier episodes' rows inside",
+                            name,
+                            os.path.basename(wr.path),
+                        )
         if not _STOP.is_set():
             if stalled:
                 await _retry_sleep(name, _STALL_RECONNECT_S, "stalled", attempt)

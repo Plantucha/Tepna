@@ -45,6 +45,7 @@ import time
 import journal_logging
 import localstamp
 import polar_pmd as pmd
+import torn_tail
 
 #: HCI event codes we care about. Everything else on the monitor stream is ignored.
 HCI_EVT_DISCONNECT_COMPLETE = 0x05
@@ -886,16 +887,7 @@ class SidecarWriter:
     def __init__(self, path: str) -> None:
         self.path = path
         self.rows = 0
-        resume = False
-        if os.path.exists(path) and os.path.getsize(path) > 0:
-            with open(path, "rb+") as fh:
-                fh.seek(-1, 2)
-                if fh.read(1) != b"\n":
-                    fh.seek(0)
-                    data = fh.read()
-                    cut = data.rfind(b"\n")
-                    fh.truncate(cut + 1 if cut >= 0 else 0)
-            resume = os.path.getsize(path) > 0
+        resume = torn_tail.cut_torn_tail(path)
         # LINE-BUFFERED, never 64 KiB. `as11_clock.ClockSidecar` and `cpap_shadow_runner` already
         # carry this idiom and its reason for the same shape of file: at 64 KiB an unclean stop
         # discards every row since the last flush, and a WORKING sidecar then reads as a 0-byte file

@@ -6,6 +6,7 @@ a synthetic night laid out exactly as the box writes one (checked against 2026-0
 loss audit's `wear` + per-gap `gaps`. A 2 Hz primary stream keeps the completeness arithmetic exact."""
 
 import os
+import time as _time
 import datetime as dt
 
 import pytest
@@ -84,6 +85,11 @@ def _seam_rows(d, rows, name=BASE, stream="ECG", examined=10):
     (d / f"{name}_{stream}SEAMS.txt").write_text("\n".join(lines) + "\n")
 
 
+def _close_line(waveform, errors=0):
+    """The line `_RunSidecar.close` writes last, for a writer that examined every row of this file."""
+    return f"# runs=0 errors={errors} examined={_writers._existing_rows(str(waveform))} channels=1\n"
+
+
 def _runs(d, stream, min_run=True, name=BASE):
     # THE PLACEHOLDER CARRIES A DATA ROW, and it has to: `validity` now excludes a ZERO-ROW waveform as
     # an empty session, so a header-only stand-in would make every fixture using this helper report one
@@ -94,7 +100,9 @@ def _runs(d, stream, min_run=True, name=BASE):
         "Phone timestamp;x\n2026-09-20T23:00:00.000;1\n"
     )
     head = f"# stream={stream.lower()} rule=stuck" + (" min_run=30" if min_run else "")
-    (d / f"{name}_{stream}RUNS.txt").write_text(head + "\nPhone timestamp;stream\n")
+    (d / f"{name}_{stream}RUNS.txt").write_text(
+        head + "\nPhone timestamp;stream\n" + _close_line(d / f"{name}_{stream}.txt")
+    )
 
 
 def _audit(
@@ -4137,7 +4145,7 @@ def _session(d, stamp, rows=1, min_run=True, stream="PPG", model_base="Polar_Ver
             + "".join(f"2026-10-04T23:{i // 60:02d}:{i % 60:02d}.000;{i * 7692307};5;5;5;0\n" for i in range(rows))
         )
         head = "# stream=ppg rule=stuck" + (" min_run=30" if min_run else "")
-        (d / f"{base}_{stream}RUNS.txt").write_text(head + "\nPhone timestamp;stream\n")
+        (d / f"{base}_{stream}RUNS.txt").write_text(head + "\nPhone timestamp;stream\n" + _close_line(wav))
     else:
         wav.write_text("")  # 0 bytes, as the mirror's 30 zero-row files are
         (d / f"{base}_{stream}RUNS.txt").write_text("")  # 0 lines: no run, so no header
@@ -4341,12 +4349,160 @@ def test_BOTH_READERS_REPLACE_an_undecodable_byte_rather_than_dying_on_it(tmp_pa
     assert si.row_state(str(wav)) == "rows", "an undecodable byte is a row, not a crash"
     with open(runs, "wb") as fh:
         fh.write(b"# stream=ppg rule=stuck min_run=30 \xff\xfe\nPhone timestamp;stream\n")
+        fh.write(b"# runs=0 errors=0 examined=1 channels=1\n")
     out = si.validity(str(tmp_path), "VeritySense")
     assert out["status"] == "PASS", out
     # and the other direction: the undecodable byte must not swallow the header the band reads for
     with open(runs, "wb") as fh:
         fh.write(b"# stream=ppg rule=stuck \xff\xfe\nPhone timestamp;stream\n")
     assert si.validity(str(tmp_path), "VeritySense")["status"] == "UNKNOWN", "no min_run is still UNKNOWN"
+
+
+# ── validity reads the CLOSE LINE, and it looks for the stream of every sidecar ─────────────────────
+
+_PPG_BASE = "Polar_VeritySense_0C301E3F_20261004213000_PPG"
+_OPEN = "# stream=ppg rule=stuck min_run=30\nPhone timestamp;stream\n"
+
+
+def _judge(d, runs_text, rows=5, age_s=3600.0):
+    """`validity` over one Verity session whose sidecar holds `runs_text`, last written `age_s` ago."""
+    wav = _session(d, "20261004213000", rows=rows)
+    (d / f"{_PPG_BASE}RUNS.txt").write_text(runs_text)
+    at = _time.time() - age_s
+    os.utime(wav, (at, at))
+    return si.validity(str(d), "VeritySense")
+
+
+@pytest.mark.parametrize(
+    "closes, fault",
+    [
+        ("", "has no close line, so its examination did not finish"),
+        ("# runs=0 errors=3 examined=5 channels=1\n", "reports errors=3, so spans can be missing from it"),
+        ("# runs=0 errors=0 examined=4 channels=1\n", "examined 4 samples and its waveform holds 5"),
+        ("# runs=0 errors=0 examined=6 channels=1\n", "examined 6 samples and its waveform holds 5"),
+        # a resumed file: one line per episode, and `errors` of EITHER episode counts
+        (
+            "# runs=0 errors=1 examined=2 channels=1\n# runs=0 errors=2 examined=3 channels=1\n",
+            "reports errors=3, so spans can be missing from it",
+        ),
+        ("# runs=0 errors=0 examined=5 channels=3\n", "examined 5 samples and its waveform holds 15"),
+    ],
+)
+def test_a_SIDECAR_THAT_DOES_NOT_ACCOUNT_FOR_ITS_WAVEFORM_is_UNKNOWN(tmp_path, closes, fault):
+    """#18916: the band read line 1 alone, so a sidecar that reported its own failure, and one that a
+    kill cut before its close line, both read PASS."""
+    assert _judge(tmp_path, _OPEN + closes) == {"status": "UNKNOWN", "reason": f"`{_PPG_BASE}RUNS.txt` {fault}"}
+
+
+@pytest.mark.parametrize(
+    "closes",
+    [
+        "# runs=0 errors=0 examined=5 channels=1\n",
+        "# runs=0 errors=0 examined=15 channels=3\n",
+        "# runs=0 errors=0 examined=2 channels=1\n# runs=1 errors=0 examined=3 channels=1\n",
+        # an episode that was fed nothing reports 0 channels, and it does not lower the count owed
+        "# runs=0 errors=0 examined=10 channels=2\n# runs=0 errors=0 examined=0 channels=0\n",
+    ],
+)
+def test_a_SIDECAR_THAT_ACCOUNTS_FOR_EVERY_SAMPLE_passes(tmp_path, closes):
+    assert _judge(tmp_path, _OPEN + closes) == {"status": "PASS", "reason": None}
+
+
+def test_a_WAVEFORM_WHOSE_ROWS_CANNOT_BE_COUNTED_is_UNKNOWN_not_a_match(tmp_path, monkeypatch):
+    monkeypatch.setattr(si._wr, "_existing_rows", lambda path: None)
+    out = _judge(tmp_path, _OPEN + "# runs=0 errors=0 examined=5 channels=1\n")
+    assert out["status"] == "UNKNOWN"
+    assert out["reason"].endswith("cannot be checked, because the rows of its waveform cannot be counted")
+
+
+def test_a_SESSION_ON_THE_AIR_owes_no_close_line_yet(tmp_path, monkeypatch):
+    """The header reaches the disk before the close when 64 KB of spans accumulate. A waveform that was
+    written a moment ago is still being recorded; the same bytes an hour later are a torn sidecar."""
+    now = 1_800_000_000.0
+    monkeypatch.setattr(si._time, "time", lambda: now)
+    wav = _session(tmp_path, "20261004213000", rows=5)
+    (tmp_path / f"{_PPG_BASE}RUNS.txt").write_text(_OPEN)
+    os.utime(wav, (now - si.SIDECAR_LIVE_S + 1,) * 2)
+    assert si.validity(str(tmp_path), "VeritySense") == {
+        "status": "UNKNOWN",
+        "reason": "no waveform file this night is judgeable yet: 0 empty session(s), 1 still being written",
+    }
+    done = _session(tmp_path, "20261004190825", rows=5)
+    assert si.validity(str(tmp_path), "VeritySense") == {
+        "status": "PASS",
+        "reason": f"1 waveform file(s) checked, 1 not yet judgeable, still being written ({wav.name}) — "
+        "the RUNS close line comes when the writer closes",
+    }
+    # two of them are both named, in order, and a buffered one is counted beside them
+    (tmp_path / f"{done.name[: -len('.txt')]}RUNS.txt").write_text(_OPEN)
+    os.utime(done, (now, now))
+    _session(tmp_path, "20261004120000", rows=5)
+    out = si.validity(str(tmp_path), "VeritySense")
+    assert f"2 not yet judgeable, still being written ({done.name}, {wav.name})" in out["reason"]
+    (tmp_path / "Polar_VeritySense_0C301E3F_20261004120000_PPGRUNS.txt").write_text("")
+    assert si.validity(str(tmp_path), "VeritySense")["reason"].endswith("0 empty session(s), 3 still being written")
+    # the edge itself is stale, and a FINISHED sidecar is judged however fresh its waveform is
+    os.utime(wav, (now - si.SIDECAR_LIVE_S,) * 2)
+    assert "has no close line" in si.validity(str(tmp_path), "VeritySense")["reason"]
+
+
+def test_a_SIDECAR_WHOSE_STREAM_IS_GONE_is_UNKNOWN_when_it_examined_samples(tmp_path):
+    """#18903, the reader half. The band starts from the streams, so a lost stream was not seen at all."""
+    _session(tmp_path, "20261004213000", rows=5)
+    gone = _session(tmp_path, "20261004190825", rows=5)
+    gone.unlink()
+    raw = tmp_path / "Polar_VeritySense_0C301E3F_20261004120000_PPIRUNS.csv"
+    raw.write_text(_OPEN)  # no close line: it cannot say that it examined nothing
+    assert si.validity(str(tmp_path), "VeritySense") == {
+        "status": "UNKNOWN",
+        "reason": f"2 RUNS sidecar(s) have no stream beside them ({raw.name}, {gone.name[:-4]}RUNS.txt) — "
+        "the samples they examined are not in this night",
+    }
+    assert si.validity(str(tmp_path), "H10")["reason"].startswith("no waveform file"), "another device's loss"
+
+
+def test_a_SIDECAR_THAT_WAS_FED_NOTHING_is_NAMED_and_does_not_refuse_the_night(tmp_path):
+    """Nights before the #18903 fix hold ring sidecars whose empty stream was pruned: 50 on the mirror,
+    2026-11-20 to 2026-12-22, all of them with `examined=0`. No sample is lost there."""
+    _session(tmp_path, "20261004213000", rows=5)
+    names = [f"Polar_VeritySense_0C301E3F_2026100412000{i}_SPO2RUNS.csv" for i in range(2)]
+    for n in reversed(names):
+        (tmp_path / n).write_text(_OPEN + "# runs=0 errors=0 examined=0 channels=0\n")
+    assert si.validity(str(tmp_path), "VeritySense") == {
+        "status": "PASS",
+        "reason": f"1 waveform file(s) checked, 2 RUNS sidecar(s) of a writer that was fed nothing ({', '.join(names)})",
+    }
+
+
+@pytest.mark.parametrize("backwards", [False, True])
+def test_the_NAMES_IN_THE_REASON_do_not_depend_on_the_order_of_the_DISK(tmp_path, monkeypatch, backwards):
+    real = si.glob.glob
+    monkeypatch.setattr(si.glob, "glob", lambda p: sorted(real(p), reverse=backwards))
+    for closes in ("", "# runs=0 errors=0 examined=0 channels=0\n"):  # lost, then unused
+        names = [f"Polar_VeritySense_0C301E3F_2026100412000{i}_SPO2RUNS.csv" for i in range(3)]
+        for n in names:
+            (tmp_path / n).write_text(_OPEN + closes)
+        _session(tmp_path, "20261004213000", rows=5)
+        assert f"({', '.join(names)})" in si.validity(str(tmp_path), "VeritySense")["reason"]
+
+
+def test_LIVE_SESSIONS_of_two_streams_are_named_in_ONE_order(tmp_path):
+    """The band walks PPG before ACC, so the walk order is not the name order."""
+    _session(tmp_path, "20261004213000", rows=5)
+    ppg = _session(tmp_path, "20261004190825", rows=5)
+    acc = _session(tmp_path, "20261004120000", rows=5, stream="ACC")
+    for w in (ppg, acc):
+        (tmp_path / f"{w.name[: -len('.txt')]}RUNS.txt").write_text(_OPEN)
+    assert f"({acc.name}, {ppg.name})" in si.validity(str(tmp_path), "VeritySense")["reason"]
+
+
+def test_a_LOST_STREAM_OF_ANOTHER_BAND_is_not_this_nights(tmp_path):
+    """Membership is the file's own start stamp, for a sidecar as for a stream."""
+    night = tmp_path / "2026-10-04"
+    night.mkdir()
+    _session(night, "20261004213000", rows=5)
+    (night / "Polar_VeritySense_0C301E3F_20260901213000_PPGRUNS.txt").write_text(_OPEN)
+    assert si.validity(str(night), "VeritySense")["status"] == "PASS"
 
 
 def test_a_NIGHT_WITH_NO_WAVEFORM_AT_ALL_carries_the_STATUS_and_the_reason(tmp_path):
@@ -4367,7 +4523,7 @@ def _sess(d, stamp, stream="PPG", model="VeritySense", rows=3):
     pref = {"VeritySense": "Polar_VeritySense_0C301E3F", "H10": "Polar_H10_02849638"}[model]
     p = d / f"{pref}_{stamp}_{stream}.txt"
     p.write_text("Phone timestamp;x\n" + "".join(f"2026-10-04T00:00:0{i};1\n" for i in range(rows)))
-    (d / f"{pref}_{stamp}_{stream}RUNS.txt").write_text("# stream=ppg rule=stuck min_run=30\n")
+    (d / f"{pref}_{stamp}_{stream}RUNS.txt").write_text("# stream=ppg rule=stuck min_run=30\n" + _close_line(p))
     return p
 
 

@@ -271,3 +271,64 @@ def test_a_sample_the_disk_REFUSED_is_annotated_by_NEITHER_sidecar(tmp_path):
     assert len(notes) == 1, notes
     assert "norm_g=0.0000" in notes[0] and "within_tol=0" in notes[0], "the note names a row nobody has"
     assert "examined=0 rows=0 unexamined=1" in body, body
+
+
+def _record(w, at, index, n=M.MOTION_SAMPLES):
+    for k in range(n):
+        w.write_muse_motion(at, 1, index, AT_REST, first=k == 0)
+
+
+def _runs(tmp_path, name):
+    lines = open(str(tmp_path / name)).read().splitlines()
+    rows = [ln.split(";") for ln in lines if not ln.startswith("#")][1:]
+    return rows, next(ln for ln in lines if ln.startswith("# final"))
+
+
+def test_the_samples_of_ONE_record_are_one_step_and_never_a_repeat(tmp_path):
+    """Three samples share the index of their record. A step per sample wrote a false `counter-repeat`
+    row for two of each three (board #18902: 370 168 rows in one session, all of them false)."""
+    w = _writer(tmp_path, "rec_MOTION.txt")
+    for i in range(100):
+        _record(w, T0 + _dt.timedelta(milliseconds=58 * i), i)
+    w.close()
+    rows, final = _runs(tmp_path, "rec_MOTIONRUNS.txt")
+    assert rows == [] and "examined=99 rows=0 unexamined=1 errors=0" in final
+
+
+def test_a_TRUE_repeat_and_a_true_gap_between_records_are_still_written(tmp_path):
+    w = _writer(tmp_path, "tru_MOTION.txt")
+    for i, index in enumerate((7, 7, 10)):
+        _record(w, T0 + _dt.timedelta(seconds=i), index)
+    w.close()
+    rows, final = _runs(tmp_path, "tru_MOTIONRUNS.txt")
+    # value = previous counter, first_index = this counter, n_samples = absent records, dur_ms = the step
+    assert [r[2:6] + [r[7]] for r in rows] == [
+        ["7", "7", "0", "1000.0", "counter-repeat"],
+        ["7", "10", "2", "1000.0", "counter-gap"],
+    ]
+    assert "examined=2 rows=2 unexamined=1" in final
+
+
+def test_a_record_steps_at_its_first_sample_that_LANDS(tmp_path, monkeypatch):
+    """The disk refuses the first sample of the second record and takes the other two. The record is in
+    the file, so the next record steps from it and reads no gap."""
+    w = _writer(tmp_path, "part_MOTION.txt")
+    _record(w, T0, 7)
+    real, calls = w._row, []
+
+    def refuse_first(line, phone):
+        calls.append(line)
+        return real(line, phone) if len(calls) != 1 else False
+
+    monkeypatch.setattr(w, "_row", refuse_first)
+    _record(w, T0 + _dt.timedelta(seconds=1), 8)
+    _record(w, T0 + _dt.timedelta(seconds=2), 9)
+    w.close()
+    rows, final = _runs(tmp_path, "part_MOTIONRUNS.txt")
+    assert rows == [] and "examined=2 rows=0 unexamined=1" in final
+
+
+def test_the_record_latch_starts_closed_as_a_BOOLEAN(tmp_path):
+    w = _writer(tmp_path, "latch_MOTION.txt")
+    assert w._record_open is False, "no record has begun, and the writer knows it"
+    w.close()
