@@ -256,6 +256,39 @@ def test_a_disconnect_that_fails_still_closes_the_record(tmp_path):
     assert _moves(_rows(tmp_path))[-1] == ("error", "disconnected", "link closed")
 
 
+def test_a_link_that_closes_before_the_pump_starts_ends_as_an_error(tmp_path, caplog):
+    """The controller closes the link when a sink cannot open its file. The process is alive, so the last
+    row must not be `connected`, which means that the process died."""
+
+    async def go():
+        _w, _r, disconnect = await _life(tmp_path).connecting(_connect())()
+        await disconnect()
+
+    with caplog.at_level(logging.WARNING, logger="tepna.cpap_lifecycle"):
+        asyncio.run(go())
+    rows = _rows(tmp_path)
+    assert _moves(rows)[2:] == [
+        ("connected", "error", "closed before ready"),
+        ("error", "disconnected", "link closed"),
+    ]
+    assert [r["failure"] for r in rows] == ["", "", "recoverable_error", ""]
+    assert caplog.records == []
+
+
+def test_a_second_close_is_refused_and_writes_no_row(tmp_path, caplog):
+    async def go():
+        _w, _r, disconnect = await _life(tmp_path).connecting(_connect())()
+        await disconnect()
+        await disconnect()
+
+    with caplog.at_level(logging.WARNING, logger="tepna.cpap_lifecycle"):
+        asyncio.run(go())
+    assert len(_rows(tmp_path)) == 4
+    assert [r.getMessage() for r in caplog.records] == [
+        "CPAP lifecycle: no move from disconnected to disconnected (link closed)"
+    ]
+
+
 def test_a_full_disk_costs_the_row_and_not_the_stream(tmp_path, caplog):
     life = LiveLifecycle(tmp_path / "absent" / FILENAME)
 
