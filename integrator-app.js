@@ -173,6 +173,31 @@
     });
   }
 
+  /* A shift that the event fit proposed and the fusion did NOT apply. The reader must know that the events of
+     two devices can stand on different clocks, so each refused shift gets one line with its reason. */
+  function skewRefusedLines(cs) {
+    var why = {
+      'heart-rate-contradicts-the-shift': 'the heart rates of the devices agree better without it',
+      'breathing-rate-contradicts-the-shift': 'the breathing rates of the devices agree better without it',
+      'heart-rate-cannot-tell': 'the heart rates agree equally well with and without it',
+      'breathing-rate-cannot-tell': 'the breathing rates agree equally well with and without it',
+      'nothing-can-test-the-shift': 'no heart rate or breathing rate on this night can test it'
+    };
+    return ((cs && cs.refused) || []).map(function (r) {
+      var abs = Math.abs(r.offsetSec);
+      return (
+        '⏱ The events of ' +
+        r.node +
+        ' fit the other nodes better after a shift of ' +
+        (abs >= 60 ? (abs / 60).toFixed(1) + ' min' : Math.round(abs) + ' s') +
+        (r.offsetSec > 0 ? ' later' : ' earlier') +
+        '. The fusion did not apply it: ' +
+        (why[r.reason] || r.reason) +
+        '. Events of two devices can stand on different clocks, so read the event pairs of this night with care.'
+      );
+    });
+  }
+
   /* ── A MEASURED CLOCK AND ITS CHECK (CPAP-CLOCK-CONSUMER §5) ────────────────────────────────────
      `fusion.clockAlignment` names each node that a MEASURED rung moved (the box's companion file),
      the pooled-fit residual beside it, and each measured rung the fusion refused. A residual over
@@ -307,6 +332,8 @@
        that guard is false because every rec was vetoed. */
     var _silence = skewSilenceLines(cs);
     for (var _s = 0; _s < _silence.length; _s++) warnAll.push(_silence[_s]);
+    var _refused = skewRefusedLines(cs);
+    for (var _r = 0; _r < _refused.length; _r++) warnAll.push(_refused[_r]);
     var _applied = skewAppliedLines(cs);
     for (var _a = 0; _a < _applied.length; _a++) warnAll.push(_applied[_a]);
     var _al = FUSION && FUSION.clockAlignment;

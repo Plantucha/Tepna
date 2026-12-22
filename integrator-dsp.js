@@ -5505,7 +5505,8 @@ function compareBeatIntervals(recs) {
    window away (`maxShiftSec` holds the largest shift used). Two different statistics of the same beats can
    differ by about 0.3 bpm with no fault in either sensor, and `sameStat: false` says that they do. */
 var HR_NODE_ORDER = ['ECGDex', 'PpgDex', 'OxyDex', 'CPAPDex'];
-function _hrPairPts(a, b) {
+function _hrPairPts(a, b, spec) {
+  spec = spec || HR_SPEC;
   var out = [],
     maxShift = 0,
     half = (RESP_CELL_SEC * 1000) / 2,
@@ -5515,25 +5516,125 @@ function _hrPairPts(a, b) {
     other = bLeads ? a : b,
     bothCoarse = a.ser.winSec >= RESP_CELL_SEC && b.ser.winSec >= RESP_CELL_SEC;
   lead.night.cells.forEach(function (c) {
-    if (c.bpm == null) return;
+    var cv = c[spec.key];
+    if (cv == null) return;
     var v = null;
-    if (!bothCoarse) v = _rateCell(other.ser, c.tMs, HR_SPEC);
+    if (!bothCoarse) v = _rateCell(other.ser, c.tMs, spec);
     else {
       // The half-open band gives each window of `other` to one window of `lead` at most.
       var hit = other.night.cells.filter(function (o) {
         return o.tMs - c.tMs > -half && o.tMs - c.tMs <= half;
       })[0];
-      if (hit && hit.bpm != null) {
-        v = hit.bpm;
+      if (hit && hit[spec.key] != null) {
+        v = hit[spec.key];
         maxShift = Math.max(maxShift, Math.abs(hit.tMs - c.tMs));
       }
     }
     if (v == null) return;
-    var va = bLeads ? v : c.bpm,
-      vb = bLeads ? c.bpm : v;
+    var va = bLeads ? v : cv,
+      vb = bLeads ? cv : v;
     out.push({ tMs: c.tMs, ref: vb, diff: +(va - vb).toFixed(2) });
   });
   return { pts: out, maxShiftSec: Math.round(maxShift / 1000) };
+}
+/* CLOCK-SHIFT VETO — A RATE THAT THE EVENT FIT NEVER READ TESTS ITS SHIFT. `detectClockSkew` fits an offset on
+   event times alone. On nights where two heart rates agreed at no shift, that fit moved a correct ring by
+   minutes. So the heart rate decides, and CPAPDex, which has no heart rate on most nights, uses the breathing
+   rate. Every number here was fixed before the first run. */
+var SHIFT_MIN_WINDOWS = 12;
+var SHIFT_R_STEP = 0.1;
+var SHIFT_R_FLOOR = 0.5;
+function _movedSeries(ser, shiftMs) {
+  return Object.assign({}, ser, {
+    pts: ser.pts.map(function (p) {
+      return Object.assign({}, p, { tMs: p.tMs + shiftMs });
+    })
+  });
+}
+function _rateCorr(serA, serB, spec) {
+  var leg = function (ser) {
+    return { ser: ser, night: { cells: _rateCells(ser, spec) } };
+  };
+  var pts = _hrPairPts(leg(serA), leg(serB), spec).pts,
+    n = pts.length;
+  if (n < SHIFT_MIN_WINDOWS) return { n: n, r: null };
+  var ma = 0,
+    mb = 0;
+  pts.forEach(function (p) {
+    ma += (p.ref + p.diff) / n;
+    mb += p.ref / n;
+  });
+  var sab = 0,
+    saa = 0,
+    sbb = 0;
+  pts.forEach(function (p) {
+    var a = p.ref + p.diff - ma,
+      b = p.ref - mb;
+    sab += a * b;
+    saa += a * a;
+    sbb += b * b;
+  });
+  // A flat series has no correlation. It is null, not 0.
+  return { n: n, r: saa > 1e-9 && sbb > 1e-9 ? sab / Math.sqrt(saa * sbb) : null };
+}
+/* Each record of `node` against each partner record, before and after `offsetSec`. `skip` holds the nodes that
+   have a proposed shift of their own, because two moving clocks cannot test each other. */
+function testClockShift(recs, node, offsetSec, skip) {
+  var tests = /** @type {any[]} */ ([]);
+  var usable = function (r) {
+    return r && !r.dateUnknown && r.series;
+  };
+  (recs || []).forEach(function (r) {
+    if (!usable(r) || r.node !== node) return;
+    recs.forEach(function (o) {
+      if (!usable(o) || o.node === node || (skip && skip[o.node])) return;
+      [
+        { key: 'hr', spec: HR_SPEC },
+        { key: 'resp', spec: RESP_SPEC }
+      ].forEach(function (k) {
+        var a = r.series[k.key],
+          b = o.series[k.key];
+        // The breathing rate speaks only for a node that has no heart rate.
+        if (!a || !b || !a.pts || !b.pts || !a.pts.length || !b.pts.length || (k.key === 'resp' && r.series.hr)) return;
+        var c0 = _rateCorr(a, b, k.spec),
+          c1 = _rateCorr(_movedSeries(a, offsetSec * 1000), b, k.spec);
+        if (c0.r == null || c1.r == null) return;
+        var gain = c1.r - c0.r;
+        tests.push({
+          partner: o.node,
+          rate: k.key === 'hr' ? 'heart' : 'breathing',
+          windowsBefore: c0.n,
+          windowsAfter: c1.n,
+          rBefore: +c0.r.toFixed(2),
+          rAfter: +c1.r.toFixed(2),
+          says: gain >= SHIFT_R_STEP && c1.r >= SHIFT_R_FLOOR ? 'confirms' : -gain >= SHIFT_R_STEP && c0.r >= SHIFT_R_FLOOR ? 'contradicts' : 'cannot-tell'
+        });
+      });
+    });
+  });
+  var said = function (w) {
+    return tests.filter(function (t) {
+      return t.says === w;
+    });
+  };
+  var no = said('contradicts');
+  var heart = no.some(function (t) {
+    return t.rate === 'heart';
+  });
+  var reason = no.length
+    ? heart
+      ? 'heart-rate-contradicts-the-shift'
+      : 'breathing-rate-contradicts-the-shift'
+    : said('confirms').length
+      ? null
+      : !tests.length
+        ? 'nothing-can-test-the-shift'
+        : tests.some(function (t) {
+              return t.rate === 'heart';
+            })
+          ? 'heart-rate-cannot-tell'
+          : 'breathing-rate-cannot-tell';
+  return { confirmed: reason === null, contradicted: no.length > 0, reason: reason, tests: tests };
 }
 function fuseHeartRate(recs) {
   var cand = recs.filter(function (r) {
@@ -9912,6 +10013,7 @@ function runFusion(recs, opts) {
   var skewApplied = [];
   /* A pairwise finding that the pooled fit outranks: it stays in `findings` and is listed here. */
   var skewNotApplied = [];
+  var skewRefused = /** @type {any[]} */ ([]);
   if ((skew.findings.length || _pooledPick) && opts.applyClockSkew !== false) {
     var byNode = {};
     skew.findings.forEach(function (f) {
@@ -9943,6 +10045,39 @@ function runFusion(recs, opts) {
         note: _pooledPick.fit.reason || null
       };
     }
+    /* THE VETO. A pairwise shift needs a rate that confirms it. A pooled shift reads many channels against its
+       own null, so it applies until a rate contradicts it. An RTC readback is a measurement of the device
+       clock, so no rate judges it. A refused shift leaves `findings`, because the banner says "realigned" for
+       each one, and it stays in `refused` with its reason and its tests. */
+    var _proposed = Object.assign({}, byNode);
+    Object.keys(_proposed).forEach(function (n) {
+      var f = _proposed[n];
+      if (f.source === 'rtc-readback') return;
+      var w = testClockShift(recs, n, f.offsetSec, _proposed);
+      f = byNode[n] = Object.assign({}, f, { rateTests: w.tests });
+      if (f.source === 'pooled' ? !w.contradicted : w.confirmed) return;
+      delete byNode[n];
+      skewRefused.push({
+        node: n,
+        offsetSec: f.offsetSec,
+        source: f.source || 'pairwise',
+        reason: w.reason,
+        rateTests: w.tests
+      });
+    });
+    if (skewRefused.length) {
+      skew = Object.assign({}, skew, {
+        /* A finding that the pooled fit outranks is in `notApplied`, and it stays in `findings` (OV-1). */
+        findings: skew.findings.filter(function (f) {
+          return (
+            byNode[f.node] ||
+            skewNotApplied.some(function (m) {
+              return m.node === f.node;
+            })
+          );
+        })
+      });
+    }
     recs = recs.map(function (r) {
       var f = r && byNode[r.node];
       if (!f || !r.events || !r.events.length) return r;
@@ -9959,7 +10094,7 @@ function runFusion(recs, opts) {
         pValue: f.pValue != null ? f.pValue : null,
         spreadSec: f.spreadSec != null ? f.spreadSec : null
       };
-      skewApplied.push({ node: r.node, offsetSec: f.offsetSec, source: f.source || 'pairwise', spreadSec: f.spreadSec != null ? f.spreadSec : null });
+      skewApplied.push({ node: r.node, offsetSec: f.offsetSec, source: f.source || 'pairwise', spreadSec: f.spreadSec != null ? f.spreadSec : null, rateTests: f.rateTests || [] });
       return copy;
     });
   }
@@ -10360,6 +10495,7 @@ function runFusion(recs, opts) {
          too few events in each node has no pair to compare, and only an empty `pairs` shows that. */
       notApplied: skewNotApplied,
       unattributed: skew.unattributed || [],
+      refused: skewRefused,
       pairs: skew.pairs,
       fits: skewFits,
       beatCheck: skew.beatCheck || null,

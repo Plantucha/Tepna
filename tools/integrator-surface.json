@@ -376,6 +376,7 @@
     "applied": "card",
     "notApplied": "card",
     "unattributed": "card",
+    "refused": "card",
     "pairs": "export-only",
     "fits": "card",
     "beatCheck": "export-only",
