@@ -234,6 +234,14 @@ function exportJSON() {
   );
 }
 
+/* ∅ The depth cell of one sleep stage. A desaturation can carry no depth. The mean divides by the events
+   that carry one, as the fusion card and the JSON export do. A stage where no event carries a depth says
+   so: `deepest` is null there, and the old `toFixed` on it stopped the whole CSV. The count stays the
+   count of events, and a partial stage names how many of them the two depths come from. */
+function _stageDepthCell(a) {
+  if (!a.measured || a.deepest == null) return 'depth not recorded / ' + a.count;
+  return a.deepest.toFixed(1) + ' / ' + (a.sum / a.measured).toFixed(1) + ' / ' + a.count + (a.measured < a.count ? ' (depth on ' + a.measured + ')' : '');
+}
 function exportCSV() {
   var nights = Object.values(allNights).sort(function (a, b) {
     return a.date < b.date ? 1 : a.date > b.date ? -1 : 0;
@@ -705,8 +713,7 @@ function exportCSV() {
         '  CRC-PLV During Surges,' + (_F.plvS != null ? _F.plvS : '')
       );
       Object.keys(_F.stageAgg).forEach(function (k) {
-        var a = _F.stageAgg[k];
-        lines.push('  Nadir@' + k + ' (deepest% / mean% / n),' + a.deepest.toFixed(1) + ' / ' + (a.sum / a.count).toFixed(1) + ' / ' + a.count);
+        lines.push('  Nadir@' + k + ' (deepest% / mean% / n),' + _stageDepthCell(_F.stageAgg[k]));
       });
     }
     lines.push('', '---', '');
