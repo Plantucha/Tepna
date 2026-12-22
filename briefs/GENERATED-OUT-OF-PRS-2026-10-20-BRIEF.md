@@ -270,7 +270,7 @@ it after a run on the real corpus, and CI has no corpus. The walker runs on the 
 
 The coordinator accepted this proposal on 2026-12-22 as a plan only (board entry #18610). §6.4 is that plan.
 
-### 6.4 · The plan (step 1 is built, 2026-12-22)
+### 6.4 · The plan (steps 1 to 4 are built, 2026-12-22)
 
 **The rule: the PR keeps the answers, and the walker writes the identity.** A fragment holds two kinds of value.
 
@@ -288,15 +288,32 @@ answer would hide a regression.
 1. ✅ **`outputHash` leaves the code identity out** (`ManifestGate.fixtureSha16`). The fixture files of ECGDex, OxyDex and PpgDex hold
    `code.manifestHash`, so their `outputHash` moves with each build. The hash must read the fixture with its
    `code` block masked. This step regenerates each fragment once and changes no rule.
-2. **Gate A gets two readings.** On a PR, it builds the head and reports which bundles have a new
+2. ✅ **Gate A gets two readings** (`leaveIdentity`). On a PR, it builds the head and reports which bundles have a new
    `manifestHash`. The fragment on that head must equal the one on the base for each identity value. On the
    regeneration PR and on `main`, it compares the bundle with the ledger, as it does today.
-3. **Gate B on a PR compares answers.** It runs each node that the PR changed, masks the `code` block and compares
+3. ✅ **Gate B on a PR compares answers** (the suite did this already). It runs each node that the PR changed, masks the `code` block and compares
    with the fixture. A moved answer without a regenerated fixture stays red.
-4. **The regeneration pass writes the identity.** `REGEN_STEPS` in `tools/pr-walker.mjs` already runs
+4. ✅ **The regeneration pass writes the identity** (`buildAndPlan` and `identityOnly`). `REGEN_STEPS` in `tools/pr-walker.mjs` already runs
    `build.mjs --all`, which writes the fragments. The pass then also runs the regenerator of each node that moved.
    It refuses when a masked fixture differs, and it names the file. That difference belongs to an author.
 5. **Check 10 of `pr-compliance.mjs` gets the identity values,** first as advice and later as a block.
+
+**How steps 2 and 3 are built.** The build-first step of CI holds the rule, so the later gates stay as they are.
+
+- The step builds the change. It reads each fragment at the head, at the base and after the build.
+- It passes when the build moved the identity only, and the change wrote no identity of its own.
+- It then writes the built identity into the fragments of its own checkout. Gates A and B read those.
+- A wrong hash that the change wrote stays red. A right hash passes, so the old way still works.
+- `main` uses the same rule, with its parent commit as the base. So it stays green until the regeneration PR.
+- `tests/run-tests.mjs` loads each of the 32 fixtures with a committed input, and the suite runs its node again.
+
+**One part is stricter than the plan.** CI cannot run a fixture whose recording is not in the repository. Such a
+fixture must hold a `verifiedUnder` that equals the `computeHash` of the build. So a change to a computation still
+needs a run on the corpus before its PR passes.
+
+The plan gave that run to the walker, after the merge. A forgotten answer then stops each regeneration of `main`
+until an author repairs it. The cost is some of the 88 conflicts of the replay below: two PRs
+that both move `verifiedUnder` of one node still conflict.
 
 **The answer for `verifiedUnder`.** It says that a run on the real corpus gave the fixture again under one
 `computeHash`. So it cannot come from a build, and it cannot come from CI.

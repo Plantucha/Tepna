@@ -80,12 +80,15 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, statfsSync, statSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
+import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { isCliEntry } from './argv-guard.mjs';
 import { JUNIOR_SUFFIXES, NOTE_BIRDS, RIG_BIRDS, SUFFIX_BIRDS } from './fleet-names.mjs';
 import { REGEN_BRANCH_PREFIX } from './pr-compliance.mjs';
 import { classify as classifyPath, generatedSet, isBuildOutput, rebuildAdvice } from './rebase-safe.mjs';
+
+const ManifestGate = createRequire(import.meta.url)('../manifest-gate.js');
 
 export const CAP = 8;
 /* How many of the newest merges the closure pass reads. A `Residue-fixed:` line a body gains AFTER
@@ -894,11 +897,40 @@ function closeResidue(close, wt, nowMs) {
    `commit-shape.mjs` exempts the `regen:` subject that Kodiak's squash takes from the PR title.
 
    The partition is `isBuildOutput`: a generated path minus `provenance/**` and the regen fixtures.
-   A dirty path outside it refuses the whole pass. An author still commits provenance and fixtures,
-   so a build that moves one of them is a defect for a person to read, never a path to carry. */
+   A dirty path outside it refuses the whole pass, with one exception below. An author commits each
+   answer, so a build that moves an answer is a defect for a person to read, never a path to carry.
+
+   THE IDENTITY OF THE CODE IS THE EXCEPTION (§6.4 step 4 of the same brief). `manifestHash` in a
+   fragment and the `code` block in a fixture name the bundle, and no author decides them. So the pass
+   also runs the regenerator of each node whose fragment moved. It then carries a fragment or a fixture
+   that differs from the commit in those values only. Every other difference is an answer, and it refuses. */
 export const REGEN_SUBJECT = 'regen: rebuild the build outputs that main left stale';
 export const REGEN_STEPS = [['tools/build.mjs', '--all'], ['tools/build-docs.mjs'], ['tools/build-analysis.mjs'], ['tools/tools-index.mjs']];
-export function planRegen(porcelain, generated) {
+/** A fragment with each identity value of its live records taken out. A `historical` record names the bundle
+ *  that produced it, so its value stays in and a change to it counts. A value that is no 12-digit hash stays in. */
+function maskFragment(text) {
+  const mask = (r) => {
+    if (r && typeof r === 'object' && !r.historical && /^[0-9a-f]{12}$/.test(r.manifestHash)) r.manifestHash = '-';
+  };
+  const frag = JSON.parse(text);
+  mask(frag);
+  for (const k of Object.keys(frag.fixtures || {})) mask(frag.fixtures[k]);
+  return JSON.stringify(frag);
+}
+/** Is the difference between two texts of `p` the identity of the code only? `null` for a path that holds no
+ *  identity value, `false` for a moved answer, an unreadable fragment or two equal texts. */
+export function identityOnly(p, before, after) {
+  const node = /^provenance\/([^/]+)\.json$/.exec(p);
+  if (node ? !REGEN_NODES.includes(node[1]) : !/^uploads\/[^/]+\.json$/.test(p)) return null;
+  if (before === after) return false;
+  try {
+    const mask = node ? maskFragment : ManifestGate.maskFixtureCode;
+    return mask(before) === mask(after);
+  } catch {
+    return false;
+  }
+}
+export function planRegen(porcelain, generated, identity = null) {
   const rows = String(porcelain || '')
     .split('\n')
     .filter((l) => l.trim());
@@ -906,9 +938,14 @@ export function planRegen(porcelain, generated) {
   if (!generated) return { verdict: 'refused', paths: [], other: [], reason: 'the generated set is unreadable' };
   const unquote = (q) => (/^".*"$/.test(q) ? q.slice(1, -1) : q);
   const parsed = rows.map((l) => ({ code: l.slice(0, 2), path: unquote(l.slice(3).split(' -> ').pop().trim()) }));
-  const carry = (r) => !r.code.includes('R') && isBuildOutput(r.path, generated);
+  /* `identity` reads a modified path only: an added or a deleted fixture is an answer. A caller that gives
+     no `identity` refuses every fragment and fixture. CI's build-first step is that caller. */
+  const verdicts = new Map(identity ? parsed.filter((r) => r.code === ' M').map((r) => [r.path, identity(r.path)]) : []);
+  const carry = (r) => !r.code.includes('R') && (isBuildOutput(r.path, generated) || verdicts.get(r.path) === true);
   const other = parsed.filter((r) => !carry(r)).map((r) => r.path);
   const paths = parsed.filter(carry).map((r) => r.path);
+  const answers = other.filter((p) => verdicts.get(p) === false);
+  if (answers.length) return { verdict: 'refused', paths, other, reason: `${answers.length} file(s) hold a moved answer, and an author regenerates it: ${answers.slice(0, 5).join(', ')}` };
   if (other.length) return { verdict: 'refused', paths, other, reason: `${other.length} dirty path(s) are no build output: ${other.slice(0, 5).join(', ')}` };
   return { verdict: 'stale', paths, other: [] };
 }
@@ -918,6 +955,9 @@ export function regenBody(paths, mainSha) {
     '',
     `The walker built \`origin/main\` at \`${String(mainSha).slice(0, 9)}\` in its own checkout.`,
     `${paths.length} build output(s) differ from the committed bytes, and this PR carries only those paths.`,
+    ...(paths.some((p) => /^(provenance|uploads)\//.test(p))
+      ? ['', 'The fragments and the fixtures below moved in the identity of the code only. The regenerator of each node ran again, and no answer moved.']
+      : []),
     '',
     ...paths.slice(0, 40).map((p) => `- \`${p}\``),
     ...(paths.length > 40 ? [`- and ${paths.length - 40} more`] : []),
@@ -932,12 +972,53 @@ export function regenBody(paths, mainSha) {
    NO build output means the PR omitted a fragment that only its author can write, such as
    `provenance/<App>.json` or a regen fixture, so the step refuses and names it. The exit code is the
    verdict: 0 judged and fine, 1 judged and refused, 2 could not judge. */
+/** A PR may leave the identity of the code to the regeneration pass (GENERATED-OUT-OF-PRS §6.4 step 2).
+ *  `head`, `base` and `built` are the three texts of one fragment; `computeHash` is the one of the built
+ *  bundle; `committed(name)` says if an input is in the repository. Returns `{ text }`, the head's fragment
+ *  with the built identity in it, or `{ why }`. It takes no answer on trust:
+ *    · the build moved the bundle's hash only;
+ *    · the change wrote no identity of its own, so each live hash is the base's or the built one;
+ *    · each fixture that CI cannot run again was verified under this very `computeHash`. */
+export function leaveIdentity(p, { head, base, built, computeHash, committed }) {
+  if (identityOnly(p, head, built) !== true) return { why: 'the build moved more than the identity of the code' };
+  if (base == null) return { why: 'the base of this change is unreadable' };
+  let h = null;
+  let b = null;
+  let now = null;
+  try {
+    h = JSON.parse(head);
+    b = JSON.parse(base);
+    now = JSON.parse(built).manifestHash;
+  } catch {
+    return { why: 'a fragment is unreadable' };
+  }
+  if (h.manifestHash !== b.manifestHash) return { why: `the change wrote ${h.manifestHash}, and its build gives ${now}` };
+  for (const [name, r] of Object.entries(h.fixtures || {})) {
+    if (r.historical) continue;
+    const was = b.fixtures && b.fixtures[name] ? b.fixtures[name].manifestHash : b.manifestHash;
+    if (r.manifestHash !== was && r.manifestHash !== now) return { why: `${name} records ${r.manifestHash}, which is no build of the base or of this change` };
+    const inputs = Array.isArray(r.inputs) ? r.inputs : [];
+    const runs = inputs.length > 0 && inputs.every((i) => committed(i));
+    if (!runs && (!computeHash || r.verifiedUnder !== computeHash)) return { why: `${name} has no run under this code, and CI cannot run it: use tools/verify-fixtures.mjs` };
+    r.manifestHash = now;
+  }
+  h.manifestHash = now;
+  return { text: `${JSON.stringify(h, null, 2)}\n` };
+}
 export function buildFirstVerdict(plan) {
   if (!plan) return { code: 2, line: 'build-first: ⏱ UNEXAMINED — the build failed before the dirty set was read' };
   if (plan.verdict === 'current') return { code: 0, line: 'build-first: every generated tree equals the committed bytes' };
-  if (plan.verdict === 'stale') return { code: 0, line: `build-first: built ${plan.paths.length} build output(s) this PR leaves to the regeneration PR` };
+  const id = plan.identity || [];
+  if (plan.verdict === 'stale')
+    return {
+      code: 0,
+      line: `build-first: built ${plan.paths.length} build output(s) this PR leaves to the regeneration PR${id.length ? `, with the identity of ${id.length} fragment(s): ${id.join(', ')}` : ''}`
+    };
   if (plan.reason === 'the generated set is unreadable') return { code: 2, line: `build-first: ⏱ UNEXAMINED — ${plan.reason}` };
-  return { code: 1, line: `build-first: REFUSED — the build moved ${plan.other.length} path(s) that are no build output, so the PR must carry them: ${plan.other.slice(0, 5).join(', ')}` };
+  return {
+    code: 1,
+    line: `build-first: REFUSED — the build moved ${plan.other.length} path(s) that are no build output, so the PR must carry them: ${plan.other.slice(0, 5).join(', ')}${plan.left ? ` · ${plan.left.slice(0, 5).join(' · ')}` : ''}`
+  };
 }
 /* A path dirty BEFORE the build is the author's own uncommitted work, never a finding: a local
    `npm run check` runs over an edited tree. CI checks out a clean tree, so there this drops nothing. */
@@ -953,7 +1034,50 @@ export function dropPreDirty(porcelain, before) {
     .filter((l) => l.trim() && !pre.has(l.slice(3).split(' -> ').pop().trim()))
     .join('\n');
 }
-function buildFirst(wt) {
+/** The commit that this change sits on: the merge base with `origin/main`, or the parent when HEAD is on main. */
+function changeBase(g) {
+  const head = g('rev-parse', 'HEAD').trim();
+  const mb = g('merge-base', 'HEAD', 'origin/main').trim();
+  return mb === head ? g('rev-parse', 'HEAD^1').trim() : mb;
+}
+/** Apply `leaveIdentity` to each refused fragment. Every one must pass, or the plan stays refused. The texts then
+ *  go to disk, so each later step of the job reads one identity. Nothing commits them. */
+async function leaveIdentityInTree(wt, plan) {
+  const g = (...args) => sh('git', args, { cwd: wt });
+  const at = (ref, p) => {
+    try {
+      return g('show', `${ref}:${p}`);
+    } catch {
+      return null;
+    }
+  };
+  let base = null;
+  try {
+    base = changeBase(g);
+  } catch {
+    return { ...plan, left: ['the base of this change is unreadable'] };
+  }
+  const tracked = new Set(g('ls-files', '-z', 'uploads').split('\0'));
+  const texts = [];
+  const why = [];
+  for (const p of plan.other) {
+    const built = existsSync(path.join(wt, p)) ? readFileSync(path.join(wt, p), 'utf8') : null;
+    const head = at('HEAD', p);
+    if (identityOnly(p, String(head), String(built)) === null || head == null || built == null) {
+      why.push(`${p}: no fragment of a node`);
+      continue;
+    }
+    const bundle = JSON.parse(built).bundle;
+    const computeHash = await ManifestGate.computeHashFromText(readFileSync(path.join(wt, bundle), 'utf8'));
+    const r = leaveIdentity(p, { head, base: at(base, p), built, computeHash, committed: (i) => tracked.has(`uploads/${i}`) });
+    if (r.why) why.push(`${p}: ${r.why}`);
+    else texts.push([p, r.text]);
+  }
+  if (why.length) return { ...plan, left: why };
+  for (const [p, t] of texts) writeFileSync(path.join(wt, p), t);
+  return { verdict: 'stale', paths: plan.paths, other: [], identity: texts.map((t) => t[0]) };
+}
+async function buildFirst(wt) {
   let plan = null;
   try {
     const before = sh('git', ['status', '--porcelain', '--untracked-files=all'], { cwd: wt });
@@ -965,10 +1089,36 @@ function buildFirst(wt) {
       generated = null;
     }
     plan = planRegen(dropPreDirty(sh('git', ['status', '--porcelain', '--untracked-files=all'], { cwd: wt }), before), generated);
+    if (generated && plan.verdict === 'refused') plan = await leaveIdentityInTree(wt, plan);
   } catch (e) {
     console.error(`build-first: ${String(e.message || e).split('\n')[0]}`);
   }
   return buildFirstVerdict(plan);
+}
+/** Build the checkout `wt`, regenerate each node whose fragment moved, and partition what is dirty. It
+ *  commits nothing. `onStep` hears the name of each step, so a throw can name where it stopped. */
+export function buildAndPlan(wt, onStep = () => {}) {
+  const g = (...args) => sh('git', args, { cwd: wt });
+  for (const s of REGEN_STEPS) {
+    onStep(`build ${s[0]}`);
+    sh(process.execPath, s, { cwd: wt, stdio: ['ignore', 'ignore', 'pipe'] });
+  }
+  /* Each fragment that the build moved names a node. Its regenerator writes the same identity into the
+     fixtures. It also recomputes every answer, so an answer that `main` left stale shows here. */
+  onStep('regenerate');
+  const nodes = regenNodesFor(g('diff', '--name-only').split('\n'));
+  const rg = nodes.length ? regenAndGate(nodes, (c, args) => sh(c, args, { cwd: wt })) : '';
+  if (rg.startsWith('stopped')) return { verdict: 'stopped', paths: [], other: [], reason: rg };
+  onStep('classify');
+  let generated = null;
+  try {
+    generated = generatedSet();
+  } catch {
+    generated = null;
+  }
+  /* latin1 keeps one character for each byte, so no decode can make two different files equal. */
+  const identity = (p) => identityOnly(p, sh('git', ['show', `HEAD:${p}`], { cwd: wt, encoding: 'latin1' }), readFileSync(path.join(wt, p), 'latin1'));
+  return planRegen(g('status', '--porcelain', '--untracked-files=all'), generated, identity);
 }
 function regenerate(wt, nowMs) {
   const g = (...args) => sh('git', args, { cwd: wt });
@@ -982,18 +1132,8 @@ function regenerate(wt, nowMs) {
     step = 'checkout';
     g('checkout', '-q', '--detach', 'origin/main');
     sha = g('rev-parse', 'HEAD').trim();
-    for (const s of REGEN_STEPS) {
-      step = `build ${s[0]}`;
-      sh(process.execPath, s, { cwd: wt, stdio: ['ignore', 'ignore', 'pipe'] });
-    }
-    step = 'classify';
-    let generated = null;
-    try {
-      generated = generatedSet();
-    } catch {
-      generated = null;
-    }
-    plan = planRegen(g('status', '--porcelain', '--untracked-files=all'), generated);
+    plan = buildAndPlan(wt, (name) => (step = name));
+    if (plan.verdict === 'stopped') return { result: plan.reason, sha };
     if (plan.verdict === 'current') return { result: 'current', sha };
     if (plan.verdict === 'refused') return { result: `refused: ${plan.reason}`, sha };
     step = 'commit';
@@ -2142,6 +2282,71 @@ function selftest() {
       eq(r.paths.join(','), 'OxyDex.html,docs/OxyDex.html', 'regen: it carries exactly the moved outputs');
       eq(planRegen('R  OxyDex.html -> X.html\n', genReal).verdict, 'refused', 'regen: a rename refuses');
     }
+    /* §6.4 step 4 — the pass carries the identity of the code, and never an answer. */
+    {
+      const H1 = '0123456789ab';
+      const H2 = 'ba9876543210';
+      const frag = (mh, out, old = H1) =>
+        JSON.stringify({ bundle: 'OxyDex.html', manifestHash: mh, fixtures: { a: { manifestHash: mh, outputHash: out }, b: { historical: true, manifestHash: old } } });
+      const fix = (mh, v) => `{"v":${v},"code":{"manifestHash":"${mh}","computeHash":"${mh}"}}`;
+      const F = 'provenance/OxyDex.json';
+      const U = 'uploads/x.node-export.json';
+      eq(identityOnly(F, frag(H1, 'aa'), frag(H2, 'aa')), true, 'identity: a fragment that moved only its bundle hash');
+      eq(identityOnly(F, frag(H1, 'aa'), frag(H2, 'bb')), false, 'identity: a moved outputHash is an answer');
+      eq(identityOnly(F, frag(H1, 'aa'), frag(H2, 'aa', H2)), false, 'identity: a historical record keeps the bundle that produced it');
+      eq(identityOnly(F, frag(H1, 'aa'), frag(null, 'aa')), false, 'identity: an absent hash is no identity value');
+      eq(identityOnly(F, frag(H1, 'aa'), '{'), false, 'identity: an unreadable fragment is no pass');
+      eq(identityOnly('provenance/index.json', frag(H1, 'aa'), frag(H2, 'aa')), null, 'identity: a ledger of no node holds none');
+      eq(identityOnly(U, fix(H1, 1), fix(H2, 1)), true, 'identity: a fixture that moved only its code block');
+      eq(identityOnly(U, fix(H1, 1), fix(H2, 2)), false, 'identity: a moved value in a fixture is an answer');
+      eq(identityOnly(U, fix(H1, 1), null), false, 'identity: an unread side is no pass');
+      eq(identityOnly('oxydex-dsp.js', 'a', 'b'), null, 'identity: a source holds none');
+      /* §6.4 step 2 — a PR may leave the identity out, and it may not write a wrong one. */
+      {
+        const H3 = 'aaaabbbbcccc';
+        const V = '111122223333';
+        const rec = (mh, o = {}) => ({ manifestHash: mh, inputs: ['open.csv'], outputHash: 'aa', ...o });
+        const doc = (mh, fixtures) => JSON.stringify({ bundle: 'OxyDex.html', manifestHash: mh, fixtures });
+        const closed = (mh, o = {}) => rec(mh, { inputs: ['closed.csv'], verifiedUnder: V, ...o });
+        const committed = (i) => i === 'open.csv';
+        const ask = (head, over = {}) => {
+          const j = JSON.parse(head);
+          return leaveIdentity(F, { head, base: doc(H1, { a: rec(H1), c: closed(H1) }), built: JSON.stringify({ ...j, manifestHash: H2 }), computeHash: V, committed, ...over });
+        };
+        const plain = doc(H1, { a: rec(H1), c: closed(H1), old: { historical: true, manifestHash: H3 } });
+        const good = JSON.parse(ask(plain).text || '{}');
+        eq([good.manifestHash, good.fixtures?.a.manifestHash, good.fixtures?.c.manifestHash].join(), [H2, H2, H2].join(), 'leave: the untouched identity becomes the built one');
+        eq(good.fixtures?.old.manifestHash, H3, 'leave: a historical record keeps its bundle');
+        eq(good.fixtures?.c.verifiedUnder, V, 'leave: the proof of a run is not written here');
+        eq(/the change wrote/.test(ask(doc(H3, { a: rec(H1) })).why), true, 'leave: a wrong hash that the change wrote refuses');
+        eq(/no build of the base/.test(ask(doc(H1, { a: rec(H3) })).why), true, 'leave: a wrong hash in one record refuses');
+        eq(!!ask(doc(H1, { a: rec(H2) })).text, true, 'leave: a record that already holds the built hash passes');
+        eq(!!ask(doc(H1, { a: rec(H1), n: rec(H1) })).text, true, 'leave: a new fixture on the base identity passes');
+        eq(!!ask(doc(H1, { a: rec(H1, { outputHash: 'bb' }) })).text, true, 'leave: a moved answer with a committed input passes, because the suite runs it');
+        eq(/c has no run under this code/.test(ask(plain, { computeHash: H3 }).why), true, 'leave: a closed fixture with no run under this code refuses');
+        eq(/c has no run/.test(ask(plain, { computeHash: null }).why), true, 'leave: an absent compute hash proves no run');
+        eq(/n has no run/.test(ask(doc(H1, { n: { manifestHash: H1, inputs: [] } })).why), true, 'leave: a fixture with no input owes a run');
+        eq(/base/.test(ask(plain, { base: null }).why), true, 'leave: an unread base refuses');
+        eq(/unreadable/.test(ask(plain, { base: '{' }).why), true, 'leave: a broken base refuses');
+        eq(/more than the identity/.test(ask(plain, { built: doc(H2, {}) }).why), true, 'leave: a build that drops a record refuses');
+        eq(buildFirstVerdict({ verdict: 'stale', paths: ['OxyDex.html'], other: [], identity: [F] }).line.includes(F), true, 'leave: the line names the fragment');
+        eq(buildFirstVerdict({ verdict: 'refused', paths: [], other: [F], reason: 'x', left: ['why it refused'] }).line.includes('why it refused'), true, 'leave: a refusal names its cause');
+      }
+      if (genReal) {
+        const says = (map) => (p) => (p in map ? map[p] : null);
+        const both = ` M OxyDex.html\n M ${F}\n M ${U}\n`;
+        const ok = planRegen(both, genReal, says({ [F]: true, [U]: true }));
+        eq(ok.verdict, 'stale', 'identity: the pass carries the two files with the bundle');
+        eq(ok.paths.join(','), `OxyDex.html,${F},${U}`, 'identity: and it names all three');
+        const no = planRegen(both, genReal, says({ [F]: true, [U]: false }));
+        eq(no.verdict, 'refused', 'identity: one moved answer refuses the whole pass');
+        eq(no.reason.includes(U) && !no.reason.includes(F) && /moved answer/.test(no.reason), true, 'identity: and the reason names that file only');
+        eq(planRegen(both, genReal).verdict, 'refused', 'identity: a caller with no reader refuses, as build-first does');
+        eq(planRegen(`?? ${U}\n`, genReal, () => true).verdict, 'refused', 'identity: a new fixture is an answer');
+        eq(planRegen(` D ${U}\n`, genReal, () => true).verdict, 'refused', 'identity: a deleted fixture is an answer');
+        eq(planRegen(' M oxydex-dsp.js\n', genReal, says({})).reason.includes('no build output'), true, 'identity: a source keeps its own reason');
+      }
+    }
     const S = 'a'.repeat(40);
     eq(regenDecision({ mainSha: null }).run, false, 'regen: unreadable main does not build');
     eq(regenDecision({ mainSha: S, last: { main: S } }).line, null, 'regen: a built sha is silent');
@@ -2160,6 +2365,8 @@ function selftest() {
     eq(REGEN_SUBJECT.startsWith('regen:'), true, 'regen: the subject carries the commit-shape prefix');
     eq(/^Rule 0: /.test(regenBody(['OxyDex.html'], S)), true, 'regen: the body opens with Rule 0');
     eq(/Fleet-Session: /.test(regenBody(['OxyDex.html'], S)), true, 'regen: the body carries the trailer');
+    eq(/identity of the code/.test(regenBody(['OxyDex.html', 'provenance/OxyDex.json'], S)), true, 'identity: the body says what moved in a fragment');
+    eq(/identity of the code/.test(regenBody(['OxyDex.html'], S)), false, 'identity: a body with bundles only makes no such claim');
   }
   /* BUILD-FIRST: a moved build output passes, a moved fragment refuses, an unread set cannot judge. */
   eq(buildFirstVerdict(planRegen('', new Set())).code, 0, 'build-first: a clean build passes');
@@ -2348,7 +2555,7 @@ if (isCliEntry(import.meta.url)) {
   if (flag('--selftest')) selftest();
   else if (flag('--print-install')) console.log(installText());
   else if (flag('--build-first')) {
-    const v = buildFirst(val('--worktree', process.cwd()));
+    const v = await buildFirst(val('--worktree', process.cwd()));
     console.log(v.line);
     process.exit(v.code);
   } else if (flag('--clean-worktree')) {
