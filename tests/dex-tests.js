@@ -30903,7 +30903,7 @@
           pts = [],
           eps = [];
         for (var m = 0; m < 400; m += 5) {
-          var v = wave(m, o.resp ? 15 : 60, o.resp ? 2 : 6);
+          var v = wave(m * (o.fast || 1), o.resp ? 15 : 60, o.resp ? 2 : 6);
           pts.push(o.resp ? { tMs: t0 + m * MIN + rt, brpm: v } : { tMs: t0 + m * MIN + rt, bpm: v });
           // Each sensor has its own small error, or a hat of three equal legs has nothing to solve.
           eps.push({ tMin: m, tMs: t0 + m * MIN + rt, rmssd: 40, hr: v + 0.4 * Math.sin(m * (node.length + node.charCodeAt(0))) });
@@ -30963,6 +30963,27 @@
       // 5 · a shift of 3 min moves less than a window, so the heart rate cannot tell.
       var small = run(pair().concat(mk('PpgDex', { eventSec: -180, rateSec: 0 })));
       T.eq('a shift of 3 min is reported as one that the heart rate cannot judge', small.applied.length + ' ' + (small.refused[0] || {}).reason, '0 heart-rate-cannot-tell');
+
+      // 5b · "better" is not "right": the events propose 54 min, and the heart rate is 40 min wrong.
+      var wrongSize = run(pair().concat(mk('PpgDex', { eventSec: -3240, rateSec: -2400 })));
+      T.eq('a shift of the wrong size is refused, although it improves the agreement', wrongSize.applied.length + ' ' + (wrongSize.refused[0] || {}).reason, '0 heart-rate-finds-another-shift');
+      var told = ((wrongSize.refused[0] || {}).rateTests || [])[0] || {};
+      T.ok('…and the test did read better after it', told.rAfter - told.rBefore >= 0.1 && told.ownBestSec === 2400, JSON.stringify(told));
+      // 5c · a true shift of one window or less is not applied, although the heart rate moved with it.
+      var tiny = run([mk('ECGDex', { fast: 4 }), mk('OxyDex', { fast: 4 }), mk('PpgDex', { eventSec: -300, rateSec: -300, fast: 4 })]);
+      T.eq('…and its test alone would confirm it', ((tiny.refused[0] || {}).rateTests || []).map((x) => x.says).join(), 'confirms,confirms');
+      T.eq('a true shift of 5 min is reported, not applied', tiny.applied.length + ' ' + (tiny.refused[0] || {}).reason, '0 heart-rate-cannot-tell');
+      // 5d · the search ends at 120 min, so a best shift there is no answer.
+      // The event fit proposes 90 min at most. A slow rate improves there, and it is best at 120 min.
+      var edge = run([mk('ECGDex', { fast: 0.3 }), mk('OxyDex', { fast: 0.3 }), mk('PpgDex', { eventSec: -5400, rateSec: -7200, fast: 0.3 })]);
+      T.eq(
+        'a best shift at the end of the search confirms nothing',
+        edge.applied.length + ' ' + (edge.refused[0] || {}).reason + ' ' + (((edge.refused[0] || {}).rateTests || [])[0] || {}).ownBestSec,
+        '0 heart-rate-cannot-tell 7200'
+      );
+
+      var atEdge = ((edge.refused[0] || {}).rateTests || [])[0] || {};
+      T.ok('…and the test did read better after it', atEdge.rAfter >= 0.5 && atEdge.rAfter - atEdge.rBefore >= 0.1, JSON.stringify(atEdge));
 
       // 6 · a CPAP machine has no heart rate. The pooled fit applies until a breathing rate contradicts it.
       var mates = function (o) {

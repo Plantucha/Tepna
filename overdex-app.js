@@ -123,8 +123,10 @@
     var why = {
       'heart-rate-contradicts-the-shift': 'the heart rates of the devices agree better without it',
       'breathing-rate-contradicts-the-shift': 'the breathing rates of the devices agree better without it',
-      'heart-rate-cannot-tell': 'the heart rates agree equally well with and without it',
-      'breathing-rate-cannot-tell': 'the breathing rates agree equally well with and without it',
+      'heart-rate-finds-another-shift': 'the heart rates agree best after a shift of another size',
+      'breathing-rate-finds-another-shift': 'the breathing rates agree best after a shift of another size',
+      'heart-rate-cannot-tell': 'the heart rates cannot decide',
+      'breathing-rate-cannot-tell': 'the breathing rates cannot decide',
       'nothing-can-test-the-shift': 'no heart rate or breathing rate on this night can test it'
     };
     return ((cs && cs.refused) || []).map(function (r) {
