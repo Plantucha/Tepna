@@ -48,8 +48,6 @@ queue_rules:
       # the heavy legs. A draft's deferred greens can never queue a PR.
       - check-success=full-run
 
-merge_queue:
-  mode: serial
 
 # Mergify starts the queue on its own only through `auto_merge_conditions`. Measured 2026-11-18 on
 # PR 5319: under a `pull_request_rules` queue action, Mergify reported "Merge queue is ready" and
