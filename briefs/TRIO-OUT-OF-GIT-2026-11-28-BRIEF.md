@@ -118,22 +118,22 @@ and no CI step. It does not stop the growth from more nights.
 ## 7 · What option A needs from the owner
 
 > **Not chosen.** The owner chose option C on 2026-11-29 (§9). §7 and §8 stay as the record of the
-> rejected option. Do not tick them.
+> rejected option. Their boxes became plain text on 2026-12-22, so a count of open boxes skips them.
 
-- [ ] The word to proceed with option A.
-- [ ] A new public repository, with its name, on the owner's account.
-- [ ] Push access to it for the fold timer's login.
-- [ ] A new fold unit, installed by the owner, after the PR that changes it merges.
+- **Not taken.** The word to proceed with option A.
+- **Not taken.** A new public repository, with its name, on the owner's account.
+- **Not taken.** Push access to it for the fold timer's login.
+- **Not taken.** A new fold unit, installed by the owner, after the PR that changes it merges.
 
 ## 8 · Work for option A after the owner's word (one PR each)
 
-- [ ] `tools/trio-fetch.mjs` and `uploads/trio.pin.json`, with a selftest and a `tepna.verdict/1`
+- **Not taken.** `tools/trio-fetch.mjs` and `uploads/trio.pin.json`, with a selftest and a `tepna.verdict/1`
       object for "the fetched tree equals the pinned tree hash".
-- [ ] The demo night moves to a tracked path, and `integrator-app.js` and the "Demo-inputs" gate follow.
-- [ ] `verify:trio-cache` fetches at the pin in CI.
-- [ ] The 49 tools read one resolver (`tools/corpus-reads.mjs` already exists), not a literal path.
-- [ ] The fold unit commits to the data repository and opens a pin PR in main.
-- [ ] `.gitignore` ignores `uploads/trio/` again, and a PR removes the tracked folds from HEAD.
+- **Not taken.** The demo night moves to a tracked path, and `integrator-app.js` and the "Demo-inputs" gate follow.
+- **Not taken.** `verify:trio-cache` fetches at the pin in CI.
+- **Not taken.** The 49 tools read one resolver (`tools/corpus-reads.mjs` already exists), not a literal path.
+- **Not taken.** The fold unit commits to the data repository and opens a pin PR in main.
+- **Not taken.** `.gitignore` ignores `uploads/trio/` again, and a PR removes the tracked folds from HEAD.
 
 ## 9 · Owner ruling 2026-11-29: option C, local NAS only
 
