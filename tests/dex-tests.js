@@ -180412,6 +180412,42 @@
       }
     );
 
+    /* Lark · study 2, round 2 — the scoring tool of the second breathing rate. The rows of the self-test are made up.
+       This group runs it, requires exit 0 and requires each named assertion to print as passed. */
+    group(
+      'Lark · breathing-rate round 2 — the scoring tool proves its estimator, line D, its status rule and its refusals on known answers',
+      'tools · verdict · breathing-rate-round2 · ppgdex-dsp · known-answer · §∅',
+      function (T) {
+        var probe = env.probeToolArgv;
+        if (!probe) {
+          T.skip('the selftest leg', 'Node-lane only (spawns the tool)');
+          return;
+        }
+        var NAMES = [
+          '12 epochs with a rate give their median',
+          '11 epochs with a rate give no rate and the reason',
+          'no epoch gives no rate, never a zero',
+          'line D is met when the new rate has the smaller error',
+          'line D is not met when the two rates have the same error',
+          'a record with one rate absent is out of the mean and in its count',
+          'the better rate passes the six lines',
+          'a rate with the bias of the shipped rate misses B and D',
+          'under 60 records is UNDERPOWERED',
+          'a belt rate on under half of the records is UNKNOWN',
+          'a guard gives UNKNOWN and never a pass',
+          'a different digest is a guard',
+          'a record count below 90 is a guard',
+          'a run needs the two stamp files',
+          'different code is named, file by file'
+        ];
+        var r = probe('tools/breathing-rate-round2.mjs', ['--selftest'], { timeoutMs: 120000 });
+        T.eq('tools/breathing-rate-round2.mjs --selftest exits 0', r.status, 0);
+        for (var i = 0; i < NAMES.length; i++) {
+          T.ok('prints as passed: ' + NAMES[i], r.out.indexOf('✓ ' + NAMES[i]) >= 0);
+        }
+      }
+    );
+
     group('Shrike MUT render survivors — glucodex cadence note, day count and AGP name what they did not measure', 'glucodex-render · render-harness · known-answer · §∅', function (T) {
       var GU = env.GLUUI;
       if (!(GU && GU.cadNote && GU.durText && GU.agpChart)) {
