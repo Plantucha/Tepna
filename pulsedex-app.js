@@ -1107,7 +1107,7 @@ altitude factor then sat at 1 without saying whether a height was entered at all
   // HRVDex: null below pNN50<1% (denominator collapse) or non-positive SDNN.
   const pnse = cPn >= 1 && cSd > 0 ? +(cRm / (cSd * (cPn / 100))).toFixed(4) : null;
   const otr = ans.psns && cPn ? +((ans.sns / ans.psns) * (100 / cPn)).toFixed(2) : null;
-  const rsa = +(sp.hf / (cMeanRR / 1000) ** 2).toFixed(2);
+  const rsa = sp.hf == null || !(cMeanRR > 0) ? null : +(sp.hf / (cMeanRR / 1000) ** 2).toFixed(2); // §∅ — a refused HF or mean interval gives no proxy, never 0
 
   progress(70, 'Advanced / research metrics…');
   /* A3 (Tern batch 69) — THE REFUSAL COVERS EVERY FIGURE OVER THE REFUSED SERIES. The whole-record

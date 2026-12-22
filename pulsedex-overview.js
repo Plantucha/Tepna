@@ -18,10 +18,9 @@ const _triCls = (g) => (g === 'ok' ? 'good' : g);
    concatenation hands it the STRING "null", which its own null test cannot catch. And a grade written as a bare
    comparison reads an absence as a BAND: `null < 150` is true, so a refused Baevsky SI graded
    GOOD, and an absent artifact share came out green as well. Measured over the seven unguarded
-   tiles: 2 green, 2 red, 3 amber, and `_kd` plus the explicit arms below return `neutral` for
-   all seven. `_kc` rises, `_kd` falls; both take the null first. */
+   tiles: 2 green, 2 red, 3 amber, and `pdBand`, `_kc` and the explicit arms below return
+   `neutral` for all seven. `pdBand` holds the limits; `_kc` is for a tile with none there. */
 const _kc = (v, good, warn) => (v == null ? 'neutral' : v > good ? 'good' : v > warn ? 'warn' : 'bad');
-const _kd = (v, good, warn) => (v == null ? 'neutral' : v < good ? 'good' : v < warn ? 'warn' : 'bad');
 const _kn = (v) => (v == null ? null : v + '');
 
 // ── profile inputs ───────────────────────────────────────────────────────────
@@ -265,9 +264,9 @@ function renderHeroPx(r) {
   else note = 'Marked autonomic strain — prioritise rest, sleep and downregulation.';
 
   const subs = [
-    { v: r.dispRm, fmt: (v) => v.toFixed(0), label: 'rMSSD', cls: (v) => (v > 35 ? 'ok' : v > 20 ? 'warn' : 'bad') },
-    { v: r.dispSd, fmt: (v) => v.toFixed(0), label: 'SDNN', cls: (v) => (v > 50 ? 'ok' : v > 35 ? 'warn' : 'bad') },
-    { v: r.stress, fmt: (v) => v.toFixed(0), label: 'Stress', cls: pdStressGrade },
+    { v: r.dispRm, fmt: (v) => v.toFixed(0), label: 'rMSSD', cls: (v) => pdBand('rmssd', v) },
+    { v: r.dispSd, fmt: (v) => v.toFixed(0), label: 'SDNN', cls: (v) => pdBand('sdnn', v) },
+    { v: r.stress, fmt: (v) => v.toFixed(0), label: 'Stress', cls: (v) => pdBand('stress', v) },
     { v: ari, fmt: (v) => v.toFixed(2), label: 'Recovery', cls: (v) => (v > 1 ? 'ok' : v > 0.85 ? 'warn' : 'bad') }
   ];
   let subsHtml = '';
@@ -364,12 +363,13 @@ function renderHrvBenchPx(r) {
   /* ∅ A refused rMSSD graded the whole card red. An ungraded card carries no status class at all,
      which is what absence looks like here — the `cv-neutral` value class does the same below. */
   const hold = pdGradeHold(r);
-  const sev = rm == null || hold ? '' : rm >= 35 ? 'proj-good' : rm >= 20 ? 'proj-warn' : 'proj-bad';
-  const vc = rm == null || hold ? '' : rm >= 35 ? 'proj-val-good' : rm >= 20 ? 'proj-val-warn' : 'proj-val-bad';
+  const rmC = hold ? 'neutral' : _triCls(pdBand('rmssd', rm));
+  const sev = rmC === 'neutral' ? '' : 'proj-' + rmC;
+  const vc = rmC === 'neutral' ? '' : 'proj-val-' + rmC;
   const f = (lbl, sub, val, unit, cls) =>
     `<div class="proj-factor"><span>${evBadge(lbl)}${lbl} <span style="opacity:.55">${sub}</span></span><span class="pf-val cv-${cls}">${val != null && !isNaN(val) ? val + ' ' + unit : '—'}</span></div>`;
-  const sdC = sd == null || hold ? 'neutral' : sd > 50 ? 'good' : sd > 35 ? 'warn' : 'bad';
-  const pnC = pn == null || hold ? 'neutral' : pn >= 15 ? 'good' : pn >= 3 ? 'warn' : 'bad';
+  const sdC = hold ? 'neutral' : _triCls(pdBand('sdnn', sd));
+  const pnC = hold ? 'neutral' : _triCls(pdBand('pnn50', pn));
   const st = (lbl, val, unit, cls) =>
     `<div class="proj-stat ps-${cls}"><span class="ps-label">${evBadge(lbl)}${lbl}</span><span class="ps-val">${val != null && !isNaN(val) ? val : '—'}<span class="ps-unit">${unit}</span></span></div>`;
   host.innerHTML =
@@ -380,9 +380,9 @@ function renderHrvBenchPx(r) {
     `<div class="proj-header"><span class="proj-icon">💓</span><span class="proj-title">HRV Bench · Time-Domain</span></div>` +
     `<div class="proj-main"><div class="proj-value ${vc}">${rm != null && !isNaN(rm) ? rm : '—'}</div><div class="proj-unit">ms · ${evBadge('rMSSD')}rMSSD (vagal tone)</div></div>` +
     `<div class="proj-waterfall">` +
-    f('rMSSD', 'norm 20–50 ms', rm, 'ms', rm == null || hold ? 'neutral' : rm >= 35 ? 'good' : rm >= 20 ? 'warn' : 'bad') +
-    f('SDNN', 'norm 50–100 ms', sd, 'ms', sdC) +
-    f('pNN50', 'norm ≥ 3 %', pn, '%', pnC) +
+    f('rMSSD', 'norm ' + pdNorm('rmssd') + ' ms', rm, 'ms', rmC) +
+    f('SDNN', 'norm ' + pdNorm('sdnn') + ' ms', sd, 'ms', sdC) +
+    f('pNN50', 'norm ' + pdNorm('pnn50') + ' %', pn, '%', pnC) +
     `</div>` +
     `<div class="proj-extra">` +
     st('Mean HR', hr != null && !isNaN(hr) ? Math.round(hr) : null, 'bpm', 'good') +
@@ -613,38 +613,38 @@ function renderKpiGridPx(r) {
      "vs prev" delta equal to the WHOLE current value, as if the earlier night had measured 0.
      `Number.isFinite` does not coerce. `cur` carries the same test for the same reason. */
   const D = (cur, key, inv) => (Number.isFinite(cur) && prev && Number.isFinite(prev[key]) ? { d: cur - prev[key], inv: !!inv } : null);
-  /* ∅ `_kc`, `_kd` and `_kn` live at module scope — one grader pair and one formatter. */
+  /* ∅ `_kc` and `_kn` live at module scope — one grader and one formatter. */
   const _kpn = r.longRec ? r.dispPn : r.pnn50;
   // MSX-32 — on a long record these three tiles print window medians, and those read no run window.
   const _kcut = (l) => (r.longRec && (l === 'SDNN' || l === 'rMSSD' || l === 'pNN50') ? '' : pdCutNote(r, l));
   const K = [
-    { l: 'HRV Score', v: r.hrv, s: 'vs prev', c: _kc(r.hrv, 45, 33), delta: D(r.hrv, 'hrv') },
-    { l: 'SDNN', v: _kn(r.dispSd), s: 'ms · 5-min', c: _kc(r.dispSd, 50, 35), delta: D(r.dispSd, 'sdnn'), u: 'ms' },
-    { l: 'rMSSD', v: _kn(r.dispRm), s: 'ms · parasymp.', c: _kc(r.dispRm, 35, 20), delta: D(r.dispRm, 'rmssd'), u: 'ms' },
-    { l: 'Stress', v: r.stress, s: 'HRV score', c: _triCls(pdStressGrade(r.stress)), delta: D(r.stress, 'stress', 1) },
-    { l: 'Energy', v: r.energy, s: 'HRV score', c: _kc(r.energy, 55, 35), delta: D(r.energy, 'energy') },
-    { l: 'Baevsky SI', v: r.si, s: '<150 normal', c: _kd(r.si, 150, 250) },
-    { l: 'LF/HF', v: r.lfhf, s: '0.5–2.0 optimal', c: r.lfhf == null ? 'neutral' : r.lfhf > 0.4 && r.lfhf < 2.5 ? 'good' : 'warn' },
+    { l: 'HRV Score', v: r.hrv, s: 'vs prev', c: _triCls(pdBand('hrv', r.hrv)), delta: D(r.hrv, 'hrv') },
+    { l: 'SDNN', v: _kn(r.dispSd), s: 'ms · 5-min', c: _triCls(pdBand('sdnn', r.dispSd)), delta: D(r.dispSd, 'sdnn'), u: 'ms' },
+    { l: 'rMSSD', v: _kn(r.dispRm), s: 'ms · parasymp.', c: _triCls(pdBand('rmssd', r.dispRm)), delta: D(r.dispRm, 'rmssd'), u: 'ms' },
+    { l: 'Stress', v: r.stress, s: 'HRV score', c: _triCls(pdBand('stress', r.stress)), delta: D(r.stress, 'stress', 1) },
+    { l: 'Energy', v: r.energy, s: 'HRV score', c: _triCls(pdBand('energy', r.energy)), delta: D(r.energy, 'energy') },
+    { l: 'Baevsky SI', v: r.si, s: pdNorm('si') + ' normal', c: _triCls(pdBand('si', r.si)) },
+    { l: 'LF/HF', v: r.lfhf, s: pdNorm('lfhf') + ' optimal', c: r.lfhf == null ? 'neutral' : _triCls(pdBand('lfhf', r.lfhf)) },
     { l: 'Recov Index', v: ari != null ? ari : '—', s: ariSub, c: ari == null ? 'neutral' : ari > 1 ? 'good' : ari > 0.85 ? 'warn' : 'bad' },
-    { l: 'Coherence', v: r.coherence, s: 'PulseDex-native', c: _kc(r.coherence, 60, 30) },
+    { l: 'Coherence', v: r.coherence, s: 'PulseDex-native', c: _triCls(pdBand('coherence', r.coherence)) },
     { l: 'SDNN Z', v: sdz != null ? sdz : '—', s: sdzSub, c: sdz == null ? 'neutral' : sdz > -0.5 ? 'good' : sdz > -1.5 ? 'warn' : 'bad' },
-    { l: 'SD1/SD2', v: r.sd1sd2, s: '0.25–0.5 typical', c: r.sd1sd2 == null ? 'neutral' : r.sd1sd2 > 0.2 && r.sd1sd2 < 0.5 ? 'good' : 'warn' },
+    { l: 'SD1/SD2', v: r.sd1sd2, s: pdNorm('sd1sd2') + ' typical', c: r.sd1sd2 == null ? 'neutral' : _triCls(pdBand('sd1sd2', r.sd1sd2)) },
     { l: 'HF n.u.', v: r.hfnu, s: 'parasympathetic %', c: _kc(r.hfnu, 35, 20) },
     { l: 'VO₂max Est', v: r.vo2adj, s: 'ml/kg/min', c: r.vo2adj == null ? 'neutral' : r.vo2adj >= 45 ? 'good' : r.vo2adj >= 40 ? 'warn' : 'bad' },
     /* SBP Est / DBP Est rows REMOVED 2026-06-21 (external-review WP-A) — cuffless BP from HRV. */
-    { l: 'ABS', v: r.abs, s: '−1=SNS +1=PSNS', c: _kc(r.abs, 0, -0.3) },
+    { l: 'ABS', v: r.abs, s: '−1=SNS +1=PSNS', c: _triCls(pdAbsGrade(r.abs)) },
     { l: 'Vagal Eff', v: vei, s: 'rMSSD/HR', c: _kc(vei, 0.55, 0.4) },
-    { l: 'EFC Ready', v: r.efc, s: 'readiness 0–100', c: _kc(r.efc, 60, 40) },
+    { l: 'EFC Ready', v: r.efc, s: 'readiness 0–100', c: _triCls(pdBand('efc', r.efc)) },
     { l: 'DFA α1', v: r.dfa1 == null ? '—' : r.dfa1, s: 'fractal scaling', c: r.dfa1 == null ? 'neutral' : r.dfa1 >= 0.9 && r.dfa1 <= 1.2 ? 'good' : r.dfa1 < 0.75 || r.dfa1 > 1.5 ? 'bad' : 'warn' },
     { l: 'SampEn', v: r.sampen == null ? '—' : r.sampen, s: 'complexity', c: r.sampen == null ? 'neutral' : r.sampen >= 1 ? 'good' : r.sampen >= 0.6 ? 'warn' : 'bad' },
     { l: 'Tri Index', v: r.triIdx, s: r.triIdxNorm === true ? 'geometric HRV' : 'geometric HRV · span < 20 min, ungraded', c: _triCls(triIdxGrade(r.triIdx, r.triIdxSpanMin)) },
     { l: 'Decel Cap', v: r.dc == null ? '—' : r.dc, s: 'ms · vagal', c: r.dc == null ? 'neutral' : r.dc >= 4.5 ? 'good' : r.dc >= 2.5 ? 'warn' : 'bad', u: 'ms' },
     { l: 'Resp Rate', v: r.respRate, s: 'br/min (RSA)', c: r.respRate == null ? 'neutral' : _triCls(pdRespGrade(r)) },
-    { l: 'pNN50', v: _kn(_kpn), s: 'beat-pair %', c: _kpn == null ? 'neutral' : _kpn >= 15 ? 'good' : _kpn >= 5 ? 'warn' : 'bad', u: '%' },
+    { l: 'pNN50', v: _kn(_kpn), s: 'beat-pair %', c: _triCls(pdBand('pnn50', _kpn)), u: '%' },
     { l: 'Coverage', v: _kn(r.coverage), s: 'data captured', c: r.coverage == null ? 'neutral' : r.coverage >= 95 ? 'good' : r.coverage >= 85 ? 'warn' : 'bad', u: '%' },
     { l: 'Artifacts', v: _kn(r.artifactPct), s: 'corrected', c: r.artifactPct == null ? 'neutral' : r.artifactPct < 2 ? 'good' : r.artifactPct < 8 ? 'warn' : 'bad', u: '%' }
   ];
-  if (r.longRec && r.sdann != null) K.push({ l: 'SDANN', v: r.sdann, s: 'long-recording', c: r.sdann > 50 ? 'good' : r.sdann > 30 ? 'warn' : 'bad', u: 'ms' });
+  if (r.longRec && r.sdann != null) K.push({ l: 'SDANN', v: r.sdann, s: 'long-recording', c: _triCls(pdBand('sdann', r.sdann)), u: 'ms' });
 
   // One pass over the built tiles, so a tile a later unit adds inherits the hold (the table's shape).
   const hold = pdGradeHold(r);
@@ -802,7 +802,7 @@ function toggleProfilePanel() {
 // expose for inline handlers + the cross-file surface (ESM-MIGRATION deep-3: overview is now an
 // ES module, so pulsedex-render / -app resolve these as bare globals through window at call time)
 Object.assign(window, {
-  PXKPI: { _kc, _kd, _kn, pxMomentum },
+  PXKPI: { _kc, _kn, pdBand, pxMomentum },
   onProfileInput,
   toggleProfilePanel,
   loadProfile,

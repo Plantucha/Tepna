@@ -4733,6 +4733,13 @@
       T.eq('a record with no cut states nothing', P.pdCutNote(with_({ beatsExcluded: 0 }), 'rMSSD'), '');
       var src = env.sources || {};
       if (src['pulsedex-render.js'] && src['pulsedex-overview.js'] && src['pulsedex-app.js']) {
+        // The page computes the RSA proxy on one line of calculate(); that shipped line runs here.
+        var rsaLine = (src['pulsedex-app.js'].match(/const rsa = [^;]+;/) || ['const rsa = "line not found";'])[0];
+        var rsaOf = new Function('sp', 'cMeanRR', rsaLine + ' return rsa;');
+        T.eq('an absent HF gives an absent RSA proxy, not 0 (Tern #19431)', rsaOf({ hf: null }, 1000), null);
+        T.eq('…and so does an absent mean interval', rsaOf({ hf: 595 }, null), null);
+        T.eq('CONTROL · an HF of 595 ms² at 1000 ms gives 595', rsaOf({ hf: 595 }, 1000), 595);
+        T.eq('CONTROL · a measured HF of 0 keeps its 0', rsaOf({ hf: 0 }, 1000), 0);
         T.ok(
           'the table and the KPI tiles print the note',
           /pdCutNote\(r, row\[0\]\)/.test(src['pulsedex-render.js']) && /_kcut\(k\.l\)/.test(src['pulsedex-overview.js']),
@@ -7835,7 +7842,7 @@
       );
       T.ok(
         'and grades absence NEUTRAL rather than red, since a threshold test on null is false',
-        /v == null \? 'neutral'/.test(rnd) && /== null \|\| hold \? 'neutral' :/.test(ovw) && /== null \|\| hold \? '' :/.test(ovw),
+        /v == null \|\| !Number\.isFinite\(\+v\)\) return 'neutral'/.test(rnd) && /hold \? 'neutral' : _triCls\(pdBand\('rmssd', rm\)\)/.test(ovw) && /rmC === 'neutral' \? '' :/.test(ovw),
         'absence still falls through a grade ternary'
       );
       T.ok(
@@ -8284,7 +8291,7 @@
        because a helper can be right while no tile calls it. */
     group('∅ PulseDex overview tiles — an absence is neutral, never a band', 'pulsedex-overview · absence · render-harness', function (T) {
       var K = env.PXKPI;
-      if (!K || typeof K._kc !== 'function' || typeof K._kd !== 'function' || typeof K._kn !== 'function') {
+      if (!K || typeof K._kc !== 'function' || typeof K.pdBand !== 'function' || typeof K._kn !== 'function') {
         T.skip(
           'env.PXKPI wired (the overview module executes in the render realm)',
           'Node-lane only (run-tests.mjs executes pulsedex-overview.js headless); the browser lane runs it in iframe rigs so it SKIPs'
@@ -8299,12 +8306,12 @@
         T.eq('a MEASURED zero keeps its grade — ABS at 0 is warn, not neutral', K._kc(0, 0, -0.3), 'warn');
 
         // ── the descending grader, which the Baevsky SI tile needs ──
-        T.eq('_kd returns neutral for a null', K._kd(null, 150, 250), 'neutral');
-        T.eq('_kd returns neutral for an undefined', K._kd(undefined, 150, 250), 'neutral');
-        T.eq('CONTROL · _kd still grades a measured SI below the good cut', K._kd(100, 150, 250), 'good');
-        T.eq('CONTROL · _kd still grades a measured SI between the cuts', K._kd(200, 150, 250), 'warn');
-        T.eq('CONTROL · _kd still grades a measured SI above the warn cut', K._kd(300, 150, 250), 'bad');
-        T.eq('a MEASURED zero keeps its grade — an SI of 0 is good, not neutral', K._kd(0, 150, 250), 'good');
+        T.eq('pdBand returns neutral for a null', K.pdBand('si', null), 'neutral');
+        T.eq('pdBand returns neutral for an undefined', K.pdBand('si', undefined), 'neutral');
+        T.eq('CONTROL · pdBand still grades a measured SI below the good cut', K.pdBand('si', 100), 'ok');
+        T.eq('CONTROL · pdBand still grades a measured SI between the cuts', K.pdBand('si', 200), 'warn');
+        T.eq('CONTROL · pdBand still grades a measured SI above the warn cut', K.pdBand('si', 300), 'bad');
+        T.eq('a MEASURED zero keeps its grade — an SI of 0 is good, not neutral', K.pdBand('si', 0), 'ok');
         T.ok('the mechanism the raw form had: a null compares below the good cut', null < 150, 'null < 150 evaluates ' + (null < 150));
 
         // ── the formatter ──
@@ -8320,9 +8327,9 @@
           T.skip('the overview source', 'sources not provided in this runner');
         } else {
           T.ok('ANTI-VACUITY · the KPI array is in the source this leg reads', ovw.indexOf("l: 'Baevsky SI'") > 0, 'the SI tile sits at offset ' + ovw.indexOf("l: 'Baevsky SI'"));
-          T.ok('the Baevsky SI tile grades through _kd', /c: _kd\(r\.si, 150, 250\)/.test(ovw), (ovw.match(/c: _kd\(r\.si[^)]*\)/) || ['no _kd call on the SI tile'])[0]);
+          T.ok('the Baevsky SI tile grades through pdBand', /c: _triCls\(pdBand\('si', r\.si\)\)/.test(ovw), 'no pdBand call on the SI tile');
           T.ok('the HF n.u. tile grades through _kc', /c: _kc\(r\.hfnu, 35, 20\)/.test(ovw), (ovw.match(/c: _kc\(r\.hfnu[^)]*\)/) || ['no _kc call on the HF n.u. tile'])[0]);
-          T.ok('the ABS tile grades through _kc', /c: _kc\(r\.abs, 0, -0\.3\)/.test(ovw), (ovw.match(/c: _kc\(r\.abs[^)]*\)/) || ['no _kc call on the ABS tile'])[0]);
+          T.ok('the ABS tile grades through pdAbsGrade', /c: _triCls\(pdAbsGrade\(r\.abs\)\)/.test(ovw), 'no pdAbsGrade call on the ABS tile');
           T.ok('the LF/HF tile takes the null first', /c: r\.lfhf == null \? 'neutral'/.test(ovw), (ovw.match(/c: r\.lfhf == null \? '\w+'/) || ['no null arm on the LF/HF tile'])[0]);
           T.ok('the Resp Rate tile takes the null first', /c: r\.respRate == null \? 'neutral'/.test(ovw), (ovw.match(/c: r\.respRate == null \? '\w+'/) || ['no null arm on the Resp Rate tile'])[0]);
           T.ok('the Coverage tile takes the null first', /c: r\.coverage == null \? 'neutral'/.test(ovw), (ovw.match(/c: r\.coverage == null \? '\w+'/) || ['no null arm on the Coverage tile'])[0]);
@@ -176668,6 +176675,34 @@
             );
             T.eq('PULSE-2 · …and in the tile', [11, 12, 20, 21].map((v) => page({ respRate: v }).tile('Resp Rate')).join(' '), 'warn good good warn');
             T.eq('PULSE-2 · an absent breath rate stays neutral in both', [page({ respRate: null }).row('Resp Rate')[4], page({ respRate: null }).tile('Resp Rate')].join(' '), 'neutral neutral');
+
+            // ── #19413 · one limit pair per metric: the table and the tile grade one value alike ──
+            [
+              ['hrv', 'hrv', 'HRV Score', 'HRV Score', '≥45', [45, 34, 32]],
+              ['sdnn', 'dispSd', 'SDNN', 'SDNN', '≥50', [50, 35, 32]],
+              ['rmssd', 'dispRm', 'rMSSD', 'rMSSD', '≥35', [35, 32, 19]],
+              ['energy', 'energy', 'Energy est', 'Energy', '≥60', [60, 57, 38]],
+              ['coherence', 'coherence', 'Coherence', 'Coherence', '≥50', [50, 40, 29]],
+              ['si', 'si', 'Baevsky SI', 'Baevsky SI', '≤150', [150, 200, 220]]
+            ].forEach(function (m) {
+              var at = m[5].map(function (v) {
+                var o = {};
+                o[m[0]] = v;
+                o[m[1]] = v;
+                return page(o);
+              });
+              T.eq('#19413 · ' + m[2] + ' at ' + m[5].join(', ') + ' in the table', at.map((g) => g.row(m[2])[4]).join(' '), 'ok warn bad');
+              T.eq('#19413 · …and in the tile', at.map((g) => g.tile(m[3])).join(' '), 'good warn bad');
+              var gone = {};
+              gone[m[0]] = null;
+              gone[m[1]] = null;
+              var g0 = page(gone);
+              T.eq('#19413 · an absent ' + m[2] + ' is neutral in both', [g0.row(m[2])[4], g0.tile(m[3])].join(' '), 'neutral neutral');
+              T.eq('#19413 · …and the table prints that limit', at[0].row(m[2])[3], m[4]);
+            });
+            T.eq('#19413 · an ABS of 0.9 is off balance in the tile and in the table', [page({ abs: 0.9 }).tile('ABS'), page({ abs: 0.9 }).row('ABS')[4]].join(' '), 'bad bad');
+            T.eq('#19413 control · an ABS of 0 is in balance in both', [page({ abs: 0 }).tile('ABS'), page({ abs: 0 }).row('ABS')[4]].join(' '), 'good ok');
+            T.eq('#19413 · an LF/HF of 0.45 is outside the printed 0.5–2, and 0.5 is inside', [0.45, 0.5].map((v) => page({ lfhf: v }).tile('LF/HF')).join(' '), 'warn good');
 
             // ── PULSE-3 · a refusal names its own cause, and a corrected series earns no tier ──
             var noteOf = function (why) {

@@ -381,19 +381,44 @@ function pdNotScored(reason) {
     return { tier: 'Not scored · the recording is not one continuous stretch', note: 'This recording is not one continuous stretch, so no whole-record readiness score stands.' };
   return { tier: 'Not scored · ' + String(reason || 'no score was published'), note: 'No whole-record readiness score was published for this reading' + (reason ? ' (' + String(reason) + ').' : '.') };
 }
-/* JAY-PULSE-2 — ONE LIMIT PAIR PER METRIC, and the Normal cell prints the pair the grade reads.
-   Stress printed <50 and graded at 45/60 in the table and 45/65 in the tile; the breath rate printed
-   12–20 and graded at 10–22 and 10–20. */
-const PD_STRESS_OK = 45;
-const PD_STRESS_WARN = 60;
-const PD_RESP_LO = 12;
-const PD_RESP_HI = 20;
-function pdStressGrade(v) {
-  return v == null ? 'neutral' : v <= PD_STRESS_OK ? 'ok' : v <= PD_STRESS_WARN ? 'warn' : 'bad';
+/* JAY-PULSE-2 · #19413 — ONE LIMIT PAIR PER METRIC. The hero, the bench card, the tiles and the table
+   each held their own literals, so one value took two bands on one page: an SDNN of 32 ms was amber in
+   the table and red in the hero. Every surface grades here, and the table prints `norm` from here.
+   `up`: ok at or above the first limit, warn at or above the second. `down`: ok at or below the first.
+   `in`: ok inside the first pair, warn outside it (no worse band is claimed). */
+const PD_BANDS = {
+  hrv: { dir: 'up', ok: 45, warn: 33 },
+  sdnn: { dir: 'up', ok: 50, warn: 35 },
+  rmssd: { dir: 'up', ok: 35, warn: 20 },
+  pnn50: { dir: 'up', ok: 15, warn: 5 },
+  sdann: { dir: 'up', ok: 50, warn: 30 },
+  energy: { dir: 'up', ok: 60, warn: 40 },
+  coherence: { dir: 'up', ok: 50, warn: 30 },
+  efc: { dir: 'up', ok: 60, warn: 40 },
+  stress: { dir: 'down', ok: 45, warn: 60 },
+  si: { dir: 'down', ok: 150, warn: 200 },
+  resp: { dir: 'in', ok: 12, warn: 20 },
+  lfhf: { dir: 'in', ok: 0.5, warn: 2 },
+  sd1sd2: { dir: 'in', ok: 0.25, warn: 0.5 }
+};
+function pdBand(id, v) {
+  const b = PD_BANDS[id];
+  if (v == null || !Number.isFinite(+v)) return 'neutral';
+  if (b.dir === 'in') return v >= b.ok && v <= b.warn ? 'ok' : 'warn';
+  if (b.dir === 'down') return v <= b.ok ? 'ok' : v <= b.warn ? 'warn' : 'bad';
+  return v >= b.ok ? 'ok' : v >= b.warn ? 'warn' : 'bad';
+}
+function pdNorm(id) {
+  const b = PD_BANDS[id];
+  return b.dir === 'in' ? b.ok + '–' + b.warn : (b.dir === 'down' ? '≤' : '≥') + b.ok;
+}
+/* The Autonomic Balance Score is two-sided: 0 is the balance point, and the tile graded every value
+   above 0 as good. */
+function pdAbsGrade(v) {
+  return v == null ? 'neutral' : Math.abs(v) <= 0.3 ? 'ok' : Math.abs(v) <= 0.6 ? 'warn' : 'bad';
 }
 function pdRespGrade(r) {
-  if (r.respRate == null) return 'neutral';
-  return (r.pb && r.pb.strong) || r.respRate < PD_RESP_LO || r.respRate > PD_RESP_HI ? 'warn' : 'ok';
+  return r.respRate != null && r.pb && r.pb.strong ? 'warn' : pdBand('resp', r.respRate);
 }
 /* JAY-PULSE-4 — THE INTEGRITY VERDICT READS EVERY LOSS, not the corrected beats alone. A record that
    lost 30 % of its rows before the cleaner read "clean signal" and "Health 100 OK". With no clock the
@@ -427,7 +452,7 @@ function renderTable(r) {
   const sc = (v, ok, warn) => (v == null ? 'neutral' : v >= ok ? 'ok' : v >= warn ? 'warn' : 'bad');
   const hrStat = (v) => (v < 35 ? 'bad' : v <= 80 ? 'ok' : v <= 95 ? 'warn' : 'bad'); // low resting/sleep HR is GOOD
   const hold = pdGradeHold(r);
-  const sdnnRange = r.longRec ? 'long-rec' : '≥50';
+  const sdnnRange = r.longRec ? 'long-rec' : pdNorm('sdnn');
   /* F1 (Tern batch 151) — the window tally the trend caption prints, read here as well. The chart
      section hides below three published windows, and the caption hid with it, so a 54 s reading
      said `2 × 5-min windows` and named no refusal. The Duration row states the same tally whether
@@ -458,13 +483,13 @@ function renderTable(r) {
     ['Mean RR', r.meanRR, 'ms', '700–1100', 'neutral', 'Average RR interval'],
     ['Median RR', r.median, 'ms', '700–1100', 'neutral', '50th percentile RR'],
     ['HR', r.hr, 'bpm', '40–80', hrStat(r.hr), 'Mean HR (lower at rest/sleep is better)'],
-    ['SDNN', r.sdnn, 'ms', sdnnRange, r.longRec ? 'neutral' : sc(r.sdnn, 50, 30), r.longRec ? 'Whole-night spread — use SDANN / SDNN-index instead' : 'Total HRV spread'],
-    ['rMSSD', r.rmssd, 'ms', '≥30', sc(r.rmssd, 30, 20), 'Parasympathetic HRV'],
-    ['pNN50', r.pnn50, '%', '≥15', sc(r.pnn50, 15, 5), 'Beat-to-beat variability'],
+    ['SDNN', r.sdnn, 'ms', sdnnRange, r.longRec ? 'neutral' : pdBand('sdnn', r.sdnn), r.longRec ? 'Whole-night spread — use SDANN / SDNN-index instead' : 'Total HRV spread'],
+    ['rMSSD', r.rmssd, 'ms', pdNorm('rmssd'), pdBand('rmssd', r.rmssd), 'Parasympathetic HRV'],
+    ['pNN50', r.pnn50, '%', pdNorm('pnn50'), pdBand('pnn50', r.pnn50), 'Beat-to-beat variability'],
     ['NN50', r.nn50, 'count', '—', 'neutral', 'Pairs with |diff|>50ms'],
     ...(r.longRec
       ? [
-          ['SDANN', r.sdann == null ? '—' : r.sdann, 'ms', '≥50', r.sdann == null ? 'neutral' : sc(r.sdann, 50, 30), 'SD of 5-min mean-RR (long-recording index)'],
+          ['SDANN', r.sdann == null ? '—' : r.sdann, 'ms', pdNorm('sdann'), pdBand('sdann', r.sdann), 'SD of 5-min mean-RR (long-recording index)'],
           ['SDNN index', r.sdnnIdx == null ? '—' : r.sdnnIdx, 'ms', '≥40', r.sdnnIdx == null ? 'neutral' : sc(r.sdnnIdx, 40, 25), 'Mean of 5-min SDNNs (long-recording index)']
         ]
       : []),
@@ -503,24 +528,17 @@ function renderTable(r) {
        why. The note names the source, as the Baevsky SI and DFA rows already do. A refused
        representative rMSSD gives a null here, which is the refusal travelling with its source. */
     ['ln(rMSSD)', r.lnrmssd, '—', '≥3.5', r.lnrmssd == null ? 'neutral' : r.lnrmssd >= 3.5 ? 'ok' : r.lnrmssd >= 3.1 ? 'warn' : 'bad', 'Log-RMSSD readiness' + (r.longRec ? ' · rep. window' : '')],
-    [
-      'Baevsky SI',
-      r.si != null ? r.si : '—',
-      'a.u.',
-      '<150',
-      r.si == null ? '' : r.si < 150 ? 'ok' : r.si < 200 ? 'warn' : 'bad',
-      'Stress index AMo/(2·Mo·MxDMn) · Mo & MxDMn in seconds' + (r.longRec ? ' · rep. window' : '')
-    ],
+    ['Baevsky SI', r.si != null ? r.si : '—', 'a.u.', pdNorm('si'), pdBand('si', r.si), 'Stress index AMo/(2·Mo·MxDMn) · Mo & MxDMn in seconds' + (r.longRec ? ' · rep. window' : '')],
     // SBP est / DBP est / HTN Pattern rows REMOVED 2026-06-22 (DEX-SUITE-EXTERNAL-REVIEW-v2 §🔴):
     // HRV→BP has no validity and these rendered unbadged after their registry entries were dropped.
     ['VO₂ base', r.vo2base == null ? '—' : r.vo2base, 'ml/kg/min', '—', 'neutral', 'Uth–Sørensen HR ratio'],
     ['VO₂ adj', r.vo2adj == null ? '—' : r.vo2adj, 'ml/kg/min', '—', 'neutral', 'HRV-adjusted VO₂ proxy'],
     ['VO₂ GT', r.vo2gt || '—', 'ml/kg/min', 'lab', 'neutral', 'Ground truth (if entered)'],
-    ['Stress est', r.stress, '0–100', '≤' + PD_STRESS_OK, pdStressGrade(r.stress), 'Welltory-style estimate'],
-    ['HRV Score', r.hrv, '0–100', '>50', sc(r.hrv, 50, 35), 'Welltory-style estimate'],
-    ['Energy est', r.satE ? '100 (max)' : r.energy, '0–100', '>60', sc(r.energy, 60, 40), 'Welltory-style estimate' + (r.satE ? ' · saturated (off-scale)' : '')],
+    ['Stress est', r.stress, '0–100', pdNorm('stress'), pdBand('stress', r.stress), 'Welltory-style estimate'],
+    ['HRV Score', r.hrv, '0–100', pdNorm('hrv'), pdBand('hrv', r.hrv), 'Welltory-style estimate'],
+    ['Energy est', r.satE ? '100 (max)' : r.energy, '0–100', pdNorm('energy'), pdBand('energy', r.energy), 'Welltory-style estimate' + (r.satE ? ' · saturated (off-scale)' : '')],
     ['Focus est', r.focus, '0–100', '>55', sc(r.focus, 55, 35), 'Welltory-style estimate'],
-    ['Coherence', r.coherence, '0–100', '>50', sc(r.coherence, 50, 30), 'Welltory-style estimate'],
+    ['Coherence', r.coherence, '0–100', pdNorm('coherence'), pdBand('coherence', r.coherence), 'Welltory-style estimate'],
     ['ANS SNS', _ansTxt(r.sns), '0–100', '<40', r.sns == null ? 'neutral' : r.sns <= 40 ? 'ok' : r.sns <= 60 ? 'warn' : 'bad', 'Sympathetic activation'],
     [
       'ANS PSNS',
@@ -532,9 +550,9 @@ function renderTable(r) {
     ],
     ['SNS bal', _ansTxt(r.snsBal), 'ratio', '<1.5', 'neutral', 'LF/HF-based sympathetic ratio'],
     ['PSNS bal', _ansTxt(r.psnsBal), 'ratio', '>0.7', 'neutral', 'HF/LF-based parasympathetic'],
-    ['EFC Readiness', r.efc, '0–100', '>60', sc(r.efc, 60, 40), 'Energy×0.4+Focus×0.3+Coh×0.3'],
+    ['EFC Readiness', r.efc, '0–100', pdNorm('efc'), pdBand('efc', r.efc), 'Energy×0.4+Focus×0.3+Coh×0.3'],
     ['Cardiac CRS', r.crs != null ? r.crs : '—', 'a.u.', '>0.05', r.crs == null ? '' : r.crs >= 0.05 ? 'ok' : r.crs >= 0.02 ? 'warn' : 'bad', '(Coh·rMSSD·pNN50)/Stress×1000'],
-    ['ABS', r.abs != null ? r.abs : '—', '−1..+1', '~0', r.abs == null ? '' : Math.abs(r.abs) <= 0.3 ? 'ok' : Math.abs(r.abs) <= 0.6 ? 'warn' : 'bad', 'Autonomic Balance Score'],
+    ['ABS', r.abs != null ? r.abs : '—', '−1..+1', '~0', pdAbsGrade(r.abs), 'Autonomic Balance Score'],
     ['Stress-Focus', r.sfg, 'pts', '≈0', r.sfg == null ? 'neutral' : Math.abs(r.sfg) <= 10 ? 'ok' : Math.abs(r.sfg) <= 25 ? 'warn' : 'bad', 'Stress−Focus gap'],
     ['Focus Effic', r.fe, 'a.u.', '>0.3', sc(r.fe, 0.3, 0.15), 'Focus/(SNS+1)'],
     ['PNS Effic', r.pnse === null ? '—' : r.pnse, 'a.u.', '<4', r.pnse === null ? 'neutral' : r.pnse < 4 ? 'ok' : r.pnse < 7 ? 'warn' : 'bad', 'rMSSD/(SDNN·pNN50)'],
@@ -545,7 +563,7 @@ function renderTable(r) {
       'Resp Rate',
       r.respRate,
       'br/min',
-      PD_RESP_LO + '–' + PD_RESP_HI,
+      pdNorm('resp'),
       pdRespGrade(r),
       r.pb && r.pb.strong
         ? 'From HF spectral peak (RSA) — ⚠ periodic breathing detected: the dominant HR oscillation is sub-HF (PB/CSR), so this RSA-derived resp rate is unreliable'
@@ -1122,7 +1140,9 @@ Object.assign(window, {
   pdGradeHold,
   pdShortReading,
   pdNotScored,
-  pdStressGrade,
+  pdBand,
+  pdNorm,
+  pdAbsGrade,
   pdRespGrade,
   pdKeptPct,
   pdKeptGrade,
