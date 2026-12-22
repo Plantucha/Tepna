@@ -109752,6 +109752,16 @@
           });
           return out;
         };
+        // XN-8 · the CVHR card of a long record. `reset` clears the elements, so a card that nothing wrote has no display.
+        var hrs = [];
+        for (var hi = 0; hi < 40; hi++) hrs.push(60 + (hi % 3));
+        var cvhrCard = function (block) {
+          caps({ longRec: true, ambulatory: false, cvhr: block });
+          var st = (els.cvhrCard || { style: {} }).style;
+          return st.display === undefined ? 'not reached' : st.display;
+        };
+        T.eq('XN-8 · CONTROL a long record with a CVHR block draws the card', cvhrCard({ hrSeries: hrs, events: [], index: 0 }), 'block');
+        T.eq('XN-8 · a long record with no CVHR block hides the card (the render stopped there)', cvhrCard(undefined), 'none');
         /* Batch 156 S1 moved the word: this `ctrl` is a 60 s record, so `dispRm` and `dispHr` ARE the
            whole-record values and the caption now says so. Each leg below still reads the UNIT beside a
            measured value, and no unit beside a dash, which is what EK-1 pinned. */
