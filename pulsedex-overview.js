@@ -184,6 +184,18 @@ const pxSpanTxt = (rws) => {
    night counted as several days. The fit now reads each row's own `tMs` in days. A row with no stamp,
    or with no finite lnRMSSD, leaves the fit. Under 4 placed rows, or over a span of 0, there is no
    slope, so the answer is null. The chip prints the count and the span beside its arrow. */
+/* JAY-HRV-3 — the rule of `slopeDirection` in hrvdex-dsp.js: 1 or −1 when |slope| / SE passes the
+   two-sided 5 % point of Student's t at n − 2 degrees of freedom, 0 when it does not, and null when
+   the table holds no point for the count. The window holds 14 rows at most. */
+const PX_T_975 = [12.706, 4.303, 3.182, 2.776, 2.571, 2.447, 2.365, 2.306, 2.262, 2.228, 2.201, 2.179];
+const pxSlopeDirection = (pts, slope, mx, my, sxx) => {
+  const tCrit = PX_T_975[pts.length - 3];
+  if (tCrit === undefined || !Number.isFinite(slope)) return null;
+  if (Math.abs(slope) * Math.sqrt(sxx) < 1e-9) return 0;
+  const sse = pts.reduce((s, p) => s + (p.y - my - slope * (p.x - mx)) ** 2, 0);
+  const se = Math.sqrt(sse / (pts.length - 2) / sxx);
+  return Math.abs(slope) > tCrit * se ? Math.sign(slope) : 0;
+};
 const pxMomentum = (rws) => {
   const pts = [];
   for (const r of rws || []) {
@@ -200,7 +212,7 @@ const pxMomentum = (rws) => {
     de += (p.x - mx) ** 2;
   }
   if (!(de > 0)) return null;
-  return { slopePerDay: nu / de, n: pts.length, spanDays: pxSpanDays(pts) };
+  return { slopePerDay: nu / de, dir: pxSlopeDirection(pts, nu / de, mx, my, de), n: pts.length, spanDays: pxSpanDays(pts) };
 };
 
 /* ONE RATIO, ONE NAME (owner 2026-12-23, #19919). The hero called it "Recovery" and the tile "Recov
@@ -261,10 +273,9 @@ function renderHeroPx(r) {
   if (hist && hist.rows.length >= 4) {
     const mo = pxMomentum(hist.rows.slice(-14));
     if (mo) {
-      const mom = mo.slopePerDay;
-      const c = mom > 0.002 ? 'ok' : mom > -0.01 ? 'warn' : 'bad';
-      const a = mom > 0.002 ? '↗' : mom > -0.01 ? '→' : '↘';
-      const t = mom > 0.002 ? 'HRV trending up' : mom > -0.01 ? 'HRV holding steady' : 'HRV trending down';
+      const c = mo.dir === 1 ? 'ok' : mo.dir === -1 ? 'bad' : 'neutral';
+      const a = mo.dir === 1 ? '↗' : mo.dir === -1 ? '↘' : '→';
+      const t = mo.dir === 1 ? 'HRV trending up' : mo.dir === -1 ? 'HRV trending down' : 'No clear HRV trend';
       chips += `<div class="readiness-zone-chip ${c}">${a} ${t} · ${mo.n} meas/${mo.spanDays}d</div>`;
     }
     /* Measurements in the last 14 rows under 90 % of the mean of the whole log, over the span those rows

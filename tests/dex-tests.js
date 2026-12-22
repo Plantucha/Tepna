@@ -2491,6 +2491,39 @@
           ]);
           H.ingestGangliorJSON(envs, { replace: true });
           T.eq('the dated envelope enters', (env.HRVDex.allRows || []).length, 1);
+          /* JAY-HRV-1 — the status line names the rows that the reader lost */
+          var said = [];
+          env.HRVDex.setHooks({
+            setStatus: function (s) {
+              said.push(String(s));
+            },
+            setProgress: function () {},
+            rerender: function () {},
+            inferFromData: function () {}
+          });
+          var last = function (rows, opts) {
+            said.length = 0;
+            H.commitRows(rows, opts);
+            return said[said.length - 1] || '';
+          };
+          var rider = function (n) {
+            var rows = [mk(11, 0, null)];
+            rows.rowsDropped = { total: n, short: 0, stamp: n, fields: 0 };
+            return rows;
+          };
+          T.ok('the import line names 10 lost rows', /Added 1 measurement · 10 rows the reader could not use —/.test(last(rider(10), { replace: true })), said.join(' | '));
+          T.ok('…and one lost row in the singular', / · 1 row the reader could not use —/.test(last(rider(1), { replace: true })), said.join(' | '));
+          T.ok('CONTROL · a clean file adds no words', /Added 1 measurement — 1 total/.test(last(rider(0), { replace: true })), said.join(' | '));
+          T.ok('an import with no counter says that the count is unknown', /drop count unknown for this session/.test(last([mk(11, 0, null)], { replace: true })), said.join(' | '));
+          T.ok(
+            'the Restored line says that the count is unknown',
+            /Restored 1 .*drop count unknown for this session/.test(last([mk(11, 0, null)], { replace: true, restored: true })),
+            said.join(' | ')
+          );
+          var none = [];
+          none.rowsDropped = { total: 3, short: 0, stamp: 3, fields: 0 };
+          T.ok('a file with no usable row names its lost rows', /No valid measurements.* · 3 rows the reader could not use/.test(last(none, { replace: true })), said.join(' | '));
+          H.ingestGangliorJSON(envs, { replace: true });
           T.eq(
             '∅ the undated envelope is counted under stamp, never dropped silently (D2)',
             JSON.stringify(env.HRVDex.allRows && env.HRVDex.allRows.rowsDropped),
@@ -8839,6 +8872,30 @@
       T.eq('PX-3 M2 · an unstamped row leaves the fit', K.pxMomentum(rows.concat([{ tMs: NaN, rmssd: 10 }])).n, 5);
       T.eq('PX-3 M2 · four rows at one stamp have no slope', K.pxMomentum([0, 1, 2, 3].map((k) => ({ tMs: T0, rmssd: 40 + k }))), null);
       T.eq('PX-3 M2 control · three placed rows are under the floor', K.pxMomentum(rows.slice(2)), null);
+      /* JAY-HRV-3 — the PulseDex chip reads the same tested direction as HRVDex */
+      T.eq('a rise inside its own noise has no direction', mo.dir, 0);
+      var day = function (ys) {
+        return ys.map(function (y, k) {
+          return { tMs: T0 + k * D, rmssd: Math.exp(y) };
+        });
+      };
+      var cases = [
+        [1, 2, 2, 4, 3],
+        [1, 2, 2, 4, 4],
+        [4, 4, 2, 2, 1],
+        [3, 3, 3, 3, 3]
+      ];
+      T.eq(
+        'known answers · none, up, down, none',
+        cases.map((y) => K.pxMomentum(day(y)).dir),
+        [0, 1, -1, 0]
+      );
+      if (env.HRVDex && env.HRVDex._bare && typeof env.HRVDex._bare.slopeDirection === 'function')
+        T.eq(
+          '…and HRVDex answers the same for each',
+          cases.map((y) => env.HRVDex._bare.slopeDirection([0, 1, 2, 3, 4], y)),
+          [0, 1, -1, 0]
+        );
     });
 
     /* ── §U3 THE MID-FILE SEAM ────────────────────────────────────────────────────────────────────
@@ -90189,6 +90246,54 @@
       T.ok('…with no slope under the five-day floor', Number.isNaN(three[2].d_hrv_momentum), 'got ' + three[2].d_hrv_momentum);
       T.eq('a window with no rMSSD day has a null count', noRm[0].d_hrv_momentum_n, null);
 
+      /* JAY-HRV-3 — a slope is a trend only against its own standard error */
+      T.eq('six rising days with no scatter are a rise', six[5].d_hrv_momentum_dir, 1);
+      var fall = days(6, function (i) {
+        return { _rmssd: 60 - 4 * i };
+      });
+      T.eq('…and six falling days are a fall', fall[5].d_hrv_momentum_dir, -1);
+      var flat = days(6, function () {
+        return { _rmssd: 43.7 };
+      });
+      T.eq('six equal days have no direction', flat[5].d_hrv_momentum_dir, 0);
+      T.eq('under the five-day floor the direction is null', three[2].d_hrv_momentum_dir, null);
+      var noisy = days(8, function (i) {
+        return { _rmssd: [40, 62, 38, 60, 41, 65, 39, 63][i] };
+      });
+      T.ok('a slope above 0 inside its own noise is not a rise', noisy[7].d_hrv_momentum > 0 && noisy[7].d_hrv_momentum_dir === 0, noisy[7].d_hrv_momentum + ' / ' + noisy[7].d_hrv_momentum_dir);
+      /* Known answer, by hand: x 0..4, y 1 2 2 4 3 gives a slope of 0.6, SSE 1.6, SE 0.23094, t 2.598,
+         under the 3.182 of 3 degrees of freedom. With y 1 2 2 4 4 the slope is 0.8, SE 0.16330, t 4.899. */
+      T.eq('known answer · t 2.598 at 3 degrees of freedom is no trend', H._bare.slopeDirection([0, 1, 2, 3, 4], [1, 2, 2, 4, 3]), 0);
+      T.eq('known answer · t 4.899 is a trend', H._bare.slopeDirection([0, 1, 2, 3, 4], [1, 2, 2, 4, 4]), 1);
+      T.eq('two points have no standard error', H._bare.slopeDirection([0, 1], [1, 2]), null);
+      /* 2,000 records of 14 days with no trend, from a fixed seed: the rule prints a trend in about 5 %. */
+      var seed = 12345;
+      var rnd = function () {
+        seed = (seed * 1103515245 + 12345) % 2147483648;
+        return seed / 2147483648;
+      };
+      var xs14 = [];
+      for (var d14 = 0; d14 < 14; d14++) xs14.push(d14);
+      var hits = 0;
+      for (var rep = 0; rep < 2000; rep++) {
+        var ys14 = xs14.map(function () {
+          return Math.sqrt(-2 * Math.log(1 - rnd())) * Math.cos(2 * Math.PI * rnd());
+        });
+        if (H._bare.slopeDirection(xs14, ys14) !== 0) hits++;
+      }
+      T.ok('records with no trend read as a trend in 3 to 7 %', hits >= 60 && hits <= 140, hits + ' of 2000');
+
+      /* JAY-HRV-2 — a negative dispersion or score is not a reading, at each of the ingests */
+      var negHead = 'Date,Time,Measurement HR,Mean RR,SDNN,rMSSD,HRV Score';
+      var neg = H.parseRows(negHead + '\n2026-06-04,07:00:00,58,1030,-90,-45,-5\n');
+      H.derive(neg);
+      T.eq('negative SDNN, rMSSD and score are absent', [neg[0]._sdnn, neg[0]._rmssd, neg[0]._hrv], [null, null, null]);
+      T.ok('…and they give no SD1/SD2 and no VEI', Number.isNaN(neg[0].d_sd1_sd2) && Number.isNaN(neg[0].d_vei), neg[0].d_sd1_sd2 + ' / ' + neg[0].d_vei);
+      var zed = H.parseRows(negHead + '\n2026-06-04,07:00:00,58,1030,0,0,0\n');
+      T.eq('CONTROL · a captured 0 stays 0 on the row', [zed[0]._sdnn, zed[0]._rmssd, zed[0]._hrv], [0, 0, 0]);
+      var negSeed = H._bare && H._bare._rowFromSeed ? H._bare._rowFromSeed({ tMs: D0, offsetMin: null, _sdnn: -90, _rmssd: -45, _hrv: -5 }) : null;
+      T.eq('a stored row meets the same rule', negSeed && [negSeed._sdnn, negSeed._rmssd, negSeed._hrv], [null, null, null]);
+
       /* 6 · S2 — a partial stage block */
       function viaStage(stage) {
         return H.rowFromNodeExport({
@@ -91989,7 +92094,8 @@
          SD2² = 4991.5, so CSI = √(4991.5/840.5) = 2.43695 and CVI = ½·log10(256·840.5·4991.5) = 4.51550.
          Each digest moved by the difference of the two pairs. The two columns now stay when the mean RR is
          absent, and they go when the SDNN or the rMSSD is absent. */
-      T.eq('computeDerived still produces 74 derived columns', produced.length, 74);
+      // 74 → 75: `d_hrv_momentum_dir`, the tested direction of the momentum slope (JAY-HRV-3).
+      T.eq('computeDerived produces 75 derived columns', produced.length, 75);
     });
 
     group('HRVDex recovery debt — a window with no measured ARI day is absent, not 0 (residue 2026-11-08)', 'hrvdex-dsp · absence · known-answer', function (T) {
@@ -138237,10 +138343,11 @@
         T.ok('hrvdex-dsp.js has a numOrNull helper (absent/blank → null)', /function\s+numOrNull\b/.test(dsp));
         /* MeanRR reads through `intervalOrNull(numOrNull(...))` since Tern batch 106 A1: the blank
            cell still parses to null, and a 0 ms mean interval now joins it, because a window with no
-           beat is absence. SDNN and rMSSD keep the bare helper — a dispersion of 0 ms is reachable. */
+           beat is absence. SDNN and rMSSD read through `notNegativeOrNull(numOrNull(...))` since JAY-HRV-2:
+           a dispersion of 0 ms is reachable and stays, a negative one is absence. */
         T.ok(
           'transparent SDNN/rMSSD/MeanRR parse via numOrNull (absent → null, not 0)',
-          /_sdnn\s*=\s*numOrNull\(/.test(dsp) && /_rmssd\s*=\s*numOrNull\(/.test(dsp) && /_meanRR\s*=\s*intervalOrNull\(numOrNull\(/.test(dsp)
+          /_sdnn\s*=\s*notNegativeOrNull\(numOrNull\(/.test(dsp) && /_rmssd\s*=\s*notNegativeOrNull\(numOrNull\(/.test(dsp) && /_meanRR\s*=\s*intervalOrNull\(numOrNull\(/.test(dsp)
         );
         /* ⚠️ REVERSED DELIBERATELY (DEEP-AUDIT-FOLLOWUPS §B3). This assertion used to REQUIRE the
            subjective columns to keep `|| 0`, on the stated grounds that "the _hasSubj presence gate

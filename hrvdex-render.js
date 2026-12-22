@@ -393,9 +393,12 @@ function renderHero(r, prev) {
   let chips = '';
   const mom = num(r.d_hrv_momentum);
   if (mom != null) {
-    const c = mom > 0 ? 'ok' : mom > -0.01 ? 'warn' : 'bad';
-    const a = mom > 0 ? '↗' : mom > -0.01 ? '→' : '↘';
-    const t = mom > 0 ? 'HRV trending up' : mom > -0.01 ? 'HRV holding steady' : 'HRV trending down';
+    /* JAY-HRV-3 — each momentum surface grades the DIRECTION that the DSP tested, never the slope. A
+       slope with no clear trend has no grade, so it is neutral and not a caution. */
+    const dir = r.d_hrv_momentum_dir;
+    const c = dir === 1 ? 'ok' : dir === -1 ? 'bad' : 'neutral';
+    const a = dir === 1 ? '↗' : dir === -1 ? '↘' : '→';
+    const t = dir === 1 ? 'HRV trending up' : dir !== -1 ? 'No clear HRV trend' : 'HRV trending down';
     chips += `<div class="readiness-zone-chip ${c}">${evBadge('HRV Momentum')}${a} ${t}${hrvCountNote(r.d_hrv_momentum_n, 'day', 14)}</div>`;
   }
   const debt = num(r.d_recovery_debt);
@@ -735,7 +738,7 @@ function renderKPIs(rows) {
       label: 'HRV Momentum',
       val: r.d_hrv_momentum != null && !isNaN(r.d_hrv_momentum) ? (r.d_hrv_momentum > 0 ? '+' : '') + r.d_hrv_momentum.toFixed(4) : undefined,
       sub: hrvCountSub('14d ln(rMSSD) slope', r.d_hrv_momentum_n),
-      color: kgrade(r.d_hrv_momentum, (x) => (x > 0 ? 'good' : x > -0.01 ? 'warn' : 'bad')),
+      color: kgrade(r.d_hrv_momentum_dir, (d) => (d > 0 ? 'good' : d < 0 ? 'bad' : 'neutral')),
       delta: null,
       unit: ''
     },
@@ -1532,7 +1535,7 @@ function renderAllCharts(sessionRows, sm) {
       label: 'HRV Momentum (14d slope)',
       data: Sf((r) => r.d_hrv_momentum),
       borderColor: rgba('teal', 1),
-      backgroundColor: rows.map((r) => hrvFillFor(r.d_hrv_momentum, (v) => (v > 0 ? rgba('green', 0.15) : rgba('red', 0.15)))),
+      backgroundColor: rows.map((r) => hrvFillFor(r.d_hrv_momentum_dir, (d) => (d > 0 ? rgba('green', 0.15) : d < 0 ? rgba('red', 0.15) : rgba('teal', 0.08)))),
       fill: true
     },
     { label: 'Zero', data: rows.map(() => 0), borderColor: rgba('yellow', 0.4), borderDash: [4, 2], pointRadius: 0 }
@@ -1990,7 +1993,7 @@ const TABLE_COLS = [
   { key: 'd_welfare', label: 'Welfare Idx', fmt: (v) => fmt1(v), color: (v) => (v > 40 ? 'green' : v > 20 ? 'yellow' : 'red') },
   { key: 'd_rmssd_delta_pct', label: 'rMSSD Δ% ¹', fmt: (v) => (v == null || isNaN(v) ? '—' : (v > 0 ? '+' : '') + fmt1(v) + '%'), color: (v) => (v > 5 ? 'green' : v < -10 ? 'red' : '') },
   { key: 'd_hrv_momentum_n', label: 'HRV Momentum n', fmt: (v) => fmt0(v) },
-  { key: 'd_hrv_momentum', label: 'HRV Momentum', fmt: (v) => (isNaN(v) ? '—' : fmt4(v)), color: (v) => (v > 0 ? 'green' : v > -0.01 ? 'yellow' : 'red') },
+  { key: 'd_hrv_momentum', label: 'HRV Momentum', fmt: (v) => (isNaN(v) ? '—' : fmt4(v)), gradeBy: 'd_hrv_momentum_dir', color: (v) => (v > 0 ? 'green' : v < 0 ? 'red' : '') },
   { key: 'd_recovery_debt', label: 'Recov Debt 14d', fmt: (v) => (isNaN(v) ? '—' : fmt0(v)), color: (v) => (v < 3 ? 'green' : v < 7 ? 'yellow' : 'red') },
   { key: 'd_recovery_debt_n', label: 'Recov Debt n', fmt: (v) => fmt0(v) }
 ];
@@ -2054,8 +2057,8 @@ function renderTable(rows) {
         TABLE_COLS.map((c) => {
           const shown = r[c.key];
           const displayed = c.fmt ? c.fmt(shown) : shown != null ? shown : '—';
-          // A column may take its grade from the row, such as the days behind the SDNN z. The value prints.
-          const raw = c.gradeBy ? c.gradeBy(r) : shown;
+          // JAY-HRV-3 — a column may grade a sibling field (a key) or read its grade from the row (a function). The value prints.
+          const raw = typeof c.gradeBy === 'function' ? c.gradeBy(r) : c.gradeBy ? r[c.gradeBy] : shown;
           /* ∅ A NaN IS A `number`, SO THIS GATE LET THE TABLE PAINT EVERY ABSENCE. `typeof raw ===
              'number'` stopped a null and let NaN through, and every `d_*` producer in hrvdex-dsp.js
              answers NaN when its inputs were not measured. The ladder below then fell to its LAST

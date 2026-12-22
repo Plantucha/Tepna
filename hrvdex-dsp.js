@@ -247,6 +247,13 @@
   function intervalOrNull(v) {
     return typeof v === 'number' && isFinite(v) && v > 0 ? v : null;
   }
+  /* ∅ JAY-HRV-2 — A NEGATIVE SDNN, rMSSD OR SCORE IS NOT A READING. A dispersion is a root of squares
+     and the vendor score starts at 0, so nothing below 0 can be measured. A row of −45 printed an
+     SD1/SD2 of −0.258 and a VEI of −0.74. A `0` stays: a dispersion of 0 ms is reachable, and the
+     render decides what it prints. */
+  function notNegativeOrNull(v) {
+    return typeof v === 'number' && isFinite(v) && v >= 0 ? v : null;
+  }
   /* First PRESENT alias wins; absent everywhere ⇒ null (never a real-looking 0). The `a || b || 0`
    idiom this replaces conflated three different things — "not in this file", "blank cell", and "the
    vendor really scored 0" — and stored the last one for all three. DEEP-AUDIT-FOLLOWUPS §B3. */
@@ -424,8 +431,8 @@
       // partial Welltory row never fabricates a 0 that would pollute a rolling baseline (Finding 1).
       r._hr = rateOrNull(numOrNull(r['Measurement HR'] || r['HR'])); // §∅ — see rateOrNull: 0 bpm is absence
       r._meanRR = intervalOrNull(numOrNull(r['Mean RR'])); // §∅ — see intervalOrNull: 0 ms is absence
-      r._sdnn = numOrNull(r['SDNN']);
-      r._rmssd = numOrNull(r['rMSSD']);
+      r._sdnn = notNegativeOrNull(numOrNull(r['SDNN'])); // §∅ — see notNegativeOrNull
+      r._rmssd = notNegativeOrNull(numOrNull(r['rMSSD']));
       r._mxdmn = numOrNull(r['MxDMn']);
       r._pnn50 = numOrNull(r['pNN50']);
       r._amo50 = numOrNull(r['AMo50']);
@@ -453,7 +460,7 @@
       // DEEP-AUDIT §21 — `||0` turned an ABSENT vendor score into a real-looking 0, which the hero
       // rendered as a genuine reading ("0 · Strained · Prioritize rest") for a file that simply never
       // carried the column. Absence is null; the renderer already prints '—' for null.
-      r._hrv = numOrNull(r['HRV Score'] != null && String(r['HRV Score']).trim() !== '' ? r['HRV Score'] : r['HRV']);
+      r._hrv = notNegativeOrNull(numOrNull(r['HRV Score'] != null && String(r['HRV Score']).trim() !== '' ? r['HRV Score'] : r['HRV']));
       /* A PULSEDEX ROW IN A WELLTORY LOG (Tern #19940). PulseDex appends its own line to the user's log.
          Until 2026-12-22 it wrote its score and stress in the vendor's columns, and an old log still holds
          them. PulseDex alone fills `Recording mode` and
@@ -720,6 +727,9 @@
        Every producer now meets one rule here, where each row is rebuilt. */
     r._hr = rateOrNull(r._hr);
     r._meanRR = intervalOrNull(r._meanRR);
+    r._sdnn = notNegativeOrNull(r._sdnn);
+    r._rmssd = notNegativeOrNull(r._rmssd);
+    r._hrv = notNegativeOrNull(r._hrv);
     HRV_PROV_FIELDS.forEach((k) => {
       r[k] = s[k] == null ? null : s[k];
     });
@@ -774,6 +784,13 @@
     if (res.failed) return ' · ⚠ NOT saved to this browser (storage full or disabled) — kept for this session only.';
     return ' · ⚠ saved history capped to the most recent ' + res.capped + ' of ' + res.total + ' — browser storage is full; the full table is kept for this session only.';
   }
+  /* ∅ JAY-HRV-1 — the import line named the rows that it added and not the rows that it lost, so a
+     file of 30 rows read as a clean file of 20. The count is the rider of THIS contribution. A null
+     or a foreign rider is an unknown count, and the line says so instead of staying silent. */
+  function _dropNote(rider) {
+    if (!rider || typeof rider.total !== 'number') return ' · drop count unknown for this session';
+    return rider.total > 0 ? ' · ' + rider.total + ' row' + (rider.total === 1 ? '' : 's') + ' the reader could not use' : '';
+  }
   function restoreHRVRows() {
     let seeds = null;
     try {
@@ -823,7 +840,7 @@
     } else columnsAcc = null;
     const { added, dup, replaced } = _hrvMergeRows(allRows, newRows);
     if (!allRows.length) {
-      _ui.setStatus('⚠ No valid measurements found in that file.');
+      _ui.setStatus('⚠ No valid measurements found in that file.' + (_rider && _rider.total > 0 ? _dropNote(_rider) : ''));
       return;
     }
     allRows.sort((a, b) => a._tMs - b._tMs);
@@ -841,11 +858,11 @@
       // "✅ Added N measurements" and the user believed their history was saved.
       const note = (replaced ? ' ' + replaced + ' stored PulseDex row(s) lost the score that HRVDex does not take from a node.' : '') + _persistNote(_persisted);
       if (opts.restored) {
-        _ui.setStatus('↻ Restored ' + allRows.length + ' measurements from your last session (' + span + '). Import more — they accumulate.' + note);
+        _ui.setStatus('↻ Restored ' + allRows.length + ' measurements from your last session (' + span + '). Import more — they accumulate.' + _dropNote(_rider) + note);
       } else {
         const _cols = _colRider && _colRider.columns ? Object.keys(_colRider.columns) : [];
         const skip = (dup ? ' · ' + dup + ' duplicate' + (dup === 1 ? '' : 's') + ' skipped' : '') + (_cols.length ? ' · no column for ' + _cols.join(', ') : '');
-        _ui.setStatus('✅ Added ' + added + ' measurement' + (added === 1 ? '' : 's') + skip + ' — ' + allRows.length + ' total · ' + span + note);
+        _ui.setStatus('✅ Added ' + added + ' measurement' + (added === 1 ? '' : 's') + skip + _dropNote(_rider) + ' — ' + allRows.length + ' total · ' + span + note);
       }
     }
     /* A shell that lacks one of these panels skips that panel. An unguarded `.style` on a null
@@ -936,8 +953,8 @@
      existing gate reads identically; the difference is that an absent value is now stored as absent. */
     const n = (v) => (typeof v === 'number' && isFinite(v) ? v : null);
     // Prefer whole-record SDNN/RMSSD for cross-node comparability (ECGDex's own guidance).
-    const sdnn = n(tm.wholeRecordSDNN != null ? tm.wholeRecordSDNN : tm.sdnn);
-    const rmssd = n(tm.wholeRecordRMSSD != null ? tm.wholeRecordRMSSD : tm.rmssd);
+    const sdnn = notNegativeOrNull(n(tm.wholeRecordSDNN != null ? tm.wholeRecordSDNN : tm.sdnn));
+    const rmssd = notNegativeOrNull(n(tm.wholeRecordRMSSD != null ? tm.wholeRecordRMSSD : tm.rmssd));
     // SPAN — how much of the circadian curve this row actually covers. Emitters differ in what they
     // publish, so read the strongest available evidence and fall through; NEVER guess. Absent ⇒ null,
     // which _hrvIsAllNight reads as "not provably all-night" (i.e. keep spot-sample treatment).
@@ -1594,7 +1611,11 @@
       if (lnrmssd14.length >= 5) {
         const dates14 = rmssdRows14.map((x) => x._tMs / 86400000);
         r.d_hrv_momentum = linRegSlope(dates14, lnrmssd14);
-      } else r.d_hrv_momentum = NaN;
+        r.d_hrv_momentum_dir = slopeDirection(dates14, lnrmssd14);
+      } else {
+        r.d_hrv_momentum = NaN;
+        r.d_hrv_momentum_dir = null;
+      }
       // HQ-1 (238 S2) — the count of measured rMSSD days behind the slope, null when the window holds none
       r.d_hrv_momentum_n = lnrmssd14.length ? lnrmssd14.length : null;
 
@@ -1646,6 +1667,25 @@
       dy += (y[i] - my) ** 2;
     }
     return dx * dy > 0 ? num / Math.sqrt(dx * dy) : NaN;
+  }
+  /* JAY-HRV-3 — A SLOPE IS A TREND ONLY AGAINST ITS OWN STANDARD ERROR. The band (> 0 up, > −0.01
+     steady) had one side, so 14 days of noise printed a trend in 50 to 66 % of the records (Tern
+     #19382). The answer is 1 or −1 when |slope| / SE passes the two-sided 5 % point of Student's t at
+     n − 2 degrees of freedom, 0 when it does not, and null with fewer than 3 points, no spread in x,
+     or more points than the table holds. `pxSlopeDirection` (pulsedex-overview.js) is the same rule. */
+  const T_975 = [12.706, 4.303, 3.182, 2.776, 2.571, 2.447, 2.365, 2.306, 2.262, 2.228, 2.201, 2.179];
+  function slopeDirection(x, y) {
+    const tCrit = T_975[x.length - 3];
+    const slope = linRegSlope(x, y);
+    if (tCrit === undefined || !Number.isFinite(slope)) return null;
+    const mx = mean(x),
+      my = mean(y);
+    const sxx = x.reduce((s, xi) => s + (xi - mx) ** 2, 0);
+    // Equal readings leave a slope of rounding size, over a standard error of the same size.
+    if (Math.abs(slope) * Math.sqrt(sxx) < 1e-9) return 0;
+    const sse = x.reduce((s, xi, i) => s + (y[i] - my - slope * (xi - mx)) ** 2, 0);
+    const se = Math.sqrt(sse / (x.length - 2) / sxx);
+    return Math.abs(slope) > tCrit * se ? Math.sign(slope) : 0;
   }
   function linRegSlope(x, y) {
     const mx = mean(x),
@@ -2313,6 +2353,7 @@
     std,
     pearsonCorr,
     linRegSlope,
+    slopeDirection,
     smooth,
     getFilteredRows,
     _calendarSpanDays,
