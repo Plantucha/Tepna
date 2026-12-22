@@ -5544,6 +5544,8 @@ function _hrPairPts(a, b, spec) {
 var SHIFT_MIN_WINDOWS = 12;
 var SHIFT_R_STEP = 0.1;
 var SHIFT_R_FLOOR = 0.5;
+var SHIFT_STEP_SEC = 300;
+var SHIFT_SEARCH_SEC = 7200;
 function _movedSeries(ser, shiftMs) {
   return Object.assign({}, ser, {
     pts: ser.pts.map(function (p) {
@@ -5577,6 +5579,18 @@ function _rateCorr(serA, serB, spec) {
   // A flat series has no correlation. It is null, not 0.
   return { n: n, r: saa > 1e-9 && sbb > 1e-9 ? sab / Math.sqrt(saa * sbb) : null };
 }
+/* The shift that the rate itself likes best, in steps of one window. "Better than no shift" is not "right": a
+   wrong shift of 54 min also improves a clock that is 40 min wrong. At the end of the range the true best can
+   lie outside it, so `edge` says that the search found no answer. */
+function _ownBestShift(serA, serB, spec) {
+  var best = /** @type {any} */ (null);
+  for (var s = -SHIFT_SEARCH_SEC; s <= SHIFT_SEARCH_SEC; s += SHIFT_STEP_SEC) {
+    var r = _rateCorr(_movedSeries(serA, s * 1000), serB, spec).r;
+    if (r == null) continue;
+    if (!best || r > best.r || (r === best.r && Math.abs(s) < Math.abs(best.sec))) best = { sec: s, r: r };
+  }
+  return best ? { sec: best.sec, edge: Math.abs(best.sec) === SHIFT_SEARCH_SEC } : null;
+}
 /* Each record of `node` against each partner record, before and after `offsetSec`. `skip` holds the nodes that
    have a proposed shift of their own, because two moving clocks cannot test each other. */
 function testClockShift(recs, node, offsetSec, skip) {
@@ -5599,7 +5613,11 @@ function testClockShift(recs, node, offsetSec, skip) {
         var c0 = _rateCorr(a, b, k.spec),
           c1 = _rateCorr(_movedSeries(a, offsetSec * 1000), b, k.spec);
         if (c0.r == null || c1.r == null) return;
-        var gain = c1.r - c0.r;
+        var gain = c1.r - c0.r,
+          says = 'cannot-tell',
+          own = _ownBestShift(a, b, k.spec);
+        if (-gain >= SHIFT_R_STEP && c0.r >= SHIFT_R_FLOOR) says = 'contradicts';
+        else if (gain >= SHIFT_R_STEP && c1.r >= SHIFT_R_FLOOR && own && !own.edge) says = Math.abs(own.sec - offsetSec) <= SHIFT_STEP_SEC ? 'confirms' : 'finds-another-shift';
         tests.push({
           partner: o.node,
           rate: k.key === 'hr' ? 'heart' : 'breathing',
@@ -5607,7 +5625,8 @@ function testClockShift(recs, node, offsetSec, skip) {
           windowsAfter: c1.n,
           rBefore: +c0.r.toFixed(2),
           rAfter: +c1.r.toFixed(2),
-          says: gain >= SHIFT_R_STEP && c1.r >= SHIFT_R_FLOOR ? 'confirms' : -gain >= SHIFT_R_STEP && c0.r >= SHIFT_R_FLOOR ? 'contradicts' : 'cannot-tell'
+          ownBestSec: own ? own.sec : null,
+          says: says
         });
       });
     });
@@ -5617,23 +5636,22 @@ function testClockShift(recs, node, offsetSec, skip) {
       return t.says === w;
     });
   };
-  var no = said('contradicts');
-  var heart = no.some(function (t) {
-    return t.rate === 'heart';
-  });
-  var reason = no.length
-    ? heart
-      ? 'heart-rate-contradicts-the-shift'
-      : 'breathing-rate-contradicts-the-shift'
-    : said('confirms').length
-      ? null
-      : !tests.length
-        ? 'nothing-can-test-the-shift'
-        : tests.some(function (t) {
-              return t.rate === 'heart';
-            })
-          ? 'heart-rate-cannot-tell'
-          : 'breathing-rate-cannot-tell';
+  var heart = function (list) {
+    return list.some(function (t) {
+      return t.rate === 'heart';
+    })
+      ? 'heart-rate-'
+      : 'breathing-rate-';
+  };
+  var no = said('contradicts'),
+    other = said('finds-another-shift'),
+    reason = null;
+  if (no.length) reason = heart(no) + 'contradicts-the-shift';
+  else if (!tests.length) reason = 'nothing-can-test-the-shift';
+  // A best shift of 0 is also within one window of a small shift, so the rate cannot judge one.
+  else if (Math.abs(offsetSec) <= SHIFT_STEP_SEC) reason = heart(tests) + 'cannot-tell';
+  else if (other.length) reason = heart(other) + 'finds-another-shift';
+  else if (!said('confirms').length) reason = heart(tests) + 'cannot-tell';
   return { confirmed: reason === null, contradicted: no.length > 0, reason: reason, tests: tests };
 }
 function fuseHeartRate(recs) {
