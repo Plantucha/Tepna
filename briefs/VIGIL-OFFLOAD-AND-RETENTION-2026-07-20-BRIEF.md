@@ -3,7 +3,7 @@
   Copyright 2026 Michal Planicka
   SPDX-License-Identifier: Apache-2.0
 -->
-**Status:** PROPOSED (core BUILT, remainder the seal copy and its prune — verified 2026-12-16, Heron, vigil and NAS read-only. The prune runs each night, and the full round trip is MET. The free space still falls, because no window prunes the sealed nights in `outbox/`. See §Re-measured 2026-12-16.) · Previous header: PROPOSED (core BUILT, remainder one defect and one trend — verified 2026-11-29, Kestrel, vigil read-only, after the owner said "this was decided and already done". The owner's decision is made and deployed: the config sets `storage.keep_nights: 60`, and the nightly rsync mirror to the NAS is ARMED. The prune does not run. Heron traced it in board #10227: the `.archived` marker sits inside each night folder, so the confirm dry-run lists it as unsent. The gate then holds every night past the window, and the held set grows each day. Heron logs it as a residue row in PR #6234. The free-space trend has one reading only: 84 GB free of 233 GB. The owner gate is discharged.) · Previous header: PROPOSED (core BUILT, remainder owner-gated — **TRIAGED 2026-09-25 (Wren, box + tree; rule 0: "vigil offload retention archive NAS mirror keep nights")**. Done-when, item by item: **(2) MET.** A nightly mirror runs: the #2720 fix (20bf94e0, a config-authored rsync target never armed the poller) is on main and in the RUNNING daemon (/api/version 2cd12712, 2026-09-24); the journal shows `archive: ARMED — rsync://…vigil-archive/captures` after each restart and 28 archive lines on 2026-09-24; 61 of 62 night dirs carry `.archived`; parity by this brief's own instrument (`find -type f` + `du -sb`), box vs NAS: 2026-09-22 975,757,885 B both sides, 2026-09-23 794,587,485 B both sides (the NAS holds +1 file, the marker; plain `du` shows 199 MB on the NAS because of ZFS compression, not truncation). **(1) and (4) OPEN, owner:** `storage.keep_nights: 0`, so there is no local prune and no full round-trip box → target → prune; the 2026-09-07 ruling below stands and is not re-raised. **(3) OPEN:** the disk is 143 GB free of 233 GB (2026-09-24) and cannot trend flat while nothing is pruned (~0.9 GB/night). ⚠️ A night now exists in THREE places (box, NAS, rig pulls), so parity claims must name which pair. · EARLIER: IN-PROGRESS — 2026-09-20 (MOVED TODAY: TrueNAS NFS enabled and mounted on rig via fstab (3 exports, 7.5 TB), the 162 GB canonical corpus migrated to it, and the archive push configured on vigil. Software half was already built (`nightarchive.py` + `archive_poller`, FINISHED-WORK-IMPROVEMENTS B2). REMAINING, and none of it is a decision: #2720 (the poller never armed off a config-authored target) must deploy; then one real night must round-trip box → NAS; then `storage.keep_nights` moves off 0 — that last one IS an owner call and is deliberately left at 0 until the round-trip is proven)) · **Created:** 2026-07-20 · **Owner ruling 2026-09-07:** **NOT approved** — brief unchanged. Recorded so the decision is not re-raised as though it were still open. ⚠️ **2026-09-20 (Heron) — THE RULING STANDS AND IS NOT RE-RAISED HERE. What changed is beneath it: the brief's own next step would have been DESTRUCTIVE until 2026-09-20.** This plan ends in "Heron (config + first pruned round-trip)" over a TRANSFER target. Verified at the source across #2702: `storage_poller` computed `archive_enabled = bool(acfg.get("enabled")) and bool(acfg.get("dest"))`, and a transfer (rsync-over-SSH) config is `target`-only with **no `dest`** — so the gate was False, `plan_prune` (age-based by design) ran with **nothing protecting it**, and nights flattened into one directory. Both fixed in #2702, which also records why an `.archived` marker alone would not have sufficed: the marker says a copy was once MADE, not that it still EXISTS, and on this box **6 of 10 nights carried it while the backup volume was absent**. ⚠️ **Read this as a precondition repaired, NOT as a reason to re-open the decision.** It changes the risk of the step the brief already describes; it does not bear on whether the owner wants the offload. If the ruling is ever revisited, `keep_nights` off 0 over a transfer target is now gated — and it was not when the ruling was made. · **RE-VERIFIED 2026-11-04 (Osprey), tree-only: unchanged, and the open items are the owner's by construction.** Retention is still opt-in and still off by default: `keep_nights: 0` at `config.example.yaml:169`, and `capture.py:9681` reads an unset window as never prune. The prune planner exists behind it (`diskguard.plan_prune`, guarded at `capture.py:9689`). So the code half of items (1) and (4) is built and the remainder is a box setting plus a transport the owner chooses. Item (3) cannot change while nothing prunes. A rig session can advance none of this.
+**Status:** PROPOSED (core BUILT, remainder one owner setting and the git store of the box — verified 2026-12-22, Heron, vigil and NAS read-only. The NAS holds each seal of the box with the same SHA-256, so the seal prune is ready. The owner sets `storage.prune_seals: true`. A stale lock also stops the git clean-up on the box. See §Re-measured 2026-12-22.) · Previous header: PROPOSED (core BUILT, remainder the seal copy and its prune — verified 2026-12-16, Heron, vigil and NAS read-only. The prune runs each night, and the full round trip is MET. The free space still falls, because no window prunes the sealed nights in `outbox/`. See §Re-measured 2026-12-16.) · Previous header: PROPOSED (core BUILT, remainder one defect and one trend — verified 2026-11-29, Kestrel, vigil read-only, after the owner said "this was decided and already done". The owner's decision is made and deployed: the config sets `storage.keep_nights: 60`, and the nightly rsync mirror to the NAS is ARMED. The prune does not run. Heron traced it in board #10227: the `.archived` marker sits inside each night folder, so the confirm dry-run lists it as unsent. The gate then holds every night past the window, and the held set grows each day. Heron logs it as a residue row in PR #6234. The free-space trend has one reading only: 84 GB free of 233 GB. The owner gate is discharged.) · Previous header: PROPOSED (core BUILT, remainder owner-gated — **TRIAGED 2026-09-25 (Wren, box + tree; rule 0: "vigil offload retention archive NAS mirror keep nights")**. Done-when, item by item: **(2) MET.** A nightly mirror runs: the #2720 fix (20bf94e0, a config-authored rsync target never armed the poller) is on main and in the RUNNING daemon (/api/version 2cd12712, 2026-09-24); the journal shows `archive: ARMED — rsync://…vigil-archive/captures` after each restart and 28 archive lines on 2026-09-24; 61 of 62 night dirs carry `.archived`; parity by this brief's own instrument (`find -type f` + `du -sb`), box vs NAS: 2026-09-22 975,757,885 B both sides, 2026-09-23 794,587,485 B both sides (the NAS holds +1 file, the marker; plain `du` shows 199 MB on the NAS because of ZFS compression, not truncation). **(1) and (4) OPEN, owner:** `storage.keep_nights: 0`, so there is no local prune and no full round-trip box → target → prune; the 2026-09-07 ruling below stands and is not re-raised. **(3) OPEN:** the disk is 143 GB free of 233 GB (2026-09-24) and cannot trend flat while nothing is pruned (~0.9 GB/night). ⚠️ A night now exists in THREE places (box, NAS, rig pulls), so parity claims must name which pair. · EARLIER: IN-PROGRESS — 2026-09-20 (MOVED TODAY: TrueNAS NFS enabled and mounted on rig via fstab (3 exports, 7.5 TB), the 162 GB canonical corpus migrated to it, and the archive push configured on vigil. Software half was already built (`nightarchive.py` + `archive_poller`, FINISHED-WORK-IMPROVEMENTS B2). REMAINING, and none of it is a decision: #2720 (the poller never armed off a config-authored target) must deploy; then one real night must round-trip box → NAS; then `storage.keep_nights` moves off 0 — that last one IS an owner call and is deliberately left at 0 until the round-trip is proven)) · **Created:** 2026-07-20 · **Owner ruling 2026-09-07:** **NOT approved** — brief unchanged. Recorded so the decision is not re-raised as though it were still open. ⚠️ **2026-09-20 (Heron) — THE RULING STANDS AND IS NOT RE-RAISED HERE. What changed is beneath it: the brief's own next step would have been DESTRUCTIVE until 2026-09-20.** This plan ends in "Heron (config + first pruned round-trip)" over a TRANSFER target. Verified at the source across #2702: `storage_poller` computed `archive_enabled = bool(acfg.get("enabled")) and bool(acfg.get("dest"))`, and a transfer (rsync-over-SSH) config is `target`-only with **no `dest`** — so the gate was False, `plan_prune` (age-based by design) ran with **nothing protecting it**, and nights flattened into one directory. Both fixed in #2702, which also records why an `.archived` marker alone would not have sufficed: the marker says a copy was once MADE, not that it still EXISTS, and on this box **6 of 10 nights carried it while the backup volume was absent**. ⚠️ **Read this as a precondition repaired, NOT as a reason to re-open the decision.** It changes the risk of the step the brief already describes; it does not bear on whether the owner wants the offload. If the ruling is ever revisited, `keep_nights` off 0 over a transfer target is now gated — and it was not when the ruling was made. · **RE-VERIFIED 2026-11-04 (Osprey), tree-only: unchanged, and the open items are the owner's by construction.** Retention is still opt-in and still off by default: `keep_nights: 0` at `config.example.yaml:169`, and `capture.py:9681` reads an unset window as never prune. The prune planner exists behind it (`diskguard.plan_prune`, guarded at `capture.py:9689`). So the code half of items (1) and (4) is built and the remainder is a box setting plus a transport the owner chooses. Item (3) cannot change while nothing prunes. A rig session can advance none of this.
 
 _Executes E6 of `VIGIL-OBSERVED-ERRORS-2026-07-20-BRIEF.md` (retention + offload are off in the config).
 Deployment / config work — no `*-dsp.js` or bundle change._
@@ -197,7 +197,7 @@ ssh vigil "df -h /srv/tepna | tail -1; du -sh /srv/tepna/captures; \
       tonight protected. **MET 2026-12-16: the box holds 60 nights, the hold list is empty, and the log names one pruned night per day since 2026-11-30.**
 - [x] Nightly mirror running (auto `nightarchive`, or a TrueNAS pull) and a completed night confirmed **MET: see item (2) in the 09-25 header.**
       present on the NAS/target **before** its local copy is reclaimed.
-- [ ] A full disk is no longer reachable in normal operation: free space trends flat, not down. **NOT MET 2026-12-16: see §Re-measured 2026-12-16.**
+- [ ] A full disk is no longer reachable in normal operation: free space trends flat, not down. **NOT MET 2026-12-22: see §Re-measured 2026-12-22.**
 - [ ] Header flipped to `Status: DONE` once a real night has round-tripped box → target → local prune.
 
 ## Re-measured 2026-12-16
@@ -247,4 +247,66 @@ The rejected options:
   `keep_nights`. The box holds no night that old. The rsync archive proves by checksum that it has the same bytes. The
   verdict and the anchor stay on the box, and the seal audit holds the archive copy against them.
 - [ ] The owner sets `storage.prune_seals: true` on the box, after the first archive run copies the outbox.
+      **READY 2026-12-22: the archive run copied the outbox. See §Re-measured 2026-12-22.**
       The value `report` deletes nothing, and the status then names each seal that `true` would delete.
+
+## Re-measured 2026-12-22
+
+Heron read vigil and the NAS read-only at 14:40 EST. No recording was in progress. Kestrel asked for this check in
+board #18830.
+
+### The seals are ready for the prune
+
+| reading | value |
+|---|---|
+| seals on the box | 70, for the nights 2026-10-13 to 2026-12-21, 24.9 GiB |
+| seals on the NAS | 70 |
+| seals with the same SHA-256 on the box and on the NAS | 70 of 70 |
+| NAS copies that agree with the hash in the write-time record | 70 of 70 |
+| seals that the first run of the prune deletes | 10, for the nights 2026-10-13 to 2026-10-22, 2.2 GiB |
+
+The count of 10 comes from `seal_prune.past_retention` on the NAS copy, with the nights that the box holds. After the
+first run, one old seal leaves each day.
+
+### What used the space
+
+The free space was 45 GB on 2026-12-16 and 36.1 GiB on 2026-12-22. No tool keeps a history of the free space, so the
+table derives each night from the sizes of its parts.
+
+| date | new night | new seal | pruned night | net use (GiB) |
+|---|---|---|---|---|
+| 2026-12-17 | 2.15 | 0.53 | 0.85 | 1.84 |
+| 2026-12-18 | 1.14 | 0.58 | 0.94 | 0.77 |
+| 2026-12-19 | 2.28 | 0.28 | 0.98 | 1.59 |
+| 2026-12-20 | 1.73 | 0.61 | 0.87 | 1.47 |
+| 2026-12-21 | 0.47 | 0.46 | 1.04 | -0.12 |
+| 2026-12-22 | 1.08 | 0.13 | 0.45 | 0.76 |
+| sum | 8.86 | 2.59 | 5.13 | 6.32 |
+
+The other 2.6 GiB is not capture data. Since 2026-12-16 the box wrote 1.0 GB of files in its git store. It wrote 1.5 GB
+in the home directory, as session logs and tool versions. The derived stitch stayed at 34 GiB.
+
+### The git store holds loose objects that nothing packs
+
+`/opt/tepna/.git` uses 12.3 GiB. 10.9 GiB of it is 69,384 loose objects, and git packs at about 6,700. An empty
+`gc.pid.lock` from 2026-08-23 is in that folder. On the rig, `git gc --auto` with such a lock stops with "Unable to
+create gc.pid.lock". The updater runs git with `-q`, so nothing reports the failure. What left the lock is not known.
+
+The rig stores 230,909 objects in 2.7 GB. At that density, a clean-up on the box frees about 10 GiB. That is an estimate.
+
+### Projection
+
+Each row uses the mean of the last 30 nights: 1.71 GiB for a night and 0.46 GiB for its seal.
+
+| case | result |
+|---|---|
+| no seal prune, other growth 0.35 GiB each day | the disk is full near 2027-01-17 |
+| no seal prune, no other growth | the disk is full near 2027-02-07 |
+| seal prune, other growth 0.35 GiB each day | the disk is full near 2027-02-14 |
+| seal prune, no other growth | the free space settles near 17 GiB |
+
+**The seal prune alone is not sufficient.** The other growth must also stop, and the git store is one part of it that a
+clean-up stops.
+
+- [ ] Remove the stale lock and pack the git store of the box. A deletion on the box is the owner's.
+- [ ] Make the updater report a git lock that is older than one day.
