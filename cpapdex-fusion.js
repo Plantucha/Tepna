@@ -455,6 +455,17 @@
           (night.sessions || []).map(function (s) {
             return s.respRateSeries || [];
           })
+        ),
+        /* INTEGRATOR-COMPARATORS A2 — the pulse of the oximeter on the machine, minute by minute. An empty
+           list means that no oximeter gave a pulse. */
+        pulseDoc: 'pulse: one mean per minute, from the oximeter on the machine, over the samples in the pulse band. n of `of` samples.',
+        pulseEpochSec: 60,
+        pulseStat: 'mean-rate',
+        pulse: [].concat.apply(
+          [],
+          (night.sessions || []).map(function (s) {
+            return s.pulseSeries || [];
+          })
         )
       },
       crossMetrics: cross,

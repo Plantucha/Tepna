@@ -1887,21 +1887,24 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
   function _respWhy(k) {
     return RESP_WHY[k] || k;
   }
-  function _respBadge(node) {
-    var e = RESP_EV[node];
+  function _evBadge(map, node) {
+    var e = map[node];
     return e ? mrBadge(e.evidence, e.cite) : '';
+  }
+  function _respBadge(node) {
+    return _evBadge(RESP_EV, node);
   }
   function _signed(v) {
     // The sign is the sign of the PRINTED figure: a bias under 0.05 prints 0.0 and takes none.
     var r = Math.round(v * 10) / 10;
     return (r > 0 ? '+' : r < 0 ? '\u2212' : '') + Math.abs(r).toFixed(1);
   }
-  function _respLegend(nodes) {
+  function _respLegend(nodes, map) {
     return (
       '<div class="tl-legend">' +
       nodes
         .map(function (n) {
-          return '<span class="tl-leg">' + _respBadge(n) + '<i class="tl-leg-dot" style="background:' + D.nodeColor(n) + '"></i>' + esc(n) + '</span>';
+          return '<span class="tl-leg">' + _evBadge(map || RESP_EV, n) + '<i class="tl-leg-dot" style="background:' + D.nodeColor(n) + '"></i>' + esc(n) + '</span>';
         })
         .join('') +
       '</div>'
@@ -1994,15 +1997,15 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
     return out;
   }
   /* The night graph. A null cell breaks the line: nothing is drawn over a window that gave no rate. */
-  function respNightSvg(night) {
+  function _rateNightSvg(night, key, label) {
     var ser = (night && night.series) || [],
       vals = [],
       t0 = Infinity,
       t1 = -Infinity;
     ser.forEach(function (s) {
       s.cells.forEach(function (c) {
-        if (c.brpm == null) return;
-        vals.push(c.brpm);
+        if (c[key] == null) return;
+        vals.push(c[key]);
         if (c.tMs < t0) t0 = c.tMs;
         if (c.tMs > t1) t1 = c.tMs;
       });
@@ -2029,13 +2032,13 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
           cur = null,
           prev = null;
         s.cells.forEach(function (c) {
-          if (c.brpm == null) {
+          if (c[key] == null) {
             cur = null;
             return;
           }
           // Two cells more than one and a half windows apart are not neighbours: a gap stays a gap.
           if (!cur || c.tMs - prev > cellMs * 1.5) segs.push((cur = []));
-          cur.push(xAt(c.tMs + cellMs / 2).toFixed(1) + ',' + yAt(c.brpm).toFixed(1));
+          cur.push(xAt(c.tMs + cellMs / 2).toFixed(1) + ',' + yAt(c[key]).toFixed(1));
           prev = c.tMs;
         });
         return segs
@@ -2051,17 +2054,10 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
       hStep = 3600000 * Math.max(1, Math.ceil((t1 + cellMs - t0) / 3600000 / 10));
     for (var h = Math.ceil(t0 / hStep) * hStep; h <= t1 + cellMs; h += hStep)
       hours += '<text class="tl-axis-lbl" x="' + xAt(h).toFixed(1) + '" y="' + (H - 8) + '" text-anchor="middle">' + D.fmtClock(h) + '</text>';
-    return (
-      '<div class="tl-scroll"><svg class="tl-svg" viewBox="0 0 ' +
-      W +
-      ' ' +
-      H +
-      '" role="img" aria-label="Breathing rate of each source over the night, in breaths a minute">' +
-      _respYAxis(sc, yAt, x0, x1) +
-      hours +
-      marks +
-      '</svg></div>'
-    );
+    return '<div class="tl-scroll"><svg class="tl-svg" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="' + esc(label) + '">' + _respYAxis(sc, yAt, x0, x1) + hours + marks + '</svg></div>';
+  }
+  function respNightSvg(night) {
+    return _rateNightSvg(night, 'brpm', 'Breathing rate of each source over the night, in breaths a minute');
   }
   /* Bland-Altman against the PAP: the mean of the pair across, the difference up. A pair set too small
      for a bias draws its points and no line. */
@@ -2181,6 +2177,134 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
       '</div>'
     );
   }
+  /* ── INTEGRATOR-COMPARATORS A2: heart rate, source by source ──────────────
+     No source is the reference, so the table of pairs has no right side. The tier of each source is the
+     tier that its own node gives its heart rate, and a test holds this map to the four registries. All
+     four are measured, so a pair is measured too. */
+  var HR_EV = {
+    ECGDex: { evidence: 'measured', cite: 'Heart rate from the beats of the chest ECG.' },
+    PpgDex: { evidence: 'measured', cite: 'Heart rate from the pulse intervals of an optical sensor.' },
+    OxyDex: { evidence: 'measured', cite: 'Pulse rate that the ring reports each second.' },
+    CPAPDex: { evidence: 'measured', cite: 'Pulse rate that the oximeter on the PAP machine reports.' }
+  };
+  var HR_WHY = {
+    'no-hr-series-in-export': 'the export has no heart rate over the night. Export the night again.',
+    'no-oximeter-pulse': 'no oximeter on the PAP machine gave a pulse',
+    'multi-night-export-has-no-series': 'an export of several nights has no pulse series. Export one night.',
+    'hr-series-has-no-clock': 'the heart rate series states no clock',
+    'no-dated-hr-window': 'no dated window has a heart rate',
+    'too-few-pairs': 'too few common windows for a bias',
+    'no-common-window': 'no common window'
+  };
+  var HR_STAT = { 'rate-of-mean': 'rate of the mean interval', 'mean-rate': 'mean of the rates' };
+  function _hrWhy(k) {
+    return HR_WHY[k] || k;
+  }
+  function _hrSourceTable(h) {
+    var rows = h.sources
+      .map(function (s, i) {
+        var ser = h.series[i];
+        return (
+          '<tr><td style="white-space:nowrap">' +
+          _evBadge(HR_EV, s.node) +
+          '<span style="color:' +
+          D.nodeColor(s.node) +
+          '">' +
+          esc(s.node) +
+          '</span></td><td class="mono">' +
+          (s.bpm != null ? s.bpm.toFixed(1) : '\u2014') +
+          '</td><td class="mono">' +
+          esc(ser.n + ' of ' + ser.of + ' windows \u00B7 ' + _fmtMin(ser.coveredMin)) +
+          '</td><td class="tbl-note">' +
+          esc(HR_STAT[s.stat] || s.stat) +
+          '</td></tr>'
+        );
+      })
+      .join('');
+    rows += (h.absentSources || [])
+      .map(function (a) {
+        return '<tr><td>' + esc(a.node) + '</td><td class="mono">\u2014</td><td class="mono">\u2014</td><td class="tbl-note">absent: ' + esc(_hrWhy(a.reason)) + '</td></tr>';
+      })
+      .join('');
+    return '<div class="tl-scroll"><table class="data-table"><thead><tr><th>Source</th><th>Mean rate, bpm</th><th>Covered</th><th>Statistic</th></tr></thead><tbody>' + rows + '</tbody></table></div>';
+  }
+  function _hrPairTable(h) {
+    var rows = h.pairs
+      .map(function (p) {
+        var ok = p.biasBpm != null;
+        return (
+          '<tr><td style="white-space:nowrap">' +
+          (ok ? _evBadge(HR_EV, p.a) : '') +
+          esc(p.a + ' \u2212 ' + p.b) +
+          '</td><td class="mono">' +
+          esc(ok ? _signed(p.biasBpm) : _hrWhy(p.reason)) +
+          '</td><td class="mono">' +
+          esc(ok ? _signed(p.loaLowBpm) + ' to ' + _signed(p.loaHighBpm) : '\u2014') +
+          '</td><td class="mono">' +
+          p.n +
+          '</td></tr>'
+        );
+      })
+      .join('');
+    return '<div class="tl-scroll"><table class="data-table"><thead><tr><th>Pair</th><th>Bias, bpm</th><th>95 % limits, bpm</th><th>Pairs</th></tr></thead><tbody>' + rows + '</tbody></table></div>';
+  }
+  function hrNotes(h) {
+    var out = ['No source is the reference here. A bias says that two sources differ, and not which one is wrong.'];
+    var scored = h.pairs.filter(function (p) {
+      return p.n;
+    });
+    var loose = h.series.some(function (s) {
+      return s.node === 'CPAPDex' && s.clock === 'as-recorded';
+    });
+    if (loose) out.push('No clock offset was measured or fitted for the PAP on this night. Its windows can stand minutes away from the other sources.');
+    if (
+      scored.some(function (p) {
+        return !p.sameStat;
+      })
+    )
+      out.push('Two of the sources summarise a window in different ways. That alone can give a bias of a few tenths of a beat.');
+    var shift = scored.reduce(function (m, p) {
+      return Math.max(m, p.maxShiftSec);
+    }, 0);
+    if (shift) out.push('The windows of two sources start at different times. The largest shift in a pair is ' + shift + ' s.');
+    var open = scored.filter(function (p) {
+      return !p.overlapVerified;
+    });
+    if (open.length) out.push('The common time of ' + open.length + ' of ' + scored.length + ' pairs is not verified, because a source declares no window.');
+    return out;
+  }
+  function hrCompareHtml(h) {
+    if (!h) return emptyState('\u2248', 'No heart rate to compare', 'Load two or more nodes that state a heart rate over the same night: ECGDex, PpgDex, OxyDex or CPAPDex.');
+    var svg = _rateNightSvg(h, 'bpm', 'Heart rate of each source over the night, in beats a minute');
+    return (
+      '<div class="chart-card pair-card">' +
+      _hrSourceTable(h) +
+      '<h4>Each pair of sources</h4>' +
+      _hrPairTable(h) +
+      hrNotes(h)
+        .map(function (n) {
+          return '<p class="fc-note">' + esc(n) + '</p>';
+        })
+        .join('') +
+      (svg
+        ? '<h4>Rate over the night, 5-minute windows</h4>' +
+          _respLegend(
+            h.series.map(function (s) {
+              return s.node;
+            }),
+            HR_EV
+          ) +
+          svg
+        : '') +
+      '<p class="fc-note">Neighbouring windows are not independent, so the limits describe this night only.</p>' +
+      '</div>'
+    );
+  }
+  function renderHrCompare(fusion) {
+    var box = $('hrCompare');
+    if (box) box.innerHTML = hrCompareHtml(fusion && fusion.heartRate);
+  }
+
   function renderRespCompare(fusion) {
     var box = $('respCompare');
     if (box) box.innerHTML = respCompareHtml(fusion && fusion.respiration);
@@ -2194,6 +2318,7 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
     renderFindings(fusion);
     renderTable(fusion);
     renderPairs(fusion);
+    renderHrCompare(fusion);
     renderRespCompare(fusion);
     renderWarnings(warns || []);
     var exb = $('exportBar');
@@ -2214,6 +2339,8 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
     reconciledSub,
     tchGridNote,
     respCompareHtml,
+    hrCompareHtml,
+    HR_EV,
     respNightSvg,
     respBlandAltmanSvg,
     RESP_EV

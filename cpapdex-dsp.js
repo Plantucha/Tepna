@@ -747,19 +747,61 @@
      such sample has no row (∅), and an undated session has no series. The stamps stay on the device
      clock, as every other stamp of this node. */
   var RESP_EPOCH_SEC = 60;
-  function _respRateSeries(ch, mask, maskFs, t0Ms) {
-    if (!ch || !ch.data || !(ch.fs > 0) || !(maskFs > 0) || typeof t0Ms !== 'number' || !isFinite(t0Ms)) return [];
+  /* One value per clock minute, `agg`, over the samples that `keep` accepts, under the name `key`. Both rate
+     series of this node are built here, so the two cannot differ in their minutes. */
+  function _minuteSeries(ch, t0Ms, keep, key, agg) {
+    if (!ch || !ch.data || !(ch.fs > 0) || typeof t0Ms !== 'number' || !isFinite(t0Ms)) return [];
     var bins = [];
     ch.data.forEach(function (v, i) {
-      if (!isFinite(v) || !mask[Math.floor((i * maskFs) / ch.fs)]) return;
+      if (!isFinite(v) || !keep(v, i)) return;
       var k = Math.floor(i / ch.fs / RESP_EPOCH_SEC);
       (bins[k] = bins[k] || []).push(v);
     });
     var out = [];
     bins.forEach(function (b, k) {
-      out.push({ tMs: t0Ms + k * RESP_EPOCH_SEC * 1000, brpm: +_p(b, 50).toFixed(1), n: b.length, of: Math.round(RESP_EPOCH_SEC * ch.fs) });
+      var row = /** @type {any} */ ({ tMs: t0Ms + k * RESP_EPOCH_SEC * 1000 });
+      row[key] = +agg(b).toFixed(1);
+      row.n = b.length;
+      row.of = Math.round(RESP_EPOCH_SEC * ch.fs);
+      out.push(row);
     });
     return out;
+  }
+  function _respRateSeries(ch, mask, maskFs, t0Ms) {
+    if (!(maskFs > 0)) return [];
+    return _minuteSeries(
+      ch,
+      t0Ms,
+      function (v, i) {
+        return !!mask[Math.floor((i * maskFs) / ch.fs)];
+      },
+      'brpm',
+      function (b) {
+        return _p(b, 50);
+      }
+    );
+  }
+  /* INTEGRATOR-COMPARATORS A2 — the pulse of the oximeter on the machine, in the same minutes. A sample
+     outside the pulse band of the self-gate is not a pulse: the device writes -1 with no oximeter
+     (∅). The mask plays no part, because the finger probe reads with the mask off too. The stamps are
+     those of the oximetry file itself. The minute states the MEAN of the rates, as OxyDex does (owner
+     ruling D3): a median of rates reads about 0.24 bpm under the rate of the mean interval. */
+  function _pulseSeries(ch, t0Ms) {
+    return _minuteSeries(
+      ch,
+      t0Ms,
+      function (v) {
+        return v >= SELFGATE.PULSE_MIN && v <= SELFGATE.PULSE_MAX;
+      },
+      'bpm',
+      function (b) {
+        return (
+          b.reduce(function (x, y) {
+            return x + y;
+          }, 0) / b.length
+        );
+      }
+    );
   }
 
   function buildSession(prepared, meta) {
@@ -2298,6 +2340,7 @@
       numRecords: therapy.numRecords,
       metrics: metrics,
       respRateSeries: _respRateSeries(rrCh, maskOn, fs, t0Ms),
+      pulseSeries: _pulseSeries(chan(set.SA2, 'Pulse'), set.SA2 && set.SA2.clock ? set.SA2.clock.t0Ms : null),
       oximetry: oxi,
       events: events,
       pbSec: pbSec,

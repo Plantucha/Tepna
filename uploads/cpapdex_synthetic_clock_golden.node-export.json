@@ -224,6 +224,71 @@
         "n": 30,
         "of": 30
       }
+    ],
+    "pulseDoc": "pulse: one mean per minute, from the oximeter on the machine, over the samples in the pulse band. n of `of` samples.",
+    "pulseEpochSec": 60,
+    "pulseStat": "mean-rate",
+    "pulse": [
+      {
+        "tMs": 1781303310000,
+        "bpm": 60,
+        "n": 60,
+        "of": 60
+      },
+      {
+        "tMs": 1781303370000,
+        "bpm": 60,
+        "n": 60,
+        "of": 60
+      },
+      {
+        "tMs": 1781303430000,
+        "bpm": 60,
+        "n": 60,
+        "of": 60
+      },
+      {
+        "tMs": 1781303490000,
+        "bpm": 60,
+        "n": 60,
+        "of": 60
+      },
+      {
+        "tMs": 1781303550000,
+        "bpm": 60,
+        "n": 60,
+        "of": 60
+      },
+      {
+        "tMs": 1781303610000,
+        "bpm": 60,
+        "n": 60,
+        "of": 60
+      },
+      {
+        "tMs": 1781303670000,
+        "bpm": 60,
+        "n": 60,
+        "of": 60
+      },
+      {
+        "tMs": 1781303730000,
+        "bpm": 60,
+        "n": 60,
+        "of": 60
+      },
+      {
+        "tMs": 1781303790000,
+        "bpm": 60,
+        "n": 60,
+        "of": 60
+      },
+      {
+        "tMs": 1781303850000,
+        "bpm": 60,
+        "n": 60,
+        "of": 60
+      }
     ]
   },
   "crossMetrics": {
