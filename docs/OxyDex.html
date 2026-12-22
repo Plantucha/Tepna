@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="0abe9a1881ae" data-compute-hash="454577d1dfbb">
+<html lang="en" data-manifest-hash="d593a08c71e0" data-compute-hash="454577d1dfbb">
 <head>
 <!--
   OxyDex.src.html — Tepna
@@ -10,7 +10,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-1BnYUfHBIsKldj+pqB4dOnQw1heuZFRlDJFXkWflV8o=' 'sha256-1i9TITHw/P7QFd/To3j1DpTHPgKyyK9bS+BNcL82DvA=' 'sha256-1nyibnEr/5RpuJUBiDOr5BCNFdLciCDGP1a/rdcQ3Eg=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-5cxlMd7eVvHUvvxwcSPRTF/Ch5ga2TSym2p734ylWW0=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-B4+TSPtldCcuKazr3rG84DwnG8eLYrgt476Lzo/CWnQ=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-H0mLfMsqm9eZMsAm/o29JXIpK/nAjOKRO+LOeoocnPc=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Lw3hx8XH4ERubGcyW3RrHWvRoHSXf8qmD1zmFroSFh4=' 'sha256-O5205CFfBRzljLbhWsfNAdJUc45phcl8FzXUdZRBSmE=' 'sha256-TqKhBDSOa/Re2esbe/S4NDqDyNmkgiHDOd9pZ7ojb/o=' 'sha256-U33Wx0R4oEhIN6lw3CetFp5sCJe0GoecYo5DEpa41qY=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-YdS6LNNuOPmoIT0U+PL2NC1RqbBTqISbKXIembetXQ8=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-guT4LNgQStldFo23V5RskNUcpNRDEqg+Poym41A6Itg=' 'sha256-jfE1CrGX63nhiZ7VhJcMBPQa94yNNnheANJbSM8eLUA=' 'sha256-lQL3mqZR+23U1AytzsLBC9QZz1zZuTH93K75PnfdrQQ=' 'sha256-myKAorMEjU3reKGiR37Bw1XXL9TORRX2ro+hM/VAZVY=' 'sha256-oQiLC1wa+GtqAuVGvJtz16wTKv8iI2tIQvEUYhkAy08=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-p7AL8FJErBPD5KQBYR9EN5wKUPw0JwACI83Zb0je4YI=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-skamLVQDgXyBbuhrrhxOwyP+P2j2av7+RNdu65Z3y2I=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ=' 'sha256-xfQEvIGpaNkwE6le7c6sHB5C0FVecxRvxtWcbuur+bg=' 'sha256-z9OjHF6Ppt7iIsMfxZSWc3WdPQ1vU4HezDbd1ODkkSM='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-1BnYUfHBIsKldj+pqB4dOnQw1heuZFRlDJFXkWflV8o=' 'sha256-1i9TITHw/P7QFd/To3j1DpTHPgKyyK9bS+BNcL82DvA=' 'sha256-1nyibnEr/5RpuJUBiDOr5BCNFdLciCDGP1a/rdcQ3Eg=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-5cxlMd7eVvHUvvxwcSPRTF/Ch5ga2TSym2p734ylWW0=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-B4+TSPtldCcuKazr3rG84DwnG8eLYrgt476Lzo/CWnQ=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-H0mLfMsqm9eZMsAm/o29JXIpK/nAjOKRO+LOeoocnPc=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Lw3hx8XH4ERubGcyW3RrHWvRoHSXf8qmD1zmFroSFh4=' 'sha256-O5205CFfBRzljLbhWsfNAdJUc45phcl8FzXUdZRBSmE=' 'sha256-TqKhBDSOa/Re2esbe/S4NDqDyNmkgiHDOd9pZ7ojb/o=' 'sha256-U33Wx0R4oEhIN6lw3CetFp5sCJe0GoecYo5DEpa41qY=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-YdS6LNNuOPmoIT0U+PL2NC1RqbBTqISbKXIembetXQ8=' 'sha256-Zakh8AYSXK/BQqVCv87I2CK979Kw31cHnCB7Kap0JH4=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-guT4LNgQStldFo23V5RskNUcpNRDEqg+Poym41A6Itg=' 'sha256-jfE1CrGX63nhiZ7VhJcMBPQa94yNNnheANJbSM8eLUA=' 'sha256-lQL3mqZR+23U1AytzsLBC9QZz1zZuTH93K75PnfdrQQ=' 'sha256-myKAorMEjU3reKGiR37Bw1XXL9TORRX2ro+hM/VAZVY=' 'sha256-oQiLC1wa+GtqAuVGvJtz16wTKv8iI2tIQvEUYhkAy08=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-skamLVQDgXyBbuhrrhxOwyP+P2j2av7+RNdu65Z3y2I=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ=' 'sha256-xfQEvIGpaNkwE6le7c6sHB5C0FVecxRvxtWcbuur+bg=' 'sha256-z9OjHF6Ppt7iIsMfxZSWc3WdPQ1vU4HezDbd1ODkkSM='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>OxyDex — Nocturnal Oximetry Analyzer · v3.13.0</title>
@@ -40133,6 +40133,14 @@ function exportJSON() {
   );
 }
 
+/* ∅ The depth cell of one sleep stage. A desaturation can carry no depth. The mean divides by the events
+   that carry one, as the fusion card and the JSON export do. A stage where no event carries a depth says
+   so: `deepest` is null there, and the old `toFixed` on it stopped the whole CSV. The count stays the
+   count of events, and a partial stage names how many of them the two depths come from. */
+function _stageDepthCell(a) {
+  if (!a.measured || a.deepest == null) return 'depth not recorded / ' + a.count;
+  return a.deepest.toFixed(1) + ' / ' + (a.sum / a.measured).toFixed(1) + ' / ' + a.count + (a.measured < a.count ? ' (depth on ' + a.measured + ')' : '');
+}
 function exportCSV() {
   var nights = Object.values(allNights).sort(function (a, b) {
     return a.date < b.date ? 1 : a.date > b.date ? -1 : 0;
@@ -40604,8 +40612,7 @@ function exportCSV() {
         '  CRC-PLV During Surges,' + (_F.plvS != null ? _F.plvS : '')
       );
       Object.keys(_F.stageAgg).forEach(function (k) {
-        var a = _F.stageAgg[k];
-        lines.push('  Nadir@' + k + ' (deepest% / mean% / n),' + a.deepest.toFixed(1) + ' / ' + (a.sum / a.count).toFixed(1) + ' / ' + a.count);
+        lines.push('  Nadir@' + k + ' (deepest% / mean% / n),' + _stageDepthCell(_F.stageAgg[k]));
       });
     }
     lines.push('', '---', '');
