@@ -1518,7 +1518,7 @@
     },
     {
       "class": "no-distinguishing-input",
-      "key": "- span = (prev - first).total_seconds() if first is not None and prev is not None else 0.0 | + span = (prev - first).total_seconds() if first is not None or prev is not None else 0.0",
+      "key": "- span = max(0.0, (prev - first).total_seconds()) if first is not None and prev is not None else None | + span = max(0.0, (prev - first).total_seconds()) if first is not None or prev is not None else None",
       "probe": "read of the code: `first` and `prev` are assigned in the same loop iteration (the first parsed row sets both), so they are None together or set together; `and` and `or` agree on every reachable state.",
       "why": "The two operands are never different, so the connective cannot matter."
     },

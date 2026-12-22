@@ -1081,11 +1081,13 @@ def stream_scan(path: str) -> dict:
             prev = stamp
             if dev is not None:
                 prev_dev = dev
-    span = (prev - first).total_seconds() if first is not None and prev is not None else 0.0
+    # ∅ A FILE WITH NO READABLE STAMP HAS NO SPAN. It used to report 0.0, which `audit_night` then
+    # published as a measured worn span of zero minutes, so the night counted the device as checked.
+    span = max(0.0, (prev - first).total_seconds()) if first is not None and prev is not None else None
     return {
         "gaps": gaps,
         "delays": delays,
-        "span": max(0.0, span),
+        "span": span,
         "cut": cut,
         # the endpoints, on both clocks — None where the file carried neither a stamp nor a counter
         "first": first,
@@ -1660,7 +1662,7 @@ def span_before_s(scans, end: _dt.datetime | None, start: _dt.datetime | None = 
     """Seconds of recorded span inside the worn interval, file by file: the denominator that matches
     `after_worn_end_s` and `before_worn_start_s`. No worn end and no worn start ⇒ every file's own span."""
     if end is None and start is None:
-        return sum(sc["span"] for _n, sc in scans)
+        return sum(sc["span"] for _n, sc in scans if sc["span"] is not None)
     return sum(
         max(0.0, (min(sc["last"], end or sc["last"]) - max(sc["first"], start or sc["first"])).total_seconds())
         for _n, sc in scans
@@ -2693,7 +2695,9 @@ def audit_night(
         # each gap carries the fragment it came from, so a reader can tell an in-file hole from a boundary
         recs = [{"at": t, "s": g, "file": n} for n, sc in scans for t, g in sc["gaps"]]
         delays = [d for _n, sc in scans for d in sc["delays"]]
-        span = sum(sc["span"] for _n, sc in scans)
+        # ∅ the device span covers the files that carried a stamp; with none, the device has no span
+        spans = [sc["span"] for _n, sc in scans if sc["span"] is not None]
+        span = sum(spans) if spans else None
         cut = scans[0][1]["cut"]
         n_boundary = 0
         for (_pn, pv), (_nn, nx) in zip(scans, scans[1:]):
@@ -2784,7 +2788,7 @@ def audit_night(
             "files": [
                 {
                     "file": n,
-                    "span_min": round(sc["span"] / 60.0, 1),
+                    "span_min": None if sc["span"] is None else round(sc["span"] / 60.0, 1),
                     "gaps": len(sc["gaps"]),
                     "delays": len(sc["delays"]),
                     # 🔴 THE ENDPOINTS, PUBLISHED SO A BOUNDARY ACROSS FOLDERS CAN BE JUDGED AT ALL. They
@@ -2806,7 +2810,7 @@ def audit_night(
                 for n, sc in scans
             ]
             + unreadable,
-            "span_min": round(span / 60.0, 1),
+            "span_min": None if span is None else round(span / 60.0, 1),
             "gap_cut_s": round(cut, 2),
             # contiguous stretches of delivery: one per file, plus one for every gap INSIDE a file. A
             # boundary gap does not add one — the fragment after it is already counted by its own file.
@@ -2855,7 +2859,9 @@ def audit_night(
             "worn_start_at": _iso(start),
             # the recorded span inside the worn interval: what `night_verdict` divides `worn_lost_min` by
             # the files' worn extent PLUS the worn seams between them; `worn_seam_min` is the second part
-            "worn_span_min": round((span_before_s(scans, end, start) + seam_s) / 60.0, 1),
+            # ABSENT, not 0.0, when no file carried a stamp: `night_verdict` then names the device
+            # `worn-span-unmeasured` instead of counting it as checked over zero minutes.
+            **({} if span is None else {"worn_span_min": round((span_before_s(scans, end, start) + seam_s) / 60.0, 1)}),
             "worn_seam_min": round(seam_s / 60.0, 1),
             "daemon_caused_min": round(sum(v for k, v in by_cause.items() if k.startswith("daemon:")), 1),
             # where the WORN interval ends, per device, with its reason — gaps above are not wear
@@ -3066,7 +3072,8 @@ def night_verdict(audit: dict, *, night_dir: str, commit: str | None = None) -> 
         _why = (
             "no worn span could be measured for "
             + ", ".join(span_unmeasured)
-            + " — the audit predates `worn_span_min`, and the whole-file span is not a substitute "
+            + " — the audit carries no `worn_span_min` for it (an older audit, or a primary with no "
+            "readable stamp), and the whole-file span is not a substitute "
             "for it; the criterion cannot bind on an unmeasured denominator"
             if span_unmeasured
             else "no device carried worn evidence this night — the criterion does not bind"

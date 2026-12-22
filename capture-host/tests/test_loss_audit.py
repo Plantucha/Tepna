@@ -54,7 +54,8 @@ def test_stream_gaps_uses_the_cadence_cut_and_reports_span(tmp_path):
     assert span2 == 600.0 and len(gaps2) == len(gaps)
     empty = os.path.join(d, "empty.txt")
     open(empty, "w").write("Phone timestamp;x\n# a comment before the first stamp\n")
-    assert _split(empty) == ([], [], 0.0, loss_audit._ni.GAP_S)
+    # ∅ no readable stamp ⇒ no span: None, never a measured 0.0 (Tern, board 2026-12-22)
+    assert _split(empty) == ([], [], None, loss_audit._ni.GAP_S)
     assert [(g[0], g[1]) for g in gaps] == [(T0 + dt.timedelta(seconds=199), 121.0)]
 
 
@@ -6083,3 +6084,47 @@ def test_the_contributions_sample_is_a_real_verdict_with_a_dominant_cause():
         ("Strap · link:disconnected", 0.75),
         ("Strap · unattributed", 0.25),
     ]
+
+
+def test_a_primary_with_no_readable_stamp_has_no_span_and_the_night_names_it_unmeasured(tmp_path):
+    """A header-only primary beside a stamped device. The scan used to give the stampless file a span of
+    0.0, so the device carried `worn_span_min: 0.0`, entered `measured_worn`, and the night counted it as
+    checked over zero minutes with no reason. The span is now null, the worn span absent, and the device
+    is excluded by name as `worn-span-unmeasured`."""
+    d = _night(tmp_path)
+    ppg = os.path.join(d, "Polar_VeritySense_0C30_20260920220000_PPG.txt")
+    with open(ppg, "w", encoding="utf-8") as fh:
+        fh.write("Phone timestamp;sensor timestamp [ns];channel 0;channel 1;channel 2;ambient\n")
+    with open(os.path.join(d, "Polar_VeritySense_0C30_20260920220000_PPI.txt"), "w", encoding="utf-8") as fh:
+        fh.write("Phone timestamp;sensor timestamp [ns];PP-interval [ms];error estimate [ms]\n")
+        fh.write(T0.isoformat(timespec="milliseconds") + ";1;980;10\n")
+    sc = loss_audit.stream_scan(ppg)
+    assert sc["span"] is None and sc["first"] is None, sc
+    devs = DEV + [{"name": "Verity", "model": "VeritySense"}]
+    a = loss_audit.audit_night(d, devs, journal=lambda *a: [])
+    v = a["devices"]["Verity"]
+    assert v["worn_evidence"] is True, v
+    assert v["span_min"] is None and v["files"][0]["span_min"] is None, v
+    assert "worn_span_min" not in v, v
+    # the stamped device keeps its measured span
+    assert a["devices"]["Polar H10 0284"]["worn_span_min"] > 0
+    o = loss_audit.night_verdict(a, night_dir=d)
+    verdict.validate(o)
+    assert o["population"] == {"checked": 1, "eligible": 2, "excluded": 1}, o["population"]
+    assert o["result"]["excluded_reasons"] == {"Verity": "worn-span-unmeasured"}, o["result"]
+    assert o["result"]["worn_span_unmeasured"] == ["Verity"], o["result"]
+
+
+def test_a_device_alone_with_no_readable_stamp_refuses_with_a_reason_that_names_it(tmp_path):
+    """With no other device the fraction has no denominator. The reason names the stampless device
+    rather than saying no device carried worn evidence."""
+    d = tmp_path / "captures" / "2026-09-20"
+    d.mkdir(parents=True)
+    (d / "Polar_H10_0284_20260920220000_ECG.txt").write_text("Phone timestamp;ecg [uV]\n")
+    (d / "Polar_H10_0284_20260920220000_HR.txt").write_text("Phone timestamp;HR [bpm]\n" + T0.isoformat() + ";62\n")
+    a = loss_audit.audit_night(str(d), DEV, journal=lambda *a: [])
+    assert "worn_span_min" not in a["devices"]["Polar H10 0284"]
+    o = loss_audit.night_verdict(a, night_dir=str(d))
+    verdict.validate(o)
+    assert o["population"]["checked"] == 0, o["population"]
+    assert "Polar H10 0284" in o["reason"] and "no readable stamp" in o["reason"], o["reason"]
