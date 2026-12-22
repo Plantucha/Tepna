@@ -66,33 +66,34 @@ def floating_ms(text: str) -> int | None:
     return int(dt.timestamp()) * 1000 + int((m.group(7) or "0").ljust(3, "0"))
 
 
-def _row(fields: list[str], width: int, cols: list[int]) -> tuple[int, int, list[int]] | None:
+def _row(fields: list[str], width: int, cols: list[int], num=int) -> tuple[int, int, list] | None:
     """(host_ms, device_ns, values of the signal columns `cols`) of one data row, or None when any of
-    those fields is absent or unreadable."""
+    those fields is absent or unreadable. `num` reads one signal value and raises ValueError."""
     if len(fields) != width:
         return None
     try:
-        nums = [int(fields[c]) for c in [1] + cols]
+        dev = int(fields[1])
+        vals = [num(fields[c]) for c in cols]
     except ValueError:
         return None
     host = floating_ms(fields[0])
-    return None if host is None else (host, nums[0], nums[1:])
+    return None if host is None else (host, dev, vals)
 
 
 class Stream:
     """The readable rows of one stream file. `pos[i]` is row i's data-row position in the file, so an
     absent row is a jump in `pos`, never a placeholder value."""
 
-    def __init__(self, names: list[str]):
+    def __init__(self, names: list[str], code: str = "q"):
         self.names = names
         self.pos = array("q")
         self.host_ms = array("q")
         self.dev_ns = array("q")
-        self.values = [array("q") for _ in names]
+        self.values = [array(code) for _ in names]
         self.rows = 0  # every data row the file holds, readable or not
 
 
-def read_stream(path: str) -> Stream | None:
+def read_stream(path: str, num=int, code: str = "q") -> Stream | None:
     """Parse a PSL-layout stream file, or None when its header is not that layout. A `#` line above
     the header (the O2Ring `# timebase=` note) is a comment, as it is between rows."""
     with open(path, encoding="utf-8") as fh:
@@ -104,11 +105,11 @@ def read_stream(path: str) -> Stream | None:
         cols = [c for c in range(2, len(head)) if head[c] not in CLOCK_COLUMNS]
         if tuple(head[:2]) != PSL_HEAD or not cols:  # an empty file leaves head empty
             return None
-        st = Stream([head[c] for c in cols])
+        st = Stream([head[c] for c in cols], code)
         for line in fh:
             if line.startswith("#"):
                 continue
-            got = _row(line.split(";"), len(head), cols)  # int() reads past the line end
+            got = _row(line.split(";"), len(head), cols, num)  # int() reads past the line end
             if got is not None:
                 st.pos.append(st.rows)
                 st.host_ms.append(got[0])
@@ -149,13 +150,14 @@ def running_median(vals: list[float], width: int = AXIS_WIN) -> list[float]:
     return [statistics.median(vals[max(0, i - h) : i + h + 1]) for i in range(len(vals))]
 
 
-def axis_offsets(dev_ms: list[float], offs: list[float], block: int = AXIS_BLOCK, width: int = AXIS_WIN) -> list[float]:
-    """The smoothed host-minus-device offset at each record. `dev_ms` rises within a run."""
+def axis_offsets(dev_ms, offs, block: int = AXIS_BLOCK, width: int = AXIS_WIN, at=None) -> list[float]:
+    """The smoothed host-minus-device offset at each record, or at each device time of `at`. `dev_ms`
+    rises within a run."""
     cuts = range(0, len(offs), block)
     xs = [statistics.median(dev_ms[k : k + block]) for k in cuts]
     ys = running_median([statistics.median(offs[k : k + block]) for k in cuts], width)
     out = []
-    for x in dev_ms:
+    for x in dev_ms if at is None else at:
         j = bisect.bisect_right(xs, x)
         if j == 0 or j == len(xs):
             out.append(ys[min(j, len(ys) - 1)])
@@ -231,6 +233,10 @@ def runs_annotations(path: str, st: Stream, starts, onsets, spr: int, rate: int)
         if len(f) < 8 or not f[4].isdigit():
             counts["unreadable"] += 1
             continue
+        rule = f[7].strip()
+        if rule.startswith("counter-"):  # a Muse packet counter in `first_index`, not a row position
+            counts[rule] += 1
+            continue
         if not f[3].isdigit():
             counts["unplaced"] += 1
             continue
@@ -243,7 +249,7 @@ def runs_annotations(path: str, st: Stream, starts, onsets, spr: int, rate: int)
         if ga >= gb:
             counts["not-exported"] += 1
             continue
-        out.append((j, onsets[j] + (ga - starts[j]) * 1000.0 / rate, n / rate, f"{f[7].strip()}-run"))
+        out.append((j, onsets[j] + (ga - starts[j]) * 1000.0 / rate, n / rate, f"{rule}-run"))
         counts["annotated"] += 1
     return out, counts
 
