@@ -1092,7 +1092,7 @@
     async function tryResume() {
       try {
         var ck = await ckptLoad();
-        if (!(ck && ck.ver === genVer() && AnalysisStats.workLeft(ck.work) > 0 && Date.now() - (ck.savedAt || 0) < 20 * 60000)) return;
+        if (!(ck && ck.ver === genVer() && AnalysisStats.workLeft(ck.work) > 0 && ck.savedAt > 0 && Date.now() - ck.savedAt < 20 * 60000)) return;
         if (lockHeldByOther()) {
           setStatus('another instance running ' + (ck.work.total - AnalysisStats.workLeft(ck.work)) + '/' + ck.targetSubj + '… (watching)', 'run');
           setTimeout(tryResume, 5000 + Math.random() * 2000);
