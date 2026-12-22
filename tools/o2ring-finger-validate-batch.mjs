@@ -492,7 +492,7 @@ export function gateVerdict({ pass: nPass, tot: nTot, errs, medianDeltaRing, com
     })(),
     criterion: decided
       ? { name: 'pairs_passing_fraction', threshold: aggregateBar.minFraction, unit: 'fraction', direction: 'gte' }
-      : { name: 'per_pair_hr_agreement_abs_delta', threshold: 3, unit: 'bpm', direction: 'lte' },
+      : { name: 'pairs_passing_fraction', threshold: null, thresholdReason: 'no batch-level bar was pre-stated', unit: 'fraction', direction: 'gte' },
     result: status === 'NOT_RUN' ? null : { pairsPass: nPass, pairsTotal: nTot, pairsErrored: errs, medianAbsDeltaRing: medianDeltaRing == null ? null : medianDeltaRing },
     evidence: ['tools/o2ring-finger-validate-batch.mjs', 'docs/O2RING-FINGER-ROUNDTRIP-2026-07-20.md'],
     reason:

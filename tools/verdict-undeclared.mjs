@@ -72,7 +72,8 @@ export function undeclaredVerdict(f) {
     scope: 'internal',
     status: hasStat ? 'UNKNOWN' : 'NOT_RUN',
     population: { checked, eligible, excluded: eligible - checked },
-    criterion: { name: 'undeclared', threshold: 0, unit: '', direction: 'lte' },
+    /* ∅ No band was pre-stated, so no number stands here. A `threshold: 0` read as a failed test. */
+    criterion: { name: 'undeclared', threshold: null, thresholdReason: 'no band was pre-stated for this statistic', unit: '', direction: 'lte' },
     result: hasStat ? stat : null,
     ...(f.contributions && hasStat ? { contributions: f.contributions } : {}),
     evidence: [f.tool, ...(f.evidence || [])],
@@ -128,6 +129,7 @@ function selftest() {
   ok('…the statistic rides in result verbatim', s.result && s.result.value === 0.42 && s.result.n === 12, JSON.stringify(s.result));
   ok('…population is an equality', s.population.checked === 12 && s.population.eligible === 14 && s.population.excluded === 2);
   ok('…scope internal, criterion named undeclared', s.scope === 'internal' && s.criterion.name === 'undeclared');
+  ok('…and states no threshold, with the reason (∅)', s.criterion.threshold === null && /no band was pre-stated/.test(s.criterion.thresholdReason), JSON.stringify(s.criterion));
   ok('…valid under verdict.js', val(s) === true, String(val(s)));
   ok('…commit null WITH a reason (∅)', s.producedBy.commit === null && /synthetic/.test(s.producedBy.commitReason));
   const nr = undeclaredVerdict({ tool: 'tools/x.mjs', stat: { value: 1 }, population: { checked: 0, eligible: 5 }, commit: 'abc1234', at: '2026-09-22T00:00:00Z' });

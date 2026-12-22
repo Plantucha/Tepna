@@ -451,10 +451,9 @@ function selftest() {
      `threshold: 0` with `direction: 'gte'` over unit `fraction`, which EVERY non-negative indel rate
      meets, so the object said UNKNOWN and its criterion said a met threshold. */
   say(
-    noBand.criterion.name === 'cited_band_for_this_indel_rate' && noBand.criterion.unit === 'bands' && noBand.criterion.threshold === 1 && noBand.criterion.direction === 'gte',
-    `PLANT · the undecided criterion tests the cited band and not the rate (got ${JSON.stringify(noBand.criterion)})`
+    noBand.criterion.name === 'indel_rate_vs_cited_norm' && noBand.criterion.threshold === null && /no published norm/.test(noBand.criterion.thresholdReason),
+    `PLANT · the undecided criterion states a null threshold and its reason (got ${JSON.stringify(noBand.criterion)})`
   );
-  say(!(noBand.criterion.unit === 'fraction' && noBand.criterion.direction === 'gte' && noBand.criterion.threshold === 0), 'PLANT · …so no indel rate satisfies the criterion by being non-negative');
   say(gateVerdict({ ...vb, indelRate: 0.0001 }).status === 'UNKNOWN', 'PLANT · a near-perfect 0.01 % rate is ALSO UNKNOWN — a good number cannot supply its own bar');
   const READ = { ECG: 'read', PPG: 'read' };
   const given = gateVerdict({ ...vb, seams: READ, band: { maxIndelRate: 0.05, source: 'test-only, not a norm' } });
@@ -855,12 +854,9 @@ export function gateVerdict({ nA, nB, indelRate, meanAbsDtMs, maxAbsDtMs, residu
       ? { name: 'indel_rate_vs_cited_norm', threshold: band.maxIndelRate, unit: 'fraction', direction: 'lte' }
       : /* ∅ AN UNDECIDED RUN STATES NO RATE TEST (row
            2026-12-08-beat-correspondence-the-undecided-criterion-holds-for-every-rate, shrike report
-           431). This read `threshold: 0` with `direction: 'gte'`, which every non-negative rate meets,
-           so a consumer reading the criterion beside the result read a met threshold under an
-           `UNKNOWN` status. `verdict.js` takes a finite threshold only, so the criterion states the
-           ELIGIBILITY test the run failed: one cited band. The result below carries the rate, and the
-           reason names why nothing judged it. */
-        { name: 'cited_band_for_this_indel_rate', threshold: 1, unit: 'bands', direction: 'gte' },
+           431). The criterion names the rule that a cited band would complete, and its null threshold
+           says that no band exists. The result below carries the rate. */
+        { name: 'indel_rate_vs_cited_norm', threshold: null, thresholdReason: 'no published norm for this rate is cited', unit: 'fraction', direction: 'lte' },
     /* ∅ A MEAN TRAVELS WITH ITS DENOMINATOR. Report 431 A3, verified 2026-12-08: the object published
        `meanAbsDtMs` and never `matched`, so a consumer of the object alone could not recover how many
        beats backed the number. `indelRate`'s denominator already rode the object as `beatsEcg` plus

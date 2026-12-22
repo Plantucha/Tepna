@@ -30,6 +30,10 @@
   /* THE closed enum — exactly seven, stated once. Asserted as an equality by the gate group. */
   var STATUSES = ['PASS', 'FAIL', 'SHORTFALL', 'UNDERPOWERED', 'NOT_RUN', 'NOT_APPLICABLE', 'UNKNOWN'];
   var DIRECTIONS = ['lte', 'gte', 'eq', 'within'];
+  /* THE STATUSES THAT JUDGE NOTHING. A null `criterion.threshold` is legal under these three only, and it
+     owes a `thresholdReason`. A gate with no pre-stated band used to have to name a number here, and the
+     number then read as a met or a failed test beside a status that says nobody tested (§∅). */
+  var BANDLESS_STATUSES = ['UNKNOWN', 'NOT_RUN', 'NOT_APPLICABLE'];
   /* P5 rides in the object: only a `publishable` verdict may be quoted outside the repo. Two values, closed. */
   var SCOPES = ['internal', 'publishable'];
   /* The closed method set for `contributions` (VERDICT-CONTRIBUTIONS-2026-10-04 §1), pre-stated per
@@ -208,7 +212,11 @@
       checked.push('criterion');
       if (!_nonEmpty(cr.name)) push('criterion.name must be a non-empty string');
       if (DIRECTIONS.indexOf(cr.direction) < 0) push('criterion.direction must be one of ' + DIRECTIONS.join('|') + ', got ' + JSON.stringify(cr.direction));
-      if (cr.direction === 'within') {
+      var bandless = cr.threshold === null && BANDLESS_STATUSES.indexOf(st) >= 0;
+      if (cr.thresholdReason !== undefined && !bandless) push('criterion.thresholdReason explains a null threshold under ' + BANDLESS_STATUSES.join('|') + ' only');
+      if (bandless) {
+        if (!_nonEmpty(cr.thresholdReason)) push('a null criterion.threshold must carry a non-empty criterion.thresholdReason');
+      } else if (cr.direction === 'within') {
         if (!Array.isArray(cr.threshold) || cr.threshold.length !== 2 || !cr.threshold.every(Number.isFinite)) push('criterion.threshold for direction "within" must be a finite [lo, hi] pair');
       } else if (typeof cr.threshold !== 'number' || !Number.isFinite(cr.threshold)) push('criterion.threshold must be a finite number, got ' + JSON.stringify(cr.threshold));
       if (typeof cr.unit !== 'string') push('criterion.unit must be a string (use "" for a dimensionless count, never omit it)');
@@ -294,6 +302,7 @@
     STATUSES: STATUSES.slice(),
     SCOPES: SCOPES.slice(),
     DIRECTIONS: DIRECTIONS.slice(),
+    BANDLESS_STATUSES: BANDLESS_STATUSES.slice(),
     CONTRIBUTION_METHODS: CONTRIBUTION_METHODS.slice(),
     SHARE_TOL: SHARE_TOL,
     validate: validate,

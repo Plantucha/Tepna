@@ -18,6 +18,7 @@
 # pointed at a fixture by env (`TEPNA_SNIFF_EXTCAP`, `TEPNA_SNIFF_TTY`, `TEPNA_CONFIG`), so no test
 # here needs a radio, a sniffer, or the box.
 
+import calendar
 import json
 import os
 import shutil
@@ -365,3 +366,18 @@ def test_the_script_tells_the_audit_whether_the_capture_RAN_ITS_WINDOW(tmp_path)
     r = _run(tmp_path, DIED_EARLY, rc=0)
     assert r.rc == 3
     assert "died" in r.verdict and "FELL BEHIND" not in r.verdict
+
+
+@pytest.mark.parametrize("tty", [True, False], ids=["capture", "absence"])
+def test_the_name_carries_the_local_civil_date(tmp_path, monkeypatch, tty):
+    """Two zones 26 h apart never share a calendar date, so one of them exposes a UTC name at any hour.
+    Both name sites are read: the capture, and the record of a night with no sniffer."""
+    seen = []
+    for zone in ("Etc/GMT-14", "Etc/GMT+12"):
+        monkeypatch.setenv("TZ", zone)
+        r = _run(tmp_path, tty=tty, out_dir=tmp_path / zone.replace("/", "_"))
+        stamps = {n[len("nightly-") : len("nightly-YYYYmmdd-HHMM")] for n in r.pcaps if n.startswith("nightly-")}
+        assert len(stamps) == 1, r.pcaps
+        seen.append(calendar.timegm(time.strptime(stamps.pop(), "%Y%m%d-%H%M")))
+    apart = seen[0] - seen[1]
+    assert abs(apart - 26 * 3600) <= 300, f"the two local names are {apart / 3600:.2f} h apart"
