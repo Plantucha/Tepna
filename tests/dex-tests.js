@@ -2201,6 +2201,25 @@
       }
     });
 
+    /* Finding #18926 — equal values take variance from S. The expected p values are worked by hand
+       from z = (|S| − 1) / sqrt(varS), with varS = (n(n−1)(2n+5) − Σ t(t−1)(2t+5)) / 18. */
+    group('Mann-Kendall — each engine corrects its variance for equal values', '*-cross.js · known-answer', function (T) {
+      ['CPAPCross', 'ECGCross', 'GluCross', 'HRVCross', 'MotionCross', 'OXYCross', 'PPGCross', 'PulseCross'].forEach(function (name) {
+        var C = env[name] || (typeof window !== 'undefined' ? window[name] : null);
+        if (!C || typeof C.mannKendall !== 'function') {
+          T.ok(name + '.mannKendall is reachable', false, 'the engine is not loaded, so this leg examined nothing');
+          return;
+        }
+        // S 9, varS (510 − 132) / 18 = 21, z 8 / 4.5826 = 1.7457
+        T.approx(name + ' · a clean step of three and three gives p 0.081, not 0.133', C.mannKendall([58, 58, 58, 64, 64, 64]).p, 0.081, 6e-4);
+        T.approx(name + ' · the falling step gives the same p', C.mannKendall([64, 64, 64, 58, 58, 58]).p, 0.081, 6e-4);
+        // S 15, varS 510 / 18 = 28.333, z 14 / 5.3229 = 2.6302
+        T.approx(name + ' · CONTROL · six different values keep p 0.009', C.mannKendall([58, 58.1, 58.2, 64, 64.1, 64.2]).p, 0.009, 6e-4);
+        var flat = C.mannKendall([5, 5, 5, 5]);
+        T.eq(name + ' · a flat series has S 0 and p 1, never NaN', flat.S + '/' + flat.p, '0/1');
+      });
+    });
+
     /* HS-1 — Tern batch 139 F1 and F2, the HRVDex summary reader. F1: the day-to-day delta took its
        gap from `Math.round` of the elapsed time, so two readings of one date 12 h to 36 h apart read
        as consecutive days. F2: a bare `split(',')` cut a quoted cell with a comma in two, so every
@@ -98736,7 +98755,7 @@
           return { x: i, t: T0 + i * step * D, v: v, w: 1 };
         });
       };
-      /* τ = S / (n(n−1)/2) = 312/2080 = 0.15 EXACTLY, with p 0.078 under SIGNIF_P 0.1. Two levels and
+      /* τ = S / (n(n−1)/2) = 312/2080 = 0.15 EXACTLY, with p 0.041 under SIGNIF_P 0.1. Two levels and
          33 highs among 65 items put exactly 684 low-before-high pairs in order, which is the only
          reason the boundary is reachable at all (Shrike measured n = 65, 80, 81, 96, 145, 160, 161, 176). */
       var TAU_015 = [];
@@ -98801,7 +98820,8 @@
         // O19 / H15 — `|τ| > SIGNIF_TAU` → `>=`. At exactly 0.15 the label must NOT flip.
         var edge = c.cross.crossNight(ser(TAU_015), { good: 'up' });
         T.eq(N + 'τ is exactly the 0.15 threshold', edge.tau, 0.15);
-        T.eq(N + '…and p is below SIGNIF_P', edge.p, 0.078);
+        // 0.078 → 0.041 (#18926): the series is made of equal values, and the variance now subtracts their term.
+        T.eq(N + '…and p is below SIGNIF_P', edge.p, 0.041);
         T.eq(N + '…so the label stays stable: the threshold is STRICT', edge.trendLabel, 'stable');
 
         // H16 / O20 — direction from the OLS slope, not τ. Nine rising items and one −1000 outlier:

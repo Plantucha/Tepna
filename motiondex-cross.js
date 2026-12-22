@@ -170,7 +170,13 @@
         const d = y[j] - y[i];
         S += d > 0 ? 1 : d < 0 ? -1 : 0;
       }
-    const varS = (n * (n - 1) * (2 * n + 5)) / 18;
+    /* Equal values take variance from S, so each group of t equal values subtracts its own
+       term. Without it, 58 58 58 64 64 64 read p 0.133 for a true 0.081. */
+    const ties = new Map();
+    for (const v of y) ties.set(v, (ties.get(v) || 0) + 1);
+    let tieTerm = 0;
+    for (const t of ties.values()) tieTerm += t * (t - 1) * (2 * t + 5);
+    const varS = (n * (n - 1) * (2 * n + 5) - tieTerm) / 18;
     let z = 0;
     if (S > 0) z = (S - 1) / Math.sqrt(varS);
     else if (S < 0) z = (S + 1) / Math.sqrt(varS);
