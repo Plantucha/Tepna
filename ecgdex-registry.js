@@ -375,6 +375,14 @@
     medianRR: { label: 'Median RR', unit: 'ms', goodDirection: 'up', depth: 'advanced', evidence: 'measured', cite: '50th-percentile NN interval — direct' },
     minRR: { label: 'Min RR', unit: 'ms', goodDirection: 'up', depth: 'research', evidence: 'measured', cite: 'Shortest NN (post-clean) — direct' },
     maxRR: { label: 'Max RR', unit: 'ms', goodDirection: 'up', depth: 'research', evidence: 'measured', cite: 'Longest NN (post-clean) — direct' },
+    longestRR: {
+      label: 'Longest interval',
+      unit: 'ms',
+      goodDirection: 'down',
+      depth: 'research',
+      evidence: 'measured',
+      cite: 'Longest single R-R interval over 2000 ms, as measured, before the clean series repairs it — direct. A pause, a missed beat or a short loss of contact gives the same interval'
+    },
     nn50: { label: 'NN50', unit: 'count', goodDirection: 'up', depth: 'research', evidence: 'measured', cite: 'Pairs with |ΔNN| > 50 ms — direct count' },
     cv: { label: 'CV', unit: '%', goodDirection: 'up', depth: 'research', evidence: 'measured', cite: 'Coefficient of variation (SDNN/MeanRR) — direct ratio' },
     qrsDur: {
@@ -785,6 +793,7 @@
     'median rr': 'medianRR',
     'min rr': 'minRR',
     'max rr': 'maxRR',
+    'longest interval': 'longestRR',
     nn50: 'nn50',
     cv: 'cv',
     'qrs duration': 'qrsDur',

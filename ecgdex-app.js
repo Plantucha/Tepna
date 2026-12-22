@@ -2228,6 +2228,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
       ['CV', r.cv, '%', '5–12', 'neutral', 'SDNN/MeanRR×100'],
       ['Min RR', r.minRR, 'ms', '—', 'neutral', 'Shortest (post-clean)'],
       ['Max RR', r.maxRR, 'ms', '—', 'neutral', 'Longest (post-clean)'],
+      ...(r.nLongRR ? [['Longest interval', r.longestRR, 'ms', '—', 'neutral', r.nLongRR + ' over 2 s: a pause, a missed beat or lost contact']] : []),
       ['SD1', r.sd1, 'ms', '≥20', sc(r.sd1, 20, 10), 'Poincaré short axis'],
       ['SD2', r.sd2, 'ms', '≥50', sc(r.sd2, 50, 30), 'Poincaré long axis'],
       [

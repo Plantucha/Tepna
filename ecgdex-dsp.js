@@ -998,6 +998,17 @@
   //  PAN-TOMPKINS R-PEAK DETECTION (adaptive double-threshold)
   //  returns raw integer peak indices on the original signal
   // ════════════════════════════════════════════════════════════════════════
+  /* THE T-WAVE RULE (Pan & Tompkins 1985, DOI 10.1109/TBME.1985.325532). A candidate 200 to 360 ms after
+     an accepted beat, with a steepest slope below half of the slope of that beat, is the T wave of that
+     beat. A tall narrow T wave passed each amplitude test and was counted as a second beat. */
+  const EC_T_WIN_SEC = 0.36,
+    EC_T_SLOPE = 0.5;
+  /** The steepest slope of `bp` from `a` to `b`. @param {ArrayLike<number>} bp @param {number} a @param {number} b */
+  function _maxSlope(bp, a, b) {
+    let m = 0;
+    for (let j = Math.max(1, a); j <= Math.min(bp.length - 1, b); j++) m = Math.max(m, Math.abs(bp[j] - bp[j - 1]));
+    return m;
+  }
   function detectPeaks(int16, bp, fs) {
     const N = int16.length;
     const integ = ptFeature(bp, fs);
@@ -1013,7 +1024,9 @@
       NPKI = 0.1 * init,
       THRI = NPKI + 0.25 * (SPKI - NPKI);
     const peaks = [];
+    const tWin = Math.round(EC_T_WIN_SEC * fs);
     let last = -refractory,
+      lastSlope = 0,
       before = SPKI; // the signal level before the last peak updated it
     // STALL-RECOVERY (ECGDEX-FOLLOWUPS-II §1). SPKI only updates when a peak FIRES, so a
     // single supra-physiologic IN-BAND transient — a multi-kµV electrode-settling/motion
@@ -1056,8 +1069,11 @@
     for (let i = 1; i < N - 1; i++) {
       if (integ[i] > integ[i - 1] && integ[i] >= integ[i + 1] && integ[i] > THRI) {
         if (i - last > refractory) {
+          const slope = _maxSlope(bp, i - back, i);
+          if (peaks.length && i - last <= tWin && slope < EC_T_SLOPE * lastSlope) continue; // the T wave of the last beat
           peaks.push(localR(i));
           last = i;
+          lastSlope = slope;
           before = SPKI;
           SPKI = 0.125 * integ[i] + 0.875 * SPKI;
         } else if (integ[i] > integ[last]) {
@@ -1066,6 +1082,7 @@
              One beat updates the signal level ONCE: the update of the bump goes out with the bump. */
           peaks[peaks.length - 1] = localR(i);
           last = i;
+          lastSlope = _maxSlope(bp, i - back, i);
           SPKI = 0.125 * integ[i] + 0.875 * before;
         } else {
           NPKI = 0.125 * integ[i] + 0.875 * NPKI;
@@ -1144,7 +1161,10 @@
     /* The reference is capped at `mx` by construction, so it can only ever LOWER a threshold — it
        cannot make this detector stricter than it was, on any input. */
     const ref = _ampRefB(bp, fs, mx);
+    const tWin = Math.round(EC_T_WIN_SEC * fs),
+      qrs = Math.round(0.05 * fs);
     let thr = 0.35 * ref,
+      lastSlope = 0,
       last = -refractory;
     const peaks = [];
     // running amplitude estimate
@@ -1154,8 +1174,11 @@
       env = 0.999 * env + 0.001 * a;
       const t = Math.max(0.3 * env, 0.18 * ref);
       if (bp[i] > bp[i - 1] && bp[i] >= bp[i + 1] && bp[i] > t && i - last > refractory) {
+        const slope = _maxSlope(bp, i - qrs, i + qrs);
+        if (peaks.length && i - last <= tWin && slope < EC_T_SLOPE * lastSlope) continue; // the T-wave rule above
         peaks.push(i);
         last = i;
+        lastSlope = slope;
       }
     }
     return peaks;
@@ -1608,6 +1631,24 @@
     }
     return { d, th };
   }
+  /** The physiological range of one interval, in ms. @param {number} v */
+  const _rrInRange = (v) => v >= 300 && v <= 2000;
+  /** 1 where an interval outside that range agrees with the median of all its usable neighbours.
+   *  @param {ArrayLike<number>} rr @param {number} thr the relative limit @param {(k:number)=>boolean} usable */
+  function _steadyRhythm(rr, thr, usable) {
+    const n = rr.length,
+      out = new Uint8Array(n);
+    for (let k = 0; k < n; k++) {
+      if (_rrInRange(rr[k]) || !(rr[k] > 0) || !usable(k)) continue;
+      const all = [];
+      for (let j = Math.max(0, k - 5); j < Math.min(n, k + 6); j++) if (j !== k && usable(j) && rr[j] > 0) all.push(rr[j]);
+      if (all.length < EC_PAIR_MIN_NEIGHBOURS) continue;
+      all.sort((a, b) => a - b);
+      const m = all[all.length >> 1];
+      if (Math.abs(rr[k] - m) <= thr * m) out[k] = 1;
+    }
+    return out;
+  }
   function buildNN(times, rr, sqi, sqiThr, ectopyThr) {
     sqiThr = sqiThr == null ? EC_SQI_FLOOR : sqiThr;
     ectopyThr = ectopyThr == null ? 0.2 : ectopyThr; // Malik 20% rule (Task Force 1996 / Kubios)
@@ -1648,6 +1689,12 @@
     // GAP_S is module-scope (declared beside CVHR_MAX_SPAN_S) — ONE cut for the whole file.
     const spansGap = new Uint8Array(n);
     for (let k = 1; k < n; k++) if (times[k] - times[k - 1] > GAP_S) spansGap[k] = 1;
+    /* A RHYTHM THAT IS STEADY OUTSIDE 300-2000 ms IS A RHYTHM. The range test replaced each interval over
+       2000 ms, so a heart at 31 bpm lost half of its SDNN. An interval outside the range is `steady`, and
+       stays, when it agrees with the median of ALL its neighbours, in range or not. One long interval
+       between normal beats does not agree, so it is repaired as before and is reported below. */
+    const inRange = _rrInRange,
+      steady = _steadyRhythm(rr, ectopyThr, (k) => !spansGap[k] && sqi[k] >= sqiThr);
     const _med = new Float64Array(n),
       _rb = new Uint8Array(n),
       _ect = new Uint8Array(n),
@@ -1656,12 +1703,12 @@
       const seg = [];
       // …and an absence must not be a NEIGHBOUR either: it would drag the local median it is judged against.
       for (let j = Math.max(0, k - 5); j < Math.min(n, k + 6); j++) {
-        if (j !== k && !spansGap[j] && sqi[j] >= sqiThr && rr[j] >= 300 && rr[j] <= 2000) seg.push(rr[j]);
+        if (j !== k && !spansGap[j] && sqi[j] >= sqiThr && (inRange(rr[j]) || steady[j])) seg.push(rr[j]);
       }
       seg.sort((a, b) => a - b);
       const med = seg.length ? seg[seg.length >> 1] : 0;
       const dev = med ? Math.abs(nn[k] - med) / med : 0; // deviation from local median (relative-plausibility gate)
-      const rangeBad = sqi[k] < sqiThr || nn[k] < 300 || nn[k] > 2000;
+      const rangeBad = sqi[k] < sqiThr || (!steady[k] && (nn[k] < 300 || nn[k] > 2000));
       const ectopic = med && dev > ectopyThr;
       _med[k] = med;
       _rb[k] = rangeBad ? 1 : 0;
@@ -1672,6 +1719,7 @@
        slpdb by a stamped read (PASS; Kestrel #18023, #18025). A smooth swing of a strong rhythm change
        is a real beat. An interval that fails the SQI floor or the 300-2000 ms range is corrected as
        before, and with too few quiet differences the old rule applies. */
+    const replaced = new Uint8Array(n); // the slots that got a new value; `corrected` also marks a slot that kept its own
     const _jl = _ecJumpLimit(rr, _old, _med);
     for (let k = 0; k < n; k++) {
       const med = _med[k],
@@ -1690,9 +1738,12 @@
            of a span that is no interval, in range or not, and read as a repaired beat. Only a
            neighbour that crosses no gap and sits in the physiological range may fill the slot. With
            no such neighbour the slot keeps its measured value and its `corrected` mark. */
-        const _usable = (j) => j >= 0 && j < n && !spansGap[j] && nn[j] >= 300 && nn[j] <= 2000;
+        const _usable = (j) => j >= 0 && j < n && !spansGap[j] && inRange(nn[j]);
         const repl = med || (_usable(k + 1) ? nn[k + 1] : _usable(k - 1) ? nn[k - 1] : 0);
-        if (repl) nn[k] = repl;
+        if (repl) {
+          nn[k] = repl;
+          replaced[k] = 1;
+        }
         corrected[k] = 1;
         if (ectopic && !rangeBad) nEctopy++;
       }
@@ -1708,13 +1759,27 @@
         if (!pairMark[j] && !corrected[j] && !spansGap[j]) seg.push(rr[j]);
       }
       seg.sort((a, b) => a - b);
-      if (seg.length) nn[k] = seg[seg.length >> 1];
+      if (seg.length) {
+        nn[k] = seg[seg.length >> 1];
+        replaced[k] = 1;
+      }
       pairMark[k] = 2;
       nLongShort++;
     }
     for (let k = 0; k < n; k++) if (pairMark[k] === 2) corrected[k] = 1;
     let nCorr = 0;
-    for (let k = 0; k < n; k++) nCorr += corrected[k];
+    for (let k = 0; k < n; k++) nCorr += replaced[k]; // the rate counts the intervals that CHANGED
+    /* THE LONG INTERVALS, REPORTED WITH NO CAUSE. One interval over 2000 ms between normal beats can be a
+       pause, a beat that the detector missed or a short loss of contact, and the interval alone cannot say
+       which. The NN series holds a repair in its place. So the measured length goes out under its own name,
+       as `maxRRGapSpanning` does. Both beats at its ends must pass the signal-quality floor. */
+    let nLongRR = 0,
+      longestRR = 0;
+    for (let k = 1; k < n; k++) {
+      if (spansGap[k] || steady[k] || !(rr[k] > SHORT_GAP_S * 1000) || !(sqi[k] >= sqiThr && sqi[k - 1] >= sqiThr)) continue;
+      nLongRR++;
+      longestRR = Math.max(longestRR, rr[k]);
+    }
     let nGood = 0;
     for (let k = 0; k < n; k++) if (sqi[k] >= sqiThr) nGood++;
     // ── gap-aware coverage ──────────────────────────────────────────────────────
@@ -1787,6 +1852,8 @@
       coveragePct,
       coveragePctReason,
       nCorrected: nCorr,
+      nLongRR,
+      longestRR: nLongRR ? Math.round(longestRR) : null,
       nEctopyCorrected: nEctopy,
       /* Intervals that ONLY the long-short rule took out. A partner that the first pass already
          replaced counts there, so the two counts never hold one interval twice. */
@@ -3499,26 +3566,59 @@
     const ENV_ON = 2.6; // bpm — sustained-oscillation gate
     // detect dip→rebound cycles ONLY where the envelope says a train is active
     const events = [];
-    let lastT = -100;
+    /* A CYCLE IS MEASURED FROM TROUGH TO TROUGH, SO A FAST RISE IS A CYCLE TOO. The old test asked for
+       14 to 46 s from the trough to the peak. The rise at the end of an apnoea takes 4 to 8 s, so 60
+       such cycles in an hour gave an index of 0. A slow rise passes as before. A rise under 14 s passes
+       only inside a TRAIN: CVHR_TRAIN troughs or more, each 25 to 120 s from the next one (the cycle
+       lengths of Hayano 2011), and no cycle more than 1.5 times its neighbour. One arousal also has a fast rise, and it makes no train. */
+    const CVHR_TRAIN = 4,
+      CVHR_CYCLE_MIN_S = 25,
+      CVHR_CYCLE_MAX_S = 120,
+      CVHR_CYCLE_RATIO = 1.5;
+    const dips = [];
     for (let s = 8; s < M - 8; s++) {
       if (contam[s]) continue; // §∅ — the DECISION window touches a dropout, so no surge was measured here
       if (env[s] < ENV_ON) continue; // not a sustained oscillation → skip (rejects sporadic LF)
-      if (res[s] < res[s - 1] && res[s] <= res[s + 1] && res[s] < -2.4) {
-        let pk = -Infinity,
-          pkAt = -1;
-        for (let u = s + 8; u < Math.min(M, s + 48); u++) {
-          if (res[u] > pk) {
-            pk = res[u];
-            pkAt = u;
-          }
-        }
-        const amp = pk - res[s];
+      if (!(res[s] < res[s - 1] && res[s] <= res[s + 1] && res[s] < -2.4)) continue;
+      const rise = (from) => {
+        let pkAt = -1;
+        for (let u = s + from; u < Math.min(M, s + 48); u++) if (pkAt < 0 || res[u] > res[pkAt]) pkAt = u;
         const period = pkAt - s;
-        if (amp >= 5 && period >= 14 && period <= 46 && s - lastT > 14) {
-          events.push({ sec: s, ampBpm: +amp.toFixed(1), periodSec: period });
-          lastT = s;
-        }
+        return { amp: pkAt < 0 ? -Infinity : res[pkAt] - res[s], period };
+      };
+      const slow = rise(8);
+      if (slow.amp >= 5 && slow.period >= 14 && slow.period <= 46) {
+        dips.push({ s, amp: slow.amp, period: slow.period, fast: false });
+        continue;
       }
+      let lowest = true; // one trough for each cycle: a slow fall has small minima on its way down
+      for (let u = Math.max(0, s - 14); u <= Math.min(M - 1, s + 14); u++) if (res[u] < res[s]) lowest = false;
+      const quick = rise(1);
+      if (lowest && quick.amp >= 5 && quick.period < 14) dips.push({ s, amp: quick.amp, period: quick.period, fast: true });
+    }
+    /* The slow dips keep their own 14 s spacing, so each event of the old test stays. */
+    let lastT = -100;
+    const kept = [];
+    for (const d of dips) {
+      if (d.fast) continue;
+      if (d.s - lastT > 14) {
+        kept.push(d);
+        lastT = d.s;
+      }
+    }
+    for (const d of dips) if (d.fast && !kept.some((k) => Math.abs(k.s - d.s) <= 14)) kept.push(d);
+    kept.sort((a, b) => a.s - b.s);
+    for (let a = 0; a < kept.length; ) {
+      let b = a + 1,
+        prev = 0; // the length of the cycle before
+      for (; b < kept.length; b++) {
+        const len = kept[b].s - kept[b - 1].s;
+        if (len < CVHR_CYCLE_MIN_S || len > CVHR_CYCLE_MAX_S) break;
+        if (prev && Math.max(len, prev) > CVHR_CYCLE_RATIO * Math.min(len, prev)) break;
+        prev = len;
+      }
+      for (let k = a; k < b; k++) if (!kept[k].fast || b - a >= CVHR_TRAIN) events.push({ sec: kept[k].s, ampBpm: +kept[k].amp.toFixed(1), periodSec: kept[k].period });
+      a = b;
     }
     /* CVHR index = events per hour OF OBSERVED RECORDING (DEEP-AUDIT-VI F3). This divided by the
        wall span `tEnd` — the gap-folded end stamp — so sensor DEAD TIME sat in the denominator: a
@@ -5588,6 +5688,8 @@
          exists to show. The unit is in the name. */
       shortGapSec: nnRes.shortGapSec,
       nShortGaps: nnRes.nShortGaps,
+      nLongRR: nnRes.nLongRR,
+      longestRR: nnRes.longestRR,
       lowCoverage,
       nBeats: N,
       meanSQI: +mean(Array.from(sqi)).toFixed(3),
@@ -5815,16 +5917,17 @@
     const n = vals.length,
       out = vals.slice(),
       W = 5;
+    const steady = _steadyRhythm(vals, 0.2, () => true); // the rule of buildNN, so both series keep the same beats
     let nc = 0;
     for (let i = 0; i < n; i++) {
       const seg = [];
       for (let j = Math.max(0, i - W); j <= Math.min(n - 1, i + W); j++) {
-        if (j !== i && vals[j] >= 300 && vals[j] <= 2000) seg.push(vals[j]);
+        if (j !== i && (_rrInRange(vals[j]) || steady[j])) seg.push(vals[j]);
       }
       seg.sort((a, b) => a - b);
       const med = seg.length ? seg[seg.length >> 1] : 0;
       const dev = med ? Math.abs(vals[i] - med) / med : 0;
-      if (vals[i] < 300 || vals[i] > 2000 || dev > 0.2) {
+      if ((!steady[i] && !_rrInRange(vals[i])) || dev > 0.2) {
         /* ⚠️ `|| 1000` was a FABRICATION — a hardcoded 60 bpm written into the DEVICE series exactly
            where the ±5-beat neighbourhood held nothing to interpolate from, and it then flowed into
            devRMSSD, devSDNN and every self-vs-device delta this function reports. buildNN's twin
@@ -6323,6 +6426,11 @@
     };
   }
 
+  /* THE FLOOR OF A BREATHING RHYTHM. The band filter makes its own rhythm from noise, near the centre of
+     its pass band. The old floor of 0.1 accepted it, so a record with no breathing in the R height read
+     18 to 19 /min. In synthetic beat series of 5 min, 30 min and 2 h, the peak of pure noise reached
+     0.28. A rhythm with a peak under 0.3 read a wrong rate, and from 0.4 the rate was correct. */
+  const EC_RESP_AC_FLOOR = 0.3;
   function _autocorrPeriod(x, fs, loSec, hiSec) {
     // classic pitch-detection: autocorrelate, skip to the first negative-going zero
     // crossing (past the central lobe), then take the lag of the largest peak. Avoids
@@ -6350,7 +6458,7 @@
         bestLag = lag;
       }
     }
-    if (!(bestLag > 0 && best > 0.1)) return null;
+    if (!(bestLag > 0 && best >= EC_RESP_AC_FLOOR)) return null;
 
     /* ── HARMONIC CHECK (ECGDEX-EDR-RESP-ACCURACY §4 option 2) ─────────────────────────────────────
        The zero-crossing skip above defeats half-period SIDELOBES, but not a genuinely stronger
@@ -6891,6 +6999,10 @@
     return out;
   }
   // Feature 4 — step detection + gait on the NATIVE-fs de-gravitated magnitude
+  /* THE FLOOR OF A STEP, in mg of the 0.5-3.5 Hz band. The limit was relative to the peaks of the signal
+     itself, so sensor noise of 3 mg on a still chest gave 13 000 steps in 4 h. A walking step is 200 to
+     500 mg at the chest, and the noise is 1 to 10 mg. */
+  const EC_STEP_FLOOR_MG = 25;
   function _gait(vm, fs, off) {
     const N = vm.length,
       stepBandOK = fs >= 7;
@@ -6922,7 +7034,7 @@
     for (let i = 1; i < N - 1; i++) {
       if (F[i] > F[i - 1] && F[i] >= F[i + 1]) {
         const rms = recent.length ? Math.sqrt(recent.reduce((s, v) => s + v * v, 0) / recent.length) : 0,
-          thr = 0.6 * rms;
+          thr = Math.max(EC_STEP_FLOOR_MG, 0.6 * rms);
         if (F[i] > thr && i - lastPk >= minGap) {
           peaks.push(i);
           lastPk = i;
@@ -7517,6 +7629,8 @@
           maxRR: r.maxRR,
           // The longest REMOVED span, so a consumer of the export can also tell the two apart.
           maxRRGapSpanning: r.maxRRGapSpanning,
+          longestRR: r.longestRR,
+          longRRCount: r.nLongRR,
           q25RR: r.q25,
           q75RR: r.q75,
           sdann: r.sdann,
