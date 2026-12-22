@@ -938,6 +938,10 @@ function adaptEnvelopeNode(json, node, filename) {
   var _hrs = _hrSeries(json, node);
   if (_hrs.ser) seriesOut.hr = _hrs.ser;
   else if (_hrs.reason) summary.hrSeriesReason = _hrs.reason;
+  var _bis = _beatIntervalSeries(json, node);
+  if (_bis.ser) seriesOut.beatDiff = _bis.ser;
+  if (_bis.reason) summary.beatDiffReason = _bis.reason;
+  if (_bis.night) summary.beatIntervals = _bis.night;
   var _seamCh = _nodeSeamChannel(json);
   /* The settled span and the grid the node computed on. Null on an export that predates the floor. */
   var _jr = json.recording || {};
@@ -1099,6 +1103,40 @@ function _respSeries(json, node) {
   })
     ? { epochSec: epochSec, winSec: winSec, pts: pts }
     : null;
+}
+
+/* INTEGRATOR-COMPARATORS A3 — THE BEAT INTERVALS OF THE CHEST STRAP, computed from the ECG against the
+   ones its firmware wrote. ECGDex pairs them, because an export holds no firmware interval; this reads
+   what ECGDex stated and derives no agreement of its own. A record with no comparison says why. */
+function _beatIntervalSeries(json, node) {
+  if (node !== 'ECGDex') return {};
+  var v = json.validation;
+  if (!v || v.source !== 'device-rr') return { reason: 'no-firmware-intervals' };
+  var num = function (x) {
+    return typeof x === 'number' && isFinite(x) ? x : null;
+  };
+  var al = v.alignment || {};
+  var night = {
+    nSelf: num(v.beatsCompared),
+    nFirmware: num(v.nDevice),
+    dMeanPct: num(v.dMeanPct),
+    dRmssdPct: num(v.dRMSSDPct),
+    dSdnnPct: num(v.dSDNNPct),
+    sampleMs: num(al.sampleMs)
+  };
+  if (v.devReason) return { reason: 'no-finite-firmware-interval' };
+  var ep = v.epochs;
+  if (!ep || !Array.isArray(ep.pts) || !(ep.epochSec > 0)) return { night: night, reason: 'no-interval-series-in-export' };
+  if (night.sampleMs == null) night.sampleMs = num(ep.sampleMs);
+  var pts = ep.pts
+    .filter(function (p) {
+      return p && num(p.tMs) != null;
+    })
+    .map(function (p) {
+      return { tMs: p.tMs, nSelf: num(p.nSelf), nDev: num(p.nDev), nPair: num(p.nPair), diffMs: num(p.diffMs), absMs: num(p.absMs), reason: p.reason || null };
+    });
+  if (!pts.length) return { night: night, reason: 'no-dated-interval-window' };
+  return { night: night, ser: { epochSec: ep.epochSec, winSec: ep.epochSec, pts: pts } };
 }
 
 /* INTEGRATOR-COMPARATORS A2 — THE HEART RATE OVER THE NIGHT, in the shape of `_respSeries`, for the four
@@ -4988,6 +5026,50 @@ function fuseRespirationRate(recs) {
           ovPairs +
           ' source pairs are proven to overlap. They may describe different stretches of the night.')
   };
+}
+
+/* INTEGRATOR-COMPARATORS A3 — one row for each ECG record. No reference: the firmware runs its own
+   detector on the same lead, so a small difference is agreement and not accuracy. */
+function compareBeatIntervals(recs) {
+  var rows = (recs || [])
+    .filter(function (r) {
+      return r && r.node === 'ECGDex';
+    })
+    .map(function (r) {
+      var sum = r.summary || {},
+        ser = (r.series && r.series.beatDiff) || null,
+        pts = ser ? ser.pts : [];
+      var of = function (key) {
+        return pts
+          .map(function (p) {
+            return p[key];
+          })
+          .filter(function (v) {
+            return v != null;
+          });
+      };
+      var abs = of('absMs'),
+        diff = of('diffMs');
+      var refused = /** @type {Record<string, number>} */ ({});
+      pts.forEach(function (p) {
+        if (p.absMs == null) refused[p.reason || 'no-reason'] = (refused[p.reason || 'no-reason'] || 0) + 1;
+      });
+      return {
+        node: r.node,
+        startMs: r.dateUnknown || r.t0Ms == null ? null : r.t0Ms,
+        night: sum.beatIntervals || null,
+        reason: abs.length ? null : sum.beatDiffReason || 'no-window-with-enough-pairs',
+        windows: pts.length,
+        scored: abs.length,
+        refused: refused,
+        medianDiffMs: diff.length ? +median(diff).toFixed(2) : null,
+        medianAbsMs: abs.length ? +median(abs).toFixed(2) : null,
+        worstAbsMs: abs.length ? Math.max.apply(null, abs) : null,
+        cellSec: ser ? ser.epochSec : null,
+        cells: pts
+      };
+    });
+  return rows.length ? { records: rows } : null;
 }
 
 /* INTEGRATOR-COMPARATORS A2 — THE HEART RATE, SOURCE BY SOURCE. No source here is a reference: each one
@@ -9004,8 +9086,11 @@ function _shiftRec(r, shift, keepHeartRate) {
        nodes, so it moves with the events on each path or it pairs the wrong minutes. */
     copy.series = Object.assign({}, copy.series, { resp: Object.assign({}, copy.series.resp, { pts: _movedRows(copy.series.resp.pts, 'tMs') }) });
   }
+  /* INTEGRATOR-COMPARATORS A3, A4 — these series ride the clock of the beats. A measured shift moves
+     them. A fitted shift does not, by the rule for the heart rate. */
+  var _comparatorSeries = ['beatDiff'];
   if (keepHeartRate) {
-    var kept = ['cells', 'hr', 'hrvEpochs', 'spo2'].filter(function (k4) {
+    var kept = ['cells', 'hr', 'hrvEpochs', 'spo2'].concat(_comparatorSeries).filter(function (k4) {
       return copy.series && copy.series[k4] != null;
     });
     if (copy.beats && copy.beats.tMs) kept.unshift('beats');
@@ -9025,6 +9110,10 @@ function _shiftRec(r, shift, keepHeartRate) {
     if (Array.isArray(copy.series.hrvEpochs)) copy.series.hrvEpochs = _movedRows(copy.series.hrvEpochs, 'tMs');
     if (copy.series.hr && Array.isArray(copy.series.hr.pts)) copy.series.hr = Object.assign({}, copy.series.hr, { pts: _movedRows(copy.series.hr.pts, 'tMs') });
     if (copy.series.spo2) copy.series.spo2 = _moved(copy.series.spo2, ['t0Ms']);
+    _comparatorSeries.forEach(function (k5) {
+      var ser = copy.series[k5];
+      if (ser && Array.isArray(ser.pts)) copy.series[k5] = Object.assign({}, ser, { pts: _movedRows(ser.pts, 'tMs') });
+    });
   }
   return copy;
 }
@@ -9474,6 +9563,8 @@ function runFusion(recs, opts) {
   var respiration = fuseRespirationRate(recs);
   // INTEGRATOR-COMPARATORS A2 — every pair of heart-rate sources, null below 2 sources.
   var heartRate = fuseHeartRate(recs);
+  // INTEGRATOR-COMPARATORS A3 — the chest strap against its own firmware, null with no ECG record.
+  var beatIntervals = compareBeatIntervals(recs);
   // §Phase 2 — no overlap gate: a whole-record HR comparison between two summaries on the same bus.
   var pulseCrossCheck = fusePulseCrossCheck(recs);
   var hrvResource = fuseHrvResource(recs);
@@ -9706,6 +9797,7 @@ function runFusion(recs, opts) {
     hrvMotionGate: hrvMotionGate,
     respiration: respiration,
     heartRate: heartRate,
+    beatIntervals: beatIntervals,
     pulseCrossCheck: pulseCrossCheck,
     hrvResource: hrvResource,
     cvhrCorroboration: cvhrCorroboration,
@@ -9828,6 +9920,7 @@ function buildFusionExport(recs, fusion) {
     respiration: fusion.respiration || null,
     // INTEGRATOR-COMPARATORS A2 — each heart-rate source over the night, and each pair with its limits.
     heartRate: fusion.heartRate || null,
+    beatIntervals: fusion.beatIntervals || null,
     periodicBreathing: fusion.periodicBreathing || null,
     deviceScoredAHI: (fusion.apnea && fusion.apnea.apneaAuthority) || null,
     findings: fusion.findings.map(function (f) {
@@ -10059,6 +10152,7 @@ window.IntegratorDSP = {
   fuseRespirationRate,
   respirationNight,
   fuseHeartRate,
+  compareBeatIntervals,
   fusePulseCrossCheck,
   fuseHrvResource,
   fuseCvhrCorroboration,
