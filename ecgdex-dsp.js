@@ -8128,8 +8128,7 @@
               method:
                 'CVHR index (cyclic variation of HR, Hayano) + CPC band shares (Thomas 2005). NOT an apnea–hypopnea index: against device-scored residual AHI over 39 paired nights the CVHR index did not track it (r = −0.151, p = 0.36); only cpc.hfcPct did (r = −0.408, p = 0.009). Screen-adjacent signal, not diagnosis.',
               cpc: r.crc && r.crc.cpc ? r.crc.cpc : null,
-              surgeEscalationPct: r.surgeEsc ? r.surgeEsc.escalationPct : null,
-              ...(r.surgeEsc && r.surgeEsc.escalationReason ? { surgeEscalationReason: r.surgeEsc.escalationReason } : {})
+              surgeEscalationPct: r.surgeEsc ? r.surgeEsc.escalationPct : null
             }
           : null,
       hrvStability: r.hrvStab
@@ -8450,6 +8449,7 @@
        string reads as "no CVHR cycle occurred". The ambulatory branch carries its own
        `suppressed` flag, so this attaches only to the computed branch. */
     if (out.apnea && !r.ambulatory && out.apnea.cvhrIndex == null && r.cvhr && r.cvhr.reason) out.apnea.cvhrReason = r.cvhr.reason;
+    if (out.apnea && !r.ambulatory && r.surgeEsc && r.surgeEsc.escalationReason) out.apnea.surgeEscalationReason = r.surgeEsc.escalationReason;
     return out;
   }
 
@@ -12676,8 +12676,7 @@
                  the uncorrelated-noise null measured for this estimator (VLFC 1.6 / LFC 23.6 /
                  HFC 74.8 %) — a band share is not "percent of the night". */
               cpc: r.crc && r.crc.cpc ? r.crc.cpc : null,
-              surgeEscalationPct: r.surgeEsc ? r.surgeEsc.escalationPct : null,
-              ...(r.surgeEsc && r.surgeEsc.escalationReason ? { surgeEscalationReason: r.surgeEsc.escalationReason } : {})
+              surgeEscalationPct: r.surgeEsc ? r.surgeEsc.escalationPct : null
             }
           : null;
       /* The index's DENOMINATOR travels with it (DEEP-AUDIT-VI F3): `cvhrIndex` is events per
@@ -12693,6 +12692,7 @@
          cycle occurred". The ambulatory branch carries its own `suppressedReason`, so this
          attaches only to the computed branch. */
       if (out.apnea && !r.ambulatory && out.apnea.cvhrIndex == null && r.cvhr && r.cvhr.reason) out.apnea.cvhrReason = r.cvhr.reason;
+      if (out.apnea && !r.ambulatory && r.surgeEsc && r.surgeEsc.escalationReason) out.apnea.surgeEscalationReason = r.surgeEsc.escalationReason;
       out.hrvStability = r.hrvStab
         ? {
             sigma_lnRMSSD_slope: r.hrvStab.sigma_lnRMSSD_slope,

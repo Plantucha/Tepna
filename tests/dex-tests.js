@@ -65223,6 +65223,21 @@
       T.eq('…and the cut is counted', cut && [cut.gapCutBeats, cut.nn.length], [1, 599]);
       T.ok('ANTI-VACUITY · the uncut train does not agree', Math.abs(D.validateRR(nn, strap).dRMSSD) > 100, String(D.validateRR(nn, strap).dRMSSD));
       T.eq('no strap, no comparison', D.validateNight({ nn: nn, nnSpansGap: mask }), null);
+      /* The two export builders carry the two marks, and neither key without its cause. */
+      var rx = D.analyze(D.genSynthetic({ durSec: 300 }));
+      ['buildNodeExport', 'buildSummaryExport'].forEach(function (b) {
+        var ex = function (over) {
+          return D[b](Object.assign({}, rx, { longRec: true, cvhr: { events: [], index: 2, denomSec: 3600 } }, over), { rich: true });
+        };
+        var bad = ex({ hrvLowConfidence: true, hrvLowConfidenceReason: 'why', surgeEsc: { escalationPct: null, escalationReason: 'no-surge-in-first-third', perHourThirds: [0, 1, 2] } }),
+          ok = ex({ hrvLowConfidence: false, hrvLowConfidenceReason: null, surgeEsc: { escalationPct: 12, perHourThirds: [1, 1, 1] } });
+        T.eq(b + ' · a doubtful record carries the mark and its reason', [bad.hrv.time.lowConfidence, bad.hrv.time.lowConfidenceReason], [true, 'why']);
+        T.eq(b + ' · an absent surge percentage carries its reason', [bad.apnea.surgeEscalationPct, bad.apnea.surgeEscalationReason], [null, 'no-surge-in-first-third']);
+        T.ok(
+          b + ' · CONTROL · a sound record carries no such key',
+          ok.apnea.surgeEscalationPct === 12 && !('surgeEscalationReason' in ok.apnea) && !('lowConfidence' in ok.hrv.time) && !('lowConfidenceReason' in ok.hrv.time)
+        );
+      });
       var app = String((env.sources || {})['ecgdex-app.js'] || '');
       T.ok('the card takes the helper, never the raw train', app.length > 1000 && /DSP\.validateNight\(r\)/.test(app) && !/DSP\.validateRR\(/.test(app));
 
