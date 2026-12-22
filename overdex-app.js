@@ -114,6 +114,15 @@
           '). The pairwise check named no node, so this line is the only notice of the correction. Fix the device clock — this correction is fitted from the data, not authoritative.'
       );
     });
+    /* A shift that no rate confirmed says so, also when a finding already names the node. */
+    cs.applied.forEach(function (a) {
+      if (!a || !a.node || a.confirmed !== false) return;
+      var why = {
+        'nothing-can-test-the-shift': 'no breathing rate on this night can test it',
+        'breathing-rate-finds-another-shift': 'the breathing rates agree best after a shift of another size'
+      };
+      out.push('⚠ The clock shift of ' + a.node + ' is applied but not confirmed: ' + (why[a.notConfirmedReason] || 'the breathing rates cannot decide') + '.');
+    });
     return out;
   }
 

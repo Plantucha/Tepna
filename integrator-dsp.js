@@ -10064,7 +10064,9 @@ function runFusion(recs, opts) {
       };
     }
     /* THE VETO. A pairwise shift needs a rate that confirms it. A pooled shift reads many channels against its
-       own null, so it applies until a rate contradicts it. An RTC readback is a measurement of the device
+       own null, so it applies until a rate contradicts it. Only a node of UNDISCIPLINED_NODES gets a pooled
+       shift: the CPAP runs on its own clock and nothing sets it, so a real offset is likely there. No other
+       device gets this exception. A pooled shift that no rate confirmed carries `confirmed: false` and why. An RTC readback is a measurement of the device
        clock, so no rate judges it. A refused shift leaves `findings`, because the banner says "realigned" for
        each one, and it stays in `refused` with its reason and its tests. */
     var _proposed = Object.assign({}, byNode);
@@ -10072,7 +10074,7 @@ function runFusion(recs, opts) {
       var f = _proposed[n];
       if (f.source === 'rtc-readback') return;
       var w = testClockShift(recs, n, f.offsetSec, _proposed);
-      f = byNode[n] = Object.assign({}, f, { rateTests: w.tests });
+      f = byNode[n] = Object.assign({}, f, { rateTests: w.tests, confirmed: w.confirmed, notConfirmedReason: w.reason });
       if (f.source === 'pooled' ? !w.contradicted : w.confirmed) return;
       delete byNode[n];
       skewRefused.push({
@@ -10112,7 +10114,15 @@ function runFusion(recs, opts) {
         pValue: f.pValue != null ? f.pValue : null,
         spreadSec: f.spreadSec != null ? f.spreadSec : null
       };
-      skewApplied.push({ node: r.node, offsetSec: f.offsetSec, source: f.source || 'pairwise', spreadSec: f.spreadSec != null ? f.spreadSec : null, rateTests: f.rateTests || [] });
+      skewApplied.push({
+        node: r.node,
+        offsetSec: f.offsetSec,
+        source: f.source || 'pairwise',
+        spreadSec: f.spreadSec != null ? f.spreadSec : null,
+        rateTests: f.rateTests || [],
+        confirmed: f.confirmed != null ? f.confirmed : null,
+        notConfirmedReason: f.notConfirmedReason || null
+      });
       return copy;
     });
   }

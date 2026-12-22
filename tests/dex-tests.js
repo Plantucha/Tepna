@@ -31444,9 +31444,16 @@
         return ['ECGDex', 'OxyDex'].map((n) => mk(n, o));
       };
       var cpap = run(mates({ rate: false }).concat(mk('CPAPDex', { eventSec: -2400, rate: false })));
-      T.eq('a pooled CPAP shift with no rate to test it still applies', cpap.applied.map((a) => a.node + ' ' + a.source).join(), 'CPAPDex pooled');
+      var state = (cs) => cs.applied.map((a) => [a.node, a.source, a.confirmed, a.notConfirmedReason].join(' ')).join();
+      T.eq('a pooled CPAP shift with no rate to test it still applies, and says so', state(cpap), 'CPAPDex pooled false nothing-can-test-the-shift');
+      // A breathing rate with no shape of the night in it cannot decide.
+      var vague = mk('CPAPDex', { eventSec: -2400, rateSec: -2400, resp: true });
+      vague.series.resp.pts.forEach((p, i) => (p.brpm = 15 + ((i * i * 7) % 11) / 5));
+      var cpapVague = run(mates({ resp: true }).concat(vague));
+      T.eq('a breathing rate that cannot tell leaves the CPAP shift applied and not confirmed', state(cpapVague), 'CPAPDex pooled false breathing-rate-cannot-tell');
       var cpapYes = run(mates({ resp: true }).concat(mk('CPAPDex', { eventSec: -2400, rateSec: -2400, resp: true })));
       T.eq('the breathing rate confirms a true CPAP shift', ((cpapYes.applied[0] || {}).rateTests || []).map((x) => x.rate + ' ' + x.says).join(), 'breathing confirms,breathing confirms');
+      T.eq('…and the export says that it is confirmed', state(cpapYes), 'CPAPDex pooled true ');
       var cpapNo = run(mates({ resp: true }).concat(mk('CPAPDex', { eventSec: -2400, resp: true })));
       T.eq('the breathing rate refuses a false CPAP shift', cpapNo.applied.length + ' ' + (cpapNo.refused[0] || {}).reason, '0 breathing-rate-contradicts-the-shift');
 
@@ -98747,6 +98754,20 @@
               'CDCS §3.1 · ' + pair[0] + ' · a pooled shift with no finding prints one line with node, size, direction, source and spread',
               _l.length === 1 && /CPAPDex/.test(_l[0]) && /82\.4 min/.test(_l[0]) && /AHEAD OF/.test(_l[0]) && /pooled fit/.test(_l[0]) && /spread 15 s/.test(_l[0]),
               _l.join(' | ')
+            );
+            var _nc = _apFn({
+              findings: [{ node: 'CPAPDex' }],
+              applied: [{ node: 'CPAPDex', offsetSec: -2400, source: 'pooled', confirmed: false, notConfirmedReason: 'nothing-can-test-the-shift' }]
+            });
+            T.ok(
+              'clock-shift veto · ' + pair[0] + ' · an applied shift that nothing confirmed says so, also beside a finding',
+              _nc.length === 1 && /CPAPDex is applied but not confirmed: no breathing rate/.test(_nc[0]),
+              _nc.join(' | ')
+            );
+            T.eq(
+              'clock-shift veto · ' + pair[0] + ' · a confirmed shift adds no such line',
+              _apFn({ findings: [{ node: 'CPAPDex' }], applied: [{ node: 'CPAPDex', offsetSec: -2400, source: 'pooled', confirmed: true }] }).length,
+              0
             );
             var _behind = _apFn({ findings: [], applied: [{ node: 'CPAPDex', offsetSec: 40, source: 'pairwise', spreadSec: null }] });
             T.ok(
