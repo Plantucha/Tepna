@@ -157054,7 +157054,7 @@
         T.eq('ectopy · all five legs RAN on it (checked denominator)', _ve.checked.slice().sort().join(','), LEGS.slice().sort().join(','));
         T.ok(
           'ectopy · its denominator is the beats the CLASSIFIER judged, and the 2 edges are not among them',
-          _eqM.ectopy.quality && _eqM.ectopy.quality.n === 274 && _eqM.ectopy.quality.unassessedBeats === 52,
+          _eqM.ectopy.quality && _eqM.ectopy.quality.n === 273 && _eqM.ectopy.quality.unassessedBeats === 53,
           JSON.stringify(_eqM.ectopy.quality)
         );
       }
@@ -174220,13 +174220,21 @@
         var dev = [],
           slf = [];
         for (var j = 0; j < 12; j++) {
-          dev.push({ rr: 2500 });
+          dev.push({ rr: j % 2 ? 3700 : 2300 }); // no two neighbours agree, so no steady rhythm (ECG-1)
           slf.push(800);
         }
         var vr = D.validateRR(slf, dev);
         T.eq('ANTI-VACUITY · the plant is reachable — every device beat failed the range gate', vr.devEctopyCorrected, 12);
-        T.eq('the corrector keeps the MEASURED device interval instead of writing 1000 ms', vr.devMean, 2500);
-        T.eq('…so the reported device HR is the 24 bpm the device sent, not a fabricated 60', vr.devHR, 24);
+        T.eq('the corrector keeps the MEASURED device intervals instead of writing 1000 ms', vr.devMean, 3000);
+        T.eq('…so the reported device HR is the 20 bpm the device sent, not a fabricated 60', vr.devHR, 20);
+        var vs = D.validateRR(
+          slf,
+          slf.map(function () {
+            return { rr: 2500 };
+          })
+        );
+        T.eq('a steady 2500 ms rhythm reads 24 bpm', vs.devHR, 24);
+        T.ok('…and only the two ends, with fewer than 6 neighbours, are counted', vs.devEctopyCorrected <= 2, String(vs.devEctopyCorrected));
       }
     });
 
