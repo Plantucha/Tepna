@@ -3,7 +3,7 @@ Copyright 2026 Michal Planicka
 SPDX-License-Identifier: Apache-2.0
 -->
 
-**Status:** IN-PROGRESS (tool, README and selftest built 2026-12-09; the first stamped Tepna pre-statement is open) · **Created:** 2026-12-09
+**Status:** DONE — 2026-12-22 · **Created:** 2026-12-09
 
 # Time stamps that a reader can check, for pre-statements and their results
 
@@ -63,8 +63,14 @@ first file stays.
 - [x] A `--selftest` with committed synthetic input runs offline in `npm run check`.
 - [x] The `upgrade` commits go out as one batch a day, not one commit for each stamp, so the queue carries
       one extra PR a day at most.
-- [ ] The first stamped Tepna pre-statement lands through this tool.
+- [x] The first stamped Tepna pre-statement lands through this tool. It is the AF screen study of 2026-12-17
+      (#8169), with the two service stamps. Checked on 2026-12-22: `verify` reads PASS over the 11 texts in
+      `pre-statements/`. The two studies of 2026-12-19 also hold the Bitcoin proof, which `upgrade` completed
+      on 2026-12-22. The six texts of the two earlier studies have no `.ots` file. The two service stamps
+      are what `verify` requires, so this is no fault in them.
 - [x] `DOCS-INDEX.md` lists the README.
+
+VERIFIED-BY tools/pre-statement-stamp.mjs#stamps from two synthetic authorities over the committed text: PASS
 
 ## Trigger
 
