@@ -1034,10 +1034,19 @@ export function dropPreDirty(porcelain, before) {
     .filter((l) => l.trim() && !pre.has(l.slice(3).split(' -> ').pop().trim()))
     .join('\n');
 }
-/** The commit that this change sits on: the merge base with `origin/main`, or the parent when HEAD is on main. */
-function changeBase(g) {
+/** The commit that this change sits on: the merge base with `origin/main`, or the parent when HEAD is on main.
+ *  A CI checkout of a pull request holds no `origin/main`. Its HEAD is the merge commit that GitHub makes, and the
+ *  first parent of that commit is the base. A HEAD with one parent can have more commits below it, so it throws. */
+export function changeBase(g) {
   const head = g('rev-parse', 'HEAD').trim();
-  const mb = g('merge-base', 'HEAD', 'origin/main').trim();
+  let mb = null;
+  try {
+    mb = g('merge-base', 'HEAD', 'origin/main').trim();
+  } catch (e) {
+    const parents = g('rev-list', '--parents', '-n', '1', 'HEAD').trim().split(/\s+/).slice(1);
+    if (parents.length !== 2) throw e;
+    return parents[0];
+  }
   return mb === head ? g('rev-parse', 'HEAD^1').trim() : mb;
 }
 /** Apply `leaveIdentity` to each refused fragment. Every one must pass, or the plan stays refused. The texts then
@@ -2369,6 +2378,29 @@ function selftest() {
     eq(/identity of the code/.test(regenBody(['OxyDex.html'], S)), false, 'identity: a body with bundles only makes no such claim');
   }
   /* BUILD-FIRST: a moved build output passes, a moved fragment refuses, an unread set cannot judge. */
+  {
+    const git =
+      (map) =>
+      (...a) => {
+        const k = a.join(' ');
+        if (!(k in map)) throw new Error(`no answer for ${k}`);
+        return map[k];
+      };
+    const base = (map) => {
+      try {
+        return changeBase(git({ 'rev-parse HEAD': 'H\n', 'rev-parse HEAD^1': 'P1\n', ...map }));
+      } catch {
+        return 'THROWS';
+      }
+    };
+    const MB = 'merge-base HEAD origin/main';
+    const PAR = 'rev-list --parents -n 1 HEAD';
+    eq(base({ [MB]: 'M\n', [PAR]: 'H P1 P2\n' }), 'M', 'base: the merge base wins while origin/main is present');
+    eq(base({ [MB]: 'H\n' }), 'P1', 'base: HEAD on main takes its parent');
+    eq(base({ [PAR]: 'H P1 P2\n' }), 'P1', 'base: a CI merge commit with no origin/main takes its first parent');
+    eq(base({ [PAR]: 'H P1\n' }), 'THROWS', 'base: one parent and no origin/main has no known base');
+    eq(base({ [PAR]: 'H\n' }), 'THROWS', 'base: a checkout of depth 1 shows no parent, so it has no base');
+  }
   eq(buildFirstVerdict(planRegen('', new Set())).code, 0, 'build-first: a clean build passes');
   eq(buildFirstVerdict({ verdict: 'stale', paths: ['OxyDex.html'], other: [] }).code, 0, 'build-first: a PR that leaves its bundle out passes');
   eq(buildFirstVerdict({ verdict: 'refused', paths: [], other: ['provenance/OxyDex.json'], reason: 'x' }).code, 1, 'build-first: a stale provenance fragment refuses');
