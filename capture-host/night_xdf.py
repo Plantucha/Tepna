@@ -33,6 +33,7 @@ import sys
 import xml.etree.ElementTree as ET
 from array import array
 from collections import Counter
+from typing import NamedTuple
 
 import night_edf as E
 from muse_athena import MOTION_HZ
@@ -132,25 +133,38 @@ def text_sample(text: str) -> bytes:
     return struct.pack("<BI", 4, len(raw)) + raw
 
 
-def export_stream(path: str, fh, sid: int) -> dict:
-    """One stream file → a signal stream `sid` and its Markers stream `sid + 1`. A refusal writes
-    nothing and names its reason."""
-    name = os.path.basename(path)
-    entry: dict = {"source": name, "stream_id": None, "refused": None}
-    m = E._NAME.match(name)
+class Loaded(NamedTuple):
+    """One stream file, read and placed on the host axis. `night_bids.py` reads it too."""
+
+    st: E.Stream
+    model: str
+    kind: str
+    rate: int
+    whole: bool  # every value is an int32: counts stay integers; dps and gauss need the double
+    idx: array  # the row of each exported sample
+    t_ms: array  # its floating wall-clock ms
+    kept: list  # (first sample, samples) of each unbroken run
+    notes: list  # the RUNS spans, as `runs_annotations` returns them
+    counts: Counter
+
+
+def load_stream(path: str) -> tuple[dict, Loaded | None]:
+    """(manifest entry, the placed stream). A refusal gives None, and the entry names its reason."""
+    entry: dict = {"source": os.path.basename(path), "refused": None}
+    m = E._NAME.match(entry["source"])
     st = E.read_stream(path, finite, "d")
     if m is None or st is None:
         entry["refused"] = "empty" if os.path.getsize(path) == 0 else "not-psl-layout"
-        return entry
+        return entry, None
     if len(set(st.dev_ns)) < E.MIN_ANCHORS:
         entry["refused"] = "no-device-clock"
-        return entry
+        return entry, None
     base, kind = path[: -len(".txt")], m.group("kind")
     recorded = E.read_rate(base)
     rate = recorded or DECLARED_HZ.get(kind)
     if rate is None:
         entry["refused"] = "rate-unknown"
-        return entry
+        return entry, None
     runs = E.split_runs(st.pos, st.dev_ns, rate, E.read_seams(base + "SEAMS.txt"))
     idx, t_ms, kept, dropped = place_samples(st, runs, rate)
     dropped["absent-row"] = st.rows - len(st.pos)
@@ -158,15 +172,27 @@ def export_stream(path: str, fh, sid: int) -> dict:
     entry.update(samples=len(idx), dropped=dict(sorted(dropped.items())))
     if not idx:
         entry["refused"] = "no-run-with-3-anchors"
-        return entry
+        return entry, None
     notes, counts = E.runs_annotations(base + "RUNS.txt", st, idx, t_ms, 1, rate)
+    entry["runs_sidecar"] = dict(sorted(counts.items()))
+    whole = all(is_int32(col) for col in st.values)
+    return entry, Loaded(st, m.group("model"), kind, rate, whole, idx, t_ms, kept, notes, counts)
+
+
+def export_stream(path: str, fh, sid: int) -> dict:
+    """One stream file → a signal stream `sid` and its Markers stream `sid + 1`. A refusal writes
+    nothing and names its reason."""
+    entry, s = load_stream(path)
+    entry["stream_id"] = None
+    if s is None:
+        return entry
+    name, st, kind, rate, idx, t_ms, counts = entry["source"], s.st, s.kind, s.rate, s.idx, s.t_ms, s.counts
     marks = [(t_ms[0], f"runs-{k} n={counts[k]}") for k in ("unplaced", "unreadable") if counts[k]]
-    marks += [(t_ms[first], f"run-start samples={n}") for first, n in kept]
-    marks += [(on, f"{label} duration_s={dur:.4f}") for _j, on, dur, label in notes]
+    marks += [(t_ms[first], f"run-start samples={n}") for first, n in s.kept]
+    marks += [(on, f"{label} duration_s={dur:.4f}") for _j, on, dur, label in s.notes]
     marks.sort(key=lambda mk: mk[0])
-    label = f"{m.group('model')} {kind}"
-    whole = all(is_int32(col) for col in st.values)  # counts stay integers; dps and gauss need the double
-    fmt, num, code = ("int32", int, "i") if whole else ("double64", float, "d")
+    label = f"{s.model} {kind}"
+    fmt, num, code = ("int32", int, "i") if s.whole else ("double64", float, "d")
     row = struct.Struct(f"<{len(st.names)}{code}")
     write_stream(
         fh,
@@ -202,8 +228,13 @@ def export_stream(path: str, fh, sid: int) -> dict:
         [t for t, _text in marks],
         (text_sample(text) for _t, text in marks),
     )
-    entry.update(stream_id=sid, channel_format=fmt, runs_sidecar=dict(sorted(counts.items())))
+    entry.update(stream_id=sid, channel_format=fmt)
     return entry
+
+
+def stream_files(night: str, kinds) -> list[str]:
+    names = sorted(n for n in os.listdir(night) if (m := E._NAME.match(n)) and m.group("kind") in kinds)
+    return [os.path.join(night, n) for n in names]
 
 
 def export_night(night: str, out_dir: str, kinds=STREAMS) -> dict:
@@ -211,13 +242,12 @@ def export_night(night: str, out_dir: str, kinds=STREAMS) -> dict:
     exportable stream there is no XDF file and the manifest says `"xdf": null`."""
     os.makedirs(out_dir, exist_ok=True)
     label = os.path.basename(os.path.realpath(night))
-    names = sorted(n for n in os.listdir(night) if (m := E._NAME.match(n)) and m.group("kind") in kinds)
     out = os.path.join(out_dir, label + ".xdf")
     files = []
     with open(out + ".part", "wb") as fh:
         fh.write(b"XDF:" + chunk(FILE_HEADER, info_xml([("version", "1.0")])))
-        for k, n in enumerate(names):
-            files.append(export_stream(os.path.join(night, n), fh, 2 * k + 1))
+        for k, path in enumerate(stream_files(night, kinds)):
+            files.append(export_stream(path, fh, 2 * k + 1))
     wrote = any(f["refused"] is None for f in files)
     if wrote:
         os.replace(out + ".part", out)
