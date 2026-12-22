@@ -1,5 +1,5 @@
 <!-- SPDX-License-Identifier: Apache-2.0 · Copyright 2026 Michal Planicka -->
-**Status:** IN-PROGRESS (2026-12-22: the queue and every stage of §5 are live. Acceptance item 2 stays open, because the provenance fragment still conflicts, §6.) · **Created:** 2026-10-20
+**Status:** IN-PROGRESS (2026-12-22: the queue and every stage of §5 are live. One acceptance item is still open: the provenance fragment still conflicts, §6.) · **Created:** 2026-10-20
 
 # GENERATED-OUT-OF-PRS — take the generated trees out of the PR diff, then batch the queue
 
