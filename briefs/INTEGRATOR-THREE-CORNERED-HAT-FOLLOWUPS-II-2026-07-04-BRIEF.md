@@ -8,6 +8,12 @@
 > need addressing — **§1 is a genuine CORRECTNESS gap** (cross-node epoch alignment); the rest are
 > completeness/hardening/validation.
 
+> **Correction, 2026-12-22.** The ring never reached this hat in the app. `normalizeFile` sends each export
+> with `nights[]` to `adaptOxyDex`, and each OxyDex export has `nights[]`. That adapter returned no epochs.
+> The fixture of §2 calls `adaptEnvelopeNode` itself, so it stayed green. The code of 2026-07-04 gives the same
+> result when it runs today: 0 of 36 epochs arrive. The repair makes both adapters read the epochs one way,
+> and a test now sends a computed OxyDex export through `normalizeFile`.
+
 ## 0. State recap — what landed 2026-07-04 (do NOT redo)
 - **OxyDex** emits a TOP-LEVEL `timeseries.epochs[]` `{tMin, hr(median), motionIndex(mean)}` 5-min series
   (`OXYDEX-PER-EPOCH-HR-EXPORT-2026-07-04-BRIEF.md`, DONE; export-inert; OxyDex `4d3b2194d942`).

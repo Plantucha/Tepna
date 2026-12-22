@@ -158193,6 +158193,92 @@
       });
     });
 
+    /* ── The ring reaches the heart-rate hat (Kestrel's #18757) ──
+       `normalizeFile` sends each OxyDex export with `nights[]` to `adaptOxyDex`, and that adapter returned no
+       epochs. The committed fixture of the hat calls `adaptEnvelopeNode` itself, so it stayed green. Each leg
+       here goes through `normalizeFile`, the path of the app. */
+    group('The ring reaches the heart-rate hat through the file reader', 'integrator-dsp · three-cornered-hat · oxydex-epochs', function (T) {
+      var D = env.IntegratorDSP || {},
+        NF = D.normalizeFile,
+        FC = env.fuseHRVConsensus || D.fuseHRVConsensus,
+        OD = env.OxyDex,
+        TG = env.tchGoldenInputs || (typeof TchGoldenInputs !== 'undefined' ? TchGoldenInputs.tchGoldenInputs : null);
+      T.ok('the file reader and the inputs of the hat are available', typeof NF === 'function' && typeof TG === 'function');
+      if (typeof NF !== 'function' || typeof TG !== 'function') return;
+      var eps = function (rec) {
+        return ((rec.series && rec.series.hrvEpochs) || []).length;
+      };
+
+      // 1 · an export that OxyDex itself computes, from a synthetic CSV of 2 h
+      if (OD && typeof OD.compute === 'function') {
+        var rows = ['Time,Oxygen Level,Pulse Rate,Motion'],
+          p2 = function (v) {
+            return (v < 10 ? '0' : '') + v;
+          };
+        for (var s = 0; s < 7200; s += 1) {
+          rows.push(
+            p2(1 + Math.floor(s / 3600)) + ':' + p2(Math.floor(s / 60) % 60) + ':' + p2(s % 60) + ' 14/06/2026,' + (95 + (s % 90 < 45 ? 1 : 0)) + ',' + (58 + (Math.floor(s / 300) % 5)) + ',0'
+          );
+        }
+        var ex = OD.compute({ text: rows.join('\n') + '\n' }, { filename: 'synthetic_o2ring.csv' });
+        var made = ex && ex.timeseries && ex.timeseries.epochs ? ex.timeseries.epochs.length : 0;
+        T.ok('the export of OxyDex carries nights[] and more than 12 epochs', !!(ex && Array.isArray(ex.nights)) && made > 12, 'epochs ' + made);
+        var got = NF(ex, 'OxyDex_synthetic.node-export.json').recs;
+        T.eq('each epoch of the export is in the record', got.map(eps).join(), String(made));
+        T.eq(
+          'each epoch carries the instant and the rate that the export gives',
+          JSON.stringify([got[0].series.hrvEpochs[3].tMin, got[0].series.hrvEpochs[3].hr]),
+          JSON.stringify([ex.timeseries.epochs[3].tMin, ex.timeseries.epochs[3].hr])
+        );
+      } else T.skip('OxyDex computes the export of this leg', 'OxyDex.compute is absent in this runner');
+
+      // 2 · the hat fires with the ring as a corner
+      var night = { date: '2026-06-15', stats: { durationMin: 120 }, desatProfile: { events: [] } };
+      var load = function (mod) {
+        return TG().map(function (x) {
+          var j = JSON.parse(JSON.stringify(x.json));
+          if (x.node === 'OxyDex') j.nights = [Object.assign({ t0Ms: j.recording.startEpochMs }, night)];
+          if (mod) mod(j, x.node);
+          return NF(j, x.node + '_x.node-export.json').recs[0];
+        });
+      };
+      var recs = load();
+      T.eq('the three records carry their epochs', recs.map(eps).join(), '24,24,24');
+      if (typeof FC !== 'function') {
+        T.skip('the consensus is reachable', 'fuseHRVConsensus is absent in this runner');
+        return;
+      }
+      var hat = function (rs) {
+        return FC(rs, 1000).blocks[0];
+      };
+      var b = hat(recs);
+      T.eq('the hat names three corners, and the ring is one', b.tchHR ? Object.keys(b.tchHR.sigma).sort().join() : b.tchHRStatus, 'ECGDex,OxyDex,PpgDex');
+      T.eq('no record is held out', b.tchHRHeldOut, null);
+
+      // 3 · one sensor holds one corner
+      var finger = load(function (j, n) {
+        if (n === 'PpgDex') j.recording.site = 'finger';
+      });
+      var bf = hat(finger);
+      T.eq('the ring and its own waveform make no hat of three corners', bf.tchHR, null);
+      T.eq('the record held out is named, with its reason', JSON.stringify(bf.tchHRHeldOut), '[{"node":"OxyDex","reason":"same-sensor-as-the-finger-waveform"}]');
+      var untimed = load(function (j, n) {
+        if (n === 'PpgDex') {
+          j.recording.site = 'finger';
+          j.recording.timingSource = 'none';
+        }
+      });
+      T.eq('a finger waveform with no timing holds no corner, so it bars none', hat(untimed).tchHRHeldOut, null);
+
+      // 4 · an export of several nights has one series for no night
+      var ox = TG().filter(function (x) {
+        return x.node === 'OxyDex';
+      })[0].json;
+      var two = JSON.parse(JSON.stringify(ox));
+      two.nights = [Object.assign({ t0Ms: ox.recording.startEpochMs }, night), Object.assign({}, night, { date: '2026-06-16', t0Ms: ox.recording.startEpochMs + 864e5 })];
+      T.eq('two nights in one export give no epochs to either', NF(two, 'OxyDex_two.node-export.json').recs.map(eps).join(), '0,0');
+    });
+
     /* TCH-REFERENCE-VALIDATION R3 — a mechanism collision is not an independent look.
        §2.2 above already stopped two exports from the same NODE being sold as two estimates. This is the
        same overclaim one level up: ECGDex's `RSA (ECG)` and PpgDex's `RSA (HF-peak of RR spectrum)` are
